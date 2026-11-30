@@ -9,6 +9,7 @@ const {
 } = require("../utils/notebook-api");
 const { decorateNote, formatNoteTime, bookTheme } = require("../utils/notebook-format");
 const { getAccessToken, clearSession } = require("../../../utils/auth");
+const haptics = require("../../../utils/haptics");
 
 function noteSummary(body, checklist) {
   const characterCount = Array.from(String(body || "").replace(/\s+/g, "")).length;
@@ -50,6 +51,13 @@ Page({
     unlockBusy: false,
     showMoreSheet: false,
     passwordVisible: false,
+    toastText: "",
+    toastTone: "success",
+    toastNonce: 0,
+  },
+
+  showPillToast(text, tone = "success") {
+    this.setData({ toastText: text, toastTone: tone, toastNonce: (this.data.toastNonce || 0) + 1 });
   },
 
   onLoad(options = {}) {
@@ -171,7 +179,8 @@ Page({
       if (!this._active) { this.setData({ favoriteBusy: false }); return; }
       this._note = note;
       this.setData({ favoriteBusy: false, favorite: Boolean(note.favorite), pinned: Boolean(note.pinned) });
-      wx.showToast({ title: next ? "已收藏" : "已取消收藏", icon: "none" });
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+      this.showPillToast(next ? "已收藏笔记" : "已取消收藏", next ? "success" : "info");
     } catch (error) {
       if (!this._active) { this.setData({ favoriteBusy: false }); return; }
       this.setData({ favoriteBusy: false, favorite: !next });
@@ -190,6 +199,8 @@ Page({
     if (!Number.isInteger(index) || !prevList[index]) return;
     const nextList = prevList.map((item, i) => i === index ? { ...item, done: !item.done } : item);
     const nextDone = nextList.filter(item => item.done).length;
+    const checkedNow = Boolean(nextList[index].done);
+    if (haptics && haptics.tapMedium) haptics.tapMedium();
     this.setData({
       checklistBusy: true,
       checklist: nextList,
@@ -209,6 +220,7 @@ Page({
         checklistDone: savedDone,
         summaryLabel: noteSummary(this.data.body, savedList),
       });
+      this.showPillToast(checkedNow ? "已完成并同步" : "已恢复待办", checkedNow ? "success" : "info");
     } catch (error) {
       if (!this._active) { this.setData({ checklistBusy: false }); return; }
       const prevDone = prevList.filter(item => item.done).length;

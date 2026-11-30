@@ -341,7 +341,8 @@
 
 .pick-hit {
   border-color: #16a34a;
-  box-shadow: 0 0 0 4rpx rgba(22, 163, 74, .22);
+  box-shadow: 0 0 0 6rpx rgba(22, 163, 74, .24);
+  animation: lottery-hit-pulse 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .pos-list {

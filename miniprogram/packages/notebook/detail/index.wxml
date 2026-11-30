@@ -1,5 +1,6 @@
 <import src="/templates/note-art.wxml" />
 <view class="detail-page">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <block wx:if="{{isLoggedIn}}">
     <view wx:if="{{loading}}" class="state-card">
       <view class="skeleton-title"></view>

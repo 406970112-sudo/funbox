@@ -73,7 +73,8 @@
       <button class="tiny admission-button" hover-class="fb-tap-btn" data-sheet="members" bindtap="openSheet" disabled="{{busy}}"><text>{{poker.betweenHands ? '去处理' : '查看申请'}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button>
     </view>
     <block wx:if="{{poker.ended}}">
-      <view wx:if="{{room.status === 'settled'}}" class="settled-hero">
+      <fb-confetti wx:if="{{room.status === 'settled'}}" trigger="{{settleConfettiTrigger}}" />
+      <view wx:if="{{room.status === 'settled'}}" class="settled-hero fb-winner-glow">
         <view class="settled-art art art-poker" aria-hidden="true"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
         <text class="settled-kicker">这桌，散场了</text>
         <text class="settled-title">这桌，账已理清</text>

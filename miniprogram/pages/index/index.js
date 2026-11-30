@@ -6,6 +6,7 @@ const { extractInviteScene, extractInviteToken } = require("../../utils/invite")
 const { reduceMotionEnabled } = require("../../utils/ui-motion");
 const { discoverPath, watchHolidayCard, recordRecentTool } = require("../../utils/discover-entries");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const haptics = require("../../utils/haptics");
 
 Page({
   data: {
@@ -331,17 +332,20 @@ Page({
 
   openNotebook() {
     if (!this.canOpenFeature("notebook")) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     if (recordRecentTool) recordRecentTool("notebook");
     wx.navigateTo({ url: discoverPath("notebook", Boolean(getAccessToken())) });
   },
 
   openMemes() {
     if (!this.canOpenFeature("memes")) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     if (recordRecentTool) recordRecentTool("memes");
     wx.navigateTo({ url: discoverPath("memes") });
   },
 
   openDiscover() {
+    if (haptics && haptics.tapLight) haptics.tapLight();
     const url = discoverPath("all");
     if (wx.switchTab) wx.switchTab({ url });
     else wx.navigateTo({ url });
@@ -349,12 +353,14 @@ Page({
 
   openHolidays() {
     if (!this.canOpenFeature("holidays")) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     if (recordRecentTool) recordRecentTool("holidays");
     wx.navigateTo({ url: discoverPath("holidays") });
   },
 
   openLottery() {
     if (!this.canOpenFeature("lottery")) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     if (recordRecentTool) recordRecentTool("lottery");
     wx.navigateTo({ url: discoverPath("lottery") });
   },
@@ -370,15 +376,24 @@ Page({
   },
 
   openPoker() {
-    if (this.canOpenFeature("poker")) wx.navigateTo({ url: "/pages/score/poker/index" });
+    if (this.canOpenFeature("poker")) {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      wx.navigateTo({ url: "/pages/score/poker/index" });
+    }
   },
 
   openGeneral() {
-    if (this.canOpenFeature("general")) wx.navigateTo({ url: "/pages/score/general/index" });
+    if (this.canOpenFeature("general")) {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      wx.navigateTo({ url: "/pages/score/general/index" });
+    }
   },
 
   openMahjong() {
-    if (this.canOpenFeature("mahjong")) wx.navigateTo({ url: "/pages/score/mahjong/index" });
+    if (this.canOpenFeature("mahjong")) {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      wx.navigateTo({ url: "/pages/score/mahjong/index" });
+    }
   },
 
   showComingSoon(event) {

@@ -83,17 +83,18 @@
 }
 
 .org-tabs {
-  display: flex;
-  gap: 8rpx;
   margin-top: 22rpx;
-  padding: 8rpx;
-  border-radius: 22rpx;
-  background: #e9eff8;
+}
+
+.org-thumb {
+  width: calc((100% - 12rpx) / 3);
 }
 
 .org-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
-  height: 68rpx;
+  height: 66rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -101,14 +102,12 @@
   color: var(--fb-muted);
   font-size: 26rpx;
   font-weight: 700;
-  transition: background-color .16s ease, color .16s ease;
+  transition: color .18s ease;
 }
 
 .org-tab-active {
-  background: #ffffff;
   color: var(--fb-ink);
   font-weight: 800;
-  box-shadow: 0 4rpx 14rpx rgba(23, 33, 57, .08);
 }
 
 .card-list {

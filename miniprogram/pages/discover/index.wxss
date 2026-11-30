@@ -103,39 +103,33 @@
 .recent-dot-holidays { background: #12916a; }
 .recent-dot-memes { background: #7b61ff; }
 
-/* Category Filter Chips */
-.category-scroll {
-  width: 100%;
-  white-space: nowrap;
+/* Spring Sliding Category Segmented Bar */
+.category-seg {
   margin-top: 24rpx;
 }
 
-.category-row {
-  display: inline-flex;
-  gap: 14rpx;
-  padding: 2rpx;
+.category-thumb {
+  width: calc((100% - 12rpx) / 4);
 }
 
-.category-chip {
-  display: inline-flex;
+.category-seg-item {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  height: 64rpx;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 60rpx;
-  padding: 0 24rpx;
-  border: 1rpx solid #e7edf6;
-  border-radius: 99rpx;
-  background: #fff;
-  color: #52617d;
+  color: var(--fb-muted);
   font-size: 24rpx;
   font-weight: 700;
-  box-shadow: 0 3rpx 8rpx rgba(44, 66, 105, .03);
-  transition: transform .12s ease-out, background .15s ease;
+  line-height: 1;
+  transition: color .18s ease;
 }
 
-.category-active {
-  border-color: var(--fb-primary);
-  background: var(--fb-primary);
-  color: #fff;
+.category-seg-active {
+  color: var(--fb-ink);
+  font-weight: 800;
 }
 
 /* Tool Groups */

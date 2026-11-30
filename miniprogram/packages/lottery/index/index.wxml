@@ -1,5 +1,6 @@
-<view class="lottery-page">
-  <view class="hall-header">
+<view class="lottery-page {{reduceMotion ? 'motion-reduced' : ''}}">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
+  <view class="hall-header fb-stagger fb-stagger-1">
     <view class="hall-title-wrap">
       <text class="fb-brand">OFFICIAL DRAWS</text>
       <text class="hall-title">福彩 · 体彩开奖</text>
@@ -7,9 +8,9 @@
     <view class="today-pill">{{tonight.todayBadge}}</view>
   </view>
 
-  <view class="schedule-banner fb-card">
+  <view class="schedule-banner fb-card fb-stagger fb-stagger-2">
     <view class="schedule-head">
-      <view class="schedule-dot" />
+      <view class="schedule-dot fb-live-dot" />
       <text class="schedule-label">今日开奖日历</text>
       <text class="schedule-tip">按北京时间</text>
     </view>
@@ -17,13 +18,12 @@
     <text class="schedule-line">{{tonight.sportLine}}</text>
   </view>
 
-  <view class="org-tabs" role="tablist">
+  <view class="fb-spring-seg org-tabs fb-stagger fb-stagger-3" role="tablist">
+    <view class="fb-spring-thumb org-thumb" style="transform: translateX({{activeOrgIndex * 100}}%);"></view>
     <view
       wx:for="{{orgTabs}}"
       wx:key="key"
       class="org-tab {{activeOrg === item.key ? 'org-tab-active' : ''}}"
-      hover-class="fb-tap-row"
-      hover-stay-time="60"
       data-org="{{item.key}}"
       bindtap="selectOrg"
     >{{item.label}}</view>
@@ -91,9 +91,9 @@
       </view>
 
       <view wx:if="{{item.latest}}" class="ball-row {{item.latest.compactBalls ? 'ball-row-compact' : ''}} game-balls">
-        <block wx:for="{{item.latest.balls}}" wx:for-item="ball" wx:key="key">
+        <block wx:for="{{item.latest.balls}}" wx:for-item="ball" wx:for-index="bIdx" wx:key="key">
           <view wx:if="{{ball.sep}}" class="ball-sep" />
-          <view wx:else class="ball {{item.latest.compactBalls ? 'ball-sm' : ''}} ball-{{ball.kind}}">{{ball.n}}</view>
+          <view wx:else class="ball ball-pop {{item.latest.compactBalls ? 'ball-sm' : ''}} ball-{{ball.kind}}" style="animation-delay: {{bIdx * 45}}ms;">{{ball.n}}</view>
         </block>
       </view>
       <view wx:else class="game-syncing">官方数据同步中，点击可查看历史期次</view>

@@ -233,6 +233,13 @@ button {
 .detail-check-box.is-done {
   background: var(--fb-primary);
   border-color: var(--fb-primary);
+  animation: nb-check-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes nb-check-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.16); }
+  100% { transform: scale(1); }
 }
 
 .detail-check-text {

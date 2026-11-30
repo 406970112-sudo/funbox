@@ -1,6 +1,7 @@
 const { API_BASE_URL } = require("../../../config/index");
 const { getAccessToken } = require("../../../utils/auth");
 const { request } = require("../../../utils/request");
+const haptics = require("../../../utils/haptics");
 
 const PREFIX = "/mini-admin";
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
@@ -86,6 +87,7 @@ function copy(text, tip = "已复制") {
   wx.setClipboardData({
     data: text,
     success: () => {
+      if (haptics && haptics.tapLight) haptics.tapLight();
       if (tip) toast(tip);
     },
   });
@@ -285,6 +287,7 @@ function adminPage({ required, ownerOnly, load, data, rememberView, ...page }) {
           this.block(errorText(error));
         } else {
           const message = errorText(error);
+          if (haptics && haptics.notifyWarn) haptics.notifyWarn();
           this.setData({ error: message });
           toast(message);
         }

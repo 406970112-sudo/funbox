@@ -1,4 +1,6 @@
-<view class="detail-page">
+<view class="detail-page {{reduceMotion ? 'motion-reduced' : ''}}">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
+  <fb-confetti trigger="{{confettiTrigger}}" />
   <view wx:if="{{loading && !draw}}" class="hero-card fb-card">
     <view class="skel-box skel-top" />
     <view class="skel-balls">
@@ -48,9 +50,9 @@
 
       <view class="hero-balls-wrap">
         <view class="ball-row hero-balls {{draw.compactBalls ? 'ball-row-compact' : ''}}">
-          <block wx:for="{{draw.balls}}" wx:for-item="ball" wx:key="key">
+          <block wx:for="{{draw.balls}}" wx:for-item="ball" wx:for-index="bIdx" wx:key="key">
             <view wx:if="{{ball.sep}}" class="ball-sep" />
-            <view wx:else class="ball {{draw.compactBalls ? '' : 'ball-lg'}} ball-{{ball.kind}}">{{ball.n}}</view>
+            <view wx:else class="ball ball-pop {{draw.compactBalls ? '' : 'ball-lg'}} ball-{{ball.kind}}" style="animation-delay: {{bIdx * 55}}ms;">{{ball.n}}</view>
           </block>
         </view>
         <view class="copy-btn" hover-class="fb-tap-row" hover-stay-time="60" bindtap="copyDrawSummary">复制开奖号</view>

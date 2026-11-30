@@ -56,6 +56,10 @@
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
+  "usingComponents": {
+    "fb-toast": "/components/fb-toast/index",
+    "fb-confetti": "/components/fb-confetti/index"
+  },
   "subPackages": [
     {
       "root": "packages/admin",

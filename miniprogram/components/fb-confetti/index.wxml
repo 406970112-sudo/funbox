@@ -1,0 +1,8 @@
+<view wx:if="{{active}}" class="fb-confetti-layer" aria-hidden="true">
+  <view
+    wx:for="{{pieces}}"
+    wx:key="key"
+    class="fb-confetti-piece"
+    style="{{item.style}}"
+  ></view>
+</view>

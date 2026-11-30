@@ -57,9 +57,10 @@
       </block>
     </view>
 
-    <view class="admin-seg" role="tablist">
-      <view class="admin-seg-item {{activeTab === 'grants' ? 'admin-seg-item--active' : ''}}" hover-class="fb-tap-btn" data-tab="grants" bindtap="switchTab">已授权账号（{{grantsTotal}}）</view>
-      <view class="admin-seg-item {{activeTab === 'history' ? 'admin-seg-item--active' : ''}}" hover-class="fb-tap-btn" data-tab="history" bindtap="switchTab">授权记录（{{auditTotal}}）</view>
+    <view class="fb-spring-seg admin-seg" role="tablist">
+      <view class="fb-spring-thumb grant-seg-thumb" style="transform: translateX({{activeTab === 'history' ? '100%' : '0'}});"></view>
+      <view class="admin-seg-item {{activeTab === 'grants' ? 'admin-seg-item--active' : ''}}" data-tab="grants" bindtap="switchTab">已授权账号（{{grantsTotal}}）</view>
+      <view class="admin-seg-item {{activeTab === 'history' ? 'admin-seg-item--active' : ''}}" data-tab="history" bindtap="switchTab">授权记录（{{auditTotal}}）</view>
     </view>
 
     <view wx:if="{{activeTab === 'grants'}}" class="fb-card admin-panel">

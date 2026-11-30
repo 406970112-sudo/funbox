@@ -268,6 +268,23 @@
   box-shadow: 0 12rpx 30rpx rgba(16, 136, 98, .06);
 }
 
+.mahjong-card::after {
+  position: absolute;
+  top: -35%;
+  left: -65%;
+  width: 44%;
+  height: 170%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, .48) 50%, transparent 80%);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  content: "";
+  animation: fb-sheen-sweep 5.4s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+.motion-reduced .mahjong-card::after {
+  animation: none;
+}
+
 .scene-copy {
   position: relative;
   z-index: 1;

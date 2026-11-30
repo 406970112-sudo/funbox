@@ -1,0 +1,10 @@
+<view class="fb-toast-wrap {{visible ? 'fb-toast-show' : ''}} {{reduced ? 'fb-toast-reduced' : ''}}" aria-live="polite">
+  <view class="fb-toast-pill">
+    <view class="fb-toast-badge fb-toast-badge--{{displayTone}}">
+      <view wx:if="{{displayTone === 'success'}}" class="fb-toast-tick"></view>
+      <view wx:elif="{{displayTone === 'warn'}}" class="fb-toast-bang"></view>
+      <view wx:else class="fb-toast-dot"></view>
+    </view>
+    <text class="fb-toast-text">{{displayText}}</text>
+  </view>
+</view>

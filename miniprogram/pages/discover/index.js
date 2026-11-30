@@ -2,12 +2,16 @@ const { getAccessToken } = require("../../utils/auth");
 const { discoverPath, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG } = require("../../utils/discover-entries");
 const { reduceMotionEnabled } = require("../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const haptics = require("../../utils/haptics");
+
+const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 
 Page({
   data: {
     holidayCard: null,
     reduceMotion: false,
     activeCategory: "all",
+    activeCategoryIndex: 0,
     recentTools: [],
     featureEntries: {},
     recentFeatureEntries: {},
@@ -57,7 +61,9 @@ Page({
   selectCategory(event) {
     const category = event.currentTarget.dataset.category || "all";
     if (category !== this.data.activeCategory) {
-      this.setData({ activeCategory: category });
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      const idx = Math.max(0, CATEGORY_ORDER.indexOf(category));
+      this.setData({ activeCategory: category, activeCategoryIndex: idx });
     }
   },
 
@@ -67,6 +73,7 @@ Page({
 
   openTool(id, entries = this.data.featureEntries) {
     if (!TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     recordRecentTool(id);
     wx.navigateTo({ url: discoverPath(id, id === "notebook" && Boolean(getAccessToken())) });
   },

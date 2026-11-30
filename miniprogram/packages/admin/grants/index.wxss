@@ -4,6 +4,10 @@
   margin-bottom: 0;
 }
 
+.grant-seg-thumb {
+  width: calc((100% - 12rpx) / 2);
+}
+
 .grant-target-box {
   padding: 20rpx;
   border-radius: 20rpx;

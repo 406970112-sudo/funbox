@@ -5,6 +5,8 @@ const {
   evaluateTicket,
 } = require("../utils/lottery-format");
 const { fetchIssueDetail, lotteryErrorMessage } = require("../utils/lottery-api");
+const { reduceMotionEnabled } = require("../../../utils/ui-motion");
+const haptics = require("../../../utils/haptics");
 
 function createEmptySelection(config) {
   if (config.mode === "pool") {
@@ -117,6 +119,38 @@ Page({
     errorMessage: "",
     checkerOpen: true,
     checker: null,
+    reduceMotion: false,
+    confettiTrigger: 0,
+    toastText: "",
+    toastTone: "success",
+    toastNonce: 0,
+  },
+
+  onShow() {
+    this.setData({ reduceMotion: reduceMotionEnabled() });
+  },
+
+  showToast(text, tone = "success") {
+    this.setData({ toastText: text, toastTone: tone, toastNonce: (this.data.toastNonce || 0) + 1 });
+  },
+
+  applyCheckerUpdate(hitPicked = false) {
+    const prevWon = Boolean(this.data.checker && this.data.checker.evalResult && this.data.checker.evalResult.won);
+    const nextChecker = buildCheckerView(this.data.game, this.data.draw, this._selection);
+    const nextWon = Boolean(nextChecker && nextChecker.evalResult && nextChecker.evalResult.won);
+    const patch = { checker: nextChecker };
+    if (!prevWon && nextWon) {
+      patch.confettiTrigger = Date.now();
+      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+      patch.toastText = `恭喜！${nextChecker.evalResult.badge}`;
+      patch.toastTone = "success";
+      patch.toastNonce = (this.data.toastNonce || 0) + 1;
+    } else if (hitPicked) {
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+    } else if (haptics && haptics.tapLight) {
+      haptics.tapLight();
+    }
+    this.setData(patch);
   },
 
   onLoad(options = {}) {
@@ -180,11 +214,13 @@ Page({
 
   goPrevIssue() {
     if (!this.data.prevIssue || this.data.loading) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.loadIssue(this.data.game, this.data.prevIssue);
   },
 
   goNextIssue() {
     if (!this.data.nextIssue || this.data.loading) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.loadIssue(this.data.game, this.data.nextIssue);
   },
 
@@ -206,13 +242,15 @@ Page({
     const text = `${draw.name} 第${draw.issue}期（${draw.date}）开奖号码：${frontText}${backText}`;
     wx.setClipboardData({
       data: text,
-      success() {
-        wx.showToast({ title: "已复制开奖号码", icon: "none" });
+      success: () => {
+        if (haptics && haptics.tapLight) haptics.tapLight();
+        this.showToast("已复制开奖号码", "success");
       },
     });
   },
 
   toggleChecker() {
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({ checkerOpen: !this.data.checkerOpen });
   },
 
@@ -222,46 +260,53 @@ Page({
     const maxCount = area === "back" ? config.backCount : config.frontCount;
     const list = [...(this._selection[area] || [])];
     const idx = list.indexOf(num);
+    let added = false;
     if (idx >= 0) {
       list.splice(idx, 1);
     } else {
       if (list.length >= maxCount) {
-        wx.showToast({ title: `最多选择 ${maxCount} 个号码`, icon: "none", duration: 1200 });
+        if (haptics && haptics.notifyWarn) haptics.notifyWarn();
+        this.showToast(`最多选择 ${maxCount} 个号码`, "warn");
         return;
       }
       list.push(num);
       list.sort();
+      added = true;
     }
     this._selection = { ...this._selection, [area]: list };
-    this.setData({
-      checker: buildCheckerView(this.data.game, this.data.draw, this._selection),
-    });
+    const draw = this.data.draw || {};
+    const drawFront = (draw.front || []).map(v => normalizeStr(v, true));
+    const drawBack = (draw.back || []).map(v => normalizeStr(v, true));
+    const norm = normalizeStr(num, true);
+    const hitPicked = added && (area === "back" ? drawBack.includes(norm) : (drawFront.includes(norm) || (this.data.game === "qlc" && drawBack.includes(norm))));
+    this.applyCheckerUpdate(hitPicked);
   },
 
   selectPositionDigit(e) {
     const posIndex = Number(e.currentTarget.dataset.pos);
     const num = String(e.currentTarget.dataset.num);
     const positions = [...(this._selection.positions || [])];
-    positions[posIndex] = positions[posIndex] === num ? "" : num;
+    const added = positions[posIndex] !== num;
+    positions[posIndex] = added ? num : "";
     this._selection = { ...this._selection, positions };
-    this.setData({
-      checker: buildCheckerView(this.data.game, this.data.draw, this._selection),
-    });
+    const target = this.data.draw && this.data.draw.front && normalizeStr(this.data.draw.front[posIndex], false);
+    this.applyCheckerUpdate(added && num === target);
   },
 
   selectQxcBack(e) {
     const num = String(e.currentTarget.dataset.num);
     const current = this._selection.back && this._selection.back[0];
+    const added = current !== num;
     this._selection = {
       ...this._selection,
-      back: current === num ? [] : [num],
+      back: added ? [num] : [],
     };
-    this.setData({
-      checker: buildCheckerView(this.data.game, this.data.draw, this._selection),
-    });
+    const target = this.data.draw && this.data.draw.back && normalizeStr(this.data.draw.back[0], false);
+    this.applyCheckerUpdate(added && num === target);
   },
 
   clearChecker() {
+    if (haptics && haptics.tapLight) haptics.tapLight();
     const config = getCheckerConfig(this.data.game);
     this._selection = createEmptySelection(config);
     this.setData({

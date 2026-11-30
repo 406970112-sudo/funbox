@@ -1,4 +1,6 @@
 const { recordRecentTool } = require("../../../utils/discover-entries");
+const { reduceMotionEnabled } = require("../../../utils/ui-motion");
+const haptics = require("../../../utils/haptics");
 const {
   LOTTERY_GAMES,
   getTonightSchedule,
@@ -58,6 +60,11 @@ Page({
   data: {
     orgTabs: ORG_TABS,
     activeOrg: "all",
+    activeOrgIndex: 0,
+    reduceMotion: false,
+    toastText: "",
+    toastTone: "info",
+    toastNonce: 0,
     tonight: getTonightSchedule(),
     loading: true,
     errorMessage: "",
@@ -66,6 +73,14 @@ Page({
     pinnedGames: [],
     rawGames: [],
     skeletonList: [1, 2, 3],
+  },
+
+  onShow() {
+    this.setData({ reduceMotion: reduceMotionEnabled() });
+  },
+
+  showToast(text, tone = "info") {
+    this.setData({ toastText: text, toastTone: tone, toastNonce: (this.data.toastNonce || 0) + 1 });
   },
 
   onLoad() {
@@ -130,8 +145,11 @@ Page({
   selectOrg(e) {
     const org = e.currentTarget.dataset.org || "all";
     if (org === this.data.activeOrg) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
+    const activeOrgIndex = Math.max(0, ORG_TABS.findIndex(item => item.key === org));
     this.setData({
       activeOrg: org,
+      activeOrgIndex,
       cards: buildGameCards(this.data.rawGames, this.data.pinnedGames, org),
     });
   },
@@ -141,11 +159,12 @@ Page({
     if (!game) return;
     const pinnedGames = togglePinnedGame(game);
     const pinned = pinnedGames.includes(game);
+    if (haptics && haptics.tapMedium) haptics.tapMedium();
     this.setData({
       pinnedGames,
       cards: buildGameCards(this.data.rawGames, pinnedGames, this.data.activeOrg),
     });
-    wx.showToast({ title: pinned ? "已置顶该彩种" : "已取消置顶", icon: "none", duration: 1200 });
+    this.showToast(pinned ? "已置顶该彩种" : "已取消置顶", pinned ? "success" : "info");
   },
 
   openHistory(e) {

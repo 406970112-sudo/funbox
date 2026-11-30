@@ -257,12 +257,35 @@
 /* Spotlight Ticket Countdown Card */
 .spotlight-card {
   position: relative;
+  overflow: hidden;
   margin-top: 16rpx;
   border: 2rpx solid #fff;
   border-radius: 34rpx;
   background: linear-gradient(155deg, #eaf2ff 0%, #e1ecff 52%, #f4f8ff 100%);
   box-shadow: 0 18rpx 44rpx rgba(45, 91, 255, .09);
   animation: fb-reveal .34s ease-out .04s both;
+}
+
+.spotlight-card::before {
+  position: absolute;
+  top: -70rpx;
+  right: -50rpx;
+  width: 280rpx;
+  height: 280rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .62) 0%, transparent 72%);
+  pointer-events: none;
+  content: "";
+  animation: holiday-aurora 5.2s ease-in-out infinite alternate;
+}
+
+@keyframes holiday-aurora {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-34rpx, 22rpx) scale(1.16); }
+}
+
+.motion-reduced .spotlight-card::before {
+  animation: none;
 }
 
 .spotlight-holiday {
@@ -444,6 +467,7 @@
   height: 100%;
   border-radius: 99rpx;
   background: linear-gradient(90deg, #20b486, #0c8a64);
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Ticket tear-line */

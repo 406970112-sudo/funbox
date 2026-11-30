@@ -14,6 +14,7 @@ const {
   submitScoreGifts,
 } = require("./score-api");
 const { clearSession, getAccessToken, getStoredUser } = require("./auth");
+const haptics = require("./haptics");
 const {
   clearHostRoomPassword,
   clearScoreSession,
@@ -586,7 +587,12 @@ module.exports = {
       realtimeStatus: this.data.realtimeStatus,
       qrExpanded: canInviteRoom(room) ? this.data.qrExpanded : false,
       settlementOpen: room.status === "active" && isHost ? this.data.settlementOpen : false,
+      ...(previousRoom?.id === room.id && previousRoom.status === "active" && room.status === "settled"
+        ? { settleConfettiTrigger: Date.now() } : {}),
     });
+    if (previousRoom?.id === room.id && previousRoom.status === "active" && room.status === "settled") {
+      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+    }
     this.updateMahjongMotion(previousRoom, room, participants);
     if (room.gameType === "mahjong") this.syncMahjongHandoverSheet();
     if (handoverReceipt) this.showHandoverReceipt(handoverReceipt);

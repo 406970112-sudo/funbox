@@ -1033,8 +1033,21 @@
   border-bottom: 1rpx solid #edf1f8;
 }
 
+.result-row-winner {
+  margin: 10rpx -16rpx 8rpx;
+  padding: 22rpx 18rpx;
+  border-radius: 22rpx;
+  border: 1rpx solid rgba(245, 158, 11, 0.32);
+  border-bottom: 1rpx solid rgba(245, 158, 11, 0.32);
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.48), rgba(255, 251, 235, 0.92));
+}
+
 .result-row:last-child {
   border-bottom: 0;
+}
+
+.result-row-winner:last-child {
+  border-bottom: 1rpx solid rgba(245, 158, 11, 0.32);
 }
 
 .result-row > view {
@@ -1042,10 +1055,34 @@
   min-width: 0;
 }
 
+.result-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
 .result-name {
   overflow-wrap: break-word;
   font-size: 28rpx;
   font-weight: 800;
+}
+
+.winner-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 36rpx;
+  padding: 0 12rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.4rpx;
+  box-shadow: 0 4rpx 10rpx rgba(234, 88, 12, 0.24);
 }
 
 .result-score {

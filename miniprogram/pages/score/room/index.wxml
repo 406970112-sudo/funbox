@@ -279,6 +279,7 @@
     </block>
 
     <block wx:elif="{{room.status === 'settled'}}">
+      <fb-confetti trigger="{{settleConfettiTrigger}}" />
       <view class="settled-hero">
         <view class="settled-art art art-score" aria-hidden="true"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
         <text class="settled-kicker">{{isGeneral ? '本次记分已结束' : '这桌，散场了'}}</text>
@@ -293,9 +294,12 @@
         <text class="section-meta">建议仅供核对，不代表已付款。</text>
       </view>
       <view class="result-list {{motionScene === 'settle' ? 'receipt-open' : ''}}">
-        <view wx:for="{{settlementRows}}" wx:key="participantId" class="result-row" style="animation-delay: {{index * 80}}ms;">
+        <view wx:for="{{settlementRows}}" wx:key="participantId" class="result-row {{index === 0 && item.amountCents > 0 ? 'result-row-winner fb-winner-glow' : ''}}" style="animation-delay: {{index * 80}}ms;">
           <view>
-            <text class="result-name">{{item.name}}</text>
+            <view class="result-name-row">
+              <text class="result-name">{{item.name}}</text>
+              <view wx:if="{{index === 0 && item.amountCents > 0}}" class="winner-badge">本场榜首</view>
+            </view>
             <text class="result-score">{{item.scoreText}} 分</text>
           </view>
           <text class="result-amount {{item.amountCents >= 0 ? 'positive' : 'negative'}}">{{item.amountText}}</text>

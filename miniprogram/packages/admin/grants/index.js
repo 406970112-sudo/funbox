@@ -1,4 +1,5 @@
 const { adminPage, query, resource, confirm, toast, formatDate, userSummary, PERMISSIONS, PAGE_SIZE } = require("../utils/admin");
+const haptics = require("../../../utils/haptics");
 
 function permissionLabels(permissions) {
   const enabled = new Set(permissions || []);
@@ -68,7 +69,10 @@ adminPage({
   },
   switchTab(event) {
     const tab = event.currentTarget.dataset.tab;
-    if (tab && tab !== this.data.activeTab) this.setData({ activeTab: tab });
+    if (tab && tab !== this.data.activeTab) {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.setData({ activeTab: tab });
+    }
   },
   applyGrants(list, current, offset) {
     const existing = new Set(current.map(({ id }) => id));

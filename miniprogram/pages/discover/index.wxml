@@ -32,15 +32,14 @@
     </scroll-view>
   </view>
 
-  <!-- Scalable Category Filter Chips -->
-  <scroll-view class="category-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-    <view class="category-row">
-      <view class="category-chip {{activeCategory === 'all' ? 'category-active' : ''}}" data-category="all" bindtap="selectCategory" hover-class="fb-tap-btn">全部工具</view>
-      <view class="category-chip {{activeCategory === 'life' ? 'category-active' : ''}}" data-category="life" bindtap="selectCategory" hover-class="fb-tap-btn">生活查询</view>
-      <view class="category-chip {{activeCategory === 'notes' ? 'category-active' : ''}}" data-category="notes" bindtap="selectCategory" hover-class="fb-tap-btn">记录工具</view>
-      <view class="category-chip {{activeCategory === 'fun' ? 'category-active' : ''}}" data-category="fun" bindtap="selectCategory" hover-class="fb-tap-btn">趣味娱乐</view>
-    </view>
-  </scroll-view>
+  <!-- Spring Sliding Category Bar -->
+  <view class="fb-spring-seg category-seg fb-stagger fb-stagger-2" role="tablist">
+    <view class="fb-spring-thumb category-thumb" style="transform: translateX({{activeCategoryIndex * 100}}%);"></view>
+    <view class="category-seg-item {{activeCategory === 'all' ? 'category-seg-active' : ''}}" data-category="all" bindtap="selectCategory" role="tab">全部工具</view>
+    <view class="category-seg-item {{activeCategory === 'life' ? 'category-seg-active' : ''}}" data-category="life" bindtap="selectCategory" role="tab">生活查询</view>
+    <view class="category-seg-item {{activeCategory === 'notes' ? 'category-seg-active' : ''}}" data-category="notes" bindtap="selectCategory" role="tab">记录工具</view>
+    <view class="category-seg-item {{activeCategory === 'fun' ? 'category-seg-active' : ''}}" data-category="fun" bindtap="selectCategory" role="tab">趣味娱乐</view>
+  </view>
 
   <!-- Group 1: Life Queries -->
   <view wx:if="{{toolGroups.life && (activeCategory === 'all' || activeCategory === 'life')}}" class="tool-group">

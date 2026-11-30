@@ -1,0 +1,106 @@
+.fb-toast-wrap {
+  position: fixed;
+  top: 24rpx;
+  left: 50%;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -26rpx) scale(0.92);
+  transition: transform 280ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 200ms ease;
+}
+
+.fb-toast-show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.fb-toast-reduced {
+  transition: opacity 120ms ease;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.fb-toast-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  max-width: 620rpx;
+  padding: 14rpx 26rpx 14rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(23, 33, 57, 0.92);
+  box-shadow: 0 14rpx 36rpx rgba(15, 27, 55, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+.fb-toast-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.fb-toast-badge--success {
+  background: #22c55e;
+}
+
+.fb-toast-badge--info {
+  background: #2d5bff;
+}
+
+.fb-toast-badge--warn {
+  background: #ef4444;
+}
+
+.fb-toast-tick {
+  width: 12rpx;
+  height: 7rpx;
+  border-left: 3rpx solid #fff;
+  border-bottom: 3rpx solid #fff;
+  transform: rotate(-45deg) translateY(-2rpx);
+}
+
+.fb-toast-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.fb-toast-bang {
+  position: relative;
+  width: 4rpx;
+  height: 12rpx;
+  border-radius: 2rpx;
+  background: #fff;
+  transform: translateY(-2rpx);
+}
+
+.fb-toast-bang::after {
+  position: absolute;
+  bottom: -6rpx;
+  left: 0;
+  width: 4rpx;
+  height: 4rpx;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+
+.fb-toast-text {
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-toast-wrap {
+    transition: opacity 120ms ease;
+    transform: translate(-50%, 0) scale(1);
+  }
+}

@@ -16,10 +16,10 @@
   </view>
 
   <!-- Active Room Resume Banner -->
-  <view wx:if="{{recentRoom && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+  <view wx:if="{{recentRoom && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-stagger fb-stagger-1" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
     <view class="resume-copy">
       <view class="resume-status-row">
-        <view class="resume-live-dot" aria-hidden="true"></view>
+        <view class="resume-live-dot fb-live-dot" aria-hidden="true"></view>
         <text class="resume-status-text">{{resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
       </view>
       <text class="resume-title">{{recentRoom.name}}</text>
@@ -29,7 +29,7 @@
   <view wx:if="{{resumeError && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-error" role="alert">{{resumeError}}</view>
 
   <!-- 1-Tap Quick Join Action Bar -->
-  <view wx:if="{{(featureEntries.roomJoin && featureEntries.roomJoin !== 'hidden')}}" class="quick-join-bar">
+  <view wx:if="{{(featureEntries.roomJoin && featureEntries.roomJoin !== 'hidden')}}" class="quick-join-bar fb-stagger fb-stagger-1">
     <button class="quick-scan-btn" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin">
       <image class="quick-btn-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true" />
       <text>扫一扫入桌</text>
@@ -42,11 +42,11 @@
   <view wx:if="{{scanError && featureEntries.roomJoin && featureEntries.roomJoin !== 'hidden'}}" class="resume-error" role="alert">{{scanError}}</view>
 
   <!-- 1+2 Bento Score Matrix -->
-  <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="section-head">
+  <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="section-head fb-stagger fb-stagger-2">
     <text class="section-title">开一局</text>
     <text class="section-note">每局都算数，散场好结算</text>
   </view>
-  <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="bento-grid">
+  <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="bento-grid fb-stagger fb-stagger-3">
     <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden')}}" class="scene-entrance">
       <view class="scene-card mahjong-card" bindtap="openMahjong" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
         <view class="scene-copy">

@@ -486,17 +486,20 @@
   box-sizing: border-box;
 }
 
-/* Segmented control */
+/* Segmented control (works with .fb-spring-seg + .fb-spring-thumb) */
 .admin-seg {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 0;
   padding: 6rpx;
   border-radius: 20rpx;
   background: #e9eff8;
 }
 
 .admin-seg-item {
+  position: relative;
+  z-index: 1;
   flex: 1;
   height: 60rpx;
   display: flex;
@@ -507,12 +510,12 @@
   font-size: 24rpx;
   font-weight: 700;
   line-height: 1;
+  transition: color .18s ease;
 }
 
 .admin-seg-item--active {
-  background: #fff;
   color: var(--fb-ink);
-  box-shadow: 0 4rpx 12rpx rgba(23, 33, 57, .07);
+  font-weight: 800;
 }
 
 /* Native switch refined sizing */

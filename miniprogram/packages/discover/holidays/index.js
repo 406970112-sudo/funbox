@@ -1,4 +1,5 @@
 const { getHolidayView, watchHolidayCalendar } = require("../../../utils/holiday-calendar");
+const haptics = require("../../../utils/haptics");
 
 function isReducedMotion() {
   try {
@@ -40,6 +41,39 @@ Page({
     copiedHighlight: false,
     copiedHolidayId: "",
     reduceMotion: false,
+    displayCount: 0,
+    toastText: "",
+    toastTone: "success",
+    toastNonce: 0,
+  },
+
+  showToast(text, tone = "success") {
+    this.setData({ toastText: text, toastTone: tone, toastNonce: (this.data.toastNonce || 0) + 1 });
+  },
+
+  animateCountdown(target) {
+    if (this._countTimer) clearTimeout(this._countTimer);
+    this._countTimer = null;
+    const end = Number(target) || 0;
+    if (this.data.reduceMotion || end <= 1 || typeof setTimeout !== "function") {
+      this.setData({ displayCount: end });
+      return;
+    }
+    const start = Math.max(0, end - Math.min(20, end));
+    const began = Date.now();
+    const duration = 360;
+    const step = () => {
+      const t = Math.min(1, (Date.now() - began) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      this.setData({ displayCount: Math.round(start + (end - start) * eased) });
+      if (t < 1) {
+        this._countTimer = setTimeout(step, 24);
+      } else {
+        this._countTimer = null;
+      }
+    };
+    this.setData({ displayCount: start });
+    this._countTimer = setTimeout(step, 24);
   },
 
   onShow() {
@@ -58,7 +92,7 @@ Page({
   },
 
   clearTimers() {
-    for (const key of ["_copyTimer", "_highlightCopyTimer", "_itemCopyTimer"]) {
+    for (const key of ["_copyTimer", "_highlightCopyTimer", "_itemCopyTimer", "_countTimer"]) {
       if (this[key]) clearTimeout(this[key]);
       this[key] = null;
     }
@@ -121,11 +155,15 @@ Page({
       source,
       copiedSource: false,
     });
+    if (highlight) {
+      this.animateCountdown(highlight.state === "holiday" ? highlight.dayNumber : highlight.daysUntil);
+    }
   },
 
   selectYear(event) {
     const year = Number(event.currentTarget.dataset.year);
     if (!year || year === this.data.selectedYear || !this._calendar) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this._selectedYear = year;
     this.renderCalendar(Date.now(), true);
   },
@@ -133,6 +171,7 @@ Page({
   onYearChange(event) {
     const year = this.data.years[Number(event.detail.value)];
     if (!year || !this._calendar) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this._selectedYear = year;
     this.renderCalendar(Date.now(), true);
   },
@@ -140,6 +179,7 @@ Page({
   changeFilter(event) {
     const filter = event.currentTarget.dataset.filter || "all";
     if (filter === this.data.activeFilter) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({
       activeFilter: filter,
       filteredHolidays: applyHolidayFilter(this.data.holidays, filter),
@@ -147,6 +187,7 @@ Page({
   },
 
   resetFilter() {
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({
       activeFilter: "all",
       filteredHolidays: this.data.holidays,
@@ -156,6 +197,7 @@ Page({
   toggleHoliday(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({ expandedId: this.data.expandedId === id ? "" : id });
   },
 
@@ -173,6 +215,8 @@ Page({
     wx.setClipboardData({
       data: text,
       success: () => {
+        if (haptics && haptics.tapLight) haptics.tapLight();
+        this.showToast("已复制假期安排", "success");
         if (this._highlightCopyTimer) clearTimeout(this._highlightCopyTimer);
         this.setData({ copiedHighlight: true });
         this._highlightCopyTimer = setTimeout(() => {
@@ -193,6 +237,8 @@ Page({
     wx.setClipboardData({
       data: item.copySummary,
       success: () => {
+        if (haptics && haptics.tapLight) haptics.tapLight();
+        this.showToast("已复制该假期安排", "success");
         if (this._itemCopyTimer) clearTimeout(this._itemCopyTimer);
         this.setData({ copiedHolidayId: id });
         this._itemCopyTimer = setTimeout(() => {
@@ -211,6 +257,8 @@ Page({
     wx.setClipboardData({
       data: this.data.source.url,
       success: () => {
+        if (haptics && haptics.tapLight) haptics.tapLight();
+        this.showToast("已复制公告链接", "success");
         if (this._copyTimer) clearTimeout(this._copyTimer);
         this.setData({ copiedSource: true });
         this._copyTimer = setTimeout(() => {

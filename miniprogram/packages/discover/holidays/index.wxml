@@ -1,4 +1,5 @@
 <view class="holiday-page {{reduceMotion ? 'motion-reduced' : ''}}">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <!-- FunBox Editorial Hero -->
   <view class="holiday-hero">
     <view class="topbar">
@@ -79,7 +80,7 @@
           <view wx:if="{{highlight.state !== 'holiday' || highlight.duration > 1}}" class="spotlight-count">
             <text class="spotlight-count-label">{{highlight.state === 'holiday' ? '假期第' : '还有'}}</text>
             <view class="spotlight-count-figure">
-              <text class="spotlight-count-number">{{highlight.state === 'holiday' ? highlight.dayNumber : highlight.daysUntil}}</text>
+              <text class="spotlight-count-number">{{displayCount || (highlight.state === 'holiday' ? highlight.dayNumber : highlight.daysUntil)}}</text>
               <text class="spotlight-count-unit">天</text>
             </view>
           </view>
