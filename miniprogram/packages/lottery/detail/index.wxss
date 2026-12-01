@@ -413,6 +413,195 @@
   line-height: 1.5;
 }
 
+/* Quick Pick Toolbar & Saved Picks Vault */
+.qp-toolbar {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+
+.qp-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 70rpx;
+  border-radius: 18rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.qp-btn-primary {
+  background: linear-gradient(135deg, #2d5bff, #4f7cff);
+  color: #ffffff;
+  box-shadow: 0 6rpx 16rpx rgba(45, 91, 255, 0.22);
+}
+
+.qp-btn-save {
+  background: #eaf0ff;
+  color: #2d5bff;
+}
+
+.qp-btn-disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.qp-note-row {
+  margin-top: 12rpx;
+}
+
+.qp-note-input {
+  height: 66rpx;
+  padding: 0 20rpx;
+  border-radius: 14rpx;
+  background: #f5f7fa;
+  color: #172139;
+  font-size: 23rpx;
+}
+
+.vault-card {
+  margin-top: 22rpx;
+  padding: 24rpx;
+  border: 1rpx solid rgba(23, 33, 57, .05);
+}
+
+.vault-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.vault-summary-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40rpx;
+  padding: 0 16rpx;
+  border-radius: 999rpx;
+  background: #eef2f8;
+  color: #64748b;
+  font-size: 21rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.vault-summary-won {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.vault-empty {
+  padding: 24rpx 18rpx;
+  border-radius: 18rpx;
+  background: #f7f9fc;
+  color: var(--fb-muted);
+  font-size: 23rpx;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.vault-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.vault-item {
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  border: 2rpx solid #edf1f8;
+  background: #fafcff;
+}
+
+.vault-item-won {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: linear-gradient(135deg, #fffdf5, #fffbeb);
+}
+
+.vault-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.vault-item-note {
+  color: #172139;
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.vault-prize-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38rpx;
+  padding: 0 14rpx;
+  border-radius: 999rpx;
+  background: #eef2f8;
+  color: #64748b;
+  font-size: 20rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.vault-prize-won {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #ffffff;
+}
+
+.vault-balls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.vault-ball-dim {
+  background: #e9eef7;
+  color: #64748b;
+  box-shadow: none;
+}
+
+.vault-ball-hit {
+  box-shadow: 0 0 0 4rpx #ffffff, 0 0 0 7rpx #f59e0b;
+}
+
+.vault-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid rgba(23, 33, 57, 0.06);
+}
+
+.vault-item-tip {
+  color: #7b879c;
+  font-size: 21rpx;
+}
+
+.vault-item-ops {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.vault-op {
+  color: #2d5bff;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.vault-op-del {
+  color: #ef4444;
+}
+
 /* Official Prize Grades */
 .prize-card {
   margin-top: 22rpx;

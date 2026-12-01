@@ -1,5 +1,8 @@
 {
   "navigationBarTitleText": "麻将牌局",
   "navigationBarBackgroundColor": "#f5f7fa",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "score-poster-sheet": "/components/score-poster-sheet/index"
+  }
 }

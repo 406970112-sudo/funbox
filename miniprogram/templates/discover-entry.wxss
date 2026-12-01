@@ -148,6 +148,37 @@
 .holiday-art-sheet::before { left: 13rpx; }
 .holiday-art-sheet::after { right: 13rpx; }
 
+.party-entry {
+  background: linear-gradient(155deg, #fffaf0 0%, #fef3dc 100%);
+  border-color: rgba(245, 158, 11, 0.16);
+}
+.party-entry .discover-desc { color: #7c582b; }
+.party-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.party-art-die {
+  position: relative;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 18rpx;
+  background: linear-gradient(145deg, #ffffff, #fff2d6);
+  border: 2rpx solid #ffffff;
+  box-shadow: 5rpx 6rpx 0 #f2cfa0, 6rpx 10rpx 18rpx rgba(180, 83, 9, 0.22);
+  transform: rotate(-8deg);
+}
+.party-art-pip {
+  position: absolute;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #ea580c;
+}
+.party-art-pip-tl { top: 12rpx; left: 12rpx; }
+.party-art-pip-center { top: 28rpx; left: 28rpx; background: #ef4444; transform: scale(1.15); }
+.party-art-pip-br { bottom: 12rpx; right: 12rpx; }
+
 .motion-reduced .discover-card, .motion-reduced .discover-entry-art { transition: none; }
 .motion-reduced .discover-card-pressed, .motion-reduced .discover-card-pressed .discover-entry-art { transform: none; }
 

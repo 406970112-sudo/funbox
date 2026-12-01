@@ -102,6 +102,7 @@
 .recent-dot-lottery { background: #ef4b38; }
 .recent-dot-holidays { background: #12916a; }
 .recent-dot-memes { background: #7b61ff; }
+.recent-dot-party { background: #f59e0b; }
 
 /* Spring Sliding Category Segmented Bar */
 .category-seg {

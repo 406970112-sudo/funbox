@@ -189,9 +189,19 @@
       </view>
       <view wx:if="{{room.status === 'settled'}}" class="toolbar"><button class="tiny" hover-class="fb-tap-btn" data-sheet="ledger" bindtap="openSheet"><text>整桌账本</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="settings" bindtap="openSheet"><text>规则摘要</text><view class="toolbar-arrow" aria-hidden="true"></view></button></view>
       <text wx:if="{{settlementCopyError}}" class="error-banner" role="alert">{{settlementCopyError}}</text>
+      <button wx:if="{{room.status === 'settled'}}" class="poster-trigger-button" hover-class="motion-pressed" bindtap="openSettlementPoster">生成战报海报 · 发微信群</button>
       <button wx:if="{{room.status === 'settled'}}" class="secondary-button" hover-class="motion-pressed" bindtap="copySettlement">复制完整结算清单</button>
       <button wx:if="{{room.status === 'settled'}}" class="primary-button" hover-class="motion-pressed" bindtap="openPokerCreate">再开一局</button>
       <button class="secondary-button" hover-class="motion-pressed" bindtap="goHome">返回首页</button>
+      <score-poster-sheet
+        wx:if="{{room.status === 'settled'}}"
+        visible="{{posterSheetOpen}}"
+        room="{{room}}"
+        settlementRows="{{settlementRows}}"
+        settlementTransfers="{{settlementTransfers}}"
+        settlementRateText="{{poker.rateMoney || ''}}"
+        bindclose="closeSettlementPoster"
+      />
     </block>
     <view class="action-dock" wx:if="{{!poker.ended}}">
       <block wx:if="{{poker.betweenHands}}"><button class="primary-button" hover-class="motion-pressed" wx:if="{{isHost}}" disabled="{{!poker.canStart}}" loading="{{busy}}" bindtap="startHand">{{poker.canStart ? (poker.latestFinishedHand ? '开始下一场 · 第 ' : '开始第 ') + poker.nextHandNumber + ' 场' : '至少 2 人入座才能开始'}}</button><button wx:if="{{isHost}}" class="secondary-button dismiss-button" hover-class="motion-pressed" data-sheet="ledger" bindtap="openSheet" disabled="{{!poker.canManage}}">散场 · 核对整桌账本</button><text wx:else class="waiting-copy">{{poker.seatNotice === 'left' ? '申请重新入座后，等待房主确认' : poker.seatNotice === 'pending' ? '入座申请已提交，等待房主确认' : '等待房主开场'}}</text></block>

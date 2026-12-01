@@ -1,0 +1,212 @@
+const { buildPosterModel, drawPosterOnCanvas } = require("../../utils/score-poster");
+const haptics = require("../../utils/haptics");
+
+const THEME_KEYS = ["blue", "gold", "dark"];
+
+Component({
+  properties: {
+    visible: { type: Boolean, value: false },
+    room: { type: Object, value: null },
+    settlementRows: { type: Array, value: [] },
+    settlementTransfers: { type: Array, value: [] },
+    settlementRateText: { type: String, value: "" },
+  },
+
+  data: {
+    themeIndex: 0,
+    themeKey: "blue",
+    showTransfers: true,
+    showMoney: true,
+    model: null,
+    exporting: false,
+    canvasWidth: 750,
+    canvasHeight: 920,
+    toastText: "",
+    toastTone: "success",
+    toastNonce: 0,
+  },
+
+  observers: {
+    "visible, room, settlementRows, settlementTransfers, settlementRateText": function (visible) {
+      if (visible) this.rebuildModel();
+    },
+  },
+
+  methods: {
+    showNotice(text, tone = "success") {
+      this.setData({
+        toastText: text,
+        toastTone: tone,
+        toastNonce: (this.data.toastNonce || 0) + 1,
+      });
+    },
+
+    rebuildModel() {
+      const model = buildPosterModel({
+        room: this.properties.room,
+        settlementRows: this.properties.settlementRows,
+        settlementTransfers: this.properties.settlementTransfers,
+        settlementRateText: this.properties.settlementRateText,
+        options: {
+          showTransfers: this.data.showTransfers,
+          showMoney: this.data.showMoney,
+        },
+      });
+      this.setData({
+        model,
+        canvasWidth: model.width,
+        canvasHeight: model.height,
+      });
+    },
+
+    selectTheme(event) {
+      const idx = Number(event.currentTarget.dataset.index);
+      const key = THEME_KEYS[idx] || "blue";
+      if (key === this.data.themeKey) return;
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.setData({ themeIndex: idx, themeKey: key });
+    },
+
+    toggleTransfers() {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.setData({ showTransfers: !this.data.showTransfers }, () => this.rebuildModel());
+    },
+
+    toggleMoney() {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.setData({ showMoney: !this.data.showMoney }, () => this.rebuildModel());
+    },
+
+    close() {
+      if (this.data.exporting) return;
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.triggerEvent("close");
+    },
+
+    noop() {},
+
+    renderToTempFile() {
+      return new Promise((resolve, reject) => {
+        const model = this.data.model;
+        if (!model) {
+          reject(new Error("poster_empty"));
+          return;
+        }
+        const query = this.createSelectorQuery();
+        query
+          .select("#scorePosterCanvas")
+          .fields({ node: true, size: true })
+          .exec((res) => {
+            const target = res && res[0];
+            if (!target || !target.node) {
+              reject(new Error("canvas_unavailable"));
+              return;
+            }
+            try {
+              const canvas = target.node;
+              const dpr = 2;
+              canvas.width = model.width * dpr;
+              canvas.height = model.height * dpr;
+              const ctx = canvas.getContext("2d");
+              ctx.scale(dpr, dpr);
+              drawPosterOnCanvas(ctx, model, this.data.themeKey);
+              wx.canvasToTempFilePath({
+                canvas,
+                x: 0,
+                y: 0,
+                width: model.width,
+                height: model.height,
+                destWidth: model.width * dpr,
+                destHeight: model.height * dpr,
+                fileType: "png",
+                success: (fileRes) => resolve(fileRes.tempFilePath),
+                fail: reject,
+              });
+            } catch (error) {
+              reject(error);
+            }
+          });
+      });
+    },
+
+    async sharePoster() {
+      if (this.data.exporting) return;
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+      this.setData({ exporting: true });
+      try {
+        const filePath = await this.renderToTempFile();
+        if (typeof wx.showShareImageMenu === "function") {
+          wx.showShareImageMenu({
+            path: filePath,
+            success: () => {
+              if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+              this.showNotice("已打开微信转发菜单", "success");
+            },
+            fail: (err) => {
+              if (err && /cancel/i.test(err.errMsg || "")) return;
+              this.saveTempFileToAlbum(filePath);
+            },
+          });
+        } else {
+          await this.saveTempFileToAlbum(filePath);
+        }
+      } catch (error) {
+        if (haptics && haptics.notifyWarn) haptics.notifyWarn();
+        this.showNotice("战报生成失败，请重试", "error");
+      } finally {
+        this.setData({ exporting: false });
+      }
+    },
+
+    async savePoster() {
+      if (this.data.exporting) return;
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+      this.setData({ exporting: true });
+      try {
+        const filePath = await this.renderToTempFile();
+        await this.saveTempFileToAlbum(filePath);
+      } catch (error) {
+        if (haptics && haptics.notifyWarn) haptics.notifyWarn();
+        this.showNotice("保存失败，请重试", "error");
+      } finally {
+        this.setData({ exporting: false });
+      }
+    },
+
+    saveTempFileToAlbum(filePath) {
+      return new Promise((resolve) => {
+        wx.saveImageToPhotosAlbum({
+          filePath,
+          success: () => {
+            if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+            this.showNotice("高清战报已保存到相册", "success");
+            resolve(true);
+          },
+          fail: (err) => {
+            const msg = String((err && err.errMsg) || "");
+            if (/cancel/i.test(msg)) {
+              resolve(false);
+              return;
+            }
+            if (/auth|deny|authorize/i.test(msg)) {
+              wx.showModal({
+                title: "需要相册权限",
+                content: "请在设置中允许 FunBox 保存图片到相册，以便保存高清战报。",
+                confirmText: "去设置",
+                success: (modalRes) => {
+                  if (modalRes.confirm && typeof wx.openSetting === "function") {
+                    wx.openSetting({});
+                  }
+                },
+              });
+            } else {
+              if (haptics && haptics.notifyWarn) haptics.notifyWarn();
+              this.showNotice("保存相册失败，请稍后重试", "error");
+            }
+            resolve(false);
+          },
+        });
+      });
+    },
+  },
+});

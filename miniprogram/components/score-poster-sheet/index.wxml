@@ -1,0 +1,102 @@
+<view wx:if="{{visible}}" class="poster-mask" bindtap="close" catchtouchmove="noop">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
+  <view class="poster-sheet" catchtap="noop">
+    <view class="poster-sheet-handle"></view>
+    <view class="poster-sheet-head">
+      <view>
+        <text class="poster-sheet-title">牌局战报海报</text>
+        <text class="poster-sheet-sub">支持直接转发微信群或保存高清长图</text>
+      </view>
+      <view class="poster-close-btn" bindtap="close" role="button" aria-label="关闭战报海报">×</view>
+    </view>
+
+    <!-- 3-Way Spring Theme Switcher -->
+    <view class="fb-spring-seg poster-theme-seg">
+      <view class="fb-spring-thumb poster-theme-thumb" style="transform: translateX({{themeIndex * 100}}%);" aria-hidden="true"></view>
+      <view class="poster-theme-tab {{themeIndex === 0 ? 'poster-theme-tab-active' : ''}}" data-index="0" bindtap="selectTheme">经典爽蓝</view>
+      <view class="poster-theme-tab {{themeIndex === 1 ? 'poster-theme-tab-active' : ''}}" data-index="1" bindtap="selectTheme">雀神流金</view>
+      <view class="poster-theme-tab {{themeIndex === 2 ? 'poster-theme-tab-active' : ''}}" data-index="2" bindtap="selectTheme">极夜霓虹</view>
+    </view>
+
+    <scroll-view scroll-y class="poster-scroll">
+      <view wx:if="{{model}}" class="poster-card poster-theme-{{themeKey}}">
+        <view class="poster-glow" aria-hidden="true"></view>
+        <view class="poster-card-top">
+          <view class="poster-game-tag">{{model.gameTag}}</view>
+          <text class="poster-date">{{model.dateText}}</text>
+        </view>
+        <text class="poster-room-title">{{model.roomTitle}}</text>
+        <text class="poster-meta-line">{{model.metaLine}}</text>
+
+        <!-- MVP Spotlight -->
+        <view wx:if="{{model.mvp}}" class="poster-mvp">
+          <view class="poster-mvp-left">
+            <view class="poster-mvp-avatar">榜</view>
+            <view class="poster-mvp-copy">
+              <view class="poster-mvp-name-row">
+                <text class="poster-mvp-name">{{model.mvp.name}}</text>
+                <view class="poster-mvp-badge">本场榜首</view>
+              </view>
+              <text class="poster-mvp-comment">{{model.commentary}}</text>
+            </view>
+          </view>
+          <view class="poster-mvp-right">
+            <text class="poster-mvp-primary">{{model.mvp.primaryValue}}</text>
+            <text class="poster-mvp-secondary">{{model.mvp.secondaryValue}}</text>
+          </view>
+        </view>
+
+        <!-- Standings Board -->
+        <view class="poster-board">
+          <text class="poster-board-title">本场战绩榜</text>
+          <view wx:for="{{model.rows}}" wx:key="rank" class="poster-stand-row">
+            <view class="poster-rank-dot {{index === 0 ? 'poster-rank-top' : ''}}">{{item.rank}}</view>
+            <text class="poster-stand-name">{{item.name}}</text>
+            <view class="poster-stand-bar-track">
+              <view class="poster-stand-bar {{item.negative ? 'poster-stand-bar-neg' : 'poster-stand-bar-pos'}}" style="width: {{item.barPct}}%;"></view>
+            </view>
+            <text class="poster-stand-val {{item.positive ? 'poster-val-pos' : item.negative ? 'poster-val-neg' : ''}}">{{item.valueText}}</text>
+          </view>
+        </view>
+
+        <!-- Transfers -->
+        <view wx:if="{{model.showTransfersBox}}" class="poster-transfers">
+          <text class="poster-tr-head">{{model.transfers.length ? '最优转账建议（共 ' + model.totalTransferCount + ' 笔结清）' : '最优转账建议 · 本局无需转账'}}</text>
+          <view wx:for="{{model.transfers}}" wx:key="index" class="poster-tr-row">
+            <text class="poster-tr-names">{{item.fromName}} → {{item.toName}}</text>
+            <text class="poster-tr-amt">{{item.amountText}}</text>
+          </view>
+        </view>
+
+        <!-- Brand Footer -->
+        <view class="poster-footer">
+          <view>
+            <text class="poster-brand-main">FunBox · 开心玩，清楚记</text>
+            <text class="poster-brand-sub">微信搜索「FunBox」下次直接扫码开局</text>
+          </view>
+          <view class="poster-brand-stamp">FunBox</view>
+        </view>
+      </view>
+
+      <!-- Display Options -->
+      <view class="poster-options">
+        <view class="poster-option-row" bindtap="toggleTransfers">
+          <text class="poster-option-label">显示最优转账建议</text>
+          <view class="poster-switch {{showTransfers ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>
+        </view>
+        <view class="poster-option-row" bindtap="toggleMoney">
+          <text class="poster-option-label">显示换算金额（关闭仅晒积分）</text>
+          <view class="poster-switch {{showMoney ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="poster-actions">
+      <button class="poster-btn-primary" loading="{{exporting}}" disabled="{{exporting}}" bindtap="sharePoster">发给好友 / 微信群</button>
+      <button class="poster-btn-secondary" disabled="{{exporting}}" bindtap="savePoster">保存相册</button>
+    </view>
+  </view>
+
+  <!-- Hidden High-Res Offscreen Canvas 2D -->
+  <canvas type="2d" id="scorePosterCanvas" class="poster-hidden-canvas" style="width: {{canvasWidth}}px; height: {{canvasHeight}}px;"></canvas>
+</view>

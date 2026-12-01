@@ -30,7 +30,7 @@ Page({
         const toolGroups = {
           life: featureEntries.lottery !== "hidden" || featureEntries.holidays !== "hidden",
           notes: featureEntries.notebook !== "hidden",
-          fun: featureEntries.memes !== "hidden",
+          fun: featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
         };
         this.setData({ featureEntries, toolGroups });
       }),
@@ -85,4 +85,6 @@ Page({
   openNotebook() { this.openTool("notebook"); },
 
   openMemes() { this.openTool("memes"); },
+
+  openParty() { this.openTool("party"); },
 });

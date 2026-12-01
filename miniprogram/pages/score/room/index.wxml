@@ -323,9 +323,18 @@
         <template is="mahjong-handover-rows" data="{{handoverHistory: handoverHistory}}" />
       </view>
       <text wx:if="{{settlementCopyError}}" class="error-banner" role="alert">{{settlementCopyError}}</text>
+      <button class="poster-trigger-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openSettlementPoster">生成战报海报 · 发微信群</button>
       <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="copySettlement">复制完整结算清单</button>
       <button class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="rematch">再开一局</button>
       <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="goHome">返回首页</button>
+      <score-poster-sheet
+        visible="{{posterSheetOpen}}"
+        room="{{room}}"
+        settlementRows="{{settlementRows}}"
+        settlementTransfers="{{settlementTransfers}}"
+        settlementRateText="{{settlementRateText}}"
+        bindclose="closeSettlementPoster"
+      />
     </block>
 
     <block wx:else>

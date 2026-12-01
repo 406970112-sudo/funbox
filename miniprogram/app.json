@@ -93,7 +93,7 @@
     },
     {
       "root": "packages/discover",
-      "pages": ["index/index", "holidays/index"]
+      "pages": ["index/index", "holidays/index", "party/index"]
     },
     {
       "root": "packages/lottery",

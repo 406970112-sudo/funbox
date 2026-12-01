@@ -5,8 +5,18 @@ const {
   evaluateTicket,
 } = require("../utils/lottery-format");
 const { fetchIssueDetail, lotteryErrorMessage } = require("../utils/lottery-api");
+const {
+  generateRandomSelection,
+  isSelectionComplete,
+  savePick,
+  removePick,
+  evaluateSavedPicks,
+} = require("../utils/lottery-picks");
 const { reduceMotionEnabled } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
+
+const SHAKE_THRESHOLD = 1.7;
+const SHAKE_COOLDOWN_MS = 1200;
 
 function createEmptySelection(config) {
   if (config.mode === "pool") {
@@ -119,6 +129,10 @@ Page({
     errorMessage: "",
     checkerOpen: true,
     checker: null,
+    canSaveSelection: false,
+    pickNoteInput: "",
+    savedPicks: [],
+    vaultWonCount: 0,
     reduceMotion: false,
     confettiTrigger: 0,
     toastText: "",
@@ -128,17 +142,84 @@ Page({
 
   onShow() {
     this.setData({ reduceMotion: reduceMotionEnabled() });
+    this.startShakeWatch();
+  },
+
+  onHide() {
+    this.stopShakeWatch();
+  },
+
+  onUnload() {
+    this.stopShakeWatch();
+  },
+
+  startShakeWatch() {
+    if (this._shakeBound || typeof wx === "undefined" || typeof wx.onAccelerometerChange !== "function") return;
+    this._shakeBound = true;
+    this._lastShakeAt = 0;
+    this._onAccel = (res) => {
+      if (!this.data.draw || !this.data.checkerOpen) return;
+      const magnitude = Math.sqrt((res.x || 0) ** 2 + (res.y || 0) ** 2 + (res.z || 0) ** 2);
+      const now = Date.now();
+      if (magnitude > SHAKE_THRESHOLD && now - this._lastShakeAt > SHAKE_COOLDOWN_MS) {
+        this._lastShakeAt = now;
+        this.quickPick();
+      }
+    };
+    try {
+      wx.onAccelerometerChange(this._onAccel);
+      if (typeof wx.startAccelerometer === "function") {
+        wx.startAccelerometer({ interval: "normal" });
+      }
+    } catch (error) {
+      // Ignore accelerometer errors on unsupported runtimes.
+    }
+  },
+
+  stopShakeWatch() {
+    if (!this._shakeBound) return;
+    this._shakeBound = false;
+    try {
+      if (typeof wx.offAccelerometerChange === "function" && this._onAccel) {
+        wx.offAccelerometerChange(this._onAccel);
+      }
+      if (typeof wx.stopAccelerometer === "function") {
+        wx.stopAccelerometer({});
+      }
+    } catch (error) {
+      // Ignore cleanup errors.
+    }
+    this._onAccel = null;
   },
 
   showToast(text, tone = "success") {
     this.setData({ toastText: text, toastTone: tone, toastNonce: (this.data.toastNonce || 0) + 1 });
   },
 
+  refreshSavedPicks(game, draw, celebrateIfWon = false) {
+    const vault = evaluateSavedPicks(game, draw);
+    const patch = {
+      savedPicks: vault.items,
+      vaultWonCount: vault.wonCount,
+    };
+    if (celebrateIfWon && vault.wonCount > 0) {
+      patch.confettiTrigger = Date.now();
+      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+      patch.toastText = `守号本本期命中 ${vault.wonCount} 注！`;
+      patch.toastTone = "success";
+      patch.toastNonce = (this.data.toastNonce || 0) + 1;
+    }
+    this.setData(patch);
+  },
+
   applyCheckerUpdate(hitPicked = false) {
     const prevWon = Boolean(this.data.checker && this.data.checker.evalResult && this.data.checker.evalResult.won);
     const nextChecker = buildCheckerView(this.data.game, this.data.draw, this._selection);
     const nextWon = Boolean(nextChecker && nextChecker.evalResult && nextChecker.evalResult.won);
-    const patch = { checker: nextChecker };
+    const patch = {
+      checker: nextChecker,
+      canSaveSelection: isSelectionComplete(this.data.game, this._selection),
+    };
     if (!prevWon && nextWon) {
       patch.confettiTrigger = Date.now();
       if (haptics && haptics.notifySuccess) haptics.notifySuccess();
@@ -200,9 +281,11 @@ Page({
         prevIssue: res.prevIssue || "",
         nextIssue: res.nextIssue || "",
         checker: buildCheckerView(meta.game, draw, this._selection),
+        canSaveSelection: isSelectionComplete(meta.game, this._selection),
         loading: false,
         errorMessage: "",
       });
+      this.refreshSavedPicks(meta.game, draw, true);
     } catch (error) {
       if (this._reqSeq !== token) return;
       this.setData({
@@ -311,7 +394,92 @@ Page({
     this._selection = createEmptySelection(config);
     this.setData({
       checker: buildCheckerView(this.data.game, this.data.draw, this._selection),
+      canSaveSelection: false,
+      pickNoteInput: "",
     });
+  },
+
+  quickPick() {
+    const picked = generateRandomSelection(this.data.game);
+    this._selection = picked;
+    const nextChecker = buildCheckerView(this.data.game, this.data.draw, this._selection);
+    const won = Boolean(nextChecker && nextChecker.evalResult && nextChecker.evalResult.won);
+    const patch = {
+      checker: nextChecker,
+      canSaveSelection: true,
+    };
+    if (won) {
+      patch.confettiTrigger = Date.now();
+      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+      patch.toastText = `手气不错！对照本期 ${nextChecker.evalResult.badge}`;
+      patch.toastTone = "success";
+      patch.toastNonce = (this.data.toastNonce || 0) + 1;
+    } else {
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+      patch.toastText = "已摇出一组随机号码";
+      patch.toastTone = "info";
+      patch.toastNonce = (this.data.toastNonce || 0) + 1;
+    }
+    this.setData(patch);
+  },
+
+  onPickNoteInput(e) {
+    this.setData({ pickNoteInput: e.detail.value });
+  },
+
+  saveCurrentSelection() {
+    if (!isSelectionComplete(this.data.game, this._selection)) {
+      if (haptics && haptics.notifyWarn) haptics.notifyWarn();
+      this.showToast("请先选满一注完整号码", "warn");
+      return;
+    }
+    const res = savePick(this.data.game, this._selection, this.data.pickNoteInput);
+    if (!res.ok) {
+      if (haptics && haptics.notifyWarn) haptics.notifyWarn();
+      this.showToast(res.reason === "duplicate" ? "该组号码已在守号本中" : "号码不完整，无法保存", "warn");
+      return;
+    }
+    if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+    this.setData({ pickNoteInput: "" });
+    this.refreshSavedPicks(this.data.game, this.data.draw, false);
+    this.showToast("已存入守号本，开奖自动对号", "success");
+  },
+
+  loadSavedPick(e) {
+    const id = e.currentTarget.dataset.id;
+    const target = (this.data.savedPicks || []).find((item) => item.id === id);
+    if (!target || !target.selection) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
+    this._selection = JSON.parse(JSON.stringify(target.selection));
+    this.setData({
+      checkerOpen: true,
+      checker: buildCheckerView(this.data.game, this.data.draw, this._selection),
+      canSaveSelection: true,
+    });
+    this.showToast(`已载入「${target.note}」`, "info");
+  },
+
+  copySavedPick(e) {
+    const id = e.currentTarget.dataset.id;
+    const target = (this.data.savedPicks || []).find((item) => item.id === id);
+    if (!target) return;
+    const text = `${this.data.gameMeta.name} 守号（${target.note}）：${target.text}`;
+    wx.setClipboardData({
+      data: text,
+      success: () => {
+        if (haptics && haptics.tapLight) haptics.tapLight();
+        this.showToast("已复制守号号码", "success");
+      },
+    });
+  },
+
+  deleteSavedPick(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    removePick(this.data.game, id);
+    if (haptics && haptics.tapLight) haptics.tapLight();
+    this.refreshSavedPicks(this.data.game, this.data.draw, false);
+    this.showToast("已删除该注守号", "info");
   },
 
   onShareAppMessage() {

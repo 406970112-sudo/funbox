@@ -9,6 +9,7 @@ const {
   togglePinnedGame,
 } = require("../utils/lottery-format");
 const { getCachedLatest, fetchLatestDraws, lotteryErrorMessage } = require("../utils/lottery-api");
+const { summarizeVaultForDraw } = require("../utils/lottery-picks");
 
 const ORG_TABS = [
   { key: "all", label: "全部" },
@@ -45,6 +46,7 @@ function buildGameCards(rawGames, pinnedList, activeOrg) {
       stale: Boolean(remote.stale),
       latest,
       metricText,
+      vaultSummary: summarizeVaultForDraw(meta.game, latest),
     };
   });
 
@@ -76,7 +78,11 @@ Page({
   },
 
   onShow() {
-    this.setData({ reduceMotion: reduceMotionEnabled() });
+    const patch = { reduceMotion: reduceMotionEnabled() };
+    if (this.data.rawGames && this.data.rawGames.length) {
+      patch.cards = buildGameCards(this.data.rawGames, this.data.pinnedGames, this.data.activeOrg);
+    }
+    this.setData(patch);
   },
 
   showToast(text, tone = "info") {

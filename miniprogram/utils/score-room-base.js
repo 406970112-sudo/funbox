@@ -171,6 +171,7 @@ module.exports = {
     settlementRows: [],
     settlementTransfers: [],
     hasSettlementTransfers: false,
+    posterSheetOpen: false,
   },
 
   onLoad(options) {
@@ -971,6 +972,16 @@ module.exports = {
     wx.setClipboardData({ data: view.settlementCopyText, fail: () => {
       if (this.pageActive !== false) this.setData({ settlementCopyError: "复制失败，请重试复制结算清单。" });
     } });
+  },
+
+  openSettlementPoster() {
+    if (!this.data.room || this.data.room.status !== "settled") return;
+    if (haptics && haptics.tapMedium) haptics.tapMedium();
+    this.setData({ posterSheetOpen: true });
+  },
+
+  closeSettlementPoster() {
+    this.setData({ posterSheetOpen: false });
   },
 
   rematch() {

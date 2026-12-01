@@ -53,3 +53,20 @@
     </view>
   </view>
 </template>
+
+<template name="discover-party">
+  <view class="discover-card party-entry" bindtap="openParty" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="聚会决定器，摇骰子、大转盘和抽签定庄">
+    <text class="discover-title">聚会决定器</text>
+    <view class="discover-copy">
+      <text class="discover-desc">摇骰 · 转盘</text>
+      <text class="discover-desc">抽签定庄</text>
+    </view>
+    <view class="discover-entry-art party-art" aria-hidden="true">
+      <view class="party-art-die">
+        <view class="party-art-pip party-art-pip-tl"></view>
+        <view class="party-art-pip party-art-pip-center"></view>
+        <view class="party-art-pip party-art-pip-br"></view>
+      </view>
+    </view>
+  </view>
+</template>

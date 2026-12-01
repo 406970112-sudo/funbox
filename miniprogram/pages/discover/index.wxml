@@ -57,11 +57,12 @@
   <view wx:if="{{activeCategory === 'all' && (toolGroups.notes || toolGroups.fun)}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">记录与趣味</text>
-      <text class="group-note">灵感留档 · 斗图解闷</text>
+      <text class="group-note">灵感留档 · 聚会解闷</text>
     </view>
     <view class="discover-grid">
       <block wx:if="{{toolGroups.notes}}"><template is="discover-notebook" /></block>
-      <block wx:if="{{toolGroups.fun}}"><template is="discover-memes" /></block>
+      <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" /></block>
+      <block wx:if="{{featureEntries.party !== 'hidden'}}"><template is="discover-party" /></block>
     </view>
   </view>
 
@@ -78,10 +79,11 @@
   <view wx:elif="{{activeCategory === 'fun' && toolGroups.fun}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">趣味娱乐</text>
-      <text class="group-note">全网热门表情包随手搜</text>
+      <text class="group-note">聚会摇骰定庄 · 热门表情包</text>
     </view>
     <view class="discover-grid">
-      <template is="discover-memes" />
+      <block wx:if="{{featureEntries.party !== 'hidden'}}"><template is="discover-party" /></block>
+      <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" /></block>
     </view>
   </view>
 

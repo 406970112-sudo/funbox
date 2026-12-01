@@ -83,7 +83,10 @@
       </view>
 
       <view wx:if="{{item.latest}}" class="game-issue-row">
-        <text class="game-issue">第 {{item.latest.issue}} 期</text>
+        <view class="game-issue-left">
+          <text class="game-issue">第 {{item.latest.issue}} 期</text>
+          <view wx:if="{{item.vaultSummary && item.vaultSummary.count > 0}}" class="vault-hall-badge {{item.vaultSummary.won ? 'vault-hall-won' : ''}}">{{item.vaultSummary.badgeText}}</view>
+        </view>
         <text class="game-date">{{item.latest.dateWithWeek}}</text>
       </view>
       <view wx:else class="game-issue-row">

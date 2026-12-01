@@ -8,6 +8,7 @@ const paths = {
   memes: "/packages/meme/library/index",
   holidays: "/packages/discover/holidays/index",
   lottery: "/packages/lottery/index/index",
+  party: "/packages/discover/party/index",
 };
 
 const TOOL_CATALOG = [
@@ -15,6 +16,7 @@ const TOOL_CATALOG = [
   { id: "holidays", title: "节假日倒计时", category: "life", shortLabel: "节假日" },
   { id: "notebook", title: "笔记本", category: "notes", shortLabel: "笔记本" },
   { id: "memes", title: "表情包", category: "fun", shortLabel: "表情包" },
+  { id: "party", title: "聚会决定器", category: "fun", shortLabel: "聚会决定器" },
 ];
 
 function discoverPath(entry, loggedIn = false) {
