@@ -2,6 +2,7 @@ const {
   WHEEL_PRESETS,
   WHEEL_COLORS,
   rollDiceValues,
+  attachDiceCoords,
   spinWheelTarget,
   normalizePlayerNames,
   drawSeats,
@@ -14,6 +15,11 @@ const haptics = require("../../../utils/haptics");
 
 const SHAKE_THRESHOLD = 1.65;
 const SHAKE_COOLDOWN_MS = 1000;
+const DICE_ROLL_DELAYS = [85, 95, 105, 120, 135, 155, 180];
+
+function decorateSeats(seats, revealed = true) {
+  return (seats || []).map((seat) => ({ ...seat, revealed }));
+}
 
 Page({
   data: {
@@ -30,8 +36,10 @@ Page({
     diceTotal: 0,
     dicePattern: "",
     diceRolling: false,
+    trayShaking: false,
     cupMode: false,
     cupClosed: false,
+    cupShaking: false,
 
     // Wheel state
     presetKey: "food",
@@ -46,16 +54,18 @@ Page({
     playerCount: 4,
     playerNames: ["玩家 1", "玩家 2", "玩家 3", "玩家 4"],
     seats: [],
-    seatShuffling: false,
+    seatPhase: "idle", // idle | shuffling | revealing
+    seatStatusText: "4 人自动配东南西北",
+    dealerSuspense: false,
   },
 
   onLoad() {
     const initialRoll = rollDiceValues(3);
     const savedCustom = loadCustomWheelItems();
-    const initialSeats = drawSeats(this.data.playerNames, 4);
+    const initialSeats = decorateSeats(drawSeats(this.data.playerNames, 4), true);
     this.setData({
       reduceMotion: reduceMotionEnabled(),
-      diceList: initialRoll.dice,
+      diceList: attachDiceCoords(initialRoll.dice, "rest"),
       diceTotal: initialRoll.total,
       dicePattern: initialRoll.pattern,
       wheelItems: savedCustom && savedCustom.length >= 2 ? savedCustom : [...WHEEL_PRESETS.food.items],
@@ -85,10 +95,14 @@ Page({
   clearTimers() {
     if (this._diceTimer) clearTimeout(this._diceTimer);
     if (this._wheelTimer) clearTimeout(this._wheelTimer);
-    if (this._seatTimer) clearTimeout(this._seatTimer);
+    if (this._seatTimers && this._seatTimers.length) {
+      this._seatTimers.forEach((id) => clearTimeout(id));
+    }
     this._diceTimer = null;
     this._wheelTimer = null;
-    this._seatTimer = null;
+    this._seatTimers = [];
+    this._diceRunToken = (this._diceRunToken || 0) + 1;
+    this._seatRunToken = (this._seatRunToken || 0) + 1;
   },
 
   showToast(text, tone = "success") {
@@ -155,6 +169,7 @@ Page({
 
   // ================= DICE =================
   selectDiceCount(event) {
+    if (this.data.diceRolling || this.data.cupShaking) return;
     const count = Number(event.currentTarget.dataset.count) || 3;
     if (count === this.data.diceCount) return;
     if (haptics && haptics.tapLight) haptics.tapLight();
@@ -162,67 +177,144 @@ Page({
   },
 
   toggleCupMode() {
+    if (this.data.diceRolling || this.data.cupShaking) return;
     if (haptics && haptics.tapLight) haptics.tapLight();
     const next = !this.data.cupMode;
     this.setData({
       cupMode: next,
       cupClosed: next ? this.data.cupClosed : false,
+      cupShaking: false,
     });
   },
 
   rollDice() {
+    if (this.data.diceRolling || this.data.cupShaking) return;
     if (this._diceTimer) clearTimeout(this._diceTimer);
-    const result = rollDiceValues(this.data.diceCount);
-    if (haptics && haptics.tapMedium) haptics.tapMedium();
+    const token = (this._diceRunToken || 0) + 1;
+    this._diceRunToken = token;
+
+    const finalResult = rollDiceValues(this.data.diceCount);
+    const reduced = this.data.reduceMotion;
 
     if (this.data.cupMode) {
+      this._pendingCupResult = finalResult;
+      if (reduced) {
+        if (haptics && haptics.tapMedium) haptics.tapMedium();
+        this.setData({
+          diceList: attachDiceCoords(finalResult.dice, "rest", this.data.diceList),
+          diceTotal: finalResult.total,
+          dicePattern: finalResult.pattern,
+          cupClosed: true,
+          cupShaking: false,
+          trayShaking: false,
+        });
+        this.showToast("已扣盅摇好，点击开盅揭晓", "info");
+        return;
+      }
+
+      // Shake the closed cup vigorously with 3 rhythmic haptic knocks
+      if (haptics && haptics.tapLight) haptics.tapLight();
       this.setData({
-        diceList: result.dice,
-        diceTotal: result.total,
-        dicePattern: result.pattern,
-        diceRolling: false,
         cupClosed: true,
-        _pendingDiceCelebrate: result.celebrate,
+        cupShaking: true,
+        trayShaking: true,
+        diceList: attachDiceCoords(finalResult.dice, "roll", this.data.diceList),
+        diceTotal: finalResult.total,
+        dicePattern: finalResult.pattern,
       });
-      this.showToast("已扣盅摇好，点击开盅揭晓", "info");
+      setTimeout(() => {
+        if (this._diceRunToken === token && haptics && haptics.tapLight) haptics.tapLight();
+      }, 220);
+      setTimeout(() => {
+        if (this._diceRunToken === token && haptics && haptics.tapLight) haptics.tapLight();
+      }, 440);
+      this._diceTimer = setTimeout(() => {
+        if (this._diceRunToken !== token) return;
+        this._diceTimer = null;
+        if (haptics && haptics.tapMedium) haptics.tapMedium();
+        this.setData({
+          cupShaking: false,
+          trayShaking: false,
+          diceList: attachDiceCoords(finalResult.dice, "rest", this.data.diceList),
+        });
+        this.showToast("已扣盅摇好，点击开盅揭晓", "info");
+      }, 760);
       return;
     }
 
-    this.setData({
-      diceList: result.dice,
-      diceTotal: result.total,
-      dicePattern: result.pattern,
-      diceRolling: !this.data.reduceMotion,
-      cupClosed: false,
-    });
-
-    if (result.celebrate) {
-      this.triggerConfetti();
-      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+    if (reduced) {
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+      this.setData({
+        diceList: attachDiceCoords(finalResult.dice, "rest", this.data.diceList),
+        diceTotal: finalResult.total,
+        dicePattern: finalResult.pattern,
+        diceRolling: false,
+        trayShaking: false,
+        cupClosed: false,
+      });
+      if (finalResult.celebrate) {
+        this.triggerConfetti();
+        if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+      }
+      return;
     }
 
-    this._diceTimer = setTimeout(() => {
+    // Multi-frame physical bounce & tumble inside the dice arena
+    let step = 0;
+    const runBounceStep = () => {
+      if (this._diceRunToken !== token) return;
+      if (step < DICE_ROLL_DELAYS.length) {
+        const frameRoll = rollDiceValues(this.data.diceCount);
+        const scattered = attachDiceCoords(frameRoll.dice, "roll", this.data.diceList);
+        if (step % 2 === 0 && haptics && haptics.tapLight) haptics.tapLight();
+        this.setData({
+          diceList: scattered,
+          diceRolling: true,
+          trayShaking: step < 4,
+          cupClosed: false,
+        });
+        const wait = DICE_ROLL_DELAYS[step];
+        step += 1;
+        this._diceTimer = setTimeout(runBounceStep, wait);
+        return;
+      }
+
+      // Final landing frame: glide cleanly into resting layout with spring settle
       this._diceTimer = null;
-      this.setData({ diceRolling: false });
-    }, 460);
+      const landed = attachDiceCoords(finalResult.dice, "rest", this.data.diceList);
+      this.setData({
+        diceList: landed,
+        diceTotal: finalResult.total,
+        dicePattern: finalResult.pattern,
+        diceRolling: false,
+        trayShaking: false,
+      });
+      if (finalResult.celebrate) {
+        this.triggerConfetti();
+        if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+      } else if (haptics && haptics.tapMedium) {
+        haptics.tapMedium();
+      }
+    };
+
+    runBounceStep();
   },
 
   openCup() {
-    if (!this.data.cupClosed) return;
+    if (!this.data.cupClosed || this.data.cupShaking) return;
     if (haptics && haptics.tapMedium) haptics.tapMedium();
+    const res = this._pendingCupResult;
+    const settledDice = res
+      ? attachDiceCoords(res.dice, "rest", this.data.diceList)
+      : this.data.diceList;
     this.setData({
       cupClosed: false,
-      diceRolling: !this.data.reduceMotion,
+      diceList: settledDice,
     });
-    if (this.data.dicePattern) {
+    if (res && res.celebrate) {
       this.triggerConfetti();
       if (haptics && haptics.notifySuccess) haptics.notifySuccess();
     }
-    if (this._diceTimer) clearTimeout(this._diceTimer);
-    this._diceTimer = setTimeout(() => {
-      this._diceTimer = null;
-      this.setData({ diceRolling: false });
-    }, 420);
   },
 
   // ================= SPIN WHEEL =================
@@ -413,6 +505,7 @@ Page({
 
   // ================= DEALER / SEAT DRAW =================
   selectPlayerCount(event) {
+    if (this.data.seatPhase !== "idle") return;
     const count = Number(event.currentTarget.dataset.count) || 4;
     if (count === this.data.playerCount) return;
     if (haptics && haptics.tapLight) haptics.tapLight();
@@ -420,7 +513,9 @@ Page({
     this.setData({
       playerCount: count,
       playerNames: names,
-      seats: drawSeats(names, count),
+      seats: decorateSeats(drawSeats(names, count), true),
+      seatStatusText: count === 4 ? "4 人自动配东南西北" : "随机生成先手顺位",
+      dealerSuspense: false,
     });
   },
 
@@ -431,27 +526,122 @@ Page({
     this.setData({ playerNames: names });
   },
 
+  scheduleSeatTimer(fn, delay) {
+    if (!this._seatTimers) this._seatTimers = [];
+    const id = setTimeout(fn, delay);
+    this._seatTimers.push(id);
+    return id;
+  },
+
+  finishSeatReveal(token) {
+    if (this._seatRunToken !== token || this.data.seatPhase === "idle") return;
+    const dealer = this.data.seats && this.data.seats[0];
+    this.setData({
+      seatPhase: "idle",
+      dealerSuspense: false,
+      seatStatusText: this.data.playerCount === 4 ? "4 人自动配东南西北" : "随机生成先手顺位",
+    });
+    if (dealer) {
+      this.triggerConfetti();
+      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+      this.showToast(`「${dealer.name}」抽中${dealer.seatLabel}本局庄家！`, "success");
+    }
+  },
+
+  tapSeatCard(event) {
+    if (this.data.seatPhase !== "revealing") return;
+    const idx = Number(event.currentTarget.dataset.index);
+    const seats = [...(this.data.seats || [])];
+    if (!seats[idx] || seats[idx].revealed) return;
+    seats[idx] = { ...seats[idx], revealed: true };
+    if (haptics && haptics.tapLight) haptics.tapLight();
+    const allRevealed = seats.every((s) => s.revealed);
+    this.setData({ seats });
+    if (allRevealed) {
+      this.finishSeatReveal(this._seatRunToken);
+    }
+  },
+
   shuffleSeats() {
-    if (this.data.seatShuffling) return;
-    if (haptics && haptics.tapMedium) haptics.tapMedium();
+    if (this.data.seatPhase !== "idle") return;
+    if (this._seatTimers && this._seatTimers.length) {
+      this._seatTimers.forEach((id) => clearTimeout(id));
+      this._seatTimers = [];
+    }
+    const token = (this._seatRunToken || 0) + 1;
+    this._seatRunToken = token;
+
     const names = normalizePlayerNames(this.data.playerNames, this.data.playerCount);
-    const nextSeats = drawSeats(names, this.data.playerCount);
+    const nextSeats = decorateSeats(drawSeats(names, this.data.playerCount), false);
 
     if (this.data.reduceMotion) {
-      this.setData({ seats: nextSeats });
-      this.showToast(`「${nextSeats[0].name}」抽中本局庄家`, "success");
+      if (haptics && haptics.tapMedium) haptics.tapMedium();
+      const revealedSeats = decorateSeats(nextSeats, true);
+      this.setData({
+        seats: revealedSeats,
+        seatPhase: "idle",
+        dealerSuspense: false,
+      });
+      this.showToast(`「${revealedSeats[0].name}」抽中本局庄家`, "success");
       return;
     }
 
-    this.setData({ seatShuffling: true });
-    if (this._seatTimer) clearTimeout(this._seatTimer);
-    this._seatTimer = setTimeout(() => {
-      this._seatTimer = null;
-      this.setData({ seats: nextSeats, seatShuffling: false });
-      this.triggerConfetti();
-      if (haptics && haptics.notifySuccess) haptics.notifySuccess();
-      this.showToast(`「${nextSeats[0].name}」抽中本局庄家！`, "success");
-    }, 260);
+    // Stage 1: Flip current cards face-down first (no spoiler!), then swap shuffled data while hidden
+    if (haptics && haptics.tapMedium) haptics.tapMedium();
+    const hiddenCurrent = decorateSeats(this.data.seats, false);
+    this.setData({
+      seats: hiddenCurrent,
+      seatPhase: "shuffling",
+      seatStatusText: "正在合牌洗签…",
+      dealerSuspense: false,
+    });
+
+    this.scheduleSeatTimer(() => {
+      if (this._seatRunToken !== token) return;
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.setData({ seats: nextSeats });
+    }, 240);
+
+    // Stage 2: Deal back to slots & reveal non-dealer seats one by one (reverse order)
+    this.scheduleSeatTimer(() => {
+      if (this._seatRunToken !== token) return;
+      this.setData({
+        seatPhase: "revealing",
+        seatStatusText: "依次翻签揭晓中…",
+      });
+
+      const total = nextSeats.length;
+      const revealOrder = [];
+      for (let i = total - 1; i >= 1; i -= 1) revealOrder.push(i);
+
+      revealOrder.forEach((seatIdx, step) => {
+        this.scheduleSeatTimer(() => {
+          if (this._seatRunToken !== token || this.data.seatPhase !== "revealing") return;
+          const cur = [...this.data.seats];
+          if (!cur[seatIdx] || cur[seatIdx].revealed) return;
+          cur[seatIdx] = { ...cur[seatIdx], revealed: true };
+          if (haptics && haptics.tapLight) haptics.tapLight();
+          const remainingOnlyDealer = cur.slice(1).every((s) => s.revealed) && !cur[0].revealed;
+          this.setData({
+            seats: cur,
+            dealerSuspense: remainingOnlyDealer,
+            seatStatusText: remainingOnlyDealer ? "悬念揭晓：谁是本局庄家？" : "依次翻签揭晓中…",
+          });
+        }, 180 + step * 260);
+      });
+
+      // Stage 3: Dramatic pause, then reveal #1 Dealer seat with confetti + haptic celebration!
+      const dealerRevealAt = 180 + revealOrder.length * 260 + 360;
+      this.scheduleSeatTimer(() => {
+        if (this._seatRunToken !== token || this.data.seatPhase !== "revealing") return;
+        const cur = [...this.data.seats];
+        if (cur[0] && !cur[0].revealed) {
+          cur[0] = { ...cur[0], revealed: true };
+          this.setData({ seats: cur });
+        }
+        this.finishSeatReveal(token);
+      }, dealerRevealAt);
+    }, 620);
   },
 
   copySeats() {

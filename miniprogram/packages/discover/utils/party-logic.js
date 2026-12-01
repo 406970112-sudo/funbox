@@ -113,6 +113,54 @@ function rollDiceValues(count = 3, rng = Math.random) {
   return analyzeDiceRoll(values);
 }
 
+const RESTING_SLOTS = {
+  1: [{ x: 50, y: 50 }],
+  2: [{ x: 34, y: 50 }, { x: 66, y: 50 }],
+  3: [{ x: 24, y: 52 }, { x: 50, y: 44 }, { x: 76, y: 54 }],
+  4: [{ x: 32, y: 32 }, { x: 68, y: 34 }, { x: 34, y: 68 }, { x: 66, y: 66 }],
+  5: [{ x: 24, y: 31 }, { x: 50, y: 29 }, { x: 76, y: 32 }, { x: 36, y: 68 }, { x: 64, y: 68 }],
+  6: [{ x: 24, y: 31 }, { x: 50, y: 30 }, { x: 76, y: 31 }, { x: 24, y: 69 }, { x: 50, y: 70 }, { x: 76, y: 69 }],
+};
+
+function attachDiceCoords(dice, mode = "rest", prevDice = [], rng = Math.random) {
+  const list = Array.isArray(dice) ? dice : [];
+  const count = clampInt(list.length || 1, 1, 6);
+  const slots = RESTING_SLOTS[count] || RESTING_SLOTS[3];
+
+  if (mode === "roll") {
+    // Scatter dice broadly inside the bounded arena [17..83]% x [20..80]% with spinning momentum
+    return list.map((die, idx) => {
+      const prev = prevDice[idx] || {};
+      const prevRot = Number(prev.rot) || 0;
+      const dir = (idx % 2 === 0 ? 1 : -1) * (rng() > 0.35 ? 1 : -1);
+      const spin = dir * Math.round(135 + rng() * 195);
+      // Use sector bias + wide jitter so dice bounce all over the box without piling on one spot
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const baseX = count <= 2 ? 24 + idx * 52 : 20 + col * 30;
+      const baseY = count <= 3 ? 50 : 28 + row * 44;
+      const jitterX = (rng() - 0.5) * 44;
+      const jitterY = (rng() - 0.5) * 44;
+      const x = Math.max(15, Math.min(85, Math.round(baseX + jitterX)));
+      const y = Math.max(19, Math.min(81, Math.round(baseY + jitterY)));
+      const scale = Number((0.92 + rng() * 0.22).toFixed(2));
+      return { ...die, x, y, rot: prevRot + spin, scale };
+    });
+  }
+
+  return list.map((die, idx) => {
+    const slot = slots[idx] || { x: 50, y: 50 };
+    const prev = prevDice[idx] || {};
+    const prevRot = Number(prev.rot) || 0;
+    // Settle to nearest full 360 turn plus slight natural tilt (-11..+11 deg)
+    const baseTurn = Math.round(prevRot / 360) * 360;
+    const naturalTilt = Math.round((rng() - 0.5) * 22);
+    const x = Math.max(16, Math.min(84, Math.round(slot.x + (rng() - 0.5) * 5)));
+    const y = Math.max(22, Math.min(78, Math.round(slot.y + (rng() - 0.5) * 5)));
+    return { ...die, x, y, rot: baseTurn + naturalTilt, scale: 1 };
+  });
+}
+
 function spinWheelTarget(items, currentAngle = 0, rng = Math.random) {
   const list = Array.isArray(items) ? items : [];
   if (list.length < 2) return null;
@@ -195,6 +243,7 @@ module.exports = {
   buildDieFace,
   analyzeDiceRoll,
   rollDiceValues,
+  attachDiceCoords,
   spinWheelTarget,
   normalizePlayerNames,
   drawSeats,

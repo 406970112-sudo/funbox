@@ -32,6 +32,7 @@ const { giftDraft, giftHistory: deriveGiftHistory, canCancelRoom, settlementView
 const { motionPage, motionData } = require("./mahjong-motion");
 const { deriveGeneralScoreMotion } = require("./general-score-motion");
 const { handoverView, handoverData, createHandoverPage } = require("./mahjong-handover-host");
+const { computeLeaderId, buildMahjongTableSeats, attachTugBars } = require("./score-visuals");
 
 // Legacy waiting-room invites remain unchanged. V2 poker can also invite
 // between hands, after the current frozen hand has finished and cleared.
@@ -172,6 +173,14 @@ module.exports = {
     settlementTransfers: [],
     hasSettlementTransfers: false,
     posterSheetOpen: false,
+    scoreViewMode: "list",
+    mahjongTableSeats: [],
+    tableSelectedRecipientId: "",
+    giveTotalBumping: false,
+    overtakeBanner: null,
+    toastText: "",
+    toastTone: "success",
+    toastNonce: 0,
   },
 
   onLoad(options) {
@@ -555,6 +564,23 @@ module.exports = {
       Number(room.version) > Number(previousRoom.version) && !this.motionResuming && !this.writesPaused()
       ? handover.handoverHistory?.find(item => !alreadySeen.has(item.id)) : null;
 
+    const enhancedParticipants = attachTugBars(participants);
+    const mahjongTableSeats = !isGeneral ? buildMahjongTableSeats(enhancedParticipants, self && self.id) : [];
+    const currentSelectedRecipientId = recipients.some((r) => r.id === this.data.tableSelectedRecipientId)
+      ? this.data.tableSelectedRecipientId
+      : (recipients[0] ? recipients[0].id : "");
+
+    const prevLeader = previousRoom && previousRoom.id === room.id && previousRoom.status === "active"
+      ? computeLeaderId(this.data.participants)
+      : null;
+    const nextLeader = room.status === "active" ? computeLeaderId(enhancedParticipants) : null;
+    const leaderOvertaken = Boolean(
+      previousRoom && previousRoom.id === room.id && previousRoom.status === "active" && room.status === "active" &&
+      Number(room.version) > Number(previousRoom.version) &&
+      nextLeader && (!prevLeader || prevLeader.id !== nextLeader.id) &&
+      nextLeader.pts >= 10
+    );
+
     this.setData({
       loading: false,
       errorMessage: this.data.canRetryLoad ? "" : this.data.errorMessage,
@@ -570,8 +596,10 @@ module.exports = {
       activePlayers,
       canStart: activePlayers >= 2,
       startLabel: activePlayers >= 2 ? (isGeneral ? "开始记分" : "开始牌局") : "至少 2 人才能开始",
-      ...(isGeneral ? this.prepareGeneralScoreMotion(previousRoom, room, participants) : {}),
-      participants,
+      ...(isGeneral ? this.prepareGeneralScoreMotion(previousRoom, room, enhancedParticipants) : {}),
+      participants: enhancedParticipants,
+      mahjongTableSeats,
+      tableSelectedRecipientId: currentSelectedRecipientId,
       vacantSeats,
       recipients,
       giftHistory,
@@ -591,6 +619,9 @@ module.exports = {
       ...(previousRoom?.id === room.id && previousRoom.status === "active" && room.status === "settled"
         ? { settleConfettiTrigger: Date.now() } : {}),
     });
+    if (leaderOvertaken && !this.data.reducedMotion) {
+      this.showOvertakeBanner?.(nextLeader.name, nextLeader.pts);
+    }
     if (previousRoom?.id === room.id && previousRoom.status === "active" && room.status === "settled") {
       if (haptics && haptics.notifySuccess) haptics.notifySuccess();
     }

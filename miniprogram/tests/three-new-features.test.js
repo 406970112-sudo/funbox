@@ -13,6 +13,7 @@ const {
 const {
   analyzeDiceRoll,
   rollDiceValues,
+  attachDiceCoords,
   spinWheelTarget,
   drawSeats,
   formatSeatsCopyText,
@@ -100,6 +101,10 @@ test("party-logic detects special dice patterns, spins wheel fairly, and draws s
   const roll = rollDiceValues(4, () => 0.5);
   assert.equal(roll.values.length, 4);
   assert.ok(roll.values.every((v) => v >= 1 && v <= 6));
+  const flying = attachDiceCoords(roll.dice, "roll", [], () => 0.4);
+  assert.ok(flying.every((d) => d.x >= 15 && d.x <= 85 && d.y >= 19 && d.y <= 81 && d.rot !== 0));
+  const landed = attachDiceCoords(roll.dice, "rest", flying, () => 0.5);
+  assert.ok(landed.every((d) => d.x >= 16 && d.x <= 84 && d.y >= 22 && d.y <= 78 && d.scale === 1));
 
   const spin = spinWheelTarget(["火锅", "烧烤", "拉面", "烤肉"], 0, () => 0.3);
   assert.equal(spin.hitIndex, 1);

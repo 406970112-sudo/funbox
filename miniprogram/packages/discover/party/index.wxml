@@ -22,22 +22,31 @@
       >{{item}}颗</view>
     </view>
 
-    <view class="dice-stage">
-      <view class="cup-cover {{cupClosed ? '' : 'cup-cover-hidden'}}" bindtap="openCup">
+    <view class="dice-stage {{trayShaking ? 'dice-stage-shaking' : ''}}">
+      <view class="cup-cover {{cupClosed ? '' : 'cup-cover-hidden'}} {{cupShaking ? 'cup-shaking' : ''}}" bindtap="openCup">
         <view class="cup-icon">盅</view>
-        <text class="cup-title">已扣盅摇好</text>
-        <text class="cup-sub">点击开盅揭晓点数</text>
+        <text class="cup-title">{{cupShaking ? '正在摇盅…' : '已扣盅摇好'}}</text>
+        <text class="cup-sub">{{cupShaking ? '骰子在盅内撞击翻滚中' : '点击开盅揭晓点数'}}</text>
       </view>
 
-      <view class="dice-grid">
-        <view wx:for="{{diceList}}" wx:key="index" class="die-cube {{diceRolling ? 'die-rolling' : ''}}">
+      <view class="dice-arena">
+        <view class="dice-arena-rim" aria-hidden="true"></view>
+        <view
+          wx:for="{{diceList}}"
+          wx:key="index"
+          class="die-cube {{diceRolling ? 'die-in-flight' : 'die-settled'}}"
+          style="left: {{item.x}}%; top: {{item.y}}%; transform: translate(-50%, -50%) rotate({{item.rot}}deg) scale({{item.scale}});"
+        >
           <view wx:for="{{item.pips}}" wx:for-item="pip" wx:key="index" class="die-pip {{pip.on ? (pip.red ? 'die-pip-red' : 'die-pip-dark') : 'die-pip-empty'}}"></view>
         </view>
       </view>
 
       <view class="dice-summary-pill">
-        <text>总计 {{diceTotal}} 点</text>
-        <text wx:if="{{dicePattern}}" class="dice-pattern-tag"> · {{dicePattern}}</text>
+        <text wx:if="{{diceRolling || cupShaking}}">骰子翻滚中…</text>
+        <block wx:else>
+          <text>总计 {{diceTotal}} 点</text>
+          <text wx:if="{{dicePattern}}" class="dice-pattern-tag"> · {{dicePattern}}</text>
+        </block>
       </view>
       <text class="dice-shake-hint">摇一摇手机或点击下方按钮即可出骰</text>
     </view>
@@ -50,7 +59,7 @@
       <view class="party-switch {{cupMode ? 'party-switch-on' : ''}}"><view class="party-switch-knob"></view></view>
     </view>
 
-    <button class="party-cta-gold" hover-class="fb-tap-btn" bindtap="rollDice">摇一摇骰子</button>
+    <button class="party-cta-gold" disabled="{{diceRolling || cupShaking}}" hover-class="fb-tap-btn" bindtap="rollDice">{{diceRolling || cupShaking ? '骰子翻滚中…' : '摇一摇骰子'}}</button>
   </block>
 
   <!-- ==================== TAB 1: SPIN WHEEL ==================== -->
@@ -113,22 +122,39 @@
     <view class="party-card">
       <view class="seat-head">
         <text class="editor-title">本局分座与庄家</text>
-        <text class="seat-meta">{{playerCount === 4 ? '4 人自动配东南西北' : '随机生成先手顺位'}}</text>
+        <text class="seat-meta {{seatPhase !== 'idle' ? 'seat-meta-live' : ''}}">{{seatStatusText}}</text>
       </view>
 
       <view class="seat-grid">
-        <view wx:for="{{seats}}" wx:key="order" class="seat-card {{item.isDealer ? 'seat-card-dealer fb-winner-glow' : ''}} {{seatShuffling ? 'seat-card-shuffling' : ''}}">
-          <view class="seat-card-top">
-            <view class="seat-dir {{item.isDealer ? 'seat-dir-dealer' : ''}}">{{item.seatMark}}</view>
-            <view wx:if="{{item.isDealer}}" class="dealer-badge">本局庄家</view>
+        <view
+          wx:for="{{seats}}"
+          wx:key="order"
+          class="seat-slot {{seatPhase === 'shuffling' ? (index % 2 === 0 ? 'seat-slot-shuffle-l' : 'seat-slot-shuffle-r') : ''}} {{seatPhase === 'revealing' && index === 0 && !item.revealed && dealerSuspense ? 'seat-slot-suspense' : ''}}"
+          data-index="{{index}}"
+          bindtap="tapSeatCard"
+        >
+          <view class="seat-flipper {{item.revealed ? '' : 'seat-flipper-facedown'}}">
+            <!-- Revealed Front Face -->
+            <view class="seat-face seat-face-front {{item.isDealer ? 'seat-card-dealer fb-winner-glow' : ''}}">
+              <view class="seat-card-top">
+                <view class="seat-dir {{item.isDealer ? 'seat-dir-dealer' : ''}}">{{item.seatMark}}</view>
+                <view wx:if="{{item.isDealer}}" class="dealer-badge">本局庄家</view>
+              </view>
+              <text class="seat-name">{{item.name}}</text>
+              <text class="seat-order">第 {{item.order}} 顺位 · {{item.seatLabel}}</text>
+            </view>
+
+            <!-- Mystery Back Face -->
+            <view class="seat-face seat-face-back {{index === 0 && dealerSuspense ? 'seat-back-gold' : ''}}">
+              <view class="seat-back-seal">{{seatPhase === 'shuffling' ? '洗' : '签'}}</view>
+              <text class="seat-back-label">{{seatPhase === 'shuffling' ? '正在洗签…' : (index === 0 && dealerSuspense ? '即将揭晓庄家' : '点击或等待翻签')}}</text>
+            </view>
           </view>
-          <text class="seat-name">{{item.name}}</text>
-          <text class="seat-order">第 {{item.order}} 顺位 · {{item.seatLabel}}</text>
         </view>
       </view>
 
       <view class="seat-actions">
-        <button class="party-cta-primary" hover-class="fb-tap-btn" bindtap="shuffleSeats">洗牌抽签定庄</button>
+        <button class="party-cta-primary" disabled="{{seatPhase !== 'idle'}}" hover-class="fb-tap-btn" bindtap="shuffleSeats">{{seatPhase === 'shuffling' ? '洗牌抽签中…' : (seatPhase === 'revealing' ? '翻签揭晓中…' : '洗牌抽签定庄')}}</button>
         <view class="seat-copy-btn" hover-class="fb-tap-btn" bindtap="copySeats">复制结果</view>
       </view>
     </view>

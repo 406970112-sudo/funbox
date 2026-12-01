@@ -81,49 +81,85 @@
 .dice-stage {
   position: relative;
   overflow: hidden;
-  min-height: 410rpx;
-  padding: 36rpx 24rpx 28rpx;
+  padding: 26rpx 24rpx 28rpx;
   margin-bottom: 20rpx;
   border-radius: 32rpx;
-  background: radial-gradient(circle at 50% 32%, #243b6b, #14203b);
+  background: radial-gradient(circle at 50% 34%, #243b6b, #14203b);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   box-shadow: 0 18rpx 38rpx rgba(20, 32, 59, 0.22);
 }
 
-.dice-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 24rpx;
-  max-width: 440rpx;
+.dice-stage-shaking {
+  animation: party-tray-shake 0.16s ease-in-out infinite;
+}
+
+@keyframes party-tray-shake {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-6rpx, -3rpx) rotate(-0.7deg); }
+  50% { transform: translate(6rpx, 3rpx) rotate(0.7deg); }
+  75% { transform: translate(-4rpx, 2rpx) rotate(-0.4deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.dice-arena {
+  position: relative;
+  width: 100%;
+  height: 330rpx;
+  border-radius: 26rpx;
+  background: radial-gradient(ellipse at 50% 48%, rgba(45, 91, 255, 0.16), rgba(10, 17, 34, 0.42));
+  box-shadow: inset 0 6rpx 22rpx rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+}
+
+.dice-arena-rim {
+  position: absolute;
+  inset: 10rpx;
+  border-radius: 20rpx;
+  border: 2rpx dashed rgba(255, 255, 255, 0.12);
+  pointer-events: none;
 }
 
 .die-cube {
-  width: 112rpx;
-  height: 112rpx;
+  position: absolute;
+  width: 104rpx;
+  height: 104rpx;
   box-sizing: border-box;
-  padding: 16rpx;
-  border-radius: 26rpx;
+  padding: 15rpx;
+  border-radius: 24rpx;
   background: linear-gradient(145deg, #ffffff, #e8eef7);
-  box-shadow: 0 12rpx 24rpx rgba(0, 0, 0, 0.34), inset 0 4rpx 4rpx #ffffff;
+  box-shadow: 0 12rpx 24rpx rgba(0, 0, 0, 0.38), inset 0 4rpx 4rpx #ffffff;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  gap: 6rpx;
+  gap: 5rpx;
+  will-change: left, top, transform;
 }
 
-.die-rolling {
-  animation: party-die-tumble 0.44s cubic-bezier(0.25, 0.85, 0.35, 1.2);
+.die-in-flight {
+  transition: left 115ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    top 115ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    transform 115ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow: 0 22rpx 34rpx rgba(0, 0, 0, 0.48), inset 0 4rpx 4rpx #ffffff;
 }
 
-@keyframes party-die-tumble {
-  0% { transform: scale(1) rotate(0deg); }
-  30% { transform: translateY(-24rpx) rotate(-18deg) scale(1.08); }
-  65% { transform: translateY(6rpx) rotate(14deg) scale(0.95); }
-  100% { transform: scale(1) rotate(0deg); }
+.die-settled {
+  transition: left 360ms cubic-bezier(0.22, 1.25, 0.36, 1),
+    top 360ms cubic-bezier(0.22, 1.25, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.cup-shaking .cup-icon {
+  animation: party-cup-rattle 0.15s ease-in-out infinite;
+}
+
+@keyframes party-cup-rattle {
+  0% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-16rpx) rotate(-14deg); }
+  50% { transform: translateX(16rpx) rotate(14deg); }
+  75% { transform: translateX(-10rpx) rotate(-9deg); }
+  100% { transform: translateX(0) rotate(0deg); }
 }
 
 .die-pip {
@@ -502,6 +538,11 @@
   font-size: 22rpx;
 }
 
+.seat-meta-live {
+  color: #2d5bff;
+  font-weight: 700;
+}
+
 .seat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -509,17 +550,111 @@
   margin-bottom: 22rpx;
 }
 
-.seat-card {
-  padding: 20rpx;
-  border-radius: 22rpx;
-  border: 2rpx solid #e7edf7;
-  background: #f9fbff;
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
+.seat-slot {
+  height: 184rpx;
+  perspective: 900rpx;
 }
 
-.seat-card-shuffling {
-  transform: scale(0.92) rotate(-2deg);
-  opacity: 0.65;
+.seat-slot-shuffle-l {
+  animation: party-seat-shuffle-l 0.56s ease-in-out;
+}
+
+.seat-slot-shuffle-r {
+  animation: party-seat-shuffle-r 0.56s ease-in-out;
+}
+
+@keyframes party-seat-shuffle-l {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  28% { transform: translate(42rpx, 10rpx) rotate(7deg) scale(0.92); }
+  55% { transform: translate(22rpx, -12rpx) rotate(-6deg) scale(0.95); }
+  78% { transform: translate(38rpx, 6rpx) rotate(5deg) scale(0.93); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes party-seat-shuffle-r {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  28% { transform: translate(-42rpx, -10rpx) rotate(-7deg) scale(0.92); }
+  55% { transform: translate(-22rpx, 12rpx) rotate(6deg) scale(0.95); }
+  78% { transform: translate(-38rpx, -6rpx) rotate(-5deg) scale(0.93); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+.seat-slot-suspense {
+  animation: party-dealer-suspense 0.24s ease-in-out infinite;
+}
+
+@keyframes party-dealer-suspense {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.03) rotate(-2.2deg); }
+  75% { transform: scale(1.03) rotate(2.2deg); }
+}
+
+.seat-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.seat-flipper-facedown {
+  transform: rotateY(180deg);
+}
+
+.seat-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: 22rpx;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.seat-face-front {
+  padding: 20rpx;
+  border: 2rpx solid #e7edf7;
+  background: #f9fbff;
+}
+
+.seat-face-back {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 18rpx;
+  border: 2rpx solid rgba(148, 163, 184, 0.32);
+  background: linear-gradient(145deg, #1b2a4d, #111b33);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 6rpx rgba(255, 255, 255, 0.06);
+}
+
+.seat-back-gold {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: linear-gradient(145deg, #543212, #2b1808);
+  box-shadow: 0 8rpx 22rpx rgba(245, 158, 11, 0.34), inset 0 0 0 6rpx rgba(253, 224, 71, 0.14);
+}
+
+.seat-back-seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(253, 224, 71, 0.55);
+  background: rgba(253, 224, 71, 0.14);
+  color: #fde047;
+  font-size: 30rpx;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.seat-back-label {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 21rpx;
+  font-weight: 700;
 }
 
 .seat-card-dealer {
@@ -619,14 +754,28 @@
   font-size: 25rpx;
 }
 
-.motion-reduced .die-rolling,
+.motion-reduced .dice-stage-shaking,
+.motion-reduced .cup-shaking .cup-icon,
+.motion-reduced .die-in-flight,
+.motion-reduced .die-settled,
+.motion-reduced .seat-slot-shuffle-l,
+.motion-reduced .seat-slot-shuffle-r,
+.motion-reduced .seat-slot-suspense,
+.motion-reduced .seat-flipper,
 .motion-reduced .wheel-spinning {
   animation: none;
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .die-rolling,
+  .dice-stage-shaking,
+  .cup-shaking .cup-icon,
+  .die-in-flight,
+  .die-settled,
+  .seat-slot-shuffle-l,
+  .seat-slot-shuffle-r,
+  .seat-slot-suspense,
+  .seat-flipper,
   .wheel-spinning {
     animation: none;
     transition: none;
