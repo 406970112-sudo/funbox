@@ -358,13 +358,6 @@ Page({
     wx.navigateTo({ url: discoverPath("holidays") });
   },
 
-  openLottery() {
-    if (!this.canOpenFeature("lottery")) return;
-    if (haptics && haptics.tapLight) haptics.tapLight();
-    if (recordRecentTool) recordRecentTool("lottery");
-    wx.navigateTo({ url: discoverPath("lottery") });
-  },
-
   onDiscoverSlideChange(event) { this.setDiscoverSlide(event.detail.current); },
 
   selectDiscoverSlide(event) { this.setDiscoverSlide(Number(event.currentTarget.dataset.index)); },

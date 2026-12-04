@@ -123,23 +123,31 @@ func TestMiniFeatureRevisionAndRoomMaintenance(t *testing.T) {
 
 func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 	fixture := newAdminUsersTestServer(t)
-	response := requestJSON[struct {
-		Features []struct {
-			ID                string
-			Enabled           bool
-			Audience          string
-			VisiblePlacements []string
-		}
-	}](t, fixture.Server.Client(), http.MethodGet, fixture.Server.URL+"/api/v1/miniprogram/features", "", "", http.StatusOK)
-	for _, feature := range response.Features {
-		if feature.ID == "lottery" {
-			if !feature.Enabled || feature.Audience != "all" || len(feature.VisiblePlacements) != 3 {
-				t.Fatalf("unexpected lottery settings: %+v", feature)
+	if err := fixture.Store.MiniAdmin().BootstrapOwner(context.Background(), fixture.MemberID); err != nil {
+		t.Fatal(err)
+	}
+	for _, endpoint := range []struct{ path, token string }{
+		{"/api/v1/miniprogram/features", ""},
+		{"/api/v1/mini-admin/features", fixture.MemberToken},
+	} {
+		response := requestJSON[struct{ Features []miniadmin.Feature }](t, fixture.Server.Client(), http.MethodGet,
+			fixture.Server.URL+endpoint.path, "", endpoint.token, http.StatusOK)
+		foundHolidays := false
+		for _, feature := range response.Features {
+			switch feature.ID {
+			case "lottery":
+				t.Fatalf("retired lottery entry is still listed at %s", endpoint.path)
+			case "holidays":
+				foundHolidays = true
+				if !feature.Enabled || feature.Audience != "all" || len(feature.VisiblePlacements) != 3 {
+					t.Fatalf("unexpected holiday settings: %+v", feature)
+				}
 			}
-			return
+		}
+		if !foundHolidays {
+			t.Fatalf("holidays not found at %s", endpoint.path)
 		}
 	}
-	t.Fatal("lottery not found")
 }
 
 func TestMiniAdminSummaryAndGrantChangeDisplayNames(t *testing.T) {

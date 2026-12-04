@@ -4,7 +4,6 @@ const { watchFeatureAccess } = require("./utils/feature-entries");
 const SHARED_FEATURE_ROUTES = [
   ["packages/notebook/", "notebook"],
   ["packages/meme/", "memes"],
-  ["packages/lottery/", "lottery"],
   ["packages/discover/holidays/", "holidays"],
 ];
 

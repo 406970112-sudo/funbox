@@ -94,10 +94,6 @@
     {
       "root": "packages/discover",
       "pages": ["index/index", "holidays/index", "party/index"]
-    },
-    {
-      "root": "packages/lottery",
-      "pages": ["index/index", "history/index", "detail/index"]
     }
   ]
 }

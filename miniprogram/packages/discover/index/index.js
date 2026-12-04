@@ -35,6 +35,4 @@ Page({
   openMemes() { this.openTool("memes"); },
 
   openHolidays() { this.openTool("holidays"); },
-
-  openLottery() { this.openTool("lottery"); },
 });

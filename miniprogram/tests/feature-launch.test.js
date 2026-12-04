@@ -24,9 +24,9 @@ global.wx = {
 require("../app");
 
 test("shared feature pages honor maintenance on launch while a hidden shortcut does not block them", () => {
-  currentPath = "packages/lottery/detail/index";
+  currentPath = "packages/notebook/detail/index";
   app.onShow({ path: currentPath });
-  assert.equal(watched.feature, "lottery");
+  assert.equal(watched.feature, "notebook");
   watched.update("available", "live");
   assert.deepEqual(redirects, []);
   watched.update("maintenance", "live");

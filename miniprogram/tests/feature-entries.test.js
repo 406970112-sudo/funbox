@@ -29,26 +29,39 @@ const notebook = (changes = {}) => ({
   id: "notebook", enabled: true, visiblePlacements: ["home", "discover", "profile", "recent"],
   audience: "all", maintenance: false, ...changes,
 });
-const lottery = (changes = {}) => ({ ...notebook({ id: "lottery", visiblePlacements: ["home", "discover", "recent"] }), ...changes });
+const holidays = (changes = {}) => notebook({ id: "holidays", visiblePlacements: ["home", "discover", "recent"], ...changes });
 
-test("home and discover render the lottery tile only when it has a visible status", () => {
+test("the retired lottery entry has no page registration or discover tile", () => {
+  assert.equal(require("../app.json").subPackages.some(({ root }) => root === "packages/lottery"), false);
   for (const page of ["pages/index", "pages/discover", "packages/discover/index"]) {
     const template = fs.readFileSync(path.resolve(__dirname, "..", page, "index.wxml"), "utf8");
-    assert.match(template, /wx:if="\{\{\(?featureEntries\.lottery && featureEntries\.lottery !== 'hidden'\)?\}\}"/);
-    assert.match(template, /<template is="discover-lottery"\s*\/>/);
+    assert.doesNotMatch(template, /featureEntries\.lottery|discover-lottery/);
   }
 });
 
-test("guests do not see a cached lottery entry before the public settings confirm it", async t => {
+test("the retired lottery entry is ignored in cached and refreshed settings", async t => {
   const { watchFeatureEntries, requests, storage } = setup(t);
-  storage["funbox.feature-entries.v1"] = [lottery()];
+  const legacyLottery = holidays({ id: "lottery" });
+  storage["funbox.feature-entries.v1"] = [legacyLottery];
+  const entries = [];
+  for (const place of ["home", "discover", "recent"]) watchFeatureEntries(place, result => entries.push(result));
+  respond(requests[0], [legacyLottery, holidays()]);
+  await nextTick();
+  assert.deepEqual(entries.map(result => result.holidays), ["hidden", "hidden", "hidden", "visible", "visible", "visible"]);
+  assert.ok(entries.every(result => !Object.hasOwn(result, "lottery")));
+  assert.deepEqual(storage["funbox.feature-entries.v1"].map(({ id }) => id), ["holidays"]);
+});
+
+test("guests do not see a cached holiday entry before the public settings confirm it", async t => {
+  const { watchFeatureEntries, requests, storage } = setup(t);
+  storage["funbox.feature-entries.v1"] = [holidays()];
   const placements = ["home", "discover", "recent"];
   const current = {};
-  for (const place of placements) watchFeatureEntries(place, entries => { current[place] = entries.lottery; });
+  for (const place of placements) watchFeatureEntries(place, entries => { current[place] = entries.holidays; });
   assert.deepEqual(current, { home: "hidden", discover: "hidden", recent: "hidden" });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].header.Authorization, undefined);
-  respond(requests[0], [lottery({ enabled: false })]);
+  respond(requests[0], [holidays({ enabled: false })]);
   await nextTick();
   assert.deepEqual(current, { home: "hidden", discover: "hidden", recent: "hidden" });
 });
@@ -56,12 +69,12 @@ test("guests do not see a cached lottery entry before the public settings confir
 test("a guest can see a public entry from a text JSON response, but a failed refresh hides it", async t => {
   const { watchFeatureEntries, requests } = setup(t);
   const updates = [];
-  watchFeatureEntries("home", entries => updates.push(entries.lottery));
-  requests[0].success({ statusCode: 200, data: JSON.stringify({ features: [lottery()], viewerRole: "" }) });
+  watchFeatureEntries("home", entries => updates.push(entries.holidays));
+  requests[0].success({ statusCode: 200, data: JSON.stringify({ features: [holidays()], viewerRole: "" }) });
   await nextTick();
   assert.deepEqual(updates, ["hidden", "visible"]);
 
-  watchFeatureEntries("home", entries => updates.push(entries.lottery));
+  watchFeatureEntries("home", entries => updates.push(entries.holidays));
   requests[1].fail({ errMsg: "network down" });
   await nextTick();
   assert.equal(updates.at(-1), "hidden");
@@ -69,12 +82,12 @@ test("a guest can see a public entry from a text JSON response, but a failed ref
 
 test("a login-only entry appears after login and disappears again after logout", async t => {
   const { watchFeatureEntries, watchFeatureAccess, requests, storage } = setup(t);
-  const settings = [lottery({ audience: "signed_in" })];
+  const settings = [holidays({ audience: "signed_in" })];
   const entries = [];
   const access = [];
   const watch = () => {
-    watchFeatureEntries("discover", result => entries.push(result.lottery));
-    watchFeatureAccess("lottery", result => access.push(result));
+    watchFeatureEntries("discover", result => entries.push(result.holidays));
+    watchFeatureAccess("holidays", result => access.push(result));
   };
   watch();
   respond(requests.at(-1), settings);

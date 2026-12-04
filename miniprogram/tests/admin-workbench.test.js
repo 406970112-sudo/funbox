@@ -83,16 +83,16 @@ test("feature publish retains locations when switched off and includes the edito
 });
 
 test("the login-only switch publishes the supported audience without changing visibility settings", async () => {
-  let feature = { id: "lottery", name: "开奖查询", placements: ["home", "discover", "recent"], visiblePlacements: ["discover"], enabled: true, audience: "all", maintenance: false, revision: 3 };
+  let feature = { id: "holidays", name: "节假日倒计时", placements: ["home", "discover", "recent"], visiblePlacements: ["discover"], enabled: true, audience: "all", maintenance: false, revision: 3 };
   const env = harness({
     "GET /mini-admin/session": { owner: false, permissions: ["features.manage"] },
     "GET /mini-admin/features": { features: [feature] },
-    "PUT /mini-admin/features/lottery": ({ data }) => {
+    "PUT /mini-admin/features/holidays": ({ data }) => {
       feature = { ...feature, ...data, revision: feature.revision + 1 };
       return { feature };
     },
   });
-  const page = createPage("feature", { id: "lottery" });
+  const page = createPage("feature", { id: "holidays" });
   await page.onShow();
   page.changeRequireLogin(event({}, { value: true }));
   let pending = page.publish();
@@ -272,12 +272,12 @@ test("feedback list defaults to pending and switches filters without re-fetching
 });
 
 test("feature editor supports pill toggles, resetDraft, and multi-image feedback preview", async () => {
-  const feature = { id: "lottery", name: "开奖查询", placements: ["home", "discover", "recent"], visiblePlacements: ["discover"], enabled: true, audience: "all", maintenance: false, revision: 2 };
+  const feature = { id: "holidays", name: "节假日倒计时", placements: ["home", "discover", "recent"], visiblePlacements: ["discover"], enabled: true, audience: "all", maintenance: false, revision: 2 };
   harness({
     "GET /mini-admin/session": { owner: false, permissions: ["features.manage"] },
     "GET /mini-admin/features": { features: [feature] },
   });
-  const page = createPage("feature", { id: "lottery" });
+  const page = createPage("feature", { id: "holidays" });
   await page.onShow();
   page.togglePlacement(event({ id: "home" }));
   assert.deepEqual(page.data.draft.visiblePlacements, ["home", "discover"]);

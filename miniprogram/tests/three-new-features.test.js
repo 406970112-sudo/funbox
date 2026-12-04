@@ -1,8 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
 
 const {
   POSTER_THEMES,
@@ -123,61 +120,4 @@ test("party-logic detects special dice patterns, spins wheel fairly, and draws s
   const appJson = require("../app.json");
   const discoverSub = appJson.subPackages.find((s) => s.root === "packages/discover");
   assert.ok(discoverSub.pages.includes("party/index"));
-});
-
-test("lottery-picks generates valid selections across all 7 games and auto-evaluates saved vault", () => {
-  const storage = new Map();
-  const formatMod = require("../packages/lottery/utils/lottery-format");
-  const moduleObj = { exports: {} };
-  vm.runInNewContext(
-    fs.readFileSync(path.resolve(__dirname, "../packages/lottery/utils/lottery-picks.js"), "utf8"),
-    {
-      module: moduleObj,
-      exports: moduleObj.exports,
-      require: (req) => {
-        if (req === "./lottery-format") return formatMod;
-        return require(req);
-      },
-      wx: {
-        getStorageSync: (k) => storage.get(k),
-        setStorageSync: (k, v) => storage.set(k, v),
-      },
-      Date,
-      Math,
-    },
-  );
-  const picksApi = moduleObj.exports;
-
-  // Verify random selection validity across all 7 supported games
-  for (const meta of formatMod.LOTTERY_GAMES) {
-    const sel = picksApi.generateRandomSelection(meta.game);
-    assert.equal(picksApi.isSelectionComplete(meta.game, sel), true, `${meta.game} quick pick should be complete`);
-  }
-
-  // Save, deduplicate, evaluate, summarize, remove
-  const ssqPick = { front: ["03", "08", "15", "22", "27", "31"], back: ["09"] };
-  const first = picksApi.savePick("ssq", ssqPick, "幸运守号");
-  assert.equal(first.ok, true);
-  const dup = picksApi.savePick("ssq", ssqPick, "重复");
-  assert.equal(dup.ok, false);
-  assert.equal(dup.reason, "duplicate");
-
-  const draw = {
-    game: "ssq",
-    issue: "2026138",
-    front: ["03", "08", "15", "22", "27", "31"],
-    back: ["09"],
-  };
-  const evaluated = picksApi.evaluateSavedPicks("ssq", draw);
-  assert.equal(evaluated.total, 1);
-  assert.equal(evaluated.wonCount, 1);
-  assert.equal(evaluated.items[0].won, true);
-  assert.equal(evaluated.items[0].balls.filter((b) => b.hit).length, 7);
-
-  const summary = picksApi.summarizeVaultForDraw("ssq", draw);
-  assert.equal(summary.won, true);
-  assert.equal(summary.badgeText, "守号命中 1 注");
-
-  const afterRemove = picksApi.removePick("ssq", first.entry.id);
-  assert.equal(afterRemove.length, 0);
 });

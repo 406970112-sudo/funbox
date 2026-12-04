@@ -28,7 +28,7 @@ Page({
     this._stopFeatureEntries = [
       watchFeatureEntries("discover", featureEntries => {
         const toolGroups = {
-          life: featureEntries.lottery !== "hidden" || featureEntries.holidays !== "hidden",
+          life: featureEntries.holidays !== "hidden",
           notes: featureEntries.notebook !== "hidden",
           fun: featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
         };
@@ -77,8 +77,6 @@ Page({
     recordRecentTool(id);
     wx.navigateTo({ url: discoverPath(id, id === "notebook" && Boolean(getAccessToken())) });
   },
-
-  openLottery() { this.openTool("lottery"); },
 
   openHolidays() { this.openTool("holidays"); },
 

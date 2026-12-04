@@ -45,7 +45,6 @@ var featureCatalog = []struct {
 	{"notebook", "笔记本", []string{"home", "discover", "profile", "recent"}},
 	{"memes", "表情包", []string{"home", "discover", "profile", "recent"}},
 	{"holidays", "节假日倒计时", []string{"home", "discover", "recent"}},
-	{"lottery", "彩票开奖查询", []string{"home", "discover", "recent"}},
 	{"game-history", "牌局记录", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
 	{"website", "更多网页版功能", []string{"home"}},

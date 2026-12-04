@@ -16,7 +16,6 @@ const PLACEMENTS = {
   notebook: PERSONAL_DISCOVER_PLACEMENTS,
   memes: PERSONAL_DISCOVER_PLACEMENTS,
   holidays: DISCOVER_PLACEMENTS,
-  lottery: DISCOVER_PLACEMENTS,
 };
 const AUDIENCES = ["all", "signed_in", "vip", "svip"];
 const ROLES = ["", "normal", "vip", "svip", "admin"];

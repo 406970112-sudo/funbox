@@ -29,9 +29,8 @@ test("home switches to the discover tab and opens guest utilities directly", () 
   });
   page.openDiscover();
   page.openHolidays();
-  page.openLottery();
   assert.deepEqual(tabs, ["/pages/discover/index"]);
-  assert.deepEqual(routes, ["/packages/discover/holidays/index", "/packages/lottery/index/index"]);
+  assert.deepEqual(routes, ["/packages/discover/holidays/index"]);
   const app = require("../app.json");
   const registeredPages = app.pages.map(pagePath => `/${pagePath}`);
   const registeredSubs = app.subPackages.flatMap(({ root, pages }) => pages.map(pagePath => `/${root}/${pagePath}`));
@@ -39,7 +38,7 @@ test("home switches to the discover tab and opens guest utilities directly", () 
   assert.ok(routes.every(route => registeredSubs.includes(route)));
 });
 
-test("discover tab filters categories and routes to all tools including lottery", () => {
+test("discover tab filters categories and routes to the remaining tools", () => {
   let token = "";
   const routes = [];
   const page = mount("pages/discover/index", { navigateTo: ({ url }) => routes.push(url) }, {
@@ -47,19 +46,40 @@ test("discover tab filters categories and routes to all tools including lottery"
   });
   page.selectCategory({ currentTarget: { dataset: { category: "life" } } });
   assert.equal(page.data.activeCategory, "life");
-  page.openLottery();
   page.openHolidays();
   page.openNotebook();
   token = "account-token";
   page.openNotebook();
   page.openMemes();
+  page.openParty();
   assert.deepEqual(routes.map(decodeURIComponent), [
-    "/packages/lottery/index/index",
     "/packages/discover/holidays/index",
     "/pages/auth/index?mode=login&returnTo=/packages/notebook/index/index",
     "/packages/notebook/index/index",
     "/packages/meme/library/index",
+    "/packages/discover/party/index",
   ]);
+});
+
+test("discover ignores a retired lottery shortcut saved by an older version", t => {
+  global.wx = { getStorageSync: () => ["lottery", "holidays"] };
+  t.after(() => { delete global.wx; });
+  const routes = [];
+  const page = mount("pages/discover/index", { navigateTo: ({ url }) => routes.push(url) }, {
+    "../../utils/discover-entries": { ...require("../utils/discover-entries"), watchHolidayCard: () => () => {} },
+    "../../utils/feature-entries": {
+      ...require("../utils/feature-entries"),
+      watchFeatureEntries(placement, update) {
+        update({ lottery: "visible", holidays: placement === "recent" ? "visible" : "hidden" });
+        return () => {};
+      },
+    },
+  });
+  page.onShow();
+  assert.equal(page.data.toolGroups.life, false);
+  assert.deepEqual(page.data.recentTools.map(({ id }) => id), ["holidays"]);
+  page.openRecentTool({ currentTarget: { dataset: { id: "lottery" } } });
+  assert.deepEqual(routes, []);
 });
 
 test("home pagination stays on the two visible carousel positions", () => {

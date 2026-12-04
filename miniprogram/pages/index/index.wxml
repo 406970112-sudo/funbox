@@ -123,10 +123,6 @@
     </view>
   </view>
 
-  <view wx:if="{{featureEntries.lottery && featureEntries.lottery !== 'hidden'}}" class="discover-pair discover-pair-single">
-    <template is="discover-lottery" />
-  </view>
-
   <view wx:if="{{featureEntries.website && featureEntries.website !== 'hidden'}}" class="website-card" bindtap="copyWebsite" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="更多功能，复制 xwhub.cn 网址">
     <image class="website-logo" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
     <view class="website-copy">
