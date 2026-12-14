@@ -5,15 +5,24 @@
   min-height: 100vh;
   box-sizing: border-box;
   padding: 28rpx 30rpx calc(52rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 100% 0%,#e2f8ee,transparent 40%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 92% 26%, #e2f8ee 0%, rgba(226, 248, 238, 0) 64%),
+    var(--fb-canvas);
 }
 
 .entry-theme-poker {
-  background: radial-gradient(ellipse at 100% 0%,#fef1d6,transparent 42%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 92% 26%, #fef1d6 0%, rgba(254, 241, 214, 0) 64%),
+    var(--fb-canvas);
 }
 
 .entry-theme-general {
-  background: radial-gradient(ellipse at 100% 0%,#e5efff,transparent 42%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 92% 26%, #e5efff 0%, rgba(229, 239, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 .mahjong-page .join-return { margin-bottom: 18rpx; }

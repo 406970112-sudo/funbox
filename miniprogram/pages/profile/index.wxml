@@ -1,6 +1,6 @@
 <import src="/templates/note-art.wxml" />
 <view class="profile-page {{motionClass}} {{themeClass}} {{reduceMotion ? 'profile-motion-reduced' : ''}}">
-  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <!-- Compact Brand Topbar (aligned with Home) -->
   <view class="profile-hero">
     <view class="topbar">
@@ -64,9 +64,7 @@
             <text class="history-entry-title">最近牌局</text>
             <text class="history-entry-desc">{{featureEntries.gameHistory === 'maintenance' ? '维护中，稍后再试' : '回看参与者与输赢'}}</text>
           </view>
-          <view class="bento-art art art-score">
-            <image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
-          </view>
+          <image class="bento-art bento-art-img" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
     </block>
@@ -109,9 +107,7 @@
       <text class="feedback-title">功能反馈</text>
       <text class="feedback-desc">{{featureEntries.feedback === 'maintenance' ? '维护中，稍后再试' : '上传截图，帮助我们把体验打磨更好'}}</text>
     </view>
-    <view class="feedback-art art art-feedback">
-      <image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
-    </view>
+    <image class="feedback-art feedback-art-img" src="/assets/illustrations/feedback-entry.png" mode="aspectFit" aria-hidden="true" />
     <text class="fb-arrow">›</text>
   </view>
 

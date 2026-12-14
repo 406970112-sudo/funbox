@@ -371,7 +371,7 @@
 
     <block wx:elif="{{room.status === 'settled'}}">
       <view class="settled-hero">
-        <view class="settled-art art art-score" aria-hidden="true"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
+        <image class="settled-art" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
         <text class="settled-kicker">{{isGeneral ? '本次记分已结束' : '这桌，散场了'}}</text>
         <text class="settled-title">{{isGeneral ? '账目已理清' : '输赢已理清'}}</text>
         <text class="settled-subtitle">{{isGeneral ? '最终积分与转账建议如下' : '最终输赢与转账建议如下'}}</text>
@@ -575,7 +575,7 @@
   <view wx:if="{{motionScene === 'start' || motionScene === 'joined'}}" class="motion-stage" aria-hidden="true">
     <view class="motion-stage-card {{motionScene === 'joined' ? 'join-stage-card' : ''}}">
       <view wx:if="{{motionScene === 'start'}}" class="start-tiles"><view wx:for="{{motionTiles}}" wx:key="*this" class="start-tile tile-{{index}}"><view class="wind-sprite wind-{{index}}"><image class="wind-atlas" src="/assets/illustrations/mahjong-winds-atlas.png" mode="scaleToFill" /></view></view></view>
-      <view wx:else class="joined-art art art-score"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
+      <image wx:else class="joined-art" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
       <text class="motion-stage-title">{{motionScene === 'start' ? '开局啦' : '入座成功'}}</text>
       <text class="motion-stage-copy">{{motionScene === 'start' ? '好友围桌，轻松记分' : '位置已就绪，欢迎入桌'}}</text>
     </view>

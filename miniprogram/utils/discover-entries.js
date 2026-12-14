@@ -1,4 +1,4 @@
-const { getHolidayCard, watchHolidayCalendar } = require("./holiday-calendar");
+const { readCalendar, getHolidayCard, watchHolidayCalendar } = require("./holiday-calendar");
 
 const RECENT_KEY = "funbox.discover.recent.v1";
 
@@ -8,12 +8,14 @@ const paths = {
   memes: "/packages/meme/library/index",
   holidays: "/packages/discover/holidays/index",
   party: "/packages/discover/party/index",
+  meetups: "/packages/meetups/list/index",
 };
 
 const TOOL_CATALOG = [
   { id: "holidays", title: "节假日倒计时", category: "life", shortLabel: "节假日" },
   { id: "notebook", title: "笔记本", category: "notes", shortLabel: "笔记本" },
   { id: "memes", title: "表情包", category: "fun", shortLabel: "表情包" },
+  { id: "meetups", title: "好友组局", category: "fun", shortLabel: "好友组局" },
   { id: "party", title: "聚会决定器", category: "fun", shortLabel: "聚会决定器" },
 ];
 
@@ -51,10 +53,21 @@ function getRecentTools() {
   }
 }
 
+function getCachedHolidayCard(now = Date.now()) {
+  if (typeof readCalendar !== "function") return null;
+  return getHolidayCard(readCalendar(), now);
+}
+
 function watchHolidayCard(page) {
+  let lastSerialized;
   return watchHolidayCalendar(({ calendar, now }) => {
-    page.setData({ holidayCard: getHolidayCard(calendar, now) });
+    const card = getHolidayCard(calendar, now);
+    const serialized = JSON.stringify(card);
+    if (serialized === lastSerialized) return;
+    lastSerialized = serialized;
+    if (page && page.data && JSON.stringify(page.data.holidayCard) === serialized) return;
+    page.setData({ holidayCard: card });
   });
 }
 
-module.exports = { discoverPath, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG };
+module.exports = { discoverPath, getCachedHolidayCard, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG };

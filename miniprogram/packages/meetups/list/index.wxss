@@ -1,0 +1,11 @@
+@import "../shared.wxss";
+.intro { font-size: 31rpx; margin-top: 12rpx; }
+.tabs { padding: 0 46rpx; height: 120rpx; }
+.tab { color: var(--fb-ink-secondary); position: relative; padding: 20rpx 4rpx 34rpx; min-width: 136rpx; font-weight: 600; font-size: 32rpx; }
+.selected { color: var(--fb-primary); font-weight: 800; }
+.selected::before { content: ""; height: 9rpx; width: 100rpx; position: absolute; bottom: 14rpx; left: 50%; transform: translateX(-50%); border-radius: 8rpx; background: var(--fb-primary); }
+.event { padding: 20rpx 28rpx 16rpx; }
+.meta { padding-left: 6rpx; margin-top: 10rpx; font-size: 30rpx; gap: 24rpx; }
+.bottom { padding-top: 14rpx; margin-top: 20rpx; border-top: 2rpx solid var(--fb-line); }
+.stack { margin-right: 14rpx; }
+.stack .face { margin-right: -16rpx; border: 3rpx solid white; width: 68rpx; height: 68rpx; }

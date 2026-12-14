@@ -90,6 +90,19 @@ func (s *Store) migrate() error {
 			ON score_rooms(code) WHERE status IN ('waiting', 'active')`,
 		`CREATE INDEX IF NOT EXISTS idx_score_rooms_host_created
 			ON score_rooms(host_user_id, created_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS meetups (
+			id TEXT PRIMARY KEY, host_id TEXT NOT NULL, request_id TEXT NOT NULL,
+			details TEXT NOT NULL, starts_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+			room_id TEXT UNIQUE REFERENCES score_rooms(id), UNIQUE(host_id, request_id)
+		)`,
+		`CREATE TABLE IF NOT EXISTS meetup_members (
+			seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+			meetup_id TEXT NOT NULL REFERENCES meetups(id) ON DELETE CASCADE,
+			user_id TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT NOT NULL,
+			present INTEGER NOT NULL DEFAULT 0, UNIQUE(meetup_id,user_id)
+		)`,
+		`CREATE INDEX IF NOT EXISTS meetup_members_user ON meetup_members(user_id,meetup_id)`,
+		`CREATE INDEX IF NOT EXISTS meetup_members_order ON meetup_members(meetup_id,seq)`,
 		`CREATE TABLE IF NOT EXISTS score_participants (
 			id TEXT PRIMARY KEY,
 			room_id TEXT NOT NULL REFERENCES score_rooms(id) ON DELETE CASCADE,

@@ -1,4 +1,4 @@
-<view class="tabbar-shell {{isWinter ? 'tabbar-shell--winter' : ''}} {{hidden ? 'tabbar-shell--hidden' : ''}}">
+<view class="tabbar-shell {{isWinter ? 'tabbar-shell--winter' : ''}} {{hidden ? 'tabbar-shell--hidden' : ''}} {{paused ? 'tabbar-shell--paused' : ''}}">
   <!-- Continuous thin undulating snow ledge resting on top of the TabBar -->
   <view wx:if="{{isWinter}}" class="tabbar-snow-ledge" aria-hidden="true">
     <view class="tabbar-snow-glint tabbar-snow-glint--1"></view>
@@ -19,8 +19,14 @@
     >
       <view class="tabbar-icon-pill">
         <image
-          class="tabbar-icon"
-          src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
+          class="tabbar-icon {{selected === index ? 'tabbar-icon--hidden' : ''}}"
+          src="{{item.iconPath}}"
+          mode="aspectFit"
+          aria-hidden="true"
+        />
+        <image
+          class="tabbar-icon tabbar-icon--overlay {{selected === index ? '' : 'tabbar-icon--hidden'}}"
+          src="{{item.selectedIconPath}}"
           mode="aspectFit"
           aria-hidden="true"
         />

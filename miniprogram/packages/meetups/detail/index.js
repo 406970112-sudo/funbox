@@ -1,0 +1,150 @@
+const { ROOT, themedPage, display, api, errorText, toast } = require("../shared");
+const { getAccessToken } = require("../../../utils/auth");
+
+Page(themedPage({
+  data: { m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
+  onLoad(options) {
+    this.id = /^[a-f\d-]{36}$/i.test(options.id || "") ? options.id : "";
+    this.created = options.created === "1";
+  },
+  onShow() {
+    if (this.owner !== getAccessToken()) {
+      this.owner = getAccessToken();
+      this.setData({ m: null, panel: "", error: "" });
+    }
+    this.load();
+  },
+  schedule() {
+    clearTimeout(this.timer);
+    if (!this.visible || !this.data.m || !this.data.m.open) return;
+    this.timer = setTimeout(() => this.load(), 15000);
+  },
+  async load() {
+    if (this.data.busy) return;
+    if (!this.id) return this.setData({ error: "邀请链接无效，请联系发起人" });
+    const sequence = this.sequence = (this.sequence || 0) + 1;
+    try {
+      const result = await api("/" + this.id);
+      if (this.sequence !== sequence) return;
+      const old = this.data.m;
+      const m = display(result);
+      const patch = { m, error: "" };
+      if (this.created && m.isHost && m.open) patch.panel = "share";
+      this.created = false;
+      if (!m.open) patch.panel = "";
+      if (this.data.panel === "check" && old && old.members.map(p => p.id).join() !== m.members.map(p => p.id).join()) {
+        patch.panel = "";
+        toast("名单有变化，请重新核对");
+      }
+      if (old && old.position && m.registered) toast("已递补成功，你已在报名名单中");
+      this.setData(patch);
+    } catch (err) {
+      if (this.sequence !== sequence) return;
+      if (err.statusCode === 401 && this.owner) {
+        this.owner = "";
+        this.setData({ m: null, panel: "" });
+        return this.load();
+      }
+      if ([403, 404, 503].includes(err.statusCode)) this.setData({ m: null, panel: "" });
+      this.setData({ error: errorText(err) });
+    } finally {
+      if (this.sequence === sequence) this.schedule();
+    }
+  },
+  onShareAppMessage() {
+    const m = this.data.m;
+    if (!m || !m.open) return { title: "好友组局", path: ROOT + "/list/index" };
+    return { title: m.title + " · " + m.date.label + " · " + m.statusLabel, path: ROOT + "/detail/index?id=" + m.id };
+  },
+  copy(event) {
+    const m = this.data.m;
+    const field = event.currentTarget.dataset.field;
+    wx.setClipboardData({ data: field === "place" ? m.place : field === "time" ? m.date.label :
+      [m.title, m.date.label, m.place, m.statusLabel, m.note].filter(Boolean).join("\n") });
+  },
+  list() {
+    const pages = getCurrentPages();
+    const prev = pages[pages.length - 2];
+    if (prev && prev.route === "packages/meetups/list/index") return wx.navigateBack();
+    wx.redirectTo({ url: ROOT + "/list/index" });
+  },
+  login() { wx.navigateTo({ url: "/pages/auth/index?mode=login" }); },
+  close() { if (!this.data.busy) this.setData({ panel: "" }); },
+  noop() {},
+  cancel() { this.ask("cancel"); },
+  primary() {
+    const { m, busy } = this.data;
+    if (!m || !m.action || busy) return;
+    if (!getAccessToken()) return this.login();
+    if (m.action === "room") return this.room(m);
+    if (m.action === "start") {
+      if (m.members.length < 2) return toast("至少需要 2 人报名");
+      return this.setData({ panel: "check", selected: m.members.map(p => ({ ...p, selected: true })), count: m.members.length });
+    }
+    this.ask(m.action);
+  },
+  ask(action) {
+    const m = this.data.m;
+    const question = {
+      join: ["确认报名", "邀请页会显示你的昵称和头像。"],
+      wait: ["确认候补", "当前已满员，你将排在第 " + (m.queue.length + 1) + " 位。有人退出时自动递补。"],
+      leave: m.position ? ["取消候补", "退出后将失去当前排队位置。"] : ["退出报名", "退出后，名额将释放给其他好友。"],
+      cancel: ["取消组局", "所有报名和候补都将取消，此操作无法撤回。"],
+      finish: ["结束活动", "确认本次聚会已经结束？"],
+    }[action];
+    const consent = m.score && (action === "join" || action === "wait") ? "报名成功后，同意发起人核对到场并将你加入本次记分房。" : "";
+    wx.showModal({
+      title: question[0], content: question[1] + consent, confirmText: "确认", cancelText: "再想想",
+      success: result => {
+        if (!result.confirm || !this.visible) return;
+        if (!this.data.m || m.selfId !== this.data.m.selfId || m.action !== this.data.m.action) return toast("名单已更新，请重新确认");
+        this.change({ action, memberId: m.selfId || "" });
+      },
+    });
+  },
+  toggle(event) {
+    if (this.data.busy) return;
+    const id = event.currentTarget.dataset.id;
+    if (id === this.data.m.selfId) return toast("发起人需在场");
+    const selected = this.data.selected.map(p => p.id === id ? { ...p, selected: !p.selected } : p);
+    this.setData({ selected, count: selected.filter(p => p.selected).length });
+  },
+  start() {
+    const present = this.data.selected.filter(p => p.selected).map(p => p.id);
+    if (present.length < 2) return toast("请勾选至少 2 位到场成员");
+    return this.change({ action: "start", present, roster: this.data.selected.map(p => p.id) });
+  },
+  async change(body) {
+    if (this.data.busy || !this.visible) return;
+    clearTimeout(this.timer);
+    this.sequence++;
+    this.setData({ busy: true, error: "" });
+    try {
+      const m = display(await api("/" + this.id, body));
+      this.setData({ m, panel: "" });
+      if (!this.visible) return;
+      if (body.action === "start" && m.roomId) return this.room(m);
+      toast({ join: "报名成功", wait: "已加入候补", leave: "已退出", cancel: "组局已取消", start: "活动已开始", finish: "活动已结束" }[body.action]);
+    } catch (err) {
+      this.setData({ error: errorText(err), panel: "" });
+      if (this.visible) {
+        toast(errorText(err));
+        if (err.statusCode === 401) {
+          this.setData({ m: null });
+          return this.login();
+        }
+        if (err.statusCode === 409 || err.isNetworkError) {
+          this.setData({ busy: false });
+          return this.load();
+        }
+      }
+    } finally {
+      this.setData({ busy: false });
+      this.schedule();
+    }
+  },
+  room(m) {
+    wx.navigateTo({ url: "/pages/score/room/index?identity=account&roomId=" + encodeURIComponent(m.roomId),
+      fail: () => toast("打开记分房失败，请重试") });
+  },
+}));

@@ -50,8 +50,8 @@
         role="button"
         aria-label="{{item.title}}"
       >
-        <view class="workbench-icon workbench-icon--{{item.id}}" aria-hidden="true">
-          <view class="workbench-glyph workbench-glyph--{{item.id}}"></view>
+        <view class="workbench-icon" aria-hidden="true">
+          <image class="workbench-icon-img" src="./icons/{{item.id}}.png" mode="aspectFit" />
         </view>
         <view class="admin-grow">
           <text class="admin-item-title">{{item.title}}</text>

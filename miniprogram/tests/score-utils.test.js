@@ -74,7 +74,10 @@ test("mini program registers scoring pages without requesting location access", 
     ["pages/discover/index", "发现"],
     ["pages/profile/index", "我的"],
   ]);
-  assert.notEqual(config.tabBar.custom, true);
+  assert.equal(config.tabBar.custom, true);
+  for (const extension of ["js", "json", "wxml", "wxss"]) {
+    assert.equal(fs.existsSync(path.join(root, `custom-tab-bar/index.${extension}`)), true, `custom-tab-bar/index.${extension}`);
+  }
   for (const item of config.tabBar.list) {
     assert.equal(fs.existsSync(path.join(root, item.iconPath)), true, item.iconPath);
     assert.equal(fs.existsSync(path.join(root, item.selectedIconPath)), true, item.selectedIconPath);

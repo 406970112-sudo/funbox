@@ -148,3 +148,14 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 [通用记分](../docs/miniprogram-friendly-interactions/2026-12/general.png) · [统一记分](../docs/miniprogram-friendly-interactions/2026-12/managed.png) · [牌桌待给分数](../docs/miniprogram-friendly-interactions/2026-12/table.png) · [结算提醒](../docs/miniprogram-friendly-interactions/2026-12/settle-final.png) · [看牌前](../docs/miniprogram-friendly-interactions/2026-12/poker.png) · [看牌后](../docs/miniprogram-friendly-interactions/2026-12/poker-after.png) · [清单进度](../docs/miniprogram-friendly-interactions/2026-12/note.png) · [选中历史场次](../docs/miniprogram-friendly-interactions/2026-12/selected.png) · [交互偏好](../docs/miniprogram-friendly-interactions/2026-12/settings-off.png)
 
 更早的场景记录见 [交互优化验收](../docs/miniprogram-friendly-interactions/verification.md)。
+
+## 好友组局
+
+首页「发现更多」提供「好友组局」和「＋ 发起」。登录后，首页优先展示本人报名或候补的最近一场，点卡片进入详情。在「发现 → 记录与趣味」或「趣味娱乐」中可以随时进入列表。三个页面均使用 `packages/meetups` 分包，跟随现有默认晴日、冬日初雪、系统主题和动效设置。
+
+- 邀请卡只携带随机组局 ID。持链接的好友可以查看活动时间、地点、留言、成员昵称和头像，转发后新接收者也能查看。请勿填写个人敏感信息。列表只展示本人发起、报名或候补的组局。报名与创建需要登录。
+- 组局按北京时间安排。人数包含发起人，麻将 2～4 人，其他类型 2～50 人。候补顺序按服务端收到报名的顺序确定，退出会释放席位并自动递补。首页可见时每分钟刷新，开放报名的详情页每 15 秒刷新，也可下拉更新。未接入微信订阅推送。
+- 发起人可在开始前取消组局，或勾选本人和至少一位已报名好友确认到场。若核对期间名单变化，需重新确认。麻将使用麻将记分，运动与桌游使用通用记分，聚餐及其他活动只记录到场并由发起人结束。已到场的成员可从详情进入记分房。没有记分房的活动在约定时间 24 小时后自动归档。记分房以结算或取消为准。
+- 使用现有账号与 Go 服务。先部署后端，启动时会在记分库自动创建 `meetups` 和 `meetup_members` 表及索引。然后发布小程序。管理工作台中「好友组局」可调整首页、发现、最近使用及开放对象和维护状态。旧后端未返回该配置时，小程序隐藏入口。
+- 接口前缀为 `/api/v1/miniprogram/meetups`。GET 获取本人列表，加 `?next=1` 取最近一场。POST 创建，使用账号加 `requestId` 防止重复创建。GET 与 POST `/{id}` 分别读取详情和执行报名、候补、退出、取消、开局、结束操作。开局在一个事务内核验名单、写入到场记录并按需创建记分房。
+- 自动化回归可运行 `node --test miniprogram/tests/meetups.test.js`，并在 backend 目录运行 `go test -count=1 ./internal/score ./internal/httpapi -run Meetup`。正式上线前，使用两个微信账号验证跨设备分享、登录回跳和已到场成员进入同一房间。

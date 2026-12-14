@@ -67,4 +67,4 @@
 .wind-1 .wind-atlas { left: -100%; top: 0; }
 .wind-2 .wind-atlas { left: 0; top: -100%; }
 .wind-3 .wind-atlas { left: -100%; top: -100%; }
-.joined-art { width: 170rpx; height: 170rpx; margin: -16rpx auto 6rpx; animation: seat-land .3s ease-out both; }
+.joined-art { display: block; width: 170rpx; height: 170rpx; margin: -16rpx auto 6rpx; animation: seat-land .3s ease-out both; }

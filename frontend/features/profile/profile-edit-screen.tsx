@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { getAuthErrorMessage } from '@/lib/auth-api';
 import { MobileScreen } from '@/shared/ui/mobile-screen';
+import { avatarGroups, avatarSources, loadPreset } from './avatar-presets';
 
 export function ProfileEditScreen() {
   const router = useRouter();
@@ -19,15 +20,16 @@ export function ProfileEditScreen() {
   const [birthday, setBirthday] = useState(user?.birthday ?? '');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedAvatar, setSelectedAvatar] = useState('');
+  const [avatarError, setAvatarError] = useState('');
   const [message, setMessage] = useState('');
   const [messageKind, setMessageKind] = useState<'error' | 'success'>('success');
 
   useEffect(() => {
-    if (user) {
-      setDisplayName(user.displayName);
-      setBirthday(user.birthday);
-    }
-  }, [user]);
+    setDisplayName(user?.displayName ?? '');
+    setBirthday(user?.birthday ?? '');
+  }, [user?.id, user?.displayName, user?.birthday]);
 
   if (status === 'anonymous') {
     return <Redirect href="/auth" />;
@@ -37,12 +39,10 @@ export function ProfileEditScreen() {
     return <AccountLoadingScreen />;
   }
 
-  async function handleAvatarPick() {
-    setMessage('');
+  async function pickPhoto() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setMessageKind('error');
-      setMessage('需要相册权限才能选择头像。');
+      setAvatarError('需要相册权限才能上传照片。');
       return;
     }
 
@@ -55,14 +55,24 @@ export function ProfileEditScreen() {
     const asset = result.assets?.[0];
     if (result.canceled || !asset) return;
 
+    return { fileName: asset.fileName, mimeType: asset.mimeType, uri: asset.uri };
+  }
+
+  async function handleAvatarPick(presetId?: string) {
+    if (saving || uploading) return;
+    setAvatarError('');
+    setMessage('');
     setUploading(true);
     try {
-      await uploadAvatar({ fileName: asset.fileName, mimeType: asset.mimeType, uri: asset.uri });
+      const asset = presetId ? await loadPreset(presetId) : await pickPhoto();
+      if (!asset) return;
+      await uploadAvatar(asset);
+      setPickerOpen(false);
+      setSelectedAvatar('');
       setMessageKind('success');
       setMessage('头像已更新。');
     } catch (error) {
-      setMessageKind('error');
-      setMessage(getAuthErrorMessage(error));
+      setAvatarError(getAuthErrorMessage(error));
     } finally {
       setUploading(false);
     }
@@ -100,7 +110,9 @@ export function ProfileEditScreen() {
 
       <View style={styles.avatarSection}>
         <View style={[styles.avatarFrame, { backgroundColor: colors.hero, borderColor: colors.line }]}>
-          {user.avatarUrl ? (
+          {selectedAvatar ? (
+            <Image contentFit="cover" source={avatarSources[selectedAvatar]} style={styles.avatarImage} />
+          ) : user.avatarUrl ? (
             <Image contentFit="cover" source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
           ) : (
             <MaterialCommunityIcons name="account" size={44} color="#ffffff" />
@@ -108,8 +120,13 @@ export function ProfileEditScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          disabled={uploading}
-          onPress={() => void handleAvatarPick()}
+          accessibilityLabel={pickerOpen ? '取消更换' : '更换头像'}
+          disabled={uploading || saving}
+          onPress={() => {
+            setPickerOpen(!pickerOpen);
+            setSelectedAvatar('');
+            setAvatarError('');
+          }}
           style={({ pressed }) => [
             styles.avatarButton,
             {
@@ -124,9 +141,59 @@ export function ProfileEditScreen() {
             <MaterialCommunityIcons name="image-edit-outline" size={19} color={colors.primary} />
           )}
           <ThemedText style={[styles.avatarButtonText, { color: colors.primary }]}>
-            {uploading ? '正在上传' : '更换头像'}
+            {uploading ? '正在上传' : pickerOpen ? '取消更换' : '更换头像'}
           </ThemedText>
         </Pressable>
+        {pickerOpen && (
+          <View style={[styles.formPanel, styles.avatarPicker, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={styles.avatarRow}>
+              {avatarGroups.map(group => (
+                <View key={group.label} style={styles.avatarGroup}>
+                  <ThemedText style={styles.fieldLabel}>{group.label}</ThemedText>
+                  {group.items.map(({ id, name }) => (
+                    <Pressable
+                      key={id}
+                      accessibilityRole="button"
+                      accessibilityLabel={name}
+                      accessibilityState={{ selected: selectedAvatar === id }}
+                      disabled={uploading || saving}
+                      onPress={() => {
+                        setSelectedAvatar(id);
+                        setAvatarError('');
+                      }}
+                      style={[styles.avatarOption, { borderColor: selectedAvatar === id ? colors.primary : 'transparent' }]}>
+                      <Image source={avatarSources[id]} style={styles.avatarThumbnail} />
+                      {selectedAvatar === id && (
+                        <View style={[styles.avatarCheck, { backgroundColor: colors.primary }]}>
+                          <MaterialCommunityIcons name="check" size={14} color={colors.surface} />
+                        </View>
+                      )}
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+            </View>
+            <View style={styles.avatarRow}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={uploading || saving}
+                onPress={() => void handleAvatarPick()}
+                style={[styles.avatarAction, { backgroundColor: colors.primarySoft }]}>
+                <ThemedText style={[styles.fieldLabel, { color: colors.primary }]}>从相册选择</ThemedText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!selectedAvatar || uploading || saving}
+                onPress={() => void handleAvatarPick(selectedAvatar)}
+                style={[styles.avatarAction, { backgroundColor: colors.primary, opacity: selectedAvatar && !uploading ? 1 : 0.5 }]}>
+                <ThemedText style={[styles.fieldLabel, { color: colors.surface }]}>使用此头像</ThemedText>
+              </Pressable>
+            </View>
+            {avatarError ? (
+              <ThemedText style={{ color: '#d86f5b', fontSize: 13 }}>{avatarError}</ThemedText>
+            ) : null}
+          </View>
+        )}
       </View>
 
       <View style={[styles.formPanel, { backgroundColor: colors.surface, borderColor: colors.line }]}>
@@ -183,7 +250,7 @@ export function ProfileEditScreen() {
             />
           </View>
           <ThemedText style={[styles.fieldHint, { color: colors.mutedText }]}>
-            用于时间胶囊的"明年生日"开启条件。
+            用于时间胶囊的“明年生日”开启条件。
           </ThemedText>
         </View>
 
@@ -210,7 +277,7 @@ export function ProfileEditScreen() {
 
         <Pressable
           accessibilityRole="button"
-          disabled={saving}
+          disabled={saving || uploading}
           onPress={() => void handleSave()}
           style={({ pressed }) => [
             styles.submitButton,
@@ -300,6 +367,44 @@ const styles = StyleSheet.create({
   avatarButtonText: {
     fontSize: 13,
     fontWeight: '800',
+  },
+  avatarPicker: {
+    width: '100%',
+    padding: 14,
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  avatarGroup: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 8,
+  },
+  avatarOption: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 20,
+    borderWidth: 2,
+    padding: 2,
+  },
+  avatarThumbnail: {
+    flex: 1,
+    borderRadius: 16,
+  },
+  avatarCheck: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    borderRadius: 12,
+    padding: 3,
+  },
+  avatarAction: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
   },
   formPanel: {
     borderRadius: 26,

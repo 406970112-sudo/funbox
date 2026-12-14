@@ -171,6 +171,69 @@ test("canceling avatar selection leaves the form unchanged", async () => {
   assert.equal(page.data.uploading, false);
 });
 
+test("the picker offers 12 distinct packaged JPEGs and previews without saving", () => {
+  const page = createPage();
+  page.toggleAvatarPicker();
+  const groups = page.data.avatarGroups;
+  assert.deepEqual(groups.map(group => group.label), ["女生", "男生", "动画", "植物"]);
+  const images = new Set();
+  for (const group of groups) {
+    assert.equal(group.items.length, 3);
+    for (const { id } of group.items) {
+      const image = fs.readFileSync(path.join(__dirname, "../assets/avatars", id + ".jpg"));
+      assert.equal(image.readUInt16BE(0), 0xffd8);
+      images.add(image.toString("base64"));
+      page.selectAvatar({ currentTarget: { dataset: { id } } });
+      assert.equal(page.data.selectedAvatar, id);
+    }
+  }
+  assert.equal(images.size, 12);
+  page.toggleAvatarPicker();
+  assert.equal(page.data.selectedAvatar, "");
+  assert.equal(uploads.length, 0);
+  assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
+});
+
+test("presets bypass media permissions, clean up on failure and retry, and preserve the nickname draft", async (t) => {
+  const writes = [];
+  const removed = [];
+  wx.env = { USER_DATA_PATH: "wxfile://usr" };
+  wx.getFileSystemManager = () => ({
+    readFileSync: source => fs.readFileSync(path.join(__dirname, "..", source)),
+    writeFileSync: (filePath, contents) => writes.push({ filePath, contents }),
+    unlink: ({ filePath }) => removed.push(filePath),
+  });
+  t.after(() => { delete wx.env; delete wx.getFileSystemManager; });
+  t.mock.method(wx, "chooseMedia");
+  const page = createPage();
+  await page.loadProfile();
+  page.handleNameInput({ detail: { value: "昵称草稿" } });
+  page.toggleAvatarPicker();
+  page.selectAvatar({ currentTarget: { dataset: { id: "../invalid" } } });
+  await page.confirmAvatar();
+  assert.equal(writes.length, 0);
+  page.selectAvatar({ currentTarget: { dataset: { id: "cat" } } });
+  uploadError = { statusCode: 500, data: { error: "server_error" } };
+  await page.confirmAvatar();
+  assert.equal(page.data.pickerOpen, true);
+  assert.equal(page.data.selectedAvatar, "cat");
+  assert.ok(page.data.errorMessage);
+  assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
+  uploadError = null;
+  responseUser = { ...responseUser, avatarUrl: "/avatars/new.jpg" };
+  await Promise.all([page.confirmAvatar(), page.confirmAvatar()]);
+  assert.equal(wx.chooseMedia.mock.callCount(), 0);
+  assert.equal(uploads.length, 2);
+  assert.equal(uploads[1].filePath, writes[1].filePath);
+  assert.deepEqual(writes[1].contents, fs.readFileSync(path.join(__dirname, "../assets/avatars/cat.jpg")));
+  assert.deepEqual(removed, uploads.map(upload => upload.filePath));
+  assert.equal(page.data.pickerOpen, false);
+  assert.equal(page.data.selectedAvatar, "");
+  assert.equal(page.data.displayName, "昵称草稿");
+  assert.equal(getStoredUser().avatarUrl, "/avatars/new.jpg");
+  assert.equal(syncedAuth, 1);
+});
+
 test("expired sessions clear credentials and route back through login", async () => {
   const page = createPage();
   requestError = { statusCode: 401, data: { error: "unauthorized" } };

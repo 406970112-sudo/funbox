@@ -1,0 +1,33 @@
+@import "../shared.wxss";
+.banner { height: 450rpx; margin-bottom: 14rpx; }
+.banner-title { font-size: 68rpx; width: 298rpx; overflow-wrap: anywhere; word-break: break-all; }
+.banner-title.long { width: 354rpx; font-size: 46rpx; }
+.banner-title.medium { width: 342rpx; font-size: 60rpx; }
+.host { font-weight: 600; margin-top: 26rpx; max-width: 350rpx; white-space: nowrap; text-shadow: 0 1rpx 8rpx white; }
+.hero-art { position: absolute; right: 32rpx; bottom: 56rpx; }
+.hero-art .kind-icon { width: 300rpx; height: 300rpx; }
+.kind-meal { background: linear-gradient(125deg, #fff0d9, #ffdfb9); }
+.kind-sport { background: linear-gradient(125deg, #e5f7e9, #bbebed); }
+.theme-winter .banner { background: linear-gradient(125deg, #e6f6ff, #bddcff); }
+.info { padding: 6rpx 34rpx; font-size: 31rpx; }
+.info .row { gap: 30rpx; }
+.info .between { min-height: 90rpx; word-break: break-all; }
+.info .row + .row .grow, .queue { border-top: 2rpx solid var(--fb-line); }
+.people { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 24rpx 14rpx; margin-top: 24rpx; }
+.person { text-align: center; width: 100%; font-size: 28rpx; }
+.person .face, .plus { width: 128rpx; height: 128rpx; box-sizing: border-box; margin: 0 auto 12rpx; font-size: 48rpx; }
+.invite { color: var(--fb-primary); }
+.plus { border-radius: 50%; border: 3rpx dashed #7ca6ff; line-height: 120rpx; font-size: 60rpx; }
+.queue { margin-top: 24rpx; padding-top: 24rpx; word-break: break-all; }
+.note { white-space: pre-wrap; margin-top: 12rpx; font-size: 30rpx; word-break: break-all; }
+.links { padding: 0 14rpx; }
+.links button, .sheet > .link { padding: 22rpx 0; }
+.danger, .error { color: var(--fb-danger); }
+.secondary { flex: none; width: 40%; }
+.mask { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(15,35,64,.42); z-index: 50; display: flex; align-items: flex-end; }
+.sheet { width: 100%; box-sizing: border-box; max-height: 90vh; overflow: auto; background: #fff; border-radius: 42rpx 42rpx 0 0; padding: 36rpx 36rpx calc(36rpx + env(safe-area-inset-bottom)); }
+.theme-winter .sheet { background: #f6faff; }
+.summary { margin: 26rpx 0; padding: 24rpx; border-radius: 20rpx; background: var(--fb-primary-soft); word-break: break-all; }
+.hint { margin-top: 16rpx; }
+.absent { opacity: .45; }
+.roster { max-height: 48vh; margin-bottom: 34rpx; }

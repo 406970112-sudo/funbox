@@ -5,7 +5,7 @@
       <text class="hero-title">最近牌局</text>
       <text class="hero-copy">查看本人参与的已结算牌局，每页展示 5 场。</text>
     </view>
-    <view class="history-art art art-score"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
+    <image class="history-art history-art-img" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 
   <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">

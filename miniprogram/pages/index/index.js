@@ -1,3 +1,4 @@
+const { ROOT: meetupRoot, watchNextMeetup } = require("../../utils/meetup-entry");
 const { request } = require("../../utils/request");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getRecentScoreRoom, saveRecentScoreRoom, clearRecentScoreRoom, getScoreSession } = require("../../utils/score-session");
@@ -5,22 +6,59 @@ const { getScoreRoom, getScoreErrorMessage } = require("../../utils/score-api");
 const { extractInviteScene, extractInviteToken } = require("../../utils/invite");
 const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join");
 const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
-const { discoverPath, watchHolidayCard, recordRecentTool } = require("../../utils/discover-entries");
-const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
-const { bindPageTheme } = require("../../utils/theme");
+const { discoverPath, getCachedHolidayCard, watchHolidayCard, recordRecentTool } = require("../../utils/discover-entries");
+const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
 const haptics = require("../../utils/haptics");
 
-Page({
-  ...manualJoinMethods,
-  data: {
+function safeCall(fn, fallback) {
+  if (typeof fn !== "function") return fallback;
+  try {
+    const value = fn();
+    return value === undefined ? fallback : value;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function patchData(page, next) {
+  const current = page.data || {};
+  const diff = {};
+  let changed = false;
+  for (const key of Object.keys(next)) {
+    if (!sameValue(current[key], next[key])) {
+      diff[key] = next[key];
+      changed = true;
+    }
+  }
+  if (changed) page.setData(diff);
+}
+
+function buildInitialHomeData() {
+  const theme = safeCall(getInitialPageThemeData, { themeClass: "", isWinter: false, snowMotion: "full" });
+  const entriesSnapshot = typeof getFeatureEntriesSnapshot === "function"
+    ? safeCall(() => getFeatureEntriesSnapshot("home"), null)
+    : null;
+  const readyEntries = entriesSnapshot && entriesSnapshot.entryState === "ready";
+  const token = safeCall(getAccessToken, "");
+  const user = safeCall(getStoredUser, null);
+  const displayName = user && user.displayName ? user.displayName : "";
+  return {
     ...manualJoinData,
     homeEntry: true,
-    motionClass: "",
-    themeClass: "",
-    isWinter: false,
-    snowMotion: "full",
-    entryState: "loading",
-    recentRoom: null,
+    motionClass: safeCall(motionClass, ""),
+    themeClass: theme.themeClass || "",
+    isWinter: Boolean(theme.isWinter),
+    snowMotion: theme.snowMotion || "full",
+    snowPaused: false,
+    entryState: readyEntries ? "ready" : "loading",
+    recentRoom: safeCall(getRecentScoreRoom, null),
     resumeBusy: false,
     resumeState: "checking",
     resumeError: "",
@@ -28,21 +66,38 @@ Page({
     backendStatus: "idle",
     statusLabel: "检测中",
     backendMessage: "正在连接牌局服务…",
-    isLoggedIn: false,
-    userName: "游客",
-    reduceMotion: false,
-    holidayCard: null,
+    isLoggedIn: Boolean(token),
+    userName: displayName || "游客",
+    nickname: displayName || "",
+    reduceMotion: Boolean(safeCall(reduceMotionEnabled, false)),
+    nextMeetup: null,
+    holidayCard: safeCall(getCachedHolidayCard, null),
     discoverSlide: 0,
-    featureEntries: {},
+    featureEntries: readyEntries ? entriesSnapshot.entries : {},
     scanning: false,
     scanError: "",
     websiteUrl: "https://xwhub.cn",
     copyingWebsite: false,
     showWebsiteDialog: false,
-  },
+  };
+}
+
+Page({
+  ...manualJoinMethods,
+  data: buildInitialHomeData(),
 
   onLoad() {
-    wx.showShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
+    if (typeof wx !== "undefined" && typeof wx.showShareMenu === "function") {
+      wx.showShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
+    }
+    patchData(this, buildInitialHomeData());
+    this.ensureThemeBinding();
+  },
+
+  ensureThemeBinding() {
+    if (!this._themeBinding && typeof bindPageTheme === "function") {
+      this._themeBinding = bindPageTheme(this, { tabIndex: 0, persistent: true });
+    }
   },
 
   onShow() {
@@ -52,20 +107,31 @@ Page({
     this._resumeLookup = null;
     this._resumeNavigating = false;
     this.syncManualJoinOwner?.();
-    this.setData({ recentRoom: getRecentScoreRoom(), resumeError: "", resumeBusy: false, resumeState: "checking", scanError: "", joinSucceeded: false });
-    const user = getStoredUser();
+    const recentRoom = typeof getRecentScoreRoom === "function" ? getRecentScoreRoom() : null;
+    const user = typeof getStoredUser === "function" ? getStoredUser() : null;
     const displayName = user && user.displayName ? user.displayName : "";
-    this.setData({
-      isLoggedIn: Boolean(getAccessToken()),
+    patchData(this, {
+      recentRoom,
+      nextMeetup: null,
+      resumeError: "",
+      resumeBusy: false,
+      resumeState: "checking",
+      scanError: "",
+      joinSucceeded: false,
+      isLoggedIn: Boolean(typeof getAccessToken === "function" ? getAccessToken() : false),
       userName: displayName || "游客",
       nickname: this.data.nickname || displayName,
-      reduceMotion: reduceMotionEnabled(),
-      motionClass: motionClass ? motionClass() : "",
+      reduceMotion: typeof reduceMotionEnabled === "function" ? reduceMotionEnabled() : false,
+      motionClass: typeof motionClass === "function" ? motionClass() : "",
+      snowPaused: false,
     });
     this.stopHolidayCard();
-    this._stopHolidayCard = watchHolidayCard(this);
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = typeof bindPageTheme === "function" ? bindPageTheme(this, { tabIndex: 0 }) : null;
+    this._stopHolidayCard = typeof watchHolidayCard === "function" ? watchHolidayCard(this) : null;
+    if (this._themeBinding) {
+      this._themeBinding.show();
+    } else {
+      this.ensureThemeBinding();
+    }
     if (this._joinReturn || this.data.manualJoinOpen) this.restoreManualJoin();
     this.retryEntries();
     return this.validateRecentRoom();
@@ -73,20 +139,32 @@ Page({
 
   retryEntries() {
     if (this._stopFeatureEntries) this._stopFeatureEntries();
-    this._stopFeatureEntries = watchFeatureEntries("home", (featureEntries, source, entryState = "ready") => {
-      this.setData({ featureEntries, entryState });
-      if (entryState === "ready" && this.data.manualJoinOpen) this.updateJoinPolicy(featureEntries.roomJoin);
-    });
+    this._stopFeatureEntries = typeof watchFeatureEntries === "function"
+      ? watchFeatureEntries("home", (featureEntries, source, entryState = "ready") => {
+        patchData(this, { featureEntries, entryState });
+        if (this._stopMeetups) this._stopMeetups();
+        this._stopMeetups = null;
+        if (entryState === "ready" && featureEntries.meetups === "visible" && this.data.isLoggedIn) {
+          this._stopMeetups = watchNextMeetup(nextMeetup => patchData(this, { nextMeetup }));
+        } else if (this.data.nextMeetup) {
+          this.setData({ nextMeetup: null });
+        }
+        if (entryState === "ready" && this.data.manualJoinOpen) this.updateJoinPolicy(featureEntries.roomJoin);
+      })
+      : null;
   },
 
   onHide() {
     this._websiteHidden = true;
+    if (this._stopMeetups) this._stopMeetups();
+    this._stopMeetups = null;
     this._resumeLookup = null;
     this._resumeGeneration = (this._resumeGeneration || 0) + 1;
     this.stopHolidayCard();
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = null;
+    if (this._themeBinding) this._themeBinding.hide();
+    if (this.data.isWinter && !this.data.snowPaused) this.setData({ snowPaused: true });
     if (this._stopFeatureEntries) this._stopFeatureEntries();
+    this._stopFeatureEntries = null;
     this.closeWebsiteDialog();
     this.entryVisible = false;
     if (this.data.manualJoinOpen || this.data.manualClosing) this.suspendManualJoin();
@@ -95,6 +173,10 @@ Page({
   onUnload() {
     this._entryUnloaded = true;
     this.onHide();
+    if (this._themeBinding) {
+      this._themeBinding.stop();
+      this._themeBinding = null;
+    }
   },
 
   stopHolidayCard() {
@@ -270,6 +352,21 @@ Page({
         backendMessage: error.message || "牌局服务连接失败",
       });
     }
+  },
+
+  openMeetups(event) {
+    if (!this.canOpenFeature("meetups")) return;
+    recordRecentTool("meetups");
+    const create = event.currentTarget.dataset.create;
+    const next = this.data.nextMeetup;
+    let url = discoverPath("meetups");
+    if (create) {
+      url = meetupRoot + "/create/index";
+      if (!getAccessToken()) url = "/pages/auth/index?mode=login&returnTo=" + encodeURIComponent(url);
+    } else if (next) {
+      url = meetupRoot + "/detail/index?id=" + encodeURIComponent(next.id);
+    }
+    wx.navigateTo({ url });
   },
 
   openNotebook() {

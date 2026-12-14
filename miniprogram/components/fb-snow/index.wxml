@@ -1,4 +1,4 @@
-<view wx:if="{{visible}}" class="fb-snow-layer" aria-hidden="true">
+<view wx:if="{{visible}}" class="fb-snow-layer {{paused ? 'fb-snow-layer--paused' : ''}}" aria-hidden="true">
   <view
     wx:for="{{flakes}}"
     wx:key="id"

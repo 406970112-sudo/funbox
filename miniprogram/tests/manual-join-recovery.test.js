@@ -222,6 +222,11 @@ test("an expired account can still finish its guest join across a hide and show"
     const issued = [];
     const guestPending = new Promise(resolve => {
       wx.request = options => {
+        // Theme refresh on page show must not replace the pending guest join.
+        if (options.url.endsWith("/miniprogram/theme")) {
+          options.success({ statusCode: 200, data: { defaultTheme: "default" } });
+          return;
+        }
         issued.push(options.header.Authorization);
         if (options.header.Authorization) options.success({ statusCode: 401, data: { error: "unauthorized" } });
         else { guestRequest = options; resolve(); }

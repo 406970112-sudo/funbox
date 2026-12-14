@@ -1,6 +1,6 @@
 <import src="/templates/discover-entry.wxml" />
 <view class="home-page {{motionClass}} {{themeClass}}">
-  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <!-- Compact Refined Brand Header -->
   <view class="home-hero">
     <view class="topbar">
@@ -19,7 +19,7 @@
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->
-  <view wx:if="{{!joinedRoomName && recentRoom && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host fb-stagger fb-stagger-1" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+  <view wx:if="{{!joinedRoomName && recentRoom && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="resume-copy">
       <view class="resume-status-row">
@@ -38,14 +38,16 @@
     <view class="quick-btn-wrap fb-snow-host">
       <view class="fb-snow-cap fb-snow-cap--btn fb-snow-cap--btn-l" aria-hidden="true"></view>
       <button class="quick-scan-btn" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin">
-        <image class="quick-btn-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true" />
+        <view class="quick-scan-badge" aria-hidden="true">
+          <image class="quick-btn-icon quick-btn-icon--scan" src="/assets/icons/scan-clay.png" mode="aspectFit" />
+        </view>
         <text>扫一扫入桌</text>
       </button>
     </view>
     <view class="quick-btn-wrap fb-snow-host">
       <view class="fb-snow-cap fb-snow-cap--btn fb-snow-cap--btn-r" aria-hidden="true"></view>
       <button class="quick-code-btn" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" disabled="{{scanning}}" bindtap="openManualJoin">
-        <image class="quick-btn-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true" />
+        <image class="quick-btn-icon quick-btn-icon--clay" src="/assets/icons/keyboard-clay.png" mode="aspectFit" aria-hidden="true" />
         <text>输码加入</text>
       </button>
     </view>
@@ -105,6 +107,26 @@
   <view wx:if="{{entryState !== 'loading'}}" class="section-head discover-heading entry-fade" bindtap="openDiscover" role="button" aria-label="发现更多，查看全部入口">
     <text class="section-title">发现更多</text>
     <view class="discover-more"><text>全部工具</text><view class="discover-more-arrow" aria-hidden="true"></view></view>
+  </view>
+
+  <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="meetup-strip fb-snow-host" role="button" bindtap="openMeetups" hover-class="fb-tap-card">
+    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+    <block wx:if="{{nextMeetup && featureEntries.meetups === 'visible'}}">
+      <view class="meetup-date"><text>{{nextMeetup.week}}</text>{{nextMeetup.day}}</view>
+      <view class="meetup-copy">
+        <text class="meetup-title">{{nextMeetup.title}}</text>
+        <view class="meetup-caption">{{nextMeetup.time}} · <text>{{nextMeetup.place}}</text> · 已报 {{nextMeetup.count}} 人</view>
+      </view>
+      <text class="meetup-state meetup-{{nextMeetup.tone}}">{{nextMeetup.label}} ›</text>
+    </block>
+    <block wx:else>
+      <image class="meetup-icon" src="/assets/illustrations/meetup-entry.webp" mode="aspectFit" webp aria-hidden="true" />
+      <view class="meetup-copy">
+        <text class="meetup-title">好友组局</text>
+        <text class="meetup-caption">{{featureEntries.meetups === 'maintenance' ? '维护中' : '约时间、定地点，发群里报名'}}</text>
+      </view>
+      <button wx:if="{{featureEntries.meetups === 'visible'}}" class="meetup-add" catchtap="openMeetups" data-create="1" hover-class="fb-tap-btn">＋ 发起</button>
+    </block>
   </view>
 
   <view wx:if="{{(featureEntries.notebook && featureEntries.notebook !== 'hidden') || (featureEntries.memes && featureEntries.memes !== 'hidden')}}" class="discover-pair entry-fade {{featureEntries.notebook === 'hidden' || featureEntries.memes === 'hidden' ? 'discover-pair-single' : ''}}">

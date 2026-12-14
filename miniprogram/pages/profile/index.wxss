@@ -4,13 +4,15 @@
   min-height: 100vh;
   box-sizing: border-box;
   padding: 20rpx 30rpx calc(156rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 92% 4%, #e8f1ff 0%, transparent 42%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 90% 26%, #e8f1ff 0%, rgba(232, 241, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 /* Compact Topbar */
 .profile-hero {
   margin-bottom: 22rpx;
-  animation: fb-reveal .28s ease-out both;
 }
 
 .topbar {
@@ -81,7 +83,6 @@
   border-radius: 34rpx;
   background: linear-gradient(145deg, #ffffff 0%, #f4f8ff 58%, #eaf2ff 100%);
   box-shadow: 0 14rpx 36rpx rgba(45, 91, 255, .07);
-  animation: fb-reveal .32s ease-out .03s both;
 }
 
 .avatar {
@@ -250,7 +251,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18rpx;
-  animation: fb-reveal .36s ease-out .06s both;
 }
 
 .content-bento > .profile-card:only-child,
@@ -356,7 +356,6 @@
   padding: 20rpx 26rpx;
   border-radius: 30rpx;
   background: #fff;
-  animation: fb-reveal .38s ease-out .1s both;
 }
 
 .feedback-copy {
@@ -382,6 +381,12 @@
   height: 110rpx;
 }
 
+.feedback-art-img {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 /* Grouped Service & Legal List */
 .service-list-wrap {
   margin-top: 18rpx;
@@ -391,7 +396,6 @@
   overflow: hidden;
   border-radius: 30rpx;
   background: #fff;
-  animation: fb-reveal .4s ease-out .12s both;
 }
 
 .service-row {
@@ -484,16 +488,14 @@
 /* Winter Theme overrides for Profile */
 .theme-winter .brand-tag,
 .theme-winter .settings-pill {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.96);
 }
 
 .theme-winter .identity-card,
 .theme-winter .guest-card {
-  border-color: rgba(255, 255, 255, 0.94);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(234, 244, 255, 0.88) 60%, rgba(223, 237, 255, 0.9) 100%);
+  border-color: rgba(255, 255, 255, 0.96);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(234, 244, 255, 0.92) 60%, rgba(223, 237, 255, 0.94) 100%);
   box-shadow: 0 14rpx 36rpx rgba(37, 88, 175, 0.09);
 }
 
@@ -502,9 +504,7 @@
 .theme-winter .notebook-entry-card,
 .theme-winter .feedback-card,
 .theme-winter .service-list {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.96);
   box-shadow: 0 12rpx 32rpx rgba(37, 88, 175, 0.08);
 }

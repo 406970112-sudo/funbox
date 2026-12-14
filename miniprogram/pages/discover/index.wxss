@@ -4,11 +4,14 @@
   min-height: 100vh;
   box-sizing: border-box;
   padding: 20rpx 30rpx calc(160rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 92% 4%, #e8f1ff 0%, transparent 42%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 90% 26%, #e8f1ff 0%, rgba(232, 241, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 .discover-hero {
-  animation: fb-reveal .28s ease-out both;
+  position: relative;
 }
 
 .brand-group {
@@ -137,7 +140,6 @@
 /* Tool Groups */
 .tool-group {
   margin-top: 26rpx;
-  animation: fb-reveal .2s ease-out both;
 }
 
 .group-head {
@@ -214,10 +216,8 @@
 /* Winter Theme overrides for Discover */
 .theme-winter .brand-tag,
 .theme-winter .recent-section {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.96);
   box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
 }
 

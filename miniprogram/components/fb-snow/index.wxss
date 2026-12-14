@@ -9,18 +9,21 @@
   pointer-events: none;
 }
 
+.fb-snow-layer--paused .fb-snowflake-fall,
+.fb-snow-layer--paused .fb-snowflake-sway {
+  animation-play-state: paused;
+}
+
 .fb-snowflake-fall {
   position: absolute;
   top: -48rpx;
   left: var(--x, 50%);
   pointer-events: none;
-  will-change: transform;
   animation: fb-snow-fall var(--fall-dur, 11s) linear var(--fall-delay, 0s) infinite;
 }
 
 .fb-snowflake-sway {
   pointer-events: none;
-  will-change: transform;
   opacity: var(--alpha, 0.8);
   animation: fb-snow-sway var(--sway-dur, 4.2s) ease-in-out var(--sway-delay, 0s) infinite alternate;
 }

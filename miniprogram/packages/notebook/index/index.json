@@ -1,9 +1,9 @@
 {
   "navigationBarTitleText": "笔记本",
-  "navigationBarBackgroundColor": "#f5f8ff",
+  "navigationBarBackgroundColor": "#f5f7fa",
   "navigationBarTextStyle": "black",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#f5f8ff",
+  "backgroundColor": "#f5f7fa",
   "usingComponents": {
     "nb-icon": "../components/nb-icon/index"
   }

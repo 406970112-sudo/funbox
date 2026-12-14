@@ -1,0 +1,44 @@
+<import src="../shared.wxml" />
+<view class="meet-page pad form {{themeClass}}">
+  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
+  <view class="fb-card tile">
+    <view class="title">选择类型</view>
+    <view class="types">
+      <button wx:for="{{kinds}}" wx:key="key" class="type {{item.key === kind ? 'chosen' : ''}}" bindtap="choose" data-kind="{{item.key}}" hover-class="fb-tap-btn">
+        <template is="kind" data="{{kind: item.key}}" />
+        {{item.title}}
+      </button>
+    </view>
+  </view>
+  <view class="fb-card tile fields">
+    <label class="field"><text>组局名称</text><input class="grow" value="{{title}}" data-field="title" bindinput="change" placeholder="例如，周六老友麻将局" maxlength="20" /></label>
+    <view class="field">
+      <text>活动时间</text>
+      <picker class="grow" mode="date" start="{{today}}" value="{{date}}" data-field="date" bindchange="change">{{date}} ﹀</picker>
+      <picker mode="time" value="{{time}}" data-field="time" bindchange="change">{{time}} ﹀</picker>
+    </view>
+    <label class="field"><text>活动地点</text><input class="grow" value="{{place}}" data-field="place" bindinput="change" placeholder="店名、地址或包间号" maxlength="60" /></label>
+    <view class="field">
+      <text class="grow">人数上限</text>
+      <view class="row counter">
+        <button disabled="{{capacity === 2}}" data-delta="-1" bindtap="step" aria-label="减少人数">−</button>
+        <text>{{capacity}}</text>
+        <button disabled="{{capacity === max}}" data-delta="1" bindtap="step" aria-label="增加人数">＋</button>
+      </view>
+    </view>
+    <view class="field"><text class="grow">允许候补</text><switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="#2d5bff" /></view>
+  </view>
+  <view class="fb-card tile">
+    <view class="title">组局留言</view>
+    <view class="note">
+      <textarea placeholder="给好友留句话（选填）" value="{{note}}" maxlength="200" data-field="note" bindinput="change" />
+      <view class="muted count">{{note.length}}/200</view>
+    </view>
+  </view>
+  <view class="muted help">北京时间，人数含发起人。{{waitlist ? '退出后按序递补。' : ''}}
+持邀请链接的好友可查看活动和报名名单。</view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view class="actions">
+    <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="submit" hover-class="fb-tap-btn">{{loggedIn ? '创建并邀请好友' : '登录后发起组局'}}</button>
+  </view>
+</view>

@@ -1,0 +1,12 @@
+<template name="face">
+  <view class="face">
+    <text>{{person.initial}}</text>
+    <image wx:if="{{person.image}}" class="face-pic" src="{{person.image}}" mode="aspectFill" />
+  </view>
+</template>
+<template name="kind">
+  <view class="kind-icon">
+    <image wx:if="{{kind === 'board' || kind === 'other'}}" class="kind-single" src="{{kind === 'board' ? '/assets/illustrations/party-entry.png' : '/assets/illustrations/meetup-entry.webp'}}" webp mode="aspectFit" />
+    <image wx:else class="kind-atlas art-{{kind}}" src="/packages/meetups/assets/types.webp" webp mode="scaleToFill" />
+  </view>
+</template>

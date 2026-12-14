@@ -75,7 +75,7 @@ test("theme resolution honors admin default when user is auto and user override 
   assert.equal(observed.at(-1).effectiveTheme, "winter");
   assert.equal(observed.at(-1).isWinter, true);
   assert.equal(observed.at(-1).themeClass, "theme-winter");
-  assert.equal(observed.at(-1).summaryLabel, "跟随默认（冬日初雪）");
+  assert.equal(observed.at(-1).summaryLabel, "跟随系统（冬日初雪）");
 
   // User manually switches to default: stays default even though admin default is winter.
   theme.setUserThemeChoice("default");
@@ -112,20 +112,81 @@ test("interaction settings switches theme cleanly and syncs nav bar + snowfall s
   const page = { ...def, data: { ...def.data }, setData(patch) { Object.assign(this.data, patch); } };
 
   page.onShow();
+  assert.deepEqual(page.data.themeChoices.map(c => ({ id: c.id, name: c.name })), [
+    { id: "auto", name: "跟随系统" },
+    { id: "default", name: "默认晴日" },
+    { id: "winter", name: "冬日初雪" },
+  ]);
   assert.equal(page.data.themeSelected, 0);
   assert.equal(page.data.isWinter, false);
+  assert.match(page.data.themeHint, /跟随系统默认（当前默认晴日）/);
+  assert.equal(env.navCalls.at(-1).backgroundColor, "#f5f7fa");
+  assert.equal(env.navCalls.at(-1).animation, undefined);
 
   page.selectTheme({ currentTarget: { dataset: { id: "winter" } } });
   assert.equal(page.data.themeSelected, 2);
   assert.equal(page.data.isWinter, true);
   assert.equal(page.data.themeClass, "theme-winter");
+  assert.match(page.data.themeHint, /已固定为「冬日初雪」/);
   assert.equal(env.navCalls.at(-1).backgroundColor, "#d7e7fb");
+  assert.equal(env.navCalls.at(-1).animation.duration, 220);
 
   page.selectTheme({ currentTarget: { dataset: { id: "auto" } } });
   assert.equal(page.data.themeSelected, 0);
   assert.equal(page.data.isWinter, false);
   assert.equal(env.navCalls.at(-1).backgroundColor, "#f5f7fa");
+  assert.equal(env.navCalls.at(-1).animation.duration, 220);
   page.onHide();
+
+  // Theme panel renders a single-level 3-column grid without duplicate top segmented tabs or old 2-card swatches.
+  const settingsWxml = fs.readFileSync(path.resolve(__dirname, "../pages/interaction-settings/index.wxml"), "utf8");
+  const themePanelMatch = settingsWxml.match(/<!-- Appearance Theme Panel -->([\s\S]*?)<!-- Motion Intensity Panel -->/);
+  assert.ok(themePanelMatch, "expected Appearance Theme Panel in interaction-settings/index.wxml");
+  assert.match(themePanelMatch[1], /class="theme-grid"/);
+  assert.match(themePanelMatch[1], /themeState\.userChoice === item\.id/);
+  assert.doesNotMatch(themePanelMatch[1], /fb-spring-seg|theme-swatch-grid/);
+});
+
+test("winter and default page backgrounds seamlessly match navigation bar colors at the top edge", () => {
+  const root = path.resolve(__dirname, "..");
+  const appJson = JSON.parse(fs.readFileSync(path.join(root, "app.json"), "utf8"));
+  const appNavBg = appJson.window.navigationBarBackgroundColor;
+  const appBg = appJson.window.backgroundColor;
+  assert.equal(appNavBg, "#f5f7fa");
+  assert.equal(appBg, "#f5f7fa");
+
+  const appWxss = fs.readFileSync(path.join(root, "app.wxss"), "utf8");
+  const winterRule = appWxss.match(/\.theme-winter\s*\{[\s\S]*?\}/);
+  assert.ok(winterRule, "expected .theme-winter rule in app.wxss");
+  assert.match(winterRule[0], /linear-gradient\(180deg,\s*#d7e7fb 0%,\s*#d7e7fb /);
+  assert.doesNotMatch(winterRule[0], /radial-gradient\([^)]*at\s+\d+%\s+(?:[0-9]|1\d)%/);
+
+  const pages = [
+    ...appJson.pages,
+    ...appJson.subPackages.flatMap((pkg) => pkg.pages.map((p) => `${pkg.root}/${p}`)),
+  ];
+  for (const route of pages) {
+    const pageJsonPath = path.join(root, `${route}.json`);
+    if (fs.existsSync(pageJsonPath)) {
+      const cfg = JSON.parse(fs.readFileSync(pageJsonPath, "utf8"));
+      if (cfg.navigationBarBackgroundColor) {
+        assert.equal(cfg.navigationBarBackgroundColor, "#f5f7fa", `${route}.json nav bar mismatch`);
+      }
+      if (cfg.backgroundColor) {
+        assert.equal(cfg.backgroundColor, "#f5f7fa", `${route}.json backgroundColor mismatch`);
+      }
+    }
+    const wxssPath = path.join(root, `${route}.wxss`);
+    if (fs.existsSync(wxssPath)) {
+      const css = fs.readFileSync(wxssPath, "utf8");
+      assert.doesNotMatch(css, /radial-gradient\([^)]*at\s+\d+%\s+[0-9]%/, `${route}.wxss has top-edge radial gradient seam`);
+    }
+  }
+
+  for (const shared of ["packages/admin/shared.wxss", "pages/feedback/records.wxss"]) {
+    const css = fs.readFileSync(path.join(root, shared), "utf8");
+    assert.doesNotMatch(css, /radial-gradient\([^)]*at\s+\d+%\s+[0-9]%/, `${shared} has top-edge radial gradient seam`);
+  }
 });
 
 test("admin theme page loads, publishes default theme with revision, and updates local cache", async (t) => {
@@ -231,6 +292,8 @@ test("fb-snow component scales flakes by motion level and custom-tab-bar syncs t
 
   let tabDef;
   global.Component = (input) => { tabDef = input; };
+  global.getCurrentPages = () => [{ route: "pages/discover/index" }];
+  t.after(() => { delete global.getCurrentPages; });
   const tabFile = require.resolve("../custom-tab-bar/index.js");
   delete require.cache[tabFile];
   require(tabFile);
@@ -239,13 +302,108 @@ test("fb-snow component scales flakes by motion level and custom-tab-bar syncs t
     setData(patch) { Object.assign(this.data, patch); },
     ...tabDef.methods,
   };
+  assert.equal(tabBar.data.selected, 1);
+  assert.equal(tabBar.data.isWinter, false);
   tabDef.lifetimes.attached.call(tabBar);
   assert.equal(tabBar.data.isWinter, false);
   theme.setUserThemeChoice("winter");
   assert.equal(tabBar.data.isWinter, true);
   assert.equal(tabBar.data.themeClass, "theme-winter");
+  // Tapping the already-selected tab does not trigger redundant switchTab.
   tabBar.switchTab({ currentTarget: { dataset: { index: 1, path: "/pages/discover/index" } } });
+  assert.deepEqual(env.navigation, []);
+  // Tapping another tab navigates without mutating the outgoing page's tabBar selection.
+  tabBar.switchTab({ currentTarget: { dataset: { index: 2, path: "/pages/profile/index" } } });
   assert.equal(tabBar.data.selected, 1);
-  assert.deepEqual(env.navigation, ["tab:/pages/discover/index"]);
+  assert.deepEqual(env.navigation, ["tab:/pages/profile/index"]);
+  // Hiding pauses winter glints; showing resumes and re-syncs route.
+  tabDef.pageLifetimes.hide.call(tabBar);
+  assert.equal(tabBar.data.paused, true);
+  tabDef.pageLifetimes.show.call(tabBar);
+  assert.equal(tabBar.data.paused, false);
   tabDef.lifetimes.detached.call(tabBar);
+});
+
+test("tab switch anti-flicker: tab pages avoid blur/opacity-0 flashes, pre-hydrate theme, and skip redundant nav/setData calls", (t) => {
+  const env = setupWx(t, {
+    storage: {
+      [theme.USER_THEME_KEY]: "winter",
+      [theme.SERVER_THEME_KEY]: { defaultTheme: "winter", revision: 1 },
+    },
+    routes: {
+      "GET /miniprogram/theme": { theme: { defaultTheme: "winter", revision: 1 } },
+    },
+  });
+
+  const root = path.resolve(__dirname, "..");
+  // No backdrop-filter on tab pages, custom-tab-bar, or global winter card rules.
+  for (const rel of [
+    "app.wxss",
+    "custom-tab-bar/index.wxss",
+    "pages/index/index.wxss",
+    "pages/discover/index.wxss",
+    "pages/profile/index.wxss",
+  ]) {
+    const css = fs.readFileSync(path.join(root, rel), "utf8");
+    assert.doesNotMatch(css, /backdrop-filter\s*:/, `${rel} should not use backdrop-filter`);
+  }
+
+  // Snowfall layer avoids per-flake will-change layer explosion and supports pause state.
+  const snowCss = fs.readFileSync(path.join(root, "components/fb-snow/index.wxss"), "utf8");
+  assert.doesNotMatch(snowCss, /will-change\s*:/);
+  assert.match(snowCss, /fb-snow-layer--paused/);
+
+  // Tab page heroes and top-level sections do not fade in from opacity: 0 via fb-reveal.
+  for (const rel of ["pages/index/index.wxss", "pages/discover/index.wxss", "pages/profile/index.wxss"]) {
+    const css = fs.readFileSync(path.join(root, rel), "utf8");
+    assert.doesNotMatch(css, /animation:\s*fb-reveal\b/, `${rel} should not hide sections behind fb-reveal`);
+  }
+  const entryCss = fs.readFileSync(path.join(root, "templates/entry-state.wxss"), "utf8");
+  assert.doesNotMatch(entryCss, /(?:^|\n)\.entry-fade\s*\{[^}]*animation:\s*fb-entry-in\b/);
+
+  // Persistent bindPageTheme skips redundant setData & nav bar updates across repeated tab shows,
+  // and keeps hidden tab pages synced in the background without touching foreground nav chrome.
+  let setDataCount = 0;
+  const tabBarPatches = [];
+  const page = {
+    data: { ...theme.getInitialPageThemeData() },
+    setData(patch) {
+      setDataCount += 1;
+      Object.assign(this.data, patch);
+    },
+    getTabBar() {
+      return {
+        syncState(patch) { tabBarPatches.push(patch); },
+      };
+    },
+  };
+  assert.equal(page.data.isWinter, true);
+  assert.equal(page.data.themeClass, "theme-winter");
+
+  const binding = theme.bindPageTheme(page, { tabIndex: 1, persistent: true });
+  assert.equal(setDataCount, 0);
+  assert.equal(env.navCalls.length, 1);
+  assert.equal(env.bgCalls.length, 1);
+
+  // Returning to the tab when theme is unchanged performs zero setData and zero nav/bg repaints.
+  binding.hide();
+  binding.show();
+  assert.equal(setDataCount, 0);
+  assert.equal(env.navCalls.length, 1);
+  assert.equal(env.bgCalls.length, 1);
+
+  // Changing theme while tab is hidden updates page data in the background without touching foreground nav bar.
+  binding.hide();
+  theme.setUserThemeChoice("default");
+  assert.equal(page.data.isWinter, false);
+  assert.equal(page.data.themeClass, "");
+  assert.equal(env.navCalls.length, 1);
+  assert.equal(env.bgCalls.length, 1);
+
+  // Showing the tab applies the updated nav bar once without animation.
+  binding.show();
+  assert.equal(env.navCalls.length, 2);
+  assert.equal(env.navCalls.at(-1).backgroundColor, "#f5f7fa");
+  assert.equal(env.navCalls.at(-1).animation, undefined);
+  binding.stop();
 });

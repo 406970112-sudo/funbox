@@ -16,6 +16,7 @@ const PLACEMENTS = {
   notebook: PERSONAL_DISCOVER_PLACEMENTS,
   memes: PERSONAL_DISCOVER_PLACEMENTS,
   holidays: DISCOVER_PLACEMENTS,
+  meetups: DISCOVER_PLACEMENTS,
 };
 const AUDIENCES = ["all", "signed_in", "vip", "svip"];
 const ROLES = ["", "normal", "vip", "svip", "admin"];
@@ -124,20 +125,35 @@ function watchFeatureAccess(id, update) {
   });
 }
 
+function computeEntries(placement, snapshot, role, confirmed) {
+  const entries = {};
+  for (const [id, supported] of Object.entries(PLACEMENTS)) {
+    if (!supported.includes(placement)) continue;
+    const key = id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+    const policy = confirmed && snapshot[id];
+    if (!policy || !policy.enabled || !policy.visiblePlacements.includes(placement) || !allowsAudience(policy.audience, role)) {
+      entries[key] = "hidden";
+    } else {
+      entries[key] = policy.maintenance ? "maintenance" : "visible";
+    }
+  }
+  return entries;
+}
+
+function getFeatureEntriesSnapshot(placement) {
+  const token = currentToken();
+  const confirmed = confirmedToken === token;
+  const snapshot = getPolicies();
+  return {
+    entries: computeEntries(placement, snapshot, currentRole(token), confirmed),
+    entryState: confirmed ? "ready" : "loading",
+  };
+}
+
 function watchFeatureEntries(placement, update) {
   return watchPolicies((snapshot, role, source) => {
     const confirmed = confirmedToken === currentToken();
-    const entries = {};
-    for (const [id, supported] of Object.entries(PLACEMENTS)) {
-      if (!supported.includes(placement)) continue;
-      const key = id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-      const policy = confirmed && snapshot[id];
-      if (!policy || !policy.enabled || !policy.visiblePlacements.includes(placement) || !allowsAudience(policy.audience, role)) {
-        entries[key] = "hidden";
-      } else {
-        entries[key] = policy.maintenance ? "maintenance" : "visible";
-      }
-    }
+    const entries = computeEntries(placement, snapshot, role, confirmed);
     // Identical hidden entries can mean loading, an empty policy or a failed refresh.
     update(entries, source, source === "failed" ? "failed" : confirmed ? "ready" : "loading");
   });
@@ -150,4 +166,4 @@ function canOpenFeatureEntry(status) {
   return status !== "hidden" && status !== "maintenance";
 }
 
-module.exports = { watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry };
+module.exports = { getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry };

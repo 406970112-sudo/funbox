@@ -62,6 +62,7 @@ func registerScoreRoutes(mux *http.ServeMux, api *Server) {
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/invite-code", api.withScoreActor(api.withAPIPipeline(api.handleScoreInviteCode)))
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/realtime-ticket", api.withScoreActor(api.withAPIPipeline(api.handleCreateScoreRealtimeTicket)))
 	registerMahjongHandoverRoutes(mux, api)
+	registerMeetupRoutes(mux, api)
 }
 
 func (s *Server) withScoreActor(next http.HandlerFunc) http.HandlerFunc {

@@ -2,7 +2,10 @@
   min-height: 100vh;
   box-sizing: border-box;
   padding: 30rpx 30rpx calc(44rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 95% 0%, #eaf2ff, transparent 40%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 90% 26%, #eaf2ff 0%, rgba(234, 242, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 .record-hero,

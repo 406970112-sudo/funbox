@@ -17,7 +17,10 @@ button::after {
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
-  background: radial-gradient(ellipse at 92% 0%, #e9f1ff 0%, transparent 40%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 90% 26%, #e9f1ff 0%, rgba(233, 241, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 .editor-topbar {

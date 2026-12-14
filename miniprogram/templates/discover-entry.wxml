@@ -37,7 +37,7 @@
         <text wx:if="{{card.state === 'holiday'}}">第</text><text class="holiday-entry-number">{{card.count}}</text><text>天</text>
       </block>
     </view>
-    <view class="discover-entry-art holiday-art" aria-hidden="true"><view class="holiday-art-sheet"><text>休</text></view></view>
+    <image class="discover-entry-art holiday-art-img" src="/assets/illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
     <view class="holiday-entry-footer">
       <text wx:if="{{card.dateLabel}}" class="discover-desc">{{card.dateLabel}}</text>
       <text wx:if="{{card.isMakeupDay}}" class="discover-desc holiday-workday">今天调休上班</text>
@@ -52,12 +52,17 @@
       <text class="discover-desc">摇骰 · 转盘</text>
       <text class="discover-desc">抽签定庄</text>
     </view>
-    <view class="discover-entry-art party-art" aria-hidden="true">
-      <view class="party-art-die">
-        <view class="party-art-pip party-art-pip-tl"></view>
-        <view class="party-art-pip party-art-pip-center"></view>
-        <view class="party-art-pip party-art-pip-br"></view>
-      </view>
+    <image class="discover-entry-art party-art-img" src="/assets/illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>
+
+<template name="discover-meetups">
+  <view class="discover-card meetup-entry" bindtap="openMeetups" hover-class="discover-card-pressed" role="button" aria-label="好友组局，发起邀约、报名候补">
+    <text class="discover-title">好友组局</text>
+    <view class="discover-copy">
+      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '发起邀约'}}</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">报名候补</text>
     </view>
+    <image class="discover-entry-art" src="/assets/illustrations/meetup-entry.webp" mode="aspectFit" webp aria-hidden="true" />
   </view>
 </template>

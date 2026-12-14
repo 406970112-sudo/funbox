@@ -6,11 +6,14 @@
   min-height: 100vh;
   box-sizing: border-box;
   padding: 20rpx 30rpx calc(156rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 92% 4%, #e8f1ff 0%, transparent 40%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 90% 26%, #e8f1ff 0%, rgba(232, 241, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 .home-hero {
-  animation: fb-reveal .28s ease-out both;
+  position: relative;
 }
 
 .topbar {
@@ -207,6 +210,28 @@
   flex-shrink: 0;
   width: 36rpx;
   height: 36rpx;
+}
+
+.quick-scan-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 50rpx;
+  height: 50rpx;
+  border-radius: 15rpx;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4rpx 10rpx rgba(16, 46, 150, 0.16);
+}
+
+.quick-btn-icon--scan {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.quick-btn-icon--clay {
+  width: 46rpx;
+  height: 46rpx;
 }
 
 /* Section Heading */
@@ -850,13 +875,11 @@
   .home-card-pressed .home-card-art { transform: translateY(var(--home-art-offset, 0%)); }
 }
 
-/* Winter Theme overrides for Home cards (frosted snow glass) */
+/* Winter Theme overrides for Home cards (frosted snow glass without blur stalls) */
 .theme-winter .brand-tag,
 .theme-winter .account-pill {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.96);
 }
 
 .theme-winter .resume-card {
@@ -870,36 +893,32 @@
 }
 
 .theme-winter .quick-code-btn {
-  border-color: rgba(255, 255, 255, 0.95);
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 10rpx 26rpx rgba(37, 88, 175, 0.08);
 }
 
 .theme-winter .mahjong-card {
   border-color: rgba(255, 255, 255, 0.94);
-  background: linear-gradient(135deg, rgba(217, 245, 236, 0.88) 0%, rgba(232, 249, 246, 0.85) 55%, rgba(242, 251, 255, 0.9) 100%);
+  background: linear-gradient(135deg, rgba(217, 245, 236, 0.92) 0%, rgba(232, 249, 246, 0.9) 55%, rgba(242, 251, 255, 0.94) 100%);
   box-shadow: 0 14rpx 34rpx rgba(37, 88, 175, 0.08);
 }
 
 .theme-winter .poker-card {
   border-color: rgba(255, 255, 255, 0.94);
-  background: linear-gradient(145deg, rgba(255, 235, 232, 0.88) 0%, rgba(252, 242, 248, 0.88) 100%);
+  background: linear-gradient(145deg, rgba(255, 235, 232, 0.92) 0%, rgba(252, 242, 248, 0.92) 100%);
   box-shadow: 0 14rpx 32rpx rgba(37, 88, 175, 0.075);
 }
 
 .theme-winter .general-card {
   border-color: rgba(255, 255, 255, 0.94);
-  background: linear-gradient(145deg, rgba(221, 236, 255, 0.88) 0%, rgba(238, 246, 255, 0.9) 100%);
+  background: linear-gradient(145deg, rgba(221, 236, 255, 0.92) 0%, rgba(238, 246, 255, 0.94) 100%);
   box-shadow: 0 14rpx 32rpx rgba(37, 88, 175, 0.08);
 }
 
 .theme-winter .discover-pair .discover-card {
-  border-color: rgba(255, 255, 255, 0.94);
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.88);
   box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
 }
 
@@ -914,3 +933,32 @@
   background: rgba(255, 255, 255, 0.8);
   box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
 }
+
+.meetup-strip {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  box-sizing: border-box;
+  height: 146rpx;
+  margin-bottom: 18rpx;
+  padding: 0 26rpx 0 22rpx;
+  border: 2rpx solid #fff;
+  border-radius: 30rpx;
+  background: #fff;
+  box-shadow: 0 10rpx 26rpx rgba(38, 76, 133, .045);
+}
+.theme-winter .meetup-strip {
+  background: linear-gradient(110deg, #fdfefe, #f0f7ff);
+  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, .08);
+}
+.meetup-icon { width: 104rpx; height: 104rpx; margin-top: -10rpx; }
+.meetup-copy { flex: 1; min-width: 0; }
+.meetup-title, .meetup-caption, .meetup-caption text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.meetup-title { display: block; font-size: 31rpx; font-weight: 800; color: var(--fb-ink); }
+.meetup-caption { display: flex; gap: 6rpx; margin-top: 6rpx; font-size: 23rpx; color: var(--fb-muted); }
+.meetup-add, .meetup-state { flex-shrink: 0; font-size: 25rpx; font-weight: 700; color: var(--fb-primary); }
+.meetup-add { padding: 0 24rpx; line-height: 66rpx; margin: 0; border-radius: 36rpx; background: var(--fb-primary-soft); }
+.meetup-date { width: 84rpx; margin: 0 10rpx; text-align: center; border-radius: 20rpx; overflow: hidden; font-size: 36rpx; font-weight: 800; background: var(--fb-primary-soft); color: var(--fb-primary); }
+.meetup-date text { display: block; font-size: 22rpx; line-height: 36rpx; color: white; background: var(--fb-primary); }
+.meetup-orange { color: #bd5018; }
+.meetup-green { color: var(--fb-success); }

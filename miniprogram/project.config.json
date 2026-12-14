@@ -15,7 +15,12 @@
         "type": "folder"
       }
     ],
-    "include": []
+    "include": [
+      {
+        "value": "assets/avatars",
+        "type": "folder"
+      }
+    ]
   },
   "projectname": "funbox-miniprogram",
   "setting": {

@@ -21,7 +21,7 @@
 
       <view class="fb-card admin-panel">
         <text class="admin-panel-title">选择给用户展示的默认主题</text>
-        <text class="admin-muted theme-panel-sub">面向所有首次打开或选择「跟随默认」的用户立即生效；已手动切换主题的用户保留个人偏好。</text>
+        <text class="admin-muted theme-panel-sub">面向所有首次打开或选择「跟随系统」的用户立即生效；已手动切换主题的用户保留个人偏好。</text>
 
         <view class="theme-option-list" role="radiogroup" aria-label="默认主题">
           <view
@@ -64,8 +64,8 @@
 
       <view class="fb-card admin-panel">
         <text class="admin-panel-title">生效规则说明</text>
-        <text class="admin-muted">• 新用户与选择「跟随默认」的用户会自动应用此处设置的默认主题。</text>
-        <text class="admin-muted theme-rule-line">• 用户可在「我的 → 交互偏好」中随时自由切换为默认晴日、冬日初雪或恢复跟随默认。</text>
+        <text class="admin-muted">• 新用户与选择「跟随系统」的用户会自动应用此处设置的默认主题。</text>
+        <text class="admin-muted theme-rule-line">• 用户可在「我的 → 交互偏好」中随时自由切换为默认晴日、冬日初雪或恢复跟随系统。</text>
       </view>
     </view>
 

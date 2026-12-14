@@ -1,0 +1,21 @@
+@import "../shared.wxss";
+.form { padding-top: 20rpx; padding-bottom: calc(170rpx + env(safe-area-inset-bottom)); }
+.types { display: flex; gap: 10rpx; margin-top: 22rpx; }
+.type { flex: 1; display: flex; flex-direction: column; align-items: center; border-radius: 24rpx; font-size: 28rpx; font-weight: 650; border: 3rpx solid transparent; padding-bottom: 10rpx; gap: 8rpx; }
+.chosen { background: var(--fb-primary-soft); color: var(--fb-primary); border-color: var(--fb-primary); }
+.type .kind-icon { width: 118rpx; height: 118rpx; border-radius: 22rpx; }
+.form .tile { margin-bottom: 18rpx; }
+.fields { padding-top: 8rpx; padding-bottom: 8rpx; }
+.field { display: flex; align-items: center; font-size: 30rpx; min-height: 90rpx; }
+.field + .field { border-top: 2rpx solid var(--fb-line); }
+.field > text { font-weight: 700; width: 182rpx; }
+.field picker { font-weight: 500; white-space: nowrap; }
+.field switch { transform: scale(.88); transform-origin: right; }
+.counter button { width: 70rpx; line-height: 56rpx; border-radius: 14rpx; font-size: 36rpx; background: var(--fb-primary-soft); }
+.counter text { width: 72rpx; font-weight: 700; text-align: center; }
+.note { background: var(--fb-canvas); border-radius: 20rpx; margin-top: 16rpx; padding: 18rpx 20rpx; }
+.note textarea { width: 100%; height: 98rpx; font-size: 30rpx; }
+.count { text-align: right; }
+.help { white-space: pre-line; font-size: 24rpx; }
+.help, .error { padding: 0 12rpx; }
+.error { color: var(--fb-danger); margin-top: 16rpx; }

@@ -338,26 +338,15 @@ func (s *Service) CreateRoom(ctx context.Context, hostUserID, displayName string
 	return CreateRoomResult{}, fmt.Errorf("generate unique room code: %w", ErrInvalidState)
 }
 
-func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayName string, input CreateRoomInput, passwordHash string) (CreateRoomResult, bool, error) {
-	code, err := randomRoomCode()
-	if err != nil {
-		return CreateRoomResult{}, false, err
-	}
-	now := s.now().UTC()
-	roomID := uuid.NewString()
-	participantID := uuid.NewString()
-	tx, err := s.store.db.BeginTx(ctx, nil)
-	if err != nil {
-		return CreateRoomResult{}, false, fmt.Errorf("begin create score room: %w", err)
-	}
-	defer tx.Rollback()
+// insertRoom is shared by regular creation and the atomic meetup check-in.
+func (s *Service) insertRoom(ctx context.Context, tx *sql.Tx, roomID, participantID, code, hostUserID, displayName string, input CreateRoomInput, passwordHash string, now time.Time) (bool, error) {
 	// Keep legacy SQLite's 2..8 CHECK intact; the flag carries flexible capacity.
 	storedMaxPlayers := min(input.MaxPlayers, 8)
 	flexiblePlayers := input.MaxPlayers == 0 && (input.GameType == GameTypeGeneric || (input.GameType == GameTypeZhaJinHua && input.ZhaJinHuaSettings != nil))
 	if flexiblePlayers {
 		storedMaxPlayers = 8
 	}
-	_, err = tx.ExecContext(ctx, `
+	_, err := tx.ExecContext(ctx, `
 		INSERT INTO score_rooms (
 			id, code, host_user_id, name, mode, status, max_players, unlimited_players,
 			cents_per_point, cap_points, game_type, password_hash, latitude, longitude,
@@ -368,13 +357,13 @@ func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayNam
 		now.Unix(), now.Add(s.guestTTL).Unix())
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
-			return CreateRoomResult{}, true, nil
+			return true, nil
 		}
-		return CreateRoomResult{}, false, fmt.Errorf("insert score room: %w", err)
+		return false, fmt.Errorf("insert score room: %w", err)
 	}
 	if input.ScoringMode != "" {
 		if err := saveScoringOptions(ctx, tx, roomID, ScoringOptions{ScoringMode: input.ScoringMode}); err != nil {
-			return CreateRoomResult{}, false, err
+			return false, err
 		}
 	}
 	var participantUserID any
@@ -388,7 +377,7 @@ func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayNam
 		) VALUES (?, ?, ?, ?, ?, 'host', 'active', 1, ?, ?)
 	`, participantID, roomID, participantUserID, displayName, normalizeDisplayName(displayName), now.Unix(), now.Unix())
 	if err != nil {
-		return CreateRoomResult{}, false, fmt.Errorf("insert score host: %w", err)
+		return false, fmt.Errorf("insert score host: %w", err)
 	}
 	legacyForceOpenFee := int64(0)
 	if input.Scene == SceneZhaJinHua {
@@ -400,12 +389,32 @@ func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayNam
 		) VALUES (?, ?, ?, ?, ?)
 	`, roomID, input.Scene, min(input.ForceOpenThreshold, 8), legacyForceOpenFee, now.Unix())
 	if err != nil {
-		return CreateRoomResult{}, false, fmt.Errorf("insert score room game config: %w", err)
+		return false, fmt.Errorf("insert score room game config: %w", err)
 	}
 	if input.ZhaJinHuaSettings != nil {
 		if err := saveV2Settings(ctx, tx, roomID, *input.ZhaJinHuaSettings); err != nil {
-			return CreateRoomResult{}, false, err
+			return false, err
 		}
+	}
+	return false, nil
+}
+
+func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayName string, input CreateRoomInput, passwordHash string) (CreateRoomResult, bool, error) {
+	code, err := randomRoomCode()
+	if err != nil {
+		return CreateRoomResult{}, false, err
+	}
+	now := s.now().UTC()
+	roomID := uuid.NewString()
+	participantID := uuid.NewString()
+	tx, err := s.store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return CreateRoomResult{}, false, fmt.Errorf("begin create score room: %w", err)
+	}
+	defer tx.Rollback()
+	retry, err := s.insertRoom(ctx, tx, roomID, participantID, code, hostUserID, displayName, input, passwordHash, now)
+	if retry || err != nil {
+		return CreateRoomResult{}, retry, err
 	}
 	room, err := s.loadRoomSnapshot(ctx, tx, roomID)
 	if err != nil {
@@ -729,29 +738,33 @@ func (s *Service) StartRoom(ctx context.Context, actor Actor, meta CommandMeta) 
 		if actor.Role != ParticipantHost {
 			return ErrForbidden
 		}
-		if room.ZhaJinHuaSettings.RulesVersion == 2 && len(seatedV2(room.Participants)) < 2 {
+		return s.activateRoom(ctx, tx, room)
+	})
+}
+
+func (s *Service) activateRoom(ctx context.Context, tx *sql.Tx, room RoomSnapshot) error {
+	if room.ZhaJinHuaSettings.RulesVersion == 2 && len(seatedV2(room.Participants)) < 2 {
+		return ErrInvalidState
+	}
+	if room.Status != RoomWaiting || len(activeParticipants(room.Participants)) < 2 {
+		return ErrInvalidState
+	}
+	if room.GameType == GameTypeMahjong && len(room.SeatOrder) > 0 {
+		if len(room.SeatOrder) > 4 {
 			return ErrInvalidState
 		}
-		if room.Status != RoomWaiting || len(activeParticipants(room.Participants)) < 2 {
-			return ErrInvalidState
-		}
-		if room.GameType == GameTypeMahjong && len(room.SeatOrder) > 0 {
-			if len(room.SeatOrder) > 4 {
-				return ErrInvalidState
-			}
-			for i, id := range room.SeatOrder {
-				if _, err := tx.ExecContext(ctx, "INSERT INTO score_mahjong_seats(participant_id, seat) VALUES (?,?)", id, i+1); err != nil {
-					return err
-				}
-			}
-		} else if room.GameType == GameTypeMahjong && len(activeParticipants(room.Participants)) == 4 {
-			if err := seedMahjongSeats(ctx, tx, room.ID); err != nil {
+		for i, id := range room.SeatOrder {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO score_mahjong_seats(participant_id, seat) VALUES (?,?)", id, i+1); err != nil {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE score_rooms SET status = 'active', started_at = ? WHERE id = ?`, s.now().UTC().Unix(), room.ID)
-		return err
-	})
+	} else if room.GameType == GameTypeMahjong && len(activeParticipants(room.Participants)) == 4 {
+		if err := seedMahjongSeats(ctx, tx, room.ID); err != nil {
+			return err
+		}
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE score_rooms SET status = 'active', started_at = ? WHERE id = ?`, s.now().UTC().Unix(), room.ID)
+	return err
 }
 
 func (s *Service) StartRound(ctx context.Context, actor Actor, meta CommandMeta, input StartRoundInput) (RoomSnapshot, error) {

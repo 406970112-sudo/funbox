@@ -1,65 +1,137 @@
 const { getAccessToken } = require("../../utils/auth");
-const { discoverPath, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG } = require("../../utils/discover-entries");
+const { discoverPath, getCachedHolidayCard, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG } = require("../../utils/discover-entries");
 const { motionClass } = require("../../utils/ui-motion");
-const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
-const { bindPageTheme } = require("../../utils/theme");
+const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
 const haptics = require("../../utils/haptics");
 
 const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 
-Page({
-  data: {
-    holidayCard: null,
-    motionClass: "",
-    themeClass: "",
-    isWinter: false,
-    snowMotion: "full",
-    entryState: "loading",
+function safeCall(fn, fallback) {
+  if (typeof fn !== "function") return fallback;
+  try {
+    const value = fn();
+    return value === undefined ? fallback : value;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function patchData(page, next) {
+  const current = page.data || {};
+  const diff = {};
+  let changed = false;
+  for (const key of Object.keys(next)) {
+    if (!sameValue(current[key], next[key])) {
+      diff[key] = next[key];
+      changed = true;
+    }
+  }
+  if (changed) page.setData(diff);
+}
+
+function buildToolGroups(featureEntries) {
+  return {
+    life: featureEntries.holidays !== "hidden",
+    notes: featureEntries.notebook !== "hidden",
+    fun: featureEntries.meetups === "visible" || featureEntries.meetups === "maintenance" || featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
+  };
+}
+
+function buildInitialDiscoverData() {
+  const theme = safeCall(getInitialPageThemeData, { themeClass: "", isWinter: false, snowMotion: "full" });
+  const discoverSnapshot = typeof getFeatureEntriesSnapshot === "function"
+    ? safeCall(() => getFeatureEntriesSnapshot("discover"), null)
+    : null;
+  const recentSnapshot = typeof getFeatureEntriesSnapshot === "function"
+    ? safeCall(() => getFeatureEntriesSnapshot("recent"), null)
+    : null;
+  const ready = discoverSnapshot && discoverSnapshot.entryState === "ready";
+  const featureEntries = ready ? discoverSnapshot.entries : {};
+  const recentFeatureEntries = recentSnapshot && recentSnapshot.entryState === "ready" ? recentSnapshot.entries : {};
+  const recentTools = recentSnapshot && recentSnapshot.entryState === "ready"
+    ? safeCall(getRecentTools, []).filter(tool => recentFeatureEntries[tool.id] !== "hidden")
+    : [];
+  return {
+    holidayCard: safeCall(getCachedHolidayCard, null),
+    motionClass: safeCall(motionClass, ""),
+    themeClass: theme.themeClass || "",
+    isWinter: Boolean(theme.isWinter),
+    snowMotion: theme.snowMotion || "full",
+    snowPaused: false,
+    entryState: ready ? "ready" : "loading",
     activeCategory: "all",
     activeCategoryIndex: 0,
-    recentTools: [],
-    featureEntries: {},
-    recentFeatureEntries: {},
-    toolGroups: { life: false, notes: false, fun: false },
+    recentTools,
+    featureEntries,
+    recentFeatureEntries,
+    toolGroups: ready ? buildToolGroups(featureEntries) : { life: false, notes: false, fun: false },
+  };
+}
+
+Page({
+  data: buildInitialDiscoverData(),
+
+  onLoad() {
+    patchData(this, buildInitialDiscoverData());
+    this.ensureThemeBinding();
+  },
+
+  ensureThemeBinding() {
+    if (!this._themeBinding && typeof bindPageTheme === "function") {
+      this._themeBinding = bindPageTheme(this, { tabIndex: 1, persistent: true });
+    }
   },
 
   onShow() {
-    this.setData({
-      motionClass: motionClass(),
+    patchData(this, {
+      motionClass: typeof motionClass === "function" ? motionClass() : "",
+      snowPaused: false,
     });
     this.stopHolidayCard();
-    this._stopHolidayCard = watchHolidayCard(this);
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = typeof bindPageTheme === "function" ? bindPageTheme(this, { tabIndex: 1 }) : null;
+    this._stopHolidayCard = typeof watchHolidayCard === "function" ? watchHolidayCard(this) : null;
+    if (this._themeBinding) {
+      this._themeBinding.show();
+    } else {
+      this.ensureThemeBinding();
+    }
     this.retryEntries();
   },
 
   retryEntries() {
     this.stopFeatureEntries();
+    if (typeof watchFeatureEntries !== "function") return;
     this._stopFeatureEntries = [
       watchFeatureEntries("discover", (featureEntries, source, entryState = "ready") => {
-        const toolGroups = {
-          life: featureEntries.holidays !== "hidden",
-          notes: featureEntries.notebook !== "hidden",
-          fun: featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
-        };
-        this.setData({ featureEntries, toolGroups, entryState });
+        patchData(this, { featureEntries, toolGroups: buildToolGroups(featureEntries), entryState });
       }),
       watchFeatureEntries("recent", recentFeatureEntries => {
         const recentTools = getRecentTools().filter(tool => recentFeatureEntries[tool.id] !== "hidden");
-        this.setData({ recentFeatureEntries, recentTools });
+        patchData(this, { recentFeatureEntries, recentTools });
       }),
     ];
   },
 
   onHide() {
     this.stopHolidayCard();
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = null;
+    if (this._themeBinding) this._themeBinding.hide();
+    if (this.data.isWinter && !this.data.snowPaused) this.setData({ snowPaused: true });
     this.stopFeatureEntries();
   },
 
-  onUnload() { this.onHide(); },
+  onUnload() {
+    this.onHide();
+    if (this._themeBinding) {
+      this._themeBinding.stop();
+      this._themeBinding = null;
+    }
+  },
 
   stopHolidayCard() {
     if (this._stopHolidayCard) this._stopHolidayCard();
@@ -96,6 +168,8 @@ Page({
   openNotebook() { this.openTool("notebook"); },
 
   openMemes() { this.openTool("memes"); },
+
+  openMeetups() { this.openTool("meetups"); },
 
   openParty() { this.openTool("party"); },
 });

@@ -8,13 +8,24 @@ const levels = [
   { id: "off", name: "关闭", hint: "关闭飘雪和页面动画，保留文字提示、主题配色与长按确认。" },
 ];
 
-const themeChoices = USER_CHOICES.map(id => ({ id, name: CHOICE_LABELS[id] }));
+const THEME_CHOICE_META = {
+  auto: { sub: "自动同步", ariaLabel: "跟随系统默认主题" },
+  default: { sub: "清爽经典", ariaLabel: "切换为默认晴日主题" },
+  winter: { sub: "冰蓝飘雪", ariaLabel: "切换为冬日初雪主题" },
+};
+
+const themeChoices = USER_CHOICES.map(id => ({
+  id,
+  name: CHOICE_LABELS[id],
+  sub: (THEME_CHOICE_META[id] && THEME_CHOICE_META[id].sub) || "主题配色",
+  ariaLabel: (THEME_CHOICE_META[id] && THEME_CHOICE_META[id].ariaLabel) || `切换为${CHOICE_LABELS[id]}主题`,
+}));
 
 function buildThemeHint(state) {
   if (state.userChoice === "auto") {
-    return `当前跟随后台默认主题（${state.serverLabel}），管理后台调整后会自动同步。`;
+    return `跟随系统默认（当前${state.serverLabel}），官方更新后自动同步。`;
   }
-  return `已手动固定为「${state.themeLabel}」，不会受后台默认主题切换影响。`;
+  return `已固定为「${state.themeLabel}」，不会受系统默认主题切换影响。`;
 }
 
 Page({
@@ -40,8 +51,10 @@ Page({
   onShow() {
     this.applyPrefs(getInteractionPreferences());
     if (this._stopTheme) this._stopTheme();
+    let initialized = false;
     this._stopTheme = watchTheme((state) => {
-      this.applyThemeState(state);
+      this.applyThemeState(state, { animateNav: initialized });
+      initialized = true;
     });
   },
 
@@ -54,7 +67,8 @@ Page({
     this.onHide();
   },
 
-  applyThemeState(state) {
+  applyThemeState(state, options = {}) {
+    const { animateNav = false } = options;
     const themeSelected = Math.max(0, USER_CHOICES.indexOf(state.userChoice));
     this.setData({
       themeState: state,
@@ -63,7 +77,7 @@ Page({
       isWinter: state.isWinter,
       themeHint: buildThemeHint(state),
     });
-    applyNavigationBarTheme(state.effectiveTheme);
+    applyNavigationBarTheme(state.effectiveTheme, { animate: animateNav });
   },
 
   applyPrefs(prefs) {
@@ -80,7 +94,7 @@ Page({
     const choice = event.currentTarget.dataset.id;
     if (!USER_CHOICES.includes(choice) || choice === this.data.themeState.userChoice) return;
     setUserThemeChoice(choice);
-    this.applyThemeState(getThemeState());
+    this.applyThemeState(getThemeState(), { animateNav: true });
     if (haptics && haptics.tapLight) haptics.tapLight();
   },
 

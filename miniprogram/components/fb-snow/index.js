@@ -47,6 +47,7 @@ Component({
   properties: {
     active: { type: Boolean, value: false },
     motion: { type: String, value: "full" },
+    paused: { type: Boolean, value: false },
   },
 
   data: {

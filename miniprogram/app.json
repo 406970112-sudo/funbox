@@ -65,6 +65,10 @@
   },
   "subPackages": [
     {
+      "root": "packages/meetups",
+      "pages": ["list/index", "detail/index", "create/index"]
+    },
+    {
       "root": "packages/admin",
       "pages": [
         "workbench/index",

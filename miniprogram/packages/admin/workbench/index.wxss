@@ -152,114 +152,13 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 68rpx;
-  height: 68rpx;
-  border-radius: 20rpx;
-  color: var(--fb-primary);
-  background: var(--fb-primary-soft);
+  width: 82rpx;
+  height: 82rpx;
 }
 
-.workbench-icon--feedback {
-  background: #fff3ea;
-  color: #cf6320;
-}
-
-.workbench-icon--users {
-  background: #eaf7f2;
-  color: #1f8a65;
-}
-
-.workbench-icon--grants {
-  background: #f2eeff;
-  color: #6b4ce6;
-}
-
-.workbench-icon--theme {
-  background: #e6f2ff;
-  color: #1f6ef5;
-}
-
-.workbench-glyph {
-  position: relative;
-  box-sizing: border-box;
-  width: 31rpx;
-  height: 29rpx;
-}
-
-.workbench-glyph--features {
-  height: 17rpx;
-  border-top: 3rpx solid currentColor;
-  border-bottom: 3rpx solid currentColor;
-}
-
-.workbench-glyph--features::before,
-.workbench-glyph--features::after {
-  position: absolute;
-  width: 9rpx;
-  height: 9rpx;
-  box-sizing: border-box;
-  border: 2rpx solid currentColor;
-  border-radius: 50%;
-  background: var(--fb-primary-soft);
-  content: "";
-}
-
-.workbench-glyph--features::before { top: -6rpx; left: 7rpx; }
-.workbench-glyph--features::after { bottom: -6rpx; right: 5rpx; }
-
-.workbench-glyph--users::before,
-.workbench-glyph--users::after {
-  position: absolute;
-  box-sizing: border-box;
-  border: 3rpx solid currentColor;
-  content: "";
-}
-
-.workbench-glyph--users::before { top: 0; left: 9rpx; height: 13rpx; width: 13rpx; border-radius: 50%; }
-.workbench-glyph--users::after { bottom: 0; left: 3rpx; height: 13rpx; width: 25rpx; border-radius: 99rpx 99rpx 6rpx 6rpx; }
-
-.workbench-glyph--feedback {
-  height: 23rpx;
-  margin-top: -4rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 7rpx;
-}
-
-.workbench-glyph--feedback::after {
-  position: absolute;
-  bottom: -7rpx;
-  left: 5rpx;
-  width: 9rpx;
-  height: 7rpx;
-  border-bottom: 3rpx solid currentColor;
-  border-left: 3rpx solid currentColor;
-  transform: skewY(-36deg);
-  content: "";
-}
-
-.workbench-glyph--grants {
-  width: 27rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 6rpx 6rpx 12rpx 12rpx;
-}
-
-.workbench-glyph--grants::after {
-  position: absolute;
-  top: 5rpx;
-  left: 5rpx;
-  width: 9rpx;
-  height: 5rpx;
-  border-bottom: 3rpx solid currentColor;
-  border-left: 3rpx solid currentColor;
-  transform: rotate(-45deg);
-  content: "";
-}
-
-.workbench-glyph--theme {
-  width: 34rpx;
-  height: 34rpx;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 100% 100%;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f6ef5' stroke-width='2.1' stroke-linecap='round'%3E%3Cpath d='M12 2v20M4.2 6.5l15.6 11M19.8 6.5L4.2 17.5'/%3E%3Cpath d='M12 5.5l2.2-2M12 5.5l-2.2-2M12 18.5l2.2 2M12 18.5l-2.2 2'/%3E%3C/svg%3E");
+.workbench-icon-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }

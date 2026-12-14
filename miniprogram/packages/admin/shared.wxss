@@ -2,7 +2,10 @@
   box-sizing: border-box;
   min-height: 100vh;
   padding: 20rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 92% 2%, #e8f1ff 0%, transparent 44%), var(--fb-canvas);
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 90% 26%, #e8f1ff 0%, rgba(232, 241, 255, 0) 64%),
+    var(--fb-canvas);
 }
 
 .admin-page--with-bar {

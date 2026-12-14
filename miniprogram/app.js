@@ -6,6 +6,7 @@ const SHARED_FEATURE_ROUTES = [
   ["packages/notebook/", "notebook"],
   ["packages/meme/", "memes"],
   ["packages/discover/holidays/", "holidays"],
+  ["packages/meetups/", "meetups"],
 ];
 
 function currentRoute() {

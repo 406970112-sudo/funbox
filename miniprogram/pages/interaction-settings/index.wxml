@@ -7,64 +7,58 @@
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="pref-head-row">
       <text class="pref-heading pref-heading-inline">外观主题</text>
-      <text class="theme-default-pill">官方默认：{{themeState.serverLabel}}</text>
+      <text class="theme-default-pill">系统默认：{{themeState.serverLabel}}</text>
     </view>
-    <view class="fb-spring-seg" role="radiogroup" aria-label="外观主题">
-      <view class="fb-spring-thumb" style="transform: translateX({{themeSelected * 100}}%);" aria-hidden="true"></view>
-      <button
+
+    <view class="theme-grid" role="radiogroup" aria-label="外观主题">
+      <view
         wx:for="{{themeChoices}}"
         wx:key="id"
-        class="level-option {{themeSelected === index ? 'level-current' : ''}}"
+        class="theme-tile {{themeState.userChoice === item.id ? 'theme-tile--active' : ''}}"
         data-id="{{item.id}}"
+        bindtap="selectTheme"
+        hover-class="fb-tap-card"
+        hover-start-time="0"
+        hover-stay-time="100"
         role="radio"
-        aria-checked="{{themeSelected === index}}"
-        bindtap="selectTheme"
-        hover-class="fb-tap-btn"
-      >{{item.name}}</button>
-    </view>
-
-    <view class="theme-swatch-grid">
-      <view
-        class="theme-swatch {{themeState.effectiveTheme === 'default' ? 'theme-swatch--active' : ''}}"
-        data-id="default"
-        bindtap="selectTheme"
-        hover-class="fb-tap-card"
-        role="button"
-        aria-label="切换为默认晴日主题"
+        aria-checked="{{themeState.userChoice === item.id}}"
+        aria-label="{{item.ariaLabel}}"
       >
-        <view class="swatch-stage swatch-stage--default" aria-hidden="true">
-          <view class="swatch-brand"></view>
-          <view class="swatch-cards">
-            <view class="swatch-card swatch-card--white"></view>
-            <view class="swatch-card swatch-card--mint"></view>
+        <view class="tile-stage tile-stage--{{item.id}}" aria-hidden="true">
+          <block wx:if="{{item.id === 'auto'}}">
+            <view class="stage-auto-brand"></view>
+            <view class="stage-auto-card stage-auto-card--left"></view>
+            <view class="stage-auto-card stage-auto-card--right"></view>
+            <view class="stage-auto-badge">
+              <view class="stage-auto-icon"></view>
+            </view>
+          </block>
+          <block wx:elif="{{item.id === 'winter'}}">
+            <view class="stage-top-row">
+              <view class="stage-brand stage-brand--winter"></view>
+              <view class="stage-flake"></view>
+            </view>
+            <view class="stage-cards">
+              <view class="stage-card stage-card--frost"></view>
+              <view class="stage-card stage-card--mint-frost"></view>
+            </view>
+          </block>
+          <block wx:else>
+            <view class="stage-top-row">
+              <view class="stage-brand"></view>
+              <view class="stage-sun"></view>
+            </view>
+            <view class="stage-cards">
+              <view class="stage-card stage-card--white"></view>
+              <view class="stage-card stage-card--mint"></view>
+            </view>
+          </block>
+          <view wx:if="{{themeState.userChoice === item.id}}" class="tile-check">
+            <view class="tile-check-mark"></view>
           </view>
         </view>
-        <view class="swatch-meta">
-          <text class="swatch-name">默认晴日</text>
-          <text wx:if="{{themeState.serverDefault === 'default'}}" class="swatch-badge">官方默认</text>
-        </view>
-      </view>
-
-      <view
-        class="theme-swatch {{themeState.effectiveTheme === 'winter' ? 'theme-swatch--active' : ''}}"
-        data-id="winter"
-        bindtap="selectTheme"
-        hover-class="fb-tap-card"
-        role="button"
-        aria-label="切换为冬日初雪主题"
-      >
-        <view class="swatch-stage swatch-stage--winter" aria-hidden="true">
-          <view class="swatch-brand"></view>
-          <view class="swatch-flake"></view>
-          <view class="swatch-cards">
-            <view class="swatch-card swatch-card--frost"></view>
-            <view class="swatch-card swatch-card--mint-frost"></view>
-          </view>
-        </view>
-        <view class="swatch-meta">
-          <text class="swatch-name">冬日初雪</text>
-          <text wx:if="{{themeState.serverDefault === 'winter'}}" class="swatch-badge swatch-badge--winter">官方默认</text>
-        </view>
+        <text class="tile-name">{{item.name}}</text>
+        <text class="tile-sub">{{item.sub}}</text>
       </view>
     </view>
 
@@ -98,5 +92,5 @@
     <view class="preview-dot {{sampleDone ? 'preview-complete' : ''}}" aria-hidden="true"><view wx:if="{{sampleDone}}" class="preview-check"></view></view>
     {{sampleDone ? '已完成 · 点击重置预览' : '试试完成清单的效果'}}
   </button>
-  <text class="pref-footer">主题与交互偏好自动保存在本机，游客和登录用户共用；选择「跟随默认」时将自动同步管理员设置的默认主题。</text>
+  <text class="pref-footer">主题与交互偏好自动保存在本机，游客和登录用户共用；选择「跟随系统」时将自动同步系统默认主题。</text>
 </view>

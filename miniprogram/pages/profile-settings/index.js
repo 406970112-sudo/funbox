@@ -10,9 +10,39 @@ const {
 } = require("../../utils/auth");
 const { API_BASE_URL } = require("../../config/index");
 const { motionClass } = require("../../utils/ui-motion");
+const { avatarGroups } = require("../../utils/avatar-presets");
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+
+function preparePreset(id) {
+  // wx.uploadFile needs a local file, not a path inside the code package.
+  const fs = wx.getFileSystemManager();
+  const filePath = `${wx.env.USER_DATA_PATH}/avatar-${Date.now()}.jpg`;
+  try {
+    fs.writeFileSync(filePath, fs.readFileSync(`assets/avatars/${id}.jpg`));
+    return filePath;
+  } catch {
+    throw new Error("无法读取默认头像，请重试。");
+  }
+}
+
+async function pickPhoto() {
+  const result = await new Promise((resolve, reject) => {
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ["image"],
+      sourceType: ["album", "camera"],
+      sizeType: ["compressed"],
+      success: resolve,
+      fail: reject,
+    });
+  });
+  const file = result.tempFiles && result.tempFiles[0];
+  if (!file || !file.tempFilePath) return "";
+  if (Number(file.size) > MAX_AVATAR_BYTES) throw new Error("头像不能超过 3 MB，请压缩后重试。");
+  return file.tempFilePath;
+}
 
 function resolveAvatarUrl(value) {
   const url = String(value || "").trim();
@@ -27,6 +57,9 @@ Page({
     displayName: "",
     initial: "我",
     avatarUrl: "",
+    avatarGroups,
+    pickerOpen: false,
+    selectedAvatar: "",
     funBoxId: "",
     userLoading: false,
     saving: false,
@@ -166,7 +199,27 @@ Page({
     }
   },
 
-  async chooseAvatar() {
+  toggleAvatarPicker() {
+    if (this.data.uploading || this.data.saving || this.data.userLoading) return;
+    this.setData({ pickerOpen: !this.data.pickerOpen, selectedAvatar: "" });
+  },
+
+  selectAvatar(event) {
+    if (!this.data.pickerOpen || this.data.uploading) return;
+    const id = event.currentTarget.dataset.id;
+    if (!avatarGroups.some(group => group.items.some(item => item.id === id))) return;
+    this.setData({ selectedAvatar: id, errorMessage: "" });
+  },
+
+  confirmAvatar() {
+    if (this.data.pickerOpen && this.data.selectedAvatar) return this.saveAvatar(this.data.selectedAvatar);
+  },
+
+  chooseAvatar() {
+    return this.saveAvatar();
+  },
+
+  async saveAvatar(presetId) {
     if (this.data.uploading || this.data.saving || this.data.userLoading) return;
     const token = getAccessToken();
     if (!token) {
@@ -174,27 +227,14 @@ Page({
       return;
     }
     this.setData({ uploading: true, errorMessage: "" });
+    let filePath;
     try {
-      const result = await new Promise((resolve, reject) => {
-        wx.chooseMedia({
-          count: 1,
-          mediaType: ["image"],
-          sourceType: ["album", "camera"],
-          sizeType: ["compressed"],
-          success: resolve,
-          fail: reject,
-        });
-      });
-      if (!this.isCurrentSession(token)) return;
-      const file = result.tempFiles && result.tempFiles[0];
-      if (!file || !file.tempFilePath) return;
-      if (Number(file.size) > MAX_AVATAR_BYTES) {
-        this.setData({ errorMessage: "头像不能超过 3 MB，请压缩后重试。" });
-        return;
-      }
-      const user = await uploadAvatar(file.tempFilePath);
+      filePath = presetId ? preparePreset(presetId) : await pickPhoto();
+      if (!filePath || !this.isCurrentSession(token)) return;
+      const user = await uploadAvatar(filePath);
       if (!this.isCurrentSession(token)) return;
       this.applyUser(user, true);
+      this.setData({ pickerOpen: false, selectedAvatar: "" });
       getApp().syncAuthState();
       wx.showToast({ title: "头像已更新", icon: "success" });
     } catch (error) {
@@ -203,6 +243,7 @@ Page({
         this.handleError(error && error.errMsg ? new Error("无法选择头像，请检查相册或相机权限。") : error, token);
       }
     } finally {
+      if (presetId && filePath) wx.getFileSystemManager().unlink({ filePath, fail: () => {} });
       if (!this.unloaded) this.setData({ uploading: false });
     }
   },

@@ -2,8 +2,39 @@ const { clearSession, getAccessToken, getCurrentUser, getStoredUser } = require(
 const { API_BASE_URL } = require("../../config/index");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
-const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
-const { bindPageTheme } = require("../../utils/theme");
+const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
+
+const MOTION_LABELS = { full: "完整", light: "轻量", off: "已关闭" };
+
+function safeCall(fn, fallback) {
+  if (typeof fn !== "function") return fallback;
+  try {
+    const value = fn();
+    return value === undefined ? fallback : value;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function patchData(page, next) {
+  const current = page.data || {};
+  const diff = {};
+  let changed = false;
+  for (const key of Object.keys(next)) {
+    if (!sameValue(current[key], next[key])) {
+      diff[key] = next[key];
+      changed = true;
+    }
+  }
+  if (changed) page.setData(diff);
+}
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 
@@ -39,34 +70,81 @@ function syncAppAuthState() {
   }
 }
 
-Page({
-  data: {
-    isLoggedIn: false,
+function buildUserPatch(user) {
+  const displayName = (user && user.displayName) || "FunBox 用户";
+  return {
+    isLoggedIn: true,
+    displayName,
+    initial: initialOf(displayName),
+    avatarUrl: resolveAvatarUrl(user && user.avatarUrl),
+    maskedUsername: maskPhone(user && user.username),
+    registeredAt: formatRegisteredAt(user && user.createdAt),
+  };
+}
+
+function buildInitialProfileData() {
+  const theme = safeCall(getInitialPageThemeData, { themeClass: "", isWinter: false, themeSummaryLabel: "", snowMotion: "full" });
+  const prefs = safeCall(getInteractionPreferences, { motion: "full" });
+  const snapshot = typeof getFeatureEntriesSnapshot === "function"
+    ? safeCall(() => getFeatureEntriesSnapshot("profile"), null)
+    : null;
+  const ready = snapshot && snapshot.entryState === "ready";
+  const token = safeCall(getAccessToken, "");
+  const cachedUser = token ? safeCall(getStoredUser, null) : null;
+  const userState = cachedUser
+    ? buildUserPatch(cachedUser)
+    : {
+      isLoggedIn: false,
+      displayName: "游客",
+      initial: "游",
+      avatarUrl: "",
+      maskedUsername: "",
+      registeredAt: "",
+    };
+  return {
+    ...userState,
     userError: "",
-    displayName: "游客",
-    initial: "游",
-    avatarUrl: "",
-    maskedUsername: "",
-    registeredAt: "",
-    reduceMotion: false,
-    themeClass: "",
-    isWinter: false,
-    themeSummaryLabel: "",
-    snowMotion: "full",
-    featureEntries: {},
-    entryState: "loading",
+    reduceMotion: prefs.motion !== "full",
+    motionClass: typeof motionClass === "function" ? motionClass(prefs) : "",
+    motionLabel: MOTION_LABELS[prefs.motion] || "完整",
+    themeClass: theme.themeClass || "",
+    isWinter: Boolean(theme.isWinter),
+    themeSummaryLabel: theme.themeSummaryLabel || "",
+    snowMotion: theme.snowMotion || "full",
+    snowPaused: false,
+    featureEntries: ready ? snapshot.entries : {},
+    entryState: ready ? "ready" : "loading",
     showWorkbench: false,
+  };
+}
+
+Page({
+  data: buildInitialProfileData(),
+
+  onLoad() {
+    patchData(this, buildInitialProfileData());
+    this.ensureThemeBinding();
+  },
+
+  ensureThemeBinding() {
+    if (!this._themeBinding && typeof bindPageTheme === "function") {
+      this._themeBinding = bindPageTheme(this, { tabIndex: 2, persistent: true });
+    }
   },
 
   onShow() {
     const prefs = getInteractionPreferences();
-    this.setData({
+    patchData(this, {
       reduceMotion: prefs.motion !== "full",
       motionClass: motionClass(prefs),
-      motionLabel: { full: "完整", light: "轻量", off: "已关闭" }[prefs.motion],
+      motionLabel: MOTION_LABELS[prefs.motion],
+      snowPaused: false,
     });
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = typeof bindPageTheme === "function" ? bindPageTheme(this, { tabIndex: 2 }) : null;
+    if (this._themeBinding) {
+      this._themeBinding.show();
+    } else {
+      this.ensureThemeBinding();
+    }
     this.retryEntries();
     this.loadProfile();
   },
@@ -78,21 +156,23 @@ Page({
 
   onHide() {
     this.stopFeatureEntries();
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = null;
+    if (this._themeBinding) this._themeBinding.hide();
+    if (this.data.isWinter && !this.data.snowPaused) this.setData({ snowPaused: true });
   },
 
   onUnload() {
     this.loadGeneration = (this.loadGeneration || 0) + 1;
     this.stopFeatureEntries();
-    if (this._stopTheme) this._stopTheme();
-    this._stopTheme = null;
+    if (this._themeBinding) {
+      this._themeBinding.stop();
+      this._themeBinding = null;
+    }
   },
 
   retryEntries() {
     this.stopFeatureEntries();
     this._stopFeatureEntries = watchFeatureEntries("profile", (featureEntries, source, entryState = "ready") => {
-      this.setData({ featureEntries, entryState });
+      patchData(this, { featureEntries, entryState });
     });
   },
 
@@ -103,7 +183,7 @@ Page({
 
   resetLoggedOut() {
     this.workbenchToken = "";
-    this.setData({
+    patchData(this, {
       isLoggedIn: false,
       userError: "",
       displayName: "游客",
@@ -116,15 +196,7 @@ Page({
   },
 
   applyUser(user) {
-    const displayName = (user && user.displayName) || "FunBox 用户";
-    this.setData({
-      isLoggedIn: true,
-      displayName,
-      initial: initialOf(displayName),
-      avatarUrl: resolveAvatarUrl(user && user.avatarUrl),
-      maskedUsername: maskPhone(user && user.username),
-      registeredAt: formatRegisteredAt(user && user.createdAt),
-    });
+    patchData(this, buildUserPatch(user));
   },
 
   async loadProfile() {
@@ -138,11 +210,11 @@ Page({
 
     if (this.workbenchToken !== token) {
       this.workbenchToken = token;
-      this.setData({ showWorkbench: false });
+      if (this.data.showWorkbench) this.setData({ showWorkbench: false });
     }
     const cachedUser = getStoredUser();
     if (cachedUser) this.applyUser(cachedUser);
-    this.setData({ userError: "" });
+    if (this.data.userError) this.setData({ userError: "" });
     const workbenchAccess = this.loadWorkbenchAccess(token, generation);
     try {
       const user = await getCurrentUser();

@@ -296,4 +296,4 @@ function getHolidayCard(calendar, now) {
   };
 }
 
-module.exports = { watchHolidayCalendar, getHolidayView, getHolidayCard };
+module.exports = { readCalendar, watchHolidayCalendar, getHolidayView, getHolidayCard };

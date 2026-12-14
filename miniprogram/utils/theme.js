@@ -11,7 +11,7 @@ const THEME_LABELS = {
   winter: "冬日初雪",
 };
 const CHOICE_LABELS = {
-  auto: "跟随默认",
+  auto: "跟随系统",
   default: "默认晴日",
   winter: "冬日初雪",
 };
@@ -22,7 +22,9 @@ const NAV_BAR_COLORS = {
 
 let serverCache;
 let inflightRefresh;
+let lastRefreshedAt = 0;
 const listeners = new Set();
+const THEME_REFRESH_TTL_MS = 30 * 1000;
 
 function normalizeTheme(value) {
   return THEMES.includes(value) ? value : "default";
@@ -100,16 +102,21 @@ function setServerThemeCache(theme) {
   return next;
 }
 
-function refreshServerTheme() {
+function refreshServerTheme(options = {}) {
+  const { minIntervalMs = 0 } = options;
   if (typeof wx === "undefined" || typeof wx.request !== "function") {
     return Promise.resolve(getServerTheme());
   }
   if (inflightRefresh) return inflightRefresh;
+  if (minIntervalMs > 0 && lastRefreshedAt > 0 && (Date.now() - lastRefreshedAt) < minIntervalMs) {
+    return Promise.resolve(getServerTheme());
+  }
   const pending = request({ path: "/miniprogram/theme" })
     .then(payload => {
       const response = typeof payload === "string" ? JSON.parse(payload) : payload;
       const incoming = response && response.theme ? response.theme : response;
       if (incoming && THEMES.includes(incoming.defaultTheme)) {
+        lastRefreshedAt = Date.now();
         return setServerThemeCache(incoming);
       }
       return getServerTheme();
@@ -131,7 +138,7 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
   const themeLabel = THEME_LABELS[effectiveTheme];
   const serverLabel = THEME_LABELS[serverDefault];
   const summaryLabel = normalizedChoice === "auto"
-    ? `跟随默认（${serverLabel}）`
+    ? `跟随系统（${serverLabel}）`
     : THEME_LABELS[normalizedChoice];
 
   return {
@@ -164,7 +171,7 @@ function notifyListeners() {
 }
 
 function watchTheme(listener, options = {}) {
-  const { refresh = true } = options;
+  const { refresh = true, minIntervalMs = 0 } = options;
   let active = true;
   const wrapped = (state) => {
     if (active) listener(state);
@@ -172,7 +179,7 @@ function watchTheme(listener, options = {}) {
   listeners.add(wrapped);
   wrapped(getThemeState());
   if (refresh) {
-    refreshServerTheme();
+    refreshServerTheme({ minIntervalMs });
   }
   return () => {
     active = false;
@@ -180,17 +187,21 @@ function watchTheme(listener, options = {}) {
   };
 }
 
-function applyNavigationBarTheme(effectiveTheme = getThemeState().effectiveTheme) {
+function applyNavigationBarTheme(effectiveTheme = getThemeState().effectiveTheme, options = {}) {
   if (typeof wx === "undefined") return;
+  const { animate = false } = options;
   const theme = normalizeTheme(effectiveTheme);
   const colors = NAV_BAR_COLORS[theme] || NAV_BAR_COLORS.default;
   if (typeof wx.setNavigationBarColor === "function") {
     try {
-      wx.setNavigationBarColor({
+      const payload = {
         frontColor: colors.frontColor,
         backgroundColor: colors.backgroundColor,
-        animation: { duration: 220, timingFunc: "easeInOut" },
-      });
+      };
+      if (animate) {
+        payload.animation = { duration: 220, timingFunc: "easeInOut" };
+      }
+      wx.setNavigationBarColor(payload);
     } catch (error) {
       // Ignore in runtimes that restrict navigation bar styling.
     }
@@ -224,28 +235,84 @@ function syncPageTabBar(page, selectedIndex, state = getThemeState()) {
   }
 }
 
+function getInitialPageThemeData() {
+  const state = getThemeState();
+  const prefs = getInteractionPreferences();
+  return {
+    themeClass: state.themeClass,
+    isWinter: state.isWinter,
+    themeLabel: state.themeLabel,
+    themeSummaryLabel: state.summaryLabel,
+    snowMotion: prefs.motion,
+  };
+}
+
+function applyThemeToPageData(page, state, prefs = getInteractionPreferences()) {
+  if (!page || typeof page.setData !== "function") return;
+  const next = {
+    themeClass: state.themeClass,
+    isWinter: state.isWinter,
+    themeLabel: state.themeLabel,
+    themeSummaryLabel: state.summaryLabel,
+    snowMotion: prefs.motion,
+  };
+  const current = page.data || {};
+  const patch = {};
+  for (const [key, value] of Object.entries(next)) {
+    if (current[key] !== value) patch[key] = value;
+  }
+  if (Object.keys(patch).length) page.setData(patch);
+}
+
+function syncPageNavTheme(page, effectiveTheme, options = {}) {
+  const theme = normalizeTheme(effectiveTheme);
+  if (page && page._appliedNavTheme === theme) return false;
+  applyNavigationBarTheme(theme, options);
+  if (page) page._appliedNavTheme = theme;
+  return true;
+}
+
 function bindPageTheme(page, options = {}) {
-  const { tabIndex, syncNav = true, refresh = true, onChange } = options;
-  return watchTheme((state) => {
+  const { tabIndex, syncNav = true, refresh = true, onChange, persistent = false } = options;
+  let initialized = false;
+  if (page) page._themeVisible = true;
+  const stop = watchTheme((state) => {
     const prefs = getInteractionPreferences();
-    if (page && typeof page.setData === "function") {
-      page.setData({
-        themeClass: state.themeClass,
-        isWinter: state.isWinter,
-        themeLabel: state.themeLabel,
-        themeSummaryLabel: state.summaryLabel,
-        snowMotion: prefs.motion,
-      });
+    applyThemeToPageData(page, state, prefs);
+    const isVisible = !page || page._themeVisible !== false;
+    if (syncNav && isVisible) {
+      syncPageNavTheme(page, state.effectiveTheme, { animate: initialized });
     }
-    if (syncNav) applyNavigationBarTheme(state.effectiveTheme);
+    initialized = true;
     if (typeof tabIndex === "number") syncPageTabBar(page, tabIndex, state);
     if (typeof onChange === "function") onChange(state);
-  }, { refresh });
+  }, { refresh, minIntervalMs: persistent ? THEME_REFRESH_TTL_MS : 0 });
+
+  if (!persistent) return stop;
+
+  return {
+    show() {
+      if (page) page._themeVisible = true;
+      const state = getThemeState();
+      applyThemeToPageData(page, state, getInteractionPreferences());
+      if (syncNav) syncPageNavTheme(page, state.effectiveTheme, { animate: false });
+      if (typeof tabIndex === "number") syncPageTabBar(page, tabIndex, state);
+      if (refresh) refreshServerTheme({ minIntervalMs: THEME_REFRESH_TTL_MS });
+    },
+    hide() {
+      if (page) page._themeVisible = false;
+    },
+    stop() {
+      if (page) page._themeVisible = false;
+      stop();
+    },
+  };
 }
 
 function resetThemeMemoryForTest() {
   serverCache = undefined;
   inflightRefresh = null;
+  lastRefreshedAt = 0;
   listeners.clear();
 }
 
@@ -263,8 +330,10 @@ module.exports = {
   refreshServerTheme,
   resolveTheme,
   getThemeState,
+  getInitialPageThemeData,
   watchTheme,
   applyNavigationBarTheme,
+  syncPageNavTheme,
   syncPageTabBar,
   bindPageTheme,
   resetThemeMemoryForTest,
