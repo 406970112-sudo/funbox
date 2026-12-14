@@ -208,3 +208,58 @@ func TestMiniAdminSummaryAndGrantChangeDisplayNames(t *testing.T) {
 		t.Fatalf("expected display names in grant changes: %+v", audit.Changes)
 	}
 }
+
+func TestMiniThemeSettingsPermissionsAndRevision(t *testing.T) {
+	fixture := newAdminUsersTestServer(t)
+	client, root := fixture.Server.Client(), fixture.Server.URL+"/api/v1"
+	if err := fixture.Store.MiniAdmin().BootstrapOwner(context.Background(), fixture.MemberID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Public endpoint returns default theme without auth.
+	initial := requestJSON[struct {
+		Theme miniadmin.ThemeSettings `json:"theme"`
+	}](t, client, http.MethodGet, root+"/miniprogram/theme", "", "", http.StatusOK)
+	if initial.Theme.DefaultTheme != miniadmin.ThemeDefault || initial.Theme.Revision != 0 {
+		t.Fatalf("unexpected initial theme: %+v", initial.Theme)
+	}
+
+	// Admin theme routes enforce authorization & features.manage permission.
+	requestJSON[map[string]any](t, client, http.MethodGet, root+"/mini-admin/theme", "", "", http.StatusUnauthorized)
+	requestJSON[map[string]any](t, client, http.MethodGet, root+"/mini-admin/theme", "", fixture.AdminToken, http.StatusForbidden)
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/theme", `{"defaultTheme":"winter","revision":0}`, fixture.VIPToken, http.StatusForbidden)
+
+	// Grant features.manage to VIP and verify invalid/valid/conflict updates.
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/grants/"+fixture.VIPID, `{"permissions":["features.manage"]}`, fixture.MemberToken, http.StatusOK)
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/theme", `{"defaultTheme":"neon","revision":0}`, fixture.VIPToken, http.StatusBadRequest)
+
+	updated := requestJSON[struct {
+		Theme miniadmin.ThemeSettings `json:"theme"`
+	}](t, client, http.MethodPut, root+"/mini-admin/theme", `{"defaultTheme":"winter","revision":0}`, fixture.VIPToken, http.StatusOK)
+	if updated.Theme.DefaultTheme != miniadmin.ThemeWinter || updated.Theme.Revision != 1 || updated.Theme.UpdatedBy != fixture.VIPID {
+		t.Fatalf("unexpected updated theme: %+v", updated.Theme)
+	}
+
+	// Stale revision is rejected with 409 conflict.
+	conflict := requestJSON[map[string]string](t, client, http.MethodPut, root+"/mini-admin/theme", `{"defaultTheme":"default","revision":0}`, fixture.VIPToken, http.StatusConflict)
+	if conflict["error"] != "theme_changed" {
+		t.Fatalf("expected theme_changed conflict, got: %+v", conflict)
+	}
+
+	// Public endpoint and admin summary reflect the saved default theme.
+	publicTheme := requestJSON[struct {
+		Theme miniadmin.ThemeSettings `json:"theme"`
+	}](t, client, http.MethodGet, root+"/miniprogram/theme", "", "", http.StatusOK)
+	if publicTheme.Theme.DefaultTheme != miniadmin.ThemeWinter || publicTheme.Theme.Revision != 1 {
+		t.Fatalf("public theme did not update: %+v", publicTheme.Theme)
+	}
+
+	summary := requestJSON[struct {
+		Summary struct {
+			DefaultTheme string `json:"defaultTheme"`
+		} `json:"summary"`
+	}](t, client, http.MethodGet, root+"/mini-admin/summary", "", fixture.VIPToken, http.StatusOK)
+	if summary.Summary.DefaultTheme != miniadmin.ThemeWinter {
+		t.Fatalf("summary defaultTheme mismatch: %+v", summary.Summary)
+	}
+}

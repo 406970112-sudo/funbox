@@ -1,9 +1,9 @@
-const { parsePoints } = require('./score-format');
+const { parsePoints, formatHistoryTime } = require('./score-format');
 const MAX = 2147483647;
 function createClientActionId() {
   return `score-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
-function giftDraft(recipients) {
+function giftDraft(recipients, sender = "你") {
   let total = 0, valid = true;
   const parts = [];
   recipients.forEach(item => {
@@ -12,19 +12,20 @@ function giftDraft(recipients) {
     const points = parsePoints(value);
     if (!points) { valid = false; return; }
     total += points;
-    parts.push(`${item.displayName || '玩家'} 增加 ${points} 分`);
+    parts.push(`${item.displayName || '玩家'} ${points} 分`);
   });
   if (total > MAX) valid = false;
-  return { total, valid: valid && total > 0, preview: valid && total ? `你扣除 ${total} 分；${parts.join('，')}` : '' };
+  return { total, valid: valid && total > 0, preview: valid && total ? `${sender} 给 ${parts.join('，')}` : '' };
 }
 function giftHistory(batches, participants, isHost) {
   const reversed = new Set(batches.filter(b => b.reversesBatchId).map(b => b.reversesBatchId));
   const byId = Object.fromEntries(batches.map(b => [b.id, b]));
-  return batches.slice(0, 6).map(batch => ({
-    ...batch, reversed: reversed.has(batch.id),
+  return batches.map(batch => ({
+    ...batch, editor: participants[batch.createdBy]?.displayName || "记分",
+    time: batch.createdAt ? formatHistoryTime(batch.createdAt) : "", reversed: reversed.has(batch.id),
     originalNumber: byId[batch.reversesBatchId]?.number || '',
     canReverse: !!isHost && batch.kind !== 'reversal' && !batch.reversesBatchId && !reversed.has(batch.id),
-    items: (batch.gifts || []).map(gift => ({ ...gift, text: `${participants[gift.fromParticipantId]?.displayName || '玩家'} 给 ${participants[gift.toParticipantId]?.displayName || '玩家'} ${gift.points} 分` })),
+    items: (batch.gifts || []).map((gift, index) => ({ ...gift, lineId:index, text: `${participants[gift.fromParticipantId]?.displayName || '玩家'} 给 ${participants[gift.toParticipantId]?.displayName || '玩家'} ${gift.points} 分` })),
   }));
 }
 function canCancelRoom(room, isHost) {
@@ -54,7 +55,7 @@ function settlementView(room, selfId) {
 }
 function rematchRoute(room, self) {
   if (!room || room.status !== 'settled' || !['mahjong', 'generic'].includes(room.gameType)) return '';
-  return `/pages/score/${room.gameType === 'generic' ? 'general' : 'mahjong'}/index?roomName=${encodeURIComponent(room.name || '')}&hostNickname=${encodeURIComponent(self?.displayName || '')}`;
+  return `/pages/score/${room.gameType === 'generic' ? 'general' : 'mahjong'}/index?roomName=${encodeURIComponent(room.name || '')}&hostNickname=${encodeURIComponent(self?.displayName || '')}${room.scoringMode === 'managed' ? '&managed=1' : ''}`;
 }
 module.exports.settlementView = settlementView;
 module.exports.rematchRoute = rematchRoute;

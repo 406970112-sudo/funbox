@@ -164,3 +164,155 @@ test('quick increments preserve invalid drafts until they are explicitly correct
   assert.equal(p.data.canSubmitGifts,false);
   assert.match(p.data.giftError,/修正/);
 });
+
+test('a long press is one undo step, sliding out stops repeats, and giving cannot go below zero', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const p = page(t);
+  await p.applyRoom(room());
+  assert.equal(p.data.scoreViewMode, 'table');
+  p.quickAdjustGift(tap('b',-1));
+  assert.equal(p.data.giftTotal,0);
+  p.quickAdjustGift(tap('b',2));
+  p.startQuickHold({...tap('b',5),touches:[{clientX:10,clientY:10}]});
+  t.mock.timers.tick(300);
+  t.mock.timers.tick(265);
+  assert.equal(p.data.giftTotal,17);
+  p.moveQuickHold({touches:[{clientX:150,clientY:150}]});
+  t.mock.timers.tick(600);
+  assert.equal(p.data.giftTotal,17);
+  p.selectTableSeat(tap('c'));
+  p.undoGiftDraft();
+  assert.equal(p.data.giftTotal,2);
+  assert.equal(p.data.tableSelectedRecipientId,'c');
+  p.switchScoreViewMode({currentTarget:{dataset:{mode:'list'}}});
+  const next = page(t);
+  await next.applyRoom(room());
+  assert.equal(next.data.scoreViewMode,'list');
+});
+
+test('draft recovery requires consent, matches by id and blocks changed rosters until reviewed', async t => {
+  const p = page(t);
+  await p.applyRoom(room());
+  p.quickAdjustGift(tap('b',5));
+  p.quickAdjustGift(tap('c',2));
+  const other = page(t);
+  await other.applyRoom({...room(), selfParticipantId:'c'});
+  assert.equal(other.data.restoreDraft,null);
+  const next = page(t);
+  const changed = room(6);
+  changed.participants[1].id='d';
+  await next.applyRoom(changed);
+  assert.equal(next.data.restoreDraft.changed,true);
+  assert.equal(next.data.giftTotal,0);
+  await next.submitGifts();
+  assert.equal(calls.length,0);
+  next.recoverDraft({currentTarget:{dataset:{action:'restore'}}});
+  assert.equal(next.data.giftTotal,2);
+  assert.equal(next.data.recipients.find(r=>r.id==='d').pointsInput,'');
+  assert.equal(next.data.canSubmitGifts,false);
+  const again = page(t);
+  await again.applyRoom(changed);
+  assert.equal(again.data.restoreDraft.changed,true);
+  next.reviewGiftRecipients();
+  assert.equal(next.data.canSubmitGifts,true);
+  await next.applyRoom({...room(7),status:'settled'});
+  assert.equal(storage.has('funboxGiftDraftV1:r:a'),false);
+});
+
+test('live rank changes update scores while an open general editor stays in place', async t => {
+  const p = page(t);
+  await p.applyRoom({...room(),gameType:'generic'});
+  p.toggleEditor(tap('b'));
+  const updated = {...room(6),gameType:'generic'};
+  updated.participants[2].totalPoints=8;
+  updated.participants[0].totalPoints=-8;
+  await p.applyRoom(updated);
+  assert.deepEqual(p.data.boardRows.map(row=>row.id),['a','b','c']);
+  assert.equal(p.data.boardRows[2].totalPoints,8);
+  p.toggleEditor(tap('b'));
+  assert.equal(p.data.boardRows[0].id,'c');
+  p.toggleEditor(tap('a'));
+  assert.equal(p.data.expandedId,'');
+});
+
+test('managed giving uses one explicit giver, positive recipients and no second balancing entry', async t => {
+  const managed = {...room(), gameType:'generic',scoringMode:'managed',recorderId:'b',selfParticipantId:'b'};
+  const p = page(t);
+  await p.applyRoom(managed);
+  assert.equal(p.data.recipients.length,0);
+  p.toggleEditor(tap('c'));
+  p.toggleEditor(tap('a'));
+  assert.equal(p.data.giver.id,'c');
+  p.quickAdjustGift(tap('c',10));
+  p.quickAdjustGift(tap('a',5));
+  p.quickAdjustGift(tap('b',3));
+  p.selectGiver('a');
+  assert.equal(p.data.giver.id,'c');
+  assert.equal(p.data.giftTotal,8);
+  assert.equal(p.data.canSubmitGifts,true);
+  const next = page(t);
+  await next.applyRoom(managed);
+  next.recoverDraft({currentTarget:{dataset:{action:'restore'}}});
+  assert.equal(next.data.giver.id,'c');
+  assert.equal(next.data.canSubmitGifts,true);
+  const allocations = [{toParticipantId:'a',points:5},{toParticipantId:'b',points:3}];
+  wx.request=o=>{
+    calls.push(o);
+    success(o,{room:{...managed,version:6,giftBatches:[{...batch,createdBy:'b',
+      gifts:allocations.map(g=>({...g,fromParticipantId:'c'}))}]}});
+  };
+  await next.submitGifts();
+  assert.equal(calls[0].data.fromParticipantId,'c');
+  assert.deepEqual(calls[0].data.allocations,allocations);
+  assert.equal(next.data.giver,null);
+  assert.equal(next.data.giftTotal,0);
+  assert.equal(next.data.giftReceipt.batchId,'');
+  assert.equal(next.data.giftReceipt.change,'我 0 → 3');
+  assert.equal(storage.has('funboxGiftDraftV1:r:b'),false);
+  await next.applyRoom({...managed,version:7,recorderId:''});
+  next.selectGiver('a');
+  assert.equal(next.data.canEditGifts,false);
+  assert.equal(next.data.giver,null);
+});
+
+test('member filters include both sides of a transfer, and seat swaps use the latest room version', async t => {
+  const p=page(t);
+  await p.applyRoom(room(5,[batch]));
+  p.openPanel({currentTarget:{dataset:{panel:'history'}}});
+  p.filterHistory(tap('b'));
+  assert.equal(p.data.historyMatches.length,1);
+  p.filterHistory(tap('a'));
+  assert.equal(p.data.historyMatches.length,1);
+  p.filterHistory(tap('c'));
+  assert.equal(p.data.historyMatches.length,0);
+  const q=page(t);
+  q.ensureInviteToken=()=>{};
+  q.ensureInviteCode=()=>{};
+  const waiting = {...room(6),status:'waiting',maxPlayers:4};
+  await q.applyRoom(waiting);
+  q.openPanel({currentTarget:{dataset:{panel:'seats'}}});
+  for(const index of [0,2]) q.pickSeat({currentTarget:{dataset:{index}}});
+  assert.deepEqual(q.data.seatPlayers.map(p=>p.id),['c','b','a']);
+  await q.applyRoom({...waiting,version:7});
+  await q.saveOptions();
+  assert.equal(calls.length,0);
+  assert.match(q.data.panelError,/房间已更新/);
+});
+
+test('opening a low editor and showing the keyboard scrolls only enough to clear confirmation', async t => {
+  const p = page(t);
+  await p.applyRoom({...room(),gameType:'generic'});
+  const offsets=[];
+  wx.pageScrollTo=({scrollTop})=>offsets.push(scrollTop);
+  let dockTop=560;
+  wx.createSelectorQuery=()=>({
+    select(){return this;},boundingClientRect(){return this;},selectViewport(){return this;},scrollOffset(){return this;},
+    exec(cb){cb([{top:350,bottom:600},{top:dockTop},{scrollTop:100}]);},
+  });
+  p.toggleEditor(tap('c'));
+  dockTop=400;
+  p.setKeyboard({currentTarget:{dataset:{index:2}},detail:{height:210}});
+  assert.deepEqual(offsets,[156,316]);
+  p.resetKeyboard();
+  assert.equal(p.data.scoreKeyboard,0);
+});

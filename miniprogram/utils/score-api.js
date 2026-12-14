@@ -156,8 +156,8 @@ function startScoreRoom(credential, room) {
   return mutateRoom(credential, room, "/start");
 }
 
-function submitScoreGifts(credential, room, allocations, clientActionId = createClientActionId()) {
-  return mutateRoom(credential, room, "/gifts", { allocations, clientActionId });
+function submitScoreGifts(credential, room, allocations, clientActionId = createClientActionId(), giverId) {
+  return mutateRoom(credential, room, "/gifts", { allocations, clientActionId, ...(giverId ? { fromParticipantId: giverId } : {}) });
 }
 
 function getGiftReceipt(credential, roomId, clientActionId) {
@@ -294,6 +294,9 @@ module.exports = {
   joinScoreRoom,
   listScoreHistory,
   listNearbyScoreRooms,
+  updateScoringOptions(credential, room, patch) {
+    return mutateRoom(credential, room, "/scoring-options", patch);
+  },
   manageMahjongHandover,
   mutateRoom,
   previewMahjongHandover,

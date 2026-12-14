@@ -1,6 +1,79 @@
-<view class="preferences {{motionClass}}">
+<view class="preferences {{motionClass}} {{themeClass}}">
+  <fb-snow active="{{isWinter}}" motion="{{prefs.motion}}" />
   <fb-confetti wx:if="{{prefs.celebration && prefs.motion === 'full'}}" trigger="{{confetti}}" />
-  <view class="fb-card level-panel">
+
+  <!-- Appearance Theme Panel -->
+  <view class="fb-card level-panel fb-snow-host theme-panel">
+    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+    <view class="pref-head-row">
+      <text class="pref-heading pref-heading-inline">外观主题</text>
+      <text class="theme-default-pill">官方默认：{{themeState.serverLabel}}</text>
+    </view>
+    <view class="fb-spring-seg" role="radiogroup" aria-label="外观主题">
+      <view class="fb-spring-thumb" style="transform: translateX({{themeSelected * 100}}%);" aria-hidden="true"></view>
+      <button
+        wx:for="{{themeChoices}}"
+        wx:key="id"
+        class="level-option {{themeSelected === index ? 'level-current' : ''}}"
+        data-id="{{item.id}}"
+        role="radio"
+        aria-checked="{{themeSelected === index}}"
+        bindtap="selectTheme"
+        hover-class="fb-tap-btn"
+      >{{item.name}}</button>
+    </view>
+
+    <view class="theme-swatch-grid">
+      <view
+        class="theme-swatch {{themeState.effectiveTheme === 'default' ? 'theme-swatch--active' : ''}}"
+        data-id="default"
+        bindtap="selectTheme"
+        hover-class="fb-tap-card"
+        role="button"
+        aria-label="切换为默认晴日主题"
+      >
+        <view class="swatch-stage swatch-stage--default" aria-hidden="true">
+          <view class="swatch-brand"></view>
+          <view class="swatch-cards">
+            <view class="swatch-card swatch-card--white"></view>
+            <view class="swatch-card swatch-card--mint"></view>
+          </view>
+        </view>
+        <view class="swatch-meta">
+          <text class="swatch-name">默认晴日</text>
+          <text wx:if="{{themeState.serverDefault === 'default'}}" class="swatch-badge">官方默认</text>
+        </view>
+      </view>
+
+      <view
+        class="theme-swatch {{themeState.effectiveTheme === 'winter' ? 'theme-swatch--active' : ''}}"
+        data-id="winter"
+        bindtap="selectTheme"
+        hover-class="fb-tap-card"
+        role="button"
+        aria-label="切换为冬日初雪主题"
+      >
+        <view class="swatch-stage swatch-stage--winter" aria-hidden="true">
+          <view class="swatch-brand"></view>
+          <view class="swatch-flake"></view>
+          <view class="swatch-cards">
+            <view class="swatch-card swatch-card--frost"></view>
+            <view class="swatch-card swatch-card--mint-frost"></view>
+          </view>
+        </view>
+        <view class="swatch-meta">
+          <text class="swatch-name">冬日初雪</text>
+          <text wx:if="{{themeState.serverDefault === 'winter'}}" class="swatch-badge swatch-badge--winter">官方默认</text>
+        </view>
+      </view>
+    </view>
+
+    <text class="pref-hint" role="status">{{themeHint}}</text>
+  </view>
+
+  <!-- Motion Intensity Panel -->
+  <view class="fb-card level-panel motion-panel fb-snow-host">
+    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
     <text class="pref-heading">动效强度</text>
     <view class="fb-spring-seg" role="radiogroup" aria-label="动效强度">
       <view class="fb-spring-thumb" style="transform: translateX({{selected * 100}}%);" aria-hidden="true"></view>
@@ -8,7 +81,10 @@
     </view>
     <text class="pref-hint" role="status">{{levels[selected].hint}}</text>
   </view>
-  <view class="fb-card switches">
+
+  <!-- Independent Switches -->
+  <view class="fb-card switches fb-snow-host">
+    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <label wx:for="{{options}}" wx:key="id" class="pref-row">
       <view class="pref-copy">
         <text class="pref-name">{{item.name}}</text>
@@ -17,9 +93,10 @@
       <switch checked="{{prefs[item.id]}}" data-id="{{item.id}}" bindchange="toggleOption" color="#2d5bff" aria-label="{{item.name}}" />
     </label>
   </view>
+
   <button class="preview" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" bindtap="preview">
     <view class="preview-dot {{sampleDone ? 'preview-complete' : ''}}" aria-hidden="true"><view wx:if="{{sampleDone}}" class="preview-check"></view></view>
     {{sampleDone ? '已完成 · 点击重置预览' : '试试完成清单的效果'}}
   </button>
-  <text class="pref-footer">设置自动保存在本机，游客和登录用户共用。震动效果取决于设备和系统设置。</text>
+  <text class="pref-footer">主题与交互偏好自动保存在本机，游客和登录用户共用；选择「跟随默认」时将自动同步管理员设置的默认主题。</text>
 </view>

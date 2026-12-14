@@ -7,6 +7,7 @@ const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join")
 const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
 const { discoverPath, watchHolidayCard, recordRecentTool } = require("../../utils/discover-entries");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { bindPageTheme } = require("../../utils/theme");
 const haptics = require("../../utils/haptics");
 
 Page({
@@ -15,6 +16,9 @@ Page({
     ...manualJoinData,
     homeEntry: true,
     motionClass: "",
+    themeClass: "",
+    isWinter: false,
+    snowMotion: "full",
     entryState: "loading",
     recentRoom: null,
     resumeBusy: false,
@@ -60,6 +64,8 @@ Page({
     });
     this.stopHolidayCard();
     this._stopHolidayCard = watchHolidayCard(this);
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = typeof bindPageTheme === "function" ? bindPageTheme(this, { tabIndex: 0 }) : null;
     if (this._joinReturn || this.data.manualJoinOpen) this.restoreManualJoin();
     this.retryEntries();
     return this.validateRecentRoom();
@@ -78,6 +84,8 @@ Page({
     this._resumeLookup = null;
     this._resumeGeneration = (this._resumeGeneration || 0) + 1;
     this.stopHolidayCard();
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = null;
     if (this._stopFeatureEntries) this._stopFeatureEntries();
     this.closeWebsiteDialog();
     this.entryVisible = false;
@@ -213,6 +221,9 @@ Page({
         this.setData({ copyingWebsite: false });
         if (this._websiteHidden) return;
         wx.hideTabBar({ animation: false });
+        if (typeof this.getTabBar === "function" && this.getTabBar()?.syncState) {
+          this.getTabBar().syncState({ hidden: true });
+        }
         this.setData({ showWebsiteDialog: true });
       },
       fail: () => {
@@ -228,6 +239,9 @@ Page({
     if (!this.data.showWebsiteDialog) return;
     this.setData({ showWebsiteDialog: false });
     wx.showTabBar({ animation: false });
+    if (typeof this.getTabBar === "function" && this.getTabBar()?.syncState) {
+      this.getTabBar().syncState({ hidden: false });
+    }
   },
 
   noop() {},

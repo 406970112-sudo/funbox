@@ -18,7 +18,7 @@
 
 首页保留原有内容，在麻将和炸金花后追加「通用记分」入口（`pages/score/general/index`）。创建布局与麻将一致，使用独立加减分主题插画，名称、密码仍可原位编辑；不预设人数，2 人即可开始。等待阶段可通过扫码、邀请或房间码加入；开始后沿用麻将房的固定本局成员规则。
 
-通用房间复用 `pages/score/room/index`，按服务端 `gameType=generic` 切换中性文案、昵称头像和纵向成员列表，无东南西北或四个固定空位。给分仍由当前成员向其他成员批量提交，实时同步和游客身份关联账号逻辑不变。房主结束时确认每分金额（默认 1 元／分），预览随金额变化更新，确认后展示结果及转账建议。
+通用房间复用 `pages/score/room/index`，按服务端 `gameType=generic` 切换中性文案、昵称头像和纵向成员列表，无东南西北或四个固定空位。默认「相互给分」由自己给其他成员。选择「统一记分」后，房主或指定的记分员先选一位给分人，再点开收分人录入分值。两种方式都只录入给出的正整数，允许一次给多人，给出方积分自动减少。修改给分人前需清空或提交当前草稿。房主结束时确认每分金额（默认 1 元／分），预览随金额变化更新，确认后展示结果及转账建议。
 
 新建灵活人数房间传 `gameType: "generic", maxPlayers: 0`，表示不预设名额。服务端通过 `unlimited_players` 增量列兼容原 SQLite 表的 2～8 人约束，旧固定名额房间保持原行为。新版本后端需与小程序一起发布，否则旧服务会拒绝 `maxPlayers: 0`。超过 12 个非零余额的结算采用稳定顺序匹配，确保账目结清并避免穷举阻塞；不保证大组方案的转账笔数全局最少。
 
@@ -124,7 +124,11 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 ## 交互优化
 
 - 首页提供“继续牌局”：读取本机保存的最近房间身份，再验证服务端房间状态。游客沿用原参与者身份，账号房间按账号隔离。已结束或失效的房间退出进行中入口；暂时网络失败保留恢复入口供重试。
-- 麻将、通用记分的输入列表按加入顺序固定，排行榜继续随积分排序。在麻将牌桌上点座位切换收分人，可用快捷分值或手动输入，一次提交多人的分数。「退一步」只修改未提交的草稿。房主结算时会看到尚未提交的分数。
+- 通用记分直接在榜单展开成员。编辑时保持位置，实时更新分数，结束编辑并清空或提交草稿后按最新积分排列。支持紧凑列表。
+- 麻将默认显示牌桌，记住上次选择的牌桌或榜单视图。等待时房主可点选两人或长按拖动交换座位。开局后座位锁定，本人始终显示在下方。点其他人的座位录入给分。
+- 两种记分页都支持手输、长按分值连续给分、微调和单人清零。一次长按只需一次「退一步」。底栏预览给分对象及分值，确认后入账。房主从右上角「管理」进入结算、修改常用分值或结束空房间。
+- 未提交的草稿按房间和参与者保存在本机。重新进入需确认恢复，成员变更后仅保留仍在场者的分值并要求核对。提交状态未知时先查回执，避免重复入账。结算时提醒草稿未入账。
+- 近期记录展示最新三笔，全部记录可按给分人或收分人筛选。已结束房间只读。
 - 房主可从成功回执或记分记录发起撤销，再次确认后生效。撤销调用已有 `POST /score-rooms/{roomID}/gifts/{batchID}/reverse`，保留原记录和冲正记录；普通成员不可撤销，已经撤销的批次不可重复操作。
 - 开局前说明当前人数，麻将不足四人时额外确认。四人麻将开局后，房主可在积分榜的「管理牌友」发起换人。接手人确认座位累计分，房主确认后完成交接，散场按各座位的最终分数结算。给分错误显示在给分区，结算错误显示在结算弹层，失败保留输入。网络中断暂停写入，恢复后同步成功再开放操作；实时通道恢复期间仍可定时刷新。
 - 结算结果优先展示本人应付、应收或无需转账，支持复制完整结算清单。麻将、通用记分可按本局设置进入新建表单，预填房间名和昵称，不把密码放入页面地址，也不直接创建新房间。
@@ -133,12 +137,14 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 
 ### 给分回执与发布
 
-发布时同步更新 Go 后端，保留空活动房间取消规则。给分超时后，小程序通过 `GET /api/v1/score-rooms/{roomID}?giftActionId={clientActionId}` 只读核对。服务端从已有回执中按当前参与者和操作标识查询，返回最新房间及 `giftBatchId`，无需数据库迁移。空字符串表示当前未查到回执，旧服务可能省略该字段。小程序不会自动重复写入。需要手动重试时，继续使用原操作标识、房间版本和分配明细。
+先更新 Go 后端，再发布小程序。后端启动时自动为 `score_rooms` 增加 `scoring_options` 列，已有房间保持相互给分。通用房间创建时可选 `scoringMode=managed`，仅该模式的给分请求在批次上指定 `fromParticipantId`。房主通过 `POST /api/v1/score-rooms/{roomID}/scoring-options` 更新常用分值、记分员或开局前的麻将座位。
+
+给分超时后，小程序通过 `GET /api/v1/score-rooms/{roomID}?giftActionId={clientActionId}` 只读核对。服务端从已有回执中按当前参与者和操作标识查询，返回最新房间及 `giftBatchId`。空字符串表示当前未查到回执，旧服务可能省略该字段。小程序不会自动重复写入。需要手动重试时，继续使用原操作标识、房间版本和分配明细。
 
 ### 验证
 
 在仓库根目录运行 `node --test miniprogram/tests/*.test.js`，在 `backend` 目录运行 `go test -count=1 ./...`。微信开发者工具模拟器截图来自本地测试数据，未操作线上牌局。
 
-[牌桌待给分数](../docs/miniprogram-friendly-interactions/2026-12/table.png) · [结算提醒](../docs/miniprogram-friendly-interactions/2026-12/settle-final.png) · [看牌前](../docs/miniprogram-friendly-interactions/2026-12/poker.png) · [看牌后](../docs/miniprogram-friendly-interactions/2026-12/poker-after.png) · [清单进度](../docs/miniprogram-friendly-interactions/2026-12/note.png) · [选中历史场次](../docs/miniprogram-friendly-interactions/2026-12/selected.png) · [交互偏好](../docs/miniprogram-friendly-interactions/2026-12/settings-off.png)
+[通用记分](../docs/miniprogram-friendly-interactions/2026-12/general.png) · [统一记分](../docs/miniprogram-friendly-interactions/2026-12/managed.png) · [牌桌待给分数](../docs/miniprogram-friendly-interactions/2026-12/table.png) · [结算提醒](../docs/miniprogram-friendly-interactions/2026-12/settle-final.png) · [看牌前](../docs/miniprogram-friendly-interactions/2026-12/poker.png) · [看牌后](../docs/miniprogram-friendly-interactions/2026-12/poker-after.png) · [清单进度](../docs/miniprogram-friendly-interactions/2026-12/note.png) · [选中历史场次](../docs/miniprogram-friendly-interactions/2026-12/selected.png) · [交互偏好](../docs/miniprogram-friendly-interactions/2026-12/settings-off.png)
 
 更早的场景记录见 [交互优化验收](../docs/miniprogram-friendly-interactions/verification.md)。

@@ -1,0 +1,31 @@
+<view class="tabbar-shell {{isWinter ? 'tabbar-shell--winter' : ''}} {{hidden ? 'tabbar-shell--hidden' : ''}}">
+  <!-- Continuous thin undulating snow ledge resting on top of the TabBar -->
+  <view wx:if="{{isWinter}}" class="tabbar-snow-ledge" aria-hidden="true">
+    <view class="tabbar-snow-glint tabbar-snow-glint--1"></view>
+    <view class="tabbar-snow-glint tabbar-snow-glint--2"></view>
+    <view class="tabbar-snow-glint tabbar-snow-glint--3"></view>
+  </view>
+  <view class="tabbar-bar" role="tablist">
+    <view
+      wx:for="{{list}}"
+      wx:key="pagePath"
+      class="tabbar-item {{selected === index ? 'tabbar-item--active' : ''}}"
+      data-index="{{index}}"
+      data-path="{{item.pagePath}}"
+      bindtap="switchTab"
+      role="tab"
+      aria-selected="{{selected === index}}"
+      aria-label="{{item.text}}"
+    >
+      <view class="tabbar-icon-pill">
+        <image
+          class="tabbar-icon"
+          src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
+          mode="aspectFit"
+          aria-hidden="true"
+        />
+      </view>
+      <text class="tabbar-label">{{item.text}}</text>
+    </view>
+  </view>
+</view>

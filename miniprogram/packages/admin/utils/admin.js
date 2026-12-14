@@ -35,6 +35,7 @@ const ERRORS = {
   revision_conflict: "入口设置已变更，请刷新后重新编辑。",
   feature_revision_conflict: "入口设置已变更，请刷新后重新编辑。",
   feature_changed: "入口设置已变更，请刷新后重新编辑。",
+  theme_changed: "默认主题已变更，请刷新后重新保存。",
   role_changed: "该用户的身份已更新，请刷新后重试。",
   protected_admin_role: "该角色由网页后台管理。",
   owner_grant_protected: "负责人权限由服务器维护。",

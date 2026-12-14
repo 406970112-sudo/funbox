@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { giftDraft, giftHistory, canCancelRoom } = require('../utils/score-ux');
 test('draft validates every input and aggregate, and derives explicit preview', () => {
-  assert.deepEqual(giftDraft([{id:'b',displayName:'B',pointsInput:'5'}, {id:'c',displayName:'C',pointsInput:'2'}]), {total:7, valid:true, preview:'你扣除 7 分；B 增加 5 分，C 增加 2 分'});
+  assert.deepEqual(giftDraft([{id:'b',displayName:'B',pointsInput:'5'}, {id:'c',displayName:'C',pointsInput:'2'}]), {total:7, valid:true, preview:'你 给 B 5 分，C 2 分'});
   assert.equal(giftDraft([{pointsInput:'2147483648'}]).valid, false);
   assert.equal(giftDraft([{pointsInput:'2147483647'}, {pointsInput:'1'}]).valid, false);
   assert.equal(giftDraft([{pointsInput:'1.5'}, {pointsInput:'3'}]).valid, false);

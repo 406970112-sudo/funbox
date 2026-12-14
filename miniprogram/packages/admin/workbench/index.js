@@ -2,6 +2,7 @@ const { adminPage, hasPermission, openPage, copy } = require("../utils/admin");
 
 const MODULES = [
   { id: "features", title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
+  { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号与调整会员身份", permission: "users.read" },
   { id: "grants", title: "管理员授权", description: "按 FunBox ID 分配与审计权限", owner: true },
@@ -22,6 +23,11 @@ function buildModuleBadge(id, summary) {
     if (summary.featuresDisabled > 0) parts.push(`${summary.featuresDisabled} 关闭`);
     if (parts.length) return { badge: parts.join(" · "), badgeTone: "maintenance" };
     return { badge: `${summary.featuresTotal} 项正常`, badgeTone: "success" };
+  }
+  if (id === "theme" && typeof summary.defaultTheme === "string" && summary.defaultTheme) {
+    return summary.defaultTheme === "winter"
+      ? { badge: "冬日初雪", badgeTone: "primary" }
+      : { badge: "默认晴日", badgeTone: "muted" };
   }
   if (id === "users" && typeof summary.usersTotal === "number") {
     return { badge: `${summary.usersTotal} 人`, badgeTone: "muted" };

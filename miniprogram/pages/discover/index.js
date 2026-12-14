@@ -2,6 +2,7 @@ const { getAccessToken } = require("../../utils/auth");
 const { discoverPath, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG } = require("../../utils/discover-entries");
 const { motionClass } = require("../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { bindPageTheme } = require("../../utils/theme");
 const haptics = require("../../utils/haptics");
 
 const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
@@ -10,6 +11,9 @@ Page({
   data: {
     holidayCard: null,
     motionClass: "",
+    themeClass: "",
+    isWinter: false,
+    snowMotion: "full",
     entryState: "loading",
     activeCategory: "all",
     activeCategoryIndex: 0,
@@ -25,6 +29,8 @@ Page({
     });
     this.stopHolidayCard();
     this._stopHolidayCard = watchHolidayCard(this);
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = typeof bindPageTheme === "function" ? bindPageTheme(this, { tabIndex: 1 }) : null;
     this.retryEntries();
   },
 
@@ -48,6 +54,8 @@ Page({
 
   onHide() {
     this.stopHolidayCard();
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = null;
     this.stopFeatureEntries();
   },
 

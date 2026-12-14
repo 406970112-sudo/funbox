@@ -43,7 +43,7 @@ function attachTugBars(participants) {
   const leader = computeLeaderId(list);
   return list.map((p) => {
     const pts = Number(p && p.totalPoints) || 0;
-    const widthPct = pts === 0 ? 4 : Math.max(8, Math.round((Math.abs(pts) / maxAbs) * 50));
+    const widthPct = pts === 0 ? 0 : Math.max(1, Math.round((Math.abs(pts) / maxAbs) * 50));
     const isPos = pts >= 0;
     return {
       ...p,

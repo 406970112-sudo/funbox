@@ -1,5 +1,6 @@
+const { calculateDraft, draftFields, boardRows, writeDraft, receiptDetails } = require("./score-editor");
 const { submitScoreGifts, getGiftReceipt } = require("./score-api");
-const { giftDraft, createClientActionId } = require("./score-ux");
+const { createClientActionId } = require("./score-ux");
 const { parsePoints } = require("./score-format");
 const haptics = require("./haptics");
 
@@ -35,7 +36,7 @@ function tableDraft(seats, recipients) {
 }
 
 function canChange(page) {
-  return !page.data.busy && !page.data.giftPending && !page.data.departedSeat;
+  return (!page.data.managed || (page.data.canEditGifts && page.data.giver)) && !page.data.restoreDraft && !page.data.busy && !page.data.giftPending && !page.data.departedSeat;
 }
 
 const giftMethods = {
@@ -57,17 +58,38 @@ const giftMethods = {
       });
       if (!edits.length) return;
       if (!this.giftEdits) this.giftEdits = [];
-      this.giftEdits.push(edits);
+      if (!this._quickHold?.recorded) {
+        this.giftEdits.push(edits);
+        if (this._quickHold) this._quickHold.recorded = true;
+      }
       if (this.giftEdits.length > 60) this.giftEdits.shift();
     }
-    const draft = giftDraft(recipients);
-    const hasInput = recipients.some(item => String(item.pointsInput || "").trim());
+    const draft = calculateDraft(recipients, this.data.giver);
+    const editingBoard = !!this.data.expandedId || !!draft.count;
     this.setData({
-      recipients, giftTotal: draft.total, giftPreview: draft.preview, canUndoGift: Boolean(this.giftEdits?.length),
+      recipients, ...draftFields(draft), canUndoGift: Boolean(this.giftEdits?.length),
       mahjongTableSeats: tableDraft(this.data.mahjongTableSeats, recipients),
+      ...(this.data.isGeneral ? {
+        editingBoard, boardRows: boardRows(this.data.participants, recipients, this.data.boardRows, editingBoard),
+      } : {}),
       canSubmitGifts: draft.valid && !this.data.giftRosterReview && !this.data.giftPending,
-      giftError: hasInput && !draft.valid ? "请输入有效的正整数，总分不能超过 2147483647。" : "",
+      giftError: draft.error,
     });
+    if (!this._quickHold) writeDraft(this, recipients);
+  },
+
+  recoverDraft(event) {
+    const saved = this.data.restoreDraft;
+    if (!saved) return;
+    const restore = event.currentTarget.dataset.action === "restore";
+    const values = new Map(restore ? saved.values : []);
+    this.setData({ restoreDraft: null, giftRosterReview: restore && saved.changed ? "成员已变化，仅保留原成员的分数，请核对。" : "" });
+    if (!restore && this.data.managed) {
+      this.setData({ giver: null });
+      this.updateGiftDraft([], false);
+      return;
+    }
+    this.updateGiftDraft(this.data.recipients.map(p => ({ ...p, pointsInput: values.get(p.id) || "" })), false);
   },
 
   undoGiftDraft() {
@@ -75,21 +97,23 @@ const giftMethods = {
     this.stopQuickHold();
     const edits = this.giftEdits.pop();
     const values = new Map(edits.map(edit => [edit.id, edit.value]));
-    if (edits.length === 1) this.setData({ tableSelectedRecipientId: edits[0].id });
     this.updateGiftDraft(this.data.recipients.map(person => values.has(person.id)
       ? { ...person, pointsInput: values.get(person.id) } : person), false);
     this.triggerGiftBump();
+    const target = this.data.recipients.find(p => p.id === edits[0].id);
+    this.showRoomToast(edits.length === 1 ? (target?.displayName || "该成员") + " 已退回 " + (edits[0].value || "0") + " 分" : "已恢复清空前的分数", "info");
     haptics.tapLight();
   },
 
   handleGiftInput(event) {
     const participantId = event.currentTarget.dataset.id;
-    const value = String(event.detail.value == null ? "" : event.detail.value);
+    const value = String(event.detail.value || "").replace(/^0+/, "");
     this.updateGiftDraft(this.data.recipients.map(item => item.id === participantId ? { ...item, pointsInput: value } : item));
+    return value;
   },
 
   applyQuickDelta(participantId, delta) {
-    if (!canChange(this) || !participantId || !Number.isFinite(delta) || delta <= 0) return;
+    if (!canChange(this) || !participantId || !Number.isSafeInteger(delta) || delta === 0) return;
     const person = this.data.recipients.find(item => item.id === participantId);
     if (!person) return;
     const current = parsePoints(person.pointsInput);
@@ -99,32 +123,60 @@ const giftMethods = {
       return;
     }
     const next = (current || 0) + delta;
+    if (next < 0) { this.stopQuickHold(); return; }
     if (next > 2147483647 || this.data.giftTotal + delta > 2147483647) {
       this.stopQuickHold();
       this.setData({ giftError: "本次给分已达上限，请调整分数。" });
       return;
     }
-    if (!this._quickHoldTimer) haptics.tapLight();
-    this.updateGiftDraft(this.data.recipients.map(item => item.id === participantId ? { ...item, pointsInput: String(next) } : item));
+    if (!this._quickHold) haptics.tapLight();
+    this.updateGiftDraft(this.data.recipients.map(item => item.id === participantId ? { ...item, pointsInput: next ? String(next) : "" } : item));
     this.triggerGiftBump();
   },
 
   quickAdjustGift(event) {
     const participantId = event.currentTarget.dataset.id || this.data.tableSelectedRecipientId;
+    if (Date.now() < (this._ignoreQuickTap || 0)) return;
     this.applyQuickDelta(participantId, Number(event.currentTarget.dataset.delta));
   },
 
   startQuickHold(event) {
     const participantId = event.currentTarget.dataset.id || this.data.tableSelectedRecipientId;
     const delta = Number(event.currentTarget.dataset.delta);
-    if (!canChange(this) || !participantId || !Number.isFinite(delta) || delta <= 0) return;
+    if (!canChange(this) || !participantId || !Number.isSafeInteger(delta) || delta === 0) return;
     this.stopQuickHold();
-    this._quickHoldTimer = setInterval(() => this.applyQuickDelta(participantId, delta), 150);
+    const hold = this._quickHold = { point: event.touches?.[0], count: 0 };
+    if (wx.createSelectorQuery && event.currentTarget.id) {
+      const query = wx.createSelectorQuery();
+      query.select("#" + event.currentTarget.id).boundingClientRect();
+      query.exec(results => { hold.rect = results?.[0]; });
+    }
+    const tick = () => {
+      if (this._quickHold !== hold || !canChange(this)) return this.stopQuickHold();
+      this.applyQuickDelta(participantId, delta);
+      if (this._quickHold === hold) this._quickHoldTimer = setTimeout(tick, Math.max(95, 300 - hold.count++ * 35));
+    };
+    haptics.tapLight();
+    tick();
+  },
+
+  moveQuickHold(event) {
+    const hold = this._quickHold;
+    if (!hold) return;
+    const p = event.touches?.[0], r = hold.rect;
+    if (!p || event.touches.length !== 1 || (r
+      ? p.clientX < r.left || p.clientX > r.right || p.clientY < r.top || p.clientY > r.bottom
+      : !hold.point || Math.abs(hold.point.clientX-p.clientX)>12 || Math.abs(hold.point.clientY-p.clientY)>12)) this.stopQuickHold();
   },
 
   stopQuickHold() {
-    if (this._quickHoldTimer) clearInterval(this._quickHoldTimer);
+    clearTimeout(this._quickHoldTimer);
     this._quickHoldTimer = null;
+    if (this._quickHold) {
+      this._quickHold = null;
+      this._ignoreQuickTap = Date.now() + 90;
+      writeDraft(this, this.data.recipients);
+    }
   },
 
   clearGiftRecipient(event) {
@@ -171,21 +223,21 @@ const giftMethods = {
   async submitGifts() {
     const {room, recipients, giftRosterReview} = this.data;
     if (!canChange(this) || this.writesPaused() || room?.status !== "active" || giftRosterReview || this.giftOperation) return;
-    const draft = giftDraft(recipients);
+    const draft = calculateDraft(recipients, this.data.giver);
     if (!draft.valid) {
-      this.setData({ giftError: "请输入有效的正整数，总分不能超过 2147483647。" });
+      this.setData({ giftError: draft.error || "请输入有效的正整数。" });
       return;
     }
-    const allocations = recipients.filter(item => String(item.pointsInput || "").trim())
-      .map(item => ({ toParticipantId: item.id, points: parsePoints(item.pointsInput) }));
+    const allocations = draft.allocations;
     const op = { roomId: room.id, actor: this.currentParticipantId(room), version: room.version,
-      actionId: createClientActionId(), allocations };
+      giverId: this.data.giver?.id || "", before: this.data.self?.totalPoints, actionId: createClientActionId(), allocations };
     if (op.actor) {
       try { wx.setStorageSync(pendingKey(op.roomId, op.actor), op); } catch (_) {
         // The active page still retains the operation if local storage is full.
       }
     }
     this.giftOperation = op;
+    try { if (this._draftKey) wx.removeStorageSync(this._draftKey); } catch (_) {}
     return this.sendGiftOperation(op);
   },
 
@@ -196,7 +248,7 @@ const giftMethods = {
     const original = { ...this.data.room, version: op.version };
     let room;
     try {
-      room = await submitScoreGifts(this.credential, original, op.allocations, op.actionId);
+      room = await submitScoreGifts(this.credential, original, op.allocations, op.actionId, op.giverId);
       if (room?.id !== op.roomId || !Array.isArray(room?.participants) || !Number.isSafeInteger(room.version) ||
           (op.actor && (this.currentParticipantId(room) !== op.actor || !room.giftBatches?.[0]?.id || room.version <= op.version))) {
         return this.deferGift(op);
@@ -214,7 +266,8 @@ const giftMethods = {
       } else if (this.data.giftRosterReview) {
         this.setData({ errorMessage: "", giftError: "本次给分未提交，牌友名单已更新。" });
       } else {
-        this.setData({ canSubmitGifts: giftDraft(this.data.recipients).valid });
+        this.setData({ canSubmitGifts: calculateDraft(this.data.recipients, this.data.giver).valid });
+        writeDraft(this, this.data.recipients);
       }
       return;
     }
@@ -250,6 +303,13 @@ const giftMethods = {
       // late commit impossible. Old servers omit the field entirely.
       if (giftBatchId === "" && room.version > op.version) {
         this.releaseGift(op);
+        if (this.data.managed && !this.data.canEditGifts) {
+          this.resetGiftEdits();
+          this.setData({ giver:null, giverChoices:[], expandedId:"" });
+          this.updateGiftDraft([], false);
+          this.showRoomToast("本次未入账，记分权限已变更", "warn");
+          return;
+        }
         this.updateGiftDraft(this.data.recipients, false);
         this.setData({ giftError: "上一笔给分未入账，房间已变化，请重新核对。" });
       } else {
@@ -265,7 +325,7 @@ const giftMethods = {
   retryPendingGift() {
     const op = this.giftOperation;
     if (!op || !this.data.giftPending || this.data.busy || this.data.giftChecking || this.writesPaused()) return;
-    if (this.data.room?.status !== "active" || op.roomId !== this.data.room.id ||
+    if ((this.data.managed && !this.data.canEditGifts) || this.data.room?.status !== "active" || op.roomId !== this.data.room.id ||
         op.actor !== this.currentParticipantId(this.data.room) || this.data.departedSeat) return;
     return this.sendGiftOperation(op);
   },
@@ -274,8 +334,8 @@ const giftMethods = {
     if (op !== this.giftOperation || this.pageActive === false) return;
     this.releaseGift(op);
     this.resetGiftEdits();
-    this.setData({ giftRosterReview: "" });
-    this.updateGiftDraft(this.data.recipients.map(person => ({ ...person, pointsInput: "" })), false);
+    this.setData({ giftRosterReview: "", expandedId: "", giver: null });
+    this.updateGiftDraft(this.data.managed ? [] : this.data.recipients.map(person => ({ ...person, pointsInput: "" })), false);
     try {
       await this.applyRoom(room);
     } finally {
@@ -287,8 +347,10 @@ const giftMethods = {
     const points = op.allocations.reduce((sum, allocation) => sum + allocation.points, 0);
     this.clearGiftReceipt();
     if (!item?.reversed) haptics.notifySuccess();
-    this.setData({giftReceipt: { version: room.version, points, batchId: canReverse ? batchId : "", reversed: !!item?.reversed }});
-    this.giftReceiptTimer = setTimeout(() => this.clearGiftReceipt(), canReverse ? 4500 : 2200);
+    const { details, selfDelta } = receiptDetails(op,room.participants);
+    const change = Number.isFinite(op.before) && selfDelta ? "我 " + op.before + " → " + (op.before+selfDelta) : "";
+    this.setData({giftReceipt: { details, change, version: room.version, points, batchId: canReverse ? batchId : "", reversed: !!item?.reversed }});
+    this.giftReceiptTimer = setTimeout(() => this.clearGiftReceipt(), canReverse ? 5000 : 2900);
   },
 };
 

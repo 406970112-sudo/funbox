@@ -26,6 +26,7 @@
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
+    "custom": true,
     "color": "#96a1b3",
     "selectedColor": "#2d5bff",
     "backgroundColor": "#ffffff",
@@ -59,7 +60,8 @@
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {
     "fb-toast": "/components/fb-toast/index",
-    "fb-confetti": "/components/fb-confetti/index"
+    "fb-confetti": "/components/fb-confetti/index",
+    "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [
     {
@@ -72,6 +74,7 @@
         "feedback-detail/index",
         "features/index",
         "feature/index",
+        "theme/index",
         "grants/index"
       ]
     },

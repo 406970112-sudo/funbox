@@ -45,6 +45,7 @@ func registerScoreRoutes(mux *http.ServeMux, api *Server) {
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/cancel", api.withScoreActor(api.withAPIPipeline(api.handleCancelScoreRoom)))
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/rounds", api.withScoreActor(api.withAPIPipeline(api.handleStartScoreRound)))
 	mux.HandleFunc("PUT /api/v1/score-rooms/{roomID}/rounds/{roundID}/entry", api.withScoreActor(api.withAPIPipeline(api.handleSubmitScoreEntry)))
+	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/scoring-options", api.withScoreActor(api.withAPIPipeline(api.handleScoringOptions)))
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/gifts", api.withScoreActor(api.withAPIPipeline(api.handleSubmitScoreGifts)))
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/gifts/{batchID}/reverse", api.withScoreActor(api.withAPIPipeline(api.handleReverseScoreGiftBatch)))
 	mux.HandleFunc("POST /api/v1/score-rooms/{roomID}/rounds/{roundID}/confirm", api.withScoreActor(api.withAPIPipeline(api.handleConfirmScoreRound)))
@@ -425,17 +426,31 @@ func (s *Server) handleManageZhaJinHuaMember(w http.ResponseWriter, r *http.Requ
 	s.writeScoreMutation(w, http.StatusOK, room, err)
 }
 
-func (s *Server) handleSubmitScoreGifts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleScoringOptions(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		scoreCommandBody
-		Allocations []score.GiftAllocationInput `json:"allocations"`
+		score.ScoringPatch
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
 	actor, _ := scoreActorFromContext(r.Context())
-	room, err := s.scoreService.SubmitGifts(r.Context(), actor, body.meta(), score.SubmitGiftsInput{Allocations: body.Allocations})
+	room, err := s.scoreService.UpdateScoringOptions(r.Context(), actor, body.meta(), body.ScoringPatch)
+	s.writeScoreMutation(w, http.StatusOK, room, err)
+}
+
+func (s *Server) handleSubmitScoreGifts(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		scoreCommandBody
+		score.SubmitGiftsInput
+	}
+	if err := decodeJSONBody(r, &body); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	actor, _ := scoreActorFromContext(r.Context())
+	room, err := s.scoreService.SubmitGifts(r.Context(), actor, body.meta(), body.SubmitGiftsInput)
 	s.writeScoreMutation(w, http.StatusOK, room, err)
 }
 

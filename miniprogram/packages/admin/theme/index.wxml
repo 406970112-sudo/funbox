@@ -1,0 +1,77 @@
+<import src="../state.wxml" />
+<view class="admin-page {{motionClass}} admin-page--with-bar">
+  <view class="admin-page-head">
+    <text class="admin-heading">主题外观</text>
+    <view wx:if="{{ready}}" class="admin-count-pill">版本 #{{theme.revision}}</view>
+  </view>
+  <template is="admin-state" data="{{loading, ready, denied, error}}" />
+
+  <block wx:if="{{ready}}">
+    <view class="admin-stack">
+      <view class="fb-card admin-panel theme-status-card">
+        <view class="admin-split">
+          <view class="admin-grow">
+            <text class="admin-eyebrow">GLOBAL DEFAULT THEME</text>
+            <text class="theme-status-title">{{currentLabel}}</text>
+          </view>
+          <view class="admin-pill admin-pill--{{theme.defaultTheme === 'winter' ? 'primary' : 'muted'}}">当前默认</view>
+        </view>
+        <text class="admin-meta">{{updatedText}}</text>
+      </view>
+
+      <view class="fb-card admin-panel">
+        <text class="admin-panel-title">选择给用户展示的默认主题</text>
+        <text class="admin-muted theme-panel-sub">面向所有首次打开或选择「跟随默认」的用户立即生效；已手动切换主题的用户保留个人偏好。</text>
+
+        <view class="theme-option-list" role="radiogroup" aria-label="默认主题">
+          <view
+            wx:for="{{options}}"
+            wx:key="id"
+            class="theme-option-card {{draft === item.id ? 'theme-option-card--active' : ''}} {{busy ? 'theme-option-card--disabled' : ''}}"
+            hover-class="fb-tap-card"
+            data-id="{{item.id}}"
+            bindtap="selectTheme"
+            role="radio"
+            aria-checked="{{draft === item.id}}"
+          >
+            <view class="theme-option-head">
+              <view class="theme-option-copy">
+                <view class="theme-option-title-row">
+                  <text class="admin-item-title">{{item.title}}</text>
+                  <view wx:if="{{theme.defaultTheme === item.id}}" class="admin-pill admin-pill--success">线上当前</view>
+                </view>
+                <text class="admin-meta">{{item.desc}}</text>
+              </view>
+              <view class="theme-radio {{draft === item.id ? 'theme-radio--active' : ''}}" aria-hidden="true">
+                <view wx:if="{{draft === item.id}}" class="theme-radio-dot"></view>
+              </view>
+            </view>
+
+            <view class="theme-preview theme-preview--{{item.id}}" aria-hidden="true">
+              <view class="theme-preview-top">
+                <view class="theme-preview-brand"></view>
+                <view wx:if="{{item.id === 'winter'}}" class="theme-preview-flakes"></view>
+              </view>
+              <view class="theme-preview-cards">
+                <view class="theme-preview-card theme-preview-card--main"></view>
+                <view class="theme-preview-card theme-preview-card--side"></view>
+              </view>
+              <view class="theme-preview-tabbar"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="fb-card admin-panel">
+        <text class="admin-panel-title">生效规则说明</text>
+        <text class="admin-muted">• 新用户与选择「跟随默认」的用户会自动应用此处设置的默认主题。</text>
+        <text class="admin-muted theme-rule-line">• 用户可在「我的 → 交互偏好」中随时自由切换为默认晴日、冬日初雪或恢复跟随默认。</text>
+      </view>
+    </view>
+
+    <view class="admin-sticky-bar">
+      <button wx:if="{{changed}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="resetDraft">还原</button>
+      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? '发布默认主题' : '当前无变更'}}</button>
+    </view>
+  </block>
+</view>

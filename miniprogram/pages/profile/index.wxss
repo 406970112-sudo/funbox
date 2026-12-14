@@ -3,7 +3,7 @@
 .profile-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 20rpx 30rpx calc(44rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 30rpx calc(156rpx + env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 92% 4%, #e8f1ff 0%, transparent 42%), var(--fb-canvas);
 }
 
@@ -72,6 +72,7 @@
 /* Identity & Guest Hero Card */
 .identity-card,
 .guest-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 22rpx;
@@ -252,7 +253,16 @@
   animation: fb-reveal .36s ease-out .06s both;
 }
 
-.content-bento > .profile-card:only-child {
+.content-bento > .profile-card:only-child,
+.content-bento > .profile-bento-slot:only-child {
+  grid-column: 1 / -1;
+}
+
+.profile-bento-slot {
+  min-width: 0;
+}
+
+.bento-wide-slot {
   grid-column: 1 / -1;
 }
 
@@ -339,6 +349,7 @@
 
 /* Feedback Card */
 .feedback-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14rpx;
@@ -372,9 +383,12 @@
 }
 
 /* Grouped Service & Legal List */
+.service-list-wrap {
+  margin-top: 18rpx;
+}
+
 .service-list {
   overflow: hidden;
-  margin-top: 18rpx;
   border-radius: 30rpx;
   background: #fff;
   animation: fb-reveal .4s ease-out .12s both;
@@ -465,4 +479,32 @@
   .service-list {
     animation: none;
   }
+}
+
+/* Winter Theme overrides for Profile */
+.theme-winter .brand-tag,
+.theme-winter .settings-pill {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.theme-winter .identity-card,
+.theme-winter .guest-card {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(234, 244, 255, 0.88) 60%, rgba(223, 237, 255, 0.9) 100%);
+  box-shadow: 0 14rpx 36rpx rgba(37, 88, 175, 0.09);
+}
+
+.theme-winter .history-entry-card,
+.theme-winter .meme-entry-card,
+.theme-winter .notebook-entry-card,
+.theme-winter .feedback-card,
+.theme-winter .service-list {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12rpx 32rpx rgba(37, 88, 175, 0.08);
 }

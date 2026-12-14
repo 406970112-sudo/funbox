@@ -1,0 +1,87 @@
+.fb-snow-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fb-snowflake-fall {
+  position: absolute;
+  top: -48rpx;
+  left: var(--x, 50%);
+  pointer-events: none;
+  will-change: transform;
+  animation: fb-snow-fall var(--fall-dur, 11s) linear var(--fall-delay, 0s) infinite;
+}
+
+.fb-snowflake-sway {
+  pointer-events: none;
+  will-change: transform;
+  opacity: var(--alpha, 0.8);
+  animation: fb-snow-sway var(--sway-dur, 4.2s) ease-in-out var(--sway-delay, 0s) infinite alternate;
+}
+
+/* Far layer: delicate glowing snow dust */
+.fb-flake-far {
+  width: var(--size, 8rpx);
+  height: var(--size, 8rpx);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(226, 240, 255, 0.72) 55%, rgba(186, 218, 255, 0) 100%);
+}
+
+/* Mid layer: soft bokeh snowflakes */
+.fb-flake-mid {
+  width: var(--size, 14rpx);
+  height: var(--size, 14rpx);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, rgba(240, 248, 255, 0.92) 48%, rgba(167, 208, 255, 0.18) 80%, rgba(167, 208, 255, 0) 100%);
+  box-shadow: 0 0 8rpx rgba(147, 197, 253, 0.35);
+}
+
+/* Near layer: delicate 6-point crystalline snowflake */
+.fb-flake-crystal {
+  width: var(--size, 26rpx);
+  height: var(--size, 26rpx);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='11' fill='%2393c5fd' fill-opacity='0.22'/%3E%3Cg stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' fill='none'%3E%3Cpath d='M14 3v22M4.5 8.5l19 11M23.5 8.5l-19 11'/%3E%3Cpath d='M14 7l2.4-2M14 7l-2.4-2M14 21l2.4 2M14 21l-2.4 2M8 10.5l-.6-3M8 10.5l-2.9.9M20 17.5l.6 3M20 17.5l2.9-.9M20 10.5l.6-3M20 10.5l2.9.9M8 17.5l-.6 3M8 17.5l-2.9-.9'/%3E%3C/g%3E%3C/svg%3E");
+  animation: fb-snow-crystal-sway var(--sway-dur, 4.8s) ease-in-out var(--sway-delay, 0s) infinite alternate;
+}
+
+@keyframes fb-snow-fall {
+  0% {
+    transform: translate3d(0, -6vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0);
+  }
+}
+
+@keyframes fb-snow-sway {
+  0% {
+    transform: translate3d(calc(var(--sway, 16rpx) * -1), 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--sway, 16rpx), 0, 0);
+  }
+}
+
+@keyframes fb-snow-crystal-sway {
+  0% {
+    transform: translate3d(calc(var(--sway, 22rpx) * -1), 0, 0) rotate(-32deg);
+  }
+  100% {
+    transform: translate3d(var(--sway, 22rpx), 0, 0) rotate(32deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-snow-layer {
+    display: none;
+  }
+}

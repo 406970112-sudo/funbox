@@ -30,7 +30,9 @@ const { buildInviteContent } = require("./invite");
 const { formatCNY, formatScore, parseYuanToCents } = require("./score-format");
 const { connectScoreRealtime } = require("./score-realtime");
 const { drawScoreQRCode } = require("./score-qr");
-const { giftDraft, giftHistory: deriveGiftHistory, canCancelRoom, settlementView, rematchRoute } = require("./score-ux");
+const { controls, readViewPreference, visibleHistory } = require("./score-controls");
+const { calculateDraft, draftFields, boardRows, readDraft, writeDraft } = require("./score-editor");
+const { giftHistory: deriveGiftHistory, canCancelRoom, settlementView, rematchRoute } = require("./score-ux");
 const { motionPage, motionData } = require("./mahjong-motion");
 const { deriveGeneralScoreMotion } = require("./general-score-motion");
 const { handoverView, handoverData, createHandoverPage } = require("./mahjong-handover-host");
@@ -110,6 +112,7 @@ function removeQrImageFile(filePath) {
 module.exports = {
   ...motionPage,
   ...giftMethods,
+  ...controls,
   ...createHandoverPage({ showModal, writeQrImageFile, removeQrImageFile }),
   data: {
     ...motionData,
@@ -181,7 +184,11 @@ module.exports = {
     settlementTransfers: [],
     hasSettlementTransfers: false,
     posterSheetOpen: false,
-    scoreViewMode: "list",
+    scoreViewMode: "table",
+    panel: "", expandedId: "", giver: null, giverChoices: [], boardRows: [], compactBoard: false,
+    managed: false, quickSteps:[1,2,5,10], giftCount:0, scoreKeyboard:0,
+    windNames:["东","南","西","北"], restoreDraft:null, canEditGifts:false,
+    historyMatches:[], filterId:"", historyLimit:20, seatPick:-1, seatOver:-1,
     mahjongTableSeats: [],
     tableSelectedRecipientId: "",
     giveTotalBumping: false,
@@ -237,6 +244,8 @@ module.exports = {
 
   onHide() {
     this.pageVisible = false;
+    this._seatDrag = null;
+    this.resetKeyboard();
     finishSheetClose(this);
     this.networkGeneration = (this.networkGeneration || 0) + 1;
     this.stopNetworkWatch();
@@ -530,14 +539,16 @@ module.exports = {
       key: `vacant-${index}`,
       mark: seatMarks[activePlayers + index] || "＋",
     }));
+    const managed = isGeneral && room.scoringMode === "managed";
+    const canEditGifts = !managed || isHost || room.recorderId === selfID;
     const restored = !previousRoom && room.gameType !== "zhajinhua" ? this.restorePendingGift(room, selfID) : null;
     if (this.giftOperation && (room.status !== "active" || self?.status === "left")) {
       this.releaseGift(this.giftOperation);
       this.setData({ busy: false });
     }
     const previousDrafts = new Map(this.data.recipients.map(person => [person.id, person.pointsInput]));
-    const recipients = room.status === "active" && self?.status !== "left"
-      ? participants.filter((participant) => participant.id !== selfID)
+    const candidates = room.status === "active" && self?.status !== "left" && (canEditGifts || this.data.giftPending)
+      ? participants.filter((participant) => managed || participant.id !== selfID)
         .sort((left, right) => room.gameType === "mahjong" && (left.mahjongSeat || right.mahjongSeat)
           ? left.seatOrder - right.seatOrder : joinOrder(left, right) || String(left.id).localeCompare(String(right.id)))
         .map((participant) => ({
@@ -545,6 +556,11 @@ module.exports = {
         pointsInput: restored?.get(participant.id) || previousDrafts.get(participant.id) || "",
       }))
       : [];
+    const restoreDraft = readDraft(this, room, selfID, candidates, this.data.giftPending);
+    const giverId = this.giftOperation?.giverId || restoreDraft?.giverId || this.data.giver?.id;
+    const giverChoices = managed ? candidates.map(({id, displayName}, index) => ({id, displayName, index})) : [];
+    const giver = giverChoices.find(p => p.id === giverId) || null;
+    const recipients = !managed ? candidates : giver ? candidates.filter(p => p.id !== giver.id) : [];
     const currentIds = new Set(recipients.map(person => person.id));
     const removed = this.data.recipients.filter(person => !currentIds.has(person.id));
     if (removed.length) this.resetGiftEdits();
@@ -584,7 +600,15 @@ module.exports = {
       }))
       : [];
     const giftHistory = deriveGiftHistory(room.giftBatches || [], participantMap, isHost && room.status === "active");
-    const draft = giftDraft(recipients);
+    const draft = calculateDraft(recipients, giver);
+    const expandedId = recipients.some(p => p.id === this.data.expandedId) ? this.data.expandedId : "";
+    const freeze = isGeneral && !!(expandedId || draft.count);
+    const recorderName = participants.find(p => p.id === room.recorderId)?.displayName || "";
+    if (!previousRoom) {
+      let compactBoard = false;
+      try { compactBoard = wx.getStorageSync("funboxCompactBoardV1") === true; } catch (_) {}
+      this.setData({scoreViewMode:isGeneral ? "list" : readViewPreference(), compactBoard});
+    }
     const alreadySeen = new Set((previousRoom?.mahjongHandovers || []).map(item => item.id));
     const handoverReceipt = previousRoom?.id === room.id && previousRoom.status === "active" && room.status === "active" &&
       Number(room.version) > Number(previousRoom.version) && !this.motionResuming && !this.realtimeMotionBaseline && !this.writesPaused()
@@ -628,6 +652,12 @@ module.exports = {
       startLabel: activePlayers >= 2 ? (isGeneral ? "开始记分" : "开始牌局") : "至少 2 人才能开始",
       ...(isGeneral ? this.prepareGeneralScoreMotion(previousRoom, room, enhancedParticipants) : {}),
       participants: enhancedParticipants,
+      waitingPlayers: room.status === "waiting" ? participants.slice().sort((a,b) => a.seatOrder - b.seatOrder) : [],
+      boardRows: isGeneral ? boardRows(enhancedParticipants,recipients,this.data.boardRows,freeze) : [],
+      editingBoard:freeze, expandedId, managed, giver, giverChoices, recorderName, canEditGifts, restoreDraft,
+      quickSteps:room.quickSteps?.length === 4 ? room.quickSteps : [1,2,5,10],
+      historyMatches:this.data.panel === "history" ? visibleHistory(giftHistory,this.data.filterId) : [],
+      ...((room.status !== "active" && room.status !== "waiting" && this.data.panel !== "history") || (room.status !== "waiting" && this.data.panel === "seats") ? {panel:""} : {}),
       mahjongTableSeats,
       tableSelectedRecipientId: currentSelectedRecipientId,
       vacantSeats,
@@ -638,17 +668,18 @@ module.exports = {
       settlementRows,
       settlementTransfers,
       hasSettlementTransfers: settlementTransfers.length > 0,
-      giftTotal: draft.total,
-      giftPreview: draft.preview,
+      ...draftFields(draft),
       giftRosterReview,
-      giftError: this.data.giftError || (recipients.some(item => String(item.pointsInput || "").trim()) && !draft.valid ? "请输入有效的正整数，总分不能超过 2147483647。" : ""),
+      giftError: this.data.giftError || draft.error,
       canSubmitGifts: draft.valid && !giftRosterReview && !this.data.giftPending,
       realtimeStatus: this.data.realtimeStatus,
       qrExpanded: canInviteRoom(room) ? this.data.qrExpanded : false,
       settlementOpen: room.status === "active" && isHost ? this.data.settlementOpen : false,
       ...(settledNow && shouldCelebrate() ? { settleConfettiTrigger: Date.now() } : {}),
     });
-    if (this.data.giftReceipt?.batchId && !giftHistory.some(item => item.id === this.data.giftReceipt.batchId && item.canReverse)) this.clearGiftReceipt();
+    if (removed.length && room.status === "active" && canEditGifts) writeDraft(this,recipients);
+    if (this.data.scoreKeyboard && (!recipients.length || (isGeneral && !expandedId))) this.resetKeyboard();
+    if (this.data.giftReceipt?.batchId && !giftHistory.some(item => item.id === this.data.giftReceipt.batchId && !item.reversed)) this.clearGiftReceipt();
     if (leaderOvertaken) {
       if (shouldCelebrate()) this.showOvertakeBanner(nextLeader.name, nextLeader.pts);
       else this.showRoomToast(nextLeader.name + " 当前领跑 +" + nextLeader.pts + " 分");
@@ -861,6 +892,7 @@ module.exports = {
     this.stopQuickHold();
     if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({ scoreViewMode: mode });
+    try { wx.setStorageSync("funboxMahjongViewV1",mode); } catch (_) {}
   },
 
   selectTableSeat(event) {
@@ -926,8 +958,10 @@ module.exports = {
   async reverseGift(event) {
     const id = event.currentTarget.dataset.id;
     if (this.data.busy || this.data.giftPending || this.writesPaused() || !this.data.isHost || !this.data.room || this.data.room.status !== "active" || !this.data.giftHistory.some(item => item.id === id && item.canReverse)) return;
+    const batch = this.data.giftHistory.find(entry => entry.id === id);
+    const details = (batch.items || []).map(x => x.text).join("，");
     this.clearGiftReceipt();
-    return this.confirmRoomAction("撤销这笔给分？", "会新增一笔反向记录，原记录保留。", async room => {
+    return this.confirmRoomAction(batch.number ? "撤销第 " + batch.number + " 笔？" : "撤销这笔给分？", (details ? details + "。": "") + "会新增一笔反向记录，原记录保留。", async room => {
       await this.applyRoom(await reverseScoreGiftBatch(this.credential, room, id));
       this.setData({ feedback: "给分已撤销。" });
     });
@@ -944,12 +978,12 @@ module.exports = {
 
   openSettlement() {
     if (this.data.busy || this.data.giftPending || !this.data.isHost || !this.data.room || this.data.room.status !== "active") return;
-    const hasDraft = this.data.recipients.some(person => String(person.pointsInput || "").trim());
-    const draftNotice = this.data.giftPreview && this.data.giftTotal
+    const hasDraft = this.data.restoreDraft || this.data.recipients.some(person => String(person.pointsInput || "").trim());
+    const draftNotice = !this.data.managed && this.data.giftPreview && this.data.giftTotal
       ? `待给的 ${this.data.giftTotal} 分尚未提交，不计入结算。`
       : "未提交的给分不计入结算。";
     this.setData({
-      settlementOpen: true,
+      panel:"", settlementOpen: true,
       settlementDraftNotice: hasDraft ? draftNotice : "",
       settlementRateInput: "1",
       settlementRateError: "",

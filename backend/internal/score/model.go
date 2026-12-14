@@ -67,6 +67,7 @@ const (
 )
 
 type RoomSnapshot struct {
+	ScoringOptions
 	PendingHostParticipantID string            `json:"pendingHostParticipantId,omitempty"`
 	ID                       string            `json:"id"`
 	Code                     string            `json:"code"`

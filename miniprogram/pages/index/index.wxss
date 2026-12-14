@@ -5,7 +5,7 @@
 .home-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 20rpx 30rpx 44rpx;
+  padding: 20rpx 30rpx calc(156rpx + env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 92% 4%, #e8f1ff 0%, transparent 40%), var(--fb-canvas);
 }
 
@@ -165,6 +165,10 @@
   grid-template-columns: 1.35fr 1fr;
   gap: 16rpx;
   margin-top: 22rpx;
+}
+
+.quick-btn-wrap {
+  min-width: 0;
 }
 
 .quick-scan-btn,
@@ -844,4 +848,69 @@
   .manual-sheet { transition: none; }
   .home-card-pressed { transform: none; }
   .home-card-pressed .home-card-art { transform: translateY(var(--home-art-offset, 0%)); }
+}
+
+/* Winter Theme overrides for Home cards (frosted snow glass) */
+.theme-winter .brand-tag,
+.theme-winter .account-pill {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.theme-winter .resume-card {
+  background: linear-gradient(135deg, #2558f5 0%, #4d88ff 55%, #65a8ff 100%);
+  box-shadow: 0 14rpx 34rpx rgba(37, 88, 245, 0.22);
+}
+
+.theme-winter .quick-scan-btn {
+  background: linear-gradient(135deg, #2558f5 0%, #4d88ff 65%, #65a8ff 100%);
+  box-shadow: 0 12rpx 28rpx rgba(37, 88, 245, 0.22);
+}
+
+.theme-winter .quick-code-btn {
+  border-color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10rpx 26rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .mahjong-card {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(135deg, rgba(217, 245, 236, 0.88) 0%, rgba(232, 249, 246, 0.85) 55%, rgba(242, 251, 255, 0.9) 100%);
+  box-shadow: 0 14rpx 34rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .poker-card {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(145deg, rgba(255, 235, 232, 0.88) 0%, rgba(252, 242, 248, 0.88) 100%);
+  box-shadow: 0 14rpx 32rpx rgba(37, 88, 175, 0.075);
+}
+
+.theme-winter .general-card {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(145deg, rgba(221, 236, 255, 0.88) 0%, rgba(238, 246, 255, 0.9) 100%);
+  box-shadow: 0 14rpx 32rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .discover-pair .discover-card {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .holiday-banner {
+  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(135deg, rgba(222, 244, 240, 0.88) 0%, rgba(236, 248, 255, 0.9) 100%);
+  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .website-card {
+  border-color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
 }

@@ -1,0 +1,68 @@
+<view wx:if="{{panel}}" class="sheet-mask {{closingSheet === 'panel' ? 'fb-sheet-leaving' : ''}}" bindtap="closePanel">
+  <view class="settlement-sheet controls-sheet" catchtap="noop">
+    <view class="sheet-handle"></view>
+    <view class="panel-head">
+      <text class="sheet-title">{{panel === 'manage' ? '房间管理' : panel === 'steps' ? '常用分值' : panel === 'recorder' ? '指定记分员' : panel === 'seats' ? '调整座位' : '全部记分记录'}}</text>
+      <button class="panel-close" bindtap="closePanel" aria-label="关闭">×</button>
+    </view>
+    <block wx:if="{{panel === 'manage'}}">
+      <text class="sub-copy">{{room.name}} · {{room.code}} · {{activePlayers}} 人</text>
+      <button class="panel-link" bindtap="retryRealtime">同步状态<text>{{offline ? '网络中断' : networkSyncing ? '同步中' : realtimeStatus === 'online' ? '实时同步' : '重新连接'}}</text></button>
+      <button wx:if="{{!isGeneral}}" class="panel-link" bindtap="toggleMahjongMotion">牌桌动效<text>{{motionLevel === 'off' ? '已关闭' : reducedMotion ? '已减少' : '完整'}}</text></button>
+      <button wx:if="{{isHost}}" class="panel-link" data-panel="steps" bindtap="openPanel">常用分值<text>{{quickSteps[0]}} / {{quickSteps[1]}} / {{quickSteps[2]}} / {{quickSteps[3]}} ›</text></button>
+      <button wx:if="{{managed && isHost}}" class="panel-link" data-panel="recorder" bindtap="openPanel">记分员<text>{{recorderName || '仅房主'}} ›</text></button>
+      <button class="panel-link" data-panel="history" bindtap="openPanel">全部记分记录<text>{{giftHistory.length}} 笔 ›</text></button>
+      <block wx:if="{{showAccountBinding && !accountBound}}">
+        <button wx:if="{{isLoggedIn}}" class="panel-link" bindtap="bindParticipantAccount">绑定本局战绩<text>›</text></button>
+        <button wx:else class="panel-link" bindtap="openAccountLogin">登录并绑定<text>›</text></button>
+      </block>
+      <button class="panel-link" bindtap="goHome">返回首页<text>保留房间 ›</text></button>
+      <text wx:if="{{actionError}}" class="error-banner">{{actionError}}</text>
+      <button wx:if="{{canCancelRoom}}" class="secondary-button" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="cancelRoom">结束空房间</button>
+      <button wx:if="{{isHost && (giftHistory.length || handoverHistory.length)}}" class="settle-button" bindtap="openSettlement" disabled="{{busy || giftPending}}">{{isGeneral ? '结束并结算' : '散场结算'}}</button>
+    </block>
+    <block wx:elif="{{panel === 'history'}}">
+      <scroll-view scroll-x class="filter-people" enhanced show-scrollbar="{{false}}">
+        <button class="filter-person {{!filterId ? 'picked' : ''}}" data-id="" bindtap="filterHistory">全部</button>
+        <button wx:for="{{room.participants}}" wx:key="id" class="filter-person {{filterId === item.id ? 'picked' : ''}}" data-id="{{item.id}}" bindtap="filterHistory">{{item.displayName}}</button>
+      </scroll-view>
+      <scroll-view scroll-y class="record-scroll" scroll-top="{{0}}">
+        <text wx:if="{{!historyMatches.length}}" class="sub-copy">暂无相关记分记录</text>
+        <view wx:for="{{historyMatches}}" wx:key="id" wx:if="{{index < historyLimit}}" class="history-row">
+          <view class="history-number">{{item.number}}</view>
+          <view class="history-copy">
+            <text class="sub-copy">{{item.editor}}{{item.time ? ' · ' + item.time : ''}} {{item.reversed ? '已撤销' : item.kind === 'reversal' ? '撤销第' + item.originalNumber + '笔' : ''}}</text>
+            <text wx:for="{{item.items}}" wx:key="lineId" class="history-line">{{item.text}}</text>
+          </view>
+          <button wx:if="{{item.canReverse}}" class="quick-button" data-id="{{item.id}}" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="reverseGift">撤销</button>
+        </view>
+        <button wx:if="{{historyLimit < historyMatches.length}}" class="text-action" bindtap="moreHistory">查看更多</button>
+      </scroll-view>
+      <text wx:if="{{actionError}}" class="error-banner" role="alert">{{actionError}}</text>
+    </block>
+    <block wx:else>
+      <block wx:if="{{panel === 'steps'}}">
+        <text class="sub-copy">设置 4 个常用分值，保存后全房间同步。</text>
+        <view class="quick-line">
+          <input wx:for="{{stepInputs}}" wx:key="index" class="step-input" value="{{item}}" data-index="{{index}}" type="number" maxlength="4" bindinput="changeStep" />
+        </view>
+      </block>
+      <block wx:elif="{{panel === 'seats'}}">
+        <text class="sub-copy">按东、南、西、北排列。长按拖到另一人，或依次点两人交换。开局后锁定。</text>
+        <view class="order-grid">
+          <view wx:for="{{seatPlayers}}" wx:key="id" class="order-seat {{seatPick === index || seatOver === index ? 'picked' : ''}}" data-index="{{index}}" bindtap="pickSeat" bindlongpress="startSeatDrag" catchtouchmove="moveSeat" bindtouchend="endSeatDrag" bindtouchcancel="endSeatDrag">
+            <text class="order-wind">{{windNames[index]}}</text>{{item.displayName}}{{item.isSelf && item.displayName !== '我' ? '（我）' : ''}}
+          </view>
+        </view>
+        <text wx:if="{{seatPick >= 0}}" class="pick-caption">{{windNames[seatPick]}}位 · {{seatPlayers[seatPick].displayName}}</text>
+      </block>
+      <block wx:elif="{{panel === 'recorder'}}">
+        <text class="sub-copy">记分员可以代成员记录给分。撤销和结算由房主处理。</text>
+        <button class="panel-link" data-id="" bindtap="pickRecorder">仅房主<text>{{!recorderChoice ? '✓' : ''}}</text></button>
+        <button wx:for="{{seatPlayers}}" wx:key="id" wx:if="{{!item.isSelf}}" class="panel-link" data-id="{{item.id}}" bindtap="pickRecorder">{{item.displayName}}<text>{{recorderChoice === item.id ? '✓' : ''}}</text></button>
+      </block>
+      <text wx:if="{{panelError || offline || networkSyncing}}" class="error-banner" role="alert">{{panelError || '正在等待网络同步'}}</text>
+      <button class="primary-button" bindtap="saveOptions" loading="{{busy}}" disabled="{{busy || offline || networkSyncing || giftPending}}">{{panel === 'seats' ? '确认座位' : '保存设置'}}</button>
+    </block>
+  </view>
+</view>

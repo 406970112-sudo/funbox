@@ -3,7 +3,7 @@
 .discover-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 20rpx 30rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 30rpx calc(160rpx + env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 92% 4%, #e8f1ff 0%, transparent 42%), var(--fb-canvas);
 }
 
@@ -165,7 +165,12 @@
   gap: 18rpx;
 }
 
-.discover-grid > .discover-card:only-child {
+.discover-grid-slot {
+  min-width: 0;
+}
+
+.discover-grid > .discover-card:only-child,
+.discover-grid > .discover-grid-slot:only-child {
   grid-column: 1 / -1;
 }
 
@@ -205,3 +210,27 @@
     animation: none;
   }
 }
+
+/* Winter Theme overrides for Discover */
+.theme-winter .brand-tag,
+.theme-winter .recent-section {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .recent-pill {
+  background: rgba(214, 230, 252, 0.56);
+}
+
+.theme-winter .discover-card {
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-winter .notebook-entry { background: rgba(221, 236, 255, 0.88); }
+.theme-winter .meme-entry { background: rgba(232, 228, 255, 0.88); }
+.theme-winter .holiday-entry { background: linear-gradient(135deg, rgba(222, 244, 240, 0.88) 0%, rgba(236, 248, 255, 0.9) 100%); }
+.theme-winter .party-entry { background: linear-gradient(155deg, rgba(255, 248, 236, 0.9) 0%, rgba(254, 240, 214, 0.88) 100%); }

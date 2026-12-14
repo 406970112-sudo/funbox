@@ -1,5 +1,6 @@
 const { getAccessToken, getStoredUser } = require("./utils/auth");
 const { watchFeatureAccess } = require("./utils/feature-entries");
+const { refreshServerTheme } = require("./utils/theme");
 
 const SHARED_FEATURE_ROUTES = [
   ["packages/notebook/", "notebook"],
@@ -22,10 +23,12 @@ App({
     this.globalData.launchedAt = Date.now();
     this.globalData.accessToken = getAccessToken();
     this.globalData.user = getStoredUser();
+    if (refreshServerTheme) refreshServerTheme();
   },
 
   onShow(options = {}) {
     this.onHide();
+    if (refreshServerTheme) refreshServerTheme();
     const candidates = [options.path, currentRoute()].filter(Boolean).map(path => path.replace(/^\//, ""));
     const match = SHARED_FEATURE_ROUTES.find(([prefix]) => candidates.some(path => path.startsWith(prefix)));
     if (!match) return;

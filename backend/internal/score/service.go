@@ -59,6 +59,7 @@ type CommandMeta struct {
 }
 
 type CreateRoomInput struct {
+	ScoringMode        string             `json:"scoringMode,omitempty"`
 	ZhaJinHuaSettings  *ZhaJinHuaSettings `json:"zhaJinHuaSettings,omitempty"`
 	Name               string             `json:"name"`
 	DisplayName        string             `json:"displayName,omitempty"`
@@ -164,7 +165,8 @@ type GiftAllocationInput struct {
 }
 
 type SubmitGiftsInput struct {
-	Allocations []GiftAllocationInput `json:"allocations"`
+	FromParticipantID string                `json:"fromParticipantId,omitempty"`
+	Allocations       []GiftAllocationInput `json:"allocations"`
 }
 
 type SettleRoomInput struct {
@@ -270,6 +272,9 @@ func (s *Service) CreateRoom(ctx context.Context, hostUserID, displayName string
 	default:
 		return CreateRoomResult{}, fmt.Errorf("room game type: %w", ErrInvalidInput)
 	}
+	if input.ScoringMode != "" && (input.ScoringMode != "managed" || input.GameType != GameTypeGeneric) {
+		return CreateRoomResult{}, ErrInvalidInput
+	}
 	maxPlayersLimit := 8
 	if input.ZhaJinHuaSettings != nil {
 		if input.GameType != GameTypeZhaJinHua {
@@ -366,6 +371,11 @@ func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayNam
 			return CreateRoomResult{}, true, nil
 		}
 		return CreateRoomResult{}, false, fmt.Errorf("insert score room: %w", err)
+	}
+	if input.ScoringMode != "" {
+		if err := saveScoringOptions(ctx, tx, roomID, ScoringOptions{ScoringMode: input.ScoringMode}); err != nil {
+			return CreateRoomResult{}, false, err
+		}
 	}
 	var participantUserID any
 	if hostUserID != "" {
@@ -725,7 +735,16 @@ func (s *Service) StartRoom(ctx context.Context, actor Actor, meta CommandMeta) 
 		if room.Status != RoomWaiting || len(activeParticipants(room.Participants)) < 2 {
 			return ErrInvalidState
 		}
-		if room.GameType == GameTypeMahjong && len(activeParticipants(room.Participants)) == 4 {
+		if room.GameType == GameTypeMahjong && len(room.SeatOrder) > 0 {
+			if len(room.SeatOrder) > 4 {
+				return ErrInvalidState
+			}
+			for i, id := range room.SeatOrder {
+				if _, err := tx.ExecContext(ctx, "INSERT INTO score_mahjong_seats(participant_id, seat) VALUES (?,?)", id, i+1); err != nil {
+					return err
+				}
+			}
+		} else if room.GameType == GameTypeMahjong && len(activeParticipants(room.Participants)) == 4 {
 			if err := seedMahjongSeats(ctx, tx, room.ID); err != nil {
 				return err
 			}
@@ -740,7 +759,7 @@ func (s *Service) StartRound(ctx context.Context, actor Actor, meta CommandMeta,
 		if actor.Role != ParticipantHost {
 			return ErrForbidden
 		}
-		if room.GameType == GameTypeMahjong || room.Scene != SceneGeneric || room.Status != RoomActive || room.CurrentRound != nil || room.CurrentZhaJinHuaHand != nil {
+		if room.ScoringMode == "managed" || room.GameType == GameTypeMahjong || room.Scene != SceneGeneric || room.Status != RoomActive || room.CurrentRound != nil || room.CurrentZhaJinHuaHand != nil {
 			return ErrInvalidState
 		}
 		now := s.now().UTC().Unix()
@@ -1105,20 +1124,30 @@ func (s *Service) SubmitGifts(ctx context.Context, actor Actor, meta CommandMeta
 		if len(input.Allocations) == 0 || len(input.Allocations) > len(active)-1 {
 			return fmt.Errorf("gift allocations: %w", ErrInvalidInput)
 		}
-		seenRecipients := make(map[string]bool, len(input.Allocations))
+		from := actor.ParticipantID
+		if room.ScoringMode == "managed" {
+			if actor.Role != ParticipantHost && actor.ParticipantID != room.RecorderID {
+				return ErrForbidden
+			}
+			from = input.FromParticipantID
+			if meta.ExpectedRoomVersion <= 0 || !active[from] {
+				return ErrInvalidInput
+			}
+		} else if input.FromParticipantID != "" {
+			return ErrForbidden
+		}
+		seen := map[string]bool{}
 		var totalPoints int64
 		allocations := make([]GiftAllocationInput, len(input.Allocations))
 		for index, allocation := range input.Allocations {
-			allocation.ToParticipantID = strings.TrimSpace(allocation.ToParticipantID)
-			if allocation.ToParticipantID == "" || allocation.ToParticipantID == actor.ParticipantID ||
-				!active[allocation.ToParticipantID] || seenRecipients[allocation.ToParticipantID] ||
-				allocation.Points <= 0 || allocation.Points > 2_147_483_647 ||
-				totalPoints > 2_147_483_647-allocation.Points {
+			to := strings.TrimSpace(allocation.ToParticipantID)
+			if from == to || !active[to] || seen[to] || allocation.Points <= 0 ||
+				allocation.Points > 2147483647 || totalPoints > 2147483647-allocation.Points {
 				return fmt.Errorf("gift allocation: %w", ErrInvalidInput)
 			}
-			seenRecipients[allocation.ToParticipantID] = true
+			seen[to] = true
 			totalPoints += allocation.Points
-			allocations[index] = allocation
+			allocations[index] = GiftAllocationInput{ToParticipantID: to, Points: allocation.Points}
 		}
 		var number int
 		if err := tx.QueryRowContext(ctx, `
@@ -1139,7 +1168,7 @@ func (s *Service) SubmitGifts(ctx context.Context, actor Actor, meta CommandMeta
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO score_point_gifts (batch_id, from_participant_id, to_participant_id, points)
 				VALUES (?, ?, ?, ?)
-			`, batchID, actor.ParticipantID, allocation.ToParticipantID, allocation.Points); err != nil {
+			`, batchID, from, allocation.ToParticipantID, allocation.Points); err != nil {
 				return fmt.Errorf("insert score gift: %w", err)
 			}
 		}

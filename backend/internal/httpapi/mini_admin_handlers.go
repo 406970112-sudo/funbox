@@ -29,11 +29,14 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/feedback/{feedbackID}/images/{imageID}", miniadmin.FeedbackManage, api.handleFeedbackImage)
 	register("GET /api/v1/mini-admin/features", miniadmin.FeaturesManage, api.handleMiniFeatures)
 	register("PUT /api/v1/mini-admin/features/{featureID}", miniadmin.FeaturesManage, api.handleUpdateMiniFeature)
+	register("GET /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleMiniAdminTheme)
+	register("PUT /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleUpdateMiniTheme)
 	register("GET /api/v1/mini-admin/grants", "owner", api.handleListMiniAdminGrants)
 	register("GET /api/v1/mini-admin/grants/{userID}", "owner", api.handleMiniAdminGrant)
 	register("PUT /api/v1/mini-admin/grants/{userID}", "owner", api.handleUpdateMiniAdminGrant)
 	register("GET /api/v1/mini-admin/grant-changes", "owner", api.handleMiniAdminGrantChanges)
 	mux.HandleFunc("GET /api/v1/miniprogram/features", api.withOptionalAuth(api.withAPIPipeline(api.handleMiniFeatures)))
+	mux.HandleFunc("GET /api/v1/miniprogram/theme", api.withOptionalAuth(api.withAPIPipeline(api.handleMiniPublicTheme)))
 }
 
 func isMiniAdminRequest(r *http.Request) bool {
@@ -95,13 +98,14 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 	intPtr := func(value int) *int { return &value }
 
 	type summaryPayload struct {
-		PendingFeedback     *int `json:"pendingFeedback,omitempty"`
-		ProcessingFeedback  *int `json:"processingFeedback,omitempty"`
-		FeaturesTotal       *int `json:"featuresTotal,omitempty"`
-		FeaturesDisabled    *int `json:"featuresDisabled,omitempty"`
-		FeaturesMaintenance *int `json:"featuresMaintenance,omitempty"`
-		UsersTotal          *int `json:"usersTotal,omitempty"`
-		GrantsTotal         *int `json:"grantsTotal,omitempty"`
+		PendingFeedback     *int   `json:"pendingFeedback,omitempty"`
+		ProcessingFeedback  *int   `json:"processingFeedback,omitempty"`
+		FeaturesTotal       *int   `json:"featuresTotal,omitempty"`
+		FeaturesDisabled    *int   `json:"featuresDisabled,omitempty"`
+		FeaturesMaintenance *int   `json:"featuresMaintenance,omitempty"`
+		DefaultTheme        string `json:"defaultTheme,omitempty"`
+		UsersTotal          *int   `json:"usersTotal,omitempty"`
+		GrantsTotal         *int   `json:"grantsTotal,omitempty"`
 	}
 	var summary summaryPayload
 
@@ -126,6 +130,9 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 			summary.FeaturesTotal = intPtr(len(features))
 			summary.FeaturesDisabled = intPtr(disabled)
 			summary.FeaturesMaintenance = intPtr(maintenance)
+		}
+		if theme, err := s.authService.MiniAdmin().GetTheme(r.Context()); err == nil {
+			summary.DefaultTheme = theme.DefaultTheme
 		}
 	}
 	if has(miniadmin.UsersRead) {
@@ -283,6 +290,57 @@ func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{"feature": feature})
 }
 
+func (s *Server) handleMiniPublicTheme(w http.ResponseWriter, r *http.Request) {
+	if s.authService.MiniAdmin() == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"theme": miniadmin.ThemeSettings{DefaultTheme: miniadmin.ThemeDefault, Revision: 0},
+		})
+		return
+	}
+	theme, err := s.authService.MiniAdmin().GetTheme(r.Context())
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"theme": map[string]any{
+			"defaultTheme": theme.DefaultTheme,
+			"revision":     theme.Revision,
+		},
+	})
+}
+
+func (s *Server) handleMiniAdminTheme(w http.ResponseWriter, r *http.Request) {
+	theme, err := s.authService.MiniAdmin().GetTheme(r.Context())
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"theme": theme})
+}
+
+func (s *Server) handleUpdateMiniTheme(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		DefaultTheme string `json:"defaultTheme"`
+		Revision     *int   `json:"revision"`
+	}
+	if err := decodeJSONBody(r, &request); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	if request.Revision == nil || *request.Revision < 0 {
+		writeMiniAdminError(w, miniadmin.ErrThemeInvalid)
+		return
+	}
+	operator, _ := authenticatedUserFromContext(r.Context())
+	theme, err := s.authService.MiniAdmin().UpdateTheme(r.Context(), operator.ID, *request.Revision, request.DefaultTheme)
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"theme": theme})
+}
+
 func (s *Server) handleMiniAdminFeedback(w http.ResponseWriter, r *http.Request) {
 	if s.feedbackService == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "feedback_unavailable"})
@@ -325,7 +383,7 @@ func writeMiniAdminError(w http.ResponseWriter, err error) {
 		status, code = http.StatusServiceUnavailable, "mini_admin_unavailable"
 	case errors.Is(err, miniadmin.ErrNotOwner), errors.Is(err, miniadmin.ErrOwnerProtected):
 		status, code = http.StatusForbidden, "mini_admin_forbidden"
-	case errors.Is(err, miniadmin.ErrFeatureInvalid), errors.Is(err, miniadmin.ErrPermissionInvalid):
+	case errors.Is(err, miniadmin.ErrFeatureInvalid), errors.Is(err, miniadmin.ErrPermissionInvalid), errors.Is(err, miniadmin.ErrThemeInvalid):
 		status, code = http.StatusBadRequest, "invalid_mini_admin_settings"
 	case errors.Is(err, miniadmin.ErrFeatureNotFound):
 		status, code = http.StatusNotFound, "feature_not_found"
@@ -333,6 +391,8 @@ func writeMiniAdminError(w http.ResponseWriter, err error) {
 		status, code = http.StatusNotFound, "user_not_found"
 	case errors.Is(err, miniadmin.ErrFeatureChanged):
 		status, code = http.StatusConflict, "feature_changed"
+	case errors.Is(err, miniadmin.ErrThemeChanged):
+		status, code = http.StatusConflict, "theme_changed"
 	}
 	writeJSON(w, status, map[string]any{"error": code})
 }

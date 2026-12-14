@@ -76,6 +76,20 @@ func Open(db *sql.DB) (*Store, error) {
 			settings TEXT NOT NULL,
 			created_at INTEGER NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS mini_theme_settings (
+			singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+			default_theme TEXT NOT NULL,
+			revision INTEGER NOT NULL,
+			updated_by TEXT NOT NULL DEFAULT '',
+			updated_at INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS mini_theme_changes (
+			id INTEGER PRIMARY KEY,
+			operator_id TEXT NOT NULL,
+			previous_theme TEXT NOT NULL,
+			default_theme TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		)`,
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {

@@ -1,3 +1,21 @@
+<template name="score-input">
+  <view class="score-input" id="input-{{idx}}">
+    <view class="editor-line">
+      <text wx:if="{{!general}}" class="editor-person">给{{person.displayName}}</text>
+      <text wx:else class="editor-person">本次给分</text>
+      <view class="stepper">
+        <button class="step-btn" id="minus-{{idx}}" data-id="{{person.id}}" data-delta="-1" aria-label="少给一分" disabled="{{locked || !person.pointsInput}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" bindtap="quickAdjustGift" bindlongpress="startQuickHold" bindtouchmove="moveQuickHold" bindtouchend="stopQuickHold" bindtouchcancel="stopQuickHold">−</button>
+        <input class="edit-number" data-id="{{person.id}}" aria-label="{{person.displayName}}分数" value="{{person.pointsInput}}" type="number" maxlength="10" placeholder="0" disabled="{{locked}}" bindinput="handleGiftInput" bindkeyboardheightchange="setKeyboard" bindblur="resetKeyboard" adjust-position="{{false}}" data-index="{{idx}}" confirm-type="done"/>
+        <button class="step-btn" id="plus-{{idx}}" data-id="{{person.id}}" data-delta="1" aria-label="多给一分" disabled="{{locked}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" bindtap="quickAdjustGift" bindlongpress="startQuickHold" bindtouchmove="moveQuickHold" bindtouchend="stopQuickHold" bindtouchcancel="stopQuickHold">＋</button>
+      </view>
+      <button class="text-action clear-one" bindtap="clearGiftRecipient" data-id="{{person.id}}" disabled="{{locked || !person.pointsInput}}">清零</button>
+    </view>
+    <view class="quick-line">
+      <button wx:for="{{steps}}" wx:for-item="step" wx:key="*this" class="give-chip" id="step-{{idx}}-{{index}}" data-id="{{person.id}}" data-delta="{{step}}" disabled="{{locked}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" bindtap="quickAdjustGift" bindlongpress="startQuickHold" bindtouchmove="moveQuickHold" bindtouchend="stopQuickHold" bindtouchcancel="stopQuickHold">+{{step}}</button>
+    </view>
+  </view>
+</template>
+
 <template name="mahjong-handover-rows">
   <view wx:for="{{handoverHistory}}" wx:key="id" class="history-row">
     <view class="history-number handover-history-icon" aria-hidden="true">⇄</view>
@@ -67,7 +85,12 @@
 
   <block wx:elif="{{room}}">
     <view wx:if="{{syncWarning}}" class="feedback-banner" role="status">{{syncWarning}}</view>
-    <view class="room-hero">
+    <view wx:if="{{room.status === 'active'}}" class="live-header" bindtap="openPanel" data-panel="manage" role="button" aria-label="房间管理">
+      <text class="live-title">{{room.name}}</text><text class="live-code" catchtap="copyRoomCode" aria-label="复制房间码">{{room.code}}</text>
+      <view class="live-state {{offline ? 'live-warning' : ''}}"><view class="realtime-dot {{realtimeStatus === 'online' && !offline && !networkSyncing ? 'fb-live-dot' : ''}}"></view>{{offline ? '离线' : networkSyncing ? '同步中' : activePlayers + '人'}}</view>
+      <view class="live-menu">管理  ···</view>
+    </view>
+    <view wx:else class="room-hero">
       <view class="room-top">
         <view>
           <text class="room-kicker">{{isGeneral ? '房间' : '牌桌'}} · {{room.code}}</text>
@@ -94,7 +117,7 @@
     <view wx:if="{{feedback}}" class="success-banner">{{feedback}}</view>
     <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
 
-    <view wx:if="{{showAccountBinding && !accountBound && room.status !== 'cancelled'}}" class="account-bind-card">
+    <view wx:if="{{showAccountBinding && !accountBound && room.status !== 'cancelled' && room.status !== 'active'}}" class="account-bind-card">
       <view class="account-bind-copy">
         <text class="account-bind-title">登录后记录本局战绩</text>
         <text class="account-bind-desc">{{isGeneral ? '游客也能继续记分；登录后可关联当前身份，不影响已有分数。' : '游客也能继续记分；登录后会追溯到当前座位，不影响已有分数。'}}</text>
@@ -136,11 +159,12 @@
         <text class="section-title">{{isGeneral ? '房间成员' : '围桌牌友'}}</text>
         <text class="section-meta">{{activePlayers}}{{room.maxPlayers ? ' / ' + room.maxPlayers : ''}} 人</text>
       </view>
+      <view wx:if="{{managed}}" class="mode-info">统一记分 · {{recorderName ? '房主和' + recorderName + '可记分' : '仅房主可记分'}}</view>
       <view class="seat-grid">
-        <view wx:for="{{participants}}" wx:key="id" class="player-row seat-card {{motionJoined[item.id] ? 'seat-arriving' : ''}}">
+        <view wx:for="{{waitingPlayers}}" wx:key="id" class="player-row seat-card {{motionJoined[item.id] ? 'seat-arriving' : ''}}">
           <view class="seat-badge seat-{{item.role}}">{{item.seatMark}}</view>
           <view class="player-copy">
-            <text class="player-name">{{item.displayName}}<text wx:if="{{item.isSelf}}" class="self-tag">我</text></text>
+            <text class="player-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
             <text class="player-sub">{{isGeneral ? (item.role === 'host' ? '房主 · 已加入' : '成员 · 已加入') : (item.role === 'host' ? '房主 · 已入座' : '牌友 · 已入座')}}</text>
           </view>
           <text class="player-score">{{item.scoreText}}</text>
@@ -155,6 +179,11 @@
         </view>
       </view>
 
+      <view wx:if="{{isHost}}" class="setup-tools">
+        <button wx:if="{{!isGeneral && activePlayers >= 2}}" class="text-action" data-panel="seats" bindtap="openPanel">调整座位</button>
+        <button wx:if="{{managed}}" class="text-action" data-panel="recorder" bindtap="openPanel">指定记分员</button>
+        <button class="text-action" data-panel="steps" bindtap="openPanel">常用分值</button>
+      </view>
       <view class="waiting-note">当前 {{activePlayers}} 人 · {{!isGeneral && room.maxPlayers >= 4 ? '四人开局后可由房主管理座位交接' : '开始后本局成员固定'}}</view>
       <button wx:if="{{isHost}}" class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canStart}}" bindtap="startRoom">
         {{startLabel}}
@@ -172,6 +201,21 @@
         <text wx:if="{{handoverError && !handoverSheet}}" class="error-banner" role="alert">{{handoverError}}</text>
         <button class="primary-button" disabled="{{offline || networkSyncing || busy}}" bindtap="acceptMahjongHost">查看并确认接任</button>
       </view>
+      <view wx:if="{{restoreDraft}}" class="draft-recovery">
+        <view><text class="editor-person">有未提交的记分草稿</text><text class="sub-copy">{{restoreDraft.changed ? '成员已变化，仅恢复仍在场的原成员' : '恢复后请核对分数，不会自动提交'}}</text></view>
+        <button class="text-action" data-action="drop" bindtap="recoverDraft">丢弃</button>
+        <button wx:if="{{restoreDraft.values.length}}" class="text-action" data-action="restore" bindtap="recoverDraft">恢复</button>
+      </view>
+      <block wx:if="{{managed}}">
+        <view wx:if="{{!canEditGifts}}" class="mode-info">统一记分 · {{recorderName ? '由房主或' + recorderName + '记分' : '由房主记分'}}</view>
+        <picker wx:else mode="selector" value="{{giver ? giver.index : 0}}" range="{{giverChoices}}" range-key="displayName" bindchange="changeGiver" disabled="{{busy || giftPending || restoreDraft || giftCount > 0}}">
+          <view class="mode-info giver-picker">
+            <text>{{giver ? '给分人 · ' + giver.displayName : '先选给分人，再选收分人'}}</text>
+            <text wx:if="{{!giftCount}}">{{giver ? '更换' : '选择'}} ›</text>
+            <text wx:else>清空后可更换</text>
+          </view>
+        </picker>
+      </block>
       <view class="section-head">
         <text class="section-title">{{isGeneral ? '积分榜' : '牌桌积分榜'}}</text>
         <view class="board-head-right">
@@ -183,37 +227,44 @@
           <button wx:if="{{canManageMahjongHandover}}" class="handover-text-action" bindtap="openMahjongHandover">
             管理牌友<text wx:if="{{handoverPending && !handoverPending.expired && handoverPending.status === 'accepted'}}" class="handover-action-dot" aria-label="待确认换人"></text>
           </button>
-          <text wx:elif="{{isGeneral}}" class="section-meta">双向实时分差</text>
+          <button wx:elif="{{isGeneral}}" class="text-action" bindtap="toggleCompact">{{compactBoard ? '标准列表' : '紧凑列表'}}</button>
         </view>
       </view>
       <view wx:if="{{isGeneral}}" class="score-board">
         <view class="general-score-motion-area">
-          <view class="general-score-rows">
-            <view wx:for="{{participants}}" wx:key="id"
-              class="score-row general-score-row general-tug-row {{item.isSelf ? 'self-row' : ''}} {{item.isLeader ? 'leader-row-tint' : ''}} {{generalScoreMotion && generalScoreMotion.rows[item.id].shift ? 'general-rank-moving' : ''}}"
-              style="{{generalScoreMotion && generalScoreMotion.rows[item.id].shift ? '--rank-shift:' + generalScoreMotion.rows[item.id].shift + '%;' : ''}}">
+          <view class="general-score-rows {{compactBoard ? 'board-compact' : ''}}">
+            <view wx:for="{{boardRows}}" wx:key="id"
+              class="score-row general-score-row {{expandedId === item.id ? 'editing-row' : ''}} general-tug-row {{item.isSelf ? 'self-row' : ''}} {{item.isLeader ? 'leader-row-tint' : ''}} {{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? 'general-rank-moving' : ''}}"
+              style="{{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? '--rank-shift:' + generalScoreMotion.rows[item.id].shift + '%;' : ''}}">
+              <view class="board-touch" data-id="{{item.id}}" bindtap="toggleEditor" role="{{item.editable || (managed && canEditGifts && !giver) ? 'button' : 'text'}}" aria-expanded="{{expandedId === item.id}}">
               <view class="general-row-main">
                 <text class="rank {{item.rankClass}}">{{item.rank}}</text>
                 <view class="score-seat">{{item.seatMark}}</view>
                 <view class="score-name-block">
                   <view class="score-name-line">
-                    <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf}}" class="self-tag">我</text></text>
+                    <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
                     <view wx:if="{{item.isLeader}}" class="leader-mini-badge">领跑</view>
                   </view>
                 </view>
                 <text class="score-value {{item.totalPoints >= 0 ? 'positive' : 'negative'}}">{{item.scoreText}}</text>
+                <text wx:if="{{item.pointsInput}}" class="pending-chip">{{item.pendingText}}</text>
+                <text wx:if="{{managed && canEditGifts && !giver}}" class="giver-tag">选为给分人</text>
+                <text wx:elif="{{giver && giver.id === item.id}}" class="giver-tag">给分人</text>
+                <text wx:elif="{{item.editable}}" class="expand-mark">{{expandedId === item.id ? '−' : '＋'}}</text>
               </view>
-              <view class="tug-track" aria-hidden="true">
+              <view wx:if="{{!compactBoard}}" class="tug-track" aria-hidden="true">
                 <view class="tug-axis"></view>
-                <view class="tug-fill {{item.tugPositive ? 'tug-fill-pos' : 'tug-fill-neg'}}" style="left: {{item.tugLeftPct}}%; width: {{item.tugWidthPct}}%;"></view>
+                <view class="tug-fill {{generalScoreMotion && generalScoreMotion.rows[item.id].deltaText ? 'tug-animate' : ''}} {{item.tugPositive ? 'tug-fill-pos' : 'tug-fill-neg'}}" style="left: {{item.tugLeftPct}}%; width: {{item.tugWidthPct}}%;"></view>
               </view>
+              </view>
+              <block wx:if="{{expandedId === item.id && item.editable}}"><template is="score-input" data="{{person:item,idx:index,general:isGeneral,locked:busy || giftPending || restoreDraft,steps:quickSteps}}" /></block>
               <block wx:if="{{generalScoreMotion && generalScoreMotion.rows[item.id].deltaText}}">
                 <view class="score-row-flash flash-{{generalScoreMotion.rows[item.id].deltaClass}}" aria-hidden="true"></view>
                 <text class="score-delta delta-{{generalScoreMotion.rows[item.id].deltaClass}}" aria-hidden="true">{{generalScoreMotion.rows[item.id].deltaText}}</text>
               </block>
             </view>
           </view>
-          <view wx:if="{{generalScoreMotion}}" class="general-score-flights" aria-hidden="true">
+          <view wx:if="{{generalScoreMotion && !editingBoard}}" class="general-score-flights" aria-hidden="true">
             <view wx:for="{{generalScoreMotion.transfers}}" wx:key="key" class="score-travel general-score-flight"
               style="top: {{item.fromY}}%; --travel-y: {{item.travelY}}%;"><view class="score-bead"></view></view>
           </view>
@@ -234,14 +285,15 @@
           aria-label="{{item.seatMark}}位 {{item.displayName}}，当前 {{item.scoreText}} 分{{item.pointsInput ? '，本次待给 ' + item.pointsInput + ' 分' : ''}}"
           aria-pressed="{{tableSelectedRecipientId === item.id}}"
         >
+          <text wx:if="{{!item.isSelf && tableSelectedRecipientId === item.id}}" class="seat-selected-mark">✓</text>
           <view class="mj-radar-top">
             <view class="mj-radar-wind">{{item.seatMark}}</view>
             <text class="mj-radar-name">{{item.displayName}}</text>
             <view wx:if="{{item.isLeader}}" class="mj-radar-crown">领跑</view>
           </view>
           <text class="mj-radar-score {{item.totalPoints >= 0 ? 'positive' : 'negative'}} {{motionSeatDeltas[item.id] ? 'mj-score-updated' : ''}}">{{item.scoreText}} 分</text>
-          <text wx:if="{{item.pointsInput}}" class="mj-draft-tag">+{{item.pointsInput}}</text>
-          <text wx:elif="{{motionSeatDeltas[item.id]}}" class="mj-draft-tag mj-delta-tag" aria-hidden="true">{{motionSeatDeltas[item.id]}}</text>
+          <text wx:if="{{item.pointsInput}}" class="mj-draft-tag">待给 +{{item.pointsInput}}</text>
+          <text wx:elif="{{motionSeatDeltas[item.id]}}" class="mj-draft-tag mj-delta-tag {{motionSeatDeltas[item.id][0] === '-' ? 'seat-loss' : ''}}" aria-hidden="true">{{motionSeatDeltas[item.id]}}</text>
         </view>
       </view>
       <view wx:else class="score-board motion-score-board" style="height: {{motionBoardHeight}}rpx;">
@@ -250,7 +302,7 @@
           <view class="score-seat">{{item.seatMark}}</view>
           <view class="score-name-block">
             <view class="score-name-line">
-              <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf}}" class="self-tag">我</text></text>
+              <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
               <view wx:if="{{item.rank === 1 && item.totalPoints > 0}}" class="leader-mini-badge">领跑</view>
             </view>
           </view>
@@ -264,81 +316,57 @@
       </view>
 
       <template wx:if="{{departedSeat}}" is="mahjong-departed-seat" data="{{departedSeat: departedSeat}}" />
-      <view wx:else class="give-card {{scoreViewMode === 'table' ? 'give-table' : ''}}">
-        <view wx:if="{{scoreViewMode !== 'table'}}" class="section-head compact-head">
-          <text class="section-title">{{isGeneral ? '给好友记分' : '这局怎么给'}}</text>
-          <text class="section-meta">{{isGeneral ? '可一次给多人' : '赢家无需填写'}}</text>
-        </view>
-        <text wx:if="{{scoreViewMode !== 'table'}}" class="give-hint">{{isGeneral ? '填好要给出的分数，一次提交。' : '填好这局要给的分，一次交账。'}}</text>
+      <block wx:elif="{{canEditGifts || giftPending}}">
         <view wx:if="{{giftRosterReview}}" class="feedback-banner give-roster-review" role="status">
-          <text>{{giftRosterReview}}</text>
-          <button class="quick-button" disabled="{{busy || giftPending}}" bindtap="reviewGiftRecipients">核对后继续</button>
+          <text>{{giftRosterReview}}</text><button class="quick-button" disabled="{{busy || giftPending}}" bindtap="reviewGiftRecipients">核对后继续</button>
         </view>
-        <block wx:for="{{recipients}}" wx:key="id">
-          <view wx:if="{{scoreViewMode !== 'table' || tableSelectedRecipientId === item.id}}" class="give-item">
-            <view class="give-row">
-              <view class="give-player">
-                <text class="give-name">{{scoreViewMode === 'table' ? '给' : ''}}{{item.displayName}}</text>
-                <text wx:if="{{scoreViewMode !== 'table'}}" class="give-current">当前 {{item.scoreText}} 分</text>
-              </view>
-              <input class="give-input" aria-label="给 {{item.displayName}} 的分数" data-id="{{item.id}}" type="number" maxlength="10" placeholder="0" value="{{item.pointsInput}}" disabled="{{busy || giftPending}}" bindinput="handleGiftInput" />
-              <text class="give-unit">分</text>
-              <button wx:if="{{scoreViewMode === 'table'}}" class="give-undo" disabled="{{busy || giftPending || !canUndoGift}}" bindtap="undoGiftDraft">↶ 退一步</button>
+        <view wx:if="{{!isGeneral}}" class="give-card {{scoreViewMode === 'table' ? 'give-table' : ''}}">
+          <block wx:for="{{recipients}}" wx:key="id">
+            <view wx:if="{{scoreViewMode !== 'table' || tableSelectedRecipientId === item.id}}" class="give-item">
+              <template is="score-input" data="{{person:item,idx:index,general:isGeneral,locked:busy || giftPending || restoreDraft,steps:quickSteps}}" />
             </view>
-            <view class="give-quick-row">
-              <button wx:for="{{[1,2,5,10]}}" wx:for-item="delta" wx:key="*this" class="give-chip" hover-class="fb-tap-btn" data-id="{{item.id}}" data-delta="{{delta}}" disabled="{{busy || giftPending}}" bindtap="quickAdjustGift" bindlongpress="startQuickHold" bindtouchend="stopQuickHold" bindtouchcancel="stopQuickHold">+{{delta}}</button>
-              <button wx:if="{{item.pointsInput && scoreViewMode !== 'table'}}" class="give-chip give-chip-clear" hover-class="fb-tap-btn" data-id="{{item.id}}" disabled="{{busy || giftPending}}" bindtap="clearGiftRecipient">清零</button>
-            </view>
-          </view>
-        </block>
-        <view wx:if="{{scoreViewMode !== 'table'}}" class="give-summary">
-          <view>
-            <text class="give-total-label">本次给出</text>
-            <text class="give-total-value {{giveTotalBumping ? 'give-total-bump' : ''}}">{{giftTotal}} 分</text>
-          </view>
-          <view>
-            <button class="give-undo" disabled="{{busy || giftPending || !canUndoGift}}" bindtap="undoGiftDraft">↶ 退一步</button>
-            <button wx:if="{{giftTotal > 0}}" class="give-clear-all" hover-class="fb-tap-btn" disabled="{{busy || giftPending}}" bindtap="clearAllGifts">清空</button>
+          </block>
+        </view>
+        <view wx:if="{{!giftCount && !restoreDraft && !managed}}" class="score-tip">{{isGeneral ? '点开成员可给分，支持一次给多人' : scoreViewMode === 'table' ? '点座位切换收分人，长按分值可连续加分' : '可一次给多人，长按分值可连续加分'}}</view>
+
+        <view class="score-dock {{scoreKeyboard ? 'keyboard-up' : ''}}" style="bottom:{{scoreKeyboard}}px">
+          <view wx:if="{{giftError}}" class="dock-notice" role="alert">{{giftError}}</view>
+          <scroll-view wx:if="{{giftPreview}}" class="dock-preview" scroll-y>{{giftPreview}}</scroll-view>
+          <view class="dock-line">
+            <view class="dock-label"><text class="dock-title">本次给出</text><text class="dock-total {{giveTotalBumping ? 'give-total-bump' : ''}}">{{giftTotal}} 分</text></view>
+            <block wx:if="{{giftPending}}">
+              <button class="text-action" disabled="{{offline || networkSyncing || busy || giftChecking}}" loading="{{giftChecking}}" bindtap="checkPendingGift">核对记录</button>
+              <button class="dock-submit" disabled="{{offline || networkSyncing || busy || giftChecking || !canEditGifts}}" loading="{{busy}}" bindtap="retryPendingGift">重试原操作</button>
+            </block>
+            <block wx:else>
+              <button class="text-action undo-global" disabled="{{busy || !canUndoGift}}" bindtap="undoGiftDraft">↶ 退一步</button>
+              <button wx:if="{{giftCount}}" class="text-action clear-global" disabled="{{busy}}" bindtap="clearAllGifts">清空</button>
+              <button class="dock-submit" hover-class="fb-tap-btn" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canSubmitGifts}}" bindtap="submitGifts">确认给分{{giftCount > 1 ? ' · ' + giftCount + '人' : ''}}</button>
+            </block>
           </view>
         </view>
-        <text wx:if="{{giftPreview}}" class="give-preview">{{giftPreview}}</text>
-        <text wx:elif="{{scoreViewMode === 'table' && !giftError}}" class="give-preview">点座位切换收分人，可一次给多人</text>
-        <text wx:if="{{giftError}}" class="error-banner" role="alert">{{giftError}}</text>
-        <view wx:if="{{giftPending}}" class="gift-check-actions">
-          <button class="primary-button" disabled="{{offline || networkSyncing || busy || giftChecking}}" loading="{{giftChecking}}" bindtap="checkPendingGift">{{giftChecking ? '正在核对…' : '核对这笔给分'}}</button>
-          <button wx:if="{{!giftChecking}}" class="secondary-button" disabled="{{offline || networkSyncing || busy}}" loading="{{busy}}" bindtap="retryPendingGift">重试原操作</button>
-        </view>
-        <button wx:else class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canSubmitGifts}}" bindtap="submitGifts">确认给出 {{giftTotal}} 分</button>
-      </view>
+      </block>
 
       <view wx:if="{{giftHistory.length || handoverHistory.length}}" class="history-card">
         <view class="section-head compact-head">
           <text class="section-title">{{isGeneral ? '记分记录' : '牌桌记事'}}</text>
-          <text wx:if="{{giftHistory.length}}" class="section-meta">最近 {{giftHistory.length}} 笔{{handoverHistory.length ? '给分' : ''}}</text>
+          <text wx:if="{{giftHistory.length}}" class="section-meta">共 {{giftHistory.length}} 笔{{handoverHistory.length ? '给分' : ''}}</text>
         </view>
         <template is="mahjong-handover-rows" data="{{handoverHistory: handoverHistory}}" />
-        <view wx:for="{{giftHistory}}" wx:key="id" class="history-row">
+        <view wx:for="{{giftHistory}}" wx:key="id" wx:if="{{index < 3}}" class="history-row">
           <view class="history-number">{{item.number}}</view>
           <view class="history-copy">
             <text wx:if="{{item.kind === 'reversal'}}" class="history-line">撤销第 {{item.originalNumber || '—'}} 笔</text>
             <text wx:elif="{{item.reversed}}" class="history-line">已撤销</text>
-            <text wx:for="{{item.items}}" wx:key="toParticipantId" class="history-line">{{item.text}}</text>
+            <text wx:for="{{item.items}}" wx:key="lineId" class="history-line">{{item.text}}</text>
           </view>
           <button wx:if="{{item.canReverse}}" class="quick-button" data-id="{{item.id}}" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="reverseGift">撤销</button>
         </view>
         <text wx:if="{{actionError}}" class="error-banner" role="alert">{{actionError}}</text>
+        <button wx:if="{{giftHistory.length}}" class="text-action full-history" data-panel="history" bindtap="openPanel">查看全部记录 ›</button>
         <text wx:if="{{giftHistory.length}}" class="give-hint">{{isHost ? '记录有误可由房主撤销，原记录保留。' : '记录有误请联系房主撤销。'}}</text>
       </view>
-      <text wx:if="{{canCancelRoom && actionError}}" class="error-banner" role="alert">{{actionError}}</text>
-      <button wx:if="{{canCancelRoom}}" class="secondary-button" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="cancelRoom">结束空房间</button>
-      <button class="secondary-button" disabled="{{busy}}" bindtap="goHome">返回首页</button>
-
-      <view wx:if="{{isHost && (giftHistory.length || handoverHistory.length)}}" class="settle-dock">
-        <view class="settle-dock-spacer"></view>
-        <view class="settle-dock-bar">
-          <button class="settle-button" bindtap="openSettlement" disabled="{{busy || giftPending}}" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120">{{isGeneral ? '结束并结算' : '散场结算'}}</button>
-        </view>
-      </view>
+      <view wx:if="{{canEditGifts || giftPending}}" class="bottom-clearance" style="padding-bottom:{{scoreKeyboard}}px"></view>
     </block>
 
     <block wx:elif="{{room.status === 'settled'}}">
@@ -387,6 +415,7 @@
       <text wx:if="{{settlementCopyError}}" class="error-banner" role="alert">{{settlementCopyError}}</text>
       <button class="poster-trigger-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openSettlementPoster">生成战报海报 · 发微信群</button>
       <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="copySettlement">复制完整结算清单</button>
+      <button wx:if="{{giftHistory.length}}" class="text-action" data-panel="history" bindtap="openPanel">查看全部记分记录 ›</button>
       <button class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="rematch">再开一局</button>
       <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="goHome">返回首页</button>
       <score-poster-sheet
@@ -421,6 +450,7 @@
     </view>
   </view>
 
+  <include src="./controls.wxml" />
   <view wx:if="{{handoverSheet && canManageMahjongHandover}}" class="sheet-mask handover-mask {{closingSheet === 'handoverSheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeMahjongHandover">
     <view class="settlement-sheet handover-sheet" catchtap="noop">
       <view class="sheet-handle"></view>
@@ -533,8 +563,11 @@
   <block wx:elif="{{giftReceipt && room.status === 'active'}}">
     <view wx:for="{{[giftReceipt]}}" wx:for-item="receipt" wx:key="version" class="gift-receipt {{receipt.batchId ? 'gift-receipt-action' : ''}}" role="status">
       <text class="gift-receipt-check" aria-hidden="true">✓</text>
-      <text>{{receipt.reversed ? '这笔给分已撤销' : '给分已入账'}}</text>
-      <text class="gift-receipt-points">{{receipt.points}} 分</text>
+      <view class="receipt-copy">
+        <text>{{receipt.reversed ? '这笔给分已撤销' : '已入账'}} · {{receipt.points}} 分</text>
+        <text wx:if="{{!receipt.reversed && receipt.details}}" class="receipt-names">{{receipt.details}}</text>
+        <text wx:if="{{!receipt.reversed && receipt.change}}" class="receipt-names">{{receipt.change}}</text>
+      </view>
       <button wx:if="{{receipt.batchId && isHost}}" class="gift-receipt-undo" data-id="{{receipt.batchId}}" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="reverseGift">撤销</button>
     </view>
   </block>

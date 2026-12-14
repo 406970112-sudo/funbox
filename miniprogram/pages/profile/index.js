@@ -3,6 +3,7 @@ const { API_BASE_URL } = require("../../config/index");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { bindPageTheme } = require("../../utils/theme");
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 
@@ -48,6 +49,10 @@ Page({
     maskedUsername: "",
     registeredAt: "",
     reduceMotion: false,
+    themeClass: "",
+    isWinter: false,
+    themeSummaryLabel: "",
+    snowMotion: "full",
     featureEntries: {},
     entryState: "loading",
     showWorkbench: false,
@@ -60,6 +65,8 @@ Page({
       motionClass: motionClass(prefs),
       motionLabel: { full: "完整", light: "轻量", off: "已关闭" }[prefs.motion],
     });
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = typeof bindPageTheme === "function" ? bindPageTheme(this, { tabIndex: 2 }) : null;
     this.retryEntries();
     this.loadProfile();
   },
@@ -69,11 +76,17 @@ Page({
     this.loadProfile().finally(() => wx.stopPullDownRefresh());
   },
 
-  onHide() { this.stopFeatureEntries(); },
+  onHide() {
+    this.stopFeatureEntries();
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = null;
+  },
 
   onUnload() {
     this.loadGeneration = (this.loadGeneration || 0) + 1;
     this.stopFeatureEntries();
+    if (this._stopTheme) this._stopTheme();
+    this._stopTheme = null;
   },
 
   retryEntries() {

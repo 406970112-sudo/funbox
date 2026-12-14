@@ -281,7 +281,7 @@ test("settlement warns about an unsent draft without changing the balance or sen
   const page = createPage({
     isHost: true, room: { id: "room-1", version: 8, status: "active" },
     recipients: [{ id: "b", displayName: "小陈", pointsInput: "15" }],
-    giftTotal: 15, giftPreview: "你扣除 15 分，小陈增加 15 分",
+    giftTotal: 15, giftPreview: "你 给 小陈 15 分",
     settlementRows: [{ participantId: "a", totalPoints: -8 }],
   });
   const callsBefore = settleCalls.length;
@@ -514,7 +514,7 @@ test('manual gift input shows a preview and revalidates when an invalid entry is
   const page = createPage({recipients:[{id:'b',displayName:'B',pointsInput:''},{id:'c',displayName:'C',pointsInput:''}]});
   page.handleGiftInput({currentTarget:{dataset:{id:'b'}},detail:{value:'5'}});
   assert.equal(page.data.giftTotal, 5);
-  assert.match(page.data.giftPreview,/扣除 5.*B 增加 5/);
+  assert.match(page.data.giftPreview,/你 给 B 5 分/);
   page.handleGiftInput({currentTarget:{dataset:{id:'c'}},detail:{value:'2147483648'}});
   assert.equal(page.data.canSubmitGifts,false);
   assert.ok(page.data.giftError);

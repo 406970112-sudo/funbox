@@ -291,6 +291,7 @@ func (s *Store) migrate() error {
 		name       string
 		definition string
 	}{
+		{name: "scoring_options", definition: "TEXT NOT NULL DEFAULT '{}'"},
 		{name: "cap_points", definition: "INTEGER NOT NULL DEFAULT 0 CHECK(cap_points BETWEEN 0 AND 2147483647)"},
 		{name: "game_type", definition: "TEXT NOT NULL DEFAULT 'generic' CHECK(game_type IN ('generic', 'mahjong', 'zhajinhua'))"},
 		{name: "password_hash", definition: "TEXT NOT NULL DEFAULT ''"},
@@ -361,17 +362,18 @@ func (s *Store) loadRoomSnapshot(ctx context.Context, q queryer, roomID string) 
 	var startedAt, settledAt, cancelledAt sql.NullInt64
 	var latitude, longitude sql.NullFloat64
 	var unlimitedPlayers bool
+	var scoring string
 	err := q.QueryRowContext(ctx, `
 		SELECT id, code, host_user_id, name, mode, status, max_players,
 			cents_per_point, cap_points, game_type, password_hash, latitude, longitude,
-			version, event_sequence, created_at, started_at, settled_at, cancelled_at, expires_at, unlimited_players
+			version, event_sequence, created_at, started_at, settled_at, cancelled_at, expires_at, unlimited_players, scoring_options
 		FROM score_rooms WHERE id = ?
 	`, roomID).Scan(
 		&snapshot.ID, &snapshot.Code, &snapshot.HostUserID, &snapshot.Name,
 		&snapshot.Mode, &status, &snapshot.MaxPlayers, &snapshot.CentsPerPoint,
 		&snapshot.CapPoints, &snapshot.GameType, &snapshot.PasswordHash, &latitude, &longitude,
 		&snapshot.Version, &snapshot.EventSequence, &createdAt, &startedAt, &settledAt,
-		&cancelledAt, &expiresAt, &unlimitedPlayers,
+		&cancelledAt, &expiresAt, &unlimitedPlayers, &scoring,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return RoomSnapshot{}, ErrRoomNotFound
@@ -406,6 +408,10 @@ func (s *Store) loadRoomSnapshot(ctx context.Context, q queryer, roomID string) 
 		return RoomSnapshot{}, err
 	}
 	snapshot.Participants = participants
+	if err := json.Unmarshal([]byte(scoring), &snapshot.ScoringOptions); err != nil {
+		return RoomSnapshot{}, err
+	}
+	prepareScoringOptions(&snapshot)
 	if err := loadV2Room(ctx, q, &snapshot); err != nil {
 		return RoomSnapshot{}, err
 	}

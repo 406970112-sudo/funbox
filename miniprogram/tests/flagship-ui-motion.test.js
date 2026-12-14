@@ -41,7 +41,7 @@ test("attachTugBars computes center-axis bidirectional bar percentages accuratel
   assert.equal(rows[1].tugWidthPct, 25);
   assert.equal(rows[1].tugLeftPct, 25);
 
-  assert.equal(rows[2].tugWidthPct, 4);
+  assert.equal(rows[2].tugWidthPct, 0);
 });
 
 test("buildPokerChipStacks scales stacked chip discs cleanly across 3 columns", () => {

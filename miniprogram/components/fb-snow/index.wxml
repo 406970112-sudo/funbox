@@ -1,0 +1,10 @@
+<view wx:if="{{visible}}" class="fb-snow-layer" aria-hidden="true">
+  <view
+    wx:for="{{flakes}}"
+    wx:key="id"
+    class="fb-snowflake-fall"
+    style="{{item.fallStyle}}"
+  >
+    <view class="fb-snowflake-sway fb-flake-{{item.kind}}" style="{{item.swayStyle}}"></view>
+  </view>
+</view>
