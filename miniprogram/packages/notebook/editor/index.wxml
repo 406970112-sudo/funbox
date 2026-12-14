@@ -1,4 +1,6 @@
-<view class="editor-page" style="height: {{viewportHeight}}px;">
+<view class="editor-page {{motionClass}}" style="height: {{viewportHeight}}px;">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
+  <fb-confetti trigger="{{confettiTrigger}}" />
   <view wx:if="{{!isLoggedIn}}" class="state-card">
     <nb-icon name="book" tone="primary" size="{{76}}" />
     <text class="state-title">登录后开始记录</text>
@@ -22,6 +24,17 @@
     <button class="primary-button" hover-class="nb-tap-btn" bindtap="retry">重新加载</button>
   </view>
 
+  <view wx:elif="{{showDraft}}" class="draft-card" role="dialog" aria-label="恢复未同步草稿">
+    <nb-icon name="document" tone="primary" size="{{60}}" />
+    <text class="state-title">发现未同步的草稿</text>
+    <text class="draft-preview">{{draftPreview}}</text>
+    <text class="state-copy">{{draftAsCopy ? '云端笔记已有更新。恢复后会另存为新笔记，原笔记保持不变。' : '恢复后继续编辑并自动保存。丢弃后，本机草稿将无法找回。'}}</text>
+    <view class="panel-actions">
+      <button class="secondary-button" hover-class="nb-tap-btn" bindtap="discardDraft">丢弃草稿</button>
+      <button class="primary-button" hover-class="nb-tap-btn" bindtap="restoreDraft">{{draftAsCopy ? '另存为新笔记' : '恢复草稿'}}</button>
+    </view>
+  </view>
+
   <block wx:else>
     <view class="editor-topbar">
       <button class="book-pill" style="background: {{selectedBookFill}}; color: {{selectedBookInk}};" hover-class="nb-tap-btn" bindtap="openBookSheet" aria-label="选择笔记本">
@@ -34,6 +47,11 @@
         <text>{{saveLabel}}</text>
       </view>
       <button class="done-button" hover-class="nb-tap-btn" bindtap="saveAndClose">完成</button>
+    </view>
+    <view wx:if="{{encryptionSetupFailed}}" class="encryption-warning">
+      <text>加密未完成，已暂停保存</text>
+      <button hover-class="nb-tap-btn" bindtap="cancelEncryptionSetup">普通保存</button>
+      <button hover-class="nb-tap-btn" bindtap="toggleEncryption">重试加密</button>
     </view>
 
     <scroll-view class="editor-scroll" scroll-y scroll-top="{{scrollTop}}" bindscroll="onEditorScroll" enhanced show-scrollbar="{{false}}">
@@ -166,7 +184,7 @@
     </view>
   </block>
 
-  <view wx:if="{{showBookSheet}}" class="modal-mask bottom-mask" bindtap="closeBookSheet" catchtouchmove="noop">
+  <view wx:if="{{isLoggedIn && showBookSheet}}" class="modal-mask bottom-mask {{closingSheet === 'showBookSheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeBookSheet" catchtouchmove="noop">
     <view class="book-sheet" catchtap="noop">
       <view class="sheet-handle" />
       <text class="sheet-title">保存到笔记本</text>
@@ -198,7 +216,7 @@
     </view>
   </view>
 
-  <view wx:if="{{showTagModal}}" class="modal-mask bottom-mask" style="bottom: {{keyboardHeight}}px;" bindtap="closeTagModal" catchtouchmove="noop">
+  <view wx:if="{{isLoggedIn && showTagModal}}" class="modal-mask bottom-mask {{closingSheet === 'showTagModal' ? 'fb-sheet-leaving' : ''}}" style="bottom: {{keyboardHeight}}px;" bindtap="closeTagModal" catchtouchmove="noop">
     <view class="tag-modal panel" catchtap="noop">
       <view class="sheet-handle" />
       <button class="panel-close icon-button" hover-class="nb-tap-btn" bindtap="closeTagModal" aria-label="关闭标签面板"><nb-icon name="close" size="{{32}}" /></button>
@@ -244,7 +262,7 @@
     </view>
   </view>
 
-  <view wx:if="{{showPasswordModal}}" class="modal-mask bottom-mask" style="bottom: {{keyboardHeight}}px;" bindtap="closePasswordModal" catchtouchmove="noop">
+  <view wx:if="{{isLoggedIn && showPasswordModal}}" class="modal-mask bottom-mask {{closingSheet === 'showPasswordModal' ? 'fb-sheet-leaving' : ''}}" style="bottom: {{keyboardHeight}}px;" bindtap="closePasswordModal" catchtouchmove="noop">
     <scroll-view class="password-modal panel" scroll-y style="height: {{passwordPanelHeight}}px;" scroll-into-view="{{modalFocus}}" catchtap="noop">
       <view class="sheet-handle" />
       <button class="panel-close icon-button" hover-class="nb-tap-btn" bindtap="closePasswordModal" aria-label="关闭密码面板"><nb-icon name="close" size="{{32}}" /></button>

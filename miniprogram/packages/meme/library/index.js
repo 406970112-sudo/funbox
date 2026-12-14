@@ -9,8 +9,10 @@ const {
 const {
   getAccessToken
 } = require('../../../utils/auth');
+const {motionClass} = require('../../../utils/ui-motion');
 Page({
   data: {
+    motionClass: '',
     favoriteBusy: {},
     busy: false,
     progress: 0,
@@ -83,10 +85,14 @@ Page({
     this._generation = 0;
     this._active = true;
     this._lastToken = getAccessToken();
+    let query = options.q || '';
+    if (options.fromRanking === '1') {
+      try { query = decodeURIComponent(query); } catch (_) { /* Already decoded. */ }
+    }
     this.setData({
       mode: options.mode === 'online' ? 'online' : 'library',
       tab: ['all', 'categories', 'ranking', 'favorites'].includes(options.tab) ? options.tab : 'all',
-      q: options.q || '',
+      q: query,
       category: options.category || '',
       categoryTitle: options.title || '',
       searches: this.client.searches(),
@@ -110,6 +116,7 @@ Page({
   },
   onShow() {
     this._active = true;
+    this.setData({motionClass:motionClass?.() || ''});
     if (!this.client) return;
     const token = getAccessToken();
     const changed = token !== this._lastToken;
@@ -279,6 +286,19 @@ Page({
       return this.loadOnline(1);
     }
     this.client.rememberSearch(this.data.q.trim());
+    if (this.data.tab === 'ranking') {
+      const q = this.data.q.trim();
+      if (!q || this._openingSearch) return;
+      // Keep this exact ranking and scroll offset in the native page stack.
+      this._openingSearch = true;
+      wx.navigateTo({
+        url: '/packages/meme/library/index?tab=all&fromRanking=1&q=' + encodeURIComponent(q),
+        success: () => this.setData({q:'', searches:this.client.searches()}),
+        fail: () => wx.showToast({title:'暂时无法打开搜索，请稍后重试',icon:'none'}),
+        complete: () => {this._openingSearch = false;}
+      });
+      return;
+    }
     this.setData({
       q: this.data.q.trim(),
       searches: this.client.searches()
@@ -298,6 +318,7 @@ Page({
     });
   },
   changeTab(e) {
+    if (this.data.tab === e.currentTarget.dataset.tab) return;
     this._generation++;
     this.pager.cancel();
     this.setData({

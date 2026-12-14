@@ -1,4 +1,4 @@
-<view class="record-page">
+<view class="record-page {{motionClass}}">
   <view class="record-hero">
     <text class="record-heading">我的反馈</text>
     <text wx:if="{{unreadCount}}" class="reply-badge">{{unreadCount}} 条新回复</text>

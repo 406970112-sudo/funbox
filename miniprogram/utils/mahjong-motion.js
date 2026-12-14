@@ -1,12 +1,12 @@
 const { formatScore } = require('./score-format');
-const { reduceMotionEnabled, setReduceMotionEnabled } = require('./ui-motion');
+const { getInteractionPreferences, motionClass, setReduceMotionEnabled } = require('./ui-motion');
 const ROW_HEIGHT = 112;
 
 // Only adjacent, newer snapshots can describe a new event. Initial loads are
 // baselines, including reopening a room whose ledger already contains gifts.
 function deriveMahjongMotion(previous, next) {
   if (!previous || !next || next.gameType !== 'mahjong' || previous.id !== next.id ||
-      Number(next.version) <= Number(previous.version)) return null;
+      Number(next.version) !== Number(previous.version) + 1) return null;
   const old = new Map(previous.participants.map(p => [p.id, p]));
   const active = next.participants.filter(p => p.status === 'active');
   const oldBatches = new Set((previous.giftBatches || []).map(b => b.id));
@@ -24,6 +24,9 @@ function deriveMahjongMotion(previous, next) {
 
 const motionData = {
   reducedMotion: false,
+  motionClass: '',
+  motionLevel: 'full',
+  motionSeatDeltas: {},
   motionScene: '',
   motionNotice: '',
   motionScoreRows: [],
@@ -38,14 +41,30 @@ const motionData = {
 
 const motionPage = {
   initMahjongMotion() {
-    this.setData({ reducedMotion: reduceMotionEnabled() });
+    const preferences = getInteractionPreferences();
+    this.setData({
+      reducedMotion: preferences.motion !== 'full',
+      motionLevel: preferences.motion,
+      motionClass: motionClass(preferences),
+      vibrate: preferences.turnReminder,
+    });
   },
 
   toggleMahjongMotion() {
     const reducedMotion = !this.data.reducedMotion;
     setReduceMotionEnabled(reducedMotion);
     this.clearMahjongMotion();
-    this.setData({ reducedMotion });
+    this.initMahjongMotion();
+    this.setData({overtakeBanner: null, giveTotalBumping: false});
+  },
+
+  playSettlementMotion() {
+    if (this.motionEndTimer) clearTimeout(this.motionEndTimer);
+    this.setData({motionScene: 'settle'});
+    this.motionEndTimer = setTimeout(() => {
+      this.motionEndTimer = null;
+      this.setData({motionScene: ''});
+    }, 950);
   },
 
   clearMahjongMotion() {
@@ -54,7 +73,7 @@ const motionPage = {
     this.motionScoreTimer = null;
     this.motionEndTimer = null;
     this.setData({
-      motionScene: '', motionNotice: '', motionTransfers: [], motionTransferSummary: '', motionJoinedIds: [], motionJoined: {}, roomCodeCopied: false,
+      motionScene: '', motionNotice: '', motionTransfers: [], motionTransferSummary: '', motionJoinedIds: [], motionJoined: {}, roomCodeCopied: false, motionSeatDeltas: {},
       motionScoreRows: this.data.motionScoreRows.map(p => ({ ...p, displayScoreText: formatScore(p.totalPoints), deltaText: '' })),
     });
   },
@@ -66,7 +85,7 @@ const motionPage = {
     this.motionEndTimer = setTimeout(() => {
       this.motionEndTimer = null;
       if (this.pageVisible === false || this.pageActive === false) return;
-      this.setData({ motionScene: '', motionNotice: '', motionJoinedIds: [], motionJoined: {}, motionTransfers: [], motionTransferSummary: '', roomCodeCopied: false,
+      this.setData({ motionScene: '', motionNotice: '', motionJoinedIds: [], motionJoined: {}, motionTransfers: [], motionTransferSummary: '', roomCodeCopied: false, motionSeatDeltas: {},
         motionScoreRows: this.data.motionScoreRows.map(p => ({ ...p, deltaText: '' })) });
     }, duration);
   },
@@ -76,7 +95,7 @@ const motionPage = {
     // Repeated polls must not interrupt an in-flight tween either.
     if (previous && previous.id === room.id && previous.version === room.version && !this.motionResuming) return;
     this.clearMahjongMotion();
-    const play = !this.data.reducedMotion && !this.motionResuming && this.pageVisible !== false && this.pageActive !== false;
+    const play = !this.data.reducedMotion && !this.motionResuming && !this.data.offline && !this.data.networkSyncing && !this.realtimeMotionBaseline && this.pageVisible !== false && this.pageActive !== false;
     if (this.pageVisible !== false && this.pageActive !== false) this.motionResuming = false;
     const event = play ? deriveMahjongMotion(previous, room) : null;
     const changes = new Map((event?.changes || []).map(p => [p.id, p]));
@@ -91,8 +110,10 @@ const motionPage = {
     }));
     this.setData({ motionScoreRows: scoreRows, motionBoardHeight: scoreRows.length * ROW_HEIGHT + 24, motionEpoch: epoch });
     if (!event) return;
-    if (event.started || event.settled) {
-      this.showMahjongNotice(event.started ? '牌局已开始' : '账目已理清', { motionScene: event.started ? 'start' : 'settle' }, event.started ? 740 : 950);
+    if (event.settled) {
+      this.playSettlementMotion();
+    } else if (event.started) {
+      this.showMahjongNotice('牌局已开始', { motionScene: 'start' }, 740);
     } else if (event.joined.length) {
       this.showMahjongNotice(`${event.joined.map(p => p.displayName).join('、')}已入座`, { motionJoinedIds: event.joined.map(p => p.id), motionJoined: Object.fromEntries(event.joined.map(p => [p.id, true])) });
     } else if (event.changes.length) {
@@ -102,11 +123,12 @@ const motionPage = {
         points: g.points, fromY: (byId.get(g.fromParticipantId).rank - 1) * ROW_HEIGHT + 56,
         travelY: (byId.get(g.toParticipantId).rank - byId.get(g.fromParticipantId).rank) * ROW_HEIGHT,
       }));
-      this.showMahjongNotice('分数已更新', { motionTransfers: transfers, motionTransferSummary: transfers.map(g => `${g.from} → ${g.to} ${g.points}分`).join(' · ') }, 1100);
+      const motionSeatDeltas = Object.fromEntries(event.changes.map(change => [change.id, formatScore(change.delta)]));
+      this.showMahjongNotice('分数已更新', { motionSeatDeltas, motionTransfers: transfers, motionTransferSummary: transfers.map(g => `${g.from} → ${g.to} ${g.points}分`).join(' · ') }, 1100);
       const began = Date.now();
       const tick = () => {
         if (this.pageVisible === false || this.pageActive === false || this.data.reducedMotion) return;
-        const progress = Math.min(1, (Date.now() - began) / 460);
+        const progress = Math.min(1, (Date.now() - began) / 420);
         const eased = 1 - Math.pow(1 - progress, 3);
         this.setData({ motionScoreRows: scoreRows.map(p => {
           const change = changes.get(p.id);

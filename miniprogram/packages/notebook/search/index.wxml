@@ -1,4 +1,4 @@
-<view class="search-page">
+<view class="search-page {{motionClass}}">
   <block wx:if="{{isLoggedIn}}">
     <view class="search-row">
       <view class="search-field">
@@ -155,7 +155,7 @@
     <button class="primary" hover-class="nb-tap-btn" bindtap="openLogin">微信快捷登录</button>
   </view>
 
-  <view wx:if="{{filterOpen}}" class="overlay" bindtap="closeFilters" catchtouchmove="stopPropagation">
+  <view wx:if="{{filterOpen}}" class="overlay {{closingSheet === 'filterOpen' ? 'fb-sheet-leaving' : ''}}" bindtap="closeFilters" catchtouchmove="stopPropagation">
     <view class="bottom-sheet" catchtap="stopPropagation">
       <view class="sheet-handle"></view>
       <view class="sheet-heading">

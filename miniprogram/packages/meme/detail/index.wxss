@@ -81,7 +81,127 @@ button {
   min-height: 630rpx;
   display: flex;
   align-items: center;
-  justify-content: center
+  justify-content: center;
+  transition: background-color 0.28s ease;
+}
+
+.hero-stage-check {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #eef2f8 25%, transparent 25%),
+    linear-gradient(-45deg, #eef2f8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eef2f8 75%),
+    linear-gradient(-45deg, transparent 75%, #eef2f8 75%);
+  background-size: 32rpx 32rpx;
+  background-position: 0 0, 0 16rpx, 16rpx -16rpx, -16rpx 0;
+}
+
+.hero-stage-light {
+  background: #ededed;
+}
+
+.hero-stage-dark {
+  background: #191919;
+}
+
+.dbltap-hint {
+  position: absolute;
+  left: 18rpx;
+  bottom: 16rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(15, 23, 42, 0.56);
+  color: #ffffff;
+  font-size: 20rpx;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.hero-heart-burst {
+  position: fixed;
+  z-index: 50;
+  color: #f43f5e;
+  font-size: 92rpx;
+  line-height: 1;
+  text-shadow: 0 10rpx 24rpx rgba(244, 63, 94, 0.45);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: meme-heart-pop 500ms cubic-bezier(.22, .8, .35, 1) forwards;
+}
+
+@keyframes meme-heart-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35) rotate(-14deg); }
+  35% { opacity: 1; transform: translate(-50%, -68%) scale(1.22) rotate(8deg); }
+  100% { opacity: 0; transform: translate(-50%, -120%) scale(0.92) rotate(0deg); }
+}
+
+.stage-bg-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 16rpx;
+  padding: 6rpx;
+  border-radius: 18rpx;
+  background: #e9eef7;
+}
+
+.stage-bg-thumb {
+  top: 6rpx;
+  bottom: 6rpx;
+  left: 6rpx;
+  width: calc(33.333% - 4rpx);
+  border-radius: 13rpx;
+  background: #ffffff;
+  box-shadow: 0 4rpx 10rpx rgba(23, 33, 57, 0.1);
+}
+
+.stage-bg-tab {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54rpx;
+  color: #64748b;
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stage-bg-active {
+  color: #2d5bff;
+  font-weight: 800;
+}
+
+.motion-reduced .hero-heart-burst,
+.motion-reduced .detail-skeleton-media,
+.motion-reduced .detail-skeleton-title,
+.motion-reduced .detail-skeleton-meta,
+.motion-reduced .detail-skeleton-actions view {
+  animation: none;
+}
+.motion-reduced .hero-image { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-heart-burst { animation: none; }
+}
+
+.favorite-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 14rpx;
+  padding-left: 16rpx;
+  border-radius: 16rpx;
+  color: var(--fb-ink-secondary);
+  background: var(--fb-primary-soft);
+  font-size: 23rpx;
+}
+.favorite-pending button {
+  margin: 0;
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--fb-primary);
+  font-size: 24rpx;
 }
 
 .hero-image>image {

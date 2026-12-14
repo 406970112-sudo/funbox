@@ -277,6 +277,28 @@ test("host settlement defaults to one yuan and submits the edited rate", async (
   assert.equal(settleCalls[0][2], 250);
 });
 
+test("settlement warns about an unsent draft without changing the balance or sending the draft", async t => {
+  const page = createPage({
+    isHost: true, room: { id: "room-1", version: 8, status: "active" },
+    recipients: [{ id: "b", displayName: "小陈", pointsInput: "15" }],
+    giftTotal: 15, giftPreview: "你扣除 15 分，小陈增加 15 分",
+    settlementRows: [{ participantId: "a", totalPoints: -8 }],
+  });
+  const callsBefore = settleCalls.length;
+  let content;
+  t.mock.method(wx, "showModal", options => {
+    content = options.content;
+    options.success({ confirm: false });
+  });
+  page.openSettlement();
+  assert.match(page.data.settlementDraftNotice, /15 分.*不计入结算/);
+  assert.equal(page.data.settlementRows[0].amountText, "-¥8.00");
+  await page.confirmSettlement();
+  assert.match(content, /15 分.*不计入结算/);
+  assert.equal(settleCalls.length, callsBefore);
+  assert.equal(page.data.recipients[0].pointsInput, "15");
+});
+
 test("invalid settlement rates stay blocked", () => {
   const page = createPage({
     isHost: true,

@@ -254,3 +254,13 @@ test("profile entry cards are compact white surfaces below the identity card", (
   assert.doesNotMatch(styles, /\.history-entry-card\s*\{[^}]*background:\s*#2d5bff;/s);
   assert.doesNotMatch(styles, /\.history-entry-card\s+\.fb-arrow\s*\{/);
 });
+
+test("guests can open device-wide interaction settings without signing in", () => {
+  accessToken = "";
+  navigations.length = 0;
+  const page = createPage();
+  page.openInteractions();
+  const path = "pages/interaction-settings/index";
+  assert.equal(navigations[0].url, "/" + path);
+  assert.ok(require("../app.json").pages.includes(path));
+});

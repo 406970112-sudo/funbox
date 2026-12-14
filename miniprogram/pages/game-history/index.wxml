@@ -1,4 +1,4 @@
-<view class="history-page">
+<view class="history-page {{motionClass}}">
   <view class="history-hero">
     <view class="hero-copy-wrap">
       <text class="hero-kicker">FunBox / 牌局记录</text>
@@ -21,9 +21,12 @@
     </view>
   </scroll-view>
 
-  <view wx:if="{{loading}}" class="state-card fb-card">
-    <view class="state-pulse"></view>
-    <text>正在加载牌局记录…</text>
+  <view wx:if="{{loading}}" class="record-list">
+    <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="record-card fb-card history-skel-card" aria-hidden="true">
+      <view class="skel-bar skel-short"></view>
+      <view class="skel-bar skel-long"></view>
+      <view class="skel-bar skel-mid"></view>
+    </view>
   </view>
 
   <view wx:elif="{{errorMessage}}" class="state-card fb-card state-error" bindtap="retryLoad">
@@ -36,8 +39,39 @@
     <text class="empty-desc">可以切换时间范围，或完成一场牌局后再来看看。</text>
   </view>
 
-  <view wx:else class="record-list">
-    <view class="record-card fb-card" wx:for="{{rooms}}" wx:key="id">
+  <block wx:else>
+    <view wx:if="{{summary}}" class="spark-card fb-card">
+      <view class="spark-kpi-row">
+        <view class="spark-kpi">
+          <text class="spark-kpi-val">{{summary.count}} 场</text>
+          <text class="spark-kpi-label">本页参与结算</text>
+        </view>
+        <view class="spark-kpi">
+          <text class="spark-kpi-val spark-kpi-blue">{{summary.winRateText}}</text>
+          <text class="spark-kpi-label">本页胜率</text>
+        </view>
+        <view class="spark-kpi">
+          <text class="spark-kpi-val {{summary.netPositive ? 'spark-kpi-win' : (summary.netNegative ? 'spark-kpi-loss' : '')}}">{{summary.netText}}</text>
+          <text class="spark-kpi-label">本页净盈亏</text>
+        </view>
+      </view>
+      <text wx:if="{{summary.excluded}}" class="chart-caption">{{summary.excluded}} 场未参与结算，未计入统计</text>
+      <block wx:if="{{summary.hasChart}}">
+        <view class="chart-head"><text>单场盈亏 · 从早到晚</text><text>左右滑动选场次</text></view>
+        <canvas type="2d" id="historySparkline" class="spark-canvas" bindtouchstart="selectChartPoint" catchtouchmove="selectChartPoint" bindtouchend="selectChartPoint" aria-label="单场盈亏趋势，可在下方列表查看各场详情"></canvas>
+        <view wx:if="{{selectedRoom}}" class="chart-detail" role="button" data-id="{{selectedRoom.id}}" bindtap="openRoom" hover-class="fb-tap-row">
+          <view class="chart-copy">
+            <text class="chart-name">{{selectedRoom.name}}</text>
+            <text class="chart-time">{{selectedRoom.timeText}}</text>
+          </view>
+          <text class="chart-money {{selectedRoom.resultClass}}">{{selectedRoom.amountText}}</text>
+          <text class="chart-link">详情 ›</text>
+        </view>
+      </block>
+    </view>
+
+    <view class="record-list">
+      <view class="record-card record-stripe-{{item.resultClass}} fb-card fb-stagger" style="animation-delay: {{index * 45}}ms;" wx:for="{{rooms}}" wx:key="id" data-id="{{item.id}}" bindtap="openRoom" role="button" hover-class="fb-tap-row">
       <view class="record-top">
         <view class="record-title-wrap">
           <text class="record-type">{{item.gameTypeText}}</text>
@@ -56,9 +90,11 @@
       <view class="record-line">
         <text class="record-label">结算时间</text>
         <text class="record-value">{{item.timeText}}</text>
+        <text class="chart-link">详情 ›</text>
       </view>
     </view>
-  </view>
+    </view>
+  </block>
 
   <view class="pagination fb-card">
     <view class="page-summary">第 {{page}} / {{totalPages}} 页 · 共 {{total}} 场</view>

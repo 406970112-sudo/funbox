@@ -87,6 +87,25 @@ test("a timed-out join is never automatically submitted a second time", async ()
   assert.equal(calls, 1);
 });
 
+test("a late 401 on join or preview preserves a new login and does not retry as a guest", async () => {
+  for (const load of [
+    () => joinScoreRoom({ inviteToken: "invite-token", displayName: "Guest" }),
+    () => previewScoreInvite("invite-token"),
+  ]) {
+    storage.accessToken = "old-token";
+    let calls = 0;
+    global.wx.request = (options) => {
+      calls += 1;
+      storage.accessToken = "new-token";
+      options.success({ statusCode: 401, data: { error: "unauthorized" } });
+    };
+    await assert.rejects(load(), (error) => error.statusCode === 401);
+    assert.equal(calls, 1);
+    assert.equal(storage.accessToken, "new-token");
+    delete storage.accessToken;
+  }
+});
+
 test("an expired account still falls back to guest after preview timeout recovery", async () => {
   storage.accessToken = "expired-token";
   const calls = [];

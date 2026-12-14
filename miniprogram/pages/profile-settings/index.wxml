@@ -1,4 +1,4 @@
-<view class="settings-page">
+<view class="settings-page {{motionClass}}">
   <view class="settings-header">
     <text class="fb-brand">FunBox</text>
     <text class="settings-title">让牌友<text class="title-accent">认出你。</text></text>

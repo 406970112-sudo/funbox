@@ -1,37 +1,25 @@
-const { reduceMotionEnabled } = require("./ui-motion");
+const { getInteractionPreferences } = require("./ui-motion");
 
-function vibrate(type = "light") {
-  if (reduceMotionEnabled()) return;
+function vibrate(type, preference = "haptics") {
+  if (!getInteractionPreferences()[preference]) return false;
   try {
     if (typeof wx !== "undefined" && typeof wx.vibrateShort === "function") {
       wx.vibrateShort({ type });
+      return true;
     }
   } catch (error) {
-    // Ignore unsupported devices or test environments.
+    // Some devices do not support short vibrations.
   }
+  return false;
 }
 
-function tapLight() {
-  vibrate("light");
-}
-
-function tapMedium() {
-  vibrate("medium");
-}
+function tapLight() { vibrate("light"); }
+function tapMedium() { vibrate("medium"); }
+function notifyWarn() { vibrate("heavy"); }
+function remindTurn() { vibrate("light", "turnReminder"); }
 
 function notifySuccess() {
-  if (reduceMotionEnabled()) return;
-  vibrate("light");
-  setTimeout(() => vibrate("medium"), 70);
+  if (vibrate("light")) setTimeout(tapMedium, 70);
 }
 
-function notifyWarn() {
-  vibrate("heavy");
-}
-
-module.exports = {
-  tapLight,
-  tapMedium,
-  notifySuccess,
-  notifyWarn,
-};
+module.exports = { tapLight, tapMedium, notifySuccess, notifyWarn, remindTurn };

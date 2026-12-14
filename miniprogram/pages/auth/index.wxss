@@ -220,7 +220,26 @@
 .welcome-title, .welcome-subtitle, .auth-footer { display: block; text-align: center; }
 .welcome-title { margin-top: 10rpx; color: var(--fb-ink); font-size: 42rpx; font-weight: 900; }
 .welcome-subtitle { margin-top: 10rpx; color: var(--fb-muted); font-size: 25rpx; }
-.wechat-button { display: flex; align-items: center; justify-content: center; gap: 20rpx; box-sizing: border-box; width: 100%; min-height: 120rpx; margin-top: 36rpx; padding: 24rpx 16rpx; border-radius: 36rpx; background: linear-gradient(135deg, #27cf79 0%, #14b85c 100%); box-shadow: 0 18rpx 34rpx rgba(7, 193, 96, .22); color: #fff; font-size: 34rpx; font-weight: 800; line-height: 1.5; letter-spacing: 1rpx; }
+.wechat-button { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 20rpx; box-sizing: border-box; width: 100%; min-height: 120rpx; margin-top: 36rpx; padding: 24rpx 16rpx; border-radius: 36rpx; background: linear-gradient(135deg, #27cf79 0%, #14b85c 100%); box-shadow: 0 18rpx 34rpx rgba(7, 193, 96, .22); color: #fff; font-size: 34rpx; font-weight: 800; line-height: 1.5; letter-spacing: 1rpx; }
+.wechat-button::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 28%, rgba(255, 255, 255, 0.34) 50%, transparent 72%); transform: translateX(-110%); animation: auth-wx-sheen 1.6s ease-in-out 1; pointer-events: none; }
+@keyframes auth-wx-sheen { 0%, 60% { transform: translateX(-110%); } 100% { transform: translateX(130%); } }
+.agreement-error {
+  display: block;
+  margin: 8rpx 0 0 52rpx;
+  color: var(--fb-danger);
+  font-size: 23rpx;
+}
+.agreement-shake { animation: auth-agree-shake .26s ease; }
+@keyframes auth-agree-shake {
+  0%, 100% { transform: translateX(0); }
+  28% { transform: translateX(-6rpx); }
+  60% { transform: translateX(5rpx); }
+}
+.motion-reduced .wechat-button::before, .motion-reduced .agreement-shake,
+.motion-reduced .auth-hero, .motion-reduced .auth-card { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wechat-button::before, .agreement-shake, .auth-hero, .auth-card { animation: none; }
+}
 .wechat-button[disabled] { background: #8bdab0; box-shadow: none; color: #fff; }
 .wechat-icon { display: block; width: 58rpx; height: 58rpx; flex-shrink: 0; }
 .phone-fallback { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: auto; min-height: 44px; margin: 8rpx auto 0; padding: 0 12rpx; border: 0; background: transparent; box-shadow: none; color: #66758d; font-size: 24rpx; font-weight: 500; line-height: 1.5; text-align: center; }

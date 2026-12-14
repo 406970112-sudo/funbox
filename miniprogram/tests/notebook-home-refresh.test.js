@@ -16,7 +16,12 @@ function setup() {
     isNotebookUnauthorized: e => e.statusCode === 401,
   };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../packages/notebook/index/index.js'), 'utf8'), {
-    require: id => id === '../utils/notebook-api' ? api : id === '../utils/notebook-format' ? format : { getAccessToken: () => token, getStoredUser: () => null, clearSession() {} },
+    require(id) {
+      if (id === '../utils/notebook-api') return api;
+      if (id === '../utils/notebook-format') return format;
+      if (id.endsWith('/sheet-motion')) return require('../utils/sheet-motion');
+      return { getAccessToken: () => token, getStoredUser: () => null, clearSession() {} };
+    },
     Page: value => { definition = value; }, wx: { showShareMenu() {}, stopPullDownRefresh() {} },
   });
   const patches = [];

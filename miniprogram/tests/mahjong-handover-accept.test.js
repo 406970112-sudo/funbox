@@ -68,6 +68,7 @@ function harness({ preview, accept, session, storage = new Map(), now = Date.now
       saveScoreSession: (value) => withWx(() => scoreSession.saveScoreSession(value)),
     },
     auth: { getStoredUser: () => null },
+    "ui-motion": { motionClass: () => withWx(require("../utils/ui-motion").motionClass) },
     invite: require("../utils/invite"),
     "score-format": require("../utils/score-format"),
   };
@@ -315,4 +316,16 @@ test("waiting honors server retry-after without re-submitting the confirmation",
   await ui.poll();
   assert.equal(ui.page.data.status, "accepted");
   assert.equal(ui.timers.values().next().value.delay, 12000);
+});
+
+test("handover reapplies the current device motion preference on return", async () => {
+  const { page, storage } = harness({ preview: async () => projection() });
+  storage.set("funboxInteractionPreferencesV1", { motion: "off" });
+  await open(page);
+  assert.equal(page.data.motionClass, "motion-reduced motion-off");
+  page.onHide();
+  storage.set("funboxInteractionPreferencesV1", { motion: "full" });
+  await page.onShow();
+  assert.equal(page.data.motionClass, "");
+  page.onUnload();
 });

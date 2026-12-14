@@ -183,3 +183,29 @@ test("an old account response cannot overwrite a new account audience", async t 
   await nextTick();
   assert.equal(second.at(-1).notebook, "visible");
 });
+
+test("loading, failure and a successfully hidden entry report distinct states across retries", async t => {
+  const { watchFeatureEntries, requests, storage } = setup(t);
+  const states = [];
+  const watch = () => watchFeatureEntries("home", ({ notebook }, source, state) => states.push([notebook, source, state]));
+  watch();
+  requests.at(-1).fail({ errMsg: "network down" });
+  await nextTick();
+  watch();
+  respond(requests.at(-1), [notebook({ enabled: false })]);
+  await nextTick();
+  assert.deepEqual(states, [
+    ["hidden", "defaults", "loading"], ["hidden", "failed", "failed"],
+    ["hidden", "defaults", "loading"], ["hidden", "live", "ready"],
+  ]);
+  watch();
+  respond(requests.at(-1), [notebook({ maintenance: true })]);
+  await nextTick();
+  assert.deepEqual(states.at(-1), ["maintenance", "live", "ready"]);
+  storage[ACCESS_TOKEN_STORAGE_KEY] = "another-user";
+  watch();
+  assert.deepEqual(states.at(-1), ["hidden", "cached", "loading"]);
+  respond(requests.at(-1), [notebook()]);
+  await nextTick();
+  assert.deepEqual(states.at(-1), ["visible", "live", "ready"]);
+});

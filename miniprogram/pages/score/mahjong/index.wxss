@@ -1,9 +1,22 @@
+@import "../../../templates/manual-join.wxss";
+@import "../../../templates/entry-state.wxss";
+
 .mahjong-page {
   min-height: 100vh;
   box-sizing: border-box;
   padding: 28rpx 30rpx calc(52rpx + env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 100% 0%,#eaf3ff,transparent 36%), var(--fb-canvas);
+  background: radial-gradient(ellipse at 100% 0%,#e2f8ee,transparent 40%), var(--fb-canvas);
 }
+
+.entry-theme-poker {
+  background: radial-gradient(ellipse at 100% 0%,#fef1d6,transparent 42%), var(--fb-canvas);
+}
+
+.entry-theme-general {
+  background: radial-gradient(ellipse at 100% 0%,#e5efff,transparent 42%), var(--fb-canvas);
+}
+
+.mahjong-page .join-return { margin-bottom: 18rpx; }
 
 .mahjong-join-page {
   display: flex;
@@ -101,15 +114,30 @@
 }
 
 .mode-tabs {
+  position: relative;
   display: flex;
-  gap: 8rpx;
   margin: 8rpx 0 28rpx;
   padding: 7rpx;
   border-radius: 25rpx;
   background: #e9eef6;
 }
 
+.mode-tabs-thumb {
+  position: absolute;
+  top: 7rpx;
+  bottom: 7rpx;
+  left: 7rpx;
+  width: calc(50% - 7rpx);
+  border-radius: 20rpx;
+  background: #2d5bff;
+  box-shadow: 0 6rpx 18rpx rgba(45, 91, 255, .22);
+  transition: transform 0.23s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 1;
+}
+
 .mode-tab {
+  position: relative;
+  z-index: 2;
   flex: 1;
   padding: 18rpx 8rpx;
   border-radius: 20rpx;
@@ -117,12 +145,16 @@
   font-size: 27rpx;
   font-weight: 700;
   text-align: center;
+  transition: color 0.2s ease;
 }
 
 .mode-tab.active {
+  color: #fff;
+}
+
+.mode-tab.active-solo {
   background: #2d5bff;
   color: #fff;
-  box-shadow: 0 6rpx 18rpx rgba(45,91,255,.15);
 }
 
 .form-card {
@@ -663,20 +695,15 @@
 .scan-beam { position: absolute; top: 66rpx; left: 18rpx; width: 90rpx; height: 4rpx; background: #638aff; border-radius: 4rpx; box-shadow: 0 -12rpx 18rpx 8rpx rgba(99,138,255,.16); animation: scan-sweep .9s .2s ease-in-out both; }
 .primary-button,.manual-entry { transition: transform .12s ease-out, opacity .12s ease-out; }
 .motion-pressed { transform: scale(.975); opacity: .88; }
-.manual-mask { animation: join-mask-in .2s ease-out both; }
-.manual-sheet { animation: join-sheet-rise .28s cubic-bezier(.2,.7,.25,1) both; transition: bottom .2s ease-out; }
 .field-input { transition: border-color .16s, box-shadow .16s, background .16s; }
 .join-field-focused { border-color: #2d5bff; box-shadow: 0 0 0 5rpx #edf3ff; background: #fcfdff; }
 .join-field-error { border-color: #df826e; background: #fffaf8; }
 .join-field-error-text { display: block; margin-top: 10rpx; font-size: 22rpx; color: #c95744; }
-.join-success-check { display: inline-flex; align-items: center; justify-content: center; width: 36rpx; height: 36rpx; margin-right: 14rpx; border: 2rpx solid #fff; border-radius: 50%; animation: join-reveal .18s ease-out both; }
 @keyframes join-reveal { from { opacity: 0; transform: translateY(16rpx); } to { opacity: 1; transform: none; } }
 @keyframes scan-phone-arrive { from { opacity: 0; transform: translateY(12rpx) rotate(-10deg); } to { opacity: 1; transform: rotate(-5deg); } }
 @keyframes scan-sweep { 0% { opacity: 0; transform: translateY(-10rpx); } 25%,70% { opacity: 1; } 100% { opacity: 0; transform: translateY(78rpx); } }
 @keyframes join-tile-arrive { from { opacity: 0; margin-top: 18rpx; } to { opacity: 1; margin-top: 0; } }
-@keyframes join-mask-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes join-sheet-rise { from { transform: translateY(100%); } to { transform: none; } }
-.motion-reduced .hero,.motion-reduced .join-stack,.motion-reduced .scan-phone,.motion-reduced .scan-mahjong-art,.motion-reduced.manual-mask,.motion-reduced .manual-sheet,.motion-reduced .join-success-check { animation: none; }
+.motion-reduced .hero,.motion-reduced .join-stack,.motion-reduced .scan-phone,.motion-reduced .scan-mahjong-art { animation: none; }
 .motion-reduced .scan-beam { display: none; }
 .motion-reduced .manual-sheet,.motion-reduced .primary-button,.motion-reduced .manual-entry { transition: none; }
 .motion-reduced .motion-pressed { transform: none; }

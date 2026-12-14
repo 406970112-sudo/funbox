@@ -1,15 +1,7 @@
 const { getHolidayView, watchHolidayCalendar } = require("../../../utils/holiday-calendar");
 const haptics = require("../../../utils/haptics");
 
-function isReducedMotion() {
-  try {
-    return typeof wx !== "undefined" && typeof wx.getStorageSync === "function"
-      ? Boolean(wx.getStorageSync("funboxMahjongReducedMotionV1"))
-      : false;
-  } catch (error) {
-    return false;
-  }
-}
+const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 
 function applyHolidayFilter(holidays, filter) {
   if (filter === "upcoming") return holidays.filter(item => !item.past);
@@ -77,7 +69,7 @@ Page({
   },
 
   onShow() {
-    this.setData({ reduceMotion: isReducedMotion(), copiedSource: false, copiedHighlight: false, copiedHolidayId: "" });
+    this.setData({ motionClass: motionClass(), reduceMotion: reduceMotionEnabled(), copiedSource: false, copiedHighlight: false, copiedHolidayId: "" });
     this.refreshCalendar();
   },
 

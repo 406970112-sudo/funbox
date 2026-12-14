@@ -13,6 +13,13 @@ page {
   --fb-success: #227d5b;
   --fb-success-soft: #e4f7ef;
   --fb-line: #eaf0f7;
+  --fb-press: 100ms;
+  --fb-select: 180ms;
+  --fb-switch: 230ms;
+  --fb-sheet: 280ms;
+  --fb-value: 400ms;
+  --fb-confirm: 460ms;
+  --fb-settle: 900ms;
   min-height: 100%;
   background: var(--fb-canvas);
   color: var(--fb-ink);
@@ -20,6 +27,8 @@ page {
   font-size: 28rpx;
   line-height: 1.5;
 }
+
+button { transition: transform var(--fb-press) ease-out, opacity var(--fb-press) ease-out; }
 
 .fb-tap-card {
   transform: scale(0.985);
@@ -155,7 +164,7 @@ button {
 .fb-stagger {
   opacity: 0;
   transform: translateY(18rpx) scale(0.988);
-  animation: fb-stagger-in 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fb-stagger-in 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .fb-stagger-1 { animation-delay: 0ms; }
@@ -235,7 +244,7 @@ button {
   border-radius: 16rpx;
   background: #ffffff;
   box-shadow: 0 4rpx 14rpx rgba(23, 33, 57, 0.08);
-  transition: transform 320ms cubic-bezier(0.34, 1.38, 0.64, 1);
+  transition: transform var(--fb-switch) cubic-bezier(0.25, 0.9, 0.3, 1.12);
   pointer-events: none;
 }
 
@@ -426,4 +435,39 @@ button {
   border-radius: 2rpx;
   content: "";
   transform: rotate(-45deg) translate(2rpx, -2rpx);
+}
+
+/* Keep the final UI and focus indicators intact in every mode. */
+.motion-light {
+  --fb-select: 120ms;
+  --fb-switch: 120ms;
+  --fb-sheet: 120ms;
+}
+.motion-light view, .motion-light button, .motion-light text, .motion-light image {
+  animation-duration: 120ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+}
+.motion-off, .motion-off view, .motion-off button, .motion-off text, .motion-off image,
+.motion-off scroll-view, .motion-off input, .motion-off textarea,
+.motion-off view::after, .motion-off button::after, .motion-off view::before, .motion-off text::after {
+  animation: none !important;
+  transition: none !important;
+}
+.motion-off .fb-tap-card, .motion-off .fb-tap-btn { transform: none !important; }
+.motion-reduced .fb-sheen::after { display: none; }
+
+/* The mask keeps intercepting taps until the exiting sheet is removed. */
+view.fb-sheet-leaving { animation: fb-mask-out 250ms ease-in both !important; }
+.fb-sheet-leaving > view, .fb-sheet-leaving > scroll-view {
+  pointer-events: none;
+  animation: fb-sheet-out 250ms cubic-bezier(.45,0,.85,.5) both !important;
+}
+@keyframes fb-mask-out { to { opacity: 0; } }
+@keyframes fb-sheet-out { to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  view.fb-sheet-leaving, .fb-sheet-leaving > view, .fb-sheet-leaving > scroll-view {
+    animation: none !important;
+    opacity: 0;
+  }
 }

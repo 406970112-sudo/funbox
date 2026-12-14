@@ -1,0 +1,4 @@
+<view wx:if="{{joinedRoomName}}" class="join-return" role="status">
+  <text>已加入「{{joinedRoomName}}」</text>
+  <button hover-class="fb-tap-btn" bindtap="returnToJoinedRoom">回到牌桌</button>
+</view>

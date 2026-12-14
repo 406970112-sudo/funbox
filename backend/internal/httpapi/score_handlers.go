@@ -285,12 +285,18 @@ func parseScoreHistoryOptions(r *http.Request) (score.HistoryOptions, error) {
 
 func (s *Server) handleGetScoreRoom(w http.ResponseWriter, r *http.Request) {
 	actor, _ := scoreActorFromContext(r.Context())
-	room, err := s.scoreService.GetRoom(r.Context(), actor)
+	giftActionID := strings.TrimSpace(r.URL.Query().Get("giftActionId"))
+	room, batchID, err := s.scoreService.GetRoomWithGiftReceipt(r.Context(), actor, giftActionID)
 	if err != nil {
 		s.writeScoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"room": room})
+	response := map[string]any{"room": room}
+	if giftActionID != "" {
+		w.Header().Set("Cache-Control", "no-store")
+		response["giftBatchId"] = batchID
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) handleStartScoreRoom(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,4 @@
-<view class="fb-toast-wrap {{visible ? 'fb-toast-show' : ''}} {{reduced ? 'fb-toast-reduced' : ''}}" aria-live="polite">
+<view class="fb-toast-wrap {{visible ? 'fb-toast-show' : ''}} {{reduced ? 'fb-toast-reduced' : ''}} {{silent ? 'fb-toast-static' : ''}}" aria-live="polite">
   <view class="fb-toast-pill">
     <view class="fb-toast-badge fb-toast-badge--{{displayTone}}">
       <view wx:if="{{displayTone === 'success'}}" class="fb-toast-tick"></view>

@@ -64,6 +64,7 @@
 }
 
 .poster-theme-seg {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 6rpx;
@@ -73,6 +74,9 @@
 }
 
 .poster-theme-thumb {
+  position: absolute;
+  pointer-events: none;
+  transition: transform 230ms ease-out;
   top: 6rpx;
   bottom: 6rpx;
   left: 6rpx;
@@ -523,4 +527,21 @@
   top: -9999px;
   opacity: 0;
   pointer-events: none;
+}
+
+.poster-sheet { animation: poster-rise 280ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes poster-rise {
+  from { transform: translateY(44rpx); opacity: .4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.poster-leaving { animation: poster-dim 250ms ease-in both; }
+.poster-leaving .poster-sheet { pointer-events: none; animation: poster-down 250ms ease-in both; }
+@keyframes poster-dim { to { opacity: 0; } }
+@keyframes poster-down { to { transform: translateY(100%); } }
+.motion-reduced .poster-sheet { animation: none; }
+.motion-reduced .poster-theme-thumb, .motion-off .poster-switch, .motion-off .poster-switch-knob { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .poster-sheet, .poster-leaving, .poster-leaving .poster-sheet { animation: none; }
+  .poster-leaving { opacity: 0; }
+  .poster-theme-thumb, .poster-switch, .poster-switch-knob { transition: none; }
 }

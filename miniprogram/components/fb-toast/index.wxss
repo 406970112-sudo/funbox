@@ -19,6 +19,8 @@
   transform: translate(-50%, 0) scale(1);
 }
 
+.fb-toast-wrap.fb-toast-static { transition: none; }
+
 .fb-toast-pill {
   display: inline-flex;
   align-items: center;

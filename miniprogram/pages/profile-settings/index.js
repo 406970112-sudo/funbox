@@ -9,6 +9,7 @@ const {
   uploadAvatar,
 } = require("../../utils/auth");
 const { API_BASE_URL } = require("../../config/index");
+const { motionClass } = require("../../utils/ui-motion");
 
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
@@ -40,6 +41,7 @@ Page({
   },
 
   onShow() {
+    this.setData({ motionClass: motionClass() });
     if (!getAccessToken()) this.redirectToAuth();
   },
 

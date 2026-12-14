@@ -1,3 +1,5 @@
+@import "../../templates/manual-join.wxss";
+
 @import "../../templates/discover-entry.wxss";
 
 .home-page {
@@ -78,6 +80,8 @@
   font-size: 30rpx;
   line-height: 1;
 }
+
+.home-page .join-return { margin-top: 22rpx; }
 
 /* Active Room Resume Card */
 .resume-card {
@@ -161,7 +165,6 @@
   grid-template-columns: 1.35fr 1fr;
   gap: 16rpx;
   margin-top: 22rpx;
-  animation: fb-reveal .3s ease-out .03s both;
 }
 
 .quick-scan-btn,
@@ -242,11 +245,13 @@
 
 .scene-entrance {
   min-width: 0;
-  animation: fb-reveal .34s ease-out .05s both;
 }
 
-.bento-pair .scene-entrance:first-child { animation-delay: .1s; }
-.bento-pair .scene-entrance:last-child { animation-delay: .15s; }
+.entry-skeleton .join-ghost { height: 94rpx; }
+.entry-skeleton .mahjong-ghost { height: 218rpx; }
+.entry-skeleton .score-ghost { margin-top: 18rpx; }
+.entry-skeleton .entry-tools-ghost .entry-ghost { height: 188rpx; }
+.entry-skeleton .score-ghost .entry-ghost { height: 226rpx; }
 
 .scene-card {
   position: relative;
@@ -278,7 +283,7 @@
   transform: skewX(-18deg);
   pointer-events: none;
   content: "";
-  animation: fb-sheen-sweep 5.4s cubic-bezier(.4, 0, .2, 1) infinite;
+  animation: fb-sheen-sweep 2.2s cubic-bezier(.4, 0, .2, 1) both;
 }
 
 .motion-reduced .mahjong-card::after {
@@ -828,6 +833,7 @@
 .motion-reduced .home-card-pressed .home-card-art { transform: translateY(var(--home-art-offset, 0%)); }
 
 @media (prefers-reduced-motion: reduce) {
+  .mahjong-card::after,
   .home-hero,
   .quick-join-bar,
   .scene-entrance { animation: none; }

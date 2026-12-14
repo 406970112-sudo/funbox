@@ -1,6 +1,7 @@
-<view class="meme-page">
+<view class="meme-page {{motionClass}}">
   <view class="sticky-head">
     <view class="mode-switch" role="tablist" aria-label="搜索模式">
+      <view class="mode-switch-thumb" style="transform: translateX({{mode === 'online' ? '100%' : '0%'}});" aria-hidden="true"></view>
       <button class="mode-button {{mode === 'library' ? 'active' : ''}}" data-mode="library" bindtap="changeMode" role="tab" aria-selected="{{mode === 'library'}}">图库</button>
       <button class="mode-button {{mode === 'online' ? 'active' : ''}}" data-mode="online" bindtap="changeMode" role="tab" aria-selected="{{mode === 'online'}}">联网搜图</button>
     </view>
@@ -14,7 +15,7 @@
         confirm-type="search"
         placeholder="{{mode === 'online' ? '输入关键词，点击搜索' : (tab === 'categories' ? '搜索分类名称' : '搜索表情包、分类')}}"
         aria-label="搜索表情包或分类"
-      /><button hover-class="fb-tap-btn" bindtap="search">搜索</button></view>
+      /><button hover-class="fb-tap-btn" bindtap="search">{{mode === 'library' && tab === 'ranking' ? '搜全库' : '搜索'}}</button></view>
     <view wx:if="{{mode === 'library'}}" class="tabs">
       <view
         wx:for="{{tabs}}"

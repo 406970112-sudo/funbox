@@ -1,4 +1,5 @@
-<view class="detail-page">
+<view class="detail-page {{motionClass}}">
+  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <view wx:if="{{loading}}" class="detail-skeleton" aria-label="正在加载图片">
     <view class="detail-skeleton-media"></view>
     <view class="detail-skeleton-title"></view>
@@ -11,12 +12,11 @@
     class="status"
   ><text>{{error}}</text><button bindtap="load">重新加载</button></view>
   <block wx:if="{{image}}">
-    <view class="hero-image">
+    <view class="hero-image hero-stage-{{stageBg}}" bindtap="onHeroTap">
       <image
         wx:if="{{!imageFailed}}"
         src="{{image.url}}"
         mode="aspectFit"
-        bindtap="preview"
         binderror="imageError"
       />
       <view
@@ -26,9 +26,17 @@
         <image
           src="{{image.thumbnailUrl}}"
           mode="aspectFit"
-          bindtap="preview"
-        /><text>原图加载失败，已保留缩略图</text><button bindtap="retryImage">重试原图</button>
-      </view><text class="format-badge">{{image.animated ? '动图' : '静图'}}</text>
+        /><text>原图加载失败，已保留缩略图</text><button catchtap="retryImage">重试原图</button>
+      </view>
+      <text class="format-badge">{{image.animated ? '动图' : '静图'}}</text>
+      <text class="dbltap-hint">双击收藏 · 单击预览</text>
+      <view wx:if="{{heartBurst}}" class="hero-heart-burst" style="left: {{heartBurst.x}}px; top: {{heartBurst.y}}px;" aria-hidden="true">♥</view>
+    </view>
+    <view class="fb-spring-seg stage-bg-seg">
+      <view class="fb-spring-thumb stage-bg-thumb" style="transform: translateX({{stageBgIndex * 100}}%);" aria-hidden="true"></view>
+      <view class="stage-bg-tab {{stageBg === 'check' ? 'stage-bg-active' : ''}}" data-bg="check" bindtap="selectStageBg">透明棋盘格</view>
+      <view class="stage-bg-tab {{stageBg === 'light' ? 'stage-bg-active' : ''}}" data-bg="light" bindtap="selectStageBg">微信浅色底</view>
+      <view class="stage-bg-tab {{stageBg === 'dark' ? 'stage-bg-active' : ''}}" data-bg="dark" bindtap="selectStageBg">微信深色底</view>
     </view>
     <view class="image-title">{{image.title}}</view>
     <view class="metadata"><text
@@ -66,6 +74,10 @@
         </view>
         <text>{{favorite ? '已收藏' : '收藏'}}</text>
       </button><button hover-class="fb-tap-btn" open-type="share">↗ 分享页面</button></view>
+    <view wx:if="{{favoritePending}}" class="favorite-pending" role="status">
+      <text>{{favorite ? '收藏' : '取消收藏'}}已保留在本机，待同步</text>
+      <button bindtap="retryFavoriteSync" disabled="{{favoriteBusy}}">{{favoriteBusy ? '同步中' : '重试同步'}}</button>
+    </view>
     <button
       class="primary"
       hover-class="fb-tap-btn"

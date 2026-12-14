@@ -1,4 +1,4 @@
-<view class="holiday-page {{reduceMotion ? 'motion-reduced' : ''}}">
+<view class="holiday-page {{motionClass}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <!-- FunBox Editorial Hero -->
   <view class="holiday-hero">

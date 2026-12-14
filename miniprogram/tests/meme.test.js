@@ -273,7 +273,7 @@ test('home entry navigates to meme subpackage while score routes stay functional
   assert.deepEqual(routes, ['/packages/meme/library/index', '/pages/score/mahjong/index', '/pages/score/poker/index', '/pages/score/general/index']);
 });
 
-function loadPage(file, client, token = '', platformOverrides = {}) {
+function loadPage(file, client, token = '', platformOverrides = {}, clock = {}) {
   let definition;
   const platform = {
     showShareMenu() {},
@@ -293,6 +293,7 @@ function loadPage(file, client, token = '', platformOverrides = {}) {
       definition = p;
     },
     wx: platform,
+    setTimeout, clearTimeout, ...clock,
     console
   });
   return {
@@ -303,6 +304,87 @@ function loadPage(file, client, token = '', platformOverrides = {}) {
     }
   };
 }
+test('hero taps choose exactly one action and forget incomplete gestures when hidden', async () => {
+  const timers = new Map();
+  let id = 0, previews = 0, favorites = 0;
+  const page = loadPage('detail', {
+    detail: async () => ({image: image('a')}), pendingFavorite: () => null,
+    remember() {}, event: async () => {}, favorite: async () => { favorites++; return true; }
+  }, '', {previewImage: () => previews++}, {
+    setTimeout(fn, ms) {timers.set(++id, {fn,ms}); return id;},
+    clearTimeout(key) { timers.delete(key); }
+  });
+  const tap = {changedTouches:[{clientX:56, clientY:94}],detail:{x:56,y:194}};
+  await page.onLoad({id:'a'});
+  page.onHeroTap(tap);
+  const first = timers.get(id);
+  assert.equal(first.ms, 300);
+  timers.delete(id);
+  first.fn();
+  assert.equal(previews, 1);
+  page.onHeroTap(tap);
+  await page.onHeroTap(tap);
+  assert.equal(previews, 1);
+  assert.equal(favorites, 1);
+  assert.equal(page.data.heartBurst.y, 94);
+  assert.equal(Boolean(page.data.confettiTrigger), false);
+  assert.equal(page.data.favoriteEffect, false);
+  page.onHide();
+  assert.equal(timers.size, 0);
+  page.onShow();
+  page.onHeroTap(tap);
+  await page.onHeroTap(tap);
+  assert.equal(favorites, 1);
+  assert.equal(page.data.heartBurst, null);
+  assert.match(page.data.toastText, /已在/);
+  page.onHeroTap(tap);
+  page.onUnload();
+  assert.equal(timers.size, 0);
+});
+
+test('pending detail favorites can sync without toggling the chosen action again', async () => {
+  let pending = null, writes = 0;
+  const page = loadPage('detail', {
+    detail: async () => ({image:image('a')}), pendingFavorite: () => pending, remember(){}, event: async()=>{},
+    favorite: async () => {writes++; pending={desired:true};throw new Error('offline');},
+    mergeFavorites: async () => {pending=null;}
+  }, 'account');
+  await page.onLoad({id:'a'});
+  await page.favorite();
+  assert.ok(page.data.favoritePending);
+  assert.equal(page.data.favorite,true);
+  await page.retryFavoriteSync();
+  assert.equal(page.data.favoritePending,false);
+  assert.equal(writes,1);
+});
+
+test('ranking search opens the whole library and keeps the ranking, date and scroll on return', async () => {
+  const queries = [], routes = [], scroll = [];
+  let rankReads=0;
+  const client = {searches:()=>[], rememberSearch(){}, rankings: async () => {
+    rankReads++; return {items:[image('a')],mode:'ranking'};
+  }, list: async q=>{queries.push(q); return {items:[]};}};
+  const platform = {navigateTo: o=>{routes.push(o.url);o.success?.();o.complete?.();},pageScrollTo: o=>scroll.push(o.scrollTop)};
+  const page = loadPage('library',client,'',platform);
+  await page.onLoad({tab:'ranking'});
+  page.onPageScroll({scrollTop:612});
+  page.setData({date:'2026-10-18',q:'猫 & 狗'});
+  await page.search();
+  assert.equal(routes.length,1);
+  assert.match(routes[0],/meme\/library\/index/);
+  const results = loadPage('library',client,'',platform);
+  await results.onLoad(Object.fromEntries(new URLSearchParams(routes[0].split('?')[1])));
+  assert.equal(queries.at(-1).q,'猫 & 狗');
+  assert.equal(results.data.tab,'all');
+  results.setData({type:'true'});
+  await results.changeTab({currentTarget:{dataset:{tab:'all'}}});
+  assert.equal(results.data.q,'猫 & 狗');
+  assert.equal(results.data.type,'true');
+  page.onHide(); page.onShow();
+  assert.equal(rankReads,1);
+  assert.equal(page.data.date,'2026-10-18');
+  assert.equal(scroll.at(-1),612);
+});
 test('library routes category selection into combined query and hides rank numbers for curated responses', async () => {
   const p = path.resolve(__dirname, '../packages/meme/library/index.js');
   assert.equal(fs.existsSync(p), true);

@@ -1,4 +1,4 @@
-<view class="books-page">
+<view class="books-page {{motionClass}}">
   <block wx:if="{{isLoggedIn}}">
     <view class="books-header">
       <view class="header-copy">
@@ -60,7 +60,7 @@
     <button class="primary" hover-class="nb-tap-btn" bindtap="openLogin">微信快捷登录</button>
   </view>
 
-  <view wx:if="{{createOpen}}" class="overlay" style="bottom: {{keyboardHeight}}px;" bindtap="closeCreate" catchtouchmove="stopPropagation">
+  <view wx:if="{{createOpen}}" class="overlay {{closingSheet === 'createOpen' ? 'fb-sheet-leaving' : ''}}" style="bottom: {{keyboardHeight}}px;" bindtap="closeCreate" catchtouchmove="stopPropagation">
     <view class="bottom-sheet" catchtap="stopPropagation">
       <view class="sheet-handle"></view>
       <view class="sheet-heading">
@@ -117,7 +117,7 @@
     </view>
   </view>
 
-  <view wx:if="{{selectedBook}}" class="overlay" bindtap="closeBookMenu" catchtouchmove="stopPropagation">
+  <view wx:if="{{selectedBook}}" class="overlay {{closingSheet === 'selectedBook' ? 'fb-sheet-leaving' : ''}}" bindtap="closeBookMenu" catchtouchmove="stopPropagation">
     <view class="bottom-sheet menu-sheet" catchtap="stopPropagation">
       <view class="sheet-handle"></view>
       <text class="menu-title">{{selectedBook.name}}</text>

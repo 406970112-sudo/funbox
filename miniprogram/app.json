@@ -4,6 +4,7 @@
     "pages/discover/index",
     "pages/profile/index",
     "pages/profile-settings/index",
+    "pages/interaction-settings/index",
     "pages/game-history/index",
     "pages/auth/index",
     "pages/legal/index",

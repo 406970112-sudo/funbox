@@ -1,6 +1,6 @@
 const { clearSession, getAccessToken, getCurrentUser, getStoredUser } = require("../../utils/auth");
 const { API_BASE_URL } = require("../../config/index");
-const { reduceMotionEnabled } = require("../../utils/ui-motion");
+const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 
@@ -49,17 +49,23 @@ Page({
     registeredAt: "",
     reduceMotion: false,
     featureEntries: {},
+    entryState: "loading",
     showWorkbench: false,
   },
 
   onShow() {
-    this.setData({ reduceMotion: reduceMotionEnabled() });
-    this.loadFeatureEntries();
+    const prefs = getInteractionPreferences();
+    this.setData({
+      reduceMotion: prefs.motion !== "full",
+      motionClass: motionClass(prefs),
+      motionLabel: { full: "完整", light: "轻量", off: "已关闭" }[prefs.motion],
+    });
+    this.retryEntries();
     this.loadProfile();
   },
 
   onPullDownRefresh() {
-    this.loadFeatureEntries();
+    this.retryEntries();
     this.loadProfile().finally(() => wx.stopPullDownRefresh());
   },
 
@@ -70,9 +76,11 @@ Page({
     this.stopFeatureEntries();
   },
 
-  loadFeatureEntries() {
+  retryEntries() {
     this.stopFeatureEntries();
-    this._stopFeatureEntries = watchFeatureEntries("profile", featureEntries => this.setData({ featureEntries }));
+    this._stopFeatureEntries = watchFeatureEntries("profile", (featureEntries, source, entryState = "ready") => {
+      this.setData({ featureEntries, entryState });
+    });
   },
 
   stopFeatureEntries() {
@@ -134,7 +142,7 @@ Page({
       if (error && error.statusCode === 401) {
         clearSession();
         this.resetLoggedOut();
-        this.loadFeatureEntries();
+        this.retryEntries();
         syncAppAuthState();
         return;
       }
@@ -179,6 +187,10 @@ Page({
 
   openAuth() {
     wx.navigateTo({ url: "/pages/auth/index" });
+  },
+
+  openInteractions() {
+    wx.navigateTo({ url: "/pages/interaction-settings/index" });
   },
 
   openMemeFavorites() {

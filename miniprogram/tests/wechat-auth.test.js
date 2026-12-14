@@ -132,6 +132,26 @@ test('a WeChat login request timeout retries with a new credential', async () =>
  }
 });
 
+test('a persistent Cronet timeout retries once with a fresh code and shows the login timeout message', async () => {
+ const originalLogin = wx.login;
+ const originalRequest = wx.request;
+ wx.login = options => options.success({ code: 'fresh-' + ++loginCalls });
+ wx.request = options => {
+  requests.push(options);
+  options.fail({ errMsg: 'request:fail errcode:-7 cronet_error_code:-7 error_msg:net::ERR_TIMED_OUT' });
+ };
+ try {
+  const p = page({ agreed: true });
+  await p.handleWeChatLogin();
+  assert.deepEqual(requests.map(request => request.data.code), ['fresh-1', 'fresh-2']);
+  assert.equal(p.data.errorMessage, '登录请求超时，请检查网络后重试。');
+  assert.equal(p.data.loading, false);
+ } finally {
+  wx.login = originalLogin;
+  wx.request = originalRequest;
+ }
+});
+
 test('leaving the page during the first request cancels automatic login retry', async () => {
  const originalRequest = wx.request;
  let pending;
@@ -173,4 +193,25 @@ test('guest exit does not return into a protected-page login loop',()=>{
   global.getCurrentPages=()=>[{route:'pages/score/room/index'},{route:'pages/auth/index'}];
   page().continueAsGuest();assert.equal(navigations.pop()[0],'back');
  }finally{global.getCurrentPages=original;}
+});
+
+test('missing consent shows one inline reminder and respects reduced motion on both login forms', async () => {
+ for (const motion of ['full', 'light', 'off']) {
+  storage.funboxInteractionPreferencesV1 = { motion };
+  for (const mode of ['wechat', 'login', 'register']) {
+   const p = page({ mode });
+   p.onShow();
+   if (mode === 'wechat') await p.handleWeChatLogin();
+   else await p.handleSubmit();
+   assert.match(p.data.errorMessage, /协议/);
+   assert.equal(p.data.agreementShaking, motion === 'full');
+   assert.equal(toasts.length, 0);
+   assert.equal(loginCalls, 0);
+   assert.equal(requests.length, 0);
+   p.handleAgreementChange({ detail: { value: ['agree'] } });
+   assert.equal(p.data.errorMessage, '');
+   p.onHide();
+   assert.equal(p.data.agreementShaking, false);
+  }
+ }
 });

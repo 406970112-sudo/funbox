@@ -1,5 +1,6 @@
 const { buildPosterModel, drawPosterOnCanvas } = require("../../utils/score-poster");
 const haptics = require("../../utils/haptics");
+const { motionClass } = require("../../utils/ui-motion");
 
 const THEME_KEYS = ["blue", "gold", "dark"];
 
@@ -19,6 +20,7 @@ Component({
     showMoney: true,
     model: null,
     exporting: false,
+    closing: false,
     canvasWidth: 750,
     canvasHeight: 920,
     toastText: "",
@@ -27,8 +29,18 @@ Component({
   },
 
   observers: {
+    visible() {
+      clearTimeout(this._closeTimer);
+      if (this.data.closing) this.setData({ closing: false });
+    },
     "visible, room, settlementRows, settlementTransfers, settlementRateText": function (visible) {
       if (visible) this.rebuildModel();
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      clearTimeout(this._closeTimer);
     },
   },
 
@@ -54,6 +66,7 @@ Component({
       });
       this.setData({
         model,
+        motionClass: motionClass(),
         canvasWidth: model.width,
         canvasHeight: model.height,
       });
@@ -78,9 +91,11 @@ Component({
     },
 
     close() {
-      if (this.data.exporting) return;
-      if (haptics && haptics.tapLight) haptics.tapLight();
-      this.triggerEvent("close");
+      if (this.data.exporting || this.data.closing) return;
+      haptics.tapLight();
+      if (this.data.motionClass) return this.triggerEvent("close");
+      this.setData({ closing: true });
+      this._closeTimer = setTimeout(() => this.triggerEvent("close"), 250);
     },
 
     noop() {},

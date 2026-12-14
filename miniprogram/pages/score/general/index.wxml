@@ -1,4 +1,4 @@
-<view class="mahjong-page {{reducedMotion ? 'motion-reduced' : ''}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
+<view class="mahjong-page entry-theme-general {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
   <view class="hero">
     <view class="hero-top">
       <text class="entry-brand">FunBox / 棋牌记分</text>
@@ -16,10 +16,7 @@
     </view>
   </view>
 
-  <view class="mode-tabs">
-    <view class="mode-tab {{mode === 'create' ? 'active' : ''}}" data-mode="create" bindtap="switchMode">创建房间</view>
-    <view wx:if="{{roomJoinEntry !== 'hidden'}}" class="mode-tab {{mode === 'join' ? 'active' : ''}}" data-mode="join" bindtap="switchMode">加入房间</view>
-  </view>
+  <include src="/templates/score-entry-tabs.wxml" />
 
   <view wx:if="{{mode === 'create'}}" class="form-card">
     <view class="form-head">
@@ -60,7 +57,7 @@
     </button>
   </view>
 
-  <view wx:else class="join-stack">
+  <view wx:elif="{{roomJoinEntry === 'visible'}}" class="join-stack">
     <view class="scan-card">
       <text class="scan-recommend">推荐方式</text>
       <view class="scan-illustration" aria-hidden="true">
@@ -82,19 +79,4 @@
   <text wx:if="{{mode === 'create'}}" class="create-footer">创建后邀请好友，即可开始记分</text>
 </view>
 
-<view wx:if="{{manualJoinOpen}}" class="manual-mask {{reducedMotion ? 'motion-reduced' : ''}}" bindtap="closeManualJoin" catchtouchmove="noop">
-  <view class="manual-sheet" style="bottom: {{manualKeyboardHeight}}px;" catchtap="noop" role="dialog" aria-label="输入房间码加入">
-    <view class="sheet-handle" aria-hidden="true"></view>
-    <view class="sheet-heading"><text class="sheet-title">输入房间码加入</text><button class="sheet-close" disabled="{{joining}}" bindtap="closeManualJoin" aria-label="关闭">×</button></view>
-    <text class="sheet-desc">没有邀请码时，也可以手动加入</text>
-    <scroll-view class="manual-fields" scroll-y enhanced show-scrollbar="{{false}}" style="max-height: calc(100vh - {{manualKeyboardHeight}}px - 230rpx);">
-      <view class="sheet-content">
-        <view class="field"><view class="field-label-row"><text class="field-label">房间码</text><text class="field-hint">6 位数字</text></view><input class="field-input {{focusedJoinField === 'roomCode' ? 'join-field-focused' : ''}} {{joinErrorField === 'roomCode' ? 'join-field-error' : ''}}" bindfocus="focusJoinField" bindblur="blurJoinField" data-field="roomCode" maxlength="6" type="number" placeholder="输入 6 位房间码" value="{{roomCode}}" bindinput="handleField" adjust-position="{{false}}" bindkeyboardheightchange="handleManualKeyboard" disabled="{{joining}}" /><text wx:if="{{joinErrorField === 'roomCode'}}" class="join-field-error-text">{{errorMessage}}</text></view>
-        <view class="field"><text class="field-label">房间密码</text><input class="field-input {{focusedJoinField === 'joinPassword' ? 'join-field-focused' : ''}} {{joinErrorField === 'joinPassword' ? 'join-field-error' : ''}}" bindfocus="focusJoinField" bindblur="blurJoinField" data-field="joinPassword" maxlength="6" type="number" password="{{true}}" placeholder="输入 4～6 位数字密码" value="{{joinPassword}}" bindinput="handleField" adjust-position="{{false}}" bindkeyboardheightchange="handleManualKeyboard" disabled="{{joining}}" /><text wx:if="{{joinErrorField === 'joinPassword'}}" class="join-field-error-text">{{errorMessage}}</text></view>
-        <view class="field"><view class="field-label-row"><text class="field-label">你的昵称</text><text class="field-hint">仅在本局内显示</text></view><input class="field-input {{focusedJoinField === 'nickname' ? 'join-field-focused' : ''}} {{joinErrorField === 'nickname' ? 'join-field-error' : ''}}" bindfocus="focusJoinField" bindblur="blurJoinField" data-field="nickname" maxlength="48" placeholder="房间内显示的名字" value="{{nickname}}" bindinput="handleField" adjust-position="{{false}}" bindkeyboardheightchange="handleManualKeyboard" disabled="{{joining}}" /><text wx:if="{{joinErrorField === 'nickname'}}" class="join-field-error-text">{{errorMessage}}</text></view>
-        <view wx:if="{{errorMessage && !joinErrorField}}" class="error-banner" role="alert">{{errorMessage}}</view>
-        <button class="primary-button" hover-class="motion-pressed" loading="{{joining && !joinSucceeded}}" disabled="{{joining}}" bindtap="joinByCode"><text wx:if="{{joinSucceeded}}" class="join-success-check">✓</text>{{joinSucceeded ? '加入成功' : joining ? '正在加入…' : '加入房间'}}</button>
-      </view>
-    </scroll-view>
-  </view>
-</view>
+<include src="/templates/manual-join.wxml" />

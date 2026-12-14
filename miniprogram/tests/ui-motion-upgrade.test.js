@@ -11,7 +11,7 @@ function loadHaptics({ reduced = false, withVibrate = true } = {}) {
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../utils/haptics.js"), "utf8"), {
     module: moduleObj,
     exports: moduleObj.exports,
-    require: () => ({ reduceMotionEnabled: () => reduced }),
+    require: () => ({ getInteractionPreferences: () => ({ haptics: !reduced }) }),
     wx: withVibrate ? { vibrateShort: (opts) => calls.push(opts.type) } : {},
     setTimeout: (fn, ms) => {
       timers.push({ fn, ms });
@@ -25,7 +25,7 @@ function loadComponent(relPath, { reduced = false } = {}) {
   let definition;
   const timers = [];
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, relPath), "utf8"), {
-    require: () => ({ reduceMotionEnabled: () => reduced }),
+    require: () => ({ shouldCelebrate: () => !reduced, getInteractionPreferences: () => ({ motion: reduced ? "light" : "full" }) }),
     Component: (def) => { definition = def; },
     setTimeout: (fn, ms) => {
       timers.push({ fn, ms, cleared: false });
@@ -48,7 +48,7 @@ function loadComponent(relPath, { reduced = false } = {}) {
   return { instance, timers };
 }
 
-test("haptics triggers appropriate vibration patterns and respects reduced motion", () => {
+test("haptics uses the configured vibration preference and supports devices without vibration", () => {
   const enabled = loadHaptics({ reduced: false, withVibrate: true });
   enabled.haptics.tapLight();
   enabled.haptics.tapMedium();

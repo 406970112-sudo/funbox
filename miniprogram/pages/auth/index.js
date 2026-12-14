@@ -1,9 +1,12 @@
 const { getAuthErrorMessage, login, register, loginWithWeChat } = require("../../utils/auth");
+const { motionClass } = require("../../utils/ui-motion");
 
 Page({
   data: {
     mode: "wechat",
     agreed: false,
+    agreementShaking: false,
+    motionClass: "",
     loading: false,
     errorMessage: "",
     returnTo: "",
@@ -23,16 +26,26 @@ Page({
     this.setData({ mode: options && options.mode === "register" ? "register" : "wechat", returnTo });
   },
 
-  onUnload() { this.unloaded = true; },
+  onShow() { this.setData({ motionClass: motionClass() }); },
+
+  onHide() {
+    clearTimeout(this._shakeTimer);
+    if (this.data.agreementShaking) this.setData({ agreementShaking: false });
+  },
+
+  onUnload() {
+    this.unloaded = true;
+    clearTimeout(this._shakeTimer);
+  },
 
   toggleAgreement() {
-    if (!this.data.loading) this.setData({ agreed: !this.data.agreed, errorMessage: "" });
+    if (!this.data.loading) this.setData({ agreed: !this.data.agreed, agreementShaking: false, errorMessage: "" });
   },
 
   handleAgreementChange(event) {
     if (this.data.loading) return;
     const values = event && event.detail && Array.isArray(event.detail.value) ? event.detail.value : [];
-    this.setData({ agreed: values.includes("agree"), errorMessage: "" });
+    this.setData({ agreed: values.includes("agree"), agreementShaking: false, errorMessage: "" });
   },
 
   openLegal(event) {
@@ -41,10 +54,23 @@ Page({
     wx.navigateTo({ url: `/pages/legal/index?type=${type}` });
   },
 
+  nudgeAgreement() {
+    clearTimeout(this._shakeTimer);
+    this.setData({
+      errorMessage: "请先阅读并同意用户协议和隐私政策。",
+      agreementShaking: !this.data.motionClass,
+    });
+    if (!this.data.agreementShaking) return;
+    this._shakeTimer = setTimeout(() => {
+      this._shakeTimer = null;
+      if (!this.unloaded) this.setData({ agreementShaking: false });
+    }, 280);
+  },
+
   async handleWeChatLogin() {
     if (this.data.loading) return;
     if (!this.data.agreed) {
-      this.setData({ errorMessage: "请先阅读并同意用户协议和隐私政策。" });
+      this.nudgeAgreement();
       return;
     }
     this.setData({ loading: true, errorMessage: "" });
@@ -74,6 +100,7 @@ Page({
     this.setData({
       mode: event.currentTarget.dataset.mode,
       passwordVisible: false,
+      agreementShaking: false,
       errorMessage: "",
     });
   },
@@ -89,7 +116,7 @@ Page({
   async handleSubmit() {
     if (this.data.loading) return;
     if (!this.data.agreed) {
-      this.setData({ errorMessage: "请先阅读并同意用户协议和隐私政策。" });
+      this.nudgeAgreement();
       return;
     }
     const username = this.data.username.trim();

@@ -1,4 +1,4 @@
-<view class="handover-page">
+<view class="handover-page {{motionClass}}">
   <block wx:if="{{status === 'open' || status === 'reconfirm' || status === 'accepted'}}">
     <view class="fb-card invite-card">
       <text class="invite-meta">{{invite.roomName}} · {{invite.roomCode}}</text>

@@ -1,4 +1,4 @@
-<view class="record-page">
+<view class="record-page {{motionClass}}">
   <view wx:if="{{loading && !item}}" class="fb-card record-state">
     <text>正在加载反馈</text>
   </view>

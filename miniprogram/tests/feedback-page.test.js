@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 let accessToken = "account-token";
+let accountId = "alice";
 let submitCalls = [];
 let submitError = null;
 const storage = {};
@@ -17,6 +18,7 @@ require.cache[authPath] = {
       accessToken = "";
     },
     getAccessToken: () => accessToken,
+    getStoredUser: () => ({ id: accountId }),
   },
 };
 
@@ -116,4 +118,97 @@ test("feedback page redirects unauthenticated users to login", () => {
   assert.equal(redirects.length, 1);
   assert.match(redirects[0].url, /mode=login/);
   assert.match(redirects[0].url, /returnTo=/);
+});
+
+test("feedback drafts are private to the active account and expired screenshots leave text intact", async () => {
+  accessToken = "alice-token";
+  accountId = "alice";
+  const aliceKey = "funboxFeedbackDraftV2:alice";
+  const bobKey = "funboxFeedbackDraftV2:bob";
+  const image = { tempFilePath: "wxfile://expired.png", size: 2048 };
+  const description = "结算之后页面一直显示加载中，请帮忙检查";
+  storage.funboxFeedbackDraftV1 = { description: "设备上其他人的内容" };
+  storage[aliceKey] = { description, image };
+  let pending;
+  wx.getFileSystemManager = () => ({ access(options) { pending = options; } });
+  const page = createPage();
+  page.onShow();
+  assert.equal(pending.path, image.tempFilePath);
+  assert.equal(page.data.description, description);
+  assert.equal(page.data.checkingImage, true);
+  assert.equal(page.data.image, null);
+  submitCalls = [];
+  await page.handleSubmit();
+  assert.equal(submitCalls.length, 0);
+  pending.fail();
+  assert.equal(page.data.checkingImage, false);
+  assert.match(page.data.draftNotice, /截图已失效/);
+  assert.deepEqual(storage[aliceKey], { description, image: null });
+
+  accessToken = "bob-token";
+  accountId = "bob";
+  page.onShow();
+  assert.equal(page.data.description, "");
+  assert.equal(page.data.draftNotice, "");
+  page.handleDescription({ detail: { value: "新用户的反馈" } });
+  assert.equal(storage[bobKey].description, "新用户的反馈");
+  assert.equal(storage[aliceKey].description, description);
+  page.clearDraft();
+  assert.equal(storage[bobKey], undefined);
+
+  accessToken = "alice-token";
+  accountId = "alice";
+  page.onShow();
+  assert.match(page.data.draftNotice, /已恢复/);
+  assert.equal(page.data.description, description);
+  await page.handleSubmit();
+  assert.equal(submitCalls.length, 1);
+  assert.equal(storage[aliceKey], undefined);
+});
+
+test("feedback restores readable screenshots and ignores late results after clearing or changing accounts", () => {
+  const key = "funboxFeedbackDraftV2:alice";
+  const image = { tempFilePath: "wxfile://valid.png", size: 2048 };
+  const draft = { description: "我的反馈", image };
+  accessToken = "alice-token";
+  accountId = "alice";
+  storage[key] = draft;
+  let pending;
+  wx.getFileSystemManager = () => ({ access(options) { pending = options; } });
+  const page = createPage();
+  page.onShow();
+  pending.success();
+  assert.deepEqual(page.data.image, image);
+  const reopened = createPage();
+  reopened.onShow();
+  reopened.clearDraft();
+  pending.success();
+  assert.equal(reopened.data.image, null);
+  assert.equal(storage[key], undefined);
+  storage[key] = draft;
+  const switched = createPage();
+  switched.onShow();
+  accessToken = "bob-token";
+  accountId = "bob";
+  switched.onShow();
+  pending.success();
+  assert.equal(switched.data.description, "");
+  assert.equal(switched.data.image, null);
+  assert.deepEqual(storage[key], draft);
+});
+
+test("an old feedback request cannot erase a newer draft saved by a reopened form", async () => {
+  accessToken = "alice-token";
+  accountId = "alice";
+  const key = "funboxFeedbackDraftV2:alice";
+  storage[key] = { description: "第一份草稿已经提交，正在等待响应", image: null };
+  const page = createPage();
+  page.onShow();
+  const pending = page.handleSubmit();
+  page.onUnload();
+  const reopened = createPage();
+  reopened.onShow();
+  reopened.handleDescription({ detail: { value: "第二份草稿" } });
+  await pending;
+  assert.equal(storage[key].description, "第二份草稿");
 });

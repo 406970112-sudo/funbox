@@ -1,5 +1,5 @@
 <import src="/templates/note-art.wxml" />
-<view class="notebook-page">
+<view class="notebook-page {{motionClass}}">
   <view class="nb-header">
     <view class="nb-header-copy">
       <text class="fb-brand">NOTEBOOK</text>
@@ -95,9 +95,12 @@
           <text wx:if="{{item.showExcerpt || item.locked}}" class="pinned-excerpt">{{item.excerpt}}</text>
           <view wx:if="{{item.featureTag || item.checklistCount}}" class="pinned-foot">
             <text wx:if="{{item.featureTag}}" class="note-tag"># {{item.featureTag}}</text>
-            <view wx:if="{{item.checklistCount}}" class="check-pill">
+            <view wx:if="{{item.checklistCount}}" class="check-pill {{item.checklistDone === item.checklistCount ? 'check-pill-done' : ''}}">
               <nb-icon name="checklist" tone="primary" size="{{24}}" />
               <text>{{item.checklistDone}}/{{item.checklistCount}}</text>
+              <view class="check-mini-track" aria-hidden="true">
+                <view class="check-mini-fill" style="width: {{item.checklistDone * 100 / item.checklistCount}}%;"></view>
+              </view>
             </view>
           </view>
         </view>
@@ -174,7 +177,7 @@
     <button class="login-button" hover-class="nb-tap-btn" bindtap="openLogin">微信快捷登录</button>
   </view>
 
-  <view wx:if="{{showSecuritySheet}}" class="security-mask" bindtap="closeSecuritySheet" catchtouchmove="noop">
+  <view wx:if="{{showSecuritySheet}}" class="security-mask {{closingSheet === 'showSecuritySheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeSecuritySheet" catchtouchmove="noop">
     <view class="security-sheet" catchtap="noop">
       <view class="security-grabber"></view>
       <view class="security-head">

@@ -1,5 +1,5 @@
 <import src="../state.wxml" />
-<view class="admin-page">
+<view class="admin-page {{motionClass}}">
   <view class="admin-page-head">
     <text class="admin-heading">反馈处理</text>
     <view wx:if="{{ready}}" class="admin-count-pill">共 {{total}} 条</view>

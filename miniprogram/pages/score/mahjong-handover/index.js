@@ -1,4 +1,5 @@
 const { getStoredUser } = require("../../../utils/auth");
+const { motionClass } = require("../../../utils/ui-motion");
 const { extractInviteScene, isMahjongHandoverScene } = require("../../../utils/invite");
 const { acceptMahjongHandover, getScoreErrorMessage, previewMahjongHandover } = require("../../../utils/score-api");
 const { formatScore } = require("../../../utils/score-format");
@@ -39,6 +40,7 @@ function readClaims() {
 
 Page({
   data: {
+    motionClass: "",
     status: "loading",
     invite: null,
     displayName: "",
@@ -63,6 +65,7 @@ Page({
   },
 
   onShow() {
+    this.setData({ motionClass: motionClass() });
     this.visible = true;
     return this.refreshInvitation();
   },

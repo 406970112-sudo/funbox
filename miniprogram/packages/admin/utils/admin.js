@@ -3,6 +3,8 @@ const { getAccessToken } = require("../../../utils/auth");
 const { request } = require("../../../utils/request");
 const haptics = require("../../../utils/haptics");
 
+const { motionClass } = require("../../../utils/ui-motion");
+
 const PREFIX = "/mini-admin";
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const PERMISSIONS = [
@@ -164,6 +166,7 @@ function adminPage({ required, ownerOnly, load, data, rememberView, ...page }) {
       this.setData({ ...previousView.data, ready: true, loading: false });
     },
     onShow() {
+      this.setData({ motionClass: motionClass() });
       return this.refresh({ silent: Boolean(this.data.ready) });
     },
     onPullDownRefresh() {

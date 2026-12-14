@@ -1,0 +1,25 @@
+<view class="preferences {{motionClass}}">
+  <fb-confetti wx:if="{{prefs.celebration && prefs.motion === 'full'}}" trigger="{{confetti}}" />
+  <view class="fb-card level-panel">
+    <text class="pref-heading">动效强度</text>
+    <view class="fb-spring-seg" role="radiogroup" aria-label="动效强度">
+      <view class="fb-spring-thumb" style="transform: translateX({{selected * 100}}%);" aria-hidden="true"></view>
+      <button wx:for="{{levels}}" wx:key="id" class="level-option {{selected === index ? 'level-current' : ''}}" data-id="{{item.id}}" role="radio" aria-checked="{{selected === index}}" bindtap="selectLevel" hover-class="fb-tap-btn">{{item.name}}</button>
+    </view>
+    <text class="pref-hint" role="status">{{levels[selected].hint}}</text>
+  </view>
+  <view class="fb-card switches">
+    <label wx:for="{{options}}" wx:key="id" class="pref-row">
+      <view class="pref-copy">
+        <text class="pref-name">{{item.name}}</text>
+        <text class="pref-hint">{{item.hint}}</text>
+      </view>
+      <switch checked="{{prefs[item.id]}}" data-id="{{item.id}}" bindchange="toggleOption" color="#2d5bff" aria-label="{{item.name}}" />
+    </label>
+  </view>
+  <button class="preview" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" bindtap="preview">
+    <view class="preview-dot {{sampleDone ? 'preview-complete' : ''}}" aria-hidden="true"><view wx:if="{{sampleDone}}" class="preview-check"></view></view>
+    {{sampleDone ? '已完成 · 点击重置预览' : '试试完成清单的效果'}}
+  </button>
+  <text class="pref-footer">设置自动保存在本机，游客和登录用户共用。震动效果取决于设备和系统设置。</text>
+</view>

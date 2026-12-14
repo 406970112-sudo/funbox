@@ -1,0 +1,42 @@
+<view wx:if="{{(manualJoinOpen || manualClosing) && (homeEntry ? featureEntries.roomJoin : roomJoinEntry) === 'visible'}}" class="manual-mask {{motionClass}} {{manualClosing ? 'manual-closing' : ''}}" bindtap="closeManualJoin" catchtouchmove="noop">
+  <view class="manual-sheet" style="bottom: {{manualKeyboardHeight}}px;" catchtap="noop" role="dialog" aria-label="输入房间码加入">
+    <view class="sheet-handle" aria-hidden="true"></view>
+    <view class="sheet-heading">
+      <text class="sheet-title">输入房间码加入</text>
+      <button class="sheet-close" disabled="{{joining}}" bindtap="closeManualJoin" aria-label="关闭">×</button>
+    </view>
+    <text class="sheet-desc">{{homeEntry ? '支持麻将、炸金花和通用记分房间' : '没有邀请码时，也可以手动加入'}}</text>
+    <scroll-view class="manual-fields" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{focusedJoinField ? 'join-' + focusedJoinField : ''}}" style="max-height: calc(100vh - {{manualKeyboardHeight}}px - 230rpx);">
+      <view class="sheet-content">
+        <view class="field" id="join-roomCode">
+          <view class="field-label-row"><text class="field-label">房间码</text><text class="field-hint">6 位数字</text></view>
+          <input class="field-input {{focusedJoinField === 'roomCode' ? 'join-field-focused' : ''}} {{joinErrorField === 'roomCode' ? 'join-field-error' : ''}}"
+            data-field="roomCode" value="{{roomCode}}" maxlength="6" type="number" placeholder="输入 6 位房间码"
+            focus="{{focusedJoinField === 'roomCode'}}" bindfocus="focusJoinField" bindblur="blurJoinField" bindinput="handleJoinField"
+            confirm-type="next" bindconfirm="nextJoinField" adjust-position="{{false}}" bindkeyboardheightchange="handleManualKeyboard" disabled="{{joining}}" />
+          <text wx:if="{{joinErrorField === 'roomCode'}}" class="join-field-error-text" role="alert">{{errorMessage}}</text>
+        </view>
+        <view class="field" id="join-joinPassword">
+          <text class="field-label">房间密码</text>
+          <input class="field-input {{focusedJoinField === 'joinPassword' ? 'join-field-focused' : ''}} {{joinErrorField === 'joinPassword' ? 'join-field-error' : ''}}"
+            data-field="joinPassword" value="{{joinPassword}}" maxlength="6" type="number" password="{{true}}" placeholder="输入 4～6 位数字密码"
+            focus="{{focusedJoinField === 'joinPassword'}}" bindfocus="focusJoinField" bindblur="blurJoinField" bindinput="handleJoinField"
+            confirm-type="next" bindconfirm="nextJoinField" adjust-position="{{false}}" bindkeyboardheightchange="handleManualKeyboard" disabled="{{joining}}" />
+          <text wx:if="{{joinErrorField === 'joinPassword'}}" class="join-field-error-text" role="alert">{{errorMessage}}</text>
+        </view>
+        <view class="field" id="join-nickname">
+          <view class="field-label-row"><text class="field-label">你的昵称</text><text class="field-hint">仅在本局内显示</text></view>
+          <input class="field-input {{focusedJoinField === 'nickname' ? 'join-field-focused' : ''}} {{joinErrorField === 'nickname' ? 'join-field-error' : ''}}"
+            data-field="nickname" value="{{nickname}}" maxlength="48" placeholder="房间内显示的名字"
+            focus="{{focusedJoinField === 'nickname'}}" bindfocus="focusJoinField" bindblur="blurJoinField" bindinput="handleJoinField"
+            confirm-type="done" bindconfirm="joinByCode" adjust-position="{{false}}" bindkeyboardheightchange="handleManualKeyboard" disabled="{{joining}}" />
+          <text wx:if="{{joinErrorField === 'nickname'}}" class="join-field-error-text" role="alert">{{errorMessage}}</text>
+        </view>
+        <view wx:if="{{errorMessage && !joinErrorField}}" class="{{homeEntry ? 'resume-error' : 'error-banner'}}" role="alert">{{errorMessage}}</view>
+        <button class="{{homeEntry ? 'sheet-submit-btn' : 'primary-button'}}" hover-class="fb-tap-btn" loading="{{joining && !joinSucceeded}}" disabled="{{joining}}" bindtap="joinByCode">
+          <text wx:if="{{joinSucceeded}}" class="join-success-check">✓</text>{{joinSucceeded ? '加入成功' : joining ? '正在加入…' : '立即加入'}}
+        </button>
+      </view>
+    </scroll-view>
+  </view>
+</view>

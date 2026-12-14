@@ -3,8 +3,12 @@ const api=require('../../../utils/score-api');
 const {formatCNY}=require('../../../utils/score-format');
 const {derivePoker,shouldRemind,createPokerInput,derivePokerMotion}=require('../../../utils/poker-state');
 const {saveRecentScoreRoom}=require('../../../utils/score-session');
-const {reduceMotionEnabled}=require('../../../utils/ui-motion');
+const {reduceMotionEnabled, setInteractionPreferences, shouldCelebrate}=require('../../../utils/ui-motion');
+const {buildPokerChipStacks}=require('../../../utils/score-visuals');
+const haptics=require('../../../utils/haptics');
+const { dismissSheet } = require('../../../utils/sheet-motion');
 const POKER_MOTION_DURATION = 960;
+const LOOK_HOLD_MS = 400;
 
 function confirm(title,content){return new Promise(resolve=>wx.showModal({title,content,confirmColor:'#2d5bff',success:r=>resolve(r.confirm),fail:()=>resolve(false)}));}
 
@@ -21,10 +25,12 @@ function chipFlight(anchor, pot, seat) {
 }
 
 Page({...base,
- data:{...base.data,qrSize:96,poker:null,offline:false,sheet:'',targetId:'',outcome:'',winnerId:'',raiseBase:'',bonusSelections:[],bonusRows:[],bonusEnabled:false,expandedBonusId:'',bonusChecked:false,reducedMotion:false,potMotion:true,vibrate:true,pokerMotion:[],settingsDraft:{},vibrationKeys:[]},
+ data:{...base.data,qrSize:96,poker:null,offline:false,sheet:'',targetId:'',outcome:'',winnerId:'',raiseBase:'',bonusSelections:[],bonusRows:[],bonusEnabled:false,expandedBonusId:'',bonusChecked:false,reducedMotion:false,potMotion:true,vibrate:true,pokerMotion:[],settingsDraft:{},vibrationKeys:[],pokerChipStacks:[[],[],[]],isPotCapped:false,lookHolding:false,lookState:'',lookFanVisible:false,jackpotSplash:null},
  onLoad(options){
   if(wx.getWindowInfo){try{this.setData({windowWidth:wx.getWindowInfo().windowWidth});}catch(e){}}
-  const prefs=wx.getStorageSync('funboxPokerFeedback')||{};this.setData({reducedMotion:!!prefs.reducedMotion,potMotion:prefs.potMotion!==false,vibrate:prefs.vibrate!==false});
+  this.initMahjongMotion();
+  const prefs=wx.getStorageSync('funboxPokerFeedback')||{};
+  this.setData({potMotion:prefs.potMotion!==false});
   base.onLoad.call(this,options);
  },
 
@@ -33,11 +39,21 @@ Page({...base,
   if (this.writesPaused()) this.clearPokerMotion();
  },
 
- clearPokerMotion() {
+ clearChipMotion() {
   clearTimeout(this.pokerMotionTimer);
   this.pokerMotionTimer = null;
   this.pendingPokerMotion = null;
   if (this.data.pokerMotion.length) this.setData({pokerMotion: []});
+ },
+
+ clearPokerMotion() {
+  this.clearChipMotion();
+  this.cancelLookHold();
+  if (this._lookFanTimer) clearTimeout(this._lookFanTimer);
+  this._lookFanTimer = null;
+  if (this._jackpotTimer) clearTimeout(this._jackpotTimer);
+  this._jackpotTimer = null;
+  if (this.data.lookFanVisible || this.data.jackpotSplash) this.setData({lookFanVisible:false, jackpotSplash:null});
  },
 
  canPlayPokerMotion() {
@@ -57,7 +73,7 @@ Page({...base,
   const show = (flight = null) => {
    if (!current()) return;
    this.setData({pokerMotion: [{...effect, flight}]});
-   this.pokerMotionTimer = setTimeout(() => this.clearPokerMotion(), POKER_MOTION_DURATION);
+   this.pokerMotionTimer = setTimeout(() => this.clearChipMotion(), POKER_MOTION_DURATION);
   };
   if (!effect.pot || !Number.isSafeInteger(effect.sourcePosition) || !wx.nextTick || !wx.createSelectorQuery) {
    show();
@@ -77,7 +93,7 @@ Page({...base,
   });
  },
 
- updatePoker(){if(!this.data.room)return;const id=this.currentParticipantId(this.data.room);this.setData({poker:derivePoker(this.data.room,id,{offline:this.data.offline||this.data.networkSyncing,busy:this.data.busy,width:this.data.windowWidth})});},
+ updatePoker(){if(!this.data.room)return;const id=this.currentParticipantId(this.data.room);const poker=derivePoker(this.data.room,id,{offline:this.data.offline||this.data.networkSyncing,busy:this.data.busy||!!this.data.lookState,width:this.data.windowWidth});const pokerChipStacks=buildPokerChipStacks(poker.hand&&poker.hand.potPoints,poker.settings&&poker.settings.antePoints);const isPotCapped=Boolean(poker.hand&&poker.settings&&poker.hand.currentBetPoints>=poker.settings.maxBetPoints);this.setData({poker,pokerChipStacks,isPotCapped});},
  async applyRoom(room){
   const old=this.data.room;if(old&&old.id===room.id&&room.version<old.version)return false;
   const suppressMotion = this.motionResuming || this.realtimeMotionBaseline;
@@ -89,7 +105,14 @@ Page({...base,
   const generation = this.networkGeneration || 0;
   const remind=shouldRemind(old,room,id),key=room.currentZhaJinHuaHand?`${room.currentZhaJinHuaHand.id}:${(room.currentZhaJinHuaHand.actions||[]).length}`:'';
   await base.applyRoom.call(this,room);this.updatePoker();
-  if(remind&&this.pageVisible!==false&&!this.remindedKeys?.has(key)){this.remindedKeys=this.remindedKeys||new Set();this.remindedKeys.add(key);if(this.data.vibrate&&wx.vibrateShort)wx.vibrateShort({type:'light'});}
+  if (this.data.room?.id !== room.id || this.data.room.version !== room.version) return false;
+  const live = liveBeforeApply && generation === (this.networkGeneration || 0) && !this.writesPaused();
+  if (this.pendingLook) this.reconcileLook(room, live);
+  if (remind && live && !this.remindedKeys?.has(key)) {
+   this.remindedKeys = this.remindedKeys || new Set();
+   this.remindedKeys.add(key);
+   haptics.remindTurn();
+  }
   const h=room.currentZhaJinHuaHand,oldH=old&&old.currentZhaJinHuaHand;
   const ownsPaidComparison = h && h.phase === 'comparing' && h.pendingComparison?.actorParticipantId === id;
   const sameHand = oldH && h && oldH.id === h.id;
@@ -129,7 +152,122 @@ Page({...base,
  },
  act(input){const h=this.data.poker.hand;if(!h)return;return this.runMutation(()=>api.pokerAction(this.credential,this.data.room,h.id,input));},
  follow(){if(this.data.poker.canAct)return this.act({actionType:'follow'});},
- look(){if(this.data.poker.canLook)return this.act({actionType:'look'});},
+ startLookHold(event) {
+  if (!this.data.poker?.canLook || this.data.busy || this.data.lookState || this.writesPaused()) return;
+  this.cancelLookHold();
+  if (event?.touches?.length > 1) return;
+  const point = event?.touches?.[0];
+  const hold = {point, version:this.data.room.version, hand:this.data.poker.hand.id};
+  this._lookHold = hold;
+  this.setData({lookHolding:true});
+  if (point && wx.createSelectorQuery) {
+   const query = wx.createSelectorQuery();
+   query.select('#poker-look-hold').boundingClientRect();
+   query.exec(results => {
+    if (this._lookHold === hold) hold.bounds = results?.[0];
+   });
+  }
+  haptics.tapLight();
+  this._lookHoldTimer = setTimeout(() => {
+   if (this._lookHold !== hold) return;
+   this.cancelLookHold();
+   if (this.data.room.version !== hold.version || this.data.poker?.hand?.id !== hold.hand) return;
+   this.look();
+  }, LOOK_HOLD_MS);
+ },
+ moveLookHold(event) {
+  const hold = this._lookHold;
+  if (!hold) return;
+  const point = event.touches?.[0];
+  if (!point || event.touches.length !== 1 || point.identifier !== hold.point?.identifier) {
+   this.cancelLookHold();
+   return;
+  }
+  const {clientX:x, clientY:y} = point;
+  const rect = hold.bounds;
+  // During the async layout query err on the side of cancelling a drag.
+  const outside = rect
+   ? x < rect.left || x > rect.right || y < rect.top || y > rect.bottom
+   : !hold.point || Math.abs(x-hold.point.clientX) > 12 || Math.abs(y-hold.point.clientY) > 12;
+  if (outside) this.cancelLookHold();
+ },
+ cancelLookHold() {
+  clearTimeout(this._lookHoldTimer);
+  this._lookHoldTimer = null;
+  this._lookHold = null;
+  if (this.data.lookHolding) this.setData({lookHolding:false});
+ },
+ async look() {
+  if (!this.data.poker?.canLook || this.data.busy || this.data.lookState || this.writesPaused()) return;
+  const room = this.data.room;
+  const pending = {roomId:room.id, handId:this.data.poker.hand.id, actor:this.currentParticipantId(room), version:room.version};
+  this.pendingLook = pending;
+  this.setData({lookState:'sending',busy:true,errorMessage:''});
+  this.updatePoker();
+  try {
+   await this.applyRoom(await api.pokerAction(this.credential,room,pending.handId,{actionType:'look'}));
+   if (this.pendingLook === pending) this.setData({lookState:'unknown'});
+  } catch (error) {
+   if (this.pendingLook !== pending) return;
+   if (error.snapshot) await this.applyRoom(error.snapshot);
+   if (this.pendingLook !== pending) return;
+   if (error.isNetworkError || error.statusCode >= 500 || error.statusCode === 408) {
+    this.setData({lookState:'unknown'});
+   } else {
+    this.pendingLook = null;
+    this.setData({lookState:'',errorMessage:api.getScoreErrorMessage(error)});
+   }
+  } finally {
+   this.setData({busy:false});
+   this.updatePoker();
+  }
+ },
+ reconcileLook(room, live) {
+  const pending = this.pendingLook;
+  const hand = room.currentZhaJinHuaHand;
+  const sameHand = room.id === pending.roomId && hand?.id === pending.handId && room.status === 'active' &&
+    this.currentParticipantId(room) === pending.actor;
+  if (sameHand && room.version <= pending.version) return;
+  const seen = sameHand && hand.players?.some(player => player.participantId === pending.actor && player.seen);
+  this.pendingLook = null;
+  this.setData({lookState:''});
+  this.updatePoker();
+  if (live && seen && hand.phase === 'betting') this.triggerLookFan();
+  else if (live && sameHand && !seen) this.showRoomToast('牌局已变化，请重新核对','info');
+ },
+ async checkLookState() {
+  if (this.data.lookState !== 'unknown' || this.data.busy || this.writesPaused()) return;
+  this.setData({lookState:'checking'});
+  const ok = await this.refreshRoom();
+  if (this.data.lookState !== 'checking') return;
+  if (!ok || this.writesPaused()) return this.setData({lookState:'unknown'});
+  // No state change. A late response cannot mutate this version twice.
+  this.pendingLook = null;
+  this.setData({lookState:''});
+  this.updatePoker();
+  this.showRoomToast('当前仍为闷牌，长按可重新确认','info');
+ },
+ triggerLookFan() {
+  haptics.notifySuccess();
+  if (this.data.reducedMotion || reduceMotionEnabled()) {
+   this.showRoomToast('已看牌，当前跟注 ' + this.data.poker.followPoints + ' 分');
+   return;
+  }
+  clearTimeout(this._lookFanTimer);
+  this.setData({lookFanVisible:true});
+  this._lookFanTimer=setTimeout(()=>{this._lookFanTimer=null;this.setData({lookFanVisible:false});},850);
+ },
+ triggerJackpotSplash(bonuses){
+  if(this.writesPaused()||!Array.isArray(bonuses)||!bonuses.length)return;
+  const hasBaozi=bonuses.some(b=>b.kind==='baozi');
+  const title=hasBaozi?'豹子通杀！':'顺金喜钱！';
+  const sub=`已登记 ${bonuses.length} 位牌友喜钱入账`;
+  if(haptics&&haptics.notifySuccess)haptics.notifySuccess();
+  if(this.data.reducedMotion||!shouldCelebrate()){this.showRoomToast(title+' '+sub,'success');return;}
+  if(this._jackpotTimer)clearTimeout(this._jackpotTimer);
+  this.setData({jackpotSplash:{title,sub},settleConfettiTrigger:Date.now()});
+  this._jackpotTimer=setTimeout(()=>{this._jackpotTimer=null;this.setData({jackpotSplash:null});},1650);
+ },
  async fold(){if(!this.data.poker.canAct)return;if(await this.confirmCurrent('确认弃牌？','已投入分数保留，退出本场行动，仍参与本场喜钱。'))this.act({actionType:'fold'});},
  openRaise(){if(this.data.poker.canRaise){this.setData({sheet:'raise',raiseBase:String(this.data.poker.hand.currentBetPoints+1)});this.updateRaisePreview();}},
  confirmRaise(){const points=Number(this.data.raiseBase),p=this.data.poker;if(!p.canRaise||!Number.isSafeInteger(points)||points<=p.hand.currentBetPoints||points>p.settings.maxBetPoints)return this.setData({errorMessage:'新基准需高于当前基准且不超过封顶。'});this.setData({sheet:''});return this.act({actionType:'raise',points});},
@@ -146,16 +284,38 @@ Page({...base,
  toggleBonusPlayer(e){if(!this.data.isHost||!this.data.bonusEnabled||this.data.busy||this.data.offline||this.data.networkSyncing)return;const id=e.currentTarget.dataset.id;if(!this.data.poker.bonusPlayers.some(p=>p.id===id))return;this.setData({expandedBonusId:this.data.expandedBonusId===id?'':id});},
  chooseBonus(e){if(!this.data.isHost||!this.data.bonusEnabled||this.data.poker.phase!=='bonus'||this.data.busy||this.data.offline||this.data.networkSyncing)return;const id=e.currentTarget.dataset.id,kind=e.currentTarget.dataset.kind;if(!['','baozi','shunjin'].includes(kind)||!this.data.poker.bonusPlayers.some(p=>p.id===id))return;const entries=this.data.bonusSelections.filter(b=>b.participantId!==id);if(kind)entries.push({participantId:id,kind});this.setData({bonusSelections:entries,bonusChecked:false,expandedBonusId:''});this.updateBonusRows();},
  toggleBonusCheck(){if(!this.data.isHost||!this.data.bonusEnabled||this.data.busy||this.data.offline||this.data.networkSyncing)return;this.setData({bonusChecked:!this.data.bonusChecked});},
- async confirmBonus(e){if(!this.data.isHost||this.data.poker.phase!=='bonus')return;const none=e.currentTarget.dataset.none;if(!none&&(!this.data.bonusEnabled||!this.data.bonusChecked))return this.setData({errorMessage:'请先确认已现场核对牌型与本场所有喜钱。'});const bonuses=none?[]:this.data.bonusSelections;if(await this.confirmCurrent(none?'确认本场无喜钱？':'确认喜钱入账？','喜钱与本场输赢无关，本场冻结名单内其他所有人支付，包含已弃牌玩家。'))return this.runMutation(()=>api.confirmPokerBonuses(this.credential,this.data.room,this.data.poker.hand.id,bonuses));},
+ async confirmBonus(e){if(!this.data.isHost||this.data.poker.phase!=='bonus')return;const none=e.currentTarget.dataset.none;if(!none&&(!this.data.bonusEnabled||!this.data.bonusChecked))return this.setData({errorMessage:'请先确认已现场核对牌型与本场所有喜钱。'});const bonuses=none?[]:this.data.bonusSelections;if(await this.confirmCurrent(none?'确认本场无喜钱？':'确认喜钱入账？','喜钱与本场输赢无关，本场冻结名单内其他所有人支付，包含已弃牌玩家。')){await this.runMutation(()=>api.confirmPokerBonuses(this.credential,this.data.room,this.data.poker.hand.id,bonuses));if(!none&&bonuses.length&&!this.data.errorMessage)this.triggerJackpotSplash(bonuses);}},
  openSheet(e){if(this.data.busy)return;const sheet=e.currentTarget.dataset.sheet;if(sheet==='settings'){const s=this.data.room.zhaJinHuaSettings;this.setData({settingsDraft:{...s}});}this.setData({sheet});},
- closeSheet(){if(this.data.busy)return;this.setData({sheet:''});},
+ closeSheet(event) {
+  if (!this.data.busy) dismissSheet(this, event, 'sheet', { sheet: '' });
+ },
  updateRaisePreview(){const own=this.data.poker.hand.players.find(p=>p.participantId===this.data.self?.id||p.participantId===this.data.room.selfParticipantId);const base=Number(this.data.raiseBase);const points=Number.isSafeInteger(base)&&base>0?base*(own?.seen?2:1):0;this.setData({raiseCostPoints:points,raiseCostMoney:formatCNY(points*this.data.room.centsPerPoint)});},
  field(e){this.setData({[e.currentTarget.dataset.field]:e.detail.value,errorMessage:''});if(e.currentTarget.dataset.field==='raiseBase')this.updateRaisePreview();},
  async memberAction(e){const {id,action}=e.currentTarget.dataset;if(!this.data.poker.betweenHands)return;if(['leave','offer_host'].includes(action)&&!await this.confirmCurrent(action==='leave'?'确认离场？':'转让房主？','身份、累计分数与历史保留。房主转让需对方接受后生效。'))return;return this.runMutation(()=>api.managePokerMember(this.credential,this.data.room,id,action));},
  async saveSettings(){if(!this.data.poker.canManage)return;try{const s=createPokerInput({roomName:'局',hostNickname:'我',roomPassword:'666666',rate:String(this.data.room.centsPerPoint/100),...this.data.settingsDraft});await this.runMutation(()=>api.updatePokerSettings(this.credential,this.data.room,s.zhaJinHuaSettings));this.setData({sheet:''});}catch(e){this.setData({errorMessage:e.message});}},
  async cancelHand(){const p=this.data.poker;if(!this.data.isHost||!p.hand||p.betweenHands||p.ended||this.data.busy||this.data.offline)return;const reviewed=this.data.room,handId=p.hand.id;if(await this.confirmCurrent('撤销本场？','全部本场投入和喜钱不入账，累计历史保留。仅用于现场牌局无法继续的情况。'))await this.runMutation(()=>api.cancelPokerHand(this.credential,reviewed,handId));},
  async settle(){if(!this.data.poker.canManage)return;if(await this.confirmCurrent('确定散场结算？',`每分金额固定为 ${this.data.poker.rateMoney}，含全部已离场玩家。确认后只读。`))return this.runMutation(()=>api.settleScoreRoom(this.credential,this.data.room,this.data.room.centsPerPoint));},
- togglePreference(e){const field=e.currentTarget.dataset.field;this.setData({[field]:e.detail.value});if(field!=='vibrate')this.clearPokerMotion();wx.setStorageSync('funboxPokerFeedback',{reducedMotion:this.data.reducedMotion,potMotion:this.data.potMotion,vibrate:this.data.vibrate});},
+ togglePreference(event) {
+  const field = event.currentTarget.dataset.field;
+  const enabled = !!event.detail.value;
+  if (field === 'potMotion') {
+   const previous = wx.getStorageSync('funboxPokerFeedback') || {};
+   try {
+    wx.setStorageSync('funboxPokerFeedback',{...previous,potMotion:enabled});
+    this.setData({potMotion:enabled});
+    this.clearChipMotion();
+   } catch (_) {
+    this.showRoomToast('偏好未保存，请稍后重试','warn');
+   }
+   return;
+  }
+  if (field === 'vibrate') setInteractionPreferences({turnReminder:enabled});
+  else if (field === 'reducedMotion') {
+   setInteractionPreferences({motion:enabled ? 'light' : 'full'});
+   this.clearPokerMotion();
+  }
+  this.initMahjongMotion();
+ },
  openPokerCreate(){const name=encodeURIComponent(this.data.room?.name||'');const nick=encodeURIComponent(this.data.self?.displayName||'');wx.navigateTo({url:`/pages/score/poker/index?roomName=${name}&hostNickname=${nick}`});},
  onShareAppMessage(){return {title:`邀请你加入「${this.data.room?.name||'炸金花'}」`,path:this.data.inviteToken?require('../../../utils/invite').buildInviteContent(this.data.inviteToken):'/pages/score/poker/index'};}
 });

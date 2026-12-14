@@ -1,5 +1,5 @@
 <import src="../state.wxml" />
-<view class="admin-page">
+<view class="admin-page {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <view class="fb-card workbench-hero">

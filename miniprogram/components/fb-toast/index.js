@@ -1,4 +1,4 @@
-const { reduceMotionEnabled } = require("../../utils/ui-motion");
+const { getInteractionPreferences } = require("../../utils/ui-motion");
 
 Component({
   properties: {
@@ -31,6 +31,7 @@ Component({
 
   methods: {
     show(text, tone = "success", duration = 1800) {
+      const { motion } = getInteractionPreferences();
       const clean = String(text || "").trim();
       if (!clean) return;
       if (this._timer) clearTimeout(this._timer);
@@ -38,7 +39,8 @@ Component({
         visible: true,
         displayText: clean,
         displayTone: tone || "success",
-        reduced: reduceMotionEnabled(),
+        reduced: motion !== "full",
+        silent: motion === "off",
       });
       this._timer = setTimeout(() => {
         this._timer = null;

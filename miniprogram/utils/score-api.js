@@ -1,5 +1,6 @@
 const { request } = require("./request");
 const { clearSession, getAccessToken } = require("./auth");
+const { createClientActionId } = require("./score-ux");
 
 const SCORE_ERROR_MESSAGES = {
   mini_feature_maintenance: "该功能维护中，已有牌局仍可继续。",
@@ -66,7 +67,7 @@ function createScoreRoom(token, input) {
   });
 }
 
-function joinScoreRoom(input) {
+function joinScoreRoom(input, { onGuestFallback } = {}) {
   const token = getAccessToken();
   const options = {
     path: input.code && !input.inviteToken ? "/miniprogram/score-rooms/join" : "/score-rooms/join",
@@ -75,8 +76,9 @@ function joinScoreRoom(input) {
     data: input,
   };
   return scoreRequest(options).catch(async (error) => {
-    if (!token || error.statusCode !== 401) throw error;
+    if (!token || error.statusCode !== 401 || getAccessToken() !== token) throw error;
     clearSession();
+    if (onGuestFallback) onGuestFallback();
     return scoreRequest({ ...options, bearerToken: "" });
   });
 }
@@ -124,7 +126,7 @@ async function previewScoreInviteCredential(credential) {
       data: credential,
     });
   } catch (error) {
-    if (!token || error.statusCode !== 401) throw error;
+    if (!token || error.statusCode !== 401 || getAccessToken() !== token) throw error;
     clearSession();
     return scoreRequest({
       path: "/score-rooms/invite-preview",
@@ -154,8 +156,16 @@ function startScoreRoom(credential, room) {
   return mutateRoom(credential, room, "/start");
 }
 
-function submitScoreGifts(credential, room, allocations) {
-  return mutateRoom(credential, room, "/gifts", { allocations });
+function submitScoreGifts(credential, room, allocations, clientActionId = createClientActionId()) {
+  return mutateRoom(credential, room, "/gifts", { allocations, clientActionId });
+}
+
+function getGiftReceipt(credential, roomId, clientActionId) {
+  return scoreRequest({
+    path: `/score-rooms/${encodeURIComponent(roomId)}?giftActionId=${encodeURIComponent(clientActionId)}`,
+    bearerToken: credential.token,
+    header: bearerHeader(credential),
+  });
 }
 
 function reverseScoreGiftBatch(credential, room, batchID) {
@@ -253,16 +263,15 @@ async function mutateRoom(credential, room, suffix, extra, method = "POST") {
     bearerToken: credential.token,
     header: bearerHeader(credential),
     data: {
-      clientActionId: createClientActionId(),
+      clientActionId: extra?.clientActionId || createClientActionId(),
       expectedRoomVersion: room.version,
       ...(extra || {}),
     },
   });
+  if (!response?.room) {
+    throw Object.assign(new Error("未收到房间状态，请先核对记录。"), { isNetworkError: true });
+  }
   return response.room;
-}
-
-function createClientActionId() {
-  return `score-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 function getScoreErrorMessage(error) {
@@ -276,6 +285,7 @@ module.exports = {
   reverseScoreGiftBatch,
   createRealtimeTicket,
   createScoreRoom,
+  getGiftReceipt,
   getScoreErrorMessage,
   getScoreRoom,
   issueMahjongHandoverCode,

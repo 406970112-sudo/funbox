@@ -7,7 +7,7 @@ const editor = path.resolve(__dirname, '../packages/notebook/editor');
 const source = fs.readFileSync(path.join(editor, 'index.js'), 'utf8');
 const template = fs.readFileSync(path.join(editor, 'index.wxml'), 'utf8');
 
-function load(api = {}, wxPatch = {}) {
+function load(api = {}, wxPatch = {}, authPatch = {}) {
   let definition;
   const timers = new Map();
   let timerId = 0;
@@ -25,7 +25,9 @@ function load(api = {}, wxPatch = {}) {
         ...api,
       },
       '../utils/notebook-format': { bookTheme: () => ({ fill: '#e8eeff', ink: '#2455ff' }) },
-      '../../../utils/auth': { getAccessToken: () => 'token', clearSession() {} },
+      '../utils/notebook-draft': require('../packages/notebook/utils/notebook-draft'),
+      '../../../utils/sheet-motion': require('../utils/sheet-motion'),
+      '../../../utils/auth': { getAccessToken: () => 'token', clearSession() {}, ...authPatch },
       '../../../utils/ui-motion': { reduceMotionEnabled: () => Boolean(wx.getStorageSync?.('funboxMahjongReducedMotionV1')) },
     }[request] || {}),
     setTimeout: fn => { const id = ++timerId; timers.set(id, fn); return id; },
@@ -42,6 +44,212 @@ function load(api = {}, wxPatch = {}) {
 function loadedNote(patch = {}) {
   return { id: 'n1', bookId: 'life', title: '周末', body: '去山里走走', checklist: [], tags: [], ...patch };
 }
+
+function device() {
+  const storage = new Map(), alerts = [];
+  const platform = {
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, JSON.parse(JSON.stringify(value))),
+    removeStorageSync: key => storage.delete(key),
+    enableAlertBeforeUnload: ({message}) => alerts.push(message),
+    disableAlertBeforeUnload: () => alerts.push(''),
+  };
+  const open = async (user, api = {}, id='n1') => {
+    const {page} = load({
+      getNotebookNote: async () => loadedNote({updatedAt:'v1'}),
+      updateNotebookNote: async (_id, payload) => loadedNote(payload),
+      ...api
+    }, platform, {getStoredUser: () => ({id:user})});
+    await page.onLoad({id});
+    return page;
+  };
+  return {storage, platform, open, alerts};
+}
+
+test('unsent drafts survive unloading only under the original account, until restored and saved', async () => {
+  const {storage, open} = device();
+  const first = await open('A', {updateNotebookNote: async () => {throw new Error('offline');}});
+  first.onBodyInput({detail:{value:'最后一句'}});
+  first.onUnload();
+  await first._savePromise;
+  assert.equal(storage.size,1);
+  const stranger = await open('B');
+  assert.equal(stranger.data.showDraft,false);
+  stranger.onUnload();
+  const again = await open('A');
+  assert.equal(again.data.showDraft,true);
+  assert.equal(again.data.body,'去山里走走');
+  again.restoreDraft();
+  assert.equal(again.data.body,'最后一句');
+  assert.equal(await again.saveNow(),true);
+  assert.equal(storage.size,0);
+});
+
+test('restoring a stale draft creates a copy and never overwrites newer server edits', async () => {
+  const {storage,open}=device();
+  const first = await open('A', {updateNotebookNote:async()=>{throw new Error('timeout');}});
+  first.onTitleInput({detail:{value:'旧草稿'}});
+  await first.saveNow({silent:true});
+  const writes = [];
+  const next = await open('A',{
+    getNotebookNote:async()=>loadedNote({updatedAt:'v2',title:'云端版本'}),
+    createNotebookNote:async p=>{writes.push(p.title);return loadedNote({...p,id:'duplicate'});},
+    updateNotebookNote:async()=>{writes.push('update');}
+  });
+  assert.equal(next.data.draftAsCopy,true);
+  next.restoreDraft();
+  await next.saveNow();
+  assert.deepEqual(writes,['旧草稿']);
+  assert.equal(storage.size,0);
+});
+
+test('an unsent new note can be discarded without creating a note', async () => {
+  const {storage,open}=device();
+  const first = await open('A', {createNotebookNote:async()=>{throw new Error('offline');}}, '');
+  first.onBodyInput({detail:{value:'计划'}});
+  first.onHide();
+  await first._savePromise;
+  const next = await open('A',{},'');
+  assert.equal(next.data.showDraft,true);
+  next.discardDraft();
+  assert.equal(next.data.showDraft,false);
+  assert.equal(next.data.body,'');
+  assert.equal(storage.size,0);
+});
+
+test('encrypting removes any previous plaintext draft and guards a failed save before leaving', async () => {
+  const {storage,open,alerts}=device();
+  let offline = true;
+  const page = await open('A',{updateNotebookNote:async (_id,payload)=>{
+    if (offline) throw new Error('offline');
+    return loadedNote(payload);
+  }});
+  page.onBodyInput({detail:{value:'普通便签'}});
+  await page.saveNow({silent:true});
+  assert.equal(storage.size,1);
+  await page.applyEncryption();
+  page.onBodyInput({detail:{value:'私密输入'}});
+  await page.saveNow({silent:true});
+  assert.equal(storage.size,0);
+  assert.match(alerts.at(-1), /未保存|尚未保存/);
+  offline=false;
+  assert.equal(await page.saveNow(),true);
+  assert.equal(alerts.at(-1),'');
+  assert.equal(storage.size,0);
+});
+
+test('a failed encryption check pauses both saves until the user explicitly decides', async () => {
+  const {storage, open, alerts} = device();
+  const writes = [];
+  let checks = 0;
+  const page = await open('A', {
+    getNotebookSecurity: async () => {
+      if (++checks === 2) throw new Error('offline');
+      return {hasPassword: false};
+    },
+    updateNotebookNote: async (_, payload) => { writes.push(payload); return loadedNote(payload); },
+  });
+  page.onBodyInput({detail: {value: '本次要加密'}});
+  page.backupDraft();
+  assert.equal(storage.size, 1);
+  await page.toggleEncryption();
+  assert.equal(page.data.encrypted, false);
+  assert.equal(page.data.encryptionSetupFailed, true);
+  page.onHide();
+  await page.onShow();
+  assert.equal(storage.size, 0);
+  assert.equal(writes.length, 0);
+  assert.match(alerts.at(-1), /未保存|尚未保存/);
+  await page.retrySave();
+  assert.equal(page.data.showPasswordModal, true);
+  assert.equal(page.data.encryptionSetupFailed, false);
+});
+
+test('an unexpected unencrypted acknowledgement never downgrades the next save', async () => {
+  const {storage, open} = device();
+  const writes = [];
+  const page = await open('A', {
+    updateNotebookNote: async (_, payload) => {
+      writes.push(payload.encrypted);
+      return loadedNote({...payload, encrypted: false});
+    },
+  });
+  await page.applyEncryption();
+  assert.equal(page.data.encrypted, true);
+  assert.equal(page.data.saveState, 'error');
+  assert.deepEqual(writes, [true]);
+  assert.equal(storage.size, 0);
+});
+
+test('a stale editor cannot replace or clear another draft revision', () => {
+  const {platform} = device();
+  const {draftSlot} = require('../packages/notebook/utils/notebook-draft');
+  const [old, latest] = [1, 2].map(() => draftSlot(platform, 'A', 'n'));
+  const payload = {title:'笔记',body:'第一版',tags:[],checklist:[],encrypted:false};
+  assert.ok(old.write(payload, 'v1'));
+  latest.read();
+  assert.ok(latest.write({...payload, body:'第二版'}, 'v1'));
+  assert.equal(old.write(payload, 'v1'), false);
+  assert.equal(old.clear(), false);
+  assert.equal(latest.read().payload.body, '第二版');
+});
+
+test('account switching during editing clears private overlays and backs up only to the original account', async () => {
+  const {storage, platform, open} = device();
+  let user = 'A';
+  const {page} = load({getNotebookNote:async()=>loadedNote({updatedAt:'v1'})}, platform, {
+    getAccessToken: () => user, getStoredUser: () => ({id:user}),
+    clearSession() {assert.fail('the new login must survive');},
+  });
+  await page.onLoad({id:'n1'});
+  page.onBodyInput({detail:{value:'未保存的普通笔记'}});
+  page.setData({showTagModal:true, showBookSheet:true, tagDraft:'私有标签', tags:['当前标签']});
+  user = 'B';
+  await page.onShow();
+  assert.equal(page.data.isLoggedIn, false);
+  assert.equal(page.data.tagDraft, '');
+  assert.equal(page.data.showTagModal || page.data.showBookSheet, false);
+  assert.equal(page.data.books.length + page.data.tags.length, 0);
+  assert.equal(storage.size, 1);
+  assert.equal((await open('B')).data.showDraft, false);
+  const original = await open('A');
+  original.restoreDraft();
+  assert.equal(original.data.body, '未保存的普通笔记');
+});
+
+test('401 clears all editor sheets, saved fields and passwords without making a plaintext backup for encrypted notes', async () => {
+  const {storage,open} = device();
+  const page = await open('A', {
+    getNotebookNote:async()=>loadedNote({encrypted:true, tags:['私有标签']}),
+    updateNotebookNote:async()=>{ throw {statusCode:401}; },
+  });
+  page.onTitleInput({detail:{value:'私有笔记'}});
+  page.setData({showPasswordModal:true, passwordValue:'abc123', passwordConfirm:'abc123', showTagModal:true, tagDraft:'私有标签',showBookSheet:true});
+  await page.saveNow({silent:true});
+  assert.equal(storage.size, 0);
+  assert.equal(page.data.isLoggedIn, false);
+  assert.equal(page.data.showTagModal || page.data.showBookSheet || page.data.showPasswordModal, false);
+  assert.equal(page.data.books.length + page.data.tags.length, 0);
+  assert.equal(page.data.title + page.data.body + page.data.tagDraft + page.data.passwordValue + page.data.passwordConfirm, '');
+  for (const field of ['showTagModal','showBookSheet','showPasswordModal']) {
+    assert.ok(template.includes('wx:if="{{isLoggedIn && ' + field + '}}"'));
+  }
+});
+
+test('clearing all contents of an existing note leaves the validation error visible on return', async () => {
+  const {open} = device();
+  const page = await open('A');
+  page.onTitleInput({detail:{value:''}});
+  page.onBodyInput({detail:{value:''}});
+  assert.equal(await page.saveNow(), false);
+  page.onHide();
+  await page.onShow();
+  assert.equal(page.data.saveState, 'error');
+  assert.equal(page.data.saveLabel, '笔记不能为空');
+  page.onBodyInput({detail:{value:'有效正文'}});
+  assert.equal(await page.saveNow(), true);
+  assert.equal(page.data.saveState, 'saved');
+});
 
 test('editor ignores legacy media without download or destructive API calls', async () => {
   let mediaCalls = 0;

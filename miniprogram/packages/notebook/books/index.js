@@ -8,12 +8,15 @@ const {
 } = require("../utils/notebook-api");
 const { bookTheme } = require("../utils/notebook-format");
 const { getAccessToken, clearSession } = require("../../../utils/auth");
+const { motionClass } = require("../../../utils/ui-motion");
+const { dismissSheet, finishSheetClose } = require("../../../utils/sheet-motion");
 
 const palette = ["#2d5bff", "#20a97a", "#ff765e", "#7b61ff", "#e8a33d"];
 
 Page({
   data: {
     isLoggedIn: false,
+    motionClass: "",
     loading: false,
     busy: false,
     error: "",
@@ -41,11 +44,12 @@ Page({
   onShow() {
     this._active = true;
     const loggedIn = Boolean(getAccessToken());
-    this.setData({ isLoggedIn: loggedIn });
+    this.setData({ isLoggedIn: loggedIn, motionClass: motionClass?.() || "" });
     if (loggedIn) this.loadBooks();
   },
 
   onHide() {
+    finishSheetClose(this);
     this._active = false;
     this._generation = (this._generation || 0) + 1;
   },
@@ -140,17 +144,19 @@ Page({
     this.measureSheetViewport();
     this.setData({ createOpen: true, newBookName: "", nameValid: false, selectedColor: palette[0] });
   },
-  closeCreate() {
+  closeCreate(event) {
     if (this.data.busy) return;
     this.dismissCreateKeyboard();
-    this.setData({ createOpen: false });
+    dismissSheet(this, event, "createOpen", { createOpen: false });
   },
   stopPropagation() {},
   openBookMenu(event) {
     const book = this.data.books.find(item => item.id === event.currentTarget.dataset.id);
     if (book && !this.data.busy) this.setData({ selectedBook: book });
   },
-  closeBookMenu() { if (!this.data.busy) this.setData({ selectedBook: null }); },
+  closeBookMenu(event) {
+    if (!this.data.busy) dismissSheet(this, event, "selectedBook", { selectedBook: null });
+  },
   renameBook(event) {
     if (this.data.busy) return;
     const id = event && event.currentTarget.dataset.id;

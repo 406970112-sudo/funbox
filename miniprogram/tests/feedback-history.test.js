@@ -172,3 +172,16 @@ test("a response from the prior login does not expose or acknowledge its feedbac
   assert.equal(page.data.item, null);
   assert.equal(pending.length, 1);
 });
+
+test("feedback history and detail reapply motion preferences when shown again", async () => {
+  for (const route of ["history", "detail"]) {
+    mockWeChat();
+    const page = createPage("../pages/feedback/" + route + "/index");
+    page.loadFeedback = page.loadPage = () => {};
+    for (const [motion, expected] of [["off", "motion-reduced motion-off"], ["light", "motion-reduced motion-light"], ["full", ""]]) {
+      wx.getStorageSync = key => key === "funboxInteractionPreferencesV1" ? { motion } : "";
+      await page.onShow();
+      assert.equal(page.data.motionClass, expected, route);
+    }
+  }
+});

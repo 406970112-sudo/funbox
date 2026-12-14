@@ -10,7 +10,7 @@ const {
   loadCustomWheelItems,
   saveCustomWheelItems,
 } = require("../utils/party-logic");
-const { reduceMotionEnabled } = require("../../../utils/ui-motion");
+const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
 
 const SHAKE_THRESHOLD = 1.65;
@@ -64,7 +64,7 @@ Page({
     const savedCustom = loadCustomWheelItems();
     const initialSeats = decorateSeats(drawSeats(this.data.playerNames, 4), true);
     this.setData({
-      reduceMotion: reduceMotionEnabled(),
+      motionClass: motionClass(), reduceMotion: reduceMotionEnabled(),
       diceList: attachDiceCoords(initialRoll.dice, "rest"),
       diceTotal: initialRoll.total,
       dicePattern: initialRoll.pattern,
@@ -75,24 +75,48 @@ Page({
   },
 
   onShow() {
-    this.setData({ reduceMotion: reduceMotionEnabled() });
-    this.startShakeWatch();
-    if (this.data.activeTab === 1) {
-      setTimeout(() => this.drawWheelCanvas(), 60);
-    }
+    this._hidden = false;
+    this.setData({ motionClass: motionClass(), reduceMotion: reduceMotionEnabled() });
+    this.activateTab();
   },
 
   onHide() {
+    this._hidden = true;
     this.stopShakeWatch();
-    this.clearTimers();
+    this.finishPending();
   },
 
   onUnload() {
+    this._hidden = true;
     this.stopShakeWatch();
     this.clearTimers();
+    this._finalState = null;
+  },
+
+  activateTab() {
+    if (this._hidden) return;
+    if (this.data.activeTab === 0) this.startShakeWatch();
+    if (this.data.activeTab === 1) {
+      if (this._drawTimer) clearTimeout(this._drawTimer);
+      this._drawTimer = setTimeout(() => this.drawWheelCanvas(), 60);
+    }
+  },
+
+  // The draw happens once, before the first animation frame. Hiding the page
+  // skips the remaining frames without re-rolling, celebrating or opening a cup.
+  finishPending() {
+    this.clearTimers();
+    if (this._finalState) {
+      this.setData(this._finalState);
+      this._finalState = null;
+    }
   },
 
   clearTimers() {
+    if (this._drawTimer) clearTimeout(this._drawTimer);
+    this._drawTimer = null;
+    (this._cupTimers || []).forEach(id => clearTimeout(id));
+    this._cupTimers = [];
     if (this._diceTimer) clearTimeout(this._diceTimer);
     if (this._wheelTimer) clearTimeout(this._wheelTimer);
     if (this._seatTimers && this._seatTimers.length) {
@@ -120,9 +144,9 @@ Page({
   startShakeWatch() {
     if (this._shakeBound || typeof wx === "undefined" || typeof wx.onAccelerometerChange !== "function") return;
     this._shakeBound = true;
-    this._lastShakeAt = 0;
+    this._lastShakeAt = Date.now();
     this._onAccel = (res) => {
-      if (this.data.activeTab !== 0) return;
+      if (this._hidden || this.data.activeTab !== 0 || this.data.cupClosed) return;
       const magnitude = Math.sqrt((res.x || 0) ** 2 + (res.y || 0) ** 2 + (res.z || 0) ** 2);
       const now = Date.now();
       if (magnitude > SHAKE_THRESHOLD && now - this._lastShakeAt > SHAKE_COOLDOWN_MS) {
@@ -158,13 +182,11 @@ Page({
 
   switchTab(event) {
     const idx = Number(event.currentTarget.dataset.index);
-    if (idx === this.data.activeTab) return;
+    if (![0, 1, 2].includes(idx) || idx === this.data.activeTab) return;
+    this.stopShakeWatch();
+    this.finishPending();
     if (haptics && haptics.tapLight) haptics.tapLight();
-    this.setData({ activeTab: idx }, () => {
-      if (idx === 1) {
-        setTimeout(() => this.drawWheelCanvas(), 60);
-      }
-    });
+    this.setData({ activeTab: idx }, () => this.activateTab());
   },
 
   // ================= DICE =================
@@ -188,13 +210,22 @@ Page({
   },
 
   rollDice() {
-    if (this.data.diceRolling || this.data.cupShaking) return;
+    if (this._hidden || this.data.activeTab !== 0 || this.data.diceRolling || this.data.cupShaking) return;
     if (this._diceTimer) clearTimeout(this._diceTimer);
     const token = (this._diceRunToken || 0) + 1;
     this._diceRunToken = token;
 
     const finalResult = rollDiceValues(this.data.diceCount);
     const reduced = this.data.reduceMotion;
+    if (!reduced) {
+      this._finalState = {
+        diceList: attachDiceCoords(finalResult.dice, "rest", this.data.diceList),
+        diceTotal: finalResult.total,
+        dicePattern: finalResult.pattern,
+        cupClosed: this.data.cupMode,
+        diceRolling: false, cupShaking: false, trayShaking: false,
+      };
+    }
 
     if (this.data.cupMode) {
       this._pendingCupResult = finalResult;
@@ -222,15 +253,13 @@ Page({
         diceTotal: finalResult.total,
         dicePattern: finalResult.pattern,
       });
-      setTimeout(() => {
+      this._cupTimers = [220, 440].map(delay => setTimeout(() => {
         if (this._diceRunToken === token && haptics && haptics.tapLight) haptics.tapLight();
-      }, 220);
-      setTimeout(() => {
-        if (this._diceRunToken === token && haptics && haptics.tapLight) haptics.tapLight();
-      }, 440);
+      }, delay));
       this._diceTimer = setTimeout(() => {
         if (this._diceRunToken !== token) return;
         this._diceTimer = null;
+        this._finalState = null;
         if (haptics && haptics.tapMedium) haptics.tapMedium();
         this.setData({
           cupShaking: false,
@@ -281,6 +310,7 @@ Page({
 
       // Final landing frame: glide cleanly into resting layout with spring settle
       this._diceTimer = null;
+      this._finalState = null;
       const landed = attachDiceCoords(finalResult.dice, "rest", this.data.diceList);
       this.setData({
         diceList: landed,
@@ -320,12 +350,13 @@ Page({
   // ================= SPIN WHEEL =================
   drawWheelCanvas() {
     const items = this.data.wheelItems || [];
-    if (!items.length || typeof wx === "undefined") return;
+    if (this._hidden || this.data.activeTab !== 1 || !items.length || !wx.createSelectorQuery) return;
     const query = wx.createSelectorQuery();
     query
       .select("#partyWheelCanvas")
       .fields({ node: true, size: true })
       .exec((res) => {
+        if (this._hidden || this.data.activeTab !== 1 || items !== this.data.wheelItems) return;
         const target = res && res[0];
         if (!target || !target.node) return;
         const canvas = target.node;
@@ -385,7 +416,7 @@ Page({
   },
 
   spinWheel() {
-    if (this.data.wheelSpinning) return;
+    if (this._hidden || this.data.activeTab !== 1 || this.data.wheelSpinning) return;
     const items = this.data.wheelItems || [];
     if (items.length < 2) {
       this.showToast("至少需要 2 个选项", "info");
@@ -405,6 +436,8 @@ Page({
       return;
     }
 
+    const result = { wheelSpinning: false, wheelResult: spin.hitLabel };
+    this._finalState = result;
     this.setData({
       wheelSpinning: true,
       wheelAngle: spin.nextAngle,
@@ -414,11 +447,10 @@ Page({
 
     if (this._wheelTimer) clearTimeout(this._wheelTimer);
     this._wheelTimer = setTimeout(() => {
+      if (this._hidden || this._finalState !== result) return;
       this._wheelTimer = null;
-      this.setData({
-        wheelSpinning: false,
-        wheelResult: spin.hitLabel,
-      });
+      this._finalState = null;
+      this.setData(result);
       this.triggerConfetti();
       if (haptics && haptics.notifySuccess) haptics.notifySuccess();
     }, 3450);
@@ -535,6 +567,7 @@ Page({
 
   finishSeatReveal(token) {
     if (this._seatRunToken !== token || this.data.seatPhase === "idle") return;
+    this._finalState = null;
     const dealer = this.data.seats && this.data.seats[0];
     this.setData({
       seatPhase: "idle",
@@ -563,7 +596,7 @@ Page({
   },
 
   shuffleSeats() {
-    if (this.data.seatPhase !== "idle") return;
+    if (this._hidden || this.data.activeTab !== 2 || this.data.seatPhase !== "idle") return;
     if (this._seatTimers && this._seatTimers.length) {
       this._seatTimers.forEach((id) => clearTimeout(id));
       this._seatTimers = [];
@@ -587,6 +620,10 @@ Page({
     }
 
     // Stage 1: Flip current cards face-down first (no spoiler!), then swap shuffled data while hidden
+    this._finalState = {
+      seats: decorateSeats(nextSeats), seatPhase: "idle", dealerSuspense: false,
+      seatStatusText: this.data.playerCount === 4 ? "4 人自动配东南西北" : "随机生成先手顺位",
+    };
     if (haptics && haptics.tapMedium) haptics.tapMedium();
     const hiddenCurrent = decorateSeats(this.data.seats, false);
     this.setData({
@@ -645,6 +682,7 @@ Page({
   },
 
   copySeats() {
+    if (this.data.seatPhase !== "idle") return;
     const text = formatSeatsCopyText(this.data.seats);
     if (!text) return;
     wx.setClipboardData({

@@ -11,6 +11,7 @@ function page(kind, api = {}, wx = {}) {
     require(name) {
       if (name.includes('notebook-api')) return { notebookErrorMessage: error => error.message, isNotebookUnauthorized: () => false, listNotebookBooks: async () => [], ...api };
       if (name.includes('notebook-format')) return format;
+      if (name.includes('sheet-motion')) return require('../utils/sheet-motion');
       return { getAccessToken: () => 'token', clearSession() {} };
     }, wx: { showToast() {}, ...wx }, setTimeout, clearTimeout,
   });
@@ -19,6 +20,25 @@ function page(kind, api = {}, wx = {}) {
   return result;
 }
 const event = dataset => ({ currentTarget: { dataset } });
+
+test('sheets respect busy states, hidden pages and reduced motion', () => {
+  const books = page('books');
+  books.openCreate();
+  books.setData({busy:true});
+  books.closeCreate({type:'tap'});
+  assert.equal(books.data.createOpen, true);
+  assert.ok(!books.data.closingSheet);
+  books.setData({busy:false});
+  books.closeCreate({type:'tap'});
+  assert.equal(books.data.closingSheet, 'createOpen');
+  books.onHide();
+  assert.equal(books.data.createOpen, false);
+  const search = page('search');
+  search.setData({motionClass:'motion-reduced motion-light'});
+  search.openFilters();
+  search.closeFilters({type:'tap'});
+  assert.equal(search.data.filterOpen, false);
+});
 
 test('search applies book, tag and favorite together only after confirming draft', async () => {
   const calls = [];

@@ -10,7 +10,7 @@ function loadPage(relativePath, stubs = {}, wx = {}) {
   let definition;
   const source = fs.readFileSync(path.resolve(ROOT, relativePath), "utf8");
   vm.runInNewContext(source, {
-    require: (request) => stubs[request] || {},
+    require: (request) => stubs[request] || (request.endsWith("/sheet-motion") ? require("../utils/sheet-motion") : {}),
     Page: (page) => { definition = page; },
     wx,
     console,
@@ -543,6 +543,50 @@ test("detail favorite request releases busy state when page hides during update"
   assert.equal(page.data.favoriteBusy, false);
 });
 
+test("detail dismisses a manual sheet on hide but clears password values and programmatic closes immediately", () => {
+  const page = pageInstance(loadPage("packages/notebook/detail/index.js"), {showMoreSheet: true});
+  page.closeMore({type:"tap"});
+  assert.equal(page.data.closingSheet, "showMoreSheet");
+  assert.equal(page.data.showMoreSheet, true);
+  page.onHide();
+  assert.equal(page.data.showMoreSheet, false);
+  assert.equal(page.data.closingSheet, "");
+  page.setData({showMoreSheet:true});
+  page.closeMore();
+  assert.equal(page.data.showMoreSheet, false);
+  page.setData({showUnlockSheet:true, unlockPassword:"secret", passwordVisible:true});
+  page.closeUnlockSheet({type:"tap"});
+  assert.equal(page.data.unlockPassword, "");
+  assert.equal(page.data.passwordVisible, false);
+  assert.equal(page.data.showUnlockSheet, false);
+});
+
+test("an account switch clears open detail sheets and ignores a stale unlock response", async () => {
+  let token = "A", rejectUnlock;
+  const page = pageInstance(loadPage("packages/notebook/detail/index.js", {
+    "../utils/notebook-api": {
+      unlockNotebook: () => new Promise((_, reject) => {rejectUnlock = reject;}),
+      isNotebookUnauthorized: () => true,
+    },
+    "../../../utils/auth": {
+      getAccessToken: () => token,
+      clearSession: () => assert.fail("must not invalidate the new account"),
+    },
+  }));
+  page.onLoad({id:"private"});
+  page.loadNote = () => {};
+  page.setData({title:"private", showMoreSheet:true, showUnlockSheet:true, passwordVisible:true, unlockPassword:"secret"});
+  const unlocking = page.submitUnlock();
+  page.onHide();
+  token = "B";
+  page.onShow();
+  rejectUnlock(new Error("unauthorized"));
+  await unlocking;
+  assert.equal(page.data.isLoggedIn, true);
+  assert.equal(page.data.showMoreSheet || page.data.showUnlockSheet || page.data.unlockBusy, false);
+  assert.equal(page.data.unlockPassword + page.data.title, "");
+});
+
 test("detail allows direct checklist toggling and updates summary counts", async () => {
   const updates = [];
   const page = pageInstance(loadPage("packages/notebook/detail/index.js", {
@@ -571,6 +615,108 @@ test("detail allows direct checklist toggling and updates summary counts", async
   assert.equal(updates[0].patch.checklist[0].done, true);
   assert.equal(page.data.checklistDone, 2);
   assert.equal(page.data.summaryLabel, "4 字 · 清单 2/2");
+});
+
+function checklistPage() {
+  const writes = [];
+  const guards = [];
+  let token = "A";
+  const page = pageInstance(loadPage("packages/notebook/detail/index.js", {
+    "../utils/notebook-api": {
+      updateNotebookNote: (id, {checklist}) => new Promise((resolve, reject) => {
+        writes.push({ checklist, finish: () => resolve({ id, checklist }), reject });
+      }),
+      notebookErrorMessage: error => error.message,
+      isNotebookUnauthorized: () => false,
+      isNotebookLockedError: () => false,
+    },
+    "../../../utils/auth": { getAccessToken: () => token },
+  }, {
+    showToast() {},
+    enableAlertBeforeUnload: ({message}) => guards.push(message),
+    disableAlertBeforeUnload: () => guards.push(""),
+  }), {
+    loading: false, isLoggedIn: true,
+    checklist: ["A", "B", "C"].map(id => ({id, text:id, done:false})),
+  });
+  page._active = true;
+  page._note = {id:"note"};
+  page.noteId = "note";
+  const tap = index => page.toggleChecklistItem({currentTarget:{dataset:{index}}});
+  return {page, writes, guards, tap, switchUser: () => {token = "B";}};
+}
+
+test("checklist accepts quick taps, serializes the latest snapshot and celebrates after sync only", async () => {
+  const {page, writes, tap} = checklistPage();
+  assert.equal(page.data.checklistMotionItemId, "");
+  const saving = tap(0);
+  assert.equal(page.data.checklistMotionItemId, "A");
+  tap(1);
+  tap(2);
+  assert.equal(page.data.checklistMotionItemId, "C");
+  assert.equal(page.data.checklistDone, 3);
+  assert.equal(writes.length, 1);
+  assert.ok(!page.data.confettiTrigger);
+  writes[0].finish();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes.length, 2);
+  assert.ok(writes[1].checklist.every(item => item.done));
+  assert.equal(page.data.checklistDone, 3);
+  assert.ok(!page.data.confettiTrigger);
+  writes[1].finish();
+  await saving;
+  assert.ok(page.data.confettiTrigger);
+  assert.equal(page.data.toastNonce, 1);
+  assert.equal(page.data.checklistBusy, false);
+});
+
+test("undoing the last check during a pending save suppresses stale completion feedback", async () => {
+  const {page, writes, tap} = checklistPage();
+  page.setData({motionClass:"motion-reduced motion-off"});
+  const saving = tap(0);
+  tap(1);
+  tap(2);
+  assert.equal(page.data.checklistMotionItemId, "");
+  tap(2);
+  writes[0].finish();
+  await new Promise(resolve => setImmediate(resolve));
+  writes[1].finish();
+  await saving;
+  assert.equal(page.data.checklistDone, 2);
+  assert.equal(page.data.toastNonce, 0);
+  assert.ok(!page.data.confettiTrigger);
+});
+
+test("failed checklist keeps unsent toggles on return and retry uses the latest state", async () => {
+  const {page, writes, guards, tap} = checklistPage();
+  const saving = tap(0);
+  tap(1);
+  page.onHide();
+  writes[0].reject(new Error("offline"));
+  await saving;
+  page.onShow();
+  assert.match(guards.at(-1), /未同步/);
+  assert.equal(page.data.checklistDone, 2);
+  assert.ok(page.data.checklistError);
+  assert.equal(page.data.checklistBusy, false);
+  const retry = page.retryChecklist();
+  assert.equal(writes[1].checklist.filter(item => item.done).length, 2);
+  writes[1].finish();
+  await retry;
+  assert.equal(guards.at(-1), "");
+  assert.ok(!page.data.checklistError);
+  assert.equal(page.data.checklistDone, 2);
+});
+
+test("changing account while a checklist is syncing stops the queued write", async () => {
+  const {page, writes, tap, switchUser} = checklistPage();
+  const saving = tap(0);
+  tap(1);
+  switchUser();
+  writes[0].finish();
+  await saving;
+  assert.equal(writes.length, 1);
+  assert.equal(page.data.toastNonce, 0);
 });
 
 test("notebook home supports switching sort order and extended book colors", () => {

@@ -29,6 +29,33 @@ button::after {
   min-height: 76rpx;
 }
 
+.draft-card {
+  margin: 42rpx 28rpx;
+  padding: 36rpx 28rpx;
+  border-radius: 28rpx;
+  background: #fff;
+  color: var(--fb-muted);
+  text-align: center;
+  font-size: 26rpx;
+  overflow-y: auto;
+}
+
+.draft-card .state-title { display: block; margin: 18rpx 0; }
+.draft-preview {
+  display: block;
+  padding: 22rpx;
+  margin-bottom: 22rpx;
+  border-radius: 18rpx;
+  background: var(--fb-canvas);
+  color: var(--fb-ink-secondary);
+  text-align: left;
+  word-break: break-all;
+}
+
+.motion-reduced .editor-skeleton-title,
+.motion-reduced .editor-skeleton-date,
+.motion-reduced .editor-skeleton-line { animation: none; }
+
 .book-pill {
   display: inline-flex;
   align-items: center;
@@ -82,6 +109,26 @@ button::after {
 
 .save-error {
   color: var(--fb-danger);
+}
+
+.encryption-warning {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0 28rpx 12rpx;
+  padding: 0 18rpx;
+  border-radius: 16rpx;
+  background: #fff3e9;
+  font-size: 23rpx;
+  color: #984610;
+}
+
+.encryption-warning text { flex: 1; }
+.encryption-warning button {
+  flex-shrink: 0;
+  padding: 22rpx 12rpx;
+  font-size: inherit;
+  color: var(--fb-primary);
 }
 
 .save-saving {
@@ -519,7 +566,7 @@ button::after {
   padding: 18rpx 32rpx calc(30rpx + env(safe-area-inset-bottom));
   border-radius: 38rpx 38rpx 0 0;
   background: #fff;
-  animation: nb-sheet-up .2s ease-out;
+  animation: nb-sheet-up var(--fb-sheet, 260ms) ease-out;
 }
 
 .tag-modal {
@@ -657,7 +704,7 @@ button::after {
   padding: 18rpx 30rpx calc(28rpx + env(safe-area-inset-bottom));
   border-radius: 38rpx 38rpx 0 0;
   background: #fff;
-  animation: nb-sheet-up .2s ease-out;
+  animation: nb-sheet-up var(--fb-sheet, 260ms) ease-out;
 }
 
 .sheet-handle {

@@ -1,6 +1,6 @@
 <import src="/templates/discover-entry.wxml" />
 
-<view class="discover-page {{reduceMotion ? 'motion-reduced' : ''}}">
+<view class="discover-page {{motionClass}}">
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
   <view class="discover-hero">
     <view class="brand-group">
@@ -41,6 +41,8 @@
     <view class="category-seg-item {{activeCategory === 'fun' ? 'category-seg-active' : ''}}" data-category="fun" bindtap="selectCategory" role="tab">趣味娱乐</view>
   </view>
 
+  <include src="/templates/entry-status.wxml" />
+
   <!-- Group 1: Life Queries -->
   <view wx:if="{{toolGroups.life && (activeCategory === 'all' || activeCategory === 'life')}}" class="tool-group">
     <view class="group-head">
@@ -48,19 +50,19 @@
       <text class="group-note">官方公告数据 · 随时可查</text>
     </view>
     <view class="discover-grid">
-      <block wx:if="{{(featureEntries.holidays && featureEntries.holidays !== 'hidden')}}"><template is="discover-holidays" data="{{card: holidayCard}}" /></block>
+      <block wx:if="{{(featureEntries.holidays && featureEntries.holidays !== 'hidden')}}"><template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays}}" /></block>
     </view>
   </view>
 
   <!-- Group 2: Notes & Fun -->
-  <view wx:if="{{activeCategory === 'all' && (toolGroups.notes || toolGroups.fun)}}" class="tool-group">
+  <view wx:if="{{entryState !== 'loading' && activeCategory === 'all' && (toolGroups.notes || toolGroups.fun)}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">记录与趣味</text>
       <text class="group-note">灵感留档 · 聚会解闷</text>
     </view>
     <view class="discover-grid">
-      <block wx:if="{{toolGroups.notes}}"><template is="discover-notebook" /></block>
-      <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" /></block>
+      <block wx:if="{{toolGroups.notes}}"><template is="discover-notebook" data="{{status: featureEntries.notebook}}" /></block>
+      <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
       <block wx:if="{{featureEntries.party !== 'hidden'}}"><template is="discover-party" /></block>
     </view>
   </view>
@@ -71,26 +73,26 @@
       <text class="group-note">文字、清单与私密加密</text>
     </view>
     <view class="discover-grid">
-      <template is="discover-notebook" />
+      <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
     </view>
   </view>
 
-  <view wx:elif="{{activeCategory === 'fun' && toolGroups.fun}}" class="tool-group">
+  <view wx:elif="{{entryState !== 'loading' && activeCategory === 'fun' && toolGroups.fun}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">趣味娱乐</text>
       <text class="group-note">聚会摇骰定庄 · 热门表情包</text>
     </view>
     <view class="discover-grid">
       <block wx:if="{{featureEntries.party !== 'hidden'}}"><template is="discover-party" /></block>
-      <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" /></block>
+      <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
     </view>
   </view>
 
-  <view wx:if="{{activeCategory === 'all' ? !toolGroups.life && !toolGroups.notes && !toolGroups.fun : !toolGroups[activeCategory]}}" class="discover-empty fb-card">
+  <view wx:if="{{entryState === 'ready' && (activeCategory === 'all' ? !toolGroups.life && !toolGroups.notes && !toolGroups.fun : !toolGroups[activeCategory])}}" class="discover-empty fb-card">
     <text>该分类暂无可用工具</text>
   </view>
 
-  <view class="discover-footer" aria-hidden="true">
+  <view wx:if="{{entryState !== 'loading'}}" class="discover-footer" aria-hidden="true">
     <view class="footer-dot" />
     <text>更多实用小工具持续上新中</text>
   </view>

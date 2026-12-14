@@ -1,6 +1,7 @@
 <import src="/templates/note-art.wxml" />
-<view class="detail-page">
+<view class="detail-page {{motionClass}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
+  <fb-confetti trigger="{{confettiTrigger}}" />
   <block wx:if="{{isLoggedIn}}">
     <view wx:if="{{loading}}" class="state-card">
       <view class="skeleton-title"></view>
@@ -54,7 +55,10 @@
       </block>
 
       <block wx:else>
-        <view class="reading-card">
+        <view class="reading-card {{vaultJustUnlocked ? 'reading-card-unlocked' : ''}}">
+          <view wx:if="{{vaultJustUnlocked}}" class="vault-dissolve-fog" aria-hidden="true">
+            <view class="vault-dissolve-dial">✓</view>
+          </view>
           <view class="detail-heading">
             <text class="detail-title" user-select>{{title}}</text>
             <view class="detail-meta-row">
@@ -76,7 +80,10 @@
                 <nb-icon name="checklist" tone="primary" size="{{30}}" />
                 <text class="detail-card-title">待办清单</text>
               </view>
-              <text class="check-progress-pill">{{checklistDone}} / {{checklist.length}}</text>
+              <text class="check-progress-pill {{checklistDone === checklist.length ? 'check-progress-all-done' : ''}}">{{checklistDone}} / {{checklist.length}}</text>
+            </view>
+            <view class="nb-check-bar-track" aria-hidden="true">
+              <view class="nb-check-bar-fill {{checklistDone === checklist.length ? 'nb-check-bar-done' : ''}}" style="width: {{checklist.length ? (checklistDone * 100 / checklist.length) : 0}}%;"></view>
             </view>
             <view
               wx:for="{{checklist}}"
@@ -88,12 +95,16 @@
               role="checkbox"
               aria-checked="{{item.done}}"
             >
-              <view class="detail-check-box {{item.done ? 'is-done' : ''}}">
+              <view class="detail-check-box {{item.done ? 'is-done' : ''}} {{item.done && item.id === checklistMotionItemId ? 'check-pop' : ''}}">
                 <nb-icon wx:if="{{item.done}}" name="check" tone="white" size="{{26}}" />
               </view>
-              <text class="detail-check-text {{item.done ? 'text-done' : ''}}">{{item.text}}</text>
+              <view class="detail-check-text"><text class="{{item.done ? 'text-done' : ''}}">{{item.text}}</text></view>
             </view>
-            <text class="check-tap-tip">轻点条目即可直接勾选完成</text>
+            <view wx:if="{{checklistError}}" class="check-sync-error" role="alert">
+              <text>{{checklistError}}</text>
+              <button bindtap="retryChecklist" hover-class="nb-tap-btn">重新同步</button>
+            </view>
+            <text wx:else class="check-tap-tip" role="status">{{checklistBusy ? '正在同步，可继续勾选…' : '轻点条目即可直接勾选完成'}}</text>
           </view>
 
           <text wx:if="{{!body && !checklist.length}}" class="empty-body-hint">这条笔记暂时还没有正文内容，点击下方按钮开始补充。</text>
@@ -140,7 +151,7 @@
     <button class="primary-button" hover-class="nb-tap-btn" bindtap="openLogin">微信快捷登录</button>
   </view>
 
-  <view wx:if="{{showUnlockSheet}}" class="sheet-mask" catchtouchmove="noop" bindtap="closeUnlockSheet">
+  <view wx:if="{{isLoggedIn && showUnlockSheet}}" class="sheet-mask {{closingSheet === 'showUnlockSheet' ? 'fb-sheet-leaving' : ''}}" catchtouchmove="noop" bindtap="closeUnlockSheet">
     <view class="unlock-sheet" catchtap="noop">
       <view class="grabber"></view>
       <button class="sheet-close icon-button" hover-class="nb-tap-btn" bindtap="closeUnlockSheet" aria-label="关闭"><nb-icon name="close" size="{{32}}" /></button>
@@ -159,7 +170,7 @@
     </view>
   </view>
 
-  <view wx:if="{{showMoreSheet}}" class="sheet-mask" bindtap="closeMore" catchtouchmove="noop">
+  <view wx:if="{{isLoggedIn && showMoreSheet}}" class="sheet-mask {{closingSheet === 'showMoreSheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeMore" catchtouchmove="noop">
     <view class="more-sheet" catchtap="noop">
       <view class="grabber"></view>
       <text class="more-title">更多操作</text>

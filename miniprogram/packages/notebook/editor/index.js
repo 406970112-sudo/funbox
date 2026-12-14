@@ -11,8 +11,11 @@ const {
   isNotebookLockedError,
 } = require("../utils/notebook-api");
 const { bookTheme } = require("../utils/notebook-format");
-const { getAccessToken, clearSession } = require("../../../utils/auth");
-const { reduceMotionEnabled } = require("../../../utils/ui-motion");
+const { getAccessToken, getStoredUser, clearSession } = require("../../../utils/auth");
+const { reduceMotionEnabled, motionClass, shouldCelebrate } = require("../../../utils/ui-motion");
+const { dismissSheet, finishSheetClose } = require("../../../utils/sheet-motion");
+const { draftSlot } = require("../utils/notebook-draft");
+const haptics = require("../../../utils/haptics");
 
 function localID() {
   return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -46,11 +49,16 @@ Page({
     saveState: "saved",
     saveLabel: "开始输入后自动保存",
     saveConfirmed: false,
+    showDraft: false,
+    draftAsCopy: false,
+    draftPreview: "",
+    motionClass: "",
     showTagModal: false,
     tagDraft: "",
     tagError: "",
     tagSuggestions: DEFAULT_TAG_SUGGESTIONS,
     encrypted: false,
+    encryptionSetupFailed: false,
     showPasswordModal: false,
     passwordMode: "setup",
     passwordValue: "",
@@ -79,44 +87,65 @@ Page({
     this._dirty = false;
     this._saveTimer = null;
     this._savePromise = null;
-    this._saveAgain = false;
     this._lastPersistedEncrypted = false;
     this._editorLoaded = false;
     this.noteId = options.id ? decodeURIComponent(options.id) : "";
     this.initialBookId = options.bookId ? decodeURIComponent(options.bookId) : "";
-    const loggedIn = Boolean(getAccessToken());
+    this._editorToken = getAccessToken();
+    const loggedIn = Boolean(this._editorToken);
+    this._owner = getStoredUser?.()?.id;
+    if (loggedIn && this._owner) this._draftSlot = draftSlot(wx, this._owner, this.noteId);
     this.setData({ isLoggedIn: loggedIn, noteId: this.noteId, loading: loggedIn });
     this.setupViewport();
     const now = new Date();
     this.setData({ dateLabel: `${now.getMonth() + 1}月${now.getDate()}日 · 随手记录` });
-    if (loggedIn) this.loadEditor();
+    if (loggedIn) return this.loadEditor();
   },
 
   onHide() {
+    finishSheetClose(this);
     this._active = false;
+    this._celebrateOnSave = false;
     this.setData({ checklistMotionItemId: "", checklistCountMotion: 0, saveConfirmed: false });
     if (this._loadInFlightGeneration) this._retryLoadOnShow = true;
     this._loadGeneration = (this._loadGeneration || 0) + 1;
     this._loadInFlightGeneration = null;
     this._bookRefreshGeneration = (this._bookRefreshGeneration || 0) + 1;
-    this.saveNow({ silent: true });
+    if (this._dirty) this.flushBeforeLeaving();
   },
 
   onUnload() {
+    finishSheetClose(this);
     this._unloaded = true;
     this._active = false;
     this._loadGeneration = (this._loadGeneration || 0) + 1;
     this._bookRefreshGeneration = (this._bookRefreshGeneration || 0) + 1;
     clearTimeout(this._saveTimer);
-    this.saveNow({ silent: true, unloading: true });
+    clearTimeout(this._draftTimer);
+    if (this._dirty && !this.protectedContent()) this.flushBeforeLeaving();
     if (this._keyboardListener && typeof wx.offKeyboardHeightChange === "function") {
       wx.offKeyboardHeightChange(this._keyboardListener);
     }
   },
 
+  flushBeforeLeaving() {
+    if (!this.sameEditorSession()) {
+      this.endEditorSession();
+      return;
+    }
+    // Avoid silently repeating a failed create (its response could have been lost).
+    if (this.data.saveState === "error") this.backupDraft();
+    else this.saveNow({ silent: true, unloading: this._unloaded });
+  },
+
   async onShow() {
     this._active = true;
-    this.setData({ reduceMotion: reduceMotionEnabled() });
+    if (!this.sameEditorSession()) {
+      this.endEditorSession();
+      return;
+    }
+    this.setData({ reduceMotion: reduceMotionEnabled(), motionClass: motionClass?.() || "" });
+    this.guardUnsaved(this._dirty && (this.protectedContent() || !this._hasBackup));
     if (this.data.isLoggedIn) {
       if (!this._editorLoaded && (this._retryLoadOnShow || !this._loadInFlightGeneration)) {
         this._retryLoadOnShow = false;
@@ -125,9 +154,90 @@ Page({
         await this.refreshBooks();
       }
     }
-    if (this.noteId && !this._dirty && !this._savePromise) {
+    if (this.noteId && !this._dirty && !this._encrypting && !this._savePromise && this._editorLoaded
+        && !this.data.showDraft && this.data.saveState !== "error") {
       this.updateSaveIndicator("saved", this.data.encrypted ? "已加密 · 已自动保存" : "已自动保存");
     }
+  },
+
+  sameEditorSession() {
+    return !this._sessionEnded && (this._editorToken === undefined || (this._editorToken === getAccessToken()
+      && (!this._owner || this._owner === getStoredUser?.()?.id)));
+  },
+
+  protectedContent() {
+    return this.data.encrypted || this._lastPersistedEncrypted || this._encrypting;
+  },
+
+  guardUnsaved(enabled) {
+    if (!this._active || Boolean(enabled) === Boolean(this._leaveGuard)) return;
+    this._leaveGuard = Boolean(enabled);
+    if (enabled) {
+      wx.enableAlertBeforeUnload?.({ message: "修改尚未保存，离开将丢失本次修改。建议继续编辑并重试。" });
+    } else {
+      wx.disableAlertBeforeUnload?.();
+    }
+  },
+
+  offerDraft(note) {
+    if (!this._draftSlot || !this.sameEditorSession()) return;
+    this._baseUpdatedAt = note?.updatedAt || "";
+    const draft = this._draftSlot.read();
+    if (!draft) return;
+    if (note?.encrypted || note?.locked || JSON.stringify(draft.payload) === JSON.stringify(this.buildPayload())) {
+      this._draftSlot.clear();
+      return;
+    }
+    this._recovery = draft;
+    const { title, body, checklist } = draft.payload;
+    this.setData({
+      showDraft: true,
+      draftAsCopy: !!note && (!note.updatedAt || note.updatedAt !== draft.updatedAt),
+      draftPreview: (title || body || checklist[0]?.text || "未命名笔记").slice(0, 72),
+    });
+  },
+
+  discardDraft() {
+    if (!this._recovery || !this.sameEditorSession()) return;
+    if (!this._draftSlot.clear()) {
+      wx.showToast({ title: "草稿已变化，请重新打开", icon: "none" });
+      return;
+    }
+    this._recovery = null;
+    this.setData({ showDraft: false, draftPreview: "" });
+  },
+
+  restoreDraft() {
+    if (!this._recovery || !this.sameEditorSession() || this.protectedContent()) return;
+    const latest = this._draftSlot.read();
+    if (latest?.revision !== this._recovery.revision) {
+      this._recovery = null;
+      this.setData({ showDraft: false, draftPreview: "" });
+      return this.loadEditor();
+    }
+    const payload = this._recovery.payload;
+    const book = this._books.find(b => b.id === payload.bookId) || this._books[0];
+    // A changed server note is never replaced by a stale local snapshot.
+    if (this.data.draftAsCopy) this.noteId = "";
+    this.applyLoadedNote({ ...payload, id: this.noteId, bookId: book?.id || this.data.selectedBookId }, this._books);
+    this._recovery = null;
+    this.setData({ showDraft: false, draftPreview: "" });
+    this.scheduleSave();
+  },
+
+  backupDraft({ endingSession = false } = {}) {
+    clearTimeout(this._draftTimer);
+    this._draftTimer = null;
+    // The slot is fixed when the original owner opens this editor. On logout,
+    // only that slot may receive the final unsent ordinary text.
+    if (!this._dirty || (!endingSession && !this.sameEditorSession()) || this.data.showDraft) return;
+    if (this.protectedContent() || !this.hasContent()) {
+      this._draftSlot?.clear();
+      this._hasBackup = false;
+    } else {
+      this._hasBackup = this._draftSlot?.write(this.buildPayload(), this._baseUpdatedAt);
+    }
+    if (!endingSession) this.guardUnsaved(!this._hasBackup && this.hasContent());
   },
 
   setupViewport() {
@@ -184,18 +294,20 @@ Page({
     this.setData({ loading: true, error: "" });
     try {
       const [books, security] = await Promise.all([listNotebookBooks(), getNotebookSecurity()]);
-      if (!this._active || generation !== this._loadGeneration) return;
+      if (!this._active || generation !== this._loadGeneration || !this.sameEditorSession()) return;
       this._security = security || {};
       const themed = (books || []).map(book => ({ ...book, ...bookTheme(book.color), initial: String(book.name || "").trim().slice(0, 1) }));
       this._books = themed;
       if (this.noteId) {
         const note = await getNotebookNote(this.noteId);
-        if (!this._active || generation !== this._loadGeneration) return;
+        if (!this._active || generation !== this._loadGeneration || !this.sameEditorSession()) return;
         if (note.locked) {
+          this.offerDraft(note);
           this.setData({ loading: false, error: "这条加密笔记需要先在详情页解锁。" });
           return;
         }
         this.applyLoadedNote(note, themed);
+        this.offerDraft(note);
       } else {
         const selected = themed.find(book => book.id === this.initialBookId) || themed[0];
         const selectedIndex = selected ? Math.max(0, themed.findIndex(book => book.id === selected.id)) : 0;
@@ -210,9 +322,10 @@ Page({
           selectedBookFill: selected ? selected.fill : "#eaf2ff",
           selectedBookInk: selected ? selected.ink : "#2d5bff",
         });
+        this.offerDraft();
       }
     } catch (error) {
-      if (!this._active || generation !== this._loadGeneration) return;
+      if (!this._active || generation !== this._loadGeneration || !this.sameEditorSession()) return;
       if (isNotebookUnauthorized(error)) {
         this.handleUnauthorized();
         return;
@@ -228,7 +341,7 @@ Page({
     this._bookRefreshGeneration = generation;
     try {
       const books = await listNotebookBooks();
-      if (!this._active || generation !== this._bookRefreshGeneration) return;
+      if (!this._active || generation !== this._bookRefreshGeneration || !this.sameEditorSession()) return;
       const themed = (books || []).map(book => ({ ...book, ...bookTheme(book.color) }));
       const selected = themed.find(book => book.id === this.data.selectedBookId) || themed[0];
       const previousBookId = this.data.selectedBookId;
@@ -245,7 +358,7 @@ Page({
       });
       if (this.data.selectedBookId !== previousBookId) this.scheduleSave();
     } catch (error) {
-      if (!this._active || generation !== this._bookRefreshGeneration) return;
+      if (!this._active || generation !== this._bookRefreshGeneration || !this.sameEditorSession()) return;
       if (isNotebookUnauthorized(error)) this.handleUnauthorized();
       else wx.showToast({ title: notebookErrorMessage(error), icon: "none" });
     }
@@ -344,11 +457,15 @@ Page({
     if (!item) return;
     const done = !item.done;
     const checklist = this.data.checklist.map((entry, i) => i === index ? { ...entry, done } : entry);
+    const nextDone = checklist.filter(entry => entry.done).length;
+    const allCompleted = done && checklist.length >= 2 && nextDone === checklist.length;
     const { reduceMotion, checklistCountMotion } = this.data;
+    this._celebrateOnSave = allCompleted;
+    if (haptics && haptics.tapLight) haptics.tapLight();
     // A different animation name restarts the pop on consecutive taps.
     this.setData({
       checklist,
-      checklistDone: checklist.filter(entry => entry.done).length,
+      checklistDone: nextDone,
       checklistMotionItemId: done && !reduceMotion ? item.id : "",
       checklistCountMotion: reduceMotion ? 0 : checklistCountMotion === 1 ? 2 : 1,
     });
@@ -367,8 +484,10 @@ Page({
     this.setData({ showTagModal: true, tagDraft: "", tagError: "" });
   },
 
-  closeTagModal() {
-    this.setData({ showTagModal: false, tagDraft: "", tagError: "" });
+  closeTagModal(event) {
+    dismissSheet(this, this.protectedContent() ? null : event, "showTagModal", {
+      showTagModal: false, tagDraft: "", tagError: "",
+    });
     if (typeof wx.hideKeyboard === "function") wx.hideKeyboard();
   },
 
@@ -417,8 +536,8 @@ Page({
     this.setData({ showBookSheet: true });
   },
 
-  closeBookSheet() {
-    this.setData({ showBookSheet: false });
+  closeBookSheet(event) {
+    dismissSheet(this, event, "showBookSheet", { showBookSheet: false });
   },
 
   manageBooks() {
@@ -461,18 +580,22 @@ Page({
   },
 
   scheduleSave() {
-    if (this._hydrating || !this.data.isLoggedIn) return;
+    if (this._hydrating || !this.data.isLoggedIn || this.data.showDraft || !this.sameEditorSession()) return;
     this._dirty = true;
-    this.updateSaveIndicator("pending", "等待保存…");
+    if (!this.data.encryptionSetupFailed) this.updateSaveIndicator("pending", "等待保存…");
     clearTimeout(this._saveTimer);
+    clearTimeout(this._draftTimer);
+    if (this.protectedContent()) this.guardUnsaved(true);
+    else this._draftTimer = setTimeout(() => this.backupDraft(), 160);
+    if (this._encrypting) return;
     this._saveTimer = setTimeout(() => this.saveNow({ silent: true }), 650);
   },
 
   async saveNow(options = {}) {
     clearTimeout(this._saveTimer);
-    if (!this.data.isLoggedIn) return false;
+    if (!this.data.isLoggedIn || !this.sameEditorSession() || this.data.showDraft || this._encrypting) return false;
+    if (this._dirty) this.backupDraft();
     if (this._savePromise) {
-      this._saveAgain = this._saveAgain || this._dirty;
       return this._savePromise;
     }
     if (!this.hasContent()) {
@@ -489,7 +612,7 @@ Page({
     this._savePromise = (async () => {
       let saved = true;
       while (true) {
-        this._saveAgain = false;
+        if (!this.sameEditorSession()) return false;
         const payload = this.buildPayload();
         const snapshot = JSON.stringify(payload);
         if (options.unloading !== true) this.updateSaveIndicator("saving", "正在保存…");
@@ -497,7 +620,11 @@ Page({
           const note = this.noteId
             ? await updateNotebookNote(this.noteId, payload)
             : await createNotebookNote(payload);
+          if (!this.sameEditorSession()) return false;
+          if (payload.encrypted && note.encrypted !== true) throw new Error("未能确认加密，请重试");
+          const created = !this.noteId;
           this.noteId = note.id;
+          this._baseUpdatedAt = note.updatedAt || "";
           this._lastPersistedEncrypted = Boolean(note.encrypted);
           if (options.unloading !== true && this._active) {
             this.setData({
@@ -508,9 +635,17 @@ Page({
             });
           }
           this._dirty = JSON.stringify(this.buildPayload()) !== snapshot;
+          if (created && this._draftSlot) {
+            this._draftSlot.clear();
+            this._draftSlot = draftSlot(wx, this._owner, note.id);
+          }
+          if (this._dirty) this.backupDraft();
         } catch (error) {
+          if (!this.sameEditorSession()) return false;
           saved = false;
           this._dirty = true;
+          this.backupDraft();
+          if (this._unloaded) return false;
           if (isNotebookUnauthorized(error)) {
             this.handleUnauthorized();
           } else if (isNotebookLockedError(error)) {
@@ -518,18 +653,32 @@ Page({
             this._resumeSaveAfterUnlock = true;
             if (this._active) this.openPasswordModal("unlock");
           } else if (options.unloading !== true) {
-            this.updateSaveIndicator("error", notebookErrorMessage(error));
+            this.updateSaveIndicator("error", this._hasBackup ? "已存本机，点击重试" : notebookErrorMessage(error));
             if (!options.silent) wx.showToast({ title: notebookErrorMessage(error), icon: "none" });
           }
           break;
         }
-        if (!this._dirty && !this._saveAgain) break;
+        if (!this._dirty) break;
       }
       if (saved) {
         this._dirty = false;
+        clearTimeout(this._draftTimer);
+        clearTimeout(this._saveTimer);
+        this._draftSlot?.clear();
+        this._hasBackup = false;
+        this.guardUnsaved(false);
         if (options.unloading !== true && this._active) {
           this.updateSaveIndicator("saved", this.data.encrypted ? "已加密 · 已自动保存" : "已自动保存", true);
+          const list = this.data.checklist;
+          if (this._celebrateOnSave && list.length >= 2 && list.every(item => item.done && item.text.trim())) {
+            this.setData({
+              ...(shouldCelebrate?.() ? { confettiTrigger: Date.now() } : {}),
+              toastText: "待办清单已全部完成", toastTone: "success", toastNonce: (this.data.toastNonce || 0) + 1,
+            });
+            haptics.notifySuccess?.();
+          }
         }
+        this._celebrateOnSave = false;
       }
       return saved;
     })();
@@ -541,25 +690,51 @@ Page({
   },
 
   retrySave() {
+    if (this.data.encryptionSetupFailed) return this.toggleEncryption();
     return this.saveNow({ silent: false });
   },
 
   async saveAndClose() {
+    if (this.data.encryptionSetupFailed) return this.toggleEncryption();
+    if (this._closing || this._encrypting || this.data.showDraft) return;
     if (!this.hasContent()) {
       if (this.noteId) {
         wx.showToast({ title: "至少保留标题、正文或清单", icon: "none" });
         return;
       }
+      this._draftSlot?.clear();
+      this.guardUnsaved(false);
       wx.navigateBack();
       return;
     }
+    this._closing = true;
     const saved = await this.saveNow();
-    if (!saved) return;
+    this._closing = false;
+    if (!this._active || !this.sameEditorSession()) return;
+    if (!saved) {
+      if (this.protectedContent() && !this.data.showPasswordModal && this.data.isLoggedIn) {
+        wx.showModal({
+          title: "加密修改尚未保存",
+          content: "不会在本机保留明文草稿。离开后，本次未保存的修改将丢失。",
+          confirmText: "继续编辑", cancelText: "放弃修改",
+          success: result => {
+            if (result.cancel && this._active && this._dirty) {
+              clearTimeout(this._saveTimer);
+              this._dirty = false;
+              this.guardUnsaved(false);
+              wx.navigateBack();
+            }
+          },
+        });
+      }
+      return;
+    }
     wx.navigateBack();
   },
 
   async toggleEncryption() {
-    if (this.data.passwordBusy || this._savePromise) {
+    if (!this.sameEditorSession()) return;
+    if (this.data.passwordBusy || this._savePromise || (this._encrypting && !this.data.encryptionSetupFailed)) {
       wx.showToast({ title: "正在保存，请稍后再试", icon: "none" });
       return;
     }
@@ -567,8 +742,20 @@ Page({
       this.disableEncryption();
       return;
     }
+    // Suspend both autosave and local backups during setup or unlock.
+    this._encrypting = true;
+    this.setData({ encryptionSetupFailed: false });
+    clearTimeout(this._saveTimer);
+    clearTimeout(this._draftTimer);
+    this._hasBackup = false;
+    if (this._dirty) this.guardUnsaved(true);
+    if (this._draftSlot?.clear() === false) {
+      this.encryptionSetupError("本机草稿未能清除，请重试");
+      return;
+    }
     try {
       const security = await getNotebookSecurity();
+      if (!this.sameEditorSession() || this._unloaded) return;
       this._security = security || {};
       if (!security.hasPassword) {
         this.openPasswordModal("setup");
@@ -578,18 +765,37 @@ Page({
         this.openPasswordModal("unlock");
         return;
       }
-      wx.showModal({
-        title: "开启加密笔记？",
-        content: "标题、正文、清单和标签都会转为密文保存。",
-        confirmText: "开启加密",
-        success: result => {
-          if (result.confirm) this.applyEncryption();
-        },
-      });
+      this.confirmEncryption();
     } catch (error) {
+      if (!this.sameEditorSession() || this._unloaded) return;
       if (isNotebookUnauthorized(error)) this.handleUnauthorized();
-      else wx.showToast({ title: notebookErrorMessage(error), icon: "none" });
+      else this.encryptionSetupError(notebookErrorMessage(error));
     }
+  },
+
+  encryptionSetupError(message) {
+    // Keep both saves paused until the user explicitly chooses a mode.
+    this.setData({ encryptionSetupFailed: true });
+    this.updateSaveIndicator("error", "加密未完成，点击重试");
+    if (this._active) wx.showToast({ title: message, icon: "none" });
+  },
+
+  cancelEncryptionSetup() {
+    if (!this._encrypting) return;
+    this._encrypting = false;
+    this.setData({ encryptionSetupFailed: false });
+    if (this._dirty) this.scheduleSave();
+    else this.updateSaveIndicator("saved", this.noteId ? "已自动保存" : "开始输入后自动保存");
+  },
+
+  confirmEncryption() {
+    wx.showModal({
+      title: "开启加密笔记？",
+      content: "标题、正文、清单和标签都会转为密文保存。",
+      confirmText: "开启加密", cancelText: "普通保存",
+      success: result => result.confirm ? this.applyEncryption() : this.cancelEncryptionSetup(),
+      fail: () => this.encryptionSetupError("未能开启加密，请重试"),
+    });
   },
 
   openPasswordModal(mode) {
@@ -607,7 +813,7 @@ Page({
     this.setData({ passwordAcknowledged: !this.data.passwordAcknowledged, passwordError: "" });
   },
 
-  closePasswordModal() {
+  closePasswordModal(event) {
     if (this.data.passwordBusy) return;
     // A cancelled decrypt attempt remains encrypted. A failed encrypt attempt
     // retains its encryption intent so a later autosave cannot persist plaintext.
@@ -617,7 +823,9 @@ Page({
     this._resumeSaveAfterUnlock = false;
     const update = { showPasswordModal: false, passwordValue: "", passwordConfirm: "", passwordError: "" };
     if (restoreEncrypted !== null) update.encrypted = restoreEncrypted;
-    this.setData(update);
+    const immediate = this.data.passwordValue || this.data.passwordConfirm || restoreEncrypted;
+    dismissSheet(this, immediate ? null : event, "showPasswordModal", update);
+    this.cancelEncryptionSetup();
     if (typeof wx.hideKeyboard === "function") wx.hideKeyboard();
   },
 
@@ -655,24 +863,20 @@ Page({
     try {
       if (this.data.passwordMode === "setup") {
         await setNotebookPassword("set", "", password);
+        if (!this.sameEditorSession() || this._unloaded) return;
         this.setData({ passwordMode: "unlock", passwordConfirm: "" });
       }
       await unlockNotebook(password);
+      if (!this.sameEditorSession() || this._unloaded) return;
       this.setData({ passwordBusy: false, showPasswordModal: false, passwordValue: "", passwordConfirm: "" });
       if (this._resumeSaveAfterUnlock) {
         this._resumeSaveAfterUnlock = false;
         setTimeout(() => this.saveNow({ silent: false }), 0);
       } else if (!this.data.encrypted) {
-        wx.showModal({
-          title: "开启加密笔记？",
-          content: "标题、正文、清单和标签都会转为密文保存。",
-          confirmText: "开启加密",
-          success: result => {
-            if (result.confirm) this.applyEncryption();
-          },
-        });
+        this.confirmEncryption();
       }
     } catch (error) {
+      if (!this.sameEditorSession() || this._unloaded) return;
       if (isNotebookUnauthorized(error)) {
         this.handleUnauthorized();
         return;
@@ -685,7 +889,15 @@ Page({
   },
 
   async applyEncryption() {
-    if (this.data.passwordBusy) return;
+    if (this.data.passwordBusy || !this.sameEditorSession() || this._unloaded) return;
+    clearTimeout(this._draftTimer);
+    if (this._draftSlot?.clear() === false) {
+      this._encrypting = true;
+      this.encryptionSetupError("本机草稿未能清除，请重试");
+      return;
+    }
+    this._encrypting = false;
+    this._hasBackup = false;
     if (!this.hasContent()) {
       this.setData({ encrypted: true });
       wx.showToast({ title: "加密已开启", icon: "none" });
@@ -726,8 +938,38 @@ Page({
   },
 
   handleUnauthorized() {
+    if (!this.sameEditorSession()) return;
+    this.endEditorSession();
     clearSession();
-    this.setData({ isLoggedIn: false, loading: false, error: "" });
+  },
+
+  endEditorSession() {
+    this.guardUnsaved(false);
+    if (this._sessionEnded) return;
+    clearTimeout(this._saveTimer);
+    finishSheetClose(this);
+    this.backupDraft({ endingSession: true });
+    this._sessionEnded = true;
+    this._dirty = false;
+    this._editorLoaded = false;
+    this._draftSlot = null;
+    this._recovery = null;
+    this._books = [];
+    this._security = null;
+    this._editorToken = "";
+    this._owner = null;
+    this.noteId = "";
+    if (this._unloaded) return;
+    if (this._active) wx.hideKeyboard?.();
+    this.setData({
+      isLoggedIn: false, loading: false, error: "", noteId: "",
+      title: "", body: "", checklist: [], tags: [], wordCount: 0, checklistDone: 0,
+      showDraft: false, draftAsCopy: false, draftPreview: "",
+      showBookSheet: false, books: [], bookNames: [], selectedBookName: "", selectedBookId: "",
+      showTagModal: false, tagDraft: "", tagError: "",
+      showPasswordModal: false, passwordValue: "", passwordConfirm: "", passwordError: "",
+      passwordBusy: false, passwordAcknowledged: false, encryptionSetupFailed: false,
+    });
   },
 
   openLogin() {

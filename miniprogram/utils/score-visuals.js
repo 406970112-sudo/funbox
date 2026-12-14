@@ -71,23 +71,26 @@ function buildPokerChipStacks(potPoints, antePoints = 1) {
 }
 
 function buildHistorySparkline(rooms) {
-  const list = Array.isArray(rooms) ? [...rooms].reverse() : [];
-  if (!list.length) return { count: 0, winCount: 0, winRate: 0, netCents: 0, points: [] };
-  let winCount = 0;
-  let netCents = 0;
-  const values = list.map((r) => {
-    const cents = Number(r && r.selfAmountCents != null ? r.selfAmountCents : (r && r.amountCents) || 0);
-    if (cents > 0) winCount += 1;
-    netCents += cents;
-    return cents;
-  });
-  const maxAbs = Math.max(100, ...values.map((v) => Math.abs(v)));
+  // History returns newest first. The chart runs oldest to newest; keep its
+  // room IDs alongside the values even if a transferred seat has no settlement.
+  const roomIds = [], values = [];
+  for (const room of Array.isArray(rooms) ? rooms.slice().reverse() : []) {
+    const self = room?.participants?.find(p => p.id === room.selfParticipantId);
+    if (room?.gameType === "mahjong" && self?.status === "left" && Number.isSafeInteger(self.leftAtPoints)) continue;
+    const cents = self?.amountCents ?? room?.selfAmountCents ?? room?.amountCents;
+    if (!Number.isSafeInteger(cents)) continue;
+    roomIds.push(room.id);
+    values.push(cents);
+  }
+  const winCount = values.filter(value => value > 0).length;
+  const maxAbs = Math.max(1, ...values.map(Math.abs));
   return {
-    count: list.length,
+    count: values.length,
     winCount,
-    winRate: Math.round((winCount / list.length) * 100),
-    netCents,
+    winRate: values.length ? Math.round((winCount / values.length) * 100) : 0,
+    netCents: values.reduce((total, value) => total + value, 0),
     maxAbs,
+    roomIds,
     values,
   };
 }

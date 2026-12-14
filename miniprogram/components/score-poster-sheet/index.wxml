@@ -1,4 +1,4 @@
-<view wx:if="{{visible}}" class="poster-mask" bindtap="close" catchtouchmove="noop">
+<view wx:if="{{visible}}" class="poster-mask {{motionClass}} {{closing ? 'poster-leaving' : ''}}" bindtap="close" catchtouchmove="noop">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <view class="poster-sheet" catchtap="noop">
     <view class="poster-sheet-handle"></view>

@@ -2,6 +2,8 @@ const { getScoreErrorMessage, issueMahjongHandoverCode, manageMahjongHandover } 
 const { formatScore } = require("./score-format");
 const { drawScoreQRCode } = require("./score-qr");
 
+const { dismissSheet } = require("./sheet-motion");
+
 const windNames = ["东", "南", "西", "北"];
 
 function windName(seat) {
@@ -72,8 +74,8 @@ function createHandoverPage({ showModal, writeQrImageFile, removeQrImageFile }) 
       this.setData({ handoverSheet: "host", handoverSelectedId: "", handoverSelection: null, handoverError: "" });
     },
 
-    closeMahjongHandover() {
-      this.setData({ handoverSheet: "", handoverSelectedId: "", handoverSelection: null, handoverError: "" });
+    closeMahjongHandover(event) {
+      dismissSheet(this, event, "handoverSheet", { handoverSheet: "", handoverSelectedId: "", handoverSelection: null, handoverError: "" });
     },
 
     selectMahjongHandoverPlayer(event) {

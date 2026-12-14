@@ -1,4 +1,4 @@
-<view class="party-page {{reduceMotion ? 'motion-reduced' : ''}}">
+<view class="party-page {{motionClass}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{confettiTrigger}}" />
 
@@ -23,7 +23,7 @@
     </view>
 
     <view class="dice-stage {{trayShaking ? 'dice-stage-shaking' : ''}}">
-      <view class="cup-cover {{cupClosed ? '' : 'cup-cover-hidden'}} {{cupShaking ? 'cup-shaking' : ''}}" bindtap="openCup">
+      <view class="cup-cover {{cupClosed ? '' : 'cup-cover-hidden'}} {{cupShaking ? 'cup-shaking' : ''}}" bindtap="openCup" aria-hidden="{{!cupClosed}}" role="button">
         <view class="cup-icon">盅</view>
         <text class="cup-title">{{cupShaking ? '正在摇盅…' : '已扣盅摇好'}}</text>
         <text class="cup-sub">{{cupShaking ? '骰子在盅内撞击翻滚中' : '点击开盅揭晓点数'}}</text>
@@ -32,7 +32,7 @@
       <view class="dice-arena">
         <view class="dice-arena-rim" aria-hidden="true"></view>
         <view
-          wx:for="{{diceList}}"
+          wx:for="{{cupClosed ? [] : diceList}}"
           wx:key="index"
           class="die-cube {{diceRolling ? 'die-in-flight' : 'die-settled'}}"
           style="left: {{item.x}}%; top: {{item.y}}%; transform: translate(-50%, -50%) rotate({{item.rot}}deg) scale({{item.scale}});"
@@ -42,13 +42,14 @@
       </view>
 
       <view class="dice-summary-pill">
-        <text wx:if="{{diceRolling || cupShaking}}">骰子翻滚中…</text>
+        <text wx:if="{{cupClosed}}">等待开盅</text>
+        <text wx:elif="{{diceRolling}}">骰子翻滚中…</text>
         <block wx:else>
           <text>总计 {{diceTotal}} 点</text>
           <text wx:if="{{dicePattern}}" class="dice-pattern-tag"> · {{dicePattern}}</text>
         </block>
       </view>
-      <text class="dice-shake-hint">摇一摇手机或点击下方按钮即可出骰</text>
+      <text class="dice-shake-hint" aria-hidden="{{cupClosed}}">摇一摇手机或点击下方按钮即可出骰</text>
     </view>
 
     <view class="party-card party-option-row" bindtap="toggleCupMode">
@@ -155,7 +156,7 @@
 
       <view class="seat-actions">
         <button class="party-cta-primary" disabled="{{seatPhase !== 'idle'}}" hover-class="fb-tap-btn" bindtap="shuffleSeats">{{seatPhase === 'shuffling' ? '洗牌抽签中…' : (seatPhase === 'revealing' ? '翻签揭晓中…' : '洗牌抽签定庄')}}</button>
-        <view class="seat-copy-btn" hover-class="fb-tap-btn" bindtap="copySeats">复制结果</view>
+        <view wx:if="{{seatPhase === 'idle'}}" class="seat-copy-btn" hover-class="fb-tap-btn" bindtap="copySeats">复制结果</view>
       </view>
     </view>
 

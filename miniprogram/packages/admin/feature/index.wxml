@@ -1,5 +1,5 @@
 <import src="../state.wxml" />
-<view class="admin-page admin-page--with-bar">
+<view class="admin-page {{motionClass}} admin-page--with-bar">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <view class="admin-stack">

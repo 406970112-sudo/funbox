@@ -132,10 +132,12 @@
   font-weight: 800;
 }
 
+.category-thumb { transition-duration: .23s; }
+
 /* Tool Groups */
 .tool-group {
   margin-top: 26rpx;
-  animation: fb-reveal .34s ease-out .04s both;
+  animation: fb-reveal .2s ease-out both;
 }
 
 .group-head {

@@ -1,3 +1,5 @@
+@import "./entry-state.wxss";
+
 .discover-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 108rpx;

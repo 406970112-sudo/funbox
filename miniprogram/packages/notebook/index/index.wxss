@@ -277,7 +277,7 @@
 .check-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6rpx;
+  gap: 8rpx;
   padding: 4rpx 14rpx;
   border-radius: 999rpx;
   background: #f2f5fb;
@@ -285,6 +285,29 @@
   font-size: 21rpx;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.check-pill-done {
+  background: #e6f9ef;
+  color: #15803d;
+}
+
+.check-mini-track {
+  width: 48rpx;
+  height: 8rpx;
+  border-radius: 999rpx;
+  background: rgba(23, 33, 57, 0.1);
+  overflow: hidden;
+}
+
+.check-mini-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: #2d5bff;
+}
+
+.check-pill-done .check-mini-fill {
+  background: #16a34a;
 }
 
 .note-time {
@@ -618,7 +641,12 @@
   to { transform: rotate(360deg); }
 }
 
+.motion-reduced .skeleton-icon,
+.motion-reduced .skeleton-line,
+.motion-reduced .loading-spinner { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
+  .loading-spinner,
   .skeleton-icon,
   .skeleton-line,
   .security-mask,
@@ -646,7 +674,7 @@
   border-radius: 38rpx 38rpx 0 0;
   background: #fff;
   box-shadow: 0 -20rpx 52rpx rgba(21, 40, 82, .16);
-  animation: nb-sheet-up .2s ease-out;
+  animation: nb-sheet-up var(--fb-sheet, 260ms) ease-out;
 }
 
 .security-grabber {

@@ -23,7 +23,7 @@ const ROLES = ["", "normal", "vip", "svip", "admin"];
 let policies;
 let viewer;
 let pending;
-let hasConfirmedPolicies = false;
+let confirmedToken;
 
 function currentToken() {
   return typeof wx !== "undefined" && typeof wx.getStorageSync === "function" ? getAccessToken() : "";
@@ -76,7 +76,7 @@ function refreshPolicies(token) {
     const next = normalizePolicies(response && response.features);
     if (!Object.keys(next).length) throw new Error("Invalid feature settings");
     policies = next;
-    hasConfirmedPolicies = true;
+    confirmedToken = token;
     if (ROLES.includes(response.viewerRole)) viewer = { token, role: response.viewerRole };
     try {
       wx.setStorageSync(STORAGE_KEY, Object.values(policies));
@@ -86,7 +86,7 @@ function refreshPolicies(token) {
     return "live";
   }).catch(error => {
     if (pending === active && currentToken() === token) {
-      hasConfirmedPolicies = false;
+      confirmedToken = undefined;
       if (error.statusCode === 401) viewer = { token, role: "" };
     }
     return "failed";
@@ -125,22 +125,21 @@ function watchFeatureAccess(id, update) {
 }
 
 function watchFeatureEntries(placement, update) {
-  let lastEntries;
   return watchPolicies((snapshot, role, source) => {
+    const confirmed = confirmedToken === currentToken();
     const entries = {};
     for (const [id, supported] of Object.entries(PLACEMENTS)) {
       if (!supported.includes(placement)) continue;
       const key = id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-      const policy = hasConfirmedPolicies && snapshot[id];
+      const policy = confirmed && snapshot[id];
       if (!policy || !policy.enabled || !policy.visiblePlacements.includes(placement) || !allowsAudience(policy.audience, role)) {
         entries[key] = "hidden";
       } else {
         entries[key] = policy.maintenance ? "maintenance" : "visible";
       }
     }
-    if (lastEntries && Object.keys(entries).every(key => entries[key] === lastEntries[key])) return;
-    lastEntries = entries;
-    update(entries, source);
+    // Identical hidden entries can mean loading, an empty policy or a failed refresh.
+    update(entries, source, source === "failed" ? "failed" : confirmed ? "ready" : "loading");
   });
 }
 

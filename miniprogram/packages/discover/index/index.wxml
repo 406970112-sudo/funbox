@@ -1,14 +1,16 @@
 <import src="/templates/discover-entry.wxml" />
 
-<view class="discover-page {{reduceMotion ? 'motion-reduced' : ''}}">
+<view class="discover-page {{motionClass}}">
   <view class="discover-hero">
     <text class="fb-brand">FunBox</text>
     <text class="discover-headline">实用小工具，<text class="discover-accent">顺手用起来。</text></text>
     <text class="discover-sub">牌局之外的记录、搜图与假期日历，都在这里。</text>
   </view>
-  <view class="discover-grid">
-    <block wx:if="{{featureEntries.holidays && featureEntries.holidays !== 'hidden'}}"><template is="discover-holidays" data="{{card: holidayCard}}" /></block>
-    <block wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}"><template is="discover-notebook" /></block>
-    <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" /></block>
+  <include src="/templates/entry-status.wxml" />
+  <view wx:if="{{entryState === 'ready'}}" class="discover-grid entry-fade">
+    <block wx:if="{{featureEntries.holidays && featureEntries.holidays !== 'hidden'}}"><template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays}}" /></block>
+    <block wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}"><template is="discover-notebook" data="{{status: featureEntries.notebook}}" /></block>
+    <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
+    <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden'}}">暂无可用工具</text>
   </view>
 </view>

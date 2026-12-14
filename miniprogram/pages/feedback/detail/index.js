@@ -1,17 +1,19 @@
 const { getAccessToken } = require("../../../utils/auth");
+const { motionClass } = require("../../../utils/ui-motion");
 const { downloadFeedbackImage, getFeedbackErrorMessage, getMyFeedback, markFeedbackRead } = require("../../../utils/feedback-api");
 const { buildRecord, redirectToFeedbackLogin } = require("../records");
 
 const DETAIL_PATH = "/pages/feedback/detail/index";
 
 Page({
-  data: { item: null, loading: false, errorMessage: "", downloadingImage: "", imageError: "" },
+  data: { item: null, motionClass: "", loading: false, errorMessage: "", downloadingImage: "", imageError: "" },
 
   onLoad(options = {}) {
     this.feedbackId = typeof options.id === "string" ? options.id.trim() : "";
   },
 
   onShow() {
+    this.setData({ motionClass: motionClass() });
     return this.loadFeedback();
   },
 

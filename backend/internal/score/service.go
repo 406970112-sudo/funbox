@@ -1445,20 +1445,40 @@ func (s *Service) readRoomSnapshot(ctx context.Context, roomID string) (RoomSnap
 }
 
 func (s *Service) GetRoom(ctx context.Context, actor Actor) (RoomSnapshot, error) {
+	room, _, err := s.GetRoomWithGiftReceipt(ctx, actor, "")
+	return room, err
+}
+
+// GetRoomWithGiftReceipt reads the snapshot and optional command receipt in
+// the same transaction. A missing receipt is not proof a request won't commit.
+func (s *Service) GetRoomWithGiftReceipt(ctx context.Context, actor Actor, giftActionID string) (RoomSnapshot, string, error) {
 	tx, err := s.store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return RoomSnapshot{}, err
+		return RoomSnapshot{}, "", err
 	}
 	defer tx.Rollback()
 	if err := s.validateActor(ctx, tx, actor, false); err != nil {
-		return RoomSnapshot{}, err
+		return RoomSnapshot{}, "", err
 	}
 	room, err := s.loadRoomSnapshot(ctx, tx, actor.RoomID)
 	if err != nil {
-		return RoomSnapshot{}, err
+		return RoomSnapshot{}, "", err
 	}
 	room.SelfParticipantID = actor.ParticipantID
-	return room, nil
+	var batchID string
+	if giftActionID != "" {
+		// A successful gift creates exactly one batch. Receipts contain the
+		// immutable post-command snapshot with the newest batch first.
+		err = tx.QueryRowContext(ctx, `
+			SELECT json_extract(result_json, '$.giftBatches[0].id')
+			FROM score_command_receipts
+			WHERE actor_participant_id = ? AND client_action_id = ? AND command_type = 'gifts.submit'
+		`, actor.ParticipantID, giftActionID).Scan(&batchID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return RoomSnapshot{}, "", fmt.Errorf("check gift receipt: %w", err)
+		}
+	}
+	return room, batchID, nil
 }
 
 func (s *Service) ListHistory(ctx context.Context, userID string, options HistoryOptions) ([]RoomSnapshot, error) {

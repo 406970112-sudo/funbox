@@ -11,6 +11,8 @@ const {
 } = require("../utils/notebook-api");
 const { decorateNote, bookTheme } = require("../utils/notebook-format");
 const { getAccessToken, getStoredUser, clearSession } = require("../../../utils/auth");
+const { motionClass } = require("../../../utils/ui-motion");
+const { dismissSheet, finishSheetClose } = require("../../../utils/sheet-motion");
 
 function filterBooks(books, activeBookId) {
   return (books || []).map(book => ({ ...book, ...bookTheme(book.color) }));
@@ -19,6 +21,7 @@ function filterBooks(books, activeBookId) {
 Page({
   data: {
     isLoggedIn: false,
+    motionClass: "",
     userName: "游客",
     loading: false,
     error: "",
@@ -56,11 +59,13 @@ Page({
       this._accountToken = token;
       this.resetNotes();
     }
-    this.updateView({ isLoggedIn: Boolean(token), userName: user && user.displayName ? user.displayName : "游客" });
+    this.updateView({ isLoggedIn: Boolean(token), userName: user && user.displayName ? user.displayName : "游客",
+      motionClass: motionClass?.() || "" });
     if (token) return this.loadNotes();
   },
 
   onHide() {
+    finishSheetClose(this);
     this._active = false;
     this._generation = (this._generation || 0) + 1;
   },
@@ -213,9 +218,10 @@ Page({
     });
   },
 
-  closeSecuritySheet() {
+  closeSecuritySheet(event) {
     if (this.data.securityBusy) return;
-    this.setData({
+    // Password forms must clear their values immediately.
+    dismissSheet(this, this.data.securityMode === "summary" ? event : null, "showSecuritySheet", {
       showSecuritySheet: false,
       securityMode: "summary",
       securityPassword: "",

@@ -17,6 +17,16 @@ test('initial, repeated, stale, other-room and non-mahjong snapshots do not repl
     assert.equal(deriveMahjongMotion(previous, next), null);
   }
 });
+test('a gap or reconnection shows confirmed totals without replaying old gifts', () => {
+  const p = page();
+  const after = room(3, [24, 8, -12, -20]);
+  assert.equal(deriveMahjongMotion(room(1), after), null);
+  p.realtimeMotionBaseline = {};
+  p.updateMahjongMotion(room(2), after, rows(after));
+  assert.equal(p.data.motionScoreRows[0].displayScoreText, '+24');
+  assert.deepEqual(p.data.motionSeatDeltas, {});
+  assert.equal(p.data.motionNotice, '');
+});
 test('a received gift animates an increase even if the total remains negative', () => {
   const motion = deriveMahjongMotion(room(1), room(2, [8, 8, -4, -12]));
   assert.deepEqual(motion.changes.map(({ id, delta }) => [id, delta]), [['0', -8], ['2', 8]]);

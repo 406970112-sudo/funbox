@@ -1,5 +1,7 @@
-<view class="feedback-page">
+<view class="feedback-page {{motionClass}}">
+  <fb-confetti trigger="{{confettiTrigger}}" />
   <view wx:if="{{submitted}}" class="success-card">
+    <view class="success-check-ring" aria-hidden="true">✓</view>
     <view class="success-art art art-score"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
     <text class="success-title">反馈已提交</text>
     <text class="success-copy">可在「我的反馈」查看处理进度和回复。</text>
@@ -19,6 +21,10 @@
     </view>
 
     <view class="form-card">
+      <view wx:if="{{draftNotice}}" class="draft-notice" role="status">
+        <text>{{draftNotice}}</text>
+        <button wx:if="{{description || image || checkingImage}}" class="clear-draft" hover-class="fb-tap-btn" disabled="{{submitting}}" bindtap="clearDraft">清空</button>
+      </view>
       <view class="field-head">
         <text class="field-label">问题描述</text>
         <text class="field-count">{{descriptionCount}} / 1000</text>
@@ -29,6 +35,7 @@
         placeholder="例如：我在结算牌局时点击确认后页面一直显示加载中，返回后分数没有变化。"
         placeholder-class="description-placeholder"
         value="{{description}}"
+        disabled="{{submitting || checkingImage}}"
         bindinput="handleDescription"
       />
 
@@ -37,7 +44,8 @@
           <text class="field-label">截图</text>
           <text class="field-note">可选，最多 1 张</text>
         </view>
-        <view wx:if="{{image}}" class="image-preview-wrap">
+        <text wx:if="{{checkingImage}}" class="field-note" role="status">正在检查草稿截图…</text>
+        <view wx:elif="{{image}}" class="image-preview-wrap">
           <image class="image-preview" src="{{image.tempFilePath}}" mode="aspectFill" bindtap="previewImage" />
           <view class="image-remove" bindtap="removeImage">×</view>
         </view>
@@ -49,7 +57,7 @@
       </view>
 
       <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
-      <button class="submit-button" hover-class="fb-tap-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">
+      <button class="submit-button" hover-class="fb-tap-btn" loading="{{submitting}}" disabled="{{submitting || checkingImage}}" bindtap="handleSubmit">
         {{submitting ? '正在提交' : '提交反馈'}}
       </button>
     </view>

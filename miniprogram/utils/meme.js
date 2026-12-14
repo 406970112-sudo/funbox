@@ -192,7 +192,9 @@ function createMemeClient(options = {}) {
       favoriteStates.set(scope + ":" + image.id, desired);
       if (token()) {
         const result = await mergeFavorites();
-        if (result.failed) throw new Error('云端同步失败，操作已保留，稍后重试');
+        if (result.failed && entries(scope).some(entry => entry.image.id === image.id)) {
+          throw new Error('云端同步失败，操作已保留，稍后重试');
+        }
       }
       return desired;
     },

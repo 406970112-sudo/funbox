@@ -6,6 +6,8 @@ const {
 } = require("../utils/notebook-api");
 const { decorateNote, collectTags, bookTheme } = require("../utils/notebook-format");
 const { getAccessToken, clearSession } = require("../../../utils/auth");
+const { motionClass } = require("../../../utils/ui-motion");
+const { dismissSheet, finishSheetClose } = require("../../../utils/sheet-motion");
 
 const scopes = [
   { id: "all", name: "全部" },
@@ -17,6 +19,7 @@ const scopes = [
 Page({
   data: {
     isLoggedIn: false,
+    motionClass: "",
     loading: false,
     error: "",
     query: "",
@@ -51,11 +54,12 @@ Page({
     this._active = true;
     const loggedIn = Boolean(getAccessToken());
     const changed = loggedIn !== this.data.isLoggedIn;
-    this.setData({ isLoggedIn: loggedIn });
+    this.setData({ isLoggedIn: loggedIn, motionClass: motionClass?.() || "" });
     if (loggedIn) this.loadReference(changed);
   },
 
   onHide() {
+    finishSheetClose(this);
     this._active = false;
     clearTimeout(this._searchTimer);
     this._generation = (this._generation || 0) + 1;
@@ -164,7 +168,9 @@ Page({
     this.setData({ filterOpen: true, draftBookId: this.data.activeBookId, draftTag: this.data.activeTag, draftFavoriteOnly: this.data.favoriteOnly });
   },
 
-  closeFilters() { this.setData({ filterOpen: false }); },
+  closeFilters(event) {
+    dismissSheet(this, event, "filterOpen", { filterOpen: false });
+  },
   stopPropagation() {},
   draftBook(event) { this.setData({ draftBookId: event.currentTarget.dataset.id || "all" }); },
   draftTag(event) { this.setData({ draftTag: event.currentTarget.dataset.tag || "" }); },

@@ -1,12 +1,17 @@
-const { createScoreRoom, getScoreErrorMessage, joinScoreRoom } = require("./score-api");
+const { createScoreRoom, getScoreErrorMessage } = require("./score-api");
 const { clearScoreSession, saveHostRoomPassword, saveScoreSession } = require("./score-session");
 const { getAccessToken, getStoredUser } = require("./auth");
 const { extractInviteScene, extractInviteToken } = require("./invite");
-const { reduceMotionEnabled } = require("./ui-motion");
+const { manualJoinData, manualJoinMethods } = require("./manual-join");
+const { reduceMotionEnabled, motionClass } = require("./ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("./feature-entries");
 
 module.exports = {
+  ...manualJoinMethods,
   data: {
+    ...manualJoinData,
+    motionClass: "",
+    entryState: "loading",
     mode: "create",
     roomJoinEntry: "hidden",
     isLoggedIn: false,
@@ -17,18 +22,8 @@ module.exports = {
     roomPassword: "666666",
     editingField: "",
     creating: false,
-    roomCode: "",
-    joinPassword: "",
-    nickname: "",
-    joining: false,
-    joinSucceeded: false,
-    joinErrorField: "",
-    focusedJoinField: "",
     reducedMotion: false,
-    manualJoinOpen: false,
-    manualKeyboardHeight: 0,
     scanning: false,
-    errorMessage: "",
   },
 
   onLoad(options = {}) {
@@ -47,18 +42,17 @@ module.exports = {
 
   onShow() {
     this.entryVisible = true;
-    this.setData({ joining: !!this.joinRequestPending, joinSucceeded: false, reducedMotion: reduceMotionEnabled() });
+    this.setData({ reducedMotion: reduceMotionEnabled(), motionClass: motionClass() });
     this.syncAuth();
+    this.restoreManualJoin();
+    this.retryEntries();
+  },
+
+  retryEntries() {
     if (this.stopEntryPolicy) this.stopEntryPolicy();
-    this.stopEntryPolicy = watchFeatureEntries("score", ({ roomJoin }) => {
-      const patch = { roomJoinEntry: roomJoin };
-      if (roomJoin !== "visible" && this.data.mode === "join" && !this.data.joining) {
-        patch.mode = "create";
-        patch.manualJoinOpen = false;
-        patch.manualKeyboardHeight = 0;
-        patch.errorMessage = "";
-      }
-      this.setData(patch);
+    this.stopEntryPolicy = watchFeatureEntries("score", ({ roomJoin }, source, entryState) => {
+      this.setData({ roomJoinEntry: roomJoin, entryState });
+      if (entryState === "ready") this.updateJoinPolicy(roomJoin);
     });
   },
 
@@ -66,21 +60,16 @@ module.exports = {
     if (this.stopEntryPolicy) this.stopEntryPolicy();
     this.stopEntryPolicy = null;
     this.entryVisible = false;
-    if (this.joinSuccessTimer) clearTimeout(this.joinSuccessTimer);
-    this.joinSuccessTimer = null;
-    if (this.finishJoinSuccess) this.finishJoinSuccess();
-    this.finishJoinSuccess = null;
+    this.suspendManualJoin();
   },
 
-  onUnload() { this.onHide(); },
-
-  focusJoinField(event) {
-    this.setData({ focusedJoinField: event.currentTarget.dataset.field });
+  onUnload() {
+    this._entryUnloaded = true;
+    this.onHide();
   },
-
-  blurJoinField() { this.setData({ focusedJoinField: "" }); },
 
   syncAuth() {
+    this.syncManualJoinOwner();
     const user = getStoredUser();
     const isLoggedIn = Boolean(getAccessToken());
     const wasLoggedIn = this.data.isLoggedIn;
@@ -104,24 +93,10 @@ module.exports = {
     if (this.data.joining || this.data.creating) return;
     const mode = event.currentTarget.dataset.mode;
     if (mode === "join" && !canOpenFeatureEntry(this.data.roomJoinEntry)) return;
+    const haptics = require("./haptics");
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.closeManualJoin();
     this.setData({ mode, editingField: "", errorMessage: "" });
-  },
-
-  openManualJoin() {
-    if (this.data.scanning || !canOpenFeatureEntry(this.data.roomJoinEntry)) return;
-    this.setData({ manualJoinOpen: true, manualKeyboardHeight: 0, joinErrorField: "", errorMessage: "" });
-  },
-
-  closeManualJoin() {
-    if (this.data.joining) return;
-    this.setData({ manualJoinOpen: false, manualKeyboardHeight: 0, joinErrorField: "", errorMessage: "" });
-    wx.hideKeyboard();
-  },
-
-  handleManualKeyboard(event) {
-    if (!this.data.manualJoinOpen) return;
-    this.setData({ manualKeyboardHeight: Math.max(0, Number(event.detail.height) || 0) });
   },
 
   noop() {},
@@ -132,6 +107,7 @@ module.exports = {
 
   handleField(event) {
     if (this.data.creating) return;
+    if (this.data.manualJoinOpen) return this.handleJoinField(event);
     const field = event.currentTarget.dataset.field;
     const value = event.detail.value;
     this.setData({ [field]: value, errorMessage: "", joinErrorField: "" });
@@ -219,47 +195,4 @@ module.exports = {
       complete: () => this.setData({ scanning: false }),
     });
   },
-
-  async joinByCode() {
-    if (this.data.joining || !canOpenFeatureEntry(this.data.roomJoinEntry)) return;
-    const code = this.data.roomCode.trim();
-    const displayName = this.data.nickname.trim();
-    if (code.length !== 6 || !/^\d{6}$/.test(code)) return this.setData({ joinErrorField: "roomCode", errorMessage: "请输入 6 位房间码。" });
-    if (!/^\d{4,6}$/.test(this.data.joinPassword)) return this.setData({ joinErrorField: "joinPassword", errorMessage: "请输入 4～6 位房间密码。" });
-    if (!displayName) return this.setData({ joinErrorField: "nickname", errorMessage: this.data.gameType === "generic" ? "请输入房间内显示的昵称。" : "请输入牌局内显示的昵称。" });
-    this.joinRequestPending = true;
-    this.setData({ joining: true, joinSucceeded: false, joinErrorField: "", errorMessage: "" });
-    try {
-      const result = await joinScoreRoom({ code, password: this.data.joinPassword, displayName });
-      saveScoreSession({ roomId: result.room.id, guestToken: result.guestToken, participantId: result.actor.participantId });
-      if (this.entryVisible === false) return;
-      this.setData({ joinSucceeded: true });
-      if (this.data.gameType !== "generic" && !this.data.reducedMotion) {
-        await new Promise(resolve => {
-          this.finishJoinSuccess = resolve;
-          this.joinSuccessTimer = setTimeout(() => { this.joinSuccessTimer = null; this.finishJoinSuccess = null; resolve(); }, 180);
-        });
-      }
-      if (this.entryVisible === false) return;
-      this.setData({ manualJoinOpen: false, manualKeyboardHeight: 0 });
-      wx.hideKeyboard();
-      this.enterJoinedRoom(result);
-    } catch (error) {
-      const joinErrorField = /password/.test(error.code || "") ? "joinPassword" : /not_found|code/.test(error.code || "") ? "roomCode" : "";
-      if (this.entryVisible !== false) this.setData({ errorMessage: getScoreErrorMessage(error), joinErrorField, joinSucceeded: false });
-    } finally {
-      this.joinRequestPending = false;
-      if (this.entryVisible !== false) this.setData({ joining: false });
-    }
-  },
-
-  enterJoinedRoom(result) {
-    saveScoreSession({
-      roomId: result.room.id,
-      guestToken: result.guestToken,
-      participantId: result.actor.participantId,
-    });
-    wx.navigateTo({ url: `/pages/score/room/index?roomId=${encodeURIComponent(result.room.id)}${this.data.gameType === "generic" ? "" : "&joined=1"}` });
-  },
-
 };

@@ -1,4 +1,5 @@
 const { getAccessToken } = require("../../../utils/auth");
+const { motionClass } = require("../../../utils/ui-motion");
 const { getFeedbackErrorMessage, listMyFeedback } = require("../../../utils/feedback-api");
 const { buildRecord, redirectToFeedbackLogin } = require("../records");
 
@@ -7,9 +8,10 @@ const HISTORY_PATH = "/pages/feedback/history/index";
 const EMPTY_PAGE = { items: [], unreadCount: 0, page: 1, totalPages: 1 };
 
 Page({
-  data: { ...EMPTY_PAGE, loading: false, errorMessage: "" },
+  data: { ...EMPTY_PAGE, motionClass: "", loading: false, errorMessage: "" },
 
   onShow() {
+    this.setData({ motionClass: motionClass() });
     return this.loadPage(this.data.page);
   },
 

@@ -415,7 +415,7 @@
   border-radius: 38rpx 38rpx 0 0;
   padding: 18rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
   background: #fff;
-  animation: nb-sheet-up .2s ease-out;
+  animation: nb-sheet-up var(--fb-sheet, 260ms) ease-out;
 }
 
 .sheet-handle {

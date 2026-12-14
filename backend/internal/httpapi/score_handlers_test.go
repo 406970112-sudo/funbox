@@ -116,6 +116,7 @@ func TestScoreHTTPFlow(t *testing.T) {
 	if room.CurrentRound != nil || len(room.GiftBatches) != 1 {
 		t.Fatalf("direct gift room = %+v", room)
 	}
+	giftBatchID := room.GiftBatches[0].ID
 	assertScoreInvalidation(t, hostSocket, room)
 	assertScoreInvalidation(t, guestSocket, room)
 	room = scoreRequestJSON[scoreRoomResponse](t, testServer.Client(), http.MethodPost, testServer.URL+"/api/v1/score-rooms/"+created.Room.ID+"/settle", map[string]any{
@@ -123,6 +124,22 @@ func TestScoreHTTPFlow(t *testing.T) {
 	}, registered.AccessToken, http.StatusOK).Room
 	if room.Status != score.RoomSettled || room.CentsPerPoint != 50 || room.Settlement == nil || len(room.Settlement.Transfers) != 1 {
 		t.Fatalf("settled room = %+v", room)
+	}
+
+	// A historical receipt accompanies the current room, never the old snapshot.
+	for _, c := range []struct{ token, action, want string }{
+		{registered.AccessToken, "host-gifts", giftBatchID},
+		{registered.AccessToken, "not-committed", ""},
+		{registered.AccessToken, "start", ""},
+		{joined.GuestToken, "host-gifts", ""},
+	} {
+		result := scoreRequestJSON[struct {
+			Room    score.RoomSnapshot `json:"room"`
+			BatchID *string            `json:"giftBatchId"`
+		}](t, testServer.Client(), http.MethodGet, testServer.URL+"/api/v1/score-rooms/"+room.ID+"?giftActionId="+c.action, nil, c.token, http.StatusOK)
+		if result.BatchID == nil || *result.BatchID != c.want || result.Room.Version != room.Version {
+			t.Fatalf("receipt for %q should identify only this actor's gift and not change the room", c.action)
+		}
 	}
 
 	hostSnapshot := scoreRequestJSON[scoreRoomResponse](t, testServer.Client(), http.MethodGet, testServer.URL+"/api/v1/score-rooms/"+created.Room.ID, nil, registered.AccessToken, http.StatusOK).Room

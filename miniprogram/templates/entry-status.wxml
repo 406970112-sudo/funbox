@@ -1,0 +1,29 @@
+<view wx:if="{{entryState === 'loading'}}" class="entry-skeleton" role="status" aria-label="正在加载功能入口">
+  <block wx:if="{{homeEntry}}">
+    <view class="quick-join-bar">
+      <view class="entry-ghost join-ghost" />
+      <view class="entry-ghost join-ghost" />
+    </view>
+    <view class="entry-ghost entry-group-ghost" />
+    <view class="entry-ghost mahjong-ghost" />
+    <view class="entry-tools-ghost score-ghost">
+      <view class="entry-ghost" />
+      <view class="entry-ghost" />
+    </view>
+  </block>
+  <block wx:elif="{{activeCategory === 'all' || activeCategory === 'life'}}">
+    <view class="entry-ghost entry-group-ghost" />
+    <view class="entry-ghost holiday-ghost" />
+  </block>
+  <block wx:if="{{activeCategory !== 'life'}}">
+    <view class="entry-ghost entry-group-ghost" />
+    <view class="entry-tools-ghost">
+      <view class="entry-ghost" />
+      <view class="entry-ghost" />
+    </view>
+  </block>
+</view>
+<view wx:elif="{{entryState === 'failed'}}" class="entry-unavailable" role="alert">
+  <text>功能入口加载失败</text>
+  <button hover-class="fb-tap-btn" bindtap="retryEntries">重新加载</button>
+</view>

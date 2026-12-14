@@ -32,8 +32,8 @@
 .join-stage-card { animation-duration: .6s; }
 .receipt-open { transform-origin: top; animation: receipt-unfold .45s ease-out both; }
 .receipt-open .result-row { animation: result-reveal .3s ease-out both; }
-.transfers-reveal { animation: result-reveal .3s .5s ease-out both; }
-.settlement-sheet { animation: sheet-rise .28s cubic-bezier(.2,.7,.25,1) both; }
+.transfers-reveal { animation: result-reveal .3s calc(var(--fb-settle) - 300ms) ease-out both; }
+.settlement-sheet { animation: sheet-rise var(--fb-sheet) cubic-bezier(.2,.7,.25,1) both; }
 .sheet-mask { animation: mask-in .2s ease both; }
 .join-preview { animation: result-reveal .3s ease-out both; }
 .preview-confirm .field-input { transition: border-color .16s, box-shadow .16s; }

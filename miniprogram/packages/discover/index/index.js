@@ -1,16 +1,23 @@
 const { getAccessToken } = require("../../../utils/auth");
 const { discoverPath, watchHolidayCard } = require("../../../utils/discover-entries");
-const { reduceMotionEnabled } = require("../../../utils/ui-motion");
+const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/feature-entries");
 
 Page({
-  data: { holidayCard: null, reduceMotion: false, featureEntries: {} },
+  data: { holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
 
   onShow() {
-    this.setData({ reduceMotion: reduceMotionEnabled() });
+    this.setData({ motionClass: motionClass(), reduceMotion: reduceMotionEnabled() });
     this.stopWatching();
     this._stopHolidayCard = watchHolidayCard(this);
-    this._stopFeatureEntries = watchFeatureEntries("discover", featureEntries => this.setData({ featureEntries }));
+    this.retryEntries();
+  },
+
+  retryEntries() {
+    if (this._stopFeatureEntries) this._stopFeatureEntries();
+    this._stopFeatureEntries = watchFeatureEntries("discover", (featureEntries, source, entryState) => {
+      this.setData({ featureEntries, entryState });
+    });
   },
 
   onHide() { this.stopWatching(); },

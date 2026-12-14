@@ -1,4 +1,4 @@
-const { reduceMotionEnabled } = require("../../utils/ui-motion");
+const { shouldCelebrate } = require("../../utils/ui-motion");
 
 const COLORS = ["#2d5bff", "#ef4b38", "#f59e0b", "#22c55e", "#7c3aed", "#ff765e"];
 
@@ -45,7 +45,7 @@ Component({
 
   methods: {
     burst() {
-      if (reduceMotionEnabled()) return;
+      if (!shouldCelebrate()) return;
       if (this._timer) clearTimeout(this._timer);
       const seed = (this._seed || 0) + 1;
       this._seed = seed;

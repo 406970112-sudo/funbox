@@ -1,4 +1,4 @@
-<view class="auth-page">
+<view class="auth-page {{motionClass}}">
   <view class="auth-hero">
     <text class="fb-brand">FunBox</text>
     <text class="brand-caption">棋牌记分</text>
@@ -22,11 +22,14 @@
         <image class="wechat-icon" src="/assets/icons/wechat.png" mode="aspectFit" aria-hidden="true" />
         <text>{{loading ? '正在登录' : '微信一键登录'}}</text>
       </button>
-      <view wx:if="{{errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
-      <checkbox-group class="agreement-row agreement-row-wechat" bindchange="handleAgreementChange">
-        <checkbox class="agreement-checkbox" value="agree" checked="{{agreed}}" disabled="{{loading}}" aria-label="同意用户协议和隐私政策" />
-        <view class="agreement-copy"><text bindtap="toggleAgreement">我已阅读并同意 </text><text class="agreement-link" data-type="terms" bindtap="openLegal">《用户协议》</text><text> 和 </text><text class="agreement-link" data-type="privacy" bindtap="openLegal">《隐私政策》</text></view>
-      </checkbox-group>
+      <view wx:if="{{agreed && errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
+      <view class="{{agreementShaking ? 'agreement-shake' : ''}}">
+        <checkbox-group class="agreement-row agreement-row-wechat" bindchange="handleAgreementChange">
+          <checkbox class="agreement-checkbox" value="agree" checked="{{agreed}}" disabled="{{loading}}" aria-label="同意用户协议和隐私政策" />
+          <view class="agreement-copy"><text bindtap="toggleAgreement">我已阅读并同意 </text><text class="agreement-link" data-type="terms" bindtap="openLegal">《用户协议》</text><text> 和 </text><text class="agreement-link" data-type="privacy" bindtap="openLegal">《隐私政策》</text></view>
+        </checkbox-group>
+        <text wx:if="{{!agreed && errorMessage}}" class="agreement-error" role="alert">{{errorMessage}}</text>
+      </view>
       <button class="phone-fallback" data-mode="login" bindtap="switchMode" hover-class="fb-tap-btn" disabled="{{loading}}">
         <text>手机号密码登录 / 注册</text>
         <text class="phone-fallback-arrow" aria-hidden="true">›</text>
@@ -69,11 +72,14 @@
       <button class="primary-button" hover-class="fb-tap-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="handleSubmit">
         {{mode === 'register' ? '注册并登录' : '登录'}}
       </button>
-      <view wx:if="{{errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
-      <checkbox-group class="agreement-row" bindchange="handleAgreementChange">
-        <checkbox class="agreement-checkbox" value="agree" checked="{{agreed}}" disabled="{{loading}}" aria-label="同意用户协议和隐私政策" />
-        <view class="agreement-copy"><text bindtap="toggleAgreement">我已阅读并同意 </text><text class="agreement-link" data-type="terms" bindtap="openLegal">《用户协议》</text><text> 和 </text><text class="agreement-link" data-type="privacy" bindtap="openLegal">《隐私政策》</text></view>
-      </checkbox-group>
+      <view wx:if="{{agreed && errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
+      <view class="{{agreementShaking ? 'agreement-shake' : ''}}">
+        <checkbox-group class="agreement-row" bindchange="handleAgreementChange">
+          <checkbox class="agreement-checkbox" value="agree" checked="{{agreed}}" disabled="{{loading}}" aria-label="同意用户协议和隐私政策" />
+          <view class="agreement-copy"><text bindtap="toggleAgreement">我已阅读并同意 </text><text class="agreement-link" data-type="terms" bindtap="openLegal">《用户协议》</text><text> 和 </text><text class="agreement-link" data-type="privacy" bindtap="openLegal">《隐私政策》</text></view>
+        </checkbox-group>
+        <text wx:if="{{!agreed && errorMessage}}" class="agreement-error" role="alert">{{errorMessage}}</text>
+      </view>
     </block>
   </view>
   <view class="guest-note" bindtap="continueAsGuest" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="暂不登录，继续游客使用">

@@ -1,6 +1,6 @@
 const { getAccessToken } = require("../../utils/auth");
 const { discoverPath, watchHolidayCard, recordRecentTool, getRecentTools, TOOL_CATALOG } = require("../../utils/discover-entries");
-const { reduceMotionEnabled } = require("../../utils/ui-motion");
+const { motionClass } = require("../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
@@ -9,7 +9,8 @@ const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 Page({
   data: {
     holidayCard: null,
-    reduceMotion: false,
+    motionClass: "",
+    entryState: "loading",
     activeCategory: "all",
     activeCategoryIndex: 0,
     recentTools: [],
@@ -20,19 +21,23 @@ Page({
 
   onShow() {
     this.setData({
-      reduceMotion: reduceMotionEnabled(),
+      motionClass: motionClass(),
     });
     this.stopHolidayCard();
     this._stopHolidayCard = watchHolidayCard(this);
+    this.retryEntries();
+  },
+
+  retryEntries() {
     this.stopFeatureEntries();
     this._stopFeatureEntries = [
-      watchFeatureEntries("discover", featureEntries => {
+      watchFeatureEntries("discover", (featureEntries, source, entryState = "ready") => {
         const toolGroups = {
           life: featureEntries.holidays !== "hidden",
           notes: featureEntries.notebook !== "hidden",
           fun: featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
         };
-        this.setData({ featureEntries, toolGroups });
+        this.setData({ featureEntries, toolGroups, entryState });
       }),
       watchFeatureEntries("recent", recentFeatureEntries => {
         const recentTools = getRecentTools().filter(tool => recentFeatureEntries[tool.id] !== "hidden");

@@ -1,6 +1,9 @@
 const { clearSession, getAccessToken } = require("../../utils/auth");
 const { getScoreErrorMessage, listScoreHistory } = require("../../utils/score-api");
-const { buildHistoryItems } = require("../../utils/score-format");
+const { buildHistoryItems, formatCNY } = require("../../utils/score-format");
+const { buildHistorySparkline } = require("../../utils/score-visuals");
+const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
+const haptics = require("../../utils/haptics");
 
 const PAGE_SIZE = 5;
 const TIME_RANGES = [
@@ -23,14 +26,34 @@ Page({
     totalPages: 1,
     hasPrev: false,
     hasNext: false,
+    summary: null,
+    selectedRoom: null,
+    reduceMotion: false,
   },
 
   onShow() {
+    this._opening = false;
+    this.setData({ motionClass: motionClass(), reduceMotion: reduceMotionEnabled() });
     if (!getAccessToken()) {
       this.redirectToAuth();
       return;
     }
     this.loadPage(this.data.page || 1);
+  },
+
+  onHide() {
+    this.requestID = (this.requestID || 0) + 1;
+    this.stopChart();
+  },
+
+  onUnload() {
+    this.onHide();
+  },
+
+  stopChart() {
+    if (this._sparkTimer) clearTimeout(this._sparkTimer);
+    this._sparkTimer = null;
+    this._chart = null;
   },
 
   onPullDownRefresh() {
@@ -53,43 +76,214 @@ Page({
   },
 
   async loadPage(page) {
+    this.stopChart();
+    const token = getAccessToken();
+    const previousId = token === this._historyToken ? this.data.selectedRoom?.id : null;
+    this._historyToken = token;
     const safePage = Math.max(1, Math.trunc(Number(page) || 1));
     const requestID = (this.requestID || 0) + 1;
     this.requestID = requestID;
-    this.setData({ loading: true, errorMessage: "" });
+    this.setData({ loading: true, errorMessage: "", selectedRoom: null, summary: null });
     try {
       const response = await listScoreHistory({
         limit: PAGE_SIZE,
         offset: (safePage - 1) * PAGE_SIZE,
         from: this.currentFrom(),
       });
-      if (requestID !== this.requestID) return;
-      const rooms = buildHistoryItems(response && response.rooms);
+      if (requestID !== this.requestID || token !== getAccessToken()) return;
+      const rawRooms = (response && response.rooms) || [];
+      const rooms = buildHistoryItems(rawRooms).map((item, i) => ({ ...item, gameType: rawRooms[i].gameType }));
       const total = Math.max(0, Number(response && response.total) || 0);
       const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      const spark = buildHistorySparkline(rawRooms);
+      const summary = spark.count > 0
+        ? {
+          count: spark.count,
+          excluded: rooms.length - spark.count,
+          winRateText: `${spark.winRate}%`,
+          netText: `${spark.netCents > 0 ? "+" : ""}${formatCNY(spark.netCents)}`,
+          netPositive: spark.netCents > 0,
+          netNegative: spark.netCents < 0,
+          hasChart: spark.count >= 2,
+        }
+        : null;
+      const selectedId = spark.roomIds.includes(previousId) ? previousId : spark.roomIds[spark.count - 1];
       this.setData({
         rooms,
+        selectedRoom: rooms.find(item => item.id === selectedId) || null,
+        loading: false,
         total,
         totalPages,
         page: safePage,
         hasPrev: safePage > 1,
         hasNext: safePage < totalPages,
+        summary,
+      }, () => {
+        if (requestID === this.requestID && summary?.hasChart) this.drawSparkline(spark);
       });
     } catch (error) {
-      if (requestID !== this.requestID) return;
+      if (requestID !== this.requestID || token !== getAccessToken()) return;
       if (error && error.statusCode === 401) {
         this.redirectToAuth();
         return;
       }
-      this.setData({ rooms: [], errorMessage: getScoreErrorMessage(error) });
-    } finally {
-      if (requestID === this.requestID) this.setData({ loading: false });
+      this.setData({ rooms: [], loading: false, errorMessage: getScoreErrorMessage(error) });
     }
+  },
+
+  openRoom(event) {
+    const room = this.data.rooms.find(item => item.id === event.currentTarget.dataset.id);
+    if (!room || this._opening || this.data.loading || !this._historyToken || this._historyToken !== getAccessToken()) return;
+    this._opening = true;
+    const page = room.gameType === "zhajinhua" ? "poker-room" : "room";
+    wx.navigateTo({
+      url: "/pages/score/" + page + "/index?roomId=" + encodeURIComponent(room.id) + "&identity=account",
+      fail: () => {
+        this._opening = false;
+        wx.showToast({ title: "打开牌局失败，请重试", icon: "none" });
+      },
+    });
+  },
+
+  selectChartPoint(event) {
+    const chart = this._chart;
+    const finger = event.touches?.[0] || event.changedTouches?.[0];
+    if (!chart || !finger || this.data.loading) return;
+    const x = finger.x ?? (finger.clientX - chart.left);
+    if (!Number.isFinite(x)) return;
+    const last = chart.roomIds.length - 1;
+    const index = Math.max(0, Math.min(last, Math.round((x - chart.padX) * last / chart.usableW)));
+    const room = this.data.rooms.find(item => item.id === chart.roomIds[index]);
+    if (!room || (room.id === this.data.selectedRoom?.id && !this._sparkTimer)) return;
+    clearTimeout(this._sparkTimer);
+    this._sparkTimer = null;
+    this.setData({ selectedRoom: room });
+    chart.render(1);
+    if (event.type === "touchstart") haptics.tapLight();
+  },
+
+  drawSparkline(spark) {
+    if (!spark || !spark.values || spark.values.length < 2 || typeof wx === "undefined" || typeof wx.createSelectorQuery !== "function") return;
+    this.stopChart();
+    const requestID = this.requestID;
+    const query = wx.createSelectorQuery();
+    query
+      .select("#historySparkline")
+      .fields({ node: true, size: true, rect: true })
+      .exec((res) => {
+        const target = res && res[0];
+        if (requestID !== this.requestID || !target?.node) return;
+        const canvas = target.node;
+        const w = Math.round(target.width || 300);
+        const h = Math.round(target.height || 86);
+        const dpr = 2;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const padX = 16;
+        const padY = 14;
+        const midY = h / 2;
+        const usableW = w - padX * 2;
+        const usableHalfH = h / 2 - padY;
+        const pts = spark.values.map((val, i) => ({
+          x: padX + (usableW * i) / (spark.values.length - 1),
+          y: midY - (val / spark.maxAbs) * usableHalfH,
+          val,
+        }));
+
+        const renderProgress = (progress) => {
+          ctx.clearRect(0, 0, w, h);
+          // Zero dashed baseline
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "#cbd5e1";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padX, midY);
+          ctx.lineTo(w - padX, midY);
+          ctx.stroke();
+          ctx.restore();
+
+          // Keep the line neutral; each point carries its own result color.
+          const segCount = pts.length - 1;
+          const totalPos = progress * segCount;
+          const fullSegs = Math.floor(totalPos);
+          const frac = totalPos - fullSegs;
+
+          ctx.strokeStyle = "#90adf8";
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i <= fullSegs && i < pts.length; i += 1) {
+            ctx.lineTo(pts[i].x, pts[i].y);
+          }
+          let tipX = pts[Math.min(fullSegs, pts.length - 1)].x;
+          let tipY = pts[Math.min(fullSegs, pts.length - 1)].y;
+          if (fullSegs < segCount && frac > 0) {
+            const p0 = pts[fullSegs];
+            const p1 = pts[fullSegs + 1];
+            tipX = p0.x + (p1.x - p0.x) * frac;
+            tipY = p0.y + (p1.y - p0.y) * frac;
+            ctx.lineTo(tipX, tipY);
+          }
+          ctx.stroke();
+
+          pts.forEach(({ x, y, val }, index) => {
+            if (index > fullSegs) return;
+            const selected = spark.roomIds[index] === this.data.selectedRoom?.id;
+            const color = val > 0 ? "#2d5bff" : val < 0 ? "#c74d38" : "#66758d";
+            if (selected) {
+              ctx.beginPath();
+              ctx.moveTo(x, 4);
+              ctx.lineTo(x, h - 4);
+              ctx.strokeStyle = "#b2bfda";
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(x, y, 10, 0, Math.PI * 2);
+              ctx.fillStyle = color + "22";
+              ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.arc(x, y, selected ? 5.5 : 4, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+          });
+        };
+        this._chart = { roomIds: spark.roomIds, padX, usableW, left: target.left || 0, render: renderProgress };
+
+        if (this.data.reduceMotion) {
+          renderProgress(1);
+          return;
+        }
+        let step = 1;
+        const totalSteps = 16;
+        const tick = () => {
+          const t = step / totalSteps;
+          const eased = 1 - (1 - t) * (1 - t);
+          renderProgress(eased);
+          if (step < totalSteps) {
+            step += 1;
+            this._sparkTimer = setTimeout(tick, 28);
+          } else {
+            this._sparkTimer = null;
+          }
+        };
+        tick();
+      });
   },
 
   changeRange(event) {
     const activeRange = event.currentTarget.dataset.range;
     if (!activeRange || activeRange === this.data.activeRange) return Promise.resolve();
+    if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({ activeRange, page: 1 });
     return this.loadPage(1);
   },
