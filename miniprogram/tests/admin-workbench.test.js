@@ -59,9 +59,44 @@ test("workbench shows only modules granted to the mini-program session", async (
   await page.onShow();
   assert.deepEqual(page.data.modules.map((module) => module.id), ["feedback"]);
   page.openModule(event({ id: "features" }));
+  page.openModule(event({ id: "meetups" }));
   page.openModule(event({ id: "feedback" }));
   assert.deepEqual(env.navigation, ["/packages/admin/feedback/index"]);
   assert.equal(env.requests[0].header.Authorization, "Bearer mini-admin-token");
+});
+
+test("meetup shortcut and 组队 search open the same editor and publish all three placements", async () => {
+  const placements = ["home", "discover", "recent"];
+  const feature = { id: "meetups", name: "好友组局", placements, visiblePlacements: placements,
+    enabled: true, audience: "all", maintenance: false, revision: 2 };
+  const env = harness({
+    "GET /mini-admin/session": { permissions: ["features.manage"] },
+    "GET /mini-admin/summary": { summary: { featuresTotal: 12 } },
+    "GET /mini-admin/features": { features: [feature, { ...feature, id: "notebook", name: "笔记本" }] },
+    "PUT /mini-admin/features/meetups": ({ data }) => ({ feature: { ...feature, ...data, revision: 3 } }),
+  });
+  const workbench = createPage("workbench");
+  await workbench.onShow();
+  workbench.openModule(event({ id: "meetups" }));
+  const list = createPage("features");
+  await list.onShow();
+  for (const value of ["组队", "好友组队", "好友组局", "meetups"]) {
+    list.editSearch(event({}, { value }));
+    assert.deepEqual(list.data.items.map(item => item.id), ["meetups"]);
+  }
+  list.openFeature(event({ id: "meetups" }));
+  assert.deepEqual(env.navigation, Array(2).fill("/packages/admin/feature/index?id=meetups"));
+  const editor = createPage("feature", { id: "meetups" });
+  await editor.onShow();
+  assert.deepEqual(editor.data.placements.map(item => item.name), ["首页", "发现", "最近使用"]);
+  editor.togglePlacement(event({ id: "home" }));
+  editor.changeMaintenance(event({}, { value: true }));
+  const pending = editor.publish();
+  env.confirm();
+  await pending;
+  assert.deepEqual(env.requests.at(-1).data, { enabled: true, visiblePlacements: ["discover", "recent"],
+    audience: "all", maintenance: true, revision: 2 });
+  assert.equal(editor.data.feature.revision, 3);
 });
 
 test("feature publish retains locations when switched off and includes the editor revision", async () => {

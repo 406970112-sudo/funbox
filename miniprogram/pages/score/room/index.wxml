@@ -33,7 +33,7 @@
   </view>
 </template>
 
-<view class="room-page {{motionClass}} {{isGeneral ? 'general-room' : ''}}">
+<view class="room-page {{motionClass}} {{isGeneral ? 'general-room' : ''}} {{room && room.status === 'waiting' ? (isGeneral ? 'room-waiting-page lobby-theme-general' : 'room-waiting-page lobby-theme-mahjong') : ''}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{settleConfettiTrigger}}" />
   <view wx:if="{{overtakeBanner && !handoverReceipt && (overtakeBanner.isMahjong || !giftReceipt)}}" class="overtake-banner {{overtakeBanner.isMahjong ? 'overtake-banner-queshen' : ''}} {{overtakeBanner.isMahjong && giftReceipt ? 'overtake-below-receipt' : ''}}" role="status">
@@ -98,6 +98,21 @@
         <button class="live-manage-btn" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" bindtap="openPanel" data-panel="manage" aria-label="房间管理">{{isHost ? '管理' : '管理 ···'}}</button>
       </view>
     </view>
+    <view wx:elif="{{room.status === 'waiting'}}" class="lobby-header">
+      <view class="lobby-header-main">
+        <view class="lobby-badge-row">
+          <text class="lobby-type-badge">{{isGeneral ? '通用 · 灵活人数' : '麻将 · ' + (room.maxPlayers || 4) + '人局'}}</text>
+          <view class="lobby-sync-pill {{offline ? 'lobby-sync-offline' : realtimeStatus === 'online' && !networkSyncing ? 'lobby-sync-online' : ''}}" bindtap="retryRealtime">
+            <view class="lobby-sync-dot {{!offline && realtimeStatus === 'online' && !networkSyncing ? 'fb-live-dot' : ''}}"></view>
+            <text>{{offline ? '网络断开' : networkSyncing ? '同步中' : realtimeStatus === 'online' ? '实时同步' : syncWarning ? '同步暂缓' : realtimeError ? '定时刷新' : '连接中'}}</text>
+          </view>
+        </view>
+        <text class="lobby-room-title">{{room.name}}</text>
+      </view>
+      <view class="lobby-count-pill">
+        <text class="lobby-count-num">{{activePlayers}}</text><text wx:if="{{!isGeneral && room.maxPlayers}}" class="lobby-count-cap">/{{room.maxPlayers}}</text><text class="lobby-count-unit">人</text>
+      </view>
+    </view>
     <view wx:else class="room-hero">
       <view class="room-top">
         <view>
@@ -125,7 +140,14 @@
     <view wx:if="{{feedback}}" class="success-banner">{{feedback}}</view>
     <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
 
-    <view wx:if="{{showAccountBinding && !accountBound && room.status !== 'cancelled' && room.status !== 'active'}}" class="account-bind-card">
+    <view wx:if="{{showAccountBinding && !accountBound && room.status === 'waiting'}}" class="lobby-bind-bar">
+      <text class="lobby-bind-text">游客模式 · 登录后保留本局战绩</text>
+      <button wx:if="{{isLoggedIn}}" class="lobby-bind-btn" loading="{{bindingAccount}}" disabled="{{offline || networkSyncing || bindingAccount}}" bindtap="bindParticipantAccount">
+        {{bindingAccount ? '绑定中…' : '绑定战绩'}}
+      </button>
+      <button wx:else class="lobby-bind-btn" bindtap="openAccountLogin">登录并绑定</button>
+    </view>
+    <view wx:elif="{{showAccountBinding && !accountBound && room.status !== 'cancelled' && room.status !== 'active'}}" class="account-bind-card">
       <view class="account-bind-copy">
         <text class="account-bind-title">登录后记录本局战绩</text>
         <text class="account-bind-desc">{{isGeneral ? '游客也能继续记分；登录后可关联当前身份，不影响已有分数。' : '游客也能继续记分；登录后会追溯到当前座位，不影响已有分数。'}}</text>
@@ -137,69 +159,170 @@
     </view>
 
     <block wx:if="{{room.status === 'waiting'}}">
-      <view wx:if="{{isHost}}" class="invite-card">
-        <text class="section-kicker">{{isGeneral ? '邀请好友' : '邀请牌友'}}</text>
-        <text class="invite-title">扫码或转发加入</text>
-        <text class="invite-desc">邀请链接和二维码已包含入房凭证，填写昵称即可加入。</text>
-        <view class="invite-main">
-        <view class="invite-copy">
-          <view class="room-code-box" bindtap="copyRoomCode">
-            <text class="room-code-value">{{room.code}}</text>
-            <text class="room-code-copy">{{roomCodeCopied ? '✓ 已复制' : '复制房间码'}}</text>
+      <view wx:if="{{isHost}}" class="lobby-ticket">
+        <view class="lobby-ticket-head">
+          <view class="lobby-ticket-status">
+            <view class="lobby-ticket-dot"></view>
+            <text>等待开局 · 房间凭证</text>
           </view>
-          <view wx:if="{{hostRoomPassword}}" class="room-password-box">
-            <text class="room-password-label">房间密码</text>
-            <text class="room-password-value">{{hostRoomPassword}}</text>
+          <text class="lobby-ticket-sub">扫码/转发免密入座</text>
+        </view>
+        <view class="lobby-ticket-body">
+          <view class="lobby-ticket-left">
+            <view class="lobby-code-block" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90" bindtap="copyRoomCode" aria-role="button" aria-label="复制房间码">
+              <view class="lobby-code-head">
+                <text class="lobby-code-label">房间码</text>
+                <view class="lobby-copy-tag {{roomCodeCopied ? 'lobby-copy-tag-done' : ''}}">
+                  <view class="lobby-icon {{roomCodeCopied ? 'lobby-icon-check' : 'lobby-icon-copy-blue'}}" aria-hidden="true"></view>
+                  <text>{{roomCodeCopied ? '已复制' : '复制'}}</text>
+                </view>
+              </view>
+              <text class="lobby-code-value">{{formattedRoomCode || room.code}}</text>
+            </view>
+            <view wx:if="{{hostRoomPassword}}" class="lobby-pwd-bar" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90" bindtap="copyRoomPassword" aria-role="button" aria-label="复制房间密码">
+              <view class="lobby-pwd-left">
+                <view class="lobby-icon lobby-icon-lock" aria-hidden="true"></view>
+                <text class="lobby-pwd-label">房间密码</text>
+              </view>
+              <view class="lobby-pwd-right">
+                <text class="lobby-pwd-value">{{hostRoomPassword}}</text>
+                <view class="lobby-icon {{roomPasswordCopied ? 'lobby-icon-check' : 'lobby-icon-copy-muted'}}" aria-hidden="true"></view>
+              </view>
+            </view>
+          </view>
+          <view class="lobby-ticket-divider" aria-hidden="true"></view>
+          <view class="lobby-qr-stub" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90" bindtap="toggleQrExpanded" aria-role="button" aria-label="邀请二维码，点击放大">
+            <view class="lobby-qr-stage">
+              <view class="lobby-qr-corner lobby-qr-tl" aria-hidden="true"></view>
+              <view class="lobby-qr-corner lobby-qr-tr" aria-hidden="true"></view>
+              <view class="lobby-qr-corner lobby-qr-bl" aria-hidden="true"></view>
+              <view class="lobby-qr-corner lobby-qr-br" aria-hidden="true"></view>
+              <image wx:if="{{inviteToken && qrImageSrc}}" class="lobby-qr-img" src="{{qrImageSrc}}" mode="aspectFit" style="width: {{qrSize}}px; height: {{qrSize}}px;" />
+              <canvas wx:elif="{{inviteToken && qrCodeFailed && !qrCodeLoading && !qrExpanded}}" canvas-id="roomQr" class="lobby-qr-img" style="width: {{qrSize}}px; height: {{qrSize}}px;"></canvas>
+              <text wx:elif="{{inviteToken && qrCodeFailed && !qrCodeLoading && qrExpanded}}" class="lobby-qr-placeholder">已放大</text>
+              <text wx:else class="lobby-qr-placeholder">{{inviteToken || qrCodeLoading ? '生成中…' : '准备中…'}}</text>
+            </view>
+            <view class="lobby-qr-hint">
+              <view class="lobby-icon lobby-icon-expand-blue" aria-hidden="true"></view>
+              <text>点击放大</text>
+            </view>
           </view>
         </view>
-        <view class="qr-box" bindtap="toggleQrExpanded" aria-role="button" aria-label="邀请二维码，点击放大">
-          <image wx:if="{{inviteToken && qrImageSrc}}" class="qr-image" src="{{qrImageSrc}}" mode="aspectFit" style="width: {{qrSize}}px; height: {{qrSize}}px;" />
-          <canvas wx:elif="{{inviteToken && qrCodeFailed && !qrCodeLoading && !qrExpanded}}" canvas-id="roomQr" class="qr-canvas" style="width: {{qrSize}}px; height: {{qrSize}}px;"></canvas>
-          <text wx:elif="{{inviteToken && qrCodeFailed && !qrCodeLoading && qrExpanded}}" class="qr-placeholder">二维码已放大</text>
-          <text wx:else class="qr-placeholder">{{inviteToken || qrCodeLoading ? '生成微信邀请码中…' : '生成邀请中…'}}</text>
-          <text wx:if="{{inviteToken && (qrImageSrc || (qrCodeFailed && !qrCodeLoading))}}" class="qr-expand-hint">点击放大</text>
+      </view>
+      <view wx:else class="lobby-ticket lobby-guest-ticket" bindtap="copyRoomCode">
+        <view class="lobby-guest-ticket-copy">
+          <text class="lobby-code-label">已加入房间 · 房间码</text>
+          <text class="lobby-code-value">{{formattedRoomCode || room.code}}</text>
         </view>
-        </view>
-        <button wx:if="{{isHost && inviteToken}}" class="share-button" open-type="share">{{isGeneral ? '发送邀请给好友' : '发送邀请给牌友'}}</button>
+        <text class="lobby-guest-pill">等待房主开局</text>
       </view>
 
-      <view class="section-head">
-        <text class="section-title">{{isGeneral ? '房间成员' : '围桌牌友'}}</text>
-        <text class="section-meta">{{activePlayers}}{{room.maxPlayers ? ' / ' + room.maxPlayers : ''}} 人</text>
-      </view>
-      <view wx:if="{{managed}}" class="mode-info">统一记分 · {{recorderName ? '房主和' + recorderName + '可记分' : '仅房主可记分'}}</view>
-      <view class="seat-grid">
-        <view wx:for="{{waitingPlayers}}" wx:key="id" class="player-row seat-card {{motionJoined[item.id] ? 'seat-arriving' : ''}}">
-          <view class="seat-badge seat-{{item.role}}">{{item.seatMark}}</view>
-          <view class="player-copy">
-            <text class="player-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
-            <text class="player-sub">{{isGeneral ? (item.role === 'host' ? '房主 · 已加入' : '成员 · 已加入') : (item.role === 'host' ? '房主 · 已入座' : '牌友 · 已入座')}}</text>
-          </view>
-          <text class="player-score">{{item.scoreText}}</text>
+      <view class="lobby-section-head">
+        <view class="lobby-section-title-group">
+          <text class="lobby-section-title">{{isGeneral ? '房间成员' : '围桌牌友'}}</text>
+          <text class="lobby-section-count">{{isGeneral ? '已到 ' + activePlayers + ' 人' : activePlayers + '/' + (room.maxPlayers || 4)}}</text>
         </view>
-        <view wx:for="{{vacantSeats}}" wx:key="key" class="player-row seat-card vacant-seat">
-          <view class="seat-badge">{{item.mark}}</view>
-          <view class="player-copy">
-            <text class="player-name">等牌友入座</text>
-            <text class="player-sub">位置还热着</text>
-          </view>
-          <text class="player-score">—</text>
+        <view wx:if="{{isHost}}" class="lobby-tool-pills">
+          <button wx:if="{{!isGeneral && activePlayers >= 2}}" class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-panel="seats" bindtap="openPanel">
+            <view class="lobby-icon lobby-icon-swap" aria-hidden="true"></view>
+            <text>调座位</text>
+          </button>
+          <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-panel="steps" bindtap="openPanel">
+            <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"></view>
+            <text>{{isGeneral ? '常用分值 ' + quickSteps[0] + '/' + quickSteps[1] + '/' + quickSteps[2] + '/' + quickSteps[3] : '分值'}}</text>
+          </button>
         </view>
       </view>
 
-      <view wx:if="{{isHost}}" class="setup-tools">
-        <button wx:if="{{!isGeneral && activePlayers >= 2}}" class="text-action" data-panel="seats" bindtap="openPanel">调整座位</button>
-        <button wx:if="{{managed}}" class="text-action" data-panel="recorder" bindtap="openPanel">指定记分员</button>
-        <button class="text-action" data-panel="steps" bindtap="openPanel">常用分值</button>
+      <view class="lobby-seat-grid">
+        <view wx:for="{{waitingPlayers}}" wx:key="id" class="lobby-seat-card {{item.isSelf ? 'lobby-seat-self' : ''}} {{motionJoined[item.id] ? 'seat-arriving' : ''}}">
+          <view wx:if="{{!isGeneral}}" class="lobby-mj-tile {{item.role === 'host' ? 'lobby-mj-tile-host' : 'lobby-mj-tile-member'}}">{{item.seatMark}}</view>
+          <view wx:else class="lobby-gen-avatar lobby-avatar-{{index % 6}}">{{item.seatMark}}</view>
+          <view class="lobby-seat-copy">
+            <view class="lobby-seat-name-row">
+              <text class="lobby-seat-name">{{item.displayName}}</text>
+              <text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="lobby-self-tag">我</text>
+            </view>
+            <view class="lobby-seat-status">
+              <view wx:if="{{!isGeneral}}" class="lobby-seat-dot"></view>
+              <text>{{isGeneral ? (item.role === 'host' ? '房主 · 已加入' : '已加入') : (item.role === 'host' ? '房主 · 就位' : '已入座')}}</text>
+            </view>
+          </view>
+        </view>
+
+        <block wx:for="{{vacantSeats}}" wx:key="key">
+          <button wx:if="{{isHost && inviteToken}}" class="lobby-vacant-card" open-type="share" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90">
+            <view class="lobby-mj-tile lobby-mj-tile-empty">{{item.mark}}</view>
+            <view class="lobby-seat-copy">
+              <text class="lobby-vacant-title">等牌友入座</text>
+              <text class="lobby-vacant-cta">＋ 点此喊人</text>
+            </view>
+          </button>
+          <view wx:else class="lobby-vacant-card">
+            <view class="lobby-mj-tile lobby-mj-tile-empty">{{item.mark}}</view>
+            <view class="lobby-seat-copy">
+              <text class="lobby-vacant-title">等牌友入座</text>
+              <text class="lobby-vacant-sub">位置还热着</text>
+            </view>
+          </view>
+        </block>
+
+        <button wx:if="{{isGeneral && isHost && inviteToken}}" class="lobby-invite-tile" open-type="share" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90">
+          <view class="lobby-icon lobby-icon-plus-blue" aria-hidden="true"></view>
+          <text>邀请好友</text>
+        </button>
       </view>
-      <view class="waiting-note">当前 {{activePlayers}} 人 · {{!isGeneral && room.maxPlayers >= 4 ? '四人开局后可由房主管理座位交接' : '开始后本局成员固定'}}</view>
-      <button wx:if="{{isHost}}" class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canStart}}" bindtap="startRoom">
-        {{startLabel}}
-      </button>
-      <view wx:else class="waiting-note">{{isGeneral ? '已加入，等待房主开始记分。' : '已加入，等待房主开始牌局。'}}</view>
+
+      <view wx:if="{{!isGeneral}}" class="lobby-footnote-row">
+        <text>常用分值 {{quickSteps[0]}}/{{quickSteps[1]}}/{{quickSteps[2]}}/{{quickSteps[3]}}</text>
+        <text>开局后支持换人交接</text>
+      </view>
+      <text wx:else class="lobby-footnote-center">灵活人数 · 开局后成员固定，散场再设金额</text>
+
       <text wx:if="{{canCancelRoom && actionError}}" class="error-banner" role="alert">{{actionError}}</text>
-      <button wx:if="{{canCancelRoom}}" class="secondary-button" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="cancelRoom">取消房间</button>
-      <button class="secondary-button" disabled="{{busy}}" bindtap="goHome">返回首页</button>
+      <view class="lobby-dock-clearance"></view>
+
+      <view class="lobby-dock">
+        <block wx:if="{{isHost}}">
+          <view class="lobby-hero-row">
+            <button class="lobby-hero-btn {{!canStart ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-share-ready'}}" open-type="share" disabled="{{!inviteToken}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90">
+              <view class="lobby-btn-badge {{!canStart ? 'lobby-badge-on-hero' : 'lobby-badge-on-share'}}">
+                <view class="lobby-icon {{!canStart ? 'lobby-icon-send-white' : 'lobby-icon-send-blue'}}" aria-hidden="true"></view>
+              </view>
+              <text class="lobby-btn-label">分享邀请</text>
+            </button>
+            <button class="lobby-hero-btn {{canStart ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-waiting'}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canStart}}" bindtap="startRoom" aria-label="{{startLabel}}">
+              <view wx:if="{{!busy}}" class="lobby-btn-badge {{canStart ? 'lobby-badge-on-hero' : 'lobby-badge-on-wait'}}">
+                <view class="lobby-icon {{canStart ? 'lobby-icon-play-white' : 'lobby-icon-clock-muted'}}" aria-hidden="true"></view>
+              </view>
+              <text class="lobby-btn-label">{{canStart ? startLabel : '差 ' + (2 - activePlayers) + ' 人可开始'}}</text>
+            </button>
+          </view>
+          <view class="lobby-secondary-rail {{canCancelRoom ? 'lobby-rail-split' : ''}}">
+            <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
+              <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
+              <text>返回首页</text>
+            </button>
+            <view wx:if="{{canCancelRoom}}" class="lobby-rail-sep" aria-hidden="true"></view>
+            <button wx:if="{{canCancelRoom}}" class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" hover-start-time="0" hover-stay-time="90" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="cancelRoom">
+              <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"></view>
+              <text>取消房间</text>
+            </button>
+          </view>
+        </block>
+        <block wx:else>
+          <view class="lobby-guest-wait-bar">
+            <view class="lobby-guest-wait-dot fb-live-dot"></view>
+            <text>{{isGeneral ? '已加入，等待房主开始记分…' : '已入座，等待房主开始牌局…'}}</text>
+          </view>
+          <view class="lobby-secondary-rail">
+            <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
+              <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
+              <text>返回首页（房间仍在后台保留）</text>
+            </button>
+          </view>
+        </block>
+      </view>
     </block>
 
     <block wx:elif="{{room.status === 'active'}}">
@@ -214,16 +337,6 @@
         <button class="text-action" data-action="drop" bindtap="recoverDraft">丢弃</button>
         <button wx:if="{{restoreDraft.values.length}}" class="text-action" data-action="restore" bindtap="recoverDraft">恢复</button>
       </view>
-      <block wx:if="{{managed}}">
-        <view wx:if="{{!canEditGifts}}" class="mode-info">统一记分 · {{recorderName ? '由房主或' + recorderName + '记分' : '由房主记分'}}</view>
-        <picker wx:else mode="selector" value="{{giver ? giver.index : 0}}" range="{{giverChoices}}" range-key="displayName" bindchange="changeGiver" disabled="{{busy || giftPending || restoreDraft || giftCount > 0}}">
-          <view class="mode-info giver-picker">
-            <text>{{giver ? '给分人 · ' + giver.displayName : '先选给分人，再选收分人'}}</text>
-            <text wx:if="{{!giftCount}}">{{giver ? '更换' : '选择'}} ›</text>
-            <text wx:else>清空后可更换</text>
-          </view>
-        </picker>
-      </block>
       <view class="section-head">
         <text class="section-title">{{isGeneral ? '积分榜' : '牌桌积分榜'}}</text>
         <view class="board-head-right">
@@ -245,7 +358,7 @@
               class="score-row general-score-row {{expandedId === item.id ? 'editing-row' : ''}} {{item.podiumTier ? 'podium-row podium-tier-' + item.podiumTier : (item.isSelf ? 'self-row' : '')}} {{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? 'general-rank-moving' : ''}}"
               style="{{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? '--rank-shift:' + generalScoreMotion.rows[item.id].shift + '%;' : ''}}">
               <view wx:if="{{item.podiumTier === 1}}" class="podium-gold-sheen" aria-hidden="true"></view>
-              <view class="board-touch" data-id="{{item.id}}" bindtap="toggleEditor" role="{{item.editable || (managed && canEditGifts && !giver) ? 'button' : 'text'}}" aria-expanded="{{expandedId === item.id}}">
+              <view class="board-touch" data-id="{{item.id}}" bindtap="toggleEditor" role="{{item.editable ? 'button' : 'text'}}" aria-expanded="{{expandedId === item.id}}">
                 <view class="general-row-main">
                   <view class="rank-medal {{item.podiumTier ? 'rank-medal-' + item.podiumTier : 'rank-medal-plain'}}">
                     <view wx:if="{{item.podiumTier === 1}}" class="rank-crown-mark" aria-hidden="true"></view>
@@ -262,9 +375,7 @@
                   </view>
                   <text class="score-value {{item.podiumTier === 1 ? 'score-value-top' : ''}} {{item.totalPoints >= 0 ? 'positive' : 'negative'}}">{{item.scoreText}}</text>
                   <text wx:if="{{item.pointsInput}}" class="pending-chip">{{item.pendingText}}</text>
-                  <text wx:if="{{managed && canEditGifts && !giver}}" class="giver-tag">选为给分人</text>
-                  <text wx:elif="{{giver && giver.id === item.id}}" class="giver-tag">给分人</text>
-                  <text wx:elif="{{item.editable}}" class="expand-mark">{{expandedId === item.id ? '−' : '＋'}}</text>
+                  <text wx:if="{{item.editable}}" class="expand-mark">{{expandedId === item.id ? '−' : '＋'}}</text>
                 </view>
               </view>
               <block wx:if="{{expandedId === item.id && item.editable}}"><template is="score-input" data="{{person:item,idx:index,general:isGeneral,locked:busy || giftPending || restoreDraft,steps:quickSteps}}" /></block>
@@ -350,7 +461,7 @@
       </view>
 
       <template wx:if="{{departedSeat}}" is="mahjong-departed-seat" data="{{departedSeat: departedSeat}}" />
-      <block wx:elif="{{canEditGifts || giftPending}}">
+      <block wx:else>
         <view wx:if="{{giftRosterReview}}" class="feedback-banner give-roster-review" role="status">
           <text>{{giftRosterReview}}</text><button class="quick-button" disabled="{{busy || giftPending}}" bindtap="reviewGiftRecipients">核对后继续</button>
         </view>
@@ -361,7 +472,7 @@
             </view>
           </block>
         </view>
-        <view wx:if="{{!giftCount && !restoreDraft && !managed}}" class="score-tip">{{isGeneral ? '点开成员可给分，支持一次给多人' : scoreViewMode === 'table' ? '点座位切换收分人，长按分值可连续加分' : '可一次给多人，长按分值可连续加分'}}</view>
+        <view wx:if="{{!giftCount && !restoreDraft}}" class="score-tip">{{isGeneral ? '点开成员可给分，支持一次给多人' : scoreViewMode === 'table' ? '点座位切换收分人，长按分值可连续加分' : '可一次给多人，长按分值可连续加分'}}</view>
 
         <view class="score-dock {{scoreKeyboard ? 'keyboard-up' : ''}}" style="bottom:{{scoreKeyboard}}px">
           <view wx:if="{{giftError}}" class="dock-notice" role="alert">{{giftError}}</view>
@@ -370,7 +481,7 @@
             <view class="dock-label"><text class="dock-title">本次给出</text><text class="dock-total {{giveTotalBumping ? 'give-total-bump' : ''}}">{{giftTotal}} 分</text></view>
             <block wx:if="{{giftPending}}">
               <button class="text-action" disabled="{{offline || networkSyncing || busy || giftChecking}}" loading="{{giftChecking}}" bindtap="checkPendingGift">核对记录</button>
-              <button class="dock-submit" disabled="{{offline || networkSyncing || busy || giftChecking || !canEditGifts}}" loading="{{busy}}" bindtap="retryPendingGift">重试原操作</button>
+              <button class="dock-submit" disabled="{{offline || networkSyncing || busy || giftChecking}}" loading="{{busy}}" bindtap="retryPendingGift">重试原操作</button>
             </block>
             <block wx:else>
               <button wx:if="{{giftCount}}" class="text-action clear-global" disabled="{{busy}}" bindtap="clearAllGifts">清空</button>
@@ -399,7 +510,7 @@
         <button wx:if="{{giftHistory.length}}" class="text-action full-history" data-panel="history" bindtap="openPanel">查看全部记录 ›</button>
         <text wx:if="{{giftHistory.length}}" class="give-hint">{{isHost ? '记录有误可由房主撤销，原记录保留。' : '记录有误请联系房主撤销。'}}</text>
       </view>
-      <view wx:if="{{canEditGifts || giftPending}}" class="bottom-clearance" style="padding-bottom:{{scoreKeyboard}}px"></view>
+      <view wx:if="{{!departedSeat}}" class="bottom-clearance" style="padding-bottom:{{scoreKeyboard}}px"></view>
     </block>
 
     <block wx:elif="{{room.status === 'settled'}}">
@@ -473,13 +584,18 @@
 
   <view wx:if="{{qrExpanded && isHost && inviteToken && room && room.status === 'waiting'}}" class="qr-preview-mask" bindtap="closeQrExpanded" catchtouchmove="noop">
     <view class="qr-preview-card" catchtap="noop">
-      <text class="qr-preview-title">邀请二维码</text>
+      <text class="qr-preview-title">面对面扫码入桌</text>
+      <text class="qr-preview-sub">微信扫一扫，填昵称即可直接加入</text>
       <view class="qr-preview-stage" bindtap="toggleQrExpanded">
         <image wx:if="{{qrImageSrc}}" class="qr-preview-image" src="{{qrImageSrc}}" mode="aspectFit" style="width: {{qrLargeSize}}px; height: {{qrLargeSize}}px;" />
         <canvas wx:elif="{{inviteToken && qrCodeFailed && !qrCodeLoading}}" canvas-id="roomQrLarge" class="qr-preview-image" style="width: {{qrLargeSize}}px; height: {{qrLargeSize}}px;"></canvas>
         <text wx:else class="qr-placeholder">生成微信邀请码中…</text>
       </view>
-      <text class="qr-preview-hint">再次点击二维码收起</text>
+      <view class="qr-preview-chips">
+        <text class="qr-preview-chip qr-preview-chip-code">房间码 {{formattedRoomCode || room.code}}</text>
+        <text wx:if="{{hostRoomPassword}}" class="qr-preview-chip">密码 {{hostRoomPassword}}</text>
+      </view>
+      <button class="qr-preview-close" bindtap="closeQrExpanded">收起二维码</button>
     </view>
   </view>
 

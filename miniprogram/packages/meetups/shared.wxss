@@ -13,10 +13,7 @@
 .vacancy { color: #c75717; }
 .closed { color: var(--fb-muted); }
 .kind-icon, .face { flex-shrink: 0; position: relative; overflow: hidden; width: 74rpx; height: 74rpx; border-radius: 50%; background: var(--fb-primary-soft); }
-.kind-atlas { position: absolute; width: 300%; height: 300%; bottom: 0; left: 0; }
-.kind-atlas.art-meal { left: -100%; }
-.kind-atlas.art-sport { left: -200%; }
-.kind-single { width: 100%; height: 100%; }
+.kind-single { display: block; width: 100%; height: 100%; }
 .face { color: var(--fb-primary); justify-content: center; font-weight: 700; font-size: 30rpx; }
 .face-pic { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
 .banner { position: relative; overflow: hidden; background: var(--fb-primary-soft); height: 400rpx; }

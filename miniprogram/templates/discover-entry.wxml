@@ -63,6 +63,6 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '发起邀约'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">报名候补</text>
     </view>
-    <image class="discover-entry-art" src="/assets/illustrations/meetup-entry.webp" mode="aspectFit" webp aria-hidden="true" />
+    <image class="discover-entry-art" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>

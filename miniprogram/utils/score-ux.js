@@ -3,7 +3,7 @@ const MAX = 2147483647;
 function createClientActionId() {
   return `score-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
-function giftDraft(recipients, sender = "你") {
+function giftDraft(recipients) {
   let total = 0, valid = true;
   const parts = [];
   recipients.forEach(item => {
@@ -15,7 +15,7 @@ function giftDraft(recipients, sender = "你") {
     parts.push(`${item.displayName || '玩家'} ${points} 分`);
   });
   if (total > MAX) valid = false;
-  return { total, valid: valid && total > 0, preview: valid && total ? `${sender} 给 ${parts.join('，')}` : '' };
+  return { total, valid: valid && total > 0, preview: valid && total ? `你 给 ${parts.join('，')}` : '' };
 }
 function giftHistory(batches, participants, isHost) {
   const reversed = new Set(batches.filter(b => b.reversesBatchId).map(b => b.reversesBatchId));
@@ -55,7 +55,7 @@ function settlementView(room, selfId) {
 }
 function rematchRoute(room, self) {
   if (!room || room.status !== 'settled' || !['mahjong', 'generic'].includes(room.gameType)) return '';
-  return `/pages/score/${room.gameType === 'generic' ? 'general' : 'mahjong'}/index?roomName=${encodeURIComponent(room.name || '')}&hostNickname=${encodeURIComponent(self?.displayName || '')}${room.scoringMode === 'managed' ? '&managed=1' : ''}`;
+  return `/pages/score/${room.gameType === 'generic' ? 'general' : 'mahjong'}/index?roomName=${encodeURIComponent(room.name || '')}&hostNickname=${encodeURIComponent(self?.displayName || '')}`;
 }
 module.exports.settlementView = settlementView;
 module.exports.rematchRoute = rematchRoute;

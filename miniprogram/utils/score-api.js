@@ -156,8 +156,8 @@ function startScoreRoom(credential, room) {
   return mutateRoom(credential, room, "/start");
 }
 
-function submitScoreGifts(credential, room, allocations, clientActionId = createClientActionId(), giverId) {
-  return mutateRoom(credential, room, "/gifts", { allocations, clientActionId, ...(giverId ? { fromParticipantId: giverId } : {}) });
+function submitScoreGifts(credential, room, allocations, clientActionId = createClientActionId()) {
+  return mutateRoom(credential, room, "/gifts", { allocations, clientActionId });
 }
 
 function getGiftReceipt(credential, roomId, clientActionId) {

@@ -73,6 +73,11 @@ function decodeOption(value) {
   }
 }
 
+function formatRoomCode(code) {
+  const raw = String(code == null ? "" : code).trim();
+  return /^[A-Za-z0-9]{6}$/.test(raw) ? `${raw.slice(0, 3)} ${raw.slice(3)}` : raw;
+}
+
 function getQrLargeSize() {
   let width = 375;
   let height = 667;
@@ -153,6 +158,8 @@ module.exports = {
     accountBound: false,
     bindingAccount: false,
     hostRoomPassword: "",
+    formattedRoomCode: "",
+    roomPasswordCopied: false,
     activePlayers: 0,
     canStart: false,
     startLabel: "至少 2 人才能开始",
@@ -169,7 +176,7 @@ module.exports = {
     realtimeStatus: "connecting",
     realtimeError: "",
     syncWarning: "",
-    qrSize: 112,
+    qrSize: 78,
     qrLargeSize: 320,
     qrImageSrc: "",
     qrCodeLoading: false,
@@ -185,9 +192,9 @@ module.exports = {
     hasSettlementTransfers: false,
     posterSheetOpen: false,
     scoreViewMode: "list",
-    panel: "", expandedId: "", giver: null, giverChoices: [], boardRows: [], compactBoard: false,
-    managed: false, quickSteps:[1,2,5,10], giftCount:0, scoreKeyboard:0,
-    windNames:["东","南","西","北"], restoreDraft:null, canEditGifts:false,
+    panel: "", expandedId: "", boardRows: [], compactBoard: false,
+    quickSteps:[1,2,5,10], giftCount:0, scoreKeyboard:0,
+    windNames:["东","南","西","北"], restoreDraft:null,
     historyMatches:[], filterId:"", historyLimit:20, seatPick:-1, seatOver:-1,
     mahjongTableSeats: [],
     tableSelectedRecipientId: "",
@@ -262,7 +269,11 @@ module.exports = {
     this._overtakeTimer = null;
     if (this._giftBumpTimer) clearTimeout(this._giftBumpTimer);
     this._giftBumpTimer = null;
-    this.setData({overtakeBanner: null, giveTotalBumping: false});
+    if (this._codeCopiedTimer) clearTimeout(this._codeCopiedTimer);
+    this._codeCopiedTimer = null;
+    if (this._pwdCopiedTimer) clearTimeout(this._pwdCopiedTimer);
+    this._pwdCopiedTimer = null;
+    this.setData({overtakeBanner: null, giveTotalBumping: false, roomPasswordCopied: false});
     if (this.data.isGeneral) this.clearGeneralScoreMotion();
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = null;
@@ -539,16 +550,14 @@ module.exports = {
       key: `vacant-${index}`,
       mark: seatMarks[activePlayers + index] || "＋",
     }));
-    const managed = isGeneral && room.scoringMode === "managed";
-    const canEditGifts = !managed || isHost || room.recorderId === selfID;
     const restored = !previousRoom && room.gameType !== "zhajinhua" ? this.restorePendingGift(room, selfID) : null;
     if (this.giftOperation && (room.status !== "active" || self?.status === "left")) {
       this.releaseGift(this.giftOperation);
       this.setData({ busy: false });
     }
     const previousDrafts = new Map(this.data.recipients.map(person => [person.id, person.pointsInput]));
-    const candidates = room.status === "active" && self?.status !== "left" && (canEditGifts || this.data.giftPending)
-      ? participants.filter((participant) => managed || participant.id !== selfID)
+    const recipients = room.status === "active" && self?.status !== "left"
+      ? participants.filter((participant) => participant.id !== selfID)
         .sort((left, right) => room.gameType === "mahjong" && (left.mahjongSeat || right.mahjongSeat)
           ? left.seatOrder - right.seatOrder : joinOrder(left, right) || String(left.id).localeCompare(String(right.id)))
         .map((participant) => ({
@@ -556,11 +565,7 @@ module.exports = {
         pointsInput: restored?.get(participant.id) || previousDrafts.get(participant.id) || "",
       }))
       : [];
-    const restoreDraft = readDraft(this, room, selfID, candidates, this.data.giftPending);
-    const giverId = this.giftOperation?.giverId || restoreDraft?.giverId || this.data.giver?.id;
-    const giverChoices = managed ? candidates.map(({id, displayName}, index) => ({id, displayName, index})) : [];
-    const giver = giverChoices.find(p => p.id === giverId) || null;
-    const recipients = !managed ? candidates : giver ? candidates.filter(p => p.id !== giver.id) : [];
+    const restoreDraft = readDraft(this, room, selfID, recipients, this.data.giftPending);
     const currentIds = new Set(recipients.map(person => person.id));
     const removed = this.data.recipients.filter(person => !currentIds.has(person.id));
     if (removed.length) this.resetGiftEdits();
@@ -600,10 +605,9 @@ module.exports = {
       }))
       : [];
     const giftHistory = deriveGiftHistory(room.giftBatches || [], participantMap, isHost && room.status === "active");
-    const draft = calculateDraft(recipients, giver);
+    const draft = calculateDraft(recipients);
     const expandedId = recipients.some(p => p.id === this.data.expandedId) ? this.data.expandedId : "";
     const freeze = isGeneral && !!(expandedId || draft.count);
-    const recorderName = participants.find(p => p.id === room.recorderId)?.displayName || "";
     if (!previousRoom) {
       let compactBoard = false;
       try { compactBoard = wx.getStorageSync("funboxCompactBoardV1") === true; } catch (_) {}
@@ -651,6 +655,7 @@ module.exports = {
       showAccountBinding,
       accountBound,
       hostRoomPassword,
+      formattedRoomCode: formatRoomCode(room.code),
       activePlayers,
       canStart: activePlayers >= 2,
       startLabel: activePlayers >= 2 ? (isGeneral ? "开始记分" : "开始牌局") : "至少 2 人才能开始",
@@ -658,7 +663,7 @@ module.exports = {
       participants: enhancedParticipants,
       waitingPlayers: room.status === "waiting" ? participants.slice().sort((a,b) => a.seatOrder - b.seatOrder) : [],
       boardRows: isGeneral ? boardRows(enhancedParticipants,recipients,this.data.boardRows,freeze) : [],
-      editingBoard:freeze, expandedId, managed, giver, giverChoices, recorderName, canEditGifts, restoreDraft,
+      editingBoard:freeze, expandedId, restoreDraft,
       quickSteps:room.quickSteps?.length === 4 ? room.quickSteps : [1,2,5,10],
       historyMatches:this.data.panel === "history" ? visibleHistory(giftHistory,this.data.filterId) : [],
       ...((room.status !== "active" && room.status !== "waiting" && this.data.panel !== "history") || (room.status !== "waiting" && this.data.panel === "seats") ? {panel:""} : {}),
@@ -682,7 +687,7 @@ module.exports = {
       settlementOpen: room.status === "active" && isHost ? this.data.settlementOpen : false,
       ...(settledNow && shouldCelebrate() ? { settleConfettiTrigger: Date.now() } : {}),
     });
-    if (removed.length && room.status === "active" && canEditGifts) writeDraft(this,recipients);
+    if (removed.length && room.status === "active") writeDraft(this,recipients);
     if (this.data.scoreKeyboard && (!recipients.length || (isGeneral && !expandedId))) this.resetKeyboard();
     if (this.data.giftReceipt?.batchId && !giftHistory.some(item => item.id === this.data.giftReceipt.batchId && !item.reversed)) this.clearGiftReceipt();
     if (mahjongThroneSwapped) {
@@ -924,12 +929,40 @@ module.exports = {
   },
 
   copyRoomCode() {
+    if (!this.data.room?.code) return;
     wx.setClipboardData({
       data: this.data.room.code,
       success: () => {
         if (haptics && haptics.tapLight) haptics.tapLight();
-        if (this.data.room?.gameType === "mahjong") this.showMahjongNotice("房间码已复制", { roomCodeCopied: true }, 1000);
-        else this.showRoomToast("房间码已复制", "success");
+        if (this.data.room?.gameType === "mahjong") {
+          this.showMahjongNotice("房间码已复制", { roomCodeCopied: true }, 1000);
+          return;
+        }
+        if (this._codeCopiedTimer) clearTimeout(this._codeCopiedTimer);
+        this.setData({ roomCodeCopied: true });
+        this.showRoomToast("房间码已复制", "success");
+        this._codeCopiedTimer = setTimeout(() => {
+          this._codeCopiedTimer = null;
+          if (this.pageActive !== false) this.setData({ roomCodeCopied: false });
+        }, 1200);
+      },
+    });
+  },
+
+  copyRoomPassword() {
+    const password = this.data.hostRoomPassword;
+    if (!password) return;
+    wx.setClipboardData({
+      data: password,
+      success: () => {
+        if (haptics && haptics.tapLight) haptics.tapLight();
+        if (this._pwdCopiedTimer) clearTimeout(this._pwdCopiedTimer);
+        this.setData({ roomPasswordCopied: true });
+        this.showRoomToast("房间密码已复制", "success");
+        this._pwdCopiedTimer = setTimeout(() => {
+          this._pwdCopiedTimer = null;
+          if (this.pageActive !== false) this.setData({ roomPasswordCopied: false });
+        }, 1200);
       },
     });
   },
@@ -998,7 +1031,7 @@ module.exports = {
   openSettlement() {
     if (this.data.busy || this.data.giftPending || !this.data.isHost || !this.data.room || this.data.room.status !== "active") return;
     const hasDraft = this.data.restoreDraft || this.data.recipients.some(person => String(person.pointsInput || "").trim());
-    const draftNotice = !this.data.managed && this.data.giftPreview && this.data.giftTotal
+    const draftNotice = this.data.giftPreview && this.data.giftTotal
       ? `待给的 ${this.data.giftTotal} 分尚未提交，不计入结算。`
       : "未提交的给分不计入结算。";
     this.setData({

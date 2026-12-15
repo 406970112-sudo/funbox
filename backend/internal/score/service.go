@@ -59,7 +59,6 @@ type CommandMeta struct {
 }
 
 type CreateRoomInput struct {
-	ScoringMode        string             `json:"scoringMode,omitempty"`
 	ZhaJinHuaSettings  *ZhaJinHuaSettings `json:"zhaJinHuaSettings,omitempty"`
 	Name               string             `json:"name"`
 	DisplayName        string             `json:"displayName,omitempty"`
@@ -272,9 +271,6 @@ func (s *Service) CreateRoom(ctx context.Context, hostUserID, displayName string
 	default:
 		return CreateRoomResult{}, fmt.Errorf("room game type: %w", ErrInvalidInput)
 	}
-	if input.ScoringMode != "" && (input.ScoringMode != "managed" || input.GameType != GameTypeGeneric) {
-		return CreateRoomResult{}, ErrInvalidInput
-	}
 	maxPlayersLimit := 8
 	if input.ZhaJinHuaSettings != nil {
 		if input.GameType != GameTypeZhaJinHua {
@@ -360,11 +356,6 @@ func (s *Service) insertRoom(ctx context.Context, tx *sql.Tx, roomID, participan
 			return true, nil
 		}
 		return false, fmt.Errorf("insert score room: %w", err)
-	}
-	if input.ScoringMode != "" {
-		if err := saveScoringOptions(ctx, tx, roomID, ScoringOptions{ScoringMode: input.ScoringMode}); err != nil {
-			return false, err
-		}
 	}
 	var participantUserID any
 	if hostUserID != "" {
@@ -772,7 +763,7 @@ func (s *Service) StartRound(ctx context.Context, actor Actor, meta CommandMeta,
 		if actor.Role != ParticipantHost {
 			return ErrForbidden
 		}
-		if room.ScoringMode == "managed" || room.GameType == GameTypeMahjong || room.Scene != SceneGeneric || room.Status != RoomActive || room.CurrentRound != nil || room.CurrentZhaJinHuaHand != nil {
+		if room.GameType == GameTypeMahjong || room.Scene != SceneGeneric || room.Status != RoomActive || room.CurrentRound != nil || room.CurrentZhaJinHuaHand != nil {
 			return ErrInvalidState
 		}
 		now := s.now().UTC().Unix()
@@ -1138,15 +1129,7 @@ func (s *Service) SubmitGifts(ctx context.Context, actor Actor, meta CommandMeta
 			return fmt.Errorf("gift allocations: %w", ErrInvalidInput)
 		}
 		from := actor.ParticipantID
-		if room.ScoringMode == "managed" {
-			if actor.Role != ParticipantHost && actor.ParticipantID != room.RecorderID {
-				return ErrForbidden
-			}
-			from = input.FromParticipantID
-			if meta.ExpectedRoomVersion <= 0 || !active[from] {
-				return ErrInvalidInput
-			}
-		} else if input.FromParticipantID != "" {
+		if input.FromParticipantID != "" {
 			return ErrForbidden
 		}
 		seen := map[string]bool{}

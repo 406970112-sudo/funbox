@@ -6,7 +6,14 @@
 </template>
 <template name="kind">
   <view class="kind-icon">
-    <image wx:if="{{kind === 'board' || kind === 'other'}}" class="kind-single" src="{{kind === 'board' ? '/assets/illustrations/party-entry.png' : '/assets/illustrations/meetup-entry.webp'}}" webp mode="aspectFit" />
-    <image wx:else class="kind-atlas art-{{kind}}" src="/packages/meetups/assets/types.webp" webp mode="scaleToFill" />
+    <image wx:if="{{kind === 'mahjong'}}" class="kind-single" src="/packages/meetups/assets/mahjong.png" mode="aspectFit" />
+    <image wx:elif="{{kind === 'meal'}}" class="kind-single" src="/packages/meetups/assets/meal.png" mode="aspectFit" />
+    <image wx:elif="{{kind === 'sport'}}" class="kind-single" src="/packages/meetups/assets/sport.png" mode="aspectFit" />
+    <image wx:elif="{{kind === 'board'}}" class="kind-single" src="/assets/illustrations/party-entry.png" mode="aspectFit" />
+    <image wx:else class="kind-single" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" />
   </view>
+</template>
+<template name="meetup-scenery">
+  <image wx:if="{{isWinter}}" class="scenery" src="/packages/meetups/assets/winter.jpg" mode="aspectFill" />
+  <image wx:else class="scenery" src="/packages/meetups/assets/sunny.jpg" mode="aspectFill" />
 </template>

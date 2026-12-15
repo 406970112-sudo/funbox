@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-func TestManagedScoringAuthorizationAndReversal(t *testing.T) {
+func TestLegacyRoomUsesMutualScoringAndKeepsQuickSteps(t *testing.T) {
 	ctx := context.Background()
 	s := newTestService(t)
-	created, err := s.CreateRoom(ctx, "host", "房主", CreateRoomInput{Name: "统一记分", GameType: GameTypeGeneric, ScoringMode: "managed", Password: "1234"})
+	created, err := s.CreateRoom(ctx, "host", "房主", CreateRoomInput{Name: "通用记分", GameType: GameTypeGeneric, Password: "1234"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,45 +21,45 @@ func TestManagedScoringAuthorizationAndReversal(t *testing.T) {
 		}
 		return guest
 	}
-	recorder := join("记分员").Actor
+	guest := join("朋友").Actor
 	other := join("成员")
 	host := created.Actor
-	room, err := s.StartRoom(ctx, host, commandMeta("start", other.Room))
-	if err != nil {
+	legacy := `{"scoringMode":"managed","recorderId":"` + guest.ParticipantID + `","quickSteps":[5,10,20,50]}`
+	if _, err := s.store.db.ExecContext(ctx, "UPDATE score_rooms SET scoring_options = ? WHERE id = ?", legacy, created.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	patch := ScoringPatch{RecorderID: &recorder.ParticipantID, QuickSteps: []int{5, 10, 20, 50}}
-	if _, err := s.UpdateScoringOptions(ctx, recorder, commandMeta("appoint-self", room), patch); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("self appointment: %v", err)
-	}
-	room, err = s.UpdateScoringOptions(ctx, host, commandMeta("appoint", room), patch)
-	if err != nil || room.RecorderID != recorder.ParticipantID || room.ScoringMode != "managed" || !reflect.DeepEqual(room.QuickSteps, patch.QuickSteps) {
+	room, err := s.StartRoom(ctx, host, commandMeta("start", other.Room))
+	if err != nil || !reflect.DeepEqual(room.QuickSteps, []int{5, 10, 20, 50}) {
 		t.Fatalf("options %+v %v", room.ScoringOptions, err)
 	}
-	gift := SubmitGiftsInput{FromParticipantID: host.ParticipantID, Allocations: []GiftAllocationInput{
-		{ToParticipantID: other.Actor.ParticipantID, Points: 8},
-		{ToParticipantID: recorder.ParticipantID, Points: 3},
+	if _, err := s.UpdateScoringOptions(ctx, guest, commandMeta("steps", room), ScoringPatch{QuickSteps: []int{1, 2, 5, 10}}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("guest settings: %v", err)
+	}
+	for _, actor := range []Actor{host, guest} {
+		gift := SubmitGiftsInput{FromParticipantID: other.Actor.ParticipantID, Allocations: []GiftAllocationInput{
+			{ToParticipantID: guest.ParticipantID, Points: 8},
+		}}
+		if _, err := s.SubmitGifts(ctx, actor, commandMeta("on-behalf", room), gift); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("delegated gift: %v", err)
+		}
+	}
+	gift := SubmitGiftsInput{Allocations: []GiftAllocationInput{
+		{ToParticipantID: host.ParticipantID, Points: 8},
+		{ToParticipantID: guest.ParticipantID, Points: 3},
 	}}
-	if _, err := s.SubmitGifts(ctx, other.Actor, commandMeta("guest", room), gift); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("guest gift: %v", err)
-	}
-	self := SubmitGiftsInput{FromParticipantID: other.Actor.ParticipantID, Allocations: gift.Allocations}
-	if _, err := s.SubmitGifts(ctx, host, commandMeta("self", room), self); !errors.Is(err, ErrInvalidInput) {
-		t.Fatalf("self gift: %v", err)
-	}
-	room, err = s.SubmitGifts(ctx, recorder, commandMeta("managed-gift", room), gift)
+	room, err = s.SubmitGifts(ctx, other.Actor, commandMeta("gift", room), gift)
 	if err != nil || len(room.GiftBatches) != 1 {
 		t.Fatalf("submit: %v", err)
 	}
-	want := map[string]int64{host.ParticipantID: -11, recorder.ParticipantID: 3, other.Actor.ParticipantID: 8}
+	want := map[string]int64{host.ParticipantID: 8, guest.ParticipantID: 3, other.Actor.ParticipantID: -11}
 	for _, p := range room.Participants {
 		if p.TotalPoints != want[p.ID] {
 			t.Fatalf("points %+v", p)
 		}
 	}
 	id := room.GiftBatches[0].ID
-	if _, err := s.ReverseGiftBatch(ctx, recorder, commandMeta("wrong-undo", room), id); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("recorder reversal: %v", err)
+	if _, err := s.ReverseGiftBatch(ctx, guest, commandMeta("wrong-undo", room), id); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("guest reversal: %v", err)
 	}
 	room, err = s.ReverseGiftBatch(ctx, host, commandMeta("undo", room), id)
 	if err != nil {
@@ -70,27 +70,12 @@ func TestManagedScoringAuthorizationAndReversal(t *testing.T) {
 			t.Fatalf("reversal %+v", p)
 		}
 	}
-	none := ""
-	room, err = s.UpdateScoringOptions(ctx, host, commandMeta("revoke", room), ScoringPatch{RecorderID: &none})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.SubmitGifts(ctx, recorder, commandMeta("after-revocation", room), gift); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("after revocation: %v", err)
-	}
-	if _, err := s.SubmitGifts(ctx, host, commandMeta("host-gift", room), gift); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestMahjongSeatOrderAndRegularGifts(t *testing.T) {
 	ctx := context.Background()
 	s := newTestService(t)
-	input := CreateRoomInput{Name: "麻将", GameType: GameTypeMahjong, Password: "1234", ScoringMode: "managed"}
-	if _, err := s.CreateRoom(ctx, "host", "房主", input); !errors.Is(err, ErrInvalidInput) {
-		t.Fatalf("mahjong managed: %v", err)
-	}
-	input.ScoringMode = ""
+	input := CreateRoomInput{Name: "麻将", GameType: GameTypeMahjong, Password: "1234"}
 	created, err := s.CreateRoom(ctx, "host", "房主", input)
 	if err != nil {
 		t.Fatal(err)

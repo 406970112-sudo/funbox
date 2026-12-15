@@ -155,31 +155,41 @@ func TestScoreHTTPFlow(t *testing.T) {
 		history.Rooms[0].SelfParticipantID != joined.Actor.ParticipantID {
 		t.Fatalf("participant history = %+v", history.Rooms)
 	}
-	t.Run("managed gift records the chosen giver and actual recorder", func(t *testing.T) {
+	t.Run("generic rooms only accept gifts from the current participant", func(t *testing.T) {
 		client := testServer.Client()
 		base := testServer.URL + "/api/v1/score-rooms"
-		host := scoreRequestJSON[score.CreateRoomResult](t, client, http.MethodPost, base, map[string]any{
+		scoreRequestJSON[map[string]any](t, client, http.MethodPost, base, map[string]any{
 			"gameType": "generic", "scoringMode": "managed", "name": "统一记分", "displayName": "房主", "password": "1234",
+		}, "", http.StatusBadRequest)
+		host := scoreRequestJSON[score.CreateRoomResult](t, client, http.MethodPost, base, map[string]any{
+			"gameType": "generic", "name": "通用记分", "displayName": "房主", "password": "1234",
 		}, "", http.StatusCreated)
 		guest := scoreRequestJSON[score.JoinRoomResult](t, client, http.MethodPost, base+"/join", map[string]any{
 			"inviteToken": host.InviteToken, "displayName": "成员",
 		}, "", http.StatusCreated)
 		url := base + "/" + host.Room.ID
+		scoreRequestJSON[map[string]any](t, client, http.MethodPost, url+"/scoring-options", map[string]any{
+			"expectedRoomVersion": guest.Room.Version, "recorderId": guest.Actor.ParticipantID,
+		}, host.GuestToken, http.StatusBadRequest)
 		room := scoreRequestJSON[scoreRoomResponse](t, client, http.MethodPost, url+"/scoring-options", map[string]any{
-			"expectedRoomVersion": guest.Room.Version, "quickSteps": []int{1, 5, 10, 50}, "recorderId": guest.Actor.ParticipantID,
+			"expectedRoomVersion": guest.Room.Version, "quickSteps": []int{1, 5, 10, 50},
 		}, host.GuestToken, http.StatusOK).Room
-		if room.RecorderID != guest.Actor.ParticipantID || len(room.QuickSteps) != 4 {
+		if len(room.QuickSteps) != 4 {
 			t.Fatalf("options: %+v", room.ScoringOptions)
 		}
 		room = scoreRequestJSON[scoreRoomResponse](t, client, http.MethodPost, url+"/start", map[string]any{
 			"expectedRoomVersion": room.Version,
 		}, host.GuestToken, http.StatusOK).Room
-		room = scoreRequestJSON[scoreRoomResponse](t, client, http.MethodPost, url+"/gifts", map[string]any{
+		scoreRequestJSON[map[string]any](t, client, http.MethodPost, url+"/gifts", map[string]any{
 			"expectedRoomVersion": room.Version, "fromParticipantId": host.Actor.ParticipantID,
 			"allocations": []map[string]any{{"toParticipantId": guest.Actor.ParticipantID, "points": 10}},
+		}, guest.GuestToken, http.StatusForbidden)
+		room = scoreRequestJSON[scoreRoomResponse](t, client, http.MethodPost, url+"/gifts", map[string]any{
+			"expectedRoomVersion": room.Version,
+			"allocations":         []map[string]any{{"toParticipantId": host.Actor.ParticipantID, "points": 10}},
 		}, guest.GuestToken, http.StatusOK).Room
 		if len(room.GiftBatches) != 1 || room.GiftBatches[0].CreatedBy != guest.Actor.ParticipantID ||
-			len(room.GiftBatches[0].Gifts) != 1 || room.GiftBatches[0].Gifts[0].FromParticipantID != host.Actor.ParticipantID {
+			len(room.GiftBatches[0].Gifts) != 1 || room.GiftBatches[0].Gifts[0].FromParticipantID != guest.Actor.ParticipantID {
 			t.Fatalf("wrong gift: %+v", room.GiftBatches)
 		}
 	})

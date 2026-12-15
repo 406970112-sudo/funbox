@@ -95,6 +95,8 @@
   transition: transform .12s ease-out, opacity .12s ease-out;
 }
 
+.recent-meetup-icon { width: 36rpx; height: 36rpx; }
+
 .recent-dot {
   width: 10rpx;
   height: 10rpx;

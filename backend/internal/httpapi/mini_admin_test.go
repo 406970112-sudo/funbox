@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,11 +133,18 @@ func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 	} {
 		response := requestJSON[struct{ Features []miniadmin.Feature }](t, fixture.Server.Client(), http.MethodGet,
 			fixture.Server.URL+endpoint.path, "", endpoint.token, http.StatusOK)
-		foundHolidays := false
+		foundHolidays, foundMeetups := false, false
 		for _, feature := range response.Features {
 			switch feature.ID {
 			case "lottery":
 				t.Fatalf("retired lottery entry is still listed at %s", endpoint.path)
+			case "meetups":
+				foundMeetups = true
+				if !feature.Enabled || feature.Maintenance || feature.Audience != "all" ||
+					!slices.Equal(feature.Placements, []string{"home", "discover", "recent"}) ||
+					!slices.Equal(feature.VisiblePlacements, feature.Placements) {
+					t.Fatalf("unexpected meetup settings: %+v", feature)
+				}
 			case "holidays":
 				foundHolidays = true
 				if !feature.Enabled || feature.Audience != "all" || len(feature.VisiblePlacements) != 3 {
@@ -146,6 +154,9 @@ func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 		}
 		if !foundHolidays {
 			t.Fatalf("holidays not found at %s", endpoint.path)
+		}
+		if !foundMeetups {
+			t.Fatalf("meetups not found at %s", endpoint.path)
 		}
 	}
 }

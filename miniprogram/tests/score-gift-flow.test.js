@@ -273,44 +273,53 @@ test('live rank changes update scores while an open general editor stays in plac
   assert.equal(p.data.expandedId,'');
 });
 
-test('managed giving uses one explicit giver, positive recipients and no second balancing entry', async t => {
-  const managed = {...room(), gameType:'generic',scoringMode:'managed',recorderId:'b',selfParticipantId:'b'};
+test('general members can give to several others only from their own score', async t => {
+  const general = {...room(), gameType:'generic', selfParticipantId:'b'};
   const p = page(t);
-  await p.applyRoom(managed);
-  assert.equal(p.data.recipients.length,0);
-  p.toggleEditor(tap('c'));
+  await p.applyRoom(general);
+  assert.deepEqual(p.data.recipients.map(person => person.id), ['a','c']);
   p.toggleEditor(tap('a'));
-  assert.equal(p.data.giver.id,'c');
-  p.quickAdjustGift(tap('c',10));
+  assert.equal(p.data.expandedId,'a');
   p.quickAdjustGift(tap('a',5));
-  p.quickAdjustGift(tap('b',3));
-  p.selectGiver('a');
-  assert.equal(p.data.giver.id,'c');
+  p.quickAdjustGift(tap('b',10));
+  p.quickAdjustGift(tap('c',3));
   assert.equal(p.data.giftTotal,8);
-  assert.equal(p.data.canSubmitGifts,true);
   const next = page(t);
-  await next.applyRoom(managed);
+  await next.applyRoom(general);
   next.recoverDraft({currentTarget:{dataset:{action:'restore'}}});
-  assert.equal(next.data.giver.id,'c');
+  assert.equal(next.data.giftPreview,'你 给 a 5 分，c 3 分');
   assert.equal(next.data.canSubmitGifts,true);
-  const allocations = [{toParticipantId:'a',points:5},{toParticipantId:'b',points:3}];
+  const allocations = [{toParticipantId:'a',points:5},{toParticipantId:'c',points:3}];
   wx.request=o=>{
     calls.push(o);
-    success(o,{room:{...managed,version:6,giftBatches:[{...batch,createdBy:'b',
-      gifts:allocations.map(g=>({...g,fromParticipantId:'c'}))}]}});
+    success(o,{room:{...general,version:6,giftBatches:[{...batch,createdBy:'b',
+      gifts:allocations.map(g=>({...g,fromParticipantId:'b'}))}]}});
   };
   await next.submitGifts();
-  assert.equal(calls[0].data.fromParticipantId,'c');
+  assert.equal('fromParticipantId' in calls[0].data,false);
   assert.deepEqual(calls[0].data.allocations,allocations);
-  assert.equal(next.data.giver,null);
   assert.equal(next.data.giftTotal,0);
   assert.equal(next.data.giftReceipt.batchId,'');
-  assert.equal(next.data.giftReceipt.change,'我 0 → 3');
+  assert.equal(next.data.giftReceipt.change,'我 0 → -8');
   assert.equal(storage.has('funboxGiftDraftV1:r:b'),false);
-  await next.applyRoom({...managed,version:7,recorderId:''});
-  next.selectGiver('a');
-  assert.equal(next.data.canEditGifts,false);
-  assert.equal(next.data.giver,null);
+});
+
+test('legacy delegated drafts and retries never become personal gifts', async t => {
+  const legacy = {...room(5,[{...batch,createdBy:'c'}]),gameType:'generic',scoringMode:'managed',recorderId:'c'};
+  storage.set('funboxGiftDraftV1:r:a', {managed:true,giverId:'c',roster:['a','b'],values:[['b','5']]});
+  storage.set('funboxPendingGiftV1:r:a', {roomId:'r',actor:'a',giverId:'c',version:5,actionId:'old',
+    allocations:[{toParticipantId:'b',points:5}]});
+  const p = page(t);
+  await p.applyRoom(legacy);
+  assert.equal(p.data.restoreDraft,null);
+  assert.equal(p.data.giftPending,false);
+  assert.equal(p.data.giftTotal,0);
+  assert.deepEqual(p.data.recipients.map(person => person.id), ['b','c']);
+  assert.equal(p.data.giftHistory[0].items[0].text,'a 给 b 5 分');
+  assert.equal(storage.has('funboxGiftDraftV1:r:a'),false);
+  assert.equal(storage.has('funboxPendingGiftV1:r:a'),false);
+  await p.retryPendingGift();
+  assert.equal(calls.length,0);
 });
 
 test('member filters include both sides of a transfer, and seat swaps use the latest room version', async t => {

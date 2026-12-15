@@ -7,7 +7,7 @@
   </view>
   <block wx:else>
     <view class="banner kind-{{m.kind}}">
-      <image wx:if="{{m.kind === 'mahjong'}}" class="scenery" src="{{isWinter ? '../assets/winter.webp' : '../assets/sunny.webp'}}" webp mode="aspectFill" />
+      <template wx:if="{{m.kind === 'mahjong'}}" is="meetup-scenery" data="{{isWinter}}" />
       <view wx:else class="hero-art"><template is="kind" data="{{kind: m.kind}}" /></view>
       <view class="banner-copy">
         <view class="banner-title {{m.title.length > 10 ? 'long' : (m.title.length === 5 || m.title.length > 8) ? 'medium' : ''}}">{{m.title}}</view>

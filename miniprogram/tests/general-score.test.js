@@ -27,10 +27,23 @@ test.beforeEach(()=>{calls.length=0;for(const key of Object.keys(storage))delete
 test('general creation preserves editable form values and requests flexible capacity',async()=>{
   const definition=loadPage('../pages/score/general/index');
   const p=page(definition,{roomName:' 周末好友局 ',hostNickname:' 小林 ',roomPassword:'024680'});
+  p.onLoad({managed:'1'});
+  assert.equal(p.setScoringMode,undefined);
   await p.createRoom();
   assert.deepEqual(calls[0],{token:'',input:{name:'周末好友局',displayName:'小林',password:'024680',gameType:'generic',scene:'generic',maxPlayers:0}});
   assert.equal(calls[1].url,'/pages/score/room/index?roomId=general-room&created=1');
   assert.equal(storage.funboxHostScoreRoomPasswordsV1['general-room'].password,'024680');
+});
+
+test('general creation and rematches have no scoring mode selector',()=>{
+  const fs = require('node:fs');
+  const {rematchRoute} = require('../utils/score-ux');
+  for (const file of ['general/index','room/index','room/controls']) {
+    const markup = fs.readFileSync(require.resolve('../pages/score/'+file+'.wxml'),'utf8');
+    assert.doesNotMatch(markup,/记分方式|统一记分|指定记分员|setScoringMode|changeGiver/);
+  }
+  const legacy = {...snapshot,status:'settled',scoringMode:'managed'};
+  assert.doesNotMatch(rematchRoute(legacy,members[0]),/managed/);
 });
 
 test('general room displays every member with name avatar and no fixed empty seats',async()=>{

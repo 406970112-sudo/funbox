@@ -41,5 +41,7 @@ Page({
 
   openMemes() { this.openTool("memes"); },
 
+  openMeetups() { this.openTool("meetups"); },
+
   openHolidays() { this.openTool("holidays"); },
 });

@@ -120,7 +120,7 @@
       <text class="meetup-state meetup-{{nextMeetup.tone}}">{{nextMeetup.label}} ›</text>
     </block>
     <block wx:else>
-      <image class="meetup-icon" src="/assets/illustrations/meetup-entry.webp" mode="aspectFit" webp aria-hidden="true" />
+      <image class="meetup-icon" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
       <view class="meetup-copy">
         <text class="meetup-title">好友组局</text>
         <text class="meetup-caption">{{featureEntries.meetups === 'maintenance' ? '维护中' : '约时间、定地点，发群里报名'}}</text>

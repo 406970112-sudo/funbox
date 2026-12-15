@@ -16,7 +16,8 @@ adminPage({
     this.setData({
       ...patch,
       items: features.filter((feature) => (!location || feature.placements.includes(location))
-        && (!term || feature.name.toLowerCase().includes(term) || feature.id.toLowerCase().includes(term))),
+        && (!term || feature.name.toLowerCase().includes(term) || feature.id.toLowerCase().includes(term)
+          || (feature.id === "meetups" && "好友组队".includes(term)))),
     });
   },
   editSearch({ detail }) {

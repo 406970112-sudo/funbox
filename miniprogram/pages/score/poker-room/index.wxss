@@ -5,6 +5,14 @@
   color: var(--fb-ink);
 }
 
+.poker-lobby-page {
+  padding: 20rpx 28rpx calc(256rpx + env(safe-area-inset-bottom));
+}
+
+.poker-rail-ledger {
+  color: #9a4d09;
+}
+
 .poker-ended-page {
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }

@@ -25,7 +25,7 @@ function chipFlight(anchor, pot, seat) {
 }
 
 Page({...base,
- data:{...base.data,qrSize:96,poker:null,offline:false,sheet:'',targetId:'',outcome:'',winnerId:'',raiseBase:'',bonusSelections:[],bonusRows:[],bonusEnabled:false,expandedBonusId:'',bonusChecked:false,reducedMotion:false,potMotion:true,vibrate:true,pokerMotion:[],settingsDraft:{},vibrationKeys:[],pokerChipStacks:[[],[],[]],isPotCapped:false,lookHolding:false,lookState:'',lookFanVisible:false,jackpotSplash:null},
+ data:{...base.data,qrSize:78,poker:null,offline:false,sheet:'',targetId:'',outcome:'',winnerId:'',raiseBase:'',bonusSelections:[],bonusRows:[],bonusEnabled:false,expandedBonusId:'',bonusChecked:false,reducedMotion:false,potMotion:true,vibrate:true,pokerMotion:[],settingsDraft:{},vibrationKeys:[],pokerChipStacks:[[],[],[]],isPotCapped:false,lookHolding:false,lookState:'',lookFanVisible:false,jackpotSplash:null},
  onLoad(options){
   if(wx.getWindowInfo){try{this.setData({windowWidth:wx.getWindowInfo().windowWidth});}catch(e){}}
   this.initMahjongMotion();

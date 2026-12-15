@@ -1,9 +1,28 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { chinaTime, meetupCard, watchNextMeetup } = require("../utils/meetup-entry");
 const { display, themedPage } = require("../packages/meetups/shared");
 const theme = require("../utils/theme");
 const { discoverPath } = require("../utils/discover-entries");
+
+test("meetup icons and both seasonal covers are static packaged PNG/JPEG files", () => {
+  const read = file => fs.readFileSync(path.join(__dirname, "..", file));
+  const entry = "/assets/illustrations/meetup-entry.png";
+  for (const file of ["pages/index/index.wxml", "templates/discover-entry.wxml", "packages/admin/workbench/index.wxml"]) {
+    assert.ok(read(file).toString().includes(entry), file);
+  }
+  const template = read("packages/meetups/shared.wxml").toString();
+  const assets = Array.from(template.matchAll(/<image[^>]* src="(\/[^"]+)"/g), match => match[1]);
+  assert.equal(new Set(assets.filter(file => file.endsWith(".png"))).size, 5);
+  assert.ok(assets.includes(entry));
+  for (const season of ["sunny", "winter"]) assert.ok(assets.includes("/packages/meetups/assets/" + season + ".jpg"));
+  for (const file of assets) {
+    const signature = file.endsWith(".png") ? "89504e47" : "ffd8";
+    assert.equal(read(file).subarray(0, signature.length / 2).toString("hex"), signature, file);
+  }
+});
 
 const id = "154fa415-f3c8-4c48-bd92-c8d32b451234";
 const members = ["小满", "可可", "阿哲", "小梨"].map((name, i) => ({ name, id: "p" + i }));

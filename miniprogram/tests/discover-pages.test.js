@@ -93,7 +93,7 @@ test("home pagination stays on the two visible carousel positions", () => {
   assert.equal(page.data.discoverSlide, 0);
 });
 
-test("all discover entries preserve notebook login and both public destinations", () => {
+test("all discover entries preserve notebook login and public destinations including meetups", () => {
   let token = "";
   const routes = [];
   const page = mount("packages/discover/index/index", { navigateTo: ({ url }) => routes.push(url) }, {
@@ -104,11 +104,13 @@ test("all discover entries preserve notebook login and both public destinations"
   page.openNotebook();
   page.openMemes();
   page.openHolidays();
+  page.openMeetups();
   assert.deepEqual(routes.map(decodeURIComponent), [
     "/pages/auth/index?mode=login&returnTo=/packages/notebook/index/index",
     "/packages/notebook/index/index",
     "/packages/meme/library/index",
     "/packages/discover/holidays/index",
+    "/packages/meetups/list/index",
   ]);
 });
 

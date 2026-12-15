@@ -11,6 +11,7 @@
     <block wx:if="{{featureEntries.holidays && featureEntries.holidays !== 'hidden'}}"><template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays}}" /></block>
     <block wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}"><template is="discover-notebook" data="{{status: featureEntries.notebook}}" /></block>
     <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
-    <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden'}}">暂无可用工具</text>
+    <block wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}"><template is="discover-meetups" data="{{status: featureEntries.meetups}}" /></block>
+    <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden'}}">暂无可用工具</text>
   </view>
 </view>

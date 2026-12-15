@@ -1,9 +1,9 @@
 const { giftDraft } = require("./score-ux");
 const { parsePoints, formatScore } = require("./score-format");
 
-function calculateDraft(people, giver) {
+function calculateDraft(people) {
   const entries = people.filter(p => p.pointsInput);
-  const draft = giftDraft(people, giver?.displayName);
+  const draft = giftDraft(people);
   return {
     ...draft, count: entries.length,
     error: entries.length && !draft.valid ? "请输入有效的正整数，总分不能超过 2147483647。" : "",
@@ -37,8 +37,7 @@ function writeDraft(page, people) {
   try {
     if (!values.length) wx.removeStorageSync(key);
     else wx.setStorageSync(key, {
-      values, roster: people.map(p => p.id), managed: page.data.managed,
-      giverId: page.data.giver?.id || "", needsReview: !!page.data.giftRosterReview,
+      values, roster: people.map(p => p.id), needsReview: !!page.data.giftRosterReview,
     });
   } catch (_) {
     if (values.length && !page._storageWarned) {
@@ -59,20 +58,22 @@ function readDraft(page, room, actor, people, pending) {
   if (!first && !page.data.restoreDraft) return null;
   try {
     const stored = wx.getStorageSync(key);
-    if (!Array.isArray(stored?.values) || !Array.isArray(stored.roster) ||
-        stored.managed !== (room.scoringMode === "managed")) return null;
+    // An old delegated draft must never become a transfer from the current user.
+    if (stored?.managed || stored?.giverId) {
+      wx.removeStorageSync(key);
+      return null;
+    }
+    if (!Array.isArray(stored?.values) || !Array.isArray(stored.roster)) return null;
     const ids = new Set(people.map(r => r.id));
-    if (stored.managed && !ids.delete(stored.giverId)) return null;
     const values = stored.values.filter(([id,value]) => ids.has(id) && typeof value === "string" && parsePoints(value));
-    return { values, giverId: stored.giverId || "", changed: !!stored.needsReview || stored.roster.length !== ids.size || stored.roster.some(id => !ids.has(id)) };
+    return { values, changed: !!stored.needsReview || stored.roster.length !== ids.size || stored.roster.some(id => !ids.has(id)) };
   } catch (_) { return null; }
 }
 
 function receiptDetails(op,people) {
   const changes = new Map();
   for (const a of op.allocations) {
-    const from = op.giverId || op.actor;
-    changes.set(from,(changes.get(from)||0) - a.points);
+    changes.set(op.actor,(changes.get(op.actor)||0) - a.points);
     changes.set(a.toParticipantId,(changes.get(a.toParticipantId)||0) + a.points);
   }
   return { details: people.filter(p => p.id !== op.actor && changes.has(p.id))

@@ -19,6 +19,18 @@
       {
         "value": "assets/avatars",
         "type": "folder"
+      },
+      {
+        "value": "assets/illustrations/meetup-entry.png",
+        "type": "file"
+      },
+      {
+        "value": "packages/meetups/assets",
+        "type": "folder"
+      },
+      {
+        "value": "packages/admin/workbench/icons",
+        "type": "folder"
       }
     ]
   },

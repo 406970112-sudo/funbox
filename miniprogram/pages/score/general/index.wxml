@@ -46,15 +46,6 @@
       </view>
     </view>
 
-    <view class="field scoring-mode">
-      <text class="field-label">记分方式</text>
-      <view class="fb-spring-seg">
-        <view class="fb-spring-thumb" style="width:calc(50% - 6rpx);transform:translateX({{managed ? 100 : 0}}%)"></view>
-        <button class="mode-option {{!managed ? 'mode-picked' : ''}}" data-mode="mutual" bindtap="setScoringMode" aria-pressed="{{!managed}}">相互给分</button>
-        <button class="mode-option {{managed ? 'mode-picked' : ''}}" data-mode="managed" bindtap="setScoringMode" aria-pressed="{{managed}}">统一记分</button>
-      </view>
-      <text class="mode-hint">{{managed ? '房主或指定记分员代记，先选谁给，再选给谁。' : '每个人给其他成员记分，可一次给多人。'}}</text>
-    </view>
     <view class="score-note">
       <text class="score-note-icon" aria-hidden="true">i</text>
       <text>先记分，结束时再设置金额</text>

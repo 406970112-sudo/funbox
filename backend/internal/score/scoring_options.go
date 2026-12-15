@@ -6,20 +6,12 @@ import (
 	"encoding/json"
 )
 
-// Mode is fixed at room creation. A recorder is an additional participant,
-// never a replacement for the host's settlement or reversal privileges.
 type ScoringOptions struct {
-	ScoringMode string   `json:"scoringMode,omitempty"`
-	RecorderID  string   `json:"recorderId,omitempty"`
-	QuickSteps  []int    `json:"quickSteps,omitempty"`
-	SeatOrder   []string `json:"seatOrder,omitempty"`
-}
-
-type ScoringPatch struct {
-	RecorderID *string  `json:"recorderId,omitempty"`
 	QuickSteps []int    `json:"quickSteps,omitempty"`
 	SeatOrder  []string `json:"seatOrder,omitempty"`
 }
+
+type ScoringPatch ScoringOptions
 
 func saveScoringOptions(ctx context.Context, tx *sql.Tx, id string, options ScoringOptions) error {
 	data, err := json.Marshal(options)
@@ -31,7 +23,7 @@ func saveScoringOptions(ctx context.Context, tx *sql.Tx, id string, options Scor
 }
 
 func (s *Service) UpdateScoringOptions(ctx context.Context, actor Actor, meta CommandMeta, patch ScoringPatch) (RoomSnapshot, error) {
-	if meta.ExpectedRoomVersion <= 0 || (patch.RecorderID == nil && patch.QuickSteps == nil && patch.SeatOrder == nil) {
+	if meta.ExpectedRoomVersion <= 0 || (patch.QuickSteps == nil && patch.SeatOrder == nil) {
 		return RoomSnapshot{}, ErrInvalidInput
 	}
 	return s.mutate(ctx, actor, meta, "room.scoring", patch, func(tx *sql.Tx, room RoomSnapshot) error {
@@ -42,14 +34,6 @@ func (s *Service) UpdateScoringOptions(ctx context.Context, actor Actor, meta Co
 			return ErrInvalidState
 		}
 		options := room.ScoringOptions
-		active := activeParticipants(room.Participants)
-		ids := participantIDs(active)
-		if patch.RecorderID != nil {
-			if options.ScoringMode != "managed" || (*patch.RecorderID != "" && !containsString(ids, *patch.RecorderID)) {
-				return ErrInvalidInput
-			}
-			options.RecorderID = *patch.RecorderID
-		}
 		if patch.QuickSteps != nil {
 			if len(patch.QuickSteps) != 4 {
 				return ErrInvalidInput
@@ -67,6 +51,7 @@ func (s *Service) UpdateScoringOptions(ctx context.Context, actor Actor, meta Co
 			if room.GameType != GameTypeMahjong || room.Status != RoomWaiting {
 				return ErrInvalidState
 			}
+			ids := participantIDs(activeParticipants(room.Participants))
 			if len(ids) < 2 || len(ids) > 4 || len(ids) != len(patch.SeatOrder) {
 				return ErrInvalidInput
 			}

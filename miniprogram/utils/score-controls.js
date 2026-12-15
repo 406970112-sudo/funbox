@@ -18,7 +18,6 @@ function visibleHistory(history, id) {
 const controls = {
   toggleEditor(event) {
     const id = event.currentTarget.dataset.id;
-    if (this.data.managed && !this.data.giver) return this.selectGiver(id);
     if (this.data.busy || this.data.giftPending || this.data.restoreDraft ||
         !this.data.recipients.some(p => p.id === id)) return;
     this.stopQuickHold();
@@ -28,19 +27,6 @@ const controls = {
     this.setData({ expandedId: next, editingBoard, boardRows: rows }, () => {
       if (next && this.data.expandedId === next) this.revealEditor(rows.findIndex(p => p.id === next));
     });
-    haptics.tapLight();
-  },
-  changeGiver(event) {
-    this.selectGiver(this.data.giverChoices[Number(event.detail.value)]?.id);
-  },
-  selectGiver(id) {
-    const { managed, canEditGifts, giverChoices, busy, giftPending, restoreDraft, giftCount } = this.data;
-    if (!managed || !canEditGifts || busy || giftPending || restoreDraft || giftCount) return;
-    const giver = giverChoices.find(p => p.id === id);
-    if (!giver) return;
-    this.resetGiftEdits();
-    this.setData({ giver, expandedId: "" });
-    this.updateGiftDraft(giverChoices.filter(p => p.id !== id).map(p => ({ ...p, pointsInput: "" })), false);
     haptics.tapLight();
   },
   revealEditor(index) {
@@ -77,7 +63,7 @@ const controls = {
     this.stopQuickHold();
     this.setData({ panel, panelError:"", panelVersion:this.data.room.version,
       stepInputs:this.data.quickSteps.map(String), seatPlayers:players, seatPick:-1, seatOver:-1,
-      recorderChoice:this.data.room.recorderId || "", filterId:"", historyLimit:20, historyMatches:this.data.giftHistory });
+      filterId:"", historyLimit:20, historyMatches:this.data.giftHistory });
   },
   closePanel(event) {
     if (this.data.busy) return;
@@ -88,9 +74,6 @@ const controls = {
     const steps = [...this.data.stepInputs];
     steps[Number(event.currentTarget.dataset.index)] = event.detail.value;
     this.setData({stepInputs:steps,panelError:""});
-  },
-  pickRecorder(event) {
-    this.setData({recorderChoice:event.currentTarget.dataset.id});
   },
   filterHistory(event) {
     const filterId = event.currentTarget.dataset.id || "";
@@ -135,7 +118,7 @@ const controls = {
     else this.setData({seatPick:-1,seatOver:-1});
   },
   async saveOptions() {
-    const { room, panel, isHost, seatPlayers, recorderChoice, stepInputs, panelVersion } = this.data;
+    const { room, panel, isHost, seatPlayers, stepInputs, panelVersion } = this.data;
     if (!isHost || this.data.busy || this.writesPaused() || this.data.giftPending) return;
     if (panelVersion !== room.version) {
       this.setData({panelError:"房间已更新，请重新打开并核对。"});
@@ -143,7 +126,6 @@ const controls = {
     }
     let patch;
     if (panel === "seats") patch = { seatOrder: seatPlayers.map(p=>p.id) };
-    else if (panel === "recorder") patch = { recorderId: recorderChoice };
     else if (panel === "steps") {
       const quickSteps = stepInputs.map(Number);
       if (new Set(quickSteps).size !== 4 || quickSteps.some(n => !Number.isInteger(n) || n<1 || n>9999)) {

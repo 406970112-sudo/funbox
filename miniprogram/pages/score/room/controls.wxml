@@ -2,7 +2,7 @@
   <view class="settlement-sheet controls-sheet" catchtap="noop">
     <view class="sheet-handle"></view>
     <view class="panel-head">
-      <text class="sheet-title">{{panel === 'manage' ? '房间管理' : panel === 'steps' ? '常用分值' : panel === 'recorder' ? '指定记分员' : panel === 'seats' ? '调整座位' : '全部记分记录'}}</text>
+      <text class="sheet-title">{{panel === 'manage' ? '房间管理' : panel === 'steps' ? '常用分值' : panel === 'seats' ? '调整座位' : '全部记分记录'}}</text>
       <button class="panel-close" bindtap="closePanel" aria-label="关闭">×</button>
     </view>
     <block wx:if="{{panel === 'manage'}}">
@@ -10,7 +10,6 @@
       <button class="panel-link" bindtap="retryRealtime">同步状态<text>{{offline ? '网络中断' : networkSyncing ? '同步中' : realtimeStatus === 'online' ? '实时同步' : '重新连接'}}</text></button>
       <button wx:if="{{!isGeneral}}" class="panel-link" bindtap="toggleMahjongMotion">牌桌动效<text>{{motionLevel === 'off' ? '已关闭' : reducedMotion ? '已减少' : '完整'}}</text></button>
       <button wx:if="{{isHost}}" class="panel-link" data-panel="steps" bindtap="openPanel">常用分值<text>{{quickSteps[0]}} / {{quickSteps[1]}} / {{quickSteps[2]}} / {{quickSteps[3]}} ›</text></button>
-      <button wx:if="{{managed && isHost}}" class="panel-link" data-panel="recorder" bindtap="openPanel">记分员<text>{{recorderName || '仅房主'}} ›</text></button>
       <button class="panel-link" data-panel="history" bindtap="openPanel">全部记分记录<text>{{giftHistory.length}} 笔 ›</text></button>
       <block wx:if="{{showAccountBinding && !accountBound}}">
         <button wx:if="{{isLoggedIn}}" class="panel-link" bindtap="bindParticipantAccount">绑定本局战绩<text>›</text></button>
@@ -55,11 +54,6 @@
           </view>
         </view>
         <text wx:if="{{seatPick >= 0}}" class="pick-caption">{{windNames[seatPick]}}位 · {{seatPlayers[seatPick].displayName}}</text>
-      </block>
-      <block wx:elif="{{panel === 'recorder'}}">
-        <text class="sub-copy">记分员可以代成员记录给分。撤销和结算由房主处理。</text>
-        <button class="panel-link" data-id="" bindtap="pickRecorder">仅房主<text>{{!recorderChoice ? '✓' : ''}}</text></button>
-        <button wx:for="{{seatPlayers}}" wx:key="id" wx:if="{{!item.isSelf}}" class="panel-link" data-id="{{item.id}}" bindtap="pickRecorder">{{item.displayName}}<text>{{recorderChoice === item.id ? '✓' : ''}}</text></button>
       </block>
       <text wx:if="{{panelError || offline || networkSyncing}}" class="error-banner" role="alert">{{panelError || '正在等待网络同步'}}</text>
       <button class="primary-button" bindtap="saveOptions" loading="{{busy}}" disabled="{{busy || offline || networkSyncing || giftPending}}">{{panel === 'seats' ? '确认座位' : '保存设置'}}</button>

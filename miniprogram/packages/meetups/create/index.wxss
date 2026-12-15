@@ -10,6 +10,15 @@
 .field + .field { border-top: 2rpx solid var(--fb-line); }
 .field > text { font-weight: 700; width: 182rpx; }
 .field picker { font-weight: 500; white-space: nowrap; }
+.picker-value { display: flex; align-items: center; gap: 14rpx; min-height: 88rpx; padding-right: 6rpx; }
+.picker-chevron {
+  flex-shrink: 0;
+  width: 14rpx;
+  height: 14rpx;
+  border-right: 3rpx solid currentColor;
+  border-bottom: 3rpx solid currentColor;
+  transform: translateY(-20%) rotate(45deg);
+}
 .field switch { transform: scale(.88); transform-origin: right; }
 .counter button { width: 70rpx; line-height: 56rpx; border-radius: 14rpx; font-size: 36rpx; background: var(--fb-primary-soft); }
 .counter text { width: 72rpx; font-weight: 700; text-align: center; }

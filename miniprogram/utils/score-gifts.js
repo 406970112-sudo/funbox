@@ -36,7 +36,7 @@ function tableDraft(seats, recipients) {
 }
 
 function canChange(page) {
-  return (!page.data.managed || (page.data.canEditGifts && page.data.giver)) && !page.data.restoreDraft && !page.data.busy && !page.data.giftPending && !page.data.departedSeat;
+  return !page.data.restoreDraft && !page.data.busy && !page.data.giftPending && !page.data.departedSeat;
 }
 
 const giftMethods = {
@@ -53,7 +53,7 @@ const giftMethods = {
       });
       if (!changed) return;
     }
-    const draft = calculateDraft(recipients, this.data.giver);
+    const draft = calculateDraft(recipients);
     const editingBoard = !!this.data.expandedId || !!draft.count;
     this.setData({
       recipients, ...draftFields(draft),
@@ -73,11 +73,6 @@ const giftMethods = {
     const restore = event.currentTarget.dataset.action === "restore";
     const values = new Map(restore ? saved.values : []);
     this.setData({ restoreDraft: null, giftRosterReview: restore && saved.changed ? "成员已变化，仅保留原成员的分数，请核对。" : "" });
-    if (!restore && this.data.managed) {
-      this.setData({ giver: null });
-      this.updateGiftDraft([], false);
-      return;
-    }
     this.updateGiftDraft(this.data.recipients.map(p => ({ ...p, pointsInput: values.get(p.id) || "" })), false);
   },
 
@@ -182,6 +177,12 @@ const giftMethods = {
       forgetPending(op);
       return;
     }
+    if (op.giverId) {
+      // Retrying a legacy request without its original giver would debit the wrong member.
+      forgetPending(op);
+      this.setData({ giftError: "上一笔给分未收到回执，请先核对记分记录。" });
+      return;
+    }
     this.giftOperation = op;
     this.setData({ giftPending: true, giftError: "上一笔给分等待核对。", canSubmitGifts: false });
     this.needsGiftCheck = true;
@@ -199,14 +200,14 @@ const giftMethods = {
   async submitGifts() {
     const {room, recipients, giftRosterReview} = this.data;
     if (!canChange(this) || this.writesPaused() || room?.status !== "active" || giftRosterReview || this.giftOperation) return;
-    const draft = calculateDraft(recipients, this.data.giver);
+    const draft = calculateDraft(recipients);
     if (!draft.valid) {
       this.setData({ giftError: draft.error || "请输入有效的正整数。" });
       return;
     }
     const allocations = draft.allocations;
     const op = { roomId: room.id, actor: this.currentParticipantId(room), version: room.version,
-      giverId: this.data.giver?.id || "", before: this.data.self?.totalPoints, actionId: createClientActionId(), allocations };
+      before: this.data.self?.totalPoints, actionId: createClientActionId(), allocations };
     if (op.actor) {
       try { wx.setStorageSync(pendingKey(op.roomId, op.actor), op); } catch (_) {
         // The active page still retains the operation if local storage is full.
@@ -224,7 +225,7 @@ const giftMethods = {
     const original = { ...this.data.room, version: op.version };
     let room;
     try {
-      room = await submitScoreGifts(this.credential, original, op.allocations, op.actionId, op.giverId);
+      room = await submitScoreGifts(this.credential, original, op.allocations, op.actionId);
       if (room?.id !== op.roomId || !Array.isArray(room?.participants) || !Number.isSafeInteger(room.version) ||
           (op.actor && (this.currentParticipantId(room) !== op.actor || !room.giftBatches?.[0]?.id || room.version <= op.version))) {
         return this.deferGift(op);
@@ -242,7 +243,7 @@ const giftMethods = {
       } else if (this.data.giftRosterReview) {
         this.setData({ errorMessage: "", giftError: "本次给分未提交，牌友名单已更新。" });
       } else {
-        this.setData({ canSubmitGifts: calculateDraft(this.data.recipients, this.data.giver).valid });
+        this.setData({ canSubmitGifts: calculateDraft(this.data.recipients).valid });
         writeDraft(this, this.data.recipients);
       }
       return;
@@ -279,13 +280,6 @@ const giftMethods = {
       // late commit impossible. Old servers omit the field entirely.
       if (giftBatchId === "" && room.version > op.version) {
         this.releaseGift(op);
-        if (this.data.managed && !this.data.canEditGifts) {
-          this.resetGiftEdits();
-          this.setData({ giver:null, giverChoices:[], expandedId:"" });
-          this.updateGiftDraft([], false);
-          this.showRoomToast("本次未入账，记分权限已变更", "warn");
-          return;
-        }
         this.updateGiftDraft(this.data.recipients, false);
         this.setData({ giftError: "上一笔给分未入账，房间已变化，请重新核对。" });
       } else {
@@ -301,7 +295,7 @@ const giftMethods = {
   retryPendingGift() {
     const op = this.giftOperation;
     if (!op || !this.data.giftPending || this.data.busy || this.data.giftChecking || this.writesPaused()) return;
-    if ((this.data.managed && !this.data.canEditGifts) || this.data.room?.status !== "active" || op.roomId !== this.data.room.id ||
+    if (this.data.room?.status !== "active" || op.roomId !== this.data.room.id ||
         op.actor !== this.currentParticipantId(this.data.room) || this.data.departedSeat) return;
     return this.sendGiftOperation(op);
   },
@@ -310,8 +304,8 @@ const giftMethods = {
     if (op !== this.giftOperation || this.pageActive === false) return;
     this.releaseGift(op);
     this.resetGiftEdits();
-    this.setData({ giftRosterReview: "", expandedId: "", giver: null });
-    this.updateGiftDraft(this.data.managed ? [] : this.data.recipients.map(person => ({ ...person, pointsInput: "" })), false);
+    this.setData({ giftRosterReview: "", expandedId: "" });
+    this.updateGiftDraft(this.data.recipients.map(person => ({ ...person, pointsInput: "" })), false);
     try {
       await this.applyRoom(room);
     } finally {

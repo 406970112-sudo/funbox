@@ -2,7 +2,7 @@
 <view class="meet-page {{themeClass}}">
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <view class="banner">
-    <image class="scenery" src="{{isWinter ? '../assets/winter.webp' : '../assets/sunny.webp'}}" webp mode="aspectFill" />
+    <template is="meetup-scenery" data="{{isWinter}}" />
     <view class="banner-copy">
       <view class="banner-title">周末，约一局！</view>
       <view class="intro">发个邀请，等好友来凑齐</view>

@@ -51,7 +51,8 @@
         aria-label="{{item.title}}"
       >
         <view class="workbench-icon" aria-hidden="true">
-          <image class="workbench-icon-img" src="./icons/{{item.id}}.png" mode="aspectFit" />
+          <image wx:if="{{item.id === 'meetups'}}" class="workbench-icon-img" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" />
+          <image wx:else class="workbench-icon-img" src="./icons/{{item.id}}.png" mode="aspectFit" />
         </view>
         <view class="admin-grow">
           <text class="admin-item-title">{{item.title}}</text>

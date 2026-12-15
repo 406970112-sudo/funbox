@@ -1,5 +1,1 @@
 @import "../mahjong/index.wxss";
-.scoring-mode .fb-spring-seg { margin: 12rpx 0; }
-.mode-option { position:relative; flex:1; background:transparent; color:#66758d; font-size:28rpx; line-height:80rpx; font-weight:700; }
-.mode-picked { color:var(--fb-primary); }
-.mode-hint { display:block; color:#66758d; font-size:24rpx; }

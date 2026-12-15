@@ -14,8 +14,12 @@
     <label class="field"><text>组局名称</text><input class="grow" value="{{title}}" data-field="title" bindinput="change" placeholder="例如，周六老友麻将局" maxlength="20" /></label>
     <view class="field">
       <text>活动时间</text>
-      <picker class="grow" mode="date" start="{{today}}" value="{{date}}" data-field="date" bindchange="change">{{date}} ﹀</picker>
-      <picker mode="time" value="{{time}}" data-field="time" bindchange="change">{{time}} ﹀</picker>
+      <picker class="grow" mode="date" start="{{today}}" value="{{date}}" data-field="date" bindchange="change">
+        <view class="picker-value"><text>{{date}}</text><view class="picker-chevron" aria-hidden="true"></view></view>
+      </picker>
+      <picker mode="time" value="{{time}}" data-field="time" bindchange="change">
+        <view class="picker-value"><text>{{time}}</text><view class="picker-chevron" aria-hidden="true"></view></view>
+      </picker>
     </view>
     <label class="field"><text>活动地点</text><input class="grow" value="{{place}}" data-field="place" bindinput="change" placeholder="店名、地址或包间号" maxlength="60" /></label>
     <view class="field">

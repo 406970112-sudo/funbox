@@ -2,6 +2,7 @@ const { adminPage, hasPermission, openPage, copy } = require("../utils/admin");
 
 const MODULES = [
   { id: "features", title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
+  { id: "meetups", title: "好友组局", description: "设置展示位置、开放对象与维护状态", permission: "features.manage" },
   { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号与调整会员身份", permission: "users.read" },
@@ -99,7 +100,9 @@ adminPage({
   openModule(event) {
     if (!this.data.ready) return;
     const module = this.data.modules.find(({ id }) => id === event.currentTarget.dataset.id);
-    if (module) openPage(module.id);
+    if (!module) return;
+    if (module.id === "meetups") return openPage("feature", module.id);
+    openPage(module.id);
   },
   copyMyId() {
     if (this.data.userId) copy(this.data.userId, "已复制我的 FunBox ID");

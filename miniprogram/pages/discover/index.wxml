@@ -27,7 +27,8 @@
           hover-class="fb-tap-btn"
           role="button"
         >
-          <view class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
+          <image wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+          <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
           <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>
         </view>
       </view>
