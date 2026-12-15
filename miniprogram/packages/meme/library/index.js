@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const {
   getMemeClient,
   createPager,
@@ -635,19 +636,21 @@ Page({
   },
   explainRanking() {
     wx.showModal({
-      title: 'FunBox 站内热门',
+      title: '站内热门说明',
       content: '有效详情浏览 × 1 + 新增收藏 × 3 + 保存成功 × 5。按北京时间统计、同一主体按图和行为每日去重。每图至少 3 个主体、达标不足 10 图时仅显示精选，不代表全网或微信聊天热度。',
       showCancel: false
     });
   },
   onShareAppMessage() {
     if (this.data.mode === 'online') return {
-      title: 'FunBox 联网搜图',
-      path: '/packages/meme/library/index?mode=online&q=' + encodeURIComponent(this.data.q)
+      title: '你的功能盒 · 联网搜图',
+      path: '/packages/meme/library/index?mode=online&q=' + encodeURIComponent(this.data.q),
+      imageUrl: shareCover("tools")
     };
     return {
-      title: this.data.categoryTitle ? this.data.categoryTitle + ' · 表情包' : 'FunBox 表情包',
-      path: '/packages/meme/library/index?category=' + encodeURIComponent(this.data.category) + '&title=' + encodeURIComponent(this.data.categoryTitle) + '&q=' + encodeURIComponent(this.data.q)
+      title: this.data.categoryTitle ? this.data.categoryTitle + ' · 表情包' : '你的功能盒 · 表情包',
+      path: '/packages/meme/library/index?category=' + encodeURIComponent(this.data.category) + '&title=' + encodeURIComponent(this.data.categoryTitle) + '&q=' + encodeURIComponent(this.data.q),
+      imageUrl: shareCover("tools")
     };
   },
 });

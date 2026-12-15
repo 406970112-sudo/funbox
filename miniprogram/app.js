@@ -1,3 +1,4 @@
+const { refreshAssets } = require("./utils/online-assets");
 const { getAccessToken, getStoredUser } = require("./utils/auth");
 const { watchFeatureAccess } = require("./utils/feature-entries");
 const { refreshServerTheme } = require("./utils/theme");
@@ -22,6 +23,9 @@ App({
 
   onLaunch() {
     this.globalData.launchedAt = Date.now();
+    if (wx.onNetworkStatusChange) {
+      wx.onNetworkStatusChange(({ isConnected }) => { if (isConnected) refreshAssets(true); });
+    }
     this.globalData.accessToken = getAccessToken();
     this.globalData.user = getStoredUser();
     if (refreshServerTheme) refreshServerTheme();
@@ -29,6 +33,7 @@ App({
 
   onShow(options = {}) {
     this.onHide();
+    refreshAssets();
     if (refreshServerTheme) refreshServerTheme();
     const candidates = [options.path, currentRoute()].filter(Boolean).map(path => path.replace(/^\//, ""));
     const match = SHARED_FEATURE_ROUTES.find(([prefix]) => candidates.some(path => path.startsWith(prefix)));

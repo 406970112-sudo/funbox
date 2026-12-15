@@ -71,7 +71,7 @@ function syncAppAuthState() {
 }
 
 function buildUserPatch(user) {
-  const displayName = (user && user.displayName) || "FunBox 用户";
+  const displayName = (user && user.displayName) || "功能盒用户";
   return {
     isLoggedIn: true,
     displayName,

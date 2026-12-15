@@ -13,17 +13,21 @@
       {
         "value": "tests",
         "type": "folder"
-      }
-    ],
-    "include": [
+      },
       {
         "value": "assets/avatars",
         "type": "folder"
       },
       {
-        "value": "assets/illustrations/meetup-entry.png",
-        "type": "file"
+        "value": "assets/share",
+        "type": "folder"
       },
+      {
+        "value": "assets/illustrations",
+        "type": "folder"
+      }
+    ],
+    "include": [
       {
         "value": "packages/meetups/assets",
         "type": "folder"

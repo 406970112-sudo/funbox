@@ -40,6 +40,15 @@
 3. 开发者工具会自动读取 `project.config.json` 中的 AppID。
 4. 生产预览和发布前，在微信公众平台配置 `www.xwhub.cn` 的 request 合法域名。
 
+## 在线图片与缓存
+
+小程序从 [xwhub.cn 的资源清单](https://xwhub.cn/miniprogram/manifest.json) 获取版本。微信公众平台的 request 和 downloadFile 合法域名应包含 `https://xwhub.cn`，也可复用已配置的 `https://www.xwhub.cn`。域名检查失败时会尝试后者。公开图片请求无需登录。
+
+- 插画、预设头像和分享封面源文件保留在 `assets/illustrations`、`assets/avatars`、`assets/share`，小程序打包时忽略这三个目录。品牌图标、底栏和常用操作图标保留在包内。
+- 同名换图后按原流程发布网站即可。Web 构建生成包含内容摘要的文件名，先上传图片，再更新清单。旧版图片继续服务已安装的小程序。更新图集时应保留原有裁切布局。
+- 客户端启动和回到前台时检查清单，成功后十分钟内免重复检查，网络恢复时重新检查。页面优先显示缓存，校验新图后才替换。分享封面预加载，其余按需下载。头像上传只接受下载成功的文件。
+- 新增图片时，将源文件加入对应目录，在仓库根目录运行 `node frontend/scripts/build-mini-assets.mjs frontend/dist`，将生成的 `frontend/dist/miniprogram/manifest.json` 中新增的文件名和摘要加入 `config/asset-seed.js`。页面通过 `<fb-asset src="illustrations/meetup-entry.png" mode="aspectFit" />` 引用，使用样式设置宽高。新增入口需发布小程序。
+
 ## 本地联调
 
 本地启动 Go 后端：

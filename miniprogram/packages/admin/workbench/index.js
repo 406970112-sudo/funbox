@@ -6,7 +6,7 @@ const MODULES = [
   { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号与调整会员身份", permission: "users.read" },
-  { id: "grants", title: "管理员授权", description: "按 FunBox ID 分配与审计权限", owner: true },
+  { id: "grants", title: "管理员授权", description: "按账号 ID 分配与审计权限", owner: true },
 ];
 
 function buildModuleBadge(id, summary) {
@@ -105,7 +105,7 @@ adminPage({
     openPage(module.id);
   },
   copyMyId() {
-    if (this.data.userId) copy(this.data.userId, "已复制我的 FunBox ID");
+    if (this.data.userId) copy(this.data.userId, "已复制我的账号 ID");
     else this.openProfileSettings();
   },
   openProfileSettings() {

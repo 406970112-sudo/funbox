@@ -5,7 +5,7 @@
     <view class="fb-card workbench-hero">
       <view class="admin-split">
         <view class="workbench-head-copy">
-          <text class="admin-eyebrow">FUNBOX ADMIN</text>
+          <text class="admin-eyebrow">你的功能盒 · 管理台</text>
           <text class="workbench-title">小程序工作台</text>
         </view>
         <view class="workbench-role {{owner ? 'workbench-role--owner' : ''}}">{{owner ? '负责人' : '运营人员'}}</view>
@@ -28,12 +28,12 @@
 
       <view class="workbench-id-bar">
         <view wx:if="{{userId}}" class="workbench-id-copy" bindtap="copyMyId" hover-class="fb-tap-btn" role="button">
-          <text class="workbench-id-label">我的 FunBox ID</text>
+          <text class="workbench-id-label">我的账号 ID</text>
           <text class="workbench-id-code">{{userId}}</text>
           <view class="workbench-id-action">复制</view>
         </view>
         <view wx:else class="workbench-account" hover-class="fb-tap-btn" bindtap="openProfileSettings" role="button">
-          <text>查看我的 FunBox ID</text>
+          <text>查看我的账号 ID</text>
           <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
         </view>
       </view>
@@ -51,7 +51,7 @@
         aria-label="{{item.title}}"
       >
         <view class="workbench-icon" aria-hidden="true">
-          <image wx:if="{{item.id === 'meetups'}}" class="workbench-icon-img" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" />
+          <fb-asset wx:if="{{item.id === 'meetups'}}" class="workbench-icon-img" src="illustrations/meetup-entry.png" mode="aspectFit" />
           <image wx:else class="workbench-icon-img" src="./icons/{{item.id}}.png" mode="aspectFit" />
         </view>
         <view class="admin-grow">

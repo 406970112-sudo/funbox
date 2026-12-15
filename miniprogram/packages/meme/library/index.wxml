@@ -105,7 +105,7 @@
   </block>
   <block wx:else>
     <block wx:if="{{mode === 'library' && tab === 'ranking'}}">
-      <view class="rank-heading">FunBox 站内热门 <text
+      <view class="rank-heading">站内热门 <text
           class="link"
           bindtap="explainRanking"
         >榜单说明 ⓘ</text></view>

@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const base=require('../../../utils/score-room-base');
 const api=require('../../../utils/score-api');
 const {formatCNY}=require('../../../utils/score-format');
@@ -317,5 +318,5 @@ Page({...base,
   this.initMahjongMotion();
  },
  openPokerCreate(){const name=encodeURIComponent(this.data.room?.name||'');const nick=encodeURIComponent(this.data.self?.displayName||'');wx.navigateTo({url:`/pages/score/poker/index?roomName=${name}&hostNickname=${nick}`});},
- onShareAppMessage(){return {title:`邀请你加入「${this.data.room?.name||'炸金花'}」`,path:this.data.inviteToken?require('../../../utils/invite').buildInviteContent(this.data.inviteToken):'/pages/score/poker/index'};}
+ onShareAppMessage(){return {title:`邀请你加入「${this.data.room?.name||'炸金花'}」`,path:this.data.inviteToken?require('../../../utils/invite').buildInviteContent(this.data.inviteToken):'/pages/score/poker/index',imageUrl:shareCover("score")};}
 });

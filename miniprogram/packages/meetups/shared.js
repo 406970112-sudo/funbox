@@ -45,14 +45,14 @@ async function api(path = "", data) {
 const fallbackAvatars = ["cat", "panda", "bunny", "tulip", "sunflower", "cactus"];
 
 function member(p, used) {
-  // Stable local illustration for accounts that have never uploaded a photo.
+  // Stable preset illustration for accounts that have never uploaded a photo.
   let slot = Array.from(p.name).reduce((sum, ch) => sum + ch.codePointAt(0), 0) % fallbackAvatars.length;
   if (!p.avatar && used.size < fallbackAvatars.length) {
     while (used.has(slot)) slot = (slot + 1) % fallbackAvatars.length;
     used.add(slot);
   }
-  const image = p.avatar ? origin + p.avatar : "/assets/avatars/" + fallbackAvatars[slot] + ".jpg";
-  return { ...p, initial: Array.from(p.name)[0], image };
+  const image = p.avatar ? origin + p.avatar : "";
+  return { ...p, initial: Array.from(p.name)[0], image, preset: fallbackAvatars[slot] };
 }
 
 function display(m) {

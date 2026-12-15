@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const {
   getAccessToken
 } = require('../../../utils/auth');
@@ -298,9 +299,9 @@ Page({
   onShareAppMessage() {
     const image = this.data.image;
     return {
-      title: image ? image.title : 'FunBox 表情包',
+      title: image ? image.title : '你的功能盒 · 表情包',
       path: '/packages/meme/detail/index?id=' + encodeURIComponent(this.id),
-      imageUrl: image ? image.thumbnailUrl : undefined
+      imageUrl: image ? image.thumbnailUrl : shareCover("tools")
     };
   },
 });

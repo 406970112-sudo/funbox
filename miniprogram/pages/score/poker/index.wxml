@@ -1,7 +1,7 @@
 <view class="mahjong-page entry-theme-poker {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
   <view class="hero">
     <view class="hero-top">
-      <text class="entry-brand">FunBox / 棋牌记分</text>
+      <text class="entry-brand">你的功能盒 / 棋牌记分</text>
       <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn">
         <text class="account-mark">{{isLoggedIn ? '已' : '游'}}</text>
         <text>{{userName}}</text>
@@ -12,7 +12,7 @@
         <text class="hero-title">好友围桌，轻松记分</text>
         <text class="hero-desc">2 人起牌局 · 人数不限 · 每一场，账都清楚</text>
       </view>
-      <view class="entry-art art art-poker"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
+      <view class="entry-art art art-poker"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
     </view>
   </view>
 

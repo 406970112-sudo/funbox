@@ -14,7 +14,7 @@
       </view>
       <view class="user-id-box">
         <view class="admin-grow">
-          <text class="user-id-label">FunBox ID</text>
+          <text class="user-id-label">账号 ID</text>
           <text class="admin-code" user-select>{{user.id}}</text>
         </view>
         <view class="admin-link" hover-class="fb-tap-btn" bindtap="copyId" role="button">复制</view>

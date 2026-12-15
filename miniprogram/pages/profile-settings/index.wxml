@@ -1,6 +1,9 @@
 <view class="settings-page {{motionClass}}">
   <view class="settings-header">
-    <text class="fb-brand">FunBox</text>
+    <view class="fb-brand-lockup">
+      <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+      <text class="fb-brand">你的功能盒</text>
+    </view>
     <text class="settings-title">让牌友<text class="title-accent">认出你。</text></text>
     <text class="settings-desc">换个头像，起个喜欢的名字。</text>
   </view>
@@ -10,7 +13,7 @@
       <text class="section-desc">{{pickerOpen ? '选择默认头像，或上传自己的照片' : '每一局，都有熟悉的你'}}</text>
     </view>
     <button class="avatar-button" hover-class="fb-tap-btn" bindtap="toggleAvatarPicker" disabled="{{uploading || saving || userLoading}}" aria-label="{{pickerOpen ? '取消更换' : '更换头像'}}">
-      <image wx:if="{{selectedAvatar}}" class="avatar-image" src="/assets/avatars/{{selectedAvatar}}.jpg" mode="aspectFill" />
+      <fb-asset wx:if="{{selectedAvatar}}" class="avatar-image" src="avatars/{{selectedAvatar}}.jpg" mode="aspectFill" />
       <image wx:elif="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
       <view wx:else class="avatar-image avatar-fallback">{{initial}}</view>
       <text class="avatar-edit">{{uploading ? '上传中' : (pickerOpen ? '取消' : '更换')}}</text>
@@ -22,7 +25,7 @@
           <button wx:for="{{group.items}}" wx:key="id" class="avatar-option {{selectedAvatar === item.id ? 'avatar-selected' : ''}}"
             hover-class="fb-tap-btn" bindtap="selectAvatar" data-id="{{item.id}}" disabled="{{uploading}}"
             aria-label="{{item.name}}{{selectedAvatar === item.id ? '，已选择' : ''}}">
-            <image class="avatar-image" mode="aspectFill" src="/assets/avatars/{{item.id}}.jpg" />
+            <fb-asset class="avatar-image" mode="aspectFill" src="avatars/{{item.id}}.jpg" />
             <text wx:if="{{selectedAvatar === item.id}}" class="avatar-check">✓</text>
           </button>
         </view>
@@ -43,7 +46,7 @@
   <view wx:if="{{errorMessage && !pickerOpen}}" class="inline-error"><text>{{errorMessage}}</text><text wx:if="{{loadFailed}}" class="retry-link" bindtap="loadProfile">重试</text></view>
   <button class="save-button" hover-class="fb-tap-btn" bindtap="saveName" loading="{{saving || userLoading}}" disabled="{{saving || uploading || userLoading}}">{{userLoading ? '正在读取资料' : (saving ? '正在保存' : '保存昵称')}}</button>
   <view wx:if="{{funBoxId}}" class="account-id-card fb-card">
-    <view class="account-id-copy"><text class="section-title">FunBox ID</text><text class="account-id-value" user-select>{{funBoxId}}</text></view>
+    <view class="account-id-copy"><text class="section-title">账号 ID</text><text class="account-id-value" user-select>{{funBoxId}}</text></view>
     <button class="copy-id-button" hover-class="fb-tap-btn" bindtap="copyFunBoxId">复制 ID</button>
   </view>
   <button class="logout-button" hover-class="fb-tap-btn" bindtap="logout" disabled="{{saving || uploading || bindingWeChat || userLoading}}">退出登录</button>

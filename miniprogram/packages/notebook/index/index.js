@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const {
   listNotebookBooks,
   listNotebookNotes,
@@ -390,10 +391,18 @@ Page({
   noop() {},
 
   onShareAppMessage() {
-    return { title: "FunBox 笔记本", path: "/packages/notebook/index/index" };
+    return {
+      title: "你的功能盒 · 轻便笔记本，清单与灵感随手记",
+      path: "/packages/notebook/index/index",
+      imageUrl: shareCover("home"),
+    };
   },
 
   onShareTimeline() {
-    return { title: "FunBox 笔记本", query: "" };
+    return {
+      title: "你的功能盒 · 轻便笔记本，清单与灵感随手记",
+      query: "",
+      imageUrl: shareCover("home"),
+    };
   },
 });

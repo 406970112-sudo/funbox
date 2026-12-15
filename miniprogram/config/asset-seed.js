@@ -1,0 +1,28 @@
+// First-launch versions. Later releases are discovered via manifest.json.
+module.exports = {
+  "illustrations/feedback-entry.png": "3ab487eba7238ae8e10877e5226f8c30566961c7",
+  "illustrations/general-score.png": "3cc05fd631be698adf03a0c134fe2a3f79fecb5e",
+  "illustrations/history-entry.png": "fb5dda50d333a1932eb60f8f3defc0db65f1e74a",
+  "illustrations/holiday-entry.png": "6ef3932a908ea227f66c1ee6c08e10d6bf569408",
+  "illustrations/mahjong-winds-atlas.png": "f3bfca6bf671e1e2b42d3978c8885330d5575e00",
+  "illustrations/meetup-entry.png": "6532d1842cb32a1c4d01e2b50282cb9f6974e34f",
+  "illustrations/meme-entry.png": "a2781bbb86527dab0ef6f4d664f02c1cfd547ca6",
+  "illustrations/notebook-entry.png": "f1de21e2204c593ed2a77d205a7cb650e8f1646a",
+  "illustrations/party-entry.png": "1971d5189ec97499642ff6dd80beeab3c5a0efce",
+  "illustrations/tabletop-atlas.png": "b3875a1f7061821f5ace34dbdfad32889f8c2256",
+  "avatars/boy-cap.jpg": "e378823ad5b4816fc7690008ff453d23f705dbb9",
+  "avatars/boy-glasses.jpg": "b2e270dcfde1ecceddb9a25a4fdd40314a4a2462",
+  "avatars/boy-shirt.jpg": "773547ec79b4c1409c8200c46c179fcfd6137895",
+  "avatars/bunny.jpg": "222934d4f64d236a3613c63afe32bfef8fd96e67",
+  "avatars/cactus.jpg": "4142680b5be5a594b2a1027d8e5b7e3b1e190d93",
+  "avatars/cat.jpg": "0fe23a2a73ef3a68c6935c83ba00aea4720245eb",
+  "avatars/girl-braids.jpg": "e59c9088d354eecb93ad66ae9a8bd0f5d5da14df",
+  "avatars/girl-earmuffs.jpg": "99fa450cb0bde6d386310584cd464e104345d7bc",
+  "avatars/girl-sundress.jpg": "c1f8dc4e10db336a2e4745beee6eb53225f1dae2",
+  "avatars/panda.jpg": "2cfa783240237771aa963539351cce55d1f9262c",
+  "avatars/sunflower.jpg": "79e99d9b55707053f5b751df80590186580a7b9b",
+  "avatars/tulip.jpg": "e42dc43366d746563428c8ea1c8387d19f7c6db4",
+  "share/share-home.jpg": "df54ce571e81fd60cb326896eb87fd96deb6a652",
+  "share/share-score.jpg": "14b907346857d43d1bb33521386ad89f1c7b68c5",
+  "share/share-tools.jpg": "d89e1fae3e59c748c877d628e35d8e901fa9c96f"
+};

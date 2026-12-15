@@ -171,7 +171,7 @@ test("canceling avatar selection leaves the form unchanged", async () => {
   assert.equal(page.data.uploading, false);
 });
 
-test("the picker offers 12 distinct packaged JPEGs and previews without saving", () => {
+test("the picker offers 12 distinct preset JPEGs and previews without saving", () => {
   const page = createPage();
   page.toggleAvatarPicker();
   const groups = page.data.avatarGroups;
@@ -194,16 +194,33 @@ test("the picker offers 12 distinct packaged JPEGs and previews without saving",
   assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
 });
 
-test("presets bypass media permissions, clean up on failure and retry, and preserve the nickname draft", async (t) => {
-  const writes = [];
-  const removed = [];
+test("unavailable presets never upload a placeholder", async t => {
+  wx.downloadFile = ({ fail }) => fail();
+  t.after(() => { delete wx.downloadFile; });
+  const page = createPage();
+  page.toggleAvatarPicker();
+  page.selectAvatar({ currentTarget: { dataset: { id: "panda" } } });
+  await page.confirmAvatar();
+  assert.equal(uploads.length, 0);
+  assert.match(page.data.errorMessage, /默认头像下载失败/);
+  assert.equal(page.data.selectedAvatar, "panda");
+});
+
+test("presets reuse the verified file on upload retry and preserve the nickname draft", async (t) => {
+  const copies = [];
+  const downloads = [];
+  const digest = require("../config/asset-seed")["avatars/cat.jpg"];
   wx.env = { USER_DATA_PATH: "wxfile://usr" };
+  wx.downloadFile = ({ url, success }) => {
+    downloads.push(url);
+    success({ statusCode: 200, tempFilePath: "tmp/cat.jpg" });
+  };
   wx.getFileSystemManager = () => ({
-    readFileSync: source => fs.readFileSync(path.join(__dirname, "..", source)),
-    writeFileSync: (filePath, contents) => writes.push({ filePath, contents }),
-    unlink: ({ filePath }) => removed.push(filePath),
+    getFileInfo: ({ success }) => success({ digest }),
+    copyFileSync: (source, dest) => copies.push({ source, dest }),
+    accessSync: file => assert.equal(file, copies[0].dest),
   });
-  t.after(() => { delete wx.env; delete wx.getFileSystemManager; });
+  t.after(() => { delete wx.env; delete wx.getFileSystemManager; delete wx.downloadFile; });
   t.mock.method(wx, "chooseMedia");
   const page = createPage();
   await page.loadProfile();
@@ -211,7 +228,7 @@ test("presets bypass media permissions, clean up on failure and retry, and prese
   page.toggleAvatarPicker();
   page.selectAvatar({ currentTarget: { dataset: { id: "../invalid" } } });
   await page.confirmAvatar();
-  assert.equal(writes.length, 0);
+  assert.equal(downloads.length, 0);
   page.selectAvatar({ currentTarget: { dataset: { id: "cat" } } });
   uploadError = { statusCode: 500, data: { error: "server_error" } };
   await page.confirmAvatar();
@@ -224,9 +241,10 @@ test("presets bypass media permissions, clean up on failure and retry, and prese
   await Promise.all([page.confirmAvatar(), page.confirmAvatar()]);
   assert.equal(wx.chooseMedia.mock.callCount(), 0);
   assert.equal(uploads.length, 2);
-  assert.equal(uploads[1].filePath, writes[1].filePath);
-  assert.deepEqual(writes[1].contents, fs.readFileSync(path.join(__dirname, "../assets/avatars/cat.jpg")));
-  assert.deepEqual(removed, uploads.map(upload => upload.filePath));
+  assert.deepEqual(downloads, [`https://xwhub.cn/miniprogram/avatars/cat.${digest}.jpg`]);
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0].source, "tmp/cat.jpg");
+  assert.deepEqual(uploads.map(upload => upload.filePath), [copies[0].dest, copies[0].dest]);
   assert.equal(page.data.pickerOpen, false);
   assert.equal(page.data.selectedAvatar, "");
   assert.equal(page.data.displayName, "昵称草稿");

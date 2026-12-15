@@ -1,14 +1,17 @@
 <view class="auth-page {{motionClass}}">
   <view class="auth-hero">
-    <text class="fb-brand">FunBox</text>
-    <text class="brand-caption">棋牌记分</text>
+    <view class="fb-brand-lockup">
+      <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+      <text class="fb-brand">你的功能盒</text>
+    </view>
+    <text class="brand-caption">相聚记分 · 日常顺手</text>
     <view class="hero-content">
       <view class="hero-copy">
         <text class="headline">好友相聚，</text>
         <text class="headline">从这里<text class="headline-accent">开始。</text></text>
       </view>
       <view class="hero-art art" aria-hidden="true">
-        <image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" />
+        <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" />
       </view>
     </view>
     <text class="brand-subtitle">登录后，记录每一局，留住相聚的快乐。</text>
@@ -16,7 +19,7 @@
 
   <view class="auth-card fb-card">
     <block wx:if="{{mode === 'wechat'}}">
-      <text class="welcome-title">欢迎来到 FunBox</text>
+      <text class="welcome-title">欢迎来到你的功能盒</text>
       <text class="welcome-subtitle">首次登录将自动创建账号</text>
       <button class="wechat-button" hover-class="fb-tap-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="handleWeChatLogin">
         <view class="wechat-button-sheen" aria-hidden="true"></view>

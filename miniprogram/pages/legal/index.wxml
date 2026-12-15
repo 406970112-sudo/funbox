@@ -1,5 +1,8 @@
 <view class="legal-page">
-  <text class="fb-brand">FunBox</text>
+  <view class="fb-brand-lockup">
+    <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+    <text class="fb-brand">你的功能盒</text>
+  </view>
   <text class="legal-title">{{title}}</text>
   <view wx:for="{{sections}}" wx:key="title" class="legal-section fb-card">
     <text class="legal-heading">{{item.title}}</text>

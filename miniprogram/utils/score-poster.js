@@ -153,7 +153,7 @@ function buildPosterModel({
     width: POSTER_WIDTH,
     height: Math.max(760, h),
     gameTag: gameBadgeText(room && room.gameType),
-    roomTitle: String((room && room.name) || "FunBox 牌局战报"),
+    roomTitle: String((room && room.name) || "你的功能盒 · 牌局战报"),
     dateText: formatSettledTime(room),
     metaLine: metaParts.join(" · "),
     commentary,
@@ -193,7 +193,7 @@ function truncateText(ctx, text, maxWidth) {
   return `${out}…`;
 }
 
-function drawPosterOnCanvas(ctx, model, themeKey = "blue") {
+function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
   const theme = POSTER_THEMES[themeKey] || POSTER_THEMES.blue;
   const W = model.width || POSTER_WIDTH;
   const H = model.height || 920;
@@ -409,26 +409,64 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue") {
   ctx.lineTo(W - padX, y);
   ctx.stroke();
 
-  y += 24;
+  y += 22;
+  const logoSize = 62;
+  const logoX = padX;
+  const logoY = y + 2;
+  if (assets && assets.logoImage && typeof ctx.drawImage === "function") {
+    ctx.save();
+    roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 15);
+    ctx.clip();
+    ctx.drawImage(assets.logoImage, logoX, logoY, logoSize, logoSize);
+    ctx.restore();
+    roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 15);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else {
+    roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 15);
+    ctx.fillStyle = "#2d5bff";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 28px -apple-system, PingFang SC, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("盒", logoX + logoSize / 2, logoY + logoSize / 2 + 1);
+  }
+
+  const brandX = padX + logoSize + 18;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.font = "bold 28px -apple-system, PingFang SC, sans-serif";
   ctx.fillStyle = theme.textMain;
-  ctx.fillText("FunBox · 开心玩，清楚记", padX, y);
+  ctx.fillText("你的功能盒 · 相聚记分", brandX, y + 4);
 
-  ctx.font = "500 21px -apple-system, PingFang SC, sans-serif";
+  ctx.font = "500 20px -apple-system, PingFang SC, sans-serif";
   ctx.fillStyle = theme.textSub;
-  ctx.fillText("微信搜索「FunBox」下次直接扫码开局", padX, y + 40);
+  ctx.fillText("微信搜一搜「你的功能盒」扫码开局", brandX, y + 40);
 
   // Brand Stamp right
-  roundRectPath(ctx, W - padX - 118, y + 4, 118, 60, 16);
+  const stampW = 148;
+  const stampH = 62;
+  const stampX = W - padX - stampW;
+  const stampY = y + 2;
+  roundRectPath(ctx, stampX, stampY, stampW, stampH, 16);
   ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
   ctx.fill();
-  ctx.fillStyle = theme.textMain;
-  ctx.font = "bold 24px -apple-system, PingFang SC, sans-serif";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = theme.textSub;
+  ctx.font = "600 17px -apple-system, PingFang SC, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("FunBox", W - padX - 59, y + 34);
+  ctx.fillText("微信搜一搜", stampX + stampW / 2, stampY + 20);
+  ctx.fillStyle = theme.textMain;
+  ctx.font = "bold 21px -apple-system, PingFang SC, sans-serif";
+  ctx.fillText("你的功能盒", stampX + stampW / 2, stampY + 44);
 }
 
 module.exports = {

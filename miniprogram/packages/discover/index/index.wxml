@@ -2,7 +2,10 @@
 
 <view class="discover-page {{motionClass}}">
   <view class="discover-hero">
-    <text class="fb-brand">FunBox</text>
+    <view class="fb-brand-lockup">
+      <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+      <text class="fb-brand">你的功能盒</text>
+    </view>
     <text class="discover-headline">实用小工具，<text class="discover-accent">顺手用起来。</text></text>
     <text class="discover-sub">牌局之外的记录、搜图与假期日历，都在这里。</text>
   </view>

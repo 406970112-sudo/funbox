@@ -1,3 +1,4 @@
+const { shareCover } = require("../../utils/online-assets");
 const { ROOT: meetupRoot, watchNextMeetup } = require("../../utils/meetup-entry");
 const { request } = require("../../utils/request");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
@@ -437,10 +438,18 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: "FunBox 麻将记分", path: "/pages/index/index" };
+    return {
+      title: "你的功能盒 · 相聚记分，日常顺手的小工具箱",
+      path: "/pages/index/index",
+      imageUrl: shareCover("home"),
+    };
   },
 
   onShareTimeline() {
-    return { title: "FunBox 麻将记分", query: "" };
+    return {
+      title: "你的功能盒 · 相聚记分，日常顺手的小工具箱",
+      query: "",
+      imageUrl: shareCover("home"),
+    };
   },
 });

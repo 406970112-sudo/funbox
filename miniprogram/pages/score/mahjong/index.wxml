@@ -1,7 +1,7 @@
 <view class="mahjong-page {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
   <view class="hero">
     <view class="hero-top">
-      <text class="entry-brand">FunBox / 棋牌记分</text>
+      <text class="entry-brand">你的功能盒 / 棋牌记分</text>
       <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn">
         <text class="account-mark">{{isLoggedIn ? '已' : '游'}}</text>
         <text>{{userName}}</text>
@@ -12,7 +12,7 @@
         <text class="hero-title">好友围桌，轻松记分</text>
         <text class="hero-desc">4 人牌局 · 给分清楚，散场好结算</text>
       </view>
-      <view class="entry-art art art-mahjong"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
+      <view class="entry-art art art-mahjong"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
     </view>
   </view>
 
@@ -62,7 +62,7 @@
       <text class="scan-recommend">推荐方式</text>
       <view class="scan-illustration" aria-hidden="true">
         <view class="scan-halo"></view><view class="scan-ray ray-left"></view><view class="scan-ray ray-right"></view>
-        <view class="scan-phone"><view class="phone-speaker"></view><image class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" /><view class="scan-beam"></view><view class="phone-home"></view></view><view class="scan-mahjong-art art art-mahjong"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
+        <view class="scan-phone"><view class="phone-speaker"></view><image class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" /><view class="scan-beam"></view><view class="phone-home"></view></view><view class="scan-mahjong-art art art-mahjong"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
       </view>
       <text class="scan-title">扫一扫，加入好友牌局</text>
       <text class="scan-desc">扫描房主出示的房间邀请码</text>

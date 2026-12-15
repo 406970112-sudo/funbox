@@ -28,7 +28,7 @@
     </view>
     <view class="preview-room-card">
       <view class="preview-room-info">
-        <view class="preview-art art art-poker"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
+        <view class="preview-art art art-poker"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
         <view class="preview-room-copy"><text class="preview-title">{{previewRoom.name}}</text><text class="preview-room-meta">炸金花记分 · {{previewRoom.maxPlayers > 0 ? previewRoom.maxPlayers + ' 人牌局' : '人数不限'}}</text><text class="preview-status">{{previewRoom.status === 'active' ? '牌局进行中' : '等待加入'}}</text></view>
       </view>
       <view class="preview-verified"><text class="verified-check" aria-hidden="true">✓</text><text>邀请已验证，无需房间码和密码</text></view>
@@ -108,7 +108,7 @@
     </view>
     <block wx:if="{{poker.ended}}">
       <view wx:if="{{room.status === 'settled'}}" class="settled-hero">
-        <view class="settled-art art art-poker" aria-hidden="true"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
+        <view class="settled-art art art-poker" aria-hidden="true"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" /></view>
         <text class="settled-kicker">这桌，散场了</text>
         <text class="settled-title">这桌，账已理清</text>
         <text class="settled-subtitle">全部曾参与玩家已计入 · 每分 {{poker.rateMoney}}</text>

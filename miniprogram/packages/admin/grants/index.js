@@ -145,7 +145,7 @@ adminPage({
   findUser() {
     const id = this.data.userId.trim();
     if (!id) {
-      const msg = "请输入完整的 FunBox ID。";
+      const msg = "请输入完整的账号 ID。";
       this.setData({ error: msg });
       toast(msg);
       return;

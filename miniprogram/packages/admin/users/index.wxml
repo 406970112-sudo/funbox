@@ -8,8 +8,8 @@
   <block wx:if="{{ready}}">
     <view class="admin-search-row">
       <view class="admin-search-box">
-        <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="搜索昵称或完整 FunBox ID" maxlength="100"
-          value="{{search}}" bindinput="editSearch" bindconfirm="searchUsers" confirm-type="search" aria-label="搜索昵称或 FunBox ID" />
+        <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="搜索昵称或完整账号 ID" maxlength="100"
+          value="{{search}}" bindinput="editSearch" bindconfirm="searchUsers" confirm-type="search" aria-label="搜索昵称或账号 ID" />
         <view wx:if="{{search || submitted}}" class="admin-search-clear" hover-class="fb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空搜索"></view>
       </view>
       <view class="admin-search-btn" hover-class="fb-tap-btn" bindtap="searchUsers" role="button">搜索</view>

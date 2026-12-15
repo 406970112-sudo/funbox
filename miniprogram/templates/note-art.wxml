@@ -1,5 +1,5 @@
 <template name="note-art">
   <view class="note-art note-art--{{variant}}">
-    <image class="note-art-img" src="/assets/illustrations/notebook-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="note-art-img" src="illustrations/notebook-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>

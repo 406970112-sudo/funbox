@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const {
   getNotebookNote,
   updateNotebookNote,
@@ -509,11 +510,16 @@ Page({
 
   onShareAppMessage() {
     if (this.data.encrypted) {
-      return { title: "FunBox 加密笔记", path: "/packages/notebook/index/index" };
+      return {
+        title: "你的功能盒 · 加密笔记",
+        path: "/packages/notebook/index/index",
+        imageUrl: shareCover("home"),
+      };
     }
     return {
-      title: this.data.title || "FunBox 笔记",
+      title: this.data.title || "你的功能盒 · 笔记",
       path: `/packages/notebook/detail/index?id=${encodeURIComponent(this.noteId || "")}`,
+      imageUrl: shareCover("home"),
     };
   },
 });

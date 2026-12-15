@@ -285,6 +285,7 @@ function loadPage(file, client, token = '', platformOverrides = {}, clock = {}) 
   };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../packages/meme/' + file + '/index.js'), 'utf8'), {
     require: name => {
+      if (name.endsWith('/online-assets')) return require('../utils/online-assets');
       if (name.includes('auth')) return {getAccessToken: () => typeof token === 'function' ? token() : token};
       if (name.includes('ui-motion')) return {reduceMotionEnabled: () => Boolean(platform.getStorageSync?.('funboxMahjongReducedMotionV1'))};
       return {...api(), getMemeClient: () => client};
@@ -1032,6 +1033,7 @@ test('shared online entry keeps the keyword draft and waits for explicit submit'
   assert.equal(galleryLoads, 0);
   assert.equal(onlineLoads, 0);
   assert.match(page.onShareAppMessage().path, /mode=online/);
+  assert.match(page.onShareAppMessage().imageUrl, /share-tools\.[a-f0-9]{40}\.jpg$/);
 });
 
 test('submitting while sources load does not strand the source selector', async () => {

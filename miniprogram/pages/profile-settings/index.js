@@ -1,3 +1,4 @@
+const { loadAsset } = require("../../utils/online-assets");
 const {
   bindWeChat,
   clearSession,
@@ -15,16 +16,10 @@ const { avatarGroups } = require("../../utils/avatar-presets");
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 
-function preparePreset(id) {
-  // wx.uploadFile needs a local file, not a path inside the code package.
-  const fs = wx.getFileSystemManager();
-  const filePath = `${wx.env.USER_DATA_PATH}/avatar-${Date.now()}.jpg`;
-  try {
-    fs.writeFileSync(filePath, fs.readFileSync(`assets/avatars/${id}.jpg`));
-    return filePath;
-  } catch {
-    throw new Error("无法读取默认头像，请重试。");
-  }
+async function preparePreset(id) {
+  const path = await loadAsset(`avatars/${id}.jpg`);
+  if (!path) throw new Error("默认头像下载失败，请检查网络后重试。");
+  return path;
 }
 
 async function pickPhoto() {
@@ -95,7 +90,7 @@ Page({
   },
 
   applyUser(user, preserveName = false) {
-    const displayName = user.displayName || "FunBox 用户";
+    const displayName = user.displayName || "功能盒用户";
     this.setData({
       ...(preserveName ? {} : { displayName }),
       initial: Array.from(displayName)[0],
@@ -229,7 +224,7 @@ Page({
     this.setData({ uploading: true, errorMessage: "" });
     let filePath;
     try {
-      filePath = presetId ? preparePreset(presetId) : await pickPhoto();
+      filePath = presetId ? await preparePreset(presetId) : await pickPhoto();
       if (!filePath || !this.isCurrentSession(token)) return;
       const user = await uploadAvatar(filePath);
       if (!this.isCurrentSession(token)) return;
@@ -243,7 +238,6 @@ Page({
         this.handleError(error && error.errMsg ? new Error("无法选择头像，请检查相册或相机权限。") : error, token);
       }
     } finally {
-      if (presetId && filePath) wx.getFileSystemManager().unlink({ filePath, fail: () => {} });
       if (!this.unloaded) this.setData({ uploading: false });
     }
   },

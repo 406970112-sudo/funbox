@@ -70,11 +70,17 @@
 
         <!-- Brand Footer -->
         <view class="poster-footer">
-          <view>
-            <text class="poster-brand-main">FunBox · 开心玩，清楚记</text>
-            <text class="poster-brand-sub">微信搜索「FunBox」下次直接扫码开局</text>
+          <view class="poster-brand-left">
+            <image class="poster-brand-logo" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+            <view class="poster-brand-copy">
+              <text class="poster-brand-main">你的功能盒 · 相聚记分</text>
+              <text class="poster-brand-sub">微信搜一搜「你的功能盒」扫码开局</text>
+            </view>
           </view>
-          <view class="poster-brand-stamp">FunBox</view>
+          <view class="poster-brand-stamp">
+            <text class="poster-stamp-top">微信搜一搜</text>
+            <text class="poster-stamp-main">你的功能盒</text>
+          </view>
         </view>
       </view>
 

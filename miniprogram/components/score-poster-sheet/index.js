@@ -117,14 +117,15 @@ Component({
               reject(new Error("canvas_unavailable"));
               return;
             }
-            try {
+            const renderCanvas = async () => {
               const canvas = target.node;
               const dpr = 2;
               canvas.width = model.width * dpr;
               canvas.height = model.height * dpr;
               const ctx = canvas.getContext("2d");
               ctx.scale(dpr, dpr);
-              drawPosterOnCanvas(ctx, model, this.data.themeKey);
+              const logoImage = await this.loadCanvasImage(canvas, "/assets/icons/funbox-logo.png");
+              drawPosterOnCanvas(ctx, model, this.data.themeKey, { logoImage });
               wx.canvasToTempFilePath({
                 canvas,
                 x: 0,
@@ -137,10 +138,34 @@ Component({
                 success: (fileRes) => resolve(fileRes.tempFilePath),
                 fail: reject,
               });
-            } catch (error) {
-              reject(error);
-            }
+            };
+            renderCanvas().catch(reject);
           });
+      });
+    },
+
+    loadCanvasImage(canvas, src) {
+      return new Promise((resolve) => {
+        if (!canvas || typeof canvas.createImage !== "function") {
+          resolve(null);
+          return;
+        }
+        let settled = false;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          resolve(value);
+        };
+        const timer = setTimeout(() => finish(null), 1500);
+        try {
+          const img = canvas.createImage();
+          img.onload = () => { clearTimeout(timer); finish(img); };
+          img.onerror = () => { clearTimeout(timer); finish(null); };
+          img.src = src;
+        } catch (error) {
+          clearTimeout(timer);
+          finish(null);
+        }
       });
     },
 
@@ -206,7 +231,7 @@ Component({
             if (/auth|deny|authorize/i.test(msg)) {
               wx.showModal({
                 title: "需要相册权限",
-                content: "请在设置中允许 FunBox 保存图片到相册，以便保存高清战报。",
+                content: "请在设置中允许「你的功能盒」保存图片到相册，以便保存高清战报。",
                 confirmText: "去设置",
                 success: (modalRes) => {
                   if (modalRes.confirm && typeof wx.openSetting === "function") {

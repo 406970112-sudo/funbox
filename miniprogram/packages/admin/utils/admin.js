@@ -29,7 +29,7 @@ const ERRORS = {
   unauthorized: "登录状态已失效，请返回「我的」重新登录。",
   mini_admin_required: "当前账号没有此项管理权限。",
   admin_required: "当前账号没有此项管理权限。",
-  user_not_found: "未找到这个账号，请核对完整的 FunBox ID。",
+  user_not_found: "未找到这个账号，请核对完整的账号 ID。",
   feedback_not_found: "这条反馈已不存在。",
   feature_not_found: "这个功能入口已不存在。",
   revision_conflict: "入口设置已变更，请刷新后重新编辑。",

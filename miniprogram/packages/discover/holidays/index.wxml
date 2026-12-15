@@ -4,7 +4,10 @@
   <view class="holiday-hero">
     <view class="topbar">
       <view>
-        <text class="fb-brand">FunBox</text>
+        <view class="fb-brand-lockup">
+          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <text class="fb-brand">你的功能盒</text>
+        </view>
         <text class="brand-caption">节假日倒计时</text>
       </view>
       <view wx:if="{{todayLabel}}" class="today-pill {{isMakeupDay ? 'today-pill-makeup' : highlight && highlight.state === 'holiday' ? 'today-pill-holiday' : ''}}">

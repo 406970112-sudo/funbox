@@ -5,7 +5,10 @@
   <view class="home-hero">
     <view class="topbar">
       <view class="brand-group">
-        <text class="fb-brand">FunBox</text>
+        <view class="fb-brand-lockup">
+          <image class="fb-brand-icon fb-brand-icon--lg" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <text class="fb-brand">你的功能盒</text>
+        </view>
         <text class="brand-tag">相聚记分 · 日常顺手</text>
       </view>
       <view class="account-pill" bindtap="openProfile" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100">
@@ -69,7 +72,7 @@
           <text class="scene-desc">快捷给分 · 换人交接 · 自动算账</text>
         </view>
         <view class="scene-art home-card-art art art-mahjong">
-          <image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
+          <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
         </view>
       </view>
     </view>
@@ -84,7 +87,7 @@
           </view>
           <text class="scene-tag scene-tag-coral">{{featureEntries.poker === 'maintenance' ? '维护中' : '2 人起开'}}</text>
           <view class="bento-art home-card-art art art-poker">
-            <image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
+            <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
           </view>
         </view>
       </view>
@@ -97,7 +100,7 @@
             <text class="scene-desc bento-desc">任意玩法 · 给分</text>
           </view>
           <text class="scene-tag scene-tag-blue">{{featureEntries.general === 'maintenance' ? '维护中' : '人数不限'}}</text>
-          <image class="bento-art home-card-art general-art" src="/assets/illustrations/general-score.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset class="bento-art home-card-art general-art" src="illustrations/general-score.png" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
     </view>
@@ -120,7 +123,7 @@
       <text class="meetup-state meetup-{{nextMeetup.tone}}">{{nextMeetup.label}} ›</text>
     </block>
     <block wx:else>
-      <image class="meetup-icon" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+      <fb-asset class="meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
       <view class="meetup-copy">
         <text class="meetup-title">好友组局</text>
         <text class="meetup-caption">{{featureEntries.meetups === 'maintenance' ? '维护中' : '约时间、定地点，发群里报名'}}</text>

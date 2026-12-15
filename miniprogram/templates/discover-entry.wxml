@@ -24,7 +24,7 @@
         <text class="discover-desc">热门排行</text>
       </block>
     </view>
-    <image class="discover-entry-art" src="/assets/illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" src="illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
@@ -37,7 +37,7 @@
         <text wx:if="{{card.state === 'holiday'}}">第</text><text class="holiday-entry-number">{{card.count}}</text><text>天</text>
       </block>
     </view>
-    <image class="discover-entry-art holiday-art-img" src="/assets/illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
     <view class="holiday-entry-footer">
       <text wx:if="{{card.dateLabel}}" class="discover-desc">{{card.dateLabel}}</text>
       <text wx:if="{{card.isMakeupDay}}" class="discover-desc holiday-workday">今天调休上班</text>
@@ -52,7 +52,7 @@
       <text class="discover-desc">摇骰 · 转盘</text>
       <text class="discover-desc">抽签定庄</text>
     </view>
-    <image class="discover-entry-art party-art-img" src="/assets/illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art party-art-img" src="illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
@@ -63,6 +63,6 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '发起邀约'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">报名候补</text>
     </view>
-    <image class="discover-entry-art" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>

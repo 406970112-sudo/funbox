@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const { getHolidayView, watchHolidayCalendar } = require("../../../utils/holiday-calendar");
 const haptics = require("../../../utils/haptics");
 
@@ -274,7 +275,11 @@ Page({
         : h.state === "tomorrow"
           ? `明天${h.name}放假啦！查看全年放假与调休`
           : `距离${h.name}放假还有 ${h.daysUntil} 天，查看全年调休安排`)
-      : "FunBox 节假日倒计时 · 查看全年放假与调休";
-    return { title, path: "/packages/discover/holidays/index" };
+      : "节假日倒计时 · 查看全年放假与调休";
+    return {
+      title,
+      path: "/packages/discover/holidays/index",
+      imageUrl: shareCover("tools"),
+    };
   },
 });

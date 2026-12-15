@@ -1,3 +1,4 @@
+const { shareCover } = require("./online-assets");
 const {
   bindScoreParticipantAccount,
   cancelScoreRoom,
@@ -1206,14 +1207,23 @@ module.exports = {
     const room = this.data.room;
     const pending = this.data.handoverPending;
     if (event?.target?.dataset?.handoverShare && pending?.status === "open" && !pending.expired && this.data.handoverCodePath) {
-      return { title: `邀请你接手「${room.name}」的${pending.wind}位`, path: this.data.handoverCodePath };
+      return {
+        title: `邀请你接手「${room.name}」的${pending.wind}位`,
+        path: this.data.handoverCodePath,
+        imageUrl: shareCover("score"),
+      };
     }
     if (!this.data.inviteToken || !room || !canInviteRoom(room)) {
-      return { title: this.data.isGeneral ? "FunBox 通用记分" : "FunBox 麻将记分", path: "/pages/index/index" };
+      return {
+        title: this.data.isGeneral ? "你的功能盒 · 通用记分" : "你的功能盒 · 麻将记分",
+        path: "/pages/index/index",
+        imageUrl: shareCover("score"),
+      };
     }
     return {
       title: room ? `邀请你加入「${room.name}」` : "邀请你加入麻将牌局",
       path: buildInviteContent(this.data.inviteToken),
+      imageUrl: shareCover("score"),
     };
   },
 };

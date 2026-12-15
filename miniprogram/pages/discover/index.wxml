@@ -5,7 +5,10 @@
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
   <view class="discover-hero">
     <view class="brand-group">
-      <text class="fb-brand">FunBox</text>
+      <view class="fb-brand-lockup">
+        <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+        <text class="fb-brand">你的功能盒</text>
+      </view>
       <text class="brand-tag">工具箱</text>
     </view>
     <text class="discover-headline">实用小工具，<text class="discover-accent">顺手用起来。</text></text>
@@ -27,7 +30,7 @@
           hover-class="fb-tap-btn"
           role="button"
         >
-          <image wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="/assets/illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
           <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
           <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>
         </view>

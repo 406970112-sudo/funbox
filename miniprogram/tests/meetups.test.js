@@ -7,16 +7,18 @@ const { display, themedPage } = require("../packages/meetups/shared");
 const theme = require("../utils/theme");
 const { discoverPath } = require("../utils/discover-entries");
 
-test("meetup icons and both seasonal covers are static packaged PNG/JPEG files", () => {
+test("shared artwork uses the asset cache, meetup-specific icons and covers stay packaged", () => {
   const read = file => fs.readFileSync(path.join(__dirname, "..", file));
-  const entry = "/assets/illustrations/meetup-entry.png";
+  const entry = "illustrations/meetup-entry.png";
   for (const file of ["pages/index/index.wxml", "templates/discover-entry.wxml", "packages/admin/workbench/index.wxml"]) {
     assert.ok(read(file).toString().includes(entry), file);
   }
   const template = read("packages/meetups/shared.wxml").toString();
   const assets = Array.from(template.matchAll(/<image[^>]* src="(\/[^"]+)"/g), match => match[1]);
-  assert.equal(new Set(assets.filter(file => file.endsWith(".png"))).size, 5);
-  assert.ok(assets.includes(entry));
+  assert.equal(new Set(assets.filter(file => file.endsWith(".png"))).size, 3);
+  assert.ok(template.includes('src="' + entry + '"'));
+  assert.match(template, /<fb-asset[^>]*src="illustrations\/party-entry.png"/);
+  assert.equal(read("assets/" + entry).subarray(0, 4).toString("hex"), "89504e47");
   for (const season of ["sunny", "winter"]) assert.ok(assets.includes("/packages/meetups/assets/" + season + ".jpg"));
   for (const file of assets) {
     const signature = file.endsWith(".png") ? "89504e47" : "ffd8";

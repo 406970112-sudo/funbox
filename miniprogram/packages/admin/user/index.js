@@ -81,7 +81,7 @@ adminPage({
     });
   },
   copyId() {
-    copy(this.data.user && this.data.user.id, "已复制 FunBox ID");
+    copy(this.data.user && this.data.user.id, "已复制账号 ID");
   },
   openGrants() {
     if (this.data.canManageGrants && this.data.user) {

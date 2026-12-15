@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const { ROOT, themedPage, display, api, errorText, toast } = require("../shared");
 const { getAccessToken } = require("../../../utils/auth");
 
@@ -53,8 +54,18 @@ Page(themedPage({
   },
   onShareAppMessage() {
     const m = this.data.m;
-    if (!m || !m.open) return { title: "好友组局", path: ROOT + "/list/index" };
-    return { title: m.title + " · " + m.date.label + " · " + m.statusLabel, path: ROOT + "/detail/index?id=" + m.id };
+    if (!m || !m.open) {
+      return {
+        title: "你的功能盒 · 好友组局",
+        path: ROOT + "/list/index",
+        imageUrl: shareCover("home"),
+      };
+    }
+    return {
+      title: m.title + " · " + m.date.label + " · " + m.statusLabel,
+      path: ROOT + "/detail/index?id=" + m.id,
+      imageUrl: shareCover("home"),
+    };
   },
   copy(event) {
     const m = this.data.m;

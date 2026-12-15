@@ -5,7 +5,10 @@
   <view class="profile-hero">
     <view class="topbar">
       <view class="brand-group">
-        <text class="fb-brand">FunBox</text>
+        <view class="fb-brand-lockup">
+          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <text class="fb-brand">你的功能盒</text>
+        </view>
         <text class="brand-tag">个人中心</text>
       </view>
       <view wx:if="{{isLoggedIn}}" class="settings-pill" bindtap="openSettings" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" role="button" aria-label="账号设置">
@@ -31,7 +34,7 @@
     <view class="identity-edit-chip">编辑 ›</view>
   </view>
 
-  <view wx:else class="profile-card guest-card fb-card" bindtap="openAuth" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="登录或注册 FunBox">
+  <view wx:else class="profile-card guest-card fb-card" bindtap="openAuth" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="登录或注册你的功能盒">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="guest-identity">
       <view class="avatar avatar-fallback">游</view>
@@ -64,7 +67,7 @@
             <text class="history-entry-title">最近牌局</text>
             <text class="history-entry-desc">{{featureEntries.gameHistory === 'maintenance' ? '维护中，稍后再试' : '回看参与者与输赢'}}</text>
           </view>
-          <image class="bento-art bento-art-img" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset class="bento-art bento-art-img" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
     </block>
@@ -76,7 +79,7 @@
           <text class="history-entry-title">我的藏图</text>
           <text class="history-entry-desc">{{featureEntries.memes === 'maintenance' ? '维护中，稍后再试' : '收藏的表情包合集'}}</text>
         </view>
-        <image class="bento-art bento-art-img" src="/assets/illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset class="bento-art bento-art-img" src="illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
       </view>
     </view>
 
@@ -107,7 +110,7 @@
       <text class="feedback-title">功能反馈</text>
       <text class="feedback-desc">{{featureEntries.feedback === 'maintenance' ? '维护中，稍后再试' : '上传截图，帮助我们把体验打磨更好'}}</text>
     </view>
-    <image class="feedback-art feedback-art-img" src="/assets/illustrations/feedback-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="feedback-art feedback-art-img" src="illustrations/feedback-entry.png" mode="aspectFit" aria-hidden="true" />
     <text class="fb-arrow">›</text>
   </view>
 
@@ -148,6 +151,6 @@
 
   <view class="profile-footer" aria-hidden="true">
     <view class="footer-dot" />
-    <text>FunBox · 开心玩，清楚记。</text>
+    <text>你的功能盒 · 相聚记分，日常顺手。</text>
   </view>
 </view>

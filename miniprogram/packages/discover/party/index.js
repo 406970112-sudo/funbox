@@ -1,3 +1,4 @@
+const { shareCover } = require("../../../utils/online-assets");
 const {
   WHEEL_PRESETS,
   WHEEL_COLORS,
@@ -696,8 +697,9 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: "FunBox 聚会决定器 · 摇骰子、大转盘、抽签定庄",
+      title: "聚会决定器 · 摇骰子、大转盘、抽签定庄",
       path: "/packages/discover/party/index",
+      imageUrl: shareCover("tools"),
     };
   },
 });

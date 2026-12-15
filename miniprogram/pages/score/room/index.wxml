@@ -57,7 +57,7 @@
     </view>
     <view class="preview-room-card">
       <view class="preview-room-info">
-        <image wx:if="{{isGeneral}}" class="preview-art" src="/assets/illustrations/general-score.png" mode="aspectFit" aria-hidden="true" /><view wx:else class="preview-art art art-mahjong"><image class="art-atlas" src="/assets/illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
+        <fb-asset wx:if="{{isGeneral}}" class="preview-art" src="illustrations/general-score.png" mode="aspectFit" aria-hidden="true" /><view wx:else class="preview-art art art-mahjong"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" /></view>
         <view class="preview-room-copy"><text class="preview-title">{{previewRoom.name}}</text><text class="preview-room-meta">{{isGeneral ? '通用记分 · 灵活人数' : '麻将记分 · ' + previewRoom.maxPlayers + ' 人牌局'}}</text><text class="preview-status">{{previewRoom.status === 'active' ? (isGeneral ? '记分进行中' : '牌局进行中') : '等待加入'}}</text></view>
       </view>
       <view class="preview-verified"><text class="verified-check" aria-hidden="true">✓</text><text>邀请已验证，无需房间码和密码</text></view>
@@ -515,7 +515,7 @@
 
     <block wx:elif="{{room.status === 'settled'}}">
       <view class="settled-hero">
-        <image class="settled-art" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset class="settled-art" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
         <text class="settled-kicker">{{isGeneral ? '本次记分已结束' : '这桌，散场了'}}</text>
         <text class="settled-title">{{isGeneral ? '账目已理清' : '输赢已理清'}}</text>
         <text class="settled-subtitle">{{isGeneral ? '最终积分与转账建议如下' : '最终输赢与转账建议如下'}}</text>
@@ -723,8 +723,8 @@
   <view wx:elif="{{motionNotice && !isGeneral && !overtakeBanner && !giftPending && !busy}}" class="motion-notice" role="status">✓ {{motionNotice}}<text wx:if="{{motionTransferSummary}}" class="motion-transfer-copy">{{motionTransferSummary}}</text></view>
   <view wx:if="{{motionScene === 'start' || motionScene === 'joined'}}" class="motion-stage" aria-hidden="true">
     <view class="motion-stage-card {{motionScene === 'joined' ? 'join-stage-card' : ''}}">
-      <view wx:if="{{motionScene === 'start'}}" class="start-tiles"><view wx:for="{{motionTiles}}" wx:key="*this" class="start-tile tile-{{index}}"><view class="wind-sprite wind-{{index}}"><image class="wind-atlas" src="/assets/illustrations/mahjong-winds-atlas.png" mode="scaleToFill" /></view></view></view>
-      <image wx:else class="joined-art" src="/assets/illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
+      <view wx:if="{{motionScene === 'start'}}" class="start-tiles"><view wx:for="{{motionTiles}}" wx:key="*this" class="start-tile tile-{{index}}"><view class="wind-sprite wind-{{index}}"><fb-asset class="wind-atlas" src="illustrations/mahjong-winds-atlas.png" mode="scaleToFill" /></view></view></view>
+      <fb-asset wx:else class="joined-art" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
       <text class="motion-stage-title">{{motionScene === 'start' ? '开局啦' : '入座成功'}}</text>
       <text class="motion-stage-copy">{{motionScene === 'start' ? '好友围桌，轻松记分' : '位置已就绪，欢迎入桌'}}</text>
     </view>

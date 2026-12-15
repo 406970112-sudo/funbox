@@ -19,7 +19,7 @@
     "pages/score/poker-room/index"
   ],
   "window": {
-    "navigationBarTitleText": "FunBox",
+    "navigationBarTitleText": "你的功能盒",
     "navigationBarBackgroundColor": "#f5f7fa",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f5f7fa",
@@ -59,6 +59,7 @@
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {
+    "fb-asset": "/components/fb-asset/index",
     "fb-toast": "/components/fb-toast/index",
     "fb-confetti": "/components/fb-confetti/index",
     "fb-snow": "/components/fb-snow/index"

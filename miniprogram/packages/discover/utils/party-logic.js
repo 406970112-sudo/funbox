@@ -206,7 +206,7 @@ function drawSeats(names, count = 4, rng = Math.random) {
 
 function formatSeatsCopyText(seats) {
   if (!Array.isArray(seats) || !seats.length) return "";
-  const lines = ["FunBox 聚会抽签定庄结果："];
+  const lines = ["你的功能盒 · 聚会抽签定庄结果："];
   seats.forEach((seat) => {
     lines.push(`${seat.seatLabel}：${seat.name}${seat.isDealer ? "（本局庄家 / 先手）" : ""}`);
   });
