@@ -122,15 +122,20 @@ test("room templates remove caps and keep settlement rates out of active scoring
   assert.match(roomTemplate, /登录并绑定/);
 });
 
-test("active rooms keep confirmation in the safe area and settlement in host management", () => {
+test("active rooms expose top-bar settlement for hosts, remove draft undo and tug bars, and use queshen/podium styling", () => {
   const root = path.resolve(__dirname, "..", "pages/score/room");
   const template = fs.readFileSync(path.join(root, "index.wxml"), "utf8");
   const menu = fs.readFileSync(path.join(root, "controls.wxml"), "utf8");
   const style = fs.readFileSync(path.join(root, "controls.wxss"), "utf8");
   assert.match(template, /class="score-dock .*?bindtap="submitGifts"/s);
   assert.match(template, /bindtap="openPanel" data-panel="manage"/);
-  assert.doesNotMatch(template, /bindtap="openSettlement"/);
+  assert.match(template, /wx:if="\{\{isHost\}\}" class="live-settle-btn .*?catchtap="handleHeaderSettlementTap"/);
   assert.match(menu, /isHost && .*?class="settle-button" bindtap="openSettlement"/);
+  assert.doesNotMatch(template, /undoGiftDraft|退一步/);
+  assert.doesNotMatch(template, /tug-track|领跑/);
+  assert.match(template, /queshen-card/);
+  assert.match(template, /雀神/);
+  assert.match(template, /podium-tier-/);
   assert.match(style, /\.score-dock\s*\{[^}]*position:\s*fixed;[^}]*env\(safe-area-inset-bottom\)/s);
 });
 

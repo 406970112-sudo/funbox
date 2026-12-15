@@ -30,9 +30,11 @@ test.beforeEach(()=>{
     request:options=>{calls.push(options);options.fail({errMsg:'timeout'});},
   };
 });
-test('table selection keeps independent drafts and undo across players, and never alters real scores',async t=>{
+test('table selection keeps independent drafts across players, removes draft undo, and never alters real scores',async t=>{
   const p = page(t);
   await p.applyRoom(room());
+  assert.equal(p.data.scoreViewMode, 'list');
+  assert.equal(p.undoGiftDraft, undefined);
   p.switchScoreViewMode({currentTarget:{dataset:{mode:'table'}}});
   p.quickAdjustGift(tap('b',5));
   p.selectTableSeat(tap('c'));
@@ -41,14 +43,12 @@ test('table selection keeps independent drafts and undo across players, and neve
   assert.equal(p.data.mahjongTableSeats.find(s=>s.id==='b').pointsInput,'5');
   assert.equal(p.data.mahjongTableSeats.find(s=>s.id==='c').pointsInput,'2');
   assert.equal(p.data.mahjongTableSeats.find(s=>s.id==='c').totalPoints,0);
-  p.undoGiftDraft();
+  p.clearGiftRecipient(tap('c'));
   assert.equal(p.data.giftTotal,5);
   p.clearAllGifts();
-  p.undoGiftDraft();
-  assert.equal(p.data.giftTotal,5);
+  assert.equal(p.data.giftTotal,0);
+  p.quickAdjustGift(tap('b',5));
   await p.applyRoom({...room(6),participants:room().participants.filter(s=>s.id!=='b')});
-  p.undoGiftDraft();
-  assert.equal(p.data.canUndoGift,false);
   assert.equal(p.data.giftTotal,0);
 });
 test('a timeout looks up the exact receipt, keeps the latest scores and offers host reversal by exact id',async t=>{
@@ -165,11 +165,11 @@ test('quick increments preserve invalid drafts until they are explicitly correct
   assert.match(p.data.giftError,/修正/);
 });
 
-test('a long press is one undo step, sliding out stops repeats, and giving cannot go below zero', async t => {
+test('mahjong defaults to leaderboard, long press repeats cleanly, and view preference persists', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
   const p = page(t);
   await p.applyRoom(room());
-  assert.equal(p.data.scoreViewMode, 'table');
+  assert.equal(p.data.scoreViewMode, 'list');
   p.quickAdjustGift(tap('b',-1));
   assert.equal(p.data.giftTotal,0);
   p.quickAdjustGift(tap('b',2));
@@ -181,13 +181,51 @@ test('a long press is one undo step, sliding out stops repeats, and giving canno
   t.mock.timers.tick(600);
   assert.equal(p.data.giftTotal,17);
   p.selectTableSeat(tap('c'));
-  p.undoGiftDraft();
-  assert.equal(p.data.giftTotal,2);
   assert.equal(p.data.tableSelectedRecipientId,'c');
-  p.switchScoreViewMode({currentTarget:{dataset:{mode:'list'}}});
+  p.switchScoreViewMode({currentTarget:{dataset:{mode:'table'}}});
   const next = page(t);
   await next.applyRoom(room());
-  assert.equal(next.data.scoreViewMode,'list');
+  assert.equal(next.data.scoreViewMode,'table');
+});
+
+test('header settlement entry guides hosts before scoring and opens settlement once scored', async t => {
+  const p = page(t);
+  await p.applyRoom(room(5, []));
+  assert.equal(p.data.canSettleNow, false);
+  p.handleHeaderSettlementTap();
+  assert.equal(p.data.settlementOpen, false);
+  assert.match(p.data.toastText, /记分后即可结算/);
+
+  await p.applyRoom(room(6, [batch]));
+  assert.equal(p.data.canSettleNow, true);
+  p.handleHeaderSettlementTap();
+  assert.equal(p.data.settlementOpen, true);
+
+  const guest = page(t);
+  await guest.applyRoom({ ...room(6, [batch]), selfParticipantId: 'b' });
+  assert.equal(guest.data.canSettleNow, false);
+  guest.handleHeaderSettlementTap();
+  assert.equal(guest.data.settlementOpen, false);
+});
+
+test('mahjong throne swap triggers both queshen swap motion and queshen overtake banner', async t => {
+  const p = page(t);
+  const r1 = room(5, []);
+  r1.participants[0].totalPoints = 12;
+  r1.participants[1].totalPoints = 4;
+  r1.participants[2].totalPoints = -16;
+  await p.applyRoom(r1);
+  assert.equal(p.data.motionScoreRows.find(row => row.id === 'a').isQueshen, true);
+
+  const r2 = room(6, [{ ...batch, gifts: [{ fromParticipantId: 'a', toParticipantId: 'b', points: 10 }] }]);
+  r2.participants[0].totalPoints = 2;
+  r2.participants[1].totalPoints = 14;
+  r2.participants[2].totalPoints = -16;
+  await p.applyRoom(r2);
+  assert.equal(p.data.motionQueshenSwap.kind, 'swap');
+  assert.equal(p.data.motionQueshenSwap.fromId, 'a');
+  assert.equal(p.data.motionQueshenSwap.toId, 'b');
+  assert.deepEqual(p.data.overtakeBanner, { name: 'b', pts: 14, isMahjong: true });
 });
 
 test('draft recovery requires consent, matches by id and blocks changed rosters until reviewed', async t => {

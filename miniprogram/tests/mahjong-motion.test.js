@@ -79,11 +79,52 @@ test('a newer snapshot interrupts an unfinished score animation without overwrit
   assert.equal(p.data.motionScoreRows[3].displayScoreText, '-28');
 });
 
-test('the positioned ranking reserves space for every player', () => {
-  const next = room(1);
+test('the positioned ranking reserves space for every player with and without a queshen leader', () => {
+  const withLeader = room(1);
   const p = page();
-  p.updateMahjongMotion(null, next, rows(next));
-  assert.equal(p.data.motionBoardHeight, 472);
+  p.updateMahjongMotion(null, withLeader, rows(withLeader));
+  assert.equal(p.data.motionBoardHeight, 530);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '0').isQueshen, true);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '0').motionHeight, 140);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '1').motionY, 154);
+
+  const allZero = room(1, [0, 0, 0, 0]);
+  const q = page();
+  q.updateMahjongMotion(null, allZero, rows(allZero));
+  assert.equal(q.data.motionBoardHeight, 498);
+  assert.equal(q.data.motionScoreRows.every(r => !r.isQueshen), true);
+});
+
+test('queshen throne swap triggers swap motion and cleans up on clear or reduced motion', () => {
+  const before = room(1, [20, 12, -16, -16]);
+  const after = room(2, [4, 28, -16, -16]);
+  const rankedAfter = [
+    { ...after.participants[1], rank: 1, scoreText: '+28' },
+    { ...after.participants[0], rank: 2, scoreText: '+4' },
+    { ...after.participants[2], rank: 3, scoreText: '-16' },
+    { ...after.participants[3], rank: 4, scoreText: '-16' },
+  ];
+  const derived = deriveMahjongMotion(before, after);
+  assert.deepEqual(derived.throneSwap, {
+    kind: 'swap', fromId: '0', toId: '1', toName: '牌友1', toPts: 28,
+  });
+
+  const p = page({ room: after });
+  p.updateMahjongMotion(before, after, rankedAfter);
+  assert.equal(p.data.motionQueshenSwap.kind, 'swap');
+  assert.equal(p.data.motionQueshenSwap.fromId, '0');
+  assert.equal(p.data.motionQueshenSwap.toId, '1');
+  assert.equal(p.data.motionQueshenSwap.fromY, 182);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '1').isQueshen, true);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '1').motionY, 0);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '0').isQueshen, false);
+  assert.equal(p.data.motionScoreRows.find(r => r.id === '0').motionY, 154);
+  p.clearMahjongMotion();
+  assert.equal(p.data.motionQueshenSwap, null);
+
+  const reduced = page({ room: after, reducedMotion: true });
+  reduced.updateMahjongMotion(before, after, rankedAfter);
+  assert.equal(reduced.data.motionQueshenSwap, null);
 });
 
 test('an in-flight response received while hidden cannot consume the resume guard', () => {

@@ -26,22 +26,33 @@ test("buildMahjongTableSeats rotates 4 players so self sits bottom with clockwis
   assert.equal(computeLeaderId(players).id, "p1");
 });
 
-test("attachTugBars computes center-axis bidirectional bar percentages accurately", () => {
+test("attachTugBars computes center-axis percentages and general top-3 podium tiers accurately", () => {
   const rows = attachTugBars([
-    { id: "a", displayName: "A", totalPoints: 40 },
-    { id: "b", displayName: "B", totalPoints: -20 },
-    { id: "c", displayName: "C", totalPoints: 0 },
+    { id: "a", displayName: "A", rank: 1, totalPoints: 40 },
+    { id: "b", displayName: "B", rank: 2, totalPoints: 12 },
+    { id: "c", displayName: "C", rank: 3, totalPoints: -20 },
+    { id: "d", displayName: "D", rank: 4, totalPoints: -32 },
   ]);
   assert.equal(rows[0].tugPositive, true);
   assert.equal(rows[0].tugLeftPct, 50);
   assert.equal(rows[0].tugWidthPct, 50);
   assert.equal(rows[0].isLeader, true);
+  assert.equal(rows[0].podiumTier, 1);
 
-  assert.equal(rows[1].tugPositive, false);
-  assert.equal(rows[1].tugWidthPct, 25);
-  assert.equal(rows[1].tugLeftPct, 25);
+  assert.equal(rows[1].podiumTier, 2);
+  assert.equal(rows[2].tugPositive, false);
+  assert.equal(rows[2].tugWidthPct, 25);
+  assert.equal(rows[2].tugLeftPct, 25);
+  assert.equal(rows[2].podiumTier, 3);
+  assert.equal(rows[3].podiumTier, 0);
 
-  assert.equal(rows[2].tugWidthPct, 0);
+  const zeroRows = attachTugBars([
+    { id: "a", displayName: "A", rank: 1, totalPoints: 0 },
+    { id: "b", displayName: "B", rank: 2, totalPoints: 0 },
+    { id: "c", displayName: "C", rank: 3, totalPoints: 0 },
+  ]);
+  assert.deepEqual(zeroRows.map((r) => r.podiumTier), [0, 0, 0]);
+  assert.equal(zeroRows[2].tugWidthPct, 0);
 });
 
 test("buildPokerChipStacks scales stacked chip discs cleanly across 3 columns", () => {

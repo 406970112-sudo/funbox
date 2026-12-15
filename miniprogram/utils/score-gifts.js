@@ -42,32 +42,21 @@ function canChange(page) {
 const giftMethods = {
   resetGiftEdits() {
     this.stopQuickHold();
-    this.giftEdits = [];
-    this.setData({ canUndoGift: false });
   },
 
   updateGiftDraft(recipients, remember = true) {
     if (remember) {
       if (!canChange(this)) return;
-      const edits = [];
-      recipients.forEach((person, i) => {
+      const changed = recipients.some((person, i) => {
         const previous = this.data.recipients[i];
-        if (previous?.id === person.id && previous.pointsInput !== person.pointsInput) {
-          edits.push({ id: person.id, value: previous.pointsInput || "" });
-        }
+        return previous?.id === person.id && previous.pointsInput !== person.pointsInput;
       });
-      if (!edits.length) return;
-      if (!this.giftEdits) this.giftEdits = [];
-      if (!this._quickHold?.recorded) {
-        this.giftEdits.push(edits);
-        if (this._quickHold) this._quickHold.recorded = true;
-      }
-      if (this.giftEdits.length > 60) this.giftEdits.shift();
+      if (!changed) return;
     }
     const draft = calculateDraft(recipients, this.data.giver);
     const editingBoard = !!this.data.expandedId || !!draft.count;
     this.setData({
-      recipients, ...draftFields(draft), canUndoGift: Boolean(this.giftEdits?.length),
+      recipients, ...draftFields(draft),
       mahjongTableSeats: tableDraft(this.data.mahjongTableSeats, recipients),
       ...(this.data.isGeneral ? {
         editingBoard, boardRows: boardRows(this.data.participants, recipients, this.data.boardRows, editingBoard),
@@ -90,19 +79,6 @@ const giftMethods = {
       return;
     }
     this.updateGiftDraft(this.data.recipients.map(p => ({ ...p, pointsInput: values.get(p.id) || "" })), false);
-  },
-
-  undoGiftDraft() {
-    if (!canChange(this) || !this.giftEdits?.length) return;
-    this.stopQuickHold();
-    const edits = this.giftEdits.pop();
-    const values = new Map(edits.map(edit => [edit.id, edit.value]));
-    this.updateGiftDraft(this.data.recipients.map(person => values.has(person.id)
-      ? { ...person, pointsInput: values.get(person.id) } : person), false);
-    this.triggerGiftBump();
-    const target = this.data.recipients.find(p => p.id === edits[0].id);
-    this.showRoomToast(edits.length === 1 ? (target?.displayName || "该成员") + " 已退回 " + (edits[0].value || "0") + " 分" : "已恢复清空前的分数", "info");
-    haptics.tapLight();
   },
 
   handleGiftInput(event) {

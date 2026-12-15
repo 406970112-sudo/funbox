@@ -30,7 +30,7 @@ const { buildInviteContent } = require("./invite");
 const { formatCNY, formatScore, parseYuanToCents } = require("./score-format");
 const { connectScoreRealtime } = require("./score-realtime");
 const { drawScoreQRCode } = require("./score-qr");
-const { controls, readViewPreference, visibleHistory } = require("./score-controls");
+const { controls, readViewPreference, visibleHistory, MAHJONG_VIEW_STORAGE_KEY } = require("./score-controls");
 const { calculateDraft, draftFields, boardRows, readDraft, writeDraft } = require("./score-editor");
 const { giftHistory: deriveGiftHistory, canCancelRoom, settlementView, rematchRoute } = require("./score-ux");
 const { motionPage, motionData } = require("./mahjong-motion");
@@ -136,7 +136,7 @@ module.exports = {
     giftReceipt: null,
     giftPending: false,
     giftChecking: false,
-    canUndoGift: false,
+    canSettleNow: false,
     settleConfettiTrigger: 0,
     roomId: "",
     inviteToken: "",
@@ -184,7 +184,7 @@ module.exports = {
     settlementTransfers: [],
     hasSettlementTransfers: false,
     posterSheetOpen: false,
-    scoreViewMode: "table",
+    scoreViewMode: "list",
     panel: "", expandedId: "", giver: null, giverChoices: [], boardRows: [], compactBoard: false,
     managed: false, quickSteps:[1,2,5,10], giftCount:0, scoreKeyboard:0,
     windNames:["东","南","西","北"], restoreDraft:null, canEditGifts:false,
@@ -628,8 +628,12 @@ module.exports = {
       Number(room.version) === Number(previousRoom.version) + 1 && !this.motionResuming &&
       !this.realtimeMotionBaseline && !this.writesPaused();
     const settledNow = liveChange && room.status === "settled";
-    const leaderOvertaken = Boolean(
-      liveChange && room.gameType !== "zhajinhua" && room.status === "active" &&
+    const mahjongThroneSwapped = Boolean(
+      liveChange && room.gameType === "mahjong" && room.status === "active" &&
+      prevLeader && nextLeader && prevLeader.id !== nextLeader.id
+    );
+    const generalLeaderOvertaken = Boolean(
+      liveChange && room.gameType === "generic" && room.status === "active" &&
       !this.giftOperation && !this.data.giftReceipt && !this.data.busy &&
       prevLeader && nextLeader && prevLeader.id !== nextLeader.id &&
       nextLeader.pts >= 10
@@ -665,6 +669,7 @@ module.exports = {
       giftHistory,
       ...settlementView(room, self && self.id),
       canCancelRoom: !handover.handoverHistory?.length && canCancelRoom(room, isHost),
+      canSettleNow: Boolean(isHost && (giftHistory.length || handover.handoverHistory?.length)),
       settlementRows,
       settlementTransfers,
       hasSettlementTransfers: settlementTransfers.length > 0,
@@ -680,9 +685,12 @@ module.exports = {
     if (removed.length && room.status === "active" && canEditGifts) writeDraft(this,recipients);
     if (this.data.scoreKeyboard && (!recipients.length || (isGeneral && !expandedId))) this.resetKeyboard();
     if (this.data.giftReceipt?.batchId && !giftHistory.some(item => item.id === this.data.giftReceipt.batchId && !item.reversed)) this.clearGiftReceipt();
-    if (leaderOvertaken) {
-      if (shouldCelebrate()) this.showOvertakeBanner(nextLeader.name, nextLeader.pts);
-      else this.showRoomToast(nextLeader.name + " 当前领跑 +" + nextLeader.pts + " 分");
+    if (mahjongThroneSwapped) {
+      if (shouldCelebrate()) this.showOvertakeBanner(nextLeader.name, nextLeader.pts, "mahjong");
+      else this.showRoomToast(nextLeader.name + " 登顶雀神 +" + nextLeader.pts + " 分");
+    } else if (generalLeaderOvertaken) {
+      if (shouldCelebrate()) this.showOvertakeBanner(nextLeader.name, nextLeader.pts, "generic");
+      else this.showRoomToast(nextLeader.name + " 跃居榜首 +" + nextLeader.pts + " 分");
     }
     if (settledNow) {
       if (room.gameType !== "mahjong" && !this.data.reducedMotion) this.playSettlementMotion();
@@ -873,17 +881,18 @@ module.exports = {
     this.setData({ toastText: text, toastTone: tone, toastNonce: (this.data.toastNonce || 0) + 1 });
   },
 
-  showOvertakeBanner(name, pts) {
+  showOvertakeBanner(name, pts, gameType = "generic") {
     if (this._overtakeTimer) clearTimeout(this._overtakeTimer);
     if (haptics && haptics.notifySuccess) haptics.notifySuccess();
+    const isMahjong = gameType === "mahjong";
     this.setData({
-      overtakeBanner: { name, pts },
+      overtakeBanner: { name, pts, isMahjong },
       settleConfettiTrigger: Date.now(),
     });
     this._overtakeTimer = setTimeout(() => {
       this._overtakeTimer = null;
       if (this.pageActive !== false) this.setData({ overtakeBanner: null });
-    }, 2100);
+    }, isMahjong ? 2400 : 2100);
   },
 
   switchScoreViewMode(event) {
@@ -892,7 +901,7 @@ module.exports = {
     this.stopQuickHold();
     if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({ scoreViewMode: mode });
-    try { wx.setStorageSync("funboxMahjongViewV1",mode); } catch (_) {}
+    try { wx.setStorageSync(MAHJONG_VIEW_STORAGE_KEY, mode); } catch (_) {}
   },
 
   selectTableSeat(event) {
@@ -974,6 +983,16 @@ module.exports = {
       await this.applyRoom(await cancelScoreRoom(this.credential, room));
       this.setData({ feedback: "房间已取消。" });
     });
+  },
+
+  handleHeaderSettlementTap() {
+    if (this.data.busy || this.data.giftPending || !this.data.isHost || !this.data.room || this.data.room.status !== "active") return;
+    if (!this.data.canSettleNow) {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.showRoomToast("暂无记分记录，记分后即可结算", "info");
+      return;
+    }
+    this.openSettlement();
   },
 
   openSettlement() {

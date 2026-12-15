@@ -36,12 +36,12 @@
 <view class="room-page {{motionClass}} {{isGeneral ? 'general-room' : ''}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{settleConfettiTrigger}}" />
-  <view wx:if="{{overtakeBanner && !giftReceipt && !handoverReceipt}}" class="overtake-banner" role="status">
+  <view wx:if="{{overtakeBanner && !handoverReceipt && (overtakeBanner.isMahjong || !giftReceipt)}}" class="overtake-banner {{overtakeBanner.isMahjong ? 'overtake-banner-queshen' : ''}} {{overtakeBanner.isMahjong && giftReceipt ? 'overtake-below-receipt' : ''}}" role="status">
     <view class="overtake-copy">
-      <text class="overtake-title">{{overtakeBanner.name}} 领跑</text>
-      <text class="overtake-sub">当前积分 +{{overtakeBanner.pts}} 分</text>
+      <text class="overtake-title">{{overtakeBanner.isMahjong ? '新雀神登顶 · ' + overtakeBanner.name : overtakeBanner.name + ' 跃居榜首'}}</text>
+      <text class="overtake-sub">当前积分 +{{overtakeBanner.pts}} 分{{overtakeBanner.isMahjong ? ' · 接掌雀神宝座' : ''}}</text>
     </view>
-    <view class="overtake-badge">榜首</view>
+    <view class="overtake-badge">{{overtakeBanner.isMahjong ? '雀神' : '榜首'}}</view>
   </view>
   <view wx:if="{{loading}}" class="state-panel">
     <view class="loading-tile">±</view>
@@ -85,10 +85,18 @@
 
   <block wx:elif="{{room}}">
     <view wx:if="{{syncWarning}}" class="feedback-banner" role="status">{{syncWarning}}</view>
-    <view wx:if="{{room.status === 'active'}}" class="live-header" bindtap="openPanel" data-panel="manage" role="button" aria-label="房间管理">
-      <text class="live-title">{{room.name}}</text><text class="live-code" catchtap="copyRoomCode" aria-label="复制房间码">{{room.code}}</text>
-      <view class="live-state {{offline ? 'live-warning' : ''}}"><view class="realtime-dot {{realtimeStatus === 'online' && !offline && !networkSyncing ? 'fb-live-dot' : ''}}"></view>{{offline ? '离线' : networkSyncing ? '同步中' : activePlayers + '人'}}</view>
-      <view class="live-menu">管理  ···</view>
+    <view wx:if="{{room.status === 'active'}}" class="live-header">
+      <view class="live-meta-col">
+        <text class="live-title">{{room.name}}</text>
+        <view class="live-sub-row">
+          <text class="live-code-chip" catchtap="copyRoomCode" aria-label="复制房间码">{{room.code}}</text>
+          <view class="live-state {{offline ? 'live-warning' : ''}}"><view class="realtime-dot {{realtimeStatus === 'online' && !offline && !networkSyncing ? 'fb-live-dot' : ''}}"></view><text>{{offline ? '离线' : networkSyncing ? '同步中' : activePlayers + '人'}}</text></view>
+        </view>
+      </view>
+      <view class="live-actions">
+        <button wx:if="{{isHost}}" class="live-settle-btn {{canSettleNow ? '' : 'live-settle-btn-muted'}}" disabled="{{busy || giftPending}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" catchtap="handleHeaderSettlementTap" aria-label="{{isGeneral ? '结束并结算' : '散场结算'}}">结算</button>
+        <button class="live-manage-btn" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" bindtap="openPanel" data-panel="manage" aria-label="房间管理">{{isHost ? '管理' : '管理 ···'}}</button>
+      </view>
     </view>
     <view wx:else class="room-hero">
       <view class="room-top">
@@ -230,32 +238,34 @@
           <button wx:elif="{{isGeneral}}" class="text-action" bindtap="toggleCompact">{{compactBoard ? '标准列表' : '紧凑列表'}}</button>
         </view>
       </view>
-      <view wx:if="{{isGeneral}}" class="score-board">
+      <view wx:if="{{isGeneral}}" class="score-board general-score-board">
         <view class="general-score-motion-area">
           <view class="general-score-rows {{compactBoard ? 'board-compact' : ''}}">
             <view wx:for="{{boardRows}}" wx:key="id"
-              class="score-row general-score-row {{expandedId === item.id ? 'editing-row' : ''}} general-tug-row {{item.isSelf ? 'self-row' : ''}} {{item.isLeader ? 'leader-row-tint' : ''}} {{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? 'general-rank-moving' : ''}}"
+              class="score-row general-score-row {{expandedId === item.id ? 'editing-row' : ''}} {{item.podiumTier ? 'podium-row podium-tier-' + item.podiumTier : (item.isSelf ? 'self-row' : '')}} {{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? 'general-rank-moving' : ''}}"
               style="{{!editingBoard && generalScoreMotion && generalScoreMotion.rows[item.id].deltaText && generalScoreMotion.rows[item.id].shift ? '--rank-shift:' + generalScoreMotion.rows[item.id].shift + '%;' : ''}}">
+              <view wx:if="{{item.podiumTier === 1}}" class="podium-gold-sheen" aria-hidden="true"></view>
               <view class="board-touch" data-id="{{item.id}}" bindtap="toggleEditor" role="{{item.editable || (managed && canEditGifts && !giver) ? 'button' : 'text'}}" aria-expanded="{{expandedId === item.id}}">
-              <view class="general-row-main">
-                <text class="rank {{item.rankClass}}">{{item.rank}}</text>
-                <view class="score-seat">{{item.seatMark}}</view>
-                <view class="score-name-block">
-                  <view class="score-name-line">
-                    <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
-                    <view wx:if="{{item.isLeader}}" class="leader-mini-badge">领跑</view>
+                <view class="general-row-main">
+                  <view class="rank-medal {{item.podiumTier ? 'rank-medal-' + item.podiumTier : 'rank-medal-plain'}}">
+                    <view wx:if="{{item.podiumTier === 1}}" class="rank-crown-mark" aria-hidden="true"></view>
+                    <text class="rank-medal-num">{{item.rank}}</text>
                   </view>
+                  <view class="score-seat {{item.podiumTier ? 'score-seat-tier-' + item.podiumTier : ''}}">{{item.seatMark}}</view>
+                  <view class="score-name-block">
+                    <view class="score-name-line">
+                      <text class="score-name {{item.podiumTier === 1 ? 'score-name-top' : ''}}">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
+                      <view wx:if="{{item.podiumTier === 1}}" class="podium-badge podium-badge-1">榜首</view>
+                      <view wx:elif="{{item.podiumTier === 2}}" class="podium-badge podium-badge-2">亚军</view>
+                      <view wx:elif="{{item.podiumTier === 3}}" class="podium-badge podium-badge-3">季军</view>
+                    </view>
+                  </view>
+                  <text class="score-value {{item.podiumTier === 1 ? 'score-value-top' : ''}} {{item.totalPoints >= 0 ? 'positive' : 'negative'}}">{{item.scoreText}}</text>
+                  <text wx:if="{{item.pointsInput}}" class="pending-chip">{{item.pendingText}}</text>
+                  <text wx:if="{{managed && canEditGifts && !giver}}" class="giver-tag">选为给分人</text>
+                  <text wx:elif="{{giver && giver.id === item.id}}" class="giver-tag">给分人</text>
+                  <text wx:elif="{{item.editable}}" class="expand-mark">{{expandedId === item.id ? '−' : '＋'}}</text>
                 </view>
-                <text class="score-value {{item.totalPoints >= 0 ? 'positive' : 'negative'}}">{{item.scoreText}}</text>
-                <text wx:if="{{item.pointsInput}}" class="pending-chip">{{item.pendingText}}</text>
-                <text wx:if="{{managed && canEditGifts && !giver}}" class="giver-tag">选为给分人</text>
-                <text wx:elif="{{giver && giver.id === item.id}}" class="giver-tag">给分人</text>
-                <text wx:elif="{{item.editable}}" class="expand-mark">{{expandedId === item.id ? '−' : '＋'}}</text>
-              </view>
-              <view wx:if="{{!compactBoard}}" class="tug-track" aria-hidden="true">
-                <view class="tug-axis"></view>
-                <view class="tug-fill {{generalScoreMotion && generalScoreMotion.rows[item.id].deltaText ? 'tug-animate' : ''}} {{item.tugPositive ? 'tug-fill-pos' : 'tug-fill-neg'}}" style="left: {{item.tugLeftPct}}%; width: {{item.tugWidthPct}}%;"></view>
-              </view>
               </view>
               <block wx:if="{{expandedId === item.id && item.editable}}"><template is="score-input" data="{{person:item,idx:index,general:isGeneral,locked:busy || giftPending || restoreDraft,steps:quickSteps}}" /></block>
               <block wx:if="{{generalScoreMotion && generalScoreMotion.rows[item.id].deltaText}}">
@@ -289,7 +299,7 @@
           <view class="mj-radar-top">
             <view class="mj-radar-wind">{{item.seatMark}}</view>
             <text class="mj-radar-name">{{item.displayName}}</text>
-            <view wx:if="{{item.isLeader}}" class="mj-radar-crown">领跑</view>
+            <view wx:if="{{item.isLeader}}" class="mj-radar-crown">雀神</view>
           </view>
           <text class="mj-radar-score {{item.totalPoints >= 0 ? 'positive' : 'negative'}} {{motionSeatDeltas[item.id] ? 'mj-score-updated' : ''}}">{{item.scoreText}} 分</text>
           <text wx:if="{{item.pointsInput}}" class="mj-draft-tag">待给 +{{item.pointsInput}}</text>
@@ -297,21 +307,45 @@
         </view>
       </view>
       <view wx:else class="score-board motion-score-board" style="height: {{motionBoardHeight}}rpx;">
-        <view wx:for="{{motionScoreRows}}" wx:key="id" class="score-row motion-score-row {{item.isSelf ? 'self-row' : ''}} {{item.rank === 1 && item.totalPoints > 0 ? 'leader-row-tint' : ''}} {{handoverReceipt && handoverReceipt.toParticipantId === item.id ? 'handover-score-row' : ''}}" style="transform: translateY({{item.motionY}}rpx);">
-          <text class="rank {{item.rankClass}}">{{item.rank}}</text>
-          <view class="score-seat">{{item.seatMark}}</view>
-          <view class="score-name-block">
-            <view class="score-name-line">
-              <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
-              <view wx:if="{{item.rank === 1 && item.totalPoints > 0}}" class="leader-mini-badge">领跑</view>
+        <view wx:for="{{motionScoreRows}}" wx:key="id"
+          class="score-row motion-score-row {{item.isQueshen ? 'queshen-card' : (item.isSelf ? 'self-row' : '')}} {{motionQueshenSwap && motionQueshenSwap.toId === item.id ? 'queshen-coronation-new' : ''}} {{motionQueshenSwap && motionQueshenSwap.fromId === item.id ? 'queshen-coronation-old' : ''}} {{handoverReceipt && handoverReceipt.toParticipantId === item.id ? 'handover-score-row' : ''}}"
+          style="height: {{item.motionHeight}}rpx; transform: translateY({{item.motionY}}rpx);">
+          <block wx:if="{{item.isQueshen}}">
+            <view class="queshen-sheen" aria-hidden="true"></view>
+            <view class="queshen-watermark" aria-hidden="true">發</view>
+            <view wx:if="{{motionQueshenSwap && motionQueshenSwap.toId === item.id}}" class="queshen-burst-ring" aria-hidden="true"></view>
+            <view class="mj-tile-wind">
+              <text class="mj-tile-wind-char">{{item.seatMark}}</text>
+              <text class="mj-tile-crown-num">1</text>
             </view>
-          </view>
-          <text class="score-value {{item.totalPoints >= 0 ? 'positive' : 'negative'}}" aria-label="{{item.scoreText}} 分">{{item.displayScoreText}}</text>
+            <view class="score-name-block queshen-copy">
+              <view class="score-name-line">
+                <text class="score-name queshen-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag queshen-self-tag">我</text></text>
+                <view class="queshen-badge {{motionQueshenSwap && motionQueshenSwap.toId === item.id ? 'queshen-badge-pop' : ''}}">雀神</view>
+              </view>
+              <text class="queshen-sub">{{item.seatMark}}位领衔 · 手气正旺</text>
+            </view>
+            <view class="queshen-score-col">
+              <text class="score-value queshen-score" aria-label="{{item.scoreText}} 分">{{item.displayScoreText}}</text>
+              <text class="queshen-score-label">当前积分</text>
+            </view>
+          </block>
+          <block wx:else>
+            <text class="rank {{item.rankClass}}">{{item.rank}}</text>
+            <view class="score-seat">{{item.seatMark}}</view>
+            <view class="score-name-block">
+              <view class="score-name-line">
+                <text class="score-name">{{item.displayName}}<text wx:if="{{item.isSelf && item.displayName !== '我'}}" class="self-tag">我</text></text>
+              </view>
+            </view>
+            <text class="score-value {{item.totalPoints >= 0 ? 'positive' : 'negative'}}" aria-label="{{item.scoreText}} 分">{{item.displayScoreText}}</text>
+          </block>
           <block wx:for="{{[item]}}" wx:for-item="effect" wx:key="effectKey">
             <view wx:if="{{effect.deltaText}}" class="score-row-flash flash-{{effect.deltaClass}}" aria-hidden="true"></view>
-            <text wx:if="{{effect.deltaText}}" class="score-delta delta-{{effect.deltaClass}}" aria-hidden="true">{{effect.deltaText}}<text wx:if="{{effect.deltaClass === 'gain'}}" class="delta-spark">✧</text></text>
+            <text wx:if="{{effect.deltaText}}" class="score-delta {{item.isQueshen ? 'queshen-delta' : ''}} delta-{{effect.deltaClass}}" aria-hidden="true">{{effect.deltaText}}<text wx:if="{{effect.deltaClass === 'gain'}}" class="delta-spark">✧</text></text>
           </block>
         </view>
+        <view wx:if="{{motionQueshenSwap && motionQueshenSwap.kind === 'swap'}}" wx:for="{{[motionQueshenSwap]}}" wx:key="key" class="queshen-flying-seal" style="--seal-from-y: {{item.fromY}}rpx;" aria-hidden="true">雀</view>
         <view wx:for="{{motionTransfers}}" wx:key="key" class="score-travel" style="top: {{item.fromY}}rpx; --travel-y: {{item.travelY}}rpx;" aria-hidden="true"><view class="score-bead"></view></view>
       </view>
 
@@ -339,7 +373,6 @@
               <button class="dock-submit" disabled="{{offline || networkSyncing || busy || giftChecking || !canEditGifts}}" loading="{{busy}}" bindtap="retryPendingGift">重试原操作</button>
             </block>
             <block wx:else>
-              <button class="text-action undo-global" disabled="{{busy || !canUndoGift}}" bindtap="undoGiftDraft">↶ 退一步</button>
               <button wx:if="{{giftCount}}" class="text-action clear-global" disabled="{{busy}}" bindtap="clearAllGifts">清空</button>
               <button class="dock-submit" hover-class="fb-tap-btn" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canSubmitGifts}}" bindtap="submitGifts">确认给分{{giftCount > 1 ? ' · ' + giftCount + '人' : ''}}</button>
             </block>
@@ -388,7 +421,7 @@
           <view>
             <view class="result-name-row">
               <text class="result-name">{{item.name}}</text>
-              <view wx:if="{{index === 0 && item.amountCents > 0}}" class="winner-badge">本场榜首</view>
+              <view wx:if="{{index === 0 && item.amountCents > 0}}" class="winner-badge {{!isGeneral ? 'winner-badge-queshen' : ''}}">{{isGeneral ? '本场榜首' : '本场雀神'}}</view>
             </view>
             <text class="result-score">{{item.scoreText}} 分</text>
           </view>

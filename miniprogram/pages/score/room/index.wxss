@@ -1083,6 +1083,12 @@
   box-shadow: 0 4rpx 10rpx rgba(234, 88, 12, 0.24);
 }
 
+.winner-badge-queshen {
+  background: linear-gradient(135deg, #0d583d, #093b29);
+  color: #fde68a;
+  box-shadow: 0 4rpx 12rpx rgba(9, 59, 41, 0.28);
+}
+
 .result-score {
   margin-top: 5rpx;
   color: #8490a4;
@@ -1613,6 +1619,16 @@
   animation: overtake-slide 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+.overtake-banner-queshen {
+  border-color: rgba(253, 224, 71, 0.78);
+  background: linear-gradient(135deg, #093b29, #105e42 54%, #157350);
+  box-shadow: 0 18rpx 38rpx rgba(9, 59, 41, 0.36);
+}
+
+.overtake-below-receipt {
+  top: 132rpx;
+}
+
 @keyframes overtake-slide {
   from { opacity: 0; transform: translateY(-28rpx) scale(0.94); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1803,7 +1819,8 @@
 }
 
 .mj-seat-leader {
-  background: #fff;
+  background: linear-gradient(145deg, #fffdf4, #fef3c7);
+  border-color: #f59e0b;
 }
 
 .mj-radar-top {
@@ -1860,53 +1877,197 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* General Bidirectional Tug-of-War Bar */
-.general-tug-row {
+.general-score-board {
+  padding: 16rpx;
+}
+
+.general-score-row {
   flex-direction: column;
   align-items: stretch;
-  gap: 10rpx;
+  gap: 0;
 }
 
 .general-row-main {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 14rpx;
   width: 100%;
 }
 
-.tug-track {
+/* General Scoring Top 3 Podium Cards (Gold / Silver / Bronze) */
+.podium-row {
   position: relative;
-  width: 100%;
-  height: 12rpx;
-  border-radius: 999rpx;
-  background: #edf2f9;
-  overflow: hidden;
 }
 
-.tug-axis {
+.podium-row::before {
+  content: "";
   position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8rpx;
+  z-index: 1;
+}
+
+.general-score-rows .general-score-row.podium-tier-1 {
+  padding-top: 26rpx;
+  padding-bottom: 26rpx;
+  border-color: rgba(245, 158, 11, 0.48);
+  background: linear-gradient(105deg, #fffbeb 0%, #fef3c7 44%, #fffef8 100%);
+  box-shadow: 0 10rpx 26rpx rgba(245, 158, 11, 0.14);
+}
+
+.podium-tier-1::before {
+  width: 9rpx;
+  background: linear-gradient(180deg, #fde047, #f59e0b, #d97706);
+}
+
+.podium-gold-sheen {
+  position: absolute;
+  top: -40%;
+  left: -65%;
+  width: 38%;
+  height: 180%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.68) 50%, transparent 80%);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  z-index: 1;
+  animation: queshen-sweep 5.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.general-score-rows .general-score-row.podium-tier-2 {
+  border-color: rgba(148, 163, 184, 0.48);
+  background: linear-gradient(105deg, #f8fafc 0%, #edf2f8 46%, #ffffff 100%);
+  box-shadow: 0 6rpx 18rpx rgba(71, 85, 105, 0.08);
+}
+
+.podium-tier-2::before {
+  background: linear-gradient(180deg, #e2e8f0, #94a3b8, #64748b);
+}
+
+.general-score-rows .general-score-row.podium-tier-3 {
+  border-color: rgba(217, 137, 82, 0.4);
+  background: linear-gradient(105deg, #fff8f2 0%, #ffede0 44%, #ffffff 100%);
+  box-shadow: 0 6rpx 16rpx rgba(180, 96, 46, 0.075);
+}
+
+.podium-tier-3::before {
+  width: 7rpx;
+  background: linear-gradient(180deg, #fdba74, #d97c43, #b45a28);
+}
+
+.rank-medal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 16rpx;
+  font-size: 24rpx;
+  font-weight: 900;
+}
+
+.rank-medal-1 {
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+  color: #5c2d06;
+  box-shadow: 0 5rpx 14rpx rgba(245, 158, 11, 0.36), inset 0 2rpx 0 rgba(255, 255, 255, 0.75);
+}
+
+.rank-crown-mark {
+  position: absolute;
+  top: -7rpx;
   left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 2rpx;
-  background: #94a3b8;
-  z-index: 2;
+  transform: translateX(-50%);
+  width: 20rpx;
+  height: 8rpx;
+  border-radius: 4rpx 4rpx 2rpx 2rpx;
+  background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+  box-shadow: 0 2rpx 4rpx rgba(180, 83, 9, 0.25);
 }
 
-.tug-fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+.rank-medal-2 {
+  background: linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 60%, #94a3b8 100%);
+  color: #1e293b;
+  box-shadow: 0 4rpx 10rpx rgba(100, 116, 139, 0.26), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
+}
+
+.rank-medal-3 {
+  background: linear-gradient(135deg, #fed7aa 0%, #e08d53 60%, #b85e2a 100%);
+  color: #4a1f06;
+  box-shadow: 0 4rpx 10rpx rgba(184, 94, 42, 0.26), inset 0 2rpx 0 rgba(255, 255, 255, 0.65);
+}
+
+.rank-medal-plain {
+  width: 38rpx;
+  background: transparent;
+  color: #8490a4;
+  font-weight: 800;
+}
+
+.score-seat-tier-1 {
+  background: #fef3c7;
+  color: #b45309;
+  border: 2rpx solid #f59e0b;
+  box-sizing: border-box;
+}
+
+.score-seat-tier-2 {
+  background: #f1f5f9;
+  color: #475569;
+  border: 2rpx solid #94a3b8;
+  box-sizing: border-box;
+}
+
+.score-seat-tier-3 {
+  background: #ffedd5;
+  color: #9a4a1c;
+  border: 2rpx solid #d98952;
+  box-sizing: border-box;
+}
+
+.podium-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 34rpx;
+  padding: 0 12rpx;
   border-radius: 999rpx;
-  transition: width 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), left 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  font-size: 20rpx;
+  font-weight: 800;
+  line-height: 1;
 }
 
-.tug-fill-pos {
-  background: linear-gradient(90deg, #fb923c, #ef4444);
+.podium-badge-1 {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #ffffff;
+  box-shadow: 0 3rpx 10rpx rgba(234, 88, 12, 0.22);
 }
 
-.tug-fill-neg {
-  background: linear-gradient(270deg, #34d399, #059669);
+.podium-badge-2 {
+  background: #e2e8f0;
+  color: #334155;
+  border: 1rpx solid #cbd5e1;
+}
+
+.podium-badge-3 {
+  background: #ffedd5;
+  color: #9a4a1c;
+  border: 1rpx solid #fdba74;
+}
+
+.score-name-top {
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.score-value-top {
+  font-size: 38rpx;
+  font-weight: 900;
 }
 
 .mj-seat-selected.mj-pos-top { transform: translateX(-50%) scale(1.035); }
@@ -1991,12 +2152,13 @@
 .motion-reduced .overtake-banner,
 .motion-reduced .loading-tile,
 .motion-reduced .vacant-seat,
-.motion-reduced .give-total-bump {
+.motion-reduced .give-total-bump,
+.motion-reduced .podium-gold-sheen {
   animation: none;
 }
 
-.motion-reduced .tug-fill {
-  transition: none;
+.motion-reduced .podium-gold-sheen {
+  display: none;
 }
 
 @import "./controls.wxss";

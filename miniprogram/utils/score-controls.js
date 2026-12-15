@@ -3,9 +3,11 @@ const { boardRows } = require("./score-editor");
 const { dismissSheet } = require("./sheet-motion");
 const haptics = require("./haptics");
 
+const MAHJONG_VIEW_STORAGE_KEY = "funboxMahjongViewV2";
+
 function readViewPreference() {
-  try { return wx.getStorageSync("funboxMahjongViewV1") === "list" ? "list" : "table"; }
-  catch (_) { return "table"; }
+  try { return wx.getStorageSync(MAHJONG_VIEW_STORAGE_KEY) === "table" ? "table" : "list"; }
+  catch (_) { return "list"; }
 }
 
 function visibleHistory(history, id) {
@@ -163,4 +165,4 @@ const controls = {
     } finally { this.setData({busy:false}); }
   },
 };
-module.exports = { controls, visibleHistory, readViewPreference };
+module.exports = { controls, visibleHistory, readViewPreference, MAHJONG_VIEW_STORAGE_KEY };

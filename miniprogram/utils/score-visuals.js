@@ -40,14 +40,22 @@ function buildMahjongTableSeats(participants, selfId) {
 function attachTugBars(participants) {
   const list = Array.isArray(participants) ? participants : [];
   const maxAbs = Math.max(1, ...list.map((p) => Math.abs(Number(p && p.totalPoints) || 0)));
+  const hasAnyScore = list.some((p) => (Number(p && p.totalPoints) || 0) !== 0);
   const leader = computeLeaderId(list);
-  return list.map((p) => {
+  return list.map((p, idx) => {
     const pts = Number(p && p.totalPoints) || 0;
+    const rank = Number(p && p.rank) || idx + 1;
     const widthPct = pts === 0 ? 0 : Math.max(1, Math.round((Math.abs(pts) / maxAbs) * 50));
     const isPos = pts >= 0;
+    const podiumTier = !hasAnyScore ? 0
+      : rank === 1 && pts > 0 ? 1
+      : rank === 2 ? 2
+      : rank === 3 ? 3
+      : 0;
     return {
       ...p,
       isLeader: Boolean(leader && leader.id === p.id),
+      podiumTier,
       tugWidthPct: widthPct,
       tugLeftPct: isPos ? 50 : 50 - widthPct,
       tugPositive: isPos,
