@@ -22,6 +22,8 @@ git config core.autocrlf false
 
 for path in package.json package-lock.json .gitattributes \
   frontend/app/index.tsx frontend/assets/icon.png \
+  miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
+  miniprogram/utils/theme.js miniprogram/assets/icons/logo.png \
   backend/cmd/api/main.go backend/go.mod \
   email-agent/backend/src/index.ts email-agent/frontend/src/main.tsx \
   deploy/alicloud/ubuntu-22.04/update-server.sh docs/design.png \
@@ -43,13 +45,15 @@ tar -xzf "$workspace/source.tar.gz" -C "$workspace/extracted"
 
 for path in package.json package-lock.json .gitattributes \
   frontend/app/index.tsx frontend/assets/icon.png \
+  miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
   backend/cmd/api/main.go backend/go.mod \
   email-agent/backend/src/index.ts email-agent/frontend/src/main.tsx \
   deploy/alicloud/ubuntu-22.04/update-server.sh; do
   cmp "$source_root/$path" "$workspace/extracted/$path" || fail "required source missing or changed: $path"
 done
 
-for path in docs scripts miniprogram email-agent-backend \
+for path in docs scripts email-agent-backend \
+  miniprogram/app.js miniprogram/utils/theme.js miniprogram/assets/icons \
   frontend/.env frontend/node_modules backend/data .git; do
   [[ ! -e "$workspace/extracted/$path" ]] || fail "non-deployment content included: $path"
 done
