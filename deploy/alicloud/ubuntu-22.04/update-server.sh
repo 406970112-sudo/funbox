@@ -971,7 +971,8 @@ mkdir -p "$WEB_ROOT"
 # Keep previous bundle URLs available for clients that still hold an older index.html.
 # Publish all assets first, then atomically replace HTML, and publish the version
 # marker last. This prevents an entry document from pointing at unavailable chunks.
-rsync -a --exclude='/index.html' --exclude='/version.json' "$FRONTEND_ROOT/dist/" "$WEB_ROOT/"
+rsync -a --exclude='/index.html' --exclude='/version.json' --exclude='/miniprogram/manifest.json' "$FRONTEND_ROOT/dist/" "$WEB_ROOT/"
+publish_file_atomically "$FRONTEND_ROOT/dist/miniprogram/manifest.json" "$WEB_ROOT/miniprogram/manifest.json"
 publish_file_atomically "$FRONTEND_ROOT/dist/index.html" "$WEB_ROOT/index.html"
 publish_file_atomically "$FRONTEND_ROOT/dist/version.json" "$WEB_ROOT/version.json"
 find "$WEB_ROOT/_expo/static" "$WEB_ROOT/assets" -type f -mtime +30 -delete 2>/dev/null || true

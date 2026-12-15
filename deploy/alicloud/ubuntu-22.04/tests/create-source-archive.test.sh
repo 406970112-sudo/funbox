@@ -23,6 +23,7 @@ git config core.autocrlf false
 for path in package.json package-lock.json .gitattributes \
   frontend/app/index.tsx frontend/assets/icon.png \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
+  miniprogram/assets/illustrations/meetup-entry.png miniprogram/assets/share/share-home.jpg \
   miniprogram/utils/theme.js miniprogram/assets/icons/logo.png \
   backend/cmd/api/main.go backend/go.mod \
   email-agent/backend/src/index.ts email-agent/frontend/src/main.tsx \
@@ -46,6 +47,7 @@ tar -xzf "$workspace/source.tar.gz" -C "$workspace/extracted"
 for path in package.json package-lock.json .gitattributes \
   frontend/app/index.tsx frontend/assets/icon.png \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
+  miniprogram/assets/illustrations/meetup-entry.png miniprogram/assets/share/share-home.jpg \
   backend/cmd/api/main.go backend/go.mod \
   email-agent/backend/src/index.ts email-agent/frontend/src/main.tsx \
   deploy/alicloud/ubuntu-22.04/update-server.sh; do
