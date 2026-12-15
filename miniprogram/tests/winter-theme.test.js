@@ -249,14 +249,17 @@ test("home and discover stay clean without quick theme buttons while custom tabB
   const adminPkg = appJson.subPackages.find(p => p.root === "packages/admin");
   assert.ok(adminPkg.pages.includes("theme/index"));
 
-  const homeWxml = fs.readFileSync(path.resolve(__dirname, "../pages/index/index.wxml"), "utf8");
-  const discoverWxml = fs.readFileSync(path.resolve(__dirname, "../pages/discover/index.wxml"), "utf8");
-  const profileWxml = fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.wxml"), "utf8");
+  const homeWxml = fs.readFileSync(path.resolve(__dirname, "../pages/index/panel.wxml"), "utf8");
+  const discoverWxml = fs.readFileSync(path.resolve(__dirname, "../pages/discover/panel.wxml"), "utf8");
+  const profileWxml = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   const tabbarWxml = fs.readFileSync(path.resolve(__dirname, "../custom-tab-bar/index.wxml"), "utf8");
 
-  assert.match(homeWxml, /<fb-snow /);
-  assert.match(discoverWxml, /<fb-snow /);
-  assert.match(profileWxml, /<fb-snow /);
+  const tabs = fs.readFileSync(path.resolve(__dirname, "../templates/tab-page.wxml"), "utf8");
+  assert.equal((tabs.match(/<fb-snow /g) || []).length, 1);
+  for (const panel of [homeWxml, discoverWxml, profileWxml]) {
+    assert.doesNotMatch(panel, /<fb-snow /);
+    assert.match(panel, /themeClass/);
+  }
   assert.match(tabbarWxml, /tabbar-snow-ledge/);
   // Home & discover should not have inline theme toggle buttons.
   assert.doesNotMatch(homeWxml, /selectTheme|toggleTheme|cycleTheme/);
@@ -340,9 +343,10 @@ test("tab switch anti-flicker: tab pages avoid blur/opacity-0 flashes, pre-hydra
   for (const rel of [
     "app.wxss",
     "custom-tab-bar/index.wxss",
-    "pages/index/index.wxss",
-    "pages/discover/index.wxss",
-    "pages/profile/index.wxss",
+    "templates/tab-page.wxss",
+    "pages/index/panel.wxss",
+    "pages/discover/panel.wxss",
+    "pages/profile/panel.wxss",
   ]) {
     const css = fs.readFileSync(path.join(root, rel), "utf8");
     assert.doesNotMatch(css, /backdrop-filter\s*:/, `${rel} should not use backdrop-filter`);
@@ -354,7 +358,7 @@ test("tab switch anti-flicker: tab pages avoid blur/opacity-0 flashes, pre-hydra
   assert.match(snowCss, /fb-snow-layer--paused/);
 
   // Tab page heroes and top-level sections do not fade in from opacity: 0 via fb-reveal.
-  for (const rel of ["pages/index/index.wxss", "pages/discover/index.wxss", "pages/profile/index.wxss"]) {
+  for (const rel of ["pages/index/panel.wxss", "pages/discover/panel.wxss", "pages/profile/panel.wxss"]) {
     const css = fs.readFileSync(path.join(root, rel), "utf8");
     assert.doesNotMatch(css, /animation:\s*fb-reveal\b/, `${rel} should not hide sections behind fb-reveal`);
   }

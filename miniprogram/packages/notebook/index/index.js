@@ -1,3 +1,4 @@
+const { returnToTab } = require("../../../utils/tab-navigation");
 const { shareCover } = require("../../../utils/online-assets");
 const {
   listNotebookBooks,
@@ -381,7 +382,7 @@ Page({
   },
 
   openProfile() {
-    wx.switchTab({ url: "/pages/profile/index" });
+    returnToTab("/pages/profile/index");
   },
 
   retry() {

@@ -1,5 +1,9 @@
 {
   "navigationBarTitleText": "你的功能盒",
-  "navigationBarBackgroundColor": "#f5f7fa",
-  "enablePullDownRefresh": false
+  "disableScroll": true,
+  "usingComponents": {
+    "home-panel": "/pages/index/panel",
+    "discover-panel": "/pages/discover/panel",
+    "profile-panel": "/pages/profile/panel"
+  }
 }

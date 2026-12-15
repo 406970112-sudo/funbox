@@ -1,31 +1,16 @@
 const { getThemeState, watchTheme } = require("../utils/theme");
 const haptics = require("../utils/haptics");
+const { TAB_LIST } = require("../utils/tab-navigation");
 
-const TAB_LIST = [
-  {
-    pagePath: "/pages/index/index",
-    text: "首页",
-    iconPath: "/assets/icons/tab-home.png",
-    selectedIconPath: "/assets/icons/tab-home-active.png",
-  },
-  {
-    pagePath: "/pages/discover/index",
-    text: "发现",
-    iconPath: "/assets/icons/tab-discover.png",
-    selectedIconPath: "/assets/icons/tab-discover-active.png",
-  },
-  {
-    pagePath: "/pages/profile/index",
-    text: "我的",
-    iconPath: "/assets/icons/tab-profile.png",
-    selectedIconPath: "/assets/icons/tab-profile-active.png",
-  },
-];
+function currentPage() {
+  if (typeof getCurrentPages !== "function") return null;
+  const pages = getCurrentPages();
+  return pages && pages.length ? pages[pages.length - 1] : null;
+}
 
 function resolveCurrentTabIndex() {
-  if (typeof getCurrentPages !== "function") return -1;
-  const pages = getCurrentPages();
-  const current = pages && pages.length ? pages[pages.length - 1] : null;
+  const current = currentPage();
+  if (current && typeof current.selectTab === "function") return current.data.activeTab;
   const route = current && current.route ? `/${String(current.route).replace(/^\//, "")}` : "";
   if (!route) return -1;
   return TAB_LIST.findIndex((item) => item.pagePath === route);
@@ -116,7 +101,9 @@ Component({
       const targetIndex = typeof index === "number" ? index : Number(index);
       if (Number.isInteger(targetIndex) && targetIndex === this.data.selected) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
-      wx.switchTab({ url: path });
+      const page = currentPage();
+      if (page && typeof page.selectTab === "function") page.selectTab(targetIndex);
+      else wx.switchTab({ url: path });
     },
   },
 });

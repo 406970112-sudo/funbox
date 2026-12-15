@@ -1,3 +1,4 @@
+const { returnToTab } = require("../../utils/tab-navigation");
 const { getAuthErrorMessage, login, register, loginWithWeChat } = require("../../utils/auth");
 const { motionClass } = require("../../utils/ui-motion");
 
@@ -92,7 +93,7 @@ Page({
     const pages = getCurrentPages();
     const previous = pages[pages.length - 2];
     if (previous && /^pages\/score\//.test(previous.route || "")) wx.navigateBack();
-    else wx.switchTab({ url: "/pages/index/index" });
+    else returnToTab("/pages/index/index");
   },
 
   switchMode(event) {
@@ -161,7 +162,7 @@ Page({
   finishAuth() {
     if (this.data.returnTo) {
       const path = this.data.returnTo.split("?")[0];
-      if (["/pages/index/index", "/pages/profile/index"].includes(path)) wx.switchTab({ url: path });
+      if (["/pages/index/index", "/pages/profile/index"].includes(path)) returnToTab(path);
       else wx.redirectTo({ url: this.data.returnTo });
       return;
     }
@@ -169,6 +170,6 @@ Page({
       wx.navigateBack();
       return;
     }
-    wx.switchTab({ url: "/pages/index/index" });
+    returnToTab("/pages/index/index");
   },
 });

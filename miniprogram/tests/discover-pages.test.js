@@ -13,6 +13,7 @@ function mount(relativePath, platform, stubs = {}, now = Date.now()) {
     require(name) {
       return Object.hasOwn(stubs, name) ? stubs[name] : require(path.resolve(path.dirname(filename), name));
     },
+    Component: ({ data, methods }) => { definition = { data, ...methods }; },
     Page: value => { definition = value; },
     wx: platform,
     Date: class extends Date { static now() { return now; } },
@@ -23,25 +24,24 @@ function mount(relativePath, platform, stubs = {}, now = Date.now()) {
 test("home switches to the discover tab and opens guest utilities directly", () => {
   const routes = [];
   const tabs = [];
-  const page = mount("pages/index/index", {
+  const page = mount("pages/index/panel", {
     navigateTo: ({ url }) => routes.push(url),
-    switchTab: ({ url }) => tabs.push(url),
   });
+  page.triggerEvent = (name, detail) => tabs.push([name, detail.index]);
   page.openDiscover();
+  page.openProfile();
   page.openHolidays();
-  assert.deepEqual(tabs, ["/pages/discover/index"]);
+  assert.deepEqual(tabs, [["selecttab", 1], ["selecttab", 2]]);
   assert.deepEqual(routes, ["/packages/discover/holidays/index"]);
   const app = require("../app.json");
-  const registeredPages = app.pages.map(pagePath => `/${pagePath}`);
   const registeredSubs = app.subPackages.flatMap(({ root, pages }) => pages.map(pagePath => `/${root}/${pagePath}`));
-  assert.ok(tabs.every(route => registeredPages.includes(route)));
   assert.ok(routes.every(route => registeredSubs.includes(route)));
 });
 
 test("discover tab filters categories and routes to the remaining tools", () => {
   let token = "";
   const routes = [];
-  const page = mount("pages/discover/index", { navigateTo: ({ url }) => routes.push(url) }, {
+  const page = mount("pages/discover/panel", { navigateTo: ({ url }) => routes.push(url) }, {
     "../../utils/auth": { getAccessToken: () => token },
   });
   page.selectCategory({ currentTarget: { dataset: { category: "life" } } });
@@ -65,7 +65,7 @@ test("discover ignores a retired lottery shortcut saved by an older version", t 
   global.wx = { getStorageSync: () => ["lottery", "holidays"] };
   t.after(() => { delete global.wx; });
   const routes = [];
-  const page = mount("pages/discover/index", { navigateTo: ({ url }) => routes.push(url) }, {
+  const page = mount("pages/discover/panel", { navigateTo: ({ url }) => routes.push(url) }, {
     "../../utils/discover-entries": { ...require("../utils/discover-entries"), watchHolidayCard: () => () => {} },
     "../../utils/feature-entries": {
       ...require("../utils/feature-entries"),
@@ -83,7 +83,7 @@ test("discover ignores a retired lottery shortcut saved by an older version", t 
 });
 
 test("home pagination stays on the two visible carousel positions", () => {
-  const page = mount("pages/index/index", {});
+  const page = mount("pages/index/panel", {});
   assert.equal(page.data.discoverSlide, 0);
   page.selectDiscoverSlide({ currentTarget: { dataset: { index: "1" } } });
   assert.equal(page.data.discoverSlide, 1);

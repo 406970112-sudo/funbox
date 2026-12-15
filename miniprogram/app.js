@@ -1,3 +1,4 @@
+const { returnToTab } = require("./utils/tab-navigation");
 const { refreshAssets } = require("./utils/online-assets");
 const { getAccessToken, getStoredUser } = require("./utils/auth");
 const { watchFeatureAccess } = require("./utils/feature-entries");
@@ -44,13 +45,10 @@ App({
       if (access === "available" || (source !== "live" && source !== "failed")) return;
       const shown = currentRoute();
       if (shown && shown !== path) return;
-      wx.switchTab({
-        url: "/pages/index/index",
-        success: () => wx.showToast({
-          title: access === "maintenance" ? "该功能维护中" : "当前账号暂未开放此功能",
-          icon: "none",
-        }),
-      });
+      returnToTab("/pages/index/index", () => wx.showToast({
+        title: access === "maintenance" ? "该功能维护中" : "当前账号暂未开放此功能",
+        icon: "none",
+      }));
     });
   },
 

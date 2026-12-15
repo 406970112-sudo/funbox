@@ -33,7 +33,8 @@ const joined = { room, guestToken: "private-token", actor: { participantId: "gue
 const pages = ["index", "score/mahjong", "score/general", "score/poker"].map(path => {
   let definition;
   global.Page = page => { definition = page; };
-  require("../pages/" + path + "/index");
+  global.Component = ({ data, methods }) => { definition = { data, ...methods }; };
+  require("../pages/" + path + (path === "index" ? "/panel" : "/index"));
   return definition;
 });
 

@@ -11,6 +11,7 @@ function loadPage(relativePath, stubs = {}, wx = {}) {
   const source = fs.readFileSync(path.resolve(ROOT, relativePath), "utf8");
   vm.runInNewContext(source, {
     require: (request) => stubs[request] || (request.endsWith("/sheet-motion") ? require("../utils/sheet-motion") : {}),
+    Component: ({ data, methods }) => { definition = { data, ...methods }; },
     Page: (page) => { definition = page; },
     wx,
     console,
@@ -85,7 +86,7 @@ test("notebook API builds filter query and surfaces stable error copy", async ()
 test("home notebook entry gates guests and opens the notebook for signed-in users", () => {
   let token = "";
   const navigations = [];
-  const definition = loadPage("pages/index/index.js", {
+  const definition = loadPage("pages/index/panel.js", {
     "../../utils/request": { request: async () => ({}) },
     "../../utils/auth": { getAccessToken: () => token, getStoredUser: () => null },
     "../../utils/score-session": { getRecentScoreRoom: () => null, saveRecentScoreRoom() {}, clearRecentScoreRoom() {}, getScoreSession: () => null },
@@ -177,7 +178,7 @@ test("notebook route config and shared remove controls are present", () => {
   const notebook = app.subPackages.find(item => item.root === "packages/notebook");
   assert.ok(notebook);
   assert.deepEqual(notebook.pages, ["index/index", "editor/index", "detail/index", "search/index", "books/index"]);
-  const homeWxml = fs.readFileSync(path.resolve(ROOT, "pages/index/index.wxml"), "utf8");
+  const homeWxml = fs.readFileSync(path.resolve(ROOT, "pages/index/panel.wxml"), "utf8");
   const discoverWxml = fs.readFileSync(path.resolve(ROOT, "templates/discover-entry.wxml"), "utf8");
   const discoverWxss = fs.readFileSync(path.resolve(ROOT, "templates/discover-entry.wxss"), "utf8");
   assert.match(homeWxml, /template is="discover-notebook"/);

@@ -9,9 +9,9 @@ function loadHome() {
   let clipboard;
   const toasts = [];
   const tabs = [];
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../pages/index/index.js"), "utf8"), {
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../pages/index/panel.js"), "utf8"), {
     require: () => ({}),
-    Page: (page) => { definition = page; },
+    Component: ({ data, methods }) => { definition = { data, ...methods }; },
     wx: {
       setClipboardData: (options) => { clipboard = options; },
       hideToast: () => {},
@@ -61,8 +61,8 @@ test("failed website copy shows a retry message and can be retried", () => {
 });
 
 test("home keeps three score entries without availability pills or arrow decorations", () => {
-  const template = fs.readFileSync(path.resolve(__dirname, "../pages/index/index.wxml"), "utf8");
-  const styles = fs.readFileSync(path.resolve(__dirname, "../pages/index/index.wxss"), "utf8");
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/index/panel.wxml"), "utf8");
+  const styles = fs.readFileSync(path.resolve(__dirname, "../pages/index/panel.wxss"), "utf8");
 
   assert.equal((template.match(/class="scene-card /g) || []).length, 3);
   assert.match(template, /class="scene-card mahjong-card" bindtap="openMahjong"/);
@@ -76,9 +76,9 @@ test("home keeps three score entries without availability pills or arrow decorat
 test('resume validates the account room before navigating without joining', async () => {
   let definition, navigated = '', reads = 0;
   const recent = { roomId: 'r', credentialKind: 'account', userId: 'u', gameType: 'generic', status: 'active' };
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/index.js'), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
     require: (p) => p.includes('score-api') ? { getScoreRoom: async (credential) => { reads++; assert.equal(credential.kind, 'account'); return { id: 'r', status: 'active', gameType: 'generic' }; } } : p.includes('score-session') ? { getRecentScoreRoom: () => recent, saveRecentScoreRoom: () => {} } : p.includes('auth') ? { getAccessToken: () => 'account', getStoredUser: () => ({ id: 'u' }) } : {},
-    Page: p => { definition = p; }, wx: { navigateTo: o => { navigated = o.url; } },
+    Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx: { navigateTo: o => { navigated = o.url; } },
   });
   const page = { ...definition, data: { ...definition.data, recentRoom: recent }, setData(p) { Object.assign(this.data, p); } };
   await page.resumeRoom();
@@ -92,9 +92,9 @@ test('resume ignores stale token, guest replacement, and hidden page results', a
     let definition, resolveRead, navigated = false, token = 't';
     let recent = {roomId:'r', credentialKind: change === 'guest' ? 'guest' : 'account', userId:'u', guestSessionId:'s', status:'active'};
     let session = {roomId:'r',guestToken:'g',sessionId:'s'};
-    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/index.js'), 'utf8'), {
+    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
       require: p => p.includes('score-api') ? {getScoreRoom: () => new Promise(r => {resolveRead=r;})} : p.includes('score-session') ? {getRecentScoreRoom:()=>recent,getScoreSession:()=>session,saveRecentScoreRoom:()=>{throw Error('stale save');}} : p.includes('auth') ? {getAccessToken:()=>token,getStoredUser:()=>({id:'u'})} : {},
-      Page:p=>{definition=p;}, wx:{navigateTo:()=>{navigated=true;}} });
+      Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx:{navigateTo:()=>{navigated=true;}} });
     const page={...definition,data:{...definition.data},setData(p){Object.assign(this.data,p);}};
     const pending=page.resumeRoom();
     if(change==='token') token='new';
@@ -109,9 +109,9 @@ test('resume ignores stale token, guest replacement, and hidden page results', a
 test('terminal and expired resume show feedback; transient failures preserve recent room', async () => {
   for(const scenario of ['terminal','expired','network']) {
     let definition, cleared=0; const recent={roomId:'r',credentialKind:'account',userId:'u',status:'active'};
-    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/index/index.js'),'utf8'),{
+    vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/index/panel.js'),'utf8'),{
       require:p=>p.includes('score-api')?{getScoreRoom:async()=>{if(scenario==='terminal')return {id:'r',status:'settled'}; throw Object.assign(new Error('failure'),{statusCode:scenario==='expired'?401:0,isNetworkError:scenario==='network'});},getScoreErrorMessage:()=> 'failure'}:p.includes('score-session')?{getRecentScoreRoom:()=>recent,saveRecentScoreRoom:()=>{},clearRecentScoreRoom:()=>{cleared++;}}:p.includes('auth')?{getAccessToken:()=> 't',getStoredUser:()=>({id:'u'})}:{},
-      Page:p=>{definition=p;},wx:{} });
+      Component: ({ data, methods }) => { definition = { data, ...methods }; },wx:{} });
     const page={...definition,data:{...definition.data,recentRoom:recent},setData(p){Object.assign(this.data,p);}};
     await page.resumeRoom();
     assert.ok(page.data.resumeError);
@@ -123,9 +123,9 @@ test('terminal and expired resume show feedback; transient failures preserve rec
 test('resume coalesces repeated taps and rejects a switched account', async () => {
   let definition, finish, reads=0, navigation=0, user={id:'u'};
   const recent={roomId:'r',credentialKind:'account',userId:'u',status:'active'};
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/index/index.js'),'utf8'),{
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/index/panel.js'),'utf8'),{
     require:p=>p.includes('score-api')?{getScoreRoom:()=>{reads++;return new Promise(r=>{finish=r;});}}:p.includes('score-session')?{getRecentScoreRoom:()=>recent,saveRecentScoreRoom:()=>{throw Error('stale save');}}:p.includes('auth')?{getAccessToken:()=> 'token',getStoredUser:()=>user}:{},
-    Page:p=>{definition=p;},wx:{navigateTo:()=>{navigation++;}} });
+    Component: ({ data, methods }) => { definition = { data, ...methods }; },wx:{navigateTo:()=>{navigation++;}} });
   const page={...definition,data:{...definition.data},setData(p){Object.assign(this.data,p);}};
   const pending=page.resumeRoom(); const repeated=page.resumeRoom(); assert.equal(reads,1);
   user={id:'other'}; finish({id:'r',status:'active'}); await Promise.all([pending, repeated]);
@@ -137,7 +137,7 @@ function freshHome(kind = 'account') {
   const state = {token: 'A', user: {id: 'u'}, reduceMotion: false, session: {roomId: 'r', sessionId: 's', guestToken: 'g'},
     recent: {roomId: 'r', name: 'old', status: 'active', credentialKind: kind, userId: 'u', guestSessionId: 's'}};
   const reads = [], routes = [];
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/index.js'), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
     require: p => p.includes('score-api') ? {
       getScoreRoom: () => new Promise((resolve, reject) => reads.push({resolve, reject})), getScoreErrorMessage: () => '连接失败，请重试'
     } : p.includes('score-session') ? {
@@ -151,7 +151,7 @@ function freshHome(kind = 'account') {
         watchFeatureEntries: (_placement, update) => { update({roomResume: 'visible'}); return () => {}; }
       }
       : p.includes('discover-entries') ? {watchHolidayCard: () => () => {}} : {},
-    Page: p => {definition = p;}, wx: {navigateTo: o => routes.push(o.url)}
+    Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx: {navigateTo: o => routes.push(o.url)}
   });
   const page = {...definition, data: {...definition.data}, setData(p) {Object.assign(this.data, p);}};
   return {state, reads, routes, page};

@@ -1,3 +1,4 @@
+const { returnToTab } = require("../../../utils/tab-navigation");
 const { API_BASE_URL } = require("../../../config/index");
 const { getAccessToken } = require("../../../utils/auth");
 const { request } = require("../../../utils/request");
@@ -301,7 +302,7 @@ function adminPage({ required, ownerOnly, load, data, rememberView, ...page }) {
       }
     },
     backToProfile() {
-      wx.switchTab({ url: "/pages/profile/index" });
+      returnToTab("/pages/profile/index");
     },
   });
 }

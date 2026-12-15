@@ -1,3 +1,4 @@
+const { returnToTab } = require("../../utils/tab-navigation");
 const { loadAsset } = require("../../utils/online-assets");
 const {
   bindWeChat,
@@ -255,7 +256,7 @@ Page({
         if (!result.confirm || !this.isCurrentSession(token)) return;
         clearSession();
         getApp().syncAuthState();
-        wx.switchTab({ url: "/pages/profile/index" });
+        returnToTab("/pages/profile/index");
       },
       complete: () => { this.confirmingLogout = false; },
     });

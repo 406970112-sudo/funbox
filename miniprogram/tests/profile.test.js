@@ -47,10 +47,10 @@ global.wx = {
 };
 
 let pageDefinition;
-global.Page = (definition) => {
-  pageDefinition = definition;
+global.Component = ({ data, methods }) => {
+  pageDefinition = { data, ...methods };
 };
-require("../pages/profile/index");
+require("../pages/profile/panel");
 
 function createPage() {
   return {
@@ -74,7 +74,7 @@ test("profile page shows one tappable auth entry for a guest", async () => {
   page.openAuth();
   assert.equal(navigations[0].url, "/pages/auth/index");
 
-  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.wxml"), "utf8");
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   assert.match(template, /class="profile-card guest-card fb-card" bindtap="openAuth"/);
   assert.doesNotMatch(template, /login-button|register-button|bindtap="openLogin"|bindtap="openRegister"/);
 });
@@ -86,7 +86,7 @@ test("profile respects the saved motion preference without showing a switch", (t
   const page = createPage();
   page.onShow();
   assert.equal(page.data.reduceMotion, true);
-  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.wxml"), "utf8");
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   assert.doesNotMatch(template, /减少动效/);
 });
 
@@ -132,10 +132,10 @@ test("WeChat users do not render a missing-phone placeholder", async () => {
   assert.equal(page.data.maskedUsername, "");
   assert.match(page.data.registeredAt, /2026 年 10 月加入/);
 
-  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.wxml"), "utf8");
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   assert.match(template, /wx:if="\{\{maskedUsername\}\}" class="identity-meta"/);
   assert.doesNotMatch(template, /未设置手机号/);
-  assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.js"), "utf8"), /未设置手机号/);
+  assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.js"), "utf8"), /未设置手机号/);
 });
 
 test("the workbench entrance follows mini-program grants rather than the web role", async () => {
@@ -244,8 +244,8 @@ test("identity card opens account settings only for signed-in users", () => {
 });
 
 test("profile entry cards are compact white surfaces below the identity card", () => {
-  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.wxml"), "utf8");
-  const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/index.wxss"), "utf8");
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
+  const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxss"), "utf8");
 
   assert.match(template, /wx:if="\{\{isLoggedIn\}\}" class="profile-card history-entry-card fb-card" bindtap="openHistory"/);
   assert.match(template, /class="profile-card feedback-card fb-card" bindtap="openFeedback"/);

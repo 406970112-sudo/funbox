@@ -256,10 +256,10 @@ test('save only records success, cancel sharing never emits send/save events, do
 test('home entry navigates to meme subpackage while score routes stay functional', () => {
   let definition;
   const routes = [];
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/index.js'), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
     require: name => name.endsWith('/discover-entries') ? require('../utils/discover-entries') : {},
-    Page: p => {
-      definition = p;
+    Component: ({ data, methods }) => {
+      definition = { data, ...methods };
     },
     wx: {
       navigateTo: o => routes.push(o.url)

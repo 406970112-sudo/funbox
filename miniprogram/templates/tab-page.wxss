@@ -1,0 +1,21 @@
+.tab-page {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--fb-canvas);
+}
+
+.tab-page-winter { background: #d7e7fb; }
+
+.tab-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tab-panel-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}

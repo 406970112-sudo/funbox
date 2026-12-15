@@ -74,6 +74,12 @@ http://127.0.0.1:3000/api/v1
 - `pages/`：小程序页面
 - `project.config.json`：微信开发者工具项目配置
 
+## 底部导航
+
+首页、发现和我的保留原来的三个入口地址，共用 `templates/tab-page.wxml` 和 `utils/tab-page.js`。点击底栏只更新当前页面的 `activeTab`。各目录的 `panel` 组件在首次访问时创建，切走后暂停订阅并保留滚动位置。当前路由只表示最初打开的入口，不能据此判断选中项。
+
+从子页原路返回用 `wx.navigateBack`。需要指定返回哪个 Tab 时，使用 `utils/tab-navigation.js` 中的 `returnToTab(url)`，例如退出登录后回到“我的”。
+
 ## 当前业务页面
 
 炸金花入口：`pages/score/poker/index`；房间页：`pages/score/poker-room/index`。旧的共享邀请路径会根据房间玩法自动进入对应页面。

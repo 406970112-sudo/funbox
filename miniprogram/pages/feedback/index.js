@@ -1,3 +1,4 @@
+const { returnToTab } = require("../../utils/tab-navigation");
 const { clearSession, getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getFeedbackErrorMessage, submitFeedback } = require("../../utils/feedback-api");
 const haptics = require("../../utils/haptics");
@@ -215,6 +216,6 @@ Page({
       wx.navigateBack();
       return;
     }
-    wx.switchTab({ url: "/pages/profile/index" });
+    returnToTab("/pages/profile/index");
   },
 });

@@ -1,3 +1,9 @@
 {
-  "navigationBarTitleText": "发现"
+  "navigationBarTitleText": "发现",
+  "disableScroll": true,
+  "usingComponents": {
+    "home-panel": "/pages/index/panel",
+    "discover-panel": "/pages/discover/panel",
+    "profile-panel": "/pages/profile/panel"
+  }
 }
