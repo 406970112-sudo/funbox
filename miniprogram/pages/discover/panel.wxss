@@ -51,12 +51,98 @@
   font-size: 23rpx;
 }
 
+/* Tool Search Bar */
+.discover-search {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 22rpx;
+  padding: 0 18rpx 0 24rpx;
+  height: 82rpx;
+  box-sizing: border-box;
+  border: 1rpx solid rgba(255, 255, 255, .95);
+  border-radius: 24rpx;
+  background: #fff;
+  box-shadow: 0 8rpx 22rpx rgba(38, 76, 133, .04);
+}
+
+.discover-search-icon {
+  flex-shrink: 0;
+  width: 34rpx;
+  height: 34rpx;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2375849e%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18%2010.5a7.5%207.5%200%201%201-15%200%207.5%207.5%200%200%201%2015%200M16%2016l5%205%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+}
+
+.discover-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  color: var(--fb-ink);
+  font-size: 26rpx;
+}
+
+.discover-search-clear {
+  flex-shrink: 0;
+  width: 48rpx;
+  height: 48rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #edf1f8;
+  color: var(--fb-muted);
+  font-size: 30rpx;
+  line-height: 48rpx;
+  text-align: center;
+}
+
+.search-empty-title {
+  display: block;
+  color: var(--fb-ink-secondary);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.search-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12rpx;
+  margin-top: 22rpx;
+}
+
+.search-hint-chip {
+  width: auto;
+  margin: 0;
+  padding: 0 22rpx;
+  height: 54rpx;
+  line-height: 54rpx;
+  border-radius: 99rpx;
+  background: var(--fb-primary-soft);
+  color: var(--fb-primary);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.search-empty-reset {
+  display: inline-block;
+  width: auto;
+  margin: 24rpx auto 0;
+  padding: 0 32rpx;
+  height: 68rpx;
+  line-height: 68rpx;
+  border-radius: 99rpx;
+  background: var(--fb-primary);
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
 /* Recently Used Strip */
 .recent-section {
   display: flex;
   align-items: center;
   gap: 14rpx;
-  margin-top: 22rpx;
+  margin-top: 16rpx;
   padding: 14rpx 18rpx;
   border: 1rpx solid rgba(255, 255, 255, .95);
   border-radius: 24rpx;
@@ -217,10 +303,15 @@
 
 /* Winter Theme overrides for Discover */
 .theme-winter .brand-tag,
+.theme-winter .discover-search,
 .theme-winter .recent-section {
   background: rgba(255, 255, 255, 0.88);
   border-color: rgba(255, 255, 255, 0.96);
   box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
+}
+
+.theme-new-year .discover-search {
+  border-color: #f5ddc5;
 }
 
 .theme-winter .recent-pill {

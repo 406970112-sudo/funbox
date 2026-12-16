@@ -5,6 +5,10 @@
     <view class="card profile">
       <view class="flex identity"><template is="name" data="{{c:contact}}"/><button class="link" bindtap="edit">编辑</button></view>
       <template is="totals" data="{{sum:totals,cover:false}}"/>
+      <view wx:if="{{balance && totals.count}}" class="balance-strip">
+        <text class="balance-strip-text">{{balance.detailText}}</text>
+        <button wx:if="{{balance.status==='owe'}}" class="return-gift-btn" data-direction="out" data-amount="{{balance.suggestedReturn}}" bindtap="create" hover-class="fb-tap-btn">记回礼</button>
+      </view>
     </view>
     <view wx:if="{{groups.length}}" class="card timeline">
       <block wx:for="{{groups}}" wx:key="year">

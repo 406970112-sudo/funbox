@@ -43,7 +43,7 @@ function networkError(error, fallback) {
   return blocked;
 }
 
-function request({ path, method = "GET", data, auth = false, bearerToken = "", header = {} }) {
+function request({ path, method = "GET", data, auth = false, bearerToken = "", header = {}, onTask }) {
   return new Promise((resolve, reject) => {
     const token = bearerToken || (auth ? wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) : "");
     const requestHeader = {
@@ -55,7 +55,7 @@ function request({ path, method = "GET", data, auth = false, bearerToken = "", h
       requestHeader.Authorization = `Bearer ${token}`;
     }
 
-    wx.request({
+    const task = wx.request({
       url: buildUrl(path),
       method,
       data,
@@ -76,6 +76,7 @@ function request({ path, method = "GET", data, auth = false, bearerToken = "", h
         reject(requestError);
       },
     });
+    if (onTask) onTask(task);
   });
 }
 

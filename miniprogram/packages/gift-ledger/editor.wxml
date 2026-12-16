@@ -7,6 +7,10 @@
       <button class="{{direction==='out'?'active':''}}" data-key="direction" data-value="out" bindtap="choose">送礼</button>
     </view>
     <view class="card money">
+      <view class="money-head">
+        <text class="money-label">礼金金额</text>
+        <button class="ref-trigger" bindtap="showReference" hover-class="fb-tap-btn">礼金参考</button>
+      </view>
       <label class="flex">¥<input class="grow {{amount.length>8?'small':''}}" type="digit" maxlength="10" placeholder="0" value="{{amount}}" bindinput="input" data-key="amount" aria-label="礼金，元"/></label>
       <view class="flex presets">
         <button wx:for="{{presets}}" wx:key="*this" class="{{amount==item?'active':''}}" data-key="amount" data-value="{{item}}" bindtap="choose">{{item}}</button>
@@ -36,8 +40,20 @@
   </block>
   <view wx:if="{{sheet}}" class="mask" bindtap="closeSheet">
     <view class="sheet" catchtap="noop">
-      <view class="flex between heading">{{sheet==='history' ? '往来记录' : '选择事由'}}<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
-      <block wx:if="{{sheet==='reasons'}}">
+      <view class="flex between heading">{{sheet==='history' ? '往来记录' : sheet==='reference' ? '常见礼金参考' : '选择事由'}}<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
+      <block wx:if="{{sheet==='reference'}}">
+        <scroll-view scroll-y class="ref-list">
+          <view wx:for="{{giftReferences}}" wx:key="group" class="ref-item">
+            <view class="ref-top">
+              <text class="ref-group">{{item.group}}</text>
+              <text class="ref-range">{{item.range}}</text>
+            </view>
+            <text class="ref-note">{{item.note}}</text>
+          </view>
+          <view class="ref-tip">小提示：喜事多以 200、500、600、800、1000 等吉祥或双数为主，通常避开 400；具体标准建议结合当地习惯及双方以往回礼往来。</view>
+        </scroll-view>
+      </block>
+      <block wx:elif="{{sheet==='reasons'}}">
         <scroll-view scroll-y class="reasons">
           <view class="choices">
             <button wx:for="{{reasons}}" wx:key="*this" class="{{reason===item?'on':''}}" data-key="reason" data-value="{{item}}" bindtap="choose">{{item}}</button>

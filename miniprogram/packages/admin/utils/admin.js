@@ -9,6 +9,8 @@ const { motionClass } = require("../../../utils/ui-motion");
 const PREFIX = "/mini-admin";
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const PERMISSIONS = [
+  { id: "templates.edit", label: "编辑模板", hint: "预览、保存草稿和恢复历史版本" },
+  { id: "templates.publish", label: "发布模板", hint: "复核并发布最新草稿" },
   { id: "users.read", label: "查看用户", hint: "检索账号与查看身份变更记录" },
   { id: "users.role", label: "调整会员", hint: "修改普通/VIP/SVIP 身份（自动包含查看用户）" },
   { id: "feedback.manage", label: "处理反馈", hint: "查看反馈详情、截图并回复用户" },
@@ -27,6 +29,8 @@ const AUDIENCES = [
 ];
 const AUDIENCE_LABELS = AUDIENCES.reduce((acc, item) => ({ ...acc, [item.id]: item.label }), {});
 const ERRORS = {
+  template_conflict: "有新版本或发布记录，请复制修改后重新加载。",
+  template_invalid: "请检查模板或封面图片是否满足要求。",
   unauthorized: "登录状态已失效，请返回「我的」重新登录。",
   mini_admin_required: "当前账号没有此项管理权限。",
   admin_required: "当前账号没有此项管理权限。",
@@ -56,7 +60,7 @@ function resource(path, id) {
 }
 
 function hasPermission(session, permission) {
-  return Boolean(session && (session.owner || session.permissions.includes(permission)));
+  return Boolean(session && (session.owner || (Array.isArray(permission) ? permission.some(id => session.permissions.includes(id)) : session.permissions.includes(permission))));
 }
 
 function openPage(name, params) {

@@ -248,15 +248,16 @@
   font-size: 22rpx;
 }
 
-/* My Content Bento Grid */
+/* My Content Bento Grid (Compact 2-col horizontal tiles) */
 .content-bento {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18rpx;
+  gap: 14rpx;
 }
 
 .content-bento > .profile-card:only-child,
-.content-bento > .profile-bento-slot:only-child {
+.content-bento > .profile-bento-slot:only-child,
+.content-bento > .profile-bento-slot:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 
@@ -268,85 +269,96 @@
   grid-column: 1 / -1;
 }
 
-.history-entry-card,
-.meme-entry-card,
-.notebook-entry-card {
+.content-bento .history-entry-card,
+.content-bento .meme-entry-card,
+.content-bento .meetup-entry-card,
+.content-bento .gift-ledger-entry-card,
+.content-bento .notebook-entry-card {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  min-height: 224rpx;
-  padding: 24rpx;
+  gap: 12rpx;
+  min-height: 122rpx;
+  padding: 18rpx 18rpx 18rpx 22rpx;
   overflow: hidden;
-  border-radius: 30rpx;
+  border-radius: 26rpx;
   background: #fff;
 }
 
 .bento-copy {
   position: relative;
   z-index: 1;
+  flex: 1;
   min-width: 0;
 }
 
 .history-entry-title {
   color: var(--fb-ink);
-  font-size: 31rpx;
-  font-weight: 900;
+  font-size: 28rpx;
+  font-weight: 800;
   line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .history-entry-desc {
-  margin-top: 8rpx;
+  margin-top: 6rpx;
   color: var(--fb-muted);
-  font-size: 22rpx;
-  line-height: 1.4;
+  font-size: 21rpx;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bento-art {
-  position: absolute;
-  right: 10rpx;
-  bottom: 6rpx;
-  width: 118rpx;
-  height: 118rpx;
+  position: relative;
+  flex-shrink: 0;
+  width: 72rpx;
+  height: 72rpx;
   pointer-events: none;
 }
 
 .bento-art-img {
-  width: 110rpx;
-  height: 110rpx;
-  right: 14rpx;
-  bottom: 10rpx;
+  display: block;
+  width: 72rpx;
+  height: 72rpx;
 }
 
 .bento-note-art {
   position: relative;
-  align-self: flex-end;
-  width: 104rpx;
-  height: 104rpx;
-  margin-top: 8rpx;
+  flex-shrink: 0;
+  width: 72rpx;
+  height: 72rpx;
   pointer-events: none;
 }
 
-/* When logged in, Notebook spans full width neatly below the 2-col pair */
-.bento-wide {
+.bento-note-art .note-art--sm {
+  transform: translate(-50%, -50%) scale(0.45);
+}
+
+/* When odd count, last Notebook card spans full width compactly */
+.content-bento .bento-wide {
   grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: center;
+  min-height: 108rpx;
+  padding: 16rpx 22rpx;
   gap: 14rpx;
-  min-height: 148rpx;
-  padding: 20rpx 26rpx;
 }
 
-.bento-wide .bento-copy {
-  flex: 1;
+.content-bento .bento-wide .bento-note-art {
+  width: 68rpx;
+  height: 68rpx;
 }
 
-.bento-wide .bento-note-art {
-  align-self: center;
-  width: 96rpx;
-  height: 96rpx;
-  margin-top: 0;
-  flex-shrink: 0;
+.content-bento .bento-wide .bento-note-art .note-art--sm {
+  transform: translate(-50%, -50%) scale(0.42);
+}
+
+.content-bento .bento-wide .fb-arrow {
+  font-size: 36rpx;
 }
 
 /* Feedback Card */
@@ -463,8 +475,16 @@
   .profile-page { padding-left: 22rpx; padding-right: 22rpx; }
   .avatar { width: 102rpx; height: 102rpx; }
   .identity-name, .guest-title { font-size: 31rpx; }
-  .bento-art, .feedback-art { width: 98rpx; height: 98rpx; }
-  .bento-art-img { width: 94rpx; height: 94rpx; }
+  .content-bento .history-entry-card,
+  .content-bento .meme-entry-card,
+  .content-bento .meetup-entry-card,
+  .content-bento .gift-ledger-entry-card,
+  .content-bento .notebook-entry-card { padding: 16rpx 14rpx 16rpx 18rpx; min-height: 112rpx; }
+  .history-entry-title { font-size: 26rpx; }
+  .history-entry-desc { font-size: 20rpx; }
+  .bento-art, .bento-art-img, .bento-note-art { width: 62rpx; height: 62rpx; }
+  .bento-note-art .note-art--sm { transform: translate(-50%, -50%) scale(0.38); }
+  .feedback-art { width: 98rpx; height: 98rpx; }
 }
 
 .profile-motion-reduced .profile-hero,
@@ -501,9 +521,11 @@
   box-shadow: 0 14rpx 36rpx rgba(37, 88, 175, 0.09);
 }
 
-.theme-winter .history-entry-card,
-.theme-winter .meme-entry-card,
-.theme-winter .notebook-entry-card,
+.theme-winter .content-bento .history-entry-card,
+.theme-winter .content-bento .meme-entry-card,
+.theme-winter .content-bento .meetup-entry-card,
+.theme-winter .content-bento .gift-ledger-entry-card,
+.theme-winter .content-bento .notebook-entry-card,
 .theme-winter .feedback-card,
 .theme-winter .service-list {
   background: rgba(255, 255, 255, 0.88);

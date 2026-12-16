@@ -39,7 +39,17 @@ function mockWeChat(request) {
   global.wx = {
     getStorageSync: (key) => key === "accessToken" ? state.token : "",
     removeStorageSync(key) { if (key === "accessToken") state.token = ""; },
-    request,
+    request(options) {
+      if (options.url.endsWith("/miniprogram/features")) {
+        options.success({ statusCode: 200, data: { viewerRole: "normal", features: [{
+          id: "feedback", enabled: true, maintenance: false, visiblePlacements: ["profile"], audience: "all",
+        }] } });
+      } else if (options.url.includes("/templates/feedback.history?")) {
+        const spec = require("../utils/template-defaults")["feedback.history"];
+        options.success({ statusCode: 200, data: { ...require("../utils/template-contract").validate(spec.pageKey, spec),
+          pageKey: spec.pageKey, revision: 1, releaseId: 1 } });
+      } else request(options);
+    },
     downloadFile: (options) => state.download(options),
     navigateTo: (options) => state.navigations.push(options.url),
     redirectTo: (options) => state.redirects.push(options.url),
@@ -60,7 +70,7 @@ test("feedback history uses authenticated pages and exposes only unread replies"
   const seenOffsets = [];
   const state = mockWeChat(({ url, header, success }) => {
     const route = new URL(url);
-    assert.equal(route.pathname, "/api/v1/feedback/mine");
+    assert.equal(route.pathname, "/api/v1/miniprogram/templates/feedback.history/items");
     assert.equal(header.Authorization, "Bearer feedback-token");
     const offset = Number(route.searchParams.get("offset"));
     const limit = Number(route.searchParams.get("limit"));
@@ -76,9 +86,9 @@ test("feedback history uses authenticated pages and exposes only unread replies"
   assert.equal(page.data.unreadCount, 1);
   assert.equal(page.data.items[0].unread, true);
   assert.equal(page.data.items[0].statusLabel, "已处理");
-  page.openFeedback({ currentTarget: { dataset: { id: page.data.items[0].id } } });
+  page.openFeedback({ currentTarget: { dataset: { action: "feedback.openDetail", id: page.data.items[0].id } } });
   assert.deepEqual(state.navigations, ["/pages/feedback/detail/index?id=reply-1"]);
-  await page.nextPage();
+  await page.nextPage({ currentTarget: { dataset: { action: "page.next" } } });
   assert.equal(page.data.page, 2);
   assert.equal(page.data.items[0].unread, false);
   assert.equal(page.data.items[0].statusLabel, "待处理");

@@ -17,6 +17,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register := func(pattern, permission string, handler http.HandlerFunc) {
 		mux.HandleFunc(pattern, api.withAuth(api.withMiniAdmin(permission, api.withAPIPipeline(handler))))
 	}
+	registerTemplateRoutes(mux, api, register)
 	register("GET /api/v1/mini-admin/session", "", api.handleMiniAdminSession)
 	register("GET /api/v1/mini-admin/summary", "", api.handleMiniAdminSummary)
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
@@ -57,7 +58,8 @@ func (s *Server) withMiniAdmin(permission string, next http.HandlerFunc) http.Ha
 				writeMiniAdminError(w, err)
 				return
 			}
-			if !grant.Owner && !slices.Contains(grant.Permissions, permission) {
+			canReadTemplate := permission == "templates.read" && (slices.Contains(grant.Permissions, miniadmin.TemplatesEdit) || slices.Contains(grant.Permissions, miniadmin.TemplatesPublish))
+			if !grant.Owner && !canReadTemplate && !slices.Contains(grant.Permissions, permission) {
 				writeJSON(w, http.StatusForbidden, map[string]any{"error": "mini_admin_forbidden"})
 				return
 			}

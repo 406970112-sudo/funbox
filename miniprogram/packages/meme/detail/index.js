@@ -216,6 +216,19 @@ Page({
   async shareImage() {
     return this.runMedia('share');
   },
+  openCaption() {
+    const image = this.data.image;
+    if (!image || this.data.busy) return;
+    const source = this.data.imageFailed && image.thumbnailUrl ? image.thumbnailUrl : image.url;
+    if (!source) return;
+    if (haptics && haptics.tapLight) haptics.tapLight();
+    wx.navigateTo({
+      url: '/packages/meme/caption/index?url=' + encodeURIComponent(source)
+        + '&title=' + encodeURIComponent(image.title || '表情包配字')
+        + '&animated=' + (image.animated ? '1' : '0')
+        + '&id=' + encodeURIComponent(image.id || ''),
+    });
+  },
   async runMedia(action) {
     return runImageMedia(this, this.data.image, action, wx);
   },

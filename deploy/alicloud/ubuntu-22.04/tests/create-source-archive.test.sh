@@ -22,6 +22,8 @@ git config core.autocrlf false
 
 for path in package.json package-lock.json .gitattributes \
   frontend/app/index.tsx frontend/assets/icon.png \
+  miniprogram/packages/admin/utils/template-studio.js miniprogram/packages/admin/utils/template-compiler.js \
+  miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
   miniprogram/assets/illustrations/meetup-entry.png miniprogram/assets/share/share-home.jpg \
   miniprogram/utils/theme.js miniprogram/assets/icons/logo.png \
@@ -46,6 +48,8 @@ tar -xzf "$workspace/source.tar.gz" -C "$workspace/extracted"
 
 for path in package.json package-lock.json .gitattributes \
   frontend/app/index.tsx frontend/assets/icon.png \
+  miniprogram/packages/admin/utils/template-studio.js miniprogram/packages/admin/utils/template-compiler.js \
+  miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
   miniprogram/assets/illustrations/meetup-entry.png miniprogram/assets/share/share-home.jpg \
   backend/cmd/api/main.go backend/go.mod \

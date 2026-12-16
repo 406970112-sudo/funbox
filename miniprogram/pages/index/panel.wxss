@@ -438,6 +438,25 @@
   margin-bottom: 16rpx;
 }
 
+.discover-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.discover-custom-btn {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 8rpx 20rpx;
+  border-radius: 99rpx;
+  background: var(--fb-primary-soft);
+  color: var(--fb-primary);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
 .discover-more {
   display: inline-flex;
   align-items: center;
@@ -475,6 +494,10 @@
 
 .discover-slot {
   min-width: 0;
+}
+
+.discover-slot:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 /* On Home, Notebook & Memes use clean white cards so they don't compete with the colorful Bento cards above */
@@ -962,3 +985,158 @@
 .meetup-date text { display: block; font-size: 22rpx; line-height: 36rpx; color: white; background: var(--fb-primary); }
 .meetup-orange { color: #bd5018; }
 .meetup-green { color: var(--fb-success); }
+
+/* Custom Home Tools Bottom Sheet */
+.custom-tools-sheet {
+  bottom: 0;
+}
+
+.custom-tools-scroll {
+  max-height: 68vh;
+  margin-top: 20rpx;
+}
+
+.custom-tools-body {
+  padding: 0 36rpx calc(36rpx + env(safe-area-inset-bottom));
+}
+
+.custom-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.custom-group-head-sub {
+  margin-top: 28rpx;
+}
+
+.custom-group-title {
+  color: var(--fb-ink-secondary);
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.custom-reset-link {
+  width: auto;
+  margin: 0;
+  padding: 4rpx 12rpx;
+  background: transparent;
+  color: var(--fb-primary);
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 22rpx;
+  background: #f5f8ff;
+  border: 1rpx solid #e4ecf8;
+}
+
+.custom-row-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-row-title {
+  display: block;
+  color: var(--fb-ink);
+  font-size: 28rpx;
+  font-weight: 800;
+}
+
+.custom-row-desc {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--fb-muted);
+  font-size: 22rpx;
+}
+
+.custom-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.custom-step-btn,
+.custom-remove-btn {
+  margin: 0;
+  padding: 0;
+  height: 56rpx;
+  line-height: 56rpx;
+  border-radius: 14rpx;
+  background: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.custom-step-btn {
+  width: 56rpx;
+  color: var(--fb-ink-secondary);
+  border: 1rpx solid #dce5f4;
+}
+
+.custom-step-btn[disabled] {
+  opacity: 0.35;
+}
+
+.custom-remove-btn {
+  width: auto;
+  padding: 0 18rpx;
+  color: var(--fb-danger);
+  border: 1rpx solid #f6d8d2;
+}
+
+.custom-add-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+}
+
+.custom-add-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 20rpx 22rpx;
+  border-radius: 20rpx;
+  background: #f5f7fa;
+  border: 1rpx solid #e6ecf6;
+  line-height: 1.4;
+}
+
+.custom-add-name {
+  color: var(--fb-ink);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.custom-add-plus {
+  color: var(--fb-primary);
+  font-size: 23rpx;
+  font-weight: 800;
+}
+
+.theme-new-year .discover-custom-btn {
+  background: #ffede2;
+  color: #b92a1b;
+}
+
+.theme-new-year .discover-pair .discover-card {
+  border-color: #f5ddc5;
+}

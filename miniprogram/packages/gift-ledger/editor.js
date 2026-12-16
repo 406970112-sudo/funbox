@@ -1,8 +1,8 @@
 const { ledgerPage, open, toast } = require("./session");
-const { reasons, today, dateLabel, parseFen, decorate, recordView, limit } = require("./model");
+const { reasons, giftReferences, today, dateLabel, parseFen, decorate, recordView, limit } = require("./model");
 
 Page(ledgerPage({
-  data: { presets: [200, 500, 600, 1000], reasons, sheet: "", custom: "" },
+  data: { presets: [200, 500, 600, 1000], reasons, giftReferences, sheet: "", custom: "" },
   init(params) {
     const existing = this.ledger.state.records.find(item => item.id === Number(params.id));
     if (params.id && !existing) { this.setData({ missing: true }); return; }
@@ -12,7 +12,8 @@ Page(ledgerPage({
   },
   reset(r) {
     const date = r.date || today();
-    this.setData({ id: r.id || 0, direction: r.direction || "out", amount: r.fen ? String(r.fen / 100) : "",
+    const amount = r.fen ? String(r.fen / 100) : (r.amount ? String(r.amount) : "");
+    this.setData({ id: r.id || 0, direction: r.direction || "out", amount,
       contactId: r.contactId || 0, reason: r.reason || "", date, dateLabel: dateLabel(date), note: r.note || "" });
   },
   paint() {
@@ -53,6 +54,7 @@ Page(ledgerPage({
       truncated: related.length > limit });
   },
   showReasons() { this.setData({ sheet: "reasons", custom: "" }); },
+  showReference() { this.setData({ sheet: "reference" }); },
   addReason() {
     const reason = this.data.custom.trim();
     if (!reason) return toast("请填写事由");

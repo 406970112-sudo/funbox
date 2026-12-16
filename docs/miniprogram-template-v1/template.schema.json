@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FunBox 试点模板 v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "pageKey", "blocks"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "pageKey": { "const": "feedback.history" },
+        "blocks": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "title", "counter"],
+              "properties": {
+                "type": { "const": "heading" },
+                "title": { "$ref": "#/definitions/title" },
+                "counter": { "const": "unreadCount" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "source", "density", "showTime", "emptyTitle", "emptyText", "onSelect"],
+              "properties": {
+                "type": { "const": "recordList" },
+                "source": { "const": "items" },
+                "density": { "enum": ["comfortable", "compact"] },
+                "showTime": { "type": "boolean" },
+                "emptyTitle": { "$ref": "#/definitions/title" },
+                "emptyText": { "$ref": "#/definitions/text" },
+                "onSelect": { "const": "feedback.openDetail" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "onPrev", "onNext"],
+              "properties": {
+                "type": { "const": "pager" },
+                "onPrev": { "const": "page.prev" },
+                "onNext": { "const": "page.next" }
+              }
+            }
+          ],
+          "additionalItems": false
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "pageKey", "title", "blocks"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "pageKey": { "type": "string", "pattern": "^feedback[.]guide[.][a-z][a-z0-9-]{0,39}$" },
+        "title": { "$ref": "#/definitions/title" },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "title", "text"],
+                "properties": {
+                  "type": { "const": "paragraph" },
+                  "title": { "$ref": "#/definitions/title" },
+                  "onTap": { "const": "ui.toggle" },
+                  "text": { "$ref": "#/definitions/text" }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "text"],
+                "properties": {
+                  "type": { "const": "notice" },
+                  "text": { "$ref": "#/definitions/text" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "[^\\s]" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "[^\\s]" }
+  }
+}

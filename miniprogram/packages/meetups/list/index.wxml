@@ -1,46 +1,52 @@
+<import src="../../../templates/template-state.wxml" />
 <import src="../shared.wxml" />
 <view class="meet-page {{themeClass}}">
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
-  <view class="banner">
-    <template is="meetup-scenery" data="{{isWinter}}" />
-    <view class="banner-copy">
-      <view class="banner-title">周末，约一局！</view>
-      <view class="intro">发个邀请，等好友来凑齐</view>
-    </view>
-  </view>
-  <view class="between tabs">
-    <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === index ? 'selected' : ''}}" data-tab="{{index}}" bindtap="selectTab">{{item}}</button>
-  </view>
-  <view class="pad">
-    <view wx:if="{{loading}}" class="message">正在加载组局…</view>
-    <view wx:elif="{{!loggedIn}}" class="message fb-card">
-      <view class="title">和朋友约个时间</view>登录后查看你发起和报名的组局
-      <button class="link" bindtap="login">登录查看</button>
-    </view>
-    <view wx:elif="{{error}}" class="message fb-card">{{error}}<button class="link" bindtap="load">重新加载</button></view>
-    <view wx:elif="{{!items.length}}" class="message fb-card">
-      <view class="title">{{tab === 2 ? '还没参加过组局' : '还没有组局'}}</view>
-      {{tab === 2 ? '打开朋友发来的邀请卡就能报名' : '发起一场聚会，把邀请卡分享到微信群'}}
-    </view>
-    <view wx:for="{{items}}" wx:key="id" class="fb-card tile event" data-id="{{item.id}}" bindtap="detail" hover-class="fb-tap-card" role="button">
-      <view class="between">
-        <view class="row grow">
-          <template is="kind" data="{{kind: item.kind}}" />
-          <text class="title truncate">{{item.title}}</text>
-        </view>
-        <text class="state {{item.open && item.vacancy ? 'vacancy' : ''}} {{!item.open ? 'closed' : ''}}">{{item.statusLabel}}</text>
-      </view>
-      <view class="row meta"><view class="cal"></view>{{item.date.label}}</view>
-      <view class="row meta"><view class="pin"></view><text class="truncate">{{item.place}}</text></view>
-      <view class="between bottom">
-        <view class="row">
-          <view class="line stack"><block wx:for="{{item.preview}}" wx:for-item="person" wx:key="id"><template is="face" data="{{person: person}}" /></block></view>
-          {{item.members.length}}/{{item.capacity}} 人
-        </view>
-        <text class="link">{{item.position && item.open ? item.relation : '查看详情'}} ›</text>
+  <template wx:if="{{!templateReady}}" is="template-state" data="{{message:templateMessage}}" />
+  <image wx:if="{{cover}}" class="template-cover" mode="aspectFill" src="{{cover}}" />
+  <block wx:for="{{layout}}" wx:for-item="part" wx:key="slot">
+    <view wx:if="{{part.type === 'notice'}}" class="fb-card template-notice">{{part.text}}</view>
+    <view wx:elif="{{part.type === 'banner'}}" class="banner">
+      <template is="meetup-scenery" data="{{isWinter}}" />
+      <view class="banner-copy">
+        <view class="banner-title">{{part.title}}</view>
+        <view class="intro">{{part.subtitle}}</view>
       </view>
     </view>
-  </view>
-  <view class="actions"><button class="primary" hover-class="fb-tap-btn" bindtap="create">＋ 发起组局</button></view>
+    <view wx:elif="{{part.type === 'tabs'}}" class="between tabs">
+      <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === index ? 'selected' : ''}}" data-tab="{{index}}" data-action="{{part.onChange}}" bindtap="selectTab">{{item}}</button>
+    </view>
+    <view wx:elif="{{part.type === 'meetupList'}}" class="pad">
+      <view wx:if="{{loading}}" class="message">正在加载组局…</view>
+      <view wx:elif="{{!loggedIn}}" class="message fb-card">
+        <view class="title">和朋友约个时间</view>登录后查看你发起和报名的组局
+        <button class="link" bindtap="login">登录查看</button>
+      </view>
+      <view wx:elif="{{error}}" class="message fb-card">{{error}}<button class="link" bindtap="load">重新加载</button></view>
+      <view wx:elif="{{!items.length}}" class="message fb-card">
+        <view class="title">{{tab === 2 ? part.joinedEmptyTitle : part.emptyTitle}}</view>
+        {{tab === 2 ? part.joinedEmptyText : part.emptyText}}
+      </view>
+      <view wx:for="{{items}}" wx:key="id" class="fb-card tile event {{part.density}}" data-action="{{part.onSelect}}" data-id="{{item.id}}" bindtap="detail" hover-class="fb-tap-card" role="button">
+        <view class="between">
+          <view class="row grow">
+            <template is="kind" data="{{kind: item.kind}}" />
+            <text class="title truncate">{{item.title}}</text>
+          </view>
+          <text class="state {{item.open && item.vacancy ? 'vacancy' : ''}} {{!item.open ? 'closed' : ''}}">{{item.statusLabel}}</text>
+        </view>
+        <view class="row meta"><view class="cal"></view>{{item.date.label}}</view>
+        <view wx:if="{{part.showPlace}}" class="row meta"><view class="pin"></view><text class="truncate">{{item.place}}</text></view>
+        <view class="between bottom">
+          <view wx:if="{{part.showMembers}}" class="row">
+            <view class="line stack"><block wx:for="{{item.preview}}" wx:for-item="person" wx:key="id"><template is="face" data="{{person: person}}" /></block></view>
+            {{item.count}}/{{item.capacity}} 人
+          </view>
+          <text class="link">{{item.position && item.open ? item.relation : '查看详情'}} ›</text>
+        </view>
+      </view>
+    </view>
+    <view wx:elif="{{part.type === 'primary'}}" class="actions"><button class="primary" hover-class="fb-tap-btn" data-action="{{part.onTap}}" bindtap="create">{{part.label}}</button></view>
+  </block>
 </view>

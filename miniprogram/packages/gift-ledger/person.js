@@ -14,7 +14,8 @@ Page(ledgerPage({
   },
   edit() { open("contact?id=" + this.data.contact.id); },
   create(e) {
-    this.ledger.defaults = { contactId: this.data.contact.id, direction: e.currentTarget.dataset.direction };
+    const { direction, amount } = e.currentTarget.dataset;
+    this.ledger.defaults = { contactId: this.data.contact.id, direction, amount: amount || "" };
     open("editor");
   },
 }));

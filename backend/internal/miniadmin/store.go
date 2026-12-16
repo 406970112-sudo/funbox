@@ -11,10 +11,12 @@ import (
 )
 
 const (
-	UsersRead      = "users.read"
-	UsersRole      = "users.role"
-	FeedbackManage = "feedback.manage"
-	FeaturesManage = "features.manage"
+	UsersRead        = "users.read"
+	UsersRole        = "users.role"
+	FeedbackManage   = "feedback.manage"
+	FeaturesManage   = "features.manage"
+	TemplatesEdit    = "templates.edit"
+	TemplatesPublish = "templates.publish"
 )
 
 var (
@@ -23,7 +25,7 @@ var (
 	ErrOwnerProtected    = errors.New("mini-program owner protected")
 	ErrOwnerExists       = errors.New("mini-program owner already exists")
 	ErrUserNotFound      = errors.New("user not found")
-	allPermissions       = []string{UsersRead, UsersRole, FeedbackManage, FeaturesManage}
+	allPermissions       = []string{UsersRead, UsersRole, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish}
 )
 
 type Store struct {
@@ -95,6 +97,9 @@ func Open(db *sql.DB) (*Store, error) {
 		if _, err := db.Exec(statement); err != nil {
 			return nil, fmt.Errorf("migrate mini-program administration: %w", err)
 		}
+	}
+	if err := migrateTemplates(db); err != nil {
+		return nil, fmt.Errorf("migrate mini templates: %w", err)
 	}
 	return &Store{db: db}, nil
 }

@@ -95,7 +95,7 @@ test("home and discover route to list, creation with login, and next event", t =
   open(false);
   mount("pages/discover").openMeetups();
   assert.deepEqual(nav.map(decodeURIComponent), [
-    discoverPath("meetups"), "/pages/auth/index?mode=login&returnTo=/packages/meetups/create/index",
+    discoverPath("meetups") + "?from=home", "/pages/auth/index?mode=login&returnTo=/packages/meetups/create/index",
     "/packages/meetups/create/index", "/packages/meetups/detail/index?id=" + id, discoverPath("meetups"),
   ]);
 });

@@ -1,0 +1,98 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{paused || !!sheet}}" />
+  <template wx:if="{{!ready}}" is="status" data="{{error}}"/>
+  <block wx:else>
+    <view class="cover banquet-cover">
+      <view class="flex between">
+        <text class="strong banquet-cover-title">办酒速记 · {{reason}}</text>
+        <picker mode="date" start="1900-01-01" end="2199-12-31" value="{{date}}" bindchange="setDate">
+          <view class="flex sub banquet-date-trigger">{{dateLabel}}<view class="down"></view></view>
+        </picker>
+      </view>
+      <text class="banquet-total">¥{{sessionTotal}}</text>
+      <view class="banquet-sub">本场已连续记礼 {{sessionCount}} 笔 · 实时同步至人情簿</view>
+    </view>
+
+    <scroll-view class="banquet-reasons" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="banquet-reasons-row">
+        <button wx:for="{{reasons}}" wx:key="*this" class="banquet-reason-chip {{reason===item?'on':''}}" data-reason="{{item}}" bindtap="selectReason">{{item}}</button>
+      </view>
+    </scroll-view>
+
+    <view class="card banquet-form">
+      <view class="banquet-block">
+        <view class="flex between">
+          <text class="money-label">送礼人姓名</text>
+          <text class="sub">新姓名将自动建档</text>
+        </view>
+        <view class="flex banquet-input-box">
+          <view class="icon user"></view>
+          <input class="grow" maxlength="20" placeholder="输入姓名或点选下方联系人" value="{{guestName}}" bindinput="inputName" confirm-type="next" />
+        </view>
+        <scroll-view wx:if="{{suggestions.length}}" class="banquet-suggest-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="banquet-suggest-row">
+            <button wx:for="{{suggestions}}" wx:key="id" class="banquet-suggest-chip {{item.selected?'on':''}}" data-id="{{item.id}}" bindtap="pickContact">{{item.name}}{{item.memo ? ' · ' + item.memo : ''}}</button>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view class="banquet-block">
+        <view class="money-head">
+          <text class="money-label">礼金金额（元）</text>
+          <button class="ref-trigger" bindtap="showReference" hover-class="fb-tap-btn">礼金参考</button>
+        </view>
+        <view class="flex banquet-input-box">
+          <text class="banquet-amount-prefix">¥</text>
+          <input class="grow banquet-amount-input" type="digit" maxlength="10" placeholder="0" value="{{amount}}" bindinput="inputAmount" confirm-type="done" />
+        </view>
+        <view class="banquet-presets">
+          <button wx:for="{{presets}}" wx:key="*this" class="banquet-preset-btn {{amount==item?'active':''}}" data-value="{{item}}" bindtap="choosePreset">{{item}}</button>
+        </view>
+      </view>
+
+      <view class="banquet-block">
+        <view class="flex banquet-input-box">
+          <view class="icon note"></view>
+          <input class="grow" maxlength="100" placeholder="备注（选填，如 微信转账 / 现金）" value="{{note}}" bindinput="inputNote" />
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="flex between banquet-feed-head">
+        <text class="strong">本场已记明细</text>
+        <text class="sub">共 {{sessionCount}} 笔</text>
+      </view>
+      <block wx:if="{{sessionRecords.length}}">
+        <view wx:for="{{sessionRecords}}" wx:key="id" class="flex row" data-id="{{item.id}}" bindtap="showRecord" hover-class="fb-tap-row" role="button">
+          <view class="avatar tone-{{item.tone}}">{{item.initial}}</view>
+          <view class="grow"><view class="strong">{{item.name}}</view><view class="sub">{{item.subtitle}}</view></view>
+          <text class="value income">{{item.amountText}}</text>
+          <view class="arrow"></view>
+        </view>
+      </block>
+      <view wx:else class="banquet-feed-empty">填写上方姓名与金额，点击底部按钮即可连续记礼</view>
+    </view>
+
+    <view class="actions flex">
+      <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="saveNext" hover-class="fb-tap-btn">保存并记下一笔</button>
+    </view>
+  </block>
+
+  <view wx:if="{{sheet==='reference'}}" class="mask" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="flex between heading">常见礼金参考<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
+      <scroll-view scroll-y class="ref-list">
+        <view wx:for="{{giftReferences}}" wx:key="group" class="ref-item">
+          <view class="ref-top">
+            <text class="ref-group">{{item.group}}</text>
+            <text class="ref-range">{{item.range}}</text>
+          </view>
+          <text class="ref-note">{{item.note}}</text>
+        </view>
+        <view class="ref-tip">小提示：喜事多以 200、500、600、800、1000 等吉祥或双数为主，通常避开 400；具体标准建议结合当地习惯及双方以往回礼往来。</view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

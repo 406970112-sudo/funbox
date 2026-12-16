@@ -55,6 +55,14 @@ export function AdminHomeScreen() {
             tone="#1db991"
           />
           <AdminEntry
+            description="编辑、预览与发布小程序列表页"
+            desktop={isDesktop}
+            icon="code-tags"
+            label="页面模板"
+            onPress={() => router.push('/admin/templates')}
+            tone="#315fcc"
+          />
+          <AdminEntry
             description="管理功能与游戏入口的角色可见性与用户特批"
             desktop={isDesktop}
             icon="key-outline"

@@ -68,7 +68,7 @@
   "subPackages": [
     {
       "root": "packages/gift-ledger",
-      "pages": ["index", "editor", "person", "detail", "contacts", "contact"]
+      "pages": ["index", "editor", "person", "detail", "contacts", "contact", "banquet"]
     },
     {
       "root": "packages/meetups",
@@ -78,6 +78,7 @@
       "root": "packages/admin",
       "pages": [
         "workbench/index",
+        "templates/index",
         "users/index",
         "user/index",
         "feedback/index",
@@ -92,7 +93,8 @@
       "root": "packages/meme",
       "pages": [
         "library/index",
-        "detail/index"
+        "detail/index",
+        "caption/index"
       ]
     },
     {

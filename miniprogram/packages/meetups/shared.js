@@ -92,9 +92,10 @@ function themedPage(definition) {
       this.setData({ snowPaused: false });
       this.stopTheme = bindPageTheme(this);
       recordRecentTool("meetups");
-      if (definition.onShow) definition.onShow.call(this);
+      if (definition.onShow) return definition.onShow.call(this);
     },
     onHide() {
+      if (definition.onHide) definition.onHide.call(this);
       this.visible = false;
       this.sequence = (this.sequence || 0) + 1;
       clearTimeout(this.timer);
@@ -104,6 +105,7 @@ function themedPage(definition) {
     },
     onUnload() { this.onHide(); },
     onPullDownRefresh() {
+      if (definition.onPullDownRefresh) return definition.onPullDownRefresh.call(this);
       if (this.load) this.load().finally(() => wx.stopPullDownRefresh());
       else wx.stopPullDownRefresh();
     },

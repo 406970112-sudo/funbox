@@ -16,7 +16,7 @@ test("gift ledger entry requires login, belongs to its own registered subpackage
   const path = discoverPath("giftLedger", true);
   assert.equal(path, "/packages/gift-ledger/index");
   assert.equal(decodeURIComponent(discoverPath("giftLedger")), "/pages/auth/index?mode=login&returnTo=" + path);
-  assert.equal(require("../app.json").subPackages.find(p => p.root === "packages/gift-ledger").pages.length, 6);
+  assert.equal(require("../app.json").subPackages.find(p => p.root === "packages/gift-ledger").pages.length, 7);
 });
 
 test("amounts are integer fen and invalid precision is never rounded silently", () => {
@@ -134,10 +134,10 @@ test("new contact inside a gift preserves the draft, save-and-continue resets on
   assert.equal(index.data.totals.income, "209.09");
 });
 
-test("all six native pages follow local and system themes while preserving inputs", async t => {
+test("all seven native pages follow local and system themes while preserving inputs", async t => {
   const app = mount(t);
   const index = await app.push("index");
-  for (const name of ["index", "editor", "contacts", "contact", "person", "detail"]) {
+  for (const name of ["index", "editor", "contacts", "contact", "person", "detail", "banquet"]) {
     const page = name === "index" ? index : await app.push(name, { id: "1" });
     assert.equal(page.data.ready, true);
     for (const [choice, cls, color] of [["winter", "theme-winter", "#d7e7fb"], ["new-year", "theme-new-year", "#c62219"], ["default", "", "#f5f7fa"]]) {
@@ -185,4 +185,60 @@ test("stale revision keeps the draft and refreshes the ledger on return", async 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(index.ledger.stale, false);
   assert.equal(index.data.totals.income, "1.01");
+});
+
+test("contacts compute net balances, pending-return filters, export CSV/text, and banquet rapid entry", async t => {
+  const app = mount(t);
+  const richState = {
+    revision: 5,
+    contacts: [
+      { id: 1, name: "林晓", relation: "同事", memo: "研发" },
+      { id: 2, name: "周明", relation: "朋友", memo: "" },
+      { id: 3, name: "王姨", relation: "亲戚", memo: "" },
+    ],
+    reasons: [],
+    records: [
+      { id: 10, direction: "in", contactId: 1, date: "2026-10-01", fen: 50000, reason: "婚礼", note: "现场,红包" },
+      { id: 11, direction: "out", contactId: 2, date: "2026-09-01", fen: 60000, reason: "婚礼", note: "" },
+      { id: 12, direction: "in", contactId: 3, date: "2026-08-01", fen: 100000, reason: "乔迁", note: "" },
+      { id: 13, direction: "out", contactId: 3, date: "2025-05-01", fen: 100000, reason: "婚礼", note: "" },
+    ],
+  };
+
+  const contactView = model.overview(richState, { ...options, tab: "contacts" });
+  assert.equal(contactView.oweCount, 1);
+  assert.deepEqual(contactView.balanceCounts, { all: 3, owe: 1, over: 1, even: 1 });
+  assert.equal(contactView.people[0].balanceStatus, "owe");
+  assert.equal(contactView.people[0].balanceBadge, "待回礼 ¥500");
+  assert.equal(contactView.people[1].balanceBadge, "多送 ¥600");
+  assert.equal(contactView.people[2].balanceBadge, "已平账");
+
+  const oweOnly = model.overview(richState, { ...options, tab: "contacts", contactFilter: "owe" });
+  assert.deepEqual(oweOnly.people.map(p => p.name), ["林晓"]);
+
+  const personHist = model.history(richState, 1, false, 40);
+  assert.equal(personHist.balance.status, "owe");
+  assert.equal(personHist.balance.suggestedReturn, "500");
+
+  const exported = model.exportLedger(richState, { year: "2026" });
+  assert.equal(exported.count, 3);
+  assert.ok(exported.csv.startsWith("\uFEFF"));
+  assert.match(exported.csv, /"现场,红包"/);
+  assert.match(exported.summaryText, /人情簿账单汇总（2026年）/);
+
+  // Banquet rapid entry creates a new contact automatically and updates session totals.
+  const index = await app.push("index");
+  index.openBanquet();
+  const banquet = await app.push("banquet");
+  banquet.selectReason(tap({ reason: "满月宴" }));
+  banquet.inputName({ detail: { value: "赵雷" } });
+  banquet.choosePreset(tap({ value: 600 }));
+  await banquet.saveNext();
+  assert.equal(banquet.data.sessionCount, 1);
+  assert.equal(banquet.data.sessionTotal, "600");
+  assert.equal(banquet.data.guestName, "");
+  assert.equal(banquet.data.amount, "");
+  assert.equal(banquet.data.reason, "满月宴");
+  wx.navigateBack();
+  assert.equal(index.data.totals.income, "601.01");
 });

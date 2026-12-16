@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>FunBox · 模板编辑器</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="../../../miniprogram/assets/icons/funbox-logo.png" width="32" height="32" alt="">FunBox <span>模板编辑器</span></div>
+  <div class="tools">
+    <button id="open">导入 JSON</button><input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="export">导出 JSON</button>
+    <button id="save" class="primary">保存到本机</button>
+  </div>
+</header>
+<main>
+  <div class="control">
+    <select id="example" aria-label="选择页面">
+      <option value="history">我的反馈 · 列表</option>
+      <option value="guide">截图帮助 · 图文</option>
+    </select>
+    <span id="dirty"></span>
+    <button id="tryEntry">入口测试</button>
+    <button id="history">版本历史</button>
+    <button id="reload">重新打开</button>
+    <button id="reset">恢复示例</button>
+  </div>
+  <div class="version-tools">
+    <input id="note" aria-label="版本说明" maxlength="80" placeholder="版本说明（选填）">
+    <button id="pickCover">添加配图</button>
+    <input id="coverFile" type="file" hidden accept="image/png,image/jpeg,image/webp">
+    <span id="digest"></span><button id="removeCover" hidden>移除配图</button>
+  </div>
+  <div class="layout">
+    <section class="workspace">
+      <div class="bar">
+        <button id="edit" aria-pressed="true">模板源码</button>
+        <button id="inspect" aria-pressed="false">编译结果 JSON</button>
+        <span class="meta" id="size"></span>
+      </div>
+      <div id="inputArea">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="source" aria-label="模板源码" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="soft"></textarea>
+      </div>
+      <pre id="json" hidden aria-label="编译结果 JSON"></pre>
+      <div class="foot">
+        <span id="status" role="status"></span>
+        <button id="locate" hidden>定位错误</button>
+      </div>
+    </section>
+    <section class="preview">
+      <div class="bar"><b>实时预览</b><span class="meta" id="mock">模拟数据</span>
+        <select id="scenario" aria-label="模拟状态">
+          <option value="list">有记录</option><option value="empty">空列表</option><option value="loading">加载中</option><option value="error">加载失败</option>
+        </select>
+      </div>
+      <div class="stage">
+        <div class="screen">
+          <div class="nav"><span>你的功能盒</span><span id="screenName"></span></div>
+          <div id="page"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer><span id="tip"></span><span>⌘ / Ctrl + S 保存</span></footer>
+  <div role="status" id="message"></div>
+</main>
+<dialog id="entryDialog" aria-labelledby="entryTitle">
+  <div class="row"><h2 id="entryTitle">入口加载测试</h2><button id="closeEntry">关闭</button></div>
+  <p class="caption">模拟小程序访问当前模板，开关只影响本次测试。</p>
+  <div class="entry-test">
+    <div class="entry-inputs">
+      <label><input type="checkbox" id="enabled">后台开启入口</label>
+      <label><input type="checkbox" id="placement" checked>允许在「我的」展示</label>
+      <label><input type="checkbox" id="audience" checked>账号满足展示条件</label>
+      <label><input type="checkbox" id="maintenance">维护中</label>
+      <label>策略状态
+        <select id="decision">
+          <option value="live">已确认</option>
+          <option value="checking">等待确认</option>
+          <option value="failed">获取失败</option>
+        </select>
+      </label>
+      <div class="counters">
+        <span>模拟模板请求 <b id="requestCount">0</b></span>
+        <span>完成渲染 <b id="renderCount">0</b></span>
+      </div>
+      <button id="recheck">重新检查条件</button>
+    </div>
+    <div class="stage"><div class="screen" id="entryScreen" aria-live="polite" inert></div></div>
+  </div>
+</dialog>
+<dialog id="journal" aria-labelledby="journalTitle">
+  <div class="row"><h2 id="journalTitle">版本历史</h2><button id="closeJournal">关闭</button></div>
+  <p id="journalKey"></p>
+  <div class="compare">
+    <label>查看版本<select id="fromVersion"></select></label>
+    <label>对比版本<select id="toVersion"></select></label>
+  </div>
+  <div id="versionInfo"></div>
+  <div class="tabs">
+    <button id="showDiff" aria-pressed="true">变更对比</button>
+    <button id="showSnapshot" aria-pressed="false">版本预览</button>
+  </div>
+  <div id="changes"></div>
+  <div id="snapshot" hidden></div>
+  <div class="row bottom"><span id="restoreInfo"></span><button id="restore" class="primary">恢复为新版本</button></div>
+</dialog>
+<script src="compiler.js"></script>
+<script src="versions.js"></script>
+<script src="../../../miniprogram/utils/template-loader.js"></script>
+<script src="editor.js"></script>
+<script src="entry-test.js"></script>
+</body>
+</html>

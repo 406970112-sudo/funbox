@@ -13,6 +13,7 @@ const ADMIN_DESKTOP_BREAKPOINT = 900;
 
 type AdminPageKey =
   | 'blog'
+  | 'templates'
   | 'feedback'
   | 'index'
   | 'membership'
@@ -38,6 +39,7 @@ const NAV_SECTIONS: { items: AdminNavItem[]; title: string }[] = [
       { key: 'index', icon: 'view-dashboard-outline', label: '后台首页', path: '/admin' },
       { key: 'users', icon: 'account-key-outline', label: '用户身份', path: '/admin/users' },
       { key: 'permissions', icon: 'key-outline', label: '入口权限', path: '/admin/permissions' },
+      { key: 'templates', icon: 'code-tags', label: '页面模板', path: '/admin/templates' },
       { key: 'feedback', icon: 'message-alert-outline', label: '问题反馈', path: '/admin/feedback' },
     ],
   },
@@ -88,6 +90,11 @@ const PAGE_META: Record<AdminPageKey, { breadcrumb: string; subtitle: string; ti
     breadcrumb: '用户与权限',
     subtitle: '管理功能与游戏入口的角色可见性与用户特批',
     title: '入口权限',
+  },
+  templates: {
+    breadcrumb: '小程序管理',
+    subtitle: '编辑与发布小程序列表页',
+    title: '页面模板',
   },
   feedback: {
     breadcrumb: '内容运营',
@@ -289,6 +296,7 @@ function adminPageKey(pathname: string): AdminPageKey {
   if (
     segment === 'users' ||
     segment === 'permissions' ||
+    segment === 'templates' ||
     segment === 'feedback' ||
     segment === 'blog' ||
     segment === 'moments' ||

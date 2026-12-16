@@ -1,37 +1,63 @@
-const { ROOT, themedPage, display, api, loginTo, errorText } = require("../shared");
-const { getAccessToken } = require("../../../utils/auth");
+const { ROOT, themedPage, display, loginTo, errorText } = require("../shared");
+const { getAccessToken, clearSession } = require("../../../utils/auth");
+const { createRuntime, initial } = require("../../../utils/template-runtime");
 
 Page(themedPage({
-  data: { tabs: ["全部", "我发起的", "我参加的"], tab: 0, items: [], loading: true },
-  onShow() { this.load(); },
+  data: { ...initial, tabs: [], tab: 0, items: [], loading: true },
+  onLoad(options) { this.placement = options.from || "discover"; },
+  onShow() {
+    if (!this.runtime) this.runtime = createRuntime(this, "meetups.list", this.placement || "discover", {
+      reset: () => {
+        this.items = [];
+        return { items: [], tabs: [], loggedIn: false, error: "", loading: true };
+      },
+      load: () => this.load(),
+      expired: () => { clearSession(); this.retryTemplate(); },
+    });
+    return this.retryTemplate();
+  },
+  onHide() { if (this.runtime) this.runtime.hide(); },
+  retryTemplate() { return this.runtime.show(); },
+  onPullDownRefresh() { return this.retryTemplate().finally(() => wx.stopPullDownRefresh()); },
   async load() {
-    const sequence = this.sequence = (this.sequence || 0) + 1;
+    if (!this.runtime.live()) return;
+    const tabs = this.data.layout.find(b => b.type === "tabs");
     const token = getAccessToken();
-    if (this.owner !== token) {
-      this.owner = token;
-      this.items = [];
-      this.setData({ items: [], loading: !!token, error: "", loggedIn: !!token });
-    }
+    if (this.owner !== token) this.setData({ tab: 0 });
+    this.owner = token;
+    this.setData({ tabs: [tabs.all, tabs.hosted, tabs.joined], loggedIn: !!token, loading: !!token, error: "" });
     if (!token) return;
     try {
-      const result = await api();
-      if (this.sequence !== sequence) return;
-      this.items = result.meetups.map(display);
+      const result = await this.runtime.items();
+      if (!result || !this.runtime.live()) return;
+      this.items = (result.meetups || []).map(display).map(m => ({
+        id: m.id, kind: m.kind, title: m.title, open: m.open, vacancy: m.vacancy, statusLabel: m.statusLabel,
+        date: m.date, place: m.place, preview: m.preview.map(({ id, image, preset, initial }) => ({ id, image, preset, initial })), count: m.members.length, capacity: m.capacity,
+        position: m.position, relation: m.relation, isHost: m.isHost,
+      }));
       this.filter(this.data.tab);
-      this.setData({ loading: false, error: "" });
+      this.setData({ loading: false });
     } catch (err) {
-      if (this.sequence === sequence) this.setData({ loading: false, error: errorText(err), loggedIn: !!getAccessToken() });
+      if (this.runtime.live()) this.setData({ loading: false, error: errorText(err) });
     }
   },
-  selectTab(event) { this.filter(Number(event.currentTarget.dataset.tab)); },
+  selectTab(event) {
+    const { action, tab } = event.currentTarget.dataset;
+    if (this.runtime.live() && action === "meetups.filter" && [0, 1, 2].includes(Number(tab))) this.filter(Number(tab));
+  },
   filter(tab) {
-    this.setData({ tab, items: (this.items || []).filter(m => !tab || (tab === 1 ? m.isHost : !m.isHost)) });
+    this.setData({ tab, items: this.items.filter(m => !tab || (tab === 1 ? m.isHost : !m.isHost)) });
   },
   login() { wx.navigateTo({ url: "/pages/auth/index?mode=login" }); },
-  create() {
+  create(event) {
+    if (!this.runtime.live() || event.currentTarget.dataset.action !== "meetups.create") return;
     const url = ROOT + "/create/index";
     if (!getAccessToken()) return loginTo(url);
     wx.navigateTo({ url });
   },
-  detail(event) { wx.navigateTo({ url: ROOT + "/detail/index?id=" + event.currentTarget.dataset.id }); },
+  detail(event) {
+    const { action, id } = event.currentTarget.dataset;
+    if (!this.runtime.live() || action !== "meetups.openDetail" || !this.data.items.some(row => row.id === id)) return;
+    wx.navigateTo({ url: ROOT + "/detail/index?id=" + encodeURIComponent(id) });
+  },
 }));

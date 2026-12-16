@@ -26,6 +26,7 @@ let policies;
 let viewer;
 let pending;
 let confirmedToken;
+let confirmedRole;
 
 function currentToken() {
   return typeof wx !== "undefined" && typeof wx.getStorageSync === "function" ? getAccessToken() : "";
@@ -79,6 +80,7 @@ function refreshPolicies(token) {
     if (!Object.keys(next).length) throw new Error("Invalid feature settings");
     policies = next;
     confirmedToken = token;
+    confirmedRole = ROLES.includes(response.viewerRole) ? response.viewerRole : undefined;
     if (ROLES.includes(response.viewerRole)) viewer = { token, role: response.viewerRole };
     try {
       wx.setStorageSync(STORAGE_KEY, Object.values(policies));
@@ -89,7 +91,10 @@ function refreshPolicies(token) {
   }).catch(error => {
     if (pending === active && currentToken() === token) {
       confirmedToken = undefined;
-      if (error.statusCode === 401) viewer = { token, role: "" };
+      if (error.statusCode === 401) {
+        viewer = { token, role: "" };
+        return "expired";
+      }
     }
     return "failed";
   }).finally(() => {
@@ -104,7 +109,7 @@ function watchPolicies(update) {
   const snapshot = getPolicies();
   update(snapshot, currentRole(token), Object.keys(snapshot).length ? "cached" : "defaults");
   refreshPolicies(token).then(source => {
-    if (active && currentToken() === token) update(getPolicies(), currentRole(token), source);
+    if (active && currentToken() === token) update(getPolicies(), currentRole(token), source === "expired" ? "failed" : source);
   });
   return () => { active = false; };
 }
@@ -160,6 +165,20 @@ function watchFeatureEntries(placement, update) {
   });
 }
 
+// Template pages must wait for a fresh server decision. A cached role, an old
+// "ready" snapshot or the legacy shared-link access rule cannot authorize a load.
+async function resolveTemplateEntry(id, placement, requiresLogin) {
+  const token = currentToken();
+  const source = await refreshPolicies(token);
+  if (source === "expired") return "expired";
+  if (source !== "live" || token !== currentToken() || confirmedToken !== token ||
+      confirmedRole === undefined || Boolean(token) !== Boolean(confirmedRole)) return "failed";
+  if (requiresLogin && !confirmedRole) return "hidden";
+  const entries = computeEntries(placement, policies, confirmedRole, true);
+  if (!Object.prototype.hasOwnProperty.call(PLACEMENTS, id)) return "hidden";
+  return entries[id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] || "hidden";
+}
+
 function canOpenFeatureEntry(status) {
   if (status === "maintenance") {
     wx.showToast({ title: "该功能维护中，请稍后再试", icon: "none" });
@@ -167,4 +186,4 @@ function canOpenFeatureEntry(status) {
   return status !== "hidden" && status !== "maintenance";
 }
 
-module.exports = { getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry };
+module.exports = { getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry, resolveTemplateEntry };

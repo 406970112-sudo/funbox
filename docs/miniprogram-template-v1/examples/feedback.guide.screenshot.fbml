@@ -1,0 +1,5 @@
+<page key="feedback.guide.screenshot" title="怎样提供有用的截图">
+  <paragraph title="保留报错提示">截取操作位置和完整的报错信息，在问题描述里补充操作步骤。</paragraph>
+  <notice>上传前请遮住手机号、姓名和其他个人信息。</notice>
+  <paragraph title="查看处理进度" bindtap="ui.toggle">提交后可以在「我的反馈」查看状态和回复。</paragraph>
+</page>

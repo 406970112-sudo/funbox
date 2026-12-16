@@ -79,6 +79,12 @@
       <button bindtap="retryFavoriteSync" disabled="{{favoriteBusy}}">{{favoriteBusy ? '同步中' : '重试同步'}}</button>
     </view>
     <button
+      class="caption-button"
+      hover-class="fb-tap-btn"
+      bindtap="openCaption"
+      disabled="{{busy}}"
+    >加字改图</button>
+    <button
       class="primary"
       hover-class="fb-tap-btn"
       bindtap="shareImage"

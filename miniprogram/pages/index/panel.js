@@ -7,7 +7,17 @@ const { getScoreRoom, getScoreErrorMessage } = require("../../utils/score-api");
 const { extractInviteScene, extractInviteToken } = require("../../utils/invite");
 const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join");
 const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
-const { discoverPath, getCachedHolidayCard, watchHolidayCard, recordRecentTool } = require("../../utils/discover-entries");
+const {
+  discoverPath,
+  getCachedHolidayCard,
+  watchHolidayCard,
+  recordRecentTool,
+  getHomePinnedTools,
+  saveHomePinnedTools,
+  resetHomePinnedTools,
+  resolveHomePinnedCards,
+  getHomeCustomizeState,
+} = require("../../utils/discover-entries");
 const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
@@ -44,7 +54,19 @@ function buildInitialHomeData() {
   const entriesSnapshot = typeof getFeatureEntriesSnapshot === "function"
     ? safeCall(() => getFeatureEntriesSnapshot("home"), null)
     : null;
+  const discoverSnapshot = typeof getFeatureEntriesSnapshot === "function"
+    ? safeCall(() => getFeatureEntriesSnapshot("discover"), null)
+    : null;
   const readyEntries = entriesSnapshot && entriesSnapshot.entryState === "ready";
+  const featureEntries = readyEntries ? entriesSnapshot.entries : {};
+  const discoverEntries = discoverSnapshot && discoverSnapshot.entryState === "ready" ? discoverSnapshot.entries : {};
+  const pinnedIds = safeCall(getHomePinnedTools, ["notebook", "memes"]);
+  const homePinnedCards = readyEntries && typeof resolveHomePinnedCards === "function"
+    ? resolveHomePinnedCards(pinnedIds, featureEntries, discoverEntries)
+    : [];
+  const customState = typeof getHomeCustomizeState === "function"
+    ? getHomeCustomizeState(pinnedIds, featureEntries, discoverEntries)
+    : { pinned: [], available: [], allowedCount: 0 };
   const token = safeCall(getAccessToken, "");
   const user = safeCall(getStoredUser, null);
   const displayName = user && user.displayName ? user.displayName : "";
@@ -68,7 +90,15 @@ function buildInitialHomeData() {
     nextMeetup: null,
     holidayCard: safeCall(getCachedHolidayCard, null),
     discoverSlide: 0,
-    featureEntries: readyEntries ? entriesSnapshot.entries : {},
+    featureEntries,
+    discoverEntries,
+    pinnedIds,
+    homePinnedCards,
+    canCustomizeHome: customState.allowedCount > 1,
+    customToolsOpen: false,
+    customDraftIds: pinnedIds,
+    customPinnedList: customState.pinned,
+    customAvailableList: customState.available,
     scanning: false,
     scanError: "",
     websiteUrl: "https://xwhub.cn",
@@ -85,6 +115,14 @@ Component({
     "active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog"(active, open, closing, entry, website) {
       const hidden = active && (website || ((open || closing) && entry === "visible"));
       this.getTabBar?.()?.syncState({ hidden: Boolean(hidden) });
+    },
+    "active, customToolsOpen"(active, customOpen) {
+      if (!active) return;
+      const d = this.data || {};
+      const otherHidden = Boolean(
+        d.showWebsiteDialog || ((d.manualJoinOpen || d.manualClosing) && d.featureEntries?.roomJoin === "visible")
+      );
+      this.getTabBar?.()?.syncState({ hidden: Boolean(customOpen || otherHidden) });
     },
   },
 
@@ -126,11 +164,31 @@ Component({
       return this.validateRecentRoom();
     },
 
+    syncPinnedCards(pinnedIds = this.data.pinnedIds, homeEntries = this.data.featureEntries, discoverEntries = this.data.discoverEntries) {
+      const ids = Array.isArray(pinnedIds) && pinnedIds.length ? pinnedIds : safeCall(getHomePinnedTools, ["notebook", "memes"]);
+      const homePinnedCards = typeof resolveHomePinnedCards === "function"
+        ? resolveHomePinnedCards(ids, homeEntries || {}, discoverEntries || {})
+        : [];
+      const customState = typeof getHomeCustomizeState === "function"
+        ? getHomeCustomizeState(this.data.customToolsOpen ? this.data.customDraftIds : ids, homeEntries || {}, discoverEntries || {})
+        : { pinned: [], available: [], allowedCount: 0 };
+      patchData(this, {
+        pinnedIds: ids,
+        homePinnedCards,
+        canCustomizeHome: customState.allowedCount > 1,
+        customPinnedList: customState.pinned,
+        customAvailableList: customState.available,
+      });
+    },
+
     retryEntries() {
-      if (this._stopFeatureEntries) this._stopFeatureEntries();
-      this._stopFeatureEntries = typeof watchFeatureEntries === "function"
-        ? watchFeatureEntries("home", (featureEntries, source, entryState = "ready") => {
+      this.stopFeatureEntries();
+      if (typeof watchFeatureEntries !== "function") return;
+      this._stopFeatureEntries = [
+        watchFeatureEntries("home", (featureEntries, source, entryState = "ready") => {
           patchData(this, { featureEntries, entryState });
+          const currentIds = safeCall(getHomePinnedTools, this.data.pinnedIds);
+          this.syncPinnedCards(currentIds, featureEntries, this.data.discoverEntries);
           if (this._stopMeetups) this._stopMeetups();
           this._stopMeetups = null;
           if (entryState === "ready" && featureEntries.meetups === "visible" && this.data.isLoggedIn) {
@@ -139,8 +197,21 @@ Component({
             this.setData({ nextMeetup: null });
           }
           if (entryState === "ready" && this.data.manualJoinOpen) this.updateJoinPolicy(featureEntries.roomJoin);
-        })
-        : null;
+        }),
+        watchFeatureEntries("discover", discoverEntries => {
+          patchData(this, { discoverEntries });
+          this.syncPinnedCards(this.data.pinnedIds, this.data.featureEntries, discoverEntries);
+        }),
+      ];
+    },
+
+    stopFeatureEntries() {
+      if (Array.isArray(this._stopFeatureEntries)) {
+        for (const stop of this._stopFeatureEntries) stop?.();
+      } else if (typeof this._stopFeatureEntries === "function") {
+        this._stopFeatureEntries();
+      }
+      this._stopFeatureEntries = null;
     },
 
     onHide() {
@@ -150,9 +221,9 @@ Component({
       this._resumeLookup = null;
       this._resumeGeneration = (this._resumeGeneration || 0) + 1;
       this.stopHolidayCard();
-      if (this._stopFeatureEntries) this._stopFeatureEntries();
-      this._stopFeatureEntries = null;
+      this.stopFeatureEntries();
       this.closeWebsiteDialog();
+      if (this.data.customToolsOpen) this.setData({ customToolsOpen: false });
       this.entryVisible = false;
       if (this.data.manualJoinOpen || this.data.manualClosing) this.suspendManualJoin();
     },
@@ -335,7 +406,7 @@ Component({
       recordRecentTool("meetups");
       const create = event.currentTarget.dataset.create;
       const next = this.data.nextMeetup;
-      let url = discoverPath("meetups");
+      let url = discoverPath("meetups") + "?from=home";
       if (create) {
         url = meetupRoot + "/create/index";
         if (!getAccessToken()) url = "/pages/auth/index?mode=login&returnTo=" + encodeURIComponent(url);
@@ -357,6 +428,104 @@ Component({
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("memes");
       wx.navigateTo({ url: discoverPath("memes") });
+    },
+
+    openGiftLedger() {
+      const status = this.data.discoverEntries && this.data.discoverEntries.giftLedger;
+      if (status && !canOpenFeatureEntry(status)) return;
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      if (recordRecentTool) recordRecentTool("giftLedger");
+      wx.navigateTo({ url: discoverPath("giftLedger", Boolean(getAccessToken())) });
+    },
+
+    openParty() {
+      const status = this.data.discoverEntries && this.data.discoverEntries.party;
+      if (status && !canOpenFeatureEntry(status)) return;
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      if (recordRecentTool) recordRecentTool("party");
+      wx.navigateTo({ url: discoverPath("party") });
+    },
+
+    openCustomTools() {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      const ids = Array.isArray(this.data.pinnedIds) && this.data.pinnedIds.length
+        ? [...this.data.pinnedIds]
+        : safeCall(getHomePinnedTools, ["notebook", "memes"]);
+      const customState = typeof getHomeCustomizeState === "function"
+        ? getHomeCustomizeState(ids, this.data.featureEntries || {}, this.data.discoverEntries || {})
+        : { pinned: [], available: [] };
+      this.setData({
+        customToolsOpen: true,
+        customDraftIds: customState.pinned.map(item => item.id),
+        customPinnedList: customState.pinned,
+        customAvailableList: customState.available,
+      });
+    },
+
+    closeCustomTools() {
+      if (!this.data.customToolsOpen) return;
+      this.setData({ customToolsOpen: false });
+    },
+
+    applyCustomDraft(nextIds) {
+      const customState = typeof getHomeCustomizeState === "function"
+        ? getHomeCustomizeState(nextIds, this.data.featureEntries || {}, this.data.discoverEntries || {})
+        : { pinned: [], available: [] };
+      this.setData({
+        customDraftIds: customState.pinned.map(item => item.id),
+        customPinnedList: customState.pinned,
+        customAvailableList: customState.available,
+      });
+    },
+
+    movePinnedTool(event) {
+      const index = Number(event.currentTarget.dataset.index);
+      const delta = Number(event.currentTarget.dataset.delta);
+      const list = [...(this.data.customDraftIds || [])];
+      const target = index + delta;
+      if (target < 0 || target >= list.length) return;
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      [list[index], list[target]] = [list[target], list[index]];
+      this.applyCustomDraft(list);
+    },
+
+    removePinnedTool(event) {
+      const id = event.currentTarget.dataset.id;
+      const list = (this.data.customDraftIds || []).filter(item => item !== id);
+      if (!list.length) {
+        wx.showToast({ title: "至少保留 1 个常用工具", icon: "none" });
+        return;
+      }
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      this.applyCustomDraft(list);
+    },
+
+    addPinnedTool(event) {
+      const id = event.currentTarget.dataset.id;
+      const list = [...(this.data.customDraftIds || [])];
+      if (list.includes(id)) return;
+      if (list.length >= 4) {
+        wx.showToast({ title: "最多固定 4 个常用工具", icon: "none" });
+        return;
+      }
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      list.push(id);
+      this.applyCustomDraft(list);
+    },
+
+    resetCustomTools() {
+      if (haptics && haptics.tapLight) haptics.tapLight();
+      const defaults = typeof resetHomePinnedTools === "function" ? resetHomePinnedTools() : ["notebook", "memes"];
+      this.applyCustomDraft(defaults);
+    },
+
+    saveCustomTools() {
+      const saved = typeof saveHomePinnedTools === "function"
+        ? saveHomePinnedTools(this.data.customDraftIds)
+        : (this.data.customDraftIds || ["notebook", "memes"]);
+      this.setData({ customToolsOpen: false });
+      this.syncPinnedCards(saved, this.data.featureEntries, this.data.discoverEntries);
+      wx.showToast({ title: "首页常用工具已更新", icon: "none" });
     },
 
     openDiscover() {

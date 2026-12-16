@@ -1,0 +1,11 @@
+<page key="feedback.history">
+  <heading counter="{{unreadCount}}">我的反馈</heading>
+  <record-list
+    items="{{items}}"
+    density="comfortable"
+    show-time="true"
+    empty-title="暂无反馈记录"
+    empty-text="提交后的处理进度和回复会显示在这里。"
+    bindselect="feedback.openDetail" />
+  <pager bindprev="page.prev" bindnext="page.next" />
+</page>

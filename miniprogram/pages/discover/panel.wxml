@@ -15,8 +15,24 @@
     <text class="discover-sub">生活查询、记录灵感与趣味互动，持续上新中</text>
   </view>
 
+  <!-- Tool Search Bar -->
+  <view class="discover-search fb-snow-host">
+    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+    <view class="discover-search-icon" aria-hidden="true"></view>
+    <input
+      class="discover-search-input"
+      value="{{searchQuery}}"
+      maxlength="30"
+      confirm-type="search"
+      placeholder="搜索工具或用途，如 随礼、骰子、调休"
+      bindinput="onSearchInput"
+      aria-label="搜索实用工具"
+    />
+    <button wx:if="{{searchQuery}}" class="discover-search-clear" bindtap="clearSearch" aria-label="清空搜索">×</button>
+  </view>
+
   <!-- Recently Used Strip -->
-  <view wx:if="{{recentTools.length}}" class="recent-section fb-snow-host">
+  <view wx:if="{{!searchQuery && recentTools.length}}" class="recent-section fb-snow-host">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
     <text class="recent-label">最近使用</text>
     <scroll-view class="recent-scroll" scroll-x enhanced show-scrollbar="{{false}}">
@@ -39,7 +55,7 @@
   </view>
 
   <!-- Spring Sliding Category Bar -->
-  <view class="fb-spring-seg category-seg" role="tablist">
+  <view wx:if="{{!searchQuery}}" class="fb-spring-seg category-seg" role="tablist">
     <view class="fb-spring-thumb category-thumb" style="transform: translateX({{activeCategoryIndex * 100}}%);"></view>
     <view class="category-seg-item {{activeCategory === 'all' ? 'category-seg-active' : ''}}" data-category="all" bindtap="selectCategory" role="tab">全部工具</view>
     <view class="category-seg-item {{activeCategory === 'life' ? 'category-seg-active' : ''}}" data-category="life" bindtap="selectCategory" role="tab">生活查询</view>
@@ -49,8 +65,37 @@
 
   <include src="/templates/entry-status.wxml" />
 
+  <!-- Search Results Mode -->
+  <block wx:if="{{searchQuery && entryState !== 'loading'}}">
+    <view class="tool-group">
+      <view class="group-head">
+        <text class="group-title">搜索结果</text>
+        <text class="group-note">共 {{searchResults.length}} 个工具</text>
+      </view>
+      <view wx:if="{{searchResults.length}}" class="discover-grid">
+        <view wx:for="{{searchResults}}" wx:key="id" class="discover-grid-slot fb-snow-host">
+          <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
+          <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays}}" />
+          <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{status: featureEntries.notebook}}" />
+          <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
+          <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: featureEntries.memes}}" />
+          <template wx:elif="{{item.id === 'party'}}" is="discover-party" />
+          <template wx:elif="{{item.id === 'meetups'}}" is="discover-meetups" data="{{status: featureEntries.meetups}}" />
+        </view>
+      </view>
+      <view wx:else class="discover-empty fb-card fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+        <text class="search-empty-title">没有找到“{{searchQuery}}”相关工具</text>
+        <view class="search-hint-row">
+          <button wx:for="{{searchHints}}" wx:key="*this" class="search-hint-chip" data-hint="{{item}}" bindtap="applySearchHint" hover-class="fb-tap-btn">{{item}}</button>
+        </view>
+        <button class="search-empty-reset" bindtap="clearSearch" hover-class="fb-tap-btn">查看全部工具</button>
+      </view>
+    </view>
+  </block>
+
   <!-- Group 1: Life Queries -->
-  <view wx:if="{{toolGroups.life && (activeCategory === 'all' || activeCategory === 'life')}}" class="tool-group">
+  <view wx:if="{{!searchQuery && toolGroups.life && (activeCategory === 'all' || activeCategory === 'life')}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">生活查询</text>
       <include src="/templates/new-year-ram.wxml" />
@@ -65,7 +110,7 @@
   </view>
 
   <!-- Group 2: Notes & Fun -->
-  <view wx:if="{{entryState !== 'loading' && activeCategory === 'all' && (toolGroups.notes || toolGroups.fun)}}" class="tool-group">
+  <view wx:if="{{!searchQuery && entryState !== 'loading' && activeCategory === 'all' && (toolGroups.notes || toolGroups.fun)}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">记录与趣味</text>
       <text class="group-note">灵感留档 · 聚会解闷</text>
@@ -94,7 +139,7 @@
     </view>
   </view>
 
-  <view wx:elif="{{activeCategory === 'notes' && toolGroups.notes}}" class="tool-group">
+  <view wx:elif="{{!searchQuery && activeCategory === 'notes' && toolGroups.notes}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">记录工具</text>
       <text class="group-note">随手记录，方便查找</text>
@@ -111,7 +156,7 @@
     </view>
   </view>
 
-  <view wx:elif="{{entryState !== 'loading' && activeCategory === 'fun' && toolGroups.fun}}" class="tool-group">
+  <view wx:elif="{{!searchQuery && entryState !== 'loading' && activeCategory === 'fun' && toolGroups.fun}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">趣味娱乐</text>
       <text class="group-note">聚会摇骰定庄 · 热门表情包</text>
@@ -132,7 +177,7 @@
     </view>
   </view>
 
-  <view wx:if="{{entryState === 'ready' && (activeCategory === 'all' ? !toolGroups.life && !toolGroups.notes && !toolGroups.fun : !toolGroups[activeCategory])}}" class="discover-empty fb-card fb-snow-host">
+  <view wx:if="{{!searchQuery && entryState === 'ready' && (activeCategory === 'all' ? !toolGroups.life && !toolGroups.notes && !toolGroups.fun : !toolGroups[activeCategory])}}" class="discover-empty fb-card fb-snow-host">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <text>该分类暂无可用工具</text>
   </view>

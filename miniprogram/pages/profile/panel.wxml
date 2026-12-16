@@ -54,13 +54,13 @@
 
   <!-- My Content Bento Grid -->
   <include src="/templates/entry-status.wxml" />
-  <view wx:if="{{(isLoggedIn && featureEntries.gameHistory && featureEntries.gameHistory !== 'hidden') || (featureEntries.memes && featureEntries.memes !== 'hidden') || (featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="section-head entry-fade">
+  <view wx:if="{{hasRecordEntries}}" class="section-head entry-fade">
     <text class="section-title">我的记录</text>
     <include src="/templates/new-year-ram.wxml" />
-    <text class="section-note">战绩、藏图与笔记都在这里</text>
+    <text class="section-note">战绩、组局、人情与笔记都在这里</text>
   </view>
 
-  <view wx:if="{{(isLoggedIn && featureEntries.gameHistory && featureEntries.gameHistory !== 'hidden') || (featureEntries.memes && featureEntries.memes !== 'hidden') || (featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="content-bento {{isLoggedIn ? 'content-bento-member' : ''}}">
+  <view wx:if="{{hasRecordEntries}}" class="content-bento {{isLoggedIn ? 'content-bento-member' : ''}}">
     <block wx:if="{{(featureEntries.gameHistory && featureEntries.gameHistory !== 'hidden')}}">
       <view wx:if="{{isLoggedIn}}" class="profile-bento-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
@@ -85,9 +85,31 @@
       </view>
     </view>
 
-    <view wx:if="{{(featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="profile-bento-slot fb-snow-host {{isLoggedIn ? 'bento-wide-slot' : ''}}">
-      <view class="fb-snow-cap {{isLoggedIn ? 'fb-snow-cap--wide-b' : 'fb-snow-cap--half-l'}}" aria-hidden="true"></view>
-      <view class="profile-card notebook-entry-card fb-card {{isLoggedIn ? 'bento-wide' : ''}}" bindtap="openNotebook" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="打开我的笔记本">
+    <view wx:if="{{(discoverEntries.meetups && discoverEntries.meetups !== 'hidden')}}" class="profile-bento-slot fb-snow-host">
+      <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+      <view class="profile-card meetup-entry-card fb-card" bindtap="openMeetups" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="查看我的组局">
+        <view class="bento-copy">
+          <text class="history-entry-title">我的组局</text>
+          <text class="history-entry-desc">{{discoverEntries.meetups === 'maintenance' ? '维护中，稍后再试' : (isLoggedIn ? '发起与报名的聚会' : '登录后同步组局')}}</text>
+        </view>
+        <fb-asset class="bento-art bento-art-img" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+      </view>
+    </view>
+
+    <view wx:if="{{(discoverEntries.giftLedger && discoverEntries.giftLedger !== 'hidden')}}" class="profile-bento-slot fb-snow-host">
+      <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
+      <view class="profile-card gift-ledger-entry-card fb-card" bindtap="openGiftLedger" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="打开我的人情簿">
+        <view class="bento-copy">
+          <text class="history-entry-title">人情簿</text>
+          <text class="history-entry-desc">{{discoverEntries.giftLedger === 'maintenance' ? '维护中，稍后再试' : (isLoggedIn ? '往来礼金与待回礼' : '登录后同步往来')}}</text>
+        </view>
+        <fb-asset class="bento-art bento-art-img" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
+      </view>
+    </view>
+
+    <view wx:if="{{(featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="profile-bento-slot fb-snow-host {{notebookWide ? 'bento-wide-slot' : ''}}">
+      <view class="fb-snow-cap {{notebookWide ? 'fb-snow-cap--wide-b' : 'fb-snow-cap--half-l'}}" aria-hidden="true"></view>
+      <view class="profile-card notebook-entry-card fb-card {{notebookWide ? 'bento-wide' : ''}}" bindtap="openNotebook" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="打开我的笔记本">
         <view class="bento-copy">
           <text class="history-entry-title">我的笔记本</text>
           <text class="history-entry-desc">{{featureEntries.notebook === 'maintenance' ? '维护中，稍后再试' : (isLoggedIn ? '想法、清单与私密加密笔记' : '登录后多端同步你的笔记')}}</text>
@@ -95,7 +117,7 @@
         <view class="bento-note-art" aria-hidden="true">
           <template is="note-art" data="{{variant: 'sm'}}" />
         </view>
-        <text wx:if="{{isLoggedIn}}" class="fb-arrow">›</text>
+        <text wx:if="{{notebookWide}}" class="fb-arrow">›</text>
       </view>
     </view>
   </view>

@@ -354,10 +354,22 @@ button {
   }
 }
 
+.caption-button {
+  background: #ffffff;
+  color: #2d5bff;
+  border: 2rpx solid #cfe0ff;
+  font-weight: 700;
+  margin-top: 20rpx;
+}
+
+.caption-button[disabled] {
+  opacity: .55;
+}
+
 .primary {
   background: #2d5bff;
   color: white;
-  margin-top: 20rpx
+  margin-top: 16rpx
 }
 
 .secondary {

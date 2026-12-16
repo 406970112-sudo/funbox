@@ -4,6 +4,7 @@ const { API_BASE_URL } = require("../../config/index");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
 const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { discoverPath, recordRecentTool } = require("../../utils/discover-entries");
 
 const MOTION_LABELS = { full: "完整", light: "轻量", off: "已关闭" };
 
@@ -82,12 +83,30 @@ function buildUserPatch(user) {
   };
 }
 
+function computeRecordLayout(isLoggedIn, featureEntries = {}, discoverEntries = {}) {
+  const showHistory = Boolean(isLoggedIn && featureEntries.gameHistory && featureEntries.gameHistory !== "hidden");
+  const showMemes = Boolean(featureEntries.memes && featureEntries.memes !== "hidden");
+  const showMeetups = Boolean(discoverEntries.meetups && discoverEntries.meetups !== "hidden");
+  const showGiftLedger = Boolean(discoverEntries.giftLedger && discoverEntries.giftLedger !== "hidden");
+  const showNotebook = Boolean(featureEntries.notebook && featureEntries.notebook !== "hidden");
+  const total = (showHistory ? 1 : 0) + (showMemes ? 1 : 0) + (showMeetups ? 1 : 0) + (showGiftLedger ? 1 : 0) + (showNotebook ? 1 : 0);
+  return {
+    hasRecordEntries: total > 0,
+    notebookWide: showNotebook && total % 2 === 1,
+  };
+}
+
 function buildInitialProfileData() {
   const prefs = safeCall(getInteractionPreferences, { motion: "full" });
   const snapshot = typeof getFeatureEntriesSnapshot === "function"
     ? safeCall(() => getFeatureEntriesSnapshot("profile"), null)
     : null;
+  const discoverSnapshot = typeof getFeatureEntriesSnapshot === "function"
+    ? safeCall(() => getFeatureEntriesSnapshot("discover"), null)
+    : null;
   const ready = snapshot && snapshot.entryState === "ready";
+  const featureEntries = ready ? snapshot.entries : {};
+  const discoverEntries = discoverSnapshot && discoverSnapshot.entryState === "ready" ? discoverSnapshot.entries : {};
   const token = safeCall(getAccessToken, "");
   const cachedUser = token ? safeCall(getStoredUser, null) : null;
   const userState = cachedUser
@@ -106,7 +125,9 @@ function buildInitialProfileData() {
     reduceMotion: prefs.motion !== "full",
     motionClass: typeof motionClass === "function" ? motionClass(prefs) : "",
     motionLabel: MOTION_LABELS[prefs.motion] || "完整",
-    featureEntries: ready ? snapshot.entries : {},
+    featureEntries,
+    discoverEntries,
+    ...computeRecordLayout(userState.isLoggedIn, featureEntries, discoverEntries),
     entryState: ready ? "ready" : "loading",
     showWorkbench: false,
     refreshing: false,
@@ -155,13 +176,29 @@ Component({
 
     retryEntries() {
       this.stopFeatureEntries();
-      this._stopFeatureEntries = watchFeatureEntries("profile", (featureEntries, source, entryState = "ready") => {
-        patchData(this, { featureEntries, entryState });
-      });
+      this._stopFeatureEntries = [
+        watchFeatureEntries("profile", (featureEntries, source, entryState = "ready") => {
+          patchData(this, {
+            featureEntries,
+            entryState,
+            ...computeRecordLayout(this.data.isLoggedIn, featureEntries, this.data.discoverEntries),
+          });
+        }),
+        watchFeatureEntries("discover", discoverEntries => {
+          patchData(this, {
+            discoverEntries,
+            ...computeRecordLayout(this.data.isLoggedIn, this.data.featureEntries, discoverEntries),
+          });
+        }),
+      ];
     },
 
     stopFeatureEntries() {
-      if (this._stopFeatureEntries) this._stopFeatureEntries();
+      if (Array.isArray(this._stopFeatureEntries)) {
+        for (const stop of this._stopFeatureEntries) stop?.();
+      } else if (typeof this._stopFeatureEntries === "function") {
+        this._stopFeatureEntries();
+      }
       this._stopFeatureEntries = null;
     },
 
@@ -176,11 +213,15 @@ Component({
         maskedUsername: "",
         registeredAt: "",
         showWorkbench: false,
+        ...computeRecordLayout(false, this.data.featureEntries, this.data.discoverEntries),
       });
     },
 
     applyUser(user) {
-      patchData(this, buildUserPatch(user));
+      patchData(this, {
+        ...buildUserPatch(user),
+        ...computeRecordLayout(true, this.data.featureEntries, this.data.discoverEntries),
+      });
     },
 
     async loadProfile() {
@@ -265,6 +306,18 @@ Component({
     openMemeFavorites() {
       if (!canOpenFeatureEntry(this.data.featureEntries.memes)) return;
       wx.navigateTo({ url: "/packages/meme/library/index?tab=favorites" });
+    },
+
+    openMeetups() {
+      if (!canOpenFeatureEntry(this.data.discoverEntries.meetups)) return;
+      if (typeof recordRecentTool === "function") recordRecentTool("meetups");
+      wx.navigateTo({ url: discoverPath("meetups", Boolean(getAccessToken())) });
+    },
+
+    openGiftLedger() {
+      if (!canOpenFeatureEntry(this.data.discoverEntries.giftLedger)) return;
+      if (typeof recordRecentTool === "function") recordRecentTool("giftLedger");
+      wx.navigateTo({ url: discoverPath("giftLedger", Boolean(getAccessToken())) });
     },
 
     openNotebook() {

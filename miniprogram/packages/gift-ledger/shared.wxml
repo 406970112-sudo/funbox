@@ -32,9 +32,12 @@
   <view class="card">
     <view wx:for="{{people}}" wx:key="id" class="row flex" data-id="{{item.id}}" bindtap="choosePerson" hover-class="fb-tap-row" role="button">
       <template is="name" data="{{c:item}}" />
-      <text wx:if="{{!select}}" class="sub">{{item.count ? item.count + ' 笔' : '暂无往来'}}</text>
+      <view wx:if="{{!select}}" class="person-meta-col">
+        <text wx:if="{{item.balanceBadge}}" class="balance-badge balance-badge--{{item.balanceStatus}}">{{item.balanceBadge}}</text>
+        <text class="person-count">{{item.count ? item.count + ' 笔' : '暂无往来'}}</text>
+      </view>
       <view class="arrow"></view>
     </view>
   </view>
-  <view wx:if="{{!people.length}}" class="empty">{{query ? '没有找到联系人' : '还没有联系人，可以先新建一位'}}</view>
+  <view wx:if="{{!people.length}}" class="empty">{{query || contactFilter ? '没有符合条件的联系人' : '还没有联系人，可以先新建一位'}}</view>
 </template>

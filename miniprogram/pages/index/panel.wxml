@@ -107,10 +107,13 @@
     </view>
   </view>
 
-  <!-- Zero-Hidden Discover Hub (Notebook + Memes + Live Holiday Strip) -->
-  <view wx:if="{{entryState !== 'loading'}}" class="section-head discover-heading entry-fade" bindtap="openDiscover" role="button" aria-label="发现更多，查看全部入口">
-    <text class="section-title">发现更多</text>
-    <view class="discover-more"><text>全部工具</text><view class="discover-more-arrow" aria-hidden="true"></view></view>
+  <!-- Zero-Hidden Discover Hub (Meetups + Custom Pinned Tools + Live Holiday Strip) -->
+  <view wx:if="{{entryState !== 'loading'}}" class="section-head discover-heading entry-fade">
+    <text class="section-title" bindtap="openDiscover">发现更多</text>
+    <view class="discover-head-actions">
+      <button wx:if="{{canCustomizeHome}}" class="discover-custom-btn" catchtap="openCustomTools" hover-class="fb-tap-btn" aria-label="自定义首页常用工具">自定义</button>
+      <view class="discover-more" bindtap="openDiscover" role="button" aria-label="发现更多，查看全部入口"><text>全部工具</text><view class="discover-more-arrow" aria-hidden="true"></view></view>
+    </view>
   </view>
 
   <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="meetup-strip fb-snow-host" role="button" bindtap="openMeetups" hover-class="fb-tap-card">
@@ -133,14 +136,13 @@
     </block>
   </view>
 
-  <view wx:if="{{(featureEntries.notebook && featureEntries.notebook !== 'hidden') || (featureEntries.memes && featureEntries.memes !== 'hidden')}}" class="discover-pair entry-fade {{featureEntries.notebook === 'hidden' || featureEntries.memes === 'hidden' ? 'discover-pair-single' : ''}}">
-    <view wx:if="{{(featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="discover-slot fb-snow-host">
-      <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-      <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
-    </view>
-    <view wx:if="{{(featureEntries.memes && featureEntries.memes !== 'hidden')}}" class="discover-slot fb-snow-host">
-      <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-      <template is="discover-memes" data="{{status: featureEntries.memes}}" />
+  <view wx:if="{{homePinnedCards.length}}" class="discover-pair entry-fade {{homePinnedCards.length === 1 ? 'discover-pair-single' : ''}}">
+    <view wx:for="{{homePinnedCards}}" wx:key="id" class="discover-slot fb-snow-host">
+      <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-r' : 'fb-snow-cap--half-l'}}" aria-hidden="true"></view>
+      <template wx:if="{{item.id === 'notebook'}}" is="discover-notebook" data="{{status: item.status}}" />
+      <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: item.status}}" />
+      <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{status: item.status}}" />
+      <template wx:elif="{{item.id === 'party'}}" is="discover-party" />
     </view>
   </view>
 
@@ -182,6 +184,53 @@
 </view>
 
 <include src="/templates/manual-join.wxml" />
+
+<!-- Custom Home Tools Bottom Sheet -->
+<view wx:if="{{customToolsOpen}}" class="manual-mask {{motionClass}}" bindtap="closeCustomTools" catchtouchmove="noop">
+  <view class="manual-sheet custom-tools-sheet" catchtap="noop" role="dialog" aria-label="自定义首页常用工具">
+    <view class="sheet-handle" aria-hidden="true"></view>
+    <view class="sheet-heading">
+      <text class="sheet-title">自定义常用工具</text>
+      <button class="sheet-close" bindtap="closeCustomTools" aria-label="关闭">×</button>
+    </view>
+    <text class="sheet-desc">选择 1～4 个常用工具固定在首页，保存在本机</text>
+    <scroll-view class="custom-tools-scroll" scroll-y>
+      <view class="custom-tools-body">
+        <view class="custom-group-head">
+          <text class="custom-group-title">已固定在首页（{{customPinnedList.length}}/4）</text>
+          <button class="custom-reset-link" bindtap="resetCustomTools">恢复默认</button>
+        </view>
+        <view class="custom-list">
+          <view wx:for="{{customPinnedList}}" wx:key="id" class="custom-row">
+            <view class="custom-row-copy">
+              <text class="custom-row-title">{{item.title}}</text>
+              <text class="custom-row-desc">{{item.desc}}</text>
+            </view>
+            <view class="custom-row-actions">
+              <button class="custom-step-btn" data-index="{{index}}" data-delta="-1" disabled="{{index === 0}}" bindtap="movePinnedTool" aria-label="上移">↑</button>
+              <button class="custom-step-btn" data-index="{{index}}" data-delta="1" disabled="{{index === customPinnedList.length - 1}}" bindtap="movePinnedTool" aria-label="下移">↓</button>
+              <button class="custom-remove-btn" data-id="{{item.id}}" bindtap="removePinnedTool">移出</button>
+            </view>
+          </view>
+        </view>
+
+        <block wx:if="{{customAvailableList.length}}">
+          <view class="custom-group-head custom-group-head-sub">
+            <text class="custom-group-title">可添加的工具</text>
+          </view>
+          <view class="custom-add-grid">
+            <button wx:for="{{customAvailableList}}" wx:key="id" class="custom-add-card" data-id="{{item.id}}" bindtap="addPinnedTool" hover-class="fb-tap-btn">
+              <text class="custom-add-name">{{item.title}}</text>
+              <text class="custom-add-plus">＋ 添加</text>
+            </button>
+          </view>
+        </block>
+
+        <button class="sheet-submit-btn" hover-class="fb-tap-btn" bindtap="saveCustomTools">完成</button>
+      </view>
+    </scroll-view>
+  </view>
+</view>
 
 <view wx:if="{{showWebsiteDialog}}" class="website-mask {{motionClass}}" catchtouchmove="noop">
   <view class="website-dialog" role="dialog" aria-label="网址已复制，请打开浏览器粘贴访问" catchtap="noop">

@@ -6,6 +6,7 @@ const MODULES = [
   { id: "features", title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
   { id: "meetups", title: "好友组局", description: "设置展示位置、开放对象与维护状态", permission: "features.manage" },
   { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
+  { id: "templates", title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号与调整会员身份", permission: "users.read" },
   { id: "grants", title: "管理员授权", description: "按账号 ID 分配与审计权限", owner: true },

@@ -1,3 +1,4 @@
+@import "../../../templates/template-state.wxss";
 @import "../records.wxss";
 
 .record-list {
@@ -42,3 +43,7 @@
   justify-content: space-between;
   margin-top: 24rpx;
 }
+
+.record-row.compact { padding: 14rpx 20rpx; }
+.record-row.compact .record-row-footer { margin-top: 4rpx; }
+.record-chevron { margin-left: auto; }

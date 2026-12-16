@@ -8,19 +8,34 @@
         <picker range="{{years}}" bindchange="chooseYear" value="{{yearIndex}}">
           <view class="flex strong">{{year ? year + '年' : '全部年份'}}<view class="down"></view></view>
         </picker>
-        <button class="icon {{hidden ? 'hide' : 'eye'}}" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden"></button>
+        <view class="flex cover-tools">
+          <button class="icon export-icon" aria-label="导出与备份账单" bindtap="openExport"></button>
+          <button class="icon {{hidden ? 'hide' : 'eye'}}" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden"></button>
+        </view>
       </view>
       <template is="totals" data="{{sum:totals,cover:true}}"/>
+      <view class="flex between cover-foot">
+        <text>净差额 <text class="cover-net {{totals.netClass}}">{{totals.netText}}</text></text>
+        <button wx:if="{{oweCount}}" class="cover-owe-link" bindtap="showOweContacts" hover-class="fb-tap-btn">{{oweCount}} 人待回礼 ›</button>
+      </view>
     </view>
     <template is="search" data="{{query,people:tab==='contacts'}}"/>
     <view class="tabs flex">
       <button class="{{tab==='records'?'selected':''}}" data-tab="records" bindtap="switchTab">往来明细</button>
-      <button class="{{tab==='contacts'?'selected':''}}" data-tab="contacts" bindtap="switchTab">联系人</button>
+      <button class="{{tab==='contacts'?'selected':''}}" data-tab="contacts" bindtap="switchTab">联系人<text wx:if="{{oweCount}}" class="tab-badge">{{oweCount}}待回</text></button>
       <button wx:if="{{tab==='records'}}" class="filter flex {{filterLabel?'income':''}}" bindtap="filter"><view class="icon filter-icon"></view>筛选</button>
     </view>
     <block wx:if="{{tab==='contacts'}}">
-      <view class="sub caption">共 {{count}} 人，往来笔数含所有年份</view>
-      <template is="directory" data="{{people,query}}"/>
+      <scroll-view wx:if="{{balanceCounts}}" class="contact-filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="contact-filter-row">
+          <button class="contact-filter-chip {{!contactFilter?'on':''}}" data-filter="" bindtap="setContactFilter">全部 {{balanceCounts.all}}</button>
+          <button class="contact-filter-chip {{contactFilter==='owe'?'on':''}}" data-filter="owe" bindtap="setContactFilter">待回礼 {{balanceCounts.owe}}</button>
+          <button class="contact-filter-chip {{contactFilter==='over'?'on':''}}" data-filter="over" bindtap="setContactFilter">我多送 {{balanceCounts.over}}</button>
+          <button class="contact-filter-chip {{contactFilter==='even'?'on':''}}" data-filter="even" bindtap="setContactFilter">已平账 {{balanceCounts.even}}</button>
+        </view>
+      </scroll-view>
+      <view class="sub caption">共 {{count}} 人，收送差额按全部年份汇总</view>
+      <template is="directory" data="{{people,query,contactFilter}}"/>
     </block>
     <block wx:else>
       <view wx:if="{{filterLabel}}" class="criteria flex" bindtap="clear" role="button">
@@ -43,8 +58,25 @@
         <block wx:else>还没有往来，点下方「记一笔」开始记录</block>
       </view>
     </block>
-    <view class="actions flex"><button class="primary" bindtap="create" hover-class="fb-tap-btn">＋ {{tab==='contacts' ? '新建联系人' : '记一笔'}}</button></view>
+    <view class="actions flex">
+      <button wx:if="{{tab!=='contacts'}}" class="outline banquet-btn" bindtap="openBanquet" hover-class="fb-tap-btn">办酒速记</button>
+      <button class="primary" bindtap="create" hover-class="fb-tap-btn">＋ {{tab==='contacts' ? '新建联系人' : '记一笔'}}</button>
+    </view>
   </block>
+  <view wx:if="{{sheet==='export' && exportData}}" class="mask" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="flex between heading">导出与备份<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
+      <view class="export-meta">当前范围：{{exportData.scopeLabel}} · 共 {{exportData.count}} 笔</view>
+      <scroll-view scroll-y class="export-preview">
+        <text class="export-preview-text" selectable>{{exportData.previewText}}</text>
+      </scroll-view>
+      <view class="flex export-actions">
+        <button class="outline" disabled="{{!exportData.count}}" bindtap="shareExportCsv" hover-class="fb-tap-btn">导出 CSV 表格</button>
+        <button class="primary" disabled="{{!exportData.count}}" bindtap="copyExportText" hover-class="fb-tap-btn">复制汇总文本</button>
+      </view>
+      <view class="export-note">文件仅在本地生成，可通过微信发给「文件传输助手」留档</view>
+    </view>
+  </view>
   <view wx:if="{{sheet==='filter'}}" class="mask" bindtap="closeSheet">
     <view class="sheet" catchtap="noop">
       <view class="flex between heading">筛选记录<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
