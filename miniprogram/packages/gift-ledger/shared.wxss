@@ -70,10 +70,11 @@
 .number.compact { font-size: 38rpx; }
 .card, .search { background: var(--fb-surface); border-radius: 28rpx; padding: 0 26rpx; margin-bottom: 20rpx; }
 .search { height: 82rpx; margin: 22rpx 0 0; color: var(--fb-ink); border: 2rpx solid var(--fb-line); }
-.tabs { gap: 44rpx; height: 108rpx; padding: 0 10rpx; }
-.tabs button { height: 100%; position: relative; font-size: 31rpx; }
+.tabs { gap: 44rpx; height: 104rpx; margin: 6rpx 0 8rpx; padding: 0 10rpx; }
+.tabs button { display: flex; align-items: center; justify-content: center; height: 100%; position: relative; font-size: 31rpx; }
 .tabs .selected { color: var(--fb-primary); font-weight: 650; }
-.tabs .selected::after { content: ""; position: absolute; width: 80%; height: 6rpx; left: 10%; bottom: 12rpx; background: currentColor; border-radius: 6rpx; }
+/* 微信 button 的 ::after 自带边框定位和缩放。 */
+.tabs .selected::before { content: ""; position: absolute; width: 48rpx; height: 6rpx; left: 50%; transform: translateX(-50%); bottom: 14rpx; background: currentColor; border-radius: 6rpx; }
 .tabs .filter { margin-left: auto; font-size: 27rpx; gap: 10rpx; }
 .tabs .filter.income { color: var(--fb-primary); }
 .row { min-height: 106rpx; padding: 14rpx 0; box-sizing: border-box; }
