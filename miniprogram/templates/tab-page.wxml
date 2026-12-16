@@ -1,13 +1,14 @@
 <view class="tab-page {{isWinter ? 'tab-page-winter' : ''}}">
-  <scroll-view wx:if="{{visited[0]}}" class="tab-panel {{activeTab === 0 ? '' : 'tab-panel-hidden'}}" scroll-y aria-hidden="{{activeTab !== 0}}">
-    <home-panel id="home-panel" active="{{activeTab === 0}}" theme-class="{{themeClass}}" bind:selecttab="onPanelTab" />
+  <scroll-view wx:if="{{visited[0]}}" class="tab-panel {{activeTab === 0 ? '' : 'tab-panel-hidden'}}" scroll-y bindscroll="onFestivalScroll" aria-hidden="{{activeTab !== 0}}">
+    <home-panel id="home-panel" active="{{activeTab === 0}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:selecttab="onPanelTab" />
   </scroll-view>
-  <scroll-view wx:if="{{visited[1]}}" class="tab-panel {{activeTab === 1 ? '' : 'tab-panel-hidden'}}" scroll-y aria-hidden="{{activeTab !== 1}}">
-    <discover-panel id="discover-panel" active="{{activeTab === 1}}" theme-class="{{themeClass}}" />
+  <scroll-view wx:if="{{visited[1]}}" class="tab-panel {{activeTab === 1 ? '' : 'tab-panel-hidden'}}" scroll-y bindscroll="onFestivalScroll" aria-hidden="{{activeTab !== 1}}">
+    <discover-panel id="discover-panel" active="{{activeTab === 1}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" />
   </scroll-view>
   <view wx:if="{{visited[2]}}" class="tab-panel {{activeTab === 2 ? '' : 'tab-panel-hidden'}}" aria-hidden="{{activeTab !== 2}}">
-    <profile-panel id="profile-panel" active="{{activeTab === 2}}" theme-class="{{themeClass}}" theme-summary-label="{{themeSummaryLabel}}" />
+    <profile-panel id="profile-panel" bind:panelscroll="onFestivalScroll" active="{{activeTab === 2}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" theme-summary-label="{{themeSummaryLabel}}" />
   </view>
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+  <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" id="festival-weather" theme="{{festivalId}}" motion="{{snowMotion}}" tab="{{activeTab}}" bind:measure="measureFestival" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
 </view>

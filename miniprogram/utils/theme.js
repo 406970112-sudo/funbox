@@ -1,27 +1,78 @@
 const { request } = require("./request");
 const { getInteractionPreferences } = require("./ui-motion");
+const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");
+const { FESTIVALS, getFestival } = require("./festivals");
 
 const USER_THEME_KEY = "funboxThemePreferenceV1";
 const SERVER_THEME_KEY = "funboxServerDefaultThemeV1";
 
-const THEMES = ["default", "winter", "new-year"];
-const USER_CHOICES = ["auto", ...THEMES];
+const USER_CHOICES = ["auto", "default", "winter"];
+const THEMES = ["default", "winter", "new-year", ...FESTIVALS.map(item => item.id)];
+const ADMIN_CHOICES = ["auto", ...THEMES];
 const THEME_LABELS = {
   default: "默认晴日",
   winter: "冬日初雪",
   "new-year": "喜羊迎春",
 };
+for (const item of FESTIVALS) THEME_LABELS[item.id] = item.title + " · " + item.name;
 const CHOICE_LABELS = {
   auto: "跟随系统",
   ...THEME_LABELS,
 };
+const THEME_CHOICE_META = {
+  auto: { sub: "自动同步", ariaLabel: "跟随系统默认主题" },
+  default: { sub: "清爽经典", ariaLabel: "切换为默认晴日主题" },
+  "new-year": { sub: "新年烟花", ariaLabel: "切换为喜羊迎春新年主题" },
+  winter: { sub: "冰蓝飘雪", ariaLabel: "切换为冬日初雪主题" },
+};
+
+function buildThemeChoices(ids) {
+  return ids.map(id => {
+    const festival = getFestival(id);
+    return festival ? {
+      id, name: festival.title, sub: festival.name, src: festival.src,
+      background: `linear-gradient(150deg, ${festival.colors[0]}, ${festival.colors[8]})`,
+      ariaLabel: `切换为${festival.title}${festival.name}主题`,
+    } : { id, name: CHOICE_LABELS[id], ...THEME_CHOICE_META[id] };
+  });
+}
+
 const NAV_BAR_COLORS = {
   "new-year": { frontColor: "#ffffff", backgroundColor: "#c62219", bottom: "#fff7ec" },
   default: { frontColor: "#000000", backgroundColor: "#f5f7fa" },
   winter: { frontColor: "#000000", backgroundColor: "#d7e7fb" },
 };
 
+for (const { id, colors, light } of FESTIVALS) {
+  NAV_BAR_COLORS[id] = { frontColor: light ? "#000000" : "#ffffff", backgroundColor: colors[0], bottom: colors[5] };
+}
+
 let serverCache;
+let sessionToken = "";
+let adminId = "";
+
+function currentToken() {
+  try {
+    return wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+// The grant only lives in memory and belongs to the token that requested it.
+// A device-shared or legacy preference cannot confer administrator privileges.
+function canChooseFestivals() {
+  return Boolean(adminId && sessionToken && currentToken() === sessionToken);
+}
+
+function getThemeChoices() {
+  return canChooseFestivals() ? ADMIN_CHOICES : USER_CHOICES;
+}
+
+function preferenceKey() {
+  return canChooseFestivals() ? USER_THEME_KEY + ":" + adminId : USER_THEME_KEY;
+}
+
 let inflightRefresh;
 let lastRefreshedAt = 0;
 const listeners = new Set();
@@ -32,7 +83,7 @@ function normalizeTheme(value) {
 }
 
 function normalizeUserChoice(value) {
-  return USER_CHOICES.includes(value) ? value : "auto";
+  return getThemeChoices().includes(value) ? value : "auto";
 }
 
 function normalizeServerTheme(input) {
@@ -49,23 +100,26 @@ function normalizeServerTheme(input) {
 function getUserThemeChoice() {
   if (typeof wx === "undefined" || typeof wx.getStorageSync !== "function") return "auto";
   try {
-    return normalizeUserChoice(wx.getStorageSync(USER_THEME_KEY));
-  } catch (error) {
+    const key = preferenceKey();
+    const saved = wx.getStorageSync(key);
+    return normalizeUserChoice(saved || (key !== USER_THEME_KEY && wx.getStorageSync(USER_THEME_KEY)));
+  } catch {
     return "auto";
   }
 }
 
 function setUserThemeChoice(choice) {
   const current = getUserThemeChoice();
-  const next = normalizeUserChoice(choice);
+  if (!getThemeChoices().includes(choice)) return current;
+  const next = choice;
   if (typeof wx === "undefined" || typeof wx.setStorageSync !== "function") {
     return current;
   }
   try {
-    wx.setStorageSync(USER_THEME_KEY, next);
+    wx.setStorageSync(preferenceKey(), next);
     notifyListeners();
     return next;
-  } catch (error) {
+  } catch {
     if (typeof wx.showToast === "function") {
       wx.showToast({ title: "主题偏好未保存，请稍后重试", icon: "none" });
     }
@@ -80,7 +134,7 @@ function getServerTheme() {
   }
   try {
     serverCache = normalizeServerTheme(wx.getStorageSync(SERVER_THEME_KEY));
-  } catch (error) {
+  } catch {
     serverCache = { defaultTheme: "default", revision: 0 };
   }
   return serverCache;
@@ -93,7 +147,7 @@ function setServerThemeCache(theme) {
   if (typeof wx !== "undefined" && typeof wx.setStorageSync === "function") {
     try {
       wx.setStorageSync(SERVER_THEME_KEY, next);
-    } catch (error) {
+    } catch {
       // Keep in-memory cache when storage is unavailable.
     }
   }
@@ -103,26 +157,69 @@ function setServerThemeCache(theme) {
   return next;
 }
 
+// Called immediately when login credentials change, including a 401 handled
+// in a panel that stays mounted while switching tabs.
+function resetThemeAccess() {
+  const hadGrant = Boolean(adminId);
+  adminId = "";
+  sessionToken = currentToken();
+  inflightRefresh = null;
+  lastRefreshedAt = 0;
+  if (hadGrant) notifyListeners();
+}
+
 function refreshServerTheme(options = {}) {
   const { minIntervalMs = 0 } = options;
   if (typeof wx === "undefined" || typeof wx.request !== "function") {
     return Promise.resolve(getServerTheme());
   }
+  const token = currentToken();
+  if (sessionToken !== token) resetThemeAccess();
   if (inflightRefresh) return inflightRefresh;
   if (minIntervalMs > 0 && lastRefreshedAt > 0 && (Date.now() - lastRefreshedAt) < minIntervalMs) {
     return Promise.resolve(getServerTheme());
   }
-  const pending = request({ path: "/miniprogram/theme" })
+  const path = "/miniprogram/theme";
+  const active = () => inflightRefresh === pending && token === currentToken();
+  let authenticated = Boolean(token);
+  const pending = request({ path, bearerToken: token })
+    .catch(error => {
+      if (!token || error.statusCode !== 401 || !active()) throw error;
+      // An expired login must not prevent the public default from loading.
+      if (adminId) {
+        adminId = "";
+        notifyListeners();
+      }
+      authenticated = false;
+      return request({ path });
+    })
     .then(payload => {
+      if (!active()) return getServerTheme();
       const response = typeof payload === "string" ? JSON.parse(payload) : payload;
       const incoming = response && response.theme ? response.theme : response;
-      if (incoming && THEMES.includes(incoming.defaultTheme)) {
+      const previous = adminId;
+      const valid = incoming && THEMES.includes(incoming.defaultTheme);
+      adminId = authenticated && valid && typeof response.festivalAdminId === "string"
+        ? response.festivalAdminId : "";
+      const before = getServerTheme();
+      if (valid) {
         lastRefreshedAt = Date.now();
-        return setServerThemeCache(incoming);
+        if (incoming.revision >= before.revision || !before.revision) setServerThemeCache(incoming);
+      }
+      const after = getServerTheme();
+      if (previous !== adminId && before.defaultTheme === after.defaultTheme && before.revision === after.revision) {
+        notifyListeners();
+      }
+      return after;
+    })
+    .catch(() => {
+      if (active() && adminId) {
+        adminId = "";
+        lastRefreshedAt = 0;
+        notifyListeners();
       }
       return getServerTheme();
     })
-    .catch(() => getServerTheme())
     .finally(() => {
       if (inflightRefresh === pending) inflightRefresh = null;
     });
@@ -136,6 +233,7 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
   const serverDefault = normalizedServer.defaultTheme;
   const effectiveTheme = normalizedChoice === "auto" ? serverDefault : normalizedChoice;
   const isWinter = effectiveTheme === "winter";
+  const festival = getFestival(effectiveTheme);
   const themeLabel = THEME_LABELS[effectiveTheme];
   const serverLabel = THEME_LABELS[serverDefault];
   const summaryLabel = normalizedChoice === "auto"
@@ -144,6 +242,10 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
 
   return {
     userChoice: normalizedChoice,
+    canChooseFestivals: canChooseFestivals(),
+    accentColor: festival ? festival.colors[2] : effectiveTheme === "new-year" ? "#cc3025" : "#2d5bff",
+    festivalId: festival ? festival.id : "",
+    festivalStyle: festival ? festival.style : "",
     serverDefault,
     serverRevision: normalizedServer.revision,
     effectiveTheme,
@@ -165,7 +267,7 @@ function notifyListeners() {
   for (const listener of Array.from(listeners)) {
     try {
       listener(state);
-    } catch (error) {
+    } catch {
       // Isolate listener errors so one page cannot block others.
     }
   }
@@ -203,7 +305,7 @@ function applyNavigationBarTheme(effectiveTheme = getThemeState().effectiveTheme
         payload.animation = { duration: 220, timingFunc: "easeInOut" };
       }
       wx.setNavigationBarColor(payload);
-    } catch (error) {
+    } catch {
       // Ignore in runtimes that restrict navigation bar styling.
     }
   }
@@ -214,7 +316,7 @@ function applyNavigationBarTheme(effectiveTheme = getThemeState().effectiveTheme
         backgroundColorTop: colors.backgroundColor,
         backgroundColorBottom: colors.bottom || (theme === "winter" ? "#dfebfa" : "#f5f7fa"),
       });
-    } catch (error) {
+    } catch {
       // Ignore unsupported runtime environments.
     }
   }
@@ -241,6 +343,9 @@ function getInitialPageThemeData() {
   const prefs = getInteractionPreferences();
   return {
     themeClass: state.themeClass,
+    accentColor: state.accentColor,
+    festivalId: state.festivalId,
+    festivalStyle: state.festivalStyle,
     isWinter: state.isWinter,
     themeLabel: state.themeLabel,
     themeSummaryLabel: state.summaryLabel,
@@ -252,6 +357,9 @@ function applyThemeToPageData(page, state, prefs = getInteractionPreferences()) 
   if (!page || typeof page.setData !== "function") return;
   const next = {
     themeClass: state.themeClass,
+    accentColor: state.accentColor,
+    festivalId: state.festivalId,
+    festivalStyle: state.festivalStyle,
     isWinter: state.isWinter,
     themeLabel: state.themeLabel,
     themeSummaryLabel: state.summaryLabel,
@@ -311,6 +419,8 @@ function bindPageTheme(page, options = {}) {
 }
 
 function resetThemeMemoryForTest() {
+  adminId = "";
+  sessionToken = "";
   serverCache = undefined;
   inflightRefresh = null;
   lastRefreshedAt = 0;
@@ -322,6 +432,8 @@ module.exports = {
   SERVER_THEME_KEY,
   THEMES,
   USER_CHOICES,
+  getThemeChoices,
+  buildThemeChoices,
   THEME_LABELS,
   CHOICE_LABELS,
   getUserThemeChoice,
@@ -338,5 +450,6 @@ module.exports = {
   syncPageNavTheme,
   syncPageTabBar,
   bindPageTheme,
+  resetThemeAccess,
   resetThemeMemoryForTest,
 };

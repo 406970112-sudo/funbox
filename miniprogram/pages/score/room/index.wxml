@@ -1,4 +1,5 @@
 <import src="/templates/template-state.wxml" />
+<import src="/templates/score-notice.wxml" />
 <template name="score-input">
   <view class="score-input" id="input-{{idx}}">
     <view class="editor-line">
@@ -38,7 +39,7 @@
 <view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="room-page {{motionClass}} {{isGeneral ? 'general-room' : ''}} {{room && room.status === 'waiting' ? (isGeneral ? 'room-waiting-page lobby-theme-general' : 'room-waiting-page lobby-theme-mahjong') : ''}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{settleConfettiTrigger}}" />
-  <view wx:if="{{overtakeBanner && !handoverReceipt && (overtakeBanner.isMahjong || !giftReceipt)}}" class="overtake-banner {{overtakeBanner.isMahjong ? 'overtake-banner-queshen' : ''}} {{overtakeBanner.isMahjong && giftReceipt ? 'overtake-below-receipt' : ''}}" role="status">
+  <view wx:if="{{overtakeBanner && !handoverReceipt && !giftReceipt}}" class="overtake-banner {{overtakeBanner.isMahjong ? 'overtake-banner-queshen' : ''}}" role="status">
     <view class="overtake-copy">
       <text class="overtake-title">{{overtakeBanner.isMahjong ? '新雀神登顶 · ' + overtakeBanner.name : overtakeBanner.name + ' 跃居榜首'}}</text>
       <text class="overtake-sub">当前积分 +{{overtakeBanner.pts}} 分{{overtakeBanner.isMahjong ? ' · 接掌雀神宝座' : ''}}</text>
@@ -90,7 +91,10 @@
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'roomInfo'}}">
         <view wx:if="{{syncWarning}}" class="feedback-banner{{region.skin}}" role="status">{{syncWarning}}</view>
-        <view wx:if="{{room.status === 'active'}}" class="live-header">
+        <view wx:if="{{room.status === 'active'}}" class="live-header {{giftReceipt && !handoverReceipt ? 'live-header-notice' : ''}}">
+          <view wx:if="{{giftReceipt && !handoverReceipt}}" class="score-notice-slot">
+            <template wx:for="{{[giftReceipt]}}" wx:key="version" is="score-notice" data="{{label:item.label, value:item.points}}" />
+          </view>
           <view class="live-meta-col">
             <text class="live-title">{{room.name}}</text>
             <view class="live-sub-row">
@@ -719,18 +723,7 @@
     <text class="gift-receipt-check" aria-hidden="true">✓</text>
     <text>{{handoverReceipt.toName}} 已接替 {{handoverReceipt.fromName}}，承接 {{handoverReceipt.pointsText}} 分</text>
   </view>
-  <block wx:elif="{{giftReceipt && room.status === 'active'}}">
-    <view wx:for="{{[giftReceipt]}}" wx:for-item="receipt" wx:key="version" class="gift-receipt {{receipt.batchId ? 'gift-receipt-action' : ''}}" role="status">
-      <text class="gift-receipt-check" aria-hidden="true">✓</text>
-      <view class="receipt-copy">
-        <text>{{receipt.reversed ? '这笔给分已撤销' : '已入账'}} · {{receipt.points}} 分</text>
-        <text wx:if="{{!receipt.reversed && receipt.details}}" class="receipt-names">{{receipt.details}}</text>
-        <text wx:if="{{!receipt.reversed && receipt.change}}" class="receipt-names">{{receipt.change}}</text>
-      </view>
-      <button wx:if="{{receipt.batchId && isHost}}" class="gift-receipt-undo" data-id="{{receipt.batchId}}" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="reverseGift">撤销</button>
-    </view>
-  </block>
-  <view wx:elif="{{motionNotice && !isGeneral && !overtakeBanner && !giftPending && !busy}}" class="motion-notice" role="status">✓ {{motionNotice}}<text wx:if="{{motionTransferSummary}}" class="motion-transfer-copy">{{motionTransferSummary}}</text></view>
+  <view wx:elif="{{motionNotice && !isGeneral && !overtakeBanner && !giftReceipt && !giftPending && !busy}}" class="motion-notice" role="status">✓ {{motionNotice}}<text wx:if="{{motionTransferSummary}}" class="motion-transfer-copy">{{motionTransferSummary}}</text></view>
   <view wx:if="{{motionScene === 'start' || motionScene === 'joined'}}" class="motion-stage" aria-hidden="true">
     <view class="motion-stage-card {{motionScene === 'joined' ? 'join-stage-card' : ''}}">
       <view wx:if="{{motionScene === 'start'}}" class="start-tiles"><view wx:for="{{motionTiles}}" wx:key="*this" class="start-tile tile-{{index}}"><view class="wind-sprite wind-{{index}}"><fb-asset class="wind-atlas" src="illustrations/mahjong-winds-atlas.png" mode="scaleToFill" /></view></view></view>

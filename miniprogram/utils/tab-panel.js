@@ -13,6 +13,9 @@ module.exports = {
   properties: {
     active: { type: Boolean, observer() { if (this._attached) syncVisibility(this); } },
     themeClass: String,
+    festivalId: String,
+    festivalStyle: String,
+    festivalMotion: String,
     themeSummaryLabel: String,
   },
   lifetimes: {

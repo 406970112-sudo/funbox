@@ -117,7 +117,6 @@ test("interaction settings switches theme cleanly and syncs nav bar + snowfall s
     { id: "auto", name: "跟随系统" },
     { id: "default", name: "默认晴日" },
     { id: "winter", name: "冬日初雪" },
-    { id: "new-year", name: "喜羊迎春" },
   ]);
   assert.equal(page.data.themeSelected, 0);
   assert.equal(page.data.isWinter, false);
@@ -134,12 +133,17 @@ test("interaction settings switches theme cleanly and syncs nav bar + snowfall s
   assert.equal(env.navCalls.at(-1).animation.duration, 220);
 
   page.selectTheme({ currentTarget: { dataset: { id: "new-year" } } });
-  assert.equal(page.data.themeSelected, 3);
-  assert.equal(page.data.isWinter, false);
+  assert.equal(page.data.themeSelected, 2);
+  assert.equal(page.data.themeClass, "theme-winter");
+  assert.equal(env.storage[theme.USER_THEME_KEY], "winter");
+
+  theme.setServerThemeCache({ defaultTheme: "new-year", revision: 1 });
+  page.selectTheme({ currentTarget: { dataset: { id: "auto" } } });
   assert.equal(page.data.themeClass, "theme-new-year");
   assert.equal(env.navCalls.at(-1).frontColor, "#ffffff");
   assert.equal(env.navCalls.at(-1).backgroundColor, "#c62219");
   assert.equal(env.bgCalls.at(-1).backgroundColorBottom, "#fff7ec");
+  theme.setServerThemeCache({ defaultTheme: "default", revision: 2 });
 
   page.selectTheme({ currentTarget: { dataset: { id: "auto" } } });
   assert.equal(page.data.themeClass, "");
@@ -259,8 +263,15 @@ test("admin theme page loads, publishes default theme with revision, and updates
   await publishNewYear;
   assert.deepEqual(env.requests.at(-1).data, { defaultTheme: "new-year", revision: 2 });
   assert.equal(page.data.currentLabel, "喜羊迎春");
+  assert.equal(page.data.options.length, 20);
   assert.equal(theme.getThemeState().themeClass, "theme-new-year");
   theme.setUserThemeChoice("winter");
+  page.selectTheme({ currentTarget: { dataset: { id: "dragon-boat" } } });
+  const publishFestival = page.publish();
+  env.confirm();
+  await publishFestival;
+  assert.deepEqual(env.requests.at(-1).data, { defaultTheme: "dragon-boat", revision: 3 });
+  assert.equal(page.data.currentLabel, "端午节 · 粽香龙舟");
   assert.equal(theme.getThemeState().themeClass, "theme-winter");
 });
 
@@ -346,7 +357,8 @@ test("fb-snow component scales flakes by motion level and custom-tab-bar syncs t
   assert.equal(tabBar.data.paused, true);
   tabDef.pageLifetimes.show.call(tabBar);
   assert.equal(tabBar.data.paused, false);
-  theme.setUserThemeChoice("new-year");
+  theme.setServerThemeCache({ defaultTheme: "new-year", revision: 5 });
+  theme.setUserThemeChoice("auto");
   assert.equal(tabBar.data.isWinter, false);
   assert.equal(tabBar.data.themeClass, "theme-new-year");
   theme.setUserThemeChoice("default");

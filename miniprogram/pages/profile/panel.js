@@ -154,6 +154,12 @@ Component({
       this.loadProfile();
     },
 
+    onPanelScroll(event) {
+      if (this.data.active && this.data.festivalId && this.data.festivalMotion !== "off") {
+        this.triggerEvent("panelscroll", { scrollTop: event.detail.scrollTop });
+      }
+    },
+
     onPullDownRefresh() {
       if (this.data.refreshing) return;
       this.setData({ refreshing: true });

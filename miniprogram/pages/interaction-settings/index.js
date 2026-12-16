@@ -1,27 +1,13 @@
 const { withTemplate } = require("../../utils/template-host");
 const { getInteractionPreferences, setInteractionPreferences, motionClass } = require("../../utils/ui-motion");
-const { USER_CHOICES, CHOICE_LABELS, getThemeState, setUserThemeChoice, watchTheme, applyNavigationBarTheme } = require("../../utils/theme");
+const { USER_CHOICES, getThemeChoices, buildThemeChoices, getThemeState, setUserThemeChoice, watchTheme, applyNavigationBarTheme } = require("../../utils/theme");
 const haptics = require("../../utils/haptics");
 
 const levels = [
   { id: "full", name: "完整", hint: "显示分数变化、卡片切换、主题特效和游戏动画。" },
-  { id: "light", name: "轻量", hint: "省略长动画，保留少量飘雪或花瓣、轻触和短过渡。" },
+  { id: "light", name: "轻量", hint: "减少节日特效和飘雪，保留轻触和短过渡。" },
   { id: "off", name: "关闭", hint: "关闭主题特效和页面动画，保留文字提示、主题配色与长按确认。" },
 ];
-
-const THEME_CHOICE_META = {
-  auto: { sub: "自动同步", ariaLabel: "跟随系统默认主题" },
-  default: { sub: "清爽经典", ariaLabel: "切换为默认晴日主题" },
-  "new-year": { sub: "新年烟花", ariaLabel: "切换为喜羊迎春新年主题" },
-  winter: { sub: "冰蓝飘雪", ariaLabel: "切换为冬日初雪主题" },
-};
-
-const themeChoices = USER_CHOICES.map(id => ({
-  id,
-  name: CHOICE_LABELS[id],
-  sub: (THEME_CHOICE_META[id] && THEME_CHOICE_META[id].sub) || "主题配色",
-  ariaLabel: (THEME_CHOICE_META[id] && THEME_CHOICE_META[id].ariaLabel) || `切换为${CHOICE_LABELS[id]}主题`,
-}));
 
 function buildThemeHint(state) {
   if (state.userChoice === "auto") {
@@ -37,7 +23,7 @@ Page(withTemplate("account.preferences", {
     prefs: { motion: "full" },
     sampleDone: false,
     confetti: 0,
-    themeChoices,
+    themeChoices: buildThemeChoices(USER_CHOICES),
     themeSelected: 0,
     themeState: getThemeState(),
     themeClass: "",
@@ -71,10 +57,11 @@ Page(withTemplate("account.preferences", {
 
   applyThemeState(state, options = {}) {
     const { animateNav = false } = options;
-    const themeSelected = Math.max(0, USER_CHOICES.indexOf(state.userChoice));
+    const choices = getThemeChoices();
     this.setData({
       themeState: state,
-      themeSelected,
+      themeSelected: Math.max(0, choices.indexOf(state.userChoice)),
+      ...(choices.length !== this.data.themeChoices.length ? { themeChoices: buildThemeChoices(choices) } : {}),
       themeClass: state.themeClass,
       isWinter: state.isWinter,
       themeHint: buildThemeHint(state),
@@ -94,9 +81,8 @@ Page(withTemplate("account.preferences", {
 
   selectTheme(event) {
     const choice = event.currentTarget.dataset.id;
-    if (!USER_CHOICES.includes(choice) || choice === this.data.themeState.userChoice) return;
-    setUserThemeChoice(choice);
-    this.applyThemeState(getThemeState(), { animateNav: true });
+    if (!getThemeChoices().includes(choice) || choice === this.data.themeState.userChoice) return;
+    if (setUserThemeChoice(choice) !== choice) return;
     if (haptics && haptics.tapLight) haptics.tapLight();
   },
 

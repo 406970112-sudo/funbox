@@ -70,14 +70,4 @@ function readDraft(page, room, actor, people, pending) {
   } catch (_) { return null; }
 }
 
-function receiptDetails(op,people) {
-  const changes = new Map();
-  for (const a of op.allocations) {
-    changes.set(op.actor,(changes.get(op.actor)||0) - a.points);
-    changes.set(a.toParticipantId,(changes.get(a.toParticipantId)||0) + a.points);
-  }
-  return { details: people.filter(p => p.id !== op.actor && changes.has(p.id))
-    .map(p => p.displayName + " " + formatScore(changes.get(p.id))).join(" · "),
-    selfDelta: changes.get(op.actor) || 0 };
-}
-module.exports = { calculateDraft, draftFields, boardRows, readDraft, writeDraft, receiptDetails };
+module.exports = { calculateDraft, draftFields, boardRows, readDraft, writeDraft };

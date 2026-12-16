@@ -63,6 +63,7 @@
     "fb-toast": "/components/fb-toast/index",
     "fb-confetti": "/components/fb-confetti/index",
     "fb-new-year": "/components/fb-new-year/index",
+    "fb-festival": "/components/fb-festival/index",
     "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [

@@ -27,9 +27,12 @@ test("new year effects scale with motion, suspend on hide and resume on show", t
   assert.deepEqual(instance.data.particles, full);
 });
 
-test("a saved new year choice stays local and switching back restores each theme", t => {
-  const storage = new Map();
+test("an admin's saved new year choice is restored only after reauthorization", async t => {
+  const storage = new Map([["accessToken", "session"]]);
   global.wx = {
+    request: req => req.success({ statusCode: 200, data: {
+      theme: { defaultTheme: "winter", revision: 3 }, festivalAdminId: "admin",
+    } }),
     getStorageSync: key => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
   };
@@ -37,9 +40,11 @@ test("a saved new year choice stays local and switching back restores each theme
     theme.resetThemeMemoryForTest();
     delete global.wx;
   });
-  theme.setServerThemeCache({ defaultTheme: "winter", revision: 3 });
+  await theme.refreshServerTheme();
   theme.setUserThemeChoice("new-year");
   theme.resetThemeMemoryForTest();
+  assert.equal(theme.getThemeState().effectiveTheme, "winter");
+  await theme.refreshServerTheme();
   const page = {
     data: theme.getInitialPageThemeData(),
     setData(patch) { Object.assign(this.data, patch); },

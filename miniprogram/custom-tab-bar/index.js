@@ -23,6 +23,7 @@ function buildInitialData() {
     selected: routeIndex >= 0 ? routeIndex : 0,
     isWinter: Boolean(theme.isWinter),
     themeClass: theme.themeClass || "",
+    festivalStyle: theme.festivalStyle || "",
     hidden: false,
     paused: false,
     list: TAB_LIST,
@@ -43,6 +44,7 @@ Component({
         }
         initialSync = false;
         if (this.data.isWinter !== state.isWinter) next.isWinter = state.isWinter;
+        if (this.data.festivalStyle !== state.festivalStyle) next.festivalStyle = state.festivalStyle || "";
         if (this.data.themeClass !== state.themeClass) next.themeClass = state.themeClass;
         if (Object.keys(next).length) this.setData(next);
       }, { refresh: false });

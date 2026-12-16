@@ -14,7 +14,7 @@ const PERMISSIONS = [
   { id: "users.read", label: "查看用户", hint: "检索账号与查看身份变更记录" },
   { id: "users.role", label: "调整会员", hint: "修改普通/VIP/SVIP 身份（自动包含查看用户）" },
   { id: "feedback.manage", label: "处理反馈", hint: "查看反馈详情、截图并回复用户" },
-  { id: "features.manage", label: "管理功能入口", hint: "控制各位置展示、人群与维护开关" },
+  { id: "features.manage", label: "管理功能入口", hint: "控制入口、人群与维护开关，发布默认主题" },
 ];
 const PAGE_SIZE = 20;
 const ROLE_LABELS = { normal: "普通用户", vip: "VIP", svip: "SVIP", admin: "网页管理员" };

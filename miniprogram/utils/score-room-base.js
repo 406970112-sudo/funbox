@@ -633,16 +633,10 @@ module.exports = {
       Number(room.version) === Number(previousRoom.version) + 1 && !this.motionResuming &&
       !this.realtimeMotionBaseline && !this.writesPaused();
     const settledNow = liveChange && room.status === "settled";
-    const mahjongThroneSwapped = Boolean(
-      liveChange && room.gameType === "mahjong" && room.status === "active" &&
-      prevLeader && nextLeader && prevLeader.id !== nextLeader.id
-    );
-    const generalLeaderOvertaken = Boolean(
-      liveChange && room.gameType === "generic" && room.status === "active" &&
+    // The sender already gets a receipt, including when a push beats the POST.
+    const announceLeader = liveChange && room.status === "active" &&
       !this.giftOperation && !this.data.giftReceipt && !this.data.busy &&
-      prevLeader && nextLeader && prevLeader.id !== nextLeader.id &&
-      nextLeader.pts >= 10
-    );
+      prevLeader && nextLeader && prevLeader.id !== nextLeader.id;
 
     this.setData({
       loading: false,
@@ -691,10 +685,10 @@ module.exports = {
     if (removed.length && room.status === "active") writeDraft(this,recipients);
     if (this.data.scoreKeyboard && (!recipients.length || (isGeneral && !expandedId))) this.resetKeyboard();
     if (this.data.giftReceipt?.batchId && !giftHistory.some(item => item.id === this.data.giftReceipt.batchId && !item.reversed)) this.clearGiftReceipt();
-    if (mahjongThroneSwapped) {
+    if (announceLeader && room.gameType === "mahjong") {
       if (shouldCelebrate()) this.showOvertakeBanner(nextLeader.name, nextLeader.pts, "mahjong");
       else this.showRoomToast(nextLeader.name + " 登顶雀神 +" + nextLeader.pts + " 分");
-    } else if (generalLeaderOvertaken) {
+    } else if (announceLeader && room.gameType === "generic" && nextLeader.pts >= 10) {
       if (shouldCelebrate()) this.showOvertakeBanner(nextLeader.name, nextLeader.pts, "generic");
       else this.showRoomToast(nextLeader.name + " 跃居榜首 +" + nextLeader.pts + " 分");
     }

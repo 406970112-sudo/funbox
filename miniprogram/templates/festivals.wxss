@@ -1,0 +1,115 @@
+/* All seventeen palettes come from utils/festivals. Keep controls and content
+   in the original panel layout. Only the cover uses light text on dark themes. */
+.festive {
+  --fb-canvas: var(--fest-base);
+  --fb-ink: var(--fest-ink);
+  --fb-ink-secondary: var(--fest-ink);
+  --fb-muted: var(--fest-muted);
+  --fb-subtle: var(--fest-muted);
+  --fb-primary: var(--fest-primary);
+  --fb-primary-soft: var(--fest-tint);
+  --fb-line: var(--fest-tint);
+  color: var(--fest-ink);
+}
+
+.home-page.festive,
+.profile-page.festive {
+  background: linear-gradient(180deg, var(--fest-top) 0, var(--fest-sky) 164rpx, var(--fest-base) 274rpx);
+}
+.discover-page.festive {
+  background: linear-gradient(180deg, var(--fest-top) 0, var(--fest-sky) 264rpx, var(--fest-base) 378rpx);
+}
+.preferences.festive, .meet-page.festive, .ledger.festive {
+  background: linear-gradient(180deg, var(--fest-top), var(--fest-base) 190rpx);
+}
+.festive .home-hero, .festive .discover-hero, .festive .profile-hero,
+.festive .topbar, .festive .section-head, .festive .group-head,
+.festive .brand-group, .festive .discover-headline, .festive .discover-sub { position: relative; }
+
+.festival-header {
+  position: absolute;
+  left: -30rpx;
+  top: -20rpx;
+  width: 750rpx;
+  height: 104rpx;
+  overflow: hidden;
+  pointer-events: none;
+}
+.discover-page .festival-header { height: 184rpx; }
+.festive .section-head, .festive .group-head { z-index: 2; }
+.festival-scene {
+  position: absolute;
+  left: 41%;
+  bottom: -44rpx;
+  width: 296rpx;
+  height: 128rpx;
+  margin-left: -148rpx;
+  pointer-events: none;
+}
+.discover-page .festival-scene { left: 43%; width: 275rpx; margin-left: -137rpx; }
+.profile-page .festival-scene { left: 37%; width: 184rpx; margin-left: -92rpx; }
+.festive .section-note, .festive .group-note { position: relative; color: var(--fest-muted); }
+.festive .section-title::after, .festive .group-title::after {
+  content: "✦";
+  position: absolute;
+  color: var(--fest-shine);
+  margin-left: 8rpx;
+  font-size: 20rpx;
+}
+.festive .fb-brand, .festive .discover-headline { color: var(--fest-title); }
+.festive .discover-accent { color: var(--fest-accent); }
+.festive .discover-sub { color: var(--fest-subtitle); }
+.festive .brand-tag, .festive .account-pill, .festive .settings-pill {
+  background: rgba(255,255,255,.94);
+  color: var(--fest-primary);
+  border-color: transparent;
+}
+.festive .account-name, .festive .account-arrow, .festive .settings-pill-arrow,
+.festive .category-active, .festive .holiday-count, .festive .holiday-mini-day,
+.festive .theme-tile--active .tile-sub { color: var(--fest-primary); }
+.festive .account-dot, .festive .holiday-mini-month, .festive .avatar-fallback,
+.festive .quick-scan-btn {
+  background: linear-gradient(120deg, var(--fest-shine), var(--fest-primary));
+  color: white;
+}
+.festive .quick-code-btn { background: var(--fest-mist); color: var(--fest-primary); border-color: #fff; }
+.festive .scene-card, .festive .holiday-entry { position: relative; border-color: rgba(255,255,255,.9); }
+.festive .mahjong-card, .festive .holiday-entry {
+  background: linear-gradient(112deg, var(--fest-tint), var(--fest-mist));
+}
+.festive .poker-card { background: linear-gradient(120deg, var(--fest-rose), var(--fest-mist)); }
+.festive .general-card { background: linear-gradient(120deg, var(--fest-ice), var(--fest-tint)); }
+.festive .scene-title, .festive .discover-title { color: var(--fest-ink); }
+.festive .scene-desc, .festive .discover-desc { color: var(--fest-muted); }
+.festive .scene-tag, .festive .quick-code-btn { color: var(--fest-primary); }
+.festive .scene-tag { background: rgba(255,255,255,.85); }
+.festival-pattern {
+  position: absolute;
+  pointer-events: none;
+  right: 0;
+  bottom: 0;
+  width: 71%;
+  height: 100%;
+}
+.bento-pair .festival-pattern { width: 96%; height: 73%; opacity: .74; }
+.festive .recent-section, .festive .service-row, .festive .identity-card,
+.festive .discover-search, .festive .website-card { border-color: var(--fest-tint); }
+.festive .identity-badge, .festive .theme-default-pill, .festive .meetup-add,
+.festive .recent-pill, .festive .discover-custom-btn, .festive .website-button {
+  color: var(--fest-primary);
+  background: var(--fest-tint);
+}
+.festive .category-seg { background: var(--fest-ice); }
+.festive .holiday-banner, .festive .identity-card, .festive .guest-card {
+  background: linear-gradient(110deg, #fff 24%, var(--fest-mist));
+}
+.festive .theme-tile--active { background: var(--fest-base); border-color: var(--fest-primary); }
+.festive .tile-check { background: var(--fest-primary); }
+.festive .preview { background: var(--fest-tint); color: var(--fest-primary); }
+.theme-dragon-boat .mahjong-card, .theme-dragon-boat .holiday-entry {
+  background: linear-gradient(108deg, #d8f6e8 6%, #eaf9dd 70%, #d5f2ec);
+}
+.theme-dragon-boat .general-card { background: linear-gradient(110deg, #daeef4, #edf9ff); }
+.theme-dragon-boat .poker-card { background: linear-gradient(110deg, #ffebd6, #fff4e7); }
+.theme-dragon-boat .quick-scan-btn { background: linear-gradient(112deg, #15a98b, #007a65); }
+.theme-dragon-boat .quick-code-btn { background: #fffdf2; }

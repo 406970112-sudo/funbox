@@ -142,8 +142,12 @@ test("all native pages follow local and system themes while preserving inputs", 
   for (const name of pages) {
     const page = name === "index" ? index : await app.push(name, { id: "1" });
     assert.equal(page.data.ready, true);
-    for (const [choice, cls, color] of [["winter", "theme-winter", "#d7e7fb"], ["new-year", "theme-new-year", "#c62219"], ["default", "", "#f5f7fa"]]) {
-      theme.setUserThemeChoice(choice);
+    for (const [choice, cls, color] of [["winter", "theme-winter", "#d7e7fb"], ["new-year", "theme-new-year", "#c62219"], ["mid-autumn", "theme-mid-autumn", "#161e54"], ["default", "", "#f5f7fa"]]) {
+      if (theme.USER_CHOICES.includes(choice)) theme.setUserThemeChoice(choice);
+      else {
+        theme.setServerThemeCache({ defaultTheme: choice, revision: 2 });
+        theme.setUserThemeChoice("auto");
+      }
       assert.equal(page.data.themeClass, cls);
       assert.equal(app.nav.at(-1), color);
       if (name === "editor") assert.equal(page.data.amount, "1.01");

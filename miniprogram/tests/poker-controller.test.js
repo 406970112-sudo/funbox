@@ -41,6 +41,25 @@ test('settle action uses fixed room rate and closes the ledger',async()=>{const 
 test('unchanged waiting snapshot still checks account binding after login return',async()=>{const r=room();r.currentZhaJinHuaHand=null;const p=page(r);await p.applyRoom(r);let checks=0;p.maybeBindParticipantAccount=()=>checks++;await p.applyRoom({...r});assert.equal(checks,1);});
 test('poker delegates a single native network subscription to base and removes it on hide',()=>{const p=page();let added=0,removed=0,handler;wx.onNetworkStatusChange=f=>{added++;handler=f;};wx.offNetworkStatusChange=f=>{assert.equal(f,handler);removed++;};wx.getNetworkType=o=>o.success({networkType:'wifi'});p.onLoad({});p.onShow();assert.equal(added,1);p.onHide();assert.equal(removed,1);p.onUnload();assert.equal(removed,1);delete wx.onNetworkStatusChange;delete wx.offNetworkStatusChange;delete wx.getNetworkType;});
 
+test('confirmed bonuses show the player count once without launching a celebration', async t => {
+ t.mock.timers.enable({apis:['setTimeout']});
+ const r = room();
+ r.currentZhaJinHuaHand.phase = 'bonus';
+ const p = page(r);
+ t.after(()=>p.onHide());
+ await p.applyRoom(r);
+ p.enableBonuses();
+ for (const id of ['a','b']) p.chooseBonus({currentTarget:{dataset:{id,kind:'baozi'}}});
+ p.toggleBonusCheck();
+ await p.confirmBonus({currentTarget:{dataset:{}}});
+ assert.equal(p.data.settleConfettiTrigger,0);
+ assert.equal(p.data.pokerNotice.label,'已为');
+ assert.equal(p.data.pokerNotice.value,2);
+ assert.equal(p.data.pokerNotice.unit,'人登记喜钱');
+ t.mock.timers.tick(1600);
+ assert.equal(p.data.pokerNotice,null);
+});
+
 function confirmedFollow() {
  const before = room();
  before.currentZhaJinHuaHand = {...before.currentZhaJinHuaHand, actions: [], potPoints: 2, currentTurnParticipantId: 'b', players: [
@@ -55,6 +74,46 @@ function confirmedFollow() {
  after.currentZhaJinHuaHand.currentTurnParticipantId = 'a';
  return {before, after};
 }
+
+for (const [actionType,label] of [['follow','已跟注'],['raise','已加注']]) {
+ test('only the confirmed actor sees the '+actionType+' notice with the actual point change', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {before,after} = confirmedFollow();
+  after.currentZhaJinHuaHand.actions[0].actionType=actionType;
+  const other = page(before);
+  t.after(()=>other.onHide());
+  await other.applyRoom(after);
+  assert.equal(other.data.pokerNotice,null);
+  const p = page({...before,selfParticipantId:'b'});
+  t.after(()=>p.onHide());
+  const updated = {...after,selfParticipantId:'b'};
+  await p.applyRoom(updated);
+  assert.equal(p.data.pokerNotice.label,label);
+  assert.equal(p.data.pokerNotice.value,2);
+  assert.equal(p.data.pokerNotice.unit,'分');
+  t.mock.timers.tick(1200);
+  await p.applyRoom(structuredClone(updated));
+  assert.equal(p.data.pokerNotice.value,2);
+  t.mock.timers.tick(400);
+  assert.equal(p.data.pokerNotice,null);
+ });
+}
+
+test('reduced motion keeps the confirmed poker amount readable without animating or replaying it after reconnect', async t=>{
+ const {before,after}=confirmedFollow();
+ before.selfParticipantId=after.selfParticipantId='b';
+ const p=page(before);
+ t.after(()=>p.onHide());
+ p.data.reducedMotion=true;
+ await p.applyRoom(after);
+ assert.equal(p.data.pokerNotice?.value,2);
+ assert.deepEqual(p.data.pokerMotion,[]);
+ const recovering=page(before);
+ t.after(()=>recovering.onHide());
+ recovering.realtimeMotionBaseline={};
+ await recovering.applyRoom(after);
+ assert.equal(recovering.data.pokerNotice,null);
+});
 
 function deferPokerGeometry(t) {
  const ticks = [];
@@ -266,7 +325,7 @@ for (const reduced of [false,true]) {
   t.mock.timers.tick(401);
   assert.equal(calls.length,1);
   assert.equal(calls[0].input.actionType,'look');
-  assert.equal(p.data.lookFanVisible,false);
+  assert.equal(p.data.pokerNotice,null);
   assert.equal(p.data.lookState,'sending');
   p.cancelLookHold();
   const after=room();
@@ -274,12 +333,12 @@ for (const reduced of [false,true]) {
   after.currentZhaJinHuaHand.players[0].seen=true;
   finishAction(after);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(p.data.lookFanVisible,!reduced);
+  assert.equal(p.data.pokerNotice.label,'已看牌，跟注');
+  assert.equal(p.data.pokerNotice.value,4);
   assert.equal(p.data.poker.followPoints,4);
   assert.equal(p.data.lookState,'');
-  if (reduced) assert.match(p.data.toastText,/已看牌/);
   p.onHide();
-  assert.equal(p.data.lookFanVisible,false);
+  assert.equal(p.data.pokerNotice,null);
  });
 }
 test('look hold cancels on drag out, page hide and a newer snapshot', async t=>{
@@ -306,7 +365,7 @@ test('a timed out look can only check the hand until it synchronizes', async t=>
  t.mock.timers.tick(405);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(p.data.lookState,'unknown');
- assert.equal(p.data.lookFanVisible,false);
+ assert.equal(p.data.pokerNotice,null);
  assert.equal(p.data.poker.canAct,false);
  await p.follow();
  assert.equal(calls.length,1);
@@ -355,7 +414,7 @@ test('another seat cannot confirm a pending look after an identity change', asyn
  finishAction(after);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(p.data.lookState,'');
- assert.equal(p.data.lookFanVisible,false);
+ assert.equal(p.data.pokerNotice,null);
  assert.equal(p.data.poker.followPoints,2);
  p.onHide();
 });

@@ -1,6 +1,6 @@
-const { calculateDraft, draftFields, boardRows, writeDraft, receiptDetails } = require("./score-editor");
+const { calculateDraft, draftFields, boardRows, writeDraft } = require("./score-editor");
 const { submitScoreGifts, getGiftReceipt } = require("./score-api");
-const { createClientActionId } = require("./score-ux");
+const { SCORE_NOTICE_MS, createClientActionId } = require("./score-ux");
 const { parsePoints } = require("./score-format");
 const haptics = require("./haptics");
 
@@ -37,6 +37,13 @@ function tableDraft(seats, recipients) {
 
 function canChange(page) {
   return !page.data.restoreDraft && !page.data.busy && !page.data.giftPending && !page.data.departedSeat;
+}
+
+function receiptLabel(allocations, participants, reversed) {
+  if (reversed) return "已撤销";
+  if (allocations.length > 1) return `已给 ${allocations.length} 人，共`;
+  const recipient = participants.find(person => person.id === allocations[0].toParticipantId);
+  return recipient?.displayName ? "已给" + recipient.displayName : "已给出";
 }
 
 const giftMethods = {
@@ -207,7 +214,7 @@ const giftMethods = {
     }
     const allocations = draft.allocations;
     const op = { roomId: room.id, actor: this.currentParticipantId(room), version: room.version,
-      before: this.data.self?.totalPoints, actionId: createClientActionId(), allocations };
+      actionId: createClientActionId(), allocations };
     if (op.actor) {
       try { wx.setStorageSync(pendingKey(op.roomId, op.actor), op); } catch (_) {
         // The active page still retains the operation if local storage is full.
@@ -304,23 +311,26 @@ const giftMethods = {
     if (op !== this.giftOperation || this.pageActive === false) return;
     this.releaseGift(op);
     this.resetGiftEdits();
-    this.setData({ giftRosterReview: "", expandedId: "" });
+    this.setData({ busy: true, giftRosterReview: "", expandedId: "" });
     this.updateGiftDraft(this.data.recipients.map(person => ({ ...person, pointsInput: "" })), false);
     try {
       await this.applyRoom(room);
+      if (this.writesPaused() || this.data.room?.id !== room.id || this.data.room.status !== "active") return;
+      const item = this.data.giftHistory.find(entry => entry.id === batchId);
+      const points = op.allocations.reduce((sum, allocation) => sum + allocation.points, 0);
+      const label = receiptLabel(op.allocations, room.participants, item?.reversed);
+      this.clearGiftReceipt();
+      clearTimeout(this._overtakeTimer);
+      this._overtakeTimer = null;
+      if (!item?.reversed) haptics.notifySuccess();
+      this.setData({
+        overtakeBanner: null,
+        giftReceipt: { label, points, version: room.version, batchId: item && !item.reversed ? batchId : "" },
+      });
+      this.giftReceiptTimer = setTimeout(() => this.clearGiftReceipt(), SCORE_NOTICE_MS);
     } finally {
-      this.setData({busy:false});
+      this.setData({ busy: false });
     }
-    if (this.writesPaused() || this.data.room?.id !== room.id || this.data.room.status !== "active") return;
-    const item = this.data.giftHistory.find(entry => entry.id === batchId);
-    const canReverse = this.data.isHost && item?.canReverse;
-    const points = op.allocations.reduce((sum, allocation) => sum + allocation.points, 0);
-    this.clearGiftReceipt();
-    if (!item?.reversed) haptics.notifySuccess();
-    const { details, selfDelta } = receiptDetails(op,room.participants);
-    const change = Number.isFinite(op.before) && selfDelta ? "我 " + op.before + " → " + (op.before+selfDelta) : "";
-    this.setData({giftReceipt: { details, change, version: room.version, points, batchId: canReverse ? batchId : "", reversed: !!item?.reversed }});
-    this.giftReceiptTimer = setTimeout(() => this.clearGiftReceipt(), canReverse ? 5000 : 2900);
   },
 };
 

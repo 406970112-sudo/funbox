@@ -1,0 +1,41 @@
+<template name="theme-tile">
+  <view class="tile-stage tile-stage--{{item.id}}" style="{{item.src ? 'background:' + item.background : ''}}" aria-hidden="true">
+    <block wx:if="{{item.id === 'auto'}}">
+      <view class="stage-auto-brand"></view>
+      <view class="stage-auto-card stage-auto-card--left"></view>
+      <view class="stage-auto-card stage-auto-card--right"></view>
+      <view class="stage-auto-badge">
+        <view class="stage-auto-icon"></view>
+      </view>
+    </block>
+    <block wx:elif="{{item.id === 'winter'}}">
+      <view class="stage-top-row">
+        <view class="stage-brand stage-brand--winter"></view>
+        <view class="stage-flake"></view>
+      </view>
+      <view class="stage-cards">
+        <view class="stage-card stage-card--frost"></view>
+        <view class="stage-card stage-card--mint-frost"></view>
+      </view>
+    </block>
+    <block wx:elif="{{item.id === 'new-year'}}">
+      <view class="stage-ram"></view>
+    </block>
+    <image wx:elif="{{item.src}}" src="{{item.src}}" mode="aspectFit" class="festival-thumb" />
+    <block wx:else>
+      <view class="stage-top-row">
+        <view class="stage-brand"></view>
+        <view class="stage-sun"></view>
+      </view>
+      <view class="stage-cards">
+        <view class="stage-card stage-card--white"></view>
+        <view class="stage-card stage-card--mint"></view>
+      </view>
+    </block>
+    <view wx:if="{{selected}}" class="tile-check">
+      <view class="tile-check-mark"></view>
+    </view>
+  </view>
+  <text class="tile-name">{{item.name}}</text>
+  <text class="tile-sub">{{published ? '当前默认' : item.sub}}</text>
+</template>

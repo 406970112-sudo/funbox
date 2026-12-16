@@ -117,8 +117,8 @@
 .dock-notice,.dock-preview { font-size:24rpx; color:#485d7e; margin-bottom:12rpx; line-height:34rpx; overflow-wrap:anywhere; }
 .dock-preview { max-height:68rpx; }
 .dock-notice { color:#b54a35; }
-.receipt-copy { flex:1; min-width:0; }
-.receipt-names { display:block; max-width:66vw; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; font-weight:550; }
+.live-header-notice { background:#f5f7fa; box-shadow:none; }
+.live-header-notice .live-meta-col, .live-header-notice .live-actions { visibility:hidden; }
 .panel-head, .panel-link { justify-content:space-between; }
 .panel-head { margin-bottom:20rpx; }
 .panel-link { border-bottom:1rpx solid var(--fb-line); line-height:98rpx; font-size:28rpx; font-weight:650; color:var(--fb-ink); }

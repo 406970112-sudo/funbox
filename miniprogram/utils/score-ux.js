@@ -1,5 +1,6 @@
 const { parsePoints, formatHistoryTime } = require('./score-format');
 const MAX = 2147483647;
+const SCORE_NOTICE_MS = 1600;
 function createClientActionId() {
   return `score-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
@@ -33,7 +34,7 @@ function canCancelRoom(room, isHost) {
   if (room.status !== 'waiting' && !(room.status === 'active' && ['generic', 'mahjong'].includes(room.gameType))) return false;
   return !(room.giftBatches || []).length && !(room.rounds || []).length && !(room.zhaJinHuaHands || []).length && !room.currentRound && !room.currentZhaJinHuaHand;
 }
-module.exports = { createClientActionId, giftDraft, giftHistory, canCancelRoom };
+module.exports = { SCORE_NOTICE_MS, createClientActionId, giftDraft, giftHistory, canCancelRoom };
 
 // All money comes from the server settlement, in integer cents.
 function settlementView(room, selfId) {

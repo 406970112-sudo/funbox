@@ -281,4 +281,35 @@ func TestMiniThemeSettingsPermissionsAndRevision(t *testing.T) {
 	if festive.Theme.DefaultTheme != miniadmin.ThemeNewYear || festive.Theme.Revision != 2 {
 		t.Fatalf("unexpected new year theme: %+v", festive.Theme)
 	}
+
+	ids := []string{"new-years-day", "valentine", "lantern", "womens-day", "arbor", "qingming",
+		"labour", "mothers-day", "children", "dragon-boat", "qixi", "teachers-day",
+		"mid-autumn", "national-day", "double-ninth", "halloween", "christmas"}
+	type viewer struct {
+		Theme   miniadmin.ThemeSettings `json:"theme"`
+		AdminID string                  `json:"festivalAdminId"`
+	}
+	for i, id := range ids {
+		body, _ := json.Marshal(map[string]any{"defaultTheme": id, "revision": i + 2})
+		requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/theme", string(body), fixture.VIPToken, http.StatusOK)
+		view := requestJSON[viewer](t, client, http.MethodGet, root+"/miniprogram/theme", "", "", http.StatusOK)
+		if view.Theme.DefaultTheme != id || view.Theme.Revision != i+3 || view.Theme.UpdatedBy != "" || view.AdminID != "" {
+			t.Fatalf("unexpected public default for %s: %+v", id, view)
+		}
+	}
+	checkViewer := func(token, want string) {
+		t.Helper()
+		got := requestJSON[viewer](t, client, http.MethodGet, root+"/miniprogram/theme", "", token, http.StatusOK)
+		if got.AdminID != want || got.Theme.DefaultTheme != "christmas" {
+			t.Fatalf("unexpected theme access: %+v", got)
+		}
+	}
+	checkViewer(fixture.MemberToken, fixture.MemberID)
+	checkViewer(fixture.AdminToken, "") // Web role alone does not grant workbench access.
+	checkViewer(fixture.VIPToken, fixture.VIPID)
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/grants/"+fixture.VIPID, `{"permissions":["users.read"]}`, fixture.MemberToken, http.StatusOK)
+	checkViewer(fixture.VIPToken, fixture.VIPID)
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/theme", `{"defaultTheme":"qixi","revision":19}`, fixture.VIPToken, http.StatusForbidden)
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/grants/"+fixture.VIPID, `{"permissions":[]}`, fixture.MemberToken, http.StatusOK)
+	checkViewer(fixture.VIPToken, "")
 }

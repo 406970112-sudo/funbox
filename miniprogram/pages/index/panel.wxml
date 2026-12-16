@@ -1,8 +1,11 @@
 <import src="/templates/discover-entry.wxml" />
-<view class="home-page {{motionClass}} {{themeClass}}">
+<view class="home-page {{motionClass}} {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <!-- Compact Refined Brand Header -->
   <view class="home-hero">
     <include src="/templates/new-year-sky.wxml" />
+    <view wx:if="{{active && festivalId}}" class="festival-header">
+      <fb-festival theme="{{festivalId}}" kind="header" tab="{{0}}" motion="{{festivalMotion}}" />
+    </view>
     <view class="topbar">
       <view class="brand-group">
         <view class="fb-brand-lockup">
@@ -61,12 +64,16 @@
   <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="section-head entry-fade">
     <text class="section-title">开一局</text>
     <include src="/templates/new-year-ram.wxml" />
+    <view wx:if="{{active && festivalId}}" class="festival-scene">
+      <fb-festival theme="{{festivalId}}" kind="scene" tab="{{0}}" motion="{{festivalMotion}}" />
+    </view>
     <text class="section-note">每局都算数，散场好结算</text>
   </view>
   <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="bento-grid entry-fade">
     <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden')}}" class="scene-entrance fb-snow-host">
       <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
       <view class="scene-card mahjong-card" bindtap="openMahjong" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
+        <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
         <view class="scene-copy">
           <text class="scene-tag scene-tag-mint">{{featureEntries.mahjong === 'maintenance' ? '维护中' : '热门 · 4 人牌局'}}</text>
           <text class="scene-title">麻将记分</text>
@@ -82,6 +89,7 @@
       <view wx:if="{{(featureEntries.poker && featureEntries.poker !== 'hidden')}}" class="scene-entrance fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <view class="scene-card poker-card" bindtap="openPoker" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
+          <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
           <view class="bento-top">
             <text class="scene-title bento-title">炸金花</text>
             <text class="scene-desc bento-desc">轮流加注 · 看池</text>
@@ -96,6 +104,7 @@
       <view wx:if="{{(featureEntries.general && featureEntries.general !== 'hidden')}}" class="scene-entrance fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
         <view class="scene-card general-card" bindtap="openGeneral" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
+          <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
           <view class="bento-top">
             <text class="scene-title bento-title">通用记分</text>
             <text class="scene-desc bento-desc">任意玩法 · 给分</text>

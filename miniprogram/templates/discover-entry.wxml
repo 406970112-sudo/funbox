@@ -41,6 +41,7 @@
 
 <template name="discover-holidays">
   <view class="discover-card holiday-entry" bindtap="openHolidays" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="节假日倒计时，{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}">
+    <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
     <text class="discover-title">节假日倒计时</text>
     <text class="discover-desc holiday-entry-status">{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}</text>
     <view class="holiday-entry-count holiday-tone-{{card.state}}">

@@ -1,24 +1,8 @@
 const { adminPage, confirm, toast, formatDate } = require("../utils/admin");
-const { THEME_LABELS, normalizeTheme, setServerThemeCache } = require("../../../utils/theme");
+const { THEMES, buildThemeChoices, THEME_LABELS, normalizeTheme, setServerThemeCache } = require("../../../utils/theme");
 const haptics = require("../../../utils/haptics");
 
-const THEME_OPTIONS = [
-  {
-    id: "default",
-    title: "默认晴日（现原版）",
-    desc: "保持当前清爽原版界面与配色，无飘雪与积雪装饰",
-  },
-  {
-    id: "winter",
-    title: "冬日初雪（亮色冰蓝）",
-    desc: "冰雾蓝画布、三层轻柔飘雪、全部卡片与底部 TabBar 堆积薄雪",
-  },
-  {
-    id: "new-year",
-    title: "喜羊迎春（新年）",
-    desc: "朱红暖金、探头小羊、梅花与金箔飘落，页头绽放烟花",
-  },
-];
+const THEME_OPTIONS = buildThemeChoices(THEMES);
 
 adminPage({
   templateKey: "admin.theme",
@@ -51,6 +35,7 @@ adminPage({
     this.setData({
       theme: normalized,
       draft: normalized.defaultTheme,
+      draftLabel: "",
       currentLabel: THEME_LABELS[normalized.defaultTheme] || THEME_LABELS.default,
       updatedText: formattedDate ? `最近更新：${formattedDate}` : "尚未自定义，当前使用系统初始默认主题",
       changed: false,
@@ -64,6 +49,7 @@ adminPage({
     if (haptics && haptics.tapLight) haptics.tapLight();
     this.setData({
       draft: id,
+      draftLabel: THEME_LABELS[id],
       changed: id !== this.data.theme.defaultTheme,
     });
   },
@@ -72,6 +58,7 @@ adminPage({
     if (!this.data.ready || this.data.busy) return;
     this.setData({
       draft: this.data.theme.defaultTheme,
+      draftLabel: "",
       changed: false,
       error: "",
     });
@@ -85,7 +72,7 @@ adminPage({
     return this.action(async ({ api, active }) => {
       const accepted = await confirm(
         "发布默认主题",
-        `将小程序默认展示主题切换为「${nextLabel}」。未手动指定主题的用户将自动切换。`,
+        `切换为「${nextLabel}」后，跟随系统的用户将在下次同步时应用此主题。已固定的个人主题保持不变。`,
         "发布"
       );
       if (!accepted || !active()) return;

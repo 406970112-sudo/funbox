@@ -1,7 +1,8 @@
 <import src="../../../templates/template-state.wxml" />
 <import src="../shared.wxml" />
-<view class="meet-page {{themeClass}}">
+<view class="meet-page {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+  <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <template wx:if="{{!templateReady}}" is="template-state" data="{{message:templateMessage}}" />
   <image wx:if="{{cover}}" class="template-cover" mode="aspectFill" src="{{cover}}" />

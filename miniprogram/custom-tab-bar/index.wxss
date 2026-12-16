@@ -148,3 +148,8 @@
 .tabbar-shell--new-year .tabbar-icon--overlay {
   filter: brightness(0) saturate(100%) invert(22%) sepia(94%) saturate(3069%) hue-rotate(353deg) brightness(85%);
 }
+
+.tabbar-shell--festival .tabbar-item--active { color: var(--fest-primary); }
+.tabbar-shell--festival .tabbar-icon--overlay {
+  filter: hue-rotate(var(--fest-hue)) saturate(.85) brightness(.82);
+}

@@ -1,3 +1,4 @@
+<import src="/templates/theme-tile.wxml" />
 <import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
@@ -27,43 +28,20 @@
         <block wx:elif="{{region.type === 'choices'}}">
           <view class="fb-card admin-panel{{region.skin}}">
             <text class="admin-panel-title">{{region.title}}</text>
-            <text class="admin-muted theme-panel-sub">面向所有首次打开或选择「跟随系统」的用户立即生效；已手动切换主题的用户保留个人偏好。</text>
+            <text class="admin-muted theme-panel-sub">首次打开或选择「跟随系统」的用户会在下次同步时应用新主题。已固定主题的用户保留个人偏好。</text>
 
-            <view class="theme-option-list" role="radiogroup" aria-label="默认主题">
+            <view class="theme-grid" role="radiogroup" aria-label="默认主题">
               <view
                 wx:for="{{options}}"
                 wx:key="id"
-                class="theme-option-card {{draft === item.id ? 'theme-option-card--active' : ''}} {{busy ? 'theme-option-card--disabled' : ''}}"
+                class="theme-tile {{draft === item.id ? 'theme-tile--active' : ''}}"
                 hover-class="fb-tap-card"
                 data-id="{{item.id}}"
                 data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap"
-                role="radio"
+                aria-label="{{item.ariaLabel}}" role="radio"
                 aria-checked="{{draft === item.id}}"
               >
-                <view class="theme-option-head">
-                  <view class="theme-option-copy">
-                    <view class="theme-option-title-row">
-                      <text class="admin-item-title">{{item.title}}</text>
-                      <view wx:if="{{theme.defaultTheme === item.id}}" class="admin-pill admin-pill--success">线上当前</view>
-                    </view>
-                    <text class="admin-meta">{{item.desc}}</text>
-                  </view>
-                  <view class="theme-radio {{draft === item.id ? 'theme-radio--active' : ''}}" aria-hidden="true">
-                    <view wx:if="{{draft === item.id}}" class="theme-radio-dot"></view>
-                  </view>
-                </view>
-
-                <view class="theme-preview theme-preview--{{item.id}}" aria-hidden="true">
-                  <view class="theme-preview-top">
-                    <view class="theme-preview-brand"></view>
-                    <view wx:if="{{item.id === 'winter'}}" class="theme-preview-flakes"></view>
-                  </view>
-                  <view class="theme-preview-cards">
-                    <view class="theme-preview-card theme-preview-card--main"></view>
-                    <view class="theme-preview-card theme-preview-card--side"></view>
-                  </view>
-                  <view class="theme-preview-tabbar"></view>
-                </view>
+                <template is="theme-tile" data="{{item, selected: draft === item.id, published: theme.defaultTheme === item.id}}" />
               </view>
             </view>
           </view>
@@ -72,7 +50,7 @@
           <view class="fb-card admin-panel{{region.skin}}">
             <text class="admin-panel-title">{{region.title}}</text>
             <text class="admin-muted">• 新用户与选择「跟随系统」的用户会自动应用此处设置的默认主题。</text>
-            <text class="admin-muted theme-rule-line">• 用户可在「我的 → 交互偏好」中随时自由切换为默认晴日、冬日初雪、喜羊迎春或恢复跟随系统。</text>
+            <text class="admin-muted theme-rule-line">• 普通用户可选跟随系统、默认晴日或冬日初雪。管理员可在「我的 → 交互偏好」先试用节日主题。</text>
           </view>
         </block>
       </block>
@@ -80,7 +58,7 @@
 
     <view class="admin-sticky-bar">
       <button wx:if="{{changed}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="resetDraft">还原</button>
-      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? '发布默认主题' : '当前无变更'}}</button>
+      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? '发布 · ' + draftLabel : '当前无变更'}}</button>
     </view>
   </block>
 </view>

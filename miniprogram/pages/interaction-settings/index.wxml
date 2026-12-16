@@ -1,8 +1,10 @@
+<import src="/templates/theme-tile.wxml" />
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="preferences {{motionClass}} {{themeClass}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="preferences {{motionClass}} {{themeClass}} {{themeState.festivalId ? 'festive' : ''}}" style="{{themeState.festivalStyle}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && prefs.motion !== 'off'}}" motion="{{prefs.motion}}" />
+  <fb-festival wx:if="{{themeState.festivalId && prefs.motion !== 'off'}}" theme="{{themeState.festivalId}}" motion="{{prefs.motion}}" />
   <fb-snow active="{{isWinter}}" motion="{{prefs.motion}}" />
   <fb-confetti wx:if="{{prefs.celebration && prefs.motion === 'full'}}" trigger="{{confetti}}" />
 
@@ -18,58 +20,22 @@
         </view>
 
         <view class="theme-grid" role="radiogroup" aria-label="外观主题">
-          <view
-            wx:for="{{themeChoices}}"
-            wx:key="id"
-            class="theme-tile {{themeState.userChoice === item.id ? 'theme-tile--active' : ''}}"
-            data-id="{{item.id}}"
-            bindtap="selectTheme"
-            hover-class="fb-tap-card"
-            hover-start-time="0"
-            hover-stay-time="100"
-            role="radio"
-            aria-checked="{{themeState.userChoice === item.id}}"
-            aria-label="{{item.ariaLabel}}"
-          >
-            <view class="tile-stage tile-stage--{{item.id}}" aria-hidden="true">
-              <block wx:if="{{item.id === 'auto'}}">
-                <view class="stage-auto-brand"></view>
-                <view class="stage-auto-card stage-auto-card--left"></view>
-                <view class="stage-auto-card stage-auto-card--right"></view>
-                <view class="stage-auto-badge">
-                  <view class="stage-auto-icon"></view>
-                </view>
-              </block>
-              <block wx:elif="{{item.id === 'winter'}}">
-                <view class="stage-top-row">
-                  <view class="stage-brand stage-brand--winter"></view>
-                  <view class="stage-flake"></view>
-                </view>
-                <view class="stage-cards">
-                  <view class="stage-card stage-card--frost"></view>
-                  <view class="stage-card stage-card--mint-frost"></view>
-                </view>
-              </block>
-              <block wx:elif="{{item.id === 'new-year'}}">
-                <view class="stage-ram"></view>
-              </block>
-              <block wx:else>
-                <view class="stage-top-row">
-                  <view class="stage-brand"></view>
-                  <view class="stage-sun"></view>
-                </view>
-                <view class="stage-cards">
-                  <view class="stage-card stage-card--white"></view>
-                  <view class="stage-card stage-card--mint"></view>
-                </view>
-              </block>
-              <view wx:if="{{themeState.userChoice === item.id}}" class="tile-check">
-                <view class="tile-check-mark"></view>
-              </view>
+          <block wx:for="{{themeChoices}}" wx:key="id">
+            <view wx:if="{{index === 3}}" class="festival-title">节日主题 · 管理员本机试用</view>
+            <view
+              class="theme-tile {{themeState.userChoice === item.id ? 'theme-tile--active' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="selectTheme"
+              hover-class="fb-tap-card"
+              hover-start-time="0"
+              hover-stay-time="100"
+              role="radio"
+              aria-checked="{{themeState.userChoice === item.id}}"
+              aria-label="{{item.ariaLabel}}"
+            >
+              <template is="theme-tile" data="{{item, selected: themeState.userChoice === item.id}}" />
             </view>
-            <text class="tile-name">{{item.name}}</text>
-            <text class="tile-sub">{{item.sub}}</text>
-          </view>
+          </block>
         </view>
 
         <text class="pref-hint" role="status">{{themeHint}}</text>
@@ -94,7 +60,7 @@
             <text class="pref-name">{{item.name}}</text>
             <text class="pref-hint">{{item.hint}}</text>
           </view>
-          <switch checked="{{prefs[item.id]}}" data-id="{{item.id}}" bindchange="toggleOption" color="{{themeState.effectiveTheme === 'new-year' ? '#cc3025' : '#2d5bff'}}" aria-label="{{item.name}}" />
+          <switch checked="{{prefs[item.id]}}" data-id="{{item.id}}" bindchange="toggleOption" color="{{themeState.accentColor}}" aria-label="{{item.name}}" />
         </label>
       </view>
     </block>

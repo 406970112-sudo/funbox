@@ -293,6 +293,7 @@ func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handleMiniPublicTheme(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	if s.authService.MiniAdmin() == nil {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"theme": miniadmin.ThemeSettings{DefaultTheme: miniadmin.ThemeDefault, Revision: 0},
@@ -304,12 +305,18 @@ func (s *Server) handleMiniPublicTheme(w http.ResponseWriter, r *http.Request) {
 		writeMiniAdminError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"theme": map[string]any{
-			"defaultTheme": theme.DefaultTheme,
-			"revision":     theme.Revision,
-		},
-	})
+	payload := map[string]any{
+		"theme": map[string]any{"defaultTheme": theme.DefaultTheme, "revision": theme.Revision},
+	}
+	// Any member of the mini-program workbench can try themes locally.
+	// Publishing still requires features.manage. Never expose the publisher here.
+	if account, ok := authenticatedUserFromContext(r.Context()); ok {
+		grant, err := s.authService.MiniAdmin().GetGrant(r.Context(), account.ID)
+		if err == nil && (grant.Owner || len(grant.Permissions) > 0) {
+			payload["festivalAdminId"] = account.ID
+		}
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) handleMiniAdminTheme(w http.ResponseWriter, r *http.Request) {

@@ -1,9 +1,10 @@
 <import src="/templates/template-state.wxml" />
 <import src="../shared.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="meet-page pad form {{themeClass}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="meet-page pad form {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+  <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
@@ -39,7 +40,7 @@
             <button disabled="{{capacity === max}}" data-delta="1" bindtap="step" aria-label="增加人数">＋</button>
           </view>
         </view>
-        <view class="field"><text class="grow">{{region.waitlist}}</text><switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="{{themeClass === 'theme-new-year' ? '#cc3025' : '#2d5bff'}}" /></view>
+        <view class="field"><text class="grow">{{region.waitlist}}</text><switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="{{accentColor}}" /></view>
       </view>
     </block>
     <block wx:elif="{{region.type === 'message' && region.showBlock}}">

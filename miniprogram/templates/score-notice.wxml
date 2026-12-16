@@ -1,0 +1,8 @@
+<template name="score-notice">
+  <view class="score-notice" role="status" aria-live="polite">
+    <view class="score-notice-check" aria-hidden="true"></view>
+    <text class="score-notice-label">{{label}}</text>
+    <text class="score-notice-value">{{value}}</text>
+    <text class="score-notice-unit">{{unit || '分'}}</text>
+  </view>
+</template>

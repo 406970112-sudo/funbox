@@ -51,7 +51,8 @@ test('table selection keeps independent drafts across players, removes draft und
   await p.applyRoom({...room(6),participants:room().participants.filter(s=>s.id!=='b')});
   assert.equal(p.data.giftTotal,0);
 });
-test('a timeout looks up the exact receipt, keeps the latest scores and offers host reversal by exact id',async t=>{
+test('a timeout confirms the exact batch and the host can still reverse it from history after the notice expires',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
   const p = page(t);
   await p.applyRoom(room());
   p.quickAdjustGift(tap('b',5));
@@ -68,8 +69,71 @@ test('a timeout looks up the exact receipt, keeps the latest scores and offers h
   assert.equal(p.data.room.version,7);
   assert.equal(p.data.giftTotal,0);
   assert.equal(p.data.giftReceipt.batchId,batch.id);
-  await p.reverseGift(tap(p.data.giftReceipt.batchId));
+  assert.equal(p.data.giftReceipt.label,'已给b');
+  assert.equal(p.data.giftReceipt.points,5);
+  t.mock.timers.tick(1600);
+  assert.equal(p.data.giftReceipt,null);
+  const entry = p.data.giftHistory.find(row => row.id === batch.id);
+  assert.equal(entry.canReverse,true);
+  await p.reverseGift(tap(entry.id));
   assert.match(calls[2].url,/batch-1\/reverse$/);
+  assert.equal(p.data.giftReceipt,null);
+});
+test('a local mahjong gift shows just the recipient and amount, even when the leader changes',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const p=page(t);
+  const before=room();
+  before.participants[1].displayName='小满';
+  before.participants.forEach((person,i)=>{person.totalPoints=[12,4,-16][i];});
+  await p.applyRoom(before);
+  p.quickAdjustGift(tap('b',12));
+  const after=structuredClone(before);
+  after.version++;
+  after.participants[0].totalPoints=0;
+  after.participants[1].totalPoints=16;
+  after.giftBatches=[{...batch,gifts:[{...batch.gifts[0],points:12}]}];
+  wx.request=o=>success(o,{room:after});
+  await p.submitGifts();
+  assert.equal(p.data.overtakeBanner,null);
+  assert.equal(p.data.settleConfettiTrigger,0);
+  assert.equal(p.data.motionQueshenSwap.toId,'b');
+  assert.equal(p.data.giftReceipt.label,'已给小满');
+  assert.equal(p.data.giftReceipt.points,12);
+  t.mock.timers.tick(1599);
+  assert.ok(p.data.giftReceipt);
+  t.mock.timers.tick(1);
+  assert.equal(p.data.giftReceipt,null);
+});
+test('a reversed receipt recovered after a timeout never reports a successful gift',async t=>{
+  const p=page(t);
+  await p.applyRoom(room());
+  p.quickAdjustGift(tap('b',5));
+  wx.request=o=>o.method==='POST' ? o.fail({errMsg:'timeout'}) :
+    success(o,{room:room(7,[{id:'rev',kind:'reversal',reversesBatchId:batch.id},batch]),giftBatchId:batch.id});
+  await p.submitGifts();
+  assert.equal(p.data.giftReceipt.label,'已撤销');
+  assert.equal(p.data.giftReceipt.points,5);
+});
+test('a new guest gift replaces the previous timer and a host reversal dismisses only the matching receipt',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const p=page(t);
+  const first={...batch,createdBy:'b',gifts:[{fromParticipantId:'b',toParticipantId:'c',points:5}]};
+  const second={...first,id:'second',number:2,gifts:[{fromParticipantId:'b',toParticipantId:'a',points:3}]};
+  const snapshot=(version,batches=[])=>({...room(version,batches),selfParticipantId:'b',gameType:'generic'});
+  await p.applyRoom(snapshot(5));
+  p.quickAdjustGift(tap('c',5));
+  wx.request=o=>success(o,{room:snapshot(6,[first])});
+  await p.submitGifts();
+  t.mock.timers.tick(900);
+  p.quickAdjustGift(tap('a',3));
+  wx.request=o=>success(o,{room:snapshot(7,[second,first])});
+  await p.submitGifts();
+  t.mock.timers.tick(800);
+  const reversal={id:'rev-1',kind:'reversal',reversesBatchId:first.id};
+  await p.applyRoom(snapshot(8,[reversal,second,first]));
+  assert.equal(p.data.giftReceipt.label,'已给a');
+  assert.equal(p.data.giftReceipt.points,3);
+  await p.applyRoom(snapshot(9,[{...reversal,id:'rev-2',reversesBatchId:second.id},reversal,second,first]));
   assert.equal(p.data.giftReceipt,null);
 });
 test('uncertain writes survive page disposal and retry only via the original operation',async t=>{
@@ -228,6 +292,19 @@ test('mahjong throne swap triggers both queshen swap motion and queshen overtake
   assert.deepEqual(p.data.overtakeBanner, { name: 'b', pts: 14, isMahjong: true });
 });
 
+test('a quick gift replaces an earlier leader banner without letting it reappear after the receipt', async t => {
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const p = page(t);
+  await p.applyRoom(room());
+  p.showOvertakeBanner('b', 14, 'mahjong');
+  p.quickAdjustGift(tap('b',5));
+  wx.request=o=>success(o,{room:room(6,[batch])});
+  await p.submitGifts();
+  t.mock.timers.tick(1600);
+  assert.equal(p.data.giftReceipt,null);
+  assert.equal(p.data.overtakeBanner,null);
+});
+
 test('draft recovery requires consent, matches by id and blocks changed rosters until reviewed', async t => {
   const p = page(t);
   await p.applyRoom(room());
@@ -274,6 +351,7 @@ test('live rank changes update scores while an open general editor stays in plac
 });
 
 test('general members can give to several others only from their own score', async t => {
+  t.mock.timers.enable({apis:['setTimeout','Date']});
   const general = {...room(), gameType:'generic', selfParticipantId:'b'};
   const p = page(t);
   await p.applyRoom(general);
@@ -299,8 +377,12 @@ test('general members can give to several others only from their own score', asy
   assert.equal('fromParticipantId' in calls[0].data,false);
   assert.deepEqual(calls[0].data.allocations,allocations);
   assert.equal(next.data.giftTotal,0);
-  assert.equal(next.data.giftReceipt.batchId,'');
-  assert.equal(next.data.giftReceipt.change,'我 0 → -8');
+  assert.equal(next.data.giftHistory[0].canReverse,false);
+  assert.equal(next.data.giftReceipt.label,'已给 2 人，共');
+  assert.equal(next.data.giftReceipt.points,8);
+  assert.deepEqual(next.data.giftHistory[0].items.map(item=>item.text),['b 给 a 5 分','b 给 c 3 分']);
+  t.mock.timers.tick(1600);
+  assert.equal(next.data.giftReceipt,null);
   assert.equal(storage.has('funboxGiftDraftV1:r:b'),false);
 });
 

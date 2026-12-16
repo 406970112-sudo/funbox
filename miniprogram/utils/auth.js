@@ -1,3 +1,4 @@
+const { resetThemeAccess } = require("./theme");
 const { request, uploadFile } = require("./request");
 const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");
 
@@ -41,12 +42,14 @@ function saveSession(session) {
   sessionRevision += 1;
   wx.setStorageSync(ACCESS_TOKEN_STORAGE_KEY, session.accessToken);
   wx.setStorageSync(USER_STORAGE_KEY, session.user || null);
+  resetThemeAccess();
 }
 
 function clearSession() {
   sessionRevision += 1;
   wx.removeStorageSync(ACCESS_TOKEN_STORAGE_KEY);
   wx.removeStorageSync(USER_STORAGE_KEY);
+  resetThemeAccess();
 }
 
 async function login(username, password, { isActive } = {}) {

@@ -1,0 +1,5 @@
+<view class="layer layer-{{kind}} {{tab >= 0 ? 'layer-tab' : ''}}" aria-hidden="{{kind !== 'scene'}}">
+  <image wx:if="{{kind === 'scene' && !painted}}" class="fallback" mode="aspectFit" src="/assets/festivals/{{theme}}.png" />
+  <view wx:if="{{kind === 'scene' && motion !== 'off'}}" class="play" bindtap="play" role="button" aria-label="{{action}}" />
+  <canvas class="paint" type="2d" disable-scroll="{{false}}" />
+</view>

@@ -26,7 +26,14 @@ type ThemeSettings struct {
 }
 
 func IsValidTheme(id string) bool {
-	return id == ThemeDefault || id == ThemeWinter || id == ThemeNewYear
+	switch id {
+	case ThemeDefault, ThemeWinter, ThemeNewYear,
+		"new-years-day", "valentine", "lantern", "womens-day", "arbor", "qingming",
+		"labour", "mothers-day", "children", "dragon-boat", "qixi", "teachers-day",
+		"mid-autumn", "national-day", "double-ninth", "halloween", "christmas":
+		return true
+	}
+	return false
 }
 
 func (s *Store) GetTheme(ctx context.Context) (ThemeSettings, error) {

@@ -1,4 +1,5 @@
 @import "templates/new-year.wxss";
+@import "templates/festivals.wxss";
 @import "templates/template-state.wxss";
 
 page {

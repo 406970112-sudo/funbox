@@ -1,21 +1,9 @@
 <import src="/templates/template-state.wxml" />
+<import src="/templates/score-notice.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" id="poker-motion-anchor" class="room-page poker-motion-anchor {{motionClass}} {{poker && poker.ended ? 'poker-ended-page' : (poker && poker.betweenHands ? 'poker-lobby-page lobby-theme-poker' : '')}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" id="poker-motion-anchor" class="room-page poker-motion-anchor {{motionClass}} {{pokerNotice ? 'poker-notice-active' : ''}} {{poker && poker.ended ? 'poker-ended-page' : (poker && poker.betweenHands ? 'poker-lobby-page lobby-theme-poker' : '')}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{settleConfettiTrigger}}" />
-  <view wx:if="{{lookFanVisible}}" class="look-fan-overlay" aria-hidden="true">
-    <view class="look-fan-cards">
-      <view wx:for="{{[0,1,2]}}" wx:key="*this" class="look-card look-card-{{item}}"><view class="look-card-back"></view></view>
-    </view>
-    <text class="look-fan-caption">已看牌 · 当前跟注 {{poker.followPoints}} 分</text>
-  </view>
-  <view wx:if="{{jackpotSplash}}" class="jackpot-splash-overlay" role="status">
-    <view class="jackpot-splash-card">
-      <text class="jackpot-kicker">JACKPOT · 喜钱入账</text>
-      <text class="jackpot-title">{{jackpotSplash.title}}</text>
-      <text class="jackpot-sub">{{jackpotSplash.sub}}</text>
-    </view>
-  </view>
   <view wx:if="{{loading}}" class="state-panel">
     <view class="loading-tile">±</view>
     <text class="state-title">正在同步牌局</text>
@@ -60,6 +48,9 @@
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'roomInfo'}}">
+        <view wx:if="{{pokerNotice}}" class="score-notice-slot poker-notice">
+          <template wx:for="{{[pokerNotice]}}" wx:key="version" is="score-notice" data="{{...item}}" />
+        </view>
         <view wx:if="{{poker.betweenHands && !poker.ended}}" class="lobby-header{{region.skin}}">
           <view class="lobby-header-main">
             <view class="lobby-badge-row">
@@ -225,11 +216,11 @@
             <block wx:for="{{pokerMotion}}" wx:for-item="effect" wx:key="key">
               <view wx:if="{{effect.pot}}" class="pot-confirmation {{effect.flight ? 'pot-after-flight' : ''}} pot-{{effect.pot.band}}" aria-hidden="true">
                 <view class="pot-ring"></view>
-                <text class="pot-delta">+{{effect.pot.deltaPoints}} 分 / +{{effect.pot.deltaMoney}}</text>
+                <text wx:if="{{!pokerNotice}}" class="pot-delta">+{{effect.pot.deltaPoints}} 分</text>
               </view>
             </block>
           </view>
-          <view class="base-bet"><text>基准 {{poker.hand.currentBetPoints}} 分</text><text class="{{lookFanVisible ? 'look-cost-pop' : ''}}">本人应跟 {{poker.followPoints}} 分</text></view>
+          <view class="base-bet"><text>基准 {{poker.hand.currentBetPoints}} 分</text><text>本人应跟 {{poker.followPoints}} 分</text></view>
           <view wx:if="{{poker.hand.currentBetPoints >= poker.settings.maxBetPoints}}" class="warning">已封顶 · 封顶后剩余 {{poker.hand.capCirclesRemaining}} 圈 · 不再加注</view>
         </block>
       </block>
@@ -419,7 +410,7 @@
           </block>
           <block wx:elif="{{poker.canAct}}">
             <text class="look-cost" role="status">{{poker.canLook ? (lookHolding ? '提前松开可取消' : '闷牌 1 倍') + ' · 看牌后跟注 ' + (poker.hand.currentBetPoints * 2) + ' 分' : '已看牌 · 按基准的 2 倍跟注'}}</text>
-            <button class="primary-button {{lookFanVisible ? 'look-follow-pop' : ''}}" hover-class="motion-pressed" bindtap="follow">跟注 {{poker.followPoints}} 分（{{poker.followMoney}}）</button>
+            <button class="primary-button" hover-class="motion-pressed" bindtap="follow">跟注 {{poker.followPoints}} 分（{{poker.followMoney}}）</button>
             <view class="choices">
               <button class="secondary-button" hover-class="motion-pressed" disabled="{{!poker.canRaise}}" bindtap="openRaise">加注</button>
               <button id="poker-look-hold" class="secondary-button look-hold-button" hover-class="motion-pressed" disabled="{{!poker.canLook}}"

@@ -1,0 +1,8 @@
+:host { display: block; pointer-events: none; }
+.layer { pointer-events: none; overflow: hidden; }
+.layer-weather { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 80; }
+.layer-tab.layer-weather { bottom: calc(104rpx + env(safe-area-inset-bottom)); }
+.layer-header, .layer-scene { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
+.paint { display: block; width: 100%; height: 100%; pointer-events: none; }
+.play { position: absolute; z-index: 1; top: 17%; bottom: 17%; left: 10%; right: 10%; pointer-events: auto; }
+.fallback { position: absolute; top: 8%; left: 15%; width: 70%; height: 70%; }

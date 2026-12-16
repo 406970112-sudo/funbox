@@ -1,9 +1,12 @@
 <import src="/templates/note-art.wxml" />
-<scroll-view class="profile-scroll" scroll-y refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
-<view class="profile-page {{motionClass}} {{themeClass}} {{reduceMotion ? 'profile-motion-reduced' : ''}}">
+<scroll-view class="profile-scroll" scroll-y bindscroll="onPanelScroll" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+<view class="profile-page {{motionClass}} {{themeClass}} {{festivalId ? 'festive' : ''}} {{reduceMotion ? 'profile-motion-reduced' : ''}}" style="{{festivalStyle}}">
   <!-- Compact Brand Topbar (aligned with Home) -->
   <view class="profile-hero">
     <include src="/templates/new-year-sky.wxml" />
+    <view wx:if="{{active && festivalId}}" class="festival-header">
+      <fb-festival theme="{{festivalId}}" kind="header" tab="{{2}}" motion="{{festivalMotion}}" />
+    </view>
     <view class="topbar">
       <view class="brand-group">
         <view class="fb-brand-lockup">
@@ -57,6 +60,9 @@
   <view wx:if="{{hasRecordEntries}}" class="section-head entry-fade">
     <text class="section-title">我的记录</text>
     <include src="/templates/new-year-ram.wxml" />
+    <view wx:if="{{active && festivalId}}" class="festival-scene">
+      <fb-festival theme="{{festivalId}}" kind="scene" tab="{{2}}" motion="{{festivalMotion}}" />
+    </view>
     <text class="section-note">战绩、组局、人情与笔记都在这里</text>
   </view>
 

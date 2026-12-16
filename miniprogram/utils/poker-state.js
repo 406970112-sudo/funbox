@@ -72,7 +72,7 @@ function derivePokerMotion(previousRoom, nextRoom, preferences = {}) {
   const pot = feedback && source && previousSource &&
     source.contributionPoints - previousSource.contributionPoints === feedback.deltaPoints ? feedback : null;
   if (!pot && !nextActorId) return null;
-  return {key: `${next.id}:${action.sequence}`, sourcePosition: source?.position, nextActorId, pot};
+  return {key: `${next.id}:${action.sequence}`, actorId, actionType: action.actionType, sourcePosition: source?.position, nextActorId, pot};
 }
 
 Object.assign(module.exports, { potAmountBand, potChangeFeedback, derivePokerMotion });
