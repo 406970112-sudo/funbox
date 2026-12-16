@@ -23,6 +23,7 @@ function feedbackView(item) {
 }
 
 adminPage({
+  templateKey: "admin.feedback",
   required: "feedback.manage",
   data: { items: [], offset: 0, total: 0, status: "pending", search: "", submitted: "", filters },
   load(context) {

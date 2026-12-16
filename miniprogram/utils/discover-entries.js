@@ -39,7 +39,7 @@ const TOOL_CATALOG = [
     category: "notes",
     shortLabel: "人情簿",
     desc: "收礼送礼与待回礼提醒",
-    keywords: ["人情", "随礼", "礼金", "份子钱", "红包", "婚礼", "办酒", "账本", "回礼", "导出"],
+    keywords: ["人情", "人情往来", "随礼", "礼金", "份子钱", "红包", "婚礼", "账本", "回礼", "导出"],
   },
   {
     id: "memes",
@@ -67,8 +67,8 @@ const TOOL_CATALOG = [
   },
 ];
 
-function discoverPath(entry, loggedIn = false) {
-  const path = paths[entry];
+function discoverPath(entry, loggedIn = false, from = "") {
+  const path = from === "recent" ? paths[entry] + "?from=recent" : paths[entry];
   return (entry === "notebook" || entry === "giftLedger") && !loggedIn
     ? `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(path)}`
     : path;

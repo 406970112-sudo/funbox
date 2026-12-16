@@ -1,3 +1,5 @@
+const { request } = require("./request");
+const { catalog } = require("./template-contract");
 const { getAccessToken } = require("./auth");
 const { resolveTemplateEntry } = require("./feature-entries");
 const { createTemplateLoader } = require("./template-loader");
@@ -12,7 +14,33 @@ function pageEntry(pageKey, placement = "discover") {
   if (typeof pageKey === "string" && /^feedback\.guide\.[a-z][a-z0-9-]{0,39}$/.test(pageKey)) {
     return { id: "feedback", placement: "profile", requiresLogin: false };
   }
-  return null;
+  const page = catalog[pageKey];
+  if (!page || !page.positions) return null;
+  if (page.origins && Object.prototype.hasOwnProperty.call(page.origins, placement)) {
+    const gate = page.origins[placement];
+    return { id: gate.feature, placement: gate.position, requiresLogin: gate.login };
+  }
+  if (!page.positions.includes(placement)) return null;
+  return { id: page.feature, placement, requiresLogin: page.login, permission: page.permission };
+}
+
+async function access(entry, token) {
+  if (entry.id) return resolveTemplateEntry(entry.id, entry.placement, entry.requiresLogin);
+  if (entry.requiresLogin && !token) return "expired";
+  if (!entry.permission) return "visible";
+  try {
+    const response = await request({ path: "/mini-admin/session", bearerToken: token });
+    const info = typeof response === "string" ? JSON.parse(response) : response;
+    const rights = Array.isArray(info.permissions) ? info.permissions : [];
+    const allowed = info.owner || (entry.permission === "any" && rights.length > 0) ||
+      (entry.permission === "templates.read" && rights.some(r => r === "templates.edit" || r === "templates.publish")) ||
+      (entry.permission !== "owner" && rights.includes(entry.permission));
+    return allowed ? "visible" : "hidden";
+  } catch (error) {
+    if (error.statusCode === 401) return "expired";
+    if (error.statusCode === 403) return "hidden";
+    return "failed";
+  }
 }
 
 function createTemplatePage({ pageKey, placement, fetchTemplate, render, clear }) {
@@ -38,7 +66,7 @@ function createTemplatePage({ pageKey, placement, fetchTemplate, render, clear }
     const id = ++check;
     let status;
     try {
-      status = await resolveTemplateEntry(entry.id, entry.placement, entry.requiresLogin);
+      status = await access(entry, session);
     } catch {
       status = "failed";
     }

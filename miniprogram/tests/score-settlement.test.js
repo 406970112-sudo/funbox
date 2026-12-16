@@ -1,3 +1,4 @@
+require("./helpers/native-controller.cjs");
 const test=require('node:test');const assert=require('node:assert/strict');
 const ux=require('../utils/score-ux');
 function room(){return {id:'r',name:'周末 & 朋友?',gameType:'mahjong',status:'settled',selfParticipantId:'a',centsPerPoint:50,participants:[{id:'a',displayName:'我 & 你'},{id:'b',displayName:'小王'},{id:'c',displayName:'小李'}],settlement:{balances:[{participantId:'a',totalPoints:-60,amountCents:-3000},{participantId:'b',totalPoints:40,amountCents:2000},{participantId:'c',totalPoints:20,amountCents:1000}],transfers:[{fromParticipantId:'a',toParticipantId:'b',amountCents:2000},{fromParticipantId:'a',toParticipantId:'c',amountCents:1000}]}};}

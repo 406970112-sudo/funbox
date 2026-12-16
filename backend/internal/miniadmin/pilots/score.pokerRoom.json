@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "score.pokerRoom",
+  "blocks": [
+    {
+      "type": "roomInfo",
+      "density": "comfortable",
+      "tone": "plain",
+      "settings": "提示设置"
+    },
+    {
+      "type": "network",
+      "density": "comfortable",
+      "tone": "plain",
+      "retry": "重试同步",
+      "onTap": "retryNetworkSync"
+    },
+    {
+      "type": "account",
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "游客模式 · 登录后散场保留战绩",
+      "title": "登录绑定，散场后保留战绩"
+    },
+    {
+      "type": "round",
+      "density": "comfortable",
+      "tone": "plain",
+      "ended": "这桌，散场了",
+      "settled": "这桌，账已理清"
+    },
+    {
+      "type": "seats",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "入座牌友",
+      "invite": "喊牌友入座"
+    },
+    {
+      "type": "play",
+      "density": "comfortable",
+      "tone": "plain",
+      "ledger": "整桌账本",
+      "rules": "规则摘要"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain",
+      "share": "分享邀请",
+      "home": "返回首页"
+    }
+  ]
+}

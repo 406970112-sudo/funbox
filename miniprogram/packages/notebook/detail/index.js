@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
   getNotebookNote,
@@ -23,7 +24,7 @@ function noteSummary(body, checklist) {
   return parts.join(" · ");
 }
 
-Page({
+Page(withTemplate("notes.detail", {
   data: {
     isLoggedIn: false,
     loading: true,
@@ -522,4 +523,4 @@ Page({
       imageUrl: shareCover("home"),
     };
   },
-});
+}));

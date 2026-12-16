@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "score.handover",
+  "blocks": [
+    {
+      "type": "invite",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "接手时的累计分数"
+    },
+    {
+      "type": "nickname",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "我的桌上昵称",
+      "placeholder": "输入本局使用的昵称"
+    },
+    {
+      "type": "accept",
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "确认后，由房主完成换人。"
+    }
+  ]
+}

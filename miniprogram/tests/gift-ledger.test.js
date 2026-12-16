@@ -1,3 +1,4 @@
+require("./helpers/native-controller.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const model = require("../packages/gift-ledger/model");
@@ -10,13 +11,14 @@ const state = {
   revision: 3, contacts: [contact, { ...contact, id: 2, memo: "财务部" }], reasons: [],
   records: [{ ...gift, id: 2, direction: "out", date: "2026-12-01", fen: 50000, reason: "白事" }, gift],
 };
+const pages = require("../app.json").subPackages.find(p => p.root === "packages/gift-ledger").pages;
 const options = { year: "", query: "", tab: "records", hidden: false, max: 40, filters: model.emptyFilters() };
 
 test("gift ledger entry requires login, belongs to its own registered subpackage", () => {
   const path = discoverPath("giftLedger", true);
   assert.equal(path, "/packages/gift-ledger/index");
   assert.equal(decodeURIComponent(discoverPath("giftLedger")), "/pages/auth/index?mode=login&returnTo=" + path);
-  assert.equal(require("../app.json").subPackages.find(p => p.root === "packages/gift-ledger").pages.length, 7);
+  assert.deepEqual(pages, ["index", "editor", "person", "detail", "contacts", "contact"]);
 });
 
 test("amounts are integer fen and invalid precision is never rounded silently", () => {
@@ -46,10 +48,10 @@ test("default all years, exact filters, namesakes, totals independent of rendere
   assert.equal(masked.months[0].rows[0].signed, "−¥••••");
 });
 
-function mount(t) {
+function mount(t, seed = state) {
   const storage = { accessToken: "A" };
   const stack = [], calls = [], nav = [];
-  let snapshot = structuredClone(state);
+  let snapshot = structuredClone(seed);
   global.getCurrentPages = () => stack;
   global.wx = {
     getStorageSync: k => storage[k],
@@ -134,10 +136,10 @@ test("new contact inside a gift preserves the draft, save-and-continue resets on
   assert.equal(index.data.totals.income, "209.09");
 });
 
-test("all seven native pages follow local and system themes while preserving inputs", async t => {
+test("all native pages follow local and system themes while preserving inputs", async t => {
   const app = mount(t);
   const index = await app.push("index");
-  for (const name of ["index", "editor", "contacts", "contact", "person", "detail", "banquet"]) {
+  for (const name of pages) {
     const page = name === "index" ? index : await app.push(name, { id: "1" });
     assert.equal(page.data.ready, true);
     for (const [choice, cls, color] of [["winter", "theme-winter", "#d7e7fb"], ["new-year", "theme-new-year", "#c62219"], ["default", "", "#f5f7fa"]]) {
@@ -187,8 +189,7 @@ test("stale revision keeps the draft and refreshes the ledger on return", async 
   assert.equal(index.data.totals.income, "1.01");
 });
 
-test("contacts compute net balances, pending-return filters, export CSV/text, and banquet rapid entry", async t => {
-  const app = mount(t);
+test("contacts compute net balances, pending-return filters and export CSV/text", () => {
   const richState = {
     revision: 5,
     contacts: [
@@ -225,20 +226,38 @@ test("contacts compute net balances, pending-return filters, export CSV/text, an
   assert.ok(exported.csv.startsWith("\uFEFF"));
   assert.match(exported.csv, /"现场,红包"/);
   assert.match(exported.summaryText, /人情簿账单汇总（2026年）/);
+});
 
-  // Banquet rapid entry creates a new contact automatically and updates session totals.
+test("overview keeps year totals when filtering and masks monthly subtotals", async t => {
+  const app = mount(t);
   const index = await app.push("index");
-  index.openBanquet();
-  const banquet = await app.push("banquet");
-  banquet.selectReason(tap({ reason: "满月宴" }));
-  banquet.inputName({ detail: { value: "赵雷" } });
-  banquet.choosePreset(tap({ value: 600 }));
-  await banquet.saveNext();
-  assert.equal(banquet.data.sessionCount, 1);
-  assert.equal(banquet.data.sessionTotal, "600");
-  assert.equal(banquet.data.guestName, "");
-  assert.equal(banquet.data.amount, "");
-  assert.equal(banquet.data.reason, "满月宴");
-  wx.navigateBack();
-  assert.equal(index.data.totals.income, "601.01");
+  index.chooseYear({ detail: { value: index.data.years.indexOf("2025年") } });
+  index.filter();
+  index.select(tap({ key: "direction", value: "out" }));
+  index.apply();
+  assert.equal(index.data.subtotal.count, 0);
+  assert.equal(index.data.totals.income, "1.01");
+  index.clearAll();
+  index.search({ detail: { value: "设计部" } });
+  index.toggleHidden();
+  assert.equal(index.data.totals.netText, "••••");
+  assert.equal(index.data.months[0].totals.outgoing, "••••");
+});
+
+test("pending gifts opens a filtered directory and keeps amounts masked across tabs", async t => {
+  const app = mount(t, { ...state, records: [gift] });
+  const index = await app.push("index");
+  index.toggleHidden();
+  index.search({ detail: { value: "财务部" } });
+  index.showOweContacts();
+  assert.equal(index.data.tab, "contacts");
+  assert.equal(index.data.query, "");
+  assert.equal(index.data.contactFilter, "owe");
+  assert.deepEqual(index.data.people.map(p => p.balanceBadge), ["待回礼"]);
+  index.toggleHidden();
+  assert.equal(index.data.people[0].balanceBadge, "待回礼 ¥1.01");
+  index.switchTab(tap({ tab: "records" }));
+  index.openExport();
+  assert.equal(index.data.exportData.count, 1);
+  assert.equal(index.data.sheet, "export");
 });

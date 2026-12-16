@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "meetups.create",
+  "blocks": [
+    {
+      "type": "category",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "选择类型",
+      "onTap": "choose"
+    },
+    {
+      "type": "fields",
+      "density": "comfortable",
+      "tone": "plain",
+      "nameLabel": "组局名称",
+      "placeholder": "例如，周六老友麻将局",
+      "time": "活动时间",
+      "place": "活动地点",
+      "placeHint": "店名、地址或包间号",
+      "capacity": "人数上限",
+      "waitlist": "允许候补"
+    },
+    {
+      "type": "message",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "组局留言",
+      "placeholder": "给好友留句话（选填）"
+    },
+    {
+      "type": "help",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain"
+    }
+  ]
+}

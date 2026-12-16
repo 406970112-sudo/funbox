@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.templates",
+  "blocks": [
+    {
+      "type": "selector",
+      "density": "comfortable",
+      "tone": "plain",
+      "reload": "重新加载"
+    },
+    {
+      "type": "sourceCode",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "模板源码"
+    },
+    {
+      "type": "preview",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "实时预览",
+      "onTap": "toggleSample"
+    },
+    {
+      "type": "changes",
+      "density": "comfortable",
+      "tone": "plain",
+      "placeholder": "填写版本说明（选填）",
+      "title": "差异"
+    },
+    {
+      "type": "history",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "版本记录"
+    }
+  ]
+}

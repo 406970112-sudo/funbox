@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.feature",
+  "blocks": [
+    {
+      "type": "summary",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "settings",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "展示功能入口",
+      "placement": "展示位置",
+      "hint": "可多选",
+      "audience": "开放对象",
+      "onTap": "togglePlacement"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const base=require('../../../utils/score-room-base');
 const api=require('../../../utils/score-api');
@@ -25,7 +26,7 @@ function chipFlight(anchor, pot, seat) {
  };
 }
 
-Page({...base,
+Page(withTemplate("score.pokerRoom", {...base,
  data:{...base.data,qrSize:78,poker:null,offline:false,sheet:'',targetId:'',outcome:'',winnerId:'',raiseBase:'',bonusSelections:[],bonusRows:[],bonusEnabled:false,expandedBonusId:'',bonusChecked:false,reducedMotion:false,potMotion:true,vibrate:true,pokerMotion:[],settingsDraft:{},vibrationKeys:[],pokerChipStacks:[[],[],[]],isPotCapped:false,lookHolding:false,lookState:'',lookFanVisible:false,jackpotSplash:null},
  onLoad(options){
   if(wx.getWindowInfo){try{this.setData({windowWidth:wx.getWindowInfo().windowWidth});}catch(e){}}
@@ -319,4 +320,4 @@ Page({...base,
  },
  openPokerCreate(){const name=encodeURIComponent(this.data.room?.name||'');const nick=encodeURIComponent(this.data.self?.displayName||'');wx.navigateTo({url:`/pages/score/poker/index?roomName=${name}&hostNickname=${nick}`});},
  onShareAppMessage(){return {title:`邀请你加入「${this.data.room?.name||'炸金花'}」`,path:this.data.inviteToken?require('../../../utils/invite').buildInviteContent(this.data.inviteToken):'/pages/score/poker/index',imageUrl:shareCover("score")};}
-});
+}));

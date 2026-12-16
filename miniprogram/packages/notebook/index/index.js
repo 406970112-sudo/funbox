@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { returnToTab } = require("../../../utils/tab-navigation");
 const { shareCover } = require("../../../utils/online-assets");
 const {
@@ -20,7 +21,7 @@ function filterBooks(books, activeBookId) {
   return (books || []).map(book => ({ ...book, ...bookTheme(book.color) }));
 }
 
-Page({
+Page(withTemplate("notes.home", {
   data: {
     isLoggedIn: false,
     motionClass: "",
@@ -406,4 +407,4 @@ Page({
       imageUrl: shareCover("home"),
     };
   },
-});
+}));

@@ -74,6 +74,7 @@ function buildQuickStats(modules, summary) {
 }
 
 adminPage({
+  templateKey: "admin.workbench",
   rememberView: true,
   data: { modules: [], quickStats: [], owner: false, userId: "", displayName: "" },
   async load({ api, active, session }) {

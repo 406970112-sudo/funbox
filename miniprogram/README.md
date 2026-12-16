@@ -132,7 +132,7 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 
 返回「我的」即可看到「管理工作台」。负责人可以按账号授予或撤销其他人的小程序权限。处理反馈与调整会员身份会写入两端共用的记录，入口配置只应用到小程序。
 
-「页面模板」可编辑「我的反馈」和「好友组局」列表。负责人可分别授予编辑、发布权限。网页后台路径为 `/admin/templates`。具体操作和版本恢复见 [模板试点说明](../docs/miniprogram-template-v1/pilot.md)。
+「页面模板」覆盖首页、发现、我的以外的 44 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
 
 ## 交互偏好与操作恢复
 

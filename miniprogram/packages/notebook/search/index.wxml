@@ -1,151 +1,164 @@
-<view class="search-page {{motionClass}}">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="search-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <block wx:if="{{isLoggedIn}}">
-    <view class="search-row">
-      <view class="search-field">
-        <nb-icon name="search" size="34" />
-        <input
-          class="search-input"
-          value="{{query}}"
-          placeholder="搜索标题、正文或标签"
-          placeholder-class="placeholder"
-          confirm-type="search"
-          focus="{{searchFocused}}"
-          bindblur="onBlur"
-          bindinput="onInput"
-          bindconfirm="onConfirm"
-        />
-        <view wx:if="{{query}}" class="icon-button clear-button" hover-class="nb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空关键词">
-          <nb-icon name="close" size="24" />
-        </view>
-      </view>
-      <view class="cancel-link" hover-class="nb-tap-btn" bindtap="cancelSearch" role="button">取消</view>
-    </view>
-
-    <view wx:if="{{query}}" class="scope-seg" role="tablist">
-      <view
-        wx:for="{{scopes}}"
-        wx:key="id"
-        class="scope-item {{activeScope === item.id ? 'scope-active' : ''}}"
-        hover-class="nb-tap-btn"
-        data-id="{{item.id}}"
-        bindtap="changeScope"
-      >{{item.name}}</view>
-    </view>
-
-    <view class="filter-row">
-      <view class="filter-button {{favoriteOnly ? 'filter-active' : ''}}" hover-class="nb-tap-btn" bindtap="toggleFavoriteOnly" role="button">
-        <nb-icon name="star" tone="{{favoriteOnly ? 'primary' : 'default'}}" size="32" />
-        <text>只看收藏</text>
-      </view>
-      <view class="filter-button {{filterCount ? 'filter-active' : ''}}" hover-class="nb-tap-btn" bindtap="openFilters" role="button" aria-label="筛选笔记">
-        <nb-icon name="filter" tone="{{filterCount ? 'primary' : 'default'}}" size="32" />
-        <text>组合筛选</text>
-        <text wx:if="{{filterCount}}" class="count-badge">{{filterCount}}</text>
-      </view>
-    </view>
-
-    <view wx:if="{{activeBookName || activeTag}}" class="applied-filters">
-      <view wx:if="{{activeBookName}}" class="applied-chip" hover-class="nb-tap-btn" bindtap="removeBook" role="button" aria-label="移除笔记本筛选">
-        <text>{{activeBookName}}</text>
-        <nb-icon name="close" tone="primary" size="22" />
-      </view>
-      <view wx:if="{{activeTag}}" class="applied-chip" hover-class="nb-tap-btn" bindtap="removeTag" role="button" aria-label="移除标签筛选">
-        <text># {{activeTag}}</text>
-        <nb-icon name="close" tone="primary" size="22" />
-      </view>
-    </view>
-
-    <view wx:if="{{!query && !filterCount}}" class="browse-section">
-      <view class="section-head">
-        <text class="section-title">按笔记本浏览</text>
-        <view class="manage-link" hover-class="nb-tap-btn" bindtap="manageBooks">管理笔记本</view>
-      </view>
-      <view class="book-grid">
-        <view
-          wx:for="{{books}}"
-          wx:key="id"
-          class="book-card"
-          hover-class="nb-tap-card"
-          data-id="{{item.id}}"
-          bindtap="changeBook"
-        >
-          <view class="book-badge-icon" style="background: {{item.fill}};">
-            <nb-icon name="book" tone="primary" size="38" />
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'search'}}">
+        <view class="search-row{{region.skin}}">
+          <view class="search-field">
+            <nb-icon name="search" size="34" />
+            <input
+              class="search-input"
+              value="{{query}}"
+              placeholder="{{region.placeholder}}"
+              placeholder-class="placeholder"
+              confirm-type="search"
+              focus="{{searchFocused}}"
+              bindblur="onBlur"
+              bindinput="onInput"
+              bindconfirm="onConfirm"
+            />
+            <view wx:if="{{query}}" class="icon-button clear-button" hover-class="nb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空关键词">
+              <nb-icon name="close" size="24" />
+            </view>
           </view>
-          <text class="book-name">{{item.name}}</text>
-          <text class="book-count">{{item.noteCount}} 篇</text>
+          <view class="cancel-link" hover-class="nb-tap-btn" bindtap="cancelSearch" role="button">{{region.cancel}}</view>
         </view>
-      </view>
-
-      <view class="section-head">
-        <text class="section-title">常用标签</text>
-      </view>
-      <view class="tag-cloud">
-        <view
-          wx:for="{{tags}}"
-          wx:key="tag"
-          class="tag-pill"
-          hover-class="nb-tap-btn"
-          data-tag="{{item.tag}}"
-          bindtap="changeTag"
-        ># {{item.tag}}</view>
-        <text wx:if="{{!tags.length}}" class="muted">在笔记中添加标签，这里会自动汇总</text>
-      </view>
-    </view>
-
-    <view class="section-head">
-      <text class="section-title">{{query || filterCount ? '找到 ' + resultCount + ' 条笔记' : '最近编辑'}}</text>
-      <text wx:if="{{query || filterCount}}" class="muted">按最近编辑</text>
-    </view>
-
-    <view wx:if="{{loading}}" class="state-card">
-      <text>正在搜索笔记…</text>
-    </view>
-    <view wx:elif="{{error}}" class="state-card" bindtap="retry">
-      <text>{{error}}</text>
-      <text class="manage-link">重新搜索</text>
-    </view>
-    <view wx:elif="{{!results.length}}" class="empty-search">
-      <view class="empty-art">
-        <nb-icon name="document" tone="primary" size="110" />
-        <view class="empty-glass"><nb-icon name="search" tone="primary" size="64" /></view>
-      </view>
-      <text class="empty-title">{{query || filterCount ? '没有找到相关笔记' : '还没有笔记'}}</text>
-      <text class="empty-desc">{{query || filterCount ? '换个关键词，或放宽筛选条件试试' : '记下第一个想法，让灵感有处安放'}}</text>
-      <button wx:if="{{query || filterCount}}" class="primary empty-button" hover-class="nb-tap-btn" bindtap="clearFilters">清空筛选</button>
-      <button wx:else class="primary empty-button" hover-class="nb-tap-btn" bindtap="createNote">新建笔记</button>
-      <view wx:if="{{query}}" class="manage-link" bindtap="editQuery">修改关键词</view>
-    </view>
-    <view wx:else class="result-list">
-      <view
-        wx:for="{{results}}"
-        wx:key="id"
-        wx:if="{{query || filterCount || index < 5}}"
-        class="result-card {{!query && !filterCount ? 'recent-card' : ''}}"
-        hover-class="nb-tap-card"
-        data-id="{{item.id}}"
-        bindtap="openNote"
-        role="button"
-        aria-label="打开 {{item.displayTitle}}"
-      >
-        <view class="result-icon" style="background: {{item.locked ? '#eef1f7' : item.bookFill}};">
-          <nb-icon name="{{item.locked ? 'lock' : item.checklistCount ? 'checklist' : 'document'}}" tone="{{item.locked ? 'default' : 'primary'}}" size="38" />
+      </block>
+      <block wx:elif="{{region.type === 'scope'}}">
+        <view wx:if="{{query}}" class="scope-seg{{region.skin}}" role="tablist">
+          <view
+            wx:for="{{scopes}}"
+            wx:key="id"
+            class="scope-item {{activeScope === item.id ? 'scope-active' : ''}}"
+            hover-class="nb-tap-btn"
+            data-id="{{item.id}}"
+            bindtap="changeScope"
+          >{{item.name}}</view>
         </view>
-        <view class="result-copy">
-          <text class="result-title">{{item.displayTitle}}</text>
-          <text wx:if="{{(query || filterCount) && item.showExcerpt}}" class="result-snippet">{{item.excerpt}}</text>
-          <text class="result-meta">{{item.bookName}} · {{item.timeLabel}}</text>
-          <view wx:if="{{(query || filterCount) && item.featureTag}}" class="result-tag"># {{item.featureTag}}</view>
+      </block>
+      <block wx:elif="{{region.type === 'filters'}}">
+        <view class="filter-row{{region.skin}}">
+          <view class="filter-button {{favoriteOnly ? 'filter-active' : ''}}" hover-class="nb-tap-btn" bindtap="toggleFavoriteOnly" role="button">
+            <nb-icon name="star" tone="{{favoriteOnly ? 'primary' : 'default'}}" size="32" />
+            <text>{{region.favorites}}</text>
+          </view>
+          <view class="filter-button {{filterCount ? 'filter-active' : ''}}" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button" aria-label="筛选笔记">
+            <nb-icon name="filter" tone="{{filterCount ? 'primary' : 'default'}}" size="32" />
+            <text>{{region.filter}}</text>
+            <text wx:if="{{filterCount}}" class="count-badge">{{filterCount}}</text>
+          </view>
         </view>
-        <nb-icon wx:if="{{(query || filterCount) && item.favorite}}" name="star" tone="primary" size="32" />
-        <nb-icon wx:else name="chevron" size="28" />
-      </view>
-    </view>
 
-    <view class="encrypted-hint">
-      <nb-icon name="lock" size="26" />
-      <text>加密笔记不参与关键词搜索</text>
-    </view>
+        <view wx:if="{{activeBookName || activeTag}}" class="applied-filters">
+          <view wx:if="{{activeBookName}}" class="applied-chip" hover-class="nb-tap-btn" bindtap="removeBook" role="button" aria-label="移除笔记本筛选">
+            <text>{{activeBookName}}</text>
+            <nb-icon name="close" tone="primary" size="22" />
+          </view>
+          <view wx:if="{{activeTag}}" class="applied-chip" hover-class="nb-tap-btn" bindtap="removeTag" role="button" aria-label="移除标签筛选">
+            <text># {{activeTag}}</text>
+            <nb-icon name="close" tone="primary" size="22" />
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'browse' && region.showBlock}}">
+        <view wx:if="{{!query && !filterCount}}" class="browse-section{{region.skin}}">
+          <view class="section-head">
+            <text class="section-title">{{region.title}}</text>
+            <view class="manage-link" hover-class="nb-tap-btn" bindtap="manageBooks">{{region.manage}}</view>
+          </view>
+          <view class="book-grid">
+            <view
+              wx:for="{{books}}"
+              wx:key="id"
+              class="book-card"
+              hover-class="nb-tap-card"
+              data-id="{{item.id}}"
+              bindtap="changeBook"
+            >
+              <view class="book-badge-icon" style="background: {{item.fill}};">
+                <nb-icon name="book" tone="primary" size="38" />
+              </view>
+              <text class="book-name">{{item.name}}</text>
+              <text class="book-count">{{item.noteCount}} 篇</text>
+            </view>
+          </view>
+
+          <view class="section-head">
+            <text class="section-title">{{region.tags}}</text>
+          </view>
+          <view class="tag-cloud">
+            <view
+              wx:for="{{tags}}"
+              wx:key="tag"
+              class="tag-pill"
+              hover-class="nb-tap-btn"
+              data-tag="{{item.tag}}"
+              bindtap="changeTag"
+            ># {{item.tag}}</view>
+            <text wx:if="{{!tags.length}}" class="muted">{{region.emptyText}}</text>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'results'}}">
+        <view class="section-head{{region.skin}}">
+          <text class="section-title">{{query || filterCount ? '找到 ' + resultCount + ' 条笔记' : '最近编辑'}}</text>
+          <text wx:if="{{query || filterCount}}" class="muted">{{region.recent}}</text>
+        </view>
+
+        <view wx:if="{{loading}}" class="state-card">
+          <text>{{region.loading}}</text>
+        </view>
+        <view wx:elif="{{error}}" class="state-card" bindtap="retry">
+          <text>{{error}}</text>
+          <text class="manage-link">重新搜索</text>
+        </view>
+        <view wx:elif="{{!results.length}}" class="empty-search">
+          <view class="empty-art">
+            <nb-icon name="document" tone="primary" size="110" />
+            <view class="empty-glass"><nb-icon name="search" tone="primary" size="64" /></view>
+          </view>
+          <text class="empty-title">{{query || filterCount ? '没有找到相关笔记' : '还没有笔记'}}</text>
+          <text class="empty-desc">{{query || filterCount ? '换个关键词，或放宽筛选条件试试' : '记下第一个想法，让灵感有处安放'}}</text>
+          <button wx:if="{{query || filterCount}}" class="primary empty-button" hover-class="nb-tap-btn" bindtap="clearFilters">{{region.reset}}</button>
+          <button wx:else class="primary empty-button" hover-class="nb-tap-btn" bindtap="createNote">{{region.create}}</button>
+          <view wx:if="{{query}}" class="manage-link" bindtap="editQuery">修改关键词</view>
+        </view>
+        <view wx:else class="result-list">
+          <view
+            wx:for="{{results}}"
+            wx:key="id"
+            wx:if="{{query || filterCount || index < 5}}"
+            class="result-card {{!query && !filterCount ? 'recent-card' : ''}}"
+            hover-class="nb-tap-card"
+            data-id="{{item.id}}"
+            bindtap="openNote"
+            role="button"
+            aria-label="打开 {{item.displayTitle}}"
+          >
+            <view class="result-icon" style="background: {{item.locked ? '#eef1f7' : item.bookFill}};">
+              <nb-icon name="{{item.locked ? 'lock' : item.checklistCount ? 'checklist' : 'document'}}" tone="{{item.locked ? 'default' : 'primary'}}" size="38" />
+            </view>
+            <view class="result-copy">
+              <text class="result-title">{{item.displayTitle}}</text>
+              <text wx:if="{{(query || filterCount) && item.showExcerpt}}" class="result-snippet">{{item.excerpt}}</text>
+              <text class="result-meta">{{item.bookName}} · {{item.timeLabel}}</text>
+              <view wx:if="{{(query || filterCount) && item.featureTag}}" class="result-tag"># {{item.featureTag}}</view>
+            </view>
+            <nb-icon wx:if="{{(query || filterCount) && item.favorite}}" name="star" tone="primary" size="32" />
+            <nb-icon wx:else name="chevron" size="28" />
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'privacy'}}">
+        <view class="encrypted-hint{{region.skin}}">
+          <nb-icon name="lock" size="26" />
+          <text>加密笔记不参与关键词搜索</text>
+        </view>
+      </block>
+    </block>
   </block>
 
   <view wx:else class="login-card">

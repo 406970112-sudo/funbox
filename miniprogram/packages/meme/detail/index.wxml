@@ -1,4 +1,7 @@
-<view class="detail-page {{motionClass}}">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="detail-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <view wx:if="{{loading}}" class="detail-skeleton" aria-label="正在加载图片">
     <view class="detail-skeleton-media"></view>
@@ -12,132 +15,149 @@
     class="status"
   ><text>{{error}}</text><button bindtap="load">重新加载</button></view>
   <block wx:if="{{image}}">
-    <view class="hero-image hero-stage-{{stageBg}}" bindtap="onHeroTap">
-      <image
-        wx:if="{{!imageFailed}}"
-        src="{{image.url}}"
-        mode="aspectFit"
-        binderror="imageError"
-      />
-      <view
-        wx:else
-        class="image-failure"
-      >
-        <image
-          src="{{image.thumbnailUrl}}"
-          mode="aspectFit"
-        /><text>原图加载失败，已保留缩略图</text><button catchtap="retryImage">重试原图</button>
-      </view>
-      <text class="format-badge">{{image.animated ? '动图' : '静图'}}</text>
-      <text class="dbltap-hint">双击收藏 · 单击预览</text>
-      <view wx:if="{{heartBurst}}" class="hero-heart-burst" style="left: {{heartBurst.x}}px; top: {{heartBurst.y}}px;" aria-hidden="true">♥</view>
-    </view>
-    <view class="fb-spring-seg stage-bg-seg">
-      <view class="fb-spring-thumb stage-bg-thumb" style="transform: translateX({{stageBgIndex * 100}}%);" aria-hidden="true"></view>
-      <view class="stage-bg-tab {{stageBg === 'check' ? 'stage-bg-active' : ''}}" data-bg="check" bindtap="selectStageBg">透明棋盘格</view>
-      <view class="stage-bg-tab {{stageBg === 'light' ? 'stage-bg-active' : ''}}" data-bg="light" bindtap="selectStageBg">微信浅色底</view>
-      <view class="stage-bg-tab {{stageBg === 'dark' ? 'stage-bg-active' : ''}}" data-bg="dark" bindtap="selectStageBg">微信深色底</view>
-    </view>
-    <view class="image-title">{{image.title}}</view>
-    <view class="metadata"><text
-        wx:for="{{image.categories}}"
-        wx:key="id"
-        class="category"
-        data-id="{{item.id}}"
-        data-title="{{item.title}}"
-        bindtap="openCategory"
-      >{{item.title}}</text><text class="format">{{image.format || '图片'}}<text wx:if="{{image.bytes > 0}}"> · {{sizeLabel}}</text><text wx:if="{{image.width * image.height > 0}}"> · {{image.width}}×{{image.height}}</text></text></view>
-    <view
-      class="source"
-      bindtap="copySource"
-    >来源 {{image.sourceName || image.sourceId || 'ChineseBQB'}}{{image.sourcePageUrl || !image.sourceId ? ' · 点击复制网址' : ''}}</view>
-    <view
-      wx:if="{{image.label && image.label !== image.title}}"
-      class="source"
-    >原始标签：{{image.label}}</view>
-    <view class="action-row"><button
-        class="favorite-button"
-        hover-class="fb-tap-btn"
-        bindtap="favorite"
-        loading="{{favoriteBusy}}"
-        disabled="{{favoriteBusy}}"
-        aria-label="{{favorite ? '已收藏' : '收藏'}}"
-        aria-pressed="{{favorite}}"
-      >
-        <view class="favorite-mark {{favorite ? 'favorite-mark-selected' : ''}} {{favoriteEffect ? 'favorite-mark-confirmed' : ''}}" aria-hidden="true">
-          <text class="favorite-star">{{favorite ? '★' : '☆'}}</text>
-          <block wx:if="{{favoriteEffect}}">
-            <text class="favorite-spark favorite-spark-left">✦</text>
-            <text class="favorite-spark favorite-spark-top">✧</text>
-            <text class="favorite-spark favorite-spark-right">✦</text>
-          </block>
-        </view>
-        <text>{{favorite ? '已收藏' : '收藏'}}</text>
-      </button><button hover-class="fb-tap-btn" open-type="share">↗ 分享页面</button></view>
-    <view wx:if="{{favoritePending}}" class="favorite-pending" role="status">
-      <text>{{favorite ? '收藏' : '取消收藏'}}已保留在本机，待同步</text>
-      <button bindtap="retryFavoriteSync" disabled="{{favoriteBusy}}">{{favoriteBusy ? '同步中' : '重试同步'}}</button>
-    </view>
-    <button
-      class="caption-button"
-      hover-class="fb-tap-btn"
-      bindtap="openCaption"
-      disabled="{{busy}}"
-    >加字改图</button>
-    <button
-      class="primary"
-      hover-class="fb-tap-btn"
-      bindtap="shareImage"
-      disabled="{{busy}}"
-      loading="{{busy}}"
-    >分享图片</button><button
-      class="secondary"
-      hover-class="fb-tap-btn"
-      bindtap="save"
-      disabled="{{busy}}"
-    >保存到相册</button>
-    <view
-      wx:if="{{busy}}"
-      class="hint"
-    >下载及处理中 {{progress}}%</view>
-    <view
-      wx:if="{{actionError}}"
-      class="action-error"
-    ><text>{{actionError}}</text><button
-        wx:if="{{permissionDenied}}"
-        bindtap="openSettings"
-      >打开权限设置</button><text
-        class="link"
-        bindtap="preview"
-      >预览原图 ›</text></view>
-    <view class="hint">动图可预览，分享与保存效果以微信客户端为准</view>
-    <view class="hint">分享菜单打开不表示已发送成功</view>
-    <block wx:if="{{related.length}}">
-      <view class="section-title">同类表情</view>
-      <view class="related-grid">
-        <view
-          wx:for="{{related}}"
-          wx:key="id"
-          class="related-card"
-          data-id="{{item.id}}"
-          bindtap="openRelated"
-          hover-class="fb-tap-card"
-        >
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'photo'}}">
+        <view class="hero-image hero-stage-{{stageBg}}{{region.skin}}" bindtap="onHeroTap">
           <image
-            wx:if="{{!broken[item.id]}}"
-            src="{{item.thumbnailUrl}}"
+            wx:if="{{!imageFailed}}"
+            src="{{image.url}}"
             mode="aspectFit"
-            lazy-load
-            data-id="{{item.id}}"
-            binderror="relatedError"
+            binderror="imageError"
           />
           <view
             wx:else
-            class="related-placeholder"
-          >图片暂不可用</view><text>{{item.title}}</text>
+            class="image-failure"
+          >
+            <image
+              src="{{image.thumbnailUrl}}"
+              mode="aspectFit"
+            /><text>原图加载失败，已保留缩略图</text><button catchtap="retryImage">重试原图</button>
+          </view>
+          <text class="format-badge">{{image.animated ? '动图' : '静图'}}</text>
+          <text class="dbltap-hint">{{region.hint}}</text>
+          <view wx:if="{{heartBurst}}" class="hero-heart-burst" style="left: {{heartBurst.x}}px; top: {{heartBurst.y}}px;" aria-hidden="true">♥</view>
         </view>
-      </view>
+      </block>
+      <block wx:elif="{{region.type === 'background'}}">
+        <view class="fb-spring-seg stage-bg-seg{{region.skin}}">
+          <view class="fb-spring-thumb stage-bg-thumb" style="transform: translateX({{stageBgIndex * 100}}%);" aria-hidden="true"></view>
+          <view class="stage-bg-tab {{stageBg === 'check' ? 'stage-bg-active' : ''}}" data-bg="check" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.transparent}}</view>
+          <view class="stage-bg-tab {{stageBg === 'light' ? 'stage-bg-active' : ''}}" data-bg="light" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.light}}</view>
+          <view class="stage-bg-tab {{stageBg === 'dark' ? 'stage-bg-active' : ''}}" data-bg="dark" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.dark}}</view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'details'}}">
+        <view class="image-title{{region.skin}}">{{image.title}}</view>
+        <view class="metadata"><text
+            wx:for="{{image.categories}}"
+            wx:key="id"
+            class="category"
+            data-id="{{item.id}}"
+            data-title="{{item.title}}"
+            bindtap="openCategory"
+          >{{item.title}}</text><text class="format">{{image.format || '图片'}}<text wx:if="{{image.bytes > 0}}"> · {{sizeLabel}}</text><text wx:if="{{image.width * image.height > 0}}"> · {{image.width}}×{{image.height}}</text></text></view>
+        <view
+          class="source"
+          bindtap="copySource"
+        >来源 {{image.sourceName || image.sourceId || 'ChineseBQB'}}{{image.sourcePageUrl || !image.sourceId ? ' · 点击复制网址' : ''}}</view>
+        <view
+          wx:if="{{image.label && image.label !== image.title}}"
+          class="source"
+        >原始标签：{{image.label}}</view>
+      </block>
+      <block wx:elif="{{region.type === 'controls'}}">
+        <view class="action-row{{region.skin}}"><button
+            class="favorite-button"
+            hover-class="fb-tap-btn"
+            bindtap="favorite"
+            loading="{{favoriteBusy}}"
+            disabled="{{favoriteBusy}}"
+            aria-label="{{favorite ? '已收藏' : '收藏'}}"
+            aria-pressed="{{favorite}}"
+          >
+            <view class="favorite-mark {{favorite ? 'favorite-mark-selected' : ''}} {{favoriteEffect ? 'favorite-mark-confirmed' : ''}}" aria-hidden="true">
+              <text class="favorite-star">{{favorite ? '★' : '☆'}}</text>
+              <block wx:if="{{favoriteEffect}}">
+                <text class="favorite-spark favorite-spark-left">✦</text>
+                <text class="favorite-spark favorite-spark-top">✧</text>
+                <text class="favorite-spark favorite-spark-right">✦</text>
+              </block>
+            </view>
+            <text>{{favorite ? '已收藏' : '收藏'}}</text>
+          </button><button hover-class="fb-tap-btn" open-type="share">↗ 分享页面</button></view>
+        <view wx:if="{{favoritePending}}" class="favorite-pending" role="status">
+          <text>{{favorite ? '收藏' : '取消收藏'}}已保留在本机，待同步</text>
+          <button bindtap="retryFavoriteSync" disabled="{{favoriteBusy}}">{{favoriteBusy ? '同步中' : '重试同步'}}</button>
+        </view>
+        <button
+          class="caption-button"
+          hover-class="fb-tap-btn"
+          bindtap="openCaption"
+          disabled="{{busy}}"
+        >{{region.caption}}</button>
+        <button
+          class="primary"
+          hover-class="fb-tap-btn"
+          bindtap="shareImage"
+          disabled="{{busy}}"
+          loading="{{busy}}"
+        >分享图片</button><button
+          class="secondary"
+          hover-class="fb-tap-btn"
+          bindtap="save"
+          disabled="{{busy}}"
+        >保存到相册</button>
+      </block>
+      <block wx:elif="{{region.type === 'tips'}}">
+        <view
+          wx:if="{{busy}}"
+          class="hint{{region.skin}}"
+        >下载及处理中 {{progress}}%</view>
+        <view
+          wx:if="{{actionError}}"
+          class="action-error"
+        ><text>{{actionError}}</text><button
+            wx:if="{{permissionDenied}}"
+            bindtap="openSettings"
+          >打开权限设置</button><text
+            class="link"
+            bindtap="preview"
+          >{{region.preview}}</text></view>
+        <view class="hint">动图可预览，分享与保存效果以微信客户端为准</view>
+        <view class="hint">分享菜单打开不表示已发送成功</view>
+      </block>
+      <block wx:elif="{{region.type === 'related' && region.showBlock}}">
+        <block wx:if="{{related.length}}">
+          <view class="section-title{{region.skin}}">{{region.title}}</view>
+          <view class="related-grid">
+            <view
+              wx:for="{{related}}"
+              wx:key="id"
+              class="related-card"
+              data-id="{{item.id}}"
+              bindtap="openRelated"
+              hover-class="fb-tap-card"
+            >
+              <image
+                wx:if="{{!broken[item.id]}}"
+                src="{{item.thumbnailUrl}}"
+                mode="aspectFit"
+                lazy-load
+                data-id="{{item.id}}"
+                binderror="relatedError"
+              />
+              <view
+                wx:else
+                class="related-placeholder"
+              >{{region.emptyText}}</view><text>{{item.title}}</text>
+            </view>
+          </view>
+        </block>
+      </block>
+      <block wx:elif="{{region.type === 'credits'}}">
+        <view class="footer{{region.skin}}"><text wx:if="{{image.sourcePageUrl || !image.sourceId}}" bindtap="copySource">{{region.copy}}</text><text bindtap="report">内容反馈 / 申请下架</text></view>
+      </block>
     </block>
-    <view class="footer"><text wx:if="{{image.sourcePageUrl || !image.sourceId}}" bindtap="copySource">复制来源网址</text><text bindtap="report">内容反馈 / 申请下架</text></view>
   </block>
 </view>

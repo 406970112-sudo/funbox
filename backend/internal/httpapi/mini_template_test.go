@@ -118,3 +118,43 @@ func TestPilotTemplatePolicyAndItems(t *testing.T) {
 		}
 	}
 }
+
+func TestTemplateSectionAccess(t *testing.T) {
+	f := newAdminUsersTestServer(t)
+	if err := f.Store.MiniAdmin().BootstrapOwner(context.Background(), f.AdminID); err != nil {
+		t.Fatal(err)
+	}
+	root, c := f.Server.URL+"/api/v1", f.Server.Client()
+	call := func(method, path, body, token string, status int) map[string]any {
+		return requestJSON[map[string]any](t, c, method, root+path, body, token, status)
+	}
+	get := func(path, token string, status int) map[string]any {
+		return call("GET", "/miniprogram/templates/"+path, "", token, status)
+	}
+	get("account.login?contract=3", "", 200)
+	get("account.legal?contract=2", "", 426)
+	get("account.profile?contract=3", "", 401)
+	get("ledger.entry?contract=3", "", 401)
+	get("admin.users?contract=3", f.MemberToken, 403)
+	get("admin.templates?contract=3", f.AdminToken, 200)
+	call("PUT", "/mini-admin/grants/"+f.MemberID, `{"permissions":["templates.edit","templates.publish"]}`, f.AdminToken, 200)
+	get("admin.templates?contract=3", f.MemberToken, 200)
+	get("admin.grants?contract=3", f.MemberToken, 403)
+	call("GET", "/mini-admin/templates/account.legal/revisions", "", f.MemberToken, 403)
+	call("GET", "/mini-admin/templates/admin.templates/revisions", "", f.MemberToken, 403)
+	call("PUT", "/mini-admin/templates/account.login/draft", "{}", f.MemberToken, 403)
+	call("POST", "/mini-admin/template-releases", `{"pageKey":"admin.workbench","revision":1,"baseReleaseId":1}`, f.MemberToken, 403)
+	call("POST", "/mini-admin/template-assets/account.legal/versions", "{}", f.AdminToken, 400)
+	call("GET", "/mini-admin/templates/notes.home/revisions", "", f.MemberToken, 200)
+
+	call("PUT", "/mini-admin/features/room-join", `{"enabled":false,"visiblePlacements":["home","score"],"audience":"all","maintenance":false,"revision":0}`, f.AdminToken, 200)
+	get("score.room?contract=3&placement=home&knownRevision=1", f.MemberToken, 403)
+	get("score.room?contract=3&placement=general", f.MemberToken, 200)
+	get("score.room?contract=3&placement=room-resume", f.MemberToken, 200)
+	get("score.room?contract=3&placement=game-history", "", 401)
+	get("score.room?contract=3&placement=unknown", f.MemberToken, 403)
+	call("PUT", "/mini-admin/features/meetups", `{"enabled":false,"visiblePlacements":["discover"],"audience":"all","maintenance":false,"revision":0}`, f.AdminToken, 200)
+	for _, key := range []string{"meetups.create", "meetups.detail", "meetups.list"} {
+		get(key+"?contract=3&knownRevision=1", f.MemberToken, 403)
+	}
+}

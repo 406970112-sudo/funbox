@@ -1,5 +1,8 @@
+<import src="/templates/template-state.wxml" />
 <import src="../shared.wxml" />
-<view class="meet-page {{themeClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="meet-page {{themeClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <view wx:if="{{!m}}" class="message">
@@ -7,48 +10,57 @@
     <block wx:if="{{error}}"><button class="link" bindtap="load">重新加载</button><button class="link" bindtap="list">我的组局</button></block>
   </view>
   <block wx:else>
-    <view class="banner kind-{{m.kind}}">
-      <template wx:if="{{m.kind === 'mahjong'}}" is="meetup-scenery" data="{{isWinter}}" />
-      <view wx:else class="hero-art"><template is="kind" data="{{kind: m.kind}}" /></view>
-      <view class="banner-copy">
-        <view class="banner-title {{m.title.length > 10 ? 'long' : (m.title.length === 5 || m.title.length > 8) ? 'medium' : ''}}">{{m.title}}</view>
-        <view class="row host"><template is="face" data="{{person: m.host}}" /><text class="truncate">{{m.host.name}}</text>发起</view>
-      </view>
-    </view>
-    <view class="pad">
-      <view class="fb-card tile info">
-        <view class="row" role="button" data-field="time" bindtap="copy"><view class="cal"></view><view class="grow between">{{m.date.label}}<text class="fb-arrow">›</text></view></view>
-        <view class="row" role="button" data-field="place" bindtap="copy"><view class="pin"></view><view class="grow between">{{m.place}}<text class="fb-arrow">›</text></view></view>
-      </view>
-      <view class="fb-card tile">
-        <view class="between">
-          <text class="title">报名成员　{{m.members.length}}/{{m.capacity}}</text>
-          <text class="state {{m.open && m.vacancy ? 'vacancy' : ''}} {{!m.open ? 'closed' : ''}}">{{m.statusLabel}}</text>
-        </view>
-        <view class="people">
-          <view wx:for="{{m.members}}" wx:key="id" class="person">
-            <template is="face" data="{{person: item}}" />
-            <view class="truncate">{{item.id === m.selfId ? '我' : item.name}}</view>
-            <text wx:if="{{item.present}}" class="muted">已到场</text>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'organizer'}}">
+        <view class="banner kind-{{m.kind}}{{region.skin}}">
+          <template wx:if="{{m.kind === 'mahjong'}}" is="meetup-scenery" data="{{isWinter}}" />
+          <view wx:else class="hero-art"><template is="kind" data="{{kind: m.kind}}" /></view>
+          <view class="banner-copy">
+            <view class="banner-title {{m.title.length > 10 ? 'long' : (m.title.length === 5 || m.title.length > 8) ? 'medium' : ''}}">{{m.title}}</view>
+            <view class="row host"><template is="face" data="{{person: m.host}}" /><text class="truncate">{{m.host.name}}</text>{{region.host}}</view>
           </view>
-          <button wx:if="{{m.open && m.vacancy}}" class="person invite" open-type="share"><view class="plus">＋</view>邀请好友</button>
         </view>
-        <view wx:if="{{m.open && m.queue.length}}" class="queue">
-          <view class="between"><text>候补 {{m.queue.length}} 人</text><text class="link">{{m.position ? m.relation : '按顺序自动递补'}}</text></view>
-          <view class="muted"><text wx:for="{{m.queue}}" wx:key="id">{{index + 1}}. {{item.name}}　</text></view>
+      </block>
+      <block wx:elif="{{region.type === 'attendance'}}">
+        <view class="pad{{region.skin}}">
+          <view class="fb-card tile info">
+            <view class="row" role="button" data-field="time" bindtap="copy"><view class="cal"></view><view class="grow between">{{m.date.label}}<text class="fb-arrow">›</text></view></view>
+            <view class="row" role="button" data-field="place" bindtap="copy"><view class="pin"></view><view class="grow between">{{m.place}}<text class="fb-arrow">›</text></view></view>
+          </view>
+          <view class="fb-card tile">
+            <view class="between">
+              <text class="title">{{region.members}}　{{m.members.length}}/{{m.capacity}}</text>
+              <text class="state {{m.open && m.vacancy ? 'vacancy' : ''}} {{!m.open ? 'closed' : ''}}">{{m.statusLabel}}</text>
+            </view>
+            <view class="people">
+              <view wx:for="{{m.members}}" wx:key="id" class="person">
+                <template is="face" data="{{person: item}}" />
+                <view class="truncate">{{item.id === m.selfId ? '我' : item.name}}</view>
+                <text wx:if="{{item.present}}" class="muted">{{region.present}}</text>
+              </view>
+              <button wx:if="{{m.open && m.vacancy}}" class="person invite" open-type="share"><view class="plus">＋</view>{{region.invite}}</button>
+            </view>
+            <view wx:if="{{m.open && m.queue.length}}" class="queue">
+              <view class="between"><text>{{region.queue}} {{m.queue.length}} 人</text><text class="link">{{m.position ? m.relation : '按顺序自动递补'}}</text></view>
+              <view class="muted"><text wx:for="{{m.queue}}" wx:key="id">{{index + 1}}. {{item.name}}　</text></view>
+            </view>
+          </view>
+          <view wx:if="{{m.note}}" class="fb-card tile"><view class="title">{{region.message}}</view><view class="note">{{m.note}}</view></view>
+          <view wx:if="{{error}}" class="error" bindtap="load">{{error}} · 重试</view>
+          <view class="between links">
+            <button class="link" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.list}}</button>
+            <button wx:if="{{m.isHost && m.open}}" class="danger" disabled="{{busy}}" bindtap="cancel">取消组局</button>
+          </view>
         </view>
-      </view>
-      <view wx:if="{{m.note}}" class="fb-card tile"><view class="title">组局留言</view><view class="note">{{m.note}}</view></view>
-      <view wx:if="{{error}}" class="error" bindtap="load">{{error}} · 重试</view>
-      <view class="between links">
-        <button class="link" bindtap="list">我的组局 ›</button>
-        <button wx:if="{{m.isHost && m.open}}" class="danger" disabled="{{busy}}" bindtap="cancel">取消组局</button>
-      </view>
-    </view>
-    <view class="actions" wx:if="{{m.open || m.action}}">
-      <button wx:if="{{m.open}}" class="secondary" open-type="share" hover-class="fb-tap-btn">邀请好友</button>
-      <button class="primary" bindtap="primary" disabled="{{busy || !m.action}}" loading="{{busy}}" hover-class="fb-tap-btn">{{m.label}}</button>
-    </view>
+      </block>
+      <block wx:elif="{{region.type === 'controls'}}">
+        <view class="actions{{region.skin}}" wx:if="{{m.open || m.action}}">
+          <button wx:if="{{m.open}}" class="secondary" open-type="share" hover-class="fb-tap-btn">{{region.invite}}</button>
+          <button class="primary" bindtap="primary" disabled="{{busy || !m.action}}" loading="{{busy}}" hover-class="fb-tap-btn">{{m.label}}</button>
+        </view>
+      </block>
+    </block>
     <view wx:if="{{panel}}" class="mask" bindtap="close">
       <view class="sheet" catchtap="noop">
         <view class="between"><text class="title">{{panel === 'share' ? '创建成功，邀请好友' : '确认到场成员'}}</text><button class="muted" bindtap="close">关闭</button></view>

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "tools.holidays",
+  "blocks": [
+    {
+      "type": "adjustments",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "今天调休上班",
+      "hint": "辛苦啦，再坚持一下就能迎来下一个假期"
+    },
+    {
+      "type": "spotlight",
+      "density": "comfortable",
+      "tone": "plain",
+      "progress": "假期进度",
+      "waiting": "等待新安排",
+      "past": "历史年度回顾"
+    },
+    {
+      "type": "summary",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "total": "全年休假(天)",
+      "workdays": "调休补班(天)"
+    },
+    {
+      "type": "calendar",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "全年放假安排"
+    },
+    {
+      "type": "filters",
+      "density": "comfortable",
+      "tone": "plain",
+      "all": "全部",
+      "upcoming": "即将到来",
+      "normal": "无需调休",
+      "adjusted": "含调休",
+      "onTap": "changeFilter"
+    },
+    {
+      "type": "holidays",
+      "density": "comfortable",
+      "tone": "plain",
+      "ongoing": "进行中",
+      "next": "下一假期",
+      "emptyText": "当前筛选下暂无假期",
+      "reset": "查看全部假期"
+    },
+    {
+      "type": "sources",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "官方公告"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "ledger.detail",
+  "blocks": [
+    {
+      "type": "amount",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "contact",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "联系人",
+      "onTap": "person"
+    },
+    {
+      "type": "reason",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "事由"
+    },
+    {
+      "type": "date",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "日期"
+    },
+    {
+      "type": "memo",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "备注"
+    }
+  ]
+}

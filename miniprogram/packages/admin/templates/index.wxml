@@ -1,67 +1,93 @@
+<import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
-<view class="admin-page {{motionClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <view wx:if="{{ready && view}}" class="admin-stack">
-    <view class="line">
-      <button wx:for="{{pages}}" wx:key="key" class="{{key === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="switchView">{{item.title}}</button>
-      <button bindtap="switchView">重新加载</button>
-    </view>
-    <view class="admin-panel fb-card">
-      <view class="admin-split">
-        <text class="admin-panel-title">模板源码 · V{{view.selected.revision}}</text>
-        <text class="admin-count-pill">线上 V{{view.live.revision}}</text>
-      </view>
-      <text decode class="admin-meta">{{check.old ? '历史版本只读，恢复后可继续编辑' : edit ? '可在组件之间插入最多三条 &lt;notice&gt;提示&lt;/notice&gt;' : '当前权限仅可查看和复核'}}</text>
-      <textarea class="code" value="{{view.source}}" maxlength="32768" disabled="{{!edit || check.old || busy}}" bindinput="editSource" cursor-spacing="60" />
-      <text wx:if="{{check.error}}" class="admin-error">{{check.error}}</text>
-      <view wx:if="{{edit && !check.old}}" class="line">
-        <button bindtap="chooseCover" disabled="{{busy}}">{{view.cover ? '替换封面' : '添加封面'}}</button>
-        <button wx:if="{{view.cover}}" bindtap="clearCover" disabled="{{busy}}">移除封面</button>
-        <text class="admin-meta">≤ 256 KB</text>
-      </view>
-    </view>
-    <view class="admin-panel fb-card" wx:if="{{check.spec}}">
-      <view class="admin-split">
-        <text class="admin-panel-title">实时预览</text>
-        <button bindtap="toggleSample">{{sample ? '查看空列表' : '查看示例'}}</button>
-      </view>
-      <view class="preview">
-        <image wx:if="{{view.image}}" mode="aspectFill" src="{{view.image}}" />
-        <block wx:for="{{check.spec.blocks}}" wx:key="slot">
-          <view wx:if="{{item.type === 'heading'}}" class="title">{{item.title}} <text wx:if="{{sample}}" class="badge">1 条新回复</text></view>
-          <view wx:elif="{{item.type === 'banner'}}" class="hero"><view class="title">{{item.title}}</view>{{item.subtitle}}</view>
-          <view wx:elif="{{item.type === 'tabs'}}" class="admin-split"><text class="badge">{{item.all}}</text><text>{{item.hosted}}</text><text>{{item.joined}}</text></view>
-          <view wx:elif="{{item.type === 'notice'}}" class="row">{{item.text}}</view>
-          <view wx:elif="{{item.type === 'primary'}}" class="active cta">{{item.label}}</view>
-          <view wx:elif="{{item.type === 'pager'}}" class="admin-split" hidden="{{!sample}}"><text>上一页</text>1 / 2<text>下一页</text></view>
-          <view wx:elif="{{!sample}}" class="row"><view class="bold">{{item.emptyTitle}}</view>{{item.emptyText}}</view>
-          <view wx:elif="{{item.type === 'recordList'}}" class="row {{item.density}}"><view class="bold">建议增加深色主题</view><text wx:if="{{item.showTime}}">12-12 10:30　</text>新回复 ›</view>
-          <view wx:else class="row {{item.density}}"><view class="bold">周六羽毛球</view>周六 15:00 <text wx:if="{{item.showPlace}}">· 体育馆</text><text wx:if="{{item.showMembers}}"> · 3/4 人</text></view>
-        </block>
-      </view>
-      <text class="admin-meta">示例数据 · 渲染协议 {{check.contract}}</text>
-    </view>
-    <view class="admin-panel fb-card">
-      <text class="admin-panel-title">与{{view.compareId === view.live.revision ? '线上' : ''}} V{{view.compareId}} 的差异（{{check.changes.length}}）</text>
-      <button wx:if="{{view.compareId !== view.live.revision}}" data-revision="{{view.live.revision}}" bindtap="compare">返回与线上版本对比</button>
-      <view wx:for="{{check.changes}}" wx:key="path" class="change"><view class="badge">{{item.path}}</view>{{item.before}} → {{item.after}}</view>
-      <input wx:if="{{edit}}" placeholder="填写版本说明（选填）" maxlength="80" value="{{view.note}}" bindinput="editNote" />
-      <view class="line">
-        <button wx:if="{{edit && !check.old}}" disabled="{{busy || !check.canSave}}" bindtap="submit" data-operation="save">保存草稿</button>
-        <button wx:if="{{edit && check.old}}" disabled="{{busy}}" bindtap="submit" data-operation="restore">恢复为新草稿</button>
-        <button class="active" wx:if="{{publish && !check.old}}" disabled="{{busy || !check.canPublish}}" bindtap="submit" data-operation="publish">复核并发布</button>
-      </view>
-    </view>
-    <view class="admin-panel fb-card">
-      <text class="admin-panel-title">版本记录</text>
-      <view wx:for="{{versions}}" wx:key="revision" class="version" data-revision="{{item.revision}}" bindtap="switchView">
-        <view class="admin-split"><text class="bold">V{{item.revision}} · {{item.note || '未填写说明'}}</text><text class="badge">{{view.live.revision === item.revision ? '线上' : item.release ? '已发布' : '草稿'}} ›</text></view>
-        <view class="admin-split">
-          <text class="admin-meta">{{item.date}} · {{item.author}}</text>
-          <text class="badge" data-revision="{{item.revision}}" catchtap="compare">{{view.compareId === item.revision ? '对比基准' : '与此版对比'}}</text>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'selector'}}">
+        <view class="line{{region.skin}}">
+          <picker class="selector" range="{{pages}}" range-key="label" value="{{pageIndex}}" disabled="{{busy}}" bindchange="pickPage">
+            <view class="page-option">{{pages[pageIndex].label}}　⌄</view>
+          </picker>
+          <button bindtap="switchView">{{region.reload}}</button>
         </view>
-        <view class="admin-meta" wx:if="{{item.release}}">R{{item.release.releaseId}} · 发布人 {{item.release.approvedBy}}</view>
-      </view>
-    </view>
+      </block>
+      <block wx:elif="{{region.type === 'sourceCode'}}">
+        <view class="admin-panel fb-card{{region.skin}}">
+          <view class="admin-split">
+            <text class="admin-panel-title">{{region.title}} · V{{view.selected.revision}}</text>
+            <text class="admin-count-pill">线上 V{{view.live.revision}}</text>
+          </view>
+          <text decode class="admin-meta">{{check.old ? '历史版本只读，恢复后可继续编辑' : edit ? '可在组件之间插入最多三条 &lt;notice&gt;提示&lt;/notice&gt;' : '当前权限仅可查看和复核'}}</text>
+          <text wx:if="{{movable}}" class="admin-meta">可互换位置的区块有 {{movable}}</text>
+          <textarea class="code" value="{{view.source}}" maxlength="32768" disabled="{{!edit || check.old || busy}}" bindinput="editSource" cursor-spacing="60" />
+          <text wx:if="{{check.error}}" class="admin-error">{{check.error}}</text>
+          <view wx:if="{{edit && !check.old && !noCover}}" class="line">
+            <button bindtap="chooseCover" disabled="{{busy}}">{{view.cover ? '替换封面' : '添加封面'}}</button>
+            <button wx:if="{{view.cover}}" bindtap="clearCover" disabled="{{busy}}">移除封面</button>
+            <text class="admin-meta">≤ 256 KB</text>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'preview'}}">
+        <view class="admin-panel fb-card{{region.skin}}" wx:if="{{check.spec}}">
+          <view class="admin-split">
+            <text class="admin-panel-title">{{region.title}}</text>
+            <button wx:if="{{!sections}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{sample ? '查看空列表' : '查看示例'}}</button>
+          </view>
+          <view class="preview">
+            <image wx:if="{{view.image}}" mode="aspectFill" src="{{view.image}}" />
+            <block wx:for="{{check.spec.blocks}}" wx:key="slot">
+              <block wx:if="{{sections && item.type !== 'notice'}}">
+                <view wx:if="{{item.showBlock !== false}}" class="row {{item.density}} {{item.tone}}">
+                  <view class="badge">{{item.summary.label}} · {{item.type}}</view>
+                  <view wx:for="{{item.summary.texts}}" wx:for-item="line" wx:key="*this" class="sample-line">{{line}}</view>
+                  <view class="admin-meta" wx:if="{{item.summary.flags}}">{{item.summary.flags}}</view>
+                  <view class="admin-meta" wx:if="{{item.onTap}}">点击 · {{item.onTap}}</view>
+                </view>
+              </block>
+              <view wx:elif="{{item.type === 'heading'}}" class="title">{{item.title}} <text wx:if="{{sample}}" class="badge">1 条新回复</text></view>
+              <view wx:elif="{{item.type === 'banner'}}" class="hero"><view class="title">{{item.title}}</view>{{item.subtitle}}</view>
+              <view wx:elif="{{item.type === 'tabs'}}" class="admin-split"><text class="badge">{{item.all}}</text><text>{{item.hosted}}</text><text>{{item.joined}}</text></view>
+              <view wx:elif="{{item.type === 'notice'}}" class="row">{{item.text}}</view>
+              <view wx:elif="{{item.type === 'primary'}}" class="active cta">{{item.label}}</view>
+              <view wx:elif="{{item.type === 'pager'}}" class="admin-split" hidden="{{!sample}}"><text>上一页</text>1 / 2<text>下一页</text></view>
+              <view wx:elif="{{!sample}}" class="row"><view class="bold">{{item.emptyTitle}}</view>{{item.emptyText}}</view>
+              <view wx:elif="{{item.type === 'recordList'}}" class="row {{item.density}}"><view class="bold">建议增加深色主题</view><text wx:if="{{item.showTime}}">12-12 10:30　</text>新回复 ›</view>
+              <view wx:else class="row {{item.density}}"><view class="bold">周六羽毛球</view>周六 15:00 <text wx:if="{{item.showPlace}}">· 体育馆</text><text wx:if="{{item.showMembers}}"> · 3/4 人</text></view>
+            </block>
+          </view>
+          <text class="admin-meta">{{sections ? "区块预览，业务数据与操作由本地页面提供" : "示例数据"}} · 渲染协议 {{check.contract}}</text>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'changes'}}">
+        <view class="admin-panel fb-card{{region.skin}}">
+          <text class="admin-panel-title">与{{view.compareId === view.live.revision ? '线上' : ''}} V{{view.compareId}} 的{{region.title}}（{{check.changes.length}}）</text>
+          <button wx:if="{{view.compareId !== view.live.revision}}" data-revision="{{view.live.revision}}" bindtap="compare">返回与线上版本对比</button>
+          <view wx:for="{{check.changes}}" wx:key="path" class="change"><view class="badge">{{item.path}}</view>{{item.before}} → {{item.after}}</view>
+          <input wx:if="{{edit}}" placeholder="{{region.placeholder}}" maxlength="80" value="{{view.note}}" bindinput="editNote" />
+          <view class="line">
+            <button wx:if="{{edit && !check.old}}" disabled="{{busy || !check.canSave}}" bindtap="submit" data-operation="save">保存草稿</button>
+            <button wx:if="{{edit && check.old}}" disabled="{{busy}}" bindtap="submit" data-operation="restore">恢复为新草稿</button>
+            <button class="active" wx:if="{{publish && !check.old}}" disabled="{{busy || !check.canPublish}}" bindtap="submit" data-operation="publish">复核并发布</button>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'history'}}">
+        <view class="admin-panel fb-card{{region.skin}}">
+          <text class="admin-panel-title">{{region.title}}</text>
+          <view wx:for="{{versions}}" wx:key="revision" class="version" data-revision="{{item.revision}}" bindtap="switchView">
+            <view class="admin-split"><text class="bold">V{{item.revision}} · {{item.note || '未填写说明'}}</text><text class="badge">{{view.live.revision === item.revision ? '线上' : item.release ? '已发布' : '草稿'}} ›</text></view>
+            <view class="admin-split">
+              <text class="admin-meta">{{item.date}} · {{item.author}}</text>
+              <text class="badge" data-revision="{{item.revision}}" catchtap="compare">{{view.compareId === item.revision ? '对比基准' : '与此版对比'}}</text>
+            </view>
+            <view class="admin-meta" wx:if="{{item.release}}">R{{item.release.releaseId}} · 发布人 {{item.release.approvedBy}}</view>
+          </view>
+        </view>
+      </block>
+    </block>
   </view>
 </view>

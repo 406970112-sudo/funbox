@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.profile",
+  "blocks": [
+    {
+      "type": "identity",
+      "density": "comfortable",
+      "tone": "plain",
+      "brand": "你的功能盒",
+      "title": "让牌友",
+      "accent": "认出你。",
+      "subtitle": "换个头像，起个喜欢的名字。"
+    },
+    {
+      "type": "portrait",
+      "density": "comfortable",
+      "tone": "plain",
+      "picker": "拍照或从相册选",
+      "confirm": "使用此头像",
+      "onTap": "toggleAvatarPicker"
+    },
+    {
+      "type": "nickname",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "昵称",
+      "placeholder": "给自己起个好记的名字",
+      "hint": "牌友会通过这个名字认识你"
+    },
+    {
+      "type": "account",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "账号 ID",
+      "copy": "复制 ID"
+    },
+    {
+      "type": "footer",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "开心玩，清楚记。"
+    }
+  ]
+}

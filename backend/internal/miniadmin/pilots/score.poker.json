@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "score.poker",
+  "blocks": [
+    {
+      "type": "intro",
+      "density": "comfortable",
+      "tone": "plain",
+      "kicker": "你的功能盒 / 棋牌记分",
+      "title": "好友围桌，轻松记分",
+      "subtitle": "2 人起牌局 · 人数不限 · 每一场，账都清楚",
+      "onTap": "openAuth"
+    },
+    {
+      "type": "entry",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "开一桌",
+      "placeholder": "输入房间名",
+      "hint": "名称、密码均可点按修改",
+      "nickname": "你的昵称",
+      "nameHint": "输入本局使用的昵称",
+      "rules": "基础规则"
+    },
+    {
+      "type": "footer",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "创建后邀请好友，即可开始记分"
+    }
+  ]
+}

@@ -1,56 +1,66 @@
-<view class="books-page {{motionClass}}">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="books-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <block wx:if="{{isLoggedIn}}">
-    <view class="books-header">
-      <view class="header-copy">
-        <text class="fb-brand">NOTEBOOKS</text>
-        <text class="header-title">我的笔记本</text>
-        <text class="header-desc">一本一个主题，轻点任意笔记本可重命名或删除</text>
-      </view>
-      <text class="book-total-pill">{{books.length}} / 20 本</text>
-    </view>
-
-    <view wx:if="{{loading}}" class="state-card">正在加载笔记本…</view>
-    <view wx:elif="{{error}}" class="state-card" bindtap="retry">
-      <text>{{error}}</text>
-      <text class="accent">重新加载</text>
-    </view>
-    <view wx:elif="{{!books.length}}" class="state-card">
-      <nb-icon name="book" tone="primary" size="76" />
-      <text class="empty-title">还没有笔记本</text>
-      <text class="muted">创建一本，为想法找到清晰归处</text>
-    </view>
-    <view wx:else class="book-list">
-      <view
-        wx:for="{{books}}"
-        wx:key="id"
-        class="book-row"
-        hover-class="nb-tap-row"
-        data-id="{{item.id}}"
-        bindtap="openBookMenu"
-        role="button"
-        aria-label="管理 {{item.name}}"
-      >
-        <view class="mini-cover" style="background: {{item.color}};">
-          <view class="cover-spine"></view>
-          <view class="cover-label"></view>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'header' && region.showBlock}}">
+        <view class="books-header{{region.skin}}">
+          <view class="header-copy">
+            <text class="fb-brand">NOTEBOOKS</text>
+            <text class="header-title">{{region.title}}</text>
+            <text class="header-desc">{{region.hint}}</text>
+          </view>
+          <text class="book-total-pill">{{books.length}} / 20 本</text>
         </view>
-        <view class="book-copy">
-          <text class="book-name">{{item.name}}</text>
-          <text class="book-meta">{{item.noteCount}} 篇笔记</text>
+      </block>
+      <block wx:elif="{{region.type === 'books'}}">
+        <view wx:if="{{loading}}" class="state-card{{region.skin}}">{{region.loading}}</view>
+        <view wx:elif="{{error}}" class="state-card" bindtap="retry">
+          <text>{{error}}</text>
+          <text class="accent">重新加载</text>
         </view>
-        <view class="icon-button more-button">
-          <nb-icon name="more" size="36" />
+        <view wx:elif="{{!books.length}}" class="state-card">
+          <nb-icon name="book" tone="primary" size="76" />
+          <text class="empty-title">{{region.emptyTitle}}</text>
+          <text class="muted">{{region.emptyText}}</text>
         </view>
-      </view>
-    </view>
-
-    <view class="create-footer">
-      <button class="primary new-book-button" hover-class="nb-tap-btn" bindtap="openCreate">
-        <nb-icon name="plus" tone="white" size="36" />
-        <text>新建笔记本</text>
-      </button>
-      <text class="footer-help">仅空笔记本支持删除，已有笔记可随时重命名</text>
-    </view>
+        <view wx:else class="book-list">
+          <view
+            wx:for="{{books}}"
+            wx:key="id"
+            class="book-row"
+            hover-class="nb-tap-row"
+            data-id="{{item.id}}"
+            bindtap="openBookMenu"
+            role="button"
+            aria-label="管理 {{item.name}}"
+          >
+            <view class="mini-cover" style="background: {{item.color}};">
+              <view class="cover-spine"></view>
+              <view class="cover-label"></view>
+            </view>
+            <view class="book-copy">
+              <text class="book-name">{{item.name}}</text>
+              <text class="book-meta">{{item.noteCount}} 篇笔记</text>
+            </view>
+            <view class="icon-button more-button">
+              <nb-icon name="more" size="36" />
+            </view>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'controls'}}">
+        <view class="create-footer{{region.skin}}">
+          <button class="primary new-book-button" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
+            <nb-icon name="plus" tone="white" size="36" />
+            <text>{{region.create}}</text>
+          </button>
+          <text class="footer-help">仅空笔记本支持删除，已有笔记可随时重命名</text>
+        </view>
+      </block>
+    </block>
   </block>
 
   <view wx:else class="login-card">

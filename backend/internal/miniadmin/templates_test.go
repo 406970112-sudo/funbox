@@ -83,3 +83,77 @@ func TestPilotValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestLedgerReadsOlderControls(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	s, err := Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "ledger.overview"
+	if _, err := db.Exec(`UPDATE mini_template_revisions
+		SET spec=json_set(spec,'$.blocks[3].banquet','old','$.blocks[0].net','自定义差额')
+		WHERE page=? AND revision=1`, key); err != nil {
+		t.Fatal(err)
+	}
+	r, _, err := s.PublishedTemplate(context.Background(), key, 3)
+	if err != nil || r.Spec.Blocks[0]["net"] != "自定义差额" || r.Spec.Blocks[3]["banquet"] != nil {
+		t.Fatal(r, err)
+	}
+	r.Spec.Blocks[3]["banquet"] = "old"
+	if _, _, err := validateTemplate(key, r.Spec, ""); !errors.Is(err, ErrTemplateInvalid) {
+		t.Fatal("unexpected legacy control in new draft", err)
+	}
+}
+
+func TestTemplateCatalog(t *testing.T) {
+	if len(templatePages) != 44 {
+		t.Fatalf("want 44 non-tab pages, have %d", len(templatePages))
+	}
+	for key, entry := range templatePages {
+		t.Run(key, func(t *testing.T) {
+			spec, err := defaultTemplate(key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			contract, actions, err := validateTemplate(key, spec, "")
+			if err != nil || actions == nil || (entry.Sections() && contract != 3) {
+				t.Fatalf("invalid baseline %d %v %v", contract, actions, err)
+			}
+			if entry.NoCover {
+				if _, _, err := validateTemplate(key, spec, "digest"); err == nil {
+					t.Fatal("unexpected cover")
+				}
+			}
+			if len(entry.Movable) >= 2 {
+				positions := map[string]int{}
+				for i, b := range spec.Blocks {
+					positions[b["type"].(string)] = i
+				}
+				i, j := positions[entry.Movable[0]], positions[entry.Movable[1]]
+				spec.Blocks[i], spec.Blocks[j] = spec.Blocks[j], spec.Blocks[i]
+				if _, _, err = validateTemplate(key, spec, ""); err != nil {
+					t.Fatal("cannot move named sections", err)
+				}
+			}
+			for _, b := range spec.Blocks {
+				if action, ok := b["onTap"]; ok {
+					b["onTap"] = "wx.request"
+					if _, _, err := validateTemplate(key, spec, ""); err == nil {
+						t.Fatal("unregistered action")
+					}
+					b["onTap"] = action
+				}
+			}
+			spec.Blocks[1] = spec.Blocks[0]
+			if _, _, err = validateTemplate(key, spec, ""); err == nil {
+				t.Fatal("duplicate block accepted")
+			}
+		})
+	}
+}

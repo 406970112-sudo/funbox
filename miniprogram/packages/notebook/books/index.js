@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const {
   listNotebookBooks,
   createNotebookBook,
@@ -13,7 +14,7 @@ const { dismissSheet, finishSheetClose } = require("../../../utils/sheet-motion"
 
 const palette = ["#2d5bff", "#20a97a", "#ff765e", "#7b61ff", "#e8a33d"];
 
-Page({
+Page(withTemplate("notes.books", {
   data: {
     isLoggedIn: false,
     motionClass: "",
@@ -216,4 +217,4 @@ Page({
   retry() {
     this.loadBooks();
   },
-});
+}));

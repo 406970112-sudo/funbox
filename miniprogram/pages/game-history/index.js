@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../utils/template-host");
 const { clearSession, getAccessToken } = require("../../utils/auth");
 const { getScoreErrorMessage, listScoreHistory } = require("../../utils/score-api");
 const { buildHistoryItems, formatCNY } = require("../../utils/score-format");
@@ -13,7 +14,7 @@ const TIME_RANGES = [
   { key: "90d", label: "近 90 天", days: 90 },
 ];
 
-Page({
+Page(withTemplate("score.history", {
   data: {
     filters: TIME_RANGES,
     activeRange: "all",
@@ -301,4 +302,4 @@ Page({
   retryLoad() {
     this.loadPage(this.data.page || 1);
   },
-});
+}));

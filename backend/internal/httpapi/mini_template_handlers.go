@@ -43,12 +43,41 @@ func templateResult(w http.ResponseWriter, value any, err error) {
 	writeJSON(w, status, map[string]string{"error": code})
 }
 
+// Account, legal and operator screens have a separate publishing boundary.
+func (s *Server) templateOperator(w http.ResponseWriter, r *http.Request, key string) bool {
+	entry, ok := miniadmin.TemplateEntry(key)
+	if !ok {
+		templateResult(w, nil, miniadmin.ErrTemplateMissing)
+		return false
+	}
+	if !entry.OwnerOnly {
+		return true
+	}
+	user, _ := authenticatedUserFromContext(r.Context())
+	grant, err := s.authService.MiniAdmin().GetGrant(r.Context(), user.ID)
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return false
+	}
+	if !grant.Owner {
+		writeJSON(w, 403, map[string]string{"error": "mini_admin_forbidden"})
+		return false
+	}
+	return true
+}
+
 func (s *Server) templateHistory(w http.ResponseWriter, r *http.Request) {
+	if !s.templateOperator(w, r, r.PathValue("key")) {
+		return
+	}
 	h, err := s.authService.MiniAdmin().TemplateHistory(r.Context(), r.PathValue("key"))
 	templateResult(w, h, err)
 }
 
 func (s *Server) templateDraft(w http.ResponseWriter, r *http.Request) {
+	if !s.templateOperator(w, r, r.PathValue("key")) {
+		return
+	}
 	var body miniadmin.TemplateDraft
 	if err := decodeJSONBody(r, &body); err != nil {
 		writeRequestBodyError(w, err)
@@ -60,6 +89,9 @@ func (s *Server) templateDraft(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) templateRestore(w http.ResponseWriter, r *http.Request) {
+	if !s.templateOperator(w, r, r.PathValue("key")) {
+		return
+	}
 	var body struct {
 		Base   int    `json:"baseRevision"`
 		Source int    `json:"sourceRevision"`
@@ -89,11 +121,22 @@ func (s *Server) templatePublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
+	if !s.templateOperator(w, r, body.Page) {
+		return
+	}
 	release, err := s.authService.MiniAdmin().PublishTemplate(r.Context(), body.Page, account.ID, body.Revision, body.Base)
 	templateResult(w, release, err)
 }
 
 func (s *Server) templateUpload(w http.ResponseWriter, r *http.Request) {
+	if !s.templateOperator(w, r, r.PathValue("key")) {
+		return
+	}
+	entry, _ := miniadmin.TemplateEntry(r.PathValue("key"))
+	if entry.NoCover {
+		templateResult(w, nil, miniadmin.ErrTemplateInvalid)
+		return
+	}
 	if !s.allowOrigin(r) {
 		writeJSON(w, 403, map[string]string{"error": "origin_not_allowed"})
 		return
@@ -115,6 +158,9 @@ func (s *Server) templateUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) templateAsset(w http.ResponseWriter, r *http.Request) {
+	if !s.templateOperator(w, r, r.PathValue("key")) {
+		return
+	}
 	asset, err := s.authService.MiniAdmin().TemplateAsset(r.Context(), r.PathValue("key"), r.PathValue("digest"))
 	templateResult(w, asset, err)
 }
@@ -136,16 +182,42 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request) bool {
 		writeMiniAdminError(w, nil)
 		return false
 	}
+	placement := r.URL.Query().Get("placement")
+	if placement == "" {
+		placement = entry.Positions[0]
+	}
+	// The same score room can be created, joined, resumed, or opened from
+	// history. Only the compiled catalog can supply feature and role gates.
+	if origin, ok := entry.Origins[placement]; ok {
+		if origin.Login && !logged {
+			writeJSON(w, 401, map[string]string{"error": "unauthorized"})
+			return false
+		}
+		entry.Feature, placement = origin.Feature, origin.Position
+	} else if !slices.Contains(entry.Positions, placement) {
+		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
+		return false
+	}
+	if entry.Permission != "" {
+		grant, err := store.GetGrant(r.Context(), account.ID)
+		if err != nil {
+			writeMiniAdminError(w, err)
+			return false
+		}
+		if !entry.AllowsViewer(grant) {
+			writeJSON(w, 403, map[string]string{"error": "mini_admin_forbidden"})
+			return false
+		}
+	}
+	if entry.Feature == "" {
+		return true
+	}
 	f, err := store.GetFeature(r.Context(), entry.Feature)
 	if err != nil {
 		writeMiniAdminError(w, err)
 		return false
 	}
-	placement := r.URL.Query().Get("placement")
-	if placement == "" {
-		placement = entry.Positions[0]
-	}
-	if !f.Enabled || !slices.Contains(entry.Positions, placement) || !slices.Contains(f.VisiblePlacements, placement) || !f.Allows(account.Role) {
+	if !f.Enabled || !slices.Contains(f.VisiblePlacements, placement) || !f.Allows(account.Role) {
 		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
 		return false
 	}

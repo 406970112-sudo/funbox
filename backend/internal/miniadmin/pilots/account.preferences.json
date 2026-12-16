@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.preferences",
+  "blocks": [
+    {
+      "type": "appearance",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "外观主题"
+    },
+    {
+      "type": "motion",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "动效强度",
+      "onTap": "selectLevel"
+    },
+    {
+      "type": "options",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "example",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "主题与交互偏好自动保存在本机，游客和登录用户共用；选择「跟随系统」时将自动同步系统默认主题。"
+    }
+  ]
+}

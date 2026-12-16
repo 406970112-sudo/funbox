@@ -1,5 +1,4 @@
 const reasons = ["婚礼", "白事", "探望", "乔迁", "满月宴", "生日宴", "寿宴", "节日", "升学宴"];
-const banquetReasons = ["婚礼", "满月宴", "乔迁", "生日宴", "寿宴", "升学宴"];
 const relations = ["朋友", "亲戚", "同学", "同事", "邻居", "其他"];
 const giftReferences = [
   { group: "普通同事 / 邻居", range: "200 - 500 元", note: "关系日常往来，心意到位即可" },
@@ -270,5 +269,5 @@ function applyChange(state, change) {
   return next;
 }
 
-module.exports = { reasons, banquetReasons, relations, giftReferences, limit, emptyFilters, directionName, today, dateLabel, parseFen,
+module.exports = { reasons, relations, giftReferences, limit, emptyFilters, directionName, today, dateLabel, parseFen,
   fenToInput, money, balanceOf, decorate, contacts, recordView, overview, history, exportLedger, applyChange };

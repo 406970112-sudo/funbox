@@ -172,8 +172,8 @@ Component({
       if (!TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
-      const source = id === "meetups" && entries === this.data.recentFeatureEntries ? "?from=recent" : "";
-      wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken())) + source });
+      const recent = entries === this.data.recentFeatureEntries && ["meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
+      wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
     },
 
     openHolidays() { this.openTool("holidays"); },

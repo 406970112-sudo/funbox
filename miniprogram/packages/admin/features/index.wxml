@@ -1,48 +1,57 @@
+<import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
-<view class="admin-page {{motionClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
   <view class="admin-page-head">
-    <text class="admin-heading">入口管理</text>
+    <text class="admin-heading">{{tpl.sections.search.pageTitle}}</text>
     <view wx:if="{{ready}}" class="admin-count-pill">{{items.length}} / {{features.length}} 项</view>
   </view>
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
-    <view class="admin-search-row">
-      <view class="admin-search-box">
-        <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="搜索功能名称或标识" value="{{search}}"
-          bindinput="editSearch" confirm-type="search" aria-label="搜索功能名称" />
-        <view wx:if="{{search}}" class="admin-search-clear" hover-class="fb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空搜索"></view>
-      </view>
-    </view>
-
-    <scroll-view class="admin-tab-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
-      <view class="admin-tab-row" role="group" aria-label="入口位置">
-        <view wx:for="{{filters}}" wx:key="id" class="admin-chip {{location === item.id ? 'admin-chip--active' : ''}}"
-          hover-class="fb-tap-btn" data-location="{{item.id}}" bindtap="chooseLocation" role="button" aria-pressed="{{location === item.id}}">{{item.name}}</view>
-      </view>
-    </scroll-view>
-
-    <view wx:if="{{!items.length}}" class="fb-card admin-state">
-      <text class="admin-muted">没有匹配的功能入口</text>
-      <view wx:if="{{search || location}}" class="admin-secondary admin-state-btn" hover-class="fb-tap-btn" bindtap="clearSearch" role="button">清空搜索</view>
-    </view>
-    <view wx:else class="admin-stack">
-      <view wx:for="{{items}}" wx:key="id" class="fb-card feature-card" hover-class="fb-tap-row"
-        data-id="{{item.id}}" bindtap="openFeature" role="button" aria-label="{{item.name}}入口设置">
-        <view class="feature-card-main">
-          <view class="feature-card-top">
-            <text class="admin-item-title">{{item.name}}</text>
-            <view class="admin-pill admin-pill--{{item.tone}}">{{item.statusLabel}}</view>
-            <view wx:if="{{item.audienceRestricted}}" class="admin-pill admin-pill--svip">{{item.audienceLabel}}</view>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'search'}}">
+        <view class="admin-search-row{{region.skin}}">
+          <view class="admin-search-box">
+            <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="{{region.placeholder}}" value="{{search}}"
+              bindinput="editSearch" confirm-type="search" aria-label="搜索功能名称" />
+            <view wx:if="{{search}}" class="admin-search-clear" hover-class="fb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空搜索"></view>
           </view>
-          <text class="admin-meta feature-card-meta">展示 {{item.visibleCount}}/{{item.totalCount}} 处 · {{item.visibleLabel}}</text>
         </view>
-        <view class="feature-card-side">
-          <view class="admin-link {{item.enabled ? 'admin-link--danger' : ''}} {{busy ? 'admin-link--disabled' : ''}}"
-            hover-class="fb-tap-btn" data-id="{{item.id}}" catchtap="toggleFeature" role="button"
-            aria-label="{{item.enabled ? '关闭' : '开启'}}{{item.name}}入口">{{item.enabled ? '关闭' : '开启'}}</view>
-          <view class="admin-chevron" aria-hidden="true"></view>
+      </block>
+      <block wx:elif="{{region.type === 'filters'}}">
+        <scroll-view class="admin-tab-scroll{{region.skin}}" scroll-x enable-flex show-scrollbar="{{false}}">
+          <view class="admin-tab-row" role="group" aria-label="入口位置">
+            <view wx:for="{{filters}}" wx:key="id" class="admin-chip {{location === item.id ? 'admin-chip--active' : ''}}"
+              hover-class="fb-tap-btn" data-location="{{item.id}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button" aria-pressed="{{location === item.id}}">{{item.name}}</view>
+          </view>
+        </scroll-view>
+      </block>
+      <block wx:elif="{{region.type === 'results'}}">
+        <view wx:if="{{!items.length}}" class="fb-card admin-state{{region.skin}}">
+          <text class="admin-muted">{{region.emptyTitle}}</text>
+          <view wx:if="{{search || location}}" class="admin-secondary admin-state-btn" hover-class="fb-tap-btn" bindtap="clearSearch" role="button">{{region.reset}}</view>
         </view>
-      </view>
-    </view>
+        <view wx:else class="admin-stack">
+          <view wx:for="{{items}}" wx:key="id" class="fb-card feature-card" hover-class="fb-tap-row"
+            data-id="{{item.id}}" bindtap="openFeature" role="button" aria-label="{{item.name}}入口设置">
+            <view class="feature-card-main">
+              <view class="feature-card-top">
+                <text class="admin-item-title">{{item.name}}</text>
+                <view class="admin-pill admin-pill--{{item.tone}}">{{item.statusLabel}}</view>
+                <view wx:if="{{item.audienceRestricted}}" class="admin-pill admin-pill--svip">{{item.audienceLabel}}</view>
+              </view>
+              <text class="admin-meta feature-card-meta">展示 {{item.visibleCount}}/{{item.totalCount}} 处 · {{item.visibleLabel}}</text>
+            </view>
+            <view class="feature-card-side">
+              <view class="admin-link {{item.enabled ? 'admin-link--danger' : ''}} {{busy ? 'admin-link--disabled' : ''}}"
+                hover-class="fb-tap-btn" data-id="{{item.id}}" catchtap="toggleFeature" role="button"
+                aria-label="{{item.enabled ? '关闭' : '开启'}}{{item.name}}入口">{{item.enabled ? '关闭' : '开启'}}</view>
+              <view class="admin-chevron" aria-hidden="true"></view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
   </block>
 </view>

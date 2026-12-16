@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const base=require('../../../utils/score-entry-base');
 const {createPokerInput}=require('../../../utils/poker-state');
 const haptics=require('../../../utils/haptics');
@@ -8,7 +9,7 @@ const RULE_PRESETS = {
   high: { rate: '5.00', antePoints: '2', maxBetPoints: '20', compareThreshold: '3', baoziBonusPoints: '30', shunjinBonusPoints: '15' },
 };
 
-Page({
+Page(withTemplate("score.poker", {
   ...base,
   data: {
     ...base.data,
@@ -29,4 +30,4 @@ Page({
     this.setData({ activePreset: key, ...preset, errorMessage: '' });
   },
   buildCreateInput() { return createPokerInput(this.data); },
-});
+}));

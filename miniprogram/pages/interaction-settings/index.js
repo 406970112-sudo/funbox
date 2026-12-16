@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../utils/template-host");
 const { getInteractionPreferences, setInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { USER_CHOICES, CHOICE_LABELS, getThemeState, setUserThemeChoice, watchTheme, applyNavigationBarTheme } = require("../../utils/theme");
 const haptics = require("../../utils/haptics");
@@ -29,7 +30,7 @@ function buildThemeHint(state) {
   return `已固定为「${state.themeLabel}」，不会受系统默认主题切换影响。`;
 }
 
-Page({
+Page(withTemplate("account.preferences", {
   data: {
     levels,
     selected: 0,
@@ -120,4 +121,4 @@ Page({
     if (sampleDone) haptics.notifySuccess();
     else haptics.tapLight();
   },
-});
+}));

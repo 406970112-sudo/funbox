@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../utils/template-host");
 const { returnToTab } = require("../../utils/tab-navigation");
 const { clearSession, getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getFeedbackErrorMessage, submitFeedback } = require("../../utils/feedback-api");
@@ -16,7 +17,7 @@ function runeLength(value) {
   return Array.from(String(value || "")).length;
 }
 
-Page({
+Page(withTemplate("feedback.create", {
   data: {
     motionClass: "",
     draftNotice: "",
@@ -218,4 +219,4 @@ Page({
     }
     returnToTab("/pages/profile/index");
   },
-});
+}));

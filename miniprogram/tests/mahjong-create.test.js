@@ -1,3 +1,4 @@
+require("./helpers/native-controller.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");

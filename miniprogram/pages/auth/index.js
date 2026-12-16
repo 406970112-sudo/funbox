@@ -1,8 +1,9 @@
+const { withTemplate } = require("../../utils/template-host");
 const { returnToTab } = require("../../utils/tab-navigation");
 const { getAuthErrorMessage, login, register, loginWithWeChat } = require("../../utils/auth");
 const { motionClass } = require("../../utils/ui-motion");
 
-Page({
+Page(withTemplate("account.login", {
   data: {
     mode: "wechat",
     agreed: false,
@@ -172,4 +173,4 @@ Page({
     }
     returnToTab("/pages/index/index");
   },
-});
+}));

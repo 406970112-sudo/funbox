@@ -1,3 +1,4 @@
+require("./helpers/native-controller.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -151,7 +152,7 @@ test("interaction settings switches theme cleanly and syncs nav bar + snowfall s
 
   // Theme panel renders a single-level grid without duplicate top segmented tabs or old 2-card swatches.
   const settingsWxml = fs.readFileSync(path.resolve(__dirname, "../pages/interaction-settings/index.wxml"), "utf8");
-  const themePanelMatch = settingsWxml.match(/<!-- Appearance Theme Panel -->([\s\S]*?)<!-- Motion Intensity Panel -->/);
+  const themePanelMatch = settingsWxml.match(/region.type === 'appearance'([\s\S]*?)region.type === 'motion'/);
   assert.ok(themePanelMatch, "expected Appearance Theme Panel in interaction-settings/index.wxml");
   assert.match(themePanelMatch[1], /class="theme-grid"/);
   assert.match(themePanelMatch[1], /themeState\.userChoice === item\.id/);

@@ -1,4 +1,7 @@
-<view class="record-page {{motionClass}}">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="record-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <view wx:if="{{loading && !item}}" class="fb-card record-state">
     <text>正在加载反馈</text>
   </view>
@@ -8,42 +11,49 @@
   </view>
 
   <block wx:if="{{item}}">
-    <view class="record-hero">
-      <text class="record-heading">反馈详情</text>
-      <text class="record-status status-{{item.status}}">{{item.statusLabel}}</text>
-    </view>
-
-    <view class="fb-card detail-card">
-      <view class="record-row-header">
-        <text class="detail-title">提交内容</text>
-        <text wx:if="{{item.submittedAt}}" class="record-time">{{item.submittedAt}}</text>
-      </view>
-      <text class="detail-copy" user-select="true">{{item.description}}</text>
-      <view wx:if="{{item.images.length}}" class="detail-images">
-        <button
-          wx:for="{{item.images}}"
-          wx:for-item="attachment"
-          wx:key="id"
-          class="record-button attachment-button"
-          hover-class="fb-tap-btn"
-          loading="{{downloadingImage === attachment.id}}"
-          disabled="{{!!downloadingImage}}"
-          data-id="{{attachment.id}}"
-          bindtap="previewImage"
-        >
-          {{item.images.length === 1 ? '查看截图' : '查看截图 ' + (index + 1)}}
-        </button>
-        <text wx:if="{{imageError}}" class="image-error" role="alert">{{imageError}}</text>
-      </view>
-    </view>
-
-    <view class="fb-card detail-card reply-card">
-      <view class="record-row-header">
-        <text class="detail-title">管理员回复</text>
-        <text wx:if="{{item.repliedAt}}" class="record-time">{{item.repliedAt}}</text>
-      </view>
-      <text wx:if="{{item.adminReply}}" class="detail-copy" user-select="true">{{item.adminReply}}</text>
-      <text wx:else class="reply-empty">暂未收到回复</text>
-    </view>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'status' && region.showBlock}}">
+        <view class="record-hero{{region.skin}}">
+          <text class="record-heading">{{region.title}}</text>
+          <text class="record-status status-{{item.status}}">{{item.statusLabel}}</text>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'submission'}}">
+        <view class="fb-card detail-card{{region.skin}}">
+          <view class="record-row-header">
+            <text class="detail-title">{{region.title}}</text>
+            <text wx:if="{{region.showTime && item.submittedAt}}" class="record-time">{{item.submittedAt}}</text>
+          </view>
+          <text class="detail-copy" user-select="true">{{item.description}}</text>
+          <view wx:if="{{item.images.length}}" class="detail-images">
+            <button
+              wx:for="{{item.images}}"
+              wx:for-item="attachment"
+              wx:key="id"
+              class="record-button attachment-button"
+              hover-class="fb-tap-btn"
+              loading="{{downloadingImage === attachment.id}}"
+              disabled="{{!!downloadingImage}}"
+              data-id="{{attachment.id}}"
+              data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap"
+            >
+              {{item.images.length === 1 ? '查看截图' : '查看截图 ' + (index + 1)}}
+            </button>
+            <text wx:if="{{imageError}}" class="image-error" role="alert">{{imageError}}</text>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'reply'}}">
+        <view class="fb-card detail-card reply-card{{region.skin}}">
+          <view class="record-row-header">
+            <text class="detail-title">{{region.title}}</text>
+            <text wx:if="{{region.showTime && item.repliedAt}}" class="record-time">{{item.repliedAt}}</text>
+          </view>
+          <text wx:if="{{item.adminReply}}" class="detail-copy" user-select="true">{{item.adminReply}}</text>
+          <text wx:else class="reply-empty">{{region.emptyText}}</text>
+        </view>
+      </block>
+    </block>
   </block>
 </view>

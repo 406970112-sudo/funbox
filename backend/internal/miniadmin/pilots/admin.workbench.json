@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.workbench",
+  "blocks": [
+    {
+      "type": "operator",
+      "density": "comfortable",
+      "tone": "plain",
+      "kicker": "你的功能盒 · 管理台",
+      "title": "小程序工作台",
+      "account": "我的账号 ID",
+      "copy": "复制"
+    },
+    {
+      "type": "modules",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "openModule",
+      "showDescriptions": true,
+      "showBadges": true
+    }
+  ]
+}

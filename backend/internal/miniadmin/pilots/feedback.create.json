@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "feedback.create",
+  "blocks": [
+    {
+      "type": "intro",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "kicker": "你的功能盒 / 功能反馈",
+      "title": "把问题说清楚",
+      "hint": "请描述操作过程、预期结果和实际结果。可附 1 张截图帮助定位问题。",
+      "history": "我的反馈",
+      "onTap": "openHistory",
+      "success": "反馈已提交",
+      "received": "可在「我的反馈」查看处理进度和回复。"
+    },
+    {
+      "type": "form",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "问题描述",
+      "placeholder": "例如：我在结算牌局时点击确认后页面一直显示加载中，返回后分数没有变化。",
+      "image": "截图",
+      "choose": "选择截图"
+    }
+  ]
+}

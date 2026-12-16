@@ -1,5 +1,8 @@
 const defaults = require("./template-defaults");
 
+const pages = require("./template-catalog");
+const catalog = Object.fromEntries(pages.map(page => [page.key, page]));
+const usesSections = key => key !== "feedback.history" && key !== "meetups.list";
 const limits = { title: 24, subtitle: 48, label: 16, all: 7, hosted: 7, joined: 7,
   emptyTitle: 24, emptyText: 240, joinedEmptyTitle: 24, joinedEmptyText: 240 };
 const owns = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -15,6 +18,9 @@ function validate(key, spec, cover = false) {
   check(owns(defaults, key) && spec && spec.pageKey === key && spec.schemaVersion === 1
     && Object.keys(spec).length === 3 && Array.isArray(spec.blocks), "页面标识或模板版本不匹配");
   const expected = defaults[key].blocks;
+  const { movable = [], noCover } = catalog[key];
+  check(!cover || !noCover, "此页面不支持封面");
+  const seen = new Set();
   check(spec.blocks.length <= expected.length + 3, "最多插入三条提示");
   const actions = [];
   let slot = 0;
@@ -26,22 +32,30 @@ function validate(key, spec, cover = false) {
       "提示须在首尾组件之间，正文为 1 至 240 字", i);
       return { type: "notice", text: b.text };
     }
-    const shape = expected[slot++];
+    let shape = expected[slot++];
+    if (shape && movable.includes(shape.type) && movable.includes(b.type)) {
+      shape = expected.find(candidate => candidate.type === b.type);
+    }
+    check(!seen.has(b.type), "区块不能重复", i);
+    seen.add(b.type);
     check(shape && b.type === shape.type, "组件顺序不匹配，预期 " + (shape ? shape.type : "页面结束"), i);
     const output = {};
     for (const field of Object.keys(shape)) {
       const value = b[field];
       check(owns(b, field), "缺少字段 " + field, i);
-      if (limits[field]) {
-        check(typeof value === "string" && value.trim() && Array.from(value).length <= limits[field],
-          field + " 需要 1 至 " + limits[field] + " 字", i);
+      if (field === "tone") {
+        check(["plain", "accent"].includes(value), "tone 只能为 plain 或 accent", i);
       } else if (field === "density") {
         check(["compact", "comfortable"].includes(value), "density 只能为 compact 或 comfortable", i);
       } else if (typeof shape[field] === "boolean") {
         check(typeof value === "boolean", field + " 必须为布尔值", i);
-      } else {
+      } else if (["type", "source", "counter"].includes(field) || /^on[A-Z]/.test(field)) {
         check(value === shape[field], field + " 只允许 " + shape[field], i);
-        if (field.startsWith("on")) actions.push(value);
+        if (/^on[A-Z]/.test(field)) actions.push(value);
+      } else {
+        const max = usesSections(key) ? 120 : limits[field];
+        check(typeof value === "string" && value.trim() && Array.from(value).length <= max,
+          field + " 需要 1 至 " + max + " 字", i);
       }
       output[field] = value;
     }
@@ -50,7 +64,7 @@ function validate(key, spec, cover = false) {
   });
   check(slot === expected.length, "缺少必需组件");
   return { spec: { schemaVersion: 1, pageKey: key, blocks }, actions: actions.sort(),
-    contract: cover || blocks.length > expected.length ? 2 : 1 };
+    contract: usesSections(key) ? 3 : (cover || blocks.length > expected.length ? 2 : 1) };
 }
 
 function diff(a, b) {
@@ -63,6 +77,8 @@ function diff(a, b) {
     }
   };
   if (a.cover !== b.cover) fields({ cover: a.cover || "（无）" }, { cover: b.cover || "（无）" }, "");
+  const order = spec => spec.blocks.filter(b => b.type !== "notice").map(b => b.type).join(" → ");
+  fields({ order: order(a.spec) }, { order: order(b.spec) }, "");
   // Address fixed slots by type. Inserting a notice should not mark every
   // following component as a replacement.
   function bySlot(spec) {
@@ -86,4 +102,4 @@ function diff(a, b) {
   return out;
 }
 
-module.exports = { defaults, validate, diff };
+module.exports = { defaults, validate, diff, pages, catalog, usesSections };

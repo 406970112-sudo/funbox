@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.features",
+  "blocks": [
+    {
+      "type": "search",
+      "density": "comfortable",
+      "tone": "plain",
+      "placeholder": "搜索功能名称或标识",
+      "pageTitle": "入口管理"
+    },
+    {
+      "type": "filters",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "chooseLocation"
+    },
+    {
+      "type": "results",
+      "density": "comfortable",
+      "tone": "plain",
+      "emptyTitle": "没有匹配的功能入口",
+      "reset": "清空搜索"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
   WHEEL_PRESETS,
@@ -22,7 +23,7 @@ function decorateSeats(seats, revealed = true) {
   return (seats || []).map((seat) => ({ ...seat, revealed }));
 }
 
-Page({
+Page(withTemplate("tools.party", {
   data: {
     activeTab: 0,
     reduceMotion: false,
@@ -702,4 +703,4 @@ Page({
       imageUrl: shareCover("tools"),
     };
   },
-});
+}));

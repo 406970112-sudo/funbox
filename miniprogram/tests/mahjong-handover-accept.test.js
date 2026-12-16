@@ -73,7 +73,7 @@ function harness({ preview, accept, session, storage = new Map(), now = Date.now
     "score-format": require("../utils/score-format"),
   };
   const page = loadPage("mahjong-handover/index.js", {
-    require: (id) => modules[path.basename(id)],
+    require: (id) => id.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : modules[path.basename(id)],
     wx,
     Date: class extends Date { static now() { return now; } },
     setTimeout(callback, delay) {
@@ -110,7 +110,7 @@ test("room entry routes handover scenes and delegates ordinary invites with the 
   const redirects = [];
   const loaded = [];
   const page = loadPage("room/index.js", {
-    require: (id) => id.endsWith("/invite") ? require("../utils/invite") : {
+    require: (id) => id.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : id.endsWith("/invite") ? require("../utils/invite") : {
       onLoad(options) { loaded.push(options); },
       onShow() {},
       onHide() {},

@@ -285,6 +285,7 @@ function loadPage(file, client, token = '', platformOverrides = {}, clock = {}) 
   };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../packages/meme/' + file + '/index.js'), 'utf8'), {
     require: name => {
+      if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.endsWith('/online-assets')) return require('../utils/online-assets');
       if (name.includes('auth')) return {getAccessToken: () => typeof token === 'function' ? token() : token};
       if (name.includes('ui-motion')) return {reduceMotionEnabled: () => Boolean(platform.getStorageSync?.('funboxMahjongReducedMotionV1'))};

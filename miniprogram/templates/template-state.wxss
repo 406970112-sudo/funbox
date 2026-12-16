@@ -2,3 +2,8 @@
 .template-state button { margin: 24rpx auto 0; color: var(--fb-primary); font-size: 28rpx; }
 .template-notice { margin: 16rpx 24rpx; padding: 20rpx 24rpx; font-size: 26rpx; line-height: 1.6; overflow-wrap: anywhere; }
 .template-cover { width: 100%; height: 260rpx; border-radius: 24rpx; display: block; }
+
+.ft-notice { margin: 16rpx 0; padding: 20rpx 24rpx; font-size: 26rpx; line-height: 1.6; overflow-wrap: anywhere; }
+.ft-cover { display: block; width: 100%; height: 260rpx; margin-bottom: 20rpx; border-radius: 24rpx; }
+.ft-compact { padding-top: 12rpx !important; padding-bottom: 12rpx !important; margin-top: 8rpx !important; margin-bottom: 8rpx !important; }
+.ft-accent { box-shadow: inset 6rpx 0 var(--fb-primary) !important; background-color: var(--fb-primary-soft) !important; }

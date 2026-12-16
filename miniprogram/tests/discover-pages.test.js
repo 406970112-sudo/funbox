@@ -11,6 +11,7 @@ function mount(relativePath, platform, stubs = {}, now = Date.now()) {
   let definition;
   vm.runInNewContext(fs.readFileSync(filename, "utf8"), {
     require(name) {
+      if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       return Object.hasOwn(stubs, name) ? stubs[name] : require(path.resolve(path.dirname(filename), name));
     },
     Component: ({ data, methods }) => { definition = { data, ...methods }; },

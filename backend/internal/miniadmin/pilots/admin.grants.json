@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.grants",
+  "blocks": [
+    {
+      "type": "grant",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "按账号 ID 授权",
+      "placeholder": "输入完整账号 ID",
+      "search": "查找",
+      "pageTitle": "管理员授权"
+    },
+    {
+      "type": "tabsMenu",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "switchTab"
+    },
+    {
+      "type": "history",
+      "density": "comfortable",
+      "tone": "plain",
+      "emptyText": "暂无运营人员授权",
+      "historyEmpty": "暂无授权变更记录"
+    }
+  ]
+}

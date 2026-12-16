@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { getAccessToken } = require("../../../utils/auth");
 const { motionClass } = require("../../../utils/ui-motion");
 const { downloadFeedbackImage, getFeedbackErrorMessage, getMyFeedback, markFeedbackRead } = require("../../../utils/feedback-api");
@@ -5,7 +6,7 @@ const { buildRecord, redirectToFeedbackLogin } = require("../records");
 
 const DETAIL_PATH = "/pages/feedback/detail/index";
 
-Page({
+Page(withTemplate("feedback.detail", {
   data: { item: null, motionClass: "", loading: false, errorMessage: "", downloadingImage: "", imageError: "" },
 
   onLoad(options = {}) {
@@ -99,4 +100,4 @@ Page({
       if (isCurrent()) this.setData({ downloadingImage: "" });
     }
   },
-});
+}));

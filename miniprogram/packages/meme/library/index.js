@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
   getMemeClient,
@@ -11,7 +12,7 @@ const {
   getAccessToken
 } = require('../../../utils/auth');
 const {motionClass} = require('../../../utils/ui-motion');
-Page({
+Page(withTemplate("meme.library", {
   data: {
     motionClass: '',
     favoriteBusy: {},
@@ -653,4 +654,4 @@ Page({
       imageUrl: shareCover("tools")
     };
   },
-});
+}));

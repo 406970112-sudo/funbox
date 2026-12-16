@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { mediaUrl } = require("../../../utils/meme");
 const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
@@ -18,7 +19,7 @@ function safeDecode(value) {
   }
 }
 
-Page({
+Page(withTemplate("meme.caption", {
   data: {
     styles: CAPTION_STYLES,
     positions: CAPTION_POSITIONS,
@@ -327,4 +328,4 @@ Page({
       fail: () => this.setData({ actionError: "无法打开设置，请在微信中检查相册权限" }),
     });
   },
-});
+}));

@@ -1,82 +1,93 @@
-<view class="mahjong-page entry-theme-general {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
-  <view class="hero">
-    <view class="hero-top">
-      <text class="entry-brand">你的功能盒 / 棋牌记分</text>
-      <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn">
-        <text class="account-mark">{{isLoggedIn ? '已' : '游'}}</text>
-        <text>{{userName}}</text>
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="mahjong-page entry-theme-general {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <block wx:elif="{{region.type === 'intro'}}">
+      <view class="hero{{region.skin}}">
+        <view class="hero-top">
+          <text class="entry-brand">{{region.kicker}}</text>
+          <view class="account-link" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">
+            <text class="account-mark">{{isLoggedIn ? '已' : '游'}}</text>
+            <text>{{userName}}</text>
+          </view>
+        </view>
+        <view class="hero-content">
+          <view>
+            <text class="hero-title">{{region.title}}</text>
+            <text class="hero-desc">{{region.subtitle}}</text>
+          </view>
+          <fb-asset class="entry-art" src="illustrations/general-score.png" mode="aspectFit" aria-hidden="true" />
+        </view>
       </view>
-    </view>
-    <view class="hero-content">
-      <view>
-        <text class="hero-title">好友相聚，轻松记分</text>
-        <text class="hero-desc">灵活人数 · 给分清楚，结束好结算</text>
+    </block>
+    <block wx:elif="{{region.type === 'entry'}}">
+      <include src="/templates/score-entry-tabs.wxml" />
+
+      <view wx:if="{{mode === 'create'}}" class="form-card{{region.skin}}">
+        <view class="form-head">
+          <text class="form-title">{{region.title}}</text>
+          <text class="form-badge">灵活人数</text>
+        </view>
+
+        <view class="room-name-row">
+          <view class="inline-control room-name-control {{editingField === 'roomName' ? 'inline-control-active' : ''}}">
+            <input class="inline-input room-name-input" data-field="roomName" maxlength="40" placeholder="{{region.placeholder}}" value="{{roomName}}" bindinput="handleField" bindfocus="beginInlineEdit" bindblur="endInlineEdit" bindconfirm="endInlineEdit" focus="{{editingField === 'roomName'}}" disabled="{{creating}}" confirm-type="done" aria-label="房间名，点按修改" />
+            <button class="inline-edit" data-field="roomName" bindtap="beginInlineEdit" disabled="{{creating}}" aria-label="编辑房间名"><view class="edit-pencil" aria-hidden="true"></view></button>
+          </view>
+        </view>
+        <text class="create-settings-hint">{{region.hint}}</text>
+
+        <view class="field">
+          <text class="field-label">{{region.nickname}}</text>
+          <input class="field-input" data-field="hostNickname" maxlength="48" placeholder="{{region.nameHint}}" value="{{hostNickname}}" bindinput="handleField" disabled="{{creating}}" aria-label="房主昵称" />
+        </view>
+
+        <view class="password-row">
+          <view class="password-lock" aria-hidden="true"></view>
+          <text class="password-label">房间密码</text>
+          <view class="inline-control password-control {{editingField === 'roomPassword' ? 'inline-control-active' : ''}}">
+            <input class="inline-input password-input" data-field="roomPassword" maxlength="6" type="number" placeholder="4～6 位数字" value="{{roomPassword}}" bindinput="handleField" bindfocus="beginInlineEdit" bindblur="endInlineEdit" bindconfirm="endInlineEdit" focus="{{editingField === 'roomPassword'}}" disabled="{{creating}}" confirm-type="done" aria-label="房间密码，4～6 位数字，点按修改" />
+            <button class="inline-edit" data-field="roomPassword" bindtap="beginInlineEdit" disabled="{{creating}}" aria-label="编辑房间密码"><view class="edit-pencil" aria-hidden="true"></view></button>
+          </view>
+        </view>
+
+        <view class="score-note">
+          <text class="score-note-icon" aria-hidden="true">i</text>
+          <text>先记分，结束时再设置金额</text>
+        </view>
+
+        <view wx:if="{{errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
+        <button class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{creating}}" disabled="{{creating}}" bindtap="createRoom">
+          创建房间
+        </button>
       </view>
-      <fb-asset class="entry-art" src="illustrations/general-score.png" mode="aspectFit" aria-hidden="true" />
-    </view>
-  </view>
 
-  <include src="/templates/score-entry-tabs.wxml" />
-
-  <view wx:if="{{mode === 'create'}}" class="form-card">
-    <view class="form-head">
-      <text class="form-title">开一局</text>
-      <text class="form-badge">灵活人数</text>
-    </view>
-
-    <view class="room-name-row">
-      <view class="inline-control room-name-control {{editingField === 'roomName' ? 'inline-control-active' : ''}}">
-        <input class="inline-input room-name-input" data-field="roomName" maxlength="40" placeholder="输入房间名" value="{{roomName}}" bindinput="handleField" bindfocus="beginInlineEdit" bindblur="endInlineEdit" bindconfirm="endInlineEdit" focus="{{editingField === 'roomName'}}" disabled="{{creating}}" confirm-type="done" aria-label="房间名，点按修改" />
-        <button class="inline-edit" data-field="roomName" bindtap="beginInlineEdit" disabled="{{creating}}" aria-label="编辑房间名"><view class="edit-pencil" aria-hidden="true"></view></button>
+      <view wx:elif="{{roomJoinEntry === 'visible'}}" class="join-stack">
+        <view class="scan-card">
+          <text class="scan-recommend">{{region.recommend}}</text>
+          <view class="scan-illustration" aria-hidden="true">
+            <view class="scan-halo"></view><view class="scan-ray ray-left"></view><view class="scan-ray ray-right"></view>
+            <view class="scan-phone"><view class="phone-speaker"></view><image class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" /><view class="scan-beam"></view><view class="phone-home"></view></view>
+          </view>
+          <text class="scan-title">{{region.scan}}</text>
+          <text class="scan-desc">{{region.scanHint}}</text>
+          <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin"><image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true" /><text>扫码加入</text></button>
+          <text class="scan-help">扫码后确认昵称即可加入房间</text>
+        </view>
+        <view wx:if="{{errorMessage && !manualJoinOpen}}" class="error-banner scan-error" role="alert">{{errorMessage}}</view>
+        <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openManualJoin"><image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true" /><text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text></button>
+        <view class="join-bottom-note">
+          <text class="invite-tip">收到好友邀请？点击邀请链接即可加入</text>
+          <text class="join-footer">游客也可加入，无需注册</text>
+        </view>
       </view>
-    </view>
-    <text class="create-settings-hint">名称、密码均可点按修改</text>
-
-    <view class="field">
-      <text class="field-label">你的昵称</text>
-      <input class="field-input" data-field="hostNickname" maxlength="48" placeholder="输入本局使用的昵称" value="{{hostNickname}}" bindinput="handleField" disabled="{{creating}}" aria-label="房主昵称" />
-    </view>
-
-    <view class="password-row">
-      <view class="password-lock" aria-hidden="true"></view>
-      <text class="password-label">房间密码</text>
-      <view class="inline-control password-control {{editingField === 'roomPassword' ? 'inline-control-active' : ''}}">
-        <input class="inline-input password-input" data-field="roomPassword" maxlength="6" type="number" placeholder="4～6 位数字" value="{{roomPassword}}" bindinput="handleField" bindfocus="beginInlineEdit" bindblur="endInlineEdit" bindconfirm="endInlineEdit" focus="{{editingField === 'roomPassword'}}" disabled="{{creating}}" confirm-type="done" aria-label="房间密码，4～6 位数字，点按修改" />
-        <button class="inline-edit" data-field="roomPassword" bindtap="beginInlineEdit" disabled="{{creating}}" aria-label="编辑房间密码"><view class="edit-pencil" aria-hidden="true"></view></button>
-      </view>
-    </view>
-
-    <view class="score-note">
-      <text class="score-note-icon" aria-hidden="true">i</text>
-      <text>先记分，结束时再设置金额</text>
-    </view>
-
-    <view wx:if="{{errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
-    <button class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{creating}}" disabled="{{creating}}" bindtap="createRoom">
-      创建房间
-    </button>
-  </view>
-
-  <view wx:elif="{{roomJoinEntry === 'visible'}}" class="join-stack">
-    <view class="scan-card">
-      <text class="scan-recommend">推荐方式</text>
-      <view class="scan-illustration" aria-hidden="true">
-        <view class="scan-halo"></view><view class="scan-ray ray-left"></view><view class="scan-ray ray-right"></view>
-        <view class="scan-phone"><view class="phone-speaker"></view><image class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" /><view class="scan-beam"></view><view class="phone-home"></view></view>
-      </view>
-      <text class="scan-title">扫一扫，加入好友房间</text>
-      <text class="scan-desc">扫描房主出示的房间邀请码</text>
-      <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin"><image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true" /><text>扫码加入</text></button>
-      <text class="scan-help">扫码后确认昵称即可加入房间</text>
-    </view>
-    <view wx:if="{{errorMessage && !manualJoinOpen}}" class="error-banner scan-error" role="alert">{{errorMessage}}</view>
-    <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openManualJoin"><image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true" /><text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text></button>
-    <view class="join-bottom-note">
-      <text class="invite-tip">收到好友邀请？点击邀请链接即可加入</text>
-      <text class="join-footer">游客也可加入，无需注册</text>
-    </view>
-  </view>
-  <text wx:if="{{mode === 'create'}}" class="create-footer">创建后邀请好友，即可开始记分</text>
+    </block>
+    <block wx:elif="{{region.type === 'footer' && region.showBlock}}">
+      <text wx:if="{{mode === 'create'}}" class="create-footer{{region.skin}}">{{region.hint}}</text>
+    </block>
+  </block>
 </view>
 
 <include src="/templates/manual-join.wxml" />

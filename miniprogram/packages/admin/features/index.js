@@ -4,6 +4,7 @@ const { featureView, featurePayload } = require("../utils/feature");
 const filters = [{ id: "", name: "全部" }, ...Object.entries(PLACEMENT_LABELS).map(([id, name]) => ({ id, name }))];
 
 adminPage({
+  templateKey: "admin.features",
   required: "features.manage",
   data: { features: [], items: [], filters, location: "", search: "" },
   async load({ api, active }) {

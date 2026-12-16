@@ -1,7 +1,8 @@
+const { withTemplate } = require("../../../utils/template-host");
 const base = require("../../../utils/score-room-base");
 const { extractInviteScene, isMahjongHandoverScene } = require("../../../utils/invite");
 
-Page({
+Page(withTemplate("score.room", {
   ...base,
 
   onLoad(options = {}) {
@@ -30,8 +31,8 @@ Page({
     if (room.gameType !== "zhajinhua") return false;
     const query = preview
       ? (this.data.inviteScene ? "scene=" + encodeURIComponent(this.data.inviteScene) : "invite=" + encodeURIComponent(this.data.inviteToken))
-      : "roomId=" + encodeURIComponent(room.id);
+      : "roomId=" + encodeURIComponent(room.id) + (this._tplPlacement === "poker" ? "&created=1" : "");
     wx.redirectTo({ url: "/pages/score/poker-room/index?" + query });
     return true;
   },
-});
+}));

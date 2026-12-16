@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { getStoredUser } = require("../../../utils/auth");
 const { motionClass } = require("../../../utils/ui-motion");
 const { extractInviteScene, isMahjongHandoverScene } = require("../../../utils/invite");
@@ -38,7 +39,7 @@ function readClaims() {
   return current;
 }
 
-Page({
+Page(withTemplate("score.handover", {
   data: {
     motionClass: "",
     status: "loading",
@@ -230,4 +231,4 @@ Page({
       },
     });
   },
-});
+}));

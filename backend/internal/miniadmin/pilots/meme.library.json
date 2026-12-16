@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "meme.library",
+  "blocks": [
+    {
+      "type": "navigation",
+      "density": "comfortable",
+      "tone": "plain",
+      "local": "图库",
+      "online": "联网搜图",
+      "onTap": "changeTab"
+    },
+    {
+      "type": "sources",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "多站搜索",
+      "hint": "结果按来源返回，不代表热度排名"
+    },
+    {
+      "type": "recent",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "最近搜索"
+    },
+    {
+      "type": "gallery",
+      "density": "comfortable",
+      "tone": "plain",
+      "categories": "全部原生分类",
+      "ranking": "站内热门",
+      "recommend": "精选推荐 · 热度积累中",
+      "favorites": "我的收藏",
+      "recent": "最近浏览",
+      "showRankHint": true
+    },
+    {
+      "type": "status",
+      "density": "comfortable",
+      "tone": "plain",
+      "loading": "正在加载，请稍候…",
+      "emptyText": "搜索仅匹配已有名称、标签和分类"
+    }
+  ]
+}

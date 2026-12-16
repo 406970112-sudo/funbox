@@ -1,7 +1,8 @@
+const { withTemplate } = require("../../utils/template-host");
 const { ledgerPage, open, toast } = require("./session");
 const { overview, emptyFilters, dateLabel, relations, reasons, exportLedger, limit } = require("./model");
 
-Page(ledgerPage({
+Page(withTemplate("ledger.overview", ledgerPage({
   home: true,
   data: {
     tab: "records", year: "", query: "", filters: emptyFilters(), contactFilter: "", sheet: "", hidden: false,
@@ -119,10 +120,9 @@ Page(ledgerPage({
   clear() { this.resetList({ filters: emptyFilters(), sheet: "" }); },
   clearAll() { this.resetList({ year: "", filters: emptyFilters(), contactFilter: "", query: "" }); },
   choosePerson(e) { this.showPerson(e); },
-  openBanquet() { open("banquet"); },
   create() {
     if (this.data.tab === "contacts") return open("contact");
     this.ledger.defaults = { ...this.data.filters };
     open("editor");
   },
-}));
+})));

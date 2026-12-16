@@ -7,7 +7,7 @@ test('equal-version poker snapshot refreshes recent-room metadata', async () => 
  let page, saved;
  const base = {data:{}, maybeBindParticipantAccount(){}};
  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/score/poker-room/index.js'),'utf8'), {
-  require: p => p.includes('score-room-base') ? base : p.includes('score-session') ? {saveRecentScoreRoom:(...a)=>{saved=a;}} : {},
+  require: p => p.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : p.includes('score-room-base') ? base : p.includes('score-session') ? {saveRecentScoreRoom:(...a)=>{saved=a;}} : {},
   Page: p=>{page=p;}, wx:{}, setTimeout, clearTimeout,
  });
  const room={id:'r',version:2,status:'active'};

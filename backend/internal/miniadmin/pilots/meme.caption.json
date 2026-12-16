@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "meme.caption",
+  "blocks": [
+    {
+      "type": "stage",
+      "density": "comfortable",
+      "tone": "plain",
+      "loading": "正在准备画布…"
+    },
+    {
+      "type": "settings",
+      "density": "comfortable",
+      "tone": "plain",
+      "position": "文字位置",
+      "hint": "支持换行，最多两行",
+      "topHint": "输入顶部配字（选填）",
+      "bottomHint": "输入底部配字，如 已经麻了",
+      "styleLabel": "配字样式",
+      "size": "字号大小",
+      "onTap": "selectStyle"
+    },
+    {
+      "type": "result",
+      "density": "comfortable",
+      "tone": "plain",
+      "reset": "清空"
+    }
+  ]
+}

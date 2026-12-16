@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "ledger.entry",
+  "blocks": [
+    {
+      "type": "direction",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "amount",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "礼金金额",
+      "reference": "礼金参考",
+      "onTap": "showReference"
+    },
+    {
+      "type": "fields",
+      "density": "comfortable",
+      "tone": "plain",
+      "reason": "事由",
+      "date": "日期",
+      "memo": "备注",
+      "placeholder": "选填"
+    },
+    {
+      "type": "tip",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain",
+      "continueLabel": "保存并继续"
+    }
+  ]
+}

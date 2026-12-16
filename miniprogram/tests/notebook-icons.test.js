@@ -47,8 +47,11 @@ test('nb-icon validates properties, preserves square size, and falls back to a s
 test('home exposes named create, management, and encryption controls using shared icons', () => {
   const markup = fs.readFileSync(path.join(root, 'index/index.wxml'), 'utf8');
   assert.match(markup, /class="encryption-management"[^>]*bindtap="openSecurity"/);
-  assert.match(markup, /bindtap="manageBooks"/);
-  assert.match(markup, /<text>新建笔记<\/text>/);
+  const { blocks } = require('../utils/template-defaults')['notes.home'];
+  assert.equal(blocks.find(b => b.type === 'header').onTap, 'manageBooks');
+  assert.match(markup, /class="nb-manage-btn"[^>]*bindtap="handleTemplateTap"/);
+  assert.equal(blocks.find(b => b.type === 'notebooks').newNote, '新建笔记');
+  assert.match(markup, /<text>{{region.newNote}}<\/text>/);
   assert.doesNotMatch(markup, /assets\/icons\/|[›×✓]/);
   const config = JSON.parse(fs.readFileSync(path.join(root, 'index/index.json'), 'utf8'));
   assert.equal(config.usingComponents['nb-icon'], '../components/nb-icon/index');

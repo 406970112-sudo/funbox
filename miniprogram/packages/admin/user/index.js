@@ -25,6 +25,7 @@ function changeView(change) {
 }
 
 adminPage({
+  templateKey: "admin.user",
   required: "users.read",
   data: {
     user: null,

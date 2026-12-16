@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../utils/template-host");
 const DOCUMENTS = {
   terms: {
     title: "用户协议",
@@ -19,11 +20,11 @@ const DOCUMENTS = {
   },
 };
 
-Page({
+Page(withTemplate("account.legal", {
   data: { title: "", sections: [] },
   onLoad(options) {
     const document = DOCUMENTS[options && options.type === "privacy" ? "privacy" : "terms"];
-    this.setData(document);
+    this.setData({ ...document, isPrivacy: document === DOCUMENTS.privacy });
     wx.setNavigationBarTitle({ title: document.title });
   },
-});
+}));

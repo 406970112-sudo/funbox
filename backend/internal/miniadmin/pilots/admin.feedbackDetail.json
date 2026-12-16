@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.feedbackDetail",
+  "blocks": [
+    {
+      "type": "submission",
+      "density": "comfortable",
+      "tone": "plain",
+      "account": "查看账号",
+      "onTap": "openUser"
+    },
+    {
+      "type": "reply",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "回复用户",
+      "placeholder": "填写处理结果（10～1000 字，或点击上方快捷回复）"
+    }
+  ]
+}

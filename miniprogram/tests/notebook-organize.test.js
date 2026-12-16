@@ -9,6 +9,7 @@ function page(kind, api = {}, wx = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, `../packages/notebook/${kind}/index.js`), 'utf8'), {
     Page(value) { definition = value; },
     require(name) {
+      if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes('notebook-api')) return { notebookErrorMessage: error => error.message, isNotebookUnauthorized: () => false, listNotebookBooks: async () => [], ...api };
       if (name.includes('notebook-format')) return format;
       if (name.includes('sheet-motion')) return require('../utils/sheet-motion');

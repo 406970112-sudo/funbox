@@ -153,10 +153,12 @@ function downloadImage(path, token) {
   });
 }
 
-function adminPage({ required, ownerOnly, load, data, rememberView, ...page }) {
+const { withTemplate } = require("../../../utils/template-host");
+
+function adminPage({ templateKey, required, ownerOnly, load, data, rememberView, ...page }) {
   const initial = { ready: false, denied: false, loading: true, refreshing: false, busy: false, error: "", ...data };
   let previousView;
-  Page({
+  Page(withTemplate(templateKey, {
     ...page,
     data: initial,
     onLoad(options) {
@@ -308,7 +310,7 @@ function adminPage({ required, ownerOnly, load, data, rememberView, ...page }) {
     backToProfile() {
       returnToTab("/pages/profile/index");
     },
-  });
+  }));
 }
 
 module.exports = {

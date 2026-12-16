@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "ledger.overview",
+  "blocks": [
+    {
+      "type": "summary",
+      "density": "comfortable",
+      "tone": "plain",
+      "net": "净差额"
+    },
+    {
+      "type": "filter",
+      "density": "comfortable",
+      "tone": "plain",
+      "records": "往来明细",
+      "contacts": "联系人",
+      "filter": "筛选",
+      "onTap": "switchTab"
+    },
+    {
+      "type": "records",
+      "density": "comfortable",
+      "tone": "plain",
+      "emptyTitle": "没有符合条件的记录",
+      "clear": "查看全部记录",
+      "emptyText": "还没有往来，点下方「记一笔」开始记录"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain"
+    }
+  ]
+}

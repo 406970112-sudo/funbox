@@ -1,31 +1,43 @@
+<import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
-<view class="ledger {{themeClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="ledger {{themeClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
   <block wx:else>
-    <view class="card profile">
-      <view class="flex identity"><template is="name" data="{{c:contact}}"/><button class="link" bindtap="edit">编辑</button></view>
-      <template is="totals" data="{{sum:totals,cover:false}}"/>
-      <view wx:if="{{balance && totals.count}}" class="balance-strip">
-        <text class="balance-strip-text">{{balance.detailText}}</text>
-        <button wx:if="{{balance.status==='owe'}}" class="return-gift-btn" data-direction="out" data-amount="{{balance.suggestedReturn}}" bindtap="create" hover-class="fb-tap-btn">记回礼</button>
-      </view>
-    </view>
-    <view wx:if="{{groups.length}}" class="card timeline">
-      <block wx:for="{{groups}}" wx:key="year">
-        <text class="year">{{item.year}}年</text>
-        <view class="line">
-          <view wx:for="{{item.rows}}" wx:key="id" wx:for-item="r" class="row flex" data-id="{{r.id}}" bindtap="showRecord" hover-class="fb-tap-row" role="button">
-            <view class="mark {{r.received?'':'sent'}}">{{r.received?'收':'送'}}</view>
-            <view class="grow"><view class="strong">{{r.reason}}</view><view class="sub">{{r.day}}</view></view>
-            <text class="value {{r.received?'income':'outgoing'}}">{{r.signed}}</text><view class="arrow"></view>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'identity'}}">
+        <view class="card profile{{region.skin}}">
+          <view class="flex identity"><template is="name" data="{{c:contact}}"/><button class="link" bindtap="edit">{{region.edit}}</button></view>
+          <template is="totals" data="{{sum:totals,cover:false}}"/>
+          <view wx:if="{{balance && totals.count}}" class="balance-strip">
+            <text class="balance-strip-text">{{balance.detailText}}</text>
+            <button wx:if="{{balance.status==='owe'}}" class="return-gift-btn" data-direction="out" data-amount="{{balance.suggestedReturn}}" bindtap="create" hover-class="fb-tap-btn">记回礼</button>
           </view>
         </view>
       </block>
-    </view>
-    <view wx:else class="empty">还没有往来，可以从下方记第一笔</view>
-    <view class="flex actions">
-      <button class="outline" data-direction="in" bindtap="create">记收礼</button>
-      <button class="primary" data-direction="out" bindtap="create">记送礼</button>
-    </view>
+      <block wx:elif="{{region.type === 'timeline'}}">
+        <view wx:if="{{groups.length}}" class="card timeline{{region.skin}}">
+          <block wx:for="{{groups}}" wx:key="year">
+            <text class="year">{{item.year}}年</text>
+            <view class="line">
+              <view wx:for="{{item.rows}}" wx:key="id" wx:for-item="r" class="row flex" data-id="{{r.id}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-row" role="button">
+                <view class="mark {{r.received?'':'sent'}}">{{r.received?'收':'送'}}</view>
+                <view class="grow"><view class="strong">{{r.reason}}</view><view class="sub">{{r.day}}</view></view>
+                <text class="value {{r.received?'income':'outgoing'}}">{{r.signed}}</text><view class="arrow"></view>
+              </view>
+            </view>
+          </block>
+        </view>
+        <view wx:else class="empty">{{region.emptyText}}</view>
+      </block>
+      <block wx:elif="{{region.type === 'controls'}}">
+        <view class="flex actions{{region.skin}}">
+          <button class="outline" data-direction="in" bindtap="create">{{region.received}}</button>
+          <button class="primary" data-direction="out" bindtap="create">{{region.sent}}</button>
+        </view>
+      </block>
+    </block>
   </block>
 </view>

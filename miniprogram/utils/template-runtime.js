@@ -1,7 +1,7 @@
 const { request } = require("./request");
 const { getAccessToken } = require("./auth");
 const { createTemplatePage } = require("./template-page");
-const { defaults, validate } = require("./template-contract");
+const { defaults, validate, catalog, usesSections } = require("./template-contract");
 const sha256 = require("../libs/js-sha256/sha256.min");
 
 // Only verified, non-personal layouts. Never read this until the live gate passes.
@@ -27,17 +27,20 @@ function decode(key, body, saved) {
   return { spec: valid.spec, contract: valid.contract, revision: body.revision, cover };
 }
 
-function createRuntime(host, key, placement, { reset, load, expired }) {
+function createRuntime(host, key, placement, { reset, load, expired, onClear }) {
+  const sections = usesSections(key);
+  const entry = catalog[key];
   const base = "/miniprogram/templates/" + key;
   const query = "?placement=" + encodeURIComponent(placement);
   let current, timer, itemsTask;
-  const live = () => !!current && current() && host.data.templateReady;
+  const live = () => !!current && current() && (sections ? host.data.tplReady : host.data.templateReady);
   function clear(status) {
     current = null;
     if (itemsTask && itemsTask.abort) itemsTask.abort();
     itemsTask = null;
-    host.setData({ ...initial, ...reset(), templateMessage: messages[status] || "" });
-    if (status === "expired" && getAccessToken()) expired();
+    if (sections) onClear(status, messages[status] || "");
+    else host.setData({ ...initial, ...reset(), templateMessage: messages[status] || "" });
+    if (status === "expired" && getAccessToken() && expired) expired();
   }
   function denial(err) {
     if (err.statusCode === 401) return "expired";
@@ -49,9 +52,10 @@ function createRuntime(host, key, placement, { reset, load, expired }) {
     pageKey: key, placement, clear,
     fetchTemplate(_, stillCurrent) {
       const saved = cache.get(key);
-      const path = base + query + "&contract=2" + (saved ? "&knownRevision=" + saved.revision : "");
+      const path = base + query + "&contract=" + (sections ? 3 : 2) + (saved ? "&knownRevision=" + saved.revision : "");
       let task;
-      const promise = request({ path, bearerToken: getAccessToken(), onTask: value => { task = value; } })
+      const bearerToken = entry.feature || entry.login ? getAccessToken() : "";
+      const promise = request({ path, bearerToken, onTask: value => { task = value; } })
         .then(body => {
           if (!stillCurrent()) return;
           const result = decode(key, typeof body === "string" ? JSON.parse(body) : body, saved);
@@ -59,8 +63,8 @@ function createRuntime(host, key, placement, { reset, load, expired }) {
           return { ...result, stillCurrent };
         }).catch(err => {
           const status = denial(err);
-          if (status) return { status };
-          if (err.statusCode && err.statusCode !== 426) throw err;
+          if (status && !(err.statusCode === 404 && !entry.feature)) return { status };
+          if (entry.feature && err.statusCode && err.statusCode !== 426) throw err;
           // No cached or remote layout on a corrupt/missing response.
           return { spec: defaults[key], cover: "", stillCurrent };
         });
@@ -69,6 +73,7 @@ function createRuntime(host, key, placement, { reset, load, expired }) {
     render(result) {
       if (result.status) return gate.revoke(result.status);
       current = result.stillCurrent;
+      if (sections) return load(result);
       host.setData({ templateReady: true, templateMessage: "", cover: result.cover,
         layout: result.spec.blocks.map((block, i) => ({ ...block, slot: i })) });
       return load();

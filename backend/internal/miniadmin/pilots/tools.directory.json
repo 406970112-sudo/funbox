@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "tools.directory",
+  "blocks": [
+    {
+      "type": "intro",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "brand": "你的功能盒",
+      "title": "实用小工具，",
+      "accent": "顺手用起来。",
+      "subtitle": "牌局之外的记录、搜图与假期日历，都在这里。"
+    },
+    {
+      "type": "tools",
+      "density": "comfortable",
+      "tone": "plain",
+      "emptyText": "暂无可用工具"
+    }
+  ]
+}

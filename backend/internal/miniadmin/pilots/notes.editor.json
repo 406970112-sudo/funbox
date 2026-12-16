@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "notes.editor",
+  "blocks": [
+    {
+      "type": "toolbar",
+      "density": "comfortable",
+      "tone": "plain",
+      "done": "完成",
+      "onTap": "openBookSheet"
+    },
+    {
+      "type": "warning",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "content",
+      "density": "comfortable",
+      "tone": "plain",
+      "titleHint": "写个标题…",
+      "bodyHint": "想到什么，直接写下来…",
+      "checklist": "待办清单",
+      "checkHint": "输入清单内容，回车续加下一项",
+      "add": "再加一项",
+      "tags": "加标签"
+    },
+    {
+      "type": "format",
+      "density": "comfortable",
+      "tone": "plain",
+      "checklist": "清单"
+    }
+  ]
+}

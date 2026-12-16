@@ -5,7 +5,7 @@ import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextIn
 import { useAuth } from '@/features/auth/auth-provider';
 import { getAPIBaseUrl } from '@/lib/auth-api';
 import { AppLoadingScreen } from '@/shared/ui/app-loading-screen';
-import { inspect, open, pages, submit, upload, type Api, type Block, type Key, type Operation, type Studio } from '../../../miniprogram/packages/admin/utils/template-studio';
+import { inspect, open, pages, pagesFor, sectionPreview, usesSections, submit, upload, type Api, type Block, type Key, type Operation, type Studio } from '../../../miniprogram/packages/admin/utils/template-studio';
 
 const errors: Record<string, string> = {
   template_invalid: '模板或图片格式无效。封面需为 PNG、JPEG 或 WebP，最大 256 KB。',
@@ -42,16 +42,26 @@ function Button({ label, onPress, disabled, primary }: {
   </Pressable>;
 }
 
-function Preview({ blocks, image }: { blocks: Block[]; image: string }) {
+function Preview({ blocks, image, sections }: { sections: boolean; blocks: Block[]; image: string }) {
   const [tab, setTab] = useState(0);
   const [empty, setEmpty] = useState(false);
   return <View style={s.card}>
     <View style={s.between}><Text style={s.heading}>实时预览</Text>
-      <Button label={empty ? '查看示例' : '查看空列表'} onPress={() => setEmpty(!empty)} /></View>
+      {!sections && <Button label={empty ? '查看示例' : '查看空列表'} onPress={() => setEmpty(!empty)} />}</View>
     <View style={s.sample}>
       {image ? <Image style={s.image} source={{ uri: image }} /> : null}
       {blocks.map((b, index) => {
         const id = b.type + index;
+        if (sections && b.type !== 'notice') {
+          if (b.showBlock === false) return null;
+          const preview = sectionPreview(b);
+          return <View key={id} style={[s.tile, b.density === 'compact' && s.compact, b.tone === 'accent' && s.accent]}>
+            <Text style={s.link}>{preview.label} · {b.type}</Text>
+            {preview.texts.map((text, i) => <Text key={i} style={i ? s.body : s.strong}>{text}</Text>)}
+            {preview.flags ? <Text style={s.meta}>{preview.flags}</Text> : null}
+            {b.onTap ? <Text style={s.meta}>点击 · {b.onTap}</Text> : null}
+          </View>;
+        }
         switch (b.type) {
           case 'heading': return <View key={id} style={s.between}><Text style={s.title}>{b.title}</Text>
             {!empty && <Text style={s.badge}>1 条新回复</Text>}</View>;
@@ -76,7 +86,7 @@ function Preview({ blocks, image }: { blocks: Block[]; image: string }) {
         }
       })}
     </View>
-    <Text style={s.meta}>使用示例数据，实际样式以微信端为准。</Text>
+    <Text style={s.meta}>{sections ? '区块预览，业务数据和操作由本地页面提供。' : '使用示例数据，实际样式以微信端为准。'}</Text>
   </View>;
 }
 
@@ -91,7 +101,9 @@ function Editor({ token }: { token: string }) {
   const { width } = useWindowDimensions();
   const [api] = useState(() => createAPI(token));
   const [view, setView] = useState<Studio>();
-  const [rights, setRights] = useState({ edit: false, publish: false });
+  const [rights, setRights] = useState({ edit: false, publish: false, owner: false });
+  const [picking, setPicking] = useState(false);
+  const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -119,7 +131,7 @@ function Editor({ token }: { token: string }) {
     const edit = session.owner || session.permissions?.includes('templates.edit');
     const publish = session.owner || session.permissions?.includes('templates.publish');
     if (!edit && !publish) throw Object.assign(new Error(errors.mini_admin_forbidden), { status: 403 });
-    setRights({ edit, publish });
+    setRights({ edit, publish, owner: session.owner });
     return open(api, key);
   }), [api, run]);
   useEffect(() => {
@@ -143,6 +155,8 @@ function Editor({ token }: { token: string }) {
   const navigate = async (key: Key, revision?: number) => {
     if (unsaved && !await confirmAction('切换后将放弃未保存的改动，继续吗？')) return;
     setJson(false);
+    setPicking(false);
+    setQuery('');
     if (revision) return run(() => open(api, key, revision, view));
     return init(key);
   };
@@ -167,14 +181,30 @@ function Editor({ token }: { token: string }) {
     });
   }
   const compareId = view.compareId || view.live.revision;
+  const page = pages.find(p => p.key === view.key)!;
+  const choices = pagesFor(rights).filter(p => (p.group + p.title + p.key).toLowerCase().includes(query.trim().toLowerCase()));
+  const groups = [...new Set(choices.map(p => p.group))];
   const editable = rights.edit && !check.old && !busy;
   return <ScrollView contentContainerStyle={s.root}>
     <View style={s.between}>
-      <View style={s.line}>{pages.map(page => <Button key={page.key} label={page.title} primary={page.key === view.key}
-        disabled={busy} onPress={() => navigate(page.key)} />)}</View>
+      <View style={s.line}>
+        <Button label={page.group + ' · ' + page.title + (picking ? '  ⌃' : '  ⌄')} primary disabled={busy}
+          onPress={() => setPicking(!picking)} />
+        <Text style={s.meta}>{page.key}</Text>
+      </View>
       <View style={s.line}><Text style={s.badge}>线上 V{view.live.revision} · R{view.releases[0].releaseId}</Text>
         <Button disabled={busy} label="重新加载" onPress={() => navigate(view.key)} /></View>
     </View>
+    {picking && <View style={s.card}>
+      <TextInput accessibilityLabel="搜索模板" placeholder="按名称、业务分组或页面标识搜索" autoFocus value={query}
+        style={s.input} onChangeText={setQuery} autoCapitalize="none" />
+      {!groups.length && <Text style={s.meta}>没有找到匹配页面</Text>}
+      {groups.map(group => <View key={group} style={s.line}>
+        <Text style={s.strong}>{group}</Text>
+        {choices.filter(p => p.group === group).map(p => <Button key={p.key} label={p.title}
+          primary={page.key === p.key} disabled={busy} onPress={() => navigate(p.key)} />)}
+      </View>)}
+    </View>}
     {failure ? <Text style={s.error}>{failure}</Text> : null}
     {message ? <Text accessibilityRole="alert" style={s.badge}>{message}</Text> : null}
     <View style={[s.columns, wide && s.horizontal]}>
@@ -186,18 +216,19 @@ function Editor({ token }: { token: string }) {
           </View>
           <Text style={s.meta}>{check.old ? '历史版本只读，恢复为新草稿后可编辑。' : rights.edit ?
             '可在组件之间插入最多三条 <notice>提示</notice>，密度支持 compact 和 comfortable。' : '仅可复核与发布。'}</Text>
+          {page.movable && <Text style={s.meta}>可互换位置的区块有 {page.movable.join('、')}</Text>}
           <TextInput key={String(json)} multiline autoCorrect={false} autoCapitalize="none" spellCheck={false}
             accessibilityLabel={json ? '模板 JSON' : '模板源码'} editable={editable && !json}
             style={s.code} value={json ? JSON.stringify(check.spec, null, 2) || '' : view.source}
             onChangeText={source => change({ source })} maxLength={32768} />
           {check.error ? <Text style={s.error}>{check.error}</Text> : <Text style={s.meta}>协议 {check.contract} · {check.actions.join(' / ')}</Text>}
-          <View style={s.line}>
+          {!page.noCover && <View style={s.line}>
             {rights.edit && !check.old ? <Button label={view.cover ? '更换封面' : '添加封面'} disabled={busy} onPress={chooseCover} /> : null}
             {editable && view.cover ? <Button label="移除" onPress={() => change({ cover: '', image: '' })} /> : null}
             <Text selectable style={s.meta}>{view.cover ? 'SHA-256 · ' + view.cover.slice(0, 12) : 'PNG / JPEG / WebP · ≤ 256 KB'}</Text>
-          </View>
+          </View>}
         </View>
-        {!wide && check.spec ? <Preview key={view.key} image={view.image} blocks={check.spec.blocks} /> : null}
+        {!wide && check.spec ? <Preview key={view.key} sections={usesSections(view.key)} image={view.image} blocks={check.spec.blocks} /> : null}
         <View style={s.card}>
           <View style={s.between}>
             <Text style={s.heading}>与{compareId === view.live.revision ? '线上' : ''} V{compareId} 的差异（{check.changes.length}）</Text>
@@ -216,7 +247,7 @@ function Editor({ token }: { token: string }) {
         </View>
       </View>
       <View style={[s.columns, wide && s.side]}>
-        {wide && check.spec ? <Preview key={view.key} image={view.image} blocks={check.spec.blocks} /> : null}
+        {wide && check.spec ? <Preview key={view.key} sections={usesSections(view.key)} image={view.image} blocks={check.spec.blocks} /> : null}
         <View style={s.card}>
           <Text style={s.heading}>版本记录</Text>
           {view.revisions.map(r => {
@@ -263,6 +294,7 @@ const s = StyleSheet.create({
   title: { fontWeight: '800', color: '#132848', fontSize: 22, flexShrink: 1 },
   strong: { fontWeight: '700', color: '#213752', flexShrink: 1, lineHeight: 21 },
   notice: { padding: 12, fontSize: 14, backgroundColor: '#fff', color: '#2b4a77', borderRadius: 12, lineHeight: 21 },
+  accent: { backgroundColor: '#e7efff', borderLeftWidth: 3, borderLeftColor: '#285de2' },
   tile: { backgroundColor: 'white', padding: 16, borderRadius: 12, gap: 12 }, compact: { padding: 10, gap: 6 },
   primary: { borderRadius: 12, backgroundColor: '#245add', textAlign: 'center', padding: 14, color: 'white', fontWeight: '700' },
   banner: { backgroundColor: '#dce8ff', padding: 18, borderRadius: 12, gap: 6 },

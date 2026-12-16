@@ -1,0 +1,177 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { pages, defaults, usesSections, validate, diff } = require("../utils/template-contract");
+const { compile, print } = require("../packages/admin/utils/template-compiler");
+const studio = require("../packages/admin/utils/template-studio");
+const { withTemplate } = require("../utils/template-host");
+
+test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
+  execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
+  assert.equal(pages.length, 44);
+  assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
+    ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
+  assert.equal(studio.pagesFor({ owner: true }).length, 44);
+  assert.ok(studio.pagesFor({}).every(p => !p.ownerOnly));
+  let definition;
+  global.Page = page => { definition = page; };
+  global.wx = { getStorageSync() {} };
+  t.after(() => { delete global.Page; delete global.wx; });
+  for (const { key, route, noCover, movable = [] } of pages) {
+    const spec = structuredClone(defaults[key]);
+    assert.deepEqual(compile(print(spec), key), spec, key);
+    if (!usesSections(key)) continue;
+    const file = path.resolve(__dirname, "../" + route);
+    definition = null;
+    require(file + ".js");
+    assert.equal(definition.data.tpl, null, key);
+    const wxml = fs.readFileSync(file + ".wxml", "utf8");
+    assert.ok(wxml.includes("tpl.layout") && wxml.includes("tplReady"), key);
+    assert.equal(wxml.includes("tpl.cover"), !noCover, key);
+    assert.equal(validate(key, spec).contract, 3);
+    if (noCover) assert.throws(() => validate(key, spec, true));
+    for (const block of spec.blocks) {
+      assert.ok(wxml.includes("region.type === '" + block.type + "'"), key + "/" + block.type);
+      assert.ok(studio.sectionPreview(block).label);
+      for (const name of Object.keys(block)) {
+        if (["type", "density", "tone"].includes(name)) continue;
+        assert.ok(wxml.includes("region." + name) || wxml.includes("tpl.sections." + block.type + "." + name),
+          key + "/" + block.type + "." + name);
+      }
+      if (block.onTap) {
+        assert.equal(typeof definition[block.onTap], "function", key + "/" + block.onTap);
+        assert.ok(wxml.includes('bindtap="handleTemplateTap"'), key);
+        assert.throws(() => compile(print(spec).replace('bindtap="' + block.onTap + '"', 'bindtap="request"'), key));
+      }
+    }
+    if (movable.length) {
+      const [i, j] = movable.map(type => spec.blocks.findIndex(b => b.type === type));
+      [spec.blocks[i], spec.blocks[j]] = [spec.blocks[j], spec.blocks[i]];
+      assert.deepEqual(compile(print(spec), key), spec);
+      assert.equal(diff({ spec: defaults[key] }, { spec })[0].path, "order");
+    }
+    spec.blocks.splice(1, 0, { type: "notice", text: "本地预览 & 测试" });
+    assert.deepEqual(compile(print(spec), key), spec);
+    spec.blocks[2] = spec.blocks[0];
+    assert.throws(() => validate(key, spec), /重复/);
+  }
+});
+
+function mount(t, key, parent = {}, options = {}) {
+  const requests = [], events = [];
+  const user = { token: "member" };
+  global.wx = {
+    getStorageSync: id => id === "accessToken" ? user.token : null,
+    setStorageSync() {},
+    request(o) { requests.push(o); return { abort() { o.aborted = true; } }; },
+  };
+  global.getCurrentPages = () => [parent, {}];
+  const page = {
+    ...withTemplate(key, {
+      onLoad(opts) { events.push(["load", opts]); },
+      onShow() { events.push("show"); },
+      onReady() { events.push("ready"); },
+      onHide() { events.push("hide"); },
+      onUnload() { events.push("unload"); },
+      choose(e) { events.push(e.detail); },
+    }),
+    setData(delta) { Object.assign(this.data, delta); },
+  };
+  page.onLoad(options);
+  const reply = async (part, data, statusCode = 200) => {
+    const task = requests.shift();
+    assert.ok(task && task.url.includes(part), task?.url || "missing " + part);
+    task.success({ statusCode, data });
+    await new Promise(resolve => setImmediate(resolve));
+    return task;
+  };
+  const policy = patch => reply("/miniprogram/features", { viewerRole: "normal", features: [{
+    id: "meetups", enabled: true, maintenance: false, visiblePlacements: ["discover"], audience: "all", ...patch,
+  }] });
+  const template = async spec => reply("/templates/" + key, { pageKey: key, revision: 2, ...validate(key, spec || defaults[key]) });
+  t.after(() => { if (!page._tplDisposed) page.onUnload(); delete global.wx; delete global.getCurrentPages; });
+  return { page, requests, user, policy, template, reply, events };
+}
+
+test("closed, restricted, maintenance or unconfirmed entries never load a view, business controller or cached data", async t => {
+  const { page, events, requests, policy, template, reply } = mount(t, "meetups.create");
+  const start = page.onShow();
+  page.onReady();
+  await policy({ enabled: false });
+  await start;
+  for (const patch of [{ maintenance: true }, { audience: "svip" }, { visiblePlacements: ["recent"] }]) {
+    const check = page._tplRuntime.refresh();
+    await policy(patch);
+    await check;
+    assert.equal(page.data.tpl, null);
+    assert.deepEqual(requests, []);
+  }
+  const failed = page._tplRuntime.refresh();
+  await reply("/miniprogram/features", {}, 503);
+  await failed;
+  assert.deepEqual(events, []);
+  const next = page._tplRuntime.refresh();
+  await policy();
+  const spec = structuredClone(defaults["meetups.create"]);
+  spec.blocks[0].title = "选个类型";
+  spec.blocks[0].tone = "accent";
+  await template(spec);
+  await next;
+  assert.equal(page.data.tpl.sections.category.title, "选个类型");
+  assert.equal(page.data.tpl.layout[0].skin, " ft-accent");
+  assert.deepEqual(events, [["load", {}], "show", "ready"]);
+  const tap = ftAction => page.handleTemplateTap({ currentTarget: { dataset: { ftType: "category", ftAction } }, detail: "sports" });
+  tap("onUnload");
+  tap("choose");
+  const close = page._tplRuntime.refresh();
+  await policy({ enabled: false });
+  await close;
+  tap("choose");
+  assert.equal(page.data.tpl, null);
+  assert.deepEqual(events.slice(3), ["sports", "hide"]);
+  assert.deepEqual(requests, []);
+  const show = page.retryTemplate();
+  await policy();
+  await template();
+  await show;
+  page.onUnload();
+  assert.deepEqual(events.slice(5), ["show", "hide", "unload"]);
+});
+
+test("hiding during fetch aborts it and a late response cannot start a controller", async t => {
+  const { page, requests, policy, template, events } = mount(t, "meetups.create");
+  const pending = page.onShow();
+  await policy();
+  page.onHide();
+  assert.equal(requests[0].aborted, true);
+  await template();
+  await pending;
+  assert.equal(page.data.tpl, null);
+  assert.deepEqual(events, []);
+});
+
+test("admin templates require a current grant and ignore responses after switching accounts", async t => {
+  const { page, events, requests, reply, template, user } = mount(t, "admin.templates");
+  const first = page.onShow();
+  await reply("/mini-admin/session", { permissions: ["users.read"] });
+  await first;
+  assert.deepEqual(requests, []);
+  const second = page.retryTemplate();
+  await reply("/mini-admin/session", { permissions: ["templates.edit"] });
+  user.token = "other";
+  await template();
+  await second;
+  assert.deepEqual(events, []);
+});
+
+test("created rooms inherit the game gate and do not depend on manual joining", async t => {
+  const { page, policy, template, requests } = mount(t, "score.room", { _tplKey: "score.general" }, { roomId: "1", created: "1" });
+  const pending = page.onShow();
+  await policy({ id: "general", visiblePlacements: ["home"] });
+  assert.match(requests[0].url, /placement=general&contract=3/);
+  await template();
+  await pending;
+  assert.equal(page.data.tplReady, true);
+});

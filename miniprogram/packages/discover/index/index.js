@@ -1,10 +1,11 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
 const { getAccessToken } = require("../../../utils/auth");
 const { discoverPath, watchHolidayCard } = require("../../../utils/discover-entries");
 const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/feature-entries");
 
-Page({
+Page(withTemplate("tools.directory", {
   data: { ...getInitialPageThemeData(), holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
 
   onShow() {
@@ -49,4 +50,4 @@ Page({
   openMeetups() { this.openTool("meetups"); },
 
   openHolidays() { this.openTool("holidays"); },
-});
+}));

@@ -3,6 +3,7 @@ const { adminPage, query, openPage, userSummary, PAGE_SIZE, ROLE_LABELS } = requ
 const filters = [{ id: "", label: "全部" }, ...Object.entries(ROLE_LABELS).map(([id, label]) => ({ id, label }))];
 
 adminPage({
+  templateKey: "admin.users",
   required: "users.read",
   data: { search: "", submitted: "", role: "", filters, items: [], offset: 0, total: 0 },
   load(context) {

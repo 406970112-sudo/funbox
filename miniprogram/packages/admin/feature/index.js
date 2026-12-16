@@ -4,6 +4,7 @@ const { featureView, featurePayload } = require("../utils/feature");
 const SIGNED_IN_AUDIENCES = AUDIENCES.filter(({ id }) => id !== "all");
 
 adminPage({
+  templateKey: "admin.feature",
   required: "features.manage",
   data: { feature: null, draft: null, placements: [], audiences: SIGNED_IN_AUDIENCES, audienceIndex: 0, changed: false },
   async load({ api, active }) {

@@ -1,67 +1,99 @@
+<import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
-<view class="ledger {{themeClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="ledger ledger-home {{themeClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{paused || !!sheet}}" />
   <template wx:if="{{!ready}}" is="status" data="{{error}}"/>
   <block wx:else>
-    <view class="cover">
-      <view class="flex between">
-        <picker range="{{years}}" bindchange="chooseYear" value="{{yearIndex}}">
-          <view class="flex strong">{{year ? year + '年' : '全部年份'}}<view class="down"></view></view>
-        </picker>
-        <view class="flex cover-tools">
-          <button class="icon export-icon" aria-label="导出与备份账单" bindtap="openExport"></button>
-          <button class="icon {{hidden ? 'hide' : 'eye'}}" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden"></button>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'summary'}}">
+        <view class="fb-card cover{{region.skin}}">
+          <view class="flex cover-main">
+            <view class="grow">
+              <view class="flex cover-tools">
+                <picker range="{{years}}" bindchange="chooseYear" value="{{yearIndex}}">
+                  <view class="flex year-select">{{year ? year + '年' : '全部年份'}}<view class="down"></view></view>
+                </picker>
+                <button class="icon {{hidden ? 'hide' : 'eye'}}" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden" hover-class="fb-tap-btn"></button>
+              </view>
+              <template is="totals" data="{{sum:totals,cover:true}}"/>
+            </view>
+            <fb-asset wx:if="{{totals.income.length <= 7 && totals.outgoing.length <= 7}}" class="cover-art" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true"/>
+          </view>
+          <view class="flex between cover-foot">
+            <view class="flex grow cover-balance">
+              <text>{{region.net}}</text>
+              <text class="cover-net {{totals.netClass}} {{totals.netText.length > 11 ? 'compact' : ''}}">{{totals.netText}}</text>
+            </view>
+            <button wx:if="{{oweCount}}" class="cover-owe-link" bindtap="showOweContacts" hover-class="fb-tap-btn">{{oweCount}} 人待回礼<view class="arrow"></view></button>
+          </view>
         </view>
-      </view>
-      <template is="totals" data="{{sum:totals,cover:true}}"/>
-      <view class="flex between cover-foot">
-        <text>净差额 <text class="cover-net {{totals.netClass}}">{{totals.netText}}</text></text>
-        <button wx:if="{{oweCount}}" class="cover-owe-link" bindtap="showOweContacts" hover-class="fb-tap-btn">{{oweCount}} 人待回礼 ›</button>
-      </view>
-    </view>
-    <template is="search" data="{{query,people:tab==='contacts'}}"/>
-    <view class="tabs flex">
-      <button class="{{tab==='records'?'selected':''}}" data-tab="records" bindtap="switchTab">往来明细</button>
-      <button class="{{tab==='contacts'?'selected':''}}" data-tab="contacts" bindtap="switchTab">联系人<text wx:if="{{oweCount}}" class="tab-badge">{{oweCount}}待回</text></button>
-      <button wx:if="{{tab==='records'}}" class="filter flex {{filterLabel?'income':''}}" bindtap="filter"><view class="icon filter-icon"></view>筛选</button>
-    </view>
-    <block wx:if="{{tab==='contacts'}}">
-      <scroll-view wx:if="{{balanceCounts}}" class="contact-filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-        <view class="contact-filter-row">
-          <button class="contact-filter-chip {{!contactFilter?'on':''}}" data-filter="" bindtap="setContactFilter">全部 {{balanceCounts.all}}</button>
-          <button class="contact-filter-chip {{contactFilter==='owe'?'on':''}}" data-filter="owe" bindtap="setContactFilter">待回礼 {{balanceCounts.owe}}</button>
-          <button class="contact-filter-chip {{contactFilter==='over'?'on':''}}" data-filter="over" bindtap="setContactFilter">我多送 {{balanceCounts.over}}</button>
-          <button class="contact-filter-chip {{contactFilter==='even'?'on':''}}" data-filter="even" bindtap="setContactFilter">已平账 {{balanceCounts.even}}</button>
+      </block>
+      <block wx:elif="{{region.type === 'filter'}}">
+        <view class="ledger-tools{{region.skin}}">
+          <view class="tabs flex">
+            <button class="tab {{tab==='records'?'selected':''}}" data-tab="records" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.records}}</button>
+            <button class="tab {{tab==='contacts'?'selected':''}}" data-tab="contacts" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.contacts}}</button>
+            <button class="export-link flex" aria-label="导出与备份账单" bindtap="openExport" hover-class="fb-tap-btn"><view class="icon export-icon"></view>导出</button>
+          </view>
+          <view class="flex search-row">
+            <template is="search" data="{{query,people:tab==='contacts'}}"/>
+            <button wx:if="{{tab==='records'}}" class="filter flex {{filterLabel?'on':''}}" bindtap="filter" hover-class="fb-tap-btn">
+              <view class="icon filter-icon"></view>{{region.filter}}
+            </button>
+          </view>
         </view>
-      </scroll-view>
-      <view class="sub caption">共 {{count}} 人，收送差额按全部年份汇总</view>
-      <template is="directory" data="{{people,query,contactFilter}}"/>
+      </block>
+      <block wx:elif="{{region.type === 'records'}}">
+        <block wx:if="{{tab==='contacts'}}">
+          <scroll-view wx:if="{{balanceCounts}}" class="contact-filter-scroll{{region.skin}}" scroll-x enhanced show-scrollbar="{{false}}">
+            <view class="contact-filter-row">
+              <button class="contact-filter-chip {{!contactFilter?'on':''}}" data-filter="" bindtap="setContactFilter">全部 {{balanceCounts.all}}</button>
+              <button class="contact-filter-chip {{contactFilter==='owe'?'on':''}}" data-filter="owe" bindtap="setContactFilter">待回礼 {{balanceCounts.owe}}</button>
+              <button class="contact-filter-chip {{contactFilter==='over'?'on':''}}" data-filter="over" bindtap="setContactFilter">我多送 {{balanceCounts.over}}</button>
+              <button class="contact-filter-chip {{contactFilter==='even'?'on':''}}" data-filter="even" bindtap="setContactFilter">已平账 {{balanceCounts.even}}</button>
+            </view>
+          </scroll-view>
+          <view class="sub caption">共 {{count}} 人，收送差额按全部年份汇总</view>
+          <template is="directory" data="{{people,query,contactFilter}}"/>
+        </block>
+        <block wx:else>
+          <view wx:if="{{filterLabel}}" class="criteria flex" bindtap="clear" role="button">
+            <text class="grow">{{filterLabel}}</text><view class="icon close"></view>
+          </view>
+          <view wx:if="{{searching && subtotal.count}}" class="month flex">
+            <text class="grow">筛选结果 · 共 {{subtotal.count}} 笔</text><template is="subtotal" data="{{sum:subtotal}}"/>
+          </view>
+          <view wx:for="{{months}}" wx:key="key" class="record-group{{region.skin}}">
+            <view wx:if="{{!single}}" class="month flex">
+              <view class="grow month-heading flex">{{item.title}}<text class="month-count">{{item.totals.count}} 笔</text></view>
+              <template is="subtotal" data="{{sum:item.totals}}"/>
+            </view>
+            <view class="fb-card ledger-list">
+              <view wx:for="{{item.rows}}" wx:for-item="r" wx:key="id" class="flex row" hover-class="fb-tap-row" data-id="{{r.id}}" bindtap="showRecord" role="button" aria-label="{{r.name + '，' + r.subtitle + '，' + r.directionLabel + ' ' + r.amount}}">
+                <template is="name" data="{{c:r}}"/>
+                <template is="amount" data="{{r,brief:true}}"/>
+                <view class="arrow"></view>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{!subtotal.count}}" class="fb-card list-empty{{region.skin}}">
+            <view class="icon history" aria-hidden="true"></view>
+            <block wx:if="{{searching || year}}">{{region.emptyTitle}}<button class="link" bindtap="clearAll">{{region.clear}}</button></block>
+            <block wx:else>{{region.emptyText}}</block>
+          </view>
+        </block>
+      </block>
+      <block wx:elif="{{region.type === 'controls'}}">
+        <view class="entry-dock flex">
+          <button class="new-entry flex{{region.skin}}" bindtap="create" hover-class="fb-tap-btn">
+            <view class="plus-icon" aria-hidden="true"></view>{{tab==='contacts' ? '新建联系人' : '记一笔'}}
+          </button>
+        </view>
+      </block>
     </block>
-    <block wx:else>
-      <view wx:if="{{filterLabel}}" class="criteria flex" bindtap="clear" role="button">
-        <text class="grow">{{filterLabel}}</text><view class="icon close"></view>
-      </view>
-      <view wx:if="{{searching && subtotal.count}}" class="summary flex">
-        <text class="grow">筛选结果 · 共 {{subtotal.count}} 笔</text><template is="subtotal" data="{{sum:subtotal}}"/>
-      </view>
-      <view wx:for="{{months}}" wx:key="key" class="card">
-        <view wx:if="{{!single}}" class="month flex">
-          <text class="grow">{{item.title}} · {{item.totals.count}} 笔</text>
-          <template is="subtotal" data="{{sum:item.totals}}"/>
-        </view>
-        <view wx:for="{{item.rows}}" wx:for-item="r" wx:key="id" class="flex row" hover-class="fb-tap-row" data-id="{{r.id}}" bindtap="showRecord" role="button">
-          <template is="name" data="{{c:r}}"/><template is="amount" data="{{r}}"/><view class="arrow"></view>
-        </view>
-      </view>
-      <view wx:if="{{!subtotal.count}}" class="empty">
-        <block wx:if="{{searching || year}}">没有符合条件的记录<button class="link" bindtap="clearAll">查看全部记录</button></block>
-        <block wx:else>还没有往来，点下方「记一笔」开始记录</block>
-      </view>
-    </block>
-    <view class="actions flex">
-      <button wx:if="{{tab!=='contacts'}}" class="outline banquet-btn" bindtap="openBanquet" hover-class="fb-tap-btn">办酒速记</button>
-      <button class="primary" bindtap="create" hover-class="fb-tap-btn">＋ {{tab==='contacts' ? '新建联系人' : '记一笔'}}</button>
-    </view>
   </block>
   <view wx:if="{{sheet==='export' && exportData}}" class="mask" bindtap="closeSheet">
     <view class="sheet" catchtap="noop">

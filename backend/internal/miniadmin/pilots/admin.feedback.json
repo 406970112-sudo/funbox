@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.feedback",
+  "blocks": [
+    {
+      "type": "search",
+      "density": "comfortable",
+      "tone": "plain",
+      "placeholder": "搜索反馈内容或标题",
+      "search": "搜索",
+      "pageTitle": "反馈处理"
+    },
+    {
+      "type": "filters",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "chooseStatus"
+    },
+    {
+      "type": "results",
+      "density": "comfortable",
+      "tone": "plain",
+      "loading": "正在刷新列表…"
+    }
+  ]
+}

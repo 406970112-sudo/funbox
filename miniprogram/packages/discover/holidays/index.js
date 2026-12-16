@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const { getHolidayView, watchHolidayCalendar } = require("../../../utils/holiday-calendar");
 const haptics = require("../../../utils/haptics");
@@ -11,7 +12,7 @@ function applyHolidayFilter(holidays, filter) {
   return holidays;
 }
 
-Page({
+Page(withTemplate("tools.holidays", {
   data: {
     status: "loading",
     years: [],
@@ -282,4 +283,4 @@ Page({
       imageUrl: shareCover("tools"),
     };
   },
-});
+}));

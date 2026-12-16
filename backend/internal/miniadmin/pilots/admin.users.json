@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.users",
+  "blocks": [
+    {
+      "type": "search",
+      "density": "comfortable",
+      "tone": "plain",
+      "placeholder": "搜索昵称或完整账号 ID",
+      "search": "搜索",
+      "pageTitle": "用户管理"
+    },
+    {
+      "type": "filters",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "chooseRole"
+    },
+    {
+      "type": "results",
+      "density": "comfortable",
+      "tone": "plain",
+      "loading": "正在刷新列表…",
+      "emptyTitle": "没有找到匹配的用户",
+      "reset": "清空搜索"
+    }
+  ]
+}

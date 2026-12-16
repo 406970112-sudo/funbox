@@ -10,7 +10,7 @@ function loadPage(relativePath, stubs = {}, wx = {}) {
   let definition;
   const source = fs.readFileSync(path.resolve(ROOT, relativePath), "utf8");
   vm.runInNewContext(source, {
-    require: (request) => stubs[request] || (request.endsWith("/sheet-motion") ? require("../utils/sheet-motion") : {}),
+    require: (request) => request.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : stubs[request] || (request.endsWith("/sheet-motion") ? require("../utils/sheet-motion") : {}),
     Component: ({ data, methods }) => { definition = { data, ...methods }; },
     Page: (page) => { definition = page; },
     wx,

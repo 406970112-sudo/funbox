@@ -1,11 +1,22 @@
-<view class="legal-page">
-  <view class="fb-brand-lockup">
-    <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
-    <text class="fb-brand">你的功能盒</text>
-  </view>
-  <text class="legal-title">{{title}}</text>
-  <view wx:for="{{sections}}" wx:key="title" class="legal-section fb-card">
-    <text class="legal-heading">{{item.title}}</text>
-    <text class="legal-body">{{item.body}}</text>
-  </view>
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="legal-page">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <block wx:elif="{{region.type === 'brand' && region.showBlock}}">
+      <view class="fb-brand-lockup{{region.skin}}">
+        <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+        <text class="fb-brand">{{region.brand}}</text>
+      </view>
+    </block>
+    <block wx:elif="{{region.type === 'documentTitle'}}">
+      <text class="legal-title{{region.skin}}">{{isPrivacy ? region.privacy : region.terms}}</text>
+    </block>
+    <block wx:elif="{{region.type === 'chapters'}}">
+      <view wx:for="{{sections}}" wx:key="title" class="legal-section fb-card{{region.skin}}">
+        <text class="legal-heading">{{region.numbered ? (index + 1) + '. ' : ''}}{{item.title}}</text>
+        <text class="legal-body">{{item.body}}</text>
+      </view>
+    </block>
+  </block>
 </view>

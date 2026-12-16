@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "meme.detail",
+  "blocks": [
+    {
+      "type": "photo",
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "双击收藏 · 单击预览"
+    },
+    {
+      "type": "background",
+      "density": "comfortable",
+      "tone": "plain",
+      "transparent": "透明棋盘格",
+      "light": "微信浅色底",
+      "dark": "微信深色底",
+      "onTap": "selectStageBg"
+    },
+    {
+      "type": "details",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain",
+      "caption": "加字改图"
+    },
+    {
+      "type": "tips",
+      "density": "comfortable",
+      "tone": "plain",
+      "preview": "预览原图 ›"
+    },
+    {
+      "type": "related",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "同类表情",
+      "emptyText": "图片暂不可用"
+    },
+    {
+      "type": "credits",
+      "density": "comfortable",
+      "tone": "plain",
+      "copy": "复制来源网址"
+    }
+  ]
+}

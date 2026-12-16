@@ -1,8 +1,9 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const { ROOT, themedPage, display, api, errorText, toast } = require("../shared");
 const { getAccessToken } = require("../../../utils/auth");
 
-Page(themedPage({
+Page(withTemplate("meetups.detail", themedPage({
   data: { m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
   onLoad(options) {
     this.id = /^[a-f\d-]{36}$/i.test(options.id || "") ? options.id : "";
@@ -158,4 +159,4 @@ Page(themedPage({
     wx.navigateTo({ url: "/pages/score/room/index?identity=account&roomId=" + encodeURIComponent(m.roomId),
       fail: () => toast("打开记分房失败，请重试") });
   },
-}));
+})));

@@ -1,9 +1,21 @@
+<import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
-<view class="ledger {{themeClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="ledger {{themeClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready}}" is="status" data="{{error}}"/>
   <block wx:else>
-    <template is="search" data="{{query,people:true}}"/>
-    <button class="primary banner" bindtap="add">＋ 新建联系人</button>
-    <template is="directory" data="{{people,query,select:true}}"/>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'search'}}">
+        <template is="search" data="{{query,people:true,searchHint:region.placeholder}}"/>
+      </block>
+      <block wx:elif="{{region.type === 'create'}}">
+        <button class="primary banner{{region.skin}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.label}}</button>
+      </block>
+      <block wx:elif="{{region.type === 'directory'}}">
+        <template is="directory" data="{{people,query,select:true,emptyTitle:region.emptyTitle,emptyText:region.emptyText}}"/>
+      </block>
+    </block>
   </block>
 </view>

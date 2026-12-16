@@ -292,7 +292,7 @@ Component({
             this._resumeNavigating = true;
             const savedSnapshot = JSON.stringify(getRecentScoreRoom());
             const route = room.gameType === "zhajinhua" ? "poker-room" : "room";
-            wx.navigateTo({ url: `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}`,
+            wx.navigateTo({ url: `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`,
               fail: () => {
                 if (identityCurrent() && JSON.stringify(getRecentScoreRoom()) === savedSnapshot) {
                   this._resumeNavigating = false;

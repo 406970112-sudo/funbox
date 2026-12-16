@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "score.history",
+  "blocks": [
+    {
+      "type": "summary",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "kicker": "你的功能盒 / 牌局记录",
+      "title": "最近牌局",
+      "subtitle": "查看本人参与的已结算牌局，每页展示 5 场。"
+    },
+    {
+      "type": "ranges",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "changeRange"
+    },
+    {
+      "type": "matches",
+      "density": "comfortable",
+      "tone": "plain",
+      "emptyTitle": "这个时间范围内暂无牌局",
+      "emptyText": "可以切换时间范围，或完成一场牌局后再来看看。",
+      "total": "本页参与结算",
+      "wins": "本页胜率",
+      "net": "本页净盈亏",
+      "chart": "单场盈亏 · 从早到晚",
+      "hint": "左右滑动选场次",
+      "people": "参与者",
+      "time": "结算时间"
+    },
+    {
+      "type": "paging",
+      "density": "comfortable",
+      "tone": "plain",
+      "prev": "上一页",
+      "next": "下一页"
+    }
+  ]
+}

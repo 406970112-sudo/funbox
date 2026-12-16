@@ -1,7 +1,8 @@
+const { withTemplate } = require("../../utils/template-host");
 const { ledgerPage, toast } = require("./session");
 const { relations } = require("./model");
 
-Page(ledgerPage({
+Page(withTemplate("ledger.contact", ledgerPage({
   data: { relations, relationIndex: 0, name: "", relation: "朋友", memo: "", select: false },
   init(params) {
     const c = this.ledger.state.contacts.find(p => p.id === Number(params.id));
@@ -25,4 +26,4 @@ Page(ledgerPage({
       wx.navigateBack({ delta: select ? 2 : 1 });
     });
   },
-}));
+})));

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "score.room",
+  "blocks": [
+    {
+      "type": "roomInfo",
+      "density": "comfortable",
+      "tone": "plain",
+      "people": "当前人数"
+    },
+    {
+      "type": "network",
+      "density": "comfortable",
+      "tone": "plain",
+      "retry": "重试同步",
+      "onTap": "retryNetworkSync"
+    },
+    {
+      "type": "account",
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "游客模式 · 登录后保留本局战绩",
+      "title": "登录后记录本局战绩"
+    },
+    {
+      "type": "table",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "等待开局 · 房间凭证",
+      "expand": "点击放大",
+      "waiting": "等待房主开局",
+      "emptyText": "等牌友入座",
+      "invite": "邀请好友"
+    }
+  ]
+}

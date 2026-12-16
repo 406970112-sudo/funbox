@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.login",
+  "blocks": [
+    {
+      "type": "welcome",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "brand": "你的功能盒",
+      "subtitle": "相聚记分 · 日常顺手",
+      "title": "好友相聚，",
+      "accent": "从这里",
+      "ending": "开始。",
+      "hint": "登录后，记录每一局，留住相聚的快乐。"
+    },
+    {
+      "type": "signIn",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "欢迎来到你的功能盒"
+    },
+    {
+      "type": "guest",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "先开一局，也没问题",
+      "hint": "游客也可创建房间、扫码加入牌局",
+      "footer": "好友相聚 · 轻松记分"
+    }
+  ]
+}

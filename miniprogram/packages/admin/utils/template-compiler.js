@@ -1,11 +1,10 @@
 // Editors only. The user-facing renderer receives typed JSON, never source text.
 const { defaults, validate } = require("../../../utils/template-contract");
-const tags = { heading: "heading", recordList: "record-list", pager: "pager",
-  banner: "banner", tabs: "tabs", meetupList: "meetup-list", primary: "primary" };
+const tagName = type => type.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
 const bodyField = { heading: "title", primary: "label", notice: "text" };
 function attr(name) {
   if (name === "source") return "items";
-  if (name.startsWith("on")) return "bind" + name.slice(2).toLowerCase();
+  if (/^on[A-Z]/.test(name)) return "bind" + name.slice(2).toLowerCase();
   return name.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
 }
 function binding(name) { return name === "source" || name === "counter"; }
@@ -108,14 +107,14 @@ function compile(source, expectedKey) {
       noExtra(node);
       blocks.push({ type: "notice", text: body(node, 240) });
     } else {
-      const shape = defaults[pageKey].blocks.find(b => tags[b.type] === node.name);
+      const shape = defaults[pageKey].blocks.find(b => tagName(b.type) === node.name);
       if (!shape) error("未注册组件 " + node.name, node.start);
       const content = bodyField[shape.type];
       if (!content && !node.closed) error(node.name + " 应使用 /> 结束", node.start);
       const block = { type: shape.type };
       for (const name of Object.keys(shape)) {
         if (name === "type") continue;
-        if (content === name) block[name] = body(node, 24);
+        if (content === name) block[name] = body(node, 120);
         else if (binding(name)) block[name] = field(node, attr(name), ["{{" + shape[name] + "}}"]).slice(2, -2);
         else if (typeof shape[name] === "boolean") block[name] = field(node, attr(name), ["true", "false"]) === "true";
         else block[name] = field(node, attr(name));
@@ -136,7 +135,7 @@ function print(input) {
   const spec = validate(input.pageKey, input).spec;
   const lines = ['<page key="' + spec.pageKey + '">'];
   for (const b of spec.blocks) {
-    const name = tags[b.type] || "notice";
+    const name = tagName(b.type);
     const content = bodyField[b.type];
     const attrs = Object.keys(b).filter(k => k !== "type" && k !== content).map(k =>
       attr(k) + '="' + (binding(k) ? "{{" + b[k] + "}}" : escape(b[k])) + '"');

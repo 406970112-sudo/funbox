@@ -15,7 +15,7 @@ function load(api = {}, wxPatch = {}, authPatch = {}) {
   const wx = { showToast() {}, showModal: options => calls.push(options), navigateBack() {}, ...wxPatch };
   vm.runInNewContext(source, {
     Page: value => { definition = value; }, wx,
-    require: request => ({
+    require: request => request.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : ({
       '../utils/notebook-api': {
         listNotebookBooks: async () => [{ id: 'life', name: '生活' }],
         getNotebookSecurity: async () => ({ hasPassword: false }),

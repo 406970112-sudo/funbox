@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "ledger.person",
+  "blocks": [
+    {
+      "type": "identity",
+      "density": "comfortable",
+      "tone": "plain",
+      "edit": "编辑"
+    },
+    {
+      "type": "timeline",
+      "density": "comfortable",
+      "tone": "plain",
+      "emptyText": "还没有往来，可以从下方记第一笔",
+      "onTap": "showRecord"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain",
+      "received": "记收礼",
+      "sent": "记送礼"
+    }
+  ]
+}

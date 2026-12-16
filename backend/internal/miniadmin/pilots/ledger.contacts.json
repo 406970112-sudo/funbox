@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "ledger.contacts",
+  "blocks": [
+    {
+      "type": "search",
+      "placeholder": "搜索姓名、关系、备注"
+    },
+    {
+      "type": "create",
+      "density": "comfortable",
+      "tone": "plain",
+      "label": "＋ 新建联系人",
+      "onTap": "add"
+    },
+    {
+      "type": "directory",
+      "emptyTitle": "还没有联系人，可以先新建一位",
+      "emptyText": "没有符合条件的联系人"
+    }
+  ]
+}

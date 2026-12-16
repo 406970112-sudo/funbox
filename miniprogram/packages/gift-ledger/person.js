@@ -1,7 +1,8 @@
+const { withTemplate } = require("../../utils/template-host");
 const { ledgerPage, open } = require("./session");
 const { history, decorate, limit } = require("./model");
 
-Page(ledgerPage({
+Page(withTemplate("ledger.person", ledgerPage({
   data: { max: limit },
   paint() {
     const id = Number(this.params.id);
@@ -18,4 +19,4 @@ Page(ledgerPage({
     this.ledger.defaults = { contactId: this.data.contact.id, direction, amount: amount || "" };
     open("editor");
   },
-}));
+})));

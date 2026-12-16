@@ -68,7 +68,7 @@
   "subPackages": [
     {
       "root": "packages/gift-ledger",
-      "pages": ["index", "editor", "person", "detail", "contacts", "contact", "banquet"]
+      "pages": ["index", "editor", "person", "detail", "contacts", "contact"]
     },
     {
       "root": "packages/meetups",

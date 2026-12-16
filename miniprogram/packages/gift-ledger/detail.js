@@ -1,7 +1,8 @@
+const { withTemplate } = require("../../utils/template-host");
 const { ledgerPage, open, confirm } = require("./session");
 const { recordView, decorate } = require("./model");
 
-Page(ledgerPage({
+Page(withTemplate("ledger.detail", ledgerPage({
   paint() {
     const r = this.ledger.state.records.find(item => item.id === Number(this.params.id));
     if (!r) { this.setData({ missing: true }); return; }
@@ -22,4 +23,4 @@ Page(ledgerPage({
       wx.redirectTo({ url: "/packages/gift-ledger/person?id=" + this.data.contact.id });
     }
   },
-}));
+})));

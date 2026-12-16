@@ -1,4 +1,6 @@
-<view class="editor-page {{motionClass}}" style="height: {{viewportHeight}}px;">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="editor-page {{motionClass}}" style="height: {{viewportHeight}}px;">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{confettiTrigger}}" />
   <view wx:if="{{!isLoggedIn}}" class="state-card">
@@ -36,152 +38,161 @@
   </view>
 
   <block wx:else>
-    <view class="editor-topbar">
-      <button class="book-pill" style="background: {{selectedBookFill}}; color: {{selectedBookInk}};" hover-class="nb-tap-btn" bindtap="openBookSheet" aria-label="选择笔记本">
-        <nb-icon name="book" tone="primary" size="{{28}}" />
-        <text>{{selectedBookName}}</text>
-        <nb-icon name="chevron-down" tone="primary" size="{{24}}" />
-      </button>
-      <view class="save-state save-{{saveState}}" bindtap="retrySave" role="button" aria-label="{{saveState === 'error' ? '保存失败，点击重试' : saveLabel}}">
-        <view wx:if="{{saveState === 'saved'}}" class="save-check {{saveConfirmed ? 'save-check-pulse' : ''}}" aria-hidden="true"><nb-icon name="check" size="{{26}}" /></view>
-        <text>{{saveLabel}}</text>
-      </view>
-      <button class="done-button" hover-class="nb-tap-btn" bindtap="saveAndClose">完成</button>
-    </view>
-    <view wx:if="{{encryptionSetupFailed}}" class="encryption-warning">
-      <text>加密未完成，已暂停保存</text>
-      <button hover-class="nb-tap-btn" bindtap="cancelEncryptionSetup">普通保存</button>
-      <button hover-class="nb-tap-btn" bindtap="toggleEncryption">重试加密</button>
-    </view>
-
-    <scroll-view class="editor-scroll" scroll-y scroll-top="{{scrollTop}}" bindscroll="onEditorScroll" enhanced show-scrollbar="{{false}}">
-      <view class="writing-sheet">
-        <textarea
-          id="note-title"
-          class="title-input"
-          value="{{title}}"
-          maxlength="80"
-          auto-height
-          placeholder="写个标题…"
-          placeholder-class="title-placeholder"
-          bindinput="onTitleInput"
-          bindfocus="onEditorFocus"
-          bindkeyboardheightchange="onKeyboardHeightChange"
-          adjust-position="{{false}}"
-          cursor-spacing="24"
-        />
-        <view class="sheet-meta-bar">
-          <text class="date-label">{{dateLabel}}</text>
-          <text wx:if="{{wordCount}}" class="word-count">{{wordCount}} 字</text>
-        </view>
-
-        <textarea
-          id="note-body"
-          class="body-input"
-          auto-height
-          bindlinechange="onBodyLineChange"
-          value="{{body}}"
-          maxlength="20000"
-          placeholder="想到什么，直接写下来…"
-          placeholder-class="body-placeholder"
-          bindinput="onBodyInput"
-          bindfocus="onEditorFocus"
-          bindkeyboardheightchange="onKeyboardHeightChange"
-          adjust-position="{{false}}"
-          cursor-spacing="24"
-        />
-
-        <view wx:if="{{checklist.length}}" class="check-section">
-          <view class="section-head">
-            <view class="section-title-group">
-              <nb-icon name="checklist" tone="primary" size="{{28}}" />
-              <text class="section-title">待办清单</text>
-            </view>
-            <text class="section-count checklist-count-motion-{{checklistCountMotion}}">{{checklistDone}} / {{checklist.length}} 已完成</text>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'toolbar'}}">
+        <view class="editor-topbar{{region.skin}}">
+          <button class="book-pill" style="background: {{selectedBookFill}}; color: {{selectedBookInk}};" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" aria-label="选择笔记本">
+            <nb-icon name="book" tone="primary" size="{{28}}" />
+            <text>{{selectedBookName}}</text>
+            <nb-icon name="chevron-down" tone="primary" size="{{24}}" />
+          </button>
+          <view class="save-state save-{{saveState}}" bindtap="retrySave" role="button" aria-label="{{saveState === 'error' ? '保存失败，点击重试' : saveLabel}}">
+            <view wx:if="{{saveState === 'saved'}}" class="save-check {{saveConfirmed ? 'save-check-pulse' : ''}}" aria-hidden="true"><nb-icon name="check" size="{{26}}" /></view>
+            <text>{{saveLabel}}</text>
           </view>
-          <view wx:for="{{checklist}}" wx:key="id" class="check-row">
-            <view
-              class="check-control {{item.done ? 'check-control-active' : ''}}"
-              data-index="{{index}}"
-              bindtap="toggleChecklist"
-              role="checkbox"
-              aria-checked="{{item.done}}"
-              aria-label="标记 {{item.text}}"
-            >
-              <view wx:if="{{item.done}}" class="check-mark {{item.id === checklistMotionItemId ? 'check-mark-draw' : ''}}" aria-hidden="true">
-                <nb-icon name="check" tone="white" size="{{26}}" />
-              </view>
-            </view>
-            <input
-              id="check-{{index}}"
-              class="check-input {{item.done ? 'check-input-done' : ''}}"
-              value="{{item.text}}"
-              maxlength="200"
-              focus="{{item.id === focusChecklistId}}"
-              placeholder="输入清单内容，回车续加下一项"
-              placeholder-class="body-placeholder"
-              confirm-type="next"
-              data-index="{{index}}"
-              bindinput="onChecklistInput"
-              bindconfirm="onChecklistConfirm"
+          <button class="done-button" hover-class="nb-tap-btn" bindtap="saveAndClose">{{region.done}}</button>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'warning'}}">
+        <view wx:if="{{encryptionSetupFailed}}" class="encryption-warning{{region.skin}}">
+          <text>加密未完成，已暂停保存</text>
+          <button hover-class="nb-tap-btn" bindtap="cancelEncryptionSetup">普通保存</button>
+          <button hover-class="nb-tap-btn" bindtap="toggleEncryption">重试加密</button>
+        </view>
+      </block>
+      <block wx:elif="{{region.type === 'content'}}">
+        <scroll-view class="editor-scroll{{region.skin}}" scroll-y scroll-top="{{scrollTop}}" bindscroll="onEditorScroll" enhanced show-scrollbar="{{false}}">
+          <view class="writing-sheet">
+            <textarea
+              id="note-title"
+              class="title-input"
+              value="{{title}}"
+              maxlength="80"
+              auto-height
+              placeholder="{{region.titleHint}}"
+              placeholder-class="title-placeholder"
+              bindinput="onTitleInput"
               bindfocus="onEditorFocus"
               bindkeyboardheightchange="onKeyboardHeightChange"
               adjust-position="{{false}}"
               cursor-spacing="24"
             />
-            <button class="icon-button" hover-class="nb-tap-btn" data-index="{{index}}" bindtap="removeChecklist" aria-label="删除清单项">
-              <nb-icon name="close" size="{{26}}" />
+            <view class="sheet-meta-bar">
+              <text class="date-label">{{dateLabel}}</text>
+              <text wx:if="{{wordCount}}" class="word-count">{{wordCount}} 字</text>
+            </view>
+
+            <textarea
+              id="note-body"
+              class="body-input"
+              auto-height
+              bindlinechange="onBodyLineChange"
+              value="{{body}}"
+              maxlength="20000"
+              placeholder="{{region.bodyHint}}"
+              placeholder-class="body-placeholder"
+              bindinput="onBodyInput"
+              bindfocus="onEditorFocus"
+              bindkeyboardheightchange="onKeyboardHeightChange"
+              adjust-position="{{false}}"
+              cursor-spacing="24"
+            />
+
+            <view wx:if="{{checklist.length}}" class="check-section">
+              <view class="section-head">
+                <view class="section-title-group">
+                  <nb-icon name="checklist" tone="primary" size="{{28}}" />
+                  <text class="section-title">{{region.checklist}}</text>
+                </view>
+                <text class="section-count checklist-count-motion-{{checklistCountMotion}}">{{checklistDone}} / {{checklist.length}} 已完成</text>
+              </view>
+              <view wx:for="{{checklist}}" wx:key="id" class="check-row">
+                <view
+                  class="check-control {{item.done ? 'check-control-active' : ''}}"
+                  data-index="{{index}}"
+                  bindtap="toggleChecklist"
+                  role="checkbox"
+                  aria-checked="{{item.done}}"
+                  aria-label="标记 {{item.text}}"
+                >
+                  <view wx:if="{{item.done}}" class="check-mark {{item.id === checklistMotionItemId ? 'check-mark-draw' : ''}}" aria-hidden="true">
+                    <nb-icon name="check" tone="white" size="{{26}}" />
+                  </view>
+                </view>
+                <input
+                  id="check-{{index}}"
+                  class="check-input {{item.done ? 'check-input-done' : ''}}"
+                  value="{{item.text}}"
+                  maxlength="200"
+                  focus="{{item.id === focusChecklistId}}"
+                  placeholder="{{region.checkHint}}"
+                  placeholder-class="body-placeholder"
+                  confirm-type="next"
+                  data-index="{{index}}"
+                  bindinput="onChecklistInput"
+                  bindconfirm="onChecklistConfirm"
+                  bindfocus="onEditorFocus"
+                  bindkeyboardheightchange="onKeyboardHeightChange"
+                  adjust-position="{{false}}"
+                  cursor-spacing="24"
+                />
+                <button class="icon-button" hover-class="nb-tap-btn" data-index="{{index}}" bindtap="removeChecklist" aria-label="删除清单项">
+                  <nb-icon name="close" size="{{26}}" />
+                </button>
+              </view>
+              <button class="add-link" hover-class="nb-tap-btn" bindtap="addChecklistItem">
+                <nb-icon name="plus" tone="primary" size="{{28}}" />
+                <text>{{region.add}}</text>
+              </button>
+            </view>
+
+            <view wx:if="{{tags.length}}" class="tag-cloud">
+              <view wx:for="{{tags}}" wx:key="*this" class="editor-tag">
+                <text># {{item}}</text>
+                <button class="tag-remove" hover-class="nb-tap-btn" data-index="{{index}}" bindtap="removeTag" aria-label="删除标签 {{item}}">
+                  <nb-icon name="close" tone="primary" size="{{22}}" />
+                </button>
+              </view>
+              <button wx:if="{{tags.length < 8}}" class="add-tag" hover-class="nb-tap-btn" bindtap="openTagModal">
+                <nb-icon name="plus" size="{{24}}" />
+                <text>{{region.tags}}</text>
+              </button>
+            </view>
+          </view>
+
+          <view class="privacy-row" hover-class="nb-tap-card" bindtap="toggleEncryption" role="button" aria-label="{{encrypted ? '取消这条笔记加密' : '加密这条笔记'}}">
+            <view class="privacy-icon {{encrypted ? 'privacy-icon-on' : ''}}">
+              <nb-icon name="{{encrypted ? 'lock' : 'unlock'}}" tone="{{encrypted ? 'primary' : 'default'}}" size="{{34}}" />
+            </view>
+            <view class="privacy-copy">
+              <text class="privacy-title">{{encrypted ? '已开启私密加密' : '加密这条笔记'}}</text>
+              <text class="privacy-hint">{{encrypted ? '标题、正文与清单均以密文保存' : '开启后需输入笔记密码才可查看'}}</text>
+            </view>
+            <switch checked="{{encrypted}}" color="#2d5bff" disabled aria-hidden="true" />
+          </view>
+          <view class="scroll-bottom-spacer"></view>
+        </scroll-view>
+      </block>
+      <block wx:elif="{{region.type === 'format'}}">
+        <view class="format-wrap {{keyboardHeight > 0 ? 'keyboard-open' : ''}}{{region.skin}}">
+          <view class="format-bar">
+            <button class="format-item" hover-class="nb-tap-btn" bindtap="addChecklistItem">
+              <nb-icon name="checklist" tone="primary" size="{{34}}" />
+              <text>{{region.checklist}}</text>
+            </button>
+            <button class="format-item" hover-class="nb-tap-btn" bindtap="openTagModal">
+              <nb-icon name="tag" tone="primary" size="{{34}}" />
+              <text>标签{{tags.length ? ' ' + tags.length : ''}}</text>
+            </button>
+            <button class="format-item {{encrypted ? 'format-item-active' : ''}}" hover-class="nb-tap-btn" bindtap="toggleEncryption">
+              <nb-icon name="{{encrypted ? 'lock' : 'unlock'}}" tone="{{encrypted ? 'primary' : 'default'}}" size="{{34}}" />
+              <text>{{encrypted ? '已加密' : '加密'}}</text>
             </button>
           </view>
-          <button class="add-link" hover-class="nb-tap-btn" bindtap="addChecklistItem">
-            <nb-icon name="plus" tone="primary" size="{{28}}" />
-            <text>再加一项</text>
-          </button>
         </view>
-
-        <view wx:if="{{tags.length}}" class="tag-cloud">
-          <view wx:for="{{tags}}" wx:key="*this" class="editor-tag">
-            <text># {{item}}</text>
-            <button class="tag-remove" hover-class="nb-tap-btn" data-index="{{index}}" bindtap="removeTag" aria-label="删除标签 {{item}}">
-              <nb-icon name="close" tone="primary" size="{{22}}" />
-            </button>
-          </view>
-          <button wx:if="{{tags.length < 8}}" class="add-tag" hover-class="nb-tap-btn" bindtap="openTagModal">
-            <nb-icon name="plus" size="{{24}}" />
-            <text>加标签</text>
-          </button>
-        </view>
-      </view>
-
-      <view class="privacy-row" hover-class="nb-tap-card" bindtap="toggleEncryption" role="button" aria-label="{{encrypted ? '取消这条笔记加密' : '加密这条笔记'}}">
-        <view class="privacy-icon {{encrypted ? 'privacy-icon-on' : ''}}">
-          <nb-icon name="{{encrypted ? 'lock' : 'unlock'}}" tone="{{encrypted ? 'primary' : 'default'}}" size="{{34}}" />
-        </view>
-        <view class="privacy-copy">
-          <text class="privacy-title">{{encrypted ? '已开启私密加密' : '加密这条笔记'}}</text>
-          <text class="privacy-hint">{{encrypted ? '标题、正文与清单均以密文保存' : '开启后需输入笔记密码才可查看'}}</text>
-        </view>
-        <switch checked="{{encrypted}}" color="#2d5bff" disabled aria-hidden="true" />
-      </view>
-      <view class="scroll-bottom-spacer"></view>
-    </scroll-view>
-
-    <view class="format-wrap {{keyboardHeight > 0 ? 'keyboard-open' : ''}}">
-      <view class="format-bar">
-        <button class="format-item" hover-class="nb-tap-btn" bindtap="addChecklistItem">
-          <nb-icon name="checklist" tone="primary" size="{{34}}" />
-          <text>清单</text>
-        </button>
-        <button class="format-item" hover-class="nb-tap-btn" bindtap="openTagModal">
-          <nb-icon name="tag" tone="primary" size="{{34}}" />
-          <text>标签{{tags.length ? ' ' + tags.length : ''}}</text>
-        </button>
-        <button class="format-item {{encrypted ? 'format-item-active' : ''}}" hover-class="nb-tap-btn" bindtap="toggleEncryption">
-          <nb-icon name="{{encrypted ? 'lock' : 'unlock'}}" tone="{{encrypted ? 'primary' : 'default'}}" size="{{34}}" />
-          <text>{{encrypted ? '已加密' : '加密'}}</text>
-        </button>
-      </view>
-    </view>
+      </block>
+    </block>
   </block>
 
   <view wx:if="{{isLoggedIn && showBookSheet}}" class="modal-mask bottom-mask {{closingSheet === 'showBookSheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeBookSheet" catchtouchmove="noop">

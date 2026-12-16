@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.legal",
+  "blocks": [
+    {
+      "type": "brand",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "brand": "你的功能盒"
+    },
+    {
+      "type": "documentTitle",
+      "density": "comfortable",
+      "tone": "plain",
+      "terms": "用户协议",
+      "privacy": "隐私政策"
+    },
+    {
+      "type": "chapters",
+      "density": "comfortable",
+      "tone": "plain",
+      "numbered": false
+    }
+  ]
+}

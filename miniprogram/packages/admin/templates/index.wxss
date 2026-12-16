@@ -17,3 +17,7 @@ input { height:88rpx; }
 .badge { color:#2454c4; font-size:24rpx; flex-shrink:0; }
 .change, .version { padding:20rpx 0; font-size:25rpx; border-bottom:1rpx solid #e9edf6; overflow-wrap:anywhere; }
 .bold { font-weight:700; }
+.selector { flex:1; min-width:0; }
+.page-option { padding:22rpx; font-size:26rpx; color:#2454c4; background:white; border-radius:18rpx; font-weight:600; }
+.row.accent { background:#e7efff; border-left:6rpx solid #285de2; }
+.sample-line { margin-top:12rpx; line-height:1.5; }

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "notes.detail",
+  "blocks": [
+    {
+      "type": "context",
+      "density": "comfortable",
+      "tone": "plain",
+      "pinned": "已置顶",
+      "onTap": "openMore"
+    },
+    {
+      "type": "article",
+      "density": "comfortable",
+      "tone": "plain",
+      "checklist": "待办清单",
+      "retry": "重新同步",
+      "emptyText": "这条笔记暂时还没有正文内容，点击下方按钮开始补充。",
+      "edit": "编辑笔记"
+    }
+  ]
+}

@@ -5,19 +5,19 @@
   </view>
 </template>
 <template name="totals">
-  <view class="totals">
-    <view class="total-column">收礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'income'}} {{sum.income.length > 8 ? 'compact' : ''}}">{{cover ? '' : '¥'}}{{sum.income}}</text></view>
-    <view class="total-column">送礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'outgoing'}} {{sum.outgoing.length > 8 ? 'compact' : ''}}">{{cover ? '' : '¥'}}{{sum.outgoing}}</text></view>
+  <view class="totals {{sum.income.length > 10 || sum.outgoing.length > 10 ? 'totals-long' : sum.income.length > 6 || sum.outgoing.length > 6 ? 'totals-medium' : ''}}">
+    <view class="total-column">收礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'income'}}">{{cover ? '' : '¥'}}{{sum.income}}</text></view>
+    <view class="total-column">送礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'outgoing'}}">{{cover ? '' : '¥'}}{{sum.outgoing}}</text></view>
   </view>
 </template>
 <template name="subtotal">
-  <text wx:if="{{sum.hasIncome}}" class="income">收 +¥{{sum.income}}</text>
-  <text wx:if="{{sum.hasOutgoing}}" class="outgoing">送 −¥{{sum.outgoing}}</text>
+  <text wx:if="{{sum.hasIncome}}">收 ¥{{sum.income}}</text>
+  <text wx:if="{{sum.hasOutgoing}}">送 ¥{{sum.outgoing}}</text>
 </template>
 <template name="search">
   <view class="search flex">
     <view class="icon search-icon"></view>
-    <input class="grow" value="{{query}}" placeholder="{{people ? '搜索姓名、关系、备注' : '搜索联系人、事由或备注'}}" bindinput="search" confirm-type="search" maxlength="100" />
+    <input class="grow" value="{{query}}" placeholder="{{searchHint || (people ? '搜索姓名、关系、备注' : '搜索联系人、事由或备注')}}" placeholder-class="search-placeholder" bindinput="search" confirm-type="search" maxlength="100" />
     <button wx:if="{{query}}" class="icon close" aria-label="清空搜索" bindtap="resetSearch"></button>
   </view>
 </template>
@@ -26,10 +26,10 @@
   <view class="grow"><view class="strong">{{c.name}}</view><view class="sub">{{c.subtitle}}</view></view>
 </template>
 <template name="amount">
-  <text class="value {{r.received ? 'income' : 'outgoing'}}">{{r.received ? '收' : '送'}} {{r.signed}}</text>
+  <text class="value {{r.received ? 'income' : 'outgoing'}} {{r.signed.length > 9 ? 'compact' : ''}}">{{brief ? '' : r.received ? '收 ' : '送 '}}{{r.signed}}</text>
 </template>
 <template name="directory">
-  <view class="card">
+  <view wx:if="{{people.length}}" class="fb-card ledger-list">
     <view wx:for="{{people}}" wx:key="id" class="row flex" data-id="{{item.id}}" bindtap="choosePerson" hover-class="fb-tap-row" role="button">
       <template is="name" data="{{c:item}}" />
       <view wx:if="{{!select}}" class="person-meta-col">
@@ -39,5 +39,8 @@
       <view class="arrow"></view>
     </view>
   </view>
-  <view wx:if="{{!people.length}}" class="empty">{{query || contactFilter ? '没有符合条件的联系人' : '还没有联系人，可以先新建一位'}}</view>
+  <view wx:else class="fb-card list-empty">
+    <view class="icon people" aria-hidden="true"></view>
+    {{query || contactFilter ? (emptyText || '没有符合条件的联系人') : (emptyTitle || '还没有联系人，可以先新建一位')}}
+  </view>
 </template>

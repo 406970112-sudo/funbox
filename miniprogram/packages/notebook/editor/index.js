@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const {
   listNotebookBooks,
   getNotebookNote,
@@ -27,7 +28,7 @@ function countChars(body) {
 
 const DEFAULT_TAG_SUGGESTIONS = ["工作", "生活", "灵感", "待办", "旅行", "读书"];
 
-Page({
+Page(withTemplate("notes.editor", {
   data: {
     isLoggedIn: false,
     loading: true,
@@ -981,4 +982,4 @@ Page({
   },
 
   noop() {},
-});
+}));

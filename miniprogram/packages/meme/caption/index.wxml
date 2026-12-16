@@ -1,124 +1,134 @@
-<view class="caption-page {{motionClass}}">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="caption-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
 
-  <view class="stage-card fb-card">
-    <view wx:if="{{loading}}" class="stage-state">
-      <view class="stage-spinner" aria-hidden="true"></view>
-      <text class="stage-state-text">正在准备画布…</text>
-    </view>
-    <view wx:elif="{{loadError}}" class="stage-state">
-      <text class="stage-state-text">{{loadError}}</text>
-      <button class="retry-btn" hover-class="fb-tap-btn" bindtap="loadSourceImage">重新加载</button>
-    </view>
-    <block wx:else>
-      <view class="canvas-frame">
-        <canvas
-          type="2d"
-          id="memeCaptionCanvas"
-          class="caption-canvas"
-          style="width: {{previewWidthRpx}}rpx; height: {{previewHeightRpx}}rpx;"
-        ></canvas>
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <block wx:elif="{{region.type === 'stage'}}">
+      <view class="stage-card fb-card{{region.skin}}">
+        <view wx:if="{{loading}}" class="stage-state">
+          <view class="stage-spinner" aria-hidden="true"></view>
+          <text class="stage-state-text">{{region.loading}}</text>
+        </view>
+        <view wx:elif="{{loadError}}" class="stage-state">
+          <text class="stage-state-text">{{loadError}}</text>
+          <button class="retry-btn" hover-class="fb-tap-btn" bindtap="loadSourceImage">重新加载</button>
+        </view>
+        <block wx:else>
+          <view class="canvas-frame">
+            <canvas
+              type="2d"
+              id="memeCaptionCanvas"
+              class="caption-canvas"
+              style="width: {{previewWidthRpx}}rpx; height: {{previewHeightRpx}}rpx;"
+            ></canvas>
+          </view>
+          <text wx:if="{{animated}}" class="animated-note">动图将截取首帧生成静态配字图</text>
+        </block>
       </view>
-      <text wx:if="{{animated}}" class="animated-note">动图将截取首帧生成静态配字图</text>
     </block>
-  </view>
+    <block wx:elif="{{region.type === 'settings'}}">
+      <view wx:if="{{!loading && !loadError}}" class="control-card fb-card{{region.skin}}">
+        <view class="control-head">
+          <text class="control-label">{{region.position}}</text>
+          <text class="control-hint">{{region.hint}}</text>
+        </view>
+        <view class="fb-spring-seg pos-seg" role="tablist">
+          <view class="fb-spring-thumb pos-thumb" style="transform: translateX({{positionIndex * 100}}%);" aria-hidden="true"></view>
+          <view
+            wx:for="{{positions}}"
+            wx:key="id"
+            class="pos-tab {{position === item.id ? 'pos-tab-active' : ''}}"
+            data-position="{{item.id}}"
+            bindtap="selectPosition"
+            role="tab"
+          >{{item.label}}</view>
+        </view>
 
-  <view wx:if="{{!loading && !loadError}}" class="control-card fb-card">
-    <view class="control-head">
-      <text class="control-label">文字位置</text>
-      <text class="control-hint">支持换行，最多两行</text>
-    </view>
-    <view class="fb-spring-seg pos-seg" role="tablist">
-      <view class="fb-spring-thumb pos-thumb" style="transform: translateX({{positionIndex * 100}}%);" aria-hidden="true"></view>
-      <view
-        wx:for="{{positions}}"
-        wx:key="id"
-        class="pos-tab {{position === item.id ? 'pos-tab-active' : ''}}"
-        data-position="{{item.id}}"
-        bindtap="selectPosition"
-        role="tab"
-      >{{item.label}}</view>
-    </view>
+        <view wx:if="{{position === 'top' || position === 'both'}}" class="input-wrap">
+          <input
+            class="caption-input"
+            value="{{topText}}"
+            maxlength="24"
+            placeholder="{{region.topHint}}"
+            bindinput="onTopInput"
+            confirm-type="done"
+          />
+          <button wx:if="{{topText}}" class="input-clear" data-field="topText" bindtap="clearField" aria-label="清空顶部配字">×</button>
+        </view>
 
-    <view wx:if="{{position === 'top' || position === 'both'}}" class="input-wrap">
-      <input
-        class="caption-input"
-        value="{{topText}}"
-        maxlength="24"
-        placeholder="输入顶部配字（选填）"
-        bindinput="onTopInput"
-        confirm-type="done"
-      />
-      <button wx:if="{{topText}}" class="input-clear" data-field="topText" bindtap="clearField" aria-label="清空顶部配字">×</button>
-    </view>
+        <view wx:if="{{position === 'bottom' || position === 'both'}}" class="input-wrap">
+          <input
+            class="caption-input"
+            value="{{bottomText}}"
+            maxlength="24"
+            placeholder="{{region.bottomHint}}"
+            bindinput="onBottomInput"
+            confirm-type="done"
+          />
+          <button wx:if="{{bottomText}}" class="input-clear" data-field="bottomText" bindtap="clearField" aria-label="清空底部配字">×</button>
+        </view>
 
-    <view wx:if="{{position === 'bottom' || position === 'both'}}" class="input-wrap">
-      <input
-        class="caption-input"
-        value="{{bottomText}}"
-        maxlength="24"
-        placeholder="输入底部配字，如 已经麻了"
-        bindinput="onBottomInput"
-        confirm-type="done"
-      />
-      <button wx:if="{{bottomText}}" class="input-clear" data-field="bottomText" bindtap="clearField" aria-label="清空底部配字">×</button>
-    </view>
+        <scroll-view class="phrase-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="phrase-row">
+            <button
+              wx:for="{{phrases}}"
+              wx:key="*this"
+              class="phrase-chip"
+              data-phrase="{{item}}"
+              bindtap="applyPhrase"
+              hover-class="fb-tap-btn"
+            >{{item}}</button>
+          </view>
+        </scroll-view>
 
-    <scroll-view class="phrase-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="phrase-row">
-        <button
-          wx:for="{{phrases}}"
-          wx:key="*this"
-          class="phrase-chip"
-          data-phrase="{{item}}"
-          bindtap="applyPhrase"
-          hover-class="fb-tap-btn"
-        >{{item}}</button>
+        <view class="control-section">
+          <text class="control-label">{{region.styleLabel}}</text>
+          <view class="style-grid">
+            <button
+              wx:for="{{styles}}"
+              wx:key="id"
+              class="style-chip {{style === item.id ? 'style-chip-active' : ''}}"
+              data-style="{{item.id}}"
+              data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap"
+              hover-class="fb-tap-btn"
+            >{{item.label}}</button>
+          </view>
+        </view>
+
+        <view class="control-section">
+          <view class="control-head">
+            <text class="control-label">{{region.size}}</text>
+            <text class="size-readout">{{fontSize}}</text>
+          </view>
+          <slider
+            class="size-slider"
+            min="26"
+            max="54"
+            step="2"
+            value="{{fontSize}}"
+            activeColor="#2d5bff"
+            backgroundColor="#e5ecf7"
+            block-size="20"
+            bindchange="onFontSizeChange"
+            bindchanging="onFontSizeChange"
+          />
+        </view>
       </view>
-    </scroll-view>
-
-    <view class="control-section">
-      <text class="control-label">配字样式</text>
-      <view class="style-grid">
-        <button
-          wx:for="{{styles}}"
-          wx:key="id"
-          class="style-chip {{style === item.id ? 'style-chip-active' : ''}}"
-          data-style="{{item.id}}"
-          bindtap="selectStyle"
-          hover-class="fb-tap-btn"
-        >{{item.label}}</button>
+    </block>
+    <block wx:elif="{{region.type === 'result'}}">
+      <view wx:if="{{actionError}}" class="action-error{{region.skin}}">
+        <text>{{actionError}}</text>
+        <button wx:if="{{permissionDenied}}" class="perm-btn" bindtap="openSettings">打开权限设置</button>
       </view>
-    </view>
 
-    <view class="control-section">
-      <view class="control-head">
-        <text class="control-label">字号大小</text>
-        <text class="size-readout">{{fontSize}}</text>
+      <view wx:if="{{!loading && !loadError}}" class="caption-bar">
+        <button class="bar-ghost" hover-class="fb-tap-btn" disabled="{{exporting}}" bindtap="resetText">{{region.reset}}</button>
+        <button class="bar-secondary" hover-class="fb-tap-btn" disabled="{{exporting}}" bindtap="saveEdited">存相册</button>
+        <button class="bar-primary" hover-class="fb-tap-btn" loading="{{exporting}}" disabled="{{exporting}}" bindtap="shareEdited">发给好友</button>
       </view>
-      <slider
-        class="size-slider"
-        min="26"
-        max="54"
-        step="2"
-        value="{{fontSize}}"
-        activeColor="#2d5bff"
-        backgroundColor="#e5ecf7"
-        block-size="20"
-        bindchange="onFontSizeChange"
-        bindchanging="onFontSizeChange"
-      />
-    </view>
-  </view>
-
-  <view wx:if="{{actionError}}" class="action-error">
-    <text>{{actionError}}</text>
-    <button wx:if="{{permissionDenied}}" class="perm-btn" bindtap="openSettings">打开权限设置</button>
-  </view>
-
-  <view wx:if="{{!loading && !loadError}}" class="caption-bar">
-    <button class="bar-ghost" hover-class="fb-tap-btn" disabled="{{exporting}}" bindtap="resetText">清空</button>
-    <button class="bar-secondary" hover-class="fb-tap-btn" disabled="{{exporting}}" bindtap="saveEdited">存相册</button>
-    <button class="bar-primary" hover-class="fb-tap-btn" loading="{{exporting}}" disabled="{{exporting}}" bindtap="shareEdited">发给好友</button>
-  </view>
+    </block>
+  </block>
 </view>

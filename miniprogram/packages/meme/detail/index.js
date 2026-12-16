@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
   getAccessToken
@@ -10,7 +11,7 @@ const {
 const { reduceMotionEnabled, motionClass, shouldCelebrate } = require('../../../utils/ui-motion');
 const haptics = require('../../../utils/haptics');
 const DOUBLE_TAP_MS = 300;
-Page({
+Page(withTemplate("meme.detail", {
   data: {
     image: null,
     related: [],
@@ -317,4 +318,4 @@ Page({
       imageUrl: image ? image.thumbnailUrl : shareCover("tools")
     };
   },
-});
+}));

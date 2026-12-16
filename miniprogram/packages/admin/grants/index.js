@@ -27,6 +27,7 @@ function changeView(change, index) {
 }
 
 adminPage({
+  templateKey: "admin.grants",
   ownerOnly: true,
   data: {
     activeTab: "grants",

@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const {
   listNotebookBooks,
   listNotebookNotes,
@@ -16,7 +17,7 @@ const scopes = [
   { id: "tag", name: "标签" },
 ];
 
-Page({
+Page(withTemplate("notes.search", {
   data: {
     isLoggedIn: false,
     motionClass: "",
@@ -255,4 +256,4 @@ Page({
   retry() {
     this.loadReference(true);
   },
-});
+}));

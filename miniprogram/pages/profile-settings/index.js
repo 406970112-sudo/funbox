@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../utils/template-host");
 const { returnToTab } = require("../../utils/tab-navigation");
 const { loadAsset } = require("../../utils/online-assets");
 const {
@@ -46,7 +47,7 @@ function resolveAvatarUrl(value) {
   return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
-Page({
+Page(withTemplate("account.profile", {
   data: {
     wechatBound: false,
     bindingWeChat: false,
@@ -261,4 +262,4 @@ Page({
       complete: () => { this.confirmingLogout = false; },
     });
   },
-});
+}));

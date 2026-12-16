@@ -1,3 +1,4 @@
+const { withTemplate } = require("../../../utils/template-host");
 const { getAccessToken } = require("../../../utils/auth");
 const { ROOT, kinds, themedPage, api, chinaTime, errorText, toast } = require("../shared");
 
@@ -8,7 +9,7 @@ function initialTime() {
   return { today, date: day, time: "19:00" };
 }
 
-Page(themedPage({
+Page(withTemplate("meetups.create", themedPage({
   data: {
     kinds, kind: "mahjong", title: "", place: "", note: "", waitlist: true,
     capacity: 4, max: 4, busy: false, error: "", ...initialTime(),
@@ -49,4 +50,4 @@ Page(themedPage({
       this.setData({ busy: false });
     }
   },
-}));
+})));

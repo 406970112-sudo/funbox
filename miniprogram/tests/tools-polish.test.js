@@ -83,6 +83,7 @@ test("meme detail opens the registered caption subpage with encoded source param
   const file = path.resolve(__dirname, "../packages/meme/detail/index.js");
   vm.runInNewContext(fs.readFileSync(file, "utf8"), {
     require(name) {
+      if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes("online-assets")) return { shareCover: () => "" };
       if (name.includes("auth")) return { getAccessToken: () => "" };
       if (name.includes("meme")) return { getMemeClient: () => ({}), runImageMedia: () => {}, normalizeImage: x => x };
@@ -125,6 +126,7 @@ test("discover tool search matches titles and colloquial aliases while honoring 
     party: "visible",
   };
   assert.deepEqual(discoverEntries.searchTools("随礼", allVisible).map(t => t.id), ["giftLedger"]);
+  assert.deepEqual(discoverEntries.searchTools("人情往来", allVisible).map(t => t.id), ["giftLedger"]);
   assert.deepEqual(discoverEntries.searchTools("调休", allVisible).map(t => t.id), ["holidays"]);
   assert.deepEqual(discoverEntries.searchTools("配字", allVisible).map(t => t.id), ["memes"]);
   assert.deepEqual(discoverEntries.searchTools("骰子", allVisible).map(t => t.id), ["party"]);
@@ -163,6 +165,7 @@ test("profile integrates meetups and gift ledger entries and balances notebook w
   let def;
   vm.runInNewContext(fs.readFileSync(file, "utf8"), {
     require(name) {
+      if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes("tab-panel")) return {};
       if (name.includes("auth")) return {
         clearSession: () => {},
@@ -215,7 +218,6 @@ test("modified WXML templates contain no raw emoji glyphs and new pages follow t
   const emojiPattern = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   for (const rel of [
     "packages/gift-ledger/index.wxml",
-    "packages/gift-ledger/banquet.wxml",
     "packages/gift-ledger/person.wxml",
     "packages/gift-ledger/editor.wxml",
     "packages/meme/detail/index.wxml",

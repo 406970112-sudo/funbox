@@ -11,7 +11,7 @@ git archive --format=tar "$source_ref" \
   .gitattributes package.json package-lock.json \
   frontend backend email-agent deploy \
   miniprogram/packages/admin/utils/template-studio.js miniprogram/packages/admin/utils/template-compiler.js \
-  miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
+  miniprogram/utils/template-catalog.js miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars \
   miniprogram/assets/illustrations miniprogram/assets/share |
   gzip -9 >"$archive_path"

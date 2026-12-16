@@ -1,21 +1,31 @@
+<import src="/templates/template-state.wxml" />
 <import src="/templates/discover-entry.wxml" />
 
-<view class="discover-page {{motionClass}} {{themeClass}}">
-  <view class="discover-hero">
-    <view class="fb-brand-lockup">
-      <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
-      <text class="fb-brand">你的功能盒</text>
-    </view>
-    <text class="discover-headline">实用小工具，<text class="discover-accent">顺手用起来。</text></text>
-    <text class="discover-sub">牌局之外的记录、搜图与假期日历，都在这里。</text>
-  </view>
-  <include src="/templates/entry-status.wxml" />
-  <view wx:if="{{entryState === 'ready'}}" class="discover-grid entry-fade">
-    <block wx:if="{{featureEntries.holidays && featureEntries.holidays !== 'hidden'}}"><template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays}}" /></block>
-    <block wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}"><template is="discover-notebook" data="{{status: featureEntries.notebook}}" /></block>
-    <block wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}"><template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" /></block>
-    <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
-    <block wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}"><template is="discover-meetups" data="{{status: featureEntries.meetups}}" /></block>
-    <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.giftLedger === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden'}}">暂无可用工具</text>
-  </view>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="discover-page {{motionClass}} {{themeClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <block wx:elif="{{region.type === 'intro' && region.showBlock}}">
+      <view class="discover-hero{{region.skin}}">
+        <view class="fb-brand-lockup">
+          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <text class="fb-brand">{{region.brand}}</text>
+        </view>
+        <text class="discover-headline">{{region.title}}<text class="discover-accent">{{region.accent}}</text></text>
+        <text class="discover-sub">{{region.subtitle}}</text>
+      </view>
+    </block>
+    <block wx:elif="{{region.type === 'tools'}}">
+      <include src="/templates/entry-status.wxml" />
+      <view wx:if="{{entryState === 'ready'}}" class="discover-grid entry-fade{{region.skin}}">
+        <block wx:if="{{featureEntries.holidays && featureEntries.holidays !== 'hidden'}}"><template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays}}" /></block>
+        <block wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}"><template is="discover-notebook" data="{{status: featureEntries.notebook}}" /></block>
+        <block wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}"><template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" /></block>
+        <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
+        <block wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}"><template is="discover-meetups" data="{{status: featureEntries.meetups}}" /></block>
+        <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.giftLedger === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden'}}">{{region.emptyText}}</text>
+      </view>
+    </block>
+  </block>
 </view>

@@ -21,7 +21,7 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-//go:embed pilots/*.json
+//go:embed pilots/*.json template-pages.json
 var baseline embed.FS
 
 var (
@@ -74,20 +74,70 @@ type TemplateDraft struct {
 	Note  string       `json:"note"`
 }
 
+type TemplateOrigin struct {
+	Feature  string
+	Position string
+	Login    bool
+}
+
 type Entry struct {
-	Feature   string
-	Positions []string
-	Login     bool
+	Origins    map[string]TemplateOrigin
+	Key        string
+	Route      string
+	Title      string
+	Group      string
+	Feature    string
+	Positions  []string
+	Login      bool
+	Permission string
+	OwnerOnly  bool
+	NoCover    bool
+	Movable    []string
+}
+
+var templatePages = readTemplatePages()
+
+func readTemplatePages() map[string]Entry {
+	raw, err := baseline.ReadFile("template-pages.json")
+	if err != nil {
+		panic(err)
+	}
+	var entries []Entry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		panic(err)
+	}
+	pages := make(map[string]Entry, len(entries))
+	for _, e := range entries {
+		if e.Key == "" || len(e.Positions) == 0 || pages[e.Key].Key != "" {
+			panic("invalid embedded template page: " + e.Key)
+		}
+		pages[e.Key] = e
+	}
+	return pages
 }
 
 func TemplateEntry(key string) (Entry, bool) {
-	switch key {
-	case "feedback.history":
-		return Entry{"feedback", []string{"profile"}, true}, true
-	case "meetups.list":
-		return Entry{"meetups", []string{"discover", "home", "recent"}, false}, true
+	e, ok := templatePages[key]
+	return e, ok
+}
+
+// Contract 3 describes named sections implemented in the packaged WXML.
+func (e Entry) Sections() bool { return e.Key != "feedback.history" && e.Key != "meetups.list" }
+
+func (e Entry) AllowsViewer(grant Grant) bool {
+	if grant.Owner {
+		return true
 	}
-	return Entry{}, false
+	switch e.Permission {
+	case "any":
+		return len(grant.Permissions) > 0
+	case "templates.read":
+		return slices.Contains(grant.Permissions, TemplatesEdit) || slices.Contains(grant.Permissions, TemplatesPublish)
+	case "owner":
+		return false
+	default:
+		return e.Permission == "" || slices.Contains(grant.Permissions, e.Permission)
+	}
 }
 
 func defaultTemplate(key string) (TemplateSpec, error) {
@@ -125,6 +175,14 @@ func validateTemplate(key string, s TemplateSpec, cover string) (int, []string, 
 	if cover != "" || len(s.Blocks) > len(base.Blocks) {
 		contract = 2
 	}
+	entry, _ := TemplateEntry(key)
+	if entry.NoCover && cover != "" {
+		return 0, nil, ErrTemplateInvalid
+	}
+	if entry.Sections() {
+		contract = 3
+	}
+	seen := make(map[string]bool)
 	actions := []string{}
 	slot := 0
 	for _, block := range s.Blocks {
@@ -134,33 +192,56 @@ func validateTemplate(key string, s TemplateSpec, cover string) (int, []string, 
 			}
 			continue
 		}
-		if slot >= len(base.Blocks) || len(block) != len(base.Blocks[slot]) {
+		kind, ok := block["type"].(string)
+		if !ok || seen[kind] || slot >= len(base.Blocks) {
 			return 0, nil, ErrTemplateInvalid
 		}
-		for field, want := range base.Blocks[slot] {
+		seen[kind] = true
+		shape := base.Blocks[slot]
+		if kind != shape["type"] && slices.Contains(entry.Movable, kind) && slices.Contains(entry.Movable, shape["type"].(string)) {
+			for _, candidate := range base.Blocks {
+				if candidate["type"] == kind {
+					shape = candidate
+					break
+				}
+			}
+		}
+		if kind != shape["type"] || len(block) != len(shape) {
+			return 0, nil, ErrTemplateInvalid
+		}
+		for field, want := range shape {
 			v, ok := block[field]
 			if !ok {
 				return 0, nil, ErrTemplateInvalid
 			}
+			_, boolean := want.(bool)
 			switch {
-			case textLimits[field] > 0:
-				if !validText(v, textLimits[field]) {
-					return 0, nil, ErrTemplateInvalid
-				}
 			case field == "density":
 				if v != "comfortable" && v != "compact" {
 					return 0, nil, ErrTemplateInvalid
 				}
-			case strings.HasPrefix(field, "show"):
+			case field == "tone":
+				if v != "plain" && v != "accent" {
+					return 0, nil, ErrTemplateInvalid
+				}
+			case boolean:
 				if _, ok := v.(bool); !ok {
 					return 0, nil, ErrTemplateInvalid
 				}
-			default:
+			case field == "type" || field == "source" || field == "counter" || (strings.HasPrefix(field, "on") && len(field) > 2 && field[2] >= 'A' && field[2] <= 'Z'):
 				if v != want {
 					return 0, nil, ErrTemplateInvalid
 				}
 				if strings.HasPrefix(field, "on") {
 					actions = append(actions, want.(string))
+				}
+			default:
+				limit := textLimits[field]
+				if entry.Sections() {
+					limit = 120
+				}
+				if !validText(v, limit) {
+					return 0, nil, ErrTemplateInvalid
 				}
 			}
 		}
@@ -191,10 +272,14 @@ func migrateTemplates(db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	for _, key := range []string{"feedback.history", "meetups.list"} {
+	for key := range templatePages {
 		spec, e := defaultTemplate(key)
 		if e != nil {
 			return e
+		}
+		contract, _, e := validateTemplate(key, spec, "")
+		if e != nil {
+			return fmt.Errorf("%s: %w", key, e)
 		}
 		raw, e := json.Marshal(spec)
 		if e != nil {
@@ -203,7 +288,7 @@ func migrateTemplates(db *sql.DB) error {
 		if _, e = tx.Exec("INSERT OR IGNORE INTO mini_template_revisions VALUES (?,1,?,'','system',0,'内置初始版本',0)", key, string(raw)); e != nil {
 			return e
 		}
-		if _, e = tx.Exec("INSERT OR IGNORE INTO mini_template_releases VALUES (?,1,1,'system',0,1)", key); e != nil {
+		if _, e = tx.Exec("INSERT OR IGNORE INTO mini_template_releases VALUES (?,1,1,'system',0,?)", key, contract); e != nil {
 			return e
 		}
 	}
@@ -257,6 +342,14 @@ func scanRevision(row interface{ Scan(...any) error }) (TemplateRevision, error)
 	}
 	if err = json.Unmarshal([]byte(raw), &r.Spec); err != nil {
 		return r, err
+	}
+	// Read older ledger revisions without rewriting their stored history.
+	if r.Page == "ledger.overview" {
+		for _, block := range r.Spec.Blocks {
+			if block["type"] == "controls" {
+				delete(block, "banquet")
+			}
+		}
 	}
 	r.Contract, r.Actions, err = validateTemplate(r.Page, r.Spec, r.Cover)
 	return r, err

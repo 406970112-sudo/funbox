@@ -1,7 +1,8 @@
+const { withTemplate } = require("../../utils/template-host");
 const { ledgerPage, open } = require("./session");
 const { contacts, limit } = require("./model");
 
-Page(ledgerPage({
+Page(withTemplate("ledger.contacts", ledgerPage({
   data: { query: "", max: limit },
   paint() { this.setData(contacts(this.ledger.state, this.data.query, this.data.max)); },
   search(e) { this.setData({ query: e.detail.value, max: limit }); this.paint(); },
@@ -18,4 +19,4 @@ Page(ledgerPage({
       created: id => { this.getOpenerEventChannel().emit("select", id); },
     });
   },
-}));
+})));

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "ledger.contact",
+  "blocks": [
+    {
+      "type": "fields",
+      "density": "comfortable",
+      "tone": "plain",
+      "nameLabel": "姓名",
+      "placeholder": "姓名或称呼",
+      "relation": "关系",
+      "memo": "备注",
+      "memoHint": "选填，如设计部、大学室友"
+    },
+    {
+      "type": "tip",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "同名联系人可以用关系或备注区分，往来分别记录。"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain"
+    }
+  ]
+}

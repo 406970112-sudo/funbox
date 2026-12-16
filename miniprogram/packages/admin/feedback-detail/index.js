@@ -18,6 +18,7 @@ const QUICK_REPLIES = [
 ];
 
 adminPage({
+  templateKey: "admin.feedbackDetail",
   required: "feedback.manage",
   data: {
     item: null,

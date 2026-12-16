@@ -1,106 +1,117 @@
-<view class="history-page {{motionClass}}">
-  <view class="history-hero">
-    <view class="hero-copy-wrap">
-      <text class="hero-kicker">你的功能盒 / 牌局记录</text>
-      <text class="hero-title">最近牌局</text>
-      <text class="hero-copy">查看本人参与的已结算牌局，每页展示 5 场。</text>
-    </view>
-    <fb-asset class="history-art history-art-img" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
-  </view>
-
-  <scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-    <view class="filter-row">
-      <view
-        wx:for="{{filters}}"
-        wx:key="key"
-        class="filter-chip {{activeRange === item.key ? 'filter-active' : ''}}"
-        data-range="{{item.key}}"
-        bindtap="changeRange"
-        hover-class="fb-tap-btn"
-      >{{item.label}}</view>
-    </view>
-  </scroll-view>
-
-  <view wx:if="{{loading}}" class="record-list">
-    <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="record-card fb-card history-skel-card" aria-hidden="true">
-      <view class="skel-bar skel-short"></view>
-      <view class="skel-bar skel-long"></view>
-      <view class="skel-bar skel-mid"></view>
-    </view>
-  </view>
-
-  <view wx:elif="{{errorMessage}}" class="state-card fb-card state-error" bindtap="retryLoad">
-    <text>{{errorMessage}}</text>
-    <text class="state-action">重新加载</text>
-  </view>
-
-  <view wx:elif="{{!rooms.length}}" class="state-card fb-card">
-    <text class="empty-title">这个时间范围内暂无牌局</text>
-    <text class="empty-desc">可以切换时间范围，或完成一场牌局后再来看看。</text>
-  </view>
-
-  <block wx:else>
-    <view wx:if="{{summary}}" class="spark-card fb-card">
-      <view class="spark-kpi-row">
-        <view class="spark-kpi">
-          <text class="spark-kpi-val">{{summary.count}} 场</text>
-          <text class="spark-kpi-label">本页参与结算</text>
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="history-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <block wx:elif="{{region.type === 'summary' && region.showBlock}}">
+      <view class="history-hero{{region.skin}}">
+        <view class="hero-copy-wrap">
+          <text class="hero-kicker">{{region.kicker}}</text>
+          <text class="hero-title">{{region.title}}</text>
+          <text class="hero-copy">{{region.subtitle}}</text>
         </view>
-        <view class="spark-kpi">
-          <text class="spark-kpi-val spark-kpi-blue">{{summary.winRateText}}</text>
-          <text class="spark-kpi-label">本页胜率</text>
+        <fb-asset class="history-art history-art-img" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
+      </view>
+    </block>
+    <block wx:elif="{{region.type === 'ranges'}}">
+      <scroll-view class="filter-scroll{{region.skin}}" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="filter-row">
+          <view
+            wx:for="{{filters}}"
+            wx:key="key"
+            class="filter-chip {{activeRange === item.key ? 'filter-active' : ''}}"
+            data-range="{{item.key}}"
+            data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap"
+            hover-class="fb-tap-btn"
+          >{{item.label}}</view>
         </view>
-        <view class="spark-kpi">
-          <text class="spark-kpi-val {{summary.netPositive ? 'spark-kpi-win' : (summary.netNegative ? 'spark-kpi-loss' : '')}}">{{summary.netText}}</text>
-          <text class="spark-kpi-label">本页净盈亏</text>
+      </scroll-view>
+    </block>
+    <block wx:elif="{{region.type === 'matches'}}">
+      <view wx:if="{{loading}}" class="record-list{{region.skin}}">
+        <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="record-card fb-card history-skel-card" aria-hidden="true">
+          <view class="skel-bar skel-short"></view>
+          <view class="skel-bar skel-long"></view>
+          <view class="skel-bar skel-mid"></view>
         </view>
       </view>
-      <text wx:if="{{summary.excluded}}" class="chart-caption">{{summary.excluded}} 场未参与结算，未计入统计</text>
-      <block wx:if="{{summary.hasChart}}">
-        <view class="chart-head"><text>单场盈亏 · 从早到晚</text><text>左右滑动选场次</text></view>
-        <canvas type="2d" id="historySparkline" class="spark-canvas" bindtouchstart="selectChartPoint" catchtouchmove="selectChartPoint" bindtouchend="selectChartPoint" aria-label="单场盈亏趋势，可在下方列表查看各场详情"></canvas>
-        <view wx:if="{{selectedRoom}}" class="chart-detail" role="button" data-id="{{selectedRoom.id}}" bindtap="openRoom" hover-class="fb-tap-row">
-          <view class="chart-copy">
-            <text class="chart-name">{{selectedRoom.name}}</text>
-            <text class="chart-time">{{selectedRoom.timeText}}</text>
+
+      <view wx:elif="{{errorMessage}}" class="state-card fb-card state-error" bindtap="retryLoad">
+        <text>{{errorMessage}}</text>
+        <text class="state-action">重新加载</text>
+      </view>
+
+      <view wx:elif="{{!rooms.length}}" class="state-card fb-card">
+        <text class="empty-title">{{region.emptyTitle}}</text>
+        <text class="empty-desc">{{region.emptyText}}</text>
+      </view>
+
+      <block wx:else>
+        <view wx:if="{{summary}}" class="spark-card fb-card">
+          <view class="spark-kpi-row">
+            <view class="spark-kpi">
+              <text class="spark-kpi-val">{{summary.count}} 场</text>
+              <text class="spark-kpi-label">{{region.total}}</text>
+            </view>
+            <view class="spark-kpi">
+              <text class="spark-kpi-val spark-kpi-blue">{{summary.winRateText}}</text>
+              <text class="spark-kpi-label">{{region.wins}}</text>
+            </view>
+            <view class="spark-kpi">
+              <text class="spark-kpi-val {{summary.netPositive ? 'spark-kpi-win' : (summary.netNegative ? 'spark-kpi-loss' : '')}}">{{summary.netText}}</text>
+              <text class="spark-kpi-label">{{region.net}}</text>
+            </view>
           </view>
-          <text class="chart-money {{selectedRoom.resultClass}}">{{selectedRoom.amountText}}</text>
-          <text class="chart-link">详情 ›</text>
+          <text wx:if="{{summary.excluded}}" class="chart-caption">{{summary.excluded}} 场未参与结算，未计入统计</text>
+          <block wx:if="{{summary.hasChart}}">
+            <view class="chart-head"><text>{{region.chart}}</text><text>{{region.hint}}</text></view>
+            <canvas type="2d" id="historySparkline" class="spark-canvas" bindtouchstart="selectChartPoint" catchtouchmove="selectChartPoint" bindtouchend="selectChartPoint" aria-label="单场盈亏趋势，可在下方列表查看各场详情"></canvas>
+            <view wx:if="{{selectedRoom}}" class="chart-detail" role="button" data-id="{{selectedRoom.id}}" bindtap="openRoom" hover-class="fb-tap-row">
+              <view class="chart-copy">
+                <text class="chart-name">{{selectedRoom.name}}</text>
+                <text class="chart-time">{{selectedRoom.timeText}}</text>
+              </view>
+              <text class="chart-money {{selectedRoom.resultClass}}">{{selectedRoom.amountText}}</text>
+              <text class="chart-link">详情 ›</text>
+            </view>
+          </block>
+        </view>
+
+        <view class="record-list">
+          <view class="record-card record-stripe-{{item.resultClass}} fb-card fb-stagger" style="animation-delay: {{index * 45}}ms;" wx:for="{{rooms}}" wx:key="id" data-id="{{item.id}}" bindtap="openRoom" role="button" hover-class="fb-tap-row">
+          <view class="record-top">
+            <view class="record-title-wrap">
+              <text class="record-type">{{item.gameTypeText}}</text>
+              <text class="record-name">{{item.name}}</text>
+            </view>
+            <view class="record-result {{item.resultClass}}">
+              <text class="result-score">{{item.scoreText}}</text>
+              <text class="result-amount">{{item.amountText}}</text>
+            </view>
+          </view>
+          <view class="record-divider"></view>
+          <view class="record-line">
+            <text class="record-label">{{region.people}}</text>
+            <text class="record-value">{{item.participantsText}}</text>
+          </view>
+          <view class="record-line">
+            <text class="record-label">{{region.time}}</text>
+            <text class="record-value">{{item.timeText}}</text>
+            <text class="chart-link">详情 ›</text>
+          </view>
+        </view>
         </view>
       </block>
-    </view>
-
-    <view class="record-list">
-      <view class="record-card record-stripe-{{item.resultClass}} fb-card fb-stagger" style="animation-delay: {{index * 45}}ms;" wx:for="{{rooms}}" wx:key="id" data-id="{{item.id}}" bindtap="openRoom" role="button" hover-class="fb-tap-row">
-      <view class="record-top">
-        <view class="record-title-wrap">
-          <text class="record-type">{{item.gameTypeText}}</text>
-          <text class="record-name">{{item.name}}</text>
-        </view>
-        <view class="record-result {{item.resultClass}}">
-          <text class="result-score">{{item.scoreText}}</text>
-          <text class="result-amount">{{item.amountText}}</text>
+    </block>
+    <block wx:elif="{{region.type === 'paging'}}">
+      <view class="pagination fb-card{{region.skin}}">
+        <view class="page-summary">第 {{page}} / {{totalPages}} 页 · 共 {{total}} 场</view>
+        <view class="page-actions">
+          <button class="page-button" hover-class="fb-tap-btn" disabled="{{!hasPrev || loading}}" bindtap="previousPage">{{region.prev}}</button>
+          <button class="page-button page-button-primary" hover-class="fb-tap-btn" disabled="{{!hasNext || loading}}" bindtap="nextPage">{{region.next}}</button>
         </view>
       </view>
-      <view class="record-divider"></view>
-      <view class="record-line">
-        <text class="record-label">参与者</text>
-        <text class="record-value">{{item.participantsText}}</text>
-      </view>
-      <view class="record-line">
-        <text class="record-label">结算时间</text>
-        <text class="record-value">{{item.timeText}}</text>
-        <text class="chart-link">详情 ›</text>
-      </view>
-    </view>
-    </view>
+    </block>
   </block>
-
-  <view class="pagination fb-card">
-    <view class="page-summary">第 {{page}} / {{totalPages}} 页 · 共 {{total}} 场</view>
-    <view class="page-actions">
-      <button class="page-button" hover-class="fb-tap-btn" disabled="{{!hasPrev || loading}}" bindtap="previousPage">上一页</button>
-      <button class="page-button page-button-primary" hover-class="fb-tap-btn" disabled="{{!hasNext || loading}}" bindtap="nextPage">下一页</button>
-    </view>
-  </view>
 </view>

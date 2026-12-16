@@ -1,65 +1,74 @@
-<view class="feedback-page {{motionClass}}">
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="feedback-page {{motionClass}}">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-confetti trigger="{{confettiTrigger}}" />
   <view wx:if="{{submitted}}" class="success-card">
     <view class="success-check-ring" aria-hidden="true">✓</view>
     <fb-asset class="success-art success-art-img" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
-    <text class="success-title">反馈已提交</text>
-    <text class="success-copy">可在「我的反馈」查看处理进度和回复。</text>
+    <text class="success-title">{{tpl.sections.intro.success}}</text>
+    <text class="success-copy">{{tpl.sections.intro.received}}</text>
     <button class="success-button" hover-class="fb-tap-btn" bindtap="openHistory">查看我的反馈</button>
     <button class="history-link" hover-class="fb-tap-btn" bindtap="goBack">返回我的</button>
   </view>
 
   <block wx:else>
-    <view class="feedback-hero">
-      <text class="hero-kicker">你的功能盒 / 功能反馈</text>
-      <view class="hero-heading">
-        <text class="hero-title">把问题说清楚</text>
-        <fb-asset class="feedback-art feedback-art-img" src="illustrations/feedback-entry.png" mode="aspectFit" aria-hidden="true" />
-      </view>
-      <text class="hero-copy">请描述操作过程、预期结果和实际结果。可附 1 张截图帮助定位问题。</text>
-      <button class="history-link history-entry" hover-class="fb-tap-btn" bindtap="openHistory">我的反馈 <text aria-hidden="true">›</text></button>
-    </view>
-
-    <view class="form-card">
-      <view wx:if="{{draftNotice}}" class="draft-notice" role="status">
-        <text>{{draftNotice}}</text>
-        <button wx:if="{{description || image || checkingImage}}" class="clear-draft" hover-class="fb-tap-btn" disabled="{{submitting}}" bindtap="clearDraft">清空</button>
-      </view>
-      <view class="field-head">
-        <text class="field-label">问题描述</text>
-        <text class="field-count">{{descriptionCount}} / 1000</text>
-      </view>
-      <textarea
-        class="description-input"
-        maxlength="1000"
-        placeholder="例如：我在结算牌局时点击确认后页面一直显示加载中，返回后分数没有变化。"
-        placeholder-class="description-placeholder"
-        value="{{description}}"
-        disabled="{{submitting || checkingImage}}"
-        bindinput="handleDescription"
-      />
-
-      <view class="image-section">
-        <view class="field-head">
-          <text class="field-label">截图</text>
-          <text class="field-note">可选，最多 1 张</text>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'intro' && region.showBlock}}">
+        <view class="feedback-hero{{region.skin}}">
+          <text class="hero-kicker">{{region.kicker}}</text>
+          <view class="hero-heading">
+            <text class="hero-title">{{region.title}}</text>
+            <fb-asset class="feedback-art feedback-art-img" src="illustrations/feedback-entry.png" mode="aspectFit" aria-hidden="true" />
+          </view>
+          <text class="hero-copy">{{region.hint}}</text>
+          <button class="history-link history-entry" hover-class="fb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.history}} <text aria-hidden="true">›</text></button>
         </view>
-        <text wx:if="{{checkingImage}}" class="field-note" role="status">正在检查草稿截图…</text>
-        <view wx:elif="{{image}}" class="image-preview-wrap">
-          <image class="image-preview" src="{{image.tempFilePath}}" mode="aspectFill" bindtap="previewImage" />
-          <view class="image-remove" bindtap="removeImage">×</view>
-        </view>
-        <view wx:else class="image-picker" hover-class="fb-tap-card" bindtap="chooseImage">
-          <text class="image-plus">＋</text>
-          <text class="image-picker-title">选择截图</text>
-          <text class="image-picker-note">JPG、PNG 或 WebP，最大 5 MB</text>
-        </view>
-      </view>
+      </block>
+      <block wx:elif="{{region.type === 'form'}}">
+        <view class="form-card{{region.skin}}">
+          <view wx:if="{{draftNotice}}" class="draft-notice" role="status">
+            <text>{{draftNotice}}</text>
+            <button wx:if="{{description || image || checkingImage}}" class="clear-draft" hover-class="fb-tap-btn" disabled="{{submitting}}" bindtap="clearDraft">清空</button>
+          </view>
+          <view class="field-head">
+            <text class="field-label">{{region.label}}</text>
+            <text class="field-count">{{descriptionCount}} / 1000</text>
+          </view>
+          <textarea
+            class="description-input"
+            maxlength="1000"
+            placeholder="{{region.placeholder}}"
+            placeholder-class="description-placeholder"
+            value="{{description}}"
+            disabled="{{submitting || checkingImage}}"
+            bindinput="handleDescription"
+          />
 
-      <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
-      <button class="submit-button" hover-class="fb-tap-btn" loading="{{submitting}}" disabled="{{submitting || checkingImage}}" bindtap="handleSubmit">
-        {{submitting ? '正在提交' : '提交反馈'}}
-      </button>
-    </view>
+          <view class="image-section">
+            <view class="field-head">
+              <text class="field-label">{{region.image}}</text>
+              <text class="field-note">可选，最多 1 张</text>
+            </view>
+            <text wx:if="{{checkingImage}}" class="field-note" role="status">正在检查草稿截图…</text>
+            <view wx:elif="{{image}}" class="image-preview-wrap">
+              <image class="image-preview" src="{{image.tempFilePath}}" mode="aspectFill" bindtap="previewImage" />
+              <view class="image-remove" bindtap="removeImage">×</view>
+            </view>
+            <view wx:else class="image-picker" hover-class="fb-tap-card" bindtap="chooseImage">
+              <text class="image-plus">＋</text>
+              <text class="image-picker-title">{{region.choose}}</text>
+              <text class="image-picker-note">JPG、PNG 或 WebP，最大 5 MB</text>
+            </view>
+          </view>
+
+          <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
+          <button class="submit-button" hover-class="fb-tap-btn" loading="{{submitting}}" disabled="{{submitting || checkingImage}}" bindtap="handleSubmit">
+            {{submitting ? '正在提交' : '提交反馈'}}
+          </button>
+        </view>
+      </block>
+    </block>
   </block>
 </view>

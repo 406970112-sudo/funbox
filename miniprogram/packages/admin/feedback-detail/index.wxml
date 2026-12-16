@@ -1,78 +1,86 @@
+<import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
-<view class="admin-page {{motionClass}}">
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <view wx:if="{{ready}}" class="admin-stack">
-    <view class="fb-card admin-panel admin-stack">
-      <view class="admin-split">
-        <text class="detail-hero-title">{{item.title || '用户反馈'}}</text>
-        <view class="admin-pill admin-pill--{{item.status}}">{{item.statusLabel}}</view>
-      </view>
-      <view class="admin-split">
-        <view class="admin-grow">
-          <text class="admin-muted">{{item.user.displayName || '用户'}}</text>
-          <text class="admin-meta">{{item.timestamp}}</text>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'submission'}}">
+        <view class="fb-card admin-panel admin-stack{{region.skin}}">
+          <view class="admin-split">
+            <text class="detail-hero-title">{{item.title || '用户反馈'}}</text>
+            <view class="admin-pill admin-pill--{{item.status}}">{{item.statusLabel}}</view>
+          </view>
+          <view class="admin-split">
+            <view class="admin-grow">
+              <text class="admin-muted">{{item.user.displayName || '用户'}}</text>
+              <text class="admin-meta">{{item.timestamp}}</text>
+            </view>
+            <view wx:if="{{showUser}}" class="admin-link" hover-class="fb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button">
+              <text>{{region.account}}</text>
+              <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
+            </view>
+          </view>
+          <view class="detail-body-box">
+            <text class="admin-copy" selectable user-select>{{item.description}}</text>
+          </view>
+          <view wx:if="{{item.images.length}}" class="admin-attachments">
+            <text class="admin-meta">反馈截图（{{item.images.length}} 张，点击可滑动连看）</text>
+            <view class="attachments-grid">
+              <view
+                wx:for="{{item.images}}"
+                wx:key="id"
+                class="attachment-btn {{busy ? 'admin-link--disabled' : ''}}"
+                hover-class="fb-tap-btn"
+                data-index="{{index}}"
+                bindtap="openImage"
+                role="button"
+              >查看截图 {{item.images.length > 1 ? index + 1 : ''}}</view>
+            </view>
+          </view>
         </view>
-        <view wx:if="{{showUser}}" class="admin-link" hover-class="fb-tap-btn" bindtap="openUser" role="button">
-          <text>查看账号</text>
-          <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
+      </block>
+      <block wx:elif="{{region.type === 'reply'}}">
+        <view class="fb-card admin-panel admin-stack{{region.skin}}">
+          <view class="admin-split">
+            <text class="admin-item-title">{{region.title}}</text>
+            <text class="reply-counter {{replyTrimLength > 0 && replyTrimLength < 10 || replyTrimLength > 1000 ? 'reply-counter--warn' : ''}}">
+              {{replyTrimLength > 0 && replyTrimLength < 10 ? '还差 ' + (10 - replyTrimLength) + ' 字 · ' : ''}}{{replyLength}} / 1000
+            </text>
+          </view>
+
+          <view class="admin-quick-row">
+            <view
+              wx:for="{{quickReplies}}"
+              wx:key="label"
+              class="admin-quick-chip"
+              hover-class="fb-tap-btn"
+              data-text="{{item.text}}"
+              bindtap="useQuickReply"
+              role="button"
+            >{{item.label}}</view>
+          </view>
+
+          <textarea
+            class="admin-textarea"
+            placeholder-class="admin-placeholder"
+            placeholder="{{region.placeholder}}"
+            value="{{reply}}"
+            maxlength="-1"
+            disabled="{{busy}}"
+            bindinput="editReply"
+            aria-label="回复用户"
+          />
+          <text wx:if="{{replyError}}" class="admin-inline-error">{{replyError}}</text>
+          <text wx:if="{{item.replyTimestamp}}" class="admin-meta">上次回复于 {{item.replyTimestamp}}</text>
+
+          <view class="reply-actions">
+            <button wx:if="{{item.status === 'pending'}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="markProcessing">先标处理中</button>
+            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy}}" loading="{{busy}}" bindtap="submitReply">{{item.status === 'resolved' ? '更新回复' : '回复并标记已处理'}}</button>
+          </view>
         </view>
-      </view>
-      <view class="detail-body-box">
-        <text class="admin-copy" selectable user-select>{{item.description}}</text>
-      </view>
-      <view wx:if="{{item.images.length}}" class="admin-attachments">
-        <text class="admin-meta">反馈截图（{{item.images.length}} 张，点击可滑动连看）</text>
-        <view class="attachments-grid">
-          <view
-            wx:for="{{item.images}}"
-            wx:key="id"
-            class="attachment-btn {{busy ? 'admin-link--disabled' : ''}}"
-            hover-class="fb-tap-btn"
-            data-index="{{index}}"
-            bindtap="openImage"
-            role="button"
-          >查看截图 {{item.images.length > 1 ? index + 1 : ''}}</view>
-        </view>
-      </view>
-    </view>
-
-    <view class="fb-card admin-panel admin-stack">
-      <view class="admin-split">
-        <text class="admin-item-title">回复用户</text>
-        <text class="reply-counter {{replyTrimLength > 0 && replyTrimLength < 10 || replyTrimLength > 1000 ? 'reply-counter--warn' : ''}}">
-          {{replyTrimLength > 0 && replyTrimLength < 10 ? '还差 ' + (10 - replyTrimLength) + ' 字 · ' : ''}}{{replyLength}} / 1000
-        </text>
-      </view>
-
-      <view class="admin-quick-row">
-        <view
-          wx:for="{{quickReplies}}"
-          wx:key="label"
-          class="admin-quick-chip"
-          hover-class="fb-tap-btn"
-          data-text="{{item.text}}"
-          bindtap="useQuickReply"
-          role="button"
-        >{{item.label}}</view>
-      </view>
-
-      <textarea
-        class="admin-textarea"
-        placeholder-class="admin-placeholder"
-        placeholder="填写处理结果（10～1000 字，或点击上方快捷回复）"
-        value="{{reply}}"
-        maxlength="-1"
-        disabled="{{busy}}"
-        bindinput="editReply"
-        aria-label="回复用户"
-      />
-      <text wx:if="{{replyError}}" class="admin-inline-error">{{replyError}}</text>
-      <text wx:if="{{item.replyTimestamp}}" class="admin-meta">上次回复于 {{item.replyTimestamp}}</text>
-
-      <view class="reply-actions">
-        <button wx:if="{{item.status === 'pending'}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="markProcessing">先标处理中</button>
-        <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy}}" loading="{{busy}}" bindtap="submitReply">{{item.status === 'resolved' ? '更新回复' : '回复并标记已处理'}}</button>
-      </view>
-    </view>
+      </block>
+    </block>
   </view>
 </view>

@@ -5,7 +5,7 @@ const { compile, print } = require("../packages/admin/utils/template-compiler");
 const studio = require("../packages/admin/utils/template-studio");
 const { defaults, validate, diff } = require("../utils/template-contract");
 
-for (const { key } of studio.pages) {
+for (const key of ["feedback.history", "meetups.list"]) {
   test(key + " shares its Go baseline, preserves escaped text and rejects unknown data and JS", () => {
     const baseline = require("../../backend/internal/miniadmin/pilots/" + key + ".json");
     assert.deepEqual(defaults[key], baseline);

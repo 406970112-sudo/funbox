@@ -21,6 +21,7 @@ const THEME_OPTIONS = [
 ];
 
 adminPage({
+  templateKey: "admin.theme",
   required: "features.manage",
   data: {
     theme: { defaultTheme: "default", revision: 0 },

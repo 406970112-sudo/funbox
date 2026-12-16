@@ -4,16 +4,20 @@ const studio = require("../utils/template-studio");
 const labels = { save: "已保存草稿", publish: "已发布", restore: "已恢复为新草稿" };
 function preview(view) {
   const check = studio.inspect(view);
-  const spec = check.spec ? { blocks: check.spec.blocks.map((b, slot) => ({ ...b, slot })) } : null;
+  const spec = check.spec ? { blocks: check.spec.blocks.map((b, slot) => ({ ...b, slot, summary: studio.sectionPreview(b) })) } : null;
   return { ...check, spec, contract: check.contract || 0 };
 }
 
 adminPage({
+  templateKey: "admin.templates",
   required: ["templates.edit", "templates.publish"],
-  data: { pages: studio.pages, key: studio.pages[0].key, view: null, check: {}, sample: true, versions: [] },
+  data: { pages: [], key: studio.pages[0].key, view: null, check: {}, sample: true, versions: [] },
   async load({ api, active, session }) {
     const edit = hasPermission(session, "templates.edit");
-    this.setData({ edit, publish: hasPermission(session, "templates.publish"), busy: false });
+    const pages = studio.pagesFor(session).map(p => ({ ...p, label: p.group + " · " + p.title }));
+    const key = pages.some(p => p.key === this.data.key) ? this.data.key : pages[0].key;
+    if (key !== this.data.key) this.setData({ key, view: null, check: {}, versions: [] });
+    this.setData({ pages, edit, publish: hasPermission(session, "templates.publish"), busy: false });
     // The photo picker may send the page through onHide/onShow.
     if (edit && this.data.view && (this.data.check.dirty || this.data.view.note || this.picking)) return;
     const view = await studio.open(api, this.data.key);
@@ -29,7 +33,10 @@ adminPage({
     });
     // Keep the history out of setData. Only the current source and one image cross the bridge.
     const { key, live, selected, source, image, cover, note } = view;
-    this.setData({ key, view: { key, live, selected, source, image, cover, note, compareId: live.revision },
+    const pageIndex = this.data.pages.findIndex(p => p.key === key);
+    const current = this.data.pages[pageIndex];
+    this.setData({ key, pageIndex, sections: studio.usesSections(key), noCover: !!current.noCover,
+      movable: (current.movable || []).join("、"), view: { key, live, selected, source, image, cover, note, compareId: live.revision },
       versions, check: preview(view), error: "" });
   },
   change(patch) {
@@ -40,6 +47,10 @@ adminPage({
   editSource(event) { this.change({ source: event.detail.value }); },
   editNote(event) { this.setData({ "view.note": event.detail.value }); },
   toggleSample() { this.setData({ sample: !this.data.sample }); },
+  pickPage(event) {
+    const next = this.data.pages[Number(event.detail.value)];
+    if (next && next.key !== this.data.key) return this.switchView({ currentTarget: { dataset: { key: next.key } } });
+  },
   async switchView(event) {
     const { key, revision } = event.currentTarget.dataset;
     if ((this.data.check.dirty || this.data.view.note) && !await confirm("放弃未保存的改动？", "切换后将加载所选版本。")) return;

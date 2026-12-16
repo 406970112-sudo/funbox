@@ -7,11 +7,16 @@ const app = require('../../miniprogram/app.json');
 
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const routes = app.pages.concat(app.subPackages.flatMap(pkg => pkg.pages.map(page => pkg.root + '/' + page)));
-const rows = [...read('migration.md').matchAll(/^\| `([^`]+)` \| ([ABC]) \|/gm)];
+const templates = require('../../miniprogram/utils/template-catalog');
+const registry = new Map(templates.map(page => [page.route, page.key]));
+const tabs = new Set(app.tabBar.list.map(tab => tab.pagePath));
+const rows = [...read('migration.md').matchAll(/^\| `([^`]+)` \| (?:原生 Tab|\[`([^`]+)`\]\([^)]+\)) \|/gm)];
 assert.deepEqual(rows.map(row => row[1]).sort(), routes.sort(), '请同步更新逐页清单');
-const counts = ['A', 'B', 'C'].map(level => rows.filter(row => row[2] === level).length);
-assert.deepEqual(counts, [11, 24, 13], '请同步更新方案摘要中的分类数');
-console.log('Routes:', routes.length, 'A/B/C:', counts.join('/'));
+for (const [, route, key] of rows) {
+  assert.equal(tabs.has(route), !key, route);
+  assert.equal(registry.get(route), key, route);
+}
+console.log('Routes:', routes.length, 'Templates:', registry.size, 'Native tabs:', tabs.size);
 
 const valid = new Ajv({ allErrors: true }).compile(require('./template.schema.json'));
 for (const file of fs.readdirSync(path.join(__dirname, 'examples')).filter(name => name.endsWith('.json'))) {
