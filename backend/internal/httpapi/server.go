@@ -28,6 +28,7 @@ import (
 	"my-first-expo-app/backend/internal/feedback"
 	"my-first-expo-app/backend/internal/focus"
 	"my-first-expo-app/backend/internal/foodrecommendation"
+	"my-first-expo-app/backend/internal/giftledger"
 	"my-first-expo-app/backend/internal/gooutchecklist"
 	"my-first-expo-app/backend/internal/homeconsumables"
 	"my-first-expo-app/backend/internal/homemanual"
@@ -65,6 +66,7 @@ import (
 )
 
 type Server struct {
+	giftLedger                *giftledger.Store
 	memeService               *meme.Service
 	memeContext               context.Context
 	memeMediaRateLimiter      *RateLimiter
@@ -759,6 +761,10 @@ func newServer(
 	} else {
 		quietHomeService = quiethome.NewService(quietHomeStore, socialStore, realtimeHub)
 	}
+	giftStore, giftErr := giftledger.OpenStore(cfg.Database.Path)
+	if giftErr != nil && cfg.Database.Path != "" {
+		log.Printf("open gift ledger: %v", giftErr)
+	}
 	var notebookService *notebook.Service
 	notebookStore, notebookErr := notebook.OpenStore(cfg.Database.Path)
 	if notebookErr != nil {
@@ -775,6 +781,7 @@ func newServer(
 		memeService = meme.NewService(memeStore, cfg.Meme.MediaDir)
 	}
 	api := &Server{
+		giftLedger:                giftStore,
 		memeService:               memeService,
 		memeMediaRateLimiter:      NewRateLimiter(time.Minute, 360),
 		accessStore:               accessStore,
@@ -873,6 +880,7 @@ func newServer(
 	registerLeftoverManagerRoutes(mux, api)
 	registerDiaryRoutes(mux, api)
 	registerNotebookRoutes(mux, api)
+	registerGiftLedgerRoutes(mux, api)
 	registerCoolingRoutes(mux, api)
 	registerHomeConsumablesRoutes(mux, api)
 	registerDaysLeftRoutes(mux, api)
@@ -965,6 +973,9 @@ func newServer(
 		Handler:      handler,
 		ReadTimeout:  cfg.Server.ReadTimeout,
 		WriteTimeout: cfg.Server.WriteTimeout,
+	}
+	if giftStore != nil {
+		server.RegisterOnShutdown(func() { _ = giftStore.Close() })
 	}
 	if notebookService != nil {
 		server.RegisterOnShutdown(func() {

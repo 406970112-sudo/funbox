@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "人情簿",
+  "navigationBarBackgroundColor": "#f5f7fa",
+  "backgroundColor": "#f5f7fa",
+  "navigationBarTextStyle": "black",
+  "enablePullDownRefresh": true
+}

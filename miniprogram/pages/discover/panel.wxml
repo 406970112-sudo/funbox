@@ -3,6 +3,7 @@
 <view class="discover-page {{motionClass}} {{themeClass}}">
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
   <view class="discover-hero">
+    <include src="/templates/new-year-sky.wxml" />
     <view class="brand-group">
       <view class="fb-brand-lockup">
         <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
@@ -52,6 +53,7 @@
   <view wx:if="{{toolGroups.life && (activeCategory === 'all' || activeCategory === 'life')}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">生活查询</text>
+      <include src="/templates/new-year-ram.wxml" />
       <text class="group-note">官方公告数据 · 随时可查</text>
     </view>
     <view class="discover-grid">
@@ -69,9 +71,13 @@
       <text class="group-note">灵感留档 · 聚会解闷</text>
     </view>
     <view class="discover-grid">
-      <view wx:if="{{toolGroups.notes}}" class="discover-grid-slot fb-snow-host">
+      <view wx:if="{{featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
+      </view>
+      <view wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
+        <template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
       </view>
       <view wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
@@ -91,12 +97,16 @@
   <view wx:elif="{{activeCategory === 'notes' && toolGroups.notes}}" class="tool-group">
     <view class="group-head">
       <text class="group-title">记录工具</text>
-      <text class="group-note">文字、清单与私密加密</text>
+      <text class="group-note">随手记录，方便查找</text>
     </view>
     <view class="discover-grid">
-      <view class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
+      <view wx:if="{{featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
+      </view>
+      <view wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
+        <template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
       </view>
     </view>
   </view>

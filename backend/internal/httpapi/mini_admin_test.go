@@ -273,4 +273,12 @@ func TestMiniThemeSettingsPermissionsAndRevision(t *testing.T) {
 	if summary.Summary.DefaultTheme != miniadmin.ThemeWinter {
 		t.Fatalf("summary defaultTheme mismatch: %+v", summary.Summary)
 	}
+
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/theme", `{"defaultTheme":"new-year","revision":1}`, fixture.VIPToken, http.StatusOK)
+	festive := requestJSON[struct {
+		Theme miniadmin.ThemeSettings `json:"theme"`
+	}](t, client, http.MethodGet, root+"/miniprogram/theme", "", "", http.StatusOK)
+	if festive.Theme.DefaultTheme != miniadmin.ThemeNewYear || festive.Theme.Revision != 2 {
+		t.Fatalf("unexpected new year theme: %+v", festive.Theme)
+	}
 }

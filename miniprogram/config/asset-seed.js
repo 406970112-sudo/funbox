@@ -2,6 +2,7 @@
 module.exports = {
   "illustrations/feedback-entry.png": "3ab487eba7238ae8e10877e5226f8c30566961c7",
   "illustrations/general-score.png": "3cc05fd631be698adf03a0c134fe2a3f79fecb5e",
+  "illustrations/gift-ledger-entry.png": "d61e0a608caa7d720a9835b70bc3dafdefb45e2e",
   "illustrations/history-entry.png": "fb5dda50d333a1932eb60f8f3defc0db65f1e74a",
   "illustrations/holiday-entry.png": "6ef3932a908ea227f66c1ee6c08e10d6bf569408",
   "illustrations/mahjong-winds-atlas.png": "f3bfca6bf671e1e2b42d3978c8885330d5575e00",

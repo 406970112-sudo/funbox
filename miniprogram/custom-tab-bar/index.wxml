@@ -1,4 +1,4 @@
-<view class="tabbar-shell {{isWinter ? 'tabbar-shell--winter' : ''}} {{hidden ? 'tabbar-shell--hidden' : ''}} {{paused ? 'tabbar-shell--paused' : ''}}">
+<view class="tabbar-shell {{themeClass === 'theme-new-year' ? 'tabbar-shell--new-year' : ''}} {{isWinter ? 'tabbar-shell--winter' : ''}} {{hidden ? 'tabbar-shell--hidden' : ''}} {{paused ? 'tabbar-shell--paused' : ''}}">
   <!-- Continuous thin undulating snow ledge resting on top of the TabBar -->
   <view wx:if="{{isWinter}}" class="tabbar-snow-ledge" aria-hidden="true">
     <view class="tabbar-snow-glint tabbar-snow-glint--1"></view>

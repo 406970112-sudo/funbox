@@ -1,0 +1,9 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <template wx:if="{{!ready}}" is="status" data="{{error}}"/>
+  <block wx:else>
+    <template is="search" data="{{query,people:true}}"/>
+    <button class="primary banner" bindtap="add">＋ 新建联系人</button>
+    <template is="directory" data="{{people,query,select:true}}"/>
+  </block>
+</view>

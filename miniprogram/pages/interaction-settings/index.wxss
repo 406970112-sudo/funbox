@@ -45,11 +45,11 @@
 .pref-hint, .pref-footer { font-size: 24rpx; color: var(--fb-muted); line-height: 1.65; margin-top: 6rpx; }
 .level-panel .pref-hint { margin-top: 18rpx; }
 
-/* Single-level 3-column visual theme cards (auto-wraps as more themes are added) */
+/* Keep the four appearance choices on one row. */
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18rpx;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12rpx;
 }
 
 .theme-tile {
@@ -330,3 +330,28 @@
 }
 .motion-reduced .preview-check { animation: none; }
 .pref-footer { padding: 0 12rpx; margin-top: 22rpx; }
+
+.tile-stage--new-year {
+  padding: 0;
+  background: linear-gradient(#c62219, #ff7442 55%, #ffe3a7);
+  justify-content: flex-end;
+  align-items: center;
+}
+.tile-stage--new-year .stage-ram { width: 122rpx; height: 86rpx; }
+.theme-new-year .theme-tile--active {
+  background: #fff4e5;
+  box-shadow: 0 0 0 1rpx var(--fb-primary);
+}
+.theme-new-year .theme-tile--active .tile-sub { color: #a94627; }
+.theme-new-year .preview { background: #ffebe1; }
+.stage-ram::before {
+  content: "";
+  position: absolute;
+  bottom: 31rpx;
+  left: calc(50% - 17rpx);
+  width: 8rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #522216;
+  box-shadow: 26rpx 0 #522216;
+}

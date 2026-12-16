@@ -13,6 +13,7 @@ const PLACEMENTS = {
   website: ["home"],
   "game-history": ["profile"],
   feedback: ["profile"],
+  "gift-ledger": ["discover", "recent"],
   notebook: PERSONAL_DISCOVER_PLACEMENTS,
   memes: PERSONAL_DISCOVER_PLACEMENTS,
   holidays: DISCOVER_PLACEMENTS,

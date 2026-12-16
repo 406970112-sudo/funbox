@@ -1,12 +1,15 @@
+const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
 const { getAccessToken } = require("../../../utils/auth");
 const { discoverPath, watchHolidayCard } = require("../../../utils/discover-entries");
 const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/feature-entries");
 
 Page({
-  data: { holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
+  data: { ...getInitialPageThemeData(), holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
 
   onShow() {
+    if (this.themeBinding) this.themeBinding.show();
+    else this.themeBinding = bindPageTheme(this, { persistent: true });
     this.setData({ motionClass: motionClass(), reduceMotion: reduceMotionEnabled() });
     this.stopWatching();
     this._stopHolidayCard = watchHolidayCard(this);
@@ -20,9 +23,9 @@ Page({
     });
   },
 
-  onHide() { this.stopWatching(); },
+  onHide() { if (this.themeBinding) this.themeBinding.hide(); this.stopWatching(); },
 
-  onUnload() { this.stopWatching(); },
+  onUnload() { if (this.themeBinding) this.themeBinding.stop(); this.stopWatching(); },
 
   stopWatching() {
     if (this._stopHolidayCard) this._stopHolidayCard();
@@ -36,6 +39,8 @@ Page({
       wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken())) });
     }
   },
+
+  openGiftLedger() { this.openTool("giftLedger"); },
 
   openNotebook() { this.openTool("notebook"); },
 

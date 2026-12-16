@@ -1,0 +1,15 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
+  <block wx:else>
+    <view class="card">
+      <label class="field flex">姓名<input class="grow" placeholder="姓名或称呼" value="{{name}}" data-key="name" maxlength="20" bindinput="input"/></label>
+      <picker range="{{relations}}" value="{{relationIndex}}" bindchange="relation">
+        <view class="field flex">关系<text class="grow">{{relation}}</text><view class="arrow"></view></view>
+      </picker>
+      <label class="field flex">备注<input class="grow" placeholder="选填，如设计部、大学室友" value="{{memo}}" data-key="memo" maxlength="35" bindinput="input"/></label>
+    </view>
+    <view class="sub caption">同名联系人可以用关系或备注区分，往来分别记录。</view>
+    <view class="actions flex"><button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="save">{{select?'保存并选用':'保存'}}</button></view>
+  </block>
+</view>

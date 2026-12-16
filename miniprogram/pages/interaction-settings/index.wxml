@@ -1,4 +1,5 @@
 <view class="preferences {{motionClass}} {{themeClass}}">
+  <fb-new-year wx:if="{{themeClass === 'theme-new-year' && prefs.motion !== 'off'}}" motion="{{prefs.motion}}" />
   <fb-snow active="{{isWinter}}" motion="{{prefs.motion}}" />
   <fb-confetti wx:if="{{prefs.celebration && prefs.motion === 'full'}}" trigger="{{confetti}}" />
 
@@ -43,6 +44,9 @@
               <view class="stage-card stage-card--mint-frost"></view>
             </view>
           </block>
+          <block wx:elif="{{item.id === 'new-year'}}">
+            <view class="stage-ram"></view>
+          </block>
           <block wx:else>
             <view class="stage-top-row">
               <view class="stage-brand"></view>
@@ -84,7 +88,7 @@
         <text class="pref-name">{{item.name}}</text>
         <text class="pref-hint">{{item.hint}}</text>
       </view>
-      <switch checked="{{prefs[item.id]}}" data-id="{{item.id}}" bindchange="toggleOption" color="#2d5bff" aria-label="{{item.name}}" />
+      <switch checked="{{prefs[item.id]}}" data-id="{{item.id}}" bindchange="toggleOption" color="{{themeState.effectiveTheme === 'new-year' ? '#cc3025' : '#2d5bff'}}" aria-label="{{item.name}}" />
     </label>
   </view>
 

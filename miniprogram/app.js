@@ -5,6 +5,7 @@ const { watchFeatureAccess } = require("./utils/feature-entries");
 const { refreshServerTheme } = require("./utils/theme");
 
 const SHARED_FEATURE_ROUTES = [
+  ["packages/gift-ledger/", "gift-ledger"],
   ["packages/notebook/", "notebook"],
   ["packages/meme/", "memes"],
   ["packages/discover/holidays/", "holidays"],

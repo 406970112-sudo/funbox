@@ -1,0 +1,59 @@
+.festival {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 12;
+  overflow: hidden;
+  pointer-events: none;
+  /* Preserve dark text and taper the overlay at navigation and action bars. */
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 88%, transparent);
+}
+
+.fall {
+  position: absolute;
+  top: -30rpx;
+  animation: festival-fall 10s linear infinite;
+}
+
+.spin {
+  animation: festival-spin 4s ease-in-out infinite alternate;
+}
+
+.petal {
+  background: linear-gradient(135deg, #ff3d2e, #ffbd76);
+  border-radius: 65% 35% 70% 15%;
+}
+
+.star {
+  background: #f3a019;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+}
+
+.foil {
+  background: linear-gradient(90deg, #ec890b, #ffd75a);
+  border-radius: 2rpx;
+  clip-path: inset(0 26%);
+}
+
+@keyframes festival-fall {
+  0% { transform: translateY(0); opacity: 0; }
+  13%, 91% { opacity: .52; }
+  100% { transform: translateY(calc(100vh + 36rpx)); opacity: 0; }
+}
+
+@keyframes festival-spin {
+  from { transform: translateX(-22rpx) rotate(-65deg) scaleX(.65); }
+  50% { transform: translateX(16rpx) rotate(130deg) scaleX(1); }
+  to { transform: translateX(-12rpx) rotate(310deg) scaleX(.38); }
+}
+
+.festival-paused .fall, .festival-paused .spin {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festival { display: none; }
+}

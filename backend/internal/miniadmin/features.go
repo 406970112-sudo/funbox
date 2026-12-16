@@ -42,6 +42,7 @@ var featureCatalog = []struct {
 	{"general", "通用计分", []string{"home"}},
 	{"room-join", "加入房间", []string{"home", "score"}},
 	{"room-resume", "继续牌局", []string{"home"}},
+	{"gift-ledger", "人情簿", []string{"discover", "recent"}},
 	{"notebook", "笔记本", []string{"home", "discover", "profile", "recent"}},
 	{"memes", "表情包", []string{"home", "discover", "profile", "recent"}},
 	{"meetups", "好友组局", []string{"home", "discover", "recent"}},

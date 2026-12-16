@@ -1,5 +1,6 @@
 <import src="../shared.wxml" />
 <view class="meet-page {{themeClass}}">
+  <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <view wx:if="{{!m}}" class="message">
     {{error || '正在查看组局…'}}

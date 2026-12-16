@@ -1,0 +1,218 @@
+/* Shared by the three apply-shared panels, preferences and meetup pages. */
+.theme-new-year {
+  --fb-canvas: #fff7ec;
+  --fb-primary: #cc3025;
+  --fb-primary-soft: #ffebe1;
+  --fb-ink: #3a211c;
+  --fb-ink-secondary: #593b32;
+  --fb-muted: #82665a;
+  --fb-subtle: #90746a;
+  --fb-line: #f4e4d4;
+  --ny-waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 52'%3E%3Cdefs%3E%3Cpattern id='w' width='34' height='26' patternUnits='userSpaceOnUse'%3E%3Cpath stroke='%23d39a43' opacity='.18' fill='none' d='M0 17a17 17 0 0 1 34 0M4 16a13 13 0 0 1 26 0M8 14a9 9 0 0 1 18 0M12 14a5 5 0 0 1 10 0M0 13a17 17 0 0 1 17 17 17 17 0 0 1 17-17M0 17a13 13 0 0 1 13 13M21 30a13 13 0 0 1 13-13M0 21a9 9 0 0 1 9 9M25 30a9 9 0 0 1 9-9'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath fill='url%28%23w%29' d='M0 0H170V52H0Z'/%3E%3C/svg%3E");
+  --ny-plum: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 48'%3E%3Cpath d='M74 2Q50 16 36 13L20 21M53 11L42 1' fill='none' stroke='%23b56d44' stroke-width='1.3'/%3E%3Cg transform='translate%2854 12%29 scale%281%29'%3E%3Cpath fill='%23ec5645' d='M-4-4a4 5 0 1 1 8 0 5 4 0 1 1 2 7 4 5 0 1 1-6 3 4 5 0 1 1-6-3 5 4 0 1 1 2-7'/%3E%3Ccircle r='3' fill='%23ffda77'/%3E%3C/g%3E%3Cg transform='translate%2832 16%29 scale%280.72%29'%3E%3Cpath fill='%23ec5645' d='M-4-4a4 5 0 1 1 8 0 5 4 0 1 1 2 7 4 5 0 1 1-6 3 4 5 0 1 1-6-3 5 4 0 1 1 2-7'/%3E%3Ccircle r='3' fill='%23ffda77'/%3E%3C/g%3E%3Cg transform='translate%2816 24%29 scale%280.5%29'%3E%3Cpath fill='%23ec5645' d='M-4-4a4 5 0 1 1 8 0 5 4 0 1 1 2 7 4 5 0 1 1-6 3 4 5 0 1 1-6-3 5 4 0 1 1 2-7'/%3E%3Ccircle r='3' fill='%23ffda77'/%3E%3C/g%3E%3Cg transform='translate%2843 2%29 scale%280.45%29'%3E%3Cpath fill='%23ec5645' d='M-4-4a4 5 0 1 1 8 0 5 4 0 1 1 2 7 4 5 0 1 1-6 3 4 5 0 1 1-6-3 5 4 0 1 1 2-7'/%3E%3Ccircle r='3' fill='%23ffda77'/%3E%3C/g%3E%3C/svg%3E");
+  --ny-lanterns: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 100'%3E%3Cg transform='translate%2884 22%29 scale%281.15%29' stroke='%23ffcf77'%3E%3Cpath d='M0-35V20M-2 15V20M2 15V20M-5 10H5M-5-10H5'/%3E%3Cellipse rx='13' ry='9.5' fill='%23ff5b32'/%3E%3Cellipse rx='7' ry='9.5' fill='%23ee301d'/%3E%3Cpath d='M0-9V9'/%3E%3Ccircle cy='13' r='1.7' fill='%23ffe59c'/%3E%3C/g%3E%3Cg transform='translate%2854 9%29 scale%280.84%29' stroke='%23ffcf77'%3E%3Cpath d='M0-35V20M-2 15V20M2 15V20M-5 10H5M-5-10H5'/%3E%3Cellipse rx='13' ry='9.5' fill='%23ff5b32'/%3E%3Cellipse rx='7' ry='9.5' fill='%23ee301d'/%3E%3Cpath d='M0-9V9'/%3E%3Ccircle cy='13' r='1.7' fill='%23ffe59c'/%3E%3C/g%3E%3C/svg%3E");
+  color: var(--fb-ink);
+}
+
+.home-page.theme-new-year,
+.profile-page.theme-new-year,
+.preferences.theme-new-year,
+.meet-page.form.theme-new-year {
+  background: linear-gradient(#c62219, #e73f24 132rpx, #fff7ec 254rpx);
+}
+
+.discover-page.theme-new-year {
+  background: var(--ny-lanterns) right top / 212rpx 192rpx no-repeat,
+    linear-gradient(#c62219, #e73f24 196rpx, #fff7ec 270rpx);
+}
+
+.theme-new-year .fb-brand,
+.theme-new-year .discover-headline { color: #fff9e9; }
+.theme-new-year .discover-sub { color: #fff0d8; }
+.theme-new-year .discover-accent { color: #ffe394; }
+.theme-new-year .brand-tag,
+.theme-new-year .settings-pill,
+.theme-new-year .account-pill {
+  background: #fff2d9;
+  color: #9e2b19;
+  border-color: #ffdfa5;
+}
+.theme-new-year .account-name,
+.theme-new-year .account-arrow,
+.theme-new-year .settings-pill-arrow { color: #972617; }
+
+.theme-new-year .quick-scan-btn,
+.theme-new-year .avatar-fallback {
+  background: linear-gradient(120deg, #ff5937, #d61c17);
+  box-shadow: inset 0 0 0 2rpx #ffcd88, 0 10rpx 24rpx rgba(174,41,20,.17);
+}
+.theme-new-year .quick-code-btn {
+  border-color: #ffdaa1;
+  background: #fffaf0;
+  color: #9e241b;
+}
+
+.theme-new-year .mahjong-card,
+.theme-new-year .holiday-entry {
+  background: var(--ny-plum) 57% top / 138rpx 92rpx no-repeat,
+    var(--ny-waves) right bottom / 326rpx 100rpx no-repeat,
+    linear-gradient(125deg, #ffedbd, #fff9e9);
+}
+.theme-new-year .holiday-entry { background-position: right top, right bottom, center; }
+.theme-new-year .poker-card,
+.theme-new-year .meme-entry {
+  background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat,
+    linear-gradient(135deg, #ffdfd5, #fff1eb);
+}
+.theme-new-year .general-card,
+.theme-new-year .notebook-entry,
+.theme-new-year .meetup-entry {
+  background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat,
+    linear-gradient(135deg, #ffedca, #fff8ea);
+}
+.theme-new-year .scene-tag-mint,
+.theme-new-year .mahjong-card .scene-desc,
+.theme-new-year .general-card .scene-desc { color: #90532b; }
+.theme-new-year .identity-card,
+.theme-new-year .guest-card {
+  background: var(--ny-plum) right top / 138rpx 92rpx no-repeat,
+    linear-gradient(110deg, #fffdf3, #ffe8c4);
+  box-shadow: 0 8rpx 24rpx rgba(118,35,17,.04);
+}
+.theme-new-year .holiday-banner { background: linear-gradient(110deg, #fffdf3, #ffe8c4); }
+.theme-new-year .resume-card {
+  background: linear-gradient(110deg, #a51a14, #d7331e);
+  box-shadow: 0 12rpx 26rpx rgba(163,41,20,.16);
+}
+.theme-new-year .identity-badge,
+.theme-new-year .website-button,
+.theme-new-year .meetup-add,
+.theme-new-year .recent-pill,
+.theme-new-year .theme-default-pill {
+  background: #ffede2;
+  color: #b92a1b;
+}
+.theme-new-year .website-card,
+.theme-new-year .service-row,
+.theme-new-year .recent-section { border-color: #f5ddc5; }
+.theme-new-year .fb-spring-seg { background: #f6e5d5; }
+.theme-new-year .category-seg-active,
+.theme-new-year .holiday-banner-num,
+.theme-new-year .holiday-banner-unit { color: #ce261d; }
+.theme-new-year .holiday-mini-month,
+.theme-new-year .footer-dot { background: #d63220; }
+.theme-new-year .section-title::after,
+.theme-new-year .group-title::after {
+  content: "✦";
+  font-size: 23rpx;
+  color: #e6a035;
+  margin-left: 10rpx;
+  position: absolute;
+}
+
+/* Bursts sit behind header content, never over the native navigation bar. */
+.theme-new-year .profile-hero,
+.theme-new-year .topbar,
+.theme-new-year .section-head,
+.theme-new-year .group-head { position: relative; }
+.theme-new-year .ny-sky {
+  position: absolute;
+  top: -20rpx;
+  left: -30rpx;
+  right: -30rpx;
+  height: 108rpx;
+  overflow: hidden;
+  pointer-events: none;
+}
+.theme-new-year .ny-burst {
+  position: absolute;
+  width: 114rpx;
+  height: 114rpx;
+  left: 65%;
+  top: -22rpx;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cg stroke='%23ffe598' stroke-linecap='round'%3E%3Cpath transform='rotate%280.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%2822.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%2845.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%2867.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%2890.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%28112.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%28135.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%28157.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%28180.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%28202.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%28225.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%28247.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%28270.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%28292.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3Cpath transform='rotate%28315.0 30 30%29' d='M30 21v-15m0-4v1'/%3E%3Cpath transform='rotate%28337.5 30 30%29' d='M30 21v-10m0-4v1'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  animation: ny-firework 5.4s ease-out infinite;
+}
+.theme-new-year .ny-burst-side {
+  left: 4%;
+  top: 52rpx;
+  animation-delay: -2.7s;
+}
+.discover-page.theme-new-year .ny-burst-side { left: 86%; }
+.discover-page.theme-new-year .brand-group { position: relative; }
+@keyframes ny-firework {
+  0% { transform: scale(.08); opacity: 0; }
+  6% { opacity: .96; }
+  37%, 100% { transform: scale(1.12); opacity: 0; }
+}
+
+/* The heading's 16rpx bottom margin puts the hooves on the next card. */
+.theme-new-year .ny-ram {
+  position: absolute;
+  z-index: 2;
+  bottom: -27rpx;
+  left: 40%;
+  margin-left: -58rpx;
+  width: 116rpx;
+  height: 82rpx;
+  pointer-events: none;
+}
+.profile-page.theme-new-year .ny-ram { left: 35%; }
+.theme-new-year .ny-face, .tile-stage--new-year .stage-ram {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 116 76'%3E%3Cg stroke='%23e8a251' stroke-width='2'%3E%3Cpath fill='%23ed3e20' d='M24 76Q20 51 58 52T92 76Z'/%3E%3Ccircle cx='58' cy='71' r='4' fill='%23ffda62'/%3E%3Cg transform='translate%280 0%29'%3E%3Cpath fill='%23fff7df' d='M30 37Q-7 32 10 47Q22 55 30 37Z'/%3E%3Cpath fill='%23ffb391' stroke='none' d='M25 40Q6 39 15 46Z'/%3E%3Ccircle cx='26' cy='27' r='17' fill='%23f5aa23' stroke='%23ba631e'/%3E%3Cpath fill='none' d='M34 33C9 44 8 11 26 14C44 16 34 34 26 30C20 28 22 22 26 22' stroke='%23ffe68c' stroke-width='5' stroke-linecap='round'/%3E%3C/g%3E%3Cg transform='translate%28116 0%29 scale%28-1 1%29'%3E%3Cpath fill='%23fff7df' d='M30 37Q-7 32 10 47Q22 55 30 37Z'/%3E%3Cpath fill='%23ffb391' stroke='none' d='M25 40Q6 39 15 46Z'/%3E%3Ccircle cx='26' cy='27' r='17' fill='%23f5aa23' stroke='%23ba631e'/%3E%3Cpath fill='none' d='M34 33C9 44 8 11 26 14C44 16 34 34 26 30C20 28 22 22 26 22' stroke='%23ffe68c' stroke-width='5' stroke-linecap='round'/%3E%3C/g%3E%3Cpath fill='%23fffae9' d='M48 7Q58-5 69 7Q87 2 88 19Q104 24 93 39Q102 56 84 57Q80 73 65 65Q54 75 43 65Q26 70 27 54Q9 48 24 34Q14 22 30 17Q31 2 48 7Z'/%3E%3C/g%3E%3Cellipse cx='58' cy='42' rx='28' ry='22' fill='%23ffe1bd'/%3E%3Cpath d='M30 33Q26 23 36 19Q46 6 57 17Q68 8 79 18Q92 22 86 35Q78 39 72 31Q65 40 55 32Q42 39 41 31Q34 38 30 33Z' fill='%23fffdf3'/%3E%3Cg fill='%23ff9783'%3E%3Cellipse cx='40' cy='51' rx='6' ry='3'/%3E%3Cellipse cx='76' cy='51' rx='6' ry='3'/%3E%3C/g%3E%3Cellipse cx='58' cy='48' rx='3' ry='2' fill='%237e381e'/%3E%3Cpath d='M53 52Q58 59 63 52' fill='none' stroke='%2377321f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center bottom / contain no-repeat;
+}
+.theme-new-year .ny-face {
+  position: relative;
+  height: 76rpx;
+  transform-origin: center bottom;
+  animation: ny-peek 4s ease-in-out infinite;
+}
+.theme-new-year .ny-eyes {
+  position: absolute;
+  left: 42rpx;
+  top: 39rpx;
+  width: 7rpx;
+  height: 9rpx;
+  border-radius: 50%;
+  color: #522216;
+  background: currentColor;
+  box-shadow: 25rpx 0 currentColor;
+  animation: ny-blink 3s ease-in-out infinite;
+}
+.theme-new-year .ny-hoof {
+  position: absolute;
+  bottom: 0;
+  left: 17rpx;
+  width: 20rpx;
+  height: 17rpx;
+  border-radius: 50%;
+  border: 2rpx solid #e8ab67;
+  background: #fff6dc;
+}
+.theme-new-year .ny-wave {
+  left: 75rpx;
+  animation: ny-wave 4s ease-in-out infinite;
+}
+@keyframes ny-peek {
+  0%, 100% { transform: translateY(3rpx) rotate(-5deg); }
+  50% { transform: translateY(-2rpx) rotate(5deg); }
+}
+@keyframes ny-blink {
+  0%, 42%, 49%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(.1); }
+}
+@keyframes ny-wave {
+  0%, 45%, 76%, 100% { transform: translateY(0); }
+  53%, 68% { transform: translate(5rpx,-16rpx); }
+  60% { transform: translate(2rpx,-6rpx); }
+}
+
+.theme-new-year.motion-reduced .ny-face,
+.theme-new-year.motion-reduced .ny-eyes,
+.theme-new-year.motion-reduced .ny-wave,
+.theme-new-year.motion-reduced .ny-burst { animation: none; }
+.theme-new-year.motion-reduced .ny-burst { opacity: .48; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-new-year .ny-face, .theme-new-year .ny-eyes,
+  .theme-new-year .ny-wave, .theme-new-year .ny-burst { animation: none; }
+}

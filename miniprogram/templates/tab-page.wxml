@@ -8,5 +8,6 @@
   <view wx:if="{{visited[2]}}" class="tab-panel {{activeTab === 2 ? '' : 'tab-panel-hidden'}}" aria-hidden="{{activeTab !== 2}}">
     <profile-panel id="profile-panel" active="{{activeTab === 2}}" theme-class="{{themeClass}}" theme-summary-label="{{themeSummaryLabel}}" />
   </view>
+  <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
 </view>

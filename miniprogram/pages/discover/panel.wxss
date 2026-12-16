@@ -236,3 +236,5 @@
 .theme-winter .meme-entry { background: rgba(232, 228, 255, 0.88); }
 .theme-winter .holiday-entry { background: linear-gradient(135deg, rgba(222, 244, 240, 0.88) 0%, rgba(236, 248, 255, 0.9) 100%); }
 .theme-winter .party-entry { background: linear-gradient(155deg, rgba(255, 248, 236, 0.9) 0%, rgba(254, 240, 214, 0.88) 100%); }
+
+.recent-dot-giftLedger { background: #239581; }

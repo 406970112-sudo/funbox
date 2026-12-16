@@ -4,6 +4,7 @@ const RECENT_KEY = "funbox.discover.recent.v1";
 
 const paths = {
   all: "/pages/discover/index",
+  giftLedger: "/packages/gift-ledger/index",
   notebook: "/packages/notebook/index/index",
   memes: "/packages/meme/library/index",
   holidays: "/packages/discover/holidays/index",
@@ -14,6 +15,7 @@ const paths = {
 const TOOL_CATALOG = [
   { id: "holidays", title: "节假日倒计时", category: "life", shortLabel: "节假日" },
   { id: "notebook", title: "笔记本", category: "notes", shortLabel: "笔记本" },
+  { id: "giftLedger", title: "人情簿", category: "notes", shortLabel: "人情簿" },
   { id: "memes", title: "表情包", category: "fun", shortLabel: "表情包" },
   { id: "meetups", title: "好友组局", category: "fun", shortLabel: "好友组局" },
   { id: "party", title: "聚会决定器", category: "fun", shortLabel: "聚会决定器" },
@@ -21,7 +23,7 @@ const TOOL_CATALOG = [
 
 function discoverPath(entry, loggedIn = false) {
   const path = paths[entry];
-  return entry === "notebook" && !loggedIn
+  return (entry === "notebook" || entry === "giftLedger") && !loggedIn
     ? `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(path)}`
     : path;
 }

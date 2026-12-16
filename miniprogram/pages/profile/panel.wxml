@@ -3,6 +3,7 @@
 <view class="profile-page {{motionClass}} {{themeClass}} {{reduceMotion ? 'profile-motion-reduced' : ''}}">
   <!-- Compact Brand Topbar (aligned with Home) -->
   <view class="profile-hero">
+    <include src="/templates/new-year-sky.wxml" />
     <view class="topbar">
       <view class="brand-group">
         <view class="fb-brand-lockup">
@@ -55,6 +56,7 @@
   <include src="/templates/entry-status.wxml" />
   <view wx:if="{{(isLoggedIn && featureEntries.gameHistory && featureEntries.gameHistory !== 'hidden') || (featureEntries.memes && featureEntries.memes !== 'hidden') || (featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="section-head entry-fade">
     <text class="section-title">我的记录</text>
+    <include src="/templates/new-year-ram.wxml" />
     <text class="section-note">战绩、藏图与笔记都在这里</text>
   </view>
 

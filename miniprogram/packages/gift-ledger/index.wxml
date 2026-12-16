@@ -1,0 +1,77 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{paused || !!sheet}}" />
+  <template wx:if="{{!ready}}" is="status" data="{{error}}"/>
+  <block wx:else>
+    <view class="cover">
+      <view class="flex between">
+        <picker range="{{years}}" bindchange="chooseYear" value="{{yearIndex}}">
+          <view class="flex strong">{{year ? year + '年' : '全部年份'}}<view class="down"></view></view>
+        </picker>
+        <button class="icon {{hidden ? 'hide' : 'eye'}}" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden"></button>
+      </view>
+      <template is="totals" data="{{sum:totals,cover:true}}"/>
+    </view>
+    <template is="search" data="{{query,people:tab==='contacts'}}"/>
+    <view class="tabs flex">
+      <button class="{{tab==='records'?'selected':''}}" data-tab="records" bindtap="switchTab">往来明细</button>
+      <button class="{{tab==='contacts'?'selected':''}}" data-tab="contacts" bindtap="switchTab">联系人</button>
+      <button wx:if="{{tab==='records'}}" class="filter flex {{filterLabel?'income':''}}" bindtap="filter"><view class="icon filter-icon"></view>筛选</button>
+    </view>
+    <block wx:if="{{tab==='contacts'}}">
+      <view class="sub caption">共 {{count}} 人，往来笔数含所有年份</view>
+      <template is="directory" data="{{people,query}}"/>
+    </block>
+    <block wx:else>
+      <view wx:if="{{filterLabel}}" class="criteria flex" bindtap="clear" role="button">
+        <text class="grow">{{filterLabel}}</text><view class="icon close"></view>
+      </view>
+      <view wx:if="{{searching && subtotal.count}}" class="summary flex">
+        <text class="grow">筛选结果 · 共 {{subtotal.count}} 笔</text><template is="subtotal" data="{{sum:subtotal}}"/>
+      </view>
+      <view wx:for="{{months}}" wx:key="key" class="card">
+        <view wx:if="{{!single}}" class="month flex">
+          <text class="grow">{{item.title}} · {{item.totals.count}} 笔</text>
+          <template is="subtotal" data="{{sum:item.totals}}"/>
+        </view>
+        <view wx:for="{{item.rows}}" wx:for-item="r" wx:key="id" class="flex row" hover-class="fb-tap-row" data-id="{{r.id}}" bindtap="showRecord" role="button">
+          <template is="name" data="{{c:r}}"/><template is="amount" data="{{r}}"/><view class="arrow"></view>
+        </view>
+      </view>
+      <view wx:if="{{!subtotal.count}}" class="empty">
+        <block wx:if="{{searching || year}}">没有符合条件的记录<button class="link" bindtap="clearAll">查看全部记录</button></block>
+        <block wx:else>还没有往来，点下方「记一笔」开始记录</block>
+      </view>
+    </block>
+    <view class="actions flex"><button class="primary" bindtap="create" hover-class="fb-tap-btn">＋ {{tab==='contacts' ? '新建联系人' : '记一笔'}}</button></view>
+  </block>
+  <view wx:if="{{sheet==='filter'}}" class="mask" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="flex between heading">筛选记录<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
+      <scroll-view scroll-y class="options-scroll">
+        <view class="strong">收送类型</view>
+        <view class="choices">
+          <button wx:for="{{directions}}" wx:key="id" class="{{draft.direction===item.id?'on':''}}" data-key="direction" data-value="{{item.id}}" bindtap="select">{{item.label}}</button>
+        </view>
+        <view class="strong">指定日期</view>
+        <view class="flex date-select">
+          <picker class="grow" mode="date" start="1900-01-01" end="2199-12-31" value="{{draft.date}}" bindchange="date">
+            <view class="flex"><view class="icon calendar"></view>{{draftDate || '选择日期'}}</view>
+          </picker>
+          <button class="link" bindtap="date">不限日期</button>
+        </view>
+        <view class="strong">事由</view>
+        <view class="choices">
+          <button class="{{!draft.reason?'on':''}}" data-key="reason" data-value="" bindtap="select">全部</button>
+          <button wx:for="{{reasons}}" wx:key="*this" class="{{draft.reason===item?'on':''}}" data-key="reason" data-value="{{item}}" bindtap="select">{{item}}</button>
+        </view>
+        <view class="strong">关系</view>
+        <view class="choices">
+          <button class="{{!draft.relation?'on':''}}" data-key="relation" data-value="" bindtap="select">全部</button>
+          <button wx:for="{{relations}}" wx:key="*this" class="{{draft.relation===item?'on':''}}" data-key="relation" data-value="{{item}}" bindtap="select">{{item}}</button>
+        </view>
+      </scroll-view>
+      <view class="flex"><button class="outline" bindtap="clear">重置</button><button class="primary" bindtap="apply">确定</button></view>
+    </view>
+  </view>
+</view>

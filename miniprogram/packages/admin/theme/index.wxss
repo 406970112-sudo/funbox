@@ -169,3 +169,11 @@
 .theme-rule-line {
   margin-top: 10rpx;
 }
+
+.theme-preview--new-year {
+  background: linear-gradient(#c62219, #ec5026 35%, #fff7ec 70%);
+  border-color: #f5ddc5;
+}
+.theme-preview--new-year .theme-preview-brand { background: #ffdf98; }
+.theme-preview--new-year .theme-preview-card--main { background: #ffedbd; }
+.theme-preview--new-year .theme-preview-card--side { background: #ffdfd5; }

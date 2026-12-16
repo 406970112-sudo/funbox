@@ -1,5 +1,5 @@
 const { adminPage, confirm, toast, formatDate } = require("../utils/admin");
-const { THEME_LABELS, setServerThemeCache } = require("../../../utils/theme");
+const { THEME_LABELS, normalizeTheme, setServerThemeCache } = require("../../../utils/theme");
 const haptics = require("../../../utils/haptics");
 
 const THEME_OPTIONS = [
@@ -12,6 +12,11 @@ const THEME_OPTIONS = [
     id: "winter",
     title: "冬日初雪（亮色冰蓝）",
     desc: "冰雾蓝画布、三层轻柔飘雪、全部卡片与底部 TabBar 堆积薄雪",
+  },
+  {
+    id: "new-year",
+    title: "喜羊迎春（新年）",
+    desc: "朱红暖金、探头小羊、梅花与金箔飘落，页头绽放烟花",
   },
 ];
 
@@ -36,7 +41,7 @@ adminPage({
 
   applyTheme(theme) {
     const normalized = {
-      defaultTheme: theme && theme.defaultTheme === "winter" ? "winter" : "default",
+      defaultTheme: normalizeTheme(theme && theme.defaultTheme),
       revision: Number.isInteger(theme && theme.revision) ? theme.revision : 0,
       updatedBy: (theme && theme.updatedBy) || "",
       updatedAt: (theme && theme.updatedAt) || "",

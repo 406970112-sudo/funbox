@@ -1,0 +1,3 @@
+<view wx:if="{{themeClass === 'theme-new-year' && active}}" class="ny-sky" aria-hidden="true">
+  <view class="ny-burst"></view><view class="ny-burst ny-burst-side"></view>
+</view>

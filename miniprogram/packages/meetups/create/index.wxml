@@ -1,5 +1,6 @@
 <import src="../shared.wxml" />
 <view class="meet-page pad form {{themeClass}}">
+  <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
   <view class="fb-card tile">
     <view class="title">选择类型</view>
@@ -30,7 +31,7 @@
         <button disabled="{{capacity === max}}" data-delta="1" bindtap="step" aria-label="增加人数">＋</button>
       </view>
     </view>
-    <view class="field"><text class="grow">允许候补</text><switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="#2d5bff" /></view>
+    <view class="field"><text class="grow">允许候补</text><switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="{{themeClass === 'theme-new-year' ? '#cc3025' : '#2d5bff'}}" /></view>
   </view>
   <view class="fb-card tile">
     <view class="title">组局留言</view>

@@ -1,0 +1,40 @@
+<template name="status">
+  <view class="empty">
+    <text>{{missing ? '找不到这条记录' : error || '加载中…'}}</text>
+    <button wx:if="{{error}}" class="link" bindtap="refresh">重新加载</button>
+  </view>
+</template>
+<template name="totals">
+  <view class="totals">
+    <view class="total-column">收礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'income'}} {{sum.income.length > 8 ? 'compact' : ''}}">{{cover ? '' : '¥'}}{{sum.income}}</text></view>
+    <view class="total-column">送礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'outgoing'}} {{sum.outgoing.length > 8 ? 'compact' : ''}}">{{cover ? '' : '¥'}}{{sum.outgoing}}</text></view>
+  </view>
+</template>
+<template name="subtotal">
+  <text wx:if="{{sum.hasIncome}}" class="income">收 +¥{{sum.income}}</text>
+  <text wx:if="{{sum.hasOutgoing}}" class="outgoing">送 −¥{{sum.outgoing}}</text>
+</template>
+<template name="search">
+  <view class="search flex">
+    <view class="icon search-icon"></view>
+    <input class="grow" value="{{query}}" placeholder="{{people ? '搜索姓名、关系、备注' : '搜索联系人、事由或备注'}}" bindinput="search" confirm-type="search" maxlength="100" />
+    <button wx:if="{{query}}" class="icon close" aria-label="清空搜索" bindtap="resetSearch"></button>
+  </view>
+</template>
+<template name="name">
+  <view class="avatar tone-{{c.tone}}">{{c.initial}}</view>
+  <view class="grow"><view class="strong">{{c.name}}</view><view class="sub">{{c.subtitle}}</view></view>
+</template>
+<template name="amount">
+  <text class="value {{r.received ? 'income' : 'outgoing'}}">{{r.received ? '收' : '送'}} {{r.signed}}</text>
+</template>
+<template name="directory">
+  <view class="card">
+    <view wx:for="{{people}}" wx:key="id" class="row flex" data-id="{{item.id}}" bindtap="choosePerson" hover-class="fb-tap-row" role="button">
+      <template is="name" data="{{c:item}}" />
+      <text wx:if="{{!select}}" class="sub">{{item.count ? item.count + ' 笔' : '暂无往来'}}</text>
+      <view class="arrow"></view>
+    </view>
+  </view>
+  <view wx:if="{{!people.length}}" class="empty">{{query ? '没有找到联系人' : '还没有联系人，可以先新建一位'}}</view>
+</template>

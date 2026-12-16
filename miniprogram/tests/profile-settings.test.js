@@ -27,6 +27,7 @@ global.wx = {
   },
   uploadFile(options) {
     uploads.push(options);
+    if (uploadError && uploadError.errMsg) return options.fail(uploadError);
     options.success(uploadError || { statusCode: 200, data: JSON.stringify({ user: responseUser }) });
   },
   chooseMedia(options) {
@@ -144,6 +145,76 @@ test("avatar uploads persist remotely while preserving an unsaved nickname", asy
   assert.equal(getStoredUser().avatarUrl, "/avatars/new.png");
   assert.equal(page.data.displayName, "未保存的昵称");
   assert.equal(page.data.uploading, false);
+});
+
+test("a blocked preset upload posts the verified JPEG to the same authenticated endpoint", async t => {
+  const digest = require("../config/asset-seed")["avatars/boy-shirt.jpg"];
+  const jpeg = fs.readFileSync(path.join(__dirname, "../assets/avatars/boy-shirt.jpg"));
+  wx.env = { USER_DATA_PATH: "wxfile://usr" };
+  wx.downloadFile = ({ success }) => success({ statusCode: 200, tempFilePath: "tmp/boy.jpg" });
+  wx.getFileSystemManager = () => ({
+    getFileInfo: ({ success }) => success({ digest }),
+    copyFileSync() { throw new Error("Storage full"); },
+    readFile: ({ filePath, success }) => {
+      assert.equal(filePath, "tmp/boy.jpg");
+      success({ data: Uint8Array.from(jpeg).buffer });
+    },
+  });
+  t.after(() => { delete wx.env; delete wx.downloadFile; delete wx.getFileSystemManager; });
+  uploadError = { errMsg: "uploadFile:fail url not in domain list" };
+  responseUser = { ...responseUser, avatarUrl: "/avatars/boy.jpg" };
+  const page = createPage();
+  page.toggleAvatarPicker();
+  page.selectAvatar({ currentTarget: { dataset: { id: "boy-shirt" } } });
+  await page.confirmAvatar();
+  assert.equal(page.data.errorMessage, "");
+  assert.equal(requests.length, 1);
+  const { url, method, header, data } = requests[0];
+  assert.equal(url, API_BASE_URL + "/users/me/avatar");
+  assert.equal(method, "POST");
+  assert.equal(header.Authorization, "Bearer account-token");
+  assert.ok(data instanceof ArrayBuffer);
+  const form = await new Request(url, { method, headers: header, body: data }).formData();
+  assert.deepEqual(Buffer.from(await form.get("avatar").arrayBuffer()), jpeg);
+  assert.equal(page.data.pickerOpen, false);
+  assert.equal(getStoredUser().avatarUrl, "/avatars/boy.jpg");
+});
+
+test("photo fallback stops on account change during the file read", async t => {
+  uploadError = { errMsg: "uploadFile:fail URL not in domain list" };
+  wx.getFileSystemManager = () => ({
+    readFile({ success }) {
+      saveSession({ accessToken: "new-token", user: { id: "u2" } });
+      success({ data: new ArrayBuffer(4) });
+    },
+  });
+  t.after(() => { delete wx.getFileSystemManager; });
+  await createPage().chooseAvatar();
+  assert.equal(getStoredUser().id, "u2");
+  assert.equal(requests.length, 0);
+});
+
+test("a blocked photo fallback explains the domain issue and keeps the old avatar", async t => {
+  uploadError = { errMsg: "uploadFile:fail url not in domain list" };
+  wx.getFileSystemManager = () => ({
+    readFile: ({ success }) => success({ data: new ArrayBuffer(4) }),
+  });
+  t.after(() => { delete wx.getFileSystemManager; });
+  t.mock.method(wx, "request", ({ fail }) => fail({ errMsg: "request:fail url not in domain list" }));
+  const page = createPage();
+  await page.chooseAvatar();
+  assert.match(page.data.errorMessage, /域名/);
+  assert.equal(page.data.uploading, false);
+  assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
+});
+
+test("upload timeouts do not submit a photo twice", async () => {
+  uploadError = { errMsg: "uploadFile:fail timeout" };
+  const page = createPage();
+  await page.chooseAvatar();
+  assert.equal(uploads.length, 1);
+  assert.equal(requests.length, 0);
+  assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
 });
 
 test("oversized and failed avatars keep the previous avatar", async () => {

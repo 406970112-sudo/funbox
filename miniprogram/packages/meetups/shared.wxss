@@ -36,3 +36,10 @@ button { margin: 0; padding: 0; color: inherit; background: transparent; font-si
 .cal::after { width: 5rpx; height: 5rpx; top: 14rpx; left: 5rpx; box-shadow: 10rpx 0 var(--fb-primary); }
 .pin { border-radius: 50% 50% 50% 0; transform: translateY(-4rpx) rotate(-45deg); }
 .pin::before { border-radius: 50%; width: 10rpx; height: 10rpx; left: 8rpx; top: 8rpx; }
+
+.meet-page.theme-new-year .banner {
+  background: var(--ny-lanterns) right top / 270rpx 246rpx no-repeat,
+    linear-gradient(145deg, #ffedc4, #ffc699);
+}
+.theme-new-year .scenery { display: none; }
+.theme-new-year .secondary { border-color: #f5ddc5; }

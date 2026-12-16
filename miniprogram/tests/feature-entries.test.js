@@ -209,3 +209,23 @@ test("loading, failure and a successfully hidden entry report distinct states ac
   await nextTick();
   assert.deepEqual(states.at(-1), ["visible", "live", "ready"]);
 });
+
+test("gift ledger visibility follows discover and recent placements independently", async t => {
+  const { watchFeatureEntries, requests } = setup(t);
+  const latest = {};
+  const watch = () => {
+    for (const place of ["home", "discover", "recent"]) {
+      watchFeatureEntries(place, entries => { latest[place] = entries.giftLedger; });
+    }
+  };
+  watch();
+  assert.equal(latest.discover, "hidden");
+  respond(requests[0], [notebook({ id: "gift-ledger", visiblePlacements: ["discover"] })]);
+  await nextTick();
+  assert.deepEqual(latest, { home: undefined, discover: "visible", recent: "hidden" });
+  watch();
+  respond(requests.at(-1), [notebook({ id: "gift-ledger", maintenance: true })]);
+  await nextTick();
+  assert.equal(latest.recent, "maintenance");
+  assert.equal(latest.discover, "maintenance");
+});

@@ -1,5 +1,7 @@
 const { adminPage, hasPermission, openPage, copy } = require("../utils/admin");
 
+const { THEME_LABELS, normalizeTheme } = require("../../../utils/theme");
+
 const MODULES = [
   { id: "features", title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
   { id: "meetups", title: "好友组局", description: "设置展示位置、开放对象与维护状态", permission: "features.manage" },
@@ -26,9 +28,8 @@ function buildModuleBadge(id, summary) {
     return { badge: `${summary.featuresTotal} 项正常`, badgeTone: "success" };
   }
   if (id === "theme" && typeof summary.defaultTheme === "string" && summary.defaultTheme) {
-    return summary.defaultTheme === "winter"
-      ? { badge: "冬日初雪", badgeTone: "primary" }
-      : { badge: "默认晴日", badgeTone: "muted" };
+    const theme = normalizeTheme(summary.defaultTheme);
+    return { badge: THEME_LABELS[theme], badgeTone: theme === "default" ? "muted" : "primary" };
   }
   if (id === "users" && typeof summary.usersTotal === "number") {
     return { badge: `${summary.usersTotal} 人`, badgeTone: "muted" };

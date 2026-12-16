@@ -138,3 +138,13 @@
     animation: none;
   }
 }
+
+.tabbar-shell--new-year {
+  background: #fffdfa;
+  border-color: #f5ddc5;
+}
+
+.tabbar-shell--new-year .tabbar-item--active { color: #ce261d; }
+.tabbar-shell--new-year .tabbar-icon--overlay {
+  filter: brightness(0) saturate(100%) invert(22%) sepia(94%) saturate(3069%) hue-rotate(353deg) brightness(85%);
+}

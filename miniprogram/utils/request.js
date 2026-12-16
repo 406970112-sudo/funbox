@@ -35,6 +35,14 @@ function responseError(response) {
   return error;
 }
 
+function networkError(error, fallback) {
+  const message = error && error.errMsg;
+  if (!/url not in domain list|domain not configured/i.test(message)) return new Error(message || fallback);
+  const blocked = new Error("微信未允许访问服务域名，请联系管理员检查小程序域名配置。");
+  blocked.isDomainBlocked = true;
+  return blocked;
+}
+
 function request({ path, method = "GET", data, auth = false, bearerToken = "", header = {} }) {
   return new Promise((resolve, reject) => {
     const token = bearerToken || (auth ? wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) : "");
@@ -62,7 +70,7 @@ function request({ path, method = "GET", data, auth = false, bearerToken = "", h
         reject(responseError(response));
       },
       fail(error) {
-        const requestError = new Error(error.errMsg || "网络请求失败，请稍后重试");
+        const requestError = networkError(error, "网络请求失败，请稍后重试");
         requestError.isNetworkError = true;
         requestError.code = /timed?[\s_-]*out/i.test(requestError.message) ? "request_timeout" : "request_network_failed";
         reject(requestError);
@@ -101,7 +109,7 @@ function uploadFile({
         reject(responseError(response));
       },
       fail(error) {
-        reject(new Error(error.errMsg || "文件上传失败，请稍后重试"));
+        reject(networkError(error, "文件上传失败，请稍后重试"));
       },
     });
   });

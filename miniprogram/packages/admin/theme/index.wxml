@@ -14,7 +14,7 @@
             <text class="admin-eyebrow">GLOBAL DEFAULT THEME</text>
             <text class="theme-status-title">{{currentLabel}}</text>
           </view>
-          <view class="admin-pill admin-pill--{{theme.defaultTheme === 'winter' ? 'primary' : 'muted'}}">当前默认</view>
+          <view class="admin-pill admin-pill--{{theme.defaultTheme !== 'default' ? 'primary' : 'muted'}}">当前默认</view>
         </view>
         <text class="admin-meta">{{updatedText}}</text>
       </view>
@@ -65,7 +65,7 @@
       <view class="fb-card admin-panel">
         <text class="admin-panel-title">生效规则说明</text>
         <text class="admin-muted">• 新用户与选择「跟随系统」的用户会自动应用此处设置的默认主题。</text>
-        <text class="admin-muted theme-rule-line">• 用户可在「我的 → 交互偏好」中随时自由切换为默认晴日、冬日初雪或恢复跟随系统。</text>
+        <text class="admin-muted theme-rule-line">• 用户可在「我的 → 交互偏好」中随时自由切换为默认晴日、冬日初雪、喜羊迎春或恢复跟随系统。</text>
       </view>
     </view>
 

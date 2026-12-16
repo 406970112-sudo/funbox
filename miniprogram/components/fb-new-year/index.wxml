@@ -1,0 +1,5 @@
+<view wx:if="{{particles.length}}" class="festival {{paused ? 'festival-paused' : ''}}" aria-hidden="true">
+  <view wx:for="{{particles}}" wx:key="id" class="fall" style="{{item.fall}}">
+    <view class="spin {{item.kind}}" style="{{item.spin}}"></view>
+  </view>
+</view>

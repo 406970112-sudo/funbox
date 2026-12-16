@@ -1,0 +1,27 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
+  <block wx:else>
+    <view class="card profile">
+      <view class="flex identity"><template is="name" data="{{c:contact}}"/><button class="link" bindtap="edit">编辑</button></view>
+      <template is="totals" data="{{sum:totals,cover:false}}"/>
+    </view>
+    <view wx:if="{{groups.length}}" class="card timeline">
+      <block wx:for="{{groups}}" wx:key="year">
+        <text class="year">{{item.year}}年</text>
+        <view class="line">
+          <view wx:for="{{item.rows}}" wx:key="id" wx:for-item="r" class="row flex" data-id="{{r.id}}" bindtap="showRecord" hover-class="fb-tap-row" role="button">
+            <view class="mark {{r.received?'':'sent'}}">{{r.received?'收':'送'}}</view>
+            <view class="grow"><view class="strong">{{r.reason}}</view><view class="sub">{{r.day}}</view></view>
+            <text class="value {{r.received?'income':'outgoing'}}">{{r.signed}}</text><view class="arrow"></view>
+          </view>
+        </view>
+      </block>
+    </view>
+    <view wx:else class="empty">还没有往来，可以从下方记第一笔</view>
+    <view class="flex actions">
+      <button class="outline" data-direction="in" bindtap="create">记收礼</button>
+      <button class="primary" data-direction="out" bindtap="create">记送礼</button>
+    </view>
+  </block>
+</view>

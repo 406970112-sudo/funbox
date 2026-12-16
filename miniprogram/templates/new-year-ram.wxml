@@ -1,0 +1,5 @@
+<view wx:if="{{themeClass === 'theme-new-year' && active}}" class="ny-ram" aria-hidden="true">
+  <view class="ny-face"><view class="ny-eyes"></view></view>
+  <view class="ny-hoof"></view>
+  <view class="ny-hoof ny-wave"></view>
+</view>

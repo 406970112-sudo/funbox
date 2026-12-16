@@ -10,6 +10,7 @@ import (
 const (
 	ThemeDefault = "default"
 	ThemeWinter  = "winter"
+	ThemeNewYear = "new-year"
 )
 
 var (
@@ -25,7 +26,7 @@ type ThemeSettings struct {
 }
 
 func IsValidTheme(id string) bool {
-	return id == ThemeDefault || id == ThemeWinter
+	return id == ThemeDefault || id == ThemeWinter || id == ThemeNewYear
 }
 
 func (s *Store) GetTheme(ctx context.Context) (ThemeSettings, error) {

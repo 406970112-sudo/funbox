@@ -116,6 +116,7 @@ test("interaction settings switches theme cleanly and syncs nav bar + snowfall s
     { id: "auto", name: "跟随系统" },
     { id: "default", name: "默认晴日" },
     { id: "winter", name: "冬日初雪" },
+    { id: "new-year", name: "喜羊迎春" },
   ]);
   assert.equal(page.data.themeSelected, 0);
   assert.equal(page.data.isWinter, false);
@@ -131,14 +132,24 @@ test("interaction settings switches theme cleanly and syncs nav bar + snowfall s
   assert.equal(env.navCalls.at(-1).backgroundColor, "#d7e7fb");
   assert.equal(env.navCalls.at(-1).animation.duration, 220);
 
+  page.selectTheme({ currentTarget: { dataset: { id: "new-year" } } });
+  assert.equal(page.data.themeSelected, 3);
+  assert.equal(page.data.isWinter, false);
+  assert.equal(page.data.themeClass, "theme-new-year");
+  assert.equal(env.navCalls.at(-1).frontColor, "#ffffff");
+  assert.equal(env.navCalls.at(-1).backgroundColor, "#c62219");
+  assert.equal(env.bgCalls.at(-1).backgroundColorBottom, "#fff7ec");
+
   page.selectTheme({ currentTarget: { dataset: { id: "auto" } } });
+  assert.equal(page.data.themeClass, "");
+  assert.equal(env.navCalls.at(-1).frontColor, "#000000");
   assert.equal(page.data.themeSelected, 0);
   assert.equal(page.data.isWinter, false);
   assert.equal(env.navCalls.at(-1).backgroundColor, "#f5f7fa");
   assert.equal(env.navCalls.at(-1).animation.duration, 220);
   page.onHide();
 
-  // Theme panel renders a single-level 3-column grid without duplicate top segmented tabs or old 2-card swatches.
+  // Theme panel renders a single-level grid without duplicate top segmented tabs or old 2-card swatches.
   const settingsWxml = fs.readFileSync(path.resolve(__dirname, "../pages/interaction-settings/index.wxml"), "utf8");
   const themePanelMatch = settingsWxml.match(/<!-- Appearance Theme Panel -->([\s\S]*?)<!-- Motion Intensity Panel -->/);
   assert.ok(themePanelMatch, "expected Appearance Theme Panel in interaction-settings/index.wxml");
@@ -240,6 +251,16 @@ test("admin theme page loads, publishes default theme with revision, and updates
   assert.deepEqual(env.requests.at(-1).data, { defaultTheme: "winter", revision: 1 });
   assert.equal(theme.getServerTheme().defaultTheme, "winter");
   assert.equal(theme.getThemeState().effectiveTheme, "winter");
+
+  page.selectTheme({ currentTarget: { dataset: { id: "new-year" } } });
+  const publishNewYear = page.publish();
+  env.confirm();
+  await publishNewYear;
+  assert.deepEqual(env.requests.at(-1).data, { defaultTheme: "new-year", revision: 2 });
+  assert.equal(page.data.currentLabel, "喜羊迎春");
+  assert.equal(theme.getThemeState().themeClass, "theme-new-year");
+  theme.setUserThemeChoice("winter");
+  assert.equal(theme.getThemeState().themeClass, "theme-winter");
 });
 
 test("home and discover stay clean without quick theme buttons while custom tabBar & snow caps are wired", () => {
@@ -324,6 +345,12 @@ test("fb-snow component scales flakes by motion level and custom-tab-bar syncs t
   assert.equal(tabBar.data.paused, true);
   tabDef.pageLifetimes.show.call(tabBar);
   assert.equal(tabBar.data.paused, false);
+  theme.setUserThemeChoice("new-year");
+  assert.equal(tabBar.data.isWinter, false);
+  assert.equal(tabBar.data.themeClass, "theme-new-year");
+  theme.setUserThemeChoice("default");
+  assert.equal(tabBar.data.themeClass, "");
+  assert.equal(tabBar.data.isWinter, false);
   tabDef.lifetimes.detached.call(tabBar);
 });
 

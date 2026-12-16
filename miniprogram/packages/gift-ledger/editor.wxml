@@ -1,0 +1,63 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
+  <block wx:else>
+    <view class="segment flex">
+      <button class="{{direction==='in'?'active':''}}" data-key="direction" data-value="in" bindtap="choose">收礼</button>
+      <button class="{{direction==='out'?'active':''}}" data-key="direction" data-value="out" bindtap="choose">送礼</button>
+    </view>
+    <view class="card money">
+      <label class="flex">¥<input class="grow {{amount.length>8?'small':''}}" type="digit" maxlength="10" placeholder="0" value="{{amount}}" bindinput="input" data-key="amount" aria-label="礼金，元"/></label>
+      <view class="flex presets">
+        <button wx:for="{{presets}}" wx:key="*this" class="{{amount==item?'active':''}}" data-key="amount" data-value="{{item}}" bindtap="choose">{{item}}</button>
+      </view>
+    </view>
+    <view class="card">
+      <view class="field flex" bindtap="selectContact" role="button">
+        <view class="icon user"></view>联系人
+        <view class="grow">{{contact ? contact.name : '选择或新建'}}<view wx:if="{{contact}}" class="sub">{{contact.subtitle}}</view></view><view class="arrow"></view>
+      </view>
+      <view class="field flex" bindtap="showReasons" role="button">
+        <view class="icon people"></view>事由<text class="grow">{{reason || '选择或自定义'}}</text><view class="arrow"></view>
+      </view>
+      <picker mode="date" start="1900-01-01" end="2199-12-31" value="{{date}}" bindchange="setDate">
+        <view class="field flex"><view class="icon calendar"></view>日期<view class="grow">{{dateLabel}}</view><view class="arrow"></view></view>
+      </picker>
+      <label class="field flex"><view class="icon note"></view>备注<input class="grow" maxlength="100" placeholder="选填" value="{{note}}" data-key="note" bindinput="input"/></label>
+    </view>
+    <view wx:if="{{hint}}" class="tip flex" bindtap="history" role="button">
+      <view class="icon history"></view>
+      <view class="grow">最近{{hint.directionLabel}} ¥{{hint.amount}}<view class="sub">{{hint.full}} · {{hint.reason}}</view></view><view class="arrow"></view>
+    </view>
+    <view class="actions flex">
+      <button class="{{id?'primary':'outline'}}" disabled="{{busy}}" loading="{{busy}}" bindtap="save">{{id?'保存修改':'保存'}}</button>
+      <button wx:if="{{!id}}" class="primary" disabled="{{busy}}" data-again="{{true}}" bindtap="save">保存并继续</button>
+    </view>
+  </block>
+  <view wx:if="{{sheet}}" class="mask" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="flex between heading">{{sheet==='history' ? '往来记录' : '选择事由'}}<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
+      <block wx:if="{{sheet==='reasons'}}">
+        <scroll-view scroll-y class="reasons">
+          <view class="choices">
+            <button wx:for="{{reasons}}" wx:key="*this" class="{{reason===item?'on':''}}" data-key="reason" data-value="{{item}}" bindtap="choose">{{item}}</button>
+          </view>
+          <block wx:if="{{customReasons.length}}">
+            <view class="strong">我的事由</view>
+            <view class="choices">
+              <button wx:for="{{customReasons}}" wx:key="*this" class="{{reason===item?'on':''}}" data-key="reason" data-value="{{item}}" bindtap="choose">{{item}}</button>
+            </view>
+          </block>
+        </scroll-view>
+        <view class="flex custom"><input class="grow" maxlength="20" placeholder="自定义事由" value="{{custom}}" bindinput="input" data-key="custom" bindconfirm="addReason" cursor-spacing="24"/><button class="primary" bindtap="addReason" loading="{{busy}}" disabled="{{busy}}">添加</button></view>
+      </block>
+      <scroll-view wx:else scroll-y class="options-scroll">
+        <view class="sub">{{contact.name}} · {{truncated?'最近 40 笔':'全部年份'}}</view>
+        <view wx:for="{{recent}}" wx:key="id" class="row flex">
+          <view class="grow">{{item.reason}}<view class="sub">{{item.full}}</view></view>
+          <template is="amount" data="{{r:item}}"/>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

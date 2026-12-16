@@ -4,18 +4,19 @@ const { getInteractionPreferences } = require("./ui-motion");
 const USER_THEME_KEY = "funboxThemePreferenceV1";
 const SERVER_THEME_KEY = "funboxServerDefaultThemeV1";
 
-const THEMES = ["default", "winter"];
-const USER_CHOICES = ["auto", "default", "winter"];
+const THEMES = ["default", "winter", "new-year"];
+const USER_CHOICES = ["auto", ...THEMES];
 const THEME_LABELS = {
   default: "默认晴日",
   winter: "冬日初雪",
+  "new-year": "喜羊迎春",
 };
 const CHOICE_LABELS = {
   auto: "跟随系统",
-  default: "默认晴日",
-  winter: "冬日初雪",
+  ...THEME_LABELS,
 };
 const NAV_BAR_COLORS = {
+  "new-year": { frontColor: "#ffffff", backgroundColor: "#c62219", bottom: "#fff7ec" },
   default: { frontColor: "#000000", backgroundColor: "#f5f7fa" },
   winter: { frontColor: "#000000", backgroundColor: "#d7e7fb" },
 };
@@ -147,7 +148,7 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
     serverRevision: normalizedServer.revision,
     effectiveTheme,
     isWinter,
-    themeClass: isWinter ? "theme-winter" : "",
+    themeClass: effectiveTheme === "default" ? "" : `theme-${effectiveTheme}`,
     themeLabel,
     serverLabel,
     choiceLabel: CHOICE_LABELS[normalizedChoice],
@@ -211,7 +212,7 @@ function applyNavigationBarTheme(effectiveTheme = getThemeState().effectiveTheme
       wx.setBackgroundColor({
         backgroundColor: colors.backgroundColor,
         backgroundColorTop: colors.backgroundColor,
-        backgroundColorBottom: theme === "winter" ? "#dfebfa" : "#f5f7fa",
+        backgroundColorBottom: colors.bottom || (theme === "winter" ? "#dfebfa" : "#f5f7fa"),
       });
     } catch (error) {
       // Ignore unsupported runtime environments.
@@ -328,6 +329,7 @@ module.exports = {
   getServerTheme,
   setServerThemeCache,
   refreshServerTheme,
+  normalizeTheme,
   resolveTheme,
   getThemeState,
   getInitialPageThemeData,

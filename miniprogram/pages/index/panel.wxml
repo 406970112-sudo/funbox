@@ -2,6 +2,7 @@
 <view class="home-page {{motionClass}} {{themeClass}}">
   <!-- Compact Refined Brand Header -->
   <view class="home-hero">
+    <include src="/templates/new-year-sky.wxml" />
     <view class="topbar">
       <view class="brand-group">
         <view class="fb-brand-lockup">
@@ -59,6 +60,7 @@
   <!-- 1+2 Bento Score Matrix -->
   <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="section-head entry-fade">
     <text class="section-title">开一局</text>
+    <include src="/templates/new-year-ram.wxml" />
     <text class="section-note">每局都算数，散场好结算</text>
   </view>
   <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="bento-grid entry-fade">

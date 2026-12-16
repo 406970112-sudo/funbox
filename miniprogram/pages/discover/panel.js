@@ -39,7 +39,7 @@ function patchData(page, next) {
 function buildToolGroups(featureEntries) {
   return {
     life: featureEntries.holidays !== "hidden",
-    notes: featureEntries.notebook !== "hidden",
+    notes: featureEntries.notebook !== "hidden" || ["visible", "maintenance"].includes(featureEntries.giftLedger),
     fun: featureEntries.meetups === "visible" || featureEntries.meetups === "maintenance" || featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
   };
 }
@@ -134,10 +134,12 @@ Component({
       if (!TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
-      wx.navigateTo({ url: discoverPath(id, id === "notebook" && Boolean(getAccessToken())) });
+      wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken())) });
     },
 
     openHolidays() { this.openTool("holidays"); },
+
+    openGiftLedger() { this.openTool("giftLedger"); },
 
     openNotebook() { this.openTool("notebook"); },
 

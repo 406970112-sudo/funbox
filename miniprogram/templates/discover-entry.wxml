@@ -14,6 +14,17 @@
   </view>
 </template>
 
+<template name="discover-gift-ledger">
+  <view class="discover-card gift-ledger-entry" bindtap="openGiftLedger" hover-class="discover-card-pressed" role="button" aria-label="人情簿，收礼送礼，往来可查">
+    <text class="discover-title">人情簿</text>
+    <view class="discover-copy">
+      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '收礼送礼'}}</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">往来可查</text>
+    </view>
+    <fb-asset class="discover-entry-art" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>
+
 <template name="discover-memes">
   <view class="discover-card meme-entry" bindtap="openMemes" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="表情包，{{status === 'maintenance' ? '维护中' : '分类搜图，热门排行'}}">
     <text class="discover-title">表情包</text>

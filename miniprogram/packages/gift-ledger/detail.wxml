@@ -1,0 +1,16 @@
+<import src="./shared.wxml"/>
+<view class="ledger {{themeClass}}">
+  <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
+  <block wx:else>
+    <view class="card">
+      <view class="detail">{{row.directionLabel}}<view class="number {{row.received?'income':'outgoing'}}">¥{{row.amount}}</view></view>
+      <view class="field flex" bindtap="person" role="button">联系人<view class="grow">{{contact.name}}<view class="sub">{{contact.subtitle}}</view></view><view class="arrow"></view></view>
+      <view class="field flex">事由<text class="grow">{{row.reason}}</text></view>
+      <view class="field flex">日期<text class="grow">{{row.full}}</text></view>
+      <view class="field flex">备注<text class="grow">{{note || '无'}}</text></view>
+    </view>
+    <button class="tip flex" bindtap="person"><view class="icon history"></view><text class="grow">查看与{{contact.name}}的往来</text><view class="arrow"></view></button>
+    <button class="danger" loading="{{busy}}" disabled="{{busy}}" bindtap="remove">删除记录</button>
+    <view class="actions flex"><button class="primary" bindtap="edit" disabled="{{busy}}">编辑记录</button></view>
+  </block>
+</view>

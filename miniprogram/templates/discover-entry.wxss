@@ -17,6 +17,7 @@
 }
 
 .notebook-entry { background: #eaf2ff; }
+.gift-ledger-entry { background: linear-gradient(120deg,#f5fffc,#d9f5ed); }
 .meme-entry { background: #eeeaff; }
 .holiday-entry { background: #e8f7f1; }
 
@@ -97,3 +98,7 @@
 .meetup-entry .discover-desc { color: #405f87; }
 .meetup-entry .discover-entry-art { width: 122rpx; height: 122rpx; justify-self: center; }
 .theme-winter .meetup-entry { background: linear-gradient(140deg, #ecf8ff, #cbdeff); }
+
+.theme-winter .gift-ledger-entry { background: linear-gradient(130deg,#edfaff,#d3edf9); }
+.theme-new-year .gift-ledger-entry { background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat, linear-gradient(140deg,#ffe2d0,#fff5e7); }
+.theme-new-year .gift-ledger-entry .discover-desc { color: var(--fb-muted); }

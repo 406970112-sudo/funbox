@@ -62,9 +62,14 @@
     "fb-asset": "/components/fb-asset/index",
     "fb-toast": "/components/fb-toast/index",
     "fb-confetti": "/components/fb-confetti/index",
+    "fb-new-year": "/components/fb-new-year/index",
     "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [
+    {
+      "root": "packages/gift-ledger",
+      "pages": ["index", "editor", "person", "detail", "contacts", "contact"]
+    },
     {
       "root": "packages/meetups",
       "pages": ["list/index", "detail/index", "create/index"]
