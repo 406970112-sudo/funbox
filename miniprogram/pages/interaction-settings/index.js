@@ -1,6 +1,7 @@
 const { withTemplate } = require("../../utils/template-host");
 const { getInteractionPreferences, setInteractionPreferences, motionClass } = require("../../utils/ui-motion");
-const { USER_CHOICES, getThemeChoices, buildThemeChoices, getThemeState, setUserThemeChoice, watchTheme, applyNavigationBarTheme } = require("../../utils/theme");
+const { getThemeState, watchTheme, applyNavigationBarTheme } = require("../../utils/theme");
+const { themeCard } = require("../../utils/theme-card");
 const haptics = require("../../utils/haptics");
 
 const levels = [
@@ -9,13 +10,6 @@ const levels = [
   { id: "off", name: "关闭", hint: "关闭主题特效和页面动画，保留文字提示、主题配色与长按确认。" },
 ];
 
-function buildThemeHint(state) {
-  if (state.userChoice === "auto") {
-    return `跟随系统默认（当前${state.serverLabel}），官方更新后自动同步。`;
-  }
-  return `已固定为「${state.themeLabel}」，不会受系统默认主题切换影响。`;
-}
-
 Page(withTemplate("account.preferences", {
   data: {
     levels,
@@ -23,12 +17,10 @@ Page(withTemplate("account.preferences", {
     prefs: { motion: "full" },
     sampleDone: false,
     confetti: 0,
-    themeChoices: buildThemeChoices(USER_CHOICES),
-    themeSelected: 0,
+    currentTheme: null,
     themeState: getThemeState(),
     themeClass: "",
     isWinter: false,
-    themeHint: "",
     options: [
       { id: "haptics", name: "操作震动", hint: "点选、提交成功时提供触感反馈" },
       { id: "turnReminder", name: "游戏轮次提醒", hint: "炸金花轮到我时单独震动一次" },
@@ -57,14 +49,11 @@ Page(withTemplate("account.preferences", {
 
   applyThemeState(state, options = {}) {
     const { animateNav = false } = options;
-    const choices = getThemeChoices();
     this.setData({
       themeState: state,
-      themeSelected: Math.max(0, choices.indexOf(state.userChoice)),
-      ...(choices.length !== this.data.themeChoices.length ? { themeChoices: buildThemeChoices(choices) } : {}),
+      currentTheme: themeCard(state.userChoice),
       themeClass: state.themeClass,
       isWinter: state.isWinter,
-      themeHint: buildThemeHint(state),
     });
     applyNavigationBarTheme(state.effectiveTheme, { animate: animateNav });
   },
@@ -79,11 +68,8 @@ Page(withTemplate("account.preferences", {
     });
   },
 
-  selectTheme(event) {
-    const choice = event.currentTarget.dataset.id;
-    if (!getThemeChoices().includes(choice) || choice === this.data.themeState.userChoice) return;
-    if (setUserThemeChoice(choice) !== choice) return;
-    if (haptics && haptics.tapLight) haptics.tapLight();
+  openThemeSettings() {
+    wx.navigateTo({ url: "/pages/theme-settings/index" });
   },
 
   selectLevel(event) {

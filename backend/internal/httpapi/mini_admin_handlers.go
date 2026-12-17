@@ -18,6 +18,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 		mux.HandleFunc(pattern, api.withAuth(api.withMiniAdmin(permission, api.withAPIPipeline(handler))))
 	}
 	registerTemplateRoutes(mux, api, register)
+	registerRewards(mux, api)
 	register("GET /api/v1/mini-admin/session", "", api.handleMiniAdminSession)
 	register("GET /api/v1/mini-admin/summary", "", api.handleMiniAdminSummary)
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
@@ -311,6 +312,10 @@ func (s *Server) handleMiniPublicTheme(w http.ResponseWriter, r *http.Request) {
 	// Any member of the mini-program workbench can try themes locally.
 	// Publishing still requires features.manage. Never expose the publisher here.
 	if account, ok := authenticatedUserFromContext(r.Context()); ok {
+		if ids, err := s.authService.MiniAdmin().Owned(r.Context(), account.ID); err == nil && len(ids) > 0 {
+			payload["ownedThemeIds"] = ids
+			payload["themeUserId"] = account.ID
+		}
 		grant, err := s.authService.MiniAdmin().GetGrant(r.Context(), account.ID)
 		if err == nil && (grant.Owner || len(grant.Permissions) > 0) {
 			payload["festivalAdminId"] = account.ID

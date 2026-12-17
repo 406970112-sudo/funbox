@@ -152,12 +152,7 @@ Component({
       });
       this.retryEntries();
       this.loadProfile();
-    },
-
-    onPanelScroll(event) {
-      if (this.data.active && this.data.festivalId && this.data.festivalMotion !== "off") {
-        this.triggerEvent("panelscroll", { scrollTop: event.detail.scrollTop });
-      }
+      this.loadPoints();
     },
 
     onPullDownRefresh() {
@@ -165,6 +160,7 @@ Component({
       this.setData({ refreshing: true });
       this.retryEntries();
       const refresh = this.loadProfile();
+      this.loadPoints();
       this._refresh = refresh;
       refresh.finally(() => {
         if (this._refresh !== refresh) return;
@@ -209,6 +205,8 @@ Component({
     },
 
     resetLoggedOut() {
+      this.pointsToken = "";
+      patchData(this, { pointsInfo: null });
       this.workbenchToken = "";
       patchData(this, {
         isLoggedIn: false,
@@ -227,6 +225,22 @@ Component({
       patchData(this, {
         ...buildUserPatch(user),
         ...computeRecordLayout(true, this.data.featureEntries, this.data.discoverEntries),
+      });
+    },
+
+    loadPoints() {
+      const token = getAccessToken();
+      if (!token) return;
+      const generation = this.loadGeneration;
+      if (this.pointsToken !== token) patchData(this, { pointsInfo: null });
+      this.pointsToken = token;
+      request({ path: "/miniprogram/points", bearerToken: token }).then(({ wallet }) => {
+        if (generation === this.loadGeneration && token === getAccessToken() && wallet) {
+          const { balance, signed, reward } = wallet;
+          patchData(this, { pointsInfo: { balance, signed, reward } });
+        }
+      }).catch(() => {
+        if (generation === this.loadGeneration) patchData(this, { pointsInfo: null });
       });
     },
 
@@ -284,6 +298,7 @@ Component({
 
     retryLoad() {
       this.loadProfile();
+      this.loadPoints();
     },
 
     handleAvatarError() {
@@ -299,6 +314,11 @@ Component({
         return;
       }
       wx.navigateTo({ url: "/pages/game-history/index" });
+    },
+
+    openPoints() {
+      const page = "/packages/points/index";
+      wx.navigateTo({ url: getAccessToken() ? page : "/pages/auth/index?returnTo=" + encodeURIComponent(page) });
     },
 
     openAuth() {

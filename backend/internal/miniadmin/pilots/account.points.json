@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.points",
+  "blocks": [
+    {"type":"daily","title":"每日签到","onTap":"sign"},
+    {"type":"store","title":"权益商城","subtitle":"兑换主题和高级功能","onTap":"openStore"},
+    {"type":"recent","title":"最近明细"}
+  ]
+}

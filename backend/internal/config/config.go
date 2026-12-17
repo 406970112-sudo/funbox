@@ -243,6 +243,11 @@ type VolcConfig struct {
 }
 
 type WeChatMiniProgramConfig struct {
+	OfferID        string
+	PaymentKey     string
+	PushToken      string
+	PushAES        string
+	Products       string
 	AppID          string
 	AppSecret      string
 	Page           string
@@ -458,6 +463,11 @@ func Load() (Config, error) {
 			ResourceID: envFirst("VOLC_RESOURCE_ID", ""),
 		},
 		WeChatMiniProgram: WeChatMiniProgramConfig{
+			OfferID:        os.Getenv("WECHAT_XPAY_OFFER_ID"),
+			PaymentKey:     os.Getenv("WECHAT_XPAY_APP_KEY"),
+			PushToken:      os.Getenv("WECHAT_XPAY_TOKEN"),
+			PushAES:        os.Getenv("WECHAT_XPAY_ENCODING_AES_KEY"),
+			Products:       os.Getenv("WECHAT_XPAY_PRODUCTS"),
 			AppID:          envFirst("WECHAT_MINIPROGRAM_APP_ID", ""),
 			AppSecret:      envFirst("WECHAT_MINIPROGRAM_APP_SECRET", ""),
 			Page:           envFirst("WECHAT_MINIPROGRAM_CODE_PAGE", "pages/score/room/index"),

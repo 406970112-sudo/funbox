@@ -1,0 +1,155 @@
+/* Role artwork is decorative. All copy, badges, numbers and hit targets stay native. */
+.home-page.role-skin, .discover-page.role-skin, .profile-page.role-skin {
+  position: relative;
+  background: linear-gradient(180deg, var(--role-base) 0, var(--role-top) 124rpx, var(--role-base) 440rpx);
+  color: var(--role-ink);
+}
+.role-portrait {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.role-skin .fb-brand-icon, .role-skin .website-logo { border-radius: 0; box-shadow: none; }
+.role-skin .brand-group { flex-wrap: nowrap; gap: 9rpx; }
+.role-skin .fb-brand { font-size: 36rpx; letter-spacing: -1rpx; white-space: nowrap; }
+.role-skin .brand-tag {
+  display: block;
+  font-size: 20rpx;
+  padding: 4rpx 9rpx;
+  white-space: nowrap;
+}
+.role-skin .brand-tag, .role-skin .account-pill, .role-skin .settings-pill,
+.role-skin .quick-code-btn, .role-skin .discover-search, .role-skin .recent-section,
+.role-skin .category-seg, .role-skin .service-list, .role-skin .discover-empty {
+  background: var(--role-card);
+  color: var(--role-accent);
+  border-color: var(--role-edge);
+  box-shadow: none;
+}
+.role-skin .account-name, .role-skin .account-arrow, .role-skin .settings-pill-arrow,
+.role-skin .discover-accent, .role-skin .discover-more, .role-skin .holiday-banner-right,
+.role-skin .service-row-arrow, .role-skin .search-empty-reset { color: var(--role-accent); }
+.role-skin .quick-scan-btn, .role-skin .account-dot, .role-skin .holiday-mini-month,
+.role-skin .category-thumb {
+  background: var(--role-accent);
+  color: var(--role-contrast);
+  box-shadow: none;
+}
+.role-skin.theme-role-zenitsu .quick-scan-btn { color: #382100; background: linear-gradient(130deg,#ffcf4b,#efa325); }
+.role-skin .quick-code-btn, .role-skin .recent-label, .role-skin .category-seg-item,
+.role-skin .discover-search-input, .role-skin .search-empty-title { color: var(--role-ink); }
+.role-skin .category-seg-active { color: var(--role-contrast); }
+.role-skin .section-title::before, .role-skin .group-title::before {
+  content: "◈";
+  margin-right: 8rpx;
+  color: var(--role-accent);
+}
+.role-skin .fb-brand, .role-skin .section-title, .role-skin .discover-headline,
+.role-skin .group-title, .role-skin .scene-title, .role-skin .discover-title,
+.role-skin .history-entry-title, .role-skin .holiday-banner-title, .role-skin .website-title,
+.role-skin .meetup-title, .role-skin .service-row-title, .role-skin .feedback-title { color: var(--role-ink); }
+.role-skin .group-note, .role-skin .section-note, .role-skin .discover-sub,
+.role-skin .discover-card .discover-desc, .role-skin .scene-card .bento-desc,
+.role-skin .history-entry-desc, .role-skin .service-row-desc, .role-skin .feedback-desc,
+.role-skin .meetup-caption, .role-skin .holiday-banner-desc, .role-skin .website-address,
+.role-skin .profile-footer, .role-skin .discover-footer { color: var(--role-muted); }
+
+.role-skin .scene-card, .role-skin .discover-card, .role-skin .profile-card,
+.role-skin .meetup-strip, .role-skin .holiday-banner, .role-skin .website-card,
+.role-skin .content-bento .profile-card, .role-skin .discover-pair .discover-card {
+  border: 1rpx solid var(--role-edge);
+  border-radius: 26rpx;
+  background: linear-gradient(120deg, var(--role-card) 20%, var(--role-tint));
+  box-shadow: none;
+}
+.role-skin .poker-card, .role-skin .discover-pair .notebook-entry,
+.role-skin .discover-grid-slot:nth-child(even) .discover-card,
+.role-skin .content-bento .profile-bento-slot:nth-child(even) .profile-card {
+  background: linear-gradient(120deg, var(--role-card), var(--role-shade));
+}
+.role-skin .service-row + .service-row { border-color: var(--role-edge); }
+.role-skin .scene-tag, .role-skin .discover-custom-btn, .role-skin .recent-pill,
+.role-skin .meetup-add, .role-skin .website-button, .role-skin .search-hint-chip {
+  color: var(--role-accent);
+  background: var(--role-tint);
+  border-color: var(--role-edge);
+}
+.role-skin .mahjong-card, .role-skin .holiday-entry, .role-skin .identity-card,
+.role-skin .guest-card {
+  position: relative;
+  overflow: hidden;
+  background: #151421;
+  border-color: var(--role-edge);
+}
+.role-skin .mahjong-card::after { display: none; }
+.role-skin .holiday-entry .discover-title, .role-skin .holiday-entry-status,
+.role-skin .holiday-entry-count, .role-skin .holiday-entry-footer,
+.role-skin .identity-card .avatar, .role-skin .identity-copy, .role-skin .identity-edit-chip,
+.role-skin .guest-identity, .role-skin .guest-cta { position: relative; }
+.role-skin .identity-copy { max-width: 40%; margin-right: auto; }
+.role-skin .identity-card .avatar { border-color: var(--role-glow); border-radius: 50%; }
+.role-skin .avatar-fallback, .role-skin .identity-badge, .role-skin .mahjong-card .scene-tag {
+  background: rgba(13,16,30,.84);
+  color: var(--role-glow);
+  box-shadow: inset 0 0 0 1rpx var(--role-glow);
+}
+.role-skin .mahjong-card .scene-title, .role-skin .mahjong-card .scene-desc,
+.role-skin .holiday-entry .discover-title, .role-skin .holiday-entry .discover-desc,
+.role-skin .identity-name, .role-skin .identity-meta, .role-skin .identity-date,
+.role-skin .guest-title, .role-skin .guest-desc {
+  color: #fffbf6;
+  text-shadow: 0 1rpx 5rpx #0c0c1f, 0 0 9rpx #111126;
+}
+.role-skin .holiday-entry-count { color: var(--role-glow); }
+.role-skin .identity-edit-chip, .role-skin .guest-cta {
+  background: rgba(12,14,26,.8);
+  color: #fffaf4;
+  border: 1rpx solid rgba(255,255,255,.38);
+}
+.role-skin .identity-meta, .role-skin .identity-date { white-space: nowrap; }
+.role-skin .guest-identity { max-width: 59%; }
+.role-skin .guest-desc { font-size: 21rpx; }
+.role-skin .discover-grid-slot:not(:only-child) .holiday-entry .role-portrait { opacity: .39; }
+@media (max-width: 355px) {
+  .role-skin .fb-brand { font-size: 32rpx; }
+  .role-skin .brand-tag { font-size: 19rpx; padding: 4rpx 6rpx; }
+}
+
+
+.role-skin .discover-slot, .role-skin .service-list { position: relative; }
+.role-mark {
+  position: absolute;
+  top: 8rpx;
+  right: 16rpx;
+  width: 84rpx;
+  height: 84rpx;
+  opacity: .22;
+  pointer-events: none;
+  transform: rotate(12deg);
+  z-index: 1;
+}
+.role-skin .discover-hero .role-mark { width: 125rpx; height: 125rpx; opacity: .36; }
+.role-skin .service-list .role-mark {
+  top: auto;
+  right: 48rpx;
+  bottom: 44rpx;
+  width: 188rpx;
+  height: 188rpx;
+  opacity: .12;
+}
+
+/* The native bar and the first pixel of each panel share --role-base. */
+.role-skin .resume-card {
+  background: linear-gradient(110deg, var(--role-accent), var(--role-glow));
+  color: var(--role-contrast);
+  box-shadow: 0 10rpx 26rpx var(--role-edge);
+}
+.role-skin .resume-title, .role-skin .resume-status-text { color: inherit; }
+.role-skin .resume-live-dot { background: currentColor; }
+.role-skin .resume-button { color: var(--role-accent); background: var(--role-card); }
+.role-skin .role-portrait-placeholder { left: -9%; }
+.role-skin .identity-card, .role-skin .guest-card { background-color: #141522; }
+.role-skin .resume-copy { color: inherit; }

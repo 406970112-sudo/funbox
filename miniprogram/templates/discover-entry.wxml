@@ -41,6 +41,10 @@
 
 <template name="discover-holidays">
   <view class="discover-card holiday-entry" bindtap="openHolidays" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="节假日倒计时，{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}">
+    <block wx:if="{{roleTheme}}">
+      <image class="role-portrait" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
+      <fb-role-hd class="role-portrait" art="{{roleTheme.key}}" />
+    </block>
     <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
     <text class="discover-title">节假日倒计时</text>
     <text class="discover-desc holiday-entry-status">{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}</text>
@@ -49,7 +53,7 @@
         <text wx:if="{{card.state === 'holiday'}}">第</text><text class="holiday-entry-number">{{card.count}}</text><text>天</text>
       </block>
     </view>
-    <fb-asset class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset wx:if="{{!roleTheme}}" class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
     <view class="holiday-entry-footer">
       <text wx:if="{{card.dateLabel}}" class="discover-desc">{{card.dateLabel}}</text>
       <text wx:if="{{card.isMakeupDay}}" class="discover-desc holiday-workday">今天调休上班</text>

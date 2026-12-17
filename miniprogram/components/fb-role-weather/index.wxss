@@ -1,0 +1,110 @@
+@import "./motifs.wxss";
+
+/* Each lane spans the viewport or the preview. Only transforms and opacity
+   change during playback. No timers or repeated setData calls are needed. */
+:host { pointer-events: none; }
+.air {
+  position: fixed; inset: 0 0 calc(108rpx + env(safe-area-inset-bottom));
+  z-index: 89; pointer-events: none; overflow: hidden;
+}
+.compact { position: absolute; inset: 0; z-index: auto; }
+.lane {
+  position: absolute; height: 100%; top: 0; left: var(--lane);
+  width: var(--size); pointer-events: none;
+  animation: descend var(--time) linear var(--offset) infinite;
+}
+.rise .lane, .float .lane { animation-direction: reverse; }
+.float .lane:nth-child(odd) { animation-direction: normal; }
+.sweep .lane {
+  width: 100%; height: var(--size); left: 0; top: var(--lane);
+  animation-name: breeze;
+}
+.drift {
+  width: var(--size); height: var(--size); opacity: var(--alpha);
+  animation: wander 3.7s ease-in-out var(--offset) alternate infinite;
+}
+.lane:nth-child(odd) .drift { animation-direction: alternate-reverse; animation-duration: 2.2s; }
+.sweep .drift { animation-name: gust; }
+.rain .drift { animation-name: glint; }
+.grain, .accent {
+  width: 100%; height: 100%; pointer-events: none;
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+}
+.grain { animation: tumble 5s linear var(--offset) infinite; }
+.grain.large { width: 134%; height: 134%; animation-duration: 8s; }
+.rain .grain, .sweep .grain, .water .grain, .ember .grain { animation-name: shimmer; }
+.butterfly .grain.large { animation: beat .83s ease-in-out var(--offset) infinite; }
+.mist .grain { width: 320%; }
+.accent {
+  position: absolute; left: -1%; top: 34%; width: 146rpx; height: 146rpx;
+  animation: bloom 6.5s ease-out -1.3s infinite;
+}
+.water .accent, .mist .accent, .leaf .accent, .scale .accent, .moon .accent, .string .accent {
+  animation-name: roll; width: 226rpx;
+}
+.bolt .accent, .storm .accent, .claw .accent {
+  animation-name: strike; width: 202rpx; height: 252rpx;
+}
+.ember .accent { animation-name: kindle; height: 198rpx; top: 77%; }
+.compass .accent, .ice .accent, .beads .accent { animation-name: spin; }
+.butterfly .accent, .flower .accent { animation-name: flutter; width: 98rpx; }
+.air .echo { left: auto; right: -1%; top: 64%; animation-delay: -4.4s; }
+.compact .accent { width: 88rpx; height: 88rpx; left: 40%; top: 13%; }
+.compact .echo { top: 68%; left: 86%; }
+.compact .drift { opacity: .42; }
+.paused .lane, .paused .drift, .paused .grain, .paused .accent { animation-play-state: paused; }
+@keyframes descend {
+  0% { transform: translate3d(0,-8%,0); opacity: 0; }
+  11%, 88% { opacity: 1; }
+  100% { transform: translate3d(0,104%,0); opacity: 0; }
+}
+@keyframes breeze {
+  0% { transform: translate3d(-14%,0,0); opacity: 0; }
+  15%, 80% { opacity: 1; }
+  100% { transform: translate3d(104%,0,0); opacity: 0; }
+}
+@keyframes wander {
+  from { transform: translateX(-44rpx) rotate(-23deg); }
+  to { transform: translateX(38rpx) rotate(26deg); }
+}
+@keyframes gust {
+  from { transform: translateY(-56rpx) rotate(-15deg); }
+  to { transform: translateY(42rpx) rotate(5deg); }
+}
+@keyframes glint { from { opacity: .32; } to { opacity: .9; } }
+@keyframes tumble { to { transform: rotate(360deg); } }
+@keyframes shimmer { 50% { transform: scale(.65); opacity: .46; } }
+@keyframes beat {
+  0%, 100% { transform: scaleX(1) rotate(9deg); }
+  50% { transform: scaleX(.29) rotate(-17deg); }
+}
+@keyframes bloom {
+  0%, 68%, 100% { opacity: 0; transform: scale(.25); }
+  14% { opacity: .56; }
+  55% { opacity: 0; transform: scale(1.32); }
+}
+@keyframes roll {
+  0% { opacity: 0; transform: translate(-48%,32%) rotate(-12deg); }
+  27% { opacity: .54; }
+  64%, 100% { opacity: 0; transform: translate(29%,-37%) rotate(16deg); }
+}
+@keyframes strike {
+  0%, 13% { opacity: 0; transform: translate(23%,-15%) scale(.65); }
+  18% { opacity: .66; }
+  37%, 100% { opacity: 0; transform: translate(-16%,12%) scale(1.03); }
+}
+@keyframes kindle {
+  0%, 100% { opacity: 0; transform: scale(.55); }
+  19% { opacity: .43; }
+  61% { opacity: 0; transform: translate(13%,-70%) scale(1.16) rotate(18deg); }
+}
+@keyframes spin {
+  0% { opacity: 0; transform: rotate(-60deg) scale(.3); }
+  22% { opacity: .54; }
+  68%, 100% { opacity: 0; transform: rotate(115deg) scale(1.15); }
+}
+@keyframes flutter {
+  0% { opacity: 0; transform: translate(-56%,70%) scale(.36) rotate(-30deg); }
+  27% { opacity: .52; transform: translate(5%,12%) scale(.82) rotate(11deg); }
+  69%, 100% { opacity: 0; transform: translate(39%,-135%) scale(.49) rotate(69deg); }
+}

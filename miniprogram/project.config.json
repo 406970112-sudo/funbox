@@ -29,6 +29,10 @@
     ],
     "include": [
       {
+        "value": "packages/admin/role-art/images",
+        "type": "folder"
+      },
+      {
         "value": "packages/meetups/assets",
         "type": "folder"
       },

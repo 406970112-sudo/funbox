@@ -1,4 +1,4 @@
-<import src="/templates/theme-tile.wxml" />
+<import src="/templates/theme-art.wxml" />
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="preferences {{motionClass}} {{themeClass}} {{themeState.festivalId ? 'festive' : ''}}" style="{{themeState.festivalStyle}}">
@@ -12,34 +12,16 @@
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
     <block wx:elif="{{region.type === 'appearance'}}">
-      <view class="fb-card level-panel fb-snow-host theme-panel{{region.skin}}">
+      <button class="fb-card theme-link fb-snow-host{{region.skin}}" bindtap="openThemeSettings"
+        hover-class="fb-tap-card" aria-label="{{region.title}}，{{themeState.summaryLabel}}">
         <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-        <view class="pref-head-row">
-          <text class="pref-heading pref-heading-inline">{{region.title}}</text>
-          <text class="theme-default-pill">系统默认：{{themeState.serverLabel}}</text>
+        <view class="theme-thumb" style="background:{{currentTheme.background}}">
+          <template is="theme-art" data="{{item:currentTheme}}" />
         </view>
-
-        <view class="theme-grid" role="radiogroup" aria-label="外观主题">
-          <block wx:for="{{themeChoices}}" wx:key="id">
-            <view wx:if="{{index === 3}}" class="festival-title">节日主题 · 管理员本机试用</view>
-            <view
-              class="theme-tile {{themeState.userChoice === item.id ? 'theme-tile--active' : ''}}"
-              data-id="{{item.id}}"
-              bindtap="selectTheme"
-              hover-class="fb-tap-card"
-              hover-start-time="0"
-              hover-stay-time="100"
-              role="radio"
-              aria-checked="{{themeState.userChoice === item.id}}"
-              aria-label="{{item.ariaLabel}}"
-            >
-              <template is="theme-tile" data="{{item, selected: themeState.userChoice === item.id}}" />
-            </view>
-          </block>
-        </view>
-
-        <text class="pref-hint" role="status">{{themeHint}}</text>
-      </view>
+        <text class="theme-link-title">{{region.title}}</text>
+        <text class="theme-link-value">{{currentTheme.title}}</text>
+        <view class="theme-arrow" aria-hidden="true"></view>
+      </button>
     </block>
     <block wx:elif="{{region.type === 'motion'}}">
       <view class="fb-card level-panel motion-panel fb-snow-host{{region.skin}}">

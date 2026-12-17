@@ -1,8 +1,141 @@
-:host { display: block; pointer-events: none; }
-.layer { pointer-events: none; overflow: hidden; }
-.layer-weather { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 80; }
-.layer-tab.layer-weather { bottom: calc(104rpx + env(safe-area-inset-bottom)); }
-.layer-header, .layer-scene { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
-.paint { display: block; width: 100%; height: 100%; pointer-events: none; }
-.play { position: absolute; z-index: 1; top: 17%; bottom: 17%; left: 10%; right: 10%; pointer-events: auto; }
-.fallback { position: absolute; top: 8%; left: 15%; width: 70%; height: 70%; }
+@import "./weather.wxss";
+@import "./scene.wxss";
+
+.festival-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7rpx;
+  padding: 3rpx 16rpx 3rpx 6rpx;
+  border-radius: 99rpx;
+  background: rgba(255, 255, 255, .94);
+  color: var(--fest-primary);
+  font-size: 23rpx;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.festival-caption { font-size: 21rpx; padding: 6rpx 16rpx; }
+.emblem { width: 40rpx; height: 40rpx; }
+
+/* The masthead and interactive art follow their respective scroll panels. */
+.sky, .stage {
+  position: absolute;
+  top: 0; bottom: 0; left: 0; right: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* One 196 x 96 sheet holds a 54px square and the wider 140px discovery art. */
+.mark {
+  position: absolute;
+  top: 0;
+  left: 65.385%;
+  width: 13.846%;
+  height: 100%;
+  overflow: hidden;
+  animation: mark-sway 6s ease-in-out infinite;
+}
+.banner { position: absolute; width: 362.963%; height: 177.778%; left: 0; top: 0; }
+.mark.wide { left: auto; right: 0; width: 35.897%; animation-name: sky-breathe; }
+.wide .banner { width: 140%; height: 100%; left: auto; right: 0; }
+.theme-labour .mark.compact { animation: gear-turn 32s linear infinite; }
+.theme-dragon-boat .mark.compact,
+.theme-lantern .mark.compact { transform-origin: 50% top; animation-name: pendant; }
+.sky-lantern {
+  position: absolute;
+  width: 5%;
+  height: 21%;
+  top: 51%;
+  right: 6%;
+  animation: lantern-rise 12s ease-in-out infinite;
+}
+
+@keyframes mark-sway {
+  0%, 100% { transform: translateY(3%) rotate(-4deg); }
+  50% { transform: translateY(-3%) rotate(4deg); }
+}
+@keyframes pendant {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes gear-turn { to { transform: rotate(360deg); } }
+@keyframes sky-breathe {
+  0%, 100% { opacity: .87; }
+  50% { opacity: 1; transform: translateY(-1.5%); }
+}
+@keyframes lantern-rise {
+  0% { transform: translate(0, 130%); opacity: 0; }
+  26%, 70% { opacity: .95; }
+  50% { transform: translate(20%, -55%); }
+  100% { transform: translate(-12%, -240%); opacity: 0; }
+}
+
+.stage .hero {
+  position: absolute;
+  bottom: 15%;
+  left: 10%;
+  width: 80%;
+  height: 64%;
+}
+.portrait { display: block; width: 100%; height: 100%; }
+.play { position: absolute; z-index: 5; top: 17%; bottom: 17%; left: 13%; right: 13%; pointer-events: auto; }
+.moon {
+  position: absolute;
+  left: 59%;
+  top: 11%;
+  width: 20%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff9cf, #ffc550 80%);
+  box-shadow: 0 0 15rpx #ffcd5680;
+  animation: sky-breathe 6s ease-in-out infinite;
+}
+
+/* Anchor each oar at its rower's hand, with a slight stagger on the stroke. */
+.theme-dragon-boat .hero { height: 69%; bottom: 18%; }
+.oar {
+  position: absolute;
+  left: 45%;
+  top: 62%;
+  width: 1.7%;
+  height: 43%;
+  border-radius: 3rpx;
+  background: linear-gradient(90deg, #70331a, #ffd48a, #854224);
+  transform-origin: top center;
+  transform: rotate(20deg);
+  animation: paddle 1.8s ease-in-out infinite;
+}
+.oar::after {
+  content: "";
+  position: absolute;
+  bottom: -9%;
+  left: -55%;
+  width: 210%;
+  height: 35%;
+  border-radius: 30% 30% 45% 45%;
+  background: linear-gradient(105deg, #d9541a, #fcae30);
+}
+.oar.stern { left: 28%; animation-delay: -.09s; }
+.oar.bow { left: 62%; animation-delay: .09s; }
+.stage.playing .oar { animation: sprint .933s ease-in-out 3; }
+@keyframes sprint {
+  0%, 100% { transform: rotate(-31deg); }
+  30% { transform: rotate(0) scaleY(1.1); }
+  65% { transform: rotate(36deg); }
+  81% { transform: rotate(4deg) scaleY(.78); }
+}
+@keyframes paddle {
+  0%, 100% { transform: rotate(-25deg); }
+  30% { transform: rotate(0) scaleY(1.08); }
+  60% { transform: rotate(30deg); }
+  80% { transform: rotate(2deg) scaleY(.8); }
+}
+
+.light .mark, .light .sky-lantern, .light .moon { animation-duration: 16s; }
+.theme-labour.light .mark.compact { animation-duration: 50s; }
+.light .oar { animation-duration: 3.6s; }
+.paused .mark, .paused .sky-lantern, .paused .oar, .paused .moon { animation-play-state: paused; }
+.off.sky .mark.compact, .off .mark, .off .sky-lantern, .off .oar, .off .moon { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sky .mark.compact, .sky .mark, .sky .sky-lantern, .stage .oar, .stage.playing .oar, .stage .moon { animation: none; }
+}

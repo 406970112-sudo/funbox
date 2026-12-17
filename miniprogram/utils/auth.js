@@ -210,6 +210,7 @@ function getAuthErrorMessage(error) {
 }
 
 module.exports = {
+  getWeChatCode,
   bindWeChat,
   loginWithWeChat,
   clearSession,

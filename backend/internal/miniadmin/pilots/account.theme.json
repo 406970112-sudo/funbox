@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.theme",
+  "blocks": [
+    {
+      "type": "preview",
+      "density": "comfortable",
+      "tone": "plain",
+      "onTap": "applyTheme"
+    },
+    {
+      "type": "choices",
+      "density": "comfortable",
+      "tone": "plain",
+      "hint": "选择「跟随系统」后，主题将随系统默认设置更新。",
+      "festivalHint": "已解锁的节日主题可随时切换",
+      "onTap": "previewTheme"
+    }
+  ]
+}

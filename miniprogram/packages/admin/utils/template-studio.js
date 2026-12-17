@@ -6,6 +6,7 @@ function pagesFor(session) {
 }
 
 const labels = {
+  daily: "每日签到", store: "权益商城",
   identity: "个人信息", portrait: "头像", nickname: "昵称", account: "账号", footer: "页尾",
   appearance: "主题", motion: "动效", options: "偏好", example: "示例", summary: "概览", ranges: "时段",
   matches: "牌局", paging: "分页", welcome: "欢迎语", signIn: "登录", guest: "访客", brand: "品牌",

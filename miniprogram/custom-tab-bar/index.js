@@ -23,6 +23,7 @@ function buildInitialData() {
     selected: routeIndex >= 0 ? routeIndex : 0,
     isWinter: Boolean(theme.isWinter),
     themeClass: theme.themeClass || "",
+    roleStyle: theme.roleTheme ? theme.roleTheme.style : "",
     festivalStyle: theme.festivalStyle || "",
     hidden: false,
     paused: false,
@@ -44,6 +45,8 @@ Component({
         }
         initialSync = false;
         if (this.data.isWinter !== state.isWinter) next.isWinter = state.isWinter;
+        const roleStyle = state.roleTheme ? state.roleTheme.style : "";
+        if (roleStyle !== this.data.roleStyle) next.roleStyle = roleStyle;
         if (this.data.festivalStyle !== state.festivalStyle) next.festivalStyle = state.festivalStyle || "";
         if (this.data.themeClass !== state.themeClass) next.themeClass = state.themeClass;
         if (Object.keys(next).length) this.setData(next);

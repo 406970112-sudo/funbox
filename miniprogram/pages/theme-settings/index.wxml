@@ -1,0 +1,72 @@
+<import src="/templates/template-state.wxml" />
+<import src="/templates/theme-art.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl && preview}}" hidden="{{!tplReady}}" class="picker {{motionClass}}">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'preview'}}" class="showcase {{preview.isRole ? 'role-preview' : ''}} {{preview.light ? 'bright' : ''}} scene-{{preview.id}}{{region.skin}}"
+      style="background:{{preview.background}};color:{{preview.light ? preview.ink : '#fffaf1'}}">
+      <view class="stars" aria-hidden="true"></view>
+      <block wx:if="{{preview.src && !preview.isRole}}">
+        <image class="sky" src="/assets/festivals/header/{{preview.id}}.png" mode="widthFix" aria-hidden="true" />
+        <image class="mote mote-one" src="/assets/festivals/weather/{{preview.id}}-0.png" mode="aspectFit" aria-hidden="true" />
+        <image class="mote mote-two" src="/assets/festivals/weather/{{preview.id}}-1.png" mode="aspectFit" aria-hidden="true" />
+        <image class="mote mote-three" src="/assets/festivals/weather/{{preview.id}}-0.png" mode="aspectFit" aria-hidden="true" />
+      </block>
+      <view class="hero-art">
+        <template is="theme-art" data="{{item:preview}}" />
+        <fb-role-hd wx:if="{{preview.isRole}}" class="theme-art role-thumb" art="{{preview.key}}" />
+      </view>
+      <fb-role-weather wx:if="{{preview.isRole && motion !== 'off'}}" kind="{{preview.key}}" motion="{{motion}}" compact="{{true}}" />
+      <view class="preview-copy">
+        <view class="caption">
+          <image wx:if="{{preview.isRole}}" src="{{preview.icon}}" mode="aspectFit" aria-hidden="true" />
+          <image wx:elif="{{preview.src}}" src="/assets/festivals/badge/{{preview.id}}.png" mode="aspectFit" aria-hidden="true" />
+          <text>{{preview.id === 'auto' ? '当前为' + serverLabel : preview.caption}}</text>
+        </view>
+        <text class="theme-name">{{preview.title}}</text>
+        <view wx:if="{{applied === preview.id}}" class="in-use" role="status">
+          <view class="check"></view>正在使用
+        </view>
+        <button wx:else class="apply" style="color:{{preview.ink}}" hover-class="fb-tap-btn"
+          data-id="{{preview.id}}" aria-label="{{'使用' + preview.title}}"
+          data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
+          {{preview.id === 'auto' ? '跟随系统' : '使用主题'}}
+        </button>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'choices'}}">
+      <scroll-view wx:if="{{series.length > 1}}" class="tabs" scroll-into-view="series-{{activeSeries}}" scroll-x enhanced show-scrollbar="{{false}}">
+        <view wx:for="{{series}}" wx:key="id" id="series-{{item.id}}" role="tab" aria-selected="{{item.id === activeSeries}}"
+          class="series {{item.id === activeSeries ? 'active' : ''}}" data-id="{{item.id}}" bindtap="selectSeries">
+          {{item.name}}<text class="count">{{item.ids.length}}</text>
+        </view>
+      </scroll-view>
+      <scroll-view class="gallery{{region.skin}}" scroll-y scroll-into-view="{{scrollTarget}}">
+        <view id="start-{{activeSeries}}"></view>
+        <block wx:for="{{tpl.layout}}" wx:for-item="entry" wx:key="slot">
+          <view wx:if="{{entry.type === 'notice'}}" class="ft-notice fb-card">{{entry.text}}</view>
+        </block>
+        <view class="cards" role="radiogroup" aria-label="预览主题">
+          <block wx:for="{{cards}}" wx:key="id">
+            <text wx:if="{{item.heading}}" class="role-heading">{{item.heading}}</text>
+            <view id="choice-{{item.id}}" data-id="{{item.id}}"
+              class="choice {{preview.id === item.id ? 'selected' : ''}}" hover-class="fb-tap-card"
+              role="radio" aria-checked="{{preview.id === item.id}}"
+              aria-label="{{item.name + '，' + item.sub + (item.id === applied ? '，正在使用' : '')}}"
+              data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
+              <view class="art-box" style="background:{{item.background}}">
+                <template is="theme-art" data="{{item}}" />
+              </view>
+              <text class="choice-name">{{item.name}}</text>
+              <text class="choice-sub">{{item.sub}}</text>
+              <view wx:if="{{applied === item.id}}" class="tick"><view class="check"></view></view>
+            </view>
+          </block>
+        </view>
+        <view wx:if="{{activeSeries === 'classic'}}" class="hint">{{region.hint}}</view>
+      </scroll-view>
+      <view wx:if="{{activeSeries === 'roles'}}" class="hint">已解锁的角色主题可随时切换</view>
+      <view wx:elif="{{activeSeries !== 'classic'}}" class="hint">{{region.festivalHint}}</view>
+    </block>
+  </block>
+</view>

@@ -13,6 +13,7 @@ module.exports = {
   properties: {
     active: { type: Boolean, observer() { if (this._attached) syncVisibility(this); } },
     themeClass: String,
+    roleTheme: { type: Object, value: null },
     festivalId: String,
     festivalStyle: String,
     festivalMotion: String,

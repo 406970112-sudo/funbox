@@ -144,7 +144,9 @@ func main() {
 	var weChatLoginClient auth.WeChatLoginClient
 	scoreOptions := score.ServiceOptions{}
 	if cfg.WeChatMiniProgram.AppSecret != "" {
+		wx := cfg.WeChatMiniProgram
 		inviteCodeClient, err := wechatminiprogram.NewClient(wechatminiprogram.Config{
+			Payment:        wechatminiprogram.PaymentConfig{OfferID: wx.OfferID, AppKey: wx.PaymentKey, Token: wx.PushToken, EncodingAESKey: wx.PushAES, Products: wx.Products},
 			AppID:          cfg.WeChatMiniProgram.AppID,
 			AppSecret:      cfg.WeChatMiniProgram.AppSecret,
 			Page:           cfg.WeChatMiniProgram.Page,
@@ -256,6 +258,9 @@ func main() {
 	backgroundContext, cancelBackground := context.WithCancel(context.Background())
 	defer cancelBackground()
 	go newsService.Run(backgroundContext)
+	if client := authService.WeChatPayments(); client.Ready() && authService.MiniAdmin() != nil {
+		go client.Reconcile(backgroundContext, authService.MiniAdmin())
+	}
 
 	server := httpapi.NewServerWithBlog(
 		cfg,

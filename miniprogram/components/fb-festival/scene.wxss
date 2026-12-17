@@ -1,0 +1,450 @@
+/* All travel distances are relative to the illustration, including on the
+   narrower profile panel. Only the three local sprites take part in a tap. */
+.stage::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 20%;
+  bottom: 8%;
+  width: 60%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(71, 40, 12, .16), rgba(71, 40, 12, 0) 72%);
+}
+.hero {
+  --tap: sc-nod;
+  transform-origin: 50% 90%;
+}
+.detail, .accent {
+  position: absolute;
+  pointer-events: none;
+  animation: sc-hover 3.4s ease-in-out infinite;
+  --tap: sc-open;
+}
+.detail {
+  left: 13%;
+  top: 30%;
+  width: 8%;
+  height: 18%;
+  opacity: .78;
+}
+.accent {
+  left: 76%;
+  top: 28%;
+  width: 12%;
+  height: 27%;
+  opacity: .9;
+}
+.detail { animation-delay: -1.8s; }
+.accent { animation-delay: -.7s; }
+
+/* Sleigh and airplane both lean into flight. The present drops behind the
+   sleigh, while the balloon rises with the airplane. */
+.theme-christmas .hero { animation: sc-sleigh 3.6s ease-in-out infinite; --tap: sc-takeoff; }
+.theme-children .hero { animation: sc-plane 3s ease-in-out infinite; --tap: sc-takeoff; }
+.theme-christmas .detail { left: 80%; animation-name: sc-glint; --tap: sc-fall; }
+.theme-christmas .accent { left: 12%; top: 44%; animation-name: sc-drop; --tap: sc-present; }
+.theme-children .detail { top: 50%; --tap: sc-bubble; }
+.theme-children .accent { top: 38%; width: 14%; height: 32%; animation-name: sc-float; --tap: sc-lift; }
+
+/* Two equal stars meet just above the bridge. */
+.theme-qixi .hero { animation: sc-pair 3.2s ease-in-out infinite; --tap: sc-embrace; }
+.theme-qixi .detail, .theme-qixi .accent {
+  top: 44%;
+  width: 10%;
+  height: 23%;
+  animation-name: sc-glint;
+  --tap: sc-meet;
+}
+.theme-qixi .detail { left: 13%; --inward: 270%; }
+.theme-qixi .accent { left: 77%; --inward: -270%; }
+
+.theme-lantern .hero { animation: sc-fish 3.4s ease-in-out infinite; --tap: sc-swim; }
+.theme-lantern .detail { top: 40%; width: 11%; height: 25%; animation-name: sc-sway; --tap: sc-lift; }
+.theme-lantern .accent { top: 54%; width: 14%; height: 32%; animation-name: sc-sail; --tap: sc-swim; }
+
+.theme-halloween .hero { animation: sc-peek 2.8s ease-in-out infinite; --tap: sc-wiggle; }
+.theme-halloween .detail { top: 58%; width: 10%; height: 23%; --tap: sc-candy; }
+.theme-halloween .accent { animation-name: sc-flap; --tap: sc-bat; }
+.theme-valentine .hero { animation: sc-letter 3.4s ease-in-out infinite; --tap: sc-press; }
+.theme-valentine .detail { animation-name: sc-sway; --tap: sc-fall; }
+.theme-valentine .accent { top: 48%; animation-name: sc-float; --tap: sc-send; }
+.theme-womens-day .hero { animation: sc-bouquet 3.8s ease-in-out infinite; --tap: sc-open; }
+.theme-womens-day .detail { top: 56%; animation-name: sc-sway; }
+.theme-womens-day .accent { animation-name: sc-flap; --tap: sc-butterfly; }
+
+.theme-arbor .hero { animation: sc-water 3.6s ease-in-out infinite; }
+.theme-arbor .detail { left: 78%; top: 19%; animation: sc-drip 3.6s ease-in-out infinite; --tap: sc-shower; }
+.theme-arbor .accent { top: 57%; animation-name: sc-sway; --tap: sc-grow; transform-origin: 50% 100%; }
+.theme-mothers-day .hero { animation: sc-cradle 3.4s ease-in-out infinite; --tap: sc-embrace; }
+.theme-mothers-day .detail { animation-name: sc-heart; --tap: sc-bubble; }
+.theme-mothers-day .accent { top: 53%; animation-name: sc-sway; }
+.theme-teachers-day .hero { animation: sc-read 3s ease-in-out infinite; }
+.theme-teachers-day .detail { animation-name: sc-glint; }
+.theme-teachers-day .accent, .theme-double-ninth .accent,
+.theme-qingming .accent, .theme-national-day .accent { left: 80%; animation: sc-glide 5.4s ease-in-out infinite; --tap: sc-cross; }
+.theme-teachers-day .hero, .theme-double-ninth .hero,
+.theme-qingming .hero, .theme-national-day .hero { z-index: 1; }
+.theme-double-ninth .hero { animation: sc-hill 4.8s ease-in-out infinite; --tap: sc-open; }
+.theme-national-day .hero { animation: sc-salute 4s ease-in-out infinite; --tap: sc-open; }
+.theme-double-ninth .detail { animation-name: sc-sway; --tap: sc-fall; }
+.theme-national-day .detail { left: 9%; animation-name: sc-glint; --tap: sc-shine; }
+
+.theme-new-years-day .hero { animation: sc-chime 3.2s ease-in-out infinite; --tap: sc-bell; }
+.theme-new-years-day .detail { animation-name: sc-sway; --tap: sc-fall; }
+.theme-new-years-day .accent { left: 73%; top: 14%; width: 18%; height: 41%; animation-name: sc-burst; --tap: sc-firework; }
+.theme-qingming .hero { animation: sc-pond 4s ease-in-out infinite; --tap: sc-swim; }
+.theme-qingming .detail { top: 18%; animation-name: sc-drip; --tap: sc-shower; }
+.theme-labour .hero { animation: sc-roll 4.2s ease-in-out infinite; --tap: sc-drive; }
+.theme-labour .detail { left: 82%; top: 54%; animation-name: sc-glint; --tap: sc-shine; }
+.theme-labour .accent { left: 7%; top: 49%; animation: sc-turn 7s linear infinite; --tap: sc-drive-gear; }
+
+.theme-dragon-boat::before, .theme-qingming::before {
+  left: 9%;
+  width: 82%;
+  height: 14%;
+  border-bottom: 2rpx solid rgba(17, 153, 151, .36);
+  background: radial-gradient(ellipse, rgba(41, 183, 173, .26), transparent 72%);
+}
+.theme-dragon-boat .hero { animation: sc-boat 3.6s ease-in-out infinite; --tap: sc-row; }
+.theme-dragon-boat .detail { left: 8%; top: 18%; width: 11%; height: 25%; animation-name: sc-sway; --tap: sc-fall; }
+.theme-dragon-boat .accent {
+  left: 3%;
+  top: 64%;
+  animation-name: sc-wake;
+  animation-duration: 3.6s;
+  --tap: sc-spray;
+  animation-delay: 0s;
+}
+.theme-mid-autumn .hero { animation: sc-rabbit 3s ease-in-out infinite; --tap: sc-hop; transform-origin: 74% 94%; }
+.theme-mid-autumn .detail { left: 80%; top: 44%; animation-name: sc-sway; --tap: sc-fall; }
+.theme-mid-autumn .accent { left: 10%; top: 39%; width: 13%; height: 30%; animation-name: sc-float; --tap: sc-lift; }
+
+/* Idle starts on mount. A tap temporarily replaces it, then removing
+   .playing restores the loop without a timer for each iteration. */
+.light .hero { animation-duration: 5.6s; }
+.light .detail { animation: none; }
+.light .accent { animation-duration: 8s; }
+.theme-dragon-boat.light .hero, .theme-dragon-boat.light .accent { animation-duration: 7.2s; }
+.playing .hero, .playing .detail, .playing .accent {
+  animation: var(--tap) 2.8s ease-in-out both;
+}
+.theme-dragon-boat.playing .hero, .theme-dragon-boat.playing .accent {
+  animation-duration: .933s;
+  animation-iteration-count: 3;
+}
+.off .hero, .off .detail, .off .accent { animation: none; }
+.paused .hero, .paused .detail, .paused .accent { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .stage .hero, .stage .detail, .stage .accent { animation: none; }
+}
+
+/* Short travel within the slot, with a visible first beat on page load. */
+@keyframes sc-sleigh {
+  0%, 100% { transform: translate(-5%, 1%) rotate(2deg); }
+  36% { transform: translate(1%, -13%) rotate(-6deg); }
+  65% { transform: translate(6%, -4%) rotate(3deg); }
+}
+@keyframes sc-plane {
+  0%, 100% { transform: translate(-4%, 3%) rotate(4deg); }
+  28% { transform: translate(1%, -8%) rotate(-7deg); }
+  54% { transform: translate(6%, -12%) rotate(-2deg); }
+  78% { transform: translate(2%, 0) rotate(5deg); }
+}
+@keyframes sc-pair {
+  0%, 100% { transform: translateY(0); }
+  31% { transform: translateY(-9%) rotate(-3deg); }
+  52% { transform: translateY(-4%) scaleY(.97); }
+  75% { transform: translateY(-9%) rotate(3deg); }
+}
+@keyframes sc-fish {
+  0%, 100% { transform: translate(-6%, 0) rotate(4deg); }
+  28% { transform: translate(1%, -11%) rotate(-6deg); }
+  57% { transform: translate(6%, 2%) rotate(5deg); }
+  78% { transform: translate(1%, -4%) rotate(-2deg); }
+}
+@keyframes sc-peek {
+  0%, 100% { transform: rotate(-5deg); }
+  24% { transform: rotate(6deg) scaleY(.95); }
+  40% { transform: translateY(-12%) rotate(3deg); }
+  56% { transform: scaleY(.94); }
+  72% { transform: rotate(-2deg); }
+}
+@keyframes sc-letter {
+  0%, 100% { transform: rotate(-4deg); }
+  42% { transform: translateY(-13%) rotate(5deg); }
+  76% { transform: translateY(-2%) rotate(-1deg); }
+}
+@keyframes sc-bouquet {
+  0%, 100% { transform: rotate(-7deg); }
+  42% { transform: rotate(7deg) translateY(-5%); }
+  68% { transform: rotate(2deg); }
+}
+@keyframes sc-water {
+  0%, 100% { transform: rotate(-3deg); }
+  24% { transform: rotate(7deg) scaleY(.96); }
+  44% { transform: rotate(4deg); }
+  74% { transform: translateY(-6%) rotate(-5deg); }
+}
+@keyframes sc-cradle {
+  0%, 100% { transform: rotate(-5deg); }
+  26%, 74% { transform: translateY(-5%) scale(1.04); }
+  50% { transform: rotate(5deg); }
+}
+@keyframes sc-read {
+  0%, 100% { transform: rotate(-4deg); }
+  23% { transform: rotate(3deg) scaleY(.93); }
+  46% { transform: translateY(-7%) rotate(5deg); }
+  73% { transform: rotate(-2deg) scaleY(.96); }
+}
+@keyframes sc-hill {
+  0%, 100% { transform: translate(-3%, 1%); }
+  50% { transform: translate(3%, -6%) scale(1.05); }
+}
+@keyframes sc-salute {
+  0%, 100% { transform: translateY(1%); }
+  33% { transform: translateY(-8%) scale(1.05); }
+  58% { transform: translateY(-3%) scale(1.02); }
+  76% { transform: translateY(-5%); }
+}
+@keyframes sc-chime {
+  0%, 100% { transform: rotate(0); }
+  16% { transform: rotate(-5deg); }
+  33% { transform: rotate(4deg); }
+  52% { transform: rotate(-2deg); }
+  76% { transform: translateY(-6%) rotate(2deg); }
+}
+@keyframes sc-pond {
+  0%, 100% { transform: translate(-4%, 1%) rotate(-2deg); }
+  28% { transform: translate(1%, -8%) rotate(3deg); }
+  54% { transform: translate(4%, -2%) rotate(1deg); }
+  77% { transform: translate(-1%, -6%) rotate(-3deg); }
+}
+@keyframes sc-roll {
+  0%, 100% { transform: translateX(-7%); }
+  24% { transform: translate(0, -4%) rotate(-2deg); }
+  52% { transform: translateX(7%); }
+  75% { transform: translate(1%, -2%) rotate(2deg); }
+}
+@keyframes sc-rabbit {
+  0%, 100% { transform: rotate(0); }
+  10%, 38%, 64% { transform: scale(1.025, .94); }
+  24% { transform: translateY(-13%) rotate(4deg); }
+  51% { transform: translateY(-7%) rotate(2deg); }
+  82% { transform: rotate(-2deg); }
+}
+
+/* Supporting props move independently from the main illustration. */
+@keyframes sc-drop {
+  0%, 100% { transform: translate(30%, -44%) rotate(-12deg); }
+  42%, 67% { transform: translateY(40%); }
+  55% { transform: translateY(16%) rotate(8deg); }
+}
+@keyframes sc-float {
+  0%, 100% { transform: translate(-12%, 41%) rotate(-8deg); }
+  54% { transform: translate(13%, -60%) rotate(9deg); }
+}
+@keyframes sc-drip {
+  0%, 100% { transform: translateY(-30%) scale(.7); opacity: 0; }
+  14% { opacity: .9; }
+  52% { transform: translate(-24%, 180%); opacity: .76; }
+  60%, 88% { transform: translate(-30%, 200%) scale(1.2, .3); opacity: 0; }
+}
+@keyframes sc-glide {
+  0%, 100% { transform: translate(0, 25%) rotate(9deg); }
+  33% { transform: translate(-51%, -62%) rotate(-12deg); }
+  70% { transform: translate(20%, -21%) rotate(6deg); }
+}
+@keyframes sc-burst {
+  0%, 100% { transform: translateY(55%) scale(.22); opacity: 0; }
+  31% { transform: scale(.84); opacity: 1; }
+  67%, 84% { transform: scale(1.22); opacity: 0; }
+}
+@keyframes sc-hover {
+  0%, 100% { transform: translateY(22%) rotate(-9deg); }
+  50% { transform: translateY(-26%) rotate(9deg); }
+}
+@keyframes sc-sail {
+  0%, 100% { transform: translate(-3%, 1%) rotate(1deg); }
+  50% { transform: translate(3%, -4%) rotate(-2deg); }
+}
+@keyframes sc-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes sc-flap {
+  0%, 100% { transform: translateY(10%) scaleX(1); }
+  25%, 65% { transform: translateY(-6%) scaleX(.71); }
+  44% { transform: translate(-42%, -35%) scaleX(1); }
+}
+@keyframes sc-glint {
+  0%, 100% { transform: scale(.77); opacity: .42; }
+  50% { transform: scale(1); opacity: .94; }
+}
+@keyframes sc-heart {
+  0%, 48%, 100% { transform: scale(.9); }
+  17%, 34% { transform: scale(1.1); }
+  25% { transform: scale(.97); }
+}
+@keyframes sc-turn { to { transform: rotate(360deg); } }
+@keyframes sc-boat {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-4%) rotate(-1.4deg); }
+  75% { transform: translateY(2%) rotate(1.1deg); }
+}
+@keyframes sc-wake {
+  0%, 100% { transform: scale(.82); opacity: .47; }
+  25% { transform: translateY(-15%) scale(1); opacity: .88; }
+}
+/* Short interactions finish in the original pose before the idle resumes. */
+@keyframes sc-nod {
+  17% { transform: rotate(3deg) scaleY(.96); }
+  36% { transform: rotate(-2deg) scaleY(1.02); }
+  60% { transform: none; }
+}
+@keyframes sc-open {
+  17% { transform: scale(.95); }
+  40% { transform: scale(1.09) rotate(4deg); }
+  74% { transform: scale(1.02) rotate(-2deg); }
+}
+@keyframes sc-fall {
+  15% { transform: translate(-25%, -40%) rotate(-28deg); }
+  44% { transform: translate(17%, 57%) rotate(58deg); }
+  75% { transform: translate(-22%, 177%) rotate(133deg); opacity: 0; }
+  76% { transform: translateY(-80%); opacity: 0; }
+}
+@keyframes sc-takeoff {
+  12% { transform: translate(-4%, 2%) rotate(1deg); }
+  40% { transform: translate(12%, -10%) rotate(-5deg); }
+  72% { transform: translate(7%, -2%) rotate(2deg); }
+}
+@keyframes sc-present {
+  0% { transform: translate(92%, -58%) scale(.43); opacity: 0; }
+  28% { transform: translate(17%, -81%) rotate(-14deg); opacity: 1; }
+  53%, 72% { transform: translateY(55%); }
+  62% { transform: translateY(27%) rotate(7deg); }
+}
+@keyframes sc-bubble {
+  28% { transform: translate(23%, -23%) scale(1.25); }
+  72% { transform: translate(-30%, -185%) scale(.8); opacity: 0; }
+  73% { transform: translateY(60%) scale(.5); opacity: 0; }
+}
+@keyframes sc-lift {
+  0% { transform: translateY(77%) scale(.72); opacity: .18; }
+  36% { transform: translate(18%, 6%) rotate(6deg); opacity: 1; }
+  76% { transform: translate(-8%, -108%) rotate(-6deg); opacity: 0; }
+  77% { transform: translateY(45%) scale(.72); opacity: 0; }
+}
+@keyframes sc-meet {
+  0% { transform: scale(.83); }
+  51% { transform: translate(var(--inward), -163%) scale(.72); opacity: 1; }
+  61% { transform: translate(var(--inward), -163%) scale(1.07); opacity: 1; }
+}
+@keyframes sc-swim {
+  22% { transform: translate(-5%, 2%) rotate(4deg); }
+  46% { transform: translate(8%, -8%) rotate(-4deg); }
+  71% { transform: translate(4%, -1%) rotate(2deg); }
+}
+@keyframes sc-wiggle {
+  15%, 46% { transform: rotate(-4deg); }
+  31%, 59% { transform: rotate(3deg); }
+  76% { transform: none; }
+}
+@keyframes sc-candy {
+  0% { transform: translate(95%, 32%) scale(.53); }
+  32% { transform: translate(7%, -151%) rotate(142deg); }
+  58% { transform: translate(-47%, 23%) rotate(308deg); }
+  70% { transform: translate(-21%, -12%) rotate(344deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes sc-bat {
+  0% { transform: translate(-104%, 78%) scale(.33); opacity: 0; }
+  27% { transform: translate(-46%, -38%) scaleX(.6) rotate(-17deg); opacity: .95; }
+  52% { transform: translate(48%, 26%) scale(1.07); }
+  74% { transform: translate(39%, -53%) scaleX(.6); }
+}
+@keyframes sc-press {
+  19% { transform: translateY(-4%) rotate(-3deg); }
+  28% { transform: scale(1.035, .93); }
+  43% { transform: scale(.99, 1.03); }
+}
+@keyframes sc-send {
+  0%, 23% { transform: translate(-73%, 19%) scale(.76); }
+  62% { transform: translate(33%, -112%) rotate(14deg); opacity: .98; }
+  77% { transform: translate(65%, -142%) rotate(-10deg); opacity: 0; }
+  78% { transform: translate(-53%, 29%); opacity: 0; }
+}
+@keyframes sc-butterfly {
+  18% { transform: translate(14%, -45%) scaleX(.68); }
+  45% { transform: translate(-105%, -13%) rotate(-25deg); }
+  62% { transform: translate(-97%, -8%) rotate(-12deg) scaleX(.54); }
+  78% { transform: translate(-37%, -63%) rotate(10deg); }
+}
+@keyframes sc-shower {
+  0% { transform: translate(28%, -59%) scale(.73); opacity: .25; }
+  26% { transform: translate(-12%, 155%); opacity: .94; }
+  36%, 48% { transform: translate(-26%, 211%) scale(1.1, .27); opacity: 0; }
+  49% { transform: translateY(-40%); opacity: 0; }
+}
+@keyframes sc-grow {
+  0%, 26% { transform: scale(.32); }
+  57% { transform: scale(1.25) rotate(9deg); }
+  77% { transform: scale(1.08) rotate(-6deg); }
+}
+@keyframes sc-embrace {
+  24%, 51% { transform: scale(1.053) rotate(-2deg); }
+  35% { transform: scale(1.026) rotate(-1deg); }
+}
+/* Fly over the roofline, well clear of the main subject's face. */
+@keyframes sc-cross {
+  0% { transform: translate(-620%, 31%) rotate(-18deg); opacity: 0; }
+  15% { transform: translate(-576%, -58%) rotate(-11deg); opacity: .92; }
+  49% { transform: translate(-300%, -98%) scale(.76) rotate(7deg); }
+  81% { transform: translate(-37%, -66%) rotate(12deg); }
+}
+@keyframes sc-bell {
+  12% { transform: rotate(-1.8deg); }
+  21% { transform: rotate(1.4deg); }
+  30% { transform: rotate(-.7deg); }
+  39% { transform: rotate(0); }
+}
+@keyframes sc-shine {
+  0%, 20% { transform: scale(.47) rotate(-29deg); opacity: .38; }
+  49% { transform: scale(1.29) rotate(26deg); opacity: 1; }
+  76% { transform: scale(.82) rotate(3deg); }
+}
+@keyframes sc-firework {
+  0%, 18% { transform: translateY(73%) scale(.21); opacity: .29; }
+  42% { transform: scale(.87); opacity: 1; }
+  67% { transform: scale(1.27); opacity: 0; }
+  68% { transform: scale(.48); opacity: 0; }
+}
+@keyframes sc-drive {
+  17% { transform: translateX(-5%); }
+  42% { transform: translateX(11%) rotate(-1deg); }
+  53% { transform: translateX(9%) rotate(1deg); }
+  72% { transform: translateX(8%); }
+}
+@keyframes sc-drive-gear {
+  47% { transform: rotate(235deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes sc-row {
+  0%, 100% { transform: translateY(1%); }
+  30% { transform: translate(3%, -6%) rotate(-2deg); }
+  65% { transform: translate(1%, 2%) rotate(1.4deg); }
+}
+@keyframes sc-spray {
+  0%, 100% { transform: translate(19%, 15%) scale(.47); opacity: .28; }
+  35% { transform: translate(-5%, -42%) scale(1.09); opacity: .99; }
+  75% { transform: translate(-17%, 14%) scale(.76); opacity: .43; }
+}
+/* Both the rabbit and cake are painted on one image. Pivot near the cake
+   to give the ears a little lift while the base stays close to the ground. */
+@keyframes sc-hop {
+  9% { transform: scale(1.018, .96); }
+  21% { transform: translateY(-5%) rotate(2deg); }
+  32% { transform: scale(1.012, .975); }
+  44% { transform: translateY(-3%) rotate(1deg); }
+  56% { transform: none; }
+}

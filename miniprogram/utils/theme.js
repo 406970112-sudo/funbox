@@ -2,19 +2,21 @@ const { request } = require("./request");
 const { getInteractionPreferences } = require("./ui-motion");
 const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");
 const { FESTIVALS, getFestival } = require("./festivals");
+const { ROLE_THEMES, getRoleTheme } = require("./role-themes");
 
 const USER_THEME_KEY = "funboxThemePreferenceV1";
 const SERVER_THEME_KEY = "funboxServerDefaultThemeV1";
 
 const USER_CHOICES = ["auto", "default", "winter"];
 const THEMES = ["default", "winter", "new-year", ...FESTIVALS.map(item => item.id)];
-const ADMIN_CHOICES = ["auto", ...THEMES];
+const ADMIN_CHOICES = ["auto", ...THEMES, ...ROLE_THEMES.map(item => item.id)];
 const THEME_LABELS = {
   default: "默认晴日",
   winter: "冬日初雪",
   "new-year": "喜羊迎春",
 };
 for (const item of FESTIVALS) THEME_LABELS[item.id] = item.title + " · " + item.name;
+for (const item of ROLE_THEMES) THEME_LABELS[item.id] = item.name + " · " + item.sub;
 const CHOICE_LABELS = {
   auto: "跟随系统",
   ...THEME_LABELS,
@@ -28,6 +30,11 @@ const THEME_CHOICE_META = {
 
 function buildThemeChoices(ids) {
   return ids.map(id => {
+    const role = getRoleTheme(id);
+    if (role) return {
+      id, name: role.name, sub: role.sub, src: role.src, background: role.base,
+      isRole: true, heading: role.heading, icon: role.icon, ariaLabel: "切换为" + THEME_LABELS[id],
+    };
     const festival = getFestival(id);
     return festival ? {
       id, name: festival.title, sub: festival.name, src: festival.src,
@@ -47,9 +54,26 @@ for (const { id, colors, light } of FESTIVALS) {
   NAV_BAR_COLORS[id] = { frontColor: light ? "#000000" : "#ffffff", backgroundColor: colors[0], bottom: colors[5] };
 }
 
+for (const role of ROLE_THEMES) {
+  NAV_BAR_COLORS[role.id] = {
+    frontColor: role.light ? "#000000" : "#ffffff",
+    backgroundColor: role.base, bottom: role.base,
+  };
+}
+
 let serverCache;
 let sessionToken = "";
 let adminId = "";
+let ownerId = "";
+let owned = [];
+function clearAccess() {
+  adminId = "";
+  ownerId = "";
+  owned = [];
+}
+function accessKey() {
+  return [adminId, ownerId, ...owned].join("|");
+}
 
 function currentToken() {
   try {
@@ -66,11 +90,13 @@ function canChooseFestivals() {
 }
 
 function getThemeChoices() {
-  return canChooseFestivals() ? ADMIN_CHOICES : USER_CHOICES;
+  if (canChooseFestivals()) return ADMIN_CHOICES;
+  return ownerId && sessionToken && sessionToken === currentToken() ? [...USER_CHOICES, ...owned] : USER_CHOICES;
 }
 
 function preferenceKey() {
-  return canChooseFestivals() ? USER_THEME_KEY + ":" + adminId : USER_THEME_KEY;
+  const id = adminId || ownerId;
+  return id && sessionToken && sessionToken === currentToken() ? USER_THEME_KEY + ":" + id : USER_THEME_KEY;
 }
 
 let inflightRefresh;
@@ -80,6 +106,11 @@ const THEME_REFRESH_TTL_MS = 30 * 1000;
 
 function normalizeTheme(value) {
   return THEMES.includes(value) ? value : "default";
+}
+
+// Local role previews can style the native bar, but never become server defaults.
+function navigationTheme(value) {
+  return getRoleTheme(value) ? value : normalizeTheme(value);
 }
 
 function normalizeUserChoice(value) {
@@ -160,8 +191,8 @@ function setServerThemeCache(theme) {
 // Called immediately when login credentials change, including a 401 handled
 // in a panel that stays mounted while switching tabs.
 function resetThemeAccess() {
-  const hadGrant = Boolean(adminId);
-  adminId = "";
+  const hadGrant = Boolean(adminId || ownerId);
+  clearAccess();
   sessionToken = currentToken();
   inflightRefresh = null;
   lastRefreshedAt = 0;
@@ -186,8 +217,8 @@ function refreshServerTheme(options = {}) {
     .catch(error => {
       if (!token || error.statusCode !== 401 || !active()) throw error;
       // An expired login must not prevent the public default from loading.
-      if (adminId) {
-        adminId = "";
+      if (adminId || ownerId) {
+        clearAccess();
         notifyListeners();
       }
       authenticated = false;
@@ -197,24 +228,27 @@ function refreshServerTheme(options = {}) {
       if (!active()) return getServerTheme();
       const response = typeof payload === "string" ? JSON.parse(payload) : payload;
       const incoming = response && response.theme ? response.theme : response;
-      const previous = adminId;
+      const previous = accessKey();
       const valid = incoming && THEMES.includes(incoming.defaultTheme);
       adminId = authenticated && valid && typeof response.festivalAdminId === "string"
         ? response.festivalAdminId : "";
+      ownerId = authenticated && valid && typeof response.themeUserId === "string" ? response.themeUserId : "";
+      owned = ownerId && Array.isArray(response.ownedThemeIds)
+        ? ADMIN_CHOICES.filter(id => !USER_CHOICES.includes(id) && response.ownedThemeIds.includes(id)) : [];
       const before = getServerTheme();
       if (valid) {
         lastRefreshedAt = Date.now();
         if (incoming.revision >= before.revision || !before.revision) setServerThemeCache(incoming);
       }
       const after = getServerTheme();
-      if (previous !== adminId && before.defaultTheme === after.defaultTheme && before.revision === after.revision) {
+      if (previous !== accessKey() && before.defaultTheme === after.defaultTheme && before.revision === after.revision) {
         notifyListeners();
       }
       return after;
     })
     .catch(() => {
-      if (active() && adminId) {
-        adminId = "";
+      if (active() && (adminId || ownerId)) {
+        clearAccess();
         lastRefreshedAt = 0;
         notifyListeners();
       }
@@ -233,6 +267,7 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
   const serverDefault = normalizedServer.defaultTheme;
   const effectiveTheme = normalizedChoice === "auto" ? serverDefault : normalizedChoice;
   const isWinter = effectiveTheme === "winter";
+  const roleTheme = getRoleTheme(effectiveTheme) || null;
   const festival = getFestival(effectiveTheme);
   const themeLabel = THEME_LABELS[effectiveTheme];
   const serverLabel = THEME_LABELS[serverDefault];
@@ -243,7 +278,8 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
   return {
     userChoice: normalizedChoice,
     canChooseFestivals: canChooseFestivals(),
-    accentColor: festival ? festival.colors[2] : effectiveTheme === "new-year" ? "#cc3025" : "#2d5bff",
+    roleTheme,
+    accentColor: roleTheme ? roleTheme.accent : festival ? festival.colors[2] : effectiveTheme === "new-year" ? "#cc3025" : "#2d5bff",
     festivalId: festival ? festival.id : "",
     festivalStyle: festival ? festival.style : "",
     serverDefault,
@@ -293,7 +329,7 @@ function watchTheme(listener, options = {}) {
 function applyNavigationBarTheme(effectiveTheme = getThemeState().effectiveTheme, options = {}) {
   if (typeof wx === "undefined") return;
   const { animate = false } = options;
-  const theme = normalizeTheme(effectiveTheme);
+  const theme = navigationTheme(effectiveTheme);
   const colors = NAV_BAR_COLORS[theme] || NAV_BAR_COLORS.default;
   if (typeof wx.setNavigationBarColor === "function") {
     try {
@@ -344,6 +380,7 @@ function getInitialPageThemeData() {
   return {
     themeClass: state.themeClass,
     accentColor: state.accentColor,
+    roleTheme: state.roleTheme,
     festivalId: state.festivalId,
     festivalStyle: state.festivalStyle,
     isWinter: state.isWinter,
@@ -358,6 +395,7 @@ function applyThemeToPageData(page, state, prefs = getInteractionPreferences()) 
   const next = {
     themeClass: state.themeClass,
     accentColor: state.accentColor,
+    roleTheme: state.roleTheme,
     festivalId: state.festivalId,
     festivalStyle: state.festivalStyle,
     isWinter: state.isWinter,
@@ -374,7 +412,7 @@ function applyThemeToPageData(page, state, prefs = getInteractionPreferences()) 
 }
 
 function syncPageNavTheme(page, effectiveTheme, options = {}) {
-  const theme = normalizeTheme(effectiveTheme);
+  const theme = navigationTheme(effectiveTheme);
   if (page && page._appliedNavTheme === theme) return false;
   applyNavigationBarTheme(theme, options);
   if (page) page._appliedNavTheme = theme;
@@ -419,7 +457,7 @@ function bindPageTheme(page, options = {}) {
 }
 
 function resetThemeMemoryForTest() {
-  adminId = "";
+  clearAccess();
   sessionToken = "";
   serverCache = undefined;
   inflightRefresh = null;

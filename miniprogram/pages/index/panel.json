@@ -1,1 +1,9 @@
-{ "component": true }
+{
+  "component": true,
+  "usingComponents": {
+    "fb-role-hd": "/packages/admin/role-art/index"
+  },
+  "componentPlaceholder": {
+    "fb-role-hd": "view"
+  }
+}

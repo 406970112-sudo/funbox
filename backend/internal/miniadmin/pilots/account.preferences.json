@@ -25,7 +25,7 @@
       "showBlock": true,
       "density": "comfortable",
       "tone": "plain",
-      "hint": "主题与交互偏好自动保存在本机，游客和登录用户共用；选择「跟随系统」时将自动同步系统默认主题。"
+      "hint": "主题与交互偏好保存在本机。"
     }
   ]
 }

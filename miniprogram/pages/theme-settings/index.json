@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "外观主题",
+  "usingComponents": {
+    "fb-role-hd": "/packages/admin/role-art/index"
+  },
+  "componentPlaceholder": {
+    "fb-role-hd": "view"
+  }
+}

@@ -1,5 +1,5 @@
 <import src="/templates/discover-entry.wxml" />
-<view class="home-page {{motionClass}} {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view class="home-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <!-- Compact Refined Brand Header -->
   <view class="home-hero">
     <include src="/templates/new-year-sky.wxml" />
@@ -9,10 +9,12 @@
     <view class="topbar">
       <view class="brand-group">
         <view class="fb-brand-lockup">
-          <image class="fb-brand-icon fb-brand-icon--lg" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <image class="fb-brand-icon fb-brand-icon--lg" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
           <text class="fb-brand">你的功能盒</text>
         </view>
-        <text class="brand-tag">相聚记分 · 日常顺手</text>
+        <fb-festival wx:if="{{festivalId}}" kind="badge" theme="{{festivalId}}" />
+        <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
+        <text wx:else class="brand-tag">相聚记分 · 日常顺手</text>
       </view>
       <view class="account-pill" bindtap="openProfile" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100">
         <text class="account-dot">{{isLoggedIn ? '已' : '游'}}</text>
@@ -73,13 +75,17 @@
     <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden')}}" class="scene-entrance fb-snow-host">
       <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
       <view class="scene-card mahjong-card" bindtap="openMahjong" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
+        <block wx:if="{{roleTheme}}">
+          <image class="role-portrait" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
+          <fb-role-hd class="role-portrait" art="{{roleTheme.key}}" />
+        </block>
         <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
         <view class="scene-copy">
           <text class="scene-tag scene-tag-mint">{{featureEntries.mahjong === 'maintenance' ? '维护中' : '热门 · 4 人牌局'}}</text>
           <text class="scene-title">麻将记分</text>
           <text class="scene-desc">快捷给分 · 换人交接 · 自动算账</text>
         </view>
-        <view class="scene-art home-card-art art art-mahjong">
+        <view wx:if="{{!roleTheme}}" class="scene-art home-card-art art art-mahjong">
           <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
         </view>
       </view>
@@ -89,7 +95,7 @@
       <view wx:if="{{(featureEntries.poker && featureEntries.poker !== 'hidden')}}" class="scene-entrance fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <view class="scene-card poker-card" bindtap="openPoker" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
-          <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
+          <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
           <view class="bento-top">
             <text class="scene-title bento-title">炸金花</text>
             <text class="scene-desc bento-desc">轮流加注 · 看池</text>
@@ -104,7 +110,6 @@
       <view wx:if="{{(featureEntries.general && featureEntries.general !== 'hidden')}}" class="scene-entrance fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
         <view class="scene-card general-card" bindtap="openGeneral" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
-          <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
           <view class="bento-top">
             <text class="scene-title bento-title">通用记分</text>
             <text class="scene-desc bento-desc">任意玩法 · 给分</text>
@@ -147,6 +152,7 @@
 
   <view wx:if="{{homePinnedCards.length}}" class="discover-pair entry-fade {{homePinnedCards.length === 1 ? 'discover-pair-single' : ''}}">
     <view wx:for="{{homePinnedCards}}" wx:key="id" class="discover-slot fb-snow-host">
+      <image wx:if="{{roleTheme && index % 2 === 0}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
       <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-r' : 'fb-snow-cap--half-l'}}" aria-hidden="true"></view>
       <template wx:if="{{item.id === 'notebook'}}" is="discover-notebook" data="{{status: item.status}}" />
       <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: item.status}}" />
@@ -183,7 +189,7 @@
 
   <view wx:if="{{featureEntries.website && featureEntries.website !== 'hidden'}}" class="website-card fb-snow-host" bindtap="copyWebsite" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="更多功能，复制 xwhub.cn 网址">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <image class="website-logo" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+    <image class="website-logo" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
     <view class="website-copy">
       <text class="website-title">更多功能</text>
       <text class="website-address">访问 xwhub.cn</text>

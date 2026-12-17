@@ -1,0 +1,1 @@
+<image wx:if="{{art}}" class="hd" mode="aspectFill" src="/packages/admin/role-art/images/{{art}}.jpg" aria-hidden="true" />

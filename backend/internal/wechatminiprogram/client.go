@@ -24,6 +24,7 @@ const (
 var ErrCodeUnavailable = errors.New("wechat mini program code unavailable")
 
 type Config struct {
+	Payment        PaymentConfig
 	AppID          string
 	AppSecret      string
 	BaseURL        string

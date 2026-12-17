@@ -4,6 +4,8 @@ module.exports = [
   {"key":"meetups.list","route":"packages/meetups/list/index","title":"好友组局","group":"好友组局","feature":"meetups","positions":["discover","home","recent"]},
   {"key":"account.profile","route":"pages/profile-settings/index","title":"个人资料","group":"账号与设置","positions":["direct"],"login":true,"ownerOnly":true,"movable":["portrait","nickname"]},
   {"key":"account.preferences","route":"pages/interaction-settings/index","title":"交互偏好","group":"账号与设置","positions":["direct"],"ownerOnly":true,"movable":["appearance","motion","options"]},
+  {"key":"account.theme","route":"pages/theme-settings/index","title":"外观主题","group":"账号与设置","positions":["direct"],"ownerOnly":true,"noCover":true},
+  {"key":"account.points","route":"packages/points/index","title":"积分中心","group":"账号与设置","positions":["direct"],"login":true,"ownerOnly":true,"noCover":true},
   {"key":"score.history","route":"pages/game-history/index","title":"牌局记录","group":"记分","feature":"game-history","positions":["profile"],"login":true},
   {"key":"account.login","route":"pages/auth/index","title":"登录与注册","group":"账号与设置","positions":["direct"],"ownerOnly":true,"noCover":true},
   {"key":"account.legal","route":"pages/legal/index","title":"用户协议与隐私政策","group":"账号与设置","positions":["direct"],"ownerOnly":true,"noCover":true},

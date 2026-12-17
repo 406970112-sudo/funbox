@@ -1,0 +1,2 @@
+:host { display: block; pointer-events: none; }
+.hd { display: block; width: 100%; height: 100%; pointer-events: none; }

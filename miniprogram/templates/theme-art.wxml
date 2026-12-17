@@ -1,0 +1,8 @@
+<template name="theme-art">
+  <image wx:if="{{item.isRole}}" class="theme-art role-thumb" src="{{item.src}}" mode="aspectFill" aria-hidden="true" />
+  <image wx:elif="{{item.src}}" class="theme-art portrait" src="{{item.src}}" mode="aspectFit" aria-hidden="true" />
+  <view wx:elif="{{item.id === 'new-year'}}" class="theme-art tile-stage--new-year" aria-hidden="true">
+    <view class="stage-ram"></view>
+  </view>
+  <view wx:else class="theme-art symbol symbol-{{item.id}}" aria-hidden="true"></view>
+</template>

@@ -12,10 +12,19 @@ import (
 	"strings"
 )
 
-// Identity contains only server-verified identity fields; session_key is unused.
-type Identity struct{ AppID, OpenID, UnionID string }
+// sessionKey never leaves the WeChat client package.
+type Identity struct {
+	AppID, OpenID, UnionID string
+	sessionKey             string
+}
 
 func (c *Client) Code2Session(ctx context.Context, code string) (Identity, error) {
+	identity, err := c.exchangeCode(ctx, code)
+	identity.sessionKey = ""
+	return identity, err
+}
+
+func (c *Client) exchangeCode(ctx context.Context, code string) (Identity, error) {
 	code = strings.TrimSpace(code)
 	if code == "" || len(code) > 512 {
 		return Identity{}, errors.New("invalid wechat login code")
@@ -45,9 +54,10 @@ func (c *Client) Code2Session(ctx context.Context, code string) (Identity, error
 		return Identity{}, errors.New("read wechat login response failed")
 	}
 	var result struct {
-		OpenID  string `json:"openid"`
-		UnionID string `json:"unionid"`
-		ErrCode int    `json:"errcode"`
+		SessionKey string `json:"session_key"`
+		OpenID     string `json:"openid"`
+		UnionID    string `json:"unionid"`
+		ErrCode    int    `json:"errcode"`
 	}
 	if json.Unmarshal(body, &result) != nil {
 		log.Print("wechat code exchange failed: reason=invalid_response")
@@ -60,5 +70,5 @@ func (c *Client) Code2Session(ctx context.Context, code string) (Identity, error
 		log.Print("wechat code exchange failed: reason=missing_identity")
 		return Identity{}, errors.New("wechat login identity missing")
 	}
-	return Identity{AppID: c.cfg.AppID, OpenID: result.OpenID, UnionID: result.UnionID}, nil
+	return Identity{AppID: c.cfg.AppID, OpenID: result.OpenID, UnionID: result.UnionID, sessionKey: result.SessionKey}, nil
 }

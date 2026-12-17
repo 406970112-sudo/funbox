@@ -1,0 +1,136 @@
+/* Same touch-through layering as snow and spring. Keep text legible as
+   motifs cross it, and fade the ends by the navigation and action bars. */
+.weather {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent);
+}
+.flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  pointer-events: none;
+  opacity: var(--peak);
+  animation: var(--track) var(--duration) linear var(--delay) infinite;
+}
+.mote {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: var(--motif) var(--tempo) ease-in-out var(--delay) infinite;
+}
+.weather.paused .flight, .weather.paused .mote { animation-play-state: paused; }
+
+@keyframes fest-fall {
+  from { transform: translate(-50%, -36rpx); }
+  to { transform: translate(-50%, calc(100vh + 36rpx)); }
+}
+@keyframes fest-lift {
+  from { transform: translate(-50%, calc(100vh + 36rpx)); }
+  to { transform: translate(-50%, -36rpx); }
+}
+@keyframes fest-across {
+  0% { transform: translate(-40rpx, 5vh); opacity: 0; }
+  15%, 85% { opacity: var(--peak); }
+  100% { transform: translate(calc(100vw + 40rpx), -5vh); opacity: 0; }
+}
+
+@keyframes fest-snow {
+  0%, 100% { transform: translateX(-18rpx) rotate(-30deg); }
+  50% { transform: translateX(18rpx) rotate(35deg); }
+}
+@keyframes fest-bell {
+  0%, 40%, 100% { transform: rotate(0); }
+  55% { transform: rotate(-15deg); }
+  70% { transform: rotate(12deg); }
+  84% { transform: rotate(-6deg); }
+}
+@keyframes fest-star {
+  0%, 100% { transform: scale(.61) rotate(-12deg); opacity: .4; }
+  50% { transform: scale(1) rotate(15deg); }
+}
+@keyframes fest-glide {
+  0%, 100% { transform: translateY(1vh) rotate(7deg); }
+  50% { transform: translateY(-1vh) rotate(-8deg); }
+}
+@keyframes fest-coast {
+  0%, 100% { transform: translateY(2vh) rotate(12deg); }
+  45% { transform: translateY(-2vh) rotate(-14deg); }
+  70% { transform: translateY(-1vh) rotate(8deg); }
+}
+@keyframes fest-rise {
+  0%, 100% { transform: translateX(-14rpx) rotate(6deg); }
+  50% { transform: translateX(14rpx) rotate(-7deg); }
+}
+@keyframes fest-swim {
+  0%, 100% { transform: translateY(2vh) scaleX(-1) rotate(8deg); }
+  50% { transform: translateY(-2vh) scaleX(-1) rotate(-7deg); }
+}
+@keyframes fest-tumble {
+  0% { transform: translateX(-12rpx) rotate(0); }
+  44% { transform: translateX(12rpx) rotate(165deg) scaleX(.63); }
+  100% { transform: translateX(-12rpx) rotate(360deg); }
+}
+@keyframes fest-flutter {
+  0%, 100% { transform: translateY(1.6vh) scaleX(1) rotate(-5deg); }
+  23%, 78% { transform: scaleX(.55); }
+  50% { transform: translateY(-1.6vh) scaleX(1) rotate(7deg); }
+}
+@keyframes fest-bubble {
+  0%, 100% { transform: translateX(-9rpx) scale(.65); opacity: .5; }
+  55% { transform: translateX(10rpx) scale(1.12); }
+}
+@keyframes fest-petal {
+  0%, 100% { transform: translateX(-22rpx) rotate(-30deg); }
+  55% { transform: translateX(22rpx) rotate(55deg) scaleX(.8); }
+}
+@keyframes fest-float {
+  0%, 100% { transform: translateX(20rpx) rotate(-9deg); }
+  50% { transform: translateX(-20rpx) rotate(12deg); }
+}
+@keyframes fest-bloom {
+  0%, 100% { transform: scale(.73) rotate(-12deg); opacity: .5; }
+  50% { transform: scale(1) rotate(9deg); }
+}
+@keyframes fest-dew {
+  0%, 100% { transform: translateX(9rpx) scale(.74); opacity: .5; }
+  54% { transform: translateX(-9rpx) scale(1); }
+}
+@keyframes fest-grow {
+  0%, 100% { transform: scale(.55); opacity: .32; }
+  42%, 70% { transform: scale(1); }
+}
+@keyframes fest-pulse {
+  0%, 55%, 100% { transform: scale(.76); }
+  14% { transform: scale(1); }
+  24% { transform: scale(.84); }
+  33% { transform: scale(.96); }
+}
+@keyframes fest-burst {
+  0%, 24% { transform: scale(.2); opacity: 0; }
+  42% { transform: scale(.8); opacity: 1; }
+  78%, 100% { transform: scale(1.1); opacity: 0; }
+}
+@keyframes fest-spark {
+  0%, 100% { transform: translateX(10rpx) scale(.68); opacity: .42; }
+  45% { transform: translateX(-10rpx) scale(1); }
+}
+@keyframes fest-turn { to { transform: rotate(360deg); } }
+@keyframes fest-splash {
+  0%, 100% { transform: translateY(5rpx) scale(.67, .52); opacity: .1; }
+  37% { transform: translateY(-8rpx) scale(1); }
+  77% { transform: translateY(3rpx) scale(1, .7); opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather { display: none; }
+}

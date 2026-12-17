@@ -1,0 +1,189 @@
+package miniadmin
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+)
+
+// Theme inventory is separate from the publishable defaults. Only holidays have a cash price.
+func ThemePrice(id string) (points, fen int) {
+	if IsValidTheme(id) && id != ThemeDefault && id != ThemeWinter {
+		return 10, 10
+	}
+	switch id {
+	case "role-tanjiro", "role-zenitsu", "role-inosuke", "role-giyu", "role-rengoku", "role-shinobu",
+		"role-uzui", "role-mitsuri", "role-muichiro", "role-himejima", "role-sanemi", "role-iguro",
+		"role-kokushibo", "role-doma", "role-akaza", "role-nakime", "role-kaigaku":
+		return 50, 0
+	}
+	return 0, 0
+}
+
+var (
+	ErrInsufficient = errors.New("积分不足")
+	ErrOwned        = errors.New("已拥有该主题")
+	ErrPending      = errors.New("有待确认订单，请稍后重试")
+	ErrPayment      = errors.New("订单信息不匹配")
+	ErrBinding      = errors.New("请先在账号设置中绑定当前微信")
+	beijing         = time.FixedZone("UTC+8", 8*3600)
+)
+
+const rewardSchema = `
+CREATE TABLE IF NOT EXISTS mini_points (
+ id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ day TEXT, theme TEXT, delta INTEGER NOT NULL, created INTEGER NOT NULL,
+ UNIQUE(user_id,day), UNIQUE(user_id,theme),
+ CHECK ((day IS NOT NULL AND theme IS NULL AND delta IN (10,30)) OR
+        (day IS NULL AND theme IS NOT NULL AND delta IN (-10,-50)))
+);
+CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
+CREATE TABLE IF NOT EXISTS mini_theme_orders (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), theme TEXT NOT NULL,
+ openid TEXT NOT NULL, product TEXT NOT NULL, fen INTEGER NOT NULL CHECK(fen=10),
+ wx_order_id TEXT UNIQUE, state TEXT NOT NULL DEFAULT 'pending', created INTEGER NOT NULL,
+ checked INTEGER NOT NULL DEFAULT 0, refund_id TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS mini_orders_pending ON mini_theme_orders(state,checked);
+CREATE INDEX IF NOT EXISTS mini_orders_user ON mini_theme_orders(user_id,theme,state);
+CREATE TABLE IF NOT EXISTS mini_theme_ownership (
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, theme TEXT NOT NULL,
+ order_id TEXT UNIQUE REFERENCES mini_theme_orders(id), created INTEGER NOT NULL,
+ PRIMARY KEY(user_id,theme)
+);`
+
+type PointsEntry struct {
+	Delta int    `json:"delta"`
+	Theme string `json:"theme,omitempty"`
+	Time  string `json:"time"`
+}
+type Wallet struct {
+	Balance int           `json:"balance"`
+	Signed  bool          `json:"signed"`
+	Days    int           `json:"days"`
+	Reward  int           `json:"reward"`
+	History []PointsEntry `json:"history"`
+	Owned   []string      `json:"owned"`
+}
+
+func summary(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (Wallet, error) {
+	var w Wallet
+	var count int
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(delta),0),COUNT(day),COALESCE(MAX(day=?),0) FROM mini_points WHERE user_id=?`, now.In(beijing).Format(time.DateOnly), uid).Scan(&w.Balance, &count, &w.Signed)
+	w.Days = count % 7
+	if w.Signed && w.Days == 0 {
+		w.Days = 7
+	}
+	w.Reward = 10
+	if w.Days == 6 {
+		w.Reward = 30
+	}
+	return w, err
+}
+
+type reader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func owned(ctx context.Context, q reader, uid string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, "SELECT theme FROM mini_theme_ownership WHERE user_id=? ORDER BY created DESC", uid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+func (s *Store) Owned(ctx context.Context, uid string) ([]string, error) {
+	return owned(ctx, s.db, uid)
+}
+func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, error) {
+	var w Wallet
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return w, err
+	}
+	defer tx.Rollback()
+	w, err = summary(ctx, tx, uid, now)
+	if err != nil {
+		return w, err
+	}
+	w.Owned, err = owned(ctx, tx, uid)
+	if err != nil {
+		return w, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created FROM mini_points WHERE user_id=? ORDER BY id DESC LIMIT 100`, uid)
+	if err != nil {
+		return w, err
+	}
+	defer rows.Close()
+	w.History = []PointsEntry{}
+	for rows.Next() {
+		var e PointsEntry
+		var ts int64
+		if err = rows.Scan(&e.Delta, &e.Theme, &ts); err != nil {
+			return w, err
+		}
+		e.Time = time.Unix(ts, 0).In(beijing).Format("2006-01-02 15:04")
+		w.History = append(w.History, e)
+	}
+	return w, rows.Err()
+}
+func (s *Store) Sign(ctx context.Context, uid string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO mini_points(user_id,day,delta,created)
+ SELECT ?,?,CASE WHEN COUNT(day)%7=6 THEN 30 ELSE 10 END,? FROM mini_points WHERE user_id=?
+ ON CONFLICT(user_id,day) DO NOTHING`, uid, now.In(beijing).Format(time.DateOnly), now.Unix(), uid)
+	return err
+}
+
+func checkAvailable(ctx context.Context, tx *sql.Tx, uid, id string, now time.Time) error {
+	var has, pending bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM mini_theme_ownership WHERE user_id=? AND theme=?),
+ EXISTS(SELECT 1 FROM mini_theme_orders WHERE user_id=? AND theme=? AND state='pending' AND created>?)`, uid, id, uid, id, now.Unix()-120).Scan(&has, &pending)
+	if err != nil {
+		return err
+	}
+	if has {
+		return ErrOwned
+	}
+	if pending {
+		return ErrPending
+	}
+	return nil
+}
+func (s *Store) Redeem(ctx context.Context, uid, id string, now time.Time) error {
+	price, _ := ThemePrice(id)
+	if price == 0 {
+		return ErrThemeInvalid
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = checkAvailable(ctx, tx, uid, id, now); err != nil {
+		return err
+	}
+	w, err := summary(ctx, tx, uid, now)
+	if err != nil {
+		return err
+	}
+	if w.Balance < price {
+		return ErrInsufficient
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO mini_points(user_id,theme,delta,created) VALUES(?,?,?,?)", uid, id, -price, now.Unix()); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO mini_theme_ownership(user_id,theme,created) VALUES(?,?,?)", uid, id, now.Unix()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

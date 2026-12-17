@@ -1,0 +1,11 @@
+<view wx:if="{{drops.length}}" class="air {{flow}} {{motif}} {{compact ? 'compact' : ''}} {{paused ? 'paused' : ''}}" aria-hidden="true">
+  <view wx:for="{{drops}}" wx:key="id" class="lane" style="{{item.style}}">
+    <view class="drift">
+      <view class="grain {{index % 4 === 0 ? 'large' : ''}}"></view>
+    </view>
+  </view>
+  <block wx:if="{{motion === 'full'}}">
+    <view class="accent"></view>
+    <view class="accent echo"></view>
+  </block>
+</view>

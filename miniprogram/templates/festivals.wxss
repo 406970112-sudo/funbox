@@ -46,8 +46,8 @@
   margin-left: -148rpx;
   pointer-events: none;
 }
-.discover-page .festival-scene { left: 43%; width: 275rpx; margin-left: -137rpx; }
-.profile-page .festival-scene { left: 37%; width: 184rpx; margin-left: -92rpx; }
+.discover-page .festival-scene { left: 43%; width: 275rpx; height: 119rpx; bottom: -40rpx; margin-left: -137rpx; }
+.profile-page .festival-scene { left: 37%; width: 184rpx; height: 80rpx; bottom: -20rpx; margin-left: -92rpx; }
 .festive .section-note, .festive .group-note { position: relative; color: var(--fest-muted); }
 .festive .section-title::after, .festive .group-title::after {
   content: "✦";
@@ -59,7 +59,7 @@
 .festive .fb-brand, .festive .discover-headline { color: var(--fest-title); }
 .festive .discover-accent { color: var(--fest-accent); }
 .festive .discover-sub { color: var(--fest-subtitle); }
-.festive .brand-tag, .festive .account-pill, .festive .settings-pill {
+.festive .account-pill, .festive .settings-pill {
   background: rgba(255,255,255,.94);
   color: var(--fest-primary);
   border-color: transparent;
@@ -89,9 +89,9 @@
   right: 0;
   bottom: 0;
   width: 71%;
+  opacity: .65;
   height: 100%;
 }
-.bento-pair .festival-pattern { width: 96%; height: 73%; opacity: .74; }
 .festive .recent-section, .festive .service-row, .festive .identity-card,
 .festive .discover-search, .festive .website-card { border-color: var(--fest-tint); }
 .festive .identity-badge, .festive .theme-default-pill, .festive .meetup-add,

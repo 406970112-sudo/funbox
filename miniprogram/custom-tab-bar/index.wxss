@@ -153,3 +153,22 @@
 .tabbar-shell--festival .tabbar-icon--overlay {
   filter: hue-rotate(var(--fest-hue)) saturate(.85) brightness(.82);
 }
+
+.tabbar-shell--role {
+  background: linear-gradient(180deg, var(--role-card), var(--role-base));
+  border-color: var(--role-edge);
+}
+.tabbar-shell--role .tabbar-item { position: relative; color: var(--role-muted); }
+.tabbar-shell--role .tabbar-item--active { color: var(--role-accent); }
+.tabbar-shell--role .tabbar-item--active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 48rpx;
+  height: 3rpx;
+  border-radius: 4rpx;
+  background: var(--role-accent);
+  box-shadow: 0 0 12rpx var(--role-accent);
+}
+.tabbar-shell--role .tabbar-icon { filter: grayscale(1) brightness(var(--role-inactive)); }
+.tabbar-shell--role .tabbar-icon--overlay { filter: grayscale(1) brightness(var(--role-selected)); }

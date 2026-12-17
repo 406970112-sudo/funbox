@@ -1,18 +1,21 @@
 <import src="/templates/discover-entry.wxml" />
 
-<view class="discover-page {{motionClass}} {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view class="discover-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
   <view class="discover-hero">
+    <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
     <include src="/templates/new-year-sky.wxml" />
     <view wx:if="{{active && festivalId}}" class="festival-header">
       <fb-festival theme="{{festivalId}}" kind="header" tab="{{1}}" motion="{{festivalMotion}}" />
     </view>
     <view class="brand-group">
       <view class="fb-brand-lockup">
-        <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+        <image class="fb-brand-icon" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
         <text class="fb-brand">你的功能盒</text>
       </view>
-      <text class="brand-tag">工具箱</text>
+      <fb-festival wx:if="{{festivalId}}" kind="badge" tab="{{1}}" theme="{{festivalId}}" />
+      <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
+      <text wx:else class="brand-tag">工具箱</text>
     </view>
     <text class="discover-headline">实用小工具，<text class="discover-accent">顺手用起来。</text></text>
     <text class="discover-sub">生活查询、记录灵感与趣味互动，持续上新中</text>
@@ -78,7 +81,7 @@
       <view wx:if="{{searchResults.length}}" class="discover-grid">
         <view wx:for="{{searchResults}}" wx:key="id" class="discover-grid-slot fb-snow-host">
           <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
-          <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays, festivalId}}" />
+          <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme}}" />
           <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{status: featureEntries.notebook}}" />
           <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
           <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: featureEntries.memes}}" />
@@ -110,7 +113,7 @@
     <view class="discover-grid">
       <view wx:if="{{(featureEntries.holidays && featureEntries.holidays !== 'hidden')}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-        <template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays, festivalId}}" />
+        <template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme}}" />
       </view>
     </view>
   </view>

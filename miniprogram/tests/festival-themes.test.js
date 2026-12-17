@@ -4,8 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const theme = require("../utils/theme");
+const { ROLE_THEMES } = require("../utils/role-themes");
 const { FESTIVALS } = require("../utils/festivals");
-const { createPainter } = require("../components/fb-festival/painter");
 
 function setup(t, seed = {}) {
   const storage = { ...seed };
@@ -57,7 +57,7 @@ test("admin preference is personal, discarded on revoked grant and not restored 
   assert.equal(requests[0].header.Authorization, "Bearer A");
   respond(requests[0], "admin-a");
   await first;
-  assert.equal(theme.getThemeChoices().length, 21);
+  assert.ok(["auto", ...theme.THEMES].every(id => theme.getThemeChoices().includes(id)));
   theme.setUserThemeChoice("mid-autumn");
   assert.equal(states.at(-1).festivalId, "mid-autumn");
   assert.equal(theme.getServerTheme().defaultTheme, "qixi");
@@ -117,106 +117,209 @@ test("expired session retries anonymously, preserving a newer locally published 
   assert.equal(theme.getThemeState().canChooseFestivals, false);
 });
 
-test("preferences expand only on a verified grant, and collapse on the same theme revision", async t => {
-  const { requests } = setup(t, { accessToken: "A" });
+test("theme series follow a verified grant and drop festival previews on revocation", async t => {
+  const { requests, storage } = setup(t, { accessToken: "A" });
   let def;
   global.Page = value => { def = value; };
-  require("../pages/interaction-settings/index");
+  require("../pages/theme-settings/index");
   const page = { ...def, data: { ...def.data }, setData(patch) { Object.assign(this.data, patch); } };
+  const tap = id => ({ currentTarget: { dataset: { id } } });
   page.onShow();
-  assert.equal(page.data.themeChoices.length, 3);
+  assert.deepEqual(page.data.series.map(s => s.id), ["classic"]);
   respond(requests[0], "admin-a");
   await theme.refreshServerTheme();
-  assert.equal(page.data.themeChoices.length, 21);
-  page.selectTheme({ currentTarget: { dataset: { id: "dragon-boat" } } });
-  assert.equal(page.data.themeState.festivalId, "dragon-boat");
+  const groupSize = id => page.data.series.find(s => s.id === id).ids.length;
+  assert.deepEqual(["classic", "traditional", "festive"].map(groupSize), [3, 7, 11]);
+  const ids = page.data.series.flatMap(s => s.ids);
+  assert.deepEqual(ids.sort(), [...theme.getThemeChoices()].sort());
+  for (const group of page.data.series) {
+    page.selectSeries(tap(group.id));
+    assert.deepEqual(page.data.cards.map(item => item.id), group.ids);
+    for (const id of group.ids) {
+      page.previewTheme(tap(id));
+      assert.equal(page.data.preview.id, id);
+      assert.equal(page.data.applied, "auto");
+    }
+  }
+  page.selectSeries(tap("traditional"));
+  page.previewTheme(tap("dragon-boat"));
+  page.applyTheme(tap("mid-autumn"));
+  assert.equal(page.data.applied, "auto");
+  page.applyTheme(tap("dragon-boat"));
+  assert.equal(page.data.applied, "dragon-boat");
+  assert.equal(theme.getThemeState().festivalId, "dragon-boat");
+  assert.equal(theme.getServerTheme().defaultTheme, "qixi");
+  assert.equal(storage[theme.USER_THEME_KEY + ":admin-a"], "dragon-boat");
+  page.selectSeries(tap("classic"));
+  page.selectSeries(tap("traditional"));
+  assert.equal(page.data.preview.id, "dragon-boat");
+  page.previewTheme(tap("new-year"));
   const revoke = theme.refreshServerTheme();
   respond(requests[1], "");
   await revoke;
-  assert.equal(page.data.themeChoices.length, 3);
-  assert.equal(page.data.themeState.festivalId, "qixi");
+  assert.equal(page.data.series.length, 1);
+  assert.equal(page.data.activeSeries, "classic");
+  assert.equal(page.data.preview.id, "auto");
+  assert.equal(page.data.serverLabel, "七夕节 · 星河鹊梦");
+  assert.equal(theme.getThemeState().festivalId, "qixi");
+  page.applyTheme(tap("new-year"));
+  assert.equal(theme.getThemeState().userChoice, "auto");
   page.onHide();
 });
 
-function canvasContext() {
-  const ops = [];
-  const gradient = { addColorStop() {} };
-  const ctx = {
-    ops,
-    createLinearGradient: () => gradient,
-    createRadialGradient: () => gradient,
-    globalAlpha: 1,
-    save() {}, restore() {},
+function mountFestival(t, kind) {
+  let definition;
+  global.Component = value => { definition = value; };
+  const entry = require.resolve("../components/fb-festival/index");
+  delete require.cache[entry];
+  require(entry);
+  t.after(() => { delete global.Component; delete require.cache[entry]; });
+  const view = {
+    ...definition.methods,
+    data: { ...definition.data, kind, motion: "full", tab: 1, theme: "dragon-boat" },
+    setData(patch) { Object.assign(this.data, patch); },
   };
-  return new Proxy(ctx, {
-    get(obj, name) {
-      if (name in obj) return obj[name];
-      return (...args) => {
-        for (const arg of args) if (typeof arg === "number") assert.ok(Number.isFinite(arg), name);
-        ops.push(name);
-      };
+  definition.lifetimes.attached.call(view);
+  return {
+    view,
+    change(props) {
+      Object.assign(view.data, props);
+      definition.observers["theme, kind, tab, motion"].call(view);
     },
-  });
+    show: () => definition.pageLifetimes.show.call(view),
+    hide: () => definition.pageLifetimes.hide.call(view),
+    detach: () => definition.lifetimes.detached.call(view),
+  };
 }
 
-test("all 17 local art pairs render header, interaction and weather in the three panels", () => {
+test("all 17 themes identify the festival and share one touch-through viewport layer", t => {
   assert.equal(new Set(FESTIVALS.map(f => f.id)).size, 17);
+  const { view, change } = mountFestival(t, "scene");
+  const badge = mountFestival(t, "badge");
   for (const f of FESTIVALS) {
-    for (const src of [f.src, f.src.replace(".png", "-card.png")]) {
+    change({ theme: f.id });
+    assert.equal(view.data.action, f.action);
+    badge.change({ theme: f.id, tab: 0, motion: "off" });
+    assert.equal(badge.view.data.title, f.title);
+    badge.change({ tab: 1 });
+    assert.equal(badge.view.data.title, f.title + " · " + f.name);
+    for (const src of [
+      f.src, f.src.replace(".png", "-card.png"), view.data.accent,
+      "/assets/festivals/header/" + f.id + ".png", "/assets/festivals/badge/" + f.id + ".png",
+    ]) {
       assert.ok(fs.existsSync(path.join(__dirname, "..", src)), src);
     }
-    const ctx = canvasContext();
-    const paint = createPainter(ctx, f, { [f.index]: { width: 160, height: 90 } });
-    for (const tab of [0, 1, 2]) {
-      for (const kind of ["header", "scene", "weather"]) {
-        for (const level of [0, 1, 2]) {
-          ctx.ops.length = 0;
-          paint(kind, tab, 390, 705, 2.2, level, 0.44, { boxes: [], bounds: [], scroll: 0 });
-          if (kind === "scene") assert.ok(ctx.ops.includes("drawImage"), f.title);
-          if (kind === "weather") assert.equal(ctx.ops.length > 1, level !== 2, f.title);
-        }
-      }
-    }
+  }
+
+  const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  const tabs = read("templates/tab-page.wxml");
+  assert.equal(tabs.match(/<fb-festival\b/g).length, 1);
+  assert.ok(tabs.indexOf("<fb-festival") > tabs.lastIndexOf("</scroll-view>"));
+  assert.match(tabs, /<fb-festival [^>]*tab="{{activeTab}}"/);
+  assert.doesNotMatch(tabs, /onFestivalScroll|measureFestival/);
+  for (const panel of ["index", "discover", "profile"]) {
+    const markup = read("pages/" + panel + "/panel.wxml");
+    assert.match(markup, /kind="badge"/);
+    assert.doesNotMatch(markup, /<fb-festival (?![^>]*kind=)/);
+  }
+  const component = "components/fb-festival/";
+  assert.doesNotMatch(read(component + "index.wxml"), /<canvas|catchtouch/);
+  for (const style of ["index", "scene"]) {
+    assert.doesNotMatch(read(component + style + ".wxss"), /position:\s*fixed/);
   }
 });
 
-test("weather stops on page hide and detach, including queued layout work", t => {
-  setup(t);
-  let component;
-  global.Component = value => { component = value; };
-  require("../components/fb-festival/index");
-  const ctx = canvasContext();
-  const pending = new Map();
-  let seq = 0;
-  t.mock.method(global, "setTimeout", fn => { pending.set(++seq, fn); return seq; });
-  t.mock.method(global, "clearTimeout", id => pending.delete(id));
-  const query = {
-    select() { return this; },
-    fields() { return this; },
-    exec(fn) { fn([{ width: 390, height: 706, node: { getContext: () => ctx } }]); },
-  };
-  const view = {
-    ...component.methods,
-    data: { kind: "weather", motion: "full", tab: 1, theme: "dragon-boat" },
-    createSelectorQuery: () => query,
-    triggerEvent() {},
-  };
-  component.lifetimes.ready.call(view);
-  assert.equal(pending.size, 2);
-  const stale = Array.from(pending.values());
-  component.pageLifetimes.hide.call(view);
+test("every festival hero loops on mount in full and light modes without a tap", () => {
+  const css = fs.readFileSync(path.join(__dirname, "../components/fb-festival/scene.wxss"), "utf8");
+  for (const { id } of FESTIVALS) {
+    const rule = css.match(new RegExp("\\.theme-" + id + " \\.hero\\s*\\{[^}]*animation:\\s*(sc-[\\w-]+)[^;]*infinite;"));
+    assert.ok(rule, id + " has no automatic animation");
+    const frames = css.match(new RegExp("@keyframes " + rule[1] + "\\s*\\{([\\s\\S]*?)\\n\\}"));
+    assert.ok(frames, id + " has no keyframes");
+    const poses = new Set(Array.from(frames[1].matchAll(/transform:\s*([^;]+)/g), m => m[1]));
+    assert.ok(poses.size > 1, id + " is stationary");
+  }
+  assert.match(css, /\.light \.hero\s*\{\s*animation-duration:\s*[1-9]/);
+  assert.doesNotMatch(css, /\.light \.hero[^{]*\{[^}]*animation:\s*none/);
+  assert.match(css, /\.off \.hero[^{]*\{\s*animation:\s*none/);
+  assert.match(css, /\.paused \.hero[^{]*\{\s*animation-play-state:\s*paused/);
+});
+
+test("idle art needs no timer, canvas or scroll measurements and resumes without rebuilding", t => {
+  t.mock.method(global, "setTimeout", () => assert.fail("idle animation scheduled a timer"));
+  for (const kind of ["weather", "header", "scene"]) {
+    const { view, change, hide, show, detach } = mountFestival(t, kind);
+    const items = view.data.items;
+    if (kind === "weather") assert.ok(items.length);
+    hide();
+    assert.equal(view.data.paused, true);
+    show();
+    assert.equal(view.data.paused, false);
+    assert.equal(view.data.items, items);
+    change({ motion: "off" });
+    assert.deepEqual(view.data.items, []);
+    view.play();
+    assert.equal(view.data.playing, false);
+    detach();
+  }
+});
+
+test("tap animation resets on completion, theme change, hide and detach", t => {
+  const pending = new Set();
+  t.mock.method(global, "setTimeout", fn => { pending.add(fn); return fn; });
+  t.mock.method(global, "clearTimeout", fn => pending.delete(fn));
+  const { view, change, hide, show, detach } = mountFestival(t, "scene");
+  view.play();
+  view.play();
+  assert.equal(pending.size, 1);
+  assert.equal(view.data.playing, true);
+  const [finish] = pending;
+  pending.delete(finish);
+  finish();
+  assert.equal(view.data.playing, false);
+  view.play();
+  change({ theme: "mid-autumn" });
   assert.equal(pending.size, 0);
-  component.pageLifetimes.show.call(view);
-  assert.equal(pending.size, 2);
-  const draws = ctx.ops.length;
-  stale.forEach(fn => fn());
-  assert.equal(ctx.ops.length, draws);
-  view.data.motion = "off";
-  view.restart();
+  view.play();
+  hide();
   assert.equal(pending.size, 0);
-  view.data.motion = "light";
-  view.restart();
-  assert.equal(pending.size, 2);
-  component.lifetimes.detached.call(view);
+  assert.equal(view.data.playing, false);
+  show();
+  view.play();
+  detach();
   assert.equal(pending.size, 0);
+});
+
+test("role themes stay local to a verified account and clear on logout", async t => {
+  const { requests, storage } = setup(t, { accessToken: "A" });
+  const { themeCard } = require("../utils/theme-card");
+  const page = { data: {}, setData(patch) { Object.assign(this.data, patch); } };
+  assert.equal(ROLE_THEMES.length, 17);
+  assert.equal(new Set(ROLE_THEMES.map(role => role.id)).size, 17);
+  assert.equal(theme.setUserThemeChoice(ROLE_THEMES[0].id), "auto");
+  const binding = theme.bindPageTheme(page, { persistent: true });
+  respond(requests[0], "owner");
+  await theme.refreshServerTheme();
+  for (const item of ROLE_THEMES) {
+    assert.ok(!theme.THEMES.includes(item.id));
+    assert.equal(theme.normalizeTheme(item.id), "default");
+    assert.equal(themeCard(item.id).title, item.name);
+    assert.equal(theme.setUserThemeChoice(item.id), item.id);
+    assert.equal(page.data.roleTheme.id, item.id);
+    assert.equal(page.data.festivalId, "");
+    assert.equal(page.data.isWinter, false);
+    assert.equal(storage[theme.USER_THEME_KEY + ":owner"], item.id);
+    for (const src of [item.src, item.icon]) {
+      assert.ok(fs.statSync(path.join(__dirname, "..", src)).size > 0);
+    }
+  }
+  assert.equal(theme.getServerTheme().defaultTheme, "qixi");
+  theme.setUserThemeChoice("winter");
+  assert.equal(page.data.roleTheme, null);
+  theme.setUserThemeChoice(ROLE_THEMES[0].id);
+  delete storage.accessToken;
+  theme.resetThemeAccess();
+  assert.equal(page.data.roleTheme, null);
+  assert.equal(page.data.festivalId, "qixi");
+  binding.stop();
 });

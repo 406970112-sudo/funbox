@@ -16,6 +16,14 @@ var (
 	ErrWeChatBusy        = errors.New("wechat login rate limited")
 )
 
+func (s *Service) WeChatPayments() *wechatminiprogram.Client {
+	if s == nil {
+		return nil
+	}
+	c, _ := s.weChatClient.(*wechatminiprogram.Client)
+	return c
+}
+
 type WeChatLoginClient interface {
 	Code2Session(context.Context, string) (wechatminiprogram.Identity, error)
 }

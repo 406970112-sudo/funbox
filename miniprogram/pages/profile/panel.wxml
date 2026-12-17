@@ -1,6 +1,6 @@
 <import src="/templates/note-art.wxml" />
-<scroll-view class="profile-scroll" scroll-y bindscroll="onPanelScroll" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
-<view class="profile-page {{motionClass}} {{themeClass}} {{festivalId ? 'festive' : ''}} {{reduceMotion ? 'profile-motion-reduced' : ''}}" style="{{festivalStyle}}">
+<scroll-view class="profile-scroll" scroll-y refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+<view class="profile-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}} {{reduceMotion ? 'profile-motion-reduced' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <!-- Compact Brand Topbar (aligned with Home) -->
   <view class="profile-hero">
     <include src="/templates/new-year-sky.wxml" />
@@ -10,10 +10,12 @@
     <view class="topbar">
       <view class="brand-group">
         <view class="fb-brand-lockup">
-          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <image class="fb-brand-icon" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
           <text class="fb-brand">你的功能盒</text>
         </view>
-        <text class="brand-tag">个人中心</text>
+        <fb-festival wx:if="{{festivalId}}" kind="badge" theme="{{festivalId}}" />
+        <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
+        <text wx:else class="brand-tag">个人中心</text>
       </view>
       <view wx:if="{{isLoggedIn}}" class="settings-pill" bindtap="openSettings" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" role="button" aria-label="账号设置">
         <text>账号设置</text>
@@ -24,6 +26,10 @@
 
   <!-- Elevated Identity Hero Card -->
   <view wx:if="{{isLoggedIn}}" class="profile-card identity-card fb-card" bindtap="openSettings" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="编辑个人资料">
+    <block wx:if="{{roleTheme}}">
+      <image class="role-portrait role-portrait-placeholder" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
+      <fb-role-hd class="role-portrait" art="{{roleTheme.key}}-profile" />
+    </block>
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
     <view wx:else class="avatar avatar-fallback">{{initial}}</view>
@@ -39,6 +45,10 @@
   </view>
 
   <view wx:else class="profile-card guest-card fb-card" bindtap="openAuth" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="登录或注册你的功能盒">
+    <block wx:if="{{roleTheme}}">
+      <image class="role-portrait role-portrait-placeholder" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
+      <fb-role-hd class="role-portrait" art="{{roleTheme.key}}-profile" />
+    </block>
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="guest-identity">
       <view class="avatar avatar-fallback">游</view>
@@ -48,6 +58,12 @@
       </view>
     </view>
     <view class="guest-cta">去登录 ›</view>
+  </view>
+
+  <view class="points-row" role="button" bindtap="openPoints" hover-class="fb-tap-card">
+    <text class="points-star">★</text><text>积分中心</text>
+    <text class="points-value" wx:if="{{isLoggedIn && pointsInfo}}">{{pointsInfo.balance}} 积分</text>
+    <text class="points-go">{{!isLoggedIn ? '登录签到' : !pointsInfo ? '签到领积分' : pointsInfo.signed ? '今日已签' : '签到 +' + pointsInfo.reward}} ›</text>
   </view>
 
   <view wx:if="{{userError}}" class="inline-error" bindtap="retryLoad" hover-class="fb-tap-card">
@@ -147,6 +163,7 @@
   <view class="service-list-wrap fb-snow-host">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="service-list fb-card">
+      <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
       <view class="service-row" bindtap="openInteractions" hover-class="fb-tap-row" role="button">
         <view class="service-row-copy">
           <text class="service-row-title">交互偏好</text>

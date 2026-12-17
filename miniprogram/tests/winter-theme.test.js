@@ -98,69 +98,94 @@ test("theme resolution honors admin default when user is auto and user override 
   stop();
 });
 
-test("interaction settings switches theme cleanly and syncs nav bar + snowfall state", async (t) => {
+test("preferences opens the picker, which previews without changing the saved theme until applied", async t => {
   const env = setupWx(t, {
-    routes: {
-      "GET /miniprogram/theme": { theme: { defaultTheme: "default", revision: 0 } },
-    },
+    routes: { "GET /miniprogram/theme": { theme: { defaultTheme: "default", revision: 0 } } },
   });
-
-  let def;
-  global.Page = (input) => { def = input; };
-  const file = require.resolve("../pages/interaction-settings/index.js");
-  delete require.cache[file];
-  require(file);
-  const page = { ...def, data: { ...def.data }, setData(patch) { Object.assign(this.data, patch); } };
-
+  function mount(route) {
+    let def;
+    global.Page = input => { def = input; };
+    const file = require.resolve("../pages/" + route + "/index.js");
+    delete require.cache[file];
+    require(file);
+    return { ...def, data: { ...def.data }, setData(patch) { Object.assign(this.data, patch); } };
+  }
+  const tap = id => ({ currentTarget: { dataset: { id } } });
+  const page = mount("interaction-settings");
   page.onShow();
-  assert.deepEqual(page.data.themeChoices.map(c => ({ id: c.id, name: c.name })), [
-    { id: "auto", name: "跟随系统" },
-    { id: "default", name: "默认晴日" },
-    { id: "winter", name: "冬日初雪" },
-  ]);
-  assert.equal(page.data.themeSelected, 0);
-  assert.equal(page.data.isWinter, false);
-  assert.match(page.data.themeHint, /跟随系统默认（当前默认晴日）/);
+  await theme.refreshServerTheme();
+  assert.equal(page.data.currentTheme.title, "跟随系统");
   assert.equal(env.navCalls.at(-1).backgroundColor, "#f5f7fa");
   assert.equal(env.navCalls.at(-1).animation, undefined);
+  page.openThemeSettings();
+  assert.deepEqual(env.navigation, ["/pages/theme-settings/index"]);
+  assert.ok(require("../app.json").pages.includes(env.navigation[0].slice(1)));
+  page.onHide();
 
-  page.selectTheme({ currentTarget: { dataset: { id: "winter" } } });
-  assert.equal(page.data.themeSelected, 2);
+  const first = mount("theme-settings");
+  first.onShow();
+  assert.deepEqual(first.data.cards.map(c => c.id), ["auto", "default", "winter"]);
+  assert.equal(first.data.series.length, 1);
+  assert.equal(first.data.preview.id, "auto");
+  first.previewTheme(tap("winter"));
+  assert.equal(first.data.preview.title, "冬日初雪");
+  assert.equal(first.data.applied, "auto");
+  assert.equal(env.storage[theme.USER_THEME_KEY], undefined);
+  first.onUnload();
+  page.onShow();
+  assert.equal(page.data.currentTheme.title, "跟随系统");
+  page.onHide();
+
+  const picker = mount("theme-settings");
+  picker.onShow();
+  await theme.refreshServerTheme();
+  assert.equal(picker.data.preview.id, "auto");
+  picker.previewTheme(tap("new-year"));
+  picker.applyTheme(tap("new-year"));
+  assert.equal(picker.data.preview.id, "auto");
+  assert.equal(env.storage[theme.USER_THEME_KEY], undefined);
+  picker.previewTheme(tap("winter"));
+  theme.setServerThemeCache({ defaultTheme: "new-year", revision: 1 });
+  assert.equal(picker.data.preview.id, "winter");
+  assert.equal(picker.data.serverLabel, "喜羊迎春");
+  const save = wx.setStorageSync;
+  wx.setStorageSync = () => { throw Error("storage full"); };
+  picker.applyTheme(tap("winter"));
+  assert.equal(picker.data.applied, "auto");
+  assert.match(env.toasts.at(-1).title, /未保存/);
+  wx.setStorageSync = save;
+  picker.applyTheme(tap("winter"));
+  assert.equal(picker.data.applied, "winter");
+  assert.equal(env.storage[theme.USER_THEME_KEY], "winter");
+  picker.onHide();
+  page.onShow();
+  assert.equal(page.data.currentTheme.title, "冬日初雪");
   assert.equal(page.data.isWinter, true);
   assert.equal(page.data.themeClass, "theme-winter");
-  assert.match(page.data.themeHint, /已固定为「冬日初雪」/);
   assert.equal(env.navCalls.at(-1).backgroundColor, "#d7e7fb");
-  assert.equal(env.navCalls.at(-1).animation.duration, 220);
+  page.onHide();
 
-  page.selectTheme({ currentTarget: { dataset: { id: "new-year" } } });
-  assert.equal(page.data.themeSelected, 2);
-  assert.equal(page.data.themeClass, "theme-winter");
-  assert.equal(env.storage[theme.USER_THEME_KEY], "winter");
-
-  theme.setServerThemeCache({ defaultTheme: "new-year", revision: 1 });
-  page.selectTheme({ currentTarget: { dataset: { id: "auto" } } });
+  picker.onShow();
+  picker.previewTheme(tap("auto"));
+  picker.applyTheme(tap("auto"));
+  picker.onUnload();
+  page.onShow();
+  assert.equal(page.data.currentTheme.title, "跟随系统");
   assert.equal(page.data.themeClass, "theme-new-year");
   assert.equal(env.navCalls.at(-1).frontColor, "#ffffff");
   assert.equal(env.navCalls.at(-1).backgroundColor, "#c62219");
   assert.equal(env.bgCalls.at(-1).backgroundColorBottom, "#fff7ec");
   theme.setServerThemeCache({ defaultTheme: "default", revision: 2 });
-
-  page.selectTheme({ currentTarget: { dataset: { id: "auto" } } });
   assert.equal(page.data.themeClass, "");
   assert.equal(env.navCalls.at(-1).frontColor, "#000000");
-  assert.equal(page.data.themeSelected, 0);
   assert.equal(page.data.isWinter, false);
   assert.equal(env.navCalls.at(-1).backgroundColor, "#f5f7fa");
   assert.equal(env.navCalls.at(-1).animation.duration, 220);
   page.onHide();
 
-  // Theme panel renders a single-level grid without duplicate top segmented tabs or old 2-card swatches.
-  const settingsWxml = fs.readFileSync(path.resolve(__dirname, "../pages/interaction-settings/index.wxml"), "utf8");
-  const themePanelMatch = settingsWxml.match(/region.type === 'appearance'([\s\S]*?)region.type === 'motion'/);
-  assert.ok(themePanelMatch, "expected Appearance Theme Panel in interaction-settings/index.wxml");
-  assert.match(themePanelMatch[1], /class="theme-grid"/);
-  assert.match(themePanelMatch[1], /themeState\.userChoice === item\.id/);
-  assert.doesNotMatch(themePanelMatch[1], /fb-spring-seg|theme-swatch-grid/);
+  const view = fs.readFileSync(path.resolve(__dirname, "../pages/interaction-settings/index.wxml"), "utf8");
+  assert.match(view, /bindtap="openThemeSettings"/);
+  assert.doesNotMatch(view, /theme-grid|themeChoices/);
 });
 
 test("winter and default page backgrounds seamlessly match navigation bar colors at the top edge", () => {
