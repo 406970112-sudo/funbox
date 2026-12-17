@@ -73,11 +73,12 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const env = require('node:util').parseEnv(fs.readFileSync('frontend/.env', 'utf8'));
-          const api = env.EXPO_PUBLIC_API_BASE_URL || env.EXPO_PUBLIC_VOICE_SERVER_URL || 'https://www.xwhub.cn';
-          const voice = env.EXPO_PUBLIC_VOICE_SERVER_URL || api;
-          for (const url of [api, voice]) {
-            if (new URL(url).protocol !== 'https:' || /[\r\n]/.test(url)) throw Error('Invalid production URL');
+          function secureUrl(value) {
+            if (!value || /[\r\n]/.test(value) || !URL.canParse(value)) return;
+            if (new URL(value).protocol === 'https:') return value;
           }
+          const api = secureUrl(env.EXPO_PUBLIC_API_BASE_URL) || 'https://www.xwhub.cn';
+          const voice = secureUrl(env.EXPO_PUBLIC_VOICE_SERVER_URL) || api;
           fs.appendFileSync('frontend/.env', '\nEXPO_PUBLIC_API_BASE_URL=' + api + '\nEXPO_PUBLIC_VOICE_SERVER_URL=' + voice + '\n');
           NODE
 
