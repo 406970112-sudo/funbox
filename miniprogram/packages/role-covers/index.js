@@ -1,3 +1,3 @@
 Component({
-  properties: { theme: String, card: Boolean },
+  properties: { theme: String },
 });

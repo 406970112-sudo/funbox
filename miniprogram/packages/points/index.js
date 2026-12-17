@@ -82,7 +82,7 @@ Page(withTemplate("account.points", {
     const state = getThemeState();
     this.items = ids.map(id => {
       const t = themeCard(id);
-      return { ...t, price: t.isRole ? 50 : 10, cash: !t.isRole && pay && cashThemes.includes(id),
+      return { ...t, coverSrc: "/packages/points/art/themes/" + id + ".jpg", price: t.isRole ? 50 : 10, cash: !t.isRole && pay && cashThemes.includes(id),
         owned: wallet.owned.includes(id), active: !state.trialId && state.userChoice === id };
     });
     const item = this.items.find(t => t.id === this.id) || null;

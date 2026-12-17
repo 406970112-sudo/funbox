@@ -53,20 +53,16 @@ function jpegSize(file) {
   assert.fail("invalid JPEG: " + file);
 }
 
-test("store and owned grids use the same full-size artwork as detail and zoom", () => {
+test("store and owned grids render a native image over main-package fallback without the async component", () => {
   const markup = read("packages/points/index.wxml");
   const grid = markup.slice(markup.indexOf('<view class="grid">'));
   assert.match(grid, /wx:for="{{list}}"[\s\S]*?<template is="store-cover" data="{{item:item,card:true}}"/);
   assert.equal(markup.match(/is="store-cover" data="{{item:item,card:false}}"/g).length, 2);
-  assert.doesNotMatch(markup, /theme-art|item\.src/);
-  assert.doesNotMatch(read("packages/points/index.wxss"), /theme-art|role-thumb/);
-  assert.ok(markup.includes('/packages/points/art/themes/{{item.id}}.jpg'));
-  const role = read("packages/role-covers/index.wxml");
-  assert.ok(role.includes('/packages/role-covers/images/{{theme}}.jpg'));
-  for (const template of [markup, role]) {
-    assert.ok(template.includes("card ? 'aspectFill' : 'aspectFit'"));
-    assert.ok(template.includes('lazy-load="{{card}}"'));
-  }
+  const cover = markup.split('<template name="store-cover">')[1].split('</template>')[0];
+  assert.match(cover, /is="theme-art"[\s\S]*<image [^>]*src="{{item.coverSrc}}"[\s\S]*<fb-role-cover wx:if="{{!card && item.isRole}}"/);
+  assert.doesNotMatch(cover, /lazy-load|wx:else/);
+  assert.match(read("packages/points/index.wxss"), /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.ok(read("packages/role-covers/index.wxml").includes('/packages/role-covers/images/{{theme}}.jpg'));
   const config = require("../packages/points/index.json");
   assert.equal(config.usingComponents["fb-role-cover"], "/packages/role-covers/index");
   assert.equal(config.componentPlaceholder["fb-role-cover"], "view");
@@ -74,6 +70,8 @@ test("store and owned grids use the same full-size artwork as detail and zoom", 
 
 test("all 35 store covers have room for high-density crops within the two package budgets", () => {
   for (const { id } of ROLE_THEMES) {
+    const [localW, localH] = jpegSize("packages/points/art/themes/" + id + ".jpg");
+    assert.ok(localW >= 768 && localH >= 400, id);
     const [w, h] = jpegSize("packages/role-covers/images/" + id + ".jpg");
     assert.ok(w >= 1700 && h >= 900, id);
   }

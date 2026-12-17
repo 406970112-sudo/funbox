@@ -56,6 +56,29 @@ function setup(t, platform = "android") {
   return {page,storage,calls,wallet};
 }
 const tap = id => ({currentTarget:{dataset:{id}}});
+test("iOS can display all store and owned cards with just the points package and main package", async t => {
+  const { page, wallet } = setup(t, "ios");
+  page.onLoad({ view: "store" });
+  await page.onShow();
+  const festivals = page.data.list;
+  page.filter(tap("roles"));
+  const cards = [...festivals, ...page.data.list];
+  assert.equal(new Set(cards.map(c => c.coverSrc)).size, 35);
+  for (const card of cards) {
+    assert.equal(card.coverSrc, "/packages/points/art/themes/" + card.id + ".jpg");
+    assert.ok(fs.existsSync(path.join(__dirname, "..", card.coverSrc)));
+    if (card.id !== "new-year") {
+      assert.match(card.src, /^\/assets\/(roles|festivals)\//);
+      assert.ok(fs.existsSync(path.join(__dirname, "..", card.src)));
+    }
+    assert.equal(card.cash, false);
+  }
+  wallet.owned = cards.map(c => c.id);
+  page.onLoad({ view: "owned" });
+  await page.onShow();
+  assert.deepEqual(page.data.list.map(c => c.coverSrc), cards.map(c => c.coverSrc));
+});
+
 test("holiday purchase is optional; role prices never include money; tools are empty", async t=>{
   const {page} = setup(t);
   page.onLoad({view:"store"});
