@@ -1,6 +1,10 @@
 const { adminPage, query, resource, confirm, toast, formatDate, userSummary, PERMISSIONS, PAGE_SIZE } = require("../utils/admin");
 const haptics = require("../../../utils/haptics");
 
+function requiresUserLookup(choices) {
+  return choices.has("users.role") || choices.has("users.points");
+}
+
 function permissionLabels(permissions) {
   const enabled = new Set(permissions || []);
   return PERMISSIONS.filter(({ id }) => enabled.has(id)).map(({ label }) => label).join("、");
@@ -133,13 +137,14 @@ adminPage({
   },
   applyTarget(user, grant) {
     const selected = grant && grant.permissions || [];
+    const needsLookup = requiresUserLookup(new Set(selected));
     this.setData({
       target: { ...userSummary(user), owner: Boolean(grant && grant.owner) },
       selected,
       permissions: PERMISSIONS.map((permission) => ({
         ...permission,
         checked: selected.includes(permission.id),
-        lockedByDep: permission.id === "users.read" && selected.includes("users.role"),
+        lockedByDep: permission.id === "users.read" && needsLookup,
       })),
     });
   },
@@ -168,8 +173,8 @@ adminPage({
     if (!id || !this.data.target || this.data.target.owner || this.data.busy) return;
     const choices = new Set(this.data.selected || []);
     if (choices.has(id)) {
-      if (id === "users.read" && choices.has("users.role")) {
-        toast("「调整会员」依赖「查看用户」权限");
+      if (id === "users.read" && requiresUserLookup(choices)) {
+        toast("请先取消「调整会员」和「充值积分」权限");
         return;
       }
       choices.delete(id);
@@ -181,13 +186,13 @@ adminPage({
   changePermissions({ detail }) {
     if (!this.data.target || this.data.target.owner || this.data.busy) return;
     const choices = new Set(detail.value);
-    if (choices.has("users.role")) choices.add("users.read");
+    if (requiresUserLookup(choices)) choices.add("users.read");
     this.setData({
       selected: PERMISSIONS.filter(({ id }) => choices.has(id)).map(({ id }) => id),
       permissions: PERMISSIONS.map((permission) => ({
         ...permission,
         checked: choices.has(permission.id),
-        lockedByDep: permission.id === "users.read" && choices.has("users.role"),
+        lockedByDep: permission.id === "users.read" && requiresUserLookup(choices),
       })),
     });
   },

@@ -26,6 +26,8 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/summary", "", api.handleMiniAdminSummary)
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
 	register("GET /api/v1/mini-admin/users/{userID}", miniadmin.UsersRead, api.handleAdminUser)
+	register("GET /api/v1/mini-admin/users/{userID}/points", miniadmin.UsersPoints, api.handleMiniAdminPoints)
+	register("POST /api/v1/mini-admin/users/{userID}/points", miniadmin.UsersPoints, api.handleMiniAdminPoints)
 	register("PUT /api/v1/mini-admin/users/{userID}/role", miniadmin.UsersRole, api.handleUpdateAdminUserRole)
 	register("GET /api/v1/mini-admin/users/{userID}/role-changes", miniadmin.UsersRead, api.handleAdminUserRoleChanges)
 	register("GET /api/v1/mini-admin/feedback", miniadmin.FeedbackManage, api.handleListFeedback)
@@ -69,6 +71,33 @@ func (s *Server) withMiniAdmin(permission string, next http.HandlerFunc) http.Ha
 			}
 		}
 		next(w, r)
+	}
+}
+
+func (s *Server) handleMiniAdminPoints(w http.ResponseWriter, r *http.Request) {
+	operator, _ := authenticatedUserFromContext(r.Context())
+	var request *miniadmin.TopUpRequest
+	if r.Method == http.MethodPost {
+		request = &miniadmin.TopUpRequest{}
+		if err := decodeJSONBody(r, request); err != nil {
+			writeRequestBodyError(w, err)
+			return
+		}
+	}
+	result, err := s.authService.MiniAdmin().AdminPoints(r.Context(), operator.ID, r.PathValue("userID"), request)
+	switch {
+	case errors.Is(err, miniadmin.ErrPermissionInvalid):
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "mini_admin_forbidden"})
+	case errors.Is(err, miniadmin.ErrTopUpInvalid):
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "points_topup_invalid"})
+	case errors.Is(err, miniadmin.ErrTopUpSelf):
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "points_topup_self"})
+	case errors.Is(err, miniadmin.ErrTopUpConflict):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "points_topup_conflict"})
+	case err != nil:
+		writeMiniAdminError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, result)
 	}
 }
 

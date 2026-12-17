@@ -14,6 +14,7 @@ const PERMISSIONS = [
   { id: "templates.publish", label: "发布模板", hint: "复核并发布最新草稿" },
   { id: "users.read", label: "查看用户", hint: "检索账号与查看身份变更记录" },
   { id: "users.role", label: "调整会员", hint: "修改普通/VIP/SVIP 身份（自动包含查看用户）" },
+  { id: "users.points", label: "充值积分", hint: "查看余额并给其他账号增加积分（自动包含查看用户）" },
   { id: "feedback.manage", label: "处理反馈", hint: "查看反馈详情、截图并回复用户" },
   { id: "features.manage", label: "管理功能入口", hint: "控制入口、人群与维护开关，发布默认主题" },
 ];
@@ -42,6 +43,9 @@ const ERRORS = {
   feature_revision_conflict: "入口设置已变更，请刷新后重新编辑。",
   feature_changed: "入口设置已变更，请刷新后重新编辑。",
   theme_changed: "默认主题已变更，请刷新后重新保存。",
+  points_topup_invalid: "请输入 1～1000000 之间的整数，备注最多 100 字。",
+  points_topup_self: "不能给自己充值积分。",
+  points_topup_conflict: "这笔充值的内容已变更，请刷新核对余额。",
   role_changed: "该用户的身份已更新，请刷新后重试。",
   protected_admin_role: "该角色由网页后台管理。",
   owner_grant_protected: "负责人权限由服务器维护。",
@@ -207,8 +211,10 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
       this.setData({ ...initial, denied: true, loading: false, refreshing: false, error });
     },
     async refresh(options = {}) {
-      this.revision = (this.revision || 0) + 1;
       const token = getAccessToken();
+      // A silent refresh must not invalidate a pending action before it releases busy.
+      if (options.silent && token && this.token === token && this.data.busy) return;
+      this.revision = (this.revision || 0) + 1;
       if (!token) {
         this.block(ERRORS.unauthorized);
         return;

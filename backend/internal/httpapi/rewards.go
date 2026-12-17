@@ -58,9 +58,10 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var signReward int
 	switch r.URL.Path {
 	case rewardsPath + "/sign":
-		err = db.Sign(ctx, uid, now)
+		signReward, err = db.Sign(ctx, uid, now)
 	case rewardsPath + "/redeem":
 		err = db.Redeem(ctx, uid, in.Theme, now)
 	case rewardsPath + "/pay/order":
@@ -104,7 +105,11 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 	for id := range client.Products() {
 		cash = append(cash, id)
 	}
-	writeJSON(w, 200, map[string]any{"wallet": wallet, "cashThemes": cash})
+	response := map[string]any{"wallet": wallet, "cashThemes": cash}
+	if r.URL.Path == rewardsPath+"/sign" {
+		response["signReward"] = signReward
+	}
+	writeJSON(w, 200, response)
 }
 func (s *Server) paymentPush(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

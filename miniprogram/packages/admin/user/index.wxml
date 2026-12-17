@@ -29,6 +29,26 @@
             <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
           </view>
         </view>
+        <view wx:if="{{canTopUp}}" class="fb-card admin-panel admin-stack{{region.skin}}">
+          <view class="admin-split">
+            <text class="admin-item-title">充值积分</text>
+            <text wx:if="{{points}}" class="admin-pill admin-pill--primary">余额 {{points.balance}} 积分</text>
+          </view>
+          <block wx:if="{{points}}">
+            <view wx:if="{{points.latest}}">
+              <text class="admin-meta">最近充值 +{{points.latest.amount}} · {{points.latestDate}}</text>
+              <text wx:if="{{points.latest.reason}}" class="admin-meta">备注：{{points.latest.reason}}</text>
+            </view>
+            <input class="admin-input" type="number" value="{{amount}}" maxlength="-1" disabled="{{busy || refreshing}}"
+              placeholder="输入充值积分数（1～1000000）" placeholder-class="admin-placeholder" bindinput="editAmount" aria-label="充值积分数" />
+            <text wx:if="{{amountError}}" class="admin-inline-error">{{amountError}}</text>
+            <input class="admin-input" value="{{topUpReason}}" maxlength="100" disabled="{{busy || refreshing}}"
+              placeholder="内部备注（选填，最多 100 字）" placeholder-class="admin-placeholder" bindinput="editTopUpReason" aria-label="充值备注" />
+            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || refreshing || !amount || !!amountError}}"
+              loading="{{toppingUp}}" bindtap="topUp">充值积分</button>
+          </block>
+          <text wx:else class="admin-meta">余额加载失败，请下拉刷新后重试。</text>
+        </view>
       </block>
       <block wx:elif="{{region.type === 'membership'}}">
         <view wx:if="{{canEdit}}" class="fb-card admin-panel admin-stack{{region.skin}}">
@@ -75,7 +95,7 @@
           />
           <text wx:if="{{reasonError}}" class="admin-inline-error">{{reasonError}}</text>
           <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || selectedRole === user.role}}"
-            loading="{{busy}}" bindtap="saveRole">{{selectedRole === user.role ? '身份未变更' : '确认调整会员身份'}}</button>
+            loading="{{busy && !toppingUp}}" bindtap="saveRole">{{selectedRole === user.role ? '身份未变更' : '确认调整会员身份'}}</button>
         </view>
       </block>
       <block wx:elif="{{region.type === 'history'}}">

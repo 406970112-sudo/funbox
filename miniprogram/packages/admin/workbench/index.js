@@ -8,7 +8,7 @@ const MODULES = [
   { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
   { id: "templates", title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
-  { id: "users", title: "用户管理", description: "查找账号与调整会员身份", permission: "users.read" },
+  { id: "users", title: "用户管理", description: "查找账号", permission: "users.read" },
   { id: "xpay", title: "微信虚拟支付", description: "配置支付凭据、消息推送和主题收款", permission: "payments.manage" },
   { id: "grants", title: "管理员授权", description: "按账号 ID 分配与审计权限", owner: true },
 ];
@@ -98,6 +98,11 @@ adminPage({
       ...module,
       ...(summary ? buildModuleBadge(module.id, summary) : previousModules.find(item => item.id === module.id)),
     }));
+    const users = modules.find(module => module.id === "users");
+    if (users) {
+      users.description = ["查找账号", hasPermission(session, "users.role") && "调整会员身份",
+        hasPermission(session, "users.points") && "充值积分"].filter(Boolean).join("、");
+    }
     const view = {
       modules,
       quickStats: summary ? buildQuickStats(modules, summary)

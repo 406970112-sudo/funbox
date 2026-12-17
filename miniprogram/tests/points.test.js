@@ -41,6 +41,11 @@ function setup(t, platform = "android") {
       calls.push(route);
       let data = {wallet, cashThemes:["qixi","role-giyu"]};
       if (route === "theme") data = {theme:{defaultTheme:"default", revision:1}, themeUserId:"u", ownedThemeIds:wallet.owned};
+      if (route === "points/sign") {
+        data.signReward = wallet.signed ? 0 : wallet.reward;
+        wallet.signed = true;
+        wallet.balance += data.signReward;
+      }
       if (route === "points/pay/order") data = {outTradeNo:"unique", payData:{signData:"original"}};
       if (route === "points/pay/query") data = {status:"closed"};
       if (route === "points/redeem") {
@@ -199,4 +204,25 @@ test("replacement, manual choice, background expiry and logout cannot leave a st
   theme.resetThemeAccess();
   assert.equal(states.at(-1), "lantern");
   assert.equal(theme.getThemeChoices().includes("qixi"), false);
+});
+
+test("points history distinguishes admin top-ups from daily rewards", async t => {
+  const { page, wallet } = setup(t);
+  wallet.history = [{ delta: 10, source: "admin" }, { delta: 10 }];
+  page.onLoad({ view: "history" });
+  await page.onShow();
+  assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "每日签到奖励"]);
+});
+
+test("sign-in toast excludes top-ups received since opening the wallet", async t => {
+  const { page, wallet } = setup(t);
+  let message;
+  wx.showToast = ({ title }) => { message = title; };
+  page.onLoad({});
+  await page.onShow();
+  page.data.wallet = { ...wallet };
+  wallet.balance += 50;
+  await page.sign();
+  assert.equal(message, "签到成功，+10 积分");
+  assert.equal(page.data.wallet.balance, 70);
 });

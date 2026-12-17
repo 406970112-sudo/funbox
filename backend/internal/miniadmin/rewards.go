@@ -39,6 +39,19 @@ CREATE TABLE IF NOT EXISTS mini_points (
         (day IS NULL AND theme IS NOT NULL AND delta IN (-10,-50)))
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
+CREATE TABLE IF NOT EXISTS mini_points_topups (
+ id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ operator_id TEXT NOT NULL CHECK(operator_id <> user_id), request_id TEXT NOT NULL,
+ amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 1000000), reason TEXT NOT NULL,
+ created INTEGER NOT NULL, after_point_id INTEGER NOT NULL,
+ UNIQUE(operator_id,request_id)
+);
+CREATE INDEX IF NOT EXISTS mini_topups_latest ON mini_points_topups(user_id,id);
+-- Preserve insertion order even when a top-up and redemption happen in the same second.
+CREATE VIEW IF NOT EXISTS mini_points_ledger AS
+ SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id FROM mini_points
+ UNION ALL
+ SELECT user_id, NULL, NULL, amount, created, after_point_id, id FROM mini_points_topups;
 CREATE TABLE IF NOT EXISTS mini_theme_orders (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), theme TEXT NOT NULL,
  openid TEXT NOT NULL, product TEXT NOT NULL, fen INTEGER NOT NULL CHECK(fen=10),
@@ -54,9 +67,10 @@ CREATE TABLE IF NOT EXISTS mini_theme_ownership (
 );`
 
 type PointsEntry struct {
-	Delta int    `json:"delta"`
-	Theme string `json:"theme,omitempty"`
-	Time  string `json:"time"`
+	Delta  int    `json:"delta"`
+	Source string `json:"source,omitempty"`
+	Theme  string `json:"theme,omitempty"`
+	Time   string `json:"time"`
 }
 type Wallet struct {
 	Balance int           `json:"balance"`
@@ -70,7 +84,7 @@ type Wallet struct {
 func summary(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (Wallet, error) {
 	var w Wallet
 	var count int
-	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(delta),0),COUNT(day),COALESCE(MAX(day=?),0) FROM mini_points WHERE user_id=?`, now.In(beijing).Format(time.DateOnly), uid).Scan(&w.Balance, &count, &w.Signed)
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(delta),0),COUNT(day),COALESCE(MAX(day=?),0) FROM mini_points_ledger WHERE user_id=?`, now.In(beijing).Format(time.DateOnly), uid).Scan(&w.Balance, &count, &w.Signed)
 	w.Days = count % 7
 	if w.Signed && w.Days == 0 {
 		w.Days = 7
@@ -120,7 +134,8 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	if err != nil {
 		return w, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created FROM mini_points WHERE user_id=? ORDER BY id DESC LIMIT 100`, uid)
+	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,CASE WHEN topup_id > 0 THEN 'admin' ELSE '' END
+		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC LIMIT 100`, uid)
 	if err != nil {
 		return w, err
 	}
@@ -129,7 +144,7 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	for rows.Next() {
 		var e PointsEntry
 		var ts int64
-		if err = rows.Scan(&e.Delta, &e.Theme, &ts); err != nil {
+		if err = rows.Scan(&e.Delta, &e.Theme, &ts, &e.Source); err != nil {
 			return w, err
 		}
 		e.Time = time.Unix(ts, 0).In(beijing).Format("2006-01-02 15:04")
@@ -137,11 +152,15 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	}
 	return w, rows.Err()
 }
-func (s *Store) Sign(ctx context.Context, uid string, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO mini_points(user_id,day,delta,created)
+func (s *Store) Sign(ctx context.Context, uid string, now time.Time) (int, error) {
+	var awarded int
+	err := s.db.QueryRowContext(ctx, `INSERT INTO mini_points(user_id,day,delta,created)
  SELECT ?,?,CASE WHEN COUNT(day)%7=6 THEN 30 ELSE 10 END,? FROM mini_points WHERE user_id=?
- ON CONFLICT(user_id,day) DO NOTHING`, uid, now.In(beijing).Format(time.DateOnly), now.Unix(), uid)
-	return err
+ ON CONFLICT(user_id,day) DO NOTHING RETURNING delta`, uid, now.In(beijing).Format(time.DateOnly), now.Unix(), uid).Scan(&awarded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return awarded, err
 }
 
 func checkAvailable(ctx context.Context, tx *sql.Tx, uid, id string, now time.Time) error {

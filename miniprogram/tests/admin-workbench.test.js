@@ -32,7 +32,7 @@ function harness(routes) {
     navigateTo(options) { navigation.push(options.url); },
     setClipboardData() {},
   };
-  return { requests, downloads, previews, navigation, setToken(value) { token = value; }, confirm() { modal.success({ confirm: true }); } };
+  return { requests, downloads, previews, navigation, setToken(value) { token = value; }, confirm(accepted = true) { modal.success({ confirm: accepted }); } };
 }
 
 function createPage(name, options = {}) {
@@ -392,4 +392,105 @@ test("payment managers can save credentials without caching them and activate on
   page.onHide();
   assert.deepEqual(page.draft, {});
   assert.equal(page.data.ready, false);
+});
+
+test("points grants include and lock user lookup independently of membership", async () => {
+  harness({
+    "GET /mini-admin/session": { owner: true },
+    "GET /mini-admin/grants": { grants: [], total: 0 },
+    "GET /mini-admin/grant-changes": { changes: [], total: 0 },
+  });
+  const page = createPage("grants");
+  await page.onShow();
+  page.applyTarget({ id: accountId }, { permissions: [] });
+  const toggle = id => page.togglePermission(event({ id }));
+  const locked = () => page.data.permissions.find(p => p.id === "users.read").lockedByDep;
+  toggle("users.points");
+  toggle("users.read");
+  assert.deepEqual(page.data.selected, ["users.read", "users.points"]);
+  assert.equal(locked(), true);
+  toggle("users.role");
+  toggle("users.points");
+  assert.equal(locked(), true);
+  toggle("users.role");
+  assert.equal(locked(), false);
+});
+
+function userDetail(session, post) {
+  const path = "/mini-admin/users/" + accountId;
+  const env = harness({
+    "GET /mini-admin/session": session,
+    ["GET " + path]: { user: { id: accountId, displayName: "牌友", role: "normal" } },
+    ["GET " + path + "/role-changes"]: { changes: [], total: 0 },
+    ["GET " + path + "/points"]: { balance: 12 },
+    ["POST " + path + "/points"]: post,
+  });
+  return { ...env, page: createPage("user", { id: accountId }) };
+}
+
+test("top-ups require a separate permission and another account", async () => {
+  for (const session of [{ userId: accountId, owner: true }, { userId: "other", permissions: ["users.read", "users.role"] }]) {
+    const { page, requests } = userDetail(session);
+    await page.onShow();
+    assert.equal(page.data.ready, true);
+    assert.equal(page.data.canTopUp, false);
+    assert.ok(!requests.some(r => r.route.endsWith("/points")));
+  }
+});
+
+test("top-up validates the amount, confirms once and retries the same credit after a lost response", async () => {
+  let attempts = 0;
+  const { page, requests, confirm } = userDetail({ userId: "other", permissions: ["users.read", "users.points"] }, ({ data }) => {
+    if (++attempts === 1) throw new Error("connection lost");
+    return { balance: 12 + data.amount, latest: { amount: data.amount, createdAt: "2026-12-17T01:00:00Z" } };
+  });
+  await page.onShow();
+  assert.equal(page.data.canEdit, false);
+  assert.equal(page.data.canTopUp, true);
+  assert.equal(page.data.points.balance, 12);
+  const edit = value => page.editAmount(event({}, { value }));
+  for (const invalid of ["0", "-1", "0.5", "1e2", "1000001"]) {
+    edit(invalid);
+    await page.topUp();
+    assert.ok(page.data.amountError);
+  }
+  edit("38");
+  page.editTopUpReason(event({}, { value: "  活动奖励  " }));
+  const submit = async () => {
+    const pending = page.topUp();
+    page.topUp();
+    confirm();
+    await pending;
+  };
+  await submit();
+  assert.equal(page.data.amount, "38");
+  await submit();
+  const posts = requests.filter(r => r.method === "POST");
+  assert.equal(posts.length, 2);
+  assert.ok(posts[0].data.requestId);
+  assert.deepEqual(posts[0].data, posts[1].data);
+  assert.equal(posts[0].data.reason, "活动奖励");
+  assert.equal(page.data.points.balance, 50);
+  assert.equal(page.data.amount, "");
+  assert.equal(page.data.topUpReason, "");
+  edit("38");
+  await submit();
+  assert.notEqual(requests.at(-1).data.requestId, posts[0].data.requestId);
+});
+
+test("cancelling or switching accounts during the top-up confirmation never credits points", async () => {
+  const { page, requests, confirm, setToken } = userDetail({ owner: true, userId: "owner" });
+  await page.onShow();
+  page.editAmount(event({}, { value: "10" }));
+  let pending = page.topUp();
+  await page.onPullDownRefresh();
+  confirm(false);
+  await pending;
+  assert.equal(page.data.busy, false);
+  pending = page.topUp();
+  setToken("other");
+  confirm();
+  await pending;
+  assert.equal(page.data.denied, true);
+  assert.ok(requests.every(request => request.method === "GET"));
 });

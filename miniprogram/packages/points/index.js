@@ -77,7 +77,9 @@ Page(withTemplate("account.points", {
       value, done: i < wallet.days, today: i === wallet.days - Number(wallet.signed),
     }));
     const history = wallet.history.map(h => ({
-      ...h, label: h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
+      ...h,
+      label: h.source === "admin" ? "管理员充值"
+        : h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
     }));
     const state = getThemeState();
     this.items = ids.map(id => {
@@ -135,13 +137,13 @@ Page(withTemplate("account.points", {
     }
   },
   sign() {
-    const { signed, balance } = this.data.wallet;
+    const { signed, reward } = this.data.wallet;
     if (signed) return;
     return this.run(async token => {
       const data = await call(token, "/sign");
       if (!this.live(token)) return;
       this.display(data);
-      const gain = data.wallet.balance - balance;
+      const gain = data.signReward ?? reward;
       toast(gain > 0 ? "签到成功，+" + gain + " 积分" : "今日已签到");
     });
   },

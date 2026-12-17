@@ -13,6 +13,7 @@ import (
 const (
 	UsersRead        = "users.read"
 	UsersRole        = "users.role"
+	UsersPoints      = "users.points"
 	FeedbackManage   = "feedback.manage"
 	FeaturesManage   = "features.manage"
 	TemplatesEdit    = "templates.edit"
@@ -26,7 +27,7 @@ var (
 	ErrOwnerProtected    = errors.New("mini-program owner protected")
 	ErrOwnerExists       = errors.New("mini-program owner already exists")
 	ErrUserNotFound      = errors.New("user not found")
-	allPermissions       = []string{UsersRead, UsersRole, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage}
+	allPermissions       = []string{UsersRead, UsersRole, UsersPoints, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage}
 )
 
 type Store struct {
@@ -302,8 +303,9 @@ func normalizePermissions(permissions []string) ([]string, error) {
 		}
 	}
 	normalized := make([]string, 0, len(allPermissions))
+	needsUsers := slices.Contains(permissions, UsersRole) || slices.Contains(permissions, UsersPoints)
 	for _, permission := range allPermissions {
-		if slices.Contains(permissions, permission) || (permission == UsersRead && slices.Contains(permissions, UsersRole)) {
+		if slices.Contains(permissions, permission) || (permission == UsersRead && needsUsers) {
 			normalized = append(normalized, permission)
 		}
 	}

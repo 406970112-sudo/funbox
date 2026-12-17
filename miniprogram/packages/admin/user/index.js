@@ -16,6 +16,14 @@ const {
 const roles = ["normal", "vip", "svip"].map((id) => ({ id, label: ROLE_LABELS[id] }));
 const QUICK_REASONS = ["活动赠送", "内测体验", "客诉补偿", "到期调整"];
 
+function pointsView(points) {
+  return points && { ...points, latestDate: points.latest ? formatDate(points.latest.createdAt) : "" };
+}
+
+function amountError(value) {
+  return /^[1-9]\d{0,6}$/.test(value) && Number(value) <= 1000000 ? "" : "请输入 1～1000000 之间的整数";
+}
+
 function changeView(change) {
   return {
     ...change,
@@ -31,6 +39,12 @@ adminPage({
     user: null,
     canEdit: false,
     canManageGrants: false,
+    canTopUp: false,
+    points: null,
+    amount: "",
+    amountError: "",
+    topUpReason: "",
+    toppingUp: false,
     roles,
     quickReasons: QUICK_REASONS,
     selectedRole: "",
@@ -43,12 +57,19 @@ adminPage({
   },
   async load({ api, active, session }) {
     if (!this.pageOptions.id) throw { code: "user_not_found" };
-    const [account, history] = await Promise.all([
-      api(resource("/users", this.pageOptions.id)),
-      api(query(resource("/users", this.pageOptions.id) + "/role-changes", { offset: 0, limit: PAGE_SIZE })),
+    const path = resource("/users", this.pageOptions.id);
+    const canTopUp = hasPermission(session, "users.points") && session.userId !== this.pageOptions.id;
+    const [account, history, points] = await Promise.all([
+      api(path),
+      api(query(path + "/role-changes", { offset: 0, limit: PAGE_SIZE })),
+      canTopUp ? api(path + "/points").catch(error => {
+        if (error.statusCode === 401 || error.statusCode === 403) throw error;
+        return null;
+      }) : null,
     ]);
     if (!active()) return;
     this.applyUser(account.user, session);
+    this.setData({ canTopUp, points: pointsView(points) });
     this.applyChanges(history, []);
   },
   applyUser(user, session) {
@@ -88,6 +109,44 @@ adminPage({
     if (this.data.canManageGrants && this.data.user) {
       openPage("grants", { userId: this.data.user.id });
     }
+  },
+  editAmount({ detail }) {
+    const amount = String(detail.value).trim();
+    this.setData({ amount, amountError: amount ? amountError(amount) : "" });
+  },
+  editTopUpReason({ detail }) {
+    this.setData({ topUpReason: detail.value });
+  },
+  topUp() {
+    const { user, canTopUp, points, amount, topUpReason, refreshing } = this.data;
+    if (!user || !canTopUp || !points || refreshing) return;
+    const error = amountError(amount);
+    if (error) {
+      this.setData({ amountError: error });
+      return;
+    }
+    return this.action(async ({ api, active }) => {
+      const content = "给「" + user.displayName + "」充值 " + amount + " 积分？\n账号 ID：" + user.id + "\n确认后立即到账。";
+      if (!await confirm("确认充值积分", content, "充值") || !active()) return;
+      const body = { amount: Number(amount), reason: topUpReason.trim() };
+      // Reuse the request ID if the server committed but the response was lost.
+      const key = JSON.stringify([this.session.userId, user.id, body]);
+      if (this.pendingTopUp?.key !== key) {
+        this.pendingTopUp = { key, requestId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) };
+      }
+      this.setData({ toppingUp: true });
+      try {
+        const result = await api(resource("/users", user.id) + "/points", {
+          method: "POST", data: { ...body, requestId: this.pendingTopUp.requestId },
+        });
+        if (!active()) return;
+        this.pendingTopUp = null;
+        this.setData({ points: pointsView(result), amount: "", topUpReason: "", amountError: "" });
+        toast("已充值 " + amount + " 积分");
+      } finally {
+        if (active()) this.setData({ toppingUp: false });
+      }
+    });
   },
   chooseRole(event) {
     const { role } = event.currentTarget.dataset;
