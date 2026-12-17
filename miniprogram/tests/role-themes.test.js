@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
 const { ROLE_THEMES } = require("../utils/role-themes");
+const { FESTIVALS } = require("../utils/festivals");
 const { applyNavigationBarTheme } = require("../utils/theme");
 const read = name => fs.readFileSync(path.resolve(__dirname, "..", name), "utf8");
 
@@ -51,6 +52,31 @@ function jpegSize(file) {
   }
   assert.fail("invalid JPEG: " + file);
 }
+
+test("all 35 detail and zoom views share the full-size covers within the two package budgets", () => {
+  const markup = read("packages/points/index.wxml");
+  assert.equal(markup.match(/is="detail-art"/g).length, 2);
+  assert.ok(markup.includes('/packages/points/art/themes/{{item.id}}.jpg'));
+  assert.ok(read("packages/role-covers/index.wxml").includes('/packages/role-covers/images/{{theme}}.jpg'));
+  const config = require("../packages/points/index.json");
+  assert.equal(config.usingComponents["fb-role-cover"], "/packages/role-covers/index");
+  assert.equal(config.componentPlaceholder["fb-role-cover"], "view");
+  for (const { id } of ROLE_THEMES) {
+    const [w, h] = jpegSize("packages/role-covers/images/" + id + ".jpg");
+    assert.ok(w >= 1700 && h >= 900, id);
+  }
+  for (const id of ["new-year", ...FESTIVALS.map(f => f.id)]) {
+    const [w, h] = jpegSize("packages/points/art/themes/" + id + ".jpg");
+    assert.ok(w >= 1440 && h >= 760, id);
+  }
+  for (const name of ["points", "role-covers"]) {
+    const dir = path.resolve(__dirname, "../packages", name);
+    const bytes = fs.readdirSync(dir, { recursive: true })
+      .map(file => fs.statSync(path.join(dir, file)))
+      .reduce((sum, stat) => sum + (stat.isFile() ? stat.size : 0), 0);
+    assert.ok(bytes < 2 * 1024 * 1024, name + " " + bytes);
+  }
+});
 
 test("role cards preserve aspect ratio and use HD art with a local fallback", () => {
   for (const route of ["pages/index/panel", "pages/discover/panel", "pages/profile/panel", "pages/theme-settings/index"]) {

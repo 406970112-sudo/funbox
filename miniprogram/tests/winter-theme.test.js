@@ -125,7 +125,8 @@ test("preferences opens the picker, which previews without changing the saved th
   const first = mount("theme-settings");
   first.onShow();
   assert.deepEqual(first.data.cards.map(c => c.id), ["auto", "default", "winter"]);
-  assert.equal(first.data.series.length, 1);
+  assert.equal(first.data.series.length, 4);
+  assert.ok(first.data.cards.every(card => !card.locked));
   assert.equal(first.data.preview.id, "auto");
   first.previewTheme(tap("winter"));
   assert.equal(first.data.preview.title, "冬日初雪");

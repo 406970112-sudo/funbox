@@ -19,7 +19,7 @@
           <template is="theme-art" data="{{item:currentTheme}}" />
         </view>
         <text class="theme-link-title">{{region.title}}</text>
-        <text class="theme-link-value">{{currentTheme.title}}</text>
+        <text class="theme-link-value">{{currentTheme.title}}{{themeState.trialId ? '（试用中）' : ''}}</text>
         <view class="theme-arrow" aria-hidden="true"></view>
       </button>
     </block>

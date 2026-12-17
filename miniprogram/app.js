@@ -2,7 +2,7 @@ const { returnToTab } = require("./utils/tab-navigation");
 const { refreshAssets } = require("./utils/online-assets");
 const { getAccessToken, getStoredUser } = require("./utils/auth");
 const { watchFeatureAccess } = require("./utils/feature-entries");
-const { refreshServerTheme } = require("./utils/theme");
+const { refreshServerTheme, checkThemeTrial } = require("./utils/theme");
 
 const SHARED_FEATURE_ROUTES = [
   ["packages/gift-ledger/", "gift-ledger"],
@@ -35,6 +35,7 @@ App({
 
   onShow(options = {}) {
     this.onHide();
+    checkThemeTrial();
     refreshAssets();
     if (refreshServerTheme) refreshServerTheme();
     const candidates = [options.path, currentRoute()].filter(Boolean).map(path => path.replace(/^\//, ""));

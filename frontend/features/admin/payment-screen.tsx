@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useAuth } from '@/features/auth/auth-provider';
 import { getAPIBaseUrl } from '@/lib/auth-api';
+import { paymentAccessIssue, type PaymentAccessIssue } from '@/lib/payment-access';
 import { AppLoadingScreen } from '@/shared/ui/app-loading-screen';
 
 type Status = {
@@ -78,6 +79,7 @@ export function PaymentScreen() {
   return <Settings key={accessToken} bearer={accessToken} />;
 }
 function Settings({ bearer }: { bearer: string }) {
+  const { user, signOut } = useAuth();
   const { width } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
   const [data, setData] = useState<Status>();
@@ -87,6 +89,7 @@ function Settings({ bearer }: { bearer: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [issue, setIssue] = useState<PaymentAccessIssue | null>(null);
   const [editing, setEditing] = useState(false);
   const [generated, setGenerated] = useState(false);
   const api = useCallback(
@@ -98,19 +101,31 @@ function Settings({ bearer }: { bearer: string }) {
         method,
         headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
+      }).catch(() => {
+        throw new Error('无法连接支付接口，请检查网络、接口地址和跨域配置。');
       });
-      if (res.status === 403 || res.status === 401) {
+      const payload = await res.json().catch(() => null);
+      const rejection = paymentAccessIssue(res.status, payload, method);
+      if (rejection) {
         setData(undefined);
         setForm(empty);
-        throw new Error('仅限小程序负责人或获「支付管理」授权的账号，请确认登录身份。');
+        setGenerated(false);
+        setEditing(false);
+        setChosen([]);
+        setOffer('');
+        setIssue(rejection);
+        throw new Error(rejection.message);
       }
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.detail || '请求失败，请稍后重试');
+      if (!res.ok || !payload) {
+        const detail = payload?.error === 'xpay_config' && payload.detail;
+        throw new Error(typeof detail === 'string' ? detail : '请求失败，请稍后重试');
+      }
       return payload;
     },
     [bearer],
   );
   const apply = useCallback((v: Status) => {
+    setIssue(null);
     setData(v);
     setForm(empty);
     setGenerated(false);
@@ -126,6 +141,7 @@ function Settings({ bearer }: { bearer: string }) {
     useCallback(() => {
       let active = true;
       setBusy(true);
+      setIssue(null);
       setError('');
       setNotice('');
       api('GET')
@@ -160,6 +176,7 @@ function Settings({ bearer }: { bearer: string }) {
   }
   function refresh() {
     void run(async () => {
+      setIssue(null);
       apply(await api('GET'));
       setNotice('状态已刷新');
     });
@@ -169,13 +186,52 @@ function Settings({ bearer }: { bearer: string }) {
       if ((await Clipboard.setStringAsync(value)) === false) throw new Error('复制失败，请检查剪贴板权限');
       setNotice(label + ' 已复制');
     });
-  if (!data)
+  if (!data) {
+    const checkAccount = issue?.kind === 'permission' || issue?.kind === 'revoked';
+    const login = issue?.kind === 'login';
     return (
-      <View style={s.page}>
-        <Text style={s.label}>{error || '正在读取支付配置…'}</Text>
-        {!busy && <Button action={refresh} label="重新加载" />}
-      </View>
+      <ScrollView style={s.fill} contentContainerStyle={s.scroll}>
+        <View style={[s.page, s.access]}>
+          <View style={s.card}>
+            <Text accessibilityLiveRegion="polite" style={s.title}>
+              {issue?.message || error || '正在读取支付配置…'}
+            </Text>
+            {checkAccount && (
+              <>
+                {user?.id && (
+                  <Text selectable style={s.box}>
+                    当前网页账号 ID　{user.id}
+                  </Text>
+                )}
+                <Text style={s.muted}>
+                  网页管理员不会自动获得支付权限。请在小程序「我的 → 个人资料与账号」核对账号 ID。
+                  如果小程序账号已有权限，可直接在「管理工作台」打开「微信虚拟支付」。
+                </Text>
+                <Text style={s.muted}>
+                  如需使用此网页账号，请小程序负责人在「管理工作台 → 管理员授权」核对完整账号 ID，保留原权限并仅增选「支付管理」。保存后重新检查权限。
+                </Text>
+              </>
+            )}
+            {issue && error && issue.message !== error && <Text style={s.error}>{error}</Text>}
+            {!busy && (
+              <View style={s.between}>
+                {!login && (
+                  <Button primary action={refresh} label={checkAccount ? '重新检查权限' : '重新加载'} />
+                )}
+                {(login || checkAccount) && (
+                  <Button
+                    primary={login}
+                    action={() => void run(signOut)}
+                    label={login ? '重新登录' : '退出并切换账号'}
+                  />
+                )}
+              </View>
+            )}
+          </View>
+        </View>
+      </ScrollView>
     );
+  }
   const active = data.products.filter((p) => p.active).length;
   const pending = data.products.some((p) => chosen.includes(p.theme) !== p.active);
   const verified = !!data.verifiedAt;
@@ -405,6 +461,7 @@ const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#f4f6fa' },
   scroll: { padding: 16, paddingBottom: 68 },
   page: { alignSelf: 'center', width: '100%', maxWidth: 1120, gap: 16, paddingVertical: 6 },
+  access: { maxWidth: 600 },
   layout: { gap: 16 },
   columns: { flexDirection: 'row', alignItems: 'flex-start' },
   left: { flex: 10 },

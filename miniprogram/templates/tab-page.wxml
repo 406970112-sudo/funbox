@@ -12,4 +12,5 @@
   <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" tab="{{activeTab}}" />
   <fb-role-weather wx:if="{{roleTheme && snowMotion !== 'off'}}" kind="{{roleTheme.key}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
+  <view wx:if="{{trialId}}" class="theme-trial" role="button" bindtap="openTrialDetail">试用中 · 去解锁 ›</view>
 </view>

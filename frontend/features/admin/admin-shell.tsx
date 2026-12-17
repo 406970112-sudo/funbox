@@ -197,7 +197,7 @@ export function AdminShell({ children }: PropsWithChildren) {
             ))}
 
             <View style={styles.sidebarFooter}>
-              <AdminIdentityChip compact username={user?.username ?? 'admin'} />
+              <AdminIdentityChip compact account={user} />
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.replace('/profile')}
@@ -253,7 +253,7 @@ export function AdminShell({ children }: PropsWithChildren) {
                   <MaterialCommunityIcons name="bell-outline" size={18} color={colors.text} />
                 </Pressable>
               ) : null}
-              <AdminIdentityChip compact={!isDesktop} username={user?.username ?? 'admin'} />
+              <AdminIdentityChip compact={!isDesktop} account={user} />
             </View>
           </View>
 

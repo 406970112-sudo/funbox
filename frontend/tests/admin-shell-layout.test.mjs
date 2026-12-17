@@ -7,6 +7,17 @@ const shellSource = readFileSync(
   'utf8',
 );
 
+test('both admin badges reflect the signed-in account, including non-admin payment users', () => {
+  const chip = readFileSync(new URL('../components/identity-ui.tsx', import.meta.url), 'utf8')
+    .split('export function AdminIdentityChip(')[1].split('const styles =')[0];
+  assert.equal(shellSource.match(/<AdminIdentityChip\b[^>]*account=\{user\}/g)?.length, 2);
+  assert.match(chip, /if \(!account\) return null/);
+  assert.match(chip, /identityPresentation\(account.role, 'dark'\)/);
+  assert.match(chip, /name=\{item.icon\}/);
+  assert.match(chip, /\{item.label\}/);
+  assert.doesNotMatch(chip, /管理员|shield-check-outline/);
+});
+
 test('stacks the admin content and navigation vertically on mobile', () => {
   assert.match(
     shellSource,

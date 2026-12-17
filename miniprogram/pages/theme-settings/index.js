@@ -1,6 +1,8 @@
 const { withTemplate } = require("../../utils/template-host");
 const { USER_CHOICES, getThemeChoices, setUserThemeChoice, watchTheme } = require("../../utils/theme");
 const { themeCard } = require("../../utils/theme-card");
+const { supportsPay, tryOnHome, openThemeDetail } = require("../../utils/theme-store");
+const { getAccessToken } = require("../../utils/auth");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const haptics = require("../../utils/haptics");
 const { ROLE_THEMES } = require("../../utils/role-themes");
@@ -19,11 +21,12 @@ const series = [
 
 Page(withTemplate("account.theme", {
   data: {
-    series: [],
+    series,
     activeSeries: "",
     cards: [],
     preview: null,
     applied: "",
+    trialId: "",
     serverLabel: "",
     motionClass: "",
     scrollTarget: "",
@@ -34,19 +37,11 @@ Page(withTemplate("account.theme", {
     const prefs = getInteractionPreferences();
     this.setData({ motionClass: motionClass(prefs), motion: prefs.motion });
     this._stopTheme = watchTheme(state => {
-      const allowed = getThemeChoices();
-      const available = series.map(group => ({
-        ...group, ids: group.ids.filter(id => allowed.includes(id)),
-      })).filter(group => group.ids.length);
       const { applied, preview } = this.data;
-      // A refreshed system default should not interrupt an in-progress preview.
-      const keepPreview = preview && allowed.includes(preview.id) &&
-        (applied === state.userChoice || preview.id === state.userChoice);
-      this.setData({ series: available, applied: state.userChoice, serverLabel: state.serverLabel });
-      if (!keepPreview) {
-        const group = available.find(item => item.ids.includes(state.userChoice));
-        this.showSeries(group, state.userChoice);
-      }
+      const current = state.trialId || state.userChoice;
+      const selected = preview && applied === current ? preview.id : current;
+      this.setData({ applied: current, trialId: state.trialId, serverLabel: state.serverLabel });
+      this.showSeries(series.find(group => group.ids.includes(selected)), selected);
     });
   },
 
@@ -60,7 +55,8 @@ Page(withTemplate("account.theme", {
   },
 
   showSeries(group, id) {
-    const cards = group.ids.map(themeCard);
+    const allowed = getThemeChoices();
+    const cards = group.ids.map(id => ({ ...themeCard(id), locked: !allowed.includes(id) }));
     this.setData({
       activeSeries: group.id,
       cards,
@@ -80,13 +76,27 @@ Page(withTemplate("account.theme", {
   previewTheme(event) {
     const { id } = event.currentTarget.dataset;
     const card = this.data.cards.find(item => item.id === id);
-    if (card && getThemeChoices().includes(id)) this.setData({ preview: card });
+    if (card) this.setData({ preview: card });
   },
 
   applyTheme(event) {
     const { id } = event.currentTarget.dataset;
-    if (!this.data.preview || this.data.preview.id !== id || id === this.data.applied) return;
-    if (!getThemeChoices().includes(id)) return;
+    const { preview, applied, trialId } = this.data;
+    if (!preview || preview.id !== id) return;
+    if (!getThemeChoices().includes(id)) {
+      if (trialId === id) return openThemeDetail(id);
+      const token = getAccessToken();
+      wx.showActionSheet({
+        itemList: ["免费试用 1 分钟", preview.isRole || !supportsPay() ? "去积分兑换" : "查看购买或兑换方式"],
+        success: ({ tapIndex }) => {
+          if (!this._stopTheme || token !== getAccessToken() || this.data.preview.id !== id) return;
+          if (tapIndex === 0) tryOnHome(id);
+          if (tapIndex === 1) openThemeDetail(id);
+        },
+      });
+      return;
+    }
+    if (id === applied && !trialId) return;
     if (setUserThemeChoice(id) === id) haptics.tapLight();
   },
 }));

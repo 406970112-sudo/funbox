@@ -51,7 +51,7 @@ Page(withTemplate("account.preferences", {
     const { animateNav = false } = options;
     this.setData({
       themeState: state,
-      currentTheme: themeCard(state.userChoice),
+      currentTheme: themeCard(state.trialId || state.userChoice),
       themeClass: state.themeClass,
       isWinter: state.isWinter,
     });

@@ -4,7 +4,8 @@ const { request } = require("../../utils/request");
 const { themeCard } = require("../../utils/theme-card");
 const { FESTIVALS } = require("../../utils/festivals");
 const { ROLE_THEMES } = require("../../utils/role-themes");
-const { getUserThemeChoice, setUserThemeChoice, refreshServerTheme } = require("../../utils/theme");
+const { getThemeState, setUserThemeChoice, refreshServerTheme, watchTheme } = require("../../utils/theme");
+const { supportsPay, tryOnHome } = require("../../utils/theme-store");
 
 const path = "/miniprogram/points";
 const page = "/packages/points/index";
@@ -12,12 +13,6 @@ const ids = ["new-year", ...FESTIVALS.map(f => f.id), ...ROLE_THEMES.map(r => r.
 const names = { center: "积分中心", store: "权益商城", detail: "主题详情", owned: "我的权益", history: "积分明细" };
 const toast = title => wx.showToast({ title, icon: "none" });
 const open = view => wx.navigateTo({ url: page + "?view=" + view });
-function supportsPay() {
-  if (typeof wx.requestVirtualPayment !== "function") return false;
-  const info = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync();
-  // Apple IAP requires at least 100 fen. There is no alternate price.
-  return Boolean(info.platform && !/ios|ipad|mac/i.test(info.platform));
-}
 function prompt(title, content, confirmText) {
   return new Promise(resolve => wx.showModal({
     title, content, confirmText, confirmColor: "#2d5bff",
@@ -41,9 +36,21 @@ Page(withTemplate("account.points", {
       this.token = token;
       this.setData({ wallet: null, busy: false, method: "points" });
     }
+    if (this.data.view === "detail") {
+      if (this.stopTheme) this.stopTheme();
+      this.stopTheme = watchTheme(state => this.syncTheme(state), { refresh: false });
+    }
     if (!this.data.busy) return this.reload();
   },
-  onUnload() { this.token = ""; },
+  onHide() {
+    if (this.stopTheme) this.stopTheme();
+    this.stopTheme = null;
+  },
+  onUnload() { this.onHide(); this.token = ""; },
+  syncTheme({ trialId, userChoice, canChooseFestivals }) {
+    this.setData({ trying: trialId === this.id, admin: canChooseFestivals,
+      active: !trialId && userChoice === this.id });
+  },
   async onPullDownRefresh() {
     try { if (!this.data.busy) await this.reload(); } finally { wx.stopPullDownRefresh(); }
   },
@@ -72,12 +79,14 @@ Page(withTemplate("account.points", {
     const history = wallet.history.map(h => ({
       ...h, label: h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
     }));
+    const state = getThemeState();
     this.items = ids.map(id => {
       const t = themeCard(id);
       return { ...t, price: t.isRole ? 50 : 10, cash: !t.isRole && pay && cashThemes.includes(id),
-        owned: wallet.owned.includes(id), active: getUserThemeChoice() === id };
+        owned: wallet.owned.includes(id), active: !state.trialId && state.userChoice === id };
     });
     const item = this.items.find(t => t.id === this.id) || null;
+    if (item) this.syncTheme(state);
     this.setData({ error: "", days, history, recent: history.slice(0,2), wallet, item,
       method: item && item.cash ? this.data.method : "points" });
     this.filter();
@@ -97,9 +106,14 @@ Page(withTemplate("account.points", {
       content: "每天北京时间 0 点刷新。每轮前 6 天各领 10 积分，第 7 天领 30 积分，漏签保留进度。积分长期有效，与牌局记分独立。每款主题单独永久解锁。" });
   },
   preview() {
-    const { item } = this.data;
-    const url = item.src || "/assets/festivals/present.png";
-    wx.previewImage({ urls: [url], current: url });
+    this.setData({ zoomed: !this.data.zoomed });
+  },
+  tryTheme() {
+    const { busy, item, trying, admin } = this.data;
+    if (!this.live(this.token) || busy || !item || item.owned) return;
+    if (admin) return this.run(token => this.apply(token));
+    if (trying) return;
+    tryOnHome(item.id);
   },
   selectMethod(e) {
     if (this.data.busy) return;
@@ -178,7 +192,7 @@ Page(withTemplate("account.points", {
     await refreshServerTheme();
     if (!this.live(token)) return;
     if (setUserThemeChoice(this.id) !== this.id) { toast("暂时无法切换，请刷新权益"); await this.reload(); return; }
-    this.setData({ "item.active": true });
+    this.syncTheme(getThemeState());
     toast("主题已使用");
   },
 }));

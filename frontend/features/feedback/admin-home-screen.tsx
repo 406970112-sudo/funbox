@@ -55,7 +55,7 @@ export function AdminHomeScreen() {
             tone="#1db991"
           />
           <AdminEntry
-            description="配置微信虚拟支付、消息推送与主题收款"
+            description="限小程序负责人或获「支付管理」授权的账号"
             desktop={isDesktop}
             icon="shield-key-outline"
             label="小程序支付"

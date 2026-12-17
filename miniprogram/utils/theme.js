@@ -66,6 +66,42 @@ let sessionToken = "";
 let adminId = "";
 let ownerId = "";
 let owned = [];
+let trial;
+const TRIAL_MS = 60 * 1000;
+
+// Only the display changes. The saved choice (including "auto") and grants
+// remain authoritative when the timer ends or the process restarts.
+function clearTrial() {
+  if (trial) clearTimeout(trial.timer);
+  trial = null;
+}
+
+function checkThemeTrial() {
+  if (!trial) return;
+  const sameSession = trial.token === currentToken();
+  const remaining = trial.until - Date.now();
+  if (sameSession && remaining > 0) {
+    clearTimeout(trial.timer);
+    trial.timer = setTimeout(checkThemeTrial, remaining);
+    return;
+  }
+  clearTrial();
+  notifyListeners();
+  if (sameSession && wx.showToast) wx.showToast({ title: "试用结束，已恢复原主题", icon: "none" });
+}
+
+function startThemeTrial(id) {
+  const token = currentToken();
+  if (sessionToken !== token) resetThemeAccess();
+  if (!ADMIN_CHOICES.includes(id) || getThemeChoices().includes(id)) return false;
+  if (trial && trial.id === id && trial.until > Date.now()) return false;
+  clearTrial();
+  trial = { id, token, until: Date.now() + TRIAL_MS };
+  checkThemeTrial();
+  notifyListeners();
+  return true;
+}
+
 function clearAccess() {
   adminId = "";
   ownerId = "";
@@ -148,6 +184,7 @@ function setUserThemeChoice(choice) {
   }
   try {
     wx.setStorageSync(preferenceKey(), next);
+    clearTrial();
     notifyListeners();
     return next;
   } catch {
@@ -191,7 +228,8 @@ function setServerThemeCache(theme) {
 // Called immediately when login credentials change, including a 401 handled
 // in a panel that stays mounted while switching tabs.
 function resetThemeAccess() {
-  const hadGrant = Boolean(adminId || ownerId);
+  const hadGrant = Boolean(adminId || ownerId || trial);
+  clearTrial();
   clearAccess();
   sessionToken = currentToken();
   inflightRefresh = null;
@@ -217,7 +255,8 @@ function refreshServerTheme(options = {}) {
     .catch(error => {
       if (!token || error.statusCode !== 401 || !active()) throw error;
       // An expired login must not prevent the public default from loading.
-      if (adminId || ownerId) {
+      if (adminId || ownerId || trial) {
+        clearTrial();
         clearAccess();
         notifyListeners();
       }
@@ -262,10 +301,13 @@ function refreshServerTheme(options = {}) {
 }
 
 function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServerTheme()) {
-  const normalizedChoice = normalizeUserChoice(userChoice);
+  return describeTheme(normalizeUserChoice(userChoice), serverTheme);
+}
+
+function describeTheme(normalizedChoice, serverTheme, trialId = "") {
   const normalizedServer = normalizeServerTheme(serverTheme);
   const serverDefault = normalizedServer.defaultTheme;
-  const effectiveTheme = normalizedChoice === "auto" ? serverDefault : normalizedChoice;
+  const effectiveTheme = trialId || (normalizedChoice === "auto" ? serverDefault : normalizedChoice);
   const isWinter = effectiveTheme === "winter";
   const roleTheme = getRoleTheme(effectiveTheme) || null;
   const festival = getFestival(effectiveTheme);
@@ -277,6 +319,7 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
 
   return {
     userChoice: normalizedChoice,
+    trialId,
     canChooseFestivals: canChooseFestivals(),
     roleTheme,
     accentColor: roleTheme ? roleTheme.accent : festival ? festival.colors[2] : effectiveTheme === "new-year" ? "#cc3025" : "#2d5bff",
@@ -290,12 +333,13 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
     themeLabel,
     serverLabel,
     choiceLabel: CHOICE_LABELS[normalizedChoice],
-    summaryLabel,
+    summaryLabel: trialId ? themeLabel + "（试用中）" : summaryLabel,
   };
 }
 
 function getThemeState() {
-  return resolveTheme(getUserThemeChoice(), getServerTheme());
+  const trialId = trial && trial.token === currentToken() && trial.until > Date.now() ? trial.id : "";
+  return describeTheme(getUserThemeChoice(), getServerTheme(), trialId);
 }
 
 function notifyListeners() {
@@ -457,6 +501,7 @@ function bindPageTheme(page, options = {}) {
 }
 
 function resetThemeMemoryForTest() {
+  clearTrial();
   clearAccess();
   sessionToken = "";
   serverCache = undefined;
@@ -475,6 +520,8 @@ module.exports = {
   THEME_LABELS,
   CHOICE_LABELS,
   getUserThemeChoice,
+  startThemeTrial,
+  checkThemeTrial,
   setUserThemeChoice,
   getServerTheme,
   setServerThemeCache,

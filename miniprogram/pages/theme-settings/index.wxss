@@ -85,6 +85,10 @@
 .art-box { position: relative; height: 124rpx; border-radius: 23rpx; overflow: hidden; }
 .choice-name { display: block; font-weight: 650; font-size: 28rpx; margin-top: 12rpx; line-height: 38rpx; }
 .choice-sub { display: block; font-size: 23rpx; line-height: 34rpx; color: var(--fb-muted); }
+.trial-tag {
+  position: absolute; left: 14rpx; top: 14rpx; color: white; background: rgba(16,28,54,.78);
+  padding: 3rpx 12rpx; border-radius: 18rpx; font-size: 20rpx;
+}
 .selected { color: var(--fb-primary); box-shadow: 0 0 0 4rpx var(--fb-primary), 0 10rpx 24rpx rgba(45,91,255,.08); }
 .tick {
   display: flex; justify-content: center; align-items: center;

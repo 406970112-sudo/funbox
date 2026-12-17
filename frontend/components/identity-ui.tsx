@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { identityPresentation } from '@/lib/identity';
 import type { UserRole } from '@/types/access';
+import type { AuthUser } from '@/types/auth';
 
 export function IdentityPill({
   compact = false,
@@ -152,21 +153,24 @@ export function IdentityCard({ onPress, role }: { onPress: () => void; role: Use
 }
 
 export function AdminIdentityChip({
+  account,
   compact = false,
-  username,
 }: {
+  account: Pick<AuthUser, 'role' | 'username' | 'displayName'> | null;
   compact?: boolean;
-  username: string;
 }) {
+  if (!account) return null;
+  const item = identityPresentation(account.role, 'dark');
+  const name = account.username ? `@${account.username}` : account.displayName;
   return (
     <View
-      accessibilityLabel={`管理员：${username}`}
+      accessibilityLabel={`${item.label}：${name}`}
       style={[styles.adminChip, compact && styles.adminChipCompact]}>
-      <MaterialCommunityIcons name="shield-check-outline" size={16} color="#c9f36a" />
-      {!compact ? <ThemedText style={styles.adminChipText}>管理员</ThemedText> : null}
+      <MaterialCommunityIcons name={item.icon} size={16} color={item.color} />
+      {!compact ? <ThemedText style={styles.adminChipText}>{item.label}</ThemedText> : null}
       {!compact ? (
         <ThemedText numberOfLines={1} style={styles.adminChipUsername}>
-          @{username}
+          {name}
         </ThemedText>
       ) : null}
     </View>

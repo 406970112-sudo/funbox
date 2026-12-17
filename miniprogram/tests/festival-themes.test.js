@@ -117,7 +117,7 @@ test("expired session retries anonymously, preserving a newer locally published 
   assert.equal(theme.getThemeState().canChooseFestivals, false);
 });
 
-test("theme series follow a verified grant and drop festival previews on revocation", async t => {
+test("all series are visible but permanent choices follow the verified grant", async t => {
   const { requests, storage } = setup(t, { accessToken: "A" });
   let def;
   global.Page = value => { def = value; };
@@ -125,9 +125,12 @@ test("theme series follow a verified grant and drop festival previews on revocat
   const page = { ...def, data: { ...def.data }, setData(patch) { Object.assign(this.data, patch); } };
   const tap = id => ({ currentTarget: { dataset: { id } } });
   page.onShow();
-  assert.deepEqual(page.data.series.map(s => s.id), ["classic"]);
+  assert.deepEqual(page.data.series.map(s => s.id), ["classic", "roles", "traditional", "festive"]);
+  page.selectSeries(tap("roles"));
+  assert.ok(page.data.cards.every(c => c.locked));
   respond(requests[0], "admin-a");
   await theme.refreshServerTheme();
+  assert.ok(page.data.cards.every(c => !c.locked));
   const groupSize = id => page.data.series.find(s => s.id === id).ids.length;
   assert.deepEqual(["classic", "traditional", "festive"].map(groupSize), [3, 7, 11]);
   const ids = page.data.series.flatMap(s => s.ids);
@@ -157,13 +160,29 @@ test("theme series follow a verified grant and drop festival previews on revocat
   const revoke = theme.refreshServerTheme();
   respond(requests[1], "");
   await revoke;
-  assert.equal(page.data.series.length, 1);
+  assert.equal(page.data.series.length, 4);
   assert.equal(page.data.activeSeries, "classic");
   assert.equal(page.data.preview.id, "auto");
   assert.equal(page.data.serverLabel, "七夕节 · 星河鹊梦");
   assert.equal(theme.getThemeState().festivalId, "qixi");
+  let menu, url;
+  wx.showActionSheet = options => { menu = options; };
+  wx.navigateTo = options => { url = options.url; };
+  page.selectSeries(tap("traditional"));
+  page.previewTheme(tap("new-year"));
+  assert.equal(page.data.preview.locked, true);
   page.applyTheme(tap("new-year"));
+  menu.success({ tapIndex: 1 });
+  assert.equal(url, "/packages/points/index?view=detail&id=new-year");
   assert.equal(theme.getThemeState().userChoice, "auto");
+  page.selectSeries(tap("roles"));
+  page.applyTheme(tap("role-tanjiro"));
+  assert.deepEqual(menu.itemList, ["免费试用 1 分钟", "去积分兑换"]);
+  wx.switchTab = options => { url = options.url; };
+  menu.success({ tapIndex: 0 });
+  assert.equal(url, "/pages/index/index");
+  assert.equal(theme.getThemeState().roleTheme.key, "tanjiro");
+  assert.equal(theme.getUserThemeChoice(), "auto");
   page.onHide();
 });
 

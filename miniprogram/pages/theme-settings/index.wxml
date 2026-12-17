@@ -24,13 +24,13 @@
           <text>{{preview.id === 'auto' ? '当前为' + serverLabel : preview.caption}}</text>
         </view>
         <text class="theme-name">{{preview.title}}</text>
-        <view wx:if="{{applied === preview.id}}" class="in-use" role="status">
+        <view wx:if="{{applied === preview.id && !trialId}}" class="in-use" role="status">
           <view class="check"></view>正在使用
         </view>
         <button wx:else class="apply" style="color:{{preview.ink}}" hover-class="fb-tap-btn"
-          data-id="{{preview.id}}" aria-label="{{'使用' + preview.title}}"
+          data-id="{{preview.id}}" aria-label="{{(preview.locked ? '试用或解锁' : '使用') + preview.title}}"
           data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
-          {{preview.id === 'auto' ? '跟随系统' : '使用主题'}}
+          {{preview.locked ? (trialId === preview.id ? '去解锁' : '试用 / 解锁') : preview.id === 'auto' ? '跟随系统' : '使用主题'}}
         </button>
       </view>
     </view>
@@ -52,20 +52,22 @@
             <view id="choice-{{item.id}}" data-id="{{item.id}}"
               class="choice {{preview.id === item.id ? 'selected' : ''}}" hover-class="fb-tap-card"
               role="radio" aria-checked="{{preview.id === item.id}}"
-              aria-label="{{item.name + '，' + item.sub + (item.id === applied ? '，正在使用' : '')}}"
+              aria-label="{{item.name + '，' + item.sub + (item.id === trialId ? '，试用中' : item.locked ? '，可试用' : item.id === applied ? '，正在使用' : '')}}"
               data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
               <view class="art-box" style="background:{{item.background}}">
                 <template is="theme-art" data="{{item}}" />
               </view>
               <text class="choice-name">{{item.name}}</text>
               <text class="choice-sub">{{item.sub}}</text>
-              <view wx:if="{{applied === item.id}}" class="tick"><view class="check"></view></view>
+              <text wx:if="{{trialId === item.id || item.locked}}" class="trial-tag">{{trialId === item.id ? '试用中' : '可试用'}}</text>
+              <view wx:elif="{{applied === item.id}}" class="tick"><view class="check"></view></view>
             </view>
           </block>
         </view>
         <view wx:if="{{activeSeries === 'classic'}}" class="hint">{{region.hint}}</view>
       </scroll-view>
-      <view wx:if="{{activeSeries === 'roles'}}" class="hint">已解锁的角色主题可随时切换</view>
+      <view wx:if="{{preview.locked}}" class="hint">免费试用 1 分钟，到期自动恢复原主题</view>
+      <view wx:elif="{{activeSeries === 'roles'}}" class="hint">已解锁的角色主题可随时切换</view>
       <view wx:elif="{{activeSeries !== 'classic'}}" class="hint">{{region.festivalHint}}</view>
     </block>
   </block>

@@ -7,6 +7,12 @@
 
 .tab-page-winter { background: #d7e7fb; }
 
+.theme-trial {
+  position: absolute; bottom: calc(138rpx + env(safe-area-inset-bottom)); right: 24rpx;
+  z-index: 90; padding: 16rpx 24rpx; border-radius: 40rpx; background: #19233bef;
+  color: white; font-size: 25rpx; font-weight: 600; box-shadow: 0 6rpx 20rpx rgba(0,0,0,.14);
+}
+
 .tab-panel {
   position: absolute;
   top: 0;

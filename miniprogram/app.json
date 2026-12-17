@@ -74,6 +74,10 @@
       "pages": ["index"]
     },
     {
+      "root": "packages/role-covers",
+      "pages": []
+    },
+    {
       "root": "packages/gift-ledger",
       "pages": ["index", "editor", "person", "detail", "contacts", "contact"]
     },

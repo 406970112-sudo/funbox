@@ -1,6 +1,7 @@
 const { bindPageTheme, getInitialPageThemeData } = require("./theme");
 const { shareCover } = require("./online-assets");
 const { TAB_LIST } = require("./tab-navigation");
+const { openThemeDetail } = require("./theme-store");
 
 // All three public tab routes mount the same view. Bottom taps never replace
 // the current WebView, and each visited panel keeps its own scroll position.
@@ -14,7 +15,12 @@ function createTabPage(initialTab) {
     },
 
     onLoad() {
-      this._themeBinding = bindPageTheme(this, { persistent: true });
+      this._themeBinding = bindPageTheme(this, {
+        persistent: true,
+        onChange: ({ trialId }) => {
+          if ((this.data.trialId || "") !== trialId) this.setData({ trialId });
+        },
+      });
       this.syncShareMenu();
     },
 
@@ -55,6 +61,10 @@ function createTabPage(initialTab) {
 
     onPanelTab(event) {
       this.selectTab(event.detail.index);
+    },
+
+    openTrialDetail() {
+      if (this.data.trialId) openThemeDetail(this.data.trialId);
     },
 
     syncShareMenu() {

@@ -1,5 +1,9 @@
 <import src="/templates/template-state.wxml" />
 <import src="/templates/theme-art.wxml" />
+<template name="detail-art">
+  <fb-role-cover wx:if="{{item.isRole}}" class="detail-image" theme="{{item.id}}" />
+  <image wx:else class="detail-image" src="/packages/points/art/themes/{{item.id}}.jpg" mode="aspectFit" />
+</template>
 <template name="records">
   <view wx:for="{{rows}}" wx:key="index" class="line record">
     <image wx:if="{{item.delta > 0}}" src="/packages/points/art/coin.png" mode="aspectFit" />
@@ -50,11 +54,17 @@
   <template is="records" data="{{rows:history}}" />
 </view>
 <view wx:elif="{{view === 'detail' && item}}">
-  <view class="cover" style="background:{{item.background}}" bindtap="preview">
-    <template is="theme-art" data="{{item:item}}" />
+  <view class="cover {{item.isRole ? 'role-cover' : ''}}" style="background:{{item.background}}" bindtap="preview">
+    <template is="detail-art" data="{{item:item}}" />
   </view>
+  <movable-area wx:if="{{zoomed}}" class="zoom" scale-area bindtap="preview">
+    <movable-view class="zoom-image" direction="all" scale scale-min="1" scale-max="5">
+      <template is="detail-art" data="{{item:item}}" />
+    </movable-view>
+    <text class="zoom-hint">双指缩放 · 轻触关闭</text>
+  </movable-area>
   <view class="sheet">
-    <view class="line"><view class="title grow">{{item.title}} <text class="tag">永久</text></view><text class="blue" wx:if="{{item.src}}" bindtap="preview">查看大图</text></view>
+    <view class="line"><view class="title grow">{{item.title}} <text class="tag">永久</text></view><text class="blue" bindtap="preview">查看大图</text></view>
     <view class="muted">{{item.isRole ? '鬼灭之刃 · ' : ''}}{{item.caption}}</view>
     <view wx:if="{{item.owned}}" class="owned">已永久解锁，可在「我的 → 交互偏好 → 外观主题」切换。</view>
     <block wx:else>
@@ -69,7 +79,11 @@
       <view class="hint" wx:elif="{{wallet.balance >= item.price}}">可用 {{wallet.balance}} 积分，兑换后剩余 {{wallet.balance-item.price}} 积分</view>
       <view class="hint" wx:else>还差 {{item.price-wallet.balance}} 积分，{{wallet.signed ? '今天已签到' : '今天可领 ' + wallet.reward + ' 积分'}}</view>
     </block>
-    <button class="cta" disabled="{{busy || item.active}}" loading="{{busy}}" bindtap="purchase">{{item.active ? '正在使用' : item.owned ? '使用主题' : method === 'cash' ? '微信支付 ¥0.10' : wallet.balance >= item.price ? '确认兑换' : wallet.signed ? '查看签到规则' : '立即签到 +' + wallet.reward + ' 积分'}}</button>
+    <view class="line actions">
+      <button wx:if="{{!item.owned}}" class="cta trial" disabled="{{busy || (admin ? active : trying)}}" bindtap="tryTheme">{{admin ? (active ? '正在使用' : '使用主题') : trying ? '试用中' : '试用 1 分钟'}}</button>
+      <button class="cta grow" disabled="{{busy || (item.owned && active)}}" loading="{{busy}}" bindtap="purchase">{{item.owned ? (active ? '正在使用' : '使用主题') : method === 'cash' ? '微信支付 ¥0.10' : wallet.balance >= item.price ? '确认兑换' : wallet.signed ? '查看签到规则' : '立即签到 +' + wallet.reward + ' 积分'}}</button>
+    </view>
+    <view wx:if="{{!item.owned && !admin}}" class="trial-note">试用结束后自动恢复原主题，不扣积分</view>
   </view>
 </view>
 <view wx:else class="store">
