@@ -19,6 +19,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Web dependencies on runner
+        timeout-minutes: 6
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
 
       - name: Configure SSH
         env:
@@ -42,6 +53,41 @@ jobs:
             '  TCPKeepAlive yes' > ~/.ssh/config
           chmod 600 ~/.ssh/config
 
+      - name: Read public Expo settings and server resource diagnostics
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" "$DEPLOY_USER@$DEPLOY_HOST" 'sudo -n bash -s' >frontend/.env <<'REMOTE'
+          set -eo pipefail
+          free -m >&2
+          df -h / >&2
+          echo "Previous boot kernel OOM messages (if retained):" >&2
+          journalctl -k -b -1 --no-pager -q | grep -Eic 'out of memory|oom-kill|killed process' >&2 || true
+          file=/srv/my-first-expo-app-current/frontend/.env
+          if [[ ! -f "$file" ]]; then file=/srv/my-first-expo-app/frontend/.env; fi
+          grep -E '^EXPO_PUBLIC_(API_BASE_URL|VOICE_SERVER_URL|EMAIL_AGENT_APP_URL|EMAIL_AGENT_URL|STARTUP_METRICS)=' "$file"
+          REMOTE
+          node -e 'const env = require("node:util").parseEnv(require("node:fs").readFileSync("frontend/.env", "utf8")); if (new URL(env.EXPO_PUBLIC_API_BASE_URL || env.EXPO_PUBLIC_VOICE_SERVER_URL).protocol !== "https:") process.exit(1)'
+
+      - name: Build and verify Web on runner
+        timeout-minutes: 8
+        env:
+          DEPLOY_COMMIT: ${{ github.sha }}
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          npm run --workspace frontend build:web
+          node -e 'if (require("./frontend/dist/version.json").commit !== process.env.DEPLOY_COMMIT) process.exit(1)'
+
+      - name: Restore SSH key for deployment
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+
       - name: Sync source to server
         timeout-minutes: 10
         env:
@@ -59,6 +105,9 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "rm -rf '$REMOTE_RELEASE_DIR' && mkdir -p '$REMOTE_RELEASE_DIR/source'"
           bash deploy/alicloud/ubuntu-22.04/create-source-archive.sh "$RUNNER_TEMP/funbox-source.tar.gz"
+          gzip -dc "$RUNNER_TEMP/funbox-source.tar.gz" > "$RUNNER_TEMP/release.tar"
+          tar -rf "$RUNNER_TEMP/release.tar" frontend/dist
+          gzip -1c "$RUNNER_TEMP/release.tar" > "$RUNNER_TEMP/funbox-source.tar.gz"
           upload_ok=false
           for attempt in 1 2 3; do
             upload_started=$SECONDS
@@ -180,7 +229,7 @@ jobs:
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n bash -lc 'set -Eeuo pipefail; APP_ROOT=/srv/my-first-expo-app-releases/${{ github.sha }}; mkdir -p \"\$APP_ROOT\"; rsync -a --delete --exclude=.git/ \"$REMOTE_RELEASE_DIR/source/\" \"\$APP_ROOT/\"; cd \"\$APP_ROOT\"; bash deploy/alicloud/ubuntu-22.04/prepare-release-env.sh \"\$APP_ROOT\" /srv/my-first-expo-app-current /srv/my-first-expo-app; CORS_ALLOWED_ORIGINS_OVERRIDE=https://xwhub.cn,https://www.xwhub.cn PERSISTENT_ROOT=/srv/my-first-expo-app-shared PREVIOUS_APP_ROOT=/srv/my-first-expo-app-current PUBLIC_FRONTEND_URL=https://www.xwhub.cn APP_ROOT=\"\$APP_ROOT\" SKIP_GIT_UPDATE=1 DEPLOY_COMMIT=${{ github.sha }} BRANCH=main bash deploy/alicloud/ubuntu-22.04/update-server.sh; ln -sfn \"\$APP_ROOT\" /srv/my-first-expo-app-current; rm -rf \"$REMOTE_RELEASE_DIR\"'"
+            "sudo -n bash -lc 'set -Eeuo pipefail; APP_ROOT=/srv/my-first-expo-app-releases/${{ github.sha }}; mkdir -p \"\$APP_ROOT\"; rsync -a --delete --exclude=.git/ \"$REMOTE_RELEASE_DIR/source/\" \"\$APP_ROOT/\"; cd \"\$APP_ROOT\"; bash deploy/alicloud/ubuntu-22.04/prepare-release-env.sh \"\$APP_ROOT\" /srv/my-first-expo-app-current /srv/my-first-expo-app; CORS_ALLOWED_ORIGINS_OVERRIDE=https://xwhub.cn,https://www.xwhub.cn PERSISTENT_ROOT=/srv/my-first-expo-app-shared PREVIOUS_APP_ROOT=/srv/my-first-expo-app-current PUBLIC_FRONTEND_URL=https://www.xwhub.cn APP_ROOT=\"\$APP_ROOT\" SKIP_GIT_UPDATE=1 PREBUILT_WEB=1 DEPLOY_COMMIT=${{ github.sha }} BRANCH=main bash deploy/alicloud/ubuntu-22.04/update-server.sh; ln -sfn \"\$APP_ROOT\" /srv/my-first-expo-app-current; rm -rf \"$REMOTE_RELEASE_DIR\"'"
 
       - name: Verify production release
         run: |

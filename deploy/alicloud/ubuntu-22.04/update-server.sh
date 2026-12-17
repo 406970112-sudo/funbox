@@ -920,16 +920,23 @@ else
   git merge --ff-only "origin/$BRANCH"
 fi
 
-log "Building frontend"
-pushd "$FRONTEND_ROOT" >/dev/null
-# The repository currently uses npm workspaces and a frontend lock file that npm ci
-# cannot consume reliably on the server. Do not modify the checked-in lock file.
-# react-tetris exposes React-independent models but declares peers only through React 18.
-npm install --package-lock=false --legacy-peer-deps --registry="$NPM_REGISTRY"
-export DEPLOY_COMMIT WEB_BUILD_TIME
-npm run build:web
-popd >/dev/null
+if [[ "${PREBUILT_WEB:-0}" == 1 ]]; then
+  log "Verifying Web bundle built on GitHub Actions"
+  : "${DEPLOY_COMMIT:?Missing release commit}"
+  node "$FRONTEND_ROOT/scripts/verify-web-build.mjs" "$FRONTEND_ROOT/dist"
+  node -e 'if (require(process.argv[1]).commit !== process.argv[2]) throw Error("Wrong Web release")' "$FRONTEND_ROOT/dist/version.json" "$DEPLOY_COMMIT"
+  test -s "$FRONTEND_ROOT/dist/miniprogram/manifest.json"
+else
+  log "Building frontend locally"
+  (cd "$APP_ROOT" && npm ci --legacy-peer-deps --no-audit --no-fund &&
+    DEPLOY_COMMIT="$DEPLOY_COMMIT" WEB_BUILD_TIME="$WEB_BUILD_TIME" npm run --workspace frontend build:web)
+fi
 
+# Leave headroom for the live services on the 2 GiB host.
+export GOMAXPROCS=1 GOMEMLIMIT=512MiB
+export NODE_OPTIONS="--max-old-space-size=512" npm_config_maxsockets=4
+export npm_config_audit=false npm_config_fund=false
+free -m
 log "Building backend"
 export PATH="/usr/local/go/bin:$PATH"
 export GOPROXY
