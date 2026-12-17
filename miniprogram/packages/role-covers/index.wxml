@@ -1,1 +1,2 @@
-<image class="portrait" src="/packages/role-covers/images/{{theme}}.jpg" mode="aspectFit" />
+<image class="portrait" src="/packages/role-covers/images/{{theme}}.jpg"
+  mode="{{card ? 'aspectFill' : 'aspectFit'}}" lazy-load="{{card}}" />

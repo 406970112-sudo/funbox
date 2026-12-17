@@ -1,8 +1,8 @@
 <import src="/templates/template-state.wxml" />
-<import src="/templates/theme-art.wxml" />
-<template name="detail-art">
-  <fb-role-cover wx:if="{{item.isRole}}" class="detail-image" theme="{{item.id}}" />
-  <image wx:else class="detail-image" src="/packages/points/art/themes/{{item.id}}.jpg" mode="aspectFit" />
+<template name="store-cover">
+  <fb-role-cover wx:if="{{item.isRole}}" class="cover-image" theme="{{item.id}}" card="{{card}}" />
+  <image wx:else class="cover-image festival-cover cover-{{item.id}}" src="/packages/points/art/themes/{{item.id}}.jpg"
+    mode="{{card ? 'aspectFill' : 'aspectFit'}}" lazy-load="{{card}}" />
 </template>
 <template name="records">
   <view wx:for="{{rows}}" wx:key="index" class="line record">
@@ -55,11 +55,11 @@
 </view>
 <view wx:elif="{{view === 'detail' && item}}">
   <view class="cover {{item.isRole ? 'role-cover' : ''}}" style="background:{{item.background}}" bindtap="preview">
-    <template is="detail-art" data="{{item:item}}" />
+    <template is="store-cover" data="{{item:item,card:false}}" />
   </view>
   <movable-area wx:if="{{zoomed}}" class="zoom" scale-area bindtap="preview">
     <movable-view class="zoom-image" direction="all" scale scale-min="1" scale-max="5">
-      <template is="detail-art" data="{{item:item}}" />
+      <template is="store-cover" data="{{item:item,card:false}}" />
     </movable-view>
     <text class="zoom-hint">双指缩放 · 轻触关闭</text>
   </movable-area>
@@ -100,7 +100,9 @@
   </block>
   <view class="grid">
     <view wx:for="{{list}}" wx:key="id" class="product" bindtap="openItem" data-id="{{item.id}}" role="button" hover-class="fb-tap-card">
-      <view class="art-box" style="background:{{item.background}}"><template is="theme-art" data="{{item:item}}" /></view>
+      <view class="art-box" style="background:{{item.background}}">
+        <template is="store-cover" data="{{item:item,card:true}}" />
+      </view>
       <view class="info">{{item.title}}<view class="muted">{{item.caption}} · 永久</view>
         <view wx:if="{{item.owned}}" class="blue">{{item.active ? '使用中' : '已拥有'}}</view>
         <view wx:else class="line blue"><image src="/packages/points/art/coin.png" />{{item.price}} 积分<text class="muted" wx:if="{{item.cash}}"> 或 ¥0.10</text></view>

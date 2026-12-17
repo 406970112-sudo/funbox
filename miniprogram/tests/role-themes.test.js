@@ -53,14 +53,26 @@ function jpegSize(file) {
   assert.fail("invalid JPEG: " + file);
 }
 
-test("all 35 detail and zoom views share the full-size covers within the two package budgets", () => {
+test("store and owned grids use the same full-size artwork as detail and zoom", () => {
   const markup = read("packages/points/index.wxml");
-  assert.equal(markup.match(/is="detail-art"/g).length, 2);
+  const grid = markup.slice(markup.indexOf('<view class="grid">'));
+  assert.match(grid, /wx:for="{{list}}"[\s\S]*?<template is="store-cover" data="{{item:item,card:true}}"/);
+  assert.equal(markup.match(/is="store-cover" data="{{item:item,card:false}}"/g).length, 2);
+  assert.doesNotMatch(markup, /theme-art|item\.src/);
+  assert.doesNotMatch(read("packages/points/index.wxss"), /theme-art|role-thumb/);
   assert.ok(markup.includes('/packages/points/art/themes/{{item.id}}.jpg'));
-  assert.ok(read("packages/role-covers/index.wxml").includes('/packages/role-covers/images/{{theme}}.jpg'));
+  const role = read("packages/role-covers/index.wxml");
+  assert.ok(role.includes('/packages/role-covers/images/{{theme}}.jpg'));
+  for (const template of [markup, role]) {
+    assert.ok(template.includes("card ? 'aspectFill' : 'aspectFit'"));
+    assert.ok(template.includes('lazy-load="{{card}}"'));
+  }
   const config = require("../packages/points/index.json");
   assert.equal(config.usingComponents["fb-role-cover"], "/packages/role-covers/index");
   assert.equal(config.componentPlaceholder["fb-role-cover"], "view");
+});
+
+test("all 35 store covers have room for high-density crops within the two package budgets", () => {
   for (const { id } of ROLE_THEMES) {
     const [w, h] = jpegSize("packages/role-covers/images/" + id + ".jpg");
     assert.ok(w >= 1700 && h >= 900, id);
