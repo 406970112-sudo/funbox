@@ -166,17 +166,23 @@ func (c *Client) Reconcile(ctx context.Context, db *miniadmin.Store) {
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 	for {
-		orders, err := db.PendingOrders(ctx, c.now())
-		if err != nil {
-			log.Print("xpay: pending orders unavailable")
+		client, _, loadErr := c.PaymentSnapshot(ctx, db)
+		if loadErr != nil {
+			log.Print("xpay: settings unavailable")
 		}
-		for _, o := range orders {
-			if ctx.Err() != nil {
-				return
+		if client.Ready() {
+			orders, err := db.PendingOrders(ctx, c.now())
+			if err != nil {
+				log.Print("xpay: pending orders unavailable")
 			}
-			if err := c.CheckOrder(ctx, db, o); err != nil {
-				_ = db.Checked(ctx, o.ID, false)
-				log.Printf("xpay: retry order %s on next reconciliation", o.ID)
+			for _, o := range orders {
+				if ctx.Err() != nil {
+					return
+				}
+				if err := client.CheckOrder(ctx, db, o); err != nil {
+					_ = db.Checked(ctx, o.ID, false)
+					log.Printf("xpay: retry order %s on next reconciliation", o.ID)
+				}
 			}
 		}
 		select {

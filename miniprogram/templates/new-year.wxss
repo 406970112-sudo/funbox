@@ -79,6 +79,7 @@
     linear-gradient(110deg, #fffdf3, #ffe8c4);
   box-shadow: 0 8rpx 24rpx rgba(118,35,17,.04);
 }
+.theme-new-year .points-row,
 .theme-new-year .holiday-banner { background: linear-gradient(110deg, #fffdf3, #ffe8c4); }
 .theme-new-year .resume-card {
   background: linear-gradient(110deg, #a51a14, #d7331e);

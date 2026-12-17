@@ -60,8 +60,10 @@
     <view class="guest-cta">去登录 ›</view>
   </view>
 
-  <view class="points-row" role="button" bindtap="openPoints" hover-class="fb-tap-card">
-    <text class="points-star">★</text><text>积分中心</text>
+  <view class="profile-card points-row fb-card" role="button" bindtap="openPoints" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
+    <text class="points-star" aria-hidden="true">★</text>
+    <text>积分中心</text>
     <text class="points-value" wx:if="{{isLoggedIn && pointsInfo}}">{{pointsInfo.balance}} 积分</text>
     <text class="points-go">{{!isLoggedIn ? '登录签到' : !pointsInfo ? '签到领积分' : pointsInfo.signed ? '今日已签' : '签到 +' + pointsInfo.reward}} ›</text>
   </view>

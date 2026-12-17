@@ -126,6 +126,11 @@ func TestVirtualPayLifecycle(t *testing.T) {
 	}
 	event := fmt.Sprintf(`<xml><Event>xpay_goods_deliver_notify</Event><OpenId>open</OpenId><OutTradeNo>%s</OutTradeNo><WeChatPayInfo><MchOrderNo>wx1</MchOrderNo></WeChatPayInfo><GoodsInfo><Quantity>1</Quantity><ActualPrice>10</ActualPrice><OrigPrice>10</OrigPrice><ProductId>p1</ProductId></GoodsInfo></xml>`, id)
 	push := func(sig string, body []byte) error { return c.ProcessPush(ctx, store, sig, "123", "456", body) }
+	demoSig, demoBody := encryptedEvent(cfg, "app", "<xml><Event>debug_demo</Event></xml>")
+	if push(demoSig, demoBody) != nil || push("invalid", demoBody) == nil {
+		t.Fatal("debug messages must be authenticated")
+	}
+
 	if push("invalid", []byte(event)) == nil || push(encryptedEvent(cfg, "other", event)) == nil {
 		t.Fatal("accepted unsigned or misdirected notification")
 	}

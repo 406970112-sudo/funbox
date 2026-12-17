@@ -100,7 +100,7 @@
   background: var(--fest-tint);
 }
 .festive .category-seg { background: var(--fest-ice); }
-.festive .holiday-banner, .festive .identity-card, .festive .guest-card {
+.festive .holiday-banner, .festive .identity-card, .festive .guest-card, .festive .points-row {
   background: linear-gradient(110deg, #fff 24%, var(--fest-mist));
 }
 .festive .theme-tile--active { background: var(--fest-base); border-color: var(--fest-primary); }

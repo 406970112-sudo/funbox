@@ -34,6 +34,7 @@ module.exports = [
   {"key":"admin.features","route":"packages/admin/features/index","title":"入口管理","group":"管理工作台","positions":["admin"],"login":true,"permission":"features.manage","ownerOnly":true,"movable":["search","filters"],"noCover":true},
   {"key":"admin.feature","route":"packages/admin/feature/index","title":"功能设置","group":"管理工作台","positions":["admin"],"login":true,"permission":"features.manage","ownerOnly":true,"noCover":true},
   {"key":"admin.theme","route":"packages/admin/theme/index","title":"主题外观","group":"管理工作台","positions":["admin"],"login":true,"permission":"features.manage","ownerOnly":true,"movable":["current","choices"],"noCover":true},
+  {"key":"admin.xpay","route":"packages/admin/xpay/index","title":"微信虚拟支付","group":"管理工作台","positions":["admin"],"login":true,"permission":"payments.manage","ownerOnly":true,"noCover":true},
   {"key":"admin.grants","route":"packages/admin/grants/index","title":"管理员授权","group":"管理工作台","positions":["admin"],"login":true,"permission":"owner","ownerOnly":true,"noCover":true},
   {"key":"meme.library","route":"packages/meme/library/index","title":"表情包","group":"表情包","feature":"memes","positions":["discover","profile","home","recent"],"movable":["sources","recent"]},
   {"key":"meme.detail","route":"packages/meme/detail/index","title":"表情详情","group":"表情包","feature":"memes","positions":["discover","profile","home","recent"],"movable":["background","details"]},

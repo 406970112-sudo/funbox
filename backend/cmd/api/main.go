@@ -145,15 +145,20 @@ func main() {
 	scoreOptions := score.ServiceOptions{}
 	if cfg.WeChatMiniProgram.AppSecret != "" {
 		wx := cfg.WeChatMiniProgram
+		storageKey, keyErr := auth.ResolveSigningKey("", cfg.Auth.JWTSecretFile+".xpay")
+		if keyErr != nil {
+			log.Print("xpay: payment settings storage key unavailable")
+		}
 		inviteCodeClient, err := wechatminiprogram.NewClient(wechatminiprogram.Config{
-			Payment:        wechatminiprogram.PaymentConfig{OfferID: wx.OfferID, AppKey: wx.PaymentKey, Token: wx.PushToken, EncodingAESKey: wx.PushAES, Products: wx.Products},
-			AppID:          cfg.WeChatMiniProgram.AppID,
-			AppSecret:      cfg.WeChatMiniProgram.AppSecret,
-			Page:           cfg.WeChatMiniProgram.Page,
-			EnvVersion:     cfg.WeChatMiniProgram.EnvVersion,
-			Width:          cfg.WeChatMiniProgram.CodeWidth,
-			CheckPath:      cfg.WeChatMiniProgram.CheckPath,
-			RequestTimeout: cfg.WeChatMiniProgram.RequestTimeout,
+			PaymentStorageKey: storageKey,
+			Payment:           wechatminiprogram.PaymentConfig{OfferID: wx.OfferID, AppKey: wx.PaymentKey, Token: wx.PushToken, EncodingAESKey: wx.PushAES, Products: wx.Products},
+			AppID:             cfg.WeChatMiniProgram.AppID,
+			AppSecret:         cfg.WeChatMiniProgram.AppSecret,
+			Page:              cfg.WeChatMiniProgram.Page,
+			EnvVersion:        cfg.WeChatMiniProgram.EnvVersion,
+			Width:             cfg.WeChatMiniProgram.CodeWidth,
+			CheckPath:         cfg.WeChatMiniProgram.CheckPath,
+			RequestTimeout:    cfg.WeChatMiniProgram.RequestTimeout,
 		})
 		if err != nil {
 			log.Printf("wechat mini program login and invite code disabled: %v", err)
@@ -258,7 +263,7 @@ func main() {
 	backgroundContext, cancelBackground := context.WithCancel(context.Background())
 	defer cancelBackground()
 	go newsService.Run(backgroundContext)
-	if client := authService.WeChatPayments(); client.Ready() && authService.MiniAdmin() != nil {
+	if client := authService.WeChatPayments(); client != nil && authService.MiniAdmin() != nil {
 		go client.Reconcile(backgroundContext, authService.MiniAdmin())
 	}
 

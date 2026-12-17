@@ -1,0 +1,75 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { defaults, validate } = require("../utils/template-contract");
+
+test("real workbench template routes to payment settings, checks current permission and clears drafts", async t => {
+  let token = "admin-a", owner = true, permissions = [], route = "";
+  let paymentRequests = 0;
+  const pages = [];
+  global.getCurrentPages = () => pages;
+  global.wx = {
+    getStorageSync: key => key === "accessToken" ? token : null,
+    navigateTo: ({url}) => { route = url; },
+    request(o) {
+      const url = new URL(o.url);
+      const path = url.pathname.split("/api/v1")[1];
+      let data;
+      if (path.endsWith("/session")) data = { permissions, owner, userId: token };
+      else if (path.endsWith("/summary")) data = { summary: {paymentState:"verify",activeProducts:0} };
+      else if (path.startsWith("/miniprogram/templates/")) {
+        const key = path.split("/").pop();
+        data = {pageKey:key,revision:1,...validate(key,defaults[key])};
+      } else if (path === "/mini-admin/xpay") {
+        paymentRequests++;
+        data = { configured:true,offerId:"1450774799",verifiedAt:0,products:[],revision:1 };
+      } else throw Error(path);
+      o.success({statusCode:200,data});
+    },
+  };
+  const mount = async name => {
+    let definition;
+    global.Page = instance => { definition = instance; };
+    require("../packages/admin/"+name+"/index");
+    const page = {...definition, data: {...definition.data}, setData(d){Object.assign(this.data,d)}};
+    pages.push(page);
+    page.onLoad({});
+    await page.onShow();
+    await new Promise(resolve=>setImmediate(resolve));
+    return page;
+  };
+  t.after(()=>{
+    for(const p of pages) p.onUnload();
+    delete global.Page; delete global.wx; delete global.getCurrentPages;
+  });
+  const work = await mount("workbench");
+  const module = work.data.modules.find(m=>m.id==="xpay");
+  assert.equal(module.badge,"待验证");
+  work.handleTemplateTap({currentTarget:{dataset:{ftType:"modules",ftAction:"openModule",id:"xpay"}}});
+  assert.equal(route,"/packages/admin/xpay/index");
+  work.onHide();
+  const pay = await mount("xpay");
+  assert.equal(pay.data.ready,true);
+  assert.equal(paymentRequests,1);
+  pay.edit();
+  pay.input({currentTarget:{dataset:{field:"appKey"}},detail:{value:"test-private-value"}});
+  assert.equal(pay.draft.appKey,"test-private-value");
+  assert.ok(!JSON.stringify(pay.data).includes("test-private-value"));
+  token = "user-b";
+  owner = false;
+  permissions = ["features.manage"];
+  await pay._tplRuntime.refresh();
+  assert.deepEqual(pay.draft,{});
+  assert.equal(pay.data.ready,false);
+  await pay.onShow();
+  assert.equal(pay.data.tplReady,false);
+  assert.equal(paymentRequests,1);
+  permissions = ["payments.manage"];
+  await pay.retryTemplate();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(pay.data.ready,true);
+  assert.equal(paymentRequests,2);
+  permissions = [];
+  await pay._tplRuntime.refresh();
+  assert.equal(pay.data.tplReady,false);
+  assert.equal(pay.data.ready,false);
+});

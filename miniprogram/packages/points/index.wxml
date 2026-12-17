@@ -2,7 +2,8 @@
 <import src="/templates/theme-art.wxml" />
 <template name="records">
   <view wx:for="{{rows}}" wx:key="index" class="line record">
-    <image src="./art/{{item.delta > 0 ? 'coin' : 'bags'}}.webp" mode="aspectFit" />
+    <image wx:if="{{item.delta > 0}}" src="/packages/points/art/coin.png" mode="aspectFit" />
+    <image wx:else src="/packages/points/art/bags.png" mode="aspectFit" />
     <view class="grow">{{item.label}}<view class="muted">{{item.time}}</view></view>
     <text class="{{item.delta > 0 ? 'blue' : ''}}">{{item.delta > 0 ? '+' : ''}}{{item.delta}}</text>
   </view>
@@ -12,9 +13,9 @@
 <view wx:elif="{{!wallet}}" class="empty" bindtap="reload">{{error || '正在加载积分…'}}</view>
 <view wx:elif="{{view === 'center'}}" class="center">
   <view class="hero">
-    <image class="box" src="./art/box.webp" mode="aspectFit" />
+    <image class="box" src="/packages/points/art/box.png" mode="aspectFit" />
     <view bindtap="showRules">可用积分  ⓘ</view>
-    <view class="line total">{{wallet.balance}}<image src="./art/coin.webp" /></view>
+    <view class="line total">{{wallet.balance}}<image src="/packages/points/art/coin.png" /></view>
     <view class="blue" bindtap="openHistory">积分明细 ›</view>
   </view>
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
@@ -24,14 +25,18 @@
         <view wx:for="{{days}}" wx:key="index" class="day {{item.today ? 'today' : ''}}">
           <view class="tile {{item.done ? 'done' : ''}}">
             <text wx:if="{{item.done}}">✓</text>
-            <block wx:else><image src="./art/{{index === 6 ? 'gift' : 'coin'}}.webp" mode="aspectFit" />+{{item.value}}</block>
+            <block wx:else>
+              <image wx:if="{{index === 6}}" src="/packages/points/art/gift.png" mode="aspectFit" />
+              <image wx:else src="/packages/points/art/coin.png" mode="aspectFit" />
+              +{{item.value}}
+            </block>
           </view>{{item.today ? '今天' : '第' + (index+1) + '天'}}
         </view>
       </view>
       <button class="cta" disabled="{{busy || wallet.signed}}" loading="{{busy}}" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">{{wallet.signed ? '今日已签到 · 明天再来' : '立即签到 +' + wallet.reward + ' 积分'}}</button>
     </view>
     <view wx:elif="{{region.type === 'store'}}" class="line shop{{region.skin}}" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" role="button">
-      <image src="./art/bags.webp" mode="aspectFit" /><view class="grow title">{{region.title}}<view class="muted">{{region.subtitle}}</view></view>›
+      <image src="/packages/points/art/bags.png" mode="aspectFit" /><view class="grow title">{{region.title}}<view class="muted">{{region.subtitle}}</view></view>›
     </view>
     <view wx:elif="{{region.type === 'recent'}}" class="paper{{region.skin}}" bindtap="openHistory">
       <view class="title">{{region.title}}</view>
@@ -55,7 +60,7 @@
     <block wx:else>
       <view class="title ways">解锁方式</view>
       <view class="line option {{method === 'points' ? 'selected' : ''}}" data-id="points" bindtap="selectMethod">
-        <image src="./art/coin.webp" /><text class="grow">积分兑换</text>{{item.price}} 积分<view class="radio"></view>
+        <image src="/packages/points/art/coin.png" /><text class="grow">积分兑换</text>{{item.price}} 积分<view class="radio"></view>
       </view>
       <view wx:if="{{item.cash}}" class="line option {{method === 'cash' ? 'selected' : ''}}" data-id="cash" bindtap="selectMethod">
         <image class="wechat" src="/assets/icons/wechat.png" mode="aspectFit" /><text class="grow">微信支付</text>¥0.10<view class="radio"></view>
@@ -69,7 +74,7 @@
 </view>
 <view wx:else class="store">
   <block wx:if="{{view === 'store'}}">
-    <view class="line wallet"><image src="./art/coin.webp" /><text class="grow">{{wallet.balance}} 积分</text><text bindtap="openOwned">我的权益 ›</text></view>
+    <view class="line wallet"><image src="/packages/points/art/coin.png" /><text class="grow">{{wallet.balance}} 积分</text><text bindtap="openOwned">我的权益 ›</text></view>
     <view class="line tabs">
       <view class="{{category !== 'tools' ? 'on' : ''}}" data-id="festival" bindtap="filter">外观主题</view>
       <view class="{{category === 'tools' ? 'on' : ''}}" data-id="tools" bindtap="filter">高级功能</view>
@@ -84,12 +89,12 @@
       <view class="art-box" style="background:{{item.background}}"><template is="theme-art" data="{{item:item}}" /></view>
       <view class="info">{{item.title}}<view class="muted">{{item.caption}} · 永久</view>
         <view wx:if="{{item.owned}}" class="blue">{{item.active ? '使用中' : '已拥有'}}</view>
-        <view wx:else class="line blue"><image src="./art/coin.webp" />{{item.price}} 积分<text class="muted" wx:if="{{item.cash}}"> 或 ¥0.10</text></view>
+        <view wx:else class="line blue"><image src="/packages/points/art/coin.png" />{{item.price}} 积分<text class="muted" wx:if="{{item.cash}}"> 或 ¥0.10</text></view>
       </view>
     </view>
   </view>
   <view wx:if="{{!list.length}}" class="empty">
-    <image src="./art/bags.webp" mode="aspectFit" />
+    <image src="/packages/points/art/bags.png" mode="aspectFit" />
     {{category === 'tools' ? '高级功能即将开放' : '暂未解锁主题'}}
   </view>
 </view>

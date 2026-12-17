@@ -58,6 +58,7 @@
           >
             <view class="workbench-icon" aria-hidden="true">
               <fb-asset wx:if="{{item.id === 'meetups'}}" class="workbench-icon-img" src="illustrations/meetup-entry.png" mode="aspectFit" />
+              <image wx:elif="{{item.id === 'xpay'}}" class="workbench-icon-img" src="/assets/icons/wechat.png" mode="aspectFit" />
               <image wx:else class="workbench-icon-img" src="./icons/{{item.id === 'templates' ? 'theme' : item.id}}.png" mode="aspectFit" />
             </view>
             <view class="admin-grow">

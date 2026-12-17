@@ -19,6 +19,9 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	}
 	registerTemplateRoutes(mux, api, register)
 	registerRewards(mux, api)
+	register("POST /api/v1/mini-admin/xpay/generate", miniadmin.PaymentsManage, api.generatePushSettings)
+	register("GET /api/v1/mini-admin/xpay", miniadmin.PaymentsManage, api.handleMiniPayment)
+	register("PUT /api/v1/mini-admin/xpay", miniadmin.PaymentsManage, api.handleMiniPayment)
 	register("GET /api/v1/mini-admin/session", "", api.handleMiniAdminSession)
 	register("GET /api/v1/mini-admin/summary", "", api.handleMiniAdminSummary)
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
@@ -101,6 +104,8 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 	intPtr := func(value int) *int { return &value }
 
 	type summaryPayload struct {
+		PaymentState        string `json:"paymentState,omitempty"`
+		ActiveProducts      *int   `json:"activeProducts,omitempty"`
 		PendingFeedback     *int   `json:"pendingFeedback,omitempty"`
 		ProcessingFeedback  *int   `json:"processingFeedback,omitempty"`
 		FeaturesTotal       *int   `json:"featuresTotal,omitempty"`
@@ -136,6 +141,29 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 		}
 		if theme, err := s.authService.MiniAdmin().GetTheme(r.Context()); err == nil {
 			summary.DefaultTheme = theme.DefaultTheme
+		}
+	}
+	if has(miniadmin.PaymentsManage) {
+		status, err := s.authService.WeChatPayments().PaymentStatus(r.Context(), s.authService.MiniAdmin())
+		summary.PaymentState = "unavailable"
+		if err == nil {
+			count := 0
+			for _, product := range status.Products {
+				if product.Active {
+					count++
+				}
+			}
+			summary.ActiveProducts = &count
+			switch {
+			case count > 0:
+				summary.PaymentState = "active"
+			case !status.Configured:
+				summary.PaymentState = "setup"
+			case status.VerifiedAt == 0:
+				summary.PaymentState = "verify"
+			default:
+				summary.PaymentState = "paused"
+			}
 		}
 	}
 	if has(miniadmin.UsersRead) {

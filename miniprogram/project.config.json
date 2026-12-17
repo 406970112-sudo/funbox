@@ -29,6 +29,10 @@
     ],
     "include": [
       {
+        "value": "packages/points/art",
+        "type": "folder"
+      },
+      {
         "value": "packages/admin/role-art/images",
         "type": "folder"
       },

@@ -336,3 +336,60 @@ test("feature editor supports pill toggles, resetDraft, and multi-image feedback
   detail.useQuickReply(event({ text: detail.data.quickReplies[0].text }));
   assert.ok(detail.data.replyTrimLength >= 10);
 });
+
+test("payment managers can save credentials without caching them and activate only verified goods", async () => {
+  const pair = { token: "GeneratedToken", encodingAESKey: "A".repeat(43) };
+  const status = {
+    configured: false, verifiedAt: 0, revision: 0, offerId: "1450774799",
+    products: [{ name: "春节", theme: "new-year", id: "fb_new_year", active: false }],
+  };
+  const env = harness({
+    "GET /mini-admin/session": { permissions: ["payments.manage"] },
+    "GET /mini-admin/summary": {},
+    "GET /mini-admin/xpay": () => ({ ...status }),
+    "POST /mini-admin/xpay/generate": pair,
+    "PUT /mini-admin/xpay": ({ data }) => {
+      if (!status.configured) {
+        assert.deepEqual(data.enabled, []);
+        assert.equal(data.token, pair.token);
+        assert.equal(data.appKey, "privateKey");
+      } else {
+        assert.equal(data.confirmPublished, true);
+        assert.deepEqual(data.enabled, ["new-year"]);
+        assert.equal(data.token, undefined);
+      }
+      status.revision++;
+      status.configured = true;
+      status.products[0].active = data.enabled.length > 0;
+      return { ...status };
+    },
+  });
+  const work = createPage("workbench");
+  await work.onShow();
+  assert.deepEqual(work.data.modules.map(m => m.id), ["xpay"]);
+  work.openModule(event({ id: "xpay" }));
+  assert.deepEqual(env.navigation, ["/packages/admin/xpay/index"]);
+  const page = createPage("xpay");
+  await page.onShow();
+  page.input(event({ field: "appKey" }, { value: "privateKey" }));
+  await page.generate();
+  assert.doesNotMatch(JSON.stringify(page.data), /privateKey|GeneratedToken/);
+  const save = page.save();
+  env.confirm();
+  await save;
+  assert.deepEqual(page.draft, {});
+  page.toggle(event({ id: "all" }));
+  assert.equal(page.data.count, 0);
+  status.verifiedAt = 1797482221;
+  await page.reload();
+  page.toggle(event({ id: "all" }));
+  const enable = page.save();
+  env.confirm();
+  await enable;
+  assert.equal(page.data.activeCount, 1);
+  page.edit();
+  page.input(event({ field: "token" }, { value: "neverCache" }));
+  page.onHide();
+  assert.deepEqual(page.draft, {});
+  assert.equal(page.data.ready, false);
+});

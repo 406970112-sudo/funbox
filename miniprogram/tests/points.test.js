@@ -1,11 +1,28 @@
 require("./helpers/native-controller.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const theme = require("../utils/theme");
 let controller;
 global.Page = value => { controller = value; };
 require("../packages/points/index");
 delete global.Page;
+
+test("points artwork uses packaged PNG files with static paths on iOS", () => {
+  const root = path.join(__dirname, "..");
+  const template = fs.readFileSync(path.join(root, "packages/points/index.wxml"), "utf8");
+  const folder = "packages/points/art";
+  const { packOptions } = require("../project.config.json");
+  assert.ok(packOptions.include.some(rule => rule.type === "folder" && rule.value === folder));
+  assert.doesNotMatch(template, /\.webp|src="[^"]*art\/\{\{/);
+  for (const name of ["box", "coin", "gift", "bags"]) {
+    const file = folder + "/" + name + ".png";
+    assert.ok(template.includes('src="/' + file + '"'), file);
+    const bytes = fs.readFileSync(path.join(root, file));
+    assert.equal(bytes.toString("hex", 0, 8), "89504e470d0a1a0a", file);
+  }
+});
 
 function setup(t, platform = "android") {
   const storage = {accessToken:"A"};

@@ -88,6 +88,9 @@ func (c *Client) ProcessPush(ctx context.Context, db *miniadmin.Store, sig, ts, 
 		return miniadmin.ErrPayment
 	}
 	switch msg.Event {
+	case "debug_demo":
+		// The WeChat console can send a signed XML test event without an order.
+		return nil
 	case "xpay_goods_deliver_notify":
 		g := msg.GoodsInfo
 		if g.Quantity != 1 || g.ActualPrice != 10 || g.OrigPrice != 10 {

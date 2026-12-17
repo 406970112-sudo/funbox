@@ -17,6 +17,7 @@ const (
 	FeaturesManage   = "features.manage"
 	TemplatesEdit    = "templates.edit"
 	TemplatesPublish = "templates.publish"
+	PaymentsManage   = "payments.manage"
 )
 
 var (
@@ -25,7 +26,7 @@ var (
 	ErrOwnerProtected    = errors.New("mini-program owner protected")
 	ErrOwnerExists       = errors.New("mini-program owner already exists")
 	ErrUserNotFound      = errors.New("user not found")
-	allPermissions       = []string{UsersRead, UsersRole, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish}
+	allPermissions       = []string{UsersRead, UsersRole, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage}
 )
 
 type Store struct {
@@ -51,6 +52,7 @@ type GrantChange struct {
 func Open(db *sql.DB) (*Store, error) {
 	statements := []string{
 		rewardSchema,
+		paymentSchema,
 		`CREATE TABLE IF NOT EXISTS mini_admin_grants (
 			user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 			owner INTEGER NOT NULL DEFAULT 0 CHECK (owner IN (0, 1)),

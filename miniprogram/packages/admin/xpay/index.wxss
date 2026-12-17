@@ -1,0 +1,16 @@
+@import "../shared.wxss";
+.pane { display:flex; flex-direction:column; gap:24rpx; margin-top:24rpx; padding:32rpx; font-size:27rpx; color:var(--fb-ink); }
+.heading { font-size:32rpx; font-weight:700; }
+.pane input,.url { background:var(--fb-canvas); border-radius:16rpx; padding:20rpx; min-width:0; font-size:26rpx; word-break:break-all; }
+.admin-split input { flex:1; }
+.pane button { width:100%; box-sizing:border-box; margin:0; padding:0 22rpx; line-height:76rpx; border-radius:16rpx; font-size:26rpx; font-weight:600; }
+.pane button::after {border:none}
+.pane .main {background:#3057cf;color:white}
+.pane .sub {background:#edf2ff;color:#274ebf}
+.pane button[disabled] {opacity:.48}
+.product {padding:10rpx 0; border-top:1rpx solid var(--fb-line);}
+.ok {color:#098562;font-weight:600}
+.pane .admin-split button { width:auto; flex:none; }
+.pane .admin-split { gap:18rpx; flex-wrap:wrap; }
+.pane .admin-split input { min-width:160rpx; }
+.pane .admin-meta { display:block; }

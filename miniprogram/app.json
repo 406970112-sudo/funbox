@@ -93,6 +93,7 @@
         "features/index",
         "feature/index",
         "theme/index",
+        "xpay/index",
         "grants/index"
       ]
     },

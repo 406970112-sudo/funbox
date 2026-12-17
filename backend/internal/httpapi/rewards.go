@@ -1,10 +1,14 @@
 package httpapi
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"my-first-expo-app/backend/internal/miniadmin"
@@ -41,7 +45,7 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 	}
 	user, _ := authenticatedUserFromContext(r.Context())
 	uid, ctx, now := user.ID, r.Context(), time.Now()
-	client := s.authService.WeChatPayments()
+	client, _, _ := s.authService.WeChatPayments().PaymentSnapshot(ctx, db) // Points remain available if payment settings cannot be read.
 	var in struct {
 		Theme string `json:"theme"`
 		Code  string `json:"code"`
@@ -105,13 +109,22 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 func (s *Server) paymentPush(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	c, db := s.authService.WeChatPayments(), s.authService.MiniAdmin()
+	db := s.authService.MiniAdmin()
+	c, record, err := s.authService.WeChatPayments().PaymentSnapshot(r.Context(), db)
 	q := r.URL.Query()
 	ts, nonce := q.Get("timestamp"), q.Get("nonce")
 	if r.Method == "GET" {
-		if !c.VerifyURL(q.Get("signature"), ts, nonce) {
+		if err != nil || q.Get("echostr") == "" || !c.VerifyURL(q.Get("signature"), ts, nonce) {
 			w.WriteHeader(403)
 			return
+		}
+		if record.Revision > 0 && record.VerifiedAt == 0 {
+			stamp, parseErr := strconv.ParseInt(ts, 10, 64)
+			now := time.Now().Unix()
+			if parseErr != nil || stamp < now-300 || stamp > now+300 || db.RecordPaymentVerification(r.Context(), record.Revision) != nil {
+				w.WriteHeader(403)
+				return
+			}
 		}
 		io.WriteString(w, q.Get("echostr"))
 		return
@@ -123,4 +136,52 @@ func (s *Server) paymentPush(w http.ResponseWriter, r *http.Request) {
 	}
 	// Secure message mode accepts literal success without an encrypted reply.
 	io.WriteString(w, "success")
+}
+
+func (s *Server) handleMiniPayment(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	db, client := s.authService.MiniAdmin(), s.authService.WeChatPayments()
+	fail := func(status int, reason string) {
+		writeJSON(w, status, map[string]string{"error": "xpay_config", "detail": reason})
+	}
+	if r.Method == http.MethodPut {
+		var in wechatminiprogram.PaymentUpdate
+		if decodeJSONBody(r, &in) != nil {
+			fail(400, "配置格式错误，请刷新后重试")
+			return
+		}
+		user, _ := authenticatedUserFromContext(ctx)
+		err := client.SavePayment(ctx, db, user.ID, in)
+		switch err {
+		case nil:
+		case miniadmin.ErrPaymentConflict:
+			fail(409, "配置已变化，请刷新后重新编辑")
+			return
+		case miniadmin.ErrPermissionInvalid:
+			fail(403, "支付管理权限已撤销")
+			return
+		case wechatminiprogram.ErrInvalidSetting, wechatminiprogram.ErrInvalidGoods, wechatminiprogram.ErrUnverified:
+			fail(400, err.Error())
+			return
+		default:
+			fail(503, "无法保存，请检查小程序登录配置和密钥存储")
+			return
+		}
+	}
+	status, err := client.PaymentStatus(ctx, db)
+	if err != nil {
+		fail(503, "请检查小程序登录配置和密钥存储")
+		return
+	}
+	writeJSON(w, 200, status)
+}
+
+// Generate an unsaved pair. No endpoint returns previously stored secrets.
+func (s *Server) generatePushSettings(w http.ResponseWriter, r *http.Request) {
+	var raw [48]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		writeJSON(w, 503, map[string]string{"error": "xpay_config"})
+		return
+	}
+	writeJSON(w, 200, map[string]string{"token": hex.EncodeToString(raw[:16]), "encodingAESKey": base64.RawStdEncoding.EncodeToString(raw[16:])})
 }

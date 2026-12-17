@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.xpay",
+  "blocks": [
+    {
+      "type": "credentials",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "支付凭据"
+    },
+    {
+      "type": "push",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "消息推送"
+    },
+    {
+      "type": "products",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "节日主题收款"
+    }
+  ]
+}

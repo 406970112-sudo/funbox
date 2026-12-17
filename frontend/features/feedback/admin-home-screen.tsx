@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -53,6 +53,14 @@ export function AdminHomeScreen() {
             label="用户身份"
             onPress={() => router.push('/admin/users')}
             tone="#1db991"
+          />
+          <AdminEntry
+            description="配置微信虚拟支付、消息推送与主题收款"
+            desktop={isDesktop}
+            icon="shield-key-outline"
+            label="小程序支付"
+            onPress={() => router.push('/admin/xpay' as Href)}
+            tone="#078466"
           />
           <AdminEntry
             description="编辑、预览与发布小程序列表页"

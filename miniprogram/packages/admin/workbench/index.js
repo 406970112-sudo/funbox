@@ -9,11 +9,19 @@ const MODULES = [
   { id: "templates", title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号与调整会员身份", permission: "users.read" },
+  { id: "xpay", title: "微信虚拟支付", description: "配置支付凭据、消息推送和主题收款", permission: "payments.manage" },
   { id: "grants", title: "管理员授权", description: "按账号 ID 分配与审计权限", owner: true },
 ];
 
 function buildModuleBadge(id, summary) {
   if (!summary) return { badge: "", badgeTone: "" };
+  if (id === "xpay" && summary.paymentState) {
+    if (summary.paymentState === "active") {
+      return { badge: summary.activeProducts + " 款收款中", badgeTone: "success" };
+    }
+    const labels = { setup: "待配置", verify: "待验证", paused: "未开放", unavailable: "暂不可用" };
+    return { badge: labels[summary.paymentState] || "", badgeTone: summary.paymentState === "paused" ? "muted" : "pending" };
+  }
   if (id === "feedback") {
     if (typeof summary.pendingFeedback === "number") {
       if (summary.pendingFeedback > 0) return { badge: `${summary.pendingFeedback} 条待处理`, badgeTone: "danger" };

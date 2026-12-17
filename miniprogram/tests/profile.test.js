@@ -255,6 +255,17 @@ test("profile entry cards are compact white surfaces below the identity card", (
   assert.doesNotMatch(styles, /\.history-entry-card\s+\.fb-arrow\s*\{/);
 });
 
+test("the compact points entry shares profile card skins and theme colors", () => {
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
+  const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxss"), "utf8");
+  assert.match(template, /class="profile-card points-row fb-card"[^>]*bindtap="openPoints"[^>]*>\s*<view class="fb-snow-cap /);
+  assert.match(styles, /\.points-row\s*\{[^}]*min-height:\s*0;[^}]*var\(--role-ink, var\(--fb-ink\)\)/);
+  assert.match(styles, /\.points-value\s*\{[^}]*var\(--role-muted, var\(--fb-ink-secondary\)\)/);
+  for (const element of ["star", "go"]) {
+    assert.match(styles, new RegExp(`\\.points-${element}\\s*\\{[^}]*var\\(--role-accent, var\\(--fb-primary\\)\\)`));
+  }
+});
+
 test("guests can open device-wide interaction settings without signing in", () => {
   accessToken = "";
   navigations.length = 0;

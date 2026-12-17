@@ -1,0 +1,52 @@
+<import src="../state.wxml"/>
+<import src="/templates/template-state.wxml"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page">
+  <template is="admin-state" data="{{loading, ready, denied, error}}" />
+  <block wx:if="{{ready}}">
+    <view class="admin-split"><text class="admin-item-title">{{activeCount ? '收款中 · ' + activeCount + ' 款' : '收款未开放'}}</text><text class="admin-muted">{{status.appId}}</text></view>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'credentials'}}" class="fb-card pane{{region.skin}}">
+      <view class="heading">1　{{region.title}}</view>
+      <text class="admin-meta">微信公众平台 → 虚拟支付 → 基本配置 → 基础配置</text>
+      <view>OfferID</view>
+      <input value="{{offerId}}" disabled="{{!editing || status.appId === 'wx1c056466c78d8934'}}" type="number" data-field="offerId" bindinput="input"/>
+      <block wx:if="{{editing}}">
+        <view>现网 AppKey</view>
+        <input password disabled="{{busy}}" data-field="appKey" bindinput="input" placeholder="{{status.configured ? '留空保留原值' : '粘贴现网 AppKey'}}" />
+        <view class="admin-split"><text>推送参数</text><button class="sub" disabled="{{busy}}" bindtap="generate">{{generated ? '重新生成' : '生成一组参数'}}</button></view>
+        <view wx:for="{{['token','encodingAESKey']}}" wx:key="*this" class="admin-split">
+          <view wx:if="{{generated}}">{{item === 'token' ? 'Token' : 'EncodingAESKey'}} · 已生成</view>
+          <input wx:else password disabled="{{busy}}" data-field="{{item}}" bindinput="input" placeholder="{{item === 'token' ? 'Token' : 'EncodingAESKey'}}"/>
+          <button class="sub" data-field="{{item}}" bindtap="copyField">复制</button>
+        </view>
+        <text class="admin-meta">请先复制到电脑上的微信推送表单。离开页面将清空输入，保存后不再显示密钥。{{status.configured ? '留空保留原值。' : ''}}</text>
+        <button class="main" loading="{{busy}}" disabled="{{busy}}" bindtap="save">保存凭据</button>
+        <button wx:if="{{status.configured}}" class="sub" disabled="{{busy}}" bindtap="cancel">取消</button>
+      </block>
+      <block wx:else><text class="ok">凭据已加密保存</text><button class="sub" bindtap="edit" disabled="{{busy}}">更换凭据</button></block>
+    </view>
+    <view wx:elif="{{region.type === 'push'}}" class="fb-card pane{{region.skin}}">
+      <view class="heading">2　{{region.title}}</view>
+      <text class="admin-meta">在微信「开发管理 → 消息推送」选择安全模式、XML。保存凭据后再提交微信表单。</text>
+      <text class="url">{{callback}}</text>
+      <view class="admin-split"><button class="sub" bindtap="copyField" data-field="callback">复制回调地址</button><button class="sub" disabled="{{busy || editing || dirty}}" bindtap="reload">刷新验证状态</button></view>
+      <text class="{{verified ? 'ok' : 'admin-meta'}}">{{verified ? '收到签名验证请求 · ' + verified : '等待微信验证回调地址'}}</text>
+    </view>
+    <view wx:elif="{{region.type === 'products'}}" class="fb-card pane{{region.skin}}">
+      <view class="heading">3　{{region.title}}</view>
+      <text>每款 10 积分或 ¥0.10</text>
+      <text class="admin-meta">仅勾选微信线上版本已发布的道具。鬼灭之刃仅限 50 积分兑换。</text>
+      <block wx:if="{{verified && !editing}}">
+        <view class="admin-split"><text>已选 {{count}} / {{items.length}}</text><button class="sub" bindtap="toggle" data-id="all">{{count ? '清空选择' : '选择全部'}}</button></view>
+        <view class="admin-split product" wx:for="{{items}}" wx:key="theme" bindtap="toggle" data-id="{{item.theme}}" role="checkbox" aria-checked="{{item.selected}}">
+          <view>{{item.name}}<text class="admin-meta">{{item.id}}</text></view><text class="{{item.selected ? 'ok' : 'admin-muted'}}">{{item.selected ? '✓ 已选' : '未选'}}</text>
+        </view>
+        <button class="main" disabled="{{busy || !dirty}}" bindtap="save">{{count ? '保存收款范围' : '暂停全部收款'}}</button>
+      </block>
+      <text wx:else class="admin-meta">完成凭据保存和地址验证后可选择道具。</text>
+    </view>
+    </block>
+  </block>
+</view>

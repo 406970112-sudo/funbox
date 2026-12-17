@@ -539,6 +539,19 @@
     "noCover": true
   },
   {
+    "key": "admin.xpay",
+    "route": "packages/admin/xpay/index",
+    "title": "微信虚拟支付",
+    "group": "管理工作台",
+    "positions": [
+      "admin"
+    ],
+    "login": true,
+    "permission": "payments.manage",
+    "ownerOnly": true,
+    "noCover": true
+  },
+  {
     "key": "admin.grants",
     "route": "packages/admin/grants/index",
     "title": "管理员授权",

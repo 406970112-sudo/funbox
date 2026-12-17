@@ -24,15 +24,16 @@ const (
 var ErrCodeUnavailable = errors.New("wechat mini program code unavailable")
 
 type Config struct {
-	Payment        PaymentConfig
-	AppID          string
-	AppSecret      string
-	BaseURL        string
-	Page           string
-	EnvVersion     string
-	Width          int
-	CheckPath      bool
-	RequestTimeout time.Duration
+	Payment           PaymentConfig
+	PaymentStorageKey []byte
+	AppID             string
+	AppSecret         string
+	BaseURL           string
+	Page              string
+	EnvVersion        string
+	Width             int
+	CheckPath         bool
+	RequestTimeout    time.Duration
 }
 
 type Client struct {
@@ -40,6 +41,7 @@ type Client struct {
 	httpClient *http.Client
 	now        func() time.Time
 
+	tokenSource    *Client
 	tokenMu        sync.Mutex
 	accessToken    string
 	tokenExpiresAt time.Time
@@ -160,6 +162,9 @@ func (c *Client) generateWithToken(ctx context.Context, token, scene string) ([]
 }
 
 func (c *Client) getAccessToken(ctx context.Context, force bool) (string, error) {
+	if c.tokenSource != nil {
+		return c.tokenSource.getAccessToken(ctx, force)
+	}
 	c.tokenMu.Lock()
 	defer c.tokenMu.Unlock()
 

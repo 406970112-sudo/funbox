@@ -9,6 +9,7 @@ const { motionClass } = require("../../../utils/ui-motion");
 const PREFIX = "/mini-admin";
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const PERMISSIONS = [
+  { id: "payments.manage", label: "支付管理", hint: "可更换支付凭据、验证消息推送并开放收款，仅授权给可信管理员" },
   { id: "templates.edit", label: "编辑模板", hint: "预览、保存草稿和恢复历史版本" },
   { id: "templates.publish", label: "发布模板", hint: "复核并发布最新草稿" },
   { id: "users.read", label: "查看用户", hint: "检索账号与查看身份变更记录" },
@@ -125,6 +126,7 @@ function userSummary(user) {
 }
 
 function errorText(error) {
+  if (error.code === "xpay_config" && error.response?.data?.detail) return error.response.data.detail;
   if (error.statusCode === 403) return "当前账号没有此项管理权限。";
   if (error.statusCode === 401) return ERRORS.unauthorized;
   if (error.isNetworkError) return "网络请求失败，请稍后重试。";
