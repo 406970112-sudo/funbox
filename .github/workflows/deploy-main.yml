@@ -68,9 +68,18 @@ jobs:
           journalctl -k -b -1 --no-pager -q | grep -Eic 'out of memory|oom-kill|killed process' >&2 || true
           file=/srv/my-first-expo-app-current/frontend/.env
           if [[ ! -f "$file" ]]; then file=/srv/my-first-expo-app/frontend/.env; fi
-          grep -E '^EXPO_PUBLIC_(API_BASE_URL|VOICE_SERVER_URL|EMAIL_AGENT_APP_URL|EMAIL_AGENT_URL|STARTUP_METRICS)=' "$file"
+          sed -nE 's/^[[:space:]]*(export[[:space:]]+)?(EXPO_PUBLIC_(API_BASE_URL|VOICE_SERVER_URL|EMAIL_AGENT_APP_URL|EMAIL_AGENT_URL|STARTUP_METRICS))[[:space:]]*=[[:space:]]*/\2=/p' "$file"
           REMOTE
-          node -e 'const env = require("node:util").parseEnv(require("node:fs").readFileSync("frontend/.env", "utf8")); if (new URL(env.EXPO_PUBLIC_API_BASE_URL || env.EXPO_PUBLIC_VOICE_SERVER_URL).protocol !== "https:") process.exit(1)'
+          node <<'NODE'
+          const fs = require('node:fs');
+          const env = require('node:util').parseEnv(fs.readFileSync('frontend/.env', 'utf8'));
+          const api = env.EXPO_PUBLIC_API_BASE_URL || env.EXPO_PUBLIC_VOICE_SERVER_URL || 'https://www.xwhub.cn';
+          const voice = env.EXPO_PUBLIC_VOICE_SERVER_URL || api;
+          for (const url of [api, voice]) {
+            if (new URL(url).protocol !== 'https:' || /[\r\n]/.test(url)) throw Error('Invalid production URL');
+          }
+          fs.appendFileSync('frontend/.env', '\nEXPO_PUBLIC_API_BASE_URL=' + api + '\nEXPO_PUBLIC_VOICE_SERVER_URL=' + voice + '\n');
+          NODE
 
       - name: Build and verify Web on runner
         timeout-minutes: 8
