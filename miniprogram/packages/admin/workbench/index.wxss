@@ -162,3 +162,11 @@
   height: 100%;
   pointer-events: none;
 }
+
+/* wechat.png 是透明底白色图案，浅色卡片上需要独立底色。 */
+.workbench-wechat {
+  box-sizing: border-box;
+  padding: 10rpx;
+  border-radius: 22rpx;
+  background: #10bd59;
+}

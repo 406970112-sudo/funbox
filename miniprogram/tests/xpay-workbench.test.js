@@ -1,6 +1,32 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { PNG } = require("pngjs");
 const { defaults, validate } = require("../utils/template-contract");
+
+test("the payment icon remains visible on a white workbench card", () => {
+  const base = path.join(__dirname, "../packages/admin/workbench/index");
+  const markup = fs.readFileSync(base + ".wxml", "utf8");
+  const styles = fs.readFileSync(base + ".wxss", "utf8");
+  const image = markup.match(/<image\b[^>]*item\.id === 'xpay'[^>]*>/)?.[0];
+  assert.ok(image, "missing payment icon");
+  const src = image.match(/src="([^"]+)"/)[1];
+  const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "..", src)));
+
+  // Without a solid icon background the transparent PNG sits on the white card.
+  const classes = image.match(/class="([^"]+)"/)[1].split(/\s+/);
+  let background = "ffffff";
+  for (const [, name, rules] of styles.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/g)) {
+    if (classes.includes(name)) background = rules.match(/background(?:-color)?:\s*#([\da-f]{6})\b/i)?.[1] ?? background;
+  }
+  const rgb = Buffer.from(background, "hex");
+  let visible = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] >= 128 && rgb.some((channel, j) => Math.abs(channel - data[i + j]) > 64)) visible++;
+  }
+  assert.ok(visible > width * height * 0.1, `${src} blends into #${background} (${visible} visible pixels)`);
+});
 
 test("real workbench template routes to payment settings, checks current permission and clears drafts", async t => {
   let token = "admin-a", owner = true, permissions = [], route = "";
