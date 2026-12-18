@@ -7,7 +7,9 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 
 test("waiting lobby templates use boarding-pass ticket and sculpted two-tier fixed dock across all three games", () => {
-  const roomWxml = fs.readFileSync(path.join(root, "pages/score/room/index.wxml"), "utf8");
+  const dock = fs.readFileSync(path.join(root, "templates/lobby-host-actions.wxml"), "utf8");
+  const roomWxml = fs.readFileSync(path.join(root, "pages/score/room/index.wxml"), "utf8")
+    .replace(/<template is="lobby-host-actions"[^>]*\/>/, dock);
   const controls = require("../utils/template-defaults")["score.pokerRoom"].blocks.find(b => b.type === "controls");
   const pokerWxml = fs.readFileSync(path.join(root, "pages/score/poker-room/index.wxml"), "utf8")
     .replaceAll("{{region.share}}", controls.share).replaceAll("{{region.home}}", controls.home);

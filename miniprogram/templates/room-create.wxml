@@ -1,0 +1,62 @@
+<template name="room-create-info">
+  <view class="create-card create-info{{skin}}">
+    <button class="create-row" disabled="{{disabled}}" data-field="{{battle ? 'title' : 'roomName'}}" bindtap="beginInlineEdit" hover-class="motion-pressed">
+      <text>房间名称</text>
+      <view class="create-value">
+        <text class="create-text {{name ? '' : 'create-placeholder'}}">{{name || placeholder || '输入房间名'}}</text>
+        <view class="create-pen" aria-hidden="true" />
+      </view>
+    </button>
+    <button class="create-row" disabled="{{disabled}}" data-field="{{battle ? 'name' : 'hostNickname'}}" bindtap="beginInlineEdit" hover-class="motion-pressed" aria-label="房主昵称，{{nickname || '点按填写'}}">
+      <text>{{nicknameLabel || '我的昵称'}}</text>
+      <view class="create-value">
+        <view class="create-avatar" aria-hidden="true">
+          <view wx:if="{{accountInitial}}" class="create-face account-initial">{{accountInitial}}</view>
+          <image wx:else class="create-face" src="/assets/icons/room-avatar.jpg" mode="aspectFill" />
+          <image wx:if="{{avatarUrl}}" class="create-face" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+        </view>
+        <text class="create-text {{nickname ? '' : 'create-placeholder'}}">{{nickname || nameHint || '输入本局使用的昵称'}}</text>
+        <view class="create-pen" aria-hidden="true" />
+      </view>
+    </button>
+    <button class="create-row" disabled="{{disabled}}" data-field="{{battle ? 'password' : 'roomPassword'}}" bindtap="beginInlineEdit" hover-class="motion-pressed">
+      <text>房间密码</text>
+      <view class="create-value"><text class="create-password">{{password}}</text><view class="create-pen" aria-hidden="true" /></view>
+    </button>
+  </view>
+</template>
+
+<template name="room-score-info">
+  <view class="create-card create-info">
+    <view class="create-row"><text>参与人数</text><text class="create-read">{{mahjong ? '固定 4 人' : '人数不限'}}</text></view>
+    <view class="create-row"><text>每分金额</text><text class="create-read">{{mahjong ? '散场时设置' : '结束时设置'}}</text></view>
+  </view>
+</template>
+
+<template name="room-rule-field">
+  <button class="create-row create-rule" data-field="{{field}}" bindtap="beginInlineEdit" disabled="{{disabled}}" hover-class="motion-pressed">
+    <text>{{label}}</text>
+    <view class="create-value"><text>{{prefix}}{{value}} {{unit}}</text><view class="create-pen" aria-hidden="true" /></view>
+  </button>
+</template>
+
+<template name="room-create-editor">
+  <view class="create-mask" bindtap="endInlineEdit" catchtouchmove="noop">
+    <view class="create-sheet" style="bottom:{{editor.keyboard}}px" catchtap="noop" role="dialog" aria-label="{{editor.label}}">
+      <view class="create-handle" />
+      <view class="create-heading">
+        <text>{{editor.label}}</text>
+        <button class="create-close" bindtap="endInlineEdit" aria-label="取消编辑" hover-class="motion-pressed">×</button>
+      </view>
+      <view class="create-input-wrap">
+        <input class="create-input" type="{{editor.type}}" maxlength="{{editor.length}}" value="{{editor.value}}"
+          placeholder="{{editor.hint}}" aria-label="{{editor.label}}" focus="{{true}}" adjust-position="{{false}}"
+          bindkeyboardheightchange="moveCreateEditor" bindinput="editCreateValue" bindconfirm="saveCreateValue" confirm-type="done" />
+        <text wx:if="{{editor.unit}}">{{editor.unit}}</text>
+      </view>
+      <view wx:if="{{editor.error}}" class="create-caption create-invalid" role="alert">{{editor.error}}</view>
+      <view wx:else class="create-caption">{{editor.hint}}</view>
+      <button class="primary-button create-submit" bindtap="saveCreateValue" hover-class="motion-pressed">确定</button>
+    </view>
+  </view>
+</template>

@@ -44,15 +44,18 @@ global.wx = {
   switchTab(options) { navigations.push(options); },
 };
 global.getApp = () => ({ syncAuthState() { syncedAuth += 1; } });
-const { getStoredUser, saveSession, updateDisplayName } = require("../utils/auth");
+const { getCurrentUser, getStoredUser, saveSession, updateDisplayName } = require("../utils/auth");
 let definition;
 global.Page = (page) => { definition = page; };
 require("../pages/profile-settings/index");
+let profile;
+global.Component = ({ data, methods }) => { profile = { data, ...methods }; };
+require("../pages/profile/panel");
 
-function createPage() {
+function createPage(controller = definition) {
   return {
-    ...definition,
-    data: { ...definition.data },
+    ...controller,
+    data: { ...controller.data },
     setData(patch) { this.data = { ...this.data, ...patch }; },
   };
 }
@@ -322,6 +325,75 @@ test("presets reuse the verified file on upload retry and preserve the nickname 
   assert.equal(page.data.displayName, "昵称草稿");
   assert.equal(getStoredUser().avatarUrl, "/avatars/new.jpg");
   assert.equal(syncedAuth, 1);
+});
+
+test("a saved preset stays visible in settings and My Profile without downloading the uploaded image", async t => {
+  const digest = require("../config/asset-seed")["avatars/bunny.jpg"];
+  let local;
+  wx.env = { USER_DATA_PATH: "wxfile://usr" };
+  wx.downloadFile = ({ success }) => success({ statusCode: 200, tempFilePath: "tmp/bunny.jpg" });
+  wx.getFileSystemManager = () => ({
+    getFileInfo: ({ success }) => success({ digest }),
+    copyFileSync: (_, path) => { local = path; },
+    accessSync: path => assert.equal(path, local),
+  });
+  t.after(() => { delete wx.env; delete wx.downloadFile; delete wx.getFileSystemManager; });
+  const mine = createPage(profile);
+  await mine.loadProfile();
+  const settings = createPage();
+  await settings.loadProfile();
+  const old = settings.data.avatarUrl;
+  settings.toggleAvatarPicker();
+  settings.selectAvatar({ currentTarget: { dataset: { id: "bunny" } } });
+  responseUser = { ...responseUser, avatarUrl: "/avatars/bunny-upload.jpg" };
+  await settings.confirmAvatar();
+  assert.ok(local);
+  assert.equal(getStoredUser().avatarUrl, responseUser.avatarUrl);
+  assert.equal(settings.data.selectedAvatar, "");
+  assert.equal(settings.data.avatarUrl, local);
+  settings.handleAvatarError({ currentTarget: { dataset: { src: old } } });
+  assert.equal(settings.data.avatarUrl, local);
+  await mine.loadProfile();
+  assert.equal(mine.data.avatarUrl, local);
+  const reopened = createPage();
+  await reopened.loadProfile();
+  assert.equal(reopened.data.avatarUrl, local);
+
+  mine.handleAvatarError({ currentTarget: { dataset: { src: local } } });
+  assert.equal(mine.data.avatarUrl, "https://www.xwhub.cn/avatars/bunny-upload.jpg");
+  mine.handleAvatarError({ currentTarget: { dataset: { src: mine.data.avatarUrl } } });
+  assert.equal(mine.data.avatarUrl, "");
+  responseUser = { ...responseUser, avatarUrl: "/avatars/changed-elsewhere.jpg" };
+  await mine.loadProfile();
+  assert.equal(mine.data.avatarUrl, "https://www.xwhub.cn/avatars/changed-elsewhere.jpg");
+});
+
+test("a profile read started before an avatar change cannot restore the previous avatar", async t => {
+  let finish;
+  const previous = responseUser;
+  t.mock.method(wx, "request", ({ success }) => { finish = success; });
+  const pending = getCurrentUser();
+  responseUser = { ...responseUser, avatarUrl: "/avatars/after-upload.jpg" };
+  await createPage().chooseAvatar();
+  finish({ statusCode: 200, data: { user: previous } });
+  assert.equal((await pending).avatarUrl, responseUser.avatarUrl);
+  assert.equal(getStoredUser().avatarUrl, responseUser.avatarUrl);
+});
+
+test("an upload response without a new avatar URL cannot replace the saved avatar or report success", async () => {
+  const page = createPage();
+  await page.loadProfile();
+  const old = page.data.avatarUrl;
+  page.toggleAvatarPicker();
+  for (const avatarUrl of ["/avatars/old.png", ""]) {
+    responseUser = { ...responseUser, avatarUrl };
+    await page.chooseAvatar();
+    assert.ok(page.data.errorMessage);
+    assert.equal(page.data.pickerOpen, true);
+    assert.equal(page.data.avatarUrl, old);
+    assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
+    assert.equal(toasts.length, 0);
+  }
 });
 
 test("expired sessions clear credentials and route back through login", async () => {

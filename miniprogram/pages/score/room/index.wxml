@@ -1,3 +1,4 @@
+<import src="/templates/lobby-host-actions.wxml" />
 <import src="/templates/template-state.wxml" />
 <import src="/templates/score-notice.wxml" />
 <template name="score-input">
@@ -296,31 +297,7 @@
 
           <view class="lobby-dock">
             <block wx:if="{{isHost}}">
-              <view class="lobby-hero-row">
-                <button class="lobby-hero-btn {{!canStart ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-share-ready'}}" open-type="share" disabled="{{!inviteToken}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90">
-                  <view class="lobby-btn-badge {{!canStart ? 'lobby-badge-on-hero' : 'lobby-badge-on-share'}}">
-                    <view class="lobby-icon {{!canStart ? 'lobby-icon-send-white' : 'lobby-icon-send-blue'}}" aria-hidden="true"></view>
-                  </view>
-                  <text class="lobby-btn-label">分享邀请</text>
-                </button>
-                <button class="lobby-hero-btn {{canStart ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-waiting'}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" loading="{{busy}}" disabled="{{offline || networkSyncing || busy || !canStart}}" bindtap="startRoom" aria-label="{{startLabel}}">
-                  <view wx:if="{{!busy}}" class="lobby-btn-badge {{canStart ? 'lobby-badge-on-hero' : 'lobby-badge-on-wait'}}">
-                    <view class="lobby-icon {{canStart ? 'lobby-icon-play-white' : 'lobby-icon-clock-muted'}}" aria-hidden="true"></view>
-                  </view>
-                  <text class="lobby-btn-label">{{canStart ? startLabel : '差 ' + (2 - activePlayers) + ' 人可开始'}}</text>
-                </button>
-              </view>
-              <view class="lobby-secondary-rail {{canCancelRoom ? 'lobby-rail-split' : ''}}">
-                <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
-                  <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
-                  <text>返回首页</text>
-                </button>
-                <view wx:if="{{canCancelRoom}}" class="lobby-rail-sep" aria-hidden="true"></view>
-                <button wx:if="{{canCancelRoom}}" class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" hover-start-time="0" hover-stay-time="90" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="cancelRoom">
-                  <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"></view>
-                  <text>取消房间</text>
-                </button>
-              </view>
+              <template is="lobby-host-actions" data="{{canStart, inviteToken, busy, offline, networkSyncing, giftPending, canCancelRoom, startLabel, waitingLabel:'差 ' + (2 - activePlayers) + ' 人可开始'}}" />
             </block>
             <block wx:else>
               <view class="lobby-guest-wait-bar">

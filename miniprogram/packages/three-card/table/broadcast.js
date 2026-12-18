@@ -1,0 +1,109 @@
+const { dealDuration } = require("./effects");
+
+// The server's append-only hand ledger is the ordering source. Never infer a
+// player's identity or a price by parsing a nickname or comparing pot totals.
+const actions = {
+  call: ["跟注", 1200],
+  raise: ["加注至", 1500],
+  startDuel: ["比牌扣分", 1200],
+  look: ["已看牌", 1200],
+  fold: ["弃牌", 1200],
+  timeout: ["超时自动弃牌", 1500],
+  choiceTimeout: ["选人超时，已过", 1500],
+  cancel: ["取消比牌", 1200],
+  challenge: ["发起比牌", 1500],
+  duel: ["获胜", 2000],
+  bonus: ["喜钱", 3000],
+  proposal: ["申请全场比牌", 1500],
+  vote: ["同意全场比牌", 1200],
+  pollTimeout: ["表决超时", 1500],
+  resume: ["不同意比牌", 1500],
+  deal: ["发牌"],
+  pot: ["赢得底池", 1870],
+};
+
+function announcements(hand, events, start) {
+  const list = [];
+  for (let index = start; index < events.length; index++) {
+    const event = events[index];
+    const action = actions[event.kind];
+    const seat = event.kind === "pot" ? hand.winners[0] : event.kind === "deal" ? hand.dealer : event.seat;
+    const player = hand.players[seat];
+    if (!action || !player) continue;
+    const { kind, amount, target } = event;
+    const opponent = hand.players[target];
+    const duel = kind === "challenge" || kind === "duel";
+    if (duel && !opponent) continue;
+    const paid = kind === "call" || kind === "raise" || kind === "startDuel";
+    const label = kind === "challenge" && target === hand.mine.i ? "向你发起比牌" : action[0];
+    const previous = events[index - 1];
+    const reversed = kind === "duel" && previous?.kind === "challenge" && previous.seat === target;
+    const foldSeat = kind === "duel" ? target : kind === "fold" || kind === "timeout" ? seat : -1;
+    list.push({
+      key: hand.number + "-" + index,
+      index,
+      at: event.at || 0,
+      pot: event.pot ?? hand.pot,
+      amount: amount || 0,
+      kind,
+      seat,
+      target,
+      label,
+      duration: kind === "deal" ? dealDuration(hand.players.length) : action[1],
+      reversed,
+      foldSeat,
+      paid,
+      duel,
+      animated: paid || duel || foldSeat >= 0 || ["deal", "pot", "look"].includes(kind),
+      name: kind === "pot" ? hand.result.winner : player.name,
+      targetName: opponent ? opponent.name : "",
+      value: amount ? (kind === "bonus" ? "+" : "") + amount + " 分" : "",
+      bonus: event.bonus || "",
+      round: hand.number,
+    });
+  }
+  return list;
+}
+
+class BroadcastQueue {
+  constructor(show, now = Date.now) {
+    this.show = show;
+    this.now = now;
+    this.items = [];
+  }
+  enqueue(items, patch) {
+    if (!items.length) return;
+    this.items.push(...items);
+    if (!this.timer) this.next(patch);
+  }
+  next(patch) {
+    const item = this.items.shift();
+    if (item) {
+      // Both the acting client and socket listeners use the same server clock.
+      // Seek into a live animation. For a late batch show shorter whole actions.
+      const start = Math.max(this.until || 0, item.at || 0);
+      // Base compression on the event times, not the number of messages a
+      // particular socket received. A batch and individual pushes then match.
+      const backlog = item.at ? start - item.at : 0;
+      const pace = backlog > 1800 ? 0.35 : backlog > 650 ? 0.65 : 1;
+      const duration = item.duration * pace;
+      const lag = item.at ? Math.max(0, this.now() - start) : 0;
+      this.until = start + duration;
+      item.pace = lag > duration * 0.55 ? 0.35 : pace;
+      item.elapsed = lag > duration * 0.55 ? 0 : lag;
+      this.timer = setTimeout(() => this.next(), item.duration * item.pace - item.elapsed);
+    } else {
+      this.timer = null;
+      this.until = 0;
+    }
+    this.show(item || null, patch);
+  }
+  stop() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.until = 0;
+    this.items = [];
+  }
+}
+
+module.exports = { announcements, BroadcastQueue };

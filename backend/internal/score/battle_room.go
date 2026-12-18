@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
 	"math/big"
 	"regexp"
@@ -117,28 +116,19 @@ func validBattleName(name string, limit int) bool {
 var battlePassword = regexp.MustCompile("^[0-9]{4,6}$")
 var battleCode = regexp.MustCompile("^[0-9]{6}$")
 
-func (r *battleRoom) add(actor, name string, automatic bool) error {
+const battleNameLimit = 32 // Match the account display name limit.
+
+func (r *battleRoom) add(actor, name string) error {
 	if r.Hand != nil || r.Final != nil || r.Closed {
 		return ErrInvalidState
 	}
 	if len(r.Members) >= r.Limit {
 		return ErrRoomFull
 	}
-	taken := func(n string) bool {
-		return slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Name == n })
-	}
-	if automatic && (!validBattleName(name, 6) || taken(name)) {
-		for n := 1; ; n++ {
-			name = fmt.Sprintf("牌友%d", n)
-			if !taken(name) {
-				break
-			}
-		}
-	}
-	if !validBattleName(name, 6) {
+	if !validBattleName(name, battleNameLimit) {
 		return ErrInvalidInput
 	}
-	if taken(name) {
+	if slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Name == name }) {
 		return ErrNicknameConflict
 	}
 	avatar := 0
@@ -233,7 +223,7 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 	}
 	switch c.Action {
 	case "rename":
-		if r.Hand != nil || len(r.Records) > 0 || !validBattleName(c.Name, 6) {
+		if r.Hand != nil || len(r.Records) > 0 || !validBattleName(c.Name, battleNameLimit) {
 			return ErrInvalidInput
 		}
 		for j, m := range r.Members {
@@ -331,7 +321,7 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 		return nil, err
 	}
 	r := &battleRoom{BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
-	return r, r.add(actor, c.Name, false)
+	return r, r.add(actor, c.Name)
 }
 
 const battleLifetime = 7 * 24 * time.Hour
@@ -405,7 +395,8 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 	} else {
 		var raw []byte
-		if c.Action == "join" && c.Invite != "" && !replay {
+		// An invitation can restore a visitor's own seat without joining as a new player.
+		if (c.Action == "join" || c.Action == "sync") && c.Invite != "" && !replay {
 			err = tx.QueryRowContext(ctx, "SELECT state FROM battle_rooms WHERE invitation=? AND expires_at>?", c.Invite, now).Scan(&raw)
 		} else {
 			if !battleCode.MatchString(c.Code) {
@@ -444,7 +435,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
 					return empty, nil, ErrPasswordInvalid
 				}
-				if err = r.add(actor, c.Name, c.Invite != ""); err != nil {
+				if err = r.add(actor, c.Name); err != nil {
 					return empty, nil, err
 				}
 				i = len(r.Members) - 1
@@ -485,15 +476,15 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	return r.view(slices.Index(r.Actors, actor), now), recipients, commandErr
 }
 
-func (s *Service) BattleCode(ctx context.Context, invitation string) (InviteCodeResult, error) {
+func (s *Service) BattleCode(ctx context.Context, invitation, env string) (InviteCodeResult, error) {
 	generator, ok := s.inviteCodeGenerator.(interface {
-		GenerateBattle(context.Context, string) ([]byte, string, int, error)
+		GenerateBattle(context.Context, string, string) ([]byte, string, int, error)
 	})
 	if !ok || invitation == "" {
 		return InviteCodeResult{}, ErrInviteCodeUnavailable
 	}
-	image, media, width, err := generator.GenerateBattle(ctx, invitation)
-	if err != nil {
+	image, media, width, err := generator.GenerateBattle(ctx, invitation, env)
+	if err != nil || len(image) == 0 {
 		return InviteCodeResult{}, ErrInviteCodeUnavailable
 	}
 	return InviteCodeResult{InviteScene: invitation, ImageBase64: base64.StdEncoding.EncodeToString(image), MediaType: media, Width: width}, nil

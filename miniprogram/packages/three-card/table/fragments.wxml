@@ -1,21 +1,68 @@
+<template name="battle-avatar">
+  <block wx:if="{{accountInitial && p.id === self.id}}">
+    <image wx:if="{{avatarUrl}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
+    <view wx:else class="{{size}} account-initial">{{accountInitial}}</view>
+  </block>
+  <image wx:else class="{{size}}" src="{{p.image}}" mode="aspectFill"/>
+</template>
 <template name="portrait">
   <view wx:if="{{p.acting}}" class="ring" style="background:conic-gradient(var(--turn) {{progress}}%, #183575 0)"></view>
-  <image class="avatar" src="{{p.image}}" mode="aspectFill"/>
+  <template is="battle-avatar" data="{{p, self, avatarUrl, accountInitial, size:'avatar'}}"/>
 </template>
 <template name="cards">
   <view class="fan">
     <block wx:for="{{cards}}" wx:key="i" wx:for-item="card">
-      <view wx:if="{{card.face}}" class="card face {{card.red ? 'red' : ''}}">
-        <text>{{card.rank}}</text><text class="suit">{{card.suit}}</text>
+      <view wx:if="{{card.face && !conceal}}" class="card face {{card.red ? 'red' : ''}}">
+        <view class="rank">{{card.rank}}<view>{{card.suit}}</view></view><text class="suit">{{card.suit}}</text>
       </view>
-      <image wx:else class="card" mode="scaleToFill" src="../art/card.webp"/>
+      <image wx:else class="card" mode="scaleToFill" src="/packages/three-card/art/card.png"/>
+    </block>
+  </view>
+</template>
+<template name="tableEffects">
+  <view class="table-fx" aria-live="polite">
+    <image wx:if="{{fx.deck}}" class="dealer-pack" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))" src="/packages/three-card/art/card.png" mode="scaleToFill"/>
+    <view wx:for="{{fx.cards}}" wx:key="index" class="flight {{fx.deck ? 'dealt' : 'discard'}}" style="{{item.style}}">
+      <image src="/packages/three-card/art/card.png" mode="scaleToFill"/>
+    </view>
+    <view wx:for="{{fx.flights}}" wx:key="index" class="flight flying-chip {{fx.kind === 'pot' ? 'payout' : ''}}" style="{{item.style}}">
+      <image class="chip-{{item.color}}" src="/packages/three-card/art/chip.png" mode="scaleToFill"/>
+    </view>
+    <block wx:if="{{notice.paid || notice.kind === 'pot'}}">
+      <view class="splash {{notice.kind === 'call' ? 'cool' : ''}}">
+        <view class="wave"/>
+        <view wx:if="{{notice.kind === 'raise'}}" class="wave second"/>
+        <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" class="spark" style="transform:rotate({{item}}deg)"><view/></view>
+      </view>
+    </block>
+    <block wx:if="{{!sheet}}">
+      <view wx:if="{{notice.duel}}" class="showdown {{notice.kind === 'duel' ? 'verdict' : ''}} {{notice.reversed ? 'reversed' : ''}}">
+        <view class="side challenger">
+          <template is="battle-avatar" data="{{p:players[notice.seat], self, avatarUrl, accountInitial, size:'duel-face'}}"/>
+          <text>{{notice.name}}</text>
+          <view wx:if="{{notice.kind === 'duel'}}" class="victory">♛ 获胜</view>
+        </view>
+        <view class="strike"/>
+        <text class="vs">VS</text>
+        <view class="side opponent">
+          <template is="battle-avatar" data="{{p:players[notice.target], self, avatarUrl, accountInitial, size:'duel-face'}}"/>
+          <text>{{notice.targetName}}</text>
+          <view wx:if="{{notice.kind === 'duel'}}" class="defeat">出局</view>
+        </view>
+      </view>
+      <view wx:elif="{{fx.deck}}" class="action-flag gold-flag deal-flag"><text>♛ {{fx.dealerName}}</text>发牌</view>
+      <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag"><text>♛ {{fx.winner}}</text>赢得 {{fx.total}} 分</view>
+      <view wx:elif="{{notice.paid || notice.kind === 'look' || notice.kind === 'fold' || notice.kind === 'timeout'}}"
+        class="action-flag {{notice.kind === 'raise' ? 'gold-flag' : ''}} {{fx.foldSeat !== undefined ? 'fold-flag' : ''}}" style="{{fx.label}}">
+        {{notice.kind === 'raise' ? '↑ 加注' : notice.kind === 'startDuel' ? '比牌' : notice.kind === 'timeout' ? '超时弃牌' : notice.label}} {{notice.amount || ''}}
+      </view>
     </block>
   </view>
 </template>
 <template name="amounts">
   <view class="amount line tiny"><text>玩家</text><text>净分</text><text>金额</text></view>
   <view class="amount line" wx:for="{{rows}}" wx:key="id">
-    <view class="who"><image class="mini" src="{{item.image}}"/>{{item.name}}</view>
+    <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/>{{item.name}}</view>
     <text>{{item.netText}}</text><text class="{{item.amount > 0 ? 'plus' : item.amount < 0 ? 'minus' : ''}}">{{item.amountText}}</text>
   </view>
 </template>

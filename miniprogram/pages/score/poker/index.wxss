@@ -1,11 +1,9 @@
 @import "../mahjong/index.wxss";
-.poker-settings{margin-top:32rpx}
-.poker-settings .field{margin-top:20rpx}
-.poker-settings .rule-title{display:block;line-height:1.5}
-.poker-settings .rule-title-spaced{margin-top:28rpx}
-.poker-settings .rule-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20rpx}
-.poker-settings .rule-grid .field{min-width:0}
-.poker-settings .rule-grid .field-label{display:flex;align-items:flex-end;height:38rpx;white-space:nowrap}
-.poker-preset-row{display:flex;gap:12rpx;margin-top:16rpx}
-.poker-preset-chip{flex:1;display:flex;align-items:center;justify-content:center;height:58rpx;border-radius:16rpx;border:2rpx solid #e4ebf6;background:#f7f9fd;color:#526077;font-size:22rpx;font-weight:700;line-height:1;transition:all 0.2s ease}
-.poker-preset-active{border-color:#f59e0b;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#b45309;font-weight:800}
+.room-create .create-preset { padding: 14rpx 0; }
+.create-preset text { display: block; }
+.create-preset-rate { font-size: 23rpx; font-weight: 500; }
+.create-rule-list { margin-top: 18rpx; }
+.room-create .create-rule { min-height: max(44px, 84rpx); font-size: 28rpx; font-weight: 550; }
+.create-rule-note { font-size: 23rpx; margin-top: 0; padding-top: 18rpx; border-top: 2rpx solid var(--create-line); }
+.create-bonus { padding-top: 28rpx; padding-bottom: 10rpx; }
+.create-bonus .create-heading { margin-bottom: 10rpx; }

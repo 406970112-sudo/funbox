@@ -21,6 +21,15 @@ const guestKey = "funbox.three-card.guest.v1";
 const requestId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
 let pendingKey;
+function codeEnvironment() {
+  try {
+    const env = wx.getAccountInfoSync().miniProgram.envVersion;
+    if (["trial", "develop", "release"].includes(env)) return "&envVersion=" + env;
+  } catch {
+    // Older runtimes use the server's configured environment.
+  }
+  return "";
+}
 function session(placement) {
   const token = getAccessToken();
   const user = token && getStoredUser();
@@ -45,7 +54,7 @@ function session(placement) {
       header["X-Battle-Key"] = key;
     }
     if (token !== getAccessToken()) throw Error("session changed");
-    return request({ path, method: "POST", bearerToken: token, header, data });
+    return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: token, header, data });
   }
   function watch(code, onInvalidate, onStatus) {
     return connectScoreRealtime({
@@ -56,6 +65,6 @@ function session(placement) {
       issueTicket: async () => (await send({ action: "ticket", code })).ticket,
     });
   }
-  return { token, storage, send, watch, username: ((user && user.displayName) || "").slice(0, 6) };
+  return { token, storage, send, watch, username: ((user && user.displayName) || "").trim() };
 }
 module.exports = { session, errorText, requestId };

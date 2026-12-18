@@ -2,6 +2,16 @@ const { adminPage, hasPermission, confirm, toast, formatDate } = require("../uti
 const studio = require("../utils/template-studio");
 
 const labels = { save: "已保存草稿", publish: "已发布", restore: "已恢复为新草稿" };
+
+function pageChoices(pages, group, query = "") {
+  const words = query.trim().toLowerCase().split(/\s+/);
+  return pages.filter(page => {
+    if (!words[0]) return page.group === group;
+    const text = (page.group + page.title + page.key).toLowerCase();
+    return words.every(word => text.includes(word));
+  }).map(({ key, title, group }) => ({ key, title, group }));
+}
+
 function preview(view) {
   const check = studio.inspect(view);
   const spec = check.spec ? { blocks: check.spec.blocks.map((b, slot) => ({ ...b, slot, summary: studio.sectionPreview(b) })) } : null;
@@ -11,13 +21,14 @@ function preview(view) {
 adminPage({
   templateKey: "admin.templates",
   required: ["templates.edit", "templates.publish"],
-  data: { pages: [], key: studio.pages[0].key, view: null, check: {}, sample: true, versions: [] },
+  data: { pages: [], key: studio.pages[0].key, view: null, check: {}, sample: true, versions: [], chooser: null },
   async load({ api, active, session }) {
     const edit = hasPermission(session, "templates.edit");
     const pages = studio.pagesFor(session).map(p => ({ ...p, label: p.group + " · " + p.title }));
     const key = pages.some(p => p.key === this.data.key) ? this.data.key : pages[0].key;
     if (key !== this.data.key) this.setData({ key, view: null, check: {}, versions: [] });
-    this.setData({ pages, edit, publish: hasPermission(session, "templates.publish"), busy: false });
+    this.setData({ pages, pageIndex: pages.findIndex(p => p.key === key), chooser: null,
+      edit, publish: hasPermission(session, "templates.publish"), busy: false });
     // The photo picker may send the page through onHide/onShow.
     if (edit && this.data.view && (this.data.check.dirty || this.data.view.note || this.picking)) return;
     const view = await studio.open(api, this.data.key);
@@ -47,9 +58,53 @@ adminPage({
   editSource(event) { this.change({ source: event.detail.value }); },
   editNote(event) { this.setData({ "view.note": event.detail.value }); },
   toggleSample() { this.setData({ sample: !this.data.sample }); },
+  openChooser() {
+    const { busy, refreshing, pages, pageIndex } = this.data;
+    if (busy || refreshing) return;
+    const groups = [...new Set(pages.map(p => p.group))];
+    const group = pages[pageIndex].group;
+    const items = pageChoices(pages, group);
+    this.setData({ chooser: { groups, group, expanded: true, query: "", searching: false, keyboard: 0,
+      tab: groups.indexOf(group), items, anchor: "choice-" + items.findIndex(p => p.key === this.data.key) } });
+  },
+  closeChooser() {
+    this.setData({ chooser: null });
+  },
+  stopPropagation() {},
+  toggleGroups() {
+    this.setData({ "chooser.expanded": !this.data.chooser.expanded });
+  },
+  selectGroup(event) {
+    const tab = Number(event.currentTarget.dataset.tab);
+    const group = this.data.chooser.groups[tab];
+    this.filterChoices({ group, tab, expanded: false });
+  },
+  searchPages(event) {
+    this.filterChoices({ query: event.detail.value });
+  },
+  clearSearch() {
+    this.filterChoices({ query: "" });
+  },
+  filterChoices(patch) {
+    if (!this.data.chooser) return;
+    const chooser = { ...this.data.chooser, ...patch };
+    chooser.searching = !!chooser.query.trim();
+    chooser.items = pageChoices(this.data.pages, chooser.group, chooser.query);
+    // Reset the anchor between filters, even when both lists start at choice-0.
+    chooser.anchor = "";
+    this.setData({ chooser }, () => {
+      if (this.data.chooser && this.data.chooser.items.length) this.setData({ "chooser.anchor": "choice-0" });
+    });
+  },
+  chooserKeyboard(event) {
+    if (this.data.chooser) this.setData({ "chooser.keyboard": event.detail.height });
+  },
   pickPage(event) {
-    const next = this.data.pages[Number(event.detail.value)];
-    if (next && next.key !== this.data.key) return this.switchView({ currentTarget: { dataset: { key: next.key } } });
+    const { chooser, key } = this.data;
+    const next = event.currentTarget.dataset.key;
+    if (!chooser || !chooser.items.some(p => p.key === next)) return;
+    this.closeChooser();
+    if (next !== key) return this.switchView(event);
   },
   async switchView(event) {
     const { key, revision } = event.currentTarget.dataset;

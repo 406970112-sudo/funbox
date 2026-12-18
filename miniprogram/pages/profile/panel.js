@@ -1,6 +1,6 @@
 const tabPanel = require("../../utils/tab-panel");
 const { clearSession, getAccessToken, getCurrentUser, getStoredUser } = require("../../utils/auth");
-const { API_BASE_URL } = require("../../config/index");
+const { profileAvatar, handleAvatarError, initialOf } = require("../../utils/profile-avatar");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
 const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
@@ -37,8 +37,6 @@ function patchData(page, next) {
   if (changed) page.setData(diff);
 }
 
-const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-
 function maskPhone(value) {
   const text = String(value || "").trim();
   if (/^1\d{10}$/.test(text)) return `${text.slice(0, 3)}****${text.slice(-4)}`;
@@ -50,17 +48,6 @@ function formatRegisteredAt(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "注册时间未知";
   return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月加入`;
-}
-
-function initialOf(value) {
-  const text = String(value || "").trim();
-  return text ? Array.from(text)[0] : "游";
-}
-
-function resolveAvatarUrl(value) {
-  const url = String(value || "").trim();
-  if (!url || /^https?:\/\//i.test(url)) return url;
-  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
 function syncAppAuthState() {
@@ -77,7 +64,7 @@ function buildUserPatch(user) {
     isLoggedIn: true,
     displayName,
     initial: initialOf(displayName),
-    avatarUrl: resolveAvatarUrl(user && user.avatarUrl),
+    ...profileAvatar(user),
     maskedUsername: maskPhone(user && user.username),
     registeredAt: formatRegisteredAt(user && user.createdAt),
   };
@@ -115,7 +102,7 @@ function buildInitialProfileData() {
       isLoggedIn: false,
       displayName: "游客",
       initial: "游",
-      avatarUrl: "",
+      ...profileAvatar(null),
       maskedUsername: "",
       registeredAt: "",
     };
@@ -213,7 +200,7 @@ Component({
         userError: "",
         displayName: "游客",
         initial: "游",
-        avatarUrl: "",
+        ...profileAvatar(null),
         maskedUsername: "",
         registeredAt: "",
         showWorkbench: false,
@@ -301,9 +288,7 @@ Component({
       this.loadPoints();
     },
 
-    handleAvatarError() {
-      this.setData({ avatarUrl: "" });
-    },
+    handleAvatarError,
 
     openHistory() {
       if (!canOpenFeatureEntry(this.data.featureEntries.gameHistory)) return;

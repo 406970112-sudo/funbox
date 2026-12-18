@@ -3,18 +3,16 @@
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
-  <view wx:if="{{ready && view}}" class="admin-stack">
+  <view wx:if="{{ready && view}}" class="admin-stack" aria-hidden="{{!!chooser}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'selector'}}">
         <view class="fb-card admin-row template-toolbar{{region.skin}}">
-          <picker class="admin-grow" range="{{pages}}" range-key="label" value="{{pageIndex}}" disabled="{{busy}}" bindchange="pickPage">
-            <view class="template-picker" hover-class="fb-tap-btn" role="button" aria-label="切换页面，当前为{{pages[pageIndex].label}}">
-              <image class="template-icon" src="../workbench/icons/templates.png" mode="aspectFit" aria-hidden="true" />
-              <text class="admin-item-title">{{pages[pageIndex].label}}</text>
-              <view class="admin-chevron admin-chevron--primary template-down" aria-hidden="true"></view>
-            </view>
-          </picker>
+          <view class="admin-grow template-picker" hover-class="fb-tap-btn" role="button" bindtap="openChooser" aria-label="切换页面，当前为{{pages[pageIndex].label}}">
+            <image class="template-icon" src="../workbench/icons/templates.png" mode="aspectFit" aria-hidden="true" />
+            <text class="admin-item-title">{{pages[pageIndex].label}}</text>
+            <view class="admin-chevron admin-chevron--primary template-down" aria-hidden="true"></view>
+          </view>
           <button class="admin-link" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="switchView">{{region.reload}}</button>
         </view>
       </block>
@@ -28,7 +26,8 @@
             <text decode class="admin-meta">{{check.old ? '历史版本只读，恢复后可继续编辑' : edit ? '可在组件之间插入最多三条 &lt;notice&gt;提示&lt;/notice&gt;' : '当前权限仅可查看和复核'}}</text>
             <text wx:if="{{movable}}" class="admin-meta">可互换位置的区块有 {{movable}}</text>
           </view>
-          <textarea class="admin-textarea template-code" value="{{view.source}}" maxlength="32768" disabled="{{!edit || check.old || busy}}" bindinput="editSource" cursor-spacing="60" aria-label="模板源码" />
+          <view wx:if="{{chooser}}" class="admin-textarea template-code">{{view.source}}</view>
+          <textarea wx:else class="admin-textarea template-code" value="{{view.source}}" maxlength="32768" disabled="{{!edit || check.old || busy}}" bindinput="editSource" cursor-spacing="60" aria-label="模板源码" />
           <text wx:if="{{check.error}}" class="admin-inline-error" role="alert">{{check.error}}</text>
           <view wx:if="{{edit && !check.old && !noCover}}" class="admin-split">
             <view class="template-actions">
@@ -124,5 +123,52 @@
         </view>
       </block>
     </block>
+  </view>
+  <view wx:if="{{chooser}}" class="chooser-mask" bindtap="closeChooser" catchtouchmove="stopPropagation">
+    <view class="chooser-sheet {{chooser.keyboard ? 'chooser-typing' : ''}}" style="bottom: {{chooser.keyboard}}px; max-height: calc(98vh - {{chooser.keyboard}}px);" catchtap="stopPropagation" role="dialog" aria-label="选择页面">
+      <view class="admin-split chooser-head">
+        <view>选择页面<text class="chooser-total">共 {{pages.length}} 个页面</text></view>
+        <view class="chooser-close" hover-class="fb-tap-btn" role="button" aria-label="关闭" bindtap="closeChooser"><view class="admin-search-clear"></view></view>
+      </view>
+      <view class="admin-search-box chooser-search">
+        <view class="chooser-lens" aria-hidden="true"></view>
+        <input class="admin-search-input" value="{{chooser.query}}" placeholder="搜索页面名称、分类或标识" placeholder-class="admin-placeholder" aria-label="搜索全部页面" confirm-type="search" adjust-position="{{false}}" bindkeyboardheightchange="chooserKeyboard" bindinput="searchPages" />
+        <view wx:if="{{chooser.query}}" class="chooser-close" hover-class="fb-tap-btn" role="button" aria-label="清空搜索" bindtap="clearSearch"><view class="admin-search-clear"></view></view>
+      </view>
+      <block wx:if="{{!chooser.searching && !chooser.keyboard}}">
+        <block wx:if="{{chooser.expanded}}">
+          <view class="admin-split chooser-label">
+            <text>全部分类</text>
+            <view class="chooser-toggle" role="button" bindtap="toggleGroups">收起<view class="admin-chevron admin-chevron--primary chooser-up"></view></view>
+          </view>
+          <scroll-view scroll-y class="chooser-groups">
+            <view class="chooser-grid">
+              <view wx:for="{{chooser.groups}}" wx:key="*this" class="chooser-tab {{index === chooser.tab ? 'chooser-active' : ''}}" role="tab" aria-selected="{{index === chooser.tab}}" data-tab="{{index}}" bindtap="selectGroup">{{item}}</view>
+            </view>
+          </scroll-view>
+        </block>
+        <view wx:else class="chooser-bar">
+          <scroll-view class="admin-grow chooser-tabs" scroll-x scroll-into-view="tab-{{chooser.tab}}" show-scrollbar="{{false}}">
+            <view wx:for="{{chooser.groups}}" wx:key="*this" id="tab-{{index}}" class="chooser-tab {{index === chooser.tab ? 'chooser-active' : ''}}" role="tab" aria-selected="{{index === chooser.tab}}" data-tab="{{index}}" bindtap="selectGroup">{{item}}</view>
+          </scroll-view>
+          <view class="chooser-toggle" role="button" bindtap="toggleGroups">展开<view class="admin-chevron admin-chevron--primary template-down"></view></view>
+        </view>
+      </block>
+      <view class="chooser-label chooser-summary">{{chooser.searching ? '搜索结果' : chooser.group}} · {{chooser.items.length}} 个页面</view>
+      <scroll-view class="chooser-results" scroll-y scroll-into-view="{{chooser.anchor}}">
+        <view wx:for="{{chooser.items}}" wx:key="key" id="choice-{{index}}" class="chooser-item {{item.key === key ? 'chooser-current' : ''}}" hover-class="fb-tap-row" role="button" aria-label="{{item.group}}，{{item.title}}{{item.key === key ? '，当前页面' : ''}}" data-key="{{item.key}}" bindtap="pickPage">
+          <view class="admin-grow">
+            <view class="admin-item-title">{{item.title}}</view>
+            <view class="admin-meta">{{item.key}}</view>
+          </view>
+          <text wx:if="{{chooser.searching}}" class="chooser-category">{{item.group}}</text>
+          <view wx:if="{{item.key === key}}" class="chooser-check" aria-hidden="true"></view>
+        </view>
+        <view wx:if="{{!chooser.items.length}}" class="chooser-empty">
+          <view class="admin-item-title">没有找到匹配的页面</view>
+          <view class="admin-link" role="button" bindtap="clearSearch">清空搜索</view>
+        </view>
+      </scroll-view>
+    </view>
   </view>
 </view>

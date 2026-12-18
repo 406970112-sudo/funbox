@@ -39,15 +39,18 @@ func TestClientGeneratesCodeAndCachesAccessToken(t *testing.T) {
 				t.Fatal(err)
 			}
 			expectedPage := "pages/score/room/index"
+			env, check := "release", true
 			if payload["scene"] == "h_0123456789012345678901" {
 				expectedPage = "packages/three-card/table/index"
+			} else if payload["scene"] == "trial" || payload["scene"] == "develop" {
+				expectedPage, env, check = "packages/three-card/table/index", payload["scene"].(string), false
 			} else if payload["scene"] != "scene-1" {
 				t.Errorf("unexpected scene %v", payload["scene"])
 			}
 			if payload["page"] != expectedPage {
 				t.Fatalf("code payload = %#v", payload)
 			}
-			if payload["width"] != float64(430) || payload["env_version"] != "release" {
+			if payload["width"] != float64(430) || payload["env_version"] != env || payload["check_path"] != check {
 				t.Fatalf("code options = %#v", payload)
 			}
 			w.Header().Set("Content-Type", "image/png")
@@ -75,10 +78,19 @@ func TestClientGeneratesCodeAndCachesAccessToken(t *testing.T) {
 			t.Fatalf("data=%v mediaType=%q width=%d", data, mediaType, width)
 		}
 	}
-	if _, _, _, err := client.GenerateBattle(context.Background(), "h_0123456789012345678901"); err != nil {
+	for _, env := range []string{"trial", "develop", "release", "other", ""} {
+		scene := "h_0123456789012345678901"
+		if env == "trial" || env == "develop" {
+			scene = env
+		}
+		if _, _, _, err := client.GenerateBattle(context.Background(), scene, env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, _, err := client.Generate(context.Background(), "scene-1"); err != nil {
 		t.Fatal(err)
 	}
-	if tokenCalls.Load() != 1 || codeCalls.Load() != 3 {
+	if tokenCalls.Load() != 1 || codeCalls.Load() != 8 {
 		t.Fatalf("tokenCalls=%d codeCalls=%d", tokenCalls.Load(), codeCalls.Load())
 	}
 }

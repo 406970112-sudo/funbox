@@ -416,10 +416,10 @@
 
 .bento-art {
   position: absolute;
-  right: 4rpx;
-  bottom: 4rpx;
-  width: 146rpx;
-  height: 146rpx;
+  right: 18rpx;
+  bottom: 16rpx;
+  width: 120rpx;
+  height: 120rpx;
   pointer-events: none;
 }
 
@@ -867,7 +867,7 @@
 @media (max-width: 350px) {
   .home-page { padding-left: 22rpx; padding-right: 22rpx; }
   .scene-art { right: 4rpx; width: 214rpx; height: 214rpx; }
-  .bento-art { width: 126rpx; height: 126rpx; }
+  .bento-art { width: 108rpx; height: 108rpx; }
   .general-art { width: 120rpx; height: 120rpx; }
   .brand-tag { display: none; }
 }

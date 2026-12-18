@@ -22,7 +22,7 @@
         </view>
         <button class="avatar-button" hover-class="fb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" disabled="{{uploading || saving || userLoading}}" aria-label="{{pickerOpen ? '取消更换' : '更换头像'}}">
           <fb-asset wx:if="{{selectedAvatar}}" class="avatar-image" src="avatars/{{selectedAvatar}}.jpg" mode="aspectFill" />
-          <image wx:elif="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+          <image wx:elif="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
           <view wx:else class="avatar-image avatar-fallback">{{initial}}</view>
           <text class="avatar-edit">{{uploading ? '上传中' : (pickerOpen ? '取消' : '更换')}}</text>
         </button>

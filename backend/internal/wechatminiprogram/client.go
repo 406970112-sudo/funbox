@@ -93,15 +93,23 @@ func NewClient(cfg Config) (*Client, error) {
 	}, nil
 }
 
+func (c *Client) GenerateBattle(ctx context.Context, scene, env string) ([]byte, string, int, error) {
+	// A preview may contain a subpackage that isn't in the published build.
+	// Keep the route fixed and share the token, without changing score-room codes.
+	cfg := c.cfg
+	cfg.Page = "packages/three-card/table/index"
+	switch env {
+	case "trial", "develop", "release":
+		cfg.EnvVersion = env
+	}
+	if cfg.EnvVersion == "trial" || cfg.EnvVersion == "develop" {
+		cfg.CheckPath = false
+	}
+	battle := &Client{cfg: cfg, httpClient: c.httpClient, now: c.now, tokenSource: c}
+	return battle.Generate(ctx, scene)
+}
+
 func (c *Client) Generate(ctx context.Context, scene string) ([]byte, string, int, error) {
-	return c.generatePage(ctx, scene, c.cfg.Page)
-}
-
-func (c *Client) GenerateBattle(ctx context.Context, scene string) ([]byte, string, int, error) {
-	return c.generatePage(ctx, scene, "packages/three-card/table/index")
-}
-
-func (c *Client) generatePage(ctx context.Context, scene, page string) ([]byte, string, int, error) {
 	scene = strings.TrimSpace(scene)
 	if scene == "" || len([]rune(scene)) > maxInviteSceneRunes {
 		return nil, "", 0, errors.New("wechat mini program scene is invalid")
@@ -111,7 +119,7 @@ func (c *Client) generatePage(ctx context.Context, scene, page string) ([]byte, 
 	if err != nil {
 		return nil, "", 0, err
 	}
-	data, mediaType, apiErr, err := c.generateWithToken(ctx, token, scene, page)
+	data, mediaType, apiErr, err := c.generateWithToken(ctx, token, scene)
 	if err != nil {
 		return nil, "", 0, err
 	}
@@ -120,7 +128,7 @@ func (c *Client) generatePage(ctx context.Context, scene, page string) ([]byte, 
 		if refreshErr != nil {
 			return nil, "", 0, refreshErr
 		}
-		data, mediaType, apiErr, err = c.generateWithToken(ctx, token, scene, page)
+		data, mediaType, apiErr, err = c.generateWithToken(ctx, token, scene)
 		if err != nil {
 			return nil, "", 0, err
 		}
@@ -137,7 +145,7 @@ func (c *Client) generatePage(ctx context.Context, scene, page string) ([]byte, 
 	return data, mediaType, c.cfg.Width, nil
 }
 
-func (c *Client) generateWithToken(ctx context.Context, token, scene, page string) ([]byte, string, *APIError, error) {
+func (c *Client) generateWithToken(ctx context.Context, token, scene string) ([]byte, string, *APIError, error) {
 	payload := struct {
 		Scene      string `json:"scene"`
 		Page       string `json:"page"`
@@ -148,7 +156,7 @@ func (c *Client) generateWithToken(ctx context.Context, token, scene, page strin
 		IsHyaline  bool   `json:"is_hyaline"`
 	}{
 		Scene:      scene,
-		Page:       page,
+		Page:       c.cfg.Page,
 		CheckPath:  c.cfg.CheckPath,
 		EnvVersion: c.cfg.EnvVersion,
 		Width:      c.cfg.Width,

@@ -34,11 +34,15 @@ type BattlePlayer struct {
 	Won      bool    `json:"won"`
 }
 type BattleEvent struct {
+	At     int64   `json:"at,omitempty"` // Server milliseconds shared by all viewers.
 	Round  int     `json:"round"`
 	Text   string  `json:"text"`
 	Kind   string  `json:"kind"`
 	Pot    float64 `json:"pot"`
 	Target int     `json:"target"`
+	Seat   int     `json:"seat"`
+	Amount float64 `json:"amount,omitempty"`
+	Bonus  string  `json:"bonus,omitempty"`
 }
 type BattlePoll struct {
 	ID        int64 `json:"id"`
@@ -145,14 +149,16 @@ func (r *battleRoom) deal(now int64) error {
 	for i, m := range r.Members {
 		h.Players = append(h.Players, BattlePlayer{BattleSeat: m, Cards: cards[i], Paid: 1, Net: -1})
 	}
-	h.log("deal", "每人投入 1 分，"+h.Players[first].Name+" 先行动")
+	h.log(now, "deal", "每人投入 1 分，"+h.Players[first].Name+" 先行动")
 	r.Hand = h
 	r.Continue = nil
 	return nil
 }
 
-func (h *BattleHand) log(kind, text string) {
-	h.Events = append(h.Events, BattleEvent{Round: h.Round, Kind: kind, Text: text, Pot: h.Pot, Target: -1})
+// Use seat indices and exact paid amounts for broadcasts. Text is only for the ledger.
+func (h *BattleHand) log(now int64, kind, text string) *BattleEvent {
+	h.Events = append(h.Events, BattleEvent{At: now, Round: h.Round, Kind: kind, Text: text, Pot: h.Pot, Seat: h.Turn, Target: -1})
+	return &h.Events[len(h.Events)-1]
 }
 func (h *BattleHand) active() []int {
 	var ids []int
@@ -164,7 +170,7 @@ func (h *BattleHand) active() []int {
 	return ids
 }
 
-func (r *battleRoom) finish(reason string) {
+func (r *battleRoom) finish(now int64, reason string) {
 	h := r.Hand
 	var best []int
 	var names []string
@@ -194,7 +200,7 @@ func (r *battleRoom) finish(reason string) {
 	}
 	h.Winners = best
 	h.Reason = reason
-	h.log("pot", fmt.Sprintf("%s，%s赢得底池 %g 分", reason, strings.Join(names, "、"), h.Pot))
+	h.log(now, "pot", fmt.Sprintf("%s，%s赢得底池 %g 分", reason, strings.Join(names, "、"), h.Pot))
 	// Eligibility is fixed in round one. Even folded players can receive and owe bonuses.
 	for i, p := range h.Players {
 		if !p.Eligible {
@@ -214,7 +220,9 @@ func (r *battleRoom) finish(reason string) {
 		default:
 			continue
 		}
-		h.log("bonus", fmt.Sprintf("%s 获得%s喜钱，其他每人给 %g 分，共 +%g", p.Name, kind, amount, amount*float64(len(h.Players)-1)))
+		total := amount * float64(len(h.Players)-1)
+		event := h.log(now, "bonus", fmt.Sprintf("%s 获得%s喜钱，其他每人给 %g 分，共 +%g", p.Name, kind, amount, total))
+		event.Seat, event.Bonus, event.Amount = i, kind, total
 		for j := range h.Players {
 			if i == j {
 				continue
@@ -223,7 +231,7 @@ func (r *battleRoom) finish(reason string) {
 			h.Players[j].Net -= amount
 			h.Players[i].Bonus += amount
 			h.Players[i].Net += amount
-			h.log("transfer", fmt.Sprintf("%s → %s · %s喜钱 %g 分", h.Players[j].Name, p.Name, kind, amount))
+			h.log(now, "transfer", fmt.Sprintf("%s → %s · %s喜钱 %g 分", h.Players[j].Name, p.Name, kind, amount))
 		}
 	}
 	h.Turn = -1
@@ -241,7 +249,7 @@ func (r *battleRoom) finish(reason string) {
 func (r *battleRoom) advance(now int64) {
 	h := r.Hand
 	if len(h.active()) == 1 {
-		r.finish("其余玩家已出局")
+		r.finish(now, "其余玩家已出局")
 		return
 	}
 	for {
@@ -258,10 +266,14 @@ func (r *battleRoom) advance(now int64) {
 	h.Deadline = now + turnMS
 }
 
-func (h *BattleHand) resume(now int64, reason string) {
+func (h *BattleHand) resume(now int64, seat int, reason string) {
 	h.Deadline = now + h.Vote.Remaining
 	h.Vote = nil
-	h.log("resume", reason+"，继续原回合")
+	if seat < 0 {
+		h.log(now, "pollTimeout", reason+"，继续原回合")
+	} else {
+		h.log(now, "resume", reason+"，继续原回合").Seat = seat
+	}
 }
 func (r *battleRoom) expire(now int64) bool {
 	h := r.Hand
@@ -270,15 +282,15 @@ func (r *battleRoom) expire(now int64) bool {
 		changed = true
 		at := h.Deadline
 		if h.Vote != nil {
-			h.resume(at, "表决超时")
+			h.resume(at, -1, "表决超时")
 			continue
 		}
 		p := &h.Players[h.Turn]
 		if h.Choosing {
-			h.log("timeout", p.Name+" 选择对手超时，已扣分数留在底池")
+			h.log(at, "choiceTimeout", p.Name+" 选择对手超时，已扣分数留在底池")
 		} else {
 			p.Out = "超时弃牌"
-			h.log("timeout", p.Name+" 超时弃牌")
+			h.log(at, "timeout", p.Name+" 超时弃牌")
 		}
 		r.advance(at)
 	}
@@ -296,13 +308,13 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 			return ErrVersionConflict
 		}
 		if !c.Yes {
-			h.resume(now, p.Name+" 不同意全场比牌")
+			h.resume(now, i, p.Name+" 不同意全场比牌")
 			return nil
 		}
 		v.Yes = append(v.Yes, i)
-		h.log("vote", p.Name+" 同意全场比牌")
+		h.log(now, "vote", p.Name+" 同意全场比牌").Seat = i
 		if len(v.Yes) == len(h.active()) {
-			r.finish("全员同意，全场比牌")
+			r.finish(now, "全员同意，全场比牌")
 		}
 		return nil
 	}
@@ -312,7 +324,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 	if h.Choosing {
 		switch c.Action {
 		case "cancelDuel":
-			h.log("cancel", p.Name+" 取消比牌，已扣分数留在底池")
+			h.log(now, "cancel", p.Name+" 取消比牌，已扣分数留在底池")
 		case "compare":
 			if c.Target == nil || *c.Target < 0 || *c.Target >= len(h.Players) || *c.Target == i {
 				return ErrInvalidInput
@@ -321,8 +333,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 			if other.Out != "" {
 				return ErrInvalidState
 			}
-			h.log("challenge", p.Name+" 向 "+other.Name+" 发起比牌")
-			h.Events[len(h.Events)-1].Target = *c.Target
+			h.log(now, "challenge", p.Name+" 向 "+other.Name+" 发起比牌").Target = *c.Target
 			winner, loser := p, other
 			cmp := slices.Compare(battleRank(p.Cards), battleRank(other.Cards))
 			if cmp <= 0 {
@@ -334,7 +345,11 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 			if cmp == 0 {
 				prefix = "同牌，发起人负。"
 			}
-			h.log("duel", prefix+winner.Name+" 胜，"+loser.Name+" 出局")
+			event := h.log(now, "duel", prefix+winner.Name+" 胜，"+loser.Name+" 出局")
+			event.Target = *c.Target
+			if cmp <= 0 {
+				event.Seat, event.Target = *c.Target, i
+			}
 		default:
 			return ErrInvalidState
 		}
@@ -349,7 +364,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		h.Proposed = true
 		h.Vote = &BattlePoll{ID: r.Version + 1, Yes: []int{i}, No: -1, Remaining: h.Deadline - now}
 		h.Deadline = now + turnMS
-		h.log("proposal", p.Name+" 申请全场比牌")
+		h.log(now, "proposal", p.Name+" 申请全场比牌")
 		return nil
 	case "look":
 		if p.Seen {
@@ -357,11 +372,11 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		}
 		p.Seen = true
 		p.Last = "已看牌"
-		h.log("look", p.Name+" 看牌")
+		h.log(now, "look", p.Name+" 看牌")
 		return nil
 	case "fold":
 		p.Out = "弃牌"
-		h.log("fold", p.Name+" 弃牌")
+		h.log(now, "fold", p.Name+" 弃牌")
 	case "call", "raise", "startDuel":
 		rate, mode := 1.0, "闷牌"
 		if p.Seen {
@@ -390,7 +405,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		p.Net -= price
 		h.Pot += price
 		p.Last = fmt.Sprintf("%s %g", label, price)
-		h.log(c.Action, p.Name+" "+mode+p.Last+" 分")
+		h.log(now, c.Action, p.Name+" "+mode+p.Last+" 分").Amount = price
 		if h.Choosing {
 			return nil
 		}

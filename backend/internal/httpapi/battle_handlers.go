@@ -57,6 +57,9 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := "u:" + account.ID
+	if signed && (c.Action == "create" || c.Action == "join") && c.Name == "" {
+		c.Name = account.DisplayName
+	}
 	if !signed {
 		key, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Battle-Key"))
 		if err != nil || len(key) != 32 {
@@ -98,11 +101,12 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "qr" {
-		if view.Invite == "" {
+		if view.Invite == "" || view.Hand != nil || len(view.Members) >= view.Limit {
 			s.writeScoreError(w, score.ErrForbidden)
 			return
 		}
-		image, err := s.scoreService.BattleCode(r.Context(), r.URL.Query().Get("placement")[:1]+"_"+view.Invite)
+		query := r.URL.Query()
+		image, err := s.scoreService.BattleCode(r.Context(), query.Get("placement")[:1]+"_"+view.Invite, query.Get("envVersion"))
 		if err != nil {
 			s.writeScoreError(w, err)
 			return

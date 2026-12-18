@@ -109,6 +109,17 @@ test("mini program refreshes the current account and preserves the requested aut
   assert.equal(page.data.returnTo, "/pages/feedback/index");
 });
 
+test("从记分或好友对战建房页进入登录后，继续以游客身份操作返回原页", t => {
+  let backs = 0;
+  global.wx.navigateBack = () => { backs++; };
+  t.after(() => { delete global.getCurrentPages; delete global.wx.navigateBack; });
+  for (const route of ["pages/score/mahjong/index", "pages/score/general/index", "packages/three-card/table/index"]) {
+    global.getCurrentPages = () => [{ route }, { route: "pages/auth/index" }];
+    createAuthPage().continueAsGuest();
+  }
+  assert.equal(backs, 3);
+});
+
 test("mini program login password visibility toggles without changing the value", () => {
   const page = createAuthPage({ mode: "login", password: "1", passwordVisible: false });
 

@@ -5,6 +5,7 @@ const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");
 const USER_STORAGE_KEY = "funboxUser";
 const WECHAT_LOGIN_GATEWAY_STATUSES = new Set([502, 503, 504]);
 let sessionRevision = 0;
+let profileRevision = 0;
 const AUTH_ERROR_MESSAGES = {
   wechat_code_invalid: "微信登录凭证已失效，请点击重试。",
   wechat_unavailable: "微信登录暂不可用，请稍后重试或使用手机号密码登录。",
@@ -142,12 +143,13 @@ async function bindWeChat({ isActive } = {}) {
 async function getCurrentUser() {
   const token = getAccessToken();
   if (!token) return null;
+  const revision = profileRevision;
   const response = await request({ path: "/auth/me", bearerToken: token });
   const user = response && response.user ? response.user : null;
-  if (user && getAccessToken() === token) {
-    wx.setStorageSync(USER_STORAGE_KEY, user);
-  }
-  return user;
+  if (!user || getAccessToken() !== token) return user;
+  // A read started before a successful save may still contain the previous avatar.
+  if (revision !== profileRevision) return getStoredUser();
+  return cacheUser(user);
 }
 
 async function updateDisplayName(displayName) {
@@ -172,8 +174,9 @@ function avatarMultipart(data, boundary) {
   return body.buffer;
 }
 
-async function uploadAvatar(filePath) {
+async function uploadAvatar(filePath, { preset = false } = {}) {
   const token = getAccessToken();
+  const previousUrl = getStoredUser()?.avatarUrl;
   const path = "/users/me/avatar";
   const response = await uploadFile({ path, filePath, name: "avatar", bearerToken: token }).catch(async error => {
     // WeChat checks uploadFile and request domains separately. Never replay an ambiguous failure.
@@ -195,14 +198,34 @@ async function uploadAvatar(filePath) {
       data: avatarMultipart(data, boundary),
     });
   });
-  return storeUpdatedUser(response, token);
+  // The server generates a new filename for every upload, even for the same JPEG.
+  const url = response?.user?.avatarUrl;
+  if (typeof url !== "string" || !url.trim() || url === previousUrl) {
+    throw new Error("未获取到新头像，请重新进入个人资料确认。");
+  }
+  return storeUpdatedUser(response, token, preset ? filePath : "");
 }
 
-function storeUpdatedUser(response, token) {
+function cacheUser(user, presetAvatarPath) {
+  // Retain the verified local copy across profile refreshes and nickname changes.
+  if (presetAvatarPath === undefined) {
+    const previous = getStoredUser();
+    if (previous && user.id && user.id === previous.id && user.avatarUrl && user.avatarUrl === previous.avatarUrl) {
+      presetAvatarPath = previous.presetAvatarPath;
+    }
+  }
+  const cached = presetAvatarPath ? { ...user, presetAvatarPath } : user;
+  wx.setStorageSync(USER_STORAGE_KEY, cached);
+  return cached;
+}
+
+function storeUpdatedUser(response, token, presetAvatarPath) {
   if (!response || !response.user) throw new Error("未获取到更新后的个人信息，请重试。");
   // A late response must not restore an account after logout or account switching.
-  if (token && getAccessToken() === token) wx.setStorageSync(USER_STORAGE_KEY, response.user);
-  return response.user;
+  if (!token || getAccessToken() !== token) return response.user;
+  const user = cacheUser(response.user, presetAvatarPath);
+  profileRevision += 1;
+  return user;
 }
 
 function getAuthErrorMessage(error) {

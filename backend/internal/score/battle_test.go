@@ -16,7 +16,7 @@ func testBattle(t *testing.T, n int) *battleRoom {
 	r := &battleRoom{BattleState: BattleState{Title: "好友局", Limit: n, Cap: 10}}
 	for i := 0; i < n; i++ {
 		name := fmt.Sprintf("P%d", i)
-		if err := r.add(name, name, false); err != nil {
+		if err := r.add(name, name); err != nil {
 			t.Fatal(err)
 		}
 		r.Members[i].Ready = true
@@ -92,6 +92,20 @@ func TestBattleDirectCallRaiseDuelAndTimeout(t *testing.T) {
 	if h.Turn != 1 || h.Pot != 28 || h.Players[0].Out == "" || h.Events[len(h.Events)-2].Target != 1 || h.Events[len(h.Events)-1].Kind != "duel" {
 		t.Fatal("target's turn skipped, wrong notification or extra charge")
 	}
+	for i, want := range []BattleEvent{
+		{Kind: "raise", Seat: 0, Amount: 5, Target: -1},
+		{Kind: "look", Seat: 1, Target: -1},
+		{Kind: "call", Seat: 1, Amount: 10, Target: -1},
+		{Kind: "call", Seat: 2, Amount: 5, Target: -1},
+		{Kind: "startDuel", Seat: 0, Amount: 5, Target: -1},
+		{Kind: "challenge", Seat: 0, Target: 1},
+		{Kind: "duel", Seat: 1, Target: 0},
+	} {
+		got := h.Events[i+1]
+		if got.Kind != want.Kind || got.Seat != want.Seat || got.Target != want.Target || got.Amount != want.Amount {
+			t.Fatalf("incorrect public event %d: %+v", i, got)
+		}
+	}
 	deadline := h.Deadline
 	act(1, "startDuel", 0, nil)
 	if r.expire(deadline-1) || !r.expire(deadline) || h.Turn != 2 || h.Players[1].Out != "" || h.Pot != 38 {
@@ -99,6 +113,12 @@ func TestBattleDirectCallRaiseDuelAndTimeout(t *testing.T) {
 	}
 	if !r.expire(deadline+turnMS) || h.Turn != -1 || !h.Players[1].Won || h.Players[2].Out != "超时弃牌" {
 		t.Fatal("late player must fold")
+	}
+	if h.Events[9].At != deadline || h.Events[10].At != deadline+turnMS || h.Events[11].Kind != "pot" || h.Events[11].At != deadline+turnMS {
+		t.Fatal("timeouts and the resulting payout must use the actual turn deadlines")
+	}
+	if h.Events[9].Kind != "choiceTimeout" || h.Events[9].Seat != 1 || h.Events[10].Kind != "timeout" || h.Events[10].Seat != 2 {
+		t.Fatal("paid timeout and automatic fold must be distinguishable")
 	}
 }
 
@@ -130,6 +150,9 @@ func TestBattleBonusWithoutWinning(t *testing.T) {
 	}
 	count := 0
 	for _, e := range h.Events {
+		if e.Kind == "bonus" && (e.Bonus != []string{"AAA", "豹子", "顺金"}[e.Seat] || e.Amount != []float64{80, 40, 20}[e.Seat]) {
+			t.Fatalf("wrong bonus broadcast: %+v", e)
+		}
 		if e.Kind == "transfer" {
 			count++
 		}
@@ -205,7 +228,7 @@ func TestBattleConcurrentVotesAndRecovery(t *testing.T) {
 	play("A", BattleCommand{Action: "start"}, ErrInvalidState)
 	others := []string{"B", "C", "D", "E", "F", "G", "H"}
 	for _, actor := range others {
-		play(actor, BattleCommand{Action: "join", Invite: invitation}, nil)
+		play(actor, BattleCommand{Action: "join", Invite: invitation, Name: actor}, nil)
 		play(actor, BattleCommand{Action: "ready", Yes: true}, nil)
 	}
 	play("I", BattleCommand{Action: "join", Invite: invitation}, ErrRoomFull)

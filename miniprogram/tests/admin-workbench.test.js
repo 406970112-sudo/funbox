@@ -42,7 +42,14 @@ function createPage(name, options = {}) {
   delete require.cache[file];
   require(file);
   const mount = () => {
-    const page = { ...definition, data: { ...definition.data }, setData(patch, done) { Object.assign(this.data, patch); if (done) done(); } };
+    const page = { ...definition, data: { ...definition.data }, setData(patch, done) {
+      for (const [path, value] of Object.entries(patch)) {
+        const parts = path.split(".");
+        const field = parts.pop();
+        parts.reduce((obj, key) => obj[key], this.data)[field] = value;
+      }
+      if (done) done();
+    } };
     Object.defineProperties(page, { route: { value: "packages/admin/" + name + "/index" }, remount: { value: mount } });
     page.onLoad(options);
     return page;
@@ -53,6 +60,76 @@ function createPage(name, options = {}) {
 function event(dataset = {}, detail = {}) {
   return { currentTarget: { dataset }, detail };
 }
+
+async function templateEditor(owner) {
+  const { defaults } = require("../utils/template-contract");
+  const history = key => ({
+    revisions: [{ revision: 1, spec: defaults[key], cover: "" }],
+    releases: [{ revision: 1, releaseId: 1 }],
+  });
+  const env = harness({
+    "GET /mini-admin/session": { owner, permissions: ["templates.edit"] },
+    "GET /mini-admin/templates/feedback.history/revisions": history("feedback.history"),
+    "GET /mini-admin/templates/notes.editor/revisions": history("notes.editor"),
+  });
+  const page = createPage("templates");
+  await page.onShow();
+  page.openChooser();
+  return { page, env };
+}
+
+test("template chooser browses permitted groups and searches across them locally", async () => {
+  const { page, env } = await templateEditor(true);
+  const { data } = page;
+  assert.equal(data.chooser.group, "反馈");
+  assert.equal(data.chooser.expanded, true);
+  page.selectGroup(event({ tab: data.chooser.groups.indexOf("笔记本") }));
+  assert.equal(data.chooser.expanded, false);
+  assert.ok(data.chooser.items.every(p => p.group === "笔记本"));
+  page.toggleGroups();
+  assert.equal(data.chooser.expanded, true);
+  page.searchPages(event({}, { value: "反馈详情" }));
+  assert.deepEqual(data.chooser.items.map(p => p.key), ["feedback.detail", "admin.feedbackDetail"]);
+  page.searchPages(event({}, { value: "  ADMIN.  详情 " }));
+  assert.ok(data.chooser.items.some(p => p.key === "admin.feedbackDetail"));
+  page.searchPages(event({}, { value: "不存在的页面" }));
+  assert.deepEqual(data.chooser.items, []);
+  page.clearSearch();
+  assert.equal(data.chooser.searching, false);
+  assert.ok(data.chooser.items.some(p => p.key === "notes.editor"));
+  assert.equal(env.requests.length, 2);
+});
+
+test("template chooser respects grants, ignores reselection and preserves drafts on cancellation", async () => {
+  const { page, env } = await templateEditor(false);
+  const { data } = page;
+  assert.ok(!data.chooser.groups.includes("管理工作台"));
+  page.searchPages(event({}, { value: "admin." }));
+  assert.deepEqual(data.chooser.items, []);
+  page.pickPage(event({ key: "admin.templates" }));
+  page.clearSearch();
+  page.editNote(event({}, { value: "未保存说明" }));
+  await page.pickPage(event({ key: data.key }));
+  assert.equal(data.chooser, null);
+  for (const accept of [false, true]) {
+    page.openChooser();
+    page.searchPages(event({}, { value: "编辑笔记" }));
+    const pending = page.pickPage(event({ key: "notes.editor" }));
+    env.confirm(accept);
+    await pending;
+    if (!accept) {
+      assert.equal(data.view.note, "未保存说明");
+      assert.equal(env.requests.length, 2);
+    }
+  }
+  assert.equal(data.key, "notes.editor");
+  page.openChooser();
+  assert.equal(data.chooser.group, "笔记本");
+  assert.equal(data.chooser.query, "");
+  page.closeChooser();
+  page.chooserKeyboard(event({}, { height: 0 }));
+  assert.equal(data.chooser, null);
+});
 
 test("workbench shows only modules granted to the mini-program session", async () => {
   const env = harness({ "GET /mini-admin/session": { owner: false, permissions: ["feedback.manage"] } });

@@ -107,18 +107,23 @@ test("recent game history maps the current participant, result, type and time", 
   assert.notEqual(items[0].timeText, "时间未知");
 });
 
-test("room templates remove caps and keep settlement rates out of active scoring", () => {
+test("mahjong creation only explains when to set a rate and active scoring has no rate or cap", () => {
   const root = path.resolve(__dirname, "..");
   const createTemplate = fs.readFileSync(path.join(root, "pages/score/mahjong/index.wxml"), "utf8");
+  const fields = fs.readFileSync(path.join(root, "templates/room-create.wxml"), "utf8");
   const roomTemplate = fs.readFileSync(path.join(root, "pages/score/room/index.wxml"), "utf8");
 
-  assert.doesNotMatch(createTemplate, /封顶|每分金额/);
+  assert.doesNotMatch(createTemplate, /封顶|room-rule-field|data-field="rate"/);
+  assert.match(createTemplate, /is="room-score-info" data="{{mahjong:true}}"/);
+  const info = fields.split('name="room-score-info"')[1].split('</template>')[0];
+  assert.match(info, /每分金额.*散场时设置/);
+  assert.doesNotMatch(info, /封顶|input|button|bindtap/);
   assert.doesNotMatch(roomTemplate, /封顶|rateText|capText/);
   const activeTemplate = roomTemplate.split('<block wx:elif="{{room.status === \'active\'}}">')[1].split('<block wx:elif="{{room.status === \'settled\'}}">')[0];
   assert.doesNotMatch(activeTemplate, /每分金额|settlementRateText/);
   assert.equal((roomTemplate.match(/每分金额/g) || []).length, 2);
   assert.match(roomTemplate, /hostRoomPassword/);
-  assert.match(createTemplate, /房主昵称/);
+  assert.match(fields, /房主昵称/);
   assert.match(roomTemplate, /登录并绑定/);
 });
 
@@ -139,15 +144,36 @@ test("active rooms expose top-bar settlement for hosts, remove draft undo and tu
   assert.match(style, /\.score-dock\s*\{[^}]*position:\s*fixed;[^}]*env\(safe-area-inset-bottom\)/s);
 });
 
+test("the room nickname has a packaged avatar underneath the optional profile image", () => {
+  const root = path.resolve(__dirname, "..");
+  const fields = fs.readFileSync(path.join(root, "templates/room-create.wxml"), "utf8");
+  const file = "assets/icons/room-avatar.jpg";
+  const local = fields.indexOf('src="/' + file + '"');
+  assert.ok(local >= 0 && local < fields.indexOf('src="{{avatarUrl}}"'));
+  assert.match(fields, /data-src="{{avatarUrl}}".*binderror="handleAvatarError"/);
+  const { packOptions } = require("../project.config.json");
+  assert.ok(!packOptions.ignore.some(({ value }) => file === value || file.startsWith(value + "/")));
+  const jpeg = fs.readFileSync(path.join(root, file));
+  assert.equal(jpeg.readUInt16BE(0), 0xffd8);
+  assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9);
+});
+
 test("mahjong room creation uses friend-room defaults and has no password confirmation", () => {
   const root = path.resolve(__dirname, "..");
   const createScript = fs.readFileSync(path.join(root, "utils/score-entry-base.js"), "utf8");
-  const createTemplate = fs.readFileSync(path.join(root, "pages/score/mahjong/index.wxml"), "utf8");
+  const fields = fs.readFileSync(path.join(root, "templates/room-create.wxml"), "utf8");
 
   assert.match(createScript, /roomName:\s*"老友局"/);
   assert.match(createScript, /roomPassword:\s*"666666"/);
   assert.doesNotMatch(createScript, /confirmPassword/);
-  assert.doesNotMatch(createTemplate, /确认密码|confirmPassword/);
-  assert.match(createTemplate, /data-field="hostNickname"/);
-  assert.match(createTemplate, /data-field="roomPassword"/);
+  assert.doesNotMatch(fields, /确认密码|confirmPassword/);
+  for (const page of ["mahjong", "general", "poker"]) {
+    const createTemplate = fs.readFileSync(path.join(root, "pages/score", page, "index.wxml"), "utf8");
+    assert.match(createTemplate, /is="room-create-info".*name:roomName, nickname:hostNickname, password:roomPassword/);
+    assert.match(createTemplate, /is="room-create-editor"/);
+    assert.doesNotMatch(createTemplate, /确认密码|confirmPassword/);
+  }
+  for (const key of ["roomName", "hostNickname", "roomPassword"]) {
+    assert.match(fields, new RegExp('data-field="[^"]*' + key + '[^"]*" bindtap="beginInlineEdit"'));
+  }
 });

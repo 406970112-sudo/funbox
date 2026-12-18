@@ -11,8 +11,8 @@ const avatars = [
 ];
 const seats = {
   3: [
-    [23, 7],
-    [77, 7],
+    [22, 4],
+    [78, 4],
   ],
   4: [
     [16, 33],
@@ -52,14 +52,19 @@ const seats = {
 };
 const signed = (n) => (n > 0 ? "+" : "") + n;
 const money = (n) => (n > 0 ? "+" : "") + formatCNY(n);
-const avatar = (p) => "../art/" + avatars[p.avatar] + ".jpg";
+const avatar = (p) => "/packages/three-card/art/" + avatars[p.avatar] + ".jpg";
+const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 function cards(values) {
   if (!values) return [0, 1, 2].map((i) => ({ i, face: false }));
-  return values.map((n, i) => ({
+  const ordered = values.slice().sort((a, b) => (a % 13) - (b % 13));
+  // A 仅在 A23 中作最小牌，QKA 和其他手牌仍按 A 最大排列。
+  if (ordered[0] % 13 === 0 && ordered[1] % 13 === 1 && ordered[2] % 13 === 12)
+    ordered.unshift(ordered.pop());
+  return ordered.map((n, i) => ({
     i,
     face: true,
     red: Math.floor(n / 13) % 2 === 1,
-    rank: "23456789TJQKA"[n % 13] === "T" ? "10" : "23456789TJQKA"[n % 13],
+    rank: ranks[n % 13],
     suit: "♠♥♣♦"[Math.floor(n / 13)],
   }));
 }
@@ -172,11 +177,14 @@ function project(room) {
     return data;
   }
   const poll = h.vote || rematch;
+  const ended = h.turn < 0;
+  // 局末战绩已包含本局，只有进行中的牌局需要另加实时净分。
+  const settledNet = new Map(totals.map((p) => [p.id, p.net]));
   const players = h.players.map((p, i) => ({
     ...score(p),
     i,
     cards: cards(p.cards),
-    balance: 100 + p.net,
+    balance: (settledNet.get(p.id) || 0) + (ended ? 0 : p.net),
     acting: !h.vote && h.turn === i,
     status:
       poll && !(h.vote && p.out)
@@ -187,8 +195,7 @@ function project(room) {
             : "待回应"
         : p.out || p.last,
   }));
-  const mine = players[me],
-    ended = h.turn < 0;
+  const mine = players[me];
   const active = players.filter((p) => !p.out);
   const max = room.cap * (mine.seen ? 1 : 0.5),
     cost = h.level * (mine.seen ? 2 : 1);
@@ -196,9 +203,15 @@ function project(room) {
   for (let v = Math.floor(cost) + 1; v < max && raises.length < 10; v++) raises.push(v);
   if (max > cost) raises.push(max);
   const others = seats[members.length].map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
+  // Seat indices can change in the lobby. Match the first pot winner by member ID.
+  const previous = room.records.find((record) => record.number === h.number - 1);
+  const dealerId = previous?.players[previous.winners[0]]?.id;
+  const dealer = Math.max(0, players.findIndex((player) => player.id === dealerId));
   const responders = rematch ? players : active;
   data.hand = {
     number: h.number,
+    dealer,
+    winners: h.winners || [],
     turn: h.turn,
     round: h.round,
     pot: h.pot,

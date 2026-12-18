@@ -31,7 +31,7 @@
       <fb-role-hd class="role-portrait" art="{{roleTheme.key}}-profile" />
     </block>
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+    <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
     <view wx:else class="avatar avatar-fallback">{{initial}}</view>
     <view class="identity-copy">
       <view class="identity-head">

@@ -97,13 +97,11 @@
         <view class="scene-card poker-card" bindtap="openPoker" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
           <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
           <view class="bento-top">
-            <text class="scene-title bento-title">炸金花</text>
-            <text class="scene-desc bento-desc">轮流加注 · 看池</text>
+            <text class="scene-title bento-title">炸金花记分</text>
+            <text class="scene-desc bento-desc">线下牌局 · 结算</text>
           </view>
           <text class="scene-tag scene-tag-coral">{{featureEntries.poker === 'maintenance' ? '维护中' : '2 人起开'}}</text>
-          <view class="bento-art home-card-art art art-poker">
-            <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
-          </view>
+          <image class="bento-art home-card-art" src="/assets/icons/poker-score.png" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
@@ -132,7 +130,7 @@
 
   <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openBattle" hover-class="fb-tap-card">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <image class="meetup-icon" src="/assets/icons/battle-cards.webp" mode="aspectFit" aria-hidden="true" />
+    <image class="meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
     <view class="meetup-copy">
       <text class="meetup-title">炸金花 · 好友对战</text>
       <text class="meetup-caption">3～8 人联机 · 邀请微信好友</text>

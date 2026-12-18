@@ -173,7 +173,7 @@ test("profile integrates meetups and gift ledger entries and balances notebook w
         getCurrentUser: async () => null,
         getStoredUser: () => null,
       };
-      if (name.includes("config")) return { API_BASE_URL: "https://www.xwhub.cn/api/v1" };
+      if (name.endsWith("/profile-avatar")) return require("../utils/profile-avatar");
       if (name.includes("ui-motion")) return { getInteractionPreferences: () => ({ motion: "full" }), motionClass: () => "" };
       if (name.includes("request")) return { request: async () => ({}) };
       if (name.includes("feature-entries")) return {

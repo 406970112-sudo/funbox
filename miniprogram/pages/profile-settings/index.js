@@ -11,11 +11,10 @@ const {
   updateDisplayName,
   uploadAvatar,
 } = require("../../utils/auth");
-const { API_BASE_URL } = require("../../config/index");
+const { profileAvatar, handleAvatarError } = require("../../utils/profile-avatar");
 const { motionClass } = require("../../utils/ui-motion");
 const { avatarGroups } = require("../../utils/avatar-presets");
 
-const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 
 async function preparePreset(id) {
@@ -41,19 +40,13 @@ async function pickPhoto() {
   return file.tempFilePath;
 }
 
-function resolveAvatarUrl(value) {
-  const url = String(value || "").trim();
-  if (!url || /^https?:\/\//i.test(url)) return url;
-  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
-}
-
 Page(withTemplate("account.profile", {
   data: {
     wechatBound: false,
     bindingWeChat: false,
     displayName: "",
     initial: "我",
-    avatarUrl: "",
+    ...profileAvatar(null),
     avatarGroups,
     pickerOpen: false,
     selectedAvatar: "",
@@ -96,7 +89,7 @@ Page(withTemplate("account.profile", {
     this.setData({
       ...(preserveName ? {} : { displayName }),
       initial: Array.from(displayName)[0],
-      avatarUrl: resolveAvatarUrl(user.avatarUrl),
+      ...profileAvatar(user),
       funBoxId: user.id || "",
       wechatBound: Boolean(user.wechatBound),
     });
@@ -136,9 +129,7 @@ Page(withTemplate("account.profile", {
     wx.setClipboardData({ data: user.id, fail: () => wx.showToast({ title: "复制失败，请重试", icon: "none" }) });
   },
 
-  handleAvatarError() {
-    this.setData({ avatarUrl: "" });
-  },
+  handleAvatarError,
 
   handleError(error, token) {
     if (!this.isCurrentSession(token)) return;
@@ -228,7 +219,7 @@ Page(withTemplate("account.profile", {
     try {
       filePath = presetId ? await preparePreset(presetId) : await pickPhoto();
       if (!filePath || !this.isCurrentSession(token)) return;
-      const user = await uploadAvatar(filePath);
+      const user = await uploadAvatar(filePath, { preset: Boolean(presetId) });
       if (!this.isCurrentSession(token)) return;
       this.applyUser(user, true);
       this.setData({ pickerOpen: false, selectedAvatar: "" });

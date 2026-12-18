@@ -5,9 +5,12 @@ const { extractInviteScene, extractInviteToken } = require("./invite");
 const { manualJoinData, manualJoinMethods } = require("./manual-join");
 const { reduceMotionEnabled, motionClass } = require("./ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("./feature-entries");
+const { profileAvatar } = require("./profile-avatar");
+const { roomCreateMethods } = require("./room-create");
 
 module.exports = {
   ...manualJoinMethods,
+  ...roomCreateMethods,
   data: {
     ...manualJoinData,
     motionClass: "",
@@ -57,6 +60,7 @@ module.exports = {
   },
 
   onHide() {
+    if (this.data.editingField) this.setData({ editingField: "", roomEditor: null });
     if (this.stopEntryPolicy) this.stopEntryPolicy();
     this.stopEntryPolicy = null;
     this.entryVisible = false;
@@ -81,6 +85,7 @@ module.exports = {
       hostNickname = "";
     }
     this.setData({
+      ...profileAvatar(isLoggedIn && user),
       isLoggedIn,
       userName: user && user.displayName ? user.displayName : "游客",
       nickname: this.data.nickname || (user && user.displayName ? user.displayName : ""),
@@ -96,7 +101,7 @@ module.exports = {
     const haptics = require("./haptics");
     if (haptics && haptics.tapLight) haptics.tapLight();
     this.closeManualJoin();
-    this.setData({ mode, editingField: "", errorMessage: "" });
+    this.setData({ mode, editingField: "", roomEditor: null, errorMessage: "" });
   },
 
   noop() {},
@@ -108,23 +113,11 @@ module.exports = {
   handleField(event) {
     if (this.data.creating) return;
     if (this.data.manualJoinOpen) return this.handleJoinField(event);
-    const field = event.currentTarget.dataset.field;
-    const value = event.detail.value;
+    this.setCreateField(event.currentTarget.dataset.field, event.detail.value);
+  },
+
+  setCreateField(field, value) {
     this.setData({ [field]: value, errorMessage: "", joinErrorField: "" });
-  },
-
-  beginInlineEdit(event) {
-    if (this.data.creating) return;
-    const field = event.currentTarget.dataset.field;
-    if (field !== "roomName" && field !== "roomPassword") return;
-    this.setData({ editingField: field });
-  },
-
-  endInlineEdit(event) {
-    // A previous input can blur after the next one has already gained focus.
-    if (this.data.editingField === event.currentTarget.dataset.field) {
-      this.setData({ editingField: "" });
-    }
   },
 
   openAuth() {
@@ -140,7 +133,7 @@ module.exports = {
     if (!hostNickname) return this.setData({ errorMessage: "请输入房主昵称。" });
     if (!/^\d{4,6}$/.test(password)) return this.setData({ errorMessage: "房间密码需为 4～6 位数字。" });
 
-    this.setData({ creating: true, editingField: "", errorMessage: "" });
+    this.setData({ creating: true, editingField: "", roomEditor: null, errorMessage: "" });
     try {
       const result = await createScoreRoom(getAccessToken(), this.buildCreateInput ? this.buildCreateInput() : {
         name: roomName,

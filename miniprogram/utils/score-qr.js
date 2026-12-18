@@ -26,6 +26,37 @@ function drawScoreQRCode(page, canvasId, content, size) {
   context.draw();
 }
 
+function formatRoomCode(code) {
+  const raw = String(code == null ? "" : code).trim();
+  return /^[A-Za-z0-9]{6}$/.test(raw) ? `${raw.slice(0, 3)} ${raw.slice(3)}` : raw;
+}
+
+function writeQrImageFile(imageBase64, roomId, mediaType) {
+  return new Promise((resolve, reject) => {
+    const extension = mediaType === "image/png" ? "png" : mediaType === "image/jpeg" ? "jpg" : "img";
+    const filePath = `${wx.env.USER_DATA_PATH}/score-invite-${roomId}-${Date.now()}.${extension}`;
+    wx.getFileSystemManager().writeFile({
+      filePath,
+      data: imageBase64,
+      encoding: "base64",
+      success: () => resolve(filePath),
+      fail: reject,
+    });
+  });
+}
+
+function removeQrImageFile(filePath) {
+  if (!filePath || !wx.getFileSystemManager) return;
+  try {
+    wx.getFileSystemManager().unlink({ filePath, fail: () => undefined });
+  } catch (error) {
+    // Temporary image cleanup is best effort.
+  }
+}
+
 module.exports = {
+  formatRoomCode,
+  writeQrImageFile,
+  removeQrImageFile,
   drawScoreQRCode,
 };

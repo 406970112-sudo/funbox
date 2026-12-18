@@ -1,3 +1,4 @@
+<import src="/templates/room-create.wxml" />
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="mahjong-page entry-theme-general {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
@@ -25,51 +26,18 @@
     <block wx:elif="{{region.type === 'entry'}}">
       <include src="/templates/score-entry-tabs.wxml" />
 
-      <view wx:if="{{mode === 'create'}}" class="form-card{{region.skin}}">
-        <view class="form-head">
-          <text class="form-title">{{region.title}}</text>
-          <text class="form-badge">灵活人数</text>
-        </view>
-
-        <view class="room-name-row">
-          <view class="inline-control room-name-control {{editingField === 'roomName' ? 'inline-control-active' : ''}}">
-            <input class="inline-input room-name-input" data-field="roomName" maxlength="40" placeholder="{{region.placeholder}}" value="{{roomName}}" bindinput="handleField" bindfocus="beginInlineEdit" bindblur="endInlineEdit" bindconfirm="endInlineEdit" focus="{{editingField === 'roomName'}}" disabled="{{creating}}" confirm-type="done" aria-label="房间名，点按修改" />
-            <button class="inline-edit" data-field="roomName" bindtap="beginInlineEdit" disabled="{{creating}}" aria-label="编辑房间名"><view class="edit-pencil" aria-hidden="true"></view></button>
-          </view>
-        </view>
-        <text class="create-settings-hint">{{region.hint}}</text>
-
-        <view class="field">
-          <text class="field-label">{{region.nickname}}</text>
-          <input class="field-input" data-field="hostNickname" maxlength="48" placeholder="{{region.nameHint}}" value="{{hostNickname}}" bindinput="handleField" disabled="{{creating}}" aria-label="房主昵称" />
-        </view>
-
-        <view class="password-row">
-          <view class="password-lock" aria-hidden="true"></view>
-          <text class="password-label">房间密码</text>
-          <view class="inline-control password-control {{editingField === 'roomPassword' ? 'inline-control-active' : ''}}">
-            <input class="inline-input password-input" data-field="roomPassword" maxlength="6" type="number" placeholder="4～6 位数字" value="{{roomPassword}}" bindinput="handleField" bindfocus="beginInlineEdit" bindblur="endInlineEdit" bindconfirm="endInlineEdit" focus="{{editingField === 'roomPassword'}}" disabled="{{creating}}" confirm-type="done" aria-label="房间密码，4～6 位数字，点按修改" />
-            <button class="inline-edit" data-field="roomPassword" bindtap="beginInlineEdit" disabled="{{creating}}" aria-label="编辑房间密码"><view class="edit-pencil" aria-hidden="true"></view></button>
-          </view>
-        </view>
-
-        <view class="score-note">
-          <text class="score-note-icon" aria-hidden="true">i</text>
-          <text>先记分，结束时再设置金额</text>
-        </view>
-
-        <view wx:if="{{errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
-        <button class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{creating}}" disabled="{{creating}}" bindtap="createRoom">
-          创建房间
-        </button>
+      <view wx:if="{{mode === 'create'}}" class="room-create" aria-label="{{region.title}}">
+        <template is="room-create-info" data="{{name:roomName, nickname:hostNickname, password:roomPassword, avatarUrl, disabled:creating, placeholder:region.placeholder, nameHint:region.nameHint, nicknameLabel:region.nickname === '你的昵称' ? '我的昵称' : region.nickname, skin:region.skin}}" />
+        <text wx:if="{{region.hint && region.hint !== '名称、密码均可点按修改'}}" class="create-caption">{{region.hint}}</text>
+        <template is="room-score-info" data="{{mahjong:false}}" />
+        <template wx:if="{{editingField}}" is="room-create-editor" data="{{editor:roomEditor}}" />
       </view>
 
       <view wx:elif="{{roomJoinEntry === 'visible'}}" class="join-stack">
         <view class="scan-card">
           <text class="scan-recommend">{{region.recommend}}</text>
           <view class="scan-illustration" aria-hidden="true">
-            <view class="scan-halo"></view><view class="scan-ray ray-left"></view><view class="scan-ray ray-right"></view>
-            <view class="scan-phone"><view class="phone-speaker"></view><image class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" /><view class="scan-beam"></view><view class="phone-home"></view></view>
+            <include src="/templates/score-scan.wxml" />
           </view>
           <text class="scan-title">{{region.scan}}</text>
           <text class="scan-desc">{{region.scanHint}}</text>
@@ -84,8 +52,10 @@
         </view>
       </view>
     </block>
-    <block wx:elif="{{region.type === 'footer' && region.showBlock}}">
-      <text wx:if="{{mode === 'create'}}" class="create-footer{{region.skin}}">{{region.hint}}</text>
+    <block wx:elif="{{region.type === 'footer' && mode === 'create'}}">
+      <view wx:if="{{region.showBlock}}" class="create-note{{region.skin}}"><text class="create-info-icon" aria-hidden="true">i</text>{{region.hint}}</view>
+      <view wx:if="{{errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>
+      <button class="primary-button create-submit" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{creating}}" disabled="{{creating}}" bindtap="createRoom">创建房间</button>
     </block>
   </block>
 </view>

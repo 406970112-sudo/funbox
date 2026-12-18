@@ -115,6 +115,10 @@ test("fb-confetti bursts 20 particles when motion is enabled and stays silent wh
   assert.equal(normal.instance.data.active, false);
   assert.equal(normal.instance.data.pieces.length, 0);
 
+  normal.instance.properties.gold = true;
+  normal.instance._observers.trigger.call(normal.instance, 12346);
+  assert.match(normal.instance.data.pieces[0].style, /background:#ffdf6b/);
+
   const reduced = loadComponent("../components/fb-confetti/index.js", { reduced: true });
   reduced.instance._observers.trigger.call(reduced.instance, 12345);
   assert.equal(reduced.instance.data.active, false);

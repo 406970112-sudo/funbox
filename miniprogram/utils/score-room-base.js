@@ -30,7 +30,7 @@ const {
 const { buildInviteContent } = require("./invite");
 const { formatCNY, formatScore, parseYuanToCents } = require("./score-format");
 const { connectScoreRealtime } = require("./score-realtime");
-const { drawScoreQRCode } = require("./score-qr");
+const { drawScoreQRCode, formatRoomCode, writeQrImageFile, removeQrImageFile } = require("./score-qr");
 const { controls, readViewPreference, visibleHistory, MAHJONG_VIEW_STORAGE_KEY } = require("./score-controls");
 const { calculateDraft, draftFields, boardRows, readDraft, writeDraft } = require("./score-editor");
 const { giftHistory: deriveGiftHistory, canCancelRoom, settlementView, rematchRoute } = require("./score-ux");
@@ -74,11 +74,6 @@ function decodeOption(value) {
   }
 }
 
-function formatRoomCode(code) {
-  const raw = String(code == null ? "" : code).trim();
-  return /^[A-Za-z0-9]{6}$/.test(raw) ? `${raw.slice(0, 3)} ${raw.slice(3)}` : raw;
-}
-
 function getQrLargeSize() {
   let width = 375;
   let height = 667;
@@ -90,29 +85,6 @@ function getQrLargeSize() {
     // Keep conservative defaults when window information is unavailable.
   }
   return Math.max(220, Math.min(360, Math.floor(width - 64), Math.floor(height * 0.58)));
-}
-
-function writeQrImageFile(imageBase64, roomId, mediaType) {
-  return new Promise((resolve, reject) => {
-    const extension = mediaType === "image/png" ? "png" : mediaType === "image/jpeg" ? "jpg" : "img";
-    const filePath = `${wx.env.USER_DATA_PATH}/score-invite-${roomId}-${Date.now()}.${extension}`;
-    wx.getFileSystemManager().writeFile({
-      filePath,
-      data: imageBase64,
-      encoding: "base64",
-      success: () => resolve(filePath),
-      fail: reject,
-    });
-  });
-}
-
-function removeQrImageFile(filePath) {
-  if (!filePath || !wx.getFileSystemManager) return;
-  try {
-    wx.getFileSystemManager().unlink({ filePath, fail: () => undefined });
-  } catch (error) {
-    // Temporary image cleanup is best effort.
-  }
 }
 
 module.exports = {

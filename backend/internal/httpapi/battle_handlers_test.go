@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,12 @@ import (
 	"my-first-expo-app/backend/internal/social"
 	"my-first-expo-app/backend/internal/user"
 )
+
+type battleTestCodeGenerator struct{ handlerInviteCodeGenerator }
+
+func (battleTestCodeGenerator) GenerateBattle(_ context.Context, scene, env string) ([]byte, string, int, error) {
+	return []byte(env + "/" + scene), "image/jpeg", 430, nil
+}
 
 func battleTestServer(t *testing.T) (*httptest.Server, *auth.Service) {
 	tempDir := t.TempDir()
@@ -46,7 +53,9 @@ func battleTestServer(t *testing.T) (*httptest.Server, *auth.Service) {
 	}
 	signingKey := []byte(strings.Repeat("s", 32))
 	authService := auth.NewService(userStore, signingKey, time.Hour)
-	scoreService := score.NewService(scoreStore, signingKey, 7*24*time.Hour)
+	scoreService := score.NewServiceWithOptions(scoreStore, signingKey, 7*24*time.Hour, score.ServiceOptions{
+		MiniProgramCodeGenerator: battleTestCodeGenerator{},
+	})
 	httpServer := NewServer(cfg, nil, nil, authService, socialStore, nil, scoreService)
 	testServer := httptest.NewServer(httpServer.Handler)
 	t.Cleanup(testServer.Close)
@@ -97,12 +106,32 @@ func TestBattleHTTP(t *testing.T) {
 	}
 	host, b, c := guest(), guest(), guest()
 	room := play(host, score.BattleCommand{Action: "create", Password: "4321", Limit: 3, Cap: 10, Name: "甲", Title: "联机", RequestID: "create1"})
+	qr := score.BattleCommand{Action: "qr", Code: room.Code}
+	var image score.InviteCodeResult
+	if err := json.Unmarshal(post("home&envVersion=trial", host, qr, 200), &image); err != nil {
+		t.Fatal(err)
+	}
+	scene := "h_" + room.Invite
+	if len(scene) != 24 || image.InviteScene != scene || image.MediaType != "image/jpeg" ||
+		image.ImageBase64 != base64.StdEncoding.EncodeToString([]byte("trial/"+scene)) {
+		t.Fatalf("wrong battle code: %+v", image)
+	}
 	var ticket struct{ Ticket string }
 	if err := json.Unmarshal(post("home", host, score.BattleCommand{Action: "ticket", Code: room.Code}, 200), &ticket); err != nil {
 		t.Fatal(err)
 	}
 	socket := dialScoreSocket(t, s.URL, ticket.Ticket)
-	joined := play(b, score.BattleCommand{Action: "join", Invite: room.Invite, RequestID: "invite"})
+	post("home", b, score.BattleCommand{Action: "sync", Invite: room.Invite}, 403)
+	post("home", b, score.BattleCommand{Action: "join", Invite: room.Invite, Name: "  ", RequestID: "empty"}, 400)
+	post("home", b, score.BattleCommand{Action: "join", Invite: room.Invite, Name: "甲", RequestID: "taken"}, 409)
+	joined := play(b, score.BattleCommand{Action: "join", Invite: room.Invite, Name: "乙", RequestID: "invite"})
+	post("home", b, qr, 403)
+	if joined.Version != room.Version+1 || joined.Members[1].Name != "乙" {
+		t.Fatal("invalid name took a seat")
+	}
+	if v := play(b, score.BattleCommand{Action: "sync", Invite: room.Invite}); v.Me != 1 || v.Version != joined.Version {
+		t.Fatal("guest re-entry failed")
+	}
 	if joined.Invite != "" || joined.Me != 1 {
 		t.Fatal("guest view leaked host invitation or did not bind a seat")
 	}
@@ -118,6 +147,7 @@ func TestBattleHTTP(t *testing.T) {
 		t.Fatalf("invalid notification: %+v", event)
 	}
 	play(c, score.BattleCommand{Action: "join", Code: room.Code, Name: "丙", Password: "4321", RequestID: "manual"})
+	post("home", host, qr, 403)
 	var ready score.BattleView
 	for _, key := range []string{b, c} {
 		ready = play(key, score.BattleCommand{Action: "ready", Code: room.Code, Version: joined.Version, Yes: true, RequestID: "ready"})
@@ -126,6 +156,11 @@ func TestBattleHTTP(t *testing.T) {
 	seen := play(host, score.BattleCommand{Action: "look", Code: room.Code, Version: start.Version, RequestID: "peek"})
 	sync := score.BattleCommand{Action: "sync", Code: room.Code}
 	other := play(b, sync)
+	if len(start.Hand.Events) != 1 || len(seen.Hand.Events) != 2 || len(other.Hand.Events) != 2 ||
+		start.Hand.Events[0].At != start.Now || seen.Hand.Events[1].At != seen.Now ||
+		other.Hand.Events[0] != start.Hand.Events[0] || other.Hand.Events[1] != seen.Hand.Events[1] {
+		t.Fatal("actor and subscriber must receive the same timestamped deal and look events")
+	}
 	if len(seen.Hand.Players[0].Cards) != 3 || !other.Hand.Players[0].Seen || len(other.Hand.Players[0].Cards) > 0 || other.Hand.Deadline != seen.Hand.Deadline {
 		t.Fatal("private cards or shared clock incorrect")
 	}
@@ -170,5 +205,13 @@ func TestBattleSignedInRoom(t *testing.T) {
 	restored := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, sync, registered.AccessToken, 200)
 	if len(restored.Members) != 1 || restored.Invite != host.Invite || restored.Invite == "" {
 		t.Fatal("host identity lost")
+	}
+	const nickname = "我的账号名称超过六个字"
+	user := scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
+		"username": "13800138002", "password": "password-123", "displayName": nickname, "securityQuestion": "Question?", "securityAnswer": "Answer",
+	}, "", 201)
+	joined := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, score.BattleCommand{Action: "join", Invite: host.Invite, RequestID: "join"}, user.AccessToken, 200)
+	if joined.Me != 1 || joined.Members[1].Name != nickname {
+		t.Fatal("account display name not used in full")
 	}
 }

@@ -31,7 +31,12 @@ require("../pages/score/mahjong/index");
 
 function createPage(data) {
   return { ...definition, data: { ...definition.data, ...data },
-    setData(patch) { Object.assign(this.data, patch); } };
+    setData(patch) {
+      for (const [key, value] of Object.entries(patch)) {
+        if (key.startsWith("roomEditor.")) this.data.roomEditor[key.split(".")[1]] = value;
+        else this.data[key] = value;
+      }
+    } };
 }
 const event = (field, value) => ({ currentTarget: { dataset: { field } }, detail: { value } });
 const result = () => ({ room: { id: "created-room" }, guestToken: "guest-token", actor: { participantId: "host-1" } });
@@ -62,6 +67,30 @@ test("switching tabs finishes inline editing without discarding the values", () 
   page.switchMode({ currentTarget: { dataset: { mode: "join" } } });
   assert.equal(page.data.editingField, "");
   assert.equal(page.data.roomName, "周末老友局");
+});
+
+test("create sheet keeps a separate draft, validates before saving and preserves leading zeros", async () => {
+  const page = createPage();
+  page.beginInlineEdit(event("roomName"));
+  page.editCreateValue(event("roomName", "不保存"));
+  page.endInlineEdit(event());
+  assert.equal(page.data.roomName, "老友局");
+  page.beginInlineEdit(event("roomPassword"));
+  page.moveCreateEditor({ detail: { height: 290 } });
+  assert.equal(page.data.roomEditor.keyboard, 290);
+  page.editCreateValue(event("roomPassword", "123"));
+  page.saveCreateValue({ detail: {} });
+  assert.match(page.data.roomEditor.error, /4～6/);
+  assert.equal(page.data.roomPassword, "666666");
+  page.editCreateValue(event("roomPassword", "0023"));
+  assert.equal(page.data.roomEditor.error, "");
+  page.saveCreateValue({ detail: {} });
+  assert.equal(page.data.roomEditor, null);
+  page.beginInlineEdit(event("hostNickname"));
+  page.saveCreateValue(event("hostNickname", " 小林 "));
+  await page.createRoom();
+  assert.equal(requests[0].input.password, "0023");
+  assert.equal(requests[0].input.displayName, "小林");
 });
 
 test("guest can create by filling only a nickname with the prepared name and password", async () => {

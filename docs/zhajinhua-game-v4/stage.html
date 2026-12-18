@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>炸金花 · 好友对战</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9edf3;font:14px/1.5 -apple-system,"PingFang SC",sans-serif;color:#172139}
+main{display:flex;gap:44px;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh}
+article{width:390px;background:#f5f7fa;border-radius:30px;overflow:hidden;box-shadow:0 0 0 5px white,0 16px 42px #29406122}
+header{position:relative;display:flex;align-items:center;justify-content:center;height:46px;font-size:17px;color:black}
+iframe{display:block;border:0;width:100%;height:753px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;padding:9px 12px;border:1px solid #d9e0ea;border-radius:10px}
+button:hover{background:#f2f5ff}button:active{transform:scale(.98)}
+#menu{position:absolute;right:8px;display:flex;align-items:center;justify-content:space-evenly;width:87px;height:32px;padding:0;border-radius:20px;background:#ffffffaf;border-color:#0002}
+#menu i{width:4px;height:4px;border-radius:100%;background:black;box-shadow:-7px 0,7px 0}#menu b{border-radius:50%;width:16px;height:16px;border:2px solid black;box-shadow:inset 0 0 0 3px white;background:black}
+#menu span{height:16px;width:1px;background:#0002}
+aside{width:246px}h1{font-size:19px;margin:0 0 5px}p{margin:6px 0 17px;color:#54647b;line-height:1.8}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:18px}
+.tools button[aria-pressed=true]{color:#204eed;border-color:#8da9ff;background:#f6f9ff}
+aside label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}
+select{max-width:155px}input{accent-color:#2d5bff;width:18px;height:18px}aside>button{width:100%;margin-top:10px}
+[hidden]{display:none!important}dialog{width:min(82vw,308px);padding:23px 20px 18px;border:none;color:#131927;text-align:center;border-radius:15px}dialog::backdrop{background:#0d152253}
+dialog input{width:100%;font:inherit;background:#f4f6fa;padding:10px;border:0;border-radius:6px;margin-bottom:15px}
+dialog div{display:flex;gap:8px}dialog button{flex:1;color:#16694b;background:#f3f5f7;border:0;font-weight:600}
+dialog img{width:100%;border-radius:8px;margin-bottom:10px}
+#close-tools{display:none}
+@media(min-width:701px) and (max-height:825px){iframe{height:calc(100dvh - 74px)}}
+@media(max-width:700px){
+  main{gap:0}article{width:min(100%,480px);border-radius:0;box-shadow:none}
+  header{padding-top:env(safe-area-inset-top);height:calc(46px + env(safe-area-inset-top))}
+  iframe{height:calc(100dvh - 46px - env(safe-area-inset-top))}
+  aside{display:none;position:fixed;top:0;right:0;background:#f5f7fa;box-shadow:0 0 0 100vw #11213a5c;width:min(86vw,310px);padding:calc(24px + env(safe-area-inset-top)) 24px 32px;max-height:100dvh;overflow:auto;border-radius:0 0 0 20px}
+  aside.open,#close-tools{display:block}
+}
+</style>
+</head>
+<body>
+<main>
+<article>
+  <header><span id="title"></span><button aria-label="演示控制" id="menu"><i></i><span></span><b></b></button></header>
+  <iframe title="小程序页面"></iframe>
+</article>
+<aside>
+  <h1>演示控制</h1>
+  <p>好友会自动入座、准备和行动。<br>演示房 683291，密码 666666。</p>
+  <div class="tools">
+    <button data-go="create">创建房间</button><button data-go="join">加入房间</button>
+    <button data-go="lobby">等待开局</button><button data-go="table">牌桌对局</button>
+    <button data-go="result">本局结果</button><button data-go="final">总结算</button>
+  </div>
+  <label>小程序主题<select id="theme"><option value="default">默认晴日</option><option value="winter">冬日初雪</option></select></label>
+  <label id="seats" hidden>当前视角<select id="seat"></select></label>
+  <label>好友自动行动<input type="checkbox" id="auto" checked></label>
+  <button id="add" hidden>模拟一位好友入座</button>
+  <button id="reset">重新体验</button>
+  <button id="close-tools">返回小程序</button>
+</aside>
+</main>
+<dialog id="dialog"><form method="dialog">
+  <h1></h1><p></p><img alt="" hidden><input maxlength="32" hidden>
+  <div><button value="cancel" type="button">取消</button><button value="ok">确定</button></div>
+</form></dialog>
+<script>
+/*APP*/
+</script>
+</body>
+</html>

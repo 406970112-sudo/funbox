@@ -73,6 +73,33 @@ test("home keeps three score entries without availability pills or arrow decorat
   assert.doesNotMatch(styles, /\.scene-pill\s*\{|\.available-pill\s*\{|\.poker-card\s+\.scene-pill\s*\{/);
 });
 
+test("首页用不同的标题和主包图标区分炸金花记分和好友对战", () => {
+  const { PNG } = require("pngjs");
+  const { ignore } = require("../project.config.json").packOptions;
+  const markup = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  const home = markup("pages/index/panel.wxml");
+
+  function iconPixels(action, title, page, background) {
+    const entry = home.split(`bindtap="${action}"`)[1]?.split("bindtap=")[0];
+    assert.ok(entry?.includes(`>${title}</text>`), action);
+    const src = entry.match(/<image\b[^>]*src="\/(assets\/icons\/[\w-]+\.png)"/)?.[1];
+    assert.ok(src, "入口需要直接引用主包 PNG");
+    assert.ok(markup(page).includes(`src="/${src}"`), page);
+    assert.ok(!ignore.some(({ value }) => src === value || src.startsWith(value + "/")), src);
+    const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "..", src)));
+    let visible = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] >= 128 && background.some((c, j) => Math.abs(c - data[i + j]) > 64)) visible++;
+    }
+    assert.ok(visible > width * height * 0.1, src);
+    return data;
+  }
+
+  const score = iconPixels("openPoker", "炸金花记分", "pages/score/poker/index.wxml", [255, 239, 234]);
+  const battle = iconPixels("openBattle", "炸金花 · 好友对战", "packages/three-card/table/index.wxml", [211, 229, 255]);
+  assert.ok(!score.equals(battle), "记分和对战不能使用相同图案");
+});
+
 test('resume validates the account room before navigating without joining', async () => {
   let definition, navigated = '', reads = 0;
   const recent = { roomId: 'r', credentialKind: 'account', userId: 'u', gameType: 'generic', status: 'active' };
