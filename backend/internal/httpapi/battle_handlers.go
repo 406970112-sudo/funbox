@@ -18,6 +18,7 @@ import (
 
 func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
+	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 }
 
 // Uploads use opaque filenames, including presets saved before this release.
@@ -66,7 +67,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch c.Action {
-	case "guest", "create", "join", "qr", "ticket", "voice":
+	case "guest", "create", "join", "qr":
 		if !s.allowRateLimitedRequest(w, r, "battle-"+c.Action) {
 			return
 		}
@@ -133,6 +134,11 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "ticket" && !view.Left {
+		// Only allocate a per-player bucket after verifying the seat. Players
+		// on one network must not exhaust one another's reconnect attempts.
+		if !s.allowRateLimitedRequest(w, r, "battle-ticket:"+actor) {
+			return
+		}
 		ticket, _, err := s.realtimeHub.IssueTicket("battle:" + actor)
 		if err != nil {
 			s.writeScoreError(w, err)

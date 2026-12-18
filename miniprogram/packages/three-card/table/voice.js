@@ -1,11 +1,12 @@
 const { openRealtimeSocket } = require("../../../utils/score-realtime");
+const { openVoiceHTTP } = require("./voice-http");
 const { VoicePlayer, startCapture, stopCapture } = require("./voice-media");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const call = (name, options = {}) =>
   new Promise((resolve, reject) => wx[name]({ ...options, success: resolve, fail: reject }));
 const terminalErrors = ["score_not_found", "score_action_forbidden", "score_invalid_input", "unauthorized",
-  "mini_feature_maintenance", "mini_feature_restricted", "rate_limited"];
+  "mini_feature_maintenance", "mini_feature_restricted", "rate_limited", "voice_session_closed"];
 const closeSocket = (socket) => {
   try { socket?.close({ code: 1000 }); } catch { /* already closed */ }
 };
@@ -68,6 +69,7 @@ class TableVoice {
     if (this.wanted) return this.leave();
     if (!wx.createWebAudioContext || !wx.connectSocket) return toast("当前微信版本不支持语音，请更新微信");
     this.wanted = true;
+    this.useHTTP = false;
     this.attempt = 0;
     wx.onNetworkStatusChange?.(this.network);
     this.connect();
@@ -96,12 +98,7 @@ class TableVoice {
       const { ticket } = await this.page.api.send({ action: "voice", code, voiceEpoch: voiceEpoch || 0 });
       if (!current()) return;
       if (!ticket || !this.page.live()) return this.leave();
-      const socket = openRealtimeSocket(ticket, fail);
-      if (!current()) return closeSocket(socket);
-      link.socket = socket;
-      socket.onError(fail);
-      socket.onClose(fail);
-      socket.onMessage(({ data }) => {
+      const receive = ({ data }) => {
         if (!current()) return;
         if (!this.page.live()) return this.leave();
         this.last = Date.now();
@@ -111,7 +108,20 @@ class TableVoice {
         try { members = JSON.parse(data); } catch { return fail(); }
         if (!Array.isArray(members) || !members.some(p => p?.seat === this.me)) return fail();
         this.roster(members);
-      });
+      };
+      if (this.useHTTP) {
+        link.socket = openVoiceHTTP(ticket, receive, fail);
+        return;
+      }
+      link.tryingSocket = true;
+      clearTimeout(this.timeout);
+      this.timeout = setTimeout(fail, this.page.data.online ? 6000 : 3000);
+      const socket = openRealtimeSocket(ticket, fail);
+      if (!current()) return closeSocket(socket);
+      link.socket = socket;
+      socket.onError(fail);
+      socket.onClose(fail);
+      socket.onMessage(receive);
     } catch (e) {
       fail(e);
     }
@@ -288,10 +298,20 @@ class TableVoice {
   }
 
   disconnected(error) {
-    if ([4001, 4002].includes(error?.code) || terminalErrors.includes(error?.code) || this.attempt >= 4) {
+    const code = error?.code;
+    if ([4001, 4002].includes(code) || terminalErrors.includes(code) || this.attempt >= 4) {
       this.leave();
-      toast(error?.code === 4001 ? "语音已在另一台设备加入" : "语音已断开");
+      if (code === 4001) return toast("语音已在另一台设备加入");
+      if (code === "rate_limited") return toast("语音连接频繁，请稍后重试");
+      toast("语音已断开");
       return;
+    }
+    // A successful table refresh only proves HTTPS works. The socket ticket
+    // may already have been consumed, so the fallback gets a fresh one.
+    if (this.link?.tryingSocket && (!this.joined || !this.page.data.online) && wx.request) {
+      this.useHTTP = true;
+      this.reset();
+      return this.connect();
     }
     this.reset();
     this.retry = setTimeout(() => this.connect(), 1000 * 2 ** this.attempt++);

@@ -73,8 +73,11 @@
         <block wx:elif="{{sheet === 'result'}}">
           <view class="row"><text class="heading">{{hand.result.winner}} 获胜</text><button class="link" data-sheet="history" bindtap="open">给分记录</button></view>
           <view class="sub">{{hand.result.reason}} · 底池 {{hand.pot}} 分</view>
-          <view class="row line" wx:for="{{hand.players}}" wx:key="id">
-            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{item.name}}</view>
+          <view class="result-row line" wx:for="{{hand.players}}" wx:key="id">
+            <view class="who">
+              <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+              <text class="result-name">{{item.name}}</text>
+            </view>
             <view wx:if="{{item.kind}}" class="small-faces">
               <text wx:for="{{item.cards}}" wx:key="i" wx:for-item="card" class="{{card.red ? 'red' : ''}}">{{card.rank}}{{card.suit}}</text>
               {{item.kind}}

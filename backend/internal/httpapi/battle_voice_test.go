@@ -15,17 +15,20 @@ import (
 	"my-first-expo-app/backend/internal/score"
 )
 
-func TestBattleVoice(t *testing.T) {
+type battleVoiceResponse struct {
+	score.BattleView
+	VoiceCount int
+	Ticket     string
+}
+
+type battlePost func(int, string, score.BattleView, int) battleVoiceResponse
+
+func voiceTestRoom(t *testing.T) (string, battlePost, func(int, int) score.BattleView) {
+	t.Helper()
 	server, _ := battleTestServer(t)
 	endpoint := server.URL + "/api/v1/miniprogram/three-card?placement=home"
-	ws := "ws" + strings.TrimPrefix(server.URL, "http") + "/api/v1/realtime/ws?ticket="
-	type response struct {
-		score.BattleView
-		VoiceCount int
-		Ticket     string
-	}
 	var seq int
-	post := func(id int, action string, room score.BattleView, status int) response {
+	post := func(id int, action string, room score.BattleView, status int) battleVoiceResponse {
 		t.Helper()
 		seq++
 		c := score.BattleCommand{Action: action, Code: room.Code, Title: "语音桌", Name: fmt.Sprint("玩家", id), Limit: 8,
@@ -39,7 +42,7 @@ func TestBattleVoice(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
-		var got response
+		var got battleVoiceResponse
 		if err := json.NewDecoder(res.Body).Decode(&got); err != nil || res.StatusCode != status {
 			t.Fatalf("%s(%d): got %d, want %d, %v", action, id, res.StatusCode, status, err)
 		}
@@ -57,6 +60,12 @@ func TestBattleVoice(t *testing.T) {
 		}
 		return post(host, "start", r, 200).BattleView
 	}
+	return server.URL, post, desk
+}
+
+func TestBattleVoice(t *testing.T) {
+	base, post, desk := voiceTestRoom(t)
+	ws := "ws" + strings.TrimPrefix(base, "http") + "/api/v1/realtime/ws?ticket="
 	roster := func(c *websocket.Conn, count int, speaker int) {
 		t.Helper()
 		_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
@@ -98,12 +107,12 @@ func TestBattleVoice(t *testing.T) {
 	r := desk(1, 8)
 	post(10, "voice", r, 403)
 	other := desk(10, 3)
-	isolated := dialScoreSocket(t, server.URL, post(10, "voice", other, 200).Ticket)
+	isolated := dialScoreSocket(t, base, post(10, "voice", other, 200).Ticket)
 	roster(isolated, 1, -1)
 	var peers []*websocket.Conn
 	for i := 0; i < 8; i++ {
 		ticket := post(i+1, "voice", r, 200).Ticket
-		peers = append(peers, dialScoreSocket(t, server.URL, ticket))
+		peers = append(peers, dialScoreSocket(t, base, ticket))
 		if i == 0 {
 			denied(ticket, 401)
 		}
@@ -135,7 +144,7 @@ func TestBattleVoice(t *testing.T) {
 			t.Fatal("unexpected audio", err)
 		}
 	}
-	replacement := dialScoreSocket(t, server.URL, post(8, "voice", r, 200).Ticket)
+	replacement := dialScoreSocket(t, base, post(8, "voice", r, 200).Ticket)
 	closed(peers[7], 4001)
 	peers[7] = replacement
 	for _, p := range peers {
@@ -172,4 +181,107 @@ func TestBattleVoice(t *testing.T) {
 	}
 	denied(oldTicket, 403)
 	post(11, "voice", other, 200)
+}
+
+// One player's repeated connection failures must not lock out the whole Wi-Fi network.
+func TestBattleVoiceSharedNetwork(t *testing.T) {
+	_, post, desk := voiceTestRoom(t)
+	r := desk(1, 3)
+	for _, action := range []string{"voice", "ticket"} {
+		for i := 0; i < 100; i++ {
+			post(3, action, r, 200)
+		}
+		post(3, action, r, 429)
+		post(2, action, r, 200)
+	}
+}
+
+func TestBattleVoiceHTTP(t *testing.T) {
+	base, post, desk := voiceTestRoom(t)
+	r := desk(1, 3)
+	type reply struct {
+		Session string
+		Members []voiceMember
+		Frames  [][]byte
+	}
+	call := func(body map[string]any, status int) reply {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		res, err := http.Post(base+"/api/v1/miniprogram/three-card/voice", "application/json", bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var data reply
+		if res.StatusCode != status || json.NewDecoder(res.Body).Decode(&data) != nil {
+			t.Fatalf("%s: got %d, want %d and JSON", body["action"], res.StatusCode, status)
+		}
+		return data
+	}
+	open := func(ticket string, status int) string {
+		return call(map[string]any{"action": "open", "ticket": ticket}, status).Session
+	}
+	poll := func(id string, status int) reply {
+		return call(map[string]any{"action": "poll", "session": id}, status)
+	}
+	open(post(2, "ticket", r, 200).Ticket, 401)
+	ticket := post(2, "voice", r, 200).Ticket
+	id := open(ticket, 200)
+	open(ticket, 401)
+	if members := poll(id, 200).Members; id == "" || len(members) != 1 || members[0] != (voiceMember{Seat: 1}) {
+		t.Fatalf("non-host should be able to join first, muted: %+v", members)
+	}
+	sound := []byte{0, 255, 6, 128}
+	send := map[string]any{"action": "send", "session": id, "frames": [][]byte{sound}}
+	call(send, 400)
+	host := dialScoreSocket(t, base, post(1, "voice", r, 200).Ticket)
+	defer host.Close()
+	_ = host.SetReadDeadline(time.Now().Add(3 * time.Second))
+	var roster []voiceMember
+	if err := host.ReadJSON(&roster); err != nil || len(roster) != 2 {
+		t.Fatal("missing HTTP peer", err)
+	}
+	call(map[string]any{"action": "send", "session": id, "mic": true}, 200)
+	call(send, 200)
+	if err := host.ReadJSON(&roster); err != nil {
+		t.Fatal(err)
+	}
+	kind, data, err := host.ReadMessage()
+	if err != nil || kind != websocket.BinaryMessage || !bytes.Equal(data, append([]byte{1}, sound...)) {
+		t.Fatal("HTTP → WebSocket", err)
+	}
+	if err := host.WriteMessage(websocket.TextMessage, []byte("on")); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.WriteMessage(websocket.BinaryMessage, sound); err != nil {
+		t.Fatal(err)
+	}
+	in := poll(id, 200)
+	for i := 0; i < 2 && len(in.Frames) == 0; i++ {
+		in = poll(id, 200)
+	}
+	if len(in.Frames) != 1 || !bytes.Equal(in.Frames[0], append([]byte{0}, sound...)) {
+		t.Fatal("WebSocket → HTTP", in.Frames)
+	}
+	second := open(post(3, "voice", r, 200).Ticket, 200)
+	poll(second, 200)
+	call(send, 200)
+	got := poll(second, 200)
+	if len(got.Frames) != 1 || !bytes.Equal(got.Frames[0], append([]byte{1}, sound...)) {
+		t.Fatal("HTTP → HTTP", got.Frames)
+	}
+	if post(2, "sync", r, 200).VoiceCount != 3 {
+		t.Fatal("wrong voice count")
+	}
+	call(map[string]any{"action": "close", "session": second}, 200)
+	poll(second, 410)
+	replacement := dialScoreSocket(t, base, post(2, "voice", r, 200).Ticket)
+	defer replacement.Close()
+	poll(id, 410)
+	call(send, 410)
+	id = open(post(2, "voice", r, 200).Ticket, 200)
+	pending := post(3, "voice", r, 200).Ticket
+	post(1, "close", r, 200)
+	poll(id, 410)
+	open(pending, 403)
 }

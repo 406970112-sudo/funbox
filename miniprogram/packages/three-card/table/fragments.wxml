@@ -8,9 +8,19 @@
   <image wx:elif="{{p.fallbackImage && failedAvatars[p.id] && failedAvatars[p.id].src === p.image}}" class="{{size}}" src="{{failedAvatars[p.id].path || p.fallbackImage}}" data-id="{{p.id}}" data-src="{{p.image}}" data-temp="{{failedAvatars[p.id].path}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
   <image wx:else class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
 </template>
-<template name="portrait">
-  <view wx:if="{{p.acting}}" class="ring" style="background:conic-gradient(var(--turn) {{progress}}%, #183575 0)"></view>
-  <template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
+<template name="dealer-crown">
+  <image class="dealer-crown" src="/packages/three-card/art/dealer-crown.png" mode="aspectFit" aria-hidden="true"/>
+</template>
+<template name="turn-alarm">
+  <view class="turn-alarm {{urgency}}" hidden="{{urgency === 'normal' || urgency === 'expired'}}" aria-hidden="true">
+    <view class="alarm-shell">
+      <image class="alarm-hammer" src="/packages/three-card/art/turn-hammer.png" mode="scaleToFill"/>
+      <image class="alarm-body" src="/packages/three-card/art/turn-alarm.png" mode="scaleToFill"/>
+    </view>
+    <view class="alarm-digit {{left === 10 ? 'double' : ''}}">
+      <image src="/packages/three-card/art/turn-digits.png" mode="scaleToFill" style="left:{{(1 - left) * 100}}%"/>
+    </view>
+  </view>
 </template>
 <template name="cards">
   <view class="fan">
@@ -53,7 +63,7 @@
           <view wx:if="{{notice.kind === 'duel'}}" class="defeat">出局</view>
         </view>
       </view>
-      <view wx:elif="{{fx.deck}}" class="action-flag gold-flag deal-flag"><text>♛ {{fx.dealerName}}</text>发牌</view>
+      <view wx:elif="{{fx.deck}}" class="action-flag deal-flag"><template is="dealer-crown"/><text>{{fx.dealerName}}</text>发牌</view>
       <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag"><text>♛ {{fx.winner}}</text>赢得 {{fx.total}} 分</view>
       <view wx:elif="{{notice.paid || notice.kind === 'look' || notice.kind === 'fold' || notice.kind === 'timeout'}}"
         class="action-flag {{notice.kind === 'raise' ? 'gold-flag' : ''}} {{fx.foldSeat !== undefined ? 'fold-flag' : ''}}" style="{{fx.label}}">

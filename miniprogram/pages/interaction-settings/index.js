@@ -22,7 +22,7 @@ Page(withTemplate("account.preferences", {
     themeClass: "",
     isWinter: false,
     options: [
-      { id: "haptics", name: "操作震动", hint: "点选、提交成功时提供触感反馈" },
+      { id: "haptics", name: "操作震动", hint: "点选、提交成功和炸金花倒计时最后 3 秒提供触感反馈" },
       { id: "turnReminder", name: "游戏轮次提醒", hint: "炸金花轮到我时单独震动一次" },
       { id: "celebration", name: "庆祝特效", hint: "完整动效下，在结算和完成清单时展示彩纸" },
     ],

@@ -1,14 +1,14 @@
 /* One coordinate space for the seats, chip stacks and flights. All paths use
    the board's actual width/height and the same sizing rules as the card fans. */
 .board {
-  --u:min(.97vw,.52vh);--pool-y:46%;--hero:min(10.5vh,21vw);
+  --u:min(.97vw,.52vh);--pool-y:46%;--hero:min(9.5vh,18vw);
   --fan-y:calc(var(--size) + 26rpx + min(4.375vw,2.5vh) + var(--mini) * .68);
   --out-delay:0ms;
 }
+.board.count-3 {--hero:min(10.5vh,21vw)}
 .board.count-4,.board.count-5 {--pool-y:50%}
 .board.count-6 {--pool-y:48%}
 .board.count-7,.board.count-8 {
-  --hero:min(9.5vh,18vw);
   --fan-y:calc(var(--size) + 17rpx + min(4vw,2.375vh) + var(--mini) * .68);
 }
 @media(max-height:620px) {
@@ -16,11 +16,15 @@
   .board.count-7,.board.count-8 {--fan-y:calc(var(--size) + 13rpx + min(4vw,2.375vh) + var(--mini) * .68)}
 }
 .dealer {
-  position:absolute;left:-13rpx;top:-9rpx;padding:2rpx 10rpx;
-  border:2rpx solid #fff8da;border-radius:32rpx;color:#633101;font-weight:800;
-  font-size:21rpx;line-height:1.25;background:linear-gradient(#fffdb7,#ffbd43);box-shadow:0 4rpx 8rpx #703e0030;
+  position:absolute;top:-10rpx;display:flex;align-items:center;gap:4rpx;padding:2rpx 10rpx 2rpx 5rpx;
+  border:2rpx solid white;border-radius:32rpx;font-weight:800;font-size:21rpx;line-height:1.25;
+  box-shadow:0 3rpx 8rpx #172f6633;
 }
-.self .dealer {padding:0;width:34rpx;height:34rpx;line-height:34rpx;font-size:27rpx}
+.dealer-crown {display:block;flex:none;width:36rpx;height:24rpx}
+.seat .dealer {right:50%}
+.count-7 .dealer,.count-8 .dealer {padding:2rpx 8rpx 2rpx 4rpx;font-size:20rpx}
+.count-7 .dealer .dealer-crown,.count-8 .dealer .dealer-crown,.self .dealer-crown {width:32rpx;height:22rpx}
+.self .dealer {left:-12rpx;justify-content:center;padding:0;width:38rpx;height:38rpx}
 .board .pot {
   top:var(--pool-y);width:42vw;z-index:2;color:white;text-shadow:0 4rpx 7rpx #15409788;
   font-size:min(3.6vw,2vh);font-weight:650;pointer-events:none;
@@ -150,6 +154,7 @@
 .gold-flag {color:#6d3100;background:linear-gradient(#ffffbe,#ffbf48);border-color:#ffffd9}
 .fold-flag {background:linear-gradient(#f1f4ff,#ccd9e7);color:#30476a}
 .win-flag,.deal-flag {left:50%;top:var(--pool-y);max-width:46vw;animation-delay:calc(560ms * var(--pace) - var(--lag))}
+.dealer,.deal-flag {color:#713909;background:linear-gradient(#fffef6,#ffe4a1)}
 .deal-flag {top:calc(var(--pool-y) + var(--u) * 25);animation-delay:var(--zero)}
 @keyframes flag-in {
   0%{transform:translate(-50%,-35%) scale(.55);opacity:0}

@@ -311,3 +311,143 @@ test("两个透明语音图集在对战分包内，每枚图标与使用底色�
     });
   }
 });
+
+function mockVoiceHTTP() {
+  const requests = [];
+  wx.arrayBufferToBase64 = data => Buffer.from(data).toString("base64");
+  wx.base64ToArrayBuffer = data => Uint8Array.from(Buffer.from(data, "base64")).buffer;
+  wx.request = options => {
+    const task = {
+      ...options,
+      reply(data) { options.success({ statusCode: 200, data }); },
+      abort() { this.aborted = true; options.fail({ errMsg: "aborted" }); },
+    };
+    requests.push(task);
+    return task;
+  };
+  return requests;
+}
+
+test("普通玩家一直同步中，语音连接失败后凭新票走 HTTPS，与同桌互听并能退出", async t => {
+  const { page, room, sockets, commands, recorder, sounds, tick } = mount(t);
+  const requests = mockVoiceHTTP();
+  page.receive(room);
+  assert.equal(page.data.online, false);
+  page.voiceRoom();
+  await flush();
+  sockets[0].error({ errMsg: "url not in domain list" });
+  await flush();
+  assert.equal(sockets[0].closed, true);
+  assert.equal(commands.length, 2);
+  const open = requests.shift();
+  assert.match(open.url, /^https:\/\/[^?]+\/miniprogram\/three-card\/voice$/);
+  assert.deepEqual(open.data, { action: "open", ticket: "secret 2" });
+  open.reply({ session: "private" });
+  await flush();
+  assert.equal(page.data.voice.joined, false);
+  const first = requests.shift();
+  assert.deepEqual(first.data, { action: "poll", session: "private" });
+  first.reply({ members: [{ seat: 0, mic: true }, { seat: 1, mic: false }], frames: ["AAEB"] });
+  await flush();
+  assert.equal(page.data.voice.joined, true);
+  assert.equal(page.data.voice.mic, false);
+  assert.equal(sounds.length, 1);
+  sockets[0].lost({ code: 4001 });
+  const poll = requests.shift();
+  await page.voiceMic();
+  const mic = requests.shift();
+  assert.deepEqual(mic.data, { action: "send", session: "private", mic: true });
+  recorder.frame({ frameBuffer: new Int16Array(1024).fill(2048).buffer });
+  mic.reply({});
+  await flush();
+  const send = requests.shift();
+  assert.equal(Buffer.from(send.data.frames[0], "base64").length, 1024);
+  send.reply({});
+  await flush();
+  page.voiceExit();
+  assert.equal(recorder.stopped, true);
+  assert.equal(poll.aborted, true);
+  assert.deepEqual(requests.shift().data, { action: "close", session: "private" });
+  poll.reply({ frames: ["AAEB"] });
+  tick(20000);
+  await flush();
+  assert.equal(sounds.length, 1);
+  assert.equal(page.data.voice.joined, false);
+  assert.equal(commands.length, 2);
+});
+
+test("语音握手无响应时切换通道，取消后清理迟到的会话，不冒充已加入", async t => {
+  const { page, room, tick, sockets } = mount(t);
+  const requests = mockVoiceHTTP();
+  page.receive(room);
+  page.voiceRoom();
+  await flush();
+  tick(3500);
+  await flush();
+  assert.equal(sockets[0].closed, true);
+  const open = requests.shift();
+  page.voiceRoom();
+  open.reply({ session: "late" });
+  sockets[0].roster();
+  await flush();
+  assert.deepEqual(requests.map(r => r.data), [{ action: "close", session: "late" }]);
+  assert.equal(page.data.voice.joined, false);
+  assert.equal(page.data.voice.connecting, false);
+});
+
+test("备用通道断网立即停麦，恢复后重新验座且保持闭麦", async t => {
+  const { page, room, tick, commands, recorder } = mount(t);
+  const requests = mockVoiceHTTP();
+  let network;
+  wx.onNetworkStatusChange = listener => { network = listener; };
+  wx.connectSocket = ({ fail }) => fail({ errMsg: "connectSocket:fail" });
+  page.receive(room);
+  page.voiceRoom();
+  await flush();
+  requests.shift().reply({ session: "first" });
+  await flush();
+  requests.shift().reply({ members: [{ seat: 1, mic: false }] });
+  await flush();
+  const poll = requests.shift();
+  await page.voiceMic();
+  const speaking = requests.shift();
+  network({ isConnected: false });
+  assert.ok(poll.aborted && speaking.aborted && recorder.stopped);
+  assert.deepEqual(requests.shift().data, { action: "close", session: "first" });
+  network({ isConnected: true });
+  await flush();
+  const reconnect = requests.shift();
+  assert.deepEqual(reconnect.data, { action: "open", ticket: "secret 3" });
+  reconnect.reply({ session: "second" });
+  await flush();
+  requests.shift().reply({ members: [{ seat: 1, mic: false }] });
+  await flush();
+  assert.equal(page.data.voice.mic, false);
+  assert.equal(page.data.voice.joined, true);
+  assert.equal(recorder.starts, 1);
+  page.voiceExit();
+  tick(30000);
+  assert.equal(commands.length, 3);
+});
+
+test("另一台设备接管语音后，备用通道停止接收和重连", async t => {
+  const { page, room, tick, commands, sockets } = mount(t);
+  const requests = mockVoiceHTTP();
+  page.receive(room);
+  page.voiceRoom();
+  await flush();
+  sockets[0].lost({ code: 1006 });
+  await flush();
+  requests.shift().reply({ session: "old" });
+  await flush();
+  requests.shift().reply({ members: [{ seat: 1, mic: false }] });
+  await flush();
+  assert.equal(page.data.voice.joined, true);
+  requests.shift().success({ statusCode: 410, data: { error: "voice_session_closed" } });
+  await flush();
+  tick(30000);
+  await flush();
+  assert.equal(commands.length, 2);
+  assert.equal(page.data.voice.connecting, false);
+  assert.equal(page.data.voice.joined, false);
+});

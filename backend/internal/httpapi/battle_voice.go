@@ -14,8 +14,8 @@ import (
 	"my-first-expo-app/backend/internal/score"
 )
 
-// Only a random, single-use ticket crosses the HTTP boundary. Its principal
-// stays in the realtime hub and cannot be used as a social or game socket.
+// Both transports consume a single-use voice ticket. The grant and player
+// identity remain on the server.
 const voicePrefix = "battle-voice:"
 
 type voiceGrant struct {
@@ -31,6 +31,9 @@ func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor,
 	}
 	if err != nil {
 		s.writeScoreError(w, err)
+		return
+	}
+	if !s.allowRateLimitedRequest(w, r, "battle-voice:"+actor) {
 		return
 	}
 	raw, err := json.Marshal(voiceGrant{code, actor, r.URL.Query().Get("placement"), role, seat})
@@ -70,15 +73,19 @@ type voicePacket struct {
 
 type voicePeer struct {
 	voiceMember
-	grant voiceGrant
-	conn  *websocket.Conn
-	out   chan voicePacket
-	done  chan int
+	grant            voiceGrant
+	conn             *websocket.Conn
+	out              chan voicePacket
+	done             chan int
+	poll             *voicePoll
+	window           time.Time
+	frames, controls int
 }
 
 type battleVoiceHub struct {
-	mu    sync.Mutex
-	rooms map[string]map[int]*voicePeer
+	mu       sync.Mutex
+	rooms    map[string]map[int]*voicePeer
+	sessions map[string]*voicePeer
 }
 
 func (h *battleVoiceHub) count(code string) int {
@@ -91,7 +98,7 @@ func (h *battleVoiceHub) closeRoom(code string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, p := range h.rooms[code] {
-		p.done <- 4002
+		h.detach(p, 4002)
 	}
 	delete(h.rooms, code)
 }
@@ -109,10 +116,23 @@ func (h *battleVoiceHub) join(p *voicePeer) {
 		h.rooms[code] = room
 	}
 	if old := room[p.Seat]; old != nil {
-		old.done <- 4001
+		h.detach(old, 4001)
 	}
 	room[p.Seat] = p
+	if p.poll != nil {
+		h.attachPoll(p)
+	}
 	voiceRoster(room)
+}
+
+func (h *battleVoiceHub) detach(p *voicePeer, code int) {
+	if p.poll == nil {
+		p.done <- code
+		return
+	}
+	delete(h.sessions, p.poll.id)
+	p.poll.timer.Stop()
+	close(p.poll.ready)
 }
 
 func (h *battleVoiceHub) leave(p *voicePeer) {
@@ -123,7 +143,7 @@ func (h *battleVoiceHub) leave(p *voicePeer) {
 		return
 	}
 	delete(room, p.Seat)
-	p.done <- websocket.CloseNormalClosure
+	h.detach(p, websocket.CloseNormalClosure)
 	if len(room) == 0 {
 		delete(h.rooms, p.grant.Code)
 	} else {
@@ -134,6 +154,10 @@ func (h *battleVoiceHub) leave(p *voicePeer) {
 // Slow devices may lose audio. Never queue seconds of speech or block a
 // different table. A lost control message instead forces a fresh join.
 func (p *voicePeer) offer(packet voicePacket) {
+	if p.poll != nil {
+		p.poll.offer(packet)
+		return
+	}
 	select {
 	case p.out <- packet:
 	default:
@@ -161,6 +185,17 @@ func (h *battleVoiceHub) relay(p *voicePeer, kind int, data []byte) bool {
 	if room[p.Seat] != p {
 		return false
 	}
+	now := time.Now()
+	if now.Sub(p.window) >= time.Second {
+		p.window, p.frames, p.controls = now, 0, 0
+	}
+	if kind == websocket.TextMessage {
+		p.controls++
+	}
+	p.frames++
+	if p.frames > 64 || p.controls > 10 {
+		return false
+	}
 	if kind == websocket.TextMessage {
 		switch string(data) {
 		case "ping":
@@ -179,7 +214,7 @@ func (h *battleVoiceHub) relay(p *voicePeer, kind int, data []byte) bool {
 	if kind != websocket.BinaryMessage || !p.Mic || len(data) == 0 || len(data) > 1024 {
 		return false
 	}
-	packet := voicePacket{kind: kind, data: append([]byte{byte(p.Seat)}, data...), at: time.Now()}
+	packet := voicePacket{kind: kind, data: append([]byte{byte(p.Seat)}, data...), at: now}
 	for _, peer := range room {
 		if peer != p && peer.grant.Seat.Epoch == p.grant.Seat.Epoch {
 			peer.offer(packet)
@@ -188,10 +223,18 @@ func (h *battleVoiceHub) relay(p *voicePeer, kind int, data []byte) bool {
 	return true
 }
 
-func (s *Server) serveBattleVoice(w http.ResponseWriter, r *http.Request, principal string) {
+func (s *Server) checkVoiceGrant(w http.ResponseWriter, r *http.Request, principal string) (voiceGrant, bool) {
 	var g voiceGrant
 	if json.Unmarshal([]byte(principal), &g) != nil || !s.voiceAllowed(r.Context(), g) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "score_action_forbidden"})
+		return g, false
+	}
+	return g, true
+}
+
+func (s *Server) serveBattleVoice(w http.ResponseWriter, r *http.Request, principal string) {
+	g, ok := s.checkVoiceGrant(w, r, principal)
+	if !ok {
 		return
 	}
 	// handleRealtime has already checked the configured origin and ticket.
@@ -206,8 +249,6 @@ func (s *Server) serveBattleVoice(w http.ResponseWriter, r *http.Request, princi
 	go p.write()
 	conn.SetReadLimit(1024)
 	checkAt := time.Now().Add(15 * time.Second)
-	var frames, controls int
-	window := time.Now()
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(14 * time.Second))
 		kind, data, err := conn.ReadMessage()
@@ -221,14 +262,7 @@ func (s *Server) serveBattleVoice(w http.ResponseWriter, r *http.Request, princi
 			}
 			checkAt = now.Add(15 * time.Second)
 		}
-		if now.Sub(window) >= time.Second {
-			window, frames, controls = now, 0, 0
-		}
-		if kind == websocket.TextMessage {
-			controls++
-		}
-		frames++
-		if frames > 64 || controls > 10 || !s.battleVoice.relay(p, kind, data) {
+		if !s.battleVoice.relay(p, kind, data) {
 			return
 		}
 	}

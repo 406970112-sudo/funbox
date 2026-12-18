@@ -252,8 +252,9 @@ function countdown(deadline, now) {
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   return {
     left,
-    urgency: left <= 5 ? "last" : left <= 10 ? "warn" : "normal",
-    progress: Math.min(100, (left * 100) / 30),
+    urgency: !left ? "expired" : left <= 3 ? "last" : left <= 6 ? "warn" : left <= 10 ? "steady" : "normal",
+    // 进度条用一秒走到目标宽度，显示「1 秒」时应开始走向零。
+    progress: left >= 30 ? 100 : (Math.max(0, left - 1) * 100) / 30,
   };
 }
 module.exports = { project, preview, roundDetail, countdown, score };

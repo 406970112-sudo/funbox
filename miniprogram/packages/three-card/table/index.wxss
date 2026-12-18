@@ -2,11 +2,12 @@
 @import "../../../pages/score/room/lobby.wxss";
 @import "./effects.wxss";
 @import "./voice.wxss";
+@import "./countdown.wxss";
 
 page {background:#f5f7fa}
 .battle {
   --blue:#2d5bff;--ink:#172139;--muted:#586b88;--line:#e5ecf5;
-  --turn:#ffce4b;--turn-ink:#462800;--clock:#265aff;
+  --clock:#265aff;
   min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;color:var(--ink);
 }
 .mode-table,.mode-final {
@@ -195,11 +196,10 @@ label + label {border-top:1rpx solid var(--line)}
 .menu-calculator::before,.menu-calculator::after {content:"";position:absolute;left:4rpx;top:5rpx;width:12rpx;height:3rpx;background:currentColor}
 .menu-calculator::after {top:13rpx;width:4rpx;box-shadow:8rpx 0,0 7rpx,8rpx 7rpx}
 .board {
-  --size:min(12vh,19vw);--mini:min(4.4vh,7vw);
+  --size:min(10vh,17vw);--mini:min(3.4vh,6vw);
   position:relative;flex:1;min-height:0;margin:5rpx 0 0;
 }
 .count-3 {--size:min(12vh,22vw);--mini:min(4.1vh,7vw)}
-.count-6 {--size:min(10vh,17vw);--mini:min(3.4vh,6vw)}
 .count-7,.count-8 {--size:min(8.4vh,15vw);--mini:min(3vh,5.5vw)}
 .felt {position:absolute;top:1%;left:1%;width:98%;height:99%;filter:drop-shadow(0 12rpx 15rpx #15439d33)}
 .seat,.pot,.my-hand {position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
@@ -230,11 +230,6 @@ label + label {border-top:1rpx solid var(--line)}
 .count-7 .nameplate image,.count-8 .nameplate image {width:20rpx;height:18rpx}
 .count-7 .nameplate text,.count-8 .nameplate text {max-width:78rpx}
 .count-7 .holding,.count-8 .holding {margin-top:1rpx}
-.warn {--turn:#ff902c;--turn-ink:#482200;--clock:#bc5404}
-.last {--turn:#d42532;--turn-ink:#fff;--clock:#cc2e23}
-.acting .nameplate,.turns {background:var(--turn);color:var(--turn-ink);box-shadow:0 0 0 2rpx white,0 4rpx 12rpx #17388288}
-.turns {font-weight:820;min-width:135rpx;text-align:center;font-size:min(3.45vw,2vh)}
-.ring {position:absolute;left:-9rpx;right:-9rpx;top:-9rpx;bottom:-9rpx;border-radius:100%;box-shadow:0 0 0 2rpx white,0 0 20rpx var(--turn);border:3rpx solid var(--turn)}
 .capped {color:#844610;background:#fff2c6;text-shadow:none;margin-top:5rpx}
 .my-hand {--mini:var(--hero);bottom:3%;z-index:3}
 .my-hand .card:nth-child(2) {margin:0 calc(var(--mini) * -.14)}
@@ -250,8 +245,7 @@ label + label {border-top:1rpx solid var(--line)}
 .current {border-left:2rpx solid #dde4f2;border-right:2rpx solid #dde4f2;color:#214dd6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .clock {color:var(--clock);font-size:1.22em;font-weight:800}
 .stats .tiny {font-size:20rpx}
-.rail {height:6rpx;overflow:hidden;background:#e8effc;border-radius:16rpx;margin-bottom:1.1vh}
-.rail view {background:var(--clock);height:100%}
+.rail {height:6rpx;overflow:hidden;border-radius:16rpx;margin-bottom:1.1vh}
 .dock button {min-height:max(44px,6.8vh);font-size:30rpx}
 .dock .actions {gap:12rpx}
 .turn-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.52fr);gap:14rpx}
@@ -286,7 +280,7 @@ label + label {border-top:1rpx solid var(--line)}
 .raise-prices button,.tray .confirm-raise {min-height:max(44px,90rpx)}
 .raise-prices button {font-size:29rpx}
 .tray {padding-top:24rpx;flex:none}
-.event,.amount,.cols {display:grid;align-items:center;gap:12rpx;font-size:26rpx;text-align:right}
+.event,.amount,.cols,.result-row {display:grid;align-items:center;gap:12rpx;font-size:26rpx;text-align:right}
 .event {grid-template-columns:90rpx 1fr 70rpx;text-align:left}
 .amount {grid-template-columns:1.3fr .65fr 1.25fr}
 .cols {grid-template-columns:1.55fr repeat(3,1fr)}
@@ -310,13 +304,12 @@ label + label {border-top:1rpx solid var(--line)}
   background:linear-gradient(#ffe687,#ffd152 46%,#ffb127);
   box-shadow:inset 0 0 0 1rpx #ec9b14,inset 0 3rpx 2rpx #fff7b1;
 }
-.small-faces {font-size:23rpx;display:flex;align-items:center;gap:5rpx}
-.small-faces text {background:#eff3fa;font-size:23rpx;padding:6rpx;font-weight:800;border-radius:8rpx}
-@keyframes beat {50%{transform:scale(1.07)}}
+.result-row {grid-template-columns:250rpx 276rpx 1fr}
+.result-name {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.result-row>.tiny {text-align:center}
+.small-faces {font-size:23rpx;display:flex;align-items:center;gap:5rpx;white-space:nowrap}
+.small-faces text {width:70rpx;text-align:center;background:#eff3fa;padding:6rpx 0;font-weight:800;border-radius:8rpx}
 @keyframes enter {from {opacity:.35;transform:translateY(15%)}}
-.battle:not(.motion-reduced) .ring {animation:beat 1.4s ease-out infinite}
-.battle.warn:not(.motion-reduced) .ring {animation-duration:.95s}
-.battle.last:not(.motion-reduced) .ring,.battle.last:not(.motion-reduced) .clock {animation:beat .55s ease-out infinite}
 .battle:not(.motion-reduced) .sheet {animation:enter .2s ease-out}
 @media(max-height:620px){
   .table-bar {height:44px;margin-top:10rpx}

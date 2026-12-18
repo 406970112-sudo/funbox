@@ -1,0 +1,82 @@
+/* 从轮到我起就留好闹钟的位置。筹码与飞行动画共用底池坐标，10 秒时不挪牌。 */
+.board.my-turn {
+  --alarm-size:min(23.15vw,11.9vh);
+  --u:min(.90vw,.46vh);
+  --card-top:calc(3% + var(--hero) * 1.36);
+  --pool-y:min(43%,calc(100% - var(--card-top) - var(--alarm-size) - var(--u) * 11.7 - min(9.44vw,5.1vh) - 44rpx));
+}
+/* 正上方有大头像和手牌的桌型，为高筹码堆留出顶部空间。 */
+.my-turn.count-4,.my-turn.count-5,.my-turn.count-6 {
+  --u:min(.84vw,.36vh);--alarm-size:min(22vw,10.5vh)
+}
+.turn-alarm {
+  position:absolute;left:50%;bottom:var(--card-top);transform:translateX(-50%);z-index:2;
+  width:var(--alarm-size);height:var(--alarm-size);pointer-events:none;filter:drop-shadow(0 5rpx 5rpx #0a256773)
+}
+.alarm-shell,.alarm-body {position:absolute;top:0;left:0;width:100%;height:100%}
+.alarm-shell {transform-origin:50% 53.75%}
+.alarm-hammer {position:absolute;top:0;left:40%;width:20%;height:20%;transform-origin:50% 94%}
+/* 数字和钟身分层，切换秒数只移动图集，表盘内始终只有一个正立数字。 */
+.alarm-digit {position:absolute;top:33.75%;left:30%;width:40%;height:40%;overflow:hidden;filter:drop-shadow(0 2rpx 2rpx #a04408a6)}
+.alarm-digit.double {transform:scale(.89)}
+.alarm-digit image {position:absolute;top:0;width:1000%;max-width:none;height:100%}
+.turn-alarm.warn {--swing:2.6deg;--strike:-7deg;--period:333ms}
+.turn-alarm.last {--swing:7deg;--strike:-19deg;--period:220ms}
+.battle:not(.motion-reduced) .warn .alarm-shell,.battle:not(.motion-reduced) .last .alarm-shell {
+  --angle:var(--swing);animation:alarm-rock var(--period) linear infinite
+}
+.battle:not(.motion-reduced) .warn .alarm-hammer,.battle:not(.motion-reduced) .last .alarm-hammer {
+  --angle:var(--strike);animation:alarm-rock var(--period) linear infinite
+}
+@keyframes alarm-rock {
+  0%,50%,100% {transform:rotate(0);animation-timing-function:ease-out}
+  25% {transform:rotate(var(--angle));animation-timing-function:ease-in}
+  75% {transform:rotate(calc(-1 * var(--angle)));animation-timing-function:ease-in}
+}
+
+/* 旁观时只在行动者自己的手牌上计时。 */
+.tag.turns {
+  --signal:#ffdc83;box-sizing:border-box;width:min(26.7vw,15vh);padding:.28em .5em;
+  bottom:50%;transform:translate(-50%,50%);text-align:center;font-size:min(3.55vw,2vh);line-height:1.18;
+  border:2rpx solid #f3f6ff;border-radius:20rpx;color:white;background:linear-gradient(#1e376d,#122449)
+}
+.turns.segmented {--signal:#ffcd71;border-color:#ffdb81}
+.turns.last,.turns.expired {--signal:#ffa58c;border-color:#ffae93}
+.turn-seconds {color:var(--signal)}
+.seconds-value {display:inline-block;width:1.24em;text-align:center;font-variant-numeric:tabular-nums;font-weight:800}
+.turn-track,.turn-segments {height:min(10rpx,.8vh);margin-top:.26em}
+.turn-track,.turn-segments>view {border-radius:8rpx;background:#fff3}
+.turn-track>view,.turn-segments>.lit {height:100%;border-radius:inherit;background:var(--signal)}
+.turn-segments {display:flex;gap:5rpx}
+.turn-segments>view {flex:1;border-radius:4rpx}
+.dock .current.watching {color:#182b50}
+.turn-player {display:flex;align-items:center;justify-content:center;gap:8rpx;padding:0 6rpx;margin-bottom:5rpx}
+.turn-face {flex:none;width:min(44rpx,3.1vh);height:min(44rpx,3.1vh);border-radius:50%}
+.turn-player text {overflow:hidden;text-overflow:ellipsis}
+
+/* 底栏只变配色和光晕，不缩放、旋转文字。 */
+.dock.warn {--clock:#cc590a;--pill-top:#ff962b;--pill-base:#cb5007;--track:#ffe1d6;--glow:#ff8a3859}
+.dock.last,.dock.expired {--clock:#cb2e28;--pill-top:#ff4936;--pill-base:#c8222d;--track:#ffdedf;--glow:#fa473b66}
+.dock .current {color:var(--clock)}
+.dock.warn .current,.dock.last .current {overflow:visible}
+.clock-pill {
+  display:flex;justify-content:center;align-items:center;gap:5rpx;width:156rpx;height:min(48rpx,3.3vh);
+  margin:.44vh auto 0;border-radius:36rpx;background:#eaf0ff;line-height:1
+}
+.clock-pill .seconds-value {font-size:1.14em}
+.clock-icon {position:relative;box-sizing:border-box;width:.88em;height:.88em;border:1.5px solid;border-radius:50%;margin-right:3rpx}
+.clock-icon::before,.clock-icon::after {content:"";position:absolute;left:50%;transform:translateX(-50%);border-radius:3rpx;background:currentColor}
+.clock-icon::before {top:-.31em;width:.37em;height:1.5px}
+.clock-icon::after {top:.07em;width:1.5px;height:.28em}
+.dock.warn .clock-pill,.dock.last .clock-pill,.dock.expired .clock-pill {
+  color:#fff;background:linear-gradient(var(--pill-top),var(--pill-base));box-shadow:0 0 0 3rpx var(--glow)
+}
+.battle:not(.motion-reduced) .dock.warn .clock-pill {animation:clock-glow 1s ease-out infinite}
+.battle:not(.motion-reduced) .dock.last .clock-pill {animation:clock-glow .5s ease-out infinite}
+@keyframes clock-glow {
+  from {box-shadow:0 0 0 1rpx var(--glow)}
+  to {box-shadow:0 0 0 11rpx transparent}
+}
+.rail.timed {background:var(--track,#e8effc)}
+.rail>view {height:100%;border-radius:inherit;background:var(--clock)}
+.battle:not(.motion-reduced) .rail>view,.battle:not(.motion-reduced) .turn-track>view {transition:width 1s linear}

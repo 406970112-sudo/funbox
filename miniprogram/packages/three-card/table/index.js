@@ -290,18 +290,28 @@ Page(
         if (!this.data.online || Date.now() - (this.lastSync || 0) >= 5000) this.sync();
       }, 2000);
     },
+    remindCountdown(left, changedTurn = false) {
+      const { hand, me, final } = this.room;
+      if (changedTurn) this.lastCountdownSecond = Infinity;
+      if (!this.active || this.resuming || final || hand.turn !== me || hand.vote || hand.players[me].out) return;
+      // 推送和本地计时可能落在同一秒。校时回拨或表决恢复时也不重复提醒。
+      if (left >= this.lastCountdownSecond) return;
+      this.lastCountdownSecond = left;
+      if (left <= 0) return;
+      if (left === 5) this.audio?.alert("clock");
+      else if (changedTurn) this.audio?.alert("turn");
+      if (changedTurn) haptics.remindTurn();
+      else if (left <= 3) haptics.tapLight();
+    },
     tick() {
       const h = this.room && this.room.hand;
-      if (!this.live() || !h || h.turn < 0) return;
+      if (!this.live() || !h || h.turn < 0 || this.room.final) return;
       const clock = countdown(h.deadline, Date.now() + this.offset);
       if (clock.left !== this.data.left) {
         this.audio?.keepMusicPlaying();
         this.setData(clock);
-        if (clock.left === 5 && h.turn === this.room.me && !h.vote) {
-          this.audio?.alert("clock");
-          haptics.notifyWarn();
-        }
       }
+      this.remindCountdown(clock.left);
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
         this.nextTimeout = Date.now() + 1000;
         this.sync();
@@ -482,10 +492,7 @@ Page(
         patch.target = -1;
       }
       if (newHand) this.audio?.clearActions();
-      if (h?.turn === room.me && changedTurn && !h.vote) {
-        haptics.remindTurn();
-        this.audio?.alert("turn");
-      }
+      if (h && h.turn >= 0) this.remindCountdown(patch.left, changedTurn);
       if (!h || newHand || room.rematch) this.deferredResult = false;
       if (h?.turn === -1 && prev?.turn !== -1) {
         // Let all clients see the verdict and the pot travel before the sheet.

@@ -150,13 +150,38 @@ test("3～8 人每个视角都只有一个行动标记，倒计时按截止时�
     }
   for (const [left, urgency] of [
     [30, "normal"],
-    [10, "warn"],
-    [5, "last"],
-    [0, "last"],
+    [11, "normal"],
+    [10, "steady"],
+    [7, "steady"],
+    [6, "warn"],
+    [4, "warn"],
+    [3, "last"],
+    [1, "last"],
+    [0, "expired"],
   ]) {
     assert.equal(countdown(30000, 30000 - left * 1000).urgency, urgency);
   }
   assert.equal(countdown(30000, 30001).left, 0);
+  assert.equal(countdown(30000, 0).progress, 100);
+  assert.equal(countdown(30000, 29000).progress, 0);
+});
+
+test("闹钟只在本人行动时挂载，数字独立于钟身，旁观仅在行动者手牌上显示秒数", () => {
+  const markup = read(table + "index.wxml");
+  const fragments = read(table + "fragments.wxml");
+  const styles = read(table + "countdown.wxss");
+  assert.doesNotMatch(fragments, /conic-gradient|class="ring"/);
+  assert.match(markup, /wx:if="{{hand.mine.acting}}" is="turn-alarm"/);
+  assert.match(fragments, /hidden="{{urgency === 'normal' \|\| urgency === 'expired'}}"/);
+  assert.match(fragments, /class="alarm-shell">[^]*?<\/view>\s*<view class="alarm-digit/);
+  assert.match(styles, /\.battle:not\(\.motion-reduced\) \.warn \.alarm-shell/);
+  assert.match(styles, /\.battle:not\(\.motion-reduced\) \.last \.alarm-shell/);
+  assert.doesNotMatch(styles, /\.(?:seconds-value|alarm-digit)[^{]*\{[^}]*animation:/);
+  assert.match(markup, /wx:if="{{item.acting}}" class="tag turns/);
+  assert.match(markup, /wx:if="{{left <= 5}}" class="turn-segments"/);
+  const spectator = markup.split('class="current watching"')[1].split('<view wx:else class="current">')[0];
+  assert.match(spectator, /hand\.players\[hand\.turn\]\.name/);
+  assert.doesNotMatch(spectator, /left|clock-pill/);
 });
 
 test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后不残留", t => {
@@ -385,6 +410,18 @@ test("牌桌从零累计净分，实时扣除投入，局末只计一次", () =>
   assert.deepEqual(balances(), [-0.5, -2, -2]);
 });
 
+test("本局结果固定玩家和手牌列，长昵称在头像旁单行省略", () => {
+  const result = read(table + "sheets.wxml").split("sheet === 'result'")[1].split('class="receipt"')[0];
+  assert.match(result, /class="result-row line" wx:for="{{hand.players}}"/);
+  assert.match(result, /<text class="result-name">{{item.name}}<\/text>/);
+  const styles = read(table + "index.wxss");
+  assert.match(styles, /\.result-row[^{]*\{[^}]*display:\s*grid/);
+  assert.match(styles, /\.result-row\s*\{[^}]*grid-template-columns:\s*\d+rpx\s+\d+rpx\s+1fr/);
+  const name = styles.match(/\.result-name\s*\{([^}]+)\}/)[1];
+  for (const rule of ["min-width:0", "overflow:hidden", "white-space:nowrap", "text-overflow:ellipsis"])
+    assert.ok(name.includes(rule), rule);
+});
+
 test("两局汇总、含喜钱的净分、分钱尾差和对战海报使用同一份结算", () => {
   const r = game(3);
   const players = r.hand.players.map((p, i) => ({
@@ -611,7 +648,8 @@ test("炸金花各入口、模板和分享卡使用本包可解码的图片", (t
       if (!src.startsWith("{{")) files.add(src);
     }
   }
-  for (const name of ["card", "pot", "chip", "blue-table", "share", "champion"]) assert.ok(files.has(art + name + ".png"), name);
+  for (const name of ["card", "pot", "chip", "blue-table", "share", "champion", "dealer-crown", "turn-alarm", "turn-hammer", "turn-digits"])
+    assert.ok(files.has(art + name + ".png"), name);
   const room = game(8);
   const avatars = project(room).hand.players.map(p => p.image);
   assert.deepEqual(project({ ...room, hand: null }).members.map(m => m.image), avatars);
@@ -637,6 +675,23 @@ test("炸金花各入口、模板和分享卡使用本包可解码的图片", (t
     }
     assert.ok(src.endsWith(".png"), src);
     const { data, width, height } = PNG.sync.read(bytes);
+    if (src === art + "turn-alarm.png" || src === art + "turn-hammer.png") {
+      assert.equal(width, height);
+      assert.equal(data[3], 0, "闹钟外侧需透明");
+    }
+    if (src === art + "turn-digits.png") {
+      assert.equal(width, height * 10);
+      for (let digit = 0; digit < 10; digit++) {
+        let visible = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < height; x++) {
+            const i = (y * width + digit * height + x) * 4;
+            if (data[i + 3] >= 128 && data[i + 2] > 200) visible++;
+          }
+        }
+        assert.ok(visible > height * height * .08, "橙色表盘上数字 " + (digit + 1) + " 可见");
+      }
+    }
     if (src === art + "share.png") {
       assert.equal(width * 4, height * 5);
       assert.ok(width >= 500 && height >= 400);
@@ -645,6 +700,10 @@ test("炸金花各入口、模板和分享卡使用本包可解码的图片", (t
       src === icon ? [[255,227,210], [229,239,255], [215,231,251]] :
       src.startsWith(art) && !src.endsWith("blue-table.png") ? [[35,123,230]] : [[255,255,255]];
     if (src === art + "pot.png" || src === art + "card.png") backgrounds.push([255,255,255]);
+    if (src === art + "dealer-crown.png") {
+      assert.equal(data[3], 0, "发牌皇冠外侧需透明");
+      backgrounds.push([255,254,246], [255,228,161]);
+    }
     if (src === art + "champion.png") {
       assert.equal(data[(Math.floor(height / 2) * width + Math.floor(width / 2)) * 4 + 3], 0, "皇冠中间须露出头像");
       backgrounds.push([255,232,171], [255,249,230], [67,40,24], [17,24,39]);

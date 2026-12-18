@@ -4,7 +4,7 @@
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="./fragments.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" class="battle mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}} {{urgency}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view wx:if="{{tplReady}}" class="battle mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <fb-confetti gold="{{true}}" trigger="{{confetti}}" />
   <block wx:if="{{mode !== 'table'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
@@ -168,18 +168,24 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{count}} fx-{{fx.kind}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
+      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
         <image class="felt" mode="scaleToFill" src="/packages/three-card/art/blue-table.png"/>
         <view wx:for="{{hand.others}}" wx:key="id" class="seat {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
-            <template is="portrait" data="{{p:item,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}" />
-            <view wx:if="{{hand.dealer === item.i}}" class="dealer">♛ 发牌</view>
+            <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}" />
+            <view wx:if="{{hand.dealer === item.i}}" class="dealer"><template is="dealer-crown"/>发牌</view>
             <text class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
           </view>
           <view class="nameplate"><text>{{item.name}}</text><image src="/packages/three-card/art/chip.png" mode="aspectFit"/>{{fx.seats[item.i].balance}}</view>
           <view class="holding">
             <template is="cards" data="{{cards:item.cards,conceal:!fx.reveal}}"/>
-            <view wx:if="{{item.acting}}" class="tag turns">行动中 {{left}} 秒</view>
+            <view wx:if="{{item.acting}}" class="tag turns {{left <= 5 ? 'segmented' : ''}} {{urgency}}">
+              <view>行动中 <text class="turn-seconds"><text class="seconds-value">{{left}}</text> 秒</text></view>
+              <view wx:if="{{left <= 5}}" class="turn-segments" aria-hidden="true">
+                <view wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="s" class="{{s <= left ? 'lit' : ''}}"/>
+              </view>
+              <view wx:else class="turn-track"><view style="width:{{progress}}%"/></view>
+            </view>
             <view wx:elif="{{fx.seats[item.i].status && !pendingDuels[item.i] && item.status !== '比牌胜'}}" class="tag">{{item.status === '比牌出局' ? '已出局' : item.status}}</view>
           </view>
         </view>
@@ -199,6 +205,7 @@
           </view>
           <text class="capped" wx:if="{{hand.capped && !hand.ended}}">已封顶</text>
         </view>
+        <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{left, urgency}}"/>
         <view class="my-hand {{hand.mine.out && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}}">
           <template is="cards" data="{{cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal}}"/>
           <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action"><view class="eye-mark"/>看牌</button>
@@ -248,18 +255,34 @@
       </view>
     </block>
 
-    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}}">
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.mine.acting ? urgency : ''}}">
       <view class="row stats">
         <view class="self {{hand.mine.acting ? 'acting' : ''}}">
-          <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}"><template is="portrait" data="{{p:hand.mine,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/><view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌">♛</view></view>
+          <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}">
+            <template is="battle-avatar" data="{{p:hand.mine, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
+            <view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌"><template is="dealer-crown"/></view>
+          </view>
           <view>我 · {{hand.mine.seen ? '已看' : '闷牌'}}<view class="balance"><image src="/packages/three-card/art/chip.png" mode="aspectFit"/>{{fx.seats[me].balance}}</view></view>
         </view>
-        <view class="current">{{hand.ended && !fx.finished ? '结算中' : hand.status}}<view wx:if="{{!hand.ended}}" class="clock">{{left}} 秒</view></view>
+        <view wx:if="{{!hand.mine.acting && !hand.ended && !hand.vote}}" class="current watching">
+          <view class="turn-player">
+            <template is="battle-avatar" data="{{p:hand.players[hand.turn], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'turn-face'}}"/>
+            <text>{{hand.players[hand.turn].name}}</text>
+          </view>
+          <view class="tiny">行动中</view>
+        </view>
+        <view wx:else class="current">
+          {{hand.ended && !fx.finished ? '结算中' : hand.status}}
+          <view wx:if="{{hand.mine.acting}}" class="clock-pill">
+            <view class="clock-icon" aria-hidden="true"/><text class="seconds-value">{{left}}</text>秒
+          </view>
+          <view wx:elif="{{hand.vote}}" class="clock">{{left}} 秒</view>
+        </view>
         <view>{{fx.finished ? '本局净分 '+hand.mine.netText : '已投入 '+fx.seats[me].paid}}
           <view class="tiny" wx:if="{{!hand.ended}}">{{hand.mine.eligible ? '已闷一轮' : hand.mine.seen || hand.mine.out ? '无喜钱资格' : '闷首轮享喜钱'}}</view>
         </view>
       </view>
-      <view class="rail"><view style="width:{{hand.ended ? 0 : progress}}%"></view></view>
+      <view class="rail {{hand.mine.acting || hand.vote ? 'timed' : ''}}"><view wx:if="{{hand.mine.acting || hand.vote}}" style="width:{{progress}}%"/></view>
       <button wx:if="{{hand.ended && !fx.finished && !hand.rematch}}" class="soft" data-sheet="result" bindtap="open">查看本局结果</button>
       <view class="actions" wx:elif="{{hand.ended}}">
         <button class="soft" data-sheet="result" bindtap="open">本局结果</button>
