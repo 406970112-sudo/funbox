@@ -110,7 +110,7 @@ function buildPosterModel({
     const cents = Number(row.amountCents) || 0;
     const barPct = pts === 0 ? 6 : Math.max(12, Math.round((Math.abs(pts) / maxAbsPoints) * 100));
     const scoreText = row.scoreText != null ? String(row.scoreText) : (pts > 0 ? `+${pts}` : String(pts));
-    const amountText = row.amountText || (cents === 0 ? "¥0.00" : `${cents > 0 ? "+" : "-"}¥${(Math.abs(cents) / 100).toFixed(2)}`);
+    const amountText = row.amountText || (cents === 0 ? "0.00 金币" : `${cents > 0 ? "+" : "-"}${(Math.abs(cents) / 100).toFixed(2)} 金币`);
     return {
       rank: idx + 1,
       name: String(row.name || "玩家"),

@@ -142,13 +142,13 @@ test('invite preview uses the general theme before the member joins',async()=>{
   assert.equal(p.data.joinNeeded,true);
 });
 
-test('general host previews half-yuan conversion and submits the confirmed rate',async()=>{
+test('general host previews half-coin conversion and submits the confirmed rate',async()=>{
   const p=page(roomDefinition);
   await p.applyRoom(snapshot);
   p.openSettlement();
   p.handleSettlementRateInput({detail:{value:'0.50'}});
-  assert.equal(p.data.settlementRows.find(m=>m.participantId==='p0').amountText,'-¥6.00');
-  assert.equal(p.data.settlementRows.find(m=>m.participantId==='p12').amountText,'¥6.00');
+  assert.equal(p.data.settlementRows.find(m=>m.participantId==='p0').amountText,'-6.00 金币');
+  assert.equal(p.data.settlementRows.find(m=>m.participantId==='p12').amountText,'6.00 金币');
   await p.confirmSettlement();
   assert.equal(calls.find(c=>c.rate).rate,50);
   assert.equal(p.data.room.status,'settled');

@@ -74,7 +74,10 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
     assert.equal(sheet.data.themeKey, ["blue", "gold", "dark"][index]);
     assert.equal(ctx.text.filter(text => text === "赌神").length, 1);
     assert.ok(!ctx.text.some(text => text === "榜" || text.includes("榜首")));
-    assert.ok(ctx.text.includes("+¥37.00") && ctx.text.includes("+37 分"));
+    assert.ok(ctx.text.includes("+37.00 金币") && ctx.text.includes("+37 分"));
+    assert.ok(ctx.text.some(text => text.includes("1分 = 1.00 金币")));
+    assert.ok(ctx.text.includes("12.00 金币"));
+    assert.ok(!ctx.text.some(text => /[¥￥]/.test(text)));
     assert.ok(ctx.images.includes("/packages/three-card/art/tulip.jpg"));
     assert.ok(ctx.images.includes("/packages/three-card/art/champion.png"));
     assert.equal(files[index].destWidth, 1500);
@@ -92,7 +95,7 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
   sheet.toggleMoney();
   assert.equal(sheet.data.battleFile, "");
   await sheet._drawing;
-  assert.ok(!ctx.text.some(text => text.includes("¥")));
+  assert.ok(!ctx.text.some(text => /金币|[¥￥]/.test(text)));
   assert.ok(ctx.text.includes("赌神") && ctx.text.includes("+37 分"));
   await sheet.sharePoster();
   await sheet.savePoster();

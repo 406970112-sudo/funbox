@@ -20,7 +20,25 @@ test("money conversion uses integer cents", () => {
   assert.equal(parseYuanToCents("12.34"), 1234);
   assert.equal(parseYuanToCents("0"), null);
   assert.equal(parseYuanToCents("1.234"), null);
-  assert.equal(formatCNY(1234), "¥12.34");
+  assert.equal(formatCNY(1234), "12.34 金币");
+  assert.equal(formatCNY(0), "0.00 金币");
+  assert.equal(formatCNY(-1), "-0.01 金币");
+  assert.equal(formatCNY(parseYuanToCents("0.1")), "0.10 金币");
+  assert.equal(formatCNY(parseYuanToCents("1")), "1.00 金币");
+});
+
+test("settlement inputs and presets show one coin unit and keep the original labels", () => {
+  for (const file of [
+    "pages/score/room/index.wxml",
+    "pages/score/poker-room/index.wxml",
+    "packages/three-card/table/sheets.wxml",
+  ]) {
+    const template = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    assert.match(template, /每分金额/);
+    assert.match(template, /金币\s*\/\s*分/);
+    assert.doesNotMatch(template, /[¥￥元]/);
+    if (file !== "pages/score/room/index.wxml") assert.ok(template.includes("{{item}} 金币"));
+  }
 });
 
 test("score formatting reflects room rules", () => {
@@ -106,7 +124,7 @@ test("recent game history maps the current participant, result, type and time", 
   assert.equal(items[0].gameTypeText, "麻将");
   assert.equal(items[0].participantsText, "房主、小李");
   assert.equal(items[0].scoreText, "+8 分");
-  assert.equal(items[0].amountText, "¥8.00");
+  assert.equal(items[0].amountText, "8.00 金币");
   assert.equal(items[0].resultClass, "result-win");
   assert.notEqual(items[0].timeText, "时间未知");
 });

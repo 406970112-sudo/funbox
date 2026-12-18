@@ -51,25 +51,26 @@ test('host previews quick and custom rates for the whole table before confirming
  assert.equal(p.data.sheet,'');
  assert.equal(p.data.settlementRateInput,'1');
  assert.deepEqual(p.data.settlementRates,['0.1','0.5','1']);
- for (const [rate, expected] of [['0.1','-¥0.70'],['0.5','-¥3.50'],['1','-¥7.00']]) {
+ for (const [rate, expected] of [['0.1','-0.70 金币'],['0.5','-3.50 金币'],['1','-7.00 金币']]) {
   p.chooseSettlementRate({currentTarget:{dataset:{rate}}});
   assert.equal(p.data.settlementRows[1].amountText,expected);
  }
  for (const value of ['','0','0.001','10000.01','-1']) {
   p.handleSettlementRateInput({detail:{value}});
   assert.equal(p.data.settlementRateValid,false);
+  assert.equal(p.data.settlementRateError,'每分金额需在 0.01～10000 金币之间，最多两位小数。');
   await p.confirmSettlement();
  }
  assert.equal(calls.length,0);
  p.handleSettlementRateInput({detail:{value:'0.37'}});
- assert.deepEqual(p.data.settlementRows.map(row=>row.amountText),['¥2.59','-¥2.59']);
+ assert.deepEqual(p.data.settlementRows.map(row=>row.amountText),['2.59 金币','-2.59 金币']);
  await p.applyRoom({...r,version:3});
  assert.equal(p.data.settlementRateInput,'0.37');
  await p.confirmSettlement();
  assert.deepEqual(calls,[{settleRate:37}]);
  assert.equal(p.data.settlementOpen,false);
- assert.equal(p.data.poker.rateMoney,'¥0.37');
- assert.equal(p.data.poker.members[1].money,'-¥2.59');
+ assert.equal(p.data.poker.rateMoney,'0.37 金币');
+ assert.equal(p.data.poker.members[1].money,'-2.59 金币');
 });
 
 test('a settlement conflict keeps the custom rate and allows retry on the updated balances', async t => {
@@ -86,7 +87,7 @@ test('a settlement conflict keeps the custom rate and allows retry on the update
  settlementFailure = {message:'版本变化',snapshot:next};
  await p.confirmSettlement();
  assert.equal(p.data.settlementError,'版本变化');
- assert.equal(p.data.settlementRows[1].amountText,'-¥0.75');
+ assert.equal(p.data.settlementRows[1].amountText,'-0.75 金币');
  assert.equal(p.data.settlementRateInput,'0.25');
  assert.equal(p.data.settlementOpen,true);
  assert.equal(p.data.poker.canManage,true);

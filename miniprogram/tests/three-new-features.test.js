@@ -45,24 +45,24 @@ test("score-poster builds accurate model, respects privacy toggles, and draws al
     settledAt: "2026-11-30T14:30:00.000Z",
   };
   const settlementRows = [
-    { participantId: "p1", name: "阿凯", totalPoints: 84, amountCents: 16800, scoreText: "+84", amountText: "+¥168.00" },
-    { participantId: "p2", name: "林森", totalPoints: -28, amountCents: -5600, scoreText: "-28", amountText: "-¥56.00" },
-    { participantId: "p3", name: "小周", totalPoints: -56, amountCents: -11200, scoreText: "-56", amountText: "-¥112.00" },
+    { participantId: "p1", name: "阿凯", totalPoints: 84, amountCents: 16800, scoreText: "+84", amountText: "+168.00 金币" },
+    { participantId: "p2", name: "林森", totalPoints: -28, amountCents: -5600, scoreText: "-28", amountText: "-56.00 金币" },
+    { participantId: "p3", name: "小周", totalPoints: -56, amountCents: -11200, scoreText: "-56", amountText: "-112.00 金币" },
   ];
   const settlementTransfers = [
-    { fromName: "小周", toName: "阿凯", amountText: "¥112.00" },
-    { fromName: "林森", toName: "阿凯", amountText: "¥56.00" },
+    { fromName: "小周", toName: "阿凯", amountText: "112.00 金币" },
+    { fromName: "林森", toName: "阿凯", amountText: "56.00 金币" },
   ];
 
   const full = buildPosterModel({
     room,
     settlementRows,
     settlementTransfers,
-    settlementRateText: "¥2.00",
+    settlementRateText: "2.00 金币",
     options: { showTransfers: true, showMoney: true },
   });
   assert.equal(full.mvp.name, "阿凯");
-  assert.equal(full.mvp.primaryValue, "+¥168.00");
+  assert.equal(full.mvp.primaryValue, "+168.00 金币");
   assert.equal(full.transfers.length, 2);
   assert.equal(full.rows.length, 3);
   assert.equal(full.rows[0].barPct, 100);
@@ -82,6 +82,13 @@ test("score-poster builds accurate model, respects privacy toggles, and draws al
     drawPosterOnCanvas(ctx, full, themeKey);
     assert.ok(ctx.ops.length > 20, `theme ${themeKey} should issue canvas draw ops`);
   }
+});
+
+test("score-poster keeps signs and two decimal places when only amountCents is available", () => {
+  const model = buildPosterModel({
+    settlementRows: [1250, 0, -1250].map(amountCents => ({ amountCents })),
+  });
+  assert.deepEqual(model.rows.map(row => row.valueText), ["+12.50 金币", "0.00 金币", "-12.50 金币"]);
 });
 
 test("party-logic detects special dice patterns, spins wheel fairly, and draws seats with winds", () => {

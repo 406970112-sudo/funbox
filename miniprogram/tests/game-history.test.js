@@ -140,7 +140,7 @@ test("real settlement rows drive the chart, excluding a transferred seat with no
   let plotted;
   page.drawSparkline = data => { plotted = data; };
   await page.loadPage(1);
-  assert.equal(page.data.summary.netText, "+¥3.65");
+  assert.equal(page.data.summary.netText, "+3.65 金币");
   assert.equal(page.data.summary.excluded, 1);
   assert.equal(page.data.summary.winRateText, "50%");
   assert.equal(page.data.selectedRoom.id, a.id);

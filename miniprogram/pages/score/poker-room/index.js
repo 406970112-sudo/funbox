@@ -356,7 +356,7 @@ Page(withTemplate("score.pokerRoom", {...base,
   base.updateSettlementPreview.call(this, value);
   const cents = parseYuanToCents(value);
   if (!cents) {
-   this.setData({settlementRateError:'每分金额需在 0.01～10000 元之间，最多两位小数。'});
+   this.setData({settlementRateError:'每分金额需在 0.01～10000 金币之间，最多两位小数。'});
   } else if (this.data.settlementRows.some(row => !Number.isSafeInteger(row.totalPoints * cents))) {
    this.setData({settlementRateValid:false, settlementRateError:'预计金额过大，请调低每分金额。'});
   }

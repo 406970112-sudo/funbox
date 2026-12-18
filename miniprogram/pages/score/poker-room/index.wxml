@@ -497,12 +497,12 @@
         <text class="field-label">每分金额</text>
         <view class="choices">
           <button wx:for="{{settlementRates}}" wx:key="*this" class="choice {{item === settlementRateInput ? 'selected' : ''}}"
-            data-rate="{{item}}" bindtap="chooseSettlementRate" aria-pressed="{{item === settlementRateInput}}" disabled="{{busy}}">{{item}} 元</button>
+            data-rate="{{item}}" bindtap="chooseSettlementRate" aria-pressed="{{item === settlementRateInput}}" disabled="{{busy}}">{{item}} 金币</button>
         </view>
         <view class="settlement-rate-input">
           <text class="settlement-rate-prefix">自定义</text>
           <input class="settlement-rate-field-input" type="digit" maxlength="8" placeholder="输入每分金额" aria-label="自定义每分金额" value="{{settlementRateInput}}" disabled="{{busy}}" bindinput="handleSettlementRateInput" />
-          <text class="settlement-rate-suffix">元/分</text>
+          <text class="settlement-rate-suffix">金币/分</text>
         </view>
         <text wx:if="{{settlementRateError}}" class="settlement-rate-error" role="alert">{{settlementRateError}}</text>
       </view>

@@ -253,7 +253,7 @@ test("a logged-in guest participant can bind the current room identity", async (
   delete storage.accessToken;
 });
 
-test("host settlement defaults to one yuan and submits the edited rate", async () => {
+test("host settlement defaults to one coin and submits the edited rate", async () => {
   settleCalls.length = 0;
   const page = createPage({
     isHost: true,
@@ -265,11 +265,11 @@ test("host settlement defaults to one yuan and submits the edited rate", async (
 
   page.openSettlement();
   assert.equal(page.data.settlementRateInput, "1");
-  assert.equal(page.data.settlementRows[0].amountText, "-¥8.00");
+  assert.equal(page.data.settlementRows[0].amountText, "-8.00 金币");
 
   page.handleSettlementRateInput({ detail: { value: "2.5" } });
   assert.equal(page.data.settlementRateValid, true);
-  assert.equal(page.data.settlementRows[0].amountText, "-¥20.00");
+  assert.equal(page.data.settlementRows[0].amountText, "-20.00 金币");
 
   await page.confirmSettlement();
   assert.equal(settleCalls.length, 1);
@@ -293,7 +293,7 @@ test("settlement warns about an unsent draft without changing the balance or sen
   });
   page.openSettlement();
   assert.match(page.data.settlementDraftNotice, /15 分.*不计入结算/);
-  assert.equal(page.data.settlementRows[0].amountText, "-¥8.00");
+  assert.equal(page.data.settlementRows[0].amountText, "-8.00 金币");
   await page.confirmSettlement();
   assert.match(content, /15 分.*不计入结算/);
   assert.equal(settleCalls.length, callsBefore);

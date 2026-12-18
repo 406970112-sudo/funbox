@@ -825,7 +825,7 @@ Page(
     async settle() {
       const { cents, hand } = this.data;
       const version = this.rateVersion;
-      if (!cents) return toast("每分 0.01～10000 元，最多两位小数");
+      if (!cents) return toast("每分 0.01～10000 金币，最多两位小数");
       const warning = hand && !hand.ended ? "未结束的第 " + hand.number + " 局将舍弃。" : "";
       if (
         await confirm(

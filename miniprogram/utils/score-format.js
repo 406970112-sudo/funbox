@@ -13,7 +13,7 @@ function formatCNY(value) {
   const cents = Math.trunc(Number(value) || 0);
   const sign = cents < 0 ? "-" : "";
   const absolute = Math.abs(cents);
-  return `${sign}¥${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")}`;
+  return `${sign}${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")} 金币`;
 }
 
 function formatScore(value) {

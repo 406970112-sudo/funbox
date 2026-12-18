@@ -673,9 +673,8 @@
       <view class="field settlement-rate-field">
         <text class="field-label">每分金额</text>
         <view class="settlement-rate-input">
-          <text class="settlement-rate-prefix">¥</text>
           <input class="settlement-rate-field-input" type="digit" placeholder="1" value="{{settlementRateInput}}" disabled="{{busy}}" bindinput="handleSettlementRateInput" />
-          <text class="settlement-rate-suffix">元/分</text>
+          <text class="settlement-rate-suffix">金币/分</text>
         </view>
         <text wx:if="{{settlementRateError}}" class="settlement-rate-error">{{settlementRateError}}</text>
       </view>
