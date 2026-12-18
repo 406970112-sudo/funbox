@@ -626,9 +626,8 @@ Page(
     onShareAppMessage() {
       const invite = lobbyInvite(this.room);
       return {
-        title: invite
-          ? "来【我的功能盒】玩炸金花，点击免密加入「" + this.room.title + "」"
-          : "来【我的功能盒】玩炸金花，约上好友在线对战、自动记分",
+        title: "来【你的功能盒】玩炸金花，" +
+          (invite ? "点击免密加入「" + this.room.title + "」" : "约上好友在线对战、自动记分"),
         path: invite
           ? invitePath(invite, this._tplPlacement)
           : "/packages/three-card/table/index?from=" + this._tplPlacement,

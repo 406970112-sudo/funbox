@@ -589,14 +589,14 @@ test("对战分享卡说明游戏、房间、免密加入方式和小程序名�
   const room = { ...game(3), hand: null, invite, limit: 6 };
   page.room = room;
   const card = page.onShareAppMessage();
-  for (const term of ["【我的功能盒】", "炸金花", "点击免密加入", room.title]) assert.ok(card.title.includes(term));
+  assert.equal(card.title, "来【你的功能盒】玩炸金花，点击免密加入「" + room.title + "」");
   assert.equal(card.imageUrl, "/packages/three-card/art/share.png");
   assert.deepEqual(inviteFrom(card.path), { from: "recent", invite });
   for (const patch of [{ me: 1 }, { limit: 3 }, { hand: {} }, { final: {} }]) {
     page.room = { ...room, ...patch };
     const generic = page.onShareAppMessage();
     assert.equal(generic.path, "/packages/three-card/table/index?from=recent");
-    assert.match(generic.title, /【我的功能盒】.*炸金花/);
+    assert.match(generic.title, /【你的功能盒】.*炸金花/);
     assert.doesNotMatch(generic.title, /加入/);
   }
 });

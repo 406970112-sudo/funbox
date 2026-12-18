@@ -60,11 +60,12 @@ label + label {border-top:1rpx solid var(--line)}
 .mode-entry.role-skin .entry-brand {color:var(--role-accent)}
 .resume {font-size:28rpx;min-height:72rpx;margin-bottom:18rpx}
 .room-create .create-cap {padding-bottom:0}
-.create-cap-info,.create-rules,.create-time,.create-details {display:flex;align-items:center}
+.create-cap-info,.create-rules,.create-time {display:flex;align-items:center}
 .create-cap-info,.create-rules {justify-content:space-between;gap:10rpx}
 .create-cap-info {border-top:2rpx solid #e9eff9}
 .create-cap-info text {font-weight:500;color:var(--create-ink)}
 .room-create .create-custom,.room-create .create-details {
+  display:flex;align-items:center;justify-content:center;
   flex:none;margin:0;padding:0;min-height:44px;background:transparent;
   font-size:25rpx;line-height:1.5;font-weight:600;color:var(--create-blue);
 }
@@ -75,7 +76,7 @@ label + label {border-top:1rpx solid var(--line)}
   content:"";position:absolute;left:9rpx;top:4rpx;width:5rpx;height:6rpx;
   border:solid currentColor;border-width:0 0 2rpx 2rpx;
 }
-.room-create .create-details {color:#46649d;gap:9rpx;font-weight:500}
+.room-create .create-details {padding-right:6rpx;color:#46649d;gap:9rpx;font-weight:500}
 .create-arrow {width:11rpx;height:11rpx;border:solid currentColor;border-width:2rpx 2rpx 0 0;transform:rotate(45deg)}
 .room-create .create-rules + .create-submit {margin-top:10rpx}
 .scan-card {padding-top:42rpx}

@@ -1,0 +1,98 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createDemo } = require("./room");
+
+function setup() {
+  let now = 100000;
+  const demo = createDemo(() => now);
+  demo.automatic(false);
+  const send = (action, fields) =>
+    demo.send({ action, code: demo.room?.code, version: demo.room?.version, ...fields });
+  const create = () => {
+    send("create", { title: "周末好友局", name: "小北", password: "666666", limit: 3, cap: 10 });
+    demo.addFriend();
+    demo.addFriend();
+    for (const i of [1, 2]) demo.step(i, { action: "ready", yes: true });
+    return send("start");
+  };
+  return {
+    demo,
+    send,
+    create,
+    tick: (ms) => {
+      now += ms;
+    },
+  };
+}
+
+test("加入需要正确的房间号和密码，支持取消准备与离开", () => {
+  const { demo, send } = setup();
+  const credentials = { name: "小北", code: "683291", password: "666666" };
+  assert.throws(() => send("join", { ...credentials, code: "111111" }), { code: "score_not_found" });
+  assert.throws(() => send("join", { ...credentials, password: "123456" }), {
+    code: "score_room_password_invalid",
+  });
+  const guest = send("join", credentials);
+  assert.equal(guest.me, 2);
+  assert.equal(new Set(guest.members.map((m) => m.avatar)).size, 3);
+  assert.equal(guest.invite, "");
+  assert.throws(() => send("rename", { name: "小芸" }), { code: "score_nickname_conflict" });
+  assert.equal(send("ready", { yes: true }).members[2].ready, true);
+  assert.throws(() => send("start"), { code: "score_action_forbidden" });
+  assert.equal(send("ready", { yes: false }).members[2].ready, false);
+  assert.deepEqual(send("leave"), { left: true });
+  assert.equal(demo.room, null);
+});
+
+test("首轮看牌对同桌保密，超时弃牌，重放过期指令不会重复记分", () => {
+  const { demo, create, send, tick } = setup();
+  const first = create();
+  assert.ok(first.hand.players.every((p) => !p.cards));
+  const looked = send("look");
+  assert.equal(looked.hand.players[0].cards.length, 3);
+  assert.equal(demo.choose(1).hand.players[0].cards, undefined);
+  demo.choose(0);
+  tick(30001);
+  assert.throws(() => send("call"), { code: "score_version_conflict" });
+  const next = send("sync");
+  assert.equal(next.hand.players[0].out, "超时弃牌");
+  assert.equal(next.hand.turn, 1);
+  tick(30001);
+  assert.equal(send("sync").records.length, 1);
+  assert.equal(send("sync").records.length, 1);
+});
+
+test("全场表决、喜钱、再来一局和舍弃未完成局的总结算", () => {
+  const { demo, create, send } = setup();
+  create();
+  const g = demo.room.game;
+  [
+    [12, 25, 38],
+    [1, 14, 6],
+    [10, 18, 34],
+  ].forEach((cards, i) => {
+    g.players[i].cards = cards;
+  });
+  send("raise", { price: 5 });
+  for (const i of [1, 2]) demo.step(i, { action: "call" });
+  const poll = send("propose").hand.vote.id;
+  for (const i of [1, 2]) demo.step(i, { action: "vote", yes: true, poll });
+  const result = send("sync");
+  assert.equal(result.hand.players[0].bonus, 40);
+  assert.ok(result.records[0].players.every((p) => !p.cards));
+  const rematch = send("rematch").rematch.id;
+  for (const i of [1, 2]) demo.step(i, { action: "respond", yes: true, poll: rematch });
+  const next = send("sync");
+  assert.equal(next.hand.number, 2);
+  assert.equal(next.hand.turn, 1);
+  const { final } = send("settle", { cents: 50 });
+  assert.equal(final.excluded, 2);
+  assert.deepEqual(
+    final.rows.map((p) => p.amount),
+    [2600, -1300, -1300],
+  );
+  assert.deepEqual(
+    final.transfers.map((t) => t.amountCents),
+    [1300, 1300],
+  );
+});
