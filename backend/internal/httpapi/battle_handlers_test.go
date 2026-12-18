@@ -192,6 +192,9 @@ func TestBattleSignedInRoom(t *testing.T) {
 	registered := scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
 		"username": "13800138001", "password": "password-123", "displayName": "Host", "securityQuestion": "Question?", "securityAnswer": "Answer",
 	}, "", 201)
+	if _, _, err := authService.UpdateAvatar(context.Background(), registered.User.ID, "host.jpg"); err != nil {
+		t.Fatal(err)
+	}
 	endpoint := server.URL + "/api/v1/miniprogram/three-card?placement=recent"
 	scoreRequestJSON[map[string]string](t, server.Client(), "POST", endpoint, score.BattleCommand{Action: "guest"}, "", 403)
 	cmd := score.BattleCommand{Action: "create", Title: "好友房", Name: "房主", Password: "3256", Cap: 10, Limit: 6, RequestID: "create"}
@@ -210,8 +213,32 @@ func TestBattleSignedInRoom(t *testing.T) {
 	user := scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
 		"username": "13800138002", "password": "password-123", "displayName": nickname, "securityQuestion": "Question?", "securityAnswer": "Answer",
 	}, "", 201)
+	if _, _, err := authService.UpdateAvatar(context.Background(), user.User.ID, "guest.png"); err != nil {
+		t.Fatal(err)
+	}
+	scoreRequestJSON[map[string]string](t, server.Client(), "POST", endpoint, map[string]string{
+		"action": "join", "invite": host.Invite, "requestId": "spoof", "avatarUrl": "https://example.com/other.png",
+	}, user.AccessToken, 400)
 	joined := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, score.BattleCommand{Action: "join", Invite: host.Invite, RequestID: "join"}, user.AccessToken, 200)
 	if joined.Me != 1 || joined.Members[1].Name != nickname {
 		t.Fatal("account display name not used in full")
+	}
+	if joined.Members[0].AvatarURL != "/avatars/host.jpg" || joined.Members[1].AvatarURL != "/avatars/guest.png" {
+		t.Fatalf("missing account avatars: %+v", joined.Members)
+	}
+	restored = scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, sync, registered.AccessToken, 200)
+	if restored.Members[0] != joined.Members[0] || restored.Members[1] != joined.Members[1] {
+		t.Fatal("host and guest disagree on seat profiles")
+	}
+	noPhoto := scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
+		"username": "13800138003", "password": "password-123", "displayName": "新人", "securityQuestion": "Question?", "securityAnswer": "Answer",
+	}, "", 201)
+	join := score.BattleCommand{Action: "join", Invite: host.Invite, RequestID: "first"}
+	first := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, join, noPhoto.AccessToken, 200)
+	join.RequestID = "rejoin"
+	again := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, join, noPhoto.AccessToken, 200)
+	seat := first.Members[first.Me]
+	if seat.AvatarURL != "" || seat.AvatarPreset == "" || again.Members[again.Me] != seat {
+		t.Fatalf("missing or unstable random avatar: %+v", seat)
 	}
 }

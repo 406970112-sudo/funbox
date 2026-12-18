@@ -80,7 +80,7 @@
 <view class="lobby-seat-grid">
   <view wx:for="{{members}}" wx:key="id" class="lobby-seat-card {{item.i === me ? 'lobby-seat-self' : ''}}">
     <view class="member-face">
-      <template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'avatar'}}"/>
+      <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
     </view>
     <view class="lobby-seat-copy">
       <view class="lobby-seat-name-row">

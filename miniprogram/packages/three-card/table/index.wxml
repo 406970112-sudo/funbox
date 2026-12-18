@@ -163,7 +163,7 @@
         <image class="felt" mode="scaleToFill" src="/packages/three-card/art/blue-table.png"/>
         <view wx:for="{{hand.others}}" wx:key="id" class="seat {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <view class="portrait">
-            <template is="portrait" data="{{p:item,progress:progress, self, avatarUrl, accountInitial}}" />
+            <template is="portrait" data="{{p:item,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}" />
             <view wx:if="{{hand.dealer === item.i}}" class="dealer">♛ 发牌</view>
             <text class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
           </view>
@@ -196,11 +196,11 @@
           <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look">{{hand.mine.kind}}</text>
         </view>
         <block wx:for="{{banners}}" wx:key="key" wx:for-item="notice">
-          <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, accountInitial}}"/>
+          <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:if="{{sheet || motionClass || !notice.animated}}" class="broadcast {{sheet ? 'above-sheet' : ''}} {{notice.duel ? 'versus' : ''}} b-{{notice.kind}}" aria-live="polite">
             <view class="broadcast-card">
               <view class="b-face b-left">
-                <template is="battle-avatar" data="{{p:hand.players[notice.seat], self, avatarUrl, accountInitial, size:'banner-face'}}"/>
+                <template is="battle-avatar" data="{{p:hand.players[notice.seat], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'banner-face'}}"/>
                 <text wx:if="{{notice.kind === 'duel'}}" class="crown">👑</text>
               </view>
               <block wx:if="{{notice.duel}}">
@@ -212,7 +212,7 @@
                   <view class="rivals b-gold"><text>{{notice.name}}</text>获胜</view>
                   <view class="rivals"><text>{{notice.targetName}}</text>出局</view>
                 </view>
-                <view class="b-face b-right"><template is="battle-avatar" data="{{p:hand.players[notice.target], self, avatarUrl, accountInitial, size:'banner-face'}}"/></view>
+                <view class="b-face b-right"><template is="battle-avatar" data="{{p:hand.players[notice.target], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'banner-face'}}"/></view>
                 <text wx:if="{{notice.kind === 'challenge'}}" class="swords">⚔️</text>
               </block>
               <block wx:else>
@@ -241,7 +241,7 @@
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}}">
       <view class="row stats">
         <view class="self {{hand.mine.acting ? 'acting' : ''}}">
-          <view class="portrait"><template is="portrait" data="{{p:hand.mine,progress:progress, self, avatarUrl, accountInitial}}"/><view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌">♛</view></view>
+          <view class="portrait"><template is="portrait" data="{{p:hand.mine,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/><view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌">♛</view></view>
           <view>我 · {{hand.mine.seen ? '已看' : '闷牌'}}<view class="balance"><image src="/packages/three-card/art/chip.png" mode="aspectFit"/>{{fx.seats[me].balance}}</view></view>
         </view>
         <view class="current">{{hand.ended && !fx.finished ? '结算中' : hand.status}}<view wx:if="{{!hand.ended}}" class="clock">{{left}} 秒</view></view>
@@ -279,7 +279,7 @@
       </view>
       <view wx:if="{{final.excluded}}" class="warning">第 {{final.excluded}} 局未完成，未计入本次结算。</view>
       <view class="box"><view class="heading">全桌结算</view>
-        <template is="amounts" data="{{rows: final.rows, self, avatarUrl, accountInitial}}" />
+        <template is="amounts" data="{{rows: final.rows, self, avatarUrl, avatarFallbackUrl, failedAvatars}}" />
         <view wx:if="{{final.rounded}}" class="hint">不足一分钱的尾差按入座顺序分配</view>
       </view>
       <view class="box"><view class="heading">转账建议</view>

@@ -5,7 +5,8 @@
 - 首页「发现更多」、发现页「全部工具 / 趣味娱乐」及搜索、最近使用进入 [原生分包](../miniprogram/packages/three-card/table/index.js)。已有 `poker` 继续承担线下记分，两项功能可分别配置。
 - 入口管理中的 `three-card` 默认向所有人开放。可分别勾选首页、发现、最近使用，设置开放对象、维护状态或全局关闭。分享和小程序码记录来源位置，页面启动、模板请求和房间接口都要通过对应检查。
 - [默认模板](../backend/internal/miniadmin/pilots/game.threeCard.json) 的页面标识为 `game.threeCard`。沿用协议 3 的介绍、房间入口、座位、牌桌、操作和结果区块。管理端可以改文案和区块样式。发牌、判胜、扣分、分享路径和身份判断固定在本地代码及服务端。
-- 入口插画使用主包 `assets/icons/battle-cards.png`，牌桌、筹码、默认头像和 5∶4 邀请封面使用对战分包的 `art` 目录。登录后，本机按成员 ID 在建房、等待、对战和战绩中显示「我的」头像。预设图失效后使用账号图片，再失败则显示账号昵称首字。访客和其他座位使用分包内的默认头像。
+- 入口插画使用主包 `assets/icons/battle-cards.png`，牌桌、筹码、默认头像和 5∶4 邀请封面使用对战分包的 `art` 目录。
+- 房主和加入者入座时优先使用「我的」中保存的头像，包括自己选的男生或女生头像。同桌玩家可见。游客和未设置头像的账号由服务端从其余分类中随机抽取，同桌随机头像不重复。预设 ID 随座位保留，重连、续局和结算沿用同一张。旧房间只有座位编号，或账号图片加载失败时，使用对战分包中可分配的头像。
 - 等待页与麻将记分共用[房主底栏](../miniprogram/templates/lobby-host-actions.wxml)和[房间样式](../miniprogram/pages/score/room/lobby.wxss)。满 3 人且全员准备可开局。返回首页保留牌局，首局前可取消房间，有战绩后请用「总结算」结束。
 
 ## 联机行为
@@ -29,6 +30,7 @@
 ## 服务与发布
 
 - 先发布 Go 后端，再发布小程序分包。服务启动时自动创建 `battle_rooms` 和 `battle_receipts`。房间在最后一次状态变更七天后过期，后续建房会清理过期房间及命令回执。
+- 新增头像或调整[个人资料分类](../miniprogram/utils/avatar-presets.js)后，在仓库根目录运行 `node scripts/sync-mini-avatars.cjs`，同步两个分包的 JPEG 并生成[服务端随机名单](../backend/internal/score/battle_avatars.go)。只排除「男生」「女生」两个分类。旧版分包不认识的预设 ID 会按座位编号回退到包内图片。
 - [房间接口](../backend/internal/httpapi/battle_handlers.go) 使用 `POST /api/v1/miniprogram/three-card?placement=home|discover|recent`。消息通道复用现有 `/api/v1/realtime/ws`，确保网关支持 WebSocket 升级，沿用麻将房的 request 与 socket 域名配置。
 - [房间服务](../backend/internal/score/battle_room.go) 在事务内按服务端时钟补算超时并校验版本和操作编号。所有客户端离线时不保留后台计时任务，再次读取或操作时按原截止时间追赶。多人投票使用表决编号，允许并发回应。WebSocket 只推送房间号和版本，客户端按当前身份拉取快照，断开后用短轮询补齐。当前实时通知沿用进程内 Hub，跨实例通过轮询收敛。
 - 小程序码复用 `WECHAT_MINIPROGRAM_APP_ID` 和 `WECHAT_MINIPROGRAM_APP_SECRET`。房主在等待页有空位时请求 `qr`，目标固定为 `packages/three-card/table/index`。请求的 `envVersion` 跟随当前微信版本，缺省时使用 `WECHAT_MINIPROGRAM_ENV_VERSION`。体验版和开发版不校验正式版路径，正式版沿用 `WECHAT_MINIPROGRAM_CHECK_PATH`。不改变麻将码配置。
@@ -39,6 +41,7 @@
 
 ```sh
 node scripts/sync-mini-templates.cjs --check
+node scripts/sync-mini-avatars.cjs --check
 node docs/miniprogram-template-v1/check.cjs
 node --test miniprogram/tests/*.test.js
 (cd backend && go test ./...)

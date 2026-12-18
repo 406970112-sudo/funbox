@@ -1,6 +1,6 @@
 require("./helpers/native-controller.cjs");
-const test=require('node:test');const assert=require('node:assert/strict');const calls=[];let finishAction;let apiError;let readRoom;let startRoomRequest;
-const apiPath=require.resolve('../utils/score-api');require.cache[apiPath]={id:apiPath,filename:apiPath,loaded:true,exports:{getScoreRoom:()=>readRoom(),getScoreErrorMessage:e=>e.message,confirmPokerBonuses:async(c,r,h,bonuses)=>{calls.push({bonuses,h});return {...r,version:r.version+1,currentZhaJinHuaHand:null};},settleScoreRoom:async(c,r,rate)=>{calls.push({settleRate:rate});return {...r,version:r.version+1,status:'settled'};},pokerAction:(c,r,h,input)=>{calls.push({c,r,h,input});if(apiError)return Promise.reject(apiError);return new Promise(resolve=>finishAction=resolve);},startScoreRoom:async(c,r)=>{calls.push({startRoom:r.version});if(startRoomRequest)return startRoomRequest(r);return {...r,status:'active',version:r.version+1};},startPokerHand:async(c,r)=>{calls.push({startHand:r.version});return {...r,version:r.version+1};},updatePokerSettings:async(c,r,settings)=>{calls.push({updateSettings:settings});return {...r,zhaJinHuaSettings:settings,version:r.version+1};},issueScoreInviteCode:async()=>{calls.push({nativeInvite:true});return {imageBase64:'AA==',mediaType:'image/png'};},issueScoreInviteToken:async()=> 'invite'}};
+const test=require('node:test');const assert=require('node:assert/strict');const calls=[];let finishAction;let apiError;let settlementFailure;let readRoom;let startRoomRequest;
+const apiPath=require.resolve('../utils/score-api');require.cache[apiPath]={id:apiPath,filename:apiPath,loaded:true,exports:{getScoreRoom:()=>readRoom(),getScoreErrorMessage:e=>e.message,confirmPokerBonuses:async(c,r,h,bonuses)=>{calls.push({bonuses,h});return {...r,version:r.version+1,currentZhaJinHuaHand:null};},settleScoreRoom:async(c,r,rate)=>{calls.push({settleRate:rate});if(settlementFailure)throw settlementFailure;return {...r,version:r.version+1,status:'settled',centsPerPoint:rate,participants:r.participants.map(p=>({...p,amountCents:p.totalPoints*rate}))};},pokerAction:(c,r,h,input)=>{calls.push({c,r,h,input});if(apiError)return Promise.reject(apiError);return new Promise(resolve=>finishAction=resolve);},startScoreRoom:async(c,r)=>{calls.push({startRoom:r.version});if(startRoomRequest)return startRoomRequest(r);return {...r,status:'active',version:r.version+1};},startPokerHand:async(c,r)=>{calls.push({startHand:r.version});return {...r,version:r.version+1};},updatePokerSettings:async(c,r,settings)=>{calls.push({updateSettings:settings});return {...r,zhaJinHuaSettings:settings,version:r.version+1};},issueScoreInviteCode:async()=>{calls.push({nativeInvite:true});return {imageBase64:'AA==',mediaType:'image/png'};},issueScoreInviteToken:async()=> 'invite'}};
 let realtimeStatus;
 const realtimePath = require.resolve('../utils/score-realtime');
 require.cache[realtimePath] = { id: realtimePath, filename: realtimePath, loaded: true, exports: {
@@ -10,13 +10,13 @@ let savedSession;
 global.wx={env:{USER_DATA_PATH:'/tmp'},getFileSystemManager:()=>({writeFile:o=>o.success(),unlink:()=>{}}),getStorageSync:key=>key==='funboxScoreSessionV1'?savedSession||'':'',setStorageSync:()=>{},showModal:o=>o.success({confirm:true}),redirectTo:o=>calls.push(o)};
 let pageDefinition;global.Page=d=>pageDefinition=d;require('../pages/score/poker-room/index');const pokerDefinition=pageDefinition;
 const {derivePoker}=require('../utils/poker-state');
-function room(){return {id:'r',version:2,status:'active',gameType:'zhajinhua',maxPlayers:4,centsPerPoint:50,selfParticipantId:'a',zhaJinHuaSettings:{antePoints:1,maxBetPoints:20,compareThreshold:3},participants:[{id:'a',displayName:'甲',role:'host',status:'active',seatStatus:'seated',totalPoints:0},{id:'b',displayName:'乙',status:'active',seatStatus:'seated',totalPoints:0}],currentZhaJinHuaHand:{id:'h',phase:'betting',number:1,currentBetPoints:2,players:[{participantId:'a',status:'active'},{participantId:'b',status:'active'}],currentTurnParticipantId:'a'}};}
+function room(){return {id:'r',version:2,status:'active',gameType:'zhajinhua',maxPlayers:4,centsPerPoint:50,selfParticipantId:'a',zhaJinHuaSettings:{antePoints:1,maxBetPoints:20,compareThreshold:3},participants:[{id:'a',displayName:'甲',role:'host',status:'active',seatStatus:'seated',totalPoints:0},{id:'b',displayName:'乙',status:'active',seatStatus:'seated',totalPoints:0}],currentZhaJinHuaHand:{id:'h',phase:'betting',circleNumber:2,number:1,currentBetPoints:2,players:[{participantId:'a',status:'active'},{participantId:'b',status:'active'}],currentTurnParticipantId:'a'}};}
 function page(r=room()){return {...pokerDefinition,credential:{token:'token'},data:{...pokerDefinition.data,room:r,poker:derivePoker(r,'a')},setData(patch,cb){for(const [key,value] of Object.entries(patch)){if(key.includes('.')){const [a,b]=key.split('.');this.data[a][b]=value;}else this.data[key]=value;}if(cb)cb();},startRealtime(){},startPolling(){},maybeBindParticipantAccount(){},ensureInviteToken:async()=>{},ensureInviteCode(){},renderInviteCode(){},refreshRoom:pokerDefinition.refreshRoom};}
-test.beforeEach(()=>{calls.length=0;startRoomRequest=null;apiError=null;savedSession=null;readRoom=async()=>{throw new Error('read unavailable');};});
+test.beforeEach(()=>{calls.length=0;startRoomRequest=null;apiError=null;settlementFailure=null;savedSession=null;readRoom=async()=>{throw new Error('read unavailable');};});
 test('pending requests lock duplicate follow and restore paid compare on snapshot',async()=>{const p=page();const first=p.payCompare();p.payCompare();p.follow();assert.equal(calls.length,1);assert.equal(p.data.busy,true);const response=room();response.version=3;response.currentZhaJinHuaHand.phase='comparing';response.currentZhaJinHuaHand.pendingComparison={actorParticipantId:'a',points:2};finishAction(response);await first;assert.equal(p.data.sheet,'compare');assert.equal(p.data.poker.comparePending,true);assert.equal(p.data.poker.canAct,false);assert.equal(p.data.busy,false);});
 test('offline blocks writes and conflicts apply authoritative snapshot without replay',async()=>{const p=page();p.data.offline=true;p.updatePoker();await p.follow();assert.equal(calls.length,0);p.data.offline=false;p.updatePoker();const response=room();response.version=4;response.currentZhaJinHuaHand.currentTurnParticipantId='b';apiError={message:'版本变化',snapshot:response};await p.follow();assert.equal(calls.length,1);assert.equal(p.data.room.version,4);assert.equal(p.data.poker.canAct,false);assert.equal(p.data.errorMessage,'版本变化');});
 test('starting first hand uses returned room version after room start',async()=>{const r=room();r.status='waiting';r.currentZhaJinHuaHand=null;const p=page(r);await p.startHand();assert.deepEqual(calls,[{startRoom:2},{startHand:3}]);assert.equal(p.data.room.version,4);});
-test('unlimited room can save next-hand settings',async()=>{const r=room();r.maxPlayers=0;r.currentZhaJinHuaHand=null;const p=page(r);p.data.settingsDraft={...r.zhaJinHuaSettings,antePoints:2,maxBetPoints:10,baoziBonusPoints:20,shunjinBonusPoints:10};await p.saveSettings();const saved=calls.find(call=>call.updateSettings);assert.ok(saved);assert.deepEqual(saved.updateSettings,{rulesVersion:2,antePoints:2,maxBetPoints:10,compareThreshold:3,baoziBonusPoints:20,shunjinBonusPoints:10});assert.equal(p.data.errorMessage,'');});
+test('unlimited room can save next-hand settings',async()=>{const r=room();r.maxPlayers=0;r.currentZhaJinHuaHand=null;const p=page(r);p.data.settingsDraft={...r.zhaJinHuaSettings,antePoints:2,maxBetPoints:10,baoziBonusPoints:20,shunjinBonusPoints:10};await p.saveSettings();const saved=calls.find(call=>call.updateSettings);assert.ok(saved);assert.deepEqual(saved.updateSettings,{rulesVersion:2,antePoints:2,maxBetPoints:10,baoziBonusPoints:20,shunjinBonusPoints:10});assert.equal(p.data.errorMessage,'');});
 test('generic room entry routes poker snapshots and retains invite credentials',()=>{require('../pages/score/room/index');const d=pageDefinition;const p={...d,data:{inviteScene:'scene-a'}};assert.equal(p.routePoker({gameType:'zhajinhua',id:'r'},true),true);assert.match(calls[0].url,/poker-room\/index\?scene=scene-a/);assert.equal(p.routePoker({gameType:'mahjong'},false),false);});
 test('network recovery keeps writes paused until a successful current read completes',async()=>{const p=page();p.data.roomId='r';p.data.offline=true;let answer;readRoom=()=>new Promise(resolve=>answer=resolve);const syncing=p.handleNetwork({isConnected:true});assert.equal(p.data.poker.canAct,false);await p.follow();assert.equal(calls.length,0);answer(room());await syncing;assert.equal(p.data.poker.canAct,true);});
 test('poker failed recovery remains paused, equal-version later read resumes and hidden response cannot reopen',async()=>{const p=page();p.data.roomId='r';p.data.offline=true;readRoom=async()=>{throw new Error('unavailable');};const failed=p.handleNetwork({isConnected:true});await failed;assert.equal(p.data.networkSyncing,true);assert.equal(p.data.poker.canAct,false);let answer;readRoom=()=>new Promise(resolve=>answer=resolve);const retry=p.refreshRoom();answer(room());await retry;assert.equal(p.data.networkSyncing,false);assert.equal(p.data.poker.canAct,true);await p.handleNetwork({isConnected:false});const pending=p.handleNetwork({isConnected:true});p.onHide();answer(room());await pending;assert.equal(p.data.networkSyncing,true);});
@@ -24,7 +24,7 @@ test('poker confirmations block repeated dialogs and network loss before confirm
 
 test('original invite restores matching left guest identity instead of joining again',async()=>{savedSession={roomId:'r',guestToken:'saved-guest',participantId:'a'};const p=page();let loaded=0;p.loadRoom=async()=>{loaded++;};await p.prepareInvitePreview(async()=>({room:{id:'r',gameType:'zhajinhua'}}));assert.equal(loaded,1);assert.equal(p.credential.token,'saved-guest');assert.equal(p.data.roomId,'r');assert.notEqual(p.data.joinNeeded,true);});
 test('confirmation opened on one hand cannot mutate a newer unseen hand',async()=>{const p=page();let answer;const original=wx.showModal;wx.showModal=o=>answer=o.success;const pending=p.fold();const newer=room();newer.version=5;newer.currentZhaJinHuaHand.id='h2';p.data.room=newer;p.updatePoker();answer({confirm:true});await pending;wx.showModal=original;assert.equal(calls.length,0);assert.match(p.data.errorMessage,/变化/);});
-test('raise preview uses a new base and seen multiplier with exact money',()=>{const p=page();p.data.room.currentZhaJinHuaHand.players[0].seen=true;p.updatePoker();p.field({currentTarget:{dataset:{field:'raiseBase'}},detail:{value:'7'}});assert.equal(p.data.raiseCostPoints,14);assert.equal(p.data.raiseCostMoney,'¥7.00');});
+test('raise preview uses only the new base and seen multiplier',()=>{const p=page();p.data.room.currentZhaJinHuaHand.players[0].seen=true;p.updatePoker();p.field({currentTarget:{dataset:{field:'raiseBase'}},detail:{value:'7'}});assert.equal(p.data.raiseCostPoints,14);assert.equal(p.data.raiseCostMoney,undefined);});
 test('background polling preserves unsubmitted comparison payment and paid-result drafts',async()=>{const p=page();p.openCompare();assert.equal(p.data.sheet,'comparePay');await p.applyRoom(room());assert.equal(p.data.sheet,'comparePay');p.data.offline=true;await p.applyRoom(room());assert.equal(p.data.sheet,'comparePay');const paid=room();paid.currentZhaJinHuaHand.phase='comparing';paid.currentZhaJinHuaHand.pendingComparison={actorParticipantId:'a',points:2};p.data.offline=false;await p.applyRoom(paid);p.data.targetId='b';p.data.outcome='tie';await p.applyRoom(paid);assert.equal(p.data.sheet,'compare');assert.equal(p.data.targetId,'b');assert.equal(p.data.outcome,'tie');const next=room();next.version=3;next.currentZhaJinHuaHand.currentTurnParticipantId='b';await p.applyRoom(next);assert.equal(p.data.sheet,'');assert.equal(p.data.targetId,'');});
 test('active between-hand poker keeps expanded QR across polls and requests native code',async()=>{const r=room();r.currentZhaJinHuaHand=null;r.zhaJinHuaSettings.rulesVersion=2;const p=page(r);p.data.qrExpanded=true;p.data.inviteToken='invite';p.data.isHost=true;p.ensureInviteCode=pokerDefinition.ensureInviteCode;await p.ensureInviteCode();assert.match(p.data.qrImageSrc,/score-invite-r/);assert.equal(calls.filter(c=>c.nativeInvite).length,1);await p.applyRoom(r);assert.equal(p.data.qrExpanded,true);assert.match(p.data.qrImageSrc,/score-invite-r/);assert.equal(calls.filter(c=>c.nativeInvite).length,1);});
 
@@ -37,7 +37,147 @@ test('unchanged waiting snapshot updates sync timestamp without repainting cards
 
 test('default no-bonus action submits empty bonuses and completes hand',async()=>{const r=room();r.currentZhaJinHuaHand.phase='bonus';const p=page(r);await p.applyRoom(r);await p.confirmBonus({currentTarget:{dataset:{none:true}}});assert.deepEqual(calls,[{bonuses:[],h:'h'}]);assert.equal(p.data.poker.betweenHands,true);});
 test('checked bonus draft submits selected players only',async()=>{const r=room();r.currentZhaJinHuaHand.phase='bonus';const p=page(r);await p.applyRoom(r);p.enableBonuses();p.chooseBonus({currentTarget:{dataset:{id:'b',kind:'shunjin'}}});p.toggleBonusCheck();await p.confirmBonus({currentTarget:{dataset:{}}});assert.deepEqual(calls,[{bonuses:[{participantId:'b',kind:'shunjin'}],h:'h'}]);});
-test('settle action uses fixed room rate and closes the ledger',async()=>{const r=room();r.currentZhaJinHuaHand=null;const p=page(r);await p.applyRoom(r);p.data.sheet='ledger';await p.settle();assert.deepEqual(calls,[{settleRate:50}]);assert.equal(p.data.sheet,'');assert.equal(p.data.poker.ended,true);});
+test('host previews quick and custom rates for the whole table before confirming', async t => {
+ const r = room();
+ r.currentZhaJinHuaHand = null;
+ r.participants[0].totalPoints = 7;
+ Object.assign(r.participants[1], {seatStatus:'left',totalPoints:-7});
+ const p = page(r);
+ t.after(() => p.onHide());
+ await p.applyRoom(r);
+ p.data.sheet = 'ledger';
+ p.openSettlement();
+ assert.equal(p.data.settlementOpen,true);
+ assert.equal(p.data.sheet,'');
+ assert.equal(p.data.settlementRateInput,'1');
+ assert.deepEqual(p.data.settlementRates,['0.1','0.5','1']);
+ for (const [rate, expected] of [['0.1','-¥0.70'],['0.5','-¥3.50'],['1','-¥7.00']]) {
+  p.chooseSettlementRate({currentTarget:{dataset:{rate}}});
+  assert.equal(p.data.settlementRows[1].amountText,expected);
+ }
+ for (const value of ['','0','0.001','10000.01','-1']) {
+  p.handleSettlementRateInput({detail:{value}});
+  assert.equal(p.data.settlementRateValid,false);
+  await p.confirmSettlement();
+ }
+ assert.equal(calls.length,0);
+ p.handleSettlementRateInput({detail:{value:'0.37'}});
+ assert.deepEqual(p.data.settlementRows.map(row=>row.amountText),['¥2.59','-¥2.59']);
+ await p.applyRoom({...r,version:3});
+ assert.equal(p.data.settlementRateInput,'0.37');
+ await p.confirmSettlement();
+ assert.deepEqual(calls,[{settleRate:37}]);
+ assert.equal(p.data.settlementOpen,false);
+ assert.equal(p.data.poker.rateMoney,'¥0.37');
+ assert.equal(p.data.poker.members[1].money,'-¥2.59');
+});
+
+test('a settlement conflict keeps the custom rate and allows retry on the updated balances', async t => {
+ const r = {...room(),currentZhaJinHuaHand:null};
+ const p = page(r);
+ t.after(() => p.onHide());
+ await p.applyRoom(r);
+ p.openSettlement();
+ p.handleSettlementRateInput({detail:{value:'0.25'}});
+ const next = structuredClone(r);
+ next.version++;
+ next.participants[0].totalPoints = 3;
+ next.participants[1].totalPoints = -3;
+ settlementFailure = {message:'版本变化',snapshot:next};
+ await p.confirmSettlement();
+ assert.equal(p.data.settlementError,'版本变化');
+ assert.equal(p.data.settlementRows[1].amountText,'-¥0.75');
+ assert.equal(p.data.settlementRateInput,'0.25');
+ assert.equal(p.data.settlementOpen,true);
+ assert.equal(p.data.poker.canManage,true);
+ settlementFailure = null;
+ await p.confirmSettlement();
+ assert.equal(p.data.poker.ended,true);
+ assert.deepEqual(calls,[{settleRate:25},{settleRate:25}]);
+});
+
+test('only the host between hands may settle and a new hand invalidates the preview', async () => {
+ const p = page();
+ await p.applyRoom(room());
+ p.openSettlement();
+ assert.equal(p.data.settlementOpen,false);
+ await p.applyRoom({...room(),version:3,currentZhaJinHuaHand:null,selfParticipantId:'b'});
+ p.openSettlement();
+ assert.equal(p.data.settlementOpen,false);
+ await p.applyRoom({...room(),version:4,currentZhaJinHuaHand:null});
+ p.openSettlement();
+ assert.equal(p.data.settlementOpen,true);
+ await p.applyRoom({...room(),version:5});
+ assert.equal(p.data.settlementOpen,false);
+ await p.confirmSettlement();
+ assert.deepEqual(calls,[]);
+});
+
+test('proposing showdown waits for consent and a veto restores the same turn without another proposal', async () => {
+ const r = room();
+ r.currentZhaJinHuaHand.circleNumber = 1;
+ const p = page(r);
+ await p.proposeShowdown();
+ await p.payCompare();
+ assert.equal(calls.length,0);
+ await p.applyRoom({...room(),version:3});
+ const proposing = p.proposeShowdown();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls[0].input,{actionType:'showdown_propose'});
+ const voting = {...room(),version:4};
+ Object.assign(voting.currentZhaJinHuaHand,{phase:'voting',showdownProposed:true,showdownVote:{version:4,agreedParticipantIds:['a']}});
+ finishAction(voting);
+ await proposing;
+ assert.equal(p.data.poker.canVote,false);
+ assert.equal(p.data.poker.canAct,false);
+ const resumed = {...room(),version:5};
+ resumed.currentZhaJinHuaHand.showdownProposed = true;
+ await p.applyRoom(resumed);
+ assert.equal(p.data.poker.canCompare,true);
+ assert.equal(p.data.poker.canPropose,false);
+});
+
+test('vote timeout refreshes the server snapshot without charging or passing the turn', async t => {
+ t.mock.timers.enable({apis:['setTimeout','Date'], now: Date.now()});
+ const r = {...room(),version:4};
+ Object.assign(r.currentZhaJinHuaHand, {phase:'voting',showdownProposed:true,
+  showdownVote:{version:4,agreedParticipantIds:['a'],expiresAt:new Date(Date.now()+30000).toISOString()}});
+ const p = page();
+ t.after(()=>p.onHide());
+ await p.applyRoom(r);
+ assert.equal(p.data.poker.canAct,false);
+ let refresh;
+ const resumed = {...room(),version:4};
+ resumed.currentZhaJinHuaHand.showdownProposed = true;
+ p.refreshRoom = () => { refresh = p.applyRoom(resumed); };
+ t.mock.timers.tick(29000);
+ assert.equal(refresh,undefined);
+ t.mock.timers.tick(1500);
+ assert.ok(refresh);
+ await refresh;
+ assert.equal(p.data.poker.canAct,true);
+ assert.equal(p.data.poker.canPropose,false);
+ assert.deepEqual(calls,[]);
+});
+
+test('a guest can veto once from a restored vote, but cannot respond to a stale proposal', async () => {
+ const r = {...room(),selfParticipantId:'b',version:6};
+ Object.assign(r.currentZhaJinHuaHand,{phase:'voting',showdownProposed:true,showdownVote:{version:5,agreedParticipantIds:['a']}});
+ const p = page();
+ p.data.sheet = 'ledger';
+ await p.applyRoom(r);
+ assert.equal(p.data.sheet,'');
+ const vote = version => p.voteShowdown({currentTarget:{dataset:{outcome:'reject',version}}});
+ await vote(4);
+ assert.equal(calls.length,0);
+ const voting = vote(5);
+ await vote(5);
+ assert.equal(calls.length,1);
+ assert.deepEqual(calls[0].input,{actionType:'showdown_vote',outcome:'reject'});
+ finishAction({...room(),selfParticipantId:'b',version:7});
+ await voting;
+ assert.equal(p.data.poker.canVote,false);
+});
 test('unchanged waiting snapshot still checks account binding after login return',async()=>{const r=room();r.currentZhaJinHuaHand=null;const p=page(r);await p.applyRoom(r);let checks=0;p.maybeBindParticipantAccount=()=>checks++;await p.applyRoom({...r});assert.equal(checks,1);});
 test('poker delegates a single native network subscription to base and removes it on hide',()=>{const p=page();let added=0,removed=0,handler;wx.onNetworkStatusChange=f=>{added++;handler=f;};wx.offNetworkStatusChange=f=>{assert.equal(f,handler);removed++;};wx.getNetworkType=o=>o.success({networkType:'wifi'});p.onLoad({});p.onShow();assert.equal(added,1);p.onHide();assert.equal(removed,1);p.onUnload();assert.equal(removed,1);delete wx.onNetworkStatusChange;delete wx.offNetworkStatusChange;delete wx.getNetworkType;});
 
@@ -141,7 +281,7 @@ test('confirmed poker state and new turn are usable before chip geometry, and re
  const p = page(before);
  t.after(() => p.onHide());
  await p.applyRoom(after);
- assert.equal(p.data.poker.potMoney, '¥2.00');
+ assert.equal(p.data.poker.hand.potPoints, 4);
  assert.equal(p.data.poker.canAct, true);
  assert.equal(ticks.length, 1);
  ticks.shift()();
@@ -178,7 +318,7 @@ test('late geometry cannot restart a hidden poker effect and recovery only updat
  readRoom = async () => next;
  p.onShow();
  await p.refreshRoom();
- assert.equal(p.data.poker.potMoney, '¥3.00');
+ assert.equal(p.data.poker.hand.potPoints, 6);
  assert.equal(p.data.networkSyncing, false);
  assert.equal(ticks.length, 0);
  assert.deepEqual(p.data.pokerMotion, []);
@@ -221,7 +361,7 @@ test('a socket-only reconnect catches up without animating the missing action', 
  readRoom = async () => after;
  realtimeStatus('online');
  await p.refreshPromise;
- assert.equal(p.data.poker.potMoney, '¥2.00');
+ assert.equal(p.data.poker.hand.potPoints, 4);
  assert.equal(p.data.poker.canAct, true);
  assert.equal(ticks.length, 0);
  assert.deepEqual(p.data.pokerMotion, []);
@@ -247,7 +387,7 @@ test('a read already in flight cannot consume the post-reconnect poker baseline'
  finishPoll(before);
  await oldPoll;
  await p.refreshPromise;
- assert.equal(p.data.poker.potMoney, '¥2.00');
+ assert.equal(p.data.poker.hand.potPoints, 4);
  assert.equal(ticks.length, 0);
 
  const liveAction = structuredClone(after);

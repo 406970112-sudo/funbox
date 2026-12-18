@@ -1,5 +1,6 @@
 const { resetThemeAccess } = require("./theme");
 const { request, uploadFile } = require("./request");
+const { localAvatarPath, saveAvatarPhoto, removeAvatarPhoto } = require("./profile-avatar");
 const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");
 
 const USER_STORAGE_KEY = "funboxUser";
@@ -42,14 +43,14 @@ function saveSession(session) {
   }
   sessionRevision += 1;
   wx.setStorageSync(ACCESS_TOKEN_STORAGE_KEY, session.accessToken);
-  wx.setStorageSync(USER_STORAGE_KEY, session.user || null);
+  cacheUser(session.user || null);
   resetThemeAccess();
 }
 
 function clearSession() {
   sessionRevision += 1;
   wx.removeStorageSync(ACCESS_TOKEN_STORAGE_KEY);
-  wx.removeStorageSync(USER_STORAGE_KEY);
+  cacheUser(null);
   resetThemeAccess();
 }
 
@@ -203,27 +204,30 @@ async function uploadAvatar(filePath, { preset = false } = {}) {
   if (typeof url !== "string" || !url.trim() || url === previousUrl) {
     throw new Error("未获取到新头像，请重新进入个人资料确认。");
   }
-  return storeUpdatedUser(response, token, preset ? filePath : "");
+  return storeUpdatedUser(response, token, { filePath, preset });
 }
 
-function cacheUser(user, presetAvatarPath) {
-  // Retain the verified local copy across profile refreshes and nickname changes.
-  if (presetAvatarPath === undefined) {
-    const previous = getStoredUser();
-    if (previous && user.id && user.id === previous.id && user.avatarUrl && user.avatarUrl === previous.avatarUrl) {
-      presetAvatarPath = previous.presetAvatarPath;
-    }
+function cacheUser(user, upload) {
+  const previous = getStoredUser();
+  let localPath;
+  if (upload) {
+    localPath = upload.preset ? upload.filePath : saveAvatarPhoto(upload.filePath, user.avatarUrl);
+  } else if (user?.id && user.id === previous?.id && user.avatarUrl && user.avatarUrl === previous.avatarUrl) {
+    // Keep the local copy only for the same account and the same server image.
+    localPath = localAvatarPath(previous);
   }
-  const cached = presetAvatarPath ? { ...user, presetAvatarPath } : user;
-  wx.setStorageSync(USER_STORAGE_KEY, cached);
+  const cached = localPath ? { ...user, localAvatarPath: localPath } : user;
+  if (cached) wx.setStorageSync(USER_STORAGE_KEY, cached);
+  else wx.removeStorageSync(USER_STORAGE_KEY);
+  if (previous?.localAvatarPath && previous.localAvatarPath !== localPath) removeAvatarPhoto(previous);
   return cached;
 }
 
-function storeUpdatedUser(response, token, presetAvatarPath) {
+function storeUpdatedUser(response, token, upload) {
   if (!response || !response.user) throw new Error("未获取到更新后的个人信息，请重试。");
   // A late response must not restore an account after logout or account switching.
   if (!token || getAccessToken() !== token) return response.user;
-  const user = cacheUser(response.user, presetAvatarPath);
+  const user = cacheUser(response.user, upload);
   profileRevision += 1;
   return user;
 }

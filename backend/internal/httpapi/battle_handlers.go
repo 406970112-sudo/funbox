@@ -57,8 +57,11 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := "u:" + account.ID
-	if signed && (c.Action == "create" || c.Action == "join") && c.Name == "" {
-		c.Name = account.DisplayName
+	if signed && (c.Action == "create" || c.Action == "join") {
+		if c.Name == "" {
+			c.Name = account.DisplayName
+		}
+		c.AvatarURL = s.publicUser(account).AvatarURL
 	}
 	if !signed {
 		key, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Battle-Key"))

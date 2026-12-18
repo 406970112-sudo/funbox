@@ -108,9 +108,6 @@ label + label {border-top:1rpx solid var(--line)}
   background:linear-gradient(145deg,#4f7bff,#2d5bff);color:#fff;font-weight:900;
 }
 .create-avatar .account-initial {font-size:22rpx}
-.member-face .account-initial {font-size:30rpx}
-.portrait .account-initial {font-size:calc(var(--size) * .42)}
-.side .account-initial {font-size:9vw}
 .mode-lobby .lobby-footnote-row {font-size:21rpx;flex-wrap:wrap}
 .mode-lobby .settle {width:100%}
 
@@ -292,6 +289,24 @@ label + label {border-top:1rpx solid var(--line)}
 .cols {grid-template-columns:1.55fr repeat(3,1fr)}
 .cols>text:first-child,.amount>text:first-child {text-align:left}
 .amount text,.cols text {overflow-wrap:anywhere}
+.line.champion-row,.inside>button.champion-row {
+  width:calc(100% + 24rpx);margin:0 -12rpx;padding:14rpx 12rpx;
+  border-bottom-color:transparent;border-radius:18rpx;
+  background:linear-gradient(100deg,#ffe8ab,#fff0c5 20%,#fff9e6 64%,#fff0c6);
+  box-shadow:inset 0 0 0 2rpx #efc666;
+}
+.champion-player,.champion-info {display:flex;align-items:center;gap:6rpx;min-width:0;text-align:left}
+.champion-portrait {position:relative;flex:none}
+.champion-frame {position:absolute;top:-15rpx;left:-10rpx;width:80rpx;height:80rpx;pointer-events:none}
+.champion-info {flex-wrap:wrap;row-gap:2rpx}
+.champion-name {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}
+.champion-badge {
+  display:flex;align-items:center;justify-content:center;gap:4rpx;flex:none;
+  width:90rpx;height:38rpx;border-radius:20rpx;white-space:nowrap;
+  color:#713501;font-size:23rpx;line-height:1;font-weight:750;
+  background:linear-gradient(#ffe687,#ffd152 46%,#ffb127);
+  box-shadow:inset 0 0 0 1rpx #ec9b14,inset 0 3rpx 2rpx #fff7b1;
+}
 .small-faces {font-size:23rpx;display:flex;align-items:center;gap:5rpx}
 .small-faces text {background:#eff3fa;font-size:23rpx;padding:6rpx;font-weight:800;border-radius:8rpx}
 @keyframes beat {50%{transform:scale(1.07)}}

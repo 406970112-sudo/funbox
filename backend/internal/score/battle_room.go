@@ -27,6 +27,7 @@ type BattleCommand struct {
 	Password  string  `json:"password"`
 	Title     string  `json:"title"`
 	Name      string  `json:"name"`
+	AvatarURL string  `json:"-"` // Supplied only by the authenticated account.
 	Limit     int     `json:"limit"`
 	Cap       int     `json:"cap"`
 	Version   int64   `json:"version"`
@@ -118,7 +119,27 @@ var battleCode = regexp.MustCompile("^[0-9]{6}$")
 
 const battleNameLimit = 32 // Match the account display name limit.
 
-func (r *battleRoom) add(actor, name string) error {
+func (r *battleRoom) drawAvatar() (string, error) {
+	available := slices.Clone(battleAvatarPresets)
+	for _, seat := range r.Members {
+		if seat.AvatarURL != "" {
+			continue
+		}
+		used := seat.AvatarPreset
+		if !slices.Contains(battleAvatarPresets, used) {
+			// Match the client's fallback for older rooms and retired presets.
+			used = battleAvatarPresets[seat.Avatar]
+		}
+		available = slices.DeleteFunc(available, func(id string) bool { return id == used })
+	}
+	pick, err := rand.Int(rand.Reader, big.NewInt(int64(len(available))))
+	if err != nil {
+		return "", err
+	}
+	return available[pick.Int64()], nil
+}
+
+func (r *battleRoom) add(actor, name, avatarURL string) error {
 	if r.Hand != nil || r.Final != nil || r.Closed {
 		return ErrInvalidState
 	}
@@ -131,12 +152,21 @@ func (r *battleRoom) add(actor, name string) error {
 	if slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Name == name }) {
 		return ErrNicknameConflict
 	}
-	avatar := 0
-	for slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Avatar == avatar }) {
-		avatar++
+	// Preserve the 0–7 slot for older clients, independent of the size of the preset pool.
+	slot := 0
+	for slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Avatar == slot }) {
+		slot++
 	}
-	r.NextID++
-	r.Members = append(r.Members, BattleSeat{ID: r.NextID, Name: name, Ready: len(r.Members) == 0, Avatar: avatar})
+	seat := BattleSeat{ID: r.NextID + 1, Name: name, Ready: len(r.Members) == 0, Avatar: slot, AvatarURL: avatarURL}
+	if avatarURL == "" {
+		preset, err := r.drawAvatar()
+		if err != nil {
+			return err
+		}
+		seat.AvatarPreset = preset
+	}
+	r.NextID = seat.ID
+	r.Members = append(r.Members, seat)
 	r.Actors = append(r.Actors, actor)
 	return nil
 }
@@ -321,7 +351,7 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 		return nil, err
 	}
 	r := &battleRoom{BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
-	return r, r.add(actor, c.Name)
+	return r, r.add(actor, c.Name, c.AvatarURL)
 }
 
 const battleLifetime = 7 * 24 * time.Hour
@@ -435,7 +465,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
 					return empty, nil, ErrPasswordInvalid
 				}
-				if err = r.add(actor, c.Name); err != nil {
+				if err = r.add(actor, c.Name, c.AvatarURL); err != nil {
 					return empty, nil, err
 				}
 				i = len(r.Members) - 1

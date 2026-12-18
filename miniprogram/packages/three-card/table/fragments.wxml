@@ -1,13 +1,11 @@
 <template name="battle-avatar">
-  <block wx:if="{{accountInitial && p.id === self.id}}">
-    <image wx:if="{{avatarUrl}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
-    <view wx:else class="{{size}} account-initial">{{accountInitial}}</view>
-  </block>
-  <image wx:else class="{{size}}" src="{{p.image}}" mode="aspectFill"/>
+  <image wx:if="{{p.id === self.id && avatarUrl && (!p.avatarUrl || avatarFallbackUrl === p.image)}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
+  <image wx:elif="{{p.fallbackImage && failedAvatars[p.id] === p.image}}" class="{{size}}" src="{{p.fallbackImage}}" mode="aspectFill"/>
+  <image wx:else class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
 </template>
 <template name="portrait">
   <view wx:if="{{p.acting}}" class="ring" style="background:conic-gradient(var(--turn) {{progress}}%, #183575 0)"></view>
-  <template is="battle-avatar" data="{{p, self, avatarUrl, accountInitial, size:'avatar'}}"/>
+  <template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
 </template>
 <template name="cards">
   <view class="fan">
@@ -38,14 +36,14 @@
     <block wx:if="{{!sheet}}">
       <view wx:if="{{notice.duel}}" class="showdown {{notice.kind === 'duel' ? 'verdict' : ''}} {{notice.reversed ? 'reversed' : ''}}">
         <view class="side challenger">
-          <template is="battle-avatar" data="{{p:players[notice.seat], self, avatarUrl, accountInitial, size:'duel-face'}}"/>
+          <template is="battle-avatar" data="{{p:players[notice.seat], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'duel-face'}}"/>
           <text>{{notice.name}}</text>
           <view wx:if="{{notice.kind === 'duel'}}" class="victory">♛ 获胜</view>
         </view>
         <view class="strike"/>
         <text class="vs">VS</text>
         <view class="side opponent">
-          <template is="battle-avatar" data="{{p:players[notice.target], self, avatarUrl, accountInitial, size:'duel-face'}}"/>
+          <template is="battle-avatar" data="{{p:players[notice.target], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'duel-face'}}"/>
           <text>{{notice.targetName}}</text>
           <view wx:if="{{notice.kind === 'duel'}}" class="defeat">出局</view>
         </view>
@@ -59,10 +57,23 @@
     </block>
   </view>
 </template>
+<template name="ranked-player">
+  <view wx:if="{{p.champion}}" class="champion-player">
+    <view class="champion-portrait">
+      <template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+      <image class="champion-frame" src="/packages/three-card/art/champion.png" aria-hidden="true"/>
+    </view>
+    <view class="champion-info">
+      <text class="champion-name">{{p.name}}</text>
+      <view class="champion-badge"><text aria-hidden="true">♠︎</text>赌神</view>
+    </view>
+  </view>
+  <view wx:else class="who"><template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{p.name}}</view>
+</template>
 <template name="amounts">
   <view class="amount line tiny"><text>玩家</text><text>净分</text><text>金额</text></view>
-  <view class="amount line" wx:for="{{rows}}" wx:key="id">
-    <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/>{{item.name}}</view>
+  <view class="amount line {{item.champion ? 'champion-row' : ''}}" wx:for="{{rows}}" wx:key="id">
+    <template is="ranked-player" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
     <text>{{item.netText}}</text><text class="{{item.amount > 0 ? 'plus' : item.amount < 0 ? 'minus' : ''}}">{{item.amountText}}</text>
   </view>
 </template>

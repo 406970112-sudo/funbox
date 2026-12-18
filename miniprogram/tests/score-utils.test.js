@@ -57,7 +57,6 @@ test("mini program registers scoring pages without requesting location access", 
     "pages/index/index",
     "pages/discover/index",
     "pages/profile/index",
-    "pages/profile-settings/index",
     "pages/game-history/index",
     "pages/auth/index",
     "pages/feedback/index",
@@ -68,6 +67,11 @@ test("mini program registers scoring pages without requesting location access", 
     for (const extension of ["js", "json", "wxml", "wxss"]) {
       assert.equal(fs.existsSync(path.join(root, `${page}.${extension}`)), true, `${page}.${extension}`);
     }
+  }
+  const profile = config.subPackages.find(pkg => pkg.root === "pages/profile-settings");
+  assert.ok(profile.pages.includes("index"));
+  for (const extension of ["js", "json", "wxml", "wxss"]) {
+    assert.ok(fs.existsSync(path.join(root, profile.root, "index." + extension)));
   }
   assert.deepEqual(config.tabBar.list.map((item) => [item.pagePath, item.text]), [
     ["pages/index/index", "首页"],

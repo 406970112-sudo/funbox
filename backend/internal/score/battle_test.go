@@ -16,7 +16,7 @@ func testBattle(t *testing.T, n int) *battleRoom {
 	r := &battleRoom{BattleState: BattleState{Title: "好友局", Limit: n, Cap: 10}}
 	for i := 0; i < n; i++ {
 		name := fmt.Sprintf("P%d", i)
-		if err := r.add(name, name); err != nil {
+		if err := r.add(name, name, ""); err != nil {
 			t.Fatal(err)
 		}
 		r.Members[i].Ready = true
@@ -222,7 +222,7 @@ func TestBattleConcurrentVotesAndRecovery(t *testing.T) {
 			room = got
 		}
 	}
-	play("A", BattleCommand{Action: "create", Title: "好友局", Name: "甲", Password: "1234", Cap: 10, Limit: 8}, nil)
+	play("A", BattleCommand{Action: "create", Title: "好友局", Name: "甲", AvatarURL: "/avatars/a.jpg", Password: "1234", Cap: 10, Limit: 8}, nil)
 	invitation := room.Invite
 	play("B", BattleCommand{Action: "join", Password: "4567", Name: "乙"}, ErrPasswordInvalid)
 	play("A", BattleCommand{Action: "start"}, ErrInvalidState)
@@ -233,6 +233,23 @@ func TestBattleConcurrentVotesAndRecovery(t *testing.T) {
 	}
 	play("I", BattleCommand{Action: "join", Invite: invitation}, ErrRoomFull)
 	play("B", BattleCommand{Action: "start"}, ErrForbidden)
+	seats := slices.Clone(room.Members)
+	used := map[string]bool{}
+	for _, seat := range seats {
+		if seat.AvatarURL != "" {
+			if seat.AvatarPreset != "" {
+				t.Fatal("a player with an account photo got a random preset")
+			}
+			continue
+		}
+		if !slices.Contains(battleAvatarPresets, seat.AvatarPreset) || used[seat.AvatarPreset] {
+			t.Fatalf("invalid fallback avatar: %+v", seats)
+		}
+		used[seat.AvatarPreset] = true
+	}
+	if seats[0].AvatarURL != "/avatars/a.jpg" || seats[1].AvatarURL != "" {
+		t.Fatalf("unexpected profile avatars: %+v", seats)
+	}
 	play("A", BattleCommand{Action: "start"}, nil)
 	debit := BattleCommand{Action: "raise", Price: 5, RequestID: "debit-1"}
 	play("A", debit, nil)
@@ -282,6 +299,11 @@ func TestBattleConcurrentVotesAndRecovery(t *testing.T) {
 	play("C", BattleCommand{Action: "sync"}, nil)
 	if room.Final == nil || len(room.Final.Rows) != 8 || room.Hand != nil {
 		t.Fatal("missing shared statement")
+	}
+	for _, row := range room.Final.Rows {
+		if row.BattleSeat != seats[row.ID-1] {
+			t.Fatalf("seat changed between entry and settlement: %+v", row)
+		}
 	}
 	play("I", BattleCommand{Action: "join", Invite: invitation}, ErrRoomNotFound)
 	now = now.Add(8 * 24 * time.Hour)

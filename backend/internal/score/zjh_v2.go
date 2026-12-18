@@ -5,19 +5,23 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"math"
 	"time"
 
 	"github.com/google/uuid"
 )
 
+// Both point totals and final amounts in cents must be exact in the mini program.
+const maxExactV2Integer int64 = 1<<53 - 1
+
 const (
-	ZhaJinHuaActionFollow        ZhaJinHuaActionType   = "follow"
-	ZhaJinHuaActionLook          ZhaJinHuaActionType   = "look"
-	ZhaJinHuaActionComparePay    ZhaJinHuaActionType   = "compare_pay"
-	ZhaJinHuaActionCompareResult ZhaJinHuaActionType   = "compare_result"
-	ZhaJinHuaActionShowdown      ZhaJinHuaActionType   = "showdown"
-	ZhaJinHuaPlayerEliminated    ZhaJinHuaPlayerStatus = "eliminated"
+	ZhaJinHuaActionShowdownPropose ZhaJinHuaActionType   = "showdown_propose"
+	ZhaJinHuaActionShowdownVote    ZhaJinHuaActionType   = "showdown_vote"
+	ZhaJinHuaActionFollow          ZhaJinHuaActionType   = "follow"
+	ZhaJinHuaActionLook            ZhaJinHuaActionType   = "look"
+	ZhaJinHuaActionComparePay      ZhaJinHuaActionType   = "compare_pay"
+	ZhaJinHuaActionCompareResult   ZhaJinHuaActionType   = "compare_result"
+	ZhaJinHuaActionShowdown        ZhaJinHuaActionType   = "showdown"
+	ZhaJinHuaPlayerEliminated      ZhaJinHuaPlayerStatus = "eliminated"
 )
 
 type ZhaJinHuaBonusEntry struct {
@@ -31,10 +35,15 @@ type ZhaJinHuaMemberInput struct {
 	Action string `json:"action"`
 }
 
+// Older clients and stored JSON may still include both obsolete settings.
+func (v *ZhaJinHuaSettings) clearLegacyThresholds() {
+	v.CompareThreshold = 0
+	v.ForceOpenThreshold = 0
+}
+
 func validateV2Settings(v ZhaJinHuaSettings) error {
 	validPlayers := v.MaxPlayers == 0 || (v.MaxPlayers >= 2 && v.MaxPlayers <= 12)
-	validThreshold := v.CompareThreshold >= 2 && (v.MaxPlayers == 0 || v.CompareThreshold <= v.MaxPlayers)
-	if v.RulesVersion != 2 || !validPlayers || v.AntePoints < 1 || v.AntePoints > 1_000_000_000 || v.MaxBetPoints < v.AntePoints || v.MaxBetPoints > 1_000_000_000 || !validThreshold || v.BaoziBonusPoints < 0 || v.BaoziBonusPoints > 1_000_000_000 || v.ShunjinBonusPoints < 0 || v.ShunjinBonusPoints > 1_000_000_000 {
+	if v.RulesVersion != 2 || !validPlayers || v.AntePoints < 1 || v.AntePoints > 1_000_000_000 || v.MaxBetPoints < v.AntePoints || v.MaxBetPoints > 1_000_000_000 || v.BaoziBonusPoints < 0 || v.BaoziBonusPoints > 1_000_000_000 || v.ShunjinBonusPoints < 0 || v.ShunjinBonusPoints > 1_000_000_000 {
 		return ErrInvalidInput
 	}
 	return nil
@@ -59,8 +68,15 @@ func loadV2Room(ctx context.Context, q queryer, r *RoomSnapshot) error {
 	if err = json.Unmarshal([]byte(data), &r.ZhaJinHuaSettings); err != nil {
 		return err
 	}
+	r.ZhaJinHuaSettings.clearLegacyThresholds()
 	r.MaxPlayers = r.ZhaJinHuaSettings.MaxPlayers
+	if r.Status != RoomSettled {
+		r.CentsPerPoint = 0
+	}
 	for i := range r.Participants {
+		if r.Status != RoomSettled {
+			r.Participants[i].AmountCents = 0
+		}
 		r.Participants[i].SeatStatus = "seated"
 		err = q.QueryRowContext(ctx, `SELECT seat_status FROM score_zjh_seats WHERE participant_id=?`, r.Participants[i].ID).Scan(&r.Participants[i].SeatStatus)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -87,7 +103,7 @@ func (s *Service) updateV2Settings(ctx context.Context, tx *sql.Tx, r RoomSnapsh
 	}
 	v := *in.Settings
 	v.MaxPlayers = r.MaxPlayers
-	v.ForceOpenThreshold = v.CompareThreshold
+	v.clearLegacyThresholds()
 	if err := validateV2Settings(v); err != nil {
 		return err
 	}
@@ -125,7 +141,7 @@ func (s *Service) startV2Hand(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a
 	if len(ps) < 2 {
 		return ErrInvalidState
 	}
-	h := ZhaJinHuaHand{ID: uuid.NewString(), RoomID: r.ID, RulesVersion: 2, Phase: "betting", Settings: r.ZhaJinHuaSettings, Status: ZhaJinHuaHandActive, CreatedBy: a.ParticipantID, CreatedAt: s.now().UTC(), CurrentBetPoints: r.ZhaJinHuaSettings.AntePoints, CircleNumber: 1, ForceOpenThreshold: r.ZhaJinHuaSettings.CompareThreshold, Actions: []ZhaJinHuaAction{}}
+	h := ZhaJinHuaHand{ID: uuid.NewString(), RoomID: r.ID, RulesVersion: 2, Phase: "betting", Settings: r.ZhaJinHuaSettings, Status: ZhaJinHuaHandActive, CreatedBy: a.ParticipantID, CreatedAt: s.now().UTC(), CurrentBetPoints: r.ZhaJinHuaSettings.AntePoints, CircleNumber: 1, Actions: []ZhaJinHuaAction{}}
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(number),0)+1 FROM score_zjh_hands WHERE room_id=?`, r.ID).Scan(&h.Number); err != nil {
 		return err
 	}
@@ -144,11 +160,8 @@ func (s *Service) startV2Hand(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a
 		break
 	}
 	h.CirclePending = activeV2(&h)
-	if h.CurrentBetPoints == h.Settings.MaxBetPoints {
-		h.CapStarted = true
-		h.CapCirclesRemaining = 3
-	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO score_zjh_hands(id,room_id,number,status,pot_points,current_turn_participant_id,force_open_threshold,force_open_fee_points,created_by,created_at) VALUES (?,?,?,'active',?,?,?,?,?,?)`, h.ID, h.RoomID, h.Number, h.PotPoints, h.CurrentTurnParticipantID, min(h.ForceOpenThreshold, 8), 1, h.CreatedBy, h.CreatedAt.Unix())
+	// The legacy hand table requires a threshold of 2–8 and a positive fee.
+	_, err := tx.ExecContext(ctx, `INSERT INTO score_zjh_hands(id,room_id,number,status,pot_points,current_turn_participant_id,force_open_threshold,force_open_fee_points,created_by,created_at) VALUES (?,?,?,'active',?,?,2,1,?,?)`, h.ID, h.RoomID, h.Number, h.PotPoints, h.CurrentTurnParticipantID, h.CreatedBy, h.CreatedAt.Unix())
 	if err != nil {
 		return err
 	}
@@ -169,7 +182,8 @@ func bonusV2(h *ZhaJinHuaHand, winner string) {
 		p.DeltaPoints = p.GamePoints
 	}
 }
-func advanceV2(h *ZhaJinHuaHand, actor string, trigger bool) {
+func advanceV2(h *ZhaJinHuaHand, actor string) {
+	h.ShowdownProposed = false
 	active := activeV2(h)
 	if len(active) == 1 {
 		bonusV2(h, active[0])
@@ -189,12 +203,6 @@ func advanceV2(h *ZhaJinHuaHand, actor string, trigger bool) {
 			break
 		}
 	}
-	if trigger {
-		h.CapStarted = true
-		h.CapCirclesRemaining = 3
-		h.CirclePending = active
-		return
-	}
 	pending := []string{}
 	for _, id := range h.CirclePending {
 		if id != actor && containsString(active, id) {
@@ -205,15 +213,31 @@ func advanceV2(h *ZhaJinHuaHand, actor string, trigger bool) {
 	if len(pending) == 0 {
 		h.CircleNumber++
 		h.CirclePending = active
-		if h.CapStarted {
-			h.CapCirclesRemaining--
-			if h.CapCirclesRemaining == 0 {
-				h.Phase = "showdown"
-				h.CurrentTurnParticipantID = ""
-			}
-		}
 	}
 }
+
+func voteShowdownV2(h *ZhaJinHuaHand, voter, outcome string) error {
+	vote := h.ShowdownVote
+	if h.Phase != "voting" || vote == nil || containsString(vote.AgreedParticipantIDs, voter) {
+		return ErrInvalidState
+	}
+	switch outcome {
+	case "reject":
+		h.ShowdownVote = nil
+		h.Phase = "betting"
+	case "agree":
+		vote.AgreedParticipantIDs = append(vote.AgreedParticipantIDs, voter)
+		if len(vote.AgreedParticipantIDs) == activeZhaJinHuaPlayerCount(h.Players) {
+			h.ShowdownVote = nil
+			h.Phase = "showdown"
+			h.CurrentTurnParticipantID = ""
+		}
+	default:
+		return ErrInvalidInput
+	}
+	return nil
+}
+
 func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Actor, id string, in ZhaJinHuaActionInput) error {
 	h := r.CurrentZhaJinHuaHand
 	if h == nil || h.ID != id || r.Status != RoomActive {
@@ -237,7 +261,12 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 		if p == nil || p.Status != ZhaJinHuaPlayerActive {
 			return ErrForbidden
 		}
-		if in.ActionType == ZhaJinHuaActionLook {
+		if in.ActionType == ZhaJinHuaActionShowdownVote {
+			if err := voteShowdownV2(h, a.ParticipantID, in.Outcome); err != nil {
+				return err
+			}
+			recordedPoints = 0
+		} else if in.ActionType == ZhaJinHuaActionLook {
 			if h.Phase != "betting" || p.Seen {
 				return ErrInvalidState
 			}
@@ -266,13 +295,20 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 				loser.ExitReason = "compare"
 				h.PendingComparison = nil
 				h.Phase = "betting"
-				advanceV2(h, a.ParticipantID, false)
+				advanceV2(h, a.ParticipantID)
 			} else {
 				if h.Phase != "betting" {
 					return ErrInvalidState
 				}
-				trigger := false
 				switch in.ActionType {
+				case ZhaJinHuaActionShowdownPropose:
+					if h.CircleNumber < 2 || h.ShowdownProposed {
+						return ErrInvalidState
+					}
+					h.ShowdownProposed = true
+					h.Phase = "voting"
+					h.ShowdownVote = &ZhaJinHuaShowdownVote{Version: r.Version + 1, AgreedParticipantIDs: []string{a.ParticipantID}, ExpiresAt: s.now().UTC().Add(30 * time.Second)}
+					recordedPoints = 0
 				case ZhaJinHuaActionFold:
 					p.Status = ZhaJinHuaPlayerFolded
 					p.ExitReason = "fold"
@@ -282,10 +318,9 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 							return ErrInvalidInput
 						}
 						h.CurrentBetPoints = in.Points
-						trigger = in.Points == h.Settings.MaxBetPoints && !h.CapStarted
 					}
-					if in.ActionType == ZhaJinHuaActionComparePay && len(activeV2(h)) > h.Settings.CompareThreshold {
-						return ErrForceOpenLocked
+					if in.ActionType == ZhaJinHuaActionComparePay && h.CircleNumber < 2 {
+						return ErrInvalidState
 					}
 					cost := h.CurrentBetPoints
 					if p.Seen {
@@ -306,8 +341,8 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 				default:
 					return ErrInvalidInput
 				}
-				if h.Phase != "comparing" {
-					advanceV2(h, a.ParticipantID, trigger)
+				if h.Phase == "betting" {
+					advanceV2(h, a.ParticipantID)
 				}
 			}
 		}
@@ -325,6 +360,7 @@ func (s *Service) cancelV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 	}
 	h.Status = ZhaJinHuaHandCancelled
 	h.Phase = "cancelled"
+	h.ShowdownVote = nil
 	h.CurrentTurnParticipantID = ""
 	now := s.now().UTC()
 	h.CancelledAt = &now
@@ -381,7 +417,7 @@ func (s *Service) ConfirmZhaJinHuaBonuses(ctx context.Context, a Actor, m Comman
 					break
 				}
 			}
-			limit := int64(math.MaxInt64) / r.CentsPerPoint / 24
+			limit := maxExactV2Integer
 			if total > limit-p.DeltaPoints || total < -limit-p.DeltaPoints {
 				return ErrCapExceeded
 			}

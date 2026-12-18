@@ -19,7 +19,13 @@
     </view>
 
     <scroll-view scroll-y class="poster-scroll">
-      <view wx:if="{{model}}" class="poster-card poster-theme-{{themeKey}}">
+      <view wx:if="{{model && model.battle}}" class="battle-preview poster-theme-{{themeKey}}" style="height:{{694 * model.height / model.width}}rpx">
+        <image wx:if="{{battleFile}}" class="battle-image" src="{{battleFile}}" mode="scaleToFill"
+          data-src="{{battleFile}}" binderror="battleImageError" aria-label="{{model.mvp ? '赌神 ' + model.mvp.name + ' ' + model.mvp.primaryValue : model.roomTitle}}"/>
+        <button wx:elif="{{battleFailed}}" bindtap="rebuildModel">战报生成失败，点击重试</button>
+        <text wx:else>正在生成战报…</text>
+      </view>
+      <view wx:elif="{{model}}" class="poster-card poster-theme-{{themeKey}}">
         <view class="poster-glow" aria-hidden="true"></view>
         <view class="poster-card-top">
           <view class="poster-game-tag">{{model.gameTag}}</view>
@@ -98,8 +104,8 @@
     </scroll-view>
 
     <view class="poster-actions">
-      <button class="poster-btn-primary" loading="{{exporting}}" disabled="{{exporting}}" bindtap="sharePoster">发给好友 / 微信群</button>
-      <button class="poster-btn-secondary" disabled="{{exporting}}" bindtap="savePoster">保存相册</button>
+      <button class="poster-btn-primary" loading="{{exporting}}" disabled="{{exporting || (model.battle && !battleFile)}}" bindtap="sharePoster">发给好友 / 微信群</button>
+      <button class="poster-btn-secondary" disabled="{{exporting || (model.battle && !battleFile)}}" bindtap="savePoster">保存相册</button>
     </view>
   </view>
 

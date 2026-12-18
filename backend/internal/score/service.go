@@ -281,9 +281,12 @@ func (s *Service) CreateRoom(ctx context.Context, hostUserID, displayName string
 		if err := validateV2Settings(settings); err != nil {
 			return CreateRoomResult{}, err
 		}
-		settings.ForceOpenThreshold = settings.CompareThreshold
+		settings.clearLegacyThresholds()
 		input.ZhaJinHuaSettings = &settings
-		input.ForceOpenThreshold = settings.CompareThreshold
+		// These legacy SQLite columns require positive values. V2 has no
+		// opening threshold and publishes a rate only after settlement.
+		input.ForceOpenThreshold = 2
+		input.CentsPerPoint = 100
 		maxPlayersLimit = 12
 	}
 	flexiblePlayers := input.MaxPlayers == 0 && (input.GameType == GameTypeGeneric || (input.GameType == GameTypeZhaJinHua && input.ZhaJinHuaSettings != nil))
@@ -907,7 +910,22 @@ func (s *Service) SubmitZhaJinHuaAction(ctx context.Context, actor Actor, meta C
 		HandID string `json:"handId"`
 		ZhaJinHuaActionInput
 	}{HandID: handID, ZhaJinHuaActionInput: input}
+	// Multiple players can answer the same proposal from the same snapshot.
+	// Check the version against that vote inside the transaction, so a
+	// concurrent approval cannot invalidate a veto or move it to a later poll.
+	isVote := input.ActionType == ZhaJinHuaActionShowdownVote
+	version := meta.ExpectedRoomVersion
+	if isVote {
+		meta.ExpectedRoomVersion = 0
+	}
 	return s.mutate(ctx, actor, meta, "zjh.action", payload, func(tx *sql.Tx, room RoomSnapshot) error {
+		if isVote {
+			h := room.CurrentZhaJinHuaHand
+			if version != room.Version && (version > room.Version || h == nil || h.ShowdownVote == nil || version < h.ShowdownVote.Version) {
+				room.SelfParticipantID = actor.ParticipantID
+				return &VersionConflictError{Latest: room}
+			}
+		}
 		if room.ZhaJinHuaSettings.RulesVersion == 2 {
 			return s.actionV2(ctx, tx, room, actor, handID, input)
 		}
@@ -1396,11 +1414,8 @@ func (s *Service) SettleRoom(ctx context.Context, actor Actor, meta CommandMeta,
 			(room.ZhaJinHuaSettings.RulesVersion != 2 && len(room.Rounds) == 0 && len(room.GiftBatches) == 0 && len(room.ZhaJinHuaHands) == 0 && len(room.MahjongHandovers) == 0) {
 			return ErrInvalidState
 		}
-		if room.ZhaJinHuaSettings.RulesVersion == 2 && input.CentsPerPoint != 0 && input.CentsPerPoint != room.CentsPerPoint {
-			return ErrInvalidInput
-		}
 		centsPerPoint := input.CentsPerPoint
-		if centsPerPoint == 0 {
+		if centsPerPoint == 0 && room.ZhaJinHuaSettings.RulesVersion != 2 {
 			centsPerPoint = room.CentsPerPoint
 		}
 		if room.GameType == GameTypeMahjong && !input.UseSettlementRate {
@@ -1415,6 +1430,12 @@ func (s *Service) SettleRoom(ctx context.Context, actor Actor, meta CommandMeta,
 		for _, participant := range room.Participants {
 			if len(room.MahjongHandovers) != 0 && participant.Status != ParticipantActive {
 				continue
+			}
+			if room.ZhaJinHuaSettings.RulesVersion == 2 {
+				limit := maxExactV2Integer / centsPerPoint
+				if participant.TotalPoints > limit || participant.TotalPoints < -limit {
+					return ErrInvalidInput
+				}
 			}
 			amount := participant.TotalPoints * centsPerPoint
 			balances[participant.ID] = amount
@@ -1454,6 +1475,11 @@ func (s *Service) SettleRoom(ctx context.Context, actor Actor, meta CommandMeta,
 
 func (s *Service) loadRoomSnapshot(ctx context.Context, q queryer, roomID string) (RoomSnapshot, error) {
 	room, err := s.store.loadRoomSnapshot(ctx, q, roomID)
+	if h := room.CurrentZhaJinHuaHand; h != nil && h.ShowdownVote != nil && !s.now().Before(h.ShowdownVote.ExpiresAt) {
+		// Resume the same turn on reads and writes, including after a restart.
+		h.Phase = "betting"
+		h.ShowdownVote = nil
+	}
 	if h := room.MahjongHandover; h != nil && (room.Status != RoomActive || !s.now().Before(h.ExpiresAt)) {
 		room.MahjongHandover = nil
 	}

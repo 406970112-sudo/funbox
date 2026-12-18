@@ -18,9 +18,19 @@ const { avatarGroups } = require("../../utils/avatar-presets");
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 
 async function preparePreset(id) {
-  const path = await loadAsset(`avatars/${id}.jpg`);
-  if (!path) throw new Error("默认头像下载失败，请检查网络后重试。");
-  return path;
+  try {
+    // uploadFile and the main package need a user file outside the page's subpackage.
+    const fs = wx.getFileSystemManager();
+    const bytes = fs.readFileSync(`/pages/profile-settings/avatars/${id}.jpg`);
+    const file = `${wx.env.USER_DATA_PATH}/fb-preset-${id}.jpg`;
+    fs.writeFileSync(file, bytes);
+    return file;
+  } catch {
+    // A full user directory can still use a verified temporary download.
+    const path = await loadAsset(`avatars/${id}.jpg`);
+    if (!path) throw new Error("默认头像下载失败，请检查网络后重试。");
+    return path;
+  }
 }
 
 async function pickPhoto() {
@@ -48,6 +58,7 @@ Page(withTemplate("account.profile", {
     initial: "我",
     ...profileAvatar(null),
     avatarGroups,
+    avatarGroupIndex: 0,
     pickerOpen: false,
     selectedAvatar: "",
     funBoxId: "",
@@ -190,6 +201,12 @@ Page(withTemplate("account.profile", {
   toggleAvatarPicker() {
     if (this.data.uploading || this.data.saving || this.data.userLoading) return;
     this.setData({ pickerOpen: !this.data.pickerOpen, selectedAvatar: "" });
+  },
+
+  switchAvatarGroup(event) {
+    if (!this.data.pickerOpen || this.data.uploading) return;
+    const index = Number(event.currentTarget.dataset.index);
+    if (avatarGroups[index]) this.setData({ avatarGroupIndex: index });
   },
 
   selectAvatar(event) {

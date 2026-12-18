@@ -175,7 +175,7 @@ type ZhaJinHuaSettings struct {
 	BaoziBonusPoints   int64 `json:"baoziBonusPoints,omitempty"`
 	ShunjinBonusPoints int64 `json:"shunjinBonusPoints,omitempty"`
 	MaxPlayers         int   `json:"maxPlayers,omitempty"`
-	ForceOpenThreshold int   `json:"forceOpenThreshold"`
+	ForceOpenThreshold int   `json:"forceOpenThreshold,omitempty"`
 }
 
 type ZhaJinHuaHandStatus string
@@ -205,30 +205,36 @@ type ZhaJinHuaComparison struct {
 	ActorParticipantID string `json:"actorParticipantId"`
 	Points             int64  `json:"points"`
 }
+type ZhaJinHuaShowdownVote struct {
+	Version              int64     `json:"version"`
+	AgreedParticipantIDs []string  `json:"agreedParticipantIds"`
+	ExpiresAt            time.Time `json:"expiresAt"`
+}
+
 type ZhaJinHuaHand struct {
-	RulesVersion             int                  `json:"rulesVersion,omitempty"`
-	Phase                    string               `json:"phase,omitempty"`
-	Settings                 ZhaJinHuaSettings    `json:"settings"`
-	CircleNumber             int                  `json:"circleNumber"`
-	CapCirclesRemaining      int                  `json:"capCirclesRemaining"`
-	PendingComparison        *ZhaJinHuaComparison `json:"pendingComparison,omitempty"`
-	CirclePending            []string             `json:"circlePending,omitempty"`
-	CapStarted               bool                 `json:"capStarted,omitempty"`
-	ID                       string               `json:"id"`
-	RoomID                   string               `json:"roomId"`
-	Number                   int                  `json:"number"`
-	Status                   ZhaJinHuaHandStatus  `json:"status"`
-	PotPoints                int64                `json:"potPoints"`
-	CurrentBetPoints         int64                `json:"currentBetPoints"`
-	CurrentTurnParticipantID string               `json:"currentTurnParticipantId,omitempty"`
-	ForceOpenThreshold       int                  `json:"forceOpenThreshold"`
-	WinnerParticipantID      string               `json:"winnerParticipantId,omitempty"`
-	CreatedBy                string               `json:"createdBy"`
-	CreatedAt                time.Time            `json:"createdAt"`
-	FinishedAt               *time.Time           `json:"finishedAt,omitempty"`
-	CancelledAt              *time.Time           `json:"cancelledAt,omitempty"`
-	Players                  []ZhaJinHuaPlayer    `json:"players"`
-	Actions                  []ZhaJinHuaAction    `json:"actions"`
+	RulesVersion             int                    `json:"rulesVersion,omitempty"`
+	Phase                    string                 `json:"phase,omitempty"`
+	Settings                 ZhaJinHuaSettings      `json:"settings"`
+	CircleNumber             int                    `json:"circleNumber"`
+	ShowdownVote             *ZhaJinHuaShowdownVote `json:"showdownVote,omitempty"`
+	PendingComparison        *ZhaJinHuaComparison   `json:"pendingComparison,omitempty"`
+	CirclePending            []string               `json:"circlePending,omitempty"`
+	ShowdownProposed         bool                   `json:"showdownProposed,omitempty"`
+	ID                       string                 `json:"id"`
+	RoomID                   string                 `json:"roomId"`
+	Number                   int                    `json:"number"`
+	Status                   ZhaJinHuaHandStatus    `json:"status"`
+	PotPoints                int64                  `json:"potPoints"`
+	CurrentBetPoints         int64                  `json:"currentBetPoints"`
+	CurrentTurnParticipantID string                 `json:"currentTurnParticipantId,omitempty"`
+	ForceOpenThreshold       int                    `json:"forceOpenThreshold,omitempty"`
+	WinnerParticipantID      string                 `json:"winnerParticipantId,omitempty"`
+	CreatedBy                string                 `json:"createdBy"`
+	CreatedAt                time.Time              `json:"createdAt"`
+	FinishedAt               *time.Time             `json:"finishedAt,omitempty"`
+	CancelledAt              *time.Time             `json:"cancelledAt,omitempty"`
+	Players                  []ZhaJinHuaPlayer      `json:"players"`
+	Actions                  []ZhaJinHuaAction      `json:"actions"`
 }
 
 type ZhaJinHuaPlayer struct {

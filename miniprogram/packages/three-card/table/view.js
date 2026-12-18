@@ -1,14 +1,5 @@
 const { formatCNY } = require("../../../utils/score-format");
-const avatars = [
-  "boy-cap",
-  "girl-braids",
-  "boy-glasses",
-  "girl-sundress",
-  "boy-shirt",
-  "girl-earmuffs",
-  "panda",
-  "cat",
-];
+const { seatAvatar } = require("./avatars");
 const seats = {
   3: [
     [22, 4],
@@ -52,7 +43,6 @@ const seats = {
 };
 const signed = (n) => (n > 0 ? "+" : "") + n;
 const money = (n) => (n > 0 ? "+" : "") + formatCNY(n);
-const avatar = (p) => "/packages/three-card/art/" + avatars[p.avatar] + ".jpg";
 const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 function cards(values) {
   if (!values) return [0, 1, 2].map((i) => ({ i, face: false }));
@@ -71,7 +61,7 @@ function cards(values) {
 function score(p) {
   return {
     ...p,
-    image: avatar(p),
+    ...seatAvatar(p),
     netText: signed(p.net),
     bonusText: signed(p.bonus),
     baseText: signed(p.net - p.bonus),
@@ -79,12 +69,19 @@ function score(p) {
     scoreText: signed(p.net),
   };
 }
+// 沿用净分降序、同分按入座顺序的首位。金额可能因分币取整为零。
+function rankedScore(p, index) {
+  return { ...score(p), champion: index === 0 && p.net > 0 };
+}
 function summarize(records) {
   const list = new Map();
   for (const hand of records)
     for (const p of hand.players) {
       if (!list.has(p.id))
-        list.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, count: 0, wins: 0, net: 0, bonus: 0 });
+        list.set(p.id, {
+          id: p.id, name: p.name, avatar: p.avatar, avatarPreset: p.avatarPreset, avatarUrl: p.avatarUrl,
+          count: 0, wins: 0, net: 0, bonus: 0,
+        });
       const row = list.get(p.id);
       row.net += p.net;
       row.bonus += p.bonus;
@@ -93,7 +90,7 @@ function summarize(records) {
     }
   return Array.from(list.values())
     .sort((a, b) => b.net - a.net || a.id - b.id)
-    .map(score);
+    .map(rankedScore);
 }
 function preview(totals, cents) {
   const rows = totals.map((p) => ({ ...p, amount: Math.floor(p.net * cents) }));
@@ -104,14 +101,14 @@ function preview(totals, cents) {
       row.amount++;
       spare--;
     }
-  return rows.map(score);
+  return rows.map(rankedScore);
 }
 function resultData(r) {
   const names = {};
-  const rows = r.final.rows.map((p) => {
+  const rows = r.final.rows.map((p, index) => {
     const name = p.name + (r.members.some((m) => m.id === p.id) ? "" : "·已离桌");
     names[p.id] = name;
-    return { ...score(p), name, totalPoints: p.net, amountCents: p.amount };
+    return { ...rankedScore(p, index), name, totalPoints: p.net, amountCents: p.amount };
   });
   const transfers = (r.final.transfers || []).map((t) => ({
     fromName: names[t.fromParticipantId],
@@ -133,6 +130,11 @@ function resultData(r) {
     personal: rows.find((p) => p.id === r.members[r.me].id) || null,
     posterRoom: {
       gameType: "zhajinhua",
+      battle: {
+        frame: "/packages/three-card/art/champion.png",
+        avatar: rows[0]?.image || "",
+        fallback: rows[0]?.fallbackImage || "",
+      },
       name: r.title,
       settledAt: r.final.settledAt,
       rounds: r.records.map((h) => h.number),
@@ -165,7 +167,7 @@ function project(room) {
     rounds: room.records
       .map((h) => ({ number: h.number, winner: h.winners.map((i) => h.players[i].name).join("、"), pot: h.pot }))
       .reverse(),
-    members: members.map((m, i) => ({ ...m, i, image: avatar(m) })),
+    members: members.map((m, i) => ({ ...m, i, ...seatAvatar(m) })),
     self: members[me],
     hand: null,
     final: room.final ? { ...resultData(room), excluded: room.final.excluded, rounded: room.final.rounded } : null,

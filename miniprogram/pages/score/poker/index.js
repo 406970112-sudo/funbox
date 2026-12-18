@@ -4,9 +4,9 @@ const {createPokerInput}=require('../../../utils/poker-state');
 const haptics=require('../../../utils/haptics');
 
 const RULE_PRESETS = {
-  casual: { rate: '1.00', antePoints: '1', maxBetPoints: '10', compareThreshold: '3', baoziBonusPoints: '10', shunjinBonusPoints: '5' },
-  friends: { rate: '2.00', antePoints: '1', maxBetPoints: '20', compareThreshold: '3', baoziBonusPoints: '20', shunjinBonusPoints: '10' },
-  high: { rate: '5.00', antePoints: '2', maxBetPoints: '20', compareThreshold: '3', baoziBonusPoints: '30', shunjinBonusPoints: '15' },
+  casual: { antePoints: '1', maxBetPoints: '10', baoziBonusPoints: '10', shunjinBonusPoints: '5' },
+  friends: { antePoints: '1', maxBetPoints: '20', baoziBonusPoints: '20', shunjinBonusPoints: '10' },
+  high: { antePoints: '2', maxBetPoints: '20', baoziBonusPoints: '30', shunjinBonusPoints: '15' },
 };
 const presetNames = { casual: '轻松局', friends: '好友局', high: '刺激局' };
 
@@ -17,7 +17,7 @@ Page(withTemplate("score.poker", {
     activePreset: 'casual',
     ...RULE_PRESETS.casual,
     presetNames,
-    presets: Object.keys(RULE_PRESETS).map(key => ({ key, label: presetNames[key], rate: Number(RULE_PRESETS[key].rate) })),
+    presets: Object.keys(RULE_PRESETS).map(key => ({ key, label: presetNames[key], ante: RULE_PRESETS[key].antePoints, cap: RULE_PRESETS[key].maxBetPoints })),
   },
   setCreateField(field, value) {
     if (!(field in RULE_PRESETS.casual)) return base.setCreateField.call(this, field, value);

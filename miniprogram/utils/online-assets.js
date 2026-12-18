@@ -95,7 +95,7 @@ async function download(key, digest, url) {
   return path;
 }
 
-// The avatar picker opens twelve images together. Leave slots for business requests.
+// Limit concurrent image downloads to leave slots for business requests.
 async function runDownload(key, digest, url) {
   if (active >= 4) await new Promise(resolve => waiting.push(resolve));
   else active++;

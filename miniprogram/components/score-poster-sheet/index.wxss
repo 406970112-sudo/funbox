@@ -108,13 +108,29 @@
   flex: 1;
 }
 
+.battle-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.battle-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.battle-preview,
 .poster-card {
   position: relative;
   overflow: hidden;
-  padding: 28rpx;
   border-radius: 28rpx;
   color: #ffffff;
   box-shadow: 0 16rpx 36rpx rgba(23, 33, 57, 0.18);
+}
+
+.poster-card {
+  padding: 28rpx;
 }
 
 .poster-theme-blue {

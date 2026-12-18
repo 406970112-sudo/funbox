@@ -22,16 +22,16 @@ import (
 func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	srv := newZJHV2HTTPServer(t)
 	client, base := srv.Client(), srv.URL+"/api/v1/score-rooms"
-	settings := map[string]any{"rulesVersion": 2, "antePoints": 10, "maxBetPoints": 20, "compareThreshold": 3, "baoziBonusPoints": 50, "shunjinBonusPoints": 20}
+	settings := map[string]any{"rulesVersion": 2, "antePoints": 10, "maxBetPoints": 20, "baoziBonusPoints": 50, "shunjinBonusPoints": 20}
 	created := scoreRequestJSON[map[string]any](t, client, http.MethodPost, base, map[string]any{
-		"name": "好友炸金花", "displayName": "房主", "maxPlayers": 12, "centsPerPoint": 25,
+		"name": "好友炸金花", "displayName": "房主", "maxPlayers": 12,
 		"scene": "zhajinhua", "gameType": "zhajinhua", "zhaJinHuaSettings": settings,
 	}, "", http.StatusCreated)
 	room := object(t, created, "room")
 	hostID, hostToken := object(t, created, "actor")["participantId"].(string), created["guestToken"].(string)
 	roomURL := base + "/" + room["id"].(string)
-	if room["maxPlayers"] != float64(12) || room["centsPerPoint"] != float64(25) {
-		t.Fatalf("V2 creation lost capacity or fixed rate: %v", room)
+	if room["maxPlayers"] != float64(12) || room["centsPerPoint"] != float64(0) {
+		t.Fatalf("V2 creation should defer the settlement rate: %v", room)
 	}
 	join := func(name string) (string, string) {
 		t.Helper()
@@ -70,8 +70,13 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 		mutate(http.MethodPost, path+"/actions", id, token, extra, status)
 	}
 	action("out-of-turn", guestToken, "follow", nil, http.StatusConflict)
+	action("early-pay", hostToken, "compare_pay", nil, http.StatusConflict)
+	action("early-proposal", hostToken, "showdown_propose", nil, http.StatusConflict)
+	action("first-host", hostToken, "follow", nil, http.StatusOK)
+	action("first-guest", guestToken, "follow", nil, http.StatusOK)
+	action("first-other", otherToken, "follow", nil, http.StatusOK)
 	action("look", hostToken, "look", nil, http.StatusOK)
-	if h := object(t, room, "currentZhaJinHuaHand"); h["potPoints"] != float64(30) || h["currentTurnParticipantId"] != hostID {
+	if h := object(t, room, "currentZhaJinHuaHand"); h["potPoints"] != float64(60) || h["currentTurnParticipantId"] != hostID {
 		t.Fatalf("looking charged or consumed turn: %v", h)
 	}
 	payVersion := room["version"]
@@ -80,7 +85,7 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	// Replaying the original command after a lost response must not pay twice.
 	scoreRequestJSON[map[string]any](t, client, http.MethodPost, roomURL+path+"/actions", map[string]any{"clientActionId": "pay-compare", "expectedRoomVersion": payVersion, "actionType": "compare_pay"}, hostToken, http.StatusOK)
 	room = object(t, scoreRequestJSON[map[string]any](t, client, http.MethodGet, roomURL, nil, hostToken, http.StatusOK), "room")
-	if h := object(t, room, "currentZhaJinHuaHand"); room["version"] != paidVersion || h["potPoints"] != float64(50) {
+	if h := object(t, room, "currentZhaJinHuaHand"); room["version"] != paidVersion || h["potPoints"] != float64(80) {
 		t.Fatalf("compare payment repeated: %v", h)
 	}
 	action("compare-tie", hostToken, "compare_result", map[string]any{"targetParticipantId": guestID, "outcome": "tie"}, http.StatusOK)
@@ -89,7 +94,7 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	}
 	action("follow", guestToken, "follow", nil, http.StatusOK)
 	action("fold", otherToken, "fold", nil, http.StatusOK)
-	if h := object(t, room, "currentZhaJinHuaHand"); h["phase"] != "bonus" || h["winnerParticipantId"] != guestID || h["potPoints"] != float64(60) {
+	if h := object(t, room, "currentZhaJinHuaHand"); h["phase"] != "bonus" || h["winnerParticipantId"] != guestID || h["potPoints"] != float64(90) {
 		t.Fatalf("one survivor should await bonus: %v", h)
 	}
 	mutate(http.MethodPost, "/zha-jin-hua/hands", "premature-next", hostToken, nil, http.StatusConflict)
@@ -108,15 +113,15 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	if object(t, replayed, "room")["version"] != finishedVersion {
 		t.Fatal("bonus replay changed version")
 	}
-	assertZJHBalance(t, room, hostID, 50)
-	assertZJHBalance(t, room, guestID, -30)
-	assertZJHBalance(t, room, otherID, -20)
+	assertZJHBalance(t, room, hostID, 40)
+	assertZJHBalance(t, room, guestID, -10)
+	assertZJHBalance(t, room, otherID, -30)
 	seat := func(id, token, participant, kind string, status int) {
 		t.Helper()
 		mutate(http.MethodPost, "/participants/"+participant+"/seat", id, token, map[string]any{"action": kind}, status)
 	}
 	seat("leave", otherToken, otherID, "leave", http.StatusOK)
-	assertZJHBalance(t, room, otherID, -20)
+	assertZJHBalance(t, room, otherID, -30)
 	newID, _ := join("新牌友")
 	seat("admit", hostToken, newID, "admit", http.StatusOK)
 	seat("offer", hostToken, guestID, "offer_host", http.StatusOK)
@@ -128,16 +133,22 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	}
 	newHand := object(t, room, "currentZhaJinHuaHand")["id"].(string)
 	mutate(http.MethodPost, "/zha-jin-hua/hands/"+newHand+"/cancel", "cancel", guestToken, nil, http.StatusOK)
-	assertZJHBalance(t, room, hostID, 50)
-	mutate(http.MethodPost, "/settle", "change-fixed-rate", guestToken, map[string]any{"useSettlementRate": true, "centsPerPoint": 100}, http.StatusBadRequest)
-	mutate(http.MethodPost, "/settle", "settle", guestToken, nil, http.StatusOK)
+	assertZJHBalance(t, room, hostID, 40)
+	mutate(http.MethodPost, "/settle", "missing-rate", guestToken, nil, http.StatusBadRequest)
+	mutate(http.MethodPost, "/settle", "settle", guestToken, map[string]any{"useSettlementRate": true, "centsPerPoint": 25}, http.StatusOK)
 	if room["status"] != "settled" || room["centsPerPoint"] != float64(25) {
-		t.Fatalf("fixed-rate settlement=%v", room)
+		t.Fatalf("host-selected settlement=%v", room)
 	}
 	settlement := object(t, room, "settlement")
 	balances, ok := settlement["balances"].([]any)
 	if !ok || len(balances) != 4 {
 		t.Fatalf("settlement lost historical participants: %v", settlement)
+	}
+	for _, raw := range balances {
+		balance := raw.(map[string]any)
+		if balance["amountCents"] != balance["totalPoints"].(float64)*25 {
+			t.Fatalf("incorrect amount: %v", balance)
+		}
 	}
 }
 
@@ -146,7 +157,7 @@ func TestScoreHTTPZJHV2CapShowdownAndExplicitNoBonus(t *testing.T) {
 	client, base := srv.Client(), srv.URL+"/api/v1/score-rooms"
 	host := scoreRequestJSON[score.CreateRoomResult](t, client, http.MethodPost, base, map[string]any{
 		"name": "封顶开牌", "displayName": "房主", "maxPlayers": 2, "centsPerPoint": 50, "gameType": "zhajinhua",
-		"zhaJinHuaSettings": map[string]any{"rulesVersion": 2, "antePoints": 10, "maxBetPoints": 20, "compareThreshold": 2},
+		"zhaJinHuaSettings": map[string]any{"rulesVersion": 2, "antePoints": 10, "maxBetPoints": 20},
 	}, "", http.StatusCreated)
 	guest := scoreRequestJSON[score.JoinRoomResult](t, client, http.MethodPost, base+"/join", map[string]any{
 		"code": host.Room.Code, "displayName": "牌友",
@@ -170,21 +181,20 @@ func TestScoreHTTPZJHV2CapShowdownAndExplicitNoBonus(t *testing.T) {
 	path := "/zha-jin-hua/hands/" + room.CurrentZhaJinHuaHand.ID
 	command(path+"/actions", host.GuestToken, map[string]any{"actionType": "showdown", "winnerParticipantId": host.Actor.ParticipantID}, http.StatusConflict)
 	command(path+"/actions", host.GuestToken, map[string]any{"actionType": "raise", "points": 20}, http.StatusOK)
-	if hand := room.CurrentZhaJinHuaHand; hand.PotPoints != 40 || hand.CapCirclesRemaining != 3 {
-		t.Fatalf("cap trigger = %+v", hand)
-	}
 	for i := 0; i < 6; i++ {
 		token := host.GuestToken
 		if room.CurrentZhaJinHuaHand.CurrentTurnParticipantID == guest.Actor.ParticipantID {
 			token = guest.GuestToken
 		}
 		command(path+"/actions", token, map[string]any{"actionType": "follow"}, http.StatusOK)
-		if hand := room.CurrentZhaJinHuaHand; hand.CapCirclesRemaining != 3-(i+1)/2 || (i < 5 && hand.Phase != "betting") {
-			t.Fatalf("additional turn %d: %+v", i+1, hand)
-		}
 	}
+	if hand := room.CurrentZhaJinHuaHand; hand.Phase != "betting" || hand.PotPoints != 160 {
+		t.Fatalf("unexpected forced showdown %+v", hand)
+	}
+	command(path+"/actions", guest.GuestToken, map[string]any{"actionType": "showdown_propose"}, http.StatusOK)
+	command(path+"/actions", host.GuestToken, map[string]any{"actionType": "showdown_vote", "outcome": "agree"}, http.StatusOK)
 	if hand := room.CurrentZhaJinHuaHand; hand.Phase != "showdown" || hand.PotPoints != 160 {
-		t.Fatalf("forced showdown = %+v", hand)
+		t.Fatalf("approved showdown %+v", hand)
 	}
 	command(path+"/actions", guest.GuestToken, map[string]any{"actionType": "showdown", "winnerParticipantId": host.Actor.ParticipantID}, http.StatusForbidden)
 	command(path+"/actions", host.GuestToken, map[string]any{"actionType": "showdown", "winnerParticipantId": host.Actor.ParticipantID}, http.StatusOK)
@@ -208,13 +218,13 @@ func TestScoreHTTPZJHV2CapShowdownAndExplicitNoBonus(t *testing.T) {
 func TestScoreHTTPZJHV2CreatesUnlimitedRoom(t *testing.T) {
 	srv := newZJHV2HTTPServer(t)
 	client, base := srv.Client(), srv.URL+"/api/v1/score-rooms"
-	settings := map[string]any{"rulesVersion": 2, "antePoints": 1, "maxBetPoints": 10, "compareThreshold": 3, "baoziBonusPoints": 10, "shunjinBonusPoints": 5}
+	settings := map[string]any{"rulesVersion": 2, "antePoints": 1, "maxBetPoints": 10, "baoziBonusPoints": 10, "shunjinBonusPoints": 5}
 	created := scoreRequestJSON[map[string]any](t, client, http.MethodPost, base, map[string]any{
 		"name": "不限人数金花局", "displayName": "房主", "maxPlayers": 0, "centsPerPoint": 100,
 		"scene": "zhajinhua", "gameType": "zhajinhua", "zhaJinHuaSettings": settings,
 	}, "", http.StatusCreated)
 	room := object(t, created, "room")
-	if room["maxPlayers"] != float64(0) || room["centsPerPoint"] != float64(100) {
+	if room["maxPlayers"] != float64(0) || room["centsPerPoint"] != float64(0) {
 		t.Fatalf("unlimited room creation lost defaults: %v", room)
 	}
 }

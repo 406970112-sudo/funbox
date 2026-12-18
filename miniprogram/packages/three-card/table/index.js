@@ -101,6 +101,7 @@ Page(
       defaultIntro: defaults["game.threeCard"].blocks.find((block) => block.type === "intro"),
       editingField: "",
       accountName: "",
+      accountInitial: "游",
       inviteStep: "",
       inviteName: "",
       sheet: "",
@@ -118,6 +119,7 @@ Page(
       progress: 100,
       confetti: 0,
       posterOpen: false,
+      failedAvatars: {},
       banners: [],
       fx: null,
       pendingDuels: {},
@@ -171,7 +173,8 @@ Page(
       this.setData({
         signedIn: !!api.token,
         ...profileAvatar(api.token && getStoredUser()),
-        accountInitial: api.token ? initialOf(api.username || "功能盒用户") : "",
+        accountInitial: api.token ? initialOf(api.username || "功能盒用户") : "游",
+        failedAvatars: {},
         accountName: api.username || (api.token ? "已登录" : "游客"),
         editingField: "",
         roomEditor: null,
@@ -210,6 +213,12 @@ Page(
     },
     onUnload() {
       this.releaseCode();
+    },
+    handleSeatAvatarError(event) {
+      const { id, src } = dataset(event);
+      if (src && this.data.failedAvatars[id] !== src) {
+        this.setData({ failedAvatars: { ...this.data.failedAvatars, [id]: src } });
+      }
     },
     live(seq = this.seq) {
       return this.active && this.seq === seq && this._tplRuntime.live() && getAccessToken() === this.api.token;
@@ -377,6 +386,7 @@ Page(
       }
       const saved = wx.getStorageSync(this.api.storage) || {};
       if (first) {
+        patch.failedAvatars = {};
         const password = patch.host ? this.localPassword || (saved.code === room.code ? saved.password : "") : "";
         patch.password = password;
         patch.formattedCode = formatRoomCode(room.code);
@@ -828,7 +838,16 @@ Page(
       }
     },
     poster() {
-      this.setData({ posterOpen: true });
+      const { final, self, accountInitial, avatarUrl, avatarFallbackUrl } = this.data;
+      const patch = { posterOpen: true };
+      // 本地副本必须匹配入座时的账号图片。旧房间没有头像地址，仍可使用本机资料。
+      const winner = final.rows[0];
+      if (avatarUrl && winner?.id === self.id && (!winner.avatarUrl || avatarFallbackUrl === winner.image)) {
+        patch["final.posterRoom.battle.avatar"] = avatarUrl;
+        patch["final.posterRoom.battle.fallback"] = avatarFallbackUrl || winner.image;
+        patch["final.posterRoom.battle.initial"] = accountInitial;
+      }
+      this.setData(patch);
     },
     closePoster() {
       this.setData({ posterOpen: false });

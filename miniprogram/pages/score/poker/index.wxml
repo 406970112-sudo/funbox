@@ -37,16 +37,14 @@
           <view class="create-choices">
             <button wx:for="{{presets}}" wx:key="key" class="create-choice create-preset {{activePreset === item.key ? 'create-selected' : ''}}"
               data-preset="{{item.key}}" bindtap="applyRulePreset" disabled="{{creating}}" aria-pressed="{{activePreset === item.key}}" hover-class="motion-pressed">
-              <text>{{item.label}}</text><text class="create-preset-rate">¥{{item.rate}} / 分</text>
+              <text>{{item.label}}</text><text class="create-preset-points">底 {{item.ante}} · 封顶 {{item.cap}}</text>
             </button>
           </view>
           <view class="create-rule-list">
-            <template is="room-rule-field" data="{{field:'rate', label:'每分金额', value:rate, unit:'元', disabled:creating}}" />
             <template is="room-rule-field" data="{{field:'antePoints', label:'底注', value:antePoints, unit:'分', disabled:creating}}" />
             <template is="room-rule-field" data="{{field:'maxBetPoints', label:'单注封顶', value:maxBetPoints, unit:'分', disabled:creating}}" />
-            <template is="room-rule-field" data="{{field:'compareThreshold', label:'剩余可比牌人数', value:compareThreshold, prefix:'≤ ', unit:'人', disabled:creating}}" />
           </view>
-          <view class="create-caption create-rule-note">每分金额建房后固定 · 看牌按 2 倍 · 封顶后再走 3 圈</view>
+          <view class="create-caption create-rule-note">看牌后按 2 倍计分，首轮结束后可比牌。每分金额由房主在散场结算时设置。</view>
         </view>
         <view class="create-card create-bonus">
           <view class="create-heading"><text>喜钱</text><text class="create-read">每人支付</text></view>

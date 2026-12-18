@@ -14,10 +14,12 @@ import (
 const turnMS int64 = 30000
 
 type BattleSeat struct {
-	ID     int    `json:"id"`
-	Name   string `json:"name"`
-	Avatar int    `json:"avatar"`
-	Ready  bool   `json:"ready"`
+	ID           int    `json:"id"`
+	Name         string `json:"name"`
+	Avatar       int    `json:"avatar"`
+	AvatarPreset string `json:"avatarPreset,omitempty"`
+	AvatarURL    string `json:"avatarUrl,omitempty"`
+	Ready        bool   `json:"ready"`
 }
 type BattlePlayer struct {
 	BattleSeat

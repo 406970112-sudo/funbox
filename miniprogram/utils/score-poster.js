@@ -97,6 +97,8 @@ function buildPosterModel({
 } = {}) {
   const showTransfers = options.showTransfers !== false;
   const showMoney = options.showMoney !== false;
+  // 线下记分也使用 zhajinhua，只有好友对战会传入分包头像和皇冠。
+  const battle = room?.gameType === "zhajinhua" && room.battle;
   const rowsSource = Array.isArray(settlementRows) ? settlementRows : [];
   const maxAbsPoints = Math.max(
     1,
@@ -123,7 +125,7 @@ function buildPosterModel({
     };
   });
 
-  const mvpCandidate = rows[0] && (rows[0].amountCents > 0 || rows[0].totalPoints > 0) ? rows[0] : null;
+  const mvpCandidate = rows[0] && (rows[0].totalPoints > 0 || (!battle && rows[0].amountCents > 0)) ? rows[0] : null;
   const commentary = deriveCommentary(rows);
   const transfers = showTransfers && showMoney && Array.isArray(settlementTransfers)
     ? settlementTransfers.slice(0, 8).map((t) => ({
@@ -150,6 +152,7 @@ function buildPosterModel({
   h += 136; // footer + bottom padding
 
   return {
+    ...(battle ? { battle } : {}),
     width: POSTER_WIDTH,
     height: Math.max(760, h),
     gameTag: gameBadgeText(room && room.gameType),
@@ -193,8 +196,93 @@ function truncateText(ctx, text, maxWidth) {
   return `${out}…`;
 }
 
+function championGold(ctx, y, height) {
+  const gold = ctx.createLinearGradient(0, y, 0, y + height);
+  gold.addColorStop(0, "#ffe687");
+  gold.addColorStop(0.46, "#ffd152");
+  gold.addColorStop(1, "#ffb127");
+  return gold;
+}
+
+function drawBattlePortrait(ctx, model, assets, x, y) {
+  const avatar = assets.avatarImage;
+  ctx.beginPath();
+  ctx.arc(x, y, 30, 0, Math.PI * 2);
+  if (avatar && avatar.width && avatar.height) {
+    const side = Math.min(avatar.width, avatar.height);
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(avatar, (avatar.width - side) / 2, (avatar.height - side) / 2, side, side, x - 30, y - 30, 60, 60);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = "#fff1c5";
+    ctx.fill();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 26px -apple-system, PingFang SC, sans-serif";
+    ctx.fillStyle = "#713501";
+    ctx.fillText(model.battle.initial || Array.from(model.mvp.name)[0], x, y);
+  }
+  if (assets.frameImage) {
+    ctx.drawImage(assets.frameImage, x - 40, y - 45, 80, 80);
+  } else {
+    ctx.strokeStyle = "#ffcf57";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+}
+
+function drawBattleWinner(ctx, model, theme, assets, x, y, width) {
+  const { mvp, commentary } = model;
+  const height = 120;
+  roundRectPath(ctx, x, y, width, height, 22);
+  ctx.fillStyle = theme.mvpBg;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ffdc75";
+  ctx.stroke();
+  drawBattlePortrait(ctx, model, assets, x + 52, y + height / 2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "24px sans-serif";
+  ctx.fillStyle = "#fff8bb";
+  ctx.fillText("✦", x + width - 38, y);
+
+  // 先给数值和称号留位，长昵称只在剩余空间里省略。
+  const right = x + width - 22;
+  const nameX = x + 98;
+  const badgeW = 100;
+  const maxValueWidth = 268;
+  ctx.font = "bold 34px -apple-system, PingFang SC, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillStyle = theme.mvpAccent;
+  const valueWidth = Math.min(maxValueWidth, ctx.measureText(mvp.primaryValue).width);
+  ctx.fillText(mvp.primaryValue, right, y + 44, maxValueWidth);
+  ctx.font = "600 21px -apple-system, PingFang SC, sans-serif";
+  ctx.fillStyle = theme.textSub;
+  ctx.fillText(mvp.secondaryValue, right, y + 84);
+  ctx.textAlign = "left";
+  ctx.fillText(commentary, nameX, y + 84);
+  ctx.font = "bold 29px -apple-system, PingFang SC, sans-serif";
+  ctx.fillStyle = theme.textMain;
+  const name = truncateText(ctx, mvp.name, right - nameX - valueWidth - badgeW - 28);
+  ctx.fillText(name, nameX, y + 44);
+
+  const badgeX = nameX + ctx.measureText(name).width + 10;
+  roundRectPath(ctx, badgeX, y + 24, badgeW, 40, 20);
+  ctx.fillStyle = championGold(ctx, y + 24, 40);
+  ctx.fill();
+  ctx.fillStyle = "#713501";
+  ctx.font = "bold 24px -apple-system, PingFang SC, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("♠︎", badgeX + 22, y + 44);
+  ctx.fillText("赌神", badgeX + 63, y + 44);
+  return height + 18;
+}
+
 function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
   const theme = POSTER_THEMES[themeKey] || POSTER_THEMES.blue;
+  const battle = !!model.battle;
   const W = model.width || POSTER_WIDTH;
   const H = model.height || 920;
 
@@ -213,8 +301,8 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
   ctx.fillStyle = glow;
   ctx.fillRect(W - 360, 0, 360, 360);
 
-  const padX = 44;
-  let y = 44;
+  const padX = battle ? 30 : 44;
+  let y = padX;
 
   // 2. Top row: game badge & timestamp
   ctx.font = "bold 22px -apple-system, PingFang SC, sans-serif";
@@ -234,12 +322,12 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
     ctx.textAlign = "right";
     ctx.fillText(model.dateText, W - padX, y + 21);
   }
-  y += 66;
+  y += battle ? 60 : 66;
 
   // 3. Room title & meta line
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.font = "bold 42px -apple-system, PingFang SC, sans-serif";
+  ctx.font = battle ? "bold 38px -apple-system, PingFang SC, sans-serif" : "bold 42px -apple-system, PingFang SC, sans-serif";
   ctx.fillStyle = theme.textMain;
   ctx.fillText(truncateText(ctx, model.roomTitle, W - padX * 2), padX, y);
   y += 56;
@@ -250,7 +338,9 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
   y += 44;
 
   // 4. MVP Spotlight Box
-  if (model.mvp) {
+  if (battle && model.mvp) {
+    y += drawBattleWinner(ctx, model, theme, assets, padX, y, W - padX * 2);
+  } else if (model.mvp) {
     const boxH = 114;
     roundRectPath(ctx, padX, y, W - padX * 2, boxH, 26);
     ctx.fillStyle = theme.mvpBg;
@@ -320,15 +410,35 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
   ctx.fillStyle = "#64748b";
   ctx.fillText("本场战绩榜", padX + 26, y + 20);
 
+  const barX = padX + (battle ? 202 : 236);
+  let barW = 216;
+  if (battle) {
+    ctx.font = "bold 26px -apple-system, PingFang SC, sans-serif";
+    const widest = Math.max(112, ...model.rows.map((row) => ctx.measureText(row.valueText).width));
+    barW = W - padX - 38 - barX - Math.min(270, widest);
+  }
   let rowY = y + 62;
   model.rows.forEach((row, idx) => {
     const centerY = rowY + 26;
+    const top = idx === 0 && (!battle || !!model.mvp);
+    if (battle && top) {
+      const tint = ctx.createLinearGradient(padX, rowY, W - padX, rowY);
+      tint.addColorStop(0, "#ffe8ab");
+      tint.addColorStop(0.64, "#fff9e6");
+      tint.addColorStop(1, "#fff0c6");
+      roundRectPath(ctx, padX + 10, centerY - 29, W - 2 * padX - 20, 58, 14);
+      ctx.fillStyle = tint;
+      ctx.fill();
+      ctx.strokeStyle = "#efc666";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
     // Rank badge
     ctx.beginPath();
     ctx.arc(padX + 42, centerY, 17, 0, Math.PI * 2);
-    ctx.fillStyle = idx === 0 ? "#fef3c7" : "#eef2f8";
+    ctx.fillStyle = top ? (battle ? championGold(ctx, centerY - 17, 34) : "#fef3c7") : "#eef2f8";
     ctx.fill();
-    ctx.fillStyle = idx === 0 ? "#b45309" : "#64748b";
+    ctx.fillStyle = top ? (battle ? "#793900" : "#b45309") : "#64748b";
     ctx.font = "bold 20px -apple-system, PingFang SC, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -338,25 +448,31 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
     ctx.textAlign = "left";
     ctx.font = "bold 25px -apple-system, PingFang SC, sans-serif";
     ctx.fillStyle = "#172139";
-    ctx.fillText(truncateText(ctx, row.name, 150), padX + 74, centerY);
+    ctx.fillText(truncateText(ctx, row.name, battle ? 116 : 150), padX + 74, centerY);
 
     // Progress bar
-    const barX = padX + 236;
-    const barW = 216;
     const barH = 12;
     roundRectPath(ctx, barX, centerY - barH / 2, barW, barH, 6);
     ctx.fillStyle = "#eef2f8";
     ctx.fill();
     const fillW = Math.max(12, Math.round((barW * row.barPct) / 100));
     roundRectPath(ctx, barX, centerY - barH / 2, fillW, barH, 6);
-    ctx.fillStyle = row.negative ? "#10b981" : "#ef4444";
+    if (battle) {
+      const bar = ctx.createLinearGradient(barX, 0, barX + fillW, 0);
+      bar.addColorStop(0, row.negative ? "#34d399" : "#f97316");
+      bar.addColorStop(1, row.negative ? "#10b981" : "#ef4444");
+      ctx.fillStyle = bar;
+    } else {
+      ctx.fillStyle = row.negative ? "#10b981" : "#ef4444";
+    }
     ctx.fill();
 
     // Score / Amount text
     ctx.textAlign = "right";
     ctx.font = "bold 26px -apple-system, PingFang SC, sans-serif";
     ctx.fillStyle = row.positive ? "#dc2626" : row.negative ? "#059669" : "#475569";
-    ctx.fillText(row.valueText, W - padX - 26, centerY);
+    if (battle) ctx.fillText(row.valueText, W - padX - 26, centerY, 270);
+    else ctx.fillText(row.valueText, W - padX - 26, centerY);
 
     if (idx < model.rows.length - 1) {
       ctx.fillStyle = "#edf1f8";

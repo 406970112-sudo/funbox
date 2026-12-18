@@ -809,6 +809,8 @@ func loadZhaJinHuaHandList(ctx context.Context, q queryer, roomID, statusPredica
 			if err := json.Unmarshal([]byte(data), &hands[index]); err != nil {
 				return nil, err
 			}
+			hands[index].ForceOpenThreshold = 0
+			hands[index].Settings.clearLegacyThresholds()
 			continue
 		}
 		if !errors.Is(err, sql.ErrNoRows) {

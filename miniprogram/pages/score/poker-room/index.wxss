@@ -117,18 +117,11 @@
   gap: 8rpx;
 }
 
-.pot-money {
+.pot-points {
   font-size: clamp(52rpx, 10vw, 84rpx);
   font-weight: 800;
   letter-spacing: -2rpx;
   color: var(--fb-primary);
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-
-.pot-points {
-  font-size: clamp(42rpx, 8vw, 64rpx);
-  font-weight: 750;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
@@ -362,6 +355,7 @@
   margin: 16rpx 0;
 }
 
+.vote-choices .primary-button,
 .choices .secondary-button,
 .choices .choice {
   flex: 1;
@@ -383,6 +377,24 @@
   border-color: var(--fb-primary);
   color: var(--fb-primary);
   background: #edf3ff;
+}
+
+.compare-choices,
+.vote-choices {
+  margin-bottom: 0;
+}
+
+.vote-info {
+  display: block;
+  font-size: 27rpx;
+  font-weight: 650;
+  color: var(--fb-primary);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.poker-settlement .settlement-list {
+  max-height: 32vh;
 }
 
 .waiting-copy {
@@ -723,12 +735,8 @@
   gap: 16rpx;
 }
 
-.pot-vault-card .pot-money {
-  color: #fde047;
-}
-
 .pot-vault-card .pot-points {
-  color: #e2e8f0;
+  color: #fde047;
 }
 
 .pot-card-heat {

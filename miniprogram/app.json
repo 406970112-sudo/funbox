@@ -3,7 +3,6 @@
     "pages/index/index",
     "pages/discover/index",
     "pages/profile/index",
-    "pages/profile-settings/index",
     "pages/interaction-settings/index",
     "pages/theme-settings/index",
     "pages/game-history/index",
@@ -69,6 +68,7 @@
     "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [
+    { "root": "pages/profile-settings", "pages": ["index"] },
     { "root": "packages/three-card", "pages": ["table/index"] },
     {
       "root": "packages/points",

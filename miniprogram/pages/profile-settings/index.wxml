@@ -21,22 +21,25 @@
           <text class="section-desc">{{pickerOpen ? '选择默认头像，或上传自己的照片' : '每一局，都有熟悉的你'}}</text>
         </view>
         <button class="avatar-button" hover-class="fb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" disabled="{{uploading || saving || userLoading}}" aria-label="{{pickerOpen ? '取消更换' : '更换头像'}}">
-          <fb-asset wx:if="{{selectedAvatar}}" class="avatar-image" src="avatars/{{selectedAvatar}}.jpg" mode="aspectFill" />
+          <image wx:if="{{selectedAvatar}}" class="avatar-image" src="/pages/profile-settings/avatars/{{selectedAvatar}}.jpg" mode="aspectFill" />
           <image wx:elif="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
           <view wx:else class="avatar-image avatar-fallback">{{initial}}</view>
           <text class="avatar-edit">{{uploading ? '上传中' : (pickerOpen ? '取消' : '更换')}}</text>
         </button>
         <view wx:if="{{pickerOpen}}" class="avatar-picker">
+          <view class="avatar-tabs">
+            <button wx:for="{{avatarGroups}}" wx:key="label" data-index="{{index}}"
+              class="avatar-tab {{avatarGroupIndex === index ? 'avatar-tab-active' : ''}}"
+              hover-class="fb-tap-btn" bindtap="switchAvatarGroup" disabled="{{uploading}}"
+              aria-label="{{item.label}}{{avatarGroupIndex === index ? '，当前分类' : ''}}">{{item.label}}</button>
+          </view>
           <view class="avatar-grid">
-            <view wx:for="{{avatarGroups}}" wx:for-item="group" wx:key="label" class="avatar-group">
-              <text>{{group.label}}</text>
-              <button wx:for="{{group.items}}" wx:key="id" class="avatar-option {{selectedAvatar === item.id ? 'avatar-selected' : ''}}"
-                hover-class="fb-tap-btn" bindtap="selectAvatar" data-id="{{item.id}}" disabled="{{uploading}}"
-                aria-label="{{item.name}}{{selectedAvatar === item.id ? '，已选择' : ''}}">
-                <fb-asset class="avatar-image" mode="aspectFill" src="avatars/{{item.id}}.jpg" />
-                <text wx:if="{{selectedAvatar === item.id}}" class="avatar-check">✓</text>
-              </button>
-            </view>
+            <button wx:for="{{avatarGroups[avatarGroupIndex].items}}" wx:key="id" class="avatar-option {{selectedAvatar === item.id ? 'avatar-selected' : ''}}"
+              hover-class="fb-tap-btn" bindtap="selectAvatar" data-id="{{item.id}}" disabled="{{uploading}}"
+              aria-label="{{item.name}}{{selectedAvatar === item.id ? '，已选择' : ''}}">
+              <image class="avatar-image" mode="aspectFill" src="/pages/profile-settings/avatars/{{item.id}}.jpg" />
+              <text wx:if="{{selectedAvatar === item.id}}" class="avatar-check">✓</text>
+            </button>
           </view>
           <view class="avatar-actions">
             <button class="avatar-photo" hover-class="fb-tap-btn" bindtap="chooseAvatar" disabled="{{uploading || saving || userLoading}}">{{region.picker}}</button>

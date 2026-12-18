@@ -53,7 +53,7 @@
           <view class="tiny">对手不能拒绝，同牌发起方出局。超时只结束行动。</view>
           <view class="targets {{hand.targets.length > 4 ? 'two' : ''}}">
             <button wx:for="{{hand.targets}}" wx:key="id" class="option row {{target === item.i ? 'picked' : ''}}" bindtap="select" data-n="{{item.i}}">
-              <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/><view>{{item.name}}<view class="tiny">{{item.seen ? '已看牌' : '闷牌'}}</view></view></view>
+              <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/><view>{{item.name}}<view class="tiny">{{item.seen ? '已看牌' : '闷牌'}}</view></view></view>
               <text wx:if="{{target === item.i}}">✓</text>
             </button>
           </view>
@@ -67,14 +67,14 @@
           <view class="reward">{{hand.vote ? hand.players[hand.turn].name + ' 请求全场比牌' : hand.poll.declined ? hand.poll.declined + ' 不继续，本局结果已保留' : '房主邀请再来一局 · '+hand.next+' 先行动'}}</view>
           <view class="row line">{{hand.vote ? '全员同意才开牌' : '全员同意后自动发牌'}}<text>{{hand.poll.yes}} / {{hand.poll.people.length}} 同意</text></view>
           <view wx:for="{{hand.poll.people}}" wx:key="id" class="row line">
-            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/>{{item.name}}</view><text class="{{item.status === '已同意' ? 'plus' : ''}}">{{item.status}}</text>
+            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{item.name}}</view><text class="{{item.status === '已同意' ? 'plus' : ''}}">{{item.status}}</text>
           </view>
         </block>
         <block wx:elif="{{sheet === 'result'}}">
           <view class="row"><text class="heading">{{hand.result.winner}} 获胜</text><button class="link" data-sheet="history" bindtap="open">给分记录</button></view>
           <view class="sub">{{hand.result.reason}} · 底池 {{hand.pot}} 分</view>
           <view class="row line" wx:for="{{hand.players}}" wx:key="id">
-            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/>{{item.name}}</view>
+            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{item.name}}</view>
             <view wx:if="{{item.kind}}" class="small-faces">
               <text wx:for="{{item.cards}}" wx:key="i" wx:for-item="card" class="{{card.red ? 'red' : ''}}">{{card.rank}}{{card.suit}}</text>
               {{item.kind}}
@@ -102,8 +102,8 @@
               <button data-tab="rounds" class="{{scoreTab === 'rounds' ? 'on' : ''}}" bindtap="scoreTab">逐局明细</button></view>
             <block wx:if="{{scoreTab === 'players'}}">
               <template is="cols" data="{{label:'玩家'}}"/>
-              <button class="cols line" wx:for="{{totals}}" wx:key="id" bindtap="player" data-id="{{item.id}}">
-                <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/>{{item.name}}</view>
+              <button class="cols line {{item.champion ? 'champion-row' : ''}}" wx:for="{{totals}}" wx:key="id" bindtap="player" data-id="{{item.id}}">
+                <template is="ranked-player" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
                 <template is="points" data="{{p:item}}"/>
               </button>
               <view class="hint">净分已含喜钱，点玩家查看每局输赢</view>
@@ -122,7 +122,7 @@
           <view class="heading">第 {{detail.number}} 局 · {{detail.winner}} 获胜</view>
           <template is="cols" data="{{label:'玩家'}}"/>
           <view class="cols line" wx:for="{{detail.players}}" wx:key="id">
-            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, accountInitial, size:'mini'}}"/>{{item.name}}</view>
+            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{item.name}}</view>
             <template is="points" data="{{p:item}}"/>
           </view>
           <template is="bonuses" data="{{items:detail.bonuses}}"/>
@@ -141,7 +141,7 @@
           <view class="sub">已完成 {{rounds.length}} 局 · 仅房主可设置</view>
           <label>每分金额<input type="digit" maxlength="8" value="{{rate}}" bindinput="inputRate"/>元 / 分</label>
           <view class="raises"><button wx:for="{{rates}}" wx:key="*this" class="{{item === rate ? 'primary' : 'soft'}}" bindtap="presetRate" data-rate="{{item}}">{{item}} 元</button></view>
-          <template wx:if="{{cents}}" is="amounts" data="{{rows:estimate, self, avatarUrl, accountInitial}}"/>
+          <template wx:if="{{cents}}" is="amounts" data="{{rows:estimate, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:else class="warning">每分金额 0.01～10000 元，最多两位小数</view>
           <view class="warning">{{hand && !hand.ended ? '本局未结束，将舍弃本局。' : ''}}结算后房间结束，金额仅供核对。</view>
         </block>

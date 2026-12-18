@@ -19,6 +19,8 @@ Component({
     showTransfers: true,
     showMoney: true,
     model: null,
+    battleFile: "",
+    battleFailed: false,
     exporting: false,
     closing: false,
     canvasWidth: 750,
@@ -41,6 +43,7 @@ Component({
   lifetimes: {
     detached() {
       clearTimeout(this._closeTimer);
+      this._battleRevision = null;
     },
   },
 
@@ -53,22 +56,42 @@ Component({
       });
     },
 
-    rebuildModel() {
+    rebuildModel({ showTransfers = this.data.showTransfers, showMoney = this.data.showMoney } = {}) {
       const model = buildPosterModel({
         room: this.properties.room,
         settlementRows: this.properties.settlementRows,
         settlementTransfers: this.properties.settlementTransfers,
         settlementRateText: this.properties.settlementRateText,
-        options: {
-          showTransfers: this.data.showTransfers,
-          showMoney: this.data.showMoney,
-        },
+        options: { showTransfers, showMoney },
       });
-      this.setData({
+      this.updatePoster({
         model,
+        showTransfers,
+        showMoney,
         motionClass: motionClass(),
         canvasWidth: model.width,
         canvasHeight: model.height,
+      });
+    },
+
+    // 好友对战用同一张高清 PNG 预览、转发和保存。切换主题或隐藏金额时，
+    // 先撤下旧图，再串行使用同一个 canvas，只发布最后一次请求的结果。
+    updatePoster(patch) {
+      const model = patch.model || this.data.model;
+      if (!model?.battle) return this.setData(patch);
+      const revision = {};
+      this._battleRevision = revision;
+      const current = () => this._battleRevision === revision && this.properties.visible;
+      this.setData({ ...patch, battleFile: "", battleFailed: false }, () => {
+        this._drawing = (this._drawing || Promise.resolve()).then(async () => {
+          if (!current()) return;
+          try {
+            const battleFile = await this.renderToTempFile();
+            if (current()) this.setData({ battleFile });
+          } catch {
+            if (current()) this.setData({ battleFailed: true });
+          }
+        });
       });
     },
 
@@ -77,17 +100,17 @@ Component({
       const key = THEME_KEYS[idx] || "blue";
       if (key === this.data.themeKey) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
-      this.setData({ themeIndex: idx, themeKey: key });
+      this.updatePoster({ themeIndex: idx, themeKey: key });
     },
 
     toggleTransfers() {
       if (haptics && haptics.tapLight) haptics.tapLight();
-      this.setData({ showTransfers: !this.data.showTransfers }, () => this.rebuildModel());
+      this.rebuildModel({ showTransfers: !this.data.showTransfers });
     },
 
     toggleMoney() {
       if (haptics && haptics.tapLight) haptics.tapLight();
-      this.setData({ showMoney: !this.data.showMoney }, () => this.rebuildModel());
+      this.rebuildModel({ showMoney: !this.data.showMoney });
     },
 
     close() {
@@ -100,9 +123,34 @@ Component({
 
     noop() {},
 
+    battleImageError(event) {
+      if (event.currentTarget.dataset.src === this.data.battleFile) {
+        this.setData({ battleFile: "", battleFailed: true });
+      }
+    },
+
+    posterFile() {
+      if (!this.data.model?.battle) return this.renderToTempFile();
+      if (!this.data.battleFile) throw new Error("poster_not_ready");
+      return this.data.battleFile;
+    },
+
+    async loadPosterAssets(canvas, model) {
+      const logo = this.loadCanvasImage(canvas, "/assets/icons/funbox-logo.png");
+      if (!model.battle || !model.mvp) return { logoImage: await logo };
+      const { avatar, fallback, frame } = model.battle;
+      const [logoImage, frameImage, avatarImage] = await Promise.all([
+        logo,
+        this.loadCanvasImage(canvas, frame),
+        this.loadCanvasImage(canvas, avatar),
+      ]);
+      const portrait = avatarImage || await this.loadCanvasImage(canvas, fallback);
+      return { logoImage, frameImage, avatarImage: portrait };
+    },
+
     renderToTempFile() {
       return new Promise((resolve, reject) => {
-        const model = this.data.model;
+        const { model, themeKey } = this.data;
         if (!model) {
           reject(new Error("poster_empty"));
           return;
@@ -124,14 +172,14 @@ Component({
               canvas.height = model.height * dpr;
               const ctx = canvas.getContext("2d");
               ctx.scale(dpr, dpr);
-              const logoImage = await this.loadCanvasImage(canvas, "/assets/icons/funbox-logo.png");
-              drawPosterOnCanvas(ctx, model, this.data.themeKey, { logoImage });
+              const assets = await this.loadPosterAssets(canvas, model);
+              drawPosterOnCanvas(ctx, model, themeKey, assets);
               wx.canvasToTempFilePath({
                 canvas,
                 x: 0,
                 y: 0,
-                width: model.width,
-                height: model.height,
+                // 2D 画布按实际像素导出完整图，避免裁掉高清画布的右下区域。
+                ...(model.battle ? {} : { width: model.width, height: model.height }),
                 destWidth: model.width * dpr,
                 destHeight: model.height * dpr,
                 fileType: "png",
@@ -146,7 +194,7 @@ Component({
 
     loadCanvasImage(canvas, src) {
       return new Promise((resolve) => {
-        if (!canvas || typeof canvas.createImage !== "function") {
+        if (!src || !canvas || typeof canvas.createImage !== "function") {
           resolve(null);
           return;
         }
@@ -174,7 +222,7 @@ Component({
       if (haptics && haptics.tapMedium) haptics.tapMedium();
       this.setData({ exporting: true });
       try {
-        const filePath = await this.renderToTempFile();
+        const filePath = await this.posterFile();
         if (typeof wx.showShareImageMenu === "function") {
           wx.showShareImageMenu({
             path: filePath,
@@ -203,7 +251,7 @@ Component({
       if (haptics && haptics.tapMedium) haptics.tapMedium();
       this.setData({ exporting: true });
       try {
-        const filePath = await this.renderToTempFile();
+        const filePath = await this.posterFile();
         await this.saveTempFileToAlbum(filePath);
       } catch (error) {
         if (haptics && haptics.notifyWarn) haptics.notifyWarn();
