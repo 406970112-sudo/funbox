@@ -73,6 +73,15 @@ test("identical requests share one download and persisted files work after resta
   assert.equal(downloads.length, 2);
 });
 
+test("刷新清单时预加载首页和工具封面，跳过旧版记分封面", async t => {
+  const { assets, downloads } = setup(t);
+  await assets.refreshAssets();
+  for (const name of ["home", "tools"]) {
+    assert.ok(downloads.some(url => url.includes("/share/share-" + name + ".")));
+  }
+  assert.ok(!downloads.some(url => url.includes("/share/share-score.")));
+});
+
 test("failed updates preserve old files, then a verified update replaces only the changed image", async t => {
   const { assets, downloads, files, fileSystem } = setup(t);
   const original = await assets.loadAsset(key);

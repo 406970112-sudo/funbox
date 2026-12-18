@@ -1,5 +1,5 @@
 const { withTemplate } = require("../../../utils/template-host");
-const { shareCover } = require("../../../utils/online-assets");
+const { buildScoreShare } = require("../../../utils/invite");
 const base=require('../../../utils/score-room-base');
 const api=require('../../../utils/score-api');
 const {parseYuanToCents}=require('../../../utils/score-format');
@@ -392,5 +392,8 @@ Page(withTemplate("score.pokerRoom", {...base,
   this.initMahjongMotion();
  },
  openPokerCreate(){const name=encodeURIComponent(this.data.room?.name||'');const nick=encodeURIComponent(this.data.self?.displayName||'');wx.navigateTo({url:`/pages/score/poker/index?roomName=${name}&hostNickname=${nick}`});},
- onShareAppMessage(){return {title:`邀请你加入「${this.data.room?.name||'炸金花'}」`,path:this.data.inviteToken?require('../../../utils/invite').buildInviteContent(this.data.inviteToken):'/pages/score/poker/index',imageUrl:shareCover("score")};}
+ onShareAppMessage() {
+  const { room, previewRoom, inviteToken } = this.data;
+  return buildScoreShare("zhajinhua", { roomName: room?.name || previewRoom?.name, inviteToken });
+ },
 }));

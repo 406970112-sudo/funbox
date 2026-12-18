@@ -15,4 +15,7 @@ function inviteFrom(value) {
 function invitePath(invite, from) {
   return PAGE + "?invite=" + from[0] + "_" + invite + "&from=" + from;
 }
-module.exports = { inviteFrom, invitePath };
+function resumePath(code) {
+  return PAGE + "?from=home&resume=" + encodeURIComponent(code);
+}
+module.exports = { inviteFrom, invitePath, resumePath };

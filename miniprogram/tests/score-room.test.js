@@ -407,7 +407,7 @@ test("share title never includes the room password", () => {
 
   const share = page.onShareAppMessage();
 
-  assert.equal(share.title, "邀请你加入「周五牌局」");
+  assert.equal(share.title, "【你的功能盒】麻将记分\n邀请你加入「周五牌局」");
   assert.doesNotMatch(share.title, /2468/);
   assert.doesNotMatch(share.path, /2468|password/);
 });

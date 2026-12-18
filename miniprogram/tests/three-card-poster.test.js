@@ -4,8 +4,8 @@ const fs = require("node:fs");
 const { buildPosterModel, drawPosterOnCanvas } = require("../utils/score-poster");
 const { project, preview } = require("../packages/three-card/table/view");
 
-function fixture() {
-  const players = ["小芸", "阿哲", "小北"].map((name, i) => ({
+function fixture(names = ["小芸", "阿哲", "小北"]) {
+  const players = names.map((name, i) => ({
     id: i + 1, avatar: [1, 2, 0][i], avatarPreset: ["tulip", "bear", "panda"][i], name, net: [37, -12, -25][i], bonus: 0,
   }));
   const { final } = project({
@@ -28,7 +28,7 @@ function drawing() {
     fillText(str) { this.text.push(str); },
     drawImage(image) { this.images.push(image.src); },
     scale: noop, beginPath: noop, closePath: noop, arc: noop, arcTo: noop, fill: noop, fillRect: noop,
-    moveTo: noop, lineTo: noop, stroke: noop, save: noop, restore: noop, clip: noop,
+    moveTo: noop, lineTo: noop, bezierCurveTo: noop, stroke: noop, save: noop, restore: noop, clip: noop,
   };
 }
 
@@ -46,12 +46,10 @@ function mountPoster(t) {
   };
 }
 
-test("三种主题用预览原图转发和保存，隐藏金额、转账建议后不复用上一张图", async t => {
-  const sheet = mountPoster(t);
+function mockPosterCanvas(sheet) {
   const files = [], shared = [], saved = [];
-  let ctx;
   const canvas = {
-    getContext() { return (ctx = drawing()); },
+    getContext() { return (this.ctx = drawing()); },
     createImage() {
       return { width: 180, height: 180, set src(src) { this.path = src; this.onload(); }, get src() { return this.path; } };
     },
@@ -65,14 +63,24 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
   };
   wx.showShareImageMenu = ({ path }) => shared.push(path);
   wx.saveImageToPhotosAlbum = ({ filePath, success }) => { saved.push(filePath); success(); };
+  return { files, shared, saved, canvas };
+}
+
+test("三种主题用预览原图转发和保存，隐藏金额、转账建议后不复用上一张图", async t => {
+  const sheet = mountPoster(t);
+  const { files, shared, saved, canvas } = mockPosterCanvas(sheet);
   const markup = fs.readFileSync(require.resolve("../components/score-poster-sheet/index.wxml"), "utf8");
-  assert.match(markup, /class="battle-image" src="{{battleFile}}"/);
+  assert.match(markup, /class="poster-image" src="{{previewFile}}"/);
+  assert.match(markup, /wx:if="{{model && model.championTitle}}"/);
+  assert.match(markup, /aria-label="{{model.mvp \? model.championTitle/);
   sheet.rebuildModel();
   for (const index of [0, 1, 2]) {
     sheet.selectTheme({ currentTarget: { dataset: { index } } });
     await sheet._drawing;
+    const { ctx } = canvas;
     assert.equal(sheet.data.themeKey, ["blue", "gold", "dark"][index]);
     assert.equal(ctx.text.filter(text => text === "赌神").length, 1);
+    assert.doesNotMatch(ctx.text.join(""), /[♠\uFE0E\uFE0F]/, "徽章黑桃不依赖字体或变体选择符");
     assert.ok(!ctx.text.some(text => text === "榜" || text.includes("榜首")));
     assert.ok(ctx.text.includes("+37.00 金币") && ctx.text.includes("+37 分"));
     assert.ok(ctx.text.some(text => text.includes("1分 = 1.00 金币")));
@@ -82,7 +90,7 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
     assert.ok(ctx.images.includes("/packages/three-card/art/champion.png"));
     assert.equal(files[index].destWidth, 1500);
     assert.equal(files[index].destHeight, sheet.data.model.height * 2);
-    const previewFile = sheet.data.battleFile;
+    const previewFile = sheet.data.previewFile;
     await sheet.sharePoster();
     await sheet.savePoster();
     assert.equal(files.length, index + 1);
@@ -91,16 +99,30 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
   }
   sheet.toggleTransfers();
   await sheet._drawing;
-  assert.ok(!ctx.text.some(text => text.includes("转账建议")));
+  assert.ok(!canvas.ctx.text.some(text => text.includes("转账建议")));
   sheet.toggleMoney();
-  assert.equal(sheet.data.battleFile, "");
+  assert.equal(sheet.data.previewFile, "");
   await sheet._drawing;
-  assert.ok(!ctx.text.some(text => /金币|[¥￥]/.test(text)));
-  assert.ok(ctx.text.includes("赌神") && ctx.text.includes("+37 分"));
+  assert.ok(!canvas.ctx.text.some(text => /金币|[¥￥]/.test(text)));
+  assert.ok(canvas.ctx.text.includes("赌神") && canvas.ctx.text.includes("+37 分"));
   await sheet.sharePoster();
   await sheet.savePoster();
   assert.equal(shared.at(-1), "wxfile://poster-5.png");
   assert.equal(saved.at(-1), shared.at(-1));
+});
+
+test("战绩图绘制房名、昵称和转账时跳过变体选择符，省略长昵称时保留完整字符", () => {
+  const sample = fixture(["牌友小王🐨你好", "阿哲♣\uFE0E", "小北"]);
+  sample.room.name = "周末局♥\uFE0F";
+  const model = buildPosterModel(sample);
+  const ctx = drawing();
+  drawPosterOnCanvas(ctx, model);
+  assert.ok(ctx.text.includes("周末局♥"));
+  assert.ok(ctx.text.includes("阿哲♣"));
+  assert.ok(ctx.text.includes("牌友小王🐨你好") && ctx.text.includes("牌友小王…"));
+  assert.ok(ctx.text.includes("阿哲♣  →  牌友小王🐨你好"));
+  assert.doesNotMatch(ctx.text.join(""), /[\uFE0E\uFE0F\uD800-\uDFFF]/u);
+  assert.equal(model.roomTitle, "周末局♥\uFE0F");
 });
 
 test("迟到的海报不能覆盖隐私选项，生成失败能重试，头像失效按账号图片、首字回退", async t => {
@@ -113,14 +135,14 @@ test("迟到的海报不能覆盖隐私选项，生成失败能重试，头像�
   sheet.toggleMoney();
   complete("stale.png");
   await sheet._drawing;
-  assert.equal(sheet.data.battleFile, "");
-  assert.ok(sheet.data.battleFailed);
+  assert.equal(sheet.data.previewFile, "");
+  assert.ok(sheet.data.previewFailed);
   sheet.renderToTempFile = async () => "score.png";
   sheet.rebuildModel();
   await sheet._drawing;
-  assert.equal(sheet.data.battleFile, "score.png");
-  sheet.battleImageError({ currentTarget: { dataset: { src: "stale.png" } } });
-  assert.equal(sheet.data.battleFile, "score.png");
+  assert.equal(sheet.data.previewFile, "score.png");
+  sheet.previewImageError({ currentTarget: { dataset: { src: "stale.png" } } });
+  assert.equal(sheet.data.previewFile, "score.png");
   const { model } = sheet.data;
   Object.assign(model.battle, { avatar: "expired", fallback: "account.jpg", initial: "林" });
   sheet.loadCanvasImage = async (_, src) => src === "account.jpg" ? { src } : null;
@@ -130,15 +152,87 @@ test("迟到的海报不能覆盖隐私选项，生成失败能重试，头像�
   assert.ok(ctx.text.includes("林") && ctx.text.includes("赌神"));
 });
 
-test("麻将、通用和线下扑克记分继续使用各自原有海报", () => {
+test("通用记分保留本场榜首和原有版式", () => {
   const sample = fixture();
-  for (const gameType of ["mahjong", "generic", "zhajinhua"]) {
-    const room = { gameType, battle: gameType === "zhajinhua" ? undefined : sample.room.battle };
-    const model = buildPosterModel({ ...sample, room });
-    assert.equal(model.battle, undefined);
-    const ctx = drawing();
-    drawPosterOnCanvas(ctx, model);
-    assert.ok(ctx.text.includes("榜") && ctx.text.includes("本场榜首"));
-    assert.ok(!ctx.text.includes("赌神"));
-  }
+  const model = buildPosterModel({ ...sample, room: { ...sample.room, gameType: "generic" } });
+  assert.equal(model.battle, undefined);
+  const ctx = drawing();
+  drawPosterOnCanvas(ctx, model);
+  assert.ok(ctx.text.includes("榜") && ctx.text.includes("本场榜首"));
+  assert.doesNotMatch(ctx.text.join(""), /雀神|赌神/);
 });
+
+test("长昵称和大额转账同时出现时保留双方和转账方向", () => {
+  const ctx = drawing();
+  const amountText = "123456789012.00 金币";
+  drawPosterOnCanvas(ctx, buildPosterModel({
+    room: { gameType: "mahjong" },
+    settlementTransfers: [{ fromName: "甲".repeat(18), toName: "乙".repeat(18), amountText }],
+  }));
+  assert.ok(ctx.text.some(line => /^甲+…  →  乙+…$/.test(line)));
+  assert.ok(ctx.text.includes(amountText));
+});
+
+for (const [gameType, title, tag] of [
+  ["mahjong", "雀神", "麻将记分"],
+  ["zhajinhua", "赌神", "炸金花记分"],
+]) {
+  const room = { gameType, name: "老友局" };
+  const settlementRows = [
+    { name: "陈鸿", totalPoints: -20, amountCents: -2000, amountText: "-20.00 金币" },
+    { name: "陈", totalPoints: 20, amountCents: 2000, amountText: "20.00 金币" },
+  ];
+  test(`${tag}按净分排名，三种主题和仅晒积分都突出${title}，不依赖对战分包`, async t => {
+    const sheet = mountPoster(t);
+    sheet.properties = { visible: true, room, settlementRows, settlementRateText: "1.00 金币" };
+    const { canvas, files, shared, saved } = mockPosterCanvas(sheet);
+    const loaded = [];
+    sheet.loadCanvasImage = async (_, src) => { loaded.push(src); return null; };
+    sheet.rebuildModel();
+    for (const index of [0, 1, 2]) {
+      sheet.selectTheme({ currentTarget: { dataset: { index } } });
+      await sheet._drawing;
+      const { model } = sheet.data;
+      const { ctx } = canvas;
+      assert.equal(files[index].width, undefined);
+      assert.equal(files[index].destWidth, 1500);
+      assert.equal(files[index].destHeight, canvas.height);
+      assert.equal(model.battle, undefined);
+      assert.equal(model.mvp.name, "陈");
+      assert.deepEqual(model.rows.map(r => r.totalPoints), [20, -20]);
+      assert.equal(settlementRows[0].name, "陈鸿");
+      assert.ok(ctx.text.includes(tag + " · 已结算"));
+      assert.equal(ctx.text.filter(text => text === title).length, 1);
+      assert.ok(!ctx.text.includes("榜") && !ctx.text.includes("本场榜首"));
+      assert.ok(ctx.text.includes("+20 分") && ctx.text.includes("+20.00 金币"));
+      assert.equal(ctx.text.includes("中"), gameType === "mahjong");
+    }
+    sheet.toggleMoney();
+    await sheet._drawing;
+    assert.ok(canvas.ctx.text.includes(title) && canvas.ctx.text.includes("+20 分"));
+    assert.doesNotMatch(canvas.ctx.text.join(""), /金币|转账建议/);
+    assert.deepEqual([...new Set(loaded)], ["/assets/icons/funbox-logo.png"]);
+    await sheet.sharePoster();
+    await sheet.savePoster();
+    assert.equal(files.length, 4);
+    assert.equal(shared[0], "wxfile://poster-4.png");
+    assert.equal(saved[0], sheet.data.previewFile);
+    assert.equal(saved[0], shared[0]);
+  });
+
+  test(`${tag}先排名再截取前十二位，同分只授一人，全平不授`, () => {
+    const rows = Array.from({ length: 12 }, () => ({ totalPoints: -1 }));
+    rows.push({ name: "先入座", totalPoints: 6 }, { name: "后入座", totalPoints: 6 });
+    const model = buildPosterModel({ room, settlementRows: rows });
+    assert.equal(model.rows.length, 12);
+    assert.equal(model.mvp.name, "先入座");
+    const tied = drawing();
+    drawPosterOnCanvas(tied, model);
+    assert.equal(tied.text.filter(text => text === title).length, 1);
+    const flat = buildPosterModel({ room, settlementRows: [{ totalPoints: 0 }, { totalPoints: 0 }] });
+    assert.equal(flat.mvp, null);
+    const ctx = drawing();
+    drawPosterOnCanvas(ctx, flat);
+    assert.doesNotMatch(ctx.text.join(""), /雀神|赌神|榜首/);
+  });
+}

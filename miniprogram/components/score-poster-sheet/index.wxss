@@ -108,19 +108,19 @@
   flex: 1;
 }
 
-.battle-preview {
+.poster-preview {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.battle-image {
+.poster-image {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.battle-preview,
+.poster-preview,
 .poster-card {
   position: relative;
   overflow: hidden;

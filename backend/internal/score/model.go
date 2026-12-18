@@ -88,6 +88,7 @@ type RoomSnapshot struct {
 	SettledAt                *time.Time        `json:"settledAt,omitempty"`
 	CancelledAt              *time.Time        `json:"cancelledAt,omitempty"`
 	ExpiresAt                time.Time         `json:"expiresAt"`
+	IdleUntil                int64             `json:"idleUntil,omitempty"`
 	Participants             []Participant     `json:"participants"`
 	CurrentRound             *Round            `json:"currentRound,omitempty"`
 	Rounds                   []Round           `json:"rounds"`

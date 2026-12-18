@@ -4,8 +4,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"my-first-expo-app/backend/internal/realtime"
@@ -15,6 +19,26 @@ import (
 func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 }
+
+// Uploads use opaque filenames, including presets saved before this release.
+// Only an exact match can substitute a bundled image for the account photo.
+func (s *Server) battleAvatarPreset(name string) string {
+	if filepath.Ext(name) != ".jpg" {
+		return ""
+	}
+	f, err := os.Open(filepath.Join(s.cfg.Storage.AvatarDir, filepath.Base(name)))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxPresetBytes+1))
+	if err != nil || len(data) > maxPresetBytes {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return avatarPresetBySHA256[hex.EncodeToString(sum[:])]
+}
+
 func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	admin := s.authService.MiniAdmin()
@@ -42,7 +66,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch c.Action {
-	case "guest", "create", "join", "qr", "ticket":
+	case "guest", "create", "join", "qr", "ticket", "voice":
 		if !s.allowRateLimitedRequest(w, r, "battle-"+c.Action) {
 			return
 		}
@@ -61,7 +85,9 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		if c.Name == "" {
 			c.Name = account.DisplayName
 		}
-		c.AvatarURL = s.publicUser(account).AvatarURL
+		if account.AvatarFile != "" {
+			c.AvatarURL = "/avatars/" + account.AvatarFile
+		}
 	}
 	if !signed {
 		key, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Battle-Key"))
@@ -73,10 +99,18 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		actor = "g:" + base64.RawURLEncoding.EncodeToString(hash[:])
 	}
 	action := c.Action
+	if action == "voice" {
+		s.issueBattleVoice(w, r, actor, c.Code, c.VoiceEpoch, account.Role)
+		return
+	}
 	if action == "ticket" || action == "qr" {
 		c.Action = "sync"
 	}
+	c.LookupAvatarPreset = s.battleAvatarPreset
 	view, targets, err := s.scoreService.Battle(r.Context(), actor, c)
+	if len(targets) > 0 && view.Hand == nil && (action == "return" || action == "settle" || action == "close") {
+		s.battleVoice.closeRoom(view.Code)
+	}
 	for _, target := range targets {
 		s.realtimeHub.Publish("battle:"+target, realtime.Event{Type: "battle.updated", Data: map[string]any{"roomId": view.Code, "roomVersion": view.Version}})
 	}
@@ -90,8 +124,12 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	// Heartbeats still enforce access and advance timeouts. Avoid sending the
 	// full room ledger to eight devices when only the clock is ticking.
+	var voices int
+	if view.Hand != nil {
+		voices = s.battleVoice.count(view.Code)
+	}
 	if action == "sync" && !view.Left && c.Version == view.Version {
-		writeJSON(w, 200, map[string]any{"code": view.Code, "version": view.Version, "now": view.Now})
+		writeJSON(w, 200, map[string]any{"code": view.Code, "version": view.Version, "now": view.Now, "voiceCount": voices})
 		return
 	}
 	if action == "ticket" && !view.Left {
@@ -117,5 +155,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, image)
 		return
 	}
-	writeJSON(w, 200, view)
+	writeJSON(w, 200, struct {
+		score.BattleView
+		VoiceCount int `json:"voiceCount,omitempty"`
+	}{view, voices})
 }

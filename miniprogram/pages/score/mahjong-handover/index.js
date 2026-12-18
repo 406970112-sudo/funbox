@@ -123,7 +123,7 @@ Page(withTemplate("score.handover", {
     return this.runRequest(async (isCurrent) => {
       this.setData({ submitting: true, nameError: "", errorMessage: "" });
       try {
-        const session = getScoreSession();
+        const session = getScoreSession(invite.roomId);
         const identity = session && session.roomId === invite.roomId ? { participantToken: session.guestToken } : {};
         const result = await acceptMahjongHandover({
           scene: this.scene, claimToken: this.claimToken, displayName, points: invite.points, ...identity,

@@ -323,14 +323,18 @@ func uploadTestAvatar(t *testing.T, server *httptest.Server, token string) strin
 	if err := png.Encode(imageBuffer, avatar); err != nil {
 		t.Fatalf("encode avatar: %v", err)
 	}
+	return uploadAvatarBytes(t, server, token, imageBuffer.Bytes())
+}
 
+func uploadAvatarBytes(t *testing.T, server *httptest.Server, token string, contents []byte) string {
+	t.Helper()
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	filePart, err := writer.CreateFormFile("avatar", "avatar.png")
+	filePart, err := writer.CreateFormFile("avatar", "avatar")
 	if err != nil {
 		t.Fatalf("create avatar form field: %v", err)
 	}
-	if _, err := filePart.Write(imageBuffer.Bytes()); err != nil {
+	if _, err := filePart.Write(contents); err != nil {
 		t.Fatalf("write avatar form field: %v", err)
 	}
 	if err := writer.Close(); err != nil {

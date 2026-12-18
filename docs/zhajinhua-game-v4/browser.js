@@ -66,6 +66,25 @@ function download(href) {
 const wx = {
   getStorageSync: (key) => storage.get(key),
   setStorageSync: (key, value) => storage.set(key, value),
+  removeStorageSync: (key) => storage.delete(key),
+  vibrateShort: ({ type }) => navigator.vibrate?.({ light: 10, medium: 20, heavy: 35 }[type]),
+  createInnerAudioContext() {
+    const audio = new Audio();
+    return {
+      get src() { return this.path; },
+      set src(path) { this.path = path; audio.src = bundle.assets[path]; },
+      set loop(value) { audio.loop = value; },
+      set volume(value) { audio.volume = value; },
+      get paused() { return audio.paused; },
+      get currentTime() { return audio.currentTime; },
+      set startTime(value) { audio.currentTime = value; },
+      set playbackRate(value) { audio.playbackRate = value; },
+      onError(fn) { audio.onerror = fn; },
+      play() { audio.play().catch(() => {}); },
+      stop() { audio.pause(); audio.currentTime = 0; },
+      destroy() { audio.pause(); audio.removeAttribute("src"); audio.load(); },
+    };
+  },
   showToast,
   showModal,
   setNavigationBarColor: ({ backgroundColor }) => ($("article").style.background = backgroundColor),
@@ -174,6 +193,11 @@ function resize() {
     ::-webkit-scrollbar{display:none}
     img{display:inline-block}img[mode=aspectFit]{object-fit:contain}img[mode=aspectFill]{object-fit:cover}
     input{background:none;padding:0;border:0;outline:none;font:inherit;height:1.4em;color:inherit}
+    input[role=switch]{appearance:none;cursor:pointer;border-radius:22px;background:#d4dce8;width:40px;height:24px;margin:0}
+    input[role=switch]::before{content:"";display:block;width:20px;height:20px;background:white;border-radius:50%;margin:2px}
+    input[role=switch]:checked{background:#2d5bff}
+    input[role=switch]:checked::before{transform:translateX(16px)}
+    input[role=switch]:focus-visible{outline:2px solid #172139;outline-offset:2px}
     button,[role=button]{cursor:pointer;-webkit-tap-highlight-color:transparent}
     button:disabled{cursor:default}button:active:not(:disabled){opacity:.85}
     #toast{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:10000;
@@ -300,7 +324,12 @@ function bind(el, a, ctx, fresh) {
       else share();
     };
   }
-  if (el.localName === "input") {
+  if (a.bindchange && el.localName === "input") {
+    el.type = "checkbox";
+    el.setAttribute("role", "switch");
+    el.checked = !!a.checked;
+    el.onchange = () => ctx[a.bindchange]({ currentTarget: el, detail: { value: el.checked } });
+  } else if (el.localName === "input") {
     if (el.value !== String(a.value ?? "")) el.value = a.value ?? "";
     el.inputMode = a.type === "number" ? "numeric" : a.type === "digit" ? "decimal" : "text";
     el.oninput = () => ctx[a.bindinput](args());
@@ -328,7 +357,7 @@ function patch(parent, list, ctx) {
     }
     const name = item.tag.slice(3),
       a = item.attr || {};
-    const tag = name === "image" ? "img" : name;
+    const tag = name === "image" ? "img" : name === "switch" ? "input" : name;
     let key = tag + " " + (a.class || "").split(" ")[0];
     if (/\b(table-fx|broadcast|counting)\b/.test(a.class)) key += " " + page.data.banners[0]?.key;
     const fresh = el?.renderKey !== key;
@@ -401,12 +430,7 @@ function choose(i) {
   page.setData({
     accountName: account.name,
     accountInitial: account.name[0],
-    avatarUrl:
-      "/packages/three-card/art/" +
-      ["boy-cap", "girl-braids", "boy-glasses", "girl-sundress", "boy-shirt", "girl-earmuffs", "panda", "cat"][
-        account.avatar
-      ] +
-      ".jpg",
+    avatarUrl: use("packages/three-card/table/avatars").seatAvatar(account).image,
   });
   page.receive(snapshot);
   page.subscribe();
@@ -466,5 +490,6 @@ $("#menu").onclick = () => {
 $("#close-tools").onclick = () => $("aside").classList.remove("open");
 $("#reset").onclick = () => location.reload();
 for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => jump(b.dataset.go);
+document.addEventListener("visibilitychange", () => document.hidden ? page.onHide() : page.onShow());
 resize();
 mount();

@@ -153,6 +153,15 @@
             <button data-sheet="rules" bindtap="open" hover-class="fb-tap-row">
               <view class="menu-help" aria-hidden="true">?</view>{{sheetTitles.rules}}
             </button>
+            <label class="menu-sound">
+              背景音乐<switch color="#2d5bff" checked="{{audioSettings.music}}" data-key="music" bindchange="toggleAudio" aria-label="背景音乐"/>
+            </label>
+            <label class="menu-sound">
+              互动音效<switch color="#2d5bff" checked="{{audioSettings.effects}}" data-key="effects" bindchange="toggleAudio" aria-label="互动音效"/>
+            </label>
+            <label class="menu-sound">
+              操作播报<switch color="#2d5bff" checked="{{audioSettings.speech}}" data-key="speech" bindchange="toggleAudio" aria-label="操作播报"/>
+            </label>
             <button wx:if="{{host}}" class="menu-rate" data-sheet="rate" bindtap="open" hover-class="fb-tap-row">
               <view class="menu-calculator" aria-hidden="true"/>{{tpl.sections.result.title}}
             </button>
@@ -162,7 +171,7 @@
       <view class="board count-{{count}} fx-{{fx.kind}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
         <image class="felt" mode="scaleToFill" src="/packages/three-card/art/blue-table.png"/>
         <view wx:for="{{hand.others}}" wx:key="id" class="seat {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
-          <view class="portrait">
+          <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
             <template is="portrait" data="{{p:item,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}" />
             <view wx:if="{{hand.dealer === item.i}}" class="dealer">♛ 发牌</view>
             <text class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
@@ -195,6 +204,7 @@
           <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action"><view class="eye-mark"/>看牌</button>
           <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look">{{hand.mine.kind}}</text>
         </view>
+        <block wx:if="{{voiceAvailable}}"><include src="./voice.wxml" /></block>
         <block wx:for="{{banners}}" wx:key="key" wx:for-item="notice">
           <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:if="{{sheet || motionClass || !notice.animated}}" class="broadcast {{sheet ? 'above-sheet' : ''}} {{notice.duel ? 'versus' : ''}} b-{{notice.kind}}" aria-live="polite">
@@ -213,7 +223,7 @@
                   <view class="rivals"><text>{{notice.targetName}}</text>出局</view>
                 </view>
                 <view class="b-face b-right"><template is="battle-avatar" data="{{p:hand.players[notice.target], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'banner-face'}}"/></view>
-                <text wx:if="{{notice.kind === 'challenge'}}" class="swords">⚔️</text>
+                <text wx:if="{{notice.kind === 'challenge'}}" class="swords">⚔</text>
               </block>
               <block wx:else>
                 <view class="b-copy">
@@ -241,7 +251,7 @@
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}}">
       <view class="row stats">
         <view class="self {{hand.mine.acting ? 'acting' : ''}}">
-          <view class="portrait"><template is="portrait" data="{{p:hand.mine,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/><view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌">♛</view></view>
+          <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}"><template is="portrait" data="{{p:hand.mine,progress:progress, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/><view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌">♛</view></view>
           <view>我 · {{hand.mine.seen ? '已看' : '闷牌'}}<view class="balance"><image src="/packages/three-card/art/chip.png" mode="aspectFit"/>{{fx.seats[me].balance}}</view></view>
         </view>
         <view class="current">{{hand.ended && !fx.finished ? '结算中' : hand.status}}<view wx:if="{{!hand.ended}}" class="clock">{{left}} 秒</view></view>

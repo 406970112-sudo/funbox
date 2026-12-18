@@ -317,7 +317,7 @@ func (s *Store) migrate() error {
 		{name: "latitude", definition: "REAL"},
 		{name: "longitude", definition: "REAL"},
 	} {
-		if err := s.ensureRoomColumn(column.name, column.definition); err != nil {
+		if err := s.ensureRoomColumn("score_rooms", column.name, column.definition); err != nil {
 			return err
 		}
 	}
@@ -343,11 +343,11 @@ func (s *Store) migrate() error {
 	`); err != nil {
 		return fmt.Errorf("create score external invite index: %w", err)
 	}
-	return nil
+	return s.migrateRoomDeadlines()
 }
 
-func (s *Store) ensureRoomColumn(name, definition string) error {
-	rows, err := s.db.Query(`PRAGMA table_info(score_rooms)`)
+func (s *Store) ensureRoomColumn(table, name, definition string) error {
+	rows, err := s.db.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return fmt.Errorf("inspect score room schema: %w", err)
 	}
@@ -366,7 +366,7 @@ func (s *Store) ensureRoomColumn(name, definition string) error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate score room schema: %w", err)
 	}
-	if _, err := s.db.Exec(`ALTER TABLE score_rooms ADD COLUMN ` + name + ` ` + definition); err != nil {
+	if _, err := s.db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + name + ` ` + definition); err != nil {
 		return fmt.Errorf("add score room column %s: %w", name, err)
 	}
 	return nil
@@ -383,14 +383,14 @@ func (s *Store) loadRoomSnapshot(ctx context.Context, q queryer, roomID string) 
 	err := q.QueryRowContext(ctx, `
 		SELECT id, code, host_user_id, name, mode, status, max_players,
 			cents_per_point, cap_points, game_type, password_hash, latitude, longitude,
-			version, event_sequence, created_at, started_at, settled_at, cancelled_at, expires_at, unlimited_players, scoring_options
+			version, event_sequence, created_at, started_at, settled_at, cancelled_at, expires_at, unlimited_players, scoring_options, COALESCE(idle_until_ms, 0)
 		FROM score_rooms WHERE id = ?
 	`, roomID).Scan(
 		&snapshot.ID, &snapshot.Code, &snapshot.HostUserID, &snapshot.Name,
 		&snapshot.Mode, &status, &snapshot.MaxPlayers, &snapshot.CentsPerPoint,
 		&snapshot.CapPoints, &snapshot.GameType, &snapshot.PasswordHash, &latitude, &longitude,
 		&snapshot.Version, &snapshot.EventSequence, &createdAt, &startedAt, &settledAt,
-		&cancelledAt, &expiresAt, &unlimitedPlayers, &scoring,
+		&cancelledAt, &expiresAt, &unlimitedPlayers, &scoring, &snapshot.IdleUntil,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return RoomSnapshot{}, ErrRoomNotFound

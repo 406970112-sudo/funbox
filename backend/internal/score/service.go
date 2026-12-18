@@ -339,6 +339,10 @@ func (s *Service) CreateRoom(ctx context.Context, hostUserID, displayName string
 
 // insertRoom is shared by regular creation and the atomic meetup check-in.
 func (s *Service) insertRoom(ctx context.Context, tx *sql.Tx, roomID, participantID, code, hostUserID, displayName string, input CreateRoomInput, passwordHash string, now time.Time) (bool, error) {
+	var battleExists bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code = ?)", code).Scan(&battleExists); err != nil || battleExists {
+		return battleExists, err
+	}
 	// Keep legacy SQLite's 2..8 CHECK intact; the flag carries flexible capacity.
 	storedMaxPlayers := min(input.MaxPlayers, 8)
 	flexiblePlayers := input.MaxPlayers == 0 && (input.GameType == GameTypeGeneric || (input.GameType == GameTypeZhaJinHua && input.ZhaJinHuaSettings != nil))
@@ -349,11 +353,11 @@ func (s *Service) insertRoom(ctx context.Context, tx *sql.Tx, roomID, participan
 		INSERT INTO score_rooms (
 			id, code, host_user_id, name, mode, status, max_players, unlimited_players,
 			cents_per_point, cap_points, game_type, password_hash, latitude, longitude,
-			version, event_sequence, created_at, expires_at
-		) VALUES (?, ?, ?, ?, 'generic', 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)
+			version, event_sequence, created_at, expires_at, idle_until_ms
+		) VALUES (?, ?, ?, ?, 'generic', 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)
 	`, roomID, code, hostUserID, input.Name, storedMaxPlayers, flexiblePlayers, input.CentsPerPoint,
 		input.CapPoints, input.GameType, passwordHash, input.Latitude, input.Longitude,
-		now.Unix(), now.Add(s.guestTTL).Unix())
+		now.Unix(), now.Add(s.guestTTL).Unix(), now.Add(roomIdleTimeout).UnixMilli())
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			return true, nil
@@ -401,7 +405,7 @@ func (s *Service) createRoomWithCode(ctx context.Context, hostUserID, displayNam
 	now := s.now().UTC()
 	roomID := uuid.NewString()
 	participantID := uuid.NewString()
-	tx, err := s.store.db.BeginTx(ctx, nil)
+	tx, err := s.beginRoomTx(ctx, nil)
 	if err != nil {
 		return CreateRoomResult{}, false, fmt.Errorf("begin create score room: %w", err)
 	}
@@ -445,20 +449,21 @@ func (s *Service) JoinRoom(ctx context.Context, input JoinRoomInput) (JoinRoomRe
 	code := strings.TrimSpace(input.Code)
 	inviteToken := strings.TrimSpace(input.InviteToken)
 	inviteScene := strings.TrimSpace(input.InviteScene)
+	var invitedRoomID string
 	usedInviteCredential := inviteToken != "" || inviteScene != ""
 	if usedInviteCredential {
-		_, resolvedCode, err := s.resolveInviteCredential(ctx, inviteToken, inviteScene)
+		resolvedID, resolvedCode, err := s.resolveInviteCredential(ctx, inviteToken, inviteScene)
 		if err != nil {
 			return JoinRoomResult{}, err
 		}
-		code = resolvedCode
+		code, invitedRoomID = resolvedCode, resolvedID
 	}
 	if len(code) != 6 {
 		return JoinRoomResult{}, fmt.Errorf("room code: %w", ErrInvalidInput)
 	}
 
 	now := s.now().UTC()
-	tx, err := s.store.db.BeginTx(ctx, nil)
+	tx, err := s.beginRoomTx(ctx, nil)
 	if err != nil {
 		return JoinRoomResult{}, fmt.Errorf("begin join score room: %w", err)
 	}
@@ -475,6 +480,11 @@ func (s *Service) JoinRoom(ctx context.Context, input JoinRoomInput) (JoinRoomRe
 	}
 	if err != nil {
 		return JoinRoomResult{}, fmt.Errorf("find score room: %w", err)
+	}
+	// A six-digit code can be reused after closure. An old invitation must
+	// never bypass the password of a newer room with the same code.
+	if invitedRoomID != "" && invitedRoomID != roomID {
+		return JoinRoomResult{}, ErrInviteInvalid
 	}
 	joinRoom, err := s.loadRoomSnapshot(ctx, tx, roomID)
 	if err != nil {
@@ -583,7 +593,7 @@ func (s *Service) PreviewInvite(ctx context.Context, userID string, input Invite
 	if err != nil {
 		return InvitePreviewResult{}, err
 	}
-	if room.Code != code || (room.ZhaJinHuaSettings.RulesVersion == 2 && room.Status != RoomWaiting && room.Status != RoomActive) {
+	if room.Code != code || room.Status == RoomCancelled || (room.ZhaJinHuaSettings.RulesVersion == 2 && room.Status != RoomWaiting && room.Status != RoomActive) {
 		return InvitePreviewResult{}, ErrInviteInvalid
 	}
 	result := InvitePreviewResult{Room: room}
@@ -638,6 +648,9 @@ func (s *Service) resolveInviteCredential(ctx context.Context, inviteToken, invi
 }
 
 func (s *Service) ListNearbyRooms(ctx context.Context, input NearbyRoomsInput) (NearbyRoomsResult, error) {
+	if err := s.closeIdleScoreRooms(ctx); err != nil {
+		return NearbyRoomsResult{}, err
+	}
 	if !validLatitude(input.Latitude) || !validLongitude(input.Longitude) {
 		return NearbyRoomsResult{}, ErrLocationInvalid
 	}
@@ -1487,7 +1500,7 @@ func (s *Service) loadRoomSnapshot(ctx context.Context, q queryer, roomID string
 }
 
 func (s *Service) readRoomSnapshot(ctx context.Context, roomID string) (RoomSnapshot, error) {
-	tx, err := s.store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := s.beginRoomTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return RoomSnapshot{}, err
 	}
@@ -1503,7 +1516,7 @@ func (s *Service) GetRoom(ctx context.Context, actor Actor) (RoomSnapshot, error
 // GetRoomWithGiftReceipt reads the snapshot and optional command receipt in
 // the same transaction. A missing receipt is not proof a request won't commit.
 func (s *Service) GetRoomWithGiftReceipt(ctx context.Context, actor Actor, giftActionID string) (RoomSnapshot, string, error) {
-	tx, err := s.store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := s.beginRoomTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return RoomSnapshot{}, "", err
 	}
@@ -1533,6 +1546,9 @@ func (s *Service) GetRoomWithGiftReceipt(ctx context.Context, actor Actor, giftA
 }
 
 func (s *Service) ListHistory(ctx context.Context, userID string, options HistoryOptions) ([]RoomSnapshot, error) {
+	if err := s.closeIdleScoreRooms(ctx); err != nil {
+		return nil, err
+	}
 	query, args, options, err := historyFilter(userID, options)
 	if err != nil {
 		return nil, err
@@ -1584,6 +1600,9 @@ func (s *Service) ListHistory(ctx context.Context, userID string, options Histor
 }
 
 func (s *Service) CountHistory(ctx context.Context, userID string, options HistoryOptions) (int, error) {
+	if err := s.closeIdleScoreRooms(ctx); err != nil {
+		return 0, err
+	}
 	filter, args, _, err := historyFilter(userID, options)
 	if err != nil {
 		return 0, err
@@ -1658,6 +1677,9 @@ func (s *Service) ActorForUser(ctx context.Context, roomID, userID string) (Acto
 }
 
 func (s *Service) IssueInviteToken(ctx context.Context, actor Actor) (string, error) {
+	if err := s.closeIdleScoreRooms(ctx); err != nil {
+		return "", err
+	}
 	if actor.Role != ParticipantHost {
 		return "", ErrForbidden
 	}
@@ -1672,6 +1694,9 @@ func (s *Service) IssueInviteToken(ctx context.Context, actor Actor) (string, er
 }
 
 func (s *Service) IssueInviteCode(ctx context.Context, actor Actor) (InviteCodeResult, error) {
+	if err := s.closeIdleScoreRooms(ctx); err != nil {
+		return InviteCodeResult{}, err
+	}
 	if actor.Role != ParticipantHost {
 		return InviteCodeResult{}, ErrForbidden
 	}
@@ -1842,7 +1867,7 @@ func (s *Service) BindParticipantAccount(ctx context.Context, accountID, roomID,
 		return RoomSnapshot{}, ErrUnauthorized
 	}
 
-	tx, err := s.store.db.BeginTx(ctx, nil)
+	tx, err := s.beginRoomTx(ctx, nil)
 	if err != nil {
 		return RoomSnapshot{}, fmt.Errorf("begin score account binding: %w", err)
 	}
@@ -1953,7 +1978,7 @@ func (s *Service) mutate(
 	if err != nil {
 		return RoomSnapshot{}, err
 	}
-	tx, err := s.store.db.BeginTx(ctx, nil)
+	tx, err := s.beginRoomTx(ctx, nil)
 	if err != nil {
 		return RoomSnapshot{}, fmt.Errorf("begin score command: %w", err)
 	}
@@ -1975,6 +2000,9 @@ func (s *Service) mutate(
 		var room RoomSnapshot
 		if err := json.Unmarshal([]byte(savedJSON), &room); err != nil {
 			return RoomSnapshot{}, fmt.Errorf("decode score command receipt: %w", err)
+		}
+		if status == RoomCancelled && room.Status != RoomCancelled {
+			return RoomSnapshot{}, ErrInvalidState
 		}
 		return room, nil
 	}
@@ -2203,9 +2231,11 @@ func recomputeRoundStatus(ctx context.Context, tx *sql.Tx, roundID string, roste
 func bumpRoomAndAppendEvent(ctx context.Context, tx *sql.Tx, roomID, actorID, eventType string, payload any, now time.Time) (int64, error) {
 	result, err := tx.ExecContext(ctx, `
 		UPDATE score_rooms
-		SET version = version + 1, event_sequence = event_sequence + 1
+		SET version = version + 1, event_sequence = event_sequence + 1,
+			idle_until_ms = CASE WHEN status IN ('waiting','active') THEN ?
+				WHEN ? = 'room.idle' THEN idle_until_ms END
 		WHERE id = ?
-	`, roomID)
+	`, now.Add(roomIdleTimeout).UnixMilli(), eventType, roomID)
 	if err != nil {
 		return 0, fmt.Errorf("advance score room version: %w", err)
 	}

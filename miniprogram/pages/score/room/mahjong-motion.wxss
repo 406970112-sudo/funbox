@@ -236,7 +236,6 @@
 .score-travel { position: absolute; left: 72%; z-index: 5; pointer-events: none; animation: score-flight .62s cubic-bezier(.22,.65,.3,1) both; }
 .score-bead { width: 14rpx; height: 19rpx; border: 3rpx solid #fff; border-radius: 5rpx; background: #5680ff; box-shadow: -12rpx 6rpx 0 #bfd0ff,-24rpx 12rpx 0 #e0e9ff; }
 .motion-notice { position: fixed; z-index: 42; top: 18rpx; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: 90vw; padding: 16rpx 26rpx; border: 2rpx solid #e2ebff; border-radius: 24rpx; background: rgba(255,255,255,.97); color: #2d5bff; box-shadow: 0 10rpx 32rpx rgba(45,91,255,.12); font-size: 24rpx; text-align: center; pointer-events: none; animation: notice-in .2s ease-out both; }
-.motion-transfer-copy { display: block; max-width: 80vw; margin-top: 4rpx; font-size: 20rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #66758d; }
 .motion-stage { position: fixed; z-index: 40; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .motion-stage-card { width: 450rpx; padding: 40rpx 24rpx; border: 2rpx solid #e2ebff; border-radius: 36rpx; background: rgba(248,251,255,.97); box-shadow: 0 20rpx 80rpx rgba(45,91,255,.18); text-align: center; animation: stage-in .7s ease both; }
 .start-tiles { display: flex; justify-content: center; gap: 0; padding: 0 0 12rpx; }

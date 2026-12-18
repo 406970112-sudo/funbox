@@ -37,6 +37,9 @@ type BattleCommand struct {
 	Target    *int    `json:"target"`
 	Price     float64 `json:"price"`
 	Cents     int64   `json:"cents"`
+
+	VoiceEpoch         int64               `json:"voiceEpoch,omitempty"`
+	LookupAvatarPreset func(string) string `json:"-"`
 }
 type BattleTotal struct {
 	BattleSeat
@@ -55,17 +58,18 @@ type BattleStatement struct {
 	Transfers []Transfer    `json:"transfers"`
 }
 type BattleState struct {
-	Title    string           `json:"title"`
-	Code     string           `json:"code"`
-	Limit    int              `json:"limit"`
-	Cap      int              `json:"cap"`
-	Version  int64            `json:"version"`
-	Members  []BattleSeat     `json:"members"`
-	Hand     *BattleHand      `json:"hand,omitempty"`
-	Continue *BattlePoll      `json:"rematch,omitempty"`
-	Records  []BattleHand     `json:"records"`
-	Final    *BattleStatement `json:"final,omitempty"`
-	Closed   bool             `json:"closed,omitempty"`
+	Title     string           `json:"title"`
+	Code      string           `json:"code"`
+	Limit     int              `json:"limit"`
+	Cap       int              `json:"cap"`
+	Version   int64            `json:"version"`
+	IdleUntil int64            `json:"idleUntil,omitempty"`
+	Members   []BattleSeat     `json:"members"`
+	Hand      *BattleHand      `json:"hand,omitempty"`
+	Continue  *BattlePoll      `json:"rematch,omitempty"`
+	Records   []BattleHand     `json:"records"`
+	Final     *BattleStatement `json:"final,omitempty"`
+	Closed    bool             `json:"closed,omitempty"`
 }
 
 // Only BattleView may cross the network. Private identities and unsanitized cards
@@ -80,10 +84,11 @@ type battleRoom struct {
 }
 type BattleView struct {
 	BattleState
-	Me     int    `json:"me"`
-	Invite string `json:"invite,omitempty"`
-	Now    int64  `json:"now"`
-	Left   bool   `json:"left,omitempty"`
+	VoiceEpoch int64  `json:"voiceEpoch,omitempty"`
+	Me         int    `json:"me"`
+	Invite     string `json:"invite,omitempty"`
+	Now        int64  `json:"now"`
+	Left       bool   `json:"left,omitempty"`
 }
 
 func (r *battleRoom) view(i int, now int64) BattleView {
@@ -95,6 +100,7 @@ func (r *battleRoom) view(i int, now int64) BattleView {
 		v.Invite = r.Secret
 	}
 	if r.Hand != nil {
+		v.VoiceEpoch = r.LobbyVersion
 		h := *r.Hand
 		h.Players = slices.Clone(h.Players)
 		for j := range h.Players {
@@ -412,7 +418,8 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			}
 			code := strconv.Itoa(100000 + int(n.Int64()))
 			var count int
-			if e = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM battle_rooms WHERE code=?", code).Scan(&count); e != nil {
+			if e = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code=?)
+				OR EXISTS(SELECT 1 FROM score_rooms WHERE code=? AND status IN ('waiting','active'))`, code, code).Scan(&count); e != nil {
 				return empty, nil, e
 			}
 			if count == 0 {
@@ -425,14 +432,15 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 	} else {
 		var raw []byte
+		var deadline sql.NullInt64
 		// An invitation can restore a visitor's own seat without joining as a new player.
 		if (c.Action == "join" || c.Action == "sync") && c.Invite != "" && !replay {
-			err = tx.QueryRowContext(ctx, "SELECT state FROM battle_rooms WHERE invitation=? AND expires_at>?", c.Invite, now).Scan(&raw)
+			err = tx.QueryRowContext(ctx, "SELECT state,idle_until_ms FROM battle_rooms WHERE invitation=? AND expires_at>?", c.Invite, now).Scan(&raw, &deadline)
 		} else {
 			if !battleCode.MatchString(c.Code) {
 				return empty, nil, ErrInvalidInput
 			}
-			err = tx.QueryRowContext(ctx, "SELECT state FROM battle_rooms WHERE code=? AND expires_at>?", c.Code, now).Scan(&raw)
+			err = tx.QueryRowContext(ctx, "SELECT state,idle_until_ms FROM battle_rooms WHERE code=? AND expires_at>?", c.Code, now).Scan(&raw, &deadline)
 		}
 		if errors.Is(err, sql.ErrNoRows) {
 			return empty, nil, ErrRoomNotFound
@@ -440,9 +448,13 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err != nil {
 			return empty, nil, err
 		}
+		if deadline.Valid && deadline.Int64 <= now {
+			return empty, nil, ErrRoomNotFound
+		}
 		if err = json.Unmarshal(raw, &r); err != nil {
 			return empty, nil, err
 		}
+		r.IdleUntil = deadline.Int64
 	}
 	i := slices.Index(r.Actors, actor)
 	if i < 0 && (c.Action != "join" || replay) {
@@ -455,6 +467,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	if changed {
 		r.Version++
 	}
+	versionBeforeCommand := r.Version
 	var commandErr error
 	if !replay && c.Action != "sync" {
 		if c.Action == "join" {
@@ -487,14 +500,31 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			}
 		}
 	}
+	playerActivity := r.Version != versionBeforeCommand
+	if !r.Closed && r.Final == nil && c.LookupAvatarPreset != nil {
+		profileChanged, err := r.refreshAvatars(ctx, tx, i, c)
+		if err != nil {
+			return empty, nil, err
+		}
+		if profileChanged && !changed {
+			changed = true
+			r.Version++
+		}
+	}
 	var recipients []string
 	if changed {
+		// Automatic folds, sync and replay do not count as player activity.
+		if r.Final != nil || r.Closed {
+			r.IdleUntil = 0
+		} else if playerActivity {
+			r.IdleUntil = now + roomIdleTimeout.Milliseconds()
+		}
 		raw, e := json.Marshal(r)
 		if e != nil {
 			return empty, nil, e
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at) VALUES(?,NULLIF(?,''),?,?)
-    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds())
+		_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at,idle_until_ms) VALUES(?,NULLIF(?,''),?,?,NULLIF(?,0))
+    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at, idle_until_ms=excluded.idle_until_ms`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds(), r.IdleUntil)
 		if err != nil {
 			return empty, nil, err
 		}

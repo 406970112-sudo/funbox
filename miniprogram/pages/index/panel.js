@@ -2,7 +2,7 @@ const tabPanel = require("../../utils/tab-panel");
 const { ROOT: meetupRoot, watchNextMeetup } = require("../../utils/meetup-entry");
 const { request } = require("../../utils/request");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
-const { getRecentScoreRoom, saveRecentScoreRoom, clearRecentScoreRoom, getScoreSession } = require("../../utils/score-session");
+const { getRecentScoreRoom, saveRecentScoreRoom, saveRecentBattleRoom, clearRecentScoreRoom, getScoreSession } = require("../../utils/score-session");
 const { getScoreRoom, getScoreErrorMessage } = require("../../utils/score-api");
 const { extractInviteScene, extractInviteToken } = require("../../utils/invite");
 const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join");
@@ -216,6 +216,7 @@ Component({
 
     onHide() {
       this._websiteHidden = true;
+      if (this._resumeTimer) clearTimeout(this._resumeTimer);
       if (this._stopMeetups) this._stopMeetups();
       this._stopMeetups = null;
       this._resumeLookup = null;
@@ -238,7 +239,7 @@ Component({
     },
 
     resumeRoom() {
-      if (!this.canOpenFeature("roomResume")) return;
+      if (!this.canOpenFeature("roomResume") || (this.data.recentRoom?.gameType === "threeCard" && !this.canOpenFeature("threeCard"))) return;
       return this.validateRecentRoom(true);
     },
 
@@ -250,18 +251,19 @@ Component({
     validateRecentRoom(navigate = false) {
       const recent = getRecentScoreRoom();
       if (!recent || this._websiteHidden || this._resumeNavigating) return;
-      const session = recent.credentialKind === "guest" ? getScoreSession() : null;
+      const battle = recent.credentialKind === "battle" ? require("../../utils/battle-api").session("home") : null;
+      const session = recent.credentialKind === "guest" ? getScoreSession(recent.roomId) : null;
       const accountToken = getAccessToken();
       const accountUser = getStoredUser();
       const accountId = accountUser && accountUser.id;
       const credential = recent.credentialKind === "account" ? { kind: "account", token: accountToken } : session && { kind: "guest", token: session.guestToken };
-      if (!credential || !credential.token) return;
+      if (!battle && !credential?.token) return;
       const generation = this._resumeGeneration;
       const snapshot = JSON.stringify(recent);
       const identityCurrent = () => {
         const user = getStoredUser();
-        const activeSession = credential.kind === "guest" ? getScoreSession() : null;
-        const identityMatches = getAccessToken() === accountToken && (user && user.id) === accountId && (credential.kind === "guest"
+        const activeSession = session && getScoreSession(recent.roomId);
+        const identityMatches = getAccessToken() === accountToken && (user && user.id) === accountId && (battle ? battle.current() : session
           ? activeSession && activeSession.roomId === recent.roomId && activeSession.guestToken === credential.token && activeSession.sessionId === recent.guestSessionId
           : accountId === recent.userId);
         return !this._websiteHidden && this._resumeGeneration === generation && identityMatches;
@@ -273,26 +275,47 @@ Component({
         if (navigate) { pending.navigate = true; this.setData({ resumeBusy: true }); }
         return pending.promise;
       }
+      if (this._resumeTimer) clearTimeout(this._resumeTimer);
       const lookup = { current, navigate };
       this._resumeLookup = lookup;
       this.setData({ resumeBusy: navigate, resumeState: "checking", resumeError: "" });
+      const discard = message => {
+        clearRecentScoreRoom(recent.roomId);
+        const next = getRecentScoreRoom();
+        const fallback = next && next.roomId !== recent.roomId ? next : null;
+        this._joinReturn = null;
+        this.setData({ recentRoom: fallback, joinedRoomName: "", resumeError: lookup.navigate ? message : "" });
+        // A tap belongs to the room the user saw, never the older fallback.
+        if (fallback) return this.validateRecentRoom();
+      };
       lookup.promise = (async () => {
         try {
-          const room = await getScoreRoom(credential, recent.roomId);
+          const room = battle
+            ? await battle.send({ action: "sync", code: recent.roomId })
+            : await getScoreRoom(credential, recent.roomId);
           if (!current()) return;
-          if (room.status !== "active" && room.status !== "waiting") {
-            clearRecentScoreRoom(recent.roomId);
-            this._joinReturn = null;
-            this.setData({ recentRoom: null, joinedRoomName: "", resumeError: "牌局已结束。" });
-            return;
+          if (battle ? room.left || room.closed || room.final : room.status !== "active" && room.status !== "waiting") {
+            return discard("牌局已结束。");
           }
-          saveRecentScoreRoom(room, credential);
-          this.setData({ recentRoom: getRecentScoreRoom(), resumeState: "ready" });
+          if (battle) saveRecentBattleRoom(room);
+          else saveRecentScoreRoom(room, credential);
+          const saved = getRecentScoreRoom();
+          this.setData({ recentRoom: saved, resumeState: "ready" });
+          const savedSnapshot = JSON.stringify(saved);
+          if (room.idleUntil) {
+            // Revalidate at the server deadline in case another player extended it.
+            const delay = Math.max(3000, Math.min(600000, room.idleUntil - (room.now || Date.now())));
+            this._resumeTimer = setTimeout(() => {
+              if (identityCurrent() && JSON.stringify(getRecentScoreRoom()) === savedSnapshot) this.validateRecentRoom();
+            }, delay);
+          }
           if (lookup.navigate) {
             this._resumeNavigating = true;
-            const savedSnapshot = JSON.stringify(getRecentScoreRoom());
             const route = room.gameType === "zhajinhua" ? "poker-room" : "room";
-            wx.navigateTo({ url: `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`,
+            const url = battle
+              ? require("../../utils/battle-link").resumePath(room.code)
+              : `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`;
+            wx.navigateTo({ url,
               fail: () => {
                 if (identityCurrent() && JSON.stringify(getRecentScoreRoom()) === savedSnapshot) {
                   this._resumeNavigating = false;
@@ -302,12 +325,11 @@ Component({
           }
         } catch (error) {
           if (!current()) return;
+          const message = battle ? require("../../utils/battle-api").errorText(error) : getScoreErrorMessage(error);
           if (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404) {
-            clearRecentScoreRoom(recent.roomId);
-            this._joinReturn = null;
-            this.setData({ recentRoom: null, joinedRoomName: "" });
+            return discard(message);
           }
-          this.setData({ resumeState: "retry", resumeError: getScoreErrorMessage(error) });
+          this.setData({ resumeState: "retry", resumeError: message });
         } finally {
           if (this._resumeLookup === lookup) {
             this._resumeLookup = null;

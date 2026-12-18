@@ -146,6 +146,7 @@ function move(r, seat, c, now) {
   const events = g.events.splice(before);
   for (const e of events) {
     let kind = e.type || c.action;
+    if (kind === "cancelDuel") kind = "cancel";
     if (kind === "rejected") kind = c.action === "expire" ? "pollTimeout" : "resume";
     if (kind === "timeout" && choosing) kind = "choiceTimeout";
     const event = {
@@ -194,7 +195,7 @@ function settle(r, cents, now) {
   final.transfers = transfers.map((t) => ({
     fromParticipantId: id(t.fromName),
     toParticipantId: id(t.toName),
-    amountCents: Math.round(Number(t.amountText.replace("¥", "")) * 100),
+    amountCents: Math.round(parseFloat(t.amountText) * 100),
   }));
   r.final = { ...final, settledAt: now, excluded: r.game && !r.game.result ? r.game.number : 0 };
   r.rematch = r.game = null;

@@ -6,6 +6,15 @@ function realtimeURL(ticket) {
   return `${base}/realtime/ws?ticket=${encodeURIComponent(ticket)}`;
 }
 
+function openRealtimeSocket(ticket, fail) {
+  return wx.connectSocket({
+    url: realtimeURL(ticket),
+    // Normalize the native client's Origin to the API's allowed web origin.
+    header: { Origin: API_BASE_URL.split("/").slice(0, 3).join("/") },
+    fail,
+  });
+}
+
 function failureReason(error) {
   const message = String(error && (error.errMsg || error.message || error.reason) || "");
   if (/domain list|not in domain/i.test(message)) return "domain";
@@ -68,12 +77,7 @@ function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus, issu
       const ticket = await issueTicket(credential, roomId);
       if (!isCurrent()) return;
       connectTimer = setTimeout(() => handleDisconnect({ errMsg: "timeout" }), 10000);
-      task = wx.connectSocket({
-        url: realtimeURL(ticket),
-        // Normalize the native client's Origin to the API's allowed web origin.
-        header: { Origin: API_BASE_URL.split("/").slice(0, 3).join("/") },
-        fail: handleDisconnect,
-      });
+      task = openRealtimeSocket(ticket, handleDisconnect);
       if (!isCurrent()) {
         closeTask(task);
         return;
@@ -142,4 +146,5 @@ function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus, issu
 
 module.exports = {
   connectScoreRealtime,
+  openRealtimeSocket,
 };

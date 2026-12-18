@@ -1,0 +1,152 @@
+/* Keep the tokens outside the 2.72-card fan, including both rotated corners. */
+.board {
+  --voice-space:calc(50vw - var(--hero) * 1.51);
+  --voice-key:max(48px,min(64px,calc(var(--voice-space) - 9px),9.75vh));
+  --voice-inset:max(4px,min(18px,calc((var(--voice-space) - var(--voice-key)) / 2)));
+}
+button.voice-key {
+  position:absolute;z-index:8;bottom:max(8px,min(5%,calc(var(--hero) * .68 - var(--voice-key) * .58 + 3px)));
+  display:flex;justify-content:center;align-items:flex-start;overflow:visible;
+  width:var(--voice-key);height:calc(var(--voice-key) * 1.16);
+  font-size:max(10px,calc(var(--voice-key) * .203));line-height:1.2;white-space:nowrap
+}
+.voice-room {left:var(--voice-inset)}
+.voice-mic {right:var(--voice-inset)}
+.voice-token {
+  box-sizing:border-box;width:92%;height:79.31%;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;
+  background:linear-gradient(155deg,#fcfdff 4%,#dfecff 42%,#9dc0ff 100%);
+  border:1.5px solid #fff;box-shadow:0 2px 3px #072f802b,0 4px 10px #082e8642,inset 0 1px 3px white,inset 0 -2px 3px #265fee33
+}
+.voice-art,.voice-icon {position:relative;display:block;overflow:hidden;flex:none}
+.voice-art {filter:drop-shadow(0 2px 2px #14439229)}
+.voice-art image,.voice-icon image {position:absolute;left:0;top:0;width:200%;height:100%;max-width:none}
+.voice-icon {width:1.15em;height:1.15em}
+.voice-icon image {width:1200%}
+.voice-token .voice-art {width:109%;height:109%;position:absolute;top:-6%;left:-4.5%}
+.voice-mic .voice-art {width:101%;height:101%;top:-5%;left:-.5%}
+.voice-mic .voice-art image {left:-100%}
+.voice-token .voice-icon {width:58%;height:58%;margin-bottom:8%}
+.voice-slash .voice-token::after {
+  content:"";position:absolute;top:43%;left:4%;width:92%;height:7.6%;background:#f04447;
+  border-radius:10px;transform:rotate(-46deg);box-shadow:0 0 0 1px #fff,0 1px 2px #9a1a205c
+}
+.voice-label {
+  position:absolute;bottom:0;min-width:83%;padding:.21em .42em .24em;box-sizing:border-box;font-weight:720;
+  background:linear-gradient(#244782,#102c64);color:white;border-radius:20px;
+  box-shadow:0 0 0 1px #ffffffbb,0 2px 4px #07246038,inset 0 .5px 0 #ffffff52
+}
+.voice-count {
+  position:absolute;top:-4%;right:-1%;display:flex;justify-content:center;align-items:center;width:36%;height:31%;box-sizing:border-box;
+  border:1.3px solid #fffadd;border-radius:50%;color:#693a04;font-size:1.06em;font-weight:800;
+  background:linear-gradient(165deg,#fff395 0%,#ffd457 45%,#ffb82a);box-shadow:0 1px 4px #2644884d
+}
+.voice-on .voice-token {background:linear-gradient(145deg,#fbfffb,#9af5de);box-shadow:0 0 0 2px #19cba4,0 3px 11px #07387b40}
+.voice-on .voice-label {background:linear-gradient(160deg,#0b9a77,#007157)}
+.voice-cancel .voice-label {background:#b63348}
+
+/* Share the table's bottom mask, avatar fallbacks and safe area. */
+.mask.voice-mask {z-index:24}
+.voice-sheet {
+  width:100%;box-sizing:border-box;max-height:88vh;display:flex;flex-direction:column;color:var(--ink);
+  border-radius:44rpx 44rpx 0 0;padding:15rpx 24rpx calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(164deg,#eaf3ff,transparent 32%),linear-gradient(#f5f9ff,#fff 48%);
+  box-shadow:inset 0 1.5px 0 white,0 -6px 30px #12307014
+}
+.voice-header,.voice-mark,.voice-x,.voice-list,.voice-person,.voice-name,.voice-status,.voice-tip,.voice-volume,.voice-footer button {
+  display:flex;align-items:center;justify-content:center
+}
+.voice-header {
+  gap:15rpx;padding:0 7rpx 0 3rpx;min-height:54px;flex:none;
+  font-size:clamp(18px,5.4vw,22px);font-weight:760;line-height:1.35;white-space:nowrap
+}
+.voice-header .voice-art {width:min(14vw,62px);height:min(14vw,62px);margin:0 -14rpx 0 -8rpx}
+.voice-header text {border-radius:30px;background:#e2eeff;color:#2155e6;font-size:clamp(12px,3.4vw,15px);padding:2px 9px}
+.voice-mark {height:22px;gap:3px;margin:0 auto}
+.voice-mark view {width:3px;border-radius:3px;background:#a2caff}
+.voice-x {min-width:44px;height:44px;color:#5a6f91}
+.voice-x view {width:28px;height:28px;line-height:26px;font-size:23px;font-weight:400;border-radius:50%;background:#ffffffed;box-shadow:0 1px 4px #1f46792b}
+.voice-scroll {min-height:0;max-height:51vh}
+.voice-list {
+  --col:33.333%;--face:clamp(44px,21vw,11.4vh);
+  flex-wrap:wrap;row-gap:18px;padding:15px 0 6px
+}
+.voice-four {--col:25%;--face:clamp(44px,16vw,10vh)}
+.voice-person {
+  max-width:var(--col);flex:0 0 var(--col);flex-direction:column;gap:4px;
+  font-size:clamp(13px,3.8vw,16px);min-width:0
+}
+.voice-face {
+  box-sizing:border-box;position:relative;flex:none;border-radius:50%;width:var(--face);height:var(--face);
+  margin-bottom:5px;border:2px solid white;box-shadow:0 2px 6px #1f477d27,0 0 0 .5px #dce5f4;background:white
+}
+.voice-photo {width:100%;height:100%;border-radius:50%;display:block}
+.voice-talking .voice-face {box-shadow:0 0 0 2px #43dabb,0 0 0 8px #55e8c735}
+.voice-volume {
+  position:absolute;bottom:-4%;right:-4%;border-radius:50%;background:white;
+  width:clamp(23px,39%,33px);height:clamp(23px,39%,33px);box-shadow:0 2px 6px #164fa83b,0 0 0 .5px #dce8f9
+}
+.voice-volume .voice-icon {width:60%;height:60%}
+.voice-muted .voice-volume {background:#e9effa;border:1.5px solid white}
+.voice-name,.voice-status {gap:5px;max-width:95%;white-space:nowrap}
+.voice-name {line-height:1.35;font-weight:710}
+.voice-name text {overflow:hidden;text-overflow:ellipsis}
+.voice-name view {background:linear-gradient(#4076ff,#234ff0);padding:1px .43em;border-radius:7px;color:white;font-size:.72em;flex:none}
+.voice-status {font-size:clamp(11px,3.1vw,13px);line-height:1.4;color:var(--muted);font-weight:540}
+.voice-talking .voice-status {color:#008264;font-weight:650}
+.voice-muted .voice-status {color:#bc3f4d}
+.voice-tip {gap:3vw;flex:none;margin:10px 0 17px;font-size:clamp(11px,3.1vw,13px);font-weight:500;color:#607493}
+.voice-tip::before,.voice-tip::after {content:"";width:13vw;height:1px;background:linear-gradient(90deg,transparent,#cedded)}
+.voice-tip::after {transform:rotate(180deg)}
+.voice-footer {display:flex;flex:none;gap:14rpx}
+.voice-footer button {
+  flex:1;min-width:0;min-height:clamp(55px,8.6vh,70px);border-radius:24rpx;
+  flex-direction:column;gap:3px;font-size:clamp(14px,3.93vw,17px);font-weight:710
+}
+.voice-footer .voice-icon {width:1.57em;height:1.57em}
+.voice-toggle {color:white;background:linear-gradient(175deg,#4076ff,#234ff0);box-shadow:0 3px 6px #2959eb25}
+.voice-speaker {background:#e9efff;color:#2550c8}
+.voice-leave {color:#c93d4c;background:#ffebeb}
+
+.portrait.voice-live .avatar {border-color:#eefff9;box-shadow:0 0 0 2px #05c198,0 0 0 5px #37ffd343,0 3px 7px #12367140}
+.acting .portrait.voice-live .avatar {box-shadow:none}
+.portrait.voice-live::after {
+  --bar:linear-gradient(#fff,#fff);
+  content:"";position:absolute;right:-20%;top:-6%;width:clamp(30px,10vw,41px);aspect-ratio:1.68;
+  box-sizing:border-box;z-index:4;border:1.5px solid white;border-radius:20px;
+  background-color:#009d7c;background-repeat:no-repeat;
+  background-image:var(--bar),var(--bar),var(--bar),var(--bar),var(--bar),var(--bar),var(--bar);
+  background-position:15% 50%,26% 50%,38% 50%,50% 50%,62% 50%,74% 50%,85% 50%;
+  background-size:2px 12%,2px 32%,2px 50%,2px 74%,2px 39%,2px 26%,2px 12%;
+  box-shadow:0 2px 5px #04484233
+}
+.count-7 .portrait.voice-live::after,.count-8 .portrait.voice-live::after {width:clamp(28px,8vw,34px)}
+.self .portrait.voice-live::after {
+  width:22px;right:-12%;top:-9%;aspect-ratio:1.38;border-width:1px;
+  background-image:var(--bar),var(--bar),var(--bar);background-position:28% 50%,50% 50%,72% 50%
+}
+.voice-wave {display:inline-flex;align-items:center;height:1.25em;gap:2px}
+.voice-wave view {border-radius:2px;background:currentColor;width:2.5px;height:36%}
+.voice-wave view:nth-child(even) {height:74%}
+.voice-wave view:nth-child(3) {height:100%}
+@media(prefers-reduced-motion:no-preference){
+  .battle:not(.motion-reduced) .voice-sheet {animation:voice-up .22s cubic-bezier(.19,.83,.29,1)}
+  .battle:not(.motion-reduced) .voice-wave view {animation:voice-level .46s ease-in-out infinite alternate}
+  .voice-wave view:nth-child(even) {animation-delay:-.3s}
+  .voice-wave view:nth-child(3) {animation-delay:-.5s}
+  .battle:not(.motion-reduced) .portrait.voice-live::after {animation:voice-pulse .75s ease-in-out infinite alternate}
+  .battle:not(.motion-reduced) .voice-wait .voice-icon {animation:voice-spin 1.2s linear infinite}
+}
+@keyframes voice-up {from{transform:translateY(100%)}}
+@keyframes voice-level {from{transform:scaleY(.44)}to{transform:scaleY(1)}}
+@keyframes voice-pulse {
+  50%{background-size:2px 21%,2px 52%,2px 72%,2px 38%,2px 62%,2px 39%,2px 17%}
+  100%{background-size:2px 10%,2px 20%,2px 34%,2px 60%,2px 50%,2px 29%,2px 10%}
+}
+@keyframes voice-spin {to{transform:rotate(360deg)}}
+@media(max-height:620px){
+  .voice-header {min-height:44px}
+  .voice-header .voice-art {width:45px;height:45px}
+  .voice-list {row-gap:12px;padding-top:10px}
+  .voice-tip {margin:5px 0 10px}
+  .voice-sheet {padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+}

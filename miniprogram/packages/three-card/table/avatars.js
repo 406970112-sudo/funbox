@@ -8,13 +8,18 @@ function battleAvatarIds(groups) {
 }
 
 const presets = battleAvatarIds(avatarGroups);
+const profilePresets = new Set(avatarGroups.flatMap(group => group.items.map(item => item.id)));
+const bundled = id => "/packages/three-card/art/" + id + ".jpg";
 
 function seatAvatar(player) {
-  // 老房间只有座位编号。新版本的预设也必须在当前分包的可分配列表中。
-  const id = presets.includes(player.avatarPreset) ? player.avatarPreset : presets[player.avatar] || presets[0];
-  const preset = "/packages/three-card/art/" + id + ".jpg";
   const url = resolveAvatarUrl(player.avatarUrl);
-  return { image: url || preset, fallbackImage: url ? preset : "" };
+  // 只有账号图片经服务端核对后才能使用完整预设库，包括男生和女生。
+  if (url && profilePresets.has(player.avatarPreset)) {
+    return { image: bundled(player.avatarPreset), fallbackImage: url };
+  }
+  const id = presets.includes(player.avatarPreset) ? player.avatarPreset : presets[player.avatar] || presets[0];
+  const fallback = bundled(id);
+  return { image: url || fallback, fallbackImage: url ? fallback : "" };
 }
 
 module.exports = { battleAvatarIds, seatAvatar };

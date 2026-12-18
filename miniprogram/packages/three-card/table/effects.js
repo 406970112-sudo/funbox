@@ -21,7 +21,9 @@ const coordinate = (base, delta) => "calc(" + base + " + " + units(delta) + ")";
 const at = (x, y) => "left:" + x + ";top:" + y + ";";
 const potPoint = (chip) => [coordinate("50%", chip.x), coordinate("var(--pool-y)", chip.y)];
 const dealStep = (n) => (n < 5 ? 145 : n <= 6 ? 118 : 97);
+const dealDelay = (n, j) => 210 + j * dealStep(n);
 const dealDuration = (n) => 940 + (3 * n - 1) * dealStep(n);
+const chipLanding = 580;
 
 function pile(pot, events, end) {
   // Keep at most 144 visible chips even with 999-point raises and
@@ -100,7 +102,7 @@ function deal(hand, fx) {
       style: path(
         source,
         to,
-        210 + j * dealStep(n),
+        dealDelay(n, j),
         390,
         "--end:" + width + ";--angle:" + slot * 15 + "deg;z-index:" + (slot ? 1 : 2) + ";",
       ),
@@ -123,11 +125,11 @@ function pay(hand, notice, fx) {
     });
   }
   targets.forEach((chip, i) => {
-    const when = 580 + Math.floor((i * n) / targets.length) * step;
+    const when = chipLanding + Math.floor((i * n) / targets.length) * step;
     chip.arrive = true;
     chip.style += "--land:" + when + "ms;";
   });
-  fx.hit = 580 + (n - 1) * step;
+  fx.hit = chipLanding + (n - 1) * step;
 }
 
 function collect(hand, fx) {
@@ -233,4 +235,4 @@ function boardEffect(hand, events, notice, reduced) {
   return fx;
 }
 
-module.exports = { boardEffect, dealDuration };
+module.exports = { boardEffect, dealDuration, dealDelay, chipLanding };

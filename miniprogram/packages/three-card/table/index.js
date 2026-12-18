@@ -3,8 +3,11 @@ const { defaults } = require("../../../utils/template-contract");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
 const { recordRecentTool } = require("../../../utils/discover-entries");
 const { inviteFrom, invitePath } = require("../../../utils/battle-link");
+const {
+  saveRecentBattleRoom, clearRecentScoreRoom, getHostRoomPassword, saveHostRoomPassword,
+} = require("../../../utils/score-session");
 const { getAccessToken, getStoredUser } = require("../../../utils/auth");
-const { profileAvatar, initialOf } = require("../../../utils/profile-avatar");
+const { profileAvatar, initialOf, resolveAvatarUrl } = require("../../../utils/profile-avatar");
 const { roomCreateMethods } = require("../../../utils/room-create");
 const { parseYuanToCents, formatCNY } = require("../../../utils/score-format");
 const { drawScoreQRCode, formatRoomCode, writeQrImageFile, removeQrImageFile } = require("../../../utils/score-qr");
@@ -13,6 +16,8 @@ const haptics = require("../../../utils/haptics");
 const { session, errorText, requestId } = require("./api");
 const { announcements, BroadcastQueue } = require("./broadcast");
 const { boardEffect } = require("./effects");
+const { TableAudio } = require("./audio");
+const { TableVoice } = require("./voice");
 const { project, preview, roundDetail, countdown, score } = require("./view");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
@@ -106,6 +111,8 @@ Page(
       inviteName: "",
       sheet: "",
       moreOpen: false,
+      voice: { count: 0, speaking: {}, list: [] },
+      voicePanel: false,
       busy: false,
       online: false,
       qrImage: "",
@@ -131,10 +138,16 @@ Page(
       final: null,
     },
     onLoad(options) {
+      this.audio = new TableAudio();
+      this.chat = new TableVoice(this);
       this.link = inviteOptions(options);
+      this.homeResume = !this.link && /^\d{6}$/.test(options.resume) ? options.resume : "";
       if ((options.invite || options.scene) && !this.link) toast("邀请无效，请向房主重新获取");
       this.seq = 0;
-      this.setData({ "draft.password": randomPassword() });
+      this.setData({
+        "draft.password": randomPassword(), audioSettings: this.audio.settings,
+        voiceAvailable: !!(wx.createWebAudioContext && wx.connectSocket),
+      });
     },
     onShow() {
       if (this.active) return;
@@ -142,7 +155,8 @@ Page(
       this.unbind = bindPageTheme(this);
       recordRecentTool("threeCard");
       const api = session(this._tplPlacement);
-      if (this.api && this.api.token !== api.token) {
+      if (this.api && (this.api.token !== api.token || !this.api.current())) {
+        this.chat?.leave();
         this.releaseCode();
         this.room = null;
         this.pending = null;
@@ -180,12 +194,16 @@ Page(
         roomEditor: null,
         motionClass: motionClass(),
         busy: false,
-        resumeCode: saved.code || "",
+        resumeCode: this.homeResume || saved.code || "",
         "draft.name": this.data.draft.name || api.username,
       });
       this.clock = setInterval(() => this.tick(), 250);
       if (this.pending) return this.send(this.pending.action, this.pending);
       if (this.link && this.data.inviteStep !== "name") return this.beginInvite();
+      if (this.homeResume) {
+        this.homeResume = "";
+        return this.resume();
+      }
       if (this.room) {
         this.subscribe();
         if (lobbyInvite(this.room) && !this.data.qrImage) this.loadInviteCode();
@@ -194,6 +212,8 @@ Page(
     },
     onHide() {
       this.active = false;
+      this.chat?.pause();
+      this.audio?.stop(true);
       this.seq++;
       if (this.unbind) this.unbind();
       this.disconnect();
@@ -212,13 +232,33 @@ Page(
       });
     },
     onUnload() {
+      this.chat?.leave();
+      this.audio?.stop();
       this.releaseCode();
     },
     handleSeatAvatarError(event) {
-      const { id, src } = dataset(event);
-      if (src && this.data.failedAvatars[id] !== src) {
-        this.setData({ failedAvatars: { ...this.data.failedAvatars, [id]: src } });
+      const { id, src, temp } = dataset(event);
+      const member = this.data.members?.find(p => p.id === Number(id));
+      if (!this.active || !src || (member && member.image !== src)) return;
+      const prior = this.data.failedAvatars[id];
+      const save = path => this.setData({ failedAvatars: { ...this.data.failedAvatars, [id]: { src, path } } });
+      if (prior?.src === src) {
+        if (temp && prior.path === temp) save("");
+        return;
       }
+      save("");
+      // A transient <image> error should not replace the photo for the whole game.
+      if (!src.startsWith(resolveAvatarUrl("/avatars/")) || !wx.downloadFile) return;
+      const seq = this.seq;
+      wx.downloadFile({
+        url: src, timeout: 10000,
+        success: ({ statusCode, tempFilePath }) => {
+          if (statusCode === 200 && tempFilePath && this.live(seq) && this.data.failedAvatars[id]?.src === src) {
+            save(tempFilePath);
+          }
+        },
+        fail() {},
+      });
     },
     live(seq = this.seq) {
       return this.active && this.seq === seq && this._tplRuntime.live() && getAccessToken() === this.api.token;
@@ -255,8 +295,12 @@ Page(
       if (!this.live() || !h || h.turn < 0) return;
       const clock = countdown(h.deadline, Date.now() + this.offset);
       if (clock.left !== this.data.left) {
+        this.audio?.keepMusicPlaying();
         this.setData(clock);
-        if (clock.left === 5 && h.turn === this.room.me && !h.vote) haptics.notifyWarn();
+        if (clock.left === 5 && h.turn === this.room.me && !h.vote) {
+          this.audio?.alert("clock");
+          haptics.notifyWarn();
+        }
       }
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
         this.nextTimeout = Date.now() + 1000;
@@ -279,8 +323,9 @@ Page(
         if (!this.live(seq)) return;
         if (gateError(e)) return this.retryTemplate();
         if (["score_not_found", "score_action_forbidden"].includes(e.code)) {
+          const idle = e.code === "score_not_found" && this.room?.idleUntil && Date.now() + this.offset >= this.room.idleUntil;
           this.clearRoom();
-          toast(errorText(e));
+          toast(idle ? "房间闲置 10 分钟，已关闭" : errorText(e));
         } else this.setData({ online: false, error: "正在重新同步牌局…" });
       } finally {
         if (this.live(seq)) {
@@ -297,6 +342,11 @@ Page(
     },
     async send(action, fields = {}) {
       if (!this.live() || this.data.busy) return;
+      if (action === "ready" || action === "start" || this.data.mode === "table") {
+        if (["raise", "compare", "startDuel", "fold"].includes(action)) haptics.tapMedium();
+        else haptics.tapLight();
+        if (this.data.mode === "table") this.audio?.tap();
+      }
       const seq = this.seq;
       const command = {
         code: this.room?.code || "",
@@ -350,7 +400,7 @@ Page(
         if (this.room) {
           toast(errorText(e));
           this.dirty = true;
-        } else if (e.code === "score_not_found" && !command.invite) this.clearRoom();
+        } else if (e.code === "score_not_found" && command.code === this.data.resumeCode) this.clearRoom();
       } finally {
         if (this.live(seq)) {
           this.setData({ busy: false });
@@ -359,8 +409,8 @@ Page(
       }
     },
     receive(room) {
-      if (room.left) {
-        this.clearRoom();
+      if (room.left || room.closed) {
+        this.clearRoom(room.code);
         return;
       }
       const old = this.room;
@@ -369,7 +419,12 @@ Page(
       this.offset = room.now - this.lastSync;
       const resuming = this.resuming;
       this.resuming = false;
-      if (old && room.code === old.code && room.version === old.version) {
+      const unchanged = old && room.code === old.code && room.version === old.version;
+      const snapshot = unchanged ? old : room;
+      this.chat?.observe(snapshot, room.voiceCount);
+      if (!snapshot.hand || snapshot.final) this.audio?.stop();
+      else if (snapshot.hand.turn >= 0) this.audio?.startMusic(snapshot.code + ":" + snapshot.hand.number);
+      if (unchanged) {
         if (this.data.error) this.setData({ error: "" });
         this.tick();
         return;
@@ -379,18 +434,25 @@ Page(
         h = room.hand;
       const patch = project(room);
       const first = !old || old.code !== room.code;
+      if (first || room.final || !!old.hand !== !!room.hand) saveRecentBattleRoom(room);
       const inviteChanged = first || lobbyInvite(old) !== lobbyInvite(room);
       if (inviteChanged) {
         this.releaseCode();
         Object.assign(patch, { canInvite: !!lobbyInvite(room), qrImage: "", qrLocal: false, qrFailed: false });
       }
-      const saved = wx.getStorageSync(this.api.storage) || {};
+      const passwordKey = this.api.storage + "." + room.code;
+      if (room.final) wx.setStorageSync(this.api.storage, { code: room.code, final: true, tracked: true });
       if (first) {
+        const saved = wx.getStorageSync(this.api.storage) || {};
         patch.failedAvatars = {};
-        const password = patch.host ? this.localPassword || (saved.code === room.code ? saved.password : "") : "";
+        const password = patch.host && !room.final
+          ? this.localPassword || getHostRoomPassword(passwordKey) || (saved.code === room.code ? saved.password : "")
+          : "";
+        if (password) saveHostRoomPassword(passwordKey, password);
+        this.localPassword = "";
         patch.password = password;
         patch.formattedCode = formatRoomCode(room.code);
-        wx.setStorageSync(this.api.storage, { code: room.code, password });
+        if (!room.final) wx.setStorageSync(this.api.storage, { code: room.code, tracked: true });
         patch.inviteStep = "";
         patch.inviteName = "";
       }
@@ -419,7 +481,11 @@ Page(
         sheet = "compare";
         patch.target = -1;
       }
-      if (h?.turn === room.me && changedTurn) haptics.remindTurn();
+      if (newHand) this.audio?.clearActions();
+      if (h?.turn === room.me && changedTurn && !h.vote) {
+        haptics.remindTurn();
+        this.audio?.alert("turn");
+      }
       if (!h || newHand || room.rematch) this.deferredResult = false;
       if (h?.turn === -1 && prev?.turn !== -1) {
         // Let all clients see the verdict and the pot travel before the sheet.
@@ -433,6 +499,7 @@ Page(
       )
         sheet = "poll";
       patch.sheet = sheet;
+      if (first || !h || sheet || (changedTurn && (h.turn === room.me || h.turn < 0))) patch.voicePanel = false;
       if (first || !h || changedTurn || sheet) patch.moreOpen = false;
       if (room.final) {
         this.disconnect();
@@ -462,6 +529,7 @@ Page(
         this.broadcasts.enqueue(notices, patch);
       } else if (h && !this.broadcasts?.timer) {
         patch.fx = boardEffect(patch.hand, h.events);
+        if (patch.hand.ended) this.audio?.endMusic();
       }
       const restorePreview = this.data.qrLocal && this.data.sheet && !sheet && !inviteChanged;
       this.setData(patch, restorePreview ? () => this.drawLocalCode() : undefined);
@@ -473,6 +541,13 @@ Page(
         banners: item ? [item] : [],
         fx: boardEffect(hand, this.room.hand.events, item, !!this.data.motionClass),
       };
+      this.audio?.notice(item, hand, update.fx);
+      if (!item && hand.ended) this.audio?.endMusic();
+      if (
+        (item?.kind === "challenge" && item.target === hand.mine.i) ||
+        (item?.kind === "pot" && hand.winners.includes(hand.mine.i)) ||
+        (item?.kind === "bonus" && item.seat === hand.mine.i)
+      ) haptics.tapMedium();
       if (item?.foldSeat >= 0) {
         update.pendingDuels = { ...(initial?.pendingDuels || this.data.pendingDuels) };
         delete update.pendingDuels[item.foldSeat];
@@ -480,13 +555,16 @@ Page(
       if (item?.kind === "bonus") update.confetti = this.data.confetti + 1;
       if (!item && this.deferredResult) {
         this.deferredResult = false;
-        if (!this.data.sheet) Object.assign(update, { sheet: "result", moreOpen: false });
+        if (!this.data.sheet) Object.assign(update, { sheet: "result", moreOpen: false, voicePanel: false });
       }
       // The first frame must land in the same setData as the new snapshot.
       if (initial) Object.assign(initial, update);
       else this.setData(update);
     },
-    clearRoom() {
+    clearRoom(code = this.room?.code || this.data.resumeCode) {
+      clearRecentScoreRoom(code);
+      this.chat?.leave();
+      this.audio?.stop();
       this.releaseCode();
       this.seq++;
       this.syncing = false;
@@ -497,7 +575,7 @@ Page(
       this.localPassword = "";
       this.pending = null;
       this.link = null;
-      wx.setStorageSync(this.api.storage, {});
+      if (wx.getStorageSync(this.api.storage)?.code === code) wx.setStorageSync(this.api.storage, {});
       this.setData({
         mode: "entry",
         sheet: "",
@@ -719,8 +797,31 @@ Page(
       });
     },
     noop() {},
+    voiceRoom() { this.chat.tapRoom(); },
+    voiceMic() { return this.chat.toggleMic(); },
+    voiceAll() { this.chat.toggleAll(); },
+    voiceSeat(e) { this.chat.toggleSeat(Number(dataset(e).seat)); },
+    voiceExit() { this.chat.leave(); },
+    voiceDismiss() { this.setData({ voicePanel: false }); },
+    voiceDrag(e) { this.voiceStart = e.touches[0].clientY; },
+    voiceDrop(e) {
+      if (e.changedTouches[0].clientY - this.voiceStart > 36) this.voiceDismiss();
+    },
+    tapTable() {
+      haptics.tapLight();
+      this.audio?.tap();
+    },
+    toggleAudio(e) {
+      if (this.data.mode !== "table") return;
+      this.audio.setOption(dataset(e).key, e.detail.value);
+      this.setData({ audioSettings: this.audio.settings });
+      haptics.tapLight();
+    },
     toggleMore() {
-      if (this.data.mode === "table" && !this.data.sheet) this.setData({ moreOpen: !this.data.moreOpen });
+      if (this.data.mode === "table" && !this.data.sheet) {
+        this.tapTable();
+        this.setData({ moreOpen: !this.data.moreOpen });
+      }
     },
     dismiss() {
       this.setData({ sheet: "" }, () => this.drawLocalCode());
@@ -736,8 +837,10 @@ Page(
       if (sheet === "raise") {
         const { hand, busy } = this.data;
         if (busy || !canBet(hand) || !hand.raises.length) return;
+        this.tapTable();
         return this.setData({ sheet, price: hand.raises[0], customPrice: "" });
       }
+      if (this.data.mode === "table") this.tapTable();
       if (sheet === "compare") this.setData({ target: -1 });
       if (sheet === "scores") this.setData({ scoreTab: "players" });
       this.setData({ sheet, moreOpen: false });
@@ -764,6 +867,7 @@ Page(
         return this.send(action);
     },
     pick(e) {
+      this.tapTable();
       this.setData({ price: Number(dataset(e).n), customPrice: "" });
     },
     customRaise(e) {
@@ -778,6 +882,7 @@ Page(
       return this.send("raise", { price });
     },
     select(e) {
+      this.tapTable();
       this.setData({ target: Number(dataset(e).n) });
     },
     compare() {

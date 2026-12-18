@@ -19,8 +19,8 @@ Component({
     showTransfers: true,
     showMoney: true,
     model: null,
-    battleFile: "",
-    battleFailed: false,
+    previewFile: "",
+    previewFailed: false,
     exporting: false,
     closing: false,
     canvasWidth: 750,
@@ -43,7 +43,7 @@ Component({
   lifetimes: {
     detached() {
       clearTimeout(this._closeTimer);
-      this._battleRevision = null;
+      this._previewRevision = null;
     },
   },
 
@@ -74,22 +74,22 @@ Component({
       });
     },
 
-    // 好友对战用同一张高清 PNG 预览、转发和保存。切换主题或隐藏金额时，
+    // 带称号的战报用同一张高清 PNG 预览、转发和保存。切换主题或隐藏金额时，
     // 先撤下旧图，再串行使用同一个 canvas，只发布最后一次请求的结果。
     updatePoster(patch) {
       const model = patch.model || this.data.model;
-      if (!model?.battle) return this.setData(patch);
+      if (!model?.championTitle) return this.setData(patch);
       const revision = {};
-      this._battleRevision = revision;
-      const current = () => this._battleRevision === revision && this.properties.visible;
-      this.setData({ ...patch, battleFile: "", battleFailed: false }, () => {
+      this._previewRevision = revision;
+      const current = () => this._previewRevision === revision && this.properties.visible;
+      this.setData({ ...patch, previewFile: "", previewFailed: false }, () => {
         this._drawing = (this._drawing || Promise.resolve()).then(async () => {
           if (!current()) return;
           try {
-            const battleFile = await this.renderToTempFile();
-            if (current()) this.setData({ battleFile });
+            const previewFile = await this.renderToTempFile();
+            if (current()) this.setData({ previewFile });
           } catch {
-            if (current()) this.setData({ battleFailed: true });
+            if (current()) this.setData({ previewFailed: true });
           }
         });
       });
@@ -123,16 +123,16 @@ Component({
 
     noop() {},
 
-    battleImageError(event) {
-      if (event.currentTarget.dataset.src === this.data.battleFile) {
-        this.setData({ battleFile: "", battleFailed: true });
+    previewImageError(event) {
+      if (event.currentTarget.dataset.src === this.data.previewFile) {
+        this.setData({ previewFile: "", previewFailed: true });
       }
     },
 
     posterFile() {
-      if (!this.data.model?.battle) return this.renderToTempFile();
-      if (!this.data.battleFile) throw new Error("poster_not_ready");
-      return this.data.battleFile;
+      if (!this.data.model?.championTitle) return this.renderToTempFile();
+      if (!this.data.previewFile) throw new Error("poster_not_ready");
+      return this.data.previewFile;
     },
 
     async loadPosterAssets(canvas, model) {
@@ -179,7 +179,7 @@ Component({
                 x: 0,
                 y: 0,
                 // 2D 画布按实际像素导出完整图，避免裁掉高清画布的右下区域。
-                ...(model.battle ? {} : { width: model.width, height: model.height }),
+                ...(model.championTitle ? {} : { width: model.width, height: model.height }),
                 destWidth: model.width * dpr,
                 destHeight: model.height * dpr,
                 fileType: "png",

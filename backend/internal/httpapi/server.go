@@ -89,6 +89,7 @@ type Server struct {
 	authRateLimiter           *RateLimiter
 	scoreCreateRateLimiter    *RateLimiter
 	realtimeHub               *realtime.Hub
+	battleVoice               battleVoiceHub
 	lotteryService            lotteryHistoryService
 	lotteryDrawService        lotteryDrawQueryService
 	lotteryLabService         lotteryLabHistoryService
@@ -947,6 +948,22 @@ func newServer(
 	handler := api.withGlobalMiddleware(mux)
 
 	monitorContext, monitorCancel := context.WithCancel(context.Background())
+	if scoreService != nil {
+		go func() {
+			ticker := time.NewTicker(5 * time.Second)
+			defer ticker.Stop()
+			for {
+				if err := scoreService.CloseIdleRooms(monitorContext); err != nil && monitorContext.Err() == nil {
+					log.Printf("close idle rooms: %v", err)
+				}
+				select {
+				case <-monitorContext.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+	}
 	api.memeContext = monitorContext
 	var memeDone chan struct{}
 	if memeService != nil && cfg.Meme.WorkerEnabled {

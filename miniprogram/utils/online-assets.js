@@ -137,8 +137,8 @@ function refreshAssets(force = false) {
       Object.assign(versions, updates);
       try { wx.setStorageSync(MANIFEST_KEY, versions); } catch { /* Memory still works. */ }
       listeners.forEach(refresh => refresh());
-      // Share callbacks must return synchronously, so warm the three small covers.
-      Object.keys(seed).filter(key => key.startsWith("share/")).forEach(loadAsset);
+      // Score invitations use bundled covers, even before the first download.
+      ["share/share-home.jpg", "share/share-tools.jpg"].forEach(loadAsset);
     }).catch(() => {}).finally(() => { refreshTask = null; });
   return refreshTask;
 }

@@ -1,5 +1,5 @@
 const { createScoreRoom, getScoreErrorMessage } = require("./score-api");
-const { clearScoreSession, saveHostRoomPassword, saveScoreSession } = require("./score-session");
+const { clearScoreSession, saveHostRoomPassword, saveScoreSession, saveRecentScoreRoom } = require("./score-session");
 const { getAccessToken, getStoredUser } = require("./auth");
 const { extractInviteScene, extractInviteToken } = require("./invite");
 const { manualJoinData, manualJoinMethods } = require("./manual-join");
@@ -135,7 +135,8 @@ module.exports = {
 
     this.setData({ creating: true, editingField: "", roomEditor: null, errorMessage: "" });
     try {
-      const result = await createScoreRoom(getAccessToken(), this.buildCreateInput ? this.buildCreateInput() : {
+      const token = getAccessToken();
+      const result = await createScoreRoom(token, this.buildCreateInput ? this.buildCreateInput() : {
         name: roomName,
         maxPlayers: 4,
         password,
@@ -143,6 +144,7 @@ module.exports = {
         gameType: "mahjong",
         displayName: hostNickname,
       });
+      if (token !== getAccessToken()) return;
       saveHostRoomPassword(result.room.id, password);
       if (result.guestToken) {
         saveScoreSession({
@@ -151,8 +153,11 @@ module.exports = {
           participantId: result.actor && result.actor.participantId,
         });
       } else {
-        clearScoreSession();
+        clearScoreSession(result.room.id);
       }
+      saveRecentScoreRoom(result.room, result.guestToken
+        ? { kind: "guest", token: result.guestToken }
+        : { kind: "account", token });
       wx.navigateTo({ url: `/pages/score/room/index?roomId=${encodeURIComponent(result.room.id)}&created=1` });
     } catch (error) {
       this.setData({ errorMessage: getScoreErrorMessage(error) });

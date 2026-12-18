@@ -64,7 +64,6 @@ const motionData = {
   motionScoreRows: [],
   motionBoardHeight: BOARD_PAD_Y,
   motionTransfers: [],
-  motionTransferSummary: '',
   motionQueshenSwap: null,
   motionEpoch: 0,
   motionJoinedIds: [], motionJoined: {},
@@ -106,20 +105,23 @@ const motionPage = {
     this.motionScoreTimer = null;
     this.motionEndTimer = null;
     this.setData({
-      motionScene: '', motionNotice: '', motionTransfers: [], motionTransferSummary: '', motionQueshenSwap: null, motionJoinedIds: [], motionJoined: {}, roomCodeCopied: false, motionSeatDeltas: {},
+      motionScene: '', motionNotice: '', motionTransfers: [], motionQueshenSwap: null, motionJoinedIds: [], motionJoined: {}, roomCodeCopied: false, motionSeatDeltas: {},
       motionScoreRows: this.data.motionScoreRows.map(p => ({ ...p, displayScoreText: formatScore(p.totalPoints), deltaText: '' })),
     });
   },
 
-  showMahjongNotice(text, patch = {}, duration = 1400) {
+  showMahjongNotice(text, patch = {}, duration) {
+    this.playMahjongMotion({ motionNotice: text, ...patch }, duration);
+  },
+
+  playMahjongMotion(patch, duration = 1400) {
     if (this.pageVisible === false || this.pageActive === false || this.data.isGeneral || this.data.room?.gameType === 'zhajinhua') return;
     if (this.motionEndTimer) clearTimeout(this.motionEndTimer);
-    this.setData({ motionNotice: text, ...patch });
+    this.setData(patch);
     this.motionEndTimer = setTimeout(() => {
       this.motionEndTimer = null;
       if (this.pageVisible === false || this.pageActive === false) return;
-      this.setData({ motionScene: '', motionNotice: '', motionJoinedIds: [], motionJoined: {}, motionTransfers: [], motionTransferSummary: '', motionQueshenSwap: null, roomCodeCopied: false, motionSeatDeltas: {},
-        motionScoreRows: this.data.motionScoreRows.map(p => ({ ...p, deltaText: '' })) });
+      this.clearMahjongMotion();
     }, duration);
   },
 
@@ -163,8 +165,7 @@ const motionPage = {
         const fromRank = byId.get(g.fromParticipantId).rank;
         const toRank = byId.get(g.toParticipantId).rank;
         return {
-          key: `${epoch}-${index}`, from: byId.get(g.fromParticipantId).displayName, to: byId.get(g.toParticipantId).displayName,
-          points: g.points, fromY: rowCenter(fromRank, hasLeader) + 12,
+          key: `${epoch}-${index}`, fromY: rowCenter(fromRank, hasLeader) + 12,
           travelY: rowCenter(toRank, hasLeader) - rowCenter(fromRank, hasLeader),
         };
       });
@@ -180,9 +181,8 @@ const motionPage = {
           fromY: oldRank ? rowOffset(oldRank, hasLeader) + 28 : 0,
         };
       }
-      this.showMahjongNotice(
-        '分数已更新',
-        { motionSeatDeltas, motionTransfers: transfers, motionQueshenSwap, motionTransferSummary: transfers.map(g => `${g.from} → ${g.to} ${g.points}分`).join(' · ') },
+      this.playMahjongMotion(
+        { motionSeatDeltas, motionTransfers: transfers, motionQueshenSwap },
         motionQueshenSwap ? 1280 : 1100
       );
       const began = Date.now();

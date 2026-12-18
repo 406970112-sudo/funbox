@@ -291,6 +291,7 @@
             <text>开局后支持换人交接</text>
           </view>
           <text wx:else class="lobby-footnote-center">灵活人数 · 开局后成员固定，散场再设金额</text>
+          <text class="lobby-footnote-center">全员连续 10 分钟无操作，房间将自动关闭</text>
 
           <text wx:if="{{canCancelRoom && actionError}}" class="error-banner" role="alert">{{actionError}}</text>
           <view class="lobby-dock-clearance"></view>
@@ -699,7 +700,7 @@
     <text class="gift-receipt-check" aria-hidden="true">✓</text>
     <text>{{handoverReceipt.toName}} 已接替 {{handoverReceipt.fromName}}，承接 {{handoverReceipt.pointsText}} 分</text>
   </view>
-  <view wx:elif="{{motionNotice && !isGeneral && !overtakeBanner && !giftReceipt && !giftPending && !busy}}" class="motion-notice" role="status">✓ {{motionNotice}}<text wx:if="{{motionTransferSummary}}" class="motion-transfer-copy">{{motionTransferSummary}}</text></view>
+  <view wx:elif="{{motionNotice && !isGeneral && !overtakeBanner && !giftReceipt && !giftPending && !busy}}" class="motion-notice" role="status">✓ {{motionNotice}}</view>
   <view wx:if="{{motionScene === 'start' || motionScene === 'joined'}}" class="motion-stage" aria-hidden="true">
     <view class="motion-stage-card {{motionScene === 'joined' ? 'join-stage-card' : ''}}">
       <view wx:if="{{motionScene === 'start'}}" class="start-tiles"><view wx:for="{{motionTiles}}" wx:key="*this" class="start-tile tile-{{index}}"><view class="wind-sprite wind-{{index}}"><fb-asset class="wind-atlas" src="illustrations/mahjong-winds-atlas.png" mode="scaleToFill" /></view></view></view>

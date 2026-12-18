@@ -1,3 +1,10 @@
+// 记分房的结算明细按入座顺序返回。只对战绩展示排序，同分保留原顺序。
+function rankedSettlementRows(gameType, rows) {
+  if (gameType !== "mahjong" && gameType !== "zhajinhua") return rows;
+  const field = rows.some(row => row.totalPoints != null) ? "totalPoints" : "amountCents";
+  return rows.slice().sort((a, b) => (Number(b[field]) || 0) - (Number(a[field]) || 0));
+}
+
 function computeLeaderId(participants) {
   const list = Array.isArray(participants) ? participants : [];
   let best = null;
@@ -104,6 +111,7 @@ function buildHistorySparkline(rooms) {
 }
 
 module.exports = {
+  rankedSettlementRows,
   computeLeaderId,
   buildMahjongTableSeats,
   attachTugBars,

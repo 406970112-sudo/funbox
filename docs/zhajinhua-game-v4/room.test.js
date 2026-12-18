@@ -62,6 +62,18 @@ test("首轮看牌对同桌保密，超时弃牌，重放过期指令不会重�
   assert.equal(send("sync").records.length, 1);
 });
 
+test("取消比牌与确认对手使用和线上播报一致的事件", () => {
+  const { demo, create, send } = setup();
+  create();
+  for (const i of [0, 1, 2]) demo.step(i, { action: "call" });
+  send("startDuel");
+  assert.equal(send("cancelDuel").hand.events.at(-1).kind, "cancel");
+  demo.step(1, { action: "startDuel" });
+  demo.step(1, { action: "compare", target: 2 });
+  const kinds = send("sync").hand.events.map(e => e.kind);
+  assert.deepEqual(kinds.slice(-3), ["startDuel", "challenge", "duel"]);
+});
+
 test("全场表决、喜钱、再来一局和舍弃未完成局的总结算", () => {
   const { demo, create, send } = setup();
   create();

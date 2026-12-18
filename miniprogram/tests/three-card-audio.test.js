@@ -1,0 +1,305 @@
+require("./helpers/native-controller.cjs");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const { TableAudio } = require("../packages/three-card/table/audio");
+
+function mount(t, storage = {}) {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const sounds = [], players = [], vibrations = [];
+  global.wx = {
+    getStorageSync: (key) => storage[key],
+    setStorageSync: (key, value) => { storage[key] = value; },
+    removeStorageSync: (key) => { delete storage[key]; },
+    vibrateShort: ({ type }) => vibrations.push(type),
+    createInnerAudioContext() {
+      const player = {
+        playbackRate: 1,
+        onError(fn) { this.error = fn; },
+        stop() { this.paused = true; },
+        play() {
+          assert.ok(!this.destroyed);
+          sounds.push(path.basename(this.src, ".mp3"));
+          this.paused = false;
+        },
+        destroy() { this.destroyed = true; },
+      };
+      players.push(player);
+      return player;
+    },
+  };
+  let page;
+  const file = require.resolve("../packages/three-card/table/index");
+  delete require.cache[file];
+  global.Page = (controller) => { page = controller; };
+  require(file);
+  Object.assign(page, {
+    active: true,
+    api: { token: "", storage: "test" },
+    _tplRuntime: { live: () => true },
+    setData(patch) { Object.assign(this.data, patch); },
+  });
+  page.onLoad({});
+  t.after(() => {
+    page.onHide();
+    delete require.cache[file];
+    delete global.Page;
+    delete global.wx;
+  });
+  const toggle = (key, value) => page.toggleAudio({ currentTarget: { dataset: { key } }, detail: { value } });
+  const members = [1, 2, 3].map(id => ({ id, name: "玩家" + id, ready: true }));
+  const playersInHand = members.map(p => ({ ...p, paid: 1, net: -1, share: 0, bonus: 0 }));
+  const room = {
+    code: "123456", version: 1, now: Date.now(), members, me: 1, cap: 10, limit: 3, records: [],
+    hand: { number: 1, round: 1, turn: 0, level: 1, players: playersInHand, pot: 3, events: [], deadline: 40000 },
+  };
+  return { page, room, players, sounds, vibrations, toggle, tick: ms => t.mock.timers.tick(ms) };
+}
+
+test("背景音乐只在牌桌循环，三圈发牌各响一次，重复推送和返回前台不会重放旧动作", t => {
+  const { page, room, sounds, players, tick } = mount(t);
+  page.receive({ ...room, version: 0, hand: null });
+  assert.deepEqual(sounds, []);
+  room.hand.events.push({ kind: "deal", at: room.now });
+  page.receive(room);
+  page.receive(room);
+  assert.deepEqual(sounds, ["teahouse"]);
+  assert.equal(players[0].loop, true);
+  tick(209);
+  assert.equal(sounds.length, 1);
+  tick(1);
+  assert.equal(sounds.at(-1), "deal");
+  assert.ok(players[0].volume < players[1].volume);
+  tick(870);
+  assert.deepEqual(sounds, ["teahouse", "deal", "deal", "deal"]);
+  players[0].currentTime = 12.25;
+  page.onHide();
+  assert.ok(players.every(p => p.destroyed));
+  page.active = true;
+  page.receive({ ...room, now: Date.now() });
+  assert.equal(sounds.at(-1), "teahouse");
+  assert.equal(players.at(-1).startTime, 12.25);
+  page.receive({ ...room, version: 2, hand: null });
+  tick(4000);
+  assert.equal(sounds.length, 5);
+  assert.ok(players.every(p => p.destroyed));
+});
+
+test("轮到我和最后五秒各提醒一次，跟注按落筹时间播放，按键不打断牌桌音效", async t => {
+  const { page, room, sounds, vibrations, tick } = mount(t);
+  page.receive(room);
+  const next = structuredClone(room);
+  next.version++;
+  next.hand.turn = 1;
+  next.hand.pot = 4;
+  next.hand.events.push({ kind: "call", seat: 0, amount: 1, pot: 4, at: room.now - 100 });
+  page.receive(next);
+  page.receive(next);
+  assert.deepEqual(sounds, ["teahouse", "turn", "say-call"]);
+  assert.deepEqual(vibrations, ["light"]);
+  page.open({ currentTarget: { dataset: { sheet: "raise" } } });
+  tick(479);
+  assert.equal(sounds.at(-1), "tap");
+  tick(1);
+  assert.equal(sounds.at(-1), "call");
+  page.api.send = async () => ({ ...next, now: Date.now() });
+  await page.confirmRaise();
+  assert.equal(vibrations.at(-1), "medium");
+  assert.equal(sounds.filter(s => s === "call").length, 1);
+  tick(24520);
+  page.tick();
+  page.tick();
+  assert.equal(sounds.filter(s => s === "clock").length, 1);
+  assert.equal(vibrations.at(-1), "heavy");
+});
+
+test("音乐、音效和播报分别记忆，关闭音效或切后台取消待播的落筹声", t => {
+  const { page, room, players, toggle, sounds, tick } = mount(t);
+  page.receive(room);
+  toggle("music", false);
+  assert.ok(players[0].destroyed);
+  assert.deepEqual(new TableAudio().settings, { music: false, effects: true, speech: true });
+  const next = structuredClone(room);
+  next.version++;
+  next.hand.events.push({ kind: "raise", seat: 0, amount: 2, pot: 5 });
+  page.receive(next);
+  toggle("effects", false);
+  toggle("speech", false);
+  assert.deepEqual(new TableAudio().settings, { music: false, effects: false, speech: false });
+  tick(1000);
+  assert.deepEqual(sounds, ["teahouse", "say-raise"]);
+  toggle("music", true);
+  toggle("effects", true);
+  assert.deepEqual(sounds, ["teahouse", "say-raise", "teahouse", "tap"]);
+  tick(500);
+  page.receive({ ...next, version: 3, hand: { ...next.hand, events: [...next.hand.events, ...next.hand.events] } });
+  page.onHide();
+  tick(2000);
+  assert.equal(sounds.length, 4);
+  assert.ok(players.every(p => p.destroyed));
+});
+
+test("本人弃牌仍持续播放，同局中断后续播，回到房间后不再唤醒播放器", t => {
+  const { page, room, players, sounds, tick } = mount(t);
+  const begin = new Set(), end = new Set();
+  wx.onAudioInterruptionBegin = fn => begin.add(fn);
+  wx.onAudioInterruptionEnd = fn => end.add(fn);
+  wx.offAudioInterruptionBegin = fn => begin.delete(fn);
+  wx.offAudioInterruptionEnd = fn => end.delete(fn);
+  page.receive(room);
+  const music = players[0];
+  const next = structuredClone(room);
+  next.version++;
+  next.hand.players[1].out = "弃牌";
+  next.hand.events.push({ kind: "fold", seat: 1 });
+  page.receive(next);
+  page.receive({ version: next.version, code: room.code, now: room.now });
+  assert.deepEqual(sounds, ["teahouse", "say-fold", "fold"]);
+  assert.equal(begin.size, 1);
+  assert.equal(end.size, 1);
+  const resume = [...end][0];
+  begin.forEach(fn => fn());
+  music.paused = true;
+  tick(1000);
+  page.tick();
+  assert.equal(music.paused, true);
+  resume();
+  assert.equal(music.paused, false);
+  music.paused = true;
+  tick(1000);
+  page.tick();
+  assert.equal(music.paused, false);
+  assert.equal(players.filter(p => p.loop).length, 1);
+  page.receive({ ...room, version: 3, hand: null });
+  assert.ok(music.destroyed);
+  assert.equal(begin.size + end.size, 0);
+  resume();
+  assert.equal(sounds.filter(s => s === "teahouse").length, 3);
+});
+
+test("旧版关闭音效的用户可单开播报，连续操作只读一次，扣分和胜负不重复报比牌", t => {
+  const { page, room, toggle, sounds, tick } = mount(t, {
+    "funbox.three-card.audio.v1": { effects: false },
+  });
+  page.receive(room);
+  assert.equal(page.data.audioSettings.speech, false);
+  toggle("speech", true);
+  assert.deepEqual(new TableAudio().settings, { effects: false, speech: true, music: true });
+  const next = structuredClone(room);
+  next.version++;
+  next.hand.events = ["look", "call", "raise", "fold", "startDuel", "challenge", "duel"].map(kind =>
+    ({ kind, at: room.now, seat: kind === "fold" ? 1 : 0, target: 2, amount: 1 }));
+  page.receive(next);
+  page.receive(next);
+  tick(1200);
+  tick(780);
+  assert.equal(page.audio.channels.speech.playbackRate, 1.3);
+  tick(525);
+  tick(450);
+  tick(420);
+  tick(525);
+  assert.deepEqual(sounds, ["teahouse", "say-look", "say-call", "say-raise", "say-fold", "say-compare"]);
+  toggle("speech", false);
+  assert.ok(!page.audio.channels.speech);
+  assert.equal(page.audio.channels.music.paused, false);
+});
+
+test("减少动效仍按比牌、分池、喜钱顺序响，平分底池也为本人庆祝，尊重震动偏好", t => {
+  const { page, room, sounds, vibrations, tick } = mount(t, {
+    funboxInteractionPreferencesV1: { haptics: false, turnReminder: false },
+  });
+  page.data.motionClass = "motion-reduced";
+  page.receive(room);
+  page.toggleMore();
+  const end = structuredClone(room);
+  end.version++;
+  end.hand.turn = -1;
+  end.hand.winners = [0, 1];
+  end.hand.events = [
+    { kind: "challenge", seat: 2, target: 1 },
+    { kind: "duel", seat: 1, target: 2 },
+    { kind: "pot" },
+    { kind: "bonus", seat: 1 },
+  ];
+  page.receive(end);
+  assert.deepEqual(sounds, ["teahouse", "tap", "say-compare", "challenge"]);
+  for (const ms of [1500, 2000, 1870]) tick(ms);
+  assert.deepEqual(sounds.slice(-3), ["duel", "win", "bonus"]);
+  assert.deepEqual(vibrations, []);
+  assert.ok(page.audio.channels.music);
+  tick(3000);
+  assert.equal(page.data.sheet, "result");
+  assert.ok(!page.audio.channels.music);
+  page.receive(end);
+  assert.ok(!page.audio.channels.music);
+  page.clearRoom();
+  tick(5000);
+  assert.equal(sounds.length, 7);
+});
+
+test("设备不支持音频或播放器抛错时仍能发牌、换人并震动", t => {
+  const { page, room, vibrations, tick } = mount(t);
+  delete wx.createInnerAudioContext;
+  page.receive(room);
+  wx.createInnerAudioContext = () => { throw new Error("unavailable"); };
+  const hand = { ...room.hand, turn: 1, events: [{ kind: "look", seat: 0 }] };
+  page.receive({ ...room, version: 2, hand });
+  tick(1200);
+  assert.ok(page.data.hand.mine.acting);
+  assert.deepEqual(vibrations, ["light"]);
+});
+
+test("分包路径播放失败只重试一次，退出后删除本地副本，忽略已销毁播放器的回调", t => {
+  const { page, room, players, sounds } = mount(t);
+  const files = new Map();
+  wx.env = { USER_DATA_PATH: "wxfile://usr" };
+  wx.getFileSystemManager = () => ({
+    readFileSync: src => fs.readFileSync(path.join(__dirname, "..", src)),
+    writeFileSync: (file, data) => files.set(file, data),
+    unlinkSync: file => files.delete(file),
+  });
+  page.receive(room);
+  const music = players[0];
+  assert.equal(music.src, "/packages/three-card/audio/teahouse.mp3");
+  music.error();
+  assert.match(music.src, /^wxfile:\/\/usr\/.+\.mp3$/);
+  assert.ok(files.get(music.src).length > 0);
+  music.error();
+  assert.equal(music.destroyed, true);
+  page.receive(room);
+  assert.equal(players.length, 1);
+  page.onHide();
+  music.error();
+  assert.equal(files.size, 0);
+  assert.equal(sounds.length, 2);
+});
+
+test("牌桌所有音频均是分包内的 MP3，包含在打包配置中且不超过分包预算", t => {
+  const { page, sounds, players } = mount(t);
+  const dir = "packages/three-card/audio";
+  const { include, ignore } = require("../project.config.json").packOptions;
+  assert.ok(include.some(rule => rule.value === dir && rule.type === "folder"));
+  const root = path.join(__dirname, "..");
+  const audio = page.audio;
+  audio.startMusic("123456:1");
+  audio.tap();
+  audio.alert("turn");
+  audio.alert("clock");
+  for (const kind of ["deal", "look", "fold", "call", "raise", "challenge", "duel", "pot", "bonus", "pot",
+    "timeout", "proposal", "vote", "resume", "cancel"]) {
+    audio.notice({ kind }, { winners: sounds.includes("pot") ? [0] : [], mine: { i: 0 } }, { kind: "" });
+  }
+  assert.equal(players.length, 5);
+  const files = fs.readdirSync(path.join(root, dir)).filter(file => file.endsWith(".mp3"));
+  assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
+  for (const file of files) {
+    assert.ok(!ignore.some(rule => (dir + "/" + file).startsWith(rule.value)));
+    const mp3 = fs.readFileSync(path.join(root, dir, file));
+    assert.ok(mp3.length > 1024 && mp3[0] === 0xff && (mp3[1] & 0xfe) === 0xfa, file);
+  }
+  const sub = path.join(root, "packages/three-card");
+  const bytes = fs.readdirSync(sub, { recursive: true }).map(file => fs.statSync(path.join(sub, file)))
+    .reduce((sum, stat) => sum + (stat.isFile() ? stat.size : 0), 0);
+  assert.ok(bytes < 2 * 1024 * 1024, bytes);
+});

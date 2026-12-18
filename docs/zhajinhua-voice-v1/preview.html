@@ -1,0 +1,60 @@
+<style>
+  body{background:#eef3fb;color:#172644;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{gap:clamp(32px,6vw,94px)}
+  article{box-shadow:0 0 0 5px white,0 25px 60px -20px #244a9840,0 4px 10px #244a9810}
+  aside{width:282px}
+  aside>:not(#review,#close-tools){display:none!important}
+  #review h1{display:flex;align-items:center;gap:7px;font-size:24px;letter-spacing:.01em;line-height:1.25;margin-bottom:10px}
+  #review h1 i{width:46px;flex:none;margin-left:-6px;filter:drop-shadow(0 3px 4px #2453b322)}
+  #review p{font-size:14px;color:#536480;margin:8px 0 21px}
+  #review nav{display:grid;gap:4px;margin:0 0 18px}
+  #review nav button{display:flex;align-items:center;gap:15px;text-align:left;background:transparent;border:1px solid transparent;padding:12px 10px 12px 13px;border-radius:15px}
+  #review nav button:hover{background:#f7faff}
+  #review nav [aria-pressed=true]{background:white;box-shadow:0 5px 16px #2744720c;border-color:#dae5ff}
+  #review nav [aria-pressed=true] strong{color:#2555ed}
+  #review nav i{font-weight:640;color:#617390;font-size:14px;font-style:normal;border:1px solid #d1dcef;border-radius:50%;width:30px;height:30px;display:grid;place-content:center}
+  #review [aria-pressed=true] i{color:white;background:#2d5bff;border-color:#2d5bff}
+  #review strong,#review small{display:block}
+  #review strong{font-size:16px;font-weight:650;margin-bottom:3px}
+  #review small{font-size:13px;color:#60718b}
+  .demo-settings{border-top:1px solid #d2deee;padding-top:11px}
+  .demo-settings select{width:100px}
+  .demo-settings button{margin:6px 0 0;width:calc(50% - 3px);background:none;border-color:#cedbec}
+  #restart{float:right;background:#e0eaff;border-color:#cfddff;color:#224fc9;font-weight:620}
+  .demo-settings button:hover{background:white}
+  .demo-settings button:disabled{color:#7d8ba5;cursor:default}
+  #review .demo-note{font-size:12px;line-height:1.75;color:#657691;margin:14px 0 0}
+  #close-tools{background:#2d5bff;color:white;border:0;padding:12px}
+  @media(max-width:700px){
+    main{gap:0}article{box-shadow:none}aside{z-index:100;background:#eef3fb}
+    #review h1{font-size:clamp(17px,6vw,22px)}#review nav button{padding:9px}#review nav{gap:0}
+    .demo-settings button{padding-left:4px;padding-right:4px}
+  }
+  @media(max-width:350px){header{font-size:15px;padding-right:17px}}
+  @media(min-width:701px) and (max-height:830px){
+    #review h1{font-size:22px}#review p{margin-bottom:9px}
+    #review nav button{padding:6px 9px}#review nav{margin-bottom:10px}
+    .demo-settings label{margin:6px 0}
+    .demo-settings select{padding:6px 10px}
+  }
+</style>
+<section id="review">
+  <h1><i class="vc-art" aria-hidden="true"></i>炸金花 · 房间语音</h1>
+  <p>点手牌左侧的耳机加入语音，或直接预览下面的状态。</p>
+  <nav aria-label="预览语音状态">
+    <button data-scene="before"><i>1</i><span><strong>开局后</strong><small>耳机上的数字是语音人数</small></span></button>
+    <button data-scene="listen"><i>2</i><span><strong>先听一听</strong><small>谁在说话，谁的头像就亮起声波</small></span></button>
+    <button data-scene="talk"><i>3</i><span><strong>开麦聊天</strong><small>点手牌右边的麦克风，随时闭麦</small></span></button>
+    <button data-scene="members"><i>4</i><span><strong>管理语音</strong><small>点牌友头像，单独静音或恢复</small></span></button>
+  </nav>
+  <div class="demo-settings">
+    <label>牌桌人数<select id="players"><option value="3">3 人</option><option value="4">4 人</option>
+      <option value="5">5 人</option><option value="6">6 人</option><option value="7">7 人</option><option value="8">8 人</option>
+    </select></label>
+    <label>已加入语音的牌友<select id="peers"></select></label>
+    <label>小程序主题<select id="skin"><option value="default">默认晴日</option><option value="winter">冬日初雪</option></select></label>
+    <button id="reconnect">模拟语音断线</button>
+    <button id="restart">重新体验</button>
+  </div>
+  <p class="demo-note">本地交互演示，回合倒计时暂停。语音和授权均为模拟，不会使用设备麦克风。</p>
+</section>

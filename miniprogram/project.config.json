@@ -28,8 +28,10 @@
       }
     ],
     "include": [
+      { "value": "assets/score-invites", "type": "folder" },
       { "value": "pages/profile-settings/avatars", "type": "folder" },
       { "value": "packages/three-card/art", "type": "folder" },
+      { "value": "packages/three-card/audio", "type": "folder" },
       {
         "value": "packages/role-covers/images",
         "type": "folder"

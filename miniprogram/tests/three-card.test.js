@@ -462,6 +462,13 @@ test("赌神跟随累计净分首位，同分只标一人，全平不标，换�
   for (const file of ["index.wxml", "sheets.wxml"]) assert.match(read(table + file), /is="amounts"/);
 });
 
+test("对战榜单、结算和比牌播报的图标不带可能显示成方框的变体选择符", () => {
+  for (const file of ["fragments.wxml", "sheets.wxml", "index.wxml"]) {
+    const icons = read(table + file).match(/.[\uFE0E\uFE0F]/gu) || [];
+    assert.deepEqual(icons, [], file);
+  }
+});
+
 test("随机头像只排除男生、女生两个分类，新分类和重新排序的预设按 ID 处理", () => {
   const groups = [
     { label: "新分类", items: [{ id: "first" }, { id: "second" }] },
@@ -481,6 +488,27 @@ test("随机头像只排除男生、女生两个分类，新分类和重新排�
 test("服务端随机名单和对战分包图片与个人资料分类同步", () => {
   const { execFileSync } = require("node:child_process");
   execFileSync(process.execPath, [path.join(root, "../scripts/sync-mini-avatars.cjs"), "--check"]);
+});
+
+test("房主首次进入等待页和牌桌时可直接显示所有自选预设，无需玩家本机缓存或下载", () => {
+  const room = game(3);
+  const avatarUrl = "/avatars/upload-123.jpg";
+  for (const { items } of avatarGroups) {
+    for (const { id } of items) {
+      const image = "/packages/three-card/art/" + id + ".jpg";
+      for (const player of [room.members[1], room.hand.players[1]]) {
+        Object.assign(player, { avatarUrl, avatarPreset: id });
+      }
+      const lobby = project({ ...room, hand: null });
+      const table = project(room);
+      for (const player of [lobby.members[1], table.hand.others[0]]) {
+        assert.equal(player.image, image);
+        assert.equal(player.fallbackImage, "https://www.xwhub.cn" + avatarUrl);
+      }
+      assert.deepEqual(fs.readFileSync(path.join(root, image)), fs.readFileSync(path.join(root, "assets/avatars", id + ".jpg")));
+    }
+  }
+  assert.equal(seatAvatar({ avatarUrl, avatarPreset: "removed" }).image, "https://www.xwhub.cn" + avatarUrl);
 });
 
 test("同桌玩家自选的头像贯穿等待、牌桌、战绩、结算和海报，离桌后仍可查看", () => {
@@ -591,10 +619,11 @@ test("炸金花各入口、模板和分享卡使用本包可解码的图片", (t
   const pool = avatarGroups.filter(group => !["男生", "女生"].includes(group.label)).flatMap(group => group.items.map(item => item.id));
   assert.deepEqual(battleAvatarIds(avatarGroups), pool);
   for (const src of avatars) assert.ok(pool.includes(path.basename(src, ".jpg")), src);
-  for (const avatarPreset of pool) {
-    const { image } = seatAvatar({ avatar: 0, avatarPreset });
-    assert.equal(image, art + avatarPreset + ".jpg");
-    files.add(image);
+  for (const group of avatarGroups) {
+    for (const { id } of group.items) {
+      if (pool.includes(id)) assert.equal(seatAvatar({ avatar: 0, avatarPreset: id }).image, art + id + ".jpg");
+      files.add(art + id + ".jpg");
+    }
   }
   for (const src of files) {
     assert.ok(src.startsWith(art) || src.startsWith("/assets/icons/"), src);
@@ -689,8 +718,9 @@ test("等待、牌桌、播报和战绩按本人 ID 使用本机头像，图片�
     fallback(page.data.avatarUrl);
     assert.equal(page.data.avatarUrl, "");
     assert.equal(page.data.accountInitial, "阿");
-    page.handleSeatAvatarError({ currentTarget: { dataset: { id: 1, src: "failed.jpg" } } });
-    assert.deepEqual(page.data.failedAvatars, { 1: "failed.jpg" });
+    const src = page.data.members[0].image;
+    page.handleSeatAvatarError({ currentTarget: { dataset: { id: 1, src } } });
+    assert.deepEqual(page.data.failedAvatars, { 1: { src, path: "" } });
     for (const file of ["index.wxml", "lobby.wxml", "sheets.wxml"]) {
       assert.match(read(table + file), /<import src="\.\/fragments\.wxml"/);
       assert.match(read(table + file), /is="battle-avatar".*avatarUrl, avatarFallbackUrl, failedAvatars/);
@@ -698,11 +728,39 @@ test("等待、牌桌、播报和战绩按本人 ID 使用本机头像，图片�
     const fragments = read(table + "fragments.wxml");
     assert.match(fragments, /p.id === self.id && avatarUrl/);
     assert.match(fragments, /data-src="{{avatarUrl}}".*binderror="handleAvatarError"/);
-    assert.match(fragments, /failedAvatars\[p.id\] === p.image.*src="{{p.fallbackImage}}"/);
+    assert.match(fragments, /failedAvatars\[p.id\].src === p.image.*src="{{failedAvatars\[p.id\].path \|\| p.fallbackImage}}"/);
     assert.match(fragments, /wx:else class="{{size}}" src="{{p.image}}"/);
   } finally {
     page.onUnload();
   }
+});
+
+test("房主加载相册头像失败时只补下载一次，换图后不使用迟到的旧照片", t => {
+  const page = mountBattle(t);
+  const requests = [];
+  wx.downloadFile = options => requests.push(options);
+  const room = game(3);
+  const photo = version => {
+    room.members[1].avatarUrl = "/avatars/photo-" + version + ".jpg";
+    page.receive({ ...room, hand: null, version });
+    return page.data.members[1].image;
+  };
+  const fail = (src, temp) => page.handleSeatAvatarError({ currentTarget: { dataset: { id: 2, src, temp } } });
+  const old = photo(1);
+  fail(old);
+  fail(old);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, old);
+  const src = photo(2);
+  fail(src);
+  requests[0].success({ statusCode: 200, tempFilePath: "wxfile://old" });
+  assert.deepEqual(page.data.failedAvatars[2], { src, path: "" });
+  requests[1].success({ statusCode: 200, tempFilePath: "wxfile://new" });
+  fail(old);
+  assert.deepEqual(page.data.failedAvatars[2], { src, path: "wxfile://new" });
+  fail(src, "wxfile://new");
+  assert.deepEqual(page.data.failedAvatars[2], { src, path: "" });
+  assert.equal(requests.length, 2);
 });
 
 test("对战分享卡说明游戏、房间、免密加入方式和小程序名，满座后不转发邀请凭证", t => {

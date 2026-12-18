@@ -263,6 +263,7 @@
               <text>{{region.invite}}</text>
             </button>
           </view>
+          <text class="lobby-footnote-center">全员连续 10 分钟无操作，房间将自动关闭</text>
         </block>
         <view wx:elif="{{!poker.ended}}" class="seat-grid columns-{{poker.seatColumns}}">
           <view wx:for="{{poker.seats}}" wx:key="id" class="seat {{item.isActor ? 'actor-seat' : ''}} {{item.status === 'folded' || item.status === 'eliminated' ? 'out-seat' : ''}}">
@@ -309,7 +310,7 @@
               <view>
                 <view class="result-name-row">
                   <text class="result-name">{{item.name}}</text>
-                  <view wx:if="{{index === 0 && item.amountCents > 0}}" class="winner-badge">本场榜首</view>
+                  <view wx:if="{{index === 0 && item.amountCents > 0}}" class="winner-badge">本场赌神</view>
                 </view>
                 <text class="result-score">{{item.scoreText}} 分</text>
               </view>

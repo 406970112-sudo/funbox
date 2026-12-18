@@ -1,6 +1,9 @@
 require("./helpers/native-controller.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { imageSize } = require("image-size");
 
 const { extractInviteScene, extractInviteToken } = require("../utils/invite");
 
@@ -130,6 +133,8 @@ require("../pages/score/room/index");
 const roomPage = pageDefinitions[0];
 require("../pages/score/mahjong/index");
 const mahjongPage = pageDefinitions[1];
+require("../pages/score/poker-room/index");
+const pokerPage = pageDefinitions[2];
 
 function createPage(definition, data) {
   return {
@@ -141,6 +146,63 @@ function createPage(definition, data) {
     },
   };
 }
+
+test("三种记分邀请使用对应的主包封面，标题包含小程序名、记分类型和房间名", () => {
+  const { include, ignore } = require("../project.config.json").packOptions;
+  const covers = new Set();
+  for (const [definition, gameType, label, file] of [
+    [roomPage, "mahjong", "麻将记分", "mahjong"],
+    [roomPage, "generic", "通用记分", "general"],
+    [pokerPage, "zhajinhua", "炸金花记分", "poker"],
+  ]) {
+    const page = createPage(definition, {
+      room: { gameType, name: "老友局", status: "waiting" },
+      inviteToken: "invite+token",
+    });
+    const share = page.onShareAppMessage();
+    assert.deepEqual(share, {
+      title: `【你的功能盒】${label}\n邀请你加入「老友局」`,
+      path: "/pages/score/room/index?invite=invite%2Btoken",
+      imageUrl: `/assets/score-invites/${file}.jpg`,
+    });
+    const src = share.imageUrl.slice(1);
+    assert.ok(include.some(rule => rule.type === "folder" && rule.value === path.posix.dirname(src)), src);
+    assert.ok(!ignore.some(rule => src === rule.value || src.startsWith(rule.value + "/")), src);
+    const image = fs.readFileSync(path.join(__dirname, "..", src));
+    const { type, width, height } = imageSize(image);
+    assert.equal(type, "jpg");
+    assert.equal(image.readUInt16BE(image.length - 2), 0xffd9);
+    assert.equal(width * 4, height * 5);
+    assert.ok(width >= 500);
+    covers.add(image.toString("base64"));
+
+    page.data.inviteToken = "";
+    assert.deepEqual(page.onShareAppMessage(), {
+      title: `【你的功能盒】${label}`,
+      path: gameType === "zhajinhua" ? "/pages/score/poker/index" : "/pages/index/index",
+      imageUrl: share.imageUrl,
+    });
+  }
+  assert.equal(covers.size, 3);
+});
+
+test("麻将接手邀请保留风位和专用链接，过期后不转发接手凭证", () => {
+  const handoverCodePath = "/pages/score/room/index?scene=h_abcdefghijklmnopqrstuv";
+  const page = createPage(roomPage, {
+    room: { gameType: "mahjong", name: "周五牌局", status: "active" },
+    inviteToken: "old-token",
+    handoverPending: { status: "open", wind: "西", expired: false },
+    handoverCodePath,
+  });
+  const event = { target: { dataset: { handoverShare: true } } };
+  assert.deepEqual(page.onShareAppMessage(event), {
+    title: "【你的功能盒】麻将记分\n邀请你接手「周五牌局」的西位",
+    path: handoverCodePath,
+    imageUrl: "/assets/score-invites/mahjong.jpg",
+  });
+  page.data.handoverPending.expired = true;
+  assert.equal(page.onShareAppMessage(event).path, "/pages/index/index");
+});
 
 test("room creation omits settlement pricing and saves the host password locally", async () => {
   accessToken = "host-token";

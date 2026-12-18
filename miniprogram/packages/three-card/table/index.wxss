@@ -1,6 +1,7 @@
 @import "../../../pages/score/mahjong/index.wxss";
 @import "../../../pages/score/room/lobby.wxss";
 @import "./effects.wxss";
+@import "./voice.wxss";
 
 page {background:#f5f7fa}
 .battle {
@@ -182,8 +183,10 @@ label + label {border-top:1rpx solid var(--line)}
   position:absolute;top:calc(100% + 12rpx);right:0;z-index:2;padding:6rpx 22rpx;
   background:white;border-radius:26rpx;box-shadow:0 8rpx 54rpx #09276833,0 2rpx 10rpx #0927680d;
 }
-.bar-menu button {min-width:208rpx;gap:18rpx;font-size:27rpx;font-weight:550;border-radius:0}
-.bar-menu button+button {border-top:1px solid #eaf0f8}
+.bar-menu button,.menu-sound {width:100%;min-width:238rpx;gap:18rpx;font-size:27rpx;font-weight:550;border-radius:0}
+.bar-menu button:not(:first-child),.menu-sound {border-top:1px solid #eaf0f8}
+.menu-sound {min-height:44px}
+.menu-sound switch {transform:scale(.78);transform-origin:right center}
 .bar-menu .menu-rate {color:#954c10}
 .menu-help,.menu-clock,.menu-calculator {position:relative;width:30rpx;height:30rpx;border:3rpx solid;border-radius:50%;box-sizing:border-box;color:#52688b}
 .menu-help {font-size:22rpx;font-weight:700;line-height:24rpx;text-align:center}

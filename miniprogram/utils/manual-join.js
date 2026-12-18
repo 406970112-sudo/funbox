@@ -1,7 +1,7 @@
 const { getAccessToken, getStoredUser } = require("./auth");
 const { canOpenFeatureEntry } = require("./feature-entries");
 const { joinScoreRoom, getScoreErrorMessage } = require("./score-api");
-const { getScoreSession, saveScoreSession, saveRecentScoreRoom } = require("./score-session");
+const { getScoreSession, saveScoreSession, saveRecentScoreRoom, getRecentScoreRoom, saveRecentBattleRoom } = require("./score-session");
 
 const manualJoinData = {
   roomCode: "", joinPassword: "", nickname: "",
@@ -143,26 +143,48 @@ const manualJoinMethods = {
     const identity = this._joinIdentity;
     const current = () => this._joinIdentity === identity && this.syncManualJoinOwner();
     const priorSessionId = getScoreSession()?.sessionId;
+    const password = this.data.joinPassword;
+    let battle;
     try {
-      const { room, guestToken, actor } = await joinScoreRoom({ code, password: this.data.joinPassword, displayName }, {
-        // The API explicitly retried this same join as a guest after an expired session.
-        onGuestFallback() { identity.owner = ""; },
-      });
+      let joined;
+      try {
+        joined = await joinScoreRoom({ code, password, displayName }, {
+          // The API explicitly retried this same join as a guest after an expired session.
+          onGuestFallback() { identity.owner = ""; },
+        });
+      } catch (error) {
+        // Only a definite miss can be tried at another table. Never repeat a
+        // timed-out write or bypass a rejected password or entry policy.
+        if (!this.data.homeEntry || error.statusCode !== 404 || error.scoreCode !== "score_not_found" ||
+            this.data.featureEntries.threeCard === "hidden" || !current()) throw error;
+        const { session, requestId } = require("./battle-api");
+        battle = session("home");
+        joined = await battle.send({ action: "join", code, password, name: displayName, requestId: requestId() });
+      }
       if (!current()) return;
-      if (getScoreSession()?.sessionId !== priorSessionId) {
+      if (getScoreSession()?.sessionId !== priorSessionId || (battle && !battle.current())) {
         if (!this._entryUnloaded) this.joinError("", "当前身份已变化，请确认后再加入。");
         return;
       }
-      saveScoreSession({ roomId: room.id, guestToken, participantId: actor.participantId });
-      saveRecentScoreRoom(room, { kind: "guest", token: guestToken });
+      if (battle) {
+        saveRecentBattleRoom(joined);
+        this._joinReturn = {
+          roomId: joined.code, name: joined.title || "炸金花 · 好友对战",
+          url: require("./battle-link").resumePath(joined.code),
+        };
+      } else {
+        const { room, guestToken, actor } = joined;
+        saveScoreSession({ roomId: room.id, guestToken, participantId: actor.participantId });
+        saveRecentScoreRoom(room, { kind: "guest", token: guestToken });
+        const game = room.gameType || this.data.gameType;
+        const page = game === "zhajinhua" ? "poker-room" : "room";
+        const suffix = game === "zhajinhua" || game === "generic" ? "" : "&joined=1";
+        this._joinReturn = {
+          roomId: room.id, sessionId: getScoreSession()?.sessionId, name: room.name || "好友房间",
+          url: `/pages/score/${page}/index?roomId=${encodeURIComponent(room.id)}${suffix}`,
+        };
+      }
       if (this._entryUnloaded) return;
-      const game = room.gameType || this.data.gameType;
-      const page = game === "zhajinhua" ? "poker-room" : "room";
-      const suffix = game === "zhajinhua" || game === "generic" ? "" : "&joined=1";
-      this._joinReturn = {
-        sessionId: getScoreSession()?.sessionId, name: room.name || "好友房间",
-        url: `/pages/score/${page}/index?roomId=${encodeURIComponent(room.id)}${suffix}`,
-      };
       this.setData({ joinSucceeded: true });
       if (!this._joinInterrupted && !this.data.motionClass && !this.data.reducedMotion && !this.data.reduceMotion) {
         await new Promise(resolve => {
@@ -182,14 +204,17 @@ const manualJoinMethods = {
       }
     } catch (error) {
       if (!this._entryUnloaded && current()) {
-        this.joinError(errorField(error), getScoreErrorMessage(error));
+        this.joinError(errorField(error), battle ? require("./battle-api").errorText(error) : getScoreErrorMessage(error));
         if (this.data.entryState === "ready") this.updateJoinPolicy(joinStatus(this));
       }
     }
   },
 
   joinSessionCurrent() {
-    return this._joinReturn && getScoreSession()?.sessionId === this._joinReturn.sessionId;
+    const target = this._joinReturn;
+    if (!target) return false;
+    if (this.data.homeEntry && getRecentScoreRoom()?.roomId !== target.roomId) return false;
+    return !target.sessionId || getScoreSession()?.sessionId === target.sessionId;
   },
 
   returnToJoinedRoom() {

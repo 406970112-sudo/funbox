@@ -1,4 +1,3 @@
-const { shareCover } = require("./online-assets");
 const {
   bindScoreParticipantAccount,
   cancelScoreRoom,
@@ -20,6 +19,7 @@ const { shouldCelebrate } = require("./ui-motion");
 const { giftMethods, tableDraft } = require("./score-gifts");
 const {
   clearHostRoomPassword,
+  clearRecentScoreRoom,
   clearScoreSession,
   credentialForRoom,
   getHostRoomPassword,
@@ -27,7 +27,7 @@ const {
   saveScoreSession,
   saveRecentScoreRoom,
 } = require("./score-session");
-const { buildInviteContent } = require("./invite");
+const { buildInviteContent, buildScoreShare } = require("./invite");
 const { formatCNY, formatScore, parseYuanToCents } = require("./score-format");
 const { connectScoreRealtime } = require("./score-realtime");
 const { drawScoreQRCode, formatRoomCode, writeQrImageFile, removeQrImageFile } = require("./score-qr");
@@ -37,7 +37,7 @@ const { giftHistory: deriveGiftHistory, canCancelRoom, settlementView, rematchRo
 const { motionPage, motionData } = require("./mahjong-motion");
 const { deriveGeneralScoreMotion } = require("./general-score-motion");
 const { handoverView, handoverData, createHandoverPage } = require("./mahjong-handover-host");
-const { computeLeaderId, buildMahjongTableSeats, attachTugBars } = require("./score-visuals");
+const { computeLeaderId, buildMahjongTableSeats, attachTugBars, rankedSettlementRows } = require("./score-visuals");
 
 // Legacy waiting-room invites remain unchanged. V2 poker can also invite
 // between hands, after the current frozen hand has finished and cleared.
@@ -289,7 +289,7 @@ module.exports = {
       if (this.routePoker && this.routePoker(preview.room, true)) return;
       this.setRoomTheme(preview.room);
       const accountToken = getAccessToken();
-      const savedSession = getScoreSession();
+      const savedSession = getScoreSession(preview.room.id);
       if (savedSession && savedSession.roomId === preview.room.id) {
         this.credential = credentialForRoom(preview.room.id, accountToken);
         this.setData({ roomId: preview.room.id, previewRoom: preview.room, joinNeeded: false });
@@ -354,6 +354,21 @@ module.exports = {
     }
   },
 
+  showClosedRoom(message) {
+    const { roomId } = this.data;
+    this.networkGeneration = (this.networkGeneration || 0) + 1;
+    clearRecentScoreRoom(roomId);
+    clearHostRoomPassword(roomId);
+    this.stopRealtime();
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    this.credential = null;
+    this.setData({
+      room: null, loading: false, canRetryLoad: false, errorMessage: message,
+      inviteToken: "", qrExpanded: false, sheet: "", settlementOpen: false,
+    });
+  },
+
   async loadRoom(options) {
     if (!this.credential || !this.data.roomId || this.pageActive === false || this.pageVisible === false) return false;
     const generation = this.networkGeneration || 0;
@@ -366,6 +381,10 @@ module.exports = {
       if (!current()) return false;
       if (this.data.room && this.data.room.id === room.id && Number(room.version) < Number(this.data.room.version)) {
         if (this.data.networkSyncing) this.setData({ networkRecoveryError: "同步未完成，请重试同步最新记录。" });
+        return false;
+      }
+      if (room.status === "cancelled" && room.idleUntil) {
+        this.showClosedRoom("全员连续 10 分钟无操作，房间已自动关闭。");
         return false;
       }
       await this.applyRoom(room);
@@ -394,7 +413,16 @@ module.exports = {
         this.setData({ syncWarning: "网络暂不稳定，正在重试同步，当前显示上次记录。" });
         return false;
       }
-      if (error && error.statusCode === 401 && this.credential.kind === "guest") clearScoreSession();
+      if (error?.statusCode === 401 && this.credential?.kind === "guest") {
+        clearScoreSession(this.data.roomId);
+        if (this.data.room) {
+          const deadline = this.data.room.idleUntil;
+          this.showClosedRoom(deadline && Date.now() >= deadline
+            ? "全员连续 10 分钟无操作，房间已自动关闭。"
+            : "房间已关闭或身份已失效，请返回首页。");
+          return false;
+        }
+      }
       this.setData({ errorMessage: getScoreErrorMessage(error), canRetryLoad: Boolean(error.isNetworkError) });
       if (!quiet) this.setData({ loading: false });
       return false;
@@ -554,7 +582,7 @@ module.exports = {
       }
     }
     const settlementRows = room.settlement
-      ? room.settlement.balances.map((balance) => ({
+      ? rankedSettlementRows(room.gameType, room.settlement.balances).map((balance) => ({
         ...balance,
         name: participantMap[balance.participantId]?.displayName || "玩家",
         scoreText: formatScore(balance.totalPoints),
@@ -691,7 +719,7 @@ module.exports = {
   },
 
   currentParticipantId(room) {
-    const session = getScoreSession();
+    const session = getScoreSession(room.id);
     return room.selfParticipantId || (session && session.roomId === room.id && this.credential && this.credential.kind === "guest" && this.credential.token === session.guestToken ? session.participantId : "");
   },
 
@@ -1170,26 +1198,16 @@ module.exports = {
   noop() {},
 
   onShareAppMessage(event) {
-    const room = this.data.room;
-    const pending = this.data.handoverPending;
-    if (event?.target?.dataset?.handoverShare && pending?.status === "open" && !pending.expired && this.data.handoverCodePath) {
-      return {
-        title: `邀请你接手「${room.name}」的${pending.wind}位`,
-        path: this.data.handoverCodePath,
-        imageUrl: shareCover("score"),
-      };
+    const { room, inviteToken, isGeneral, handoverPending: pending, handoverCodePath } = this.data;
+    if (event?.target?.dataset?.handoverShare && room && pending?.status === "open" && !pending.expired && handoverCodePath) {
+      return buildScoreShare("mahjong", {
+        roomName: room.name,
+        handover: { wind: pending.wind, path: handoverCodePath },
+      });
     }
-    if (!this.data.inviteToken || !room || !canInviteRoom(room)) {
-      return {
-        title: this.data.isGeneral ? "你的功能盒 · 通用记分" : "你的功能盒 · 麻将记分",
-        path: "/pages/index/index",
-        imageUrl: shareCover("score"),
-      };
-    }
-    return {
-      title: room ? `邀请你加入「${room.name}」` : "邀请你加入麻将牌局",
-      path: buildInviteContent(this.data.inviteToken),
-      imageUrl: shareCover("score"),
-    };
+    return buildScoreShare(room?.gameType || (isGeneral ? "generic" : "mahjong"), {
+      roomName: room?.name,
+      inviteToken: canInviteRoom(room) ? inviteToken : "",
+    });
   },
 };

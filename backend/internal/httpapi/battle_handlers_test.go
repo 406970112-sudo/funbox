@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -240,5 +241,62 @@ func TestBattleSignedInRoom(t *testing.T) {
 	seat := first.Members[first.Me]
 	if seat.AvatarURL != "" || seat.AvatarPreset == "" || again.Members[again.Me] != seat {
 		t.Fatalf("missing or unstable random avatar: %+v", seat)
+	}
+}
+
+func TestBattleHostSeesAccountAvatars(t *testing.T) {
+	server, _ := battleTestServer(t)
+	register := func(phone, name string) string {
+		t.Helper()
+		return scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
+			"username": phone, "password": "password-123", "displayName": name, "securityQuestion": "Question?", "securityAnswer": "Answer",
+		}, "", 201).AccessToken
+	}
+	host, b, c := register("13800138001", "甲"), register("13800138002", "乙"), register("13800138003", "丙")
+	post := func(token string, cmd score.BattleCommand) score.BattleView {
+		t.Helper()
+		return scoreRequestJSON[score.BattleView](t, server.Client(), "POST", server.URL+"/api/v1/miniprogram/three-card?placement=home", cmd, token, 200)
+	}
+	preset := func(token, id string) string {
+		t.Helper()
+		jpeg, err := os.ReadFile(filepath.Join("..", "..", "..", "miniprogram", "assets", "avatars", id+".jpg"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return uploadAvatarBytes(t, server, token, jpeg)
+	}
+
+	selected := preset(b, "girl-beret")
+	room := post(host, score.BattleCommand{Action: "create", Title: "好友房", Password: "3256", Cap: 10, Limit: 3, RequestID: "create"})
+	post(b, score.BattleCommand{Action: "join", Invite: room.Invite, RequestID: "join"})
+	post(c, score.BattleCommand{Action: "join", Code: room.Code, Password: "3256", RequestID: "join"})
+	sync := func() score.BattleView {
+		return post(host, score.BattleCommand{Action: "sync", Code: room.Code, Version: room.Version})
+	}
+	room = sync()
+	if len(room.Members) != 3 || room.Members[1].AvatarURL != selected || room.Members[1].AvatarPreset != "girl-beret" {
+		t.Errorf("host missing player's selected preset: %+v", room.Members)
+	}
+	// The player can save an avatar while the host stays in the lobby.
+	url := preset(c, "boy-cap")
+	updated := sync()
+	if len(updated.Members) != 3 || updated.Members[2].AvatarURL != url || updated.Members[2].AvatarPreset != "boy-cap" ||
+		updated.Version != room.Version+1 || updated.IdleUntil != room.IdleUntil {
+		t.Fatalf("host did not get the new avatar on sync: %+v", updated)
+	}
+	room = updated
+	if pulse := sync(); pulse.Members != nil || pulse.Version != room.Version {
+		t.Fatal("unchanged avatar invalidated the room")
+	}
+	for _, token := range []string{b, c} {
+		room = post(token, score.BattleCommand{Action: "ready", Code: room.Code, Version: room.Version, Yes: true, RequestID: "ready"})
+	}
+	room = post(host, score.BattleCommand{Action: "start", Code: room.Code, Version: room.Version, RequestID: "start"})
+	photo := uploadTestAvatar(t, server, b)
+	rejoined := post(b, score.BattleCommand{Action: "join", Invite: room.Invite, RequestID: "return"})
+	view := sync()
+	if rejoined.Me != 1 || view.Hand == nil || view.Hand.Players[1].AvatarURL != photo || view.Hand.Players[1].AvatarPreset != "" ||
+		view.Hand.Players[1].BattleSeat != view.Members[1] || view.Members[1] != rejoined.Members[1] || view.Hand.Deadline != room.Hand.Deadline {
+		t.Fatalf("replaced photo not reflected on host's table: %+v", view)
 	}
 }

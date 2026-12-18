@@ -46,6 +46,8 @@ function build(out) {
   styles(route + ".wxss");
   for (const name of [
     "battle-link",
+    "battle-api",
+    "avatar-presets",
     "profile-avatar",
     "template-host",
     "template-contract",
@@ -57,6 +59,8 @@ function build(out) {
     "role-themes",
     "festivals",
     "score-qr",
+    "score-session",
+    "score-visuals",
     "room-create",
     "score-format",
     "score-poster",
@@ -97,7 +101,7 @@ function build(out) {
   );
   write(
     "utils/score-realtime.js",
-    'exports.connectScoreRealtime = options => require("./request").demo.watch(options);',
+    'exports.connectScoreRealtime = options => require("./request").demo.watch(options); exports.openRealtimeSocket = () => wx.connectSocket();',
   );
   write(
     "utils/template-runtime.js",
@@ -148,7 +152,10 @@ function build(out) {
   write("project.config.json", {
     ...project,
     projectname: "funbox-three-card-demo",
-    packOptions: { include: [{ type: "folder", value: "packages/three-card/art" }], ignore: [] },
+    packOptions: {
+      include: project.packOptions.include.filter(rule => rule.value.startsWith("packages/three-card/")),
+      ignore: [],
+    },
   });
   const files = fs.readdirSync(target, { recursive: true }).filter((f) => fs.statSync(dest(f)).isFile());
   const originals = files.filter((f) =>
@@ -177,6 +184,7 @@ function build(out) {
   const assets = {};
   const modules = [];
   for (const f of files) {
+    if (f.endsWith(".mp3")) assets["/" + f] = "data:audio/mpeg;base64," + fs.readFileSync(dest(f)).toString("base64");
     if (/\.(png|jpg)$/.test(f))
       assets["/" + f] =
         "data:image/" +

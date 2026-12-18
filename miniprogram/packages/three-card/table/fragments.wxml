@@ -1,6 +1,11 @@
+<template name="voice-icon">
+  <view class="voice-icon" aria-hidden="true">
+    <image style="left:{{n * -100}}%" mode="scaleToFill" src="/packages/three-card/art/voice-icons.png"/>
+  </view>
+</template>
 <template name="battle-avatar">
   <image wx:if="{{p.id === self.id && avatarUrl && (!p.avatarUrl || avatarFallbackUrl === p.image)}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
-  <image wx:elif="{{p.fallbackImage && failedAvatars[p.id] === p.image}}" class="{{size}}" src="{{p.fallbackImage}}" mode="aspectFill"/>
+  <image wx:elif="{{p.fallbackImage && failedAvatars[p.id] && failedAvatars[p.id].src === p.image}}" class="{{size}}" src="{{failedAvatars[p.id].path || p.fallbackImage}}" data-id="{{p.id}}" data-src="{{p.image}}" data-temp="{{failedAvatars[p.id].path}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
   <image wx:else class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
 </template>
 <template name="portrait">
@@ -65,7 +70,7 @@
     </view>
     <view class="champion-info">
       <text class="champion-name">{{p.name}}</text>
-      <view class="champion-badge"><text aria-hidden="true">♠︎</text>赌神</view>
+      <view class="champion-badge"><text aria-hidden="true">♠</text>赌神</view>
     </view>
   </view>
   <view wx:else class="who"><template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{p.name}}</view>

@@ -14,15 +14,15 @@
     <view class="fb-spring-seg poster-theme-seg">
       <view class="fb-spring-thumb poster-theme-thumb" style="transform: translateX({{themeIndex * 100}}%);" aria-hidden="true"></view>
       <view class="poster-theme-tab {{themeIndex === 0 ? 'poster-theme-tab-active' : ''}}" data-index="0" bindtap="selectTheme">经典爽蓝</view>
-      <view class="poster-theme-tab {{themeIndex === 1 ? 'poster-theme-tab-active' : ''}}" data-index="1" bindtap="selectTheme">雀神流金</view>
+      <view class="poster-theme-tab {{themeIndex === 1 ? 'poster-theme-tab-active' : ''}}" data-index="1" bindtap="selectTheme">{{model.championTitle || '雀神'}}流金</view>
       <view class="poster-theme-tab {{themeIndex === 2 ? 'poster-theme-tab-active' : ''}}" data-index="2" bindtap="selectTheme">极夜霓虹</view>
     </view>
 
     <scroll-view scroll-y class="poster-scroll">
-      <view wx:if="{{model && model.battle}}" class="battle-preview poster-theme-{{themeKey}}" style="height:{{694 * model.height / model.width}}rpx">
-        <image wx:if="{{battleFile}}" class="battle-image" src="{{battleFile}}" mode="scaleToFill"
-          data-src="{{battleFile}}" binderror="battleImageError" aria-label="{{model.mvp ? '赌神 ' + model.mvp.name + ' ' + model.mvp.primaryValue : model.roomTitle}}"/>
-        <button wx:elif="{{battleFailed}}" bindtap="rebuildModel">战报生成失败，点击重试</button>
+      <view wx:if="{{model && model.championTitle}}" class="poster-preview poster-theme-{{themeKey}}" style="height:{{694 * model.height / model.width}}rpx">
+        <image wx:if="{{previewFile}}" class="poster-image" src="{{previewFile}}" mode="scaleToFill"
+          data-src="{{previewFile}}" binderror="previewImageError" aria-label="{{model.mvp ? model.championTitle + ' ' + model.mvp.name + ' ' + model.mvp.primaryValue : model.roomTitle}}"/>
+        <button wx:elif="{{previewFailed}}" bindtap="rebuildModel">战报生成失败，点击重试</button>
         <text wx:else>正在生成战报…</text>
       </view>
       <view wx:elif="{{model}}" class="poster-card poster-theme-{{themeKey}}">
@@ -104,8 +104,8 @@
     </scroll-view>
 
     <view class="poster-actions">
-      <button class="poster-btn-primary" loading="{{exporting}}" disabled="{{exporting || (model.battle && !battleFile)}}" bindtap="sharePoster">发给好友 / 微信群</button>
-      <button class="poster-btn-secondary" disabled="{{exporting || (model.battle && !battleFile)}}" bindtap="savePoster">保存相册</button>
+      <button class="poster-btn-primary" loading="{{exporting}}" disabled="{{exporting || (model.championTitle && !previewFile)}}" bindtap="sharePoster">发给好友 / 微信群</button>
+      <button class="poster-btn-secondary" disabled="{{exporting || (model.championTitle && !previewFile)}}" bindtap="savePoster">保存相册</button>
     </view>
   </view>
 

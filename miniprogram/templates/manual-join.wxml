@@ -5,7 +5,7 @@
       <text class="sheet-title">输入房间码加入</text>
       <button class="sheet-close" disabled="{{joining}}" bindtap="closeManualJoin" aria-label="关闭">×</button>
     </view>
-    <text class="sheet-desc">{{homeEntry ? '支持麻将、炸金花和通用记分房间' : '没有邀请码时，也可以手动加入'}}</text>
+    <text class="sheet-desc">{{homeEntry ? '支持各类记分房间和炸金花好友对战' : '没有邀请码时，也可以手动加入'}}</text>
     <scroll-view class="manual-fields" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{focusedJoinField ? 'join-' + focusedJoinField : ''}}" style="max-height: calc(100vh - {{manualKeyboardHeight}}px - 230rpx);">
       <view class="sheet-content">
         <view class="field" id="join-roomCode">

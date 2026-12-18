@@ -1,45 +1,96 @@
 const { getAccessToken, getStoredUser } = require("./auth");
+const { guestKey, battleStorage } = require("./battle-api");
 
 const RECENT_ROOM_KEY = "funboxRecentScoreRoomV1";
 const SESSION_KEY = "funboxScoreSessionV1";
 const HOST_PASSWORD_KEY = "funboxHostScoreRoomPasswordsV1";
 
-function getScoreSession() {
-  const session = wx.getStorageSync(SESSION_KEY);
-  return session && session.roomId && session.guestToken ? session : null;
+// Keep the original top-level shape for existing installs. Older entries are
+// flat and bounded. Guest credentials stay in SESSION_KEY, never in the card.
+const ROOM_LIMIT = 20;
+
+function readRooms(key) {
+  const saved = wx.getStorageSync(key);
+  if (!saved?.roomId) return [];
+  const { previous, ...latest } = saved;
+  return [latest, ...(Array.isArray(previous) ? previous : [])];
+}
+
+function writeRooms(key, rooms) {
+  const [latest, ...previous] = rooms.slice(0, ROOM_LIMIT);
+  if (latest) wx.setStorageSync(key, previous.length ? { ...latest, previous } : latest);
+  else wx.removeStorageSync(key);
+}
+
+function accountId() {
+  return (getAccessToken() && getStoredUser()?.id) || "";
+}
+
+function getScoreSession(roomId) {
+  const userId = accountId();
+  return readRooms(SESSION_KEY).find(session => session.guestToken &&
+    (!roomId || session.roomId === roomId) && (!session.userId || session.userId === userId)) || null;
 }
 
 function saveScoreSession(session) {
-  wx.setStorageSync(SESSION_KEY, {
+  const userId = accountId();
+  const previous = readRooms(SESSION_KEY).filter(item =>
+    item.roomId !== session.roomId || (item.userId && item.userId !== userId));
+  writeRooms(SESSION_KEY, [{
     roomId: session.roomId,
     guestToken: session.guestToken,
     participantId: session.participantId || "",
+    userId,
     savedAt: Date.now(),
     sessionId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
-  });
+  }, ...previous]);
 }
 
-function clearScoreSession() {
-  wx.removeStorageSync(SESSION_KEY);
+function clearScoreSession(roomId) {
+  if (!roomId) return wx.removeStorageSync(SESSION_KEY);
+  const session = getScoreSession(roomId);
+  if (session) writeRooms(SESSION_KEY, readRooms(SESSION_KEY).filter(item => item.sessionId !== session.sessionId));
 }
 
 function clearRecentScoreRoom(roomId) {
-  const recent = wx.getStorageSync(RECENT_ROOM_KEY);
-  if (roomId && recent && recent.roomId === roomId) wx.removeStorageSync(RECENT_ROOM_KEY);
+  if (!roomId) return;
+  const rooms = readRooms(RECENT_ROOM_KEY);
+  const userId = accountId();
+  const keep = rooms.filter(item => item.roomId !== roomId || (item.userId && item.userId !== userId));
+  if (keep.length !== rooms.length) writeRooms(RECENT_ROOM_KEY, keep);
+  if (/^\d{6}$/.test(roomId)) {
+    const key = battleStorage(userId);
+    const last = wx.getStorageSync(key);
+    if (last?.code === roomId && !last.final) wx.setStorageSync(key, {});
+    clearHostRoomPassword(key + "." + roomId);
+  }
+}
+
+function rememberRoom(recent) {
+  const previous = readRooms(RECENT_ROOM_KEY).filter(item =>
+    item.roomId !== recent.roomId || (item.userId || "") !== (recent.userId || ""));
+  writeRooms(RECENT_ROOM_KEY, [recent, ...previous]);
 }
 
 function saveRecentScoreRoom(room, credential) {
   if (!room || !room.id || !credential || !credential.token) return;
   let ownership;
   if (credential.kind === "guest") {
-    const session = getScoreSession();
-    if (!session || session.roomId !== room.id || session.guestToken !== credential.token) return;
+    let session = getScoreSession(room.id);
+    if (!session || session.guestToken !== credential.token) return;
     // Give legacy sessions a non-secret identity without duplicating the guest token.
     if (!session.sessionId) {
       saveScoreSession(session);
       return saveRecentScoreRoom(room, credential);
     }
+    // A seat may have been bound to a login after it was created anonymously.
+    const owner = room.participants?.find(p => p.id === room.selfParticipantId)?.userId;
+    if (owner && !session.userId) {
+      session = { ...session, userId: owner };
+      writeRooms(SESSION_KEY, readRooms(SESSION_KEY).map(item => item.sessionId === session.sessionId ? session : item));
+    }
     ownership = { credentialKind: "guest", guestSessionId: session.sessionId };
+    if (session.userId) ownership.userId = session.userId;
   } else if (credential.kind === "account") {
     const user = getStoredUser();
     if (!user || !user.id || credential.token !== getAccessToken()) return;
@@ -50,23 +101,44 @@ function saveRecentScoreRoom(room, credential) {
     return;
   }
   if (room.status !== "waiting" && room.status !== "active") return;
-  wx.setStorageSync(RECENT_ROOM_KEY, {
+  rememberRoom({
     roomId: room.id, name: room.name || "", gameType: room.gameType || "generic",
     status: room.status, ...ownership,
   });
 }
 
+function saveRecentBattleRoom(room) {
+  if (!room?.code) return;
+  if (room.left || room.closed || room.final) return clearRecentScoreRoom(room.code);
+  rememberRoom(battleCard(room, accountId()));
+}
+
+function battleCard(room, userId) {
+  return {
+    roomId: room.code, name: room.title || "炸金花 · 好友对战", gameType: "threeCard",
+    status: room.hand ? "active" : "waiting", credentialKind: "battle", userId,
+  };
+}
+
 function getRecentScoreRoom() {
-  const recent = wx.getStorageSync(RECENT_ROOM_KEY);
-  if (!recent || !recent.roomId || (recent.status !== "waiting" && recent.status !== "active")) return null;
-  if (recent.credentialKind === "guest") {
-    const session = getScoreSession();
-    if (!session || session.roomId !== recent.roomId || !recent.guestSessionId || session.sessionId !== recent.guestSessionId) return null;
-  } else if (recent.credentialKind === "account") {
-    const user = getStoredUser();
-    if (!getAccessToken() || !user || !user.id || user.id !== recent.userId) return null;
-  } else return null;
-  return recent;
+  const userId = accountId();
+  const canResumeBattle = Boolean(userId || (!getAccessToken() && wx.getStorageSync(guestKey)));
+  const found = readRooms(RECENT_ROOM_KEY).find(recent => {
+    if (recent.status !== "waiting" && recent.status !== "active") return false;
+    if (recent.credentialKind === "battle") {
+      return recent.userId === userId && canResumeBattle;
+    }
+    if (recent.credentialKind === "guest") {
+      const session = getScoreSession(recent.roomId);
+      return recent.guestSessionId && session?.sessionId === recent.guestSessionId;
+    }
+    return recent.credentialKind === "account" && userId && recent.userId === userId;
+  });
+  if (found || !canResumeBattle) return found || null;
+  // Pre-upgrade tables only saved the code in the game package. An existing
+  // ordered entry takes priority since the old record had no visit time.
+  const last = wx.getStorageSync(battleStorage(userId));
+  return last && !last.tracked && /^\d{6}$/.test(last.code) ? battleCard(last, userId) : null;
 }
 
 function getHostPasswords() {
@@ -100,7 +172,7 @@ function clearHostRoomPassword(roomId) {
 }
 
 function credentialForRoom(roomId, accessToken) {
-  const stored = getScoreSession();
+  const stored = getScoreSession(roomId);
   if (stored && stored.roomId === roomId) {
     return { kind: "guest", token: stored.guestToken };
   }
@@ -111,6 +183,7 @@ function credentialForRoom(roomId, accessToken) {
 }
 
 module.exports = {
+  saveRecentBattleRoom,
   saveRecentScoreRoom,
   getRecentScoreRoom,
   clearRecentScoreRoom,

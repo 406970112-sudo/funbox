@@ -1,5 +1,21 @@
 const { dealDuration } = require("./effects");
 
+// Lengths include a small margin for starting a local clip. Only the confirmed
+// challenge speaks, so payment, opponent selection and verdict don't repeat it.
+const spokenActions = {
+  call: { name: "call", ms: 570 },
+  raise: { name: "raise", ms: 580 },
+  look: { name: "look", ms: 580 },
+  fold: { name: "fold", ms: 580 },
+  challenge: { name: "compare", ms: 580 },
+  timeout: { name: "timeout", ms: 1000 },
+  proposal: { name: "all", ms: 1000 },
+  vote: { name: "yes", ms: 540 },
+  resume: { name: "no", ms: 790 },
+  cancel: { name: "cancel", ms: 1000 },
+};
+const catchUpRate = 1.3;
+
 // The server's append-only hand ledger is the ordering source. Never infer a
 // player's identity or a price by parsing a nickname or comparing pot totals.
 const actions = {
@@ -91,7 +107,12 @@ class BroadcastQueue {
       this.until = start + duration;
       item.pace = lag > duration * 0.55 ? 0.35 : pace;
       item.elapsed = lag > duration * 0.55 ? 0 : lag;
-      this.timer = setTimeout(() => this.next(), item.duration * item.pace - item.elapsed);
+      // Keep the last syllable audible even when several turns arrive together.
+      const line = spokenActions[item.kind];
+      const remaining = item.duration * item.pace - item.elapsed;
+      item.speechRate = line && remaining < line.ms ? catchUpRate : 1;
+      const wait = line ? Math.max(remaining, line.ms / item.speechRate) : remaining;
+      this.timer = setTimeout(() => this.next(), wait);
     } else {
       this.timer = null;
       this.until = 0;
@@ -106,4 +127,4 @@ class BroadcastQueue {
   }
 }
 
-module.exports = { announcements, BroadcastQueue };
+module.exports = { announcements, BroadcastQueue, spokenActions };

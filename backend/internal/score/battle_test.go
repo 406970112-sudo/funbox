@@ -310,6 +310,26 @@ func TestBattleConcurrentVotesAndRecovery(t *testing.T) {
 	play("A", BattleCommand{Action: "sync"}, ErrRoomNotFound)
 }
 
+func TestBattleAvatarFollowsMemberAcrossSeatChanges(t *testing.T) {
+	left := BattleSeat{ID: 2, Avatar: 1, AvatarPreset: "panda"}
+	active := BattleSeat{ID: 3, Avatar: 2, AvatarPreset: "cat"}
+	r := battleRoom{BattleState: BattleState{
+		Members: []BattleSeat{active},
+		Records: []BattleHand{{Players: []BattlePlayer{{BattleSeat: left}, {BattleSeat: active}}}},
+	}}
+	if !r.setAvatar(0, "/avatars/new.jpg", "girl-bow") || r.setAvatar(0, "/avatars/new.jpg", "girl-bow") {
+		t.Fatal("only a changed avatar should invalidate the room")
+	}
+	summary, err := BattleSummary(r.Records, 100, 123)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Rows[0].BattleSeat != left || summary.Rows[1].BattleSeat != r.Members[0] ||
+		summary.Rows[1].AvatarURL != "/avatars/new.jpg" || summary.Rows[1].AvatarPreset != "girl-bow" {
+		t.Fatalf("avatar applied to wrong player in settlement: %+v", summary.Rows)
+	}
+}
+
 func TestBattleHalfCentRounding(t *testing.T) {
 	h := BattleHand{}
 	for i, n := range []float64{-1.5, 3, -1.5} {

@@ -1,0 +1,314 @@
+const { openRealtimeSocket } = require("../../../utils/score-realtime");
+const { VoicePlayer, startCapture, stopCapture } = require("./voice-media");
+
+const toast = (title) => wx.showToast({ title, icon: "none" });
+const call = (name, options = {}) =>
+  new Promise((resolve, reject) => wx[name]({ ...options, success: resolve, fail: reject }));
+const terminalErrors = ["score_not_found", "score_action_forbidden", "score_invalid_input", "unauthorized",
+  "mini_feature_maintenance", "mini_feature_restricted", "rate_limited"];
+const closeSocket = (socket) => {
+  try { socket?.close({ code: 1000 }); } catch { /* already closed */ }
+};
+
+class TableVoice {
+  constructor(page) {
+    this.page = page;
+    this.muted = new Set();
+    this.speaking = new Map();
+    this.members = [];
+    this.network = ({ isConnected }) => {
+      if (!this.wanted || this.paused) return;
+      if (!isConnected) this.reset();
+      else if (!this.link) this.connect();
+    };
+    this.interrupt = () => this.closeMic();
+    this.resumeAudio = () => this.player?.resume();
+  }
+
+  // A version-only heartbeat omits the hand. Only the full snapshot decides
+  // whether this is still the same table and the same admission epoch.
+  observe(room, count = 0) {
+    const key = room.hand && !room.final ? [room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
+    if (key !== this.key) {
+      if (this.wanted) this.leave();
+      this.key = key;
+      this.me = room.me;
+      this.size = room.members.length;
+    }
+    if (!this.joined && (this.count !== count || this.paused)) {
+      this.count = count;
+      this.render();
+    }
+    if (this.paused && key) this.connect();
+  }
+
+  render() {
+    const speaking = {};
+    this.speaking.forEach((_, seat) => { speaking[seat] = true; });
+    const list = this.members.map(({ seat, mic }) => ({
+      seat, mic: seat === this.me ? !!this.mic : mic,
+      muted: seat !== this.me && (this.all || this.muted.has(seat)),
+      speaking: !!speaking[seat],
+    }));
+    const count = this.joined ? list.length : this.count || 0;
+    this.page.audio?.duck?.(this.speaking.size > 0);
+    this.page.setData({
+      voice: {
+        count, list, speaking, joined: !!this.joined, mic: !!this.mic, all: !!this.all,
+        mutedCount: list.filter(p => p.muted).length,
+        opening: !!this.opening, connecting: !!this.wanted && !this.joined,
+        retrying: !!this.restoring || this.attempt > 0,
+      },
+    });
+  }
+
+  tapRoom() {
+    if (!this.key || !this.page.room?.hand || !this.page.live()) return;
+    if (this.joined) return this.page.setData({ voicePanel: true, moreOpen: false });
+    if (this.wanted) return this.leave();
+    if (!wx.createWebAudioContext || !wx.connectSocket) return toast("当前微信版本不支持语音，请更新微信");
+    this.wanted = true;
+    this.attempt = 0;
+    wx.onNetworkStatusChange?.(this.network);
+    this.connect();
+  }
+
+  async connect() {
+    if (!this.wanted || !this.key || !this.page.live()) return;
+    this.paused = false;
+    clearTimeout(this.retry);
+    this.retry = null;
+    const link = this.link = {};
+    const current = () => this.link === link;
+    const fail = (e) => { if (current()) this.disconnected(e); };
+    try {
+      this.player = new VoicePlayer();
+    } catch {
+      this.leave();
+      return toast("当前设备无法播放房间语音");
+    }
+    wx.onAudioInterruptionBegin?.(this.interrupt);
+    wx.onAudioInterruptionEnd?.(this.resumeAudio);
+    this.render();
+    this.timeout = setTimeout(fail, 10000);
+    try {
+      const { code, voiceEpoch } = this.page.room;
+      const { ticket } = await this.page.api.send({ action: "voice", code, voiceEpoch: voiceEpoch || 0 });
+      if (!current()) return;
+      if (!ticket || !this.page.live()) return this.leave();
+      const socket = openRealtimeSocket(ticket, fail);
+      if (!current()) return closeSocket(socket);
+      link.socket = socket;
+      socket.onError(fail);
+      socket.onClose(fail);
+      socket.onMessage(({ data }) => {
+        if (!current()) return;
+        if (!this.page.live()) return this.leave();
+        this.last = Date.now();
+        if (typeof data !== "string") return this.listen(data);
+        if (data === "pong") return;
+        let members;
+        try { members = JSON.parse(data); } catch { return fail(); }
+        if (!Array.isArray(members) || !members.some(p => p?.seat === this.me)) return fail();
+        this.roster(members);
+      });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  roster(members) {
+    if (!this.joined) {
+      clearTimeout(this.timeout);
+      this.joined = true;
+      this.attempt = 0;
+      this.pulse = setInterval(() => {
+        if (Date.now() - this.last > 9000) this.disconnected();
+        else this.send("ping");
+      }, 4000);
+      toast(this.restoring ? "语音已恢复，麦克风已关闭" : "已加入语音，麦克风已关闭");
+      this.restoring = true;
+    }
+    this.members = members.filter(p => Number.isInteger(p?.seat) && p.seat >= 0 && p.seat < this.size)
+      .sort((a, b) => (a.seat === this.me ? -1 : b.seat === this.me ? 1 : a.seat - b.seat));
+    for (let i = 0; i < this.size; i++) {
+      if (i !== this.me && !this.members.some(p => p.seat === i && p.mic)) this.silence(i);
+    }
+    this.render();
+  }
+
+  send(data) {
+    const link = this.link;
+    if (!this.joined || !link?.socket) return;
+    const fail = () => { if (link === this.link) this.disconnected(); };
+    try { link.socket.send({ data, fail }); } catch { fail(); }
+  }
+
+  listen(data) {
+    if (!this.joined || this.all || !data || data.byteLength < 2 || data.byteLength > 1025) return;
+    const bytes = new Uint8Array(data);
+    const seat = bytes[0];
+    if (this.muted.has(seat) || seat === this.me || !this.members.some(p => p.seat === seat && p.mic)) return;
+    try {
+      if (this.player.play(seat, bytes.subarray(1))) this.talk(seat);
+    } catch {
+      this.leave();
+      toast("播放语音失败，请重新加入");
+    }
+  }
+
+  talk(seat) {
+    const was = this.speaking.get(seat);
+    clearTimeout(was);
+    this.speaking.set(seat, setTimeout(() => {
+      this.speaking.delete(seat);
+      this.render();
+    }, 450));
+    if (was === undefined) this.render();
+  }
+
+  silence(seat) {
+    this.player?.silence(seat);
+    clearTimeout(this.speaking.get(seat));
+    this.speaking.delete(seat);
+  }
+
+  toggleSeat(seat) {
+    if (!this.joined || seat === this.me || !this.members.some(p => p.seat === seat)) return;
+    if (this.all) return toast("请先恢复收听");
+    if (this.muted.has(seat)) this.muted.delete(seat);
+    else {
+      this.muted.add(seat);
+      this.silence(seat);
+    }
+    this.render();
+  }
+
+  toggleAll() {
+    if (!this.joined) return;
+    this.all = !this.all;
+    if (this.all) this.members.forEach(p => { if (p.seat !== this.me) this.silence(p.seat); });
+    this.render();
+  }
+
+  async toggleMic() {
+    if (!this.joined) return;
+    if (this.mic || this.opening) return this.closeMic();
+    if (!wx.getRecorderManager) return toast("当前设备只能收听");
+    const request = this.opening = {};
+    const current = () => this.opening === request && this.joined && this.page.live();
+    this.render();
+    try {
+      const setting = await call("getSetting");
+      if (!current()) return;
+      const permission = setting.authSetting["scope.record"];
+      if (!permission) {
+        const denied = permission === false;
+        const { confirm } = await call("showModal", {
+          title: denied ? "麦克风权限已关闭" : "允许使用麦克风？",
+          content: "开麦后，同桌已加入语音的牌友能听到你说话。你可以随时闭麦。",
+          cancelText: "继续只听", confirmText: denied ? "去设置" : "允许开麦", confirmColor: "#2d5bff",
+        });
+        if (!current() || !confirm) return;
+        if (denied) {
+          await call("openSetting");
+          if (current()) toast("设置完成后请手动开麦");
+          return;
+        }
+        await call("authorize", { scope: "scope.record" });
+      }
+      if (!current()) return;
+      let lastSound = 0;
+      const capture = this.capture = {
+        start: () => {
+          if (!current()) return stopCapture(capture);
+          this.opening = null;
+          this.mic = true;
+          this.send("on");
+          this.render();
+        },
+        frame: ({ bytes, audible }) => {
+          if (!this.mic || this.capture !== capture) return;
+          if (!this.page.live()) return this.leave();
+          if (audible) {
+            lastSound = Date.now();
+            this.talk(this.me);
+          }
+          if (Date.now() - lastSound < 280) this.send(bytes.buffer);
+        },
+        end: () => {
+          if (this.capture !== capture) return;
+          this.closeMic();
+          toast("麦克风已关闭，可以继续收听");
+        },
+      };
+      startCapture(capture);
+    } catch {
+      if (current()) {
+        this.closeMic();
+        toast("未能开麦，可以继续收听");
+      }
+    } finally {
+      if (this.opening === request && !this.capture) this.closeMic();
+    }
+  }
+
+  closeMic() {
+    const active = this.mic;
+    this.mic = false;
+    this.opening = null;
+    stopCapture(this.capture);
+    this.capture = null;
+    this.silence(this.me);
+    if (active) this.send("off");
+    this.render();
+  }
+
+  reset() {
+    const link = this.link;
+    this.link = null;
+    if (this.joined) this.count = Math.max(0, this.members.length - 1);
+    this.joined = false;
+    this.members = [];
+    clearInterval(this.pulse);
+    clearTimeout(this.timeout);
+    clearTimeout(this.retry);
+    this.retry = null;
+    if (link) {
+      wx.offAudioInterruptionBegin?.(this.interrupt);
+      wx.offAudioInterruptionEnd?.(this.resumeAudio);
+    }
+    this.player?.close();
+    this.player = null;
+    closeSocket(link?.socket);
+    this.speaking.forEach(timer => clearTimeout(timer));
+    this.speaking.clear();
+    this.closeMic();
+    if (this.page.data.voicePanel) this.page.setData({ voicePanel: false });
+  }
+
+  disconnected(error) {
+    if ([4001, 4002].includes(error?.code) || terminalErrors.includes(error?.code) || this.attempt >= 4) {
+      this.leave();
+      toast(error?.code === 4001 ? "语音已在另一台设备加入" : "语音已断开");
+      return;
+    }
+    this.reset();
+    this.retry = setTimeout(() => this.connect(), 1000 * 2 ** this.attempt++);
+  }
+
+  pause() {
+    if (!this.wanted) return;
+    this.paused = true;
+    this.reset();
+  }
+
+  leave() {
+    if (this.wanted) wx.offNetworkStatusChange?.(this.network);
+    this.paused = this.wanted = this.all = this.restoring = false;
+    this.muted.clear();
+    this.reset();
+  }
+}
+
+module.exports = { TableVoice };

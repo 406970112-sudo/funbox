@@ -278,6 +278,10 @@ func (s *Server) handleRealtime(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "realtime_ticket_invalid"})
 		return
 	}
+	if strings.HasPrefix(userID, voicePrefix) {
+		s.serveBattleVoice(w, r, strings.TrimPrefix(userID, voicePrefix))
+		return
+	}
 	var onPresence func(string, bool)
 	if !strings.HasPrefix(userID, "score:") && !strings.HasPrefix(userID, "battle:") {
 		onPresence = s.publishPresence

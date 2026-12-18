@@ -79,6 +79,30 @@ test('a timeout confirms the exact batch and the host can still reverse it from 
   assert.match(calls[2].url,/batch-1\/reverse$/);
   assert.equal(p.data.giftReceipt,null);
 });
+for (const gameType of ['mahjong', 'generic']) {
+  test(gameType + ' updates received points and history without a score popup', async t => {
+    t.mock.timers.enable({apis:['setTimeout','Date']});
+    const p = page(t);
+    await p.applyRoom({...room(), gameType, selfParticipantId:'b'});
+    const after = {...room(6, [batch]), gameType, selfParticipantId:'b'};
+    after.participants[0].totalPoints = -5;
+    after.participants[1].totalPoints = 5;
+    await p.applyRoom(after);
+
+    assert.equal(p.data.motionNotice, '');
+    assert.equal(p.data.giftReceipt, null);
+    assert.equal(p.data.participants[0].scoreText, '+5');
+    assert.equal(p.data.giftHistory[0].items[0].text, 'a 给 b 5 分');
+    if (gameType === 'mahjong') {
+      assert.equal(p.data.motionSeatDeltas.b, '+5');
+      assert.equal(p.data.motionTransfers.length, 1);
+      t.mock.timers.tick(1300);
+      assert.deepEqual(p.data.motionSeatDeltas, {});
+      assert.deepEqual(p.data.motionTransfers, []);
+      assert.equal(p.data.motionScoreRows.find(row => row.id === 'b').displayScoreText, '+5');
+    }
+  });
+}
 test('a local mahjong gift shows just the recipient and amount, even when the leader changes',async t=>{
   t.mock.timers.enable({apis:['setTimeout','Date']});
   const p=page(t);

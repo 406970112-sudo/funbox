@@ -108,4 +108,5 @@
   </block>
 </view>
 <view class="lobby-footnote-row"><text>单次封顶 {{cap}} 分 · 每回合 30 秒</text><text>满 3 人且全员准备可开局</text></view>
+<text class="lobby-footnote-center">全员连续 10 分钟无操作，房间将自动关闭</text>
 <button wx:if="{{host && rounds.length}}" class="settle spaced" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
