@@ -39,6 +39,7 @@ var featureCatalog = []struct {
 }{
 	{"mahjong", "麻将计分", []string{"home"}},
 	{"poker", "炸金花", []string{"home"}},
+	{"three-card", "炸金花 · 好友对战", []string{"home", "discover", "recent"}},
 	{"general", "通用计分", []string{"home"}},
 	{"room-join", "加入房间", []string{"home", "score"}},
 	{"room-resume", "继续牌局", []string{"home"}},

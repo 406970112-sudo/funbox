@@ -1,0 +1,32 @@
+<template name="portrait">
+  <view wx:if="{{p.acting}}" class="ring" style="background:conic-gradient(var(--turn) {{progress}}%, #183575 0)"></view>
+  <image class="avatar" src="{{p.image}}" mode="aspectFill"/>
+</template>
+<template name="cards">
+  <view class="fan">
+    <block wx:for="{{cards}}" wx:key="i" wx:for-item="card">
+      <view wx:if="{{card.face}}" class="card face {{card.red ? 'red' : ''}}">
+        <text>{{card.rank}}</text><text class="suit">{{card.suit}}</text>
+      </view>
+      <image wx:else class="card" mode="scaleToFill" src="../art/card.webp"/>
+    </block>
+  </view>
+</template>
+<template name="amounts">
+  <view class="amount line tiny"><text>玩家</text><text>净分</text><text>金额</text></view>
+  <view class="amount line" wx:for="{{rows}}" wx:key="id">
+    <view class="who"><image class="mini" src="{{item.image}}"/>{{item.name}}</view>
+    <text>{{item.netText}}</text><text class="{{item.amount > 0 ? 'plus' : item.amount < 0 ? 'minus' : ''}}">{{item.amountText}}</text>
+  </view>
+</template>
+<template name="cols">
+  <view class="cols tiny line"><text>{{label}}</text><text>牌局</text><text>喜钱</text><text>净分</text></view>
+</template>
+<template name="points">
+  <text>{{p.baseText}}</text><text>{{p.bonusText}}</text><text class="{{p.net > 0 ? 'plus' : p.net < 0 ? 'minus' : ''}}">{{p.netText}}</text>
+</template>
+<template name="bonuses">
+  <view class="heading">喜钱明细</view>
+  <view wx:for="{{items}}" wx:key="index" class="{{item.kind === 'bonus' ? 'reward' : 'line'}}">{{item.text}}</view>
+  <view wx:if="{{!items.length}}" class="sub">本局无人满足喜钱条件</view>
+</template>

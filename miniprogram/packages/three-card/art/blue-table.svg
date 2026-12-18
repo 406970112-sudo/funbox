@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="side" x2="0" y2="1">
+      <stop stop-color="#3e69c1"/><stop offset=".62" stop-color="#193e97"/><stop offset="1" stop-color="#132e78"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".15" y1="0" x2=".76" y2="1">
+      <stop stop-color="#ccedff"/><stop offset=".11" stop-color="#80baff"/><stop offset=".35" stop-color="#437eee"/>
+      <stop offset=".66" stop-color="#285ac8"/><stop offset=".94" stop-color="#143f9e"/><stop offset="1" stop-color="#3464d7"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1=".4" y1="0" x2=".52" y2="1">
+      <stop stop-color="#fff"/><stop offset=".3" stop-color="#99d7ff"/><stop offset=".69" stop-color="#5486ee"/><stop offset=".93" stop-color="#2a56b9"/>
+    </linearGradient>
+    <radialGradient id="felt" cx=".48" cy=".42" r=".64">
+      <stop stop-color="#3d9bff"/><stop offset=".43" stop-color="#237be6"/><stop offset=".76" stop-color="#1c61c6"/><stop offset="1" stop-color="#1544a6"/>
+    </radialGradient>
+    <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse">
+      <path d="M-1 1L1 -1M0 3L3 0M2 4L4 2" stroke="#caecff" stroke-opacity=".13" stroke-width=".7"/>
+      <path d="M1 0L4 3" stroke="#13285e" stroke-opacity=".14" stroke-width=".6"/>
+    </pattern>
+    <g id="clubs"><path d="M0 0C-12-13-18-6-18 0C-18 10-9 12-2 6L-7 16H7L2 6C9 12 18 10 18 0C18-6 12-13 0 0Z"/><circle cy="-10" r="9"/></g>
+    <path id="spade" d="M0-18C-5-10-17-6-17 3C-17 12-7 15-2 8L-6 17H6L2 8C7 15 17 12 17 3C17-6 5-10 0-18"/>
+    <path id="diamond" d="M0-18L13 0L0 18L-13 0Z"/>
+    <path id="heart" d="M0-10C-9-23-24-11-14 2L0 16L14 2C24-11 9-23 0-10"/>
+    <pattern id="suits" patternUnits="userSpaceOnUse" width="110" height="116" patternTransform="rotate(-18)">
+      <g fill="#d7eeff" opacity=".073">
+        <use href="#heart" transform="translate(27 28) scale(.55)"/>
+        <use href="#diamond" transform="translate(82 28) scale(.55)"/>
+        <use href="#clubs" transform="translate(27 86) scale(.55)"/>
+        <use href="#spade" transform="translate(82 86) scale(.55)"/>
+      </g>
+    </pattern>
+    <rect id="pad" x="16" y="15" width="368" height="499" rx="150" ry="133"/>
+  </defs>
+  <rect x="1" y="5" width="398" height="534" rx="167" ry="153" fill="url(#side)"/>
+  <rect x="1.5" y="1.5" width="397" height="527" rx="167" ry="153" fill="url(#rim)" stroke="url(#bevel)" stroke-width="2.5"/>
+  <rect x="7" y="6.5" width="386" height="515" rx="160" ry="145" fill="none" stroke="#e1f3ff" opacity=".32" stroke-dasharray="3 3"/>
+  <use href="#pad" fill="url(#felt)" stroke="#113d96" stroke-width="6"/>
+  <use href="#pad" fill="url(#weave)" stroke="#86ccff" stroke-width="1.5"/>
+  <use href="#pad" fill="url(#suits)"/>
+  <rect x="28" y="27" width="344" height="475" rx="138" ry="122" fill="none" stroke="#b4e3ff" opacity=".62" stroke-width="1.2"/>
+  <rect x="32" y="31" width="336" height="467" rx="134" ry="118" fill="none" stroke="#b4e3ff" opacity=".24"/>
+  <g transform="translate(200 264)" stroke="#cff1ff" fill="none" opacity=".21">
+    <circle r="84"/><circle r="88" stroke-dasharray="2 4"/>
+    <path d="M-116 0h24M116 0H92"/>
+  </g>
+</svg>

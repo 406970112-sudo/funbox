@@ -1,0 +1,244 @@
+const { formatCNY } = require("../../../utils/score-format");
+const avatars = [
+  "boy-cap",
+  "girl-braids",
+  "boy-glasses",
+  "girl-sundress",
+  "boy-shirt",
+  "girl-earmuffs",
+  "panda",
+  "cat",
+];
+const seats = {
+  3: [
+    [23, 7],
+    [77, 7],
+  ],
+  4: [
+    [16, 33],
+    [50, 2],
+    [84, 33],
+  ],
+  5: [
+    [15, 40],
+    [29, 3],
+    [71, 3],
+    [85, 40],
+  ],
+  6: [
+    [15, 44],
+    [16, 12],
+    [50, 2],
+    [84, 12],
+    [85, 44],
+  ],
+  7: [
+    [14, 53],
+    [14, 27],
+    [32, 2],
+    [68, 2],
+    [86, 27],
+    [86, 53],
+  ],
+  8: [
+    [14, 53],
+    [14, 28],
+    [19, 3],
+    [50, 1],
+    [81, 3],
+    [86, 28],
+    [86, 53],
+  ],
+};
+const signed = (n) => (n > 0 ? "+" : "") + n;
+const money = (n) => (n > 0 ? "+" : "") + formatCNY(n);
+const avatar = (p) => "../art/" + avatars[p.avatar] + ".jpg";
+function cards(values) {
+  if (!values) return [0, 1, 2].map((i) => ({ i, face: false }));
+  return values.map((n, i) => ({
+    i,
+    face: true,
+    red: Math.floor(n / 13) % 2 === 1,
+    rank: "23456789TJQKA"[n % 13] === "T" ? "10" : "23456789TJQKA"[n % 13],
+    suit: "♠♥♣♦"[Math.floor(n / 13)],
+  }));
+}
+function score(p) {
+  return {
+    ...p,
+    image: avatar(p),
+    netText: signed(p.net),
+    bonusText: signed(p.bonus),
+    baseText: signed(p.net - p.bonus),
+    amountText: money(p.amount || 0),
+    scoreText: signed(p.net),
+  };
+}
+function summarize(records) {
+  const list = new Map();
+  for (const hand of records)
+    for (const p of hand.players) {
+      if (!list.has(p.id))
+        list.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, count: 0, wins: 0, net: 0, bonus: 0 });
+      const row = list.get(p.id);
+      row.net += p.net;
+      row.bonus += p.bonus;
+      row.count++;
+      row.wins += Number(p.won);
+    }
+  return Array.from(list.values())
+    .sort((a, b) => b.net - a.net || a.id - b.id)
+    .map(score);
+}
+function preview(totals, cents) {
+  const rows = totals.map((p) => ({ ...p, amount: Math.floor(p.net * cents) }));
+  let spare = -rows.reduce((sum, p) => sum + p.amount, 0);
+  const halves = rows.filter((p) => p.amount !== p.net * cents).sort((a, b) => a.id - b.id);
+  for (const row of halves)
+    if (spare > 0) {
+      row.amount++;
+      spare--;
+    }
+  return rows.map(score);
+}
+function resultData(r) {
+  const names = {};
+  const rows = r.final.rows.map((p) => {
+    const name = p.name + (r.members.some((m) => m.id === p.id) ? "" : "·已离桌");
+    names[p.id] = name;
+    return { ...score(p), name, totalPoints: p.net, amountCents: p.amount };
+  });
+  const transfers = (r.final.transfers || []).map((t) => ({
+    fromName: names[t.fromParticipantId],
+    toName: names[t.toParticipantId],
+    amountText: formatCNY(t.amountCents),
+  }));
+  const rateText = formatCNY(r.final.cents);
+  const statement = [
+    r.title + " · " + r.records.length + " 局 · 每分 " + rateText,
+    ...rows.map((p) => p.name + "  净分 " + p.netText + "（含喜钱 " + p.bonusText + "） " + p.amountText),
+    ...transfers.map((t) => t.fromName + " → " + t.toName + " " + t.amountText),
+    "仅作记录，未发起付款",
+  ].join("\n");
+  return {
+    rows,
+    transfers,
+    rateText,
+    statement,
+    personal: rows.find((p) => p.id === r.members[r.me].id) || null,
+    posterRoom: {
+      gameType: "zhajinhua",
+      name: r.title,
+      settledAt: r.final.settledAt,
+      rounds: r.records.map((h) => h.number),
+    },
+  };
+}
+function roundDetail(h) {
+  return {
+    number: h.number,
+    pot: h.pot,
+    reason: h.reason,
+    players: h.players.map(score),
+    winner: h.winners.map((i) => h.players[i].name).join("、"),
+    bonuses: h.events.filter((e) => e.kind === "bonus" || e.kind === "transfer"),
+  };
+}
+function project(room) {
+  const { me, members, hand: h, rematch } = room;
+  const totals = summarize(room.records);
+  const data = {
+    mode: room.final ? "final" : h ? "table" : "lobby",
+    host: me === 0,
+    me,
+    title: room.title,
+    code: room.code,
+    cap: room.cap,
+    limit: room.limit,
+    count: members.length,
+    totals,
+    rounds: room.records
+      .map((h) => ({ number: h.number, winner: h.winners.map((i) => h.players[i].name).join("、"), pot: h.pot }))
+      .reverse(),
+    members: members.map((m, i) => ({ ...m, i, image: avatar(m) })),
+    self: members[me],
+    hand: null,
+    final: room.final ? { ...resultData(room), excluded: room.final.excluded, rounded: room.final.rounded } : null,
+  };
+  if (!h) {
+    data.readyCount = members.filter((m) => m.ready).length;
+    data.canStart = members.length >= 3 && data.readyCount === members.length;
+    data.empty = Array.from({ length: room.limit - members.length }, (_, i) => i);
+    return data;
+  }
+  const poll = h.vote || rematch;
+  const players = h.players.map((p, i) => ({
+    ...score(p),
+    i,
+    cards: cards(p.cards),
+    balance: 100 + p.net,
+    acting: !h.vote && h.turn === i,
+    status:
+      poll && !(h.vote && p.out)
+        ? poll.yes.includes(i)
+          ? "已同意"
+          : poll.no === i
+            ? "不同意"
+            : "待回应"
+        : p.out || p.last,
+  }));
+  const mine = players[me],
+    ended = h.turn < 0;
+  const active = players.filter((p) => !p.out);
+  const max = room.cap * (mine.seen ? 1 : 0.5),
+    cost = h.level * (mine.seen ? 2 : 1);
+  const raises = [];
+  for (let v = Math.floor(cost) + 1; v < max && raises.length < 10; v++) raises.push(v);
+  if (max > cost) raises.push(max);
+  const others = seats[members.length].map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
+  const responders = rematch ? players : active;
+  data.hand = {
+    number: h.number,
+    turn: h.turn,
+    round: h.round,
+    pot: h.pot,
+    level: h.level,
+    choosing: h.choosing,
+    ended,
+    others,
+    mine,
+    players,
+    cost,
+    max,
+    raises,
+    canVote: h.round > 1 && h.level * 2 === room.cap && !h.proposed,
+    capped: room.cap === h.level * 2,
+    proposed: h.proposed,
+    targets: active.filter((p) => p.i !== me),
+    status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",
+    result: ended ? roundDetail(h) : null,
+    next: ended ? players[(h.winners[0] + 1) % players.length].name : "",
+    vote: !!h.vote,
+    rematch: !!rematch,
+    events: h.events.slice().reverse(),
+    poll: poll
+      ? {
+          id: poll.id,
+          yes: poll.yes.length,
+          people: responders,
+          declined: poll.no >= 0 ? players[poll.no].name : "",
+          canReply: poll.no < 0 && !poll.yes.includes(me) && (!!rematch || !mine.out),
+        }
+      : null,
+  };
+  return data;
+}
+function countdown(deadline, now) {
+  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return {
+    left,
+    urgency: left <= 5 ? "last" : left <= 10 ? "warn" : "normal",
+    progress: Math.min(100, (left * 100) / 30),
+  };
+}
+module.exports = { project, preview, roundDetail, countdown, score };

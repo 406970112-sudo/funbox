@@ -82,3 +82,14 @@
     <fb-asset class="discover-entry-art" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
+
+<template name="discover-battle">
+  <view class="discover-card battle-entry" bindtap="openBattle" hover-class="discover-card-pressed" role="button" aria-label="炸金花好友联机对战">
+    <text class="discover-title">炸金花 · 好友对战</text>
+    <view class="discover-copy">
+      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '3～8 人'}}</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">好友联机</text>
+    </view>
+    <image class="discover-entry-art" src="/assets/icons/battle-cards.webp" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>

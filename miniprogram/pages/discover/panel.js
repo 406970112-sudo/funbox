@@ -49,7 +49,7 @@ function buildToolGroups(featureEntries) {
   return {
     life: featureEntries.holidays !== "hidden",
     notes: featureEntries.notebook !== "hidden" || ["visible", "maintenance"].includes(featureEntries.giftLedger),
-    fun: featureEntries.meetups === "visible" || featureEntries.meetups === "maintenance" || featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
+    fun: ["visible", "maintenance"].includes(featureEntries.threeCard) || featureEntries.meetups === "visible" || featureEntries.meetups === "maintenance" || featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
   };
 }
 
@@ -172,7 +172,7 @@ Component({
       if (!TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
-      const recent = entries === this.data.recentFeatureEntries && ["meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
+      const recent = entries === this.data.recentFeatureEntries && ["threeCard", "meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
       wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
     },
 
@@ -184,6 +184,7 @@ Component({
 
     openMemes() { this.openTool("memes"); },
 
+    openBattle() { this.openTool("threeCard"); },
     openMeetups() { this.openTool("meetups"); },
 
     openParty() { this.openTool("party"); },

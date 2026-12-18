@@ -130,6 +130,15 @@
     </view>
   </view>
 
+  <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openBattle" hover-class="fb-tap-card">
+    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
+    <image class="meetup-icon" src="/assets/icons/battle-cards.webp" mode="aspectFit" aria-hidden="true" />
+    <view class="meetup-copy">
+      <text class="meetup-title">炸金花 · 好友对战</text>
+      <text class="meetup-caption">3～8 人联机 · 邀请微信好友</text>
+    </view>
+    <text class="meetup-state">{{featureEntries.threeCard === 'maintenance' ? '维护中' : '开房 ›'}}</text>
+  </view>
   <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="meetup-strip fb-snow-host" role="button" bindtap="openMeetups" hover-class="fb-tap-card">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <block wx:if="{{nextMeetup && featureEntries.meetups === 'visible'}}">

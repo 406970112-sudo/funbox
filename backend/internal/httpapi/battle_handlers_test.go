@@ -1,0 +1,174 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"my-first-expo-app/backend/internal/auth"
+	"my-first-expo-app/backend/internal/config"
+	"my-first-expo-app/backend/internal/miniadmin"
+	"my-first-expo-app/backend/internal/score"
+	"my-first-expo-app/backend/internal/social"
+	"my-first-expo-app/backend/internal/user"
+)
+
+func battleTestServer(t *testing.T) (*httptest.Server, *auth.Service) {
+	tempDir := t.TempDir()
+	databasePath := filepath.Join(tempDir, "funbox.db")
+	userStore, err := user.OpenStore(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = userStore.Close() })
+	socialStore, err := social.OpenStore(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = socialStore.Close() })
+	scoreStore, err := score.OpenStore(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = scoreStore.Close() })
+
+	cfg := config.Config{
+		Auth:     config.AuthConfig{TokenTTL: time.Hour},
+		Server:   config.ServerConfig{Host: "127.0.0.1", ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second},
+		Security: config.SecurityConfig{MaxRequestBodyBytes: 64 << 10, RateLimitMax: 100, RateLimitWindow: time.Minute},
+		Storage:  config.StorageConfig{AvatarDir: filepath.Join(tempDir, "avatars"), MaxAvatarBytes: 1 << 20},
+	}
+	signingKey := []byte(strings.Repeat("s", 32))
+	authService := auth.NewService(userStore, signingKey, time.Hour)
+	scoreService := score.NewService(scoreStore, signingKey, 7*24*time.Hour)
+	httpServer := NewServer(cfg, nil, nil, authService, socialStore, nil, scoreService)
+	testServer := httptest.NewServer(httpServer.Handler)
+	t.Cleanup(testServer.Close)
+
+	return testServer, authService
+}
+
+func TestBattleHTTP(t *testing.T) {
+	s, authService := battleTestServer(t)
+	endpoint := s.URL + "/api/v1/miniprogram/three-card?placement="
+	post := func(placement, key string, c score.BattleCommand, status int) []byte {
+		t.Helper()
+		payload, _ := json.Marshal(c)
+		req, err := http.NewRequest("POST", endpoint+placement, bytes.NewReader(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Battle-Key", key)
+		res, err := s.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var raw json.RawMessage
+		if err = json.NewDecoder(res.Body).Decode(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != status {
+			t.Fatalf("%s: %d want %d: %s", c.Action, res.StatusCode, status, raw)
+		}
+		return raw
+	}
+	guest := func() string {
+		var body struct{ Key string }
+		if err := json.Unmarshal(post("home", "", score.BattleCommand{Action: "guest"}, 200), &body); err != nil || body.Key == "" {
+			t.Fatal("missing guest key")
+		}
+		return body.Key
+	}
+	play := func(key string, c score.BattleCommand) score.BattleView {
+		t.Helper()
+		var v score.BattleView
+		if err := json.Unmarshal(post("home", key, c, 200), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	host, b, c := guest(), guest(), guest()
+	room := play(host, score.BattleCommand{Action: "create", Password: "4321", Limit: 3, Cap: 10, Name: "甲", Title: "联机", RequestID: "create1"})
+	var ticket struct{ Ticket string }
+	if err := json.Unmarshal(post("home", host, score.BattleCommand{Action: "ticket", Code: room.Code}, 200), &ticket); err != nil {
+		t.Fatal(err)
+	}
+	socket := dialScoreSocket(t, s.URL, ticket.Ticket)
+	joined := play(b, score.BattleCommand{Action: "join", Invite: room.Invite, RequestID: "invite"})
+	if joined.Invite != "" || joined.Me != 1 {
+		t.Fatal("guest view leaked host invitation or did not bind a seat")
+	}
+	_ = socket.SetReadDeadline(time.Now().Add(2 * time.Second))
+	var event struct {
+		Type string
+		Data map[string]any
+	}
+	if err := socket.ReadJSON(&event); err != nil {
+		t.Fatal(err)
+	}
+	if event.Type != "battle.updated" || len(event.Data) != 2 || event.Data["roomId"] != joined.Code || event.Data["roomVersion"] != float64(joined.Version) {
+		t.Fatalf("invalid notification: %+v", event)
+	}
+	play(c, score.BattleCommand{Action: "join", Code: room.Code, Name: "丙", Password: "4321", RequestID: "manual"})
+	var ready score.BattleView
+	for _, key := range []string{b, c} {
+		ready = play(key, score.BattleCommand{Action: "ready", Code: room.Code, Version: joined.Version, Yes: true, RequestID: "ready"})
+	}
+	start := play(host, score.BattleCommand{Action: "start", Code: room.Code, Version: ready.Version, RequestID: "start"})
+	seen := play(host, score.BattleCommand{Action: "look", Code: room.Code, Version: start.Version, RequestID: "peek"})
+	sync := score.BattleCommand{Action: "sync", Code: room.Code}
+	other := play(b, sync)
+	if len(seen.Hand.Players[0].Cards) != 3 || !other.Hand.Players[0].Seen || len(other.Hand.Players[0].Cards) > 0 || other.Hand.Deadline != seen.Hand.Deadline {
+		t.Fatal("private cards or shared clock incorrect")
+	}
+	post("home", "", sync, 401)
+	post("home", guest(), sync, 403)
+	post("profile", host, sync, 403)
+	post("home", host, score.BattleCommand{Action: "call", Code: room.Code, Version: start.Version, RequestID: "late"}, 409)
+	f, err := authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", 0, miniadmin.FeatureSettings{Enabled: true, Maintenance: true, Audience: "all", VisiblePlacements: []string{"home"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post("home", host, sync, 503)
+	post("discover", host, sync, 403)
+	_, err = authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", f.Revision, miniadmin.FeatureSettings{Enabled: false, Audience: "all", VisiblePlacements: []string{"home"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post("home", host, sync, 403)
+}
+
+func TestBattleSignedInRoom(t *testing.T) {
+	server, authService := battleTestServer(t)
+	_, err := authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", 0, miniadmin.FeatureSettings{
+		Enabled: true, Audience: "signed_in", VisiblePlacements: []string{"recent"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registered := scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
+		"username": "13800138001", "password": "password-123", "displayName": "Host", "securityQuestion": "Question?", "securityAnswer": "Answer",
+	}, "", 201)
+	endpoint := server.URL + "/api/v1/miniprogram/three-card?placement=recent"
+	scoreRequestJSON[map[string]string](t, server.Client(), "POST", endpoint, score.BattleCommand{Action: "guest"}, "", 403)
+	cmd := score.BattleCommand{Action: "create", Title: "好友房", Name: "房主", Password: "3256", Cap: 10, Limit: 6, RequestID: "create"}
+	host := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, cmd, registered.AccessToken, 200)
+	sync := score.BattleCommand{Action: "sync", Code: host.Code, Version: host.Version}
+	pulse := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, sync, registered.AccessToken, 200)
+	if pulse.Members != nil || pulse.Code != host.Code || pulse.Now < host.Now || pulse.Version != host.Version {
+		t.Fatalf("unchanged snapshot: %+v", pulse)
+	}
+	sync.Version = 0
+	restored := scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, sync, registered.AccessToken, 200)
+	if len(restored.Members) != 1 || restored.Invite != host.Invite || restored.Invite == "" {
+		t.Fatal("host identity lost")
+	}
+}

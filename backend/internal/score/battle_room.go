@@ -1,0 +1,500 @@
+package score
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"math/big"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+type BattleCommand struct {
+	Action    string  `json:"action"`
+	Code      string  `json:"code"`
+	Invite    string  `json:"invite"`
+	Password  string  `json:"password"`
+	Title     string  `json:"title"`
+	Name      string  `json:"name"`
+	Limit     int     `json:"limit"`
+	Cap       int     `json:"cap"`
+	Version   int64   `json:"version"`
+	RequestID string  `json:"requestId"`
+	Yes       bool    `json:"yes"`
+	Poll      int64   `json:"poll"`
+	Target    *int    `json:"target"`
+	Price     float64 `json:"price"`
+	Cents     int64   `json:"cents"`
+}
+type BattleTotal struct {
+	BattleSeat
+	Count  int     `json:"count"`
+	Wins   int     `json:"wins"`
+	Net    float64 `json:"net"`
+	Bonus  float64 `json:"bonus"`
+	Amount int64   `json:"amount"`
+}
+type BattleStatement struct {
+	Cents     int64         `json:"cents"`
+	SettledAt int64         `json:"settledAt"`
+	Excluded  int           `json:"excluded"`
+	Rounded   bool          `json:"rounded"`
+	Rows      []BattleTotal `json:"rows"`
+	Transfers []Transfer    `json:"transfers"`
+}
+type BattleState struct {
+	Title    string           `json:"title"`
+	Code     string           `json:"code"`
+	Limit    int              `json:"limit"`
+	Cap      int              `json:"cap"`
+	Version  int64            `json:"version"`
+	Members  []BattleSeat     `json:"members"`
+	Hand     *BattleHand      `json:"hand,omitempty"`
+	Continue *BattlePoll      `json:"rematch,omitempty"`
+	Records  []BattleHand     `json:"records"`
+	Final    *BattleStatement `json:"final,omitempty"`
+	Closed   bool             `json:"closed,omitempty"`
+}
+
+// Only BattleView may cross the network. Private identities and unsanitized cards
+// are persisted together in a single versioned SQLite row.
+type battleRoom struct {
+	BattleState
+	Actors       []string
+	NextID       int
+	LobbyVersion int64
+	Secret       string
+	Hash         []byte
+}
+type BattleView struct {
+	BattleState
+	Me     int    `json:"me"`
+	Invite string `json:"invite,omitempty"`
+	Now    int64  `json:"now"`
+	Left   bool   `json:"left,omitempty"`
+}
+
+func (r *battleRoom) view(i int, now int64) BattleView {
+	if i < 0 || r.Closed {
+		return BattleView{BattleState: BattleState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
+	}
+	v := BattleView{BattleState: r.BattleState, Me: i, Now: now}
+	if i == 0 && r.Final == nil {
+		v.Invite = r.Secret
+	}
+	if r.Hand != nil {
+		h := *r.Hand
+		h.Players = slices.Clone(h.Players)
+		for j := range h.Players {
+			p := &h.Players[j]
+			if (i == j && p.Seen) || (h.Turn < 0 && (i == j || p.Out == "")) {
+				p.Kind = battleKinds[battleRank(p.Cards)[0]]
+			} else {
+				p.Cards = nil
+			}
+		}
+		v.Hand = &h
+	}
+	return v
+}
+
+func validBattleName(name string, limit int) bool {
+	return name != "" && utf8.RuneCountInString(name) <= limit && strings.IndexFunc(name, unicode.IsControl) < 0
+}
+
+var battlePassword = regexp.MustCompile("^[0-9]{4,6}$")
+var battleCode = regexp.MustCompile("^[0-9]{6}$")
+
+func (r *battleRoom) add(actor, name string, automatic bool) error {
+	if r.Hand != nil || r.Final != nil || r.Closed {
+		return ErrInvalidState
+	}
+	if len(r.Members) >= r.Limit {
+		return ErrRoomFull
+	}
+	taken := func(n string) bool {
+		return slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Name == n })
+	}
+	if automatic && (!validBattleName(name, 6) || taken(name)) {
+		for n := 1; ; n++ {
+			name = fmt.Sprintf("牌友%d", n)
+			if !taken(name) {
+				break
+			}
+		}
+	}
+	if !validBattleName(name, 6) {
+		return ErrInvalidInput
+	}
+	if taken(name) {
+		return ErrNicknameConflict
+	}
+	avatar := 0
+	for slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Avatar == avatar }) {
+		avatar++
+	}
+	r.NextID++
+	r.Members = append(r.Members, BattleSeat{ID: r.NextID, Name: name, Ready: len(r.Members) == 0, Avatar: avatar})
+	r.Actors = append(r.Actors, actor)
+	return nil
+}
+
+// BattleSummary rounds only after adding up the entire room. Split fractional
+// cents in initial seating order, keeping the statement balanced to the cent.
+func BattleSummary(records []BattleHand, cents, now int64) (*BattleStatement, error) {
+	if cents < 1 || cents > 1000000 || len(records) == 0 {
+		return nil, ErrInvalidInput
+	}
+	s := &BattleStatement{Cents: cents, SettledAt: now}
+	pos := map[int]int{}
+	for _, h := range records {
+		for _, p := range h.Players {
+			idx, ok := pos[p.ID]
+			if !ok {
+				idx = len(s.Rows)
+				pos[p.ID] = idx
+				s.Rows = append(s.Rows, BattleTotal{BattleSeat: p.BattleSeat})
+			}
+			row := &s.Rows[idx]
+			row.Net += p.Net
+			row.Bonus += p.Bonus
+			row.Count++
+			if p.Won {
+				row.Wins++
+			}
+		}
+	}
+	var sum int64
+	var fractions []int
+	balances := map[string]int64{}
+	var order []string
+	for i := range s.Rows {
+		p := &s.Rows[i]
+		exact := p.Net * float64(cents)
+		if math.Abs(exact) > 1<<51 {
+			return nil, ErrInvalidInput
+		}
+		p.Amount = int64(math.Floor(exact))
+		if float64(p.Amount) != exact {
+			fractions = append(fractions, i)
+		}
+		sum += p.Amount
+	}
+	if int64(len(fractions)) != -sum*2 {
+		return nil, ErrBalancesNotZero
+	}
+	s.Rounded = len(fractions) > 0
+	for _, i := range fractions[:-sum] {
+		s.Rows[i].Amount++
+	}
+	for _, p := range s.Rows {
+		id := strconv.Itoa(p.ID)
+		balances[id] = p.Amount
+		order = append(order, id)
+	}
+	var err error
+	s.Transfers, err = SettlementTransfers(balances, order)
+	slices.SortStableFunc(s.Rows, func(a, b BattleTotal) int {
+		if a.Net > b.Net {
+			return -1
+		}
+		if a.Net < b.Net {
+			return 1
+		}
+		return 0
+	})
+	return s, err
+}
+
+func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
+	if i < 0 {
+		return ErrForbidden
+	}
+	if r.Final != nil || r.Closed {
+		return ErrInvalidState
+	}
+	if c.Action != "respond" && c.Action != "vote" && c.Action != "ready" && c.Version != r.Version {
+		return ErrVersionConflict
+	}
+	if i != 0 && slices.Contains([]string{"start", "return", "rematch", "settle", "close"}, c.Action) {
+		return ErrForbidden
+	}
+	switch c.Action {
+	case "rename":
+		if r.Hand != nil || len(r.Records) > 0 || !validBattleName(c.Name, 6) {
+			return ErrInvalidInput
+		}
+		for j, m := range r.Members {
+			if j != i && m.Name == c.Name {
+				return ErrNicknameConflict
+			}
+		}
+		r.Members[i].Name = c.Name
+	case "ready", "leave":
+		if i == 0 || r.Hand != nil {
+			return ErrInvalidState
+		}
+		if c.Action == "ready" {
+			// Other seats can ready concurrently, but a stale request from a
+			// previous lobby must never opt a player into another hand.
+			if c.Version < r.LobbyVersion || c.Version > r.Version {
+				return ErrVersionConflict
+			}
+			r.Members[i].Ready = c.Yes
+		} else {
+			r.Members = slices.Delete(r.Members, i, i+1)
+			r.Actors = slices.Delete(r.Actors, i, i+1)
+		}
+	case "start":
+		if r.Hand != nil || len(r.Members) < 3 || slices.ContainsFunc(r.Members, func(p BattleSeat) bool { return !p.Ready }) {
+			return ErrInvalidState
+		}
+		return r.deal(now)
+	case "return", "rematch", "respond":
+		if r.Hand == nil || r.Hand.Turn >= 0 {
+			return ErrInvalidState
+		}
+		switch c.Action {
+		case "return":
+			r.Hand = nil
+			r.Continue = nil
+			r.LobbyVersion = r.Version + 1
+			for j := range r.Members {
+				r.Members[j].Ready = j == 0
+			}
+		case "rematch":
+			if r.Continue != nil && r.Continue.No < 0 {
+				return ErrInvalidState
+			}
+			r.Continue = &BattlePoll{ID: r.Version + 1, Yes: []int{0}, No: -1}
+		case "respond":
+			v := r.Continue
+			if v == nil || v.ID != c.Poll || v.No >= 0 || slices.Contains(v.Yes, i) {
+				return ErrVersionConflict
+			}
+			if !c.Yes {
+				v.No = i
+				return nil
+			}
+			v.Yes = append(v.Yes, i)
+			if len(v.Yes) == len(r.Members) {
+				return r.deal(now)
+			}
+		}
+	case "close":
+		if len(r.Records) != 0 {
+			return ErrInvalidState
+		}
+		r.Closed = true
+		r.Secret = ""
+		r.Hand = nil
+	case "settle":
+		final, err := BattleSummary(r.Records, c.Cents, now)
+		if err != nil {
+			return err
+		}
+		if r.Hand != nil && r.Hand.Turn >= 0 {
+			final.Excluded = r.Hand.Number
+		}
+		r.Final = final
+		r.Hand = nil
+		r.Continue = nil
+		r.Secret = ""
+	default:
+		return r.move(i, c, now)
+	}
+	return nil
+}
+
+func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
+	if !validBattleName(c.Title, 12) || c.Limit < 3 || c.Limit > 8 || c.Cap < 2 || c.Cap > 999 || !battlePassword.MatchString(c.Password) {
+		return nil, ErrInvalidInput
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	var invitation [16]byte
+	if _, err = rand.Read(invitation[:]); err != nil {
+		return nil, err
+	}
+	r := &battleRoom{BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
+	return r, r.add(actor, c.Name, false)
+}
+
+const battleLifetime = 7 * 24 * time.Hour
+
+// Battle processes timeouts and commands under the same transaction. An old
+// command cannot consume the next player's turn, even after a server restart.
+func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (BattleView, []string, error) {
+	var empty BattleView
+	if actor == "" || c.Action == "" || len(c.RequestID) > 96 || c.Action != "sync" && c.RequestID == "" {
+		return empty, nil, ErrInvalidInput
+	}
+	c.Name = strings.TrimSpace(c.Name)
+	c.Title = strings.TrimSpace(c.Title)
+	// Hashing a password must not occupy the single score database connection
+	// while players at other tables are acting against a deadline.
+	var fresh *battleRoom
+	if c.Action == "create" {
+		var err error
+		fresh, err = newBattle(c, actor)
+		if err != nil {
+			return empty, nil, err
+		}
+	}
+	tx, err := s.store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return empty, nil, err
+	}
+	defer tx.Rollback()
+	now := s.now().UnixMilli()
+	var r battleRoom
+	replay := false
+	if c.Action != "sync" {
+		var action, code string
+		err = tx.QueryRowContext(ctx, "SELECT action,code FROM battle_receipts WHERE actor=? AND request_id=?", actor, c.RequestID).Scan(&action, &code)
+		if err == nil {
+			if action != c.Action || c.Code != "" && code != c.Code {
+				return empty, nil, ErrActionIDReused
+			}
+			c.Code = code
+			replay = true
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return empty, nil, err
+		}
+	}
+	creating := c.Action == "create" && !replay
+	if creating {
+		r = *fresh
+		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_receipts WHERE code IN (SELECT code FROM battle_rooms WHERE expires_at<=?)", now); err != nil {
+			return empty, nil, err
+		}
+		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_rooms WHERE expires_at<=?", now); err != nil {
+			return empty, nil, err
+		}
+		for tries := 0; tries < 20; tries++ {
+			n, e := rand.Int(rand.Reader, big.NewInt(900000))
+			if e != nil {
+				return empty, nil, e
+			}
+			code := strconv.Itoa(100000 + int(n.Int64()))
+			var count int
+			if e = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM battle_rooms WHERE code=?", code).Scan(&count); e != nil {
+				return empty, nil, e
+			}
+			if count == 0 {
+				r.Code = code
+				break
+			}
+		}
+		if r.Code == "" {
+			return empty, nil, ErrInvalidState
+		}
+	} else {
+		var raw []byte
+		if c.Action == "join" && c.Invite != "" && !replay {
+			err = tx.QueryRowContext(ctx, "SELECT state FROM battle_rooms WHERE invitation=? AND expires_at>?", c.Invite, now).Scan(&raw)
+		} else {
+			if !battleCode.MatchString(c.Code) {
+				return empty, nil, ErrInvalidInput
+			}
+			err = tx.QueryRowContext(ctx, "SELECT state FROM battle_rooms WHERE code=? AND expires_at>?", c.Code, now).Scan(&raw)
+		}
+		if errors.Is(err, sql.ErrNoRows) {
+			return empty, nil, ErrRoomNotFound
+		}
+		if err != nil {
+			return empty, nil, err
+		}
+		if err = json.Unmarshal(raw, &r); err != nil {
+			return empty, nil, err
+		}
+	}
+	i := slices.Index(r.Actors, actor)
+	if i < 0 && (c.Action != "join" || replay) {
+		if replay && c.Action == "leave" {
+			return r.view(i, now), nil, nil
+		}
+		return empty, nil, ErrForbidden
+	}
+	changed := r.expire(now)
+	if changed {
+		r.Version++
+	}
+	var commandErr error
+	if !replay && c.Action != "sync" {
+		if c.Action == "join" {
+			if r.Closed || r.Final != nil {
+				return empty, nil, ErrRoomNotFound
+			}
+			if i < 0 {
+				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
+					return empty, nil, ErrPasswordInvalid
+				}
+				if err = r.add(actor, c.Name, c.Invite != ""); err != nil {
+					return empty, nil, err
+				}
+				i = len(r.Members) - 1
+				changed = true
+				r.Version++
+			}
+		} else {
+			if !creating {
+				commandErr = r.apply(i, c, now)
+			}
+			if commandErr == nil {
+				changed = true
+				r.Version++
+			}
+		}
+		if commandErr == nil {
+			if _, err = tx.ExecContext(ctx, "INSERT INTO battle_receipts(actor,request_id,action,code) VALUES(?,?,?,?)", actor, c.RequestID, c.Action, r.Code); err != nil {
+				return empty, nil, err
+			}
+		}
+	}
+	var recipients []string
+	if changed {
+		raw, e := json.Marshal(r)
+		if e != nil {
+			return empty, nil, e
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at) VALUES(?,NULLIF(?,''),?,?)
+    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds())
+		if err != nil {
+			return empty, nil, err
+		}
+		recipients = r.Actors
+	}
+	if err = tx.Commit(); err != nil {
+		return empty, nil, err
+	}
+	return r.view(slices.Index(r.Actors, actor), now), recipients, commandErr
+}
+
+func (s *Service) BattleCode(ctx context.Context, invitation string) (InviteCodeResult, error) {
+	generator, ok := s.inviteCodeGenerator.(interface {
+		GenerateBattle(context.Context, string) ([]byte, string, int, error)
+	})
+	if !ok || invitation == "" {
+		return InviteCodeResult{}, ErrInviteCodeUnavailable
+	}
+	image, media, width, err := generator.GenerateBattle(ctx, invitation)
+	if err != nil {
+		return InviteCodeResult{}, ErrInviteCodeUnavailable
+	}
+	return InviteCodeResult{InviteScene: invitation, ImageBase64: base64.StdEncoding.EncodeToString(image), MediaType: media, Width: width}, nil
+}

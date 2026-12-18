@@ -279,7 +279,7 @@ func (s *Server) handleRealtime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var onPresence func(string, bool)
-	if !strings.HasPrefix(userID, "score:") {
+	if !strings.HasPrefix(userID, "score:") && !strings.HasPrefix(userID, "battle:") {
 		onPresence = s.publishPresence
 	}
 	_ = s.realtimeHub.ServeWS(w, r, userID, onPresence)

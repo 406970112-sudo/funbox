@@ -176,6 +176,9 @@ module.exports = {
       success: (result) => {
         if (!canOpenFeatureEntry(this.data.roomJoinEntry)) return;
         const scannedValue = result.path || result.result || "";
+        const links = require("./battle-link");
+        const battle = links.inviteFrom(scannedValue);
+        if (battle) return wx.navigateTo({ url: links.invitePath(battle.invite, battle.from) });
         const inviteScene = extractInviteScene(scannedValue);
         if (inviteScene) {
           wx.navigateTo({ url: `/pages/score/room/index?scene=${encodeURIComponent(inviteScene)}` });

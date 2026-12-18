@@ -1,0 +1,174 @@
+<import src="./fragments.wxml" />
+<view wx:if="{{sheet}}" class="mask" bindtap="dismiss" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop">
+    <view class="caption row">
+      <view class="heading">
+        {{sheetTitles[sheet]}}
+        <text wx:if="{{hand && !hand.ended}}" class="clock"> {{left}} 秒</text>
+      </view>
+      <button class="x" bindtap="dismiss" aria-label="关闭">×</button>
+    </view>
+    <scroll-view scroll-y class="body" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view class="inside">
+        <block wx:if="{{sheet === 'manual'}}">
+          <label>房间码<input type="number" maxlength="6" placeholder="6 位房间码" value="{{draft.code}}" data-key="code" bindinput="edit"/></label>
+          <label>密码<input type="number" maxlength="6" placeholder="4～6 位数字" value="{{draft.joinPassword}}" data-key="joinPassword" bindinput="edit"/></label>
+          <label>我的昵称<input maxlength="6" placeholder="输入昵称" value="{{draft.name}}" data-key="name" bindinput="edit"/></label>
+          <view class="warning" wx:if="{{error}}">{{error}}</view>
+          <button class="primary spaced" loading="{{busy}}" bindtap="manual">加入房间</button>
+        </block>
+        <block wx:elif="{{sheet === 'qr'}}">
+          <image wx:if="{{qrImage}}" class="qr" src="{{qrImage}}" show-menu-by-longpress mode="aspectFit"/>
+          <canvas wx:elif="{{qrLocal}}" class="qr" canvas-id="battleCode"/>
+          <view wx:else class="hint">正在生成邀请码…</view>
+          <view class="hint">{{qrLocal ? '在好友对战的加入房间页扫码' : '使用微信扫一扫，直接加入房间'}}</view>
+          <button class="primary" open-type="share">分享给微信好友</button>
+        </block>
+        <block wx:elif="{{sheet === 'rules'}}">
+          <view class="line" wx:for="{{rules}}" wx:key="label"><text class="strong">{{item.label}}　</text>{{item.text}}</view>
+        </block>
+        <block wx:elif="{{sheet === 'bet'}}">
+          <button class="line option row {{price === hand.cost ? 'picked' : ''}}" data-n="{{hand.cost}}" bindtap="pick">普通跟注<text>{{hand.cost}} 分</text></button>
+          <block wx:if="{{hand.raises.length}}">
+            <view class="heading">加注 · 选择本次总分</view>
+            <view class="raises">
+              <button wx:for="{{hand.raises}}" wx:key="*this" class="{{price === item ? 'primary' : 'soft'}}" bindtap="pick" data-n="{{item}}">{{item}} 分</button>
+            </view>
+            <label wx:if="{{hand.max - hand.cost > 10}}">自定义分数<input type="digit" maxlength="5" placeholder="最多 {{hand.max}} 分" bindinput="customRaise"/></label>
+          </block>
+          <view class="hint">{{hand.capped ? '已封顶，' : ''}}确认后直接轮到下一位</view>
+          <button class="primary" bindtap="bet" disabled="{{busy || !price}}">确认{{price === hand.cost ? '跟注' : '加注'}} {{price}} 分</button>
+        </block>
+        <block wx:elif="{{sheet === 'duels'}}">
+          <button class="option row" data-action="startDuel" disabled="{{busy || hand.round === 1}}" bindtap="action">
+            <view>一对一比牌<view class="tiny">{{hand.round === 1 ? '第二轮起可发起' : (hand.mine.seen ? '已看牌' : '闷牌') + ' · 点击扣分后选对手'}}</view></view>
+            <text>{{hand.round === 1 ? '未开放' : hand.cost + ' 分 ›'}}</text>
+          </button>
+          <button class="option row" data-sheet="propose" disabled="{{!hand.canVote}}" bindtap="open">
+            <view>全场比牌<view class="tiny">{{hand.round === 1 ? '需要先走完首轮' : hand.proposed ? '本回合已申请过' : hand.capped ? '已封顶，需所有在局玩家同意' : '跟注封顶后可申请'}}</view></view>
+            <text>{{hand.canVote ? '申请 ›' : '未开放'}}</text>
+          </button>
+        </block>
+        <block wx:elif="{{sheet === 'compare'}}">
+          <view class="receipt">已扣 {{hand.cost}} 分，确认比牌不再扣分</view>
+          <view class="tiny">对手不能拒绝，同牌发起方出局。超时只结束行动。</view>
+          <view class="targets {{hand.targets.length > 4 ? 'two' : ''}}">
+            <button wx:for="{{hand.targets}}" wx:key="id" class="option row {{target === item.i ? 'picked' : ''}}" bindtap="select" data-n="{{item.i}}">
+              <view class="who"><image class="mini" src="{{item.image}}" /><view>{{item.name}}<view class="tiny">{{item.seen ? '已看牌' : '闷牌'}}</view></view></view>
+              <text wx:if="{{target === item.i}}">✓</text>
+            </button>
+          </view>
+          <view class="actions"><button class="soft" bindtap="dismiss">回牌桌</button><button class="primary" bindtap="compare" disabled="{{busy || target < 0}}">确认比牌</button></view>
+        </block>
+        <block wx:elif="{{sheet === 'propose'}}">
+          <view class="line">发起后你将自动同意。全场同时收到表决，仍在局的玩家全部同意才开牌。</view>
+          <button class="primary spaced" data-action="propose" bindtap="action">发起表决</button>
+        </block>
+        <block wx:elif="{{sheet === 'poll' && hand.poll}}">
+          <view class="reward">{{hand.vote ? hand.players[hand.turn].name + ' 请求全场比牌' : hand.poll.declined ? hand.poll.declined + ' 不继续，本局结果已保留' : '房主邀请再来一局 · '+hand.next+' 先行动'}}</view>
+          <view class="row line">{{hand.vote ? '全员同意才开牌' : '全员同意后自动发牌'}}<text>{{hand.poll.yes}} / {{hand.poll.people.length}} 同意</text></view>
+          <view wx:for="{{hand.poll.people}}" wx:key="id" class="row line">
+            <view class="who"><image class="mini" src="{{item.image}}"/>{{item.name}}</view><text class="{{item.status === '已同意' ? 'plus' : ''}}">{{item.status}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'result'}}">
+          <view class="row"><text class="heading">{{hand.result.winner}} 获胜</text><button class="link" data-sheet="history" bindtap="open">给分记录</button></view>
+          <view class="sub">{{hand.result.reason}} · 底池 {{hand.pot}} 分</view>
+          <view class="row line" wx:for="{{hand.players}}" wx:key="id">
+            <view class="who"><image class="mini" src="{{item.image}}"/>{{item.name}}</view>
+            <view wx:if="{{item.kind}}" class="small-faces">
+              <text wx:for="{{item.cards}}" wx:key="i" wx:for-item="card" class="{{card.red ? 'red' : ''}}">{{card.rank}}{{card.suit}}</text>
+              {{item.kind}}
+            </view>
+            <text wx:else class="tiny">{{item.out}}</text>
+            <text class="{{item.net > 0 ? 'plus' : 'minus'}}">{{item.netText}}</text>
+          </view>
+          <view class="receipt">我的净分 {{hand.mine.netText}}<view class="tiny">投入 −{{hand.mine.paid}}　分池 +{{hand.mine.share}}　喜钱 {{hand.mine.bonusText}}</view></view>
+          <template is="bonuses" data="{{items:hand.result.bonuses}}"/>
+          <view class="row links">
+            <button class="link" data-sheet="scores" bindtap="open">总战绩 · {{rounds.length}} 局</button>
+            <button wx:if="{{host}}" class="link" data-action="return" bindtap="action">返回房间 ›</button>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'history'}}">
+          <view class="row line"><text>第 {{hand.number}} 局 · 底池 {{hand.pot}} 分</text><button class="link" data-sheet="scores" bindtap="open">总战绩 ›</button></view>
+          <view wx:for="{{hand.events}}" wx:key="index" class="event line">
+            <text class="tiny">第{{item.round}}轮</text><text class="{{item.kind === 'bonus' ? 'plus' : ''}}">{{item.text}}</text><text class="tiny">{{item.pot}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'scores'}}">
+          <view wx:if="{{!rounds.length}}" class="hint">首局结束后，可在这里查看每局输赢和喜钱。</view>
+          <block wx:else>
+            <view class="tabs"><button data-tab="players" class="{{scoreTab === 'players' ? 'on' : ''}}" bindtap="scoreTab">玩家汇总</button>
+              <button data-tab="rounds" class="{{scoreTab === 'rounds' ? 'on' : ''}}" bindtap="scoreTab">逐局明细</button></view>
+            <block wx:if="{{scoreTab === 'players'}}">
+              <template is="cols" data="{{label:'玩家'}}"/>
+              <button class="cols line" wx:for="{{totals}}" wx:key="id" bindtap="player" data-id="{{item.id}}">
+                <view class="who"><image class="mini" src="{{item.image}}"/>{{item.name}}</view>
+                <template is="points" data="{{p:item}}"/>
+              </button>
+              <view class="hint">净分已含喜钱，点玩家查看每局输赢</view>
+            </block>
+            <block wx:else><button wx:for="{{rounds}}" wx:key="number" data-n="{{item.number}}" bindtap="detail" class="row line">第 {{item.number}} 局 · {{item.winner}} 获胜<text>底池 {{item.pot}} ›</text></button></block>
+            <button wx:if="{{host && !final}}" data-sheet="rate" bindtap="open" class="settle spaced">{{tpl.sections.result.title}}</button>
+          </block>
+        </block>
+        <block wx:elif="{{sheet === 'person'}}">
+          <view class="row heading">{{person.name}} · {{person.count}} 局<text>净分 {{person.netText}}</text></view>
+          <template is="cols" data="{{label:'局次'}}"/>
+          <button wx:for="{{details}}" wx:key="number" class="cols line" bindtap="detail" data-n="{{item.number}}"><text>第 {{item.number}} 局</text><template is="points" data="{{p:item}}"/></button>
+          <button class="soft spaced" bindtap="goBack">返回总战绩</button>
+        </block>
+        <block wx:elif="{{sheet === 'detail'}}">
+          <view class="heading">第 {{detail.number}} 局 · {{detail.winner}} 获胜</view>
+          <template is="cols" data="{{label:'玩家'}}"/>
+          <view class="cols line" wx:for="{{detail.players}}" wx:key="id">
+            <view class="who"><image class="mini" src="{{item.image}}"/>{{item.name}}</view>
+            <template is="points" data="{{p:item}}"/>
+          </view>
+          <template is="bonuses" data="{{items:detail.bonuses}}"/>
+          <block wx:if="{{detail.events}}">
+            <view class="heading">给分记录</view>
+            <view wx:for="{{detail.events}}" wx:key="index" class="event line">
+              <text class="tiny">第{{item.round}}轮</text><text>{{item.text}}</text><text class="tiny">{{item.pot}}</text>
+            </view>
+          </block>
+          <button class="soft spaced" bindtap="goBack">返回</button>
+        </block>
+        <block wx:elif="{{sheet === 'rate' && !rounds.length}}">
+          <view class="warning">首局还没结束，暂无可结算的战绩。现在解散房间，本局将作废。</view>
+        </block>
+        <block wx:elif="{{sheet === 'rate'}}">
+          <view class="sub">已完成 {{rounds.length}} 局 · 仅房主可设置</view>
+          <label>每分金额<input type="digit" maxlength="8" value="{{rate}}" bindinput="inputRate"/>元 / 分</label>
+          <view class="raises"><button wx:for="{{rates}}" wx:key="*this" class="{{item === rate ? 'primary' : 'soft'}}" bindtap="presetRate" data-rate="{{item}}">{{item}} 元</button></view>
+          <template wx:if="{{cents}}" is="amounts" data="{{rows:estimate}}"/>
+          <view wx:else class="warning">每分金额 0.01～10000 元，最多两位小数</view>
+          <view class="warning">{{hand && !hand.ended ? '本局未结束，将舍弃本局。' : ''}}结算后房间结束，金额仅供核对。</view>
+        </block>
+      </view>
+    </scroll-view>
+    <view class="actions tray" wx:if="{{sheet === 'result'}}">
+      <button wx:if="{{host}}" class="settle" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
+      <button wx:else class="soft" bindtap="dismiss">回到牌桌</button>
+      <button wx:if="{{hand.rematch}}" data-sheet="poll" class="primary" bindtap="open">续局进度</button>
+      <button wx:elif="{{host}}" class="primary" data-action="rematch" bindtap="action">{{tpl.sections.result.again}}</button>
+    </view>
+    <view class="actions tray" wx:if="{{sheet === 'rate'}}">
+      <button class="soft" bindtap="dismiss">取消</button>
+      <button wx:if="{{rounds.length}}" class="primary" disabled="{{!cents || busy}}" bindtap="settle">核对并结算</button>
+      <button wx:else class="danger" data-action="close" bindtap="danger">解散房间</button>
+    </view>
+    <view class="actions tray" wx:if="{{sheet === 'poll'}}">
+      <block wx:if="{{hand.poll.canReply}}">
+        <button class="soft" data-reply="no" bindtap="respond">{{hand.vote ? '不同意' : '不继续'}}</button>
+        <button class="primary" data-reply="yes" bindtap="respond">{{hand.vote ? '同意开牌' : '同意继续'}}</button>
+      </block>
+      <block wx:else>
+        <button wx:if="{{host && hand.rematch}}" class="soft" data-action="return" bindtap="action">返回房间</button>
+        <button wx:if="{{host && hand.poll.declined}}" class="primary" data-action="rematch" bindtap="action">重新邀请</button>
+        <button wx:else class="primary" bindtap="dismiss">回到牌桌</button>
+      </block>
+    </view>
+  </view>
+</view>

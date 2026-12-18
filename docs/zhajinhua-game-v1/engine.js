@@ -2,6 +2,7 @@
 const ThreeCard = (() => {
   const names = ['我', '小兔', '阿柴', '胖达'];
   const avatars = ['cat', 'rabbit', 'shiba', 'panda'];
+  const defaultSeats = names.map((name, id) => ({ name, avatar: avatars[id] }));
   const kinds = ['单张', '对子', '顺子', '金花', '顺金', '豹子'];
   const levels = [1, 2, 3, 4];
   const rounds = 5;
@@ -34,19 +35,22 @@ const ThreeCard = (() => {
     return 0;
   }
 
-  function deal(number = 1, random = Math.random) {
+  function deal(number = 1, random = Math.random, seats = defaultSeats) {
+    if (!Array.isArray(seats) || seats.length < 2 || seats.length > 8) {
+      throw new RangeError('仅支持 2 到 8 人');
+    }
     const deck = Array.from({ length: 52 }, (_, i) => i);
     for (let i = 51; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [deck[i], deck[j]] = [deck[j], deck[i]];
     }
     return {
-      number, round: 1, turn: 0, level: 1, pot: names.length, result: null,
-      players: names.map((name, id) => ({
-        id, name, avatar: avatars[id], cards: deck.splice(0, 3), seen: false,
+      number, round: 1, turn: 0, level: 1, pot: seats.length, result: null,
+      players: seats.map(({ name, avatar }, id) => ({
+        id, name, avatar, cards: deck.splice(0, 3), seen: false,
         paid: 1, balance: 99, out: '', last: ''
       })),
-      events: [{ round: 1, text: '每人投入 1 分，发牌完成', pot: names.length }]
+      events: [{ round: 1, text: '每人投入 1 分，发牌完成', pot: seats.length }]
     };
   }
 

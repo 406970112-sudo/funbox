@@ -1,0 +1,402 @@
+package score
+
+import (
+	"crypto/rand"
+	"fmt"
+	"math"
+	"math/big"
+	"slices"
+	"strings"
+)
+
+// Battle is separate from the offline scorekeeper. All points are integral
+// multiples of 0.5 (exact in binary); money only exists on the final statement.
+const turnMS int64 = 30000
+
+type BattleSeat struct {
+	ID     int    `json:"id"`
+	Name   string `json:"name"`
+	Avatar int    `json:"avatar"`
+	Ready  bool   `json:"ready"`
+}
+type BattlePlayer struct {
+	BattleSeat
+	Cards    []int   `json:"cards,omitempty"`
+	Kind     string  `json:"kind,omitempty"`
+	Seen     bool    `json:"seen"`
+	Eligible bool    `json:"eligible"`
+	Out      string  `json:"out"`
+	Last     string  `json:"last"`
+	Paid     float64 `json:"paid"`
+	Share    float64 `json:"share"`
+	Bonus    float64 `json:"bonus"`
+	Net      float64 `json:"net"`
+	Won      bool    `json:"won"`
+}
+type BattleEvent struct {
+	Round  int     `json:"round"`
+	Text   string  `json:"text"`
+	Kind   string  `json:"kind"`
+	Pot    float64 `json:"pot"`
+	Target int     `json:"target"`
+}
+type BattlePoll struct {
+	ID        int64 `json:"id"`
+	Yes       []int `json:"yes"`
+	No        int   `json:"no"`
+	Remaining int64 `json:"remaining"`
+}
+type BattleHand struct {
+	Number   int            `json:"number"`
+	Players  []BattlePlayer `json:"players"`
+	Starter  int            `json:"starter"`
+	Turn     int            `json:"turn"`
+	Round    int            `json:"round"`
+	Deadline int64          `json:"deadline"`
+	Level    float64        `json:"level"`
+	Pot      float64        `json:"pot"`
+	Choosing bool           `json:"choosing"`
+	Proposed bool           `json:"proposed"`
+	Vote     *BattlePoll    `json:"vote,omitempty"`
+	Reason   string         `json:"reason"`
+	Winners  []int          `json:"winners,omitempty"`
+	Events   []BattleEvent  `json:"events"`
+}
+
+func shuffleBattle(n int) ([][]int, error) {
+	deck := [52]int{}
+	for i := range deck {
+		deck[i] = i
+	}
+	for i := 0; i < 3*n; i++ {
+		v, err := rand.Int(rand.Reader, big.NewInt(int64(52-i)))
+		if err != nil {
+			return nil, err
+		}
+		j := i + int(v.Int64())
+		deck[i], deck[j] = deck[j], deck[i]
+	}
+	hands := make([][]int, n)
+	for i := range hands {
+		hands[i] = deck[3*i : 3*i+3 : 3*i+3]
+	}
+	return hands, nil
+}
+
+var battleKinds = []string{"单张", "对子", "顺子", "金花", "顺金", "豹子"}
+
+func battleRank(cards []int) []int {
+	a, b, c := cards[0]%13+2, cards[1]%13+2, cards[2]%13+2
+	if a < b {
+		a, b = b, a
+	}
+	if b < c {
+		b, c = c, b
+	}
+	if a < b {
+		a, b = b, a
+	}
+	flush := cards[0]/13 == cards[1]/13 && cards[1]/13 == cards[2]/13
+	high := 0
+	if a == 14 && b == 3 && c == 2 {
+		high = 3
+	} else if a == b+1 && b == c+1 {
+		high = a
+	}
+	switch {
+	case a == c:
+		return []int{5, a}
+	case flush && high > 0:
+		return []int{4, high}
+	case flush:
+		return []int{3, a, b, c}
+	case high > 0:
+		return []int{2, high}
+	case a == b:
+		return []int{1, a, c}
+	case b == c:
+		return []int{1, b, a}
+	default:
+		return []int{0, a, b, c}
+	}
+}
+
+func (r *battleRoom) deal(now int64) error {
+	cards, err := shuffleBattle(len(r.Members))
+	if err != nil {
+		return err
+	}
+	first := 0
+	if n := len(r.Records); n > 0 {
+		last := r.Records[n-1]
+		// Start after the last winner, walking the previous seating order if someone left.
+		for step := 1; step <= len(last.Players); step++ {
+			seat := last.Players[(last.Winners[0]+step)%len(last.Players)].ID
+			first = slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == seat })
+			if first >= 0 {
+				break
+			}
+		}
+		if first < 0 {
+			first = 0
+		}
+	}
+	h := &BattleHand{Number: len(r.Records) + 1, Starter: first, Turn: first, Round: 1, Level: 1, Deadline: now + turnMS, Pot: float64(len(cards))}
+	for i, m := range r.Members {
+		h.Players = append(h.Players, BattlePlayer{BattleSeat: m, Cards: cards[i], Paid: 1, Net: -1})
+	}
+	h.log("deal", "每人投入 1 分，"+h.Players[first].Name+" 先行动")
+	r.Hand = h
+	r.Continue = nil
+	return nil
+}
+
+func (h *BattleHand) log(kind, text string) {
+	h.Events = append(h.Events, BattleEvent{Round: h.Round, Kind: kind, Text: text, Pot: h.Pot, Target: -1})
+}
+func (h *BattleHand) active() []int {
+	var ids []int
+	for i, p := range h.Players {
+		if p.Out == "" {
+			ids = append(ids, i)
+		}
+	}
+	return ids
+}
+
+func (r *battleRoom) finish(reason string) {
+	h := r.Hand
+	var best []int
+	var names []string
+	for _, i := range h.active() {
+		diff := 1
+		if len(best) > 0 {
+			diff = slices.Compare(battleRank(h.Players[i].Cards), battleRank(h.Players[best[0]].Cards))
+		}
+		if diff > 0 {
+			best = nil
+		}
+		if diff >= 0 {
+			best = append(best, i)
+		}
+	}
+	for i, id := range best {
+		units := int(h.Pot * 2)
+		share := units / len(best)
+		if i < units%len(best) {
+			share++
+		}
+		p := &h.Players[id]
+		p.Share = float64(share) / 2
+		p.Net += p.Share
+		p.Won = true
+		names = append(names, p.Name)
+	}
+	h.Winners = best
+	h.Reason = reason
+	h.log("pot", fmt.Sprintf("%s，%s赢得底池 %g 分", reason, strings.Join(names, "、"), h.Pot))
+	// Eligibility is fixed in round one. Even folded players can receive and owe bonuses.
+	for i, p := range h.Players {
+		if !p.Eligible {
+			continue
+		}
+		rank := battleRank(p.Cards)
+		amount := float64(r.Cap)
+		kind := "豹子"
+		switch {
+		case rank[0] == 5 && rank[1] == 14:
+			kind = "AAA"
+			amount *= 2
+		case rank[0] == 5:
+		case rank[0] == 4:
+			kind = "顺金"
+			amount /= 2
+		default:
+			continue
+		}
+		h.log("bonus", fmt.Sprintf("%s 获得%s喜钱，其他每人给 %g 分，共 +%g", p.Name, kind, amount, amount*float64(len(h.Players)-1)))
+		for j := range h.Players {
+			if i == j {
+				continue
+			}
+			h.Players[j].Bonus -= amount
+			h.Players[j].Net -= amount
+			h.Players[i].Bonus += amount
+			h.Players[i].Net += amount
+			h.log("transfer", fmt.Sprintf("%s → %s · %s喜钱 %g 分", h.Players[j].Name, p.Name, kind, amount))
+		}
+	}
+	h.Turn = -1
+	h.Deadline = 0
+	h.Vote = nil
+	h.Choosing = false
+	record := *h
+	record.Players = slices.Clone(h.Players)
+	for i := range record.Players {
+		record.Players[i].Cards = nil
+	}
+	r.Records = append(r.Records, record)
+}
+
+func (r *battleRoom) advance(now int64) {
+	h := r.Hand
+	if len(h.active()) == 1 {
+		r.finish("其余玩家已出局")
+		return
+	}
+	for {
+		h.Turn = (h.Turn + 1) % len(h.Players)
+		if h.Turn == h.Starter {
+			h.Round++
+		}
+		if h.Players[h.Turn].Out == "" {
+			break
+		}
+	}
+	h.Choosing = false
+	h.Proposed = false
+	h.Deadline = now + turnMS
+}
+
+func (h *BattleHand) resume(now int64, reason string) {
+	h.Deadline = now + h.Vote.Remaining
+	h.Vote = nil
+	h.log("resume", reason+"，继续原回合")
+}
+func (r *battleRoom) expire(now int64) bool {
+	h := r.Hand
+	changed := false
+	for h != nil && h.Turn >= 0 && h.Deadline <= now {
+		changed = true
+		at := h.Deadline
+		if h.Vote != nil {
+			h.resume(at, "表决超时")
+			continue
+		}
+		p := &h.Players[h.Turn]
+		if h.Choosing {
+			h.log("timeout", p.Name+" 选择对手超时，已扣分数留在底池")
+		} else {
+			p.Out = "超时弃牌"
+			h.log("timeout", p.Name+" 超时弃牌")
+		}
+		r.advance(at)
+	}
+	return changed
+}
+
+func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
+	h := r.Hand
+	if h == nil || h.Turn < 0 || h.Players[i].Out != "" {
+		return ErrInvalidState
+	}
+	p := &h.Players[i]
+	if v := h.Vote; v != nil {
+		if c.Action != "vote" || c.Poll != v.ID || slices.Contains(v.Yes, i) {
+			return ErrVersionConflict
+		}
+		if !c.Yes {
+			h.resume(now, p.Name+" 不同意全场比牌")
+			return nil
+		}
+		v.Yes = append(v.Yes, i)
+		h.log("vote", p.Name+" 同意全场比牌")
+		if len(v.Yes) == len(h.active()) {
+			r.finish("全员同意，全场比牌")
+		}
+		return nil
+	}
+	if h.Turn != i {
+		return ErrNotYourTurn
+	}
+	if h.Choosing {
+		switch c.Action {
+		case "cancelDuel":
+			h.log("cancel", p.Name+" 取消比牌，已扣分数留在底池")
+		case "compare":
+			if c.Target == nil || *c.Target < 0 || *c.Target >= len(h.Players) || *c.Target == i {
+				return ErrInvalidInput
+			}
+			other := &h.Players[*c.Target]
+			if other.Out != "" {
+				return ErrInvalidState
+			}
+			h.log("challenge", p.Name+" 向 "+other.Name+" 发起比牌")
+			h.Events[len(h.Events)-1].Target = *c.Target
+			winner, loser := p, other
+			cmp := slices.Compare(battleRank(p.Cards), battleRank(other.Cards))
+			if cmp <= 0 {
+				winner, loser = other, p
+			}
+			loser.Out = "比牌出局"
+			winner.Last = "比牌胜"
+			prefix := ""
+			if cmp == 0 {
+				prefix = "同牌，发起人负。"
+			}
+			h.log("duel", prefix+winner.Name+" 胜，"+loser.Name+" 出局")
+		default:
+			return ErrInvalidState
+		}
+		r.advance(now)
+		return nil
+	}
+	switch c.Action {
+	case "propose":
+		if h.Round < 2 || h.Level*2 != float64(r.Cap) || h.Proposed {
+			return ErrInvalidState
+		}
+		h.Proposed = true
+		h.Vote = &BattlePoll{ID: r.Version + 1, Yes: []int{i}, No: -1, Remaining: h.Deadline - now}
+		h.Deadline = now + turnMS
+		h.log("proposal", p.Name+" 申请全场比牌")
+		return nil
+	case "look":
+		if p.Seen {
+			return ErrInvalidState
+		}
+		p.Seen = true
+		p.Last = "已看牌"
+		h.log("look", p.Name+" 看牌")
+		return nil
+	case "fold":
+		p.Out = "弃牌"
+		h.log("fold", p.Name+" 弃牌")
+	case "call", "raise", "startDuel":
+		rate, mode := 1.0, "闷牌"
+		if p.Seen {
+			rate, mode = 2, "看牌"
+		}
+		price := h.Level * rate
+		label := "跟注"
+		if c.Action == "raise" {
+			if c.Price <= price || c.Price > float64(r.Cap)*rate/2 || math.Trunc(c.Price*2/rate) != c.Price*2/rate {
+				return ErrInvalidInput
+			}
+			label = "加注"
+			price = c.Price
+			h.Level = price / rate
+		} else if c.Action == "startDuel" {
+			if h.Round < 2 {
+				return ErrInvalidState
+			}
+			label = "比牌扣分"
+			h.Choosing = true
+		}
+		if h.Round == 1 && !p.Seen {
+			p.Eligible = true
+		}
+		p.Paid += price
+		p.Net -= price
+		h.Pot += price
+		p.Last = fmt.Sprintf("%s %g", label, price)
+		h.log(c.Action, p.Name+" "+mode+p.Last+" 分")
+		if h.Choosing {
+			return nil
+		}
+	default:
+		return ErrInvalidState
+	}
+	r.advance(now)
+	return nil
+}

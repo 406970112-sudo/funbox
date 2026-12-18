@@ -102,3 +102,13 @@
 .theme-winter .gift-ledger-entry { background: linear-gradient(130deg,#edfaff,#d3edf9); }
 .theme-new-year .gift-ledger-entry { background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat, linear-gradient(140deg,#ffe2d0,#fff5e7); }
 .theme-new-year .gift-ledger-entry .discover-desc { color: var(--fb-muted); }
+/* 入口使用主包插画。主题只改变卡片底色，文字与动效沿用面板。 */
+.discover-card.battle-entry,.home-page .battle-entry {background:linear-gradient(125deg,#eef5ff,#d3e5ff)}
+.theme-winter .battle-entry {background:linear-gradient(125deg,#faffff,#c9e8ff)}
+.theme-new-year .battle-entry {background:linear-gradient(120deg,#fff6df,#ffd5b8)}
+.festive .battle-entry {background:linear-gradient(120deg,var(--fest-mist),var(--fest-rose))}
+.role-skin .battle-entry {background:linear-gradient(120deg,var(--role-card),var(--role-tint))}
+.role-skin .battle-entry .meetup-state {color:var(--role-accent)}
+.role-skin .battle-entry .discover-title,.role-skin .battle-entry .meetup-title {color:var(--role-ink)}
+.role-skin .battle-entry .discover-desc,.role-skin .battle-entry .meetup-caption {color:var(--role-muted)}
+.battle-entry .discover-title {font-size:29rpx;white-space:nowrap}

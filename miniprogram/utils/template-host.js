@@ -19,6 +19,10 @@ function placementFor(entry, options) {
     }
     return ["score.mahjong", "score.general", "score.poker"].includes(origin) ? "score" : "home";
   }
+  if (entry.key === "game.threeCard" && (options.invite || options.scene)) {
+    const link = require("./battle-link").inviteFrom(options.invite || options.scene);
+    if (link) return link.from;
+  }
   const from = options.from || previous;
   return entry.positions.includes(from) ? from : entry.positions[0];
 }

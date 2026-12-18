@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-49 条路由中，首页、发现和我的三个底部导航页保持原生。其余 46 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+51 条路由中，首页、发现和我的三个底部导航页保持原生。其余 48 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 ## 主包 · 基础与反馈
 
@@ -59,6 +59,7 @@
 | 完整路由 | 模板标识 | 页面与区块 | 继续由本地代码或服务端负责 |
 |---|---|---|---|
 | `packages/admin/workbench/index` | [`admin.workbench`](../../backend/internal/miniadmin/pilots/admin.workbench.json) | 工作台。摘要和已授权模块排序 | adminPage、权限过滤、角标和固定管理导航 |
+| `packages/admin/xpay/index` | [`admin.xpay`](../../backend/internal/miniadmin/pilots/admin.xpay.json) | 微信虚拟支付。凭据、推送与商品区块 | 管理权限、凭据校验和保存 |
 | `packages/admin/templates/index` | [`admin.templates`](../../backend/internal/miniadmin/pilots/admin.templates.json) | 页面模板。源码、预览、对比和版本 | 原生管理入口、授权、冲突校验和发布确认 |
 | `packages/admin/users/index` | [`admin.users`](../../backend/internal/miniadmin/pilots/admin.users.json) | 用户列表。搜索、角色筛选、行与加载更多 | users.read 校验、查询、脱敏和详情跳转 |
 | `packages/admin/user/index` | [`admin.user`](../../backend/internal/miniadmin/pilots/admin.user.json) | 用户详情。复用只读资料行 | 身份变更、原因、受保护账号和变更记录 |
@@ -86,3 +87,4 @@
 | `packages/discover/index/index` | [`tools.directory`](../../backend/internal/miniadmin/pilots/tools.directory.json) | 分包工具目录。标题、工具卡、分组和顺序 | 主题订阅、入口策略、节假日数据和登录路由。先核实实际入口流量 |
 | `packages/discover/holidays/index` | [`tools.holidays`](../../backend/internal/miniadmin/pilots/tools.holidays.json) | 节假日。年份摘要、假日卡、来源与说明 | 日历计算、调休筛选、跨日刷新、倒计时动效、复制与分享 |
 | `packages/discover/party/index` | [`tools.party`](../../backend/internal/miniadmin/pilots/tools.party.json) | 聚会决定器。模式和活动区块 | 加速度监听、转盘测量、随机结果、动画与资源释放 |
+| `packages/three-card/table/index` | [`game.threeCard`](../../backend/internal/miniadmin/pilots/game.threeCard.json) | 好友对战。建房、等待、牌桌、操作与结算文案 | 联机同步、座位权限、发牌、计时、表决、分享和战报 |

@@ -326,6 +326,9 @@ Component({
         success: (result) => {
           if (!this.canOpenFeature("roomJoin")) return;
           const scannedValue = result.path || result.result || "";
+          const links = require("../../utils/battle-link");
+          const battle = links.inviteFrom(scannedValue);
+          if (battle) return wx.navigateTo({ url: links.invitePath(battle.invite, battle.from) });
           const inviteScene = extractInviteScene(scannedValue);
           if (inviteScene) {
             wx.navigateTo({ url: `/pages/score/room/index?scene=${encodeURIComponent(inviteScene)}` });
@@ -399,6 +402,12 @@ Component({
           backendMessage: error.message || "牌局服务连接失败",
         });
       }
+    },
+
+    openBattle() {
+      if (!this.canOpenFeature("threeCard")) return;
+      recordRecentTool("threeCard");
+      wx.navigateTo({ url: discoverPath("threeCard") + "?from=home" });
     },
 
     openMeetups(event) {

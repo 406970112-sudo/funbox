@@ -14,9 +14,14 @@ const paths = {
   holidays: "/packages/discover/holidays/index",
   party: "/packages/discover/party/index",
   meetups: "/packages/meetups/list/index",
+  threeCard: "/packages/three-card/table/index",
 };
 
 const TOOL_CATALOG = [
+  {
+    id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",
+    desc: "3～8 人联机对战", keywords: ["炸金花", "好友对战", "牌局", "联机", "扑克", "纸牌", "三张牌"],
+  },
   {
     id: "holidays",
     title: "节假日倒计时",
@@ -80,6 +85,7 @@ function searchTools(query, featureEntries = null) {
   return TOOL_CATALOG.filter(item => {
     if (featureEntries && featureEntries[item.id] === "hidden") return false;
     if (item.id === "giftLedger" && featureEntries && !["visible", "maintenance"].includes(featureEntries.giftLedger)) return false;
+    if (item.id === "threeCard" && featureEntries && !["visible", "maintenance"].includes(featureEntries.threeCard)) return false;
     if (item.id === "meetups" && featureEntries && !["visible", "maintenance"].includes(featureEntries.meetups)) return false;
     const fields = [item.title, item.shortLabel, item.desc, ...(item.keywords || [])];
     return fields.some(field => String(field || "").toLowerCase().includes(text));

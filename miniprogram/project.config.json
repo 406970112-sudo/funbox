@@ -28,6 +28,7 @@
       }
     ],
     "include": [
+      { "value": "packages/three-card/art", "type": "folder" },
       {
         "value": "packages/role-covers/images",
         "type": "folder"

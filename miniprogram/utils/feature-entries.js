@@ -7,6 +7,7 @@ const PERSONAL_DISCOVER_PLACEMENTS = [...DISCOVER_PLACEMENTS, "profile"];
 const PLACEMENTS = {
   mahjong: ["home"],
   poker: ["home"],
+  "three-card": DISCOVER_PLACEMENTS,
   general: ["home"],
   "room-join": ["home", "score"],
   "room-resume": ["home"],

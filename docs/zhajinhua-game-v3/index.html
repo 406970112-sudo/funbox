@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fa">
+<title>炸金花 · 好友对战</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../zhajinhua-game-v2/table.css">
+<link rel="stylesheet" href="friends.css">
+</head>
+<body>
+<main>
+  <header></header>
+  <div id="screen"></div>
+  <div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="title"></section></div>
+  <div id="effects" role="status"></div>
+  <div id="notice" role="status" hidden></div>
+</main>
+<!-- 原型复用小程序的 CommonJS 二维码库，按依赖顺序加载。 -->
+<script>window.module={}; window.require=name=>window[name.slice(2)];</script>
+<script src="../../miniprogram/libs/qrcode/QRMode.js"></script>
+<script>window.QRMode=module.exports;</script>
+<script src="../../miniprogram/libs/qrcode/QRMaskPattern.js"></script>
+<script>window.QRMaskPattern=module.exports;</script>
+<script src="../../miniprogram/libs/qrcode/QRErrorCorrectLevel.js"></script>
+<script>window.QRErrorCorrectLevel=module.exports;</script>
+<script src="../../miniprogram/libs/qrcode/QRMath.js"></script>
+<script src="../../miniprogram/libs/qrcode/QRPolynomial.js"></script>
+<script src="../../miniprogram/libs/qrcode/QRBitBuffer.js"></script>
+<script src="../../miniprogram/libs/qrcode/QR8bitByte.js"></script>
+<script src="../../miniprogram/libs/qrcode/QRRSBlock.js"></script>
+<script src="../../miniprogram/libs/qrcode/QRUtil.js"></script>
+<script src="../../miniprogram/libs/qrcode/index.js"></script>
+<script src="../../miniprogram/utils/score-format.js"></script>
+<script>const ScoreFormat=module.exports;</script>
+<script src="../../miniprogram/utils/score-poster.js"></script>
+<script>const ScorePoster=module.exports;</script>
+<script src="../../miniprogram/utils/invite.js"></script>
+<script>const ScoreInvite=module.exports;</script>
+<script>delete window.module; delete window.require;</script>
+<script src="../../node_modules/jsqr/dist/jsQR.js"></script>
+<script src="invite.js"></script>
+<script src="../zhajinhua-game-v1/engine.js"></script>
+<script src="hand.js"></script>
+<script src="ledger.js"></script>
+<script src="poster.js"></script>
+<script src="room.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

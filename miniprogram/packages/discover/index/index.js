@@ -47,6 +47,7 @@ Page(withTemplate("tools.directory", {
 
   openMemes() { this.openTool("memes"); },
 
+  openBattle() { this.openTool("threeCard"); },
   openMeetups() { this.openTool("meetups"); },
 
   openHolidays() { this.openTool("holidays"); },

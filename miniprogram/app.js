@@ -10,6 +10,7 @@ const SHARED_FEATURE_ROUTES = [
   ["packages/meme/", "memes"],
   ["packages/discover/holidays/", "holidays"],
   ["packages/meetups/", "meetups"],
+  ["packages/three-card/", "three-card"],
 ];
 
 function currentRoute() {

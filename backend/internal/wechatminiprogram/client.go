@@ -94,6 +94,14 @@ func NewClient(cfg Config) (*Client, error) {
 }
 
 func (c *Client) Generate(ctx context.Context, scene string) ([]byte, string, int, error) {
+	return c.generatePage(ctx, scene, c.cfg.Page)
+}
+
+func (c *Client) GenerateBattle(ctx context.Context, scene string) ([]byte, string, int, error) {
+	return c.generatePage(ctx, scene, "packages/three-card/table/index")
+}
+
+func (c *Client) generatePage(ctx context.Context, scene, page string) ([]byte, string, int, error) {
 	scene = strings.TrimSpace(scene)
 	if scene == "" || len([]rune(scene)) > maxInviteSceneRunes {
 		return nil, "", 0, errors.New("wechat mini program scene is invalid")
@@ -103,7 +111,7 @@ func (c *Client) Generate(ctx context.Context, scene string) ([]byte, string, in
 	if err != nil {
 		return nil, "", 0, err
 	}
-	data, mediaType, apiErr, err := c.generateWithToken(ctx, token, scene)
+	data, mediaType, apiErr, err := c.generateWithToken(ctx, token, scene, page)
 	if err != nil {
 		return nil, "", 0, err
 	}
@@ -112,7 +120,7 @@ func (c *Client) Generate(ctx context.Context, scene string) ([]byte, string, in
 		if refreshErr != nil {
 			return nil, "", 0, refreshErr
 		}
-		data, mediaType, apiErr, err = c.generateWithToken(ctx, token, scene)
+		data, mediaType, apiErr, err = c.generateWithToken(ctx, token, scene, page)
 		if err != nil {
 			return nil, "", 0, err
 		}
@@ -129,7 +137,7 @@ func (c *Client) Generate(ctx context.Context, scene string) ([]byte, string, in
 	return data, mediaType, c.cfg.Width, nil
 }
 
-func (c *Client) generateWithToken(ctx context.Context, token, scene string) ([]byte, string, *APIError, error) {
+func (c *Client) generateWithToken(ctx context.Context, token, scene, page string) ([]byte, string, *APIError, error) {
 	payload := struct {
 		Scene      string `json:"scene"`
 		Page       string `json:"page"`
@@ -140,7 +148,7 @@ func (c *Client) generateWithToken(ctx context.Context, token, scene string) ([]
 		IsHyaline  bool   `json:"is_hyaline"`
 	}{
 		Scene:      scene,
-		Page:       c.cfg.Page,
+		Page:       page,
 		CheckPath:  c.cfg.CheckPath,
 		EnvVersion: c.cfg.EnvVersion,
 		Width:      c.cfg.Width,

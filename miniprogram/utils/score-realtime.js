@@ -16,7 +16,7 @@ function failureReason(error) {
   return "network";
 }
 
-function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus }) {
+function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus, issueTicket = createRealtimeTicket, eventType = 'score.room.updated' }) {
   let disposed = false;
   let socketTask = null;
   let retryTimer = null;
@@ -65,7 +65,7 @@ function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus }) {
 
     onStatus("connecting");
     try {
-      const ticket = await createRealtimeTicket(credential, roomId);
+      const ticket = await issueTicket(credential, roomId);
       if (!isCurrent()) return;
       connectTimer = setTimeout(() => handleDisconnect({ errMsg: "timeout" }), 10000);
       task = wx.connectSocket({
@@ -94,7 +94,7 @@ function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus }) {
         if (!isCurrent()) return;
         try {
           const event = JSON.parse(String(message.data));
-          if (event.type === "score.room.updated" && event.data && event.data.roomId === roomId) {
+          if (event.type === eventType && event.data && event.data.roomId === roomId) {
             onInvalidate(event.data.roomVersion || 0, event.data.sequence || 0);
           }
         } catch (error) {

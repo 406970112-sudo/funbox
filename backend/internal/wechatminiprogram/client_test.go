@@ -38,7 +38,13 @@ func TestClientGeneratesCodeAndCachesAccessToken(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Fatal(err)
 			}
-			if payload["scene"] != "scene-1" || payload["page"] != "pages/score/room/index" {
+			expectedPage := "pages/score/room/index"
+			if payload["scene"] == "h_0123456789012345678901" {
+				expectedPage = "packages/three-card/table/index"
+			} else if payload["scene"] != "scene-1" {
+				t.Errorf("unexpected scene %v", payload["scene"])
+			}
+			if payload["page"] != expectedPage {
 				t.Fatalf("code payload = %#v", payload)
 			}
 			if payload["width"] != float64(430) || payload["env_version"] != "release" {
@@ -69,7 +75,10 @@ func TestClientGeneratesCodeAndCachesAccessToken(t *testing.T) {
 			t.Fatalf("data=%v mediaType=%q width=%d", data, mediaType, width)
 		}
 	}
-	if tokenCalls.Load() != 1 || codeCalls.Load() != 2 {
+	if _, _, _, err := client.GenerateBattle(context.Background(), "h_0123456789012345678901"); err != nil {
+		t.Fatal(err)
+	}
+	if tokenCalls.Load() != 1 || codeCalls.Load() != 3 {
 		t.Fatalf("tokenCalls=%d codeCalls=%d", tokenCalls.Load(), codeCalls.Load())
 	}
 }

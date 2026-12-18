@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fa">
+<title>炸金花 · FunBox 2～8 人练习桌</title>
+<link rel="stylesheet" href="table.css">
+</head>
+<body>
+<main>
+  <header>
+    <button data-do="back" aria-label="离开牌桌"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button>
+    <h1>炸金花</h1>
+    <button data-do="menu" aria-label="练习设置"><svg viewBox="0 0 80 30" class="dots"><path d="M12 15h.1m6.9 0h.1m6.9 0h.1" stroke-width="5"/><path d="M40 6v18" stroke-width="1" opacity=".22"/><circle cx="60" cy="15" r="7.5"/><circle cx="60" cy="15" r="2" fill="currentColor"/></svg></button>
+  </header>
+  <div id="sizes" role="group" aria-label="切换练习桌人数"></div>
+  <nav>
+    <strong id="round"></strong>
+    <button data-do="rules"><svg viewBox="0 0 24 24"><path d="M12 6Q7 2 2 5v15q5-3 10 0 5-3 10 0V5q-5-3-10 1v14"/></svg>玩法</button>
+    <i></i><button data-do="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>记录</button>
+  </nav>
+  <img class="board" src="art/board.webp" alt="">
+  <section id="seats" aria-label="电脑对手"></section>
+  <div class="pot"><img src="art/pot.webp" alt=""><div class="plate">本局底池<strong id="amount"></strong></div></div>
+  <div id="hand"></div>
+  <div class="dock">
+    <div id="profile"></div>
+    <div id="status" role="status"></div>
+    <div id="paid"></div>
+    <footer></footer>
+  </div>
+  <div id="overlay" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="title"></section>
+  </div>
+</main>
+<script src="../zhajinhua-game-v1/engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

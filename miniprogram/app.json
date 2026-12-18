@@ -69,6 +69,7 @@
     "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [
+    { "root": "packages/three-card", "pages": ["table/index"] },
     {
       "root": "packages/points",
       "pages": ["index"]
