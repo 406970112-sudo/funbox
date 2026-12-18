@@ -116,3 +116,106 @@ func TestMiniAdminPointsTopUp(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestAdminPointsDeductionsAndLedger(t *testing.T) {
+	f := newAdminUsersTestServer(t)
+	c, root := f.Server.Client(), f.Server.URL+"/api/v1/mini-admin/users/"
+	store := f.Store.MiniAdmin()
+	ctx := context.Background()
+	if err := store.BootstrapOwner(ctx, f.AdminID); err != nil {
+		t.Fatal(err)
+	}
+	target := root + f.MemberID + "/points"
+	points := f.Server.URL + rewardsPath
+	deduct := `{"operation":"deduct","amount":12,"reason":" 重复发放 ","requestId":"debit","expectedBalance":12}`
+	type object = map[string]any
+	for _, token := range []string{"", f.VIPToken} {
+		status := 403
+		if token == "" {
+			status = 401
+		}
+		requestJSON[object](t, c, "GET", target+"/ledger", "", token, status)
+		requestJSON[object](t, c, "POST", target, deduct, token, status)
+	}
+	if _, err := store.UpdateGrant(ctx, f.AdminID, f.VIPID, []string{miniadmin.UsersPoints}); err != nil {
+		t.Fatal(err)
+	}
+	self := root + f.VIPID + "/points"
+	requestJSON[object](t, c, "GET", self+"/ledger", "", f.VIPToken, 400)
+	requestJSON[object](t, c, "POST", self, deduct, f.VIPToken, 400)
+	requestJSON[object](t, c, "GET", root+"missing/points/ledger", "", f.VIPToken, 404)
+	for _, query := range []string{"limit=101", "limit=0", "before=-1", "before=x", "filter=bad"} {
+		requestJSON[object](t, c, "GET", target+"/ledger?"+query, "", f.VIPToken, 400)
+	}
+	for _, body := range []string{
+		strings.Replace(deduct, "重复发放", "", 1),
+		strings.Replace(deduct, "deduct", "unknown", 1),
+		strings.Replace(deduct, `,"expectedBalance":12`, "", 1),
+		strings.Replace(deduct, `"amount":12`, `"amount":-12`, 1),
+	} {
+		requestJSON[object](t, c, "POST", target, body, f.VIPToken, 400)
+	}
+	checkConflict := func(body, code string) {
+		t.Helper()
+		if result := requestJSON[object](t, c, "POST", target, body, f.VIPToken, 409); result["error"] != code {
+			t.Fatal(result)
+		}
+	}
+	checkConflict(deduct, "points_insufficient")
+	ledger := func(query string) miniadmin.PointsLedger {
+		t.Helper()
+		return requestJSON[miniadmin.PointsLedger](t, c, "GET", target+"/ledger"+query, "", f.VIPToken, 200)
+	}
+	if l := ledger(""); l.Entries == nil || len(l.Entries) != 0 || l.HasMore {
+		t.Fatal(l)
+	}
+	credit := `{"amount":12,"requestId":"credit","reason":"测试充值"}`
+	requestJSON[object](t, c, "POST", target, credit, f.VIPToken, 200)
+	requestJSON[object](t, c, "POST", points+"/sign", "{}", f.MemberToken, 200)
+	checkConflict(deduct, "points_balance_changed")
+	requestJSON[object](t, c, "POST", points+"/redeem", `{"theme":"new-year"}`, f.MemberToken, 200)
+	checkConflict(strings.Replace(deduct, "debit", "credit", 1), "points_topup_conflict")
+	for i := 0; i < 2; i++ {
+		if result := requestJSON[miniadmin.AdminPoints](t, c, "POST", target, deduct, f.VIPToken, 200); result.Balance != 0 {
+			t.Fatal(result)
+		}
+	}
+	checkConflict(strings.Replace(deduct, "重复发放", "变更原因", 1), "points_topup_conflict")
+	first := ledger("?limit=2")
+	if first.Balance != 0 || !first.HasMore || len(first.Entries) != 2 {
+		t.Fatal(first)
+	}
+	debit, redeem := first.Entries[0], first.Entries[1]
+	if debit.ID != 4 || debit.Delta != -12 || debit.Source != "admin" || debit.Balance != 0 || debit.Reason != "重复发放" ||
+		debit.OperatorID != f.VIPID || debit.CreatedAt.IsZero() || redeem.ID != 3 || redeem.Theme != "new-year" || redeem.Balance != 12 {
+		t.Fatal(first)
+	}
+	wallet := requestJSON[object](t, c, "GET", points, "", f.MemberToken, 200)["wallet"].(object)
+	history := wallet["history"].([]any)
+	entry := history[0].(object)
+	if wallet["balance"] != float64(0) || wallet["days"] != float64(1) || len(history) != 4 ||
+		entry["source"] != "admin" || entry["delta"] != float64(-12) || entry["reason"] != nil || entry["operatorId"] != nil || entry["operatorName"] != nil {
+		t.Fatal(wallet)
+	}
+	requestJSON[object](t, c, "POST", points+"/redeem", `{"theme":"lantern"}`, f.MemberToken, 409)
+	requestJSON[object](t, c, "POST", target, credit, f.AdminToken, 200)
+	older := ledger("?limit=2&before=3")
+	if older.HasMore || len(older.Entries) != 2 || older.Entries[0].Source != "sign" || older.Entries[0].Balance != 22 ||
+		older.Entries[1].Balance != 12 || older.Entries[1].Reason != "测试充值" {
+		t.Fatal(older)
+	}
+	if l := ledger("?filter=admin"); len(l.Entries) != 3 || l.Entries[0].OperatorID != f.AdminID || l.Entries[1].Balance != 0 {
+		t.Fatal(l)
+	}
+	if l := ledger("?filter=income"); len(l.Entries) != 3 || l.Entries[0].Balance != 12 {
+		t.Fatal(l)
+	}
+	if l := ledger("?filter=expense"); len(l.Entries) != 2 || l.Entries[1].Balance != 12 {
+		t.Fatal(l)
+	}
+	if _, err := store.UpdateGrant(ctx, f.AdminID, f.VIPID, []string{miniadmin.UsersRead}); err != nil {
+		t.Fatal(err)
+	}
+	requestJSON[object](t, c, "GET", target+"/ledger", "", f.VIPToken, 403)
+	requestJSON[object](t, c, "POST", target, deduct, f.VIPToken, 403)
+}

@@ -127,7 +127,7 @@ function watchFeatureAccess(id, update) {
   return watchPolicies((snapshot, role, source) => {
     const policy = snapshot[id];
     const status = !policy || allowsAudience(policy.audience, role) ? "available" : "restricted";
-    update(policy && policy.maintenance ? "maintenance" : status, source);
+    update(policy && policy.enabled && policy.maintenance ? "maintenance" : status, source);
   });
 }
 
@@ -173,7 +173,12 @@ async function resolveTemplateEntry(id, placement, requiresLogin) {
   if (source === "expired") return "expired";
   if (source !== "live" || token !== currentToken() || confirmedToken !== token ||
       confirmedRole === undefined || Boolean(token) !== Boolean(confirmedRole)) return "failed";
-  if (requiresLogin && !confirmedRole) return "hidden";
+  // A closed private link must not send a guest through sign-in first.
+  if (requiresLogin && !confirmedRole) {
+    const policy = policies[id];
+    if (!policy || !policy.enabled || !policy.visiblePlacements.includes(placement)) return "hidden";
+    return policy.maintenance ? "maintenance" : "login";
+  }
   const entries = computeEntries(placement, policies, confirmedRole, true);
   if (!Object.prototype.hasOwnProperty.call(PLACEMENTS, id)) return "hidden";
   return entries[id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] || "hidden";

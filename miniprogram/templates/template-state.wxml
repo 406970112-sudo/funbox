@@ -1,5 +1,5 @@
 <template name="template-state">
-  <view class="fb-card template-state">
+  <view wx:if="{{message}}" class="fb-card template-state">
     <text>{{message}}</text>
     <button wx:if="{{message && message !== '正在确认入口…'}}" bindtap="retryTemplate">重新检查</button>
   </view>

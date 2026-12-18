@@ -44,11 +44,13 @@ App({
     const [prefix, feature] = match;
     const path = candidates.find(route => route.startsWith(prefix));
     this.stopFeatureAccess = watchFeatureAccess(feature, (access, source) => {
-      if (access === "available" || (source !== "live" && source !== "failed")) return;
+      // The page handles hidden entries, including audience restrictions.
+      // Only maintenance needs a separate launch notification.
+      if (access !== "maintenance" || source !== "live") return;
       const shown = currentRoute();
       if (shown && shown !== path) return;
       returnToTab("/pages/index/index", () => wx.showToast({
-        title: access === "maintenance" ? "该功能维护中" : "当前账号暂未开放此功能",
+        title: "该功能维护中",
         icon: "none",
       }));
     });

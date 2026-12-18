@@ -1,6 +1,7 @@
 const { request } = require("./request");
 const { getAccessToken } = require("./auth");
 const { createTemplatePage } = require("./template-page");
+const { returnToTab } = require("./tab-navigation");
 const { defaults, validate, catalog, usesSections } = require("./template-contract");
 const sha256 = require("../libs/js-sha256/sha256.min");
 
@@ -9,6 +10,7 @@ const cache = new Map();
 const messages = {
   checking: "正在确认入口…", hidden: "该入口暂未开放", maintenance: "功能维护中，请稍后再试",
   expired: "请重新登录", failed: "暂时无法确认入口状态", "load-failed": "页面暂时无法加载",
+  "navigation-failed": "暂时无法返回首页",
 };
 const initial = { layout: [], cover: "", templateReady: false, templateMessage: messages.checking };
 
@@ -32,15 +34,29 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
   const entry = catalog[key];
   const base = "/miniprogram/templates/" + key;
   const query = "?placement=" + encodeURIComponent(placement);
-  let current, timer, itemsTask;
+  let current, timer, itemsTask, pendingHome;
   const live = () => !!current && current() && (sections ? host.data.tplReady : host.data.templateReady);
   function clear(status) {
     current = null;
     if (itemsTask && itemsTask.abort) itemsTask.abort();
     itemsTask = null;
-    if (sections) onClear(status, messages[status] || "");
-    else host.setData({ ...initial, ...reset(), templateMessage: messages[status] || "" });
-    if (status === "expired" && getAccessToken() && expired) expired();
+    // Room links can require a signed-in origin without having a login flow of their own.
+    const goHome = entry.feature && (status === "hidden" || (status === "login" && !entry.login));
+    if (goHome && pendingHome) return;
+    pendingHome = null;
+    const message = goHome ? "" : messages[status] || "";
+    if (sections) onClear(status, message);
+    else host.setData({ ...initial, ...reset(), templateMessage: message });
+    if (goHome) {
+      clearInterval(timer);
+      const fail = () => {
+        if (pendingHome === fail) gate.revoke("navigation-failed");
+      };
+      pendingHome = fail;
+      returnToTab("/pages/index/index", undefined, fail);
+    } else if (expired && (status === "login" || (status === "expired" && getAccessToken()))) {
+      expired();
+    }
   }
   function denial(err) {
     if (err.statusCode === 401) return "expired";

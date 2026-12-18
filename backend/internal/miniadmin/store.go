@@ -102,6 +102,9 @@ func Open(db *sql.DB) (*Store, error) {
 			return nil, fmt.Errorf("migrate mini-program administration: %w", err)
 		}
 	}
+	if err := migratePointsLedger(db); err != nil {
+		return nil, fmt.Errorf("migrate points ledger: %w", err)
+	}
 	if err := migrateTemplates(db); err != nil {
 		return nil, fmt.Errorf("migrate mini templates: %w", err)
 	}

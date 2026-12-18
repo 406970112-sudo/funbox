@@ -13,15 +13,26 @@ const {
   ROLE_LABELS,
 } = require("../utils/admin");
 
+const { THEME_LABELS } = require("../../../utils/theme");
+
 const roles = ["normal", "vip", "svip"].map((id) => ({ id, label: ROLE_LABELS[id] }));
 const QUICK_REASONS = ["活动赠送", "内测体验", "客诉补偿", "到期调整"];
 
-function pointsView(points) {
-  return points && { ...points, latestDate: points.latest ? formatDate(points.latest.createdAt) : "" };
+const ledgerFilters = [
+  { id: "", label: "全部" }, { id: "income", label: "收入" },
+  { id: "expense", label: "支出" }, { id: "admin", label: "管理员调整" },
+];
+const emptyDraft = { amount: "", amountError: "", pointsReason: "", hasReason: false };
+
+function ledgerEntry(entry) {
+  const label = entry.source === "admin" ? (entry.delta < 0 ? "管理员扣除" : "管理员充值")
+    : entry.theme ? "兑换 · " + (THEME_LABELS[entry.theme] || entry.theme) : "每日签到奖励";
+  return { ...entry, label, date: formatDate(entry.createdAt) };
 }
 
-function amountError(value) {
-  return /^[1-9]\d{0,6}$/.test(value) && Number(value) <= 1000000 ? "" : "请输入 1～1000000 之间的整数";
+function amountError(value, deduct, balance) {
+  if (!/^[1-9]\d{0,6}$/.test(value) || Number(value) > 1000000) return "请输入 1～1000000 之间的整数";
+  return deduct && Number(value) > balance ? "扣除数量不能超过当前余额" : "";
 }
 
 function changeView(change) {
@@ -39,12 +50,17 @@ adminPage({
     user: null,
     canEdit: false,
     canManageGrants: false,
-    canTopUp: false,
+    canManagePoints: false,
     points: null,
-    amount: "",
-    amountError: "",
-    topUpReason: "",
-    toppingUp: false,
+    pointsPanel: "",
+    deduct: false,
+    ...emptyDraft,
+    adjusting: false,
+    ledgerFilters,
+    ledgerFilter: "",
+    ledger: null,
+    ledgerPages: [0],
+    loadingLedger: false,
     roles,
     quickReasons: QUICK_REASONS,
     selectedRole: "",
@@ -58,19 +74,27 @@ adminPage({
   async load({ api, active, session }) {
     if (!this.pageOptions.id) throw { code: "user_not_found" };
     const path = resource("/users", this.pageOptions.id);
-    const canTopUp = hasPermission(session, "users.points") && session.userId !== this.pageOptions.id;
+    const canManagePoints = hasPermission(session, "users.points") && session.userId !== this.pageOptions.id;
+    if (!canManagePoints && this.data.canManagePoints) {
+      this.setData({ canManagePoints: false, points: null, ledger: null, ...emptyDraft, pointsPanel: "", deduct: false });
+    }
     const [account, history, points] = await Promise.all([
       api(path),
       api(query(path + "/role-changes", { offset: 0, limit: PAGE_SIZE })),
-      canTopUp ? api(path + "/points").catch(error => {
+      canManagePoints ? api(path + "/points").catch(error => {
         if (error.statusCode === 401 || error.statusCode === 403) throw error;
         return null;
       }) : null,
     ]);
     if (!active()) return;
     this.applyUser(account.user, session);
-    this.setData({ canTopUp, points: pointsView(points) });
+    this.setData({ canManagePoints, points, ledger: null, ledgerPages: [0],
+      amountError: this.data.amount && points ? amountError(this.data.amount, this.data.deduct, points.balance) : "",
+    });
     this.applyChanges(history, []);
+    if (points && this.data.pointsPanel === "ledger") {
+      await this.fetchLedger({ api, active }, this.data.ledgerFilter, [0]);
+    }
   },
   applyUser(user, session) {
     this.setData({
@@ -110,41 +134,106 @@ adminPage({
       openPage("grants", { userId: this.data.user.id });
     }
   },
+  togglePoints({ currentTarget }) {
+    const { canManagePoints, points, pointsPanel, busy, refreshing } = this.data;
+    if (!canManagePoints || !points || busy || refreshing) return;
+    const panel = currentTarget.dataset.panel;
+    const next = panel === pointsPanel ? "" : panel;
+    this.setData({ pointsPanel: next, ledger: null, error: "" });
+    if (next === "ledger") return this.loadLedger("", [0]);
+  },
+  filterLedger({ currentTarget }) {
+    return this.loadLedger(currentTarget.dataset.filter, [0]);
+  },
+  turnLedger({ currentTarget }) {
+    const { ledger, ledgerPages } = this.data;
+    if (!ledger) return;
+    if (currentTarget.dataset.step === "prev") {
+      if (ledgerPages.length > 1) return this.loadLedger(this.data.ledgerFilter, ledgerPages.slice(0, -1));
+    } else if (ledger.hasMore) {
+      return this.loadLedger(this.data.ledgerFilter, ledgerPages.concat(ledger.entries[ledger.entries.length - 1].id));
+    }
+  },
+  loadLedger(filter, pages) {
+    if (!this.data.canManagePoints || this.data.pointsPanel !== "ledger" || this.data.refreshing) return;
+    return this.action(context => this.fetchLedger(context, filter, pages));
+  },
+  async fetchLedger({ api, active }, filter, pages) {
+    const paging = this.data.ledger && this.data.ledgerPages.length !== pages.length && filter === this.data.ledgerFilter;
+    this.setData({ loadingLedger: true, ledgerFilter: filter, ledgerPages: pages, ledger: paging ? this.data.ledger : null });
+    try {
+      const path = resource("/users", this.data.user.id) + "/points/ledger";
+      const result = await api(query(path, { filter, before: pages[pages.length - 1], limit: 5 }));
+      if (!active()) return;
+      const { amount, deduct } = this.data;
+      this.setData({
+        points: { balance: result.balance },
+        amountError: amount ? amountError(amount, deduct, result.balance) : "",
+        ledger: { entries: result.entries.map(ledgerEntry), hasMore: result.hasMore },
+      }, () => {
+        if (paging && active() && typeof wx.pageScrollTo === "function") {
+          wx.pageScrollTo({ selector: "#points-panel", duration: 160 });
+        }
+      });
+    } catch (error) {
+      if (error.statusCode === 401 || error.statusCode === 403) throw error;
+      if (active()) this.setData({ ledger: null });
+    } finally {
+      if (active()) this.setData({ loadingLedger: false });
+    }
+  },
+  retryLedger() {
+    return this.loadLedger(this.data.ledgerFilter, this.data.ledgerPages);
+  },
+  chooseDirection({ currentTarget }) {
+    const deduct = currentTarget.dataset.direction === "deduct";
+    if (this.data.busy || this.data.refreshing || deduct === this.data.deduct) return;
+    this.setData({ deduct, ...emptyDraft, error: "" });
+  },
   editAmount({ detail }) {
+    if (!this.data.points) return;
     const amount = String(detail.value).trim();
-    this.setData({ amount, amountError: amount ? amountError(amount) : "" });
+    this.setData({ amount, amountError: amount ? amountError(amount, this.data.deduct, this.data.points.balance) : "" });
   },
-  editTopUpReason({ detail }) {
-    this.setData({ topUpReason: detail.value });
+  editPointsReason({ detail }) {
+    this.setData({ pointsReason: detail.value, hasReason: !!detail.value.trim() });
   },
-  topUp() {
-    const { user, canTopUp, points, amount, topUpReason, refreshing } = this.data;
-    if (!user || !canTopUp || !points || refreshing) return;
-    const error = amountError(amount);
+  adjustPoints() {
+    const { user, canManagePoints, points, amount, pointsReason, refreshing, deduct, pointsPanel } = this.data;
+    if (!user || !canManagePoints || !points || refreshing || pointsPanel !== "adjust") return;
+    const error = amountError(amount, deduct, points.balance);
     if (error) {
       this.setData({ amountError: error });
       return;
     }
+    const reason = pointsReason.trim();
+    if (deduct && !reason) return toast("请填写扣除原因");
+    if (Array.from(reason).length > 100) return toast("原因或备注最多 100 字");
     return this.action(async ({ api, active }) => {
-      const content = "给「" + user.displayName + "」充值 " + amount + " 积分？\n账号 ID：" + user.id + "\n确认后立即到账。";
-      if (!await confirm("确认充值积分", content, "充值") || !active()) return;
-      const body = { amount: Number(amount), reason: topUpReason.trim() };
-      // Reuse the request ID if the server committed but the response was lost.
+      const verb = deduct ? "扣除" : "充值";
+      const after = points.balance + (deduct ? -Number(amount) : Number(amount));
+      const content = "「" + user.displayName + "」" + verb + " " + amount + " 积分\n账号 ID：" + user.id
+        + "\n余额：" + points.balance + " → " + after + (deduct ? "\n原因：" + reason : "");
+      if (!await confirm("确认" + verb + "积分", content, verb, deduct ? "#c74d38" : undefined) || !active()) return;
+      const body = { amount: Number(amount), reason };
+      if (deduct) body.operation = "deduct";
+      // Retrying after an ambiguous response must not apply the same change twice.
       const key = JSON.stringify([this.session.userId, user.id, body]);
-      if (this.pendingTopUp?.key !== key) {
-        this.pendingTopUp = { key, requestId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) };
+      if (this.pendingAdjustment?.key !== key) {
+        this.pendingAdjustment = { key, requestId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) };
       }
-      this.setData({ toppingUp: true });
+      if (deduct) body.expectedBalance = points.balance;
+      this.setData({ adjusting: true });
       try {
         const result = await api(resource("/users", user.id) + "/points", {
-          method: "POST", data: { ...body, requestId: this.pendingTopUp.requestId },
+          method: "POST", data: { ...body, requestId: this.pendingAdjustment.requestId },
         });
         if (!active()) return;
-        this.pendingTopUp = null;
-        this.setData({ points: pointsView(result), amount: "", topUpReason: "", amountError: "" });
-        toast("已充值 " + amount + " 积分");
+        this.pendingAdjustment = null;
+        this.setData({ points: result, ...emptyDraft, pointsPanel: "", deduct: false });
+        toast("已" + verb + " " + amount + " 积分");
       } finally {
-        if (active()) this.setData({ toppingUp: false });
+        if (active()) this.setData({ adjusting: false });
       }
     });
   },

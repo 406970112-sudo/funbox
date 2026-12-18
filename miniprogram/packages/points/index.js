@@ -78,7 +78,7 @@ Page(withTemplate("account.points", {
     }));
     const history = wallet.history.map(h => ({
       ...h,
-      label: h.source === "admin" ? "管理员充值"
+      label: h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
         : h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
     }));
     const state = getThemeState();

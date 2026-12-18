@@ -12,7 +12,6 @@ test("the payment icon remains visible on a white workbench card", () => {
   const image = markup.match(/<image\b[^>]*item\.id === 'xpay'[^>]*>/)?.[0];
   assert.ok(image, "missing payment icon");
   const src = image.match(/src="([^"]+)"/)[1];
-  const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "..", src)));
 
   // Without a solid icon background the transparent PNG sits on the white card.
   const classes = image.match(/class="([^"]+)"/)[1].split(/\s+/);
@@ -20,12 +19,34 @@ test("the payment icon remains visible on a white workbench card", () => {
   for (const [, name, rules] of styles.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/g)) {
     if (classes.includes(name)) background = rules.match(/background(?:-color)?:\s*#([\da-f]{6})\b/i)?.[1] ?? background;
   }
+  assertVisible(src, background);
+});
+
+function assertVisible(src, background) {
+  const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "..", src)));
   const rgb = Buffer.from(background, "hex");
   let visible = 0;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] >= 128 && rgb.some((channel, j) => Math.abs(channel - data[i + j]) > 64)) visible++;
   }
   assert.ok(visible > width * height * 0.1, `${src} blends into #${background} (${visible} visible pixels)`);
+  return data;
+}
+
+test("theme, templates and grants use distinct local icons available with the admin package", () => {
+  const folder = "packages/admin/workbench/icons";
+  const { include, ignore } = require("../project.config.json").packOptions;
+  assert.ok(include.some(entry => entry.type === "folder" && entry.value === folder));
+  const markup = page => fs.readFileSync(path.join(__dirname, "../packages/admin", page, "index.wxml"), "utf8");
+  assert.ok(markup("workbench").includes('src="./icons/{{item.id}}.png"'));
+  assert.ok(markup("users").includes('src="../workbench/icons/grants.png"'));
+  assert.ok(markup("templates").includes('src="../workbench/icons/templates.png"'));
+  const pixels = ["theme", "templates", "grants"].map(id => {
+    const src = folder + "/" + id + ".png";
+    assert.ok(!ignore.some(entry => src === entry.value || src.startsWith(entry.value + "/")));
+    return assertVisible(src, "ffffff");
+  });
+  assert.equal(new Set(pixels.map(data => data.toString("base64"))).size, 3);
 });
 
 test("real workbench template routes to payment settings, checks current permission and clears drafts", async t => {

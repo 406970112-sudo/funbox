@@ -47,11 +47,6 @@ CREATE TABLE IF NOT EXISTS mini_points_topups (
  UNIQUE(operator_id,request_id)
 );
 CREATE INDEX IF NOT EXISTS mini_topups_latest ON mini_points_topups(user_id,id);
--- Preserve insertion order even when a top-up and redemption happen in the same second.
-CREATE VIEW IF NOT EXISTS mini_points_ledger AS
- SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id FROM mini_points
- UNION ALL
- SELECT user_id, NULL, NULL, amount, created, after_point_id, id FROM mini_points_topups;
 CREATE TABLE IF NOT EXISTS mini_theme_orders (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), theme TEXT NOT NULL,
  openid TEXT NOT NULL, product TEXT NOT NULL, fen INTEGER NOT NULL CHECK(fen=10),
@@ -65,6 +60,37 @@ CREATE TABLE IF NOT EXISTS mini_theme_ownership (
  order_id TEXT UNIQUE REFERENCES mini_theme_orders(id), created INTEGER NOT NULL,
  PRIMARY KEY(user_id,theme)
 );`
+
+// Keep existing credits and request IDs intact. The view must change atomically
+// with the column so a debit can never be counted as a credit.
+func migratePointsLedger(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var hasDirection bool
+	if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('mini_points_topups') WHERE name='direction')`).Scan(&hasDirection); err != nil {
+		return err
+	}
+	if !hasDirection {
+		_, err = tx.Exec(`ALTER TABLE mini_points_topups ADD COLUMN direction INTEGER NOT NULL DEFAULT 1
+			CHECK(direction=1 OR (direction=-1 AND length(trim(reason))>0));
+			DROP VIEW IF EXISTS mini_points_ledger;`)
+		if err != nil {
+			return err
+		}
+	}
+	// Preserve insertion order even for multiple adjustments and redemptions in one second.
+	_, err = tx.Exec(`CREATE VIEW IF NOT EXISTS mini_points_ledger AS
+		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id FROM mini_points
+		UNION ALL
+		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id FROM mini_points_topups`)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
 type PointsEntry struct {
 	Delta  int    `json:"delta"`

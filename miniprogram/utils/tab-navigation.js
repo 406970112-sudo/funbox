@@ -22,13 +22,13 @@ const TAB_LIST = [
 
 // A subpage may have been opened from any panel, regardless of the root URL.
 // Return to the mounted page and let it apply the explicit target on show.
-function returnToTab(url, success) {
+function returnToTab(url, success, fail) {
   const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
   const root = pages[0];
   const index = TAB_LIST.findIndex(item => item.pagePath === url);
+  const switchTab = () => wx.switchTab({ url, ...(success && { success }), ...(fail && { fail }) });
   if (index < 0 || !root || typeof root.selectTab !== "function") {
-    wx.switchTab(success ? { url, success } : { url });
-    return;
+    return switchTab();
   }
   if (pages.length === 1) {
     root.selectTab(index);
@@ -39,9 +39,10 @@ function returnToTab(url, success) {
   wx.navigateBack({
     delta: pages.length - 1,
     success,
-    fail() {
+    fail(error) {
       delete root.pendingTab;
-      wx.switchTab({ url, success });
+      if (fail && /cancel/i.test(error && error.errMsg)) return fail(error);
+      switchTab();
     },
   });
 }

@@ -27,6 +27,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
 	register("GET /api/v1/mini-admin/users/{userID}", miniadmin.UsersRead, api.handleAdminUser)
 	register("GET /api/v1/mini-admin/users/{userID}/points", miniadmin.UsersPoints, api.handleMiniAdminPoints)
+	register("GET /api/v1/mini-admin/users/{userID}/points/ledger", miniadmin.UsersPoints, api.handleMiniAdminPointsLedger)
 	register("POST /api/v1/mini-admin/users/{userID}/points", miniadmin.UsersPoints, api.handleMiniAdminPoints)
 	register("PUT /api/v1/mini-admin/users/{userID}/role", miniadmin.UsersRole, api.handleUpdateAdminUserRole)
 	register("GET /api/v1/mini-admin/users/{userID}/role-changes", miniadmin.UsersRead, api.handleAdminUserRoleChanges)
@@ -76,16 +77,39 @@ func (s *Server) withMiniAdmin(permission string, next http.HandlerFunc) http.Ha
 
 func (s *Server) handleMiniAdminPoints(w http.ResponseWriter, r *http.Request) {
 	operator, _ := authenticatedUserFromContext(r.Context())
-	var request *miniadmin.TopUpRequest
+	var request *miniadmin.PointsAdjustment
 	if r.Method == http.MethodPost {
-		request = &miniadmin.TopUpRequest{}
+		request = &miniadmin.PointsAdjustment{}
 		if err := decodeJSONBody(r, request); err != nil {
 			writeRequestBodyError(w, err)
 			return
 		}
 	}
 	result, err := s.authService.MiniAdmin().AdminPoints(r.Context(), operator.ID, r.PathValue("userID"), request)
+	writePointsResult(w, result, err)
+}
+
+func (s *Server) handleMiniAdminPointsLedger(w http.ResponseWriter, r *http.Request) {
+	operator, _ := authenticatedUserFromContext(r.Context())
+	query := r.URL.Query()
+	limit, err := parseNonNegativeInt(query.Get("limit"), 20)
+	before, beforeErr := parseNonNegativeInt(query.Get("before"), 0)
+	if err != nil || beforeErr != nil {
+		writePointsResult(w, nil, miniadmin.ErrLedgerQuery)
+		return
+	}
+	result, err := s.authService.MiniAdmin().AdminPointsLedger(r.Context(), operator.ID, r.PathValue("userID"), query.Get("filter"), before, limit)
+	writePointsResult(w, result, err)
+}
+
+func writePointsResult(w http.ResponseWriter, result any, err error) {
 	switch {
+	case errors.Is(err, miniadmin.ErrLedgerQuery):
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "points_ledger_invalid"})
+	case errors.Is(err, miniadmin.ErrInsufficient):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "points_insufficient"})
+	case errors.Is(err, miniadmin.ErrBalanceChanged):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "points_balance_changed"})
 	case errors.Is(err, miniadmin.ErrPermissionInvalid):
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "mini_admin_forbidden"})
 	case errors.Is(err, miniadmin.ErrTopUpInvalid):

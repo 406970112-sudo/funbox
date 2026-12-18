@@ -3,8 +3,15 @@
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
   <view class="admin-page-head">
-    <text class="admin-heading">{{tpl.sections.search.pageTitle}}</text>
-    <view wx:if="{{ready}}" class="admin-count-pill">共 {{total}} 人</view>
+    <view class="admin-split">
+      <text class="admin-heading">{{tpl.sections.search.pageTitle}}</text>
+      <view wx:if="{{ready}}" class="admin-count-pill">共 {{total}} 人</view>
+    </view>
+    <view wx:if="{{ready && canManageGrants}}" class="admin-link users-grants" hover-class="fb-tap-btn" bindtap="openGrants" role="button">
+      <image class="users-grants-icon" src="../workbench/icons/grants.png" mode="aspectFit" aria-hidden="true" />
+      管理员授权
+      <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
+    </view>
   </view>
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">

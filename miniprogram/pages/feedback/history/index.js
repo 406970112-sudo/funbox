@@ -17,7 +17,6 @@ Page({
   },
   retryTemplate() {
     const token = getAccessToken();
-    if (!token) return this.redirectToLogin();
     if (token !== this.sessionToken) this.requestedPage = 1;
     this.sessionToken = token;
     if (!this.runtime) this.runtime = createRuntime(this, "feedback.history", "profile", {

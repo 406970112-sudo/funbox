@@ -1,1 +1,13 @@
 @import "../shared.wxss";
+
+.users-grants {
+  height: 64rpx;
+  padding: 0 20rpx 0 12rpx;
+  background: var(--fb-surface);
+  font-size: 24rpx;
+}
+
+.users-grants-icon {
+  width: 42rpx;
+  height: 42rpx;
+}

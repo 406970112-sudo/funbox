@@ -174,7 +174,7 @@ adminPage({
     const choices = new Set(this.data.selected || []);
     if (choices.has(id)) {
       if (id === "users.read" && requiresUserLookup(choices)) {
-        toast("请先取消「调整会员」和「充值积分」权限");
+        toast("请先取消「调整会员」和「积分管理」权限");
         return;
       }
       choices.delete(id);

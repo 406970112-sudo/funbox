@@ -11,7 +11,7 @@ const { discoverPath } = require("../utils/discover-entries");
 test("shared artwork uses the asset cache, meetup-specific icons and covers stay packaged", () => {
   const read = file => fs.readFileSync(path.join(__dirname, "..", file));
   const entry = "illustrations/meetup-entry.png";
-  for (const file of ["pages/index/panel.wxml", "templates/discover-entry.wxml", "packages/admin/workbench/index.wxml"]) {
+  for (const file of ["pages/index/panel.wxml", "templates/discover-entry.wxml"]) {
     assert.ok(read(file).toString().includes(entry), file);
   }
   const template = read("packages/meetups/shared.wxml").toString();

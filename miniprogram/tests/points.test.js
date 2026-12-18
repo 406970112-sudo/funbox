@@ -206,12 +206,12 @@ test("replacement, manual choice, background expiry and logout cannot leave a st
   assert.equal(theme.getThemeChoices().includes("qixi"), false);
 });
 
-test("points history distinguishes admin top-ups from daily rewards", async t => {
+test("points history distinguishes credits, deductions and daily rewards", async t => {
   const { page, wallet } = setup(t);
-  wallet.history = [{ delta: 10, source: "admin" }, { delta: 10 }];
+  wallet.history = [{ delta: 10, source: "admin" }, { delta: -10, source: "admin" }, { delta: 10 }];
   page.onLoad({ view: "history" });
   await page.onShow();
-  assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "每日签到奖励"]);
+  assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "管理员扣除", "每日签到奖励"]);
 });
 
 test("sign-in toast excludes top-ups received since opening the wallet", async t => {

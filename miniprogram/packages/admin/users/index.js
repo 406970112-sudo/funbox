@@ -5,8 +5,9 @@ const filters = [{ id: "", label: "全部" }, ...Object.entries(ROLE_LABELS).map
 adminPage({
   templateKey: "admin.users",
   required: "users.read",
-  data: { search: "", submitted: "", role: "", filters, items: [], offset: 0, total: 0 },
+  data: { search: "", submitted: "", role: "", filters, items: [], offset: 0, total: 0, canManageGrants: false },
   load(context) {
+    this.setData({ canManageGrants: context.session.owner });
     return this.loadItems(context, true);
   },
   async loadItems({ api, active }, reset) {
@@ -46,5 +47,8 @@ adminPage({
   },
   openUser(event) {
     openPage("user", event.currentTarget.dataset.id);
+  },
+  openGrants() {
+    if (this.data.ready && this.session?.owner) openPage("grants");
   },
 });

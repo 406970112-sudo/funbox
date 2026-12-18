@@ -60,11 +60,12 @@ for (const key of ["feedback.history", "meetups.list"]) {
 }
 
 function runtime(t, key, placement) {
-  const requests = [];
+  const requests = [], redirects = [];
   let token = "account";
   global.wx = {
     getStorageSync: id => id === "accessToken" ? token : null,
     setStorageSync() {},
+    switchTab({ url }) { redirects.push(url); },
     request(options) {
       requests.push(options);
       return { abort() { options.aborted = true; } };
@@ -95,11 +96,11 @@ function runtime(t, key, placement) {
   const spec = structuredClone(defaults[key]);
   spec.blocks[0].title = "测试版本";
   const envelope = { pageKey: key, revision: 6, releaseId: 4, ...validate(key, spec) };
-  return { controller, requests, data: host.data, reply, policy, envelope };
+  return { controller, requests, data: host.data, reply, policy, envelope, redirects };
 }
 
 test("actual runtime ignores cached layouts while hidden and aborts an in-flight business request on revocation", async t => {
-  const { controller, requests, data, reply, policy, envelope } = runtime(t, "meetups.list", "recent");
+  const { controller, requests, data, reply, policy, envelope, redirects } = runtime(t, "meetups.list", "recent");
   const first = controller.show();
   await policy();
   await reply("meetups.list?placement=recent", envelope);
@@ -110,6 +111,8 @@ test("actual runtime ignores cached layouts while hidden and aborts an in-flight
   await policy({ enabled: false });
   await refresh;
   assert.equal(task.aborted, true);
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+  assert.equal(data.templateMessage, "");
   await reply("meetups.list/items", { rows: [1] });
   await first;
   assert.deepEqual(data.rows, []);
@@ -128,11 +131,13 @@ test("actual runtime ignores cached layouts while hidden and aborts an in-flight
 });
 
 test("policy changes between check and download clear the screen, then recover on the next live approval", async t => {
-  const { controller, requests, data, reply, policy, envelope } = runtime(t, "feedback.history", "profile");
+  const { controller, requests, data, reply, policy, envelope, redirects } = runtime(t, "feedback.history", "profile");
   const first = controller.show();
   await policy();
   await reply("feedback.history?", { error: "mini_feature_restricted" }, 403);
   await first;
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+  assert.equal(data.templateMessage, "");
   assert.equal(requests.length, 0);
   assert.equal(data.templateReady, false);
   const second = controller.refresh();
@@ -142,6 +147,7 @@ test("policy changes between check and download clear the screen, then recover o
   await second;
   assert.equal(data.templateReady, false);
   assert.match(data.templateMessage, /维护/);
+  assert.equal(redirects.length, 1);
   assert.deepEqual(data.layout, []);
 });
 
@@ -164,9 +170,10 @@ test("cover integrity is checked before attaching a template and no private data
 });
 
 test("unsupported meetup placement fails closed without starting any request", async t => {
-  const { controller, requests, data } = runtime(t, "meetups.list", "invalid");
+  const { controller, requests, data, redirects } = runtime(t, "meetups.list", "invalid");
   await controller.show();
   assert.equal(requests.length, 0);
   assert.equal(data.templateReady, false);
-  assert.match(data.templateMessage, /暂未开放/);
+  assert.equal(data.templateMessage, "");
+  assert.deepEqual(redirects, ["/pages/index/index"]);
 });

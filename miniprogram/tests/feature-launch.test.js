@@ -35,11 +35,20 @@ test("shared feature pages honor maintenance on launch while a hidden shortcut d
   assert.equal(stopped, true);
 });
 
+test("launch leaves audience redirects to the page and ignores stale maintenance", () => {
+  redirects.length = 0;
+  currentPath = "packages/meetups/create/index";
+  app.onShow({ path: currentPath });
+  watched.update("restricted", "live");
+  watched.update("maintenance", "failed");
+  assert.deepEqual(redirects, []);
+});
+
 test("a late access response cannot redirect a user who has left the feature", () => {
   redirects.length = 0;
   currentPath = "packages/meme/detail/index";
   app.onShow({ path: currentPath });
   currentPath = "pages/profile/index";
-  watched.update("restricted", "live");
+  watched.update("maintenance", "live");
   assert.deepEqual(redirects, []);
 });

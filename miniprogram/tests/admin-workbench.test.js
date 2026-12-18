@@ -42,7 +42,7 @@ function createPage(name, options = {}) {
   delete require.cache[file];
   require(file);
   const mount = () => {
-    const page = { ...definition, data: { ...definition.data }, setData(patch) { Object.assign(this.data, patch); } };
+    const page = { ...definition, data: { ...definition.data }, setData(patch, done) { Object.assign(this.data, patch); if (done) done(); } };
     Object.defineProperties(page, { route: { value: "packages/admin/" + name + "/index" }, remount: { value: mount } });
     page.onLoad(options);
     return page;
@@ -66,7 +66,7 @@ test("workbench shows only modules granted to the mini-program session", async (
   assert.equal(env.requests[0].header.Authorization, "Bearer mini-admin-token");
 });
 
-test("meetup shortcut and 组队 search open the same editor and publish all three placements", async () => {
+test("meetups are managed through the feature list with 组队 search and all three placements", async () => {
   const placements = ["home", "discover", "recent"];
   const feature = { id: "meetups", name: "好友组局", placements, visiblePlacements: placements,
     enabled: true, audience: "all", maintenance: false, revision: 2 };
@@ -78,7 +78,9 @@ test("meetup shortcut and 组队 search open the same editor and publish all thr
   });
   const workbench = createPage("workbench");
   await workbench.onShow();
+  assert.deepEqual(workbench.data.modules.map(m => m.id), ["features", "theme"]);
   workbench.openModule(event({ id: "meetups" }));
+  workbench.openModule(event({ id: "features" }));
   const list = createPage("features");
   await list.onShow();
   for (const value of ["组队", "好友组队", "好友组局", "meetups"]) {
@@ -86,7 +88,7 @@ test("meetup shortcut and 组队 search open the same editor and publish all thr
     assert.deepEqual(list.data.items.map(item => item.id), ["meetups"]);
   }
   list.openFeature(event({ id: "meetups" }));
-  assert.deepEqual(env.navigation, Array(2).fill("/packages/admin/feature/index?id=meetups"));
+  assert.deepEqual(env.navigation, ["/packages/admin/features/index", "/packages/admin/feature/index?id=meetups"]);
   const editor = createPage("feature", { id: "meetups" });
   await editor.onShow();
   assert.deepEqual(editor.data.placements.map(item => item.name), ["首页", "发现", "最近使用"]);
@@ -170,6 +172,33 @@ test("feedback screenshots use the authorized API and reply completes the feedba
   assert.deepEqual(env.requests.at(-1).data, { status: "resolved", reply });
   assert.equal(page.data.item.status, "resolved");
   assert.equal(env.requests.filter((request) => request.method === "POST").length, 2);
+});
+
+test("only owners can reach grants from user management, including after permissions refresh", async () => {
+  let owner = true;
+  const env = harness({
+    "GET /mini-admin/session": () => ({ owner, permissions: ["users.read"] }),
+    "GET /mini-admin/summary": { summary: { usersTotal: 0, grantsTotal: 1 } },
+    "GET /mini-admin/users": { users: [], total: 0 },
+  });
+  const work = createPage("workbench");
+  await work.onShow();
+  assert.deepEqual(work.data.modules.map(m => m.id), ["features", "theme", "templates", "feedback", "users", "xpay"]);
+  work.openModule(event({ id: "grants" }));
+  work.openModule(event({ id: "users" }));
+  const users = createPage("users");
+  await users.onShow();
+  assert.equal(users.data.canManageGrants, true);
+  users.openGrants();
+  owner = false;
+  await users.onShow();
+  assert.equal(users.data.canManageGrants, false);
+  users.openGrants();
+  assert.deepEqual(env.navigation, ["/packages/admin/users/index", "/packages/admin/grants/index"]);
+  const grants = createPage("grants");
+  await grants.onShow();
+  assert.equal(grants.data.denied, true);
+  assert.ok(!env.requests.some(r => r.route.includes("/grants")));
 });
 
 test("authorization confirmation cannot be submitted after switching accounts", async () => {
@@ -416,7 +445,7 @@ test("points grants include and lock user lookup independently of membership", a
   assert.equal(locked(), false);
 });
 
-function userDetail(session, post) {
+function userDetail(session, post, ledger) {
   const path = "/mini-admin/users/" + accountId;
   const env = harness({
     "GET /mini-admin/session": session,
@@ -424,6 +453,7 @@ function userDetail(session, post) {
     ["GET " + path + "/role-changes"]: { changes: [], total: 0 },
     ["GET " + path + "/points"]: { balance: 12 },
     ["POST " + path + "/points"]: post,
+    ["GET " + path + "/points/ledger"]: ledger,
   });
   return { ...env, page: createPage("user", { id: accountId }) };
 }
@@ -433,8 +463,10 @@ test("top-ups require a separate permission and another account", async () => {
     const { page, requests } = userDetail(session);
     await page.onShow();
     assert.equal(page.data.ready, true);
-    assert.equal(page.data.canTopUp, false);
-    assert.ok(!requests.some(r => r.route.endsWith("/points")));
+    assert.equal(page.data.canManagePoints, false);
+    await page.togglePoints(event({ panel: "ledger" }));
+    assert.equal(page.data.pointsPanel, "");
+    assert.ok(!requests.some(r => r.route.includes("/points")));
   }
 });
 
@@ -446,19 +478,20 @@ test("top-up validates the amount, confirms once and retries the same credit aft
   });
   await page.onShow();
   assert.equal(page.data.canEdit, false);
-  assert.equal(page.data.canTopUp, true);
+  assert.equal(page.data.canManagePoints, true);
   assert.equal(page.data.points.balance, 12);
+  page.togglePoints(event({ panel: "adjust" }));
   const edit = value => page.editAmount(event({}, { value }));
   for (const invalid of ["0", "-1", "0.5", "1e2", "1000001"]) {
     edit(invalid);
-    await page.topUp();
+    await page.adjustPoints();
     assert.ok(page.data.amountError);
   }
   edit("38");
-  page.editTopUpReason(event({}, { value: "  活动奖励  " }));
+  page.editPointsReason(event({}, { value: "  活动奖励  " }));
   const submit = async () => {
-    const pending = page.topUp();
-    page.topUp();
+    const pending = page.adjustPoints();
+    page.adjustPoints();
     confirm();
     await pending;
   };
@@ -472,7 +505,9 @@ test("top-up validates the amount, confirms once and retries the same credit aft
   assert.equal(posts[0].data.reason, "活动奖励");
   assert.equal(page.data.points.balance, 50);
   assert.equal(page.data.amount, "");
-  assert.equal(page.data.topUpReason, "");
+  assert.equal(page.data.pointsReason, "");
+  assert.equal(page.data.pointsPanel, "");
+  page.togglePoints(event({ panel: "adjust" }));
   edit("38");
   await submit();
   assert.notEqual(requests.at(-1).data.requestId, posts[0].data.requestId);
@@ -481,16 +516,130 @@ test("top-up validates the amount, confirms once and retries the same credit aft
 test("cancelling or switching accounts during the top-up confirmation never credits points", async () => {
   const { page, requests, confirm, setToken } = userDetail({ owner: true, userId: "owner" });
   await page.onShow();
+  page.togglePoints(event({ panel: "adjust" }));
   page.editAmount(event({}, { value: "10" }));
-  let pending = page.topUp();
+  let pending = page.adjustPoints();
   await page.onPullDownRefresh();
   confirm(false);
   await pending;
   assert.equal(page.data.busy, false);
-  pending = page.topUp();
+  pending = page.adjustPoints();
   setToken("other");
   confirm();
   await pending;
   assert.equal(page.data.denied, true);
   assert.ok(requests.every(request => request.method === "GET"));
+});
+
+test("deduction requires a reason and available balance, confirms the account and retries safely", async () => {
+  let attempts = 0;
+  const { page, requests } = userDetail({ owner: true, userId: "owner" }, () => {
+    if (++attempts === 1) throw new Error("connection lost");
+    return { balance: 0 };
+  });
+  let modal;
+  wx.showModal = options => { modal = options; };
+  await page.onShow();
+  page.togglePoints(event({ panel: "adjust" }));
+  const amount = value => page.editAmount(event({}, { value }));
+  const reason = value => page.editPointsReason(event({}, { value }));
+  amount("5");
+  reason("赠送");
+  page.chooseDirection(event({ direction: "deduct" }));
+  assert.equal(page.data.amount, "");
+  assert.equal(page.data.pointsReason, "");
+  amount("13");
+  assert.match(page.data.amountError, /余额/);
+  await page.adjustPoints();
+  amount("12");
+  reason("   ");
+  await page.adjustPoints();
+  reason("字".repeat(101));
+  await page.adjustPoints();
+  assert.equal(modal, undefined);
+  reason(" 重复发放 ");
+  const submit = async accepted => {
+    const pending = page.adjustPoints();
+    page.adjustPoints();
+    assert.equal(modal.confirmText, "扣除");
+    assert.match(modal.content, /12 → 0/);
+    assert.ok(modal.content.includes(accountId));
+    assert.match(modal.content, /重复发放/);
+    modal.success({ confirm: accepted });
+    await pending;
+  };
+  await submit(false);
+  assert.equal(attempts, 0);
+  await submit(true);
+  assert.equal(page.data.points.balance, 12);
+  await submit(true);
+  const posts = requests.filter(r => r.method === "POST");
+  assert.equal(posts.length, 2);
+  assert.ok(posts[0].data.requestId);
+  assert.deepEqual(posts[1].data, posts[0].data);
+  assert.deepEqual(posts[0].data, { operation: "deduct", expectedBalance: 12, amount: 12, reason: "重复发放", requestId: posts[0].data.requestId });
+  assert.equal(page.data.points.balance, 0);
+  assert.equal(page.data.pointsPanel, "");
+  assert.equal(page.data.deduct, false);
+});
+
+test("points ledger loads on demand, filters and pages independently of membership history", async () => {
+  const { page, requests } = userDetail({ userId: "ops", permissions: ["users.read", "users.points"] }, null, ({ url }) => {
+    const params = new URL(url).searchParams;
+    assert.equal(params.get("limit"), "5");
+    if (params.get("filter") === "income") return { balance: 8, entries: [] };
+    if (params.get("before") === "3") return { balance: 8, entries: [
+      { id: 2, delta: -10, theme: "new-year", balance: 0 }, { id: 1, delta: 10, source: "sign", balance: 10 },
+    ] };
+    return { balance: 8, hasMore: true, entries: [
+      { id: 4, delta: -2, source: "admin", balance: 8, reason: "重复", operatorName: "甲" },
+      { id: 3, delta: 10, source: "admin", balance: 10 },
+    ] };
+  });
+  await page.onShow();
+  assert.equal(page.data.pointsPanel, "");
+  assert.ok(!requests.some(r => r.route.endsWith("/ledger")));
+  await page.togglePoints(event({ panel: "ledger" }));
+  assert.equal(page.data.points.balance, 8);
+  assert.deepEqual(page.data.ledger.entries.map(e => e.label), ["管理员扣除", "管理员充值"]);
+  assert.equal(page.data.ledger.entries[0].reason, "重复");
+  const scrolled = [];
+  wx.pageScrollTo = ({ selector }) => scrolled.push(selector);
+  const next = page.turnLedger(event({ step: "next" }));
+  assert.equal(page.data.loadingLedger, true);
+  assert.equal(page.data.ledger.entries[0].id, 4);
+  await next;
+  assert.deepEqual(scrolled, ["#points-panel"]);
+  assert.deepEqual(page.data.ledger.entries.map(e => e.label), ["兑换 · 喜羊迎春", "每日签到奖励"]);
+  assert.equal(page.data.offset, 0);
+  await page.turnLedger(event({ step: "prev" }));
+  assert.equal(page.data.ledger.entries[0].id, 4);
+  await page.filterLedger(event({ filter: "income" }));
+  assert.deepEqual(page.data.ledgerPages, [0]);
+  assert.deepEqual(page.data.ledger.entries, []);
+  await page.togglePoints(event({ panel: "ledger" }));
+  assert.equal(page.data.pointsPanel, "");
+});
+
+test("ledger failure can retry inline and losing points permission clears private records", async () => {
+  const session = { userId: "ops", permissions: ["users.read", "users.points"] };
+  let failed = false;
+  const { page } = userDetail(session, null, () => {
+    if (!failed) {
+      failed = true;
+      throw new Error("offline");
+    }
+    return { entries: [{ id: 1, source: "admin", reason: "内部备注", delta: 12 }], balance: 12 };
+  });
+  await page.onShow();
+  await page.togglePoints(event({ panel: "ledger" }));
+  assert.equal(page.data.ledger, null);
+  assert.equal(page.data.ready, true);
+  await page.retryLedger();
+  assert.equal(page.data.ledger.entries[0].reason, "内部备注");
+  session.permissions = ["users.read"];
+  await page.onPullDownRefresh();
+  assert.equal(page.data.pointsPanel, "");
+  assert.equal(page.data.ledger, null);
+  assert.equal(page.data.points, null);
 });

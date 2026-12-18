@@ -29,25 +29,73 @@
             <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
           </view>
         </view>
-        <view wx:if="{{canTopUp}}" class="fb-card admin-panel admin-stack{{region.skin}}">
+        <view wx:if="{{canManagePoints}}" id="points-panel" class="fb-card admin-panel admin-stack{{region.skin}}">
           <view class="admin-split">
-            <text class="admin-item-title">充值积分</text>
-            <text wx:if="{{points}}" class="admin-pill admin-pill--primary">余额 {{points.balance}} 积分</text>
+            <view class="admin-grow">
+              <text class="admin-meta">积分余额</text>
+              <text wx:if="{{points}}" class="admin-item-title points-balance">{{points.balance}}</text>
+              <text wx:else class="admin-meta">加载失败，请下拉刷新</text>
+            </view>
+            <block wx:if="{{points}}">
+              <view class="admin-link admin-link--muted points-link" hover-class="fb-tap-btn" data-panel="ledger"
+                bindtap="togglePoints" role="button" aria-expanded="{{pointsPanel === 'ledger'}}">{{pointsPanel === 'ledger' ? '收起流水' : '积分流水'}}</view>
+              <view class="admin-link points-link" hover-class="fb-tap-btn" data-panel="adjust"
+                bindtap="togglePoints" role="button" aria-expanded="{{pointsPanel === 'adjust'}}">{{pointsPanel === 'adjust' ? '收起调整' : '调整积分'}}</view>
+            </block>
           </view>
-          <block wx:if="{{points}}">
-            <view wx:if="{{points.latest}}">
-              <text class="admin-meta">最近充值 +{{points.latest.amount}} · {{points.latestDate}}</text>
-              <text wx:if="{{points.latest.reason}}" class="admin-meta">备注：{{points.latest.reason}}</text>
+          <block wx:if="{{points && pointsPanel === 'adjust'}}">
+            <view class="fb-spring-seg admin-seg" role="group" aria-label="调整方式">
+              <view class="fb-spring-thumb points-thumb" style="transform: translateX({{deduct ? '100%' : '0'}});"></view>
+              <view class="admin-seg-item {{!deduct ? 'admin-seg-item--active' : ''}}" data-direction="credit"
+                bindtap="chooseDirection" role="radio" aria-checked="{{!deduct}}">充值积分</view>
+              <view class="admin-seg-item {{deduct ? 'admin-seg-item--active points-danger' : ''}}" data-direction="deduct"
+                bindtap="chooseDirection" role="radio" aria-checked="{{deduct}}">扣除积分</view>
             </view>
             <input class="admin-input" type="number" value="{{amount}}" maxlength="-1" disabled="{{busy || refreshing}}"
-              placeholder="输入充值积分数（1～1000000）" placeholder-class="admin-placeholder" bindinput="editAmount" aria-label="充值积分数" />
+              placeholder="{{deduct ? '扣除' : '充值'}}数量（1～1000000）" placeholder-class="admin-placeholder" bindinput="editAmount" aria-label="积分数量" />
             <text wx:if="{{amountError}}" class="admin-inline-error">{{amountError}}</text>
-            <input class="admin-input" value="{{topUpReason}}" maxlength="100" disabled="{{busy || refreshing}}"
-              placeholder="内部备注（选填，最多 100 字）" placeholder-class="admin-placeholder" bindinput="editTopUpReason" aria-label="充值备注" />
-            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || refreshing || !amount || !!amountError}}"
-              loading="{{toppingUp}}" bindtap="topUp">充值积分</button>
+            <text wx:elif="{{amount}}" class="admin-meta">{{deduct ? '扣除' : '充值'}}后余额 {{deduct ? points.balance - amount : points.balance + amount * 1}} 积分</text>
+            <input class="admin-input" value="{{pointsReason}}" maxlength="100" disabled="{{busy || refreshing}}"
+              placeholder="{{deduct ? '扣除原因（必填，仅管理员可见）' : '内部备注（选填，最多 100 字）'}}" placeholder-class="admin-placeholder"
+              bindinput="editPointsReason" aria-label="{{deduct ? '扣除原因' : '充值备注'}}" />
+            <button class="admin-primary {{deduct ? 'points-deduct' : ''}}" hover-class="fb-tap-btn"
+              disabled="{{busy || refreshing || !amount || !!amountError || (deduct && !hasReason)}}"
+              loading="{{adjusting}}" bindtap="adjustPoints">{{deduct ? '确认扣除积分' : '确认充值积分'}}</button>
           </block>
-          <text wx:else class="admin-meta">余额加载失败，请下拉刷新后重试。</text>
+          <block wx:elif="{{points && pointsPanel === 'ledger'}}">
+            <view class="admin-tab-row" role="group" aria-label="筛选积分流水">
+              <view wx:for="{{ledgerFilters}}" wx:key="id" class="admin-chip {{ledgerFilter === item.id ? 'admin-chip--active' : ''}}"
+                hover-class="fb-tap-btn" data-filter="{{item.id}}" bindtap="filterLedger" role="button" aria-pressed="{{ledgerFilter === item.id}}">{{item.label}}</view>
+            </view>
+            <text wx:if="{{loadingLedger && !ledger}}" class="admin-list-end" role="status">加载流水中…</text>
+            <view wx:elif="{{!ledger}}" class="admin-split">
+              <text class="admin-muted">流水加载失败</text>
+              <view class="admin-link" hover-class="fb-tap-btn" bindtap="retryLedger" role="button">重试</view>
+            </view>
+            <text wx:elif="{{!ledger.entries.length}}" class="admin-list-end">暂无相关流水</text>
+            <view wx:else>
+              <view wx:for="{{ledger.entries}}" wx:key="id" class="admin-field points-entry">
+                <view class="admin-split">
+                  <view class="admin-grow">
+                    <text class="admin-item-title">{{item.label}}</text>
+                    <text class="admin-meta">{{item.date}}</text>
+                  </view>
+                  <view class="points-change">
+                    <text class="admin-item-title {{item.delta > 0 ? 'points-income' : 'points-danger'}}">{{item.delta > 0 ? '+' : ''}}{{item.delta}}</text>
+                    <text class="admin-meta">余额 {{item.balance}}</text>
+                  </view>
+                </view>
+                <text wx:if="{{item.operatorId}}" class="admin-meta" user-select>操作人：{{item.operatorName || item.operatorId}}</text>
+                <text wx:if="{{item.reason}}" class="admin-copy user-change-reason">{{item.reason}}</text>
+              </view>
+              <view wx:if="{{loadingLedger || ledgerPages.length > 1 || ledger.hasMore}}" class="admin-split">
+                <button class="admin-link points-link" hover-class="fb-tap-btn" disabled="{{busy || ledgerPages.length === 1}}" data-step="prev" bindtap="turnLedger">上一页</button>
+                <text wx:if="{{loadingLedger}}" class="admin-meta" role="status">加载中…</text>
+                <text wx:else class="admin-meta">第 {{ledgerPages.length}} 页</text>
+                <button class="admin-link points-link" hover-class="fb-tap-btn" disabled="{{busy || !ledger.hasMore}}" data-step="next" bindtap="turnLedger">下一页</button>
+              </view>
+            </view>
+          </block>
         </view>
       </block>
       <block wx:elif="{{region.type === 'membership'}}">
@@ -95,7 +143,7 @@
           />
           <text wx:if="{{reasonError}}" class="admin-inline-error">{{reasonError}}</text>
           <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || selectedRole === user.role}}"
-            loading="{{busy && !toppingUp}}" bindtap="saveRole">{{selectedRole === user.role ? '身份未变更' : '确认调整会员身份'}}</button>
+            loading="{{busy && !adjusting && !loadingLedger}}" bindtap="saveRole">{{selectedRole === user.role ? '身份未变更' : '确认调整会员身份'}}</button>
         </view>
       </block>
       <block wx:elif="{{region.type === 'history'}}">

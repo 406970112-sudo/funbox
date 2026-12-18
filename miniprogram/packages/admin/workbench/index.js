@@ -4,13 +4,11 @@ const { THEME_LABELS, normalizeTheme } = require("../../../utils/theme");
 
 const MODULES = [
   { id: "features", title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
-  { id: "meetups", title: "好友组局", description: "设置展示位置、开放对象与维护状态", permission: "features.manage" },
   { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
   { id: "templates", title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号", permission: "users.read" },
   { id: "xpay", title: "微信虚拟支付", description: "配置支付凭据、消息推送和主题收款", permission: "payments.manage" },
-  { id: "grants", title: "管理员授权", description: "按账号 ID 分配与审计权限", owner: true },
 ];
 
 function buildModuleBadge(id, summary) {
@@ -42,9 +40,6 @@ function buildModuleBadge(id, summary) {
   }
   if (id === "users" && typeof summary.usersTotal === "number") {
     return { badge: `${summary.usersTotal} 人`, badgeTone: "muted" };
-  }
-  if (id === "grants" && typeof summary.grantsTotal === "number") {
-    return { badge: `${summary.grantsTotal} 人`, badgeTone: "muted" };
   }
   return { badge: "", badgeTone: "" };
 }
@@ -86,7 +81,7 @@ adminPage({
   rememberView: true,
   data: { modules: [], quickStats: [], owner: false, userId: "", displayName: "" },
   async load({ api, active, session }) {
-    const allowed = MODULES.filter((module) => (module.owner ? session.owner : hasPermission(session, module.permission)));
+    const allowed = MODULES.filter(module => hasPermission(session, module.permission));
     const summaryResponse = await api("/summary").catch(error => {
       if (error.statusCode === 401 || error.statusCode === 403) throw error;
       return null;
@@ -100,8 +95,9 @@ adminPage({
     }));
     const users = modules.find(module => module.id === "users");
     if (users) {
-      users.description = ["查找账号", hasPermission(session, "users.role") && "调整会员身份",
-        hasPermission(session, "users.points") && "充值积分"].filter(Boolean).join("、");
+      users.description = session.owner ? "账号、会员、积分与管理员授权"
+        : ["查找账号", hasPermission(session, "users.role") && "调整会员身份",
+          hasPermission(session, "users.points") && "积分管理"].filter(Boolean).join("、");
     }
     const view = {
       modules,
@@ -117,7 +113,6 @@ adminPage({
     if (!this.data.ready) return;
     const module = this.data.modules.find(({ id }) => id === event.currentTarget.dataset.id);
     if (!module) return;
-    if (module.id === "meetups") return openPage("feature", module.id);
     openPage(module.id);
   },
   copyMyId() {

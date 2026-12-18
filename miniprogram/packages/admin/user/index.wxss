@@ -61,3 +61,49 @@
   background: #f6f8fd;
   font-size: 24rpx;
 }
+
+.points-balance {
+  font-size: 38rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-link {
+  height: 64rpx;
+  padding: 0 24rpx;
+  font-size: 24rpx;
+}
+
+.points-link[disabled] {
+  background: var(--fb-canvas);
+  color: var(--fb-subtle);
+}
+
+.points-thumb {
+  width: calc((100% - 12rpx) / 2);
+}
+
+.points-income {
+  color: var(--fb-success);
+}
+
+.points-danger {
+  color: var(--fb-danger);
+}
+
+.points-deduct {
+  background: var(--fb-danger);
+  box-shadow: none;
+}
+
+.points-entry {
+  padding: 16rpx 0;
+}
+
+.admin-tab-row {
+  flex-wrap: wrap;
+}
+
+.points-change {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

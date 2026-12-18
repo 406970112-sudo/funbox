@@ -71,7 +71,7 @@ function withTemplate(key, controller) {
         }
       },
       expired() {
-        clearSession();
+        if (getAccessToken()) clearSession();
         if (entry.login) login(page);
         else page.retryTemplate();
       },
@@ -102,7 +102,7 @@ function withTemplate(key, controller) {
     },
     retryTemplate() {
       if (!this._tplVisible) return;
-      if (entry.login && !getAccessToken()) {
+      if (entry.login && !entry.feature && !getAccessToken()) {
         this._tplRuntime.hide();
         this.setData({ tpl: null, tplMessage: "请先登录" });
         return login(this);

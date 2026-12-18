@@ -1,23 +1,107 @@
 @import "../shared.wxss";
-.line { display:flex; align-items:center; gap:12rpx; }
-button, .cta { font-size:25rpx; padding:0 22rpx; background:#eef3fe; color:#2454c4; border-radius:16rpx; line-height:76rpx; margin:0; width:auto; }
-button::after { border:0; }
-.active { background:#285de2; color:white; }
-button[disabled] { opacity:.45; }
-.code, input { background:#f1f5fb; color:#18325c; font-size:24rpx; width:100%; margin:24rpx 0; padding:20rpx; border-radius:16rpx; box-sizing:border-box; }
-.code { height:480rpx; line-height:36rpx; font-family:monospace; }
-input { height:88rpx; }
-.preview { margin:20rpx 0; background:#f3f6fb; padding:24rpx; color:#233653; border-radius:22rpx; font-size:25rpx; overflow-wrap:anywhere; }
-.preview image { width:100%; height:200rpx; border-radius:20rpx; }
-.hero { background:#dee9ff; padding:36rpx 20rpx; border-radius:18rpx; margin-bottom:24rpx; }
-.title { font-size:36rpx; font-weight:800; }
-.row { background:white; margin:20rpx 0; padding:30rpx; border-radius:18rpx; }
-.compact { padding:14rpx; }
-.cta { text-align:center; }
-.badge { color:#2454c4; font-size:24rpx; flex-shrink:0; }
-.change, .version { padding:20rpx 0; font-size:25rpx; border-bottom:1rpx solid #e9edf6; overflow-wrap:anywhere; }
-.bold { font-weight:700; }
-.selector { flex:1; min-width:0; }
-.page-option { padding:22rpx; font-size:26rpx; color:#2454c4; background:white; border-radius:18rpx; font-weight:600; }
-.row.accent { background:#e7efff; border-left:6rpx solid #285de2; }
-.sample-line { margin-top:12rpx; line-height:1.5; }
+
+.template-toolbar {
+  padding: 12rpx 22rpx;
+  border-color: #dce7ff;
+  background: linear-gradient(145deg, var(--fb-surface), var(--fb-primary-soft));
+}
+
+.template-picker,
+.template-actions {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  min-width: 0;
+}
+
+.template-picker {
+  min-height: 80rpx;
+}
+
+.template-picker .admin-item-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.template-icon {
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+}
+
+/* 旋转后仅下半个菱形可见，将可见部分的中心对齐行中线。 */
+.template-down {
+  transform: translateY(-30%) rotate(135deg);
+}
+
+.template-toolbar .admin-link {
+  background: var(--fb-surface);
+}
+
+/* 保持行内操作的内容宽度，避免微信默认按钮宽度挤压选择器。 */
+button.admin-link {
+  width: auto;
+  min-width: 0;
+  align-self: center;
+}
+
+.template-code {
+  height: 520rpx;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 23rpx;
+  line-height: 34rpx;
+  overflow-wrap: anywhere;
+}
+
+.template-actions .admin-primary,
+.template-actions .admin-secondary {
+  flex: 1;
+  min-width: 0;
+}
+
+.template-preview {
+  padding: 22rpx;
+  border: 1rpx solid var(--fb-line);
+  border-radius: 24rpx;
+  background: var(--fb-canvas);
+  color: var(--fb-ink-secondary);
+  font-size: 25rpx;
+  overflow-wrap: anywhere;
+}
+
+.preview-cover {
+  width: 100%;
+  height: 200rpx;
+  border-radius: 20rpx;
+}
+
+.preview-title {
+  min-width: 0;
+  color: var(--fb-ink);
+  font-size: 34rpx;
+  font-weight: 800;
+}
+
+.preview-row {
+  padding: 22rpx;
+  border-radius: 20rpx;
+  background: var(--fb-surface);
+}
+
+.preview-row.compact {
+  padding: 14rpx;
+}
+
+.preview-row.accent {
+  background: var(--fb-primary-soft);
+  box-shadow: inset 6rpx 0 var(--fb-primary);
+}
+
+.sample-line {
+  margin-top: 10rpx;
+}
+
+.template-version:last-child {
+  padding-bottom: 0;
+}
