@@ -1,16 +1,16 @@
 const { dealDuration } = require("./effects");
 
-// Lengths include a small margin for starting a local clip. Only the confirmed
+// Allow for the longer V3 voice on each line, plus local playback startup. Only the confirmed
 // challenge speaks, so payment, opponent selection and verdict don't repeat it.
 const spokenActions = {
   call: { name: "call", ms: 570 },
-  raise: { name: "raise", ms: 580 },
-  look: { name: "look", ms: 580 },
-  fold: { name: "fold", ms: 580 },
+  raise: { name: "raise", ms: 600 },
+  look: { name: "look", ms: 760 },
+  fold: { name: "fold", ms: 680 },
   challenge: { name: "compare", ms: 580 },
   timeout: { name: "timeout", ms: 1000 },
   proposal: { name: "all", ms: 1000 },
-  vote: { name: "yes", ms: 540 },
+  vote: { name: "yes", ms: 580 },
   resume: { name: "no", ms: 790 },
   cancel: { name: "cancel", ms: 1000 },
 };

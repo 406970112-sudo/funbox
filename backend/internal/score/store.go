@@ -61,6 +61,12 @@ func (s *Store) migrate() error {
 			code TEXT PRIMARY KEY, invitation TEXT UNIQUE NOT NULL, creator TEXT NOT NULL, request_id TEXT NOT NULL,
 			password_hash BLOB NOT NULL, state BLOB NOT NULL, expires_at INTEGER NOT NULL, UNIQUE(creator,request_id))`,
 		`CREATE INDEX IF NOT EXISTS gomoku_expiry ON gomoku_rooms(expires_at)`,
+		`CREATE INDEX IF NOT EXISTS gomoku_turn_deadline ON gomoku_rooms(` + gomokuDeadlineSQL + `)`,
+		`CREATE TABLE IF NOT EXISTS mini_game_results(
+			id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, finished_at INTEGER NOT NULL,
+			outcome TEXT NOT NULL CHECK(outcome IN ('win','loss','draw')), opponent TEXT NOT NULL,
+			game_type TEXT NOT NULL, reason TEXT NOT NULL, duration_ms INTEGER NOT NULL, details BLOB NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS mini_game_user_results ON mini_game_results(user_id, finished_at DESC, id DESC)`,
 		`CREATE TABLE IF NOT EXISTS battle_rooms(code TEXT PRIMARY KEY, invitation TEXT UNIQUE, state BLOB NOT NULL, expires_at INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS battle_room_expiry ON battle_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, action TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(actor,request_id))`,

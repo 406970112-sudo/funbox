@@ -76,7 +76,7 @@
   {
     "key": "score.history",
     "route": "pages/game-history/index",
-    "title": "牌局记录",
+    "title": "最近战绩",
     "group": "记分",
     "feature": "game-history",
     "positions": [

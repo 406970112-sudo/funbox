@@ -147,11 +147,13 @@
         <block wx:if="{{moreOpen}}">
           <view class="bar-dismiss" catchtap="toggleMore" catchtouchmove="noop"/>
           <view class="bar-menu">
-            <button data-sheet="history" bindtap="open" hover-class="fb-tap-row">
-              <view class="menu-clock" aria-hidden="true"/>{{region.records === '记录' ? sheetTitles.history : region.records}}
+            <button class="menu-link" data-sheet="history" bindtap="open" hover-class="fb-tap-row">
+              <text>{{region.records === '记录' ? sheetTitles.history : region.records}}</text>
+              <view class="info-chevron" aria-hidden="true"/>
             </button>
-            <button data-sheet="rules" bindtap="open" hover-class="fb-tap-row">
-              <view class="menu-help" aria-hidden="true">?</view>{{sheetTitles.rules}}
+            <button class="menu-link" data-sheet="rules" bindtap="open" hover-class="fb-tap-row">
+              <text>{{sheetTitles.rules}}</text>
+              <view class="info-chevron" aria-hidden="true"/>
             </button>
             <label class="menu-sound">
               背景音乐<switch color="#2d5bff" checked="{{audioSettings.music}}" data-key="music" bindchange="toggleAudio" aria-label="背景音乐"/>
@@ -162,6 +164,14 @@
             <label class="menu-sound">
               操作播报<switch color="#2d5bff" checked="{{audioSettings.speech}}" data-key="speech" bindchange="toggleAudio" aria-label="操作播报"/>
             </label>
+            <view wx:if="{{audioSettings.speech}}" class="menu-speakers">
+              <button wx:for="{{['female', 'male']}}" wx:for-item="speaker" wx:key="*this"
+                class="{{audioSettings.speaker === speaker ? 'speaker-selected' : ''}}"
+                data-key="speaker" data-value="{{speaker}}" bindtap="toggleAudio" hover-class="fb-tap-btn"
+                aria-label="操作播报{{speaker === 'female' ? '女声' : '男声'}}" aria-pressed="{{audioSettings.speaker === speaker}}">
+                {{speaker === 'female' ? '女声' : '男声'}}
+              </button>
+            </view>
             <button wx:if="{{host}}" class="menu-rate" data-sheet="rate" bindtap="open" hover-class="fb-tap-row">
               <view class="menu-calculator" aria-hidden="true"/>{{tpl.sections.result.title}}
             </button>
@@ -218,7 +228,7 @@
           <view wx:if="{{hand.mine.acting && !hand.choosing && !motionClass}}" class="turn-arrival" aria-hidden="true">轮到你了</view>
           <text wx:if="{{hand.round === 1 && !hand.mine.seen && !hand.mine.out && hand.mine.acting && !hand.choosing}}" class="look-bonus-tip">首轮看牌放弃喜钱</text>
           <template is="cards" data="{{art, cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal,flip:true}}"/>
-          <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><view class="eye-mark"/>看牌</button>
+          <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>看牌</button>
           <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look {{fx.kind === 'look' && banners[0].seat === me ? 'badge-pop' : ''}} {{hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">{{hand.mine.kind}}</text>
         </view>
         <block wx:if="{{voiceAvailable}}"><include src="./voice.wxml" /></block>

@@ -32,10 +32,10 @@
 .entry-tools-ghost {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18rpx;
+  gap: var(--entry-gap, 14rpx);
 }
-.entry-tools-ghost .entry-ghost { height: 230rpx; }
-.entry-skeleton .holiday-ghost { height: 230rpx; }
+.entry-tools-ghost .entry-ghost,
+.entry-skeleton .holiday-ghost { min-height: var(--entry-card-height, 122rpx); }
 .entry-group-ghost { height: 36rpx; width: 30%; margin: 32rpx 0 20rpx; }
 .entry-fade { opacity: 1; }
 @keyframes fb-entry-in { from { opacity: 0; } to { opacity: 1; } }

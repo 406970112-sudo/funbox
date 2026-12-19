@@ -128,15 +128,6 @@
     </view>
   </view>
 
-  <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openGomoku" hover-class="fb-tap-card">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <view class="meetup-icon"><template is="gomoku-icon" /></view>
-    <view class="meetup-copy">
-      <text class="meetup-title">五子棋对战</text>
-      <text class="meetup-caption">好友联机 · 双人同屏 · 人机练习</text>
-    </view>
-    <text class="meetup-state">{{featureEntries.gomoku === 'maintenance' ? '维护中' : '下棋 ›'}}</text>
-  </view>
   <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openBattle" hover-class="fb-tap-card">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
     <image class="meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />

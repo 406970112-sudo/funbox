@@ -111,6 +111,65 @@ func TestLedgerReadsOlderControls(t *testing.T) {
 	}
 }
 
+func TestGomokuReadsOlderModes(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	s, err := Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "game.gomoku"
+	if _, err := db.Exec(`UPDATE mini_template_revisions
+		SET spec=json_set(spec,'$.blocks[1].local','old','$.blocks[1].friend','邀请棋友')
+		WHERE page=? AND revision=1`, key); err != nil {
+		t.Fatal(err)
+	}
+	r, _, err := s.PublishedTemplate(context.Background(), key, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modes := r.Spec.Blocks[1]
+	if modes["local"] != nil || modes["friend"] != "邀请棋友" || modes["ai"] != "人机练习" {
+		t.Fatal(modes)
+	}
+	modes["local"] = "old"
+	if _, _, err := validateTemplate(key, r.Spec, ""); !errors.Is(err, ErrTemplateInvalid) {
+		t.Fatal("unexpected retired mode in new draft", err)
+	}
+}
+
+func TestHistoryUpdatesLegacyCopyAndKeepsCustomText(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	s, err := Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "score.history"
+	if _, err := db.Exec(`UPDATE mini_template_revisions SET spec=json_set(spec,
+		'$.blocks[0].kicker','自定义栏目','$.blocks[0].title','最近牌局',
+		'$.blocks[0].subtitle','查看本人参与的已结算牌局，每页展示 5 场。')
+		WHERE page=? AND revision=1`, key); err != nil {
+		t.Fatal(err)
+	}
+	r, _, err := s.PublishedTemplate(context.Background(), key, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := r.Spec.Blocks[0]
+	if summary["kicker"] != "自定义栏目" || summary["title"] != "最近战绩" || summary["subtitle"] != "回看牌局盈亏和游戏胜负。" {
+		t.Fatal(summary)
+	}
+}
+
 func TestTemplateCatalog(t *testing.T) {
 	if len(templatePages) != 49 {
 		t.Fatalf("want 49 non-tab pages, have %d", len(templatePages))

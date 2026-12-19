@@ -1,6 +1,6 @@
 <import src="./fragments.wxml" />
 <view wx:if="{{sheet}}" class="mask" bindtap="dismiss" catchtouchmove="noop">
-  <view class="sheet" catchtap="noop">
+  <view class="sheet {{sheet === 'rules' || sheet === 'history' ? 'info-sheet' : ''}}" catchtap="noop">
     <view class="caption row">
       <view class="heading">
         {{sheetTitles[sheet]}}
@@ -28,7 +28,15 @@
           <button class="primary" open-type="share">分享给微信好友</button>
         </block>
         <block wx:elif="{{sheet === 'rules'}}">
-          <view class="line" wx:for="{{rules}}" wx:key="label"><text class="strong">{{item.label}}　</text>{{item.text}}</view>
+          <view class="rule-group" wx:for="{{rules}}" wx:for-item="group" wx:key="label">
+            <button class="rule-toggle {{expandedRule === index ? 'rule-open' : ''}}" data-index="{{index}}"
+              bindtap="toggleRule" aria-expanded="{{expandedRule === index}}" hover-class="fb-tap-row">
+              <text>{{group.label}}</text><view class="info-chevron" aria-hidden="true"/>
+            </button>
+            <view wx:if="{{expandedRule === index}}" class="rule-body">
+              <view wx:for="{{group.paragraphs}}" wx:key="*this">{{item}}</view>
+            </view>
+          </view>
         </block>
         <block wx:elif="{{sheet === 'raise'}}">
           <view class="sub">{{hand.mine.seen ? '已看牌' : '闷牌'}} · 当前跟注 {{hand.cost}} 分，请选本次投入的总分</view>
@@ -95,7 +103,7 @@
         <block wx:elif="{{sheet === 'history'}}">
           <view class="row line"><text>第 {{hand.number}} 局 · 底池 {{hand.pot}} 分</text><button class="link" data-sheet="scores" bindtap="open">总战绩 ›</button></view>
           <view wx:for="{{hand.events}}" wx:key="index" class="event line">
-            <text class="tiny">第{{item.round}}轮</text><text class="{{item.kind === 'bonus' ? 'plus' : ''}}">{{item.text}}</text><text class="tiny">{{item.pot}}</text>
+            <text class="tiny">第 {{item.round}} 轮</text><text class="{{item.kind === 'bonus' ? 'plus' : ''}}">{{item.text}}</text><text>共 {{item.pot}} 分</text>
           </view>
         </block>
         <block wx:elif="{{sheet === 'scores'}}">

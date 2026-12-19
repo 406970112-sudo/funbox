@@ -1,0 +1,59 @@
+const { listGameHistory } = require("../../utils/score-api");
+const { listPractice } = require("../../utils/gomoku-practice");
+const { formatHistoryTime } = require("../../utils/score-format");
+
+const labels = { win: "胜", loss: "负", draw: "和" };
+const axis = Array.from({ length: 15 }, (_, i) => (i + 0.5) * 100 / 15);
+
+function gameDetails({ gameType, outcome, reason, details }) {
+  if (gameType !== "gomoku") return { gameName: gameType, reason, moves: [] };
+  if (reason === "认输" || reason === "超时") reason = (outcome === "win" ? "对手" : "我方") + reason;
+  else if (reason === "五连") reason = outcome === "win" ? "我方五连" : "对手五连";
+  else if (reason === "和棋") reason = "满盘和棋";
+  return { gameName: "五子棋", reason, black: details.black, moves: details.moves };
+}
+
+function formatMatch(m) {
+  const seconds = Math.floor(m.durationMs / 1000);
+  return {
+    id: m.id, gameType: m.gameType, opponent: m.opponent,
+    outcome: m.outcome, label: labels[m.outcome], time: formatHistoryTime(m.finishedAt),
+    duration: [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":"),
+    ...gameDetails(m),
+  };
+}
+
+async function loadGames(userId, { from, offset, limit }) {
+  const local = listPractice(userId, from);
+  // At most local.length server results can be displaced before this page.
+  // Fetch that overlap so interleaved results appear exactly once across pages.
+  const overlap = Math.min(offset, local.length);
+  let remote;
+  try {
+    remote = await listGameHistory({ from, offset: offset - overlap, limit: limit + overlap });
+  } catch (error) {
+    if (!local.length || !error.isNetworkError) throw error;
+    remote = { matches: [], wins: 0, losses: 0, draws: 0, total: 0, partial: true };
+  }
+  const total = remote.total + local.length;
+  const wins = remote.wins + local.filter(m => m.outcome === "win").length;
+  const losses = remote.losses + local.filter(m => m.outcome === "loss").length;
+  const draws = total - wins - losses;
+  const start = remote.partial ? offset : overlap;
+  const matches = [...remote.matches, ...local]
+    .sort((a, b) => b.finishedAt - a.finishedAt)
+    .slice(start, start + limit).map(formatMatch);
+  return {
+    total, matches, partial: !!remote.partial,
+    stats: total ? { wins, losses, draws, rate: Math.round(wins * 100 / total) + "%" } : null,
+  };
+}
+
+function replayBoard(match) {
+  const stones = match.moves.map((point, index) => ({
+    point, x: axis[point % 15], y: axis[Math.floor(point / 15)], black: index % 2 === 0,
+  }));
+  return { id: match.id, axis, stones, step: stones.length };
+}
+
+module.exports = { loadGames, replayBoard };

@@ -1,0 +1,96 @@
+/* The signed tile replaces the outgoing reward without changing the row height. */
+.collecting .today .day-reward { animation:reward-lift 105ms var(--launch) ease-out both; }
+.collecting .today .day-mark { animation:stamp-in 350ms ease-out both; }
+.stamp-count { animation:count-pop 320ms ease-out; }
+@keyframes reward-lift {
+  from { transform:translateY(0) scale(1);opacity:1; }
+  to { transform:translateY(-12rpx) scale(1.24);opacity:0; }
+}
+@keyframes stamp-in {
+  0% { transform:translateY(-16rpx) scale(.36) rotate(-15deg);opacity:0; }
+  36% { transform:scale(1.29);opacity:1; }
+  62% { transform:scale(.89); }
+  100% { transform:scale(1); }
+}
+@keyframes count-pop { 45% { transform:scale(1.26); } }
+
+.coin-flight,.sign-burst,.sign-ray,.flying-coin { position:absolute;width:0;height:0;pointer-events:none; }
+.coin-flight { z-index:5; }
+.flying-coin { animation:collect-coin var(--travel) var(--wait) linear both; }
+@keyframes collect-coin {
+  0% { transform:translate(0,0) scale(.65);opacity:0; }
+  9%,88% { opacity:1; }
+  20% { transform:translate(var(--p1)) scale(1); }
+  40% { transform:translate(var(--p2)) scale(1); }
+  60% { transform:translate(var(--p3)) scale(1); }
+  80% { transform:translate(var(--p4)) scale(1); }
+  100% { transform:translate(var(--p5)) scale(.52);opacity:0; }
+}
+.coin-face {
+  position:absolute;left:0;top:0;width:var(--diameter);height:var(--diameter);
+  border-radius:50%;box-shadow:0 0 24rpx rgba(255,190,23,.6);
+  animation:coin-turn var(--travel) var(--wait) ease-in-out both;
+}
+.flying-coin:nth-child(even) .coin-face { animation-name:coin-tilt; }
+@keyframes coin-tilt {
+  0%,100% { transform:translate(-50%,-50%); }
+  35% { transform:translate(-50%,-50%) rotate(24deg) scaleX(.72); }
+  75% { transform:translate(-50%,-50%) rotate(-15deg) scaleX(.93); }
+}
+@keyframes coin-turn {
+  0%,100% { transform:translate(-50%,-50%); }
+  24%,75% { transform:translate(-50%,-50%) rotate(-18deg) scaleX(.18); }
+  50% { transform:translate(-50%,-50%) rotate(18deg) scaleX(1); }
+}
+.coin-tail {
+  position:absolute;left:-6rpx;top:0;width:12rpx;height:96rpx;
+  background:linear-gradient(#fffbed,#ffdb53 38%,rgba(255,185,25,0));
+  border-radius:50%;transform-origin:50% 0;
+  animation:trail-follow var(--travel) var(--wait) ease-in-out both;
+}
+.coin-tail image { position:absolute;width:15rpx;height:15rpx;top:70%;left:-9rpx; }
+@keyframes trail-follow {
+  0% { transform:rotate(var(--start-angle)) scaleY(0); }
+  24% { transform:rotate(var(--start-angle)) scaleY(1); }
+  84% { transform:rotate(var(--end-angle)) scaleY(.74); }
+  100% { transform:rotate(var(--end-angle)) scaleY(0); }
+}
+
+/* The first coin starts the count. The last one settles the balance. */
+.collecting .balance-coin { animation:coin-catch 210ms var(--first) ease-out 3; }
+.collecting .balance-amount { animation:balance-pop 310ms var(--last) ease-out; }
+.sign-plus {
+  position:absolute;left:123%;top:-3%;font-size:40rpx;line-height:1.15;white-space:nowrap;color:#af4d00;
+  animation:credit-rise 1050ms var(--first) ease-out both;
+}
+@keyframes coin-catch { 48% { transform:scale(1.21) rotate(-11deg); } }
+@keyframes balance-pop { 45% { transform:translateY(-6rpx) scale(1.12); } }
+@keyframes credit-rise {
+  0% { transform:translateY(10rpx) scale(.65);opacity:0; }
+  16% { transform:translateY(-20rpx) scale(1.1);opacity:1; }
+  60% { transform:translateY(-24rpx);opacity:1; }
+  100% { transform:translateY(-54rpx);opacity:0; }
+}
+.sign-burst { --burst:var(--launch); }
+.sign-burst.arrival { left:50%;top:50%;transform:scale(.78);--burst:var(--last); }
+.sign-ring {
+  position:absolute;width:108rpx;height:108rpx;box-sizing:border-box;
+  border:3rpx solid #ffc244;border-radius:50%;box-shadow:0 0 12rpx #ffde6d,inset 0 0 10rpx #fff5cc;
+  animation:sign-ring 430ms var(--burst) ease-out both;
+}
+@keyframes sign-ring {
+  0% { transform:translate(-50%,-50%) scale(.4);opacity:0; }
+  18% { opacity:.95; }
+  100% { transform:translate(-50%,-50%) scale(1.28);opacity:0; }
+}
+.sign-ray image {
+  position:absolute;left:-11rpx;top:-11rpx;width:22rpx;height:22rpx;
+  animation:sign-spark 510ms var(--burst) ease-out both;
+}
+.sign-ray:nth-child(even) image { width:14rpx;height:14rpx;animation-duration:390ms; }
+.arrival .sign-ray:nth-last-child(-n+2) { display:none; }
+@keyframes sign-spark {
+  0% { transform:translateX(16rpx) scale(.35);opacity:0; }
+  38% { transform:translateX(62rpx) scale(1);opacity:1; }
+  100% { transform:translateX(96rpx) scale(.18);opacity:0; }
+}

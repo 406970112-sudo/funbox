@@ -431,12 +431,6 @@ Component({
       }
     },
 
-    openGomoku() {
-      if (!this.data.featureEntries.gomoku || !this.canOpenFeature("gomoku")) return;
-      recordRecentTool("gomoku");
-      wx.navigateTo({ url: discoverPath("gomoku") + "?from=home" });
-    },
-
     openBattle() {
       if (!this.canOpenFeature("threeCard")) return;
       recordRecentTool("threeCard");

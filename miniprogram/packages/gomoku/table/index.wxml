@@ -1,4 +1,6 @@
 <import src="/templates/template-state.wxml" />
+<import src="/templates/room-mode-tabs.wxml" />
+<import src="/templates/room-create.wxml" />
 <template name="reply-offer">
   <view class="proposal row card">
     <text>对方申请{{offer.title}} · {{offerSeconds}}s</text>
@@ -13,56 +15,62 @@
     <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
     <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
     <scroll-view scroll-y class="setup">
-      <view class="setup-body">
+      <view class="setup-body {{phase === 'entry' ? 'mahjong-page entry-theme-general' : ''}}">
         <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
           <view wx:if="{{region.type === 'notice' && phase === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
-          <view wx:elif="{{region.type === 'intro' && phase === 'entry'}}" class="intro{{region.skin}}">
-            <view>
-              <view class="brand"><image src="/assets/icons/funbox-logo.png" mode="aspectFit" />你的功能盒 / {{tpl.sections.modes[form.mode]}}</view>
-              <view class="headline">{{form.mode === 'friend' ? region.title : form.mode === 'ai' ? '和小橘练一盘棋' : '一部手机，两人对弈'}}</view>
-              <view class="sub">{{form.mode === 'friend' ? region.subtitle : form.mode === 'ai' ? '随时悔棋，卡住了就点提示' : '轮流执黑白棋，先连成五子就赢'}}</view>
+          <view wx:elif="{{region.type === 'intro' && phase === 'entry'}}" class="hero{{region.skin}}">
+            <view class="hero-top">
+              <text class="entry-brand">你的功能盒 / {{tpl.sections.modes[draft.mode]}}</text>
+              <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn" role="button">
+                <text class="account-mark">{{signedIn ? '已' : '游'}}</text>
+                <text>{{accountName}}</text>
+              </view>
             </view>
-            <view class="art"><image src="/packages/gomoku/art/pieces.png" /></view>
+            <view class="hero-content">
+              <view>
+                <text class="hero-title">{{draft.mode === 'friend' ? region.title : '和小橘练一盘棋'}}</text>
+                <text class="hero-desc">{{draft.mode === 'friend' ? region.subtitle : '随时悔棋，卡住了就点提示'}}</text>
+              </view>
+              <view class="art entry-art" aria-hidden="true"><image src="/packages/gomoku/art/pieces.png" /></view>
+            </view>
           </view>
-          <view wx:elif="{{region.type === 'modes' && phase === 'entry'}}" class="modes row{{region.skin}}">
-            <button wx:for="{{modes}}" wx:key="*this" class="{{form.mode === item ? 'chosen' : ''}}" data-field="mode" data-value="{{item}}" bindtap="choose">{{item === 'friend' ? region.friend : item === 'ai' ? region.ai : region.local}}</button>
-          </view>
-          <block wx:elif="{{region.type === 'entry' && phase === 'entry'}}">
+          <view wx:elif="{{region.type === 'modes' && phase === 'entry'}}" class="tabs-wrap{{region.skin}}">
             <button wx:if="{{resumeCode}}" class="soft resume" bindtap="resume" disabled="{{busy}}">继续上次棋局 · {{resumeCode}}　›</button>
-            <view wx:if="{{form.mode === 'friend'}}" class="card fields{{region.skin}}">
-              <label>房间名称<input value="{{form.title}}" maxlength="12" data-field="form.title" placeholder="填写房间名称" bindinput="edit" /></label>
-              <label>我的昵称<input value="{{form.name}}" maxlength="32" data-field="form.name" placeholder="填写昵称" bindinput="edit" /></label>
-              <label>房间密码<input type="number" value="{{form.password}}" maxlength="6" data-field="form.password" placeholder="4～6 位数字" bindinput="edit" /></label>
-            </view>
-            <view wx:else class="card pair row">
-              <image class="face" src="/assets/icons/room-avatar.jpg" /><text class="ellipsis">{{form.name || '我'}}</text>
-              <text class="vs">VS</text><text>{{form.mode === 'ai' ? '小橘 AI' : '棋友'}}</text>
-              <image class="face" src="{{form.mode === 'ai' ? '/packages/gomoku/art/cat.jpg' : '/packages/gomoku/art/girl-braids.jpg'}}" />
-            </view>
-            <view class="card options">
-              <view wx:if="{{form.mode === 'ai'}}" class="row option">
-                <text>{{region.level}}</text>
-                <button wx:for="{{levels}}" wx:key="id" class="{{form.level === item.id ? 'chosen' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose">{{item.label}}</button>
+            <template is="room-mode-tabs" data="{{mode:draft.mode === 'friend' ? 'create' : 'join', createLabel:region.friend, joinLabel:region.ai, roomJoinEntry:'visible'}}" />
+          </view>
+          <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
+            <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
+            <view wx:else class="create-card create-options ai-level{{region.skin}}">
+              <view class="create-heading">{{region.level}}<image class="face" src="/packages/gomoku/art/cat.jpg" aria-hidden="true" /></view>
+              <view class="create-choices">
+                <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
               </view>
-              <view class="row option">
+            </view>
+            <view class="create-card match-options">
+              <view class="option-row">
                 <text>{{region.first}}</text>
-                <button class="{{form.first === 'host' ? 'chosen' : ''}}" data-field="first" data-value="host" bindtap="choose">{{form.mode === 'local' ? '左方先手' : '我先手'}}</button>
-                <button class="{{form.first === 'guest' ? 'chosen' : ''}}" data-field="first" data-value="guest" bindtap="choose">{{form.mode === 'local' ? '右方先手' : form.mode === 'ai' ? '小橘先手' : '好友先手'}}</button>
-                <button class="{{form.first === 'random' ? 'chosen' : ''}}" data-field="first" data-value="random" bindtap="choose">随机</button>
+                <view class="create-choices">
+                  <button wx:for="{{['host','guest','random']}}" wx:key="*this" class="create-choice {{draft.first === item ? 'create-selected' : ''}}" data-field="first" data-value="{{item}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.first === item}}" hover-class="motion-pressed">{{item === 'host' ? '我先手' : item === 'random' ? '随机' : draft.mode === 'ai' ? '小橘先手' : '好友先手'}}</button>
+                </view>
               </view>
-              <view class="row option">
+              <view class="option-row">
                 <text>{{region.limit}}</text>
-                <button wx:for="{{limits}}" wx:key="*this" class="{{form.seconds === item ? 'chosen' : ''}}" data-field="seconds" data-value="{{item}}" bindtap="choose">{{item ? item + ' 秒' : '不限时'}}</button>
+                <view class="create-choices">
+                  <button wx:for="{{limits}}" wx:key="*this" class="create-choice {{draft.seconds === item ? 'create-selected' : ''}}" data-field="seconds" data-value="{{item}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.seconds === item}}" hover-class="motion-pressed">{{item ? item + ' 秒' : '不限时'}}</button>
+                </view>
               </view>
             </view>
-            <button class="link rules" bindtap="openSheet" data-sheet="rules">{{region.rules}}　›</button>
-            <view wx:if="{{error && !sheet}}" class="warning">{{error}}</view>
-            <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="start">{{form.mode === 'friend' ? region.create : region.start}}</button>
-            <view wx:if="{{form.mode === 'friend'}}" class="row secondary">
-              <button class="link" data-sheet="join" bindtap="openSheet">{{region.join}}</button>
-              <button class="link" bindtap="scan">扫码加入</button>
+            <view class="chess-rules row">
+              <text>15 路棋盘 · 黑棋先行</text>
+              <button class="details" bindtap="openSheet" data-sheet="rules" hover-class="motion-pressed">{{region.rules}}<view class="arrow" aria-hidden="true" /></button>
             </view>
-          </block>
+            <view wx:if="{{error && !sheet}}" class="error-banner" role="alert">{{error}}</view>
+            <button class="primary-button create-submit" loading="{{busy}}" disabled="{{busy}}" bindtap="start" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120">{{draft.mode === 'friend' ? region.create : region.start}}</button>
+            <view wx:if="{{draft.mode === 'friend'}}" class="row secondary">
+              <button class="link" data-sheet="join" bindtap="openSheet" disabled="{{busy}}" hover-class="motion-pressed"><image src="/assets/icons/keyboard-clay.png" mode="aspectFit" aria-hidden="true" />{{region.join}}</button>
+              <button class="link" bindtap="scan" disabled="{{busy}}" hover-class="motion-pressed"><image src="/assets/icons/scan-clay.png" mode="aspectFit" aria-hidden="true" />扫码加入</button>
+            </view>
+          </view>
           <block wx:elif="{{region.type === 'seats' && phase === 'waiting'}}">
             <view class="intro ticket card{{region.skin}}">
               <view>
@@ -97,12 +105,13 @@
         </block>
       </view>
     </scroll-view>
+    <view wx:if="{{editingField}}" class="room-create"><template is="room-create-editor" data="{{editor:roomEditor}}" /></view>
   </block>
 
-  <view wx:else class="match {{zoom ? 'zoom' : ''}}">
+  <view wx:else class="match {{phase}} {{zoom ? 'zoom' : ''}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <block wx:if="{{region.type === 'table'}}">
-        <view wx:if="{{phase === 'playing'}}" class="top row{{region.skin}}">
+        <view wx:if="{{phase === 'playing'}}" class="top row card {{active === 0 ? 'my-turn' : 'their-turn'}}{{region.skin}}">
           <view wx:for="{{players}}" wx:key="seat" class="side row {{active === index ? 'active' : ''}}">
             <view class="portrait">
               <image class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError" />
@@ -115,7 +124,7 @@
           </view>
           <view class="turn">
             <view wx:if="{{offer && offer.mine}}" class="ellipsis">等待回应 · {{offerSeconds}}s</view>
-            <view wx:else class="ellipsis">{{selected >= 0 ? region.confirm : online ? (canPlay ? region.turn : region.waiting) : form.mode === 'local' ? (next === 'black' ? '黑棋落子' : '白棋落子') : canPlay ? region.turn : '小橘思考中'}}</view>
+            <view wx:else class="ellipsis">{{selected >= 0 ? region.confirm : canPlay ? region.turn : online ? region.waiting : '小橘思考中'}}</view>
             <view class="time">第 {{count + 1}} 手<text wx:if="{{limit}}" class="{{remaining <= 5 ? 'urgent' : ''}}">　{{remaining}}s</text></view>
           </view>
         </view>

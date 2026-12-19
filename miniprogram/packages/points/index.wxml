@@ -14,31 +14,65 @@
   </view>
   <view class="empty" wx:if="{{!rows.length}}">暂无记录，签到后可在这里查看</view>
 </template>
+<template name="sign-burst">
+  <view class="sign-ring"></view>
+  <view wx:for="{{[-120,-90,-58,45,75,102,126,165,202]}}" wx:key="*this"
+    class="sign-ray" style="transform:rotate({{item}}deg)">
+    <image src="/packages/points/art/spark.png" />
+  </view>
+</template>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:elif="{{!wallet}}" class="empty" bindtap="reload">{{error || '正在加载积分…'}}</view>
-<view wx:elif="{{view === 'center'}}" class="center">
+<view wx:elif="{{view === 'center'}}" class="center {{flight ? 'collecting' : ''}}" style="{{flight.style}}">
   <view class="hero">
     <image class="box" src="/packages/points/art/box.png" mode="aspectFit" />
     <view bindtap="showRules">可用积分  ⓘ</view>
-    <view class="line total">{{wallet.balance}}<image src="/packages/points/art/coin.png" /></view>
+    <view class="line total">
+      <view class="balance-amount">
+        <text wx:if="{{signGain}}" class="balance-count">{{signBalance}}</text>
+        <text class="{{signGain ? 'balance-space' : ''}}" aria-hidden="{{!!signGain}}">{{wallet.balance}}</text>
+      </view>
+      <view class="balance-slot">
+        <image class="balance-coin" src="/packages/points/art/coin.png" />
+        <block wx:if="{{flight}}">
+          <view class="sign-burst arrival" aria-hidden="true"><template is="sign-burst" /></view>
+          <text class="sign-plus">+{{signGain}}</text>
+        </block>
+      </view>
+    </view>
     <view class="blue" bindtap="openHistory">积分明细 ›</view>
   </view>
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'daily'}}" class="paper daily{{region.skin}}">
-      <view class="line"><text class="title grow">{{region.title}}</text>本轮已签 <text class="blue">{{wallet.days}}</text> 天</view>
+      <view class="line">
+        <text class="title grow">{{region.title}}</text>本轮已签
+        <text class="blue {{stamped ? 'stamp-count' : ''}}">{{signGain && !stamped ? wallet.days - 1 : wallet.days}}</text> 天
+      </view>
       <view class="line days">
         <view wx:for="{{days}}" wx:key="index" class="day {{item.today ? 'today' : ''}}">
           <view class="tile {{item.done ? 'done' : ''}}">
-            <text wx:if="{{item.done}}">✓</text>
-            <block wx:else>
-              <image wx:if="{{index === 6}}" src="/packages/points/art/gift.png" mode="aspectFit" />
-              <image wx:else src="/packages/points/art/coin.png" mode="aspectFit" />
+            <view wx:if="{{!item.done || (item.today && signGain && !stamped)}}" class="day-reward">
+              <image wx:if="{{index === 6}}" class="reward-art" src="/packages/points/art/gift.png" mode="aspectFit" />
+              <image wx:else class="reward-art" src="/packages/points/art/coin.png" mode="aspectFit" />
               +{{item.value}}
+            </view>
+            <view wx:else class="day-mark">
+              <image class="medal" src="/packages/points/art/signed.png" mode="aspectFit" aria-hidden="true" />
+              已签
+            </view>
+            <block wx:if="{{item.today}}">
+              <image class="day-spark" src="/packages/points/art/spark.png" aria-hidden="true" />
+              <image class="day-spark small" src="/packages/points/art/spark.png" aria-hidden="true" />
             </block>
           </view>{{item.today ? '今天' : '第' + (index+1) + '天'}}
         </view>
       </view>
-      <button class="cta" disabled="{{busy || wallet.signed}}" loading="{{busy}}" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">{{wallet.signed ? '今日已签到 · 明天再来' : '立即签到 +' + wallet.reward + ' 积分'}}</button>
+      <button class="cta {{signGain ? 'sign-success' : ''}}" disabled="{{busy || wallet.signed}}" loading="{{busy && !wallet.signed}}" hover-class="fb-tap-btn"
+        data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">
+        <block wx:if="{{signGain}}">{{signBalance === wallet.balance ? '+' + signGain + ' 积分已到账' : '签到成功'}}</block>
+        <block wx:elif="{{wallet.signed}}">{{wallet.days === 7 ? '本轮已完成 · 明天开启新一轮' : '今日已签到 · 明天再来'}}</block>
+        <block wx:else>立即签到 +{{wallet.reward}} 积分</block>
+      </button>
     </view>
     <view wx:elif="{{region.type === 'store'}}" class="line shop{{region.skin}}" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" role="button">
       <image src="/packages/points/art/bags.png" mode="aspectFit" /><view class="grow title">{{region.title}}<view class="muted">{{region.subtitle}}</view></view>›
@@ -49,6 +83,13 @@
     </view>
     <view wx:elif="{{region.type === 'notice'}}" class="ft-notice">{{region.text}}</view>
   </block>
+  <view wx:if="{{flight}}" class="coin-flight" style="{{flight.origin}}" aria-hidden="true">
+    <view class="sign-burst"><template is="sign-burst" /></view>
+    <view wx:for="{{flight.coins}}" wx:key="index" class="flying-coin" style="{{item}}">
+      <view class="coin-tail"><image src="/packages/points/art/spark.png" /></view>
+      <image class="coin-face" src="/packages/points/art/coin.png" />
+    </view>
+  </view>
 </view>
 <view wx:elif="{{view === 'history'}}" class="paper">
   <view class="title">可用积分 {{wallet.balance}}</view><view class="muted">最近 100 条记录 · 北京时间</view>

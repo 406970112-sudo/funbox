@@ -259,13 +259,13 @@
 .bento-grid {
   display: flex;
   flex-direction: column;
-  gap: 18rpx;
+  gap: var(--entry-gap);
 }
 
 .bento-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18rpx;
+  gap: var(--entry-gap);
 }
 
 .bento-pair-single {
@@ -277,10 +277,10 @@
 }
 
 .entry-skeleton .join-ghost { height: 94rpx; }
-.entry-skeleton .mahjong-ghost { height: 218rpx; }
-.entry-skeleton .score-ghost { margin-top: 18rpx; }
-.entry-skeleton .entry-tools-ghost .entry-ghost { height: 188rpx; }
-.entry-skeleton .score-ghost .entry-ghost { height: 226rpx; }
+.entry-skeleton .score-ghost { margin-top: var(--entry-gap); }
+.entry-skeleton .mahjong-ghost,
+.entry-skeleton .score-ghost .entry-ghost,
+.scene-card { min-height: 176rpx; }
 
 .scene-card {
   position: relative;
@@ -288,7 +288,7 @@
   box-sizing: border-box;
   overflow: hidden;
   border: 2rpx solid #fff;
-  border-radius: 32rpx;
+  border-radius: 26rpx;
   transition: transform 125ms ease-out, filter 125ms ease-out;
 }
 
@@ -296,8 +296,7 @@
 .mahjong-card {
   align-items: center;
   justify-content: space-between;
-  min-height: 218rpx;
-  padding: 26rpx 30rpx;
+  padding: 16rpx 26rpx;
   background: linear-gradient(135deg, #e3f7ef 0%, #ebf9f3 56%, #f5fdf9 100%);
   box-shadow: 0 12rpx 30rpx rgba(16, 136, 98, .06);
 }
@@ -337,7 +336,7 @@
 }
 
 .scene-tag-mint {
-  margin-bottom: 10rpx;
+  margin-bottom: 4rpx;
   color: #0d7c5b;
 }
 
@@ -361,7 +360,7 @@
 
 .scene-desc {
   display: block;
-  margin-top: 8rpx;
+  margin-top: 4rpx;
   color: #4f6b62;
   font-size: 22rpx;
   line-height: 1.4;
@@ -372,8 +371,8 @@
   position: absolute;
   top: 50%;
   right: 16rpx;
-  width: 242rpx;
-  height: 242rpx;
+  width: 198rpx;
+  height: 198rpx;
 }
 
 /* 2-Column Compact Cards (Poker + General) */
@@ -381,8 +380,7 @@
 .general-card {
   flex-direction: column;
   justify-content: space-between;
-  min-height: 226rpx;
-  padding: 26rpx 24rpx 24rpx;
+  padding: 18rpx 20rpx;
 }
 
 .poker-card {
@@ -416,19 +414,21 @@
 
 .bento-art {
   position: absolute;
-  right: 18rpx;
-  bottom: 16rpx;
-  width: 120rpx;
-  height: 120rpx;
+  right: 14rpx;
+  bottom: 12rpx;
+  width: 96rpx;
+  height: 96rpx;
   pointer-events: none;
 }
 
 .general-art {
-  width: 138rpx;
-  height: 138rpx;
-  right: 10rpx;
-  bottom: 8rpx;
+  width: 120rpx;
+  right: 8rpx;
 }
+
+.role-skin .poker-card .role-mark,
+.role-skin .discover-slot .role-mark { width: 48rpx; height: 48rpx; }
+.role-skin .discover-slot .discover-entry-art { align-self: end; }
 
 /* Zero-Hidden Discover Hub */
 .discover-heading {
@@ -477,19 +477,13 @@
   flex-shrink: 0;
 }
 
-.discover-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18rpx;
-}
-
 .discover-pair-single {
   grid-template-columns: minmax(0, 1fr);
 }
 
 .discover-pair + .discover-pair,
 .holiday-banner + .discover-pair {
-  margin-top: 18rpx;
+  margin-top: var(--entry-gap);
 }
 
 .discover-slot {
@@ -502,13 +496,9 @@
 
 /* On Home, Notebook & Memes use clean white cards so they don't compete with the colorful Bento cards above */
 .discover-pair .discover-card {
-  height: 188rpx;
-  padding: 22rpx;
   border: 1rpx solid rgba(255, 255, 255, .95);
-  border-radius: 28rpx;
   background: #fff;
   box-shadow: 0 10rpx 26rpx rgba(38, 76, 133, .045);
-  grid-template-columns: minmax(0, 1fr) 92rpx;
 }
 
 .discover-pair .discover-title {
@@ -520,21 +510,16 @@
   font-size: 22rpx;
 }
 
-.discover-pair .discover-entry-art {
-  width: 92rpx;
-  height: 92rpx;
-}
-
 /* Full-Width Live Holiday Countdown Banner */
 .holiday-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18rpx;
-  margin-top: 18rpx;
-  padding: 22rpx 26rpx;
+  margin-top: var(--entry-gap);
+  padding: 14rpx 22rpx;
   border: 2rpx solid #fff;
-  border-radius: 28rpx;
+  border-radius: 26rpx;
   background: linear-gradient(135deg, #e7f7f0 0%, #effaf5 55%, #f8fdfb 100%);
   box-shadow: 0 10rpx 26rpx rgba(16, 136, 98, .06);
   transition: transform 125ms ease-out, filter 125ms ease-out;
@@ -836,18 +821,18 @@
 .website-card {
   display: flex;
   align-items: center;
-  gap: 22rpx;
+  gap: 16rpx;
   box-sizing: border-box;
-  min-height: 144rpx;
-  margin-top: 24rpx;
-  padding: 24rpx;
+  min-height: 120rpx;
+  margin-top: var(--entry-gap);
+  padding: 14rpx 22rpx;
   border: 2rpx solid #dbe5ff;
-  border-radius: 28rpx;
+  border-radius: 26rpx;
   background: #fff;
   transition: transform .12s ease-out, opacity .12s ease-out;
 }
 
-.website-logo { flex-shrink: 0; width: 84rpx; height: 84rpx; border-radius: 20rpx; }
+.website-logo { flex-shrink: 0; width: 76rpx; height: 76rpx; border-radius: 18rpx; }
 .website-copy { flex: 1; min-width: 0; }
 .website-title, .website-address { display: block; }
 .website-title { font-size: 30rpx; font-weight: 800; }
@@ -866,9 +851,7 @@
 /* Small screen & Reduced Motion */
 @media (max-width: 350px) {
   .home-page { padding-left: 22rpx; padding-right: 22rpx; }
-  .scene-art { right: 4rpx; width: 214rpx; height: 214rpx; }
-  .bento-art { width: 108rpx; height: 108rpx; }
-  .general-art { width: 120rpx; height: 120rpx; }
+  .scene-art { right: 4rpx; width: 184rpx; height: 184rpx; }
   .brand-tag { display: none; }
 }
 
@@ -960,13 +943,13 @@
 .meetup-strip {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 16rpx;
   box-sizing: border-box;
-  height: 146rpx;
-  margin-bottom: 18rpx;
-  padding: 0 26rpx 0 22rpx;
+  min-height: 120rpx;
+  margin-bottom: var(--entry-gap);
+  padding: 12rpx 22rpx;
   border: 2rpx solid #fff;
-  border-radius: 30rpx;
+  border-radius: 26rpx;
   background: #fff;
   box-shadow: 0 10rpx 26rpx rgba(38, 76, 133, .045);
 }
@@ -974,14 +957,14 @@
   background: linear-gradient(110deg, #fdfefe, #f0f7ff);
   box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, .08);
 }
-.meetup-icon { width: 104rpx; height: 104rpx; margin-top: -10rpx; }
+.meetup-icon { width: 88rpx; height: 88rpx; }
 .meetup-copy { flex: 1; min-width: 0; }
 .meetup-title, .meetup-caption, .meetup-caption text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .meetup-title { display: block; font-size: 31rpx; font-weight: 800; color: var(--fb-ink); }
 .meetup-caption { display: flex; gap: 6rpx; margin-top: 6rpx; font-size: 23rpx; color: var(--fb-muted); }
 .meetup-add, .meetup-state { flex-shrink: 0; font-size: 25rpx; font-weight: 700; color: var(--fb-primary); }
 .meetup-add { padding: 0 24rpx; line-height: 66rpx; margin: 0; border-radius: 36rpx; background: var(--fb-primary-soft); }
-.meetup-date { width: 84rpx; margin: 0 10rpx; text-align: center; border-radius: 20rpx; overflow: hidden; font-size: 36rpx; font-weight: 800; background: var(--fb-primary-soft); color: var(--fb-primary); }
+.meetup-date { width: 84rpx; margin: 0 2rpx; text-align: center; border-radius: 20rpx; overflow: hidden; font-size: 36rpx; font-weight: 800; background: var(--fb-primary-soft); color: var(--fb-primary); }
 .meetup-date text { display: block; font-size: 22rpx; line-height: 36rpx; color: white; background: var(--fb-primary); }
 .meetup-orange { color: #bd5018; }
 .meetup-green { color: var(--fb-success); }

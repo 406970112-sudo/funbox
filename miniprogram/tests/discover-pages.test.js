@@ -22,6 +22,21 @@ function mount(relativePath, platform, stubs = {}, now = Date.now()) {
   return { ...definition, data: { ...definition.data }, setData(patch) { Object.assign(this.data, patch); } };
 }
 
+test("首页和发现共用紧凑卡片与加载占位高度，调休提示可换行", () => {
+  const styles = file => fs.readFileSync(path.resolve(__dirname, "..", file + ".wxss"), "utf8");
+  const cards = styles("templates/discover-entry");
+  const loading = styles("templates/entry-state");
+  assert.match(cards, /--entry-card-height:\s*160rpx/);
+  assert.match(cards, /\.discover-card\s*\{[^}]*min-height:\s*var\(--entry-card-height\)/);
+  assert.match(loading, /\.holiday-ghost\s*\{[^}]*min-height:\s*var\(--entry-card-height\b/);
+  assert.match(cards, /\.holiday-entry-footer\s*\{[^}]*flex-wrap:\s*wrap/);
+  for (const page of ["pages/index/panel", "pages/discover/panel", "packages/discover/index/index"]) {
+    const css = styles(page);
+    assert.match(css, /@import\s+["'][^"']*templates\/discover-entry\.wxss/);
+    assert.doesNotMatch(css, /\.discover-card\s*\{[^}]*\bheight:\s*\d+rpx/, page);
+  }
+});
+
 test("home switches to the discover tab and opens guest utilities directly", () => {
   const routes = [];
   const tabs = [];

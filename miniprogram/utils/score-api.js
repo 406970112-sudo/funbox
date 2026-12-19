@@ -92,19 +92,24 @@ function bindScoreParticipantAccount(roomId, participantToken) {
   }).then((response) => response.room);
 }
 
-function listScoreHistory({ limit = 5, offset = 0, from = "" } = {}) {
-  const token = getAccessToken();
+function historyRequest(path, { limit = 5, offset = 0, from = "" } = {}) {
   const query = [
-    "scope=participated",
-    "status=settled",
     `limit=${encodeURIComponent(limit)}`,
     `offset=${encodeURIComponent(offset)}`,
   ];
   if (from) query.push(`from=${encodeURIComponent(from)}`);
   return scoreRequest({
-    path: `/score-rooms/history?${query.join("&")}`,
-    bearerToken: token,
+    path: path + "&" + query.join("&"),
+    bearerToken: getAccessToken(),
   });
+}
+
+function listScoreHistory(options) {
+  return historyRequest("/score-rooms/history?scope=participated&status=settled", options);
+}
+
+function listGameHistory(options) {
+  return historyRequest("/miniprogram/game-history?placement=profile", options);
 }
 
 async function previewScoreInvite(inviteToken) {
@@ -293,6 +298,7 @@ module.exports = {
   issueScoreInviteToken,
   joinScoreRoom,
   listScoreHistory,
+  listGameHistory,
   listNearbyScoreRooms,
   updateScoringOptions(credential, room, patch) {
     return mutateRoom(credential, room, "/scoring-options", patch);

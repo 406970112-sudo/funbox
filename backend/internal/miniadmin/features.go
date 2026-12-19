@@ -49,7 +49,7 @@ var featureCatalog = []struct {
 	{"memes", "表情包", []string{"home", "discover", "profile", "recent"}},
 	{"meetups", "好友组局", []string{"home", "discover", "recent"}},
 	{"holidays", "节假日倒计时", []string{"home", "discover", "recent"}},
-	{"game-history", "牌局记录", []string{"profile"}},
+	{"game-history", "最近战绩", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
 	{"website", "更多网页版功能", []string{"home"}},
 }

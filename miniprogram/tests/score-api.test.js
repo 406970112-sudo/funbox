@@ -25,6 +25,7 @@ const {
   manageMahjongHandover,
   listNearbyScoreRooms,
   listScoreHistory,
+  listGameHistory,
   previewMahjongHandover,
   settleScoreRoom,
 } = require("../utils/score-api");
@@ -191,6 +192,15 @@ test("recent score history requests settled rooms participated in by the account
   assert.deepEqual(page.rooms, [{ id: "room-1" }]);
   assert.equal(page.total, 1);
   assert.match(calls[0].url, /\/score-rooms\/history\?scope=participated&status=settled&limit=5&offset=0&from=2026-10-22T00%3A00%3A00.000Z$/);
+  assert.equal(calls[0].header.Authorization, "Bearer account-token");
+});
+
+test("游戏战绩只带当前账号凭据、个人页入口和筛选条件", async () => {
+  accessToken = "account-token";
+  calls.length = 0;
+  await listGameHistory({ limit: 5, offset: 5, from: "2026-12-18T01:02:03.000Z" });
+  assert.match(calls[0].url, /\/miniprogram\/game-history\?placement=profile&limit=5&offset=5&from=2026-12-18T01%3A02%3A03.000Z$/);
+  assert.equal(calls[0].method, "GET");
   assert.equal(calls[0].header.Authorization, "Bearer account-token");
 });
 

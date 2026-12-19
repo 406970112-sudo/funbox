@@ -1,0 +1,25 @@
+// Practice stays on this device. Never attach a guest game to a later login.
+const LIMIT = 100;
+const storageKey = id => "funbox.gomoku.practice.v1." + id;
+
+function listPractice(id, from) {
+  if (!id) return [];
+  const since = from ? Date.parse(from) : 0;
+  const saved = wx.getStorageSync(storageKey(id));
+  return Array.isArray(saved) ? saved.slice(0, LIMIT).filter(m => m && Number.isFinite(m.finishedAt) &&
+    m.finishedAt >= since && ["win", "loss", "draw"].includes(m.outcome) && Array.isArray(m.details?.moves)) : [];
+}
+
+function savePractice(id, game, finishedAt) {
+  if (!id || game.mode !== "ai" || game.phase !== "result") return;
+  const record = {
+    id: "local-" + finishedAt, gameType: "gomoku", finishedAt,
+    outcome: game.winner < 0 ? "draw" : game.me === game.winner ? "win" : "loss",
+    opponent: game.members[1 - game.me].name, reason: game.reason,
+    durationMs: game.elapsed[0] + game.elapsed[1],
+    details: { black: game.black === game.me, moves: game.moves.slice() },
+  };
+  wx.setStorageSync(storageKey(id), [record, ...listPractice(id)].slice(0, LIMIT));
+}
+
+module.exports = { savePractice, listPractice, LIMIT };

@@ -15,7 +15,7 @@
 | `pages/interaction-settings/index` | [`account.preferences`](../../backend/internal/miniadmin/pilots/account.preferences.json) | 交互偏好。选项说明和分组 | 主题入口、动效预览、震动和本机偏好写入 |
 | `pages/theme-settings/index` | [`account.theme`](../../backend/internal/miniadmin/pilots/account.theme.json) | 外观主题。预览与选项说明 | 系列分组、权限、预览和本机应用 |
 | `packages/points/index` | [`account.points`](../../backend/internal/miniadmin/pilots/account.points.json) | 积分中心。签到、商城与最近明细 | 登录校验、积分流水、主题授权和虚拟支付 |
-| `pages/game-history/index` | [`score.history`](../../backend/internal/miniadmin/pilots/score.history.json) | 牌局记录。统计摘要、记录行和分页 | 图表测量与选点、区间计算、房间恢复路由 |
+| `pages/game-history/index` | [`score.history`](../../backend/internal/miniadmin/pilots/score.history.json) | 最近战绩。页面标题、牌局统计与记录文案、分页 | 分类与时间筛选、牌局图表与详情、游戏胜负统计与五子棋复盘 |
 | `pages/auth/index` | [`account.login`](../../backend/internal/miniadmin/pilots/account.login.json) | 登录注册。仅复用品牌区和说明 | 微信登录、密码、协议勾选、会话建立、返回目标校验 |
 | `pages/legal/index` | [`account.legal`](../../backend/internal/miniadmin/pilots/account.legal.json) | 协议和隐私。标题、章节、段落 | 按 type 选文档、版本留档、已确认内容及离线副本，单独审核文案 |
 | `pages/feedback/index` | [`feedback.create`](../../backend/internal/miniadmin/pilots/feedback.create.json) | 提交反馈。说明、表单布局、成功区 | 草稿恢复、截图权限与上传、提交校验、防重 |

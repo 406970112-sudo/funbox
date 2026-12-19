@@ -7,6 +7,8 @@ const { stripTypeScriptTypes } = require('node:module');
 const source = file => fs.readFileSync(path.resolve(__dirname, file), 'utf8');
 const assets = {
   logo: '../../miniprogram/assets/icons/funbox-logo.png',
+  keyboard: '../../miniprogram/assets/icons/keyboard-clay.png',
+  scan: '../../miniprogram/assets/icons/scan-clay.png',
   host: '../../miniprogram/assets/icons/room-avatar.jpg',
   friend: '../../miniprogram/assets/avatars/girl-braids.jpg',
   cat: '../../miniprogram/assets/avatars/cat.jpg',

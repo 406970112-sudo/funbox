@@ -1,3 +1,5 @@
+@import "./games.wxss";
+
 .history-page {
   min-height: 100vh;
   box-sizing: border-box;
@@ -28,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding: 6rpx 2rpx 28rpx;
+  padding: 6rpx 2rpx 12rpx;
   animation: fb-reveal 0.3s ease-out both;
 }
 
@@ -38,8 +40,8 @@
 }
 
 .history-art {
-  width: 170rpx;
-  height: 170rpx;
+  width: 146rpx;
+  height: 146rpx;
 }
 
 .history-art-img {
@@ -69,6 +71,41 @@
   line-height: 1.8;
 }
 
+.game-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin: 0 0 18rpx;
+}
+
+.game-tab {
+  position: relative;
+  flex: 1;
+  padding: 20rpx 0;
+  line-height: 1.6;
+  color: var(--fb-muted);
+  font-size: 27rpx;
+  font-weight: 700;
+  text-align: center;
+}
+
+.game-active {
+  color: var(--fb-primary);
+  font-weight: 900;
+}
+
+.game-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 52rpx;
+  height: 7rpx;
+  border-radius: 8rpx;
+  background: currentColor;
+}
+
 .filter-scroll {
   width: 100%;
   margin: 4rpx 0 26rpx;
@@ -89,8 +126,8 @@
   justify-content: center;
   flex: 1;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 14rpx 8rpx;
+  min-height: 72rpx;
+  padding: 12rpx 8rpx;
   border-radius: 20rpx;
   color: #64738b;
   font-size: 23rpx;
@@ -98,9 +135,9 @@
 }
 
 .filter-active {
-  background: var(--fb-primary);
-  box-shadow: 0 6rpx 16rpx rgba(45, 91, 255, 0.16);
-  color: var(--fb-surface);
+  background: #fff;
+  box-shadow: 0 4rpx 12rpx rgba(35, 72, 150, 0.1);
+  color: var(--fb-primary);
 }
 
 .state-card {

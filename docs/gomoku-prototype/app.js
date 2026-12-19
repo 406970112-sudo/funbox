@@ -231,6 +231,7 @@ class Preview {
         `data-key="${key}" role="switch" aria-checked="${this.prefs[key]}"`)).join('');
     this.sheet('对局设置', toggles + btn('rules','玩法规则'+icon('right'),'row') +
       btn('restart','重新开局'+icon('right'),'row') +
+      btn('home','返回大厅'+icon('right'),'row') +
       btn('resign','认输'+icon('resign'),'row resign-row',this.match.auto ? 'disabled' : ''));
   }
   askLeave() {
@@ -243,7 +244,7 @@ class Preview {
   join() {
     this.sheet('输入房间码加入',`<p>演示房间码 683291，密码 666666。也可以输入本页等待中的房间码，体验模拟加入。</p>
       <label>房间码<input inputmode="numeric" maxlength="6" name="code" placeholder="6 位房间码"></label>
-      <label>房间密码<input inputmode="numeric" maxlength="6" name="password" placeholder="6 位数字密码"></label>`, '加入房间','join-room');
+      <label>房间密码<input inputmode="numeric" maxlength="6" name="password" placeholder="4～6 位数字密码"></label>`, '加入房间','join-room');
   }
   play(score = [0,0]) {
     this.match = new Match(this.form, score);
@@ -354,21 +355,23 @@ class Preview {
       case 'rules':
         return this.sheet('玩法规则',`<p><b>黑棋先行</b><br>在 15 × 15 的棋盘交叉点上轮流落子。横、竖或斜向连续五子及以上即获胜，无禁手。棋盘下满仍无胜者为和棋。</p>
           <p><b>选点与落子</b><br>第一次点空位选中位置，再点同一处落子。点其他空位可以换位置。提示只会标出建议位置。放大后可以拖动棋盘，点「全盘」恢复。</p>
-          <p><b>计时和悔棋</b><br>限时局每手重新计时，超时判负。人机悔棋回到上次自己落子前，同屏撤回一手。好友局悔棋或求和需要双方同意。</p>`,'知道了','close');
+          <p><b>计时和悔棋</b><br>限时局每手重新计时，超时判负。人机悔棋回到上次自己落子前。好友局悔棋或求和需要双方同意。</p>`,'知道了','close');
       case 'set':
+        if (data.field === 'mode' && f.mode === data.value) return;
         f[data.field] = ['seconds','first'].includes(data.field) && data.value !== 'random' ? Number(data.value) : data.value;
-        if (data.field === 'mode') f.first = f.mode === 'ai' ? 0 : 'random';
-        return this.render();
+        this.render();
+        if (data.field === 'mode') this.$('.tabs').classList.add('sliding');
+        return;
       case 'edit': {
         this.field = data.field;
         const pass = this.field === 'password';
-        return this.sheet(fields[this.field],`<input aria-label="${fields[this.field]}" maxlength="${pass ? 6 : this.field === 'title' ? 12 : 6}"
-          value="${safe(f[this.field])}" ${pass ? 'inputmode="numeric"' : ''}>${pass ? '<p>请输入 6 位数字</p>' : ''}`,'确定','save');
+        return this.sheet(fields[this.field],`<input aria-label="${fields[this.field]}" maxlength="${pass ? 6 : this.field === 'title' ? 12 : 32}"
+          value="${safe(f[this.field])}" ${pass ? 'inputmode="numeric"' : ''}>${pass ? '<p>请输入 4～6 位数字</p>' : ''}`,'确定','save');
       }
       case 'save': {
         const value = this.$('.sheet input').value.trim();
         if (!value) return invalid('请填写'+fields[this.field]);
-        if (this.field === 'password' && !/^\d{6}$/.test(value)) return invalid('密码需要 6 位数字');
+        if (this.field === 'password' && !/^\d{4,6}$/.test(value)) return invalid('密码需要 4～6 位数字');
         f[this.field] = value;
         this.close();
         return this.render();
@@ -379,17 +382,19 @@ class Preview {
         rooms.set(this.room.code, { ...f });
         return this.show('lobby');
       case 'join': return this.join();
-      case 'join-room': {
-        const code = this.$('[name=code]').value.trim();
+      case 'scan':
+        return this.sheet('扫码加入', '<p>模拟扫描到朋友的五子棋邀请码，确认后进入演示房间。</p>', '模拟扫码加入', 'join-scanned');
+      case 'join-scanned': case 'join-room': {
+        const code = act === 'join-scanned' ? '683291' : this.$('[name=code]').value.trim();
         if (!rooms.has(code)) return invalid('房间码无效，请检查后重试');
         const room = rooms.get(code);
-        if (room.password !== this.$('[name=password]').value) return invalid('房间密码不正确');
+        if (act === 'join-room' && room.password !== this.$('[name=password]').value) return invalid('房间密码不正确');
         this.form = { ...room, name: f.name, first: room.first === 'random' ? 'random' : 1-room.first };
         this.room = { form: this.form, code, guest:true, joined:true };
         return this.show('lobby');
       }
       case 'invite':
-        return this.sheet('邀请好友', `<p>${safe(f.title)}<br>房间码　<b>${this.room.code}</b><br>密码　<b>${f.password}</b></p>
+        return this.sheet('邀请好友', `<p>来【你的功能盒】下五子棋，点击免密加入「${safe(f.title)}」</p>
           <p>这里模拟微信邀请，不会发送消息。让小满入座后就能开局。</p>`,'模拟好友加入','accept');
       case 'accept': this.room.joined = true; this.close(); return this.render();
       case 'play': return this.play();

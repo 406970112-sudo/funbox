@@ -217,6 +217,24 @@
   animation:flag-in calc(1140ms * var(--pace)) var(--zero) ease-out both;
 }
 .gold-flag {color:#6d3100;background:linear-gradient(#ffffbe,#ffbf48);border-color:#ffffd9}
+.raise-flag {padding:0 .57em 0 .24em;gap:.28em;min-height:1.83em;box-sizing:border-box}
+/* 侧座离桌边最近只有 14vw，长分数放大到 1.1 倍时也要留出圆角。 */
+.raise-flag.long-price {font-size:min(3.3vw,2.2vh)}
+.raise-icon {
+  display:flex;align-items:center;justify-content:center;flex:none;
+  width:1.23em;height:1.23em;border-radius:50%;
+  background:linear-gradient(170deg,#f1952c,#e86a12 69%,#d65e0f);
+  box-shadow:inset 0 .06em .07em #ffe2989c,inset 0 -.08em .07em #9e3f003b,0 .06em 0 #fff6b6;
+}
+.raise-icon view {
+  position:relative;width:.18em;height:.77em;border-radius:1em;background:#fffdf1;
+  filter:drop-shadow(0 .04em .03em #ac420070);
+}
+.raise-icon view::before,.raise-icon view::after {
+  content:"";position:absolute;top:0;left:0;width:100%;height:76%;border-radius:inherit;background:inherit;
+  transform-origin:50% 15%;transform:rotate(45deg);
+}
+.raise-icon view::after {transform:rotate(-45deg)}
 .fold-flag {background:linear-gradient(#f1f4ff,#ccd9e7);color:#30476a}
 .win-flag,.deal-flag {left:50%;top:var(--pool-y);max-width:46vw;animation-delay:calc(560ms * var(--pace) - var(--lag))}
 .dealer,.deal-flag {color:#713909;background:linear-gradient(#fffef6,#ffe4a1)}

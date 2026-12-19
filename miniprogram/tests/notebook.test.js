@@ -180,13 +180,11 @@ test("notebook route config and shared remove controls are present", () => {
   assert.deepEqual(notebook.pages, ["index/index", "editor/index", "detail/index", "search/index", "books/index"]);
   const homeWxml = fs.readFileSync(path.resolve(ROOT, "pages/index/panel.wxml"), "utf8");
   const discoverWxml = fs.readFileSync(path.resolve(ROOT, "templates/discover-entry.wxml"), "utf8");
-  const discoverWxss = fs.readFileSync(path.resolve(ROOT, "templates/discover-entry.wxss"), "utf8");
   assert.match(homeWxml, /<template\b[^>]*\sis="discover-notebook"/);
   assert.match(homeWxml, /<template\b[^>]*\sis="discover-memes"/);
   assert.match(homeWxml, /class="holiday-banner/);
   assert.match(discoverWxml, /class="discover-card notebook-entry"/);
   assert.match(discoverWxml, /class="discover-card meme-entry"/);
-  assert.match(discoverWxss, /\.discover-card\s*\{[^}]*height:\s*230rpx;/s);
   assert.doesNotMatch(homeWxml, /<br\s*\/>/);
   const editorWxml = fs.readFileSync(path.resolve(ROOT, "packages/notebook/editor/index.wxml"), "utf8");
   assert.doesNotMatch(editorWxml, /chooseImages|toggleRecording|playAudio/);

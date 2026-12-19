@@ -83,9 +83,13 @@
       </view>
       <view wx:elif="{{fx.deck}}" class="action-flag deal-flag"><template is="dealer-crown" data="{{art:art}}"/><text>{{fx.dealerName}}</text>发牌</view>
       <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag"><template is="dealer-crown" data="{{art:art}}"/><text>{{fx.winner}}</text>赢得 {{fx.total}} 分</view>
+      <view wx:elif="{{notice.kind === 'raise'}}" class="action-flag gold-flag raise-flag {{notice.value.length > 5 ? 'long-price' : ''}}" style="{{fx.label}}">
+        <view class="raise-icon" aria-hidden="true"><view/></view>
+        <text>加注 {{notice.amount}}</text>
+      </view>
       <view wx:elif="{{notice.paid || notice.kind === 'look' || notice.kind === 'fold' || notice.kind === 'timeout'}}"
-        class="action-flag {{notice.kind === 'raise' ? 'gold-flag' : ''}} {{fx.foldSeat !== undefined ? 'fold-flag' : ''}}" style="{{fx.label}}">
-        {{notice.kind === 'raise' ? '↑ 加注' : notice.kind === 'startDuel' ? '比牌' : notice.kind === 'timeout' ? '超时弃牌' : notice.label}} {{notice.amount || ''}}
+        class="action-flag {{fx.foldSeat !== undefined ? 'fold-flag' : ''}}" style="{{fx.label}}">
+        {{notice.kind === 'startDuel' ? '比牌' : notice.kind === 'timeout' ? '超时弃牌' : notice.label}} {{notice.amount || ''}}
       </view>
     </block>
   </view>

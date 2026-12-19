@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { PNG } = require("pngjs");
 const theme = require("../utils/theme");
 let controller;
 global.Page = value => { controller = value; };
@@ -16,12 +17,28 @@ test("points artwork uses packaged PNG files with static paths on iOS", () => {
   const { packOptions } = require("../project.config.json");
   assert.ok(packOptions.include.some(rule => rule.type === "folder" && rule.value === folder));
   assert.doesNotMatch(template, /\.webp|src="[^"]*art\/\{\{/);
-  for (const name of ["box", "coin", "gift", "bags"]) {
+  for (const name of ["box", "coin", "gift", "bags", "signed", "spark"]) {
     const file = folder + "/" + name + ".png";
     assert.ok(template.includes('src="/' + file + '"'), file);
+    assert.ok(!packOptions.ignore.some(rule => rule.value === file || file.startsWith(rule.value + "/")));
     const bytes = fs.readFileSync(path.join(root, file));
     assert.equal(bytes.toString("hex", 0, 8), "89504e470d0a1a0a", file);
   }
+});
+
+test("signed tiles have a blue medal, visible white check and golden highlights on the pale background", () => {
+  function pixels(name, matches) {
+    const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "../packages/points/art", name + ".png")));
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (matches(data[i], data[i+1], data[i+2], data[i+3])) count++;
+    }
+    return count / (width * height);
+  }
+  assert.ok(pixels("signed", (r,g,b,a) => a > 240 && b - r > 100 && b > g) > .35);
+  assert.ok(pixels("signed", (r,g,b,a) => a > 240 && Math.min(r,g,b) > 225) > .06);
+  assert.ok(pixels("signed", (r,g,b,a) => a < 10) > .2);
+  assert.ok(pixels("spark", (r,g,b,a) => a > 240 && r > 235 && g > 135 && b < 120) > .15);
 });
 
 function setup(t, platform = "android") {
@@ -43,6 +60,7 @@ function setup(t, platform = "android") {
       if (route === "theme") data = {theme:{defaultTheme:"default", revision:1}, themeUserId:"u", ownedThemeIds:wallet.owned};
       if (route === "points/sign") {
         data.signReward = wallet.signed ? 0 : wallet.reward;
+        if (!wallet.signed) wallet.days++;
         wallet.signed = true;
         wallet.balance += data.signReward;
       }
@@ -226,3 +244,159 @@ test("sign-in toast excludes top-ups received since opening the wallet", async t
   assert.equal(message, "签到成功，+10 积分");
   assert.equal(page.data.wallet.balance, 70);
 });
+
+function mockFlight(t, day = 3) {
+  const ctx = setup(t, "ios");
+  const { wallet, page } = ctx;
+  Object.assign(wallet, { balance:(day-1)*10, days:day-1, reward:day === 7 ? 30 : 10 });
+  t.mock.timers.enable({ apis:["setTimeout"] });
+  const messages = [];
+  wx.showToast = ({ title }) => messages.push(title);
+  wx.nextTick = cb => cb();
+  const rects = {
+    ".center": {left:0, top:-50, width:375, height:800},
+    ".today .reward-art": {left:day === 7 ? 320 : 128, top:200, width:26, height:26},
+    ".balance-slot": {left:90, top:30, width:36, height:36},
+  };
+  wx.createSelectorQuery = () => {
+    const list = [];
+    return {
+      in(owner) { assert.equal(owner, page); return this; },
+      select(selector) { list.push(rects[selector]); return this; },
+      boundingClientRect() { return this; },
+      exec(cb) { cb(list); },
+    };
+  };
+  return { ...ctx, messages, rects };
+}
+
+test("a confirmed sign sends coins from today's tile to the balance and counts just the reward on arrival", async t => {
+  const { page, wallet, calls, messages } = mockFlight(t);
+  page.onLoad({});
+  await page.onShow();
+  page.data.wallet = { ...wallet };
+  wallet.balance += 50;
+  const request = page.sign();
+  assert.equal(page.data.busy, true);
+  assert.equal(page.data.flight, null);
+  await Promise.all([request, page.sign()]);
+  const { flight } = page.data;
+  assert.deepEqual(calls, ["points", "points/sign"]);
+  assert.deepEqual(messages, []);
+  assert.equal(page.data.wallet.balance, 80);
+  assert.equal(page.data.signGain, 10);
+  assert.equal(page.data.signBalance, 70);
+  assert.equal(page.data.stamped, false);
+  assert.ok(page.data.days[2].done && page.data.days[2].today);
+  assert.equal(flight.origin, "left:141px;top:263px;");
+  assert.equal(flight.coins.length, 5);
+  for (const style of flight.coins) assert.match(style, /--p5:-33\.00px,-165\.00px;/);
+  t.mock.timers.tick(850);
+  assert.equal(page.data.stamped, true);
+  assert.equal(page.data.signBalance, 70);
+  t.mock.timers.tick(160);
+  assert.ok(page.data.signBalance > 70 && page.data.signBalance < 80);
+  t.mock.timers.tick(400);
+  assert.equal(page.data.signBalance, 80);
+  await page.sign();
+  assert.equal(calls.length, 2);
+  t.mock.timers.tick(700);
+  assert.equal(page.data.flight, null);
+  assert.equal(page.data.signGain, 0);
+  assert.equal(page.data.wallet.balance, 80);
+});
+
+test("day seven sends seven coins from the gift, with a +30 credit and no pending work after leaving", async t => {
+  const { page, wallet } = mockFlight(t, 7);
+  page.onLoad({});
+  await page.onShow();
+  await page.sign();
+  assert.equal(page.data.flight.coins.length, 7);
+  assert.equal(page.data.flight.origin, "left:333px;top:263px;");
+  assert.ok(page.data.days[6].done && page.data.days[6].today);
+  assert.equal(page.data.signGain, 30);
+  assert.equal(page.data.wallet.balance, 90);
+  t.mock.timers.tick(1120);
+  assert.ok(page.data.signBalance > 60 && page.data.signBalance < 90);
+  page.onHide();
+  assert.equal(page.data.signBalance, 90);
+  assert.equal(page.data.flight, null);
+  wallet.balance = 58;
+  await page.onShow();
+  t.mock.timers.tick(3000);
+  assert.equal(page.data.signBalance, 58);
+  assert.equal(page.data.signGain, 0);
+});
+
+test("missing tile geometry settles the wallet and never loses the sign-in confirmation", async t => {
+  const { page, messages, rects } = mockFlight(t);
+  rects[".today .reward-art"] = null;
+  page.onLoad({});
+  await page.onShow();
+  await page.sign();
+  assert.deepEqual(messages, ["签到成功，+10 积分"]);
+  assert.equal(page.data.flight, null);
+  assert.equal(page.data.signGain, 0);
+  assert.equal(page.data.wallet.balance, 30);
+});
+
+test("late sign layout callbacks after timeout cannot start a flight", async t => {
+  const { page, messages } = mockFlight(t);
+  let measure;
+  wx.nextTick = cb => { measure = cb; };
+  page.onLoad({});
+  await page.onShow();
+  await page.sign();
+  t.mock.timers.tick(501);
+  measure();
+  assert.equal(page.data.signBalance, 30);
+  assert.equal(page.data.flight, null);
+  assert.deepEqual(messages, ["签到成功，+10 积分"]);
+});
+
+test("if sign-in fails, restore the wallet without awarding points or playing a flight", async t => {
+  const { page, messages } = mockFlight(t);
+  page.onLoad({});
+  await page.onShow();
+  const request = wx.request;
+  wx.request = o => o.url.endsWith("/points/sign")
+    ? o.success({statusCode:503, data:{message:"签到失败"}})
+    : request(o);
+  await page.sign();
+  assert.deepEqual(messages, ["签到失败"]);
+  assert.equal(page.data.wallet.balance, 20);
+  assert.equal(page.data.wallet.signed, false);
+  assert.equal(page.data.busy, false);
+  assert.equal(page.data.flight, null);
+  assert.equal(page.data.signGain, 0);
+});
+
+test("a sign response received while hidden does not start a celebration on another page", async t => {
+  const { page, messages } = mockFlight(t);
+  page.onLoad({});
+  await page.onShow();
+  const signing = page.sign();
+  page.onHide();
+  await signing;
+  assert.equal(page.data.flight, null);
+  assert.equal(page.data.wallet.balance, 30);
+  assert.deepEqual(messages, []);
+});
+
+for (const scenario of ["already signed elsewhere", "reduced motion", "celebrations disabled", "theme detail"]) {
+  test("sign without a flight: " + scenario, async t => {
+    const { page, storage, wallet, messages } = mockFlight(t);
+    page.onLoad(scenario === "theme detail" ? {view:"detail",id:"qixi"} : {});
+    await page.onShow();
+    page.data.wallet = { ...wallet };
+    if (scenario === "already signed elsewhere") Object.assign(wallet, {signed:true, balance:30, days:3});
+    if (scenario === "reduced motion") storage.funboxInteractionPreferencesV1 = {motion:"light"};
+    if (scenario === "celebrations disabled") storage.funboxInteractionPreferencesV1 = {celebration:false};
+    await page.sign();
+    assert.equal(page.data.wallet.balance, 30);
+    assert.equal(page.data.flight, null);
+    assert.equal(page.data.signGain, 0);
+    assert.deepEqual(messages, [scenario === "already signed elsewhere" ? "今日已签到" : "签到成功，+10 积分"]);
+    page.onUnload();
+  });
+}

@@ -247,14 +247,11 @@ func (s *Server) handleScoreRoomHistory(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func parseScoreHistoryOptions(r *http.Request) (score.HistoryOptions, error) {
-	options := score.HistoryOptions{
-		Scope:  strings.TrimSpace(r.URL.Query().Get("scope")),
-		Status: score.RoomStatus(strings.TrimSpace(r.URL.Query().Get("status"))),
-	}
+func parseHistoryWindow(r *http.Request, maxLimit int) (score.HistoryOptions, error) {
+	var options score.HistoryOptions
 	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
 		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > 50 {
+		if err != nil || limit < 1 || limit > maxLimit {
 			return score.HistoryOptions{}, fmt.Errorf("history limit: %w", score.ErrInvalidInput)
 		}
 		options.Limit = limit
@@ -273,6 +270,16 @@ func parseScoreHistoryOptions(r *http.Request) (score.HistoryOptions, error) {
 		}
 		options.From = &from
 	}
+	return options, nil
+}
+
+func parseScoreHistoryOptions(r *http.Request) (score.HistoryOptions, error) {
+	options, err := parseHistoryWindow(r, 50)
+	if err != nil {
+		return score.HistoryOptions{}, err
+	}
+	options.Scope = strings.TrimSpace(r.URL.Query().Get("scope"))
+	options.Status = score.RoomStatus(strings.TrimSpace(r.URL.Query().Get("status")))
 	if options.Scope != "" && options.Scope != "host" && options.Scope != "participated" {
 		return score.HistoryOptions{}, fmt.Errorf("history scope: %w", score.ErrInvalidInput)
 	}

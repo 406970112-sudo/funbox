@@ -7,9 +7,9 @@
       "showBlock": true,
       "density": "comfortable",
       "tone": "plain",
-      "kicker": "你的功能盒 / 牌局记录",
-      "title": "最近牌局",
-      "subtitle": "查看本人参与的已结算牌局，每页展示 5 场。"
+      "kicker": "你的功能盒 / 我的记录",
+      "title": "最近战绩",
+      "subtitle": "回看牌局盈亏和游戏胜负。"
     },
     {
       "type": "ranges",

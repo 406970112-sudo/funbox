@@ -249,6 +249,16 @@ test("profile entry cards are compact white surfaces below the identity card", (
   const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxss"), "utf8");
 
   assert.match(template, /wx:if="\{\{isLoggedIn\}\}" class="profile-card history-entry-card fb-card" bindtap="openHistory"/);
+  assert.match(template, /aria-label="查看最近战绩，牌局与游戏"/);
+  assert.match(template, /class="history-entry-title">最近战绩</);
+  assert.equal(require("../pages/game-history/index.json").navigationBarTitleText, "最近战绩");
+  const art = "illustrations/history-entry.png";
+  const page = fs.readFileSync(path.resolve(__dirname, "../pages/game-history/index.wxml"), "utf8");
+  for (const view of [template, page]) assert.ok(view.includes('src="' + art + '"'));
+  const image = fs.readFileSync(path.resolve(__dirname, "../assets", art));
+  assert.equal(require("node:crypto").createHash("sha1").update(image).digest("hex"), require("../config/asset-seed")[art]);
+  const { data } = require("pngjs").PNG.sync.read(image);
+  assert.ok(data.some((r, i) => i % 4 === 0 && r < 100 && data[i + 2] > 180 && data[i + 3] > 200));
   assert.match(template, /class="profile-card feedback-card fb-card" bindtap="openFeedback"/);
   assert.match(styles, /\.profile-card\s*\{[^}]*height:\s*200rpx;/s);
   assert.match(styles, /\.history-entry-card,\s*\.feedback-card\s*\{[^}]*height:\s*168rpx;/s);

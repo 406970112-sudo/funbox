@@ -1,0 +1,105 @@
+.partial-note {
+  display: block;
+  margin: -6rpx 0 20rpx;
+  text-align: center;
+  color: var(--fb-muted);
+  font-size: 22rpx;
+}
+
+.game-summary {
+  margin-bottom: 20rpx;
+  padding: 20rpx 32rpx 26rpx;
+  color: var(--fb-ink);
+  font-size: 27rpx;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.game-rate { color: var(--fb-muted); font-size: 23rpx; font-weight: 600; }
+.game-rate text { margin-left: 6rpx; color: var(--fb-primary); font-size: 40rpx; font-weight: 900; }
+.game-bar { display: flex; overflow: hidden; height: 14rpx; margin: 14rpx 0 16rpx; border-radius: 99rpx; }
+.bar-win { background: var(--fb-primary); }
+.bar-loss { background: #ed745e; }
+.bar-draw { background: #a6b3c9; }
+.game-counts { font-size: 24rpx; }
+
+.game-card { overflow: hidden; }
+.game-head { display: flex; align-items: flex-start; gap: 22rpx; padding: 26rpx 30rpx; }
+
+.game-badge {
+  flex-shrink: 0;
+  width: 76rpx;
+  line-height: 76rpx;
+  border-radius: 24rpx;
+  text-align: center;
+  font-size: 34rpx;
+  font-weight: 900;
+}
+
+.badge-win { background: var(--fb-primary-soft); color: var(--fb-primary); }
+.badge-loss { background: var(--fb-danger-soft); color: var(--fb-danger); }
+.badge-draw { background: #eef1f6; color: #576885; }
+
+.game-info { flex: 1; min-width: 0; }
+.match-title { display: flex; align-items: center; gap: 14rpx; min-width: 0; }
+.match-title .record-type { flex-shrink: 0; }
+.opponent { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 30rpx; font-weight: 800; }
+.game-reason { flex-shrink: 0; color: var(--fb-ink-secondary); font-size: 23rpx; font-weight: 600; }
+.game-meta { display: flex; align-items: center; gap: 10rpx; margin: 8rpx 0; color: var(--fb-ink-secondary); font-size: 24rpx; }
+.game-time { font-size: 22rpx; color: var(--fb-muted); }
+.side-stone { width: 24rpx; height: 24rpx; }
+.side-stone, .replay-stone { border-radius: 50%; box-sizing: border-box; }
+.stone-black { background: radial-gradient(circle at 32% 25%, #546074, #12192b 70%); }
+.stone-white { background: radial-gradient(circle at 35% 25%, #fff 30%, #e1e8f4); border: 1px solid #a1afc6; }
+
+.replay { padding: 0 26rpx 22rpx; }
+.replay-board {
+  position: relative;
+  width: 100%;
+  padding-top: 100%;
+  border-radius: 18rpx;
+  background: linear-gradient(145deg, #ffe2b4, #f4c485);
+}
+
+.board-line { position: absolute; background: rgba(110, 64, 22, .56); }
+.board-row { left: 3.3333%; right: 3.3333%; height: 1px; }
+.board-column { top: 3.3333%; bottom: 3.3333%; width: 1px; }
+.replay-stone {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 5.85%;
+  height: 5.85%;
+  box-shadow: 0 2rpx 5rpx rgba(75, 39, 9, .28);
+}
+.last-stone::after {
+  content: "";
+  position: absolute;
+  left: 35%;
+  top: 35%;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: #ff4936;
+}
+
+.replay-slider { margin: 20rpx 14rpx 12rpx; }
+.replay-steps { color: var(--fb-muted); font-size: 24rpx; font-variant-numeric: tabular-nums; }
+.step-button {
+  min-height: 76rpx;
+  padding: 0 34rpx;
+  margin: 0;
+  border-radius: 20rpx;
+  background: var(--fb-primary-soft);
+  color: var(--fb-primary);
+  font-size: 25rpx;
+  line-height: 76rpx;
+  font-weight: 700;
+}
+.step-button[disabled] { background: #f1f4f9; color: #8997ac; }

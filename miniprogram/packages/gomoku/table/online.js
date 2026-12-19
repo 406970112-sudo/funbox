@@ -92,7 +92,8 @@ const online = {
       if (room.left) return this.roomClosed(code, action !== "leave");
       this.clockOffset = room.now - Date.now();
       if (this.data.disconnected) this.setData({ disconnected: false });
-      if (!room.phase) return;
+      // A polling response can arrive between the two taps or while a sheet is open.
+      if (!room.phase || (reading && this.game && room.version === this.game.version)) return;
       this.creation = null;
       if (action === "create") saveHostRoomPassword(api.storage + "." + room.code, payload.password);
       if (room.phase === "result") forget(api, room.code);
@@ -113,7 +114,8 @@ const online = {
           roomLimit: room.seconds ? "每手 " + room.seconds + " 秒" : "不限时",
         });
       }
-      this.setData({ sheet: "", error: "", ended: false, joinCode: "", joinPassword: "" });
+      const keepSheet = room.phase === "playing" && ["settings", "rules"].includes(this.data.sheet);
+      this.setData({ sheet: keepSheet ? this.data.sheet : "", error: "", ended: false, joinCode: "", joinPassword: "" });
       this.showGame(room);
       this.watchRoom();
     } catch (error) {
@@ -192,7 +194,7 @@ const online = {
     const invite = this.game?.invite;
     return {
       imageUrl: "/packages/gomoku/art/invite.jpg",
-      title: invite ? this.game.title + " · 邀请你来下五子棋" : "五子棋对战 · 一起下盘棋",
+      title: "来【你的功能盒】下五子棋，" + (invite ? "点击免密加入「" + this.game.title + "」" : "约好友对战，也能和小橘练一局"),
       path: invite ? links.invitePath(invite, this._tplPlacement) : links.page + "?from=" + this._tplPlacement,
     };
   },

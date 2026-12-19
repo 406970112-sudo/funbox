@@ -1,5 +1,6 @@
-<view wx:if="{{sheet}}" class="shade" catchtap="closeSheet" catchtouchmove="noOp">
-  <view class="sheet" catchtap="noOp">
+<view wx:if="{{sheet}}" class="shade" catchtap="closeSheet" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop" role="dialog">
+    <view class="create-handle" aria-hidden="true" />
     <button class="close" bindtap="closeSheet" aria-label="关闭">×</button>
     <block wx:if="{{sheet === 'rules'}}">
       <view class="heading">{{tpl.sections.entry.rules}}</view>
@@ -15,7 +16,7 @@
           <label>房间码<input type="number" maxlength="6" value="{{joinCode}}" data-field="joinCode" placeholder="6 位数字" bindinput="edit" /></label>
           <label>房间密码<input type="number" maxlength="6" value="{{joinPassword}}" data-field="joinPassword" placeholder="4～6 位数字" bindinput="edit" /></label>
         </block>
-        <label>我的昵称<input maxlength="32" value="{{form.name}}" data-field="form.name" placeholder="填写昵称" bindinput="edit" bindconfirm="join" /></label>
+        <label>我的昵称<input maxlength="32" value="{{draft.name}}" data-field="draft.name" placeholder="填写昵称" bindinput="edit" bindconfirm="join" /></label>
       </view>
       <view class="warning" wx:if="{{error}}">{{error}}</view>
       <button class="primary" bindtap="join" loading="{{busy}}" disabled="{{busy}}">加入房间</button>

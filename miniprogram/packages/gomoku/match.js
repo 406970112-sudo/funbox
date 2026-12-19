@@ -2,16 +2,15 @@ const { GOMOKU_BOARD_SIZE: size, createEmptyGomokuBoard, chooseAiMove, getWinnin
 
 const color = index => index % 2 === 0 ? "black" : "white";
 const turn = game => (game.black + game.moves.length) % 2;
-const canPlay = game => game.phase === "playing" && (game.mode === "local" || turn(game) === game.me);
-const canUndo = game => game.phase === "playing" && (game.mode === "local" ? game.moves.length > 0
-  : game.moves.length > (game.me === game.black ? 0 : 1));
+const canPlay = game => game.phase === "playing" && turn(game) === game.me;
+const canUndo = game => game.phase === "playing" && game.moves.length > (game.me === game.black ? 0 : 1);
 
 function localGame(form, now, previous) {
   const black = form.first === "random" ? Math.floor(Math.random() * 2) : Number(form.first === "guest");
   return {
-    phase: "playing", mode: form.mode, seconds: form.seconds, level: form.level,
+    phase: "playing", mode: "ai", seconds: form.seconds, level: form.level,
     round: previous ? previous.round + 1 : 1, score: previous ? [...previous.score] : [0, 0],
-    members: [{ name: form.name || "我" }, { name: form.mode === "ai" ? "小橘" : "棋友" }],
+    members: [{ name: form.name || "我" }, { name: "小橘" }],
     me: 0, black, moves: [], elapsed: [0, 0], startedAt: now, winner: -1,
   };
 }
@@ -67,10 +66,10 @@ function localAction(game, action, now, point) {
   const side = turn(game);
   if (action === "resign") {
     charge(game, now);
-    finish(game, game.mode === "local" ? 1 - side : 1, "认输");
+    finish(game, 1 - game.me, "认输");
   } else if (action === "undo" && canUndo(game)) {
     charge(game, now);
-    game.moves.splice(game.mode === "ai" && side === game.me ? -2 : -1);
+    game.moves.splice(side === game.me ? -2 : -1);
   } else if (action === "move" && Number.isInteger(point) && point >= 0 && point < size * size && !game.moves.includes(point)) {
     charge(game, now);
     game.moves.push(point);

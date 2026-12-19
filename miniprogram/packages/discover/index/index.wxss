@@ -36,12 +36,6 @@
   font-size: 24rpx;
 }
 
-.discover-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18rpx;
-}
-
 .motion-reduced .discover-hero {
   animation: none;
 }

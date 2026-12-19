@@ -258,7 +258,7 @@ Page(withTemplate("account.profile", {
     this.confirmingLogout = true;
     wx.showModal({
       title: "退出登录",
-      content: "退出后将以游客身份使用，已保存的牌局记录会保留在账号中。",
+      content: "退出后将以游客身份使用。已同步的战绩保留在账号中，本机记录仍可在重新登录后查看。",
       confirmText: "退出登录",
       confirmColor: "#c95744",
       success: (result) => {

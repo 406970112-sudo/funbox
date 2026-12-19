@@ -65,6 +65,8 @@ type GomokuState struct {
 type gomokuRoom struct {
 	GomokuState
 	Actors []string
+	// Only set by the transition to result, never restored on a later sync.
+	finishedAt int64
 }
 type GomokuView struct {
 	GomokuState
@@ -100,7 +102,8 @@ func (r *gomokuRoom) start(now int64) error {
 	return nil
 }
 
-func (r *gomokuRoom) finish(winner int, reason string) {
+func (r *gomokuRoom) finish(winner int, reason string, now int64) {
+	r.finishedAt = now
 	r.Phase = "result"
 	r.Winner = winner
 	r.Reason = reason
@@ -121,7 +124,7 @@ func (r *gomokuRoom) expire(now int64) bool {
 		deadline := r.StartedAt + int64(r.Seconds)*1000
 		if now >= deadline {
 			r.charge(deadline)
-			r.finish(1-r.turn(), "超时")
+			r.finish(1-r.turn(), "超时", deadline)
 			return true
 		}
 	}
@@ -183,7 +186,7 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 			return ErrInvalidState
 		}
 		r.charge(now)
-		r.finish(1-i, "认输")
+		r.finish(1-i, "认输", now)
 	case "move":
 		if r.Phase != "playing" {
 			return ErrInvalidState
@@ -198,9 +201,9 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 		r.Offer = nil
 		r.Moves = append(r.Moves, *c.Point)
 		if gomokuWin(r.Moves) {
-			r.finish(i, "五连")
+			r.finish(i, "五连", now)
 		} else if len(r.Moves) == 225 {
-			r.finish(-1, "和棋")
+			r.finish(-1, "和棋", now)
 		}
 	case "undo", "draw", "rematch":
 		if r.Offer != nil || (c.Action == "rematch" && r.Phase != "result") ||
@@ -232,7 +235,7 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 			r.Offer = nil
 		case "draw":
 			r.charge(now)
-			r.finish(-1, "双方同意和棋")
+			r.finish(-1, "双方同意和棋", now)
 		case "rematch":
 			return r.start(now)
 		}
@@ -300,7 +303,7 @@ func (s *Service) createGomoku(ctx context.Context, actor string, c GomokuComman
 	}
 	defer tx.Rollback()
 	now := s.now().UnixMilli()
-	if _, err = tx.ExecContext(ctx, "DELETE FROM gomoku_rooms WHERE expires_at<=?", now); err != nil {
+	if err = expireGomokuRooms(ctx, tx, now); err != nil {
 		return empty, nil, err
 	}
 	var prior []byte
@@ -422,11 +425,7 @@ func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (Go
 	if !changed {
 		return r.view(actor, invitation, now), nil, commandErr
 	}
-	raw, err = json.Marshal(r)
-	if err != nil {
-		return empty, nil, err
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE gomoku_rooms SET state=?,expires_at=? WHERE code=?", raw, r.IdleUntil, r.Code); err != nil {
+	if err = r.persist(ctx, tx); err != nil {
 		return empty, nil, err
 	}
 	if err = tx.Commit(); err != nil {

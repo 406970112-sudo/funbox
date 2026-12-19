@@ -142,3 +142,54 @@ func TestGomokuAdminPublicationAndAccess(t *testing.T) {
 	call("PUT", feature, `{"enabled":false,"maintenance":false,"audience":"all","visiblePlacements":["home"],"revision":2}`, f.AdminToken, 200)
 	call("GET", page+"home", "", f.VIPToken, 403)
 }
+
+func TestGomokuHistoryHTTP(t *testing.T) {
+	server, auth := battleTestServer(t)
+	ctx := context.Background()
+	register := func(phone, name string) string {
+		t.Helper()
+		session, err := auth.Register(ctx, phone, "1", name, "问题", "答案")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session.AccessToken
+	}
+	a := register("13800138001", "北")
+	b := register("13800138002", "南")
+	base := server.URL + "/api/v1/miniprogram/gomoku"
+	play := func(token string, c score.GomokuCommand) score.GomokuView {
+		t.Helper()
+		raw, _ := json.Marshal(c)
+		return requestJSON[score.GomokuView](t, server.Client(), "POST", base+"?placement=discover", string(raw), token, 200)
+	}
+	host := play(a, score.GomokuCommand{Action: "create", Title: "对弈", Password: "1234", RequestID: "create", First: "guest"})
+	joined := play(b, score.GomokuCommand{Action: "join", Invite: host.Invite})
+	start := play(a, score.GomokuCommand{Action: "start", Code: host.Code, Version: joined.Version})
+	play(a, score.GomokuCommand{Action: "resign", Code: host.Code, Version: start.Version})
+
+	get := func(token, query string, status int) map[string]any {
+		t.Helper()
+		return requestJSON[map[string]any](t, server.Client(), "GET", server.URL+"/api/v1/miniprogram/game-history?"+query, "", token, status)
+	}
+	const profile = "placement=profile"
+	get("", profile, 401)
+	get(a, "placement=home", 403)
+	get(b, profile+"&limit=106", 400)
+	get(b, profile+"&from=invalid", 400)
+	data := get(b, profile+"&limit=5&offset=0", 200)
+	match := data["matches"].([]any)[0].(map[string]any)
+	if data["wins"] != float64(1) || match["opponent"] != "北" || match["gameType"] != "gomoku" || match["details"].(map[string]any)["black"] != true || match["reason"] != "认输" ||
+		match["code"] != nil || match["invite"] != nil || match["actors"] != nil {
+		t.Fatal(data)
+	}
+	if data := get(a, profile, 200); data["losses"] != float64(1) {
+		t.Fatal(data)
+	}
+	admin := auth.MiniAdmin()
+	if _, err := admin.UpdateFeature(ctx, "game-history", "owner", 0, miniadmin.FeatureSettings{
+		Enabled: true, Maintenance: true, Audience: "all", VisiblePlacements: []string{"profile"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	get(a, profile, 503)
+}

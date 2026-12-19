@@ -66,39 +66,42 @@ Page(
         detail: "逐局明细",
         rate: "总结算",
       },
+      expandedRule: 0,
       rules: [
         {
-          label: "开局",
-          text: "3～8 人全员准备后开局，每人先投入 1 分。首局房主发牌并先行动。续局由上局赢家发牌，从下家开始顺时针发三圈，下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
+          label: "开局与计时",
+          paragraphs: [
+            "3～8 人全员准备后开局，每人先投入 1 分。首局房主发牌并先行动。续局由上局赢家发牌，从下家开始顺时针发三圈，下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
+            "每回合 30 秒，看牌与选人不重置。超时弃牌，已扣分等待比牌则只结束行动。",
+          ],
         },
         {
-          label: "牌型",
-          text: "豹子 ＞ 顺金 ＞ 金花 ＞ 顺子 ＞ 对子 ＞ 单张。QKA 最大顺，A23 最小顺。不分花色高低。",
+          label: "牌型大小",
+          paragraphs: [
+            "豹子 ＞ 顺金 ＞ 金花 ＞ 顺子 ＞ 对子 ＞ 单张。QKA 最大顺，A23 最小顺。不分花色高低。",
+            "235 不吃豹子。杂色 235 是最小的散牌，同花 235 算金花。一对一和全场比牌都按此规则判定。",
+          ],
         },
         {
-          label: "235 不吃豹子",
-          text: "杂色 235 是最小的散牌，同花 235 算金花。一对一和全场比牌都按此规则判定。",
+          label: "跟注与加注",
+          paragraphs: [
+            "闷牌从 1 分起，已看牌按两倍给分。闷牌最多给封顶的一半，已看牌最多给封顶分。",
+            "点跟注直接投入所示分数，加注需选择本次总分并确认。",
+          ],
         },
         {
-          label: "跟注",
-          text: "闷牌从 1 分起，已看牌按两倍给分。闷牌最多给封顶的一半，已看牌最多给封顶分。点跟注直接投入所示分数，加注需选择本次总分并确认。",
+          label: "比牌",
+          paragraphs: [
+            "第二轮起可发起一对一比牌。按卡片所示分数扣分并选对手。对手不能拒绝，同牌时发起人负。只结束发起方回合。",
+            "首轮走完且封顶后，轮到你时每回合可申请一次全场比牌，全员同意才开牌。拒绝或表决超时继续原回合。",
+          ],
         },
         {
-          label: "喜钱",
-          text: "首轮闷牌跟注或加注才有资格。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
-        },
-        {
-          label: "一对一",
-          text: "第二轮起可按卡片所示分数扣分并选对手。对手不能拒绝，同牌时发起人负。只结束发起方回合。",
-        },
-        {
-          label: "全场比牌",
-          text: "首轮走完且封顶后，轮到你时每回合可申请一次，全员同意才开牌。拒绝或表决超时继续原回合。",
-        },
-        { label: "计时", text: "每回合 30 秒，看牌与选人不重置。超时弃牌，已扣分等待比牌则只结束行动。" },
-        {
-          label: "结算",
-          text: "不限轮数。剩一人或全场同意比牌后结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
+          label: "喜钱与结算",
+          paragraphs: [
+            "首轮闷牌跟注或加注才有喜钱资格。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
+            "不限轮数。剩一人或全场同意比牌后结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
+          ],
         },
       ],
       ...getInitialPageThemeData(),
@@ -835,7 +838,8 @@ Page(
     },
     toggleAudio(e) {
       if (this.data.mode !== "table") return;
-      this.audio.setOption(dataset(e).key, e.detail.value);
+      const { key, value } = dataset(e);
+      this.audio.setOption(key, value ?? e.detail.value);
       this.setData({ audioSettings: this.audio.settings });
       haptics.tapLight();
     },
@@ -844,6 +848,11 @@ Page(
         this.tapTable();
         this.setData({ moreOpen: !this.data.moreOpen });
       }
+    },
+    toggleRule(e) {
+      const index = Number(dataset(e).index);
+      if (this.data.sheet !== "rules" || !this.data.rules[index]) return;
+      this.setData({ expandedRule: this.data.expandedRule === index ? -1 : index });
     },
     dismiss() {
       this.setData({ sheet: "" }, () => this.drawLocalCode());
@@ -863,9 +872,11 @@ Page(
         return this.setData({ sheet, price: hand.raises[0], customPrice: "" });
       }
       if (this.data.mode === "table") this.tapTable();
-      if (sheet === "compare") this.setData({ target: -1 });
-      if (sheet === "scores") this.setData({ scoreTab: "players" });
-      this.setData({ sheet, moreOpen: false });
+      const update = { sheet, moreOpen: false };
+      if (sheet === "rules") update.expandedRule = 0;
+      if (sheet === "compare") update.target = -1;
+      if (sheet === "scores") update.scoreTab = "players";
+      this.setData(update);
     },
     action(e) {
       const { action } = dataset(e);

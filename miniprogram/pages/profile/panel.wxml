@@ -88,10 +88,10 @@
     <block wx:if="{{(featureEntries.gameHistory && featureEntries.gameHistory !== 'hidden')}}">
       <view wx:if="{{isLoggedIn}}" class="profile-bento-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <view wx:if="{{isLoggedIn}}" class="profile-card history-entry-card fb-card" bindtap="openHistory" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="查看最近牌局">
+        <view wx:if="{{isLoggedIn}}" class="profile-card history-entry-card fb-card" bindtap="openHistory" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="查看最近战绩，牌局与游戏">
           <view class="bento-copy">
-            <text class="history-entry-title">最近牌局</text>
-            <text class="history-entry-desc">{{featureEntries.gameHistory === 'maintenance' ? '维护中，稍后再试' : '回看参与者与输赢'}}</text>
+            <text class="history-entry-title">最近战绩</text>
+            <text class="history-entry-desc">{{featureEntries.gameHistory === 'maintenance' ? '维护中，稍后再试' : '牌局与游戏'}}</text>
           </view>
           <fb-asset class="bento-art bento-art-img" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
         </view>

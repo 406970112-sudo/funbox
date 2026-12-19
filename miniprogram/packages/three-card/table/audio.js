@@ -1,6 +1,6 @@
 const { dealDelay, chipLanding } = require("./effects");
 const { spokenActions } = require("./broadcast");
-const { assetUrl, cachedAsset, loadAsset, subscribeAssets } = require("../../../utils/online-assets");
+const { assetUrl, currentCachedAsset, loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 
 const storageKey = "funbox.three-card.audio.v1";
 const audioKey = name => "three-card/" + name + ".mp3";
@@ -16,13 +16,17 @@ const volumes = {
 };
 
 function preferences() {
+  let saved;
   try {
-    const saved = wx.getStorageSync(storageKey);
-    const effects = saved?.effects !== false;
-    return { music: saved?.music !== false, effects, speech: saved?.speech ?? effects };
+    saved = wx.getStorageSync(storageKey);
   } catch {
-    return { music: true, effects: true, speech: true };
+    // Use the same defaults as a first visit when storage is unavailable.
   }
+  const effects = saved?.effects !== false;
+  return {
+    music: saved?.music !== false, effects, speech: saved?.speech ?? effects,
+    speaker: saved?.speaker === "male" ? "male" : "female",
+  };
 }
 
 // Speech, board effects, reminders and taps never replace the music player.
@@ -42,14 +46,16 @@ class TableAudio {
   }
 
   setOption(key, value) {
-    if (!["music", "effects", "speech"].includes(key)) return;
+    if (key === "speaker") {
+      if (!["female", "male"].includes(value) || value === this.settings.speaker) return;
+    } else if (!["music", "effects", "speech"].includes(key)) return;
     this.settings = { ...this.settings, [key]: value };
     if (key === "music") {
       this.musicFailed = false;
       if (value) this.keepMusicPlaying();
       else this.release("music");
-    } else if (key === "speech") {
-      if (!value) this.release("speech");
+    } else if (key === "speech" || key === "speaker") {
+      this.release("speech");
     } else if (value) this.tap();
     else this.stopEffects();
     this.preload();
@@ -58,6 +64,10 @@ class TableAudio {
     } catch {
       wx.showToast({ title: "声音设置仅本次有效", icon: "none" });
     }
+  }
+
+  speechName(name) {
+    return (this.settings.speaker === "male" ? "say-male-" : "say-") + name;
   }
 
   // 在等待页先备好配乐和发牌声。留出下载位置给新入座的头像。
@@ -76,7 +86,7 @@ class TableAudio {
       for (const name of ["deal", "turn", "tap", "clock", "win", ...Object.values(cues)]) names.add(name);
     }
     if (this.settings.speech) {
-      for (const { name } of Object.values(spokenActions)) names.add("say-" + name);
+      for (const { name } of Object.values(spokenActions)) names.add(this.speechName(name));
     }
     const queue = [...names];
     this.batch = queue;
@@ -106,7 +116,8 @@ class TableAudio {
     const url = assetUrl(key);
     if (!url) return;
     delete this.pending[channel];
-    const src = cachedAsset(key) || (!wx.downloadFile && url);
+    // 旧缓存只在下载失败时由 loadAsset 兜底，避免首局一直循环旧版配乐。
+    const src = currentCachedAsset(key) || (!wx.downloadFile && url);
     if (src) return this.playFile(channel, name, rate, src);
 
     // 同一声道只接受最新动作。弱网时跳过已错过时机的短音，离桌后不能再响。
@@ -142,7 +153,7 @@ class TableAudio {
       } else {
         player.stop();
       }
-      player.volume = music ? this.musicVolume : spoken ? 0.94 : volumes[name] || 0.6;
+      player.volume = music ? this.musicVolume : spoken ? 0.96 : volumes[name] || 0.6;
       if (player.src !== src) player.src = src;
       if (music && this.position) {
         player.startTime = this.position;
@@ -218,7 +229,7 @@ class TableAudio {
     this.cancelCues();
     if (!item || !wx.createInnerAudioContext) return;
     const line = spokenActions[item.kind];
-    if (line) this.play("speech", "say-" + line.name, item.speechRate);
+    if (line) this.play("speech", this.speechName(line.name), item.speechRate);
     if (!this.settings.effects) return;
     const win = item.kind === "pot" && hand.winners.includes(hand.mine.i);
     const sound = win ? "win" : cues[item.kind];

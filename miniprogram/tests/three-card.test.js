@@ -216,6 +216,51 @@ test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后�
   assert.equal(page.rateVersion, 1);
 });
 
+test("玩法规则默认展开首组，切换时只保留一组，再点可收起，重新打开恢复首组", t => {
+  const page = mountBattle(t);
+  const open = () => page.open({ currentTarget: { dataset: { sheet: "rules" } } });
+  const toggle = index => page.toggleRule({ currentTarget: { dataset: { index } } });
+  const expanded = () => page.data.rules[page.data.expandedRule]?.label;
+
+  open();
+  assert.equal(expanded(), "开局与计时");
+  toggle(0);
+  assert.equal(expanded(), undefined);
+  toggle("1");
+  assert.equal(expanded(), "牌型大小");
+  toggle(2);
+  assert.equal(expanded(), "跟注与加注");
+  toggle(3);
+  assert.equal(expanded(), "比牌");
+  toggle(4);
+  assert.equal(expanded(), "喜钱与结算");
+  page.dismiss();
+  open();
+  assert.equal(expanded(), "开局与计时");
+});
+
+test("等待页和牌桌共用玩法规则，同回合同步保留展开项，换人行动关闭弹窗", t => {
+  const page = mountBattle(t);
+  const room = game(3, 1);
+  const open = () => page.open({ currentTarget: { dataset: { sheet: "rules" } } });
+  page.receive({ ...room, hand: null, version: 1 });
+  open();
+  assert.equal(page.data.expandedRule, 0);
+  page.toggleRule({ currentTarget: { dataset: { index: 2 } } });
+  page.receive({ ...room, version: 2 });
+  assert.equal(page.data.sheet, "");
+  page.toggleMore();
+  open();
+  assert.equal(page.data.moreOpen, false);
+  assert.equal(page.data.expandedRule, 0);
+  page.toggleRule({ currentTarget: { dataset: { index: 3 } } });
+  page.receive({ ...room, version: 3 });
+  assert.equal(page.data.sheet, "rules");
+  assert.equal(page.data.expandedRule, 3);
+  page.receive({ ...room, hand: { ...room.hand, turn: 1 }, version: 4 });
+  assert.equal(page.data.sheet, "");
+});
+
 test("非房主不能从顶栏打开总结算", t => {
   const page = mountBattle(t);
   page.receive(game(3, 1));
@@ -517,6 +562,16 @@ test("对战榜单、结算和比牌播报的图标不带可能显示成方框�
   }
 });
 
+test("桌面加注提示使用分包内样式绘制的圆形箭头，保留加注分数", () => {
+  const fragments = read(table + "fragments.wxml");
+  const effects = read(table + "effects.wxss");
+  const flag = fragments.match(/<view wx:elif="{{notice\.kind === 'raise'}}"[^>]*>[\s\S]*?<\/text>/)?.[0] || "";
+  assert.match(flag, /class="raise-icon" aria-hidden="true"/);
+  assert.match(flag, /加注 {{notice\.amount}}/);
+  assert.doesNotMatch(flag, /↑|<image/);
+  assert.match(effects, /\.raise-icon\s*\{[^}]*border-radius:\s*50%[^}]*linear-gradient/);
+});
+
 test("随机头像只排除男生、女生两个分类，新分类和重新排序的预设按 ID 处理", () => {
   const groups = [
     { label: "新分类", items: [{ id: "first" }, { id: "second" }] },
@@ -674,7 +729,7 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
   const files = new Set([art + "share.png"]);
   const expected = {
     card: "card", chip: "chip", felt: "blue-table", pot: "pot", champion: "champion", dealer: "dealer-crown",
-    alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits",
+    alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", look: "look-eye",
   };
   for (const file of [table + "index.wxml", table + "lobby.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/score-scan.wxml"]) {
     const markup = read(file);
@@ -744,6 +799,11 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
     if (src === art + "dealer-crown.png") {
       assert.equal(data[3], 0, "发牌皇冠外侧需透明");
       backgrounds.push([255,254,246], [255,228,161], [255,189,69], [255,191,72], [16,46,101]);
+    }
+    if (src === art + "look-eye.png") {
+      assert.equal(width, height, "看牌图标须为正方形");
+      assert.equal(data[3], 0, "看牌图标外侧需透明");
+      backgrounds.push([255,247,223], [255,245,184], [209,250,229], [16,46,101]);
     }
     if (src === art + "champion.png") {
       assert.equal(data[(Math.floor(height / 2) * width + Math.floor(width / 2)) * 4 + 3], 0, "皇冠中间须露出头像");
@@ -1486,7 +1546,7 @@ test("牌桌交互特效：行动光环、按钮按压态、牌型分级、封�
   const wxss = fs.readFileSync(path.join(root, table, "index.wxss"), "utf8");
   const countdownWxss = fs.readFileSync(path.join(root, table, "countdown.wxss"), "utf8");
   const effectsWxss = fs.readFileSync(path.join(root, table, "effects.wxss"), "utf8");
-  assert.match(wxml, /class="look"[^>]*hover-class="table-pressed"/);
+  assert.match(wxml, /class="look"[^>]*hover-class="table-pressed"[^>]*><image wx:if="{{art\.look}}" class="look-eye" src="{{art\.look}}"[^>]*\/><view wx:else class="eye-mark"[^>]*\/>看牌<\/button>/);
   assert.match(wxml, /class="primary" data-action="call"[^>]*hover-class="table-pressed"/);
   assert.match(wxml, /首轮看牌放弃喜钱/);
   assert.match(wxml, /is-my-turn/);

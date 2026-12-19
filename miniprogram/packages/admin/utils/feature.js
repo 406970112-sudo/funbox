@@ -1,5 +1,10 @@
 const { PLACEMENT_LABELS, AUDIENCE_LABELS } = require("./admin");
 
+function placementLabel(feature, id) {
+  if (feature.id === "gomoku" && id === "home") return "首页输码和回桌";
+  return PLACEMENT_LABELS[id] || id;
+}
+
 function featureView(feature) {
   const placements = feature.placements || [];
   const visiblePlacements = feature.visiblePlacements || [];
@@ -9,9 +14,9 @@ function featureView(feature) {
     placements,
     visiblePlacements,
     audience,
-    placementLabel: placements.map((id) => PLACEMENT_LABELS[id] || id).join(" · "),
+    placementLabel: placements.map((id) => placementLabel(feature, id)).join(" · "),
     visibleLabel: visiblePlacements.length
-      ? visiblePlacements.map((id) => PLACEMENT_LABELS[id] || id).join(" · ")
+      ? visiblePlacements.map((id) => placementLabel(feature, id)).join(" · ")
       : "未勾选展示位置",
     visibleCount: visiblePlacements.length,
     totalCount: placements.length,
@@ -34,4 +39,4 @@ function featurePayload(feature, changes = {}) {
   };
 }
 
-module.exports = { featureView, featurePayload };
+module.exports = { featureView, featurePayload, placementLabel };

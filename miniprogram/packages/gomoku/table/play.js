@@ -2,6 +2,8 @@ const rules = require("../match");
 const board = require("./board");
 const haptics = require("../../../utils/haptics");
 const { resolveAvatarUrl } = require("../../../utils/profile-avatar");
+const { getStoredUser } = require("../../../utils/auth");
+const { savePractice } = require("../../../utils/gomoku-practice");
 
 const localArt = "/packages/gomoku/art/";
 const levels = { easy: "轻松", medium: "进阶", hard: "高手" };
@@ -31,7 +33,6 @@ function timing(g, now) {
 
 function result(g) {
   if (g.winner === -1) return "和棋";
-  if (g.mode === "local") return g.winner === g.black ? "黑棋获胜" : "白棋获胜";
   return g.winner === g.me ? "你赢了！" : "对方获胜";
 }
 
@@ -55,6 +56,14 @@ const play = {
 
   showGame(g) {
     const previous = this.game;
+    if (g.mode === "ai" && g.phase === "result" && this.data.phase === "playing" &&
+        this.api?.token && this.api.current()) {
+      try {
+        savePractice(getStoredUser()?.id, g, Date.now());
+      } catch {
+        this.toast("本局练习记录未能保存");
+      }
+    }
     const same = previous?.round === g.round && this.data.phase === g.phase && previous?.code === g.code;
     const step = same && g.phase === "result" ? this.data.step : g.moves.length;
     const advanced = same && step > this.data.step;

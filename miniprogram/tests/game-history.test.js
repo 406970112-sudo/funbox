@@ -5,6 +5,9 @@ const assert = require("node:assert/strict");
 let accessToken = "account-token";
 let historyCalls = [];
 let historyResponse = { rooms: [], total: 0, limit: 5, offset: 0 };
+let gameResponse;
+const gameCalls = [];
+const storage = new Map();
 const redirects = [];
 
 const authPath = require.resolve("../utils/auth");
@@ -17,6 +20,7 @@ require.cache[authPath] = {
       accessToken = "";
     },
     getAccessToken: () => accessToken,
+    getStoredUser: () => ({ id: accessToken + "-id" }),
   },
 };
 
@@ -31,10 +35,16 @@ require.cache[scoreAPIPath] = {
       historyCalls.push(options);
       return historyResponse;
     },
+    listGameHistory: async (options) => {
+      gameCalls.push(options);
+      return typeof gameResponse === "function" ? gameResponse(options) : gameResponse;
+    },
   },
 };
 
 global.wx = {
+  getStorageSync: key => storage.get(key),
+  setStorageSync: (key, value) => storage.set(key, value),
   redirectTo(options) {
     redirects.push(options);
   },
@@ -52,7 +62,10 @@ function createPage(data) {
     ...pageDefinition,
     data: { ...pageDefinition.data, ...data },
     setData(patch, callback) {
-      this.data = { ...this.data, ...patch };
+      for (const [key, value] of Object.entries(patch)) {
+        if (key === "replay.step") this.data.replay.step = value;
+        else this.data[key] = value;
+      }
       if (callback) callback();
     },
   };
@@ -183,4 +196,174 @@ test("moving on the canvas selects the chronological room and only an explicit t
   page.onHide();
   queries.shift()(canvas);
   assert.equal(page._chart,null);
+});
+
+const event = dataset => ({ currentTarget: { dataset } });
+const chess = {
+  id: 71, finishedAt: Date.now(), gameType: "gomoku", opponent: "棋友", durationMs: 81000,
+  outcome: "win", reason: "五连", details: { black: false, moves: [0, 15, 1, 16, 2, 17, 3, 18, 5, 19] },
+};
+
+test("五子棋按所选时段统计全部胜负和，单局能逐手复盘，翻页清空棋盘并保留筛选", async () => {
+  accessToken = "user";
+  gameCalls.length = 0;
+  const page = createPage({ page: 2, activeRange: "30d", reduceMotion: true });
+  gameResponse = {
+    total: 8, wins: 4, losses: 3, draws: 1, matches: [
+      chess, { ...chess, id: 70, outcome: "loss", reason: "超时", details: { black: true, moves: [] } },
+      { ...chess, id: 69, outcome: "draw", reason: "双方同意和棋" },
+    ],
+  };
+  await page.changeGame(event({ game: "games" }));
+  assert.equal(gameCalls[0].offset, 0);
+  assert.match(gameCalls[0].from, /^\d{4}-/);
+  assert.equal(page.data.page, 1);
+  assert.equal(page.data.totalPages, 2);
+  assert.deepEqual(page.data.stats, { wins: 4, losses: 3, draws: 1, rate: "50%" });
+  assert.deepEqual(page.data.matches.map(m => [m.label, m.reason]), [["胜","我方五连"], ["负","我方超时"], ["和","双方同意和棋"]]);
+  assert.equal(page.data.matches[0].duration, "01:21");
+  page.toggleReplay(event({ id: 70 }));
+  assert.equal(page.data.replay, null);
+  page.toggleReplay(event({ id: 71 }));
+  assert.equal(page.data.replay.step, 10);
+  assert.equal(page.data.replay.stones[1].black, false);
+  assert.equal(page.data.replay.stones[1].point, 15);
+  page.seekReplay(event({ delta: "-1" }));
+  assert.equal(page.data.replay.step, 9);
+  page.seekReplay({ ...event({}), detail: { value: 0 } });
+  page.seekReplay(event({ delta: "-1" }));
+  assert.equal(page.data.replay.step, 0);
+  await page.nextPage();
+  assert.equal(page.data.page, 2);
+  assert.equal(gameCalls[1].offset, 5);
+  assert.equal(page.data.replay, null);
+  await page.changeRange(event({ range: "all" }));
+  assert.deepEqual(gameCalls[2], { limit: 5, offset: 0, from: "" });
+  historyResponse = { rooms: [room(2)], total: 1 };
+  await page.changeGame(event({ game: "cards" }));
+  assert.equal(page.data.rooms.length, 1);
+  assert.equal(page.data.matches.length, 0);
+  assert.equal(page.data.stats, null);
+});
+
+test("其他游戏与五子棋共用游戏列表和统计，只有五子棋展示棋谱", async () => {
+  accessToken = "other-games";
+  const page = createPage();
+  gameResponse = {
+    total: 2, wins: 1, losses: 1, draws: 0, matches: [
+      { id: 72, gameType: "跳棋", finishedAt: chess.finishedAt + 1000, outcome: "loss",
+        durationMs: 60000, opponent: "小南", reason: "对手先到达", details: { moves: [1, 2] } },
+      chess,
+    ],
+  };
+  await page.changeGame(event({ game: "games" }));
+  assert.deepEqual(page.data.games.map(g => g.label), ["牌局", "游戏"]);
+  assert.deepEqual(page.data.matches.map(m => m.gameName), ["跳棋", "五子棋"]);
+  assert.deepEqual(page.data.stats, { wins: 1, losses: 1, draws: 0, rate: "50%" });
+  assert.deepEqual(page.data.matches[0].moves, []);
+  page.toggleReplay(event({ id: 72 }));
+  assert.equal(page.data.replay, null);
+  page.toggleReplay(event({ id: 71 }));
+  assert.equal(page.data.replay.id, 71);
+});
+
+test("五子棋响应不能覆盖新分类或其他账号，失败可重试", async () => {
+  accessToken = "first";
+  const page = createPage();
+  let finish;
+  gameResponse = new Promise(resolve => { finish = resolve; });
+  const pending = page.changeGame(event({ game: "games" }));
+  historyResponse = { rooms: [], total: 0 };
+  await page.changeGame(event({ game: "cards" }));
+  finish({ matches: [chess], total: 1, wins: 1, losses: 0, draws: 0 });
+  await pending;
+  assert.equal(page.data.total, 0);
+  gameResponse = Promise.reject(new Error("offline"));
+  await page.changeGame(event({ game: "games" }));
+  assert.match(page.data.errorMessage, /游戏战绩/);
+  gameResponse = { matches: [chess], total: 1, wins: 1, losses: 0, draws: 0 };
+  const retry = page.retryLoad();
+  accessToken = "second";
+  await retry;
+  assert.equal(page.data.matches.length, 0);
+  await page.retryLoad();
+  assert.equal(page.data.total, 1);
+  assert.equal(page.data.errorMessage, "");
+  gameResponse = Promise.reject({ statusCode: 401 });
+  await page.loadPage(1);
+  assert.equal(accessToken, "");
+  assert.match(redirects.at(-1).url, /mode=login/);
+});
+
+test("人机练习按账号保存最近 100 局，过滤日期后才计算胜率和分页", async () => {
+  const { savePractice, LIMIT } = require("../utils/gomoku-practice");
+  accessToken = "practice";
+  const page = createPage();
+  const game = {
+    phase: "result", mode: "ai", level: "hard", me: 0, black: 1, winner: 1, reason: "认输",
+    members: [{name: "我"}, {name: "小橘"}], elapsed: [1000, 2020], moves: [112],
+  };
+  const now = Date.now() - 60000;
+  for (let i = LIMIT; i >= 0; i--) savePractice("practice-id", game, now - i * 86400000);
+  gameResponse = { matches: [], total: 0, wins: 0, losses: 0, draws: 0 };
+  await page.changeGame(event({ game: "games" }));
+  assert.equal(page.data.total, 100);
+  assert.equal(page.data.matches.length, 5);
+  assert.equal(page.data.matches[0].id, "local-" + now);
+  assert.equal(page.data.matches[0].gameName, "五子棋");
+  assert.equal(page.data.matches[0].level, undefined);
+  assert.equal(page.data.matches[0].black, false);
+  assert.equal(page.data.matches[0].reason, "我方认输");
+  await page.changeRange(event({ range: "7d" }));
+  assert.equal(page.data.stats.losses, 7);
+  await page.nextPage();
+  assert.equal(page.data.matches.length, 2);
+  accessToken = "another";
+  await page.loadPage(2);
+  assert.equal(page.data.page, 1);
+  assert.equal(page.data.total, 0);
+  assert.deepEqual(page.data.matches, []);
+});
+
+test("只分牌局与游戏，本机和在线对局穿插时跨页不重不漏，胜率合并计算", async () => {
+  const { savePractice } = require("../utils/gomoku-practice");
+  accessToken = "mixed";
+  const page = createPage();
+  assert.deepEqual(page.data.games.map(g => g.label), ["牌局", "游戏"]);
+  const now = Date.now() - 1000;
+  const remote = Array.from({length: 13}, (_, i) => ({
+    ...chess, id: i + 1, finishedAt: now - 2 * i,
+  }));
+  gameResponse = ({ limit, offset }) => ({
+    total: remote.length, wins: 13, losses: 0, draws: 0, matches: remote.slice(offset, offset + limit),
+  });
+  const local = [1, 7, 9, 23];
+  for (const delta of local) {
+    savePractice("mixed-id", {
+      phase: "result", mode: "ai", me: 0, black: 0, winner: 1, reason: "认输",
+      members: [{name: "我"}, {name: "小橘"}], elapsed: [2000, 0], moves: [112, 97],
+    }, now - delta);
+  }
+  await page.changeGame(event({ game: "games" }));
+  const ids = [];
+  for (;;) {
+    assert.equal(page.data.total, 17);
+    assert.deepEqual(page.data.stats, { wins: 13, losses: 4, draws: 0, rate: "76%" });
+    ids.push(...page.data.matches.map(m => m.id));
+    if (!page.data.hasNext) break;
+    await page.nextPage();
+  }
+  const expected = [...remote, ...local.map(d => ({ finishedAt: now - d, id: "local-" + (now - d) }))]
+    .sort((a,b) => b.finishedAt - a.finishedAt).map(m => m.id);
+  assert.deepEqual(ids, expected);
+  await page.previousPage();
+  assert.deepEqual(page.data.matches.map(m => m.id), expected.slice(10,15));
+  gameResponse = async () => { throw { isNetworkError: true }; };
+  await page.loadPage(1);
+  assert.equal(page.data.partial, true);
+  assert.equal(page.data.total, 4);
+  gameResponse = async () => { throw { statusCode: 401 }; };
+  await page.retryLoad();
+  assert.equal(page.data.matches.length, 0);
+  assert.equal(accessToken, "");
 });

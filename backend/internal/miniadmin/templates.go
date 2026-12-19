@@ -343,12 +343,26 @@ func scanRevision(row interface{ Scan(...any) error }) (TemplateRevision, error)
 	if err = json.Unmarshal([]byte(raw), &r.Spec); err != nil {
 		return r, err
 	}
-	// Read older ledger revisions without rewriting their stored history.
-	if r.Page == "ledger.overview" {
-		for _, block := range r.Spec.Blocks {
-			if block["type"] == "controls" {
-				delete(block, "banquet")
+	// Adapt older defaults on read without rewriting published history.
+	for _, block := range r.Spec.Blocks {
+		switch {
+		case r.Page == "score.history" && block["type"] == "summary":
+			defaults, err := defaultTemplate(r.Page)
+			if err != nil {
+				return r, err
 			}
+			for field, old := range map[string]string{
+				"kicker": "你的功能盒 / 牌局记录", "title": "最近牌局",
+				"subtitle": "查看本人参与的已结算牌局，每页展示 5 场。",
+			} {
+				if block[field] == old {
+					block[field] = defaults.Blocks[0][field]
+				}
+			}
+		case r.Page == "ledger.overview" && block["type"] == "controls":
+			delete(block, "banquet")
+		case r.Page == "game.gomoku" && block["type"] == "modes":
+			delete(block, "local")
 		}
 	}
 	r.Contract, r.Actions, err = validateTemplate(r.Page, r.Spec, r.Cover)

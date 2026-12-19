@@ -47,11 +47,11 @@
     </block>
     <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
     <text class="discover-title">节假日倒计时</text>
-    <text class="discover-desc holiday-entry-status">{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}</text>
-    <view class="holiday-entry-count holiday-tone-{{card.state}}">
-      <block wx:if="{{card.count}}">
+    <view class="holiday-entry-summary">
+      <text class="discover-desc holiday-entry-status">{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}</text>
+      <view wx:if="{{card.count}}" class="holiday-entry-count holiday-tone-{{card.state}}">
         <text wx:if="{{card.state === 'holiday'}}">第</text><text class="holiday-entry-number">{{card.count}}</text><text>天</text>
-      </block>
+      </view>
     </view>
     <fb-asset wx:if="{{!roleTheme}}" class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
     <view class="holiday-entry-footer">
@@ -68,7 +68,7 @@
       <text class="discover-desc">摇骰 · 转盘</text>
       <text class="discover-desc">抽签定庄</text>
     </view>
-    <fb-asset class="discover-entry-art party-art-img" src="illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" src="illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
@@ -103,11 +103,11 @@
 </template>
 
 <template name="discover-gomoku">
-  <view class="discover-card battle-entry" bindtap="openGomoku" hover-class="discover-card-pressed" role="button" aria-label="五子棋对战，好友联机、双人同屏与人机练习">
+  <view class="discover-card gomoku-entry" bindtap="openGomoku" hover-class="discover-card-pressed" role="button" aria-label="五子棋对战，好友联机与人机练习">
     <text class="discover-title">五子棋对战</text>
     <view class="discover-copy">
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机 · 同屏</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机练习</text>
     </view>
     <view class="discover-entry-art"><template is="gomoku-icon" /></view>
   </view>

@@ -6,6 +6,8 @@ const { FESTIVALS } = require("../../utils/festivals");
 const { ROLE_THEMES } = require("../../utils/role-themes");
 const { getThemeState, setUserThemeChoice, refreshServerTheme, watchTheme } = require("../../utils/theme");
 const { supportsPay, tryOnHome } = require("../../utils/theme-store");
+const { shouldCelebrate } = require("../../utils/ui-motion");
+const { startSignEffect, stopSignEffect } = require("./sign-effect");
 
 const path = "/miniprogram/points";
 const page = "/packages/points/index";
@@ -24,12 +26,14 @@ function call(token, suffix = "", data = {}) {
   return request({ path: path + suffix, bearerToken: token, method: suffix ? "POST" : "GET", data });
 }
 Page(withTemplate("account.points", {
-  data: { view: "center", category: "festival", wallet: null, busy: false, error: "", method: "points" },
+  data: { view: "center", category: "festival", wallet: null, busy: false, error: "", method: "points",
+    signGain: 0, signBalance: 0, stamped: false, flight: null },
   onLoad({ view, id }) {
     this.id = ids.includes(id) ? id : "";
     this.setData({ view: Object.prototype.hasOwnProperty.call(names, view) && (view !== "detail" || this.id) ? view : "center" });
   },
   onShow() {
+    this.visit = {};
     wx.setNavigationBarTitle({ title: names[this.data.view] });
     const token = getAccessToken();
     if (this.token !== token) {
@@ -43,9 +47,12 @@ Page(withTemplate("account.points", {
     if (!this.data.busy) return this.reload();
   },
   onHide() {
+    this.visit = null;
+    stopSignEffect(this);
     if (this.stopTheme) this.stopTheme();
     this.stopTheme = null;
   },
+  onResize() { stopSignEffect(this); },
   onUnload() { this.onHide(); this.token = ""; },
   syncTheme({ trialId, userChoice, canChooseFestivals }) {
     this.setData({ trying: trialId === this.id, admin: canChooseFestivals,
@@ -60,6 +67,7 @@ Page(withTemplate("account.points", {
   },
   live(token) { return !!token && token === this.token && token === getAccessToken(); },
   async reload() {
+    stopSignEffect(this);
     const token = this.token;
     const seq = this.sequence = (this.sequence || 0) + 1;
     try {
@@ -71,7 +79,7 @@ Page(withTemplate("account.points", {
       this.setData({ error: "积分加载失败，点此重试", wallet: null });
     }
   },
-  display({ wallet, cashThemes }) {
+  display({ wallet, cashThemes }, signGain = 0) {
     const pay = supportsPay();
     const days = [10,10,10,10,10,10,30].map((value, i) => ({
       value, done: i < wallet.days, today: i === wallet.days - Number(wallet.signed),
@@ -90,6 +98,7 @@ Page(withTemplate("account.points", {
     const item = this.items.find(t => t.id === this.id) || null;
     if (item) this.syncTheme(state);
     this.setData({ error: "", days, history, recent: history.slice(0,2), wallet, item,
+      signGain, signBalance: wallet.balance - signGain,
       method: item && item.cash ? this.data.method : "points" });
     this.filter();
   },
@@ -139,12 +148,18 @@ Page(withTemplate("account.points", {
   sign() {
     const { signed, reward } = this.data.wallet;
     if (signed) return;
+    const visit = this.visit;
     return this.run(async token => {
       const data = await call(token, "/sign");
       if (!this.live(token)) return;
-      this.display(data);
       const gain = data.signReward ?? reward;
-      toast(gain > 0 ? "签到成功，+" + gain + " 积分" : "今日已签到");
+      const visible = visit && visit === this.visit;
+      const animate = visible && gain > 0 && data.wallet.signed && this.data.view === "center" &&
+        wx.createSelectorQuery && wx.nextTick && shouldCelebrate();
+      this.display(data, animate ? gain : 0);
+      const notify = () => toast(gain > 0 ? "签到成功，+" + gain + " 积分" : "今日已签到");
+      if (animate) startSignEffect(this, token, notify);
+      else if (visible) notify();
     });
   },
   purchase() {

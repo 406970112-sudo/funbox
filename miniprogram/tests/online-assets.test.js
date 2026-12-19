@@ -177,7 +177,7 @@ test("首次进桌从种子清单加载全部图集，重复筹码共用缓存�
   const names = {
     card: "card", chip: "chip", felt: "blue-table", pot: "pot", share: "share", dealer: "dealer-crown",
     alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", tools: "voice-tools",
-    icons: "voice-icons", champion: "champion",
+    icons: "voice-icons", champion: "champion", look: "look-eye",
   };
   for (const [slot, name] of Object.entries(names)) {
     const key = "three-card/" + name + ".png";
@@ -208,6 +208,38 @@ test("首次进桌从种子清单加载全部图集，重复筹码共用缓存�
   assert.equal(page.data.art.chip, first.chip);
 });
 
+test("老用户更新清单后直接进桌，首局配乐和播报使用新版，下载失败才复用旧缓存", async t => {
+  const { assets } = setup(t);
+  const music = "three-card/teahouse.mp3", speech = "three-card/say-call.mp3";
+  const oldMusic = await assets.loadAsset(music);
+  await assets.loadAsset(speech);
+  wx.request = ({ success }) => success({ statusCode: 200, data: { files: { [music]: next, [speech]: next } } });
+  await assets.refreshAssets(true);
+  const played = [];
+  wx.createInnerAudioContext = () => ({
+    onError() {}, destroy() {}, play() { played.push(this.src); },
+  });
+  const file = require.resolve("../packages/three-card/table/audio");
+  delete require.cache[file];
+  const { TableAudio } = require(file);
+  const audio = new TableAudio();
+  t.after(() => { delete require.cache[file]; });
+  audio.startMusic("room:1");
+  audio.play("speech", "say-call");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(played.length, 2);
+  assert.ok(played.every(src => src.includes(next)));
+  assert.notEqual(assets.cachedAsset(music), oldMusic);
+
+  wx.request = ({ success }) => success({ statusCode: 200, data: { files: { [music]: seed[music] } } });
+  await assets.refreshAssets(true);
+  wx.downloadFile = ({ fail }) => fail();
+  audio.startMusic("room:2");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(played[2], assets.cachedAsset(music));
+  audio.stop();
+});
+
 test("网页构建产物与首启清单一致，包含牌桌图、配乐和共用预设头像", t => {
   const { execFileSync } = require("node:child_process");
   const { createHash } = require("node:crypto");
@@ -219,6 +251,7 @@ test("网页构建产物与首启清单一致，包含牌桌图、配乐和共�
   for (const [key, digest] of Object.entries(files)) {
     if (!key.startsWith("three-card/") && !key.startsWith("avatars/")) continue;
     assert.ok(seed[key], key);
+    if (key.endsWith(".mp3")) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));

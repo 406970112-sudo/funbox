@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { assetUrl, cachedAsset } = require("../utils/online-assets");
 const { TableAudio } = require("../packages/three-card/table/audio");
+const { BroadcastQueue } = require("../packages/three-card/table/broadcast");
 
 function mount(t, storage = {}) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
@@ -50,13 +51,14 @@ function mount(t, storage = {}) {
     delete global.wx;
   });
   const toggle = (key, value) => page.toggleAudio({ currentTarget: { dataset: { key } }, detail: { value } });
+  const selectSpeaker = value => page.toggleAudio({ currentTarget: { dataset: { key: "speaker", value } }, detail: {} });
   const members = [1, 2, 3].map(id => ({ id, name: "玩家" + id, ready: true }));
   const playersInHand = members.map(p => ({ ...p, paid: 1, net: -1, share: 0, bonus: 0 }));
   const room = {
     code: "123456", version: 1, now: Date.now(), members, me: 1, cap: 10, limit: 3, records: [],
     hand: { number: 1, round: 1, turn: 0, level: 1, players: playersInHand, pot: 3, events: [], deadline: 40000 },
   };
-  return { page, room, players, sounds, vibrations, toggle, tick: ms => t.mock.timers.tick(ms) };
+  return { page, room, players, sounds, vibrations, toggle, selectSpeaker, tick: ms => t.mock.timers.tick(ms) };
 }
 
 test("背景音乐只在牌桌循环，三圈发牌各响一次，重复推送和返回前台不会重放旧动作", t => {
@@ -197,14 +199,14 @@ test("音乐、音效和播报分别记忆，关闭音效或切后台取消待�
   page.receive(room);
   toggle("music", false);
   assert.ok(players[0].destroyed);
-  assert.deepEqual(new TableAudio().settings, { music: false, effects: true, speech: true });
+  assert.deepEqual(new TableAudio().settings, { music: false, effects: true, speech: true, speaker: "female" });
   const next = structuredClone(room);
   next.version++;
   next.hand.events.push({ kind: "raise", seat: 0, amount: 2, pot: 5 });
   page.receive(next);
   toggle("effects", false);
   toggle("speech", false);
-  assert.deepEqual(new TableAudio().settings, { music: false, effects: false, speech: false });
+  assert.deepEqual(new TableAudio().settings, { music: false, effects: false, speech: false, speaker: "female" });
   tick(1000);
   assert.deepEqual(sounds, ["teahouse", "say-raise"]);
   toggle("music", true);
@@ -216,6 +218,38 @@ test("音乐、音效和播报分别记忆，关闭音效或切后台取消待�
   tick(2000);
   assert.equal(sounds.length, 4);
   assert.ok(players.every(p => p.destroyed));
+});
+
+test("开局后从更多切换播报音色，默认女声，切换只打断旧播报并记住选择", t => {
+  const { page, room, sounds, selectSpeaker, toggle } = mount(t);
+  selectSpeaker("male");
+  page.receive(room);
+  page.toggleMore();
+  assert.equal(page.data.audioSettings.speaker, "female");
+  const audio = page.audio;
+  const music = audio.channels.music;
+  const speak = () => audio.notice({ kind: "look" }, room.hand, {});
+  speak();
+  assert.equal(sounds.at(-2), "say-look");
+  const female = audio.channels.speech;
+  const board = audio.channels.board;
+  selectSpeaker("male");
+  assert.equal(page.data.audioSettings.speaker, "male");
+  assert.equal(page.data.moreOpen, true);
+  assert.ok(female.destroyed);
+  assert.ok(!board.destroyed && !music.destroyed);
+  speak();
+  assert.equal(sounds.at(-2), "say-male-look");
+  toggle("speech", false);
+  speak();
+  assert.deepEqual(sounds.slice(-3), ["say-male-look", "look", "look"]);
+  assert.deepEqual(new TableAudio().settings, { music: true, effects: true, speech: false, speaker: "male" });
+  toggle("speech", true);
+  selectSpeaker("female");
+  speak();
+  assert.equal(sounds.at(-2), "say-look");
+  assert.equal(new TableAudio().settings.speaker, "female");
+  assert.equal(sounds.filter(name => name === "teahouse").length, 1);
 });
 
 test("本人弃牌仍持续播放，同局中断后续播，回到房间后不再唤醒播放器", t => {
@@ -263,7 +297,7 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   page.receive(room);
   assert.equal(page.data.audioSettings.speech, false);
   toggle("speech", true);
-  assert.deepEqual(new TableAudio().settings, { effects: false, speech: true, music: true });
+  assert.deepEqual(new TableAudio().settings, { effects: false, speech: true, music: true, speaker: "female" });
   const next = structuredClone(room);
   next.version++;
   next.hand.events = ["look", "call", "raise", "fold", "startDuel", "challenge", "duel"].map(kind =>
@@ -281,6 +315,21 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   toggle("speech", false);
   assert.ok(!page.audio.channels.speech);
   assert.equal(page.audio.channels.music.paused, false);
+});
+
+test("追赶积压操作时，男声看牌和两种弃牌播报都能读完再播下一句", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // V3 两套音色中较长一条的 MP3 时长（毫秒）。
+  for (const [kind, ms] of [["look", 705], ["fold", 627]]) {
+    const played = [];
+    const queue = new BroadcastQueue(item => played.push(item), () => 5000);
+    queue.enqueue([{ kind, at: 1000, duration: 1200 }, { kind: "call", at: 1001, duration: 1200 }]);
+    t.mock.timers.tick(Math.floor(ms / played[0].speechRate));
+    assert.equal(played.length, 1, kind);
+    t.mock.timers.tick(100);
+    assert.equal(played[1]?.kind, "call");
+    queue.stop();
+  }
 });
 
 test("减少动效仍按比牌、分池、喜钱顺序响，平分底池也为本人庆祝，尊重震动偏好", t => {
@@ -418,7 +467,31 @@ test("等待页只预取开启的声音，音频最多占两个下载位置，�
   assert.deepEqual(sounds, []);
 });
 
-test("所有牌桌 MP3 已加入在线清单，分包不包含任何图片和声音", t => {
+test("切换后只预取新音色的十句播报，之前请求的女声即使及时下载也不再播放", async t => {
+  const { page, room, sounds, selectSpeaker } = mount(t, {
+    "funbox.three-card.audio.v1": { music: false, effects: false, speech: true },
+  });
+  page.receive(room);
+  page.toggleMore();
+  const { requests, reply } = downloads();
+  const speak = () => page.audio.notice({ kind: "call" }, room.hand, {});
+  speak();
+  assert.equal(requests[0].url, assetUrl("three-card/say-call.mp3"));
+  selectSpeaker("male");
+  reply(0);
+  await flush();
+  assert.deepEqual(sounds, []);
+  speak();
+  for (let i = 1; i < requests.length; i++) {
+    reply(i);
+    await flush();
+  }
+  assert.deepEqual(sounds, ["say-male-call"]);
+  assert.equal(requests.length, 11);
+  assert.ok(requests.slice(1).every(r => r.url.includes("/say-male-")));
+});
+
+test("两套播报和牌桌 MP3 已加入在线清单，分包不包含任何图片和声音", t => {
   const { page, sounds, players } = mount(t);
   const dir = miniAssetSource("three-card");
   const root = path.join(__dirname, "..");
@@ -432,7 +505,12 @@ test("所有牌桌 MP3 已加入在线清单，分包不包含任何图片和声
     audio.notice({ kind }, { winners: sounds.includes("pot") ? [0] : [], mine: { i: 0 } }, { kind: "" });
   }
   assert.equal(players.length, 5);
+  audio.setOption("speaker", "male");
+  for (const kind of ["look", "fold", "call", "raise", "challenge", "timeout", "proposal", "vote", "resume", "cancel"]) {
+    audio.notice({ kind }, {}, {});
+  }
   const files = fs.readdirSync(dir).filter(file => file.endsWith(".mp3"));
+  assert.equal(files.length, 34);
   assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
   for (const file of files) {
     assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);

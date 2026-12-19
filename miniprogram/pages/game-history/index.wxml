@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="history-page {{motionClass}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="history-page {{themeClass}} {{motionClass}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
@@ -15,6 +15,11 @@
       </view>
     </block>
     <block wx:elif="{{region.type === 'ranges'}}">
+      <view class="game-tabs">
+        <view wx:for="{{games}}" wx:key="key" class="game-tab {{item.key === activeGame ? 'game-active' : ''}}"
+          role="button" aria-label="{{item.label}}{{item.key === activeGame ? '，已选中' : ''}}"
+          data-game="{{item.key}}" bindtap="changeGame" hover-class="fb-tap-btn">{{item.label}}</view>
+      </view>
       <scroll-view class="filter-scroll{{region.skin}}" scroll-x enhanced show-scrollbar="{{false}}">
         <view class="filter-row">
           <view
@@ -41,6 +46,10 @@
         <text>{{errorMessage}}</text>
         <text class="state-action">重新加载</text>
       </view>
+
+      <block wx:elif="{{activeGame !== 'cards'}}">
+        <include src="./games.wxml" />
+      </block>
 
       <view wx:elif="{{!rooms.length}}" class="state-card fb-card">
         <text class="empty-title">{{region.emptyTitle}}</text>
@@ -104,9 +113,9 @@
         </view>
       </block>
     </block>
-    <block wx:elif="{{region.type === 'paging'}}">
+    <block wx:elif="{{region.type === 'paging' && totalPages > 1 && total && !loading && !errorMessage}}">
       <view class="pagination fb-card{{region.skin}}">
-        <view class="page-summary">第 {{page}} / {{totalPages}} 页 · 共 {{total}} 场</view>
+        <view class="page-summary">第 {{page}} / {{totalPages}} 页 · 共 {{total}} {{activeGame === 'cards' ? '场' : '局'}}</view>
         <view class="page-actions">
           <button class="page-button" hover-class="fb-tap-btn" disabled="{{!hasPrev || loading}}" bindtap="previousPage">{{region.prev}}</button>
           <button class="page-button page-button-primary" hover-class="fb-tap-btn" disabled="{{!hasNext || loading}}" bindtap="nextPage">{{region.next}}</button>

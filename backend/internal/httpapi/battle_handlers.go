@@ -18,8 +18,27 @@ import (
 
 func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST /api/v1/miniprogram/gomoku", s.withOptionalAuth(s.withAPIPipeline(s.handleGomoku)))
+	mux.HandleFunc("GET /api/v1/miniprogram/game-history", s.withAuth(s.withAPIPipeline(s.handleGameHistory)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
+}
+
+func (s *Server) handleGameHistory(w http.ResponseWriter, r *http.Request) {
+	if !s.allowBattleFeature(w, r, "game-history") {
+		return
+	}
+	account, _ := authenticatedUserFromContext(r.Context())
+	options, err := parseHistoryWindow(r, score.GameHistoryMaxLimit)
+	if err != nil {
+		s.writeScoreError(w, err)
+		return
+	}
+	history, err := s.scoreService.ListGameHistory(r.Context(), account.ID, options)
+	if err != nil {
+		s.writeScoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, history)
 }
 
 // Uploads use opaque filenames, including presets saved before this release.

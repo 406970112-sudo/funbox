@@ -84,7 +84,7 @@ function build(out) {
   write("demo/room.js", read("room.js"));
   // 演示工程离线运行，以同一批源文件模拟已下载的资源。
   write("utils/online-assets.js", `
-    exports.assetUrl = exports.cachedAsset = key => key ? "/assets/" + key : "";
+    exports.assetUrl = exports.cachedAsset = exports.currentCachedAsset = key => key ? "/assets/" + key : "";
     exports.loadAsset = async key => exports.assetUrl(key);
     exports.subscribeAssets = () => () => {};
   `);

@@ -63,7 +63,7 @@ function entryView(form) {
   const profile = Object.entries(fields).map(([key, label]) =>
     btn('edit', `${label}<span>${key === 'name' ? avatar('host') : ''}<b>${safe(form[key])}</b>${icon('edit')}</span>`,
       'row', `data-field="${key}"`)).join('');
-  const first = mode === 'local' ? [name.length > 3 ? '左方先手' : safe(name)+'先手', '小满先手'] : ['我先手', friend ? '好友先手' : '小橘先手'];
+  const first = ['我先手', friend ? '好友先手' : '小橘先手'];
   return nav('五子棋') + `<div class="page entry">
     <div class="intro">
       <div class="entry-head">你的功能盒 / ${modes[mode]}
@@ -72,17 +72,17 @@ function entryView(form) {
     </div>
     ${options('mode', modes, mode, 'tabs')}
     ${friend ? `<div class="card info">${profile}</div>` :
-      `<div class="card intro-players">
-        ${avatar('host')}<b>${safe(name)}</b><em>VS</em><b>${mode === 'ai' ? '小橘 AI' : '小满'}</b>
-        ${avatar(mode === 'ai' ? 'cat' : 'friend')}</div>`}
+      `<div class="card difficulty">
+        <h3>对手难度${avatar('cat')}</h3>
+        ${options('level', levels, form.level)}
+      </div>`}
     <div class="card settings">
-      ${mode === 'ai' ? optionRow('对手难度', options('level', levels, form.level)) : ''}
       ${optionRow('先手设置', options('first', { 0: first[0], 1: first[1], random: '随机' }, form.first))}
       ${optionRow('每手用时', options('seconds', limits, form.seconds))}
     </div>
-    <div class="entry-links">${btn('rules','玩法规则'+icon('right'),'rules')}</div>
+    <div class="entry-links"><span>15 路棋盘 · 黑棋先行</span>${btn('rules','玩法规则'+icon('right'),'rules')}</div>
     ${btn('start', friend ? '创建房间' : '开始对战','primary')}
-    ${friend ? btn('join','输入房间码加入','link join') : btn('practice','体验中盘对局','link join')}
+    ${friend ? `<div class="join-actions">${btn('join','<i class="keyboard"></i>输入房间码加入','link join')}${btn('scan','<i class="scan"></i>扫码加入','link join')}</div>` : btn('practice','体验中盘对局','link join')}
   </div>`;
 }
 function lobbyView(room) {
@@ -161,7 +161,7 @@ function zoomLabel(zoomed) {
 function gameView(m, prefs, zoomed) {
   const { mode } = m.form;
   const wait = m.auto ? 'disabled' : '';
-  const title = { friend:'五子棋 · 模拟好友', ai:'五子棋', local:'五子棋 · 同屏' }[mode];
+  const title = { friend:'五子棋 · 模拟好友', ai:'五子棋' }[mode];
   return nav(title) + `<div class="page game ${zoomed ? 'zoomed' : ''}">
     ${players(m)}
     <div class="arena">${boardView(m, m.moves.length, true, prefs.order)}</div>
@@ -175,13 +175,12 @@ function gameView(m, prefs, zoomed) {
 }
 function resultView(m, step) {
   const draw = m.winner === -1, win = m.winner === 0;
-  const title = draw ? '本局和棋' : m.form.mode === 'local' ?
-    stoneName[colorAt(m.winner === 0 ? m.me : 1-m.me)]+'获胜！' : win ? '你赢了！' : '惜败一局';
+  const title = draw ? '本局和棋' : win ? '你赢了！' : '惜败一局';
   const message = draw ? m.reason : m.reason === '五连' ? stoneName[m.moves.at(-1).stone]+'五连'
-    : (m.form.mode === 'local' ? safe(m.names[1-m.winner]) : win ? '对方' : '我方')+m.reason;
+    : (win ? '对方' : '我方')+m.reason;
   return nav('棋局复盘') + `<div class="page result">
-    <div class="banner ${win || (!draw && m.form.mode === 'local') ? '' : 'neutral'}">
-      <i class="art ${win || (!draw && m.form.mode === 'local') ? 'trophy' : 'board-icon'}"></i>
+    <div class="banner ${win ? '' : 'neutral'}">
+      <i class="art ${win ? 'trophy' : 'board-icon'}"></i>
       <div><h2>${title}</h2><p>${message} · ${clock(m.total)}</p></div>
       <div class="score" aria-label="${safe(m.names.join(' 对 '))}">
         ${avatar('host')}<strong>${m.score.join(' : ')}</strong>${avatar(m.form.mode === 'ai' ? 'cat' : 'friend')}

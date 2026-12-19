@@ -1,12 +1,18 @@
 const { withTemplate } = require("../../utils/template-host");
-const { clearSession, getAccessToken } = require("../../utils/auth");
+const { clearSession, getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getScoreErrorMessage, listScoreHistory } = require("../../utils/score-api");
+const { loadGames, replayBoard } = require("./games");
+const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
 const { buildHistoryItems, formatCNY } = require("../../utils/score-format");
 const { buildHistorySparkline } = require("../../utils/score-visuals");
 const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
 const haptics = require("../../utils/haptics");
 
 const PAGE_SIZE = 5;
+const GAMES = [
+  { key: "cards", label: "牌局" },
+  { key: "games", label: "游戏" },
+];
 const TIME_RANGES = [
   { key: "all", label: "全部", days: 0 },
   { key: "7d", label: "近 7 天", days: 7 },
@@ -16,9 +22,16 @@ const TIME_RANGES = [
 
 Page(withTemplate("score.history", {
   data: {
+    ...getInitialPageThemeData(),
+    games: GAMES,
+    activeGame: "cards",
+    partial: false,
     filters: TIME_RANGES,
     activeRange: "all",
     rooms: [],
+    matches: [],
+    stats: null,
+    replay: null,
     loading: false,
     errorMessage: "",
     page: 1,
@@ -39,11 +52,14 @@ Page(withTemplate("score.history", {
       this.redirectToAuth();
       return;
     }
-    this.loadPage(this.data.page || 1);
+    this.unbindTheme = bindPageTheme(this);
+    return this.loadPage(this.data.page || 1);
   },
 
   onHide() {
     this.requestID = (this.requestID || 0) + 1;
+    this.unbindTheme?.();
+    this.unbindTheme = null;
     this.stopChart();
   },
 
@@ -58,7 +74,7 @@ Page(withTemplate("score.history", {
   },
 
   onPullDownRefresh() {
-    this.loadPage(this.data.page || 1).finally(() => wx.stopPullDownRefresh());
+    return this.loadPage(this.data.page || 1).finally(() => wx.stopPullDownRefresh());
   },
 
   redirectToAuth() {
@@ -78,24 +94,38 @@ Page(withTemplate("score.history", {
 
   async loadPage(page) {
     this.stopChart();
+    const game = this.data.activeGame;
     const token = getAccessToken();
+    if (!token) return this.redirectToAuth();
+    if (this._historyToken && this._historyToken !== token) page = 1;
     const previousId = token === this._historyToken ? this.data.selectedRoom?.id : null;
     this._historyToken = token;
     const safePage = Math.max(1, Math.trunc(Number(page) || 1));
     const requestID = (this.requestID || 0) + 1;
     this.requestID = requestID;
-    this.setData({ loading: true, errorMessage: "", selectedRoom: null, summary: null });
+    this.setData({
+      loading: true, errorMessage: "", selectedRoom: null, summary: null,
+      rooms: [], matches: [], stats: null, replay: null, total: 0, partial: false, hasPrev: false, hasNext: false,
+    });
     try {
-      const response = await listScoreHistory({
-        limit: PAGE_SIZE,
-        offset: (safePage - 1) * PAGE_SIZE,
-        from: this.currentFrom(),
-      });
+      const options = { limit: PAGE_SIZE, offset: (safePage - 1) * PAGE_SIZE, from: this.currentFrom() };
+      const response = game === "cards"
+        ? await listScoreHistory(options)
+        : await loadGames(getStoredUser()?.id, options);
       if (requestID !== this.requestID || token !== getAccessToken()) return;
-      const rawRooms = (response && response.rooms) || [];
-      const rooms = buildHistoryItems(rawRooms).map((item, i) => ({ ...item, gameType: rawRooms[i].gameType }));
       const total = Math.max(0, Number(response && response.total) || 0);
       const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (safePage > totalPages) return this.loadPage(totalPages);
+      const paging = {
+        loading: false, total, totalPages, page: safePage,
+        hasPrev: safePage > 1, hasNext: safePage < totalPages,
+      };
+      if (game !== "cards") {
+        this.setData({ ...paging, ...response });
+        return;
+      }
+      const rawRooms = (response && response.rooms) || [];
+      const rooms = buildHistoryItems(rawRooms).map((item, i) => ({ ...item, gameType: rawRooms[i].gameType }));
       const spark = buildHistorySparkline(rawRooms);
       const summary = spark.count > 0
         ? {
@@ -110,14 +140,9 @@ Page(withTemplate("score.history", {
         : null;
       const selectedId = spark.roomIds.includes(previousId) ? previousId : spark.roomIds[spark.count - 1];
       this.setData({
+        ...paging,
         rooms,
         selectedRoom: rooms.find(item => item.id === selectedId) || null,
-        loading: false,
-        total,
-        totalPages,
-        page: safePage,
-        hasPrev: safePage > 1,
-        hasNext: safePage < totalPages,
         summary,
       }, () => {
         if (requestID === this.requestID && summary?.hasChart) this.drawSparkline(spark);
@@ -128,7 +153,37 @@ Page(withTemplate("score.history", {
         this.redirectToAuth();
         return;
       }
-      this.setData({ rooms: [], loading: false, errorMessage: getScoreErrorMessage(error) });
+      const errorMessage = game === "cards" ? getScoreErrorMessage(error)
+        : "游戏战绩暂时无法加载，请稍后重试";
+      this.setData({ loading: false, errorMessage });
+    }
+  },
+
+  changeGame(event) {
+    const activeGame = event.currentTarget.dataset.game;
+    if (activeGame === this.data.activeGame || !GAMES.some(g => g.key === activeGame)) return;
+    haptics.tapLight();
+    this.setData({ activeGame, page: 1 });
+    return this.loadPage(1);
+  },
+
+  toggleReplay(event) {
+    if (this._historyToken !== getAccessToken()) return;
+    const match = this.data.matches.find(m => m.id === event.currentTarget.dataset.id);
+    if (match?.gameType !== "gomoku" || !match.moves.length) return;
+    const replay = this.data.replay?.id === match.id ? null : replayBoard(match);
+    this.setData({ replay }, () => {
+      if (replay && !this.data.reduceMotion) wx.pageScrollTo?.({ selector: "#match-" + replay.id, duration: 180 });
+    });
+  },
+
+  seekReplay(event) {
+    const replay = this.data.replay;
+    if (!replay || this._historyToken !== getAccessToken()) return;
+    const delta = event.currentTarget.dataset.delta;
+    const step = delta == null ? event.detail.value : replay.step + Number(delta);
+    if (Number.isInteger(step) && step >= 0 && step <= replay.stones.length) {
+      this.setData({ "replay.step": step });
     }
   },
 
@@ -300,6 +355,6 @@ Page(withTemplate("score.history", {
   },
 
   retryLoad() {
-    this.loadPage(this.data.page || 1);
+    return this.loadPage(this.data.page || 1);
   },
 }));

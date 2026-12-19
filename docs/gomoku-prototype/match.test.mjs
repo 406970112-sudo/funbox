@@ -39,15 +39,18 @@ test('AI undo keeps the computer opening, including during a pending reply', () 
   }
 });
 
-test('same screen alternates sides and takes back just one stone', () => {
-  const match = game({ mode:'local' });
-  match.place({ col: 0, row: 0 });
-  assert.equal(match.auto, false);
-  assert.equal(match.place({ col: 0, row: 0 }), false);
-  match.place({ col: 0, row: 1 });
-  match.undo();
-  assert.equal(match.moves.length, 1);
-  assert.equal(match.side, 1);
+test('both modes wait for the opponent and undo the pair of stones', () => {
+  for (const mode of ['ai', 'friend']) {
+    const match = game({ mode });
+    match.place({ col: 0, row: 0 });
+    assert.equal(match.auto, true);
+    assert.equal(match.tap(1), false);
+    assert.equal(match.selected, null);
+    match.place({ col: 0, row: 1 });
+    match.undo();
+    assert.equal(match.moves.length, 0);
+    assert.equal(match.side, 0);
+  }
 });
 
 test('per-move deadline resets and the score counts a timeout only once', () => {
@@ -67,12 +70,13 @@ test('per-move deadline resets and the score counts a timeout only once', () => 
 
 test('review copy includes every image and does not link out to scripts, styles or fonts', () => {
   const html = build();
-  assert.equal(html.match(/url\("data:image\//g)?.length, 6);
+  assert.doesNotMatch(html, /双人同屏|左方先手|右方先手/);
+  assert.equal(html.match(/url\("data:image\//g)?.length, 8);
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+stylesheet|url\(["']?https?:/);
 });
 
 test('only the second tap on the same empty point plays, even after changing targets', () => {
-  for (const mode of ['local','ai','friend']) {
+  for (const mode of ['ai','friend']) {
     const m = game({ mode, seconds: 30 });
     for (const index of [112,0,112,1,0]) {
       assert.equal(m.tap(index), false);
@@ -88,8 +92,8 @@ test('only the second tap on the same empty point plays, even after changing tar
     assert.equal(m.remaining, 30);
     assert.equal(m.tap(0), false);
     assert.equal(m.tap(1), false);
-    assert.equal(m.tap(1), mode === 'local');
-    assert.equal(m.board[1], mode === 'local' ? 'white' : null);
+    assert.equal(m.tap(1), false);
+    assert.equal(m.board[1], null);
   }
 });
 

@@ -2,6 +2,10 @@ const { withTemplate } = require("../../../utils/template-host");
 const { bindPageTheme, getInitialPageThemeData } = require("../../../utils/theme");
 const { motionClass } = require("../../../utils/ui-motion");
 const { recordRecentTool } = require("../../../utils/discover-entries");
+const { roomCreateMethods } = require("../../../utils/room-create");
+const { getStoredUser } = require("../../../utils/auth");
+const { profileAvatar, initialOf } = require("../../../utils/profile-avatar");
+const haptics = require("../../../utils/haptics");
 const { session } = require("../../../utils/battle-api");
 const links = require("../../../utils/gomoku-link");
 const { localGame } = require("../match");
@@ -12,6 +16,7 @@ const { play } = require("./play");
 const SETTINGS = "funbox.gomoku.settings.v1";
 const password = () => String(Math.floor(100000 + Math.random() * 900000));
 const empty = {
+  editingField: "", roomEditor: null,
   phase: "entry", sheet: "", resumeCode: "", code: "", error: "", busy: false, offer: null,
   joinCode: "", joinPassword: "", roomTitle: "", roomPassword: "", players: [], disconnected: false,
   selected: -1, hint: -1, step: 0, count: 0, zoom: false, x: 0, y: 0, stones: {}, last: -1, stroke: "",
@@ -19,12 +24,13 @@ const empty = {
 };
 
 Page(withTemplate("game.gomoku", {
+  ...roomCreateMethods,
   ...online,
   ...play,
   data: {
     ...getInitialPageThemeData(), ...empty, axis, cells, order: false, sound: true,
-    form: { mode: "friend", title: "好友棋局", name: "", password: "", first: "random", seconds: 0, level: "medium" },
-    limits: [30, 60, 0], modes: ["friend", "ai", "local"],
+    draft: { mode: "friend", title: "好友棋局", name: "", password: "", first: "random", seconds: 0, level: "medium" },
+    limits: [30, 60, 0],
     levels: [{ id: "easy", label: "轻松" }, { id: "medium", label: "进阶" }, { id: "hard", label: "高手" }],
   },
 
@@ -53,9 +59,14 @@ Page(withTemplate("game.gomoku", {
     if (changed) {
       this.game = null;
       this.creation = null;
-      this.setData({ ...empty, form: { ...this.data.form, name: api.username, password: password() } });
+      this.setData({ ...empty, draft: { ...this.data.draft, name: api.username, password: password() } });
     }
-    this.setData({ busy: false, motionClass: motionClass(), resumeCode: savedRoom(api) });
+    this.setData({
+      signedIn: !!api.token, accountName: api.username || (api.token ? "已登录" : "游客"),
+      accountInitial: api.token ? initialOf(api.username || "功能盒用户") : "游",
+      ...profileAvatar(api.token && getStoredUser()),
+      busy: false, motionClass: motionClass(), resumeCode: savedRoom(api),
+    });
     this.ticker = setInterval(() => this.tick(), 300);
     if (this.game?.code) {
       this.layoutBoard(this.data.zoom);
@@ -91,14 +102,29 @@ Page(withTemplate("game.gomoku", {
   onUnload() { this.audio?.destroy(); },
 
   toast(title) { wx.showToast({ title, icon: "none" }); },
+  openAuth() {
+    if (!this.data.busy) wx.navigateTo({ url: "/pages/auth/index" });
+  },
+  switchMode(e) {
+    const tab = e.currentTarget.dataset.mode;
+    if (this.data.busy || !["create", "join"].includes(tab)) return;
+    // The shared room tabs use create/join for the left and right positions.
+    const mode = tab === "create" ? "friend" : "ai";
+    if (this.data.draft.mode === mode) return;
+    haptics.tapLight();
+    this.setData({ "draft.mode": mode, editingField: "", roomEditor: null, error: "" });
+  },
+  setCreateField(field, value) {
+    this.setData({ ["draft." + field]: value, error: "" });
+  },
   choose(e) {
     const { field, value } = e.currentTarget.dataset;
-    if (this.data.busy || !["mode", "first", "seconds", "level"].includes(field)) return;
-    this.setData({ ["form." + field]: field === "seconds" ? Number(value) : value, error: "" });
+    if (this.data.busy || !["first", "seconds", "level"].includes(field)) return;
+    this.setCreateField(field, field === "seconds" ? Number(value) : value);
   },
   edit(e) {
     const field = e.currentTarget.dataset.field;
-    if (!this.data.busy && ["form.name", "form.password", "form.title", "joinCode", "joinPassword"].includes(field)) {
+    if (!this.data.busy && ["draft.name", "joinCode", "joinPassword"].includes(field)) {
       this.setData({ [field]: e.detail.value, error: "" });
     }
   },
@@ -110,7 +136,7 @@ Page(withTemplate("game.gomoku", {
     this.releaseQr();
     this.setData({ sheet: "", error: "" });
   },
-  noOp() {},
+  noop() {},
   setPreference(e) {
     const key = e.currentTarget.dataset.key;
     if (key !== "order" && key !== "sound") return;
@@ -125,8 +151,9 @@ Page(withTemplate("game.gomoku", {
 
   start() {
     if (!this.live() || this.data.busy) return;
-    const { mode, title, name, password, seconds, first } = this.data.form;
-    if (mode !== "friend") return this.startLocal();
+    const { mode, title, name, password, seconds, first } = this.data.draft;
+    if (mode === "ai") return this.startLocal();
+    if (mode !== "friend") return;
     if (!title.trim()) return this.setData({ error: "请填写房间名称" });
     if (!name.trim()) return this.setData({ error: "请填写我的昵称" });
     if (!/^\d{4,6}$/.test(password)) return this.setData({ error: "房间密码为 4～6 位数字" });
@@ -134,12 +161,12 @@ Page(withTemplate("game.gomoku", {
   },
   startLocal(previous) {
     this.setData({ sheet: "", error: "" });
-    this.showGame(localGame(this.data.form, Date.now(), previous));
+    this.showGame(localGame(this.data.draft, Date.now(), previous));
   },
   startRoom() { return this.command("start"); },
   join() {
-    const { form, joinCode: code, joinPassword: password, sheet } = this.data;
-    const name = form.name.trim();
+    const { draft, joinCode: code, joinPassword: password, sheet } = this.data;
+    const name = draft.name.trim();
     if (!name) return this.setData({ error: "请填写我的昵称" });
     if (sheet === "invite" && this.invite) return this.command("join", { invite: this.invite, name });
     if (!/^\d{6}$/.test(code)) return this.setData({ error: "请输入 6 位数字房间码" });
@@ -193,6 +220,6 @@ Page(withTemplate("game.gomoku", {
     clearTimeout(this.thinking);
     this.game = null;
     this.invite = "";
-    this.setData({ ...empty, resumeCode: savedRoom(this.api), "form.password": password() });
+    this.setData({ ...empty, resumeCode: savedRoom(this.api), "draft.password": password() });
   },
 }));

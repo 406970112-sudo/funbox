@@ -42,7 +42,7 @@ func TestGomokuRoom(t *testing.T) {
 		if c.Version == 0 {
 			c.Version = v.Version
 		}
-		next, _, err := s.Gomoku(ctx, actor, c)
+		next, _, err := s.Gomoku(ctx, "u:"+actor, c)
 		if !errors.Is(err, want) {
 			t.Fatalf("%s %s: %v want %v", actor, c.Action, err, want)
 		}
@@ -132,6 +132,69 @@ func TestGomokuRoom(t *testing.T) {
 	}
 	create.RequestID = "wait"
 	send("a", create, nil)
+	from := now.Add(-time.Second)
 	now = now.Add(roomIdleTimeout)
 	send("a", GomokuCommand{Action: "sync"}, ErrRoomNotFound)
+	if err := s.CloseIdleRooms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	history := func(id string, opts HistoryOptions) GameHistory {
+		t.Helper()
+		h, err := s.ListGameHistory(ctx, id, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	a := history("a", HistoryOptions{Limit: 2})
+	if a.Total != 4 || a.Wins != 2 || a.Losses != 1 || a.Draws != 1 || len(a.Matches) != 2 ||
+		a.Matches[0].Reason != "认输" || a.Matches[1].Reason != "超时" || a.Matches[1].DurationMS != 30000 {
+		t.Fatal(a)
+	}
+	b := history("b", HistoryOptions{Limit: 2, Offset: 2})
+	if b.Total != 4 || b.Wins != 1 || b.Losses != 2 || b.Draws != 1 || len(b.Matches) != 2 ||
+		b.Matches[0].Outcome != "draw" || b.Matches[1].Outcome != "loss" || b.Matches[1].Opponent != "北" ||
+		b.Matches[1].GameType != "gomoku" || string(b.Matches[1].Details) != `{"black":false,"moves":[0,15,1,16,2,17,3,18,4]}` {
+		t.Fatal(b)
+	}
+	if h := history("a", HistoryOptions{From: &from}); h.Total != 2 || h.Matches[1].FinishedAt != from.UnixMilli() {
+		t.Fatal(h)
+	}
+	if h := history("c", HistoryOptions{}); h.Total != 0 || len(h.Matches) != 0 {
+		t.Fatal(h)
+	}
+}
+
+func TestGomokuOfflineTimeoutRecordedOnceBeforeCleanup(t *testing.T) {
+	s := newTestService(t)
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	ctx := context.Background()
+	var v GomokuView
+	send := func(actor string, c GomokuCommand) {
+		t.Helper()
+		c.Code, c.Version = v.Code, v.Version
+		var err error
+		v, _, err = s.Gomoku(ctx, actor, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("u:host", GomokuCommand{Action: "create", First: "guest", Seconds: 30, Title: "棋局", Name: "北", RequestID: "a", Password: "123456"})
+	send("g:guest", GomokuCommand{Action: "join", Invite: v.Invite, Name: "南"})
+	send("u:host", GomokuCommand{Action: "start"})
+	deadline := now.Add(30 * time.Second)
+	now = now.Add(48 * time.Hour)
+	if err := s.CloseIdleRooms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	h, err := s.ListGameHistory(ctx, "host", HistoryOptions{})
+	if err != nil || h.Total != 1 || h.Wins != 1 || len(h.Matches) != 1 || h.Matches[0].FinishedAt != deadline.UnixMilli() ||
+		string(h.Matches[0].Details) != `{"black":false,"moves":[]}` {
+		t.Fatal(h, err)
+	}
+	var count int
+	if err := s.store.db.QueryRow("SELECT COUNT(*) FROM mini_game_results").Scan(&count); err != nil || count != 1 {
+		t.Fatal(count, err)
+	}
 }

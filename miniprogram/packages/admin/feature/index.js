@@ -1,5 +1,5 @@
-const { adminPage, resource, confirm, toast, PLACEMENT_LABELS, AUDIENCES } = require("../utils/admin");
-const { featureView, featurePayload } = require("../utils/feature");
+const { adminPage, resource, confirm, toast, AUDIENCES } = require("../utils/admin");
+const { featureView, featurePayload, placementLabel } = require("../utils/feature");
 
 const SIGNED_IN_AUDIENCES = AUDIENCES.filter(({ id }) => id !== "all");
 
@@ -23,7 +23,7 @@ adminPage({
     this.setData({
       ...patch,
       placements: feature.placements.map((id) => ({
-        id, name: PLACEMENT_LABELS[id] || id, checked: draft.visiblePlacements.includes(id),
+        id, name: placementLabel(feature, id), checked: draft.visiblePlacements.includes(id),
       })),
       audienceIndex: Math.max(SIGNED_IN_AUDIENCES.findIndex(({ id }) => id === draft.audience), 0),
       changed: JSON.stringify(featurePayload(feature)) !== JSON.stringify(draft),

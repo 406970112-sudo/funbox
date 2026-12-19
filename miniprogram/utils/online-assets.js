@@ -49,6 +49,10 @@ function cachedAsset(key) {
   }
 }
 
+function currentCachedAsset(key) {
+  return saved[key] === versions[key] ? cachedAsset(key) : "";
+}
+
 function shareCover(name) {
   const key = "share/share-" + name + ".jpg";
   return cachedAsset(key) || assetUrl(key);
@@ -114,8 +118,8 @@ async function runDownload(key, digest, url) {
 function loadAsset(key) {
   const url = assetUrl(key);
   if (!url) return Promise.resolve("");
-  const path = cachedAsset(key);
-  if (path && saved[key] === versions[key]) return Promise.resolve(path);
+  const path = currentCachedAsset(key);
+  if (path) return Promise.resolve(path);
   if (!inflight.has(url)) inflight.set(url, runDownload(key, versions[key], url));
   return inflight.get(url);
 }
@@ -143,4 +147,4 @@ function refreshAssets(force = false) {
   return refreshTask;
 }
 
-module.exports = { assetUrl, cachedAsset, loadAsset, refreshAssets, shareCover, subscribeAssets };
+module.exports = { assetUrl, cachedAsset, currentCachedAsset, loadAsset, refreshAssets, shareCover, subscribeAssets };

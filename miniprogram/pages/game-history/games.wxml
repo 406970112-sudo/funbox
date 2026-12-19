@@ -1,0 +1,70 @@
+<view wx:if="{{partial}}" class="partial-note" bindtap="retryLoad" role="button">网络异常，仅显示本机战绩 · 点击重试</view>
+<view wx:if="{{!matches.length}}" class="state-card fb-card">
+  <text class="empty-title">暂无游戏战绩</text>
+  <text class="empty-desc">{{activeRange !== 'all' ? '试试切换到更长的时间范围。' : '完成一局游戏后，就能在这里查看战绩和胜率。'}}</text>
+</view>
+<block wx:else>
+  <view class="game-summary fb-card">
+    <view class="game-row">
+      <text>共 {{total}} 局</text>
+      <view class="game-rate">胜率 <text>{{stats.rate}}</text></view>
+    </view>
+    <view class="game-bar" aria-hidden="true">
+      <view class="bar-win" style="flex:{{stats.wins}}"></view>
+      <view class="bar-loss" style="flex:{{stats.losses}}"></view>
+      <view class="bar-draw" style="flex:{{stats.draws}}"></view>
+    </view>
+    <view class="game-row game-counts">
+      <text class="result-win">{{stats.wins}} 胜</text>
+      <text class="result-loss">{{stats.losses}} 负</text>
+      <text class="result-even">{{stats.draws}} 和</text>
+    </view>
+  </view>
+  <view class="record-list">
+    <view wx:for="{{matches}}" wx:key="id" id="match-{{item.id}}" class="game-card fb-card fb-stagger" style="animation-delay: {{index * 45}}ms;">
+      <view class="game-head" data-id="{{item.id}}" bindtap="toggleReplay"
+        hover-class="{{item.moves.length ? 'fb-tap-row' : 'none'}}" role="{{item.moves.length ? 'button' : 'group'}}">
+        <view class="game-badge badge-{{item.outcome}}">{{item.label}}</view>
+        <view class="game-info">
+          <view class="game-row">
+            <view class="match-title">
+              <text class="record-type">{{item.gameName}}</text>
+              <text class="opponent">{{item.opponent}}</text>
+            </view>
+            <text class="game-reason">{{item.reason}}</text>
+          </view>
+          <view class="game-meta">
+            <block wx:if="{{item.gameType === 'gomoku'}}">
+              <view class="side-stone {{item.black ? 'stone-black' : 'stone-white'}}" aria-hidden="true"></view>
+              <text>我执{{item.black ? '黑' : '白'}} · {{item.moves.length}} 手 ·</text>
+            </block>
+            <text>{{item.duration}}</text>
+          </view>
+          <view class="game-row game-time">
+            <text>{{item.time}}</text>
+            <text wx:if="{{item.moves.length}}" class="chart-link">{{replay && replay.id === item.id ? '收起复盘' : '复盘 ›'}}</text>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{replay && replay.id === item.id}}" class="replay">
+        <view class="replay-board" aria-label="五子棋复盘，第 {{replay.step}} 手">
+          <block wx:for="{{replay.axis}}" wx:for-item="offset" wx:key="*this">
+            <view class="board-line board-row" style="top:{{offset}}%;"></view>
+            <view class="board-line board-column" style="left:{{offset}}%;"></view>
+          </block>
+          <block wx:for="{{replay.stones}}" wx:for-item="stone" wx:for-index="order" wx:key="point">
+            <view wx:if="{{order < replay.step}}" class="replay-stone {{stone.black ? 'stone-black' : 'stone-white'}} {{order + 1 === replay.step ? 'last-stone' : ''}}"
+              style="left:{{stone.x}}%;top:{{stone.y}}%;"></view>
+          </block>
+        </view>
+        <slider class="replay-slider" min="0" max="{{item.moves.length}}" value="{{replay.step}}" bindchange="seekReplay"
+          activeColor="#2d5bff" backgroundColor="#e1e8f3" block-size="18" aria-label="选择复盘手数" />
+        <view class="game-row replay-steps">
+          <button class="step-button" disabled="{{!replay.step}}" data-delta="-1" bindtap="seekReplay">上一手</button>
+          <text>{{replay.step}} / {{item.moves.length}} 手</text>
+          <button class="step-button" disabled="{{replay.step === item.moves.length}}" data-delta="1" bindtap="seekReplay">下一手</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</block>

@@ -1,4 +1,4 @@
-const modes = { friend: '好友对战', ai: '人机练习', local: '双人同屏' };
+const modes = { friend: '好友对战', ai: '人机练习' };
 const levels = { easy: '轻松', medium: '进阶', hard: '高手' };
 const stoneName = { black: '黑棋', white: '白棋' };
 const size = GOMOKU_BOARD_SIZE;
@@ -20,7 +20,7 @@ function sampleMoves(name) {
 }
 
 function makeForm() {
-  return { mode: 'friend', title: '周末好友局', name: '小北', password: '856364',
+  return { mode: 'friend', title: '好友棋局', name: '小北', password: '856364',
     first: 'random', seconds: 0, level: 'medium' };
 }
 
@@ -45,14 +45,13 @@ class Match {
   get board() { return buildBoardFromMoves(this.moves); }
   get turn() { return this.moves.length % 2; }
   get side() { return this.turn === this.me ? 0 : 1; }
-  get auto() { return this.form.mode !== 'local' && this.side === 1; }
+  get auto() { return this.side === 1; }
   get total() { return this.elapsed[0] + this.elapsed[1]; }
   get remaining() { return Math.ceil(this.form.seconds - this.used); }
   get finished() { return this.winner !== null; }
-  get canUndo() { return this.moves.length > (this.form.mode === 'local' ? 0 : this.me); }
+  get canUndo() { return this.moves.length > this.me; }
   get label() {
     if (this.selected !== null) return '再点蓝圈落子';
-    if (this.form.mode === 'local') return stoneName[colorAt(this.turn)] + '落子';
     return this.auto ? (this.form.mode === 'ai' ? '小橘思考中' : '等待好友落子') : '轮到你落子';
   }
   clearSelection() { this.selected = this.hint = null; }
@@ -98,7 +97,7 @@ class Match {
   }
   undo() {
     if (this.finished || !this.canUndo) return;
-    const count = this.form.mode === 'local' || this.auto ? 1 : 2;
+    const count = this.auto ? 1 : 2;
     this.moves.splice(-count);
     this.clearSelection();
     this.used = 0;

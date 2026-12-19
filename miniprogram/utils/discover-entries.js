@@ -21,7 +21,7 @@ const paths = {
 const TOOL_CATALOG = [
   {
     id: "gomoku", title: "五子棋对战", category: "fun", shortLabel: "五子棋",
-    desc: "好友联机、双人同屏与人机练习", keywords: ["下棋", "棋盘", "黑白棋子", "对弈", "连五", "gomoku"],
+    desc: "好友联机与人机练习", keywords: ["下棋", "棋盘", "黑白棋子", "对弈", "连五", "gomoku"],
   },
   {
     id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",
