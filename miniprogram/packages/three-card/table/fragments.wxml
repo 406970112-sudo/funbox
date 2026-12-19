@@ -1,6 +1,8 @@
 <template name="voice-icon">
   <view class="voice-icon" aria-hidden="true">
-    <image wx:if="{{art.icons}}" style="left:{{n * -100}}%" mode="scaleToFill" src="{{art.icons}}" data-src="{{art.icons}}" binderror="voiceArtError"/>
+    <!-- 图集每格 84px，图案整体右偏 3px。听筒延伸到 x=87，第一枚喇叭从 x=89 开始裁切。 -->
+    <image wx:if="{{art.icons}}" style="transform:translateX({{(n * 84 + (n === 1 ? 5 : 3)) * -100 / 1008}}%)"
+      mode="scaleToFill" src="{{art.icons}}" data-src="{{art.icons}}" binderror="voiceArtError"/>
     <view wx:elif="{{n === 11}}" class="voice-spinner"/>
     <view wx:elif="{{n === 9}}" class="voice-headset"/>
     <view wx:elif="{{n === 0}}" class="voice-hangup"/>

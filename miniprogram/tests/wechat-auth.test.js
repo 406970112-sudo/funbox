@@ -25,7 +25,7 @@ function page(data={}) {return {...definition,data:{...definition.data,...data},
 
 test.beforeEach(()=>{
  storage={};requests=[];navigations=[];loginCalls=0;syncs=0;toasts=[];loginError=null;
- nextResponse={statusCode:200,data:{accessToken:'wechat-jwt',user:{id:'wechat-user',displayName:'微信牌友',wechatBound:true}}};
+ nextResponse={statusCode:200,data:{accessToken:'wechat-jwt',user:{id:'wechat-user',displayName:'薄荷海獭307',wechatBound:true}}};
  auth.clearSession();
 });
 
@@ -40,6 +40,7 @@ test('WeChat login exchanges only a fresh code and stores the FunBox session',as
  assert.equal(requests[0].url.endsWith('/auth/wechat/login'),true);
  assert.deepEqual(requests[0].data,{code:'fresh-code'});assert.equal(requests[0].header.Authorization,undefined);
  assert.equal(auth.getAccessToken(),'wechat-jwt');assert.equal(auth.getStoredUser().id,'wechat-user');
+ assert.equal(auth.getStoredUser().displayName,'薄荷海獭307');
 });
 
 test('approved login returns to the source and suppresses duplicate taps',async()=>{

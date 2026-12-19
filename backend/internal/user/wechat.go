@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/google/uuid"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 var ErrWeChatAlreadyBound = errors.New("wechat identity already bound")
@@ -37,11 +38,16 @@ func (s *Store) FindOrCreateWeChat(ctx context.Context, appID, openID, unionID s
 	if !errors.Is(err, sql.ErrNoRows) {
 		return User{}, fmt.Errorf("find wechat identity: %w", err)
 	}
+	displayName, err := newWeChatDisplayName(ctx, tx)
+	if err != nil {
+		return User{}, fmt.Errorf("choose wechat display name: %w", err)
+	}
 	id = uuid.NewString()
 	now := time.Now().UTC().Unix()
 	// An unguessable internal handle preserves the legacy NOT NULL/UNIQUE schema.
 	// It is not a phone number, and the empty hash cannot authenticate a password.
-	_, err = tx.ExecContext(ctx, `INSERT INTO users (id,username,password_hash,display_name,account_type,created_at,updated_at) VALUES (?,?,'','微信牌友','wechat',?,?)`, id, "wx_"+uuid.NewString(), now, now)
+	_, err = tx.ExecContext(ctx, `INSERT INTO users (id,username,password_hash,display_name,account_type,created_at,updated_at)
+		VALUES (?,?,'',?,'wechat',?,?)`, id, "wx_"+uuid.NewString(), displayName, now, now)
 	if err != nil {
 		return User{}, fmt.Errorf("create wechat user: %w", err)
 	}

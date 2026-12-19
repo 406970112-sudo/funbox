@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { runInNewContext } = require("node:vm");
 const { PNG } = require("pngjs");
 const table = "../packages/three-card/table/";
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -511,11 +512,18 @@ test("两个透明语音图集随网站发布，每枚图标与使用底色可�
     assert.equal(digest, require("../config/asset-seed")[file]);
     const { width, height, data } = PNG.sync.read(png);
     assert.equal(width, height * backgrounds.length);
+    // 按模板的实际取图位置检查，避免只验证等分后的原图。
+    const shift = name === "icons" && markup.match(/wx:if="\{\{art\.icons\}\}"[^>]*translateX\(\{\{([^}]+)\}\}%\)/);
     backgrounds.forEach((bg, i) => {
+      const left = shift ? Math.round(-width * runInNewContext(shift[1], { n: i }) / 100) : i * height;
       let visible = 0, clear = 0;
       for (let y = 0; y < height; y++) for (let x = 0; x < height; x++) {
-        const at = (y * width + i * height + x) * 4;
-        if (!data[at + 3]) clear++;
+        const at = (y * width + left + x) * 4;
+        if (left + x >= width || !data[at + 3]) { clear++; continue; }
+        if (name === "icons" && (i === 1 || i === 2)) {
+          assert.ok(data[at + 2] > data[at], "静音全部和恢复收听的喇叭不应混入红色听筒");
+          assert.ok(x > 0 && x < height - 1, "喇叭两侧应留有透明像素");
+        }
         if (data[at + 3] > 128 && bg.some((c, k) => Math.abs(data[at + k] - c) > 55)) visible++;
       }
       assert.ok(visible > height ** 2 * .08 && clear > height ** 2 * .15, name + " icon " + i);

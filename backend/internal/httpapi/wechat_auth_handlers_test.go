@@ -9,6 +9,7 @@ import (
 	"my-first-expo-app/backend/internal/wechatminiprogram"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -60,12 +61,21 @@ func TestWeChatHTTPLoginAndLegacyBinding(t *testing.T) {
 	if second.User.ID != current["user"].ID {
 		t.Fatal("repeated login created new account")
 	}
+	if second.User.DisplayName != firstUser["displayName"] || second.User.DisplayName != current["user"].DisplayName {
+		t.Fatal("wechat login and profile disagree on display name")
+	}
 	if err := store.MiniAdmin().BootstrapOwner(context.Background(), second.User.ID); err != nil {
 		t.Fatal(err)
 	}
 	owner := requestJSON[struct{ Owner bool }](t, server.Client(), "GET", server.URL+"/api/v1/mini-admin/session", "", token, 200)
 	if !owner.Owner || second.User.Role != "normal" {
 		t.Fatalf("WeChat owner must have independent authorization, account = %+v", second.User)
+	}
+	other := requestJSON[sessionResponse](t, server.Client(), "POST", loginURL, `{"code":"other-wechat"}`, "", 200)
+	searchURL := server.URL + "/api/v1/mini-admin/users?q=" + url.QueryEscape(other.User.DisplayName)
+	page := requestJSON[adminUsersTestPage](t, server.Client(), "GET", searchURL, "", token, 200)
+	if page.Total != 1 || len(page.Users) != 1 || page.Users[0].ID != other.User.ID || page.Users[0].DisplayName != other.User.DisplayName {
+		t.Fatalf("admin search did not identify the second wechat user: %+v", page)
 	}
 	requestJSON[map[string]any](t, server.Client(), "POST", loginURL, `{"code":" "}`, "", 400)
 	requestJSON[map[string]any](t, server.Client(), "POST", loginURL, `{"code":"invalid"}`, "", 401)

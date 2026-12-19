@@ -424,6 +424,15 @@ test("本局结果固定玩家和手牌列，长昵称在头像旁单行省略",
     assert.ok(name.includes(rule), rule);
 });
 
+test("总结算的分享战绩栏吸底时沿用主题底色，保留底部安全区", () => {
+  const styles = read(table + "index.wxss");
+  const bottom = styles.match(/\.bottom\s*\{([^}]+)\}/)[1];
+  assert.match(bottom, /position:\s*sticky/);
+  assert.match(bottom, /background:[^;]*var\(--fb-canvas\)/);
+  assert.doesNotMatch(bottom, /#f6f8fc/i);
+  assert.match(bottom, /env\(safe-area-inset-bottom\)/);
+});
+
 test("两局汇总、含喜钱的净分、分钱尾差和对战海报使用同一份结算", () => {
   const r = game(3);
   const players = r.hand.players.map((p, i) => ({

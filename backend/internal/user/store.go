@@ -137,6 +137,8 @@ func (s *Store) migrate() error {
 			created_at INTEGER NOT NULL,
 			updated_at INTEGER NOT NULL
 		)`,
+		`CREATE INDEX IF NOT EXISTS idx_users_display_name ON users(display_name)`,
+		`CREATE TABLE IF NOT EXISTS user_migrations (name TEXT PRIMARY KEY)`,
 		`CREATE TABLE IF NOT EXISTS wechat_identities (
             appid TEXT NOT NULL,
             openid TEXT NOT NULL,
@@ -186,6 +188,9 @@ func (s *Store) migrate() error {
 		}
 	}
 
+	if err := s.migrateWeChatDisplayNames(); err != nil {
+		return fmt.Errorf("migrate wechat display names: %w", err)
+	}
 	return nil
 }
 

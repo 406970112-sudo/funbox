@@ -11,7 +11,7 @@ page {background:#f5f7fa}
   min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;color:var(--ink);
 }
 .mode-table,.mode-final {
-  padding:22rpx 26rpx env(safe-area-inset-bottom);
+  padding:22rpx 26rpx 0;
   gap:22rpx;background:linear-gradient(180deg,#eaf3ff,#f6f8fc 42%);
   font-size:28rpx;line-height:1.45;font-weight:550;
 }
@@ -48,9 +48,14 @@ label + label {border-top:1rpx solid var(--line)}
 .hint {text-align:center;padding:12rpx 0 6rpx}
 .tiny {font-size:23rpx}
 .link {color:var(--blue);font-weight:650;min-height:76rpx;display:flex;align-items:center;justify-content:center}
-.bottom {position:sticky;z-index:4;bottom:0;margin-top:auto;padding:0 0 calc(20rpx + env(safe-area-inset-bottom));background:#f6f8fc;box-shadow:0 -8rpx 18rpx #f6f8fc}
+.bottom {
+  position:sticky;z-index:4;bottom:0;margin:auto -26rpx 0;
+  padding:20rpx 26rpx calc(20rpx + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,var(--fb-canvas) 20rpx);
+}
 .bottom .hint {padding:0 0 20rpx}
 .bottom button {font-size:35rpx;min-height:max(44px,7vh)}
+.theme-winter .bottom .soft {background:#d1e1ff}
 
 /* Only the additional game settings differ from the score room form. */
 .mode-entry {padding-bottom:calc(28rpx + env(safe-area-inset-bottom))}

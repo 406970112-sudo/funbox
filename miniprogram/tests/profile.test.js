@@ -121,7 +121,7 @@ test("WeChat users do not render a missing-phone placeholder", async () => {
     id: "wechat-user",
     accountType: "wechat",
     username: "",
-    displayName: "微信牌友",
+    displayName: "薄荷海獭307",
     wechatBound: true,
     createdAt: "2026-10-30T00:00:00Z",
   };
@@ -129,6 +129,7 @@ test("WeChat users do not render a missing-phone placeholder", async () => {
   await page.loadProfile();
 
   assert.equal(page.data.isLoggedIn, true);
+  assert.equal(page.data.displayName, "薄荷海獭307");
   assert.equal(page.data.maskedUsername, "");
   assert.match(page.data.registeredAt, /2026 年 10 月加入/);
 

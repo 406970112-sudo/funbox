@@ -969,6 +969,25 @@ mkdir -p "$BACKUP_DIR"
 [[ -f "/etc/systemd/system/$BACKEND_SERVICE.service" ]] && cp -a "/etc/systemd/system/$BACKEND_SERVICE.service" "$BACKUP_DIR/$BACKEND_SERVICE.service"
 [[ -f "/etc/systemd/system/$EMAIL_AGENT_SERVICE.service" ]] && cp -a "/etc/systemd/system/$EMAIL_AGENT_SERVICE.service" "$BACKUP_DIR/$EMAIL_AGENT_SERVICE.service"
 
+# Snapshot the existing database before the one-time WeChat nickname migration.
+if [[ -f "$DATABASE_FILE" ]]; then
+  python3 - "$DATABASE_FILE" "$BACKUP_DIR/pre-wechat-names.db" <<'PYDB'
+import os, sqlite3, sys
+from pathlib import Path
+os.umask(0o077)
+src = sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + "?mode=ro", uri=True)
+tracked = src.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_migrations'").fetchone()
+if not tracked or not src.execute("SELECT 1 FROM user_migrations WHERE name='wechat_display_names'").fetchone():
+    with open(sys.argv[2], "xb"):
+        pass
+    dest = sqlite3.connect(sys.argv[2])
+    src.backup(dest)
+    dest.close()
+    print("Pre-migration database backup complete")
+src.close()
+PYDB
+fi
+
 DEPLOY_STARTED=true
 
 log "Publishing frontend and backend"
