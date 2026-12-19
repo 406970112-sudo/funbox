@@ -56,7 +56,7 @@
 
 ## 首页入房和闲置关闭
 
-首页「输码加入」支持所有记分房和炸金花好友对战。输入房间码、密码和昵称即可入座。首页只展示当前身份在本机最近进入且仍可返回的一间房。若该房间已关闭、已结算或已失去访问权限，首页会依次检查更早的记录。断网时可重试。回桌只同步已有座位。
+首页「输码加入」支持所有记分房、五子棋和炸金花好友对战。输入房间码、密码和昵称即可入座。首页只展示当前身份在本机最近进入且仍可返回的一间房。若该房间已关闭、已结算或已失去访问权限，首页会依次检查更早的记录。断网时可重试。回桌只同步已有座位。
 
 等待中和进行中的房间连续 10 分钟无人操作，服务端会自动关闭房间并使邀请失效。建房、入座、准备、记分和出牌等有效操作会重新计时。刷新、重连、重放相同请求和自动弃牌不会续时。关闭时保留已有记录，不生成结算单。需要结算的房间应由房主在超时前主动结算。
 
@@ -186,7 +186,7 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 
 返回「我的」即可看到「管理工作台」。负责人可以按账号授予或撤销其他人的小程序权限。处理反馈与调整会员身份会写入两端共用的记录，入口配置只应用到小程序。
 
-「页面模板」覆盖首页、发现、我的以外的 46 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
+「页面模板」覆盖首页、发现、我的以外的 49 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
 
 ## 交互偏好与操作恢复
 
@@ -227,6 +227,17 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 [通用记分](../docs/miniprogram-friendly-interactions/2026-12/general.png) · [牌桌待给分数](../docs/miniprogram-friendly-interactions/2026-12/table.png) · [结算提醒](../docs/miniprogram-friendly-interactions/2026-12/settle-final.png) · [看牌前](../docs/miniprogram-friendly-interactions/2026-12/poker.png) · [看牌后](../docs/miniprogram-friendly-interactions/2026-12/poker-after.png) · [清单进度](../docs/miniprogram-friendly-interactions/2026-12/note.png) · [选中历史场次](../docs/miniprogram-friendly-interactions/2026-12/selected.png) · [交互偏好](../docs/miniprogram-friendly-interactions/2026-12/settings-off.png)
 
 更早的场景记录见 [交互优化验收](../docs/miniprogram-friendly-interactions/verification.md)。
+
+## 五子棋对战
+
+「发现更多」和「发现 → 趣味娱乐」提供五子棋。好友对战支持微信邀请、扫码或六位房间码和 4～6 位数字密码入座，也可以在首页输码和继续棋局。房主待客时可以分享，邀请卡仅携带邀请凭证和入口来源。等待房间 10 分钟无操作失效，对局和结算保留至最后一次变更后 24 小时。退出后台后重新打开会拉取当前棋局。
+
+- 首次点空位预选，再点同一处落子。换点只移动预选，放大拖动不会落子。规则为 15 路自由五子棋，五连及以上获胜。人机与同屏对局在本机运行，进入页面仍需通过入口检查。
+- 「管理工作台 → 入口管理 → 五子棋对战」使用 `gomoku`，可分别控制首页、发现和最近使用，支持开放对象和维护状态。首次安装默认向所有人开放三个位置。缺少配置的小程序不会显示入口。
+- 「管理工作台 → 页面模板 → 好友对战 → 五子棋对战」使用 [game.gomoku](../backend/internal/miniadmin/pilots/game.gomoku.json) 和模板协议 3。可调整大厅、模式、开局、等待、对局状态、操作与结算区文案。棋盘手势、落子权限和胜负由本地逻辑与服务端控制。
+- 先更新 Go 后端，启动时自动建表并注册模板，再发布小程序。好友局使用 `/api/v1/miniprogram/gomoku` 和现有 WebSocket 服务。服务端校验身份、入口、房间版本、轮次与时限，悔棋、求和和再来一局需双方同意。
+- 修改网页棋力引擎后运行 `node scripts/sync-mini-gomoku.cjs`，变更模板后运行 `node scripts/sync-mini-templates.cjs`。棋盘、插画、头像兜底、落子声和邀请封面随 `packages/gomoku` 分包提供。入口小棋盘由主包模板和样式绘制。
+- 真机验收时从首页、发现、最近使用和分享卡分别冷启动。检查默认晴日与冬日初雪下的入口、四角落子、拖动、缩回、断线后回桌、申请悔棋、超时和复盘。用第二台手机核对小程序码和备用二维码，检查邀请卡没有房间密码。
 
 ## 好友组局
 

@@ -139,9 +139,9 @@ function boardView(m, count, live, showOrder) {
 function players(m) {
   const side = index => {
     const ai = m.form.mode === 'ai';
-    const label = index && ai ? '小橘 · ' + levels[m.form.level] : safe(m.names[index]);
+    const label = index && ai ? `小橘<span class="level"> · ${levels[m.form.level]}</span>` : safe(m.names[index]);
     const color = colorAt(index === 0 ? m.me : 1-m.me);
-    return `<div class="player ${m.side === index && !m.finished ? 'active' : ''}" aria-label="${label}，${stoneName[color]}">
+    return `<div class="player ${m.side === index && !m.finished ? 'active' : ''}" aria-label="${safe(m.names[index])}，${stoneName[color]}">
       ${avatar(index === 0 ? 'host' : ai ? 'cat' : 'friend', color)}
       <div><b>${label}</b><time data-side="${index}">${clock(m.elapsed[index])}</time></div>
     </div>`;

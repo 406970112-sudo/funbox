@@ -8,6 +8,7 @@ const PLACEMENTS = {
   mahjong: ["home"],
   poker: ["home"],
   "three-card": DISCOVER_PLACEMENTS,
+  gomoku: DISCOVER_PLACEMENTS,
   general: ["home"],
   "room-join": ["home", "score"],
   "room-resume": ["home"],

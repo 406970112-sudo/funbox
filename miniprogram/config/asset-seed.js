@@ -69,6 +69,7 @@ module.exports = {
   "three-card/clock.mp3": "18b82b3af57a08f2ef5e7556f8c6a6dfccb31648",
   "three-card/deal.mp3": "44512d60b4f778b89e0be162a0982565902773e4",
   "three-card/dealer-crown.png": "7903db3432fafc3e016193670345e66c53277b9d",
+  "three-card/look-eye.png": "8a4ae84b8a943937082b7d91273cdb5fd193f63a",
   "three-card/duel.mp3": "c512457baaa4105f7c64f12e6a1f488718ae9646",
   "three-card/fold.mp3": "33366e43cd326946d446caf423799cd729f99bfc",
   "three-card/look.mp3": "194183c4954dd3f91f2d5559ac3271f2c822e393",

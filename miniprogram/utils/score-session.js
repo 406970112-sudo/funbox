@@ -52,14 +52,14 @@ function clearScoreSession(roomId) {
   if (session) writeRooms(SESSION_KEY, readRooms(SESSION_KEY).filter(item => item.sessionId !== session.sessionId));
 }
 
-function clearRecentScoreRoom(roomId) {
+function clearRecentScoreRoom(roomId, { keepSeat = false } = {}) {
   if (!roomId) return;
   const rooms = readRooms(RECENT_ROOM_KEY);
   const userId = accountId();
   const keep = rooms.filter(item => item.roomId !== roomId || (item.userId && item.userId !== userId));
   if (keep.length !== rooms.length) writeRooms(RECENT_ROOM_KEY, keep);
-  if (/^\d{6}$/.test(roomId)) {
-    const key = battleStorage(userId);
+  if (!keepSeat && /^\d{6}$/.test(roomId)) {
+    const key = battleStorage(userId, rooms.find(item => item.roomId === roomId && item.userId === userId)?.gameType);
     const last = wx.getStorageSync(key);
     if (last?.code === roomId && !last.final) wx.setStorageSync(key, {});
     clearHostRoomPassword(key + "." + roomId);
@@ -107,16 +107,16 @@ function saveRecentScoreRoom(room, credential) {
   });
 }
 
-function saveRecentBattleRoom(room) {
+function saveRecentBattleRoom(room, gameType = "threeCard") {
   if (!room?.code) return;
-  if (room.left || room.closed || room.final) return clearRecentScoreRoom(room.code);
-  rememberRoom(battleCard(room, accountId()));
+  if (room.left || room.closed || room.final || room.phase === "result") return clearRecentScoreRoom(room.code);
+  rememberRoom(battleCard(room, accountId(), gameType));
 }
 
-function battleCard(room, userId) {
+function battleCard(room, userId, gameType = "threeCard") {
   return {
-    roomId: room.code, name: room.title || "炸金花 · 好友对战", gameType: "threeCard",
-    status: room.hand ? "active" : "waiting", credentialKind: "battle", userId,
+    roomId: room.code, name: room.title || (gameType === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"), gameType,
+    status: room.hand || room.phase === "playing" ? "active" : "waiting", credentialKind: "battle", userId,
   };
 }
 

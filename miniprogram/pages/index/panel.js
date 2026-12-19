@@ -240,6 +240,7 @@ Component({
 
     resumeRoom() {
       if (!this.canOpenFeature("roomResume") || (this.data.recentRoom?.gameType === "threeCard" && !this.canOpenFeature("threeCard"))) return;
+      if (this.data.recentRoom?.gameType === "gomoku" && !this.canOpenFeature("gomoku")) return;
       return this.validateRecentRoom(true);
     },
 
@@ -251,7 +252,7 @@ Component({
     validateRecentRoom(navigate = false) {
       const recent = getRecentScoreRoom();
       if (!recent || this._websiteHidden || this._resumeNavigating) return;
-      const battle = recent.credentialKind === "battle" ? require("../../utils/battle-api").session("home") : null;
+      const battle = recent.credentialKind === "battle" ? require("../../utils/battle-api").session("home", recent.gameType) : null;
       const session = recent.credentialKind === "guest" ? getScoreSession(recent.roomId) : null;
       const accountToken = getAccessToken();
       const accountUser = getStoredUser();
@@ -279,8 +280,9 @@ Component({
       const lookup = { current, navigate };
       this._resumeLookup = lookup;
       this.setData({ resumeBusy: navigate, resumeState: "checking", resumeError: "" });
-      const discard = message => {
-        clearRecentScoreRoom(recent.roomId);
+      const discard = (message, keepSeat = false) => {
+        // Removing the home placement may still allow resuming from Discover.
+        clearRecentScoreRoom(recent.roomId, { keepSeat });
         const next = getRecentScoreRoom();
         const fallback = next && next.roomId !== recent.roomId ? next : null;
         this._joinReturn = null;
@@ -294,10 +296,10 @@ Component({
             ? await battle.send({ action: "sync", code: recent.roomId })
             : await getScoreRoom(credential, recent.roomId);
           if (!current()) return;
-          if (battle ? room.left || room.closed || room.final : room.status !== "active" && room.status !== "waiting") {
+          if (battle ? room.left || room.closed || room.final || room.phase === "result" : room.status !== "active" && room.status !== "waiting") {
             return discard("牌局已结束。");
           }
-          if (battle) saveRecentBattleRoom(room);
+          if (battle) saveRecentBattleRoom(room, recent.gameType);
           else saveRecentScoreRoom(room, credential);
           const saved = getRecentScoreRoom();
           this.setData({ recentRoom: saved, resumeState: "ready" });
@@ -313,7 +315,7 @@ Component({
             this._resumeNavigating = true;
             const route = room.gameType === "zhajinhua" ? "poker-room" : "room";
             const url = battle
-              ? require("../../utils/battle-link").resumePath(room.code)
+              ? (recent.gameType === "gomoku" ? require("../../utils/gomoku-link") : require("../../utils/battle-link")).resumePath(room.code)
               : `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`;
             wx.navigateTo({ url,
               fail: () => {
@@ -327,7 +329,7 @@ Component({
           if (!current()) return;
           const message = battle ? require("../../utils/battle-api").errorText(error) : getScoreErrorMessage(error);
           if (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404) {
-            return discard(message);
+            return discard(message, recent.gameType === "gomoku" && error.code === "mini_feature_restricted");
           }
           this.setData({ resumeState: "retry", resumeError: message });
         } finally {
@@ -348,6 +350,9 @@ Component({
         success: (result) => {
           if (!this.canOpenFeature("roomJoin")) return;
           const scannedValue = result.path || result.result || "";
+          const chess = require("../../utils/gomoku-link");
+          const gomoku = chess.inviteFrom(scannedValue);
+          if (gomoku) return wx.navigateTo({ url: chess.invitePath(gomoku.invite, gomoku.from) });
           const links = require("../../utils/battle-link");
           const battle = links.inviteFrom(scannedValue);
           if (battle) return wx.navigateTo({ url: links.invitePath(battle.invite, battle.from) });
@@ -424,6 +429,12 @@ Component({
           backendMessage: error.message || "牌局服务连接失败",
         });
       }
+    },
+
+    openGomoku() {
+      if (!this.data.featureEntries.gomoku || !this.canOpenFeature("gomoku")) return;
+      recordRecentTool("gomoku");
+      wx.navigateTo({ url: discoverPath("gomoku") + "?from=home" });
     },
 
     openBattle() {

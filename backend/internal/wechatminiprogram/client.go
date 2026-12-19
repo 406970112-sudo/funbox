@@ -98,6 +98,9 @@ func (c *Client) GenerateBattle(ctx context.Context, scene, env string) ([]byte,
 	// Keep the route fixed and share the token, without changing score-room codes.
 	cfg := c.cfg
 	cfg.Page = "packages/three-card/table/index"
+	if strings.HasPrefix(scene, "gm") {
+		cfg.Page = "packages/gomoku/table/index"
+	}
 	switch env {
 	case "trial", "develop", "release":
 		cfg.EnvVersion = env

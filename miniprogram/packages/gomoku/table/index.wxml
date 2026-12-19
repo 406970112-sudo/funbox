@@ -1,0 +1,179 @@
+<import src="/templates/template-state.wxml" />
+<template name="reply-offer">
+  <view class="proposal row card">
+    <text>对方申请{{offer.title}} · {{offerSeconds}}s</text>
+    <button class="link" disabled="{{busy}}" bindtap="respond" data-version="{{version}}" data-yes="no">拒绝</button>
+    <button class="primary" disabled="{{busy}}" bindtap="respond" data-version="{{version}}" data-yes="yes">同意</button>
+  </view>
+</template>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady}}" class="gomoku {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+  <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
+    <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+    <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
+    <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+    <scroll-view scroll-y class="setup">
+      <view class="setup-body">
+        <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+          <view wx:if="{{region.type === 'notice' && phase === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
+          <view wx:elif="{{region.type === 'intro' && phase === 'entry'}}" class="intro{{region.skin}}">
+            <view>
+              <view class="brand"><image src="/assets/icons/funbox-logo.png" mode="aspectFit" />你的功能盒 / {{tpl.sections.modes[form.mode]}}</view>
+              <view class="headline">{{form.mode === 'friend' ? region.title : form.mode === 'ai' ? '和小橘练一盘棋' : '一部手机，两人对弈'}}</view>
+              <view class="sub">{{form.mode === 'friend' ? region.subtitle : form.mode === 'ai' ? '随时悔棋，卡住了就点提示' : '轮流执黑白棋，先连成五子就赢'}}</view>
+            </view>
+            <view class="art"><image src="/packages/gomoku/art/pieces.png" /></view>
+          </view>
+          <view wx:elif="{{region.type === 'modes' && phase === 'entry'}}" class="modes row{{region.skin}}">
+            <button wx:for="{{modes}}" wx:key="*this" class="{{form.mode === item ? 'chosen' : ''}}" data-field="mode" data-value="{{item}}" bindtap="choose">{{item === 'friend' ? region.friend : item === 'ai' ? region.ai : region.local}}</button>
+          </view>
+          <block wx:elif="{{region.type === 'entry' && phase === 'entry'}}">
+            <button wx:if="{{resumeCode}}" class="soft resume" bindtap="resume" disabled="{{busy}}">继续上次棋局 · {{resumeCode}}　›</button>
+            <view wx:if="{{form.mode === 'friend'}}" class="card fields{{region.skin}}">
+              <label>房间名称<input value="{{form.title}}" maxlength="12" data-field="form.title" placeholder="填写房间名称" bindinput="edit" /></label>
+              <label>我的昵称<input value="{{form.name}}" maxlength="32" data-field="form.name" placeholder="填写昵称" bindinput="edit" /></label>
+              <label>房间密码<input type="number" value="{{form.password}}" maxlength="6" data-field="form.password" placeholder="4～6 位数字" bindinput="edit" /></label>
+            </view>
+            <view wx:else class="card pair row">
+              <image class="face" src="/assets/icons/room-avatar.jpg" /><text class="ellipsis">{{form.name || '我'}}</text>
+              <text class="vs">VS</text><text>{{form.mode === 'ai' ? '小橘 AI' : '棋友'}}</text>
+              <image class="face" src="{{form.mode === 'ai' ? '/packages/gomoku/art/cat.jpg' : '/packages/gomoku/art/girl-braids.jpg'}}" />
+            </view>
+            <view class="card options">
+              <view wx:if="{{form.mode === 'ai'}}" class="row option">
+                <text>{{region.level}}</text>
+                <button wx:for="{{levels}}" wx:key="id" class="{{form.level === item.id ? 'chosen' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose">{{item.label}}</button>
+              </view>
+              <view class="row option">
+                <text>{{region.first}}</text>
+                <button class="{{form.first === 'host' ? 'chosen' : ''}}" data-field="first" data-value="host" bindtap="choose">{{form.mode === 'local' ? '左方先手' : '我先手'}}</button>
+                <button class="{{form.first === 'guest' ? 'chosen' : ''}}" data-field="first" data-value="guest" bindtap="choose">{{form.mode === 'local' ? '右方先手' : form.mode === 'ai' ? '小橘先手' : '好友先手'}}</button>
+                <button class="{{form.first === 'random' ? 'chosen' : ''}}" data-field="first" data-value="random" bindtap="choose">随机</button>
+              </view>
+              <view class="row option">
+                <text>{{region.limit}}</text>
+                <button wx:for="{{limits}}" wx:key="*this" class="{{form.seconds === item ? 'chosen' : ''}}" data-field="seconds" data-value="{{item}}" bindtap="choose">{{item ? item + ' 秒' : '不限时'}}</button>
+              </view>
+            </view>
+            <button class="link rules" bindtap="openSheet" data-sheet="rules">{{region.rules}}　›</button>
+            <view wx:if="{{error && !sheet}}" class="warning">{{error}}</view>
+            <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="start">{{form.mode === 'friend' ? region.create : region.start}}</button>
+            <view wx:if="{{form.mode === 'friend'}}" class="row secondary">
+              <button class="link" data-sheet="join" bindtap="openSheet">{{region.join}}</button>
+              <button class="link" bindtap="scan">扫码加入</button>
+            </view>
+          </block>
+          <block wx:elif="{{region.type === 'seats' && phase === 'waiting'}}">
+            <view class="intro ticket card{{region.skin}}">
+              <view>
+                <view class="headline">{{roomTitle}}</view>
+                <view class="room-code">房间码　<text>{{code}}</text></view>
+                <view wx:if="{{roomPassword}}" class="sub">密码　{{roomPassword}}</view>
+              </view>
+              <view class="art"><image src="/packages/gomoku/art/pieces.png" /></view>
+            </view>
+            <view class="card members">
+              <view class="heading">{{region.title}} · {{seats}} / 2</view>
+              <view class="row">
+                <view wx:for="{{players}}" wx:key="seat" class="member">
+                  <image wx:if="{{item.seat < seats}}" class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError"/>
+                  <button wx:else class="face empty" open-type="share">＋</button>
+                  <view class="ellipsis">{{item.name}}{{index === 0 ? '（我）' : ''}}</view>
+                  <text class="sub">{{item.seat === 0 ? '房主' : seats === 2 ? '已准备' : '待加入'}}</text>
+                </view>
+              </view>
+              <view class="sub">{{roomFirst}} · {{roomLimit}} · 黑棋先行</view>
+            </view>
+            <block wx:if="{{owner}}">
+              <view wx:if="{{seats === 1}}" class="row secondary invite">
+                <button class="soft" bindtap="showQr">显示邀请码</button>
+                <button class="primary" open-type="share">{{region.invite}}</button>
+              </view>
+              <button class="primary" disabled="{{seats !== 2 || busy}}" bindtap="startRoom">{{region.start}}</button>
+            </block>
+            <view wx:else class="sub waiting">已入座，等待房主开局</view>
+            <button class="link" data-action="leave" bindtap="confirmAction">{{owner ? '解散房间' : '退出房间'}}</button>
+          </block>
+        </block>
+      </view>
+    </scroll-view>
+  </block>
+
+  <view wx:else class="match {{zoom ? 'zoom' : ''}}">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <block wx:if="{{region.type === 'table'}}">
+        <view wx:if="{{phase === 'playing'}}" class="top row{{region.skin}}">
+          <view wx:for="{{players}}" wx:key="seat" class="side row {{active === index ? 'active' : ''}}">
+            <view class="portrait">
+              <image class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError" />
+              <view class="stone {{item.color}}"></view>
+            </view>
+            <view class="identity">
+              <view class="ellipsis">{{item.name}}<text wx:if="{{item.level}}" class="level"> · {{item.level}}</text></view>
+              <view class="time">{{times[index]}}</view>
+            </view>
+          </view>
+          <view class="turn">
+            <view wx:if="{{offer && offer.mine}}" class="ellipsis">等待回应 · {{offerSeconds}}s</view>
+            <view wx:else class="ellipsis">{{selected >= 0 ? region.confirm : online ? (canPlay ? region.turn : region.waiting) : form.mode === 'local' ? (next === 'black' ? '黑棋落子' : '白棋落子') : canPlay ? region.turn : '小橘思考中'}}</view>
+            <view class="time">第 {{count + 1}} 手<text wx:if="{{limit}}" class="{{remaining <= 5 ? 'urgent' : ''}}">　{{remaining}}s</text></view>
+          </view>
+        </view>
+        <view wx:else class="row summary">
+          <view class="art trophy"><image src="/packages/gomoku/art/pieces.png" /></view>
+          <view class="summary-text">
+            <view class="outcome">{{outcome}}</view>
+            <view class="time">{{reason}} · {{count}} 手 · {{duration}}</view>
+          </view>
+          <view class="score"><text>{{score}}</text><view class="time">{{tpl.sections.result.title}}</view></view>
+        </view>
+
+        <movable-area class="viewport" style="width:{{area.width}}px;height:{{area.height}}px;">
+          <movable-view class="board" style="width:{{area.board}}px;height:{{area.board}}px;" direction="{{zoom ? 'all' : 'none'}}" x="{{x}}" y="{{y}}" animation="{{false}}" inertia="{{false}}" out-of-bounds="{{false}}" bindchange="onPan" bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchcancel="cancelTouch">
+            <image class="maple" src="/packages/gomoku/art/maple.jpg" mode="aspectFill" />
+            <block wx:for="{{axis}}" wx:key="*this">
+              <view class="line vertical" style="left:{{item}}%"></view>
+              <view class="line horizontal" style="top:{{item}}%"></view>
+            </block>
+            <view class="cells">
+              <view wx:for="{{cells}}" wx:key="id" class="cell" data-point="{{index}}" bindtap="tapCell" aria-label="{{item.label}} {{stones[index] ? (stones[index].color === 'black' ? '黑棋' : '白棋') : selected === index ? '已预选' : '空位'}}">
+                <view wx:if="{{item.star}}" class="star"></view>
+                <view wx:if="{{stones[index]}}" class="stone {{stones[index].color}} {{last === index ? 'last' : ''}}">
+                  <text wx:if="{{order && phase === 'playing'}}" style="font-size:{{area.board * 0.024}}px">{{stones[index].order}}</text>
+                  <view wx:elif="{{last === index}}" class="red-dot"></view>
+                </view>
+                <view wx:elif="{{index === selected}}" class="pick"><view class="stone {{next}}"></view></view>
+                <view wx:elif="{{index === hint}}" class="suggest"></view>
+              </view>
+            </view>
+            <view wx:if="{{stroke}}" class="win-line" style="{{stroke}}"></view>
+          </movable-view>
+        </movable-area>
+      </block>
+      <template wx:elif="{{region.type === 'controls' && phase === 'playing' && offer && !offer.mine}}" is="reply-offer" data="{{offer, offerSeconds, version, busy}}" />
+      <view wx:elif="{{region.type === 'controls' && phase === 'playing'}}" class="row controls card{{region.skin}}">
+        <button disabled="{{!canUndo || busy || offer}}" bindtap="undo"><view class="icon revert"></view>{{region.undo}}</button>
+        <button wx:if="{{online}}" disabled="{{busy || offer}}" bindtap="draw">{{region.draw}}</button>
+        <button wx:else disabled="{{!canPlay}}" bindtap="hint"><view class="icon bulb"></view>{{region.hint}}</button>
+        <button class="{{zoom ? 'chosen' : ''}}" bindtap="zoomBoard"><view class="icon lens"></view>{{zoom ? region.fit : region.zoom}}</button>
+        <button bindtap="openSheet" data-sheet="settings"><text class="dots">···</text>{{region.more}}</button>
+      </view>
+      <block wx:elif="{{region.type === 'result' && phase === 'result'}}">
+        <view class="row transport{{region.skin}}">
+          <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift">‹</button>
+          <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay">{{replaying ? 'Ⅱ' : '▶'}}</button>
+          <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift">›</button>
+          <slider min="0" max="{{count || 1}}" value="{{step}}" disabled="{{!count}}" bindchange="seekStep" activeColor="{{accentColor}}" block-size="16" />
+          <text>{{step}} / {{count}}</text>
+        </view>
+        <template wx:if="{{offer && !offer.mine}}" is="reply-offer" data="{{offer, offerSeconds, version, busy}}" />
+        <view wx:else class="row actions">
+          <button class="soft" bindtap="back" disabled="{{busy}}">{{region.back}}</button>
+          <button wx:if="{{!ended}}" class="primary" bindtap="rematch" disabled="{{busy || offer}}">{{offer ? '等待回应 · ' + offerSeconds + 's' : region.again}}</button>
+        </view>
+      </block>
+    </block>
+  </view>
+  <view wx:if="{{disconnected}}" class="offline" bindtap="sync">网络异常，正在重连 · 点击重试</view>
+  <include src="./sheets.wxml" />
+</view>

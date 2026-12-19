@@ -144,7 +144,7 @@ const manualJoinMethods = {
     const current = () => this._joinIdentity === identity && this.syncManualJoinOwner();
     const priorSessionId = getScoreSession()?.sessionId;
     const password = this.data.joinPassword;
-    let battle;
+    let battle, game;
     try {
       let joined;
       try {
@@ -156,10 +156,23 @@ const manualJoinMethods = {
         // Only a definite miss can be tried at another table. Never repeat a
         // timed-out write or bypass a rejected password or entry policy.
         if (!this.data.homeEntry || error.statusCode !== 404 || error.scoreCode !== "score_not_found" ||
-            this.data.featureEntries.threeCard === "hidden" || !current()) throw error;
+            !current()) throw error;
         const { session, requestId } = require("./battle-api");
-        battle = session("home");
-        joined = await battle.send({ action: "join", code, password, name: displayName, requestId: requestId() });
+        const entries = this.data.featureEntries;
+        const games = [];
+        if (entries.threeCard === "visible") games.push("threeCard");
+        if (entries.gomoku === "visible") games.push("gomoku");
+        if (!games.length) throw error;
+        for (const id of games) {
+          game = id;
+          battle = session("home", id);
+          try {
+            joined = await battle.send({ action: "join", code, password, name: displayName, requestId: requestId() });
+            break;
+          } catch (miss) {
+            if (miss.statusCode !== 404 || miss.code !== "score_not_found" || !current() || id === games[games.length - 1]) throw miss;
+          }
+        }
       }
       if (!current()) return;
       if (getScoreSession()?.sessionId !== priorSessionId || (battle && !battle.current())) {
@@ -167,10 +180,10 @@ const manualJoinMethods = {
         return;
       }
       if (battle) {
-        saveRecentBattleRoom(joined);
+        saveRecentBattleRoom(joined, game);
         this._joinReturn = {
-          roomId: joined.code, name: joined.title || "炸金花 · 好友对战",
-          url: require("./battle-link").resumePath(joined.code),
+          roomId: joined.code, name: joined.title || (game === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"),
+          url: (game === "gomoku" ? require("./gomoku-link") : require("./battle-link")).resumePath(joined.code),
         };
       } else {
         const { room, guestToken, actor } = joined;

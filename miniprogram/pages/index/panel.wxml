@@ -27,16 +27,16 @@
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->
-  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.gameType !== 'threeCard' || featureEntries.threeCard !== 'hidden') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.gameType !== 'gomoku' || featureEntries.gomoku === 'visible' || featureEntries.gomoku === 'maintenance') && (recentRoom.gameType !== 'threeCard' || featureEntries.threeCard !== 'hidden') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="resume-copy">
       <view class="resume-status-row">
         <view class="resume-live-dot fb-live-dot" aria-hidden="true"></view>
-        <text class="resume-status-text">{{recentRoom.gameType === 'threeCard' ? '炸金花 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
+        <text class="resume-status-text">{{recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
       </view>
       <text class="resume-title">{{recentRoom.name}}</text>
     </view>
-    <button class="resume-button" hover-class="fb-tap-btn" loading="{{resumeBusy}}" disabled="{{resumeBusy}}" catchtap="resumeRoom">{{resumeState === 'retry' ? '重试继续' : '回到牌桌 ›'}}</button>
+    <button class="resume-button" hover-class="fb-tap-btn" loading="{{resumeBusy}}" disabled="{{resumeBusy}}" catchtap="resumeRoom">{{resumeState === 'retry' ? '重试继续' : recentRoom.gameType === 'gomoku' ? '回到棋局 ›' : '回到牌桌 ›'}}</button>
   </view>
   <view wx:if="{{resumeError && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-error" role="alert">{{resumeError}}</view>
 
@@ -128,6 +128,15 @@
     </view>
   </view>
 
+  <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openGomoku" hover-class="fb-tap-card">
+    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+    <view class="meetup-icon"><template is="gomoku-icon" /></view>
+    <view class="meetup-copy">
+      <text class="meetup-title">五子棋对战</text>
+      <text class="meetup-caption">好友联机 · 双人同屏 · 人机练习</text>
+    </view>
+    <text class="meetup-state">{{featureEntries.gomoku === 'maintenance' ? '维护中' : '下棋 ›'}}</text>
+  </view>
   <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openBattle" hover-class="fb-tap-card">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
     <image class="meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />

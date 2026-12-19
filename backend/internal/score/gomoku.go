@@ -1,0 +1,436 @@
+package score
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+type GomokuCommand struct {
+	Action    string `json:"action"`
+	Code      string `json:"code"`
+	Invite    string `json:"invite"`
+	Password  string `json:"password"`
+	Title     string `json:"title"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"-"`
+	First     string `json:"first"`
+	Seconds   int    `json:"seconds"`
+	RequestID string `json:"requestId"`
+	Version   int64  `json:"version"`
+	Point     *int   `json:"point"`
+	Yes       bool   `json:"yes"`
+}
+
+type GomokuPlayer struct {
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
+}
+type GomokuOffer struct {
+	Action string `json:"action"`
+	By     int    `json:"by"`
+	Until  int64  `json:"until"`
+}
+
+// A move is a row-major intersection (0..224). Colour is derived from parity.
+// All clocks are server milliseconds. Elapsed excludes the current turn.
+type GomokuState struct {
+	Code      string         `json:"code"`
+	Title     string         `json:"title"`
+	Version   int64          `json:"version"`
+	Phase     string         `json:"phase"`
+	First     string         `json:"first"`
+	Seconds   int            `json:"seconds"`
+	Members   []GomokuPlayer `json:"members"`
+	Score     [2]int         `json:"score"`
+	Round     int            `json:"round"`
+	Black     int            `json:"black"`
+	Moves     []int          `json:"moves"`
+	StartedAt int64          `json:"startedAt"`
+	Elapsed   [2]int64       `json:"elapsed"`
+	Offer     *GomokuOffer   `json:"offer,omitempty"`
+	Winner    int            `json:"winner"`
+	Reason    string         `json:"reason,omitempty"`
+	IdleUntil int64          `json:"idleUntil"`
+}
+
+type gomokuRoom struct {
+	GomokuState
+	Actors []string
+}
+type GomokuView struct {
+	GomokuState
+	Me     int    `json:"me"`
+	Now    int64  `json:"now"`
+	Invite string `json:"invite,omitempty"`
+	Left   bool   `json:"left,omitempty"`
+}
+
+func (r *gomokuRoom) turn() int { return (r.Black + len(r.Moves)) % 2 }
+
+func (r *gomokuRoom) start(now int64) error {
+	switch r.First {
+	case "host":
+		r.Black = 0
+	case "guest":
+		r.Black = 1
+	case "random":
+		var b [1]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return err
+		}
+		r.Black = int(b[0] & 1)
+	}
+	r.Round++
+	r.Phase = "playing"
+	r.StartedAt = now
+	r.Elapsed = [2]int64{}
+	r.Moves = []int{}
+	r.Offer = nil
+	r.Winner = -1
+	r.Reason = ""
+	return nil
+}
+
+func (r *gomokuRoom) finish(winner int, reason string) {
+	r.Phase = "result"
+	r.Winner = winner
+	r.Reason = reason
+	r.Offer = nil
+	r.StartedAt = 0
+	if winner >= 0 {
+		r.Score[winner]++
+	}
+}
+
+func (r *gomokuRoom) charge(now int64) {
+	r.Elapsed[r.turn()] += max(int64(0), now-r.StartedAt)
+	r.StartedAt = now
+}
+
+func (r *gomokuRoom) expire(now int64) bool {
+	if r.Phase == "playing" && r.Seconds > 0 {
+		deadline := r.StartedAt + int64(r.Seconds)*1000
+		if now >= deadline {
+			r.charge(deadline)
+			r.finish(1-r.turn(), "超时")
+			return true
+		}
+	}
+	if r.Offer != nil && now >= r.Offer.Until {
+		r.Offer = nil
+		return true
+	}
+	return false
+}
+
+func gomokuWin(moves []int) bool {
+	last := len(moves) - 1
+	var stones [225]bool
+	for i := last; i >= 0; i -= 2 {
+		stones[moves[i]] = true
+	}
+	row, col := moves[last]/15, moves[last]%15
+	for _, d := range [][2]int{{0, 1}, {1, 0}, {1, 1}, {1, -1}} {
+		count := 1
+		for _, sign := range []int{-1, 1} {
+			dr, dc := d[0]*sign, d[1]*sign
+			for y, x := row+dr, col+dc; y >= 0 && y < 15 && x >= 0 && x < 15 && stones[y*15+x]; y, x = y+dr, x+dc {
+				count++
+			}
+		}
+		if count >= 5 {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
+	if c.Version != r.Version {
+		return ErrVersionConflict
+	}
+	switch c.Action {
+	case "leave":
+		if r.Phase == "playing" {
+			return ErrInvalidState
+		}
+		if r.Phase == "waiting" && i == 1 {
+			r.Actors = r.Actors[:1]
+			r.Members = r.Members[:1]
+		} else {
+			r.Phase = "closed"
+			r.Offer = nil
+		}
+	case "start":
+		if i != 0 {
+			return ErrForbidden
+		}
+		if r.Phase != "waiting" || len(r.Members) != 2 {
+			return ErrInvalidState
+		}
+		return r.start(now)
+	case "resign":
+		if r.Phase != "playing" {
+			return ErrInvalidState
+		}
+		r.charge(now)
+		r.finish(1-i, "认输")
+	case "move":
+		if r.Phase != "playing" {
+			return ErrInvalidState
+		}
+		if i != r.turn() {
+			return ErrNotYourTurn
+		}
+		if c.Point == nil || *c.Point < 0 || *c.Point >= 225 || slices.Contains(r.Moves, *c.Point) {
+			return ErrInvalidInput
+		}
+		r.charge(now)
+		r.Offer = nil
+		r.Moves = append(r.Moves, *c.Point)
+		if gomokuWin(r.Moves) {
+			r.finish(i, "五连")
+		} else if len(r.Moves) == 225 {
+			r.finish(-1, "和棋")
+		}
+	case "undo", "draw", "rematch":
+		if r.Offer != nil || (c.Action == "rematch" && r.Phase != "result") ||
+			(c.Action != "rematch" && r.Phase != "playing") {
+			return ErrInvalidState
+		}
+		if c.Action == "undo" && len(r.Moves) < 1+(i+r.Black)%2 {
+			return ErrInvalidState
+		}
+		// Offering a draw or takeback does not stop the clock.
+		r.Offer = &GomokuOffer{Action: c.Action, By: i, Until: now + 30000}
+	case "respond":
+		offer := r.Offer
+		if offer == nil || offer.By == i {
+			return ErrInvalidState
+		}
+		if !c.Yes {
+			r.Offer = nil
+			return nil
+		}
+		switch offer.Action {
+		case "undo":
+			r.charge(now)
+			n := 1
+			if r.turn() == offer.By {
+				n = 2
+			}
+			r.Moves = r.Moves[:len(r.Moves)-n]
+			r.Offer = nil
+		case "draw":
+			r.charge(now)
+			r.finish(-1, "双方同意和棋")
+		case "rematch":
+			return r.start(now)
+		}
+	default:
+		return ErrInvalidInput
+	}
+	return nil
+}
+
+func (r *gomokuRoom) view(actor, invite string, now int64) GomokuView {
+	i := slices.Index(r.Actors, actor)
+	if i < 0 || r.Phase == "closed" {
+		return GomokuView{GomokuState: GomokuState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
+	}
+	v := GomokuView{GomokuState: r.GomokuState, Me: i, Now: now}
+	if i == 0 && r.Phase == "waiting" && len(r.Members) == 1 {
+		v.Invite = invite
+	}
+	return v
+}
+
+func (r *gomokuRoom) seat(actor string, c GomokuCommand) error {
+	if len(r.Actors) >= 2 {
+		return ErrRoomFull
+	}
+	if !validBattleName(c.Name, battleNameLimit) {
+		return ErrInvalidInput
+	}
+	r.Actors = append(r.Actors, actor)
+	r.Members = append(r.Members, GomokuPlayer{Name: c.Name, AvatarURL: c.AvatarURL})
+	return nil
+}
+
+func (r *gomokuRoom) bump(now int64) {
+	r.Version++
+	ttl := roomIdleTimeout
+	if r.Phase == "playing" || r.Phase == "result" {
+		ttl = 24 * time.Hour
+	}
+	r.IdleUntil = now + ttl.Milliseconds()
+}
+
+func (s *Service) createGomoku(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
+	var empty GomokuView
+	if !validBattleName(c.Title, 12) || !battlePassword.MatchString(c.Password) || !slices.Contains([]string{"host", "guest", "random"}, c.First) ||
+		!slices.Contains([]int{0, 30, 60}, c.Seconds) || len(c.RequestID) == 0 || len(c.RequestID) > 96 {
+		return empty, nil, ErrInvalidInput
+	}
+	r := gomokuRoom{GomokuState: GomokuState{Title: c.Title, First: c.First, Seconds: c.Seconds, Phase: "waiting", Moves: []int{}, Winner: -1}}
+	if err := r.seat(actor, c); err != nil {
+		return empty, nil, err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return empty, nil, err
+	}
+	var b [16]byte
+	if _, err = rand.Read(b[:]); err != nil {
+		return empty, nil, err
+	}
+	invitation := base64.RawURLEncoding.EncodeToString(b[:])
+	tx, err := s.store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return empty, nil, err
+	}
+	defer tx.Rollback()
+	now := s.now().UnixMilli()
+	if _, err = tx.ExecContext(ctx, "DELETE FROM gomoku_rooms WHERE expires_at<=?", now); err != nil {
+		return empty, nil, err
+	}
+	var prior []byte
+	err = tx.QueryRowContext(ctx, "SELECT state,invitation FROM gomoku_rooms WHERE creator=? AND request_id=?", actor, c.RequestID).Scan(&prior, &invitation)
+	if err == nil {
+		var existing gomokuRoom
+		if err = json.Unmarshal(prior, &existing); err != nil {
+			return empty, nil, err
+		}
+		return existing.view(actor, invitation, now), nil, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return empty, nil, err
+	}
+	r.Code, err = nextBattleCode(ctx, tx)
+	if err != nil {
+		return empty, nil, err
+	}
+	r.bump(now)
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return empty, nil, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO gomoku_rooms(code,invitation,creator,request_id,password_hash,state,expires_at)
+ VALUES(?,?,?,?,?,?,?)`, r.Code, invitation, actor, c.RequestID, hash, raw, r.IdleUntil)
+	if err != nil {
+		return empty, nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return empty, nil, err
+	}
+	return r.view(actor, invitation, now), nil, nil
+}
+
+// Gomoku serializes moves, clock expiry and offers in one transaction. Replaying
+// a move can only hit a stale version. Joining twice restores the original seat.
+func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
+	var empty GomokuView
+	if actor == "" {
+		return empty, nil, ErrUnauthorized
+	}
+	c.Name = strings.TrimSpace(c.Name)
+	c.Title = strings.TrimSpace(c.Title)
+	if c.Action == "create" {
+		return s.createGomoku(ctx, actor, c)
+	}
+	if c.Invite == "" && !battleCode.MatchString(c.Code) {
+		return empty, nil, ErrInvalidInput
+	}
+	if c.Action == "join" && c.Invite == "" {
+		// Verify outside the single score DB connection. Look up the same immutable
+		// invitation afterwards, in case the six-digit code expired during bcrypt.
+		var hash []byte
+		err := s.store.db.QueryRowContext(ctx, "SELECT invitation,password_hash FROM gomoku_rooms WHERE code=? AND expires_at>?", c.Code, s.now().UnixMilli()).Scan(&c.Invite, &hash)
+		if errors.Is(err, sql.ErrNoRows) {
+			return empty, nil, ErrRoomNotFound
+		}
+		if err != nil {
+			return empty, nil, err
+		}
+		if !battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(hash, []byte(c.Password)) != nil {
+			return empty, nil, ErrPasswordInvalid
+		}
+	}
+	tx, err := s.store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return empty, nil, err
+	}
+	defer tx.Rollback()
+	now := s.now().UnixMilli()
+	var raw []byte
+	var invitation string
+	if c.Invite != "" && (c.Action == "join" || c.Action == "sync") {
+		err = tx.QueryRowContext(ctx, "SELECT state,invitation FROM gomoku_rooms WHERE invitation=? AND expires_at>?", c.Invite, now).Scan(&raw, &invitation)
+	} else {
+		err = tx.QueryRowContext(ctx, "SELECT state,invitation FROM gomoku_rooms WHERE code=? AND expires_at>?", c.Code, now).Scan(&raw, &invitation)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return empty, nil, ErrRoomNotFound
+	}
+	if err != nil {
+		return empty, nil, err
+	}
+	var r gomokuRoom
+	if err = json.Unmarshal(raw, &r); err != nil {
+		return empty, nil, err
+	}
+	i := slices.Index(r.Actors, actor)
+	if r.Phase == "closed" {
+		if i >= 0 && c.Action == "sync" {
+			return r.view(actor, "", now), nil, nil
+		}
+		return empty, nil, ErrRoomNotFound
+	}
+	targets := slices.Clone(r.Actors)
+	changed := false
+	if i < 0 {
+		if c.Action != "join" {
+			return empty, nil, ErrForbidden
+		}
+		if err = r.seat(actor, c); err != nil {
+			return empty, nil, err
+		}
+		r.bump(now)
+		changed = true
+	}
+	if r.expire(now) {
+		r.bump(now)
+		changed = true
+	}
+	var commandErr error
+	if c.Action != "sync" && c.Action != "join" {
+		commandErr = r.apply(i, c, now)
+		if commandErr == nil {
+			r.bump(now)
+			changed = true
+		}
+	}
+	if !changed {
+		return r.view(actor, invitation, now), nil, commandErr
+	}
+	raw, err = json.Marshal(r)
+	if err != nil {
+		return empty, nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE gomoku_rooms SET state=?,expires_at=? WHERE code=?", raw, r.IdleUntil, r.Code); err != nil {
+		return empty, nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return empty, nil, err
+	}
+	return r.view(actor, invitation, now), targets, commandErr
+}

@@ -112,8 +112,8 @@ func TestLedgerReadsOlderControls(t *testing.T) {
 }
 
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 48 {
-		t.Fatalf("want 48 non-tab pages, have %d", len(templatePages))
+	if len(templatePages) != 49 {
+		t.Fatalf("want 49 non-tab pages, have %d", len(templatePages))
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

@@ -17,6 +17,7 @@ import (
 )
 
 func registerBattleRoutes(mux *http.ServeMux, s *Server) {
+	mux.HandleFunc("POST /api/v1/miniprogram/gomoku", s.withOptionalAuth(s.withAPIPipeline(s.handleGomoku)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 }
@@ -40,65 +41,82 @@ func (s *Server) battleAvatarPreset(name string) string {
 	return avatarPresetBySHA256[hex.EncodeToString(sum[:])]
 }
 
-func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
+func (s *Server) allowBattleFeature(w http.ResponseWriter, r *http.Request, feature string) bool {
 	w.Header().Set("Cache-Control", "private, no-store")
 	admin := s.authService.MiniAdmin()
 	if admin == nil {
 		writeMiniAdminError(w, nil)
-		return
+		return false
 	}
-	f, err := admin.GetFeature(r.Context(), "three-card")
+	f, err := admin.GetFeature(r.Context(), feature)
 	if err != nil {
 		writeMiniAdminError(w, err)
-		return
+		return false
 	}
-	account, signed := authenticatedUserFromContext(r.Context())
+	account, _ := authenticatedUserFromContext(r.Context())
 	if !f.Enabled || !slices.Contains(f.VisiblePlacements, r.URL.Query().Get("placement")) || !f.Allows(account.Role) {
 		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
-		return
+		return false
 	}
 	if f.Maintenance {
 		writeJSON(w, 503, map[string]string{"error": "mini_feature_maintenance"})
-		return
+		return false
 	}
-	var c score.BattleCommand
-	if err = decodeJSONBody(r, &c); err != nil {
-		writeRequestBodyError(w, err)
-		return
-	}
-	switch c.Action {
+	return true
+}
+
+func (s *Server) battleActor(w http.ResponseWriter, r *http.Request, action string, name, avatar *string) string {
+	switch action {
 	case "guest", "create", "join", "qr":
-		if !s.allowRateLimitedRequest(w, r, "battle-"+c.Action) {
-			return
+		if !s.allowRateLimitedRequest(w, r, "battle-"+action) {
+			return ""
 		}
 	}
-	if c.Action == "guest" {
+	if action == "guest" {
 		var b [32]byte
-		if _, err = rand.Read(b[:]); err != nil {
+		if _, err := rand.Read(b[:]); err != nil {
 			s.writeScoreError(w, err)
-			return
+			return ""
 		}
 		writeJSON(w, 200, map[string]string{"key": base64.RawURLEncoding.EncodeToString(b[:])})
-		return
+		return ""
 	}
+	account, signed := authenticatedUserFromContext(r.Context())
 	actor := "u:" + account.ID
-	if signed && (c.Action == "create" || c.Action == "join") {
-		if c.Name == "" {
-			c.Name = account.DisplayName
+	if signed && (action == "create" || action == "join") {
+		if *name == "" {
+			*name = account.DisplayName
 		}
 		if account.AvatarFile != "" {
-			c.AvatarURL = "/avatars/" + account.AvatarFile
+			*avatar = "/avatars/" + account.AvatarFile
 		}
 	}
 	if !signed {
 		key, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Battle-Key"))
 		if err != nil || len(key) != 32 {
 			s.writeScoreError(w, score.ErrUnauthorized)
-			return
+			return ""
 		}
 		hash := sha256.Sum256(key)
 		actor = "g:" + base64.RawURLEncoding.EncodeToString(hash[:])
 	}
+	return actor
+}
+
+func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
+	if !s.allowBattleFeature(w, r, "three-card") {
+		return
+	}
+	var c score.BattleCommand
+	if err := decodeJSONBody(r, &c); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL)
+	if actor == "" {
+		return
+	}
+	account, _ := authenticatedUserFromContext(r.Context())
 	action := c.Action
 	if action == "voice" {
 		s.issueBattleVoice(w, r, actor, c.Code, c.VoiceEpoch, account.Role)

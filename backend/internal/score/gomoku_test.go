@@ -1,0 +1,137 @@
+package score
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestGomokuLine(t *testing.T) {
+	for _, tc := range []struct {
+		line []int
+		win  bool
+	}{
+		{[]int{0, 1, 2, 3, 4}, true}, {[]int{3, 18, 33, 48, 63}, true}, {[]int{0, 16, 32, 48, 64}, true},
+		{[]int{14, 28, 42, 56, 70}, true}, {[]int{0, 1, 3, 4, 5, 2}, true}, {[]int{13, 14, 15, 16, 17}, false}, {[]int{1, 2, 3, 4}, false},
+	} {
+		moves := []int{}
+		for i, p := range tc.line {
+			if i > 0 {
+				moves = append(moves, 140+i)
+			}
+			moves = append(moves, p)
+		}
+		if gomokuWin(moves) != tc.win {
+			t.Fatal(tc.line)
+		}
+	}
+}
+
+func TestGomokuRoom(t *testing.T) {
+	s := newTestService(t)
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	ctx := context.Background()
+	var v GomokuView
+	send := func(actor string, c GomokuCommand, want error) {
+		t.Helper()
+		if c.Action != "create" && c.Code == "" {
+			c.Code = v.Code
+		}
+		if c.Version == 0 {
+			c.Version = v.Version
+		}
+		next, _, err := s.Gomoku(ctx, actor, c)
+		if !errors.Is(err, want) {
+			t.Fatalf("%s %s: %v want %v", actor, c.Action, err, want)
+		}
+		if err == nil {
+			v = next
+		}
+	}
+	create := GomokuCommand{Action: "create", First: "host", Seconds: 30, Title: "棋局", Name: "北", RequestID: "a", Password: "123456"}
+	send("a", create, nil)
+	code, invite := v.Code, v.Invite
+	send("a", create, nil)
+	if code != v.Code || len(invite) != 22 || v.Me != 0 {
+		t.Fatal(v)
+	}
+	send("b", GomokuCommand{Action: "sync"}, ErrForbidden)
+	send("b", GomokuCommand{Action: "join", Name: "南", Password: "1234"}, ErrPasswordInvalid)
+	send("b", GomokuCommand{Action: "join", Name: "南", Password: "123456"}, nil)
+	if v.Me != 1 || v.Invite != "" {
+		t.Fatal(v)
+	}
+	send("c", GomokuCommand{Action: "join", Invite: invite, Name: "西"}, ErrRoomFull)
+	send("b", GomokuCommand{Action: "start"}, ErrForbidden)
+	send("a", GomokuCommand{Action: "start"}, nil)
+	send("a", GomokuCommand{Action: "move"}, ErrInvalidInput)
+	move := func(actor string, p int, err error) {
+		t.Helper()
+		send(actor, GomokuCommand{Action: "move", Point: &p}, err)
+	}
+	move("b", 1, ErrNotYourTurn)
+	move("a", -1, ErrInvalidInput)
+	move("a", 225, ErrInvalidInput)
+	now = now.Add(3 * time.Second)
+	move("a", 0, nil)
+	move("b", 0, ErrInvalidInput)
+	send("a", GomokuCommand{Action: "move", Version: v.Version - 1}, ErrVersionConflict)
+	move("b", 2, nil)
+	send("a", GomokuCommand{Action: "undo"}, nil)
+	yes := GomokuCommand{Action: "respond", Yes: true}
+	send("a", yes, ErrInvalidState)
+	send("b", yes, nil)
+	if len(v.Moves) != 0 || v.Elapsed[0] != 3000 {
+		t.Fatal(v)
+	}
+	for _, p := range []int{0, 15, 1, 16, 2, 17, 3, 18, 4} {
+		actor := "a"
+		if p >= 15 {
+			actor = "b"
+		}
+		move(actor, p, nil)
+	}
+	if v.Phase != "result" || v.Reason != "五连" || v.Score != [2]int{1, 0} {
+		t.Fatal(v)
+	}
+	move("b", 19, ErrInvalidState)
+	again := func() { send("a", GomokuCommand{Action: "rematch"}, nil); send("b", yes, nil) }
+	again()
+	if v.Round != 2 || len(v.Moves) != 0 || v.Score[0] != 1 {
+		t.Fatal(v)
+	}
+	send("a", GomokuCommand{Action: "draw"}, nil)
+	send("b", GomokuCommand{Action: "respond"}, nil)
+	if v.Offer != nil || v.Phase != "playing" {
+		t.Fatal(v)
+	}
+	send("b", GomokuCommand{Action: "draw"}, nil)
+	send("a", yes, nil)
+	if v.Winner != -1 || v.Phase != "result" {
+		t.Fatal(v)
+	}
+	again()
+	now = now.Add(31 * time.Second)
+	move("a", 6, ErrVersionConflict)
+	send("b", GomokuCommand{Action: "sync"}, nil)
+	send("a", GomokuCommand{Action: "sync"}, nil)
+	if v.Winner != 1 || v.Score != [2]int{1, 1} || v.Elapsed[0] != 30000 || v.Reason != "超时" {
+		t.Fatal(v)
+	}
+	again()
+	send("b", GomokuCommand{Action: "resign"}, nil)
+	if v.Score != [2]int{2, 1} {
+		t.Fatal(v)
+	}
+	send("b", GomokuCommand{Action: "leave"}, nil)
+	send("a", GomokuCommand{Action: "sync"}, nil)
+	if !v.Left {
+		t.Fatal(v)
+	}
+	create.RequestID = "wait"
+	send("a", create, nil)
+	now = now.Add(roomIdleTimeout)
+	send("a", GomokuCommand{Action: "sync"}, ErrRoomNotFound)
+}

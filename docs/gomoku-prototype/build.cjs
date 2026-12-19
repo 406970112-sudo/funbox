@@ -1,6 +1,7 @@
 // Build the offline review copy directly from the project's game engine and local art.
 const fs = require('node:fs');
 const path = require('node:path');
+const { hash } = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
 
 const source = file => fs.readFileSync(path.resolve(__dirname, file), 'utf8');
@@ -54,8 +55,16 @@ ${source('app.js')}
 
 if (require.main === module) {
   const file = path.resolve(process.argv[2] || path.join(__dirname, 'dist/index.html'));
+  const html = build();
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, build());
-  console.log(file);
+  fs.writeFileSync(file, html);
+  // Share a distinct URL for each revision while keeping the README link usable.
+  let preview = file;
+  if (!process.argv[2]) {
+    const version = hash('sha256', html).slice(0, 10);
+    preview = path.join(path.dirname(file), `gomoku-${version}.html`);
+    fs.writeFileSync(preview, html);
+  }
+  console.log(preview);
 }
 module.exports = { build, gameSource };

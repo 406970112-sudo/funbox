@@ -14,10 +14,15 @@ const paths = {
   holidays: "/packages/discover/holidays/index",
   party: "/packages/discover/party/index",
   meetups: "/packages/meetups/list/index",
+  gomoku: "/packages/gomoku/table/index",
   threeCard: "/packages/three-card/table/index",
 };
 
 const TOOL_CATALOG = [
+  {
+    id: "gomoku", title: "五子棋对战", category: "fun", shortLabel: "五子棋",
+    desc: "好友联机、双人同屏与人机练习", keywords: ["下棋", "棋盘", "黑白棋子", "对弈", "连五", "gomoku"],
+  },
   {
     id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",
     desc: "3～8 人联机对战", keywords: ["炸金花", "好友对战", "牌局", "联机", "扑克", "纸牌", "三张牌"],
@@ -85,6 +90,7 @@ function searchTools(query, featureEntries = null) {
   return TOOL_CATALOG.filter(item => {
     if (featureEntries && featureEntries[item.id] === "hidden") return false;
     if (item.id === "giftLedger" && featureEntries && !["visible", "maintenance"].includes(featureEntries.giftLedger)) return false;
+    if (item.id === "gomoku" && featureEntries && !["visible", "maintenance"].includes(featureEntries.gomoku)) return false;
     if (item.id === "threeCard" && featureEntries && !["visible", "maintenance"].includes(featureEntries.threeCard)) return false;
     if (item.id === "meetups" && featureEntries && !["visible", "maintenance"].includes(featureEntries.meetups)) return false;
     const fields = [item.title, item.shortLabel, item.desc, ...(item.keywords || [])];

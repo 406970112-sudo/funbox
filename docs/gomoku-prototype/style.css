@@ -230,7 +230,7 @@ em {font-family:Arial,sans-serif;font-style:italic;font-weight:750;font-size:1.9
 .content:has(.game,.result) nav>button {width:44px;left:0}
 .content:has(.game,.result) .capsule {right:10px;height:32px;width:86px}
 .page.game,.page.result {
-  align-items:center;justify-content:center;
+  align-items:center;justify-content:space-evenly;
   gap:var(--gap);
   padding:0 var(--side) var(--bottom);
   flex:1 0 auto;
@@ -307,7 +307,7 @@ em {font-family:Arial,sans-serif;font-style:italic;font-weight:750;font-size:1.9
 .selected:after,.suggested:after {content:"";position:absolute;inset:-5%;border:2px solid var(--blue);border-radius:50%;box-shadow:0 0 0 1px #ffffffab;pointer-events:none}
 .suggested:after {border-style:dashed;background:#ffffff7a}
 .actions,.result .pair {display:flex;align-items:center;width:calc(100% - 12px);height:var(--controls)}
-.actions {border-radius:14px;margin-top:2px}
+.actions {border-radius:14px}
 .actions button {position:relative;min-height:44px;height:100%;flex:1;gap:.42em;border-radius:11px;font-size:1em}
 .actions button+button::before {content:"";position:absolute;left:0;background:var(--line);width:1px;height:38%}
 .actions svg {color:var(--blue);width:1.3em;height:1.3em}
@@ -404,7 +404,7 @@ input[type=range]::-webkit-slider-thumb {appearance:none;-webkit-appearance:none
 .winter .soft {background:#ffffffbf}
 /* One playable board by default. The three-screen design comparison is optional. */
 body:not(.overview) {padding:0;background:var(--canvas)}
-body:not(.overview) .top,body:not(.overview) .screen:not(.preview-game) {display:none}
+body:not(.overview) .top,body:not(.overview) .screen:not(.focused) {display:none}
 body:not(.overview) main {display:flex;width:100%;justify-content:center}
 body:not(.overview) .screen {
   width:min(100%,430px);height:min(100dvh,868px);
@@ -437,11 +437,14 @@ body:not(.overview) .screen:has(.game,.result) {
   .content:has(.game,.result) nav {position:absolute;right:0;width:calc(100vw - 100dvh);z-index:1}
   .content:has(.game,.result) nav strong {display:none}
   .page.game,.page.result {display:grid;grid-template-columns:min(100dvh - 20px,61vw) 1fr;padding:10px;align-content:center}
-  .game .arena,.result .record {width:100%;grid-row:1 / 5;grid-column:1}
+  .game .arena,.result .record {width:100%;grid-row:1 / 3;grid-column:1}
+  .page.game {grid-template-rows:1fr auto}
+  .page.result {grid-template-rows:1fr auto auto}
+  .result .record {grid-row:1 / 4}
   .game.zoomed .arena {height:min(100dvh - 20px,61vw)}
   .game .players {height:auto;display:flex;flex-direction:column;padding-top:34px}
   .player:last-child {flex-direction:row;text-align:left}
-  .actions,.result .pair {width:100%}
+  .actions,.result .pair {width:100%;margin-bottom:6px}
   .actions button {flex-direction:column;font-size:12px;gap:0;height:48px}
   .page.result .banner {margin-top:38px;width:100%}
   .result .replay {height:auto;flex-wrap:wrap;justify-content:center}
@@ -454,6 +457,11 @@ body:not(.overview) .screen:has(.game,.result) {
   .hero {min-height:22cqw}
   .actions button {gap:.25em}
   .transport button {width:36px;height:36px}
+}
+@container (max-width:374px) {
+  .player .level {display:none}
+  .status:has(time) span {display:none}
+  .status time {margin:0}
 }
 @container (max-aspect-ratio: 1/2.18) {
   .entry {justify-content:space-evenly}

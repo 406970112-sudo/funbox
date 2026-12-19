@@ -3,9 +3,11 @@ let audio;
 const screens = [];
 const rooms = new Map();
 const wide = matchMedia('(min-width:980px)');
-function overview(on) {
+function overview(on, focus) {
   document.body.classList.toggle('overview', on && wide.matches);
-  document.querySelector('#tools').hidden = !on;
+  if (focus) {
+    for (const screen of screens) screen.el.classList.toggle('focused', focus === screen);
+  }
 }
 function theme() {
   document.body.classList.toggle('winter', winter);
@@ -40,7 +42,7 @@ class Preview {
   constructor(initial) {
     this.initial = initial;
     this.el = document.createElement('article');
-    this.el.className = 'screen preview-' + initial;
+    this.el.className = 'screen preview-' + initial + (initial === 'game' ? ' focused' : '');
     this.el.setAttribute('aria-label', {entry:'开局预览', game:'对战预览', result:'复盘预览'}[initial]);
     document.querySelector('main').append(this.el);
     this.el.innerHTML = '<section class="content"></section><div class="overlay" hidden></div><div class="toast" role="status" hidden></div>';
@@ -72,6 +74,9 @@ class Preview {
     this.el.addEventListener('input', e => {
       if (e.target.type === 'range') this.seek(+e.target.value);
     });
+    new ResizeObserver(() => {
+      if (this.zoomed && this.el.clientWidth) this.centerPoint(true);
+    }).observe(this.el);
     this.el.addEventListener('pointerdown', e => {
       const area = e.target.closest('.zoomed .arena');
       if (!area || e.button !== 0 || !e.isPrimary) return;
@@ -142,10 +147,10 @@ class Preview {
     if (this.scene === 'lobby') this.content.innerHTML = lobbyView(this.room);
     if (this.scene === 'game') {
       const old = this.$('.arena');
-      const x = old?.scrollLeft, y = old?.scrollTop;
+      const left = old?.scrollLeft, top = old?.scrollTop;
       this.content.innerHTML = gameView(this.match,this.prefs,this.zoomed);
       if (this.zoomed) {
-        this.$('.arena').scrollTo(x, y);
+        this.$('.arena').scrollTo(left, top);
         this.centerPoint(false);
       }
     }
@@ -157,13 +162,22 @@ class Preview {
   }
   centerPoint(force) {
     const area = this.$('.arena');
-    const target = this.$('.selected, .suggested') || this.$('.last') || this.$('[data-cell="112"]');
+    const indicated = this.$('.selected, .suggested');
+    const target = indicated || this.$('.last') || this.$('[data-cell="112"]');
     if (!area || !target) return;
     const rect = area.getBoundingClientRect(), cell = target.getBoundingClientRect();
     if (!force && cell.left >= rect.left && cell.right <= rect.right &&
         cell.top >= rect.top && cell.bottom <= rect.bottom) return;
-    area.scrollBy(cell.left - rect.left + (cell.width - rect.width) / 2,
-      cell.top - rect.top + (cell.height - rect.height) / 2);
+    // On zoom, keep the whole skirmish visible when it fits. An explicit selection wins.
+    const cluster = force && !indicated && this.match.moves.length
+      ? this.match.moves.map(pos => this.$(`[data-cell="${gridIndex(pos)}"]`).getBoundingClientRect()) : [cell];
+    function shift(start, end) {
+      const min = Math.min(...cluster.map(r => r[start]));
+      const max = Math.max(...cluster.map(r => r[end]));
+      const center = max - min <= rect[end] - rect[start] ? (max + min)/2 : (cell[start]+cell[end])/2;
+      return center - (rect[start] + rect[end])/2;
+    }
+    area.scrollBy(shift('left','right'),shift('top','bottom'));
   }
   zoom() {
     this.zoomed = !this.zoomed;
@@ -265,6 +279,7 @@ class Preview {
   }
   afterMove() {
     if (this.prefs.sound) sound();
+    if (this.match.finished) this.zoomed = false;
     this.lastTime = performance.now();
     this.render();
     if (this.match.finished) return this.finish();
@@ -332,7 +347,7 @@ class Preview {
       case 'menu': return this.menu();
       case 'overview':
         this.close();
-        overview(!document.body.classList.contains('overview'));
+        overview(!document.body.classList.contains('overview'), this);
         return;
       case 'zoom': return this.zoom();
       case 'theme': winter = !winter; theme(); return this.close();

@@ -74,6 +74,7 @@
         "poker-room/index"
       ]
     },
+    { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/three-card", "pages": ["table/index"] },
     {
       "root": "packages/points",

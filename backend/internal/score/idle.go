@@ -41,6 +41,9 @@ func (s *Service) CloseIdleRooms(ctx context.Context) error {
 	if err := s.closeIdleScoreRooms(ctx); err != nil {
 		return err
 	}
+	if _, err := s.store.db.ExecContext(ctx, "DELETE FROM gomoku_rooms WHERE expires_at<=?", s.now().UnixMilli()); err != nil {
+		return err
+	}
 	_, err := s.store.db.ExecContext(ctx, `UPDATE battle_rooms SET invitation = NULL
 		WHERE invitation IS NOT NULL AND idle_until_ms <= ?`, s.now().UnixMilli())
 	return err

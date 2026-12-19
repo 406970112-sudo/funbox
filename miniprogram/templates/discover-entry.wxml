@@ -93,3 +93,22 @@
     <image class="discover-entry-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
+
+<template name="gomoku-icon">
+  <view class="gomoku-tile" aria-hidden="true">
+    <view class="gomoku-grid"></view>
+    <view class="gomoku-stone"></view><view class="gomoku-stone top"></view>
+    <view class="gomoku-stone pale"></view><view class="gomoku-stone pale low"></view>
+  </view>
+</template>
+
+<template name="discover-gomoku">
+  <view class="discover-card battle-entry" bindtap="openGomoku" hover-class="discover-card-pressed" role="button" aria-label="五子棋对战，好友联机、双人同屏与人机练习">
+    <text class="discover-title">五子棋对战</text>
+    <view class="discover-copy">
+      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机 · 同屏</text>
+    </view>
+    <view class="discover-entry-art"><template is="gomoku-icon" /></view>
+  </view>
+</template>

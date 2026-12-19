@@ -23,9 +23,10 @@
         <block wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}"><template is="discover-notebook" data="{{status: featureEntries.notebook}}" /></block>
         <block wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}"><template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" /></block>
         <block wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}"><template is="discover-memes" data="{{status: featureEntries.memes}}" /></block>
+        <block wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}"><template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" /></block>
         <block wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}"><template is="discover-battle" data="{{status: featureEntries.threeCard}}" /></block>
         <block wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}"><template is="discover-meetups" data="{{status: featureEntries.meetups}}" /></block>
-        <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.giftLedger === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden' && featureEntries.threeCard === 'hidden'}}">{{region.emptyText}}</text>
+        <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.giftLedger === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden' && featureEntries.gomoku === 'hidden' && featureEntries.threeCard === 'hidden'}}">{{region.emptyText}}</text>
       </view>
     </block>
   </block>

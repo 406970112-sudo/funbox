@@ -112,3 +112,20 @@
 .role-skin .battle-entry .discover-title,.role-skin .battle-entry .meetup-title {color:var(--role-ink)}
 .role-skin .battle-entry .discover-desc,.role-skin .battle-entry .meetup-caption {color:var(--role-muted)}
 .battle-entry .discover-title {font-size:29rpx;white-space:nowrap}
+
+/* Draw the small board locally on all three entry surfaces. */
+.gomoku-tile {
+  position:relative; width:86%; height:86%; left:7%; top:7%; transform:rotate(-9deg);
+  border-radius:20%; background:linear-gradient(145deg,#ffe8a6,#ffb14b);
+  box-shadow:inset 1px 1px 2px #fff8ce,0 2px 0 #d58b31,0 4px 7px rgba(129,72,20,.16);
+}
+.gomoku-grid {
+  position:absolute; left:9%; top:9%; width:82%; height:82%; border-radius:14%;
+  background-image:linear-gradient(to right,transparent 47%,#b87432 47%,#b87432 53%,transparent 53%),
+    linear-gradient(transparent 47%,#b87432 47%,#b87432 53%,transparent 53%);
+  background-size:33.333% 33.333%;
+}
+.gomoku-stone {position:absolute;width:27%;height:27%;left:36.5%;top:36.5%;border-radius:50%;background:radial-gradient(circle at 35% 24%,#727681,#151824 60%,#080910);box-shadow:0 1px 2px #9c632e}
+.gomoku-stone.top {left:9%;top:9%}
+.gomoku-stone.pale {top:9%;background:radial-gradient(circle at 35% 24%,white,#f7f8ff 50%,#b7becc)}
+.gomoku-stone.low {left:64%;top:64%}

@@ -57,6 +57,10 @@ func (s *Store) Close() error {
 
 func (s *Store) migrate() error {
 	statements := []string{
+		`CREATE TABLE IF NOT EXISTS gomoku_rooms(
+			code TEXT PRIMARY KEY, invitation TEXT UNIQUE NOT NULL, creator TEXT NOT NULL, request_id TEXT NOT NULL,
+			password_hash BLOB NOT NULL, state BLOB NOT NULL, expires_at INTEGER NOT NULL, UNIQUE(creator,request_id))`,
+		`CREATE INDEX IF NOT EXISTS gomoku_expiry ON gomoku_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_rooms(code TEXT PRIMARY KEY, invitation TEXT UNIQUE, state BLOB NOT NULL, expires_at INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS battle_room_expiry ON battle_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, action TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(actor,request_id))`,

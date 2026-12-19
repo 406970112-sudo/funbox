@@ -717,6 +717,15 @@
     ]
   },
   {
+    "key": "game.gomoku",
+    "route": "packages/gomoku/table/index",
+    "title": "五子棋对战",
+    "group": "好友对战",
+    "feature": "gomoku",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
     "key": "game.threeCard",
     "route": "packages/three-card/table/index",
     "title": "炸金花 · 好友对战",

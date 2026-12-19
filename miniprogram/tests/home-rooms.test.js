@@ -24,7 +24,7 @@ global.wx = {
 };
 const entries = require("../utils/feature-entries");
 entries.watchFeatureEntries = (_, update) => {
-  update({ roomJoin: "visible", roomResume: "visible", threeCard: "visible" }, "live", "ready");
+  update({ roomJoin: "visible", roomResume: "visible", threeCard: "visible", gomoku: "visible" }, "live", "ready");
   return () => {};
 };
 const tools = require("../utils/discover-entries");
@@ -234,4 +234,32 @@ test("记分房闲置后停止轮询并显示关房原因，其他房间的凭�
   } finally {
     clearInterval(page.pollTimer);
   }
+});
+
+test("五子棋回桌只同步当前座位，撤销首页展示时保留发现页的回桌凭据", async t => {
+  const key = require("../utils/battle-api").battleStorage("", "gomoku");
+  const game = { code: "634921", title: "晚间棋局", phase: "playing" };
+  storage.set(guestKey, "chess-guest");
+  storage.set(key, { code:game.code, tracked:true });
+  rooms.saveHostRoomPassword(key + "." + game.code, "3321");
+  rooms.saveRecentBattleRoom(game, "gomoku");
+  const page = mount(home);
+  t.after(() => page.onHide());
+  respond = call => {
+    assert.equal(call.path,"/miniprogram/gomoku?placement=home");
+    assert.deepEqual(call.data,{ action:"sync", code:game.code });
+    assert.equal(call.header["X-Battle-Key"], "chess-guest");
+    return { body:game };
+  };
+  await page.onShow();
+  assert.equal(page.data.recentRoom.gameType, "gomoku");
+  assert.equal(page.data.recentRoom.status, "active");
+  await page.resumeRoom();
+  assert.deepEqual(routes,["/packages/gomoku/table/index?from=home&resume=634921"]);
+  page.onHide();
+  respond = () => ({ statusCode:403, body:{error:"mini_feature_restricted"} });
+  await page.onShow();
+  assert.equal(page.data.recentRoom, null);
+  assert.equal(storage.get(key).code, game.code);
+  assert.equal(rooms.getHostRoomPassword(key + "." + game.code), "3321");
 });

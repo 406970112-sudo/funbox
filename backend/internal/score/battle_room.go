@@ -411,24 +411,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_rooms WHERE expires_at<=?", now); err != nil {
 			return empty, nil, err
 		}
-		for tries := 0; tries < 20; tries++ {
-			n, e := rand.Int(rand.Reader, big.NewInt(900000))
-			if e != nil {
-				return empty, nil, e
-			}
-			code := strconv.Itoa(100000 + int(n.Int64()))
-			var count int
-			if e = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code=?)
-				OR EXISTS(SELECT 1 FROM score_rooms WHERE code=? AND status IN ('waiting','active'))`, code, code).Scan(&count); e != nil {
-				return empty, nil, e
-			}
-			if count == 0 {
-				r.Code = code
-				break
-			}
-		}
-		if r.Code == "" {
-			return empty, nil, ErrInvalidState
+		r.Code, err = nextBattleCode(ctx, tx)
+		if err != nil {
+			return empty, nil, err
 		}
 	} else {
 		var raw []byte
@@ -548,4 +533,26 @@ func (s *Service) BattleCode(ctx context.Context, invitation, env string) (Invit
 		return InviteCodeResult{}, ErrInviteCodeUnavailable
 	}
 	return InviteCodeResult{InviteScene: invitation, ImageBase64: base64.StdEncoding.EncodeToString(image), MediaType: media, Width: width}, nil
+}
+
+// Room codes also work in the shared home-page join form.
+func nextBattleCode(ctx context.Context, tx *sql.Tx) (string, error) {
+	for tries := 0; tries < 20; tries++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(900000))
+		if err != nil {
+			return "", err
+		}
+		code := strconv.Itoa(100000 + int(n.Int64()))
+		var used bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code=?)
+			OR EXISTS(SELECT 1 FROM gomoku_rooms WHERE code=?)
+			OR EXISTS(SELECT 1 FROM score_rooms WHERE code=? AND status IN ('waiting','active'))`, code, code, code).Scan(&used)
+		if err != nil {
+			return "", err
+		}
+		if !used {
+			return code, nil
+		}
+	}
+	return "", ErrInvalidState
 }
