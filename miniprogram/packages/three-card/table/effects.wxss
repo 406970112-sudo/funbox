@@ -16,7 +16,7 @@
   .board.count-7,.board.count-8 {--fan-y:calc(var(--size) + 13rpx + min(4vw,2.375vh) + var(--mini) * .68)}
 }
 .dealer {
-  position:absolute;top:-10rpx;display:flex;align-items:center;gap:4rpx;padding:2rpx 10rpx 2rpx 5rpx;
+  position:absolute;top:-10rpx;z-index:2;display:flex;align-items:center;gap:4rpx;padding:2rpx 10rpx 2rpx 5rpx;
   border:2rpx solid white;border-radius:32rpx;font-weight:800;font-size:21rpx;line-height:1.25;
   box-shadow:0 3rpx 8rpx #172f6633;
 }
@@ -35,16 +35,16 @@
 }
 .piece {transform:translate(-50%,-50%) rotate(var(--tilt))}
 .piece.half-chip {width:calc(var(--u) * 7);height:calc(var(--u) * 4.63)}
-.chip-blue {filter:brightness(1.05) saturate(1.17)}
-.chip-red {filter:hue-rotate(144deg) saturate(1.24) brightness(1.16)}
-.chip-gold {filter:hue-rotate(176deg) saturate(1.55) brightness(1.37)}
+.chip-blue {filter:brightness(1.06) saturate(1.2)}
+.chip-red {filter:hue-rotate(146deg) saturate(1.42) brightness(1.18)}
+.chip-gold {filter:hue-rotate(178deg) saturate(1.75) brightness(1.4)}
 .pot-line {margin-top:calc(var(--u) * 11.7);display:flex;gap:9rpx;align-items:center;white-space:nowrap}
 .pot-value {font-size:min(8.9vw,4.8vh);font-weight:850;line-height:1.06;font-variant-numeric:tabular-nums}
 .prize {
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-size:28rpx;
   color:#fff5c9;font-weight:780;width:39vw;
 }
-.prize text {font-size:55rpx;color:#ffdc53;line-height:1}
+.prize .dealer-crown {width:84rpx;height:56rpx;margin:0 auto 6rpx}
 .prize view,.action-flag text,.side text {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .landing {animation:chip-land calc(210ms * var(--pace)) ease-out calc(var(--land) * var(--pace) - var(--lag)) both}
 @keyframes chip-land {
@@ -113,10 +113,75 @@
   75% {opacity:1;transform:translate(-50%,-68%) rotate(-26deg) scale(.61)}
   100% {opacity:0;transform:translate(-50%,-50%) rotate(-46deg) scale(.17)}
 }
+.capped-pop {animation:cap-pop calc(520ms * var(--pace)) cubic-bezier(.34,1.56,.64,1) calc(var(--hit) * var(--pace) - var(--lag)) both}
+@keyframes cap-pop {
+  0% {opacity:0;transform:scale(.4) translateY(8rpx)}
+  60% {opacity:1;transform:scale(1.18) translateY(-2rpx)}
+  100% {opacity:1;transform:scale(1)}
+}
+.battle:not(.motion-reduced) .hit-cap .felt {
+  animation:table-shake calc(180ms * var(--pace)) calc(var(--hit) * var(--pace) - var(--lag)) ease-out
+}
+.hero-card {overflow:hidden}
+.card-back-ghost {position:absolute;top:0;left:0;width:100%;height:100%;border-radius:inherit;opacity:0;pointer-events:none;z-index:2}
+.card-sheen {
+  position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;opacity:0;z-index:3;
+  background:linear-gradient(115deg,transparent 20%,#ffffffd9 50%,transparent 80%);transform:translateX(-140%);
+}
+.battle:not(.motion-reduced) .flipping .card-back-ghost {
+  --flip:0ms;animation:hide-back calc(200ms * var(--pace)) calc(var(--flip) * var(--pace) - var(--lag)) ease-in both
+}
+.battle:not(.motion-reduced) .flipping .hero-card:nth-child(2) .card-back-ghost {--flip:115ms}
+.battle:not(.motion-reduced) .flipping .hero-card:last-child .card-back-ghost {--flip:230ms}
+@keyframes hide-back {
+  0% {opacity:1;transform:perspective(500rpx) rotateY(0)}
+  100% {opacity:0;transform:perspective(500rpx) rotateY(88deg)}
+}
 .flipping .face,.fx-pot .seat .face {--flip:70ms;animation:show-card calc(480ms * var(--pace)) calc(var(--flip) * var(--pace) - var(--lag)) ease-out both}
 .flipping .face:nth-child(2),.fx-pot .seat .face:nth-child(2) {--flip:185ms}
 .flipping .face:last-child,.fx-pot .seat .face:last-child {--flip:300ms}
 @keyframes show-card {0%{opacity:0;transform:perspective(500rpx) rotateY(-95deg)}45%{opacity:1;transform:translateY(-8%) rotateY(18deg)}}
+.battle:not(.motion-reduced) .tier-gold .hero-card {
+  box-shadow:0 0 0 2rpx #fbbf24,0 0 20rpx #fbbf24b3,0 6rpx 16rpx #15337a33
+}
+.battle:not(.motion-reduced) .tier-jade .hero-card {
+  box-shadow:0 0 0 2rpx #34d399,0 0 18rpx #34d399a6,0 6rpx 16rpx #15337a33
+}
+.battle:not(.motion-reduced) .flipping.tier-gold .card-sheen,
+.battle:not(.motion-reduced) .flipping.tier-jade .card-sheen {
+  animation:card-sheen calc(700ms * var(--pace)) calc(520ms * var(--pace) - var(--lag)) ease-out both
+}
+@keyframes card-sheen {0%{opacity:.9;transform:translateX(-140%)}100%{opacity:0;transform:translateX(140%)}}
+.battle:not(.motion-reduced) .look.badge-pop {
+  animation:badge-pop calc(420ms * var(--pace)) calc(440ms * var(--pace) - var(--lag)) cubic-bezier(.34,1.56,.64,1) both
+}
+@keyframes badge-pop {0%{opacity:0;transform:scale(.4) translateY(8rpx)}100%{opacity:1;transform:scale(1) translateY(0)}}
+.winner-halo {
+  position:absolute;top:-8rpx;right:-8rpx;bottom:-8rpx;left:-8rpx;border-radius:50%;z-index:0;pointer-events:none;
+  border:4rpx solid #ffe066;box-shadow:0 0 20rpx #ffd43b;opacity:0;
+  animation:halo-burst calc(780ms * var(--pace)) calc(520ms * var(--pace) - var(--lag)) ease-out both;
+}
+@keyframes halo-burst {0%{opacity:0;transform:scale(.75)}30%{opacity:1;transform:scale(1.06)}100%{opacity:0;transform:scale(1.65)}}
+.battle:not(.motion-reduced) .seat.win-bounce {
+  animation:seat-catch calc(480ms * var(--pace)) calc(520ms * var(--pace) - var(--lag)) cubic-bezier(.34,1.56,.64,1) both
+}
+.battle:not(.motion-reduced) .self.win-bounce .portrait {
+  animation:self-catch calc(480ms * var(--pace)) calc(520ms * var(--pace) - var(--lag)) cubic-bezier(.34,1.56,.64,1) both
+}
+@keyframes seat-catch {0%{transform:translateX(-50%) scale(1)}45%{transform:translateX(-50%) scale(1.16)}100%{transform:translateX(-50%) scale(1)}}
+@keyframes self-catch {0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
+.winner-sparks {position:absolute;left:50%;top:50%;width:0;height:0;z-index:5;pointer-events:none}
+.win-spark {position:absolute}
+.win-spark view {
+  position:absolute;width:9rpx;height:9rpx;border-radius:2rpx;background:#ffe066;box-shadow:0 0 8rpx #ffd43b;opacity:0;
+  animation:win-spark-out calc(680ms * var(--pace)) calc(520ms * var(--pace) - var(--lag)) ease-out both;
+}
+.win-spark:nth-child(even) view {background:#fff;border-radius:50%}
+@keyframes win-spark-out {
+  0% {opacity:0;transform:translateY(26rpx) scale(.6)}
+  20% {opacity:1}
+  100% {opacity:0;transform:translateY(74rpx) rotate(140deg) scale(.2)}
+}
 .flight.flying-chip image {animation-name:toss-chip}
 @keyframes toss-chip {
   0% {opacity:0;transform:translate(-50%,-50%) scale(.7) rotate(-28deg)}
@@ -166,7 +231,17 @@
   display:flex;align-items:center;justify-content:center;
   background:radial-gradient(ellipse closest-side,#061748f5,#061748c2 55%,#04184900);
 }
-.fx-challenge .pot,.fx-duel .pot {visibility:hidden}
+.fx-challenge .pot,.fx-duel .pot {opacity:0;transform:translateX(-50%) scale(.92)}
+.battle:not(.motion-reduced) .fx-challenge .felt,
+.battle:not(.motion-reduced) .fx-challenge .showdown {
+  animation:table-shake calc(180ms * var(--pace)) calc(220ms * var(--pace) - var(--lag)) ease-out
+}
+@keyframes table-shake {
+  0%,100% {transform:translate(0,0)}
+  20% {transform:translate(-8rpx,4rpx)}
+  45% {transform:translate(8rpx,-4rpx)}
+  70% {transform:translate(-4rpx,2rpx)}
+}
 .side {
   position:absolute;width:31vw;display:flex;align-items:center;flex-direction:column;
   color:#91edff;left:12.5%;animation:duel-left calc(570ms * var(--pace)) var(--zero) ease-out both;
@@ -184,6 +259,14 @@
   width:6rpx;height:32vw;border-radius:50%;background:#fffde2;transform:rotate(25deg);
   box-shadow:0 0 12rpx #ffe14d,0 0 35rpx #ffb025;
 }
+.showdown:not(.verdict) .strike {
+  animation:slash-sweep calc(360ms * var(--pace)) calc(180ms * var(--pace) - var(--lag)) ease-out both
+}
+@keyframes slash-sweep {
+  0% {opacity:0;transform:rotate(25deg) scaleY(.1)}
+  45% {opacity:1;transform:rotate(25deg) scaleY(1.35);box-shadow:0 0 24rpx #fff,0 0 46rpx #ffb025}
+  100% {opacity:.5;transform:rotate(25deg) scaleY(1)}
+}
 .vs {
   position:absolute;color:#fff5c5;text-shadow:0 6rpx #e67b16,0 10rpx 15rpx #612500;
   font-size:11.5vw;font-style:italic;font-weight:1000;letter-spacing:-4rpx;
@@ -195,13 +278,23 @@
 .verdict {animation:verdict-out calc(1950ms * var(--pace)) var(--zero) both}
 .verdict .side,.verdict .vs {animation:none}
 .verdict .vs,.verdict .strike {opacity:.32}
-.verdict .challenger {transform:scale(1.1);color:#ffea85}
-.verdict .opponent {transform:scale(.86);filter:grayscale(1) brightness(.76)}
+.verdict .challenger {color:#ffea85;animation:win-pop calc(450ms * var(--pace)) var(--zero) cubic-bezier(.34,1.56,.64,1) both}
+.verdict .opponent {animation:lose-recoil calc(520ms * var(--pace)) var(--zero) ease-out both}
+.verdict .victory {animation:crown-drop calc(460ms * var(--pace)) var(--zero) cubic-bezier(.34,1.56,.64,1) both}
+@keyframes win-pop {0%{transform:scale(1)}55%{transform:scale(1.16)}100%{transform:scale(1.1)}}
+@keyframes crown-drop {0%{opacity:0;transform:translateY(-28rpx) scale(.5)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes lose-recoil {
+  0% {transform:translateX(0) scale(1);filter:none}
+  18% {transform:translateX(14rpx) scale(.98);filter:none}
+  34% {transform:translateX(-10rpx) scale(.94);filter:grayscale(.5)}
+  100% {transform:translateX(0) scale(.84);filter:grayscale(1) brightness(.72)}
+}
 .reversed .challenger {left:56.5%}
 .reversed .opponent {left:12.5%}
 .victory,.defeat {
   position:absolute;top:-34rpx;border-radius:30rpx;padding:4rpx 16rpx;font-weight:780;
   color:#653500;background:linear-gradient(#fff9a7,#ffbd45);font-size:28rpx;
 }
+.victory {display:flex;align-items:center;gap:6rpx}
 .defeat {background:#133773;color:white}
 @keyframes verdict-out {0%,73%{opacity:1}100%{opacity:0}}

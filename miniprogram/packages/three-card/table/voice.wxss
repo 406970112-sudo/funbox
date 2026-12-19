@@ -22,13 +22,39 @@ button.voice-key {
 .voice-art image,.voice-icon image {position:absolute;left:0;top:0;width:200%;height:100%;max-width:none}
 .voice-icon {width:1.15em;height:1.15em}
 .voice-icon image {width:1200%}
+/* Keep the controls legible while the two online sheets are unavailable. */
+.voice-token .voice-icon,.voice-volume .voice-icon {color:#2453db}
+.voice-on .voice-token .voice-icon {color:#00755c}
+.voice-icon view {position:absolute;box-sizing:border-box}
+.voice-spinner {top:7%;left:7%;width:86%;height:86%;border:.15em solid;border-right-color:transparent;border-radius:50%}
+.voice-capsule {left:32%;top:3%;width:36%;height:58%;background:currentColor;border-radius:50px}
+.voice-capsule::before {
+  content:"";position:absolute;box-sizing:border-box;left:-47%;top:52%;width:194%;height:80%;
+  border:.12em solid;border-top:0;border-radius:0 0 50px 50px
+}
+.voice-capsule::after {content:"";position:absolute;left:34%;top:125%;width:32%;height:37%;background:currentColor}
+.voice-cut {left:0;top:45%;width:100%;height:10%;background:currentColor;transform:rotate(-46deg);box-shadow:0 0 0 1px white}
+.voice-toggle .voice-cut {box-shadow:0 0 0 1px #315cf6}
+.voice-headset,.voice-hangup {left:6%;top:8%;width:88%;height:70%;border:.14em solid;border-bottom:0;border-radius:50px 50px 0 0}
+.voice-headset::before,.voice-headset::after {
+  content:"";position:absolute;bottom:-22%;left:-14%;width:35%;height:70%;background:currentColor;border-radius:5px
+}
+.voice-headset::after {right:-14%;left:auto}
+.voice-hangup {top:30%;height:40%;border-width:.26em}
+.voice-cone {left:6%;top:36%;width:24%;height:28%;background:currentColor}
+.voice-cone::before {
+  content:"";position:absolute;left:87%;top:-75%;height:250%;width:110%;
+  background:currentColor;clip-path:polygon(0 30%,100% 0,100% 100%,0 70%)
+}
+.voice-cone::after {content:"";position:absolute;left:170%;top:-50%;width:95%;height:160%;border-right:.14em solid;border-radius:50%}
 .voice-token .voice-art {width:109%;height:109%;position:absolute;top:-6%;left:-4.5%}
 .voice-mic .voice-art {width:101%;height:101%;top:-5%;left:-.5%}
 .voice-mic .voice-art image {left:-100%}
-.voice-token .voice-icon {width:58%;height:58%;margin-bottom:8%}
-.voice-slash .voice-token::after {
+.voice-token .voice-icon {width:58%;height:58%;margin-bottom:8%;font-size:1.6em}
+.voice-slash .voice-token::after,.voice-mic-slash {
   content:"";position:absolute;top:43%;left:4%;width:92%;height:7.6%;background:#f04447;
-  border-radius:10px;transform:rotate(-46deg);box-shadow:0 0 0 1px #fff,0 1px 2px #9a1a205c
+  border-radius:10px;transform:rotate(-46deg);box-shadow:0 0 0 1px #fff,0 1px 2px #9a1a205c;
+  z-index:1;pointer-events:none
 }
 .voice-label {
   position:absolute;bottom:0;min-width:83%;padding:.21em .42em .24em;box-sizing:border-box;font-weight:720;
@@ -41,7 +67,7 @@ button.voice-key {
   background:linear-gradient(165deg,#fff395 0%,#ffd457 45%,#ffb82a);box-shadow:0 1px 4px #2644884d
 }
 .voice-on .voice-token {background:linear-gradient(145deg,#fbfffb,#9af5de);box-shadow:0 0 0 2px #19cba4,0 3px 11px #07387b40}
-.voice-on .voice-label {background:linear-gradient(160deg,#0b9a77,#007157)}
+.voice-on .voice-label,.voice-toggle.voice-on {background:linear-gradient(160deg,#078565,#00634e)}
 .voice-cancel .voice-label {background:#b63348}
 
 /* Share the table's bottom mask, avatar fallbacks and safe area. */
@@ -104,6 +130,7 @@ button.voice-key {
 }
 .voice-footer .voice-icon {width:1.57em;height:1.57em}
 .voice-toggle {color:white;background:linear-gradient(175deg,#4076ff,#234ff0);box-shadow:0 3px 6px #2959eb25}
+.voice-toggle.voice-wait {color:#2148bc;background:#e2eeff}
 .voice-speaker {background:#e9efff;color:#2550c8}
 .voice-leave {color:#c93d4c;background:#ffebeb}
 

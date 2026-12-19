@@ -106,7 +106,7 @@
             <block wx:if="{{scoreTab === 'players'}}">
               <template is="cols" data="{{label:'玩家'}}"/>
               <button class="cols line {{item.champion ? 'champion-row' : ''}}" wx:for="{{totals}}" wx:key="id" bindtap="player" data-id="{{item.id}}">
-                <template is="ranked-player" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+                <template is="ranked-player" data="{{art, p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
                 <template is="points" data="{{p:item}}"/>
               </button>
               <view class="hint">净分已含喜钱，点玩家查看每局输赢</view>
@@ -144,7 +144,7 @@
           <view class="sub">已完成 {{rounds.length}} 局 · 仅房主可设置</view>
           <label>每分金额<input type="digit" maxlength="8" value="{{rate}}" bindinput="inputRate"/>金币 / 分</label>
           <view class="raises"><button wx:for="{{rates}}" wx:key="*this" class="{{item === rate ? 'primary' : 'soft'}}" bindtap="presetRate" data-rate="{{item}}">{{item}} 金币</button></view>
-          <template wx:if="{{cents}}" is="amounts" data="{{rows:estimate, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+          <template wx:if="{{cents}}" is="amounts" data="{{art, rows:estimate, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:else class="warning">每分金额 0.01～10000 金币，最多两位小数</view>
           <view class="warning">{{hand && !hand.ended ? '本局未结束，将舍弃本局。' : ''}}结算后房间结束，金额仅供核对。</view>
         </block>

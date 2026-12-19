@@ -74,68 +74,112 @@ class VoicePlayer {
 
 // RecorderManager is an app singleton without portable offFrameRecorded.
 // Register once and keep the old owner until its asynchronous stop completes.
-let recorder, owner;
-function finish(result) {
+let recorder, owner, queued;
+function finish(result, error) {
   const current = owner;
-  if (!current) return;
-  owner = null;
-  clearTimeout(current.timeout);
   if (result?.tempFilePath) {
     try { wx.getFileSystemManager().unlink({ filePath: result.tempFilePath, fail() {} }); } catch { /* temporary file */ }
   }
-  if (!current.stopping) current.end();
+  if (!current) return;
+  owner = null;
+  clearTimeout(current.timeout);
+  if (!current.stopping) current.end(error);
+  if (queued) {
+    const next = queued;
+    queued = null;
+    startCapture(next);
+  }
 }
 function stop() {
   if (!owner) return;
   owner.stopping = true;
   clearTimeout(owner.timeout);
+  // A cancelled native start may never produce onStop.
+  owner.timeout = setTimeout(finish, 2000);
   try { recorder.stop(); } catch { finish(); }
 }
-function interrupt() {
+function interrupt(error) {
   const current = owner;
   if (!current || current.stopping) return;
   stop();
-  current.end();
+  current.end(error);
+}
+function timedOut() {
+  interrupt(Error("recorder timeout"));
+}
+function failed(error) {
+  const message = error?.errMsg || error?.message || "";
+  if (owner && !owner.stopping && !owner.ready && !owner.basic &&
+      error?.errno !== 112 && !/auth|privacy|permission|denied|权限|隐私/i.test(message) &&
+      /audioSource|audioMode|invalid (param|option)|not support|unsupported/i.test(message)) {
+    // Retry only a rejected start configuration, never a refusal or interruption.
+    return begin(owner, true);
+  }
+  finish(null, error);
 }
 function setup() {
   const manager = wx.getRecorderManager();
   manager.onStart(() => {
-    if (!owner || owner.stopping) return stop();
+    if (!owner || owner.stopping) {
+      try { manager.stop(); } catch { /* cancelled while starting */ }
+      return;
+    }
+    if (owner.started) return;
     owner.started = true;
-    owner.start();
+    clearTimeout(owner.timeout);
+    owner.timeout = setTimeout(timedOut, 4500);
   });
   manager.onFrameRecorded(({ frameBuffer }) => {
-    if (!owner?.started || owner.stopping || !frameBuffer?.byteLength || frameBuffer.byteLength % 2) return;
-    clearTimeout(owner.timeout);
+    const current = owner;
+    if (!current?.started || current.stopping || !frameBuffer?.byteLength || frameBuffer.byteLength % 2) return;
+    // onStart alone does not guarantee PCM delivery. Silence is a valid frame.
+    if (!current.ready) {
+      clearTimeout(current.timeout);
+      current.ready = true;
+      current.start();
+    }
     const samples = new Int16Array(frameBuffer);
-    for (let i = 0; i < samples.length && owner && !owner.stopping; i += 1024) {
-      owner.frame(encode(samples.subarray(i, i + 1024)));
+    for (let i = 0; i < samples.length && owner === current && !current.stopping; i += 1024) {
+      current.frame(encode(samples.subarray(i, i + 1024)));
     }
   });
   manager.onStop(finish);
-  manager.onError(() => finish());
-  manager.onInterruptionBegin?.(interrupt);
-  manager.onPause?.(interrupt);
+  manager.onError(failed);
+  manager.onInterruptionBegin?.(() => interrupt());
+  manager.onPause?.(() => interrupt());
   recorder = manager;
 }
 
-function startCapture(callbacks) {
-  if (owner) throw Error("recorder busy");
-  if (!recorder) setup();
+function begin(current, basic) {
+  clearTimeout(current.timeout);
+  current.basic = basic;
+  current.started = false;
+  // The first native start may wait for the phone's permission dialog.
+  current.timeout = setTimeout(timedOut, 20000);
   let platform;
   try { platform = wx.getDeviceInfo?.().platform; } catch { /* use automatic routing */ }
-  owner = callbacks;
-  callbacks.timeout = setTimeout(interrupt, 4500);
   try {
     recorder.start({
       duration: 600000, format: "PCM", sampleRate: rate, numberOfChannels: 1, frameSize: 2,
-      audioSource: platform === "android" ? "voice_communication" : "auto", audioMode: "voiceChat",
+      encodeBitRate: 48000,
+      ...(!basic && { audioSource: platform === "android" ? "voice_communication" : "auto", audioMode: "voiceChat" }),
     });
-  } catch {
-    finish();
+  } catch (error) {
+    failed(error);
   }
 }
+function startCapture(callbacks) {
+  if (owner?.stopping && !queued) {
+    queued = callbacks;
+    return;
+  }
+  if (owner) throw Error("recorder busy");
+  if (!recorder) setup();
+  owner = callbacks;
+  begin(callbacks, false);
+}
 function stopCapture(callbacks) {
+  if (queued === callbacks) queued = null;
   if (owner === callbacks && owner && !owner.stopping) stop();
 }
 

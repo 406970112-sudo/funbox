@@ -1,5 +1,6 @@
 const { formatCNY } = require("../../../utils/score-format");
 const { seatAvatar } = require("./avatars");
+const { assetUrl } = require("../../../utils/online-assets");
 const seats = {
   3: [
     [22, 4],
@@ -131,7 +132,7 @@ function resultData(r) {
     posterRoom: {
       gameType: "zhajinhua",
       battle: {
-        frame: "/packages/three-card/art/champion.png",
+        frame: assetUrl("three-card/champion.png"),
         avatar: rows[0]?.image || "",
         fallback: rows[0]?.fallbackImage || "",
       },
@@ -198,6 +199,7 @@ function project(room) {
         : p.out || p.last,
   }));
   const mine = players[me];
+  mine.tier = mine.kind === "豹子" || mine.kind === "顺金" ? "gold" : mine.kind === "金花" ? "jade" : "";
   const active = players.filter((p) => !p.out);
   const max = room.cap * (mine.seen ? 1 : 0.5),
     cost = h.level * (mine.seen ? 2 : 1);

@@ -11,6 +11,61 @@ const closeSocket = (socket) => {
   try { socket?.close({ code: 1000 }); } catch { /* already closed */ }
 };
 
+// The white button and dark member icons both show the current state.
+const micButtons = {
+  off: { label: "已闭麦", action: "点击开麦", icon: 4, statusIcon: 8 },
+  opening: { label: "开麦中", action: "取消开麦", icon: 11, statusIcon: 11 },
+  on: { label: "已开麦", action: "点击闭麦", icon: 3, statusIcon: 7 },
+};
+
+function systemMicDenied() {
+  try { return wx.getAppAuthorizeSetting?.()?.microphoneAuthorized === "denied"; }
+  catch { return false; } // Older clients can still request scope.record.
+}
+
+function micError(error) {
+  const message = error?.errMsg || error?.message || "";
+  if (error?.errno === 112 || /not declared.*privacy/i.test(message)) return "小程序隐私指引未声明麦克风";
+  if (systemMicDenied()) return "请在手机设置中允许微信使用麦克风";
+  if (/privacy|隐私/i.test(message)) return "同意隐私指引后才能开麦";
+  if (/auth|permission|权限/i.test(message)) return "未授权麦克风，可再次点击开麦";
+  if (/timeout/i.test(message)) return "录音超时，请重新开麦";
+  if (/busy|occupied|占用/i.test(message)) return "麦克风被占用，请稍后重试";
+  return "未能开麦，请稍后重试";
+}
+
+async function allowMic(current) {
+  const { authSetting } = await call("getSetting");
+  if (!current()) return false;
+  const permission = authSetting?.["scope.record"];
+  const system = systemMicDenied();
+  if (system || permission === false) {
+    const { confirm } = await call("showModal", {
+      title: "麦克风权限已关闭",
+      content: system ? "请在手机设置中允许微信使用麦克风，返回牌桌后再点开麦。"
+        : "请在小程序设置中允许使用麦克风，返回牌桌后再点开麦。",
+      cancelText: "继续只听", confirmText: "去设置", confirmColor: "#2d5bff",
+    });
+    if (!current() || !confirm) return false;
+    if (system && !wx.openAppAuthorizeSetting) toast("请在手机设置中允许微信使用麦克风");
+    else await call(system ? "openAppAuthorizeSetting" : "openSetting");
+    return false;
+  }
+  if (!permission) {
+    const { confirm } = await call("showModal", {
+      title: "允许使用麦克风？",
+      content: "开麦后，同桌已加入语音的牌友能听到你说话。你可以随时闭麦。",
+      cancelText: "继续只听", confirmText: "允许开麦", confirmColor: "#2d5bff",
+    });
+    if (!current() || !confirm) return false;
+  }
+  // Privacy consent may be requested again after the privacy guide changes.
+  if (wx.requirePrivacyAuthorize) await call("requirePrivacyAuthorize");
+  if (!current()) return false;
+  if (!permission) await call("authorize", { scope: "scope.record" });
+  return true;
+}
+
 class TableVoice {
   constructor(page) {
     this.page = page;
@@ -52,10 +107,11 @@ class TableVoice {
       speaking: !!speaking[seat],
     }));
     const count = this.joined ? list.length : this.count || 0;
-    this.page.audio?.duck?.(this.speaking.size > 0);
+    this.page.audio?.duck?.(this.joined, this.speaking.size > 0);
     this.page.setData({
       voice: {
         count, list, speaking, joined: !!this.joined, mic: !!this.mic, all: !!this.all,
+        micButton: this.opening ? micButtons.opening : this.mic ? micButtons.on : micButtons.off,
         mutedCount: list.filter(p => p.muted).length,
         opening: !!this.opening, connecting: !!this.wanted && !this.joined,
         retrying: !!this.restoring || this.attempt > 0,
@@ -136,7 +192,7 @@ class TableVoice {
         if (Date.now() - this.last > 9000) this.disconnected();
         else this.send("ping");
       }, 4000);
-      toast(this.restoring ? "语音已恢复，麦克风已关闭" : "已加入语音，麦克风已关闭");
+      toast(this.restoring ? "语音已恢复" : "已加入语音");
       this.restoring = true;
     }
     this.members = members.filter(p => Number.isInteger(p?.seat) && p.seat >= 0 && p.seat < this.size)
@@ -209,25 +265,7 @@ class TableVoice {
     const current = () => this.opening === request && this.joined && this.page.live();
     this.render();
     try {
-      const setting = await call("getSetting");
-      if (!current()) return;
-      const permission = setting.authSetting["scope.record"];
-      if (!permission) {
-        const denied = permission === false;
-        const { confirm } = await call("showModal", {
-          title: denied ? "麦克风权限已关闭" : "允许使用麦克风？",
-          content: "开麦后，同桌已加入语音的牌友能听到你说话。你可以随时闭麦。",
-          cancelText: "继续只听", confirmText: denied ? "去设置" : "允许开麦", confirmColor: "#2d5bff",
-        });
-        if (!current() || !confirm) return;
-        if (denied) {
-          await call("openSetting");
-          if (current()) toast("设置完成后请手动开麦");
-          return;
-        }
-        await call("authorize", { scope: "scope.record" });
-      }
-      if (!current()) return;
+      if (!(await allowMic(current)) || !current()) return;
       let lastSound = 0;
       const capture = this.capture = {
         start: () => {
@@ -246,17 +284,17 @@ class TableVoice {
           }
           if (Date.now() - lastSound < 280) this.send(bytes.buffer);
         },
-        end: () => {
+        end: (error) => {
           if (this.capture !== capture) return;
           this.closeMic();
-          toast("麦克风已关闭，可以继续收听");
+          toast(error ? micError(error) : "麦克风已关闭，可以继续收听");
         },
       };
       startCapture(capture);
-    } catch {
+    } catch (error) {
       if (current()) {
         this.closeMic();
-        toast("未能开麦，可以继续收听");
+        toast(micError(error));
       }
     } finally {
       if (this.opening === request && !this.capture) this.closeMic();

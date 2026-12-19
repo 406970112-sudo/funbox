@@ -1,50 +1,66 @@
 <template name="voice-icon">
   <view class="voice-icon" aria-hidden="true">
-    <image style="left:{{n * -100}}%" mode="scaleToFill" src="/packages/three-card/art/voice-icons.png"/>
+    <image wx:if="{{art.icons}}" style="left:{{n * -100}}%" mode="scaleToFill" src="{{art.icons}}" data-src="{{art.icons}}" binderror="voiceArtError"/>
+    <view wx:elif="{{n === 11}}" class="voice-spinner"/>
+    <view wx:elif="{{n === 9}}" class="voice-headset"/>
+    <view wx:elif="{{n === 0}}" class="voice-hangup"/>
+    <block wx:else>
+      <view wx:if="{{n === 3 || n === 4 || n === 7 || n === 8}}" class="voice-capsule"/>
+      <view wx:else class="voice-cone"/>
+      <view wx:if="{{n === 2 || n === 4 || n === 6 || n === 8 || n === 10}}" class="voice-cut"/>
+    </block>
   </view>
 </template>
 <template name="battle-avatar">
   <image wx:if="{{p.id === self.id && avatarUrl && (!p.avatarUrl || avatarFallbackUrl === p.image)}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
-  <image wx:elif="{{p.fallbackImage && failedAvatars[p.id] && failedAvatars[p.id].src === p.image}}" class="{{size}}" src="{{failedAvatars[p.id].path || p.fallbackImage}}" data-id="{{p.id}}" data-src="{{p.image}}" data-temp="{{failedAvatars[p.id].path}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
-  <image wx:else class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
+  <image wx:elif="{{p.photo && failedAvatars[p.id].src !== p.image}}" class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
+  <image wx:elif="{{p.photo && failedAvatars[p.id].path}}" class="{{size}}" src="{{failedAvatars[p.id].path}}" data-id="{{p.id}}" data-src="{{p.image}}" data-temp="{{failedAvatars[p.id].path}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
+  <fb-asset wx:else class="{{size}}" src="{{p.presetKey}}" mode="aspectFill" fallback="{{!p.photo && p.fallbackImage || '/assets/icons/room-avatar.jpg'}}"/>
 </template>
 <template name="dealer-crown">
-  <image class="dealer-crown" src="/packages/three-card/art/dealer-crown.png" mode="aspectFit" aria-hidden="true"/>
+  <image wx:if="{{art.dealer}}" class="dealer-crown" src="{{art.dealer}}" mode="aspectFit" aria-hidden="true"/>
+  <image wx:else class="dealer-crown" src="/assets/icons/dealer-crown.png" mode="aspectFit" aria-hidden="true"/>
 </template>
 <template name="turn-alarm">
   <view class="turn-alarm {{urgency}}" hidden="{{urgency === 'normal' || urgency === 'expired'}}" aria-hidden="true">
-    <view class="alarm-shell">
-      <image class="alarm-hammer" src="/packages/three-card/art/turn-hammer.png" mode="scaleToFill"/>
-      <image class="alarm-body" src="/packages/three-card/art/turn-alarm.png" mode="scaleToFill"/>
-    </view>
-    <view class="alarm-digit {{left === 10 ? 'double' : ''}}">
-      <image src="/packages/three-card/art/turn-digits.png" mode="scaleToFill" style="left:{{(1 - left) * 100}}%"/>
-    </view>
+    <block wx:if="{{art.alarm && art.digits}}">
+      <view class="alarm-shell">
+        <image wx:if="{{art.hammer}}" class="alarm-hammer" src="{{art.hammer}}" mode="scaleToFill"/>
+        <image class="alarm-body" src="{{art.alarm}}" mode="scaleToFill"/>
+      </view>
+      <view class="alarm-digit {{left === 10 ? 'double' : ''}}">
+        <image src="{{art.digits}}" mode="scaleToFill" style="left:{{(1 - left) * 100}}%"/>
+      </view>
+    </block>
+    <view wx:else class="alarm-fallback">{{left}}</view>
   </view>
 </template>
 <template name="cards">
   <view class="fan">
     <block wx:for="{{cards}}" wx:key="i" wx:for-item="card">
-      <view wx:if="{{card.face && !conceal}}" class="card face {{card.red ? 'red' : ''}}">
+      <view wx:if="{{card.face && !conceal}}" class="card face {{card.red ? 'red' : ''}} {{flip ? 'hero-card' : ''}}">
+        <image wx:if="{{flip && art.card}}" class="card-back-ghost" mode="scaleToFill" src="{{art.card}}" aria-hidden="true"/>
         <view class="rank">{{card.rank}}<view>{{card.suit}}</view></view><text class="suit">{{card.suit}}</text>
+        <view wx:if="{{flip}}" class="card-sheen" aria-hidden="true"/>
       </view>
-      <image wx:else class="card" mode="scaleToFill" src="/packages/three-card/art/card.png"/>
+      <image wx:elif="{{art.card}}" class="card" mode="scaleToFill" src="{{art.card}}"/>
+      <view wx:else class="card card-fallback"/>
     </block>
   </view>
 </template>
 <template name="tableEffects">
   <view class="table-fx" aria-live="polite">
-    <image wx:if="{{fx.deck}}" class="dealer-pack" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))" src="/packages/three-card/art/card.png" mode="scaleToFill"/>
+    <image wx:if="{{fx.deck && art.card}}" class="dealer-pack" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))" src="{{art.card}}" mode="scaleToFill"/>
     <view wx:for="{{fx.cards}}" wx:key="index" class="flight {{fx.deck ? 'dealt' : 'discard'}}" style="{{item.style}}">
-      <image src="/packages/three-card/art/card.png" mode="scaleToFill"/>
+      <image wx:if="{{art.card}}" src="{{art.card}}" mode="scaleToFill"/>
     </view>
     <view wx:for="{{fx.flights}}" wx:key="index" class="flight flying-chip {{fx.kind === 'pot' ? 'payout' : ''}}" style="{{item.style}}">
-      <image class="chip-{{item.color}}" src="/packages/three-card/art/chip.png" mode="scaleToFill"/>
+      <image wx:if="{{art.chip}}" class="chip-{{item.color}}" src="{{art.chip}}" mode="scaleToFill"/>
     </view>
     <block wx:if="{{notice.paid || notice.kind === 'pot'}}">
       <view class="splash {{notice.kind === 'call' ? 'cool' : ''}}">
         <view class="wave"/>
-        <view wx:if="{{notice.kind === 'raise'}}" class="wave second"/>
+        <view wx:if="{{notice.kind === 'raise' || fx.hitCap}}" class="wave second"/>
         <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" class="spark" style="transform:rotate({{item}}deg)"><view/></view>
       </view>
     </block>
@@ -53,7 +69,7 @@
         <view class="side challenger">
           <template is="battle-avatar" data="{{p:players[notice.seat], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'duel-face'}}"/>
           <text>{{notice.name}}</text>
-          <view wx:if="{{notice.kind === 'duel'}}" class="victory">♛ 获胜</view>
+          <view wx:if="{{notice.kind === 'duel'}}" class="victory"><template is="dealer-crown" data="{{art:art}}"/>获胜</view>
         </view>
         <view class="strike"/>
         <text class="vs">VS</text>
@@ -63,8 +79,8 @@
           <view wx:if="{{notice.kind === 'duel'}}" class="defeat">出局</view>
         </view>
       </view>
-      <view wx:elif="{{fx.deck}}" class="action-flag deal-flag"><template is="dealer-crown"/><text>{{fx.dealerName}}</text>发牌</view>
-      <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag"><text>♛ {{fx.winner}}</text>赢得 {{fx.total}} 分</view>
+      <view wx:elif="{{fx.deck}}" class="action-flag deal-flag"><template is="dealer-crown" data="{{art:art}}"/><text>{{fx.dealerName}}</text>发牌</view>
+      <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag"><template is="dealer-crown" data="{{art:art}}"/><text>{{fx.winner}}</text>赢得 {{fx.total}} 分</view>
       <view wx:elif="{{notice.paid || notice.kind === 'look' || notice.kind === 'fold' || notice.kind === 'timeout'}}"
         class="action-flag {{notice.kind === 'raise' ? 'gold-flag' : ''}} {{fx.foldSeat !== undefined ? 'fold-flag' : ''}}" style="{{fx.label}}">
         {{notice.kind === 'raise' ? '↑ 加注' : notice.kind === 'startDuel' ? '比牌' : notice.kind === 'timeout' ? '超时弃牌' : notice.label}} {{notice.amount || ''}}
@@ -76,7 +92,7 @@
   <view wx:if="{{p.champion}}" class="champion-player">
     <view class="champion-portrait">
       <template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
-      <image class="champion-frame" src="/packages/three-card/art/champion.png" aria-hidden="true"/>
+      <image wx:if="{{art.champion}}" class="champion-frame" src="{{art.champion}}" aria-hidden="true"/>
     </view>
     <view class="champion-info">
       <text class="champion-name">{{p.name}}</text>
@@ -88,7 +104,7 @@
 <template name="amounts">
   <view class="amount line tiny"><text>玩家</text><text>净分</text><text>金额</text></view>
   <view class="amount line {{item.champion ? 'champion-row' : ''}}" wx:for="{{rows}}" wx:key="id">
-    <template is="ranked-player" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+    <template is="ranked-player" data="{{art, p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
     <text>{{item.netText}}</text><text class="{{item.amount > 0 ? 'plus' : item.amount < 0 ? 'minus' : ''}}">{{item.amountText}}</text>
   </view>
 </template>

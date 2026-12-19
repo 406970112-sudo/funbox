@@ -151,3 +151,74 @@ test("an installation with only the existing www domain can refresh and download
   assert.ok((await assets.loadAsset(key)).includes(next));
   assert.ok(downloads.every(url => url.startsWith("https://www.xwhub.cn/miniprogram/")));
 });
+
+test("首次进桌从种子清单加载全部图集，重复筹码共用缓存，页面隐藏后忽略迟到的更新", async t => {
+  const { assets, downloads } = setup(t);
+  const file = require.resolve("../packages/three-card/table/art");
+  delete require.cache[file];
+  const { watchTableArt } = require(file);
+  const page = {
+    data: {},
+    setData(patch) {
+      for (const [field, value] of Object.entries(patch)) {
+        if (field === "art") this.data.art = value;
+        else this.data.art[field.slice(4)] = value;
+      }
+    },
+  };
+  const stop = watchTableArt(page);
+  assert.equal(page.data.art.card, "");
+  await new Promise(resolve => setImmediate(resolve));
+  const names = {
+    card: "card", chip: "chip", felt: "blue-table", pot: "pot", share: "share", dealer: "dealer-crown",
+    alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", tools: "voice-tools",
+    icons: "voice-icons", champion: "champion",
+  };
+  for (const [slot, name] of Object.entries(names)) {
+    const key = "three-card/" + name + ".png";
+    assert.equal(page.data.art[slot], assets.cachedAsset(key));
+    assert.ok(page.data.art[slot].endsWith("." + seed[key] + ".png"));
+    assert.equal(downloads.filter(url => url === assets.assetUrl(key)).length, 1);
+  }
+  stop();
+  const first = page.data.art;
+  const hide = watchTableArt(page);
+  assert.deepEqual(page.data.art, first);
+  assert.equal(downloads.length, Object.keys(names).length);
+  const key = "three-card/chip.png";
+  const download = wx.downloadFile;
+  let finish;
+  wx.downloadFile = opts => {
+    if (opts.url === assets.assetUrl(key)) finish = () => download(opts);
+    else download(opts);
+  };
+  wx.request = ({ success }) => success({ statusCode: 200, data: { files: { [key]: next } } });
+  await assets.refreshAssets(true);
+  assert.equal(page.data.art.chip, first.chip);
+  hide();
+  page.setData = () => assert.fail("页面隐藏后不再更新图片");
+  finish();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(assets.cachedAsset(key).includes(next));
+  assert.equal(page.data.art.chip, first.chip);
+});
+
+test("网页构建产物与首启清单一致，包含牌桌图、配乐和共用预设头像", t => {
+  const { execFileSync } = require("node:child_process");
+  const { createHash } = require("node:crypto");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mini-media-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  execFileSync(process.execPath, [path.resolve(__dirname, "../../frontend/scripts/build-mini-assets.mjs"), dir]);
+  const root = path.join(dir, "miniprogram");
+  const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  for (const [key, digest] of Object.entries(files)) {
+    if (!key.startsWith("three-card/") && !key.startsWith("avatars/")) continue;
+    assert.ok(seed[key], key);
+    const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
+    assert.equal(createHash("sha1").update(data).digest("hex"), digest);
+    assert.deepEqual(data, fs.readFileSync(path.join(__dirname, "../assets", key)));
+  }
+  for (const key of Object.keys(seed)) {
+    if (key.startsWith("three-card/") || key.startsWith("avatars/")) assert.ok(files[key], key);
+  }
+});

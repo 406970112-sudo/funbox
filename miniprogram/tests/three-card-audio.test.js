@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
+const { assetUrl, cachedAsset } = require("../utils/online-assets");
 const { TableAudio } = require("../packages/three-card/table/audio");
 
 function mount(t, storage = {}) {
@@ -20,7 +21,7 @@ function mount(t, storage = {}) {
         stop() { this.paused = true; },
         play() {
           assert.ok(!this.destroyed);
-          sounds.push(path.basename(this.src, ".mp3"));
+          sounds.push(path.basename(this.src, ".mp3").replace(/^fb-three-card-/, "").replace(/\.[a-f0-9]{40}$/, ""));
           this.paused = false;
         },
         destroy() { this.destroyed = true; },
@@ -326,36 +327,101 @@ test("设备不支持音频或播放器抛错时仍能发牌、换人并震动",
   assert.deepEqual(vibrations, ["light"]);
 });
 
-test("分包路径播放失败只重试一次，退出后删除本地副本，忽略已销毁播放器的回调", t => {
-  const { page, room, players, sounds } = mount(t);
-  const files = new Map();
+function downloads() {
+  const files = new Set(), requests = [];
   wx.env = { USER_DATA_PATH: "wxfile://usr" };
   wx.getFileSystemManager = () => ({
-    readFileSync: src => fs.readFileSync(path.join(__dirname, "..", src)),
-    writeFileSync: (file, data) => files.set(file, data),
-    unlinkSync: file => files.delete(file),
+    accessSync(file) { if (!files.has(file)) throw Error("missing"); },
+    getFileInfo({ filePath, success }) { success({ digest: filePath.split(".").at(-2) }); },
+    copyFileSync(src, dest) { files.add(dest); },
   });
-  page.receive(room);
+  wx.downloadFile = options => requests.push(options);
+  const reply = (i, path) => {
+    const req = requests[i];
+    req.success({ statusCode: 200, tempFilePath: path || "tmp/" + req.url.split("/").pop() });
+  };
+  return { files, requests, reply };
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test("配乐校验后才播放，同局请求合并，回到牌桌复用缓存，忽略旧播放器错误", async t => {
+  const { page, players, sounds } = mount(t);
+  const { files, requests, reply } = downloads();
+  const audio = page.audio;
+  audio.startMusic("test:1");
+  audio.keepMusicPlaying();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, assetUrl("three-card/teahouse.mp3"));
+  assert.deepEqual(sounds, []);
+  reply(0);
+  await flush();
   const music = players[0];
-  assert.equal(music.src, "/packages/three-card/audio/teahouse.mp3");
-  music.error();
+  assert.equal(music.src, cachedAsset("three-card/teahouse.mp3"));
   assert.match(music.src, /^wxfile:\/\/usr\/.+\.mp3$/);
-  assert.ok(files.get(music.src).length > 0);
-  music.error();
-  assert.equal(music.destroyed, true);
-  page.receive(room);
-  assert.equal(players.length, 1);
+  assert.ok(files.has(music.src));
   page.onHide();
+  assert.ok(music.destroyed);
+  audio.startMusic("test:1");
   music.error();
-  assert.equal(files.size, 0);
-  assert.equal(sounds.length, 2);
+  assert.equal(requests.length, 1);
+  assert.equal(players[1].src, music.src);
+  assert.equal(audio.channels.music, players[1]);
+  assert.deepEqual(sounds, ["teahouse", "teahouse"]);
 });
 
-test("牌桌所有音频均是分包内的 MP3，包含在打包配置中且不超过分包预算", t => {
+test("离桌、关闭声音、短音迟到或返回错误内容时不会补播", async t => {
+  const { page, sounds, tick } = mount(t);
+  const { requests, reply } = downloads();
+  const audio = page.audio;
+  audio.startMusic("test:1");
+  audio.alert("clock");
+  audio.play("speech", "say-look");
+  audio.play("ui", "tap");
+  assert.equal(requests.length, 4);
+  reply(3, "tmp/fallback.html");
+  await flush();
+  assert.equal(cachedAsset("three-card/tap.mp3"), "");
+  tick(800);
+  reply(1);
+  await flush();
+  page.onHide();
+  reply(0);
+  reply(2);
+  await flush();
+  assert.deepEqual(sounds, []);
+  audio.startMusic("test:2");
+  assert.deepEqual(sounds, ["teahouse"]);
+  audio.setOption("music", false);
+  assert.ok(!audio.channels.music);
+  page.onHide();
+  for (let i = 4; i < requests.length; i++) reply(i);
+  await flush();
+});
+
+test("等待页只预取开启的声音，音频最多占两个下载位置，隐藏后停止排队", async t => {
+  const { page, room, sounds } = mount(t, { "funbox.three-card.audio.v1": { music: false, speech: false } });
+  const { requests, reply } = downloads();
+  page.receive({ ...room, hand: null });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].url, assetUrl("three-card/deal.mp3"));
+  reply(0);
+  await flush();
+  assert.equal(requests.length, 3);
+  assert.ok(requests.every(r => !/say-|teahouse/.test(r.url)));
+  page.onHide();
+  reply(1);
+  reply(2);
+  await flush();
+  assert.equal(requests.length, 3);
+  assert.deepEqual(sounds, []);
+});
+
+test("所有牌桌 MP3 已加入在线清单，分包不包含任何图片和声音", t => {
   const { page, sounds, players } = mount(t);
-  const dir = "packages/three-card/audio";
+  const dir = "assets/three-card";
   const { include, ignore } = require("../project.config.json").packOptions;
-  assert.ok(include.some(rule => rule.value === dir && rule.type === "folder"));
+  assert.ok(!include.some(rule => rule.value === dir && rule.type === "folder"));
   const root = path.join(__dirname, "..");
   const audio = page.audio;
   audio.startMusic("123456:1");
@@ -370,12 +436,14 @@ test("牌桌所有音频均是分包内的 MP3，包含在打包配置中且不�
   const files = fs.readdirSync(path.join(root, dir)).filter(file => file.endsWith(".mp3"));
   assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
   for (const file of files) {
-    assert.ok(!ignore.some(rule => (dir + "/" + file).startsWith(rule.value)));
+    assert.ok(ignore.some(rule => (dir + "/" + file).startsWith(rule.value)));
+    assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);
     const mp3 = fs.readFileSync(path.join(root, dir, file));
     assert.ok(mp3.length > 1024 && mp3[0] === 0xff && (mp3[1] & 0xfe) === 0xfa, file);
   }
   const sub = path.join(root, "packages/three-card");
   const bytes = fs.readdirSync(sub, { recursive: true }).map(file => fs.statSync(path.join(sub, file)))
     .reduce((sum, stat) => sum + (stat.isFile() ? stat.size : 0), 0);
+  assert.deepEqual(fs.readdirSync(sub, { recursive: true }).filter(file => /\.(png|jpe?g|mp3)$/i.test(file)), []);
   assert.ok(bytes < 2 * 1024 * 1024, bytes);
 });

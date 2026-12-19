@@ -10,7 +10,7 @@ const compiler =
 const source = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const read = (p) => fs.readFileSync(path.join(__dirname, p), "utf8");
 const route = "packages/three-card/table/index";
-const components = ["fb-snow", "fb-confetti", "fb-toast", "fb-new-year", "fb-festival", "score-poster-sheet"];
+const components = ["fb-snow", "fb-confetti", "fb-toast", "fb-new-year", "fb-festival", "fb-asset", "score-poster-sheet"];
 function build(out) {
   fs.mkdirSync(out, { recursive: true });
   const target = path.join(out, "miniprogram");
@@ -22,10 +22,13 @@ function build(out) {
   };
   const copy = (p) => fs.cpSync(path.join(root, p), dest(p), { recursive: true });
   copy("packages/three-card");
+  copy("assets/three-card");
+  copy("assets/avatars");
   for (const key of components) copy("components/" + key);
   copy("libs/qrcode");
   for (const name of [
     "battle-cards.png",
+    "dealer-crown.png",
     "room-avatar.jpg",
     "keyboard.png",
     "scan.png",
@@ -77,6 +80,12 @@ function build(out) {
     write(f + ".js", read("../" + f + ".js").replaceAll("../../miniprogram/utils/", "../utils/"));
   }
   write("demo/room.js", read("room.js"));
+  // 演示工程离线运行，以同一批源文件模拟已下载的资源。
+  write("utils/online-assets.js", `
+    exports.assetUrl = exports.cachedAsset = key => key ? "/assets/" + key : "";
+    exports.loadAsset = async key => exports.assetUrl(key);
+    exports.subscribeAssets = () => () => {};
+  `);
   write("config/index.js", 'module.exports={API_BASE_URL:"",ACCESS_TOKEN_STORAGE_KEY:"local-demo-account"};');
   write("utils/discover-entries.js", "exports.recordRecentTool=()=>{};");
   write(
@@ -153,7 +162,7 @@ function build(out) {
     ...project,
     projectname: "funbox-three-card-demo",
     packOptions: {
-      include: project.packOptions.include.filter(rule => rule.value.startsWith("packages/three-card/")),
+      include: ["assets/avatars", "assets/three-card"].map(value => ({ type: "folder", value })),
       ignore: [],
     },
   });

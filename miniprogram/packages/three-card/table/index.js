@@ -17,6 +17,8 @@ const { session, errorText, requestId } = require("./api");
 const { announcements, BroadcastQueue } = require("./broadcast");
 const { boardEffect } = require("./effects");
 const { TableAudio } = require("./audio");
+const { watchTableArt } = require("./art");
+const { assetUrl, cachedAsset } = require("../../../utils/online-assets");
 const { TableVoice } = require("./voice");
 const { project, preview, roundDetail, countdown, score } = require("./view");
 
@@ -127,6 +129,7 @@ Page(
       confetti: 0,
       posterOpen: false,
       failedAvatars: {},
+      art: {},
       banners: [],
       fx: null,
       pendingDuels: {},
@@ -153,6 +156,7 @@ Page(
       if (this.active) return;
       this.active = true;
       this.unbind = bindPageTheme(this);
+      this.unbindArt = watchTableArt(this);
       recordRecentTool("threeCard");
       const api = session(this._tplPlacement);
       if (this.api && (this.api.token !== api.token || !this.api.current())) {
@@ -216,6 +220,7 @@ Page(
       this.audio?.stop(true);
       this.seq++;
       if (this.unbind) this.unbind();
+      this.unbindArt?.();
       this.disconnect();
       clearInterval(this.clock);
       this.broadcasts?.stop();
@@ -432,8 +437,11 @@ Page(
       const unchanged = old && room.code === old.code && room.version === old.version;
       const snapshot = unchanged ? old : room;
       this.chat?.observe(snapshot, room.voiceCount);
-      if (!snapshot.hand || snapshot.final) this.audio?.stop();
-      else if (snapshot.hand.turn >= 0) this.audio?.startMusic(snapshot.code + ":" + snapshot.hand.number);
+      if (snapshot.final || (!snapshot.hand && old?.hand)) this.audio?.stop();
+      if (!snapshot.final) {
+        if (resuming || old?.code !== snapshot.code || (!snapshot.hand && old?.hand)) this.audio?.preload();
+        if (snapshot.hand?.turn >= 0) this.audio?.startMusic(snapshot.code + ":" + snapshot.hand.number);
+      }
       if (unchanged) {
         if (this.data.error) this.setData({ error: "" });
         this.tick();
@@ -726,7 +734,7 @@ Page(
         path: invite
           ? invitePath(invite, this._tplPlacement)
           : "/packages/three-card/table/index?from=" + this._tplPlacement,
-        imageUrl: "/packages/three-card/art/share.png",
+        imageUrl: this.data.art.share || assetUrl("three-card/share.png"),
       };
     },
     releaseCode() {
@@ -804,6 +812,13 @@ Page(
       });
     },
     noop() {},
+    voiceArtError(e) {
+      const { src } = dataset(e);
+      const { art } = this.data;
+      if (!this.active || !src) return;
+      const key = ["tools", "icons"].find(name => art[name] === src);
+      if (key) this.setData({ art: { ...art, [key]: "" } });
+    },
     voiceRoom() { this.chat.tapRoom(); },
     voiceMic() { return this.chat.toggleMic(); },
     voiceAll() { this.chat.toggleAll(); },
@@ -954,6 +969,10 @@ Page(
       const patch = { posterOpen: true };
       // 本地副本必须匹配入座时的账号图片。旧房间没有头像地址，仍可使用本机资料。
       const winner = final.rows[0];
+      const frame = this.data.art.champion;
+      if (frame) patch["final.posterRoom.battle.frame"] = frame;
+      const portrait = winner && cachedAsset(winner.presetKey);
+      if (portrait) patch[winner.photo ? "final.posterRoom.battle.fallback" : "final.posterRoom.battle.avatar"] = portrait;
       if (avatarUrl && winner?.id === self.id && (!winner.avatarUrl || avatarFallbackUrl === winner.image)) {
         patch["final.posterRoom.battle.avatar"] = avatarUrl;
         patch["final.posterRoom.battle.fallback"] = avatarFallbackUrl || winner.image;

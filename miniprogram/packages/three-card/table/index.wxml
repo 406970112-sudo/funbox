@@ -82,9 +82,9 @@
             <view class="scan-illustration" aria-hidden="true">
               <include src="/templates/score-scan.wxml" />
               <view class="scan-hand">
-                <template is="cards" data="{{cards:[{i:0},{i:1},{i:2}]}}"/>
+                <template is="cards" data="{{art, cards:[{i:0},{i:1},{i:2}]}}"/>
               </view>
-              <image class="scan-pot" src="/packages/three-card/art/pot.png" mode="aspectFit"/>
+              <image wx:if="{{art.pot}}" class="scan-pot" src="{{art.pot}}" mode="aspectFit"/>
             </view>
             <text class="scan-title">扫一扫，加入好友牌局</text>
             <text class="scan-desc">扫描房主出示的房间邀请码</text>
@@ -168,17 +168,22 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
-        <image class="felt" mode="scaleToFill" src="/packages/three-card/art/blue-table.png"/>
-        <view wx:for="{{hand.others}}" wx:key="id" class="seat {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
+      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
+        <image wx:if="{{art.felt}}" class="felt" mode="scaleToFill" src="{{art.felt}}"/>
+        <view wx:else class="felt felt-fallback"/>
+        <view wx:for="{{hand.others}}" wx:key="id" class="seat {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
+            <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
+            <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
+              <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" wx:for-item="deg" class="win-spark" style="transform:rotate({{deg}}deg)"><view/></view>
+            </view>
             <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}" />
-            <view wx:if="{{hand.dealer === item.i}}" class="dealer"><template is="dealer-crown"/>发牌</view>
+            <view wx:if="{{hand.dealer === item.i}}" class="dealer"><template is="dealer-crown" data="{{art:art}}"/>发牌</view>
             <text class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
           </view>
-          <view class="nameplate"><text>{{item.name}}</text><image src="/packages/three-card/art/chip.png" mode="aspectFit"/>{{fx.seats[item.i].balance}}</view>
+          <view class="nameplate"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{fx.seats[item.i].balance}}</view>
           <view class="holding">
-            <template is="cards" data="{{cards:item.cards,conceal:!fx.reveal}}"/>
+            <template is="cards" data="{{art, cards:item.cards,conceal:!fx.reveal}}"/>
             <view wx:if="{{item.acting}}" class="tag turns {{left <= 5 ? 'segmented' : ''}} {{urgency}}">
               <view>行动中 <text class="turn-seconds"><text class="seconds-value">{{left}}</text> 秒</text></view>
               <view wx:if="{{left <= 5}}" class="turn-segments" aria-hidden="true">
@@ -191,8 +196,11 @@
         </view>
         <view class="pot">
           <view class="pile">
-            <view wx:if="{{fx.finished}}" class="prize"><text>♛</text><view>{{fx.winner}}获胜</view></view>
-            <image wx:for="{{fx.chips}}" wx:key="k" class="piece chip-{{item.color}} {{item.arrive ? 'landing' : ''}} {{item.half ? 'half-chip' : ''}}" style="{{item.style}}" src="/packages/three-card/art/chip.png" mode="scaleToFill"/>
+            <view wx:if="{{fx.finished}}" class="prize">
+              <template is="dealer-crown" data="{{art:art}}"/>
+              <view>{{fx.winner}}获胜</view>
+            </view>
+            <image wx:for="{{art.chip ? fx.chips : []}}" wx:key="k" class="piece chip-{{item.color}} {{item.arrive ? 'landing' : ''}} {{item.half ? 'half-chip' : ''}}" style="{{item.style}}" src="{{art.chip}}" mode="scaleToFill"/>
           </view>
           <view class="pot-line">
             <text>{{fx.finished ? '本局底池' : region.pot}}</text>
@@ -203,22 +211,24 @@
             </block>
             <text wx:else class="pot-value">{{fx.total}}</text>
           </view>
-          <text class="capped" wx:if="{{hand.capped && !hand.ended}}">已封顶</text>
+          <text class="capped {{fx.hitCap && !motionClass ? 'capped-pop' : ''}}" wx:if="{{hand.capped && !hand.ended}}">已封顶</text>
         </view>
-        <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{left, urgency}}"/>
-        <view class="my-hand {{hand.mine.out && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}}">
-          <template is="cards" data="{{cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal}}"/>
-          <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action"><view class="eye-mark"/>看牌</button>
-          <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look">{{hand.mine.kind}}</text>
+        <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{art, left, urgency}}"/>
+        <view class="my-hand {{hand.mine.out && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}} {{(hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
+          <view wx:if="{{hand.mine.acting && !hand.choosing && !motionClass}}" class="turn-arrival" aria-hidden="true">轮到你了</view>
+          <text wx:if="{{hand.round === 1 && !hand.mine.seen && !hand.mine.out && hand.mine.acting && !hand.choosing}}" class="look-bonus-tip">首轮看牌放弃喜钱</text>
+          <template is="cards" data="{{art, cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal,flip:true}}"/>
+          <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><view class="eye-mark"/>看牌</button>
+          <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look {{fx.kind === 'look' && banners[0].seat === me ? 'badge-pop' : ''}} {{hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">{{hand.mine.kind}}</text>
         </view>
         <block wx:if="{{voiceAvailable}}"><include src="./voice.wxml" /></block>
         <block wx:for="{{banners}}" wx:key="key" wx:for-item="notice">
-          <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+          <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{art, fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:if="{{sheet || motionClass || !notice.animated}}" class="broadcast {{sheet ? 'above-sheet' : ''}} {{notice.duel ? 'versus' : ''}} b-{{notice.kind}}" aria-live="polite">
             <view class="broadcast-card">
               <view class="b-face b-left">
                 <template is="battle-avatar" data="{{p:hand.players[notice.seat], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'banner-face'}}"/>
-                <text wx:if="{{notice.kind === 'duel'}}" class="crown">👑</text>
+                <template wx:if="{{notice.kind === 'duel'}}" is="dealer-crown" data="{{art:art}}"/>
               </view>
               <block wx:if="{{notice.duel}}">
                 <view class="b-copy" wx:if="{{notice.kind === 'challenge'}}">
@@ -240,13 +250,13 @@
                   <view wx:if="{{notice.kind === 'deal'}}" class="rivals"><text>{{notice.name}}</text>发牌</view>
                   <view wx:else class="b-verb {{notice.value.length > 4 ? 'long-price' : ''}}">{{notice.bonus}}{{notice.label}}<text wx:if="{{notice.value}}" class="b-gold"> {{notice.value}}</text></view>
                 </view>
-                <view wx:if="{{notice.paid && notice.value.length < 6}}" class="b-chips">
-                  <image src="/packages/three-card/art/chip.png"/><image src="/packages/three-card/art/chip.png"/>
+                <view wx:if="{{art.chip && notice.paid && notice.value.length < 6}}" class="b-chips">
+                  <image src="{{art.chip}}"/><image src="{{art.chip}}"/>
                   <text wx:if="{{notice.kind === 'raise'}}">↑</text>
                 </view>
                 <view wx:elif="{{notice.kind === 'look'}}" class="b-eye"><view/></view>
-                <view wx:elif="{{notice.kind === 'fold' || notice.kind === 'timeout'}}" class="b-cards">
-                  <image src="/packages/three-card/art/card.png"/><image src="/packages/three-card/art/card.png"/>
+                <view wx:elif="{{art.card && (notice.kind === 'fold' || notice.kind === 'timeout')}}" class="b-cards">
+                  <image src="{{art.card}}"/><image src="{{art.card}}"/>
                 </view>
               </block>
             </view>
@@ -255,14 +265,15 @@
       </view>
     </block>
 
-    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.mine.acting ? urgency : ''}}">
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.mine.acting ? 'is-my-turn ' + urgency : ''}}">
       <view class="row stats">
-        <view class="self {{hand.mine.acting ? 'acting' : ''}}">
+        <view class="self {{hand.mine.acting ? 'acting' : ''}} {{fx.winnerSeats[me] ? 'win-bounce' : ''}}">
           <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}">
+            <view wx:if="{{fx.winnerSeats[me] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <template is="battle-avatar" data="{{p:hand.mine, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
-            <view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌"><template is="dealer-crown"/></view>
+            <view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌"><template is="dealer-crown" data="{{art:art}}"/></view>
           </view>
-          <view>我 · {{hand.mine.seen ? '已看' : '闷牌'}}<view class="balance"><image src="/packages/three-card/art/chip.png" mode="aspectFit"/>{{fx.seats[me].balance}}</view></view>
+          <view>我 · {{hand.mine.seen ? '已看' : '闷牌'}}<view class="balance"><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{fx.seats[me].balance}}</view></view>
         </view>
         <view wx:if="{{!hand.mine.acting && !hand.ended && !hand.vote}}" class="current watching">
           <view class="turn-player">
@@ -283,24 +294,24 @@
         </view>
       </view>
       <view class="rail {{hand.mine.acting || hand.vote ? 'timed' : ''}}"><view wx:if="{{hand.mine.acting || hand.vote}}" style="width:{{progress}}%"/></view>
-      <button wx:if="{{hand.ended && !fx.finished && !hand.rematch}}" class="soft" data-sheet="result" bindtap="open">查看本局结果</button>
+      <button wx:if="{{hand.ended && !fx.finished && !hand.rematch}}" class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看本局结果</button>
       <view class="actions" wx:elif="{{hand.ended}}">
-        <button class="soft" data-sheet="result" bindtap="open">本局结果</button>
-        <button wx:if="{{hand.rematch}}" class="primary" data-sheet="poll" bindtap="open">续局进度</button>
-        <button wx:elif="{{host}}" class="primary" data-action="rematch" bindtap="action">{{tpl.sections.result.again}}</button>
-        <button wx:else class="soft" data-sheet="scores" bindtap="open">查看战绩</button>
+        <button class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">本局结果</button>
+        <button wx:if="{{hand.rematch}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">续局进度</button>
+        <button wx:elif="{{host}}" class="primary" data-action="rematch" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{tpl.sections.result.again}}</button>
+        <button wx:else class="soft" data-sheet="scores" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看战绩</button>
       </view>
-      <button wx:elif="{{hand.vote}}" class="primary" data-sheet="poll" bindtap="open">全场表决 · {{hand.poll.yes}} 人同意</button>
-      <button wx:elif="{{!hand.mine.acting}}" class="soft" data-sheet="history" bindtap="open">等待{{hand.players[hand.turn].name}}行动 · 查看记录</button>
+      <button wx:elif="{{hand.vote}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">全场表决 · {{hand.poll.yes}} 人同意</button>
+      <button wx:elif="{{!hand.mine.acting}}" class="soft" data-sheet="history" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">等待{{hand.players[hand.turn].name}}行动 · 查看记录</button>
       <view wx:elif="{{hand.choosing}}" class="actions">
-        <button class="soft" data-action="cancelDuel" bindtap="danger">不比了</button>
-        <button class="primary" data-sheet="compare" bindtap="open">继续选对手</button>
+        <button class="soft" data-action="cancelDuel" bindtap="danger" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">不比了</button>
+        <button class="primary" data-sheet="compare" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">继续选对手</button>
       </view>
       <view wx:else class="turn-actions">
-        <button class="danger" data-action="fold" bindtap="danger" disabled="{{busy}}">{{region.fold}}</button>
-        <button class="settle" data-sheet="duels" bindtap="open" disabled="{{busy || hand.round === 1}}">{{region.compare}}</button>
-        <button class="soft" data-sheet="raise" bindtap="open" disabled="{{busy || hand.capped}}">加注</button>
-        <button class="primary" data-action="call" bindtap="action" disabled="{{busy}}">{{region.call}} {{hand.cost}} 分</button>
+        <button class="danger" data-action="fold" bindtap="danger" disabled="{{busy}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.fold}}</button>
+        <button class="settle" data-sheet="duels" bindtap="open" disabled="{{busy || hand.round === 1}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.compare}}</button>
+        <button class="soft" data-sheet="raise" bindtap="open" disabled="{{busy || hand.capped}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">加注</button>
+        <button class="primary" data-action="call" bindtap="action" disabled="{{busy}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.call}} {{hand.cost}} 分</button>
       </view>
     </view>
 
@@ -312,7 +323,7 @@
       </view>
       <view wx:if="{{final.excluded}}" class="warning">第 {{final.excluded}} 局未完成，未计入本次结算。</view>
       <view class="box"><view class="heading">全桌结算</view>
-        <template is="amounts" data="{{rows: final.rows, self, avatarUrl, avatarFallbackUrl, failedAvatars}}" />
+        <template is="amounts" data="{{art, rows: final.rows, self, avatarUrl, avatarFallbackUrl, failedAvatars}}" />
         <view wx:if="{{final.rounded}}" class="hint">不足一分钱的尾差按入座顺序分配</view>
       </view>
       <view class="box"><view class="heading">转账建议</view>

@@ -13,6 +13,47 @@
   position:absolute;left:50%;bottom:var(--card-top);transform:translateX(-50%);z-index:2;
   width:var(--alarm-size);height:var(--alarm-size);pointer-events:none;filter:drop-shadow(0 5rpx 5rpx #0a256773)
 }
+.battle:not(.motion-reduced) .turn-alarm:not([hidden]) {animation:alarm-pop 420ms cubic-bezier(.34,1.56,.64,1) both}
+@keyframes alarm-pop {
+  0% {opacity:0;transform:translateX(-50%) scale(.35) translateY(24rpx)}
+  65% {opacity:1;transform:translateX(-50%) scale(1.14) translateY(-4rpx)}
+  100% {opacity:1;transform:translateX(-50%) scale(1) translateY(0)}
+}
+.battle:not(.motion-reduced) .board .pot {
+  transition:top 320ms cubic-bezier(.22,1,.36,1),opacity 220ms ease,transform 220ms ease
+}
+.battle:not(.motion-reduced) .board.my-turn .my-hand:not(.folding) {
+  animation:hand-nudge 360ms cubic-bezier(.34,1.4,.64,1)
+}
+@keyframes hand-nudge {
+  0% {transform:translateX(-50%) translateY(0)}
+  45% {transform:translateX(-50%) translateY(-14rpx)}
+  100% {transform:translateX(-50%) translateY(0)}
+}
+.turn-arrival {
+  position:absolute;bottom:calc(100% + 54rpx);left:50%;transform:translateX(-50%);z-index:7;
+  padding:6rpx 24rpx;border-radius:99rpx;white-space:nowrap;pointer-events:none;
+  font-size:24rpx;font-weight:850;color:#6b3400;border:2rpx solid #fff;
+  background:linear-gradient(135deg,#fff7c2,#ffca45);box-shadow:0 6rpx 16rpx #0a20525c;
+  animation:turn-arrival-pop 1050ms cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes turn-arrival-pop {
+  0% {opacity:0;transform:translateX(-50%) translateY(16rpx) scale(.62)}
+  18% {opacity:1;transform:translateX(-50%) translateY(0) scale(1.08)}
+  30%,76% {opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+  100% {opacity:0;transform:translateX(-50%) translateY(-20rpx) scale(.92)}
+}
+.dock {position:relative;overflow:hidden}
+.battle:not(.motion-reduced) .dock.is-my-turn::before {
+  content:"";position:absolute;top:0;left:0;right:0;height:6rpx;z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#3b82f6,#ffe066,#3b82f6,transparent);
+  box-shadow:0 2rpx 12rpx #ffd43bb3;animation:dock-sheen 820ms ease-out both;
+}
+@keyframes dock-sheen {
+  0% {opacity:0;transform:translateX(-100%)}
+  40% {opacity:1}
+  100% {opacity:0;transform:translateX(100%)}
+}
 .alarm-shell,.alarm-body {position:absolute;top:0;left:0;width:100%;height:100%}
 .alarm-shell {transform-origin:50% 53.75%}
 .alarm-hammer {position:absolute;top:0;left:40%;width:20%;height:20%;transform-origin:50% 94%}
@@ -60,7 +101,7 @@
 .dock .current {color:var(--clock)}
 .dock.warn .current,.dock.last .current {overflow:visible}
 .clock-pill {
-  display:flex;justify-content:center;align-items:center;gap:5rpx;width:156rpx;height:min(48rpx,3.3vh);
+  position:relative;display:flex;justify-content:center;align-items:center;gap:5rpx;width:156rpx;height:min(48rpx,3.3vh);
   margin:.44vh auto 0;border-radius:36rpx;background:#eaf0ff;line-height:1
 }
 .clock-pill .seconds-value {font-size:1.14em}
@@ -69,13 +110,17 @@
 .clock-icon::before {top:-.31em;width:.37em;height:1.5px}
 .clock-icon::after {top:.07em;width:1.5px;height:.28em}
 .dock.warn .clock-pill,.dock.last .clock-pill,.dock.expired .clock-pill {
-  color:#fff;background:linear-gradient(var(--pill-top),var(--pill-base));box-shadow:0 0 0 3rpx var(--glow)
+  color:#fff;background:linear-gradient(var(--pill-top),var(--pill-base))
 }
-.battle:not(.motion-reduced) .dock.warn .clock-pill {animation:clock-glow 1s ease-out infinite}
-.battle:not(.motion-reduced) .dock.last .clock-pill {animation:clock-glow .5s ease-out infinite}
+.battle:not(.motion-reduced) .dock.warn .clock-pill::after,
+.battle:not(.motion-reduced) .dock.last .clock-pill::after {
+  content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;pointer-events:none;
+  border:3rpx solid var(--pill-top);animation:clock-glow 1s ease-out infinite
+}
+.battle:not(.motion-reduced) .dock.last .clock-pill::after {animation-duration:.5s}
 @keyframes clock-glow {
-  from {box-shadow:0 0 0 1rpx var(--glow)}
-  to {box-shadow:0 0 0 11rpx transparent}
+  from {transform:scale(1);opacity:.85}
+  to {transform:scale(1.22,1.45);opacity:0}
 }
 .rail.timed {background:var(--track,#e8effc)}
 .rail>view {height:100%;border-radius:inherit;background:var(--clock)}

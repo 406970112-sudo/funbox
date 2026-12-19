@@ -88,15 +88,16 @@
 
 ## 在线图片与缓存
 
-小程序从 [xwhub.cn 的资源清单](https://xwhub.cn/miniprogram/manifest.json) 获取版本。微信公众平台的 request 和 downloadFile 合法域名应包含 `https://xwhub.cn`，也可复用已配置的 `https://www.xwhub.cn`。域名检查失败时会尝试后者。公开图片请求无需登录。
+小程序从 [xwhub.cn 的资源清单](https://xwhub.cn/miniprogram/manifest.json) 获取版本。微信公众平台的 request 和 downloadFile 合法域名应包含 `https://xwhub.cn`，也可复用已配置的 `https://www.xwhub.cn`。域名检查失败时会尝试后者。公开图片和音频请求无需登录。
 
 - 插画、预设头像和分享封面源文件保留在 `assets/illustrations`、`assets/avatars`、`assets/share`，小程序打包时忽略这三个目录。品牌图标、底栏和常用操作图标保留在包内。
-- 个人资料页和预设头像放在同一个分包 `pages/profile-settings`。列表和预览直接读取分包内的 JPEG。确认后把选中的原图写入用户目录再上传，读写失败时才尝试已校验的在线文件。更新头像或分类后，在仓库根目录运行 `node scripts/sync-mini-avatars.cjs` 同步个人资料分包、炸金花对战分包和服务端随机名单，更新资源清单并重新生成小程序预览包。炸金花随机分配只排除「男生」「女生」两个分类，详见[好友对战](../docs/three-card-online.md)。
-- 在线图片同名换图后按原流程发布网站即可。Web 构建生成包含内容摘要的文件名，先上传图片，再更新清单。旧版图片继续服务已安装的小程序。更新图集时应保留原有裁切布局。
+- 个人资料页和预设头像放在同一个分包 `pages/profile-settings`。列表和预览直接读取分包内的 JPEG。确认后把选中的原图写入用户目录再上传，读写失败时才尝试已校验的在线文件。更新头像或分类后，在仓库根目录运行 `node scripts/sync-mini-avatars.cjs` 同步个人资料分包和服务端随机名单，更新资源清单并重新生成小程序预览包。炸金花随机分配只排除「男生」「女生」两个分类，详见[好友对战](../docs/three-card-online.md)。
+- 炸金花好友对战的牌桌、语音图集、邀请封面和 MP3 源文件在 `assets/three-card`，该目录也在 `packOptions.ignore` 中。座位复用 `avatars/*.jpg`。进入对战页加载图片，入座后按声音开关预取配乐、音效和播报。离桌停止播放并保留校验过的缓存。
+- 在线图片和音频同名替换后按原流程发布网站即可。Web 构建生成包含内容摘要的文件名，先上传资源，再更新清单。旧版资源继续服务已安装的小程序。更新图集时应保留原有裁切布局。
 - 客户端启动和回到前台时检查清单，成功后十分钟内免重复检查，网络恢复时重新检查。页面优先显示缓存，校验新图后才替换。首页和工具分享封面预加载，其余在线图片按需下载。
-- 麻将、炸金花和通用记分的邀请封面随主包放在 `assets/score-invites/`，由 `utils/invite.js` 按房间类型选择。首次分享无需等待下载。更换时保持 5:4 比例，重新打包后用 iPhone 分别检查三种邀请的消息标题、封面和入房链接，以及麻将接手邀请的风位和跳转。
+- 麻将记分、炸金花记分和通用记分的邀请封面随主包放在 `assets/score-invites/`，由 `utils/invite.js` 按房间类型选择。首次分享无需等待下载。更换时保持 5:4 比例，重新打包后用 iPhone 分别检查三种邀请的消息标题、封面和入房链接，以及麻将接手邀请的风位和跳转。
 - 相册或拍照上传成功后，优先显示本地照片，文件不可用时加载服务器返回的头像地址。缓存仅供同一账号、同一头像使用，换图或退出登录时清理旧照片副本。
-- 新增图片时，将源文件加入对应目录，在仓库根目录运行 `node frontend/scripts/build-mini-assets.mjs frontend/dist`，将生成的 `frontend/dist/miniprogram/manifest.json` 中新增的文件名和摘要加入 `config/asset-seed.js`。页面通过 `<fb-asset src="illustrations/meetup-entry.png" mode="aspectFit" />` 引用，使用样式设置宽高。新增入口需发布小程序。
+- 新增在线图片或音频时，将源文件加入对应目录，在仓库根目录运行 `node frontend/scripts/build-mini-assets.mjs frontend/dist`，将生成的 `frontend/dist/miniprogram/manifest.json` 中新增的文件名和摘要加入 `config/asset-seed.js`。发布小程序前，从线上清单拼出带摘要的 URL，确认下载文件的类型和摘要与源文件一致。页面通过 `<fb-asset src="illustrations/meetup-entry.png" mode="aspectFit" />` 引用，使用样式设置宽高。新增入口需发布小程序。
 
 ## 本地联调
 

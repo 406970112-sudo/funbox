@@ -1,8 +1,9 @@
 const { dealDelay, chipLanding } = require("./effects");
 const { spokenActions } = require("./broadcast");
+const { assetUrl, cachedAsset, loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 
 const storageKey = "funbox.three-card.audio.v1";
-const folder = "/packages/three-card/audio/";
+const audioKey = name => "three-card/" + name + ".mp3";
 const cues = {
   look: "look", fold: "fold", timeout: "fold",
   call: "call", raise: "raise", startDuel: "call",
@@ -28,9 +29,10 @@ function preferences() {
 class TableAudio {
   constructor() {
     this.settings = preferences();
+    this.musicVolume = volumes.teahouse;
     this.channels = {};
     this.timers = [];
-    this.localFiles = new Map();
+    this.pending = {};
     this.hand = "";
     this.pauseMusic = () => { this.interrupted = true; };
     this.resumeMusic = () => {
@@ -50,6 +52,7 @@ class TableAudio {
       if (!value) this.release("speech");
     } else if (value) this.tap();
     else this.stopEffects();
+    this.preload();
     try {
       wx.setStorageSync(storageKey, this.settings);
     } catch {
@@ -57,7 +60,34 @@ class TableAudio {
     }
   }
 
+  // 在等待页先备好配乐和发牌声。留出下载位置给新入座的头像。
+  async preload() {
+    if (!wx.createInnerAudioContext || !wx.downloadFile) return;
+    if (!this.unsubscribe) {
+      this.unsubscribe = subscribeAssets(() => {
+        this.preload();
+        this.musicFailed = false;
+        this.keepMusicPlaying();
+      });
+    }
+    const names = new Set();
+    if (this.settings.music) names.add("teahouse");
+    if (this.settings.effects) {
+      for (const name of ["deal", "turn", "tap", "clock", "win", ...Object.values(cues)]) names.add(name);
+    }
+    if (this.settings.speech) {
+      for (const { name } of Object.values(spokenActions)) names.add("say-" + name);
+    }
+    const queue = [...names];
+    this.batch = queue;
+    const next = async () => {
+      while (this.batch === queue && queue.length) await loadAsset(audioKey(queue.shift()));
+    };
+    await Promise.all([next(), next()]);
+  }
+
   release(channel) {
+    delete this.pending[channel];
     const player = this.channels[channel];
     if (!player) return;
     delete this.channels[channel];
@@ -68,45 +98,51 @@ class TableAudio {
     }
   }
 
-  retryLocal(channel, player) {
-    if (this.channels[channel] !== player) return;
-    try {
-      // Some native players need a wxfile path. Retry a packaged track only
-      // once, and keep the copy only for the lifetime of this table.
-      const src = player.src;
-      if (!src.startsWith(folder) || this.localFiles.has(src)) {
-        if (channel === "music") this.musicFailed = true;
-        return this.release(channel);
-      }
-      const file = wx.env.USER_DATA_PATH + "/funbox-three-card-" + src.slice(folder.length);
-      const fs = wx.getFileSystemManager();
-      fs.writeFileSync(file, fs.readFileSync(src));
-      this.localFiles.set(src, file);
-      player.src = file;
-      player.play();
-    } catch {
-      if (channel === "music") this.musicFailed = true;
-      this.release(channel);
-    }
-  }
-
   play(channel, name, rate = 1) {
     const music = channel === "music";
     const spoken = channel === "speech";
     if (!this.settings[music || spoken ? channel : "effects"] || !wx.createInnerAudioContext) return;
-    const path = folder + name + ".mp3";
-    const src = this.localFiles.get(path) || path;
+    const key = audioKey(name);
+    const url = assetUrl(key);
+    if (!url) return;
+    delete this.pending[channel];
+    const src = cachedAsset(key) || (!wx.downloadFile && url);
+    if (src) return this.playFile(channel, name, rate, src);
+
+    // 同一声道只接受最新动作。弱网时跳过已错过时机的短音，离桌后不能再响。
+    const request = { at: Date.now() };
+    this.pending[channel] = request;
+    loadAsset(key).then(path => {
+      if (this.pending[channel] !== request) return;
+      delete this.pending[channel];
+      if (url !== assetUrl(key)) return;
+      if (!path) {
+        if (music) this.musicFailed = true;
+        return;
+      }
+      if (music ? this.interrupted : Date.now() - request.at > 250) return;
+      this.playFile(channel, name, rate, path);
+    });
+  }
+
+  playFile(channel, name, rate, src) {
+    const music = channel === "music";
+    const spoken = channel === "speech";
     let player = this.channels[channel];
     try {
       if (!player) {
         player = wx.createInnerAudioContext({ useWebAudioImplement: !music });
         this.channels[channel] = player;
         player.loop = music;
-        player.onError(() => this.retryLocal(channel, player));
+        player.onError(() => {
+          if (this.channels[channel] !== player) return;
+          if (music) this.musicFailed = true;
+          this.release(channel);
+        });
       } else {
         player.stop();
       }
-      player.volume = spoken ? 0.94 : music && this.ducked ? 0.07 : volumes[name] || 0.6;
+      player.volume = music ? this.musicVolume : spoken ? 0.94 : volumes[name] || 0.6;
       if (player.src !== src) player.src = src;
       if (music && this.position) {
         player.startTime = this.position;
@@ -131,7 +167,7 @@ class TableAudio {
   }
 
   keepMusicPlaying() {
-    if (!this.hand || !this.settings.music || this.interrupted || this.musicFailed) return;
+    if (!this.hand || !this.settings.music || this.interrupted || this.musicFailed || this.pending.music) return;
     const music = this.channels.music;
     if (!music) return this.play("music", "teahouse");
     try {
@@ -152,11 +188,13 @@ class TableAudio {
     this.release("music");
   }
 
-  duck(active) {
-    if (this.ducked === active) return;
-    this.ducked = active;
+  duck(joined, speaking) {
+    // 只听和说话间隙也保持低音量，避免配乐盖住下一句的开头。
+    const volume = !joined ? volumes.teahouse : speaking ? 0.015 : 0.05;
+    if (this.musicVolume === volume) return;
+    this.musicVolume = volume;
     try {
-      if (this.channels.music) this.channels.music.volume = active ? 0.07 : volumes.teahouse;
+      if (this.channels.music) this.channels.music.volume = volume;
     } catch {
       this.release("music");
     }
@@ -215,6 +253,9 @@ class TableAudio {
   }
 
   stop(rememberPosition = false) {
+    this.batch = null;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
     this.savedHand = rememberPosition ? this.hand : "";
     try {
       this.position = rememberPosition ? this.channels.music?.currentTime || 0 : 0;
@@ -223,14 +264,6 @@ class TableAudio {
     }
     this.clearActions();
     this.endMusic();
-    for (const file of this.localFiles.values()) {
-      try {
-        wx.getFileSystemManager().unlinkSync(file);
-      } catch {
-        // The next retry overwrites the same bounded set of file names.
-      }
-    }
-    this.localFiles.clear();
   }
 }
 

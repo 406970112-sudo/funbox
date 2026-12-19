@@ -1,4 +1,4 @@
-// Keep the account picker, offline battle images and server draw pool in sync.
+// Keep the account picker and server draw pool in sync with the public avatars.
 const fs = require("node:fs");
 const { createHash } = require("node:crypto");
 const path = require("node:path");
@@ -24,7 +24,6 @@ for (const id of all) {
   const file = id + ".jpg";
   const bytes = fs.readFileSync(path.join(mini, "assets/avatars", file));
   sync(path.join(mini, "pages/profile-settings/avatars", file), bytes);
-  sync(path.join(mini, "packages/three-card/art", file), bytes);
   const digest = createHash("sha256").update(bytes).digest("hex");
   if (digests.has(digest)) throw Error("Duplicate avatar image: " + id);
   digests.set(digest, id);

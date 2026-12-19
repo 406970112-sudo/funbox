@@ -9,7 +9,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function mount(t) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: 10000 });
-  const sockets = [], commands = [], sounds = [], prompts = [], files = [];
+  const sockets = [], commands = [], sounds = [], prompts = [], files = [], toasts = [];
   const recorder = {
     onStart(fn) { this.begin = fn; },
     onFrameRecorded(fn) { this.frame = fn; },
@@ -35,9 +35,10 @@ function mount(t) {
   };
   global.wx = {
     getStorageSync() { return ""; }, setStorageSync() {}, removeStorageSync() {},
-    showToast() {},
+    showToast({ title }) { toasts.push(title); },
     getRecorderManager() { return recorder; },
     createWebAudioContext() { return audio; },
+    createInnerAudioContext() { return { play() {}, stop() {}, onError() {}, destroy() {} }; },
     getFileSystemManager() { return { unlink: ({ filePath }) => files.push(filePath) }; },
     showModal(o) { prompts.push(o); o.success({ confirm: true }); },
     getSetting(o) { o.success({ authSetting: { "scope.record": wx.permission } }); },
@@ -88,7 +89,7 @@ function mount(t) {
     sockets.at(-1).roster();
     return sockets.at(-1);
   }
-  return { page, room, sockets, audio, recorder, prompts, commands, sounds, files, join, tick: ms => t.mock.timers.tick(ms) };
+  return { page, room, sockets, audio, recorder, prompts, commands, sounds, files, toasts, join, tick: ms => t.mock.timers.tick(ms) };
 }
 
 test("等待页无语音，心跳刷新人数，主动加入只听，回合切换收起面板而不退语音", async t => {
@@ -132,9 +133,48 @@ test("等待页无语音，心跳刷新人数，主动加入只听，回合切�
   assert.equal(sockets.length, 2);
 });
 
+test("加入只听就压低配乐，牌友说话时再降低，停顿和续局保持低音量，退出后恢复", async t => {
+  const { page, room, sockets, tick } = mount(t);
+  page.receive(room);
+  const music = page.audio.channels.music;
+  const normal = music.volume;
+  page.voiceRoom();
+  await flush();
+  assert.equal(music.volume, normal);
+  sockets[0].roster();
+  const listening = music.volume;
+  assert.ok(listening > 0 && listening < normal / 4);
+  sockets[0].receive(Uint8Array.of(0, 32, 32).buffer);
+  assert.ok(music.volume < listening);
+  tick(500);
+  assert.equal(music.volume, listening);
+  page.receive({ ...room, version: 6, hand: { ...room.hand, number: 2 } });
+  assert.equal(page.audio.channels.music.volume, listening);
+  page.voiceExit();
+  assert.equal(page.audio.channels.music.volume, normal);
+});
+
+test("连麦不打开已关闭的音乐，手动打开时按语音音量播放，断线和重连时同步调整", async t => {
+  const { page, room, join, sockets, tick } = mount(t);
+  page.receive(room);
+  const normal = page.audio.channels.music.volume;
+  page.audio.setOption("music", false);
+  const socket = await join();
+  assert.equal(page.audio.channels.music, undefined);
+  page.audio.setOption("music", true);
+  const music = page.audio.channels.music;
+  const listening = music.volume;
+  assert.ok(listening < normal);
+  socket.lost({ code: 1006 });
+  assert.equal(music.volume, normal);
+  tick(1000);
+  await flush();
+  sockets[1].roster();
+  assert.equal(music.volume, listening);
+});
+
 test("录音分帧通过 μ-law 编解码，单人和全部静音立即停止播放且保留本人的发言", async t => {
   const { page, join, recorder, sounds, files, tick } = mount(t);
-  wx.createInnerAudioContext = () => ({ play() {}, onError() {}, destroy() {} });
   const socket = await join();
   const music = page.audio.channels.music;
   const initial = music.volume;
@@ -142,9 +182,13 @@ test("录音分帧通过 μ-law 编解码，单人和全部静音立即停止播
   assert.equal(recorder.options.format, "PCM");
   assert.equal(recorder.options.audioMode, "voiceChat");
   assert.equal(recorder.options.sampleRate, 16000);
-  assert.deepEqual(socket.packets, ["on"]);
+  assert.equal(page.data.voice.opening, true);
+  assert.equal(page.data.voice.mic, false);
+  assert.deepEqual(socket.packets, []);
   recorder.frame({ frameBuffer: new Int16Array(1024).buffer });
-  assert.equal(socket.packets.length, 1);
+  assert.deepEqual(socket.packets, ["on"]);
+  assert.equal(page.data.voice.mic, true);
+  assert.equal(page.data.voice.list[0].mic, true);
   const pcm = Int16Array.from({ length: 1024 }, (_, i) => Math.sin(i * 0.15) * 9000);
   recorder.frame({ frameBuffer: pcm.buffer });
   const bytes = new Uint8Array(socket.packets[1]);
@@ -206,6 +250,172 @@ test("开麦被拒继续只听，主动去设置不自动开麦，晚到的授�
   await pending;
   assert.equal(recorder.starts, undefined);
   assert.deepEqual(socket.packets, []);
+});
+
+test("首次开麦等隐私授权完成才申请录音，取消开麦后丢弃迟到的授权", async t => {
+  const { page, join, recorder } = mount(t);
+  let agree;
+  wx.requirePrivacyAuthorize = o => { agree = o.success; };
+  const socket = await join();
+  assert.equal(agree, undefined);
+  const opening = page.voiceMic();
+  await flush();
+  assert.equal(wx.permission, undefined);
+  assert.equal(page.data.voice.opening, true);
+  await page.voiceMic();
+  agree();
+  await opening;
+  assert.equal(wx.permission, undefined);
+  assert.equal(recorder.starts, undefined);
+  assert.deepEqual(socket.packets, []);
+  const retry = page.voiceMic();
+  await flush();
+  agree();
+  await retry;
+  assert.equal(wx.permission, true);
+  assert.equal(recorder.starts, 1);
+});
+
+test("系统禁用微信麦克风时引导去手机设置，返回后仍需手动开麦", async t => {
+  const { page, join, prompts, recorder } = mount(t);
+  const socket = await join();
+  wx.permission = true;
+  let system = "denied";
+  wx.getAppAuthorizeSetting = () => ({ microphoneAuthorized: system });
+  wx.openAppAuthorizeSetting = o => { system = "authorized"; o.success({}); };
+  await page.voiceMic();
+  assert.equal(recorder.starts, undefined);
+  assert.match(prompts[0].content, /微信.*麦克风/);
+  assert.equal(system, "authorized");
+  assert.equal(page.data.voice.opening, false);
+  assert.deepEqual(socket.packets, []);
+  await page.voiceMic();
+  assert.equal(recorder.starts, 1);
+});
+
+test("微信隐私指引未声明麦克风时说明原因，继续只听", async t => {
+  const { page, join, toasts, recorder } = mount(t);
+  const socket = await join();
+  wx.authorize = o => o.fail({ errno: 112, errMsg: "authorize:fail api scope is not declared in the privacy agreement" });
+  await page.voiceMic();
+  assert.equal(page.data.voice.joined, true);
+  assert.equal(page.data.voice.opening, false);
+  assert.equal(recorder.starts, undefined);
+  assert.deepEqual(socket.packets, []);
+  assert.match(toasts.at(-1), /隐私.*麦克风/);
+});
+
+test("等待系统弹窗不消耗首帧时间，首帧有声时先通知开麦再发音频", async t => {
+  const { page, join, recorder, tick } = mount(t);
+  recorder.start = () => {};
+  const socket = await join();
+  await page.voiceMic();
+  tick(5000);
+  assert.equal(page.data.voice.opening, true);
+  recorder.begin();
+  recorder.frame({ frameBuffer: new ArrayBuffer(1) });
+  assert.equal(page.data.voice.mic, false);
+  recorder.frame({ frameBuffer: new Int16Array(1024).fill(5000).buffer });
+  assert.equal(page.data.voice.mic, true);
+  assert.equal(socket.packets.at(-2), "on");
+  assert.equal(socket.packets.at(-1).byteLength, 1024);
+});
+
+test("未收到录音帧时不显示开麦，超时释放后可再试", async t => {
+  const { page, join, recorder, tick, toasts } = mount(t);
+  const socket = await join();
+  await page.voiceMic();
+  tick(5000);
+  assert.equal(page.data.voice.mic, false);
+  assert.equal(page.data.voice.opening, false);
+  assert.equal(page.data.voice.joined, true);
+  assert.deepEqual(socket.packets.filter(p => p !== "ping"), []);
+  assert.match(toasts.at(-1), /未收到.*声音|录音超时/);
+  await page.voiceMic();
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
+  assert.equal(page.data.voice.mic, true);
+});
+
+test("牌桌、本人和面板图标均表示麦克风现状，按钮文字说明下一步操作", async t => {
+  const { page, join, recorder, toasts } = mount(t);
+  const socket = await join();
+  page.voiceRoom();
+  const check = (label, action, icon, statusIcon) => {
+    assert.deepEqual(page.data.voice.micButton, { label, action, icon, statusIcon });
+  };
+  // 图集从零开始，3、7 是麦克风，4、8 带斜杠，11 是等待图标。
+  check("已闭麦", "点击开麦", 4, 8);
+  await page.voiceMic();
+  check("开麦中", "取消开麦", 11, 11);
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
+  socket.roster(); // 收到旧的服务端闭麦状态时仍以本机录音为准。
+  check("已开麦", "点击闭麦", 3, 7);
+  assert.doesNotMatch(toasts.at(-1), /麦克风已关闭|已闭麦/);
+  await page.voiceMic();
+  check("已闭麦", "点击开麦", 4, 8);
+});
+
+test("语音图集解码失败时退回本地图形，迟到的错误不能清空新图或闭麦", async t => {
+  const { page, join, recorder } = mount(t);
+  await join();
+  await page.voiceMic();
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
+  page.data.art = { tools: "wxfile://tools", icons: "wxfile://new", chip: "wxfile://chip" };
+  const fail = src => page.voiceArtError({ currentTarget: { dataset: { src } } });
+  fail("wxfile://old");
+  fail("wxfile://tools");
+  assert.deepEqual(page.data.art, { tools: "", icons: "wxfile://new", chip: "wxfile://chip" });
+  fail("wxfile://new");
+  assert.equal(page.data.art.icons, "");
+  assert.equal(page.data.voice.mic, true);
+});
+
+test("闭麦后立即再开，等旧录音停止再启动，不能发送旧帧或覆盖新状态", async t => {
+  const { page, join, recorder } = mount(t);
+  const socket = await join();
+  const frame = { frameBuffer: new Int16Array(1024).fill(2100).buffer };
+  recorder.stop = () => {};
+  await page.voiceMic();
+  recorder.frame(frame);
+  await page.voiceMic();
+  await page.voiceMic();
+  assert.equal(page.data.voice.opening, true);
+  assert.equal(recorder.starts, 1);
+  recorder.frame(frame);
+  assert.equal(socket.packets.length, 3);
+  assert.equal(socket.packets.at(-1), "off");
+  recorder.finish({});
+  assert.equal(recorder.starts, 2);
+  recorder.frame(frame);
+  assert.equal(page.data.voice.mic, true);
+  assert.equal(socket.packets.at(-2), "on");
+  await page.voiceMic();
+  await page.voiceMic();
+  page.voiceExit();
+  recorder.finish({});
+  assert.equal(recorder.starts, 2);
+  assert.equal(socket.packets.at(-1), "off");
+});
+
+test("录音器拒绝通话参数时改用默认输入源，权限错误不能重试或误报开麦", async t => {
+  const { page, join, recorder, toasts } = mount(t);
+  const socket = await join();
+  wx.getDeviceInfo = () => ({ platform: "android" });
+  await page.voiceMic();
+  recorder.error({ errMsg: "operateRecorder:fail audioSource not supported" });
+  assert.equal(recorder.starts, 2);
+  assert.equal(recorder.options.audioMode, undefined);
+  assert.equal(recorder.options.audioSource || "auto", "auto");
+  assert.equal(recorder.options.format, "PCM");
+  recorder.error({ errno: 112 });
+  assert.equal(page.data.voice.opening, false);
+  assert.match(toasts.at(-1), /隐私.*麦克风/);
+  await page.voiceMic();
+  recorder.error({ errMsg: "operateRecorder:fail audioSource permission denied" });
+  assert.equal(recorder.starts, 3);
+  assert.equal(page.data.voice.mic, false);
+  assert.deepEqual(socket.packets, []);
+  assert.match(toasts.at(-1), /授权/);
 });
 
 test("断线、切后台立即停麦，重新验座后只听，同桌续局保留，回大厅后不自动加入", async t => {
@@ -283,22 +493,26 @@ test("长时间离线不空转，恢复网络只重连一次，换桌后失效�
   assert.equal(network, null);
 });
 
-test("两个透明语音图集在对战分包内，每枚图标与使用底色可辨", () => {
+test("两个透明语音图集随网站发布，每枚图标与使用底色可辨", () => {
   const { include, ignore } = require("../project.config.json").packOptions;
-  const folder = "packages/three-card/art";
-  assert.ok(include.some(rule => rule.type === "folder" && rule.value === folder));
+  const folder = "assets/three-card";
+  assert.ok(!include.some(rule => rule.type === "folder" && rule.value === folder));
   const read = name => fs.readFileSync(path.join(__dirname, table, name), "utf8");
   const markup = read("voice.wxml") + read("fragments.wxml");
   assert.ok(read("index.wxml").includes('src="./voice.wxml"'));
-  const white = [255,255,255], blue = [43,88,245], ice = [219,235,255];
+  const white = [255,255,255], blue = [43,88,245], ice = [219,235,255], green = [7,133,101];
   for (const [name, backgrounds] of [
     ["tools", [ice, ice]],
-    ["icons", [[255,235,235], ice, ice, blue, blue, white, ice, white, white, white, white, ice]],
+    ["icons", [[255,235,235], ice, ice, green, blue, white, ice, white, white, white, white, ice]],
   ]) {
     const file = folder + "/voice-" + name + ".png";
-    assert.ok(markup.includes('src="/' + file + '"'));
-    assert.ok(!ignore.some(rule => file === rule.value || file.startsWith(rule.value + "/")));
-    const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "..", file)));
+    assert.ok(markup.includes('src="{{art.' + name + '}}"'));
+    assert.ok(ignore.some(rule => file === rule.value || file.startsWith(rule.value + "/")));
+    assert.ok(require("../utils/online-assets").assetUrl("three-card/voice-" + name + ".png"));
+    const png = fs.readFileSync(path.join(__dirname, "..", file));
+    const digest = require("node:crypto").createHash("sha1").update(png).digest("hex");
+    assert.equal(digest, require("../config/asset-seed")["three-card/voice-" + name + ".png"]);
+    const { width, height, data } = PNG.sync.read(png);
     assert.equal(width, height * backgrounds.length);
     backgrounds.forEach((bg, i) => {
       let visible = 0, clear = 0;
@@ -355,6 +569,7 @@ test("普通玩家一直同步中，语音连接失败后凭新票走 HTTPS，�
   sockets[0].lost({ code: 4001 });
   const poll = requests.shift();
   await page.voiceMic();
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
   const mic = requests.shift();
   assert.deepEqual(mic.data, { action: "send", session: "private", mic: true });
   recorder.frame({ frameBuffer: new Int16Array(1024).fill(2048).buffer });
@@ -410,6 +625,7 @@ test("备用通道断网立即停麦，恢复后重新验座且保持闭麦", as
   await flush();
   const poll = requests.shift();
   await page.voiceMic();
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
   const speaking = requests.shift();
   network({ isConnected: false });
   assert.ok(poll.aborted && speaking.aborted && recorder.stopped);

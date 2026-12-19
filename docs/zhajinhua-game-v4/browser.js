@@ -189,6 +189,7 @@ const scale = (s) =>
 function resize() {
   style.textContent = `
     body{margin:0} page,view,scroll-view,button{display:block}
+    [hidden]{display:none!important}
     scroll-view{overflow:auto;overscroll-behavior:contain}
     ::-webkit-scrollbar{display:none}
     img{display:inline-block}img[mode=aspectFit]{object-fit:contain}img[mode=aspectFill]{object-fit:cover}
@@ -295,6 +296,7 @@ function bind(el, a, ctx, fresh) {
       );
   }
   if (el.className !== (a.class || "")) el.className = a.class || "";
+  if (el.hidden !== !!a.hidden) el.hidden = !!a.hidden;
   if (a.style !== undefined && el.rawStyle !== a.style) {
     el.style.cssText = scale(a.style);
     el.rawStyle = a.style;
@@ -355,8 +357,9 @@ function patch(parent, list, ctx) {
       } else if (el.data !== String(item)) el.data = String(item);
       return;
     }
-    const name = item.tag.slice(3),
+    const name = item.tag === "wx-fb-asset" ? "image" : item.tag.slice(3),
       a = item.attr || {};
+    if (item.tag === "wx-fb-asset") a.src = use("utils/online-assets").assetUrl(a.src);
     const tag = name === "image" ? "img" : name === "switch" ? "input" : name;
     let key = tag + " " + (a.class || "").split(" ")[0];
     if (/\b(table-fx|broadcast|counting)\b/.test(a.class)) key += " " + page.data.banners[0]?.key;

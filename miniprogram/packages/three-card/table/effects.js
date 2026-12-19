@@ -117,11 +117,12 @@ function pay(hand, notice, fx) {
   const n = Math.min(10, Math.ceil(notice.amount), targets.length);
   const step = Math.min(85, 340 / Math.max(1, n - 1));
   if (!targets.length || !n) return;
+  const lift = fx.hitCap ? 17 : notice.kind === "raise" ? 13 : 7;
   for (let i = 0; i < n; i++) {
     const chip = targets[Math.floor(((i + 1) * targets.length) / n) - 1];
     fx.flights.push({
       color: colors[notice.kind],
-      style: path(from, potPoint(chip), 80 + i * step, 500, "--lift:" + (notice.kind === "raise" ? 11 : 7) + ";"),
+      style: path(from, potPoint(chip), 80 + i * step, 500, "--lift:" + lift + ";"),
     });
   }
   targets.forEach((chip, i) => {
@@ -189,14 +190,24 @@ function boardEffect(hand, events, notice, reduced) {
   const kind = notice?.kind || "";
   const finished = hand.ended && (!notice || kind === "bonus" || (kind === "pot" && reduced));
   const reveal = finished || kind === "pot";
+  const seats = seatFrame(hand, events, end, finished, reveal);
+  const tableCap = hand.mine.seen ? hand.max : hand.max * 2;
+  const actorCap = seats[notice?.seat]?.seen ? tableCap : tableCap * 0.5;
+  const hitCap = !reduced && kind === "raise" && !!notice?.amount && actorCap > 0 && notice.amount >= actorCap;
+  const winnerSeats = {};
+  if (!reduced && kind === "pot") {
+    for (const seat of hand.winners) winnerSeats[seat] = true;
+  }
   const fx = {
     total,
     chips: finished ? [] : pile(total, events, end),
     cards: [],
     flights: [],
-    seats: seatFrame(hand, events, end, finished, reveal),
+    seats,
     reveal,
     kind: reduced ? "" : kind,
+    hitCap,
+    winnerSeats,
     finished,
     winner: finished ? hand.result.winner : "",
     lag: notice?.elapsed || 0,

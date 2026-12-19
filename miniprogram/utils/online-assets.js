@@ -79,7 +79,7 @@ async function download(key, digest, url) {
   const info = await new Promise((resolve, reject) => {
     fs.getFileInfo({ filePath: tempFilePath, digestAlgorithm: "sha1", success: resolve, fail: reject });
   });
-  if (info.digest !== digest) throw new Error("图片校验失败");
+  if (info.digest !== digest) throw new Error("资源校验失败");
   if (versions[key] !== digest) return "";
   const previous = cachedAsset(key);
   const path = localPath(key, digest);
@@ -95,7 +95,7 @@ async function download(key, digest, url) {
   return path;
 }
 
-// Limit concurrent image downloads to leave slots for business requests.
+// Limit concurrent downloads to leave slots for business requests.
 async function runDownload(key, digest, url) {
   if (active >= 4) await new Promise(resolve => waiting.push(resolve));
   else active++;

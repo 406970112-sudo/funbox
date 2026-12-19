@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { buildPosterModel, drawPosterOnCanvas } = require("../utils/score-poster");
+const { assetUrl } = require("../utils/online-assets");
 const { project, preview } = require("../packages/three-card/table/view");
 
 function fixture(names = ["小芸", "阿哲", "小北"]) {
@@ -86,8 +87,8 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
     assert.ok(ctx.text.some(text => text.includes("1分 = 1.00 金币")));
     assert.ok(ctx.text.includes("12.00 金币"));
     assert.ok(!ctx.text.some(text => /[¥￥]/.test(text)));
-    assert.ok(ctx.images.includes("/packages/three-card/art/tulip.jpg"));
-    assert.ok(ctx.images.includes("/packages/three-card/art/champion.png"));
+    assert.ok(ctx.images.includes(assetUrl("avatars/tulip.jpg")));
+    assert.ok(ctx.images.includes(assetUrl("three-card/champion.png")));
     assert.equal(files[index].destWidth, 1500);
     assert.equal(files[index].destHeight, sheet.data.model.height * 2);
     const previewFile = sheet.data.previewFile;
