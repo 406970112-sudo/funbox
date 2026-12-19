@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { inviteFrom, invitePath } = require("../utils/battle-link");
 const { project, preview, countdown } = require("../packages/three-card/table/view");
 const { battleAvatarIds, seatAvatar } = require("../packages/three-card/table/avatars");
@@ -610,7 +611,9 @@ test("对战和记分房共用原有滑块和建房信息卡，人数与封顶�
   }
   const tabs = read("templates/room-mode-tabs.wxml");
   assert.match(tabs, /class="mode-tabs-thumb"[^>]*translateX\(\{\{mode === 'join' \? '100%' : '0%'/);
-  assert.match(styles, /@import ".*pages\/score\/mahjong\/index\.wxss"/);
+  for (const css of [styles, ...["mahjong", "poker", "general"].map(name => read("pages/score/" + name + "/index.wxss"))]) {
+    assert.ok(css.includes('@import "../../../templates/score-entry.wxss";'));
+  }
   assert.doesNotMatch(styles, /\.tabs\b|\.mode-tabs-thumb\s*\{/);
   const form = markup.slice(markup.indexOf('class="room-create"'), markup.indexOf('class="join-stack"'));
   assert.match(form, /is="room-create-info".*battle:true, name:draft.title, nickname:draft.name, password:draft.password/);
@@ -643,20 +646,19 @@ test("牌桌结算、比牌和底池播报共用发牌皇冠，首次打开无�
   assert.match(fragments, /class="action-flag gold-flag win-flag">\s*<template is="dealer-crown"/);
   assert.match(fragments, /<template name="dealer-crown">\s*<image [^>]*src="{{art\.dealer}}"[^>]*>\s*<image wx:else [^>]*src="\/assets\/icons\/dealer-crown\.png"/);
   assert.deepEqual(fs.readFileSync(path.join(root, "assets/icons/dealer-crown.png")),
-    fs.readFileSync(path.join(root, "assets/three-card/dealer-crown.png")));
+    fs.readFileSync(miniAssetSource("three-card/dealer-crown.png")));
 });
 
 test("炸金花入口保留主包图标，模板和分享卡使用可解码的在线图片", (t) => {
   const { PNG } = require("pngjs");
   const cfg = require("../project.config.json").packOptions;
-  const art = "/assets/three-card/";
+  const art = "three-card/";
   const icon = "/assets/icons/battle-cards.png";
   for (const file of ["pages/index/panel.wxml", "pages/discover/panel.wxml", "templates/discover-entry.wxml", table + "index.wxml"])
     assert.ok(read(file).includes('src="' + icon + '"'), file);
   const css = read("templates/discover-entry.wxss");
   for (const theme of ["theme-winter", "theme-new-year", "role-skin", "festive"])
     assert.ok(css.includes("." + theme + " .battle-entry"));
-  assert.ok(cfg.ignore.some((x) => x.value === art.slice(1, -1) && x.type === "folder"));
   assert.ok(!cfg.include.some(x => x.value.startsWith("packages/three-card/")));
   const page = mountBattle(t);
   assert.equal(page.onShareAppMessage().imageUrl, assetUrl("three-card/share.png"));
@@ -668,7 +670,10 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
   for (const file of [table + "index.wxml", table + "lobby.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/score-scan.wxml"]) {
     const markup = read(file);
     for (const [, src] of markup.matchAll(/<image\b[^>]*?\bsrc="([^"]+)"/g)) {
-      if (!src.startsWith("{{")) files.add(src);
+      if (!src.startsWith("{{")) {
+        assert.ok(src.startsWith("/assets/icons/"), "静态图片应使用主包图标 " + src);
+        files.add(src);
+      }
       const slot = /^{{art\.(\w+)}}$/.exec(src)?.[1];
       if (slot && slot !== "icons") files.add(art + expected[slot] + ".png");
     }
@@ -687,14 +692,14 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
   for (const group of avatarGroups) {
     for (const { id } of group.items) {
       if (pool.includes(id)) assert.equal(seatAvatar({ avatar: 0, avatarPreset: id }).image, assetUrl("avatars/" + id + ".jpg"));
-      files.add("/assets/avatars/" + id + ".jpg");
+      files.add("avatars/" + id + ".jpg");
     }
   }
   for (const src of files) {
     const local = src.startsWith("/assets/icons/");
-    assert.equal(cfg.ignore.some(x => src === "/" + x.value || src.startsWith("/" + x.value + "/")), !local, src);
-    if (!local) assert.ok(assetUrl(src.slice("/assets/".length)), src);
-    const bytes = fs.readFileSync(path.join(root, src));
+    if (local) assert.ok(!cfg.ignore.some(x => src === "/" + x.value || src.startsWith("/" + x.value + "/")), src);
+    else assert.ok(assetUrl(src), src);
+    const bytes = fs.readFileSync(local ? path.join(root, src) : miniAssetSource(src));
     if (src.endsWith(".jpg")) {
       assert.equal(bytes.readUInt16BE(), 0xffd8, src);
       assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, src);
@@ -752,7 +757,7 @@ test("房主底栏与麻将共用模板，按三人全员准备开局，返回�
     assert.match(read(file), /<import src="\/templates\/lobby-host-actions.wxml"/);
     assert.match(read(file), /is="lobby-host-actions"/);
   }
-  assert.match(read(table + "index.wxss"), /@import ".*pages\/score\/room\/lobby\.wxss"/);
+  assert.ok(read(table + "index.wxss").includes('@import "../../../templates/room-lobby.wxss";'));
   const calls = [];
   page.send = action => calls.push(action);
   page.receive({ ...game(2), hand: null, limit: 6, version: 1 });

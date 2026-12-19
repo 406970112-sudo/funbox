@@ -1,1 +1,1 @@
-@import "../mahjong/index.wxss";
+@import "../../../templates/score-entry.wxss";

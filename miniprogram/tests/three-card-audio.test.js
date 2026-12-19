@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
+const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { assetUrl, cachedAsset } = require("../utils/online-assets");
 const { TableAudio } = require("../packages/three-card/table/audio");
 
@@ -419,9 +420,7 @@ test("等待页只预取开启的声音，音频最多占两个下载位置，�
 
 test("所有牌桌 MP3 已加入在线清单，分包不包含任何图片和声音", t => {
   const { page, sounds, players } = mount(t);
-  const dir = "assets/three-card";
-  const { include, ignore } = require("../project.config.json").packOptions;
-  assert.ok(!include.some(rule => rule.value === dir && rule.type === "folder"));
+  const dir = miniAssetSource("three-card");
   const root = path.join(__dirname, "..");
   const audio = page.audio;
   audio.startMusic("123456:1");
@@ -433,12 +432,11 @@ test("所有牌桌 MP3 已加入在线清单，分包不包含任何图片和声
     audio.notice({ kind }, { winners: sounds.includes("pot") ? [0] : [], mine: { i: 0 } }, { kind: "" });
   }
   assert.equal(players.length, 5);
-  const files = fs.readdirSync(path.join(root, dir)).filter(file => file.endsWith(".mp3"));
+  const files = fs.readdirSync(dir).filter(file => file.endsWith(".mp3"));
   assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
   for (const file of files) {
-    assert.ok(ignore.some(rule => (dir + "/" + file).startsWith(rule.value)));
     assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);
-    const mp3 = fs.readFileSync(path.join(root, dir, file));
+    const mp3 = fs.readFileSync(path.join(dir, file));
     assert.ok(mp3.length > 1024 && mp3[0] === 0xff && (mp3[1] & 0xfe) === 0xfa, file);
   }
   const sub = path.join(root, "packages/three-card");

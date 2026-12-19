@@ -26,7 +26,7 @@ for path in package.json package-lock.json .gitattributes \
   miniprogram/utils/template-catalog.js miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
   miniprogram/assets/illustrations/meetup-entry.png miniprogram/assets/share/share-home.jpg \
-  miniprogram/assets/three-card/card.png miniprogram/assets/three-card/teahouse.mp3 \
+  frontend/assets/three-card/card.png frontend/assets/three-card/teahouse.mp3 \
   miniprogram/utils/theme.js miniprogram/assets/icons/logo.png \
   backend/cmd/api/main.go backend/go.mod \
   email-agent/backend/src/index.ts email-agent/frontend/src/main.tsx \
@@ -53,7 +53,7 @@ for path in package.json package-lock.json .gitattributes \
   miniprogram/utils/template-catalog.js miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars/cat.jpg \
   miniprogram/assets/illustrations/meetup-entry.png miniprogram/assets/share/share-home.jpg \
-  miniprogram/assets/three-card/card.png miniprogram/assets/three-card/teahouse.mp3 \
+  frontend/assets/three-card/card.png frontend/assets/three-card/teahouse.mp3 \
   backend/cmd/api/main.go backend/go.mod \
   email-agent/backend/src/index.ts email-agent/frontend/src/main.tsx \
   deploy/alicloud/ubuntu-22.04/update-server.sh; do

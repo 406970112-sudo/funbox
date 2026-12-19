@@ -125,7 +125,8 @@ test("room entry routes handover scenes and delegates ordinary invites with the 
   page.onLoad({ scene: "h%5Fabcdefghijklmnopqrstuv" });
   assert.deepEqual(loaded, ordinary);
   assert.deepEqual(redirects, ["/pages/score/mahjong-handover/index?scene=h_abcdefghijklmnopqrstuv"]);
-  assert.equal(require("../app.json").pages.includes("pages/score/mahjong-handover/index"), true);
+  const score = require("../app.json").subPackages.find(pkg => pkg.root === "pages/score");
+  assert.ok(score.pages.includes("mahjong-handover/index"));
 });
 
 test("explicit confirmation uses the displayed points and waits for verified completion before saving the guest", async () => {

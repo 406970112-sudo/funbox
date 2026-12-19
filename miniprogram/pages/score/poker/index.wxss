@@ -1,4 +1,4 @@
-@import "../mahjong/index.wxss";
+@import "../../../templates/score-entry.wxss";
 .room-create .create-preset { padding: 14rpx 0; }
 .create-preset text { display: block; }
 .create-preset-points { font-size: 23rpx; font-weight: 500; }

@@ -494,9 +494,7 @@ test("长时间离线不空转，恢复网络只重连一次，换桌后失效�
 });
 
 test("两个透明语音图集随网站发布，每枚图标与使用底色可辨", () => {
-  const { include, ignore } = require("../project.config.json").packOptions;
-  const folder = "assets/three-card";
-  assert.ok(!include.some(rule => rule.type === "folder" && rule.value === folder));
+  const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
   const read = name => fs.readFileSync(path.join(__dirname, table, name), "utf8");
   const markup = read("voice.wxml") + read("fragments.wxml");
   assert.ok(read("index.wxml").includes('src="./voice.wxml"'));
@@ -505,13 +503,12 @@ test("两个透明语音图集随网站发布，每枚图标与使用底色可�
     ["tools", [ice, ice]],
     ["icons", [[255,235,235], ice, ice, green, blue, white, ice, white, white, white, white, ice]],
   ]) {
-    const file = folder + "/voice-" + name + ".png";
+    const file = "three-card/voice-" + name + ".png";
     assert.ok(markup.includes('src="{{art.' + name + '}}"'));
-    assert.ok(ignore.some(rule => file === rule.value || file.startsWith(rule.value + "/")));
-    assert.ok(require("../utils/online-assets").assetUrl("three-card/voice-" + name + ".png"));
-    const png = fs.readFileSync(path.join(__dirname, "..", file));
+    assert.ok(require("../utils/online-assets").assetUrl(file));
+    const png = fs.readFileSync(miniAssetSource(file));
     const digest = require("node:crypto").createHash("sha1").update(png).digest("hex");
-    assert.equal(digest, require("../config/asset-seed")["three-card/voice-" + name + ".png"]);
+    assert.equal(digest, require("../config/asset-seed")[file]);
     const { width, height, data } = PNG.sync.read(png);
     assert.equal(width, height * backgrounds.length);
     backgrounds.forEach((bg, i) => {

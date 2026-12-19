@@ -13,10 +13,10 @@ test("waiting lobby templates use boarding-pass ticket and sculpted two-tier fix
   const controls = require("../utils/template-defaults")["score.pokerRoom"].blocks.find(b => b.type === "controls");
   const pokerWxml = fs.readFileSync(path.join(root, "pages/score/poker-room/index.wxml"), "utf8")
     .replaceAll("{{region.share}}", controls.share).replaceAll("{{region.home}}", controls.home);
-  const lobbyWxss = fs.readFileSync(path.join(root, "pages/score/room/lobby.wxss"), "utf8");
+  const lobbyWxss = fs.readFileSync(path.join(root, "templates/room-lobby.wxss"), "utf8");
   const roomWxss = fs.readFileSync(path.join(root, "pages/score/room/index.wxss"), "utf8");
 
-  assert.match(roomWxss, /@import\s+"\.\/lobby\.wxss";/);
+  assert.ok(roomWxss.includes('@import "../../../templates/room-lobby.wxss";'));
 
   for (const [label, markup] of [["room", roomWxml], ["poker-room", pokerWxml]]) {
     assert.match(markup, /class="lobby-header(?:{{region.skin}})?"/, `${label} missing lobby-header`);

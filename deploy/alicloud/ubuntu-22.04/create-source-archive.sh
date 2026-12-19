@@ -13,7 +13,7 @@ git archive --format=tar "$source_ref" \
   miniprogram/packages/admin/utils/template-studio.js miniprogram/packages/admin/utils/template-compiler.js \
   miniprogram/utils/template-catalog.js miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js miniprogram/assets/avatars \
-  miniprogram/assets/illustrations miniprogram/assets/share miniprogram/assets/three-card |
+  miniprogram/assets/illustrations miniprogram/assets/share |
   gzip -9 >"$archive_path"
 
 printf 'Deployment source archive: %s bytes\n' "$(wc -c <"$archive_path")"

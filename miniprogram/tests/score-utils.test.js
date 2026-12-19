@@ -78,12 +78,18 @@ test("mini program registers scoring pages without requesting location access", 
     "pages/game-history/index",
     "pages/auth/index",
     "pages/feedback/index",
-    "pages/score/mahjong/index",
-    "pages/score/room/index",
   ]) {
     assert.ok(config.pages.includes(page));
     for (const extension of ["js", "json", "wxml", "wxss"]) {
       assert.equal(fs.existsSync(path.join(root, `${page}.${extension}`)), true, `${page}.${extension}`);
+    }
+  }
+  const score = config.subPackages.find(pkg => pkg.root === "pages/score");
+  assert.ok(score && !config.pages.some(page => page.startsWith("pages/score/")));
+  for (const name of ["mahjong", "general", "room", "mahjong-handover", "poker", "poker-room"]) {
+    assert.ok(score.pages.includes(name + "/index"), name);
+    for (const extension of ["js", "json", "wxml", "wxss"]) {
+      assert.ok(fs.existsSync(path.join(root, score.root, name, "index." + extension)), name + "." + extension);
     }
   }
   const profile = config.subPackages.find(pkg => pkg.root === "pages/profile-settings");

@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import miniAssetSource from './mini-asset-source.cjs';
 
-const source = fileURLToPath(new URL('../../miniprogram/assets/', import.meta.url));
 const destination = resolve(process.argv[2] || 'dist', 'miniprogram');
 const files = {};
 let bytes = 0;
@@ -11,7 +10,7 @@ let bytes = 0;
 // Only these public media directories belong in the web release.
 const publicAssets = { illustrations: ['png'], avatars: ['jpg'], share: ['jpg'], 'three-card': ['png', 'mp3'] };
 for (const [folder, extensions] of Object.entries(publicAssets)) {
-  const directory = join(source, folder);
+  const directory = miniAssetSource(folder);
   mkdirSync(join(destination, folder), { recursive: true });
   const names = readdirSync(directory).filter(name => /^[a-z0-9-]+\.[a-z0-9]+$/.test(name) && extensions.includes(name.split('.')[1]));
   for (const ext of extensions) {

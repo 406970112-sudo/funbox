@@ -25,10 +25,6 @@
       {
         "value": "assets/illustrations",
         "type": "folder"
-      },
-      {
-        "value": "assets/three-card",
-        "type": "folder"
       }
     ],
     "include": [

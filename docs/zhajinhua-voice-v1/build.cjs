@@ -12,7 +12,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "voice-preview-"));
 try {
   buildTable(tmp);
   const table = fs.readFileSync(path.join(tmp, "index.html"), "utf8");
-  const art = fs.readFileSync(path.join(__dirname, "../../miniprogram/assets/three-card/voice-tools.png")).toString("base64");
+  const art = fs.readFileSync(path.join(tmp, "miniprogram/assets/three-card/voice-tools.png")).toString("base64");
   const preview = [
     '<style id="voice-art">.vc-art{display:block;aspect-ratio:1;background:url(data:image/png;base64,' +
       art + ') left center / 200% 100% no-repeat}.vc-art.mic{background-position:right center}</style>',

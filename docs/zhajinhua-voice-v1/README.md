@@ -38,4 +38,4 @@
 node docs/zhajinhua-voice-v1/build.cjs "$HOME/Downloads/zhajinhua-voice-v2.html"
 ```
 
-正式功能的接入方式和真机验收见[同桌语音](../three-card-online.md#同桌语音)。耳机、麦克风和状态图标使用[在线图集](../../miniprogram/assets/three-card/)。首次下载完成前或图片加载失败时，使用[牌桌样式](../../miniprogram/packages/three-card/table/voice.wxss)绘制图标。
+正式功能的接入方式和真机验收见[同桌语音](../three-card-online.md#同桌语音)。耳机、麦克风和状态图标使用[在线图集](../../frontend/assets/three-card/)。首次下载完成前或图片加载失败时，使用[牌桌样式](../../miniprogram/packages/three-card/table/voice.wxss)绘制图标。

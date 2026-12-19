@@ -1,5 +1,5 @@
-@import "../../../pages/score/mahjong/index.wxss";
-@import "../../../pages/score/room/lobby.wxss";
+@import "../../../templates/score-entry.wxss";
+@import "../../../templates/room-lobby.wxss";
 @import "./effects.wxss";
 @import "./voice.wxss";
 @import "./countdown.wxss";

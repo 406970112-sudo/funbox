@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const seed = require("../config/asset-seed");
 const key = "illustrations/meetup-entry.png";
 const base = "https://xwhub.cn/miniprogram/";
@@ -45,9 +46,13 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
+    if (name.startsWith("three-card/")) {
+      assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
+    } else {
+      assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
+    }
     assert.ok(!packOptions.include.some(rule => rule.value.startsWith(folder)));
-    assert.ok(fs.existsSync(path.join(__dirname, "../assets", name)));
+    assert.ok(fs.existsSync(miniAssetSource(name)), name);
     assert.equal(assets.assetUrl(name), base + name.replace(".", "." + seed[name] + "."));
   }
   for (const item of require("../app.json").tabBar.list) {
@@ -216,7 +221,7 @@ test("网页构建产物与首启清单一致，包含牌桌图、配乐和共�
     assert.ok(seed[key], key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
-    assert.deepEqual(data, fs.readFileSync(path.join(__dirname, "../assets", key)));
+    assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
   }
   for (const key of Object.keys(seed)) {
     if (key.startsWith("three-card/") || key.startsWith("avatars/")) assert.ok(files[key], key);

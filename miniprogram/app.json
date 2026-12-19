@@ -10,13 +10,7 @@
     "pages/legal/index",
     "pages/feedback/index",
     "pages/feedback/history/index",
-    "pages/feedback/detail/index",
-    "pages/score/mahjong/index",
-    "pages/score/general/index",
-    "pages/score/room/index",
-    "pages/score/mahjong-handover/index",
-    "pages/score/poker/index",
-    "pages/score/poker-room/index"
+    "pages/feedback/detail/index"
   ],
   "window": {
     "navigationBarTitleText": "你的功能盒",
@@ -69,6 +63,17 @@
   },
   "subPackages": [
     { "root": "pages/profile-settings", "pages": ["index"] },
+    {
+      "root": "pages/score",
+      "pages": [
+        "mahjong/index",
+        "general/index",
+        "room/index",
+        "mahjong-handover/index",
+        "poker/index",
+        "poker-room/index"
+      ]
+    },
     { "root": "packages/three-card", "pages": ["table/index"] },
     {
       "root": "packages/points",

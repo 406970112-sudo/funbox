@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const assert = require("node:assert/strict");
+const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const root = path.resolve(__dirname, "../../miniprogram");
 const compiler =
   process.env.WCC_DIR ||
@@ -20,7 +21,8 @@ function build(out) {
     fs.mkdirSync(path.dirname(dest(file)), { recursive: true });
     fs.writeFileSync(dest(file), typeof value === "string" ? value : JSON.stringify(value, null, 2));
   };
-  const copy = (p) => fs.cpSync(path.join(root, p), dest(p), { recursive: true });
+  const original = p => p.startsWith("assets/") ? miniAssetSource(p.slice("assets/".length)) : path.join(root, p);
+  const copy = (p) => fs.cpSync(original(p), dest(p), { recursive: true });
   copy("packages/three-card");
   copy("assets/three-card");
   copy("assets/avatars");
@@ -168,11 +170,11 @@ function build(out) {
   });
   const files = fs.readdirSync(target, { recursive: true }).filter((f) => fs.statSync(dest(f)).isFile());
   const originals = files.filter((f) =>
-    ["packages/", "components/", "templates/", "assets/", "pages/score/", "app.wxss"].some((prefix) =>
+    ["packages/", "components/", "templates/", "assets/", "app.wxss"].some((prefix) =>
       f.startsWith(prefix),
     ),
   );
-  for (const f of originals) assert.deepEqual(fs.readFileSync(dest(f)), fs.readFileSync(path.join(root, f)), f);
+  for (const f of originals) assert.deepEqual(fs.readFileSync(dest(f)), fs.readFileSync(original(f)), f);
   console.log(originals.length, "份原页面、组件、模板、样式和资源通过逐字节核对");
   const compile = (bin, ext) =>
     execFileSync(
