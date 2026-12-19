@@ -8,16 +8,22 @@ const destination = resolve(process.argv[2] || 'dist', 'miniprogram');
 const files = {};
 let bytes = 0;
 
-// Only these public artwork directories belong in the web release.
-for (const [folder, ext] of Object.entries({ illustrations: 'png', avatars: 'jpg', share: 'jpg' })) {
+// Only these public media directories belong in the web release.
+const publicAssets = { illustrations: ['png'], avatars: ['jpg'], share: ['jpg'], 'three-card': ['png', 'mp3'] };
+for (const [folder, extensions] of Object.entries(publicAssets)) {
   const directory = join(source, folder);
   mkdirSync(join(destination, folder), { recursive: true });
-  const names = readdirSync(directory).filter(name => /^[a-z0-9-]+\.(jpg|png)$/.test(name) && name.endsWith('.' + ext));
-  if (!names.length) throw new Error('Missing mini program images in ' + directory);
+  const names = readdirSync(directory).filter(name => /^[a-z0-9-]+\.[a-z0-9]+$/.test(name) && extensions.includes(name.split('.')[1]));
+  for (const ext of extensions) {
+    if (!names.some(name => name.endsWith('.' + ext))) throw new Error('Missing ' + ext + ' assets in ' + directory);
+  }
   for (const name of names.sort()) {
     const data = readFileSync(join(directory, name));
-    const signature = ext === 'png' ? '89504e470d0a1a0a' : 'ffd8ff';
-    if (data.subarray(0, signature.length / 2).toString('hex') !== signature) throw new Error('Invalid image: ' + name);
+    const ext = name.split('.')[1];
+    const valid = ext === 'mp3'
+      ? data.subarray(0, 3).toString() === 'ID3' || (data[0] === 0xff && (data[1] & 0xe6) === 0xe2)
+      : data.subarray(0, 8).toString('hex').startsWith(ext === 'png' ? '89504e470d0a1a0a' : 'ffd8ff');
+    if (!valid) throw new Error('Invalid asset: ' + name);
     // wx.getFileInfo can check SHA-1 on the downloaded file before replacing the cached copy.
     const digest = createHash('sha1').update(data).digest('hex');
     const key = folder + '/' + name;
