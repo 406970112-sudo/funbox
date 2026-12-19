@@ -9,6 +9,7 @@ const PLACEMENTS = {
   poker: ["home"],
   "three-card": DISCOVER_PLACEMENTS,
   gomoku: DISCOVER_PLACEMENTS,
+  xiangqi: DISCOVER_PLACEMENTS,
   general: ["home"],
   "room-join": ["home", "score"],
   "room-resume": ["home"],

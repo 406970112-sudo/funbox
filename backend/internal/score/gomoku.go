@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"my-first-expo-app/backend/internal/social"
 )
 
 type GomokuCommand struct {
@@ -40,9 +42,12 @@ type GomokuOffer struct {
 	Until  int64  `json:"until"`
 }
 
-// A move is a row-major intersection (0..224). Colour is derived from parity.
+// Both games use the original two-seat room table. Missing gameType means
+// a pre-existing Gomoku room. Black is always the seat playing black.
+// Gomoku stores intersections, Xiangqi stores 100*from+to.
 // All clocks are server milliseconds. Elapsed excludes the current turn.
 type GomokuState struct {
+	GameType  string         `json:"gameType,omitempty"`
 	Code      string         `json:"code"`
 	Title     string         `json:"title"`
 	Version   int64          `json:"version"`
@@ -76,7 +81,13 @@ type GomokuView struct {
 	Left   bool   `json:"left,omitempty"`
 }
 
-func (r *gomokuRoom) turn() int { return (r.Black + len(r.Moves)) % 2 }
+func (r *gomokuRoom) firstSeat() int {
+	if r.GameType == "xiangqi" {
+		return 1 - r.Black
+	}
+	return r.Black
+}
+func (r *gomokuRoom) turn() int { return (r.firstSeat() + len(r.Moves)) % 2 }
 
 func (r *gomokuRoom) start(now int64) error {
 	switch r.First {
@@ -90,6 +101,9 @@ func (r *gomokuRoom) start(now int64) error {
 			return err
 		}
 		r.Black = int(b[0] & 1)
+	}
+	if r.GameType == "xiangqi" {
+		r.Black = 1 - r.Black
 	}
 	r.Round++
 	r.Phase = "playing"
@@ -194,7 +208,23 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 		if i != r.turn() {
 			return ErrNotYourTurn
 		}
-		if c.Point == nil || *c.Point < 0 || *c.Point >= 225 || slices.Contains(r.Moves, *c.Point) {
+		if c.Point == nil {
+			return ErrInvalidInput
+		}
+		if r.GameType == "xiangqi" {
+			reason, ok := social.XiangqiTurn(r.Moves, *c.Point)
+			if !ok {
+				return ErrInvalidInput
+			}
+			r.charge(now)
+			r.Offer = nil
+			r.Moves = append(r.Moves, *c.Point)
+			if reason != "" {
+				r.finish(i, reason, now)
+			}
+			return nil
+		}
+		if *c.Point < 0 || *c.Point >= 225 || slices.Contains(r.Moves, *c.Point) {
 			return ErrInvalidInput
 		}
 		r.charge(now)
@@ -210,7 +240,7 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 			(c.Action != "rematch" && r.Phase != "playing") {
 			return ErrInvalidState
 		}
-		if c.Action == "undo" && len(r.Moves) < 1+(i+r.Black)%2 {
+		if c.Action == "undo" && len(r.Moves) < 1+(i+r.firstSeat())%2 {
 			return ErrInvalidState
 		}
 		// Offering a draw or takeback does not stop the clock.
@@ -278,13 +308,17 @@ func (r *gomokuRoom) bump(now int64) {
 	r.IdleUntil = now + ttl.Milliseconds()
 }
 
-func (s *Service) createGomoku(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
+func (s *Service) createBoardRoom(ctx context.Context, game, actor string, c GomokuCommand) (GomokuView, []string, error) {
 	var empty GomokuView
 	if !validBattleName(c.Title, 12) || !battlePassword.MatchString(c.Password) || !slices.Contains([]string{"host", "guest", "random"}, c.First) ||
 		!slices.Contains([]int{0, 30, 60}, c.Seconds) || len(c.RequestID) == 0 || len(c.RequestID) > 96 {
 		return empty, nil, ErrInvalidInput
 	}
-	r := gomokuRoom{GomokuState: GomokuState{Title: c.Title, First: c.First, Seconds: c.Seconds, Phase: "waiting", Moves: []int{}, Winner: -1}}
+	creator := actor
+	if game == "xiangqi" {
+		creator = "xiangqi:" + actor
+	}
+	r := gomokuRoom{GomokuState: GomokuState{GameType: game, Title: c.Title, First: c.First, Seconds: c.Seconds, Phase: "waiting", Moves: []int{}, Winner: -1}}
 	if err := r.seat(actor, c); err != nil {
 		return empty, nil, err
 	}
@@ -307,7 +341,7 @@ func (s *Service) createGomoku(ctx context.Context, actor string, c GomokuComman
 		return empty, nil, err
 	}
 	var prior []byte
-	err = tx.QueryRowContext(ctx, "SELECT state,invitation FROM gomoku_rooms WHERE creator=? AND request_id=?", actor, c.RequestID).Scan(&prior, &invitation)
+	err = tx.QueryRowContext(ctx, "SELECT state,invitation FROM gomoku_rooms WHERE creator=? AND request_id=?", creator, c.RequestID).Scan(&prior, &invitation)
 	if err == nil {
 		var existing gomokuRoom
 		if err = json.Unmarshal(prior, &existing); err != nil {
@@ -328,7 +362,7 @@ func (s *Service) createGomoku(ctx context.Context, actor string, c GomokuComman
 		return empty, nil, err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO gomoku_rooms(code,invitation,creator,request_id,password_hash,state,expires_at)
- VALUES(?,?,?,?,?,?,?)`, r.Code, invitation, actor, c.RequestID, hash, raw, r.IdleUntil)
+ VALUES(?,?,?,?,?,?,?)`, r.Code, invitation, creator, c.RequestID, hash, raw, r.IdleUntil)
 	if err != nil {
 		return empty, nil, err
 	}
@@ -341,6 +375,12 @@ func (s *Service) createGomoku(ctx context.Context, actor string, c GomokuComman
 // Gomoku serializes moves, clock expiry and offers in one transaction. Replaying
 // a move can only hit a stale version. Joining twice restores the original seat.
 func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
+	return s.boardGame(ctx, "gomoku", actor, c)
+}
+func (s *Service) Xiangqi(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
+	return s.boardGame(ctx, "xiangqi", actor, c)
+}
+func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCommand) (GomokuView, []string, error) {
 	var empty GomokuView
 	if actor == "" {
 		return empty, nil, ErrUnauthorized
@@ -348,7 +388,7 @@ func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (Go
 	c.Name = strings.TrimSpace(c.Name)
 	c.Title = strings.TrimSpace(c.Title)
 	if c.Action == "create" {
-		return s.createGomoku(ctx, actor, c)
+		return s.createBoardRoom(ctx, game, actor, c)
 	}
 	if c.Invite == "" && !battleCode.MatchString(c.Code) {
 		return empty, nil, ErrInvalidInput
@@ -357,7 +397,7 @@ func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (Go
 		// Verify outside the single score DB connection. Look up the same immutable
 		// invitation afterwards, in case the six-digit code expired during bcrypt.
 		var hash []byte
-		err := s.store.db.QueryRowContext(ctx, "SELECT invitation,password_hash FROM gomoku_rooms WHERE code=? AND expires_at>?", c.Code, s.now().UnixMilli()).Scan(&c.Invite, &hash)
+		err := s.store.db.QueryRowContext(ctx, "SELECT invitation,password_hash FROM gomoku_rooms WHERE code=? AND expires_at>? AND COALESCE(json_extract(CAST(state AS TEXT),'$.gameType'),'gomoku')=?", c.Code, s.now().UnixMilli(), game).Scan(&c.Invite, &hash)
 		if errors.Is(err, sql.ErrNoRows) {
 			return empty, nil, ErrRoomNotFound
 		}
@@ -390,6 +430,12 @@ func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (Go
 	var r gomokuRoom
 	if err = json.Unmarshal(raw, &r); err != nil {
 		return empty, nil, err
+	}
+	if r.GameType == "" {
+		r.GameType = "gomoku"
+	}
+	if r.GameType != game {
+		return empty, nil, ErrRoomNotFound
 	}
 	i := slices.Index(r.Actors, actor)
 	if r.Phase == "closed" {

@@ -18,6 +18,7 @@ import (
 
 func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST /api/v1/miniprogram/gomoku", s.withOptionalAuth(s.withAPIPipeline(s.handleGomoku)))
+	mux.HandleFunc("POST /api/v1/miniprogram/xiangqi", s.withOptionalAuth(s.withAPIPipeline(s.handleXiangqi)))
 	mux.HandleFunc("GET /api/v1/miniprogram/game-history", s.withAuth(s.withAPIPipeline(s.handleGameHistory)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))

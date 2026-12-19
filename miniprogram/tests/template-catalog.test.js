@@ -10,10 +10,10 @@ const { withTemplate } = require("../utils/template-host");
 
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.length, 49);
+  assert.equal(pages.length, 50);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
-  assert.equal(studio.pagesFor({ owner: true }).length, 49);
+  assert.equal(studio.pagesFor({ owner: true }).length, 50);
   assert.ok(studio.pagesFor({}).every(p => !p.ownerOnly));
   let definition;
   global.Page = page => { definition = page; };

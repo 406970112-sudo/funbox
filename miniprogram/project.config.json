@@ -29,6 +29,7 @@
     ],
     "include": [
       { "value": "packages/gomoku/art", "type": "folder" },
+      { "value": "packages/xiangqi/art", "type": "folder" },
       { "value": "assets/score-invites", "type": "folder" },
       { "value": "pages/profile-settings/avatars", "type": "folder" },
       {

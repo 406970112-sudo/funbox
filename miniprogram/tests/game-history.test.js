@@ -246,7 +246,7 @@ test("五子棋按所选时段统计全部胜负和，单局能逐手复盘，�
   assert.equal(page.data.stats, null);
 });
 
-test("其他游戏与五子棋共用游戏列表和统计，只有五子棋展示棋谱", async () => {
+test("未接入棋谱的游戏与五子棋共用游戏列表和统计，只有支持复盘的记录展示棋谱", async () => {
   accessToken = "other-games";
   const page = createPage();
   gameResponse = {
@@ -366,4 +366,44 @@ test("只分牌局与游戏，本机和在线对局穿插时跨页不重不漏�
   await page.retryLoad();
   assert.equal(page.data.matches.length, 0);
   assert.equal(accessToken, "");
+});
+
+test("从象棋大厅直接打开游戏战绩，好友、人机和五子棋一起统计，按执子方向复盘", async () => {
+  const { savePractice } = require("../utils/gomoku-practice");
+  accessToken = "xiangqi-history";
+  const page = createPage({ reduceMotion:true });
+  page.onLoad({game:"games"});
+  const now = Date.now();
+  savePractice("xiangqi-history-id", {
+    gameType:"xiangqi", phase:"result", mode:"ai", level:"hard", me:0, black:1, winner:0, reason:"将死",
+    members:[{name:"我"},{name:"小橘"}], elapsed:[1000,2000], moves:[7069],
+  },now);
+  gameResponse = {
+    total:2, wins:1, losses:1, draws:0,
+    matches:[
+      { ...chess, id:75, finishedAt:now-1, gameType:"xiangqi", outcome:"loss", reason:"将死", details:{black:true,moves:[7069,1982]} },
+      { ...chess, finishedAt:now-2 },
+    ],
+  };
+  await page.loadPage(1);
+  assert.equal(page.data.activeGame,"games");
+  assert.deepEqual(page.data.stats,{wins:2,losses:1,draws:0,rate:"67%"});
+  assert.deepEqual(page.data.matches.map(m=>m.gameName),["中国象棋","中国象棋","五子棋"]);
+  assert.deepEqual(page.data.matches.map(m=>m.mode),["人机 · 高手","好友",undefined]);
+  page.toggleReplay(event({id:75}));
+  assert.equal(page.data.replay.cells[7].glyph,"砲");
+  page.seekReplay(event({delta:"-1"}));
+  assert.equal(page.data.replay.notation,"炮二平三");
+  assert.equal(page.data.replay.cells[7].glyph,"馬");
+  page.seekReplay({...event({}),detail:{value:0}});
+  assert.equal(page.data.replay.cells[19].glyph,"炮");
+  page.toggleReplay(event({id:page.data.matches[0].id}));
+  assert.equal(page.data.replay.cells[69].glyph,"炮");
+});
+
+test("未登录时从象棋页查看最近牌局，模板拦截后仍保留游戏分类", () => {
+  const page = createPage();
+  page._tplOptions = { game: "games" };
+  page.redirectToAuth();
+  assert.equal(decodeURIComponent(redirects.at(-1).url.split("returnTo=")[1]), "/pages/game-history/index?game=games");
 });

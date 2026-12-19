@@ -184,30 +184,14 @@ func xiangqiSquareAttacked(board []*xiangqiPiece, col, row int, byColor string) 
 }
 
 func xiangqiFindRookAttack(board []*xiangqiPiece, col, row int, byColor string) bool {
-	directions := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-	for _, direction := range directions {
-		nextRow := row + direction[0]
-		nextCol := col + direction[1]
-		seen := 0
-		for xiangqiInside(nextCol, nextRow) {
-			piece := board[xiangqiIndex(nextCol, nextRow)]
-			if piece != nil {
-				seen++
-				if seen == 1 {
-					if piece.Color == byColor && piece.Type == xiangqiRook {
-						return true
-					}
-					nextRow += direction[0]
-					nextCol += direction[1]
-					continue
-				}
-				if piece.Color == byColor && piece.Type == xiangqiRook {
+	for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		for x, y := col+d[0], row+d[1]; xiangqiInside(x, y); x, y = x+d[0], y+d[1] {
+			if p := board[xiangqiIndex(x, y)]; p != nil {
+				if p.Color == byColor && p.Type == xiangqiRook {
 					return true
 				}
 				break
 			}
-			nextRow += direction[0]
-			nextCol += direction[1]
 		}
 	}
 	return false
@@ -246,8 +230,9 @@ func xiangqiFindHorseAttack(board []*xiangqiPiece, col, row int, byColor string)
 		{1, 2, 0, 1}, {-1, 2, 0, 1}, {1, -2, 0, -1}, {-1, -2, 0, -1},
 	}
 	for _, step := range steps {
-		legCol := col + step[2]
-		legRow := row + step[3]
+		// The leg is measured from the attacking horse, not the king.
+		legCol := col + step[0] - step[2]
+		legRow := row + step[1] - step[3]
 		if !xiangqiInside(legCol, legRow) || board[xiangqiIndex(legCol, legRow)] != nil {
 			continue
 		}
@@ -270,10 +255,10 @@ func xiangqiFindPawnAttack(board []*xiangqiPiece, col, row int, byColor string) 
 		forwardRow = row + 1
 	}
 	candidates := []xiangqiPosition{{Col: col, Row: forwardRow}}
-	if byColor == "black" && row <= 4 {
+	if byColor == "black" && row >= 5 {
 		candidates = append(candidates, xiangqiPosition{Col: col - 1, Row: row}, xiangqiPosition{Col: col + 1, Row: row})
 	}
-	if byColor == "red" && row >= 5 {
+	if byColor == "red" && row <= 4 {
 		candidates = append(candidates, xiangqiPosition{Col: col - 1, Row: row}, xiangqiPosition{Col: col + 1, Row: row})
 	}
 	for _, candidate := range candidates {
@@ -461,4 +446,43 @@ func xiangqiInsidePalace(col, row int, color string) bool {
 		return row >= 7 && row <= 9
 	}
 	return row >= 0 && row <= 2
+}
+
+// XiangqiTurn checks a new move against server-accepted moves, encoded as
+// 100*from+to on the 9x10 board, red at the bottom. A reason ends the game.
+func XiangqiTurn(moves []int, point int) (reason string, valid bool) {
+	board := xiangqiInitialBoard()
+	for _, m := range moves {
+		from, to := m/100, m%100
+		if m < 0 || from >= 90 || to >= 90 || board[from] == nil {
+			return "", false
+		}
+		board[to], board[from] = board[from], nil
+	}
+	from, to := point/100, point%100
+	side := "red"
+	if len(moves)%2 == 1 {
+		side = "black"
+	}
+	if point < 0 || from >= 90 || to >= 90 || board[from] == nil || board[from].Color != side {
+		return "", false
+	}
+	for _, m := range xiangqiPseudoMoves(board, xiangqiPosition{Col: from % 9, Row: from / 9}) {
+		if xiangqiIndex(m.To.Col, m.To.Row) != to {
+			continue
+		}
+		next := xiangqiApply(board, m)
+		if xiangqiInCheck(next, side) {
+			return "", false
+		}
+		other := xiangqiOpponent(side)
+		if len(xiangqiLegalMoves(next, other)) == 0 {
+			if xiangqiInCheck(next, other) {
+				return "将死", true
+			}
+			return "困毙", true
+		}
+		return "", true
+	}
+	return "", false
 }

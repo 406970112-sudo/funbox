@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-52 条路由中，首页、发现和我的三个底部导航页保持原生。其余 49 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+53 条路由中，首页、发现和我的三个底部导航页保持原生。其余 50 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 ## 主包 · 基础与反馈
 
@@ -88,4 +88,5 @@
 | `packages/discover/holidays/index` | [`tools.holidays`](../../backend/internal/miniadmin/pilots/tools.holidays.json) | 节假日。年份摘要、假日卡、来源与说明 | 日历计算、调休筛选、跨日刷新、倒计时动效、复制与分享 |
 | `packages/discover/party/index` | [`tools.party`](../../backend/internal/miniadmin/pilots/tools.party.json) | 聚会决定器。模式和活动区块 | 加速度监听、转盘测量、随机结果、动画与资源释放 |
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |
+| `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、同屏、房间同步、计时、分享、扫码、战绩与复盘 |
 | `packages/three-card/table/index` | [`game.threeCard`](../../backend/internal/miniadmin/pilots/game.threeCard.json) | 好友对战。建房、等待、牌桌、操作与结算文案 | 联机同步、座位权限、发牌、计时、表决、分享和战报 |

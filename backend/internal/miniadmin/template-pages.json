@@ -726,6 +726,15 @@
     "noCover": true
   },
   {
+    "key": "game.xiangqi",
+    "route": "packages/xiangqi/table/index",
+    "title": "中国象棋",
+    "group": "好友对战",
+    "feature": "xiangqi",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
     "key": "game.threeCard",
     "route": "packages/three-card/table/index",
     "title": "炸金花 · 好友对战",

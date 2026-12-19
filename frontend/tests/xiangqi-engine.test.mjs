@@ -115,12 +115,19 @@ test('legal moves escape check and checkmate ends the game', () => {
   assert.ok(legal.every((move) => !isXiangqiInCheck(applyXiangqiMove(board, move), 'red')));
   assert.ok(legal.length > 0);
 
-  const mated = boardFrom([
+  const defended = boardFrom([
     [4, 0, 'black', 'K'],
     [3, 0, 'black', 'A'],
     [5, 0, 'black', 'A'],
     [4, 1, 'red', 'R'],
     [4, 2, 'red', 'R'],
+  ]);
+  assert.equal(generateXiangqiLegalMoves(defended, 'black').length, 2);
+  const mated = boardFrom([
+    [4, 0, 'black', 'K'],
+    [0, 0, 'red', 'R'],
+    [1, 1, 'red', 'R'],
+    [3, 9, 'red', 'K'],
   ]);
   assert.equal(generateXiangqiLegalMoves(mated, 'black').length, 0);
   const state = createXiangqiState();
@@ -211,4 +218,19 @@ test('move notation reads as Chinese chess notation', () => {
   ]);
   const move = { col: 5, from: { col: 1, row: 7 }, row: 7 };
   assert.equal(getXiangqiMoveNotation(board, move), '炮八平四');
+});
+
+test('attacks respect blockers, the attacking horse leg and pawns across the river', () => {
+  const king = [4, 9, 'red', 'K'];
+  const check = (...pieces) => isXiangqiInCheck(boardFrom([king, ...pieces]), 'red');
+  assert.equal(check([4, 6, 'black', 'R'], [4, 8, 'red', 'A']), false);
+  assert.equal(check([6, 8, 'black', 'H'], [5, 8, 'red', 'R']), false);
+  assert.equal(check([6, 8, 'black', 'H'], [5, 9, 'red', 'A']), true);
+  assert.equal(check([3, 9, 'black', 'P']), true);
+  assert.equal(isXiangqiInCheck(boardFrom([[4, 0, 'black', 'K'], [3, 0, 'red', 'P']]), 'black'), true);
+});
+
+test('vertical move notation counts the distance travelled', () => {
+  const move = { from: { col: 0, row: 6 }, col: 0, row: 5 };
+  assert.equal(getXiangqiMoveNotation(createInitialXiangqiBoard(), move), '兵九进一');
 });

@@ -1,4 +1,5 @@
 const { listGameHistory } = require("../../utils/score-api");
+const xiangqi = require("../../utils/xiangqi-board");
 const { listPractice } = require("../../utils/gomoku-practice");
 const { formatHistoryTime } = require("../../utils/score-format");
 
@@ -6,10 +7,16 @@ const labels = { win: "胜", loss: "负", draw: "和" };
 const axis = Array.from({ length: 15 }, (_, i) => (i + 0.5) * 100 / 15);
 
 function gameDetails({ gameType, outcome, reason, details }) {
-  if (gameType !== "gomoku") return { gameName: gameType, reason, moves: [] };
+  const chess = gameType === "xiangqi";
+  if (!chess && gameType !== "gomoku") return { gameName: gameType, reason, moves: [] };
   if (reason === "认输" || reason === "超时") reason = (outcome === "win" ? "对手" : "我方") + reason;
   else if (reason === "五连") reason = outcome === "win" ? "我方五连" : "对手五连";
-  else if (reason === "和棋") reason = "满盘和棋";
+  else if (reason === "和棋" && !chess) reason = "满盘和棋";
+  if (chess) {
+    const level = { easy: "轻松", medium: "进阶", hard: "高手" }[details.level];
+    const mode = details.mode === "ai" ? "人机" + (level ? " · " + level : "") : details.mode === "local" ? "同屏" : "好友";
+    return { gameName: "中国象棋", mode, reason, black: details.black, moves: details.moves };
+  }
   return { gameName: "五子棋", reason, black: details.black, moves: details.moves };
 }
 
@@ -49,7 +56,11 @@ async function loadGames(userId, { from, offset, limit }) {
   };
 }
 
-function replayBoard(match) {
+function replayBoard(match, step = match.moves.length) {
+  if (match.gameType === "xiangqi") {
+    const { cells, notation } = xiangqi.diagram({ me: 0, black: match.black ? 0 : 1, moves: match.moves }, step);
+    return { id: match.id, cells, notation, step };
+  }
   const stones = match.moves.map((point, index) => ({
     point, x: axis[point % 15], y: axis[Math.floor(point / 15)], black: index % 2 === 0,
   }));

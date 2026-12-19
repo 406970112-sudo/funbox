@@ -174,6 +174,9 @@ module.exports = {
       success: (result) => {
         if (!canOpenFeatureEntry(this.data.roomJoinEntry)) return;
         const scannedValue = result.path || result.result || "";
+        const xiangqiLinks = require("./xiangqi-link");
+        const xiangqi = xiangqiLinks.inviteFrom(scannedValue);
+        if (xiangqi) return wx.navigateTo({ url: xiangqiLinks.invitePath(xiangqi.invite, xiangqi.from) });
         const chess = require("./gomoku-link");
         const gomoku = chess.inviteFrom(scannedValue);
         if (gomoku) return wx.navigateTo({ url: chess.invitePath(gomoku.invite, gomoku.from) });

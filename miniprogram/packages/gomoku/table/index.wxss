@@ -1,4 +1,5 @@
 @import "../../../templates/score-entry.wxss";
+@import "./lobby.wxss";
 
 page { height:100%; overflow:hidden; }
 .gomoku {
@@ -30,10 +31,6 @@ button {
 .card { background:var(--paper); border:1px solid var(--edge); box-shadow:0 6rpx 22rpx rgba(35,70,140,.045); border-radius:28rpx; }
 .ellipsis { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .setup { height:100%; position:relative; }
-.setup-body:not(.mahjong-page) { padding:20rpx 30rpx calc(36rpx + env(safe-area-inset-bottom)); }
-.intro { display:flex; justify-content:space-between; align-items:center; padding:0 6rpx; margin:0 0 30rpx; }
-.intro > view:first-child { min-width:0; word-break:break-all; }
-.headline { margin-top:21rpx; font-size:40rpx; font-weight:800; letter-spacing:-1rpx; line-height:1.32; }
 .sub { margin-top:9rpx; color:var(--muted); font-size:25rpx; }
 .art { flex:none; position:relative; overflow:hidden; width:192rpx; height:192rpx; }
 .art image { position:absolute; width:236%; height:236%; left:-12.24%; top:-15.78%; }
@@ -63,7 +60,7 @@ button {
 .chess-rules + .create-submit { margin-top:10rpx; }
 .secondary button,.actions button { flex:1; }
 .secondary image { width:42rpx; height:42rpx; margin-right:9rpx; flex:none; }
-.fields,.members { padding:6rpx 28rpx; margin:22rpx 0 0; }
+.fields { padding:6rpx 28rpx; margin:22rpx 0 0; }
 .fields label,.fields button.row { display:flex; align-items:center; justify-content:space-between; min-height:max(44px,90rpx); font-weight:600; }
 .fields label + label,.fields button.row { border-top:1px solid var(--fb-line); }
 .fields button.row { border-radius:0; }
@@ -73,18 +70,7 @@ button {
 .secondary button.link + button.link::before,.controls button + button::before { position:absolute; content:""; left:0; top:32%; height:36%; width:1px; background:var(--fb-line); }
 .gomoku .resume { margin:0 0 18rpx; font-size:27rpx; }
 .face { display:block; overflow:hidden; width:92rpx; height:92rpx; border-radius:50%; background:var(--light); }
-.ticket { padding:32rpx; background:linear-gradient(135deg,var(--paper),var(--light)); }
-.ticket .headline { margin:0; }
-.room-code { margin-top:18rpx; }
-.room-code text { color:var(--blue); font-size:38rpx; font-weight:800; letter-spacing:2rpx; }
-.members { text-align:center; padding:38rpx 24rpx; margin:24rpx 0 40rpx; }
 .heading { font-size:34rpx; font-weight:700; margin-bottom:24rpx; }
-.members .row { margin:36rpx 0; }
-.member { width:50%; min-width:0; font-weight:600; }
-.member .face { display:block; overflow:hidden; width:128rpx; height:128rpx; margin:0 auto 16rpx; }
-.member .empty { line-height:128rpx; font-size:60rpx; background:var(--light); color:var(--blue); border-radius:50%; }
-.member .ellipsis { margin:0 12rpx; }
-.secondary.invite { margin:24rpx 0; }
 .waiting { margin:28rpx 0; text-align:center; }
 
 /* A single square in full view. On zoom the viewport uses the remaining height. */

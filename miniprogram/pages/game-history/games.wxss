@@ -1,3 +1,4 @@
+@import "../../templates/xiangqi-board.wxss";
 .partial-note {
   display: block;
   margin: -6rpx 0 20rpx;
@@ -103,3 +104,7 @@
   font-weight: 700;
 }
 .step-button[disabled] { background: #f1f4f9; color: #8997ac; }
+
+.replay-chess { position:relative; width:100%; padding-bottom:106.5%; font-size:5.4vw; pointer-events:none; }
+.replay-chess > view { position:absolute; inset:0; }
+.replay-notation { text-align:center; margin-top:22rpx; color:var(--fb-ink); font-size:26rpx; font-weight:600; }

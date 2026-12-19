@@ -11,13 +11,14 @@ function listPractice(id, from) {
 }
 
 function savePractice(id, game, finishedAt) {
-  if (!id || game.mode !== "ai" || game.phase !== "result") return;
+  if (!id || !["ai", "local"].includes(game.mode) || game.phase !== "result") return;
+  const chess = game.gameType === "xiangqi";
   const record = {
-    id: "local-" + finishedAt, gameType: "gomoku", finishedAt,
+    id: (chess ? "local-xq-" : "local-") + finishedAt, gameType: chess ? "xiangqi" : "gomoku", finishedAt,
     outcome: game.winner < 0 ? "draw" : game.me === game.winner ? "win" : "loss",
     opponent: game.members[1 - game.me].name, reason: game.reason,
     durationMs: game.elapsed[0] + game.elapsed[1],
-    details: { black: game.black === game.me, moves: game.moves.slice() },
+    details: { ...(chess ? { mode: game.mode, level: game.level } : {}), black: game.black === game.me, moves: game.moves.slice() },
   };
   wx.setStorageSync(storageKey(id), [record, ...listPractice(id)].slice(0, LIMIT));
 }

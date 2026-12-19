@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -9,7 +10,16 @@ import (
 )
 
 func (s *Server) handleGomoku(w http.ResponseWriter, r *http.Request) {
-	if !s.allowBattleFeature(w, r, "gomoku") {
+	s.handleBoardGame(w, r, "gomoku", "gm", s.scoreService.Gomoku)
+}
+func (s *Server) handleXiangqi(w http.ResponseWriter, r *http.Request) {
+	s.handleBoardGame(w, r, "xiangqi", "xq", s.scoreService.Xiangqi)
+}
+
+type boardCommand func(context.Context, string, score.GomokuCommand) (score.GomokuView, []string, error)
+
+func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, prefix string, run boardCommand) {
+	if !s.allowBattleFeature(w, r, game) {
 		return
 	}
 	var c score.GomokuCommand
@@ -25,9 +35,9 @@ func (s *Server) handleGomoku(w http.ResponseWriter, r *http.Request) {
 	if action == "qr" || action == "ticket" {
 		c.Action = "sync"
 	}
-	v, targets, err := s.scoreService.Gomoku(r.Context(), actor, c)
+	v, targets, err := run(r.Context(), actor, c)
 	for _, target := range targets {
-		s.realtimeHub.Publish("gomoku:"+target, realtime.Event{Type: "gomoku.updated", Data: map[string]any{"roomId": v.Code, "roomVersion": v.Version}})
+		s.realtimeHub.Publish(game+":"+target, realtime.Event{Type: game + ".updated", Data: map[string]any{"roomId": v.Code, "roomVersion": v.Version}})
 	}
 	if errors.Is(err, score.ErrVersionConflict) {
 		writeJSON(w, 409, map[string]string{"error": "score_version_conflict"})
@@ -48,10 +58,10 @@ func (s *Server) handleGomoku(w http.ResponseWriter, r *http.Request) {
 			s.writeScoreError(w, score.ErrForbidden)
 			return
 		}
-		if !s.allowRateLimitedRequest(w, r, "gomoku-ticket:"+actor) {
+		if !s.allowRateLimitedRequest(w, r, game+"-ticket:"+actor) {
 			return
 		}
-		ticket, _, err := s.realtimeHub.IssueTicket("gomoku:" + actor)
+		ticket, _, err := s.realtimeHub.IssueTicket(game + ":" + actor)
 		if err != nil {
 			s.writeScoreError(w, err)
 			return
@@ -64,7 +74,7 @@ func (s *Server) handleGomoku(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		q := r.URL.Query()
-		image, err := s.scoreService.BattleCode(r.Context(), "gm"+q.Get("placement")[:1]+"_"+v.Invite, q.Get("envVersion"))
+		image, err := s.scoreService.BattleCode(r.Context(), prefix+q.Get("placement")[:1]+"_"+v.Invite, q.Get("envVersion"))
 		if err != nil {
 			s.writeScoreError(w, err)
 			return

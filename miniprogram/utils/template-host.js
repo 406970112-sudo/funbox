@@ -19,6 +19,10 @@ function placementFor(entry, options) {
     }
     return ["score.mahjong", "score.general", "score.poker"].includes(origin) ? "score" : "home";
   }
+  if (entry.key === "game.xiangqi" && (options.invite || options.scene)) {
+    const link = require("./xiangqi-link").inviteFrom(options.invite || options.scene);
+    if (link) return link.from;
+  }
   if (entry.key === "game.gomoku" && (options.invite || options.scene)) {
     const link = require("./gomoku-link").inviteFrom(options.invite || options.scene);
     if (link) return link.from;

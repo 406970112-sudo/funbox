@@ -1,3 +1,4 @@
+<import src="/templates/xiangqi-board.wxml" />
 <view wx:if="{{partial}}" class="partial-note" bindtap="retryLoad" role="button">网络异常，仅显示本机战绩 · 点击重试</view>
 <view wx:if="{{!matches.length}}" class="state-card fb-card">
   <text class="empty-title">暂无游戏战绩</text>
@@ -38,6 +39,7 @@
               <view class="side-stone {{item.black ? 'stone-black' : 'stone-white'}}" aria-hidden="true"></view>
               <text>我执{{item.black ? '黑' : '白'}} · {{item.moves.length}} 手 ·</text>
             </block>
+            <text wx:if="{{item.gameType === 'xiangqi'}}">{{item.mode}} · 我执{{item.black ? '黑' : '红'}} · {{item.moves.length}} 手 ·</text>
             <text>{{item.duration}}</text>
           </view>
           <view class="game-row game-time">
@@ -47,7 +49,13 @@
         </view>
       </view>
       <view wx:if="{{replay && replay.id === item.id}}" class="replay">
-        <view class="replay-board" aria-label="五子棋复盘，第 {{replay.step}} 手">
+        <block wx:if="{{item.gameType === 'xiangqi'}}">
+          <view class="replay-chess" aria-label="象棋复盘，第 {{replay.step}} 手">
+            <view><template is="xiangqi-board" data="{{cells:replay.cells}}" /></view>
+          </view>
+          <view class="replay-notation">{{replay.notation}}</view>
+        </block>
+        <view wx:else class="replay-board" aria-label="五子棋复盘，第 {{replay.step}} 手">
           <block wx:for="{{replay.axis}}" wx:for-item="offset" wx:key="*this">
             <view class="board-line board-row" style="top:{{offset}}%;"></view>
             <view class="board-line board-column" style="left:{{offset}}%;"></view>

@@ -75,6 +75,7 @@
       ]
     },
     { "root": "packages/gomoku", "pages": ["table/index"] },
+    { "root": "packages/xiangqi", "pages": ["table/index"] },
     { "root": "packages/three-card", "pages": ["table/index"] },
     {
       "root": "packages/points",

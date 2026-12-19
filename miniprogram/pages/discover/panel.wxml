@@ -54,6 +54,7 @@
         >
           <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
           <view wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon"><template is="gomoku-icon" /></view>
+          <view wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon"><template is="xiangqi-icon" /></view>
           <image wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
           <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
           <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>
@@ -89,6 +90,7 @@
           <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: featureEntries.memes}}" />
           <template wx:elif="{{item.id === 'party'}}" is="discover-party" />
           <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
+          <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
           <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{status: featureEntries.threeCard}}" />
           <template wx:elif="{{item.id === 'meetups'}}" is="discover-meetups" data="{{status: featureEntries.meetups}}" />
         </view>
@@ -149,6 +151,10 @@
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
         <template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
       </view>
+      <view wx:if="{{featureEntries.xiangqi && featureEntries.xiangqi !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+        <template is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
+      </view>
       <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-battle" data="{{status: featureEntries.threeCard}}" />
@@ -190,6 +196,10 @@
       <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
         <template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
+      </view>
+      <view wx:if="{{featureEntries.xiangqi && featureEntries.xiangqi !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+        <template is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
       </view>
       <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>

@@ -9,11 +9,11 @@
   </view>
 </template>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" class="gomoku {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view wx:if="{{tplReady}}" class="gomoku {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}} {{phase === 'waiting' ? 'room-lobby' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
     <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
-    <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+    <view class="snow-layer"><fb-snow active="{{isWinter}}" motion="{{snowMotion}}" /></view>
     <scroll-view scroll-y class="setup">
       <view class="setup-body {{phase === 'entry' ? 'mahjong-page entry-theme-general' : ''}}">
         <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
@@ -72,35 +72,44 @@
             </view>
           </view>
           <block wx:elif="{{region.type === 'seats' && phase === 'waiting'}}">
-            <view class="intro ticket card{{region.skin}}">
-              <view>
+            <view class="ticket card row{{region.skin}}">
+              <view class="ticket-info">
                 <view class="headline">{{roomTitle}}</view>
-                <view class="room-code">房间码　<text>{{code}}</text></view>
+                <view class="room-code row">房间码<text>{{code}}</text></view>
                 <view wx:if="{{roomPassword}}" class="sub">密码　{{roomPassword}}</view>
               </view>
-              <view class="art"><image src="/packages/gomoku/art/pieces.png" /></view>
+              <view class="art" aria-hidden="true"><image src="/packages/gomoku/art/pieces.png" /></view>
             </view>
             <view class="card members">
-              <view class="heading">{{region.title}} · {{seats}} / 2</view>
-              <view class="row">
+              <view class="room-status row">{{region.title}}<text class="seat-count">{{seats}} / 2</text></view>
+              <view class="seats row">
                 <view wx:for="{{players}}" wx:key="seat" class="member">
                   <image wx:if="{{item.seat < seats}}" class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError"/>
-                  <button wx:else class="face empty" open-type="share">＋</button>
-                  <view class="ellipsis">{{item.name}}{{index === 0 ? '（我）' : ''}}</view>
-                  <text class="sub">{{item.seat === 0 ? '房主' : seats === 2 ? '已准备' : '待加入'}}</text>
+                  <button wx:else class="face empty" open-type="share" aria-label="{{region.invite}}" hover-class="fb-tap-btn" />
+                  <view class="member-name row"><text class="ellipsis">{{item.name}}</text><text wx:if="{{index === 0}}">（我）</text></view>
+                  <view class="sub {{item.seat === 0 ? 'host' : ''}}">{{item.seat === 0 ? '房主' : seats === 2 ? '已准备' : '待加入'}}</view>
                 </view>
+                <text class="versus" aria-hidden="true">VS</text>
               </view>
-              <view class="sub">{{roomFirst}} · {{roomLimit}} · 黑棋先行</view>
+              <view class="room-rules row">
+                <view class="row"><view class="order-icon" aria-hidden="true"><view/><view/></view>{{roomFirst}}</view>
+                <view class="row"><view class="clock-icon" aria-hidden="true"/>{{roomLimit}}</view>
+                <view class="row"><view class="stone-icon" aria-hidden="true"/>黑棋先行</view>
+              </view>
             </view>
             <block wx:if="{{owner}}">
-              <view wx:if="{{seats === 1}}" class="row secondary invite">
-                <button class="soft" bindtap="showQr">显示邀请码</button>
-                <button class="primary" open-type="share">{{region.invite}}</button>
-              </view>
-              <button class="primary" disabled="{{seats !== 2 || busy}}" bindtap="startRoom">{{region.start}}</button>
+              <block wx:if="{{seats === 1}}">
+                <button class="primary room-action" open-type="share" hover-class="fb-tap-btn">
+                  <view class="invite-icon" aria-hidden="true"><view/></view>{{region.invite}}
+                </button>
+                <button class="room-action room-qr" bindtap="showQr" hover-class="fb-tap-btn">
+                  <view class="qr-icon" aria-hidden="true"><view/><view/><view/><view/></view>显示邀请码
+                </button>
+              </block>
+              <button wx:elif="{{seats === 2}}" class="primary room-action" disabled="{{busy}}" loading="{{busy}}" bindtap="startRoom" hover-class="fb-tap-btn">{{region.start}}</button>
             </block>
-            <view wx:else class="sub waiting">已入座，等待房主开局</view>
-            <button class="link" data-action="leave" bindtap="confirmAction">{{owner ? '解散房间' : '退出房间'}}</button>
+            <view wx:else class="waiting guest-waiting">已入座，等待房主开局</view>
+            <button class="room-leave" data-action="leave" bindtap="confirmAction" hover-class="fb-tap-btn">{{owner ? '解散房间' : '退出房间'}}</button>
           </block>
         </block>
       </view>

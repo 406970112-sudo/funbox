@@ -100,6 +100,8 @@ func (c *Client) GenerateBattle(ctx context.Context, scene, env string) ([]byte,
 	cfg.Page = "packages/three-card/table/index"
 	if strings.HasPrefix(scene, "gm") {
 		cfg.Page = "packages/gomoku/table/index"
+	} else if strings.HasPrefix(scene, "xq") {
+		cfg.Page = "packages/xiangqi/table/index"
 	}
 	switch env {
 	case "trial", "develop", "release":

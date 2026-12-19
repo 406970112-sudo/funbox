@@ -8,7 +8,6 @@ const examples = [
   [6473,120,8869,724,5445,1928,5647,3544,6253,4453,8771,2534,6051,9,5849,3140,4940,5362,7376,2413,4039,222,4536,2819,3940,6271,7052,2736,8265,3645,8987,3342,5142,2242,8145,3431,4509,3176,6576],
 ];
 const unpack = moves => moves.map(n => [Math.floor(n / 100), n % 100]);
-export const puzzle = unpack([6401,2521,7067,2122,6731,513,103,1918]);
 export const levels = { easy:'轻松', medium:'进阶', hard:'高手' };
 export const modes = { friend:'好友对战', ai:'人机练习' };
 export const outcomes = { win:'胜利', loss:'落败', draw:'和棋' };

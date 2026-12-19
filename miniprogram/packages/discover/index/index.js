@@ -48,6 +48,7 @@ Page(withTemplate("tools.directory", {
   openMemes() { this.openTool("memes"); },
 
   openGomoku() { this.openTool("gomoku"); },
+  openXiangqi() { this.openTool("xiangqi"); },
   openBattle() { this.openTool("threeCard"); },
   openMeetups() { this.openTool("meetups"); },
 

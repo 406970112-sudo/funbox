@@ -17,7 +17,8 @@ const messages = {
 };
 const errorText = (e) => messages[e.code] || "网络异常，请稍后重试";
 const guestKey = "funbox.three-card.guest.v1";
-const battleStorage = (userId, game) => (game === "gomoku" ? "funbox.gomoku.last." : "funbox.three-card.last.") + (userId || "guest");
+const endpoint = game => ["gomoku", "xiangqi"].includes(game) ? game : "three-card";
+const battleStorage = (userId, game) => "funbox." + endpoint(game) + ".last." + (userId || "guest");
 const requestId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
 let pendingKey;
@@ -38,7 +39,7 @@ function session(placement, game) {
   function current() {
     return token === getAccessToken() && (token ? user?.id === getStoredUser()?.id : guest === wx.getStorageSync(guestKey));
   }
-  const path = (game === "gomoku" ? "/miniprogram/gomoku?placement=" : "/miniprogram/three-card?placement=") + placement;
+  const path = "/miniprogram/" + endpoint(game) + "?placement=" + placement;
   async function send(data) {
     const header = {};
     if (!token) {

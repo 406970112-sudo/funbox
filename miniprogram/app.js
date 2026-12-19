@@ -11,6 +11,7 @@ const SHARED_FEATURE_ROUTES = [
   ["packages/discover/holidays/", "holidays"],
   ["packages/meetups/", "meetups"],
   ["packages/gomoku/", "gomoku"],
+  ["packages/xiangqi/", "xiangqi"],
   ["packages/three-card/", "three-card"],
 ];
 

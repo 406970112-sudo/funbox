@@ -57,6 +57,10 @@ func (r *gomokuRoom) persist(ctx context.Context, tx *sql.Tx) error {
 	if err != nil || r.finishedAt == 0 {
 		return err
 	}
+	game := r.GameType
+	if game == "" {
+		game = "gomoku"
+	}
 	for i, actor := range r.Actors {
 		id, account := strings.CutPrefix(actor, "u:")
 		if !account || id == "" {
@@ -73,7 +77,7 @@ func (r *gomokuRoom) persist(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 		if err := saveGameResult(ctx, tx, id, GameResult{
-			GameType: "gomoku", FinishedAt: r.finishedAt, Outcome: outcome, Opponent: r.Members[1-i].Name,
+			GameType: game, FinishedAt: r.finishedAt, Outcome: outcome, Opponent: r.Members[1-i].Name,
 			Reason: r.Reason, DurationMS: r.Elapsed[0] + r.Elapsed[1], Details: details,
 		}); err != nil {
 			return err

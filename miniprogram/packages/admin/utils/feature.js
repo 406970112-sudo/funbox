@@ -1,7 +1,7 @@
 const { PLACEMENT_LABELS, AUDIENCE_LABELS } = require("./admin");
 
 function placementLabel(feature, id) {
-  if (feature.id === "gomoku" && id === "home") return "首页输码和回桌";
+  if (["gomoku", "xiangqi"].includes(feature.id) && id === "home") return "首页输码和回桌";
   return PLACEMENT_LABELS[id] || id;
 }
 

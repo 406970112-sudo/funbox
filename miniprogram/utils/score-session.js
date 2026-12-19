@@ -115,7 +115,7 @@ function saveRecentBattleRoom(room, gameType = "threeCard") {
 
 function battleCard(room, userId, gameType = "threeCard") {
   return {
-    roomId: room.code, name: room.title || (gameType === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"), gameType,
+    roomId: room.code, name: room.title || (gameType === "xiangqi" ? "中国象棋" : gameType === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"), gameType,
     status: room.hand || room.phase === "playing" ? "active" : "waiting", credentialKind: "battle", userId,
   };
 }

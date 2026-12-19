@@ -45,6 +45,10 @@ Page(withTemplate("score.history", {
     reduceMotion: false,
   },
 
+  onLoad(options = {}) {
+    if (options.game === "games") this.setData({ activeGame: "games" });
+  },
+
   onShow() {
     this._opening = false;
     this.setData({ motionClass: motionClass(), reduceMotion: reduceMotionEnabled() });
@@ -80,9 +84,12 @@ Page(withTemplate("score.history", {
   redirectToAuth() {
     if (this.redirecting) return;
     this.redirecting = true;
+    // A guest can be redirected by the template gate before onLoad runs.
+    const games = this.data.activeGame === "games" || (!this._tplLoaded && this._tplOptions?.game === "games");
+    const returnTo = "/pages/game-history/index" + (games ? "?game=games" : "");
     clearSession();
     wx.redirectTo({
-      url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/pages/game-history/index")}`,
+      url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(returnTo)}`,
     });
   },
 
@@ -170,20 +177,24 @@ Page(withTemplate("score.history", {
   toggleReplay(event) {
     if (this._historyToken !== getAccessToken()) return;
     const match = this.data.matches.find(m => m.id === event.currentTarget.dataset.id);
-    if (match?.gameType !== "gomoku" || !match.moves.length) return;
+    if (!["gomoku", "xiangqi"].includes(match?.gameType) || !match.moves.length) return;
     const replay = this.data.replay?.id === match.id ? null : replayBoard(match);
     this.setData({ replay }, () => {
       if (replay && !this.data.reduceMotion) wx.pageScrollTo?.({ selector: "#match-" + replay.id, duration: 180 });
     });
   },
 
+  tapCell() {}, // Shared chess board is read-only in history.
+
   seekReplay(event) {
     const replay = this.data.replay;
     if (!replay || this._historyToken !== getAccessToken()) return;
     const delta = event.currentTarget.dataset.delta;
     const step = delta == null ? event.detail.value : replay.step + Number(delta);
-    if (Number.isInteger(step) && step >= 0 && step <= replay.stones.length) {
-      this.setData({ "replay.step": step });
+    const match = this.data.matches.find(m => m.id === replay.id);
+    if (match && Number.isInteger(step) && step >= 0 && step <= match.moves.length) {
+      if (match.gameType === "xiangqi") this.setData({ replay: replayBoard(match, step) });
+      else this.setData({ "replay.step": step });
     }
   },
 

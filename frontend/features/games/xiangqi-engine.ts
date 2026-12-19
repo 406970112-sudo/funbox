@@ -31,6 +31,7 @@ export type XiangqiState = {
 
 export type XiangqiAiOptions = {
   now?: () => number;
+  timeBudgetMs?: number;
   random?: () => number;
 };
 
@@ -347,7 +348,8 @@ export function chooseXiangqiAiMove(
     return null;
   }
 
-  const config = AI_CONFIG[difficulty];
+  const defaults = AI_CONFIG[difficulty];
+  const config = { ...defaults, timeBudgetMs: options.timeBudgetMs ?? defaults.timeBudgetMs };
   const ranked = rankMoves(board, legalMoves, color);
   const best = ranked[0];
 
@@ -403,8 +405,9 @@ export function getXiangqiMoveNotation(
   const toFile = piece.color === 'red' ? 9 - move.col : move.col + 1;
   const backward = piece.color === 'red' ? move.row > move.from.row : move.row < move.from.row;
   const forward = piece.color === 'red' ? move.row < move.from.row : move.row > move.from.row;
-  const direction = backward ? '退' : forward ? '進' : '平';
-  return `${labels[piece.type]}${toChineseNumber(file)}${direction}${toChineseNumber(toFile)}`;
+  const direction = backward ? '退' : forward ? '进' : '平';
+  const destination = move.col === move.from.col ? Math.abs(move.row - move.from.row) : toFile;
+  return `${labels[piece.type]}${toChineseNumber(file)}${direction}${toChineseNumber(destination)}`;
 }
 
 function searchXiangqiMove(
@@ -454,7 +457,7 @@ function negamax(
   const moves = generateXiangqiLegalMoves(board, color);
 
   if (moves.length === 0) {
-    return isXiangqiInCheck(board, color) ? -WIN_SCORE - depth * 10 : 0;
+    return -WIN_SCORE - depth * 10;
   }
 
   if (depth <= 0 || now() >= deadline) {
@@ -750,19 +753,9 @@ function findRookAttack(
   for (const [rowStep, colStep] of directions) {
     let nextRow = row + rowStep;
     let nextCol = col + colStep;
-    let seen = 0;
     while (isInside(nextCol, nextRow)) {
       const piece = board[indexOf(nextCol, nextRow)];
       if (piece) {
-        seen += 1;
-        if (seen === 1) {
-          if (piece.color === byColor && piece.type === type) {
-            return true;
-          }
-          nextRow += rowStep;
-          nextCol += colStep;
-          continue;
-        }
         if (piece.color === byColor && piece.type === type) {
           return true;
         }
@@ -836,8 +829,8 @@ function findHorseAttack(
   ];
 
   for (const [colStep, rowStep, legColStep, legRowStep] of steps) {
-    const legCol = col + legColStep;
-    const legRow = row + legRowStep;
+    const legCol = col + colStep - legColStep;
+    const legRow = row + rowStep - legRowStep;
     if (!isInside(legCol, legRow) || board[indexOf(legCol, legRow)]) {
       continue;
     }
@@ -862,7 +855,7 @@ function findPawnAttack(
   const forwardRow = byColor === 'red' ? row + 1 : row - 1;
   const candidate: XiangqiPosition[] = [{ col, row: forwardRow }];
 
-  if (byColor === 'red' ? row >= 5 : row <= 4) {
+  if (byColor === 'red' ? row <= 4 : row >= 5) {
     candidate.push({ col: col - 1, row }, { col: col + 1, row });
   }
 

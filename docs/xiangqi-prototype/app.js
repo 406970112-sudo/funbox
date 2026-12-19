@@ -1,5 +1,8 @@
 const storeKey = 'funbox-xiangqi-review-v1';
-const defaults = () => ({ mode:'friend', title:'好友象棋局', me:'小明', password:'', first:'red', limit:30, level:'medium' });
+const defaults = () => ({
+  mode:'friend', title:'好友象棋局', me:'小明', password:String(Math.floor(100000 + Math.random()*900000)),
+  first:'red', limit:30, level:'medium',
+});
 const screens = [];
 const rooms = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -10,16 +13,27 @@ try {
   if (Array.isArray(past)) saved = past;
 } catch { /* Sandboxed previews can still play in memory. */ }
 const fixtures = samples();
-const historyItems = () => [...saved, ...fixtures];
+// Keep old practice puzzles in storage, outside the match list and totals.
+const historyItems = () => [...saved.filter(record => !record.puzzle), ...fixtures];
 function save(record) {
   saved = [record, ...saved].slice(0, 50);
   try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch { /* In-memory only. */ }
+  refreshHistory(record);
+}
+function refreshHistory(record) {
   for (const s of screens) if (s.page === 'history') {
     if (s.filter !== record.mode) s.filter = 'all';
     s.render();
     s.content.scrollTop = 0;
   }
 }
+window.addEventListener('storage',e => {
+  if (e.key !== storeKey || !e.newValue) return;
+  const records = JSON.parse(e.newValue);
+  if (!Array.isArray(records) || !records.length) return;
+  saved = records;
+  refreshHistory(saved[0]);
+});
 function toolsView() {
   document.body.classList.toggle('winter', winter);
   document.querySelector('#tools').innerHTML = `<label>${icon(winter?'snow':'sun')}
@@ -34,6 +48,8 @@ function toggleSound() {
 }
 function deal(side) { return side === 'random' ? (Math.random() < .5 ? 'red' : 'black') : side; }
 function clearTasks(s) {
+  clearTimeout(s.submitTimer);
+  s.submitTimer = null;
   clearTimeout(s.autoPlay);
   clearTimeout(s.notice);
   clearTimeout(s.replayTimer);
@@ -41,14 +57,38 @@ function clearTasks(s) {
   s.playing = false;
   s.toast.hidden = true;
 }
+function showOffer(receiver,sender,action) {
+  const name = action === 'draw' ? '求和' : '悔棋';
+  receiver.ask('对方申请'+name,'同意后将'+(action === 'draw' ? '以和棋结束本局。' : '撤回对方的上一手。'),'accept'+action,'同意');
+  receiver.pending = {sender,name};
+}
+function disconnectScreens() {
+  for (const s of screens) {
+    s.room?.withdraw?.();
+    if (s.room) s.room.withdraw = null;
+    s.peer?.disconnect?.();
+    s.pending = null;
+    s.visit?.close();
+    s.visit = null;
+  }
+}
 function resetScreens() {
+  disconnectScreens();
   rooms.clear();
+  const narrow = matchMedia('(max-width:979px)').matches;
+  const token = invitationToken(location.hash);
+  document.body.classList.toggle('guest-view',!!token);
   for (const s of screens) {
     clearTasks(s);
     s.form = defaults();
     s.game = s.peer = s.room = null;
     s.filter = 'all';
-    if (s.slot === 1) s.start({...defaults(),mode:'ai',limit:0},'demo');
+    if (token && s.slot === 1) {
+      s.show('entry');
+      openInvitation(s,token);
+    } else if (location.hash === '#room' && s.slot === (narrow ? 1 : 0)) s.createRoom();
+    else if (s.slot === 1 && (location.hash === '#room' || (location.hash === '#entry' && narrow))) s.show('entry');
+    else if (s.slot === 1) s.start({...defaults(),mode:'ai',limit:0},'demo');
     else s.show(s.slot === 0 ? 'entry' : 'history');
   }
   toolsView();
@@ -67,19 +107,32 @@ class Screen {
     this.el.addEventListener('click', e => {
       if (e.target === this.layer) return this.close();
       const button = e.target.closest('button');
-      if (!button || button.disabled) return;
+      if (!button || button.disabled || this.submitTimer) return;
       if (soundOn) wakeAudio();
       this.act(button.dataset.act,button.dataset);
     });
     this.el.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !this.layer.hidden) this.close();
-      if (e.key === 'Enter' && e.target.matches('.sheet input')) {
+      if (e.key === 'Enter' && !e.isComposing && e.target.matches('.layer input')) {
         e.preventDefault();
-        this.$('.sheet .primary')?.click();
+        this.$('.layer .primary, .layer .create-submit')?.click();
       }
     });
     this.el.addEventListener('input', e => {
       if (e.target.type === 'range') this.seek(+e.target.value, false, true);
+      if (e.target.matches('.create-input')) this.editorError('');
+    });
+    this.el.addEventListener('change', async e => {
+      const input = e.target;
+      if (input.type !== 'file' || !input.files.length) return;
+      const file = input.files[0];
+      input.value = '';
+      try {
+        const data = await readInviteFile(file);
+        if (this.layer.contains(input)) this.scanResult(data);
+      } catch {
+        if (this.layer.contains(input)) this.message('图片无法读取，请重新选择');
+      }
     });
   }
   $(q) { return this.el.querySelector(q); }
@@ -90,13 +143,22 @@ class Screen {
     this.notice = setTimeout(() => this.toast.hidden = true, 1700);
   }
   close() {
+    this.visit?.close();
+    this.visit = null;
     if (this.pending) {
       this.pending.sender.message('对方拒绝了'+this.pending.name);
       this.pending = null;
     }
     this.layer.hidden = true;
+    this.layer.classList.remove('room-create');
     this.layer.innerHTML = '';
     this.content.inert = false;
+  }
+  editorError(message) {
+    const caption = this.$('.create-caption');
+    caption.classList.toggle('create-invalid', !!message);
+    caption.textContent = message || fields[this.field].hint;
+    this.$('.create-input').setAttribute('aria-invalid', String(!!message));
   }
   sheet(title, html) {
     if (this.playing) this.seek(this.step);
@@ -104,7 +166,7 @@ class Screen {
     this.layer.innerHTML = `<section role="dialog" aria-label="${esc(title)}" class="sheet"><div class="sheet-head">
       <h3>${title}</h3>${glyph('close','close','关闭')}</div>${html}</section>`;
     this.layer.hidden = false;
-    this.$('.sheet input')?.focus();
+    this.$('.sheet input:not([hidden],[readonly])')?.focus({preventScroll:true});
   }
   ask(title, info, action, label) {
     this.sheet(title,`<p>${info}</p><div class="buttons">${btn('close','取消','soft')}${btn(action,label,'primary')}</div>`);
@@ -125,10 +187,13 @@ class Screen {
       replay:()=>replayView(this.record,this.frames,this.step,this.playing),
     };
     this.content.innerHTML = pageViews[this.page]();
+    const qr = this.$('.room-qr');
+    if (qr) drawInvite(qr,this.room.invite);
     this.el.setAttribute('aria-label',this.$('nav strong').textContent);
     if (this.page === 'game') this.tick();
   }
   home() {
+    this.room?.withdraw?.();
     if (this.room) rooms.delete(this.room.code);
     this.room = this.game = this.peer = null;
     this.show('entry');
@@ -154,9 +219,25 @@ class Screen {
   createRoom() {
     let code;
     do { code = String(100000 + Math.floor(Math.random()*900000)); } while (rooms.has(code) || code === '683291');
-    this.room = { code, form:{...this.form}, host:this };
+    this.room = { code, invite:newInvite(), form:{...this.form}, host:this };
     rooms.set(code,this.room);
+    this.room.withdraw = offerSeat(this.room);
     this.show('room');
+  }
+  async shareRoom(systemShare = matchMedia('(pointer: coarse)').matches) {
+    const room = this.room;
+    const url = systemShare ? await shareInvitation(room) : inviteUrl(room.invite);
+    if (url && this.room === room && !room.kind) this.sheet('分享邀请链接',shareView(room,url));
+  }
+  async copyLink() {
+    const field = this.$('.invite-link');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      this.message('邀请链接已复制');
+    } catch {
+      field.select();
+      this.message('请复制选中的邀请链接');
+    }
   }
   join() {
     const id = this.$('#roomCode').value.trim();
@@ -168,8 +249,23 @@ class Screen {
     const room = rooms.get(id);
     if (!room || room.kind || room.host === this) return this.message('房间不存在或已满');
     if (room.form.password !== password) return this.message('房间密码不正确');
+    this.enterRoom(room);
+  }
+  scanResult(data) {
+    if (!data) return this.message('未识别到二维码，请换一张清晰的图片');
+    const room = findInvite(rooms,data);
+    if (!room && /^[a-f0-9]{24}$/.test(data)) return openInvitation(this,data);
+    if (!room || room.host === this) return this.message('请使用本页有效的象棋邀请码');
+    const {me,title,limit} = room.form;
+    cue('pick');
+    this.sheet('好友邀请你下象棋',`<div class="ticket"><b>${esc(title)}</b>
+      <small>房间码 ${room.code} · ${times[limit]}</small></div>
+      <p>房主 ${esc(me)} 邀请你加入本局，无需输入密码。</p>
+      ${btn('confirmQr','加入房间','primary',`data-invite="${room.invite}"`)}`);
+  }
+  enterRoom(room) {
     const host = room.host;
-    rooms.delete(id);
+    rooms.delete(room.code);
     const first = deal(room.form.first);
     this.form.me = this.form.me === room.form.me ? '阿梨' : this.form.me;
     host.start({...room.form,first},'pair',this);
@@ -177,23 +273,22 @@ class Screen {
   }
 
   start(form, kind = 'ai', peer = null, guest = false) {
+    this.room?.withdraw?.();
     if (this.room) rooms.delete(this.room.code);
     this.room = null;
     this.peer = peer;
-    const challenge = kind === 'puzzle';
-    const moves = challenge ? puzzle.slice() : [];
     const ai = form.mode === 'ai';
     const side = deal(form.first);
-    const board = trajectory(moves).at(-1);
+    const board = initial();
     const now = Date.now();
     this.game = {
-      mode:form.mode, me:form.me, level:form.level, kind, side, moves, board,
+      mode:form.mode, me:form.me, level:form.level, kind, side, moves:[], board,
       name:ai ? '小橘 · '+levels[form.level] : peer ? peer.form.me : '阿梨',
-      face:ai ? 'cat' : guest ? 'host' : 'friend', guest, local:kind === 'local', puzzle:challenge,
-      check:false, legal:legal(board,turnAt(moves.length)), limit:form.limit,
+      face:ai ? 'cat' : guest ? 'host' : 'friend', guest, local:kind === 'local',
+      check:false, legal:legal(board,'red'), limit:form.limit,
       started:now, since:now, elapsed() { return this.finished?.duration ?? Math.floor((Date.now()-this.started)/1000); },
       canUndo() {
-        const n = this.moves.length - (this.puzzle ? puzzle.length : 0);
+        const n = this.moves.length;
         return !this.finished && (this.local ? n > 0 : n > (this.side === 'black' ? 1 : 0));
       },
     };
@@ -201,7 +296,6 @@ class Screen {
     this.hint = -1;
     this.show('game');
     if (kind !== 'demo' && (!peer || side === 'red')) cue('start');
-    if (challenge) this.message('红方先走，一步将死黑方');
     this.schedule();
   }
   schedule() {
@@ -327,12 +421,15 @@ class Screen {
     const record = {
       id:String(now.getTime())+'-'+this.slot, time, date:now.toDateString(),
       me:g.me, name:g.name, mode:g.mode, side:g.side, face:g.face, level:g.level,
-      duration:Math.max(1,g.elapsed()), moves:g.moves.slice(), result, reason, puzzle:g.puzzle,
+      duration:Math.max(1,g.elapsed()), moves:g.moves.slice(), result, reason,
       limit:g.limit, local:g.local, guest:g.guest, kind:g.kind,
     };
     g.finished = record;
     if (!mirror && this.peer) this.peer.finish(winner,reason,delay,true);
-    if (!mirror) {
+    if (this.peer instanceof TabPlayer) {
+      this.peer.disconnect(false);
+      if (!g.guest || reason === '对方已离开') save(record);
+    } else if (!mirror) {
       const primary = this.peer && g.guest ? this.peer.game.finished : record;
       save(primary);
     }
@@ -395,7 +492,6 @@ class Screen {
     const g = this.page === 'game' ? this.game : this.record;
     const side = g.mode === 'friend' ? other(g.side) : g.side;
     const form = {...this.form,mode:g.mode,me:g.me,level:g.level || 'medium',first:side,limit:g.limit || 0};
-    if (g.puzzle) return this.start(form,'puzzle');
     const lastGame = this.page === 'game' || this.game?.finished?.id === g.id;
     if (lastGame && this.peer?.page === 'game' && this.peer.peer === this && this.peer.game.finished) {
       const peer = this.peer;
@@ -416,45 +512,101 @@ class Screen {
       case 'back': case 'home': return this.back();
       case 'choose': {
         const {field,value} = d;
-        if (field === 'filter') this.filter = value;
-        else this.form[field] = field === 'limit' ? Number(value) : value;
+        if (field === 'filter') {
+          this.filter = value;
+          cue('pick');
+          return this.render();
+        }
+        if (String(this.form[field]) === value) return;
+        this.form[field] = field === 'limit' ? Number(value) : value;
+        for (const option of this.content.querySelectorAll(`[data-field="${field}"]`)) {
+          option.setAttribute('aria-pressed',String(option.dataset.value === value));
+        }
+        if (field === 'mode') updateMode(this.$('.entry'),this.form);
         cue('pick');
-        return this.render();
+        return;
       }
+      case 'account':
+        return this.sheet('我的',btn('edit','<span>我的昵称 · '+esc(this.form.me)+'</span>'+icon('right'),'row','data-field="me"')
+          +btn('records','最近牌局'+icon('right'),'row'));
       case 'edit': {
         this.field = d.field;
-        const password = d.field === 'password';
-        return this.sheet(fields[d.field],`<input class="text" aria-label="${fields[d.field]}" maxlength="${d.field === 'title' ? 12 : 6}" value="${esc(this.form[d.field])}"
-          ${password ? 'inputmode="numeric" placeholder="4 至 6 位数字，留空不设密码"' : ''}>
-          ${btn('save','保存','primary')}`);
+        this.content.inert = true;
+        this.layer.classList.add('room-create');
+        this.layer.innerHTML = roomEditor(this.field,this.form[this.field]);
+        this.layer.hidden = false;
+        this.$('.create-input').focus();
+        return;
       }
       case 'save': {
-        const v = this.$('input').value.trim();
+        const v = this.$('.create-input').value.trim();
         if (this.field === 'password') {
-          if (v && !/^\d{4,6}$/.test(v)) return this.message('请输入 4 至 6 位数字');
-        } else if (!v) return this.message('请填写'+fields[this.field]);
+          if (v && !/^\d{4,6}$/.test(v)) return this.editorError('请输入 4～6 位数字');
+        } else if (!v) return this.editorError('请填写'+fields[this.field].label);
         this.form[this.field] = v;
         this.close();
-        return this.render();
+        this.$('.account-link span:last-child').textContent = this.form.me;
+        this.$('.create-card').outerHTML = roomInfo(this.form);
+        return;
       }
-      case 'start': return this.form.mode === 'friend' ? this.createRoom() : this.start(this.form);
+      case 'start': {
+        const button = this.$('.entry .create-submit');
+        button.classList.add('motion-pressed');
+        this.submitTimer = setTimeout(() => {
+          if (this.form.mode === 'friend') this.createRoom();
+          else this.start(this.form);
+        },reduced.matches ? 0 : 120);
+        return;
+      }
+      case 'scan':
+        return this.sheet('扫码加入',scanView([...rooms.values()].filter(room => !room.kind && room.host !== this)));
+      case 'photo': return this.$('.scan-source input[capture]').click();
+      case 'album': return this.$('.scan-source input:not([capture])').click();
+      case 'readQr': {
+        const room = rooms.get(d.code);
+        const canvas = room?.host.$('.room-qr');
+        if (!canvas) return this.message('该房间已关闭或已满');
+        return this.scanResult(readInvite(canvas));
+      }
+      case 'confirmQr': {
+        const room = findInvite(rooms,d.invite);
+        if (!room || room.host === this) {
+          this.close();
+          return this.message('邀请码已失效，请重新扫码');
+        }
+        return this.enterRoom(room);
+      }
+      case 'scanned': return this.start({...this.form,mode:'friend',first:'black',limit:60},'sim');
       case 'join':
         return this.sheet('房间码加入',`<p>输入本页另一个窗口创建的房间码，或用 683291 体验模拟对战。</p>
           <input id="roomCode" class="text" aria-label="房间码" inputmode="numeric" maxlength="6" placeholder="6 位房间码">
           <input id="roomPass" class="text" aria-label="房间密码" inputmode="numeric" maxlength="6" placeholder="房间密码（选填）">
           ${btn('enter','加入房间','primary')}`);
       case 'enter': return this.join();
-      case 'invite':
-        return this.sheet('邀请好友',`<div class="ticket"><b>${esc(this.room.form.title)}</b>
-          ${btn('copy',this.room.code+icon('copy'),'code')}<small>${this.room.form.password ? '密码 '+esc(this.room.form.password) : '无需密码'} · ${times[this.room.form.limit]}</small></div>
-          <p>本地预览不会发送微信消息。可让好友在本页另一屏输入房间码，也可以模拟好友加入。</p>
-          ${btn('simulate','模拟好友加入','primary')}${btn('copy','复制房间码','muted')}`);
+      case 'invite': return this.shareRoom();
+      case 'systemShare': return this.shareRoom(true);
+      case 'copyLink': return this.copyLink();
+      case 'joinLink': return this.visit.join(this.$('.sheet input').value.trim());
+      case 'qr':
+        this.sheet('房间邀请码',qrView(this.room));
+        return drawInvite(this.$('.large-qr'),this.room.invite);
+      case 'saveQr': {
+        const link = document.createElement('a');
+        link.download = 'xiangqi-'+this.room.code+'.png';
+        link.href = this.$('.large-qr').toDataURL('image/png');
+        return link.click();
+      }
       case 'copy': {
         const code = this.room.code;
         if (!navigator.clipboard) return this.message('房间码 '+code);
         return navigator.clipboard.writeText(code).then(()=>this.message('房间码已复制'),()=>this.message('房间码 '+code));
       }
       case 'simulate': case 'sit':
+        if (a === 'simulate' && readInvite(this.$('.large-qr')) !== this.room.invite) {
+          return this.message('邀请码读取失败，请重新打开');
+        }
+        this.room.withdraw?.();
+        this.room.withdraw = null;
         this.room.kind = a === 'sit' ? 'local' : 'sim';
         this.close(); cue('on'); return this.render();
       case 'playRoom': return this.start(this.room.form,this.room.kind);
@@ -476,9 +628,9 @@ class Screen {
         if (a === 'undo' && g.mode === 'ai') return this.undo();
         const name = a === 'draw' ? '求和' : '悔棋';
         if (this.peer) {
-          if (!this.peer.layer.hidden) return this.message('对方正在操作，请稍后再试');
-          this.peer.ask('对方申请'+name,'同意后将'+(a === 'draw' ? '以和棋结束本局。' : '撤回对方的上一手。'),'accept'+a,'同意');
-          this.peer.pending = { sender:this, name };
+          if (this.peer.pending || this.peer.layer?.hidden === false) return this.message('对方正在操作，请稍后再试');
+          if (this.peer instanceof TabPlayer) this.peer.request(a);
+          else showOffer(this.peer,this,a);
           this.message('已向好友申请'+name);
           return;
         }
@@ -487,6 +639,7 @@ class Screen {
       case 'acceptundo': case 'acceptdraw': {
         this.pending = null;
         this.close();
+        if (this.peer instanceof TabPlayer) return this.peer.accept(a === 'acceptundo' ? 'undo' : 'draw');
         if (this.peer) this.peer.act(a === 'acceptundo' ? 'doundo' : 'dodraw');
         return;
       }
@@ -522,18 +675,16 @@ class Screen {
         return this.sheet('对局设置',`<p>第 ${g.moves.length+1} 手 · ${times[g.limit]}${g.moves.length ? ' · 上一步 '+notation(trajectory(g.moves.slice(0,-1)).at(-1),g.moves.at(-1)) : ''}</p>
           ${btn('rules','对局规则'+icon('right'),'row')}
           ${!g.moves.length && !this.peer ? btn('lobby','返回大厅'+icon('right'),'row') : ''}
-          ${g.mode === 'ai' && !g.puzzle ? btn('puzzle','一步绝杀'+icon('right'),'row') : ''}
           ${btn('resign',(g.local ? colorName(turnAt(g.moves.length))+'方' : '')+'认输','row warning')}`);
       case 'menu':
         return this.sheet('演示菜单',`
           ${btn('lobby','象棋大厅'+icon('right'),'row')}
-          ${btn('puzzle','一步绝杀'+icon('right'),'row')}
           ${btn('openHistory','最近牌局'+icon('right'),'row')}
           ${btn('theme','主题 · '+(winter?'冬日初雪':'晴日')+icon(winter?'snow':'sun'),'row')}
           ${btn('sound','音效 · '+(soundOn?'开启':'关闭')+icon(soundOn?'audio':'mute'),'row')}
           ${btn('reset','重置演示'+icon('reset'),'row')}`);
       case 'theme': winter = !winter; toolsView(); return this.close();
-      case 'lobby': case 'openHistory': case 'puzzle':
+      case 'lobby': case 'openHistory':
         if (this.page === 'game' && !g.finished && (g.moves.length || this.peer)) {
           if (this.peer) return this.message('请先结束好友对局');
           return this.ask('切换演示？','将退出当前棋局，不计入战绩。','go'+a,'继续');
@@ -542,7 +693,6 @@ class Screen {
         return this.act('go'+a);
       case 'golobby': return this.home();
       case 'goopenHistory': return this.history();
-      case 'gopuzzle': return this.start({...this.form,first:'red',mode:'ai',limit:0},'puzzle');
       case 'reset': return this.ask('重置演示？','将恢复初始画面，保留已完成的棋局和战绩。','resetNow','重置');
       case 'resetNow': return resetScreens();
     }
@@ -557,4 +707,6 @@ document.querySelector('#tools').addEventListener('click',e => {
   if (a === 'reset') screens[1].act('reset');
 });
 setInterval(() => { for(const s of screens) s.tick(); }, 250);
+window.addEventListener('pagehide',disconnectScreens);
+window.addEventListener('pageshow',e => { if (e.persisted) resetScreens(); });
 resetScreens();

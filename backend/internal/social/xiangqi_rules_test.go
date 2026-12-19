@@ -120,6 +120,15 @@ func TestXiangqiDoubleRookMate(t *testing.T) {
 		{4, 1, "red", xiangqiRook},
 		{4, 2, "red", xiangqiRook},
 	})
+	if moves := xiangqiLegalMoves(board, "black"); len(moves) != 2 {
+		t.Fatalf("either advisor can take the rook and block the other one: %v", moves)
+	}
+	board = xiangqiBoardFrom(t, [][4]any{
+		{4, 0, "black", xiangqiKing},
+		{0, 0, "red", xiangqiRook},
+		{1, 1, "red", xiangqiRook},
+		{3, 9, "red", xiangqiKing},
+	})
 	if !xiangqiInCheck(board, "black") {
 		t.Fatalf("black king should be in check")
 	}
@@ -174,5 +183,26 @@ func TestXiangqiElephantCannotCrossRiver(t *testing.T) {
 		if move.To.Row < 5 {
 			t.Fatalf("elephant crossed the river: %+v", move)
 		}
+	}
+}
+
+func TestXiangqiChecksRespectAttackDirection(t *testing.T) {
+	board := xiangqiBoardFrom(t, [][4]any{
+		{4, 9, "red", xiangqiKing},
+		{6, 8, "black", xiangqiHorse},
+		{5, 8, "red", xiangqiRook},
+	})
+	if xiangqiInCheck(board, "red") {
+		t.Fatal("blocked horse gives check")
+	}
+	board[xiangqiIndex(5, 8)] = nil
+	board[xiangqiIndex(5, 9)] = &xiangqiPiece{Color: "red", Type: xiangqiAdvisor}
+	if !xiangqiInCheck(board, "red") {
+		t.Fatal("unblocked horse failed to give check")
+	}
+	board[xiangqiIndex(6, 8)] = nil
+	board[xiangqiIndex(3, 9)] = &xiangqiPiece{Color: "black", Type: xiangqiPawn}
+	if !xiangqiInCheck(board, "red") {
+		t.Fatal("crossed pawn failed to give check")
 	}
 }

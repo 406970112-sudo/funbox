@@ -1,0 +1,21 @@
+<template name="xiangqi-board">
+  <view class="xq-board">
+    <image wx:if="{{wood}}" class="xq-maple" src="{{wood}}" mode="aspectFill" aria-hidden="true" />
+    <view class="xq-grid" aria-hidden="true">
+      <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" class="xq-rank" style="top:{{item * 100 / 9}}%"></view>
+      <view wx:for="{{[0,1,2,3,4,5,6,7,8]}}" wx:key="*this" class="xq-file {{item === 0 || item === 8 ? 'xq-edge' : ''}}" style="left:{{item * 12.5}}%"></view>
+      <view class="xq-palace"></view><view class="xq-palace xq-bottom"></view>
+      <view class="xq-river"><text>楚 河</text><text>汉 界</text></view>
+    </view>
+    <view class="xq-cells">
+      <view wx:for="{{cells}}" wx:key="id" class="xq-cell xq-{{item.mark}} {{item.danger ? 'xq-danger' : ''}}" data-point="{{item.id}}" bindtap="tapCell"
+        aria-label="{{item.side === 'red' ? '红' : item.side === 'black' ? '黑' : ''}}{{item.glyph || '空位'}}{{item.mark === 'target' ? '可走' : ''}}">
+        <view wx:if="{{item.glyph}}" class="xq-disk xq-{{item.side}}">
+          <image wx:if="{{disks}}" class="xq-sprite" src="{{disks}}" aria-hidden="true" />
+          <text>{{item.glyph}}</text>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{flash}}" class="xq-flash" role="alert">{{flash}}</view>
+  </view>
+</template>

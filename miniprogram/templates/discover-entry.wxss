@@ -160,3 +160,13 @@
 .gomoku-stone.top {left:9%;top:9%}
 .gomoku-stone.pale {top:9%;background:radial-gradient(circle at 35% 24%,white,#f7f8ff 50%,#b7becc)}
 .gomoku-stone.low {left:64%;top:64%}
+
+.xiangqi-tile { position:relative;width:100%;height:100%; }
+.xiangqi-tile view {
+  display:flex;align-items:center;justify-content:center;position:absolute;width:68%;height:68%;
+  top:3%;right:1%;box-sizing:border-box;border-radius:50%;color:#282325;font-family:KaiTi,STKaiti,serif;
+  font-size:44rpx;font-weight:900;transform:rotate(12deg);background:linear-gradient(140deg,#fff7d6,#ffc27d);
+  border:2rpx solid #c38950;box-shadow:inset 0 0 0 4rpx #ffdda6,inset 0 0 0 6rpx #c79154,0 5rpx #bd773d,0 9rpx 10rpx #73390645;
+}
+.xiangqi-tile view+view {top:24%;left:1%;transform:rotate(-12deg);color:#b52017}
+.recent-meetup-icon .xiangqi-tile view {font-size:28rpx}

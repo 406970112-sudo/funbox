@@ -1,0 +1,43 @@
+<view wx:if="{{sheet}}" class="shade" catchtap="closeSheet" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop" role="dialog">
+    <view class="create-handle" aria-hidden="true" />
+    <button class="close" bindtap="closeSheet" aria-label="关闭">×</button>
+    <block wx:if="{{sheet === 'rules'}}">
+      <view class="heading">{{tpl.sections.entry.rules}}</view>
+      <view class="rule">红方先行，轮流走子。点自己的棋子查看可走位置，再点目标走棋。蓝点可以走，红圈可以吃子。</view>
+      <view class="rule">车走直线，马走日，相走田，炮隔一子吃子。马腿、象眼被堵则不能走，相不能过河。兵卒过河可横走，不能后退。</view>
+      <view class="rule">将帅和仕士只能在九宫内活动，将帅不能照面。被将军要先应将，被将死或无棋可走均判负。</view>
+      <view class="rule">限时局每手重新计时，超时判负。好友局的悔棋、求和和再来一局需对方同意，申请期间计时继续。</view>
+      <button class="primary" bindtap="closeSheet">知道了</button>
+    </block>
+    <block wx:elif="{{sheet === 'join' || sheet === 'invite'}}">
+      <view class="heading">{{sheet === 'join' ? '加入房间' : '好友邀请你下象棋'}}</view>
+      <view class="fields">
+        <block wx:if="{{sheet === 'join'}}">
+          <label>房间码<input type="number" maxlength="6" value="{{joinCode}}" data-field="joinCode" placeholder="6 位数字" bindinput="edit" /></label>
+          <label>房间密码<input type="number" maxlength="6" value="{{joinPassword}}" data-field="joinPassword" placeholder="4～6 位数字" bindinput="edit" /></label>
+        </block>
+        <label>我的昵称<input maxlength="32" value="{{draft.name}}" data-field="draft.name" placeholder="填写昵称" bindinput="edit" bindconfirm="join" /></label>
+      </view>
+      <view class="warning" wx:if="{{error}}">{{error}}</view>
+      <button class="primary" bindtap="join" loading="{{busy}}" disabled="{{busy}}">加入房间</button>
+    </block>
+    <block wx:elif="{{sheet === 'qr'}}">
+      <view class="heading">房间邀请码</view>
+      <canvas wx:if="{{localQr}}" canvas-id="chess-invite" class="qr" />
+      <image wx:elif="{{qrPath}}" class="qr" src="{{qrPath}}" data-src="{{qrPath}}" binderror="qrError" mode="aspectFit" />
+      <view wx:else class="sub">正在生成邀请码…</view>
+      <view class="sub waiting">{{localQr ? '请使用小程序内的「扫码加入」' : '微信扫码加入象棋房间'}}</view>
+    </block>
+    <block wx:elif="{{sheet === 'settings'}}">
+      <view class="heading">对局设置</view>
+      <view class="fields">
+        <label>落子音效<switch checked="{{sound}}" color="{{accentColor}}" data-key="sound" bindchange="setPreference" /></label>
+        <button class="row" data-sheet="rules" bindtap="openSheet">{{tpl.sections.entry.rules}}<text>›</text></button>
+        <button wx:if="{{!online}}" class="row" data-action="restart" bindtap="confirmAction">重新开局<text>›</text></button>
+        <button wx:if="{{!online}}" class="row" data-action="quit" bindtap="confirmAction">返回大厅<text>›</text></button>
+        <button class="row danger" data-action="resign" bindtap="confirmAction">{{local ? (next === 'red' ? '红方认输' : '黑方认输') : '认输'}}<text>›</text></button>
+      </view>
+    </block>
+  </view>
+</view>
