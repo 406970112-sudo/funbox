@@ -8,7 +8,21 @@ function openVoiceHTTP(ticket, receive, fail, path = "/miniprogram/three-card/vo
   let closed = false;
   const pending = [];
   const release = () => post({ action: "close", session }).catch(() => {});
-  const failed = error => { if (!closed) fail(error); };
+  function close() {
+    if (closed) return;
+    closed = true;
+    pending.length = 0;
+    clearTimeout(sender?.timer);
+    receiver?.abort?.();
+    sender?.task?.abort?.();
+    // An in-flight open will release its session when the response arrives.
+    if (session) release();
+  }
+  function failed(error) {
+    if (closed) return;
+    close();
+    fail(error);
+  }
 
   async function listen() {
     const result = await post({ action: "open", ticket });
@@ -29,43 +43,41 @@ function openVoiceHTTP(ticket, receive, fail, path = "/miniprogram/three-card/vo
   }
 
   async function flush() {
-    while (!closed && (mic !== undefined || pending.length)) {
+    while (!closed && (mic || pending.length)) {
+      const control = mic;
       let data;
-      if (mic !== undefined) {
-        data = { mic };
-        mic = undefined;
+      if (control) {
+        data = { mic: control.enabled };
+        mic = null;
       } else {
         const frames = pending.splice(0).filter(p => Date.now() - p.at <= 200).map(p => wx.arrayBufferToBase64(p.data));
         if (!frames.length) return;
         data = { frames };
       }
-      await post({ action: "send", session, ...data }, task => { sender = task; });
+      // A successful poll says nothing about the upload. Bound each send
+      // separately and keep it serialized even without a native request task.
+      sender = { timer: setTimeout(() => failed(Error("Voice upload timeout")), 3000) };
+      await post({ action: "send", session, ...data }, task => { sender.task = task; });
+      clearTimeout(sender.timer);
+      if (!closed) control?.success?.();
       sender = null;
     }
   }
 
   listen().catch(failed);
   return {
-    send({ data }) {
+    send({ data, success }) {
       if (closed || data === "ping") return;
       if (typeof data === "string") {
-        mic = data === "on";
-        if (!mic) pending.length = 0;
+        mic = { enabled: data === "on", success };
+        if (!mic.enabled) pending.length = 0;
       } else {
         if (pending.length === 4) pending.shift();
         pending.push({ data, at: Date.now() });
       }
       if (!sender) flush().catch(failed);
     },
-    close() {
-      if (closed) return;
-      closed = true;
-      pending.length = 0;
-      receiver?.abort?.();
-      sender?.abort?.();
-      // An in-flight open will release its session when the response arrives.
-      if (session) release();
-    },
+    close,
   };
 }
 

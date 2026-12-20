@@ -3,6 +3,7 @@ const { openVoiceHTTP } = require("./voice-http");
 const { VoicePlayer, startCapture, stopCapture } = require("./voice-media");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
+const volumeKey = "funbox.table.voice.volume";
 const call = (name, options = {}) =>
   new Promise((resolve, reject) => wx[name]({ ...options, success: resolve, fail: reject }));
 const terminalErrors = ["score_not_found", "score_action_forbidden", "score_invalid_input", "unauthorized",
@@ -29,6 +30,7 @@ function micError(error) {
   if (systemMicDenied()) return "请在手机设置中允许微信使用麦克风";
   if (/privacy|隐私/i.test(message)) return "同意隐私指引后才能开麦";
   if (/auth|permission|权限/i.test(message)) return "未授权麦克风，可再次点击开麦";
+  if (/stalled/i.test(message)) return "录音中断，轻点重新开麦";
   if (/timeout/i.test(message)) return "录音超时，请重新开麦";
   if (/busy|occupied|占用/i.test(message)) return "麦克风被占用，请稍后重试";
   return "未能开麦，请稍后重试";
@@ -69,6 +71,11 @@ async function allowMic(current) {
 class TableVoice {
   constructor(page) {
     this.page = page;
+    this.volume = 100;
+    try {
+      const value = wx.getStorageSync(volumeKey);
+      if (Number.isFinite(value) && value >= 50 && value <= 200) this.volume = value;
+    } catch { /* use the default volume */ }
     this.muted = new Set();
     this.speaking = new Map();
     this.members = [];
@@ -86,11 +93,15 @@ class TableVoice {
   observe(room, count = 0) {
     const key = room.hand && !room.viewer && !room.final && !room.voiceDisabled ? [room.roomId || room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
     // A direct rematch keeps the connection but can append new seats.
+    const resized = this.size !== room.members.length;
     this.size = room.members.length;
     if (key !== this.key) {
       if (this.wanted) this.leave();
       this.key = key;
       this.me = room.me;
+    } else if (resized && this.joined) {
+      // The new seat's voice roster can arrive before the table update.
+      this.applyRoster();
     }
     if (!this.joined && (this.count !== count || this.paused)) {
       this.count = count;
@@ -113,12 +124,21 @@ class TableVoice {
     this.page.setData({
       voice: {
         count, list, speaking, joined: !!this.joined, mic: !!this.mic, all: !!this.all,
+        volume: this.volume, quiet: !!this.quiet,
         micButton: this.all && micButton === micButtons.off ? { ...micButton, label: "已闭麦" } : micButton,
         mutedCount: list.filter(p => p.muted).length,
         opening: !!this.opening, connecting: !!this.wanted && !this.joined,
         retrying: !!this.restoring || this.attempt > 0,
       },
     });
+  }
+
+  setVolume(value) {
+    if (!Number.isFinite(value) || !this.joined) return;
+    this.volume = Math.min(200, Math.max(50, Math.round(value)));
+    this.player.setVolume(this.volume / 100);
+    this.render();
+    try { wx.setStorageSync(volumeKey, this.volume); } catch { /* session only */ }
   }
 
   tapRoom() {
@@ -139,11 +159,12 @@ class TableVoice {
     this.paused = false;
     clearTimeout(this.retry);
     this.retry = null;
-    const link = this.link = {};
+    const link = this.link = { pendingOns: 0 };
     const current = () => this.link === link;
     const fail = (e) => { if (current()) this.disconnected(e); };
     try {
       this.player = new VoicePlayer();
+      this.player.setVolume(this.volume / 100);
     } catch {
       this.leave();
       return toast("当前设备无法播放房间语音");
@@ -162,7 +183,10 @@ class TableVoice {
         if (!this.page.live()) return this.leave();
         this.last = Date.now();
         if (typeof data !== "string") return this.listen(data);
-        if (data === "pong") return;
+        if (data === "pong") {
+          link.pingAt = 0;
+          return;
+        }
         let members;
         try { members = JSON.parse(data); } catch { return fail(); }
         if (!Array.isArray(members) || !members.some(p => p?.seat === this.me)) return fail();
@@ -192,15 +216,40 @@ class TableVoice {
       this.joined = true;
       this.attempt = 0;
       this.pulse = setInterval(() => {
-        if (Date.now() - this.last > 9000) this.disconnected();
-        else this.send("ping");
+        const now = Date.now();
+        const link = this.link;
+        if (!link) return;
+        // WebSocket pongs follow all previously uploaded audio. Incoming
+        // speech by itself cannot establish that uploads still work.
+        if (now - this.last > 9000 || (link.pingAt && now - link.pingAt > 6000)) {
+          this.disconnected({ code: "voice_timeout" });
+        } else if (!this.useHTTP && !link.pingAt) {
+          link.pingAt = now;
+          this.send("ping");
+        }
       }, 4000);
       const voiceHint = this.restoring ? "语音已恢复，麦克风已关闭" : "已加入，轻点开麦 · 长按管理";
       this.page.setData({ voiceHint });
       this.hintTimer = setTimeout(() => this.dismissHint(), this.restoring ? 1900 : 2400);
       this.restoring = true;
     }
-    this.members = members.filter(p => Number.isInteger(p?.seat) && p.seat >= 0 && p.seat < this.size)
+    this.lastRoster = members;
+    if (!this.useHTTP) {
+      // Ordered WS snapshots can acknowledge an earlier on/off cycle. Only
+      // count false -> true transitions, never duplicate member updates.
+      const link = this.link;
+      const on = members.some(p => p?.seat === this.me && p.mic);
+      if (on && !link.serverMic && link.pendingOns > 0) {
+        link.pendingOns--;
+        if (!link.pendingOns) this.confirmMic(this.capture);
+      }
+      link.serverMic = on;
+    }
+    this.applyRoster();
+  }
+
+  applyRoster() {
+    this.members = this.lastRoster.filter(p => Number.isInteger(p?.seat) && p.seat >= 0 && p.seat < this.size)
       .sort((a, b) => (a.seat === this.me ? -1 : b.seat === this.me ? 1 : a.seat - b.seat));
     for (let i = 0; i < this.size; i++) {
       if (i !== this.me && !this.members.some(p => p.seat === i && p.mic)) this.silence(i);
@@ -208,11 +257,11 @@ class TableVoice {
     this.render();
   }
 
-  send(data) {
+  send(data, success) {
     const link = this.link;
     if (!this.joined || !link?.socket) return;
     const fail = () => { if (link === this.link) this.disconnected(); };
-    try { link.socket.send({ data, fail }); } catch { fail(); }
+    try { link.socket.send({ data, fail, success }); } catch { fail(); }
   }
 
   listen(data) {
@@ -277,31 +326,7 @@ class TableVoice {
     this.render();
     try {
       if (!(await allowMic(current)) || !current()) return;
-      let lastSound = 0;
-      const capture = this.capture = {
-        start: () => {
-          if (!current()) return stopCapture(capture);
-          this.opening = null;
-          this.mic = true;
-          this.send("on");
-          this.render();
-        },
-        frame: ({ bytes, audible }) => {
-          if (!this.mic || this.capture !== capture) return;
-          if (!this.page.live()) return this.leave();
-          if (audible) {
-            lastSound = Date.now();
-            this.talk(this.me);
-          }
-          if (Date.now() - lastSound < 280) this.send(bytes.buffer);
-        },
-        end: (error) => {
-          if (this.capture !== capture) return;
-          this.closeMic();
-          toast(error ? micError(error) : "麦克风已关闭，可以继续收听");
-        },
-      };
-      startCapture(capture);
+      this.openRecorder(false);
     } catch (error) {
       if (current()) {
         this.closeMic();
@@ -312,14 +337,94 @@ class TableVoice {
     }
   }
 
-  closeMic() {
-    const active = this.mic;
-    this.mic = false;
+  confirmMic(capture) {
+    if (!capture?.announced || this.capture !== capture || !this.opening) return;
+    clearTimeout(capture.confirmTimer);
     this.opening = null;
-    stopCapture(this.capture);
+    this.mic = true;
+    this.render();
+  }
+
+  openRecorder(retrying) {
+    let lastSound = -Infinity, previous, quietSince = Date.now();
+    const capture = this.capture = {
+      start: () => {
+        if (this.capture !== capture || !this.joined || !this.opening) return stopCapture(capture);
+        if (!this.page.live()) return this.leave();
+        this.player.setMicActive(true);
+        capture.announced = true;
+        quietSince = Date.now();
+        capture.confirmTimer = setTimeout(() => {
+          if (this.capture !== capture || !this.opening) return;
+          toast("开麦未确认，正在重连");
+          this.disconnected({ code: "voice_timeout" });
+        }, 3500);
+        // HTTPS confirms via its ordered POST. SocketTask.send success is
+        // local only, so wait for the server roster on WebSocket.
+        if (!this.useHTTP) this.link.pendingOns++;
+        this.send("on", this.useHTTP ? () => this.confirmMic(capture) : undefined);
+      },
+      frame: ({ bytes, audible, rms }) => {
+        if (this.capture !== capture || !capture.announced) return;
+        if (!this.page.live()) return this.leave();
+        const now = Date.now();
+        if (audible) {
+          lastSound = quietSince = now;
+          if (this.quiet) {
+            this.quiet = false;
+            this.render();
+          }
+          if (this.mic) this.talk(this.me);
+        } else if (!this.quiet && now - quietSince > 6000) {
+          this.quiet = true;
+          this.render();
+        }
+        // Keep one leading 64 ms frame for soft consonants and a short
+        // release for word endings. Never replay a frame across a restart.
+        if (now - lastSound < 280) {
+          if (previous && now - previous.at < 120) this.send(previous.data);
+          previous = null;
+          if (this.capture === capture) this.send(bytes.buffer);
+        } else previous = rms > 0 ? { at: now, data: bytes.buffer } : null;
+      },
+      end: (error) => {
+        if (this.capture !== capture) return;
+        if (!retrying && error?.message === "recorder stalled" && this.mic && this.page.live()) {
+          // A silent PCM frame is healthy. Only a missing native callback
+          // can retry, once, during the same authorized foreground session.
+          this.mic = this.quiet = false;
+          this.opening = {};
+          this.silence(this.me);
+          this.send("off");
+          if (this.capture !== capture) return;
+          this.render();
+          return this.openRecorder(true);
+        }
+        this.closeMic();
+        toast(error ? micError(error) : "麦克风已关闭，轻点重新开麦");
+      },
+    };
+    try {
+      this.page.audio?.setMicActive(true);
+      startCapture(capture);
+    } catch (error) {
+      capture.end(error);
+    }
+  }
+
+  closeMic() {
+    const capture = this.capture;
+    this.mic = this.quiet = false;
+    this.opening = null;
     this.capture = null;
+    if (capture) {
+      clearTimeout(capture.confirmTimer);
+      stopCapture(capture);
+      this.player?.setMicActive(false);
+      this.page.audio?.setMicActive(false, this.page.live());
+    }
     this.silence(this.me);
-    if (active) this.send("off");
+    if (capture?.announced) this.send("off");
     this.render();
   }
 
@@ -328,6 +433,7 @@ class TableVoice {
     this.link = null;
     if (this.joined) this.count = Math.max(0, this.members.length - 1);
     this.joined = false;
+    this.lastRoster = null;
     this.members = [];
     this.dismissHint();
     clearInterval(this.pulse);
@@ -358,7 +464,7 @@ class TableVoice {
     }
     // A successful table refresh only proves HTTPS works. The socket ticket
     // may already have been consumed, so the fallback gets a fresh one.
-    if (this.link?.tryingSocket && (!this.joined || !this.page.data.online) && wx.request) {
+    if (this.link?.tryingSocket && (!this.joined || !this.page.data.online || code === "voice_timeout") && wx.request) {
       this.useHTTP = true;
       this.reset();
       return this.connect();

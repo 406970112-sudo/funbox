@@ -276,8 +276,8 @@ Page(
     },
     onUnload() {
       this.resetTableChat();
-      this.chat?.leave();
       this.audio?.stop();
+      this.chat?.leave();
       this.releaseCode();
     },
     live(seq = this.seq) {
@@ -498,8 +498,8 @@ Page(
       this.resuming = false;
       const unchanged = old && room.code === old.code && room.version === old.version;
       const snapshot = unchanged ? old : room;
-      this.chat?.observe(snapshot, room.voiceCount);
       if (snapshot.final || (!snapshot.hand && old?.hand)) this.audio?.stop();
+      this.chat?.observe(snapshot, room.voiceCount);
       if (!snapshot.final) {
         if (resuming || old?.code !== snapshot.code || (!snapshot.hand && old?.hand)) this.audio?.preload();
         if (snapshot.hand?.turn >= 0) this.audio?.startMusic(snapshot.code + ":" + snapshot.hand.number);
@@ -691,8 +691,8 @@ Page(
     },
     clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
       clearRecentScoreRoom(code);
-      this.chat?.leave();
       this.audio?.stop();
+      this.chat?.leave();
       this.releaseCode();
       this.seq++;
       this.syncing = false;

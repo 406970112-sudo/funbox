@@ -14,6 +14,11 @@ class HoldemAudio extends TableAudio {
   speechName(name) {
     return (lines.includes(name) ? "holdem/" : "") + super.speechName(name);
   }
+  endMusic() {
+    clearTimeout(this.musicEnd);
+    this.musicEnd = null;
+    super.endMusic();
+  }
   observe(room, previous, silent) {
     this.disabled = !!room.audioDisabled;
     if (this.disabled || room.final) return this.stop();
@@ -29,7 +34,11 @@ class HoldemAudio extends TableAudio {
       this.preload();
     }
     if (h.turn >= 0) this.startMusic(room.roomId + "/" + h.number);
-    if (silent || !before && !previous?.members) return;
+    else if (before?.turn >= 0 && this.hand) {
+      // 结算后结束配乐与手牌生命周期同步，开麦取消音效不能撤销它。
+      this.musicEnd = setTimeout(() => this.endMusic(), 1550);
+    }
+    if (this.micActive || silent || !before && !previous?.members) return;
     if (next) {
       this.play("board", "deal");
       this.timers.push(setTimeout(() => this.play("board", "deal"), 320));
@@ -53,7 +62,6 @@ class HoldemAudio extends TableAudio {
         if (h.reason !== "fold") say(h.winners.length > 1 ? "split" : "showdown");
         this.play("board", h.winners.includes(room.me) ? "win" : "pot");
       }, 570));
-      this.timers.push(setTimeout(() => this.endMusic(), 1550));
     }
   }
 }

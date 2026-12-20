@@ -35,6 +35,9 @@ class TableAudio {
     this.options = options;
     this.settings = preferences(options.storageKey || storageKey);
     this.musicVolume = volumes.teahouse;
+    this.cueGain = 1;
+    this.cueVolumes = {};
+    this.micActive = false;
     this.channels = {};
     this.timers = [];
     this.pending = {};
@@ -102,6 +105,10 @@ class TableAudio {
     const player = this.channels[channel];
     if (!player) return;
     delete this.channels[channel];
+    delete this.cueVolumes[channel];
+    if (this.micActive) {
+      try { player.volume = 0; player.stop(); } catch { /* still destroy the native player */ }
+    }
     try {
       player.destroy();
     } catch {
@@ -112,7 +119,7 @@ class TableAudio {
   play(channel, name, rate = 1) {
     const music = channel === "music";
     const spoken = channel === "speech";
-    if (this.disabled || !this.settings[music || spoken ? channel : "effects"] || !wx.createInnerAudioContext) return;
+    if (this.micActive || this.disabled || !this.settings[music || spoken ? channel : "effects"] || !wx.createInnerAudioContext) return;
     const key = audioKey(name);
     const url = assetUrl(key);
     if (!url) return;
@@ -154,7 +161,8 @@ class TableAudio {
       } else {
         player.stop();
       }
-      player.volume = music ? this.musicVolume : spoken ? 0.96 : volumes[name] || 0.6;
+      if (!music) this.cueVolumes[channel] = spoken ? 0.96 : volumes[name] || 0.6;
+      player.volume = music ? this.musicVolume : this.cueVolumes[channel] * this.cueGain;
       if (player.src !== src) player.src = src;
       if (music && this.position) {
         player.startTime = this.position;
@@ -179,7 +187,7 @@ class TableAudio {
   }
 
   keepMusicPlaying() {
-    if (!this.hand || !this.settings.music || this.interrupted || this.musicFailed || this.pending.music) return;
+    if (this.micActive || !this.hand || !this.settings.music || this.interrupted || this.musicFailed || this.pending.music) return;
     const music = this.channels.music;
     if (!music) return this.play("music", "teahouse");
     try {
@@ -200,15 +208,39 @@ class TableAudio {
     this.release("music");
   }
 
+  rememberMusic() {
+    this.savedHand = this.hand;
+    if (!this.channels.music) return;
+    try {
+      this.position = this.channels.music.currentTime || 0;
+    } catch {
+      this.position = 0;
+    }
+  }
+
+  // 录音前让出所有游戏声道，防止外放回采。仅恢复配乐，不改变个人开关。
+  setMicActive(active, resume = true) {
+    if (this.micActive === active) return;
+    this.micActive = active;
+    if (active) {
+      this.rememberMusic();
+      this.release("music");
+      this.clearActions();
+    } else if (resume) this.keepMusicPlaying();
+  }
+
   duck(joined, speaking) {
     // 只听和说话间隙也保持低音量，避免配乐盖住下一句的开头。
     const volume = !joined ? volumes.teahouse : speaking ? 0.015 : 0.05;
     if (this.musicVolume === volume) return;
     this.musicVolume = volume;
-    try {
-      if (this.channels.music) this.channels.music.volume = volume;
-    } catch {
-      this.release("music");
+    this.cueGain = !joined ? 1 : speaking ? 0.15 : 0.4;
+    for (const channel of Object.keys(this.channels)) {
+      try {
+        this.channels[channel].volume = channel === "music" ? volume : this.cueVolumes[channel] * this.cueGain;
+      } catch {
+        this.release(channel);
+      }
     }
   }
 
@@ -228,7 +260,7 @@ class TableAudio {
 
   notice(item, hand, fx) {
     this.cancelCues();
-    if (!item || !wx.createInnerAudioContext) return;
+    if (this.micActive || !item || !wx.createInnerAudioContext) return;
     const line = spokenActions[item.kind];
     if (line) this.play("speech", this.speechName(line.name), item.speechRate);
     if (!this.settings.effects) return;
@@ -268,10 +300,9 @@ class TableAudio {
     this.batch = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
-    this.savedHand = rememberPosition ? this.hand : "";
-    try {
-      this.position = rememberPosition ? this.channels.music?.currentTime || 0 : 0;
-    } catch {
+    if (rememberPosition) this.rememberMusic();
+    else {
+      this.savedHand = "";
       this.position = 0;
     }
     this.clearActions();

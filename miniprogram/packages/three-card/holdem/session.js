@@ -131,8 +131,8 @@ const lifecycle = {
   },
   onUnload() {
     if (this.active) this.onHide();
-    this.chat.leave();
     this.audio.stop();
+    this.chat.leave();
     this.releaseCode();
   },
   live(seq = this.seq) {
@@ -144,8 +144,8 @@ const lifecycle = {
     clearTimeout(this.resultTimer);
     clearTimeout(this.fxEnd);
     this.disconnect();
-    this.chat.leave();
     this.audio.stop();
+    this.chat.leave();
     this.releaseCode();
     this.room = this.pending = this.resumeTarget = this.syncing = this.reading = this.historyID = null;
     this.refreshDue = false;
@@ -386,9 +386,9 @@ const lifecycle = {
       }, this.data.reduced ? 0 : 1000);
     }
     const replay = full || !old || r.replayed;
+    this.audio.observe(r, old, replay);
     this.chat.observe(r, r.voiceCount);
     this.observeTableChat(r, r.messages, patch, replay);
-    this.audio.observe(r, old, replay);
     if (!replay && changed && acting) {
       this.audio.alert("turn");
       haptics.remindTurn();

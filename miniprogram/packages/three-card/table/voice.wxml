@@ -46,7 +46,13 @@
         </view>
       </view>
     </scroll-view>
-    <view class="voice-tip">{{voice.count === 1 ? '还没有牌友加入语音' : voice.all ? voice.mic ? '已静音全部牌友，你的麦克风仍开着' : '已静音全部牌友，仅对你生效' : voice.mutedCount ? '再点已静音的头像，恢复收听' : '点牌友头像单独静音，仅对你生效'}}</view>
+    <view class="voice-level-row">
+      <text>人声音量</text>
+      <slider min="50" max="200" step="5" value="{{voice.volume}}" block-size="18" activeColor="#2d5bff"
+        backgroundColor="#dce6f8" bindchange="voiceVolume" aria-label="人声音量 {{voice.volume}}%"/>
+      <text>{{voice.volume}}%</text>
+    </view>
+    <view class="voice-tip" aria-live="polite">{{voice.all ? voice.mic ? '已静音全部牌友，你的麦克风仍开着' : '已静音全部牌友，仅对你生效' : voice.mic && voice.quiet ? '暂未检测到声音，请靠近麦克风说话' : voice.mic ? '开麦时暂停游戏声音，闭麦后恢复' : voice.count === 1 ? '还没有牌友加入语音' : voice.mutedCount ? '再点已静音的头像，恢复收听' : '点牌友头像单独静音，仅对你生效'}}</view>
     <view class="voice-footer">
       <button class="voice-toggle {{voice.opening ? 'voice-wait' : voice.mic ? 'voice-on' : ''}}" bindtap="voiceMic" hover-class="fb-tap-btn"
         aria-label="{{voice.micButton.label}}，点击{{voice.micButton.action}}">

@@ -139,6 +139,12 @@ button.voice-key {
 .voice-status {gap:3px;font-size:11.5px;line-height:1.4;color:var(--muted);font-weight:540}
 .voice-talking .voice-status {color:#008264;font-weight:650}
 .voice-muted .voice-status {color:#bc3f4d}
+.voice-level-row {
+  display:flex;align-items:center;flex:none;min-height:40px;margin:7px 4px 0;
+  font-weight:600;font-size:13px;color:#354f7a
+}
+.voice-level-row slider {flex:1;min-width:0;margin:0 16px}
+.voice-level-row text:last-child {width:3.5em;text-align:right;color:#2453db;font-variant-numeric:tabular-nums}
 .voice-tip {gap:8px;flex:none;margin:9px 0 13px;font-size:12px;line-height:1.4;font-weight:500;color:#607493}
 .voice-tip::before,.voice-tip::after {content:"";width:8vw;height:1px;background:linear-gradient(90deg,transparent,#cedded)}
 .voice-tip::after {transform:rotate(180deg)}

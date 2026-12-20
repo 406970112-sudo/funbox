@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { assetUrl, cachedAsset } = require("../utils/online-assets");
 const { TableAudio } = require("../packages/three-card/table/audio");
+const { HoldemAudio } = require("../packages/three-card/holdem/audio");
 const { BroadcastQueue } = require("../packages/three-card/table/broadcast");
 
 function mount(t, storage = {}) {
@@ -220,6 +221,110 @@ test("音乐、音效和播报分别记忆，关闭音效或切后台取消待�
   assert.ok(players.every(p => p.destroyed));
 });
 
+test("开麦立即停掉所有游戏声，闭麦只续播本局配乐，不能补播发牌和落筹声", t => {
+  const { page, room, players, sounds, tick } = mount(t);
+  const audio = page.audio;
+  page.receive(room);
+  audio.duck(true, false);
+  audio.channels.music.currentTime = 17;
+  audio.notice({ kind: "look" }, room.hand, {});
+  audio.tap();
+  audio.alert("clock");
+  audio.notice({ kind: "raise", paid: true }, room.hand, { kind: "chips", pace: 1, lag: 0 });
+  assert.deepEqual(sounds, ["teahouse", "say-look", "look", "tap", "clock", "say-raise"]);
+  sounds.length = 0;
+  audio.setMicActive(true);
+  assert.ok(players.every(player => player.destroyed));
+  audio.tap();
+  audio.alert("turn");
+  audio.notice({ kind: "look" }, room.hand, {});
+  audio.notice({ kind: "deal" }, room.hand, { kind: "deal", pace: 1, lag: 0 });
+  audio.pauseMusic();
+  audio.resumeMusic();
+  audio.startMusic("123456:1");
+  assert.deepEqual(sounds, []);
+  audio.setMicActive(false);
+  tick(2000);
+  assert.deepEqual(sounds, ["teahouse"]);
+  assert.equal(audio.channels.music.startTime, 17);
+  assert.equal(audio.channels.music.volume, 0.05);
+});
+
+test("开麦期间修改偏好、换局或隐藏页面时不会意外重启音乐", t => {
+  const { page, room, sounds, toggle, selectSpeaker } = mount(t);
+  page.receive(room);
+  const audio = page.audio;
+  audio.channels.music.currentTime = 42;
+  audio.setMicActive(true);
+  toggle("effects", false);
+  toggle("effects", true);
+  toggle("music", false);
+  selectSpeaker("male");
+  audio.setMicActive(false);
+  assert.deepEqual(sounds, ["teahouse"]);
+  audio.setMicActive(true);
+  audio.startMusic("123456:2");
+  toggle("music", true);
+  assert.deepEqual(sounds, ["teahouse"]);
+  audio.setMicActive(false);
+  assert.equal(audio.channels.music.startTime, undefined);
+  audio.notice({ kind: "look" }, room.hand, {});
+  assert.deepEqual(sounds, ["teahouse", "teahouse", "say-male-look", "look"]);
+  assert.deepEqual(new TableAudio().settings, { music: true, effects: true, speech: true, speaker: "male" });
+  audio.setMicActive(true);
+  audio.setMicActive(false, false);
+  audio.stop(true);
+  assert.equal(sounds.length, 4);
+});
+
+test("只听时播报和音效让出音量，说话时进一步降低，离开语音后恢复", t => {
+  const { page, room } = mount(t);
+  const audio = page.audio;
+  audio.notice({ kind: "look" }, room.hand, {});
+  const { speech, board } = audio.channels;
+  const normal = [speech.volume, board.volume];
+  audio.duck(true, false);
+  const listening = [speech.volume, board.volume];
+  assert.ok(listening[0] < normal[0] && listening[1] < normal[1]);
+  audio.duck(true, true);
+  audio.notice({ kind: "look" }, room.hand, {});
+  assert.ok(speech.volume > 0 && speech.volume < listening[0]);
+  assert.ok(board.volume > 0 && board.volume < listening[1]);
+  audio.duck(false, false);
+  assert.deepEqual([speech.volume, board.volume], normal);
+});
+
+test("德州开麦不补播第二张牌和摊牌，切麦不能取消结算停乐或误停下一局", t => {
+  const { sounds, tick } = mount(t);
+  const audio = new HoldemAudio();
+  const hand = { number: 1, turn: 0, street: "flop", turnId: 4 };
+  const room = { roomId: "holdem", me: 0, hand };
+  const end = { ...room, hand: { ...hand, turn: -1, street: "river", winners: [0], events: [{ kind: "call" }] } };
+  audio.observe(room, { members: [] });
+  assert.deepEqual(sounds, ["teahouse", "deal"]);
+  audio.setMicActive(true);
+  audio.observe(end, room);
+  tick(1800);
+  audio.setMicActive(false);
+  assert.deepEqual(sounds, ["teahouse", "deal"]);
+  audio.observe(room, { members: [] });
+  audio.observe(end, room);
+  audio.setMicActive(true);
+  tick(1800);
+  audio.setMicActive(false);
+  assert.deepEqual(sounds.slice(2), ["teahouse", "deal", "call", "say-call"]);
+  audio.setMicActive(true);
+  audio.observe(room, { members: [] });
+  audio.setMicActive(false);
+  tick(1000);
+  assert.deepEqual(sounds.slice(6), ["teahouse"]);
+  audio.observe(end, room);
+  audio.observe({ ...room, hand: { ...hand, number: 2 } }, end);
+  tick(2000);
+  assert.ok(audio.channels.music);
+  audio.stop();
+});
+
 test("开局后从更多切换播报音色，默认女声，切换只打断旧播报并记住选择", t => {
   const { page, room, sounds, selectSpeaker, toggle } = mount(t);
   selectSpeaker("male");
@@ -394,6 +499,30 @@ function downloads() {
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test("开麦取消所有待下载游戏声，闭麦后即便旧短音仍在有效期也不补播", async t => {
+  const { page, sounds } = mount(t);
+  const { requests, reply } = downloads();
+  const audio = page.audio;
+  audio.startMusic("test:1");
+  audio.alert("turn");
+  audio.play("speech", "say-look");
+  audio.play("board", "deal");
+  audio.tap();
+  assert.equal(requests.length, 4);
+  audio.setMicActive(true);
+  reply(0);
+  reply(1);
+  await flush();
+  assert.equal(requests.length, 5);
+  assert.deepEqual(sounds, []);
+  audio.setMicActive(false);
+  reply(2);
+  reply(3);
+  reply(4);
+  await flush();
+  assert.deepEqual(sounds, ["teahouse"]);
+});
 
 test("配乐校验后才播放，同局请求合并，回到牌桌复用缓存，忽略旧播放器错误", async t => {
   const { page, players, sounds } = mount(t);

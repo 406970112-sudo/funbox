@@ -47,6 +47,7 @@ const mediaMethods = {
   },
   voiceRoom() { this.chat.tapRoom(); },
   voiceMic() { return this.chat.toggleMic(); },
+  voiceVolume(e) { this.chat.setVolume(e.detail.value); },
   voiceAll() { this.chat.toggleAll(); },
   voiceSeat(e) { this.chat.toggleSeat(Number(dataset(e).seat)); },
   voiceExit() { this.chat.leave(); },
