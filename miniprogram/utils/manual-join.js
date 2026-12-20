@@ -161,6 +161,7 @@ const manualJoinMethods = {
         const entries = this.data.featureEntries;
         const games = [];
         if (entries.threeCard === "visible") games.push("threeCard");
+        if (entries.holdem === "visible") games.push("holdem");
         if (entries.gomoku === "visible") games.push("gomoku");
         if (entries.xiangqi === "visible") games.push("xiangqi");
         if (!games.length) throw error;
@@ -183,8 +184,9 @@ const manualJoinMethods = {
       if (battle) {
         saveRecentBattleRoom(joined, game);
         this._joinReturn = {
-          roomId: joined.code, name: joined.title || (game === "xiangqi" ? "中国象棋" : game === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"),
-          url: (game === "xiangqi" ? require("./xiangqi-link") : game === "gomoku" ? require("./gomoku-link") : require("./battle-link")).resumePath(joined.code),
+          roomId: joined.code, name: joined.title || (game === "holdem" ? "德州扑克 · 好友对战" : game === "xiangqi" ? "中国象棋" : game === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"),
+          url: game === "holdem" ? require("./holdem-link").resumePath(joined.code, joined.roomId)
+            : (game === "xiangqi" ? require("./xiangqi-link") : game === "gomoku" ? require("./gomoku-link") : require("./battle-link")).resumePath(joined.code),
         };
       } else {
         const { room, guestToken, actor } = joined;

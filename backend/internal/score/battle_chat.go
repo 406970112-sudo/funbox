@@ -9,7 +9,10 @@ import (
 	"unicode/utf8"
 )
 
-const battleChatLimit = 60
+const (
+	battleChatLimit  = 60
+	chatStickerCount = 9
+)
 
 var ErrChatTooFast = errors.New("battle chat rate limited")
 
@@ -61,7 +64,7 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	c.Text = strings.TrimSpace(c.Text)
 	if c.RequestID == "" || len(c.RequestID) > 96 || c.ChatAfter == nil || *c.ChatAfter < 0 ||
 		(c.Sticker == 0 && !validChatText(c.Text)) ||
-		(c.Sticker != 0 && (c.Text != "" || c.Sticker < 1 || c.Sticker > 8)) {
+		(c.Sticker != 0 && (c.Text != "" || c.Sticker < 1 || c.Sticker > chatStickerCount)) {
 		return nil, nil, ErrInvalidInput
 	}
 	tx, err := s.store.db.BeginTx(ctx, nil)

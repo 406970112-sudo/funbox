@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-53 条路由中，首页、发现和我的三个底部导航页保持原生。其余 50 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+54 条路由中，首页、发现和我的三个底部导航页保持原生。其余 51 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 ## 主包 · 基础与反馈
 
@@ -15,7 +15,6 @@
 | `pages/interaction-settings/index` | [`account.preferences`](../../backend/internal/miniadmin/pilots/account.preferences.json) | 交互偏好。选项说明和分组 | 主题入口、动效预览、震动和本机偏好写入 |
 | `pages/theme-settings/index` | [`account.theme`](../../backend/internal/miniadmin/pilots/account.theme.json) | 外观主题。预览与选项说明 | 系列分组、权限、预览和本机应用 |
 | `packages/points/index` | [`account.points`](../../backend/internal/miniadmin/pilots/account.points.json) | 积分中心。签到、商城与最近明细 | 登录校验、积分流水、主题授权和虚拟支付 |
-| `pages/game-history/index` | [`score.history`](../../backend/internal/miniadmin/pilots/score.history.json) | 最近战绩。页面标题、牌局统计与记录文案、分页 | 分类与时间筛选、牌局图表与详情、游戏胜负统计与五子棋复盘 |
 | `pages/auth/index` | [`account.login`](../../backend/internal/miniadmin/pilots/account.login.json) | 登录注册。仅复用品牌区和说明 | 微信登录、密码、协议勾选、会话建立、返回目标校验 |
 | `pages/legal/index` | [`account.legal`](../../backend/internal/miniadmin/pilots/account.legal.json) | 协议和隐私。标题、章节、段落 | 按 type 选文档、版本留档、已确认内容及离线副本，单独审核文案 |
 | `pages/feedback/index` | [`feedback.create`](../../backend/internal/miniadmin/pilots/feedback.create.json) | 提交反馈。说明、表单布局、成功区 | 草稿恢复、截图权限与上传、提交校验、防重 |
@@ -90,3 +89,5 @@
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |
 | `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、房间同步、计时、分享、扫码、战绩与复盘 |
 | `packages/three-card/table/index` | [`game.threeCard`](../../backend/internal/miniadmin/pilots/game.threeCard.json) | 好友对战。建房、等待、牌桌、操作与结算文案 | 联机同步、座位权限、发牌、计时、表决、分享和战报 |
+| `pages/game-history/index` | [`score.history`](../../backend/internal/miniadmin/pilots/score.history.json) | 最近战绩。页面标题、牌局统计与记录文案、分页 | 分类与时间筛选、牌局图表与详情、游戏胜负统计、棋局复盘与德州总账 |
+| `packages/three-card/holdem/index` | [`game.holdem`](../../backend/internal/miniadmin/pilots/game.holdem.json) | 德州扑克。介绍、建房、等待室、牌桌、操作与结算文案 | 入口权限、联机、发牌、下注、语音、聊天、续局与逐手记分 |

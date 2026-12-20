@@ -50,6 +50,7 @@ Page(withTemplate("tools.directory", {
   openGomoku() { this.openTool("gomoku"); },
   openXiangqi() { this.openTool("xiangqi"); },
   openBattle() { this.openTool("threeCard"); },
+  openHoldem() { this.openTool("holdem"); },
   openMeetups() { this.openTool("meetups"); },
 
   openHolidays() { this.openTool("holidays"); },

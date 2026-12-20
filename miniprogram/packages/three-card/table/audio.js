@@ -3,7 +3,7 @@ const { spokenActions } = require("./broadcast");
 const { assetUrl, currentCachedAsset, loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 
 const storageKey = "funbox.three-card.audio.v1";
-const audioKey = name => "three-card/" + name + ".mp3";
+const audioKey = name => (name.includes("/") ? name : "three-card/" + name) + ".mp3";
 const cues = {
   look: "look", fold: "fold", timeout: "fold",
   call: "call", raise: "raise", startDuel: "call",
@@ -15,10 +15,10 @@ const volumes = {
   fold: 0.26, call: 0.5, raise: 0.5, challenge: 0.31, win: 0.48,
 };
 
-function preferences() {
+function preferences(key) {
   let saved;
   try {
-    saved = wx.getStorageSync(storageKey);
+    saved = wx.getStorageSync(key) || (key !== storageKey && wx.getStorageSync(storageKey));
   } catch {
     // Use the same defaults as a first visit when storage is unavailable.
   }
@@ -31,8 +31,9 @@ function preferences() {
 
 // Speech, board effects, reminders and taps never replace the music player.
 class TableAudio {
-  constructor() {
-    this.settings = preferences();
+  constructor(options = {}) {
+    this.options = options;
+    this.settings = preferences(options.storageKey || storageKey);
     this.musicVolume = volumes.teahouse;
     this.channels = {};
     this.timers = [];
@@ -60,7 +61,7 @@ class TableAudio {
     else this.stopEffects();
     this.preload();
     try {
-      wx.setStorageSync(storageKey, this.settings);
+      wx.setStorageSync(this.options.storageKey || storageKey, this.settings);
     } catch {
       wx.showToast({ title: "声音设置仅本次有效", icon: "none" });
     }
@@ -72,7 +73,7 @@ class TableAudio {
 
   // 在等待页先备好配乐和发牌声。留出下载位置给新入座的头像。
   async preload() {
-    if (!wx.createInnerAudioContext || !wx.downloadFile) return;
+    if (this.disabled || !wx.createInnerAudioContext || !wx.downloadFile) return;
     if (!this.unsubscribe) {
       this.unsubscribe = subscribeAssets(() => {
         this.preload();
@@ -83,10 +84,10 @@ class TableAudio {
     const names = new Set();
     if (this.settings.music) names.add("teahouse");
     if (this.settings.effects) {
-      for (const name of ["deal", "turn", "tap", "clock", "win", ...Object.values(cues)]) names.add(name);
+      for (const name of ["deal", "turn", "tap", "clock", "win", ...(this.options.effects || Object.values(cues))]) names.add(name);
     }
     if (this.settings.speech) {
-      for (const { name } of Object.values(spokenActions)) names.add(this.speechName(name));
+      for (const name of this.options.lines || Object.values(spokenActions).map(line => line.name)) names.add(this.speechName(name));
     }
     const queue = [...names];
     this.batch = queue;
@@ -111,7 +112,7 @@ class TableAudio {
   play(channel, name, rate = 1) {
     const music = channel === "music";
     const spoken = channel === "speech";
-    if (!this.settings[music || spoken ? channel : "effects"] || !wx.createInnerAudioContext) return;
+    if (this.disabled || !this.settings[music || spoken ? channel : "effects"] || !wx.createInnerAudioContext) return;
     const key = audioKey(name);
     const url = assetUrl(key);
     if (!url) return;

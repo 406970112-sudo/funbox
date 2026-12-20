@@ -1,0 +1,44 @@
+<block wx:if="{{phase === 'result'}}">
+  <view class="review card{{region.skin}}">
+    <view wx:if="{{chess || (!offer && !resultNotice)}}" class="review-head row">
+      <text>{{chess ? notation : '对局回放'}}</text>
+      <button wx:if="{{chess && historyEntry && historyEntry !== 'hidden'}}" class="link" bindtap="openHistory">{{tpl.sections.entry.history}}<view class="arrow"></view></button>
+      <text wx:elif="{{!chess && step === count}}" class="time">终局</text>
+    </view>
+    <view class="row transport">
+      <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift"><view class="arrow prev"></view></button>
+      <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay"><view class="play-circle"><view class="{{replaying ? 'pause' : 'play'}}"></view></view></button>
+      <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift"><view class="arrow"></view></button>
+      <slider min="0" max="{{count || 1}}" value="{{step}}" disabled="{{!count}}" bindchange="seekStep" activeColor="{{accentColor}}" block-size="16" />
+      <text>{{step}} / {{count}}</text>
+    </view>
+  </view>
+</block>
+<block wx:if="{{disconnected}}">
+  <include src="/templates/board-offline.wxml" />
+</block>
+<block wx:elif="{{offer && (!offer.mine || phase === 'result')}}">
+  <block wx:if="{{!sheet}}"><include src="/templates/board-reply.wxml" /></block>
+  <view wx:else class="reply-space"></view>
+</block>
+<view wx:elif="{{phase === 'result'}}" class="end-actions {{resultNotice ? 'card' : ''}}">
+  <view wx:if="{{resultNotice}}" class="row notice"><view class="info-sign">i</view><text>{{resultNotice}}</text></view>
+  <view class="row actions">
+    <button class="neutral" bindtap="back" disabled="{{busy}}">{{region.back}}</button>
+    <button wx:if="{{!ended}}" class="primary" bindtap="rematch" disabled="{{busy}}">{{region.again}}</button>
+  </view>
+</view>
+<view wx:else class="row controls card{{region.skin}}">
+  <view wx:if="{{offer}}" class="sent">
+    <view>等待回应 · {{offerSeconds}} 秒</view>
+    <view class="time">继续走棋将结束本次申请</view>
+  </view>
+  <block wx:else>
+    <button disabled="{{!canUndo || busy}}" bindtap="undo"><view class="icon revert"></view>{{region.undo}}</button>
+    <button wx:if="{{online}}" disabled="{{busy}}" bindtap="draw"><view class="icon equal"></view>{{region.draw}}</button>
+    <button wx:else disabled="{{!canPlay}}" bindtap="hint"><view class="icon bulb"></view>{{region.hint}}</button>
+  </block>
+  <button wx:if="{{chess}}" bindtap="toggleSound" aria-pressed="{{sound}}"><view class="speaker {{sound ? '' : 'mute'}}"></view>{{sound ? region.sound : region.mute}}</button>
+  <button wx:else class="{{zoom ? 'chosen' : ''}}" bindtap="zoomBoard"><view class="icon lens {{zoom ? 'fit' : ''}}"></view>{{zoom ? region.fit : region.zoom}}</button>
+  <button bindtap="openSheet" data-sheet="settings"><view class="dots"></view>{{region.more}}</button>
+</view>

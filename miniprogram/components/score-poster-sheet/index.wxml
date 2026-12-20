@@ -91,7 +91,7 @@
       </view>
 
       <!-- Display Options -->
-      <view class="poster-options">
+      <view wx:if="{{room.gameType !== 'holdem'}}" class="poster-options">
         <view class="poster-option-row" bindtap="toggleTransfers">
           <text class="poster-option-label">显示最优转账建议</text>
           <view class="poster-switch {{showTransfers ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>

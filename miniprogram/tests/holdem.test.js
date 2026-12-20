@@ -1,0 +1,454 @@
+require("./helpers/native-controller.cjs");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { PNG } = require("pngjs");
+const holdem = require("../utils/holdem-link");
+const battle = require("../utils/battle-link");
+const { battleStorage, session, guestKey } = require("../utils/battle-api");
+const { project, raiseOptions, describe, standings } = require("../packages/three-card/holdem/view");
+const { buildPosterModel } = require("../utils/score-poster");
+const { searchTools, discoverPath } = require("../utils/discover-entries");
+const { saveRecentBattleRoom, getRecentScoreRoom } = require("../utils/score-session");
+
+const event = dataset => ({currentTarget: {dataset}});
+const room = (count = 6, me = 0) => {
+  const members = Array.from({ length: count }, (_, i) => ({ id: i+1, name: "玩家"+i, ready: true, avatar: i }));
+  const players = members.map((p, i) => ({
+    ...p, totalNet: 0, paid: i === 0 ? 2 : i < 3 ? 8 : i === 3 ? 1 : 0,
+    streetPaid: i === 0 ? 2 : i < 3 ? 8 : i === 3 ? 1 : 0,
+    hole: i === me ? ["As", "Kh"] : [], folded: i > 2,
+  }));
+  return {
+    roomId: "table-1", code: "123456", title: "周末", members, me, memberId: me+1, completed: 0, phase: "playing",
+    version: 12, playVersion: 9, now: Date.now(), voiceEpoch: 3, limit: 6, chatEnabled: me >= 0,
+    rules: { bigBlind: 2, cap: 20, turnSeconds: 30 },
+    hand: {
+      players, mine: players[me], pot: 19, number: 1, street: "preflop", turn: 0, turnId: 5, highest: 8,
+      dealer: count-2, smallBlind: count-1, bigBlind: 0, deadline: Date.now()+30000, events: [],
+      legal: me === 0 ? { callBy: 6, minRaiseTo: 14, maxRaiseTo: 20, fold: true } : undefined,
+    },
+  };
+};
+function mount(t) {
+  const store = { [guestKey]: "local-session" };
+  global.wx = {
+    getStorageSync: key => store[key] || "", setStorageSync: (key, v) => { store[key] = v; },
+    removeStorageSync: key => { delete store[key]; }, showToast() {},
+  };
+  let page;
+  global.Page = def => { page = def; };
+  const file = require.resolve("../packages/three-card/holdem/index");
+  delete require.cache[file];
+  require(file);
+  Object.assign(page, {
+    _tplPlacement: "home", active: true,
+    setData(patch, done) {
+      for (const [name, value] of Object.entries(patch)) {
+        const keys = name.split("."), key = keys.pop();
+        keys.reduce((v,k) => v[k], this.data)[key] = value;
+      }
+      done?.();
+    },
+    api: { current: () => true, storage: "test-rooms", username: "" },
+    subscribe() {}, loadInviteCode() {},
+  });
+  page.onLoad({});
+  t.after(() => {
+    page.onUnload();
+    delete require.cache[file];
+    delete global.Page;
+    delete global.wx;
+  });
+  return { page, store };
+}
+
+test("德州的邀请、入口、最近房间以及请求路由与炸金花分开", async t => {
+  const { store } = mount(t);
+  const token = "abcDE-_" + "f".repeat(15);
+  for (const from of ["home", "discover", "recent"]) {
+    const path = holdem.invitePath(token, from);
+    assert.deepEqual(holdem.inviteFrom(path), { from, invite: token });
+    assert.deepEqual(holdem.inviteFrom("th_"+from[0]+"_"+token), { from, invite: token });
+    assert.equal(battle.inviteFrom(path), null);
+    assert.equal(holdem.inviteFrom(battle.invitePath(token,from)), null);
+  }
+  assert.equal(holdem.inviteFrom("th_h_bad"), null);
+  assert.equal(discoverPath("holdem"), holdem.PAGE);
+  assert.equal(searchTools("德州", { holdem:"hidden" }).length, 0);
+  assert.ok(searchTools("德州", { holdem:"visible" }).some(p => p.id === "holdem"));
+  const sent = [];
+  wx.request = cmd => { sent.push(cmd); cmd.success({ statusCode: 200, data: {} }); };
+  for (const game of ["holdem", "threeCard"]) await session("home",game).send({action:"join"});
+  assert.match(sent[0].url, /\/holdem\?placement=home$/);
+  assert.match(sent[1].url, /\/three-card\?placement=home$/);
+  assert.ok(sent.every(req => req.data.waitlist && req.header["X-Battle-Key"] === store[guestKey]));
+  assert.notEqual(battleStorage("user","holdem"), battleStorage("user","threeCard"));
+  saveRecentBattleRoom(room(), "holdem");
+  assert.equal(getRecentScoreRoom().tableId, "table-1");
+  assert.match(holdem.resumePath("123456","table-1"), /roomId=table-1/);
+});
+test("从建房模板使用默认 20 分、1 / 2 和 30 秒，保留前导零", async t => {
+  const { page } = mount(t);
+  const d = page.data.draft;
+  assert.deepEqual([d.limit,d.cap,d.bigBlind,d.turnSeconds], [6,20,2,30]);
+  page.setCreateField("bigBlind",10);
+  page.setCreateField("cap",4);
+  assert.equal(d.bigBlind,2);
+  page.setCreateField("cap",20);
+  page.setCreateField("password","0031");
+  page.setCreateField("name","小周");
+  let cmd;
+  page.api.send = async c => {
+    cmd = c;
+    return { ...room(2), hand: null, phase: "waiting", invite: "a".repeat(22), lobbyId: 10 };
+  };
+  assert.equal(await page.create(),true);
+  assert.equal(cmd.password,"0031");
+  assert.equal(cmd.cap,20);
+  assert.ok(cmd.requestId);
+  assert.equal(page.data.mode,"lobby");
+  assert.equal(page.data.password,"0031");
+  assert.equal(page.data.canStart,true);
+  assert.equal(page.onShareAppMessage().path,holdem.invitePath("a".repeat(22),"home"));
+});
+test("加至 20 只追加 18，非法数值、其他人的回合与过期底单都不能提交", async t => {
+  const { page } = mount(t);
+  const v = room();
+  page.receive(v);
+  assert.equal(page.data.hand.mine.total,"0");
+  assert.deepEqual(page.data.hand.mine.hole.map(c=>c.rank), ["A","K"]);
+  page.openSheet("raise");
+  for (const invalid of ["","13","21","2000","-1","1.5","1e1"]) {
+    assert.equal(raiseOptions(page.data.hand,invalid).valid,false);
+  }
+  page.pickRaise(event({n:20}));
+  assert.equal(page.data.raise.extra,18);
+  const after = structuredClone(v);
+  after.hand.turn = 1;
+  after.hand.turnId++;
+  after.hand.events.push({ kind: "raise", seat: 0, paidDelta: 18, potAfter:37, to:20 });
+  after.hand.pot=37;
+  after.hand.highest=20;
+  after.hand.legal=null;
+  after.version++;
+  const sent=[];
+  page.api.send=async c=>{ sent.push(c); return after; };
+  await Promise.all([page.confirmRaise(),page.confirmRaise()]);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].to,20);
+  assert.equal(sent[0].turnId,5);
+  assert.equal(sent[0].playVersion,9);
+  assert.equal(page.data.sheet,"");
+  page.receive(v);
+  assert.equal(page.room.version,after.version);
+  await page.confirmRaise();
+  assert.equal(sent.length,1);
+});
+test("确认中重试使用同一编号，心跳保留手牌与聊天", async t => {
+  const { page } = mount(t);
+  const state=room();
+  page.receive(state);
+  const sent=[];
+  page.api.send=async c=>{
+    sent.push(c);
+    if(sent.length===1) throw Object.assign(new Error(),{isNetworkError:true});
+    if(c.action==="sync") return {roomId:state.roomId,version:state.version,now:Date.now(),
+      messages:[{ id:1,seat:1,text:"好牌！",at:Date.now() }]};
+    return state;
+  };
+  await page.action(event({action:"call"}));
+  assert.equal(page.data.retryWrite,true);
+  await page.retry();
+  assert.equal(sent[1].requestId,sent[0].requestId);
+  await page.sync();
+  await page.sync();
+  assert.equal(page.data.hand.mine.hole.length,2);
+  assert.equal(page.data.chatRows.length,1);
+  assert.equal(page.data.chatLast,1);
+});
+test("德州仅限快捷语时与炸金花共用七条文案和九宫格，发编号与对端显示一致", async t => {
+  const { page } = mount(t);
+  const state = { ...room(3, 1), quickOnly: true };
+  page.receive(state);
+  const { chatQuick, chatStickerOrder, chatStickers } = require("../packages/three-card/table/chat").chatData;
+  const server = fs.readFileSync(path.join(__dirname, "../../backend/internal/score/holdem_chat.go"), "utf8");
+  const list = server.match(/var holdemPhrases = [^{]+\{([^}]+)\}/)[1];
+  const phrases = Array.from(list.matchAll(/"([^"]+)"/g), match => match[1]);
+  assert.deepEqual(phrases, chatQuick.map(p => p.text));
+  assert.deepEqual(page.data.chatQuick, chatQuick);
+  assert.deepEqual(page.data.chatStickerOrder, chatStickerOrder);
+  assert.deepEqual(page.data.chatStickers, chatStickers);
+  assert.equal(page.data.quickOnly, true);
+  // 聊天遮罩是牌桌的子节点。独立层叠上下文会让相邻操作栏截获末行点击。
+  const css = fs.readFileSync(path.join(__dirname, "../packages/three-card/holdem/index.wxss"), "utf8");
+  assert.doesNotMatch(css, /\.h-board\s*\{[^}]*isolation:\s*isolate/);
+  const sent = [];
+  page.api.send = async cmd => {
+    if (cmd.action === "sync") return { roomId: state.roomId, version: state.version, now: Date.now() };
+    sent.push(cmd);
+    return { messages: [{ id: sent.length, seat: state.me, text: phrases[cmd.phraseId - 1], sticker: cmd.sticker }] };
+  };
+  page.openTableChat();
+  for (const index of chatQuick.keys()) await page.sendChatQuick(event({ index }));
+  assert.deepEqual(sent.map(cmd => cmd.phraseId), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(page.data.chatRows.map(m => m.text), phrases);
+  page.changeChatTab(event({ tab: "stickers" }));
+  for (const index of chatStickerOrder.keys()) await page.sendChatSticker(event({ index }));
+  assert.deepEqual(sent.slice(7).map(cmd => cmd.sticker), [9, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.ok(sent.every(cmd => !cmd.text && cmd.voiceEpoch === state.voiceEpoch));
+  page.dismissTableChat();
+  page.receive({ ...state, messages: [{ id: 17, seat: 2, sticker: 9, at: Date.now() }] });
+  assert.equal(page.data.chatBubbles[2].sticker, 9);
+  assert.equal(page.data.chatRows.at(-1).sticker, 9);
+});
+test("两至六人座位投影与候补不复用旁观者手牌或媒体", t => {
+  const { page }=mount(t);
+  for (let n=2;n<=6;n++) {
+    for(let me=0;me<n;me++){
+      const h=project(room(n,me)).hand;
+      assert.equal(h.players.filter(p=>p.hole.length).length,1);
+      assert.ok(h.players.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+      assert.equal(h.mine.i,me);
+    }
+  }
+  const r=room(4,-1);
+  r.memberId=7;
+  r.viewer={id:7,name:"观察员"};
+  r.waiting=[r.viewer];
+  r.rematch={id:5,yes:[1],invited:[7],deadline:Date.now()+30000};
+  page.receive(r);
+  assert.equal(page.data.hand.mine,null);
+  assert.equal(page.data.chatReady,false);
+  assert.equal(page.data.voiceAvailable,false);
+  assert.equal(page.data.vote.canReply,true);
+  assert.equal(page.data.queued,true);
+});
+test("整桌结果包含离座者，海报保留净分并隐藏换算和转账", () => {
+  const score=standings({rows:[{id:1,name:"甲",totalNet:3},{id:2,name:"乙",totalNet:-3,left:true}]},2);
+  assert.equal(score.mine.net,"-3");
+  assert.equal(score.mine.left,true);
+  const poster=buildPosterModel({room:{gameType:"holdem",name:"周末",handCount:2},
+    settlementRows:score.rows.map(p=>({name:p.name,totalPoints:p.totalNet}))});
+  assert.equal(poster.rows[0].valueText,"+3 分");
+  assert.match(poster.metaLine,/共 2 手/);
+  assert.equal(poster.showTransfersBox,false);
+  const h=room(2).hand;
+  h.winners=[0]; h.reason="fold"; h.players[0].handNet=3;
+  assert.equal(describe(h,1).net,"+3");
+});
+test("入口图片、桌面资源及绑定事件能在原生分包解析",t=>{
+  const { page }=mount(t);
+  const icon=PNG.sync.read(fs.readFileSync(path.join(__dirname,"../assets/icons/holdem.png")));
+  assert.ok(icon.width>=80 && icon.height===icon.width);
+  const pixels=Array.from({length:icon.width*icon.height},(_,i)=>icon.data.subarray(i*4,i*4+4));
+  for(const bg of [[245,247,250],[215,232,251]]) {
+    assert.ok(pixels.filter(c=>c[3]>180 && bg.some((v,i)=>Math.abs(v-c[i])>60)).length>500);
+  }
+  for (const file of ["index","sheets","cards"]) {
+    const src=fs.readFileSync(path.join(__dirname,"../packages/three-card/holdem/"+file+".wxml"),"utf8");
+    for(const [,name] of src.matchAll(/\b(?:catch|bind)\w+="(\w+)"/g)) {
+      assert.equal(typeof page[name],"function",name);
+    }
+  }
+  const map=require("../config/asset-seed");
+  const { HoldemAudio }=require("../packages/three-card/holdem/audio");
+  const audio=new HoldemAudio();
+  for(const speaker of ["male","female"]){
+    audio.settings.speaker=speaker;
+    for(const name of audio.options.lines) {
+      const file=audio.speechName(name);
+      assert.ok(map[(file.includes("/")?"":"three-card/")+file+".mp3"],name);
+    }
+  }
+});
+
+test("建房或加入待确认时，恢复上桌不占用重试锁", async t => {
+  const { page, store } = mount(t);
+  store[page.api.storage] = { rooms: [{ code: "111111", roomId: "old" }] };
+  const sent = [];
+  page.api.send = async c => {
+    sent.push(c);
+    if (sent.length % 2) throw { isNetworkError: true };
+    return room(2);
+  };
+  for (const action of ["create", "join"]) {
+    await page.send(action);
+    await page.resume();
+    assert.equal(page.data.busy, false);
+    assert.ok(!page.resumeTarget);
+    assert.ok(page.data.retryWrite);
+    assert.equal(await page.retry(), true);
+    assert.deepEqual(sent.at(-1), sent.at(-2));
+    page.resetRoom();
+  }
+  assert.deepEqual(sent.map(c => c.action), ["create", "create", "join", "join"]);
+});
+
+function openInvitation(page, store, reply, account = false) {
+  const invite = "b".repeat(22);
+  if (account) {
+    store[require("../config/index").ACCESS_TOKEN_STORAGE_KEY] = "signed-in";
+    store.funboxUser = { id: "user", displayName: "小周" };
+  }
+  page.active = false;
+  page.onLoad({ invite: "th_h_" + invite });
+  wx.request = req => {
+    if (!req.url.includes("/holdem?")) return req.success({ statusCode: 200, data: {} });
+    const data = reply(req.data);
+    req.success({ statusCode: 200, data });
+  };
+  return page.onShow();
+}
+
+test("游客从本人邀请先同步原座位，不用再取昵称或加入", async t => {
+  const { page, store } = mount(t);
+  const sent = [];
+  await openInvitation(page, store, cmd => { sent.push(cmd); return room(2, 1); });
+  assert.deepEqual(sent, [{ action: "sync", invite: "b".repeat(22), preview: true }]);
+  assert.equal(page.data.mode, "table");
+  assert.equal(page.data.hand.mine.hole.length, 2);
+  assert.equal(page.data.inviteStep, "");
+});
+
+for (const back of [true, false]) {
+  test("登录用户打开不同桌的邀请，显示双方房名与原桌状态，再选择" + (back ? "回原桌" : "加入新桌"), async t => {
+    const { page, store } = mount(t);
+    const old = room(2);
+    const target = { ...room(2, 1), roomId: "new", title: "好友桌", code: "222222" };
+    store[battleStorage("user", "holdem")] = { rooms: [{ code: old.code, title: old.title, roomId: old.roomId }] };
+    const sent = [];
+    await openInvitation(page, store, cmd => {
+      sent.push(cmd);
+      if (cmd.action === "join") return target;
+      if (cmd.invite) return { preview: true, roomId: target.roomId, title: target.title };
+      return old;
+    }, true);
+    assert.deepEqual(sent.map(c => c.action), ["sync", "sync"]);
+    assert.equal(page.data.inviteStep, "switch");
+    assert.equal(page.data.inviteTitle, target.title);
+    assert.match(page.data.inviteOrigin.status, /轮到你/);
+    assert.equal(page.data.inviteOrigin.title, old.title);
+    assert.ok(!page.room);
+    if (back) await page.returnToOriginal();
+    else await page.continueInvite();
+    assert.equal(page.room.roomId, back ? old.roomId : target.roomId);
+    assert.equal(sent.filter(c => c.action === "join").length, back ? 0 : 1);
+    assert.ok(sent.every(c => ["sync", "join"].includes(c.action)));
+    assert.equal(page.link, null);
+  });
+}
+
+test("最后五秒自动收起更多和异步详情，保留加注及弃牌确认", t => {
+  const { page } = mount(t);
+  const r = room(2);
+  page.receive(r);
+  for (const sheet of ["more", "scores", "raise", "fold"]) {
+    page.reading = {};
+    page.setData({ sheet, left: 7, reading: true });
+    r.hand.deadline = Date.now() + (sheet === "scores" ? 3600 : 4600);
+    page.tick();
+    if (sheet === "raise" || sheet === "fold") assert.equal(page.data.sheet, sheet);
+    else {
+      assert.equal(page.data.sheet, "");
+      assert.ok(!page.reading && !page.data.reading);
+    }
+  }
+});
+
+test("德州累计 13 人同名换座仍可识别，海报完整且净分守恒", t => {
+  const { page } = mount(t);
+  const rows = Array.from({ length: 13 }, (_, i) => ({
+    id: i + 1, firstSeat: i === 12 ? 3 : i === 2 ? 13 : i + 1,
+    name: i === 2 || i === 12 ? "小满" : "玩家" + i,
+    rank: i === 12 ? 13 : 1, left: i >= 6, totalNet: i === 12 ? -12 : 1,
+  }));
+  const final = standings({ completed: 7, rows }, 13);
+  assert.match(final.mine.name, /3/);
+  assert.match(final.rows[2].name, /13/);
+  assert.notEqual(final.mine.name, final.rows[2].name);
+  assert.equal(final.rows[0].name, rows[0].name);
+  page.setData({ final });
+  page.poster();
+  const model = buildPosterModel({ room: page.data.posterRoom, settlementRows: page.data.posterRows });
+  assert.equal(model.rows.length, 13);
+  assert.equal(model.rows.reduce((sum, row) => sum + row.totalPoints, 0), 0);
+  assert.equal(model.rows.at(-1).name, final.mine.name);
+  assert.match(model.metaLine, /13 位玩家/);
+  assert.equal(buildPosterModel({ room: { gameType: "zhajinhua", battle: {} }, settlementRows: page.data.posterRows }).rows.length, 12);
+});
+
+for (const code of [4002, "voice_session_revoked", "voice_session_closed", "voice_session_replaced", 4001, null]) {
+  const restore = [4002, "voice_session_revoked", null].includes(code);
+  test("候补入座时核验新代次并只听，旧设备不抢连 " + (code || "先收换人通知"), t => {
+    const { page } = mount(t);
+    wx.createWebAudioContext = () => ({ close() {} });
+    wx.connectSocket = () => {};
+    const tickets = [];
+    page.api.send = cmd => { tickets.push(cmd); return new Promise(() => {}); };
+    const state = room(2);
+    page.receive(state);
+    page.voiceRoom();
+    page.chat.roster([{ seat: 0, mic: true }]);
+    page.chat.mic = true;
+    if (code) page.chat.disconnected({ code });
+    page.receive(state);
+    assert.equal(tickets.length, 1);
+    const next = { ...room(3), version: state.version + 1, voiceEpoch: 4 };
+    page.receive(next);
+    page.receive(next);
+    assert.deepEqual(tickets.map(cmd => cmd.voiceEpoch), restore ? [3, 4] : [3]);
+    assert.ok(!page.chat.mic && !page.chat.opening);
+    if (restore) page.chat.disconnected({ code: 4002 });
+    page.voiceExit();
+    page.receive({ ...next, version: state.version + 2, voiceEpoch: 5 });
+    assert.notEqual(tickets.at(-1).voiceEpoch, 5);
+  });
+}
+
+test("换人通知不能让已失去资格、变更成员或换桌的听众恢复收听", t => {
+  const { page } = mount(t);
+  wx.createWebAudioContext = () => ({ close() {} });
+  wx.connectSocket = () => {};
+  const tickets = [];
+  page.api.send = cmd => { tickets.push(cmd); return new Promise(() => {}); };
+  for (const change of [
+    { roomId: "other" }, { ...room(2, 1) }, { voiceDisabled: true }, { chatEnabled: false },
+    { leaving: [1] }, { hand: null }, { viewer: { id: 1 } }, { final: {} },
+  ]) {
+    const original = room(2);
+    page.room = original;
+    page.chat.observe(original);
+    page.voiceRoom();
+    page.chat.disconnected({ code: 4002 });
+    const next = { ...original, ...change, voiceEpoch: 4 };
+    page.room = next;
+    page.chat.observe(next);
+    page.chat.observe({ ...original, voiceEpoch: 5 });
+    assert.equal(page.chat.wanted, false);
+    assert.deepEqual(tickets.splice(0).map(c => c.voiceEpoch), [3]);
+  }
+});
+
+test("原桌状态查询失败时保留选择，重试仅在确认已离座后才进入新桌", async t => {
+  const { page, store } = mount(t);
+  const old = room(2);
+  store[battleStorage("user", "holdem")] = { rooms: [old] };
+  let attempts = 0;
+  const target = { ...room(2, 1), roomId: "new", title: "好友桌", code: "222222" };
+  const actions = [];
+  await openInvitation(page, store, cmd => {
+    actions.push(cmd.action);
+    if (cmd.action === "join") return target;
+    if (cmd.invite) return { preview: true, roomId: target.roomId, title: target.title };
+    if (!attempts++) throw new Error("offline");
+    return { roomId: old.roomId, left: true };
+  }, true);
+  assert.equal(page.data.inviteStep, "retry");
+  assert.deepEqual(actions, ["sync", "sync"]);
+  await page.retryInvite();
+  assert.deepEqual(actions, ["sync", "sync", "sync", "sync", "join"]);
+  assert.equal(page.room.roomId, "new");
+  assert.deepEqual(store[page.api.storage].rooms.map(r => r.roomId), ["new"]);
+});

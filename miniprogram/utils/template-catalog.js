@@ -49,5 +49,6 @@ module.exports = [
   {"key":"tools.party","route":"packages/discover/party/index","title":"聚会决定器","group":"实用工具","positions":["direct"]},
   {"key":"game.gomoku","route":"packages/gomoku/table/index","title":"五子棋对战","group":"好友对战","feature":"gomoku","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.xiangqi","route":"packages/xiangqi/table/index","title":"中国象棋","group":"好友对战","feature":"xiangqi","positions":["discover","home","recent"],"noCover":true},
-  {"key":"game.threeCard","route":"packages/three-card/table/index","title":"炸金花 · 好友对战","group":"好友对战","feature":"three-card","positions":["discover","home","recent"],"noCover":true}
+  {"key":"game.threeCard","route":"packages/three-card/table/index","title":"炸金花 · 好友对战","group":"好友对战","feature":"three-card","positions":["discover","home","recent"],"noCover":true},
+  {"key":"game.holdem","route":"packages/three-card/holdem/index","title":"德州扑克 · 好友对战","group":"好友对战","feature":"holdem","positions":["discover","home","recent"],"noCover":true}
 ];

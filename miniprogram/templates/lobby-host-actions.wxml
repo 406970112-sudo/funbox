@@ -13,12 +13,15 @@
       <text class="lobby-btn-label">{{canStart ? startLabel : waitingLabel}}</text>
     </button>
   </view>
-  <view class="lobby-secondary-rail {{canCancelRoom ? 'lobby-rail-split' : ''}}">
+  <view class="lobby-secondary-rail {{canCancelRoom || settleLabel ? 'lobby-rail-split' : ''}}">
     <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
       <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
       <text>返回首页</text>
     </button>
-    <view wx:if="{{canCancelRoom}}" class="lobby-rail-sep" aria-hidden="true"></view>
+    <view wx:if="{{canCancelRoom || settleLabel}}" class="lobby-rail-sep" aria-hidden="true"></view>
+    <button wx:if="{{settleLabel}}" class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" data-sheet="rate" bindtap="open">
+      <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"/>{{settleLabel}}
+    </button>
     <button wx:if="{{canCancelRoom}}" class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" hover-start-time="0" hover-stay-time="90" disabled="{{offline || networkSyncing || busy || giftPending}}" bindtap="cancelRoom">
       <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"></view>
       <text>取消房间</text>

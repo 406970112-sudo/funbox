@@ -1,0 +1,5 @@
+<view class="offline row card" role="alert">
+  <view class="info-sign" aria-hidden="true">!</view>
+  <view class="reply-info">连接中断，正在重连<view class="time">{{phase === 'playing' ? '对局可能仍在计时' : '请等待房间状态同步'}}</view></view>
+  <button class="soft" bindtap="sync" loading="{{retrying}}" disabled="{{retrying}}">重试</button>
+</view>

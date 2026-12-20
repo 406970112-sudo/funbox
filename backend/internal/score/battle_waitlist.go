@@ -126,9 +126,14 @@ func (r *battleRoom) seat(actor string, seat BattleSeat) {
 		slot++
 	}
 	seat.Avatar = slot
+	delete(r.DepartedIDs, actor)
 	delete(r.Removed, actor)
 	r.Members = append(r.Members, seat)
 	r.Actors = append(r.Actors, actor)
+	r.clearFullQueue()
+}
+
+func (r *battleRoom) clearFullQueue() {
 	if len(r.Members) == r.Limit {
 		for i := range r.Watchers {
 			r.Watchers[i].Queued = false

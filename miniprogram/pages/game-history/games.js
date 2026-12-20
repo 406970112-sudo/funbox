@@ -7,6 +7,12 @@ const labels = { win: "胜", loss: "负", draw: "和" };
 const axis = Array.from({ length: 15 }, (_, i) => (i + 0.5) * 100 / 15);
 
 function gameDetails({ gameType, outcome, reason, details }) {
+  if (gameType === "holdem" && details) {
+    const net = Number(details.totalNet) || 0;
+    return { gameName: "德州扑克", moves: [], holdemID: details.roomId, opponent: details.title,
+      reason: (net > 0 ? "+" : "") + net + " 分", hands: details.count,
+      ended: reason === "idle" ? "闲置结束" : "已结算" };
+  }
   const chess = gameType === "xiangqi";
   if (!chess && gameType !== "gomoku") return { gameName: gameType, reason, moves: [] };
   if (reason === "认输" || reason === "超时") reason = (outcome === "win" ? "对手" : "我方") + reason;

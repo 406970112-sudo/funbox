@@ -27,12 +27,12 @@
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->
-  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.gameType !== 'xiangqi' || featureEntries.xiangqi === 'visible' || featureEntries.xiangqi === 'maintenance') && (recentRoom.gameType !== 'gomoku' || featureEntries.gomoku === 'visible' || featureEntries.gomoku === 'maintenance') && (recentRoom.gameType !== 'threeCard' || featureEntries.threeCard !== 'hidden') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.gameType !== 'xiangqi' || featureEntries.xiangqi === 'visible' || featureEntries.xiangqi === 'maintenance') && (recentRoom.gameType !== 'gomoku' || featureEntries.gomoku === 'visible' || featureEntries.gomoku === 'maintenance') && (recentRoom.gameType !== 'holdem' || featureEntries.holdem === 'visible' || featureEntries.holdem === 'maintenance') && (recentRoom.gameType !== 'threeCard' || featureEntries.threeCard !== 'hidden') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="resume-copy">
       <view class="resume-status-row">
         <view class="resume-live-dot fb-live-dot" aria-hidden="true"></view>
-        <text class="resume-status-text">{{recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'xiangqi' ? '中国象棋 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
+        <text class="resume-status-text">{{recentRoom.gameType === 'holdem' ? '德州 · ' : recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'xiangqi' ? '中国象棋 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
       </view>
       <text class="resume-title">{{recentRoom.name}}</text>
     </view>
@@ -136,6 +136,15 @@
       <text class="meetup-caption">3～8 人联机 · 邀请微信好友</text>
     </view>
     <text class="meetup-state">{{featureEntries.threeCard === 'maintenance' ? '维护中' : '开房 ›'}}</text>
+  </view>
+  <view wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openHoldem" hover-class="fb-tap-card">
+    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
+    <image class="meetup-icon" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true" />
+    <view class="meetup-copy">
+      <text class="meetup-title">德州扑克 · 好友对战</text>
+      <text class="meetup-caption">2～6 人联机 · 邀请微信好友</text>
+    </view>
+    <text class="meetup-state">{{featureEntries.holdem === 'maintenance' ? '维护中' : '开房 ›'}}</text>
   </view>
   <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="meetup-strip fb-snow-host" role="button" bindtap="openMeetups" hover-class="fb-tap-card">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>

@@ -746,5 +746,18 @@
       "recent"
     ],
     "noCover": true
+  },
+  {
+    "key": "game.holdem",
+    "route": "packages/three-card/holdem/index",
+    "title": "德州扑克 · 好友对战",
+    "group": "好友对战",
+    "feature": "holdem",
+    "positions": [
+      "discover",
+      "home",
+      "recent"
+    ],
+    "noCover": true
   }
 ]

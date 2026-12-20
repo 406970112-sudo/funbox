@@ -1,27 +1,22 @@
 <import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
-<button class="voice-key voice-room {{voice.connecting ? 'voice-cancel' : voice.all ? 'voice-slash' : ''}}" bindtap="voiceRoom" hover-class="fb-tap-btn"
-  aria-label="{{voice.connecting ? '停止连接并退出语音' : voice.joined ? '管理房间语音' : '加入语音'}}，{{voice.count}} 人">
-  <view class="voice-token">
-    <template wx:if="{{voice.connecting}}" is="voice-icon" data="{{art, n:0}}"/>
-    <view wx:elif="{{art.tools}}" class="voice-art"><image mode="scaleToFill" src="{{art.tools}}" data-src="{{art.tools}}" binderror="voiceArtError"/></view>
-    <template wx:else is="voice-icon" data="{{art, n:9}}"/>
-  </view>
-  <text class="voice-label">{{voice.connecting ? '退出语音' : !voice.joined ? '加入语音' : voice.all ? '已静音' : '语音'}}</text>
-  <text wx:if="{{voice.count && !voice.connecting}}" class="voice-count">{{voice.count}}</text>
-</button>
-<button wx:if="{{voice.joined || voice.connecting}}" class="voice-key voice-mic {{voice.connecting || voice.opening ? 'voice-wait' : voice.mic ? 'voice-on' : ''}}"
-  bindtap="voiceMic" hover-class="fb-tap-btn" aria-label="{{voice.connecting ? '语音连接中' : voice.micButton.label + '，' + voice.micButton.action}}">
+<button class="voice-key voice-room {{voice.joined ? 'voice-joined' : ''}} {{voice.opening || voice.connecting ? 'voice-wait' : voice.mic ? 'voice-on' : ''}} {{voice.all ? 'voice-deaf' : ''}}"
+  bindtap="voiceMain" bindlongpress="voiceManage" hover-class="fb-tap-btn"
+  aria-label="{{voice.connecting ? '取消语音连接' : voice.joined ? voice.micButton.label + (voice.all ? '，已静音全部牌友' : '') + '，点击' + voice.micButton.action + '，长按管理语音' : '加入语音，默认只听'}}，{{voice.count}} 人">
   <view class="voice-token">
     <template wx:if="{{voice.connecting || voice.opening}}" is="voice-icon" data="{{art, n:11}}"/>
     <block wx:else>
       <view wx:if="{{art.tools}}" class="voice-art"><image mode="scaleToFill" src="{{art.tools}}" data-src="{{art.tools}}" binderror="voiceArtError"/></view>
-      <template wx:else is="voice-icon" data="{{art, n:7}}"/>
-      <view wx:if="{{!voice.mic}}" class="voice-mic-slash" aria-hidden="true"/>
+      <template wx:else is="voice-icon" data="{{art, n:voice.joined ? 7 : 9}}"/>
+      <view wx:if="{{voice.joined && !voice.mic}}" class="voice-mic-slash" aria-hidden="true"/>
     </block>
   </view>
-  <text class="voice-label">{{voice.connecting ? voice.retrying ? '重连中' : '连接中' : voice.micButton.label}}</text>
+  <text class="voice-label">{{voice.connecting ? voice.retrying ? '重连中' : '连接中' : !voice.joined ? '语音' : voice.micButton.label}}</text>
+  <text wx:if="{{voice.count && !voice.connecting}}" class="voice-count">{{voice.count}}</text>
+  <view wx:if="{{voice.all && voice.joined}}" class="speaker-off" aria-label="仅自己听不到牌友"><template is="voice-icon" data="{{art,n:10}}" /></view>
 </button>
+
+<view wx:if="{{voiceHint && voice.joined && !voicePanel && !chatOpen && !moreOpen && !sheet && !duel && !banners.length && (!hand.mine.acting || urgency === 'normal')}}" class="voice-hint" aria-live="polite">{{voiceHint}}</view>
 
 <view wx:if="{{voicePanel && voice.joined && !sheet}}" class="mask voice-mask" bindtap="voiceDismiss" catchtouchmove="noop">
   <view class="voice-sheet" catchtap="noop" aria-label="房间语音">
@@ -33,7 +28,7 @@
       <button class="voice-x" bindtap="voiceDismiss" aria-label="收起语音面板"><view>×</view></button>
     </view>
     <scroll-view scroll-y class="voice-scroll" enhanced="{{true}}" show-scrollbar="{{false}}">
-      <view class="voice-list {{voice.count === 4 || voice.count > 6 ? 'voice-four' : ''}}">
+      <view class="voice-list {{voice.count === 5 ? 'voice-five' : voice.count === 4 || voice.count > 6 ? 'voice-four' : ''}}">
         <view wx:for="{{voice.list}}" wx:key="seat" class="voice-person {{item.speaking ? 'voice-talking' : item.muted ? 'voice-muted' : ''}}">
           <view class="voice-face" role="{{item.seat === me ? 'img' : 'button'}}" bindtap="voiceSeat" data-seat="{{item.seat}}"
             aria-label="{{item.seat === me ? '我' : item.muted ? '恢复收听' : '仅对我静音'}}{{members[item.seat].name}}">
@@ -51,14 +46,14 @@
         </view>
       </view>
     </scroll-view>
-    <view class="voice-tip">{{voice.count === 1 ? '你是第一个加入的，等牌友一起聊吧' : voice.all ? voice.mic ? '已静音全部牌友，你的麦克风仍开着' : '已静音全部牌友，仅对你生效' : voice.mutedCount ? '再点已静音的头像，恢复收听' : '轻点牌友头像，单独静音'}}</view>
+    <view class="voice-tip">{{voice.count === 1 ? '还没有牌友加入语音' : voice.all ? voice.mic ? '已静音全部牌友，你的麦克风仍开着' : '已静音全部牌友，仅对你生效' : voice.mutedCount ? '再点已静音的头像，恢复收听' : '点牌友头像单独静音，仅对你生效'}}</view>
     <view class="voice-footer">
-      <button class="voice-leave" bindtap="voiceExit" hover-class="fb-tap-btn"><template is="voice-icon" data="{{art, n:0}}"/>退出语音</button>
-      <button class="voice-speaker" bindtap="voiceAll" hover-class="fb-tap-btn"><template is="voice-icon" data="{{art, n:voice.all ? 2 : 1}}"/>{{voice.all ? '恢复收听' : '静音全部'}}</button>
       <button class="voice-toggle {{voice.opening ? 'voice-wait' : voice.mic ? 'voice-on' : ''}}" bindtap="voiceMic" hover-class="fb-tap-btn"
-        aria-label="{{voice.micButton.label}}，{{voice.micButton.action}}">
+        aria-label="{{voice.micButton.label}}，点击{{voice.micButton.action}}">
         <template is="voice-icon" data="{{art, n:voice.micButton.icon}}"/>{{voice.micButton.action}}
       </button>
+      <button class="voice-speaker" bindtap="voiceAll" hover-class="fb-tap-btn"><template is="voice-icon" data="{{art, n:voice.all ? 2 : 1}}"/>{{voice.all ? '恢复收听' : '静音全部'}}</button>
+      <button class="voice-leave" bindtap="voiceExit" hover-class="fb-tap-btn"><template is="voice-icon" data="{{art, n:0}}"/>退出语音</button>
     </view>
   </view>
 </view>

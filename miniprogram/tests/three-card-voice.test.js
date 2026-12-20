@@ -93,6 +93,84 @@ function mount(t) {
   return { page, room, sockets, audio, recorder, prompts, commands, sounds, files, toasts, join, tick: ms => t.mock.timers.tick(ms) };
 }
 
+test("左侧单键加入只听、开麦和闭麦，长按管理与更多菜单不会切换麦克风", async t => {
+  const { page, room, recorder, prompts, sockets, commands } = mount(t);
+  page.receive(room);
+  page.voiceManage();
+  assert.equal(commands.length, 0);
+  page.voiceMain();
+  await flush();
+  const socket = sockets[0];
+  socket.roster();
+  assert.equal(page.data.voice.joined, true);
+  assert.equal(page.data.voice.mic, false);
+  assert.match(page.data.voiceHint, /轻点开麦.*长按管理/);
+  page.voiceManage();
+  assert.equal(page.data.voiceHint, "");
+  assert.equal(page.data.voicePanel, true);
+  page.voiceMain(); // 松手后即使收到额外的轻触事件，也不能穿透面板。
+  assert.equal(prompts.length, 0);
+  assert.equal(recorder.starts, undefined);
+  page.voiceDismiss();
+
+  await page.voiceMain();
+  assert.equal(page.data.voice.opening, true);
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
+  assert.equal(page.data.voice.mic, true);
+  page.toggleMore();
+  page.voiceRoom();
+  assert.equal(page.data.moreOpen, false);
+  assert.equal(page.data.voicePanel, true);
+  assert.equal(page.data.voice.mic, true);
+  page.voiceDismiss();
+  await page.voiceMain();
+  assert.equal(page.data.voice.joined, true);
+  assert.equal(page.data.voice.mic, false);
+  assert.deepEqual(socket.packets, ["on", "off"]);
+  assert.equal(commands.length, 1);
+});
+
+test("同一语音键可取消连接、开麦和重连，迟到的响应不触发开麦", async t => {
+  const { page, room, sockets, recorder, tick } = mount(t);
+  page.receive(room);
+  page.toggleMore();
+  page.voiceRoom();
+  assert.equal(page.data.moreOpen, false);
+  assert.equal(page.data.voice.connecting, true);
+  page.voiceMain();
+  await flush();
+  assert.equal(sockets.length, 0);
+  page.voiceMain();
+  await flush();
+  sockets[0].roster();
+  await page.voiceMain();
+  assert.equal(page.data.voiceHint, "");
+  assert.equal(page.data.voice.opening, true);
+  await page.voiceMain();
+  recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
+  assert.equal(page.data.voice.opening, false);
+  assert.equal(page.data.voice.mic, false);
+  sockets[0].error({});
+  assert.equal(page.data.voice.retrying, true);
+  page.voiceMain();
+  tick(5000);
+  await flush();
+  assert.equal(page.data.voice.connecting, false);
+  assert.equal(sockets.length, 1);
+});
+
+test("语音只有一个常驻入口，面板的麦克风在左侧，更多菜单保留语音入口", () => {
+  const read = name => fs.readFileSync(path.join(__dirname, table, name), "utf8");
+  const [keys, panel] = read("voice.wxml").split('<view wx:if="{{voicePanel');
+  assert.equal(keys.match(/<button\b/g).length, 1);
+  assert.match(keys, /class="voice-key voice-room [^>]*bindtap="voiceMain"[^>]*bindlongpress="voiceManage"/);
+  assert.match(keys, /class="voice-count"/);
+  assert.match(panel, /bindtap="voiceMic"[\s\S]*bindtap="voiceAll"[\s\S]*bindtap="voiceExit"/);
+  const board = read("index.wxml");
+  assert.match(board, /class="bar-menu">\s*<button wx:if="{{voiceAvailable && !wait.viewer}}"[^>]*bindtap="voiceRoom"/);
+  assert.doesNotMatch(board, /chat-with-mic/);
+});
+
 test("等待页无语音，心跳刷新人数，主动加入只听，回合切换收起面板而不退语音", async t => {
   const { page, room, commands, recorder, sockets, prompts, tick } = mount(t);
   page.receive({ ...room, version: 4, hand: null });
@@ -337,7 +415,7 @@ test("未收到录音帧时不显示开麦，超时释放后可再试", async t 
   assert.equal(page.data.voice.mic, true);
 });
 
-test("牌桌、本人和面板图标均表示麦克风现状，按钮文字说明下一步操作", async t => {
+test("左侧和本人头像显示收听状态，面板左键提示下一步操作", async t => {
   const { page, join, recorder, toasts } = mount(t);
   const socket = await join();
   page.voiceRoom();
@@ -345,15 +423,18 @@ test("牌桌、本人和面板图标均表示麦克风现状，按钮文字说�
     assert.deepEqual(page.data.voice.micButton, { label, action, icon, statusIcon });
   };
   // 图集从零开始，3、7 是麦克风，4、8 带斜杠，11 是等待图标。
-  check("已闭麦", "点击开麦", 4, 8);
+  check("只听", "开麦", 3, 8);
+  page.voiceAll();
+  check("已闭麦", "开麦", 3, 8);
+  page.voiceAll();
   await page.voiceMic();
   check("开麦中", "取消开麦", 11, 11);
   recorder.frame({ frameBuffer: new ArrayBuffer(2048) });
   socket.roster(); // 收到旧的服务端闭麦状态时仍以本机录音为准。
-  check("已开麦", "点击闭麦", 3, 7);
-  assert.doesNotMatch(toasts.at(-1), /麦克风已关闭|已闭麦/);
+  check("已开麦", "闭麦", 3, 7);
+  assert.doesNotMatch(toasts.join(" "), /麦克风已关闭|已闭麦/);
   await page.voiceMic();
-  check("已闭麦", "点击开麦", 4, 8);
+  check("只听", "开麦", 3, 8);
 });
 
 test("语音图集解码失败时退回本地图形，迟到的错误不能清空新图或闭麦", async t => {
@@ -431,6 +512,9 @@ test("断线、切后台立即停麦，重新验座后只听，同桌续局保�
   await flush();
   sockets[1].roster();
   socket.lost({ code: 4001 });
+  assert.match(page.data.voiceHint, /语音已恢复.*已关闭/);
+  tick(2000);
+  assert.equal(page.data.voiceHint, "");
   assert.equal(page.data.voice.mic, false);
   assert.equal(page.data.voice.all, true);
   await page.voiceMic();

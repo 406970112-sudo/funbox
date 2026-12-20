@@ -7,6 +7,7 @@ const PERSONAL_DISCOVER_PLACEMENTS = [...DISCOVER_PLACEMENTS, "profile"];
 const PLACEMENTS = {
   mahjong: ["home"],
   poker: ["home"],
+  holdem: DISCOVER_PLACEMENTS,
   "three-card": DISCOVER_PLACEMENTS,
   gomoku: DISCOVER_PLACEMENTS,
   xiangqi: DISCOVER_PLACEMENTS,

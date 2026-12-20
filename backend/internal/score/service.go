@@ -340,9 +340,8 @@ func (s *Service) CreateRoom(ctx context.Context, hostUserID, displayName string
 
 // insertRoom is shared by regular creation and the atomic meetup check-in.
 func (s *Service) insertRoom(ctx context.Context, tx *sql.Tx, roomID, participantID, code, hostUserID, displayName string, input CreateRoomInput, passwordHash string, now time.Time) (bool, error) {
-	var battleExists bool
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code = ?) OR EXISTS(SELECT 1 FROM gomoku_rooms WHERE code = ?)", code, code).Scan(&battleExists); err != nil || battleExists {
-		return battleExists, err
+	if used, err := sharedRoomCodeUsed(ctx, tx, code); err != nil || used {
+		return used, err
 	}
 	// Keep legacy SQLite's 2..8 CHECK intact; the flag carries flexible capacity.
 	storedMaxPlayers := min(input.MaxPlayers, 8)

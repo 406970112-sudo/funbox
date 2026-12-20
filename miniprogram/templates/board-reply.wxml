@@ -1,0 +1,23 @@
+<view class="reply card">
+  <view class="row reply-head">
+    <image class="face" src="{{players[1].image}}" data-index="1" binderror="avatarError" />
+    <view class="reply-info">
+      <view class="row reply-title">
+        <text wx:if="{{offer.mine}}">已邀请</text><text class="ellipsis">{{players[1].name}}</text><text>{{offer.mine ? '再来一局' : offer.action === 'rematch' ? '邀请你再来一局' : offer.action === 'undo' ? '申请悔棋' : '向你求和'}}</text>
+      </view>
+      <view wx:if="{{phase === 'playing'}}" class="time">
+        <text wx:if="{{offer.undoSteps}}">将撤回 {{offer.undoSteps}} 手，</text>
+        <text wx:if="{{sheet && limit}}" class="{{remaining <= 5 ? 'urgent' : ''}}">本手剩 {{remaining}} 秒，计时继续</text>
+        <text wx:else>{{offer.undoSteps ? '行棋计时继续' : '同意后本局以和棋结束'}}</text>
+      </view>
+    </view>
+    <view class="countdown row"><view class="dial" aria-hidden="true"></view>{{offerSeconds}} 秒</view>
+  </view>
+  <view class="row actions">
+    <button wx:if="{{offer.mine}}" class="neutral" disabled="{{busy}}" bindtap="back">{{tpl.sections.result.back}}</button>
+    <block wx:else>
+      <button class="neutral" disabled="{{busy || !offerSeconds || (phase === 'playing' && limit && !remaining)}}" bindtap="respond" data-version="{{version}}" data-yes="no">拒绝</button>
+      <button class="primary" disabled="{{busy || !offerSeconds || (phase === 'playing' && limit && !remaining)}}" bindtap="respond" data-version="{{version}}" data-yes="yes">{{offer.accept}}</button>
+    </block>
+  </view>
+</view>

@@ -1,3 +1,4 @@
+const { boardHeight } = require("../../../utils/board-view");
 const { size, color, winningLine } = require("../match");
 
 // Both grid lines and touch targets use the centres of 15 equal cells.
@@ -14,6 +15,7 @@ function diagram(game, step) {
   const line = step === game.moves.length && game.reason === "五连" ? winningLine(game) : [];
   let stroke = "";
   if (line.length) {
+    for (const point of line) stones[point].winning = true;
     const start = line[0], end = line[line.length - 1];
     const x = start % size, y = Math.floor(start / size);
     const dx = end % size - x, dy = Math.floor(end / size) - y;
@@ -24,10 +26,9 @@ function diagram(game, step) {
   return { stones, stroke, last: moves.length ? moves[moves.length - 1] : -1, step };
 }
 
-function area(info, zoom, result) {
+function area(info, zoom, game) {
   const width = info.windowWidth - 8;
-  const safe = info.safeArea ? Math.max(0, info.screenHeight - info.safeArea.bottom) : 0;
-  const available = Math.max(160, info.windowHeight - Math.max(10, safe) - (result ? 185 : 136));
+  const available = boardHeight(info, game, false);
   const full = Math.min(width, available);
   return zoom ? { width, height: available, board: Math.max(available, Math.round(width * 1.8)) }
     : { width: full, height: full, board: full };

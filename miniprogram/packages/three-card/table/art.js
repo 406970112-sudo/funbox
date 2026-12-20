@@ -7,12 +7,12 @@ const images = {
   tools: "voice-tools", icons: "voice-icons", champion: "champion", look: "look-eye", chat: "chat",
 };
 
-function watchTableArt(page) {
+function watchTableArt(page, overrides = {}) {
   let active = true;
   function refresh() {
     const art = {};
-    for (const [name, file] of Object.entries(images)) {
-      const key = "three-card/" + file + ".png";
+    for (const [name, file] of Object.entries({ ...images, ...overrides })) {
+      const key = (file.includes("/") ? file : "three-card/" + file) + ".png";
       const url = assetUrl(key);
       art[name] = cachedAsset(key);
       loadAsset(key).then(path => {

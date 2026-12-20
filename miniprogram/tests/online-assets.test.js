@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (name.startsWith("three-card/")) {
+    if (name.startsWith("three-card/") || name.startsWith("holdem/")) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -171,11 +171,11 @@ test("首次进桌从种子清单加载全部图集，重复筹码共用缓存�
       }
     },
   };
-  const stop = watchTableArt(page);
+  const stop = watchTableArt(page, { chips: "chips" });
   assert.equal(page.data.art.card, "");
   await new Promise(resolve => setImmediate(resolve));
   const names = {
-    card: "card", chip: "chip", felt: "blue-table", pot: "pot", share: "share", dealer: "dealer-crown",
+    card: "card", chip: "chip", chips: "chips", felt: "blue-table", pot: "pot", share: "share", dealer: "dealer-crown",
     alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", tools: "voice-tools",
     icons: "voice-icons", champion: "champion", look: "look-eye", chat: "chat",
   };
@@ -187,7 +187,7 @@ test("首次进桌从种子清单加载全部图集，重复筹码共用缓存�
   }
   stop();
   const first = page.data.art;
-  const hide = watchTableArt(page);
+  const hide = watchTableArt(page, { chips: "chips" });
   assert.deepEqual(page.data.art, first);
   assert.equal(downloads.length, Object.keys(names).length);
   const key = "three-card/chip.png";

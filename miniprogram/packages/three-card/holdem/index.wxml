@@ -1,0 +1,255 @@
+<import src="./cards.wxml" />
+<import src="/templates/battle-avatar.wxml" />
+<import src="/templates/lobby-host-actions.wxml" />
+<import src="/templates/room-create.wxml" />
+<import src="/templates/template-state.wxml" />
+<import src="/templates/room-mode-tabs.wxml" />
+<import src="../table/fragments.wxml" />
+<import src="../table/chat-art.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady}}" class="battle holdem mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+  <fb-confetti gold="{{true}}" trigger="{{confetti}}" />
+  <block wx:if="{{mode !== 'table'}}">
+    <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+    <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
+    <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+  </block>
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice' && mode === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'intro' && mode === 'entry'}}" class="hero{{region.skin}}">
+      <view class="hero-top">
+        <text class="entry-brand">你的功能盒 / 好友对战</text>
+        <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn" aria-role="button">
+          <text class="account-mark">{{signedIn ? '已' : '游'}}</text>
+          <text>{{accountName}}</text>
+        </view>
+      </view>
+      <view class="hero-content">
+        <view>
+          <text class="hero-title">{{region.title}}</text>
+          <text class="hero-desc">{{region.subtitle}}</text>
+        </view>
+        <image class="entry-art" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true"/>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
+      <button wx:if="{{resumeCode && !inviteStep}}" class="resume soft" bindtap="resume">返回上次房间 · {{resumeCode}}　›</button>
+      <view wx:if="{{!inviteStep}}" class="h-entry-links">
+        <button bindtap="myRooms">我的对局 ›</button>
+        <button wx:if="{{recentSeats.length > 1}}" data-sheet="seats" bindtap="open">更多房间 ›</button>
+        <button data-sheet="rules" bindtap="open">玩法规则 ›</button>
+      </view>
+      <template wx:if="{{!inviteStep}}" is="room-mode-tabs" data="{{mode:tab, createLabel:region.create, joinLabel:region.join, roomJoinEntry:'visible'}}" />
+      <block wx:if="{{inviteStep}}">
+        <view wx:if="{{error}}" class="warning" role="alert">{{error}}</view>
+        <view class="box invitation">
+          <view class="heading">好友邀请你加入{{inviteTitle ? '「' + inviteTitle + '」' : '牌局'}}</view>
+          <block wx:if="{{inviteStep === 'switch'}}">
+            <view class="h-summary">原桌「{{inviteOrigin.title}}」 · {{inviteOrigin.status}}</view>
+            <view class="sub">暂离会保留原桌座位，原桌计时继续。</view>
+            <button class="primary spaced" bindtap="returnToOriginal">回原桌</button>
+            <button class="soft spaced" bindtap="continueInvite">暂离并查看邀请</button>
+          </block>
+          <button wx:elif="{{inviteStep === 'retry'}}" class="primary spaced" bindtap="retryInvite">重新查看邀请</button>
+          <block wx:elif="{{inviteStep === 'name'}}">
+            <view class="sub">填写本房间使用的昵称，无需输入房间码和密码。</view>
+            <label>我的昵称<input maxlength="32" focus="{{true}}" placeholder="请输入昵称" value="{{inviteName}}" bindinput="editInviteName" confirm-type="done" bindconfirm="joinInvite"/></label>
+            <button class="primary spaced" disabled="{{!inviteName || busy}}" loading="{{busy}}" bindtap="joinInvite">{{region.join}}</button>
+          </block>
+          <view wx:else class="hint">正在进入房间…</view>
+        </view>
+        <button class="link" data-mode="join" bindtap="switchMode" disabled="{{busy}}">暂不加入</button>
+      </block>
+      <view wx:elif="{{tab === 'create'}}" class="room-create">
+        <template is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
+        <view class="create-card create-options">
+          <view class="create-heading">人数上限</view>
+          <view class="create-choices">
+            <button wx:for="{{sizes}}" wx:key="*this" class="create-choice {{draft.limit === item ? 'create-selected' : ''}}"
+              data-n="{{item}}" data-key="limit" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.limit === item}}" hover-class="motion-pressed">{{item}}人</button>
+          </view>
+          <view class="create-caption">满 2 人且全员准备后，房主即可开局</view>
+        </view>
+        <view class="create-card create-options create-cap">
+          <view class="create-heading"><text>每人每轮封顶</text><text class="create-current">当前 {{draft.cap}} 分</text></view>
+          <view class="create-choices">
+            <button wx:for="{{capOptions}}" wx:key="*this" class="create-choice {{draft.cap === item ? 'create-selected' : ''}}"
+              data-n="{{item}}" data-key="cap" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.cap === item}}" hover-class="motion-pressed">{{item}} 分</button>
+          </view>
+          <view class="create-caption create-cap-info">
+            <view>含盲注 · 每轮重新计算</view>
+            <button class="create-custom" data-field="cap" bindtap="beginInlineEdit" disabled="{{busy}}" hover-class="motion-pressed">{{customCap ? '修改封顶' : '自定义'}}</button>
+          </view>
+        </view>
+        <view class="create-rules">
+          <view class="create-time"><view class="create-clock" aria-hidden="true" />盲注 {{draft.bigBlind / 2}} / {{draft.bigBlind}} · {{draft.turnSeconds ? draft.turnSeconds + ' 秒' : '不限时'}}</view>
+          <button class="create-details" data-sheet="options" bindtap="open" disabled="{{busy}}" hover-class="motion-pressed">盲注与计时<view class="create-arrow" aria-hidden="true" /></button>
+        </view>
+        <view wx:if="{{error}}" class="error-banner" role="alert">{{error}}</view>
+        <button class="primary-button create-submit" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{busy}}" disabled="{{busy}}" bindtap="create">{{region.create}}</button>
+        <template wx:if="{{editingField}}" is="room-create-editor" data="{{editor:roomEditor}}" />
+      </view>
+      <block wx:else>
+        <view class="join-stack">
+          <view class="scan-card{{region.skin}}">
+            <text class="scan-recommend">推荐方式</text>
+            <view class="scan-illustration" aria-hidden="true">
+              <include src="/templates/score-scan.wxml" />
+              <view class="scan-hand">
+                <template is="cards" data="{{art, cards:[{i:0},{i:1}]}}"/>
+              </view>
+              <image wx:if="{{art.pot}}" class="scan-pot" src="{{art.pot}}" mode="aspectFit"/>
+            </view>
+            <text class="scan-title">扫一扫，加入好友牌局</text>
+            <text class="scan-desc">扫描房主出示的房间邀请码</text>
+            <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="scan" disabled="{{busy}}">
+              <image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true"/>{{region.scan}}
+            </button>
+            <text class="scan-help">{{signedIn ? '扫码后使用账号昵称入座' : '首次扫码加入需填写昵称'}}</text>
+          </view>
+          <view wx:if="{{error && !sheet}}" class="error-banner scan-error" role="alert">{{error}}</view>
+          <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" data-sheet="manual" bindtap="open" disabled="{{busy}}">
+            <image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
+            <text>{{region.manual}}</text><text class="manual-arrow" aria-hidden="true">›</text>
+          </button>
+          <view class="join-bottom-note">
+            <text class="invite-tip">收到好友邀请？点击微信里的小程序卡片即可加入</text>
+            <text class="join-footer">游客也可加入，无需注册</text>
+          </view>
+        </view>
+      </block>
+    </block>
+
+    <block wx:elif="{{region.type === 'seats' && mode === 'lobby'}}">
+      <include src="../table/lobby.wxml" />
+      <view class="lobby-dock-clearance"/>
+      <view class="lobby-dock">
+        <block wx:if="{{viewer}}">
+          <button class="lobby-hero-btn lobby-btn-share-ready" disabled>等待房主开始下一局</button>
+          <view class="lobby-secondary-rail lobby-rail-split">
+            <button class="lobby-rail-btn" bindtap="goHome">返回首页</button>
+            <button data-action="leave" class="lobby-rail-btn lobby-rail-btn-danger" disabled="{{busy}}" bindtap="action">离开房间</button>
+          </view>
+        </block>
+        <template wx:elif="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!completed, settleLabel:completed ? tpl.sections.result.title : '', shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 2 ? '差 ' + (2 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
+        <block wx:else>
+          <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 点击取消' : '准备'}}</button>
+          <view class="lobby-secondary-rail lobby-rail-split">
+            <button class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" bindtap="goHome">
+              <view class="lobby-icon lobby-icon-home" aria-hidden="true"/>返回首页
+            </button>
+            <view class="lobby-rail-sep" aria-hidden="true"/>
+            <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" disabled="{{busy}}" data-action="leave" bindtap="action">
+              <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"/>离开房间
+            </button>
+          </view>
+        </block>
+      </view>
+    </block>
+
+    <block wx:elif="{{region.type === 'table' && mode === 'table'}}">
+      <view class="table-bar{{region.skin}} {{!online || hand.number > 9 || rules.cap > 99 ? 'bar-tight' : ''}}">
+        <view class="bar-rounds">
+          <view class="bar-online {{online ? '' : 'h-off'}}" aria-label="{{online ? '实时同步' : '重新连接中'}}"/>
+          <view><text>{{hand.number}}</text>手</view><text class="bar-dot">·</text>{{hand.street}}
+        </view>
+        <view class="bar-prices">
+          <view>盲注<text>{{rules.bigBlind / 2}}/{{rules.bigBlind}}</text></view>
+          <view class="{{hand.capped ? 'h-capped' : ''}}">封顶<text>{{rules.cap}}</text></view>
+        </view>
+        <button wx:if="{{!viewer}}" class="bar-scores" data-sheet="scores" bindtap="open" aria-label="{{region.standings}}">
+          <view><view class="chart-mark"/><text>{{region.standings === '总战绩' ? '战绩' : region.standings}}</text></view>
+        </button>
+        <button class="bar-more" data-sheet="more" bindtap="open">更多<view class="bar-arrow"/></button>
+      </view>
+      <view class="board h-board count-{{count}}">
+        <image wx:if="{{art.felt}}" class="h-felt" src="{{art.felt}}" mode="scaleToFill" aria-hidden="true"/>
+        <block wx:for="{{hand.players}}" wx:key="id">
+          <view wx:if="{{item.i !== me}}" class="h-seat {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
+            <view class="h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
+              <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
+              <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
+              <template wx:if="{{chatBubbles[item.i] && !chatOpen && !sheet && !voicePanel}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
+            </view>
+            <view class="h-name"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{item.total}}</view>
+            <view class="h-holding">
+              <template wx:if="{{item.hole.length}}" is="holdem-cards" data="{{cards:item.hole, size:'h-tiny'}}"/>
+              <view wx:elif="{{!item.folded}}" class="h-backs {{fx.deal ? 'h-deal' : ''}}">
+                <view wx:for="{{[0,1]}}" wx:for-item="back" wx:key="*this"><image wx:if="{{art.card}}" src="{{art.card}}" mode="scaleToFill"/></view>
+              </view>
+              <text wx:if="{{item.status}}" class="h-state">{{item.acting && left !== null ? item.status + ' ' + left : item.status}}</text>
+            </view>
+          </view>
+          <view wx:if="{{fx.paid && fx.seat === item.i && !fx.deal || fx.win && item.winner}}" class="h-flight {{fx.win && item.winner || fx.paid < 0 ? 'h-return' : ''}}" style="--dx:{{item.i === me ? 0 : item.x - 50}}vw;--dy:{{item.i === me ? 26 : (item.y - 30) * 0.64}}vh">
+            <image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{fx.win && item.winner ? item.award : fx.paid}}
+          </view>
+        </block>
+        <button class="h-pot" data-sheet="pot" bindtap="open" aria-label="{{region.pot + hand.pot}}">
+          <image wx:if="{{art.pot}}" src="{{art.pot}}" mode="aspectFit"/>
+          <text>底池</text>{{hand.pot}}
+        </button>
+        <view class="h-community"><template is="holdem-cards" data="{{cards:hand.board, size:'h-public', fx}}"/></view>
+        <button class="h-action-tip" data-sheet="{{hand.ended && !viewer ? 'result' : 'log'}}" bindtap="open">
+          <text>{{settling ? '本手结束后结算' : leaving ? '本手结束后离座' : hand.capped && !hand.ended ? '本轮已封顶' : ''}}</text>{{hand.extra}} ›
+        </button>
+        <button wx:if="{{!viewer}}" class="h-mine {{hand.mine.folded ? 'h-folded' : ''}}" data-sheet="best" bindtap="open">
+          <template wx:if="{{hand.mine.hole.length}}" is="holdem-cards" data="{{cards:hand.mine.hole,size:'h-own',fx:fx.deal ? fx : null}}"/>
+          <view wx:if="{{hand.mine.folded || hints && hand.mine.kind}}" class="h-kind">{{hand.mine.folded ? '已弃牌' : hand.mine.kind}} ›</view>
+        </button>
+        <block wx:if="{{voiceAvailable}}"><include src="../table/voice.wxml"/></block>
+        <block wx:if="{{chatReady}}"><include src="../table/chat.wxml"/></block>
+      </view>
+    </block>
+
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.legal ? 'is-my-turn' : ''}}">
+      <view wx:if="{{viewer}}" class="h-self">旁观中 · {{queued ? '已加入候补' : '下一手可申请入座'}}</view>
+      <view wx:else class="h-self">
+        <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>
+        <view class="h-grow"><view class="h-player-name">{{self.name}} <text class="tiny">{{hand.mine.tag}}</text></view><text class="tiny">累计 {{hand.mine.total}} 分</text></view>
+        <view class="h-metrics">本轮 {{hand.mine.streetPaid}}<view>本手 {{hand.mine.paid}}</view></view>
+        <view class="h-status {{left !== null && left <= 5 && hand.legal ? 'minus' : ''}}">
+          <block wx:if="{{hand.ended}}">本手 {{hand.mine.net}}</block>
+          <block wx:else>{{hand.mine.folded ? '已弃牌' : hand.legal ? '轮到你了' : '等待行动'}}<view wx:if="{{left !== null}}">{{left}} 秒</view></block>
+        </view>
+      </view>
+      <view class="actions">
+        <button wx:if="{{vote}}" class="primary" data-sheet="poll" bindtap="open">{{vote.canReply ? '回应邀请' : '续局进度'}} · {{left}} 秒</button>
+        <block wx:elif="{{viewer}}">
+          <button class="soft" data-sheet="log" bindtap="open">行动{{tpl.sections.table.records}}</button>
+          <button class="primary" data-action="{{queued ? 'unqueue' : 'queue'}}" bindtap="action" disabled="{{busy}}">{{queued ? '退出候补' : '加入候补'}}</button>
+        </block>
+        <block wx:elif="{{hand.ended}}">
+          <button class="settle" data-sheet="result" bindtap="open">本手结果</button>
+          <button wx:if="{{host}}" class="primary" data-action="rematch" bindtap="action" disabled="{{busy}}">{{tpl.sections.result.again}}</button>
+          <button wx:else class="soft" data-sheet="scores" bindtap="open">查看总战绩</button>
+        </block>
+        <button wx:elif="{{leaving}}" class="soft" data-action="undoLeave" bindtap="action" disabled="{{busy}}">撤销离座</button>
+        <block wx:elif="{{hand.legal}}">
+          <button wx:if="{{hand.legal.fold}}" class="danger" data-sheet="fold" bindtap="open" disabled="{{busy || left === 0}}">{{region.fold}}</button>
+          <button class="soft" data-sheet="raise" bindtap="open" disabled="{{!hand.legal.maxRaiseTo || busy || left === 0}}">{{hand.capped ? '已封顶' : hand.highest ? region.raise : '下注'}}</button>
+          <button class="primary" data-action="{{hand.legal.callBy ? 'call' : 'check'}}" bindtap="action" disabled="{{busy || left === 0}}" loading="{{busy}}">{{hand.legal.callBy ? region.call + ' ' + hand.legal.callBy : '过牌'}}</button>
+        </block>
+        <button wx:else class="soft" data-sheet="log" bindtap="open">查看行动{{tpl.sections.table.records}}</button>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'result' && mode === 'final'}}">
+      <view class="room-hero{{region.skin}}">
+        <view><text>{{region.title}} · {{final.completed}} 手</text><view class="big">{{final.mine ? '我的净分 ' + final.mine.net : title}}</view><text>{{title}}</text></view>
+        <image src="/assets/icons/holdem.png" mode="aspectFit"/>
+      </view>
+      <view wx:if="{{final.reason === 'idle'}}" class="warning">房间已闲置关闭{{final.excluded ? '，第 ' + final.excluded + ' 手未完成，未计分' : ''}}。</view>
+      <view class="box">
+        <view class="row"><view class="heading">本桌排名</view><button class="link" bindtap="records">逐手记录 ›</button></view>
+        <template is="holdem-standing" data="{{score:final}}"/>
+      </view>
+      <view class="box row">海报中隐藏昵称<switch checked="{{anonymous}}" color="#2d5bff" data-key="anonymous" bindchange="preference"/></view>
+      <view class="actions"><button class="soft" bindtap="poster">{{region.poster}}</button><button class="primary" bindtap="again">再开一桌</button></view>
+      <button class="link" bindtap="goHome">返回首页</button>
+      <score-poster-sheet visible="{{posterOpen}}" room="{{posterRoom}}" settlementRows="{{posterRows}}" bindclose="closePoster"/>
+    </block>
+  </block>
+  <view wx:if="{{retryWrite}}" class="h-retry" bindtap="retry" role="button">操作结果待确认，点击重试 ›</view>
+  <view wx:elif="{{idle && (mode === 'lobby' || mode === 'table')}}" class="h-retry">无操作将在 {{idle}} 秒后关闭</view>
+  <include src="./sheets.wxml"/>
+  <include src="/templates/room-members.wxml"/>
+</view>

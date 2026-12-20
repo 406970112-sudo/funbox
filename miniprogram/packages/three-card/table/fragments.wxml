@@ -45,6 +45,10 @@
     </block>
   </view>
 </template>
+<template name="chip-face">
+  <image wx:if="{{art.chips}}" class="chip-face" style="{{chip.face}}" src="{{art.chips}}" mode="scaleToFill" aria-hidden="true"/>
+  <view wx:else class="chip-fallback value-{{chip.value === 0.5 ? 'half' : chip.value}}">{{chip.value}}</view>
+</template>
 <template name="tableEffects">
   <view class="table-fx" aria-live="polite">
     <image wx:if="{{fx.deck && art.card}}" class="dealer-pack" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))" src="{{art.card}}" mode="scaleToFill"/>
@@ -52,12 +56,13 @@
       <image wx:if="{{art.card}}" src="{{art.card}}" mode="scaleToFill"/>
     </view>
     <view wx:for="{{fx.flights}}" wx:key="index" class="flight flying-chip {{fx.kind === 'pot' ? 'payout' : ''}}" style="{{item.style}}">
-      <image wx:if="{{art.chip}}" class="chip-{{item.color}}" src="{{art.chip}}" mode="scaleToFill"/>
+      <view class="air-token" aria-hidden="true">
+        <template is="chip-face" data="{{art, chip:item}}"/>
+      </view>
     </view>
     <block wx:if="{{notice.paid || notice.kind === 'pot'}}">
-      <view class="splash {{notice.kind === 'call' ? 'cool' : ''}}">
-        <view class="wave"/>
-        <view wx:if="{{notice.kind === 'raise' || fx.hitCap}}" class="wave second"/>
+      <view class="splash {{notice.paid ? 'chip-impact' : ''}} {{notice.kind === 'call' ? 'cool' : ''}}">
+        <view wx:if="{{!notice.paid}}" class="wave"/>
         <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" class="spark" style="transform:rotate({{item}}deg)"><view/></view>
       </view>
     </block>

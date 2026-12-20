@@ -1,0 +1,8 @@
+.last-corners,.xq-corners {
+  --tick:linear-gradient(currentColor,currentColor);
+  background:
+    var(--tick) left top,var(--tick) right top,var(--tick) left bottom,var(--tick) right bottom,
+    var(--tick) left top,var(--tick) right top,var(--tick) left bottom,var(--tick) right bottom;
+  background-repeat:no-repeat;
+  background-size:24% 2px,24% 2px,24% 2px,24% 2px,2px 24%,2px 24%,2px 24%,2px 24%;
+}

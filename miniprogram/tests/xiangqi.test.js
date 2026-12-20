@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { PNG } = require("pngjs");
+const { captureCodes } = require("./board-qr");
 const { defaults, catalog } = require("../utils/template-contract");
 const { getFeatureEntriesSnapshot } = require("../utils/feature-entries");
 const { searchTools, discoverPath, getRecentTools } = require("../utils/discover-entries");
@@ -118,21 +119,7 @@ test("房主建房自动显示邀请码，分享只带邀请凭证，满座后�
     if (req.data.action === "qr") pending = req;
     else respond(req, structuredClone(room));
   };
-  const drawn = [];
-  wx.createCanvasContext = id => {
-    const size = id === "chess-invite" ? 225 : 90;
-    const pixels = new Uint8ClampedArray(size * size * 4);
-    let shade;
-    return {
-      setFillStyle(color) { shade = color === "#ffffff" ? 255 : 0; },
-      fillRect(x, y, w, h) {
-        for (let row = y; row < y + h; row++)
-          for (let col = x; col < x + w; col++)
-            pixels.set([shade, shade, shade, 255], (row * size + col) * 4);
-      },
-      draw() { drawn.push([id, links.inviteFrom(require("jsqr")(pixels, size, size)?.data)]); },
-    };
-  };
+  const drawn = captureCodes(links);
   page.setCreateField("name", "北");
   page.setCreateField("password", "094321");
   await page.start();
@@ -178,7 +165,8 @@ test("房主建房自动显示邀请码，分享只带邀请凭证，满座后�
   room.version++;
   room.moves.push(1982);
   await page.sync();
-  assert.equal(page.data.flash, "吃子");
+  assert.equal(page.data.flash, "");
+  assert.equal(page.data.capturedGlyph, "馬");
   assert.equal(page.data.canPlay, true);
   assert.equal(page.data.canUndo, true);
 });
@@ -311,15 +299,17 @@ test("首页输码按游戏类型查找，回桌使用象棋路径", async t => 
 test("象棋入口、主题、房间模板与首屏资源不依赖网络或其他分包", () => {
   execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.resolve(root, "../scripts/sync-mini-xiangqi.cjs"), "--check"]);
   const file = name => fs.readFileSync(path.join(root,name),"utf8");
-  const markup = file("packages/xiangqi/table/index.wxml");
-  const styles = file("packages/xiangqi/table/index.wxss");
+  const page = file("packages/xiangqi/table/index.wxml");
+  assert.match(page, /region.type === 'seats'[\s\S]*src="\/templates\/board-lobby.wxml"/);
+  const markup = page + file("templates/board-lobby.wxml");
+  const styles = file("packages/xiangqi/table/index.wxss") + file("templates/board-ui.wxss");
   assert.doesNotMatch(markup,/一步绝杀|packages\/gomoku/);
   assert.match(markup,/is="room-create-info"/);
   assert.match(markup,/is="room-mode-tabs"/);
   assert.match(markup,/class="qr-thumb" bindtap="showQr"/);
   assert.match(markup,/<button class="primary" open-type="share">{{region.invite}}/);
   assert.match(markup,/class="face empty" open-type="share"/);
-  assert.match(styles,/\.xiangqi\.theme-winter\s*\{[^}]*--sheet:#[a-f0-9]{6};/);
+  assert.match(styles,/\.board-game\.theme-winter\s*\{[^}]*--sheet:#[a-f0-9]{6};/);
   assert.match(styles,/@import ".*score-entry.wxss"/);
   assert.match(file("pages/discover/panel.wxml"),/is="discover-xiangqi"/);
   const { packOptions } = require("../project.config.json");
@@ -435,4 +425,47 @@ test("微信小程序码在等待页与弹窗复用，关闭弹窗仍可分享�
   assert.deepEqual(removed,[]);
   page.onHide();
   assert.deepEqual(removed,writes);
+});
+
+test("将军仅在河界空旷且允许动效时短显，棋子遮挡、关闭动效及将死仍保留将帅标记", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const game = { ...match.localGame({ first:"guest", seconds:0 }, Date.now()), mode:"friend", code:"123456" };
+  function check(moves, flash) {
+    page.showGame({ ...game, moves: moves.slice(0, -1) });
+    page.showGame({ ...game, moves });
+    assert.equal(page.data.check, true);
+    assert.equal(page.data.cells.some(c => c.glyph === "将" && c.danger), true);
+    assert.equal(page.data.flash, flash);
+  }
+  check([5445,222,6401], "将军");
+  check(mate.slice(0,29), "");
+  check([5647,222,6401], "将军");
+  wx.getWindowInfo = () => ({ windowWidth:320, windowHeight:470 });
+  check([5647,222,6401], "");
+  page.setData({ motionClass: "motion-reduced motion-off" });
+  check([5445,222,6401], "");
+  page.setData({ motionClass: "" });
+  page.showGame({ ...game, moves:mate, phase:"result", winner:0, reason:"将死" });
+  assert.equal(page.data.flash, "");
+  assert.equal(page.data.check, true);
+});
+
+test("短屏收到求和保留双方信息、完整棋盘和按钮空间，同意后进入结算", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  wx.getWindowInfo = () => ({ windowWidth:375, windowHeight:583 });
+  const game = { ...match.localGame({ first:"host", seconds:30 },Date.now()), mode:"friend", code:"812345", version:4,
+    offer:{action:"draw", by:1, until:Date.now()+18000} };
+  page.showGame(game);
+  assert.equal(page.data.offer.accept,"同意和棋");
+  assert.ok(page.data.area.height + 2*56 + 122 + 3*6 + 6 + 10 <= 583);
+  page.api.send = async req => {
+    assert.equal(req.yes,true);
+    return { ...game, phase:"result", reason:"双方同意和棋", winner:-1, version:5, offer:null, now:Date.now() };
+  };
+  await page.respond(event({ version:4, yes:"yes" }));
+  assert.equal(page.data.phase, "result");
+  assert.equal(page.data.won, false);
+  assert.equal(page.data.flash, "");
 });

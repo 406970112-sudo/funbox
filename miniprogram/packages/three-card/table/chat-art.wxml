@@ -1,13 +1,17 @@
 <template name="chat-art">
-  <view wx:if="{{art.chat}}" class="chat-art" aria-hidden="true">
-    <image src="{{art.chat}}" data-src="{{art.chat}}" binderror="chatArtError" mode="scaleToFill"
-      style="left:{{-100 * ((n - 1) % 3)}}%;top:{{n > 6 ? -200 : n > 3 ? -100 : 0}}%"/>
+  <!-- 无编号时取原图集右下角的入口图标。表情 9 使用独立图片。 -->
+  <image wx:if="{{n === 9 && !art.shockFailed}}" class="chat-art" aria-hidden="true"
+    src="/packages/three-card/shared/shocked-cat.png" data-local="shock" binderror="chatArtError" mode="aspectFit"/>
+  <view wx:elif="{{n !== 9 && (art.chat || !art.previewFailed)}}" class="chat-art" aria-hidden="true"
+    style="--chat-x:{{n ? -100 * ((n - 1) % 3) : -200}}%;--chat-y:{{!n || n > 6 ? -200 : n > 3 ? -100 : 0}}%">
+    <image wx:if="{{art.chat}}" src="{{art.chat}}" data-src="{{art.chat}}" binderror="chatArtError" mode="scaleToFill"/>
+    <image wx:else src="/packages/three-card/shared/chat-preview.png" data-local="preview" binderror="chatArtError" mode="scaleToFill"/>
   </view>
-  <view wx:elif="{{n === 9}}" class="chat-symbol" aria-hidden="true">•••</view>
-  <text wx:else>{{label}}</text>
+  <view wx:elif="{{!n}}" class="chat-symbol" aria-hidden="true">•••</view>
+  <text wx:elif="{{label}}">{{label}}</text>
 </template>
 <template name="seat-message">
-  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.sticker && art.chat ? 'pop-sticker' : ''}}"
+  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.sticker ? 'pop-sticker' : ''}}"
     catchtap="openTableChat" role="button" aria-label="{{message.text || labels[message.sticker - 1]}}，打开牌桌聊天">
     <template wx:if="{{message.sticker}}" is="chat-art" data="{{art,n:message.sticker,label:labels[message.sticker - 1]}}"/>
     <text wx:else>{{message.text}}</text>

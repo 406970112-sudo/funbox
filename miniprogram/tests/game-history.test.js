@@ -407,3 +407,30 @@ test("未登录时从象棋页查看最近牌局，模板拦截后仍保留游�
   page.redirectToAuth();
   assert.equal(decodeURIComponent(redirects.at(-1).url.split("returnTo=")[1]), "/pages/game-history/index?game=games");
 });
+
+test("德州战绩按已开放的入口查看总账，全部关闭或维护时仅显示摘要", async t => {
+  const { resolveTemplateEntry } = require("../utils/feature-entries");
+  const page = createPage({ activeGame: "games" });
+  accessToken = "holdem-history";
+  const policy = { id: "holdem", enabled: true, maintenance: false, audience: "all" };
+  const links = [];
+  wx.request = req => req.success({ statusCode: 200, data: { viewerRole: "normal", features: [policy] } });
+  wx.navigateTo = ({ url }) => links.push(url);
+  t.after(() => { delete wx.request; delete wx.navigateTo; });
+  gameResponse = { total: 1, wins: 1, losses: 0, draws: 0, matches: [
+    { ...chess, gameType: "holdem", id: 82, details: { title: "旧桌", count: 4, totalNet: 15, roomId: "t-1" } },
+  ] };
+  for (const placement of ["home", "discover", "recent", "", "maintenance"]) {
+    policy.maintenance = placement === "maintenance";
+    policy.visiblePlacements = placement ? [policy.maintenance ? "home" : placement] : [];
+    await resolveTemplateEntry("holdem", "home", false);
+    await page.loadPage(1);
+    assert.equal(page.data.matches[0].reason, "+15 分");
+    assert.equal(page.data.matches[0].hands, 4);
+    const allowed = !!placement && !policy.maintenance;
+    assert.equal(!!page.data.holdemPlacement, allowed);
+    links.length = 0;
+    page.toggleReplay(event({ id: 82 }));
+    assert.deepEqual(links, allowed ? ["/packages/three-card/holdem/index?from=" + placement + "&statement=t-1"] : []);
+  }
+});

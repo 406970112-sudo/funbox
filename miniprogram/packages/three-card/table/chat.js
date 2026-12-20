@@ -1,10 +1,17 @@
 const { requestId, errorText } = require("./api");
 
-const stickers = ["笑死我了", "比心", "偷偷看牌", "稳了", "惊呆", "漂亮", "太难了", "真的假的"];
+// 编号用于消息记录和桌上气泡。新表情排在首位，旧消息仍按原编号显示。
+const stickers = ["笑死我了", "比心", "偷偷看牌", "稳了", "惊呆", "漂亮", "太难了", "真的假的", "震惊"];
+const stickerOrder = [9, 1, 2, 3, 4, 5, 6, 7, 8];
+// 德州扑克按此顺序发送 phraseId (1–7)，炸金花直接发送文字。
 const quick = [
-  { text: "你有好牌吧？", sticker: 8 }, { text: "我还没看呢", sticker: 3 },
-  { text: "这把稳了", sticker: 4 }, { text: "真的假的？", sticker: 5 },
-  { text: "打得漂亮！", sticker: 6 }, { text: "再来一局！", sticker: 1 },
+  { text: "这也能赢！", sticker: 9 },
+  { text: "快点吧，我等到花儿都谢了！", sticker: 7 },
+  { text: "你的牌打得也太好了吧！", sticker: 6 },
+  { text: "别催，让我掐指一算！", sticker: 3 },
+  { text: "你是不是在吓唬我？", sticker: 8 },
+  { text: "这你也敢跟？", sticker: 5 },
+  { text: "别走，决战到天亮！", sticker: 1 },
 ];
 const bubbleLife = 3600;
 const historyLimit = 60;
@@ -14,7 +21,7 @@ const empty = {
   ...closed, chatReady: false, chatBubbles: {}, chatRows: [], chatLast: 0,
   chatDraft: "", chatCanSend: false, chatSending: false, chatUnread: 0, chatTab: "quick",
 };
-const chatData = { ...empty, chatShowBubbles: true, chatQuick: quick, chatStickers: stickers };
+const chatData = { ...empty, chatShowBubbles: true, chatQuick: quick, chatStickers: stickers, chatStickerOrder: stickerOrder };
 const anchor = id => id ? "msg-" + id : "";
 const textAllowed = s => !!s.trim() && Array.from(s.trim()).length <= 80 &&
   !/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/.test(s.trim());
@@ -34,7 +41,7 @@ const chatMethods = {
   },
   observeTableChat(room, messages, patch, resuming = false) {
     const key = room.hand && room.chatEnabled && !room.final
-      ? [room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
+      ? [room.roomId || room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
     if (key !== (this.messageKey || "")) {
       Object.assign(patch, this.resetTableChat(), { chatReady: !!key });
       this.messageKey = key;
@@ -54,9 +61,9 @@ const chatMethods = {
     patch.chatUnread = Math.min(historyLimit, d.chatUnread + incoming.length);
     if (!d.chatShowBubbles || d.sheet || d.voicePanel || d.moreOpen || resuming) return;
     const now = Date.now() + (this.offset || 0);
-    // Only the three-player table has room for two simultaneous bubbles.
-    const bubbles = room.members.length === 3 ? { ...d.chatBubbles } : {};
-    for (const m of incoming.slice(room.members.length === 3 ? -2 : -1)) {
+    // Only a small table has room for two simultaneous bubbles.
+    const bubbles = room.members.length <= 3 ? { ...d.chatBubbles } : {};
+    for (const m of incoming.slice(room.members.length <= 3 ? -2 : -1)) {
       if (now - m.at >= bubbleLife) continue;
       const slot = (m.seat + room.members.length - room.me) % room.members.length;
       bubbles[m.seat] = { ...m, slot, side: slot * 2 <= room.members.length ? "left" : "right", until: m.at + bubbleLife };
@@ -118,19 +125,20 @@ const chatMethods = {
     return this.sendTableMessage({ text: text.trim() }, true);
   },
   sendChatQuick(e) {
-    const phrase = quick[Number(e.currentTarget.dataset.index)];
-    if (phrase) return this.sendTableMessage({ text: phrase.text });
+    const index = Number(e.currentTarget.dataset.index);
+    const phrase = quick[index];
+    if (phrase) return this.sendTableMessage(this.data.holdem ? { phraseId: index + 1 } : { text: phrase.text });
   },
   sendChatSticker(e) {
-    const sticker = Number(e.currentTarget.dataset.index) + 1;
-    if (stickers[sticker - 1]) return this.sendTableMessage({ sticker });
+    const sticker = stickerOrder[Number(e.currentTarget.dataset.index)];
+    if (sticker) return this.sendTableMessage({ sticker });
   },
   async sendTableMessage(body, typed = false) {
     const d = this.data;
     if (!this.live() || !this.messageKey || !d.chatOpen || d.chatSending) return;
     const key = this.messageKey, seq = this.seq, draft = d.chatDraft;
     const prev = this.retryChat;
-    const request = prev && prev.text === body.text && prev.sticker === body.sticker ? prev : {
+    const request = prev && prev.phraseId === body.phraseId && prev.text === body.text && prev.sticker === body.sticker ? prev : {
       ...body, requestId: requestId(), code: this.room.code, action: "chat",
       voiceEpoch: this.room.voiceEpoch || 0, chatAfter: d.chatLast,
     };
@@ -154,7 +162,10 @@ const chatMethods = {
     }
   },
   chatArtError(e) {
-    if (e.currentTarget.dataset.src === this.data.art.chat) this.setData({ "art.chat": "" });
+    const { src, local } = e.currentTarget.dataset;
+    if (local === "shock") this.setData({ "art.shockFailed": true });
+    else if (local === "preview") this.setData({ "art.previewFailed": true });
+    else if (src && src === this.data.art.chat) this.setData({ "art.chat": "" });
   },
 };
 module.exports = { chatData, chatMethods, closed };

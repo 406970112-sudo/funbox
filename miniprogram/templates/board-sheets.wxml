@@ -1,0 +1,84 @@
+<view wx:if="{{sheet}}" class="shade {{closingSheet ? 'fb-sheet-leaving' : ''}}" catchtap="closeSheet" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop" role="dialog">
+    <view class="grip" aria-hidden="true"></view>
+    <view class="sheet-head row">
+      <view wx:if="{{sheet === 'confirm'}}" class="risk-icon"><view class="flag-icon"></view></view>
+      <view class="sheet-title">{{sheet === 'confirm' ? confirmation.title : sheet === 'rules' ? tpl.sections.entry.rules : sheet === 'settings' ? '对局设置' : sheet === 'qr' ? '邀请好友' : sheet === 'join' ? tpl.sections.entry.join : '好友邀请你下' + gameTitle}}</view>
+      <button class="close" disabled="{{busy}}" bindtap="closeSheet" aria-label="关闭"><view>×</view></button>
+    </view>
+    <view wx:if="{{sheet === 'settings' || sheet === 'rules'}}" class="description">{{chess ? '中国象棋' : gameTitle}} · {{sheet === 'rules' ? (chess ? '红方先行' : '黑棋先行') : online ? '好友对战' : '人机练习'}}</view>
+    <view wx:if="{{sheet === 'join'}}" class="description">没有邀请码时，也可以手动加入</view>
+    <block wx:if="{{phase === 'playing' && offer && !offer.mine && (sheet === 'settings' || sheet === 'rules')}}">
+      <include src="/templates/board-reply.wxml" />
+    </block>
+    <scroll-view scroll-y class="sheet-body" scroll-into-view="{{errorField === 'draft.name' ? 'nickname' : errorField}}">
+      <view wx:if="{{sheet === 'rules'}}" class="sheet-page rules">
+        <block wx:if="{{chess}}">
+          <view class="legend row"><view class="dot"></view>可走<view class="ring"></view>可吃<view class="dash"></view>建议</view>
+          <view class="chapter">选子与走棋</view>点自己的棋子查看落点，再点目标走棋。点另一枚己方棋子可改选。
+          <view class="chapter">棋子走法</view>车走直线，马走日，相走田，炮隔一子吃子。马腿、象眼被堵则不能走，相不能过河。兵卒过河可横走，不能后退。
+          <view class="chapter">将军与胜负</view>将帅和仕士只能在九宫内活动，将帅不能照面。被将军时须先应将。被将死或无棋可走均判负。
+        </block>
+        <block wx:else>
+          <view class="legend row"><view class="sample-pick"></view>预选<view class="dot last-dot"></view>末手<view class="dash"></view>建议</view>
+          <view class="chapter">预选与落子</view>点空位预选，再点同一位置落子。点其他空位可以换位置。
+          <view class="chapter">放大棋盘</view>点「放大」后可拖动棋盘，点「全盘」恢复。
+          <view class="chapter">五连与胜负</view>双方轮流在 15 × 15 个交叉点上落子。横、竖、斜线连续五子及以上获胜，无禁手。棋盘下满无人获胜则和棋。
+        </block>
+        <view class="chapter">计时与申请</view>限时局每手重新计时，超时判负。好友局的悔棋、求和和再来一局需对方同意，申请期间计时继续。
+      </view>
+      <view wx:elif="{{sheet === 'join' || sheet === 'invite'}}" class="sheet-page">
+        <block wx:if="{{sheet === 'join'}}">
+          <view class="field" id="joinCode">
+            <view class="row">房间码<text>6 位数字</text></view>
+            <input type="number" maxlength="6" value="{{joinCode}}" data-field="joinCode" placeholder="请输入房间码" bindinput="edit" disabled="{{busy}}" cursor-spacing="48" class="{{errorField === 'joinCode' ? 'invalid' : ''}}" />
+            <view class="warning" wx:if="{{errorField === 'joinCode'}}" role="alert">{{error}}</view>
+          </view>
+          <view class="field" id="joinPassword">
+            <view class="row">房间密码<text>4～6 位数字</text></view>
+            <input type="number" password="{{true}}" maxlength="6" value="{{joinPassword}}" data-field="joinPassword" placeholder="请输入房间密码" bindinput="edit" disabled="{{busy}}" cursor-spacing="48" class="{{errorField === 'joinPassword' ? 'invalid' : ''}}" />
+            <view class="warning" wx:if="{{errorField === 'joinPassword'}}" role="alert">{{error}}</view>
+          </view>
+        </block>
+        <view wx:else class="invite-tip row">
+          <view class="art"><image src="{{pieces}}" aria-hidden="true" /></view>
+          <view>通过好友邀请加入<view class="sub">确认昵称即可，无需填写房间码和密码。</view></view>
+        </view>
+        <view class="field" id="nickname">
+          <view class="row">我的昵称<text>仅在本局内显示</text></view>
+          <input maxlength="32" value="{{draft.name}}" data-field="draft.name" placeholder="填写昵称" bindinput="edit" bindconfirm="join" disabled="{{busy}}" cursor-spacing="48" class="{{errorField === 'draft.name' ? 'invalid' : ''}}" />
+          <view class="warning" wx:if="{{error && (!errorField || errorField === 'draft.name')}}" role="alert">{{error}}</view>
+        </view>
+      </view>
+      <view wx:elif="{{sheet === 'qr' && owner}}" class="qr-box">
+        <view>{{localQr ? '请用小程序内的「扫码加入」' : '请用微信扫一扫'}}</view>
+        <canvas wx:if="{{localQr}}" canvas-id="chess-invite" class="qr" />
+        <image wx:elif="{{qrPath}}" class="qr" src="{{qrPath}}" data-src="{{qrPath}}" binderror="qrError" mode="aspectFit" />
+        <view wx:else class="qr">正在生成邀请码…</view>
+        <view class="sub">房间码 <text>{{code}}</text><block wx:if="{{roomPassword}}">　密码 <text>{{roomPassword}}</text></block></view>
+      </view>
+      <view wx:elif="{{sheet === 'settings'}}" class="sheet-page">
+        <view class="fields">
+          <label wx:if="{{!chess}}"><view class="list-icon"></view>显示手数<switch checked="{{order}}" color="{{accentColor}}" data-key="order" bindchange="setPreference" /></label>
+          <label><view class="speaker"></view>落子音效<switch checked="{{sound}}" color="{{accentColor}}" data-key="sound" bindchange="setPreference" /></label>
+          <button data-sheet="rules" bindtap="openSheet"><view class="book-icon"></view>{{tpl.sections.entry.rules}}<view class="arrow"></view></button>
+        </view>
+        <view wx:if="{{!online}}" class="fields">
+          <button data-action="restart" bindtap="confirmAction"><view class="icon revert"></view>重新开局<view class="arrow"></view></button>
+          <button data-action="quit" bindtap="confirmAction"><view class="exit-icon"></view>返回大厅<view class="arrow"></view></button>
+        </view>
+      </view>
+      <view wx:elif="{{sheet === 'confirm'}}" class="sheet-page confirm-copy">
+        <block wx:if="{{confirmation.action === 'resign'}}">认输后，本局由 <text>{{players[1].name}}</text> 获胜。</block>
+        <block wx:else>{{confirmation.content}}</block>
+      </view>
+    </scroll-view>
+    <button wx:if="{{sheet === 'settings'}}" class="full risk" data-action="resign" disabled="{{busy}}" bindtap="confirmAction"><view class="flag-icon"></view>认输</button>
+    <block wx:elif="{{sheet === 'confirm'}}">
+      <button class="full danger" disabled="{{busy}}" bindtap="commitAction">{{confirmation.confirmText}}</button>
+      <button class="full cancel" bindtap="closeSheet">{{phase === 'playing' ? '继续对局' : '取消'}}</button>
+    </block>
+    <button wx:elif="{{sheet === 'join' || sheet === 'invite'}}" class="primary full" bindtap="join" loading="{{busy}}" disabled="{{busy}}">加入房间</button>
+    <button wx:else class="primary full" bindtap="closeSheet">{{sheet === 'rules' && fromSettings ? '返回设置' : '知道了'}}</button>
+  </view>
+</view>

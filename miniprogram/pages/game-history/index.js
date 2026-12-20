@@ -6,7 +6,12 @@ const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
 const { buildHistoryItems, formatCNY } = require("../../utils/score-format");
 const { buildHistorySparkline } = require("../../utils/score-visuals");
 const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
+const { getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
+
+function holdemPlacement() {
+  return ["home", "discover", "recent"].find(from => getFeatureEntriesSnapshot(from).entries.holdem === "visible") || "";
+}
 
 const PAGE_SIZE = 5;
 const GAMES = [
@@ -128,7 +133,7 @@ Page(withTemplate("score.history", {
         hasPrev: safePage > 1, hasNext: safePage < totalPages,
       };
       if (game !== "cards") {
-        this.setData({ ...paging, ...response });
+        this.setData({ ...paging, ...response, holdemPlacement: response.matches.some(m => m.holdemID) ? holdemPlacement() : "" });
         return;
       }
       const rawRooms = (response && response.rooms) || [];
@@ -177,6 +182,11 @@ Page(withTemplate("score.history", {
   toggleReplay(event) {
     if (this._historyToken !== getAccessToken()) return;
     const match = this.data.matches.find(m => m.id === event.currentTarget.dataset.id);
+    if (match?.holdemID) {
+      const from = holdemPlacement();
+      if (!from) return this.setData({ holdemPlacement: "" });
+      return wx.navigateTo({ url: require("../../utils/holdem-link").PAGE + "?from=" + from + "&statement=" + encodeURIComponent(match.holdemID) });
+    }
     if (!["gomoku", "xiangqi"].includes(match?.gameType) || !match.moves.length) return;
     const replay = this.data.replay?.id === match.id ? null : replayBoard(match);
     this.setData({ replay }, () => {

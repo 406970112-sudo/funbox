@@ -132,7 +132,8 @@ function saveRecentBattleRoom(room, gameType = "threeCard") {
 
 function battleCard(room, userId, gameType = "threeCard") {
   return {
-    roomId: room.code, name: room.title || (gameType === "xiangqi" ? "中国象棋" : gameType === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"), gameType,
+    ...(gameType === "holdem" ? { tableId: room.roomId } : {}),
+    roomId: room.code, name: room.title || (gameType === "holdem" ? "德州扑克 · 好友对战" : gameType === "xiangqi" ? "中国象棋" : gameType === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"), gameType,
     status: room.hand || room.phase === "playing" ? "active" : "waiting", credentialKind: "battle", userId,
   };
 }
@@ -163,17 +164,17 @@ function getHostPasswords() {
   return passwords && typeof passwords === "object" && !Array.isArray(passwords) ? passwords : {};
 }
 
-function saveHostRoomPassword(roomId, password) {
+function saveHostRoomPassword(roomId, password, version = 0) {
   if (!roomId || !password) return;
   const passwords = getHostPasswords();
-  passwords[roomId] = { password: String(password), savedAt: Date.now() };
+  passwords[roomId] = { password: String(password), savedAt: Date.now(), version };
   wx.setStorageSync(HOST_PASSWORD_KEY, passwords);
 }
 
-function getHostRoomPassword(roomId) {
+function getHostRoomPassword(roomId, version = 0) {
   if (!roomId) return "";
   const entry = getHostPasswords()[roomId];
-  return entry && entry.password ? String(entry.password) : "";
+  return entry?.password && (entry.version || 0) === version ? String(entry.password) : "";
 }
 
 function clearHostRoomPassword(roomId) {

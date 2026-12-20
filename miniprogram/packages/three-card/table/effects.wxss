@@ -29,15 +29,40 @@
   top:var(--pool-y);width:42vw;z-index:2;color:white;text-shadow:0 4rpx 7rpx #15409788;
   font-size:min(3.6vw,2vh);font-weight:650;pointer-events:none;
 }
-.pile {position:absolute;top:0;left:0;width:100%;height:1px;filter:drop-shadow(0 6rpx 5rpx #0c296885)}
-.piece,.flight.flying-chip image {
-  width:calc(var(--u) * 9.6);height:calc(var(--u) * 6.35);position:absolute;
+.pile {
+  position:absolute;top:0;left:0;width:100%;height:1px;
+  filter:drop-shadow(0 calc(var(--u) * 1.25) calc(var(--u) * 1.26) rgba(12,38,102,.42));
 }
-.piece {transform:translate(-50%,-50%) rotate(var(--tilt))}
-.piece.half-chip {width:calc(var(--u) * 7);height:calc(var(--u) * 4.63)}
-.chip-blue {filter:brightness(1.06) saturate(1.2)}
-.chip-red {filter:hue-rotate(146deg) saturate(1.42) brightness(1.18)}
-.chip-gold {filter:hue-rotate(178deg) saturate(1.75) brightness(1.4)}
+.piece,.air-token {
+  position:absolute;overflow:hidden;
+  width:calc(var(--u) * var(--diameter));height:calc(var(--u) * var(--diameter) * .75);
+}
+.chip-face {position:absolute;display:block;width:600%;height:800%}
+/* 首次加载图集时仍显示同样的面值，筹码外框和落点不变。 */
+.chip-fallback {
+  position:absolute;left:1%;top:3%;width:98%;height:69%;border-radius:50%;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;font-weight:900;color:white;
+  font-size:calc(var(--u) * var(--diameter) * .38);line-height:1;text-shadow:0 1px 1px #13286b55;
+  background-color:var(--ink-chip);
+  background-image:radial-gradient(closest-side,var(--ink-chip) 67%,transparent 69%),
+    repeating-conic-gradient(from 19deg,#fffaf2 0deg 22deg,transparent 22deg 60deg);
+  box-shadow:inset 0 1px 2px #ffffff99,0 calc(var(--u) * 1.5) var(--ink-chip),0 calc(var(--u) * 2.3) #18366b99;
+}
+.value-half {--ink-chip:#deaaf8;color:#502871}
+.value-1 {--ink-chip:#88d5ff;color:#12366a}
+.value-2 {--ink-chip:#10b998}
+.value-5 {--ink-chip:#ff543a}
+.value-10 {--ink-chip:#2c67fa}
+.value-20 {--ink-chip:#ffb32d;color:#773600}
+.value-50 {--ink-chip:#eb436e}
+.value-100 {--ink-chip:#7a56de}
+.piece {transform:translate(-50%,-50%) rotate(var(--tilt)) scaleY(var(--rest));pointer-events:none}
+.battle:not(.motion-reduced) .piece {
+  transition:left 295ms cubic-bezier(.23,.8,.37,1),top 295ms cubic-bezier(.23,.8,.37,1),
+    width 270ms ease,height 270ms ease,transform 200ms ease;
+}
+.piece.foot {filter:drop-shadow(0 1.6px 1.1px #142d73ad)}
+.piece.above {filter:drop-shadow(0 1px .58px #2d14464d)}
 .pot-line {margin-top:calc(var(--u) * 11.7);display:flex;gap:9rpx;align-items:center;white-space:nowrap}
 .pot-value {font-size:min(8.9vw,4.8vh);font-weight:850;line-height:1.06;font-variant-numeric:tabular-nums}
 .prize {
@@ -46,12 +71,14 @@
 }
 .prize .dealer-crown {width:84rpx;height:56rpx;margin:0 auto 6rpx}
 .prize view,.action-flag text,.side text {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.landing {animation:chip-land calc(210ms * var(--pace)) ease-out calc(var(--land) * var(--pace) - var(--lag)) both}
-@keyframes chip-land {
-  0% {opacity:0;transform:translate(-50%,-50%) scale(.87)}
-  12% {opacity:1}
-  50% {transform:translate(-50%,-65%) scale(1.1)}
-  100% {opacity:1;transform:translate(-50%,-50%) rotate(var(--tilt))}
+.piece.landing {animation:chip-land calc(242ms * var(--pace)) ease-out calc(var(--land) * var(--pace) - var(--lag)) both}
+@keyframes chip-land{
+  0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--tilt)) scaleY(var(--rest))}
+  1%{opacity:1}
+  10%{transform:translate(-50%,-47%) rotate(var(--tilt)) scale(1.03,.94)}
+  36%{transform:translate(-50%,-61%) rotate(calc(var(--tilt) - 3deg)) scale(.995,1.03)}
+  65%{transform:translate(-50%,-49%) rotate(calc(var(--tilt) + 1deg)) scale(1.01,.985)}
+  100%{opacity:1;transform:translate(-50%,-50%) rotate(var(--tilt)) scaleY(var(--rest))}
 }
 .counting {position:relative;--delay:calc(var(--hit) * var(--pace) - var(--lag))}
 .counting text:first-child {position:absolute;right:0;animation:amount-away 1ms var(--delay) both}
@@ -74,7 +101,7 @@
   --time:calc(var(--flight) * var(--pace));--start:calc(var(--wait) * var(--pace) - var(--lag));
   animation:cross-board var(--time) ease-in-out var(--start) both;
 }
-.flight image {
+.dealt image,.discard image {
   position:absolute;top:0;left:0;width:var(--end);height:calc(var(--end) * 1.36);border-radius:10%;
   animation:land-card var(--time) var(--start) ease-out both;
 }
@@ -182,7 +209,19 @@
   20% {opacity:1}
   100% {opacity:0;transform:translateY(74rpx) rotate(140deg) scale(.2)}
 }
-.flight.flying-chip image {animation-name:toss-chip}
+.air-token {top:0;left:0}
+.flight.flying-chip:not(.payout){animation-timing-function:cubic-bezier(.18,.35,.53,.9)}
+.flight.flying-chip:not(.payout) .air-token{animation:chip-arc var(--time) var(--start) linear both}
+@keyframes chip-arc {
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.70) rotate(calc(-1 * var(--spin)));filter:drop-shadow(0 1px 2px #14296266)}
+  8%{opacity:1}
+  32%{transform:translate(calc(-50% + var(--side) * var(--u)),calc(-50% - var(--lift) * var(--u) * .91)) rotate(calc(var(--spin)*-.35)) scale(1.18,1.34);filter:drop-shadow(0 14px 7px #0a2c684f)}
+  50%{transform:translate(calc(-50% + var(--side) * var(--u) * .94),calc(-50% - var(--lift) * var(--u))) rotate(calc(var(--spin)*.48)) scale(1.21,1.37);filter:drop-shadow(0 19px 7px #0b296650) brightness(1.055)}
+  75%{transform:translate(calc(-50% + var(--side) * var(--u) * .5),calc(-50% - var(--lift) * var(--u) * .64)) rotate(calc(var(--spin)*.4)) scale(1.1,1.04);filter:drop-shadow(0 9px 4px #0b296663)}
+  99%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--tilt));filter:drop-shadow(0 1px 1px #16398470)}
+}
+.payout .air-token {animation:toss-chip var(--time) var(--start) ease-out both}
 @keyframes toss-chip {
   0% {opacity:0;transform:translate(-50%,-50%) scale(.7) rotate(-28deg)}
   10%,88% {opacity:1}
@@ -201,7 +240,6 @@
   border-radius:50%;box-shadow:0 0 12rpx currentColor,inset 0 0 8rpx currentColor;
   animation:pot-wave calc(530ms * var(--pace)) var(--start) ease-out both;
 }
-.wave.second {animation-delay:calc(var(--start) + 120ms)}
 @keyframes pot-wave {0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}30%{opacity:.87}100%{opacity:0;transform:translate(-50%,-50%) scale(1.75)}}
 .spark {position:absolute}
 .spark view {
@@ -209,6 +247,18 @@
   animation:burst-out calc(560ms * var(--pace)) var(--start) ease-out both;
 }
 @keyframes burst-out {0%{opacity:0;transform:translateY(5vw)}45%{opacity:1;transform:translateY(14vw) rotate(45deg)}100%{opacity:0;transform:translateY(18vw) scale(.1)}}
+.chip-impact {--start:calc(var(--hit) * var(--pace) - var(--lag))}
+.chip-impact .spark view {
+  width:calc(var(--u) * 1.3);height:calc(var(--u) * 1.3);background:radial-gradient(closest-side,#fff,currentColor);
+  border-radius:40% 4% 40% 4%;box-shadow:0 0 4px currentColor;
+  animation:chip-fleck calc(395ms * var(--pace)) ease-out var(--start) both;
+}
+.chip-impact .spark:nth-child(even) {--d:1.14}
+@keyframes chip-fleck {
+  0%{opacity:0;transform:translateY(calc(var(--u)*7)) scale(.35)}
+  34%{opacity:.84;transform:translateY(calc(var(--u)*11.5 * var(--d,1))) rotate(45deg)}
+  100%{opacity:0;transform:translateY(calc(var(--u)*17 * var(--d,1))) rotate(96deg) scale(.15)}
+}
 .action-flag {
   position:absolute;display:flex;align-items:center;gap:.25em;white-space:nowrap;
   background:linear-gradient(#fff,#a2e6ff);color:#123980;border:2rpx solid #fff;

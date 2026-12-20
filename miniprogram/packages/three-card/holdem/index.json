@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "德州扑克 · 好友对战",
+  "navigationBarBackgroundColor": "#f5f7fa",
+  "usingComponents": { "score-poster-sheet": "/components/score-poster-sheet/index" }
+}

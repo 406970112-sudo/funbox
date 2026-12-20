@@ -1,13 +1,16 @@
-/* 从轮到我起就留好闹钟的位置。筹码与飞行动画共用底池坐标，10 秒时不挪牌。 */
-.board.my-turn {
+/* 筹码始终预留闹钟空间。轮到谁都使用相同的落点和尺寸，比牌沿用独立布局。 */
+.board {
   --alarm-size:min(23.15vw,11.9vh);
-  --u:min(.90vw,.46vh);
+  --chip-unit:min(.90vw,.46vh);
   --card-top:calc(3% + var(--hero) * 1.36);
-  --pool-y:min(43%,calc(100% - var(--card-top) - var(--alarm-size) - var(--u) * 11.7 - min(9.44vw,5.1vh) - 44rpx));
+  --chip-y:min(43%,calc(100% - var(--card-top) - var(--alarm-size) - var(--chip-unit) * 11.7 - min(9.44vw,5.1vh) - 44rpx));
 }
 /* 正上方有大头像和手牌的桌型，为高筹码堆留出顶部空间。 */
-.my-turn.count-4,.my-turn.count-5,.my-turn.count-6 {
-  --u:min(.84vw,.36vh);--alarm-size:min(22vw,10.5vh)
+.board.count-4,.board.count-5,.board.count-6 {
+  --chip-unit:min(.84vw,.36vh);--alarm-size:min(22vw,10.5vh)
+}
+.board.my-turn,.board:not(.comparing) .pot,.board:not(.comparing) .flying-chip,.board:not(.comparing) .splash {
+  --u:var(--chip-unit);--pool-y:var(--chip-y)
 }
 .turn-alarm {
   position:absolute;left:50%;bottom:var(--card-top);transform:translateX(-50%);z-index:2;
@@ -20,7 +23,7 @@
   100% {opacity:1;transform:translateX(-50%) scale(1) translateY(0)}
 }
 .battle:not(.motion-reduced) .board .pot {
-  transition:top 320ms cubic-bezier(.22,1,.36,1),opacity 220ms ease,transform 220ms ease
+  transition:opacity 220ms ease,transform 220ms ease
 }
 .battle:not(.motion-reduced) .board.my-turn .my-hand:not(.folding) {
   animation:hand-nudge 360ms cubic-bezier(.34,1.4,.64,1)

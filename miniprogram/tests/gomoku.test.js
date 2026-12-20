@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { PNG } = require("pngjs");
+const { captureCodes } = require("./board-qr");
 const { defaults, catalog } = require("../utils/template-contract");
 const { getFeatureEntriesSnapshot } = require("../utils/feature-entries");
 const { searchTools, discoverPath, getRecentTools } = require("../utils/discover-entries");
@@ -132,7 +133,7 @@ test("建房沿用记分房编辑器，切换人机时保留草稿，分享带�
   assert.equal(draft.mode, "friend");
   assert.equal(draft.name, "小北");
   assert.equal(draft.password, "007689");
-  page.game = { invite, title: draft.title };
+  page.game = { invite, title: draft.title, phase: "waiting", me: 0, members: [{ name: draft.name }] };
   const share = page.onShareAppMessage();
   assert.match(share.title, /【你的功能盒】.*五子棋.*免密加入「好友棋局」/);
   assert.equal(share.path, links.invitePath(invite, "discover"));
@@ -274,6 +275,11 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
   assert.equal(page.data.roomPassword, "012345");
   assert.equal(page.data.seats, 1);
   assert.equal(page.data.players[1].name, "等待好友");
+  assert.equal(page.data.localQr, true);
+  let copied;
+  wx.setClipboardData = ({ data }) => { copied = data; };
+  page.copyCode();
+  assert.equal(copied, room.code);
   await page.showQr();
   assert.equal(page.data.sheet, "qr");
   assert.equal(page.data.localQr, true);
@@ -282,6 +288,7 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
   assert.equal(page.data.sheet, "");
   assert.equal(page.data.seats, 2);
   assert.equal(page.data.players[1].name, "南");
+  assert.equal(page.data.localQr, false);
   room.members.pop();
   await page.sync();
   assert.equal(page.data.seats, 1);
@@ -296,10 +303,13 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
   assert.equal(page.data.players[0].name, "南");
 
   const wxml = fs.readFileSync(path.join(root, "packages/gomoku/table/index.wxml"), "utf8");
-  const seats = wxml.slice(wxml.indexOf("region.type === 'seats'"), wxml.indexOf("</scroll-view>"));
-  assert.match(seats, /wx:if="{{owner}}"[\s\S]*wx:if="{{seats === 1}}"[\s\S]*open-type="share"[\s\S]*bindtap="showQr"/);
+  assert.match(wxml, /region.type === 'seats'[\s\S]*src="\/templates\/board-lobby.wxml"/);
+  const seats = fs.readFileSync(path.join(root, "templates/board-lobby.wxml"), "utf8");
+  assert.match(seats, /wx:if="{{owner && seats === 1}}"[^>]*bindtap="showQr"/);
+  assert.match(seats, /bindtap="copyCode"/);
+  assert.match(seats, /wx:if="{{owner}}"[\s\S]*wx:if="{{seats === 1}}"[\s\S]*open-type="share"/);
   assert.match(seats, /<button wx:elif="{{seats === 2}}"[^>]*bindtap="startRoom"/);
-  assert.match(seats, /wx:else[^>]*>已入座，等待房主开局/);
+  assert.match(seats, /wx:else[^>]*>.*已入座，等待房主开局/);
 });
 
 test("好友局只在同点第二次点击时提交一次，后台返回的旧快照不影响新身份", async t => {
@@ -380,13 +390,13 @@ test("首页输码只在明确未找到原房间时尝试五子棋，回桌不�
 
 test("创建房间共用滑块和编辑图标，冬日对局设置有独立实色背景", () => {
   const file = name => fs.readFileSync(path.join(root, "packages/gomoku/table", name), "utf8");
-  const page = file("index.wxml"), css = file("index.wxss");
+  const page = file("index.wxml"), css = file("index.wxss") + file("../../../templates/board-ui.wxss");
   for (const template of ["room-mode-tabs", "room-create-info", "room-create-editor"]) {
     assert.ok(page.includes('is="' + template + '"'));
   }
   assert.match(css, /@import ".*score-entry\.wxss"/);
   assert.match(page, /class="top row card/);
-  assert.match(css, /\.gomoku\.theme-winter\s*\{[^}]*--sheet:#[a-f0-9]{6};/);
+  assert.match(css, /\.board-game\.theme-winter\s*\{[^}]*--sheet:#[a-f0-9]{6};/);
   assert.match(css, /\.sheet\s*\{[^}]*background:var\(--sheet\)/);
   assert.doesNotMatch(page, /同屏|region\.local|左方先手|右方先手/);
 });
@@ -452,4 +462,211 @@ test("首页无独立棋局卡片，发现和最近使用兼容主题，离线�
     }
     if (name.endsWith(".wav")) assert.equal(bytes.toString("ascii",8,12),"WAVE");
   }
+});
+
+function friendGame(extra = {}) {
+  return {
+    ...match.localGame({ first: "host", seconds: 30 }, Date.now()),
+    mode: "friend", code: "523415", version: 3, members: [{ name: "北" }, { name: "小禾" }],
+    idleUntil: Date.now() + 600000, ...extra,
+  };
+}
+
+test("复盘中收到再战邀请保留进度，过期、旧版本和重复回应不会提交", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const game = friendGame({ phase: "result", moves: [0,15,1,16,2,17,3,18,4], reason: "五连", winner: 0 });
+  page.showGame(game);
+  assert.deepEqual(Object.keys(page.data.stones).filter(p => page.data.stones[p].winning), ["0","1","2","3","4"]);
+  page.seek(4);
+  const offer = { action: "rematch", by: 1, until: Date.now() + 25000 };
+  page.showGame({ ...game, offer, version: 4 });
+  assert.equal(page.data.step, 4);
+  assert.equal(page.data.stroke, "");
+  assert.equal(page.data.offer.accept, "接受邀请");
+  const sent = [];
+  page.api.send = async req => {
+    sent.push(req);
+    return { ...game, now: Date.now(), version: 5 };
+  };
+  const reply = version => page.respond(event({ version, yes: "no" }));
+  await reply(3);
+  page.clockOffset = 26000;
+  await reply(4);
+  assert.equal(sent.length, 0);
+  page.clockOffset = 0;
+  await Promise.all([reply(4), reply(4)]);
+  assert.deepEqual(sent.map(r => [r.action, r.yes]), [["respond", false]]);
+  assert.equal(page.data.step, 4);
+  assert.equal(page.data.offer, null);
+});
+
+test("发出的再战邀请区分被拒、过期、好友离开，离开确认不会直接退房", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const game = friendGame({ phase: "result", moves: [0,1], reason: "认输", winner: 1 });
+  const offer = { action: "rematch", by: 0, until: Date.now() + 25000 };
+  page.showGame({ ...game, offer });
+  page.seek(1);
+  page.back();
+  assert.equal(page.data.sheet, "confirm");
+  page.closeSheet();
+  page.api.send = async () => ({ ...game, version: 4, now: Date.now() });
+  await page.sync();
+  assert.equal(page.data.resultNotice, "小禾暂时不想再来一局");
+  page.showGame({ ...game, version: 5, offer });
+  assert.equal(page.data.resultNotice, "");
+  page.api.send = async () => ({ ...game, version: 6, now: offer.until });
+  await page.sync();
+  assert.equal(page.data.resultNotice, "邀请已过期");
+  page.roomClosed(game.code, true);
+  assert.equal(page.data.ended, true);
+  assert.equal(page.data.step, 1);
+});
+
+test("设置中收到悔棋保留设置，独立计算手数和回应时间，重连前禁止提交", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const offer = { action: "undo", by: 1, until: Date.now() + 12000 };
+  const game = friendGame({ moves: [0, 1], startedAt: Date.now() - 25000, offer });
+  page.showGame(game);
+  assert.equal(page.data.offer.undoSteps, 1);
+  assert.equal(page.data.remaining, 5);
+  assert.equal(page.data.offerSeconds, 12);
+  page.openSheet(event({sheet:"settings"}));
+  page.openSheet(event({sheet:"rules"}));
+  page.closeSheet();
+  assert.equal(page.data.sheet, "settings");
+  page.api.send = async () => ({ ...game, version: 4, moves: [0,1,2], now: Date.now() });
+  await page.sync();
+  assert.equal(page.data.sheet, "settings");
+  assert.equal(page.data.offer.undoSteps, 2);
+  page.closeSheet();
+  page.showGame(game);
+  page.api.send = async () => { throw Error("offline"); };
+  await page.sync();
+  tap(page, 12);
+  assert.equal(page.data.selected, -1);
+  let sends = 0;
+  page.api.send = async () => { sends++; return { ...game, now: Date.now() }; };
+  await page.respond(event({ version:3, yes:"yes" }));
+  assert.equal(sends, 0);
+  await page.sync();
+  tap(page, 12);
+  assert.equal(page.data.selected, 12);
+});
+
+test("手动加入保留输入并定位错误，认输确认可取消，局面改变后不可误提交", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  page.openSheet(event({sheet:"join"}));
+  page.setData({joinCode:"123456", joinPassword:"12", "draft.name":"小禾"});
+  page.join();
+  assert.equal(page.data.errorField, "joinPassword");
+  assert.equal(page.data.joinCode, "123456");
+  page.closeSheet();
+  page.setData({"draft.first":"host"});
+  page.startLocal();
+  const resign = () => page.confirmAction(event({action:"resign"}));
+  resign();
+  assert.equal(page.data.sheet, "confirm");
+  page.closeSheet();
+  assert.equal(page.data.phase, "playing");
+  resign();
+  page.local("move", 112);
+  page.commitAction();
+  assert.equal(page.data.phase, "playing");
+  assert.equal(page.data.sheet, "");
+  resign();
+  page.commitAction();
+  assert.equal(page.data.phase, "result");
+  assert.equal(page.data.reason, "认输");
+});
+
+test("短屏再战留足回放与按钮空间，局内收到申请不丢预选，认输确认仅在走棋后失效", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  wx.getWindowInfo = () => ({ windowWidth:320, windowHeight:510 });
+  const g = friendGame({moves:[1,2]});
+  page.showGame(g);
+  tap(page, 13);
+  const offer = { action:"draw", by:1, until:Date.now() + 15000 };
+  page.showGame({ ...g, version:4, offer });
+  assert.equal(page.data.selected, 13);
+  page.confirmAction(event({ action:"resign" }));
+  page.api.send = async () => ({ ...g, version:5, now:Date.now() });
+  await page.sync();
+  assert.equal(page.data.sheet, "confirm");
+  page.api.send = async () => ({ ...g, version:6, moves:[1,2,13], now:Date.now() });
+  await page.sync();
+  assert.equal(page.data.sheet, "");
+  page.showGame({ ...g, phase:"result", reason:"认输", version:7, offer:{ ...offer, action:"rematch" } });
+  assert.ok(page.data.area.height + 56 + 50 + 116 + 3*6 + 6 + 10 <= 510);
+});
+
+test("五子棋本地备用码在缩略图、放大与收起后都能解出同一邀请", async t => {
+  const { page } = mount(t, {from:"discover"});
+  await page.onShow();
+  const drawn = captureCodes(links);
+  page.api.send = async ({action}) => {
+    if (action === "qr") throw Error("unavailable");
+    return friendGame({ phase:"waiting", invite, members:[{name:"北"}], now:Date.now() });
+  };
+  await page.command("create", { password:"098765" });
+  await page.showQr();
+  page.closeSheet({ type:"tap" });
+  require("../utils/sheet-motion").finishSheetClose(page);
+  const expected = {from:"discover",invite};
+  assert.deepEqual(drawn, [["chess-preview",expected],["chess-invite",expected],["chess-preview",expected]]);
+});
+
+test("首次进入的失效邀请会提示，手动入房被拒后仅标记密码框且保留原值", async t => {
+  const { page } = mount(t, { invite: "invalid" });
+  await page.onShow();
+  assert.match(page.data.toastText, /重新获取/);
+  page.openSheet(event({ sheet:"join" }));
+  page.setData({ joinCode:"123456", joinPassword:"1234", "draft.name":"北" });
+  page.api.send = async () => { throw { code:"score_room_password_invalid" }; };
+  await page.join();
+  assert.equal(page.data.errorField, "joinPassword");
+  assert.equal(page.data.joinPassword, "1234");
+  assert.equal(page.data.draft.name, "北");
+  assert.equal(page.data.busy, false);
+});
+
+test("过期申请在短屏只提示一次，局内走棋导致的撤销不报拒绝", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  wx.getWindowInfo = () => ({ windowWidth:320, windowHeight:510 });
+  const game = friendGame({ moves:[0, 1] });
+  const offer = { action:"draw", by:0, until:Date.now() + 12000 };
+  page.showGame({ ...game, offer });
+  page.api.send = async () => ({ ...game, version:4, now:offer.until });
+  await page.sync();
+  assert.equal(page.data.turnNotice, "申请已过期");
+  page.setData({ turnNotice:"" });
+  await page.sync();
+  assert.equal(page.data.turnNotice, "");
+  page.showGame({ ...game, version:5, offer });
+  page.showGame({ ...game, version:6, moves:[0,1,2], now:Date.now() });
+  assert.equal(page.data.turnNotice, "");
+});
+
+test("接收再战邀请时不停回放，服务端确认后停止，继承累计比分", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const game = friendGame({ phase:"result", moves:[0,1,2,3], reason:"认输", winner:1, score:[0,1] });
+  page.showGame(game);
+  page.toggleReplay();
+  page.seek(2);
+  const offer = { action:"rematch", by:1, until:Date.now() + 25000 };
+  page.showGame({ ...game, version:4, offer });
+  assert.equal(page.data.step, 2);
+  assert.equal(page.data.replaying, true);
+  page.api.send = async () => friendGame({ version:5, round:2, score:[0,1], now:Date.now() });
+  await page.respond(event({ version:4, yes:"yes" }));
+  assert.equal(page.data.phase, "playing");
+  assert.equal(page.data.replaying, false);
+  assert.equal(page.data.step, 0);
+  assert.equal(page.data.score, "0 : 1");
 });

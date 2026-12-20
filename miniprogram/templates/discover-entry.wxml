@@ -93,6 +93,16 @@
     <image class="discover-entry-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
+<template name="discover-holdem">
+  <view class="discover-card battle-entry" bindtap="openHoldem" hover-class="discover-card-pressed" role="button" aria-label="德州扑克好友联机对战">
+    <text class="discover-title">德州扑克 · 好友对战</text>
+    <view class="discover-copy">
+      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '2～6 人'}}</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">好友联机</text>
+    </view>
+    <image class="discover-entry-art" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>
 
 <template name="discover-gomoku">
   <view class="discover-card gomoku-entry" bindtap="openGomoku" hover-class="discover-card-pressed" role="button" aria-label="五子棋对战，好友联机与人机练习">

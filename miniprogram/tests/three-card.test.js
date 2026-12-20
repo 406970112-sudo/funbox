@@ -846,6 +846,36 @@ test("牌桌从零累计净分，实时扣除投入，局末只计一次", () =>
   assert.deepEqual(balances(), [-0.5, -2, -2]);
 });
 
+test("改名换座回房仍累计原来的净分，汇总沿用最近昵称，逐局保留原名", () => {
+  const room = game(3, 2);
+  const first = room.hand;
+  first.turn = -1;
+  first.winners = [1];
+  first.players[1].net = 2;
+  first.players[1].won = true;
+  room.records = [first];
+  const returning = { ...room.members[1], name: "新昵称", avatarPreset: "tulip" };
+  room.members = [room.members[0], room.members[2], returning];
+  room.hand = {
+    ...game(3).hand, number: 2,
+    players: room.members.map(m => ({ ...m, net: -1, bonus: 0, paid: 1 })),
+  };
+  const current = project(room);
+  assert.equal(current.hand.mine.balance, 1);
+  assert.equal(current.totals[0].name, "新昵称");
+  assert.equal(current.totals[0].image, current.hand.mine.image);
+
+  room.hand.players[1].net = 2;
+  room.hand.players[1].won = true;
+  room.records.push({ ...room.hand, turn: -1, winners: [1] });
+  room.hand = null;
+  room.members.pop();
+  room.me = 0;
+  const totals = project(room).totals;
+  assert.deepEqual(totals.filter(p => p.id === returning.id).map(p => [p.name, p.count, p.net]), [["新昵称", 2, 1]]);
+  assert.equal(first.players[1].name, "牌友1");
+});
+
 test("本局结果固定玩家和手牌列，长昵称在头像旁单行省略", () => {
   const result = read(table + "sheets.wxml").split("sheet === 'result'")[1].split('class="receipt"')[0];
   assert.match(result, /class="result-row line" wx:for="{{hand.players}}"/);
@@ -1055,7 +1085,7 @@ test("本人是赌神时优先用本机保存的头像，未设置头像时保�
   assert.deepEqual(patch, { posterOpen: true }, "旧缓存不能覆盖另一台设备上传的新头像");
 });
 
-test("对战和记分房共用原有滑块和建房信息卡，人数与封顶分卡显示", () => {
+test("对战和记分房共用滑块和建房信息卡，人数、跟注规则与封顶同卡显示", () => {
   const markup = read(table + "index.wxml");
   const styles = read(table + "index.wxss");
   for (const page of [markup, read("templates/score-entry-tabs.wxml")]) {
@@ -1070,8 +1100,9 @@ test("对战和记分房共用原有滑块和建房信息卡，人数与封顶�
   assert.doesNotMatch(styles, /\.tabs\b|\.mode-tabs-thumb\s*\{/);
   const form = markup.slice(markup.indexOf('class="room-create"'), markup.indexOf('class="join-stack"'));
   assert.match(form, /is="room-create-info".*battle:true, name:draft.title, nickname:draft.name, password:draft.password/);
-  assert.match(form, /class="create-card create-options".*?人数上限.*?bindtap="chooseLimit".*?class="create-card create-options create-cap".*?单次封顶/s);
-  assert.match(form, /闷牌最多.*draft.cap \/ 2.*看牌最多.*draft.cap/);
+  assert.equal(form.match(/class="create-card create-options/g).length, 1);
+  assert.match(form, /人数上限.*?bindtap="chooseLimit".*?跟注规则.*?bindtap="chooseBetRule".*?单次封顶/s);
+  assert.match(form, /闷牌最多.*draftBets.blindMax.*看牌最多.*draftBets.seenMax/);
   for (const control of ['bindtap="chooseCap"', 'data-field="cap"', 'data-sheet="rules"', 'bindtap="create"']) assert.ok(form.includes(control), control);
   assert.doesNotMatch(form, /class="(?:box|bottom)\b/);
 });
@@ -1102,12 +1133,24 @@ test("牌桌结算、比牌和底池播报共用发牌皇冠，首次打开无�
     fs.readFileSync(miniAssetSource("three-card/dealer-crown.png")));
 });
 
+test("不同屏幕上完整等比显示牌桌，加载前后的桌面比例一致", () => {
+  const image = read(table + "index.wxml").match(/<image\b[^>]*\bsrc="{{art\.felt}}"[^>]*>/)?.[0];
+  assert.equal(image?.match(/\bmode="([^"]+)"/)?.[1], "aspectFit", "桌沿不能拉伸或裁切");
+  const fallback = read(table + "index.wxss").match(/\.felt-fallback\s*\{([^}]+)\}/)?.[1];
+  const ratio = fallback?.match(/aspect-ratio:\s*(\d+)\s*\/\s*(\d+)/);
+  assert.ok(ratio, "无缓存时也应保持牌桌的宽高比");
+  const bytes = fs.readFileSync(miniAssetSource("three-card/blue-table.png"));
+  const { width, height, data } = require("pngjs").PNG.sync.read(bytes);
+  assert.equal(width * Number(ratio[2]), height * Number(ratio[1]));
+  assert.equal(data[3], 0, "桌沿外侧需要透明");
+});
+
 test("炸金花入口保留主包图标，模板和分享卡使用可解码的在线图片", (t) => {
   const { PNG } = require("pngjs");
   const cfg = require("../project.config.json").packOptions;
   const art = "three-card/";
   const icon = "/assets/icons/battle-cards.png";
-  for (const file of ["pages/index/panel.wxml", "pages/discover/panel.wxml", "templates/discover-entry.wxml", table + "index.wxml"])
+  for (const file of ["pages/index/panel.wxml", "pages/discover/panel.wxml", "templates/discover-entry.wxml", table + "index.wxml", table + "lobby.wxml"])
     assert.ok(read(file).includes('src="' + icon + '"'), file);
   const css = read("templates/discover-entry.wxss");
   for (const theme of ["theme-winter", "theme-new-year", "role-skin", "festive"])
@@ -1117,10 +1160,10 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
   assert.equal(page.onShareAppMessage().imageUrl, assetUrl("three-card/share.png"));
   const files = new Set([art + "share.png"]);
   const expected = {
-    card: "card", chip: "chip", felt: "blue-table", pot: "pot", champion: "champion", dealer: "dealer-crown",
+    card: "card", chip: "chip", chips: "chips", felt: "blue-table", pot: "pot", champion: "champion", dealer: "dealer-crown",
     alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", look: "look-eye",
   };
-  for (const file of [table + "index.wxml", table + "lobby.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/battle-avatar.wxml", "templates/score-scan.wxml"]) {
+  for (const file of [table + "index.wxml", table + "lobby.wxml", table + "config.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/battle-avatar.wxml", "templates/score-scan.wxml"]) {
     const markup = read(file);
     for (const [, src] of markup.matchAll(/<image\b[^>]*?\bsrc="([^"]+)"/g)) {
       if (!src.startsWith("{{")) {
@@ -1160,6 +1203,15 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
     }
     assert.ok(src.endsWith(".png"), src);
     const { data, width, height } = PNG.sync.read(bytes);
+    if (src === art + "chips.png") {
+      assert.deepEqual([width, height], [6 * 144, 8 * 108]);
+      for (let y = 0; y < height; y += 108) {
+        for (let x = 0; x < width; x += 144) {
+          assert.equal(data[(y * width + x) * 4 + 3], 0, "筹码边角透明");
+          assert.equal(data[((y + 54) * width + x + 72) * 4 + 3], 255, "筹码中心可见");
+        }
+      }
+    }
     if (src === art + "turn-alarm.png" || src === art + "turn-hammer.png") {
       assert.equal(width, height);
       assert.equal(data[3], 0, "闹钟外侧需透明");
@@ -1500,6 +1552,314 @@ function mountBattle(t) {
   return page;
 }
 
+function configLobby(me = 0) {
+  const room = game(4, me);
+  room.hand.players[1].net = 3;
+  return { ...room, limit: 6, hand: null, records: [{ ...room.hand, turn: -1, winners: [1] }], version: 8, now: 1000 };
+}
+
+const configEdit = (key, n, value) => ({ currentTarget: { dataset: { key, n } }, detail: { value } });
+const configUpdate = {
+  id: 9, nextHand: 2, host: "牌友0", before: { title: "周末局", cap: 10, limit: 6 },
+  after: { title: "周五局", cap: 25, limit: 5 }, passwordChanged: true,
+};
+
+test("返回房间编辑配置，逐项核对，取消不生效，保存后同步房名、密码缓存和原有战绩", async t => {
+  const page = mountBattle(t);
+  const storage = {};
+  wx.showToast = () => {};
+  wx.setStorageSync = (key, value) => { storage[key] = value; };
+  wx.getStorageSync = key => storage[key] || "";
+  const lobby = configLobby();
+  const form = configEdit;
+  page.localPassword = "6745";
+  page.receive(lobby);
+  const net = page.data.totals.map(p => p.net);
+  page.openRoomConfig();
+  assert.equal(page.data.configForm.password, "6745");
+  page.reviewRoomConfig();
+  assert.equal(page.data.configPage, "edit");
+  page.editRoomConfig(form("limit", 3));
+  assert.equal(page.data.configForm.limit, 6);
+  page.editRoomConfig(form("cap", 50));
+  page.reviewRoomConfig();
+  page.cancelRoomConfig();
+  assert.equal(page.data.configForm.cap, 50);
+  page.cancelRoomConfig();
+  assert.equal(page.data.configForm, null);
+  assert.equal(page.room.cap, 10);
+  page.openRoomConfig();
+  page.editRoomConfig(form("title", null, " 周五局 "));
+  page.editRoomConfig(form("limit", "5"));
+  page.editRoomConfig(form("custom"));
+  page.editRoomConfig(form("cap", undefined, "1"));
+  assert.match(page.data.configForm.error, /2～999/);
+  page.editRoomConfig(form("cap", undefined, "25"));
+  page.editRoomConfig(form("password", null, "123"));
+  assert.match(page.data.configForm.error, /密码/);
+  page.editRoomConfig(form("password", null, "013579"));
+  page.reviewRoomConfig();
+  assert.equal(page.data.configPage, "review");
+  assert.equal(page.data.configForm.rows.length, 4);
+  assert.doesNotMatch(JSON.stringify(page.data.configForm.rows), /6745|013579/);
+  let sent;
+  const saved = {
+    ...lobby, ...configUpdate.after, version: 9,
+    members: lobby.members.map((m, i) => ({ ...m, ready: !i })),
+    configNotice: { ...configUpdate, readers: lobby.members.slice(1).map(m => ({ id: m.id, name: m.name, read: false })) },
+  };
+  page.api.send = async c => {
+    sent = c;
+    saved.passwordVersion = c.requestId;
+    page.receive(saved); // 房间同步先于保存请求的响应到达。
+    return saved;
+  };
+  await page.saveRoomConfig();
+  assert.deepEqual([sent.action, sent.title, sent.limit, sent.cap, sent.password, sent.version],
+    ["configure", "周五局", 5, 25, "013579", 8]);
+  assert.equal(page.data.password, "013579");
+  assert.equal(page.data.configForm, null);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.readyCount, 1);
+  assert.deepEqual(page.data.totals.map(p => p.net), net);
+  assert.equal(page.data.rounds.length, 1);
+  assert.equal(storage.funboxRecentScoreRoomV1.name, "周五局");
+  page.viewRoomConfig();
+  page.receive({ ...saved, version: 10, configNotice: { ...saved.configNotice, readers: saved.configNotice.readers.map((r, i) => ({ ...r, read: i === 0 })) } });
+  assert.equal(page.data.configPage, "details");
+  assert.equal(page.data.configNotice.read, 1);
+  page.room = null;
+  page.receive(saved);
+  assert.equal(page.data.password, "013579");
+  page.receive({ ...saved, version: 11, passwordVersion: "other-device" }, sent);
+  assert.equal(page.data.password, "", "另一设备修改后不显示旧密码");
+});
+
+test("收到合并推送和断线补发时逐条通知，最后一条才允许一键准备，读后可回看", async t => {
+  const page = mountBattle(t);
+  const lobby = configLobby(1);
+  page.receive(lobby);
+  page.openRoomConfig();
+  assert.equal(page.data.sheet, "");
+  const updated = { ...lobby, ...configUpdate.after, version: 10, configNotice: { ...configUpdate, unread: 2 },
+    members: lobby.members.map((m, i) => ({ ...m, ready: !i })) };
+  const last = { ...configUpdate, id: 10, before: configUpdate.after, after: { ...configUpdate.after, cap: 50 }, passwordChanged: false, unread: 1 };
+  const replies = [
+    updated, { ...updated, version: 11, cap: 50, configNotice: last },
+    { ...updated, version: 12, cap: 50, configNotice: { ...last, unread: 0 }, members: lobby.members },
+  ];
+  const calls = [];
+  page.api.send = async c => { calls.push(c); return replies.shift(); };
+  await page.sync();
+  assert.equal(page.data.configPage, "notice");
+  assert.equal(page.data.configNotice.rows.at(-1).after, "已更新");
+  page.cancelRoomConfig();
+  assert.equal(page.data.sheet, "config");
+  const yes = { currentTarget: { dataset: { ready: "yes" } } };
+  await page.readRoomConfig(yes);
+  assert.equal(calls.length, 1);
+  await page.readRoomConfig(configEdit());
+  assert.equal(page.data.configNotice.unread, 1);
+  assert.equal(page.data.configPage, "notice");
+  await page.readRoomConfig(yes);
+  assert.deepEqual(calls.slice(1).map(c => [c.action, c.changeId, c.yes]), [["configRead", 9, false], ["configRead", 10, true]]);
+  assert.equal(page.data.sheet, "");
+  assert.ok(page.data.self.ready);
+  page.receive(updated);
+  assert.equal(page.data.sheet, "");
+  page.viewRoomConfig();
+  assert.equal(page.data.configPage, "details");
+  assert.equal(page.data.configNotice.rows[0].after, "50 分");
+  page.room = null;
+  page.receive(updated);
+  assert.equal(page.data.configPage, "notice");
+});
+
+test("房主修改名称后立即开局，补到的通知可从更多查看，不遮挡回合或重复准备", async t => {
+  const page = mountBattle(t);
+  const tips = [];
+  wx.showToast = ({ title }) => tips.push(title);
+  const lobby = configLobby(1);
+  page.receive(lobby);
+  const notice = { ...configUpdate, after: { ...configUpdate.before, title: "周五局" }, passwordChanged: false, unread: 1 };
+  const next = { ...lobby, title: "周五局", version: 10, configNotice: notice,
+    hand: { ...game(4, 1).hand, number: 2, deadline: 31000 } };
+  page.receive(next);
+  assert.equal(page.data.sheet, "");
+  assert.ok(tips.some(text => text.includes("更多")));
+  page.viewRoomConfig();
+  assert.equal(page.data.configPage, "notice");
+  assert.equal(page.data.configNotice.rows.length, 1);
+  const sent = [];
+  page.api.send = async c => { sent.push(c); return { ...next, version: 11, waitBase: 10, configNotice: null }; };
+  await page.readRoomConfig({ currentTarget: { dataset: { ready: "yes" } } });
+  assert.equal(sent.length, 0);
+  await page.readRoomConfig(configEdit());
+  assert.deepEqual(sent.map(c => [c.action, c.changeId, c.yes]), [["configRead", 9, false]]);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.room.hand.deadline, next.hand.deadline);
+});
+
+test("旁观者收到变更只能已读，正在编辑时人数变化需要重新核对，开局自动收起", async t => {
+  const page = mountBattle(t);
+  const lobby = configLobby();
+  page.receive({ ...lobby, watchCount: 1 });
+  page.openRoomConfig();
+  assert.equal(page.data.configForm.recipients, 4);
+  page.editRoomConfig(configEdit("limit", 4));
+  page.reviewRoomConfig();
+  page.receive({ ...lobby, version: 9, members: game(5).members });
+  assert.equal(page.data.configPage, "edit");
+  assert.match(page.data.configForm.error, /5 人/);
+  page.receive({ ...game(5), version: 10 });
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.configForm, null);
+  page.openRoomConfig();
+  assert.equal(page.data.sheet, "");
+  const viewer = { ...lobby, version: 11, me: -1, viewer: { id: 6, name: "观众", avatar: 5 }, configNotice: { ...configUpdate, unread: 1 } };
+  page.receive(viewer);
+  assert.equal(page.data.configPage, "notice");
+  const sent = [];
+  page.send = (action, cmd) => sent.push({ action, ...cmd });
+  page.readRoomConfig({ currentTarget: { dataset: { ready: "yes" } } });
+  page.readRoomConfig(configEdit());
+  assert.deepEqual(sent, [{ action: "configRead", changeId: 9, yes: false }]);
+});
+
+test("建房默认六人档位跟注封顶十分，切换规则不修改自定义封顶，提交所选规则", async t => {
+  const page = mountBattle(t);
+  const event = dataset => ({ currentTarget: { dataset } });
+  const choose = rule => page.chooseBetRule(event({ rule }));
+  const limits = () => [page.data.draft.cap, page.data.draftBets.blindMax, page.data.draftBets.seenMax];
+  assert.deepEqual([page.data.draft.limit, page.data.draft.betRule, ...limits()], [6, "tiered", 10, 4, 10]);
+  page.beginInlineEdit(event({ field: "cap" }));
+  page.saveCreateValue({ detail: { value: "16" } });
+  assert.deepEqual(limits(), [16, 6, 15]);
+  choose("classic");
+  assert.deepEqual(limits(), [16, 8, 16]);
+  page.open(event({ sheet: "rules" }));
+  assert.equal(page.data.activeRule.label, "经典双倍");
+  assert.match(page.data.betRules[1].description, /闷 18 分，看牌跟 45 分/);
+  page.dismiss();
+  choose("tiered");
+  choose("unknown");
+  assert.equal(page.data.customCap, true);
+  assert.deepEqual(limits(), [16, 6, 15]);
+  Object.assign(page.data.draft, { name: "房主", password: "1234" });
+  let cmd;
+  page.api.send = async c => { cmd = c; return { ...game(3), hand: null, betRule: c.betRule }; };
+  const creating = page.create();
+  choose("classic");
+  await creating;
+  assert.deepEqual([cmd.betRule, cmd.limit, cmd.cap, page.data.draft.betRule], ["tiered", 6, 16, "tiered"]);
+});
+
+test("档位跟注只可加到对应的整数档，达到最高档后可申请全场比牌", async t => {
+  const page = mountBattle(t);
+  const room = { ...game(3), betRule: "tiered", cap: 16, now: 0, version: 1 };
+  Object.assign(room.hand, { level: 2, round: 2 });
+  const event = dataset => ({ currentTarget: { dataset } });
+  const open = () => page.open(event({ sheet: "raise" }));
+  page.receive(room);
+  assert.deepEqual(page.data.hand.raises, [3, 4, 5, 6]);
+  assert.equal(page.data.hand.cost, 2);
+  assert.equal(page.data.hand.seenCost, 5);
+  open();
+  page.pick(event({ n: 4.5 }));
+  assert.equal(page.data.price, 0);
+  const seen = structuredClone(room);
+  seen.version++;
+  seen.hand.players[0].seen = true;
+  page.receive(seen);
+  assert.equal(page.data.sheet, "", "同回合在其他设备看牌后关闭旧的闷牌加注面板");
+  open();
+  assert.deepEqual(page.data.raiseButtons, [8, 10, 12, 15]);
+  assert.equal(page.data.hand.cost, 5);
+  assert.equal(page.data.hand.canVote, false);
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd);
+    return { ...seen, version: 3, hand: { ...seen.hand, turn: 2, level: 6 } };
+  };
+  for (const n of [5, 6, 7, 13, 15.5, 16, 18]) {
+    page.pick(event({ n }));
+    await page.confirmRaise();
+  }
+  assert.equal(sent.length, 0);
+  page.pick(event({ n: 15 }));
+  assert.deepEqual([page.data.nextBlind, page.data.nextSeen], [6, 15]);
+  await page.confirmRaise();
+  assert.equal(sent[0].price, 15);
+  page.receive({ ...seen, version: 4, hand: { ...seen.hand, level: 6 } });
+  assert.deepEqual(page.data.hand.raises, []);
+  assert.ok(page.data.hand.capped && page.data.hand.canVote);
+  assert.deepEqual([page.data.cap, page.data.hand.cost, page.data.hand.max], [16, 15, 15]);
+  open();
+  assert.notEqual(page.data.sheet, "raise");
+});
+
+test("大封顶保留全部合法档位，选看 45 对应闷 18；封顶动效按加注者身份判断", t => {
+  const page = mountBattle(t);
+  const room = { ...game(3), betRule: "tiered", cap: 999, now: 0, version: 1 };
+  room.hand.players[0].seen = true;
+  page.receive(room);
+  page.open({ currentTarget: { dataset: { sheet: "raise" } } });
+  assert.equal(page.data.hand.raises.length, 398);
+  assert.equal(page.data.raiseButtons.length, 12);
+  assert.equal(page.data.raiseButtons.at(-1), 998);
+  page.pick({ type: "change", detail: { value: "16" } });
+  assert.deepEqual([page.data.price, page.data.nextBlind, page.data.nextSeen], [45, 18, 45]);
+  const events = [{ kind: "raise", seat: 1, amount: 399, pot: 402 }];
+  const h = page.data.hand;
+  assert.equal(boardEffect(h, events, announcements(h, events, 0)[0]).hitCap, true);
+  room.hand.level = 18;
+  assert.equal(project(room).hand.cost, 45);
+  assert.equal(project({ ...room, me: 1 }).hand.cost, 18);
+});
+
+test("所有整数封顶都取不超过该值的最高档，经典双倍保留半分", () => {
+  const { betLimits } = require("../packages/three-card/table/betting");
+  const price = n => Math.floor(n / 4) * 10 + [0, 2, 5, 8][n % 4];
+  for (let cap = 2; cap <= 999; cap++) {
+    const { blindMax, seenMax } = betLimits("tiered", cap);
+    assert.deepEqual(betLimits("classic", cap), { blindMax: cap / 2, seenMax: cap });
+    assert.equal(price(blindMax), seenMax);
+    assert.ok(seenMax <= cap && price(blindMax + 1) > cap);
+  }
+});
+
+test("等待页仅修改跟注规则也要核对、通知和重新准备，旧房间按经典双倍显示", async t => {
+  const page = mountBattle(t);
+  wx.showToast = () => {};
+  const room = { ...configLobby(), cap: 16 };
+  page.receive(room);
+  page.open({ currentTarget: { dataset: { sheet: "rules" } } });
+  assert.equal(page.data.activeRule.id, "classic");
+  page.dismiss();
+  page.openRoomConfig();
+  assert.deepEqual(page.data.configForm.rows, []);
+  page.editRoomConfig({ currentTarget: { dataset: { key: "betRule", rule: "tiered" } } });
+  const form = page.data.configForm;
+  assert.equal(form.betsChanged, true);
+  assert.equal(form.capChanged, false);
+  assert.equal(form.nextHand, 2);
+  assert.deepEqual(form.limits, { blindMax: 6, seenMax: 15 });
+  assert.deepEqual(form.rows.map(r => [r.label, r.before, r.after]), [["跟注规则", "经典双倍", "档位跟注"]]);
+  page.reviewRoomConfig();
+  const before = { title: room.title, limit: 6, cap: 16, betRule: "classic" };
+  const after = { ...before, betRule: "tiered" };
+  let cmd;
+  page.api.send = async c => {
+    cmd = c;
+    return { ...room, ...after, version: 9, configNotice: { id: 9, before, after } };
+  };
+  await page.saveRoomConfig();
+  assert.deepEqual([cmd.betRule, cmd.cap], ["tiered", 16]);
+  assert.equal(page.data.betRuleLabel, "档位跟注");
+  assert.ok(page.data.configNotice.betsChanged);
+  assert.deepEqual(page.data.configNotice.rows, form.rows);
+});
+
 test("对战封顶支持预设和自定义，取消不写入，提交中锁定选项", t => {
   const page = mountBattle(t);
   const cap = { currentTarget: { dataset: { field: "cap" } } };
@@ -1623,6 +1983,28 @@ test("邀请不会替游客起名，空白或重名不入座，改名后沿用�
   );
   assert.equal(page.data.mode, "lobby");
   assert.equal(page.data.self.name, "阿哲");
+});
+
+test("游客打开邀请时恰好续局超时，可以沿用邀请回房接着计分", async t => {
+  const page = mountBattle(t);
+  page.data.resumeCode = "123456";
+  const room = game(3, 1);
+  room.hand.players[1].net = 2;
+  room.records = [{ ...room.hand, turn: -1, winners: [1] }];
+  room.hand = null;
+  page.api.send = async cmd => {
+    if (cmd.action === "sync") return { code: room.code, left: true };
+    if (cmd.action !== "join" || cmd.invite !== "abc") throw { code: "score_action_forbidden" };
+    room.members[1].name = cmd.name;
+    return room;
+  };
+  await page.beginInvite();
+  assert.equal(page.data.inviteStep, "name");
+  page.editInviteName({ detail: { value: "小满" } });
+  await page.joinInvite();
+  assert.equal(page.data.mode, "lobby");
+  assert.equal(page.data.totals[0].name, "小满");
+  assert.equal(page.data.totals[0].net, 2);
 });
 
 test("游客重进只查原座位，登录邀请由服务端读取当前账号昵称", async (t) => {
@@ -1809,11 +2191,15 @@ test("多笔投入按各自底池落筹，半分、比牌扣分、并列分池�
   const list = announcements(hand, events, 0);
   const frames = list.map(n => boardEffect(hand, events, n));
   assert.deepEqual(frames.map(f => f.total), events.map(e => e.pot));
-  assert.deepEqual(frames.map(f => f.chips.length), [4, 8, 11, 15, 15, 15, 15]);
+  assert.deepEqual(frames.map(f => f.chips.length), [4, 7, 10, 13, 13, 13, 13]);
   assert.deepEqual(frames.slice(1, 4).map(f => f.before), [4, 7.5, 11]);
-  assert.deepEqual(frames.map(f => f.chips.filter(c => c.half).length), [0, 1, 0, 1, 1, 1, 1]);
-  assert.deepEqual(frames.slice(1, 4).map(f => f.flights[0].color), ["red", "blue", "gold"]);
-  assert.deepEqual(frames.slice(3, 6).map(f => f.chips.map(c => c.color)), Array(3).fill(frames[3].chips.map(c => c.color)));
+  assert.deepEqual(frames.map(f => f.chips.filter(c => c.value === 0.5).length), [0, 1, 2, 3, 3, 3, 3]);
+  for (const frame of frames) assert.equal(frame.chips.reduce((sum, c) => sum + c.value, 0), frame.total);
+  for (const frame of frames.slice(1, 4)) {
+    assert.deepEqual(frame.flights.map(c => c.value), [2, 1, 0.5]);
+    assert.deepEqual(frame.flights.map(c => c.face), frame.chips.filter(c => c.arrive).map(c => c.face));
+  }
+  assert.deepEqual(frames.slice(3, 6).map(f => f.chips.map(c => c.face)), Array(3).fill(frames[3].chips.map(c => c.face)));
   assert.equal(frames[4].flights.length + frames[5].flights.length, 0);
   assert.equal(list[5].reversed, true);
   assert.equal(frames[5].foldSeat, 2);
@@ -1832,7 +2218,61 @@ test("多笔投入按各自底池落筹，半分、比牌扣分、并列分池�
   const reduced = boardEffect(hand, events, list[1], true);
   assert.equal(reduced.total, 7.5);
   assert.equal(reduced.flights.length + reduced.cards.length, 0);
-  assert.equal(reduced.chips.length, 8);
+  assert.deepEqual(reduced.chips.map(c => c.face), frames[1].chips.map(c => c.face));
+});
+
+test("每种面值从图集取对应一行，飞行终点和落桌位置一致", () => {
+  const room = game(3);
+  const { events } = room.hand;
+  events.push({ kind: "deal", seat: 0, pot: 3 });
+  const rows = [100, 50, 20, 10, 5, 2, 1, 0.5];
+  for (const [row, amount] of rows.entries()) {
+    room.hand.pot += amount;
+    events.push({ kind: "call", seat: row % 3, pot: room.hand.pot, amount });
+    const hand = project(room).hand;
+    const [notice] = announcements(hand, events, events.length - 1);
+    const fx = boardEffect(hand, events, notice);
+    const chip = fx.chips.find(c => c.arrive);
+    assert.equal(chip.value, amount);
+    assert.ok(chip.face.endsWith("top:" + (-100 * row) + "%;"));
+    assert.deepEqual(fx.flights.map(f => f.face), [chip.face]);
+    const path = fx.flights[0].style;
+    assert.ok(path.includes("--tx:calc(50% + var(--u) * " + chip.x.toFixed(3) + ");"));
+    assert.ok(path.includes("--ty:calc(var(--pool-y) + var(--u) * " + chip.y.toFixed(3) + ");"));
+    assert.ok(path.includes("--diameter:" + chip.size + ";"));
+  }
+});
+
+test("连续跟注只增加对应面值，等待和轮到自己时已落桌筹码不移位", () => {
+  const css = read(table + "countdown.wxss");
+  for (const target of [".pot", ".flying-chip", ".splash"]) {
+    assert.ok(css.includes(".board:not(.comparing) " + target), "换人时固定底池坐标 " + target);
+  }
+  const room = game(3);
+  const { events } = room.hand;
+  events.push({ kind: "deal", seat: 0, pot: 3 });
+  function pay(amount, kind) {
+    room.hand.pot += amount;
+    events.push({ kind, seat: (events.length - 1) % 3, amount, pot: room.hand.pot });
+    room.hand.turn = (events.length - 1) % 3;
+  }
+  for (const amount of [5, 5, 5, 5, 10, 10, 10, 15, 15, 20, 25, 50]) pay(amount, "raise");
+  assert.equal(room.hand.pot, 178);
+  let previous = boardEffect(project(room).hand, events).chips;
+  for (const amount of [25, 25, 50]) {
+    pay(amount, "call");
+    const hand = project(room).hand;
+    const [notice] = announcements(hand, events, events.length - 1);
+    const fx = boardEffect(hand, events, notice);
+    assert.deepEqual(fx.flights.map(c => c.value), amount === 25 ? [20, 5] : [50]);
+    assert.deepEqual(fx.flights.map(c => c.face), fx.chips.filter(c => c.arrive).map(c => c.face));
+    assert.deepEqual(fx.chips.filter(c => !c.arrive), previous);
+    previous = boardEffect(hand, events).chips;
+    assert.deepEqual(previous.map(c => c.face), fx.chips.map(c => c.face));
+    assert.equal(previous.reduce((sum, c) => sum + c.value, 0), room.hand.pot);
+  }
+  assert.equal(room.hand.turn, 0);
+  assert.equal(room.hand.pot, 278);
 });
 
 test("高封顶长局限制动画节点，数字与半分仍按服务端原值显示", () => {
@@ -1843,10 +2283,11 @@ test("高封顶长局限制动画节点，数字与半分仍按服务端原值�
   const fx = boardEffect(hand, events, announcements(hand, events, 0)[0]);
   assert.equal(fx.total, 50000.5);
   assert.equal(fx.before, 49001.5);
-  assert.equal(fx.chips.length, 144);
-  assert.equal(fx.flights.length, 10);
-  assert.equal(fx.chips.filter(c => c.half).length, 1);
-  assert.ok(fx.chips.every(c => c.color === "red" && !c.style.includes("NaN")));
+  assert.equal(fx.chips.filter(c => c.value === 100).length, 18);
+  assert.equal(fx.chips.filter(c => c.value === 0.5).length, 1);
+  assert.deepEqual(fx.flights.map(c => c.value), [...Array(9).fill(100), 50, 20, 20, 5, 2, 2]);
+  assert.deepEqual(fx.flights.map(c => c.face), fx.chips.filter(c => c.arrive).map(c => c.face));
+  assert.ok(fx.chips.every(c => !c.style.includes("NaN")));
 });
 
 test("同一事件按服务端时间对齐，单条推送与合并快照按相同步速衔接", (t) => {
@@ -1896,7 +2337,7 @@ test("操作响应和推送重复抵达只落筹一次，切回前台不补播�
   later.hand.pot = 7;
   later.hand.events.push({ kind: "raise", seat: 1, amount: 3, pot: 7, at: 2100 });
   page.receive(later);
-  assert.equal(page.data.fx.chips.length, 7);
+  assert.deepEqual(page.data.fx.chips.map(c => c.value), [1, 1, 1, 1, 2, 1]);
   assert.deepEqual(page.data.banners, []);
   assert.equal(page.data.fx.flights.length, 0);
 });

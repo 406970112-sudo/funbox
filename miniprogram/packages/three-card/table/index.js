@@ -7,10 +7,10 @@ const {
   saveRecentBattleRoom, clearRecentScoreRoom, getHostRoomPassword, saveHostRoomPassword,
 } = require("../../../utils/score-session");
 const { getAccessToken, getStoredUser } = require("../../../utils/auth");
-const { profileAvatar, initialOf, resolveAvatarUrl } = require("../../../utils/profile-avatar");
+const { profileAvatar, initialOf } = require("../../../utils/profile-avatar");
 const { roomCreateMethods } = require("../../../utils/room-create");
 const { parseYuanToCents, formatCNY } = require("../../../utils/score-format");
-const { drawScoreQRCode, formatRoomCode, writeQrImageFile, removeQrImageFile } = require("../../../utils/score-qr");
+const { formatRoomCode } = require("../../../utils/score-qr");
 const { motionClass } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
 const { session, errorText, requestId } = require("./api");
@@ -21,6 +21,8 @@ const { watchTableArt } = require("./art");
 const { assetUrl, cachedAsset } = require("../../../utils/online-assets");
 const { TableVoice } = require("./voice");
 const { chatData, chatMethods, closed: chatClosed } = require("./chat");
+const { configMethods, emptyConfig } = require("./config");
+const { betRules, ruleFor, betLimits, validRaise, raiseSelection } = require("./betting");
 const { project, preview, roundDetail, countdown, score } = require("./view");
 const { memberMethods, battleRoster } = require("../../../utils/room-members");
 
@@ -36,10 +38,9 @@ const canBet = (hand) => hand?.mine.acting && !hand.choosing;
 const clockDeadline = room =>
   room?.hand?.turn >= 0 ? room.hand.deadline : room?.rematch?.no < 0 ? room.rematch.deadline : 0;
 const timeoutMessage = "续局回应超时，已被移出房间";
-const validRaise = (hand, price) =>
-  price > hand.cost && price <= hand.max && Number.isInteger(price * (hand.mine.seen ? 1 : 2));
-const lobbyInvite = (r) =>
-  r && r.me === 0 && !r.hand && !r.final && r.members.length < r.limit ? r.invite || "" : "";
+const defaultBets = { limit: 6, betRule: "tiered", cap: 10 };
+const draftBets = ({ betRule, cap }) => ({ ...betLimits(betRule, Number(cap)), hint: ruleFor(betRule).hint });
+const { lobbyInvite, mediaMethods, inviteMethods } = require("../shared/table-tools");
 const confirm = (title, content, label) =>
   new Promise((resolve) =>
     wx.showModal({
@@ -59,10 +60,14 @@ const validName = (value) =>
 Page(
   withTemplate("game.threeCard", {
     ...roomCreateMethods,
+    ...mediaMethods,
+    ...inviteMethods(invitePath),
+    ...configMethods,
     ...chatMethods,
     ...memberMethods,
     data: {
       ...chatData,
+      ...emptyConfig,
       ...emptyWait,
       sheetTitles: {
         waitList: "候补名单",
@@ -88,6 +93,7 @@ Page(
             "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
             "每回合 30 秒，看牌与选人不重置。超时自动弃牌。",
             "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
+            "用同一账号重新加入原房间，净分继续累计，最终只显示一条结算记录。游客需使用原设备并保留小程序缓存。",
           ],
         },
         {
@@ -99,22 +105,23 @@ Page(
         },
         {
           label: "跟注与加注",
+          betting: true,
           paragraphs: [
-            "闷牌从 1 分起，已看牌按两倍给分。闷牌最多给封顶的一半，已看牌最多给封顶分。",
-            "点跟注直接投入所示分数，加注需选择本次总分并确认。",
+            "单次封顶可填 2～999 的整数，切换规则不改变封顶。档位跟注取不超过封顶的最高档。例如封顶 16 分，最高可闷 6 分、看牌跟 15 分。",
+            "点跟注直接投入所示分数。加注选择本次投入的总分并确认。达到最高档后不能再加注。",
           ],
         },
         {
           label: "比牌",
           paragraphs: [
             "第二轮起，点「比牌」或对手头像选人。只剩一位对手时自动选中。确认后按跟注分数扣分，取消不扣分。对手不能拒绝，同牌时发起人负。只结束发起方回合。",
-            "首轮走完且封顶后，轮到你时可在「更多」中申请全场比牌。每回合限一次，所有在局玩家同意才开牌。拒绝或表决超时继续原回合。",
+            "首轮走完且达到最高档后，轮到你时可在「更多」中申请全场比牌。每回合限一次，所有在局玩家同意才开牌。拒绝或表决超时继续原回合。",
           ],
         },
         {
           label: "喜钱与结算",
           paragraphs: [
-            "首轮闷牌跟注或加注才有喜钱资格。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
+            "首轮闷牌跟注或加注才有喜钱资格。喜钱按房主设置的封顶分数计算。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
             "不限轮数。剩一人或全场同意比牌后结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
           ],
         },
@@ -134,13 +141,16 @@ Page(
       duel: null,
       moreOpen: false,
       voice: { count: 0, speaking: {}, list: [] },
+      voiceHint: "",
       voicePanel: false,
       busy: false,
       online: false,
       qrImage: "",
       qrLocal: false,
       qrFailed: false,
-      draft: { title: "周末好友局", name: "", limit: 6, cap: 10, password: "", code: "", joinPassword: "" },
+      draft: { title: "周末好友局", name: "", ...defaultBets, password: "", code: "", joinPassword: "" },
+      draftBets: draftBets(defaultBets),
+      betRules,
       sizes: [3, 4, 5, 6, 7, 8],
       capOptions: [10, 20, 50, 100],
       rates: ["0.1", "0.5", "1", "2"],
@@ -176,7 +186,7 @@ Page(
       if (this.active) return;
       this.active = true;
       this.unbind = bindPageTheme(this);
-      this.unbindArt = watchTableArt(this);
+      this.unbindArt = watchTableArt(this, { chips: "chips" });
       recordRecentTool("threeCard");
       const api = session(this._tplPlacement);
       if (this.api && (this.api.token !== api.token || !this.api.current())) {
@@ -188,6 +198,7 @@ Page(
         this.setData({
           ...this.resetTableChat(),
           ...emptyWait,
+          ...emptyConfig,
           mode: "entry",
           sheet: "",
           exitPoll: 0,
@@ -227,7 +238,7 @@ Page(
       });
       this.clock = setInterval(() => this.tick(), 250);
       // If the host ended the invitation while we were away, we still need lobby updates.
-      if (this.pending?.action === "leave") this.subscribe();
+      if (this.pending?.action === "leave" || this.pending?.action === "configure") this.subscribe();
       if (this.pending) return this.send(this.pending.action, this.pending);
       if (this.link && this.data.inviteStep !== "name") return this.beginInvite();
       if (this.homeResume) {
@@ -268,30 +279,6 @@ Page(
       this.chat?.leave();
       this.audio?.stop();
       this.releaseCode();
-    },
-    handleSeatAvatarError(event) {
-      const { id, src, temp } = dataset(event);
-      const member = this.data.members?.find(p => p.id === Number(id));
-      if (!this.active || !src || (member && member.image !== src)) return;
-      const prior = this.data.failedAvatars[id];
-      const save = path => this.setData({ failedAvatars: { ...this.data.failedAvatars, [id]: { src, path } } });
-      if (prior?.src === src) {
-        if (temp && prior.path === temp) save("");
-        return;
-      }
-      save("");
-      // A transient <image> error should not replace the photo for the whole game.
-      if (!src.startsWith(resolveAvatarUrl("/avatars/")) || !wx.downloadFile) return;
-      const seq = this.seq;
-      wx.downloadFile({
-        url: src, timeout: 10000,
-        success: ({ statusCode, tempFilePath }) => {
-          if (statusCode === 200 && tempFilePath && this.live(seq) && this.data.failedAvatars[id]?.src === src) {
-            save(tempFilePath);
-          }
-        },
-        fail() {},
-      });
     },
     live(seq = this.seq) {
       return this.active && this.seq === seq && this._tplRuntime.live() && getAccessToken() === this.api.token;
@@ -371,6 +358,7 @@ Page(
           if (data.left && this.pending?.action === "leave") return this.clearRoom(code, true);
           if (pending?.action === "leave" && this.pending === pending) this.pending = null;
           this.receive(data);
+          if (pending?.action === "configure" && this.pending === pending) this.pending = null;
         }
       } catch (e) {
         if (!this.live(seq)) return;
@@ -419,7 +407,7 @@ Page(
         ...fields,
       };
       const rematchExit = action === "leave" && command.poll;
-      if (action === "create" || action === "join" || fields.invite || rematchExit) {
+      if (action === "create" || action === "join" || action === "configure" || fields.invite || rematchExit) {
         // Reuse the receipt when resuming a request interrupted in the background.
         if (
           this.pending &&
@@ -434,6 +422,13 @@ Page(
         const data = await this.api.send(command);
         if (!this.live(seq)) return;
         if (rematchExit && data.left) return this.clearRoom(command.code, true);
+        // A guest's seat lookup can itself expire a rematch. Keep the invite
+        // so the guest can submit a nickname through the regular join flow.
+        if (action === "sync" && command.invite && data.left && !data.kicked) {
+          this.pending = null;
+          this.setData({ inviteStep: "name", retryInvite: false });
+          return;
+        }
         if (action === "create") this.localPassword = command.password;
         this.link = null;
         this.pending = null;
@@ -482,6 +477,10 @@ Page(
     },
     receive(room, command) {
       if (this.room?.code === room.code && room.version < this.room.version) return;
+      // A sync can arrive before the save response or recover a lost response.
+      if (!command && this.pending?.action === "configure" && room.passwordVersion === this.pending.requestId) {
+        command = this.pending;
+      }
       if (room.left || room.closed) {
         const timedOut = !this.room?.viewer && room.left && this.data.hand?.rematch && this.data.hand.poll.canReply;
         const title = this.room?.title;
@@ -530,7 +529,7 @@ Page(
           toast(expired ? "邀请已超时，继续候补" : "本局未入座，已保留候补");
         }
       }
-      if (first || room.final || !!old.hand !== !!room.hand) saveRecentBattleRoom(room);
+      if (first || room.final || !!old.hand !== !!room.hand || old.title !== room.title) saveRecentBattleRoom(room);
       const inviteChanged = first || lobbyInvite(old) !== lobbyInvite(room);
       if (inviteChanged) {
         this.releaseCode();
@@ -538,15 +537,20 @@ Page(
       }
       const passwordKey = this.api.storage + "." + room.code;
       if (room.final) wx.setStorageSync(this.api.storage, { code: room.code, final: true, tracked: true });
-      if (first) {
+      if (first || old.passwordVersion !== room.passwordVersion) {
         const saved = wx.getStorageSync(this.api.storage) || {};
-        patch.failedAvatars = {};
+        const revision = room.passwordVersion || 0;
+        const changed = command?.action === "configure" && command.requestId === revision;
         const password = patch.host && !room.final
-          ? this.localPassword || getHostRoomPassword(passwordKey) || (saved.code === room.code ? saved.password : "")
+          ? (changed ? command.password : "") || (!revision && this.localPassword) || getHostRoomPassword(passwordKey, revision) ||
+            (!revision && saved.code === room.code ? saved.password : "")
           : "";
-        if (password) saveHostRoomPassword(passwordKey, password);
+        if (password) saveHostRoomPassword(passwordKey, password, revision);
         this.localPassword = "";
         patch.password = password;
+      }
+      if (first) {
+        patch.failedAvatars = {};
         patch.formattedCode = formatRoomCode(room.code);
         if (!room.final) wx.setStorageSync(this.api.storage, { code: room.code, tracked: true });
         patch.inviteStep = "";
@@ -563,6 +567,8 @@ Page(
             .filter((n) => !resuming || (n.at && room.now - n.at < n.duration))
         : [];
       const changedTurn = h && (newHand || prev.turn !== h.turn || prev.round !== h.round);
+      // A second device can look at the cards without advancing the turn.
+      if (sheet === "raise" && this.data.hand?.mine.seen !== patch.hand?.mine.seen) sheet = "";
       if (
         first ||
         (!h && prev) ||
@@ -611,6 +617,7 @@ Page(
         patch.roundBack = "scores";
         sheet = "detail";
       }
+      sheet = this.syncRoomConfig(room, old, patch, sheet, command);
       if (sheet !== "roomMembers") patch.memberChoice = null;
       patch.sheet = sheet;
       if (sheet !== "poll" || !patch.hand?.rematch || !patch.hand.poll.canReply || patch.hand.poll.id !== this.data.exitPoll) {
@@ -700,6 +707,7 @@ Page(
       const reset = () => this.setData({
         ...this.resetTableChat(),
         ...emptyWait,
+        ...emptyConfig,
         memberList: null, memberChoice: null, members: [], self: null, totals: [],
         mode: "entry",
         sheet: "",
@@ -758,15 +766,20 @@ Page(
     setCreateField(field, value) {
       const patch = { ["draft." + field]: value, error: "" };
       if (field === "cap") patch.customCap = !this.data.capOptions.includes(value);
+      if (field === "cap" || field === "betRule") patch.draftBets = draftBets({ ...this.data.draft, [field]: value });
       this.setData(patch);
     },
     edit(e) {
       if (this.data.busy) return;
-      this.setData({ ["draft." + dataset(e).key]: e.detail.value, error: "" });
+      this.setCreateField(dataset(e).key, e.detail.value);
     },
     chooseLimit(e) {
       if (this.data.busy) return;
       this.setCreateField("limit", Number(dataset(e).n));
+    },
+    chooseBetRule(e) {
+      const { rule } = dataset(e);
+      if (!this.data.busy && betRules.some(item => item.id === rule)) this.setCreateField("betRule", rule);
     },
     chooseCap(e) {
       const cap = Number(dataset(e).n);
@@ -809,7 +822,7 @@ Page(
       if (this.pending?.invite) return this.send(this.pending.action, this.pending);
     },
     create() {
-      const { name, title, limit, cap, password } = this.data.draft;
+      const { name, title, limit, betRule, cap, password } = this.data.draft;
       if (!validName(name) || !title.trim()) return toast("请填写房间名和昵称");
       if (!/^\d{4,6}$/.test(password)) return toast("密码为 4～6 位数字");
       if (!Number.isInteger(+cap) || cap < 2 || cap > 999) return toast("封顶为 2～999 的整数");
@@ -817,6 +830,7 @@ Page(
         name: name.trim(),
         title,
         limit,
+        betRule,
         cap: +cap,
         password,
       });
@@ -855,54 +869,6 @@ Page(
         imageUrl: this.data.art.share || assetUrl("three-card/share.png"),
       };
     },
-    releaseCode() {
-      this.qrRequest = null;
-      removeQrImageFile(this.data.qrImage);
-    },
-    async loadInviteCode() {
-      const invite = lobbyInvite(this.room);
-      if (!invite || this.data.qrImage) return;
-      const seq = this.seq;
-      if (this.qrRequest?.seq === seq) return;
-      const code = this.room.code;
-      const request = { seq };
-      this.qrRequest = request;
-      const current = () => this.qrRequest === request && this.live(seq) && lobbyInvite(this.room) === invite;
-      this.setData({ qrLocal: false, qrFailed: false });
-      try {
-        const result = await this.api.send({ action: "qr", code });
-        if (!current()) return;
-        if (!result.imageBase64) return this.useLocalCode();
-        const file = await writeQrImageFile(result.imageBase64, "battle-" + code, result.mediaType);
-        if (!current()) return removeQrImageFile(file);
-        this.setData({ qrImage: file });
-      } catch (e) {
-        if (!current()) return;
-        if (gateError(e)) return this.retryTemplate();
-        this.useLocalCode();
-      } finally {
-        if (this.qrRequest === request) this.qrRequest = null;
-      }
-    },
-    useLocalCode(event) {
-      if (!lobbyInvite(this.room) || (event && event.currentTarget.dataset.src !== this.data.qrImage)) return;
-      this.releaseCode();
-      this.setData({ qrImage: "", qrLocal: true }, () => this.drawLocalCode());
-    },
-    drawLocalCode() {
-      const invite = lobbyInvite(this.room);
-      const { sheet, qrLocal } = this.data;
-      if (!invite || !qrLocal || (sheet && sheet !== "qr")) return;
-      try {
-        // The invite path has 37 modules and a four-module quiet zone on each side.
-        drawScoreQRCode(this, sheet ? "battleCode" : "battlePreview", invitePath(invite, this._tplPlacement), sheet ? 225 : 90);
-      } catch {
-        this.setData({ qrLocal: false, qrFailed: true });
-      }
-    },
-    qr() {
-      if (lobbyInvite(this.room)) this.setData({ sheet: "qr" }, () => this.drawLocalCode());
-    },
     goHome() {
       if (!this.data.busy) wx.reLaunch({ url: "/pages/index/index" });
     },
@@ -930,34 +896,6 @@ Page(
       });
     },
     noop() {},
-    voiceArtError(e) {
-      const { src } = dataset(e);
-      const { art } = this.data;
-      if (!this.active || !src) return;
-      const key = ["tools", "icons"].find(name => art[name] === src);
-      if (key) this.setData({ art: { ...art, [key]: "" } });
-    },
-    voiceRoom() { this.chat.tapRoom(); },
-    voiceMic() { return this.chat.toggleMic(); },
-    voiceAll() { this.chat.toggleAll(); },
-    voiceSeat(e) { this.chat.toggleSeat(Number(dataset(e).seat)); },
-    voiceExit() { this.chat.leave(); },
-    voiceDismiss() { this.setData({ voicePanel: false }); },
-    voiceDrag(e) { this.voiceStart = e.touches[0].clientY; },
-    voiceDrop(e) {
-      if (e.changedTouches[0].clientY - this.voiceStart > 36) this.voiceDismiss();
-    },
-    tapTable() {
-      haptics.tapLight();
-      this.audio?.tap();
-    },
-    toggleAudio(e) {
-      if (this.data.mode !== "table") return;
-      const { key, value } = dataset(e);
-      this.audio.setOption(key, value ?? e.detail.value);
-      this.setData({ audioSettings: this.audio.settings });
-      haptics.tapLight();
-    },
     toggleMore() {
       if (this.data.mode === "table" && !this.data.sheet) {
         this.tapTable();
@@ -985,11 +923,17 @@ Page(
         const { hand, busy } = this.data;
         if (busy || !canBet(hand) || !hand.raises.length) return;
         this.tapTable();
-        return this.setData({ sheet, price: hand.raises[0], customPrice: "" });
+        // Keep the quick choices compact. The native picker exposes every legal tier.
+        const choices = hand.raises;
+        const raiseButtons = choices.length > 12 ? [...choices.slice(0, 11), hand.max] : choices;
+        return this.setData({ sheet, raiseButtons, ...raiseSelection(hand, choices[0]), customPrice: "" });
       }
       if (this.data.mode === "table") this.tapTable();
       const update = { sheet, moreOpen: false };
-      if (sheet === "rules") update.expandedRule = 0;
+      if (sheet === "rules") {
+        update.expandedRule = 0;
+        update.activeRule = ruleFor((this.room || this.data.draft).betRule);
+      }
       if (sheet === "scores") update.scoreTab = "players";
       this.setData(update);
     },
@@ -1035,7 +979,10 @@ Page(
     action(e) {
       const { action } = dataset(e);
       if (action === "rematch" && this.data.wait?.open && this.data.wait.people.length) return this.openWaiting();
-      if (action === "ready") return this.send(action, { yes: !this.data.self.ready });
+      if (action === "ready") {
+        if (this.data.configNotice?.unread) return this.viewRoomConfig();
+        return this.send(action, { yes: !this.data.self.ready });
+      }
       if (action === "propose" && (this.data.sheet !== "propose" || !this.data.hand?.canVote || !this.canChooseOpponent())) return;
       if (action === "call" && !canBet(this.data.hand)) return;
       return this.send(action);
@@ -1069,11 +1016,14 @@ Page(
         return this.send(action);
     },
     pick(e) {
+      const { busy, sheet, hand } = this.data;
+      if (busy || sheet !== "raise" || !canBet(hand)) return;
+      const price = e.type === "change" ? hand.raises[Number(e.detail.value)] : Number(dataset(e).n);
       this.tapTable();
-      this.setData({ price: Number(dataset(e).n), customPrice: "" });
+      this.setData({ ...raiseSelection(hand, price), customPrice: "" });
     },
     customRaise(e) {
-      if (this.data.sheet !== "raise") return;
+      if (this.data.sheet !== "raise" || this.data.hand?.tiered) return;
       const customPrice = e.detail.value;
       const price = Number(customPrice);
       this.setData({ customPrice, price: validRaise(this.data.hand, price) ? price : 0 });

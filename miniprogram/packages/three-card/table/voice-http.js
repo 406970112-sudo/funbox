@@ -1,12 +1,9 @@
 const { request } = require("../../../utils/request");
 
-const post = (data, onTask) => request({
-  path: "/miniprogram/three-card/voice", method: "POST", data, onTask,
-});
-
 // One pending receive and one ordered upload, independent of game polling.
 // The ticket is single use. Only this connection keeps the returned session.
-function openVoiceHTTP(ticket, receive, fail) {
+function openVoiceHTTP(ticket, receive, fail, path = "/miniprogram/three-card/voice") {
+  const post = (data, onTask) => request({ path, method: "POST", data, onTask });
   let session, receiver, sender, mic;
   let closed = false;
   const pending = [];

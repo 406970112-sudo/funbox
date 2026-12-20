@@ -1,0 +1,40 @@
+<view class="intro ticket card{{region.skin}}">
+  <view>
+    <view class="headline">{{roomTitle}}</view>
+    <view class="room-code row" bindtap="copyCode" role="button" aria-label="复制房间码">房间码　<text>{{code}}</text> <text class="copy">复制</text></view>
+    <view wx:if="{{roomPassword}}" class="sub">密码　{{roomPassword}}</view>
+  </view>
+  <view wx:if="{{owner && seats === 1}}" class="qr-thumb" bindtap="showQr" role="button" aria-label="放大邀请码">
+    <image wx:if="{{qrPath}}" class="qr-small" src="{{qrPath}}" data-src="{{qrPath}}" binderror="qrError" mode="aspectFit" />
+    <canvas wx:elif="{{localQr && !sheet}}" class="qr-small" canvas-id="chess-preview" />
+    <view wx:else class="qr-small">生成中…</view>
+    <text>{{region.enlarge || '放大邀请码'}}</text>
+  </view>
+  <view wx:else class="art"><image src="{{pieces}}" /></view>
+</view>
+<block wx:if="{{disconnected}}"><include src="/templates/board-offline.wxml" /></block>
+<view class="card members">
+  <view class="heading">{{region.title === '等待开局' ? '房间成员' : region.title}} · {{seats}} / 2</view>
+  <view class="row pair">
+    <text class="versus" aria-hidden="true">VS</text>
+    <view wx:for="{{players}}" wx:key="seat" class="member">
+      <image wx:if="{{item.seat < seats}}" class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError"/>
+      <button wx:elif="{{!disconnected}}" class="face empty" open-type="share" aria-label="邀请好友入座">＋</button>
+      <view wx:else class="face empty"></view>
+      <view class="ellipsis">{{item.name}}{{index === 0 ? '（我）' : ''}}</view>
+      <text class="sub">{{item.seat === 0 ? '房主' : seats === 2 ? '已准备' : '待加入'}}</text>
+    </view>
+  </view>
+  <view class="sub">{{roomFirst}} · {{roomLimit}} · {{chess ? '红方先行' : '黑棋先行'}}</view>
+</view>
+<block wx:if="{{!disconnected}}">
+  <block wx:if="{{owner}}">
+    <block wx:if="{{seats === 1}}">
+      <view class="sub waiting">{{localQr ? '分享邀请链接，或让好友用小程序内的「扫码加入」' : region.scanTip || '分享邀请链接，或让好友扫码加入'}}</view>
+      <button class="primary" open-type="share">{{region.invite}}</button>
+    </block>
+    <button wx:elif="{{seats === 2}}" class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="startRoom">{{region.start}}</button>
+  </block>
+  <view wx:else class="sub waiting">{{region.ready || '已入座，等待房主开局'}}</view>
+  <button class="link" data-action="leave" bindtap="confirmAction">{{owner ? '解散房间' : '退出房间'}}</button>
+</block>

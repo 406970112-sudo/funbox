@@ -12,7 +12,8 @@ const SHARED_FEATURE_ROUTES = [
   ["packages/meetups/", "meetups"],
   ["packages/gomoku/", "gomoku"],
   ["packages/xiangqi/", "xiangqi"],
-  ["packages/three-card/", "three-card"],
+  ["packages/three-card/holdem/", "holdem"],
+  ["packages/three-card/table/", "three-card"],
 ];
 
 function currentRoute() {

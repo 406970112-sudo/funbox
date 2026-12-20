@@ -11,11 +11,11 @@ const closeSocket = (socket) => {
   try { socket?.close({ code: 1000 }); } catch { /* already closed */ }
 };
 
-// The white button and dark member icons both show the current state.
+// The white icon labels the action. The dark member icon shows the current mic state.
 const micButtons = {
-  off: { label: "已闭麦", action: "点击开麦", icon: 4, statusIcon: 8 },
+  off: { label: "只听", action: "开麦", icon: 3, statusIcon: 8 },
   opening: { label: "开麦中", action: "取消开麦", icon: 11, statusIcon: 11 },
-  on: { label: "已开麦", action: "点击闭麦", icon: 3, statusIcon: 7 },
+  on: { label: "已开麦", action: "闭麦", icon: 3, statusIcon: 7 },
 };
 
 function systemMicDenied() {
@@ -84,7 +84,7 @@ class TableVoice {
   // A version-only heartbeat omits the hand. Only the full snapshot decides
   // whether this is still the same table and the same admission epoch.
   observe(room, count = 0) {
-    const key = room.hand && !room.viewer && !room.final ? [room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
+    const key = room.hand && !room.viewer && !room.final && !room.voiceDisabled ? [room.roomId || room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
     // A direct rematch keeps the connection but can append new seats.
     this.size = room.members.length;
     if (key !== this.key) {
@@ -108,11 +108,12 @@ class TableVoice {
       speaking: !!speaking[seat],
     }));
     const count = this.joined ? list.length : this.count || 0;
+    const micButton = this.opening ? micButtons.opening : this.mic ? micButtons.on : micButtons.off;
     this.page.audio?.duck?.(this.joined, this.speaking.size > 0);
     this.page.setData({
       voice: {
         count, list, speaking, joined: !!this.joined, mic: !!this.mic, all: !!this.all,
-        micButton: this.opening ? micButtons.opening : this.mic ? micButtons.on : micButtons.off,
+        micButton: this.all && micButton === micButtons.off ? { ...micButton, label: "已闭麦" } : micButton,
         mutedCount: list.filter(p => p.muted).length,
         opening: !!this.opening, connecting: !!this.wanted && !this.joined,
         retrying: !!this.restoring || this.attempt > 0,
@@ -122,7 +123,8 @@ class TableVoice {
 
   tapRoom() {
     if (!this.key || !this.page.room?.hand || !this.page.live()) return;
-    if (this.joined) return this.page.setData({ voicePanel: true, moreOpen: false });
+    if (this.joined) return this.page.setData({ voicePanel: true, moreOpen: false, voiceHint: "" });
+    if (this.page.data.moreOpen) this.page.setData({ moreOpen: false });
     if (this.wanted) return this.leave();
     if (!wx.createWebAudioContext || !wx.connectSocket) return toast("当前微信版本不支持语音，请更新微信");
     this.wanted = true;
@@ -167,7 +169,7 @@ class TableVoice {
         this.roster(members);
       };
       if (this.useHTTP) {
-        link.socket = openVoiceHTTP(ticket, receive, fail);
+        link.socket = openVoiceHTTP(ticket, receive, fail, this.page.api.voicePath);
         return;
       }
       link.tryingSocket = true;
@@ -193,7 +195,9 @@ class TableVoice {
         if (Date.now() - this.last > 9000) this.disconnected();
         else this.send("ping");
       }, 4000);
-      toast(this.restoring ? "语音已恢复" : "已加入语音");
+      const voiceHint = this.restoring ? "语音已恢复，麦克风已关闭" : "已加入，轻点开麦 · 长按管理";
+      this.page.setData({ voiceHint });
+      this.hintTimer = setTimeout(() => this.dismissHint(), this.restoring ? 1900 : 2400);
       this.restoring = true;
     }
     this.members = members.filter(p => Number.isInteger(p?.seat) && p.seat >= 0 && p.seat < this.size)
@@ -258,8 +262,14 @@ class TableVoice {
     this.render();
   }
 
+  dismissHint() {
+    clearTimeout(this.hintTimer);
+    if (this.page.data.voiceHint) this.page.setData({ voiceHint: "" });
+  }
+
   async toggleMic() {
     if (!this.joined) return;
+    this.dismissHint();
     if (this.mic || this.opening) return this.closeMic();
     if (!wx.getRecorderManager) return toast("当前设备只能收听");
     const request = this.opening = {};
@@ -319,6 +329,7 @@ class TableVoice {
     if (this.joined) this.count = Math.max(0, this.members.length - 1);
     this.joined = false;
     this.members = [];
+    this.dismissHint();
     clearInterval(this.pulse);
     clearTimeout(this.timeout);
     clearTimeout(this.retry);

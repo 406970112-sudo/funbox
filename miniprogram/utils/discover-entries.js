@@ -16,6 +16,7 @@ const paths = {
   meetups: "/packages/meetups/list/index",
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
+  holdem: "/packages/three-card/holdem/index",
   threeCard: "/packages/three-card/table/index",
 };
 
@@ -27,6 +28,10 @@ const TOOL_CATALOG = [
   {
     id: "xiangqi", title: "中国象棋", category: "fun", shortLabel: "象棋",
     desc: "好友联机与人机练习", keywords: ["下棋", "对弈", "象棋对战", "楚河汉界", "xiangqi"],
+  },
+  {
+    id: "holdem", title: "德州扑克 · 好友对战", category: "fun", shortLabel: "德州扑克",
+    desc: "2～6 人联机对战", keywords: ["德州", "扑克", "好友对战", "牌局", "联机", "holdem"],
   },
   {
     id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",
@@ -97,6 +102,7 @@ function searchTools(query, featureEntries = null) {
     if (item.id === "giftLedger" && featureEntries && !["visible", "maintenance"].includes(featureEntries.giftLedger)) return false;
     if (item.id === "gomoku" && featureEntries && !["visible", "maintenance"].includes(featureEntries.gomoku)) return false;
     if (item.id === "xiangqi" && featureEntries && !["visible", "maintenance"].includes(featureEntries.xiangqi)) return false;
+    if (item.id === "holdem" && featureEntries && !["visible", "maintenance"].includes(featureEntries.holdem)) return false;
     if (item.id === "threeCard" && featureEntries && !["visible", "maintenance"].includes(featureEntries.threeCard)) return false;
     if (item.id === "meetups" && featureEntries && !["visible", "maintenance"].includes(featureEntries.meetups)) return false;
     const fields = [item.title, item.shortLabel, item.desc, ...(item.keywords || [])];

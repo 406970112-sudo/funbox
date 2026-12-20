@@ -79,7 +79,9 @@ test("mini program registers scoring pages without requesting location access", 
     "pages/auth/index",
     "pages/feedback/index",
   ]) {
-    assert.ok(config.pages.includes(page));
+    if (page === "pages/game-history/index") {
+      assert.ok(config.subPackages.some(p => p.root === "pages/game-history" && p.pages.includes("index")));
+    } else assert.ok(config.pages.includes(page));
     for (const extension of ["js", "json", "wxml", "wxss"]) {
       assert.equal(fs.existsSync(path.join(root, `${page}.${extension}`)), true, `${page}.${extension}`);
     }

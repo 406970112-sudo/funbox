@@ -8,12 +8,18 @@ const { compile, print } = require("../packages/admin/utils/template-compiler");
 const studio = require("../packages/admin/utils/template-studio");
 const { withTemplate } = require("../utils/template-host");
 
+// An include contributes its markup in the caller's scope, including region labels.
+function readView(file) {
+  return fs.readFileSync(file, "utf8").replace(/<include\s+src="([^"]+)"\s*\/>/g, (_, src) =>
+    readView(src.startsWith("/") ? path.join(__dirname, "..", src) : path.resolve(path.dirname(file), src)));
+}
+
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.length, 50);
+  assert.equal(pages.length, 51);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
-  assert.equal(studio.pagesFor({ owner: true }).length, 50);
+  assert.equal(studio.pagesFor({ owner: true }).length, 51);
   assert.ok(studio.pagesFor({}).every(p => !p.ownerOnly));
   let definition;
   global.Page = page => { definition = page; };
@@ -27,7 +33,7 @@ test("all non-tab routes have matching local controllers, views, editable JSON a
     definition = null;
     require(file + ".js");
     assert.equal(definition.data.tpl, null, key);
-    const wxml = fs.readFileSync(file + ".wxml", "utf8");
+    const wxml = readView(file + ".wxml");
     assert.ok(wxml.includes("tpl.layout") && wxml.includes("tplReady"), key);
     assert.equal(wxml.includes("tpl.cover"), !noCover, key);
     assert.equal(validate(key, spec).contract, 3);

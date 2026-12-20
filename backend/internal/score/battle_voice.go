@@ -13,6 +13,9 @@ import (
 type BattleVoiceSeat struct {
 	Index int
 	Epoch int64
+	// Holdem can suspend a single seat while keeping the table epoch.
+	MemberID int   `json:",omitempty"`
+	Revision int64 `json:",omitempty"`
 }
 
 func (s *Service) BattleVoiceSeat(ctx context.Context, actor, code string) (BattleVoiceSeat, error) {

@@ -5,6 +5,7 @@
 @import "./voice.wxss";
 @import "./chat.wxss";
 @import "./countdown.wxss";
+@import "./config.wxss";
 
 page {background:#f5f7fa}
 .battle {
@@ -69,6 +70,9 @@ label + label {border-top:1rpx solid var(--line)}
 .mode-entry.role-skin .entry-brand {color:var(--role-accent)}
 .resume {font-size:28rpx;min-height:72rpx;margin-bottom:18rpx}
 .room-create .create-cap {padding-bottom:0}
+.settings-all .settings-divider {margin-top:20rpx;padding-top:20rpx;border-top:2rpx solid var(--create-line)}
+.settings-all .create-choices {margin-top:16rpx}
+.settings-all .create-caption {margin-top:14rpx}
 .create-cap-info,.create-rules,.create-time {display:flex;align-items:center}
 .create-cap-info,.create-rules {justify-content:space-between;gap:10rpx}
 .create-cap-info {border-top:2rpx solid #e9eff9}
@@ -220,7 +224,11 @@ label + label {border-top:1rpx solid var(--line)}
 .count-3 {--size:min(12vh,22vw);--mini:min(4.1vh,7vw)}
 .count-7,.count-8 {--size:min(8.4vh,15vw);--mini:min(3vh,5.5vw)}
 .felt {position:absolute;top:1%;left:1%;width:98%;height:99%;filter:drop-shadow(0 12rpx 15rpx #15439d33)}
-.felt-fallback {border-radius:42%;background:radial-gradient(ellipse,#3287ec,#1746a4);box-shadow:inset 0 0 0 9rpx #133780}
+/* Match the centered aspectFit image while the table artwork downloads. */
+.felt-fallback {
+  right:1%;bottom:0;margin:auto;width:auto;height:auto;max-height:99%;aspect-ratio:40 / 53;
+  border-radius:46%;background:radial-gradient(ellipse,#3287ec,#1746a4);box-shadow:inset 0 0 0 9rpx #133780;
+}
 .card-fallback {background:repeating-linear-gradient(45deg,#224896 0,#224896 4rpx,#3263ba 4rpx,#3263ba 8rpx);border:3rpx solid white;box-sizing:border-box}
 .alarm-fallback {width:72%;height:72%;margin:14%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#b94410;color:white;font-size:calc(var(--alarm-size) * .45);font-weight:800}
 .seat,.pot,.my-hand {position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
@@ -297,10 +305,6 @@ label + label {border-top:1rpx solid var(--line)}
 .comparing.count-7,.comparing.count-8 {
   --size:min(6.9vh,14vw);--mini:min(2.3vh,5vw);--hero:min(8vh,16vw);
 }
-/* 开麦时右侧多一排聊天按钮，选人区为它留出位置。 */
-.comparing.chat-with-mic.count-5 {--size:min(8vh,16vw);--mini:min(2.6vh,5vw)}
-.comparing.chat-with-mic.count-6,.comparing.chat-with-mic.count-7,.comparing.chat-with-mic.count-8 {--seat-spacing:.86}
-.comparing.chat-with-mic.count-6 .holding,.comparing.chat-with-mic.count-7 .holding,.comparing.chat-with-mic.count-8 .holding {display:none}
 @media(max-height:670px) {
   .board.comparing {--u:.28vh;--alarm-size:6.5vh;--hero:min(7.2vh,16vw)}
   .comparing.count-6 {--size:7.3vh;--mini:2.4vh}

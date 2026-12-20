@@ -1,4 +1,5 @@
 const { bindPageTheme, getInitialPageThemeData } = require("./theme");
+const { dismissSheet, finishSheetClose } = require("./sheet-motion");
 const { motionClass } = require("./ui-motion");
 const { getFeatureEntriesSnapshot } = require("./feature-entries");
 const { recordRecentTool } = require("./discover-entries");
@@ -11,7 +12,8 @@ const { boardOnline, savedRoom } = require("./board-online");
 
 const password = () => String(Math.floor(100000 + Math.random() * 900000));
 const empty = {
-  editingField: "", roomEditor: null,
+  editingField: "", roomEditor: null, errorField: "", confirmation: null, closingSheet: "",
+  resultNotice: "", retrying: false, flash: "", turnNotice: "", toastText: "", toastNonce: 0,
   phase: "entry", sheet: "", resumeCode: "", code: "", error: "", busy: false, offer: null,
   joinCode: "", joinPassword: "", roomTitle: "", roomPassword: "", players: [], disconnected: false,
   selected: -1, hint: -1, step: 0, count: 0, zoom: false, x: 0, y: 0, stones: {}, last: -1, stroke: "",
@@ -26,7 +28,10 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     ...boardOnline(gameId, gameTitle, links),
     ...play,
     data: {
-      ...getInitialPageThemeData(), ...empty, axis, cells, order: false, sound: true,
+      ...getInitialPageThemeData(), ...empty, axis, cells, chess, gameTitle,
+      pieces: "/packages/" + gameId + "/art/pieces.png",
+      trophy: "/packages/" + gameId + (chess ? "/art/cup.png" : "/art/pieces.png"),
+      order: false, sound: true,
       draft: { mode: "friend", title: chess ? "好友象棋局" : "好友棋局", name: "", password: "", first: chess ? "host" : "random", seconds: chess ? 30 : 0, level: "medium" },
       limits: [30, 60, 0],
       levels: [{ id: "easy", label: "轻松" }, { id: "medium", label: "进阶" }, { id: "hard", label: "高手" }],
@@ -37,7 +42,7 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       const raw = options.invite || options.scene;
       this.link = links.inviteFrom(raw);
       this.openCode = !this.link && /^\d{6}$/.test(options.resume) ? options.resume : "";
-      if (raw && !this.link) this.toast("邀请无效，请向房主重新获取");
+      this.invalidInvite = raw && !this.link;
       const prefs = wx.getStorageSync(SETTINGS);
       this.setData({ order: !!prefs?.order, sound: prefs?.sound !== false });
     },
@@ -66,10 +71,14 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
         ...profileAvatar(api.token && getStoredUser()),
         busy: false, motionClass: motionClass(), resumeCode: savedRoom(api),
       });
+      if (this.invalidInvite) {
+        this.invalidInvite = false;
+        this.toast("邀请无效，请向房主重新获取");
+      }
       this.ticker = setInterval(() => this.tick(), 300);
       if (this.game?.code) {
         this.layoutBoard(this.data.zoom);
-        this.previewQr?.();
+        this.previewQr();
         this.watchRoom();
         this.sync();
       } else if (this.game) {
@@ -89,6 +98,7 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     },
     onHide() {
       this.active = false;
+      finishSheetClose(this);
       this.epoch++;
       this.pauseTime = Date.now();
       this.unbind?.();
@@ -97,13 +107,27 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       clearInterval(this.ticker);
       clearTimeout(this.thinking);
       clearTimeout(this.effectTimer);
+      clearTimeout(this.noticeTimer);
+      if (this.data.turnNotice && !this._tplDisposed) this.setData({ turnNotice: "" });
       this.audio?.stop();
       if (this.data.flash && !this._tplDisposed) this.setData({ flash: "" });
-      if (this.data.sheet === "qr" && !this._tplDisposed) this.setData({ sheet: "" });
+      if (["qr", "confirm"].includes(this.data.sheet) && !this._tplDisposed) this.setData({ sheet: "", confirmation: null });
     },
     onUnload() { this.audio?.destroy(); },
 
-    toast(title) { wx.showToast({ title, icon: "none" }); },
+    toast(title) { this.setData({ toastText: title, toastNonce: this.data.toastNonce + 1 }); },
+    offerNotice(title) {
+      const { windowHeight, windowWidth } = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      if (this.data.sheet || (!this.data.zoom && windowHeight - windowWidth >= (chess ? 500 : 360))) {
+        return this.toast(title);
+      }
+      // Keep the clock and check warning visible when the top margin is too small for a toast.
+      clearTimeout(this.noticeTimer);
+      this.setData({ turnNotice: title });
+      this.noticeTimer = setTimeout(() => {
+        if (this.live()) this.setData({ turnNotice: "" });
+      }, 2000);
+    },
     openAuth() {
       if (!this.data.busy) wx.navigateTo({ url: "/pages/auth/index" });
     },
@@ -127,16 +151,21 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     edit(e) {
       const field = e.currentTarget.dataset.field;
       if (!this.data.busy && ["draft.name", "joinCode", "joinPassword"].includes(field)) {
-        this.setData({ [field]: e.detail.value, error: "" });
+        this.setData({ [field]: e.detail.value, error: "", errorField: "" });
       }
     },
     openSheet(e) {
-      if (!this.data.busy) this.setData({ sheet: e.currentTarget.dataset.sheet, error: "" });
+      if (this.data.busy || this.data.closingSheet) return;
+      const sheet = e.currentTarget.dataset.sheet;
+      const fromSettings = sheet === "rules" && this.data.sheet === "settings";
+      this.setData({ sheet, fromSettings, error: "", errorField: "" });
     },
-    closeSheet() {
-      if (this.data.busy) return;
-      if (!this.previewQr) this.releaseQr();
-      this.setData({ sheet: "", error: "" }, () => this.previewQr?.());
+    closeSheet(e) {
+      if (this.data.busy || this.data.closingSheet) return;
+      if (this.data.sheet === "rules" && this.data.fromSettings) {
+        return this.setData({ sheet: "settings", fromSettings: false });
+      }
+      dismissSheet(this, e, "sheet", { sheet: "", confirmation: null, error: "", errorField: "" }, () => this.previewQr());
     },
     noop() {},
     setPreference(e) {
@@ -168,13 +197,16 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     },
     startRoom() { return this.command("start"); },
     join() {
+      if (this.data.busy || this.data.closingSheet) return;
       const { draft, joinCode: code, joinPassword: password, sheet } = this.data;
       const name = draft.name.trim();
-      if (!name) return this.setData({ error: "请填写我的昵称" });
+      if (sheet === "join") {
+        if (!/^\d{6}$/.test(code)) return this.setData({ errorField: "joinCode", error: "请输入 6 位数字房间码" });
+        if (!/^\d{4,6}$/.test(password)) return this.setData({ errorField: "joinPassword", error: "请输入 4～6 位数字密码" });
+      }
+      if (!name) return this.setData({ errorField: "draft.name", error: "请填写我的昵称" });
       if (sheet === "invite" && this.invite) return this.command("join", { invite: this.invite, name });
-      if (!/^\d{6}$/.test(code)) return this.setData({ error: "请输入 6 位数字房间码" });
-      if (!/^\d{4,6}$/.test(password)) return this.setData({ error: "请输入 4～6 位数字密码" });
-      return this.command("join", { code, password, name });
+      if (sheet === "join") return this.command("join", { code, password, name });
     },
     scan() {
       wx.scanCode({
@@ -189,31 +221,44 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     },
 
     confirmAction(e) {
-      const action = e.currentTarget.dataset.action;
+      this.showConfirmation(e.currentTarget.dataset.action);
+    },
+    showConfirmation(action) {
       const g = this.game;
+      if (!g || this.data.busy || this.data.closingSheet || this.data.disconnected) return;
       const messages = {
-        resign: ["确认认输？", "认输后，本局由对方获胜。", "认输"],
+        resign: ["确认认输？", "认输后，本局由对方获胜。", "确认认输"],
         restart: ["重新开局？", "当前对局不计入比分。", "重新开局"],
-        leave: [g.me === 0 ? "解散房间？" : "退出房间？", "确定返回" + gameTitle + "大厅吗？", "确定"],
-        quit: ["退出本局？", "返回大厅后，本局进度将清除。", "退出"],
+        leave: g.phase === "result" ? ["返回大厅？", "离开房间后，好友将无法接受这次邀请。", "返回大厅"]
+          : g.me === 0 ? ["解散房间？", "解散后，好友将无法加入这个房间。", "解散房间"]
+          : ["退出房间？", "退出后，房主仍会留在房间内。", "退出房间"],
+        quit: ["退出本局？", "返回大厅后，本局进度将清除。", "退出练习"],
       };
       const [title, content, confirmText] = messages[action];
-      const epoch = this.epoch;
-      wx.showModal({ title, content, confirmText, success: res => {
-        if (!res.confirm || !this.live(epoch) || g !== this.game || (action !== "leave" && g.phase !== "playing")) return;
-        this.closeSheet();
-        if (action === "quit") return this.toEntry();
-        if (g.code) return this.command(action);
-        if (action === "restart") return this.startLocal(g);
-        this.local(action);
-      } });
+      this.setData({ sheet: "confirm", confirmation: { action, title, content, confirmText, version: this.data.version } });
+    },
+    commitAction() {
+      const { sheet, confirmation, version, busy, disconnected, closingSheet } = this.data;
+      if (!this.live() || busy || disconnected || closingSheet || sheet !== "confirm" ||
+          !confirmation || confirmation.version !== version) return;
+      const { action } = confirmation;
+      const g = this.game;
+      this.setData({ sheet: "", confirmation: null });
+      if (!g || (action !== "leave" && g.phase !== "playing")) return;
+      if (action === "quit") return this.toEntry();
+      if (g.code) return this.command(action);
+      if (action === "restart") return this.startLocal(g);
+      this.local(action);
     },
     rematch() {
+      if (this.data.busy || this.data.disconnected || this.data.ended || this.game?.phase !== "result" || this.game.offer) return;
       this.stopReplay();
       if (this.game.code) return this.command("rematch");
       this.startLocal(this.game);
     },
     back() {
+      if (this.data.busy || this.data.disconnected) return;
+      if (this.data.offer?.mine) return this.showConfirmation("leave");
       if (this.game?.code && !this.data.ended) return this.command("leave");
       this.toEntry();
     },
@@ -221,6 +266,7 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       this.stopReplay();
       this.stopNetwork();
       clearTimeout(this.thinking);
+      clearTimeout(this.noticeTimer);
       this.game = null;
       this.invite = "";
       this.setData({ ...empty, resumeCode: savedRoom(this.api), "draft.password": password() });

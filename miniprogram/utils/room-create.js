@@ -9,7 +9,7 @@ const fields = {
   title: { ...roomName, length: 12 },
   name: { ...nickname, length: 32 },
   password,
-  cap: { ...points, label: "自定义单次封顶", hint: "请输入 2～999 的整数", length: 3, min: 2, max: 999 },
+  cap: { ...points, label: "自定义单次封顶", hint: "可输入 2～999 的整数，切换跟注规则不改变封顶", length: 3, min: 2, max: 999 },
   antePoints: { ...points, label: "底注", hint: "不能高于单注封顶", min: 1 },
   maxBetPoints: { ...points, label: "单注封顶", hint: "不能低于底注", min: 1 },
   baoziBonusPoints: { ...points, label: "豹子喜钱", hint: "每人支付的分数，可设为 0" },

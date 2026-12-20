@@ -20,6 +20,7 @@ const voicePrefix = "battle-voice:"
 
 type voiceGrant struct {
 	Code, Actor, Placement string
+	HoldemID               string
 	Role                   roles.Role
 	Seat                   score.BattleVoiceSeat
 }
@@ -33,10 +34,14 @@ func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor,
 		s.writeScoreError(w, err)
 		return
 	}
-	if !s.allowRateLimitedRequest(w, r, "battle-voice:"+actor) {
+	s.issueVoiceTicket(w, r, voiceGrant{Code: code, Actor: actor, Placement: r.URL.Query().Get("placement"), Role: role, Seat: seat})
+}
+
+func (s *Server) issueVoiceTicket(w http.ResponseWriter, r *http.Request, grant voiceGrant) {
+	if !s.allowRateLimitedRequest(w, r, "battle-voice:"+grant.Actor) {
 		return
 	}
-	raw, err := json.Marshal(voiceGrant{code, actor, r.URL.Query().Get("placement"), role, seat})
+	raw, err := json.Marshal(grant)
 	if err != nil {
 		s.writeScoreError(w, err)
 		return
@@ -52,9 +57,20 @@ func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor,
 func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	f, err := s.authService.MiniAdmin().GetFeature(ctx, "three-card")
+	feature := "three-card"
+	if g.HoldemID != "" {
+		if holdemDisabled("VOICE") {
+			return false
+		}
+		feature = "holdem"
+	}
+	f, err := s.authService.MiniAdmin().GetFeature(ctx, feature)
 	if err != nil || !f.Enabled || f.Maintenance || !f.Allows(g.Role) || !slices.Contains(f.VisiblePlacements, g.Placement) {
 		return false
+	}
+	if g.HoldemID != "" {
+		seat, err := s.scoreService.HoldemVoiceSeat(ctx, g.Actor, g.HoldemID)
+		return err == nil && seat == g.Seat && g.Code == holdemVoiceKey(g.HoldemID, seat.Epoch)
 	}
 	seat, err := s.scoreService.BattleVoiceSeat(ctx, g.Actor, g.Code)
 	return err == nil && seat == g.Seat
@@ -83,9 +99,10 @@ type voicePeer struct {
 }
 
 type battleVoiceHub struct {
-	mu       sync.Mutex
-	rooms    map[string]map[int]*voicePeer
-	sessions map[string]*voicePeer
+	mu             sync.Mutex
+	rooms          map[string]map[int]*voicePeer
+	sessions       map[string]*voicePeer
+	holdemClosures map[string]string
 }
 
 func (h *battleVoiceHub) count(code string) int {
@@ -131,6 +148,9 @@ func (h *battleVoiceHub) detach(p *voicePeer, code int) {
 		return
 	}
 	delete(h.sessions, p.poll.id)
+	if p.grant.HoldemID != "" && (code == 4001 || code == 4002) {
+		h.rememberHoldemClosure(p.poll.id, code)
+	}
 	p.poll.timer.Stop()
 	close(p.poll.ready)
 }

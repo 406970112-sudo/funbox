@@ -5,7 +5,6 @@
     "pages/profile/index",
     "pages/interaction-settings/index",
     "pages/theme-settings/index",
-    "pages/game-history/index",
     "pages/auth/index",
     "pages/legal/index",
     "pages/feedback/index",
@@ -62,6 +61,7 @@
     "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [
+    { "root": "pages/game-history", "pages": ["index"] },
     { "root": "pages/profile-settings", "pages": ["index"] },
     {
       "root": "pages/score",
@@ -76,7 +76,7 @@
     },
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },
-    { "root": "packages/three-card", "pages": ["table/index"] },
+    { "root": "packages/three-card", "pages": ["table/index", "holdem/index"] },
     {
       "root": "packages/points",
       "pages": ["index"]

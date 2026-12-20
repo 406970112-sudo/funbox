@@ -26,7 +26,7 @@ function battleRoster(room, view) {
   const totals = new Map(view.totals.map(p => [p.id, p.netText]));
   const active = view.members.map((p, i) => {
     const player = room.hand?.players[i];
-    const status = delayed ? player.out || "在局" : !i ? "已就位" : p.ready ? "已准备" : "未准备";
+    const status = delayed ? (player.folded ? "已弃牌" : player.out || "在局") : !i ? "已就位" : p.ready ? "已准备" : "未准备";
     return {
       ...p, host: !i, scheduled: !!room.scheduled?.includes(p.id),
       dot: !room.hand, waiting: !p.ready,
@@ -37,7 +37,7 @@ function battleRoster(room, view) {
     id: p.id, name: p.name, initial: Array.from(p.name)[0], removed: true, allowed: p.allowed,
     subtitle: totals.has(p.id) ? "累计 " + totals.get(p.id) + " 分" : "已移出",
   }));
-  return rows(room, active, former, delayed, !!room.records.length, true);
+  return rows(room, active, former, delayed, !!(room.completed || room.records?.length), true);
 }
 
 function scoreRoster(room, participants) {
@@ -76,7 +76,8 @@ function choiceFor(list, id, action) {
     : (later ? "本局结束后移出" : "将") + "「" + member.name + "」" + (later ? "？" : "移出房间？");
   const note = allow ? (list.delayed ? "本局结束后" : "") + "对方可在有空位时重新加入，沿用原来的身份和分数。"
     : later ? "对方可以打完本局，结束前可撤销。"
-    : list.battle && list.active.length === 3 ? "移出后只剩 2 人，至少 3 人才能开局。"
+    : list.minPlayers === 2 && list.active.length === 2 ? "移出后还需邀请一位牌友才能开局。"
+    : list.battle && !list.minPlayers && list.active.length === 3 ? "移出后只剩 2 人，至少 3 人才能开局。"
     : "对方将立即离开房间。";
   return { member, action, version: list.version, title, note, allow, later,
     confirm: allow ? "允许回房" : later ? "确认局后移出" : "确认移出" };

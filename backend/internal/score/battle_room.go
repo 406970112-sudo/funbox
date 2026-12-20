@@ -30,12 +30,14 @@ type BattleCommand struct {
 	AvatarURL string  `json:"-"` // Supplied only by the authenticated account.
 	Limit     int     `json:"limit"`
 	Cap       int     `json:"cap"`
+	BetRule   string  `json:"betRule,omitempty"`
 	Version   int64   `json:"version"`
 	RequestID string  `json:"requestId"`
 	Yes       bool    `json:"yes"`
 	Poll      int64   `json:"poll"`
 	Target    *int    `json:"target"`
 	MemberID  int     `json:"memberId"`
+	ChangeID  int64   `json:"changeId,omitempty"`
 	Waitlist  bool    `json:"waitlist,omitempty"`
 	IDs       []int   `json:"ids,omitempty"`
 	Price     float64 `json:"price"`
@@ -46,6 +48,8 @@ type BattleCommand struct {
 	Text               string              `json:"text,omitempty"`
 	Sticker            int                 `json:"sticker,omitempty"`
 	LookupAvatarPreset func(string) string `json:"-"`
+
+	passwordHash []byte
 }
 type BattleTotal struct {
 	BattleSeat
@@ -68,6 +72,7 @@ type BattleState struct {
 	Code      string           `json:"code"`
 	Limit     int              `json:"limit"`
 	Cap       int              `json:"cap"`
+	BetRule   string           `json:"betRule"`
 	Version   int64            `json:"version"`
 	IdleUntil int64            `json:"idleUntil,omitempty"`
 	Members   []BattleSeat     `json:"members"`
@@ -84,7 +89,10 @@ type battleRoom struct {
 	BattleState
 	Actors   []string
 	Watchers []battleWatcher `json:",omitempty"`
-	// Versions since this one contain only queue changes, never table actions.
+
+	ConfigLog       []battleConfigUpdate `json:",omitempty"`
+	PasswordVersion string               `json:",omitempty"`
+	// Versions since this one contain only queue changes or read receipts.
 	WaitBase     int64 `json:",omitempty"`
 	NextID       int
 	LobbyVersion int64
@@ -93,8 +101,9 @@ type battleRoom struct {
 	// Absent in rooms saved before the direction change. Switch only on a new deal.
 	Counterclockwise bool
 	// Actor keys never leave this persisted record.
-	Removed   map[string]BattleRemoval
-	Scheduled []int
+	DepartedIDs map[string]int `json:",omitempty"`
+	Removed     map[string]BattleRemoval
+	Scheduled   []int
 }
 type BattleRemoval struct {
 	BattleSeat
@@ -102,6 +111,10 @@ type BattleRemoval struct {
 }
 type BattleView struct {
 	BattleState
+	ConfigNotice    *BattleConfigNotice `json:"configNotice,omitempty"`
+	WatchCount      int                 `json:"watchCount,omitempty"`
+	PasswordVersion string              `json:"passwordVersion,omitempty"`
+
 	Viewer         *BattleSeat     `json:"viewer,omitempty"`
 	Waiting        []BattleSeat    `json:"waiting,omitempty"`
 	WaitBase       int64           `json:"waitBase,omitempty"`
@@ -136,6 +149,8 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		}
 	}
 	if i == 0 && r.Final == nil {
+		v.WatchCount = len(r.Watchers)
+		v.PasswordVersion = r.PasswordVersion
 		v.Invite = r.Secret
 		v.Scheduled = r.Scheduled
 		for actor, member := range r.Removed {
@@ -146,6 +161,7 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		}
 		slices.SortFunc(v.RemovedMembers, func(a, b BattleRemoval) int { return a.ID - b.ID })
 	}
+	v.ConfigNotice = r.configNotice(i, watcher)
 	if r.Hand != nil {
 		h := *r.Hand
 		if i >= 0 {
@@ -254,6 +270,8 @@ func (r *battleRoom) newSeat(actor, name, avatarURL string) (BattleSeat, error) 
 	}
 	if returning {
 		seat.ID = former.ID
+	} else if id, ok := r.DepartedIDs[actor]; ok {
+		seat.ID = id
 	} else {
 		r.NextID = seat.ID
 	}
@@ -274,9 +292,11 @@ func BattleSummary(records []BattleHand, cents, now int64) (*BattleStatement, er
 			if !ok {
 				idx = len(s.Rows)
 				pos[p.ID] = idx
-				s.Rows = append(s.Rows, BattleTotal{BattleSeat: p.BattleSeat})
+				s.Rows = append(s.Rows, BattleTotal{})
 			}
 			row := &s.Rows[idx]
+			// Keep the original settlement order, with the player's latest profile.
+			row.BattleSeat = p.BattleSeat
 			row.Net += p.Net
 			row.Bonus += p.Bonus
 			row.Count++
@@ -354,10 +374,12 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 		(r.WaitBase == 0 || c.Version < r.WaitBase || c.Version > r.Version) {
 		return ErrVersionConflict
 	}
-	if i != 0 && slices.Contains([]string{"start", "return", "rematch", "settle", "close"}, c.Action) {
+	if i != 0 && slices.Contains([]string{"start", "return", "rematch", "settle", "close", "configure"}, c.Action) {
 		return ErrForbidden
 	}
 	switch c.Action {
+	case "configure":
+		return r.configure(c)
 	case "remove", "undoRemove", "allowRejoin":
 		return r.manageMember(i, c)
 	case "rename":
@@ -394,8 +416,7 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 			}
 			r.Members[i].Ready = c.Yes
 		} else {
-			r.Members = slices.Delete(r.Members, i, i+1)
-			r.Actors = slices.Delete(r.Actors, i, i+1)
+			r.leaveSeat(i)
 		}
 	case "start":
 		if r.Hand != nil || len(r.Members) < 3 || slices.ContainsFunc(r.Members, func(p BattleSeat) bool { return !p.Ready }) {
@@ -439,6 +460,13 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 		if err != nil {
 			return err
 		}
+		// A player may return under a new name just before settlement.
+		for i := range final.Rows {
+			row := &final.Rows[i]
+			if j := slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == row.ID }); j >= 0 {
+				row.BattleSeat = r.Members[j]
+			}
+		}
 		if r.Hand != nil && r.Hand.Turn >= 0 {
 			final.Excluded = r.Hand.Number
 		}
@@ -454,7 +482,7 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 }
 
 func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
-	if !validBattleName(c.Title, 12) || c.Limit < 3 || c.Limit > 8 || c.Cap < 2 || c.Cap > 999 || !battlePassword.MatchString(c.Password) {
+	if !validBattleConfig(c) || !battlePassword.MatchString(c.Password) {
 		return nil, ErrInvalidInput
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
@@ -465,7 +493,11 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 	if _, err = rand.Read(invitation[:]); err != nil {
 		return nil, err
 	}
-	r := &battleRoom{BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
+	// New clients explicitly send their selection. Older clients only know double bets.
+	if c.BetRule == "" {
+		c.BetRule = betClassic
+	}
+	r := &battleRoom{BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
 	return r, r.add(actor, c.Name, c.AvatarURL)
 }
 
@@ -483,6 +515,13 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	// Hashing a password must not occupy the single score database connection
 	// while players at other tables are acting against a deadline.
 	var fresh *battleRoom
+	if c.Action == "configure" && c.Password != "" {
+		var err error
+		c.passwordHash, err = s.prepareBattlePassword(ctx, actor, c)
+		if err != nil {
+			return empty, nil, err
+		}
+	}
 	if c.Action == "create" {
 		var err error
 		fresh, err = newBattle(c, actor)
@@ -548,6 +587,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err = json.Unmarshal(raw, &r); err != nil {
 			return empty, nil, err
 		}
+		if r.BetRule == "" {
+			r.BetRule = betClassic
+		}
 		r.IdleUntil = deadline.Int64
 	}
 	i, watcher := slices.Index(r.Actors, actor), r.watcher(actor)
@@ -582,7 +624,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	versionBeforeCommand := r.Version
 	waitOnly := false
 	var commandErr error
-	if !removed && !replay && c.Action != "sync" {
+	// A fresh join may itself trigger the rematch timeout. It still has to
+	// pass normal admission checks. Never replay a late move on a new seat.
+	rejoining := c.Action == "join" && r.DepartedIDs[actor] != 0
+	if (!removed || rejoining) && !replay && c.Action != "sync" {
 		if c.Action == "join" {
 			if r.Closed || r.Final != nil {
 				return empty, nil, ErrRoomNotFound
@@ -613,7 +658,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				r.Version++
 			}
 		} else {
-			if watcher >= 0 {
+			if c.Action == "configRead" {
+				waitOnly = !c.Yes
+				commandErr = r.readConfig(i, watcher, c)
+			} else if watcher >= 0 {
 				waitOnly = c.Action == "queue" || c.Action == "unqueue"
 				commandErr = r.watchCommand(watcher, c, now)
 			} else if !creating {
@@ -712,7 +760,17 @@ func (s *Service) BattleCode(ctx context.Context, invitation, env string) (Invit
 	return InviteCodeResult{InviteScene: invitation, ImageBase64: base64.StdEncoding.EncodeToString(image), MediaType: media, Width: width}, nil
 }
 
-// Room codes also work in the shared home-page join form.
+// The shared code entry must never match two games. All allocators check
+// occupancy inside the same transaction that creates the room.
+func sharedRoomCodeUsed(ctx context.Context, tx *sql.Tx, code string) (bool, error) {
+	var used bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code=?)
+		OR EXISTS(SELECT 1 FROM gomoku_rooms WHERE code=?)
+		OR EXISTS(SELECT 1 FROM holdem_rooms WHERE code=?)
+		OR EXISTS(SELECT 1 FROM score_rooms WHERE code=? AND status IN ('waiting','active'))`, code, code, code, code).Scan(&used)
+	return used, err
+}
+
 func nextBattleCode(ctx context.Context, tx *sql.Tx) (string, error) {
 	for tries := 0; tries < 20; tries++ {
 		n, err := rand.Int(rand.Reader, big.NewInt(900000))
@@ -720,10 +778,7 @@ func nextBattleCode(ctx context.Context, tx *sql.Tx) (string, error) {
 			return "", err
 		}
 		code := strconv.Itoa(100000 + int(n.Int64()))
-		var used bool
-		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM battle_rooms WHERE code=?)
-			OR EXISTS(SELECT 1 FROM gomoku_rooms WHERE code=?)
-			OR EXISTS(SELECT 1 FROM score_rooms WHERE code=? AND status IN ('waiting','active'))`, code, code, code).Scan(&used)
+		used, err := sharedRoomCodeUsed(ctx, tx, code)
 		if err != nil {
 			return "", err
 		}

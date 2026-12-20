@@ -3,7 +3,6 @@ package score
 import (
 	"crypto/rand"
 	"fmt"
-	"math"
 	"math/big"
 	"slices"
 	"strings"
@@ -315,8 +314,7 @@ func (r *battleRoom) expire(now int64) bool {
 		// compact the lobby seats in their original order, not response order.
 		for i := len(r.Members) - 1; i > 0; i-- {
 			if !slices.Contains(v.Yes, i) {
-				r.Members = slices.Delete(r.Members, i, i+1)
-				r.Actors = slices.Delete(r.Actors, i, i+1)
+				r.leaveSeat(i)
 			}
 		}
 		r.returnToLobby()
@@ -410,7 +408,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 	}
 	switch c.Action {
 	case "propose":
-		if h.Round < 2 || h.Level*2 != float64(r.Cap) || h.Proposed {
+		if h.Round < 2 || h.Level != r.maxBlind() || h.Proposed {
 			return ErrInvalidState
 		}
 		h.Proposed = true
@@ -446,19 +444,18 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 func (r *battleRoom) placeBet(i int, c BattleCommand, now int64) error {
 	h := r.Hand
 	p := &h.Players[i]
-	rate, mode := 1.0, "闷牌"
+	mode := "闷牌"
 	if p.Seen {
-		rate, mode = 2, "看牌"
+		mode = "看牌"
 	}
-	price := h.Level * rate
 	label := "跟注"
 	if c.Action == "raise" {
-		if c.Price <= price || c.Price > float64(r.Cap)*rate/2 || math.Trunc(c.Price*2/rate) != c.Price*2/rate {
+		level, ok := r.raiseLevel(c.Price, p.Seen)
+		if !ok {
 			return ErrInvalidInput
 		}
 		label = "加注"
-		price = c.Price
-		h.Level = price / rate
+		h.Level = level
 	} else if c.Action == "startDuel" {
 		if h.Round < 2 {
 			return ErrInvalidState
@@ -469,6 +466,7 @@ func (r *battleRoom) placeBet(i int, c BattleCommand, now int64) error {
 	if h.Round == 1 && !p.Seen {
 		p.Eligible = true
 	}
+	price := r.betCost(h.Level, p.Seen)
 	p.Paid += price
 	p.Net -= price
 	h.Pot += price

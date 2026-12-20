@@ -6,18 +6,18 @@ function finishSheetClose(page) {
   clearTimeout(exit.timer);
   page._sheetExit = null;
   const patch = page.data[exit.field] === exit.value ? exit.patch : {};
-  page.setData({ ...patch, closingSheet: "" });
+  page.setData({ ...patch, closingSheet: "" }, patch === exit.patch ? exit.done : undefined);
 }
 
-function dismissSheet(page, event, field, patch) {
+function dismissSheet(page, event, field, patch, done) {
   if (event?.type !== "tap" || !page.data[field] || page.data.reducedMotion ||
       page.data.motionClass?.includes("motion-reduced")) {
     if (page._sheetExit) finishSheetClose(page);
-    page.setData(patch);
+    page.setData(patch, done);
     return;
   }
   if (page._sheetExit) return;
-  const exit = { field, value: page.data[field], patch };
+  const exit = { field, value: page.data[field], patch, done };
   page._sheetExit = exit;
   page.setData({ closingSheet: field });
   exit.timer = setTimeout(() => {

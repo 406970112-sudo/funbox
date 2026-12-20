@@ -240,6 +240,7 @@ Component({
 
     resumeRoom() {
       if (!this.canOpenFeature("roomResume") || (this.data.recentRoom?.gameType === "threeCard" && !this.canOpenFeature("threeCard"))) return;
+      if (this.data.recentRoom?.gameType === "holdem" && !this.canOpenFeature("holdem")) return;
       if (this.data.recentRoom?.gameType === "gomoku" && !this.canOpenFeature("gomoku")) return;
       if (this.data.recentRoom?.gameType === "xiangqi" && !this.canOpenFeature("xiangqi")) return;
       return this.validateRecentRoom(true);
@@ -294,7 +295,7 @@ Component({
       lookup.promise = (async () => {
         try {
           const room = battle
-            ? await battle.send({ action: "sync", code: recent.roomId })
+            ? await battle.send({ action: "sync", code: recent.roomId, ...(recent.tableId ? { roomId: recent.tableId } : {}) })
             : await getScoreRoom(credential, recent.roomId);
           if (!current()) return;
           if (battle ? room.left || room.closed || room.final || room.phase === "result" : room.status !== "active" && room.status !== "waiting") {
@@ -316,7 +317,8 @@ Component({
             this._resumeNavigating = true;
             const route = room.gameType === "zhajinhua" ? "poker-room" : "room";
             const url = battle
-              ? (recent.gameType === "xiangqi" ? require("../../utils/xiangqi-link") : recent.gameType === "gomoku" ? require("../../utils/gomoku-link") : require("../../utils/battle-link")).resumePath(room.code)
+              ? recent.gameType === "holdem" ? require("../../utils/holdem-link").resumePath(room.code, room.roomId)
+              : (recent.gameType === "xiangqi" ? require("../../utils/xiangqi-link") : recent.gameType === "gomoku" ? require("../../utils/gomoku-link") : require("../../utils/battle-link")).resumePath(room.code)
               : `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`;
             wx.navigateTo({ url,
               fail: () => {
@@ -330,7 +332,7 @@ Component({
           if (!current()) return;
           const message = battle ? require("../../utils/battle-api").errorText(error) : getScoreErrorMessage(error);
           if (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404) {
-            return discard(message, ["gomoku", "xiangqi"].includes(recent.gameType) && error.code === "mini_feature_restricted");
+            return discard(message, ["gomoku", "xiangqi", "holdem"].includes(recent.gameType) && error.code === "mini_feature_restricted");
           }
           this.setData({ resumeState: "retry", resumeError: message });
         } finally {
@@ -351,6 +353,9 @@ Component({
         success: (result) => {
           if (!this.canOpenFeature("roomJoin")) return;
           const scannedValue = result.path || result.result || "";
+          const holdemLinks = require("../../utils/holdem-link");
+          const holdem = holdemLinks.inviteFrom(scannedValue);
+          if (holdem) return wx.navigateTo({ url: holdemLinks.invitePath(holdem.invite, holdem.from) });
           const xiangqiLinks = require("../../utils/xiangqi-link");
           const xiangqi = xiangqiLinks.inviteFrom(scannedValue);
           if (xiangqi) return wx.navigateTo({ url: xiangqiLinks.invitePath(xiangqi.invite, xiangqi.from) });
@@ -439,6 +444,11 @@ Component({
       if (!this.canOpenFeature("threeCard")) return;
       recordRecentTool("threeCard");
       wx.navigateTo({ url: discoverPath("threeCard") + "?from=home" });
+    },
+    openHoldem() {
+      if (!this.canOpenFeature("holdem")) return;
+      recordRecentTool("holdem");
+      wx.navigateTo({ url: discoverPath("holdem") + "?from=home" });
     },
 
     openMeetups(event) {

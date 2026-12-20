@@ -949,6 +949,7 @@ func newServer(
 
 	monitorContext, monitorCancel := context.WithCancel(context.Background())
 	if scoreService != nil {
+		go api.monitorHoldem(monitorContext)
 		go func() {
 			ticker := time.NewTicker(5 * time.Second)
 			defer ticker.Stop()

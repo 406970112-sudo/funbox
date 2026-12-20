@@ -1,0 +1,8 @@
+<view class="row summary card{{region.skin}}">
+  <view class="art {{won ? 'trophy' : ''}} {{celebrate ? 'celebrate' : ''}}"><image src="{{won ? trophy : pieces}}" aria-hidden="true" /></view>
+  <view class="summary-text">
+    <view class="outcome">{{outcome}}</view>
+    <view class="time">{{reason ? reason + ' · ' : ''}}{{count}} 手 · {{duration}}</view>
+  </view>
+  <view class="score">{{score}}<view class="time">{{tpl.sections.result.title === '对局结束' ? '本场比分' : tpl.sections.result.title}}</view></view>
+</view>

@@ -59,6 +59,7 @@ func battleTestServer(t *testing.T) (*httptest.Server, *auth.Service) {
 	})
 	httpServer := NewServer(cfg, nil, nil, authService, socialStore, nil, scoreService)
 	testServer := httptest.NewServer(httpServer.Handler)
+	t.Cleanup(func() { _ = httpServer.Shutdown(context.Background()) })
 	t.Cleanup(testServer.Close)
 
 	return testServer, authService

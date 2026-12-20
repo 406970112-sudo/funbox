@@ -41,7 +41,9 @@ function diagram(g, step, selected = -1, hint = -1) {
     return { id, mark, danger, side: p?.color || "", glyph: p ? names[p.color][p.type] : "" };
   });
   if (g.me === g.black) cells.reverse();
-  return { cells, selected, hint, step, notation, check, captured: !!prior?.[to] };
+  const captured = prior?.[to];
+  return { cells, selected, hint, step, notation, check, captured: !!captured,
+    capturedGlyph: captured ? names[captured.color][captured.type] : "" };
 }
 
 module.exports = { color, encode, position, legal, diagram };

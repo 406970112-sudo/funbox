@@ -27,6 +27,10 @@ function placementFor(entry, options) {
     const link = require("./gomoku-link").inviteFrom(options.invite || options.scene);
     if (link) return link.from;
   }
+  if (entry.key === "game.holdem" && (options.invite || options.scene)) {
+    const link = require("./holdem-link").inviteFrom(options.invite || options.scene);
+    if (link) return link.from;
+  }
   if (entry.key === "game.threeCard" && (options.invite || options.scene)) {
     const link = require("./battle-link").inviteFrom(options.invite || options.scene);
     if (link) return link.from;

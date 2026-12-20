@@ -56,6 +56,7 @@
           <image wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon" src="/assets/icons/gomoku.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
+          <image wx:elif="{{item.id === 'holdem'}}" class="recent-meetup-icon" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true" />
           <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
           <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>
         </view>
@@ -92,6 +93,7 @@
           <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
           <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
           <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{status: featureEntries.threeCard}}" />
+          <template wx:elif="{{item.id === 'holdem'}}" is="discover-holdem" data="{{status: featureEntries.holdem}}" />
           <template wx:elif="{{item.id === 'meetups'}}" is="discover-meetups" data="{{status: featureEntries.meetups}}" />
         </view>
       </view>
@@ -159,6 +161,10 @@
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-battle" data="{{status: featureEntries.threeCard}}" />
       </view>
+      <view wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+        <template is="discover-holdem" data="{{status: featureEntries.holdem}}" />
+      </view>
       <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
         <template is="discover-meetups" data="{{status: featureEntries.meetups}}" />
@@ -204,6 +210,10 @@
       <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-battle" data="{{status: featureEntries.threeCard}}" />
+      </view>
+      <view wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+        <template is="discover-holdem" data="{{status: featureEntries.holdem}}" />
       </view>
       <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>

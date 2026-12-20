@@ -2,15 +2,8 @@
 <import src="/templates/template-state.wxml" />
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="/templates/room-create.wxml" />
-<template name="reply-offer">
-  <view class="proposal row card">
-    <text>对方申请{{offer.title}} · {{offerSeconds}}s</text>
-    <button class="link" disabled="{{busy}}" bindtap="respond" data-version="{{version}}" data-yes="no">拒绝</button>
-    <button class="primary" disabled="{{busy}}" bindtap="respond" data-version="{{version}}" data-yes="yes">同意</button>
-  </view>
-</template>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" class="xiangqi {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view wx:if="{{tplReady}}" class="xiangqi board-game {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
     <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
@@ -74,42 +67,7 @@
             <button wx:if="{{historyEntry && historyEntry !== 'hidden'}}" class="link records" bindtap="openHistory">{{tpl.sections.entry.history}} ›</button>
           </view>
           <block wx:elif="{{region.type === 'seats' && phase === 'waiting'}}">
-            <view class="intro ticket card{{region.skin}}">
-              <view>
-                <view class="headline">{{roomTitle}}</view>
-                <view class="room-code row" bindtap="copyCode" role="button" aria-label="复制房间码">房间码　<text>{{code}}</text> <text class="copy">复制</text></view>
-                <view wx:if="{{roomPassword}}" class="sub">密码　{{roomPassword}}</view>
-              </view>
-              <view wx:if="{{owner && seats === 1}}" class="qr-thumb" bindtap="showQr" role="button" aria-label="放大邀请码">
-                <image wx:if="{{qrPath}}" class="qr-small" src="{{qrPath}}" data-src="{{qrPath}}" binderror="qrError" mode="aspectFit" />
-                <canvas wx:elif="{{localQr && !sheet}}" class="qr-small" canvas-id="chess-preview" />
-                <view wx:else class="qr-small">生成中…</view>
-                <text>{{region.enlarge}}</text>
-              </view>
-              <view wx:else class="art"><image src="/packages/xiangqi/art/pieces.png" /></view>
-            </view>
-            <view class="card members">
-              <view class="heading">{{region.title}} · {{seats}} / 2</view>
-              <view class="row pair">
-                <text class="versus" aria-hidden="true">VS</text>
-                <view wx:for="{{players}}" wx:key="seat" class="member">
-                  <image wx:if="{{item.seat < seats}}" class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError"/>
-                  <button wx:else class="face empty" open-type="share" aria-label="邀请好友入座">＋</button>
-                  <view class="ellipsis">{{item.name}}{{index === 0 ? '（我）' : ''}}</view>
-                  <text class="sub">{{item.seat === 0 ? '房主' : seats === 2 ? '已准备' : '待加入'}}</text>
-                </view>
-              </view>
-              <view class="sub">{{roomFirst}} · {{roomLimit}} · 红方先行</view>
-            </view>
-            <block wx:if="{{owner}}">
-              <block wx:if="{{seats === 1}}">
-                <view class="sub waiting">{{localQr ? '分享邀请链接，或让好友用小程序内的「扫码加入」' : region.scanTip}}</view>
-                <button class="primary" open-type="share">{{region.invite}}</button>
-              </block>
-              <button wx:else class="primary" disabled="{{busy}}" bindtap="startRoom">{{region.start}}</button>
-            </block>
-            <view wx:else class="sub waiting">{{region.ready}}</view>
-            <button class="link" data-action="leave" bindtap="confirmAction">{{owner ? '解散房间' : '退出房间'}}</button>
+            <include src="/templates/board-lobby.wxml" />
           </block>
         </block>
       </view>
@@ -117,7 +75,7 @@
     <view wx:if="{{editingField}}" class="room-create"><template is="room-create-editor" data="{{editor:roomEditor}}" /></view>
   </block>
 
-  <view wx:else class="match {{phase}}">
+  <view wx:else class="match {{phase}} {{offer && !offer.mine ? 'receiving' : ''}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <block wx:if="{{region.type === 'table'}}">
         <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 1 ? 'active' : ''}}{{region.skin}}">
@@ -126,63 +84,31 @@
             <view class="ellipsis">{{players[1].name}}<text wx:if="{{players[1].level}}" class="level"> · {{players[1].level}}</text></view>
             <view class="camp {{players[1].color}}">{{players[1].color === 'red' ? '红方' : '黑方'}}</view>
           </view>
-          <view class="clock"><view class="dial"></view>{{duration}}</view>
-        </view>
-        <view wx:else class="row summary">
-          <view class="art trophy"><image src="/packages/xiangqi/art/cup.png" /></view>
-          <view class="summary-text">
-            <view class="outcome">{{outcome}}</view>
-            <view class="time">{{reason}} · {{count}} 手 · {{duration}}</view>
+          <view class="clock">
+            <view class="row"><view class="dial"></view>{{disconnected ? '待同步' : duration}}</view>
+            <view wx:if="{{turnNotice}}" class="turn-notice" role="alert">{{turnNotice}}</view>
+            <view wx:else class="time">{{notation}}{{capturedGlyph ? ' · 吃' + capturedGlyph : ''}}</view>
           </view>
-          <view class="score"><text>{{score}}</text><view class="time">{{tpl.sections.result.title}}</view></view>
         </view>
+        <block wx:else><include src="/templates/board-summary.wxml" /></block>
 
         <view class="viewport" style="width:{{area.width}}px;height:{{area.height}}px;font-size:{{area.width * 0.064}}px;">
-          <template is="xiangqi-board" data="{{cells, flash, wood:'/packages/xiangqi/art/maple.jpg', disks:'/packages/xiangqi/art/disks.png'}}" />
+          <template is="xiangqi-board" data="{{cells, flash, landing:phase === 'playing', wood:'/packages/xiangqi/art/maple.jpg', disks:'/packages/xiangqi/art/disks.png'}}" />
         </view>
-        <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 0 ? 'active' : ''}}">
+        <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 0 ? 'active' : ''}} {{check && canPlay ? 'in-check' : ''}}">
           <image class="face" src="{{players[0].image}}" data-index="0" binderror="avatarError" />
           <view class="identity">
             <view class="ellipsis">{{players[0].name}}（我）</view>
             <view class="camp {{players[0].color}}">{{players[0].color === 'red' ? '红方' : '黑方'}}</view>
           </view>
-          <view class="turn">
-            <view wx:if="{{offer && offer.mine}}">等待回应 · {{offerSeconds}}s</view>
-            <view wx:elif="{{offer}}">好友申请{{offer.title}}</view>
-            <view wx:elif="{{selected >= 0}}">{{hint >= 0 ? '试试虚线标记处' : region.confirm}}</view>
-            <view wx:else>{{canPlay ? (check ? region.check : region.turn) : online ? region.waiting : region.thinking}}</view>
-            <view class="time">第 {{count + 1}} 手<text wx:if="{{limit}}" class="{{remaining <= 5 ? 'urgent' : ''}}">　{{remaining}}s</text></view>
-          </view>
-        </view>
-        <view wx:else class="review-line row">
-          <text>{{notation}}</text>
-          <button wx:if="{{historyEntry && historyEntry !== 'hidden'}}" class="link" bindtap="openHistory">{{tpl.sections.entry.history}} ›</button>
+          <include src="/templates/board-turn.wxml" />
         </view>
       </block>
-      <template wx:elif="{{region.type === 'controls' && phase === 'playing' && offer && !offer.mine}}" is="reply-offer" data="{{offer, offerSeconds, version, busy}}" />
-      <view wx:elif="{{region.type === 'controls' && phase === 'playing'}}" class="row controls card{{region.skin}}">
-        <button disabled="{{!canUndo || busy || offer}}" bindtap="undo"><view class="icon revert"></view>{{region.undo}}</button>
-        <button wx:if="{{online}}" disabled="{{busy || offer}}" bindtap="draw"><text class="equal">＝</text>{{region.draw}}</button>
-        <button wx:else disabled="{{!canPlay}}" bindtap="hint"><view class="icon bulb"></view>{{region.hint}}</button>
-        <button bindtap="toggleSound" aria-pressed="{{sound}}"><view class="speaker {{sound ? '' : 'mute'}}"></view>{{sound ? region.sound : region.mute}}</button>
-        <button bindtap="openSheet" data-sheet="settings"><text class="dots">···</text>{{region.more}}</button>
-      </view>
-      <block wx:elif="{{region.type === 'result' && phase === 'result'}}">
-        <view class="row transport{{region.skin}}">
-          <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift">‹</button>
-          <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay">{{replaying ? 'Ⅱ' : '▶'}}</button>
-          <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift">›</button>
-          <slider min="0" max="{{count || 1}}" value="{{step}}" disabled="{{!count}}" bindchange="seekStep" activeColor="{{accentColor}}" block-size="16" />
-          <text>{{step}} / {{count}}</text>
-        </view>
-        <template wx:if="{{offer && !offer.mine}}" is="reply-offer" data="{{offer, offerSeconds, version, busy}}" />
-        <view wx:else class="row actions">
-          <button class="soft" bindtap="back" disabled="{{busy}}">{{region.back}}</button>
-          <button wx:if="{{!ended}}" class="primary" bindtap="rematch" disabled="{{busy || offer}}">{{offer ? '等待回应 · ' + offerSeconds + 's' : region.again}}</button>
-        </view>
+      <block wx:elif="{{(region.type === 'controls' && phase === 'playing') || (region.type === 'result' && phase === 'result')}}">
+        <include src="/templates/board-actions.wxml" />
       </block>
     </block>
   </view>
-  <view wx:if="{{disconnected}}" class="offline" bindtap="sync">网络异常，正在重连 · 点击重试</view>
-  <include src="./sheets.wxml" />
+  <include src="/templates/board-sheets.wxml" />
+  <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{2000}}" />
 </view>

@@ -1,0 +1,60 @@
+const { TableAudio } = require("../table/audio");
+
+const lines = ["check", "bet", "flop", "turn", "river", "auto", "showdown", "split"];
+const cues = { check: "holdem/check", refund: "holdem/refund", call: "call", raise: "raise", bet: "raise", fold: "fold" };
+
+class HoldemAudio extends TableAudio {
+  constructor() {
+    super({
+      storageKey: "funbox.holdem.audio.v1",
+      effects: [...Object.values(cues), "pot", "holdem/reveal"],
+      lines: [...lines, "call", "raise", "fold", "timeout"],
+    });
+  }
+  speechName(name) {
+    return (lines.includes(name) ? "holdem/" : "") + super.speechName(name);
+  }
+  observe(room, previous, silent) {
+    this.disabled = !!room.audioDisabled;
+    if (this.disabled || room.final) return this.stop();
+    const h = room.hand, before = previous?.hand;
+    if (!h) {
+      if (this.hand) this.stop();
+      if (!previous?.members || before || silent) this.preload();
+      return;
+    }
+    const next = h.number !== before?.number;
+    if (next || silent) {
+      this.clearActions();
+      this.preload();
+    }
+    if (h.turn >= 0) this.startMusic(room.roomId + "/" + h.number);
+    if (silent || !before && !previous?.members) return;
+    if (next) {
+      this.play("board", "deal");
+      this.timers.push(setTimeout(() => this.play("board", "deal"), 320));
+      return;
+    }
+    if (before.turn < 0 || before.turnId === h.turnId && h.turn >= 0) return;
+    this.cancelCues();
+    const last = h.events[h.events.length - 1];
+    const reveal = before.street !== h.street;
+    const sound = cues[last.kind];
+    if (sound) this.play("board", sound);
+    const line = last.auto ? last.kind === "check" ? "auto" : "timeout" : last.kind;
+    const say = word => this.play("speech", this.speechName(word));
+    if (line !== "refund") say(line);
+    if (reveal) this.timers.push(setTimeout(() => {
+      this.play("board", "holdem/reveal");
+      say(h.street);
+    }, 490));
+    if (h.turn < 0) {
+      this.timers.push(setTimeout(() => {
+        if (h.reason !== "fold") say(h.winners.length > 1 ? "split" : "showdown");
+        this.play("board", h.winners.includes(room.me) ? "win" : "pot");
+      }, 570));
+      this.timers.push(setTimeout(() => this.endMusic(), 1550));
+    }
+  }
+}
+module.exports = { HoldemAudio };

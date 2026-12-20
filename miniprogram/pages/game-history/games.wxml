@@ -24,7 +24,7 @@
   <view class="record-list">
     <view wx:for="{{matches}}" wx:key="id" id="match-{{item.id}}" class="game-card fb-card fb-stagger" style="animation-delay: {{index * 45}}ms;">
       <view class="game-head" data-id="{{item.id}}" bindtap="toggleReplay"
-        hover-class="{{item.moves.length ? 'fb-tap-row' : 'none'}}" role="{{item.moves.length ? 'button' : 'group'}}">
+        hover-class="{{item.moves.length || item.holdemID && holdemPlacement ? 'fb-tap-row' : 'none'}}" role="{{item.moves.length || item.holdemID && holdemPlacement ? 'button' : 'group'}}">
         <view class="game-badge badge-{{item.outcome}}">{{item.label}}</view>
         <view class="game-info">
           <view class="game-row">
@@ -40,7 +40,8 @@
               <text>我执{{item.black ? '黑' : '白'}} · {{item.moves.length}} 手 ·</text>
             </block>
             <text wx:if="{{item.gameType === 'xiangqi'}}">{{item.mode}} · 我执{{item.black ? '黑' : '红'}} · {{item.moves.length}} 手 ·</text>
-            <text>{{item.duration}}</text>
+            <text wx:if="{{item.holdemID}}">{{item.ended}} · 参与 {{item.hands}} 手{{holdemPlacement ? ' · 查看总账 ›' : ' · 仅显示汇总'}}</text>
+            <text wx:else>{{item.duration}}</text>
           </view>
           <view class="game-row game-time">
             <text>{{item.time}}</text>

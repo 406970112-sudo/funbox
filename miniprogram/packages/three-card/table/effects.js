@@ -1,23 +1,8 @@
 const { nextSeat } = require("./view");
+const { isPayment, pile } = require("./chips");
 
 // Everything below is derived from the public hand ledger. Coordinates are
 // board percentages; --u, --fan-y and --hero are resolved by WXSS on each phone.
-const columns = [
-  [0, -0.45, 1, "red"],
-  [-5.32, 3.74, 4, "blue"],
-  [5.52, 4.12, 5, "gold"],
-  [-14.25, 0.5, 2, "gold"],
-  [14.12, 0.7, 3, "red"],
-  [-0.3, 7.21, 8, "red"],
-  [-10.6, 6.7, 6, "blue"],
-  [10.6, 6.52, 7, "gold"],
-];
-const firstChips = [
-  0, 1, 2, 0, 1, 0, 2, 0, 1, 2, 0, 1, 3, 4, 2, 3, 4, 1, 2, 3, 4, 0, 1, 3, 4, 2, 0, 3, 4, 1, 5, 6, 7, 5, 7, 6, 4, 5, 6,
-  7, 3, 2, 5, 6, 7, 4, 5, 6, 7, 3, 5, 6, 7, 5, 6, 7,
-];
-const repeat = [0, 3, 4, 2, 1, 7, 6, 5];
-const colors = { call: "blue", raise: "red", startDuel: "gold" };
 const units = (n) => "var(--u) * " + n.toFixed(3);
 const coordinate = (base, delta) => "calc(" + base + " + " + units(delta) + ")";
 const at = (x, y) => "left:" + x + ";top:" + y + ";";
@@ -26,48 +11,6 @@ const dealStep = (n) => (n < 5 ? 145 : n <= 6 ? 118 : 97);
 const dealDelay = (n, j) => 210 + j * dealStep(n);
 const dealDuration = (n) => 940 + (3 * n - 1) * dealStep(n);
 const chipLanding = 580;
-
-function pile(pot, events, end) {
-  // Keep at most 144 visible chips even with 999-point raises and
-  // unlimited rounds. The full value, including a half-point, stays exact.
-  const count = Math.ceil(pot),
-    start = Math.max(0, count - 144);
-  const stacks = columns.map(() => []);
-  let cursor = end;
-  for (let k = count - 1; k >= start; k--) {
-    const col = k < firstChips.length ? firstChips[k] : repeat[(k - firstChips.length) % 8];
-    while (cursor >= 0) {
-      const e = events[cursor];
-      if (colors[e.kind] && e.pot > k && e.amount > 0 && e.pot - e.amount < k + 1) break;
-      cursor--;
-    }
-    const e = events[cursor];
-    stacks[col].push({ k, color: e ? colors[e.kind] : columns[col][3] });
-  }
-  const chips = [];
-  const spread = 1 + 0.108 * (1 - Math.exp(-Math.max(0, count - 55) / 90));
-  stacks.forEach((stack, col) => {
-    const [x, y, z] = columns[col],
-      levels = stack.length - 1;
-    const height =
-      levels <= 6 ? levels * 1.85 : 11.1 + (2.4 * (levels - 6)) / (levels - 3) + (2 * start) / (start + 500);
-    stack.reverse().forEach((chip, row) => {
-      const k = chip.k;
-      chip.x = x * spread + (((k * 13 + 7) % 11) - 5) * 0.059;
-      chip.y = y - row * (levels ? height / levels : 0);
-      chip.half = k + 1 > pot;
-      chip.style =
-        at(coordinate("50%", chip.x), coordinate("50%", chip.y)) +
-        "z-index:" +
-        (32 * z + row) +
-        ";--tilt:" +
-        (((k * 7) % 9) - 4) +
-        "deg;";
-      chips.push(chip);
-    });
-  });
-  return chips;
-}
 
 function position(hand, i, portrait = false) {
   const p = hand.others.find((p) => p.i === i);
@@ -116,22 +59,24 @@ function deal(hand, fx) {
 function pay(hand, notice, fx) {
   fx.before = Math.max(0, notice.pot - notice.amount);
   const from = position(hand, notice.seat, true);
-  const targets = fx.chips.filter((c) => c.k >= Math.floor(fx.before)).sort((a, b) => a.k - b.k);
-  const n = Math.min(10, Math.ceil(notice.amount), targets.length);
+  const targets = fx.chips.filter((chip) => chip.event === notice.index);
+  const n = targets.length;
+  if (!n) return;
+  const order = targets.slice().sort((a, b) => a.x - b.x);
   const step = Math.min(85, 340 / Math.max(1, n - 1));
-  if (!targets.length || !n) return;
+  const spread = Math.min(4.8, 24 / Math.max(1, n - 1));
   const lift = fx.hitCap ? 17 : notice.kind === "raise" ? 13 : 7;
-  for (let i = 0; i < n; i++) {
-    const chip = targets[Math.floor(((i + 1) * targets.length) / n) - 1];
-    fx.flights.push({
-      color: colors[notice.kind],
-      style: path(from, potPoint(chip), 80 + i * step, 500, "--lift:" + lift + ";"),
-    });
-  }
   targets.forEach((chip, i) => {
-    const when = chipLanding + Math.floor((i * n) / targets.length) * step;
+    const side = (order.indexOf(chip) - (n - 1) / 2) * spread;
+    const spin = (i % 2 ? -1 : 1) * (11 + (i % 4) * 3);
+    const arc = `--lift:${lift};--side:${side};--spin:${spin}deg;--tilt:${chip.tilt}deg;--diameter:${chip.size};`;
+    fx.flights.push({
+      face: chip.face,
+      value: chip.value,
+      style: path(from, potPoint(chip), 80 + i * step, 500, arc),
+    });
     chip.arrive = true;
-    chip.style += "--land:" + when + "ms;";
+    chip.style += "--land:" + (chipLanding + i * step) + "ms;";
   });
   fx.hit = chipLanding + (n - 1) * step;
 }
@@ -152,8 +97,9 @@ function collect(hand, fx) {
     const seat = winners[owner].i;
     fx.flights.push({
       seat,
-      color: chip.color,
-      style: path(potPoint(chip), position(hand, seat, true), 70 + (i * 420) / n, 510),
+      face: chip.face,
+      value: chip.value,
+      style: path(potPoint(chip), position(hand, seat, true), 70 + (i * 420) / n, 510, `--diameter:${chip.size};`),
     });
   }
   pieces.forEach(
@@ -178,7 +124,7 @@ function seatFrame(hand, events, end, finished, reveal) {
       seat.seen = false;
       seat.status = "";
     }
-    if (colors[e.kind]) {
+    if (isPayment(e.kind)) {
       seat.balance += e.amount;
       seat.paid -= e.amount;
       seat.status = "";
@@ -194,8 +140,7 @@ function boardEffect(hand, events, notice, reduced) {
   const finished = hand.ended && (!notice || kind === "bonus" || (kind === "pot" && reduced));
   const reveal = finished || kind === "pot";
   const seats = seatFrame(hand, events, end, finished, reveal);
-  const tableCap = hand.mine.seen ? hand.max : hand.max * 2;
-  const actorCap = seats[notice?.seat]?.seen ? tableCap : tableCap * 0.5;
+  const actorCap = seats[notice?.seat]?.seen ? hand.seenMax : hand.blindMax;
   const hitCap = !reduced && kind === "raise" && !!notice?.amount && actorCap > 0 && notice.amount >= actorCap;
   const winnerSeats = {};
   if (!reduced && kind === "pot") {

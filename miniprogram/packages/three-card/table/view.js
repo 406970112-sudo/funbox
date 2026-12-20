@@ -1,5 +1,6 @@
 const { formatCNY } = require("../../../utils/score-format");
 const { seatAvatar } = require("./avatars");
+const { betView, ruleFor } = require("./betting");
 const { assetUrl } = require("../../../utils/online-assets");
 const seats = {
   2: [[50, 3]],
@@ -79,23 +80,27 @@ function score(p) {
 function rankedScore(p, index) {
   return { ...score(p), champion: index === 0 && p.net > 0 };
 }
-function summarize(records) {
+function summarize(records, members) {
   const list = new Map();
   for (const hand of records)
     for (const p of hand.players) {
       if (!list.has(p.id))
         list.set(p.id, {
-          id: p.id, name: p.name, avatar: p.avatar, avatarPreset: p.avatarPreset, avatarUrl: p.avatarUrl,
           // A candidate may receive an ID several hands before their first seat.
           seatOrder: list.size, count: 0, wins: 0, net: 0, bonus: 0,
         });
       const row = list.get(p.id);
+      row.last = p;
       row.net += p.net;
       row.bonus += p.bonus;
       row.count++;
       row.wins += Number(p.won);
     }
-  return Array.from(list.values())
+  // 回房可能换了昵称和头像。离桌后沿用最后一局的资料，逐局明细保持原样。
+  return Array.from(list.values(), ({ last, ...total }) => {
+    const { id, name, avatar, avatarPreset, avatarUrl } = members.find(m => m.id === last.id) || last;
+    return { id, name, avatar, avatarPreset, avatarUrl, ...total };
+  })
     .sort((a, b) => b.net - a.net || a.seatOrder - b.seatOrder)
     .map(rankedScore);
 }
@@ -181,7 +186,8 @@ function waitingView(room, totals) {
 }
 function project(room) {
   const { me, members, hand: h, rematch } = room;
-  const totals = summarize(room.records);
+  const rule = ruleFor(room.betRule);
+  const totals = summarize(room.records, members);
   const wait = waitingView(room, totals);
   const data = {
     mode: room.final ? "final" : h ? "table" : "lobby",
@@ -190,6 +196,8 @@ function project(room) {
     title: room.title,
     code: room.code,
     cap: room.cap,
+    betRule: rule.id,
+    betRuleLabel: rule.label,
     limit: room.limit,
     count: members.length,
     totals,
@@ -230,11 +238,7 @@ function project(room) {
   const mine = wait.viewer ? { i: -1, seen: false, acting: false, out: "" } : players[me];
   mine.tier = mine.kind === "豹子" || mine.kind === "顺金" ? "gold" : mine.kind === "金花" ? "jade" : "";
   const active = players.filter((p) => !p.out);
-  const max = room.cap * (mine.seen ? 1 : 0.5),
-    cost = h.level * (mine.seen ? 2 : 1);
-  const raises = [];
-  for (let v = Math.floor(cost) + 1; v < max && raises.length < 10; v++) raises.push(v);
-  if (max > cost) raises.push(max);
+  const bets = betView(rule.id, room.cap, h.level, mine.seen);
   const positions = seats[members.length + (wait.viewer ? 1 : 0)];
   const others = positions.map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
   // 比牌时按牌桌顺序收拢空位，提交时仍使用原座位号。
@@ -261,12 +265,9 @@ function project(room) {
     others,
     mine,
     players,
-    cost,
-    max,
-    raises,
+    ...bets,
     canCompare,
-    canVote: canCompare && !h.choosing && h.level * 2 === room.cap && !h.proposed,
-    capped: room.cap === h.level * 2,
+    canVote: canCompare && !h.choosing && bets.capped && !h.proposed,
     proposed: h.proposed,
     targets,
     status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",

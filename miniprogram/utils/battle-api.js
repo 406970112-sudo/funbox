@@ -18,7 +18,7 @@ const messages = {
 };
 const errorText = (e) => messages[e.code] || "网络异常，请稍后重试";
 const guestKey = "funbox.three-card.guest.v1";
-const endpoint = game => ["gomoku", "xiangqi"].includes(game) ? game : "three-card";
+const endpoint = game => ["gomoku", "xiangqi", "holdem"].includes(game) ? game : "three-card";
 const battleStorage = (userId, game) => "funbox." + endpoint(game) + ".last." + (userId || "guest");
 const requestId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
@@ -59,8 +59,8 @@ function session(placement, game) {
       header["X-Battle-Key"] = guest;
     }
     if (!current()) throw Error("session changed");
-    // Only new three-card clients can display a room without a playing seat.
-    if (endpoint(game) === "three-card" && data.action === "join") data = { ...data, waitlist: true };
+    // Only clients with the spectator UI can display a room without a playing seat.
+    if (["three-card", "holdem"].includes(endpoint(game)) && data.action === "join") data = { ...data, waitlist: true };
     return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: token, header, data });
   }
   return { token, storage, send, current, username: ((user && user.displayName) || "").trim() };

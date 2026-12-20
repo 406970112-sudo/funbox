@@ -1,0 +1,102 @@
+.room-config {
+  margin-top:20rpx;border:2rpx solid #d2e0ff;border-radius:32rpx;overflow:hidden;
+  background:linear-gradient(110deg,#fff 10%,#f1f6ff);box-shadow:0 6rpx 22rpx #2139620c
+}
+.room-config .config-entry,.room-config .config-receipt {
+  width:100%;display:flex;align-items:center;padding:22rpx;gap:18rpx;text-align:left;
+  white-space:nowrap;border-radius:0
+}
+.config-art {flex:none;width:84rpx;height:84rpx}
+.config-summary {flex:1;font-size:29rpx;font-weight:750;color:#172139}
+.config-summary text,.config-more,.config-after,.config-receipt>text,.config-field-name text text {color:#2855ed}
+.config-summary view {font-size:23rpx;font-weight:500;color:#5e718d;margin-top:5rpx}
+.config-edit,.config-panel .actions .primary:not([disabled]) {
+  background:linear-gradient(132deg,#497aff,#2c5af7 52%,#2046da);color:#fff;
+  box-shadow:inset 0 2rpx 0 #ffffff42,inset 0 -3rpx 0 #0b238424,0 9rpx 22rpx -9rpx #2855ec69
+}
+.config-edit,.config-more {display:flex;align-items:center;gap:10rpx;font-size:25rpx;font-weight:700}
+.config-edit {border-radius:21rpx;padding:17rpx 22rpx}
+.config-pen {position:relative;box-sizing:border-box;width:11rpx;height:27rpx;border:3rpx solid #fff;border-radius:5rpx 5rpx 0 0;transform:rotate(42deg);margin:0 7rpx}
+.config-pen::after {content:"";position:absolute;bottom:-10rpx;left:-3rpx;border:6rpx solid transparent;border-top-color:#fff;border-bottom:0}
+.room-config .config-receipt {border-top:1rpx solid #d2e0ff;justify-content:space-between;font-size:24rpx;font-weight:600;padding:17rpx 24rpx;color:#354868}
+.config-done {color:#12815c}
+.config-receipt .config-done {margin-right:9rpx}
+.config-rule-link {padding:10rpx 4rpx;color:#3d4c68;font-weight:600;font-size:23rpx}
+.mode-lobby .lobby-footnote-row {align-items:center;margin-top:14rpx}
+.mode-lobby .lobby-footnote-center {margin-top:8rpx}
+.mode-lobby .lobby-hero-row {grid-template-columns:1fr 1fr}
+.mode-lobby .lobby-dock {border-radius:38rpx 38rpx 0 0}
+.config-unread {position:absolute;right:2rpx;top:8px;width:8px;height:8px;border:2px solid white;border-radius:50%;background:#ed5548}
+
+.battle .config-mask {background:rgba(13,26,53,.45);-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
+.battle .sheet.config-panel {
+  background:#fff;max-width:540px;margin:0 auto;color:#172139;padding:16rpx min(34rpx,21px) calc(30rpx + env(safe-area-inset-bottom));
+  border-radius:46rpx 46rpx 0 0;font-size:min(28rpx,16px);line-height:1.5;font-weight:500
+}
+.config-grip {margin:0 auto 22rpx;width:68rpx;height:8rpx;border-radius:8rpx;background:#d6ddea;flex:none}
+.config-heading {font-size:min(38rpx,23px);font-weight:750;flex:none;line-height:1.4}
+.config-panel .config-x {
+  min-height:0;width:60rpx;height:60rpx;display:flex;justify-content:center;align-items:center;color:#586b88;
+  background:#f4f7fc;border-radius:50%;font-size:39rpx;font-weight:500;line-height:1
+}
+.config-caption {color:#61738e;font-size:clamp(12px,24rpx,14px);margin-top:9rpx;line-height:1.55;flex:none}
+.config-body {min-height:0;max-height:63vh;margin-top:min(30rpx,18px)}
+.config-fields,.config-custom,.config-diff {padding:0 24rpx;background:#f4f7fc;border-radius:26rpx}
+.config-fields label,.config-password,.config-panel .config-custom {min-height:clamp(44px,99rpx,60px);font-size:min(27rpx,16px);color:#34425b;font-weight:650}
+.config-password {border-top:1rpx solid #e4ebf6}
+.config-password input {letter-spacing:1.5rpx}
+.config-panel input {font-size:min(29rpx,16px);height:80rpx;color:#172139}
+.config-eye {display:flex;align-items:center;justify-content:center;min-width:60rpx;min-height:76rpx;color:#61738e;margin-right:-10rpx}
+.config-eye view {width:29rpx;height:29rpx;border:3rpx solid;border-radius:72% 0 72% 0;transform:rotate(45deg);position:relative;box-sizing:border-box}
+.config-eye view::after {content:"";position:absolute;width:11rpx;height:11rpx;background:currentColor;border-radius:50%;top:6rpx;left:6rpx}
+.config-eye.is-visible view::before {content:"";position:absolute;top:11rpx;left:-11rpx;width:45rpx;height:3rpx;background:currentColor}
+.config-field-name {font-size:min(29rpx,17px);font-weight:700;margin:32rpx 0 16rpx}
+.config-field-name text {font-size:clamp(12px,23rpx,14px);font-weight:500;color:#60718d}
+.config-options {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10rpx}
+.config-caps {grid-template-columns:repeat(4,minmax(0,1fr)) 1.22fr}
+.config-bet-rules {grid-template-columns:repeat(2,minmax(0,1fr))}
+.config-options .config-option {
+  min-width:0;width:100%;display:flex;align-items:center;justify-content:center;white-space:nowrap;
+  border:3rpx solid transparent;border-radius:21rpx;min-height:clamp(42px,83rpx,50px);
+  font-size:min(26rpx,15px);font-weight:650;color:#334561;background:#f4f7fc
+}
+.config-options .config-option.selected {background:#eaf1ff;color:#2653f5;border-color:#2855ed}
+.config-options .config-option[disabled] {text-decoration:line-through;color:#91a0b9;background:#f5f7fb;border-color:transparent}
+.config-custom {margin-top:16rpx}
+.config-error,.config-hint {margin-top:12rpx;font-size:clamp(12px,23rpx,14px)}
+.config-error {color:#be3c35}
+.config-note {display:flex;align-items:flex-start;gap:14rpx;background:#eaf1ff;color:#37496b;padding:20rpx 22rpx;margin-top:29rpx;border-radius:21rpx;font-size:clamp(12px,24rpx,14px);line-height:1.6}
+.config-note>view:first-child {box-sizing:border-box;height:28rpx;width:28rpx;border-radius:50%;border:2rpx solid;text-align:center;line-height:24rpx;flex:none;margin-top:5rpx;font-size:21rpx;font-weight:700}
+.config-caution {background:#fff6e6;color:#8c4d06}
+.config-diff-row {display:flex;align-items:center;justify-content:space-between;gap:12rpx;min-height:92rpx;font-size:min(27rpx,16px);color:#394c69;padding:20rpx 0;box-sizing:border-box}
+.config-diff-row+.config-diff-row {border-top:1rpx solid #e4ebf6}
+.config-diff-row>text {flex:none;font-size:min(25rpx,15px)}
+.config-diff-row>view {text-align:right;word-break:break-all;color:#5f708b}
+.config-diff-row.long {display:block;text-align:left}
+.config-diff-row.long>view {text-align:left;margin-top:8rpx}
+.config-after {font-weight:700}
+.config-reader {min-height:96rpx;font-size:min(25rpx,14px);color:#60718d}
+.config-reader+.config-reader {border-top:1rpx solid #e4ebf6}
+.config-reader-name {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#172139;font-size:min(28rpx,16px);font-weight:600}
+.config-initial {width:60rpx;height:60rpx;border-radius:50%;background:#eaf1ff;color:#2653f5;line-height:60rpx;text-align:center}
+.config-actions {margin-top:30rpx;flex:none}
+.config-panel .config-actions button {font-size:min(28rpx,16px);min-height:clamp(44px,90rpx,54px);border-radius:25rpx;padding:0 8rpx;white-space:nowrap}
+.config-panel .config-actions .soft {color:#394c69;background:#f4f7fc}
+.battle .config-center {align-items:center;justify-content:center}
+.config-center .sheet.config-panel {width:90vw;max-width:360px;max-height:90vh;padding:40rpx min(32rpx,19px) 34rpx;border-radius:44rpx;text-align:center}
+.config-center .config-body {max-height:47vh}
+.config-center .config-diff {text-align:left}
+.config-by {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.config-message {font-size:clamp(12px,25rpx,14px);color:#394c69;margin-top:28rpx;line-height:1.6}
+.config-bell {position:relative;margin:0 auto 22rpx;flex:none;width:104rpx;height:104rpx;background:#eaf1ff;border-radius:34rpx;transform:rotate(-7deg);color:#2855ed}
+.config-bell::after {content:"";position:absolute;top:3rpx;right:4rpx;width:17rpx;height:17rpx;border-radius:50%;background:#ff6558;border:4rpx solid #fff}
+.config-bell view {position:absolute;left:33rpx;top:29rpx;width:38rpx;height:44rpx;border:4rpx solid;border-radius:22rpx 22rpx 5rpx 5rpx;box-sizing:border-box}
+.config-bell view::after,.config-bell view::before {content:"";position:absolute;background:currentColor;border-radius:7rpx}
+.config-bell view::after {width:48rpx;height:5rpx;left:-9rpx;bottom:-4rpx}
+.config-bell view::before {width:11rpx;height:5rpx;left:10rpx;bottom:-12rpx;box-shadow:0 -49rpx 0 currentColor}
+@media (max-height:620px) {
+  .config-body {max-height:55vh}
+  .config-center .config-body {max-height:38vh}
+  .config-field-name {margin:22rpx 0 12rpx}
+  .config-note,.config-actions {margin-top:18rpx}
+}

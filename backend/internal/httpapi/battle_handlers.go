@@ -20,6 +20,8 @@ func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST /api/v1/miniprogram/gomoku", s.withOptionalAuth(s.withAPIPipeline(s.handleGomoku)))
 	mux.HandleFunc("POST /api/v1/miniprogram/xiangqi", s.withOptionalAuth(s.withAPIPipeline(s.handleXiangqi)))
 	mux.HandleFunc("GET /api/v1/miniprogram/game-history", s.withAuth(s.withAPIPipeline(s.handleGameHistory)))
+	mux.HandleFunc("POST /api/v1/miniprogram/holdem", s.withOptionalAuth(s.withAPIPipeline(s.handleHoldem)))
+	mux.HandleFunc("POST /api/v1/miniprogram/holdem/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 }
@@ -138,6 +140,9 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
 	action := c.Action
+	if action == "configure" && !s.allowRateLimitedRequest(w, r, "battle-configure:"+actor) {
+		return
+	}
 	if action == "chat" {
 		messages, targets, err := s.scoreService.SendBattleChat(r.Context(), actor, c)
 		if errors.Is(err, score.ErrChatTooFast) {

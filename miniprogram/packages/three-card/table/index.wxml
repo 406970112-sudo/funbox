@@ -50,22 +50,26 @@
       </block>
       <view wx:elif="{{tab === 'create'}}" class="room-create">
         <template is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
-        <view class="create-card create-options">
+        <view class="create-card create-options create-cap settings-all">
           <view class="create-heading">人数上限</view>
           <view class="create-choices">
             <button wx:for="{{sizes}}" wx:key="*this" class="create-choice {{draft.limit === item ? 'create-selected' : ''}}"
               data-n="{{item}}" bindtap="chooseLimit" disabled="{{busy}}" aria-pressed="{{draft.limit === item}}" hover-class="motion-pressed">{{item}}人</button>
           </view>
           <view class="create-caption">满 3 人且全员准备后，房主即可开局</view>
-        </view>
-        <view class="create-card create-options create-cap">
-          <view class="create-heading"><text>单次封顶</text><text class="create-current">当前 {{draft.cap}} 分</text></view>
+          <view class="create-heading settings-divider">跟注规则</view>
+          <view class="create-choices">
+            <button wx:for="{{betRules}}" wx:key="id" class="create-choice {{draft.betRule === item.id ? 'create-selected' : ''}}"
+              data-rule="{{item.id}}" bindtap="chooseBetRule" disabled="{{busy}}" aria-pressed="{{draft.betRule === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
+          </view>
+          <view class="create-caption">{{draftBets.hint}}</view>
+          <view class="create-heading settings-divider"><text>单次封顶</text><text class="create-current">当前 {{draft.cap}} 分</text></view>
           <view class="create-choices">
             <button wx:for="{{capOptions}}" wx:key="*this" class="create-choice {{draft.cap === item ? 'create-selected' : ''}}"
               data-n="{{item}}" bindtap="chooseCap" disabled="{{busy}}" aria-pressed="{{draft.cap === item}}" hover-class="motion-pressed">{{item}} 分</button>
           </view>
           <view class="create-caption create-cap-info">
-            <view>闷牌最多 <text>{{draft.cap / 2}}</text> 分 · 看牌最多 <text>{{draft.cap}}</text> 分</view>
+            <view>闷牌最多 <text>{{draftBets.blindMax}}</text> 分 · 看牌最多 <text>{{draftBets.seenMax}}</text> 分</view>
             <button class="create-custom" data-field="cap" bindtap="beginInlineEdit" disabled="{{busy}}" hover-class="motion-pressed">{{customCap ? '修改封顶' : '自定义'}}</button>
           </view>
         </view>
@@ -119,7 +123,7 @@
             <button wx:if="{{wait.queued}}" class="lobby-rail-btn lobby-rail-btn-danger" disabled="{{busy}}" bindtap="confirmWaitExit">退出候补</button>
           </view>
         </block>
-        <template wx:elif="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!rounds.length, shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 3 ? '差 ' + (3 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
+        <template wx:elif="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!rounds.length, settleLabel:rounds.length ? tpl.sections.result.title : '', shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 3 ? '差 ' + (3 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
         <block wx:else>
           <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 点击取消' : '准备'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">
@@ -144,7 +148,7 @@
         </view>
         <view class="bar-prices">
           <view>闷<text>{{hand.level}}</text></view>
-          <view>看<text>{{hand.level * 2}}</text></view>
+          <view>看<text>{{hand.seenCost}}</text></view>
           <view>封顶<text>{{cap}}</text></view>
         </view>
         <button class="bar-scores" data-sheet="scores" bindtap="open" aria-label="{{region.standings}}" hover-class="fb-tap-btn">
@@ -152,10 +156,18 @@
         </button>
         <button class="bar-more" bindtap="toggleMore" aria-label="更多" aria-expanded="{{moreOpen}}" hover-class="fb-tap-btn">
           更多<view class="bar-arrow {{moreOpen ? 'expanded' : ''}}" aria-hidden="true"/>
+          <view wx:if="{{configNotice.unread}}" class="config-unread" aria-label="房间配置有更新"/>
         </button>
         <block wx:if="{{moreOpen}}">
           <view class="bar-dismiss" catchtap="toggleMore" catchtouchmove="noop"/>
           <view class="bar-menu">
+            <button wx:if="{{voiceAvailable && !wait.viewer}}" class="menu-link" bindtap="voiceRoom" hover-class="fb-tap-row">
+              <text>{{voice.joined ? '房间语音' : voice.connecting ? '取消连接' : '加入语音'}}{{voice.count && !voice.connecting ? ' · ' + voice.count + ' 人' : ''}}</text>
+              <view class="info-chevron" aria-hidden="true"/>
+            </button>
+            <button wx:if="{{configNotice.unread}}" class="menu-link" bindtap="viewRoomConfig" hover-class="fb-tap-row">
+              <text>房间配置有更新</text><view class="info-chevron" aria-hidden="true"/>
+            </button>
             <button wx:if="{{host}}" class="menu-link" bindtap="openMemberPanel" hover-class="fb-tap-row">
               <text>成员管理{{wait.people.length ? ' · 候补 ' + wait.people.length : ''}}</text><view class="info-chevron" aria-hidden="true"/>
             </button>
@@ -193,12 +205,12 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{duel ? hand.targets.length + 1 : count}} {{duel ? 'comparing' : ''}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{chatReady && (voice.joined || voice.connecting) ? 'chat-with-mic' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
-        <image wx:if="{{art.felt}}" class="felt" mode="scaleToFill" src="{{art.felt}}"/>
+      <view class="board count-{{duel ? hand.targets.length + 1 : count}} {{duel ? 'comparing' : ''}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
+        <image wx:if="{{art.felt}}" class="felt" mode="aspectFit" src="{{art.felt}}"/>
         <view wx:else class="felt felt-fallback"/>
         <view wx:for="{{duel ? hand.targets : hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
           aria-role="{{hand.canCompare && !item.out ? 'button' : ''}}" aria-pressed="{{!!duel && duel.target === item.i}}"
-          class="seat {{duel && duel.target === item.i ? 'compare-selected' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:calc({{item.y}}% * var(--seat-spacing,1));">
+          class="seat {{duel && duel.target === item.i ? 'compare-selected' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
@@ -231,7 +243,9 @@
               <template is="dealer-crown" data="{{art:art}}"/>
               <view>{{fx.winner}}获胜</view>
             </view>
-            <image wx:for="{{art.chip ? fx.chips : []}}" wx:key="k" class="piece chip-{{item.color}} {{item.arrive ? 'landing' : ''}} {{item.half ? 'half-chip' : ''}}" style="{{item.style}}" src="{{art.chip}}" mode="scaleToFill"/>
+            <view wx:for="{{fx.chips}}" wx:key="k" class="piece {{item.group}} {{item.arrive ? 'landing' : ''}}" style="{{item.style}}" aria-label="{{item.value}} 分">
+              <template is="chip-face" data="{{art, chip:item}}"/>
+            </view>
           </view>
           <view class="pot-line">
             <text>{{fx.finished ? '本局底池' : region.pot}}</text>
@@ -405,5 +419,6 @@
     </block>
   </block>
   <include src="./sheets.wxml" />
+  <include src="./config.wxml" />
   <include src="/templates/room-members.wxml" />
 </view>

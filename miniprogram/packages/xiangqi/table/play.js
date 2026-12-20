@@ -1,4 +1,5 @@
 const rules = require("../match");
+const { timing, matchView, boardHeight } = require("../../../utils/board-view");
 const board = require("../../../utils/xiangqi-board");
 const { canOpenFeatureEntry } = require("../../../utils/feature-entries");
 const haptics = require("../../../utils/haptics");
@@ -8,8 +9,6 @@ const { savePractice } = require("../../../utils/gomoku-practice");
 
 const localArt = "/packages/xiangqi/art/";
 const levels = { easy: "轻松", medium: "进阶", hard: "高手" };
-const format = ms => [Math.floor(ms / 60000), Math.floor(ms / 1000) % 60].map(x => String(x).padStart(2, "0")).join(":");
-
 function players(g) {
   return [g.me, 1 - g.me].map(i => {
     const p = g.members[i];
@@ -23,48 +22,26 @@ function players(g) {
   });
 }
 
-function timing(g, now) {
-  const { elapsed, remaining } = rules.clocks(g, now);
-  return {
-    duration: format(elapsed[0] + elapsed[1]), remaining,
-    offerSeconds: g.offer ? Math.max(0, Math.ceil((g.offer.until - now) / 1000)) : 0,
-  };
-}
-
-function result(g) {
-  if (g.winner === -1) return "和棋";
-  return g.winner === g.me ? "你赢了！" : "对方获胜";
-}
-
 function windowInfo() {
   return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
 }
 
-function area() {
-  const { windowWidth, windowHeight, screenHeight, safeArea } = windowInfo();
-  const bottom = safeArea ? Math.max(10, screenHeight - safeArea.bottom) : 10;
-  const width = Math.floor(Math.min(560, windowWidth - 16, Math.max(244, (windowHeight - bottom - 196) / 1.065)));
+function area(game) {
+  const info = windowInfo();
+  const width = Math.floor(Math.min(560, info.windowWidth - 16, boardHeight(info, game, true) / 1.065));
   return { width, height: Math.round(width * 1.065) };
+}
+
+// The 86 px capsule stays fixed while the board shrinks. Check both ranks
+// along the river against the actual cell width, including a 3 px gap.
+function riverClear(cells, width) {
+  const file = width * 0.86 / 8;
+  return !cells.slice(36, 54).some((cell, i) =>
+    cell.glyph && (Math.abs(i % 9 - 4) - 0.5) * file < 46);
 }
 
 const play = {
   now() { return Date.now() + (this.game?.code ? this.clockOffset || 0 : 0); },
-
-  previewQr() {
-    if (!this.live() || !this.game?.invite) return;
-    if (this.data.localQr) this.drawLocalQr();
-    else return this.fetchQr();
-  },
-
-  qrError(e) {
-    if (e.currentTarget.dataset.src !== this.data.qrPath || !this.game?.invite) return;
-    this.releaseQr();
-    this.setData({ localQr: true }, () => this.drawLocalQr());
-  },
-
-  copyCode() {
-    if (this.game?.code) wx.setClipboardData({ data: this.game.code });
-  },
 
   openHistory() {
     if (!canOpenFeatureEntry(this.data.historyEntry)) return;
@@ -94,10 +71,9 @@ const play = {
     let sound, flash = "";
     if (ended) {
       sound = this.game.winner < 0 ? "draw" : this.game.winner === this.game.me ? "win" : "loss";
-      flash = ["将死", "困毙"].includes(patch.reason) ? patch.reason : patch.outcome;
     } else if (advanced) {
       sound = patch.check ? "check" : patch.captured ? "capture" : "move";
-      flash = patch.check ? "将军" : patch.captured ? "吃子" : "";
+      if (patch.check && riverClear(patch.cells, patch.area.width) && !this.data.motionClass.includes("motion-off")) flash = "将军";
       if (patch.online && patch.canPlay) haptics.remindTurn();
     } else if (undone) sound = "undo";
     else if (started) sound = "start";
@@ -110,7 +86,6 @@ const play = {
   },
 
   showGame(g) {
-    const previous = this.game;
     if (!g.code && g.phase === "result" && this.data.phase === "playing" &&
         this.api?.token && this.api.current()) {
       try {
@@ -119,33 +94,18 @@ const play = {
         this.toast("本局练习记录未能保存");
       }
     }
-    const same = previous?.round === g.round && this.data.phase === g.phase && previous?.code === g.code;
-    const step = same && g.phase === "result" ? this.data.step : g.moves.length;
     const wasPlaying = this.data.phase === "playing";
+    const { step, same, patch } = matchView(this, g, players(g), rules, board);
+    const advanced = same && g.phase === "playing" && step > this.data.step;
     this.game = g;
     if (!same) this.stopReplay();
     clearTimeout(this.thinking);
-    const offer = g.offer ? {
-      ...g.offer, title: { undo: "悔棋", draw: "和棋", rematch: "再来一局" }[g.offer.action],
-      mine: g.offer.by === g.me,
-    } : null;
-    const patch = {
-      phase: g.phase, players: players(g), seats: g.members.length,
-      offer, version: g.version || 0, selected: -1, hint: -1, ended: false,
-      online: !!g.code,
-    };
-    if (g.phase === "result") patch.sheet = "";
     if (g.phase !== "waiting") {
-      Object.assign(patch, board.diagram(g, step), timing(g, this.now()), {
-        step, count: g.moves.length, limit: g.seconds,
-        active: rules.turn(g) === g.me ? 0 : 1, canUndo: rules.canUndo(g),
-        canPlay: rules.canPlay(g),
-        outcome: result(g), reason: g.reason || "", score: g.score[g.me] + " : " + g.score[1 - g.me],
-      });
-      patch.area = area();
-      this.feedback(patch, g.phase === "playing" && !same, g.phase === "result" && wasPlaying,
-        same && g.phase === "playing" && step > this.data.step,
-        same && g.phase === "playing" && step < this.data.step);
+      patch.area = area(g);
+      if (!same || (g.phase === "playing" && step !== this.data.step)) {
+        this.feedback(patch, g.phase === "playing" && !same, g.phase === "result" && wasPlaying,
+          advanced, same && g.phase === "playing" && step < this.data.step);
+      }
     }
     this.setData(patch, () => { if (g.phase === "waiting" && g === this.game) this.previewQr(); });
     this.scheduleAI();
@@ -163,17 +123,17 @@ const play = {
 
   tick() {
     const g = this.game;
-    if (!this.live() || !g) return;
+    if (!this.live() || !g || this.data.disconnected) return;
     if (g.phase === "playing") {
       if (!g.code && rules.expire(g, this.now())) return this.showGame(g);
-      const data = timing(g, this.now());
+      const data = timing(g, this.now(), rules);
       if (g.seconds && data.remaining && data.remaining <= 5 && data.remaining !== this.data.remaining && rules.canPlay(g)) {
         this.playSound("tick");
       }
       if (data.duration !== this.data.duration || data.remaining !== this.data.remaining ||
           data.offerSeconds !== this.data.offerSeconds) this.setData(data);
     } else if (g.offer) {
-      const { offerSeconds } = timing(g, this.now());
+      const { offerSeconds } = timing(g, this.now(), rules);
       if (offerSeconds !== this.data.offerSeconds) this.setData({ offerSeconds });
     }
   },
@@ -184,13 +144,16 @@ const play = {
   },
 
   layoutBoard() {
-    if (this.game && this.game.phase !== "waiting") this.setData({ area: area() });
+    if (!this.game || this.game.phase === "waiting") return;
+    const patch = { area: area(this.game) };
+    if (this.data.flash && !riverClear(this.data.cells, patch.area.width)) patch.flash = "";
+    this.setData(patch);
   },
   onResize() { this.layoutBoard(); },
 
   tapCell(e) {
     const g = this.game;
-    if (!this.live() || !g || !rules.canPlay(g) || this.data.busy || this.data.sheet ||
+    if (!this.live() || !g || !rules.canPlay(g) || this.data.busy || this.data.disconnected || this.data.sheet ||
         (g.seconds && !rules.clocks(g, this.now()).remaining)) return;
     const id = Number(e.currentTarget.dataset.point);
     if (!Number.isInteger(id) || id < 0 || id >= 90) return;
@@ -228,11 +191,6 @@ const play = {
   draw() {
     if (this.game?.code) return this.command("draw");
   },
-  respond(e) {
-    if (!this.game?.offer || Number(e.currentTarget.dataset.version) !== this.game.version) return;
-    return this.command("respond", { yes: e.currentTarget.dataset.yes === "yes" });
-  },
-
   seek(step) {
     const g = this.game;
     if (g?.phase !== "result") return;

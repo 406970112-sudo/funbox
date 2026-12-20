@@ -97,13 +97,18 @@ test("八人同桌关闭气泡不影响历史，长列表保留 60 条，重返�
   assert.equal(page.data.chatAnchor, "msg-6");
 });
 
-test("键盘、快捷语、八个表情和自定义输入独立于出牌；网络重试复用发送编号", async t => {
+test("七条快捷语、九个表情与输入草稿互不影响，网络重试复用发送编号", async t => {
   const { page, room, calls, notices } = setup(t);
   const d = page.data;
   page.openTableChat();
   await flush();
-  assert.equal(d.chatQuick.length, 6);
-  assert.equal(d.chatStickers.length, 8);
+  assert.deepEqual(d.chatQuick.map(p => p.text), [
+    "这也能赢！", "快点吧，我等到花儿都谢了！", "你的牌打得也太好了吧！", "别催，让我掐指一算！",
+    "你是不是在吓唬我？", "这你也敢跟？", "别走，决战到天亮！",
+  ]);
+  assert.deepEqual(d.chatQuick.map(p => p.sticker), [9, 7, 6, 3, 8, 5, 1]);
+  assert.deepEqual(d.chatStickerOrder.map(id => d.chatStickers[id - 1]),
+    ["震惊", "笑死我了", "比心", "偷偷看牌", "稳了", "惊呆", "漂亮", "太难了", "真的假的"]);
   page.editChat(input("  "));
   assert.equal(d.chatCanSend, false);
   page.editChat(input("真的，不骗你"));
@@ -116,15 +121,17 @@ test("键盘、快捷语、八个表情和自定义输入独立于出牌；网�
     if (fail) throw { isNetworkError: true };
     return { messages: [{ id: cmd.chatAfter + 1, seat: room.me, at: Date.now(), text: cmd.text, sticker: cmd.sticker }] };
   };
-  const pending = page.sendChatQuick(event(1));
+  const pending = page.sendChatQuick(event(0));
   assert.equal(d.busy, false);
   await page.sendChatQuick(event(1));
   await pending;
   assert.equal(d.chatRows.length, 1);
-  assert.equal(d.chatRows[0].text, "我还没看呢");
-  for (let i = 0; i < 8; i++) {
+  assert.equal(d.chatRows[0].text, "这也能赢！");
+  for (let i = 1; i < 7; i++) await page.sendChatQuick(event(i));
+  assert.deepEqual(d.chatRows.map(m => m.text), d.chatQuick.map(p => p.text));
+  for (let i = 0; i < 9; i++) {
     await page.sendChatSticker(event(i));
-    assert.equal(d.chatRows.at(-1).sticker, i + 1);
+    assert.equal(d.chatRows.at(-1).sticker, i === 0 ? 9 : i);
   }
   assert.equal(d.chatDraft, "真的，不骗你");
   fail = true;
@@ -139,7 +146,7 @@ test("键盘、快捷语、八个表情和自定义输入独立于出牌；网�
   assert.equal(d.chatRows.at(-1).text, "真的，不骗你");
   assert.equal(d.chatDraft, "");
   assert.equal(d.chatUnread, 0);
-  assert.equal(d.chatAnchor, "msg-10");
+  assert.equal(d.chatAnchor, "msg-17");
 });
 
 test("轮到自己、表决时收起并保留草稿，同桌续局保留记录，离桌隔离迟到响应", async t => {
@@ -177,33 +184,67 @@ test("轮到自己、表决时收起并保留草稿，同桌续局保留记录�
   assert.equal(d.chatReady, false);
 });
 
-test("聊天图集为清单内的透明 PNG，九格在牌桌和白底可见，下载失败有文字和气泡兜底", () => {
-  const key = "three-card/chat.png";
-  const bytes = fs.readFileSync(source(key));
-  assert.equal(createHash("sha1").update(bytes).digest("hex"), require("../config/asset-seed")[key]);
+function checkArt(bytes, columns) {
   const { width, height, data } = PNG.sync.read(bytes);
   assert.equal(width, height);
-  assert.equal(width % 3, 0);
-  const side = width / 3;
-  for (let i = 0; i < 9; i++) {
-    // The blue chat key is always on a light token, including its compact state.
-    for (const bg of [[255,255,255], i === 8 ? [223,236,255] : [35,123,230]]) {
+  assert.equal(width % columns, 0);
+  const side = width / columns;
+  for (let i = 0; i < columns * columns; i++) {
+    // The fixed chat key stays on the same light token in every voice state.
+    const backgrounds = i === 8 ? [[255,255,255], [223,236,255]] : [[255,255,255], [225,237,255], [35,123,230]];
+    for (const bg of backgrounds) {
       let visible = 0, transparent = 0;
       for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-        const at = 4 * ((y + Math.floor(i / 3) * side) * width + (i % 3) * side + x);
+        const at = 4 * ((y + Math.floor(i / columns) * side) * width + (i % columns) * side + x);
         if (data[at + 3] < 10) transparent++;
         if (data[at + 3] > 128 && bg.some((c, k) => Math.abs(data[at + k] - c) > 55)) visible++;
       }
       assert.ok(visible > side * side * .17 && transparent > side * side * .09, "cell " + i);
     }
   }
+}
+
+test("聊天图集和橘猫加载失败互不影响，迟到的失败回调不能清空新图", () => {
+  const { chatMethods } = require("../packages/three-card/table/chat");
+  const art = { chat: "new.png" };
+  const page = { data: { art }, setData(patch) {
+    for (const [key, value] of Object.entries(patch)) art[key.slice(4)] = value;
+  } };
+  const fail = dataset => chatMethods.chatArtError.call(page, { currentTarget: { dataset } });
+  fail({ src: "old.png" });
+  assert.equal(art.chat, "new.png");
+  fail({ src: "new.png" });
+  assert.deepEqual(art, { chat: "" });
+  fail({ local: "preview" });
+  assert.deepEqual(art, { chat: "", previewFailed: true });
+  fail({ local: "shock" });
+  assert.equal(art.shockFailed, true);
+});
+
+test("高清图集、首屏图集和震惊橘猫在白底、选中底和牌桌可见，表情和入口分别兜底", () => {
+  const key = "three-card/chat.png";
+  const bytes = fs.readFileSync(source(key));
+  assert.equal(createHash("sha1").update(bytes).digest("hex"), require("../config/asset-seed")[key]);
+  checkArt(bytes, 3);
   const dir = __dirname + "/../packages/three-card/table/";
   const art = fs.readFileSync(dir + "chat-art.wxml", "utf8");
+  const { ignore } = require("../project.config.json").packOptions;
+  for (const [name, columns] of [["shocked-cat", 1], ["chat-preview", 3]]) {
+    const path = "packages/three-card/shared/" + name + ".png";
+    assert.ok(art.includes('src="/' + path + '"'));
+    assert.ok(!ignore.some(rule => rule.value === path || path.startsWith(rule.value + "/")));
+    checkArt(fs.readFileSync(__dirname + "/../" + path), columns);
+  }
   assert.match(art, /binderror="chatArtError"/);
   assert.match(art, /chat-symbol/);
   const css = fs.readFileSync(dir + "voice.wxss", "utf8") + fs.readFileSync(dir + "chat.wxss", "utf8");
-  for (const token of ["voice-token", "chat-compact"]) {
-    assert.match(css, new RegExp("\\." + token + " *\\{[^}]*background:linear-gradient\\([^)]*#dfecff"));
-  }
-  assert.match(fs.readFileSync(dir + "chat.wxml", "utf8"), /item.text \|\| chatStickers/);
+  assert.match(css, /\.voice-token *\{[^}]*background:linear-gradient\([^)]*#dfecff/);
+  assert.match(css, /\.chat-entry *\{[^}]*right:var\(--voice-inset\)/);
+  const chat = fs.readFileSync(dir + "chat.wxml", "utf8");
+  assert.match(chat, /class="voice-key chat-entry"[\s\S]*class="voice-token"/);
+  assert.doesNotMatch(chat.split("</button>")[0], /voice\.|chat-compact/);
+  assert.match(chat, /label:chatStickers\[item.sticker-1\]/);
+  assert.match(chat, /wx:for="{{chatStickerOrder}}"/);
+  assert.match(chat, /点击即发/);
+  assert.match(css, /\.chat-grid\s*\{[^}]*grid-template-columns:repeat\(3,/);
 });

@@ -3,7 +3,7 @@
 <view class="lobby-header">
   <view class="lobby-header-main">
     <view class="lobby-badge-row">
-      <text class="lobby-type-badge">炸金花 · {{limit}}人局</text>
+      <text class="lobby-type-badge">{{holdem ? '德州扑克' : '炸金花'}} · {{limit}}人局</text>
       <view class="lobby-sync-pill {{online ? 'lobby-sync-online' : ''}}">
         <view class="lobby-sync-dot {{online ? 'fb-live-dot' : ''}}"></view>
         <text>{{online ? '实时同步' : '同步中'}}</text>
@@ -65,17 +65,36 @@
   <text class="lobby-guest-pill">{{region.title}}</text>
 </view>
 
+<view wx:if="{{holdem}}" class="room-config">
+  <button class="config-entry" bindtap="open" data-sheet="rules" hover-class="fb-tap-btn">
+    <image class="config-art" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true"/>
+    <view class="config-summary">每人每轮封顶 <text>{{rules.cap}} 分</text><view>盲注 {{rules.bigBlind / 2}} / {{rules.bigBlind}} · {{rules.turnSeconds ? rules.turnSeconds + ' 秒' : '不限时'}}</view></view>
+    <view class="config-more">玩法规则 ›</view>
+  </button>
+</view>
+<view wx:else class="room-config">
+  <button class="config-entry" bindtap="openConfigEntry" data-sheet="rules" hover-class="fb-tap-btn" aria-label="{{host ? '修改配置' : '玩法规则'}}">
+    <image class="config-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
+    <view class="config-summary">{{betRuleLabel}} · 封顶 <text>{{cap}} 分</text><view>{{limit}} 人局 · 每回合 30 秒</view></view>
+    <view wx:if="{{host}}" class="config-edit"><view class="config-pen" aria-hidden="true"/>修改配置</view>
+    <view wx:else class="config-more">玩法规则 ›</view>
+  </button>
+  <button wx:if="{{configNotice && (!host || configNotice.readers.length)}}" class="config-receipt" bindtap="viewRoomConfig" hover-class="fb-tap-row">
+    <block wx:if="{{host}}">
+      <view><text class="config-done">✓</text>已通知 {{configNotice.readers.length}} 位牌友</view>
+      <text>{{configNotice.read}}/{{configNotice.readers.length}} 已读 ›</text>
+    </block>
+    <block wx:else><view>房主已更新配置</view><text>查看变更 ›</text></block>
+  </button>
+</view>
 <view class="lobby-section-head {{host ? 'lobby-member-head' : ''}}">
   <view class="lobby-section-title-group">
     <text class="lobby-section-title">围桌牌友</text>
     <text class="lobby-section-count">{{readyCount}}/{{count}} 已准备</text>
   </view>
   <view class="lobby-tool-pills">
-    <button wx:if="{{rounds.length}}" class="lobby-tool-pill" data-sheet="scores" bindtap="open">总战绩 · {{rounds.length}} 局</button>
+    <button wx:if="{{completed || rounds.length}}" class="lobby-tool-pill" data-sheet="scores" bindtap="open">总战绩 · {{holdem ? completed + ' 手' : rounds.length + ' 局'}}</button>
     <button wx:else class="lobby-tool-pill" bindtap="rename">修改昵称</button>
-    <button class="lobby-tool-pill" data-sheet="rules" bindtap="open">
-      <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"/>玩法规则
-    </button>
     <button wx:if="{{host}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
       <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
     </button>
@@ -111,6 +130,8 @@
     </view>
   </block>
 </view>
-<view class="lobby-footnote-row"><text>单次封顶 {{cap}} 分 · 每回合 30 秒</text><text>满 3 人且全员准备可开局</text></view>
+<view class="lobby-footnote-row"><text>满 {{holdem ? 2 : 3}} 人且全员准备可开局</text>
+  <button wx:if="{{host}}" class="config-rule-link" data-sheet="rules" bindtap="open">玩法规则 ›</button>
+  <text wx:elif="{{rounds.length}}">已完成 {{rounds.length}} 局</text>
+</view>
 <text class="lobby-footnote-center">全员连续 10 分钟无操作，房间将自动关闭</text>
-<button wx:if="{{host && rounds.length}}" class="settle spaced" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>

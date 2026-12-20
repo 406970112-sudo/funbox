@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"my-first-expo-app/backend/internal/score"
 )
 
 // For devices that can reach the table over HTTPS but cannot upgrade to WSS.
@@ -50,6 +51,37 @@ func (q *voicePoll) offer(packet voicePacket) {
 	}
 }
 
+// The HTTP transport can have a poll and an upload in flight when the
+// roster changes. Retain only the reason for one lease, never audio or
+// seat credentials. Caller holds h.mu.
+func (h *battleVoiceHub) rememberHoldemClosure(id string, code int) {
+	if h.holdemClosures == nil {
+		h.holdemClosures = make(map[string]string)
+	}
+	reason := "voice_session_revoked"
+	if code == 4001 {
+		reason = "voice_session_replaced"
+	}
+	h.holdemClosures[id] = reason
+	time.AfterFunc(14*time.Second, func() {
+		h.mu.Lock()
+		delete(h.holdemClosures, id)
+		h.mu.Unlock()
+	})
+}
+
+func (h *battleVoiceHub) closedVoiceHTTP(w http.ResponseWriter, id string, holdem bool) {
+	reason := "voice_session_closed"
+	if holdem {
+		h.mu.Lock()
+		if v := h.holdemClosures[id]; v != "" {
+			reason = v
+		}
+		h.mu.Unlock()
+	}
+	writeJSON(w, 410, map[string]string{"error": reason})
+}
+
 type voiceHTTPCommand struct {
 	Action  string   `json:"action"`
 	Ticket  string   `json:"ticket"`
@@ -72,6 +104,7 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h := &s.battleVoice
+	holdem := r.URL.Path == "/api/v1/miniprogram/holdem/voice"
 	if c.Action == "open" {
 		principal, err := s.realtimeHub.ConsumeTicket(c.Ticket)
 		if err != nil || !strings.HasPrefix(principal, voicePrefix) {
@@ -80,6 +113,10 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		g, ok := s.checkVoiceGrant(w, r, strings.TrimPrefix(principal, voicePrefix))
 		if !ok {
+			return
+		}
+		if (g.HoldemID != "") != holdem {
+			s.writeScoreError(w, score.ErrForbidden)
 			return
 		}
 		var b [32]byte
@@ -96,8 +133,8 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	p := h.sessions[c.Session]
 	h.mu.Unlock()
-	if p == nil {
-		writeJSON(w, 410, map[string]string{"error": "voice_session_closed"})
+	if p == nil || (p.grant.HoldemID != "") != holdem {
+		h.closedVoiceHTTP(w, c.Session, holdem)
 		return
 	}
 	switch c.Action {
@@ -108,6 +145,13 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 		h.leave(p)
 	case "send":
 		if !h.sendVoiceHTTP(p, c) {
+			h.mu.Lock()
+			detached := h.sessions[c.Session] != p
+			h.mu.Unlock()
+			if detached && holdem {
+				h.closedVoiceHTTP(w, c.Session, true)
+				return
+			}
 			writeJSON(w, 400, map[string]string{"error": "voice_packet_invalid"})
 			return
 		}
@@ -145,6 +189,11 @@ func (h *battleVoiceHub) sendVoiceHTTP(p *voicePeer, c voiceHTTPCommand) bool {
 func (s *Server) pollBattleVoice(w http.ResponseWriter, r *http.Request, p *voicePeer) {
 	h, q := &s.battleVoice, p.poll
 	h.mu.Lock()
+	if h.sessions[q.id] != p && p.grant.HoldemID != "" {
+		h.mu.Unlock()
+		h.closedVoiceHTTP(w, q.id, true)
+		return
+	}
 	if h.sessions[q.id] != p || q.waiting {
 		h.mu.Unlock()
 		writeJSON(w, 409, map[string]string{"error": "voice_poll_conflict"})
@@ -174,7 +223,7 @@ func (s *Server) pollBattleVoice(w http.ResponseWriter, r *http.Request, p *voic
 	h.mu.Lock()
 	if h.sessions[q.id] != p {
 		h.mu.Unlock()
-		writeJSON(w, 410, map[string]string{"error": "voice_session_closed"})
+		h.closedVoiceHTTP(w, q.id, p.grant.HoldemID != "")
 		return
 	}
 	q.waiting = false

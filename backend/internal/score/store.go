@@ -57,6 +57,7 @@ func (s *Store) Close() error {
 
 func (s *Store) migrate() error {
 	statements := []string{
+		holdemSchema,
 		`CREATE TABLE IF NOT EXISTS gomoku_rooms(
 			code TEXT PRIMARY KEY, invitation TEXT UNIQUE NOT NULL, creator TEXT NOT NULL, request_id TEXT NOT NULL,
 			password_hash BLOB NOT NULL, state BLOB NOT NULL, expires_at INTEGER NOT NULL, UNIQUE(creator,request_id))`,
