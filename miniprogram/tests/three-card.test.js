@@ -118,6 +118,32 @@ test("看牌和亮牌按点数升序显示，A23 的 A 在最左，保留原始�
   assert.ok(hand.players[2].cards.every(c => !c.face));
 });
 
+test("局末亮出服务端允许查看的出局手牌，播报比牌时仍收牌，其他出局者保持隐藏", () => {
+  const room = game(4, 3);
+  const events = [
+    { kind: "duel", seat: 2, target: 0, pot: 12 },
+    { kind: "pot", seat: 2, pot: 12 },
+  ];
+  Object.assign(room.hand, { turn: -1, winners: [2], pot: 12, events });
+  const [loser, privateLoser, winner, mine] = room.hand.players;
+  Object.assign(loser, { out: "比牌出局", cards: [0, 16, 32], kind: "单张" });
+  privateLoser.out = "比牌出局";
+  Object.assign(winner, { won: true, cards: [12, 25, 38], kind: "豹子" });
+  Object.assign(mine, { out: "弃牌", cards: [2, 15, 6], kind: "对子" });
+  const hand = project(room).hand;
+  const [duel, pot] = announcements(hand, events, 0);
+  const verdict = boardEffect(hand, events, duel);
+  assert.equal(verdict.reveal, false);
+  assert.equal(verdict.seats[0].hideHand, true);
+  for (const fx of [boardEffect(hand, events, pot), boardEffect(hand, events, pot, true), boardEffect(hand, events)]) {
+    assert.equal(fx.reveal, true);
+    assert.deepEqual(fx.seats.map(p => p.hideHand), [false, true, false, false]);
+    assert.deepEqual(fx.seats.map(p => p.status), ["", "比牌出局", "", ""]);
+  }
+  assert.ok(hand.players[1].cards.every(c => !c.face));
+  assert.equal(hand.players[0].out, "比牌出局");
+});
+
 test("3～8 人每个视角都只有一个行动标记，倒计时按截止时间变色", () => {
   for (let n = 3; n <= 8; n++)
     for (let i = 0; i < n; i++) {

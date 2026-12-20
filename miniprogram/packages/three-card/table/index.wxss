@@ -364,6 +364,7 @@ label + label {border-top:1rpx solid var(--line)}
 .fold-sheet .clock-pill {margin:0;width:78px;height:26px;color:#194ee2;background:#e5eeff;font-size:15px;font-weight:650}
 .fold-note {font-size:15px;font-weight:400;color:#596579}
 .fold-note text {font-weight:700;color:#101a35}
+.fold-sheet .actions {display:grid;grid-template-columns:1fr 2fr}
 .fold-sheet button {min-height:max(44px,6.8vh);font-size:17px}
 .fold-sheet .soft {background:#d5e4ff;color:#1649d4}
 .fold-sheet .danger {background:#d6312e;color:white}

@@ -138,6 +138,37 @@ func (r *battleRoom) view(i int, now int64) BattleView {
 	return r.roomView(i, -1, now)
 }
 
+func (h *BattleHand) visibleCards(viewer int) []bool {
+	visible := make([]bool, len(h.Players))
+	if viewer < 0 || viewer >= len(h.Players) {
+		return visible
+	}
+	visible[viewer] = h.Turn < 0 || h.Players[viewer].Seen
+	if h.Turn >= 0 {
+		return visible
+	}
+
+	// Only a unanimous showdown ends with multiple players still in.
+	if active := h.active(); len(active) > 1 {
+		for _, seat := range active {
+			visible[seat] = true
+		}
+	}
+	// A duel records the winner in Seat and the loser in Target. Only the
+	// duel immediately followed by the pot award ends the hand.
+	for k, e := range h.Events {
+		if e.Kind != "duel" || e.Seat < 0 || e.Seat >= len(visible) || e.Target < 0 || e.Target >= len(visible) {
+			continue
+		}
+		if k+1 < len(h.Events) && h.Events[k+1].Kind == "pot" {
+			visible[e.Seat], visible[e.Target] = true, true
+		} else if e.Seat == viewer {
+			visible[e.Target] = true
+		}
+	}
+	return visible
+}
+
 func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 	if (i < 0 && watcher < 0) || r.Closed || (watcher >= 0 && r.Final != nil) {
 		return BattleView{BattleState: BattleState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
@@ -177,10 +208,11 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 			h.Choosing = false
 			h.Vote = nil
 		}
+		visible := h.visibleCards(i)
 		h.Players = slices.Clone(h.Players)
 		for j := range h.Players {
 			p := &h.Players[j]
-			if i >= 0 && ((i == j && p.Seen) || (h.Turn < 0 && (i == j || p.Out == ""))) {
+			if visible[j] {
 				p.Kind = battleKinds[battleRank(p.Cards)[0]]
 			} else {
 				p.Cards = nil

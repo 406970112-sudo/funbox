@@ -210,7 +210,7 @@
         <view wx:else class="felt felt-fallback"/>
         <view wx:for="{{duel ? hand.targets : hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
           aria-role="{{hand.canCompare && !item.out ? 'button' : ''}}" aria-pressed="{{!!duel && duel.target === item.i}}"
-          class="seat {{duel && duel.target === item.i ? 'compare-selected' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
+          class="seat {{duel && duel.target === item.i ? 'compare-selected' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{fx.seats[item.i].hideHand && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
@@ -259,7 +259,7 @@
           <text class="capped {{fx.hitCap && !motionClass ? 'capped-pop' : ''}}" wx:if="{{hand.capped && !hand.ended && !duel}}">已封顶</text>
         </view>
         <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{art, left, urgency}}"/>
-        <view wx:if="{{!wait.viewer}}" class="my-hand {{hand.mine.out && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}} {{(hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
+        <view wx:if="{{!wait.viewer}}" class="my-hand {{fx.seats[me].hideHand && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}} {{(hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
           <view wx:if="{{hand.mine.acting && !duel && !motionClass}}" class="turn-arrival" aria-hidden="true">轮到你了</view>
           <text wx:if="{{hand.round === 1 && !hand.mine.seen && !hand.mine.out && hand.mine.acting && !duel}}" class="look-bonus-tip">首轮看牌放弃喜钱</text>
           <template is="cards" data="{{art, cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal,flip:true}}"/>

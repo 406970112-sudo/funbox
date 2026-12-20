@@ -110,12 +110,17 @@ function collect(hand, fx) {
 // The latest snapshot drives controls and deadlines. Unwind later payments for
 // the displayed balances so the result can't give away a pending showdown.
 function seatFrame(hand, events, end, finished, reveal) {
-  const seats = hand.players.map((p) => ({
-    balance: p.balance - (hand.ended && !finished ? p.share + p.bonus : 0),
-    paid: p.paid,
-    status: reveal && !p.out && !hand.rematch ? "" : p.status,
-    seen: p.seen,
-  }));
+  const seats = hand.players.map((p) => {
+    // 出局者先收牌，局末仅亮出服务端向当前玩家返回的手牌。
+    const hideHand = !!p.out && !(reveal && p.kind);
+    return {
+      balance: p.balance - (hand.ended && !finished ? p.share + p.bonus : 0),
+      paid: p.paid,
+      hideHand,
+      status: reveal && !hideHand && !hand.rematch ? "" : p.status,
+      seen: p.seen,
+    };
+  });
   for (let i = events.length - 1; i > end; i--) {
     const e = events[i],
       seat = seats[e.seat];

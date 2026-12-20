@@ -139,7 +139,7 @@
               <text wx:for="{{item.cards}}" wx:key="i" wx:for-item="card" class="{{card.red ? 'red' : ''}}">{{card.rank}}{{card.suit}}</text>
               {{item.kind}}
             </view>
-            <text wx:else class="tiny">{{item.out}}</text>
+            <text wx:else class="tiny">{{item.out || '未亮牌'}}</text>
             <text class="{{item.net > 0 ? 'plus' : 'minus'}}">{{item.netText}}</text>
           </view>
           <view class="receipt">我的净分 {{hand.mine.netText}}<view class="tiny">投入 −{{hand.mine.paid}}　分池 +{{hand.mine.share}}　喜钱 {{hand.mine.bonusText}}</view></view>
