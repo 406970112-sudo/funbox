@@ -649,8 +649,6 @@ test("两套播报和牌桌 MP3 已加入在线清单，分包只保留两张共
   const sub = path.join(root, "packages/three-card");
   const bytes = fs.readdirSync(sub, { recursive: true }).map(file => fs.statSync(path.join(sub, file)))
     .reduce((sum, stat) => sum + (stat.isFile() ? stat.size : 0), 0);
-  assert.deepEqual(fs.readdirSync(sub, { recursive: true }).filter(file => /\.(png|jpe?g|mp3)$/i.test(file)).sort(), [
-    "shared/chat-preview.png", "shared/shocked-cat.png",
-  ]);
+  assert.deepEqual(fs.readdirSync(sub, { recursive: true }).filter(file => /\.(png|jpe?g|webp|mp3)$/i.test(file)), []);
   assert.ok(bytes < 2 * 1024 * 1024, bytes);
 });

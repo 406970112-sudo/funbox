@@ -204,6 +204,9 @@
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.legal ? 'is-my-turn' : ''}}">
       <view wx:if="{{viewer}}" class="h-self">旁观中 · {{queued ? '已加入候补' : queueClosed ? '续局确认中' : '下一手可申请入座'}}</view>
       <view wx:else class="h-self">
+        <view wx:if="{{chatBubbles[me] && !chatOpen && !sheet && !voicePanel}}" class="chat-self-anchor">
+          <template is="seat-message" data="{{art, message:chatBubbles[me], labels:chatStickers}}"/>
+        </view>
         <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>
         <view class="h-grow"><view class="h-player-name">{{self.name}} <text class="tiny">{{hand.mine.tag}}</text></view><text class="tiny">累计 {{hand.mine.total}} 分</text></view>
         <view class="h-metrics">本轮 {{hand.mine.streetPaid}}<view>本手 {{hand.mine.paid}}</view></view>

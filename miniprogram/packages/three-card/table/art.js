@@ -5,6 +5,7 @@ const images = {
   card: "card", chip: "chip", felt: "blue-table", pot: "pot", share: "share",
   dealer: "dealer-crown", alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits",
   tools: "voice-tools", icons: "voice-icons", champion: "champion", look: "look-eye", chat: "chat",
+  chatShock: "shocked-cat", chatFaces: "chat-faces",
 };
 
 function watchTableArt(page, overrides = {}) {

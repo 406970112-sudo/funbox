@@ -287,15 +287,15 @@ test("续局名单已确定时，未受邀的旁观者不能再申请本次候�
   assert.ok(page.data.queued);
 });
 
-test("德州仅限快捷语时与炸金花共用七条文案和九宫格，发编号与对端显示一致", async t => {
+test("德州仅限快捷语时与炸金花共用文案和表情，发送编号与服务端记录一致", async t => {
   const { page } = mount(t);
   const state = { ...room(3, 1), quickOnly: true };
   page.receive(state);
   const { chatQuick, chatStickerOrder, chatStickers } = require("../packages/three-card/table/chat").chatData;
-  const server = fs.readFileSync(path.join(__dirname, "../../backend/internal/score/holdem_chat.go"), "utf8");
-  const list = server.match(/var holdemPhrases = [^{]+\{([^}]+)\}/)[1];
-  const phrases = Array.from(list.matchAll(/"([^"]+)"/g), match => match[1]);
-  assert.deepEqual(phrases, chatQuick.map(p => p.text));
+  const server = fs.readFileSync(path.join(__dirname, "../../backend/internal/score/battle_chat.go"), "utf8");
+  const phrases = Array.from(server.matchAll(/\{"([^"]+)", (\d+)\}/g), m => ({ text: m[1], sticker: Number(m[2]) }));
+  for (const { phraseId, text, sticker } of chatQuick) assert.deepEqual(phrases[phraseId - 1], { text, sticker });
+  assert.match(server, new RegExp("chatStickerCount\\s*= " + chatStickers.length + "\\b"));
   assert.deepEqual(page.data.chatQuick, chatQuick);
   assert.deepEqual(page.data.chatStickerOrder, chatStickerOrder);
   assert.deepEqual(page.data.chatStickers, chatStickers);
@@ -307,18 +307,21 @@ test("德州仅限快捷语时与炸金花共用七条文案和九宫格，发�
   page.api.send = async cmd => {
     if (cmd.action === "sync") return { roomId: state.roomId, version: state.version, now: Date.now() };
     sent.push(cmd);
-    return { messages: [{ id: sent.length, seat: state.me, text: phrases[cmd.phraseId - 1], sticker: cmd.sticker }] };
+    const p = phrases[cmd.phraseId - 1];
+    return { messages: [{ id: sent.length, seat: state.me, text: p?.text, quickSticker: p?.sticker, sticker: cmd.sticker, at: Date.now() }] };
   };
   page.openTableChat();
   for (const index of chatQuick.keys()) await page.sendChatQuick(event({ index }));
-  assert.deepEqual(sent.map(cmd => cmd.phraseId), [1, 2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(page.data.chatRows.map(m => m.text), phrases);
+  assert.deepEqual(sent.map(cmd => cmd.phraseId), chatQuick.map(p => p.phraseId));
+  assert.deepEqual(page.data.chatRows.map(m => m.text), chatQuick.map(p => p.text));
+  assert.deepEqual(page.data.chatRows.map(m => m.quickSticker), chatQuick.map(p => p.sticker));
   page.changeChatTab(event({ tab: "stickers" }));
   for (const index of chatStickerOrder.keys()) await page.sendChatSticker(event({ index }));
-  assert.deepEqual(sent.slice(7).map(cmd => cmd.sticker), [9, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(sent.slice(chatQuick.length).map(cmd => cmd.sticker), chatStickerOrder);
   assert.ok(sent.every(cmd => !cmd.text && cmd.voiceEpoch === state.voiceEpoch));
   page.dismissTableChat();
-  page.receive({ ...state, messages: [{ id: 17, seat: 2, sticker: 9, at: Date.now() }] });
+  assert.equal(page.data.chatBubbles[state.me].sticker, chatStickerOrder.at(-1));
+  page.receive({ ...state, messages: [{ id: sent.length + 1, seat: 2, sticker: 9, at: Date.now() }] });
   assert.equal(page.data.chatBubbles[2].sticker, 9);
   assert.equal(page.data.chatRows.at(-1).sticker, 9);
 });

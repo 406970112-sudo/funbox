@@ -178,6 +178,7 @@ test("首次进桌从种子清单加载全部图集，重复筹码共用缓存�
     card: "card", chip: "chip", chips: "chips", felt: "blue-table", pot: "pot", share: "share", dealer: "dealer-crown",
     alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", tools: "voice-tools",
     icons: "voice-icons", champion: "champion", look: "look-eye", chat: "chat",
+    chatShock: "shocked-cat", chatFaces: "chat-faces",
   };
   for (const [slot, name] of Object.entries(names)) {
     const key = "three-card/" + name + ".png";

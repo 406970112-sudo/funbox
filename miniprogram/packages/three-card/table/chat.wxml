@@ -8,37 +8,49 @@
   <text wx:if="{{chatUnread}}" class="chat-badge">{{chatUnread}}</text>
   <text wx:elif="{{chatCanSend}}" class="chat-badge chat-saved">草稿</text>
 </button>
-<view wx:if="{{chatOpen && !sheet}}" class="mask chat-mask" bindtap="dismissTableChat" catchtouchmove="noop">
-  <view class="chat-panel {{chatKeyboard ? 'chat-typing' : ''}} {{quickOnly ? 'chat-quick-only' : ''}}" catchtap="noop"
-    style="{{chatKeyboard ? 'margin-bottom:'+chatKeyboard+'px;max-height:calc(100vh - '+chatKeyboard+'px)' : ''}}">
-    <view class="chat-header" bindtouchstart="chatDrag" bindtouchend="chatDrop">
-      <template is="chat-art" data="{{art}}"/>
-      <text>牌桌聊天</text><text class="chat-count">{{count}} 人</text>
+<view wx:if="{{chatOpen && !sheet}}" class="mask chat-mask" bindtap="chatBackdrop" catchtouchmove="noop">
+  <view class="chat-panel {{chatKeyboard ? 'chat-typing' : ''}} {{quickOnly ? 'chat-quick-only' : ''}} {{chatGlance ? 'chat-glance' : ''}} {{chatTab === 'stickers' ? 'chat-faces' : ''}} {{chatKeyboard && chatInputOnly ? 'chat-input-only' : ''}}"
+    catchtap="noop" style="bottom:{{chatKeyboard}}px">
+    <view wx:if="{{!chatKeyboard || !chatHideHead}}" class="chat-header">
+      <button class="chat-heading" bindtouchstart="chatDrag" bindtouchend="chatDrop" bindtouchcancel="cancelChatTouch"
+        bindlongpress="glanceTable" bindtap="changeChatTab" aria-label="切换聊天记录，长按查看牌桌">
+        <template is="chat-art" data="{{art}}"/>
+        <text>牌桌聊天</text><text class="chat-count">{{count}} 人</text>
+      </button>
       <button class="chat-toggle" bindtap="toggleChatBubbles" aria-role="switch" aria-checked="{{chatShowBubbles}}">
         桌上气泡<view class="chat-switch {{chatShowBubbles ? 'chat-on' : ''}}"><view/></view>
       </button>
       <button class="voice-x" bindtap="dismissTableChat" aria-label="收起牌桌聊天"><view>×</view></button>
+      <view class="chat-handle" bindtouchstart="chatDrag" bindtouchend="chatDrop" bindtouchcancel="cancelChatTouch"
+        bindlongpress="glanceTable" bindtap="changeChatTab"/>
     </view>
-    <scroll-view class="chat-feed" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" scroll-into-view="{{chatAnchor}}">
-      <view wx:if="{{!chatRows.length}}" class="chat-empty">
-        <template is="chat-art" data="{{art}}"/>
-        <view>和同桌牌友打个招呼吧</view><text>消息仅本桌可见</text>
-      </view>
-      <view wx:for="{{chatRows}}" wx:key="id" id="msg-{{item.id}}" class="chat-line">
-        <view wx:if="{{item.id === chatDivider}}" class="chat-divider">以下是新消息</view>
-        <view class="chat-post {{item.seat === me ? 'chat-mine' : ''}}">
-          <template is="battle-avatar" data="{{p:members[item.seat],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'chat-face'}}"/>
-          <view class="chat-copy">
-            <text wx:if="{{item.seat !== me}}" class="chat-name">{{members[item.seat].name}}</text>
-            <view wx:if="{{item.sticker}}" class="chat-sticker" role="img" aria-label="{{chatStickers[item.sticker-1]}}">
-              <template is="chat-art" data="{{art,n:item.sticker,label:chatStickers[item.sticker-1]}}"/>
+    <view wx:if="{{!chatKeyboard || !chatInputOnly}}" class="chat-history" bindtap="chatHistoryTap">
+      <scroll-view class="chat-feed" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" scroll-into-view="{{chatAnchor}}" bindscroll="chatScroll">
+        <view wx:if="{{!chatRows.length}}" class="chat-empty">
+          <template is="chat-art" data="{{art}}"/>
+          <view>和同桌牌友打个招呼吧</view><text>消息仅本桌可见</text>
+        </view>
+        <view wx:for="{{chatRows}}" wx:key="id" id="msg-{{item.id}}" class="chat-line">
+          <view wx:if="{{item.id === chatDivider}}" class="chat-divider">以下是新消息</view>
+          <view class="chat-post {{item.seat === me ? 'chat-mine' : ''}}">
+            <template is="battle-avatar" data="{{p:members[item.seat],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'chat-face'}}"/>
+            <view class="chat-copy">
+              <text wx:if="{{item.seat !== me}}" class="chat-name">{{members[item.seat].name}}</text>
+              <view wx:if="{{item.sticker}}" class="chat-sticker" aria-role="img" aria-label="{{chatStickers[item.sticker-1]}}">
+                <template is="chat-art" data="{{art,n:item.sticker}}"/>
+              </view>
+              <view wx:else class="chat-words {{item.quickSticker ? 'chat-phrase' : ''}}">
+                <template wx:if="{{item.quickSticker}}" is="chat-art" data="{{art,n:item.quickSticker}}"/>
+                <text>{{item.text}}</text>
+              </view>
             </view>
-            <view wx:else class="chat-words">{{item.text}}</view>
           </view>
         </view>
-      </view>
-    </scroll-view>
-    <view class="chat-picker">
+        <view wx:if="{{chatRows.length}}" id="tail-{{chatLast}}" class="chat-tail"/>
+      </scroll-view>
+      <button wx:if="{{chatAway && !chatKeyboard}}" class="chat-latest" catchtap="chatLatest">回到最新 ↓</button>
+    </view>
+    <view wx:if="{{!chatKeyboard}}" class="chat-picker">
       <view class="chat-tabs">
         <button class="chat-tab {{chatTab === 'quick' ? 'chat-selected' : ''}}" data-tab="quick" bindtap="changeChatTab">
           <view class="chat-flash" aria-hidden="true"/>快捷语
@@ -46,31 +58,33 @@
         <button class="chat-tab {{chatTab === 'stickers' ? 'chat-selected' : ''}}" data-tab="stickers" bindtap="changeChatTab">
           <view class="chat-smile" aria-hidden="true"/>表情
         </button>
-        <button class="chat-fold" bindtap="changeChatTab" aria-label="{{chatTab ? '收起面板' : '展开快捷语'}}">
-          {{chatTab ? '点击即发' : '展开'}}<view class="bar-arrow {{!chatTab ? 'expanded' : ''}}"/>
+        <button wx:if="{{chatTab}}" class="chat-next" bindtap="nextChatPage">
+          <text>{{chatPage}} / {{chatPages}}</text>换一组<view class="chat-refresh">↻</view>
+        </button>
+        <button class="chat-fold" bindtap="changeChatTab" aria-label="{{chatTab ? '收起面板' : '展开面板'}}">
+          <view class="bar-arrow {{!chatTab ? 'expanded' : ''}}"/>
         </button>
       </view>
-      <scroll-view wx:if="{{chatTab === 'quick'}}" class="chat-options" scroll-y enhanced="{{true}}">
-        <view class="chat-quick">
-          <button wx:for="{{chatQuick}}" wx:key="text" data-index="{{index}}" bindtap="sendChatQuick" hover-class="chat-pressed" disabled="{{chatSending}}">
-            <template is="chat-art" data="{{art,n:item.sticker}}"/><text>{{item.text}}</text>
-            <view class="chat-plane" aria-hidden="true"/>
-          </button>
+      <view wx:if="{{chatTab}}" class="chat-options {{chatTab === 'quick' ? 'chat-quick' : 'chat-grid'}}"
+        bindtouchstart="chatDrag" bindtouchend="chatSwipe" bindtouchcancel="cancelChatTouch">
+        <button wx:for="{{chatItems}}" wx:key="sticker" data-index="{{chatStartIndex + index}}" bindtap="pickChatItem"
+          aria-label="发送{{item.text}}" bindlongpress="peekChatItem" hover-class="chat-pressed" disabled="{{chatSending}}">
+          <template is="chat-art" data="{{art,n:item.sticker}}"/><text>{{item.text}}</text>
+        </button>
+        <view wx:if="{{chatPeek}}" class="chat-peek" style="left:clamp(34px,{{(chatPeekColumn + 0.5) * (chatTab === 'quick' ? 100 / 3 : 100 / 6)}}%,calc(100% - 34px))">
+          <template is="chat-art" data="{{art,n:chatPeek.sticker}}"/><text>{{chatPeek.text}}</text>
         </view>
-      </scroll-view>
-      <scroll-view wx:elif="{{chatTab === 'stickers'}}" class="chat-options" scroll-y enhanced="{{true}}">
-        <view class="chat-grid">
-          <button wx:for="{{chatStickerOrder}}" wx:key="*this" data-index="{{index}}" bindtap="sendChatSticker" hover-class="chat-pressed" disabled="{{chatSending}}">
-            <template is="chat-art" data="{{art,n:item}}"/><text>{{chatStickers[item-1]}}</text>
-          </button>
-        </view>
-      </scroll-view>
+      </view>
     </view>
     <view wx:if="{{!quickOnly}}" class="chat-footer">
       <view class="chat-input">
-        <image src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
-        <input value="{{chatDraft}}" maxlength="80" placeholder="和牌友聊两句…" placeholder-class="chat-placeholder"
-          bindinput="editChat" confirm-type="send" bindconfirm="sendChatText" bindkeyboardheightchange="chatKeyboardChange" adjust-position="{{false}}"/>
+        <button bindtap="toggleChatKeyboard" aria-label="{{chatKeyboard ? '收起键盘' : '打开键盘'}}">
+          <image src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
+        </button>
+        <input value="{{chatDraft}}" focus="{{chatFocus}}" maxlength="80" placeholder="和牌友聊两句…" placeholder-class="chat-placeholder"
+          bindinput="editChat" confirm-type="send" bindconfirm="sendChatText" bindkeyboardheightchange="chatKeyboardChange"
+          bindfocus="chatKeyboardChange" bindblur="chatKeyboardChange" fixed="{{true}}" adjust-position="{{false}}" hold-keyboard="{{true}}"/>
+        <text wx:if="{{chatDraft.length >= 65}}" class="chat-limit">{{chatDraft.length}}/80</text>
       </view>
       <button class="primary chat-send" bindtap="sendChatText" hover-class="fb-tap-btn" disabled="{{!chatCanSend || chatSending}}">发送</button>
     </view>

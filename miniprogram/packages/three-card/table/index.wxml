@@ -321,6 +321,9 @@
         <view class="self {{hand.mine.acting ? 'acting' : ''}} {{fx.winnerSeats[me] ? 'win-bounce' : ''}}">
           <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[me] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
+            <view wx:if="{{chatBubbles[me] && !chatOpen && !sheet && !voicePanel && !moreOpen && !banners.length}}" class="chat-self-anchor">
+              <template is="seat-message" data="{{art, message:chatBubbles[me], labels:chatStickers, dealer:hand.dealer === me}}"/>
+            </view>
             <template is="battle-avatar" data="{{p:hand.mine, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
             <view wx:if="{{hand.dealer === me}}" class="dealer" aria-label="我发牌"><template is="dealer-crown" data="{{art:art}}"/></view>
           </view>

@@ -11,17 +11,43 @@ import (
 
 const (
 	battleChatLimit  = 60
-	chatStickerCount = 9
+	chatStickerCount = 24
 )
+
+// IDs are shared by both tables. Keep the first seven for earlier clients.
+var chatPhrases = [...]struct {
+	text    string
+	sticker int
+}{
+	{"这也能赢！", 9},
+	{"快点吧，我等到花儿都谢了！", 7},
+	{"你的牌打得也太好了吧！", 6},
+	{"别催，让我掐指一算！", 3},
+	{"你是不是在吓唬我？", 8},
+	{"这你也敢跟？", 5},
+	{"别走，决战到天亮！", 1},
+	{"好牌！", 3},
+	{"你在演我？", 8},
+	{"稳住啊", 4},
+	{"让我想想", 12},
+	{"别催嘛", 22},
+	{"我跟了", 15},
+	{"有点心虚", 10},
+	{"我认输", 13},
+	{"太会了！", 6},
+	{"手气不错", 16},
+	{"再来一局", 1},
+}
 
 var ErrChatTooFast = errors.New("battle chat rate limited")
 
 type BattleMessage struct {
-	ID      int64  `json:"id"`
-	Seat    int    `json:"seat"`
-	At      int64  `json:"at"`
-	Text    string `json:"text,omitempty"`
-	Sticker int    `json:"sticker,omitempty"`
+	ID           int64  `json:"id"`
+	Seat         int    `json:"seat"`
+	At           int64  `json:"at"`
+	Text         string `json:"text,omitempty"`
+	Sticker      int    `json:"sticker,omitempty"`
+	QuickSticker int    `json:"quickSticker,omitempty"`
 }
 
 func battleMessages(ctx context.Context, tx *sql.Tx, code string, epoch, after int64) ([]BattleMessage, error) {
@@ -30,16 +56,44 @@ func battleMessages(ctx context.Context, tx *sql.Tx, code string, epoch, after i
 	if err != nil {
 		return nil, err
 	}
+	return readChatMessages(rows)
+}
+
+func readChatMessages(rows *sql.Rows) ([]BattleMessage, error) {
 	defer rows.Close()
 	var messages []BattleMessage
 	for rows.Next() {
 		var m BattleMessage
-		if err = rows.Scan(&m.ID, &m.Seat, &m.At, &m.Text, &m.Sticker); err != nil {
+		if err := rows.Scan(&m.ID, &m.Seat, &m.At, &m.Text, &m.Sticker); err != nil {
 			return nil, err
+		}
+		// Older clients render sticker instead of text. Keep their text visible.
+		if m.Text != "" {
+			m.QuickSticker, m.Sticker = m.Sticker, 0
 		}
 		messages = append(messages, m)
 	}
 	return messages, rows.Err()
+}
+
+// Only an approved phrase can store both fields. Typed text stays plain even
+// when it exactly matches a shortcut.
+func chatContent(id int, text string, sticker int, quickOnly bool) (string, int, error) {
+	switch {
+	case id != 0:
+		if id < 1 || id > len(chatPhrases) || text != "" || sticker != 0 {
+			return "", 0, ErrInvalidInput
+		}
+		p := chatPhrases[id-1]
+		return p.text, p.sticker, nil
+	case sticker != 0:
+		if sticker < 1 || sticker > chatStickerCount || text != "" {
+			return "", 0, ErrInvalidInput
+		}
+	case quickOnly || !validChatText(text):
+		return "", 0, ErrInvalidInput
+	}
+	return strings.TrimSpace(text), sticker, nil
 }
 
 func validChatText(body string) bool {
@@ -61,11 +115,13 @@ func validChatText(body string) bool {
 // Seat check, deduplication and catch-up share a transaction. Chat never writes
 // the game snapshot or its version, receipts, idle timer or turn deadline.
 func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleCommand) ([]BattleMessage, []string, error) {
-	c.Text = strings.TrimSpace(c.Text)
-	if c.RequestID == "" || len(c.RequestID) > 96 || c.ChatAfter == nil || *c.ChatAfter < 0 ||
-		(c.Sticker == 0 && !validChatText(c.Text)) ||
-		(c.Sticker != 0 && (c.Text != "" || c.Sticker < 1 || c.Sticker > chatStickerCount)) {
+	if c.RequestID == "" || len(c.RequestID) > 96 || c.ChatAfter == nil || *c.ChatAfter < 0 {
 		return nil, nil, ErrInvalidInput
+	}
+	var err error
+	c.Text, c.Sticker, err = chatContent(c.PhraseID, strings.TrimSpace(c.Text), c.Sticker, false)
+	if err != nil {
+		return nil, nil, err
 	}
 	tx, err := s.store.db.BeginTx(ctx, nil)
 	if err != nil {

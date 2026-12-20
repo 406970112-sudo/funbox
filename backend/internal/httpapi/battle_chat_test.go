@@ -78,17 +78,17 @@ func TestBattleChatHTTP(t *testing.T) {
 	c.Sticker = 1
 	post(3, c, 400)
 	c.Text = ""
-	c.Sticker = 10
+	c.Sticker = 25
 	post(3, c, 400)
-	c.Sticker = 9
-	if msgs := post(3, c, 200).Messages; len(msgs) != 2 || msgs[1].Sticker != 9 || msgs[1].Seat != 2 {
+	c.Sticker = 24
+	if msgs := post(3, c, 200).Messages; len(msgs) != 2 || msgs[1].Sticker != 24 || msgs[1].Seat != 2 {
 		t.Fatal(msgs)
 	}
 	sync := score.BattleCommand{Action: "sync", Code: r.Code, Version: r.Version, ChatAfter: &after}
 	post(9, sync, 403)
 	after = 1
 	pulse := post(1, sync, 200)
-	if pulse.Version != r.Version || len(pulse.Messages) != 1 || pulse.Messages[0].ID != 2 || pulse.Messages[0].Sticker != 9 || pulse.Hand != nil {
+	if pulse.Version != r.Version || len(pulse.Messages) != 1 || pulse.Messages[0].ID != 2 || pulse.Messages[0].Sticker != 24 || pulse.Hand != nil {
 		t.Fatal("missing delta", pulse)
 	}
 	after = 2
@@ -105,7 +105,15 @@ func TestBattleChatHTTP(t *testing.T) {
 		t.Fatal("legacy sync sent chat")
 	}
 	r = play(1, "fold", r, 200).BattleView
-	post(1, c, 200)
+	c.PhraseID = 14
+	post(1, c, 400)
+	c.Sticker = 0
+	if msgs := post(1, c, 200).Messages; len(msgs) != 3 || msgs[2].Text != "有点心虚" || msgs[2].QuickSticker != 10 || msgs[2].Sticker != 0 {
+		t.Fatal(msgs)
+	}
+	if msgs := post(3, sync, 200).Messages; len(msgs) != 3 || msgs[2].Text != "有点心虚" || msgs[2].QuickSticker != 10 {
+		t.Fatal(msgs)
+	}
 	play(1, "close", r, 200)
 	post(3, c, 403)
 }

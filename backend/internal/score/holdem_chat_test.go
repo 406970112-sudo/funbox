@@ -43,10 +43,10 @@ func TestHoldemChatDedupeAndRoster(t *testing.T) {
 	h.reject("A", bad, ErrInvalidInput)
 	bad.Text, bad.Sticker, bad.QuickOnly = "好牌！", 0, true
 	h.reject("A", bad, ErrInvalidInput)
-	bad.Text, bad.PhraseID = "", len(holdemPhrases)+1
+	bad.Text, bad.PhraseID = "", len(chatPhrases)+1
 	h.reject("A", bad, ErrInvalidInput)
 	bad.PhraseID = 7
-	if v = h.run("A", bad); v.Messages[1].Text != "别走，决战到天亮！" {
+	if v = h.run("A", bad); v.Messages[1].Text != "别走，决战到天亮！" || v.Messages[1].QuickSticker != 1 {
 		t.Fatal(v)
 	}
 	for i := 3; i <= 62; i++ {
