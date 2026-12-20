@@ -1,57 +1,223 @@
 <import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
-<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
-  <view class="admin-page-head">
-    <text class="admin-heading">{{tpl.sections.search.pageTitle}}</text>
-    <view wx:if="{{ready}}" class="admin-count-pill">{{items.length}} / {{features.length}} 项</view>
+
+<template name="entry-icon">
+  <view class="entry-icon entry-icon--{{item.id}}" aria-hidden="true">
+    <view wx:if="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
+      <fb-asset class="art-atlas" src="{{item.icon}}" mode="scaleToFill" />
+    </view>
+    <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
+    <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
+    <view wx:if="{{item.id === 'room-resume'}}" class="entry-live"></view>
   </view>
+</template>
+
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page entries {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'search'}}">
-        <view class="admin-search-row{{region.skin}}">
-          <view class="admin-search-box">
-            <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="{{region.placeholder}}" value="{{search}}"
-              bindinput="editSearch" confirm-type="search" aria-label="搜索功能名称" />
-            <view wx:if="{{search}}" class="admin-search-clear" hover-class="fb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空搜索"></view>
+        <view class="entry-search" role="search" aria-label="{{region.pageTitle}}">
+          <view class="admin-search-row{{region.skin}}">
+            <view class="admin-search-box">
+              <view class="search-mark" aria-hidden="true"></view>
+              <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="{{region.placeholder === '搜索功能名称或标识' ? '搜索入口、页面名或 ID' : region.placeholder}}"
+                value="{{search}}" bindinput="editSearch" confirm-type="search" aria-label="搜索入口、页面名、拼音或功能标识" />
+              <view wx:if="{{search}}" class="admin-search-clear" hover-class="fb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空搜索"></view>
+            </view>
+            <view class="filter-trigger {{tags.length ? 'selected' : ''}}" hover-class="fb-tap-btn" bindtap="openFilters" role="button">
+              <view class="filter-mark" aria-hidden="true"><view></view><view></view></view>
+              <text>筛选{{tags.length ? ' ' + tags.length : ''}}</text>
+            </view>
           </view>
         </view>
       </block>
       <block wx:elif="{{region.type === 'filters'}}">
-        <scroll-view class="admin-tab-scroll{{region.skin}}" scroll-x enable-flex show-scrollbar="{{false}}">
-          <view class="admin-tab-row" role="group" aria-label="入口位置">
-            <view wx:for="{{filters}}" wx:key="id" class="admin-chip {{location === item.id ? 'admin-chip--active' : ''}}"
-              hover-class="fb-tap-btn" data-location="{{item.id}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button" aria-pressed="{{location === item.id}}">{{item.name}}</view>
+        <view wx:if="{{tags.length}}" class="entry-tags">
+          <view wx:for="{{tags}}" wx:key="key" class="entry-tag" data-key="{{item.key}}" bindtap="removeFilter" role="button" aria-label="移除筛选 {{item.label}}">
+            {{item.label}}<view class="cross"></view>
           </view>
-        </scroll-view>
+        </view>
+        <view wx:if="{{!searching && !tags.length}}" class="fb-card entry-pins">
+          <view class="admin-split pin-head">
+            <view class="admin-row-title"><view class="pin-mark" aria-hidden="true"></view>常用入口</view>
+            <view class="pin-edit" hover-class="fb-tap-btn" bindtap="editPins" role="button" aria-label="编辑常用入口">
+              <view class="edit-mark" aria-hidden="true"></view>编辑
+            </view>
+          </view>
+          <view class="pin-grid">
+            <view wx:for="{{pins}}" wx:key="id" class="pin" hover-class="fb-tap-btn" data-id="{{item.id}}" bindtap="openSettings" role="button" aria-label="{{item.label}}，{{item.statusLabel}}">
+              <view class="pin-art">
+                <template is="entry-icon" data="{{item}}" />
+                <view wx:if="{{item.state !== 'shown'}}" class="pin-dot dot-{{item.state}}"></view>
+              </view>
+              <text>{{item.label}}</text>
+            </view>
+            <view wx:if="{{pins.length < 4}}" class="pin pin-add" hover-class="fb-tap-btn" bindtap="editPins" role="button">
+              <view class="pin-art"><view class="cross"></view></view>添加常用
+            </view>
+          </view>
+        </view>
+        <view class="entry-tabs {{regionIndex === 0 ? 'tabs-first' : ''}}{{region.skin}}" role="group" aria-label="功能分类">
+          <block wx:if="{{searching}}">
+            <text class="result-count">全部分类 · 找到 {{items.length}} 个入口</text>
+            <view class="entry-action" bindtap="clearSearch" role="button">退出搜索</view>
+          </block>
+          <block wx:else>
+            <view wx:for="{{groups}}" wx:key="id" class="entry-tab {{group === item.id ? 'selected' : ''}}"
+              data-id="{{item.id}}" bindtap="chooseGroup" role="button" aria-pressed="{{group === item.id}}">
+              {{item.name}}<text wx:if="{{group === item.id}}" class="group-count">{{items.length}}</text>
+            </view>
+          </block>
+        </view>
       </block>
       <block wx:elif="{{region.type === 'results'}}">
         <view wx:if="{{!items.length}}" class="fb-card admin-state{{region.skin}}">
-          <text class="admin-muted">{{region.emptyTitle}}</text>
-          <view wx:if="{{search || location}}" class="admin-secondary admin-state-btn" hover-class="fb-tap-btn" bindtap="clearSearch" role="button">{{region.reset}}</view>
+          <text class="admin-item-title">{{region.emptyTitle}}</text>
+          <text class="admin-muted">{{tags.length ? '试试减少筛选条件或更换关键词' : '试试功能名、拼音首字母或关联页面名'}}</text>
+          <view class="admin-secondary admin-state-btn" hover-class="fb-tap-btn" bindtap="recoverResults" role="button">{{recovery || region.reset}}</view>
         </view>
-        <view wx:else class="admin-stack">
-          <view wx:for="{{items}}" wx:key="id" class="fb-card feature-card" hover-class="fb-tap-row"
-            data-id="{{item.id}}" bindtap="openFeature" role="button" aria-label="{{item.name}}入口设置">
-            <view class="feature-card-main">
-              <view class="feature-card-top">
-                <text class="admin-item-title">{{item.name}}</text>
-                <view class="admin-pill admin-pill--{{item.tone}}">{{item.statusLabel}}</view>
-                <view wx:if="{{item.audienceRestricted}}" class="admin-pill admin-pill--svip">{{item.audienceLabel}}</view>
+        <block wx:else>
+          <view class="fb-card entry-list{{region.skin}}">
+            <view wx:for="{{items}}" wx:key="id" class="entry-row" hover-class="fb-tap-row" data-id="{{item.id}}" bindtap="openSettings" role="button" aria-label="{{item.label}}入口设置">
+              <template is="entry-icon" data="{{item}}" />
+              <view class="entry-info">
+                <view class="admin-grow">
+                  <view class="entry-name">
+                    <text wx:if="{{item.parts}}">{{item.parts[0]}}<text class="hit">{{item.parts[1]}}</text>{{item.parts[2]}}</text>
+                    <text wx:else>{{item.label}}</text>
+                    <text wx:if="{{item.enabled && item.audienceRestricted}}" class="entry-badge">{{item.badge}}</text>
+                  </view>
+                  <text class="admin-meta entry-meta">{{item.meta}}</text>
+                </view>
+                <view class="entry-status status-{{item.state}}" data-id="{{item.id}}" catchtap="toggleFeature" hover-class="fb-tap-btn"
+                  role="button" aria-label="{{item.statusLabel}}，点按{{item.enabled ? '关闭' : '开启'}}{{item.label}}入口" aria-disabled="{{busy}}">
+                  <view class="status-dot dot-{{item.state}}"></view>{{item.statusLabel}}
+                </view>
+                <view class="admin-chevron" aria-hidden="true"></view>
               </view>
-              <text class="admin-meta feature-card-meta">展示 {{item.visibleCount}}/{{item.totalCount}} 处 · {{item.visibleLabel}}</text>
-            </view>
-            <view class="feature-card-side">
-              <view class="admin-link {{item.enabled ? 'admin-link--danger' : ''}} {{busy ? 'admin-link--disabled' : ''}}"
-                hover-class="fb-tap-btn" data-id="{{item.id}}" catchtap="toggleFeature" role="button"
-                aria-label="{{item.enabled ? '关闭' : '开启'}}{{item.name}}入口">{{item.enabled ? '关闭' : '开启'}}</view>
-              <view class="admin-chevron" aria-hidden="true"></view>
             </view>
           </view>
-        </view>
+          <text class="admin-list-end">共 {{items.length}} / {{features.length}} 个入口 · 点状态可快速开启或关闭</text>
+        </block>
       </block>
     </block>
+    <view wx:if="{{sheet}}" class="entry-mask" bindtap="closeSheet" catchtouchmove="stopPropagation">
+      <view class="entry-sheet" catchtap="stopPropagation" role="dialog" aria-modal="true">
+        <view class="sheet-handle"></view>
+        <view class="sheet-head">
+          <block wx:if="{{sheet === 'settings'}}">
+            <template is="entry-icon" data="{{item:feature}}" />
+            <view class="admin-grow">
+              <text class="sheet-title">{{feature.label}}</text>
+              <text class="admin-meta">{{feature.id}} · 版本 #{{feature.revision}}</text>
+            </view>
+            <view wx:if="{{!changed}}" class="entry-action" data-id="{{feature.id}}" bindtap="openFeature" role="button">完整设置</view>
+          </block>
+          <block wx:else>
+            <view class="admin-grow sheet-title">
+              {{sheet === 'pins' ? '编辑常用入口' : '筛选入口'}}
+              <text wx:if="{{sheet === 'pins'}}" class="sheet-counter">{{pinDraft.length}} / 4</text>
+            </view>
+          </block>
+          <view class="sheet-close" bindtap="closeSheet" role="button" aria-label="关闭面板"><view class="cross"></view></view>
+        </view>
+        <scroll-view class="sheet-body sheet-{{sheet}}" scroll-y enhanced show-scrollbar="{{false}}">
+          <view class="sheet-content">
+            <block wx:if="{{sheet === 'filters'}}">
+              <view class="sheet-section" wx:for="{{filterOptions}}" wx:for-item="option" wx:key="key">
+                <view class="admin-split">
+                  <text class="admin-item-title">{{option.title}}</text>
+                  <view wx:if="{{option.key === 'location'}}" class="mode-switch" role="group" aria-label="位置匹配方式">
+                    <view class="mode-choice {{filterDraft.mode === 'visible' ? 'selected' : ''}}" data-key="mode" data-id="visible" bindtap="chooseFilter" role="button" aria-pressed="{{filterDraft.mode === 'visible'}}">当前展示</view>
+                    <view class="mode-choice {{filterDraft.mode === 'supported' ? 'selected' : ''}}" data-key="mode" data-id="supported" bindtap="chooseFilter" role="button" aria-pressed="{{filterDraft.mode === 'supported'}}">支持配置</view>
+                  </view>
+                </view>
+                <text wx:if="{{option.key === 'location'}}" class="admin-meta">{{filterDraft.mode === 'supported' ? '包括已关闭或未勾选该位置的入口' : '只看已开启且勾选了该位置的入口'}}</text>
+                <view class="option-grid">
+                  <block wx:for="{{option.choices}}" wx:key="id">
+                    <view wx:if="{{option.key === 'location'}}" class="option {{filterDraft.location === item.id ? 'selected' : ''}}"
+                      data-location="{{item.id}}" data-ft-type="filters" data-ft-action="{{tpl.sections.filters.onTap}}" bindtap="handleTemplateTap"
+                      role="button" aria-pressed="{{filterDraft.location === item.id}}">{{item.label}}</view>
+                    <view wx:else class="option {{filterDraft[option.key] === item.id ? 'selected' : ''}}" data-key="{{option.key}}" data-id="{{item.id}}" bindtap="chooseFilter"
+                      role="button" aria-pressed="{{filterDraft[option.key] === item.id}}">{{item.label}}</view>
+                  </block>
+                </view>
+              </view>
+            </block>
+            <block wx:elif="{{sheet === 'pins'}}">
+              <text class="sheet-tip">按选中顺序排列，最多 4 个。再次点选即可移除。</text>
+              <view class="sheet-section" wx:for="{{picker}}" wx:for-item="section" wx:key="id">
+                <text class="admin-item-title">{{section.name}}</text>
+                <view class="option-grid two">
+                  <view wx:for="{{section.items}}" wx:key="id" class="option pin-option {{item.position ? 'selected' : ''}}"
+                    data-id="{{item.id}}" bindtap="pickPin" role="checkbox" aria-checked="{{!!item.position}}">
+                    <template is="entry-icon" data="{{item}}" />
+                    <text class="admin-grow">{{item.label}}</text>
+                    <text wx:if="{{item.position}}" class="pin-number">{{item.position}}</text>
+                  </view>
+                </view>
+              </view>
+            </block>
+            <block wx:elif="{{sheet === 'settings'}}">
+              <text wx:if="{{feature.revision !== draft.revision}}" class="sheet-tip" role="alert">其他管理员已更新入口，请点「还原」加载最新设置后再编辑。</text>
+              <view class="sheet-section admin-split">
+                <view class="admin-grow">
+                  <text class="admin-item-title">开启入口</text>
+                  <text class="admin-meta">{{draft.enabled ? '关闭后所有位置均隐藏，保留业务数据' : '重新开启后，下方设置才会生效'}}</text>
+                </view>
+                <switch class="admin-switch" aria-label="开启入口" color="#2d5bff" checked="{{draft.enabled}}" disabled="{{busy}}" bindchange="changeEnabled" />
+              </view>
+              <view class="sheet-section">
+                <view class="admin-split">
+                  <text class="admin-item-title">展示位置</text>
+                  <text class="admin-meta">已选 {{draft.visiblePlacements.length}} / {{placements.length}}</text>
+                </view>
+                <view class="option-grid {{placements.length === 4 ? 'two' : ''}}">
+                  <view wx:for="{{placements}}" wx:key="id" class="option {{item.checked ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="togglePlacement"
+                    role="checkbox" aria-checked="{{item.checked}}" aria-label="{{item.name}}">
+                    <view wx:if="{{item.checked}}" class="admin-tick"></view>{{item.id === 'home' ? '首页' : item.name}}
+                  </view>
+                </view>
+                <text wx:if="{{!draft.visiblePlacements.length}}" class="admin-meta">未选择位置，开启后也不会展示入口</text>
+                <text wx:elif="{{feature.id === 'gomoku' || feature.id === 'xiangqi'}}" class="admin-meta">首页指输码加入和回桌入口</text>
+              </view>
+              <view class="sheet-section">
+                <text class="admin-item-title">开放对象</text>
+                <view class="option-grid two">
+                  <view wx:for="{{audienceOptions}}" wx:key="id" class="option {{draft.audience === item.id ? 'selected' : ''}}"
+                    data-audience="{{item.id}}" bindtap="changeAudience" role="radio" aria-checked="{{draft.audience === item.id}}">{{item.label}}</view>
+                </view>
+              </view>
+              <view class="sheet-section admin-split">
+                <view class="admin-grow">
+                  <text class="admin-item-title">维护停用</text>
+                  <text class="admin-meta">{{feature.id === 'mahjong' || feature.id === 'poker' || feature.id === 'general' ? '暂停创建新牌局，进行中的牌局可继续' : '打开此功能时提示维护中'}}</text>
+                </view>
+                <switch class="admin-switch" aria-label="维护停用" color="#2d5bff" checked="{{draft.maintenance}}" disabled="{{busy}}" bindchange="changeMaintenance" />
+              </view>
+              <text wx:if="{{error}}" class="admin-inline-error" role="alert">{{error}}</text>
+            </block>
+          </view>
+        </scroll-view>
+        <view class="sheet-actions">
+          <block wx:if="{{sheet === 'filters'}}">
+            <button class="admin-secondary" hover-class="fb-tap-btn" bindtap="clearFilters">重置</button>
+            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{!filterAction.count}}" bindtap="applyFilters">{{filterAction.label}}</button>
+          </block>
+          <block wx:elif="{{sheet === 'pins'}}">
+            <button class="admin-secondary" hover-class="fb-tap-btn" bindtap="closeSheet">取消</button>
+            <button class="admin-primary" hover-class="fb-tap-btn" bindtap="savePins">完成</button>
+          </block>
+          <block wx:else>
+            <button wx:if="{{changed}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="resetDraft">还原</button>
+            <button wx:else class="admin-secondary" hover-class="fb-tap-btn" bindtap="closeSheet">返回列表</button>
+            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed || feature.revision !== draft.revision}}" loading="{{busy}}" bindtap="publish">{{feature.revision !== draft.revision ? '设置已更新' : changed ? '发布设置' : '当前无变更'}}</button>
+          </block>
+        </view>
+      </view>
+    </view>
   </block>
 </view>

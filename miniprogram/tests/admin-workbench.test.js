@@ -61,6 +61,214 @@ function event(dataset = {}, detail = {}) {
   return { currentTarget: { dataset }, detail };
 }
 
+function entry(id, name, patch = {}) {
+  const placements = ["home", "discover", "recent"];
+  return { id, name, enabled: true, maintenance: false, audience: "all", placements,
+    visiblePlacements: placements, revision: 3, ...patch };
+}
+
+async function featureList(features, routes = {}) {
+  const session = { userId: accountId, permissions: ["features.manage"] };
+  const env = harness({
+    "GET /mini-admin/session": session,
+    "GET /mini-admin/features": { features },
+    ...routes,
+  });
+  const store = new Map();
+  const read = wx.getStorageSync;
+  wx.getStorageSync = key => key === "accessToken" ? read() : store.get(key);
+  wx.setStorageSync = (key, value) => store.set(key, value);
+  const page = createPage("features");
+  await page.onShow();
+  return { page, session, env };
+}
+
+const ids = items => items.map(item => item.id);
+
+test("feature rows reuse the packaged entry icons and seeded artwork on light card backgrounds", async () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { PNG } = require("pngjs");
+  const seed = require("../config/asset-seed");
+  const { ignore } = require("../project.config.json").packOptions;
+  const sources = {
+    "pages/index/panel": { mahjong: "tabletop-atlas", "room-resume": "tabletop-atlas", general: "general-score", poker: "poker-score",
+      "room-join": "scan-clay", website: "funbox-logo" },
+    "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem",
+      "gift-ledger": "gift-ledger-entry", holidays: "holiday-entry", meetups: "meetup-entry", memes: "meme-entry" },
+    "templates/note-art": { notebook: "notebook-entry" },
+    "pages/profile/panel": { "game-history": "history-entry", feedback: "feedback-entry" },
+  };
+  const root = path.resolve(__dirname, "..");
+  const { page } = await featureList(Object.values(sources).flatMap(group => Object.keys(group).map(id => entry(id, id))));
+  for (const [file, icons] of Object.entries(sources)) {
+    const markup = fs.readFileSync(path.join(root, file + ".wxml"), "utf8");
+    for (const [id, name] of Object.entries(icons)) {
+      const item = page.data.items.find(item => item.id === id);
+      const src = item.icon;
+      assert.ok(src && src.endsWith("/" + name + ".png") && markup.includes(src), id);
+      const local = src.startsWith("/");
+      if (local) assert.ok(!ignore.some(rule => src.startsWith("/" + rule.value + "/") || src === "/" + rule.value));
+      else assert.ok(seed[src], src);
+      const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(root, local ? "" : "assets", src)));
+      const atlas = name === "tabletop-atlas";
+      const cell = atlas ? width / 3 : width;
+      const rows = atlas ? height / 2 : height;
+      let contrast = 0;
+      for (let y = 0; y < rows; ++y) {
+        for (let x = 0; x < cell; ++x) {
+          const i = 4 * (width * y + x + (id === "mahjong" ? cell : 0));
+          if (data[i + 3] >= 128 && Math.min(data[i], data[i + 1], data[i + 2]) < 184) contrast++;
+        }
+      }
+      assert.ok(contrast > cell * rows * 0.04, id + " needs a contrasting background");
+    }
+  }
+});
+
+test("entry search distinguishes scorekeeping from battles and searches page titles across groups", async () => {
+  const { page, env } = await featureList([
+    entry("poker", "炸金花"), entry("three-card", "炸金花 · 好友对战"),
+    entry("notebook", "笔记本"), entry("room-join", "加入房间"), entry("future", "新功能"),
+  ]);
+  assert.deepEqual(page.data.items.filter(t => t.name.includes("炸金花")).map(t => t.label),
+    ["炸金花对战", "炸金花记分"]);
+  page.chooseGroup(event({ id: "score" }));
+  assert.deepEqual(ids(page.data.items), ["poker", "room-join"]);
+  for (const [value, expected] of [
+    ["炸金花", ["three-card", "poker"]], ["  ZJH ", ["three-card", "poker"]],
+    ["Three-card", ["three-card"]], ["记分", ["poker", "room-join"]],
+    ["加密", ["notebook"]], ["编辑笔记", ["notebook"]],
+  ]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), expected, value);
+  }
+  assert.match(page.data.items[0].meta, /编辑笔记/);
+  page.clearSearch();
+  assert.deepEqual(ids(page.data.items), ["poker", "room-join"]);
+  page.chooseGroup(event({ id: "other" }));
+  assert.deepEqual(ids(page.data.items), ["future"]);
+  assert.equal(env.requests.length, 2);
+});
+
+test("filter drafts count actual vs supported placements, keep audience and allow cross-group recovery", async () => {
+  const { page } = await featureList([
+    entry("gomoku", "五子棋对战"), entry("holdem", "德州扑克 · 好友对战", { enabled: false }),
+    entry("notebook", "笔记本", { audience: "signed_in", visiblePlacements: ["discover"] }),
+    entry("meetups", "好友组局", { maintenance: true }), entry("holidays", "节假日倒计时", { visiblePlacements: [] }),
+  ]);
+  page.openFilters();
+  page.chooseLocation(event({ location: "home" }));
+  assert.equal(page.data.filterAction.count, 2);
+  page.closeSheet();
+  assert.equal(page.data.items.length, 5);
+  page.openFilters();
+  page.chooseLocation(event({ location: "home" }));
+  page.chooseFilter(event({ key: "mode", id: "supported" }));
+  assert.equal(page.data.filterAction.count, 5);
+  page.chooseFilter(event({ key: "audience", id: "signed_in" }));
+  page.applyFilters();
+  assert.deepEqual(ids(page.data.items), ["notebook"]);
+  page.removeFilter(event({ key: "audience" }));
+  page.chooseGroup(event({ id: "tools" }));
+  page.openFilters();
+  page.chooseFilter(event({ key: "state", id: "closed" }));
+  page.applyFilters();
+  assert.deepEqual(ids(page.data.items), ["holdem"]);
+  page.openFilters();
+  page.clearFilters();
+  page.chooseFilter(event({ key: "state", id: "unset" }));
+  page.applyFilters();
+  assert.deepEqual(ids(page.data.items), ["holidays"]);
+  page.editSearch(event({}, { value: "组局" }));
+  assert.equal(page.data.items.length, 0);
+  page.recoverResults();
+  assert.deepEqual(ids(page.data.items), ["meetups"]);
+  assert.equal(page.data.search, "组局");
+});
+
+test("common entries preserve order, permit clearing, and never leak to another administrator", async () => {
+  const features = ["mahjong", "meetups", "notebook", "memes", "xiangqi"].map(id => entry(id, id));
+  const { page, env, session } = await featureList(features);
+  assert.deepEqual(ids(page.data.pins), ["mahjong", "meetups", "notebook", "memes"]);
+  page.editPins();
+  page.pickPin(event({ id: "xiangqi" }));
+  assert.equal(page.data.pinDraft.length, 4);
+  page.pickPin(event({ id: "meetups" }));
+  page.closeSheet();
+  assert.equal(page.data.pins.length, 4);
+  page.editPins();
+  for (const id of ["meetups", "xiangqi"]) page.pickPin(event({ id }));
+  page.savePins();
+  const next = page.remount();
+  await next.onShow();
+  assert.deepEqual(ids(next.data.pins), ["mahjong", "notebook", "memes", "xiangqi"]);
+  next.editPins();
+  for (const id of ids(next.data.pins)) next.pickPin(event({ id }));
+  next.savePins();
+  await next.onPullDownRefresh();
+  assert.deepEqual(next.data.pins, []);
+  next.editPins();
+  session.userId = "other-admin";
+  env.setToken("different-token");
+  await next.onShow();
+  assert.ok(!next.data.sheet);
+  assert.deepEqual(ids(next.data.pins), ["mahjong", "meetups", "notebook", "memes"]);
+  assert.ok(env.requests.every(r => r.method === "GET"));
+});
+
+test("settings sheet confirms the real revision, refreshes pins and preserves the filtered list", async () => {
+  const item = entry("notebook", "笔记本", { audience: "signed_in" });
+  const { page, env } = await featureList([item], {
+    "PUT /mini-admin/features/notebook": ({ data }) => ({ feature: { ...item, ...data, revision: data.revision + 1 } }),
+  });
+  page.editSearch(event({}, { value: "编辑笔记" }));
+  page.openSettings(event({ id: "notebook" }));
+  page.togglePlacement(event({ id: "home" }));
+  page.changeAudience(event({ audience: "vip" }));
+  page.changeMaintenance(event({}, { value: true }));
+  const cancel = page.closeSheet();
+  env.confirm(false);
+  await cancel;
+  assert.ok(page.data.changed);
+  const publishing = page.publish();
+  env.confirm();
+  await publishing;
+  assert.deepEqual(env.requests.at(-1).data, { enabled: true, visiblePlacements: ["discover", "recent"],
+    maintenance: true, audience: "vip", revision: 3 });
+  assert.ok(!page.data.sheet);
+  assert.equal(page.data.pins[0].maintenance, true);
+  assert.equal(page.data.search, "编辑笔记");
+  assert.equal(page.data.items[0].revision, 4);
+  const disable = page.toggleFeature(event({ id: "notebook" }));
+  env.confirm();
+  await disable;
+  assert.equal(env.requests.at(-1).data.revision, 4);
+  assert.equal(page.data.items[0].enabled, false);
+  assert.equal(page.data.pins[0].enabled, false);
+});
+
+test("a refresh keeps the draft revision but reset uses the latest server settings", async () => {
+  const features = [entry("notebook", "笔记本")];
+  const { page, session } = await featureList(features);
+  page.openSettings(event({ id: "notebook" }));
+  page.changeAudience(event({ audience: "vip" }));
+  features[0] = { ...features[0], revision: 4, maintenance: true };
+  await page.onShow();
+  assert.equal(page.data.draft.audience, "vip");
+  assert.equal(page.data.draft.revision, 3);
+  page.resetDraft();
+  assert.equal(page.data.draft.revision, 4);
+  assert.equal(page.data.draft.maintenance, true);
+  assert.equal(page.data.changed, false);
+  session.permissions = [];
+  await page.onShow();
+  assert.equal(page.data.denied, true);
+  assert.equal(page.data.feature, null);
+  assert.equal(page.data.draft, null);
+  assert.deepEqual(page.data.pins, []);
+});
+
 async function templateEditor(owner) {
   const { defaults } = require("../utils/template-contract");
   const history = key => ({
