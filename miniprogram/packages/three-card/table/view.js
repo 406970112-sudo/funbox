@@ -2,6 +2,7 @@ const { formatCNY } = require("../../../utils/score-format");
 const { seatAvatar } = require("./avatars");
 const { assetUrl } = require("../../../utils/online-assets");
 const seats = {
+  2: [[50, 3]],
   3: [
     [22, 4],
     [78, 4],
@@ -41,6 +42,8 @@ const seats = {
     [86, 28],
     [86, 53],
   ],
+  // A full eight-player table can still be visible to a former candidate.
+  9: [[14, 56], [14, 30], [14, 3], [38, 1], [62, 1], [86, 3], [86, 30], [86, 56]],
 };
 // 座位从本人左侧顺时针排列，逆时针下家在本人右侧。
 const nextSeat = (seat, count) => (seat + count - 1) % count;
@@ -83,7 +86,8 @@ function summarize(records) {
       if (!list.has(p.id))
         list.set(p.id, {
           id: p.id, name: p.name, avatar: p.avatar, avatarPreset: p.avatarPreset, avatarUrl: p.avatarUrl,
-          count: 0, wins: 0, net: 0, bonus: 0,
+          // A candidate may receive an ID several hands before their first seat.
+          seatOrder: list.size, count: 0, wins: 0, net: 0, bonus: 0,
         });
       const row = list.get(p.id);
       row.net += p.net;
@@ -92,13 +96,14 @@ function summarize(records) {
       row.wins += Number(p.won);
     }
   return Array.from(list.values())
-    .sort((a, b) => b.net - a.net || a.id - b.id)
+    .sort((a, b) => b.net - a.net || a.seatOrder - b.seatOrder)
     .map(rankedScore);
 }
 function preview(totals, cents) {
   const rows = totals.map((p) => ({ ...p, amount: Math.floor(p.net * cents) }));
   let spare = -rows.reduce((sum, p) => sum + p.amount, 0);
-  const halves = rows.filter((p) => p.amount !== p.net * cents).sort((a, b) => a.id - b.id);
+  const halves = rows.filter((p) => p.amount !== p.net * cents)
+    .sort((a, b) => (a.seatOrder ?? a.id) - (b.seatOrder ?? b.id));
   for (const row of halves)
     if (spare > 0) {
       row.amount++;
@@ -154,9 +159,30 @@ function roundDetail(h) {
     bonuses: h.events.filter((e) => e.kind === "bonus" || e.kind === "transfer"),
   };
 }
+function waitingView(room, totals) {
+  const { viewer, rematch } = room;
+  const people = (room.waiting || []).map((p, i) => ({ ...p, ...seatAvatar(p), order: i + 1 }));
+  const open = room.limit - room.members.length;
+  const invited = people.filter(p => rematch?.invited?.includes(p.id)).map(p => ({
+    ...p, status: rematch.accepted?.includes(p.id) ? "已同意" : "待回应",
+  }));
+  const queued = people.some(p => p.id === viewer?.id);
+  const invitedMe = invited.some(p => p.id === viewer?.id);
+  const ready = invitedMe && !!rematch.accepted?.includes(viewer.id);
+  let tip = "本局已开始，可候补下一局";
+  if (!open) tip = "牌桌已满";
+  else if (invitedMe) tip = ready ? "已确认，等待发牌" : "房主邀请你下一局入座";
+  else if (queued) tip = room.hand?.turn < 0 ? "本局结束，等待房主邀请" : "已加入候补，等待房主邀请";
+  return {
+    viewer: !!viewer, people, open, queued, invited, invitedMe, ready, tip,
+    pending: rematch?.no < 0,
+    returning: !!viewer && totals.some(p => p.id === viewer.id),
+  };
+}
 function project(room) {
   const { me, members, hand: h, rematch } = room;
   const totals = summarize(room.records);
+  const wait = waitingView(room, totals);
   const data = {
     mode: room.final ? "final" : h ? "table" : "lobby",
     host: me === 0,
@@ -171,7 +197,8 @@ function project(room) {
       .map((h) => ({ number: h.number, winner: h.winners.map((i) => h.players[i].name).join("、"), pot: h.pot }))
       .reverse(),
     members: members.map((m, i) => ({ ...m, i, ...seatAvatar(m) })),
-    self: members[me],
+    self: wait.viewer ? { ...room.viewer, ...seatAvatar(room.viewer) } : members[me],
+    wait,
     hand: null,
     final: room.final ? { ...resultData(room), excluded: room.final.excluded, rounded: room.final.rounded } : null,
   };
@@ -200,7 +227,7 @@ function project(room) {
             : "待回应"
         : p.out || p.last,
   }));
-  const mine = players[me];
+  const mine = wait.viewer ? { i: -1, seen: false, acting: false, out: "" } : players[me];
   mine.tier = mine.kind === "豹子" || mine.kind === "顺金" ? "gold" : mine.kind === "金花" ? "jade" : "";
   const active = players.filter((p) => !p.out);
   const max = room.cap * (mine.seen ? 1 : 0.5),
@@ -208,12 +235,19 @@ function project(room) {
   const raises = [];
   for (let v = Math.floor(cost) + 1; v < max && raises.length < 10; v++) raises.push(v);
   if (max > cost) raises.push(max);
-  const others = seats[members.length].map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
+  const positions = seats[members.length + (wait.viewer ? 1 : 0)];
+  const others = positions.map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
+  // 比牌时按牌桌顺序收拢空位，提交时仍使用原座位号。
+  const targets = wait.viewer ? [] : others.filter((p) => !p.out).map((p, index, live) => {
+    const [x, y] = seats[live.length + 1][index];
+    return { ...p, x, y };
+  });
+  const canCompare = mine.acting && !mine.out && h.round > 1 && targets.length > 0;
   // Seat indices can change in the lobby. Match the first pot winner by member ID.
   const previous = room.records.find((record) => record.number === h.number - 1);
   const dealerId = previous?.players[previous.winners[0]]?.id;
   const dealer = Math.max(0, players.findIndex((player) => player.id === dealerId));
-  const responders = rematch ? players : active;
+  const responders = rematch ? players.concat(wait.invited) : active;
   data.hand = {
     number: h.number,
     dealer,
@@ -230,10 +264,11 @@ function project(room) {
     cost,
     max,
     raises,
-    canVote: h.round > 1 && h.level * 2 === room.cap && !h.proposed,
+    canCompare,
+    canVote: canCompare && !h.choosing && h.level * 2 === room.cap && !h.proposed,
     capped: room.cap === h.level * 2,
     proposed: h.proposed,
-    targets: active.filter((p) => p.i !== me),
+    targets,
     status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",
     result: ended ? roundDetail(h) : null,
     next: ended ? players[nextSeat(h.winners[0], players.length)].name : "",
@@ -244,10 +279,12 @@ function project(room) {
       ? {
           id: poll.id,
           deadline: poll.deadline || 0,
-          yes: poll.yes.length,
+          yes: poll.yes.length + (rematch?.accepted?.length || 0),
           people: responders,
           declined: poll.no >= 0 ? players[poll.no].name : "",
-          canReply: poll.no < 0 && !poll.yes.includes(me) && (!!rematch || !mine.out),
+          canReply: wait.viewer
+            ? wait.invitedMe && !wait.ready
+            : poll.no < 0 && !poll.yes.includes(me) && (!!rematch || !mine.out),
         }
       : null,
   };

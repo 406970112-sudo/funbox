@@ -47,6 +47,9 @@ type BattleEvent struct {
 	Bonus  string  `json:"bonus,omitempty"`
 }
 type BattlePoll struct {
+	// Rematch guests have member IDs, not indices in the finished hand.
+	Invited   []int `json:"invited,omitempty"`
+	Accepted  []int `json:"accepted,omitempty"`
 	ID        int64 `json:"id"`
 	Yes       []int `json:"yes"`
 	No        int   `json:"no"`
@@ -144,6 +147,11 @@ func (r *battleRoom) deal(now int64) error {
 	if err != nil {
 		return err
 	}
+	r.beginHand(now, cards)
+	return nil
+}
+
+func (r *battleRoom) beginHand(now int64, cards [][]int) {
 	first := 0
 	if n := len(r.Records); n > 0 {
 		last := r.Records[n-1]
@@ -168,7 +176,6 @@ func (r *battleRoom) deal(now int64) error {
 	r.Hand = h
 	r.Counterclockwise = true
 	r.Continue = nil
-	return nil
 }
 
 // Use seat indices and exact paid amounts for broadcasts. Text is only for the ledger.
@@ -298,6 +305,12 @@ func (h *BattleHand) resume(now int64, seat int, reason string) {
 }
 func (r *battleRoom) expire(now int64) bool {
 	if v := r.Continue; v.expired(now) {
+		if len(v.Yes) == len(r.Members) {
+			// Only guests are outstanding. Skip them and deal to confirmed players.
+			if err := r.tryRematch(now); err == nil {
+				return true
+			}
+		}
 		// Vote indices belong to the finished hand. Keep its records intact and
 		// compact the lobby seats in their original order, not response order.
 		for i := len(r.Members) - 1; i > 0; i-- {
@@ -354,7 +367,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 	if h.Turn != i {
 		return ErrNotYourTurn
 	}
-	if h.Choosing {
+	if h.Choosing || c.Action == "compare" {
 		switch c.Action {
 		case "cancelDuel":
 			h.log(now, "cancel", p.Name+" 取消比牌，已扣分数留在底池")
@@ -365,6 +378,12 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 			other := &h.Players[*c.Target]
 			if other.Out != "" {
 				return ErrInvalidState
+			}
+			// New clients select locally. A legacy startDuel already paid for this turn.
+			if !h.Choosing {
+				if err := r.placeBet(i, BattleCommand{Action: "startDuel"}, now); err != nil {
+					return err
+				}
 			}
 			h.log(now, "challenge", p.Name+" 向 "+other.Name+" 发起比牌").Target = *c.Target
 			winner, loser := p, other
@@ -411,34 +430,9 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		p.Out = "弃牌"
 		h.log(now, "fold", p.Name+" 弃牌")
 	case "call", "raise", "startDuel":
-		rate, mode := 1.0, "闷牌"
-		if p.Seen {
-			rate, mode = 2, "看牌"
+		if err := r.placeBet(i, c, now); err != nil {
+			return err
 		}
-		price := h.Level * rate
-		label := "跟注"
-		if c.Action == "raise" {
-			if c.Price <= price || c.Price > float64(r.Cap)*rate/2 || math.Trunc(c.Price*2/rate) != c.Price*2/rate {
-				return ErrInvalidInput
-			}
-			label = "加注"
-			price = c.Price
-			h.Level = price / rate
-		} else if c.Action == "startDuel" {
-			if h.Round < 2 {
-				return ErrInvalidState
-			}
-			label = "比牌扣分"
-			h.Choosing = true
-		}
-		if h.Round == 1 && !p.Seen {
-			p.Eligible = true
-		}
-		p.Paid += price
-		p.Net -= price
-		h.Pot += price
-		p.Last = fmt.Sprintf("%s %g", label, price)
-		h.log(now, c.Action, p.Name+" "+mode+p.Last+" 分").Amount = price
 		if h.Choosing {
 			return nil
 		}
@@ -446,5 +440,39 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		return ErrInvalidState
 	}
 	r.advance(now)
+	return nil
+}
+
+func (r *battleRoom) placeBet(i int, c BattleCommand, now int64) error {
+	h := r.Hand
+	p := &h.Players[i]
+	rate, mode := 1.0, "闷牌"
+	if p.Seen {
+		rate, mode = 2, "看牌"
+	}
+	price := h.Level * rate
+	label := "跟注"
+	if c.Action == "raise" {
+		if c.Price <= price || c.Price > float64(r.Cap)*rate/2 || math.Trunc(c.Price*2/rate) != c.Price*2/rate {
+			return ErrInvalidInput
+		}
+		label = "加注"
+		price = c.Price
+		h.Level = price / rate
+	} else if c.Action == "startDuel" {
+		if h.Round < 2 {
+			return ErrInvalidState
+		}
+		label = "比牌扣分"
+		h.Choosing = true
+	}
+	if h.Round == 1 && !p.Seen {
+		p.Eligible = true
+	}
+	p.Paid += price
+	p.Net -= price
+	h.Pot += price
+	p.Last = fmt.Sprintf("%s %g", label, price)
+	h.log(now, c.Action, p.Name+" "+mode+p.Last+" 分").Amount = price
 	return nil
 }

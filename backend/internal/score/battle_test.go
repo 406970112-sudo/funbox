@@ -186,6 +186,55 @@ func TestBattleDirectCallRaiseDuelAndTimeout(t *testing.T) {
 	}
 }
 
+func TestBattleConfirmDuel(t *testing.T) {
+	for _, seen := range []bool{false, true} {
+		r := testBattle(t, 4)
+		h := r.Hand
+		h.Turn = 1
+		h.Players[1].Seen = seen
+		h.Players[1].Cards = []int{12, 25, 38}
+		h.Players[0].Cards = []int{0, 16, 32}
+		h.Players[2].Out = "弃牌"
+		h.Level = 2.5
+		before := len(h.Events)
+		target := 0
+		cmd := BattleCommand{Action: "compare", Target: &target}
+		if err := r.move(1, cmd, 100); !errors.Is(err, ErrInvalidState) {
+			t.Fatal("round one", err)
+		}
+		h.Round = 2
+		if err := r.move(1, BattleCommand{Action: "compare"}, 100); !errors.Is(err, ErrInvalidInput) {
+			t.Fatal("missing target", err)
+		}
+		for _, bad := range []int{-1, 1, 2, 4} {
+			if err := r.move(1, BattleCommand{Action: "compare", Target: &bad}, 100); err == nil {
+				t.Fatal("accepted invalid target", bad)
+			}
+		}
+		if h.Choosing || h.Pot != 4 || len(h.Events) != before || h.Turn != 1 {
+			t.Fatal("invalid comparison changed the turn or charged points")
+		}
+		if err := r.move(1, cmd, 100); err != nil {
+			t.Fatal(err)
+		}
+		cost := h.Level
+		if seen {
+			cost *= 2
+		}
+		if h.Choosing || h.Turn != 3 || h.Pot != 4+cost || h.Players[1].Paid != 1+cost || h.Players[1].Net != -1-cost || h.Players[0].Out != "比牌出局" {
+			t.Fatalf("incorrect direct comparison: %+v", h)
+		}
+		events := h.Events[before:]
+		if len(events) != 3 || events[0].Kind != "startDuel" || events[0].Amount != cost ||
+			events[1].Kind != "challenge" || events[1].Target != 0 || events[2].Kind != "duel" {
+			t.Fatalf("incorrect comparison events: %+v", events)
+		}
+		if err := r.move(1, cmd, 101); err == nil || h.Pot != 4+cost {
+			t.Fatal("repeated confirmation charged points")
+		}
+	}
+}
+
 func TestBattleBonusWithoutWinning(t *testing.T) {
 	r := testBattle(t, 5)
 	h := r.Hand

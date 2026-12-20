@@ -36,7 +36,7 @@
         <button class="row" data-sheet="rules" bindtap="openSheet">{{tpl.sections.entry.rules}}<text>›</text></button>
         <button wx:if="{{!online}}" class="row" data-action="restart" bindtap="confirmAction">重新开局<text>›</text></button>
         <button wx:if="{{!online}}" class="row" data-action="quit" bindtap="confirmAction">返回大厅<text>›</text></button>
-        <button class="row danger" data-action="resign" bindtap="confirmAction">{{local ? (next === 'red' ? '红方认输' : '黑方认输') : '认输'}}<text>›</text></button>
+        <button class="row danger" data-action="resign" bindtap="confirmAction">认输<text>›</text></button>
       </view>
     </block>
   </view>

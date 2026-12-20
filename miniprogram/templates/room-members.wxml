@@ -19,6 +19,16 @@
           <button class="rm-action" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="openMahjongHandover">{{handoverPending && !handoverPending.expired ? '查看换人邀请' : '换人接手'}}</button>
           <button class="rm-action" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="openMahjongHostTransfer">{{pendingMahjongHost ? '查看房主邀请' : '移交房主'}}</button>
         </view>
+        <block wx:if="{{memberList.battle && wait.people.length}}">
+          <view class="rm-label">候补 · {{wait.people.length}} 人</view>
+          <view wx:for="{{wait.people}}" wx:key="id" class="rm-row">
+            <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rm-avatar'}}"/>
+            <view class="rm-copy"><view class="rm-name">{{item.name}}</view><view class="rm-sub">{{hand.ended ? '等待入座' : '本局结束后可邀请'}}</view></view>
+            <text class="rm-sub">第 {{item.order}} 位</text>
+          </view>
+          <button wx:if="{{hand.ended && !wait.pending}}" class="rm-action" bindtap="openWaiting">邀请候补入座</button>
+          <view class="rm-label">已入座</view>
+        </block>
         <block wx:if="{{memberList.unseated.length}}">
           <view class="rm-label">未入座 · {{memberList.unseated.length}} 人</view>
           <view wx:for="{{memberList.unseated}}" wx:key="id" class="rm-row">

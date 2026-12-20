@@ -11,7 +11,7 @@ function listPractice(id, from) {
 }
 
 function savePractice(id, game, finishedAt) {
-  if (!id || !["ai", "local"].includes(game.mode) || game.phase !== "result") return;
+  if (!id || game.mode !== "ai" || game.phase !== "result") return;
   const chess = game.gameType === "xiangqi";
   const record = {
     id: (chess ? "local-xq-" : "local-") + finishedAt, gameType: chess ? "xiangqi" : "gomoku", finishedAt,

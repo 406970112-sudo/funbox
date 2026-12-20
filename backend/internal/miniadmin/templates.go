@@ -363,6 +363,8 @@ func scanRevision(row interface{ Scan(...any) error }) (TemplateRevision, error)
 			delete(block, "banquet")
 		case r.Page == "game.gomoku" && block["type"] == "modes":
 			delete(block, "local")
+		case r.Page == "game.xiangqi" && block["type"] == "seats":
+			delete(block, "sameScreen")
 		}
 	}
 	r.Contract, r.Actions, err = validateTemplate(r.Page, r.Spec, r.Cover)

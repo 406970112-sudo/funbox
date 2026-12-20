@@ -144,7 +144,7 @@ test("3～8 人每个视角都只有一个行动标记，倒计时按截止时�
       r.hand.round = 2;
       const seen = project(r).hand;
       assert.equal(seen.mine.cards.map((c) => c.rank + c.suit).join(" "), "2♦ 10♠ A♥");
-      assert.equal(seen.canVote, true);
+      assert.equal(seen.canVote, i === 0);
       assert.equal(seen.cost, 10);
       assert.equal(seen.max, 10);
       r.hand.vote = { id: 55, yes: [0], no: -1 };
@@ -194,7 +194,8 @@ test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后�
   const actions = markup => [...markup.matchAll(/<button\b[^>]*data-sheet="(\w+)"[^>]*bindtap="open"/g)].map(m => m[1]);
   assert.deepEqual(actions(bar), ["scores"]);
   assert.match(bar, /bindtap="toggleMore"/);
-  assert.deepEqual(actions(menu), ["history", "rules", "rate"]);
+  assert.deepEqual(actions(menu), ["history", "rules", "propose", "rate"]);
+  assert.match(menu, /wx:if="{{hand.canVote && left}}" class="menu-link" data-sheet="propose"/);
   assert.match(menu, /<button wx:if="{{host}}"[^>]*data-sheet="rate"/);
   const open = sheet => {
     page.open({ currentTarget: { dataset: { sheet } } });
@@ -511,7 +512,8 @@ test("行动栏按弃牌、比牌、加注、跟注排列，跟注显示应付�
   const buttons = [...controls.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(m => m[0]);
   assert.equal(buttons.length, 4);
   assert.match(buttons[0], /data-action="fold".*bindtap="danger"/);
-  assert.match(buttons[1], /data-sheet="duels".*hand.round === 1/);
+  assert.match(buttons[1], /bindtap="selectOpponent".*!hand.canCompare/);
+  assert.doesNotMatch(markup, /data-sheet="duels"|data-action="startDuel"/);
   assert.match(buttons[2], /data-sheet="raise".*hand.capped.*>加注</);
   assert.match(buttons[3], /data-action="call".*bindtap="action".*{{region.call}} {{hand.cost}} 分/);
   const sheets = read(table + "sheets.wxml");
@@ -572,10 +574,10 @@ test("牌局版本变化或行动超时后，旧的弃牌确认不能提交", as
   assert.deepEqual(sent, ["sync"]);
 });
 
-test("选比牌对手期间不能弃牌，取消比牌仍走原生确认", async t => {
+test("旧版已扣分的回合重连后恢复选人，取消比牌仍走原生确认", async t => {
   const page = mountBattle(t);
   const room = game(3);
-  room.hand.choosing = true;
+  Object.assign(room.hand, { round: 2, level: 5, choosing: true });
   page.receive({ ...room, version: 1, now: 0 });
   page.dismiss();
   const modals = [];
@@ -585,7 +587,9 @@ test("选比牌对手期间不能弃牌，取消比牌仍走原生确认", async
   };
   await page.confirmExit("fold");
   assert.equal(page.data.sheet, "");
-  await page.confirmExit("cancelDuel");
+  assert.equal(page.data.duel.target, -1);
+  assert.equal(page.data.hand.canVote, false);
+  await page.cancelCompare();
   assert.deepEqual(modals, ["取消比牌"]);
 });
 
@@ -676,7 +680,7 @@ test("看牌后跟注翻倍、加注只允许整数，换人后不能提交旧�
   await page.action({ currentTarget: { dataset: { action: "call" } } });
 });
 
-test("跟注或加注立即换人，比牌单独扣分以后才选对手", async (t) => {
+test("跟注或加注立即换人，比牌选人不扣分，连续确认只发一次", async (t) => {
   const page = mountBattle(t);
   const r = game(3);
   page.receive({ ...r, version: 1, now: 0 });
@@ -686,11 +690,7 @@ test("跟注或加注立即换人，比牌单独扣分以后才选对手", async
     const next = structuredClone(page.room);
     next.version = cmd.version + 1;
     next.now = 0;
-    if (cmd.action === "startDuel") next.hand.choosing = true;
-    else {
-      next.hand.turn = 1;
-      next.hand.choosing = false;
-    }
+    next.hand.turn = 1;
     return next;
   };
   const tap = (dataset) => ({ currentTarget: { dataset } });
@@ -709,17 +709,117 @@ test("跟注或加注立即换人，比牌单独扣分以后才选对手", async
   assert.equal(page.data.sheet, "");
   assert.equal(page.data.hand.turn, 1);
   myTurn(3);
-  page.open(tap({ sheet: "duels" }));
-  await page.action(tap({ action: "startDuel" }));
-  assert.equal(page.data.sheet, "compare");
-  page.select(tap({ n: 2 }));
+  page.selectOpponent(tap({}));
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.duel.target, -1);
   await page.compare();
+  page.selectOpponent(tap({ n: 1 }));
+  page.selectOpponent(tap({ n: 2 }));
+  assert.equal(sent.length, 2);
+  await Promise.all([page.compare(), page.compare()]);
+  assert.equal(page.data.duel, null);
   assert.deepEqual(
     sent.map((c) => c.action),
-    ["call", "raise", "startDuel", "compare"],
+    ["call", "raise", "compare"],
   );
   assert.equal(sent.at(-1).target, 2);
   assert.equal(sent.at(-1).price, undefined);
+});
+
+test("仅剩一位对手时自动选中原座位 0，取消后不扣分、不换人、不重置计时", t => {
+  const page = mountBattle(t);
+  const room = game(4, 2);
+  Object.assign(room.hand, { round: 2, turn: 2 });
+  room.hand.players[1].out = "弃牌";
+  room.hand.players[3].out = "比牌出局";
+  page.receive({ ...room, version: 1, now: 12500 });
+  const sent = [];
+  page.send = (action, fields) => sent.push([action, fields]);
+  page.selectOpponent({ currentTarget: { dataset: {} } });
+  assert.equal(page.data.hand.others.length, 3);
+  assert.deepEqual(page.data.hand.targets.map(p => [p.i, p.x]), [[0, 50]]);
+  assert.equal(page.data.duel.target, 0);
+  page.cancelCompare();
+  assert.equal(page.data.duel, null);
+  assert.equal(page.data.hand.turn, 2);
+  assert.equal(page.data.left, 18);
+  assert.deepEqual(sent, []);
+  page.selectOpponent({ currentTarget: { dataset: { n: 0 } } });
+  page.compare();
+  assert.deepEqual(sent, [["compare", { target: 0 }]]);
+});
+
+test("八人桌按本人视角只列可比玩家，切换对手、状态同步和换人均校验选择", t => {
+  const page = mountBattle(t);
+  const room = game(8, 5);
+  const choose = n => page.selectOpponent({ currentTarget: { dataset: { n } } });
+  const sync = version => page.receive({ ...structuredClone(room), version, now: version * 1000 });
+  page.send = () => assert.fail("不能提交失效的比牌");
+  room.hand.turn = 5;
+  sync(1);
+  choose(6);
+  assert.equal(page.data.duel, null);
+  room.hand.round = 2;
+  room.hand.players[7].out = "超时弃牌";
+  room.hand.players[2].out = "比牌出局";
+  sync(2);
+  assert.deepEqual(page.data.hand.targets.map(p => p.i), [6, 0, 1, 3, 4]);
+  for (const i of [5, 7, 2]) choose(i);
+  assert.equal(page.data.duel, null);
+  choose(6);
+  choose(0);
+  sync(3);
+  assert.equal(page.data.duel.target, 0);
+  room.hand.players[0].out = "弃牌";
+  sync(4);
+  assert.equal(page.data.duel.target, -1);
+  page.compare();
+  choose(1);
+  page.offset = 30000 - Date.now();
+  page.compare();
+  room.hand.turn = 4;
+  sync(5);
+  assert.equal(page.data.duel, null);
+  choose(1);
+  page.compare();
+  assert.equal(page.data.duel, null);
+});
+
+test("全场比牌仅在本人第二轮起封顶后开放，关闭确认保留选人，发起表决后清除选人", t => {
+  const page = mountBattle(t);
+  const room = game(5);
+  room.hand.round = 2;
+  const sync = version => page.receive({ ...structuredClone(room), version, now: 1000 });
+  const propose = { currentTarget: { dataset: { sheet: "propose", action: "propose" } } };
+  const sent = [];
+  page.send = action => sent.push(action);
+  sync(1);
+  page.open(propose);
+  assert.equal(page.data.sheet, "");
+  room.hand.level = 5;
+  sync(2);
+  page.selectOpponent({ currentTarget: { dataset: { n: 3 } } });
+  page.toggleMore();
+  page.open(propose);
+  assert.equal(page.data.moreOpen, false);
+  assert.equal(page.data.sheet, "propose");
+  page.dismiss();
+  assert.equal(page.data.duel.target, 3);
+  assert.deepEqual(sent, []);
+  page.toggleMore();
+  page.open(propose);
+  page.action(propose);
+  assert.deepEqual(sent, ["propose"]);
+  room.hand.vote = { id: 3, yes: [0], no: -1 };
+  room.hand.proposed = true;
+  sync(3);
+  assert.equal(page.data.duel, null);
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.hand.canVote, false);
+  room.hand.vote = null;
+  sync(4);
+  assert.equal(page.data.hand.canCompare, true);
+  assert.equal(page.data.hand.canVote, false);
 });
 
 test("牌桌从零累计净分，实时扣除投入，局末只计一次", () => {
@@ -1856,4 +1956,172 @@ test("牌桌交互特效：行动光环、按钮按压态、牌型分级、封�
   assert.match(effectsWxss, /\.showdown:not\(\.verdict\) \.strike/);
   assert.match(effectsWxss, /\.verdict \.victory/);
   assert.match(effectsWxss, /\.winner-halo/);
+});
+
+const waitingGuests = [
+  { id: 11, name: "阿森", avatarPreset: "panda" },
+  { id: 18, name: "团子", avatarPreset: "fox" },
+  { id: 24, name: "小雨", avatarPreset: "cat" },
+];
+const waitEvent = dataset => ({ currentTarget: { dataset } });
+
+test("旁观不占座，好友能加入、取消退出、退出并在满桌后继续查看所有座位", async t => {
+  const page = mountBattle(t);
+  const viewer = waitingGuests[2];
+  const start = { ...game(4, -1), version: 2, now: 1000, limit: 6, viewer };
+  const calls = [];
+  page.api.send = async command => {
+    calls.push(command.action);
+    const waiting = command.action === "queue" ? [viewer] : [];
+    return { ...start, waiting, version: command.version + 1, waitBase: 2 };
+  };
+  page.receive(start);
+  assert.equal(page.data.self.id, viewer.id);
+  assert.equal(page.data.wait.open, 2);
+  assert.equal(page.data.hand.others.length, 4);
+  assert.equal(page.data.hand.mine.acting, false);
+  assert.equal(page.data.chatReady, false);
+  assert.equal(page.data.hand.canCompare, false);
+  page.open(waitEvent({ sheet: "waitList" }));
+  await page.joinWait();
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.wait.queued, true);
+  page.confirmWaitExit();
+  assert.equal(page.data.waitExit, true);
+  page.cancelWaitExit();
+  await page.leaveWait();
+  page.confirmWaitExit();
+  await page.leaveWait();
+  assert.deepEqual(calls, ["queue", "unqueue"]);
+  assert.equal(page.data.wait.queued, false);
+  for (let n = 3; n <= 8; n++) {
+    const { hand, wait } = project({ ...game(n, -1), viewer, limit: 8 });
+    assert.equal(hand.others.length, n);
+    assert.equal(new Set(hand.others.map(p => p.i)).size, n);
+    assert.equal(wait.open, 8 - n);
+  }
+});
+
+test("候补名单变更不打断原桌弃牌确认，房主只能在空位范围内邀请目前仍在排队的好友", async t => {
+  const page = mountBattle(t);
+  const notices = [];
+  wx.showToast = o => notices.push(o.title);
+  const playing = { ...game(4), version: 3, limit: 6, now: 1000 };
+  page.receive(playing);
+  await page.confirmExit("fold");
+  page.receive({ ...playing, waiting: waitingGuests, waitBase: 3, version: 4 });
+  assert.equal(page.data.sheet, "fold");
+  const end = { ...rematchRoom(4), me: 0, rematch: null, limit: 6, waiting: waitingGuests };
+  page.receive(end);
+  assert.equal(page.data.sheet, "result");
+  page.action(waitEvent({ action: "rematch" }));
+  assert.equal(page.data.sheet, "waitPick");
+  for (const { id } of waitingGuests) page.pickWaiting(waitEvent({ id }));
+  assert.equal(page.data.pickedCount, 2);
+  assert.equal(notices.at(-1), "最多可邀请 2 人");
+  page.receive({ ...end, waiting: waitingGuests.slice(1), version: 11, waitBase: 10 });
+  assert.equal(page.data.pickedCount, 1);
+  const commands = [];
+  page.send = (action, fields) => commands.push({ action, ...fields });
+  await page.inviteWaiting(waitEvent({}));
+  assert.deepEqual(commands, [{ action: "rematch", ids: [18] }]);
+  wx.showModal = ({ success }) => success({ confirm: true });
+  await page.inviteWaiting(waitEvent({ original: "yes" }));
+  assert.deepEqual(commands[1], { action: "rematch", ids: [] });
+  page.receive({ ...end, version: 12, waiting: [] });
+  assert.equal(page.data.sheet, "result");
+  page.action(waitEvent({ action: "rematch" }));
+  assert.deepEqual(commands[2], { action: "rematch" });
+});
+
+test("续局只弹给受邀候补，重连保持确认状态，确认后发牌才取得座位", async t => {
+  const page = mountBattle(t);
+  const viewer = waitingGuests[2];
+  const end = { ...rematchRoom(4), me: -1, limit: 6, waiting: waitingGuests, viewer };
+  const poll = { ...end.rematch, invited: [11, 24], accepted: [11] };
+  const notices = [];
+  wx.showToast = o => notices.push(o.title);
+  page.receive(end);
+  assert.equal(page.data.sheet, "");
+  page.confirmWaitExit();
+  page.receive({ ...end, rematch: { ...poll, id: 11 }, version: 11 });
+  assert.equal(page.data.waitExit, false);
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.hand.poll.people.length, 6);
+  assert.equal(page.data.hand.poll.yes, 2);
+  page.dismiss();
+  page.open(waitEvent({ sheet: "poll" }));
+  const accepted = { ...end, rematch: { ...poll, id: 11, accepted: [11, 24] }, version: 12, now: 6000 };
+  page.api.send = async cmd => {
+    assert.equal(cmd.action, "waitReply");
+    assert.equal(cmd.poll, 11);
+    assert.equal(cmd.yes, true);
+    return accepted;
+  };
+  await page.respond(reply("yes"));
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.wait.ready, true);
+  assert.equal(page.data.me, -1);
+  assert.equal(page.data.hand.poll.canReply, false);
+  page.room = null;
+  page.receive(accepted);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.left, 29);
+  const dealt = game(6, 5);
+  dealt.hand.number = 2;
+  dealt.members[5] = viewer;
+  Object.assign(dealt.hand.players[5], viewer);
+  page.receive({ ...dealt, now: 7000, version: 13, records: end.records, chatEnabled: true });
+  assert.equal(page.data.me, 5);
+  assert.equal(page.data.chatReady, true);
+  assert.equal(page.data.hand.mine.balance, -1);
+  assert.equal(page.data.wait.viewer, false);
+  assert.match(notices.at(-1), /已入座/);
+});
+
+test("候补明确选择跳过本局不会退出房间，也不会显示回应超时", async t => {
+  const page = mountBattle(t);
+  const end = rematchRoom(3), viewer = waitingGuests[1];
+  const notices = [];
+  wx.showToast = o => notices.push(o.title);
+  page.receive({ ...end, me: -1, limit: 4, viewer, waiting: [viewer], rematch: { ...end.rematch, invited: [viewer.id] } });
+  const next = game(3, -1);
+  next.hand.number = 2;
+  page.api.send = async cmd => {
+    assert.equal(cmd.action, "waitReply");
+    assert.equal(cmd.yes, false);
+    return { ...next, limit: 4, viewer, waiting: [viewer], records: end.records, now: 6000, version: 11 };
+  };
+  await page.respond(reply("no"));
+  assert.equal(page.data.exitPoll, 0);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.wait.queued, true);
+  assert.doesNotMatch(notices.join(""), /超时|退出房间/);
+});
+
+test("开局后仅未满桌房主可继续分享候补入口，普通邀请仍使用现有路径", t => {
+  const page = mountBattle(t);
+  const invite = "aB_-123456789012345678";
+  page._tplPlacement = "home";
+  page.room = { ...game(3), invite, limit: 4 };
+  const card = page.onShareAppMessage();
+  assert.match(card.title, /候补/);
+  assert.deepEqual(inviteFrom(card.path), { from: "home", invite });
+  page.room.me = 1;
+  assert.equal(inviteFrom(page.onShareAppMessage().path), null);
+  page.room.me = 0;
+  page.room.limit = 3;
+  assert.equal(inviteFrom(page.onShareAppMessage().path), null);
+});
+
+test("候补先拿到编号、后入座时，战绩同分和半分补齐按首次上桌顺序展示", () => {
+  const r = game(5);
+  const players = r.hand.players.map((p, i) => ({
+    ...p, id: [1, 2, 3, 22, 18][i], net: [-1, 0, 0, 0.5, 0.5][i],
+  }));
+  r.records = [{ ...r.hand, players, winners: [3, 4] }];
+  r.hand = null;
+  const totals = project(r).totals;
+  assert.deepEqual(totals.slice(0, 2).map(p => p.id), [22, 18]);
+  assert.deepEqual(preview(totals, 1).slice(0, 2).map(p => p.amount), [1, 0]);
 });

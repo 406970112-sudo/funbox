@@ -81,6 +81,18 @@ test("首轮看牌对同桌保密，超时弃牌，重放过期指令不会重�
   assert.equal(send("sync").records.length, 1);
 });
 
+test("直接确认比牌只提交一次，无效对手不扣分", () => {
+  const { demo, create, send } = setup();
+  create();
+  for (const i of [0, 1, 2]) demo.step(i, { action: "call" });
+  const before = send("sync");
+  assert.throws(() => send("compare", { target: 0 }));
+  const next = send("compare", { target: 1 });
+  assert.equal(next.version, before.version + 1);
+  assert.equal(next.hand.pot, before.hand.pot + 1);
+  assert.deepEqual(next.hand.events.slice(-3).map(e => e.kind), ["startDuel", "challenge", "duel"]);
+});
+
 test("取消比牌与确认对手使用和线上播报一致的事件", () => {
   const { demo, create, send } = setup();
   create();

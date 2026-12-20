@@ -150,12 +150,12 @@ function roomView(room) {
     <div class="card seats">
       <h3>房间成员 · ${ready ? 2 : 1} / 2</h3>
       <div class="pair"><div>${face('host')}<b>${esc(me)}（我）</b><small>房主</small></div><em>VS</em>
-      <div>${ready ? face('friend') : glyph('invite','plus','邀请入座')}<b>${ready ? '阿梨' : '等待好友'}</b><small>${ready ? room.kind === 'local' ? '同屏对弈' : '已准备 · 模拟' : '待加入'}</small></div></div>
+      <div>${ready ? face('friend') : glyph('invite','plus','邀请入座')}<b>${ready ? '阿梨' : '等待好友'}</b><small>${ready ? '已准备 · 模拟' : '待加入'}</small></div></div>
       <p>${first === 'random' ? '随机先手' : firstChoices[first]} · ${limit ? '每步 ' : ''}${times[limit]} · 红方先行</p>
     </div>
     ${ready ? btn('playRoom','开始对战','primary') :
       '<div class="scan-tip">分享邀请链接，或让好友扫码加入</div>'
-      +btn('invite','邀请好友','primary')+btn('sit','两人同屏下棋','soft')}
+      +btn('invite','邀请好友','primary')}
     ${btn('leave','解散房间','muted')}
   </div>`;
 }
@@ -224,7 +224,6 @@ function gameView(g, selected, hint) {
   const turn = turnAt(g.moves.length);
   const targets = g.legal.filter(m => m[0] === selected).map(m => m[1]);
   const status = g.finished ? outcomes[g.finished.result]
-    : g.local ? colorName(turn)+'方走棋'
     : turn === g.side ? (g.check ? '请应将' : '轮到你走') : g.mode === 'ai' ? '小橘思考中' : '等待好友';
   const tool = (a, k, label, off) => btn(a,icon(k)+label,'',off ? 'disabled' : '');
   const clock = `<span class="clock">${icon('time')}<time>${formatTime(g.elapsed())}</time></span>`;

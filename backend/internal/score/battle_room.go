@@ -36,6 +36,8 @@ type BattleCommand struct {
 	Poll      int64   `json:"poll"`
 	Target    *int    `json:"target"`
 	MemberID  int     `json:"memberId"`
+	Waitlist  bool    `json:"waitlist,omitempty"`
+	IDs       []int   `json:"ids,omitempty"`
 	Price     float64 `json:"price"`
 	Cents     int64   `json:"cents"`
 
@@ -80,7 +82,10 @@ type BattleState struct {
 // are persisted together in a single versioned SQLite row.
 type battleRoom struct {
 	BattleState
-	Actors       []string
+	Actors   []string
+	Watchers []battleWatcher `json:",omitempty"`
+	// Versions since this one contain only queue changes, never table actions.
+	WaitBase     int64 `json:",omitempty"`
 	NextID       int
 	LobbyVersion int64
 	Secret       string
@@ -97,6 +102,9 @@ type BattleRemoval struct {
 }
 type BattleView struct {
 	BattleState
+	Viewer         *BattleSeat     `json:"viewer,omitempty"`
+	Waiting        []BattleSeat    `json:"waiting,omitempty"`
+	WaitBase       int64           `json:"waitBase,omitempty"`
 	RemovedMembers []BattleRemoval `json:"removedMembers,omitempty"`
 	Scheduled      []int           `json:"scheduled,omitempty"`
 	Kicked         bool            `json:"kicked,omitempty"`
@@ -110,29 +118,51 @@ type BattleView struct {
 }
 
 func (r *battleRoom) view(i int, now int64) BattleView {
-	if i < 0 || r.Closed {
+	return r.roomView(i, -1, now)
+}
+
+func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
+	if (i < 0 && watcher < 0) || r.Closed || (watcher >= 0 && r.Final != nil) {
 		return BattleView{BattleState: BattleState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
 	}
-	v := BattleView{BattleState: r.BattleState, Me: i, Now: now}
+	v := BattleView{BattleState: r.BattleState, Me: i, Now: now, WaitBase: r.WaitBase}
+	if watcher >= 0 {
+		profile := r.Watchers[watcher].BattleSeat
+		v.Viewer = &profile
+	}
+	for _, w := range r.Watchers {
+		if w.Queued {
+			v.Waiting = append(v.Waiting, w.BattleSeat)
+		}
+	}
 	if i == 0 && r.Final == nil {
 		v.Invite = r.Secret
 		v.Scheduled = r.Scheduled
-		for _, member := range r.Removed {
+		for actor, member := range r.Removed {
+			if member.Allowed && r.watcher(actor) >= 0 {
+				continue
+			}
 			v.RemovedMembers = append(v.RemovedMembers, member)
 		}
 		slices.SortFunc(v.RemovedMembers, func(a, b BattleRemoval) int { return a.ID - b.ID })
 	}
 	if r.Hand != nil {
-		v.ChatEnabled = true
-		v.VoiceEpoch = r.LobbyVersion
 		h := *r.Hand
+		if i >= 0 {
+			v.ChatEnabled = true
+			v.VoiceEpoch = r.LobbyVersion
+		} else {
+			h.Choosing = false
+			h.Vote = nil
+		}
 		h.Players = slices.Clone(h.Players)
 		for j := range h.Players {
 			p := &h.Players[j]
-			if (i == j && p.Seen) || (h.Turn < 0 && (i == j || p.Out == "")) {
+			if i >= 0 && ((i == j && p.Seen) || (h.Turn < 0 && (i == j || p.Out == ""))) {
 				p.Kind = battleKinds[battleRank(p.Cards)[0]]
 			} else {
 				p.Cards = nil
+				p.Kind = ""
 			}
 		}
 		v.Hand = &h
@@ -162,6 +192,13 @@ func (r *battleRoom) drawAvatar(preferred string) (string, error) {
 		}
 		available = slices.DeleteFunc(available, func(id string) bool { return id == used })
 	}
+	// Prefer a different image from other visitors where possible.
+	free := slices.DeleteFunc(slices.Clone(available), func(id string) bool {
+		return slices.ContainsFunc(r.Watchers, func(w battleWatcher) bool { return w.AvatarURL == "" && w.AvatarPreset == id })
+	})
+	if len(free) > 0 {
+		available = free
+	}
 	if slices.Contains(available, preferred) {
 		return preferred, nil
 	}
@@ -173,50 +210,54 @@ func (r *battleRoom) drawAvatar(preferred string) (string, error) {
 }
 
 func (r *battleRoom) add(actor, name, avatarURL string) error {
+	if r.Hand != nil {
+		return ErrInvalidState
+	}
+	seat, err := r.newSeat(actor, name, avatarURL)
+	if err != nil {
+		return err
+	}
+	r.seat(actor, seat)
+	return nil
+}
+
+func (r *battleRoom) newSeat(actor, name, avatarURL string) (BattleSeat, error) {
 	former, returning := r.Removed[actor]
 	if returning {
 		if !former.Allowed {
-			return ErrRejoinApproval
+			return BattleSeat{}, ErrRejoinApproval
 		}
 		name = former.Name
 	}
-	if r.Hand != nil || r.Final != nil || r.Closed {
-		return ErrInvalidState
+	if r.Final != nil || r.Closed {
+		return BattleSeat{}, ErrInvalidState
 	}
 	if len(r.Members) >= r.Limit {
-		return ErrRoomFull
+		return BattleSeat{}, ErrRoomFull
 	}
 	if !validBattleName(name, battleNameLimit) {
-		return ErrInvalidInput
+		return BattleSeat{}, ErrInvalidInput
 	}
 	if slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Name == name }) {
-		return ErrNicknameConflict
+		return BattleSeat{}, ErrNicknameConflict
 	}
 	if r.reservedName(actor, name) {
-		return ErrNicknameConflict
+		return BattleSeat{}, ErrNicknameConflict
 	}
-	// Preserve the 0–7 slot for older clients, independent of the size of the preset pool.
-	slot := 0
-	for slices.ContainsFunc(r.Members, func(m BattleSeat) bool { return m.Avatar == slot }) {
-		slot++
-	}
-	seat := BattleSeat{ID: r.NextID + 1, Name: name, Ready: len(r.Members) == 0, Avatar: slot, AvatarURL: avatarURL}
+	seat := BattleSeat{ID: r.NextID + 1, Name: name, Ready: len(r.Members) == 0, AvatarURL: avatarURL}
 	if avatarURL == "" {
 		preset, err := r.drawAvatar(former.AvatarPreset)
 		if err != nil {
-			return err
+			return BattleSeat{}, err
 		}
 		seat.AvatarPreset = preset
 	}
 	if returning {
 		seat.ID = former.ID
-		delete(r.Removed, actor)
 	} else {
 		r.NextID = seat.ID
 	}
-	r.Members = append(r.Members, seat)
-	r.Actors = append(r.Actors, actor)
-	return nil
+	return seat, nil
 }
 
 // BattleSummary rounds only after adding up the entire room. Split fractional
@@ -309,7 +350,8 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 	}
 	// Another player's acceptance advances the version, but not the invitation.
 	rematchExit := c.Action == "leave" && c.Poll != 0
-	if !rematchExit && c.Action != "respond" && c.Action != "vote" && c.Action != "ready" && c.Version != r.Version {
+	if !rematchExit && c.Action != "respond" && c.Action != "vote" && c.Action != "ready" && c.Version != r.Version &&
+		(r.WaitBase == 0 || c.Version < r.WaitBase || c.Version > r.Version) {
 		return ErrVersionConflict
 	}
 	if i != 0 && slices.Contains([]string{"start", "return", "rematch", "settle", "close"}, c.Action) {
@@ -371,7 +413,7 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 			if r.Continue != nil && r.Continue.No < 0 {
 				return ErrInvalidState
 			}
-			r.Continue = &BattlePoll{ID: r.Version + 1, Yes: []int{0}, No: -1, Deadline: now + 30_000}
+			return r.inviteWaiting(c.IDs, now)
 		case "respond":
 			if !r.canReplyToRematch(i, c.Poll) {
 				return ErrVersionConflict
@@ -379,12 +421,11 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 			v := r.Continue
 			if !c.Yes {
 				v.No = i
+				v.Invited, v.Accepted = nil, nil
 				return nil
 			}
 			v.Yes = append(v.Yes, i)
-			if len(v.Yes) == len(r.Members) {
-				return r.deal(now)
-			}
+			return r.tryRematch(now)
 		}
 	case "close":
 		if len(r.Records) != 0 {
@@ -509,8 +550,8 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 		r.IdleUntil = deadline.Int64
 	}
-	i := slices.Index(r.Actors, actor)
-	if i < 0 && (c.Action != "join" || replay) {
+	i, watcher := slices.Index(r.Actors, actor), r.watcher(actor)
+	if i < 0 && watcher < 0 && (c.Action != "join" || replay) {
 		if _, kicked := r.Removed[actor]; kicked && c.Action == "sync" && c.Invite == "" {
 			v := r.view(-1, now)
 			v.Kicked = true
@@ -527,35 +568,55 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	}
 	changed := r.expire(now)
 	if changed {
+		r.WaitBase = 0
 		r.Version++
 	}
 	// Expiry can remove the caller or shift a retained seat. Never run a late
 	// command as the new occupant of the caller's old position.
 	removed := false
-	if formerSeats != nil && i >= 0 {
-		i = slices.Index(r.Actors, actor)
-		removed = i < 0
+	if changed {
+		wasSeated := i >= 0
+		i, watcher = slices.Index(r.Actors, actor), r.watcher(actor)
+		removed = wasSeated && i < 0
 	}
 	versionBeforeCommand := r.Version
+	waitOnly := false
 	var commandErr error
 	if !removed && !replay && c.Action != "sync" {
 		if c.Action == "join" {
 			if r.Closed || r.Final != nil {
 				return empty, nil, ErrRoomNotFound
 			}
-			if i < 0 {
+			// Restoring a spectator never takes a seat. A fresh, authenticated
+			// join after the host returns to the lobby uses normal lobby rules.
+			if i < 0 && (watcher < 0 || r.Hand == nil) {
 				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
 					return empty, nil, ErrPasswordInvalid
 				}
-				if err = r.add(actor, c.Name, c.AvatarURL); err != nil {
-					return empty, nil, err
+				waitOnly = r.Hand != nil
+				if waitOnly {
+					commandErr = r.watch(actor, c)
+				} else if watcher >= 0 {
+					if len(r.Members) >= r.Limit {
+						return empty, nil, ErrRoomFull
+					}
+					seat := r.Watchers[watcher].BattleSeat
+					r.Watchers = slices.Delete(r.Watchers, watcher, watcher+1)
+					r.seat(actor, seat)
+				} else {
+					commandErr = r.add(actor, c.Name, c.AvatarURL)
 				}
-				i = len(r.Members) - 1
+				if commandErr != nil {
+					return empty, nil, commandErr
+				}
 				changed = true
 				r.Version++
 			}
 		} else {
-			if !creating {
+			if watcher >= 0 {
+				waitOnly = c.Action == "queue" || c.Action == "unqueue"
+				commandErr = r.watchCommand(watcher, c, now)
+			} else if !creating {
 				commandErr = r.apply(i, c, now)
 			}
 			if commandErr == nil {
@@ -569,13 +630,22 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			}
 		}
 	}
-	playerActivity := r.Version != versionBeforeCommand
-	if !removed && !r.Closed && r.Final == nil && c.LookupAvatarPreset != nil {
+	playerActivity := !waitOnly && r.Version != versionBeforeCommand
+	if r.Version != versionBeforeCommand {
+		if !waitOnly {
+			r.WaitBase = 0
+		} else if r.WaitBase == 0 {
+			r.WaitBase = versionBeforeCommand
+		}
+	}
+	i = slices.Index(r.Actors, actor)
+	if i >= 0 && !r.Closed && r.Final == nil && c.LookupAvatarPreset != nil {
 		profileChanged, err := r.refreshAvatars(ctx, tx, i, c)
 		if err != nil {
 			return empty, nil, err
 		}
 		if profileChanged && !changed {
+			r.WaitBase = 0
 			changed = true
 			r.Version++
 		}
@@ -588,6 +658,13 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		} else if playerActivity {
 			r.IdleUntil = now + roomIdleTimeout.Milliseconds()
 		}
+		recipients = slices.Clone(r.Actors)
+		for _, w := range r.Watchers {
+			recipients = append(recipients, w.Actor)
+		}
+		if r.Final != nil || r.Closed {
+			r.Watchers = nil
+		}
 		raw, e := json.Marshal(r)
 		if e != nil {
 			return empty, nil, e
@@ -597,15 +674,16 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err != nil {
 			return empty, nil, err
 		}
-		recipients = r.Actors
 		for _, previous := range formerSeats {
 			if !slices.Contains(r.Actors, previous) {
 				recipients = append(recipients, previous)
 			}
 		}
 	}
-	view := r.view(slices.Index(r.Actors, actor), now)
-	_, view.Kicked = r.Removed[actor]
+	view := r.roomView(i, r.watcher(actor), now)
+	if view.Left {
+		_, view.Kicked = r.Removed[actor]
+	}
 	if changed && r.Hand == nil {
 		_, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=?", r.Code)
 	} else if view.ChatEnabled && c.Action == "sync" && c.ChatAfter != nil {

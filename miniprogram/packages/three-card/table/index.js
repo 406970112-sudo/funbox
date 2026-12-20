@@ -27,6 +27,11 @@ const { memberMethods, battleRoster } = require("../../../utils/room-members");
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const dataset = (e) => e.currentTarget.dataset;
+const emptyWait = { wait: null, waitExit: false, picked: {}, pickedCount: 0 };
+function duelChoice(hand, id) {
+  const target = hand.targets.length === 1 ? hand.targets[0] : hand.targets.find(p => p.id === id);
+  return target ? { target: target.i, id: target.id, name: target.name } : { target: -1 };
+}
 const canBet = (hand) => hand?.mine.acting && !hand.choosing;
 const clockDeadline = room =>
   room?.hand?.turn >= 0 ? room.hand.deadline : room?.rematch?.no < 0 ? room.rematch.deadline : 0;
@@ -58,13 +63,14 @@ Page(
     ...memberMethods,
     data: {
       ...chatData,
+      ...emptyWait,
       sheetTitles: {
+        waitList: "候补名单",
+        waitPick: "邀请候补入座",
         manual: "输入房间码",
         qr: "邀请好友",
         rules: "玩法规则",
         raise: "加注",
-        duels: "选择比牌方式",
-        compare: "选择比牌对手",
         propose: "申请全场比牌？",
         poll: "全桌表决",
         result: "本局结果",
@@ -80,7 +86,7 @@ Page(
           label: "开局与计时",
           paragraphs: [
             "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
-            "每回合 30 秒，看牌与选人不重置。超时弃牌，已扣分等待比牌则只结束行动。",
+            "每回合 30 秒，看牌与选人不重置。超时自动弃牌。",
             "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
           ],
         },
@@ -101,8 +107,8 @@ Page(
         {
           label: "比牌",
           paragraphs: [
-            "第二轮起可发起一对一比牌。按卡片所示分数扣分并选对手。对手不能拒绝，同牌时发起人负。只结束发起方回合。",
-            "首轮走完且封顶后，轮到你时每回合可申请一次全场比牌，全员同意才开牌。拒绝或表决超时继续原回合。",
+            "第二轮起，点「比牌」或对手头像选人。只剩一位对手时自动选中。确认后按跟注分数扣分，取消不扣分。对手不能拒绝，同牌时发起人负。只结束发起方回合。",
+            "首轮走完且封顶后，轮到你时可在「更多」中申请全场比牌。每回合限一次，所有在局玩家同意才开牌。拒绝或表决超时继续原回合。",
           ],
         },
         {
@@ -125,6 +131,7 @@ Page(
       inviteName: "",
       sheet: "",
       exitPoll: 0,
+      duel: null,
       moreOpen: false,
       voice: { count: 0, speaking: {}, list: [] },
       voicePanel: false,
@@ -180,6 +187,7 @@ Page(
         this.localPassword = "";
         this.setData({
           ...this.resetTableChat(),
+          ...emptyWait,
           mode: "entry",
           sheet: "",
           exitPoll: 0,
@@ -373,9 +381,10 @@ Page(
             return this.clearRoom(code, true);
           }
           const idle = e.code === "score_not_found" && this.room?.idleUntil && Date.now() + this.offset >= this.room.idleUntil;
-          const timedOut = e.code === "score_action_forbidden" && this.data.hand?.rematch && this.data.hand.poll.canReply;
+          const timedOut = !this.room?.viewer && e.code === "score_action_forbidden" && this.data.hand?.rematch && this.data.hand.poll.canReply;
+          const viewer = !!this.room?.viewer;
           this.clearRoom();
-          toast(idle ? "房间闲置 10 分钟，已关闭" : timedOut ? timeoutMessage : errorText(e));
+          toast(idle ? "房间闲置 10 分钟，已关闭" : viewer ? "房间已结束" : timedOut ? timeoutMessage : errorText(e));
         } else this.setData({ online: false, error: "正在重新同步牌局…" });
       } finally {
         if (this.live(seq)) {
@@ -397,7 +406,7 @@ Page(
     async send(action, fields = {}) {
       if (!this.live() || this.data.busy) return;
       if (action === "ready" || action === "start" || this.data.mode === "table") {
-        if (["raise", "compare", "startDuel", "fold"].includes(action)) haptics.tapMedium();
+        if (["raise", "compare", "fold"].includes(action)) haptics.tapMedium();
         else haptics.tapLight();
         if (this.data.mode === "table") this.audio?.tap();
       }
@@ -428,7 +437,7 @@ Page(
         if (action === "create") this.localPassword = command.password;
         this.link = null;
         this.pending = null;
-        this.receive(data);
+        this.receive(data, command);
         if (action === "create" || action === "join" || fields.invite) this.subscribe();
         return true;
       } catch (e) {
@@ -471,10 +480,10 @@ Page(
         }
       }
     },
-    receive(room) {
+    receive(room, command) {
       if (this.room?.code === room.code && room.version < this.room.version) return;
       if (room.left || room.closed) {
-        const timedOut = room.left && this.data.hand?.rematch && this.data.hand.poll.canReply;
+        const timedOut = !this.room?.viewer && room.left && this.data.hand?.rematch && this.data.hand.poll.canReply;
         const title = this.room?.title;
         this.clearRoom(room.code);
         if (room.kicked) {
@@ -509,6 +518,18 @@ Page(
       const patch = project(room);
       patch.memberList = battleRoster(room, patch);
       const first = !old || old.code !== room.code;
+      const waitOnly = !first && room.waitBase > 0 && old.version >= room.waitBase;
+      const wait = patch.wait;
+      if (!wait.queued || wait.invitedMe) patch.waitExit = false;
+      if (!first && old.viewer) {
+        if (!wait.viewer && h) toast(this.data.wait.returning ? "已入座，保留原有战绩" : "已入座，从第 " + h.number + " 局开始计分");
+        else if (this.data.wait.queued && !wait.open) toast("牌桌已满，本次候补结束");
+        else if (wait.queued && command?.action === "waitReply" && !command.yes) toast("已跳过本局，继续候补");
+        else if (wait.queued && h && prev && h.number !== prev.number) {
+          const expired = this.data.wait.invitedMe && old.rematch?.deadline <= room.now;
+          toast(expired ? "邀请已超时，继续候补" : "本局未入座，已保留候补");
+        }
+      }
       if (first || room.final || !!old.hand !== !!room.hand) saveRecentBattleRoom(room);
       const inviteChanged = first || lobbyInvite(old) !== lobbyInvite(room);
       if (inviteChanged) {
@@ -548,20 +569,20 @@ Page(
         (changedTurn && (sheet !== "roomMembers" || newHand || h.turn === room.me || h.turn < 0)) ||
         (prev?.vote && !h?.vote) ||
         room.final ||
-        sheet === "rate" ||
-        sheet === "fold" ||
+        (!waitOnly && (sheet === "rate" || sheet === "fold")) ||
         (sheet === "qr" && !lobbyInvite(room))
       )
         sheet = "";
-      if (h?.vote) sheet = "poll";
-      if (h?.choosing && h.turn === room.me && !prev?.choosing) {
-        sheet = "compare";
-        patch.target = -1;
-      }
+      if (h?.vote && !wait.viewer) sheet = "poll";
+      // 仅在同一回合保留本地选择。旧版已扣分的回合重连后直接恢复选人。
+      const choice = changedTurn ? null : this.data.duel;
+      patch.duel = patch.hand?.canCompare && (choice || h.choosing)
+        ? duelChoice(patch.hand, choice?.id) : null;
+      if (sheet === "propose" && !patch.hand?.canVote) sheet = "";
       if (newHand) this.audio?.clearActions();
       if (h && h.turn >= 0) this.remindCountdown(patch.left, changedTurn);
       if (!h || newHand || room.rematch) this.deferredResult = false;
-      if (h?.turn === -1 && prev?.turn !== -1) {
+      if (!wait.viewer && h?.turn === -1 && prev?.turn !== -1) {
         // Let all clients see the verdict and the pot travel before the sheet.
         this.deferredResult =
           !room.rematch && notices.some((item) => item.duel || item.kind === "pot" || item.kind === "bonus");
@@ -570,15 +591,21 @@ Page(
       if (room.rematch) {
         const { canReply, declined, id } = patch.hand.poll;
         if (first || old.rematch?.id !== id || old.rematch.no !== room.rematch.no) {
-          sheet = canReply || patch.host || declined ? "poll" : "";
+          sheet = canReply || patch.host || (declined && !wait.viewer) ? "poll" : "";
         } else if (sheet === "poll" && this.data.hand.poll.canReply && !canReply) {
           // Both command replies and realtime sync can be the first acknowledgement.
           sheet = "";
         }
       }
+      if (sheet === "waitPick") {
+        const selected = wait.people.filter(p => this.data.picked[p.id]);
+        patch.picked = selected.reduce((picked, p) => { picked[p.id] = true; return picked; }, {});
+        patch.pickedCount = selected.length;
+        if (!wait.people.length) sheet = "result";
+      }
       // A scheduled removal releases the table immediately after the ledger
       // is written. Still show the completed hand to the remaining players.
-      if (prev?.turn >= 0 && !h && !room.final && room.records.length > old.records.length) {
+      if (!wait.viewer && prev?.turn >= 0 && !h && !room.final && room.records.length > old.records.length) {
         const last = room.records[room.records.length - 1];
         patch.detail = { ...roundDetail(last), events: last.events };
         patch.roundBack = "scores";
@@ -672,10 +699,12 @@ Page(
       if (wx.getStorageSync(this.api.storage)?.code === code) wx.setStorageSync(this.api.storage, {});
       const reset = () => this.setData({
         ...this.resetTableChat(),
+        ...emptyWait,
         memberList: null, memberChoice: null, members: [], self: null, totals: [],
         mode: "entry",
         sheet: "",
         exitPoll: 0,
+        duel: null,
         moreOpen: false,
         hand: null,
         final: null,
@@ -814,10 +843,12 @@ Page(
       });
     },
     onShareAppMessage() {
-      const invite = lobbyInvite(this.room);
+      const r = this.room;
+      const watching = r?.me === 0 && r.hand?.number && r.members.length < r.limit && !r.final;
+      const invite = watching ? r.invite : lobbyInvite(r);
       return {
         title: "来【你的功能盒】玩炸金花，" +
-          (invite ? "点击免密加入「" + this.room.title + "」" : "约上好友在线对战、自动记分"),
+          (invite ? (watching ? "点击候补下一局「" : "点击免密加入「") + r.title + "」" : "约上好友在线对战、自动记分"),
         path: invite
           ? invitePath(invite, this._tplPlacement)
           : "/packages/three-card/table/index?from=" + this._tplPlacement,
@@ -943,6 +974,7 @@ Page(
     },
     open(e) {
       const sheet = dataset(e).sheet;
+      if (sheet === "propose" && (!this.data.hand?.canVote || !this.canChooseOpponent())) return;
       if (sheet === "rate" && !this.data.host) return;
       this.deferredResult = false;
       if (sheet === "rate") {
@@ -958,13 +990,53 @@ Page(
       if (this.data.mode === "table") this.tapTable();
       const update = { sheet, moreOpen: false };
       if (sheet === "rules") update.expandedRule = 0;
-      if (sheet === "compare") update.target = -1;
       if (sheet === "scores") update.scoreTab = "players";
       this.setData(update);
     },
+    async joinWait() {
+      const { wait } = this.data;
+      if (!wait?.viewer || wait.queued || !wait.open || wait.pending) return;
+      if (await this.send("queue") && this.data.sheet === "waitList") this.dismiss();
+    },
+    confirmWaitExit() {
+      const { wait, busy } = this.data;
+      if (!busy && wait?.queued && !wait.invitedMe) this.setData({ waitExit: true });
+    },
+    cancelWaitExit() {
+      this.setData({ waitExit: false });
+    },
+    leaveWait() {
+      if (!this.data.waitExit || this.data.busy || this.data.wait.invitedMe) return;
+      this.cancelWaitExit();
+      return this.send("unqueue");
+    },
+    openWaiting() {
+      const { host, hand, wait, busy } = this.data;
+      if (!host || busy || !hand?.ended || wait.pending || !wait.open || !wait.people.length) return;
+      this.setData({ sheet: "waitPick", picked: {}, pickedCount: 0, moreOpen: false, memberChoice: null });
+    },
+    pickWaiting(e) {
+      const id = Number(dataset(e).id);
+      const { sheet, busy, wait, picked, pickedCount } = this.data;
+      if (sheet !== "waitPick" || busy || !wait.people.some(p => p.id === id)) return;
+      if (!picked[id] && pickedCount >= wait.open) return toast("最多可邀请 " + wait.open + " 人");
+      this.tapTable();
+      this.setData({ picked: { ...picked, [id]: !picked[id] }, pickedCount: pickedCount + (picked[id] ? -1 : 1) });
+    },
+    async inviteWaiting(e) {
+      const { sheet, host, busy, hand, wait, picked, pickedCount } = this.data;
+      if (!host || busy || sheet !== "waitPick" || !hand?.ended || wait.pending) return;
+      const original = !!dataset(e).original;
+      const ids = original ? [] : wait.people.filter(p => picked[p.id]).map(p => p.id);
+      if (!original && !ids.length) return;
+      if (original && pickedCount && !await confirm("原桌续局？", "本次只邀请原桌玩家，已选的候补好友将继续等待。", "原桌续局")) return;
+      if (this.data.sheet === "waitPick" && this.data.hand?.number === hand.number) return this.send("rematch", { ids });
+    },
     action(e) {
       const { action } = dataset(e);
+      if (action === "rematch" && this.data.wait?.open && this.data.wait.people.length) return this.openWaiting();
       if (action === "ready") return this.send(action, { yes: !this.data.self.ready });
+      if (action === "propose" && (this.data.sheet !== "propose" || !this.data.hand?.canVote || !this.canChooseOpponent())) return;
       if (action === "call" && !canBet(this.data.hand)) return;
       return this.send(action);
     },
@@ -1011,18 +1083,39 @@ Page(
       if (sheet !== "raise" || !canBet(hand) || !validRaise(hand, price)) return;
       return this.send("raise", { price });
     },
-    select(e) {
+    canChooseOpponent() {
+      const { hand, busy, left } = this.data;
+      return !busy && hand?.canCompare && left > 0 && Date.now() + this.offset < this.room.hand.deadline;
+    },
+    selectOpponent(e) {
+      const { hand, sheet, moreOpen, chatOpen, voicePanel } = this.data;
+      if (sheet || moreOpen || chatOpen || voicePanel || !this.canChooseOpponent()) return;
+      const { n } = dataset(e);
+      const player = hand.targets.find(p => p.i === Number(n));
+      if (n !== undefined && !player) return;
       this.tapTable();
-      this.setData({ target: Number(dataset(e).n) });
+      this.setData({ duel: duelChoice(hand, player?.id) });
+    },
+    cancelCompare() {
+      if (!this.data.duel || !this.canChooseOpponent()) return;
+      if (this.data.hand.choosing) return this.confirmExit("cancelDuel");
+      this.tapTable();
+      this.setData({ duel: null });
     },
     compare() {
-      if (this.data.target >= 0) return this.send("compare", { target: this.data.target });
+      const { duel, hand, sheet } = this.data;
+      if (!duel || sheet || !this.canChooseOpponent()) return;
+      if (!hand.targets.some(p => p.i === duel.target && p.id === duel.id)) return;
+      return this.send("compare", { target: duel.target });
     },
     respond(e) {
       const { hand, sheet, busy, exitPoll } = this.data;
       if (busy || exitPoll || sheet !== "poll" || !hand?.poll?.canReply) return;
       if (hand.rematch && this.rematchExpired()) return;
       const yes = dataset(e).reply === "yes";
+      if (hand.rematch && this.data.wait?.viewer) {
+        return this.send("waitReply", { yes, poll: hand.poll.id });
+      }
       if (hand.rematch && !yes) {
         this.tapTable();
         return this.setData({ exitPoll: hand.poll.id });

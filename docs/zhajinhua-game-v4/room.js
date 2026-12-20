@@ -139,7 +139,14 @@ function move(r, seat, c, now) {
     check(hand.expire(g, now));
   } else {
     if (g.vote) check(c.poll === g.vote.id, "version_conflict");
-    check(hand.act(g, seat, c.action, c.price ?? c.target ?? c.yes, now));
+    if (c.action === "compare" && !choosing) {
+      const other = g.players[c.target];
+      check(Number.isInteger(c.target) && other && c.target !== seat && !other.out);
+      check(hand.act(g, seat, "startDuel", undefined, now));
+      check(hand.act(g, seat, "compare", c.target, now));
+    } else {
+      check(hand.act(g, seat, c.action, c.price ?? c.target ?? c.yes, now));
+    }
     if (g.vote) {
       if (!g.vote.id) g.vote.id = r.version + 1;
       g.vote.no = -1;

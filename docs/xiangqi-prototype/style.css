@@ -230,7 +230,7 @@ small {display:block;color:var(--muted);font-size:3.65cqw;margin-top:.5cqw;font-
 .player-controls small {width:18cqw;text-align:right}
 .buttons {gap:3cqw}
 .buttons .primary,.buttons .soft {margin:0}
-.buttons .soft,.lobby>.soft {background:#deebff}
+.buttons .soft {background:#deebff}
 .room-ticket {
   display:flex;align-items:center;justify-content:space-between;gap:2cqw;
   margin:3cqw 0 4cqw;padding:3cqw 3.4cqw 3cqw 5cqw;
@@ -268,7 +268,6 @@ h3 {font-size:5cqw}
 .pair button {border-radius:50%;color:var(--blue);background:var(--soft);font-size:6cqw}
 .pair em {color:#98add2;font-size:5cqw;font-weight:800;font-style:italic}
 .seats p {color:var(--muted);font-size:3.9cqw}
-.lobby>.soft {margin-top:3cqw}
 
 .layer {z-index:8;display:flex;align-items:flex-end;background:#0f204558;animation:fade .17s both}
 .sheet {width:100%;max-height:91%;overflow:auto;scrollbar-width:none;padding:4.8cqw 5.3cqw max(5cqw,env(safe-area-inset-bottom));

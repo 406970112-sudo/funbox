@@ -112,7 +112,14 @@
       <include src="./lobby.wxml" />
       <view class="lobby-dock-clearance"/>
       <view class="lobby-dock">
-        <template wx:if="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!rounds.length, shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 3 ? '差 ' + (3 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
+        <block wx:if="{{wait.viewer}}">
+          <button class="lobby-hero-btn lobby-btn-share-ready" disabled>等待房主开始下一局</button>
+          <view class="lobby-secondary-rail lobby-rail-split">
+            <button class="lobby-rail-btn" bindtap="goHome">返回首页</button>
+            <button wx:if="{{wait.queued}}" class="lobby-rail-btn lobby-rail-btn-danger" disabled="{{busy}}" bindtap="confirmWaitExit">退出候补</button>
+          </view>
+        </block>
+        <template wx:elif="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!rounds.length, shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 3 ? '差 ' + (3 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
         <block wx:else>
           <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 点击取消' : '准备'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">
@@ -150,7 +157,7 @@
           <view class="bar-dismiss" catchtap="toggleMore" catchtouchmove="noop"/>
           <view class="bar-menu">
             <button wx:if="{{host}}" class="menu-link" bindtap="openMemberPanel" hover-class="fb-tap-row">
-              <text>成员管理</text><view class="info-chevron" aria-hidden="true"/>
+              <text>成员管理{{wait.people.length ? ' · 候补 ' + wait.people.length : ''}}</text><view class="info-chevron" aria-hidden="true"/>
             </button>
             <button class="menu-link" data-sheet="history" bindtap="open" hover-class="fb-tap-row">
               <text>{{region.records === '记录' ? sheetTitles.history : region.records}}</text>
@@ -159,6 +166,9 @@
             <button class="menu-link" data-sheet="rules" bindtap="open" hover-class="fb-tap-row">
               <text>{{sheetTitles.rules}}</text>
               <view class="info-chevron" aria-hidden="true"/>
+            </button>
+            <button wx:if="{{hand.canVote && left}}" class="menu-link" data-sheet="propose" bindtap="open" hover-class="fb-tap-row">
+              <text>申请全场比牌</text><view class="info-chevron" aria-hidden="true"/>
             </button>
             <label class="menu-sound">
               背景音乐<switch color="#2d5bff" checked="{{audioSettings.music}}" data-key="music" bindchange="toggleAudio" aria-label="背景音乐"/>
@@ -183,10 +193,12 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{chatReady && (voice.joined || voice.connecting) ? 'chat-with-mic' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
+      <view class="board count-{{duel ? hand.targets.length + 1 : count}} {{duel ? 'comparing' : ''}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{chatReady && (voice.joined || voice.connecting) ? 'chat-with-mic' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
         <image wx:if="{{art.felt}}" class="felt" mode="scaleToFill" src="{{art.felt}}"/>
         <view wx:else class="felt felt-fallback"/>
-        <view wx:for="{{hand.others}}" wx:key="id" class="seat {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
+        <view wx:for="{{duel ? hand.targets : hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
+          aria-role="{{hand.canCompare && !item.out ? 'button' : ''}}" aria-pressed="{{!!duel && duel.target === item.i}}"
+          class="seat {{duel && duel.target === item.i ? 'compare-selected' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:calc({{item.y}}% * var(--seat-spacing,1));">
           <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
@@ -196,6 +208,7 @@
             <view wx:if="{{hand.dealer === item.i}}" class="dealer"><template is="dealer-crown" data="{{art:art}}"/>发牌</view>
             <text wx:if="{{hand.rematch}}" class="seen {{item.status === '已同意' ? 'looked' : ''}}">{{item.status}}</text>
             <text wx:else class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
+            <view wx:if="{{duel && duel.target === item.i}}" class="compare-check" aria-hidden="true"/>
             <template wx:if="{{chatBubbles[item.i] && !chatOpen && !sheet && !voicePanel && !moreOpen && !banners.length}}"
               is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
           </view>
@@ -229,17 +242,20 @@
             </block>
             <text wx:else class="pot-value">{{fx.total}}</text>
           </view>
-          <text class="capped {{fx.hitCap && !motionClass ? 'capped-pop' : ''}}" wx:if="{{hand.capped && !hand.ended}}">已封顶</text>
+          <text class="capped {{fx.hitCap && !motionClass ? 'capped-pop' : ''}}" wx:if="{{hand.capped && !hand.ended && !duel}}">已封顶</text>
         </view>
         <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{art, left, urgency}}"/>
-        <view class="my-hand {{hand.mine.out && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}} {{(hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
-          <view wx:if="{{hand.mine.acting && !hand.choosing && !motionClass}}" class="turn-arrival" aria-hidden="true">轮到你了</view>
-          <text wx:if="{{hand.round === 1 && !hand.mine.seen && !hand.mine.out && hand.mine.acting && !hand.choosing}}" class="look-bonus-tip">首轮看牌放弃喜钱</text>
+        <view wx:if="{{!wait.viewer}}" class="my-hand {{hand.mine.out && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(fx.kind === 'look' && banners[0].seat === me) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}} {{(hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
+          <view wx:if="{{hand.mine.acting && !duel && !motionClass}}" class="turn-arrival" aria-hidden="true">轮到你了</view>
+          <text wx:if="{{hand.round === 1 && !hand.mine.seen && !hand.mine.out && hand.mine.acting && !duel}}" class="look-bonus-tip">首轮看牌放弃喜钱</text>
           <template is="cards" data="{{art, cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal,flip:true}}"/>
-          <button wx:if="{{hand.mine.acting && !hand.mine.seen && !hand.choosing}}" class="look" data-action="look" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>看牌</button>
+          <button wx:if="{{hand.mine.acting && !hand.mine.seen && !duel}}" class="look" data-action="look" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>看牌</button>
           <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look {{fx.kind === 'look' && banners[0].seat === me ? 'badge-pop' : ''}} {{hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">{{hand.mine.kind}}</text>
         </view>
-        <block wx:if="{{voiceAvailable}}"><include src="./voice.wxml" /></block>
+        <view wx:if="{{wait.viewer}}" class="my-hand">
+          <view class="look-bonus-tip">{{wait.tip}}</view>
+        </view>
+        <block wx:if="{{voiceAvailable && !wait.viewer}}"><include src="./voice.wxml" /></block>
         <block wx:if="{{chatReady}}"><include src="./chat.wxml" /></block>
         <block wx:for="{{banners}}" wx:key="key" wx:for-item="notice">
           <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{art, fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
@@ -285,6 +301,8 @@
     </block>
 
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.mine.acting ? 'is-my-turn ' + urgency : ''}}">
+      <block wx:if="{{wait.viewer}}"><include src="./watcher.wxml" /></block>
+      <block wx:else>
       <view class="row stats">
         <view class="self {{hand.mine.acting ? 'acting' : ''}} {{fx.winnerSeats[me] ? 'win-bounce' : ''}}">
           <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}">
@@ -303,9 +321,10 @@
         </view>
         <view wx:else class="current">
           <block wx:if="{{hand.rematch && !hand.poll.declined}}">
-            {{hand.poll.canReply ? '等待你确认' : '等待确认'}} {{hand.poll.yes}}/{{count}}
+            {{hand.poll.canReply ? '等待你确认' : '等待确认'}} {{hand.poll.yes}}/{{hand.poll.people.length}}
             <view class="clock" wx:if="{{hand.poll.deadline}}">{{left}} 秒</view>
           </block>
+          <view wx:elif="{{duel}}" class="compare-state">{{duel.target < 0 ? '点头像选人' : '已选' + duel.name}}</view>
           <block wx:else>{{hand.ended && !fx.finished ? '结算中' : hand.status}}</block>
           <view wx:if="{{hand.mine.acting}}" class="clock-pill">
             <view class="clock-icon" aria-hidden="true"/><text class="seconds-value">{{left}}</text>秒
@@ -326,16 +345,37 @@
       </view>
       <button wx:elif="{{hand.vote}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">全场表决 · {{hand.poll.yes}} 人同意</button>
       <button wx:elif="{{!hand.mine.acting}}" class="soft" data-sheet="history" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">等待{{hand.players[hand.turn].name}}行动 · 查看记录</button>
-      <view wx:elif="{{hand.choosing}}" class="actions">
-        <button class="soft" data-action="cancelDuel" bindtap="danger" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">不比了</button>
-        <button class="primary" data-sheet="compare" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">继续选对手</button>
-      </view>
+      <block wx:elif="{{duel}}">
+        <view wx:if="{{hand.choosing || hand.targets.length === 1}}" class="compare-tip">
+          <view class="compare-info" aria-hidden="true">i</view>
+          <block wx:if="{{hand.choosing}}">已扣 {{hand.cost}} 分，确认不再扣分</block>
+          <block wx:else>确认后扣<text>{{hand.cost}} 分</text>，同牌时你出局</block>
+        </view>
+        <view wx:if="{{hand.targets.length > 1}}" class="compare-list compare-n{{hand.targets.length}}">
+          <button wx:for="{{hand.targets}}" wx:key="id" class="compare-person {{duel.target === item.i ? 'compare-selected' : ''}}"
+            disabled="{{busy || !left}}" bindtap="selectOpponent" data-n="{{item.i}}" aria-pressed="{{duel.target === item.i}}"
+            aria-label="{{item.name}}，{{item.seen ? '已看牌' : '闷牌'}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">
+            <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+            <view class="compare-label"><view>{{item.name}}</view><text>{{item.seen ? '已看' : '闷牌'}}</text></view>
+            <view wx:if="{{duel.target === item.i}}" class="compare-check" aria-hidden="true"/>
+          </button>
+        </view>
+        <view class="actions compare-actions">
+          <button class="soft" bindtap="cancelCompare" disabled="{{busy || !left}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{hand.choosing ? '不比了' : '取消'}}</button>
+          <button class="primary" bindtap="compare" disabled="{{busy || !left || duel.target < 0}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">
+            <block wx:if="{{duel.target >= 0}}">和<text class="compare-name">{{duel.name}}</text>比牌</block>
+            <block wx:else>确认比牌</block>
+            <text wx:if="{{!hand.choosing}}"> · {{hand.cost}} 分</text>
+          </button>
+        </view>
+      </block>
       <view wx:else class="turn-actions">
         <button class="danger" data-action="fold" bindtap="danger" disabled="{{busy}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.fold}}</button>
-        <button class="settle" data-sheet="duels" bindtap="open" disabled="{{busy || hand.round === 1}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.compare}}</button>
+        <button class="settle" bindtap="selectOpponent" disabled="{{busy || !hand.canCompare || !left}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.compare}}</button>
         <button class="soft" data-sheet="raise" bindtap="open" disabled="{{busy || hand.capped}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">加注</button>
         <button class="primary" data-action="call" bindtap="action" disabled="{{busy}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{region.call}} {{hand.cost}} 分</button>
       </view>
+      </block>
     </view>
 
     <block wx:elif="{{region.type === 'result' && mode === 'final'}}">

@@ -185,7 +185,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	// Heartbeats still enforce access and advance timeouts. Avoid sending the
 	// full room ledger to eight devices when only the clock is ticking.
 	var voices int
-	if view.Hand != nil {
+	if view.Hand != nil && view.Viewer == nil {
 		voices = s.battleVoice.count(view.Code)
 	}
 	if action == "sync" && !view.Left && c.Version == view.Version {

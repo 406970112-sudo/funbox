@@ -59,6 +59,8 @@ function session(placement, game) {
       header["X-Battle-Key"] = guest;
     }
     if (!current()) throw Error("session changed");
+    // Only new three-card clients can display a room without a playing seat.
+    if (endpoint(game) === "three-card" && data.action === "join") data = { ...data, waitlist: true };
     return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: token, header, data });
   }
   return { token, storage, send, current, username: ((user && user.displayName) || "").trim() };

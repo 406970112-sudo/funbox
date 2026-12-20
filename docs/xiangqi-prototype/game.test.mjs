@@ -97,6 +97,7 @@ test('the room uses shared form styles and both game modes without a challenge e
   assert.match(html,/case 'invite': return this.shareRoom\(\)/);
   assert.match(html,/case 'qr':\s+this.sheet\('房间邀请码'/);
   assert.match(html,/人机练习/);
+  assert.doesNotMatch(html,/两人同屏下棋|case 'sit'/);
 });
 
 test('share passes a usable invitation URL without the room password and handles cancellation', async () => {
@@ -137,7 +138,7 @@ test('invitation QR pixels identify one room and stop admitting guests after fil
   assert.equal(data,room.invite);
   assert.equal(findInvite(rooms,data),room);
   assert.equal(findInvite(rooms,'123456'),undefined);
-  room.kind = 'local';
+  room.kind = 'sim';
   assert.equal(findInvite(rooms,data),undefined);
   rooms.delete('123456');
   assert.equal(findInvite(rooms,data),undefined);

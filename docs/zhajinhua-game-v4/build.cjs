@@ -70,6 +70,7 @@ function build(out) {
     "score-visuals",
     "room-create",
     "room-members",
+    "sheet-motion",
     "score-format",
     "score-poster",
   ])

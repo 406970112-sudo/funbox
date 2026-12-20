@@ -93,7 +93,6 @@ button {
 .room-code text.copy { font-size:22rpx; font-weight:500; letter-spacing:0; }
 .qr-thumb { flex:none; margin-left:12rpx; display:flex; flex-direction:column; align-items:center; color:var(--blue); gap:8rpx; font-size:23rpx; }
 .qr-small { width:90px; height:90px; border-radius:8px; background:#fff; color:#364969; text-align:center; line-height:90px; }
-.same-screen { margin-top:20rpx; }
 .records { min-height:36px; }
 .match {
   position:relative; height:100%; padding:6px 8px max(10px,env(safe-area-inset-bottom)); box-sizing:border-box;

@@ -105,7 +105,6 @@
               <block wx:if="{{seats === 1}}">
                 <view class="sub waiting">{{localQr ? '分享邀请链接，或让好友用小程序内的「扫码加入」' : region.scanTip}}</view>
                 <button class="primary" open-type="share">{{region.invite}}</button>
-                <button class="soft same-screen" bindtap="sameScreen" disabled="{{busy}}">{{region.sameScreen}}</button>
               </block>
               <button wx:else class="primary" disabled="{{busy}}" bindtap="startRoom">{{region.start}}</button>
             </block>
@@ -151,7 +150,6 @@
             <view wx:if="{{offer && offer.mine}}">等待回应 · {{offerSeconds}}s</view>
             <view wx:elif="{{offer}}">好友申请{{offer.title}}</view>
             <view wx:elif="{{selected >= 0}}">{{hint >= 0 ? '试试虚线标记处' : region.confirm}}</view>
-            <view wx:elif="{{local}}">{{next === 'red' ? '红方' : '黑方'}}{{check ? '应将' : '走棋'}}</view>
             <view wx:else>{{canPlay ? (check ? region.check : region.turn) : online ? region.waiting : region.thinking}}</view>
             <view class="time">第 {{count + 1}} 手<text wx:if="{{limit}}" class="{{remaining <= 5 ? 'urgent' : ''}}">　{{remaining}}s</text></view>
           </view>
@@ -164,7 +162,7 @@
       <template wx:elif="{{region.type === 'controls' && phase === 'playing' && offer && !offer.mine}}" is="reply-offer" data="{{offer, offerSeconds, version, busy}}" />
       <view wx:elif="{{region.type === 'controls' && phase === 'playing'}}" class="row controls card{{region.skin}}">
         <button disabled="{{!canUndo || busy || offer}}" bindtap="undo"><view class="icon revert"></view>{{region.undo}}</button>
-        <button wx:if="{{online || local}}" disabled="{{busy || offer}}" bindtap="draw"><text class="equal">＝</text>{{region.draw}}</button>
+        <button wx:if="{{online}}" disabled="{{busy || offer}}" bindtap="draw"><text class="equal">＝</text>{{region.draw}}</button>
         <button wx:else disabled="{{!canPlay}}" bindtap="hint"><view class="icon bulb"></view>{{region.hint}}</button>
         <button bindtap="toggleSound" aria-pressed="{{sound}}"><view class="speaker {{sound ? '' : 'mute'}}"></view>{{sound ? region.sound : region.mute}}</button>
         <button bindtap="openSheet" data-sheet="settings"><text class="dots">···</text>{{region.more}}</button>

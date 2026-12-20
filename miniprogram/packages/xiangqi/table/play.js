@@ -33,7 +33,6 @@ function timing(g, now) {
 
 function result(g) {
   if (g.winner === -1) return "和棋";
-  if (g.mode === "local") return g.winner === g.black ? "黑方胜" : "红方胜";
   return g.winner === g.me ? "你赢了！" : "对方获胜";
 }
 
@@ -67,22 +66,6 @@ const play = {
     if (this.game?.code) wx.setClipboardData({ data: this.game.code });
   },
 
-  sameScreen() {
-    const g = this.game, epoch = this.epoch;
-    if (!g?.invite || g.members.length !== 1 || this.data.busy) return;
-    wx.showModal({
-      title: "两人同屏下棋", content: "将解散当前房间，邀请链接会失效。两人轮流在这台设备上走棋。", confirmText: "开始",
-      success: async res => {
-        if (!res.confirm || !this.live(epoch) || this.game !== g || this.data.busy) return;
-        const form = { ...this.data.draft, mode: "local", name: g.members[0].name, first: g.first, seconds: g.seconds };
-        await this.command("leave");
-        if (!this.live(epoch) || this.game) return;
-        this.setData({ "draft.first": form.first, "draft.seconds": form.seconds, "draft.name": form.name });
-        this.showGame(rules.localGame(form, Date.now()));
-      },
-    });
-  },
-
   openHistory() {
     if (!canOpenFeatureEntry(this.data.historyEntry)) return;
     wx.navigateTo({ url: "/pages/game-history/index?game=games" });
@@ -110,7 +93,7 @@ const play = {
   feedback(patch, started, ended, advanced, undone) {
     let sound, flash = "";
     if (ended) {
-      sound = this.game.winner < 0 ? "draw" : this.game.winner === this.game.me || patch.local ? "win" : "loss";
+      sound = this.game.winner < 0 ? "draw" : this.game.winner === this.game.me ? "win" : "loss";
       flash = ["将死", "困毙"].includes(patch.reason) ? patch.reason : patch.outcome;
     } else if (advanced) {
       sound = patch.check ? "check" : patch.captured ? "capture" : "move";
@@ -149,12 +132,12 @@ const play = {
     const patch = {
       phase: g.phase, players: players(g), seats: g.members.length,
       offer, version: g.version || 0, selected: -1, hint: -1, ended: false,
-      online: !!g.code, local: g.mode === "local",
+      online: !!g.code,
     };
     if (g.phase === "result") patch.sheet = "";
     if (g.phase !== "waiting") {
       Object.assign(patch, board.diagram(g, step), timing(g, this.now()), {
-        step, count: g.moves.length, limit: g.seconds, next: rules.color(g.moves.length),
+        step, count: g.moves.length, limit: g.seconds,
         active: rules.turn(g) === g.me ? 0 : 1, canUndo: rules.canUndo(g),
         canPlay: rules.canPlay(g),
         outcome: result(g), reason: g.reason || "", score: g.score[g.me] + " : " + g.score[1 - g.me],
@@ -243,12 +226,7 @@ const play = {
     this.local("undo");
   },
   draw() {
-    const g = this.game;
-    if (g?.code) return this.command("draw");
-    if (g?.mode === "local") wx.showModal({
-      title: "双方同意和棋？", content: "确认后本局以和棋结束。",
-      success: res => { if (res.confirm && this.live() && g === this.game) this.local("draw"); },
-    });
+    if (this.game?.code) return this.command("draw");
   },
   respond(e) {
     if (!this.game?.offer || Number(e.currentTarget.dataset.version) !== this.game.version) return;

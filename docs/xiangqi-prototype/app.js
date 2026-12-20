@@ -284,12 +284,12 @@ class Screen {
     this.game = {
       mode:form.mode, me:form.me, level:form.level, kind, side, moves:[], board,
       name:ai ? '小橘 · '+levels[form.level] : peer ? peer.form.me : '阿梨',
-      face:ai ? 'cat' : guest ? 'host' : 'friend', guest, local:kind === 'local',
+      face:ai ? 'cat' : guest ? 'host' : 'friend', guest,
       check:false, legal:legal(board,'red'), limit:form.limit,
       started:now, since:now, elapsed() { return this.finished?.duration ?? Math.floor((Date.now()-this.started)/1000); },
       canUndo() {
         const n = this.moves.length;
-        return !this.finished && (this.local ? n > 0 : n > (this.side === 'black' ? 1 : 0));
+        return !this.finished && n > (this.side === 'black' ? 1 : 0);
       },
     };
     this.selected = kind === 'demo' ? 64 : -1;
@@ -302,7 +302,7 @@ class Screen {
     clearTimeout(this.autoPlay);
     const g = this.game;
     const turn = turnAt(g.moves.length);
-    if (g.local || this.peer || turn === g.side || g.finished) return;
+    if (this.peer || turn === g.side || g.finished) return;
     this.autoPlay = setTimeout(() => {
       if (this.game !== g || g.finished || this.page !== 'game') return;
       const move = recommend(g.board,turn,g.mode === 'ai' ? g.level : 'medium');
@@ -324,7 +324,7 @@ class Screen {
   }
   canPlay() {
     const g = this.game;
-    return !g.finished && (g.local || turnAt(g.moves.length) === g.side);
+    return !g.finished && turnAt(g.moves.length) === g.side;
   }
   tap(i) {
     const g = this.game;
@@ -396,7 +396,7 @@ class Screen {
   undo(count) {
     const g = this.game;
     clearTimeout(this.autoPlay);
-    const n = count || (g.local || !this.canPlay() ? 1 : 2);
+    const n = count || (!this.canPlay() ? 1 : 2);
     if (this.peer && !count) this.peer.undo(n);
     g.moves.splice(-n);
     g.board = trajectory(g.moves).at(-1);
@@ -422,7 +422,7 @@ class Screen {
       id:String(now.getTime())+'-'+this.slot, time, date:now.toDateString(),
       me:g.me, name:g.name, mode:g.mode, side:g.side, face:g.face, level:g.level,
       duration:Math.max(1,g.elapsed()), moves:g.moves.slice(), result, reason,
-      limit:g.limit, local:g.local, guest:g.guest, kind:g.kind,
+      limit:g.limit, guest:g.guest, kind:g.kind,
     };
     g.finished = record;
     if (!mirror && this.peer) this.peer.finish(winner,reason,delay,true);
@@ -499,11 +499,11 @@ class Screen {
       return this.start(form,'pair',peer,g.guest);
     }
     if (g.kind === 'sim') return this.start(form,'sim');
-    if (g.mode === 'friend' && !g.local) {
+    if (g.mode === 'friend') {
       this.form = form;
       return this.createRoom();
     }
-    this.start(form,g.local?'local':'ai');
+    this.start(form);
   }
   act(a,d = {}) {
     const g = this.game;
@@ -601,13 +601,13 @@ class Screen {
         if (!navigator.clipboard) return this.message('房间码 '+code);
         return navigator.clipboard.writeText(code).then(()=>this.message('房间码已复制'),()=>this.message('房间码 '+code));
       }
-      case 'simulate': case 'sit':
-        if (a === 'simulate' && readInvite(this.$('.large-qr')) !== this.room.invite) {
+      case 'simulate':
+        if (readInvite(this.$('.large-qr')) !== this.room.invite) {
           return this.message('邀请码读取失败，请重新打开');
         }
         this.room.withdraw?.();
         this.room.withdraw = null;
-        this.room.kind = a === 'sit' ? 'local' : 'sim';
+        this.room.kind = 'sim';
         this.close(); cue('on'); return this.render();
       case 'playRoom': return this.start(this.room.form,this.room.kind);
       case 'leave': return this.ask('解散房间？','解散后，当前房间码将失效。','quit','解散');
@@ -634,7 +634,7 @@ class Screen {
           this.message('已向好友申请'+name);
           return;
         }
-        return this.ask('申请'+name+'？',g.local ? '请对方确认是否同意。' : '本地演示中好友会同意这次申请。', 'do'+a,g.local?'同意':'确认');
+        return this.ask('申请'+name+'？','本地演示中好友会同意这次申请。', 'do'+a,'确认');
       }
       case 'acceptundo': case 'acceptdraw': {
         this.pending = null;
@@ -647,7 +647,7 @@ class Screen {
       case 'dodraw': return this.finish(null,'双方同意和棋');
       case 'resign': return this.ask('确认认输？','本局将计入最近牌局，结束后可以回看棋谱。','resigned','确认认输');
       case 'exit': case 'resigned': {
-        const loser = g.local ? turnAt(g.moves.length) : g.side;
+        const loser = g.side;
         this.finish(other(loser),colorName(loser)+'方认输');
         if (a === 'exit') this.home();
         return;
@@ -675,7 +675,7 @@ class Screen {
         return this.sheet('对局设置',`<p>第 ${g.moves.length+1} 手 · ${times[g.limit]}${g.moves.length ? ' · 上一步 '+notation(trajectory(g.moves.slice(0,-1)).at(-1),g.moves.at(-1)) : ''}</p>
           ${btn('rules','对局规则'+icon('right'),'row')}
           ${!g.moves.length && !this.peer ? btn('lobby','返回大厅'+icon('right'),'row') : ''}
-          ${btn('resign',(g.local ? colorName(turnAt(g.moves.length))+'方' : '')+'认输','row warning')}`);
+          ${btn('resign','认输','row warning')}`);
       case 'menu':
         return this.sheet('演示菜单',`
           ${btn('lobby','象棋大厅'+icon('right'),'row')}

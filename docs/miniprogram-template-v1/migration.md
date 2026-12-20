@@ -88,5 +88,5 @@
 | `packages/discover/holidays/index` | [`tools.holidays`](../../backend/internal/miniadmin/pilots/tools.holidays.json) | 节假日。年份摘要、假日卡、来源与说明 | 日历计算、调休筛选、跨日刷新、倒计时动效、复制与分享 |
 | `packages/discover/party/index` | [`tools.party`](../../backend/internal/miniadmin/pilots/tools.party.json) | 聚会决定器。模式和活动区块 | 加速度监听、转盘测量、随机结果、动画与资源释放 |
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |
-| `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、同屏、房间同步、计时、分享、扫码、战绩与复盘 |
+| `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、房间同步、计时、分享、扫码、战绩与复盘 |
 | `packages/three-card/table/index` | [`game.threeCard`](../../backend/internal/miniadmin/pilots/game.threeCard.json) | 好友对战。建房、等待、牌桌、操作与结算文案 | 联机同步、座位权限、发牌、计时、表决、分享和战报 |

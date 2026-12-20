@@ -132,7 +132,7 @@
 .battle-entry .discover-title { grid-column: 1 / -1; font-size: 29rpx; }
 .battle-entry .discover-entry-art { grid-row: 2; width: 72rpx; height: 72rpx; }
 
-/* The discovery card and recent shortcut draw the board in the main package. */
+/* Gomoku and Xiangqi share the same card and illustration size. */
 .gomoku-entry {background:linear-gradient(130deg,#fff7e9,#ffe7c3)}
 .gomoku-entry .discover-desc {color:#79532d}
 .theme-winter .gomoku-entry {background:linear-gradient(130deg,#f5fbff,#d6eaff)}
@@ -144,24 +144,7 @@
 .role-skin .gomoku-entry {background:linear-gradient(120deg,var(--role-card),var(--role-tint));border-color:var(--role-edge)}
 .role-skin .gomoku-entry .discover-desc {color:var(--role-muted)}
 
-.gomoku-tile {
-  position:relative; width:86%; height:86%; left:7%; top:7%; transform:rotate(-9deg);
-  border-radius:20%; background:linear-gradient(145deg,#ffe8a6,#ffb14b);
-  box-shadow:inset 1px 1px 2px #fff8ce,0 2px 0 #d58b31,0 4px 7px rgba(129,72,20,.16);
-}
-.gomoku-grid {
-  position:absolute; left:22.5%; top:22.5%; width:55%; height:55%;
-  border:1px solid #ba7835; box-sizing:border-box;
-}
-.gomoku-grid::before,.gomoku-grid::after {content:"";position:absolute;background:#ba7835}
-.gomoku-grid::before {top:50%;left:0;width:100%;height:1px}
-.gomoku-grid::after {left:50%;top:0;height:100%;width:1px}
-.gomoku-stone {position:absolute;width:27%;height:27%;left:36.5%;top:36.5%;border-radius:50%;background:radial-gradient(circle at 35% 24%,#727681,#151824 60%,#080910);box-shadow:0 1px 2px #9c632e}
-.gomoku-stone.top {left:9%;top:9%}
-.gomoku-stone.pale {top:9%;background:radial-gradient(circle at 35% 24%,white,#f7f8ff 50%,#b7becc)}
-.gomoku-stone.low {left:64%;top:64%}
-
-.xiangqi-entry .discover-entry-art {
+.gomoku-entry .discover-entry-art {
   width: 104rpx;
   height: 104rpx;
   filter: drop-shadow(0 5rpx 4rpx rgba(113, 63, 23, .17));

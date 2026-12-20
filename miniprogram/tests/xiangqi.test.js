@@ -240,7 +240,7 @@ test("人机选子、提示、音效、悔棋、将死与最近牌局复盘", as
   assert.equal(replay.notation,"炮二平三");
 });
 
-test("三个难度都能应手，执黑翻转、超时判负、同屏轮流落子", async t => {
+test("三个难度都能应手，执黑翻转、超时判负", async t => {
   const { page } = mount(t);
   await page.onShow();
   page.switchMode(event({mode:"join"}));
@@ -258,25 +258,39 @@ test("三个难度都能应手，执黑翻转、超时判负、同屏轮流落�
   page.tick();
   assert.equal(page.data.reason,"超时");
   assert.equal(page.game.winner,1);
-  page.back();
-  page.switchMode(event({mode:"create"}));
-  page.api.send = async data => {
-    if (data.action === "leave") return {left:true, version:2};
-    if (data.action === "qr") return {};
-    return waitingRoom();
-  };
-  await page.command("create",{password:"1234"});
-  wx.showModal = o => o.success({confirm:true});
-  page.sameScreen();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(page.game.mode,"local");
-  for (const p of [70,69,19,82]) tap(page,p);
-  assert.deepEqual(page.game.moves,[7069,1982]);
-  page.undo();
-  assert.deepEqual(page.game.moves,[7069]);
+});
+
+test("等待房间不再支持切换同屏，旧设置不能让一人操作双方棋子", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  assert.equal(page.data.tpl.sections.seats.sameScreen, undefined);
+  assert.equal(page.sameScreen, undefined);
+  const markup = fs.readFileSync(path.join(root, "packages/xiangqi/table/index.wxml"), "utf8");
+  assert.doesNotMatch(markup, /sameScreen|同屏/);
+  const game = match.localGame({ ...page.data.draft, mode: "local", first: "host" }, Date.now());
+  page.showGame(game);
+  assert.equal(game.mode, "ai");
+  tap(page, 70);
+  tap(page, 69);
+  tap(page, 19);
+  tap(page, 82);
   page.draw();
-  assert.equal(page.game.winner,-1);
-  assert.equal(page.data.phase,"result");
+  assert.deepEqual(game.moves, [7069]);
+  assert.equal(game.phase, "playing");
+  assert.equal(page.data.canPlay, false);
+});
+
+test("最近牌局可以复盘旧同屏记录，不再写入新的同屏记录", t => {
+  const { storage } = mount(t);
+  const { savePractice, listPractice } = require("../utils/gomoku-practice");
+  const legacy = { id: "local-xq-1", gameType: "xiangqi", finishedAt: 1, outcome: "win",
+    details: { mode: "local", black: false, moves: mate } };
+  storage.set("funbox.gomoku.practice.v1.a", [legacy]);
+  savePractice("a", { ...match.localGame({ first: "host" }, 0), mode: "local", phase: "result" }, 2);
+  const records = listPractice("a");
+  assert.deepEqual(records, [legacy]);
+  const { replayBoard } = require("../pages/game-history/games");
+  assert.equal(replayBoard({ ...records[0], ...records[0].details }, 1).notation, "炮二平三");
 });
 
 test("首页输码按游戏类型查找，回桌使用象棋路径", async t => {

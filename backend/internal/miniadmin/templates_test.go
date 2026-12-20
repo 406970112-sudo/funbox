@@ -142,6 +142,37 @@ func TestGomokuReadsOlderModes(t *testing.T) {
 	}
 }
 
+func TestXiangqiReadsOlderSeats(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	s, err := Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "game.xiangqi"
+	if _, err := db.Exec(`UPDATE mini_template_revisions
+		SET spec=json_set(spec,'$.blocks[3].sameScreen','old','$.blocks[3].invite','邀请棋友')
+		WHERE page=? AND revision=1`, key); err != nil {
+		t.Fatal(err)
+	}
+	r, _, err := s.PublishedTemplate(context.Background(), key, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seats := r.Spec.Blocks[3]
+	if seats["sameScreen"] != nil || seats["invite"] != "邀请棋友" || seats["start"] != "开始对战" {
+		t.Fatal(seats)
+	}
+	seats["sameScreen"] = "old"
+	if _, _, err := validateTemplate(key, r.Spec, ""); !errors.Is(err, ErrTemplateInvalid) {
+		t.Fatal("unexpected retired mode in new draft", err)
+	}
+}
+
 func TestHistoryUpdatesLegacyCopyAndKeepsCustomText(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

@@ -84,12 +84,13 @@ class TableVoice {
   // A version-only heartbeat omits the hand. Only the full snapshot decides
   // whether this is still the same table and the same admission epoch.
   observe(room, count = 0) {
-    const key = room.hand && !room.final ? [room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
+    const key = room.hand && !room.viewer && !room.final ? [room.code, room.voiceEpoch || 0, room.members[room.me].id].join("/") : "";
+    // A direct rematch keeps the connection but can append new seats.
+    this.size = room.members.length;
     if (key !== this.key) {
       if (this.wanted) this.leave();
       this.key = key;
       this.me = room.me;
-      this.size = room.members.length;
     }
     if (!this.joined && (this.count !== count || this.paused)) {
       this.count = count;

@@ -14,11 +14,14 @@
       <button class="danger" bindtap="confirmFold" disabled="{{busy || !left}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">确认弃牌</button>
     </view>
   </view>
-  <view wx:else class="sheet {{sheet === 'rules' || sheet === 'history' ? 'info-sheet' : ''}} {{sheet === 'poll' && hand.rematch ? 'rematch-sheet' : ''}}" catchtap="noop">
+  <view wx:else class="sheet {{sheet === 'rules' || sheet === 'history' ? 'info-sheet' : ''}} {{(sheet === 'poll' && hand.rematch) || sheet === 'waitPick' || sheet === 'waitList' ? 'rematch-sheet' : ''}}" catchtap="noop">
     <view class="caption row">
-      <view wx:if="{{sheet === 'poll' && hand.rematch}}" class="rematch-title">
-        {{hand.poll.canReply ? '再来一局？' : '续局进度'}}
-        <text class="rematch-count">已同意 {{hand.poll.yes}}/{{count}}</text>
+      <view wx:if="{{sheet === 'waitList' || sheet === 'waitPick'}}" class="rematch-title">{{sheetTitles[sheet]}}
+        <text class="rematch-count">{{sheet === 'waitPick' ? '已选 ' + pickedCount + '/' + wait.open : wait.people.length + ' 人'}}</text>
+      </view>
+      <view wx:elif="{{sheet === 'poll' && hand.rematch}}" class="rematch-title">
+        {{hand.poll.canReply ? (wait.viewer ? '邀请你入座' : '再来一局？') : '续局进度'}}
+        <text class="rematch-count">已同意 {{hand.poll.yes}}/{{hand.poll.people.length}}</text>
       </view>
       <view wx:else class="heading">
         {{sheetTitles[sheet]}}
@@ -64,41 +67,46 @@
           <label wx:if="{{hand.max - hand.cost > 10}}">自定义分数<input type="digit" maxlength="5" value="{{customPrice}}" placeholder="最多 {{hand.max}} 分" bindinput="customRaise" disabled="{{busy}}"/></label>
           <view wx:if="{{customPrice && !price}}" class="warning">请填大于 {{hand.cost}} 且不超过 {{hand.max}} 的{{hand.mine.seen ? '整数' : '分数，最小单位为 0.5 分'}}</view>
         </block>
-        <block wx:elif="{{sheet === 'duels'}}">
-          <button class="option row" data-action="startDuel" disabled="{{busy || hand.round === 1}}" bindtap="action">
-            <view>一对一比牌<view class="tiny">{{hand.round === 1 ? '第二轮起可发起' : (hand.mine.seen ? '已看牌' : '闷牌') + ' · 点击扣分后选对手'}}</view></view>
-            <text>{{hand.round === 1 ? '未开放' : hand.cost + ' 分 ›'}}</text>
-          </button>
-          <button class="option row" data-sheet="propose" disabled="{{!hand.canVote}}" bindtap="open">
-            <view>全场比牌<view class="tiny">{{hand.round === 1 ? '需要先走完首轮' : hand.proposed ? '本回合已申请过' : hand.capped ? '已封顶，需所有在局玩家同意' : '跟注封顶后可申请'}}</view></view>
-            <text>{{hand.canVote ? '申请 ›' : '未开放'}}</text>
-          </button>
-        </block>
-        <block wx:elif="{{sheet === 'compare'}}">
-          <view class="receipt">已扣 {{hand.cost}} 分，确认比牌不再扣分</view>
-          <view class="tiny">对手不能拒绝，同牌发起方出局。超时只结束行动。</view>
-          <view class="targets {{hand.targets.length > 4 ? 'two' : ''}}">
-            <button wx:for="{{hand.targets}}" wx:key="id" class="option row {{target === item.i ? 'picked' : ''}}" bindtap="select" data-n="{{item.i}}">
-              <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/><view>{{item.name}}<view class="tiny">{{item.seen ? '已看牌' : '闷牌'}}</view></view></view>
-              <text wx:if="{{target === item.i}}">✓</text>
-            </button>
-          </view>
-          <view class="actions"><button class="soft" bindtap="dismiss">回牌桌</button><button class="primary" bindtap="compare" disabled="{{busy || target < 0}}">确认比牌</button></view>
-        </block>
         <block wx:elif="{{sheet === 'propose'}}">
           <view class="line">发起后你将自动同意。全场同时收到表决，仍在局的玩家全部同意才开牌。</view>
-          <button class="primary spaced" data-action="propose" bindtap="action">发起表决</button>
+          <button class="primary spaced" data-action="propose" bindtap="action" disabled="{{busy || !left || !hand.canVote}}">发起表决</button>
+        </block>
+        <block wx:elif="{{sheet === 'waitList' || sheet === 'waitPick'}}">
+          <view class="sub" wx:if="{{sheet === 'waitPick'}}">第 {{hand.number + 1}} 局有 {{wait.open}} 个空位，选中好友后一起发出邀请。</view>
+          <view class="sub" wx:else>按加入时间排列，下一局发牌前由房主选择。</view>
+          <view class="wait-targets" wx:if="{{sheet === 'waitPick'}}">
+            <button wx:for="{{wait.people}}" wx:key="id" class="wait-option row {{picked[item.id] ? 'picked' : ''}}" disabled="{{busy}}" data-id="{{item.id}}" aria-pressed="{{!!picked[item.id]}}" hover-class="table-pressed" bindtap="pickWaiting">
+              <view class="who">
+                <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+                <view>{{item.name}}</view>
+              </view>
+              <text>{{picked[item.id] ? '✓ 已选' : '选择'}}</text>
+            </button>
+          </view>
+          <block wx:else>
+            <view class="row line wait-row" wx:for="{{wait.people}}" wx:key="id">
+              <view class="who">
+                <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+                <view>{{item.name}}{{item.id === self.id ? '（我）' : ''}}</view>
+              </view>
+              <view class="tiny">第 {{item.order}} 位</view>
+            </view>
+            <view wx:if="{{!wait.people.length}}" class="hint">还没有人候补</view>
+          </block>
+          <view class="hint">{{sheet === 'waitPick' ? '未选中的好友继续候补，满座后候补结束' : '候补期间只能旁观，入座后开始计分'}}</view>
         </block>
         <block wx:elif="{{sheet === 'poll' && hand.rematch}}">
           <view wx:if="{{hand.poll.declined}}" class="rematch-note"><text>{{hand.poll.declined}}</text> 不继续，本局结果已保留</view>
+          <view wx:elif="{{wait.invitedMe}}" class="rematch-note">房主邀请你参加第 {{hand.number + 1}} 局，{{wait.returning ? '保留原有战绩' : '从 0 分开始计分'}}</view>
+          <view wx:elif="{{wait.invited.length}}" class="rematch-note">原桌 {{count}} 人，另邀 {{wait.invited.length}} 位候补好友</view>
           <view wx:else class="rematch-note">全员同意后自动发牌，<text>{{hand.next}}</text>先行动</view>
-          <view class="rematch-grid {{count === 3 || count === 5 || count === 6 ? 'three-cols' : ''}}">
+          <view class="rematch-grid {{hand.poll.people.length === 3 || hand.poll.people.length === 5 || hand.poll.people.length === 6 ? 'three-cols' : ''}}">
             <view wx:for="{{hand.poll.people}}" wx:key="id" class="rematch-player" aria-label="{{item.name}}，{{item.status}}">
               <view class="rematch-face {{item.status === '已同意' ? 'rematch-yes' : item.status === '不同意' ? 'rematch-no' : ''}}">
                 <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rematch-avatar'}}"/>
                 <view class="rematch-badge" aria-hidden="true"/>
               </view>
-              <view class="rematch-name">{{item.name}}</view>
+              <view class="rematch-name">{{item.name}}{{wait.viewer && item.id === self.id ? '（我）' : ''}}</view>
             </view>
           </view>
         </block>
@@ -195,6 +203,14 @@
         <text wx:else>确认加注</text>
       </button>
     </view>
+    <view wx:if="{{sheet === 'waitPick'}}" class="actions tray">
+      <button class="soft" data-original="yes" bindtap="inviteWaiting" disabled="{{busy}}">原桌续局</button>
+      <button class="primary" bindtap="inviteWaiting" disabled="{{busy || !pickedCount}}">{{pickedCount ? '邀请 ' + pickedCount + ' 人并续局' : '邀请并续局'}}</button>
+    </view>
+    <view wx:if="{{sheet === 'waitList'}}" class="actions tray">
+      <button class="soft" bindtap="dismiss">回到牌桌</button>
+      <button wx:if="{{wait.viewer && !wait.queued && wait.open && !wait.pending}}" class="primary" disabled="{{busy}}" bindtap="joinWait">加入候补</button>
+    </view>
     <view class="actions tray" wx:if="{{sheet === 'result'}}">
       <button wx:if="{{host}}" class="settle" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
       <button wx:else class="soft" bindtap="dismiss">回到牌桌</button>
@@ -208,18 +224,29 @@
     </view>
     <view wx:if="{{sheet === 'poll' && hand.rematch && hand.poll.deadline && !hand.poll.declined}}" class="rematch-time">
       <view class="clock-icon" aria-hidden="true"/><text>{{left}} 秒</text>
-      {{hand.poll.canReply ? '超时默认不继续，并被移出房间' : '超时未回应的玩家将被移出房间'}}
+      {{wait.invitedMe ? (wait.ready ? '等待其他牌友确认' : '超时未确认将继续候补') : hand.poll.canReply ? '超时默认不继续，并被移出房间' : wait.invited.length ? '候补未回应将跳过本局' : '超时未回应的玩家将被移出房间'}}
     </view>
     <view class="actions tray" wx:if="{{sheet === 'poll'}}">
       <block wx:if="{{hand.poll.canReply}}">
-        <button class="soft" data-reply="no" bindtap="respond" disabled="{{busy || (hand.poll.deadline && !left)}}">{{hand.vote ? '不同意' : '不继续'}}</button>
-        <button class="primary" data-reply="yes" bindtap="respond" disabled="{{busy || (hand.poll.deadline && !left)}}">{{hand.vote ? '同意开牌' : '同意继续'}}</button>
+        <button class="soft" data-reply="no" bindtap="respond" disabled="{{busy || (hand.poll.deadline && !left)}}">{{hand.vote ? '不同意' : wait.viewer ? '继续候补' : '不继续'}}</button>
+        <button class="primary" data-reply="yes" bindtap="respond" disabled="{{busy || (hand.poll.deadline && !left)}}">{{hand.vote ? '同意开牌' : wait.viewer ? '确认入座' : '同意继续'}}</button>
       </block>
       <block wx:else>
         <button wx:if="{{host && hand.rematch}}" class="soft" data-action="return" bindtap="action">返回房间</button>
         <button wx:if="{{host && hand.poll.declined}}" class="primary" data-action="rematch" bindtap="action">重新邀请</button>
         <button wx:else class="primary" bindtap="dismiss">回到牌桌</button>
       </block>
+    </view>
+  </view>
+</view>
+<view wx:if="{{waitExit}}" class="rematch-mask" catchtap="noop" catchtouchmove="noop">
+  <view class="rematch-dialog" aria-role="dialog" aria-label="退出候补">
+    <view class="exit-icon" aria-hidden="true"><view class="exit-arrow"/></view>
+    <view class="exit-title">确定退出候补吗？</view>
+    <view class="exit-note">退出后将不再收到邀请，仍可旁观。</view>
+    <view class="actions">
+      <button class="soft" bindtap="cancelWaitExit">继续等待</button>
+      <button class="danger" disabled="{{busy}}" bindtap="leaveWait">确认退出</button>
     </view>
   </view>
 </view>

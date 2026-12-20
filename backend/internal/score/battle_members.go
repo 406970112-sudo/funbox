@@ -3,6 +3,11 @@ package score
 import "slices"
 
 func (r *battleRoom) reservedName(actor, name string) bool {
+	for _, w := range r.Watchers {
+		if w.Actor != actor && w.Name == name {
+			return true
+		}
+	}
 	for key, former := range r.Removed {
 		if key != actor && former.Name == name {
 			return true

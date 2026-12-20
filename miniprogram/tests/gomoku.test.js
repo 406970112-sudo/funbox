@@ -391,6 +391,31 @@ test("创建房间共用滑块和编辑图标，冬日对局设置有独立实�
   assert.doesNotMatch(page, /同屏|region\.local|左方先手|右方先手/);
 });
 
+test("发现、搜索和最近使用共用主包内的透明五子棋插画，浅色卡片上能看清棋盘和黑白棋子", () => {
+  const icon = "assets/icons/gomoku.png";
+  const read = name => fs.readFileSync(path.join(root, name), "utf8");
+  const card = read("templates/discover-entry.wxml").split('<template name="discover-gomoku">')[1].split("</template>")[0];
+  const recent = read("pages/discover/panel.wxml").split('class="recent-row"')[1].split("</scroll-view>")[0];
+  for (const markup of [card, recent]) {
+    assert.ok(markup.includes('src="/' + icon + '" mode="aspectFit"'));
+  }
+  const { packOptions } = require("../project.config.json");
+  assert.ok(!packOptions.ignore.some(rule => icon === rule.value || icon.startsWith(rule.value + "/")));
+  const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(root, icon)));
+  assert.ok(width === height && width >= 160);
+  let clear = 0, black = 0, white = 0, gold = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 10) clear++;
+    if (data[i + 3] < 230) continue;
+    if (Math.max(data[i], data[i + 1], data[i + 2]) < 90) black++;
+    if (Math.min(data[i], data[i + 1], data[i + 2]) > 225) white++;
+    if (data[i] > 200 && data[i + 1] > 120 && data[i + 2] < 150) gold++;
+  }
+  assert.ok(clear > width * height * .15);
+  assert.ok(gold > width * height * .1);
+  assert.ok(Math.min(black, white) > width * height * .005);
+});
+
 test("首页无独立棋局卡片，发现和最近使用兼容主题，离线棋盘资源随包可用", () => {
   execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.resolve(root, "../scripts/sync-mini-gomoku.cjs"), "--check"]);
   const file = name => fs.readFileSync(path.resolve(root, name), "utf8");
@@ -405,8 +430,6 @@ test("首页无独立棋局卡片，发现和最近使用兼容主题，离线�
   }
   assert.match(file("pages/discover/panel.wxml"), /item.id === 'gomoku'/);
   assert.match(file("packages/discover/index/index.wxml"), /discover-gomoku/);
-  assert.match(file("templates/discover-entry.wxml"), /template name="gomoku-icon"/);
-  assert.match(file("templates/discover-entry.wxss"), /\.gomoku-stone\.pale/);
   assert.equal(board.cells[224].label, "O15");
   const { packOptions } = require("../project.config.json");
   for (const name of ["keyboard-clay.png", "scan-clay.png"]) {
