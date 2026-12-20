@@ -1,3 +1,12 @@
+<import src="/templates/battle-avatar.wxml"/>
+<template name="holdem-emblem">
+  <view class="h-emblem {{size}}" aria-hidden="true">
+    <view class="h-emblem-card h-ace"><text>A</text><text>♥</text></view>
+    <view class="h-emblem-card h-king"><text>K</text><text>♠</text></view>
+    <image wx:if="{{pot}}" class="h-emblem-pot" src="{{pot}}" mode="aspectFit"/>
+    <view wx:else class="h-emblem-pot h-chip-stack"><view/><view/><view/></view>
+  </view>
+</template>
 <template name="holdem-cards">
   <view class="h-faces {{size}}">
     <view wx:for="{{cards}}" wx:key="i" class="h-card {{!item.rank ? 'h-empty' : item.red ? 'h-red' : ''}} {{item.best ? 'h-best' : ''}} {{item.rank && fx && (fx.deal || item.i >= fx.reveal) ? 'h-deal' : ''}}" style="animation-delay:{{item.i * 55}}ms">
@@ -6,10 +15,20 @@
   </view>
 </template>
 <template name="holdem-standing">
-  <view wx:for="{{score.rows}}" wx:key="id" class="h-line {{item.mine ? 'h-current' : ''}}">
+  <view wx:for="{{score.rows}}" wx:key="id" class="line h-line h-standing {{item.champion ? 'champion-row' : item.mine ? 'h-current' : ''}}">
     <text class="h-rank">{{item.rank || '·'}}</text>
+    <view class="champion-portrait">
+      <template is="battle-avatar" data="{{p:item, self:score.mine, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+      <image wx:if="{{item.champion && art.champion}}" class="champion-frame" src="{{art.champion}}" aria-hidden="true"/>
+      <image wx:elif="{{item.champion}}" class="h-crown" src="/assets/icons/dealer-crown.png" mode="aspectFit" aria-hidden="true"/>
+    </view>
     <view class="h-grow">
-      <view class="h-player-name">{{item.name}}{{item.mine ? '（我）' : ''}}<text wx:if="{{item.left}}" class="tiny"> 已离座</text></view>
+      <view class="h-standing-name">
+        <text class="champion-name">{{item.name}}</text>
+        <text wx:if="{{item.mine}}" class="h-me">我</text>
+        <view wx:if="{{item.champion}}" class="champion-badge"><text aria-hidden="true">♠</text>赌神</view>
+        <text wx:if="{{item.left}}" class="tiny">已离座</text>
+      </view>
       <view class="tiny">{{item.count ? item.count + ' 手 · 独赢 ' + item.wins + ' · 平分 ' + item.splits : '暂未参赛'}}</view>
     </view>
     <text class="h-net {{item.totalNet > 0 ? 'plus' : item.totalNet < 0 ? 'minus' : ''}}">{{item.net}}</text>
@@ -22,10 +41,11 @@
   </view>
 </template>
 <template name="holdem-result">
-  <view class="h-summary">
-    <view class="heading">第 {{result.number}} 手 · 底池 {{result.pot}}</view>
-    <view>{{result.name}} · {{result.reason}}</view>
-    <template is="holdem-cards" data="{{cards: result.board, size:'h-medium'}}"/>
+  <view class="h-summary h-hand-summary">
+    <view class="row"><text>第 {{result.number}} 手</text><text>底池 {{result.pot}} 分</text></view>
+    <view class="heading">{{result.name}}{{result.split ? ' 平分底池' : ' 获胜'}}</view>
+    <view wx:if="{{!result.split}}">{{result.reason}}</view>
+    <template wx:if="{{result.board.length}}" is="holdem-cards" data="{{cards: result.board, size:'h-medium'}}"/>
   </view>
   <view class="h-line tiny"><text class="h-grow">玩家 / 牌型</text><text>投入 / 分得</text><text class="h-net">净分</text></view>
   <view wx:for="{{result.rows}}" wx:key="id" class="h-result-row">
@@ -36,7 +56,7 @@
       </view>
       <template wx:if="{{item.hole.length}}" is="holdem-cards" data="{{cards:item.hole, size:'h-tiny'}}"/>
       <text>{{item.paid}} / {{item.award}}</text>
-      <text class="h-net {{item.winner ? 'plus' : 'minus'}}">{{item.net}}</text>
+      <text class="h-net {{item.net === '0' ? '' : item.winner ? 'plus' : 'minus'}}">{{item.net}}</text>
     </view>
     <view class="row tiny">
       <template wx:if="{{item.best.length}}" is="holdem-cards" data="{{cards:item.best, size:'h-tiny'}}"/>

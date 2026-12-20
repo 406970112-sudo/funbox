@@ -133,7 +133,7 @@ function resultData(r) {
     r.title + " · " + r.records.length + " 局 · 每分 " + rateText,
     ...rows.map((p) => p.name + "  净分 " + p.netText + "（含喜钱 " + p.bonusText + "） " + p.amountText),
     ...transfers.map((t) => t.fromName + " → " + t.toName + " " + t.amountText),
-    "仅作记录，未发起付款",
+    "战绩和积分流向仅供核对",
   ].join("\n");
   return {
     rows,

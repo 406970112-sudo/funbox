@@ -67,7 +67,7 @@
 
         <!-- Transfers -->
         <view wx:if="{{model.showTransfersBox}}" class="poster-transfers">
-          <text class="poster-tr-head">{{model.transfers.length ? '最优转账建议（共 ' + model.totalTransferCount + ' 笔结清）' : '最优转账建议 · 本局无需转账'}}</text>
+          <text class="poster-tr-head">{{model.transfers.length ? '积分流向（共 ' + model.totalTransferCount + ' 条）' : '积分流向 · 本场无记录'}}</text>
           <view wx:for="{{model.transfers}}" wx:key="index" class="poster-tr-row">
             <text class="poster-tr-names">{{item.fromName}} → {{item.toName}}</text>
             <text class="poster-tr-amt">{{item.amountText}}</text>
@@ -93,11 +93,11 @@
       <!-- Display Options -->
       <view wx:if="{{room.gameType !== 'holdem'}}" class="poster-options">
         <view class="poster-option-row" bindtap="toggleTransfers">
-          <text class="poster-option-label">显示最优转账建议</text>
+          <text class="poster-option-label">显示积分流向</text>
           <view class="poster-switch {{showTransfers ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>
         </view>
         <view class="poster-option-row" bindtap="toggleMoney">
-          <text class="poster-option-label">显示换算金额（关闭仅晒积分）</text>
+          <text class="poster-option-label">显示金币（关闭仅晒积分）</text>
           <view class="poster-switch {{showMoney ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>
         </view>
       </view>

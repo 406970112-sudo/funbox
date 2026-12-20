@@ -1104,7 +1104,7 @@ module.exports = {
     this.setData({
       settlementRateInput: rateInput,
       settlementRateValid: Boolean(centsPerPoint),
-      settlementRateError: centsPerPoint ? "" : "请输入大于 0、最多两位小数的每分金额。",
+      settlementRateError: centsPerPoint ? "" : "请输入大于 0、最多两位小数的换算比例。",
       settlementRows,
     });
   },
@@ -1113,7 +1113,7 @@ module.exports = {
     if (this.data.busy || this.data.giftPending || this.writesPaused() || !this.data.settlementOpen || !this.data.isHost || !this.data.room || this.data.room.status !== "active") return;
     const centsPerPoint = parseYuanToCents(this.data.settlementRateInput);
     if (!centsPerPoint) {
-      this.setData({ settlementRateValid: false, settlementRateError: "请输入大于 0、最多两位小数的每分金额。" });
+      this.setData({ settlementRateValid: false, settlementRateError: "请输入大于 0、最多两位小数的换算比例。" });
       return;
     }
     const reviewed = this.data.room;
@@ -1121,7 +1121,7 @@ module.exports = {
     try {
       const result = await showModal({
         title: "确认结算？",
-        content: `${this.data.settlementDraftNotice}将按 ${formatCNY(centsPerPoint)} / 分结算。结算后房间会立即结束，分数和金额都不能再修改。`,
+        content: `${this.data.settlementDraftNotice}将按 ${formatCNY(centsPerPoint)} / 分结算。结算后房间会立即结束，分数和换算比例都不能再修改。`,
         confirmText: "确认结算", confirmColor: "#b4472f", cancelText: "再看看",
       });
       if (!result.confirm) return;
@@ -1147,7 +1147,7 @@ module.exports = {
     this.setData({ settlementCopyError: "" });
     const view = settlementView(this.data.room, this.data.self && this.data.self.id);
     wx.setClipboardData({ data: view.settlementCopyText, fail: () => {
-      if (this.pageActive !== false) this.setData({ settlementCopyError: "复制失败，请重试复制结算清单。" });
+      if (this.pageActive !== false) this.setData({ settlementCopyError: "复制战绩失败，请重试。" });
     } });
   },
 

@@ -29,7 +29,7 @@
           <text class="hero-title">{{region.title}}</text>
           <text class="hero-desc">{{region.subtitle}}</text>
         </view>
-        <image class="entry-art" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true"/>
+        <template is="holdem-emblem" data="{{pot:art.pot, size:'h-entry-emblem'}}"/>
       </view>
     </view>
     <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
@@ -202,7 +202,7 @@
     </block>
 
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.legal ? 'is-my-turn' : ''}}">
-      <view wx:if="{{viewer}}" class="h-self">旁观中 · {{queued ? '已加入候补' : '下一手可申请入座'}}</view>
+      <view wx:if="{{viewer}}" class="h-self">旁观中 · {{queued ? '已加入候补' : queueClosed ? '续局确认中' : '下一手可申请入座'}}</view>
       <view wx:else class="h-self">
         <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>
         <view class="h-grow"><view class="h-player-name">{{self.name}} <text class="tiny">{{hand.mine.tag}}</text></view><text class="tiny">累计 {{hand.mine.total}} 分</text></view>
@@ -213,14 +213,16 @@
         </view>
       </view>
       <view class="actions">
-        <button wx:if="{{vote}}" class="primary" data-sheet="poll" bindtap="open">{{vote.canReply ? '回应邀请' : '续局进度'}} · {{left}} 秒</button>
+        <button wx:if="{{retryWrite}}" class="settle" bindtap="retry">{{retryLabel}} ›</button>
+        <button wx:elif="{{vote}}" class="primary" data-sheet="poll" bindtap="open">{{vote.canReply ? '回应邀请' : '续局进度'}} · {{left}} 秒</button>
         <block wx:elif="{{viewer}}">
           <button class="soft" data-sheet="log" bindtap="open">行动{{tpl.sections.table.records}}</button>
-          <button class="primary" data-action="{{queued ? 'unqueue' : 'queue'}}" bindtap="action" disabled="{{busy}}">{{queued ? '退出候补' : '加入候补'}}</button>
+          <button class="primary" data-action="{{queued ? 'unqueue' : 'queue'}}" bindtap="action" disabled="{{busy || queueClosed && !queued}}">{{queued ? '退出候补' : queueClosed ? '等待发牌' : '加入候补'}}</button>
         </block>
         <block wx:elif="{{hand.ended}}">
-          <button class="settle" data-sheet="result" bindtap="open">本手结果</button>
-          <button wx:if="{{host}}" class="primary" data-action="rematch" bindtap="action" disabled="{{busy}}">{{tpl.sections.result.again}}</button>
+          <button class="soft" data-sheet="result" bindtap="open">本手结果</button>
+          <button wx:if="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open" disabled="{{busy}}">{{tpl.sections.result.title}}</button>
+          <button wx:if="{{host}}" class="primary" data-action="rematch" bindtap="action" disabled="{{busy}}" loading="{{busy}}">{{tpl.sections.result.again}}</button>
           <button wx:else class="soft" data-sheet="scores" bindtap="open">查看总战绩</button>
         </block>
         <button wx:elif="{{leaving}}" class="soft" data-action="undoLeave" bindtap="action" disabled="{{busy}}">撤销离座</button>
@@ -233,23 +235,39 @@
       </view>
     </view>
     <block wx:elif="{{region.type === 'result' && mode === 'final'}}">
-      <view class="room-hero{{region.skin}}">
-        <view><text>{{region.title}} · {{final.completed}} 手</text><view class="big">{{final.mine ? '我的净分 ' + final.mine.net : title}}</view><text>{{title}}</text></view>
-        <image src="/assets/icons/holdem.png" mode="aspectFit"/>
+      <view class="row h-final-title">
+        <view class="heading">{{region.title}}</view>
+        <text class="sub">{{final.rows.length}} 位玩家 · 共 {{final.completed}} 手</text>
+      </view>
+      <view class="room-hero h-final-hero{{region.skin}}">
+        <view class="h-grow">
+          <view class="h-player-name">{{title}}</view>
+          <view class="h-final-net">我的净分 <text>{{final.mine.net}}</text></view>
+          <view class="h-personal">第 {{final.mine.rank}} 名 · 参与 {{final.mine.count}} 手</view>
+        </view>
+        <template is="holdem-emblem" data="{{pot:art.pot, size:'h-final-emblem'}}"/>
       </view>
       <view wx:if="{{final.reason === 'idle'}}" class="warning">房间已闲置关闭{{final.excluded ? '，第 ' + final.excluded + ' 手未完成，未计分' : ''}}。</view>
-      <view class="box">
-        <view class="row"><view class="heading">本桌排名</view><button class="link" bindtap="records">逐手记录 ›</button></view>
-        <template is="holdem-standing" data="{{score:final}}"/>
+      <view class="box h-rankings">
+        <view class="row"><view class="heading">全桌结算</view><button class="link" bindtap="records">逐手记录 ›</button></view>
+        <template is="holdem-standing" data="{{score:final, art, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
       </view>
-      <view class="box row">海报中隐藏昵称<switch checked="{{anonymous}}" color="#2d5bff" data-key="anonymous" bindchange="preference"/></view>
-      <view class="actions"><button class="soft" bindtap="poster">{{region.poster}}</button><button class="primary" bindtap="again">再开一桌</button></view>
-      <button class="link" bindtap="goHome">返回首页</button>
+      <view class="box row">隐藏分享中的昵称和头像<switch checked="{{anonymous}}" color="#2d5bff" data-key="anonymous" bindchange="preference"/></view>
+      <view class="actions">
+        <button class="link" bindtap="goHome">返回首页</button>
+        <button class="link" bindtap="again">再开一桌 ›</button>
+      </view>
+      <view class="bottom">
+        <view class="actions">
+          <button class="soft" bindtap="copyStatement">复制结算单</button>
+          <button class="primary" bindtap="poster">{{region.poster}}</button>
+        </view>
+      </view>
       <score-poster-sheet visible="{{posterOpen}}" room="{{posterRoom}}" settlementRows="{{posterRows}}" bindclose="closePoster"/>
     </block>
   </block>
-  <view wx:if="{{retryWrite}}" class="h-retry" bindtap="retry" role="button">操作结果待确认，点击重试 ›</view>
-  <view wx:elif="{{idle && (mode === 'lobby' || mode === 'table')}}" class="h-retry">无操作将在 {{idle}} 秒后关闭</view>
+  <button wx:if="{{retryWrite && ((!sheet && mode !== 'table') || sheet === 'roomMembers')}}" class="h-retry" bindtap="retry">{{retryLabel}} ›</button>
+  <view wx:elif="{{!retryWrite && idle && (mode === 'lobby' || mode === 'table')}}" class="h-retry">无操作将在 {{idle}} 秒后关闭</view>
   <include src="./sheets.wxml"/>
   <include src="/templates/room-members.wxml"/>
 </view>

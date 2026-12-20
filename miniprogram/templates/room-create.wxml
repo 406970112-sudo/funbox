@@ -29,7 +29,7 @@
 <template name="room-score-info">
   <view class="create-card create-info">
     <view class="create-row"><text>参与人数</text><text class="create-read">{{mahjong ? '固定 4 人' : '人数不限'}}</text></view>
-    <view class="create-row"><text>每分金额</text><text class="create-read">{{mahjong ? '散场时设置' : '结束时设置'}}</text></view>
+    <view class="create-row"><text>换算比例</text><text class="create-read">{{mahjong ? '散场时设置' : '结束时设置'}}</text></view>
   </view>
 </template>
 

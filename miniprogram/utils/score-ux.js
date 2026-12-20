@@ -44,14 +44,14 @@ function settlementView(room, selfId) {
   const name = id => people[id]?.displayName || '玩家';
   const known = !!people[selfId];
   const personalSettlementRows = known ? (settlement.transfers || []).filter(t => t.fromParticipantId === selfId || t.toParticipantId === selfId).map((t, i) => ({
-    key: String(i), text: t.fromParticipantId === selfId ? `你需给${name(t.toParticipantId)} ${formatCNY(t.amountCents)}` : `你可收${name(t.fromParticipantId)} ${formatCNY(t.amountCents)}`,
+    key: String(i), text: t.fromParticipantId === selfId ? `你 → ${name(t.toParticipantId)} ${formatCNY(t.amountCents)}` : `${name(t.fromParticipantId)} → 你 ${formatCNY(t.amountCents)}`,
   })) : [];
   const balances = (settlement.balances || []).map(b => `${name(b.participantId)}：${formatScore(b.totalPoints)} 分，${formatCNY(b.amountCents)}`);
   const transfers = (settlement.transfers || []).map(t => `${name(t.fromParticipantId)} → ${name(t.toParticipantId)}：${formatCNY(t.amountCents)}`);
   return {
     personalSettlementRows,
-    personalSettlementTitle: !known ? '查看全桌结算建议' : personalSettlementRows.length ? '你的转账建议' : '你无需转账',
-    settlementCopyText: [room.name || '未命名牌局', `每分金额：${formatCNY(room.centsPerPoint)} / 分`, '最终余额', ...balances, '转账建议（仅供核对，不代表已付款）', ...(transfers.length ? transfers : ['无需转账'])].join('\n'),
+    personalSettlementTitle: !known ? '查看全桌积分流向' : personalSettlementRows.length ? '你的积分流向' : '你的积分流向 · 无记录',
+    settlementCopyText: [room.name || '未命名牌局', `换算比例：${formatCNY(room.centsPerPoint)} / 分`, '最终得分', ...balances, '积分流向（仅供核对）', ...(transfers.length ? transfers : ['本场无积分流向'])].join('\n'),
   };
 }
 function rematchRoute(room, self) {

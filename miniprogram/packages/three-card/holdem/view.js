@@ -27,8 +27,8 @@ function describe(h, memberId) {
   const reason = h.reason === "fold" ? "其他玩家均已弃牌" :
     winners.length > 1 ? "平分底池" : winners[0]?.kind || "摊牌";
   return {
-    number: h.number, pot: h.pot, name: winners.map(p => p.name).join("、"), reason,
-    board: faces(h.board, winners[0]?.best, 5), net: sign(mine?.handNet), win: mine?.award > 0,
+    number: h.number, pot: h.pot, name: winners.map(p => p.name).join("、"), reason, split: winners.length > 1,
+    board: faces(h.board, winners[0]?.best), net: sign(mine?.handNet), win: mine?.award > 0,
     rows: h.players.map((p, i) => ({
       id: p.id, name: p.name, mine: p.id === memberId, winner: h.winners?.includes(i) || false,
       hole: faces(p.hole, p.best), best: faces(p.best), paid: p.paid, refund: p.refund,
@@ -51,11 +51,11 @@ function standings(statement, myID) {
   const source = statement.rows || [], names = new Map();
   for (const row of source) names.set(row.name, (names.get(row.name) || 0) + 1);
   const rows = source.map(row => ({
-    ...row, ...seatAvatar(row), mine: row.id === myID, net: sign(row.totalNet),
+    ...row, ...seatAvatar(row), mine: row.id === myID, net: sign(row.totalNet), champion: row.rank === 1,
     // Prefix the number so canvas truncation never hides the distinction.
     name: names.get(row.name) > 1 ? "#" + (row.firstSeat || row.id) + " " + row.name : row.name,
   }));
-  return { ...statement, rows, mine: rows.find(p => p.mine) || null };
+  return { ...statement, rows, mine: rows.find(p => p.mine) || null, played: rows.filter(p => p.count).length };
 }
 function dealer(h, i) {
   if (i === h.dealer) return i === h.smallBlind ? "庄 / 小盲" : "庄家";
@@ -115,7 +115,8 @@ function project(room) {
     formattedCode: formatRoomCode(code), memberList: roster, members, me, host, self: members[me] || null,
     rules, readyCount, canStart: host && count >= 2 && readyCount === count,
     canInvite: host && count < limit, empty: Array.from({length: limit - count}, (_, i) => i + 1),
-    hand, vote, viewer, waiting, queued: waiting.some(p => p.id === memberId),
+    hand, vote, viewer, waiting, queued: waiting.some(p => p.id === memberId), queueClosed: room.phase === "rematch",
+    canSettle: host && !poll && !room.settleAfterHand && !!(h || completed),
     leaving: !!room.leaving?.includes(memberId), settling: !!room.settleAfterHand,
     final: standings(room.final, memberId), quickOnly: !!room.quickOnly,
   };

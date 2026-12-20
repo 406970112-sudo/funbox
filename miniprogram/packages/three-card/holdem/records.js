@@ -1,6 +1,9 @@
 const { describe, standings, sign } = require("./view");
 const { toast, gated } = require("./session");
 const { errorText } = require("../../../utils/battle-api");
+const { assetUrl } = require("../../../utils/online-assets");
+
+const sharedName = (p, i, anonymous) => anonymous ? "玩家 " + (i + 1) : p.name;
 
 const recordMethods = {
   async read(command) {
@@ -48,10 +51,15 @@ const recordMethods = {
     });
   },
   async scores(sheet = "scores") {
-    if (!this.room || this.room.viewer) return;
+    if (!this.room || this.room.viewer || sheet === "rate" && !this.data.canSettle) return;
     this.setData({ sheet, statement: null, moreOpen: false, error: "" });
     const r = await this.read({ action: "statement", roomId: this.room.roomId });
-    if (r) this.setData({ statement: standings(r.statement, r.memberId) });
+    if (!r) return;
+    if (r.final || r.completed !== this.room.completed) {
+      this.setData({ error: "牌局已更新，请重新核对战绩" });
+      return this.sync(true);
+    }
+    this.setData({ statement: standings(r.statement, r.memberId) });
   },
   async records(e) {
     const roomId = this.room?.roomId || this.historyID;
@@ -66,13 +74,30 @@ const recordMethods = {
     if (r) this.setData({ sheet: "detail", detail: describe(r.detail, r.memberId) });
   },
   backToHistory() { this.setData({ sheet: "records" }); },
-  poster() {
+  copyStatement() {
     const { final, title, anonymous } = this.data;
     if (!final) return;
+    const lines = final.rows.map((p, i) =>
+      "第 " + p.rank + " 名" + (p.champion ? " · 赌神" : "") + "  " + sharedName(p, i, anonymous) + (p.left ? "（已离座）" : "") +
+      "  " + p.count + " 手  " + p.net + " 分");
+    wx.setClipboardData({ data: [title + " · 德州扑克 · 共 " + final.completed + " 手", ...lines].join("\n") });
+  },
+  poster() {
+    const { final, title, anonymous, art, failedAvatars } = this.data;
+    if (!final) return;
+    const winner = final.rows[0];
+    const posterRoom = { name: title, gameType: "holdem", settledAt: final.settledAt, handCount: final.completed };
+    if (!anonymous && winner?.champion && !final.rows[1]?.champion) {
+      posterRoom.battle = {
+        frame: art.champion || assetUrl("three-card/champion.png"),
+        avatar: failedAvatars[winner.id]?.path || winner.image,
+        fallback: winner.fallbackImage,
+      };
+    }
     this.setData({
-      posterRoom: { name: title, gameType: "holdem", settledAt: final.settledAt, handCount: final.completed },
+      posterRoom,
       posterRows: final.rows.map((p, i) => ({
-        name: anonymous ? "玩家 " + (i + 1) : p.name, rank: p.rank, totalPoints: p.totalNet, scoreText: p.net,
+        name: sharedName(p, i, anonymous), rank: p.rank, totalPoints: p.totalNet, scoreText: p.net,
       })),
       posterOpen: true,
     });

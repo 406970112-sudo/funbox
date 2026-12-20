@@ -1,5 +1,6 @@
 <import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
+<import src="../holdem/cards.wxml" />
 <view class="lobby-header">
   <view class="lobby-header-main">
     <view class="lobby-badge-row">
@@ -67,7 +68,7 @@
 
 <view wx:if="{{holdem}}" class="room-config">
   <button class="config-entry" bindtap="open" data-sheet="rules" hover-class="fb-tap-btn">
-    <image class="config-art" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true"/>
+    <template is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
     <view class="config-summary">每人每轮封顶 <text>{{rules.cap}} 分</text><view>盲注 {{rules.bigBlind / 2}} / {{rules.bigBlind}} · {{rules.turnSeconds ? rules.turnSeconds + ' 秒' : '不限时'}}</view></view>
     <view class="config-more">玩法规则 ›</view>
   </button>

@@ -104,8 +104,9 @@ function buildPosterModel({
   const showMoney = room?.gameType !== "holdem" && options.showMoney !== false;
   // 线下记分也使用 zhajinhua，只有好友对战会传入分包头像和皇冠。
   const gameType = room?.gameType;
-  const championTitle = gameType === "mahjong" ? "雀神" : gameType === "zhajinhua" ? "赌神" : "";
-  const battle = gameType === "zhajinhua" && room.battle;
+  const poker = gameType === "zhajinhua" || gameType === "holdem";
+  const championTitle = gameType === "mahjong" ? "雀神" : poker ? "赌神" : "";
+  const battle = poker && room.battle;
   const balances = Array.isArray(settlementRows) ? settlementRows : [];
   const rowsSource = battle || gameType === "holdem" ? balances : rankedSettlementRows(gameType, balances);
   const maxAbsPoints = Math.max(
@@ -134,7 +135,9 @@ function buildPosterModel({
     };
   });
 
-  const mvpCandidate = rows[0] && (rows[0].totalPoints > 0 || (!battle && rows[0].amountCents > 0)) ? rows[0] : null;
+  const holdem = gameType === "holdem";
+  const tied = holdem && rows[1]?.rank === 1;
+  const mvpCandidate = rows[0] && (holdem || rows[0].totalPoints > 0 || (!battle && rows[0].amountCents > 0)) ? rows[0] : null;
   const commentary = deriveCommentary(rows);
   const transfers = showTransfers && showMoney && Array.isArray(settlementTransfers)
     ? settlementTransfers.slice(0, 8).map((t) => ({
@@ -162,6 +165,7 @@ function buildPosterModel({
 
   return {
     ...(battle ? { battle } : {}),
+    ...(holdem ? { holdem: true } : {}),
     championTitle,
     width: POSTER_WIDTH,
     height: Math.max(760, h),
@@ -172,9 +176,9 @@ function buildPosterModel({
     commentary,
     mvp: mvpCandidate
       ? {
-        name: mvpCandidate.name,
+        name: tied ? "并列第一" : mvpCandidate.name,
         primaryValue: showMoney ? mvpCandidate.amountText : mvpCandidate.scoreText,
-        secondaryValue: showMoney ? mvpCandidate.scoreText : "本场净胜领先",
+        secondaryValue: tied ? "并列最高净分" : showMoney ? mvpCandidate.scoreText : "本场净胜领先",
       }
       : null,
     rows,
@@ -267,7 +271,7 @@ function drawChampionPortrait(ctx, model, assets, x, y) {
     ctx.textBaseline = "middle";
     ctx.font = "bold 26px -apple-system, PingFang SC, sans-serif";
     ctx.fillStyle = "#713501";
-    ctx.fillText(model.battle?.initial || Array.from(model.mvp.name)[0], x, y);
+    ctx.fillText(model.battle?.initial || (model.holdem && !model.battle ? "♠" : Array.from(model.mvp.name)[0]), x, y);
   }
   if (assets.frameImage) {
     ctx.drawImage(assets.frameImage, x - 40, y - 45, 80, 80);
@@ -497,7 +501,8 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
   let rowY = y + 62;
   model.rows.forEach((row, idx) => {
     const centerY = rowY + 26;
-    const top = idx === 0 && (!championLayout || !!model.mvp);
+    const top = row.rank === 1 && (!championLayout || !!model.mvp);
+    const green = model.holdem ? row.positive : row.negative;
     if (championLayout && top) {
       const tint = ctx.createLinearGradient(padX, rowY, W - padX, rowY);
       tint.addColorStop(0, "#ffe8ab");
@@ -536,8 +541,8 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
     roundRectPath(ctx, barX, centerY - barH / 2, fillW, barH, 6);
     if (championLayout) {
       const bar = ctx.createLinearGradient(barX, 0, barX + fillW, 0);
-      bar.addColorStop(0, row.negative ? "#34d399" : "#f97316");
-      bar.addColorStop(1, row.negative ? "#10b981" : "#ef4444");
+      bar.addColorStop(0, green ? "#34d399" : "#f97316");
+      bar.addColorStop(1, green ? "#10b981" : "#ef4444");
       ctx.fillStyle = bar;
     } else {
       ctx.fillStyle = row.negative ? "#10b981" : "#ef4444";
@@ -547,7 +552,7 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
     // Score / Amount text
     ctx.textAlign = "right";
     ctx.font = "bold 26px -apple-system, PingFang SC, sans-serif";
-    ctx.fillStyle = row.positive ? "#dc2626" : row.negative ? "#059669" : "#475569";
+    ctx.fillStyle = green ? "#059669" : row.positive || row.negative ? "#dc2626" : "#475569";
     if (championLayout) ctx.fillText(row.valueText, W - padX - 26, centerY, 270);
     else ctx.fillText(row.valueText, W - padX - 26, centerY);
 
@@ -575,8 +580,8 @@ function drawPosterOnCanvas(ctx, model, themeKey = "blue", assets = {}) {
     ctx.font = "bold 22px -apple-system, PingFang SC, sans-serif";
     ctx.fillStyle = theme.textSub;
     const header = model.transfers.length > 0
-      ? `最优转账建议（共 ${model.totalTransferCount} 笔结清）`
-      : "最优转账建议 · 本局无需转账";
+      ? `积分流向（共 ${model.totalTransferCount} 条）`
+      : "积分流向 · 本场无记录";
     ctx.fillText(header, padX + 24, y + 20);
 
     let ty = y + 58;

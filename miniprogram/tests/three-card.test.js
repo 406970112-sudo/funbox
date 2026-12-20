@@ -943,6 +943,7 @@ test("两局汇总、含喜钱的净分、分钱尾差和对战海报使用同�
     assert.deepEqual(list.filter(p => p.champion).map(p => p.id), [2]);
   }
   assert.match(final.statement, /牌友0 → 牌友1 0.30 金币/);
+  assert.match(final.statement, /战绩和积分流向仅供核对/);
 });
 
 test("赌神跟随累计净分首位，同分只标一人，全平不标，换算到零金币也不改变排名", () => {

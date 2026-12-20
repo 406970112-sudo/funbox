@@ -67,13 +67,16 @@ function mockPosterCanvas(sheet) {
   return { files, shared, saved, canvas };
 }
 
-test("三种主题用预览原图转发和保存，隐藏金额、转账建议后不复用上一张图", async t => {
+test("三种主题用预览原图转发和保存，隐藏金币、积分流向后不复用上一张图", async t => {
   const sheet = mountPoster(t);
   const { files, shared, saved, canvas } = mockPosterCanvas(sheet);
   const markup = fs.readFileSync(require.resolve("../components/score-poster-sheet/index.wxml"), "utf8");
   assert.match(markup, /class="poster-image" src="{{previewFile}}"/);
   assert.match(markup, /wx:if="{{model && model.championTitle}}"/);
   assert.match(markup, /aria-label="{{model.mvp \? model.championTitle/);
+  assert.match(markup, /显示积分流向/);
+  assert.ok(markup.includes("积分流向（共 ' + model.totalTransferCount + ' 条）"));
+  assert.match(markup, /积分流向 · 本场无记录/);
   sheet.rebuildModel();
   for (const index of [0, 1, 2]) {
     sheet.selectTheme({ currentTarget: { dataset: { index } } });
@@ -85,6 +88,7 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
     assert.ok(!ctx.text.some(text => text === "榜" || text.includes("榜首")));
     assert.ok(ctx.text.includes("+37.00 金币") && ctx.text.includes("+37 分"));
     assert.ok(ctx.text.some(text => text.includes("1分 = 1.00 金币")));
+    assert.ok(ctx.text.includes("积分流向（共 1 条）"));
     assert.ok(ctx.text.includes("12.00 金币"));
     assert.ok(!ctx.text.some(text => /[¥￥]/.test(text)));
     assert.ok(ctx.images.includes(assetUrl("avatars/tulip.jpg")));
@@ -100,7 +104,7 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
   }
   sheet.toggleTransfers();
   await sheet._drawing;
-  assert.ok(!canvas.ctx.text.some(text => text.includes("转账建议")));
+  assert.ok(!canvas.ctx.text.some(text => text.includes("积分流向")));
   sheet.toggleMoney();
   assert.equal(sheet.data.previewFile, "");
   await sheet._drawing;
@@ -112,7 +116,7 @@ test("三种主题用预览原图转发和保存，隐藏金额、转账建议�
   assert.equal(saved.at(-1), shared.at(-1));
 });
 
-test("战绩图绘制房名、昵称和转账时跳过变体选择符，省略长昵称时保留完整字符", () => {
+test("战绩图绘制房名、昵称和积分流向时跳过变体选择符，省略长昵称时保留完整字符", () => {
   const sample = fixture(["牌友小王🐨你好", "阿哲♣\uFE0E", "小北"]);
   sample.room.name = "周末局♥\uFE0F";
   const model = buildPosterModel(sample);
@@ -163,7 +167,7 @@ test("通用记分保留本场榜首和原有版式", () => {
   assert.doesNotMatch(ctx.text.join(""), /雀神|赌神/);
 });
 
-test("长昵称和大额转账同时出现时保留双方和转账方向", () => {
+test("长昵称和大额金币同时出现时保留双方和积分流向", () => {
   const ctx = drawing();
   const amountText = "123456789012.00 金币";
   drawPosterOnCanvas(ctx, buildPosterModel({
@@ -206,12 +210,13 @@ for (const [gameType, title, tag] of [
       assert.equal(ctx.text.filter(text => text === title).length, 1);
       assert.ok(!ctx.text.includes("榜") && !ctx.text.includes("本场榜首"));
       assert.ok(ctx.text.includes("+20 分") && ctx.text.includes("+20.00 金币"));
+      assert.ok(ctx.text.includes("积分流向 · 本场无记录"));
       assert.equal(ctx.text.includes("中"), gameType === "mahjong");
     }
     sheet.toggleMoney();
     await sheet._drawing;
     assert.ok(canvas.ctx.text.includes(title) && canvas.ctx.text.includes("+20 分"));
-    assert.doesNotMatch(canvas.ctx.text.join(""), /金币|转账建议/);
+    assert.doesNotMatch(canvas.ctx.text.join(""), /金币|积分流向/);
     assert.deepEqual([...new Set(loaded)], ["/assets/icons/funbox-logo.png"]);
     await sheet.sharePoster();
     await sheet.savePoster();

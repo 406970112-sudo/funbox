@@ -2,6 +2,37 @@
    native styles as the three-card page. Only the table geometry is game specific. */
 @import "../table/index.wxss";
 .holdem {font-variant-numeric:tabular-nums}
+/* 大图直接绘制牌面，避免把主包的 90px 入口图放大。 */
+.h-emblem {flex:none;position:relative;width:1em;height:1em;line-height:1;pointer-events:none}
+.h-entry-emblem {font-size:166rpx;margin:0 10rpx}
+.h-lobby-emblem {font-size:84rpx}
+.h-final-emblem {font-size:198rpx;margin-right:18rpx}
+.h-emblem-card {
+  position:absolute;top:9%;width:49%;height:68%;border-radius:.084em;box-sizing:border-box;
+  color:#162448;background:linear-gradient(146deg,#fff 28%,#fff5ee 85%,#efe3dc);
+  box-shadow:inset 0 0 0 .012em #fff,0 .055em .09em #6b3a2c42,0 .008em .025em #1a26501a;
+  font-family:Arial,sans-serif;font-weight:900;
+}
+.h-emblem-card text {position:absolute;top:6%;left:10%;font-size:.24em}
+.h-emblem-card text+text {top:29%;left:0;width:100%;font-size:.4em;text-align:center}
+.h-emblem-card.h-ace {left:9%;transform:rotate(-16deg);color:#e7392e}
+.h-emblem-card.h-king {right:9%;transform:rotate(15deg)}
+.h-emblem .h-emblem-pot {position:absolute;width:61%;height:43%;top:54%;left:10%;transform:none;filter:drop-shadow(0 .03em .025em #532c3840)}
+.h-chip-stack view {
+  position:absolute;left:30%;top:3%;width:45%;height:45%;border-radius:50%;
+  background:radial-gradient(ellipse,#ff7d57 47%,transparent 50%),repeating-conic-gradient(#ee4932 0 32deg,#fff1dc 32deg 60deg);
+  box-shadow:0 .05em #b22b15,0 .09em #f66544,0 .14em #a5230f;
+}
+.h-chip-stack view:nth-child(2) {top:39%;left:2%;filter:hue-rotate(212deg)}
+.h-chip-stack view:last-child {top:42%;left:60%;transform:rotate(45deg);box-shadow:0 .05em #b22b15}
+.h-final-title .heading {font-size:40rpx;padding:0}
+.h-final-hero {padding:20rpx 18rpx 20rpx 38rpx;background:linear-gradient(115deg,#fff2dd,#ffdfbc 68%,#ffd09e)}
+.h-final-hero .h-player-name {font-size:29rpx;font-weight:650}
+.h-final-net {display:flex;align-items:baseline;gap:16rpx;margin:8rpx 0;font-size:34rpx;font-weight:760;line-height:1.18}
+.h-final-net text {font-size:62rpx;font-weight:850;overflow-wrap:anywhere;min-width:0}
+.h-personal {font-size:25rpx}
+.h-rankings>.row {margin-bottom:16rpx}
+.holdem.mode-final>.warning {margin:0}
 .h-entry-links {display:flex;justify-content:flex-end;gap:30rpx;align-items:center;margin:-8rpx 6rpx 14rpx}
 .h-entry-links button {color:#3858a4;font-size:25rpx;min-height:66rpx;font-weight:620}
 .holdem .create-choices {display:flex;gap:12rpx}
@@ -74,10 +105,32 @@
 .holdem .dock .actions .primary {flex:1.4}
 .h-summary {background:#edf4ff;color:#24416f;border-radius:26rpx;padding:24rpx;margin:12rpx auto 24rpx;font-size:28rpx;line-height:1.58}
 .h-summary .heading {padding-top:0}
+.h-hand-summary {text-align:center;overflow-wrap:anywhere;background:linear-gradient(120deg,#edf4ff,#e2eeff)}
+.h-hand-summary .row {font-size:25rpx;color:#425e89}
+.h-hand-summary .heading {color:#193d8c;padding:6rpx 0 2rpx}
+.h-sheet-tools button {flex:none;min-height:44px}
+.h-sheet-tools .link {font-size:27rpx}
+.holdem .tray {border-top:1rpx solid var(--line);padding-top:22rpx}
+.holdem .tray button {min-height:max(44px,90rpx)}
+.h-settle-note {font-size:25rpx;color:#8e4305;line-height:1.55;padding-bottom:20rpx;text-align:center}
 .h-line,.h-menu,.h-event-head {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:90rpx;line-height:1.45;gap:18rpx;text-align:left;border-bottom:1rpx solid var(--line);font-size:28rpx;box-sizing:border-box;padding:14rpx 0}
 .holdem .inside .h-menu {color:#213c68;font-weight:620}
 .h-menu::after {content:"›";color:#7890b2;position:static;font-size:40rpx;width:auto;height:auto;transform:none}
 .h-current {background:#f2f7ff}
+.holdem .h-line.h-standing {gap:14rpx;width:calc(100% + 24rpx);margin:0 -12rpx;padding:24rpx 18rpx;font-size:29rpx}
+.h-standing.h-current {border-radius:18rpx;border-bottom-color:transparent}
+.h-standing+.champion-row {margin-top:8rpx}
+.h-standing .h-rank {min-width:38rpx;color:#657797;font-size:25rpx}
+.champion-row .h-rank {color:#8a4407}
+.h-standing .mini {width:76rpx;height:76rpx}
+.h-standing .champion-frame {top:-19rpx;left:-13rpx;width:102rpx;height:102rpx}
+.h-standing .h-crown {position:absolute;width:44rpx;height:36rpx;top:-19rpx;left:-6rpx;transform:rotate(-22deg)}
+.h-standing.champion-row .mini {border-color:#f8bc38}
+.h-standing .h-grow {margin-left:8rpx}
+.h-standing-name {display:flex;align-items:center;gap:8rpx;white-space:nowrap;margin-bottom:4rpx}
+.h-me {font-size:21rpx;line-height:30rpx;color:#244fb7;background:#e3edff;border-radius:8rpx;padding:0 7rpx}
+.champion-row .h-me {background:#fff9e6;color:#8a4407}
+.h-standing .h-net {font-size:38rpx;min-width:80rpx}
 .h-event-head {background:#eef4ff;border-radius:14rpx;padding:6rpx 18rpx;min-height:62rpx;font-size:25rpx;margin-top:14rpx}
 .h-event-end {min-width:160rpx;text-align:right;color:#405f99}
 .h-line.tiny {font-size:23rpx;min-height:54rpx}

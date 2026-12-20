@@ -19,14 +19,38 @@ const gated = e => ["mini_feature_maintenance", "mini_feature_restricted", "unau
 const departed = e => ["score_action_forbidden", "score_not_found", "score_rejoin_approval"].includes(e.code);
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const turnKey = r => r?.hand && [r.roomId, r.hand.number, r.hand.turnId].join("/");
+// Match the server's command preconditions. A newer snapshot can make an
+// old write impossible even if we never got its receipt. Unrelated roster
+// updates must not unlock a still-valid turn or vote.
+function superseded(cmd, room) {
+  if (!cmd?.roomId || cmd.roomId !== room?.roomId || room.version <= cmd.version) return false;
+  if (room.final || room.left) return true;
+  const poll = room.rematch;
+  switch (cmd.action) {
+    case "call": case "check": case "fold": case "bet": case "raise":
+      return room.playVersion !== cmd.playVersion || room.hand?.number !== cmd.handNo ||
+        room.hand.turnId !== cmd.turnId || room.hand.turn < 0;
+    case "ready":
+      return room.phase !== "waiting" || room.lobbyId !== cmd.lobbyId || room.members[room.me]?.ready === cmd.yes;
+    case "queue": case "unqueue":
+      return !room.viewer || (cmd.action === "queue" && room.phase === "rematch") ||
+        !!room.waiting?.some(p => p.id === room.memberId) === (cmd.action === "queue");
+    case "respond": case "waitReply":
+      return !poll || poll.id !== cmd.pollId || [poll.yes, poll.accepted, poll.declined].some(ids => ids?.includes(room.memberId));
+    case "leave":
+      return !cmd.pollId || poll?.id !== cmd.pollId;
+    default:
+      return true; // All other in-room writes require the exact room version.
+  }
+}
 const clean = {
   mode: "entry", hand: null, members: [], self: null, final: null, vote: null, statement: null,
   host: false, viewer: false, code: "", password: "", title: "", history: [], detail: null, rooms: [],
   memberList: null, memberChoice: null, summary: null, waiting: [], failedAvatars: {}, online: false,
   sheet: "", moreOpen: false, voicePanel: false, busy: false, error: "", qrImage: "", qrLocal: false,
   posterRows: [], posterRoom: null, events: [], person: null, picked: {}, pickedCount: 0, fx: null,
-  inviteName: "", reading: false, raise: null, canInvite: false, canStart: false, voiceAvailable: false,
-  inviteStep: "", inviteTitle: "", inviteOrigin: null, resumeCode: "", retryWrite: false, editHeight: 0, posterOpen: false,
+  inviteName: "", reading: false, raise: null, canInvite: false, canStart: false, canSettle: false, voiceAvailable: false,
+  inviteStep: "", inviteTitle: "", inviteOrigin: null, resumeCode: "", retryWrite: false, retryLabel: "", editHeight: 0, posterOpen: false,
 };
 function newDraft() {
   return { title: "周末好友局", name: "", password: randomPassword(), code: "", joinPassword: "",
@@ -185,6 +209,7 @@ const lifecycle = {
       if (this.data.sheet && !["raise", "fold"].includes(this.data.sheet)) this.dismiss();
       if (secondChanged && left <= 3) haptics.remindTurn();
     }
+    if (this.pending && this.retryAt && Date.now() >= this.retryAt && !this.data.busy && !this.syncing) return this.retry();
     const gap = Date.now() - this.lastPull;
     if (!this.syncing && !this.data.busy && (gap > (this.data.online ? 5000 : 2000) || (left === 0 && gap > 600))) this.sync();
   },
@@ -293,7 +318,14 @@ const lifecycle = {
   },
   retry() { if (this.pending) return this.send(this.pending.action, {}, this.pending); },
   async send(action, fields = {}, retry) {
-    if (!this.live() || this.data.busy || this.pending && !retry || this.syncing && !this.room) return false;
+    if (!this.live() || this.data.busy || this.syncing && !this.room) return false;
+    if (this.pending && !retry) {
+      if (action === this.pending.action && Object.keys(fields).every(key => fields[key] === this.pending[key])) {
+        return this.retry();
+      }
+      toast("请先重试待确认的操作");
+      return false;
+    }
     const r = this.room;
     const seq = this.seq;
     const command = retry || {
@@ -303,6 +335,7 @@ const lifecycle = {
         voiceEpoch: r.voiceEpoch, chatAfter: this.data.chatLast } : {}), ...fields,
     };
     this.pending = command;
+    this.retryAt = 0;
     this.setData({ busy: true, retryWrite: false, error: "", memberError: "" });
     try {
       const state = await this.api.send(command);
@@ -315,7 +348,16 @@ const lifecycle = {
     } catch (e) {
       if (!this.live(seq)) return false;
       if (e.isNetworkError || e.statusCode >= 500 && !e.code?.startsWith("holdem_") && !gated(e)) {
-        this.setData({ retryWrite: true, error: "正在确认操作结果，请重试" });
+        if (superseded(command, this.room)) {
+          this.pending = null;
+          return false;
+        }
+        // One automatic replay per in-room command. Manual retries and
+        // foreground recovery reuse the same payload, including requestId.
+        if (r && !retry) this.retryAt = Date.now() + 1000;
+        const label = { rematch: "发起下一手", respond: "回应邀请", waitReply: "回应邀请",
+          settle: "总结算", settleAfterHand: "预约结算", cancelRematch: "取消续局" }[action] || "上次操作";
+        this.setData({ retryWrite: true, retryLabel: label + "未确认，点击重试" });
         return false;
       }
       this.pending = null;
@@ -350,6 +392,10 @@ const lifecycle = {
     this.lastPull = Date.now();
     this.resumeTarget = null;
     const patch = project(r);
+    if (this.data.retryWrite && superseded(this.pending, r)) {
+      this.pending = null;
+      patch.retryWrite = false;
+    }
     const qrChanged = lobbyInvite(r) !== lobbyInvite(old);
     if (qrChanged || r.final) {
       this.releaseCode();
@@ -371,12 +417,18 @@ const lifecycle = {
     const acting = !!h?.legal && !r.viewer;
     const close = command && !["remove", "allowRejoin", "undoRemove"].includes(command.action) ||
       patch.mode !== this.data.mode || newHand || finished || newVote || old?.rematch && !r.rematch ||
-      qrChanged && this.data.sheet === "qr" || changed && (acting || wasActing);
+      qrChanged && this.data.sheet === "qr" || changed && (acting || wasActing) ||
+      this.data.sheet === "rate" && !patch.canSettle;
     if (close) {
       clearTimeout(this.resultTimer);
       this.reading = null;
       if (this.data.chatOpen) this.dismissTableChat();
-      Object.assign(patch, { sheet: "", moreOpen: false, voicePanel: false, editHeight: 0, memberChoice: null, picked: {} });
+      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
+    } else if (this.data.sheet === "wait" && this.data.pickedCount) {
+      const picked = {};
+      for (const p of patch.waiting) if (this.data.picked[p.id]) picked[p.id] = true;
+      patch.picked = picked;
+      patch.pickedCount = Object.keys(picked).length;
     }
     if (newVote && (patch.vote.canReply || patch.host)) patch.sheet = "poll";
     if (finished && !r.viewer && !r.rematch) {

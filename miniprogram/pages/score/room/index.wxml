@@ -293,7 +293,7 @@
             <text>常用分值 {{quickSteps[0]}}/{{quickSteps[1]}}/{{quickSteps[2]}}/{{quickSteps[3]}}</text>
             <text>开局后支持换人交接</text>
           </view>
-          <text wx:else class="lobby-footnote-center">灵活人数 · 开局后成员固定，散场再设金额</text>
+          <text wx:else class="lobby-footnote-center">灵活人数 · 开局后成员固定，散场再换算</text>
           <text class="lobby-footnote-center">全员连续 10 分钟无操作，房间将自动关闭</text>
 
           <text wx:if="{{canCancelRoom && actionError}}" class="error-banner" role="alert">{{actionError}}</text>
@@ -510,15 +510,15 @@
           <view class="settled-hero">
             <fb-asset class="settled-art" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
             <text class="settled-kicker">{{isGeneral ? '本次记分已结束' : '这桌，散场了'}}</text>
-            <text class="settled-title">{{isGeneral ? '账目已理清' : '输赢已理清'}}</text>
-            <text class="settled-subtitle">{{isGeneral ? '最终积分与转账建议如下' : '最终输赢与转账建议如下'}}</text>
+            <text class="settled-title">{{isGeneral ? '积分已汇总' : '全桌积分已汇总'}}</text>
+            <text class="settled-subtitle">{{isGeneral ? '成员得分与积分流向如下' : '全桌得分与积分流向如下'}}</text>
           </view>
 
           <template wx:if="{{departedSeat}}" is="mahjong-departed-seat" data="{{departedSeat: departedSeat}}" />
           <view class="transfer-card personal-settlement">
             <text class="section-title">{{personalSettlementTitle}}</text>
             <view wx:for="{{personalSettlementRows}}" wx:key="key" class="personal-transfer">{{item.text}}</view>
-            <text class="section-meta">建议仅供核对，不代表已付款。</text>
+            <text class="section-meta">流向按最终得分计算，仅供核对。</text>
           </view>
           <view class="result-list {{motionScene === 'settle' ? 'receipt-open' : ''}}">
             <view wx:for="{{settlementRows}}" wx:key="participantId" class="result-row {{index === 0 && item.amountCents > 0 ? 'result-row-winner' : ''}}" style="animation-delay: {{index < 6 ? index * 70 : 350}}ms;">
@@ -534,8 +534,8 @@
           </view>
 
           <view class="transfer-card {{motionScene === 'settle' ? 'transfers-reveal' : ''}}">
-            <text wx:if="{{isGeneral}}" class="section-meta">每分金额 {{settlementRateText}} / 分</text><text class="section-kicker">转账建议</text>
-            <view wx:if="{{!hasSettlementTransfers}}" class="no-transfer">本局无需转账</view>
+            <text wx:if="{{isGeneral}}" class="section-meta">换算比例 {{settlementRateText}} / 分</text><text class="section-kicker">积分流向</text>
+            <view wx:if="{{!hasSettlementTransfers}}" class="no-transfer">本场无积分流向</view>
             <view wx:for="{{settlementTransfers}}" wx:key="key" class="transfer-row">
               <text class="transfer-from">{{item.fromName}}</text>
               <text class="transfer-arrow">→</text>
@@ -551,7 +551,7 @@
           </view>
           <text wx:if="{{settlementCopyError}}" class="error-banner" role="alert">{{settlementCopyError}}</text>
           <button class="poster-trigger-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openSettlementPoster">生成战报海报 · 发微信群</button>
-          <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="copySettlement">复制完整结算清单</button>
+          <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="copySettlement">复制本场战绩</button>
           <button wx:if="{{giftHistory.length}}" class="text-action" data-panel="history" bindtap="openPanel">查看全部记分记录 ›</button>
           <button class="primary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="rematch">再开一局</button>
           <button class="secondary-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="goHome">返回首页</button>
@@ -674,16 +674,16 @@
     <view class="settlement-sheet" catchtap="noop">
       <view class="sheet-handle"></view>
       <text class="sheet-title">确认结算</text><text wx:if="{{isGeneral}}" class="section-meta">仅房主可操作</text>
-      <text class="sheet-desc">{{isGeneral ? '请核对每名成员的当前分数与预计金额。' : '请核对每名玩家的当前分数与预计金额。'}}</text>
+      <text class="sheet-desc">{{isGeneral ? '请核对每名成员的当前分数与预计金币数。' : '请核对每名玩家的当前分数与预计金币数。'}}</text>
       <view class="field settlement-rate-field">
-        <text class="field-label">每分金额</text>
+        <text class="field-label">换算比例</text>
         <view class="settlement-rate-input">
           <input class="settlement-rate-field-input" type="digit" placeholder="1" value="{{settlementRateInput}}" disabled="{{busy}}" bindinput="handleSettlementRateInput" />
           <text class="settlement-rate-suffix">金币/分</text>
         </view>
         <text wx:if="{{settlementRateError}}" class="settlement-rate-error">{{settlementRateError}}</text>
       </view>
-      <view class="settlement-table-head"><text>{{isGeneral ? '成员' : '牌友'}}</text><text>当前分数</text><text>预计金额</text></view>
+      <view class="settlement-table-head"><text>{{isGeneral ? '成员' : '牌友'}}</text><text>当前分数</text><text>预计金币</text></view>
       <scroll-view class="settlement-list" scroll-y enhanced show-scrollbar="{{false}}">
         <view wx:for="{{settlementRows}}" wx:key="participantId" class="settlement-row">
           <text>{{item.name}}</text>

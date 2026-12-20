@@ -123,7 +123,7 @@
           <view wx:if="{{room.status === 'settled'}}" class="transfer-card personal-settlement">
             <text class="section-title">{{personalSettlementTitle}}</text>
             <view wx:for="{{personalSettlementRows}}" wx:key="key" class="personal-transfer">{{item.text}}</view>
-            <text class="section-meta">建议仅供核对，不代表已付款。</text>
+            <text class="section-meta">流向按最终得分计算，仅供核对。</text>
           </view>
         </block>
         <block wx:elif="{{poker.betweenHands}}">
@@ -318,8 +318,8 @@
             </view>
           </view>
           <view wx:if="{{room.status === 'settled'}}" class="transfer-card {{motionScene === 'settle' ? 'transfers-reveal' : ''}}">
-            <text class="section-kicker">转账建议</text>
-            <view wx:if="{{!hasSettlementTransfers}}" class="no-transfer">本局无需转账</view>
+            <text class="section-kicker">积分流向</text>
+            <view wx:if="{{!hasSettlementTransfers}}" class="no-transfer">本场无积分流向</view>
             <view wx:for="{{settlementTransfers}}" wx:key="key" class="transfer-row">
               <text class="transfer-from">{{item.fromName}}</text>
               <text class="transfer-arrow">→</text>
@@ -332,7 +332,7 @@
           <view wx:if="{{room.status === 'settled'}}" class="toolbar"><button class="tiny" hover-class="fb-tap-btn" data-sheet="ledger" bindtap="openSheet"><text>{{region.ledger}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="settings" bindtap="openSheet"><text>{{region.rules}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button></view>
           <text wx:if="{{settlementCopyError}}" class="error-banner" role="alert">{{settlementCopyError}}</text>
           <button wx:if="{{room.status === 'settled'}}" class="poster-trigger-button" hover-class="motion-pressed" bindtap="openSettlementPoster">生成战报海报 · 发微信群</button>
-          <button wx:if="{{room.status === 'settled'}}" class="secondary-button" hover-class="motion-pressed" bindtap="copySettlement">复制完整结算清单</button>
+          <button wx:if="{{room.status === 'settled'}}" class="secondary-button" hover-class="motion-pressed" bindtap="copySettlement">复制本场战绩</button>
           <button wx:if="{{room.status === 'settled'}}" class="primary-button" hover-class="motion-pressed" bindtap="openPokerCreate">再开一局</button>
           <button class="secondary-button" hover-class="motion-pressed" bindtap="goHome">返回首页</button>
           <score-poster-sheet
@@ -464,7 +464,7 @@
       <view class="ledger-summary">
         <view class="ledger-summary-head">
           <text class="ledger-summary-title">整桌累计</text>
-          <text class="ledger-rate">{{poker.rateMoney ? '每分 ' + poker.rateMoney : '散场时由房主设置每分金额'}}</text>
+          <text class="ledger-rate">{{poker.rateMoney ? '每分 ' + poker.rateMoney : '散场时由房主设置换算比例'}}</text>
         </view>
         <text class="ledger-summary-note">含全部已入账场次、喜钱及已离场玩家</text>
         <view wx:for="{{poker.members}}" wx:key="id" class="ledger-total-row">
@@ -488,7 +488,7 @@
     </block>
     <block wx:elif="{{sheet === 'feedback'}}"><view class="preference-row"><text>轮到我时震动</text><switch checked="{{vibrate}}" data-field="vibrate" bindchange="togglePreference"/></view><view class="preference-row"><text>减少动态</text><switch checked="{{reducedMotion}}" data-field="reducedMotion" bindchange="togglePreference"/></view><view class="preference-row"><text>积分池动效</text><switch checked="{{potMotion}}" data-field="potMotion" bindchange="togglePreference"/></view><text class="sheet-info">轮次提醒和动效与「我的」偏好同步。减少动态时仍需长按看牌，积分直接显示结果。</text></block>
     <block wx:elif="{{sheet === 'settings'}}">
-      <text class="sheet-info">{{room.maxPlayers > 0 ? room.maxPlayers + ' 人上限' : '人数不限'}} · {{poker.rateMoney ? '每分 ' + poker.rateMoney : '每分金额由房主散场时设置'}}</text>
+      <text class="sheet-info">{{room.maxPlayers > 0 ? room.maxPlayers + ' 人上限' : '人数不限'}} · {{poker.rateMoney ? '每分 ' + poker.rateMoney : '换算比例由房主散场时设置'}}</text>
       <text class="sheet-info">闷牌 1 倍，看牌后 2 倍。看牌不扣分。单注封顶后不能加注，圈数不限。</text>
       <text class="sheet-info">走完首轮，轮到你时可跟注一次发起一对一比牌，也可直接申请全场比牌。每回合可申请一次，30 秒内所有在局玩家同意才开牌。有人不同意或超时，申请人继续行动。</text>
       <view class="setting-row"><text>底注（分）</text><input type="number" value="{{settingsDraft.antePoints}}" data-field="settingsDraft.antePoints" bindinput="field" disabled="{{!poker.canManage}}"/></view>
@@ -503,21 +503,21 @@
     <view class="settlement-sheet poker-settlement" catchtap="noop" role="dialog" aria-label="散场结算">
       <view class="sheet-handle"></view>
       <text class="sheet-title">散场结算</text>
-      <text class="sheet-desc">核对整桌累计分数和预计金额，含已离场玩家。</text>
+      <text class="sheet-desc">核对整桌累计分数和预计金币数，含已离场玩家。</text>
       <view class="settlement-rate-field">
-        <text class="field-label">每分金额</text>
+        <text class="field-label">换算比例</text>
         <view class="choices">
           <button wx:for="{{settlementRates}}" wx:key="*this" class="choice {{item === settlementRateInput ? 'selected' : ''}}"
             data-rate="{{item}}" bindtap="chooseSettlementRate" aria-pressed="{{item === settlementRateInput}}" disabled="{{busy}}">{{item}} 金币</button>
         </view>
         <view class="settlement-rate-input">
           <text class="settlement-rate-prefix">自定义</text>
-          <input class="settlement-rate-field-input" type="digit" maxlength="8" placeholder="输入每分金额" aria-label="自定义每分金额" value="{{settlementRateInput}}" disabled="{{busy}}" bindinput="handleSettlementRateInput" />
+          <input class="settlement-rate-field-input" type="digit" maxlength="8" placeholder="输入换算比例" aria-label="自定义换算比例" value="{{settlementRateInput}}" disabled="{{busy}}" bindinput="handleSettlementRateInput" />
           <text class="settlement-rate-suffix">金币/分</text>
         </view>
         <text wx:if="{{settlementRateError}}" class="settlement-rate-error" role="alert">{{settlementRateError}}</text>
       </view>
-      <view class="settlement-table-head"><text>牌友</text><text>累计分数</text><text>预计金额</text></view>
+      <view class="settlement-table-head"><text>牌友</text><text>累计分数</text><text>预计金币</text></view>
       <scroll-view scroll-y class="settlement-list">
         <view wx:for="{{settlementRows}}" wx:key="participantId" class="settlement-row">
           <text>{{item.name}}</text>

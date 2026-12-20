@@ -102,19 +102,30 @@ Page(withTemplate("game.holdem", {
   changeRoomMember(action, memberId) { return this.send(action, { memberId }); },
   action(e) {
     const { action } = dataOf(e);
+    if (action === "settle" || action === "settleAfterHand") {
+      const { sheet, statement, hand, canSettle, completed } = this.data;
+      if (!canSettle || sheet !== "rate" || !statement || statement.completed !== completed ||
+        action !== (hand && !hand.ended ? "settleAfterHand" : "settle")) return;
+    }
     if (action === "ready") return this.send(action, { yes: !this.data.self.ready });
+    if (action === "queue" && this.data.queueClosed) return;
     if (action === "leave" && this.data.sheet !== "leave") return this.openSheet("leave");
-    if (action === "rematch" && this.data.waiting.length) return this.openSheet("wait");
-    if (["call", "check", "fold"].includes(action) && (!this.data.hand.legal || this.data.left === 0)) return;
+    if (action === "rematch") {
+      if (!this.data.host || !this.data.hand?.ended || this.data.vote) return;
+      if (this.data.waiting.length) return this.openSheet("wait");
+    }
+    if (["call", "check", "fold"].includes(action) && (!this.data.hand?.legal || this.data.left === 0)) return;
     return this.send(action);
   },
   respond(e) {
+    if (!this.data.vote?.canReply || !this.data.left) return;
     const yes = !!dataOf(e).yes;
     if (this.data.viewer) return this.send("waitReply", { yes });
     if (yes) return this.send("respond", { yes });
     this.openSheet("leave");
   },
   togglePick(e) {
+    if (this.data.busy || this.pending || this.data.sheet !== "wait") return;
     const id = dataOf(e).id, picked = { ...this.data.picked };
     if (picked[id]) delete picked[id];
     else if (Object.keys(picked).length < this.data.limit - this.data.count) picked[id] = true;
@@ -122,11 +133,14 @@ Page(withTemplate("game.holdem", {
     this.setData({ picked, pickedCount: Object.keys(picked).length });
   },
   inviteWaiting() {
+    if (!this.data.host || this.data.sheet !== "wait" || !this.data.hand?.ended || this.data.vote) return;
+    if (this.pending?.action === "rematch") return this.retry();
     return this.send("rematch", { ids: this.data.waiting.filter(p => this.data.picked[p.id]).map(p => p.id) });
   },
   open(e) { return this.openSheet(dataOf(e).sheet, dataOf(e).i); },
   openSheet(sheet, i) {
     if (this.data.busy) return;
+    if (sheet === "rate" && !this.data.canSettle) return;
     this.reading = null;
     if (sheet === "scores" || sheet === "rate") return this.scores(sheet);
     if (sheet === "records") return this.records();

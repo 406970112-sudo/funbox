@@ -58,7 +58,7 @@ test('host previews quick and custom rates for the whole table before confirming
  for (const value of ['','0','0.001','10000.01','-1']) {
   p.handleSettlementRateInput({detail:{value}});
   assert.equal(p.data.settlementRateValid,false);
-  assert.equal(p.data.settlementRateError,'每分金额需在 0.01～10000 金币之间，最多两位小数。');
+  assert.equal(p.data.settlementRateError,'每分可设 0.01～10000 金币，最多两位小数。');
   await p.confirmSettlement();
  }
  assert.equal(calls.length,0);

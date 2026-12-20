@@ -311,7 +311,7 @@ test("invalid settlement rates stay blocked", () => {
   page.handleSettlementRateInput({ detail: { value: "0" } });
 
   assert.equal(page.data.settlementRateValid, false);
-  assert.match(page.data.settlementRateError, /每分金额/);
+  assert.match(page.data.settlementRateError, /换算比例/);
   assert.equal(page.data.settlementRows[0].amountText, "—");
 });
 

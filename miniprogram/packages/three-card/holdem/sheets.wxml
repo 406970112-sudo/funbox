@@ -5,7 +5,10 @@
       <view class="heading">{{sheet === 'raise' && !hand.highest ? '下注' : sheetTitles[sheet]}}
         <text class="clock" wx:if="{{left !== null && (vote || hand.legal)}}"> {{left}} 秒</text>
       </view>
-      <button class="x" bindtap="dismiss" aria-label="关闭">×</button>
+      <view class="actions h-sheet-tools">
+        <button wx:if="{{sheet === 'result'}}" class="link" data-sheet="scores" bindtap="open">本桌战绩 ›</button>
+        <button class="x" bindtap="dismiss" aria-label="关闭">×</button>
+      </view>
     </view>
     <scroll-view class="body h-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
       <view class="inside">
@@ -103,11 +106,9 @@
           <button wx:if="{{host}}" class="h-menu" bindtap="open" data-sheet="wait">候补名单 · {{waiting.length}}</button>
           <button wx:if="{{host && hand.ended && !vote}}" class="h-menu" data-action="return" bindtap="action">返回等待室</button>
           <button class="h-menu" bindtap="goHome">暂离，返回首页</button>
-          <button wx:if="{{host && vote}}" class="danger spaced" data-action="cancelRematch" bindtap="action">取消续局</button>
-          <button wx:elif="{{host && settling}}" class="soft spaced" data-action="cancelSettle" bindtap="action">撤销总结算</button>
-          <button wx:elif="{{host}}" class="settle spaced" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
-          <button wx:elif="{{leaving}}" class="soft spaced" data-action="undoLeave" bindtap="action">撤销离座</button>
-          <button wx:elif="{{!vote || vote.canReply}}" class="danger spaced" data-sheet="leave" bindtap="open">离开房间</button>
+          <button wx:if="{{leaving}}" class="soft spaced" data-action="undoLeave" bindtap="action">撤销离座</button>
+          <button wx:elif="{{!host && !vote}}" class="danger spaced" data-sheet="leave" bindtap="open">离开房间</button>
+          <button wx:elif="{{!host && vote}}" class="soft spaced" data-sheet="poll" bindtap="open">{{vote.canReply ? '回应邀请' : '续局进度'}}</button>
         </block>
         <block wx:elif="{{sheet === 'settings'}}">
           <view class="h-line" wx:for="{{soundOptions}}" wx:key="key"><text class="h-grow">{{item.name}}</text><switch color="#2d5bff" checked="{{audioSettings[item.key]}}" data-key="{{item.key}}" bindchange="toggleAudio"/></view>
@@ -134,17 +135,11 @@
             <text>{{index + 1}}</text><text class="h-grow">{{item.name}}</text><text>{{picked[item.id] ? '已选中' : '候补中'}}</text>
           </button>
           <view wx:if="{{!waiting.length}}" class="h-summary">暂无候补</view>
-          <button wx:if="{{hand.ended && !vote}}" class="primary spaced" disabled="{{busy}}" bindtap="inviteWaiting">{{pickedCount ? '邀请 ' + pickedCount + ' 位候补续局' : '原桌续局'}}</button>
         </block>
         <block wx:elif="{{sheet === 'poll'}}">
           <view class="h-line" wx:for="{{vote.people}}" wx:key="id">
             <text class="h-grow">{{item.name}}{{item.guest ? ' · 候补' : ''}}</text><text class="{{item.yes ? 'plus' : 'tiny'}}">{{item.state}}</text>
           </view>
-          <view wx:if="{{vote.canReply}}" class="actions spaced">
-            <button class="soft" bindtap="respond" disabled="{{busy}}">{{viewer ? '继续候补' : '不继续'}}</button>
-            <button class="primary" data-yes="{{true}}" bindtap="respond" disabled="{{busy || !left}}">{{viewer ? '确认入座' : '继续下一手'}}</button>
-          </view>
-          <button wx:elif="{{host}}" class="soft spaced" data-action="cancelRematch" bindtap="action" disabled="{{busy}}">取消续局</button>
           <view class="hint spaced">邀请限时 30 秒，关闭面板不暂停计时。未回应的原桌玩家将自动离座。</view>
         </block>
         <block wx:elif="{{sheet === 'result' || sheet === 'detail'}}">
@@ -153,26 +148,15 @@
             <view class="heading spaced">行动记录</view><template is="holdem-events" data="{{events:detail.events}}"/>
             <button class="soft spaced" bindtap="backToHistory">返回逐手记录</button>
           </block>
-          <block wx:else>
-            <view class="actions spaced">
-              <button class="soft" data-sheet="scores" bindtap="open">本桌战绩</button>
-              <button wx:if="{{host && !vote}}" class="primary" bindtap="action" data-action="rematch" disabled="{{busy}}">{{tpl.sections.result.again}}</button>
-              <button wx:elif="{{vote}}" class="primary" bindtap="open" data-sheet="poll">续局进度</button>
-            </view>
-            <button wx:if="{{host && !vote}}" class="link" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
-          </block>
         </block>
         <block wx:elif="{{sheet === 'scores' || sheet === 'rate'}}">
           <view wx:if="{{statement}}">
-            <view class="h-summary">{{statement.completed}} 手已结算 · 本人最高单手 {{statement.mine.bestNet || 0}} 分
+            <view class="h-summary">
+              <view class="row"><text>已完成 {{statement.completed}} 手 · {{statement.played}} 人参赛</text><text wx:if="{{statement.mine.count}}">我的净分 {{statement.mine.net}}</text></view>
+              <view wx:if="{{statement.mine.count}}" class="tiny">我的单手最高 {{statement.mine.bestNet}} 分</view>
               <view wx:if="{{hand && !hand.ended}}">第 {{hand.number}} 手进行中，暂未计入</view>
             </view>
-            <template is="holdem-standing" data="{{score:statement}}"/>
-            <button wx:if="{{sheet === 'scores'}}" class="soft spaced" bindtap="records">查看我参与的逐手记录</button>
-            <block wx:else>
-              <view class="hint spaced">{{hand && !hand.ended ? '本手打完后自动结算，结手前可撤销。' : '总结算后无法继续本桌，已离座者一并计入。'}}</view>
-              <button class="settle spaced" data-action="{{hand && !hand.ended ? 'settleAfterHand' : 'settle'}}" bindtap="action" disabled="{{busy}}">{{hand && !hand.ended ? '本手结束后结算' : '确认总结算'}}</button>
-            </block>
+            <template is="holdem-standing" data="{{score:statement, art, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           </view>
         </block>
         <block wx:elif="{{sheet === 'records'}}">
@@ -194,5 +178,46 @@
         </block>
       </view>
     </scroll-view>
+    <view wx:if="{{retryWrite}}" class="actions tray">
+      <button class="settle" bindtap="retry">{{retryLabel}} ›</button>
+    </view>
+    <view wx:elif="{{sheet === 'result'}}" class="actions tray">
+      <button wx:if="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open" disabled="{{busy}}">{{tpl.sections.result.title}}</button>
+      <button wx:else class="soft" bindtap="dismiss">回到牌桌</button>
+      <button wx:if="{{vote}}" class="primary" bindtap="open" data-sheet="poll">{{vote.canReply ? '回应邀请' : '续局进度'}}</button>
+      <button wx:elif="{{host}}" class="primary" bindtap="action" data-action="rematch" disabled="{{busy}}" loading="{{busy}}">{{tpl.sections.result.again}}</button>
+    </view>
+    <view wx:elif="{{sheet === 'scores' || sheet === 'rate'}}" class="tray">
+      <view wx:if="{{!statement && !reading}}" class="actions">
+        <button class="soft" data-sheet="{{sheet}}" bindtap="open">重新加载战绩</button>
+      </view>
+      <view wx:elif="{{sheet === 'scores'}}" class="actions">
+        <button wx:if="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open" disabled="{{busy}}">{{tpl.sections.result.title}}</button>
+        <button class="soft" bindtap="records" disabled="{{reading}}">我的逐手记录</button>
+      </view>
+      <block wx:elif="{{canSettle && statement}}">
+        <view class="h-settle-note">{{hand && !hand.ended ? '本手计入总分，结束后自动散桌。结束前可撤销。' : '已离座玩家的战绩一并计入，结算后本桌结束。'}}</view>
+        <view class="actions">
+          <button class="soft" bindtap="dismiss" disabled="{{busy}}">取消</button>
+          <button class="primary" data-action="{{hand && !hand.ended ? 'settleAfterHand' : 'settle'}}" bindtap="action" disabled="{{busy}}" loading="{{busy}}">{{hand && !hand.ended ? '本手结束后结算' : '确认总结算'}}</button>
+        </view>
+      </block>
+    </view>
+    <view wx:elif="{{sheet === 'more' && host}}" class="actions tray">
+      <button wx:if="{{vote}}" class="danger" data-action="cancelRematch" bindtap="action" disabled="{{busy}}">取消续局</button>
+      <button wx:elif="{{settling}}" class="soft" data-action="cancelSettle" bindtap="action" disabled="{{busy}}">撤销总结算</button>
+      <button wx:elif="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
+    </view>
+    <view wx:elif="{{sheet === 'wait' && host && hand.ended && !vote}}" class="actions tray">
+      <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="inviteWaiting">{{pickedCount ? '邀请 ' + pickedCount + ' 位候补续局' : '原桌续局'}}</button>
+    </view>
+    <view wx:elif="{{sheet === 'poll' && vote}}" class="actions tray">
+      <block wx:if="{{vote.canReply}}">
+        <button class="soft" bindtap="respond" disabled="{{busy || !left}}">{{viewer ? '继续候补' : '不继续'}}</button>
+        <button class="primary" data-yes="{{true}}" bindtap="respond" disabled="{{busy || !left}}">{{viewer ? '确认入座' : '继续下一手'}}</button>
+      </block>
+      <button wx:elif="{{host}}" class="soft" data-action="cancelRematch" bindtap="action" disabled="{{busy}}">取消续局</button>
+      <button wx:else class="soft" bindtap="dismiss">回到牌桌</button>
+    </view>
   </view>
 </view>

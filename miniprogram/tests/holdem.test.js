@@ -31,6 +31,20 @@ const room = (count = 6, me = 0) => {
     },
   };
 };
+function handEnd(me = 0) {
+  const r = room(2, me);
+  r.phase = "handEnd";
+  r.completed = 1;
+  Object.assign(r.hand, { turn: -1, deadline: 0, legal: null, pot: 2, winners: [0], reason: "fold",
+    events: [{ seat: 1, kind: "fold", street: "preflop", potAfter: 2 }] });
+  Object.assign(r.hand.players[0], { hole: [], paid: 1, award: 2, refund: 1, handNet: 1, totalNet: 1 });
+  Object.assign(r.hand.players[1], { hole: [], paid: 1, award: 0, folded: true, foldStreet: "preflop", handNet: -1, totalNet: -1 });
+  return r;
+}
+function voting(r) {
+  return { ...r, version: r.version + 1, phase: "rematch",
+    rematch: { id: r.version + 1, yes: [1], deadline: Date.now() + 30000 } };
+}
 function mount(t) {
   const store = { [guestKey]: "local-session" };
   global.wx = {
@@ -168,6 +182,111 @@ test("确认中重试使用同一编号，心跳保留手牌与聊天", async t 
   assert.equal(page.data.chatRows.length,1);
   assert.equal(page.data.chatLast,1);
 });
+test("本手结果发起下一手断网，原按钮可用同一请求重试，重复点击只发一次", async t => {
+  const { page } = mount(t);
+  const r = handEnd();
+  page.receive(r);
+  page.openSheet("result");
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd);
+    if (sent.length === 1) throw { isNetworkError: true };
+    return voting(r);
+  };
+  const rematch = () => page.action(event({ action: "rematch" }));
+  await rematch();
+  assert.ok(page.data.retryWrite);
+  await Promise.all([rematch(), rematch()]);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1], sent[0]);
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.vote.canReply, false);
+  assert.equal(page.data.retryWrite, false);
+  await rematch();
+  assert.equal(sent.length, 2);
+});
+
+test("发起续局丢回执，同步到邀请后能立刻取消，不会重放旧邀请", async t => {
+  const { page } = mount(t);
+  const r = handEnd();
+  page.receive(r);
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd.action);
+    if (cmd.action === "rematch") throw { statusCode: 502 };
+    if (cmd.action === "sync") return voting(r);
+    return { ...r, phase: "waiting", version: 14, hand: null };
+  };
+  await page.action(event({ action: "rematch" }));
+  await page.sync();
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.retryWrite, false);
+  assert.ok(await page.action(event({ action: "cancelRematch" })));
+  assert.equal(page.data.mode, "lobby");
+  assert.deepEqual(sent, ["rematch", "sync", "cancelRematch"]);
+});
+
+test("出牌超时后，旁观者更新不解锁，收到结手快照后可以发起下一手", async t => {
+  const { page } = mount(t);
+  const r = room(2);
+  page.receive(r);
+  const ended = { ...handEnd(), version: 14, playVersion: 10 };
+  page.api.send = async cmd => {
+    if (cmd.action === "call") throw { isNetworkError: true };
+    if (cmd.action === "rematch") return voting(ended);
+    throw Error(cmd.action);
+  };
+  await page.action(event({ action: "call" }));
+  page.receive({ ...r, version: 13, waiting: [{ id: 3, name: "候补" }] });
+  assert.equal(page.data.retryWrite, true);
+  page.receive(ended, null, true);
+  assert.equal(page.data.retryWrite, false);
+  assert.ok(await page.action(event({ action: "rematch" })));
+  assert.equal(page.data.sheet, "poll");
+});
+
+test("续局回应未收到回执时自动重试一次，断网不循环重发，进入下一手后解除限制", async t => {
+  const { page } = mount(t);
+  const r = voting(handEnd(1));
+  page.receive(r);
+  const sent = [];
+  page.api.send = async cmd => { sent.push(cmd); throw { isNetworkError: true }; };
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  await page.respond(event({ yes: true }));
+  for (const elapsed of [1200, 2400, 3600]) {
+    Date.now.mock.mockImplementation(() => now + elapsed);
+    page.lastPull = Date.now();
+    await page.tick();
+  }
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].action, "respond");
+  assert.equal(sent[0].pollId, r.rematch.id);
+  assert.deepEqual(sent[1], sent[0]);
+  const next = room(2, 1);
+  next.hand.number = 2;
+  page.receive({ ...next, version: 14, playVersion: 10 }, null, true);
+  assert.equal(page.data.retryWrite, false);
+  assert.equal(page.data.vote, null);
+});
+
+test("续局名单已确定时，未受邀的旁观者不能再申请本次候补", async t => {
+  const { page } = mount(t);
+  const state = { ...handEnd(-1), viewer: { id: 3, name: "候补" }, memberId: 3 };
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd.action);
+    return { ...state, version: 14, waiting: [state.viewer] };
+  };
+  page.receive({ ...state, phase: "rematch" });
+  await page.action(event({ action: "queue" }));
+  assert.deepEqual(sent, []);
+  page.receive({ ...state, version: 13 });
+  await page.action(event({ action: "queue" }));
+  assert.deepEqual(sent, ["queue"]);
+  assert.ok(page.data.queued);
+});
+
 test("德州仅限快捷语时与炸金花共用七条文案和九宫格，发编号与对端显示一致", async t => {
   const { page } = mount(t);
   const state = { ...room(3, 1), quickOnly: true };
@@ -237,6 +356,126 @@ test("整桌结果包含离座者，海报保留净分并隐藏换算和转账",
   const h=room(2).hand;
   h.winners=[0]; h.reason="fold"; h.players[0].handNet=3;
   assert.equal(describe(h,1).net,"+3");
+});
+test("翻牌前弃牌不补空牌，翻牌后只展示已发出的公共牌", () => {
+  const r = handEnd();
+  assert.equal(project(r).hand.result.board.length, 0);
+  r.hand.board = ["Th", "5d", "2s"];
+  assert.deepEqual(describe(r.hand, 1).board.map(c => c.rank), ["10", "5", "2"]);
+});
+
+test("候补退出后释放已选名额，重新选择后按原名单重试续局", async t => {
+  const { page } = mount(t);
+  const waiting = [{ id: 3, name: "甲" }, { id: 4, name: "乙" }];
+  const r = { ...handEnd(), limit: 3, waiting };
+  page.receive(r);
+  await page.action(event({ action: "rematch" }));
+  assert.equal(page.data.sheet, "wait");
+  page.togglePick(event({ id: 3 }));
+  const updated = { ...r, version: 13, waiting: waiting.slice(1) };
+  page.receive(updated);
+  assert.equal(page.data.pickedCount, 0);
+  page.togglePick(event({ id: 4 }));
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd);
+    if (sent.length === 1) throw { isNetworkError: true };
+    const poll = voting(updated);
+    poll.rematch.invited = [4];
+    return poll;
+  };
+  await page.inviteWaiting();
+  await page.inviteWaiting();
+  assert.deepEqual(sent[0].ids, [4]);
+  assert.deepEqual(sent[1], sent[0]);
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.vote.people[2].name, "乙");
+});
+
+test("仅房主能核对总结算，续局中、已预约或还没开局时不能重复发起", async t => {
+  const { page } = mount(t);
+  for (const r of [handEnd(1), voting(handEnd()), { ...room(2), settleAfterHand: true },
+    { ...room(2), hand: null, phase: "waiting" }]) {
+    page.resetRoom();
+    page.receive(r);
+    const before = page.data.sheet;
+    const sent = [];
+    page.api.send = async cmd => { sent.push(cmd); };
+    await page.openSheet("rate");
+    assert.equal(page.data.sheet, before);
+    assert.equal(sent.length, 0);
+  }
+});
+
+test("总结算必须先核对本桌战绩，回执丢失后同步到终局不再提示重试", async t => {
+  const { page } = mount(t);
+  const r = handEnd();
+  const statement = { completed: 1, rows: [
+    { id: 1, rank: 1, name: "小周", count: 1, totalNet: 1 }, { id: 2, rank: 2, name: "小满", count: 1, totalNet: -1 },
+  ] };
+  const sent = [];
+  page.receive(r);
+  page.api.send = async cmd => {
+    sent.push(cmd.action);
+    if (cmd.action === "statement") return { ...r, statement };
+    if (cmd.action === "sync") return { ...r, version: 13, phase: "settled", hand: null, final: statement };
+    throw { isNetworkError: true };
+  };
+  await page.action(event({ action: "settle" }));
+  assert.deepEqual(sent, []);
+  await page.openSheet("rate");
+  assert.equal(page.data.statement.mine.net, "+1");
+  await page.action(event({ action: "settle" }));
+  assert.equal(page.data.retryWrite, true);
+  await page.sync();
+  assert.equal(page.data.mode, "final");
+  assert.equal(page.data.retryWrite, false);
+  assert.deepEqual(sent, ["statement", "settle", "sync"]);
+});
+
+test("结算单与海报保留并列排名及离座分数，匿名分享不泄露昵称", t => {
+  const { page } = mount(t);
+  const rows = [
+    { id: 1, rank: 1, name: "小周", count: 2, totalNet: 3 },
+    { id: 2, rank: 1, name: "小满", count: 1, totalNet: 3, left: true },
+    { id: 3, rank: 3, name: "小林", count: 2, totalNet: -6 },
+  ];
+  page.setData({ title: "周末", final: standings({ completed: 2, rows }, 1) });
+  let copied;
+  wx.setClipboardData = ({data}) => { copied = data; };
+  page.copyStatement();
+  assert.equal(copied.match(/赌神/g)?.length, 2);
+  assert.match(copied, /周末.*2 手/);
+  assert.match(copied, /1.*小满.*离座.*\+3/);
+  assert.match(copied, /3.*小林.*-6/);
+  page.setData({ anonymous: true });
+  page.copyStatement();
+  page.poster();
+  assert.doesNotMatch(copied, /小周|小满|小林/);
+  assert.deepEqual(page.data.posterRows.map(p => p.rank), [1, 1, 3]);
+  for (const row of page.data.posterRows) assert.ok(copied.includes(row.name));
+  const model = buildPosterModel({ room: page.data.posterRoom, settlementRows: page.data.posterRows });
+  assert.equal(model.championTitle, "赌神");
+  assert.ok(!model.battle?.avatar);
+  assert.doesNotMatch(JSON.stringify(model), /小周|小满|小林/);
+});
+
+test("德州战绩、总结算和战报海报的赌神都按净分名次授予，未参赛不授予", t => {
+  const { page } = mount(t);
+  const board = standings({ completed: 1, rows: [
+    { id: 1, name: "甲", rank: 1, count: 1, totalNet: 1 },
+    { id: 2, name: "乙", rank: 2, count: 1, totalNet: -1 },
+    { id: 3, name: "丙", rank: 0, count: 0, totalNet: 0 },
+  ] }, 2);
+  assert.deepEqual(board.rows.map(r => r.champion), [true, false, false]);
+  page.setData({ title: "好友桌", final: { ...board, rows: board.rows.slice(0,2) } });
+  page.poster();
+  const model = buildPosterModel({ room: page.data.posterRoom, settlementRows: page.data.posterRows });
+  assert.equal(model.championTitle, "赌神");
+  assert.equal(model.mvp.name, "甲");
+  assert.equal(model.battle.avatar, board.rows[0].image);
+  assert.equal(model.mvp.primaryValue, "+1 分");
+  assert.equal(model.showTransfersBox, false);
 });
 test("入口图片、桌面资源及绑定事件能在原生分包解析",t=>{
   const { page }=mount(t);

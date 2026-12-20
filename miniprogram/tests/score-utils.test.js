@@ -27,14 +27,14 @@ test("money conversion uses integer cents", () => {
   assert.equal(formatCNY(parseYuanToCents("1")), "1.00 金币");
 });
 
-test("settlement inputs and presets show one coin unit and keep the original labels", () => {
+test("settlement inputs and presets show a conversion rate and one coin unit", () => {
   for (const file of [
     "pages/score/room/index.wxml",
     "pages/score/poker-room/index.wxml",
     "packages/three-card/table/sheets.wxml",
   ]) {
     const template = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-    assert.match(template, /每分金额/);
+    assert.match(template, /换算比例/);
     assert.match(template, /金币\s*\/\s*分/);
     assert.doesNotMatch(template, /[¥￥元]/);
     if (file !== "pages/score/room/index.wxml") assert.ok(template.includes("{{item}} 金币"));
@@ -146,12 +146,12 @@ test("mahjong creation only explains when to set a rate and active scoring has n
   assert.doesNotMatch(createTemplate, /封顶|room-rule-field|data-field="rate"/);
   assert.match(createTemplate, /is="room-score-info" data="{{mahjong:true}}"/);
   const info = fields.split('name="room-score-info"')[1].split('</template>')[0];
-  assert.match(info, /每分金额.*散场时设置/);
+  assert.match(info, /换算比例.*散场时设置/);
   assert.doesNotMatch(info, /封顶|input|button|bindtap/);
   assert.doesNotMatch(roomTemplate, /封顶|rateText|capText/);
   const activeTemplate = roomTemplate.split('<block wx:elif="{{room.status === \'active\'}}">')[1].split('<block wx:elif="{{room.status === \'settled\'}}">')[0];
-  assert.doesNotMatch(activeTemplate, /每分金额|settlementRateText/);
-  assert.equal((roomTemplate.match(/每分金额/g) || []).length, 2);
+  assert.doesNotMatch(activeTemplate, /换算比例|settlementRateText/);
+  assert.equal((roomTemplate.match(/换算比例/g) || []).length, 2);
   assert.match(roomTemplate, /hostRoomPassword/);
   assert.match(fields, /房主昵称/);
   assert.match(roomTemplate, /登录并绑定/);

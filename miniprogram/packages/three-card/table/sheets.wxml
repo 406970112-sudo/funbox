@@ -198,11 +198,11 @@
         </block>
         <block wx:elif="{{sheet === 'rate'}}">
           <view class="sub">已完成 {{rounds.length}} 局 · 仅房主可设置</view>
-          <label>每分金额<input type="digit" maxlength="8" value="{{rate}}" bindinput="inputRate"/>金币 / 分</label>
+          <label>换算比例<input type="digit" maxlength="8" value="{{rate}}" bindinput="inputRate"/>金币 / 分</label>
           <view class="raises"><button wx:for="{{rates}}" wx:key="*this" class="{{item === rate ? 'primary' : 'soft'}}" bindtap="presetRate" data-rate="{{item}}">{{item}} 金币</button></view>
           <template wx:if="{{cents}}" is="amounts" data="{{art, rows:estimate, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
-          <view wx:else class="warning">每分金额 0.01～10000 金币，最多两位小数</view>
-          <view class="warning">{{hand && !hand.ended ? '本局未结束，将舍弃本局。' : ''}}结算后房间结束，金额仅供核对。</view>
+          <view wx:else class="warning">每分可设 0.01～10000 金币，最多两位小数</view>
+          <view class="warning">{{hand && !hand.ended ? '本局未结束，将舍弃本局。' : ''}}结算后房间结束，换算结果仅供核对。</view>
         </block>
       </view>
     </scroll-view>

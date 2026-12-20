@@ -108,7 +108,7 @@
   <view wx:else class="who"><template is="battle-avatar" data="{{p, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{p.name}}</view>
 </template>
 <template name="amounts">
-  <view class="amount line tiny"><text>玩家</text><text>净分</text><text>金额</text></view>
+  <view class="amount line tiny"><text>玩家</text><text>净分</text><text>金币</text></view>
   <view class="amount line {{item.champion ? 'champion-row' : ''}}" wx:for="{{rows}}" wx:key="id">
     <template is="ranked-player" data="{{art, p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
     <text>{{item.netText}}</text><text class="{{item.amount > 0 ? 'plus' : item.amount < 0 ? 'minus' : ''}}">{{item.amountText}}</text>
