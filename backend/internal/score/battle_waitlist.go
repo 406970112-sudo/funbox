@@ -11,10 +11,57 @@ type battleWatcher struct {
 	BattleSeat
 	Actor  string
 	Queued bool
+	// This player has a seat for the next deal, never in the current hand.
+	NextSeat bool `json:",omitempty"`
 }
 
 func (r *battleRoom) watcher(actor string) int {
 	return slices.IndexFunc(r.Watchers, func(w battleWatcher) bool { return w.Actor == actor })
+}
+
+func (r *battleRoom) openSeats() int {
+	open := r.Limit - len(r.Members)
+	for _, w := range r.Watchers {
+		if w.NextSeat {
+			open--
+		}
+	}
+	return open
+}
+
+// Only an authenticated visitor opening the table can take a seat. A home
+// screen lookup must not seat someone who is no longer viewing the room.
+func (r *battleRoom) autoSeat(idx int) bool {
+	if idx < 0 || r.Closed || r.Final != nil || r.Watchers[idx].NextSeat {
+		return false
+	}
+	open := r.openSeats()
+	if open <= 0 {
+		return false
+	}
+	if r.Hand == nil {
+		r.seatWatcher(idx)
+		return true
+	}
+	// New spectators keep the usual invitation flow. A returning player
+	// must not take a seat already promised in an outstanding invitation.
+	w := &r.Watchers[idx]
+	if r.DepartedIDs[w.Actor] == 0 && !r.Removed[w.Actor].Allowed {
+		return false
+	}
+	if v := r.Continue; v != nil && (slices.Contains(v.Invited, w.ID) || len(v.Invited) >= open) {
+		return false
+	}
+	w.Queued = false
+	w.NextSeat = true
+	r.clearFullQueue()
+	return true
+}
+
+func (r *battleRoom) seatWatcher(idx int) {
+	w := r.Watchers[idx]
+	r.Watchers = slices.Delete(r.Watchers, idx, idx+1)
+	r.seat(w.Actor, w.BattleSeat)
 }
 
 func (r *battleRoom) watch(actor string, c BattleCommand) error {
@@ -36,11 +83,19 @@ func (r *battleRoom) watchCommand(idx int, c BattleCommand, now int64) error {
 	w := r.Watchers[idx]
 	v := r.Continue
 	switch c.Action {
+	case "readyNext":
+		if !w.NextSeat {
+			return ErrForbidden
+		}
+		if r.Hand == nil || r.Hand.Number != c.HandNo {
+			return ErrVersionConflict
+		}
+		r.Watchers[idx].Ready = c.Yes
 	case "queue":
-		if len(r.Members) >= r.Limit {
+		if r.openSeats() <= 0 {
 			return ErrRoomFull
 		}
-		if r.Hand == nil || w.Queued || (v != nil && v.No < 0) {
+		if r.Hand == nil || w.NextSeat || w.Queued || (v != nil && v.No < 0) {
 			return ErrInvalidState
 		}
 		w.Queued = true
@@ -72,7 +127,7 @@ func (r *battleRoom) watchCommand(idx int, c BattleCommand, now int64) error {
 }
 
 func (r *battleRoom) inviteWaiting(ids []int, now int64) error {
-	if len(ids) > r.Limit-len(r.Members) {
+	if len(ids) > r.openSeats() {
 		return ErrInvalidInput
 	}
 	// Resolve against the live queue under the room lock. A duplicate, a stale
@@ -95,26 +150,36 @@ func (r *battleRoom) tryRematch(now int64) error {
 	if len(v.Yes) != len(r.Members) || (len(v.Accepted) != len(v.Invited) && !v.expired(now)) {
 		return nil
 	}
-	if len(v.Accepted) == 0 {
-		return r.deal(now)
+	// Read readiness at deal time, including changes during the vote.
+	admit := slices.Clone(v.Accepted)
+	for _, w := range r.Watchers {
+		if w.NextSeat && w.Ready {
+			admit = append(admit, w.ID)
+		}
 	}
 	// Prepare the new deck before changing membership. If the shuffle fails
 	// on expiry, the existing lobby fallback must retain the complete queue.
-	cards, err := shuffleBattle(len(r.Members) + len(v.Accepted))
+	cards, err := shuffleBattle(len(r.Members) + len(admit))
 	if err != nil {
 		return err
 	}
-	// No seat indices change during the vote. Append confirmed guests in
-	// queue order only when we can deal, leaving the previous ledger intact.
-	for _, w := range r.Watchers {
-		if slices.Contains(v.Accepted, w.ID) {
-			w.Ready = true
-			r.seat(w.Actor, w.BattleSeat)
+	// A reservation lasts one deal. Release absent players before deciding
+	// whether the actual new table is full and the queue should be cleared.
+	for i := range r.Watchers {
+		if !r.Watchers[i].Ready {
+			r.Watchers[i].NextSeat = false
 		}
 	}
-	r.Watchers = slices.DeleteFunc(r.Watchers, func(w battleWatcher) bool {
-		return slices.Contains(v.Accepted, w.ID)
-	})
+	// No seat indices change during the vote. Append confirmed guests in
+	// queue order only when we can deal, leaving the previous ledger intact.
+	for i := 0; i < len(r.Watchers); {
+		if !slices.Contains(admit, r.Watchers[i].ID) {
+			i++
+			continue
+		}
+		r.Watchers[i].Ready = true
+		r.seatWatcher(i)
+	}
 	r.beginHand(now, cards)
 	return nil
 }
@@ -134,7 +199,7 @@ func (r *battleRoom) seat(actor string, seat BattleSeat) {
 }
 
 func (r *battleRoom) clearFullQueue() {
-	if len(r.Members) == r.Limit {
+	if r.openSeats() == 0 {
 		for i := range r.Watchers {
 			r.Watchers[i].Queued = false
 		}

@@ -39,6 +39,8 @@ type BattleCommand struct {
 	MemberID  int     `json:"memberId"`
 	ChangeID  int64   `json:"changeId,omitempty"`
 	Waitlist  bool    `json:"waitlist,omitempty"`
+	AutoSeat  bool    `json:"autoSeat,omitempty"`
+	HandNo    int     `json:"handNo,omitempty"`
 	IDs       []int   `json:"ids,omitempty"`
 	Price     float64 `json:"price"`
 	Cents     int64   `json:"cents"`
@@ -92,7 +94,7 @@ type battleRoom struct {
 
 	ConfigLog       []battleConfigUpdate `json:",omitempty"`
 	PasswordVersion string               `json:",omitempty"`
-	// Versions since this one contain only queue changes or read receipts.
+	// Queue, next-deal and read-receipt updates do not interrupt a turn.
 	WaitBase     int64 `json:",omitempty"`
 	NextID       int
 	LobbyVersion int64
@@ -116,6 +118,7 @@ type BattleView struct {
 	PasswordVersion string              `json:"passwordVersion,omitempty"`
 
 	Viewer         *BattleSeat     `json:"viewer,omitempty"`
+	NextSeats      []BattleSeat    `json:"nextSeats,omitempty"`
 	Waiting        []BattleSeat    `json:"waiting,omitempty"`
 	WaitBase       int64           `json:"waitBase,omitempty"`
 	RemovedMembers []BattleRemoval `json:"removedMembers,omitempty"`
@@ -144,7 +147,9 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		v.Viewer = &profile
 	}
 	for _, w := range r.Watchers {
-		if w.Queued {
+		if w.NextSeat {
+			v.NextSeats = append(v.NextSeats, w.BattleSeat)
+		} else if w.Queued {
 			v.Waiting = append(v.Waiting, w.BattleSeat)
 		}
 	}
@@ -248,7 +253,7 @@ func (r *battleRoom) newSeat(actor, name, avatarURL string) (BattleSeat, error) 
 	if r.Final != nil || r.Closed {
 		return BattleSeat{}, ErrInvalidState
 	}
-	if len(r.Members) >= r.Limit {
+	if r.openSeats() <= 0 {
 		return BattleSeat{}, ErrRoomFull
 	}
 	if !validBattleName(name, battleNameLimit) {
@@ -358,6 +363,14 @@ func (r *battleRoom) returnToLobby() {
 	r.LobbyVersion = r.Version + 1
 	for j := range r.Members {
 		r.Members[j].Ready = j == 0
+	}
+	// A returning player prepared for the upcoming deal, not the old one.
+	for i := 0; i < len(r.Watchers); {
+		if r.Watchers[i].NextSeat {
+			r.seatWatcher(i)
+		} else {
+			i++
+		}
 	}
 }
 
@@ -632,8 +645,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			if r.Closed || r.Final != nil {
 				return empty, nil, ErrRoomNotFound
 			}
-			// Restoring a spectator never takes a seat. A fresh, authenticated
-			// join after the host returns to the lobby uses normal lobby rules.
+			// Fresh lobby joins still require a valid invite or password.
 			if i < 0 && (watcher < 0 || r.Hand == nil) {
 				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
 					return empty, nil, ErrPasswordInvalid
@@ -642,12 +654,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				if waitOnly {
 					commandErr = r.watch(actor, c)
 				} else if watcher >= 0 {
-					if len(r.Members) >= r.Limit {
+					if r.openSeats() <= 0 {
 						return empty, nil, ErrRoomFull
 					}
-					seat := r.Watchers[watcher].BattleSeat
-					r.Watchers = slices.Delete(r.Watchers, watcher, watcher+1)
-					r.seat(actor, seat)
+					r.seatWatcher(watcher)
 				} else {
 					commandErr = r.add(actor, c.Name, c.AvatarURL)
 				}
@@ -662,7 +672,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				waitOnly = !c.Yes
 				commandErr = r.readConfig(i, watcher, c)
 			} else if watcher >= 0 {
-				waitOnly = c.Action == "queue" || c.Action == "unqueue"
+				waitOnly = c.Action == "queue" || c.Action == "unqueue" || c.Action == "readyNext"
 				commandErr = r.watchCommand(watcher, c, now)
 			} else if !creating {
 				commandErr = r.apply(i, c, now)
@@ -678,7 +688,14 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			}
 		}
 	}
-	playerActivity := !waitOnly && r.Version != versionBeforeCommand
+	if c.AutoSeat && !replay && i < 0 && (c.Action == "join" || c.Action == "sync") && r.autoSeat(r.watcher(actor)) {
+		waitOnly = r.Hand != nil
+		changed = true
+		if r.Version == versionBeforeCommand {
+			r.Version++
+		}
+	}
+	playerActivity := r.Version != versionBeforeCommand && c.Action != "sync" && (!waitOnly || c.Action == "readyNext")
 	if r.Version != versionBeforeCommand {
 		if !waitOnly {
 			r.WaitBase = 0

@@ -167,7 +167,9 @@ function roundDetail(h) {
 function waitingView(room, totals) {
   const { viewer, rematch } = room;
   const people = (room.waiting || []).map((p, i) => ({ ...p, ...seatAvatar(p), order: i + 1 }));
-  const open = room.limit - room.members.length;
+  const nextSeats = (room.nextSeats || []).map(p => ({ ...p, ...seatAvatar(p) }));
+  const nextSeat = nextSeats.some(p => p.id === viewer?.id);
+  const open = room.limit - room.members.length - nextSeats.length;
   const invited = people.filter(p => rematch?.invited?.includes(p.id)).map(p => ({
     ...p, status: rematch.accepted?.includes(p.id) ? "已同意" : "待回应",
   }));
@@ -175,11 +177,12 @@ function waitingView(room, totals) {
   const invitedMe = invited.some(p => p.id === viewer?.id);
   const ready = invitedMe && !!rematch.accepted?.includes(viewer.id);
   let tip = "本局已开始，可候补下一局";
-  if (!open) tip = "牌桌已满";
+  if (nextSeat) tip = viewer.ready ? "已准备，下一局一起开始" : "已入座，准备后参加下一局";
+  else if (!open) tip = "牌桌已满";
   else if (invitedMe) tip = ready ? "已确认，等待发牌" : "房主邀请你下一局入座";
   else if (queued) tip = room.hand?.turn < 0 ? "本局结束，等待房主邀请" : "已加入候补，等待房主邀请";
   return {
-    viewer: !!viewer, people, open, queued, invited, invitedMe, ready, tip,
+    viewer: !!viewer, people, nextSeats, nextSeat, open, queued, invited, invitedMe, ready, tip,
     pending: rematch?.no < 0,
     returning: !!viewer && totals.some(p => p.id === viewer.id),
   };
@@ -251,7 +254,8 @@ function project(room) {
   const previous = room.records.find((record) => record.number === h.number - 1);
   const dealerId = previous?.players[previous.winners[0]]?.id;
   const dealer = Math.max(0, players.findIndex((player) => player.id === dealerId));
-  const responders = rematch ? players.concat(wait.invited) : active;
+  const prepared = rematch ? wait.nextSeats.filter(p => p.ready).map(p => ({ ...p, status: "已准备" })) : [];
+  const responders = rematch ? players.concat(wait.invited, prepared) : active;
   data.hand = {
     number: h.number,
     dealer,
@@ -280,7 +284,7 @@ function project(room) {
       ? {
           id: poll.id,
           deadline: poll.deadline || 0,
-          yes: poll.yes.length + (rematch?.accepted?.length || 0),
+          yes: poll.yes.length + (rematch?.accepted?.length || 0) + prepared.length,
           people: responders,
           declined: poll.no >= 0 ? players[poll.no].name : "",
           canReply: wait.viewer

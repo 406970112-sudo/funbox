@@ -4,7 +4,7 @@
     <view class="portrait">
       <template is="battle-avatar" data="{{p:self, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
     </view>
-    <view class="wait-self">我 · {{wait.queued ? '候补' : '旁观'}}<view class="tiny">{{self.name}}</view></view>
+    <view class="wait-self">我 · {{wait.nextSeat ? '已入座' : wait.queued ? '候补' : '旁观'}}<view class="tiny">{{self.name}}</view></view>
   </view>
   <view wx:if="{{!hand.ended && hand.turn >= 0}}" class="current watching">
     <view class="turn-player">
@@ -16,10 +16,14 @@
   <view wx:else class="current">{{wait.invitedMe ? (wait.ready ? '已确认' : '等待你确认') : wait.pending ? '续局确认中' : '本局结束'}}
     <view class="tiny">{{wait.invitedMe ? left + ' 秒' : '等待下一局'}}</view>
   </view>
-  <view>在座 {{count}}/{{limit}} 人<view class="tiny">{{wait.open ? '还空 ' + wait.open + ' 座' : '已满座'}}</view></view>
+  <view>在座 {{limit - wait.open}}/{{limit}} 人<view class="tiny">{{wait.open ? '还空 ' + wait.open + ' 座' : '已满座'}}</view></view>
 </view>
 <view class="rail"/>
-<view class="actions" wx:if="{{wait.invitedMe}}">
+<view class="actions" wx:if="{{wait.nextSeat}}">
+  <button class="soft" bindtap="goHome" disabled="{{busy}}">返回首页</button>
+  <button class="primary" bindtap="readyNext" disabled="{{busy}}">{{self.ready ? '已准备 · 点击取消' : '准备好了'}}</button>
+</view>
+<view class="actions" wx:elif="{{wait.invitedMe}}">
   <button class="soft" data-sheet="waitList" bindtap="open">候补名单</button>
   <button class="primary" data-sheet="poll" bindtap="open">{{wait.ready ? '续局进度' : '回应邀请'}}</button>
 </view>

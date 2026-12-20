@@ -93,6 +93,7 @@ Page(
             "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
             "每回合 30 秒，看牌与选人不重置。超时自动弃牌。",
             "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
+            "中途离桌后回房，有空位就会自动入座。如果本局已经开始，点「准备好了」即可参加下一局。发牌前可以取消准备。",
             "用同一账号重新加入原房间，净分继续累计，最终只显示一条结算记录。游客需使用原设备并保留小程序缓存。",
           ],
         },
@@ -521,8 +522,9 @@ Page(
       const wait = patch.wait;
       if (!wait.queued || wait.invitedMe) patch.waitExit = false;
       if (!first && old.viewer) {
-        if (!wait.viewer && h) toast(this.data.wait.returning ? "已入座，保留原有战绩" : "已入座，从第 " + h.number + " 局开始计分");
-        else if (this.data.wait.queued && !wait.open) toast("牌桌已满，本次候补结束");
+        if (!wait.viewer) {
+          if (h && !this.data.wait.nextSeat) toast(this.data.wait.returning ? "已入座，保留原有战绩" : "已入座，从第 " + h.number + " 局开始计分");
+        } else if (this.data.wait.queued && !wait.nextSeat && !wait.open) toast("牌桌已满，本次候补结束");
         else if (wait.queued && command?.action === "waitReply" && !command.yes) toast("已跳过本局，继续候补");
         else if (wait.queued && h && prev && h.number !== prev.number) {
           const expired = this.data.wait.invitedMe && old.rematch?.deadline <= room.now;
@@ -605,6 +607,10 @@ Page(
       }
       if (sheet === "waitPick") {
         const selected = wait.people.filter(p => this.data.picked[p.id]);
+        if (selected.length > wait.open) {
+          selected.length = 0;
+          toast("空位有变化，请重新选择");
+        }
         patch.picked = selected.reduce((picked, p) => { picked[p.id] = true; return picked; }, {});
         patch.pickedCount = selected.length;
         if (!wait.people.length) sheet = "result";
@@ -858,7 +864,7 @@ Page(
     },
     onShareAppMessage() {
       const r = this.room;
-      const watching = r?.me === 0 && r.hand?.number && r.members.length < r.limit && !r.final;
+      const watching = r?.me === 0 && r.hand?.number && r.members.length + (r.nextSeats?.length || 0) < r.limit && !r.final;
       const invite = watching ? r.invite : lobbyInvite(r);
       return {
         title: "来【你的功能盒】玩炸金花，" +
@@ -937,9 +943,14 @@ Page(
       if (sheet === "scores") update.scoreTab = "players";
       this.setData(update);
     },
+    readyNext() {
+      const { wait, hand, self, busy } = this.data;
+      if (busy || !wait?.nextSeat || !hand) return;
+      return this.send("readyNext", { handNo: hand.number, yes: !self.ready });
+    },
     async joinWait() {
       const { wait } = this.data;
-      if (!wait?.viewer || wait.queued || !wait.open || wait.pending) return;
+      if (!wait?.viewer || wait.nextSeat || wait.queued || !wait.open || wait.pending) return;
       if (await this.send("queue") && this.data.sheet === "waitList") this.dismiss();
     },
     confirmWaitExit() {
@@ -972,8 +983,8 @@ Page(
       if (!host || busy || sheet !== "waitPick" || !hand?.ended || wait.pending) return;
       const original = !!dataset(e).original;
       const ids = original ? [] : wait.people.filter(p => picked[p.id]).map(p => p.id);
-      if (!original && !ids.length) return;
-      if (original && pickedCount && !await confirm("原桌续局？", "本次只邀请原桌玩家，已选的候补好友将继续等待。", "原桌续局")) return;
+      if (!original && (!ids.length || ids.length > wait.open)) return;
+      if (original && pickedCount && !await confirm("原桌续局？", "本次不邀请候补好友，已准备的回房玩家会一起开局。", "原桌续局")) return;
       if (this.data.sheet === "waitPick" && this.data.hand?.number === hand.number) return this.send("rematch", { ids });
     },
     action(e) {

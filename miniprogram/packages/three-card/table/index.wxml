@@ -117,7 +117,7 @@
       <view class="lobby-dock-clearance"/>
       <view class="lobby-dock">
         <block wx:if="{{wait.viewer}}">
-          <button class="lobby-hero-btn lobby-btn-share-ready" disabled>等待房主开始下一局</button>
+          <button class="lobby-hero-btn lobby-btn-share-ready" disabled>{{wait.open ? '正在入座…' : '牌桌已满'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">
             <button class="lobby-rail-btn" bindtap="goHome">返回首页</button>
             <button wx:if="{{wait.queued}}" class="lobby-rail-btn lobby-rail-btn-danger" disabled="{{busy}}" bindtap="confirmWaitExit">退出候补</button>
@@ -125,7 +125,7 @@
         </block>
         <template wx:elif="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!rounds.length, settleLabel:rounds.length ? tpl.sections.result.title : '', shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 3 ? '差 ' + (3 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
         <block wx:else>
-          <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 点击取消' : '准备'}}</button>
+          <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 点击取消' : '准备好了'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">
             <button class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" bindtap="goHome">
               <view class="lobby-icon lobby-icon-home" aria-hidden="true"/>返回首页
@@ -169,7 +169,7 @@
               <text>房间配置有更新</text><view class="info-chevron" aria-hidden="true"/>
             </button>
             <button wx:if="{{host}}" class="menu-link" bindtap="openMemberPanel" hover-class="fb-tap-row">
-              <text>成员管理{{wait.people.length ? ' · 候补 ' + wait.people.length : ''}}</text><view class="info-chevron" aria-hidden="true"/>
+              <text>成员管理{{wait.people.length ? ' · 候补 ' + wait.people.length : wait.nextSeats.length ? ' · ' + (limit - wait.open) + '人' : ''}}</text><view class="info-chevron" aria-hidden="true"/>
             </button>
             <button class="menu-link" data-sheet="history" bindtap="open" hover-class="fb-tap-row">
               <text>{{region.records === '记录' ? sheetTitles.history : region.records}}</text>

@@ -60,7 +60,7 @@
 </view>
 <view wx:else class="lobby-ticket lobby-guest-ticket" data-key="code" bindtap="copy" aria-role="button" aria-label="复制房间码">
   <view class="lobby-guest-ticket-copy">
-    <text class="lobby-code-label">已加入房间 · 房间码</text>
+    <text class="lobby-code-label">{{!holdem && wait.viewer ? (wait.open ? '正在入座' : '旁观中') : '已加入房间'}} · 房间码</text>
     <text class="lobby-code-value">{{formattedCode}}</text>
   </view>
   <text class="lobby-guest-pill">{{region.title}}</text>

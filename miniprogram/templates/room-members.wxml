@@ -4,7 +4,7 @@
     <view class="rm-handle"/>
     <view wx:if="{{!memberChoice}}" class="rm-head">
       <text class="rm-title">成员管理</text>
-      <text class="rm-count">{{memberList.active.length}} 人</text>
+      <text class="rm-count">{{memberList.battle && !holdem && wait.nextSeats.length ? memberList.active.length + wait.nextSeats.length : memberList.active.length}} 人</text>
       <button class="rm-close" hover-class="fb-tap-btn" bindtap="closeMemberPanel" aria-label="关闭成员管理">×</button>
     </view>
     <view wx:if="{{offline || networkSyncing || memberError || (poker && errorMessage)}}" class="rm-alert" role="alert">
@@ -27,7 +27,18 @@
             <text class="rm-sub">第 {{item.order}} 位</text>
           </view>
           <button wx:if="{{hand.ended && !wait.pending}}" class="rm-action" bindtap="openWaiting">邀请候补入座</button>
-          <view class="rm-label">已入座</view>
+          <view wx:if="{{!wait.nextSeats.length}}" class="rm-label">已入座</view>
+        </block>
+        <block wx:if="{{memberList.battle && !holdem && wait.nextSeats.length}}">
+          <view class="rm-label">下一局入座 · {{wait.nextSeats.length}} 人</view>
+          <view wx:for="{{wait.nextSeats}}" wx:key="id" class="rm-row">
+            <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rm-avatar'}}"/>
+            <view class="rm-copy">
+              <view class="rm-name">{{item.name}}</view>
+              <view class="rm-sub"><view class="rm-dot {{item.ready ? '' : 'rm-wait'}}"/>{{item.ready ? '已准备' : '未准备'}}</view>
+            </view>
+          </view>
+          <view class="rm-label">本局成员 · {{memberList.active.length}} 人</view>
         </block>
         <block wx:if="{{memberList.unseated.length}}">
           <view class="rm-label">未入座 · {{memberList.unseated.length}} 人</view>

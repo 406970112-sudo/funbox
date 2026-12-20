@@ -12,7 +12,9 @@ function session(placement) {
       issueTicket: async () => (await api.send({ action: "ticket", code })).ticket,
     });
   }
-  return { ...api, watch };
+  // Only the open table can claim a seat. Home also syncs recent rooms in the background.
+  const send = data => api.send(data.action === "sync" ? { ...data, autoSeat: true } : data);
+  return { ...api, send, watch };
 }
 
 module.exports = { session, errorText, requestId };

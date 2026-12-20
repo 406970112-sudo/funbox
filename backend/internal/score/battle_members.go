@@ -3,18 +3,12 @@ package score
 import "slices"
 
 // Voluntary exits and rematch timeouts release the seat and nickname. Keep
-// only the actor's ledger ID, separate from host removals that need approval.
+// the member ID even if they left before playing their first hand.
 func (r *battleRoom) leaveSeat(i int) {
-	id := r.Members[i].ID
-	for j := len(r.Records) - 1; j >= 0; j-- {
-		if slices.ContainsFunc(r.Records[j].Players, func(p BattlePlayer) bool { return p.ID == id }) {
-			if r.DepartedIDs == nil {
-				r.DepartedIDs = make(map[string]int)
-			}
-			r.DepartedIDs[r.Actors[i]] = id
-			break
-		}
+	if r.DepartedIDs == nil {
+		r.DepartedIDs = make(map[string]int)
 	}
+	r.DepartedIDs[r.Actors[i]] = r.Members[i].ID
 	r.Members = slices.Delete(r.Members, i, i+1)
 	r.Actors = slices.Delete(r.Actors, i, i+1)
 }

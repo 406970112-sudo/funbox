@@ -1,9 +1,161 @@
 package score
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
+
+func tableWithReturningPlayer(t *testing.T, limit int) (*waitTable, int) {
+	t.Helper()
+	g := openWaitTable(t, limit)
+	g.end()
+	id := g.send("A", BattleCommand{Action: "return"}).Members[1].ID
+	g.send("B", BattleCommand{Action: "leave"})
+	g.send("D", BattleCommand{Action: "join", Name: "D", Invite: g.invite})
+	for _, actor := range []string{"C", "D"} {
+		g.send(actor, BattleCommand{Action: "ready", Yes: true})
+	}
+	g.send("A", BattleCommand{Action: "start"})
+	return g, id
+}
+
+func TestBattleReturnAutoSeatsForNextHand(t *testing.T) {
+	for _, mode := range []string{"playing", "ended", "poll", "lobby"} {
+		t.Run(mode, func(t *testing.T) {
+			g, id := tableWithReturningPlayer(t, 4)
+			end := func() {
+				g.send("A", BattleCommand{Action: "fold"})
+				g.send("D", BattleCommand{Action: "fold"})
+			}
+			if mode == "ended" {
+				end()
+			}
+			before := g.send("A", BattleCommand{Action: "sync"})
+			join := BattleCommand{Action: "join", Name: "回来", Invite: g.invite, Waitlist: true, AutoSeat: true, RequestID: "back"}
+			v := g.send("B", join)
+			if v.Viewer == nil || v.Me != -1 || len(v.NextSeats) != 1 || v.NextSeats[0].ID != id || v.NextSeats[0].Ready ||
+				len(v.Hand.Players) != 3 || v.Hand.Pot != before.Hand.Pot || v.Hand.Deadline != before.Hand.Deadline || v.ChatEnabled {
+				t.Fatalf("expected B to have a seat only for the next hand: %+v", v)
+			}
+			if !slices.Contains(g.targets, "A") || !slices.Contains(g.targets, "C") {
+				t.Fatal("returning player not announced", g.targets)
+			}
+			g.send("B", BattleCommand{Action: "call"}, ErrForbidden)
+			g.send("E", BattleCommand{Action: "join", Name: "E", Invite: g.invite, Waitlist: true}, ErrRoomFull)
+			var poll int64
+			if mode == "poll" {
+				end()
+				poll = g.send("A", BattleCommand{Action: "rematch"}).Continue.ID
+			}
+			ready := BattleCommand{Action: "readyNext", HandNo: 2, Yes: true, RequestID: "ready-next"}
+			g.send("B", BattleCommand{Action: "readyNext", HandNo: 1, Yes: true}, ErrVersionConflict)
+			g.now = g.now.Add(time.Second)
+			v = g.send("B", ready)
+			if !v.Viewer.Ready || !slices.Contains(g.targets, "A") || v.IdleUntil != g.now.Add(10*time.Minute).UnixMilli() {
+				t.Fatal("readying must notify the room and count as player activity")
+			}
+			if dup := g.send("B", join); dup.Version != v.Version || !dup.Viewer.Ready || len(dup.NextSeats) != 1 {
+				t.Fatal("join replay reset or duplicated the seat")
+			}
+			host := g.send("A", BattleCommand{Action: "sync"})
+			if len(host.NextSeats) != 1 || !host.NextSeats[0].Ready || host.NextSeats[0].Name != "回来" {
+				t.Fatal("host cannot see B's ready seat", host.NextSeats)
+			}
+			if mode == "playing" || mode == "lobby" {
+				// Reserving and readying must not invalidate A's current turn.
+				g.send("A", BattleCommand{Action: "fold", Version: before.Version})
+				g.send("D", BattleCommand{Action: "fold"})
+			}
+			if mode == "lobby" {
+				lobby := g.send("A", BattleCommand{Action: "return"})
+				if len(lobby.Members) != 4 || !lobby.Members[3].Ready || lobby.Members[3].ID != id || len(lobby.NextSeats) != 0 {
+					t.Fatal("returning to the lobby lost B's ready seat", lobby)
+				}
+				for _, who := range []string{"C", "D"} {
+					g.send(who, BattleCommand{Action: "ready", Yes: true})
+				}
+				g.send("A", BattleCommand{Action: "start"})
+			} else {
+				if poll == 0 {
+					poll = g.send("A", BattleCommand{Action: "rematch"}).Continue.ID
+				}
+				for _, who := range []string{"C", "D"} {
+					g.send(who, BattleCommand{Action: "respond", Poll: poll, Yes: true})
+				}
+			}
+			next := g.send("B", BattleCommand{Action: "sync"})
+			if next.Viewer != nil || next.Me != 3 || len(next.NextSeats) != 0 || next.Hand.Number != 3 ||
+				next.Hand.Pot != 4 || next.Hand.Players[3].ID != id || len(next.Records[1].Players) != 3 {
+				t.Fatalf("B did not start the next hand exactly once: %+v", next)
+			}
+			final := g.send("A", BattleCommand{Action: "settle", Cents: 100}).Final
+			if len(final.Rows) != 4 || !slices.ContainsFunc(final.Rows, func(row BattleTotal) bool {
+				return row.ID == id && row.Count == 1 && row.Net == 2
+			}) {
+				t.Fatal("the hand B missed changed their previous score", final.Rows)
+			}
+		})
+	}
+}
+
+func TestBattleAutoSeatRestoresExistingViewerInLobby(t *testing.T) {
+	g, id := tableWithReturningPlayer(t, 4)
+	g.send("B", BattleCommand{Action: "join", Name: "B", Invite: g.invite, Waitlist: true})
+	g.send("A", BattleCommand{Action: "fold"})
+	g.send("D", BattleCommand{Action: "fold"})
+	g.send("A", BattleCommand{Action: "return"})
+	before := g.send("B", BattleCommand{Action: "sync"})
+	if before.Viewer == nil || len(before.Members) != 3 {
+		t.Fatal("a background room lookup took a seat")
+	}
+	restore := BattleCommand{Action: "sync", AutoSeat: true}
+	v := g.send("B", restore)
+	if v.Me != 3 || v.Viewer != nil || v.Members[3].ID != id || v.Members[3].Ready || !slices.Contains(g.targets, "A") {
+		t.Fatalf("opening the lobby did not restore B's seat: %+v", v)
+	}
+	if again := g.send("B", restore); again.Version != v.Version || len(g.targets) != 0 {
+		t.Fatal("a second restore changed the room")
+	}
+}
+
+func TestBattleAutoSeatBeforeFirstPlayedHand(t *testing.T) {
+	g := openWaitTable(t, 4)
+	g.end()
+	g.send("A", BattleCommand{Action: "return"})
+	join := BattleCommand{Action: "join", Name: "D", Invite: g.invite, Waitlist: true, AutoSeat: true}
+	id := g.send("D", join).Members[3].ID
+	g.send("D", BattleCommand{Action: "leave"})
+	for _, actor := range []string{"B", "C"} {
+		g.send(actor, BattleCommand{Action: "ready", Yes: true})
+	}
+	g.send("A", BattleCommand{Action: "start"})
+	if v := g.send("D", join); len(v.NextSeats) != 1 || v.NextSeats[0].ID != id || v.NextSeats[0].Ready {
+		t.Fatal("a returning player should not need a previous score to get a seat", v.NextSeats)
+	}
+}
+
+func TestBattleUnreadySeatExpiresOnDeal(t *testing.T) {
+	g, _ := tableWithReturningPlayer(t, 5)
+	guest := g.queue("E")
+	other := g.queue("F")
+	g.send("B", BattleCommand{Action: "join", Name: "B", Invite: g.invite, Waitlist: true, AutoSeat: true})
+	g.send("B", BattleCommand{Action: "readyNext", Yes: true, HandNo: 2})
+	g.send("A", BattleCommand{Action: "fold"})
+	g.send("D", BattleCommand{Action: "fold"})
+	g.send("A", BattleCommand{Action: "rematch", IDs: []int{guest, other}}, ErrInvalidInput)
+	poll := g.send("A", BattleCommand{Action: "rematch", IDs: []int{guest}}).Continue.ID
+	g.send("B", BattleCommand{Action: "readyNext", Yes: false, HandNo: 2})
+	g.send("E", BattleCommand{Action: "waitReply", Yes: true, Poll: poll})
+	for _, actor := range []string{"C", "D"} {
+		g.send(actor, BattleCommand{Action: "respond", Yes: true, Poll: poll})
+	}
+	next := g.send("A", BattleCommand{Action: "sync"})
+	if len(next.Members) != 4 || next.Members[3].ID != guest || len(next.NextSeats) != 0 || len(next.Waiting) != 1 {
+		t.Fatal("an unready player must neither join nor hold the seat after the deal", next.Members, next.NextSeats, next.Waiting)
+	}
+	g.send("G", BattleCommand{Action: "join", Name: "G", Invite: g.invite, Waitlist: true})
+}
 
 func TestBattleRejoinKeepsOneBalance(t *testing.T) {
 	for _, mode := range []string{"lobby", "rematch", "timeout", "joinAtDeadline"} {

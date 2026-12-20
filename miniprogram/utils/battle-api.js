@@ -60,7 +60,10 @@ function session(placement, game) {
     }
     if (!current()) throw Error("session changed");
     // Only clients with the spectator UI can display a room without a playing seat.
-    if (["three-card", "holdem"].includes(endpoint(game)) && data.action === "join") data = { ...data, waitlist: true };
+    if (data.action === "join") {
+      if (endpoint(game) === "three-card") data = { ...data, waitlist: true, autoSeat: true };
+      if (endpoint(game) === "holdem") data = { ...data, waitlist: true };
+    }
     return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: token, header, data });
   }
   return { token, storage, send, current, username: ((user && user.displayName) || "").trim() };

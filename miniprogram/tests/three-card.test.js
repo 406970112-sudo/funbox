@@ -2008,6 +2008,37 @@ test("游客打开邀请时恰好续局超时，可以沿用邀请回房接着�
   assert.equal(page.data.totals[0].net, 2);
 });
 
+test("主动打开炸金花房间时自动入座，首页查询最近房间不占座", async t => {
+  const page = mountBattle(t);
+  const { session: tableSession } = require("../packages/three-card/table/api");
+  const { session, guestKey } = require("../utils/battle-api");
+  const viewer = { id: 7, name: "小满", avatar: 3, ready: false };
+  const lobby = { ...game(3, -1), hand: null, limit: 6, version: 8, viewer };
+  const sent = [];
+  wx.getStorageSync = key => key === guestKey ? "guest-key" : "";
+  wx.request = ({ data, success }) => {
+    sent.push(data);
+    const seated = { ...lobby, version: 9, viewer: null, me: 3, members: [...lobby.members, viewer] };
+    success({ statusCode: 200, data: data.autoSeat ? seated : lobby });
+  };
+  const home = session("home", "threeCard");
+  await home.send({ action: "sync", code: lobby.code });
+  assert.ok(!sent[0].autoSeat);
+  await home.send({ action: "join", code: lobby.code, name: "小满", password: "1234" });
+  assert.ok(sent[1].autoSeat && sent[1].waitlist);
+  page.api = tableSession("home");
+  page.data.resumeCode = lobby.code;
+  await page.beginInvite();
+  assert.equal(sent[2].invite, "abc");
+  assert.equal(page.data.me, 3);
+  assert.equal(page.data.self.ready, false);
+  page.room = null;
+  await page.resume();
+  assert.equal(page.data.me, 3);
+  assert.equal(page.data.wait.viewer, false);
+  assert.equal(page.data.members[3].id, 7);
+});
+
 test("游客重进只查原座位，登录邀请由服务端读取当前账号昵称", async (t) => {
   const page = mountBattle(t);
   const sent = [];
@@ -2407,6 +2438,63 @@ const waitingGuests = [
 ];
 const waitEvent = dataset => ({ currentTarget: { dataset } });
 
+test("局中回房自动取得下一局座位，可提前准备或取消，回到等待页保留准备状态", async t => {
+  const page = mountBattle(t);
+  const guest = { ...waitingGuests[0], ready: false };
+  const room = { ...game(3, -1), viewer: guest, nextSeats: [guest], limit: 4, now: 1000, version: 8 };
+  const notices = [], commands = [];
+  wx.showToast = ({ title }) => notices.push(title);
+  page.api.send = async cmd => {
+    commands.push(cmd);
+    const viewer = { ...guest, ready: cmd.yes };
+    return { ...room, version: cmd.version + 1, viewer, nextSeats: [viewer] };
+  };
+  page.receive(room);
+  assert.equal(page.data.wait.nextSeat, true);
+  assert.equal(page.data.wait.open, 0);
+  assert.equal(page.data.hand.others.length, 3);
+  assert.equal(page.data.hand.mine.acting, false);
+  assert.equal(page.data.chatReady, false);
+  await page.joinWait();
+  const first = page.readyNext();
+  await page.readyNext();
+  await first;
+  assert.equal(page.data.self.ready, true);
+  assert.match(page.data.wait.tip, /已准备/);
+  await page.readyNext();
+  assert.equal(page.data.self.ready, false);
+  await page.readyNext();
+  assert.deepEqual(commands.map(c => [c.action, c.handNo, c.yes]), [
+    ["readyNext", 1, true], ["readyNext", 1, false], ["readyNext", 1, true],
+  ]);
+  const seated = { ...game(4, 3), hand: null, version: 12, now: 2000 };
+  seated.members[3] = { ...guest, ready: true };
+  page.receive(seated);
+  assert.equal(page.data.mode, "lobby");
+  assert.equal(page.data.self.ready, true);
+  assert.equal(page.data.wait.viewer, false);
+  assert.equal(page.data.readyCount, 4);
+  assert.ok(!notices.some(text => text.includes("牌桌已满")));
+  await page.readyNext();
+  assert.equal(commands.length, 3);
+});
+
+test("房主能看到回房玩家，预留座位不重复邀请，已准备者计入续局名单", t => {
+  const page = mountBattle(t);
+  const back = { ...waitingGuests[0], ready: true };
+  const nextSeats = [back, { ...waitingGuests[1], ready: false }];
+  const end = { ...rematchRoom(), me: 0, limit: 5, nextSeats, invite: "aB_-123456789012345678" };
+  page.receive(end);
+  const { hand, wait } = page.data;
+  assert.equal(wait.open, 0);
+  assert.deepEqual(wait.nextSeats.map(p => [p.name, p.ready]), [["阿森", true], ["团子", false]]);
+  assert.equal(hand.players.length, 3);
+  assert.equal(hand.poll.people.length, 4);
+  assert.equal(hand.poll.people[3].id, back.id);
+  assert.equal(hand.poll.yes, 2);
+  assert.equal(inviteFrom(page.onShareAppMessage().path), null);
+});
+
 test("旁观不占座，好友能加入、取消退出、退出并在满桌后继续查看所有座位", async t => {
   const page = mountBattle(t);
   const viewer = waitingGuests[2];
@@ -2474,6 +2562,28 @@ test("候补名单变更不打断原桌弃牌确认，房主只能在空位范�
   assert.equal(page.data.sheet, "result");
   page.action(waitEvent({ action: "rematch" }));
   assert.deepEqual(commands[2], { action: "rematch" });
+});
+
+test("选候补时有玩家自动回座，超过剩余名额必须重新选择", async t => {
+  const page = mountBattle(t);
+  const notices = [];
+  wx.showToast = o => notices.push(o.title);
+  const end = { ...rematchRoom(), me: 0, rematch: null, limit: 5, waiting: waitingGuests.slice(0, 2) };
+  page.receive(end);
+  page.openWaiting();
+  for (const { id } of end.waiting) page.pickWaiting(waitEvent({ id }));
+  assert.equal(page.data.pickedCount, 2);
+  page.receive({ ...end, nextSeats: [waitingGuests[2]], version: 11 });
+  assert.equal(page.data.wait.open, 1);
+  assert.equal(page.data.pickedCount, 0);
+  assert.match(notices.at(-1), /重新选择/);
+  const sent = [];
+  page.send = (action, fields) => sent.push(fields.ids);
+  await page.inviteWaiting(waitEvent({}));
+  assert.equal(sent.length, 0);
+  page.pickWaiting(waitEvent({ id: 18 }));
+  await page.inviteWaiting(waitEvent({}));
+  assert.deepEqual(sent, [[18]]);
 });
 
 test("续局只弹给受邀候补，重连保持确认状态，确认后发牌才取得座位", async t => {

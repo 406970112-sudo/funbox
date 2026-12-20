@@ -108,10 +108,11 @@
           <view wx:if="{{hand.poll.declined}}" class="rematch-note"><text>{{hand.poll.declined}}</text> 不继续，本局结果已保留</view>
           <view wx:elif="{{wait.invitedMe}}" class="rematch-note">房主邀请你参加第 {{hand.number + 1}} 局，{{wait.returning ? '保留原有战绩' : '从 0 分开始计分'}}</view>
           <view wx:elif="{{wait.invited.length}}" class="rematch-note">原桌 {{count}} 人，另邀 {{wait.invited.length}} 位候补好友</view>
+          <view wx:elif="{{wait.nextSeats.length}}" class="rematch-note">已准备的回房牌友将参加下一局</view>
           <view wx:else class="rematch-note">全员同意后自动发牌，<text>{{hand.next}}</text>先行动</view>
           <view class="rematch-grid {{hand.poll.people.length === 3 || hand.poll.people.length === 5 || hand.poll.people.length === 6 ? 'three-cols' : ''}}">
             <view wx:for="{{hand.poll.people}}" wx:key="id" class="rematch-player" aria-label="{{item.name}}，{{item.status}}">
-              <view class="rematch-face {{item.status === '已同意' ? 'rematch-yes' : item.status === '不同意' ? 'rematch-no' : ''}}">
+              <view class="rematch-face {{item.status === '已同意' || item.status === '已准备' ? 'rematch-yes' : item.status === '不同意' ? 'rematch-no' : ''}}">
                 <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rematch-avatar'}}"/>
                 <view class="rematch-badge" aria-hidden="true"/>
               </view>
@@ -143,6 +144,16 @@
           </view>
           <view class="receipt">我的净分 {{hand.mine.netText}}<view class="tiny">投入 −{{hand.mine.paid}}　分池 +{{hand.mine.share}}　喜钱 {{hand.mine.bonusText}}</view></view>
           <template is="bonuses" data="{{items:hand.result.bonuses}}"/>
+          <block wx:if="{{host && wait.nextSeats.length}}">
+            <view class="heading">下一局入座 · {{wait.nextSeats.length}} 人</view>
+            <view class="row line wait-row" wx:for="{{wait.nextSeats}}" wx:key="id">
+              <view class="who">
+                <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+                <view>{{item.name}}</view>
+              </view>
+              <view class="tiny">{{item.ready ? '已准备' : '未准备'}}</view>
+            </view>
+          </block>
           <view class="row links">
             <button class="link" data-sheet="scores" bindtap="open">总战绩 · {{rounds.length}} 局</button>
             <button wx:if="{{host}}" class="link" data-action="return" bindtap="action">返回房间 ›</button>
@@ -218,7 +229,7 @@
     </view>
     <view wx:if="{{sheet === 'waitList'}}" class="actions tray">
       <button class="soft" bindtap="dismiss">回到牌桌</button>
-      <button wx:if="{{wait.viewer && !wait.queued && wait.open && !wait.pending}}" class="primary" disabled="{{busy}}" bindtap="joinWait">加入候补</button>
+      <button wx:if="{{wait.viewer && !wait.nextSeat && !wait.queued && wait.open && !wait.pending}}" class="primary" disabled="{{busy}}" bindtap="joinWait">加入候补</button>
     </view>
     <view class="actions tray" wx:if="{{sheet === 'result'}}">
       <button wx:if="{{host}}" class="settle" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>
