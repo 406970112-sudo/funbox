@@ -2140,3 +2140,4 @@
 
 @import "./controls.wxss";
 @import "../../../templates/room-lobby.wxss";
+@import "../../../templates/room-members.wxss";

@@ -126,6 +126,8 @@ function view(r, now) {
     now,
     invite: !me && !final ? r.invite : "",
     hand: r.game && projectHand(r, me),
+    chatEnabled: !!r.game,
+    voiceEpoch: r.voiceEpoch || 0,
   });
 }
 function move(r, seat, c, now) {
@@ -200,6 +202,14 @@ function settle(r, cents, now) {
   r.final = { ...final, settledAt: now, excluded: r.game && !r.game.result ? r.game.number : 0 };
   r.rematch = r.game = null;
 }
+function returnToLobby(r) {
+  r.rematch = r.game = null;
+  r.messages = [];
+  r.voiceEpoch = r.version + 1;
+  r.members.forEach((m, i) => {
+    m.ready = !i;
+  });
+}
 function apply(r, seat, c, now) {
   check(!r.final);
   if (["start", "rematch", "settle", "return", "close"].includes(c.action)) check(seat === 0, "action_forbidden");
@@ -215,7 +225,11 @@ function apply(r, seat, c, now) {
       member.ready = c.yes;
       break;
     case "leave":
-      check(!r.game && seat > 0);
+      check(seat > 0);
+      if (c.poll) {
+        check(r.game?.result && r.rematch?.id === c.poll && r.rematch.no < 0 && !r.rematch.yes.includes(seat), "version_conflict");
+        returnToLobby(r);
+      } else check(!r.game);
       r.members.splice(seat, 1);
       break;
     case "close":
@@ -237,10 +251,7 @@ function apply(r, seat, c, now) {
       break;
     case "return":
       check(r.game?.result);
-      r.rematch = r.game = null;
-      r.members.forEach((m, i) => {
-        m.ready = !i;
-      });
+      returnToLobby(r);
       break;
     case "settle":
       settle(r, c.cents, now);
@@ -316,6 +327,15 @@ function createDemo(clock = Date.now) {
     if (listener && current) listener(current.version);
     schedule();
   }
+  function chat(r, seat, c) {
+    check(r.game && r.members[seat] && !r.closed);
+    const rows = r.messages || (r.messages = []);
+    const id = (rows.length ? rows[rows.length - 1].id : 0) + 1;
+    rows.push({ id, seat, text: c.text, sticker: c.sticker, at: now() });
+    if (rows.length > 60) rows.shift();
+    if (seat !== r.me && listener) listener(r.version, id);
+    return { messages: copy(rows.filter(m => m.id > (c.chatAfter || 0))) };
+  }
   function send(c) {
     const time = now();
     if (c.action === "guest") return { key: "local-demo" };
@@ -342,12 +362,13 @@ function createDemo(clock = Date.now) {
         r && (c.code === r.code || (c.invite && c.invite === r.invite)),
         c.invite ? "action_forbidden" : "not_found",
       );
+      if (c.action === "chat") return chat(r, r.me, c);
       if (r.game && !r.game.result && r.game.deadline <= time) {
         apply(r, r.game.turn, { action: "expire" }, time);
         notify();
       }
       if (c.action !== "sync") {
-        check(r.version === c.version, "version_conflict");
+        check(r.version === c.version || (c.action === "leave" && c.poll), "version_conflict");
         apply(r, r.me, c, time);
         if (["leave", "close"].includes(c.action)) {
           current = null;
@@ -357,7 +378,11 @@ function createDemo(clock = Date.now) {
       }
     }
     if (c.action !== "sync") schedule();
-    return view(current, time);
+    const snapshot = view(current, time);
+    if (current.game && c.action === "sync" && c.chatAfter != null) {
+      snapshot.messages = copy((current.messages || []).filter(m => m.id > c.chatAfter));
+    }
+    return snapshot;
   }
   function watch({ roomId, onStatus, onInvalidate }) {
     if (current?.code !== roomId) return () => {};
@@ -395,6 +420,7 @@ function createDemo(clock = Date.now) {
       return view(current, now());
     },
     step(i, command) {
+      if (command.action === "chat") return chat(current, i, command);
       apply(current, i, command, now());
       notify();
     },

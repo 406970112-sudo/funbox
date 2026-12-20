@@ -1,3 +1,4 @@
+<import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
 <view class="lobby-header">
   <view class="lobby-header-main">
@@ -64,7 +65,7 @@
   <text class="lobby-guest-pill">{{region.title}}</text>
 </view>
 
-<view class="lobby-section-head">
+<view class="lobby-section-head {{host ? 'lobby-member-head' : ''}}">
   <view class="lobby-section-title-group">
     <text class="lobby-section-title">围桌牌友</text>
     <text class="lobby-section-count">{{readyCount}}/{{count}} 已准备</text>
@@ -74,6 +75,9 @@
     <button wx:else class="lobby-tool-pill" bindtap="rename">修改昵称</button>
     <button class="lobby-tool-pill" data-sheet="rules" bindtap="open">
       <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"/>玩法规则
+    </button>
+    <button wx:if="{{host}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
+      <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
     </button>
   </view>
 </view>

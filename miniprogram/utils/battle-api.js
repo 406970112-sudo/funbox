@@ -3,6 +3,7 @@ const { request } = require("./request");
 const messages = {
   score_not_found: "房间不存在或邀请已过期",
   score_room_full: "房间已满",
+  score_rejoin_approval: "请先联系房主，在「成员管理」中允许你回房",
   score_room_password_invalid: "房间密码不正确",
   score_action_forbidden: "你已不在这个房间",
   score_invalid_input: "请检查填写的内容和分数",

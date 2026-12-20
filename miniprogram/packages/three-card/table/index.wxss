@@ -1,7 +1,9 @@
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/room-lobby.wxss";
+@import "../../../templates/room-members.wxss";
 @import "./effects.wxss";
 @import "./voice.wxss";
+@import "./chat.wxss";
 @import "./countdown.wxss";
 
 page {background:#f5f7fa}
@@ -187,7 +189,7 @@ label + label {border-top:1rpx solid var(--line)}
 .bar-dismiss {position:fixed;top:0;right:0;bottom:0;left:0;z-index:1}
 .bar-menu {
   position:absolute;top:calc(100% + 12rpx);right:0;z-index:2;
-  width:clamp(148px,42vw,164px);box-sizing:border-box;padding:3px 14px;
+  width:clamp(148px,42vw,164px);max-height:65vh;overflow-y:auto;box-sizing:border-box;padding:3px 14px;
   background:white;border-radius:15px;box-shadow:0 8rpx 54rpx #09276833,0 2rpx 10rpx #0927680d;
 }
 .bar-menu>button,.menu-sound {
@@ -295,6 +297,83 @@ label + label {border-top:1rpx solid var(--line)}
 /* Bottom sheets keep the decision row visible for all 3–8 player layouts. */
 .mask {position:fixed;left:0;right:0;top:0;bottom:0;background:#0f224873;z-index:20;display:flex;align-items:flex-end}
 .sheet {width:100%;background:white;box-sizing:border-box;border-radius:44rpx 44rpx 0 0;padding:20rpx 0 calc(32rpx + env(safe-area-inset-bottom));max-height:92vh;display:flex;flex-direction:column}
+/* 弃牌确认覆盖原操作栏，按钮与牌桌操作键齐平。 */
+.fold-mask {background:rgba(5,14,35,.6)}
+.fold-sheet {padding:0 26rpx calc(18rpx + env(safe-area-inset-bottom))}
+.fold-info {
+  display:flex;flex-direction:column;justify-content:center;gap:1vh;min-height:calc(11.1vh + 6rpx);
+  padding:0 8rpx;color:#101a35;font-size:20px;font-weight:750;line-height:1.3
+}
+.fold-sheet .clock-pill {margin:0;width:78px;height:26px;color:#194ee2;background:#e5eeff;font-size:15px;font-weight:650}
+.fold-note {font-size:15px;font-weight:400;color:#596579}
+.fold-note text {font-weight:700;color:#101a35}
+.fold-sheet button {min-height:max(44px,6.8vh);font-size:17px}
+.fold-sheet .soft {background:#d5e4ff;color:#1649d4}
+.fold-sheet .danger {background:#d6312e;color:white}
+.fold-sheet button[disabled] {opacity:.55}
+/* 续局时只展开一到两排座位，固定下方的倒计时和操作区。 */
+.rematch-sheet {
+  max-width:540px;margin:0 auto;border-radius:min(44rpx,26px) min(44rpx,26px) 0 0;
+  padding:12rpx 0 calc(14rpx + env(safe-area-inset-bottom));
+}
+.rematch-sheet .caption {padding:0 min(36rpx,24px)}
+.rematch-title {display:flex;align-items:center;gap:16rpx;font-size:min(40rpx,23px);font-weight:750}
+.rematch-count {font-size:clamp(12px,24rpx,14px);font-weight:650;color:#184ddd;background:#e4edff;border-radius:40rpx;padding:4rpx 18rpx}
+.rematch-sheet .x {min-width:44px;min-height:44px;margin-right:-10px;color:#64718a;font-size:24px}
+.rematch-sheet .inside {padding:0 min(36rpx,24px)}
+.rematch-note,.rematch-time {display:flex;align-items:center;white-space:nowrap;color:#5c6881;font-size:clamp(12px,27rpx,15px);font-weight:500}
+.rematch-note text,.rematch-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rematch-grid {display:flex;flex-wrap:wrap;justify-content:center;row-gap:min(22rpx,14px);margin:22rpx -12rpx 0}
+.rematch-player {width:25%;display:flex;flex-direction:column;align-items:center;min-width:0}
+.three-cols .rematch-player {width:33.333%}
+.rematch-face {
+  position:relative;box-sizing:border-box;width:min(94rpx,56px);height:min(94rpx,56px);
+  border:2px solid transparent;border-radius:50%;padding:1px
+}
+.rematch-avatar {display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#edf3ff}
+.rematch-name {max-width:94%;font-weight:650;line-height:1.3;margin-top:5rpx;font-size:clamp(12px,27rpx,15px)}
+.rematch-badge {
+  position:absolute;right:-5%;bottom:-4%;width:36%;height:36%;display:flex;align-items:center;justify-content:center;
+  border-radius:50%;border:2px solid white;background:#e4e9f2;color:#65728b;font-size:min(28rpx,16px)
+}
+.rematch-badge::before {content:"";width:14%;height:14%;border-radius:50%;background:currentColor;box-shadow:-.34em 0,.34em 0}
+.rematch-yes {border-color:#12b879}
+.rematch-yes .rematch-badge {background:#0ab575}
+.rematch-yes .rematch-badge::before {
+  width:42%;height:22%;background:none;box-shadow:none;border:solid white;border-width:0 0 2px 2px;
+  border-radius:0;transform:translateY(-12%) rotate(-45deg)
+}
+.rematch-no .rematch-badge {background:#c53c37}
+.rematch-no .rematch-badge::before {width:56%;background:white;box-shadow:none}
+.rematch-time {justify-content:center;flex:none;margin-top:min(26rpx,16px);font-variant-numeric:tabular-nums}
+.rematch-time text {font-size:min(36rpx,20px);font-weight:730;color:#914508;margin:0 16rpx 0 8rpx}
+.rematch-time .clock-icon {width:18px;height:18px;color:#e56c05}
+.rematch-sheet .tray {padding:min(25rpx,15px) min(34rpx,22px) 0}
+.rematch-sheet .actions button {min-height:clamp(44px,90rpx,56px);font-size:min(32rpx,18px);border-radius:min(24rpx,14px)}
+.exit-time {font-size:13px;color:#914508;margin:-14px 0 16px}
+.rematch-mask {
+  position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  background:rgba(9,23,49,.45);-webkit-backdrop-filter:blur(1.35px);backdrop-filter:blur(1.35px);
+}
+.rematch-dialog {
+  width:84vw;max-width:332px;box-sizing:border-box;border-radius:23px;background:#fff;
+  padding:25px 20px 20px;text-align:center;box-shadow:0 14px 50px #04173530,0 3px 10px #05163114;
+}
+.exit-icon {position:relative;margin:0 auto 13px;width:56px;height:56px;border-radius:50%;background:#fff0eb;color:#cd4b35}
+.exit-icon::before {
+  content:"";position:absolute;top:15.5px;left:16px;width:9px;height:20px;
+  border:2.5px solid currentColor;border-right:0;border-radius:4px 1px 1px 4px;
+}
+.exit-arrow {position:absolute;left:24px;top:26.75px;width:16px;height:2.5px;background:currentColor;border-radius:2px}
+.exit-arrow::after {
+  content:"";position:absolute;top:-4px;right:1px;width:8px;height:8px;border-top:2.5px solid currentColor;
+  border-right:2.5px solid currentColor;transform:rotate(45deg);border-radius:1px;
+}
+.exit-title {font-size:20px;line-height:1.4;font-weight:700;padding-left:.35em}
+.exit-note {margin:8px -7px 23px;padding-left:.45em;font-size:clamp(13px,3.85vw,15px);line-height:1.6;font-weight:400;color:#586b84}
+.exit-note text {font-weight:600;color:#233454}
+.rematch-dialog .actions {gap:11px}
+.rematch-dialog button {min-height:46px;border-radius:12px;font-size:16px;font-weight:600;padding:0}
 .caption,.inside,.tray {padding:0 34rpx}
 .caption {padding-bottom:13rpx;flex:none}
 .caption .clock {font-size:27rpx}
@@ -370,6 +449,10 @@ label + label {border-top:1rpx solid var(--line)}
 @media(max-height:620px){
   .table-bar {height:44px;margin-top:10rpx}
   .dock {padding-bottom:calc(12rpx + env(safe-area-inset-bottom))}
+  .fold-sheet {padding-bottom:calc(12rpx + env(safe-area-inset-bottom))}
+  .fold-info {min-height:calc(10.1vh + 6rpx);gap:2px;font-size:18px;line-height:1.2}
+  .fold-sheet .clock-pill {height:22px;font-size:14px}
+  .fold-note {font-size:14px}
   .seat {gap:2rpx}
   .nameplate,.tag {padding:3rpx 8rpx}
   .stats {height:9vh}

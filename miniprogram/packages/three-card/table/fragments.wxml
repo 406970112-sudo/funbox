@@ -1,3 +1,4 @@
+<import src="/templates/battle-avatar.wxml" />
 <template name="voice-icon">
   <view class="voice-icon" aria-hidden="true">
     <!-- 图集每格 84px，图案整体右偏 3px。听筒延伸到 x=87，第一枚喇叭从 x=89 开始裁切。 -->
@@ -12,12 +13,6 @@
       <view wx:if="{{n === 2 || n === 4 || n === 6 || n === 8 || n === 10}}" class="voice-cut"/>
     </block>
   </view>
-</template>
-<template name="battle-avatar">
-  <image wx:if="{{p.id === self.id && avatarUrl && (!p.avatarUrl || avatarFallbackUrl === p.image)}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
-  <image wx:elif="{{p.photo && failedAvatars[p.id].src !== p.image}}" class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
-  <image wx:elif="{{p.photo && failedAvatars[p.id].path}}" class="{{size}}" src="{{failedAvatars[p.id].path}}" data-id="{{p.id}}" data-src="{{p.image}}" data-temp="{{failedAvatars[p.id].path}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
-  <fb-asset wx:else class="{{size}}" src="{{p.presetKey}}" mode="aspectFill" fallback="{{!p.photo && p.fallbackImage || '/assets/icons/room-avatar.jpg'}}"/>
 </template>
 <template name="dealer-crown">
   <image wx:if="{{art.dealer}}" class="dealer-crown" src="{{art.dealer}}" mode="aspectFit" aria-hidden="true"/>

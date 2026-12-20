@@ -71,6 +71,11 @@ func (s *Store) migrate() error {
 		`CREATE INDEX IF NOT EXISTS battle_room_expiry ON battle_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, action TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(actor,request_id))`,
 		`CREATE INDEX IF NOT EXISTS battle_receipt_room ON battle_receipts(code)`,
+		`CREATE TABLE IF NOT EXISTS battle_chat(
+			code TEXT NOT NULL REFERENCES battle_rooms(code) ON DELETE CASCADE, epoch INTEGER NOT NULL,
+			seq INTEGER NOT NULL, seat INTEGER NOT NULL, request_id TEXT NOT NULL,
+			body TEXT NOT NULL, sticker INTEGER NOT NULL, sent_at INTEGER NOT NULL,
+			PRIMARY KEY(code,epoch,seq), UNIQUE(code,epoch,seat,request_id))`,
 		`CREATE TABLE IF NOT EXISTS score_zjh_v2_settings(room_id TEXT PRIMARY KEY REFERENCES score_rooms(id), settings_json TEXT NOT NULL, pending_host_id TEXT NOT NULL DEFAULT '')`,
 		`CREATE TABLE IF NOT EXISTS score_zjh_v2_hands(hand_id TEXT PRIMARY KEY REFERENCES score_zjh_hands(id), hand_json TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS score_zjh_seats(participant_id TEXT PRIMARY KEY REFERENCES score_participants(id), seat_status TEXT NOT NULL)`,
@@ -314,6 +319,9 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("run score database migration: %w", err)
 		}
 	}
+	if err := s.ensureRoomColumn("score_participants", "removal", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
 	for _, column := range []struct {
 		name       string
 		definition string
@@ -508,7 +516,7 @@ func loadRoomGameConfig(ctx context.Context, q queryer, roomID string) (ScoreSce
 
 func loadParticipants(ctx context.Context, q queryer, roomID string, centsPerPoint int64) ([]Participant, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT p.id, p.user_id, p.display_name, p.role, p.status, p.joined_at,
+		SELECT p.id, p.user_id, p.display_name, p.role, p.status, p.removal, p.joined_at,
 			p.last_seen_at, COALESCE(ms.seat, 0), ms.left_at_points,
 			COALESCE(SUM(CASE WHEN r.status = 'confirmed' THEN e.delta_points ELSE 0 END), 0) +
 			COALESCE((
@@ -546,7 +554,7 @@ func loadParticipants(ctx context.Context, q queryer, roomID string, centsPerPoi
 		var joinedAt, lastSeenAt int64
 		var leftAtPoints sql.NullInt64
 		if err := rows.Scan(
-			&participant.ID, &userID, &participant.DisplayName, &role, &status,
+			&participant.ID, &userID, &participant.DisplayName, &role, &status, &participant.Removal,
 			&joinedAt, &lastSeenAt, &participant.MahjongSeat, &leftAtPoints, &participant.TotalPoints,
 		); err != nil {
 			return nil, fmt.Errorf("scan score participant: %w", err)

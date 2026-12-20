@@ -49,8 +49,13 @@ func (s *Service) CloseIdleRooms(ctx context.Context) error {
 	if err := expireGomokuRooms(ctx, tx, s.now().UnixMilli()); err != nil {
 		return err
 	}
+	now := s.now().UnixMilli()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM battle_chat WHERE code IN
+		(SELECT code FROM battle_rooms WHERE invitation IS NOT NULL AND idle_until_ms <= ?)`, now); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE battle_rooms SET invitation = NULL
-		WHERE invitation IS NOT NULL AND idle_until_ms <= ?`, s.now().UnixMilli()); err != nil {
+		WHERE invitation IS NOT NULL AND idle_until_ms <= ?`, now); err != nil {
 		return err
 	}
 	return tx.Commit()

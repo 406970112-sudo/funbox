@@ -115,7 +115,9 @@ func loadMahjongRoom(ctx context.Context, q queryer, room *RoomSnapshot) error {
 		if p.MahjongSeat == 0 {
 			continue
 		}
-		if p.Status == ParticipantActive {
+		// A removal freezes the current seat's balance. Only a completed
+		// handover transfers the balance to a different participant.
+		if p.Status == ParticipantActive || p.Status == ParticipantRemoved {
 			p.TotalPoints = totals[p.MahjongSeat]
 			p.AmountCents = p.TotalPoints * room.CentsPerPoint
 		}

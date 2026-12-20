@@ -234,7 +234,7 @@
             <view class="lobby-tool-pills">
               <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-sheet="members" bindtap="openSheet">
                 <view class="lobby-icon lobby-icon-users" aria-hidden="true"></view>
-                <text>管理</text>
+                <text>{{isHost ? '成员管理' : '管理'}}</text>
                 <view wx:if="{{poker.showAdmissionNotice}}" class="lobby-tool-pill-dot" aria-hidden="true"></view>
               </button>
               <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-sheet="feedback" bindtap="openSheet">
@@ -284,7 +284,7 @@
           </view>
         </block>
         <button wx:if="{{poker.comparePending}}" class="secondary-button" data-sheet="compare" bindtap="openSheet">继续已付费比牌（不再扣分）</button>
-        <view wx:if="{{!poker.ended && !poker.betweenHands}}" class="toolbar"><button class="tiny" hover-class="fb-tap-btn" data-sheet="ledger" bindtap="openSheet"><text>{{region.ledger}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="members" bindtap="openSheet"><text>管理玩家</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="settings" bindtap="openSheet"><text>{{region.rules}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button></view>
+        <view wx:if="{{!poker.ended && !poker.betweenHands}}" class="toolbar"><button class="tiny" hover-class="fb-tap-btn" data-sheet="ledger" bindtap="openSheet"><text>{{region.ledger}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="members" bindtap="openSheet"><text>{{isHost ? '成员管理' : '管理玩家'}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="settings" bindtap="openSheet"><text>{{region.rules}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button></view>
         <view wx:if="{{poker.phase === 'showdown'}}" class="card"><text class="card-title">现场核对，选择在局赢家</text><text class="muted">并列时先按桌上约定核对唯一赢家</text><view class="choices"><button wx:for="{{poker.showdownPlayers}}" wx:key="id" class="choice {{winnerId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectWinner" disabled="{{!isHost || busy || offline || networkSyncing}}">{{item.name}}</button></view><button wx:if="{{isHost}}" class="primary-button" disabled="{{!winnerId || busy || offline || networkSyncing}}" bindtap="confirmShowdown">确认赢家，核对喜钱</button><text wx:else class="muted">等待房主记录现场结果</text></view>
         <view wx:if="{{poker.phase === 'bonus'}}" class="card bonus-card">
           <view class="bonus-heading"><text class="card-title">本场有喜钱吗？</text><text class="muted">默认无喜钱</text></view>
@@ -441,7 +441,8 @@
     </block>
   </block>
   <view wx:if="{{qrExpanded && inviteToken}}" class="qr-preview-mask" bindtap="closeQrExpanded"><view class="qr-preview-card" catchtap="noop"><text class="qr-preview-title">面对面扫码入桌</text><text class="qr-preview-sub">微信扫一扫，填昵称即可直接加入</text><view class="qr-preview-stage" bindtap="toggleQrExpanded"><image wx:if="{{qrImageSrc}}" class="qr-preview-image" src="{{qrImageSrc}}" mode="aspectFit" style="width:{{qrLargeSize}}px;height:{{qrLargeSize}}px"/><canvas wx:else class="qr-preview-image" canvas-id="roomQrLarge" style="width:{{qrLargeSize}}px;height:{{qrLargeSize}}px"/></view><view class="qr-preview-chips"><text class="qr-preview-chip qr-preview-chip-code">房间码 {{formattedRoomCode || room.code}}</text><text wx:if="{{hostRoomPassword}}" class="qr-preview-chip">密码 {{hostRoomPassword}}</text></view><button class="qr-preview-close" bindtap="closeQrExpanded">收起二维码</button></view></view>
-  <view wx:if="{{sheet}}" class="poker-mask {{closingSheet === 'sheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeSheet"><scroll-view scroll-y class="poker-sheet" catchtap="noop"><view class="sheet-heading"><text class="card-title">{{sheet === 'comparePay' ? '先跟注，再比牌' : sheet === 'compare' ? '选择对手，现场核对结果' : sheet === 'raise' ? '加注' : sheet === 'members' ? '玩家管理' : sheet === 'ledger' ? '整桌账本' : sheet === 'feedback' ? '提示与反馈' : '房间规则'}}</text><button class="tiny" bindtap="closeSheet" disabled="{{busy}}">关闭</button></view>
+  <include src="/templates/room-members.wxml" />
+  <view wx:if="{{sheet && sheet !== 'roomMembers'}}" class="poker-mask {{closingSheet === 'sheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeSheet"><scroll-view scroll-y class="poker-sheet" catchtap="noop"><view class="sheet-heading"><text class="card-title">{{sheet === 'comparePay' ? '先跟注，再比牌' : sheet === 'compare' ? '选择对手，现场核对结果' : sheet === 'raise' ? '加注' : sheet === 'members' ? '玩家管理' : sheet === 'ledger' ? '整桌账本' : sheet === 'feedback' ? '提示与反馈' : '房间规则'}}</text><button class="tiny" bindtap="closeSheet" disabled="{{busy}}">关闭</button></view>
     <view wx:if="{{poker.canAct && (sheet === 'ledger' || sheet === 'members' || sheet === 'settings')}}" class="sheet-turn-notice" role="status"><text>轮到你了</text><button class="tiny" bindtap="closeSheet">返回本场</button></view>
     <view wx:if="{{offline || networkSyncing}}" class="warning" role="alert">{{offline ? '网络中断，操作已暂停。' : networkRecoveryError || '正在同步最新牌局…'}}</view>
     <button wx:if="{{!offline && networkRecoveryError}}" class="secondary-button" bindtap="retryNetworkSync">重试同步</button>
@@ -449,7 +450,16 @@
     <block wx:if="{{sheet === 'comparePay'}}"><text class="sheet-info">本次先跟注 {{poker.followPoints}} 分，计入公共积分池，不另收比牌费。</text><button class="primary-button" bindtap="payCompare" disabled="{{!poker.canCompare}}">跟注 {{poker.followPoints}} 分，选择对手</button><button class="secondary-button" bindtap="closeSheet">暂不比牌</button></block>
     <block wx:elif="{{sheet === 'compare'}}"><text class="sheet-info">✓ 已跟注 {{poker.hand.pendingComparison.points}} 分，已计入池。不再收费。</text><view class="choices"><button wx:for="{{poker.compareTargets}}" wx:key="id" class="choice {{targetId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectTarget" disabled="{{!poker.comparePending}}">{{item.name}}</button></view><text class="card-title">现场比牌结果（以本人为准）</text><view class="choices"><button class="choice {{outcome === 'win' ? 'selected' : ''}}" data-value="win" bindtap="selectOutcome">我大</button><button class="choice {{outcome === 'lose' ? 'selected' : ''}}" data-value="lose" bindtap="selectOutcome">对方大</button><button class="choice {{outcome === 'tie' ? 'selected' : ''}}" data-value="tie" bindtap="selectOutcome">同大小</button></view><text wx:if="{{outcome === 'tie'}}" class="warning">同大小，主动比牌者输，本人出局。</text><button class="primary-button" disabled="{{!targetId || !outcome || !poker.comparePending}}" bindtap="confirmCompare">确认结果，轮到下一位</button></block>
     <block wx:elif="{{sheet === 'raise'}}"><text class="sheet-info">输入新的基准 {{poker.hand.currentBetPoints + 1}}～{{poker.settings.maxBetPoints}} 分；闷牌付 1 倍，看牌付 2 倍。</text><input type="number" class="field-input" data-field="raiseBase" value="{{raiseBase}}" bindinput="field"/><text class="sheet-info">本次实际投入 {{raiseCostPoints}} 分</text><button class="primary-button" bindtap="confirmRaise" disabled="{{!poker.canRaise}}">确认加注</button></block>
-    <block wx:elif="{{sheet === 'members'}}"><view wx:if="{{poker.showAdmissionNotice}}" class="admission-sheet-note">待处理 {{poker.pendingMembers.length}} 人 · {{poker.betweenHands ? '请在下方确认入座' : '本场结束后可确认入座'}} </view><button wx:if="{{isHost && poker.hand && !poker.betweenHands && !poker.ended}}" class="danger-button" disabled="{{busy || offline || networkSyncing}}" bindtap="cancelHand">撤销本场（累计历史保留）</button><text class="sheet-info">仅在场间调整座位；历史、身份与累计分数始终保留。</text><view wx:for="{{poker.members}}" wx:key="id" class="member-row"><view><text>{{item.displayName}} {{item.role === 'host' ? '· 房主' : ''}}</text><text class="muted">{{item.seatLabel}} · {{item.scoreText}} 分</text></view><button wx:if="{{poker.canManage && item.seatStatus === 'pending'}}" class="tiny" data-id="{{item.id}}" data-action="admit" bindtap="memberAction">同意入座</button><button wx:if="{{poker.canManage && item.seatStatus !== 'left' && item.seatStatus !== 'pending' && item.id !== self.id}}" class="tiny" data-id="{{item.id}}" data-action="offer_host" bindtap="memberAction">转让房主</button></view><button wx:if="{{poker.canAcceptHost}}" class="primary-button" data-id="{{self.id}}" data-action="accept_host" bindtap="memberAction">接受房主转让</button><text wx:if="{{room.pendingHostParticipantId}}" class="muted">等待接任者接受，原房主权限仍保留。</text><button wx:if="{{poker.canLeave}}" class="secondary-button" data-id="{{self.id}}" data-action="leave" bindtap="memberAction">离场（历史保留）</button><button wx:if="{{poker.canRejoin}}" class="primary-button" data-id="{{self.id}}" data-action="rejoin" bindtap="memberAction">申请重新入座</button></block>
+    <block wx:elif="{{sheet === 'members'}}">
+      <text class="sheet-info">仅在场间调整座位，历史、身份与累计分数始终保留。</text>
+      <view wx:for="{{poker.members}}" wx:key="id" class="member-row">
+        <view><text>{{item.displayName}} {{item.role === 'host' ? '· 房主' : ''}}</text><text class="muted">{{item.seatLabel}} · {{item.scoreText}} 分</text></view>
+      </view>
+      <button wx:if="{{poker.canAcceptHost}}" class="primary-button" data-id="{{self.id}}" data-action="accept_host" bindtap="memberAction">接受房主转让</button>
+      <text wx:if="{{room.pendingHostParticipantId}}" class="muted">等待接任者接受，原房主权限仍保留。</text>
+      <button wx:if="{{poker.canLeave}}" class="secondary-button" data-id="{{self.id}}" data-action="leave" bindtap="memberAction">离场（历史保留）</button>
+      <button wx:if="{{poker.canRejoin}}" class="primary-button" data-id="{{self.id}}" data-action="rejoin" bindtap="memberAction">申请重新入座</button>
+    </block>
     <block wx:elif="{{sheet === 'ledger'}}">
       <view class="ledger-summary">
         <view class="ledger-summary-head">
@@ -458,7 +468,7 @@
         </view>
         <text class="ledger-summary-note">含全部已入账场次、喜钱及已离场玩家</text>
         <view wx:for="{{poker.members}}" wx:key="id" class="ledger-total-row">
-          <view class="ledger-person"><text class="ledger-name">{{item.displayName}}</text><text wx:if="{{item.seatStatus === 'left'}}" class="ledger-summary-note">已离场</text></view>
+          <view class="ledger-person"><text class="ledger-name">{{item.displayName}}</text><text wx:if="{{item.status === 'removed' || item.seatStatus === 'left'}}" class="ledger-summary-note">{{item.seatLabel}}</text></view>
           <view class="ledger-total-value">
             <text class="ledger-money {{item.totalPoints < 0 ? 'loss' : ''}}">{{poker.rateMoney ? item.money : item.scoreText + ' 分'}}</text>
             <text wx:if="{{poker.rateMoney}}" class="ledger-summary-note">{{item.scoreText}} 分</text>

@@ -1,0 +1,88 @@
+<import src="/templates/battle-avatar.wxml" />
+<view wx:if="{{sheet === 'roomMembers' && memberList}}" class="rm-mask {{closingSheet === 'sheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeMemberPanel" catchtouchmove="noop">
+  <view class="rm-sheet" catchtap="noop" aria-role="dialog" aria-label="成员管理">
+    <view class="rm-handle"/>
+    <view wx:if="{{!memberChoice}}" class="rm-head">
+      <text class="rm-title">成员管理</text>
+      <text class="rm-count">{{memberList.active.length}} 人</text>
+      <button class="rm-close" hover-class="fb-tap-btn" bindtap="closeMemberPanel" aria-label="关闭成员管理">×</button>
+    </view>
+    <view wx:if="{{offline || networkSyncing || memberError || (poker && errorMessage)}}" class="rm-alert" role="alert">
+      {{offline ? '网络中断，操作已暂停' : networkSyncing ? '正在同步房间，请稍候' : memberError || errorMessage}}
+    </view>
+    <view wx:if="{{poker.canAct || (memberList.battle && memberList.delayed)}}" class="rm-turn">
+      {{poker.canAct ? '轮到你了' : '本轮倒计时 ' + left + ' 秒'}}
+    </view>
+    <block wx:if="{{!memberChoice}}">
+      <scroll-view scroll-y class="rm-list">
+        <view wx:if="{{canManageMahjongHandover}}" class="rm-table-tools">
+          <button class="rm-action" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="openMahjongHandover">{{handoverPending && !handoverPending.expired ? '查看换人邀请' : '换人接手'}}</button>
+          <button class="rm-action" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="openMahjongHostTransfer">{{pendingMahjongHost ? '查看房主邀请' : '移交房主'}}</button>
+        </view>
+        <block wx:if="{{memberList.unseated.length}}">
+          <view class="rm-label">未入座 · {{memberList.unseated.length}} 人</view>
+          <view wx:for="{{memberList.unseated}}" wx:key="id" class="rm-row">
+            <view class="rm-copy">
+              <view class="rm-name">{{item.name}}</view>
+              <view class="rm-sub">{{item.pending && !poker.betweenHands ? '本场结束后可确认入座' : item.subtitle}}</view>
+            </view>
+            <button wx:if="{{poker.canManage && item.pending}}" class="rm-action" data-id="{{item.id}}" data-action="admit" bindtap="memberAction">同意入座</button>
+            <button class="rm-action rm-remove" hover-class="fb-tap-btn" disabled="{{busy || offline || networkSyncing || lookState}}"
+              data-id="{{item.id}}" data-action="{{item.action}}" bindtap="chooseRoomMember">{{item.actionLabel}}</button>
+          </view>
+          <view class="rm-label">已入座</view>
+        </block>
+        <view wx:for="{{memberList.active}}" wx:key="id" class="rm-row">
+          <template wx:if="{{memberList.battle}}" is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rm-avatar'}}"/>
+          <view wx:elif="{{item.tile}}" class="lobby-mj-tile {{item.host ? 'lobby-mj-tile-host' : 'lobby-mj-tile-member'}}">{{item.initial}}</view>
+          <view wx:elif="{{poker}}" class="lobby-poker-chip {{item.host ? 'lobby-poker-chip-host' : 'lobby-poker-chip-member'}}">{{item.position}}</view>
+          <view wx:else class="lobby-gen-avatar lobby-avatar-{{item.color}}">{{item.initial}}</view>
+          <view class="rm-copy">
+            <view class="rm-name">{{item.name}}{{item.host ? '（我）' : ''}}</view>
+            <view class="rm-sub {{item.scheduled ? 'rm-warn' : ''}}">
+              <view wx:if="{{item.dot}}" class="rm-dot {{item.waiting ? 'rm-wait' : ''}}"/>{{item.subtitle}}
+            </view>
+          </view>
+          <text wx:if="{{item.host}}" class="rm-host">房主</text>
+          <button wx:if="{{poker.canManage && !item.host}}" class="rm-transfer" data-id="{{item.id}}" data-action="offer_host" bindtap="memberAction">转让房主</button>
+          <button wx:if="{{item.action}}" class="rm-action {{item.scheduled ? '' : 'rm-remove'}}" hover-class="fb-tap-btn"
+            disabled="{{busy || offline || networkSyncing || giftPending || lookState}}"
+            data-id="{{item.id}}" data-action="{{item.action}}" bindtap="chooseRoomMember">{{item.actionLabel}}</button>
+        </view>
+        <view wx:if="{{poker && room.pendingHostParticipantId}}" class="rm-sub">等待接任者接受，原房主权限仍保留。</view>
+        <view wx:if="{{memberList.former.length}}" class="rm-label">已移出 · {{memberList.former.length}} 人</view>
+        <view wx:for="{{memberList.former}}" wx:key="id" class="rm-row">
+          <view class="lobby-gen-avatar rm-former">{{item.initial}}</view>
+          <view class="rm-copy">
+            <view class="rm-name">{{item.name}}</view>
+            <view class="rm-sub">{{item.subtitle}}</view>
+          </view>
+          <button wx:if="{{item.action}}" class="rm-action" hover-class="fb-tap-btn"
+            disabled="{{busy || offline || networkSyncing || giftPending || lookState}}"
+            data-id="{{item.id}}" data-action="{{item.action}}" bindtap="chooseRoomMember">{{item.actionLabel}}</button>
+        </view>
+        <button wx:if="{{poker.hand && !poker.betweenHands && !poker.ended}}" class="danger-button" disabled="{{busy || offline || networkSyncing || lookState}}" bindtap="cancelHand">撤销本场（累计历史保留）</button>
+      </scroll-view>
+      <view class="rm-hint">{{memberList.note}}</view>
+    </block>
+    <block wx:else>
+      <view class="rm-confirm">
+        <template wx:if="{{memberList.battle && !memberChoice.member.removed}}" is="battle-avatar" data="{{p:memberChoice.member, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rm-avatar'}}"/>
+        <view wx:elif="{{poker && memberChoice.member.position}}" class="lobby-poker-chip lobby-poker-chip-member">{{memberChoice.member.position}}</view>
+        <view wx:elif="{{memberChoice.member.tile}}" class="lobby-mj-tile lobby-mj-tile-member">{{memberChoice.member.initial}}</view>
+        <view wx:else class="lobby-gen-avatar lobby-avatar-{{memberChoice.member.color || 0}}">{{memberChoice.member.initial}}</view>
+        <view class="rm-title">{{memberChoice.title}}</view>
+        <view>{{memberChoice.note}}</view>
+        <block wx:if="{{!memberChoice.allow}}">
+          <view wx:if="{{memberList.scored || memberChoice.later}}">已记分数和结算记录会保留。</view>
+          <view>再次加入需经你同意。</view>
+        </block>
+      </view>
+      <view class="rm-actions">
+        <button class="rm-cancel" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="closeMemberPanel">取消</button>
+        <button class="rm-submit {{memberChoice.allow ? 'rm-allow' : ''}}" hover-class="fb-tap-btn"
+          loading="{{busy}}" disabled="{{busy || offline || networkSyncing || giftPending || lookState}}" bindtap="confirmMemberChange">{{memberChoice.confirm}}</button>
+      </view>
+    </block>
+  </view>
+</view>

@@ -113,10 +113,6 @@
   </view>
 </template>
 
-<template name="xiangqi-icon">
-  <view class="xiangqi-tile" aria-hidden="true"><view>将</view><view>帥</view></view>
-</template>
-
 <template name="discover-xiangqi">
   <view class="discover-card gomoku-entry xiangqi-entry" bindtap="openXiangqi" hover-class="discover-card-pressed" role="button" aria-label="中国象棋，好友联机与人机练习">
     <text class="discover-title">中国象棋</text>
@@ -124,6 +120,6 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机练习</text>
     </view>
-    <view class="discover-entry-art"><template is="xiangqi-icon" /></view>
+    <image class="discover-entry-art" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>

@@ -28,8 +28,25 @@ function accountId() {
 
 function getScoreSession(roomId) {
   const userId = accountId();
-  return readRooms(SESSION_KEY).find(session => session.guestToken &&
+  return readRooms(SESSION_KEY).find(session => !session.removed && session.guestToken &&
     (!roomId || session.roomId === roomId) && (!session.userId || session.userId === userId)) || null;
+}
+
+// Keep the signed proof in the bounded credential store, never in recent
+// cards or page data. A revoked seat cannot be resumed as an active session.
+function markScoreRemoved(roomId, credential, code) {
+  if (credential?.kind !== "guest") return;
+  writeRooms(SESSION_KEY, readRooms(SESSION_KEY).map(item =>
+    item.roomId === roomId && item.guestToken === credential.token
+      ? { ...item, removed: true, code: code || item.code } : item));
+}
+
+function previousScoreToken(roomId, code) {
+  const owner = accountId();
+  const seat = readRooms(SESSION_KEY).find(item =>
+    (roomId ? item.roomId === roomId : code && item.code === code) &&
+    (!item.userId || item.userId === owner));
+  return seat?.guestToken || "";
 }
 
 function saveScoreSession(session) {
@@ -85,8 +102,8 @@ function saveRecentScoreRoom(room, credential) {
     }
     // A seat may have been bound to a login after it was created anonymously.
     const owner = room.participants?.find(p => p.id === room.selfParticipantId)?.userId;
-    if (owner && !session.userId) {
-      session = { ...session, userId: owner };
+    if ((owner && !session.userId) || (room.code && session.code !== room.code)) {
+      session = { ...session, userId: session.userId || owner || "", code: room.code || session.code };
       writeRooms(SESSION_KEY, readRooms(SESSION_KEY).map(item => item.sessionId === session.sessionId ? session : item));
     }
     ownership = { credentialKind: "guest", guestSessionId: session.sessionId };
@@ -183,6 +200,8 @@ function credentialForRoom(roomId, accessToken) {
 }
 
 module.exports = {
+  markScoreRemoved,
+  previousScoreToken,
   saveRecentBattleRoom,
   saveRecentScoreRoom,
   getRecentScoreRoom,

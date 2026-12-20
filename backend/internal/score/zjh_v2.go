@@ -82,6 +82,9 @@ func loadV2Room(ctx context.Context, q queryer, r *RoomSnapshot) error {
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		if r.Participants[i].Status == ParticipantRemoved {
+			r.Participants[i].SeatStatus = "removed"
+		}
 	}
 	return nil
 }
@@ -364,7 +367,7 @@ func (s *Service) cancelV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 	h.CurrentTurnParticipantID = ""
 	now := s.now().UTC()
 	h.CancelledAt = &now
-	return saveV2Hand(ctx, tx, h)
+	return s.finishManagedHand(ctx, tx, r, h)
 }
 func (s *Service) ConfirmZhaJinHuaBonuses(ctx context.Context, a Actor, m CommandMeta, id string, in ZhaJinHuaBonusInput) (RoomSnapshot, error) {
 	payload := struct {
@@ -429,7 +432,7 @@ func (s *Service) ConfirmZhaJinHuaBonuses(ctx context.Context, a Actor, m Comman
 		h.FinishedAt = &now
 		h.Status = ZhaJinHuaHandFinished
 		h.Phase = "finished"
-		return saveV2Hand(ctx, tx, h)
+		return s.finishManagedHand(ctx, tx, r, h)
 	})
 }
 func (s *Service) ManageZhaJinHuaMember(ctx context.Context, a Actor, m CommandMeta, id string, in ZhaJinHuaMemberInput) (RoomSnapshot, error) {
@@ -448,7 +451,7 @@ func (s *Service) ManageZhaJinHuaMember(ctx context.Context, a Actor, m CommandM
 				break
 			}
 		}
-		if target == nil {
+		if target == nil || target.Status != ParticipantActive {
 			return ErrParticipantMissing
 		}
 		status := ""

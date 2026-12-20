@@ -1,0 +1,15 @@
+<template name="chat-art">
+  <view wx:if="{{art.chat}}" class="chat-art" aria-hidden="true">
+    <image src="{{art.chat}}" data-src="{{art.chat}}" binderror="chatArtError" mode="scaleToFill"
+      style="left:{{-100 * ((n - 1) % 3)}}%;top:{{n > 6 ? -200 : n > 3 ? -100 : 0}}%"/>
+  </view>
+  <view wx:elif="{{n === 9}}" class="chat-symbol" aria-hidden="true">•••</view>
+  <text wx:else>{{label}}</text>
+</template>
+<template name="seat-message">
+  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.sticker && art.chat ? 'pop-sticker' : ''}}"
+    catchtap="openTableChat" role="button" aria-label="{{message.text || labels[message.sticker - 1]}}，打开牌桌聊天">
+    <template wx:if="{{message.sticker}}" is="chat-art" data="{{art,n:message.sticker,label:labels[message.sticker - 1]}}"/>
+    <text wx:else>{{message.text}}</text>
+  </view>
+</template>

@@ -38,7 +38,9 @@ function build(out) {
     "funbox-logo.png",
   ])
     copy("assets/icons/" + name);
-  for (const name of ["room-create", "room-mode-tabs", "score-scan", "template-state", "lobby-host-actions"])
+  for (const name of [
+    "room-create", "room-mode-tabs", "score-scan", "template-state", "lobby-host-actions", "room-members", "battle-avatar",
+  ])
     copy("templates/" + name + ".wxml");
   const imports = new Set();
   function styles(p) {
@@ -67,6 +69,7 @@ function build(out) {
     "score-session",
     "score-visuals",
     "room-create",
+    "room-members",
     "score-format",
     "score-poster",
   ])

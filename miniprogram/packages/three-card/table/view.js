@@ -42,6 +42,8 @@ const seats = {
     [86, 53],
   ],
 };
+// 座位从本人左侧顺时针排列，逆时针下家在本人右侧。
+const nextSeat = (seat, count) => (seat + count - 1) % count;
 const signed = (n) => (n > 0 ? "+" : "") + n;
 const money = (n) => (n > 0 ? "+" : "") + formatCNY(n);
 const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -234,13 +236,14 @@ function project(room) {
     targets: active.filter((p) => p.i !== me),
     status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",
     result: ended ? roundDetail(h) : null,
-    next: ended ? players[(h.winners[0] + 1) % players.length].name : "",
+    next: ended ? players[nextSeat(h.winners[0], players.length)].name : "",
     vote: !!h.vote,
     rematch: !!rematch,
     events: h.events.slice().reverse(),
     poll: poll
       ? {
           id: poll.id,
+          deadline: poll.deadline || 0,
           yes: poll.yes.length,
           people: responders,
           declined: poll.no >= 0 ? players[poll.no].name : "",
@@ -259,4 +262,4 @@ function countdown(deadline, now) {
     progress: left >= 30 ? 100 : (Math.max(0, left - 1) * 100) / 30,
   };
 }
-module.exports = { project, preview, roundDetail, countdown, score };
+module.exports = { project, preview, roundDetail, countdown, score, nextSeat };

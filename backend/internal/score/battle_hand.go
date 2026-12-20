@@ -51,7 +51,14 @@ type BattlePoll struct {
 	Yes       []int `json:"yes"`
 	No        int   `json:"no"`
 	Remaining int64 `json:"remaining"`
+	Deadline  int64 `json:"deadline,omitempty"` // Rematch only. In-hand votes use the hand clock.
 }
+
+func (v *BattlePoll) expired(now int64) bool {
+	// Pre-upgrade invitations have no deadline. Never evict those players retroactively.
+	return v != nil && v.No < 0 && v.Deadline > 0 && now >= v.Deadline
+}
+
 type BattleHand struct {
 	Number   int            `json:"number"`
 	Players  []BattlePlayer `json:"players"`
@@ -127,6 +134,11 @@ func battleRank(cards []int) []int {
 	}
 }
 
+// Seats are numbered clockwise from the host. Play proceeds to the right.
+func nextBattleSeat(seat, count int) int {
+	return (seat + count - 1) % count
+}
+
 func (r *battleRoom) deal(now int64) error {
 	cards, err := shuffleBattle(len(r.Members))
 	if err != nil {
@@ -136,9 +148,10 @@ func (r *battleRoom) deal(now int64) error {
 	if n := len(r.Records); n > 0 {
 		last := r.Records[n-1]
 		// Start after the last winner, walking the previous seating order if someone left.
-		for step := 1; step <= len(last.Players); step++ {
-			seat := last.Players[(last.Winners[0]+step)%len(last.Players)].ID
-			first = slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == seat })
+		seat := last.Winners[0]
+		for range last.Players {
+			seat = nextBattleSeat(seat, len(last.Players))
+			first = slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == last.Players[seat].ID })
 			if first >= 0 {
 				break
 			}
@@ -153,6 +166,7 @@ func (r *battleRoom) deal(now int64) error {
 	}
 	h.log(now, "deal", "每人投入 1 分，"+h.Players[first].Name+" 先行动")
 	r.Hand = h
+	r.Counterclockwise = true
 	r.Continue = nil
 	return nil
 }
@@ -246,6 +260,7 @@ func (r *battleRoom) finish(now int64, reason string) {
 		record.Players[i].Cards = nil
 	}
 	r.Records = append(r.Records, record)
+	r.applyRemovals()
 }
 
 func (r *battleRoom) advance(now int64) {
@@ -255,7 +270,11 @@ func (r *battleRoom) advance(now int64) {
 		return
 	}
 	for {
-		h.Turn = (h.Turn + 1) % len(h.Players)
+		if r.Counterclockwise {
+			h.Turn = nextBattleSeat(h.Turn, len(h.Players))
+		} else {
+			h.Turn = (h.Turn + 1) % len(h.Players)
+		}
 		if h.Turn == h.Starter {
 			h.Round++
 		}
@@ -278,6 +297,18 @@ func (h *BattleHand) resume(now int64, seat int, reason string) {
 	}
 }
 func (r *battleRoom) expire(now int64) bool {
+	if v := r.Continue; v.expired(now) {
+		// Vote indices belong to the finished hand. Keep its records intact and
+		// compact the lobby seats in their original order, not response order.
+		for i := len(r.Members) - 1; i > 0; i-- {
+			if !slices.Contains(v.Yes, i) {
+				r.Members = slices.Delete(r.Members, i, i+1)
+				r.Actors = slices.Delete(r.Actors, i, i+1)
+			}
+		}
+		r.returnToLobby()
+		return true
+	}
 	h := r.Hand
 	changed := false
 	for h != nil && h.Turn >= 0 && h.Deadline <= now {

@@ -81,12 +81,13 @@ type CreateRoomResult struct {
 }
 
 type JoinRoomInput struct {
-	Code        string `json:"code,omitempty"`
-	InviteToken string `json:"inviteToken,omitempty"`
-	InviteScene string `json:"inviteScene,omitempty"`
-	DisplayName string `json:"displayName"`
-	Password    string `json:"password,omitempty"`
-	UserID      string `json:"-"`
+	PreviousToken string `json:"-"`
+	Code          string `json:"code,omitempty"`
+	InviteToken   string `json:"inviteToken,omitempty"`
+	InviteScene   string `json:"inviteScene,omitempty"`
+	DisplayName   string `json:"displayName"`
+	Password      string `json:"password,omitempty"`
+	UserID        string `json:"-"`
 }
 
 type HistoryOptions struct {
@@ -495,9 +496,6 @@ func (s *Service) JoinRoom(ctx context.Context, input JoinRoomInput) (JoinRoomRe
 	if v2 {
 		activePlayers = len(seatedV2(joinRoom.Participants))
 	}
-	if status != string(RoomWaiting) && !v2 {
-		return JoinRoomResult{}, fmt.Errorf("joining started room: %w", ErrInvalidState)
-	}
 	if passwordHash != "" && !usedInviteCredential {
 		if input.Password == "" {
 			return JoinRoomResult{}, ErrPasswordRequired
@@ -505,6 +503,15 @@ func (s *Service) JoinRoom(ctx context.Context, input JoinRoomInput) (JoinRoomRe
 		if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(input.Password)) != nil {
 			return JoinRoomResult{}, ErrPasswordInvalid
 		}
+	}
+	if result, found, err := s.rejoinRemoved(ctx, tx, joinRoom, userID, input.PreviousToken, activePlayers); found {
+		if err != nil {
+			return JoinRoomResult{}, err
+		}
+		return result, tx.Commit()
+	}
+	if status != string(RoomWaiting) && !v2 {
+		return JoinRoomResult{}, fmt.Errorf("joining started room: %w", ErrInvalidState)
 	}
 	if userID != "" {
 		var existingID, existingRole, existingStatus string
@@ -616,6 +623,15 @@ func (s *Service) PreviewInvite(ctx context.Context, userID string, input Invite
 	if room.MaxPlayers > 0 && room.ZhaJinHuaSettings.RulesVersion != 2 && len(activeParticipants(room.Participants)) >= room.MaxPlayers {
 		return InvitePreviewResult{}, ErrRoomFull
 	}
+	// An invite can outlive a removal. A preview must not be a way back
+	// into the private ledger or reveal the host's moderation decisions.
+	for _, participant := range room.Participants {
+		if participant.Status == ParticipantRemoved || participant.Removal != "" {
+			result.Room = RoomSnapshot{ID: room.ID, Code: room.Code, Name: room.Name, Scene: room.Scene,
+				GameType: room.GameType, Status: room.Status, MaxPlayers: room.MaxPlayers, RequiresPassword: room.RequiresPassword}
+			break
+		}
+	}
 	return result, nil
 }
 
@@ -636,7 +652,8 @@ func (s *Service) resolveInviteCredential(ctx context.Context, inviteToken, invi
 	var roomID, code string
 	err := s.store.db.QueryRowContext(ctx, `
 		SELECT id, code FROM score_rooms
-		WHERE external_invite_code = ? AND `+scoreInviteOpenPredicate+`
+		WHERE external_invite_code = ? AND (`+scoreInviteOpenPredicate+` OR
+		    (status='active' AND EXISTS (SELECT 1 FROM score_participants p WHERE p.room_id=score_rooms.id AND p.status='removed')))
 	`, inviteScene).Scan(&roomID, &code)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", ErrInviteInvalid
@@ -1382,36 +1399,7 @@ func (s *Service) CancelRoom(ctx context.Context, actor Actor, meta CommandMeta)
 }
 
 func (s *Service) RemoveParticipant(ctx context.Context, actor Actor, meta CommandMeta, participantID string) (RoomSnapshot, error) {
-	return s.mutate(ctx, actor, meta, "participant.remove", map[string]string{"participantId": participantID}, func(tx *sql.Tx, room RoomSnapshot) error {
-		if room.ZhaJinHuaSettings.RulesVersion == 2 {
-			return ErrInvalidState
-		}
-		if actor.Role != ParticipantHost || participantID == actor.ParticipantID {
-			return ErrForbidden
-		}
-		if room.Status != RoomWaiting && room.Status != RoomActive {
-			return ErrInvalidState
-		}
-		if room.CurrentRound != nil || room.CurrentZhaJinHuaHand != nil || len(room.MahjongHandovers) != 0 {
-			return ErrInvalidState
-		}
-		result, err := tx.ExecContext(ctx, `
-			UPDATE score_participants
-			SET status = 'removed', token_version = token_version + 1, last_seen_at = ?
-			WHERE id = ? AND room_id = ? AND status = 'active' AND role = 'guest'
-		`, s.now().UTC().Unix(), participantID, room.ID)
-		if err != nil {
-			return err
-		}
-		changed, _ := result.RowsAffected()
-		if changed != 1 {
-			return ErrParticipantMissing
-		}
-		if room.GameType == GameTypeMahjong {
-			return s.clearMahjongRoomInvitations(ctx, tx, room.ID)
-		}
-		return nil
-	})
+	return s.ManageRemoval(ctx, actor, meta, participantID, "remove")
 }
 
 func (s *Service) SettleRoom(ctx context.Context, actor Actor, meta CommandMeta, input SettleRoomInput) (RoomSnapshot, error) {
@@ -1441,7 +1429,7 @@ func (s *Service) SettleRoom(ctx context.Context, actor Actor, meta CommandMeta,
 		order := make([]string, 0, len(room.Participants))
 		settlementBalances := make([]SettlementBalance, 0, len(room.Participants))
 		for _, participant := range room.Participants {
-			if len(room.MahjongHandovers) != 0 && participant.Status != ParticipantActive {
+			if len(room.MahjongHandovers) != 0 && participant.Status == ParticipantLeft {
 				continue
 			}
 			if room.ZhaJinHuaSettings.RulesVersion == 2 {
@@ -1642,6 +1630,7 @@ func historyFilter(userID string, options HistoryOptions) (string, []any, Histor
 		filter = `EXISTS (
 			SELECT 1 FROM score_participants p
 			WHERE p.room_id = r.id AND p.user_id = ?
+				AND (p.status <> 'removed' OR r.status IN ('settled', 'cancelled'))
 		)`
 	}
 	args := []any{userID}
@@ -1658,19 +1647,22 @@ func historyFilter(userID string, options HistoryOptions) (string, []any, Histor
 
 func (s *Service) ActorForUser(ctx context.Context, roomID, userID string) (Actor, error) {
 	var actor Actor
-	var role string
+	var role, status string
 	err := s.store.db.QueryRowContext(ctx, `
-		SELECT p.id, p.room_id, p.user_id, p.role, p.token_version
+		SELECT p.id, p.room_id, p.user_id, p.role, p.token_version, p.status
 		FROM score_participants p
 		LEFT JOIN score_mahjong_seats ms ON ms.participant_id = p.id
 		WHERE p.room_id = ? AND p.user_id = ?
-			AND (p.status = 'active' OR (p.status = 'left' AND ms.left_at_points IS NOT NULL))
-	`, roomID, userID).Scan(&actor.ParticipantID, &actor.RoomID, &actor.UserID, &role, &actor.tokenVersion)
+			AND (p.status IN ('active','removed') OR (p.status = 'left' AND ms.left_at_points IS NOT NULL))
+	`, roomID, userID).Scan(&actor.ParticipantID, &actor.RoomID, &actor.UserID, &role, &actor.tokenVersion, &status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Actor{}, ErrUnauthorized
 	}
 	if err != nil {
 		return Actor{}, err
+	}
+	if status == string(ParticipantRemoved) {
+		return Actor{}, ErrParticipantRemoved
 	}
 	actor.Role = ParticipantRole(role)
 	return actor, nil
@@ -1829,6 +1821,9 @@ func (s *Service) AuthenticateGuestToken(ctx context.Context, rawToken string) (
 	}
 	if err != nil {
 		return Actor{}, err
+	}
+	if participantStatus == string(ParticipantRemoved) && tokenVersion == claims.TokenVersion+1 {
+		return Actor{}, ErrParticipantRemoved
 	}
 	if (role != string(ParticipantHost) && role != string(ParticipantGuest)) ||
 		!validMahjongReader(participantStatus, leftAtPoints) || tokenVersion != claims.TokenVersion {

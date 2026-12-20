@@ -377,6 +377,10 @@ function patch(parent, list, ctx) {
     }
     bind(el, a, ctx, fresh);
     patch(el, item.children || [], ctx);
+    if (tag === "scroll-view" && a.scrollIntoView && el.anchor !== a.scrollIntoView) {
+      el.anchor = a.scrollIntoView;
+      queueMicrotask(() => doc.getElementById(el.anchor)?.scrollIntoView({ block: "nearest" }));
+    }
   });
   while (parent.childNodes.length > list.length) parent.lastChild.remove();
 }

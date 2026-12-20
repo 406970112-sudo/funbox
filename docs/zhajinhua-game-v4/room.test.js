@@ -25,6 +25,25 @@ function setup() {
   };
 }
 
+test("聊天演示按序补收牌友消息和自己的表情，出牌版本与时限不变", () => {
+  const { demo, create, send } = setup();
+  const room = create();
+  assert.equal(room.chatEnabled, true);
+  const notices = [];
+  const stop = demo.watch({ roomId: room.code, onStatus() {}, onInvalidate: (...args) => notices.push(args) });
+  demo.step(1, { action: "chat", text: "你有好牌吧？" });
+  assert.deepEqual(notices, [[room.version, 1]]);
+  const reply = send("chat", { sticker: 3, chatAfter: 0 });
+  assert.equal(reply.messages[0].text, "你有好牌吧？");
+  const snapshot = send("sync", { chatAfter: 1 });
+  assert.equal(snapshot.version, room.version);
+  assert.equal(snapshot.hand.deadline, room.hand.deadline);
+  assert.deepEqual(snapshot.messages, [reply.messages[1]]);
+  assert.equal(snapshot.messages[0].sticker, 3);
+  assert.deepEqual(send("sync", { chatAfter: 2 }).messages, []);
+  stop();
+});
+
 test("加入需要正确的房间号和密码，支持取消准备与离开", () => {
   const { demo, send } = setup();
   const credentials = { name: "小北", code: "683291", password: "666666" };
@@ -72,6 +91,21 @@ test("取消比牌与确认对手使用和线上播报一致的事件", () => {
   demo.step(1, { action: "compare", target: 2 });
   const kinds = send("sync").hand.events.map(e => e.kind);
   assert.deepEqual(kinds.slice(-3), ["startDuel", "challenge", "duel"]);
+});
+
+test("续局时确认退房只释放自己的座位，其他人回等待页并保留上局", () => {
+  const { demo, create, send } = setup();
+  create();
+  while (!demo.room.game.result) demo.step(demo.room.game.turn, { action: "fold" });
+  const poll = send("rematch").rematch.id;
+  const room = demo.room;
+  demo.choose(1);
+  assert.throws(() => send("leave", { poll: poll + 1 }));
+  assert.equal(send("leave", { poll }).left, true);
+  assert.equal(room.members.length, 2);
+  assert.equal(room.game, null);
+  assert.equal(room.rematch, null);
+  assert.equal(room.records.length, 1);
 });
 
 test("全场表决、喜钱、再来一局和舍弃未完成局的总结算", () => {

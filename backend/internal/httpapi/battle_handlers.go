@@ -138,6 +138,26 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
 	action := c.Action
+	if action == "chat" {
+		messages, targets, err := s.scoreService.SendBattleChat(r.Context(), actor, c)
+		if errors.Is(err, score.ErrChatTooFast) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
+			return
+		}
+		if err != nil {
+			s.writeScoreError(w, err)
+			return
+		}
+		// The existing socket only carries a cursor. Retrieve text after a fresh seat check.
+		for _, target := range targets {
+			if target != actor {
+				s.realtimeHub.Publish("battle:"+target, realtime.Event{Type: "battle.updated",
+					Data: map[string]any{"roomId": c.Code, "sequence": messages[len(messages)-1].ID}})
+			}
+		}
+		writeJSON(w, 200, map[string]any{"messages": messages})
+		return
+	}
 	if action == "voice" {
 		s.issueBattleVoice(w, r, actor, c.Code, c.VoiceEpoch, account.Role)
 		return
@@ -147,7 +167,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	c.LookupAvatarPreset = s.battleAvatarPreset
 	view, targets, err := s.scoreService.Battle(r.Context(), actor, c)
-	if len(targets) > 0 && view.Hand == nil && (action == "return" || action == "settle" || action == "close") {
+	// A heartbeat may also end the table when a rematch deadline passes.
+	if len(targets) > 0 && view.Hand == nil {
 		s.battleVoice.closeRoom(view.Code)
 	}
 	for _, target := range targets {
@@ -168,7 +189,11 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		voices = s.battleVoice.count(view.Code)
 	}
 	if action == "sync" && !view.Left && c.Version == view.Version {
-		writeJSON(w, 200, map[string]any{"code": view.Code, "version": view.Version, "now": view.Now, "voiceCount": voices})
+		pulse := map[string]any{"code": view.Code, "version": view.Version, "now": view.Now, "voiceCount": voices}
+		if len(view.Messages) > 0 {
+			pulse["messages"] = view.Messages
+		}
+		writeJSON(w, 200, pulse)
 		return
 	}
 	if action == "ticket" && !view.Left {

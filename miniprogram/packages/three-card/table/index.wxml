@@ -1,8 +1,10 @@
+<import src="/templates/battle-avatar.wxml" />
 <import src="/templates/lobby-host-actions.wxml" />
 <import src="/templates/room-create.wxml" />
 <import src="/templates/template-state.wxml" />
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="./fragments.wxml" />
+<import src="./chat-art.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tplReady}}" class="battle mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <fb-confetti gold="{{true}}" trigger="{{confetti}}" />
@@ -147,6 +149,9 @@
         <block wx:if="{{moreOpen}}">
           <view class="bar-dismiss" catchtap="toggleMore" catchtouchmove="noop"/>
           <view class="bar-menu">
+            <button wx:if="{{host}}" class="menu-link" bindtap="openMemberPanel" hover-class="fb-tap-row">
+              <text>成员管理</text><view class="info-chevron" aria-hidden="true"/>
+            </button>
             <button class="menu-link" data-sheet="history" bindtap="open" hover-class="fb-tap-row">
               <text>{{region.records === '记录' ? sheetTitles.history : region.records}}</text>
               <view class="info-chevron" aria-hidden="true"/>
@@ -178,10 +183,10 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
+      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{chatReady && (voice.joined || voice.connecting) ? 'chat-with-mic' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
         <image wx:if="{{art.felt}}" class="felt" mode="scaleToFill" src="{{art.felt}}"/>
         <view wx:else class="felt felt-fallback"/>
-        <view wx:for="{{hand.others}}" wx:key="id" class="seat {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
+        <view wx:for="{{hand.others}}" wx:key="id" class="seat {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{item.out && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
@@ -189,7 +194,10 @@
             </view>
             <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}" />
             <view wx:if="{{hand.dealer === item.i}}" class="dealer"><template is="dealer-crown" data="{{art:art}}"/>发牌</view>
-            <text class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
+            <text wx:if="{{hand.rematch}}" class="seen {{item.status === '已同意' ? 'looked' : ''}}">{{item.status}}</text>
+            <text wx:else class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
+            <template wx:if="{{chatBubbles[item.i] && !chatOpen && !sheet && !voicePanel && !moreOpen && !banners.length}}"
+              is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
           </view>
           <view class="nameplate"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{fx.seats[item.i].balance}}</view>
           <view class="holding">
@@ -201,7 +209,7 @@
               </view>
               <view wx:else class="turn-track"><view style="width:{{progress}}%"/></view>
             </view>
-            <view wx:elif="{{fx.seats[item.i].status && !pendingDuels[item.i] && item.status !== '比牌胜'}}" class="tag">{{item.status === '比牌出局' ? '已出局' : item.status}}</view>
+            <view wx:elif="{{!hand.rematch && fx.seats[item.i].status && !pendingDuels[item.i] && item.status !== '比牌胜'}}" class="tag">{{item.status === '比牌出局' ? '已出局' : item.status}}</view>
           </view>
         </view>
         <view class="pot">
@@ -232,6 +240,7 @@
           <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look {{fx.kind === 'look' && banners[0].seat === me ? 'badge-pop' : ''}} {{hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">{{hand.mine.kind}}</text>
         </view>
         <block wx:if="{{voiceAvailable}}"><include src="./voice.wxml" /></block>
+        <block wx:if="{{chatReady}}"><include src="./chat.wxml" /></block>
         <block wx:for="{{banners}}" wx:key="key" wx:for-item="notice">
           <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{art, fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:if="{{sheet || motionClass || !notice.animated}}" class="broadcast {{sheet ? 'above-sheet' : ''}} {{notice.duel ? 'versus' : ''}} b-{{notice.kind}}" aria-live="polite">
@@ -293,7 +302,11 @@
           <view class="tiny">行动中</view>
         </view>
         <view wx:else class="current">
-          {{hand.ended && !fx.finished ? '结算中' : hand.status}}
+          <block wx:if="{{hand.rematch && !hand.poll.declined}}">
+            {{hand.poll.canReply ? '等待你确认' : '等待确认'}} {{hand.poll.yes}}/{{count}}
+            <view class="clock" wx:if="{{hand.poll.deadline}}">{{left}} 秒</view>
+          </block>
+          <block wx:else>{{hand.ended && !fx.finished ? '结算中' : hand.status}}</block>
           <view wx:if="{{hand.mine.acting}}" class="clock-pill">
             <view class="clock-icon" aria-hidden="true"/><text class="seconds-value">{{left}}</text>秒
           </view>
@@ -307,7 +320,7 @@
       <button wx:if="{{hand.ended && !fx.finished && !hand.rematch}}" class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看本局结果</button>
       <view class="actions" wx:elif="{{hand.ended}}">
         <button class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">本局结果</button>
-        <button wx:if="{{hand.rematch}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">续局进度</button>
+        <button wx:if="{{hand.rematch}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{hand.poll.canReply ? '回应邀请' : '续局进度'}}</button>
         <button wx:elif="{{host}}" class="primary" data-action="rematch" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{tpl.sections.result.again}}</button>
         <button wx:else class="soft" data-sheet="scores" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看战绩</button>
       </view>
@@ -352,4 +365,5 @@
     </block>
   </block>
   <include src="./sheets.wxml" />
+  <include src="/templates/room-members.wxml" />
 </view>

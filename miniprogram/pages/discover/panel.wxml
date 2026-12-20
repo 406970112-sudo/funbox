@@ -54,7 +54,7 @@
         >
           <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
           <view wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon"><template is="gomoku-icon" /></view>
-          <view wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon"><template is="xiangqi-icon" /></view>
+          <image wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
           <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
           <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>

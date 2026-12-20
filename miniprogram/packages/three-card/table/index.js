@@ -20,12 +20,17 @@ const { TableAudio } = require("./audio");
 const { watchTableArt } = require("./art");
 const { assetUrl, cachedAsset } = require("../../../utils/online-assets");
 const { TableVoice } = require("./voice");
+const { chatData, chatMethods, closed: chatClosed } = require("./chat");
 const { project, preview, roundDetail, countdown, score } = require("./view");
+const { memberMethods, battleRoster } = require("../../../utils/room-members");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const dataset = (e) => e.currentTarget.dataset;
 const canBet = (hand) => hand?.mine.acting && !hand.choosing;
+const clockDeadline = room =>
+  room?.hand?.turn >= 0 ? room.hand.deadline : room?.rematch?.no < 0 ? room.rematch.deadline : 0;
+const timeoutMessage = "续局回应超时，已被移出房间";
 const validRaise = (hand, price) =>
   price > hand.cost && price <= hand.max && Number.isInteger(price * (hand.mine.seen ? 1 : 2));
 const lobbyInvite = (r) =>
@@ -49,7 +54,10 @@ const validName = (value) =>
 Page(
   withTemplate("game.threeCard", {
     ...roomCreateMethods,
+    ...chatMethods,
+    ...memberMethods,
     data: {
+      ...chatData,
       sheetTitles: {
         manual: "输入房间码",
         qr: "邀请好友",
@@ -71,8 +79,9 @@ Page(
         {
           label: "开局与计时",
           paragraphs: [
-            "3～8 人全员准备后开局，每人先投入 1 分。首局房主发牌并先行动。续局由上局赢家发牌，从下家开始顺时针发三圈，下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
+            "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
             "每回合 30 秒，看牌与选人不重置。超时弃牌，已扣分等待比牌则只结束行动。",
+            "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
           ],
         },
         {
@@ -115,6 +124,7 @@ Page(
       inviteStep: "",
       inviteName: "",
       sheet: "",
+      exitPoll: 0,
       moreOpen: false,
       voice: { count: 0, speaking: {}, list: [] },
       voicePanel: false,
@@ -169,12 +179,15 @@ Page(
         this.pending = null;
         this.localPassword = "";
         this.setData({
+          ...this.resetTableChat(),
           mode: "entry",
           sheet: "",
+          exitPoll: 0,
           posterOpen: false,
           hand: null,
           final: null,
           rounds: [],
+          host: false, self: null, memberList: null, memberChoice: null,
           members: [],
           totals: [],
           password: "",
@@ -205,6 +218,8 @@ Page(
         "draft.name": this.data.draft.name || api.username,
       });
       this.clock = setInterval(() => this.tick(), 250);
+      // If the host ended the invitation while we were away, we still need lobby updates.
+      if (this.pending?.action === "leave") this.subscribe();
       if (this.pending) return this.send(this.pending.action, this.pending);
       if (this.link && this.data.inviteStep !== "name") return this.beginInvite();
       if (this.homeResume) {
@@ -219,6 +234,7 @@ Page(
     },
     onHide() {
       this.active = false;
+      this.pauseTableChat();
       this.chat?.pause();
       this.audio?.stop(true);
       this.seq++;
@@ -240,6 +256,7 @@ Page(
       });
     },
     onUnload() {
+      this.resetTableChat();
       this.chat?.leave();
       this.audio?.stop();
       this.releaseCode();
@@ -283,8 +300,9 @@ Page(
         seq = this.seq;
       this.stopSocket = this.api.watch(
         code,
-        (version) => {
-          if (!this.live(seq) || !this.room || this.room.code !== code || version <= this.room.version) return;
+        (version, sequence = 0) => {
+          if (!this.live(seq) || !this.room || this.room.code !== code) return;
+          if (version <= this.room.version && sequence <= this.data.chatLast) return;
           this.sync();
         },
         (status) => {
@@ -312,14 +330,14 @@ Page(
       else if (left <= 3) haptics.tapLight();
     },
     tick() {
-      const h = this.room && this.room.hand;
-      if (!this.live() || !h || h.turn < 0 || this.room.final) return;
-      const clock = countdown(h.deadline, Date.now() + this.offset);
+      const deadline = clockDeadline(this.room);
+      if (!this.live() || !deadline || this.room.final) return;
+      const clock = countdown(deadline, Date.now() + this.offset);
       if (clock.left !== this.data.left) {
-        this.audio?.keepMusicPlaying();
+        if (!this.room.rematch) this.audio?.keepMusicPlaying();
         this.setData(clock);
       }
-      this.remindCountdown(clock.left);
+      if (!this.room.rematch) this.remindCountdown(clock.left);
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
         this.nextTimeout = Date.now() + 1000;
         this.sync();
@@ -333,17 +351,31 @@ Page(
       }
       const code = this.room.code,
         seq = this.seq;
+      const pending = this.pending;
       this.syncing = true;
       try {
-        const data = await this.api.send({ action: "sync", code, version: this.room.version });
-        if (this.live(seq) && this.room && this.room.code === code) this.receive(data);
+        const data = await this.api.send({
+          action: "sync", code, version: this.room.version,
+          ...(this.data.chatReady ? { chatAfter: this.data.chatLast } : {}),
+        });
+        if (this.live(seq) && this.room?.code === code) {
+          // An earlier sync can still show our seat after an exit has been submitted.
+          if (data.left && this.pending?.action === "leave") return this.clearRoom(code, true);
+          if (pending?.action === "leave" && this.pending === pending) this.pending = null;
+          this.receive(data);
+        }
       } catch (e) {
         if (!this.live(seq)) return;
         if (gateError(e)) return this.retryTemplate();
         if (["score_not_found", "score_action_forbidden"].includes(e.code)) {
+          // The exit may have committed even if its response was lost.
+          if (this.pending?.action === "leave" && e.code === "score_action_forbidden") {
+            return this.clearRoom(code, true);
+          }
           const idle = e.code === "score_not_found" && this.room?.idleUntil && Date.now() + this.offset >= this.room.idleUntil;
+          const timedOut = e.code === "score_action_forbidden" && this.data.hand?.rematch && this.data.hand.poll.canReply;
           this.clearRoom();
-          toast(idle ? "房间闲置 10 分钟，已关闭" : errorText(e));
+          toast(idle ? "房间闲置 10 分钟，已关闭" : timedOut ? timeoutMessage : errorText(e));
         } else this.setData({ online: false, error: "正在重新同步牌局…" });
       } finally {
         if (this.live(seq)) {
@@ -357,6 +389,10 @@ Page(
         this.dirty = false;
         this.sync();
       }
+    },
+    changeRoomMember(action, memberId) {
+      if (!this.room || this.room.me !== 0 || this.data.memberList?.version !== this.room.version) return false;
+      return this.send(action, { memberId });
     },
     async send(action, fields = {}) {
       if (!this.live() || this.data.busy) return;
@@ -373,8 +409,9 @@ Page(
         requestId: requestId(),
         ...fields,
       };
-      if (action === "create" || action === "join" || fields.invite) {
-        // A lost create response must not create a second table on retry.
+      const rematchExit = action === "leave" && command.poll;
+      if (action === "create" || action === "join" || fields.invite || rematchExit) {
+        // Reuse the receipt when resuming a request interrupted in the background.
         if (
           this.pending &&
           Object.keys(command).every((k) => k === "requestId" || this.pending[k] === command[k])
@@ -387,14 +424,17 @@ Page(
       try {
         const data = await this.api.send(command);
         if (!this.live(seq)) return;
+        if (rematchExit && data.left) return this.clearRoom(command.code, true);
         if (action === "create") this.localPassword = command.password;
         this.link = null;
         this.pending = null;
         this.receive(data);
         if (action === "create" || action === "join" || fields.invite) this.subscribe();
+        return true;
       } catch (e) {
         if (!this.live(seq)) return;
         if (gateError(e)) return this.retryTemplate();
+        if (rematchExit && e.code === "score_action_forbidden") return this.clearRoom(command.code, true);
         if (
           command.invite &&
           (e.code === "score_nickname_conflict" ||
@@ -407,6 +447,11 @@ Page(
             retryInvite: false,
             error: e.code === "score_nickname_conflict" ? "房间里已有同名玩家，请换一个昵称" : "",
           });
+          return;
+        }
+        if (e.code === "score_rejoin_approval" && command.invite) {
+          this.pending = null;
+          this.setData({ inviteStep: "name", inviteName: command.name || this.api.username, error: errorText(e) });
           return;
         }
         if (!e.isNetworkError) {
@@ -427,12 +472,18 @@ Page(
       }
     },
     receive(room) {
+      if (this.room?.code === room.code && room.version < this.room.version) return;
       if (room.left || room.closed) {
+        const timedOut = room.left && this.data.hand?.rematch && this.data.hand.poll.canReply;
+        const title = this.room?.title;
         this.clearRoom(room.code);
+        if (room.kicked) {
+          wx.showModal({ title: "你已被移出房间", content: "房主已将你移出" + (title ? "「" + title + "」" : "房间") +
+            "。已完成的战绩保留，再次加入需经房主同意。", showCancel: false, confirmText: "我知道了" });
+        } else if (timedOut) toast(timeoutMessage);
         return;
       }
       const old = this.room;
-      if (old && room.code === old.code && room.version < old.version) return;
       this.lastSync = Date.now();
       this.offset = room.now - this.lastSync;
       const resuming = this.resuming;
@@ -446,7 +497,9 @@ Page(
         if (snapshot.hand?.turn >= 0) this.audio?.startMusic(snapshot.code + ":" + snapshot.hand.number);
       }
       if (unchanged) {
-        if (this.data.error) this.setData({ error: "" });
+        const pulse = this.data.error ? { error: "" } : {};
+        this.observeTableChat(snapshot, room.messages, pulse, resuming);
+        if (Object.keys(pulse).length) this.setData(pulse);
         this.tick();
         return;
       }
@@ -454,6 +507,7 @@ Page(
       const prev = old?.hand,
         h = room.hand;
       const patch = project(room);
+      patch.memberList = battleRoster(room, patch);
       const first = !old || old.code !== room.code;
       if (first || room.final || !!old.hand !== !!room.hand) saveRecentBattleRoom(room);
       const inviteChanged = first || lobbyInvite(old) !== lobbyInvite(room);
@@ -479,7 +533,8 @@ Page(
       }
       patch.error = "";
       patch.retryInvite = false;
-      if (h && h.turn >= 0) Object.assign(patch, countdown(h.deadline, room.now));
+      const deadline = clockDeadline(room);
+      if (deadline) Object.assign(patch, countdown(deadline, room.now));
       let sheet = this.data.sheet;
       const newHand = h && (first || prev?.number !== h.number);
       const notices = !first && h
@@ -490,10 +545,11 @@ Page(
       if (
         first ||
         (!h && prev) ||
-        changedTurn ||
+        (changedTurn && (sheet !== "roomMembers" || newHand || h.turn === room.me || h.turn < 0)) ||
         (prev?.vote && !h?.vote) ||
         room.final ||
         sheet === "rate" ||
+        sheet === "fold" ||
         (sheet === "qr" && !lobbyInvite(room))
       )
         sheet = "";
@@ -511,13 +567,33 @@ Page(
           !room.rematch && notices.some((item) => item.duel || item.kind === "pot" || item.kind === "bonus");
         if (!this.deferredResult) sheet = "result";
       }
-      if (
-        room.rematch &&
-        (!old?.rematch || old.rematch.id !== room.rematch.id || old.rematch.no !== room.rematch.no)
-      )
-        sheet = "poll";
+      if (room.rematch) {
+        const { canReply, declined, id } = patch.hand.poll;
+        if (first || old.rematch?.id !== id || old.rematch.no !== room.rematch.no) {
+          sheet = canReply || patch.host || declined ? "poll" : "";
+        } else if (sheet === "poll" && this.data.hand.poll.canReply && !canReply) {
+          // Both command replies and realtime sync can be the first acknowledgement.
+          sheet = "";
+        }
+      }
+      // A scheduled removal releases the table immediately after the ledger
+      // is written. Still show the completed hand to the remaining players.
+      if (prev?.turn >= 0 && !h && !room.final && room.records.length > old.records.length) {
+        const last = room.records[room.records.length - 1];
+        patch.detail = { ...roundDetail(last), events: last.events };
+        patch.roundBack = "scores";
+        sheet = "detail";
+      }
+      if (sheet !== "roomMembers") patch.memberChoice = null;
       patch.sheet = sheet;
-      if (first || !h || sheet || (changedTurn && (h.turn === room.me || h.turn < 0))) patch.voicePanel = false;
+      if (sheet !== "poll" || !patch.hand?.rematch || !patch.hand.poll.canReply || patch.hand.poll.id !== this.data.exitPoll) {
+        patch.exitPoll = 0;
+      }
+      if (first || !h || sheet || (changedTurn && (h.turn === room.me || h.turn < 0))) {
+        patch.voicePanel = false;
+        if (this.data.chatOpen) Object.assign(patch, chatClosed);
+      }
+      this.observeTableChat(room, room.messages, patch, resuming);
       if (first || !h || changedTurn || sheet) patch.moreOpen = false;
       if (room.final) {
         this.disconnect();
@@ -573,13 +649,13 @@ Page(
       if (item?.kind === "bonus") update.confetti = this.data.confetti + 1;
       if (!item && this.deferredResult) {
         this.deferredResult = false;
-        if (!this.data.sheet) Object.assign(update, { sheet: "result", moreOpen: false, voicePanel: false });
+        if (!this.data.sheet) Object.assign(update, chatClosed, { sheet: "result", moreOpen: false, voicePanel: false });
       }
       // The first frame must land in the same setData as the new snapshot.
       if (initial) Object.assign(initial, update);
       else this.setData(update);
     },
-    clearRoom(code = this.room?.code || this.data.resumeCode) {
+    clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
       clearRecentScoreRoom(code);
       this.chat?.leave();
       this.audio?.stop();
@@ -594,9 +670,12 @@ Page(
       this.pending = null;
       this.link = null;
       if (wx.getStorageSync(this.api.storage)?.code === code) wx.setStorageSync(this.api.storage, {});
-      this.setData({
+      const reset = () => this.setData({
+        ...this.resetTableChat(),
+        memberList: null, memberChoice: null, members: [], self: null, totals: [],
         mode: "entry",
         sheet: "",
+        exitPoll: 0,
         moreOpen: false,
         hand: null,
         final: null,
@@ -619,6 +698,11 @@ Page(
         "draft.joinPassword": "",
         "draft.code": "",
       });
+      if (!returnHome) return reset();
+      // Keep the table covered until navigation, without flashing the game entry screen.
+      const success = () => toast("已退出房间");
+      const url = "/pages/index/index";
+      wx.reLaunch({ url, success, fail: () => wx.switchTab({ url, success, fail: reset }) });
     },
     async resume() {
       if (!this.live() || this.data.busy) return;
@@ -887,13 +971,26 @@ Page(
     danger(e) {
       return this.confirmExit(dataset(e).action);
     },
+    canFold() {
+      const { hand, busy, left } = this.data;
+      return !busy && canBet(hand) && left > 0 && Date.now() + this.offset < this.room.hand.deadline;
+    },
+    confirmFold() {
+      if (this.data.sheet !== "fold" || !this.canFold()) return;
+      this.setData({ sheet: "" });
+      return this.send("fold");
+    },
     async confirmExit(action) {
-      const labels = { fold: "弃牌", close: this.room.hand ? "解散房间" : "取消房间", leave: "离开房间", cancelDuel: "取消比牌" };
+      if (action === "fold") {
+        if (!this.data.sheet && this.canFold()) this.setData({ sheet: "fold", moreOpen: false });
+        return;
+      }
+      const labels = { close: this.room.hand ? "解散房间" : "取消房间", leave: "离开房间", cancelDuel: "取消比牌" };
       const current = this.room;
       const message =
         action === "close"
           ? (current.hand ? "本局未完成，解散后本局作废，所有玩家将离开房间。" : "取消后所有玩家将离开房间，已发出的邀请将失效。")
-          : action === "fold" || action === "cancelDuel"
+          : action === "cancelDuel"
             ? "已扣的分数留在底池。"
             : "离开后将返回好友对战首页。";
       if ((await confirm("确认" + labels[action] + "？", message, labels[action])) && this.room === current)
@@ -922,9 +1019,30 @@ Page(
       if (this.data.target >= 0) return this.send("compare", { target: this.data.target });
     },
     respond(e) {
-      const h = this.data.hand;
-      if (!h?.poll?.canReply) return;
-      return this.send(h.vote ? "vote" : "respond", { yes: dataset(e).reply === "yes", poll: h.poll.id });
+      const { hand, sheet, busy, exitPoll } = this.data;
+      if (busy || exitPoll || sheet !== "poll" || !hand?.poll?.canReply) return;
+      if (hand.rematch && this.rematchExpired()) return;
+      const yes = dataset(e).reply === "yes";
+      if (hand.rematch && !yes) {
+        this.tapTable();
+        return this.setData({ exitPoll: hand.poll.id });
+      }
+      return this.send(hand.vote ? "vote" : "respond", { yes, poll: hand.poll.id });
+    },
+    rematchExpired() {
+      const deadline = this.room?.rematch?.deadline;
+      return !!deadline && Date.now() + this.offset >= deadline;
+    },
+    cancelRematchExit() {
+      if (this.data.busy) return;
+      if (this.pending?.action === "leave") this.pending = null;
+      this.setData({ exitPoll: 0 });
+    },
+    confirmRematchExit() {
+      const { hand, sheet, busy, exitPoll, host } = this.data;
+      if (host || busy || !exitPoll || sheet !== "poll" || !hand?.rematch ||
+          !hand.poll.canReply || hand.poll.id !== exitPoll || this.rematchExpired()) return;
+      return this.send("leave", { poll: exitPoll });
     },
     scoreTab(e) {
       this.setData({ scoreTab: dataset(e).tab });

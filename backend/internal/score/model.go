@@ -108,6 +108,7 @@ type RoomSnapshot struct {
 }
 
 type Participant struct {
+	Removal     string            `json:"removal,omitempty"`
 	SeatStatus  string            `json:"seatStatus,omitempty"`
 	ID          string            `json:"id"`
 	UserID      string            `json:"userId,omitempty"`

@@ -7,6 +7,7 @@ const {
   issueScoreInviteCode,
   issueScoreInviteToken,
   joinScoreRoom,
+  manageRemoval,
   previewScoreInvite,
   previewScoreInviteScene,
   settleScoreRoom,
@@ -24,6 +25,7 @@ const {
   credentialForRoom,
   getHostRoomPassword,
   getScoreSession,
+  markScoreRemoved,
   saveScoreSession,
   saveRecentScoreRoom,
 } = require("./score-session");
@@ -38,6 +40,7 @@ const { motionPage, motionData } = require("./mahjong-motion");
 const { deriveGeneralScoreMotion } = require("./general-score-motion");
 const { handoverView, handoverData, createHandoverPage } = require("./mahjong-handover-host");
 const { computeLeaderId, buildMahjongTableSeats, attachTugBars, rankedSettlementRows } = require("./score-visuals");
+const { memberMethods, scoreRoster } = require("./room-members");
 
 // Legacy waiting-room invites remain unchanged. V2 poker can also invite
 // between hands, after the current frozen hand has finished and cleared.
@@ -88,6 +91,7 @@ function getQrLargeSize() {
 }
 
 module.exports = {
+  ...memberMethods,
   ...motionPage,
   ...giftMethods,
   ...controls,
@@ -333,7 +337,7 @@ module.exports = {
       const result = await joinScoreRoom({
         ...inviteCredential,
         displayName,
-      });
+      }, { roomId: this.data.previewRoom.id });
       saveScoreSession({
         roomId: result.room.id,
         guestToken: result.guestToken,
@@ -365,7 +369,8 @@ module.exports = {
     this.credential = null;
     this.setData({
       room: null, loading: false, canRetryLoad: false, errorMessage: message,
-      inviteToken: "", qrExpanded: false, sheet: "", settlementOpen: false,
+      inviteToken: "", qrExpanded: false, sheet: "", panel: "", settlementOpen: false,
+      memberList: null, memberChoice: null, posterSheetOpen: false, handoverSheet: "", canManageMahjongHandover: false,
     });
   },
 
@@ -411,6 +416,24 @@ module.exports = {
       if (this.data.networkSyncing) this.setData({ networkRecoveryError: "同步失败，操作仍已暂停，请重试同步。" });
       if (quiet && this.data.room && error.isNetworkError) {
         this.setData({ syncWarning: "网络暂不稳定，正在重试同步，当前显示上次记录。" });
+        return false;
+      }
+      if (error?.scoreCode === "score_member_removed") {
+        const { room, roomId, previewRoom } = this.data;
+        markScoreRemoved(roomId, this.credential, room?.code || previewRoom?.code);
+        const message = "房主已将你移出房间。原有分数和记录保留，再次加入需经房主同意。";
+        // The first invite opened after an offline removal can still have a
+        // cached seat. Keep the invite so an approved player can rejoin here.
+        if (!room && previewRoom && (this.data.inviteToken || this.data.inviteScene)) {
+          clearRecentScoreRoom(roomId);
+          this.credential = null;
+          this.setData({ loading: false, joinNeeded: true, joinNickname: getStoredUser()?.displayName || "",
+            errorMessage: "你已被移出房间。房主允许回房后，可在此重新加入。" });
+          return false;
+        }
+        this.showClosedRoom(message);
+        wx.showModal({ title: "你已被移出房间", content: message, showCancel: false, confirmText: "我知道了",
+          success: () => { if (this.pageActive !== false && !this.credential) this.goHome(); } });
         return false;
       }
       if (error?.statusCode === 401 && this.credential?.kind === "guest") {
@@ -504,6 +527,27 @@ module.exports = {
     return this.refreshPromise;
   },
 
+  async changeRoomMember(action, id) {
+    const { room, isHost, memberList, lookState } = this.data;
+    if (!room || !isHost || memberList?.version !== room.version || this.writesPaused() || lookState) return false;
+    this.setData({ busy: true });
+    this.updatePoker?.();
+    try {
+      const updated = await manageRemoval(this.credential, room, id, action);
+      if (this.pageActive === false || this.data.room?.id !== room.id) return false;
+      await this.applyRoom(updated);
+      return true;
+    } catch (error) {
+      if (error.snapshot) await this.applyRoom(error.snapshot);
+      else await this.refreshRoom();
+      this.setData({ memberChoice: null, memberError: getScoreErrorMessage(error) });
+      return false;
+    } finally {
+      this.setData({ busy: false });
+      this.updatePoker?.();
+    }
+  },
+
   async applyRoom(room) {
     if (this.routePoker && this.routePoker(room, false)) return false;
     if (this.data.room && this.data.room.id === room.id && Number(room.version) < Number(this.data.room.version)) {
@@ -588,7 +632,7 @@ module.exports = {
         scoreText: formatScore(balance.totalPoints),
         amountText: formatCNY(balance.amountCents),
       }))
-      : (room.gameType === "mahjong" ? activeParticipants : room.participants).map((participant) => ({
+      : room.participants.filter(p => room.gameType !== "mahjong" || p.status !== "left").map((participant) => ({
         participantId: participant.id,
         name: participant.displayName,
         totalPoints: participant.totalPoints,
@@ -656,6 +700,9 @@ module.exports = {
       startLabel: activePlayers >= 2 ? (isGeneral ? "开始记分" : "开始牌局") : "至少 2 人才能开始",
       ...(isGeneral ? this.prepareGeneralScoreMotion(previousRoom, room, enhancedParticipants) : {}),
       participants: enhancedParticipants,
+      memberList: isHost && ["waiting", "active"].includes(room.status) ? scoreRoster(room, participants) : null,
+      ...((!isHost || !["waiting", "active"].includes(room.status)) && this.data.sheet === "roomMembers"
+        ? { sheet: "", memberChoice: null } : {}),
       waitingPlayers: room.status === "waiting" ? participants.slice().sort((a,b) => a.seatOrder - b.seatOrder) : [],
       boardRows: isGeneral ? boardRows(enhancedParticipants,recipients,this.data.boardRows,freeze) : [],
       editingBoard:freeze, expandedId, restoreDraft,

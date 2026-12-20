@@ -307,9 +307,6 @@ test("象棋入口、主题、房间模板与首屏资源不依赖网络或其�
   assert.match(markup,/class="face empty" open-type="share"/);
   assert.match(styles,/\.xiangqi\.theme-winter\s*\{[^}]*--sheet:#[a-f0-9]{6};/);
   assert.match(styles,/@import ".*score-entry.wxss"/);
-  const entry = file("templates/discover-entry.wxss");
-  assert.match(entry,/\.xiangqi-tile view\s*\{[^}]*color:#282325[^}]*#fff7d6/);
-  assert.match(entry,/\.xiangqi-tile view\+view[^}]*color:#b52017/);
   assert.match(file("pages/discover/panel.wxml"),/is="discover-xiangqi"/);
   const { packOptions } = require("../project.config.json");
   const dir = "packages/xiangqi/art";
@@ -332,6 +329,30 @@ test("象棋入口、主题、房间模板与首屏资源不依赖网络或其�
       assert.ok(bytes.length > 1500);
     }
   }
+});
+
+test("发现、搜索与最近使用共用主包内的透明象棋插画，红黑棋子在浅色卡片上清晰可辨", () => {
+  const icon = "assets/icons/xiangqi.png";
+  const read = name => fs.readFileSync(path.join(root, name), "utf8");
+  const card = read("templates/discover-entry.wxml").split('<template name="discover-xiangqi">')[1].split("</template>")[0];
+  const recent = read("pages/discover/panel.wxml").split('class="recent-row"')[1].split("</scroll-view>")[0];
+  for (const markup of [card, recent]) {
+    assert.ok(markup.includes('src="/' + icon + '" mode="aspectFit"'));
+  }
+  assert.match(read("packages/discover/index/index.wxml"), /is="discover-xiangqi"/);
+  const { packOptions } = require("../project.config.json");
+  assert.ok(!packOptions.ignore.some(rule => icon === rule.value || icon.startsWith(rule.value + "/")));
+  const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(root, icon)));
+  assert.ok(width === height && width >= 160);
+  let clear = 0, red = 0, black = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 10) clear++;
+    if (data[i + 3] < 230) continue;
+    if (data[i] > 160 && data[i + 1] < 90 && data[i + 2] < 80) red++;
+    if (Math.max(data[i], data[i + 1], data[i + 2]) < 90) black++;
+  }
+  assert.ok(clear > width * height * .15);
+  assert.ok(Math.min(red, black) > width * height * .005);
 });
 
 test("页面模板支持管理端编辑并发布，入口管理分别控制首页、发现和最近使用", async t => {

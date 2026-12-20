@@ -28,6 +28,8 @@ const SCORE_ERROR_MESSAGES = {
   score_request_failed: "记分服务暂时不可用，请稍后重试。",
   score_room_forbidden: "你不在这个房间中。",
   score_room_full: "房间人数已满。",
+  score_rejoin_approval: "请先联系房主，在「成员管理」中允许你回房。",
+  score_member_removed: "房主已将你移出房间。",
   score_room_password_invalid: "房间密码不正确。",
   score_room_password_required: "请输入房间密码。",
   score_version_conflict: "房间已有新操作，数据已为你刷新。",
@@ -67,10 +69,15 @@ function createScoreRoom(token, input) {
   });
 }
 
-function joinScoreRoom(input, { onGuestFallback } = {}) {
+function joinScoreRoom(input, { onGuestFallback, roomId } = {}) {
   const token = getAccessToken();
+  const previousHeader = () => {
+    const previous = require("./score-session").previousScoreToken(roomId, input.code);
+    return previous ? { "X-Score-Previous-Token": previous } : {};
+  };
   const options = {
     path: input.code && !input.inviteToken ? "/miniprogram/score-rooms/join" : "/score-rooms/join",
+    header: previousHeader(),
     method: "POST",
     bearerToken: token,
     data: input,
@@ -79,7 +86,7 @@ function joinScoreRoom(input, { onGuestFallback } = {}) {
     if (!token || error.statusCode !== 401 || getAccessToken() !== token) throw error;
     clearSession();
     if (onGuestFallback) onGuestFallback();
-    return scoreRequest({ ...options, bearerToken: "" });
+    return scoreRequest({ ...options, bearerToken: "", header: previousHeader() });
   });
 }
 
@@ -305,6 +312,9 @@ module.exports = {
   },
   manageMahjongHandover,
   mutateRoom,
+  manageRemoval(credential, room, id, action) {
+    return mutateRoom(credential, room, `/participants/${encodeURIComponent(id)}/remove`, { action });
+  },
   previewMahjongHandover,
   previewScoreInvite,
   previewScoreInviteScene,

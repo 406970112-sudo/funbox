@@ -323,7 +323,7 @@ Page(withTemplate("score.pokerRoom", {...base,
    this.showPokerNotice('已为', bonuses.length, '人登记喜钱');
   }
  },
- openSheet(e){if(this.data.busy)return;const sheet=e.currentTarget.dataset.sheet;if(sheet==='settings'){const s=this.data.room.zhaJinHuaSettings;this.setData({settingsDraft:{baoziBonusPoints:0,shunjinBonusPoints:0,...s}});}this.setData({sheet});},
+ openSheet(e){if(this.data.busy)return;const sheet=e.currentTarget.dataset.sheet;if(sheet==='members'&&this.data.isHost)return this.openMemberPanel();if(sheet==='settings'){const s=this.data.room.zhaJinHuaSettings;this.setData({settingsDraft:{baoziBonusPoints:0,shunjinBonusPoints:0,...s}});}this.setData({sheet});},
  closeSheet(event) {
   if (!this.data.busy) dismissSheet(this, event, 'sheet', { sheet: '' });
  },

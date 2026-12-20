@@ -1,3 +1,4 @@
+<import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
 <button class="voice-key voice-room {{voice.connecting ? 'voice-cancel' : voice.all ? 'voice-slash' : ''}}" bindtap="voiceRoom" hover-class="fb-tap-btn"
   aria-label="{{voice.connecting ? '停止连接并退出语音' : voice.joined ? '管理房间语音' : '加入语音'}}，{{voice.count}} 人">

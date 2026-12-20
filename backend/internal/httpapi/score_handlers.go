@@ -75,6 +75,10 @@ func (s *Server) withScoreActor(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		actor, guestErr := s.scoreService.AuthenticateGuestToken(r.Context(), parts[1])
+		if errors.Is(guestErr, score.ErrParticipantRemoved) {
+			s.writeScoreError(w, guestErr)
+			return
+		}
 		if guestErr != nil {
 			account, authErr := s.authService.AuthenticateToken(r.Context(), parts[1])
 			if authErr != nil {
@@ -168,6 +172,7 @@ func (s *Server) handleJoinScoreRoom(w http.ResponseWriter, r *http.Request) {
 	if account, ok := authenticatedUserFromContext(r.Context()); ok {
 		input.UserID = account.ID
 	}
+	input.PreviousToken = r.Header.Get("X-Score-Previous-Token")
 	result, err := s.scoreService.JoinRoom(r.Context(), input)
 	if err != nil {
 		s.writeScoreError(w, err)
@@ -482,9 +487,20 @@ func (s *Server) handleCancelScoreRound(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleRemoveScoreParticipant(w http.ResponseWriter, r *http.Request) {
-	s.handleScoreCommand(w, r, http.StatusOK, func(actor score.Actor, body scoreCommandBody) (score.RoomSnapshot, error) {
-		return s.scoreService.RemoveParticipant(r.Context(), actor, body.meta(), r.PathValue("participantID"))
-	})
+	var body struct {
+		scoreCommandBody
+		Action string `json:"action"`
+	}
+	if err := decodeJSONBody(r, &body); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	actor, _ := scoreActorFromContext(r.Context())
+	if body.Action == "" {
+		body.Action = "remove"
+	}
+	room, err := s.scoreService.ManageRemoval(r.Context(), actor, body.meta(), r.PathValue("participantID"), body.Action)
+	s.writeScoreMutation(w, http.StatusOK, room, err)
 }
 
 func (s *Server) handleSettleScoreRoom(w http.ResponseWriter, r *http.Request) {
@@ -570,6 +586,10 @@ func (s *Server) writeScoreError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &conflict):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": "score_version_conflict", "room": conflict.Latest})
+	case errors.Is(err, score.ErrParticipantRemoved):
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "score_member_removed"})
+	case errors.Is(err, score.ErrRejoinApproval):
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "score_rejoin_approval"})
 	case errors.Is(err, score.ErrUnauthorized):
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 	case errors.Is(err, score.ErrForbidden):

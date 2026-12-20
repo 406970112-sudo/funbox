@@ -65,13 +65,13 @@ function createHandoverPage({ showModal, writeQrImageFile, removeQrImageFile }) 
   return {
     openMahjongHandover() {
       if (!this.data.canManageMahjongHandover || this.data.busy) return;
-      this.setData({ handoverSheet: "seat", handoverSelectedId: "", handoverSelection: null, handoverError: "" },
+      this.setData({ sheet: "", handoverSheet: "seat", handoverSelectedId: "", handoverSelection: null, handoverError: "" },
         () => this.syncMahjongHandoverSheet(true));
     },
 
     openMahjongHostTransfer() {
       if (!this.data.canManageMahjongHandover || this.data.busy) return;
-      this.setData({ handoverSheet: "host", handoverSelectedId: "", handoverSelection: null, handoverError: "" });
+      this.setData({ sheet: "", handoverSheet: "host", handoverSelectedId: "", handoverSelection: null, handoverError: "" });
     },
 
     closeMahjongHandover(event) {

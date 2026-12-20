@@ -7,6 +7,7 @@
     </view>
     <block wx:if="{{panel === 'manage'}}">
       <text class="sub-copy">{{room.name}} · {{room.code}} · {{activePlayers}} 人</text>
+      <button wx:if="{{isHost}}" class="panel-link" bindtap="openMemberPanel" disabled="{{busy || giftPending}}">成员管理<text>{{activePlayers}} 人 ›</text></button>
       <button class="panel-link" bindtap="retryRealtime">同步状态<text>{{offline ? '网络中断' : networkSyncing ? '同步中' : realtimeStatus === 'online' ? '实时同步' : '重新连接'}}</text></button>
       <button wx:if="{{!isGeneral}}" class="panel-link" bindtap="toggleMahjongMotion">牌桌动效<text>{{motionLevel === 'off' ? '已关闭' : reducedMotion ? '已减少' : '完整'}}</text></button>
       <button wx:if="{{isHost}}" class="panel-link" data-panel="steps" bindtap="openPanel">常用分值<text>{{quickSteps[0]}} / {{quickSteps[1]}} / {{quickSteps[2]}} / {{quickSteps[3]}} ›</text></button>

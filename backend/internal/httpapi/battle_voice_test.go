@@ -33,6 +33,9 @@ func voiceTestRoom(t *testing.T) (string, battlePost, func(int, int) score.Battl
 		seq++
 		c := score.BattleCommand{Action: action, Code: room.Code, Title: "语音桌", Name: fmt.Sprint("玩家", id), Limit: 8,
 			Cap: 10, Password: "5555", Yes: true, Version: room.Version, VoiceEpoch: room.VoiceEpoch, RequestID: fmt.Sprint(seq)}
+		if action == "leave" && room.Continue != nil {
+			c.Poll = room.Continue.ID
+		}
 		body, _ := json.Marshal(c)
 		req, _ := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 		req.Header.Set("X-Battle-Key", base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte(id)}, 32)))
@@ -167,7 +170,7 @@ func TestBattleVoice(t *testing.T) {
 	// A fresh deal following the lobby must not reuse a pending credential,
 	// even if all three players return to their previous seat.
 	oldTicket := post(11, "voice", other, 200).Ticket
-	for _, id := range []int{10, 11} {
+	for _, id := range []int{10, 12} {
 		other = post(id, "fold", other, 200).BattleView
 	}
 	other = post(10, "return", other, 200).BattleView
@@ -181,6 +184,23 @@ func TestBattleVoice(t *testing.T) {
 	}
 	denied(oldTicket, 403)
 	post(11, "voice", other, 200)
+
+	// Declining a rematch releases the seat and ends the old table's audio.
+	peer := dialScoreSocket(t, base, post(12, "voice", other, 200).Ticket)
+	roster(peer, 1, -1)
+	for other.Hand.Turn >= 0 {
+		other = post(10+other.Hand.Turn, "fold", other, 200).BattleView
+	}
+	other = post(10, "rematch", other, 200).BattleView
+	if !post(11, "leave", other, 200).Left {
+		t.Fatal("confirmed exit must release the seat")
+	}
+	closed(peer, 4002)
+	post(11, "sync", other, 403)
+	lobby := post(10, "sync", other, 200)
+	if lobby.Hand != nil || lobby.Continue != nil || len(lobby.Members) != 2 || len(lobby.Records) != 2 {
+		t.Fatal("expected both completed hands in the remaining players' lobby")
+	}
 }
 
 // One player's repeated connection failures must not lock out the whole Wi-Fi network.

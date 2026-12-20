@@ -230,7 +230,7 @@
             <text class="lobby-guest-pill">{{region.waiting}}</text>
           </view>
 
-          <view class="lobby-section-head">
+          <view class="lobby-section-head {{isHost ? 'lobby-member-head' : ''}}">
             <view class="lobby-section-title-group">
               <text class="lobby-section-title">{{isGeneral ? '房间成员' : '围桌牌友'}}</text>
               <text class="lobby-section-count">{{isGeneral ? '已到 ' + activePlayers + ' 人' : activePlayers + '/' + (room.maxPlayers || 4)}}</text>
@@ -242,7 +242,10 @@
               </button>
               <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-panel="steps" bindtap="openPanel">
                 <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"></view>
-                <text>{{isGeneral ? '常用分值 ' + quickSteps[0] + '/' + quickSteps[1] + '/' + quickSteps[2] + '/' + quickSteps[3] : '分值'}}</text>
+                <text class="lobby-step-values">{{isGeneral ? '常用分值 ' + quickSteps[0] + '/' + quickSteps[1] + '/' + quickSteps[2] + '/' + quickSteps[3] : '分值'}}</text>
+              </button>
+              <button class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
+                <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
               </button>
             </view>
           </view>
@@ -335,8 +338,8 @@
                 <view class="view-mode-tab {{scoreViewMode === 'list' ? 'view-mode-tab-active' : ''}}" data-mode="list" bindtap="switchScoreViewMode">榜单</view>
                 <view class="view-mode-tab {{scoreViewMode === 'table' ? 'view-mode-tab-active' : ''}}" data-mode="table" bindtap="switchScoreViewMode">牌桌</view>
               </view>
-              <button wx:if="{{canManageMahjongHandover}}" class="handover-text-action" bindtap="openMahjongHandover">
-                管理牌友<text wx:if="{{handoverPending && !handoverPending.expired && handoverPending.status === 'accepted'}}" class="handover-action-dot" aria-label="待确认换人"></text>
+              <button wx:if="{{isHost && !isGeneral}}" class="handover-text-action" bindtap="openMemberPanel">
+                成员管理<text wx:if="{{handoverPending && !handoverPending.expired && handoverPending.status === 'accepted'}}" class="handover-action-dot" aria-label="待确认换人"></text>
               </button>
               <button wx:elif="{{isGeneral}}" class="text-action" bindtap="toggleCompact">{{compactBoard ? '标准列表' : '紧凑列表'}}</button>
             </view>
@@ -592,6 +595,7 @@
   </view>
 
   <include src="./controls.wxml" />
+  <include src="/templates/room-members.wxml" />
   <view wx:if="{{handoverSheet && canManageMahjongHandover}}" class="sheet-mask handover-mask {{closingSheet === 'handoverSheet' ? 'fb-sheet-leaving' : ''}}" bindtap="closeMahjongHandover">
     <view class="settlement-sheet handover-sheet" catchtap="noop">
       <view class="sheet-handle"></view>

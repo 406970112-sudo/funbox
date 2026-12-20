@@ -105,10 +105,21 @@
   margin:.44vh auto 0;border-radius:36rpx;background:#eaf0ff;line-height:1
 }
 .clock-pill .seconds-value {font-size:1.14em}
-.clock-icon {position:relative;box-sizing:border-box;width:.88em;height:.88em;border:1.5px solid;border-radius:50%;margin-right:3rpx}
-.clock-icon::before,.clock-icon::after {content:"";position:absolute;left:50%;transform:translateX(-50%);border-radius:3rpx;background:currentColor}
-.clock-icon::before {top:-.31em;width:.37em;height:1.5px}
-.clock-icon::after {top:.07em;width:1.5px;height:.28em}
+/* 表冠和表圈共用整像素坐标，避免不同字号和屏幕倍率下断开。 */
+.clock-icon {
+  position:relative;flex:none;box-sizing:border-box;width:14px;height:14px;margin:4px 2px 0 0;
+  border:2px solid currentColor;border-radius:50%
+}
+.clock-icon::before {
+  content:"";position:absolute;top:-6px;left:50%;margin-left:-3px;width:6px;height:3px;
+  border-top:2px solid currentColor;border-radius:1px;
+  background:linear-gradient(currentColor,currentColor) center/2px 100% no-repeat
+}
+.clock-icon::after {
+  content:"";position:absolute;left:50%;bottom:calc(50% - 1px);margin-left:-1px;
+  width:2px;height:calc(50% - 1px);border-radius:2px;background:currentColor;
+  transform-origin:50% calc(100% - 1px);transform:rotate(30deg)
+}
 .dock.warn .clock-pill,.dock.last .clock-pill,.dock.expired .clock-pill {
   color:#fff;background:linear-gradient(var(--pill-top),var(--pill-base))
 }

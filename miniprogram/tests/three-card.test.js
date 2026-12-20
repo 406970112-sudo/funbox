@@ -286,6 +286,225 @@ test("换人行动或收到表决时收起更多菜单，同回合同步时保�
   assert.equal(page.data.moreOpen, false);
 });
 
+function rematchRoom(n = 3) {
+  const room = game(n, 1);
+  Object.assign(room.hand, { turn: -1, deadline: 0, winners: [0], reason: "比牌" });
+  room.records = [room.hand];
+  return { ...room, version: 10, now: 5000, rematch: { id: 10, yes: [0], no: -1, deadline: 35000 } };
+}
+
+const reply = value => ({ currentTarget: { dataset: { reply: value } } });
+
+test("3～8 人收到续局邀请，同意成功后回到牌桌，进度更新和重进都不再自动弹窗", async t => {
+  for (let n = 3; n <= 8; n++) {
+    const page = mountBattle(t);
+    const room = rematchRoom(n);
+    page.receive(room);
+    assert.equal(page.data.sheet, "poll");
+    assert.equal(page.data.hand.poll.people.length, n);
+    assert.equal(page.data.hand.next, "牌友" + (n - 1));
+    const accepted = { ...room, version: 11, now: 6000, rematch: { ...room.rematch, yes: [0, 1] } };
+    let finish;
+    page.api.send = () => new Promise(resolve => { finish = resolve; });
+    const sending = page.respond(reply("yes"));
+    assert.equal(page.data.sheet, "poll");
+    finish(accepted);
+    await sending;
+    assert.equal(page.data.sheet, "");
+    assert.equal(page.data.mode, "table");
+    assert.equal(page.data.hand.poll.canReply, false);
+    assert.equal(page.data.hand.poll.yes, 2);
+    assert.equal(page.data.left, 29);
+    const restored = mountBattle(t);
+    restored.receive(accepted);
+    assert.equal(restored.data.sheet, "");
+    const progress = n > 3 ? { ...accepted.rematch, yes: [0, 1, 2] } : accepted.rematch;
+    page.receive({ ...accepted, rematch: progress, version: 12, now: 7000 });
+    assert.equal(page.data.sheet, "");
+    assert.equal(page.data.hand.poll.yes, n > 3 ? 3 : 2);
+    page.open({ currentTarget: { dataset: { sheet: "poll" } } });
+    assert.equal(page.data.sheet, "poll");
+    page.receive({ ...accepted, rematch: progress, version: 13, now: 8000 });
+    assert.equal(page.data.sheet, "poll");
+    const next = game(n, 1);
+    next.hand.number = 2;
+    next.hand.deadline = 39000;
+    page.receive({ ...next, version: 14, now: 9000 });
+    assert.equal(page.data.sheet, "");
+    assert.equal(page.data.left, 30);
+  }
+});
+
+test("关掉续局弹窗不停止计时，同版本校时后仍按原截止时间同步退房", async t => {
+  const page = mountBattle(t);
+  const room = rematchRoom();
+  room.rematch.deadline = 36000;
+  const requests = [], messages = [];
+  wx.showToast = ({ title }) => messages.push(title);
+  page.api.send = async cmd => {
+    requests.push(cmd.action);
+    return { code: room.code, left: true, now: 36001 };
+  };
+  page.receive({ ...room, now: 12000 });
+  assert.equal(page.data.left, 24);
+  page.dismiss();
+  page.receive({ code: room.code, version: 10, now: 35500 });
+  assert.equal(page.data.left, 1);
+  assert.equal(page.data.sheet, "");
+  assert.deepEqual(requests, []);
+  page.offset = 36001 - Date.now();
+  page.tick();
+  assert.equal(page.data.left, 0);
+  await Promise.resolve();
+  assert.deepEqual(requests, ["sync"]);
+  assert.equal(page.room, null);
+  assert.equal(page.data.mode, "entry");
+  assert.match(messages[0], /超时/);
+});
+
+test("续局截止后不能用旧按钮继续或提交退出确认，房主和已同意者也同步超时结果", t => {
+  for (const me of [0, 1, 2]) {
+    const page = mountBattle(t);
+    const room = rematchRoom();
+    room.rematch = { ...room.rematch, deadline: 31000, yes: [0, 2] };
+    page.receive({ ...room, me, now: 30000 });
+    const actions = [];
+    page.send = action => actions.push(action);
+    page.sync = () => actions.push("sync");
+    if (me === 1) page.respond(reply("no"));
+    page.offset = 31000 - Date.now();
+    page.confirmRematchExit();
+    page.cancelRematchExit();
+    page.respond(reply("yes"));
+    page.tick();
+    assert.deepEqual(actions, ["sync"]);
+    if (me === 1) continue;
+    page.receive({
+      ...room, me: me === 0 ? 0 : 1, members: [room.members[0], room.members[2]], version: 12,
+      now: 32000, hand: null, rematch: null,
+    });
+    assert.equal(page.data.mode, "lobby");
+    assert.equal(page.data.sheet, "");
+    assert.equal(page.data.exitPoll, 0);
+  }
+});
+
+test("不继续先确认，返回邀请仍待回应，同桌同意后仍能确认且只退房一次", async t => {
+  const page = mountBattle(t);
+  const storage = new Map();
+  const events = [];
+  Object.assign(wx, {
+    getStorageSync: key => storage.get(key) || "",
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: key => storage.delete(key),
+    reLaunch({ url, success }) { events.push(url); success(); },
+    showToast({ title }) { events.push(title); },
+  });
+  const room = rematchRoom();
+  page.receive(room);
+  let finish;
+  page.api.send = cmd => {
+    events.push([cmd.action, cmd.poll, cmd.code]);
+    return new Promise(resolve => { finish = resolve; });
+  };
+  page.respond(reply("no"));
+  assert.deepEqual(events, []);
+  assert.equal(page.data.exitPoll, 10);
+  page.cancelRematchExit();
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.hand.poll.canReply, true);
+  assert.equal(page.data.exitPoll, 0);
+  page.respond(reply("no"));
+  page.receive({ ...room, version: 11, rematch: { ...room.rematch, yes: [0, 2] } });
+  const leaving = page.confirmRematchExit();
+  page.confirmRematchExit();
+  assert.deepEqual(events, [["leave", 10, "123456"]]);
+  assert.ok(storage.get("funboxRecentScoreRoomV1"));
+  finish({ left: true, code: room.code });
+  await leaving;
+  assert.deepEqual(events, [["leave", 10, "123456"], "/pages/index/index", "已退出房间"]);
+  assert.equal(page.room, null);
+  assert.equal(storage.has("funboxRecentScoreRoomV1"), false);
+  assert.deepEqual(storage.get(page.api.storage), {});
+});
+
+test("续局邀请更新或房主返回等待页后，旧确认不能退出房间", t => {
+  const page = mountBattle(t);
+  const room = rematchRoom();
+  const sent = [];
+  page.send = action => sent.push(action);
+  page.receive(room);
+  page.respond(reply("no"));
+  page.receive({ ...room, version: 12, rematch: { ...room.rematch, id: 12 } });
+  page.confirmRematchExit();
+  assert.equal(page.data.exitPoll, 0);
+  page.respond(reply("no"));
+  page.receive({ ...room, version: 13, hand: null, rematch: null });
+  page.confirmRematchExit();
+  assert.equal(page.data.exitPoll, 0);
+  assert.equal(page.data.mode, "lobby");
+  assert.deepEqual(sent, []);
+});
+
+test("续局退房失败时重新同步，仍在房间就保留选择，已离开才返回首页", async t => {
+  const page = mountBattle(t);
+  const room = rematchRoom();
+  page.receive(room);
+  const routes = [];
+  wx.reLaunch = ({ url }) => routes.push(url);
+  wx.showToast = () => {};
+  let left = false;
+  page.api.send = async cmd => {
+    if (cmd.action === "leave") throw { isNetworkError: true };
+    if (left) throw { code: "score_action_forbidden" };
+    return room;
+  };
+  page.respond(reply("no"));
+  await page.confirmRematchExit();
+  assert.deepEqual(routes, []);
+  assert.equal(page.data.busy, false);
+  assert.equal(page.data.exitPoll, 10);
+  assert.equal(page.room.code, "123456");
+  left = true;
+  await page.confirmRematchExit();
+  assert.deepEqual(routes, ["/pages/index/index"]);
+  assert.equal(page.room, null);
+});
+
+test("退房回执丢失，确认前发出的同步迟到也不能阻止返回首页", async t => {
+  const page = mountBattle(t);
+  const room = rematchRoom();
+  page.receive(room);
+  const routes = [];
+  wx.reLaunch = ({ url }) => routes.push(url);
+  wx.showToast = () => {};
+  let finishOldSync;
+  page.api.send = cmd => {
+    if (cmd.action === "leave") return Promise.reject({ isNetworkError: true });
+    if (!finishOldSync) return new Promise(resolve => { finishOldSync = resolve; });
+    return Promise.reject({ code: "score_action_forbidden" });
+  };
+  const oldSync = page.sync();
+  page.respond(reply("no"));
+  await page.confirmRematchExit();
+  finishOldSync(room);
+  await oldSync;
+  assert.deepEqual(routes, ["/pages/index/index"]);
+});
+
+test("同意续局和拒绝全场比牌仍直接回应原表决", t => {
+  const page = mountBattle(t);
+  const sent = [];
+  page.send = (action, fields) => sent.push([action, fields.yes, fields.poll]);
+  page.receive(rematchRoom());
+  page.respond(reply("yes"));
+  const next = game(3, 1);
+  Object.assign(next.hand, { number: 2, vote: { id: 15, yes: [0], no: -1 } });
+  page.receive({ ...next, version: 15 });
+  page.respond(reply("no"));
+  assert.deepEqual(sent, [["respond", true, 10], ["vote", false, 15]]);
+});
+
 test("行动栏按弃牌、比牌、加注、跟注排列，跟注显示应付分数并直接提交", () => {
   const markup = read(table + "index.wxml");
   const controls = markup.match(/<view wx:else class="turn-actions">([\s\S]*?)<\/view>/)?.[1] || "";
@@ -298,6 +517,76 @@ test("行动栏按弃牌、比牌、加注、跟注排列，跟注显示应付�
   const sheets = read(table + "sheets.wxml");
   assert.doesNotMatch(sheets, /普通跟注|sheet === 'bet'/);
   assert.match(sheets, /确认加注 {{price}} 分/);
+});
+
+test("弃牌先打开底部确认，取消不提交，连续确认只发送一次", async t => {
+  const page = mountBattle(t);
+  const room = game(4, 2);
+  room.hand.turn = room.me;
+  room.hand.players[2].paid = 3.5;
+  page.receive({ ...room, version: 4, now: 6000 });
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push([cmd.action, cmd.version]);
+    return { ...room, version: 5, now: 8000, hand: { ...room.hand, turn: 1 } };
+  };
+  wx.showModal = opts => opts.success({ confirm: false });
+  const fold = () => page.danger({ currentTarget: { dataset: { action: "fold" } } });
+  await fold();
+  assert.equal(page.data.sheet, "fold");
+  assert.equal(page.data.hand.mine.paid, 3.5);
+  assert.equal(page.data.left, 24);
+  page.dismiss();
+  await page.confirmFold();
+  assert.deepEqual(sent, []);
+
+  await fold();
+  page.receive({ ...room, version: 4, now: 8000 });
+  assert.equal(page.data.sheet, "fold");
+  assert.equal(page.data.left, 22);
+  await Promise.all([page.confirmFold(), page.confirmFold()]);
+  assert.deepEqual(sent, [["fold", 4]]);
+  assert.equal(page.data.sheet, "");
+});
+
+test("牌局版本变化或行动超时后，旧的弃牌确认不能提交", async t => {
+  const page = mountBattle(t);
+  const room = game(3);
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd.action);
+    return { ...room, version: 3, now: 30000, hand: { ...room.hand, turn: 2 } };
+  };
+  wx.showModal = opts => opts.success({ confirm: false });
+  page.receive({ ...room, version: 1, now: 0 });
+  await page.confirmExit("fold");
+  assert.equal(page.data.sheet, "fold");
+  page.receive({ ...room, version: 2, now: 5000 });
+  assert.equal(page.data.sheet, "");
+  await page.confirmFold();
+  await page.confirmExit("fold");
+  assert.equal(page.data.sheet, "fold");
+  page.receive({ ...room, version: 2, now: 30000 });
+  assert.equal(page.data.left, 0);
+  await page.confirmFold();
+  assert.deepEqual(sent, ["sync"]);
+});
+
+test("选比牌对手期间不能弃牌，取消比牌仍走原生确认", async t => {
+  const page = mountBattle(t);
+  const room = game(3);
+  room.hand.choosing = true;
+  page.receive({ ...room, version: 1, now: 0 });
+  page.dismiss();
+  const modals = [];
+  wx.showModal = opts => {
+    modals.push(opts.confirmText);
+    opts.success({ confirm: false });
+  };
+  await page.confirmExit("fold");
+  assert.equal(page.data.sheet, "");
+  await page.confirmExit("cancelDuel");
+  assert.deepEqual(modals, ["取消比牌"]);
 });
 
 test("闷牌跟当前档位，看牌后翻倍，封顶仍可跟注且不能打开加注", async t => {
@@ -490,7 +779,7 @@ test("两局汇总、含喜钱的净分、分钱尾差和对战海报使用同�
   r.hand = hand;
   r.records = [hand, { ...hand, number: 2 }];
   const data = project(r);
-  assert.equal(data.hand.next, "牌友2");
+  assert.equal(data.hand.next, "牌友0");
   assert.deepEqual(data.hand.players.map((p) => p.balance), [-3, 6, -3]);
   assert.equal(data.totals[0].bonus, 20);
   assert.equal(data.totals[0].net, 6);
@@ -731,7 +1020,7 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
     card: "card", chip: "chip", felt: "blue-table", pot: "pot", champion: "champion", dealer: "dealer-crown",
     alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", look: "look-eye",
   };
-  for (const file of [table + "index.wxml", table + "lobby.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/score-scan.wxml"]) {
+  for (const file of [table + "index.wxml", table + "lobby.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/battle-avatar.wxml", "templates/score-scan.wxml"]) {
     const markup = read(file);
     for (const [, src] of markup.matchAll(/<image\b[^>]*?\bsrc="([^"]+)"/g)) {
       if (!src.startsWith("{{")) {
@@ -885,7 +1174,10 @@ test("等待、牌桌、播报和战绩按本人 ID 使用本机头像，图片�
       assert.match(read(table + file), /<import src="\.\/fragments\.wxml"/);
       assert.match(read(table + file), /is="battle-avatar".*avatarUrl, avatarFallbackUrl, failedAvatars/);
     }
-    const fragments = read(table + "fragments.wxml");
+    for (const file of ["index", "lobby", "sheets", "fragments", "voice", "chat"]) {
+      assert.ok(read(table + file + ".wxml").includes('<import src="/templates/battle-avatar.wxml"'));
+    }
+    const fragments = read("templates/battle-avatar.wxml");
     assert.match(fragments, /p.id === self.id && avatarUrl/);
     assert.match(fragments, /data-src="{{avatarUrl}}".*binderror="handleAvatarError"/);
     assert.match(fragments, /p.photo && failedAvatars\[p.id\].src !== p.image.*src="{{p.image}}"/);
@@ -1365,7 +1657,7 @@ test("八人桌比牌只在播报卡显示双方，整桌保留原座次且胜�
   assert.deepEqual(seats(), positions);
 });
 
-test("三到八人从每个座位看到相同的发牌顺序，按上局第一位赢家的成员身份定位", () => {
+test("三到八人从每个座位都看到从上局第一位赢家的下家开始逆时针发三圈", () => {
   for (let n = 3; n <= 8; n++) {
     for (let me = 0; me < n; me++) {
       const room = game(n, me);
@@ -1375,7 +1667,8 @@ test("三到八人从每个座位看到相同的发牌顺序，按上局第一�
       previous.players.unshift(previous.players.pop());
       room.records = [previous];
       room.hand.number++;
-      room.hand.events = [{ kind: "deal", seat: 0, pot: n, at: 1234 }];
+      room.hand.turn = n - 2;
+      room.hand.events = [{ kind: "deal", seat: room.hand.turn, pot: n, at: 1234 }];
       const hand = project(room).hand;
       const [notice] = announcements(hand, room.hand.events, 0);
       const fx = boardEffect(hand, room.hand.events, notice);
@@ -1383,7 +1676,9 @@ test("三到八人从每个座位看到相同的发牌顺序，按上局第一�
       assert.equal(notice.seat, n - 1);
       assert.equal(fx.dealerName, room.members[n - 1].name);
       assert.equal(fx.chips.length, n);
-      assert.deepEqual(fx.cards.map(c => c.seat), Array.from({ length: 3 * n }, (_, i) => i % n));
+      const order = Array.from({ length: n - 1 }, (_, i) => n - 2 - i).concat(n - 1);
+      assert.deepEqual(fx.cards.map(c => c.seat), [...order, ...order, ...order]);
+      assert.ok(hand.others.find(p => p.i === (me + n - 1) % n).x > 50);
       assert.deepEqual(fx.cards.filter(c => c.seat === me).map(c => c.slot), [-1, 0, 1]);
       assert.equal(fx.cards.filter(c => c.style.includes("--end:var(--hero)")).length, 3);
       previous.players[0].id = 99;

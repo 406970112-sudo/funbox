@@ -1,3 +1,5 @@
+const { nextSeat } = require("./view");
+
 // Everything below is derived from the public hand ledger. Coordinates are
 // board percentages; --u, --fan-y and --hero are resolved by WXSS on each phone.
 const columns = [
@@ -86,9 +88,10 @@ function deal(hand, fx) {
   const source = p ? [p.x + (50 - p.x) * 0.29 + "%", "calc(" + p.y + "% + var(--fan-y))"] : ["50%", "78%"];
   fx.deck = at(...source);
   fx.dealerName = hand.players[dealer].name;
+  let seat = dealer;
   for (let j = 0; j < n * 3; j++) {
-    const seat = (dealer + j + 1) % n,
-      mine = seat === hand.mine.i,
+    seat = nextSeat(seat, n);
+    const mine = seat === hand.mine.i,
       slot = Math.floor(j / n) - 1;
     const [x, y] = position(hand, seat);
     const width = mine ? "var(--hero)" : "var(--mini)";

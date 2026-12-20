@@ -55,7 +55,7 @@ function derivePoker(room, selfId, flags = {}) {
       stateText, deltaText: formatScore(p.deltaPoints), bonusText: formatScore(p.bonusPoints), gameText: formatScore(p.gamePoints),
     };
   };
-  const seated = participants.filter(p => (p.seatStatus || 'seated') === 'seated' && p.status !== 'left');
+  const seated = participants.filter(p => (p.seatStatus || 'seated') === 'seated' && p.status !== 'left' && p.status !== 'removed');
   const seats = betweenHands ? seated.map((p, i) => ({
     ...p, name: p.displayName, position: i + 1, isSelf: p.id === selfId, stateText: '已入座', scoreText: formatScore(p.totalPoints),
   })) : players.map(row);
@@ -89,7 +89,7 @@ function derivePoker(room, selfId, flags = {}) {
     canRejoin: betweenHands && !locked && self?.seatStatus === 'left',
     members: participants.map(p => ({
       ...p, scoreText: formatScore(p.totalPoints), money: settled ? formatCNY(p.amountCents) : '',
-      seatLabel: p.seatStatus === 'pending' ? '待入座' : p.seatStatus === 'left' ? '已离场' : '已入座',
+      seatLabel: p.status === 'removed' ? '已移出' : p.seatStatus === 'pending' ? '待入座' : p.seatStatus === 'left' ? '已离场' : '已入座',
     })),
     ledger: history.slice().reverse().map(h => ({ ...h, rows: (h.players || []).map(row) })),
   };
