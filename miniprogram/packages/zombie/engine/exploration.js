@@ -357,7 +357,7 @@ module.exports = function installExploration(game) {
                 : game.defense.code === 'save'
                   ? '掩护撤离'
                   : '击退犬群',
-            desc: game.defense.inside ? '至少一人守在蓝圈内' : '离开范围 · 进度暂停',
+            desc: game.defense.inside ? '至少一人守在蓝圈内' : '进度暂停 · 回到蓝圈内',
             progress: game.defense.time / 6,
             defense: true
           }
@@ -365,16 +365,17 @@ module.exports = function installExploration(game) {
     )
   }
   function outingArt() {
-    if (!game.outing || game.raid) return
+    if (!game.outing || game.chief || game.raid) return
+    if (game.job) return game.jobPaint()
     c.save()
     const t = game.elapsed,
       pulse = math.sin(t * 4)
     for (const s of game.sites) {
       if (
+        (game.defense && s !== game.defense.site) ||
         !game.visible(s, 139) ||
         (s.type === 3 && !atlas.clue && dist(p, s) > 180) ||
-        (s.type && s.complete) ||
-        s === game.job?.site
+        (s.type && s.complete)
       )
         continue
       const x = s.x,
@@ -388,15 +389,21 @@ module.exports = function installExploration(game) {
       const r = s === game.defense?.site ? 115 : s.type === 2 ? 35 : 46
       c.save()
       c.translate(x, y)
-      const col = ['#ffd83f', '#ff9163', '#7de6ff', '#ffd043'][s.type]
-      game.oval(0, 0, r, r, '#177dcd30')
+      const col = game.defense ? '#64ddff' : ['#ffd83f', '#ff9163', '#7de6ff', '#ffd043'][s.type]
+      game.oval(0, 0, r, r, game.defense ? '#0c90ff36' : '#177dcd30')
       dashPath(c, [9, 6])
       c.lineDashOffset = -t * 28
       c.beginPath()
-      c.arc(0, 0, r + 2 * pulse, 0, TAU)
-      game.stroke('#392d5680', 6)
+      c.arc(0, 0, game.defense ? r : r + 2 * pulse, 0, TAU)
+      game.stroke(game.defense ? '#134e90' : '#392d5680', 6)
       game.stroke(col, 3)
       dashPath(c, [])
+      // The mission strip already names the drop. Keep the defense radius
+      // clear so the defending player and incoming enemies stay visible.
+      if (game.defense) {
+        c.restore()
+        continue
+      }
       if (s.type) game.sprite(s.type === 3 ? 158 : s.art, 0, -42 + pulse * 4, 83)
       if (!s.complete && active) game.glint(9, -27, 7 + pulse * 3, white)
       const line = s.complete ? '已搜完' : s.name,
@@ -406,7 +413,6 @@ module.exports = function installExploration(game) {
       game.text(line, 0, dy + 4, white)
       c.restore()
     }
-    game.jobPaint()
     c.restore()
   }
   function acceptArrival() {

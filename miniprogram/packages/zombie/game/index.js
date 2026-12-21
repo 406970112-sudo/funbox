@@ -200,10 +200,6 @@ Page(
       this.configureAudio()
       this.mixer.play('tap')
     },
-    setMode(e) {
-      this.pref.twin = eventIndex(e, 'mode') === 1
-      this.save()
-    },
     editSeat(e) {
       this.seat = eventIndex(e, 'no')
       if (this.room && this.role !== this.seat) return
@@ -289,7 +285,7 @@ Page(
           canvas: this.canvas,
           art: this.art,
           dpr: 2,
-          settings: { numbers: true, shake: true },
+          settings: { numbers: this.pref.numbers, shake: this.pref.shake },
           sfx: (key) => this.mixer.play(key)
         },
         config
@@ -389,6 +385,13 @@ Page(
         y: ((t.y == null ? t.clientY - top : t.y) * 780) / height
       }))
       this.display.touch(kind, touches, this.run, this.role, (cmd, v, y) => {
+        // Visual preferences belong to this device, even in a shared run.
+        if (cmd === 'numbers' || cmd === 'shake') {
+          this.pref[cmd] = !this.pref[cmd]
+          this.run.options.settings[cmd] = this.pref[cmd]
+          this.save()
+          return
+        }
         if (cmd === 'leave') {
           const room = this.room
           wx.showModal({

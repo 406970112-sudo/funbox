@@ -119,7 +119,6 @@
           </view>
           <view class="h-line"><text class="h-grow">显示当前牌型</text><switch color="#2d5bff" data-key="hints" checked="{{hints}}" bindchange="preference"/></view>
           <view class="h-line"><text class="h-grow">减少动效</text><switch color="#2d5bff" data-key="reduced" checked="{{reduced}}" disabled="{{!!motionClass}}" bindchange="preference"/></view>
-          <view class="h-line"><text class="h-grow">桌上聊天气泡</text><switch color="#2d5bff" checked="{{chatShowBubbles}}" bindchange="toggleChatBubbles"/></view>
         </block>
         <block wx:elif="{{sheet === 'leave' || sheet === 'close'}}">
           <view class="h-summary">{{sheet === 'close' ? '取消后房间邀请失效，不产生战绩。' : vote && !viewer ? '确认退出会取消本次续局，保留已完成的手。' : !viewer && hand && !hand.ended ? '确认后系统将自动过牌或弃牌，本手结清后释放座位。结手前可以撤销。' : '离座后可凭邀请或房号密码重新加入。原身份重进会保留累计分。'}}</view>

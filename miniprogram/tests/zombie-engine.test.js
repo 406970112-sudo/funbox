@@ -212,6 +212,51 @@ test('联机分头走位时 2P 始终在自己的视区内，过场、队长视�
   engine.stop()
 })
 
+test('密集联射限制同屏数字，首领战隐藏电台地名，保留暴击和受伤提示', () => {
+  const { engine, canvas } = fixture({
+    duo: true,
+    together: true,
+    kit: { gun: 7, skill: 0, density: 2 },
+    mateKit: { gun: 6, skill: 3 },
+    syncSeed: 4,
+    questSeed: 4
+  })
+  let count = 0,
+    critical = false,
+    hurt = false,
+    raid = false
+  const stations = engine.stats().stations.map((m) => m.title)
+  canvas.getContext('2d').strokeText = (value) => {
+    if (/^\d+!?$/.test(value)) count++
+    if (/^\d+!$/.test(value)) critical = true
+    if (/^-\d+$/.test(value)) hurt = true
+    if (raid) assert.ok(!stations.includes(value), value)
+  }
+  engine.select(0)
+  for (let i = 0; i < 600; i++) {
+    if (i % 110 === 0) {
+      engine.ultimate()
+      engine.ultimate(true)
+    }
+    if (i % 45 === 0 || i === 11) {
+      engine.power()
+      engine.mateCast()
+    }
+    engine.step(dt)
+    const s = engine.stats()
+    if (s.raid?.mode) engine.raidSkip()
+    if (i % 4 !== 1) continue
+    count = 0
+    raid = !!s.raid
+    engine.render()
+    assert.ok(count <= (raid ? 3 : 4), '同屏伤害数字 ' + count)
+  }
+  assert.ok(raid, '未触发电台首领战')
+  assert.ok(critical, '未显示暴击数字')
+  assert.ok(hurt, '未显示受伤提示')
+  engine.stop()
+})
+
 test('三选一可暂缓和重抽，已触发的组合能进化武器', () => {
   const { engine: g } = fixture({ kit: { gun: 6, skill: 0, density: 0 } })
   assert.equal(advance(g, 10).elapsed, 0)
@@ -437,7 +482,7 @@ function compareTimeline(options, ticks = 900) {
         if (s.raid?.choice) {
           game.raidTake((s.raid.phase - 1) * 3 + 1)
         }
-        if (s.ask && game.claim()) {
+        if (s.canClaim && game.claim()) {
           game.roll()
           game.upgrade(game.stats().offers[0])
         }

@@ -14,7 +14,7 @@
   font-size:calc(var(--chat-icon) * .78);line-height:1
 }
 
-/* 桌面入口与 1 秒速发触发胶囊 */
+/* 桌面聊天与速发入口 */
 .chat-entry {right:var(--voice-inset);--chat-icon:calc(var(--voice-key) * .84)}
 .chat-entry .chat-art {margin-bottom:4%}
 .chat-entry .chat-art,.chat-header .chat-art {filter:drop-shadow(0 2px 2px #14439229)}
@@ -25,54 +25,56 @@
   border:1.5px solid white;box-shadow:0 2px 4px #12336344
 }
 .chat-saved {background:linear-gradient(#fff4aa,#ffcd53);color:#744305;font-size:.88em}
-.chat-muted-dot {
-  position:absolute;left:-2%;top:-3%;width:16px;height:16px;border-radius:50%;
-  background:#3b4d6d;border:1.5px solid white;box-shadow:0 1px 4px #0e244c44;
-  display:flex;align-items:center;justify-content:center;box-sizing:border-box
-}
-.chat-muted-dot view {width:8px;height:2px;background:#fff;border-radius:2px;transform:rotate(-42deg)}
+.board {--chat-key-top:calc(max(34px,5%) + var(--voice-key) * 1.15)}
 button.chat-quick-trigger {
-  position:absolute;right:var(--voice-inset);
-  bottom:calc(clamp(7px,calc(3% + var(--hero) * .57 - var(--voice-key) * .575),6%) + var(--voice-key) * 1.15 + 5px);
-  z-index:9;min-width:var(--voice-key);height:22px;padding:0 7px;border-radius:20px;
-  display:flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;
-  background:linear-gradient(160deg,#ffe98a,#ffbe3b);color:#6a3400;
-  font-size:10.5px;font-weight:780;border:1.5px solid #fff;box-shadow:0 2px 6px #0f2c683d
+  position:absolute;z-index:9;bottom:var(--chat-key-top);
+  right:max(3px,calc(var(--voice-inset) + var(--voice-key) * .5 - 30px));
+  width:60px;height:44px;display:flex;align-items:center;justify-content:center;overflow:visible
 }
-.chat-quick-trigger .chat-flash {width:9px;height:11px}
+.chat-quick-label {
+  width:56px;height:28px;box-sizing:border-box;border:1.5px solid white;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  background:linear-gradient(#fff,#deecff);box-shadow:0 2px 6px #0f2c683d;
+  color:#2254db;font-size:12px;font-weight:720
+}
+.chat-quick-label .chat-flash {width:11px;height:13px}
+.chat-quick-label .bar-arrow {margin-right:2px}
+button.chat-entry.chat-raised,button.chat-quick-trigger.chat-raised {z-index:23}
+.chat-raised .chat-quick-label {color:white;background:linear-gradient(#437dff,#2751ed)}
 
-/* 1 秒速发浮条（贴右边展开，不遮挡牌面与底栏） */
+/* 浮层相对牌桌定位，底边避开手牌和速发入口。 */
 .chat-quick-mask {position:fixed;inset:0;z-index:22;background:transparent}
 .chat-quick-dock {
-  position:absolute;right:max(10px,var(--voice-inset));
-  bottom:calc(clamp(86px,17vh,148px) + env(safe-area-inset-bottom));
-  display:flex;flex-direction:column;align-items:flex-end;gap:7px
+  position:absolute;z-index:23;right:max(8px,var(--voice-inset));
+  bottom:max(calc(3% + var(--hero) * 1.44 + 10px),calc(var(--chat-key-top) + 50px));
+  width:clamp(140px,39vw,152px);border-radius:16px;background:#fff;
+  box-shadow:0 6px 18px #071c484d;transform-origin:90% 100%
 }
-.battle:not(.motion-reduced) .chat-quick-dock {animation:chat-quick-in .18s cubic-bezier(.22,1,.36,1)}
-@keyframes chat-quick-in {from{opacity:0;transform:translateY(10px) scale(.94)}}
+.chat-quick-dock::after {
+  content:"";position:absolute;right:20px;bottom:-4px;width:9px;height:9px;background:white;transform:rotate(45deg)
+}
+.battle:not(.motion-reduced) .chat-quick-dock {animation:chat-quick-in .16s ease-out}
+@keyframes chat-quick-in {from{opacity:0;transform:translateY(5px) scale(.96)}}
 .chat-dock-phrases {
-  width:176px;padding:7px;border-radius:18px;box-sizing:border-box;
-  background:rgba(14,39,90,.92);border:1px solid rgba(255,255,255,.28);
-  box-shadow:0 10px 26px rgba(7,22,58,.42);display:flex;flex-direction:column;gap:5px
+  background:linear-gradient(145deg,#1a417e,#102c5a);border-radius:16px 16px 0 0;
+  box-shadow:inset 0 0 0 1px #ffffff47;overflow:hidden
 }
-.chat-dock-head {display:flex;align-items:center;justify-content:space-between;padding:0 4px 2px}
-.chat-dock-title {display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#cfe2ff}
-.chat-dock-title .chat-flash {width:10px;height:12px;color:#ffd866}
-button.chat-dock-close {width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#cfe2ff;font-size:16px}
 button.chat-dock-phrase {
-  --chat-icon:22px;width:100%;height:34px;padding:0 9px;border-radius:12px;box-sizing:border-box;
-  display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);color:white;
-  font-size:12.5px;font-weight:620;text-align:left
+  --chat-icon:25px;width:100%;height:36px;padding:0 12px;border-radius:0;box-sizing:border-box;
+  display:flex;align-items:center;gap:8px;color:white;font-size:13px;font-weight:620;white-space:nowrap
 }
-button.chat-dock-phrase text {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-button.chat-dock-pressed {background:rgba(255,255,255,.28)}
-.chat-dock-stickers {
-  padding:6px;border-radius:18px;background:rgba(255,255,255,.96);border:1px solid white;
-  box-shadow:0 8px 22px rgba(7,22,58,.32);display:flex;align-items:center;gap:4px
-}
+button.chat-dock-phrase + button.chat-dock-phrase {border-top:1px solid #ffffff24}
+button.chat-dock-phrase.chat-dock-pressed {background:#ffffff29}
+.chat-dock-stickers {display:flex;align-items:center;padding:2px}
 button.chat-dock-face {
-  --chat-icon:32px;width:38px;height:38px;border-radius:12px;
+  --chat-icon:29px;width:25%;height:40px;border-radius:12px;
   display:flex;align-items:center;justify-content:center
+}
+.chat-dock-face.chat-pressed {background:#dceaff}
+@media(max-height:525px) {
+  .board {--chat-key-top:calc(26px + var(--voice-key) * 1.15)}
+  button.chat-dock-phrase {height:31px;--chat-icon:22px}
+  button.chat-dock-face {height:32px;--chat-icon:26px}
 }
 
 /* 手牌上方 2 行半透明轻弹幕（多人桌完整可读，不因播报闪灭） */
@@ -90,7 +92,7 @@ button.chat-dock-face {
 @keyframes chat-danmaku-in {from{opacity:0;transform:translateX(12px)}}
 .chat-danmaku-face {width:18px;height:18px;border-radius:50%;flex:none;border:1px solid rgba(255,255,255,.85);background:#dbeaff}
 .chat-danmaku-name {color:#bdd6ff;font-weight:650;max-width:68px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
-.chat-danmaku-ico {--chat-icon:17px;flex:none}
+.chat-danmaku-ico {--chat-icon:22px;flex:none}
 .chat-danmaku-text {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:560}
 button.chat-danmaku-echo {
   flex:none;height:18px;padding:0 6px;border-radius:12px;margin-left:2px;
@@ -165,7 +167,7 @@ button.chat-danmaku-echo {
   padding:3px 2vw;gap:3px;border-radius:13px;font-size:clamp(11px,3vw,12px);line-height:1.25;text-align:left
 }
 .chat-pop.pop-self::before {left:18px;top:auto;bottom:-4px;margin-top:0;background:#f0f6ff}
-.pop-self.pop-sticker {padding:3px;--chat-icon:26px}
+.pop-self.pop-sticker,.chat-pop.pop-self.pop-compact {padding:3px;--chat-icon:24px}
 .pop-self.pop-quick {--chat-icon:clamp(18px,5vw,22px)}
 .pop-self.pop-dealer {bottom:calc(100% + 14rpx)}
 @media(max-height:525px) {
@@ -175,104 +177,95 @@ button.chat-danmaku-echo {
 /* 完整聊天抽屉 */
 .mask.chat-mask {z-index:24;background:transparent}
 .mask.chat-mask.chat-mask-typing {background:rgba(10,28,64,.26)}
+/* 留出四条单行消息的空间，输入栏和底部安全区单独计算。 */
 .chat-panel {
-  position:absolute;left:0;right:0;top:46%;bottom:0;display:flex;flex-direction:column;box-sizing:border-box;
-  color:var(--ink);overflow:hidden;border-radius:24px 24px 0 0;background:white;
+  --chat-safe:max(12px,env(safe-area-inset-bottom));--chat-row:42px;--chat-gap:3px;--chat-compose:44px;
+  position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;box-sizing:border-box;
+  height:calc(50px + var(--chat-row) * 4 + 4px + 40px + 56px + var(--chat-compose) + var(--chat-safe));
+  max-height:52%;color:var(--ink);overflow:hidden;border-radius:22px 22px 0 0;
+  background:linear-gradient(115deg,#f1f6ff,#e4efff);
   box-shadow:0 -5px 22px #15376e29;transition:opacity .15s ease
 }
 .chat-panel.chat-typing {
-  top:auto;overflow:visible;background:transparent;border-radius:0;box-shadow:none
+  height:auto;max-height:none;overflow:visible;background:transparent;border-radius:0;box-shadow:none
 }
 .battle:not(.motion-reduced) .chat-panel {animation:voice-up .22s ease-out}
 .chat-panel.chat-glance {opacity:.08}
-.chat-quick-only {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.chat-quick-only {--chat-compose:0px}
+.chat-quick-only .chat-picker {padding-bottom:var(--chat-safe)}
 
-.chat-pulse,.chat-pulse-left,.chat-pulse-btn,.chat-header,.chat-heading,.chat-mode-pill,.chat-post,.chat-bubble-row,
-.chat-tabs,.chat-tab,.chat-autoclose,.chat-fold,.chat-footer,.chat-input,.chat-input button,.chat-options button,
-.chat-empty,.chat-divider,.chat-round-divider,.chat-phrase,.chat-peek,.chat-typing-pulse,.chat-typing-row {
+.chat-pulse,.chat-pulse-btn,.chat-header,.chat-heading,.chat-post,.chat-bubble-row,
+.chat-tabs,.chat-tab,.chat-autoclose,.chat-fold,.chat-footer,.chat-input,.chat-input button,
+.chat-empty,.chat-sender,.chat-round-divider,.chat-phrase,.chat-peek,.chat-typing-pulse,.chat-typing-row {
   display:flex;align-items:center
 }
 
-/* 顶部牌局脉搏条 & 按住看桌 */
-.chat-pulse {
-  flex:none;justify-content:space-between;gap:8px;padding:7px 12px;box-sizing:border-box;
-  background:#f1f6ff;border-bottom:1px solid #e1ebfb;color:#1e3a70;font-size:12px;font-weight:620
+/* 标题与行动提示共用一栏，回到最新不覆盖聊天记录。 */
+.chat-header {
+  --chat-icon:18px;flex:none;height:50px;padding:0 5px 0 13px;gap:5px;
+  box-sizing:border-box;white-space:nowrap;border-bottom:1px solid #dce7f8
 }
-.chat-pulse-turn {background:linear-gradient(90deg,#f59e0b,#ea580c);border-bottom-color:transparent;color:white}
-.chat-pulse-left {min-width:0;gap:6px;flex:1}
-.chat-pulse-dot {width:7px;height:7px;border-radius:50%;background:#f59e0b;flex:none}
-.chat-pulse-turn .chat-pulse-dot {background:white}
+.chat-info {flex:1;min-width:0}
+.chat-heading {gap:5px;height:22px;font-size:13.5px;font-weight:740}
+.chat-count {color:#5b7499;font-size:11.5px;font-weight:560}
+button.chat-latest {font-size:11.5px;color:#2453d8;line-height:22px;font-weight:650;padding:0 3px}
+.chat-pulse {gap:5px;height:18px;font-size:11.5px;font-weight:570;color:#355389}
+.chat-pulse-dot {width:6px;height:6px;border-radius:50%;background:#f59e0b;flex:none}
 .chat-pulse-copy {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .chat-pulse-sec {
-  flex:none;padding:1px 7px;border-radius:12px;background:white;color:var(--blue,#2d5bff);
-  font-size:11px;font-weight:760;font-variant-numeric:tabular-nums
+  flex:none;color:var(--blue,#2d5bff);font-size:11.5px;font-weight:760;font-variant-numeric:tabular-nums
 }
-.chat-pulse-turn .chat-pulse-sec {background:rgba(255,255,255,.24);color:white}
+.chat-pulse-turn {background:linear-gradient(90deg,#dd650c,#d84c0c);color:white;border-bottom-color:transparent}
+.chat-pulse-turn .chat-pulse,.chat-pulse-turn .chat-count,.chat-pulse-turn .chat-pulse-sec,
+.chat-pulse-turn button.chat-latest,.chat-pulse-turn button.chat-close {color:white}
+.chat-pulse-turn .chat-pulse-dot {background:white}
 button.chat-pulse-btn {
-  flex:none;height:26px;padding:0 9px;border-radius:14px;gap:5px;
-  background:white;color:#355389;border:1px solid #d7e4fb;font-size:11.5px;font-weight:680
+  flex:none;height:29px;padding:0 9px;border-radius:16px;gap:5px;
+  background:#ffffffba;color:#355389;border:1px solid #d7e4fb;font-size:11.5px;font-weight:650
 }
-button.chat-pulse-go {background:white;color:#d9530c;border-color:white;font-weight:760}
+button.chat-pulse-go {background:white;color:#bc4307;border-color:white;font-weight:760}
+button.chat-close {width:36px;height:40px;line-height:38px;color:#526c91;font-size:23px;font-weight:500}
 .chat-eye {
   position:relative;width:13px;height:8px;border:1.5px solid currentColor;border-radius:50%;
   display:flex;align-items:center;justify-content:center;box-sizing:border-box
 }
 .chat-eye::after {content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
 
-/* 清爽标题栏 */
-.chat-header {
-  position:relative;--chat-icon:clamp(22px,6.4vw,26px);flex:none;height:44px;padding:4px 8px 0 14px;
-  box-sizing:border-box;background:white;white-space:nowrap;border-bottom:1px solid #eef3fb
-}
-.chat-handle {position:absolute;top:4px;left:50%;margin-left:-16px;width:32px;height:3.5px;border-radius:6px;background:#cbd6e6}
-.chat-heading {gap:6px;font-size:clamp(14px,4vw,16px);font-weight:740}
-.chat-count {color:#5b7499;font-size:12px;font-weight:620}
-button.chat-mode-pill {
-  margin-left:auto;height:28px;padding:0 10px;border-radius:16px;gap:5px;
-  background:#eaf1ff;color:var(--blue,#2d5bff);font-size:11.5px;font-weight:680
-}
-button.chat-mode-pill.chat-mode-mute {background:#eef2f7;color:#62748e}
-.chat-mode-dot {width:6px;height:6px;border-radius:50%;background:currentColor}
-.chat-header .voice-x {width:36px;height:36px;justify-content:center;margin-left:4px}
-.chat-header .voice-x view {width:26px;height:26px;line-height:24px;font-size:20px;color:#5a6f91;background:#f2f5fa;box-shadow:none}
-
 /* 消息流（稳定不随 Tab 跳变 + 局数分隔 + +1 复读 + 乐观态） */
-.chat-history {flex:1;min-height:0;position:relative;background:linear-gradient(115deg,#eef4ff,#e4efff)}
+.chat-history {flex:1;min-height:0;position:relative}
 .chat-feed {height:100%}
-.chat-tail {height:6px}
-.chat-line {padding:0 3.5vw 6px}
-.chat-line:first-child {padding-top:8px}
+.chat-tail {height:3px}
+.chat-line {padding:0 3.5vw var(--chat-gap)}
+.chat-line:first-child {padding-top:1px}
 .chat-empty {
   --chat-icon:32px;height:100%;flex-direction:column;justify-content:center;gap:3px;
   color:#425e89;font-size:14px
 }
 .chat-empty text {font-size:11.5px;color:#617492}
-.chat-round-divider,.chat-divider {justify-content:center;gap:8px;margin:4px 0 8px;font-size:11px;color:#657b9e;font-weight:560}
-.chat-round-divider::before,.chat-round-divider::after,.chat-divider::before,.chat-divider::after {
+.chat-round-divider {justify-content:center;gap:8px;height:18px;margin:0 0 3px;font-size:11px;color:#657b9e;font-weight:560}
+.chat-round-divider::before,.chat-round-divider::after {
   content:"";background:#d2e0f5;width:15vw;height:1px
 }
-.chat-divider {color:#3261ea}
-.chat-post {align-items:flex-start;gap:8px}
+.chat-post {min-height:calc(var(--chat-row) - var(--chat-gap));align-items:flex-start;gap:8px}
 .chat-face {
   display:block;box-sizing:border-box;flex:none;width:30px;height:30px;border-radius:50%;
   border:1.5px solid white;box-shadow:0 2px 5px #22468324;background:#dbeaff
 }
-.chat-copy {max-width:79%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-.chat-mine {flex-direction:row-reverse}
+.chat-copy {max-width:79%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.chat-mine {flex-direction:row-reverse;align-items:center}
 .chat-mine .chat-copy {align-items:flex-end}
-.chat-name {
-  max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:1px;
-  font-size:11px;line-height:14px;color:#526687;font-weight:540
-}
+.chat-sender {max-width:100%;gap:5px;font-size:11px;line-height:12px;color:#526687;font-weight:540}
+.chat-name {max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-new {flex:none;color:#2453d8;font-weight:650}
 .chat-bubble-row {gap:6px;max-width:100%}
 .chat-mine .chat-bubble-row {flex-direction:row-reverse}
 .chat-words {
   box-sizing:border-box;min-width:0;max-width:100%;font-size:14px;line-height:20px;font-weight:500;word-break:break-all;
-  padding:5px 12px;background:white;border-radius:5px 14px 14px 14px;box-shadow:0 1px 2px #213a730a,0 2px 6px #1834630a
+  padding:3px 11px;background:white;border-radius:5px 14px 14px 14px;box-shadow:0 1px 2px #213a730a,0 2px 6px #1834630a
 }
-.chat-phrase {--chat-icon:24px;gap:6px;padding:3px 11px 3px 6px}
+.chat-phrase {--chat-icon:22px;gap:6px;padding:2px 11px 2px 6px}
 .chat-mine .chat-words {color:white;background:linear-gradient(145deg,#437dff,#2751ed);border-radius:14px 5px 14px 14px;box-shadow:0 2px 5px #284ba525}
-.chat-sticker {--chat-icon:38px;padding:3px;border-radius:14px;background:rgba(255,255,255,.72);box-shadow:0 1px 4px #1d3f7a12}
+.chat-sticker {--chat-icon:26px}
 button.chat-echo-btn {
   flex:none;height:22px;padding:0 8px;border-radius:12px;background:white;color:#2c5cf5;
   border:1px solid #d5e4ff;font-size:11px;font-weight:760;box-shadow:0 1px 3px #173a7a14;
@@ -284,69 +277,55 @@ button.chat-retry-btn {
   flex:none;height:22px;padding:0 8px;border-radius:12px;background:#fee2e2;color:#c92a2a;
   font-size:11px;font-weight:720;display:flex;align-items:center;justify-content:center
 }
-button.chat-latest {
-  position:absolute;bottom:8px;right:12px;font-size:12px;background:white;color:#305ff9;
-  box-shadow:0 2px 8px #15387926;border-radius:16px;padding:6px 11px;font-weight:620
-}
 
-/* 选择区：2 行横向快捷语胶囊流 + 分类表情网格 */
-.chat-picker {flex:none;background:white;padding:0 3vw;border-top:1px solid #e7effb}
-.chat-tabs {gap:8px;height:38px;border-bottom:1px solid #eef3fb;box-sizing:border-box}
+/* 快捷语和表情共用等高的单行选择区。 */
+.chat-picker {flex:none;background:white;padding:0 3vw}
+.chat-tabs {gap:6px;height:40px;border-bottom:1px solid #eef3fb;box-sizing:border-box}
 button.chat-tab,button.chat-fold {position:relative;height:100%;justify-content:center;color:#637596}
 button.chat-tab {font-size:14px;font-weight:650;gap:5px;padding:0 6px}
 button.chat-selected {color:var(--blue,#2d5bff)}
 .chat-selected::before {content:"";position:absolute;bottom:-1px;left:6px;right:6px;height:2.5px;background:var(--blue,#2d5bff);border-radius:4px}
 button.chat-autoclose {
-  margin-left:auto;height:28px;padding:0 6px;gap:5px;font-size:11.5px;color:#526687;font-weight:560
+  margin-left:auto;height:100%;padding:0 4px;gap:5px;font-size:12px;color:#526687;font-weight:560
 }
 .chat-check {
-  width:14px;height:14px;border-radius:4px;border:1.5px solid #b8c8df;box-sizing:border-box;
-  position:relative;background:white
+  width:16px;height:16px;border-radius:5px;border:1.5px solid #b8c8df;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;background:white
 }
-.chat-check.chat-checked {background:var(--blue,#2d5bff);border-color:var(--blue,#2d5bff)}
-.chat-check.chat-checked::after {
-  content:"";position:absolute;left:3px;top:1px;width:5px;height:8px;
-  border:solid white;border-width:0 1.8px 1.8px 0;transform:rotate(42deg)
-}
-button.chat-fold {width:34px;margin-right:-4px}
+.chat-check.chat-checked {background:var(--blue,#2d5bff);border-color:transparent}
+.chat-tick {width:12px;height:12px;background:white;clip-path:polygon(2% 48%,15% 35%,40% 60%,85% 15%,98% 28%,40% 86%)}
+button.chat-fold {width:36px;margin-right:-4px}
 .chat-flash {width:13px;height:15px;background:currentColor;clip-path:polygon(54% 0,6% 56%,47% 56%,41% 100%,98% 39%,56% 39%,63% 0)}
 .chat-smile {border:1.5px solid;border-radius:50%;width:13px;height:13px;position:relative}
 .chat-smile::before,.chat-smile::after {content:"";position:absolute}
 .chat-smile::before {top:3.5px;left:2.5px;width:2px;height:2px;border-radius:50%;background:currentColor;box-shadow:6px 0 currentColor}
 .chat-smile::after {left:2.5px;top:5.5px;width:8px;height:3.5px;border-bottom:1.5px solid;border-radius:50%}
 
-.chat-picker-body {position:relative;padding:7px 0 3px}
-.chat-quick-scroll {width:100%;white-space:nowrap}
-.chat-quick-pills {
-  display:inline-grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;gap:7px;padding:1px 2px 3px
+.chat-picker-body {position:relative;height:56px}
+.chat-strip,.chat-page,.chat-choice,.chat-category>view,.chat-dots,button.chat-dot {
+  display:flex;align-items:center;justify-content:center
 }
+.chat-strip,.chat-page {width:100%;height:44px}
+.chat-page {justify-content:flex-start}
+.chat-pages {display:block;flex:1;min-width:0;width:0;height:44px}
 button.chat-quick-pill {
-  --chat-icon:22px;height:36px;padding:0 11px 0 8px;border-radius:18px;box-sizing:border-box;
-  display:flex;align-items:center;gap:5px;background:#f2f6fd;border:1px solid transparent;
-  color:var(--ink);font-size:13px;font-weight:580;white-space:nowrap
+  width:33.333%;flex:none;min-width:0;height:44px;padding:0 3px;
+  --chat-icon:23px;font-size:13px;font-weight:580;color:var(--ink)
 }
-button.chat-quick-pill.chat-pill-rec {background:#eaf1ff;border-color:#bdd4ff}
-.chat-rec-tag {
-  padding:0 4px;border-radius:6px;background:var(--blue,#2d5bff);color:white;
-  font-size:9.5px;font-weight:760;line-height:15px
-}
-.chat-cat-bar {width:100%;margin-bottom:6px;white-space:nowrap}
-.chat-cat-list {display:inline-flex;gap:6px;padding:0 1px}
-button.chat-cat-chip {
-  height:24px;padding:0 10px;border-radius:14px;background:#f1f5fb;color:#556a8a;
-  font-size:11.5px;font-weight:620;display:flex;align-items:center;justify-content:center
-}
-button.chat-cat-chip.chat-cat-active {background:var(--blue,#2d5bff);color:white}
-.chat-sticker-scroll {max-height:112px}
-.chat-options {position:relative;display:grid;align-items:center;gap:6px}
-.chat-options button {justify-content:center;min-width:0;border-radius:12px;white-space:nowrap;overflow:visible}
-.chat-grid {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:2px 0 4px}
-.chat-grid button {
-  --chat-icon:34px;flex-direction:column;gap:2px;height:52px;font-size:10.5px;color:#526687;
-  font-weight:540;line-height:13px;background:#f6f9ff
-}
-.chat-picker button.chat-pressed {background:#cfdefe}
-.chat-picker button[disabled] {opacity:.68}
+button.chat-sticker-key {width:16.666%;flex:none;min-width:0;height:44px;--chat-icon:33px}
+.chat-choice {width:100%;height:34px;gap:4px;border-radius:18px}
+.chat-quick-pill .chat-choice {background:#f2f6fd}
+.chat-pill-text {white-space:nowrap;flex:none}
+.chat-category {width:52px;flex:none;color:#45618a;font-size:12px;font-weight:620}
+.chat-category>view {height:44px;gap:5px}
+.chat-dots {height:12px}
+button.chat-dot {width:21px;height:100%}
+.chat-dot view {width:5px;height:5px;border-radius:4px;background:#cbd8ee}
+.chat-dot-active view {width:14px;background:var(--blue,#2d5bff)}
+.chat-picker button.chat-pressed .chat-choice {background:#cfdefe}
+.chat-picker button[disabled],.chat-quick-dock button[disabled] {background:transparent;opacity:.68}
+.chat-quick-dock button.chat-dock-phrase[disabled] {color:white}
+.chat-quick-dock .chat-peek {left:auto;right:calc(100% + 8px);bottom:0;transform:none}
 .chat-peek {
   position:absolute;z-index:4;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);
   flex-direction:column;gap:5px;pointer-events:none;width:96px;padding:9px 6px;
@@ -361,6 +340,7 @@ button.chat-cat-chip.chat-cat-active {background:var(--blue,#2d5bff);color:white
   box-shadow:0 8px 22px rgba(6,20,52,.36);color:white
 }
 .chat-typing-pulse {gap:6px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.16);font-size:11.5px;font-weight:650}
+.chat-typing-pulse .chat-pulse-sec {color:#bed5ff}
 .chat-typing-pulse.chat-pulse-turn {color:#ffe082;background:transparent}
 .chat-typing-pot {margin-left:auto;font-size:11px;color:#bed5ff;font-weight:560;flex:none}
 .chat-typing-row {align-items:flex-start;gap:5px;font-size:12px;line-height:1.4;margin-top:3px}
@@ -377,7 +357,7 @@ button.chat-suggest-chip {
 button.chat-suggest-at {background:#e6efff;color:#1b47c9}
 
 /* 底部输入栏 */
-.chat-footer {flex:none;gap:8px;padding:5px 12px max(12px,env(safe-area-inset-bottom));background:white}
+.chat-footer {flex:none;gap:8px;padding:4px 12px var(--chat-safe);background:white}
 .chat-footer-typing {padding:4px 12px 8px}
 .chat-input {flex:1;min-width:0;padding-right:8px;background:#f1f5fb;border-radius:14px;box-shadow:inset 0 0 0 1px #dee7f5;height:40px}
 .chat-input-active {box-shadow:inset 0 0 0 1.5px rgba(45,91,255,.45)}
@@ -394,19 +374,24 @@ button.chat-clear-btn {
 .chat-footer .chat-send[disabled] {background:#89a8f5;color:white}
 
 @media(max-width:355px) {
-  .chat-header {padding-left:10px;padding-right:5px}
-  .chat-heading {gap:4px}
+  .chat-header {padding:0 2px 0 9px;gap:2px}
+  .chat-heading {gap:3px;font-size:13px}
+  button.chat-latest {font-size:11px;padding:0}
   .chat-picker {padding:0 8px}
-  .chat-tabs {gap:4px}
+  .chat-tabs {gap:2px}
   button.chat-tab {font-size:13px}
-  button.chat-quick-pill {font-size:12px;--chat-icon:20px;padding:0 9px 0 7px}
+  button.chat-quick-pill {font-size:12px;--chat-icon:20px;padding:0 2px}
+  button.chat-sticker-key {--chat-icon:30px}
+  .chat-choice {gap:3px}
 }
 @media(max-height:759px) {
-  .chat-panel {top:42%}
+  .chat-panel {--chat-safe:max(8px,env(safe-area-inset-bottom));max-height:56%}
   .chat-face {width:27px;height:27px}
-  .chat-line {padding-bottom:5px}
-  .chat-words {padding-top:4px;padding-bottom:4px}
-  .chat-sticker-scroll {max-height:96px}
-  .chat-grid button {--chat-icon:30px;height:46px}
-  .chat-footer {padding-top:4px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
+/* 短屏把昵称放到消息左侧，四条普通消息仍能完整显示。 */
+@media(max-height:719px) {
+  .chat-panel {--chat-row:32px;--chat-gap:5px;max-height:58%}
+  .chat-copy {flex-direction:row;align-items:center;gap:5px}
+  .chat-sender {flex:none;max-width:18vw;flex-direction:column;align-items:flex-start;gap:1px}
+  .chat-bubble-row {min-width:0}
 }

@@ -7,7 +7,8 @@ const { shareImage } = require('../media')
 // The guest assigns a new battle ID every time they ready up. A delayed start
 // must never consume a later confirmation, even for the same loadout.
 let nextReadyId = Date.now() >>> 0
-const kitVersion = 2
+// Older clients auto-pause on queued upgrades and would diverge mid-fight.
+const kitVersion = 3
 const idle = {
   host: false,
   online: false,
@@ -177,7 +178,7 @@ const partyMethods = {
       this.data.invite
     const path = '/packages/zombie/game/index?from=' + this._tplPlacement
     return {
-      title: invite ? '加入我的小队，一起搜物资、打僵尸！' : '僵尸大作战 · 双人小队出击',
+      title: invite ? '加入我的小队，一起搜物资、打僵尸！' : '僵尸大作战 · 单人出击或好友组队',
       path: invite ? path + '&invite=' + invite : path,
       imageUrl: shareImage()
     }

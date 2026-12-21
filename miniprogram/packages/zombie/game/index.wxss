@@ -51,10 +51,13 @@ button:active { opacity:.85;transform:translateY(3rpx); }
 .level { color:#166cd5;font-size:23rpx;font-weight:700; }
 .blue,.gold { display:flex;align-items:center;justify-content:center;flex:1;min-height:104rpx;font-weight:900;font-size:34rpx;background:linear-gradient(#6096ff,#2659ef);border-radius:30rpx;border:3rpx solid #2560e6;color:white;box-shadow:inset 0 5rpx #a1caff,inset 0 -8rpx #264dd2,0 7rpx #1c439b;text-shadow:0 3rpx #1e439c; }
 .gold { flex:1.12;color:#602e09;text-shadow:0 2rpx #ffeb7f;border-color:#eb9915;background:linear-gradient(#ffeb65,#ffba16);box-shadow:inset 0 6rpx #fff9ae,inset 0 -8rpx #ff9f11,0 7rpx #c87319; }
+.launch { flex-wrap:wrap; }
+.launch .gold { flex:0 0 100%;min-height:112rpx;font-size:40rpx; }
+.launch .blue { min-height:90rpx;font-size:31rpx;color:white; }
 .issue,.progress,.rejoin,.footnote { font-size:25rpx;text-align:center;color:#536887;padding:12rpx 0; }
 .issue { color:#a53421; }
 .issue button,.rejoin { color:#1c5cdb;font-weight:bold; }
-.progress { padding:36rpx 0; }
+.issue,.progress { padding:0 0 24rpx; }
 .shortcuts { padding-top:10rpx; }
 .shortcuts button { flex:1;font-size:23rpx;color:#394e71;font-weight:600; }
 .ico { width:84rpx;height:84rpx;margin:0 auto 6rpx; }

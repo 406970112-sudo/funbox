@@ -1,6 +1,7 @@
 const { Surface } = require('./surface')
 const { city, room } = require('./city')
 const { field } = require('./field')
+const { pad } = require('./pad')
 const { loot, bag, upgrade, builds, pause } = require('./panels')
 
 const views = {
@@ -23,12 +24,12 @@ class Display {
   constructor(canvas, art, create) {
     this.paint = new Surface(canvas, art, create)
     this.fingers = new Map()
-    this.sticks = [null, null]
+    this.stick = null
   }
   render(run, role, time) {
     const p = this.paint
     p.begin(time, role, run)
-    views[run.screen](p, run, run.state, this.sticks)
+    views[run.screen](p, run, run.state, this.stick)
     if (run.screen !== 'field') {
       if (run.screen !== 'inside' && run.msg) p.toast(run.msg)
       if (role === 1 && run.screen !== 'pause' && run.screen !== 'mission') {
@@ -39,7 +40,6 @@ class Display {
     }
   }
   touch(kind, touches, run, role, dispatch) {
-    const duel = run.config.twin && !run.config.online
     for (const { id, x, y } of touches) {
       if (kind === 'start') {
         const button = this.paint.hit(x, y)
@@ -47,12 +47,9 @@ class Display {
           const instant = ['dash', 'cast', 'cast2', 'swap', 'tactic', 'ultimate'].includes(button.cmd)
           this.fingers.set(id, { button, screen: run.screen, instant })
           if (instant) dispatch(button.cmd, button.v)
-        } else if (run.screen === 'field') {
-          const seat = role === 1 || (duel && x >= 195) ? 1 : 0
-          if (this.sticks[seat]) continue
-          const center = seat === 1 && duel ? 316 : 75
-          const pad = Math.hypot(x - center, y - 686) < 75
-          this.fingers.set(id, { seat, x: pad ? center : x, y: pad ? 686 : y })
+        } else if (run.screen === 'field' && !this.stick) {
+          const near = Math.hypot(x - pad.x, y - pad.y) < pad.reach
+          this.fingers.set(id, { x: near ? pad.x : x, y: near ? pad.y : y })
         }
       }
       const finger = this.fingers.get(id)
@@ -69,18 +66,24 @@ class Display {
       const dx = x - finger.x,
         dy = y - finger.y,
         len = Math.hypot(dx, dy),
-        k = Math.max(38, len)
+        k = Math.max(pad.travel, len)
+      // Follow an overextended thumb so a short reverse drag changes direction
+      // immediately instead of requiring a return to the original touch point.
+      if (len > pad.travel) {
+        finger.x = x - (dx / len) * pad.travel
+        finger.y = y - (dy / len) * pad.travel
+      }
       const vector =
         end || len < 4 ? [0, 0] : [Math.round((dx / k) * 100) / 100, Math.round((dy / k) * 100) / 100]
-      const last = this.sticks[finger.seat]
-      this.sticks[finger.seat] = end ? null : vector
+      const last = this.stick
+      this.stick = end ? null : vector
       if (!last || last[0] !== vector[0] || last[1] !== vector[1])
-        dispatch(finger.seat ? 'move2' : 'move', ...vector)
+        dispatch(role === 1 ? 'move2' : 'move', ...vector)
     }
   }
   cancel() {
     this.fingers.clear()
-    this.sticks = [null, null]
+    this.stick = null
   }
   dispose() {
     this.cancel()

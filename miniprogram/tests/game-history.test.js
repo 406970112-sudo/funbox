@@ -434,3 +434,49 @@ test("德州战绩按已开放的入口查看总账，全部关闭或维护时�
     assert.deepEqual(links, allowed ? ["/packages/three-card/holdem/index?from=" + placement + "&statement=t-1"] : []);
   }
 });
+
+test("炸金花闲置结算可展开全桌净分和积分流向，手动结算沿用原比例", async () => {
+  accessToken = "three-card-history";
+  const page = createPage({ activeGame: "games", reduceMotion: true });
+  const details = {
+    memberId: 2, completed: 3, cents: 100,
+    rows: [
+      { id: 1, name: "老林", count: 3, wins: 2, net: 3, bonus: 5, amount: 300 },
+      { id: 2, name: "小李", count: 2, wins: 1, net: -1.5, bonus: -2.5, amount: -150 },
+      { id: 3, name: "小刘", count: 3, wins: 0, net: -1.5, bonus: -2.5, amount: -150 },
+    ],
+    transfers: [
+      { fromParticipantId: "2", toParticipantId: "1", amountCents: 150 },
+      { fromParticipantId: "3", toParticipantId: "1", amountCents: 150 },
+    ],
+  };
+  const match = { gameType: "three-card", id: 90, finishedAt: Date.now(), durationMs: 900000,
+    outcome: "loss", opponent: "老友局", reason: "idle", details };
+  gameResponse = { total: 2, wins: 0, losses: 2, draws: 0, matches: [
+    match, { ...match, id: 91, reason: "manual", finishedAt: match.finishedAt - 1000,
+      details: { ...details, cents: 50, excluded: 4,
+        rows: details.rows.map(p => ({ ...p, amount: p.amount / 2 })),
+        transfers: details.transfers.map(p => ({ ...p, amountCents: 75 })) } },
+  ] };
+  await page.loadPage(1);
+  const [idle, manual] = page.data.matches;
+  assert.equal(idle.gameName, "炸金花");
+  assert.equal(idle.opponent, "老友局");
+  assert.match(idle.ended, /自动结算/);
+  assert.equal(idle.reason, "-1.5 分");
+  assert.equal(idle.amountText, "-1.50 金币");
+  assert.equal(idle.hands, 2);
+  page.toggleReplay(event({ id: 90 }));
+  assert.equal(page.data.replay.id, 90);
+  assert.equal(idle.statement.rateText, "1.00 金币");
+  assert.equal(idle.statement.rows[1].mine, true);
+  assert.equal(idle.statement.rows[0].amountText, "+3.00 金币");
+  assert.equal(idle.statement.rows[1].bonusText, "-2.5");
+  assert.deepEqual(idle.statement.transfers[0], { fromName: "小李", toName: "老林", amountText: "1.50 金币" });
+  page.toggleReplay(event({ id: 90 }));
+  assert.equal(page.data.replay, null);
+  assert.doesNotMatch(manual.ended, /自动/);
+  assert.equal(manual.statement.rateText, "0.50 金币");
+  assert.equal(manual.amountText, "-0.75 金币");
+  assert.equal(manual.statement.excluded, 4);
+});

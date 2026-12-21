@@ -66,6 +66,6 @@ function session(placement, game) {
     }
     return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: token, header, data });
   }
-  return { token, storage, send, current, username: ((user && user.displayName) || "").trim() };
+  return { token, storage, userId: user?.id || "guest", send, current, username: ((user && user.displayName) || "").trim() };
 }
 module.exports = { session, errorText, requestId, guestKey, battleStorage };

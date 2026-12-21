@@ -135,4 +135,4 @@
   <button wx:if="{{host}}" class="config-rule-link" data-sheet="rules" bindtap="open">玩法规则 ›</button>
   <text wx:elif="{{rounds.length}}">已完成 {{rounds.length}} 局</text>
 </view>
-<text class="lobby-footnote-center">全员连续 10 分钟无操作，房间将自动关闭</text>
+<text class="lobby-footnote-center">{{holdem ? '全员连续 10 分钟无操作，房间将自动关闭' : '10 分钟无人操作将散房，已完成的牌局按 1 分 1 金币结算'}}</text>

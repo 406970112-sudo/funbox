@@ -24,7 +24,7 @@
   <view class="record-list">
     <view wx:for="{{matches}}" wx:key="id" id="match-{{item.id}}" class="game-card fb-card fb-stagger" style="animation-delay: {{index * 45}}ms;">
       <view class="game-head" data-id="{{item.id}}" bindtap="toggleReplay"
-        hover-class="{{item.moves.length || item.holdemID && holdemPlacement ? 'fb-tap-row' : 'none'}}" role="{{item.moves.length || item.holdemID && holdemPlacement ? 'button' : 'group'}}">
+        hover-class="{{item.moves.length || item.statement || item.holdemID && holdemPlacement ? 'fb-tap-row' : 'none'}}" role="{{item.moves.length || item.statement || item.holdemID && holdemPlacement ? 'button' : 'group'}}">
         <view class="game-badge badge-{{item.outcome}}">{{item.label}}</view>
         <view class="game-info">
           <view class="game-row">
@@ -41,15 +41,33 @@
             </block>
             <text wx:if="{{item.gameType === 'xiangqi'}}">{{item.mode}} · 我执{{item.black ? '黑' : '红'}} · {{item.moves.length}} 手 ·</text>
             <text wx:if="{{item.holdemID}}">{{item.ended}} · 参与 {{item.hands}} 手{{holdemPlacement ? ' · 查看总账 ›' : ' · 仅显示汇总'}}</text>
+            <text wx:elif="{{item.statement}}">{{item.ended}} · 参与 {{item.hands}} 局 · {{item.amountText}}</text>
             <text wx:else>{{item.duration}}</text>
           </view>
           <view class="game-row game-time">
             <text>{{item.time}}</text>
             <text wx:if="{{item.moves.length}}" class="chart-link">{{replay && replay.id === item.id ? '收起复盘' : '复盘 ›'}}</text>
+            <text wx:elif="{{item.statement}}" class="chart-link">{{replay && replay.id === item.id ? '收起结算' : '查看结算 ›'}}</text>
           </view>
         </view>
       </view>
-      <view wx:if="{{replay && replay.id === item.id}}" class="replay">
+      <view wx:if="{{item.statement && replay && replay.id === item.id}}" class="replay battle-statement">
+        <view class="game-row statement-title"><text>全桌结算 · {{item.statement.completed}} 局</text><text>每分 {{item.statement.rateText}}</text></view>
+        <view wx:if="{{item.statement.excluded}}" class="game-meta">第 {{item.statement.excluded}} 局未完成，未计入结算</view>
+        <view wx:for="{{item.statement.rows}}" wx:for-item="player" wx:key="id" class="statement-player">
+          <view class="game-row">
+            <text class="statement-name">{{player.name}}{{player.mine ? '（我）' : ''}}</text>
+            <text class="statement-value">{{player.amountText}}</text>
+          </view>
+          <view class="game-meta">{{player.count}} 局 {{player.wins}} 胜 · 净分 {{player.netText}}（含喜钱 {{player.bonusText}}）</view>
+        </view>
+        <view wx:if="{{item.statement.transfers.length}}" class="statement-title">积分流向</view>
+        <view wx:for="{{item.statement.transfers}}" wx:for-item="flow" wx:key="index" class="game-row statement-flow">
+          <text class="statement-name">{{flow.fromName}} → {{flow.toName}}</text><text class="statement-value">{{flow.amountText}}</text>
+        </view>
+        <view class="game-time">金币换算仅供核对</view>
+      </view>
+      <view wx:elif="{{replay && replay.id === item.id}}" class="replay">
         <block wx:if="{{item.gameType === 'xiangqi'}}">
           <view class="replay-chess" aria-label="象棋复盘，第 {{replay.step}} 手">
             <view><template is="xiangqi-board" data="{{cells:replay.cells}}" /></view>

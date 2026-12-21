@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
 const { canvasFactory } = require('./helpers/zombie-canvas.cjs')
 const { atlases, atlasSizes, images } = require('../packages/zombie/media-manifest')
 const { defaults, validate } = require('../utils/template-contract')
@@ -241,6 +242,29 @@ test('冷启动缺图可重试，两个席位分别配置男性，试枪、合�
     assert.equal(p.timers.size, 0)
   }
 })
+test('大厅首个出击按钮使用单人配装，无需建房，重玩仍是单人', async (t) => {
+  const f = fixture(t)
+  const p = await f.open()
+  const markup = readFileSync(require.resolve('../packages/zombie/game/index.wxml'), 'utf8')
+  const buttons = [...markup.matchAll(/<button\b[^>]*bindtap="(startLocal|createRoom)"[^>]*>[\s\S]*?<\/button>/g)]
+  const [first, handler] = buttons[0]
+  assert.match(first, /region\.solo/)
+  assert.match(first, /\bgold\b/)
+  assert.ok(buttons[0].index < markup.indexOf('bindtap="editSeat"'))
+  assert.equal(buttons.filter(([button]) => button.includes('region.solo')).length, 1)
+  assert.doesNotMatch(markup, /同屏双控|setMode/)
+  const [, duo] = first.match(/data-duo="(\d)"/)
+  p[handler](event({ duo }))
+  assert.equal(p.run.config.duo, false)
+  p.tap('street')
+  p.frameStep(2)
+  assert.equal(p.run.state.friend, 0)
+  assert.ok(!p.display.paint.targets.some((b) => ['cast2', 'swap'].includes(b.cmd)))
+  p.finish({ win: false })
+  p.again()
+  assert.equal(p.run.config.duo, false)
+  assert.equal(f.sockets.length, 0)
+})
 test('地图和屋内触摸按画布缩放，搜查不重复，隐藏暂停，模板重新验证后再继续', async (t) => {
   const f = fixture(t)
   const p = await f.open()
@@ -276,6 +300,124 @@ test('地图和屋内触摸按画布缩放，搜查不重复，隐藏暂停，�
   assert.equal(p.timers.size, 0)
   assert.equal(p.data.tplReady, false)
 })
+function checkFieldControls(p) {
+  const targets = p.display.paint.targets
+  assert.equal(targets.filter((b) => b.cmd === 'pause').length, 1)
+  for (const [i, b] of targets.entries()) {
+    assert.ok(!['zoom', 'formation', 'incursion', 'bag', 'build'].includes(b.cmd), b.cmd)
+    assert.ok(b.w >= 44 && b.h >= 44, b.cmd)
+    assert.ok(b.y + b.h <= 140 || b.y >= 590, b.cmd)
+    for (const a of targets.slice(0, i)) {
+      assert.ok(
+        a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y,
+        a.cmd + ' 与 ' + b.cmd + ' 触控区重叠'
+      )
+    }
+  }
+}
+
+test('走位不被升级打断，强化保留到主动领取，低频操作收到暂停页', async (t) => {
+  const f = fixture(t)
+  const p = await f.open()
+  p.seed = () => 3
+  p.startLocal(event({ duo: 1 }))
+  p.tap('street')
+  for (let i = 0; i < 360; i++) p.run.step()
+  p.frameStep(2)
+  assert.equal(p.run.screen, 'field')
+  assert.ok(p.run.state.elapsed > 5.2)
+  const queued = p.run.state.available
+  assert.ok(queued > 0)
+  checkFieldControls(p)
+  p.tap('claim')
+  p.frameStep()
+  assert.equal(p.run.screen, 'upgrade')
+  p.tap('later')
+  p.frameStep()
+  assert.equal(p.run.state.available, queued)
+  p.tap('claim')
+  p.frameStep()
+  p.tap('pick', 0)
+  p.frameStep()
+  assert.equal(p.run.state.level, 1)
+  p.tap('pause')
+  p.frameStep()
+  const before = p.run.state
+  p.tap('formation')
+  p.tap('zoom')
+  p.tap('numbers')
+  p.tap('shake')
+  p.frameStep(6)
+  assert.equal(p.run.screen, 'pause')
+  assert.equal(p.run.state.elapsed, before.elapsed)
+  assert.equal(p.run.state.far, !before.far)
+  assert.equal(p.run.state.standClose, !before.standClose)
+  assert.deepEqual(p.run.options.settings, { numbers: false, shake: false })
+  assert.equal(f.storage.get(p.key).numbers, false)
+  p.tap('incursion')
+  p.frameStep(2)
+  p.tap('skip')
+  p.frameStep(3)
+  checkFieldControls(p)
+  assert.ok(p.display.paint.targets.some((b) => b.cmd === 'tactic'))
+})
+
+test('被抓时换位键就地切换为救援，遮挡更少的单条提示优先显示救援倒计时', async (t) => {
+  const p = await fixture(t).open()
+  p.startLocal(event({ duo: 1 }))
+  p.tap('street')
+  p.frameStep(2)
+  p.tap('pause')
+  p.frameStep()
+  p.tap('incursion')
+  p.frameStep(2)
+  p.tap('skip')
+  p.frameStep(3)
+  const ui = p.display.paint
+  const swap = ui.targets.find((b) => b.cmd === 'swap')
+  const raid = p.run.state.raid
+  Object.assign(raid, { phase: 1, caught: 1, deadline: 5, hintTime: 1, hint: '普通提示' })
+  const hints = []
+  ui.ribbon = (label) => hints.push(label)
+  p.paint(1)
+  checkFieldControls(p)
+  assert.equal(hints.length, 1)
+  assert.match(hints[0], /2P 被抓.*1P.*救援.*5\.0s/)
+  assert.ok(!ui.targets.some((b) => b.cmd === 'swap'))
+  assert.equal(ui.hit(swap.x + swap.w / 2, swap.y + swap.h / 2).cmd, 'tactic')
+  p.tap('tactic')
+  assert.equal(raid.auto, 0)
+})
+
+test('旧双控存档进入 AI 陪练，保留配装，双指只能移动本人且仍可快速折返', async (t) => {
+  const f = fixture(t)
+  f.storage.set('zombieKit.v1.guest', { twin: true, team: [{ gun: 9 }, { gun: 10 }] })
+  const p = await f.open()
+  p.startLocal(event({ duo: 1 }))
+  assert.equal(p.run.state.together, false)
+  assert.deepEqual(p.run.config.team.map((u) => u.gun), [9, 10])
+  p.tap('street')
+  p.frameStep(2)
+  checkFieldControls(p)
+  const at = (identifier, x) => ({ identifier, x, y: 470 })
+  const commands = t.mock.method(p.run, 'command')
+  p.touchStart({ changedTouches: [at(1, 63), at(2, 297)] })
+  p.touchMove({ changedTouches: [at(1, 184), at(2, 240)] })
+  p.touchMove({ changedTouches: [at(1, 121)] })
+  p.touchEnd({ changedTouches: [at(1, 121)] })
+  p.touchEnd({ changedTouches: [at(2, 240)] })
+  const moves = commands.mock.calls.map((call) => call.arguments)
+  assert.ok(moves.every(([cmd]) => cmd === 'move'))
+  assert.ok(moves[1][1] > 0.9)
+  assert.ok(moves[2][1] < -0.7)
+  assert.deepEqual(moves.at(-1), ['move', 0, 0])
+  p.tap('pause')
+  p.frameStep()
+  p.tap('formation')
+  p.tap('numbers')
+  assert.ok(!('twin' in f.storage.get(p.key)))
+})
+
 async function pairedPages(t) {
   const f = fixture(t)
   const host = await f.open()
@@ -405,6 +547,11 @@ test('结算卡片显示上局地图，另一端切换街区不会串局', async
   advance(8)
   host.tap('street')
   advance(8)
+  host.tap('pause')
+  advance(6)
+  partner.tap('numbers')
+  assert.equal(partner.run.options.settings.numbers, false)
+  assert.equal(host.run.options.settings.numbers, true)
   host.tap('incursion')
   // Keep the simulation and both message queues real while avoiding thousands
   // of redundant draw calls during the unattended wave.
@@ -433,8 +580,10 @@ test('首领过场松开摇杆或切后台时，重连和跳过动画都不会�
     const drag = { changedTouches: [{ identifier: 2, x: 107, y: 616 }] }
     partner.touchStart(drag)
     advance(15)
-    assert.ok(partner.display.sticks[1][0] > 0.9)
-    host.tap('incursion')
+    assert.ok(partner.display.stick[0] > 0.9)
+    // Simulate an encounter while the teammate is still moving. Opening
+    // the pause menu first would already have cancelled their joystick.
+    assert.ok(host.link.input('incursion'))
     advance(8)
     assert.equal(partner.run.state.raid.mode, 'intro')
     if (hide) {
@@ -447,7 +596,7 @@ test('首领过场松开摇杆或切后台时，重连和跳过动画都不会�
       partner.touchEnd(drag)
     }
     advance(6)
-    assert.equal(partner.display.sticks[1], null)
+    assert.equal(partner.display.stick, null)
     host.tap('skip')
     advance(20)
     const x = partner.run.state.friendX

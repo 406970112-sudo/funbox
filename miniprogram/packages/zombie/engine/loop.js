@@ -51,7 +51,6 @@ module.exports = function installLoop(game) {
   let baseGate = 0
   let levelGate = duo ? 22 : 14
   let claims = 0
-  let nextChoice = 5.2
   game.cause = ''
   game.stepCD = 0
   game.rush = 0
@@ -152,20 +151,22 @@ module.exports = function installLoop(game) {
     game.effect('ring', p, gold, 0.24, { radius: 55 })
     sfx('tap')
   }
-  function pauseFor(perkCause) {
+  function queueUpgrade(perkCause) {
     if (claims + queued.length < 13) queued.push(perkCause)
   }
-  function claim() {
-    if (
-      game.raid ||
-      game.job ||
-      game.defense ||
-      game.confirm ||
-      game.fuseTime > 0 ||
-      !queued.length ||
-      game.status !== 'run'
+  function canClaim() {
+    return (
+      queued.length > 0 &&
+      game.status === 'run' &&
+      !game.raid &&
+      !game.job &&
+      !game.defense &&
+      !game.confirm &&
+      game.fuseTime <= 0
     )
-      return false
+  }
+  function claim() {
+    if (!canClaim()) return false
     game.cause = queued.shift()
     game.status = 'pick'
     wasAuto = game.pilot
@@ -178,7 +179,6 @@ module.exports = function installLoop(game) {
     queued.unshift(game.cause)
     game.status = 'run'
     game.pilot = wasAuto
-    nextChoice = game.elapsed + 24
   }
   function incursion() {
     if (
@@ -314,7 +314,7 @@ module.exports = function installLoop(game) {
                   i !== 4 && !m.done && (best < 0 || dist(p, m) < dist(p, stations[best])) ? i : best,
                 -1
               )
-        pauseFor(tar.title + '已接通')
+        queueUpgrade(tar.title + '已接通')
       }
     } else game.interact = 0
   }
@@ -443,7 +443,7 @@ module.exports = function installLoop(game) {
     if (game.status === 'run' && game.kills >= levelGate && claims + queued.length < 13) {
       baseGate = levelGate
       levelGate += Math.ceil((duo ? 1 : 0.72) * (25 + 8 * (claims + queued.length)))
-      pauseFor('击杀奖励')
+      queueUpgrade('击杀奖励')
     }
   }
   function trail() {
@@ -544,8 +544,8 @@ module.exports = function installLoop(game) {
     c.globalAlpha = 1
     if (duo) game.fuseOver()
     for (const o of game.bursts) game.strikeInk(o)
+    game.drawPopups()
     if (game.raid && !game.raid.mode) game.kingFront()
-    for (const o of game.marks) game.tagInk(o)
     for (const a of team) {
       if (!lab && (!game.raid || (game.raid.caught !== a.team && game.raid.warning !== a.team)))
         game.nameplate(a)
@@ -616,18 +616,7 @@ module.exports = function installLoop(game) {
       expNeed: levelGate - baseGate,
       evolved: game.isEvolved(),
       friendEvolved: !!mods['amplify' + game.teamGun],
-      ask:
-        !game.raid &&
-        !game.runner &&
-        !game.job &&
-        !game.defense &&
-        !atlas.route &&
-        !atlas.waiting &&
-        queued.length &&
-        game.elapsed >= nextChoice &&
-        !game.confirm &&
-        game.fuseTime <= 0 &&
-        game.response <= 0,
+      canClaim: canClaim(),
       mood: game.expression(p),
       mood2: duo ? game.expression(q) : 0,
       wave: game.wave,
@@ -673,9 +662,6 @@ module.exports = function installLoop(game) {
     if (key === 'heal') for (const a of team) game.restore(a, 50)
     if (key === 'magnet') game.energy = 100
     claims++
-    nextChoice =
-      game.elapsed +
-      (duo && claims === 1 ? 7.9 : claims === 1 ? 2.85 : claims < 3 ? 4.05 : claims === 3 ? 6.75 : 5.45)
     if (key.startsWith('evo')) {
       game.burst = 0
       p.cd = 0.035

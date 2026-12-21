@@ -124,6 +124,7 @@ Page(
           paragraphs: [
             "首轮闷牌跟注或加注才有喜钱资格。喜钱按房主设置的封顶分数计算。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
             "不限轮数。剩一人或全场同意比牌后结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
+            "连续 10 分钟无人操作，房间自动解散，已完成的牌局按 1 分 1 金币结算。登录玩家可在「我的 → 最近战绩 → 游戏」查看全桌结算。",
           ],
         },
         {
@@ -176,6 +177,7 @@ Page(
       pendingDuels: {},
       error: "",
       resumeCode: "",
+      resumeFinal: false,
       host: false,
       rounds: [],
       hand: null,
@@ -245,6 +247,7 @@ Page(
         motionClass: motionClass(),
         busy: false,
         resumeCode: this.homeResume || saved.code || "",
+        resumeFinal: !this.homeResume && !!saved.final,
         "draft.name": this.data.draft.name || api.username,
       });
       this.clock = setInterval(() => this.tick(), 250);

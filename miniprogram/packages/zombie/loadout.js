@@ -37,7 +37,8 @@ function profile(options = {}) {
     team: [player(team[0]), player(team[1], 1)],
     map: number(options.map, 3),
     density: number(options.density, 3, 1),
-    twin: options.twin === true,
+    numbers: options.numbers !== false,
+    shake: options.shake !== false,
     sound: options.sound === true,
     music: options.music === true
   }
@@ -48,12 +49,11 @@ function tactics([a, b]) {
   return { gun: g[5], effect: g[6], skill: s[7], cast: s[8], ult: s[9], finish: s[10] }
 }
 function lobby(profile, paths, role) {
-  const { team, map, density, twin, music, sound } = profile
+  const { team, map, density, music, sound } = profile
   const combo = tactics(team)
   return {
     map,
     density,
-    twin,
     music,
     sound,
     level: maps[map][1] + ' · ' + modeNames[density],
@@ -78,7 +78,6 @@ function lobby(profile, paths, role) {
       name,
       ...slice(paths, [15, 43 + team[0].gun, 81, 140 + map][i])
     })),
-    solo: slice(paths, 21),
     modes: modeNames,
     districts: maps.map((m, i) => ({
       src: paths[images['map' + i]] || '',
@@ -113,16 +112,22 @@ function editor(team, seat, category, paths) {
   }
 }
 const guide = [
+  [
+    21,
+    '战斗操作',
+    '走位与闪避',
+    '拖动走位，自动开火。双箭头冲刺，反向箭头和队友换位。右上暂停可调整视野、队形和引来首领。'
+  ],
   [15, '街区探索', '找暗格', '选中建筑后赶去搜物资。翻两处，留心地板。部分建筑搜第三处会引来犬群。'],
   [16, '物资背包', '进化', '消耗 5 个零件可直接进化主武器。金箱僵尸会逃跑，限时截获能多拿 2 个零件。'],
   [21, '撤离', '接通两座电台', '探索图切换到电台撤离，接通两座电台再去 H 点。双人会依次遭遇三位首领。'],
   [
     14,
     '双人合作',
-    '同屏或微信好友',
-    '左侧拖动控制 1P，同屏右侧控制 2P。好友联机各自拖动，队长选路线和强化。靠近倒地的搭档救援。'
+    'AI 陪练或好友组队',
+    'AI 陪练时搭档自动跟随，可在暂停页切换队形。好友组队时各自走位，队长选路线和强化。靠近倒地的搭档即可救援。'
   ],
-  [55, '接力与合体', '双人搭配', '先放一个人的技能，另一人在倒计时内接招。默契满后，1P 发起合体，2P 确认。'],
+  [55, '接力与合体', '双人搭配', '一人释放技能，另一人在倒计时内接招。默契满后，队长发起合体，好友点确认，AI 会自动回应。'],
   [
     21,
     '双人任务',
@@ -133,7 +138,7 @@ const guide = [
     126,
     '升级三选一',
     '组合技能',
-    '击杀僵尸获得经验，配对强化解锁流派，积累进化石。选择稍后强化可以暂时保留选项。'
+    '击杀僵尸获得经验。强化次数可以积攒，点顶部的强化再做选择。搭配技能可解锁流派，积累进化石。'
   ]
 ]
 function manual(book, paths) {

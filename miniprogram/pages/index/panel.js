@@ -299,6 +299,10 @@ Component({
             : await getScoreRoom(credential, recent.roomId);
           if (!current()) return;
           if (battle ? room.left || room.closed || room.final || room.phase === "result" : room.status !== "active" && room.status !== "waiting") {
+            // Remove the active-room card, but keep the last statement accessible to guests.
+            if (battle && recent.gameType === "threeCard" && room.final && wx.getStorageSync(battle.storage)?.code === room.code) {
+              wx.setStorageSync(battle.storage, { code: room.code, final: true, tracked: true });
+            }
             return discard("牌局已结束。");
           }
           if (battle) saveRecentBattleRoom(room, recent.gameType);

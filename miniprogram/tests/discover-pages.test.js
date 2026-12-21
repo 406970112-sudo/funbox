@@ -195,7 +195,7 @@ test("僵尸大作战按入口策略开放首页、发现、搜索和最近使�
   discover.data.recentFeatureEntries = { zombie: "visible" };
   discover.openRecentTool(recent);
   assert.deepEqual(routes, [route + "?from=home", route, route, route + "?from=recent"]);
-  for (const query of ["丧尸", "肉鸽", "僵尸大作战"]) {
+  for (const query of ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]) {
     assert.deepEqual(searchTools(query, { zombie: "hidden" }), []);
     assert.deepEqual(searchTools(query, { zombie: "visible" }).map(t => t.id), ["zombie"]);
   }

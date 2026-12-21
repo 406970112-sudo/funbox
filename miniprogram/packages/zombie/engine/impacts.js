@@ -78,108 +78,85 @@ module.exports = function installImpacts(game) {
     }
     c.restore()
   }
+  // 一名敌人只占一条数字，短时间内的连击累加，暴击升格但不反复重播弹跳。
   function popup(e, n, col, crit = false, elite = false) {
-    if (settings.numbers === false) return
-    if (e === game.chief && game.raid && typeof n === 'number') {
-      const o = e.caption
-      if (o && o.t < 0.23 && marks.includes(o)) {
-        o.n += Math.round(n)
-        o.crit = o.crit || crit
-        o.life = o.crit ? 0.59 : 0.47
-        return
-      }
-      const side = (e.hitside = e.hitside === 1 ? -1 : 1)
-      const a = {
-        x: e.x + side * 54,
-        y: e.y - 45,
-        n: Math.round(n),
+    if (settings.numbers === false && (typeof n === 'number' || /^[+-]\d/.test(n))) return
+    const damage = typeof n === 'number',
+      boss = e === game.chief,
+      hero = e.team != null
+    const i = marks.findIndex((m) => m.target === e && m.damage === damage)
+    let o = i < 0 ? null : marks[i]
+    if (o && damage && o.t < (boss ? 0.28 : 0.21)) {
+      o.n += n
+      if (!crit || o.crit) return
+      o.crit = true
+    } else {
+      const d = hero ? (e === p ? -1 : 1) : e.x >= p.x ? 1 : -1
+      o = {
+        target: e,
+        damage,
+        boss,
+        hero,
+        x: e.x + d * (boss ? 64 : hero ? 18 : elite ? 24 : 10),
+        y: e.y - (hero ? (game.raid ? 98 : 81) : boss ? 57 : e.size * 0.59 + 4),
+        n,
         t: 0,
-        life: crit ? 0.59 : 0.47,
-        d: side,
+        d,
         col,
-        crit,
-        hero: false,
-        boss: true
-      }
-      marks.push(a)
-      e.caption = a
-      return
-    }
-    if (
-      !crit &&
-      e.caption &&
-      e.caption.t < 0.135 &&
-      !e.caption.crit &&
-      typeof n === 'number' &&
-      typeof e.caption.n === 'number'
-    ) {
-      e.caption.n += n
-      e.caption.t *= 0.63
-      return
-    }
-    const hero = e.team != null,
-      x = e.x + (inkRandom() - 0.5) * 12,
-      y = e.y - e.size * (hero ? 0.64 : elite ? 0.38 : 0.46)
-    let d = hero ? -1 : e.x > p.x ? 1 : -1,
-      offset = 0
-    for (let i = marks.length - 1; i >= 0; i--) {
-      const v = marks[i]
-      if (v.t < 0.27 && Math.abs(v.x - x) < 26 && Math.abs(v.y - y - offset) < 20) {
-        offset += 16
-        d = -d
-        break
+        crit
       }
     }
-    const caption = {
-      x: x + d * (elite ? 29 : 8),
-      y: y + offset,
-      n,
-      t: 0,
-      life: crit ? 0.72 : hero ? 0.68 : 0.48,
-      d,
-      col,
-      crit,
-      hero
-    }
-    if (marks.length >= 29) marks.shift()
-    marks.push(caption)
-    e.caption = caption
+    o.life = !damage ? 0.55 : o.crit ? 0.45 : 0.37
+    o.priority = !damage ? 4 : boss ? 3 : o.crit ? 2 : elite ? 1 : 0
+    if (i >= 0) marks.splice(i, 1)
+    // 提示、首领和暴击优先。排序在命中时完成，两个视角绘制时各自避让。
+    let pos = marks.length
+    while (pos && marks[pos - 1].priority < o.priority) pos--
+    marks.splice(pos, 0, o)
+    if (marks.length > 16) marks.pop()
   }
-  function tagInk(o) {
-    const u = o.t / o.life
-    const bounce = 1 + 0.41 * math.sin(Math.min(1, u * 2.75) * pi)
-    const v = 1 - math.pow(1 - u, 3),
-      s =
-        ((o.crit ? 1.13 : 1) * bounce * (lab ? 0.8 : o.boss ? 0.81 : game.raid ? 0.72 : 0.87)) /
-        Math.max(0.7, camera.s * 0.84)
-    c.save()
-    c.translate(o.x + o.d * v * (o.crit ? 30 : 17), o.y - 33 * v + 9 * u * u)
-    c.rotate(o.d * 0.13 * (1 - u) - 0.06)
-    c.scale(s, s)
-    c.globalAlpha = clamp((1 - u) * 3, 0, 1)
-    if (o.crit) {
-      c.save()
-      c.rotate(-0.14)
-      c.beginPath()
-      for (let j = 0; j < 22; j++) {
-        const a = (j * TAU) / 22,
-          r = j % 2 ? 1 : 1.47
-        c.lineTo(math.cos(a) * 16 * r, math.sin(a) * 10 * r - 6)
+  function drawPopups() {
+    const shown = [],
+      scale = camera.s,
+      limit = game.chief ? 3 : 4
+    let count = 0
+    for (const o of marks) {
+      if (o.damage && count >= limit) break
+      const u = o.t / o.life,
+        v = 1 - (1 - u) ** 2,
+        x = o.x + o.d * v * 10,
+        y = o.y - 19 * v
+      if (Math.abs(x - camera.x) * scale > 186 || Math.abs(y - camera.y) * scale > 395) continue
+      if (o.damage) {
+        if (game.team.some((a) => Math.abs(a.x - x) < 35 + 20 / scale && y > a.y - 83 && y < a.y + 43))
+          continue
+        if (game.chief && !o.boss && Math.hypot(x - game.chief.x, y - game.chief.y) < 84) continue
+        if (shown.some((m) => Math.abs(x - m.x) * scale < 42 && Math.abs(y - m.y) * scale < 19)) continue
+        count++
       }
-      c.closePath()
-      game.leadInk('#ff7732', '#a83710')
+      shown.push({ x, y })
+      const bounce = 1 + (o.crit ? 0.13 : 0.07) * math.sin(Math.min(1, u * 3) * pi),
+        size = bounce / scale,
+        val = o.damage ? Math.round(o.n) + (o.crit ? '!' : '') : o.n
+      c.save()
+      c.translate(x, y)
+      c.scale(size, size)
+      c.globalAlpha = clamp((1 - u) * 3, 0, 1)
+      c.font = (o.crit ? 'italic 900 13' : o.hero ? '900 12' : '800 11') + 'px system-ui'
+      c.textAlign = 'center'
+      c.lineJoin = 'round'
+      c.lineWidth = o.crit ? 2.8 : 2.4
+      c.strokeStyle = o.crit ? '#99310b' : o.hero ? '#49263a' : '#252440'
+      c.strokeText(val, 0, 0)
+      c.fillStyle = o.crit ? '#fff778' : o.col
+      c.fillText(val, 0, 0)
+      if (o.crit) {
+        const left = -val.length * 3.8 - 4
+        game.glint(left, -6, 5, '#ff8a13')
+        game.glint(left, -6, 3.5, '#fffab0')
+      }
       c.restore()
     }
-    c.font = 'italic 1000 ' + (o.crit ? 18 : o.hero ? 16 : 14) + 'px system-ui'
-    c.textAlign = 'center'
-    c.lineJoin = 'round'
-    c.lineWidth = o.crit ? 4.2 : 3.4
-    c.strokeStyle = o.crit ? '#831c0f' : o.hero ? '#731c35' : '#252440'
-    const val = o.n + (o.crit ? '!' : '')
-    c.strokeText(val, 0, 0)
-    c.fillStyle = o.crit ? '#fffb6c' : o.hero ? '#ffe1dc' : o.col
-    c.fillText(val, 0, 0)
-    c.restore()
   }
   function impactStep(dt) {
     for (const list of [marks, ghosts, bursts]) {
@@ -515,14 +492,13 @@ module.exports = function installImpacts(game) {
   }
 
   Object.assign(game, {
-    marks,
     bursts,
     ghosts,
     feeling,
     expression,
     emote,
     popup,
-    tagInk,
+    drawPopups,
     impactStep,
     strike,
     strikeInk,

@@ -24,7 +24,7 @@ const paths = {
 const TOOL_CATALOG = [
   {
     id: "zombie", title: "僵尸大作战", category: "fun", shortLabel: "打僵尸",
-    desc: "好友组队，探索小镇并击退尸潮", keywords: ["丧尸", "打僵尸", "肉鸽", "生存", "双人", "联机", "组队", "zombie", "roguelike"],
+    desc: "单人出击、AI 陪练或好友组队", keywords: ["丧尸", "打僵尸", "肉鸽", "生存", "双人", "联机", "组队", "探索小镇", "击退尸潮", "AI陪练", "zombie", "roguelike"],
   },
   {
     id: "gomoku", title: "五子棋对战", category: "fun", shortLabel: "五子棋",

@@ -8,8 +8,11 @@ const distance = (s, m) => Math.round(Math.hypot(s.playerX - m.x, s.playerY - m.
 const validIndex = (n, length) => number(n, length, -1) >= 0
 
 function runConfig(pref, seed, duo, online = false) {
-  const { team, map, density, twin } = profile(pref)
-  return { team, map, density, twin: !!duo && (online || twin), duo: !!duo, online, seed: seed >>> 0 }
+  const { team, map, density } = profile(pref)
+  const config = { team, map, density, duo: !!duo, online, seed: seed >>> 0 }
+  // 联机开局协议仍要求 twin 字段，表示队友由另一台设备操控。
+  if (online) config.twin = true
+  return config
 }
 
 function summary(s, { duo, map }) {
@@ -43,7 +46,7 @@ class Expedition {
   }
   reset(seed) {
     if (this.engine) this.engine.stop()
-    const { team, map, twin, duo, density, lab, evo, practiceIdx, trialDuo, previewLink } = this.config
+    const { team, map, online, duo, density, lab, evo, practiceIdx, trialDuo, previewLink } = this.config
     this.config.seed = seed >>> 0
     this.engine = makeBattle({
       ...this.options,
@@ -51,7 +54,7 @@ class Expedition {
       map,
       hero: team[0].hero,
       allyHero: team[1].hero,
-      together: twin,
+      together: online,
       kit: { ...team[0], density },
       mateKit: team[1],
       lab,
@@ -99,7 +102,7 @@ class Expedition {
   }
   halt() {
     this.engine.move(0, 0)
-    if (this.config.duo) this.engine.moveMate(0, 0)
+    if (this.config.online) this.engine.moveMate(0, 0)
   }
   resume() {
     this.engine.enter()
@@ -162,7 +165,6 @@ class Expedition {
       this.sound(this.end.win ? 'win' : 'lose')
     } else if (s.raid && s.raid.choice) this.transition('bossPick')
     else if (s.atlas.waiting) this.arrive()
-    else if (s.ask) this.claim()
   }
   command(cmd, v, y) {
     if (this.end || this.scan) return
@@ -172,6 +174,14 @@ class Expedition {
       m = a.sites[this.here],
       screen = this.screen
     if (screen === 'field') return this.field(cmd, v, y, s)
+    if (screen === 'pause') {
+      if (cmd === 'zoom') return e.toggleZoom()
+      if (cmd === 'formation' && this.config.duo && !this.config.online) return e.formation()
+      if (cmd === 'incursion' && this.config.duo && !s.battle && !s.done && !s.raid && !a.route) {
+        this.resume()
+        return e.incursion()
+      }
+    }
     if (screen === 'upgrade') {
       if (cmd === 'later') {
         e.deferClaim()
@@ -335,7 +345,7 @@ class Expedition {
         e.move(v, y)
         break
       case 'move2':
-        e.moveMate(v, y)
+        if (this.config.online) e.moveMate(v, y)
         break
       case 'map':
         this.atlas((s.atlas.route || s.nearby || { id: this.selected }).id)

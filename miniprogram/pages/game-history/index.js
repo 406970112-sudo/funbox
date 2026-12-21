@@ -187,8 +187,10 @@ Page(withTemplate("score.history", {
       if (!from) return this.setData({ holdemPlacement: "" });
       return wx.navigateTo({ url: require("../../utils/holdem-link").PAGE + "?from=" + from + "&statement=" + encodeURIComponent(match.holdemID) });
     }
-    if (!["gomoku", "xiangqi"].includes(match?.gameType) || !match.moves.length) return;
-    const replay = this.data.replay?.id === match.id ? null : replayBoard(match);
+    const hasBoard = ["gomoku", "xiangqi"].includes(match?.gameType) && match.moves.length;
+    if (!match?.statement && !hasBoard) return;
+    let replay = null;
+    if (this.data.replay?.id !== match.id) replay = hasBoard ? replayBoard(match) : { id: match.id };
     this.setData({ replay }, () => {
       if (replay && !this.data.reduceMotion) wx.pageScrollTo?.({ selector: "#match-" + replay.id, duration: 180 });
     });

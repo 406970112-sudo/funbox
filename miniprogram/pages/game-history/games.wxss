@@ -61,6 +61,13 @@
 .stone-white { background: radial-gradient(circle at 35% 25%, #fff 30%, #e1e8f4); border: 1px solid #a1afc6; }
 
 .replay { padding: 0 26rpx 22rpx; }
+.battle-statement { color: var(--fb-ink); font-size: 26rpx; font-variant-numeric: tabular-nums; }
+.statement-title { margin-bottom: 16rpx; font-weight: 800; }
+.statement-player { border-top: 1rpx solid var(--fb-primary-soft); padding: 16rpx 0; }
+.statement-player .game-row { font-weight: 700; }
+.statement-name { min-width: 0; word-break: break-all; }
+.statement-value { flex-shrink: 0; }
+.statement-flow { margin-bottom: 12rpx; }
 .replay-board {
   position: relative;
   width: 100%;

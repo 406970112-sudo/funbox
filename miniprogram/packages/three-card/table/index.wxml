@@ -32,7 +32,7 @@
       </view>
     </view>
     <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
-      <button wx:if="{{resumeCode && !inviteStep}}" class="resume soft" bindtap="resume">返回上次房间 · {{resumeCode}}　›</button>
+      <button wx:if="{{resumeCode && !inviteStep}}" class="resume soft" bindtap="resume">{{resumeFinal ? '查看上次结算' : '返回上次房间'}} · {{resumeCode}}　›</button>
       <template wx:if="{{!inviteStep}}" is="room-mode-tabs" data="{{mode:tab, createLabel:region.create, joinLabel:region.join, roomJoinEntry:'visible'}}" />
       <block wx:if="{{inviteStep}}">
         <view wx:if="{{error}}" class="warning" role="alert">{{error}}</view>
@@ -397,7 +397,7 @@
     </view>
 
     <block wx:elif="{{region.type === 'result' && mode === 'final'}}">
-      <view class="heading">{{region.title}} · {{rounds.length}} 局</view>
+      <view class="heading">{{final.idle ? '闲置 10 分钟自动结算' : region.title}} · {{rounds.length}} 局</view>
       <view class="room-hero{{region.skin}}">
         <view>{{title}}<view class="big">{{final.personal.amountText || '未参局'}}</view>我的净分 {{final.personal.scoreText || '—'}} · 每分 {{final.rateText}}</view>
         <image src="/assets/icons/battle-cards.png" mode="aspectFit" />

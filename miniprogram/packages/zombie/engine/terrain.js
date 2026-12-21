@@ -644,6 +644,12 @@ module.exports = function installTerrain(game) {
         const h = Math.sin(t * 3 + m.x),
           med = m.n === 10,
           col = med ? '#ff7481' : '#ffed7a'
+        if (game.chief) {
+          // 首领战仍可拾取物资，保留图标，移除大光晕和闪光。
+          sprite(m.n, 0, -2 + h, 25)
+          c.restore()
+          continue
+        }
         game.oval(1, 14, 16 + h, 6, '#4e392f4d')
         glow(0, 0, 33, col + 'a5')
         sprite(m.n, 0, -3 + 3 * h, 36)
@@ -657,6 +663,17 @@ module.exports = function installTerrain(game) {
         col = m.done ? '#8affb6' : active ? gold : cyan
       c.save()
       c.translate(m.x, m.y)
+      if (game.chief || game.job || game.defense) {
+        // 接通电台和撤离都要等战斗或任务结束，暂时只留淡色地标。
+        c.globalAlpha *= 0.48
+        if (hel) {
+          game.rect(-17, -20, 8, 40, white)
+          game.rect(9, -20, 8, 40, white)
+          game.rect(-10, -4, 20, 8, white)
+        } else sprite(m.done ? 23 : 21, 0, 0, 42)
+        c.restore()
+        continue
+      }
       game.oval(0, 5, 65, 65, '#343e5b6e')
       game.oval(0, 0, 63, 63, '#3454798e', '#224368', 4)
       game.oval(0, 0, 57, 57, '#a0f1ff29', '#e6fbffae', 1.4)

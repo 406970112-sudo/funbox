@@ -1,12 +1,36 @@
 const { listGameHistory } = require("../../utils/score-api");
 const xiangqi = require("../../utils/xiangqi-board");
 const { listPractice } = require("../../utils/gomoku-practice");
-const { formatHistoryTime } = require("../../utils/score-format");
+const { formatHistoryTime, formatCNY } = require("../../utils/score-format");
 
 const labels = { win: "胜", loss: "负", draw: "和" };
 const axis = Array.from({ length: 15 }, (_, i) => (i + 0.5) * 100 / 15);
 
+function battleDetails(details, reason) {
+  const signed = value => (value > 0 ? "+" : "") + value;
+  const names = {};
+  const rows = details.rows.map(p => {
+    names[p.id] = p.name;
+    return {
+      ...p, mine: p.id === details.memberId, netText: signed(p.net), bonusText: signed(p.bonus),
+      amountText: (p.amount > 0 ? "+" : "") + formatCNY(p.amount),
+    };
+  });
+  const me = rows.find(p => p.mine);
+  const transfers = (details.transfers || []).map(t => ({
+    fromName: names[t.fromParticipantId], toName: names[t.toParticipantId], amountText: formatCNY(t.amountCents),
+  }));
+  return {
+    gameName: "炸金花", moves: [], ended: reason === "idle" ? "自动结算" : "房主结算",
+    reason: me.netText + " 分", hands: me.count, amountText: me.amountText,
+    statement: { completed: details.completed, excluded: details.excluded || 0, rateText: formatCNY(details.cents), rows, transfers },
+  };
+}
+
 function gameDetails({ gameType, outcome, reason, details }) {
+  if (gameType === "three-card" && details?.rows?.some(p => p.id === details.memberId)) {
+    return battleDetails(details, reason);
+  }
   if (gameType === "holdem" && details) {
     const net = Number(details.totalNet) || 0;
     return { gameName: "德州扑克", moves: [], holdemID: details.roomId, opponent: details.title,

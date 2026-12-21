@@ -131,13 +131,15 @@ function resultData(r) {
     amountText: formatCNY(t.amountCents),
   }));
   const rateText = formatCNY(r.final.cents);
+  const idle = r.final.reason === "idle";
   const statement = [
-    r.title + " · " + r.records.length + " 局 · 每分 " + rateText,
+    r.title + " · " + r.records.length + " 局 · 每分 " + rateText + (idle ? " · 自动结算" : ""),
     ...rows.map((p) => p.name + "  净分 " + p.netText + "（含喜钱 " + p.bonusText + "） " + p.amountText),
     ...transfers.map((t) => t.fromName + " → " + t.toName + " " + t.amountText),
     "战绩和积分流向仅供核对",
   ].join("\n");
   return {
+    idle,
     rows,
     transfers,
     rateText,

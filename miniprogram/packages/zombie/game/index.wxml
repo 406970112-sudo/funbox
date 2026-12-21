@@ -21,32 +21,28 @@
         <view wx:else class="waiting">{{error ? '物资尚未送达' : '小队集结中…'}}</view>
       </view>
       <view wx:elif="{{region.type === 'entry' && scene === 'lobby'}}" class="menu {{region.skin}}">
+        <view class="actions launch">
+          <button class="gold" bindtap="startLocal" data-duo="0" disabled="{{!loaded}}" aria-label="{{region.solo}}"><text class="caption">{{region.solo}}</text></button>
+          <button class="blue" bindtap="startLocal" data-duo="1" disabled="{{!loaded}}">AI 陪练</button>
+          <button class="blue" bindtap="createRoom" disabled="{{!loaded}}" aria-label="{{region.friend}}"><text class="caption">{{region.friend}}</text></button>
+        </view>
+        <view wx:if="{{error}}" class="issue">{{error}}<button bindtap="retryMedia">重新加载</button></view>
+        <view wx:elif="{{!loaded}}" class="progress">正在校验街区资源　{{loading}}%</view>
         <view class="seat-row">
           <button wx:for="{{seats}}" wx:key="index" class="seat seat-{{index}}" data-no="{{index}}" bindtap="editSeat">
             <view class="face"><image wx:if="{{item.src}}" class="slice" src="{{item.src}}" style="{{item.css}}"/></view>
-            <view class="grow"><view class="bold">{{index+1}}P · {{item.name}}</view><view class="muted">{{item.gun}} · {{item.skill}}</view></view><text class="arrow">›</text>
+            <view class="grow"><view class="bold">{{index === 0 ? '1P' : 'AI'}} · {{item.name}}</view><view class="muted">{{item.gun}} · {{item.skill}}</view></view><text class="arrow">›</text>
           </button>
-        </view>
-        <view class="two">
-          <text class="section">双人小队</text>
-          <view class="switch"><button class="{{!twin ? 'picked' : ''}}" data-mode="0" bindtap="setMode">AI 陪练</button><button class="{{twin ? 'picked' : ''}}" data-mode="1" bindtap="setMode">同屏双控</button></view>
         </view>
         <button class="district" bindtap="maps">
           <image wx:if="{{image.map}}" src="{{image.map}}" mode="aspectFill" />
           <view class="grow"><view class="bold">{{mapName}}　<text class="level">{{level}}</text></view><view class="muted">{{bossName}}出没 · {{rule}}</view></view>
           <text class="arrow">切换 ›</text>
         </button>
-        <view wx:if="{{error}}" class="issue">{{error}}<button bindtap="retryMedia">重新加载</button></view>
-        <view wx:elif="{{!loaded}}" class="progress">正在校验街区资源　{{loading}}%</view>
-        <view wx:else class="actions">
-          <button class="blue" bindtap="createRoom" aria-label="{{region.friend}}"><text class="caption">{{region.friend}}</text></button>
-          <button class="gold" bindtap="startLocal" data-duo="1">双人出击</button>
-        </view>
         <view class="shortcuts">
           <button wx:for="{{links}}" wx:key="name" bindtap="guide" data-tab="{{index}}">
             <view class="ico"><image wx:if="{{item.src}}" src="{{item.src}}" class="slice" style="{{item.css}}"/></view>{{item.name}}
           </button>
-          <button data-duo="0" disabled="{{!loaded}}" bindtap="startLocal" aria-label="{{region.solo}}"><view class="ico"><image wx:if="{{solo.src}}" src="{{solo.src}}" class="slice" style="{{solo.css}}"/></view><text class="caption">{{region.solo}}</text></button>
         </view>
       </view>
       <view wx:elif="{{region.type === 'seats' && scene === 'party'}}" class="menu {{region.skin}}">

@@ -63,6 +63,7 @@ type BattleTotal struct {
 	Amount int64   `json:"amount"`
 }
 type BattleStatement struct {
+	Reason    string        `json:"reason,omitempty"`
 	Cents     int64         `json:"cents"`
 	SettledAt int64         `json:"settledAt"`
 	Excluded  int           `json:"excluded"`
@@ -505,30 +506,36 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 		r.Secret = ""
 		r.Hand = nil
 	case "settle":
-		final, err := BattleSummary(r.Records, c.Cents, now)
-		if err != nil {
-			return err
-		}
-		// A player may rename or rejoin without playing another hand.
-		for i := range final.Rows {
-			row := &final.Rows[i]
-			if j := slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == row.ID }); j >= 0 {
-				row.BattleSeat = r.Members[j]
-			} else if name, ok := r.DepartedNames[row.ID]; ok {
-				row.Name = name
-			}
-		}
-		if r.Hand != nil && r.Hand.Turn >= 0 {
-			final.Excluded = r.Hand.Number
-		}
-		r.applyRemovals()
-		r.Final = final
-		r.Hand = nil
-		r.Continue = nil
-		r.Secret = ""
+		return r.settle(c.Cents, now, "manual")
 	default:
 		return r.move(i, c, now)
 	}
+	return nil
+}
+
+func (r *battleRoom) settle(cents, now int64, reason string) error {
+	final, err := BattleSummary(r.Records, cents, now)
+	if err != nil {
+		return err
+	}
+	// A player may rename or rejoin without playing another hand.
+	for i := range final.Rows {
+		row := &final.Rows[i]
+		if j := slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == row.ID }); j >= 0 {
+			row.BattleSeat = r.Members[j]
+		} else if name, ok := r.DepartedNames[row.ID]; ok {
+			row.Name = name
+		}
+	}
+	if r.Hand != nil && r.Hand.Turn >= 0 {
+		final.Excluded = r.Hand.Number
+	}
+	r.applyRemovals()
+	final.Reason = reason
+	r.Final = final
+	r.Hand = nil
+	r.Continue = nil
+	r.Secret = ""
 	return nil
 }
 
@@ -604,6 +611,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	creating := c.Action == "create" && !replay
 	if creating {
 		r = *fresh
+		// A restart may leave unswept games past the retention cutoff.
+		if err = expireBattleRooms(ctx, tx, now); err != nil {
+			return empty, nil, err
+		}
 		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_receipts WHERE code IN (SELECT code FROM battle_rooms WHERE expires_at<=?)", now); err != nil {
 			return empty, nil, err
 		}
@@ -624,16 +635,14 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			if !battleCode.MatchString(c.Code) {
 				return empty, nil, ErrInvalidInput
 			}
-			err = tx.QueryRowContext(ctx, "SELECT state,idle_until_ms FROM battle_rooms WHERE code=? AND expires_at>?", c.Code, now).Scan(&raw, &deadline)
+			err = tx.QueryRowContext(ctx, `SELECT state,idle_until_ms FROM battle_rooms WHERE code=? AND expires_at>?
+				AND (invitation IS NOT NULL OR idle_until_ms IS NULL)`, c.Code, now).Scan(&raw, &deadline)
 		}
 		if errors.Is(err, sql.ErrNoRows) {
 			return empty, nil, ErrRoomNotFound
 		}
 		if err != nil {
 			return empty, nil, err
-		}
-		if deadline.Valid && deadline.Int64 <= now {
-			return empty, nil, ErrRoomNotFound
 		}
 		if err = json.Unmarshal(raw, &r); err != nil {
 			return empty, nil, err
@@ -642,6 +651,24 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			r.BetRule = betClassic
 		}
 		r.IdleUntil = deadline.Int64
+		if deadline.Valid && deadline.Int64 <= now {
+			// Finalize before rejecting a late command. Only a seated player's
+			// code-based sync may read the statement through this expired room.
+			if err = r.closeIdle(ctx, tx); err != nil {
+				return empty, nil, err
+			}
+			if err = tx.Commit(); err != nil {
+				return empty, nil, err
+			}
+			if c.Action != "sync" || c.Invite != "" || r.Final == nil {
+				return empty, nil, ErrRoomNotFound
+			}
+			i := slices.Index(r.Actors, actor)
+			if i < 0 {
+				return empty, nil, ErrForbidden
+			}
+			return r.view(i, now), nil, nil
+		}
 	}
 	i, watcher := slices.Index(r.Actors, actor), r.watcher(actor)
 	if i < 0 && watcher < 0 && (c.Action != "join" || replay) {
@@ -765,16 +792,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		for _, w := range r.Watchers {
 			recipients = append(recipients, w.Actor)
 		}
-		if r.Final != nil || r.Closed {
-			r.Watchers = nil
-		}
-		raw, e := json.Marshal(r)
-		if e != nil {
-			return empty, nil, e
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at,idle_until_ms) VALUES(?,NULLIF(?,''),?,?,NULLIF(?,0))
-    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at, idle_until_ms=excluded.idle_until_ms`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds(), r.IdleUntil)
-		if err != nil {
+		if err = r.persist(ctx, tx, now); err != nil {
 			return empty, nil, err
 		}
 		for _, previous := range formerSeats {
@@ -787,9 +805,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	if view.Left {
 		_, view.Kicked = r.Removed[actor]
 	}
-	if changed && r.Hand == nil {
-		_, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=?", r.Code)
-	} else if view.ChatEnabled && c.ChatAfter != nil && (c.Action == "sync" || c.Action == "join") {
+	if view.ChatEnabled && c.ChatAfter != nil && (c.Action == "sync" || c.Action == "join") {
 		after := *c.ChatAfter
 		// A client that missed the return to the lobby still has the previous
 		// table's cursor. Message IDs start over at the new table.
@@ -805,6 +821,32 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		return empty, nil, err
 	}
 	return view, recipients, commandErr
+}
+
+// Only changed rooms are persisted. Final statements are immutable, so
+// the transition to Final writes the account results exactly once.
+func (r *battleRoom) persist(ctx context.Context, tx *sql.Tx, now int64) error {
+	if r.Final != nil || r.Closed {
+		r.Watchers = nil
+	}
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at,idle_until_ms) VALUES(?,NULLIF(?,''),?,?,NULLIF(?,0))
+    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at, idle_until_ms=excluded.idle_until_ms`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds(), r.IdleUntil)
+	if err != nil {
+		return err
+	}
+	if r.Hand == nil {
+		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=?", r.Code); err != nil {
+			return err
+		}
+	}
+	if r.Final != nil {
+		return r.saveHistory(ctx, tx)
+	}
+	return nil
 }
 
 func (s *Service) BattleCode(ctx context.Context, invitation, env string) (InviteCodeResult, error) {

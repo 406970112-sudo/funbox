@@ -228,6 +228,13 @@ function builds(p, r, s) {
   p.button(22, 698, 160, 48, '基础组合', 'page', 0, r.page ? 'paper' : 'blue')
   p.button(206, 698, 160, 48, '进阶组合', 'page', 1, r.page ? 'blue' : 'paper')
 }
+function visualSwitch(p, x, label, option) {
+  const on = p.run.options.settings?.[option] !== false
+  p.text(label, x + 10, 623, 15, ink, 'left')
+  p.rect(x + 101, 611, 45, 24, 12, on ? blue : '#92a3bc')
+  p.ball(x + (on ? 134 : 113), 623, 9, white)
+  p.zone(x, 600, 162, 46, option)
+}
 function pause(p, r, s) {
   p.sky()
   const mission = r.screen === 'mission',
@@ -243,10 +250,10 @@ function pause(p, r, s) {
     : mission
       ? s.mission.title
       : '行动暂停'
-  p.sp(mission ? 156 : 21, 195, 111 + p.bob * 4, 136)
-  p.title(title, 222, 32)
-  p.paperBase(278)
   if (confirm) {
+    p.sp(21, 195, 111 + p.bob * 4, 136)
+    p.title(title, 222, 32)
+    p.paperBase(278)
     const text =
       exit || reset ? '本局物资、探索进度和强化会清空，小队配装保留。' : '本次任务进度会清空，之后可以重试。'
     p.wrap(text, 195, 362, 325, 18, 3, ink, 'center', 29)
@@ -254,27 +261,58 @@ function pause(p, r, s) {
     p.button(32, 561, 326, 56, exit ? '确认退出' : reset ? '换一局' : '退出任务', 'yes', null, 'paper', 18)
     return
   }
-  p.text(C.maps[r.config.map][0] + '   ' + clock(s.elapsed) + '   击杀 ' + s.kills, 195, 320, 19)
+  const { team, map, duo, online } = r.config
+  const gun = team[p.guest ? 1 : 0].gun
+  const evolved = p.guest ? s.friendEvolved : s.evolved
+  p.title(title, 56, 34)
+  p.text(C.maps[map][0] + '   ·   ' + clock(s.elapsed) + '   ·   击杀 ' + s.kills, 195, 111, 17, white)
+  p.paperBase(145)
+  p.sp((evolved ? 100 : 43) + gun, 65, 207, 74)
+  p.text((evolved ? C.supers : C.weapons)[gun][0], 116, 186, 20, ink, 'left', 164)
+  p.text('强化 ' + s.level + ' 次', 354, 186, 15, blue, 'right')
+  p.bar(116, 206, 238, 7, s.expNow / s.expNeed, '#ffb425')
+  p.text('连击 ' + s.streak + '    ·    当前尸群 ' + s.active, 116, 233, 14, '#546887', 'left')
   p.wrap(
-    mission ? s.mission.desc : '已接通电台 ' + s.done + '/2   ·   已打开宝箱 ' + s.atlas.chests + ' 个',
+    mission
+      ? s.mission.desc
+      : '电台 ' + s.done + '/2   ·   宝箱 ' + s.atlas.chests + '   ·   待强化 ' + s.available,
     195,
-    366,
+    269,
     326,
     15,
     2,
     '#536886',
     'center'
   )
-  p.button(27, 410, 336, 53, mission ? '继续任务' : '继续战斗', 'resume', 0, 'primary', 19)
+  p.button(27, 316, 336, 54, mission ? '继续任务' : '继续战斗', 'resume', 0, 'primary', 19)
+  visualSwitch(p, 27, '伤害数字', 'numbers')
+  visualSwitch(p, 201, '屏幕震动', 'shake')
   if (p.guest) {
-    p.text('队长可查看物资、切换路线或结束战斗', 195, 508, 15, ink)
-    p.button(27, 620, 336, 46, '离开小队', 'leave', null, 'paper')
+    p.text('队长可查看物资、切换路线或结束战斗', 195, 454, 15, ink)
+    p.button(27, 673, 336, 46, '离开小队', 'leave', null, 'paper')
     return
   }
-  if (!mission && !s.raid && (!s.battle || s.exitReady)) p.button(27, 482, 336, 48, '探索地图', 'map')
-  else if (mission) p.button(27, 482, 336, 48, '放弃进度，返回地图', 'confirm', 'mission')
-  p.button(27, 548, 162, 47, '物资背包', 'bag', 0, 'paper')
-  if (!mission) p.button(201, 548, 162, 47, '流派图鉴', 'build', 0, 'paper')
-  p.button(27, 620, 336, 46, '退出本局', 'confirm', 'quit', 'paper')
+  const actions = [['物资背包', 'bag']]
+  if (mission) actions.push(['放弃任务', 'confirm', 'mission'])
+  else {
+    actions.push(['流派图鉴', 'build'], [s.far ? '拉近视野' : '拉远视野', 'zoom'])
+    if (duo && !online && !s.raid) actions.push([s.standClose ? '分散队形' : '集合队形', 'formation'])
+    if (!s.raid && (!s.battle || s.exitReady)) actions.push(['探索地图', 'map'])
+    if (duo && !s.battle && !s.done && !s.raid && !s.atlas.route) actions.push(['引来首领', 'incursion'])
+  }
+  actions.forEach(([label, cmd, value], i) => {
+    const wide = i % 2 === 0 && i === actions.length - 1
+    p.button(
+      27 + (i % 2) * 174,
+      396 + Math.floor(i / 2) * 65,
+      wide ? 336 : 162,
+      47,
+      label,
+      cmd,
+      value,
+      'paper'
+    )
+  })
+  p.button(27, 673, 336, 46, '退出本局', 'confirm', 'quit', 'paper')
 }
 module.exports = { loot, bag, upgrade, builds, pause }

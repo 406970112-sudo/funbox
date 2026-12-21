@@ -263,3 +263,34 @@ test("五子棋回桌只同步当前座位，撤销首页展示时保留发现�
   assert.equal(storage.get(key).code, game.code);
   assert.equal(rooms.getHostRoomPassword(key + "." + game.code), "3321");
 });
+
+test("首页移除已自动结算的牌桌后，游客仍能从炸金花查看上次结算", async t => {
+  storage.set(guestKey, "guest");
+  const key = "funbox.three-card.last.guest";
+  storage.set(key, { code: battle.code, tracked: true });
+  rooms.saveRecentBattleRoom(battle);
+  const rows = [...battle.members, { id: 3, name: "小明" }].map((p, i) => ({
+    ...p, avatar: i, net: i === 1 ? 2 : -1, amount: i === 1 ? 200 : -100, bonus: 0, won: i === 1,
+  }));
+  const result = { ...battle, members: rows, records: [{ number: 1, winners: [1], players: rows, events: [] }],
+    final: { reason: "idle", rows, cents: 100, settledAt: Date.now() } };
+  respond = () => ({ body: result });
+  const page = mount(home);
+  await page.onShow();
+  assert.equal(rooms.getRecentScoreRoom(), null);
+  page.onHide();
+  const game = mount(table);
+  game._tplPlacement = "home";
+  game._tplRuntime = { live: () => true };
+  game.onLoad({});
+  t.after(() => { game.onHide(); game.onUnload(); });
+  await game.onShow();
+  assert.equal(game.data.resumeCode, battle.code);
+  assert.equal(game.data.resumeFinal, true);
+  await game.resume();
+  assert.equal(game.data.mode, "final");
+  assert.equal(game.data.final.idle, true);
+  assert.equal(game.data.final.personal.amountText, "+2.00 金币");
+  assert.match(game.data.final.statement, /自动结算/);
+  assert.equal(calls.at(-1).data.action, "sync");
+});

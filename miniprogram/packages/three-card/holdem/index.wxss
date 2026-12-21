@@ -105,9 +105,11 @@
 .h-board .voice-guide.guide-below {--guide-left:calc(8px - 6vw);width:auto;padding:2px 6px;font-size:11px;line-height:14px}
 .h-board .guide-below .guide-target {display:inline}
 .h-board .chat-entry {right:6%}
-.h-board button.chat-quick-trigger {right:6%;bottom:calc(max(24px,5%) + var(--voice-key) * 1.15 + 5px)}
+.h-board {--chat-key-top:calc(max(24px,5%) + var(--voice-key) * 1.15)}
 .h-board .chat-danmaku {bottom:29%}
-.h-board .chat-quick-dock {right:6%}
+.h-board .chat-quick-dock {
+  bottom:max(calc(19% + min(20vw,11vh) * .85 + 10px),calc(var(--chat-key-top) + 50px))
+}
 .holdem .dock {position:relative;flex:none;margin-top:10rpx}
 .h-self {display:flex;align-items:center;gap:16rpx;height:clamp(56px,8.9vh,82px);font-size:28rpx;font-weight:680}
 .h-self .mini {width:min(11vw,6vh);height:min(11vw,6vh)}

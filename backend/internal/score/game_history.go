@@ -55,7 +55,11 @@ func (s *Service) ListGameHistory(ctx context.Context, userID string, options Hi
 		return h, err
 	}
 	defer tx.Rollback()
-	if err := expireGomokuRooms(ctx, tx, s.now().UnixMilli()); err != nil {
+	now := s.now().UnixMilli()
+	if err := expireGomokuRooms(ctx, tx, now); err != nil {
+		return h, err
+	}
+	if err := expireBattleRooms(ctx, tx, now); err != nil {
 		return h, err
 	}
 	const filter = " FROM mini_game_results WHERE user_id=? AND finished_at>=?"
