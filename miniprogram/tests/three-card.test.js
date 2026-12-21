@@ -2184,7 +2184,7 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
     ["challenge", 1500, 2],
     ["duel", 2000, 1],
     ["timeout", 1500, 0],
-    ["bonus", 3000, 1],
+    ["bonus", 3500, 1],
   ]) {
     const [b] = page.data.banners;
     assert.equal(b.kind, kind);
@@ -2192,7 +2192,10 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
     assert.equal(page.data.sheet, "");
     if (kind === "challenge") assert.equal(b.label, "向你发起比牌");
     if (kind === "duel") assert.equal(b.targetName, next.members[2].name);
-    if (kind === "bonus") assert.equal(b.value, "+40 分");
+    if (kind === "bonus") {
+      assert.equal(b.value, "+40 分");
+      assert.equal(b.flare.tier, "aces");
+    }
     if (kind === "call") assert.equal(b.value, "4 分");
     assert.equal(timers.size, 1);
     const [key, timer] = timers.entries().next().value;
@@ -2202,7 +2205,7 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
   }
   assert.equal(page.data.sheet, "result");
   assert.equal(page.data.moreOpen, false);
-  assert.equal(page.data.confetti, 1);
+  assert.equal(page.data.confetti, 0, "全屏特效自带金色礼花，不重复覆盖原来的彩纸");
   assert.deepEqual(page.data.banners, []);
   assert.equal(timers.size, 0);
   page.broadcasts.enqueue([
@@ -2211,6 +2214,128 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
   ]);
   page.broadcasts.stop();
   assert.equal(timers.size, 0);
+});
+
+test("三档喜钱使用单笔流水和有权查看的牌，半分、非标准筹码和八人桌都按开局人数展示", () => {
+  for (const [n, bonus, tier, duration, each, cards] of [
+    [6, "顺金", "run", 2400, 7.5, [18, 19, 20]],
+    [3, "豹子", "trips", 2850, 10, [6, 19, 32]],
+    [8, "AAA", "aces", 3500, 1998, [12, 25, 38]],
+  ]) {
+    const r = game(n, 1);
+    const event = { kind: "bonus", seat: 1, bonus, amount: each * (n - 1) };
+    assert.deepEqual(announcements(project(r).hand, [event], 0), []);
+    Object.assign(r.hand, { turn: -1, winners: [0], events: [event] });
+    Object.assign(r.hand.players[1], { kind: bonus === "AAA" ? "豹子" : bonus, out: "弃牌", bonus: -1, cards });
+    const hand = project(r).hand;
+    const [notice] = announcements(hand, [event], 0);
+    const { flare } = notice;
+    assert.equal(notice.animated, true);
+    assert.equal(notice.duration, duration);
+    assert.equal(flare.tier, tier);
+    assert.deepEqual(flare.cards, hand.mine.cards);
+    assert.equal(flare.each, each);
+    assert.equal(flare.scores.at(-1), event.amount);
+    assert.deepEqual(flare.flights.map(f => f.seat), hand.others.map(p => p.i).sort((a, b) => a - b));
+    assert.ok(flare.flights.every(f => f.value === each && !!f.face === (each === 10)));
+    const [compact] = announcements(hand, [event], 0, false);
+    assert.equal(compact.flare, null);
+    assert.equal(compact.animated, false);
+    assert.equal(compact.value, "+" + event.amount + " 分");
+
+    delete r.hand.players[1].cards;
+    delete r.hand.players[1].kind;
+    const watcher = project({ ...r, me: -1, viewer: { id: 42, name: "候补" } }).hand;
+    const [hidden] = announcements(watcher, [event], 0);
+    assert.equal(hidden.flare.count, n - 1);
+    assert.ok(hidden.flare.cards.every(c => !c.face && !c.rank && !c.suit));
+  }
+});
+
+test("同一时间写入的多笔喜钱依次完整播放，跳过只作用于当前一笔，重复推送和总结算不重播", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const page = mountBattle(t);
+  const r = { ...game(3), now: Date.now(), version: 1 };
+  page.receive(r);
+  const events = [
+    { kind: "pot" },
+    { kind: "bonus", seat: 1, bonus: "顺金", amount: 10 },
+    { kind: "transfer" },
+    { kind: "bonus", seat: 2, bonus: "豹子", amount: 20 },
+  ].map(e => ({ ...e, at: r.now }));
+  const hand = { ...r.hand, turn: -1, winners: [0], events };
+  const end = { ...r, version: 2, hand, records: [hand] };
+  page.receive(end);
+  assert.equal(page.data.banners[0].kind, "pot");
+  t.mock.timers.tick(1870);
+  const [run] = page.data.banners;
+  assert.equal(run.flare.tier, "run");
+  assert.equal(run.pace, 1);
+  t.mock.timers.tick(1000);
+  page.receive(end);
+  page.receive({ ...end, version: 3, now: Date.now() });
+  assert.equal(page.data.banners[0].key, run.key);
+  const tap = { currentTarget: { dataset: { key: run.key } } };
+  page.skipBonus(tap);
+  page.skipBonus(tap);
+  assert.equal(page.data.banners[0].flare.tier, "trips");
+  t.mock.timers.tick(2849);
+  assert.equal(page.data.sheet, "");
+  t.mock.timers.tick(1);
+  assert.equal(page.data.sheet, "result");
+  assert.deepEqual(page.data.banners, []);
+  const final = { rows: hand.players, cents: 10 };
+  page.receive({ ...end, version: 4, hand: null, final });
+  assert.equal(page.data.mode, "final");
+  assert.equal(page.data.sheet, "");
+  assert.deepEqual(page.data.banners, []);
+  assert.equal(page.broadcasts.timer, null);
+});
+
+test("回看已结束的局不补播，下一局有喜正常报，总结算立即撤掉动画和待弹出的结果", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const page = mountBattle(t);
+  const r = { ...game(3), version: 1, now: Date.now() };
+  const events = [{ kind: "bonus", seat: 0, bonus: "AAA", amount: 40 }];
+  const first = { ...r.hand, turn: -1, winners: [0], events };
+  page.receive({ ...r, hand: first, records: [first] });
+  assert.equal(page.data.sheet, "result");
+  assert.deepEqual(page.data.banners, []);
+  const next = { ...r.hand, number: 2 };
+  page.receive({ ...r, version: 2, hand: next, records: [first] });
+  const second = { ...first, number: 2 };
+  page.receive({ ...r, version: 3, hand: second, records: [first, second] });
+  assert.equal(page.data.banners[0].flare.tier, "aces");
+  assert.equal(page.data.sheet, "");
+  page.receive({ ...r, version: 4, hand: null, records: [first, second], final: { rows: first.players, cents: 10 } });
+  assert.equal(page.data.mode, "final");
+  assert.deepEqual(page.data.banners, []);
+  t.mock.timers.tick(5000);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.broadcasts.timer, null);
+});
+
+test("局末移出玩家直接回等待页时，先按原座位报喜再看明细，重进等待页不补播", t => {
+  const page = mountBattle(t);
+  const r = { ...game(4), version: 1, now: 1000 };
+  page.receive(r);
+  const events = [{ kind: "pot" }, { kind: "bonus", seat: 3, bonus: "AAA", amount: 60 }];
+  const record = { ...r.hand, winners: [0], turn: -1, events };
+  const lobby = { ...r, version: 2, members: r.members.slice(0, 3), hand: null, records: [record] };
+  page.receive(lobby);
+  const [b] = page.data.banners;
+  assert.equal(b.name, "牌友3");
+  assert.equal(b.flare.count, 3);
+  assert.ok(b.flare.cards.every(c => !c.face));
+  assert.equal(page.data.sheet, "");
+  page.receive({ ...lobby, version: 3 });
+  page.skipBonus({ currentTarget: { dataset: { key: b.key } } });
+  assert.equal(page.data.sheet, "detail");
+  assert.deepEqual(page.data.banners, []);
+  page.dismiss();
+  page.receive({ ...lobby, version: 4 });
+  assert.equal(page.data.sheet, "");
+  assert.deepEqual(page.data.banners, []);
 });
 
 test("八人桌比牌只在播报卡显示双方，整桌保留原座次且胜负播报前不收牌", (t) => {

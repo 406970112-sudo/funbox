@@ -437,6 +437,45 @@ test("追赶积压操作时，男声看牌和两种弃牌播报都能读完再�
   }
 });
 
+test("喜钱音效对齐亮牌，切后台取消待播音效，返回后只看本局结果", t => {
+  const { page, room, sounds, tick } = mount(t);
+  page.receive(room);
+  const events = [
+    { kind: "bonus", seat: 2, bonus: "顺金", amount: 10 },
+    { kind: "bonus", seat: 0, bonus: "AAA", amount: 40 },
+  ];
+  const hand = { ...room.hand, turn: -1, winners: [0], events };
+  const end = { ...room, hand, records: [hand], version: 2 };
+  page.receive(end);
+  tick(579);
+  assert.deepEqual(sounds, ["teahouse"]);
+  tick(1);
+  assert.deepEqual(sounds, ["teahouse", "bonus"]);
+  tick(1820);
+  assert.equal(page.data.banners[0].bonus, "AAA");
+  page.onHide();
+  page.active = true;
+  page.receive(end);
+  tick(4000);
+  assert.equal(page.data.sheet, "result");
+  assert.deepEqual(page.data.banners, []);
+  assert.deepEqual(sounds, ["teahouse", "bonus"]);
+});
+
+test("关闭庆祝特效时，喜钱只显示原有的简短播报", t => {
+  const { page, room, tick } = mount(t, { funboxInteractionPreferencesV1: { celebration: false } });
+  page.receive(room);
+  const events = [{ kind: "bonus", seat: 1, bonus: "豹子", amount: 20 }];
+  const hand = { ...room.hand, turn: -1, winners: [1], events };
+  page.receive({ ...room, hand, records: [hand], version: 2 });
+  const [notice] = page.data.banners;
+  assert.equal(notice.animated, false);
+  assert.equal(notice.value, "+20 分");
+  assert.equal(notice.flare, null);
+  tick(3000);
+  assert.equal(page.data.sheet, "result");
+});
+
 test("减少动效仍按比牌、分池、喜钱顺序响，平分底池也为本人庆祝，尊重震动偏好", t => {
   const { page, room, sounds, vibrations, tick } = mount(t, {
     funboxInteractionPreferencesV1: { haptics: false, turnReminder: false },
@@ -452,12 +491,13 @@ test("减少动效仍按比牌、分池、喜钱顺序响，平分底池也为�
     { kind: "challenge", seat: 2, target: 1 },
     { kind: "duel", seat: 1, target: 2 },
     { kind: "pot" },
-    { kind: "bonus", seat: 1 },
+    { kind: "bonus", seat: 1, bonus: "AAA", amount: 40 },
   ];
   page.receive(end);
   assert.deepEqual(sounds, ["teahouse", "tap", "say-compare", "challenge"]);
   for (const ms of [1500, 2000, 1870]) tick(ms);
   assert.deepEqual(sounds.slice(-3), ["duel", "win", "bonus"]);
+  assert.equal(page.data.banners[0].flare, null);
   assert.deepEqual(vibrations, []);
   assert.ok(page.audio.channels.music);
   tick(3000);

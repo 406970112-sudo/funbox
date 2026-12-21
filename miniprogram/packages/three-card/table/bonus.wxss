@@ -1,0 +1,351 @@
+/* 牌桌和底栏共用一个全屏层。中央舞台等比缩放，小屏和横屏仍能看清牌和明细。 */
+.bonus-show {
+  position:fixed;inset:0;overflow:hidden;z-index:45;
+  --b:min(1vw,.58vh);--light:#ffdb66;--star-time:300ms;--spread:22;--zoom:1.01;--score:14;
+  animation:bonus-show var(--length) linear both;
+}
+.bonus-run {--light:#91f7ff;--star-time:157ms;--spread:20;--zoom:.93;--score:13.3}
+.bonus-aces {--star-time:588ms;--spread:23.3;--zoom:1.07;--score:16.2}
+@keyframes bonus-show {
+  0%,100% {opacity:0}
+  9%,91% {opacity:1}
+}
+.bonus-shade {
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 72% 65% at 50% 46%,#04215c 8%,#072868ed 41%,#05307dc2 60%,#07378566 76%,#529aff16);
+  -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 73%,transparent 99%);
+}
+.bonus-aces .bonus-shade {
+  background:radial-gradient(ellipse 78% 72% at 50% 47%,#061a52 5%,#062471f4 37%,#052d92c4 60%,#0d388091 80%,#00398d48);
+}
+.bonus-shade::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse 64% 45% at 50% 46%,#1c6bdca1,#12337685 77%,transparent);
+}
+.bonus-stage {
+  position:absolute;left:50%;top:47%;width:calc(100 * var(--b));height:calc(100 * var(--b));
+  transform:translate(-50%,-50%);pointer-events:none;text-align:center;
+}
+.bonus-stage,.bonus-stage view {box-sizing:border-box}
+.bonus-stage,.bonus-front {--mini:calc(23 * var(--b))}
+.bonus-rays {
+  position:absolute;inset:-36% -23%;
+  background:radial-gradient(closest-side,#fff7c2,#429cff66 55%,transparent 90%),
+    repeating-conic-gradient(from 11deg,#ffde70 0deg 2deg,transparent 2.2deg 11deg,#80d8ff 11.3deg 16deg,transparent 16.2deg 24deg);
+  -webkit-mask-image:radial-gradient(closest-side,#000 20%,#000a 49%,transparent 94%);
+  animation:bonus-rays var(--length) linear both;
+}
+.bonus-rays::after {
+  content:"";position:absolute;inset:0;
+  background:repeating-conic-gradient(#fff9cb 0deg 1deg,transparent 1.2deg 18deg);
+  transform:scaleY(1.12) rotate(16deg);
+}
+@keyframes bonus-rays {
+  0% {transform:rotate(-11deg) scale(.5);opacity:0}
+  24% {opacity:.13}
+  31% {opacity:.69}
+  47% {opacity:.35}
+  100% {transform:rotate(24deg) scale(1.25);opacity:.18}
+}
+.bonus-impact {
+  position:absolute;top:49%;left:50%;width:112%;height:112%;color:var(--light);border-radius:50%;
+  box-shadow:inset 0 0 2px 1px #fff,inset 0 0 8px 5px currentColor,0 0 8px currentColor;
+  background:radial-gradient(closest-side,#fff7c9aa,transparent 64%);
+  animation:bonus-wave 650ms ease-out calc(var(--hit) - 110ms) both;
+}
+.bonus-impact::after {
+  content:"";position:absolute;left:-15%;top:49%;width:130%;height:3%;
+  background:radial-gradient(closest-side,white,#fff4a7,transparent);
+  transform:rotate(-5deg);filter:drop-shadow(0 0 5px #ffe477);
+}
+@keyframes bonus-wave {
+  0% {opacity:0;transform:translate(-50%,-50%) scale(.06)}
+  30% {opacity:1}
+  100% {opacity:0;transform:translate(-50%,-50%) scale(1.54)}
+}
+
+/* 倾斜的双轨道，轨迹和头部星光同步旋转。 */
+.bonus-orbit {
+  position:absolute;inset:2%;transform:rotate(-21deg) scaleY(.64);color:var(--light);
+  animation:bonus-appear 380ms 110ms ease-out both;
+}
+.bonus-cross {transform:rotate(21deg) scaleY(.65);color:#fff4b8}
+.bonus-streak {
+  position:absolute;inset:0;animation:bonus-turn 1.9s linear infinite;
+  filter:drop-shadow(0 0 4px currentColor);
+}
+.bonus-aces .bonus-streak {animation-duration:1.42s}
+.bonus-cross .bonus-streak {animation-delay:-.85s}
+.bonus-streak::before {
+  content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(transparent 60%,currentColor 95%,white 100%);
+  -webkit-mask-image:radial-gradient(closest-side,transparent 92%,#0008 93%,transparent 94% 97%,#000 98% 99%,transparent);
+}
+.bonus-streak::after,.bonus-edge::after,.bonus-spark:not(.bonus-foil)::before {
+  content:"";position:absolute;width:calc(6 * var(--b));height:calc(6 * var(--b));left:50%;top:0;
+  transform:translate(-50%,-50%) scaleY(1.42);background:white;
+  clip-path:polygon(50% 0,57% 41%,100% 50%,57% 58%,50% 100%,42% 58%,0 50%,42% 41%);
+}
+@keyframes bonus-turn {100% {transform:rotate(360deg)}}
+@keyframes bonus-appear {0% {opacity:0} 100% {opacity:1}}
+.bonus-spark {
+  position:absolute;left:50%;top:50%;width:0;height:0;
+  --dx:calc(var(--x) * var(--b));--dy:calc(var(--y) * var(--b));
+  animation:bonus-spark 1540ms cubic-bezier(.17,.65,.41,1) calc(var(--hit) - 470ms + var(--delay)) infinite both;
+}
+.bonus-spark:not(.bonus-foil)::before {
+  transform:translate(-50%,-50%) scale(.73);background:#fffdc6;
+}
+.bonus-foil::before {
+  content:"";position:absolute;width:calc(1.3 * var(--b));height:calc(2.6 * var(--b));
+  background:linear-gradient(145deg,#ffd430,#fffbd0 48%,#fea210);
+}
+.bonus-foil:nth-child(5n)::before {background:linear-gradient(150deg,#60cfff,#fff,#247fff)}
+@keyframes bonus-spark {
+  0% {opacity:0;transform:translate(0,0) rotate(0deg) scale(.18)}
+  40% {opacity:1}
+  78% {opacity:.86;transform:translate(var(--dx),var(--dy)) rotate(var(--spin)) scale(1.1)}
+  100% {opacity:0;transform:translate(var(--dx),calc(var(--dy) + 20 * var(--b))) rotate(390deg) scale(.3)}
+}
+
+/* 顺金扫过弧光，豹子三爪随三次落牌出现，AAA 先聚成三角再升起烟花。 */
+.bonus-comet {
+  position:absolute;inset:23% -14% 3%;border-radius:50%;border-top:3px solid #dbffff;
+  box-shadow:0 -2px 6px #53daff,inset 0 3px 6px #65ffff;
+  animation:bonus-comet 960ms 230ms both;
+}
+@keyframes bonus-comet {
+  0% {opacity:0;transform:rotate(-85deg) scale(.7)}
+  42% {opacity:1}
+  100% {opacity:0;transform:rotate(14deg) scale(1.22)}
+}
+.bonus-claw {
+  position:absolute;left:calc(31% + var(--i) * 14%);top:-32%;width:2.2%;height:166%;
+  background:linear-gradient(90deg,#ff9420,#fff9cb 42%,#fff,#ffab38);
+  border-radius:80% 0 80% 0;box-shadow:0 0 9px 2px #ffa532,0 0 2px white;
+  animation:bonus-rip 1650ms calc(256ms + var(--i) * 135ms) ease-out both;
+}
+@keyframes bonus-rip {
+  0% {opacity:0;transform:rotate(36deg) translateY(-100%)}
+  26% {opacity:1;transform:rotate(36deg) translateY(0)}
+  100% {opacity:0;transform:rotate(36deg) scaleX(.26)}
+}
+.bonus-triangle {position:absolute;inset:3%;animation:bonus-formation 620ms 240ms both}
+.bonus-edge {
+  position:absolute;left:7%;top:75%;width:86%;height:3px;transform-origin:50% calc(-25 * var(--b) * .94);
+  background:linear-gradient(90deg,#fffddb,#57edff 65%,white);box-shadow:0 0 9px 3px #43bfff;
+}
+.bonus-edge::after {left:0;filter:drop-shadow(0 0 6px #ffdd61)}
+@keyframes bonus-formation {
+  0% {opacity:0;transform:scale(.55)}
+  44%,65% {opacity:1;transform:scale(1)}
+  100% {opacity:0;transform:scale(1.34)}
+}
+.bonus-firework {
+  position:absolute;width:55%;height:55%;left:-14%;top:-10%;color:var(--light);--burst:927ms;
+  animation:bonus-firework 1230ms var(--burst) ease-out both;
+}
+.firework-1 {left:59%;top:-12%;color:#97faff;--burst:1140ms}
+.firework-2 {left:65%;top:3%;--burst:1760ms}
+.firework-3 {left:-16%;top:15%;color:#a2ebff;--burst:2030ms}
+.bonus-firework::before,.bonus-firework::after {
+  content:"";position:absolute;inset:0;background:repeating-conic-gradient(currentColor 0deg 1deg,transparent 1.3deg 15deg);
+  -webkit-mask-image:radial-gradient(closest-side,transparent 10%,#0007 54%,#000 79%,transparent 82%,#000 84% 87%,transparent 89%);
+}
+.bonus-firework::after {inset:9%;transform:rotate(8deg);color:#fffde0}
+@keyframes bonus-firework {
+  0% {opacity:0;transform:scale(.04)}
+  18% {opacity:1}
+  55% {opacity:.83}
+  100% {opacity:0;transform:translateY(12%) scale(1.12)}
+}
+
+/* 得喜的玩家可能已经弃牌，也可能不是底池赢家。 */
+.bonus-star {
+  position:absolute;left:40%;top:-.5%;width:20%;height:20%;z-index:2;
+  animation:bonus-fly-in 382ms var(--star-time) cubic-bezier(.18,.89,.26,1.26) both;
+}
+@keyframes bonus-fly-in {
+  0% {opacity:0;transform:translate(var(--tx),calc(var(--ty) + 40.5 * var(--b))) scale(.44)}
+  54% {opacity:1}
+  100% {opacity:1;transform:translate(0,0) scale(1)}
+}
+.bonus-avatar {
+  position:relative;display:block;width:100%;height:100%;overflow:hidden;box-sizing:border-box;
+  border-radius:50%;border:calc(.75 * var(--b)) solid #fff6b4;background:#e0edff;
+  box-shadow:0 0 0 calc(.57 * var(--b)) #ffcd58,0 0 calc(6 * var(--b)) #ffdd6799,0 5px 12px #07194e77;
+}
+.bonus-star .dealer-crown {
+  position:absolute;top:-35%;left:8.5%;width:83%;height:55.5%;
+  filter:drop-shadow(0 2px 4px #ad4517aa) drop-shadow(0 0 7px #ffd644d9);
+  animation:bonus-crown 480ms calc(var(--hit) + 17ms) cubic-bezier(.18,.88,.26,1.26) both;
+}
+@keyframes bonus-crown {
+  0% {transform:translateY(-120%) rotate(-11deg) scale(0)}
+  100% {transform:translateY(0) rotate(-3deg) scale(1)}
+}
+.bonus-player {
+  position:absolute;left:50%;bottom:-22%;transform:translateX(-50%);
+  background:linear-gradient(#2550a7,#102d68);color:white;border:1.5px solid #ffdf62;
+  min-width:95%;max-width:236%;padding:2% 18%;line-height:1.35;border-radius:50px;
+  font-size:calc(4.1 * var(--b));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  box-shadow:0 3px 8px #08275b55;
+}
+.bonus-laurel {
+  position:absolute;left:-34%;top:-18%;width:168%;height:140%;border-right:2px solid #ffcf36;border-radius:50%;
+}
+.bonus-leaf {
+  position:absolute;top:50%;left:50%;width:50%;height:0;transform-origin:0% 50%;
+  transform:rotate(calc(55deg - var(--i) * 15deg));
+  animation:bonus-appear 240ms calc(720ms + var(--i) * 45ms) both;
+}
+.bonus-leaf::before,.bonus-leaf::after {
+  content:"";position:absolute;right:-4%;bottom:0;width:18%;padding-top:35%;
+  background:linear-gradient(85deg,#fff9bc 42%,#ffb919 50%,#ffe540 88%);border:1px solid #fff4af;
+  border-radius:100% 0 100% 0;transform-origin:50% 100%;transform:rotate(13deg);
+}
+.bonus-leaf::after {transform:rotate(-51deg) scale(.82)}
+
+/* 牌面沿用牌桌字号与花色，翻面和飞行分层，避免半途出现反向点数。 */
+.bonus-fan {
+  position:absolute;inset:0;z-index:3;perspective:calc(176 * var(--b));
+  animation:bonus-return 330ms ease-in-out calc(var(--length) - 440ms) forwards;
+}
+@keyframes bonus-return {
+  0% {opacity:1;transform:translate(0,0) scale(1)}
+  100% {opacity:0;transform:translate(var(--hand-x),var(--hand-y)) scale(.36)}
+}
+.bonus-card {
+  --side:calc(var(--i) - 1);--rise:-2.2;
+  --rest:translate(calc(var(--side) * var(--spread) * var(--b)),calc(var(--rise) * var(--b))) rotate(calc(var(--side) * 15deg)) scale(var(--zoom));
+  position:absolute;left:38.5%;top:34.36%;width:23%;height:31.28%;border-radius:12%;
+  box-shadow:0 0 0 calc(.54 * var(--b)) #ffeb99,0 0 calc(3 * var(--b)) 2px #ffce4e9a,0 8px 14px #02134b88;
+}
+.bonus-card.card-1 {--rise:-5;z-index:1}
+.bonus-flip,.bonus-front,.bonus-back,.bonus-back-art,.bonus-glint {
+  position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;
+}
+.bonus-flip {transform-style:preserve-3d}
+.bonus-front,.bonus-back.reversible {-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.bonus-front {background:linear-gradient(144deg,#f7fcff 1%,#fff 24%,#fff 76%,#e6f3ff)}
+.bonus-back {overflow:hidden}
+.bonus-back.reversible {transform:rotateY(180deg)}
+.card-2 .bonus-front .rank {left:auto;right:8%}
+.bonus-glint {overflow:hidden}
+.bonus-glint::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(113deg,#fff0 16%,#98f9ff50 25%,#fff9 39%,white 46%,#fffbddbf 54%,#fff0 70%);
+  animation:bonus-glint 401ms calc(var(--hit) + 30ms + var(--i) * 94ms) linear both;
+}
+@keyframes bonus-glint {0% {transform:translateX(-110%)} 100% {transform:translateX(110%)}}
+.bonus-run .bonus-card {
+  animation:bonus-sweep 426ms calc(52ms + var(--i) * 89ms) cubic-bezier(.21,.78,.28,1.11) both;
+}
+@keyframes bonus-sweep {
+  0% {opacity:0;transform:translate(var(--hand-x),var(--hand-y)) rotate(-48deg) scale(.42)}
+  58% {opacity:1;transform:translate(calc(var(--side) * 19 * var(--b) - 9 * var(--b)),-29%) rotate(-18deg) scale(.88) rotateY(48deg)}
+  100% {opacity:1;transform:var(--rest)}
+}
+.bonus-trips .bonus-card {
+  --land:calc(80ms + var(--i) * 143ms);
+  animation:bonus-strike 398ms var(--land) ease-out both;
+}
+@keyframes bonus-strike {
+  0% {opacity:0;transform:translate(var(--hand-x),var(--hand-y)) rotate(-22deg) scale(.34)}
+  60% {opacity:1;transform:translate(calc(var(--side) * 23 * var(--b)),-33%) rotate(calc(var(--side) * 18deg)) scale(1.39)}
+  100% {opacity:1;transform:var(--rest)}
+}
+.bonus-trips .bonus-flip {animation:bonus-turn-over 310ms var(--land) ease-in-out both}
+@keyframes bonus-turn-over {0% {transform:rotateY(-155deg)} 100% {transform:rotateY(0)}}
+.bonus-aces .bonus-card {
+  --peak:-1;--bend:calc(var(--side) * 55deg);
+  animation:bonus-aces 890ms 82ms ease-out both;
+}
+.bonus-aces .card-1 {--peak:-31;--bend:-21deg}
+@keyframes bonus-aces {
+  0% {opacity:0;transform:translate(var(--hand-x),var(--hand-y)) rotate(0) scale(.43)}
+  27% {opacity:1;transform:translate(calc(var(--side) * 33 * var(--b)),calc(var(--peak) * var(--b))) rotate(var(--bend)) scale(.87)}
+  52% {transform:translate(calc(var(--side) * 29.7 * var(--b)),calc(var(--peak) * var(--b))) rotate(calc(var(--side) * 24deg)) scale(.91)}
+  81% {transform:translate(calc(var(--side) * 22 * var(--b)),-18%) rotate(calc(var(--side) * 12deg)) scale(1.28)}
+  100% {opacity:1;transform:var(--rest)}
+}
+.bonus-aces .bonus-flip {animation:bonus-double-flip 890ms 82ms ease-in-out both}
+@keyframes bonus-double-flip {
+  0% {transform:rotateY(0)}
+  39%,54% {transform:rotateY(180deg)}
+  94%,100% {transform:rotateY(360deg)}
+}
+
+.bonus-label,.bonus-receipt {
+  position:absolute;left:50%;z-index:4;white-space:nowrap;
+  animation:bonus-pop 310ms var(--hit) cubic-bezier(.19,.88,.34,1.38) both,
+    bonus-hide 250ms calc(var(--length) - 450ms) ease-in forwards;
+}
+.bonus-label {
+  top:56.2%;padding:1.55% 6.5%;font-size:calc(6.05 * var(--b));font-weight:850;line-height:1.26;
+  color:#68330a;background:linear-gradient(#fffbd6,#ffeb87 25%,#ffd154 78%,#ffbd28);
+  border:calc(.47 * var(--b)) solid #fffee7;border-radius:50px;text-shadow:0 1px #fff6be;
+  box-shadow:inset 0 -2px 2px #ffb629c7,0 3px #ce750a,0 6px 10px #071e5bb0,0 0 12px #ffd76b99;
+}
+.bonus-label::before,.bonus-label::after {
+  content:"";position:absolute;top:50%;right:106%;height:6%;width:34%;border-radius:50px;
+  transform:rotate(4deg);background:linear-gradient(90deg,transparent,#ffe86e 65%,#ffffe1);
+  filter:drop-shadow(0 0 4px #ffd758);
+}
+.bonus-label::after {left:106%;right:auto;transform:rotate(176deg)}
+.bonus-receipt {top:70.2%;animation-delay:calc(var(--hit) + 120ms),calc(var(--length) - 450ms)}
+@keyframes bonus-pop {
+  0% {opacity:0;transform:translate(-50%,55%) scale(.5)}
+  54% {opacity:1}
+  100% {opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes bonus-hide {0% {opacity:1} 100% {opacity:0}}
+.bonus-amount {
+  display:flex;align-items:center;justify-content:center;gap:calc(1.4 * var(--b));font-weight:900;
+  font-size:calc(var(--score) * var(--b));color:#ffed91;line-height:1.13;
+  animation:bonus-pulse 340ms calc(var(--arrive) - 100ms) ease-out both;
+}
+.medium-score {--score:13}
+.wide-score {--score:9.6}
+@keyframes bonus-pulse {50% {transform:scale(1.11)}}
+.bonus-counter {
+  height:1.13em;overflow:hidden;letter-spacing:-.035em;
+  filter:drop-shadow(0 2px 0 #b85d00) drop-shadow(0 3px 4px #051342a8);
+}
+.bonus-strip {
+  animation:bonus-score calc(var(--arrive) - var(--hit) - 223ms) calc(var(--hit) + 159ms) steps(10,end) both;
+}
+@keyframes bonus-score {0% {transform:translateY(0)} 100% {transform:translateY(-90.90909%)}}
+.bonus-number {
+  height:1.13em;padding:0 .05em;background:linear-gradient(#fffde6 8%,#fff9bf 27%,#ffeb74 52%,#ffcf3e 68%,#fff399 92%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;-webkit-text-stroke:.026em #ffed9f;
+}
+.bonus-amount text {font-size:calc(5.8 * var(--b));align-self:flex-end;margin-bottom:calc(1.68 * var(--b));text-shadow:0 2px 4px #021546}
+.bonus-each {margin-top:calc(1 * var(--b));font-size:max(12px,calc(3.78 * var(--b)));color:white;font-weight:620;text-shadow:0 2px 4px #031452}
+
+/* 每位付款人一枚筹码。分列两侧堆叠，收束到得喜人的座位。 */
+.bonus-token {
+  --mx:calc((30 + var(--layer) * 2.2) * var(--side) * var(--b));--my:calc((28 - var(--layer) * 2.4) * var(--b));
+  --stack:translate(var(--mx),var(--my)) rotate(calc(var(--side) * 9deg)) scale(1);
+  --size:10;position:absolute;left:50%;top:50%;width:0;height:0;z-index:3;
+  animation:bonus-pay 610ms calc(var(--arrive) - 610ms + var(--delay)) ease-in-out both,
+    bonus-collect 430ms calc(var(--length) - 630ms + var(--delay)) ease-in-out forwards;
+}
+.bonus-run .bonus-token {--size:8.8}
+.bonus-aces .bonus-token {--size:11.4}
+.bonus-chip {
+  position:absolute;transform:translate(-50%,-50%);overflow:hidden;
+  width:calc(var(--size) * var(--b));height:calc(.75 * var(--size) * var(--b));
+  filter:drop-shadow(0 0 6px #ffdf6a);--diameter:var(--size);--u:var(--b);--ink-chip:#f4a61c;
+}
+.custom-chip .chip-fallback {font-size:calc(2.45 * var(--b));color:#6d3200;text-shadow:0 1px 0 #ffec9b}
+@keyframes bonus-pay {
+  0% {opacity:0;transform:translate(var(--sx),var(--sy)) rotate(0) scale(.6)}
+  46% {opacity:1;transform:translate(calc(var(--side) * 39 * var(--b)),0) rotate(calc(var(--side) * 34deg)) scale(1.55)}
+  100% {opacity:1;transform:var(--stack)}
+}
+@keyframes bonus-collect {
+  0% {opacity:1;transform:var(--stack)}
+  48% {opacity:1;transform:translate(calc(var(--side) * 33 * var(--b)),calc(8 * var(--b) + var(--ty) * .5)) rotate(-16deg) scale(1.38)}
+  100% {opacity:0;transform:translate(var(--tx),var(--ty)) rotate(0) scale(.54)}
+}

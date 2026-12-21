@@ -46,7 +46,7 @@
   </view>
 </template>
 <template name="chip-face">
-  <image wx:if="{{art.chips}}" class="chip-face" style="{{chip.face}}" src="{{art.chips}}" mode="scaleToFill" aria-hidden="true"/>
+  <image wx:if="{{art.chips && chip.face}}" class="chip-face" style="{{chip.face}}" src="{{art.chips}}" mode="scaleToFill" aria-hidden="true"/>
   <view wx:else class="chip-fallback value-{{chip.value === 0.5 ? 'half' : chip.value}}">{{chip.value}}</view>
 </template>
 <template name="tableEffects">

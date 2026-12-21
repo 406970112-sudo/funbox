@@ -1,0 +1,68 @@
+<import src="/templates/battle-avatar.wxml" />
+<import src="./fragments.wxml" />
+<!-- 放在牌桌和操作区外，避免被牌桌裁切。每笔流水用独立的 key 重新入场。 -->
+<block wx:for="{{banners}}" wx:for-item="notice" wx:key="key">
+  <view wx:if="{{notice.flare && !motionClass && !sheet && mode !== 'final'}}"
+    class="bonus-show bonus-{{notice.flare.tier}}" style="{{notice.flare.style}}"
+    catchtouchmove="noop" catchtap="skipBonus" data-key="{{notice.key}}" aria-live="polite"
+    aria-label="{{notice.name}}获得{{notice.bonus}}喜钱，共{{notice.amount}}分，其余{{notice.flare.count}}人各付{{notice.flare.each}}分。轻触跳过">
+    <view class="bonus-shade"/>
+    <view class="bonus-stage" aria-hidden="true">
+      <view class="bonus-rays" aria-hidden="true"/>
+      <view class="bonus-impact" aria-hidden="true"/>
+      <view wx:if="{{notice.flare.tier === 'run'}}" class="bonus-comet"/>
+      <block wx:elif="{{notice.flare.tier === 'trips'}}">
+        <view wx:for="{{[0,1,2]}}" wx:key="*this" class="bonus-claw" style="--i:{{item}}"/>
+      </block>
+      <block wx:else>
+        <view class="bonus-triangle">
+          <view wx:for="{{[0,120,240]}}" wx:key="*this" class="bonus-edge" style="transform:rotate({{item}}deg)"/>
+        </view>
+        <view wx:for="{{[0,1,2,3]}}" wx:key="*this" class="bonus-firework firework-{{item}}"/>
+      </block>
+      <view class="bonus-orbit"><view class="bonus-streak"/></view>
+      <view wx:if="{{notice.flare.tier !== 'run'}}" class="bonus-orbit bonus-cross"><view class="bonus-streak"/></view>
+      <view wx:for="{{notice.flare.sparks}}" wx:key="i" class="bonus-spark {{item.gold ? 'bonus-foil' : ''}}" style="{{item.style}}"/>
+      <view class="bonus-star">
+        <block wx:if="{{notice.flare.tier === 'aces'}}">
+          <view wx:for="{{[-1,1]}}" wx:key="*this" class="bonus-laurel" style="transform:scaleX({{item}})">
+            <view wx:for="{{[0,1,2,3,4,5]}}" wx:key="*this" class="bonus-leaf" style="--i:{{item}}"/>
+          </view>
+        </block>
+        <template is="battle-avatar" data="{{p:hand ? hand.players[notice.seat] : detail.players[notice.seat], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'bonus-avatar'}}"/>
+        <template wx:if="{{notice.flare.tier === 'aces'}}" is="dealer-crown" data="{{art}}"/>
+        <view class="bonus-player">{{notice.name}}</view>
+      </view>
+      <!-- 服务端没亮牌的座位、旁观者和直接回到等待页的场景始终显示牌背。 -->
+      <view class="bonus-fan">
+        <view wx:for="{{notice.flare.cards}}" wx:for-item="card" wx:key="i" class="bonus-card card-{{card.i}}" style="--i:{{card.i}}">
+          <view class="bonus-flip">
+            <view wx:if="{{card.face}}" class="bonus-front face {{card.red ? 'red' : ''}}">
+              <view class="rank">{{card.rank}}<view>{{card.suit}}</view></view>
+              <text class="suit">{{card.suit}}</text>
+            </view>
+            <view class="bonus-back card-fallback {{card.face ? 'reversible' : ''}}">
+              <image wx:if="{{art.card}}" class="bonus-back-art" src="{{art.card}}" mode="scaleToFill"/>
+            </view>
+          </view>
+          <view class="bonus-glint"/>
+        </view>
+      </view>
+      <view class="bonus-label">{{notice.bonus}}喜钱</view>
+      <view class="bonus-receipt {{notice.amount >= 1000 || notice.amount % 1 ? 'wide-score' : notice.amount >= 100 ? 'medium-score' : ''}}">
+        <view class="bonus-amount">
+          <view class="bonus-counter"><view class="bonus-strip">
+            <view wx:for="{{notice.flare.scores}}" wx:key="index" class="bonus-number">+{{item}}</view>
+          </view></view>
+          <text>分</text>
+        </view>
+        <view class="bonus-each">其余 {{notice.flare.count}} 人各付 {{notice.flare.each}} 分</view>
+      </view>
+      <view wx:for="{{notice.flare.flights}}" wx:key="seat" class="bonus-token" style="{{item.style}}">
+        <view class="bonus-chip {{!item.face ? 'custom-chip' : ''}}">
+          <template is="chip-face" data="{{art, chip:item}}"/>
+        </view>
+      </view>
+    </view>
+  </view>
+</block>

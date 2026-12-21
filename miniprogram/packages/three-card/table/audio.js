@@ -270,7 +270,7 @@ class TableAudio {
     const play = () => this.play("board", sound);
     // Follow the same server-clock offset and catch-up speed as the flights.
     // Text-only announcements get one immediate cue.
-    if (!fx.kind) return play();
+    if (!fx?.kind) return play();
     const delay = (ms) => ms * fx.pace - fx.lag;
     if (item.kind === "deal") {
       const count = hand.players.length;
@@ -281,7 +281,7 @@ class TableAudio {
       }
       return;
     }
-    const wait = delay(item.paid ? chipLanding : item.kind === "pot" ? 490 : 0);
+    const wait = delay(item.paid ? chipLanding : item.kind === "pot" ? 490 : item.flare?.hit || 0);
     if (wait > 0) this.timers.push(setTimeout(play, wait));
     else play();
   }

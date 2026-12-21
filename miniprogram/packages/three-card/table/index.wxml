@@ -273,7 +273,7 @@
         <block wx:if="{{voiceAvailable && !wait.viewer}}"><include src="./voice.wxml" /></block>
         <block wx:if="{{chatReady}}"><include src="./chat.wxml" /></block>
         <block wx:for="{{banners}}" wx:key="key" wx:for-item="notice">
-          <template wx:if="{{notice.animated && !motionClass}}" is="tableEffects" data="{{art, fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+          <template wx:if="{{notice.animated && !notice.flare && !motionClass}}" is="tableEffects" data="{{art, fx:fx,notice:notice,sheet:sheet, players:hand.players, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <view wx:if="{{sheet || motionClass || !notice.animated}}" class="broadcast {{sheet ? 'above-sheet' : ''}} {{notice.duel ? 'versus' : ''}} b-{{notice.kind}}" aria-live="polite">
             <view class="broadcast-card">
               <view class="b-face b-left">
@@ -422,6 +422,7 @@
       <score-poster-sheet visible="{{posterOpen}}" room="{{final.posterRoom}}" settlementRows="{{final.rows}}" settlementTransfers="{{final.transfers}}" settlementRateText="{{final.rateText}}" bindclose="closePoster"/>
     </block>
   </block>
+  <include src="./bonus.wxml" />
   <include src="./sheets.wxml" />
   <include src="./config.wxml" />
   <include src="/templates/room-members.wxml" />

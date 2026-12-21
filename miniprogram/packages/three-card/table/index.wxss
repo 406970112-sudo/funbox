@@ -2,6 +2,7 @@
 @import "../../../templates/room-lobby.wxss";
 @import "../../../templates/room-members.wxss";
 @import "./effects.wxss";
+@import "./bonus.wxss";
 @import "./voice.wxss";
 @import "./chat.wxss";
 @import "./countdown.wxss";

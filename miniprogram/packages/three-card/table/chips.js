@@ -1,6 +1,10 @@
 // Each row in chips.png has six orientations of the same printed value.
 const values = [100, 50, 20, 10, 5, 2, 1, 0.5];
 const maxLayers = 18;
+function chipFace(value, column) {
+  const row = values.indexOf(value);
+  return row < 0 ? "" : `left:${-100 * column}%;top:${-100 * row}%;`;
+}
 const layouts = [
   [[0, 2.7]],
   [[-4.6, -0.1], [5.3, 4.6]],
@@ -82,13 +86,12 @@ function pile(pot, events, end) {
     const [x, y] = layouts[count - 1][slot];
     const edge = slot === 4 || slot === 5;
     const limit = stackLimit(slot, count);
-    const row = values.indexOf(value);
     stacks.get(value).forEach((chip, layer) => {
       const k = chip.k;
       const column = (k * 5 + Math.floor(k / 3) + 1) % 6;
       const loose = edge && !layer;
       const z = 60 * Math.round((y + 10) * 10) + layer;
-      chip.face = `left:${-100 * column}%;top:${-100 * row}%;`;
+      chip.face = chipFace(value, column);
       chip.x = x + (layer ? (((k * 13 + 7) % 19) - 9) / 35 : 0);
       chip.y = y - elevation(layer, limit) - (edge ? 0.7 : 0);
       chip.tilt = loose ? (slot === 4 ? -16 : 8) : (((k * 11 + 2) % 7) - 3) * 0.45;
@@ -102,4 +105,4 @@ function pile(pot, events, end) {
   return chips.sort((a, b) => a.k - b.k);
 }
 
-module.exports = { isPayment, pile };
+module.exports = { isPayment, pile, chipFace };

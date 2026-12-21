@@ -11,7 +11,7 @@ const { profileAvatar, initialOf } = require("../../../utils/profile-avatar");
 const { roomCreateMethods } = require("../../../utils/room-create");
 const { parseYuanToCents, formatCNY } = require("../../../utils/score-format");
 const { formatRoomCode } = require("../../../utils/score-qr");
-const { motionClass } = require("../../../utils/ui-motion");
+const { motionClass, shouldCelebrate } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
 const { session, errorText, requestId } = require("./api");
 const { announcements, BroadcastQueue } = require("./broadcast");
@@ -277,10 +277,12 @@ Page(
       clearInterval(this.clock);
       this.broadcasts?.stop();
       this.resuming = !!this.room;
-      this.deferredResult = false;
+      const sheet = this.data.sheet || this.deferredResult || "";
+      this.deferredResult = "";
       this.syncing = false;
       this.dirty = false;
       this.setData({
+        sheet,
         banners: [],
         pendingDuels: {},
         online: false,
@@ -289,6 +291,7 @@ Page(
       });
     },
     onUnload() {
+      this.broadcasts?.stop();
       this.resetTableChat();
       this.audio?.stop();
       this.chat?.leave();
@@ -590,9 +593,11 @@ Page(
       if (deadline) Object.assign(patch, countdown(deadline, room.now));
       let sheet = this.data.sheet;
       const newHand = h && (first || prev?.number !== h.number);
-      const notices = !first && h
-        ? announcements(patch.hand, h.events, newHand ? 0 : prev.events.length)
-            .filter((n) => !resuming || (n.at && room.now - n.at < n.duration))
+      const resetBroadcasts = first || newHand || (!h && prev) || room.final;
+      const celebrate = !this.data.motionClass && h?.turn === -1 && shouldCelebrate();
+      const recent = (n) => !resuming || (n.at && room.now - n.at < n.duration);
+      let notices = !first && h && !room.final
+        ? announcements(patch.hand, h.events, newHand ? 0 : prev.events.length, celebrate).filter(recent)
         : [];
       const changedTurn = h && (newHand || prev.turn !== h.turn || prev.round !== h.round);
       // A second device can look at the cards without advancing the turn.
@@ -615,11 +620,11 @@ Page(
       if (sheet === "propose" && !patch.hand?.canVote) sheet = "";
       if (newHand) this.audio?.clearActions();
       if (h && h.turn >= 0) this.remindCountdown(patch.left, changedTurn);
-      if (!h || newHand || room.rematch) this.deferredResult = false;
-      if (!wait.viewer && h?.turn === -1 && prev?.turn !== -1) {
+      if (resetBroadcasts || room.rematch) this.deferredResult = "";
+      if (!room.final && !wait.viewer && h?.turn === -1 && (newHand || prev?.turn !== -1)) {
         // Let all clients see the verdict and the pot travel before the sheet.
-        this.deferredResult =
-          !room.rematch && notices.some((item) => item.duel || item.kind === "pot" || item.kind === "bonus");
+        const pending = notices.some((item) => item.duel || item.kind === "pot" || item.kind === "bonus");
+        this.deferredResult = !room.rematch && pending ? "result" : "";
         if (!this.deferredResult) sheet = "result";
       }
       if (room.rematch) {
@@ -643,11 +648,19 @@ Page(
       }
       // A scheduled removal releases the table immediately after the ledger
       // is written. Still show the completed hand to the remaining players.
-      if (!wait.viewer && prev?.turn >= 0 && !h && !room.final && room.records.length > old.records.length) {
+      if (!first && !wait.viewer && prev?.turn >= 0 && !h && !room.final && room.records.length > old.records.length) {
         const last = room.records[room.records.length - 1];
         patch.detail = { ...roundDetail(last), events: last.events };
         patch.roundBack = "scores";
-        sheet = "detail";
+        if (last.number === prev.number && !this.data.motionClass && shouldCelebrate()) {
+          // 移出玩家后座次会变，沿用刚结束那局的座位。历史记录不含手牌。
+          const ended = {
+            ...this.data.hand, ended: true, players: patch.detail.players, result: patch.detail, winners: last.winners,
+          };
+          notices = announcements(ended, last.events, prev.events.length).filter(n => n.flare && recent(n));
+        }
+        if (notices.length) this.deferredResult = "detail";
+        sheet = notices.length ? "" : "detail";
       }
       sheet = this.syncRoomConfig(room, old, patch, sheet, command);
       if (sheet !== "roomMembers") patch.memberChoice = null;
@@ -668,7 +681,7 @@ Page(
         this.disconnect();
         patch.confetti = this.data.confetti + 1;
       }
-      if (first || !h || newHand) {
+      if (resetBroadcasts) {
         this.broadcasts?.stop();
         patch.banners = [];
         patch.pendingDuels = {};
@@ -699,30 +712,34 @@ Page(
       if (inviteChanged && lobbyInvite(room)) this.loadInviteCode();
     },
     showNotice(item, initial) {
-      const hand = initial?.hand || this.data.hand;
+      const hand = initial ? initial.hand : this.data.hand;
       const update = {
         banners: item ? [item] : [],
-        fx: boardEffect(hand, this.room.hand.events, item, !!this.data.motionClass),
+        fx: hand ? boardEffect(hand, this.room.hand.events, item, !!this.data.motionClass) : null,
       };
       this.audio?.notice(item, hand, update.fx);
-      if (!item && hand.ended) this.audio?.endMusic();
+      if (!item && hand?.ended) this.audio?.endMusic();
       if (
         (item?.kind === "challenge" && item.target === hand.mine.i) ||
         (item?.kind === "pot" && hand.winners.includes(hand.mine.i)) ||
-        (item?.kind === "bonus" && item.seat === hand.mine.i)
+        (item?.kind === "bonus" && item.seat === hand?.mine.i)
       ) haptics.tapMedium();
       if (item?.foldSeat >= 0) {
         update.pendingDuels = { ...(initial?.pendingDuels || this.data.pendingDuels) };
         delete update.pendingDuels[item.foldSeat];
       }
-      if (item?.kind === "bonus") update.confetti = this.data.confetti + 1;
+      if (item?.flare) Object.assign(update, chatClosed, { moreOpen: false, voicePanel: false });
       if (!item && this.deferredResult) {
-        this.deferredResult = false;
-        if (!this.data.sheet) Object.assign(update, chatClosed, { sheet: "result", moreOpen: false, voicePanel: false });
+        if (!this.data.sheet) Object.assign(update, chatClosed, { sheet: this.deferredResult, moreOpen: false, voicePanel: false });
+        this.deferredResult = "";
       }
       // The first frame must land in the same setData as the new snapshot.
       if (initial) Object.assign(initial, update);
       else this.setData(update);
+    },
+    skipBonus(e) {
+      const current = this.data.banners[0];
+      if (current?.flare && current.key === dataset(e).key) this.broadcasts?.skip();
     },
     clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
       clearRecentScoreRoom(code);
@@ -733,6 +750,7 @@ Page(
       this.syncing = false;
       this.dirty = false;
       this.broadcasts?.stop();
+      this.deferredResult = "";
       this.disconnect();
       this.room = null;
       this.localPassword = "";
@@ -952,7 +970,7 @@ Page(
       const sheet = dataset(e).sheet;
       if (sheet === "propose" && (!this.data.hand?.canVote || !this.canChooseOpponent())) return;
       if (sheet === "rate" && !this.data.host) return;
-      this.deferredResult = false;
+      this.deferredResult = "";
       if (sheet === "rate") {
         this.rateVersion = this.room.version;
         this.updateRate("1");

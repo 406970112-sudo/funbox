@@ -1,4 +1,5 @@
 const { dealDuration } = require("./effects");
+const { bonusEffect } = require("./bonus");
 
 // Allow for the longer V3 voice on each line, plus local playback startup. Only the confirmed
 // challenge speaks, so payment, opponent selection and verdict don't repeat it.
@@ -38,7 +39,7 @@ const actions = {
   pot: ["赢得底池", 1870],
 };
 
-function announcements(hand, events, start) {
+function announcements(hand, events, start, celebrate = true) {
   const list = [];
   for (let index = start; index < events.length; index++) {
     const event = events[index];
@@ -47,6 +48,8 @@ function announcements(hand, events, start) {
     const player = hand.players[seat];
     if (!action || !player) continue;
     const { kind, amount, target } = event;
+    if (kind === "bonus" && !hand.ended) continue;
+    const flare = kind === "bonus" && celebrate ? bonusEffect(hand, event) : null;
     const opponent = hand.players[target];
     const duel = kind === "challenge" || kind === "duel";
     if (duel && !opponent) continue;
@@ -65,12 +68,13 @@ function announcements(hand, events, start) {
       seat,
       target,
       label,
-      duration: kind === "deal" ? dealDuration(hand.players.length) : action[1],
+      duration: flare ? flare.duration : kind === "deal" ? dealDuration(hand.players.length) : action[1],
+      flare,
       reversed,
       foldSeat,
       paid,
       duel,
-      animated: paid || duel || foldSeat >= 0 || ["deal", "pot", "look"].includes(kind),
+      animated: !!flare || paid || duel || foldSeat >= 0 || ["deal", "pot", "look"].includes(kind),
       name: kind === "pot" ? hand.result.winner : player.name,
       targetName: opponent ? opponent.name : "",
       value: amount ? (kind === "bonus" ? "+" : "") + amount + " 分" : "",
@@ -95,15 +99,16 @@ class BroadcastQueue {
   next(patch) {
     const item = this.items.shift();
     if (item) {
-      // Both the acting client and socket listeners use the same server clock.
-      // Seek into a live animation. For a late batch show shorter whole actions.
-      const start = Math.max(this.until || 0, item.at || 0);
+      // 分池和喜钱同时写入。局末没有行动倒计时，每笔喜钱都从头播完，
+      // 避免分池的 1870ms 把后面的动画都压缩至 35%。
+      const at = item.flare ? 0 : item.at;
+      const start = Math.max(this.until || 0, at || 0);
       // Base compression on the event times, not the number of messages a
       // particular socket received. A batch and individual pushes then match.
-      const backlog = item.at ? start - item.at : 0;
+      const backlog = at ? start - at : 0;
       const pace = backlog > 1800 ? 0.35 : backlog > 650 ? 0.65 : 1;
       const duration = item.duration * pace;
-      const lag = item.at ? Math.max(0, this.now() - start) : 0;
+      const lag = at ? Math.max(0, this.now() - start) : 0;
       this.until = start + duration;
       item.pace = lag > duration * 0.55 ? 0.35 : pace;
       item.elapsed = lag > duration * 0.55 ? 0 : lag;
@@ -118,6 +123,11 @@ class BroadcastQueue {
       this.until = 0;
     }
     this.show(item || null, patch);
+  }
+  skip() {
+    if (!this.timer) return;
+    clearTimeout(this.timer);
+    this.next();
   }
   stop() {
     clearTimeout(this.timer);
