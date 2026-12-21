@@ -263,3 +263,24 @@ func TestHoldemOldWaitlistCommandsCannotChangeNewPosition(t *testing.T) {
 		t.Fatal(v.Waiting)
 	}
 }
+
+func TestHoldemChatReaction(t *testing.T) {
+	h := newHoldemTestTable(t, 3, 3, 0)
+	h.act("A", "start")
+	var after int64
+	zero, self, other := 0, 1, 2
+	c := h.command("chat")
+	c.ChatAfter, c.Sticker, c.ChatTarget = &after, 28, &self
+	h.reject("B", c, ErrInvalidInput)
+	c.ChatTarget = &zero
+	for i := 0; i < 2; i++ {
+		v, _, err := h.s.Holdem(h.ctx, "u:B", c)
+		if err != nil || len(v.Messages) != 1 || v.Messages[0].ChatTarget == nil || *v.Messages[0].ChatTarget != 0 || v.Messages[0].Sticker != 28 {
+			t.Fatal(err, v.Messages)
+		}
+	}
+	c.ChatTarget = &other
+	h.reject("B", c, ErrActionIDReused)
+	c.ChatTarget = nil
+	h.reject("B", c, ErrActionIDReused)
+}

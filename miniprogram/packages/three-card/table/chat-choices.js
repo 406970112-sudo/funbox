@@ -1,0 +1,200 @@
+// 编号用于消息记录和桌上气泡。列表的展示顺序不会改变发送编号。
+const stickers = [
+  "笑死我了", "比心", "偷偷看牌", "稳了", "梭哈", "漂亮", "递茶", "真的假的", "震惊",
+  "心虚了", "嘘", "研究一下", "认输", "哭成河", "牌烫手", "拿下", "晕了", "求好牌", "快点呀",
+  "气鼓鼓", "吃瓜", "等一下", "略略略", "等睡着",
+  "又想偷鸡", "偷鸡成功", "偷鸡失败", "抓鸡", "反偷鸡",
+];
+const stickerOrder = [
+  25, 26, 27, 28, 29,
+  10, 15, 7, 1, 17, 4, 3, 11, 12, 18, 13, 19, 9, 16, 23, 21, 22, 6, 14, 20, 8, 5, 2, 24,
+];
+// phraseId 2–7 仍为旧版保留。切换页签、排序不能改变发送编号。
+const quick = [
+  { phraseId: 1, text: "这也能赢！", sticker: 9 },
+  { phraseId: 8, text: "好牌！", sticker: 3 },
+  { phraseId: 9, text: "你在演我？", sticker: 8 },
+  { phraseId: 19, text: "又想偷鸡", sticker: 25 },
+  { phraseId: 20, text: "偷鸡成功", sticker: 26 },
+  { phraseId: 21, text: "抓鸡", sticker: 28 },
+  { phraseId: 10, text: "稳住啊", sticker: 4 },
+  { phraseId: 11, text: "让我想想", sticker: 12 },
+  { phraseId: 12, text: "别催嘛", sticker: 22 },
+  { phraseId: 13, text: "我跟了", sticker: 15 },
+  { phraseId: 14, text: "有点心虚", sticker: 10 },
+  { phraseId: 15, text: "我认输", sticker: 13 },
+  { phraseId: 16, text: "太会了！", sticker: 6 },
+  { phraseId: 17, text: "手气不错", sticker: 16 },
+  { phraseId: 18, text: "再来一局", sticker: 1 },
+  { phraseId: 22, text: "快点呀", sticker: 19 },
+  { phraseId: 23, text: "比一把！", sticker: 15, game: "three" },
+  { phraseId: 24, text: "闷到底", sticker: 11, game: "three" },
+  { phraseId: 25, text: "看牌别吓我", sticker: 3, game: "three" },
+  { phraseId: 26, text: "过牌", sticker: 22, game: "holdem" },
+  { phraseId: 27, text: "推了", sticker: 5, game: "holdem" },
+  { phraseId: 28, text: "All-in", sticker: 5, game: "holdem" },
+  { phraseId: 29, text: "河杀", sticker: 9, game: "holdem" },
+  { phraseId: 30, text: "平分底池", sticker: 2, game: "holdem" },
+  { phraseId: 31, text: "慢打演我", sticker: 8, game: "holdem" },
+];
+
+const mini = [
+  "笑死了", "比心", "偷看牌", "稳了", "梭哈", "漂亮", "递茶", "真的？", "震惊", "心虚了",
+  "嘘", "想想", "认输", "哭成河", "牌烫手", "拿下", "晕了", "求好牌", "快点呀", "气鼓鼓",
+  "吃瓜", "等一下", "略略略", "等睡着", "想偷鸡", "偷成了", "被抓了", "抓鸡", "反偷鸡",
+];
+const faceDetails = [
+  "真的太好笑了", "给你送颗心", "偷偷瞄一眼", "这把有把握", "这把我全推了！", "这手打得好",
+  "给高手敬杯茶", "你说的是真的吗？", "这也太意外了", "其实没什么底气", "先别说话", "让我再想想",
+  "这把我服了", "输得好惨啊", "这手牌不好打", "这把我赢了", "我被绕晕了", "给我来点好运吧",
+  "该你出手啦", "我有点不服气", "我就看看热闹", "再给我一点时间", "逗你玩呢", "我都快睡着了",
+  "你想吓我弃牌？", "我把你唬住了", "我被看穿了", "我看穿你在诈唬", "我也来唬你一把",
+];
+const reactionNames = { 28: "抓鸡", 7: "递茶", 19: "催一下", 2: "比心" };
+function reactionText(id, name) {
+  return ({ 28: "抓到了" + name + "的小鸡", 7: "给" + name + "递了杯茶",
+    19: "催了催" + name, 2: "向" + name + "比了个心" })[id];
+}
+function stickerMotion(id) {
+  if ([9, 19, 20, 15, 17, 22].includes(id)) return "wobble";
+  if ([1, 5, 6, 16, 26, 28, 2].includes(id)) return "hop";
+  if ([13, 14, 24, 27].includes(id)) return "sink";
+  return "nod";
+}
+const groups = {
+  偷鸡: [25, 26, 27, 28, 29],
+  牌桌: [5, 7, 21, 25, 26, 27, 28, 29, 3, 10, 12, 13, 15, 16, 18, 19, 22],
+  情绪: [1, 2, 4, 6, 8, 9, 11, 14, 17, 20, 21, 23, 24],
+};
+const scenarios = {
+  normal: [], urgent: [22, 9, 10], mine: [11, 12, 14, 13], folded: [19, 21, 16],
+  ended: [1, 20, 18, 17], vote: [18, 17, 1, 20],
+};
+const quickByTextAndSticker = new Map(quick.map(p => [p.text + "#" + p.sticker, p.phraseId]));
+const phrases = quick.map((p, index) => ({ ...p, index, key: "q" + p.phraseId }));
+const faces = stickerOrder.map((sticker, index) => ({
+  sticker, index, key: "s" + sticker, text: stickers[sticker - 1], short: mini[sticker - 1],
+}));
+const gameOf = page => page.data.holdem ? "holdem" : "three";
+const validPhrase = (page, p) => !!p && (!p.game || p.game === gameOf(page));
+const recentLimit = 40;
+const unique = items => Array.from(new Set(items.filter(Boolean)));
+
+// 快捷语和固定项按游戏区分，独立表情沿用同一账号的习惯。只保存成功发送的编号。
+function preferences(page) {
+  const account = page.api?.userId || page.api?.storage || "guest";
+  const key = "funbox.tableChat.usage.v2." + account;
+  if (page.chatUnsavedUsage?.key === key) return page.chatUnsavedUsage;
+  const stats = { three: [], holdem: [], faces: [], pins: {} };
+  try {
+    const saved = wx.getStorageSync(key);
+    if (saved) {
+      for (const k of ["three", "holdem", "faces"]) {
+        if (Array.isArray(saved[k])) stats[k] = saved[k].filter(Number.isInteger).slice(-recentLimit);
+      }
+      if (saved.pins) stats.pins = { ...saved.pins };
+    } else {
+      // 旧统计没有逐次时间线，按最近使用顺序为每个旧常用项保留一次记录。
+      const old = wx.getStorageSync("funbox.tableChat.usage.v1." + account);
+      if (old?.serial) {
+        const prior = list => list.filter(p => old[p.key]?.count > 0)
+          .sort((a, b) => old[a.key].count - old[b.key].count || old[a.key].last - old[b.key].last);
+        stats.three = stats.holdem = prior(phrases.filter(p => !p.game)).map(p => p.phraseId);
+        stats.faces = prior(faces).map(p => p.sticker);
+      }
+    }
+  } catch {}
+  return { key, stats };
+}
+
+function save(page, entry) {
+  try {
+    wx.setStorageSync(entry.key, entry.stats);
+    page.chatUnsavedUsage = null;
+  } catch {
+    page.chatUnsavedUsage = entry;
+  }
+}
+function recordUsage(page, body) {
+  if (body.chatTarget != null || !(body.phraseId || body.sticker)) return;
+  const entry = preferences(page);
+  const k = body.phraseId ? gameOf(page) : "faces";
+  entry.stats[k] = entry.stats[k].concat(body.phraseId || body.sticker).slice(-recentLimit);
+  save(page, entry);
+}
+function pinChatChoice(page, key) {
+  const entry = preferences(page), game = gameOf(page);
+  entry.stats.pins[game] = entry.stats.pins[game] === key ? "" : key;
+  save(page, entry);
+}
+
+function sceneFor(pulse, left) {
+  if (pulse.vote) return "vote";
+  if (pulse.ended) return "ended";
+  if (pulse.folded) return "folded";
+  if (pulse.myTurn) return "mine";
+  return left > 0 && left <= 5 ? "urgent" : "normal";
+}
+function rank(list, recent, field, hot, demote = () => false) {
+  const counts = new Map();
+  for (const id of recent) counts.set(id, (counts.get(id) || 0) + 1);
+  const popularity = id => hot.indexOf(id) < 0 ? hot.length : hot.indexOf(id);
+  return list.slice().sort((a, b) => {
+    const x = a[field], y = b[field];
+    return Number(demote(x)) - Number(demote(y)) ||
+      (counts.get(y) || 0) - (counts.get(x) || 0) ||
+      recent.lastIndexOf(y) - recent.lastIndexOf(x) ||
+      popularity(x) - popularity(y) || a.index - b.index;
+  });
+}
+function choicesFor(page, scene) {
+  const { stats } = preferences(page), game = gameOf(page);
+  const low = id => scene === "folded" && [11,12,13,15,23,24,25,26,27,28].includes(id);
+  const words = rank(phrases.filter(p => validPhrase(page, p)), stats[game], "phraseId",
+    [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11], low);
+  const icons = rank(faces, stats.faces, "sticker", [1,5,7,21,2,25,19,28,9,14]);
+  const pinned = words.concat(icons).find(p => p.key === stats.pins[game]);
+  const pin = pinned && { ...pinned, pinned: true };
+  const sorted = list => list.map(p => p === pinned ? pin : p);
+  const usual = sorted(words);
+  const recs = scenarios[scene].map(id => usual.find(p => p.phraseId === id && !p.pinned)).filter(Boolean);
+  const rest = usual.filter(p => !p.pinned && !recs.includes(p) && !low(p.phraseId));
+  const lead = pin?.phraseId ? [pin, ...recs.slice(0, 1)] : recs.slice(0, 2);
+  const dock = unique([...lead, ...rest, ...usual]).slice(0, 3);
+  const hero = unique([...dock, ...recs, rest[0], rest.find(p => p.game), ...rest, ...usual]).slice(0, 6);
+  const mark = p => recs.slice(0, 2).includes(p) ? { ...p, suggested: true } : p;
+  const stickerList = unique([pin && !pin.phraseId && pin, ...sorted(icons)]);
+  return {
+    scene, game, pin, quick: usual, stickers: stickerList, hero: hero.map(mark),
+    dock: dock.map(mark), wordCat: stats[game].length ? "常用" : "热门",
+    faceCat: stats.faces.length ? "常用" : "热门",
+  };
+}
+
+// 选择器打开时固定排序，发送回执不会在连续点击时移动按钮。
+function picker(choices, tab, category) {
+  if (!tab) return { chatTab: "", chatPeek: null, chatPage: 0 };
+  const words = tab === "quick";
+  const cats = words ? ["推荐", choices.wordCat, choices.game === "three" ? "金花专属" : "德州专属", "全部"]
+    : [choices.faceCat, "偷鸡", "牌桌", "情绪", "全部"];
+  const cat = cats.includes(category) ? category : cats[0];
+  const size = words ? 6 : 10;
+  let items = choices[tab];
+  if (cat === "推荐") items = choices.hero;
+  else if (cat === "常用" || cat === "热门") items = items.slice(0, size);
+  else if (groups[cat]) items = items.filter(p => groups[cat].includes(p.sticker));
+  else if (cat !== "全部") items = items.filter(p => p.game);
+  const chatPages = [];
+  for (let i = 0; i < items.length; i += size) {
+    chatPages.push({ key: tab + cat + i, items: items.slice(i, i + size) });
+  }
+  return {
+    chatTab: tab, chatLastTab: tab, chatPeek: null, chatPage: 0, chatPages,
+    chatCategory: cat, chatCategories: cats, chatOneRow: items.length <= size / 2,
+    chatPin: choices.pin?.text || "",
+  };
+}
+module.exports = {
+  quick, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
+  pinChatChoice, validPhrase, sceneFor, stickerMotion, reactionNames, reactionText,
+};

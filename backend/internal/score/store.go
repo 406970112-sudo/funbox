@@ -321,6 +321,11 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("run score database migration: %w", err)
 		}
 	}
+	for _, table := range []string{"battle_chat", "holdem_chat"} {
+		if err := s.ensureRoomColumn(table, "target_seat", "INTEGER"); err != nil {
+			return err
+		}
+	}
 	if err := s.ensureRoomColumn("score_participants", "removal", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}

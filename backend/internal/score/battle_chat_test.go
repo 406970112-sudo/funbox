@@ -151,3 +151,54 @@ func TestBattleChatLifecycle(t *testing.T) {
 	}
 	checkEmpty()
 }
+
+func TestChatPhraseGames(t *testing.T) {
+	for _, holdem := range []bool{false, true} {
+		for id := 1; id <= len(chatPhrases); id++ {
+			body, icon, err := chatContent(id, "", 0, true, holdem)
+			allowed := id <= 22 || (id <= 25 && !holdem) || (id >= 26 && holdem)
+			if !allowed {
+				if !errors.Is(err, ErrInvalidInput) {
+					t.Fatalf("wrong game holdem=%t id=%d err=%v", holdem, id, err)
+				}
+			} else if err != nil || body != chatPhrases[id-1].text || icon != chatPhrases[id-1].sticker {
+				t.Fatalf("holdem=%t id=%d: %q, %d, %v", holdem, id, body, icon, err)
+			}
+		}
+	}
+}
+
+func TestBattleChatReaction(t *testing.T) {
+	g := openWaitTable(t, 3)
+	var after int64
+	zero, self, other, beyond := 0, 1, 2, 3
+	cmd := BattleCommand{Code: g.code, RequestID: "tea", ChatAfter: &after, Sticker: 7, ChatTarget: &zero}
+	send := func(c BattleCommand, want error) []BattleMessage {
+		t.Helper()
+		messages, _, err := g.s.SendBattleChat(context.Background(), "B", c)
+		if !errors.Is(err, want) {
+			t.Fatalf("got %v want %v", err, want)
+		}
+		return messages
+	}
+	for _, target := range []*int{&self, &beyond} {
+		bad := cmd
+		bad.ChatTarget = target
+		send(bad, ErrInvalidInput)
+	}
+	bad := cmd
+	bad.Sticker = 3
+	send(bad, ErrInvalidInput)
+	bad.Sticker, bad.PhraseID = 0, 22
+	send(bad, ErrInvalidInput)
+	for i := 0; i < 2; i++ {
+		msg := send(cmd, nil)
+		if len(msg) != 1 || msg[0].Sticker != 7 || msg[0].ChatTarget == nil || *msg[0].ChatTarget != 0 || msg[0].Seat != 1 {
+			t.Fatal(msg)
+		}
+	}
+	cmd.ChatTarget = &other
+	send(cmd, ErrActionIDReused)
+	cmd.ChatTarget = nil
+	send(cmd, ErrActionIDReused)
+}

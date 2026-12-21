@@ -211,7 +211,7 @@
         <view wx:for="{{duel ? hand.targets : hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
           aria-role="{{hand.canCompare && !item.out ? 'button' : ''}}" aria-pressed="{{!!duel && duel.target === item.i}}"
           class="seat {{duel && duel.target === item.i ? 'compare-selected' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{fx.seats[item.i].hideHand && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
-          <view class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
+          <view catchtap="openChatReactions" data-i="{{item.i}}" data-n="{{item.i}}" aria-label="{{hand.canCompare ? '选择比牌对象' : '与' + item.name + '互动'}}" class="portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
               <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" wx:for-item="deg" class="win-spark" style="transform:rotate({{deg}}deg)"><view/></view>

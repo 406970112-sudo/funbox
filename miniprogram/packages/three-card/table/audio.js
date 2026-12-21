@@ -3,6 +3,7 @@ const { spokenActions } = require("./broadcast");
 const { assetUrl, currentCachedAsset, loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 
 const storageKey = "funbox.three-card.audio.v1";
+const chatLines = [22, 11, 9, 8, 10, 12, 19, 16, 1, 18];
 const audioKey = name => (name.includes("/") ? name : "three-card/" + name) + ".mp3";
 const cues = {
   look: "look", fold: "fold", timeout: "fold",
@@ -11,6 +12,7 @@ const cues = {
   bonus: "bonus", pot: "pot", deal: "deal",
 };
 const volumes = {
+  "chat-pop": 0.16,
   teahouse: 0.31, tap: 0.36, turn: 0.49, clock: 0.52, deal: 0.32, look: 0.27,
   fold: 0.26, call: 0.5, raise: 0.5, challenge: 0.31, win: 0.48,
 };
@@ -60,6 +62,7 @@ class TableAudio {
       else this.release("music");
     } else if (key === "speech" || key === "speaker") {
       this.release("speech");
+      this.release("chatWord");
     } else if (value) this.tap();
     else this.stopEffects();
     this.preload();
@@ -92,6 +95,10 @@ class TableAudio {
     if (this.settings.speech) {
       for (const name of this.options.lines || Object.values(spokenActions).map(line => line.name)) names.add(this.speechName(name));
     }
+    if (this.settings.effects) names.add("chat-pop");
+    if (this.settings.speech) {
+      for (const id of chatLines) names.add(this.speechName("chat-" + id));
+    }
     const queue = [...names];
     this.batch = queue;
     const next = async () => {
@@ -118,8 +125,9 @@ class TableAudio {
 
   play(channel, name, rate = 1) {
     const music = channel === "music";
-    const spoken = channel === "speech";
-    if (this.micActive || this.disabled || !this.settings[music || spoken ? channel : "effects"] || !wx.createInnerAudioContext) return;
+    const spoken = channel === "speech" || channel === "chatWord";
+    if (this.micActive || this.disabled || !this.settings[music ? "music" : spoken ? "speech" : "effects"] || !wx.createInnerAudioContext) return;
+    if (channel === "speech") this.release("chatWord");
     const key = audioKey(name);
     const url = assetUrl(key);
     if (!url) return;
@@ -161,7 +169,7 @@ class TableAudio {
       } else {
         player.stop();
       }
-      if (!music) this.cueVolumes[channel] = spoken ? 0.96 : volumes[name] || 0.6;
+      if (!music) this.cueVolumes[channel] = spoken ? 0.96 : channel === "chatWord" ? 0.72 : volumes[name] || 0.6;
       player.volume = music ? this.musicVolume : this.cueVolumes[channel] * this.cueGain;
       if (player.src !== src) player.src = src;
       if (music && this.position) {
@@ -244,6 +252,19 @@ class TableAudio {
     }
   }
 
+  chatMessage(phraseId, incoming = false) {
+    if (this.micActive || this.disabled) return;
+    const now = Date.now();
+    if (incoming && this.settings.effects && (this.lastChatPop == null || now - this.lastChatPop >= 1500)) {
+      this.lastChatPop = now;
+      this.play("chatPop", "chat-pop");
+    }
+    // 不截断行动播报，也不让排队下载的配音在播报期间插入。
+    if (chatLines.includes(phraseId) && !this.pending.speech && this.channels.speech?.paused !== false) {
+      this.play("chatWord", this.speechName("chat-" + phraseId));
+    }
+  }
+
   tap() {
     this.keepMusicPlaying();
     this.play("ui", "tap");
@@ -288,12 +309,13 @@ class TableAudio {
 
   stopEffects() {
     this.cancelCues();
-    for (const channel of ["board", "ui", "alert"]) this.release(channel);
+    for (const channel of ["board", "ui", "alert", "chatPop"]) this.release(channel);
   }
 
   clearActions() {
     this.stopEffects();
     this.release("speech");
+    this.release("chatWord");
   }
 
   stop(rememberPosition = false) {
@@ -310,4 +332,4 @@ class TableAudio {
   }
 }
 
-module.exports = { TableAudio };
+module.exports = { TableAudio, chatLines };

@@ -22,13 +22,14 @@
 
 <view wx:if="{{chatDanmaku.length && !chatOpen && !chatQuickOpen && !sheet && !voicePanel && !moreOpen && !duel}}"
   class="chat-danmaku" aria-live="polite">
-  <view wx:for="{{chatDanmaku}}" wx:key="id" class="chat-danmaku-item" catchtap="openTableChat">
+  <view wx:for="{{chatDanmaku}}" wx:key="id" wx:if="{{index === chatDanmaku.length - 1}}" class="chat-danmaku-item {{item.seats.length > 1 && item.canEcho ? 'chat-combined' : ''}} {{item.text.length > 3 ? 'chat-long' : ''}}" data-id="{{item.id}}" catchtap="openTableChat">
     <template is="battle-avatar" data="{{p:members[item.seat],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'chat-danmaku-face'}}"/>
-    <text class="chat-danmaku-name">{{item.name}}:</text>
+    <text wx:if="{{item.seats.length === 1 && item.text.length <= 3}}" class="chat-danmaku-name">{{item.name}}:</text>
     <view wx:if="{{item.quickSticker || item.sticker}}" class="chat-danmaku-ico">
       <template is="chat-art" data="{{art,n:item.quickSticker || item.sticker}}"/>
     </view>
-    <text wx:if="{{item.text}}" class="chat-danmaku-text">{{item.text}}</text>
+    <text class="chat-danmaku-text">{{item.text || chatStickers[item.sticker-1]}}</text>
+    <text wx:if="{{item.seats.length > 1}}" class="chat-combo">×{{item.seats.length}}</text>
     <button wx:if="{{item.canEcho}}" class="chat-danmaku-echo" data-id="{{item.id}}" catchtap="echoChatMessage" aria-label="跟发同款消息">+1</button>
   </view>
 </view>
@@ -39,24 +40,50 @@
     <view class="chat-dock-phrases">
       <button wx:for="{{chatDockPhrases}}" wx:key="phraseId" class="chat-dock-phrase"
         data-index="{{item.index}}" data-type="quick" data-from-dock="1" bindtap="pickChatItem"
-        bindlongpress="peekChatItem" bindtouchend="clearChatPeek" bindtouchcancel="clearChatPeek"
+        bindlongpress="peekChatItem"
         hover-class="chat-dock-pressed" disabled="{{chatSending}}" aria-label="速发{{item.text}}">
         <template is="chat-art" data="{{art,n:item.sticker}}"/><text>{{item.text}}</text>
+        <text wx:if="{{item.pinned || item.suggested}}" class="chat-mark {{item.pinned ? 'chat-pin' : ''}}">{{item.pinned ? '◆' : '✦'}}</text>
       </button>
     </view>
     <view class="chat-dock-stickers">
       <button wx:for="{{chatDockStickers}}" wx:key="sticker" class="chat-dock-face"
         data-index="{{item.index}}" data-sticker="{{item.sticker}}" data-type="stickers" data-from-dock="1"
-        bindlongpress="peekChatItem" bindtouchend="clearChatPeek" bindtouchcancel="clearChatPeek"
+        bindlongpress="peekChatItem"
         bindtap="pickChatItem" hover-class="chat-pressed" disabled="{{chatSending}}" aria-label="速发表情{{item.text}}">
         <template is="chat-art" data="{{art,n:item.sticker}}"/>
+        <text>{{item.short}}</text><text wx:if="{{item.pinned}}" class="chat-mark chat-pin">◆</text>
       </button>
     </view>
-    <view wx:if="{{chatPeek}}" class="chat-peek">
-      <template is="chat-art" data="{{art,n:chatPeek.sticker}}"/><text>{{chatPeek.text}}</text>
-    </view>
+    <button class="chat-dock-more" data-dock="1" bindtap="openTableChat">打开聊天 ›</button>
   </view>
 </block>
+
+<view wx:if="{{chatRecipient && !sheet && !duel && !chatOpen}}" class="chat-float-mask" catchtap="closeChatReactions" catchtouchmove="noop">
+  <view class="chat-interact" catchtap="noop">
+    <view class="chat-interact-title">
+      <text>与{{chatRecipient.name}}互动</text>
+      <button wx:if="{{holdem}}" catchtap="chatMemberProfile">牌友详情 ›</button>
+      <button class="chat-close" catchtap="closeChatReactions" aria-label="关闭互动">×</button>
+    </view>
+    <view class="chat-interact-list">
+      <button wx:for="{{chatReactions}}" wx:key="sticker" data-sticker="{{item.sticker}}" bindtap="sendChatReaction" hover-class="chat-pressed">
+        <template is="chat-art" data="{{art,n:item.sticker}}"/><text>{{item.text}}</text>
+      </button>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{chatPeek && (chatQuickOpen || chatOpen) && !sheet}}" class="chat-float-mask" catchtap="clearChatPeek" catchtouchmove="noop">
+  <view class="chat-peek" catchtap="noop">
+    <button class="chat-close" catchtap="clearChatPeek" aria-label="关闭预览">×</button>
+    <template is="chat-art" data="{{art,n:chatPeek.sticker}}"/>
+    <text>{{chatPeek.text}}</text>
+    <text wx:if="{{chatPeek.detail}}" class="chat-meaning">{{chatPeek.detail}}</text>
+    <button wx:if="{{chatPeek.spoken && audioSettings.speech && !voice.mic}}" class="chat-listen" catchtap="previewChatVoice">▷ 试听</button>
+    <button class="chat-set-pin" catchtap="toggleChatPin">{{chatPeek.pinned ? '取消固定' : chatPin ? '替换「' + chatPin + '」' : '固定到速发'}}</button>
+  </view>
+</view>
 
 <view wx:if="{{chatOpen && !sheet}}" class="mask chat-mask {{chatKeyboard ? 'chat-mask-typing' : ''}}" bindtap="chatBackdrop" catchtouchmove="noop">
   <view class="chat-panel {{chatKeyboard ? 'chat-typing' : ''}} {{quickOnly ? 'chat-quick-only' : ''}} {{chatGlance ? 'chat-glance' : ''}}" catchtap="noop" style="bottom:{{chatKeyboard}}px">
@@ -124,8 +151,9 @@
                   <text wx:if="{{item.id === chatDivider}}" class="chat-new" aria-label="以下是新消息">新消息</text>
                 </view>
                 <view class="chat-bubble-row">
-                  <view wx:if="{{item.sticker}}" class="chat-sticker" aria-role="img" aria-label="{{chatStickers[item.sticker-1]}}">
+                  <view wx:if="{{item.sticker}}" class="chat-sticker" aria-role="button" data-id="{{item.id}}" catchtap="toggleChatDetail" aria-label="{{chatMeta[item.id].reaction || chatStickers[item.sticker-1]}}">
                     <template is="chat-art" data="{{art,n:item.sticker}}"/>
+                    <text>{{chatMeta[item.id].reaction || (chatDetail === item.id ? chatStickerDetails[item.sticker-1] : chatStickers[item.sticker-1])}}</text>
                   </view>
                   <view wx:else class="chat-words {{item.quickSticker ? 'chat-phrase' : ''}}">
                     <template wx:if="{{item.quickSticker}}" is="chat-art" data="{{art,n:item.quickSticker}}"/>
@@ -159,13 +187,16 @@
         </scroll-view>
       </view>
 
-      <view class="chat-picker">
+      <view class="chat-picker {{chatTab ? 'chat-expanded' : ''}}">
         <view class="chat-tabs">
           <button class="chat-tab {{chatTab === 'quick' ? 'chat-selected' : ''}}" data-tab="quick" bindtap="changeChatTab">
             <view class="chat-flash" aria-hidden="true"/>快捷语
           </button>
           <button class="chat-tab {{chatTab === 'stickers' ? 'chat-selected' : ''}}" data-tab="stickers" bindtap="changeChatTab">
             <view class="chat-smile" aria-hidden="true"/>表情
+          </button>
+          <button wx:if="{{!quickOnly && chatTab}}" class="chat-compose" bindtap="toggleChatKeyboard" aria-label="输入文字">
+            <image src="/assets/icons/keyboard.png" mode="aspectFit"/><text>{{chatDraft ? '草稿' : '聊两句…'}}</text>
           </button>
           <button class="chat-autoclose" bindtap="toggleChatAutoClose" aria-role="checkbox" aria-checked="{{chatAutoClose}}">
             <view class="chat-check {{chatAutoClose ? 'chat-checked' : ''}}"><view wx:if="{{chatAutoClose}}" class="chat-tick"/></view>发后回桌
@@ -176,39 +207,39 @@
         </view>
 
         <view wx:if="{{chatTab}}" class="chat-picker-body">
-          <view class="chat-strip">
+          <view class="chat-categories">
+            <button wx:for="{{chatCategories}}" wx:key="*this" class="chat-category {{chatCategory === item ? 'chat-cat-active' : ''}}"
+              data-category="{{item}}" bindtap="changeChatCategory" aria-pressed="{{chatCategory === item}}">{{item}}</button>
+          </view>
+          <view class="chat-strip {{chatOneRow ? 'chat-single' : ''}}">
             <swiper class="chat-pages" current="{{chatPage}}" duration="180" bindchange="changeChatPage">
               <swiper-item wx:for="{{chatPages}}" wx:for-item="group" wx:key="key">
                 <view class="chat-page">
-                  <button wx:for="{{group.items}}" wx:key="index" class="{{chatTab === 'quick' ? 'chat-quick-pill' : 'chat-sticker-key'}}"
+                  <button wx:for="{{group.items}}" wx:key="key" class="{{chatTab === 'quick' ? 'chat-quick-pill' : 'chat-sticker-key'}}"
                     data-index="{{item.index}}" data-sticker="{{item.sticker}}" data-type="{{chatTab}}"
-                    bindtap="pickChatItem" bindlongpress="peekChatItem" bindtouchend="clearChatPeek" bindtouchcancel="clearChatPeek"
+                    bindtap="pickChatItem" bindlongpress="peekChatItem"
                     hover-class="chat-pressed" disabled="{{chatSending}}" aria-label="{{chatTab === 'quick' ? '发送' : '发送表情'}}{{item.text}}">
                     <view class="chat-choice">
                       <template is="chat-art" data="{{art,n:item.sticker}}"/>
                       <text wx:if="{{chatTab === 'quick'}}" class="chat-pill-text">{{item.text}}</text>
+                      <text wx:else>{{item.short}}</text>
+                      <text wx:if="{{item.pinned || item.suggested}}" class="chat-mark {{item.pinned ? 'chat-pin' : ''}}">{{item.pinned ? '◆' : '✦'}}</text>
                     </view>
                   </button>
                 </view>
               </swiper-item>
             </swiper>
-            <picker wx:if="{{chatTab === 'stickers'}}" class="chat-category" mode="selector"
-              range="{{chatStickerCats}}" value="{{chatStickerCatIndex}}" bindchange="changeChatStickerCat" aria-label="表情分类">
-              <view>{{chatStickerCat}}<view class="bar-arrow"/></view>
-            </picker>
           </view>
           <view wx:if="{{chatPages.length > 1}}" class="chat-dots">
             <button wx:for="{{chatPages}}" wx:key="key" data-page="{{index}}" bindtap="changeChatPage"
               class="chat-dot {{index === chatPage ? 'chat-dot-active' : ''}}" aria-label="第{{index + 1}}页"><view/></button>
           </view>
-          <view wx:if="{{chatPeek}}" class="chat-peek">
-            <template is="chat-art" data="{{art,n:chatPeek.sticker}}"/><text>{{chatPeek.text}}</text>
-          </view>
+          <view wx:else class="chat-hint">{{chatPin ? '已固定「' + chatPin + '」 · 长按可替换' : '长按预览或固定到速发'}}</view>
         </view>
       </view>
     </block>
 
-    <view wx:if="{{!quickOnly}}" class="chat-footer {{chatKeyboard ? 'chat-footer-typing' : ''}}">
+    <view wx:if="{{!quickOnly && (!chatTab || chatKeyboard)}}" class="chat-footer {{chatKeyboard ? 'chat-footer-typing' : ''}}">
       <view class="chat-input {{chatKeyboard ? 'chat-input-active' : ''}}">
         <button bindtap="toggleChatKeyboard" aria-label="{{chatKeyboard ? '收起键盘' : '打开键盘'}}">
           <image src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>

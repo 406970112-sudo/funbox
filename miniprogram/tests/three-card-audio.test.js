@@ -636,7 +636,7 @@ test("等待页只预取开启的声音，音频最多占两个下载位置，�
   assert.deepEqual(sounds, []);
 });
 
-test("切换后只预取新音色的十句播报，之前请求的女声即使及时下载也不再播放", async t => {
+test("切换后只预取新音色的行动和聊天播报，之前请求的女声即使及时下载也不再播放", async t => {
   const { page, room, sounds, selectSpeaker } = mount(t, {
     "funbox.three-card.audio.v1": { music: false, effects: false, speech: true },
   });
@@ -656,11 +656,11 @@ test("切换后只预取新音色的十句播报，之前请求的女声即使�
     await flush();
   }
   assert.deepEqual(sounds, ["say-male-call"]);
-  assert.equal(requests.length, 11);
+  assert.equal(requests.length, 21);
   assert.ok(requests.slice(1).every(r => r.url.includes("/say-male-")));
 });
 
-test("两套播报和牌桌 MP3 已加入在线清单，分包只保留两张共用聊天图片", t => {
+test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒体文件", t => {
   const { page, sounds, players } = mount(t);
   const dir = miniAssetSource("three-card");
   const root = path.join(__dirname, "..");
@@ -674,12 +674,16 @@ test("两套播报和牌桌 MP3 已加入在线清单，分包只保留两张共
     audio.notice({ kind }, { winners: sounds.includes("pot") ? [0] : [], mine: { i: 0 } }, { kind: "" });
   }
   assert.equal(players.length, 5);
+  const { chatLines } = require("../packages/three-card/table/audio");
+  audio.clearActions();
+  for (const id of chatLines) audio.chatMessage(id, true);
   audio.setOption("speaker", "male");
+  for (const id of chatLines) audio.chatMessage(id);
   for (const kind of ["look", "fold", "call", "raise", "challenge", "timeout", "proposal", "vote", "resume", "cancel"]) {
     audio.notice({ kind }, {}, {});
   }
   const files = fs.readdirSync(dir).filter(file => file.endsWith(".mp3"));
-  assert.equal(files.length, 34);
+  assert.equal(files.length, 55);
   assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
   for (const file of files) {
     assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);
@@ -691,4 +695,31 @@ test("两套播报和牌桌 MP3 已加入在线清单，分包只保留两张共
     .reduce((sum, stat) => sum + (stat.isFile() ? stat.size : 0), 0);
   assert.deepEqual(fs.readdirSync(sub, { recursive: true }).filter(file => /\.(png|jpe?g|webp|mp3)$/i.test(file)), []);
   assert.ok(bytes < 2 * 1024 * 1024, bytes);
+});
+
+test("聊天气泡音间隔至少 1.5 秒，音效、配音、开麦和行动播报各自生效", t => {
+  const { page, sounds, tick } = mount(t);
+  const a = page.audio;
+  a.chatMessage(0, true);
+  tick(1499);
+  a.chatMessage(22, true);
+  assert.deepEqual(sounds, ["chat-pop", "say-chat-22"]);
+  tick(1);
+  a.chatMessage(0, true);
+  assert.equal(sounds.filter(s => s === "chat-pop").length, 2);
+  a.setOption("effects", false);
+  tick(1500);
+  a.chatMessage(11, true);
+  assert.equal(sounds.at(-1), "say-chat-11");
+  assert.equal(sounds.filter(s => s === "chat-pop").length, 2);
+  a.play("speech", "say-call");
+  a.chatMessage(8, true);
+  assert.equal(sounds.at(-1), "say-call");
+  a.setOption("speech", false);
+  a.chatMessage(8, false);
+  assert.equal(sounds.at(-1), "say-call");
+  a.setOption("speech", true);
+  a.setMicActive(true);
+  a.chatMessage(22, true);
+  assert.equal(sounds.at(-1), "say-call");
 });

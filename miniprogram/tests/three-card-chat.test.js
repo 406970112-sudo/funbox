@@ -239,7 +239,7 @@ test("八人同桌轻弹幕保留多条完整文本、头像紧凑表情可共�
   assert.equal(page.data.chatAway, false);
 });
 
-test("单行分页每页三条快捷语或六个表情，筛选后保留原始消息编号", async t => {
+test("两行分页每页六条快捷语或十个带短名的表情，筛选后保留原始消息编号", async t => {
   const { page, calls } = setup(t);
   const d = page.data;
   page.openTableChat();
@@ -247,11 +247,17 @@ test("单行分页每页三条快捷语或六个表情，筛选后保留原始�
   page.toggleChatAutoClose();
   assert.equal(d.chatAutoClose, false);
   const items = () => d.chatPages.flatMap(p => p.items);
-  assert.deepEqual(d.chatPages.map(p => p.items.length), [3, 3, 3, 3, 3]);
-  assert.deepEqual(items().slice(3, 6).map(item => [item.phraseId, item.text, item.sticker]), [
-    [19, "又想偷鸡", 25],
-    [20, "偷鸡成功", 26],
-    [21, "抓鸡", 28],
+  const category = category => page.changeChatCategory({ currentTarget: { dataset: { category } } });
+  assert.equal(d.chatCategory, "推荐");
+  assert.deepEqual(d.chatCategories, ["推荐", "热门", "金花专属", "全部"]);
+  assert.equal(items().length, 6);
+  category("金花专属");
+  assert.deepEqual(items().map(i => i.phraseId).sort(), [23,24,25]);
+  category("全部");
+  assert.deepEqual(d.chatPages.map(p => p.items.length), [6,6,6,1]);
+  assert.deepEqual(items().filter(i => i.phraseId >= 19 && i.phraseId <= 21)
+    .sort((a,b) => a.phraseId - b.phraseId).map(i => [i.phraseId, i.text, i.sticker]), [
+    [19, "又想偷鸡", 25], [20, "偷鸡成功", 26], [21, "抓鸡", 28],
   ]);
   page.changeChatPage({ detail: { current: 1 } });
   assert.equal(d.chatPage, 1);
@@ -259,22 +265,24 @@ test("单行分页每页三条快捷语或六个表情，筛选后保留原始�
   assert.equal(calls.at(-1).phraseId, 21);
   assert.equal(d.chatOpen, true);
   page.changeChatTab({ currentTarget: { dataset: { tab: "stickers" } } });
-  assert.equal(d.chatStickerCat, "全部");
+  assert.equal(d.chatCategory, "热门");
   assert.equal(d.chatPage, 0);
-  assert.deepEqual(d.chatPages.map(p => p.items.length), [6, 6, 6, 6, 5]);
-  assert.deepEqual(items().slice(0, 5).map(item => item.text),
-    ["又想偷鸡", "偷鸡成功", "偷鸡失败", "抓鸡", "反偷鸡"]);
-  assert.deepEqual(items().slice(0, 5).map(item => item.sticker), [25, 26, 27, 28, 29]);
-  page.changeChatStickerCat({ detail: { value: "2" } });
-  assert.deepEqual(items().map(item => item.sticker), [25, 26, 27, 28, 29]);
+  assert.equal(items().length, 10);
+  category("全部");
+  assert.deepEqual(d.chatPages.map(p => p.items.length), [10,10,9]);
+  assert.ok(items().every(i => i.short && i.short.length <= 4));
+  category("偷鸡");
+  assert.deepEqual(items().map(item => item.text), ["又想偷鸡", "抓鸡", "偷鸡成功", "偷鸡失败", "反偷鸡"]);
+  assert.deepEqual(items().map(item => item.sticker), [25, 28, 26, 27, 29]);
+  assert.equal(d.chatOneRow, true);
   await page.pickChatItem({ currentTarget: { dataset: { index: 4, sticker: 29, type: "stickers" } } });
   assert.equal(calls.at(-1).sticker, 29);
-  page.changeChatStickerCat({ detail: { value: "1" } });
-  assert.equal(items()[0].sticker, 25, "连发时不换位");
+  category("常用");
+  assert.equal(items()[0].sticker, 1, "连发时不换位");
   page.dismissTableChat();
   page.openTableChat();
   assert.equal(items()[0].sticker, 29);
-  assert.equal(d.chatStickerCat, "全部");
+  assert.equal(d.chatCategory, "常用");
 });
 
 test("速发与聊天共享个人成功次数，分别排序、同次数最近优先，切换面板和心跳不跳位", async t => {
@@ -289,9 +297,9 @@ test("速发与聊天共享个人成功次数，分别排序、同次数最近�
   page.changeChatTab({ currentTarget: { dataset: { tab: "stickers" } } });
   for (const index of [8, 8, 13, 3, 4, 1]) await pick(index, "stickers");
   page.receive(pulse([row(1)]));
-  assert.deepEqual(d.chatPages[0].items.map(i => i.sticker), d.chatStickerOrder.slice(0, 6));
+  assert.deepEqual(d.chatPages[0].items.map(i => i.sticker), [1, 5, 7, 21, 2, 25, 19, 28, 9, 14]);
   page.changeChatTab({ currentTarget: { dataset: { tab: "quick" } } });
-  assert.deepEqual(d.chatPages[0].items.map(i => i.index), [0, 1, 2]);
+  assert.deepEqual(d.chatPages[0].items.slice(0, 3).map(i => i.phraseId), [8, 23, 19]);
   page.dismissTableChat();
   page.openChatQuickDock();
   assert.deepEqual(d.chatDockPhrases.map(p => p.index), [10, 13, 8]);
@@ -303,22 +311,24 @@ test("速发与聊天共享个人成功次数，分别排序、同次数最近�
   assert.equal(calls.at(-1).phraseId, top.phraseId);
   assert.equal(d.chatQuickOpen, false);
   page.openTableChat();
-  assert.deepEqual(d.chatPages[0].items, d.chatDockPhrases);
-  page.changeChatStickerCat({ detail: { value: "2" } });
+  assert.deepEqual(d.chatPages[0].items.slice(0, 3), d.chatDockPhrases);
+  page.changeChatTab({ currentTarget: { dataset: { tab: "stickers" } } });
+  page.changeChatCategory({ currentTarget: { dataset: { category: "偷鸡" } } });
   assert.deepEqual(d.chatPages[0].items.map(i => i.sticker), [26, 29, 28, 25, 27]);
   assert.doesNotMatch(JSON.stringify([...store.values()]), /有点心虚|手气不错|消息1/);
   page.clearRoom();
   page.api.userId = "user-B";
   page.receive(room);
   page.openChatQuickDock();
-  assert.deepEqual(d.chatDockPhrases.map(p => p.index), [0, 1, 2]);
-  assert.deepEqual(d.chatDockStickers.map(p => p.index), [0, 1, 2, 3]);
+  assert.deepEqual(d.chatDockPhrases.map(p => p.phraseId), [8, 23, 19]);
+  assert.deepEqual(d.chatDockStickers.map(p => p.sticker), [1, 5, 7, 21]);
   page.clearRoom();
   page.api.userId = "user-A";
   page.api.storage = "funbox.holdem.last.user-A";
+  d.holdem = true;
   page.receive(room);
   page.openChatQuickDock();
-  assert.equal(d.chatDockPhrases[0].index, 10);
+  assert.deepEqual(d.chatDockPhrases.map(p => p.phraseId), [8, 28, 19]);
   assert.equal(d.chatDockStickers[0].index, 8);
 });
 
@@ -343,26 +353,27 @@ test("失败与重复回执不累计，重试成功、速发和跟发各计一�
   await page.echoChatMessage({ currentTarget: { dataset: { id: 1 } } });
   page.dismissTableChat();
   page.openChatQuickDock();
-  assert.deepEqual(d.chatDockStickers.map(i => i.sticker), [3, 12, 25, 26]);
+  assert.deepEqual(d.chatDockStickers.map(i => i.sticker), [3, 12, 1, 5]);
   await page.pickChatItem({ currentTarget: { dataset: { type: "stickers", sticker: 12, fromDock: "1" } } });
   page.openChatQuickDock();
   assert.equal(d.chatDockStickers[0].sticker, 12);
-  assert.deepEqual(d.chatDockPhrases.map(p => p.index), [0, 1, 2]);
+  assert.deepEqual(d.chatDockPhrases.map(p => p.phraseId), [8, 23, 19]);
 });
 
-test("15 条快捷语、29 个表情与输入草稿互不影响，网络重试复用发送编号", async t => {
+test("金花 19 条快捷语、29 个表情与输入草稿互不影响，网络重试复用发送编号", async t => {
   const { page, room, calls, notices } = setup(t);
   const d = page.data;
   page.openTableChat();
   await flush();
-  assert.deepEqual(d.chatQuick.map(p => p.text), [
+  const eligible = d.chatQuick.filter(p => p.game !== "holdem");
+  assert.deepEqual(eligible.map(p => p.text), [
     "这也能赢！", "好牌！", "你在演我？", "又想偷鸡", "偷鸡成功", "抓鸡",
     "稳住啊", "让我想想", "别催嘛",
-    "我跟了", "有点心虚", "我认输", "太会了！", "手气不错", "再来一局",
+    "我跟了", "有点心虚", "我认输", "太会了！", "手气不错", "再来一局", "快点呀", "比一把！", "闷到底", "看牌别吓我",
   ]);
-  assert.deepEqual(d.chatQuick.map(p => p.sticker), [9, 3, 8, 25, 26, 28, 4, 12, 22, 15, 10, 13, 6, 16, 1]);
+  assert.deepEqual(eligible.map(p => p.sticker), [9, 3, 8, 25, 26, 28, 4, 12, 22, 15, 10, 13, 6, 16, 1, 19, 15, 11, 3]);
   assert.deepEqual(d.chatStickers.slice(0, 9),
-    ["笑死我了", "比心", "偷偷看牌", "稳了", "惊呆", "漂亮", "太难了", "真的假的", "震惊"]);
+    ["笑死我了", "比心", "偷偷看牌", "稳了", "梭哈", "漂亮", "递茶", "真的假的", "震惊"]);
   assert.equal(d.chatStickers.length, 29);
   assert.deepEqual([...d.chatStickerOrder].sort((a, b) => a - b), Array.from({ length: 29 }, (_, i) => i + 1));
   page.editChat(input("  "));
@@ -388,8 +399,8 @@ test("15 条快捷语、29 个表情与输入草稿互不影响，网络重试�
   assert.equal(d.chatRows.length, 1);
   assert.equal(d.chatRows[0].text, "这也能赢！");
   for (let i = 1; i < d.chatQuick.length; i++) await page.sendChatQuick(event(i));
-  assert.deepEqual(d.chatRows.map(m => m.text), d.chatQuick.map(p => p.text));
-  assert.deepEqual(d.chatRows.map(m => m.quickSticker), d.chatQuick.map(p => p.sticker));
+  assert.deepEqual(d.chatRows.map(m => m.text), eligible.map(p => p.text));
+  assert.deepEqual(d.chatRows.map(m => m.quickSticker), eligible.map(p => p.sticker));
   for (let i = 0; i < d.chatStickerOrder.length; i++) {
     await page.sendChatSticker(event(i));
     assert.equal(d.chatRows.at(-1).sticker, d.chatStickerOrder[i]);
@@ -407,7 +418,7 @@ test("15 条快捷语、29 个表情与输入草稿互不影响，网络重试�
   assert.equal(d.chatRows.at(-1).text, "真的，不骗你");
   assert.equal(d.chatDraft, "");
   assert.equal(d.chatUnread, 0);
-  assert.equal(d.chatAnchor, "msg-45");
+  assert.equal(d.chatAnchor, "msg-49");
 });
 
 test("四人桌自己和对方的快捷语、纯表情在各自头像显示，关闭聊天不重复回放", async t => {
@@ -463,7 +474,7 @@ test("速发浮条、发后回桌、+1跟发、长按预览、@牌友与按住�
   assert.equal(d.chatOpen, false);
   assert.equal(d.chatDockPhrases.length, 3);
   assert.equal(d.chatDockStickers.length, 4);
-  await page.pickChatItem({ currentTarget: { dataset: { index: d.chatDockPhrases[0].index, type: "quick", fromDock: "1" } } });
+  await page.pickChatItem({ currentTarget: { dataset: { index: d.chatDockPhrases[1].index, type: "quick", fromDock: "1" } } });
   assert.equal(d.chatQuickOpen, false);
   assert.equal(d.chatOpen, false);
   assert.equal(d.chatBubbles[room.me].side, "self");
@@ -584,15 +595,19 @@ function checkArt(bytes, columns, rows = columns) {
   assert.equal(width / columns, height / rows);
   assert.equal(width % columns, 0);
   const side = width / columns;
+  const gutter = Math.floor(side * .05);
   for (let i = 0; i < columns * rows; i++) {
     // The fixed chat key stays on the same light token in every voice state.
     const backgrounds = i === 8 && columns === 3
       ? [[255,255,255], [223,236,255]]
-      : [[255,255,255], [225,237,255], [35,123,230], [242,246,253], [16,44,90]];
+      : [[255,255,255], [225,237,255], [35,123,230], [243,246,252], [16,44,90]];
     for (const bg of backgrounds) {
       let visible = 0, transparent = 0;
       for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
         const at = 4 * ((y + Math.floor(i / columns) * side) * width + (i % columns) * side + x);
+        if (bg === backgrounds[0] && (x < gutter || y < gutter || x >= side - gutter || y >= side - gutter)) {
+          assert.equal(data[at + 3], 0, "图集安全边内不应出现相邻图案，格子 " + i);
+        }
         if (data[at + 3] < 10) transparent++;
         if (data[at + 3] > 128 && bg.some((c, k) => Math.abs(data[at + k] - c) > 55)) visible++;
       }
@@ -632,11 +647,13 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
     const file = "three-card/" + name + ".png";
     const data = fs.readFileSync(source(file));
     assert.equal(createHash("sha1").update(data).digest("hex"), require("../config/asset-seed")[file]);
+    assert.equal(data[25], 3, "表情图集用索引色 PNG");
     checkArt(data, columns, rows);
   }
   assert.doesNotMatch(art, /src="\//);
   assert.match(art, /data-slot="chatBluff"/);
-  assert.match(art, /message.sticker \|\| message.quickSticker/);
+  assert.match(art, /message.sticker[^]*message.quickSticker/);
+  assert.match(art, /chat-motion-{{message.motion}}/);
   assert.match(art, /chat-fallback/);
   assert.match(art, /binderror="chatArtError"/);
   assert.match(art, /chat-symbol/);
@@ -653,13 +670,17 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
   assert.match(chat, /chat-echo-btn/);
   assert.match(chat, /adjust-position="{{false}}"/);
   assert.match(chat, /<swiper .*chat-pages/);
-  assert.match(chat, /<picker .*chat-category/);
+  assert.doesNotMatch(chat, /<picker /);
+  assert.match(chat, /bindtap="changeChatCategory"/);
+  assert.match(chat, /{{item.short}}/);
   assert.match(chat, /class="chat-pill-text">{{item.text}}/);
   assert.match(chat, /class="chat-sender">[^]*?item.id === chatDivider[^]*?新消息/);
   assert.match(css, /\.chat-panel\s*\{[^}]*height:calc\([^}]*var\(--chat-row\) \* 4/);
-  assert.match(css, /\.chat-picker-body\s*\{[^}]*height:56px/);
+  assert.match(css, /\.chat-pages\s*\{[^}]*var\(--chat-cell\) \* 2/);
+  assert.match(css, /\.chat-danmaku\s*\{[^}]*left:4vw;width:46vw/);
+  assert.match(css, /\.chat-pop\.pop-sticker\s*\{[^}]*background:none/);
   assert.match(css, /button\.chat-quick-pill\s*\{[^}]*width:33.333/);
-  assert.match(css, /button\.chat-sticker-key\s*\{[^}]*width:16.666/);
+  assert.match(css, /button\.chat-sticker-key\s*\{[^}]*width:20%/);
   assert.match(css, /\.chat-quick-dock\s*\{[^}]*position:absolute[^}]*width:clamp\(140px,39vw,152px\)/);
   assert.doesNotMatch(chat, /1秒速发|不遮牌|chat-mode|chat-rec-tag|chat-muted-dot/);
   assert.doesNotMatch(fs.readFileSync(dir + "../holdem/sheets.wxml", "utf8"), /toggleChatBubbles|桌上聊天气泡/);
@@ -669,4 +690,128 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
     assert.match(markup, /message:chatBubbles\[me\]/);
     assert.match(markup, /message:chatBubbles\[item.i\]/);
   }
+});
+
+test("局势推荐随倒计时变化，轮到自己、弃牌、结算和表决分别推荐，长按固定只占一个位置", async t => {
+  const { page, calls, room } = setup(t);
+  const d = page.data;
+  const ids = () => d.chatDockPhrases.map(p => p.phraseId);
+  const tap = dataset => ({ currentTarget: { dataset } });
+  page.openChatQuickDock();
+  assert.deepEqual(ids(), [8, 23, 19]);
+  const patch = { left: 5 };
+  page.refreshChatScene(patch);
+  page.setData(patch);
+  assert.deepEqual(ids(), [22, 9, 8]);
+  assert.deepEqual(d.chatDockPhrases.map(p => !!p.suggested), [true, true, false]);
+  const item = tap({ index: d.chatDockPhrases[2].index, type: "quick", fromDock: "1" });
+  page.peekChatItem(item);
+  assert.equal(d.chatPeek.spoken, true);
+  await page.pickChatItem(item);
+  assert.equal(calls.filter(c => c.action === "chat").length, 0);
+  page.toggleChatPin();
+  assert.deepEqual(ids(), [8, 22, 23]);
+  assert.equal(d.chatDockPhrases[0].pinned, true);
+  page.peekChatItem(tap({ type: "stickers", sticker: 27 }));
+  assert.equal(d.chatPeek.detail, "我被看穿了");
+  page.toggleChatPin();
+  assert.deepEqual(ids(), [22, 9, 8]);
+  assert.equal(d.chatDockStickers[0].sticker, 27);
+  page.openTableChat(tap({ dock: "1" }));
+  assert.equal(d.chatTab, "quick");
+  assert.deepEqual(d.chatPages[0].items.slice(0, 3), d.chatDockPhrases);
+  page.changeChatTab(tap({ tab: "stickers" }));
+  assert.equal(d.chatTab, "stickers");
+  page.peekChatItem(tap({ type: "stickers", sticker: 27 }));
+  assert.equal(d.chatPeek.pinned, true);
+  page.toggleChatPin();
+  assert.equal(d.chatPin, "");
+  page.dismissTableChat();
+  for (const [state, expected] of [
+    [{ turn: room.me }, [11, 12]],
+    [{ players: room.hand.players.map((p,i) => ({ ...p, out: i === room.me })) }, [19, 21]],
+    [{ turn: -1 }, [1, 20]],
+    [{ turn: -1, vote: {} }, [18, 17]],
+  ]) {
+    page.room = { ...room, hand: { ...room.hand, ...state } };
+    page.openChatQuickDock();
+    assert.deepEqual(ids().slice(0, 2), expected);
+    page.dismissChatQuickDock();
+  }
+});
+
+test("最近四十条成功记录按账号和游戏隔离，定向互动不影响表情常用顺序", t => {
+  const { page } = setup(t);
+  const { recordUsage, choicesFor, pinChatChoice } = require("../packages/three-card/table/chat-choices");
+  const top = () => choicesFor(page, "normal");
+  for (let i = 0; i < 21; i++) recordUsage(page, { phraseId: 14 });
+  for (let i = 0; i < 19; i++) recordUsage(page, { phraseId: 12 });
+  assert.equal(top().dock[0].phraseId, 14);
+  recordUsage(page, { phraseId: 12 });
+  assert.equal(top().dock[0].phraseId, 12);
+  recordUsage(page, { sticker: 9 });
+  for (let i = 0; i < 5; i++) recordUsage(page, { sticker: 7, chatTarget: 0 });
+  pinChatChoice(page, "q23");
+  assert.equal(top().dock[0].phraseId, 23);
+  page.data.holdem = true;
+  assert.equal(top().dock[0].phraseId, 8);
+  assert.equal(top().stickers[0].sticker, 9);
+  assert.equal(top().pin, undefined);
+  recordUsage(page, { phraseId: 27 });
+  assert.equal(top().dock[0].phraseId, 27);
+  page.data.holdem = false;
+  assert.equal(top().dock[0].phraseId, 23);
+  assert.equal(top().quick[0].phraseId, 12);
+});
+
+test("同款按五秒内不同座位聚合，穿插其他消息不中断，回执不重复响，手输同文不计", t => {
+  const { page, room, pulse } = setup(t);
+  const alerts = [];
+  page.audio.chatMessage = (...args) => alerts.push(args);
+  const phrase = (id, seat) => ({ ...row(id, seat), quickSticker: 3, text: "好牌！" });
+  const latest = () => page.data.chatDanmaku.at(-1);
+  page.receive(pulse([phrase(1, 0)]));
+  page.receive(pulse([phrase(1, 0)]));
+  assert.deepEqual(alerts, [[8, true]]);
+  page.receive(pulse([row(2), row(3)]));
+  t.mock.timers.tick(1000);
+  page.receive(pulse([phrase(4, 2), phrase(5, 2)]));
+  assert.deepEqual(latest().seats, [0, 2]);
+  assert.ok(latest().canEcho);
+  page.receive(pulse([phrase(6, room.me)]));
+  assert.deepEqual(latest().seats, [0, 2, 1]);
+  assert.equal(latest().canEcho, false);
+  assert.deepEqual(alerts.at(-1), [8, false]);
+  page.receive(pulse([{ ...row(7), text: "好牌！" }]));
+  assert.deepEqual(latest().seats, [0]);
+  assert.deepEqual(alerts.at(-1), [0, true]);
+  t.mock.timers.tick(4000);
+  page.receive(pulse([phrase(8, 2)]));
+  assert.deepEqual(latest().seats, [2]);
+});
+
+test("头像互动正确发送到零号座位，和普通表情分离，换座后不误发，比牌仍优先", async t => {
+  const { page, calls, room } = setup(t);
+  const tap = dataset => ({ currentTarget: { dataset } });
+  page.api.send = async cmd => {
+    calls.push(cmd);
+    return { messages: [{ ...row(1, room.me), text: "", sticker: cmd.sticker, chatTarget: cmd.chatTarget }] };
+  };
+  page.openChatReactions(tap({ i: 0 }));
+  await page.sendChatReaction(tap({ sticker: 7 }));
+  assert.equal(calls.at(-1).chatTarget, 0);
+  assert.equal(page.data.chatBubbles[0].sticker, 7);
+  assert.ok(Number.isFinite(page.data.chatBubbles[0].dx));
+  assert.equal(page.data.chatMeta[1].reaction, "给牌友0递了杯茶");
+  assert.equal(page.data.chatDanmaku[0].canEcho, false);
+  page.openChatReactions(tap({ i: 0 }));
+  page.room.members[0].id = 101;
+  await page.sendChatReaction(tap({ sticker: 2 }));
+  assert.equal(calls.filter(c => c.action === "chat").length, 1);
+  page.canChooseOpponent = () => true;
+  let selected;
+  page.selectOpponent = e => { selected = e.currentTarget.dataset.n; };
+  page.openChatReactions(tap({ i: 2, n: 2 }));
+  assert.equal(selected, 2);
+  assert.equal(page.data.chatRecipient, null);
 });

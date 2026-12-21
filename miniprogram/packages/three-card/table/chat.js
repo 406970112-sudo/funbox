@@ -1,44 +1,12 @@
 const { requestId, errorText } = require("./api");
+const { chatLines } = require("./audio");
 const haptics = require("../../../utils/haptics");
 
-// 编号用于消息记录和桌上气泡。列表的展示顺序不会改变发送编号。
-const stickers = [
-  "笑死我了", "比心", "偷偷看牌", "稳了", "惊呆", "漂亮", "太难了", "真的假的", "震惊",
-  "心虚了", "嘘", "研究一下", "认输", "哭成河", "牌烫手", "拿下", "晕了", "求好牌", "快点呀",
-  "气鼓鼓", "就这？", "等一下", "略略略", "等睡着",
-  "又想偷鸡", "偷鸡成功", "偷鸡失败", "抓鸡", "反偷鸡",
-];
-const stickerOrder = [
-  25, 26, 27, 28, 29,
-  10, 15, 7, 1, 17, 4, 3, 11, 12, 18, 13, 19, 9, 16, 23, 21, 22, 6, 14, 20, 8, 5, 2, 24,
-];
-// phraseId 2–7 仍为旧版保留。切换页签、排序不能改变发送编号。
-const quick = [
-  { phraseId: 1, text: "这也能赢！", sticker: 9 },
-  { phraseId: 8, text: "好牌！", sticker: 3 },
-  { phraseId: 9, text: "你在演我？", sticker: 8 },
-  { phraseId: 19, text: "又想偷鸡", sticker: 25 },
-  { phraseId: 20, text: "偷鸡成功", sticker: 26 },
-  { phraseId: 21, text: "抓鸡", sticker: 28 },
-  { phraseId: 10, text: "稳住啊", sticker: 4 },
-  { phraseId: 11, text: "让我想想", sticker: 12 },
-  { phraseId: 12, text: "别催嘛", sticker: 22 },
-  { phraseId: 13, text: "我跟了", sticker: 15 },
-  { phraseId: 14, text: "有点心虚", sticker: 10 },
-  { phraseId: 15, text: "我认输", sticker: 13 },
-  { phraseId: 16, text: "太会了！", sticker: 6 },
-  { phraseId: 17, text: "手气不错", sticker: 16 },
-  { phraseId: 18, text: "再来一局", sticker: 1 },
-];
-const stickerCats = ["全部", "常用", "偷鸡", "牌桌", "情绪"];
-const bluffStickerIds = [25, 26, 27, 28, 29];
-const tableStickerIds = [25, 26, 27, 28, 29, 3, 10, 12, 13, 15, 16, 18, 19, 22];
-const moodStickerIds = [1, 2, 4, 5, 6, 7, 8, 9, 11, 14, 17, 20, 21, 23, 24];
-const stickerGroups = { "偷鸡": bluffStickerIds, "牌桌": tableStickerIds, "情绪": moodStickerIds };
+const {
+  quick, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
+  pinChatChoice, validPhrase, sceneFor, stickerMotion, reactionNames, reactionText,
+} = require("./chat-choices");
 const quickReplyChips = ["等我一下", "这把稳了", "哈哈哈哈"];
-const phrases = quick.map((p, index) => ({ ...p, index }));
-const quickByTextAndSticker = new Map(quick.map(p => [p.text + "#" + p.sticker, p.phraseId]));
-const faces = stickerOrder.map((sticker, index) => ({ sticker, text: stickers[sticker - 1], index }));
 const bubbleLife = 4600;
 const danmakuLife = 5400;
 const recentWindow = 30000;
@@ -48,7 +16,7 @@ const prefsKey = "funbox.tableChat.prefs.v1";
 const toast = title => wx.showToast({ title, icon: "none" });
 const closed = {
   chatOpen: false, chatQuickOpen: false, chatKeyboard: 0, chatDivider: 0, chatAnchor: "",
-  chatPeek: null, chatGlance: false, chatAway: false, chatFocus: false,
+  chatPeek: null, chatRecipient: null, chatDetail: 0, chatGlance: false, chatAway: false, chatFocus: false,
 };
 const emptyPulse = {
   myTurn: false, nextIsMe: false, ended: false, vote: false,
@@ -57,9 +25,9 @@ const emptyPulse = {
 const empty = {
   ...closed, chatReady: false, chatBubbles: {}, chatDanmaku: [], chatRows: [], chatMeta: {},
   chatRecentTwo: [], chatPending: null, chatLast: 0, chatDraft: "", chatCanSend: false,
-  chatSending: false, chatUnread: 0, chatTab: "quick", chatStickerCat: "全部",
+  chatSending: false, chatUnread: 0, chatTab: "quick", chatCategory: "",
   chatLastTab: "quick", chatPulse: emptyPulse, chatMentions: [],
-  chatPage: 0, chatPages: [], chatStickerCatIndex: 0, chatDockPhrases: [], chatDockStickers: [],
+  chatPage: 0, chatPages: [], chatCategories: [], chatOneRow: false, chatPin: "", chatDockPhrases: [], chatDockStickers: [],
 };
 
 function autoCloseEnabled() {
@@ -70,51 +38,6 @@ function autoCloseEnabled() {
   }
 }
 
-// 只保存编号、成功次数和发送顺序。两种牌桌共用统计，独立表情和带图快捷语分开统计。
-function usageKey(api) {
-  return "funbox.tableChat.usage.v1." + (api?.userId || api?.storage || "guest");
-}
-
-function readUsage(page) {
-  const key = usageKey(page.api);
-  if (page.chatUnsavedUsage?.key === key) return page.chatUnsavedUsage.stats;
-  try {
-    const stats = wx.getStorageSync(key);
-    if (Number.isSafeInteger(stats?.serial) && stats.serial >= 0) return stats;
-  } catch {}
-  return { serial: 0 };
-}
-
-function recordUsage(page, body) {
-  const id = body.phraseId ? "q" + body.phraseId : body.sticker ? "s" + body.sticker : "";
-  if (!id) return;
-  const key = usageKey(page.api);
-  const stats = readUsage(page);
-  const serial = stats.serial + 1;
-  const count = stats[id]?.count;
-  const updated = { ...stats, serial, [id]: { count: Number.isSafeInteger(count) && count > 0 ? count + 1 : 1, last: serial } };
-  try {
-    wx.setStorageSync(key, updated);
-    page.chatUnsavedUsage = null;
-  } catch {
-    // 缓存写满时本页仍可排序，不影响已发送消息的回执。
-    page.chatUnsavedUsage = { key, stats: updated };
-  }
-}
-
-function rankedChoices(page) {
-  const stats = readUsage(page);
-  function rank(items, prefix, field) {
-    const usage = item => stats[prefix + item[field]];
-    return items.slice().sort((a, b) => {
-      const left = usage(a), right = usage(b);
-      return (right?.count || 0) - (left?.count || 0) ||
-        (right?.last || 0) - (left?.last || 0) || a.index - b.index;
-    });
-  }
-  return { quick: rank(phrases, "q", "phraseId"), stickers: rank(faces, "s", "sticker") };
-}
-
 function buildChatPulse(room, holdem = false) {
   const unit = holdem ? "手" : "局";
   const h = room?.hand;
@@ -122,7 +45,9 @@ function buildChatPulse(room, holdem = false) {
   const count = room.members.length;
   const ended = h.turn < 0;
   const vote = !!h.vote || !!room.rematch;
-  const myTurn = !ended && !vote && !room.viewer && h.turn === room.me;
+  const mine = h.players?.[room.me];
+  const folded = !!(mine?.out || mine?.folded);
+  const myTurn = !folded && !ended && !vote && !room.viewer && h.turn === room.me;
   let nextIsMe = false;
   if (!ended && !vote && !room.viewer && !myTurn && h.turn >= 0 && room.me >= 0 && count > 1) {
     // 炸金花逆时针递减，德州顺时针递增，跳过已出局/弃牌玩家。
@@ -137,18 +62,14 @@ function buildChatPulse(room, holdem = false) {
     }
   }
   const actorName = h.turn >= 0 ? (h.players?.[h.turn]?.name || room.members[h.turn]?.name || "") : "";
-  const statusText = myTurn
-    ? "轮到你行动！"
-    : ended
-      ? "本" + unit + "已结束"
-      : vote
-        ? "表决确认中"
-        : nextIsMe
-          ? actorName + "行动中 · 下一位是你"
-          : actorName
-            ? actorName + " 行动中"
-            : "";
+  let statusText = actorName ? actorName + " 行动中" : "";
+  if (vote) statusText = "表决确认中";
+  else if (ended) statusText = "本" + unit + "已结束";
+  else if (folded) statusText = "已弃牌 · 观战中";
+  else if (myTurn) statusText = "轮到你行动！";
+  else if (nextIsMe) statusText = actorName + "行动中 · 下一位是你";
   return {
+    folded,
     myTurn,
     nextIsMe,
     ended,
@@ -172,18 +93,31 @@ function buildMentions(room) {
   return out;
 }
 
+function directedText(m, members) {
+  if (m.chatTarget == null) return "";
+  return reactionText(m.sticker, members?.[m.chatTarget]?.name || "牌友") || "";
+}
+
+function flight(hand, me, from, to) {
+  const players = hand?.others || hand?.players || [];
+  const point = i => i === me ? { x: 10, y: 104 } : players.find(p => p.i === i);
+  const a = point(from), b = point(to);
+  if (!a || !b) return {};
+  return { dx: a.x - b.x, dy: (a.y - b.y) * 0.6 };
+}
+
 function buildRecentTwo(rows, members) {
   return (rows || []).slice(-2).map(m => ({
     id: m.id,
     seat: m.seat,
     name: members?.[m.seat]?.name || "",
-    text: m.text || (m.sticker ? "[" + (stickers[m.sticker - 1] || "表情") + "]" : ""),
+    text: directedText(m, members) || m.text || (m.sticker ? "[" + (stickers[m.sticker - 1] || "表情") + "]" : ""),
     sticker: m.sticker || 0,
     quickSticker: m.quickSticker || 0,
   }));
 }
 
-function buildMeta(rows, prevMeta, me, handNumber, quickOnly) {
+function buildMeta(rows, prevMeta, me, handNumber, quickOnly, members) {
   const meta = {};
   let prevRound = 0;
   for (const m of rows) {
@@ -192,8 +126,8 @@ function buildMeta(rows, prevMeta, me, handNumber, quickOnly) {
     const showRound = round > 0 && round !== prevRound;
     if (round > 0) prevRound = round;
     const phraseId = existing?.phraseId ?? (m.quickSticker && m.text ? (quickByTextAndSticker.get(m.text + "#" + m.quickSticker) || 0) : 0);
-    const canEcho = m.seat !== me && !!(m.sticker || phraseId || (!quickOnly && m.text));
-    meta[m.id] = { round, showRound, phraseId, canEcho };
+    const canEcho = m.chatTarget == null && m.seat !== me && !!(m.sticker || phraseId || (!quickOnly && m.text));
+    meta[m.id] = { round, showRound, phraseId, canEcho, reaction: directedText(m, members) };
   }
   return meta;
 }
@@ -204,29 +138,10 @@ const chatData = {
   chatQuick: quick,
   chatStickers: stickers,
   chatStickerOrder: stickerOrder,
-  chatStickerCats: stickerCats,
+  chatStickerDetails: faceDetails,
+  chatReactions: Object.entries(reactionNames).map(([id, text]) => ({ sticker: Number(id), text })),
   chatReplyChips: quickReplyChips,
 };
-
-// 每次打开面板时拍一次顺序快照，连发、切换分类和牌局同步不会挪动按钮。
-function picker(choices, tab, cat = "全部") {
-  if (!tab) return { chatTab: "", chatPeek: null, chatPage: 0 };
-  const isQuick = tab === "quick";
-  let items = choices[tab];
-  if (!isQuick) {
-    if (cat === "常用") items = items.slice(0, 12);
-    else if (stickerGroups[cat]) items = items.filter(item => stickerGroups[cat].includes(item.sticker));
-  }
-  const size = isQuick ? 3 : 6;
-  const chatPages = [];
-  for (let i = 0; i < items.length; i += size) {
-    chatPages.push({ key: tab + cat + i, items: items.slice(i, i + size) });
-  }
-  return {
-    chatTab: tab, chatLastTab: tab, chatPeek: null, chatPage: 0, chatPages,
-    chatStickerCat: cat, chatStickerCatIndex: stickerCats.indexOf(cat),
-  };
-}
 
 const anchor = id => id ? "msg-" + id : "";
 const textAllowed = s => !!s.trim() && Array.from(s.trim()).length <= 80 &&
@@ -255,6 +170,9 @@ const unreadCount = (rows, me, through) => rows.filter(m => m.seat !== me && m.i
 
 // Keep message cursors separate from hand versions. Both a heartbeat and the
 // send response can carry the same ordered batch, including earlier messages.
+const dockItems = choices => ({
+  chatDockPhrases: choices.dock, chatDockStickers: choices.stickers.slice(0, 4), chatPin: choices.pin?.text || "",
+});
 const chatMethods = {
   resetTableChat() {
     clearTimeout(this.bubbleTimer);
@@ -264,9 +182,11 @@ const chatMethods = {
     this.chatHistoryPending = false;
     this.retryChat = null;
     this.chatChoices = null;
+    this.chatChains = new Map();
     return { ...empty };
   },
   pauseTableChat() {
+    this.chatChains?.clear();
     clearTimeout(this.bubbleTimer);
     this.chatOpenedAfter = null;
     this.setData({ ...closed, chatSending: false, chatPending: null, chatBubbles: {}, chatDanmaku: [] });
@@ -292,6 +212,9 @@ const chatMethods = {
     if (!key) return;
     const pulse = buildChatPulse(room, !!this.data.holdem);
     patch.chatPulse = pulse;
+    if (!changed) this.refreshChatScene(patch, pulse);
+    const target = this.data.chatRecipient;
+    if (target && (room.members[target.seat]?.id !== target.id || patch.sheet || patch.duel)) patch.chatRecipient = null;
     patch.chatMentions = buildMentions(room);
     if (changed || resuming) {
       // 另一张同桌页面可能已经读过这些消息，回到前台时同步更新角标。
@@ -309,9 +232,14 @@ const chatMethods = {
       .filter((m, i, all) => !i || m.id !== all[i - 1].id);
     if (!rows.length) return;
     patch.chatRows = d.chatRows.concat(rows).slice(-historyLimit);
-    patch.chatMeta = buildMeta(patch.chatRows, d.chatMeta, room.me, room.hand?.number || 0, !!d.quickOnly);
+    patch.chatMeta = buildMeta(patch.chatRows, d.chatMeta, room.me, room.hand?.number || 0, !!d.quickOnly, room.members);
     patch.chatRecentTwo = buildRecentTwo(patch.chatRows, room.members);
     patch.chatLast = rows[rows.length - 1].id;
+    if (!silent) {
+      const now = Date.now() + (this.offset || 0);
+      const fresh = rows.filter(m => m.id > this.chatReadThrough && now - m.at < bubbleLife);
+      if (fresh.length) this.audio?.chatMessage?.(patch.chatMeta[patch.chatLast].phraseId, fresh.some(m => m.seat !== room.me));
+    }
     if (d.chatOpen) {
       this.markTableChatRead(patch.chatLast);
       if (silent) this.chatOpenedAfter = patch.chatLast;
@@ -336,34 +264,46 @@ const chatMethods = {
     const bubbles = { ...(patch.chatBubbles || d.chatBubbles) };
     let danmaku = (patch.chatDanmaku || d.chatDanmaku || []).filter(item => item.until > now);
     const count = room.members.length;
+    // 记录每个同款的首发时间，穿插其他消息或本人重复发送不会重置五秒窗口。
+    const chains = this.chatChains || (this.chatChains = new Map());
     for (const m of rows) {
       if (!Number.isFinite(m.at) || now - m.at >= (closing ? recentWindow : bubbleLife)) continue;
-      const slot = (m.seat + count - room.me) % count;
+      const seat = m.chatTarget ?? m.seat;
+      const slot = (seat + count - room.me) % count;
       const side = slot === 0 ? "self" : slot * 2 <= count ? "left" : "right";
       const hasVisual = !!(m.sticker || m.quickSticker);
       const crowded = slot !== 0 && count > 4;
       if (crowded && hasVisual) {
         // 多人桌最多同时显示三个对手的表情徽章，长文本保留在弹幕里。
         const others = Object.keys(bubbles)
-          .filter(seat => Number(seat) !== room.me && Number(seat) !== m.seat)
+          .filter(i => Number(i) !== room.me && Number(i) !== seat)
           .sort((a, b) => bubbles[a].until - bubbles[b].until);
         while (others.length >= 3) delete bubbles[others.shift()];
       }
       if (!crowded || hasVisual) {
-        bubbles[m.seat] = {
+        bubbles[seat] = {
+          ...(m.chatTarget != null ? flight(patch.hand || d.hand, room.me, m.seat, seat) : {}),
+          motion: stickerMotion(m.sticker),
           ...m, slot, side, compact: hasVisual && (crowded || slot === 0),
           until: (closing ? now : m.at) + bubbleLife,
         };
       }
       if (m.text || m.sticker) {
         const phraseId = m.quickSticker ? (quickByTextAndSticker.get(m.text + "#" + m.quickSticker) || 0) : 0;
-        const canEcho = m.seat !== room.me && !!(m.sticker || phraseId || !d.quickOnly);
-        danmaku = danmaku.filter(item => item.id !== m.id);
+        const reaction = directedText(m, room.members);
+        const group = reaction ? "" : m.sticker ? "s" + m.sticker : phraseId ? "q" + phraseId : "";
+        const prev = group && chains.get(group);
+        const chain = prev && m.at - prev.firstAt < 5000 ? prev : { firstAt: m.at, people: new Set() };
+        chain.people.add(m.seat);
+        if (group) chains.set(group, chain);
+        const seats = Array.from(chain.people);
+        const canEcho = !reaction && !seats.includes(room.me) && !!(group || !d.quickOnly);
+        danmaku = danmaku.filter(item => item.id !== m.id && (!group || item.group !== group));
         danmaku.push({
-          id: m.id,
+          id: m.id, group, seats,
           seat: m.seat,
           name: room.members[m.seat]?.name || "",
-          text: m.text || "",
+          text: reaction || m.text || "",
           sticker: m.sticker || 0,
           quickSticker: m.quickSticker || 0,
           phraseId,
@@ -396,24 +336,61 @@ const chatMethods = {
       this.scheduleBubbles(nextBubbles, nextDanmaku);
     }, Math.max(0, Math.min(...ends) - Date.now() - (this.offset || 0)));
   },
+  openChatReactions(e) {
+    const d = this.data;
+    const seat = Number(e.currentTarget.dataset.i);
+    if (d.duel || this.canChooseOpponent?.()) return this.selectOpponent(e);
+    if (!d.chatReady) {
+      if (d.holdem) this.openSheet("person", seat);
+      return;
+    }
+    const member = this.room?.members?.[seat];
+    if (!member || seat === this.room.me || d.sheet || d.chatOpen || d.chatSending) return;
+    this.setData({ chatRecipient: { seat, id: member.id, name: member.name }, chatQuickOpen: false,
+      chatPeek: null, voicePanel: false, moreOpen: false });
+  },
+  closeChatReactions() {
+    this.setData({ chatRecipient: null });
+  },
+  chatMemberProfile() {
+    const seat = this.data.chatRecipient?.seat;
+    this.closeChatReactions();
+    if (seat != null && this.data.holdem) this.openSheet("person", seat);
+  },
+  sendChatReaction(e) {
+    const target = this.data.chatRecipient;
+    const sticker = Number(e.currentTarget.dataset.sticker);
+    this.closeChatReactions();
+    if (!target || !reactionNames[sticker] || this.room?.members?.[target.seat]?.id !== target.id) return;
+    return this.sendTableMessage({ sticker, chatTarget: target.seat }, { allowClosed: true });
+  },
+  refreshChatScene(patch, pulse = this.data.chatPulse) {
+    const d = this.data;
+    if (!this.chatChoices || d.chatPeek || !(d.chatQuickOpen || d.chatOpen)) return;
+    const scene = sceneFor(pulse, patch.left ?? d.left);
+    if (scene === this.chatChoices.scene) return;
+    this.chatChoices = choicesFor(this, scene);
+    if (d.chatQuickOpen) Object.assign(patch, dockItems(this.chatChoices));
+    else if (d.chatTab === "quick" && d.chatCategory === "推荐") Object.assign(patch, picker(this.chatChoices, "quick"));
+  },
   openChatQuickDock(e) {
     const d = this.data;
     if (!d.chatReady || d.chatOpen || d.sheet || !this.room?.hand) return;
     if (d.chatQuickOpen) return this.dismissChatQuickDock();
     this.chatIgnoreEntryTap = e?.type === "longpress" ? Date.now() + 350 : 0;
-    const choices = rankedChoices(this);
+    this.chatChoices = choicesFor(this, sceneFor(buildChatPulse(this.room, !!d.holdem), d.left));
     haptics.tapLight();
     this.setData({
       chatQuickOpen: true, voicePanel: false, moreOpen: false, chatPeek: null,
-      chatDockPhrases: choices.quick.slice(0, 3), chatDockStickers: choices.stickers.slice(0, 4),
+      chatRecipient: null, ...dockItems(this.chatChoices),
     });
   },
   dismissChatQuickDock() {
     if (this.data.chatQuickOpen) this.setData({ chatQuickOpen: false, chatPeek: null });
   },
-  openTableChat() {
+  openTableChat(e) {
     const d = this.data;
-    if (d.chatQuickOpen && Date.now() < this.chatIgnoreEntryTap) return;
+    if (d.chatQuickOpen && !e?.currentTarget?.dataset?.dock && Date.now() < this.chatIgnoreEntryTap) return;
     if (d.chatOpen || !d.chatReady || d.sheet || !this.room?.hand) return;
     clearTimeout(this.bubbleTimer);
     this.markTableChatRead(d.chatLast);
@@ -422,14 +399,15 @@ const chatMethods = {
     this.chatFeedHeight = 0;
     const unread = d.chatUnread ? d.chatRows.filter(m => m.seat !== d.me).slice(-d.chatUnread)[0] : null;
     const pulse = buildChatPulse(this.room, !!d.holdem);
-    this.chatChoices = rankedChoices(this);
+    this.chatChoices = choicesFor(this, sceneFor(pulse, d.left));
+    const focusId = Number(e?.currentTarget?.dataset?.id);
     this.setData({
-      chatOpen: true, chatQuickOpen: false, voicePanel: false, moreOpen: false,
+      chatOpen: true, chatQuickOpen: false, chatRecipient: null, chatDetail: 0, voicePanel: false, moreOpen: false,
       chatBubbles: {}, chatDanmaku: [], chatUnread: 0, chatPulse: pulse,
       chatMentions: buildMentions(this.room),
       chatRecentTwo: buildRecentTwo(d.chatRows, this.room.members),
-      chatDivider: unread?.id || 0, chatAnchor: anchor(d.chatLast), chatAway: false,
-      ...picker(this.chatChoices, d.chatLastTab),
+      chatDivider: unread?.id || 0, chatAnchor: anchor(focusId || d.chatLast), chatAway: !!focusId && focusId < d.chatLast,
+      ...picker(this.chatChoices, d.chatQuickOpen ? "quick" : d.chatLastTab),
     }, () => this.measureChatFeed());
     this.sync();
   },
@@ -480,19 +458,30 @@ const chatMethods = {
     const d = this.data;
     const target = e.currentTarget.dataset.tab || (d.chatTab ? "" : d.chatLastTab);
     if (d.chatKeyboard) this.hideChatKeyboard();
-    const resized = !!target !== !!d.chatTab;
-    this.setData(picker(this.chatChoices, target, d.chatStickerCat), () => {
+    const resized = target !== d.chatTab || d.chatOneRow;
+    this.setData(picker(this.chatChoices, target), () => {
       if (resized) {
         this.measureChatFeed();
         if (!d.chatAway) this.chatLatest();
       }
     });
   },
-  changeChatStickerCat(e) {
-    const cat = stickerCats[Number(e.detail.value)];
-    if (!cat || !this.chatChoices) return;
+  changeChatCategory(e) {
+    const cat = e.currentTarget.dataset.category;
+    if (!this.data.chatCategories.includes(cat) || !this.chatChoices || this.data.chatCategory === cat) return;
     haptics.tapLight();
-    this.setData(picker(this.chatChoices, "stickers", cat));
+    const patch = picker(this.chatChoices, this.data.chatTab, cat);
+    const resized = this.data.chatOneRow !== patch.chatOneRow;
+    this.setData(patch, () => {
+      if (resized) {
+        this.measureChatFeed();
+        if (!this.data.chatAway) this.chatLatest();
+      }
+    });
+  },
+  toggleChatDetail(e) {
+    const id = Number(e.currentTarget.dataset.id);
+    this.setData({ chatDetail: this.data.chatDetail === id ? 0 : id });
   },
   changeChatPage(e) {
     const chatPage = Number(e.detail?.current ?? e.currentTarget.dataset.page);
@@ -502,13 +491,28 @@ const chatMethods = {
   },
   peekChatItem(e) {
     const { type, index, sticker } = e.currentTarget.dataset;
-    if ((type || this.data.chatTab) === "quick") {
-      const item = quick[Number(index)];
-      if (item) this.setData({ chatPeek: item });
-    } else {
-      const id = Number(sticker) || stickerOrder[Number(index)];
-      if (id) this.setData({ chatPeek: { sticker: id, text: stickers[id - 1] } });
-    }
+    const word = (type || this.data.chatTab) === "quick";
+    const item = word ? quick[Number(index)] : null;
+    const id = word ? item?.sticker : Number(sticker) || stickerOrder[Number(index)];
+    if (!stickers[id - 1] || (word && !validPhrase(this, item))) return;
+    const key = word ? "q" + item.phraseId : "s" + id;
+    haptics.tapLight();
+    this.setData({ chatPeek: {
+      key, sticker: id, text: item?.text || stickers[id - 1], detail: word ? "" : faceDetails[id - 1],
+      pinned: key === this.chatChoices?.pin?.key, phraseId: item?.phraseId || 0, spoken: chatLines.includes(item?.phraseId),
+    } });
+  },
+  previewChatVoice() {
+    if (this.data.chatPeek?.spoken) this.audio?.chatMessage?.(this.data.chatPeek.phraseId);
+  },
+  toggleChatPin() {
+    const d = this.data;
+    if (!d.chatPeek || !this.chatChoices) return;
+    pinChatChoice(this, d.chatPeek.key);
+    this.chatChoices = choicesFor(this, sceneFor(d.chatPulse, d.left));
+    this.chatIgnoreTap = Date.now() + 350;
+    this.setData(d.chatQuickOpen ? { ...dockItems(this.chatChoices), chatPeek: null } :
+      { ...picker(this.chatChoices, d.chatTab, d.chatCategory), chatPage: d.chatPage });
   },
   clearChatPeek() {
     if (this.data.chatPeek) {
@@ -548,7 +552,7 @@ const chatMethods = {
   },
   toggleChatKeyboard() {
     if (this.data.chatKeyboard) this.hideChatKeyboard();
-    else this.setData({ chatFocus: true });
+    else if (!this.data.quickOnly) this.setData({ chatTab: "", chatFocus: true }, () => this.measureChatFeed());
   },
   chatKeyboardChange(e) {
     if (e.type === "focus" && !e.detail?.height) return;
@@ -587,7 +591,7 @@ const chatMethods = {
     const { fromDock = false, fromPicker = false } = typeof opts === "boolean" ? { fromDock: opts } : opts;
     const index = Number(e.currentTarget.dataset.index);
     const phrase = quick[index];
-    if (phrase) {
+    if (validPhrase(this, phrase)) {
       return this.sendTableMessage({ phraseId: phrase.phraseId }, {
         fromDock: fromDock || !!e.currentTarget.dataset.fromDock,
         fromPicker,
@@ -599,7 +603,7 @@ const chatMethods = {
     const { fromDock = false, fromPicker = false } = typeof opts === "boolean" ? { fromDock: opts } : opts;
     const explicit = Number(e.currentTarget.dataset.sticker);
     const sticker = explicit || stickerOrder[Number(e.currentTarget.dataset.index)];
-    if (sticker) {
+    if (stickers[sticker - 1]) {
       return this.sendTableMessage({ sticker }, {
         fromDock: fromDock || !!e.currentTarget.dataset.fromDock,
         fromPicker,
@@ -611,7 +615,7 @@ const chatMethods = {
     const id = Number(e.currentTarget.dataset.id);
     if (!id) return;
     const src = this.data.chatRows.find(m => m.id === id) || (this.data.chatDanmaku || []).find(m => m.id === id);
-    if (!src) return;
+    if (!src || src.chatTarget != null) return;
     const meta = this.data.chatMeta?.[id];
     const phraseId = src.phraseId || meta?.phraseId || 0;
     if (src.sticker) {
@@ -650,7 +654,7 @@ const chatMethods = {
     if (!this.live() || !this.messageKey || (!d.chatOpen && !d.chatQuickOpen && !allowClosed) || d.chatSending) return;
     const key = this.messageKey, seq = this.seq, draft = d.chatDraft;
     const prev = this.retryChat;
-    const request = prev && prev.phraseId === body.phraseId && prev.text === body.text && prev.sticker === body.sticker ? prev : {
+    const request = prev && prev.phraseId === body.phraseId && prev.text === body.text && prev.sticker === body.sticker && prev.chatTarget === body.chatTarget ? prev : {
       ...body, requestId: requestId(), code: this.room.code, action: "chat",
       voiceEpoch: this.room.voiceEpoch || 0, chatAfter: d.chatLast,
     };
@@ -681,6 +685,14 @@ const chatMethods = {
       this.retryChat = null;
       recordUsage(this, body);
       const patch = { chatSending: false, chatPending: null };
+      if (this.chatChoices && this.data.chatOpen && (body.phraseId || body.sticker)) {
+        const field = body.phraseId ? "wordCat" : "faceCat";
+        this.chatChoices[field] = "常用";
+        if (this.data.chatTab === (body.phraseId ? "quick" : "stickers")) {
+          patch.chatCategories = this.data.chatCategories.map(cat => cat === "热门" ? "常用" : cat);
+          if (this.data.chatCategory === "热门") patch.chatCategory = "常用";
+        }
+      }
       if (typed && this.data.chatDraft === draft) Object.assign(patch, { chatDraft: "", chatCanSend: false });
       const shouldAutoClose = fromPicker && !fromDock && this.data.chatOpen && this.data.chatAutoClose;
       this.observeTableChat(this.room, response.messages, patch);

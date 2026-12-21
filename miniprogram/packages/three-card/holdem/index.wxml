@@ -166,7 +166,7 @@
         <image wx:if="{{art.felt}}" class="h-felt" src="{{art.felt}}" mode="scaleToFill" aria-hidden="true"/>
         <block wx:for="{{hand.players}}" wx:key="id">
           <view wx:if="{{item.i !== me}}" class="h-seat {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
-            <view class="h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
+            <view catchtap="openChatReactions" data-i="{{item.i}}" aria-label="与{{item.name}}互动" class="h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
               <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
               <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
               <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>

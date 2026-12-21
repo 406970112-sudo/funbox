@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"database/sql"
 	"errors"
+	"slices"
 )
 
 func (r *holdemRoom) messages(ctx context.Context, tx *sql.Tx, c HoldemCommand) ([]BattleMessage, error) {
@@ -12,7 +13,7 @@ func (r *holdemRoom) messages(ctx context.Context, tx *sql.Tx, c HoldemCommand) 
 	if c.ChatAfter != nil && c.VoiceEpoch == r.Epoch {
 		after = *c.ChatAfter
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker FROM holdem_chat WHERE room_id=? AND epoch=? AND seq>? ORDER BY seq`, r.ID, r.Epoch, after)
+	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat FROM holdem_chat WHERE room_id=? AND epoch=? AND seq>? ORDER BY seq`, r.ID, r.Epoch, after)
 	if err != nil {
 		return nil, err
 	}
@@ -29,12 +30,19 @@ func (s *Service) sendHoldemChat(ctx context.Context, tx *sql.Tx, r *holdemRoom,
 	if c.ChatAfter == nil || *c.ChatAfter < 0 {
 		return false, ErrInvalidInput
 	}
-	text, sticker, err := chatContent(c.PhraseID, c.Text, c.Sticker, c.QuickOnly)
+	text, sticker, err := chatContent(c.PhraseID, c.Text, c.Sticker, c.QuickOnly, true)
 	if err != nil {
 		return false, err
 	}
 	id := r.Seats[seat.Index]
-	fp := s.holdemDigest([]any{c.PhraseID, text, c.Sticker})
+	if !validChatTarget(c.ChatTarget, seat.Index, len(r.Seats), sticker, text) {
+		return false, ErrInvalidInput
+	}
+	fields := []any{c.PhraseID, text, c.Sticker}
+	if c.ChatTarget != nil {
+		fields = append(fields, *c.ChatTarget)
+	}
+	fp := s.holdemDigest(fields)
 	if _, err = tx.ExecContext(ctx, `DELETE FROM holdem_chat_receipts AS old WHERE room_id=? AND sent_at<?
 	AND NOT EXISTS(SELECT 1 FROM holdem_chat m WHERE m.room_id=old.room_id AND m.epoch=old.epoch
 	AND m.member_id=old.member_id AND m.request_id=old.request_id)`, r.ID, now-roomIdleTimeout.Milliseconds()); err != nil {
@@ -62,6 +70,9 @@ func (s *Service) sendHoldemChat(ctx context.Context, tx *sql.Tx, r *holdemRoom,
 	if !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
+	if c.ChatTarget != nil && slices.Contains(r.Leaving, r.Seats[*c.ChatTarget]) {
+		return false, ErrInvalidInput
+	}
 	if sent.Valid && now-sent.Int64 < 700 {
 		return false, ErrChatTooFast
 	}
@@ -70,8 +81,8 @@ func (s *Service) sendHoldemChat(ctx context.Context, tx *sql.Tx, r *holdemRoom,
 		return false, err
 	}
 	last++
-	if _, err = tx.ExecContext(ctx, `INSERT INTO holdem_chat(room_id,epoch,seq,member_id,seat,request_id,body,sticker,sent_at)
-		VALUES(?,?,?,?,?,?,?,?,?)`, r.ID, r.Epoch, last, id, seat.Index, c.RequestID, text, sticker, now); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO holdem_chat(room_id,epoch,seq,member_id,seat,request_id,body,sticker,sent_at,target_seat)
+		VALUES(?,?,?,?,?,?,?,?,?,?)`, r.ID, r.Epoch, last, id, seat.Index, c.RequestID, text, sticker, now, c.ChatTarget); err != nil {
 		return false, err
 	}
 	if last > battleChatLimit {

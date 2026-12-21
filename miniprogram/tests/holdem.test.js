@@ -320,7 +320,7 @@ test("续局名单已确定时，未受邀的旁观者不能再申请本次候�
   assert.ok(page.data.queued);
 });
 
-test("德州仅限快捷语时与炸金花共用文案和表情，发送编号与服务端记录一致", async t => {
+test("德州仅限快捷语时过滤金花专属文案，发送编号与服务端记录一致", async t => {
   const { page } = mount(t);
   const state = { ...room(3, 1), quickOnly: true };
   page.receive(state);
@@ -344,13 +344,16 @@ test("德州仅限快捷语时与炸金花共用文案和表情，发送编号�
     return { messages: [{ id: sent.length, seat: state.me, text: p?.text, quickSticker: p?.sticker, sticker: cmd.sticker, at: Date.now() }] };
   };
   page.openTableChat();
+  page.changeChatCategory(event({ category: "德州专属" }));
+  assert.deepEqual(page.data.chatPages[0].items.map(p => p.phraseId).sort(), [26,27,28,29,30,31]);
+  const eligible = chatQuick.filter(p => p.game !== "three");
   for (const index of chatQuick.keys()) await page.sendChatQuick(event({ index }));
-  assert.deepEqual(sent.map(cmd => cmd.phraseId), chatQuick.map(p => p.phraseId));
-  assert.deepEqual(page.data.chatRows.map(m => m.text), chatQuick.map(p => p.text));
-  assert.deepEqual(page.data.chatRows.map(m => m.quickSticker), chatQuick.map(p => p.sticker));
+  assert.deepEqual(sent.map(cmd => cmd.phraseId), eligible.map(p => p.phraseId));
+  assert.deepEqual(page.data.chatRows.map(m => m.text), eligible.map(p => p.text));
+  assert.deepEqual(page.data.chatRows.map(m => m.quickSticker), eligible.map(p => p.sticker));
   page.changeChatTab(event({ tab: "stickers" }));
   for (const index of chatStickerOrder.keys()) await page.sendChatSticker(event({ index }));
-  assert.deepEqual(sent.slice(chatQuick.length).map(cmd => cmd.sticker), chatStickerOrder);
+  assert.deepEqual(sent.slice(eligible.length).map(cmd => cmd.sticker), chatStickerOrder);
   assert.ok(sent.every(cmd => !cmd.text && cmd.voiceEpoch === state.voiceEpoch));
   page.dismissTableChat();
   assert.equal(page.data.chatBubbles[state.me].sticker, chatStickerOrder.at(-1));
@@ -749,4 +752,28 @@ test("原桌状态查询失败时保留选择，重试仅在确认已离座后�
   assert.deepEqual(actions, ["sync", "sync", "sync", "sync", "join"]);
   assert.equal(page.room.roomId, "new");
   assert.deepEqual(store[page.api.storage].rooms.map(r => r.roomId), ["new"]);
+});
+
+test("德州弃牌后优先推荐观战语，头像仍可看详情，也能给零号玩家发定向互动", async t => {
+  const { page } = mount(t);
+  const state = room(4, 3);
+  page.receive(state);
+  page.openChatQuickDock();
+  assert.deepEqual(page.data.chatDockPhrases.slice(0, 2).map(item => item.phraseId), [19, 21]);
+  page.dismissChatQuickDock();
+  page.openChatReactions(event({ i: 0 }));
+  page.chatMemberProfile();
+  assert.equal(page.data.sheet, "person");
+  assert.equal(page.data.person.i, 0);
+  page.dismiss();
+  page.api.send = async cmd => {
+    assert.equal(cmd.action, "chat");
+    assert.equal(cmd.chatTarget, 0);
+    return { messages: [{ id: 1, seat: state.me, sticker: cmd.sticker, chatTarget: cmd.chatTarget, at: Date.now() }] };
+  };
+  page.openChatReactions(event({ i: 0 }));
+  await page.sendChatReaction(event({ sticker: 19 }));
+  assert.equal(page.data.chatBubbles[0].sticker, 19);
+  assert.equal(page.data.chatMeta[1].reaction, "催了催玩家0");
+  assert.equal(page.data.chatMeta[1].canEcho, false);
 });

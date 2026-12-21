@@ -349,11 +349,12 @@ Page(
       const clock = countdown(deadline, Date.now() + this.offset);
       if (clock.left !== this.data.left) {
         if (!this.room.rematch) this.audio?.keepMusicPlaying();
+        this.refreshChatScene(clock);
         this.setData(clock);
       }
       if (clock.left > 0 && clock.left <= 5 && this.room.hand?.turn === this.room.me && !this.room.rematch && !this.room.hand?.vote && !this.room.viewer) {
         if (this.data.chatOpen) this.dismissTableChat();
-        else if (this.data.chatQuickOpen) this.setData({ chatQuickOpen: false });
+        else if (this.data.chatQuickOpen || this.data.chatRecipient) this.setData({ chatQuickOpen: false, chatRecipient: null, chatPeek: null });
       }
       if (!this.room.rematch) this.remindCountdown(clock.left);
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
@@ -670,10 +671,10 @@ Page(
       }
       if (first || !h || sheet || (changedTurn && h.turn < 0)) {
         patch.voicePanel = false;
-        if (this.data.chatOpen || this.data.chatQuickOpen) Object.assign(patch, chatClosed);
+        if (this.data.chatOpen || this.data.chatQuickOpen || this.data.chatRecipient) Object.assign(patch, chatClosed);
       } else if (changedTurn && h.turn === room.me) {
         patch.voicePanel = false;
-        if (this.data.chatQuickOpen) patch.chatQuickOpen = false;
+        if (this.data.chatQuickOpen || this.data.chatRecipient) Object.assign(patch, { chatQuickOpen: false, chatRecipient: null, chatPeek: null });
       }
       this.observeTableChat(room, room.messages, patch, resuming);
       if (first || !h || changedTurn || sheet) patch.moreOpen = false;

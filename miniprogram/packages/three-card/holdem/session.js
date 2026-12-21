@@ -202,12 +202,16 @@ const lifecycle = {
     const left = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
     const idle = room.idleUntil && room.idleUntil - now < 60000 ? Math.max(0, Math.ceil((room.idleUntil - now) / 1000)) : 0;
     const secondChanged = left !== this.data.left;
-    if (secondChanged || idle !== this.data.idle) this.setData({ left, idle });
+    if (secondChanged || idle !== this.data.idle) {
+      const patch = { left, idle };
+      if (secondChanged) this.refreshChatScene(patch);
+      this.setData(patch);
+    }
     if (left && left <= 5 && room.hand?.turn === room.me && !room.viewer) {
       if (secondChanged && left === 5) this.audio.alert("clock");
       if (this.data.chatOpen) this.dismissTableChat();
-      if (this.data.voicePanel || this.data.moreOpen || this.data.chatQuickOpen) {
-        this.setData({ voicePanel: false, moreOpen: false, chatQuickOpen: false });
+      if (this.data.voicePanel || this.data.moreOpen || this.data.chatQuickOpen || this.data.chatRecipient) {
+        this.setData({ voicePanel: false, moreOpen: false, chatQuickOpen: false, chatRecipient: null, chatPeek: null });
       }
       if (this.data.sheet && !["raise", "fold"].includes(this.data.sheet)) this.dismiss();
       if (secondChanged && left <= 3) haptics.remindTurn();
@@ -430,7 +434,7 @@ const lifecycle = {
       clearTimeout(this.resultTimer);
       this.reading = null;
       if (this.data.chatOpen && (closeChat || !closeForTurn)) this.dismissTableChat();
-      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, chatQuickOpen: false, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
+      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, chatQuickOpen: false, chatRecipient: null, chatPeek: null, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
     } else if (this.data.sheet === "wait" && this.data.pickedCount) {
       const picked = {};
       for (const p of patch.waiting) if (this.data.picked[p.id]) picked[p.id] = true;

@@ -15,12 +15,15 @@
     <image src="{{art.chat}}" data-src="{{art.chat}}" data-slot="chat" binderror="chatArtError" mode="scaleToFill"/>
   </view>
   <view wx:elif="{{!n}}" class="chat-symbol" aria-hidden="true">•••</view>
-  <view wx:else class="chat-fallback" aria-hidden="true">{{['😂','🥰','🫣','😎','😲','👍','😭','🤔','😱','😅','🤫','🧐','🏳️','😭','🔥','👑','😵','🙏','⏰','😤','🤣','✋','😜','😴','😏','🥳','😰','🐥','↩️'][n-1]}}</view>
+  <view wx:else class="chat-fallback" aria-hidden="true">{{['😂','🥰','🫣','😎','🪙','👍','🍵','🤔','😱','😅','🤫','🧐','🏳️','😭','🔥','👑','😵','🙏','⏰','😤','🍿','✋','😜','😴','😏','🥳','😰','🐥','↩️'][n-1]}}</view>
 </template>
 <template name="seat-message">
-  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.compact ? 'pop-compact' : message.sticker ? 'pop-sticker' : message.quickSticker ? 'pop-quick' : ''}} {{dealer ? 'pop-dealer' : ''}}"
-    catchtap="openTableChat" aria-role="button" aria-label="{{message.text || labels[message.sticker - 1]}}，打开牌桌聊天">
-    <template wx:if="{{message.sticker || message.quickSticker}}" is="chat-art" data="{{art,n:message.sticker || message.quickSticker}}"/>
+  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.sticker ? 'pop-sticker' : message.compact ? 'pop-compact' : message.quickSticker ? 'pop-quick' : ''}} {{dealer ? 'pop-dealer' : ''}}"
+    catchtap="openTableChat" data-id="{{message.id}}" aria-role="button" aria-label="{{message.text || labels[message.sticker - 1]}}，打开牌桌聊天">
+    <view wx:if="{{message.sticker}}" class="{{message.chatTarget != null ? 'chat-toss' : ''}}" style="--from-x:{{message.dx || 0}}vw;--from-y:{{message.dy || 0}}vh">
+      <view class="chat-motion chat-motion-{{message.motion}}"><template is="chat-art" data="{{art,n:message.sticker}}"/></view>
+    </view>
+    <template wx:elif="{{message.quickSticker}}" is="chat-art" data="{{art,n:message.quickSticker}}"/>
     <text wx:if="{{message.text && !message.compact}}">{{message.text}}</text>
   </view>
 </template>

@@ -2,7 +2,7 @@
 
 这是 FunBox 原生微信小程序，代码位于 `miniprogram/`。已接入麻将和炸金花记分场景。
 
-**开发前必读** [iOS 真机图片与图标排查清单](../docs/miniprogram-ios-images.md)。复用透明图标时先检查实际卡片底色，新增分包资源时检查冷启动首屏。
+**开发前必读** [小程序 AI 开发必读规范](../docs/miniprogram-development-guide.md) 和 [iOS 真机图片与图标排查清单](../docs/miniprogram-ios-images.md)。图片、音频等非代码资源统一由 `xwhub.cn` 在线提供。仅新功能的入口图片必须兼容全部现有主题，进入功能页后无需适配主题。下文提到的包内素材和打包忽略目录仅记录历史实现，新增或替换素材时按[在线图片与缓存](#在线图片与缓存)接入。
 
 ## 房主移出成员
 
@@ -109,15 +109,26 @@
 
 小程序从 [xwhub.cn 的资源清单](https://xwhub.cn/miniprogram/manifest.json) 获取版本。微信公众平台的 request 和 downloadFile 合法域名应包含 `https://xwhub.cn`，也可复用已配置的 `https://www.xwhub.cn`。域名检查失败时会尝试后者。公开图片和音频请求无需登录。
 
-- 插画、预设头像和分享封面源文件保留在 `assets/illustrations`、`assets/avatars`、`assets/share`，小程序打包时忽略这三个目录。品牌图标、底栏和常用操作图标保留在包内。
-- 个人资料页和预设头像放在同一个分包 `pages/profile-settings`。列表和预览直接读取分包内的 JPEG。确认后把选中的原图写入用户目录再上传，读写失败时才尝试已校验的在线文件。更新头像或分类后，在仓库根目录运行 `node scripts/sync-mini-avatars.cjs` 同步个人资料分包和服务端随机名单，更新资源清单并重新生成小程序预览包。炸金花随机分配只排除「男生」「女生」两个分类，详见[好友对战](../docs/three-card-online.md)。
+### 新增或替换资源
+
+1. 将源文件放在仓库根目录下的 `frontend/assets/<功能名>/`，可参考 [zombie](../frontend/assets/zombie/)。新增目录时，在[源目录映射](../frontend/scripts/mini-asset-source.cjs)中明确指向 `frontend/assets`，并在[网站构建脚本](../frontend/scripts/build-mini-assets.mjs)中登记目录和实际使用的格式，同步更新[在线资源测试](tests/online-assets.test.js)。未登记的目录可能被映射到小程序内部或漏发。新增格式时同步扩展构建和发布校验。
+2. 在仓库根目录运行 `node frontend/scripts/build-mini-assets.mjs frontend/dist`。核对 `frontend/dist/miniprogram/manifest.json`，把对应资源键和摘要同步到[首启清单](config/asset-seed.js)。新增资源键需要发布小程序。
+3. 图片示例为 `<fb-asset src="zombie/entry.png" fallback="" mode="aspectFit" />`。用 WXSS 设置尺寸和衬底，保留可点击的文字标题。音频通过 [loadAsset](utils/online-assets.js) 按需加载，复用已校验的缓存。
+4. 先发布网站资源和清单，再从对应版本的仓库根目录运行 `node scripts/verify-mini-media.cjs <功能名>`，例如 `node scripts/verify-mini-media.cjs zombie`。核对首启清单、线上清单、下载文件类型和摘要后再发布小程序。
+
+### 现有在线资源
+
 - 炸金花好友对战的牌桌、语音图集、邀请封面和 MP3 源文件放在小程序目录外的 [frontend/assets/three-card](../frontend/assets/three-card/)，随网站发布到 `/miniprogram/three-card/`。座位复用 `avatars/*.jpg`。进入对战页加载图片，入座后按声音开关预取配乐、音效和播报。离桌停止播放并保留校验过的缓存。
 - 僵尸大作战的入口图、邀请封面、场景、角色图集、音乐和音效放在 [frontend/assets/zombie](../frontend/assets/zombie/)。网站构建生成 `https://xwhub.cn/miniprogram/zombie/` 下带摘要的文件。游戏分包只保存资源名称和图集坐标，微信端校验下载内容后写入本机缓存。音乐和音效默认关闭，开启后按需下载。
 - 在线图片和音频同名替换后按原流程发布网站即可。Web 构建生成包含内容摘要的文件名，先上传资源，再更新清单。旧版资源继续服务已安装的小程序。更新图集时应保留原有裁切布局。
 - 客户端启动和回到前台时检查清单，成功后十分钟内免重复检查，网络恢复时重新检查。页面优先显示缓存，校验新图后才替换。首页和工具分享封面预加载，其余在线图片按需下载。
-- 麻将记分、炸金花记分和通用记分的邀请封面随主包放在 `assets/score-invites/`，由 `utils/invite.js` 按房间类型选择。首次分享无需等待下载。更换时保持 5:4 比例，重新打包后用 iPhone 分别检查三种邀请的消息标题、封面和入房链接，以及麻将接手邀请的风位和跳转。
 - 相册或拍照上传成功后，优先显示本地照片，文件不可用时加载服务器返回的头像地址。缓存仅供同一账号、同一头像使用，换图或退出登录时清理旧照片副本。
-- 新增在线图片或音频时，将源文件加入对应目录，在仓库根目录运行 `node frontend/scripts/build-mini-assets.mjs frontend/dist`，将生成的 `frontend/dist/miniprogram/manifest.json` 中新增的文件名和摘要加入 `config/asset-seed.js`。发布小程序前，从线上清单拼出带摘要的 URL，确认下载文件的类型和摘要与源文件一致。页面通过 `<fb-asset src="illustrations/meetup-entry.png" mode="aspectFit" />` 引用，使用样式设置宽高。新增入口需发布小程序。
+
+### 历史实现与迁移注意事项
+
+- 旧插画、预设头像和分享封面源文件位于 `assets/illustrations`、`assets/avatars`、`assets/share`，打包时忽略这三个目录。品牌图标、底栏和常用操作图标仍在包内。新增素材不得放入这些目录。
+- 个人资料页和预设头像目前同在 `pages/profile-settings` 分包。列表和预览读取包内 JPEG，确认后把原图写入用户目录再上传，读写失败时才尝试已校验的在线文件。迁移时注意 `scripts/sync-mini-avatars.cjs` 会同步个人资料分包和服务端随机名单，需避免将素材写回分包。保留[好友对战随机头像](packages/three-card/table/avatars.js)只排除「男生」「女生」两个分类的规则。
+- 麻将记分、炸金花记分和通用记分的邀请封面目前随主包放在 `assets/score-invites/`，由 `utils/invite.js` 按房间类型选择。迁移时保持 5:4 比例，用 iPhone 检查首次分享时三种邀请的消息标题、封面和入房链接，以及麻将接手邀请的风位和跳转。
 
 ## 本地联调
 

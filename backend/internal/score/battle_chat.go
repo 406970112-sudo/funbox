@@ -40,6 +40,17 @@ var chatPhrases = [...]struct {
 	{"又想偷鸡", 25},
 	{"偷鸡成功", 26},
 	{"抓鸡", 28},
+	{"快点呀", 19},
+	// 23–25 金花专属，26–31 德州专属。旧消息编号不变。
+	{"比一把！", 15},
+	{"闷到底", 11},
+	{"看牌别吓我", 3},
+	{"过牌", 22},
+	{"推了", 5},
+	{"All-in", 5},
+	{"河杀", 9},
+	{"平分底池", 2},
+	{"慢打演我", 8},
 }
 
 var ErrChatTooFast = errors.New("battle chat rate limited")
@@ -51,10 +62,11 @@ type BattleMessage struct {
 	Text         string `json:"text,omitempty"`
 	Sticker      int    `json:"sticker,omitempty"`
 	QuickSticker int    `json:"quickSticker,omitempty"`
+	ChatTarget   *int   `json:"chatTarget,omitempty"`
 }
 
 func battleMessages(ctx context.Context, tx *sql.Tx, code string, epoch, after int64) ([]BattleMessage, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker FROM battle_chat
+	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat FROM battle_chat
 		WHERE code=? AND epoch=? AND seq>? ORDER BY seq`, code, epoch, after)
 	if err != nil {
 		return nil, err
@@ -67,7 +79,7 @@ func readChatMessages(rows *sql.Rows) ([]BattleMessage, error) {
 	var messages []BattleMessage
 	for rows.Next() {
 		var m BattleMessage
-		if err := rows.Scan(&m.ID, &m.Seat, &m.At, &m.Text, &m.Sticker); err != nil {
+		if err := rows.Scan(&m.ID, &m.Seat, &m.At, &m.Text, &m.Sticker, &m.ChatTarget); err != nil {
 			return nil, err
 		}
 		// Older clients render sticker instead of text. Keep their text visible.
@@ -81,10 +93,13 @@ func readChatMessages(rows *sql.Rows) ([]BattleMessage, error) {
 
 // Only an approved phrase can store both fields. Typed text stays plain even
 // when it exactly matches a shortcut.
-func chatContent(id int, text string, sticker int, quickOnly bool) (string, int, error) {
+func chatContent(id int, text string, sticker int, quickOnly, holdem bool) (string, int, error) {
 	switch {
 	case id != 0:
 		if id < 1 || id > len(chatPhrases) || text != "" || sticker != 0 {
+			return "", 0, ErrInvalidInput
+		}
+		if (id >= 23 && id <= 25 && holdem) || (id >= 26 && id <= 31 && !holdem) {
 			return "", 0, ErrInvalidInput
 		}
 		p := chatPhrases[id-1]
@@ -97,6 +112,15 @@ func chatContent(id int, text string, sticker int, quickOnly bool) (string, int,
 		return "", 0, ErrInvalidInput
 	}
 	return strings.TrimSpace(text), sticker, nil
+}
+
+// A directed reaction is a normal table message, never a game action.
+func validChatTarget(target *int, sender, seats, sticker int, text string) bool {
+	if target == nil {
+		return true
+	}
+	return *target >= 0 && *target < seats && *target != sender && text == "" &&
+		(sticker == 2 || sticker == 7 || sticker == 19 || sticker == 28)
 }
 
 func validChatText(body string) bool {
@@ -122,7 +146,7 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 		return nil, nil, ErrInvalidInput
 	}
 	var err error
-	c.Text, c.Sticker, err = chatContent(c.PhraseID, strings.TrimSpace(c.Text), c.Sticker, false)
+	c.Text, c.Sticker, err = chatContent(c.PhraseID, strings.TrimSpace(c.Text), c.Sticker, false, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -139,6 +163,9 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	if table.Epoch != c.VoiceEpoch {
 		return nil, nil, ErrForbidden
 	}
+	if !validChatTarget(c.ChatTarget, table.Index, len(table.actors), c.Sticker, c.Text) {
+		return nil, nil, ErrInvalidInput
+	}
 	var last, sent int64
 	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0), COALESCE(MAX(CASE WHEN seat=? THEN sent_at END),0)
 		FROM battle_chat WHERE code=? AND epoch=?`, table.Index, c.Code, table.Epoch).Scan(&last, &sent); err != nil {
@@ -149,12 +176,14 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	}
 	var body string
 	var sticker int
-	err = tx.QueryRowContext(ctx, `SELECT body,sticker FROM battle_chat WHERE code=? AND epoch=? AND seat=? AND request_id=?`,
-		c.Code, table.Epoch, table.Index, c.RequestID).Scan(&body, &sticker)
+	var priorTarget *int
+	err = tx.QueryRowContext(ctx, `SELECT body,sticker,target_seat FROM battle_chat WHERE code=? AND epoch=? AND seat=? AND request_id=?`,
+		c.Code, table.Epoch, table.Index, c.RequestID).Scan(&body, &sticker, &priorTarget)
 	var targets []string
 	switch {
 	case err == nil:
-		if body != c.Text || sticker != c.Sticker {
+		if body != c.Text || sticker != c.Sticker || (priorTarget == nil) != (c.ChatTarget == nil) ||
+			priorTarget != nil && *priorTarget != *c.ChatTarget {
 			return nil, nil, ErrActionIDReused
 		}
 	case errors.Is(err, sql.ErrNoRows):
@@ -162,8 +191,8 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 			return nil, nil, ErrChatTooFast
 		}
 		last++
-		if _, err = tx.ExecContext(ctx, `INSERT INTO battle_chat(code,epoch,seq,seat,request_id,body,sticker,sent_at)
-			VALUES(?,?,?,?,?,?,?,?)`, c.Code, table.Epoch, last, table.Index, c.RequestID, c.Text, c.Sticker, now); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO battle_chat(code,epoch,seq,seat,request_id,body,sticker,sent_at,target_seat)
+			VALUES(?,?,?,?,?,?,?,?,?)`, c.Code, table.Epoch, last, table.Index, c.RequestID, c.Text, c.Sticker, now, c.ChatTarget); err != nil {
 			return nil, nil, err
 		}
 		if last > battleChatLimit {

@@ -47,6 +47,7 @@ type BattleCommand struct {
 
 	VoiceEpoch         int64               `json:"voiceEpoch,omitempty"`
 	ChatAfter          *int64              `json:"chatAfter,omitempty"`
+	ChatTarget         *int                `json:"chatTarget,omitempty"`
 	Text               string              `json:"text,omitempty"`
 	PhraseID           int                 `json:"phraseId,omitempty"`
 	Sticker            int                 `json:"sticker,omitempty"`
