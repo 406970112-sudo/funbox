@@ -10,6 +10,7 @@ const groups = [
 
 // Local PNGs and fb-asset keys follow the same split as the home, discover and profile panels.
 const entries = {
+  zombie: { group: "games", icon: "zombie/entry.png", terms: "jsdzz jiangshidazuozhan" },
   gomoku: { group: "games", icon: "/assets/icons/gomoku.png", terms: "wzqdz wuziqiduizhan" },
   xiangqi: { group: "games", icon: "/assets/icons/xiangqi.png", terms: "zgxq xq zhongguoxiangqi" },
   "three-card": { group: "games", label: "炸金花对战", icon: "/assets/icons/battle-cards.png", terms: "zjhdz zhajinhuaduizhan" },

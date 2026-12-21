@@ -717,6 +717,19 @@
     ]
   },
   {
+    "key": "game.zombie",
+    "route": "packages/zombie/game/index",
+    "title": "僵尸大作战",
+    "group": "好友对战",
+    "feature": "zombie",
+    "positions": [
+      "discover",
+      "home",
+      "recent"
+    ],
+    "noCover": true
+  },
+  {
     "key": "game.gomoku",
     "route": "packages/gomoku/table/index",
     "title": "五子棋对战",

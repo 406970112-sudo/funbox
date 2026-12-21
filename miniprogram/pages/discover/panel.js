@@ -49,7 +49,9 @@ function buildToolGroups(featureEntries) {
   return {
     life: featureEntries.holidays !== "hidden",
     notes: featureEntries.notebook !== "hidden" || ["visible", "maintenance"].includes(featureEntries.giftLedger),
-    fun: ["visible", "maintenance"].includes(featureEntries.xiangqi) || ["visible", "maintenance"].includes(featureEntries.gomoku) || ["visible", "maintenance"].includes(featureEntries.threeCard) || ["visible", "maintenance"].includes(featureEntries.holdem) || featureEntries.meetups === "visible" || featureEntries.meetups === "maintenance" || featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
+    fun: ["zombie", "xiangqi", "gomoku", "threeCard", "holdem", "meetups"]
+      .some(id => ["visible", "maintenance"].includes(featureEntries[id])) ||
+      featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
   };
 }
 
@@ -169,10 +171,10 @@ Component({
     },
 
     openTool(id, entries = this.data.featureEntries) {
-      if (!TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
+      if ((id === "zombie" && !entries[id]) || !TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
-      const recent = entries === this.data.recentFeatureEntries && ["gomoku", "xiangqi", "holdem", "threeCard", "meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
+      const recent = entries === this.data.recentFeatureEntries && ["zombie", "gomoku", "xiangqi", "holdem", "threeCard", "meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
       wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
     },
 
@@ -184,6 +186,7 @@ Component({
 
     openMemes() { this.openTool("memes"); },
 
+    openZombie() { this.openTool("zombie"); },
     openGomoku() { this.openTool("gomoku"); },
     openXiangqi() { this.openTool("xiangqi"); },
     openBattle() { this.openTool("threeCard"); },

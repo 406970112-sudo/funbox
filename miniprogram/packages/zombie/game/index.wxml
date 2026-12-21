@@ -1,0 +1,91 @@
+<import src="/templates/template-state.wxml"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="z-page">
+  <canvas id="street" type="2d" class="world {{scene !== 'play' ? 'covered' : ''}}" style="width:{{box.w}}px;height:{{box.h}}px;margin-top:{{-box.bottom/2}}px" disable-scroll="{{true}}"
+    bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel" />
+  <scroll-view wx:if="{{scene !== 'play'}}" class="lobby" scroll-y enhanced show-scrollbar="{{false}}">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <view wx:elif="{{region.type === 'intro'}}" class="splash {{region.skin}}">
+        <image wx:if="{{image.map}}" src="{{image.map}}" class="town" mode="aspectFill"/>
+        <view class="sunset"></view>
+        <view class="topbar">
+          <button class="chip" bindtap="guide" data-tab="0">生存手册</button>
+          <button class="chip" bindtap="toggleMusic">{{music ? '♫ 音乐开' : '音乐关'}}</button>
+          <button class="chip" bindtap="toggleSound">{{sound ? '♪ 音效开' : '音效关'}}</button>
+        </view>
+        <image wx:if="{{region.title === '僵尸大作战' && image.logo}}" class="logo" mode="aspectFit" src="{{image.logo}}" aria-label="{{region.title}}"/>
+        <view wx:else class="title" aria-label="{{region.title}}"><text class="caption">{{region.title}}</text></view>
+        <view class="tagline" aria-label="{{region.subtitle}}">{{region.subtitle}}</view>
+        <image wx:if="{{image.home}}" src="{{image.home}}" class="runners" mode="aspectFit"/>
+        <view wx:else class="waiting">{{error ? '物资尚未送达' : '小队集结中…'}}</view>
+      </view>
+      <view wx:elif="{{region.type === 'entry' && scene === 'lobby'}}" class="menu {{region.skin}}">
+        <view class="seat-row">
+          <button wx:for="{{seats}}" wx:key="index" class="seat seat-{{index}}" data-no="{{index}}" bindtap="editSeat">
+            <view class="face"><image wx:if="{{item.src}}" class="slice" src="{{item.src}}" style="{{item.css}}"/></view>
+            <view class="grow"><view class="bold">{{index+1}}P · {{item.name}}</view><view class="muted">{{item.gun}} · {{item.skill}}</view></view><text class="arrow">›</text>
+          </button>
+        </view>
+        <view class="two">
+          <text class="section">双人小队</text>
+          <view class="switch"><button class="{{!twin ? 'picked' : ''}}" data-mode="0" bindtap="setMode">AI 陪练</button><button class="{{twin ? 'picked' : ''}}" data-mode="1" bindtap="setMode">同屏双控</button></view>
+        </view>
+        <button class="district" bindtap="maps">
+          <image wx:if="{{image.map}}" src="{{image.map}}" mode="aspectFill" />
+          <view class="grow"><view class="bold">{{mapName}}　<text class="level">{{level}}</text></view><view class="muted">{{bossName}}出没 · {{rule}}</view></view>
+          <text class="arrow">切换 ›</text>
+        </button>
+        <view wx:if="{{error}}" class="issue">{{error}}<button bindtap="retryMedia">重新加载</button></view>
+        <view wx:elif="{{!loaded}}" class="progress">正在校验街区资源　{{loading}}%</view>
+        <view wx:else class="actions">
+          <button class="blue" bindtap="createRoom" aria-label="{{region.friend}}"><text class="caption">{{region.friend}}</text></button>
+          <button class="gold" bindtap="startLocal" data-duo="1">双人出击</button>
+        </view>
+        <view class="shortcuts">
+          <button wx:for="{{links}}" wx:key="name" bindtap="guide" data-tab="{{index}}">
+            <view class="ico"><image wx:if="{{item.src}}" src="{{item.src}}" class="slice" style="{{item.css}}"/></view>{{item.name}}
+          </button>
+          <button data-duo="0" disabled="{{!loaded}}" bindtap="startLocal" aria-label="{{region.solo}}"><view class="ico"><image wx:if="{{solo.src}}" src="{{solo.src}}" class="slice" style="{{solo.css}}"/></view><text class="caption">{{region.solo}}</text></button>
+        </view>
+      </view>
+      <view wx:elif="{{region.type === 'seats' && scene === 'party'}}" class="menu {{region.skin}}">
+        <view class="two"><text class="section caption" aria-label="{{region.title}}">{{region.title}}</text><text class="level">{{roomHint}}</text></view>
+        <view class="seat-row">
+          <button wx:for="{{seats}}" wx:key="index" class="seat seat-{{index}}" bindtap="editSeat" data-no="{{index}}">
+            <view class="face"><image wx:if="{{item.src}}" class="slice" src="{{item.src}}" style="{{item.css}}"/></view>
+            <view class="grow"><view class="bold">{{index+1}}P · {{index === 1 && !paired ? '等待好友' : item.name}}</view>
+            <view class="muted">{{item.mine ? '我的配装 ›' : index === 1 && !paired ? '尚未入队' : item.gun}}</view></view>
+          </button>
+        </view>
+        <button class="district" bindtap="maps"><image wx:if="{{image.map}}" src="{{image.map}}" mode="aspectFill"/>
+          <view class="grow"><view class="bold">{{mapName}} · {{level}}</view><view class="muted">{{paired ? synergy : '分享给一位微信好友，双方可独立走位'}}</view></view>
+          <text wx:if="{{host}}" class="arrow">切换 ›</text>
+        </button>
+        <view class="actions">
+          <button class="blue" bindtap="leaveRoom">退出小队</button>
+          <button wx:if="{{host && !paired}}" class="gold" open-type="share" disabled="{{!invite}}" aria-label="{{region.invite}}"><text class="caption">{{region.invite}}</text></button>
+          <button wx:elif="{{host}}" class="gold" bindtap="startOnline" disabled="{{!paired || !partnerReady || !loaded}}" aria-label="{{region.start}}"><text class="caption">{{region.start}}</text></button>
+          <button wx:else class="gold" bindtap="readyUp" disabled="{{!paired || !loaded}}">{{partnerReady ? '取消准备' : '准备好了'}}</button>
+        </view>
+        <view class="footnote">{{host ? '队长选择路线和强化，好友操作 2P 并协同探索。' : '你控制 2P。准备后由队长开始行动。'}}</view>
+      </view>
+      <view wx:elif="{{region.type === 'result' && scene === 'result'}}" class="menu result {{region.skin}}">
+        <view class="verdict">{{result.win ? '撤离成功' : '突围失败'}}</view>
+        <view class="footnote">{{result.mapName}} · {{result.time}} · 本局移动 {{result.dist}} m</view>
+        <view class="metrics"><view wx:for="{{result.rows}}" wx:key="title"><text>{{item.n}}</text>{{item.title}}</view></view>
+        <view class="footnote">{{result.summary}}</view>
+        <view class="actions">
+          <button class="blue" bindtap="leaveRoom" aria-label="{{region.back}}"><text class="caption">{{region.back}}</text></button>
+          <button class="gold" bindtap="again" aria-label="{{online ? tpl.sections.entry.join : region.again}}"><text class="caption">{{online ? tpl.sections.entry.join : region.again}}</text></button>
+        </view>
+      </view>
+    </block>
+  </scroll-view>
+  <include src="./settings.wxml"/>
+  <view wx:if="{{networkError}}" class="overlay">
+    <view class="network sheet"><view class="section">好友小队</view><text>{{networkError}}</text>
+      <view class="actions"><button class="blue" bindtap="leaveRoom">返回大厅</button><button wx:if="{{retryRoom}}" class="gold" bindtap="resumeRoom">重新连接</button></view>
+    </view>
+  </view>
+</view>

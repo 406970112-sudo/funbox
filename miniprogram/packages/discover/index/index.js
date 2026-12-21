@@ -1,7 +1,7 @@
 const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
 const { getAccessToken } = require("../../../utils/auth");
-const { discoverPath, watchHolidayCard } = require("../../../utils/discover-entries");
+const { discoverPath, recordRecentTool, watchHolidayCard } = require("../../../utils/discover-entries");
 const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/feature-entries");
 
@@ -36,9 +36,10 @@ Page(withTemplate("tools.directory", {
   },
 
   openTool(id) {
-    if (canOpenFeatureEntry(this.data.featureEntries[id])) {
-      wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken())) });
-    }
+    const status = this.data.featureEntries[id];
+    if ((id === "zombie" && !status) || !canOpenFeatureEntry(status)) return;
+    if (id === "zombie") recordRecentTool(id);
+    wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken())) });
   },
 
   openGiftLedger() { this.openTool("giftLedger"); },
@@ -47,6 +48,7 @@ Page(withTemplate("tools.directory", {
 
   openMemes() { this.openTool("memes"); },
 
+  openZombie() { this.openTool("zombie"); },
   openGomoku() { this.openTool("gomoku"); },
   openXiangqi() { this.openTool("xiangqi"); },
   openBattle() { this.openTool("threeCard"); },

@@ -39,6 +39,7 @@ var featureCatalog = []struct {
 }{
 	{"mahjong", "麻将计分", []string{"home"}},
 	{"poker", "炸金花", []string{"home"}},
+	{"zombie", "僵尸大作战", []string{"home", "discover", "recent"}},
 	{"gomoku", "五子棋对战", []string{"home", "discover", "recent"}},
 	{"xiangqi", "中国象棋", []string{"home", "discover", "recent"}},
 	{"holdem", "德州扑克 · 好友对战", []string{"home", "discover", "recent"}},

@@ -440,6 +440,12 @@ Component({
       }
     },
 
+    openZombie() {
+      if (!this.data.featureEntries.zombie || !this.canOpenFeature("zombie")) return;
+      recordRecentTool("zombie");
+      wx.navigateTo({ url: discoverPath("zombie") + "?from=home" });
+    },
+
     openBattle() {
       if (!this.canOpenFeature("threeCard")) return;
       recordRecentTool("threeCard");

@@ -202,8 +202,8 @@ func TestHistoryUpdatesLegacyCopyAndKeepsCustomText(t *testing.T) {
 }
 
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 51 {
-		t.Fatalf("want 51 non-tab pages, have %d", len(templatePages))
+	if len(templatePages) != 52 {
+		t.Fatalf("want 52 non-tab pages, have %d", len(templatePages))
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

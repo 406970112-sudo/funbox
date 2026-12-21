@@ -927,6 +927,8 @@ func newServer(
 	mux.HandleFunc("GET /api/v1/realtime/ws", api.handleRealtime)
 	registerMomentsRoutes(mux, api)
 	registerScoreRoutes(mux, api)
+	zombieRooms := newZombieHub()
+	mux.HandleFunc("GET /api/v1/miniprogram/zombie/ws", api.withRateLimitedAPIPipeline("zombie-ws", api.withOptionalAuth(api.zombieSocket(zombieRooms))))
 	mux.HandleFunc("POST /api/v1/game-matches", api.withAuth(api.withRateLimitedAPIPipeline("game-match", api.handleCreateGameMatch)))
 	mux.HandleFunc("GET /api/v1/game-matches", api.withAuth(api.withAPIPipeline(api.handleListGameMatches)))
 	mux.HandleFunc("GET /api/v1/game-matches/{matchID}", api.withAuth(api.withAPIPipeline(api.handleGetGameMatch)))
@@ -948,6 +950,7 @@ func newServer(
 	handler := api.withGlobalMiddleware(mux)
 
 	monitorContext, monitorCancel := context.WithCancel(context.Background())
+	go api.monitorZombie(monitorContext, zombieRooms)
 	if scoreService != nil {
 		go api.monitorHoldem(monitorContext)
 		go func() {

@@ -1,0 +1,49 @@
+<view wx:if="{{sheet}}" class="overlay">
+  <view class="sheet">
+    <view class="two"><text class="section">{{sheetTitle}}</text><button bindtap="dismiss" class="close" aria-label="关闭">×</button></view>
+    <view wx:if="{{sheet === 'loadout'}}">
+      <view class="switch full">
+        <button wx:for="{{categories}}" wx:key="*this" data-tab="{{index}}" bindtap="selectCategory" class="{{category===index ? 'picked' : ''}}">{{item}}</button>
+      </view>
+      <view class="feature {{category===0 ? 'identity' : ''}}">
+        <view class="focus"><image wx:if="{{focus.src}}" class="slice" src="{{focus.src}}" style="{{focus.css}}"/></view>
+        <view class="grow"><view class="bold">{{focus.name}}　<text class="level">{{focus.tag}}</text></view><view class="explain">{{focus.text}}</view></view>
+      </view>
+      <view class="grid">
+        <button wx:for="{{choices}}" wx:key="name" data-i="{{index}}" class="choice {{item.active ? 'active' : ''}}" bindtap="choose">
+          <view class="ico"><image wx:if="{{item.src}}" class="slice" src="{{item.src}}" style="{{item.css}}"/></view><view>{{item.name}}</view>
+        </button>
+      </view>
+      <view class="linked">
+        <view><text>枪械 · {{combo.gun}}</text>　{{combo.effect}}</view>
+        <view><text>接力 · {{combo.skill}}</text>　{{combo.cast}}</view>
+        <view><text>合体 · {{combo.ult}}</text>　{{combo.finish}}</view>
+      </view>
+      <view class="actions">
+        <button class="blue" bindtap="practice" wx:if="{{!online}}" data-duo="0" disabled="{{!loaded}}">实战试枪</button>
+        <button class="blue" bindtap="practice" wx:if="{{!online}}" data-duo="1" disabled="{{!loaded}}">合击演练</button>
+        <button class="gold" bindtap="applyLoadout">确认配装</button>
+      </view>
+    </view>
+    <view wx:elif="{{sheet === 'district'}}">
+      <button wx:for="{{districts}}" wx:key="name" class="district {{map===index ? 'active' : ''}}" data-i="{{index}}" bindtap="selectMap">
+        <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFill"/>
+        <view class="grow"><view class="bold">{{item.name}}　<text class="level">{{item.level}}</text></view><view class="muted">{{item.text}}</view></view>
+        <text class="arrow">{{map===index?'✓':'›'}}</text>
+      </button>
+      <view class="two"><text class="bold">尸群密度</text><view class="switch"><button wx:for="{{modes}}" wx:key="*this" class="{{density===index?'picked':''}}" bindtap="density" data-i="{{index}}">{{item}}</button></view></view>
+      <button bindtap="dismiss" class="blue done">完成</button>
+    </view>
+    <view wx:elif="{{sheet === 'book'}}">
+      <view class="switch full">
+        <button wx:for="{{links}}" wx:key="name" data-tab="{{index}}" bindtap="guide" class="{{book===index ? 'picked' : ''}}">{{item.name}}</button>
+      </view>
+      <scroll-view class="entries" scroll-y scroll-top="{{scrollTop}}" enhanced show-scrollbar>
+        <view wx:for="{{manual}}" wx:key="name" class="feature">
+          <view class="portrait"><image wx:if="{{item.src}}" class="slice" src="{{item.src}}" style="{{item.css}}"/></view>
+          <view class="grow"><view class="bold">{{item.name}}　<text class="level">{{item.tag}}</text></view><view class="explain">{{item.text}}</view></view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

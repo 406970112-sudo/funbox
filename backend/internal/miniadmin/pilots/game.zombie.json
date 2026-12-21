@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "game.zombie",
+  "blocks": [
+    {
+      "type": "intro",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "僵尸大作战",
+      "subtitle": "与好友组队，探索小镇并击退尸潮"
+    },
+    {
+      "type": "entry",
+      "density": "comfortable",
+      "tone": "plain",
+      "friend": "好友组队",
+      "solo": "单人出击",
+      "join": "返回小队"
+    },
+    {
+      "type": "seats",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "小队集结",
+      "invite": "邀请好友",
+      "start": "开始行动"
+    },
+    {
+      "type": "result",
+      "density": "comfortable",
+      "tone": "plain",
+      "again": "再来一局",
+      "back": "返回大厅"
+    }
+  ]
+}

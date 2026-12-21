@@ -156,3 +156,54 @@ test("calendar starts on the upcoming year, lets guests browse history and copie
   page.onHide();
   assert.equal(stopped, true);
 });
+
+test("僵尸大作战按入口策略开放首页、发现、搜索和最近使用", t => {
+  const routes = [], toasts = [], storage = new Map();
+  global.wx = {
+    getStorageSync: key => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    navigateTo: ({ url }) => routes.push(url),
+    showToast: ({ title }) => toasts.push(title),
+  };
+  t.after(() => { delete global.wx; });
+  const { getRecentTools, searchTools } = require("../utils/discover-entries");
+  const route = "/packages/zombie/game/index";
+  const entry = require("../utils/template-catalog").find(p => p.key === "game.zombie");
+  assert.equal("/" + entry.route, route);
+  assert.equal(entry.feature, "zombie");
+  assert.deepEqual(entry.positions, ["discover", "home", "recent"]);
+  const home = mount("pages/index/panel", wx);
+  const discover = mount("pages/discover/panel", wx);
+  const directory = mount("packages/discover/index/index", wx);
+  for (const page of [home, discover, directory]) {
+    for (const status of [undefined, "hidden", "maintenance"]) {
+      page.data.featureEntries = { zombie: status };
+      page.openZombie();
+    }
+  }
+  assert.deepEqual(routes, []);
+  assert.equal(toasts.length, 3);
+  assert.deepEqual(getRecentTools(), []);
+  for (const page of [home, discover, directory]) {
+    page.data.featureEntries = { zombie: "visible" };
+    page.openZombie();
+  }
+  assert.deepEqual(getRecentTools().map(t => t.id), ["zombie"]);
+  const recent = { currentTarget: { dataset: { id: "zombie" } } };
+  discover.data.recentFeatureEntries = { zombie: "hidden" };
+  discover.openRecentTool(recent);
+  discover.data.recentFeatureEntries = { zombie: "visible" };
+  discover.openRecentTool(recent);
+  assert.deepEqual(routes, [route + "?from=home", route, route, route + "?from=recent"]);
+  for (const query of ["丧尸", "肉鸽", "僵尸大作战"]) {
+    assert.deepEqual(searchTools(query, { zombie: "hidden" }), []);
+    assert.deepEqual(searchTools(query, { zombie: "visible" }).map(t => t.id), ["zombie"]);
+  }
+  const catalog = require("../packages/admin/features/catalog");
+  const view = catalog.entryView({ id: entry.feature, name: entry.title, enabled: true,
+    placements: entry.positions, visiblePlacements: entry.positions });
+  assert.equal(view.group, "games");
+  assert.equal(view.icon, "zombie/entry.png");
+  assert.equal(view.local, false);
+  assert.equal(view.visibleCount, 3);
+});

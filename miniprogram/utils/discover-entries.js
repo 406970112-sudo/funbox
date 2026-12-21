@@ -14,6 +14,7 @@ const paths = {
   holidays: "/packages/discover/holidays/index",
   party: "/packages/discover/party/index",
   meetups: "/packages/meetups/list/index",
+  zombie: "/packages/zombie/game/index",
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
   holdem: "/packages/three-card/holdem/index",
@@ -21,6 +22,10 @@ const paths = {
 };
 
 const TOOL_CATALOG = [
+  {
+    id: "zombie", title: "僵尸大作战", category: "fun", shortLabel: "打僵尸",
+    desc: "好友组队，探索小镇并击退尸潮", keywords: ["丧尸", "打僵尸", "肉鸽", "生存", "双人", "联机", "组队", "zombie", "roguelike"],
+  },
   {
     id: "gomoku", title: "五子棋对战", category: "fun", shortLabel: "五子棋",
     desc: "好友联机与人机练习", keywords: ["下棋", "棋盘", "黑白棋子", "对弈", "连五", "gomoku"],
@@ -99,12 +104,8 @@ function searchTools(query, featureEntries = null) {
   if (!text) return [];
   return TOOL_CATALOG.filter(item => {
     if (featureEntries && featureEntries[item.id] === "hidden") return false;
-    if (item.id === "giftLedger" && featureEntries && !["visible", "maintenance"].includes(featureEntries.giftLedger)) return false;
-    if (item.id === "gomoku" && featureEntries && !["visible", "maintenance"].includes(featureEntries.gomoku)) return false;
-    if (item.id === "xiangqi" && featureEntries && !["visible", "maintenance"].includes(featureEntries.xiangqi)) return false;
-    if (item.id === "holdem" && featureEntries && !["visible", "maintenance"].includes(featureEntries.holdem)) return false;
-    if (item.id === "threeCard" && featureEntries && !["visible", "maintenance"].includes(featureEntries.threeCard)) return false;
-    if (item.id === "meetups" && featureEntries && !["visible", "maintenance"].includes(featureEntries.meetups)) return false;
+    if (featureEntries && ["giftLedger", "zombie", "gomoku", "xiangqi", "holdem", "threeCard", "meetups"].includes(item.id)
+      && !["visible", "maintenance"].includes(featureEntries[item.id])) return false;
     const fields = [item.title, item.shortLabel, item.desc, ...(item.keywords || [])];
     return fields.some(field => String(field || "").toLowerCase().includes(text));
   });

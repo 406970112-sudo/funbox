@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (name.startsWith("three-card/") || name.startsWith("holdem/")) {
+    if (/^(three-card|holdem|zombie)\//.test(name)) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -241,16 +241,20 @@ test("老用户更新清单后直接进桌，首局配乐和播报使用新版�
   audio.stop();
 });
 
-test("网页构建产物与首启清单一致，包含牌桌图、配乐和共用预设头像", t => {
+function buildMedia(t) {
   const { execFileSync } = require("node:child_process");
-  const { createHash } = require("node:crypto");
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mini-media-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   execFileSync(process.execPath, [path.resolve(__dirname, "../../frontend/scripts/build-mini-assets.mjs"), dir]);
-  const root = path.join(dir, "miniprogram");
+  return path.join(dir, "miniprogram");
+}
+
+test("网页构建产物与首启清单一致，包含游戏图、配乐和共用预设头像", t => {
+  const { createHash } = require("node:crypto");
+  const root = buildMedia(t);
   const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   for (const [key, digest] of Object.entries(files)) {
-    if (!key.startsWith("three-card/") && !key.startsWith("avatars/")) continue;
+    if (!/^(three-card|avatars|zombie)\//.test(key)) continue;
     assert.ok(seed[key], key);
     if (key.endsWith(".mp3")) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
@@ -258,6 +262,47 @@ test("网页构建产物与首启清单一致，包含牌桌图、配乐和共�
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
   }
   for (const key of Object.keys(seed)) {
-    if (key.startsWith("three-card/") || key.startsWith("avatars/")) assert.ok(files[key], key);
+    if (/^(three-card|avatars|zombie)\//.test(key)) assert.ok(files[key], key);
   }
+});
+
+test("发布验收逐个下载僵尸游戏资源，拒绝过期清单、网站首页和被截断的音频", async t => {
+  const { createServer } = require("node:http");
+  const { once } = require("node:events");
+  const { verifyMedia } = require("../../scripts/verify-mini-media.cjs");
+  const root = buildMedia(t);
+  const types = { ".png": "image/png", ".jpg": "image/jpeg", ".mp3": "audio/mpeg" };
+  const names = fs.readdirSync(path.join(root, "zombie"));
+  const requests = new Set();
+  let fault = "";
+  const server = createServer((req, res) => {
+    if (req.url.startsWith("/miniprogram/manifest.json?t=")) {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.end(fault === "manifest" ? '{"files":{}}' : fs.readFileSync(path.join(root, "manifest.json")));
+      return;
+    }
+    const name = path.basename(req.url);
+    if (req.url !== "/miniprogram/zombie/" + name || !names.includes(name) ||
+        (fault === "html" && name.startsWith("entry."))) {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end("<html></html>");
+      return;
+    }
+    requests.add(name);
+    const data = fs.readFileSync(path.join(root, "zombie", name));
+    res.setHeader("Content-Type", types[path.extname(name)]);
+    res.end(fault === "audio" && name.startsWith("bgm.") ? data.subarray(0, 20) : data);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const verify = () => verifyMedia("zombie", "http://127.0.0.1:" + server.address().port + "/miniprogram");
+  assert.equal((await verify()).count, names.length);
+  assert.deepEqual(requests, new Set(names));
+  fault = "manifest";
+  await assert.rejects(verify, /outdated entry/);
+  fault = "html";
+  await assert.rejects(verify, /text\/html/);
+  fault = "audio";
+  await assert.rejects(verify, /content mismatch: zombie\/bgm.mp3/);
 });

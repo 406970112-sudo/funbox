@@ -53,6 +53,7 @@
           role="button"
         >
           <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-meetup-icon" src="zombie/entry.png" fallback="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon" src="/assets/icons/gomoku.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
@@ -90,6 +91,7 @@
           <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
           <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: featureEntries.memes}}" />
           <template wx:elif="{{item.id === 'party'}}" is="discover-party" />
+          <template wx:elif="{{item.id === 'zombie'}}" is="discover-zombie" data="{{status: featureEntries.zombie}}" />
           <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
           <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
           <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{status: featureEntries.threeCard}}" />
@@ -149,6 +151,10 @@
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-party" />
       </view>
+      <view wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+        <template is="discover-zombie" data="{{status: featureEntries.zombie}}" />
+      </view>
       <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
         <template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
@@ -198,6 +204,10 @@
       <view wx:if="{{featureEntries.party !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-party" />
+      </view>
+      <view wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
+        <template is="discover-zombie" data="{{status: featureEntries.zombie}}" />
       </view>
       <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>

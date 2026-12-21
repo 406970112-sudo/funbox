@@ -128,6 +128,15 @@
     </view>
   </view>
 
+  <view wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openZombie" hover-class="fb-tap-card">
+    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
+    <fb-asset class="meetup-icon" src="zombie/entry.png" fallback="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+    <view class="meetup-copy">
+      <text class="meetup-title">僵尸大作战</text>
+      <text class="meetup-caption">单人出击 · 和好友组队打僵尸</text>
+    </view>
+    <text class="meetup-state">{{featureEntries.zombie === 'maintenance' ? '维护中' : '出击 ›'}}</text>
+  </view>
   <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openBattle" hover-class="fb-tap-card">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
     <image class="meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />

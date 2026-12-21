@@ -10,6 +10,7 @@ const SHARED_FEATURE_ROUTES = [
   ["packages/meme/", "memes"],
   ["packages/discover/holidays/", "holidays"],
   ["packages/meetups/", "meetups"],
+  ["packages/zombie/", "zombie"],
   ["packages/gomoku/", "gomoku"],
   ["packages/xiangqi/", "xiangqi"],
   ["packages/three-card/holdem/", "holdem"],

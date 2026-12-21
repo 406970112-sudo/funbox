@@ -102,6 +102,7 @@
 - 插画、预设头像和分享封面源文件保留在 `assets/illustrations`、`assets/avatars`、`assets/share`，小程序打包时忽略这三个目录。品牌图标、底栏和常用操作图标保留在包内。
 - 个人资料页和预设头像放在同一个分包 `pages/profile-settings`。列表和预览直接读取分包内的 JPEG。确认后把选中的原图写入用户目录再上传，读写失败时才尝试已校验的在线文件。更新头像或分类后，在仓库根目录运行 `node scripts/sync-mini-avatars.cjs` 同步个人资料分包和服务端随机名单，更新资源清单并重新生成小程序预览包。炸金花随机分配只排除「男生」「女生」两个分类，详见[好友对战](../docs/three-card-online.md)。
 - 炸金花好友对战的牌桌、语音图集、邀请封面和 MP3 源文件放在小程序目录外的 [frontend/assets/three-card](../frontend/assets/three-card/)，随网站发布到 `/miniprogram/three-card/`。座位复用 `avatars/*.jpg`。进入对战页加载图片，入座后按声音开关预取配乐、音效和播报。离桌停止播放并保留校验过的缓存。
+- 僵尸大作战的入口图、邀请封面、场景、角色图集、音乐和音效放在 [frontend/assets/zombie](../frontend/assets/zombie/)。网站构建生成 `https://xwhub.cn/miniprogram/zombie/` 下带摘要的文件。游戏分包只保存资源名称和图集坐标，微信端校验下载内容后写入本机缓存。音乐和音效默认关闭，开启后按需下载。
 - 在线图片和音频同名替换后按原流程发布网站即可。Web 构建生成包含内容摘要的文件名，先上传资源，再更新清单。旧版资源继续服务已安装的小程序。更新图集时应保留原有裁切布局。
 - 客户端启动和回到前台时检查清单，成功后十分钟内免重复检查，网络恢复时重新检查。页面优先显示缓存，校验新图后才替换。首页和工具分享封面预加载，其余在线图片按需下载。
 - 麻将记分、炸金花记分和通用记分的邀请封面随主包放在 `assets/score-invites/`，由 `utils/invite.js` 按房间类型选择。首次分享无需等待下载。更换时保持 5:4 比例，重新打包后用 iPhone 分别检查三种邀请的消息标题、封面和入房链接，以及麻将接手邀请的风位和跳转。
@@ -195,7 +196,7 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 
 返回「我的」即可看到「管理工作台」。负责人可以按账号授予或撤销其他人的小程序权限。处理反馈与调整会员身份会写入两端共用的记录，入口配置只应用到小程序。
 
-「页面模板」覆盖首页、发现、我的以外的 50 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
+「页面模板」覆盖首页、发现、我的以外的 52 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
 
 ## 交互偏好与操作恢复
 
@@ -236,6 +237,16 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 [通用记分](../docs/miniprogram-friendly-interactions/2026-12/general.png) · [牌桌待给分数](../docs/miniprogram-friendly-interactions/2026-12/table.png) · [结算提醒](../docs/miniprogram-friendly-interactions/2026-12/settle-final.png) · [看牌前](../docs/miniprogram-friendly-interactions/2026-12/poker.png) · [看牌后](../docs/miniprogram-friendly-interactions/2026-12/poker-after.png) · [清单进度](../docs/miniprogram-friendly-interactions/2026-12/note.png) · [选中历史场次](../docs/miniprogram-friendly-interactions/2026-12/selected.png) · [交互偏好](../docs/miniprogram-friendly-interactions/2026-12/settings-off.png)
 
 更早的场景记录见 [交互优化验收](../docs/miniprogram-friendly-interactions/verification.md)。
+
+## 僵尸大作战
+
+从首页、发现的「趣味娱乐」或最近使用进入 `packages/zombie/game/index`。在大厅点「好友组队」，通过微信邀请一位好友。分享卡只携带邀请凭证和入口来源。邀请链接可以转发，首位成功入队的好友占据第二个席位。
+
+- 「管理工作台 → 入口管理 → 僵尸大作战」使用 `zombie`。首页、发现、最近使用默认向所有人开放，可分别关闭，并能限制开放对象或启用维护。微信端和网页端共用「页面模板 → 好友对战 → 僵尸大作战」。修改 [game.zombie](../backend/internal/miniadmin/pilots/game.zombie.json) 默认文案后运行 `node scripts/sync-mini-templates.cjs`。
+- 房间服务使用 `GET /api/v1/miniprogram/zombie/ws?from=home` 升级到 WebSocket，来源还可以是 `discover`、`recent`。双方从同一分享来源接受权限检查。房主发送战斗帧，队员发送操作，双方都能发送配装。掉线后在原页面保留席位 90 秒，重连需保持同一身份。主动退出、房间空闲 10 分钟或服务重启后需要重新组队。
+- 发布前先更新 Go 服务、Nginx 的 WebSocket 转发及网站上的[游戏素材](../frontend/assets/zombie/)，核对微信 socket 合法域名 `wss://www.xwhub.cn`。房间只保存在单个服务进程的内存中，双方连接和重连必须由同一进程处理。
+- 网站发布后，在对应版本的仓库根目录运行 `node scripts/verify-mini-media.cjs zombie`。脚本分别从 `xwhub.cn` 和 `www.xwhub.cn` 下载本游戏的图片和音频，比对首启清单、线上清单、文件类型和内容摘要。若资源路径返回了网站首页，即使 HTTP 状态为 200 也会报错。
+- 真机验收时用 iPhone 冷启动，分别从首页、发现和最近使用打开游戏。切换晴日和冬日主题，检查入口图、首屏加载与弱网重试。再用两台手机验证分享入队、双方配装和走位、切后台重连、主动退出及结算。
 
 ## 中国象棋
 

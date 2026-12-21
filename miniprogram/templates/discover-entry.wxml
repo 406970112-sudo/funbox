@@ -104,6 +104,17 @@
   </view>
 </template>
 
+<template name="discover-zombie">
+  <view class="discover-card gomoku-entry" bindtap="openZombie" hover-class="discover-card-pressed" role="button" aria-label="僵尸大作战，单人出击或好友组队">
+    <text class="discover-title">僵尸大作战</text>
+    <view class="discover-copy">
+      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友组队'}}</text>
+      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">单人出击</text>
+    </view>
+    <fb-asset class="discover-entry-art" src="zombie/entry.png" fallback="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>
+
 <template name="discover-gomoku">
   <view class="discover-card gomoku-entry" bindtap="openGomoku" hover-class="discover-card-pressed" role="button" aria-label="五子棋对战，好友联机与人机练习">
     <text class="discover-title">五子棋对战</text>
