@@ -175,7 +175,12 @@ sudo BRANCH=your-branch bash /srv/my-first-expo-app/deploy/alicloud/ubuntu-22.04
 
 ## GitHub Actions 自动更新
 
-仓库中的 `.github/workflows/deploy-main.yml` 会在代码推送到 `main` 后自动连接云服务器，并执行日常更新脚本。也可以在 GitHub 仓库的 Actions 页面手动触发。
+推送到 `main` 后，`.github/workflows/deploy-main.yml` 会读取服务器当前生效的发布目录，将其提交与目标提交比较。Actions 摘要会显示基线和各组件是否需要构建。历史不足、基线不可信或出现未知构建输入时会全量构建。手动在 Actions 选择 `main` 运行也会全量构建，可用于更新环境配置或恢复缺失的产物。
+
+- 只修改文档、独立小程序代码或测试时，仅检查线上健康状态和当前版本。官网的 `version.json` 仍指向上次实际发布的提交。Web 共用的小程序模板、头像和在线媒体会触发 Web 构建。
+- Web 和 Go 按需在 GitHub Actions 并行构建，缓存 npm 下载、Metro 转换结果和 Go 编译结果。Go API 与账号迁移工具面向 Linux amd64。工作流或部署脚本变化时会重建这两项。
+- 未变更的产物从当前发布目录复制到新目录。复用 Web 时只更新发布提交号，保留原始 `buildId`、构建时间和资源 URL。邮件智能体代码或依赖变化、旧产物缺失时，服务器才会重新安装依赖并构建邮件服务和页面。
+- 发布前会再次检查远程 `main` 和服务器基线。相同提交的手动重建使用独立目录。只有部署脚本完成备份、服务就绪检查和公网验证后，才会切换当前版本链接。Actions 随后从外网再次检查 HTML、版本和资源。
 
 在 GitHub 仓库的 `Settings > Secrets and variables > Actions` 中添加以下 Repository secrets：
 
@@ -184,17 +189,19 @@ sudo BRANCH=your-branch bash /srv/my-first-expo-app/deploy/alicloud/ubuntu-22.04
 - `DEPLOY_USER`：用于部署的 SSH 用户。
 - `DEPLOY_SSH_KEY`：部署用户对应的 SSH 私钥全文。
 - `DEPLOY_KNOWN_HOSTS`：服务器 SSH 主机公钥记录，可在可信终端执行 `ssh-keyscan -H 服务器公网IP` 获取。
+- `TINYPNG_API_KEY` 为生产图片压缩服务的必填密钥。
 - `STOCK_ALERT_SENDKEY`：Server酱 SendKey，用于股票交易提醒的微信推送；在 `Settings > Secrets and variables > Actions` 中配置后，每次部署会自动写入服务器 `backend/.env`。
 - `WECHAT_MINIPROGRAM_APP_SECRET`：FunBox 小程序 AppSecret；配置后部署会写入后端并启用微信小程序码，支持微信外部扫一扫直接拉起房间邀请页。
 
-部署用户必须能够免密执行更新脚本需要的 `sudo` 命令。工作流通过 `create-source-archive.sh` 打包当前提交中已跟踪的前端、Go 后端、邮件智能体、部署脚本及根目录 npm 配置，再上传到服务器构建。设计文档、设计脚本、小程序、独立邮件后端副本和未跟踪的本地文件不进入部署包。
+部署用户必须能够免密执行更新脚本需要的 `sudo` 命令。工作流通过 `create-source-archive.sh` 打包当前提交中已跟踪的前端、Go 后端、邮件智能体、部署脚本、根目录 npm 配置和 Web 共用的小程序资源，再追加本次新构建的产物。生产密钥通过 SSH 标准输入写入候选目录。设计文档、独立邮件后端副本和本地环境文件不进入部署包。
 
 源码同步步骤最多运行 10 分钟，每次上传最多运行 180 秒，失败后最多尝试 3 次，避免源码传输占满整个部署的 30 分钟预算。日志会记录部署包大小及上传耗时。
 
-本地检查部署包内容：
+在 Ubuntu 上检查部署范围、打包与切换流程
 
 ```bash
-bash deploy/alicloud/ubuntu-22.04/tests/create-source-archive.test.sh
+node --test deploy/alicloud/ubuntu-22.04/tests/*.test.mjs
+for test_file in deploy/alicloud/ubuntu-22.04/tests/*.test.sh; do bash "$test_file" || exit 1; done
 ```
 
 发布后会通过 `wait-for-service.sh` 等待后端和邮件智能体的 HTTP 接口就绪，每个服务最多探测 30 次，失败后间隔 2 秒重试；单次连接最多等待 2 秒，响应最多等待 5 秒。最终失败时输出对应服务状态及最近 80 条日志，再触发回滚，避免把进程已启动误认为接口已就绪。

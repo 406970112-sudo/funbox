@@ -7,6 +7,7 @@ if (!baseUrlArgument || !expectedCommit) {
 const baseUrl = baseUrlArgument.replace(/\/+$/, '');
 const attempts = positiveInteger(attemptsArgument, 'ATTEMPTS');
 const delayMs = nonNegativeInteger(delayArgument, 'DELAY_MS');
+const assetConcurrency = 4;
 let lastError = null;
 
 for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -69,38 +70,54 @@ async function verifyRelease() {
     throw new Error(`index.html commit is ${htmlBuildInfo.commit}, expected ${expectedCommit}`);
   }
 
-  const assetsToCheck = [...readSameOriginAssets(html)];
-  const checkedAssets = new Set();
+  const seen = readSameOriginAssets(html);
+  const assetsToCheck = [...seen];
+  const controller = new AbortController();
   while (assetsToCheck.length > 0) {
-    const assetUrl = assetsToCheck.shift();
-    if (!assetUrl || checkedAssets.has(assetUrl)) {
-      continue;
-    }
-    checkedAssets.add(assetUrl);
-
-    const parsedAssetUrl = new URL(assetUrl);
-    if (parsedAssetUrl.pathname.endsWith('.js') && parsedAssetUrl.searchParams.get('v') !== versionInfo.buildId) {
-      throw new Error(`JavaScript asset is missing the current build version: ${assetUrl}`);
-    }
-
-    const assetResponse = await fetch(assetUrl, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!assetResponse.ok) {
-      throw new Error(`referenced asset returned HTTP ${assetResponse.status}: ${assetUrl}`);
+    const requests = assetsToCheck.splice(0, assetConcurrency).map(
+      (url) => verifyAsset(url, versionInfo.buildId, controller.signal),
+    );
+    let results;
+    try {
+      results = await Promise.all(requests);
+    } catch (error) {
+      controller.abort();
+      await Promise.allSettled(requests);
+      throw error;
     }
 
-    if (parsedAssetUrl.pathname.endsWith('.js')) {
-      assertJavaScriptCachePolicy(assetResponse, assetUrl);
-      const assetSource = await assetResponse.text();
-      for (const nestedAssetUrl of readJavaScriptAssets(assetSource, versionInfo.buildId)) {
-        if (!checkedAssets.has(nestedAssetUrl)) {
+    for (const nestedAssets of results) {
+      for (const nestedAssetUrl of nestedAssets) {
+        if (!seen.has(nestedAssetUrl)) {
+          seen.add(nestedAssetUrl);
           assetsToCheck.push(nestedAssetUrl);
         }
       }
     }
   }
+}
+
+async function verifyAsset(assetUrl, buildId, signal) {
+  const parsedAssetUrl = new URL(assetUrl);
+  const isJavaScript = parsedAssetUrl.pathname.endsWith('.js');
+  if (isJavaScript && parsedAssetUrl.searchParams.get('v') !== buildId) {
+    throw new Error(`JavaScript asset is missing the current build version: ${assetUrl}`);
+  }
+
+  const assetResponse = await fetch(assetUrl, {
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+  });
+  if (!assetResponse.ok) {
+    throw new Error(`referenced asset returned HTTP ${assetResponse.status}: ${assetUrl}`);
+  }
+  if (!isJavaScript) {
+    await assetResponse.body?.cancel();
+    return [];
+  }
+
+  assertJavaScriptCachePolicy(assetResponse, assetUrl);
+  return readJavaScriptAssets(await assetResponse.text(), buildId);
 }
 
 function assertNoStore(response, label) {

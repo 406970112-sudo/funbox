@@ -67,3 +67,67 @@ for path in docs scripts email-agent-backend \
 done
 
 printf 'PASS: deployment archive contains required sources only\n'
+
+# Even an accidentally tracked secret or old build must not enter the release.
+mkdir -p frontend/dist/miniprogram backend/bin
+printf 'secret\n' >backend/.env
+printf 'stale\n' >frontend/dist/old.html
+printf 'stale\n' >backend/bin/old
+git add -f backend/.env frontend/dist/old.html backend/bin/old
+git -c user.name=ArchiveTest -c user.email=archive-test@example.com commit -qm stale
+rm frontend/dist/old.html backend/bin/old
+
+web_files=(frontend/dist/index.html frontend/dist/version.json frontend/dist/miniprogram/manifest.json)
+go_files=(backend/bin/api backend/bin/migrate-auth-storage)
+for file in "${web_files[@]}" "${go_files[@]}" frontend/dist/chunk.js backend/bin/unrelated; do
+  printf 'artifact %s\n' "$file" >"$file"
+done
+chmod 755 "${go_files[@]}"
+
+for web in true false; do
+  for backend in true false; do
+    dest="$workspace/$web-$backend"
+    mkdir "$dest"
+    PREBUILT_RELEASE=1 BUILD_WEB="$web" BUILD_BACKEND="$backend" bash "$ARCHIVE_SCRIPT" "$dest.tar.gz"
+    tar -xzf "$dest.tar.gz" -C "$dest"
+    for file in frontend/.env backend/.env backend/bin/unrelated frontend/dist/old.html backend/bin/old; do
+      [[ ! -e "$dest/$file" ]] || fail "unexpected archive entry: $file"
+    done
+    if [[ "$web" == true ]]; then
+      for file in "${web_files[@]}" frontend/dist/chunk.js; do
+        cmp "$file" "$dest/$file" || fail "Web artifact missing or changed: $file"
+      done
+    else
+      [[ ! -e "$dest/frontend/dist" ]] || fail "packaged Web when skipped"
+    fi
+    if [[ "$backend" == true ]]; then
+      for file in "${go_files[@]}"; do
+        cmp "$file" "$dest/$file" || fail "binary missing or changed: $file"
+        [[ -x "$dest/$file" ]] || fail "lost execute permission: $file"
+      done
+    else
+      [[ ! -e "$dest/backend/bin" ]] || fail "packaged Go when skipped"
+    fi
+  done
+done
+
+expect_rejection() {
+  if PREBUILT_RELEASE=1 BUILD_WEB=true BUILD_BACKEND=true bash "$ARCHIVE_SCRIPT" "$workspace/bad.tar.gz" 2>/dev/null; then
+    fail "accepted $1"
+  fi
+}
+for file in "${web_files[@]}" "${go_files[@]}"; do
+  mv "$file" "$file.disabled"
+  expect_rejection "missing $file"
+  mv "$file.disabled" "$file"
+done
+chmod -x backend/bin/api
+expect_rejection "non-executable API"
+chmod +x backend/bin/api
+touch frontend/dist/miniprogram/.env
+expect_rejection "nested Web environment file"
+rm frontend/dist/miniprogram/.env
+ln -s ../.env frontend/dist/config.js
+expect_rejection "linked secret"
+
+printf 'PASS: prebuilt releases include only selected, validated artifacts\n'

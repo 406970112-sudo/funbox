@@ -46,7 +46,75 @@ test('rejects a release with a missing asynchronous route chunk', async () => {
   );
 });
 
-async function withReleaseServer(run, { routeChunkStatus = 200 } = {}) {
+test('checks at most four route chunks together and visits shared and circular imports once', async () => {
+  const chunks = Array.from({ length: 9 }, (_, i) => `/_expo/static/js/web/route-${i}.js`);
+  const shared = '/_expo/static/js/web/shared.js';
+  const hits = new Map();
+  let active = 0;
+  let peak = 0;
+  await withReleaseServer(
+    async (baseUrl) => {
+      await execFileAsync(process.execPath, [scriptPath, baseUrl, commit]);
+      assert.equal(peak, 4);
+      assert.deepEqual(hits, new Map([entryChunkPath, ...chunks, shared].map((key) => [key, 1])));
+    },
+    {
+      serveChunk(url, response) {
+        hits.set(url.pathname, (hits.get(url.pathname) ?? 0) + 1);
+        peak = Math.max(peak, ++active);
+        const links = url.pathname === entryChunkPath ? chunks : [shared, entryChunkPath];
+        setTimeout(() => {
+          active--;
+          response.end(JSON.stringify(links.map((chunk) => `${chunk}?v=${buildId}`)));
+        }, 25);
+      },
+    },
+  );
+});
+
+test('cancels in-flight downloads on failure and checks every chunk again on retry', async () => {
+  const chunks = Array.from({ length: 5 }, (_, i) => `/_expo/static/js/web/route-${i}.js`);
+  let attempts = 0;
+  let started = 0;
+  let cancelled = 0;
+  let cancelledBeforeRetry = 0;
+  const retried = [];
+  await withReleaseServer(
+    async (baseUrl) => {
+      const { stderr } = await execFileAsync(process.execPath, [scriptPath, baseUrl, commit, '2', '10'], {
+        timeout: 5000,
+      });
+      assert.match(stderr, /retrying/);
+      assert.equal(attempts, 2);
+      assert.equal(started, 4);
+      assert.equal(cancelledBeforeRetry, 3);
+      assert.deepEqual(retried.sort(), chunks);
+    },
+    {
+      serveChunk(url, response) {
+        if (url.pathname === entryChunkPath) {
+          attempts++;
+          cancelledBeforeRetry = cancelled;
+          response.end(JSON.stringify(chunks.map((chunk) => `${chunk}?v=${buildId}`)));
+        } else if (attempts === 1) {
+          started++;
+          if (started === 4) {
+            response.statusCode = 404;
+            response.end();
+          } else {
+            response.write('pending');
+            response.on('close', () => cancelled++);
+          }
+        } else {
+          retried.push(url.pathname);
+          response.end();
+        }
+      },
+    },
+  );
+});
+
+async function withReleaseServer(run, { routeChunkStatus = 200, serveChunk } = {}) {
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     response.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -65,6 +133,11 @@ async function withReleaseServer(run, { routeChunkStatus = 200 } = {}) {
         <meta name="funbox-build-time" content="${builtAt}" />
         <script src="${entryChunkPath}?v=${buildId}"></script>
       </head><body></body></html>`);
+      return;
+    }
+
+    if (serveChunk && url.pathname.endsWith('.js')) {
+      serveChunk(url, response);
       return;
     }
 

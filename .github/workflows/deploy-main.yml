@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: production-deploy
   cancel-in-progress: false
@@ -13,238 +16,176 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to production
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SCRIPTS: deploy/alicloud/ubuntu-22.04
+      REMOTE_DIR: /tmp/my-first-expo-app-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 32
+          sparse-checkout: |
+            backend
+            deploy
+            email-agent
+            frontend
+            miniprogram
+            scripts
 
-      - uses: actions/setup-node@v4
+      - name: Compare main with the active release
+        id: plan
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          FULL_REBUILD: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Missing DEPLOY_HOST}" "${DEPLOY_USER:?Missing DEPLOY_USER}"
+          : "${DEPLOY_SSH_KEY:?Missing DEPLOY_SSH_KEY}" "${DEPLOY_KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS}"
+          install -m 700 -d ~/.ssh
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host production
+            HostName $DEPLOY_HOST
+            User $DEPLOY_USER
+            Port ${DEPLOY_PORT:-22}
+            IdentityFile ~/.ssh/deploy_key
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 30
+            ConnectionAttempts 3
+            ServerAliveInterval 30
+            ServerAliveCountMax 10
+          EOF
+          ssh production 'sudo -n bash -s' < "$SCRIPTS/inspect-release.sh" > "$RUNNER_TEMP/production"
+          read -r active HAS_WEB HAS_BACKEND HAS_EMAIL < "$RUNNER_TEMP/production"
+          [[ "$active" == none || "$active" =~ ^[0-9a-f]{40}(-rebuild)?$ ]]
+          export HAS_WEB HAS_BACKEND HAS_EMAIL
+          tail -n +2 "$RUNNER_TEMP/production" > frontend/.env
+          echo "active=$active" > "$RUNNER_TEMP/plan"
+          node "$SCRIPTS/deployment-scope.mjs" "${active%-rebuild}" "$GITHUB_SHA" >> "$RUNNER_TEMP/plan"
+          cat "$RUNNER_TEMP/plan" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Node
+        if: steps.plan.outputs.web == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Install Web dependencies on runner
-        timeout-minutes: 6
-        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Restore Metro transforms
+        if: steps.plan.outputs.web == 'true'
+        uses: actions/cache@v4
+        with:
+          path: frontend/.expo/metro-cache/transforms
+          key: metro-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'frontend/metro.config.js', 'frontend/babel.config.js', 'frontend/.env') }}
 
-      - name: Configure SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          : "${DEPLOY_SSH_KEY:?Missing DEPLOY_SSH_KEY repository secret}"
-          : "${DEPLOY_KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS repository secret}"
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          printf '%s\n' \
-            'Host *' \
-            '  BatchMode yes' \
-            '  ConnectTimeout 30' \
-            '  ConnectionAttempts 3' \
-            '  ServerAliveInterval 30' \
-            '  ServerAliveCountMax 10' \
-            '  TCPKeepAlive yes' > ~/.ssh/config
-          chmod 600 ~/.ssh/config
+      - name: Set up Go and restore build cache
+        if: steps.plan.outputs.backend == 'true'
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: true
+          cache-dependency-path: backend/go.sum
 
-      - name: Read public Expo settings and server resource diagnostics
+      - name: Build changed components in parallel
+        if: steps.plan.outputs.deploy == 'true'
+        timeout-minutes: 12
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          trap 'rm -f ~/.ssh/deploy_key' EXIT
-          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" "$DEPLOY_USER@$DEPLOY_HOST" 'sudo -n bash -s' >frontend/.env <<'REMOTE'
-          set -eo pipefail
-          free -m >&2
-          df -h / >&2
-          echo "Previous boot kernel OOM messages (if retained):" >&2
-          journalctl -k -b -1 --no-pager -q | grep -Eic 'out of memory|oom-kill|killed process' >&2 || true
-          file=/srv/my-first-expo-app-current/frontend/.env
-          if [[ ! -f "$file" ]]; then file=/srv/my-first-expo-app/frontend/.env; fi
-          sed -nE 's/^[[:space:]]*(export[[:space:]]+)?(EXPO_PUBLIC_(API_BASE_URL|VOICE_SERVER_URL|EMAIL_AGENT_APP_URL|EMAIL_AGENT_URL|STARTUP_METRICS))[[:space:]]*=[[:space:]]*/\2=/p' "$file"
-          REMOTE
-          node <<'NODE'
-          const fs = require('node:fs');
-          const env = require('node:util').parseEnv(fs.readFileSync('frontend/.env', 'utf8'));
-          function secureUrl(value) {
-            if (!value || /[\r\n]/.test(value) || !URL.canParse(value)) return;
-            if (new URL(value).protocol === 'https:') return value;
-          }
-          const api = secureUrl(env.EXPO_PUBLIC_API_BASE_URL) || 'https://www.xwhub.cn';
-          const voice = secureUrl(env.EXPO_PUBLIC_VOICE_SERVER_URL) || api;
-          fs.appendFileSync('frontend/.env', '\nEXPO_PUBLIC_API_BASE_URL=' + api + '\nEXPO_PUBLIC_VOICE_SERVER_URL=' + voice + '\n');
-          NODE
-
-      - name: Build and verify Web on runner
-        timeout-minutes: 8
-        env:
+          BUILD_WEB: ${{ steps.plan.outputs.web }}
+          BUILD_BACKEND: ${{ steps.plan.outputs.backend }}
           DEPLOY_COMMIT: ${{ github.sha }}
           EXPO_NO_TELEMETRY: '1'
-        run: |
-          npm run --workspace frontend build:web
-          node -e 'if (require("./frontend/dist/version.json").commit !== process.env.DEPLOY_COMMIT) process.exit(1)'
+        run: bash "$SCRIPTS/build-release.sh"
 
-      - name: Restore SSH key for deployment
+      - name: Package tracked sources and new artifacts
+        if: steps.plan.outputs.deploy == 'true'
+        env:
+          PREBUILT_RELEASE: '1'
+          BUILD_WEB: ${{ steps.plan.outputs.web }}
+          BUILD_BACKEND: ${{ steps.plan.outputs.backend }}
+        run: bash "$SCRIPTS/create-source-archive.sh" "$RUNNER_TEMP/release.tar.gz"
+
+      - name: Upload release
+        if: steps.plan.outputs.deploy == 'true'
+        timeout-minutes: 10
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           umask 077
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-
-      - name: Sync source to server
-        timeout-minutes: 10
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          REMOTE_RELEASE_DIR: /tmp/my-first-expo-app-${{ github.sha }}
-        run: |
-          : "${DEPLOY_HOST:?Missing DEPLOY_HOST repository secret}"
-          : "${DEPLOY_USER:?Missing DEPLOY_USER repository secret}"
-          ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "rm -rf '$REMOTE_RELEASE_DIR' && mkdir -p '$REMOTE_RELEASE_DIR/source'"
-          bash deploy/alicloud/ubuntu-22.04/create-source-archive.sh "$RUNNER_TEMP/funbox-source.tar.gz"
-          gzip -dc "$RUNNER_TEMP/funbox-source.tar.gz" > "$RUNNER_TEMP/release.tar"
-          tar -rf "$RUNNER_TEMP/release.tar" frontend/dist
-          gzip -1c "$RUNNER_TEMP/release.tar" > "$RUNNER_TEMP/funbox-source.tar.gz"
-          upload_ok=false
+          cat >> ~/.ssh/config <<'EOF'
+            ControlMaster auto
+            ControlPath ~/.ssh/deploy-%C
+            ControlPersist 60
+          EOF
+          ssh production "mkdir -m 700 '$REMOTE_DIR' && mkdir '$REMOTE_DIR/source'"
           for attempt in 1 2 3; do
-            upload_started=$SECONDS
-            if timeout --kill-after=15s 180s scp \
-              -i ~/.ssh/deploy_key \
-              -P "${DEPLOY_PORT:-22}" \
-              "$RUNNER_TEMP/funbox-source.tar.gz" \
-              "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_RELEASE_DIR/source.tar.gz.upload"; then
-              echo "Source archive uploaded in $((SECONDS - upload_started))s (attempt $attempt/3)."
-              upload_ok=true
+            started=$SECONDS
+            if timeout --kill-after=15s 180s scp "$RUNNER_TEMP/release.tar.gz" "production:$REMOTE_DIR/source.tar.gz"; then
+              echo "Uploaded release in $((SECONDS - started))s (attempt $attempt/3)."
               break
             fi
-            echo "Source archive upload failed after $((SECONDS - upload_started))s (attempt $attempt/3); retrying shortly."
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
             sleep $((attempt * 5))
           done
-          if [[ "$upload_ok" != true ]]; then
-            echo "Source archive upload failed after 3 attempts."
-            exit 1
-          fi
-          ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "mv '$REMOTE_RELEASE_DIR/source.tar.gz.upload' '$REMOTE_RELEASE_DIR/source.tar.gz' && tar -xzf '$REMOTE_RELEASE_DIR/source.tar.gz' -C '$REMOTE_RELEASE_DIR/source' && rm -f '$REMOTE_RELEASE_DIR/source.tar.gz'"
-
-      - name: Configure TinyPNG secret
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          REMOTE_RELEASE_DIR: /tmp/my-first-expo-app-${{ github.sha }}
-          TINYPNG_API_KEY: ${{ secrets.TINYPNG_API_KEY }}
-        run: |
-          : "${DEPLOY_HOST:?Missing DEPLOY_HOST repository secret}"
-          : "${DEPLOY_USER:?Missing DEPLOY_USER repository secret}"
-          : "${TINYPNG_API_KEY:?Missing TINYPNG_API_KEY repository secret}"
-          printf '%s\n' "$TINYPNG_API_KEY" | ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n bash '$REMOTE_RELEASE_DIR/source/deploy/alicloud/ubuntu-22.04/configure-tinypng-secret.sh'"
-
-      - name: Configure Stock alert SendKey
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          REMOTE_RELEASE_DIR: /tmp/my-first-expo-app-${{ github.sha }}
-          STOCK_ALERT_SENDKEY: ${{ secrets.STOCK_ALERT_SENDKEY }}
-        run: |
-          : "${DEPLOY_HOST:?Missing DEPLOY_HOST repository secret}"
-          : "${DEPLOY_USER:?Missing DEPLOY_USER repository secret}"
-          if [[ -z "${STOCK_ALERT_SENDKEY:-}" ]]; then
-            echo "STOCK_ALERT_SENDKEY repository secret not set; skipping ServerChan configuration."
-            exit 0
-          fi
-          printf '%s\n' "$STOCK_ALERT_SENDKEY" | ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n bash '$REMOTE_RELEASE_DIR/source/deploy/alicloud/ubuntu-22.04/configure-stock-alert-secret.sh'"
-
-      - name: Configure WeChat mini program secret
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          REMOTE_RELEASE_DIR: /tmp/my-first-expo-app-${{ github.sha }}
-          WECHAT_MINIPROGRAM_APP_SECRET: ${{ secrets.WECHAT_MINIPROGRAM_APP_SECRET }}
-        run: |
-          : "${DEPLOY_HOST:?Missing DEPLOY_HOST repository secret}"
-          : "${DEPLOY_USER:?Missing DEPLOY_USER repository secret}"
-          if [[ -z "${WECHAT_MINIPROGRAM_APP_SECRET:-}" ]]; then
-            echo "WECHAT_MINIPROGRAM_APP_SECRET repository secret not set; external mini program codes will be disabled."
-            exit 0
-          fi
-          printf '%s\n' "$WECHAT_MINIPROGRAM_APP_SECRET" | ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n bash '$REMOTE_RELEASE_DIR/source/deploy/alicloud/ubuntu-22.04/configure-wechat-miniprogram-secret.sh'"
-
-      - name: Prune stale releases
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          REMOTE_RELEASE_DIR: /tmp/my-first-expo-app-${{ github.sha }}
-        run: |
-          : "${DEPLOY_HOST:?Missing DEPLOY_HOST repository secret}"
-          : "${DEPLOY_USER:?Missing DEPLOY_USER repository secret}"
-          ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n env RELEASES_ROOT=/srv/my-first-expo-app-releases CURRENT_LINK=/srv/my-first-expo-app-current bash '$REMOTE_RELEASE_DIR/source/deploy/alicloud/ubuntu-22.04/prune-releases.sh'"
+          ssh production "tar -xzf '$REMOTE_DIR/source.tar.gz' -C '$REMOTE_DIR/source' && rm '$REMOTE_DIR/source.tar.gz'"
 
       - name: Update production server
+        if: steps.plan.outputs.deploy == 'true'
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          REMOTE_RELEASE_DIR: /tmp/my-first-expo-app-${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          ACTIVE: ${{ steps.plan.outputs.active }}
+          BUILD_WEB: ${{ steps.plan.outputs.web }}
+          BUILD_BACKEND: ${{ steps.plan.outputs.backend }}
+          BUILD_EMAIL: ${{ steps.plan.outputs.email }}
+          TINYPNG_API_KEY: ${{ secrets.TINYPNG_API_KEY }}
+          STOCK_ALERT_SENDKEY: ${{ secrets.STOCK_ALERT_SENDKEY }}
+          WECHAT_MINIPROGRAM_APP_SECRET: ${{ secrets.WECHAT_MINIPROGRAM_APP_SECRET }}
         run: |
-          : "${DEPLOY_HOST:?Missing DEPLOY_HOST repository secret}"
-          : "${DEPLOY_USER:?Missing DEPLOY_USER repository secret}"
-          ssh \
-            -i ~/.ssh/deploy_key \
-            -p "${DEPLOY_PORT:-22}" \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo -n bash -lc 'set -Eeuo pipefail; APP_ROOT=/srv/my-first-expo-app-releases/${{ github.sha }}; mkdir -p \"\$APP_ROOT\"; rsync -a --delete --exclude=.git/ \"$REMOTE_RELEASE_DIR/source/\" \"\$APP_ROOT/\"; cd \"\$APP_ROOT\"; bash deploy/alicloud/ubuntu-22.04/prepare-release-env.sh \"\$APP_ROOT\" /srv/my-first-expo-app-current /srv/my-first-expo-app; CORS_ALLOWED_ORIGINS_OVERRIDE=https://xwhub.cn,https://www.xwhub.cn PERSISTENT_ROOT=/srv/my-first-expo-app-shared PREVIOUS_APP_ROOT=/srv/my-first-expo-app-current PUBLIC_FRONTEND_URL=https://www.xwhub.cn APP_ROOT=\"\$APP_ROOT\" SKIP_GIT_UPDATE=1 PREBUILT_WEB=1 DEPLOY_COMMIT=${{ github.sha }} BRANCH=main bash deploy/alicloud/ubuntu-22.04/update-server.sh; ln -sfn \"\$APP_ROOT\" /srv/my-first-expo-app-current; rm -rf \"$REMOTE_RELEASE_DIR\"'"
+          set -euo pipefail
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "main advanced to $head_sha. Refusing to publish an older commit."
+            exit 1
+          fi
+          : "${TINYPNG_API_KEY:?Missing TINYPNG_API_KEY repository secret}"
+          for secret in "$TINYPNG_API_KEY" "$STOCK_ALERT_SENDKEY" "$WECHAT_MINIPROGRAM_APP_SECRET"; do
+            [[ "$secret" != *$'\n'* && "$secret" != *$'\r'* ]] || { echo "Invalid multiline secret"; exit 1; }
+          done
+          printf '%s\n' "$TINYPNG_API_KEY" "$STOCK_ALERT_SENDKEY" "$WECHAT_MINIPROGRAM_APP_SECRET" |
+            ssh production "sudo -n bash -l '$REMOTE_DIR/source/$SCRIPTS/apply-release.sh' '$GITHUB_SHA' '$ACTIVE' '$BUILD_WEB' '$BUILD_BACKEND' '$BUILD_EMAIL'"
+
+      - name: Clean up SSH and uploaded files
+        if: always() && steps.plan.outputs.deploy == 'true'
+        run: |
+          if [[ -f ~/.ssh/deploy_key ]]; then
+            trap 'rm -f ~/.ssh/deploy_key' EXIT
+            ssh production "rm -rf -- '$REMOTE_DIR'" || echo "::warning::Remote cleanup failed"
+            ssh -O exit production || true
+          fi
 
       - name: Verify production release
+        if: steps.plan.outputs.deploy == 'true'
+        run: node "$SCRIPTS/verify-production-release.mjs" https://www.xwhub.cn "$GITHUB_SHA" 10 3000
+
+      - name: Check active version without publishing
+        if: steps.plan.outputs.deploy == 'false'
+        env:
+          ACTIVE: ${{ steps.plan.outputs.active }}
         run: |
-          node deploy/alicloud/ubuntu-22.04/verify-production-release.mjs \
-            https://www.xwhub.cn \
-            "${{ github.sha }}" \
-            10 \
-            3000
+          echo "No production changes. Keeping $ACTIVE."
+          curl -fsS --max-time 15 --retry 2 https://www.xwhub.cn/healthz
+          curl -fsS --max-time 15 --retry 2 "https://www.xwhub.cn/version.json?t=$GITHUB_RUN_ID" |
+            grep -F "\"commit\":\"${ACTIVE%-rebuild}\""

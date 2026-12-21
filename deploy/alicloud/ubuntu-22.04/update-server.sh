@@ -958,34 +958,48 @@ export GOMAXPROCS=1 GOMEMLIMIT=512MiB
 export NODE_OPTIONS="--max-old-space-size=512" npm_config_maxsockets=4
 export npm_config_audit=false npm_config_fund=false
 free -m
-log "Building backend"
-export PATH="/usr/local/go/bin:$PATH"
-export GOPROXY
-pushd "$BACKEND_ROOT" >/dev/null
-go build -buildvcs=false -o "$BUILD_API" ./cmd/api
-go build -buildvcs=false -o "$BUILD_AUTH_STORAGE_MIGRATOR" ./cmd/migrate-auth-storage
-popd >/dev/null
+if [[ "${PREBUILT_GO:-0}" == 1 ]]; then
+  log "Verifying prebuilt Linux API and migration tool"
+  BUILD_API="$BACKEND_ROOT/bin/api"
+  BUILD_AUTH_STORAGE_MIGRATOR="$BACKEND_ROOT/bin/migrate-auth-storage"
+  for binary in "$BUILD_API" "$BUILD_AUTH_STORAGE_MIGRATOR"; do
+    test -s "$binary" && test -x "$binary" || { echo "Missing executable $binary" >&2; exit 1; }
+    chmod 755 "$binary"
+  done
+else
+  log "Building backend"
+  export PATH="/usr/local/go/bin:$PATH"
+  export GOPROXY
+  pushd "$BACKEND_ROOT" >/dev/null
+  go build -buildvcs=false -o "$BUILD_API" ./cmd/api
+  go build -buildvcs=false -o "$BUILD_AUTH_STORAGE_MIGRATOR" ./cmd/migrate-auth-storage
+  popd >/dev/null
+fi
 
 log "Migrating legacy account storage when shared storage is empty"
 migrate_legacy_auth_storage
 migrate_legacy_payment_qr
 migrate_legacy_feedback
 
-log "Building email agent"
-pushd "$EMAIL_AGENT_ROOT" >/dev/null
-npm install --registry="$NPM_REGISTRY"
-npm run build
-popd >/dev/null
+if [[ "${BUILD_EMAIL:-true}" == true ]]; then
+  log "Building email agent"
+  pushd "$EMAIL_AGENT_ROOT" >/dev/null
+  npm install --registry="$NPM_REGISTRY"
+  npm run build
+  popd >/dev/null
 
-log "Building email agent frontend"
-pushd "$EMAIL_AGENT_FRONTEND_ROOT" >/dev/null
-npm install --registry="$NPM_REGISTRY"
-npm run build -- --base=/email-agent/
-popd >/dev/null
+  log "Building email agent frontend"
+  pushd "$EMAIL_AGENT_FRONTEND_ROOT" >/dev/null
+  npm install --registry="$NPM_REGISTRY"
+  npm run build -- --base=/email-agent/
+  popd >/dev/null
+fi
 
 log "Backing up current deployment to $BACKUP_DIR"
 mkdir -p "$BACKUP_DIR"
-[[ -f "$BACKEND_ROOT/bin/api" ]] && cp -a "$BACKEND_ROOT/bin/api" "$BACKUP_DIR/api"
+previous_api="$BACKEND_ROOT/bin/api"
+if [[ "${PREBUILT_GO:-0}" == 1 ]]; then previous_api="$PREVIOUS_BACKEND_ROOT/bin/api"; fi
+[[ -f "$previous_api" ]] && cp -a "$previous_api" "$BACKUP_DIR/api"
 [[ -d "$WEB_ROOT" ]] && cp -a "$WEB_ROOT" "$BACKUP_DIR/frontend-dist"
 [[ -f "/etc/systemd/system/$BACKEND_SERVICE.service" ]] && cp -a "/etc/systemd/system/$BACKEND_SERVICE.service" "$BACKUP_DIR/$BACKEND_SERVICE.service"
 [[ -f "/etc/systemd/system/$EMAIL_AGENT_SERVICE.service" ]] && cp -a "/etc/systemd/system/$EMAIL_AGENT_SERVICE.service" "$BACKUP_DIR/$EMAIL_AGENT_SERVICE.service"
@@ -1013,7 +1027,9 @@ DEPLOY_STARTED=true
 
 log "Publishing frontend and backend"
 mkdir -p "$BACKEND_ROOT/bin"
-install -m 755 "$BUILD_API" "$BACKEND_ROOT/bin/api"
+if [[ "$BUILD_API" != "$BACKEND_ROOT/bin/api" ]]; then
+  install -m 755 "$BUILD_API" "$BACKEND_ROOT/bin/api"
+fi
 mkdir -p "$WEB_ROOT"
 # Keep previous bundle URLs available for clients that still hold an older index.html.
 # Publish all assets first, then atomically replace HTML, and publish the version
@@ -1022,8 +1038,11 @@ rsync -a --exclude='/index.html' --exclude='/version.json' --exclude='/miniprogr
 publish_file_atomically "$FRONTEND_ROOT/dist/miniprogram/manifest.json" "$WEB_ROOT/miniprogram/manifest.json"
 publish_file_atomically "$FRONTEND_ROOT/dist/index.html" "$WEB_ROOT/index.html"
 publish_file_atomically "$FRONTEND_ROOT/dist/version.json" "$WEB_ROOT/version.json"
-find "$WEB_ROOT/_expo/static" "$WEB_ROOT/assets" -type f -mtime +30 -delete 2>/dev/null || true
-find "$WEB_ROOT/_expo/static" "$WEB_ROOT/assets" -type d -empty -delete 2>/dev/null || true
+# Reused chunks can be older than the retention period and still be live.
+if [[ "${BUILD_WEB:-true}" == true ]]; then
+  find "$WEB_ROOT/_expo/static" "$WEB_ROOT/assets" -type f -mtime +30 -delete 2>/dev/null || true
+  find "$WEB_ROOT/_expo/static" "$WEB_ROOT/assets" -type d -empty -delete 2>/dev/null || true
+fi
 mkdir -p "$EMAIL_AGENT_WEB_ROOT"
 rsync -a --delete "$EMAIL_AGENT_FRONTEND_ROOT/dist/" "$EMAIL_AGENT_WEB_ROOT/"
 chown -R "$APP_USER:$APP_GROUP" "$WEB_ROOT"

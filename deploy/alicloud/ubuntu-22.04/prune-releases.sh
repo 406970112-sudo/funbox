@@ -18,7 +18,7 @@ if [[ -e "$CURRENT_LINK" || -L "$CURRENT_LINK" ]]; then
   current_release="$(realpath -e "$CURRENT_LINK" 2>/dev/null || true)"
   if [[ -z "$current_release" ]] ||
     [[ "$(dirname "$current_release")" != "$resolved_releases_root" ]] ||
-    [[ ! "$(basename "$current_release")" =~ ^[0-9a-f]{40}$ ]]; then
+    [[ ! "$(basename "$current_release")" =~ ^[0-9a-f]{40}(-rebuild)?$ ]]; then
     echo "Refusing to prune because current release is outside $resolved_releases_root: $CURRENT_LINK"
     exit 1
   fi
@@ -27,7 +27,7 @@ fi
 shopt -s nullglob
 for release_dir in "$resolved_releases_root"/*; do
   [[ -d "$release_dir" ]] || continue
-  [[ "$(basename "$release_dir")" =~ ^[0-9a-f]{40}$ ]] || continue
+  [[ "$(basename "$release_dir")" =~ ^[0-9a-f]{40}(-rebuild)?$ ]] || continue
 
   resolved_release="$(realpath -e "$release_dir")"
   if [[ "$resolved_release" == "$current_release" ]]; then

@@ -2,7 +2,7 @@
 
 set -Eeuo pipefail
 
-CURRENT_ENV="/srv/my-first-expo-app-current/backend/.env"
+CURRENT_ENV="${CURRENT_ENV:-/srv/my-first-expo-app-current/backend/.env}"
 LEGACY_ENV="/srv/my-first-expo-app/backend/.env"
 APP_ID="wx1c056466c78d8934"
 APP_GROUP="${APP_GROUP:-www-data}"

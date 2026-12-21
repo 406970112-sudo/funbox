@@ -29,6 +29,7 @@ test_prunes_stale_release_directories() {
   workspace="$(mktemp -d)"
   releases_root="$workspace/my-first-expo-app-releases"
   mkdir -p "$releases_root/manual-backup"
+  make_release "$releases_root" "$stale_sha-rebuild"
   make_release "$releases_root" "$current_sha"
   make_release "$releases_root" "$stale_sha"
   make_release "$releases_root" "$failed_sha"
@@ -38,6 +39,10 @@ test_prunes_stale_release_directories() {
 
   [[ -f "$releases_root/$current_sha/marker" ]] || fail "current release was removed"
   [[ ! -e "$releases_root/$stale_sha" ]] || fail "stale release was not removed"
+  [[ ! -e "$releases_root/$stale_sha-rebuild" ]] || fail "stale manual rebuild was not removed"
+  make_release "$releases_root" "$current_sha-rebuild"
+  RELEASES_ROOT="$releases_root" CURRENT_LINK="$current_link-rebuild" bash "$PRUNE_SCRIPT"
+  [[ -f "$current_link-rebuild/marker" ]] || fail "active manual rebuild was removed"
   [[ ! -e "$releases_root/$failed_sha" ]] || fail "failed release residue was not removed"
   [[ -d "$releases_root/manual-backup" ]] || fail "non-release directory was removed"
 
