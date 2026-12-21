@@ -236,6 +236,16 @@ func TestAddGuideHTTP(t *testing.T) {
 	}
 	const start = `{"added":false,"placement":"home"}`
 	const finish = `{"added":true,"placement":"points"}`
+	get(home, "", 403)
+	get(home, f.MemberToken, 403)
+	get(points, f.MemberToken, 403)
+	post(start, f.MemberToken, 403)
+	post(finish, f.MemberToken, 403)
+	if err := db.BootstrapOwner(ctx, f.AdminID); err != nil {
+		t.Fatal(err)
+	}
+	enabled := requestJSON[struct{ Feature miniadmin.Feature }](t, c, "PUT", f.Server.URL+"/api/v1/mini-admin/features/add-guide",
+		`{"enabled":true,"visiblePlacements":["home","points"],"audience":"all","maintenance":false,"revision":0}`, f.AdminToken, 200)
 	get(home, "", 200)
 	get(points, "", 401)
 	get(points, f.MemberToken, 200)
@@ -247,7 +257,7 @@ func TestAddGuideHTTP(t *testing.T) {
 	if r := post(finish, f.VIPToken, 200); r.Claimed || r.Gain != 0 {
 		t.Fatal(r)
 	}
-	revision := 0
+	revision := enabled.Feature.Revision
 	update := func(enabled, maintenance bool, audience string, placements ...string) {
 		t.Helper()
 		feature, err := db.UpdateFeature(ctx, "add-guide", f.AdminID, revision, miniadmin.FeatureSettings{

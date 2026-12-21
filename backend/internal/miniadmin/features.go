@@ -152,7 +152,9 @@ func defaultFeature(id string) (Feature, error) {
 			return Feature{
 				ID: id, Name: definition.name, Placements: slices.Clone(definition.placements),
 				FeatureSettings: FeatureSettings{
-					Enabled: id != "website" && id != "holdem", Audience: "all", VisiblePlacements: slices.Clone(definition.placements),
+					Enabled:           id != "website" && id != "holdem" && id != "add-guide",
+					Audience:          "all",
+					VisiblePlacements: slices.Clone(definition.placements),
 				},
 			}, nil
 		}

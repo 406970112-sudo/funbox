@@ -1,4 +1,4 @@
-@import "./coin.wxss";
+@import "./placeholder.wxss";
 .home { margin-top: 20rpx; }
 .points { margin-bottom: 20rpx; }
 .strip {
@@ -13,6 +13,7 @@
 }
 .points .strip, .steps { background: #fff; }
 .steps { box-shadow: 0 6rpx 22rpx rgba(37,70,116,.08); }
+.guide-icon { display: block; flex: none; width: 68rpx; height: 68rpx; }
 .copy { flex: 1; min-width: 0; padding: 10rpx 0 10rpx 16rpx; overflow-wrap: anywhere; }
 .headline { font-size: 26rpx; font-weight: 600; line-height: 36rpx; }
 .detail, .notice { color: #596986; font-size: 23rpx; line-height: 34rpx; }
@@ -23,6 +24,6 @@
 .points .action { margin-right: 22rpx; }
 .close { flex: none; width: 76rpx; line-height: 96rpx; text-align: center; font-size: 36rpx; color: #65738a; }
 @media (max-width: 360px) {
-  .guide-coin { display: none; }
-  .copy { padding-left: 0; }
+  .guide-icon { width: 56rpx; height: 56rpx; }
+  .copy { padding-left: 10rpx; }
 }

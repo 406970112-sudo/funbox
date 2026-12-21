@@ -161,6 +161,16 @@ test("mini program login keeps WeChat primary and phone credentials as a fallbac
   assert.ok(fs.existsSync(path.resolve(__dirname, "../assets/icons/wechat.png")));
 });
 
+test("微信登录和手机号登录、注册的协议提示在卡片内居中", () => {
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/auth/index.wxml"), "utf8");
+  const style = fs.readFileSync(path.resolve(__dirname, "../pages/auth/index.wxss"), "utf8");
+  assert.equal(template.match(/class="agreement-error" role="alert"/g).length, 2);
+  const rule = style.match(/\.agreement-error\s*\{([^}]+)\}/)[1];
+  assert.match(rule, /display:\s*block/);
+  assert.match(rule, /text-align:\s*center/);
+  assert.doesNotMatch(rule, /margin-left:|margin-right:|52rpx/);
+});
+
 test("mini program native agreement checkbox updates consent state", () => {
   const page = createAuthPage({ agreed: false });
 

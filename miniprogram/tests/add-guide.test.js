@@ -7,6 +7,7 @@ const { entryView } = require("../packages/admin/features/catalog");
 const key = "account.addGuide";
 const feature = { id: "add-guide", name: "「我的小程序」添加引导", enabled: true, maintenance: false,
   audience: "all", placements: ["home", "points"], visiblePlacements: ["home", "points"] };
+const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function mount(t, token = "member", placement = "home") {
@@ -64,7 +65,6 @@ function mount(t, token = "member", placement = "home") {
 }
 
 test("the same compact guide appears before home actions and between points balance and sign-in", () => {
-  const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
   for (const [file, placement] of [["pages/index/panel", "home"], ["packages/points/index", "points"]]) {
     assert.equal(JSON.parse(read(file + ".json")).usingComponents["fb-add-guide"], "/components/add-guide/index");
     const view = read(file + ".wxml");
@@ -76,14 +76,37 @@ test("the same compact guide appears before home actions and between points bala
   assert.equal(entry.visibleLabel, "首页 · 积分中心");
   assert.match(entry.rewardHint, /500 积分，每个账号限一次/);
   assert.match(entry.maintenanceHint, /暂停发放/);
-  const css = read("components/add-guide/coin.wxss");
-  assert.match(css, /color: #985000/);
-  assert.match(css, /#ffe98c,#ffb227/);
-  for (const file of ["components/add-guide/index", "packages/admin/features/index"]) {
-    assert.match(read(file + ".wxml"), /class="guide-coin"[^>]*>★/);
-    assert.match(read(file + ".wxss"), /coin\.wxss/);
+});
+
+test("添加引导与入口管理共用透明插画，在浅蓝和白色卡片上都有清晰轮廓", () => {
+  const { PNG } = require("pngjs");
+  const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
+  const entry = entryView(feature);
+  assert.equal(entry.local, false);
+  assert.equal(entry.icon, "add-guide/entry.png");
+  assert.ok(require("../config/asset-seed")[entry.icon]);
+  const guide = read("components/add-guide/index.wxml");
+  assert.ok(guide.includes('src="' + entry.icon + '"'));
+  assert.match(guide, /<fb-asset[^>]*mode="aspectFit"/);
+  const admin = read("packages/admin/features/index.wxml");
+  assert.match(admin, /<fb-asset[^>]*class="entry-picture"[^>]*src="{{item.icon}}"[^>]*mode="aspectFit"/);
+  for (const view of [guide, admin]) {
+    assert.doesNotMatch(view, /guide-coin|★/);
+    assert.match(view, /class="guide-placeholder"/);
   }
-  assert.doesNotMatch(read("components/add-guide/index.wxml"), /<image|<fb-asset/);
+  const { width, height, data } = PNG.sync.read(fs.readFileSync(miniAssetSource(entry.icon)));
+  assert.equal(width, height);
+  assert.ok(width >= 144);
+  for (const background of [[241, 246, 255], [255, 255, 255]]) {
+    let visible = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      const x = i / 4 % width, y = Math.floor(i / 4 / width);
+      assert.ok(x > 0 && x < width - 1 && y > 0 && y < height - 1, "图案边缘被裁切");
+      if (background.some((value, c) => value - data[i + c] > 90)) visible++;
+    }
+    assert.ok(visible > width * height * 0.2);
+  }
 });
 
 test("guest goes to login, then only sees add instructions and receives a single automatic receipt", async t => {

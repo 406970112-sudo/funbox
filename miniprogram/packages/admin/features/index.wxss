@@ -1,5 +1,5 @@
 @import "../shared.wxss";
-@import "/components/add-guide/coin.wxss";
+@import "/components/add-guide/placeholder.wxss";
 
 .entries {
   padding-top: 0;
@@ -153,7 +153,6 @@
   justify-content: center;
 }
 .pin-art .entry-icon, .entry-icon .art, .entry-picture { display: block; width: 100%; height: 100%; }
-.pin-art .entry-icon--add-guide { display: flex; }
 .entry-icon--general .entry-picture { transform: scale(1.25); }
 .entry-live {
   position: absolute;

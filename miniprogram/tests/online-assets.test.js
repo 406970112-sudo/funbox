@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (/^(three-card|holdem|zombie)\//.test(name)) {
+    if (/^(three-card|holdem|zombie|add-guide)\//.test(name)) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -249,20 +249,20 @@ function buildMedia(t) {
   return path.join(dir, "miniprogram");
 }
 
-test("网页构建产物与首启清单一致，包含游戏图、配乐和共用预设头像", t => {
+test("网页构建产物与首启清单一致，包含添加引导、游戏图、配乐和共用预设头像", t => {
   const { createHash } = require("node:crypto");
   const root = buildMedia(t);
   const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   for (const [key, digest] of Object.entries(files)) {
-    if (!/^(three-card|avatars|zombie)\//.test(key)) continue;
+    if (!/^(three-card|avatars|zombie|add-guide)\//.test(key)) continue;
     assert.ok(seed[key], key);
-    if (key.endsWith(".mp3")) assert.equal(seed[key], digest, key);
+    if (key.endsWith(".mp3") || key.startsWith("add-guide/")) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
   }
   for (const key of Object.keys(seed)) {
-    if (/^(three-card|avatars|zombie)\//.test(key)) assert.ok(files[key], key);
+    if (/^(three-card|avatars|zombie|add-guide)\//.test(key)) assert.ok(files[key], key);
   }
 });
 

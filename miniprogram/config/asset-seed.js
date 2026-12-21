@@ -1,5 +1,6 @@
 // First-launch versions. Later releases are discovered via manifest.json.
 module.exports = {
+  "add-guide/entry.png": "6704eabd07e2316a45aa08817169571bcd1f4bb2",
   "holdem/check.mp3": "408536ccfd0f2cda7559e2c5489d4ff0d004173f",
   "holdem/refund.mp3": "ff9e4884e73779c8da81c2662632c3329852f18a",
   "holdem/reveal.mp3": "03d6b9d41b4d037ec014c6a11109581a53afd13e",

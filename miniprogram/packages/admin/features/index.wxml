@@ -3,12 +3,14 @@
 
 <template name="entry-icon">
   <view class="entry-icon entry-icon--{{item.id}}" aria-hidden="true">
-    <view wx:if="{{item.id === 'add-guide'}}" class="guide-coin">★</view>
-    <view wx:elif="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
+    <view wx:if="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
       <fb-asset class="art-atlas" src="{{item.icon}}" mode="scaleToFill" />
     </view>
     <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
-    <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
+    <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit"
+      fallback="{{item.id === 'add-guide' ? '' : '/assets/icons/funbox-logo.png'}}">
+      <view wx:if="{{item.id === 'add-guide'}}" class="guide-placeholder">+</view>
+    </fb-asset>
     <view wx:if="{{item.id === 'room-resume'}}" class="entry-live"></view>
   </view>
 </template>

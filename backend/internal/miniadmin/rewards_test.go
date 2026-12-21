@@ -167,6 +167,19 @@ func TestAddGuideOnceAcrossSessionsAndPlacements(t *testing.T) {
 	if err := s.BootstrapOwner(ctx, "owner"); err != nil {
 		t.Fatal(err)
 	}
+	guide, err := s.GetFeature(ctx, "add-guide")
+	if err != nil || guide.Enabled || guide.Revision != 0 {
+		t.Fatal(guide, err)
+	}
+	guide.Enabled = true
+	if _, err = s.UpdateFeature(ctx, guide.ID, "owner", guide.Revision, guide.FeatureSettings); err != nil {
+		t.Fatal(err)
+	}
+	// Reopening the store must preserve the operator's choice and both placements.
+	s, err = Open(s.db)
+	if err != nil {
+		t.Fatal(err)
+	}
 	observe := func(placement string, login byte, added bool) AddGuideResult {
 		t.Helper()
 		r, err := s.ObserveAddGuide(ctx, "u", "normal", placement, [32]byte{login}, added, now)

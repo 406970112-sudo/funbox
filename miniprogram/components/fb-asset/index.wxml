@@ -1,1 +1,2 @@
 <image wx:if="{{path}}" class="picture" src="{{path}}" mode="{{mode}}" binderror="onError" />
+<slot wx:else />
