@@ -160,3 +160,80 @@ func TestMigratePointsLedgerAndConcurrentDeductions(t *testing.T) {
 		t.Fatal(l, err)
 	}
 }
+
+func TestAddGuideOnceAcrossSessionsAndPlacements(t *testing.T) {
+	s := rewardsStore(t)
+	ctx, now := context.Background(), time.Now()
+	if err := s.BootstrapOwner(ctx, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	observe := func(placement string, login byte, added bool) AddGuideResult {
+		t.Helper()
+		r, err := s.ObserveAddGuide(ctx, "u", "normal", placement, [32]byte{login}, added, now)
+		if err != nil {
+			t.Error(err)
+		}
+		return r
+	}
+	// A pre-existing addition or another session's observation never qualifies.
+	for _, result := range []AddGuideResult{
+		observe("home", 1, true), observe("home", 1, false), observe("points", 2, true), observe("points", 2, false),
+	} {
+		if result != (AddGuideResult{}) {
+			t.Fatal(result)
+		}
+	}
+	if w, err := s.Wallet(ctx, "u", now); err != nil || w.Balance != 0 || len(w.History) != 0 {
+		t.Fatal(w, err)
+	}
+	topUp := func(id string) {
+		if _, err := s.AdminPoints(ctx, "owner", "u", &PointsAdjustment{RequestID: id, Amount: 25, Reason: "充值"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topUp("before")
+	if _, err := s.Sign(ctx, "u", now); err != nil {
+		t.Fatal(err)
+	}
+	const n = 16
+	results := make(chan AddGuideResult, n)
+	for i := 0; i < n; i++ {
+		go func() {
+			results <- observe([]string{"points", "home"}[i%2], byte(1+i%2), true)
+		}()
+	}
+	total := 0
+	for i := 0; i < n; i++ {
+		r := <-results
+		if !r.Claimed || (r.Gain != 0 && (r.Gain != 500 || r.Balance != 535)) {
+			t.Error(r)
+		}
+		total += r.Gain
+	}
+	if total != 500 {
+		t.Fatal(total)
+	}
+	for _, added := range []bool{false, true} {
+		if r := observe("home", 3, added); !r.Claimed || r.Gain != 0 {
+			t.Fatal(r)
+		}
+	}
+	topUp("after")
+	w, err := s.Wallet(ctx, "u", now)
+	if err != nil || w.Balance != 560 || len(w.History) != 4 || w.History[1].Source != "add-guide" ||
+		w.History[1].Delta != 500 || w.Days != 1 || !w.Signed || w.Reward != 10 {
+		t.Fatal(w, err)
+	}
+	l, err := s.AdminPointsLedger(ctx, "owner", "u", "", 0, 100)
+	if err != nil || len(l.Entries) != 4 || l.Entries[1].Source != "add-guide" || l.Entries[1].Balance != 535 ||
+		l.Entries[1].OperatorID != "" || l.Entries[1].Reason != "" || l.Entries[2].Balance != 35 {
+		t.Fatal(l, err)
+	}
+	l, err = s.AdminPointsLedger(ctx, "owner", "u", "admin", 0, 100)
+	if err != nil || len(l.Entries) != 2 || l.Entries[0].Balance != 560 {
+		t.Fatal(l, err)
+	}
+	if err := s.Redeem(ctx, "u", "role-giyu", now); err != nil {
+		t.Fatal(err)
+	}
+}

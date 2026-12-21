@@ -1,0 +1,26 @@
+<view wx:if="{{tplReady && stage}}" class="guide {{placement}}">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{(region.type === 'guest' || region.type === 'member') && stage === region.type}}"
+      class="strip" role="button" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">
+      <view class="guide-coin" aria-hidden="true">★</view>
+      <view class="copy">
+        <view class="headline">{{region.title}}</view>
+        <view class="detail"><text class="reward">500 积分</text>{{region.subtitle}}</view>
+      </view>
+      <text class="action">{{region.label}} ›</text>
+      <view wx:if="{{placement === 'home'}}" class="close" aria-label="收起首页引导" role="button" catchtap="close">×</view>
+    </view>
+    <view wx:elif="{{region.type === 'steps' && stage === 'steps'}}" class="strip steps">
+      <view class="guide-coin" aria-hidden="true">★</view>
+      <view class="copy">
+        <view class="headline">{{region.title}}</view>
+        <view class="detail"><text class="reward">500 积分</text>{{region.subtitle}}</view>
+      </view>
+      <view class="close" role="button" aria-label="收起步骤" bindtap="close">×</view>
+    </view>
+    <view wx:elif="{{region.type === 'notice'}}" class="notice">{{region.text}}</view>
+  </block>
+</view>
+<view wx:elif="{{!tplReady && tplMessage}}" class="guide {{placement}}">
+  <view class="strip notice">添加引导维护中，请稍后再试</view>
+</view>

@@ -7,7 +7,7 @@ function placementFor(entry, options) {
   const parent = stack[stack.length - 2];
   const previous = parent && (parent._tplPlacement || parent.placement ||
     ["home", "discover", "profile"][parent.data && parent.data.activeTab]);
-  if (entry.origins) {
+  if (entry.origins && !entry.embedded) {
     const origin = parent && parent._tplKey;
     if (options.roomId && !options.scene && !options.invite) {
       if (origin === "score.history") return "game-history";
@@ -105,7 +105,7 @@ function withTemplate(key, controller) {
   }
   const host = {
     ...controller,
-    data: { ...controller.data, tplReady: false, tpl: null, tplMessage: "正在确认入口…" },
+    data: { ...controller.data, tplReady: false, tpl: null, tplMessage: entry.embedded ? "" : "正在确认入口…" },
     onLoad(options = {}) {
       this._tplKey = key;
       this._tplOptions = options;

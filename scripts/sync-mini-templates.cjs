@@ -8,10 +8,16 @@ const pages = require(path.join(db, "template-pages.json"));
 const skip = new Set(app.tabBar.list.map(tab => tab.pagePath));
 const routes = new Set([...app.pages, ...app.subPackages.flatMap(pkg => pkg.pages.map(p => pkg.root + "/" + p))].filter(p => !skip.has(p)));
 const defaults = {};
+const components = new Set();
 for (const page of pages) {
   const { key, route } = page;
   const spec = require(path.join(db, "pilots", key + ".json"));
-  if (!routes.delete(route) || key !== spec.pageKey || defaults[key]) throw new Error("Invalid template " + key);
+  if (page.embedded) {
+    if (!route.startsWith("components/") || components.has(route) || routes.has(route) ||
+        require(path.join(root, "miniprogram", route + ".json")).component !== true) throw new Error("Invalid component " + route);
+    components.add(route);
+  } else if (!routes.delete(route)) throw new Error("Invalid route " + route);
+  if (key !== spec.pageKey || defaults[key]) throw new Error("Invalid template " + key);
   defaults[key] = spec;
 }
 if (routes.size) throw new Error("Unregistered pages: " + [...routes].join(", "));
@@ -24,4 +30,4 @@ for (const [name, value] of [["catalog", pages], ["defaults", defaults]]) {
     if (fs.readFileSync(file, "utf8") !== code) throw new Error("Run node scripts/sync-mini-templates.cjs");
   } else fs.writeFileSync(file, code);
 }
-console.log(pages.length + " registered pages, " + skip.size + " native tabs");
+console.log(pages.length - components.size + " registered pages, " + components.size + " embedded, " + skip.size + " native tabs");

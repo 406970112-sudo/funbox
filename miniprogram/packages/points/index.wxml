@@ -42,6 +42,7 @@
     </view>
     <view class="blue" bindtap="openHistory">积分明细 ›</view>
   </view>
+  <fb-add-guide active="{{true}}" placement="points" bind:awarded="onGuideAwarded" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'daily'}}" class="paper daily{{region.skin}}">
       <view class="line">

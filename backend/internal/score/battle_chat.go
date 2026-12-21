@@ -51,6 +51,9 @@ var chatPhrases = [...]struct {
 	{"河杀", 9},
 	{"平分底池", 2},
 	{"慢打演我", 8},
+	{"等我一下", 22},
+	{"再喊一位", 21},
+	{"可以开啦", 6},
 }
 
 var ErrChatTooFast = errors.New("battle chat rate limited")
@@ -156,7 +159,7 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	}
 	defer tx.Rollback()
 	now := s.now().UnixMilli()
-	table, err := activeBattleTable(ctx, tx, actor, c.Code, now)
+	table, err := activeBattleTable(ctx, tx, actor, c.Code, now, true)
 	if err != nil {
 		return nil, nil, err
 	}

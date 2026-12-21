@@ -13,6 +13,7 @@ func (r *battleRoom) leaveSeat(i int) {
 }
 
 func (r *battleRoom) dropSeat(i int) {
+	r.ChatVersion = r.Version + 1
 	seat := r.Members[i]
 	for n := len(r.Records) - 1; n >= 0; n-- {
 		players := r.Records[n].Players

@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -104,6 +105,8 @@ type battleRoom struct {
 	WaitBase     int64 `json:",omitempty"`
 	NextID       int
 	LobbyVersion int64
+	ChatVersion  int64 // Seat removals invalidate message indices independently of ready requests.
+	ChatID       string
 	Secret       string
 	Hash         []byte
 	// Absent in rooms saved before the direction change. Switch only on a new deal.
@@ -130,6 +133,7 @@ type BattleView struct {
 	RemovedMembers []BattleRemoval `json:"removedMembers,omitempty"`
 	Scheduled      []int           `json:"scheduled,omitempty"`
 	Kicked         bool            `json:"kicked,omitempty"`
+	ChatID         string          `json:"chatId,omitempty"`
 	ChatEnabled    bool            `json:"chatEnabled,omitempty"`
 	Messages       []BattleMessage `json:"messages,omitempty"`
 	VoiceEpoch     int64           `json:"voiceEpoch,omitempty"`
@@ -204,12 +208,14 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		slices.SortFunc(v.RemovedMembers, func(a, b BattleRemoval) int { return a.ID - b.ID })
 	}
 	v.ConfigNotice = r.configNotice(i, watcher)
+	if i >= 0 && r.Final == nil {
+		v.ChatEnabled = true
+		v.ChatID = r.ChatID
+		v.VoiceEpoch = max(r.LobbyVersion, r.ChatVersion)
+	}
 	if r.Hand != nil {
 		h := *r.Hand
-		if i >= 0 {
-			v.ChatEnabled = true
-			v.VoiceEpoch = r.LobbyVersion
-		} else {
+		if i < 0 {
 			h.Choosing = false
 			h.Vote = nil
 		}
@@ -556,7 +562,7 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 	if c.BetRule == "" {
 		c.BetRule = betClassic
 	}
-	r := &battleRoom{BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
+	r := &battleRoom{ChatID: uuid.NewString(), BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
 	return r, r.add(actor, c.Name, c.AvatarURL)
 }
 
@@ -810,10 +816,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		after := *c.ChatAfter
 		// A client that missed the return to the lobby still has the previous
 		// table's cursor. Message IDs start over at the new table.
-		if c.Action == "sync" && c.Version > 0 && c.Version < r.LobbyVersion {
+		if c.Action == "sync" && c.Version > 0 && c.Version < view.VoiceEpoch {
 			after = 0
 		}
-		view.Messages, err = battleMessages(ctx, tx, r.Code, r.LobbyVersion, after)
+		view.Messages, err = battleMessages(ctx, tx, r.Code, view.VoiceEpoch, after)
 	}
 	if err != nil {
 		return empty, nil, err
@@ -839,8 +845,10 @@ func (r *battleRoom) persist(ctx context.Context, tx *sql.Tx, now int64) error {
 	if err != nil {
 		return err
 	}
-	if r.Hand == nil {
-		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=?", r.Code); err != nil {
+	// Joining and getting ready preserve seat indices and the current conversation.
+	if r.Hand == nil || r.Closed || r.Final != nil {
+		if _, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=? AND (epoch<>? OR ?)",
+			r.Code, max(r.LobbyVersion, r.ChatVersion), r.Closed || r.Final != nil); err != nil {
 			return err
 		}
 	}

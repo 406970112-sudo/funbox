@@ -22,7 +22,7 @@ const PAGE_SIZE = 20;
 const ROLE_LABELS = { normal: "普通用户", vip: "VIP", svip: "SVIP", admin: "网页管理员" };
 const ROLE_TONES = { normal: "muted", vip: "primary", svip: "svip", admin: "pending" };
 const STATUS_LABELS = { pending: "待处理", processing: "处理中", resolved: "已处理" };
-const PLACEMENT_LABELS = { home: "首页", discover: "发现", profile: "我的", recent: "最近使用", score: "记分页" };
+const PLACEMENT_LABELS = { home: "首页", discover: "发现", profile: "我的", recent: "最近使用", score: "记分页", points: "积分中心" };
 const AUDIENCES = [
   { id: "all", label: "所有人" },
   { id: "signed_in", label: "已登录用户" },

@@ -38,6 +38,7 @@ Page(withTemplate("account.points", {
     const token = getAccessToken();
     if (this.token !== token) {
       this.token = token;
+      this.refreshAfterAction = false;
       this.setData({ wallet: null, busy: false, method: "points" });
     }
     if (this.data.view === "detail") {
@@ -66,6 +67,11 @@ Page(withTemplate("account.points", {
     wx.redirectTo({ url: "/pages/auth/index?returnTo=" + encodeURIComponent(dest) });
   },
   live(token) { return !!token && token === this.token && token === getAccessToken(); },
+  onGuideAwarded() {
+    if (!this.live(this.token)) return;
+    if (this.data.busy) this.refreshAfterAction = true;
+    else this.reload();
+  },
   async reload() {
     stopSignEffect(this);
     const token = this.token;
@@ -87,6 +93,7 @@ Page(withTemplate("account.points", {
     const history = wallet.history.map(h => ({
       ...h,
       label: h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
+        : h.source === "add-guide" ? "添加到「我的小程序」"
         : h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
     }));
     const state = getThemeState();
@@ -142,7 +149,13 @@ Page(withTemplate("account.points", {
       toast(e.message || "操作失败，请稍后再试");
       await this.reload();
     } finally {
-      if (this.live(token)) this.setData({ busy: false });
+      if (this.live(token)) {
+        this.setData({ busy: false });
+        if (this.refreshAfterAction) {
+          this.refreshAfterAction = false;
+          this.reload();
+        }
+      }
     }
   },
   sign() {

@@ -19,7 +19,7 @@ type BattleVoiceSeat struct {
 }
 
 func (s *Service) BattleVoiceSeat(ctx context.Context, actor, code string) (BattleVoiceSeat, error) {
-	table, err := activeBattleTable(ctx, s.store.db, actor, code, s.now().UnixMilli())
+	table, err := activeBattleTable(ctx, s.store.db, actor, code, s.now().UnixMilli(), false)
 	return table.BattleVoiceSeat, err
 }
 
@@ -50,13 +50,13 @@ func (s *Service) ClaimVoiceGuide(ctx context.Context, actor, game, room string,
 	return n == 1, err
 }
 
-// Voice and chat share the same admission boundary. Never send Actors to clients.
+// Voice requires a dealt hand. Chat also accepts seated lobby members. Never send Actors to clients.
 type battleTable struct {
 	BattleVoiceSeat
 	actors []string
 }
 
-func activeBattleTable(ctx context.Context, db queryer, actor, code string, now int64) (battleTable, error) {
+func activeBattleTable(ctx context.Context, db queryer, actor, code string, now int64, allowLobby bool) (battleTable, error) {
 	var seat battleTable
 	if actor == "" || !battleCode.MatchString(code) {
 		return seat, ErrInvalidInput
@@ -73,6 +73,7 @@ func activeBattleTable(ctx context.Context, db queryer, actor, code string, now 
 	var room struct {
 		Actors       []string
 		LobbyVersion int64
+		ChatVersion  int64
 		Hand, Final  *struct{}
 		Rematch      *BattlePoll
 		Closed       bool
@@ -81,8 +82,8 @@ func activeBattleTable(ctx context.Context, db queryer, actor, code string, now 
 		return seat, err
 	}
 	i := slices.Index(room.Actors, actor)
-	if i < 0 || room.Hand == nil || room.Final != nil || room.Closed || room.Rematch.expired(now) {
+	if i < 0 || (!allowLobby && room.Hand == nil) || room.Final != nil || room.Closed || room.Rematch.expired(now) {
 		return seat, ErrForbidden
 	}
-	return battleTable{BattleVoiceSeat{Index: i, Epoch: room.LobbyVersion}, room.Actors}, nil
+	return battleTable{BattleVoiceSeat{Index: i, Epoch: max(room.LobbyVersion, room.ChatVersion)}, room.Actors}, nil
 }

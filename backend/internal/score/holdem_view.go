@@ -44,9 +44,16 @@ func (r *holdemRoom) statement(final bool) *HoldemStatement {
 }
 
 func (r *holdemRoom) mediaSeat(actor string) (BattleVoiceSeat, error) {
+	if r.Phase == "waiting" {
+		return BattleVoiceSeat{}, ErrForbidden
+	}
+	return r.chatSeat(actor)
+}
+
+func (r *holdemRoom) chatSeat(actor string) (BattleVoiceSeat, error) {
 	id := r.id(actor)
 	i := slices.Index(r.Seats, id)
-	if i < 0 || r.terminal() || r.Phase == "waiting" || slices.Contains(r.Leaving, id) {
+	if i < 0 || r.terminal() || slices.Contains(r.Leaving, id) {
 		return BattleVoiceSeat{}, ErrForbidden
 	}
 	return BattleVoiceSeat{Index: i, Epoch: r.Epoch, MemberID: id, Revision: r.People[id].MediaRevision}, nil
@@ -141,7 +148,7 @@ func (r *holdemRoom) view(actor string, now int64) HoldemView {
 		return v
 	}
 	v.Rematch = r.Poll
-	if _, err := r.mediaSeat(actor); err == nil {
+	if _, err := r.chatSeat(actor); err == nil {
 		v.ChatEnabled, v.VoiceEpoch = true, r.Epoch
 	}
 	if me == 0 {

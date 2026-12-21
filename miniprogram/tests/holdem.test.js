@@ -346,7 +346,7 @@ test("德州仅限快捷语时过滤金花专属文案，发送编号与服务�
   page.openTableChat();
   page.changeChatCategory(event({ category: "德州专属" }));
   assert.deepEqual(page.data.chatPages[0].items.map(p => p.phraseId).sort(), [26,27,28,29,30,31]);
-  const eligible = chatQuick.filter(p => p.game !== "three");
+  const eligible = chatQuick.filter(p => !p.lobby && p.game !== "three");
   for (const index of chatQuick.keys()) await page.sendChatQuick(event({ index }));
   assert.deepEqual(sent.map(cmd => cmd.phraseId), eligible.map(p => p.phraseId));
   assert.deepEqual(page.data.chatRows.map(m => m.text), eligible.map(p => p.text));
@@ -776,4 +776,47 @@ test("德州弃牌后优先推荐观战语，头像仍可看详情，也能给�
   assert.equal(page.data.chatBubbles[0].sticker, 19);
   assert.equal(page.data.chatMeta[1].reaction, "催了催玩家0");
   assert.equal(page.data.chatMeta[1].canEcho, false);
+});
+
+test("德州等待页沿用文字开关、快捷语和表情，准备不打断聊天，开局关闭抽屉", async t => {
+  const { page } = mount(t);
+  const d = page.data;
+  const playing = room(3, 1);
+  playing.hand.events = [{ kind: "bigBlind", seat: 2, paidDelta: 2 }];
+  const lobby = { ...playing, version: 10, phase: "waiting", hand: null, quickOnly: true,
+    members: playing.members.map(p => ({ ...p, ready: p.id !== 2 })),
+    messages: [{ id: 1, seat: 0, text: "来了", at: Date.now() }] };
+  page.receive(lobby);
+  assert.equal(d.chatReady, true);
+  assert.equal(d.voiceAvailable, false);
+  assert.equal(d.chatPreview.canEcho, false);
+  assert.match(d.chatPulse.statusText, /等你准备/);
+  const sent = [];
+  page.api.send = async cmd => {
+    if (cmd.action === "sync") return { roomId: lobby.roomId, version: 10, now: Date.now() };
+    sent.push(cmd);
+    return { messages: [{ id: 2, seat: 1, text: "等我一下", quickSticker: 22, at: Date.now() }] };
+  };
+  page.openChatQuickDock();
+  const phrase = d.chatDockPhrases[1];
+  assert.equal(phrase.phraseId, 32);
+  await page.pickChatItem(event({ index: phrase.index, type: "quick", fromDock: "1" }));
+  assert.equal(sent[0].voiceEpoch, lobby.voiceEpoch);
+  assert.equal(sent[0].chatAfter, 1);
+  assert.equal(sent[0].phraseId, 32);
+  assert.equal(d.chatQuickOpen, false);
+  assert.equal(d.chatPreview.text, "等我一下");
+  page.openTableChat(event({ compose: "1" }));
+  assert.equal(d.chatFocus, false);
+  assert.equal(d.chatTab, "quick");
+  assert.ok(d.chatCategories.includes("德州专属"));
+  page.receive({ ...lobby, version: 11, members: playing.members }, { action: "ready" });
+  assert.equal(d.chatOpen, true);
+  assert.match(d.chatPulse.statusText, /等房主开局/);
+  page.receive({ ...playing, quickOnly: true });
+  assert.equal(d.chatOpen, false);
+  assert.equal(d.chatReady, true);
+  assert.equal(d.chatLast, 2);
+  assert.equal(d.chatMeta[2].phraseId, 32);
+  assert.equal(d.chatPreview, null);
 });

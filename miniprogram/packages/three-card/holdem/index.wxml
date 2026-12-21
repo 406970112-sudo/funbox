@@ -124,6 +124,7 @@
       <include src="../table/lobby.wxml" />
       <view class="lobby-dock-clearance"/>
       <view class="lobby-dock">
+        <block wx:if="{{chatReady && !chatOpen}}"><include src="../table/lobby-chat.wxml"/></block>
         <block wx:if="{{viewer}}">
           <button class="lobby-hero-btn lobby-btn-share-ready" disabled>等待房主开始下一局</button>
           <view class="lobby-secondary-rail lobby-rail-split">

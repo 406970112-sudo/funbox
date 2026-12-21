@@ -1,0 +1,76 @@
+/* 等待页的准备、开局和退出操作始终留在抽屉下方。 */
+.mode-lobby {
+  --lobby-actions:calc(228rpx + env(safe-area-inset-bottom));
+  --lobby-entry:180rpx;
+}
+.mode-lobby .lobby-dock {background:#fff}
+.lobby-chat-space {height:var(--lobby-entry)}
+.lobby-chat {height:var(--lobby-entry);color:#17294b;box-sizing:border-box}
+.lobby-chat-head,.lobby-chat-head button,.lobby-chat-ticker,button.lobby-chat-preview,
+.lobby-chat-faces,.lobby-guest-code,button.lobby-guest-rules {
+  display:flex;align-items:center;white-space:nowrap
+}
+.lobby-chat-head {height:82rpx;gap:14rpx;margin-top:-6rpx}
+.lobby-chat-head button {height:100%;justify-content:center;gap:10rpx}
+button.lobby-chat-title {
+  --chat-icon:56rpx;flex:1;min-width:0;justify-content:flex-start;
+  font-weight:800;font-size:30rpx
+}
+.lobby-chat-title .chat-badge {position:static;font-size:21rpx}
+.lobby-chat-title .bar-arrow {margin-left:4rpx;color:#506485}
+button.lobby-chat-type {color:#46628b;font-size:25rpx;font-weight:650;padding:0 8rpx}
+.lobby-chat-type image {width:36rpx;height:36rpx}
+.lobby-chat-speed .chat-quick-label {height:58rpx;width:120rpx;font-size:25rpx;gap:6rpx;box-shadow:0 3rpx 12rpx #235bde24}
+.lobby-chat-speed .chat-flash {width:22rpx;height:26rpx}
+.lobby-chat-ticker {
+  height:78rpx;padding:0 12rpx 0 18rpx;gap:8rpx;border-radius:24rpx;
+  background:linear-gradient(105deg,#edf4ff,#f2f7ff);border:1rpx solid #e2ebfc;box-sizing:border-box
+}
+button.lobby-chat-preview {
+  --chat-icon:48rpx;flex:1;min-width:0;gap:10rpx;height:100%;font-size:26rpx;text-align:left
+}
+.lobby-chat-face {
+  flex:none;width:48rpx;height:48rpx;border:3rpx solid white;
+  background:#dbe7ff;border-radius:50%;box-sizing:border-box;overflow:hidden
+}
+.lobby-chat-face + .lobby-chat-face {margin-left:-16rpx}
+.lobby-chat-names,.lobby-chat-body {overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lobby-chat-names {max-width:32%;color:#435e87;font-size:24rpx;font-weight:700;flex:none}
+.lobby-chat-body {font-weight:650}
+.lobby-chat-times {font-size:25rpx;color:#2152d9;font-weight:800}
+.lobby-chat-empty {color:#516b96;font-size:25rpx;margin-left:6rpx}
+button.lobby-chat-echo {
+  flex:none;width:76rpx;height:54rpx;line-height:54rpx;border-radius:19rpx;
+  color:#2456db;background:white;box-shadow:0 3rpx 10rpx #143c8f14;font-size:27rpx;font-weight:800
+}
+.mode-lobby .chat-quick-dock {
+  position:fixed;right:28rpx;bottom:calc(var(--lobby-actions) + var(--lobby-entry) + 4rpx)
+}
+.mode-lobby .chat-quick-dock::after {right:50rpx}
+.mode-lobby .mask.chat-mask {bottom:var(--lobby-actions);background:#10295524}
+.mode-lobby .mask.chat-mask-typing {bottom:0;background:#10295542}
+.mode-lobby .chat-panel:not(.chat-typing) {
+  --chat-safe:10px;--chat-head:53px;max-height:90%;
+  height:min(424px,62vh);background:linear-gradient(#fff 0,#f0f6ff 36%,#eef4fe)
+}
+.mode-lobby .chat-pulse-dot {background:#269d72}
+.mode-lobby .chat-glance {opacity:.03}
+.mode-lobby .chat-typing-context .chat-pulse-copy {flex:1}
+.mode-lobby .lobby-seat-stamp {
+  --chat-icon:52rpx;position:relative;z-index:2;flex:none;margin-left:-8rpx;pointer-events:none
+}
+.mode-lobby .lobby-guest-pass {padding:0 26rpx}
+.lobby-guest-pass .lobby-guest-ticket {padding:18rpx 6rpx 18rpx 0}
+.lobby-guest-code {gap:18rpx}
+.lobby-guest-code .lobby-code-value {margin-top:0}
+.lobby-guest-pass .config-art {width:122rpx;height:102rpx}
+.lobby-guest-pass .h-lobby-emblem {font-size:100rpx}
+button.lobby-guest-rules {
+  width:100%;justify-content:space-between;border-top:2rpx dashed #dbe5f5;
+  border-radius:0;height:76rpx;color:#4a5f82;font-size:23rpx;font-weight:650
+}
+.lobby-guest-rules view text {color:#2354dc}
+@media(max-height:640px) {
+  .mode-lobby .chat-quick-dock {max-height:calc(100vh - var(--lobby-actions) - var(--lobby-entry) - 26rpx);overflow:auto}
+  .mode-lobby .chat-panel:not(.chat-typing) {--chat-head:46px;height:88%}
+}

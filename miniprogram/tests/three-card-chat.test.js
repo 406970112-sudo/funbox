@@ -365,7 +365,7 @@ test("金花 19 条快捷语、29 个表情与输入草稿互不影响，网络�
   const d = page.data;
   page.openTableChat();
   await flush();
-  const eligible = d.chatQuick.filter(p => p.game !== "holdem");
+  const eligible = d.chatQuick.filter(p => !p.lobby && p.game !== "holdem");
   assert.deepEqual(eligible.map(p => p.text), [
     "这也能赢！", "好牌！", "你在演我？", "又想偷鸡", "偷鸡成功", "抓鸡",
     "稳住啊", "让我想想", "别催嘛",
@@ -578,8 +578,9 @@ test("轮到自己时脉搏条柔和提醒并保留草稿，倒计时不足5秒�
   page.api.send = () => new Promise(r => { finish = r; });
   page.editChat(input("再发一条"));
   const pending = page.sendChatText();
-  page.receive({ ...room, version: 10, hand: null });
-  assert.equal(d.chatReady, false);
+  page.receive({ ...room, version: 10, hand: null, voiceEpoch: 10 });
+  assert.equal(d.chatReady, true);
+  assert.equal(d.chatOpen, false);
   assert.equal(d.chatDraft, "");
   page.receive({ ...room, version: 11, voiceEpoch: 10 });
   finish({ messages: [row(3, 1)] });
@@ -814,4 +815,101 @@ test("头像互动正确发送到零号座位，和普通表情分离，换座�
   page.openChatReactions(tap({ i: 2, n: 2 }));
   assert.equal(selected, 2);
   assert.equal(page.data.chatRecipient, null);
+});
+
+test("金花等待页共享聊天游标，准备时不收起，首局保留历史、未读和草稿", async t => {
+  const { page, room, calls } = setup(t);
+  const d = page.data;
+  const lobby = { ...room, chatId: "test-chat", version: 6, voiceEpoch: 0, hand: null,
+    members: room.members.map(p => ({ ...p, ready: p.id !== 2 })) };
+  page.receive(lobby);
+  assert.equal(d.chatReady, true);
+  assert.equal(d.chatPreview, null);
+  assert.equal(d.chatPulse.statusText, "2/3 已准备 · 等你准备");
+  const msg = (id, seat) => ({ id, seat, text: "快点呀", quickSticker: 19, at: Date.now() });
+  page.receive({ ...lobby, messages: [msg(1, 0), msg(2, 2), msg(3, 2)] });
+  assert.deepEqual(d.chatPreview.seats, [0, 2]);
+  assert.equal(d.chatPreview.canEcho, true);
+  assert.equal(d.chatUnread, 3);
+  assert.equal(d.chatBubbles[2].quickSticker, 19);
+  assert.deepEqual(d.chatDanmaku, []);
+  t.mock.timers.tick(5500);
+  assert.deepEqual(d.chatBubbles, {});
+  assert.equal(d.chatPreview.id, 3);
+  page.api.send = async cmd => {
+    calls.push(cmd);
+    return cmd.action === "chat" ? { messages: [msg(4, room.me)] } :
+      { code: lobby.code, version: page.room.version, now: Date.now() };
+  };
+  await page.echoChatMessage({ currentTarget: { dataset: { id: 3 } } });
+  assert.equal(calls.at(-1).phraseId, 22);
+  assert.equal(calls.at(-1).chatAfter, 3);
+  assert.equal(d.chatPreview.canEcho, false);
+  page.openChatQuickDock();
+  assert.deepEqual(d.chatDockPhrases.map(p => p.text), ["快点呀", "等我一下", "再喊一位"]);
+  assert.deepEqual(d.chatDockStickers.map(p => p.sticker), [19, 2, 7, 1]);
+  page.openTableChat({ currentTarget: { dataset: { dock: "1" } } });
+  await flush();
+  assert.equal(d.chatUnread, 0);
+  assert.equal(d.chatDivider, 1);
+  assert.deepEqual(d.chatPages[0].items.map(p => p.phraseId), [22, 32, 33, 12, 34, 10]);
+  page.editChat(input("等我一下"));
+  page.receive({ ...lobby, version: 7, members: room.members }, { action: "ready" });
+  assert.equal(d.chatOpen, true);
+  assert.equal(d.chatPulse.statusText, "3/3 已准备 · 等房主开局");
+  page.dismissTableChat();
+  page.receive({ code: room.code, version: 7, now: Date.now(), messages: [msg(5, 2)] });
+  assert.equal(d.chatUnread, 1);
+  page.openChatQuickDock();
+  page.receive({ ...room, version: 8, chatId: lobby.chatId, voiceEpoch: 0,
+    hand: { ...room.hand, events: [{ kind: "deal", at: Date.now() }] } });
+  assert.equal(d.chatQuickOpen, false);
+  assert.equal(d.chatPreview, null);
+  assert.equal(d.chatLast, 5);
+  assert.equal(d.chatRows.length, 5);
+  assert.equal(d.chatUnread, 1);
+  assert.equal(d.chatDraft, "等我一下");
+  assert.equal(d.chatMeta[5].round, 0);
+  assert.deepEqual(d.chatBubbles, {});
+  page.receive({ code: room.code, version: 8, now: Date.now(), messages: [row(6, 2)] });
+  assert.equal(d.chatMeta[6].showRound, true);
+});
+
+test("房间聊天可以直达输入、给指定座位送表情，座位重排时清理旧互动", async t => {
+  const { page, room, calls } = setup(t, 5);
+  const d = page.data;
+  const lobby = { ...room, version: 6, hand: null, voiceEpoch: 6, messages: [row(1)] };
+  page.receive(lobby);
+  assert.equal(d.chatPreview.text, "消息1");
+  assert.deepEqual(d.chatBubbles, {});
+  page.api.send = async cmd => {
+    calls.push(cmd);
+    if (cmd.action === "sync") return { code: lobby.code, version: 6, now: Date.now() };
+    return { messages: [{ id: cmd.chatAfter + 1, seat: room.me, at: Date.now(), text: cmd.text, sticker: cmd.sticker, chatTarget: cmd.chatTarget }] };
+  };
+  const tap = dataset => ({ currentTarget: { dataset } });
+  page.openTableChat(tap({ compose: "1" }));
+  await flush();
+  assert.equal(d.chatFocus, true);
+  assert.equal(d.chatTab, "");
+  page.editChat(input("到齐了吗"));
+  await page.sendChatText();
+  assert.equal(d.chatPreview.text, "到齐了吗");
+  page.dismissTableChat();
+  page.openChatReactions(tap({ i: 4 }));
+  await page.sendChatReaction(tap({ sticker: 7 }));
+  assert.equal(calls.at(-1).chatTarget, 4);
+  assert.equal(d.chatPreview.canEcho, false);
+  assert.match(d.chatPreview.text, /牌友4/);
+  assert.equal(d.chatBubbles[4].seat, 1);
+  assert.ok(d.chatBubbles[4].dy < 0);
+  page.openChatReactions(tap({ i: 3 }));
+  page.receive({ ...lobby, version: 7, voiceEpoch: 7, messages: [], members: room.members.slice(0, 4) });
+  assert.equal(d.chatRecipient, null);
+  assert.equal(d.chatPreview, null);
+  assert.deepEqual(d.chatRows, []);
+  page.receive({ ...lobby, version: 8, me: -1, viewer: room.members[1] });
+  assert.equal(d.chatReady, false);
+  page.openTableChat();
+  assert.equal(d.chatOpen, false);
 });

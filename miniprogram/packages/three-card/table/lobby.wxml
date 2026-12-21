@@ -1,5 +1,6 @@
 <import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
+<import src="./chat-art.wxml" />
 <import src="../holdem/cards.wxml" />
 <view class="lobby-header">
   <view class="lobby-header-main">
@@ -47,7 +48,7 @@
         <view class="lobby-qr-stage">
           <view wx:for="{{['tl','tr','bl','br']}}" wx:key="*this" class="lobby-qr-corner lobby-qr-{{item}}" aria-hidden="true"/>
           <image wx:if="{{qrImage}}" class="lobby-qr-img" src="{{qrImage}}" data-src="{{qrImage}}" mode="aspectFit" binderror="useLocalCode"/>
-          <canvas wx:elif="{{qrLocal && !sheet}}" canvas-id="battlePreview" class="battle-preview"/>
+          <canvas wx:elif="{{qrLocal && !sheet}}" hidden="{{chatOpen || chatQuickOpen || !!chatRecipient}}" canvas-id="battlePreview" class="battle-preview"/>
           <text wx:else class="lobby-qr-placeholder">{{qrFailed ? '生成失败' : qrLocal ? '备用码' : '生成中…'}}</text>
         </view>
         <view class="lobby-qr-hint">
@@ -58,27 +59,35 @@
     </block>
   </view>
 </view>
-<view wx:else class="lobby-ticket lobby-guest-ticket" data-key="code" bindtap="copy" aria-role="button" aria-label="复制房间码">
-  <view class="lobby-guest-ticket-copy">
-    <text class="lobby-code-label">{{!holdem && wait.viewer ? (wait.open ? '正在入座' : '旁观中') : '已加入房间'}} · 房间码</text>
-    <text class="lobby-code-value">{{formattedCode}}</text>
+<view wx:else class="lobby-ticket lobby-guest-pass">
+  <view class="lobby-guest-ticket" data-key="code" bindtap="copy" aria-role="button" aria-label="复制房间码">
+    <view class="lobby-guest-ticket-copy">
+      <text class="lobby-code-label">{{!holdem && wait.viewer ? (wait.open ? '正在入座' : '旁观中') : '已加入房间'}} · 房间码</text>
+      <view class="lobby-guest-code"><text class="lobby-code-value">{{formattedCode}}</text><view class="lobby-icon lobby-icon-copy-blue"/></view>
+    </view>
+    <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
+    <image wx:else class="config-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
   </view>
-  <text class="lobby-guest-pill">{{region.title}}</text>
+  <button class="lobby-guest-rules" bindtap="open" data-sheet="rules" hover-class="fb-tap-row">
+    <text>{{holdem ? '盲注 ' + (rules.bigBlind / 2) + ' / ' + rules.bigBlind : betRuleLabel}}</text>
+    <view>封顶 <text>{{holdem ? rules.cap : cap}} 分</text></view>
+    <text>{{holdem ? (rules.turnSeconds ? '每回合 ' + rules.turnSeconds + ' 秒' : '不限时') : '每回合 30 秒'}}</text>
+    <text class="config-more">规则 ›</text>
+  </button>
 </view>
 
-<view wx:if="{{holdem}}" class="room-config">
+<view wx:if="{{holdem && host}}" class="room-config">
   <button class="config-entry" bindtap="open" data-sheet="rules" hover-class="fb-tap-btn">
     <template is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
     <view class="config-summary">每人每轮封顶 <text>{{rules.cap}} 分</text><view>盲注 {{rules.bigBlind / 2}} / {{rules.bigBlind}} · {{rules.turnSeconds ? rules.turnSeconds + ' 秒' : '不限时'}}</view></view>
     <view class="config-more">玩法规则 ›</view>
   </button>
 </view>
-<view wx:else class="room-config">
-  <button class="config-entry" bindtap="openConfigEntry" data-sheet="rules" hover-class="fb-tap-btn" aria-label="{{host ? '修改配置' : '玩法规则'}}">
+<view wx:elif="{{!holdem && (host || configNotice)}}" class="room-config">
+  <button wx:if="{{host}}" class="config-entry" bindtap="openConfigEntry" data-sheet="rules" hover-class="fb-tap-btn" aria-label="修改配置">
     <image class="config-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
     <view class="config-summary">{{betRuleLabel}} · 封顶 <text>{{cap}} 分</text><view>{{limit}} 人局 · 每回合 30 秒</view></view>
-    <view wx:if="{{host}}" class="config-edit"><view class="config-pen" aria-hidden="true"/>修改配置</view>
-    <view wx:else class="config-more">玩法规则 ›</view>
+    <view class="config-edit"><view class="config-pen" aria-hidden="true"/>修改配置</view>
   </button>
   <button wx:if="{{configNotice && (!host || configNotice.readers.length)}}" class="config-receipt" bindtap="viewRoomConfig" hover-class="fb-tap-row">
     <block wx:if="{{host}}">
@@ -102,7 +111,9 @@
   </view>
 </view>
 <view class="lobby-seat-grid">
-  <view wx:for="{{members}}" wx:key="id" class="lobby-seat-card {{item.i === me ? 'lobby-seat-self' : ''}}">
+  <view wx:for="{{members}}" wx:key="id" class="lobby-seat-card {{item.i === me ? 'lobby-seat-self' : ''}}"
+    data-i="{{item.i}}" bindtap="openChatReactions" hover-class="{{chatReady && item.i !== me ? 'fb-tap-card' : 'none'}}"
+    aria-label="{{item.name}}{{chatReady && item.i !== me ? '，点击互动' : ''}}">
     <view class="member-face">
       <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
     </view>
@@ -114,6 +125,14 @@
       <view class="lobby-seat-status">
         <view class="lobby-seat-dot {{item.ready ? '' : 'unready'}}"/>
         <text>{{item.i === 0 ? '房主 · 就位' : item.ready ? '已准备' : '未准备'}}</text>
+      </view>
+    </view>
+    <view wx:if="{{chatBubbles[item.i]}}" class="lobby-seat-stamp">
+      <view class="{{chatBubbles[item.i].chatTarget != null ? 'chat-toss' : ''}}"
+        style="--from-x:{{chatBubbles[item.i].dx || 0}}rpx;--from-y:{{chatBubbles[item.i].dy || 0}}rpx">
+        <view class="chat-motion chat-motion-{{chatBubbles[item.i].motion}}">
+          <template is="chat-art" data="{{art,n:chatBubbles[item.i].sticker || chatBubbles[item.i].quickSticker}}"/>
+        </view>
       </view>
     </view>
   </view>
@@ -136,3 +155,7 @@
   <text wx:elif="{{rounds.length}}">已完成 {{rounds.length}} 局</text>
 </view>
 <text class="lobby-footnote-center">{{holdem ? '全员连续 10 分钟无操作，房间将自动关闭' : '10 分钟无人操作将散房，已完成的牌局按 1 分 1 金币结算'}}</text>
+<block wx:if="{{chatReady}}">
+  <view class="lobby-chat-space"/>
+  <include src="./chat.wxml"/>
+</block>

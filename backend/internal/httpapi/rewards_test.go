@@ -219,3 +219,66 @@ func TestAdminPointsDeductionsAndLedger(t *testing.T) {
 	requestJSON[object](t, c, "GET", target+"/ledger", "", f.VIPToken, 403)
 	requestJSON[object](t, c, "POST", target, deduct, f.VIPToken, 403)
 }
+
+func TestAddGuideHTTP(t *testing.T) {
+	f := newAdminUsersTestServer(t)
+	ctx, db := context.Background(), f.Store.MiniAdmin()
+	c, url := f.Server.Client(), f.Server.URL+rewardsPath+"/add-guide"
+	home := f.Server.URL + "/api/v1/miniprogram/templates/account.addGuide?contract=3&placement=home"
+	points := strings.Replace(home, "placement=home", "placement=points", 1)
+	get := func(url, token string, status int) {
+		t.Helper()
+		requestJSON[map[string]any](t, c, "GET", url, "", token, status)
+	}
+	post := func(body, token string, status int) miniadmin.AddGuideResult {
+		t.Helper()
+		return requestJSON[miniadmin.AddGuideResult](t, c, "POST", url, body, token, status)
+	}
+	const start = `{"added":false,"placement":"home"}`
+	const finish = `{"added":true,"placement":"points"}`
+	get(home, "", 200)
+	get(points, "", 401)
+	get(points, f.MemberToken, 200)
+	post(start, "", 401)
+	for _, bad := range []string{`{"placement":"home"}`, `{"added":true,"placement":"profile"}`, `{"added":true,"placement":"home","amount":999}`, `{"added":true,"placement":"home","userId":"other"}`} {
+		post(bad, f.MemberToken, 400)
+	}
+	post(start, f.MemberToken, 200)
+	if r := post(finish, f.VIPToken, 200); r.Claimed || r.Gain != 0 {
+		t.Fatal(r)
+	}
+	revision := 0
+	update := func(enabled, maintenance bool, audience string, placements ...string) {
+		t.Helper()
+		feature, err := db.UpdateFeature(ctx, "add-guide", f.AdminID, revision, miniadmin.FeatureSettings{
+			Enabled: enabled, Maintenance: maintenance, Audience: audience, VisiblePlacements: placements,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision = feature.Revision
+	}
+	update(false, false, "all", "home", "points")
+	get(home, "", 403)
+	post(finish, f.MemberToken, 403)
+	update(true, true, "all", "home", "points")
+	get(points, f.MemberToken, 503)
+	post(finish, f.MemberToken, 403)
+	update(true, false, "vip", "points")
+	get(home, f.VIPToken, 403)
+	get(points, f.MemberToken, 403)
+	post(start, f.VIPToken, 403)
+	post(finish, f.MemberToken, 403)
+	post(`{"added":false,"placement":"points"}`, f.VIPToken, 200)
+	if r := post(finish, f.VIPToken, 200); !r.Claimed || r.Gain != 500 || r.Balance != 500 {
+		t.Fatal(r)
+	}
+	update(true, false, "signed_in", "home", "points")
+	get(home, "", 403)
+	if r := post(finish, f.MemberToken, 200); !r.Claimed || r.Gain != 500 || r.Balance != 500 {
+		t.Fatal(r)
+	}
+	if r := post(finish, f.VIPToken, 200); !r.Claimed || r.Gain != 0 {
+		t.Fatal(r)
+	}
+}

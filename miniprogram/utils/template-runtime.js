@@ -41,10 +41,10 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
     if (itemsTask && itemsTask.abort) itemsTask.abort();
     itemsTask = null;
     // Room links can require a signed-in origin without having a login flow of their own.
-    const goHome = entry.feature && (status === "hidden" || (status === "login" && !entry.login));
+    const goHome = !entry.embedded && entry.feature && (status === "hidden" || (status === "login" && !entry.login));
     if (goHome && pendingHome) return;
     pendingHome = null;
-    const message = goHome ? "" : messages[status] || "";
+    const message = goHome || (entry.embedded && status !== "maintenance") ? "" : messages[status] || "";
     if (sections) onClear(status, message);
     else host.setData({ ...initial, ...reset(), templateMessage: message });
     if (goHome) {
@@ -54,7 +54,7 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
       };
       pendingHome = fail;
       returnToTab("/pages/index/index", undefined, fail);
-    } else if (expired && (status === "login" || (status === "expired" && getAccessToken()))) {
+    } else if (!entry.embedded && expired && (status === "login" || (status === "expired" && getAccessToken()))) {
       expired();
     }
   }

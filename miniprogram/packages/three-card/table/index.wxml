@@ -116,6 +116,7 @@
       <include src="./lobby.wxml" />
       <view class="lobby-dock-clearance"/>
       <view class="lobby-dock">
+        <block wx:if="{{chatReady && !chatOpen}}"><include src="./lobby-chat.wxml"/></block>
         <block wx:if="{{wait.viewer}}">
           <button class="lobby-hero-btn lobby-btn-share-ready" disabled>{{wait.open ? '正在入座…' : '牌桌已满'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">

@@ -669,7 +669,7 @@ Page(
       if (sheet !== "poll" || !patch.hand?.rematch || !patch.hand.poll.canReply || patch.hand.poll.id !== this.data.exitPoll) {
         patch.exitPoll = 0;
       }
-      if (first || !h || sheet || (changedTurn && h.turn < 0)) {
+      if (first || (!h && prev) || sheet || (changedTurn && h.turn < 0)) {
         patch.voicePanel = false;
         if (this.data.chatOpen || this.data.chatQuickOpen || this.data.chatRecipient) Object.assign(patch, chatClosed);
       } else if (changedTurn && h.turn === room.me) {

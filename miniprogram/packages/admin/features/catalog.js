@@ -27,6 +27,7 @@ const entries = {
   "gift-ledger": { group: "tools", icon: "illustrations/gift-ledger-entry.png", terms: "rqb renqingbu" },
   holidays: { group: "tools", icon: "illustrations/holiday-entry.png", terms: "jjrdjs jiejiaridaojishi" },
   feedback: { group: "other", icon: "illustrations/feedback-entry.png", terms: "意见建议 客服 gnfk gongnengfankui" },
+  "add-guide": { group: "other", terms: "收藏 添加 500积分 积分 tjxcx wdxcx tianjia wodexiaochengxu" },
   website: { group: "other", icon: "/assets/icons/funbox-logo.png", terms: "官网 网站 funbox gdwybgn gengduowangyebangongneng" },
 };
 const order = new Map(Object.keys(entries).map((id, index) => [id, index]));

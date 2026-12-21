@@ -26,6 +26,7 @@ const emptyDraft = { amount: "", amountError: "", pointsReason: "", hasReason: f
 
 function ledgerEntry(entry) {
   const label = entry.source === "admin" ? (entry.delta < 0 ? "管理员扣除" : "管理员充值")
+    : entry.source === "add-guide" ? "添加到「我的小程序」"
     : entry.theme ? "兑换 · " + (THEME_LABELS[entry.theme] || entry.theme) : "每日签到奖励";
   return { ...entry, label, date: formatDate(entry.createdAt) };
 }

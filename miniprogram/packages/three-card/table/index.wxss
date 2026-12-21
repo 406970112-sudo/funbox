@@ -5,6 +5,7 @@
 @import "./bonus.wxss";
 @import "./voice.wxss";
 @import "./chat.wxss";
+@import "./lobby-chat.wxss";
 @import "./countdown.wxss";
 @import "./config.wxss";
 

@@ -3,7 +3,8 @@
 
 <template name="entry-icon">
   <view class="entry-icon entry-icon--{{item.id}}" aria-hidden="true">
-    <view wx:if="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
+    <view wx:if="{{item.id === 'add-guide'}}" class="guide-coin">★</view>
+    <view wx:elif="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
       <fb-asset class="art-atlas" src="{{item.icon}}" mode="scaleToFill" />
     </view>
     <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
@@ -166,7 +167,7 @@
               <view class="sheet-section admin-split">
                 <view class="admin-grow">
                   <text class="admin-item-title">开启入口</text>
-                  <text class="admin-meta">{{draft.enabled ? '关闭后所有位置均隐藏，保留业务数据' : '重新开启后，下方设置才会生效'}}</text>
+                  <text class="admin-meta">{{feature.rewardHint || (draft.enabled ? '关闭后所有位置均隐藏，保留业务数据' : '重新开启后，下方设置才会生效')}}</text>
                 </view>
                 <switch class="admin-switch" aria-label="开启入口" color="#2d5bff" checked="{{draft.enabled}}" disabled="{{busy}}" bindchange="changeEnabled" />
               </view>
@@ -194,7 +195,7 @@
               <view class="sheet-section admin-split">
                 <view class="admin-grow">
                   <text class="admin-item-title">维护停用</text>
-                  <text class="admin-meta">{{feature.id === 'mahjong' || feature.id === 'poker' || feature.id === 'general' ? '暂停创建新牌局，进行中的牌局可继续' : '打开此功能时提示维护中'}}</text>
+                  <text class="admin-meta">{{feature.maintenanceHint}}</text>
                 </view>
                 <switch class="admin-switch" aria-label="维护停用" color="#2d5bff" checked="{{draft.maintenance}}" disabled="{{busy}}" bindchange="changeMaintenance" />
               </view>

@@ -22,7 +22,7 @@
             <view class="admin-field admin-split">
               <view class="admin-grow">
                 <text class="admin-item-title">{{region.title}}</text>
-                <text class="admin-meta">关闭后将在小程序各位置隐藏入口，业务数据会保留</text>
+                <text class="admin-meta">{{feature.rewardHint || ('关闭后将在小程序各位置隐藏入口，业务数据会保留')}}</text>
               </view>
               <switch class="admin-switch" aria-label="展示功能入口" color="#2d5bff" checked="{{draft.enabled}}" disabled="{{busy}}" bindchange="changeEnabled" />
             </view>
@@ -78,7 +78,7 @@
             <view class="admin-field admin-split {{draft.enabled ? '' : 'admin-field--dimmed'}}">
               <view class="admin-grow">
                 <text class="admin-item-title">维护停用</text>
-                <text class="admin-meta">{{feature.id === 'mahjong' || feature.id === 'poker' || feature.id === 'general' ? '暂停创建新牌局，进行中的牌局可继续' : '打开此功能时提示维护中'}}</text>
+                <text class="admin-meta">{{feature.maintenanceHint}}</text>
               </view>
               <switch class="admin-switch" aria-label="维护停用" color="#2d5bff" checked="{{draft.maintenance}}" disabled="{{busy}}" bindchange="changeMaintenance" />
             </view>

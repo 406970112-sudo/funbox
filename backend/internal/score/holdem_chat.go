@@ -23,7 +23,7 @@ func (r *holdemRoom) messages(ctx context.Context, tx *sql.Tx, c HoldemCommand) 
 // Retain a keyed digest beyond the last 60 message bodies. The read cursor is
 // independent of the message ID, so retries can also fetch later messages.
 func (s *Service) sendHoldemChat(ctx context.Context, tx *sql.Tx, r *holdemRoom, actor string, c HoldemCommand, now int64) (bool, error) {
-	seat, err := r.mediaSeat(actor)
+	seat, err := r.chatSeat(actor)
 	if err != nil || seat.Epoch != c.VoiceEpoch {
 		return false, ErrForbidden
 	}

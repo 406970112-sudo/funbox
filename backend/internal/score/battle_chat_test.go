@@ -97,8 +97,8 @@ func TestBattleChatLifecycle(t *testing.T) {
 		play(actor, "join", BattleCommand{Name: actor, Invite: invite})
 		play(actor, "ready", BattleCommand{Yes: true})
 	}
-	if _, _, err := s.SendBattleChat(ctx, "a", cmd); !errors.Is(err, ErrForbidden) {
-		t.Fatal("lobby can chat", err)
+	if _, _, err := s.SendBattleChat(ctx, "outsider", cmd); !errors.Is(err, ErrForbidden) {
+		t.Fatal("outsider can chat", err)
 	}
 	play("a", "start", BattleCommand{})
 	for i := 1; i <= battleChatLimit+3; i++ {
@@ -156,7 +156,7 @@ func TestChatPhraseGames(t *testing.T) {
 	for _, holdem := range []bool{false, true} {
 		for id := 1; id <= len(chatPhrases); id++ {
 			body, icon, err := chatContent(id, "", 0, true, holdem)
-			allowed := id <= 22 || (id <= 25 && !holdem) || (id >= 26 && holdem)
+			allowed := id <= 22 || id >= 32 || (id <= 25 && !holdem) || (id >= 26 && holdem)
 			if !allowed {
 				if !errors.Is(err, ErrInvalidInput) {
 					t.Fatalf("wrong game holdem=%t id=%d err=%v", holdem, id, err)
@@ -201,4 +201,49 @@ func TestBattleChatReaction(t *testing.T) {
 	send(cmd, ErrActionIDReused)
 	cmd.ChatTarget = nil
 	send(cmd, ErrActionIDReused)
+}
+
+func TestBattleLobbyChat(t *testing.T) {
+	ctx := context.Background()
+	g := &waitTable{t: t, s: newTestService(t)}
+	host := g.send("A", BattleCommand{Action: "create", Limit: 4, Cap: 10, Title: "牌友", Name: "A", Password: "1234"})
+	g.code, g.invite = host.Code, host.Invite
+	if !host.ChatEnabled || host.ChatID == "" {
+		t.Fatal("missing lobby chat")
+	}
+	if _, err := g.s.BattleVoiceSeat(ctx, "A", g.code); !errors.Is(err, ErrForbidden) {
+		t.Fatal("voice before deal", err)
+	}
+	var after int64
+	cmd := BattleCommand{Code: g.code, RequestID: "hello", PhraseID: 33, ChatAfter: &after, VoiceEpoch: host.VoiceEpoch}
+	if batch, _, err := g.s.SendBattleChat(ctx, "A", cmd); err != nil || len(batch) != 1 || batch[0].Text != "再喊一位" {
+		t.Fatal(batch, err)
+	}
+	for _, name := range []string{"B", "C", "D"} {
+		guest := g.send(name, BattleCommand{Action: "join", Invite: g.invite, Name: name, ChatAfter: &after})
+		if !guest.ChatEnabled || guest.ChatID != host.ChatID || len(guest.Messages) != 1 {
+			t.Fatal("joining lost chat", guest.Messages)
+		}
+	}
+	g.send("B", BattleCommand{Action: "leave"})
+	lobby := g.send("A", BattleCommand{Action: "sync", ChatAfter: &after})
+	if lobby.VoiceEpoch == host.VoiceEpoch || len(lobby.Messages) != 0 {
+		t.Fatal("chat carried over a seat change")
+	}
+	if _, _, err := g.s.SendBattleChat(ctx, "C", cmd); !errors.Is(err, ErrForbidden) {
+		t.Fatal("stale target accepted", err)
+	}
+	target := 0
+	cmd.VoiceEpoch, cmd.Sticker, cmd.PhraseID, cmd.ChatTarget = lobby.VoiceEpoch, 7, 0, &target
+	if batch, targets, err := g.s.SendBattleChat(ctx, "C", cmd); err != nil || len(targets) != 3 || len(batch) != 1 || batch[0].Seat != 1 {
+		t.Fatal(batch, targets, err)
+	}
+	for _, name := range []string{"C", "D"} {
+		g.send(name, BattleCommand{Action: "ready", Yes: true})
+	}
+	g.send("A", BattleCommand{Action: "start"})
+	table := g.send("D", BattleCommand{Action: "sync", ChatAfter: &after})
+	if table.ChatID != host.ChatID || table.VoiceEpoch != lobby.VoiceEpoch || len(table.Messages) != 1 || table.Messages[0].Sticker != 7 {
+		t.Fatal("deal lost lobby message", table.Messages)
+	}
 }

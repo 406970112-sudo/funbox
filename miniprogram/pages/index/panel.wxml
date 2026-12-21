@@ -24,6 +24,7 @@
     </view>
   </view>
 
+  <fb-add-guide active="{{active}}" placement="home" />
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->

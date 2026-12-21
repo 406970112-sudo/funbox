@@ -279,7 +279,7 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 		}
 		v = r.view(actor, now)
 		if c.Action == "ticket" && (v.Left || r.terminal()) || c.Action == "qr" && (v.Invite == "" || r.Phase != "waiting" || len(r.Seats) >= r.Limit) ||
-			c.Action == "voice" && (!v.ChatEnabled || v.VoiceEpoch != c.VoiceEpoch) {
+			c.Action == "voice" && (r.Phase == "waiting" || !v.ChatEnabled || v.VoiceEpoch != c.VoiceEpoch) {
 			return reject(ErrForbidden)
 		}
 	}

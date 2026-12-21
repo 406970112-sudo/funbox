@@ -74,6 +74,18 @@
     "noCover": true
   },
   {
+    "key": "account.addGuide",
+    "route": "components/add-guide/index",
+    "title": "「我的小程序」添加引导",
+    "group": "账号与设置",
+    "feature": "add-guide",
+    "positions": ["home", "points"],
+    "origins": { "points": { "feature": "add-guide", "position": "points", "login": true } },
+    "embedded": true,
+    "ownerOnly": true,
+    "noCover": true
+  },
+  {
     "key": "score.history",
     "route": "pages/game-history/index",
     "title": "最近战绩",

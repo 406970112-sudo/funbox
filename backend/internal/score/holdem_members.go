@@ -120,7 +120,10 @@ func (r *holdemRoom) addSeat(id int) {
 	r.Seats = append(r.Seats, id)
 	r.Watchers = removeHoldemID(r.Watchers, id)
 	r.Queue = removeHoldemID(r.Queue, id)
-	r.Epoch++
+	// Appending in the lobby leaves every existing message seat intact.
+	if r.Epoch == 0 || r.Phase != "waiting" {
+		r.Epoch++
+	}
 	if len(r.Seats) == r.Limit {
 		for _, w := range r.Watchers {
 			r.People[w].Full = true

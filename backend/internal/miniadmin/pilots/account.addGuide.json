@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.addGuide",
+  "blocks": [
+    {"type":"guest","title":"先登录，再添加到「我的小程序」","subtitle":"自动到账 · 限一次","label":"去登录","onTap":"openLogin"},
+    {"type":"member","title":"添加到「我的小程序」","subtitle":"自动到账 · 限一次","label":"查看步骤","onTap":"showSteps"},
+    {"type":"steps","title":"点右上角 ··· 选择「添加到我的小程序」","subtitle":"自动到账 · 每个账号限一次"}
+  ]
+}

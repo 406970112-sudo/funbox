@@ -1,0 +1,42 @@
+<import src="/templates/battle-avatar.wxml" />
+<import src="./chat-art.wxml" />
+<view class="lobby-chat">
+  <view class="lobby-chat-head">
+    <button class="lobby-chat-title" bindtap="openTableChat" bindlongpress="openChatQuickDock" hover-class="fb-tap-btn"
+      aria-label="房间聊天，{{chatUnread}} 条未读{{chatCanSend ? '，有草稿' : ''}}，长按速发">
+      <template is="chat-art" data="{{art}}"/>
+      <text>房间聊天</text>
+      <text wx:if="{{chatUnread}}" class="chat-badge">{{chatUnread}}</text>
+      <text wx:elif="{{chatCanSend}}" class="chat-badge chat-saved">草稿</text>
+      <view class="bar-arrow expanded" aria-hidden="true"/>
+    </button>
+    <button wx:if="{{!quickOnly}}" class="lobby-chat-type" bindtap="openTableChat" data-compose="1" hover-class="fb-tap-btn">
+      <image src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>{{chatDraft ? '续写' : '聊两句'}}
+    </button>
+    <button class="lobby-chat-speed {{chatQuickOpen ? 'chat-raised' : ''}}" bindtap="openChatQuickDock"
+      hover-class="fb-tap-btn" aria-expanded="{{chatQuickOpen}}">
+      <view class="chat-quick-label">
+        <view wx:if="{{chatQuickOpen}}" class="bar-arrow" aria-hidden="true"/>
+        <view wx:else class="chat-flash" aria-hidden="true"/>
+        <text>{{chatQuickOpen ? '收起' : '速发'}}</text>
+      </view>
+    </button>
+  </view>
+  <view class="lobby-chat-ticker" aria-live="polite">
+    <button class="lobby-chat-preview" bindtap="openTableChat" hover-class="fb-tap-row">
+      <block wx:if="{{chatPreview}}">
+        <view class="lobby-chat-faces">
+          <template wx:for="{{chatPreview.seats}}" wx:key="*this" wx:if="{{index < 2}}" is="battle-avatar"
+            data="{{p:members[item],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'lobby-chat-face'}}"/>
+        </view>
+        <text class="lobby-chat-names">{{chatPreview.seats[0] === me ? '我' : members[chatPreview.seats[0]].name}}<block wx:if="{{chatPreview.seats.length > 1}}">、{{chatPreview.seats[1] === me ? '我' : members[chatPreview.seats[1]].name}}</block></text>
+        <template wx:if="{{chatPreview.quickSticker || chatPreview.sticker}}" is="chat-art" data="{{art,n:chatPreview.quickSticker || chatPreview.sticker}}"/>
+        <text class="lobby-chat-body">{{chatPreview.text || chatStickers[chatPreview.sticker - 1]}}</text>
+        <text wx:if="{{chatPreview.seats.length > 1}}" class="lobby-chat-times">×{{chatPreview.seats.length}}</text>
+      </block>
+      <text wx:else class="lobby-chat-empty">和房间里的牌友打个招呼吧</text>
+    </button>
+    <button wx:if="{{chatPreview.canEcho}}" class="lobby-chat-echo" data-id="{{chatPreview.id}}"
+      catchtap="echoChatMessage" hover-class="chat-pressed" aria-label="跟发同款消息">+1</button>
+  </view>
+</view>

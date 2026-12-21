@@ -16,6 +16,7 @@ const PLACEMENTS = {
   "room-join": ["home", "score"],
   "room-resume": ["home"],
   website: ["home"],
+  "add-guide": ["home", "points"],
   "game-history": ["profile"],
   feedback: ["profile"],
   "gift-ledger": ["discover", "recent"],

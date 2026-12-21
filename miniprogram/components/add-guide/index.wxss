@@ -1,0 +1,28 @@
+@import "./coin.wxss";
+.home { margin-top: 20rpx; }
+.points { margin-bottom: 20rpx; }
+.strip {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 100rpx;
+  padding-left: 20rpx;
+  border-radius: 26rpx;
+  color: #1b2a45;
+  background: #f1f6ff;
+}
+.points .strip, .steps { background: #fff; }
+.steps { box-shadow: 0 6rpx 22rpx rgba(37,70,116,.08); }
+.copy { flex: 1; min-width: 0; padding: 10rpx 0 10rpx 16rpx; overflow-wrap: anywhere; }
+.headline { font-size: 26rpx; font-weight: 600; line-height: 36rpx; }
+.detail, .notice { color: #596986; font-size: 23rpx; line-height: 34rpx; }
+.detail { margin-top: 3rpx; }
+.notice { padding: 12rpx 20rpx; min-height: 0; }
+.reward { color: #ad5600; font-weight: 650; margin-right: 8rpx; }
+.action { font-size: 25rpx; font-weight: 600; color: #2756cc; margin-left: 8rpx; max-width: 28%; }
+.points .action { margin-right: 22rpx; }
+.close { flex: none; width: 76rpx; line-height: 96rpx; text-align: center; font-size: 36rpx; color: #65738a; }
+@media (max-width: 360px) {
+  .guide-coin { display: none; }
+  .copy { padding-left: 0; }
+}

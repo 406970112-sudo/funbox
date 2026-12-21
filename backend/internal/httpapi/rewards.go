@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"my-first-expo-app/backend/internal/miniadmin"
@@ -18,12 +20,48 @@ import (
 const rewardsPath = "/api/v1/miniprogram/points"
 
 func registerRewards(mux *http.ServeMux, s *Server) {
+	mux.HandleFunc("POST "+rewardsPath+"/add-guide", s.withAuth(s.withRateLimitedAPIPipeline("mini-points", s.observeAddGuide)))
 	for _, pattern := range []string{"GET " + rewardsPath, "POST " + rewardsPath + "/sign", "POST " + rewardsPath + "/redeem", "POST " + rewardsPath + "/pay/order", "POST " + rewardsPath + "/pay/query"} {
 		mux.HandleFunc(pattern, s.withAuth(s.withRateLimitedAPIPipeline("mini-points", s.rewards)))
 	}
 	mux.HandleFunc("GET "+rewardsPath+"/pay/notify", s.paymentPush)
 	mux.HandleFunc("POST "+rewardsPath+"/pay/notify", s.paymentPush)
 }
+
+func (s *Server) observeAddGuide(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var in struct {
+		Placement string `json:"placement"`
+		Added     *bool  `json:"added"`
+	}
+	if err := decodeJSONBody(r, &in); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	if in.Added == nil || (in.Placement != "home" && in.Placement != "points") {
+		writeJSON(w, 400, map[string]string{"error": "invalid_add_guide"})
+		return
+	}
+	db := s.authService.MiniAdmin()
+	if db == nil {
+		rewardError(w, nil)
+		return
+	}
+	account, _ := authenticatedUserFromContext(r.Context())
+	// withAuth has already authenticated this bearer. Never persist the token.
+	session := sha256.Sum256([]byte(strings.Fields(r.Header.Get("Authorization"))[1]))
+	result, err := db.ObserveAddGuide(r.Context(), account.ID, account.Role, in.Placement, session, *in.Added, time.Now())
+	if errors.Is(err, miniadmin.ErrGuideClosed) {
+		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
+		return
+	}
+	if err != nil {
+		rewardError(w, err)
+		return
+	}
+	writeJSON(w, 200, result)
+}
+
 func rewardError(w http.ResponseWriter, err error) {
 	status, detail := http.StatusServiceUnavailable, "暂时无法处理，请稍后再试"
 	switch {

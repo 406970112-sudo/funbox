@@ -170,7 +170,7 @@ func (s *Server) handleHoldem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	count := 0
-	if view.ChatEnabled {
+	if view.Hand != nil && view.ChatEnabled {
 		count = s.battleVoice.count(holdemVoiceKey(view.RoomID, view.VoiceEpoch))
 	}
 	if action == "sync" && !view.Left && view.Version == c.Version && c.Version > 0 && view.VoiceEpoch == c.VoiceEpoch {

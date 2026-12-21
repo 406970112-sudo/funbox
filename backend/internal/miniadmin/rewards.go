@@ -47,6 +47,15 @@ CREATE TABLE IF NOT EXISTS mini_points_topups (
  UNIQUE(operator_id,request_id)
 );
 CREATE INDEX IF NOT EXISTS mini_topups_latest ON mini_points_topups(user_id,id);
+CREATE TABLE IF NOT EXISTS mini_add_guide_pending (
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, session_key BLOB NOT NULL,
+ PRIMARY KEY(user_id,session_key)
+);
+CREATE TABLE IF NOT EXISTS mini_add_guide (
+ user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ created INTEGER NOT NULL, after_point_id INTEGER NOT NULL, after_topup_id INTEGER NOT NULL,
+ amount INTEGER NOT NULL DEFAULT 500 CHECK(amount=500)
+);
 CREATE TABLE IF NOT EXISTS mini_theme_orders (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), theme TEXT NOT NULL,
  openid TEXT NOT NULL, product TEXT NOT NULL, fen INTEGER NOT NULL CHECK(fen=10),
@@ -75,17 +84,21 @@ func migratePointsLedger(db *sql.DB) error {
 	}
 	if !hasDirection {
 		_, err = tx.Exec(`ALTER TABLE mini_points_topups ADD COLUMN direction INTEGER NOT NULL DEFAULT 1
-			CHECK(direction=1 OR (direction=-1 AND length(trim(reason))>0));
-			DROP VIEW IF EXISTS mini_points_ledger;`)
+			CHECK(direction=1 OR (direction=-1 AND length(trim(reason))>0));`)
 		if err != nil {
 			return err
 		}
 	}
-	// Preserve insertion order even for multiple adjustments and redemptions in one second.
-	_, err = tx.Exec(`CREATE VIEW IF NOT EXISTS mini_points_ledger AS
-		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id FROM mini_points
+	// A reward follows both the latest sign/redemption and the latest manual
+	// adjustment at that point, even when all three share a timestamp.
+	_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
+		CREATE VIEW mini_points_ledger AS
+		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id, 0 AS add_reward FROM mini_points
 		UNION ALL
-		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id FROM mini_points_topups`)
+		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0 FROM mini_points_topups
+		UNION ALL
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1
+		FROM mini_add_guide`)
 	if err != nil {
 		return err
 	}
@@ -160,8 +173,9 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	if err != nil {
 		return w, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,CASE WHEN topup_id > 0 THEN 'admin' ELSE '' END
-		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC LIMIT 100`, uid)
+	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,
+		CASE WHEN add_reward THEN 'add-guide' WHEN topup_id > 0 THEN 'admin' ELSE '' END
+		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, add_reward DESC LIMIT 100`, uid)
 	if err != nil {
 		return w, err
 	}

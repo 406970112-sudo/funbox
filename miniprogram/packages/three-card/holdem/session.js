@@ -414,7 +414,7 @@ const lifecycle = {
     patch.password = patch.host ? getHostRoomPassword(passwordKey) : "";
     patch.inviteStep = patch.inviteTitle = patch.error = "";
     patch.inviteOrigin = null;
-    patch.voiceAvailable = !!(wx.createWebAudioContext && wx.connectSocket && !r.voiceDisabled && r.chatEnabled);
+    patch.voiceAvailable = !!(wx.createWebAudioContext && wx.connectSocket && !r.voiceDisabled && r.hand && r.chatEnabled);
     const h = r.hand, was = old?.hand;
     const changed = turnKey(old) !== turnKey(r);
     const newVote = r.rematch && old?.rematch?.id !== r.rematch.id;
@@ -423,17 +423,14 @@ const lifecycle = {
     const wasActing = was?.turn === old?.me && !!was;
     const acting = !!h?.legal && !r.viewer;
     const closeForTurn = changed && acting;
-    const close = command && !["remove", "allowRejoin", "undoRemove"].includes(command.action) ||
-      patch.mode !== this.data.mode || newHand || finished || newVote || old?.rematch && !r.rematch ||
-      qrChanged && this.data.sheet === "qr" || changed && (acting || wasActing) ||
-      this.data.sheet === "rate" && !patch.canSettle;
-    const closeChat = command && !["remove", "allowRejoin", "undoRemove"].includes(command.action) ||
+    const closeChat = command && !["remove", "allowRejoin", "undoRemove", "ready"].includes(command.action) ||
       patch.mode !== this.data.mode || newHand || finished || newVote || old?.rematch && !r.rematch ||
       changed && wasActing || this.data.sheet === "rate" && !patch.canSettle;
+    const close = closeChat || closeForTurn || qrChanged && this.data.sheet === "qr";
     if (close) {
       clearTimeout(this.resultTimer);
       this.reading = null;
-      if (this.data.chatOpen && (closeChat || !closeForTurn)) this.dismissTableChat();
+      if (this.data.chatOpen && !(newHand && !was) && (closeChat || !closeForTurn)) this.dismissTableChat();
       Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, chatQuickOpen: false, chatRecipient: null, chatPeek: null, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
     } else if (this.data.sheet === "wait" && this.data.pickedCount) {
       const picked = {};

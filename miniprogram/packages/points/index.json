@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "积分中心",
   "enablePullDownRefresh": true,
-  "usingComponents": { "fb-role-cover": "/packages/role-covers/index" },
+  "usingComponents": { "fb-add-guide": "/components/add-guide/index", "fb-role-cover": "/packages/role-covers/index" },
   "componentPlaceholder": { "fb-role-cover": "view" }
 }

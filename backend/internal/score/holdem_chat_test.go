@@ -284,3 +284,54 @@ func TestHoldemChatReaction(t *testing.T) {
 	c.ChatTarget = nil
 	h.reject("B", c, ErrActionIDReused)
 }
+
+func TestHoldemLobbyChat(t *testing.T) {
+	h := newHoldemTestTable(t, 1, 4, 30)
+	initial := h.v
+	if !initial.ChatEnabled || initial.VoiceEpoch == 0 {
+		t.Fatal("missing lobby chat")
+	}
+	h.reject("A", h.command("voice"), ErrForbidden)
+	if _, err := h.s.HoldemVoiceSeat(h.ctx, "u:A", initial.RoomID); !errors.Is(err, ErrForbidden) {
+		t.Fatal("voice before deal", err)
+	}
+	var after int64
+	c := h.command("chat")
+	c.Text, c.QuickOnly, c.ChatAfter = "等等", true, &after
+	h.reject("A", c, ErrInvalidInput)
+	c.Text, c.PhraseID = "", 32
+	h.reject("Z", c, ErrForbidden)
+	if v := h.run("A", c); len(v.Messages) != 1 || v.Version != initial.Version || v.IdleUntil != initial.IdleUntil {
+		t.Fatal(v)
+	}
+	for _, actor := range []string{"B", "C", "D"} {
+		v := h.join(actor, actor)
+		if !v.ChatEnabled || v.VoiceEpoch != initial.VoiceEpoch || len(v.Messages) != 1 || v.Messages[0].Text != "等我一下" {
+			t.Fatal("append lost chat", v.Messages)
+		}
+	}
+	h.act("B", "leave")
+	lobby := h.act("A", "sync")
+	if lobby.VoiceEpoch == initial.VoiceEpoch || len(lobby.Messages) != 0 {
+		t.Fatal("seat change kept stale messages")
+	}
+	h.reject("C", c, ErrForbidden)
+	c = h.command("chat")
+	target := 0
+	c.Sticker, c.ChatTarget, c.ChatAfter = 2, &target, &after
+	if v := h.run("C", c); len(v.Messages) != 1 || v.Messages[0].Seat != 1 || len(v.ChatTargets) != 3 {
+		t.Fatal(v)
+	}
+	h.act("C", "ready")
+	h.act("D", "ready")
+	v := h.act("A", "start")
+	if v.VoiceEpoch != lobby.VoiceEpoch || len(v.Messages) != 1 || v.Messages[0].Sticker != 2 {
+		t.Fatal("deal lost lobby message", v.Messages)
+	}
+	after = 1
+	c = h.command("sync")
+	c.ChatAfter = &after
+	if v := h.run("D", c); len(v.Messages) != 0 {
+		t.Fatal("cursor replayed lobby message", v.Messages)
+	}
+}

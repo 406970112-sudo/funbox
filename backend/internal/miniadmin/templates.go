@@ -91,6 +91,7 @@ type Entry struct {
 	Login      bool
 	Permission string
 	OwnerOnly  bool
+	Embedded   bool
 	NoCover    bool
 	Movable    []string
 }

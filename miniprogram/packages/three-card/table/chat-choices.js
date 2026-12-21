@@ -36,6 +36,9 @@ const quick = [
   { phraseId: 29, text: "河杀", sticker: 9, game: "holdem" },
   { phraseId: 30, text: "平分底池", sticker: 2, game: "holdem" },
   { phraseId: 31, text: "慢打演我", sticker: 8, game: "holdem" },
+  { phraseId: 32, text: "等我一下", sticker: 22, lobby: true },
+  { phraseId: 33, text: "再喊一位", sticker: 21, lobby: true },
+  { phraseId: 34, text: "可以开啦", sticker: 6, lobby: true },
 ];
 
 const mini = [
@@ -67,6 +70,7 @@ const groups = {
   情绪: [1, 2, 4, 6, 8, 9, 11, 14, 17, 20, 21, 23, 24],
 };
 const scenarios = {
+  lobby: [22, 32, 33, 12, 34, 10],
   normal: [], urgent: [22, 9, 10], mine: [11, 12, 14, 13], folded: [19, 21, 16],
   ended: [1, 20, 18, 17], vote: [18, 17, 1, 20],
 };
@@ -76,7 +80,7 @@ const faces = stickerOrder.map((sticker, index) => ({
   sticker, index, key: "s" + sticker, text: stickers[sticker - 1], short: mini[sticker - 1],
 }));
 const gameOf = page => page.data.holdem ? "holdem" : "three";
-const validPhrase = (page, p) => !!p && (!p.game || p.game === gameOf(page));
+const validPhrase = (page, p) => !!p && (!p.game || p.game === gameOf(page)) && (!p.lobby || page.data.chatPulse.lobby);
 const recentLimit = 40;
 const unique = items => Array.from(new Set(items.filter(Boolean)));
 
@@ -129,6 +133,7 @@ function pinChatChoice(page, key) {
 }
 
 function sceneFor(pulse, left) {
+  if (pulse.lobby) return "lobby";
   if (pulse.vote) return "vote";
   if (pulse.ended) return "ended";
   if (pulse.folded) return "folded";
@@ -152,7 +157,8 @@ function choicesFor(page, scene) {
   const low = id => scene === "folded" && [11,12,13,15,23,24,25,26,27,28].includes(id);
   const words = rank(phrases.filter(p => validPhrase(page, p)), stats[game], "phraseId",
     [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11], low);
-  const icons = rank(faces, stats.faces, "sticker", [1,5,7,21,2,25,19,28,9,14]);
+  const lobby = scene === "lobby";
+  const icons = rank(faces, stats.faces, "sticker", lobby ? [19,2,7,1,21,22,24,6,25,28] : [1,5,7,21,2,25,19,28,9,14]);
   const pinned = words.concat(icons).find(p => p.key === stats.pins[game]);
   const pin = pinned && { ...pinned, pinned: true };
   const sorted = list => list.map(p => p === pinned ? pin : p);
@@ -160,7 +166,7 @@ function choicesFor(page, scene) {
   const recs = scenarios[scene].map(id => usual.find(p => p.phraseId === id && !p.pinned)).filter(Boolean);
   const rest = usual.filter(p => !p.pinned && !recs.includes(p) && !low(p.phraseId));
   const lead = pin?.phraseId ? [pin, ...recs.slice(0, 1)] : recs.slice(0, 2);
-  const dock = unique([...lead, ...rest, ...usual]).slice(0, 3);
+  const dock = unique([...lead, ...(lobby ? recs : []), ...rest, ...usual]).slice(0, 3);
   const hero = unique([...dock, ...recs, rest[0], rest.find(p => p.game), ...rest, ...usual]).slice(0, 6);
   const mark = p => recs.slice(0, 2).includes(p) ? { ...p, suggested: true } : p;
   const stickerList = unique([pin && !pin.phraseId && pin, ...sorted(icons)]);

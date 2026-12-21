@@ -16,15 +16,17 @@ function readView(file) {
 
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.length, 52);
+  assert.equal(pages.filter(p => !p.embedded).length, 52);
+  assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide"]);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
-  assert.equal(studio.pagesFor({ owner: true }).length, 52);
+  assert.equal(studio.pagesFor({ owner: true }).length, pages.length);
   assert.ok(studio.pagesFor({}).every(p => !p.ownerOnly));
   let definition;
   global.Page = page => { definition = page; };
+  global.Component = component => { definition = { data: component.data, ...component.methods }; };
   global.wx = { getStorageSync() {} };
-  t.after(() => { delete global.Page; delete global.wx; });
+  t.after(() => { delete global.Page; delete global.Component; delete global.wx; });
   for (const { key, route, noCover, movable = [] } of pages) {
     const spec = structuredClone(defaults[key]);
     assert.deepEqual(compile(print(spec), key), spec, key);
@@ -110,7 +112,7 @@ test("every feature-backed section page leaves a closed entry silently without l
       const start = page.onShow();
       await policy({ id: entry.feature, visiblePlacements: entry.positions, enabled: false });
       await start;
-      assert.deepEqual(redirects, ["/pages/index/index"]);
+      assert.deepEqual(redirects, entry.embedded ? [] : ["/pages/index/index"]);
       assert.equal(page.data.tplMessage, "");
       assert.equal(page.data.tpl, null);
       assert.deepEqual(events, []);

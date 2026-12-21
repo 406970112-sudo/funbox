@@ -54,6 +54,7 @@ var featureCatalog = []struct {
 	{"holidays", "节假日倒计时", []string{"home", "discover", "recent"}},
 	{"game-history", "最近战绩", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
+	{"add-guide", "「我的小程序」添加引导", []string{"home", "points"}},
 	{"website", "更多网页版功能", []string{"home"}},
 }
 

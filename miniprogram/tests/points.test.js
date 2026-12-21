@@ -232,6 +232,23 @@ test("points history distinguishes credits, deductions and daily rewards", async
   assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "管理员扣除", "每日签到奖励"]);
 });
 
+test("automatic add rewards refresh balance and recent history, including during another action", async t => {
+  const { page, wallet, calls } = setup(t);
+  page.onLoad({});
+  await page.onShow();
+  wallet.balance += 500;
+  wallet.history = [{ delta: 500, source: "add-guide" }];
+  await page.run(async () => {
+    page.onGuideAwarded();
+    assert.equal(calls.filter(route => route === "points").length, 1);
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.filter(route => route === "points").length, 2);
+  assert.equal(page.data.wallet.balance, 510);
+  assert.equal(page.data.recent[0].label, "添加到「我的小程序」");
+  assert.equal(page.data.signGain, 0);
+});
+
 test("sign-in toast excludes top-ups received since opening the wallet", async t => {
   const { page, wallet } = setup(t);
   let message;

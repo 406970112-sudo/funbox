@@ -22,6 +22,9 @@ function featureView(feature) {
     totalCount: placements.length,
     audienceLabel: AUDIENCE_LABELS[audience] || "所有人",
     audienceRestricted: audience !== "all",
+    rewardHint: feature.id === "add-guide" ? "登录后添加即赠 500 积分，每个账号限一次。关闭后暂停发放，已领记录保留" : "",
+    maintenanceHint: feature.id === "add-guide" ? "显示维护提示，暂停发放积分"
+      : ["mahjong", "poker", "general"].includes(feature.id) ? "暂停创建新牌局，进行中的牌局可继续" : "打开此功能时提示维护中",
     statusLabel: !feature.enabled ? "入口已关闭"
       : feature.maintenance ? "维护中" : visiblePlacements.length ? "已展示" : "未展示",
     tone: !feature.enabled ? "muted" : feature.maintenance ? "maintenance" : visiblePlacements.length ? "success" : "muted",
