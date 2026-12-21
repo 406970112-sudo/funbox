@@ -42,14 +42,15 @@
           </view>
           <view class="create-rule-list">
             <template is="room-rule-field" data="{{field:'antePoints', label:'底注', value:antePoints, unit:'分', disabled:creating}}" />
-            <template is="room-rule-field" data="{{field:'maxBetPoints', label:'单注封顶', value:maxBetPoints, unit:'分', disabled:creating}}" />
+            <template is="room-rule-field" data="{{field:'maxBetPoints', label:'基准封顶', value:maxBetPoints, unit:'分', disabled:creating}}" />
           </view>
-          <view class="create-caption create-rule-note">看牌后按 2 倍计分，首轮结束后可比牌。换算比例由房主在散场结算时设置。</view>
+          <view class="create-caption create-rule-note">首场房主先行动，之后上场赢家坐庄，下家先行动，按座号逆时针轮转。看牌后按基准的 2 倍计分。第二圈起可一对一比牌，基准封顶后才能申请全场比牌。</view>
         </view>
         <view class="create-card create-bonus">
           <view class="create-heading"><text>喜钱</text><text class="create-read">每人支付</text></view>
           <template is="room-rule-field" data="{{field:'baoziBonusPoints', label:'豹子', value:baoziBonusPoints, unit:'分', disabled:creating}}" />
           <template is="room-rule-field" data="{{field:'shunjinBonusPoints', label:'顺金', value:shunjinBonusPoints, unit:'分', disabled:creating}}" />
+          <view class="create-caption create-rule-note">首圈闷跟或闷加才可领喜钱。之后看牌或出局仍可领取，其他人都要支付。换算比例由房主在散场时设置。</view>
         </view>
         <template wx:if="{{editingField}}" is="room-create-editor" data="{{editor:roomEditor}}" />
       </view>

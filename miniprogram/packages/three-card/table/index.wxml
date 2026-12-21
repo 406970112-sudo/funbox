@@ -221,7 +221,8 @@
             <text wx:if="{{hand.rematch}}" class="seen {{item.status === '已同意' ? 'looked' : ''}}">{{item.status}}</text>
             <text wx:else class="seen {{fx.seats[item.i].seen ? 'looked' : ''}}">{{fx.seats[item.i].seen ? '已看' : '闷牌'}}</text>
             <view wx:if="{{duel && duel.target === item.i}}" class="compare-check" aria-hidden="true"/>
-            <template wx:if="{{chatBubbles[item.i] && !chatOpen && !sheet && !voicePanel && !moreOpen && !banners.length}}"
+            <!-- 气泡跟随消息计时，播报和弹层盖在上方，避免结束时重新挂载气泡。 -->
+            <template wx:if="{{chatBubbles[item.i]}}"
               is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
           </view>
           <view class="nameplate"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{fx.seats[item.i].balance}}</view>
@@ -321,7 +322,7 @@
         <view class="self {{hand.mine.acting ? 'acting' : ''}} {{fx.winnerSeats[me] ? 'win-bounce' : ''}}">
           <view class="portrait {{voice.speaking[me] ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[me] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
-            <view wx:if="{{chatBubbles[me] && !chatOpen && !sheet && !voicePanel && !moreOpen && !banners.length}}" class="chat-self-anchor">
+            <view wx:if="{{chatBubbles[me]}}" class="chat-self-anchor">
               <template is="seat-message" data="{{art, message:chatBubbles[me], labels:chatStickers, dealer:hand.dealer === me}}"/>
             </view>
             <template is="battle-avatar" data="{{p:hand.mine, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>

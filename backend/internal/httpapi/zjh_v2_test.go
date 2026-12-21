@@ -73,8 +73,9 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	action("early-pay", hostToken, "compare_pay", nil, http.StatusConflict)
 	action("early-proposal", hostToken, "showdown_propose", nil, http.StatusConflict)
 	action("first-host", hostToken, "follow", nil, http.StatusOK)
-	action("first-guest", guestToken, "follow", nil, http.StatusOK)
 	action("first-other", otherToken, "follow", nil, http.StatusOK)
+	action("first-guest", guestToken, "follow", nil, http.StatusOK)
+	action("below-cap", hostToken, "showdown_propose", nil, http.StatusConflict)
 	action("look", hostToken, "look", nil, http.StatusOK)
 	if h := object(t, room, "currentZhaJinHuaHand"); h["potPoints"] != float64(60) || h["currentTurnParticipantId"] != hostID {
 		t.Fatalf("looking charged or consumed turn: %v", h)
@@ -89,12 +90,11 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 		t.Fatalf("compare payment repeated: %v", h)
 	}
 	action("compare-tie", hostToken, "compare_result", map[string]any{"targetParticipantId": guestID, "outcome": "tie"}, http.StatusOK)
-	if h := object(t, room, "currentZhaJinHuaHand"); h["currentTurnParticipantId"] != guestID {
+	if h := object(t, room, "currentZhaJinHuaHand"); h["currentTurnParticipantId"] != otherID {
 		t.Fatalf("compare must advance from initiator: %v", h)
 	}
-	action("follow", guestToken, "follow", nil, http.StatusOK)
 	action("fold", otherToken, "fold", nil, http.StatusOK)
-	if h := object(t, room, "currentZhaJinHuaHand"); h["phase"] != "bonus" || h["winnerParticipantId"] != guestID || h["potPoints"] != float64(90) {
+	if h := object(t, room, "currentZhaJinHuaHand"); h["phase"] != "bonus" || h["winnerParticipantId"] != guestID || h["potPoints"] != float64(80) {
 		t.Fatalf("one survivor should await bonus: %v", h)
 	}
 	mutate(http.MethodPost, "/zha-jin-hua/hands", "premature-next", hostToken, nil, http.StatusConflict)
@@ -126,9 +126,13 @@ func TestScoreHTTPZJHV2RepeatedHandsAndMembership(t *testing.T) {
 	seat("admit", hostToken, newID, "admit", http.StatusOK)
 	seat("offer", hostToken, guestID, "offer_host", http.StatusOK)
 	seat("accept", guestToken, guestID, "accept_host", http.StatusOK)
+	opening := object(t, room, "nextZhaJinHuaOpening")
+	if opening["dealerParticipantId"] != guestID || opening["starterParticipantId"] != hostID {
+		t.Fatalf("host transfer changed the preview: %v", opening)
+	}
 	mutate(http.MethodPost, "/zha-jin-hua/hands", "old-host", hostToken, nil, http.StatusForbidden)
 	mutate(http.MethodPost, "/zha-jin-hua/hands", "next-hand", guestToken, nil, http.StatusCreated)
-	if h := object(t, room, "currentZhaJinHuaHand"); h["potPoints"] != float64(30) {
+	if h := object(t, room, "currentZhaJinHuaHand"); h["potPoints"] != float64(30) || h["currentTurnParticipantId"] != hostID || h["dealerParticipantId"] != guestID {
 		t.Fatalf("next roster includes departed player: %v", h)
 	}
 	newHand := object(t, room, "currentZhaJinHuaHand")["id"].(string)

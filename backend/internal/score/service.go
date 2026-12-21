@@ -1475,6 +1475,9 @@ func (s *Service) SettleRoom(ctx context.Context, actor Actor, meta CommandMeta,
 
 func (s *Service) loadRoomSnapshot(ctx context.Context, q queryer, roomID string) (RoomSnapshot, error) {
 	room, err := s.store.loadRoomSnapshot(ctx, q, roomID)
+	if room.ZhaJinHuaSettings.RulesVersion == 2 && room.CurrentZhaJinHuaHand == nil && (room.Status == RoomWaiting || room.Status == RoomActive) {
+		room.NextZhaJinHuaOpening = nextV2Opening(room)
+	}
 	if h := room.CurrentZhaJinHuaHand; h != nil && h.ShowdownVote != nil && !s.now().Before(h.ShowdownVote.ExpiresAt) {
 		// Resume the same turn on reads and writes, including after a restart.
 		h.Phase = "betting"

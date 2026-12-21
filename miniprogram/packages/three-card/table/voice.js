@@ -96,6 +96,8 @@ class TableVoice {
     const resized = this.size !== room.members.length;
     this.size = room.members.length;
     if (key !== this.key) {
+      this.dismissGuide();
+      this.guide = null;
       if (this.wanted) this.leave();
       this.key = key;
       this.me = room.me;
@@ -108,6 +110,43 @@ class TableVoice {
       this.render();
     }
     if (this.paused && key) this.connect();
+  }
+
+  // Both tables already tick while visible. Wait for a quiet turn before
+  // claiming, and never restart the five-second window when joining voice.
+  guideTick() {
+    const { data, room, api } = this.page;
+    if (!this.key || !data.voiceAvailable || data.mode !== "table" || !room?.hand) return;
+    if (this.guide && !this.guide.ready && !data.voiceGuide) return;
+    if (room.hand.turn < 0 || room.hand.turn === room.me || data.sheet || data.duel ||
+        data.moreOpen || data.chatOpen || data.chatQuickOpen || data.voicePanel || data.voiceHint || data.chatBubbles?.[room.me]) {
+      if (data.voiceGuide) this.dismissGuide();
+      return;
+    }
+    if (data.voiceGuide || data.banners?.length || data.voice.connecting || data.voice.opening) return;
+    if (!this.guide) return this.claimGuide(api, room);
+    this.guide.ready = false;
+    this.page.setData({ voiceGuide: true });
+    this.guideTimer = setTimeout(() => this.dismissGuide(), 5000);
+  }
+
+  async claimGuide(api, room) {
+    const claim = this.guide = { ready: false };
+    const seq = this.page.seq;
+    let result;
+    try {
+      result = await api.send({ action: "voiceGuide", code: room.code, voiceEpoch: room.voiceEpoch || 0 });
+    } catch {
+      return; // Never guess eligibility offline or retry on every clock tick.
+    }
+    if (!result?.show || claim !== this.guide || !this.page.live(seq) || this.page.api !== api) return;
+    claim.ready = true;
+    this.guideTick();
+  }
+
+  dismissGuide() {
+    clearTimeout(this.guideTimer);
+    if (this.page.data.voiceGuide) this.page.setData({ voiceGuide: false });
   }
 
   render() {
@@ -143,7 +182,10 @@ class TableVoice {
 
   tapRoom() {
     if (!this.key || !this.page.room?.hand || !this.page.live()) return;
-    if (this.joined) return this.page.setData({ voicePanel: true, moreOpen: false, voiceHint: "" });
+    if (this.joined) {
+      this.dismissGuide();
+      return this.page.setData({ voicePanel: true, moreOpen: false, chatQuickOpen: false, voiceHint: "" });
+    }
     if (this.page.data.moreOpen) this.page.setData({ moreOpen: false });
     if (this.wanted) return this.leave();
     if (!wx.createWebAudioContext || !wx.connectSocket) return toast("当前微信版本不支持语音，请更新微信");
@@ -228,9 +270,10 @@ class TableVoice {
           this.send("ping");
         }
       }, 4000);
-      const voiceHint = this.restoring ? "语音已恢复，麦克风已关闭" : "已加入，轻点开麦 · 长按管理";
-      this.page.setData({ voiceHint });
-      this.hintTimer = setTimeout(() => this.dismissHint(), this.restoring ? 1900 : 2400);
+      if (this.restoring) {
+        this.page.setData({ voiceHint: "语音已恢复，麦克风已关闭" });
+        this.hintTimer = setTimeout(() => this.dismissHint(), 1900);
+      }
       this.restoring = true;
     }
     this.lastRoster = members;
@@ -318,6 +361,7 @@ class TableVoice {
 
   async toggleMic() {
     if (!this.joined) return;
+    this.dismissGuide();
     this.dismissHint();
     if (this.mic || this.opening) return this.closeMic();
     if (!wx.getRecorderManager) return toast("当前设备只能收听");
@@ -429,6 +473,7 @@ class TableVoice {
   }
 
   reset() {
+    this.dismissGuide();
     const link = this.link;
     this.link = null;
     if (this.joined) this.count = Math.max(0, this.members.length - 1);
@@ -474,6 +519,8 @@ class TableVoice {
   }
 
   pause() {
+    this.dismissGuide();
+    this.guide = null;
     if (!this.wanted) return;
     this.paused = true;
     this.reset();

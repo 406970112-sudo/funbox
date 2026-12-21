@@ -121,7 +121,17 @@ Page(withTemplate("score.pokerRoom", {...base,
   });
  },
 
- updatePoker(){if(!this.data.room)return;const id=this.currentParticipantId(this.data.room);const poker=derivePoker(this.data.room,id,{offline:this.data.offline||this.data.networkSyncing,busy:this.data.busy||!!this.data.lookState,width:this.data.windowWidth});const pokerChipStacks=buildPokerChipStacks(poker.hand&&poker.hand.potPoints,poker.settings&&poker.settings.antePoints);const isPotCapped=Boolean(poker.hand&&poker.settings&&poker.hand.currentBetPoints>=poker.settings.maxBetPoints);this.setData({poker,pokerChipStacks,isPotCapped});},
+ updatePoker() {
+  if (!this.data.room) return;
+  const id = this.currentParticipantId(this.data.room);
+  const poker = derivePoker(this.data.room, id, {
+   offline: this.data.offline || this.data.networkSyncing,
+   busy: this.data.busy || !!this.data.lookState,
+   width: this.data.windowWidth,
+  });
+  const pokerChipStacks = buildPokerChipStacks(poker.hand?.potPoints, poker.settings.antePoints);
+  this.setData({poker, pokerChipStacks, isPotCapped: poker.isPotCapped});
+ },
  async applyRoom(room){
   const old=this.data.room;if(old&&old.id===room.id&&room.version<old.version)return false;
   const suppressMotion = this.motionResuming || this.realtimeMotionBaseline;
@@ -283,7 +293,16 @@ Page(withTemplate("score.pokerRoom", {...base,
   this.updatePoker();
   this.showRoomToast('当前仍为闷牌，长按可重新确认','info');
  },
- async fold(){if(!this.data.poker.canAct)return;if(await this.confirmCurrent('确认弃牌？','已投入分数保留，退出本场行动，仍参与本场喜钱。'))this.act({actionType:'fold'});},
+ async fold() {
+  const poker = this.data.poker;
+  if (!poker.canAct) return;
+  let message = '已投入分数留在积分池，退出本场行动。';
+  if (poker.hasBonuses) {
+   const eligible = poker.bonusPlayers.some(p => p.isSelf);
+   message += eligible ? '仍可领取喜钱，也要支付其他人的喜钱。' : '本场不能领取喜钱，仍要支付其他人的喜钱。';
+  }
+  if (await this.confirmCurrent('确认弃牌？', message)) return this.act({actionType:'fold'});
+ },
  openRaise(){if(this.data.poker.canRaise){this.setData({sheet:'raise',raiseBase:String(this.data.poker.hand.currentBetPoints+1)});this.updateRaisePreview();}},
  confirmRaise(){const points=Number(this.data.raiseBase),p=this.data.poker;if(!p.canRaise||!Number.isSafeInteger(points)||points<=p.hand.currentBetPoints||points>p.settings.maxBetPoints)return this.setData({errorMessage:'新基准需高于当前基准且不超过封顶。'});this.setData({sheet:''});return this.act({actionType:'raise',points});},
  openCompare(){if(this.data.poker.canCompare)this.setData({sheet:'comparePay'});},
@@ -306,7 +325,7 @@ Page(withTemplate("score.pokerRoom", {...base,
  selectWinner(e){this.setData({winnerId:e.currentTarget.dataset.id});},
  async confirmShowdown(){if(!this.data.isHost||this.data.poker.phase!=='showdown'||!this.data.poker.showdownPlayers.some(p=>p.id===this.data.winnerId))return;if(await this.confirmCurrent('确认现场开牌赢家？','请核对实体牌。并列时先按桌上约定确认唯一赢家，再记录。'))return this.act({actionType:'showdown',winnerParticipantId:this.data.winnerId});},
  updateBonusRows(){this.setData({bonusRows:this.data.poker.bonusPlayers.map(p=>({...p,selectedKind:(this.data.bonusSelections.find(b=>b.participantId===p.id)||{}).kind||''}))});},
- enableBonuses(){if(!this.data.isHost||this.data.poker.phase!=='bonus'||this.data.busy||this.data.offline||this.data.networkSyncing)return;this.setData({bonusEnabled:true});},
+ enableBonuses(){if(!this.data.isHost||this.data.poker.phase!=='bonus'||!this.data.poker.canRegisterBonus||this.data.busy||this.data.offline||this.data.networkSyncing)return;this.setData({bonusEnabled:true});},
  disableBonuses(){if(!this.data.isHost||this.data.busy||this.data.offline||this.data.networkSyncing)return;this.setData({bonusEnabled:false,bonusSelections:[],expandedBonusId:'',bonusChecked:false});this.updateBonusRows();},
  toggleBonusPlayer(e){if(!this.data.isHost||!this.data.bonusEnabled||this.data.busy||this.data.offline||this.data.networkSyncing)return;const id=e.currentTarget.dataset.id;if(!this.data.poker.bonusPlayers.some(p=>p.id===id))return;this.setData({expandedBonusId:this.data.expandedBonusId===id?'':id});},
  chooseBonus(e){if(!this.data.isHost||!this.data.bonusEnabled||this.data.poker.phase!=='bonus'||this.data.busy||this.data.offline||this.data.networkSyncing)return;const id=e.currentTarget.dataset.id,kind=e.currentTarget.dataset.kind;if(!['','baozi','shunjin'].includes(kind)||!this.data.poker.bonusPlayers.some(p=>p.id===id))return;const entries=this.data.bonusSelections.filter(b=>b.participantId!==id);if(kind)entries.push({participantId:id,kind});this.setData({bonusSelections:entries,bonusChecked:false,expandedBonusId:''});this.updateBonusRows();},

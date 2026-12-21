@@ -9,6 +9,25 @@ func (r *battleRoom) leaveSeat(i int) {
 		r.DepartedIDs = make(map[string]int)
 	}
 	r.DepartedIDs[r.Actors[i]] = r.Members[i].ID
+	r.dropSeat(i)
+}
+
+func (r *battleRoom) dropSeat(i int) {
+	seat := r.Members[i]
+	for n := len(r.Records) - 1; n >= 0; n-- {
+		players := r.Records[n].Players
+		j := slices.IndexFunc(players, func(p BattlePlayer) bool { return p.ID == seat.ID })
+		if j < 0 {
+			continue
+		}
+		if players[j].Name != seat.Name {
+			if r.DepartedNames == nil {
+				r.DepartedNames = make(map[int]string)
+			}
+			r.DepartedNames[seat.ID] = seat.Name
+		}
+		break
+	}
 	r.Members = slices.Delete(r.Members, i, i+1)
 	r.Actors = slices.Delete(r.Actors, i, i+1)
 }
@@ -80,8 +99,7 @@ func (r *battleRoom) applyRemovals() {
 			continue
 		}
 		r.Removed[r.Actors[i]] = BattleRemoval{BattleSeat: r.Members[i]}
-		r.Members = slices.Delete(r.Members, i, i+1)
-		r.Actors = slices.Delete(r.Actors, i, i+1)
+		r.dropSeat(i)
 	}
 	r.Scheduled = nil
 }

@@ -23,6 +23,33 @@ func (s *Service) BattleVoiceSeat(ctx context.Context, actor, code string) (Batt
 	return table.BattleVoiceSeat, err
 }
 
+// ClaimVoiceGuide shares one lifetime claim across both games. Validate the
+// current seat first so previews and spectators cannot consume the guide.
+func (s *Service) ClaimVoiceGuide(ctx context.Context, actor, game, room string, epoch int64) (bool, error) {
+	var seat BattleVoiceSeat
+	var err error
+	switch game {
+	case "three-card":
+		seat, err = s.BattleVoiceSeat(ctx, actor, room)
+	case "holdem":
+		seat, err = s.HoldemVoiceSeat(ctx, actor, room)
+	default:
+		return false, ErrInvalidInput
+	}
+	if err != nil {
+		return false, err
+	}
+	if seat.Epoch != epoch {
+		return false, ErrForbidden
+	}
+	result, err := s.store.db.ExecContext(ctx, `INSERT INTO battle_voice_guide(actor) VALUES(?) ON CONFLICT(actor) DO NOTHING`, actor)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
+}
+
 // Voice and chat share the same admission boundary. Never send Actors to clients.
 type battleTable struct {
 	BattleVoiceSeat

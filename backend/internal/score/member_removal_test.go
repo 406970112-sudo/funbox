@@ -219,9 +219,9 @@ func TestPokerRemovalAfterBonusOrCancellation(t *testing.T) {
 			if cancel {
 				r, err = s.CancelZhaJinHuaHand(ctx, a[0], commandMeta("cancel", r), hand)
 			} else {
-				for _, actor := range a[:2] {
-					r = v2Act(t, s, r, actor, ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
-				}
+				r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+				r = v2Act(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+				r = v2Act(t, s, r, a[1], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
 				if r.Participants[1].Status != ParticipantActive || r.CurrentZhaJinHuaHand.Phase != "bonus" {
 					t.Fatal("removed before the ledger was committed")
 				}

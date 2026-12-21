@@ -141,6 +141,16 @@ func TestHoldemHTTPAndMedia(t *testing.T) {
 		t.Fatal("chat")
 	}
 	voice := body{"action": "voice", "roomId": room, "voiceEpoch": v.VoiceEpoch}
+	guide := body{"action": "voiceGuide", "roomId": room, "voiceEpoch": v.VoiceEpoch}
+	t.Setenv("HOLDEM_DISABLE_VOICE", "1")
+	post(path, host, guide, 503)
+	t.Setenv("HOLDEM_DISABLE_VOICE", "0")
+	for _, want := range []bool{true, false} {
+		var got body
+		if err := json.Unmarshal(post(path, host, guide, 200), &got); err != nil || len(got) != 1 || got["show"] != want {
+			t.Fatal("voice guide", got, err)
+		}
+	}
 	grant := func(k string) string { return field(post(path, k, voice, 200), "ticket") }
 	post("/three-card/voice", "", body{"action": "open", "ticket": grant(host)}, 403)
 	ws := dialScoreSocket(t, s.URL, grant(host))

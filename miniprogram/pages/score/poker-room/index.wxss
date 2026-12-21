@@ -9,6 +9,29 @@
   padding: 20rpx 28rpx calc(256rpx + env(safe-area-inset-bottom));
 }
 
+.poker-opening {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  margin: 18rpx 8rpx 0;
+  font-size: 24rpx;
+  color: var(--fb-muted);
+}
+
+.opening-person {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fb-ink);
+  font-weight: 600;
+}
+
+.opening-first {
+  color: var(--lb-code-text);
+}
+
 .poker-rail-ledger {
   color: #9a4d09;
 }
@@ -132,6 +155,8 @@
 
 .base-bet {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6rpx 12rpx;
   justify-content: space-between;
   font-size: 26rpx;
   background: #edf4ff;

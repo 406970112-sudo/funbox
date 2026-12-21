@@ -92,8 +92,12 @@ func (s *Server) handleHoldem(w http.ResponseWriter, r *http.Request) {
 	if actor == "" {
 		return
 	}
-	if (c.Action == "create" && holdemDisabled("CREATE")) || (c.Action == "voice" && holdemDisabled("VOICE")) {
+	if (c.Action == "create" && holdemDisabled("CREATE")) || ((c.Action == "voice" || c.Action == "voiceGuide") && holdemDisabled("VOICE")) {
 		writeJSON(w, 503, map[string]string{"error": "holdem_" + c.Action + "_disabled"})
+		return
+	}
+	if c.Action == "voiceGuide" {
+		s.claimVoiceGuide(w, r, actor, "holdem", c.RoomID, c.VoiceEpoch)
 		return
 	}
 	c.LookupAvatarPreset = s.battleAvatarPreset

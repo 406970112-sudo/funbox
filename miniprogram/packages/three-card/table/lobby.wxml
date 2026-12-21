@@ -95,7 +95,7 @@
   </view>
   <view class="lobby-tool-pills">
     <button wx:if="{{completed || rounds.length}}" class="lobby-tool-pill" data-sheet="scores" bindtap="open">总战绩 · {{holdem ? completed + ' 手' : rounds.length + ' 局'}}</button>
-    <button wx:else class="lobby-tool-pill" bindtap="rename">修改昵称</button>
+    <button wx:if="{{holdem ? !completed : canRename}}" class="lobby-tool-pill" bindtap="rename">修改昵称</button>
     <button wx:if="{{host}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
       <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
     </button>

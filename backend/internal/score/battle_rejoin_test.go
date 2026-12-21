@@ -211,6 +211,59 @@ func TestBattleRejoinKeepsOneBalance(t *testing.T) {
 	}
 }
 
+func TestBattleRenameBetweenHands(t *testing.T) {
+	g := openWaitTable(t, 3)
+	rename := BattleCommand{Action: "rename", Name: "第二局"}
+	g.send("B", rename, ErrInvalidInput)
+	g.end()
+	g.send("B", rename, ErrInvalidInput) // The result screen is still part of the hand.
+	id := g.send("A", BattleCommand{Action: "return"}).Members[1].ID
+	g.send("B", BattleCommand{Action: "ready", Yes: true})
+	g.send("B", BattleCommand{Action: "rename", Name: "C"}, ErrNicknameConflict)
+	g.send("B", rename)
+	g.send("C", BattleCommand{Action: "ready", Yes: true})
+	next := g.send("A", BattleCommand{Action: "start"})
+	if next.Hand.Players[1].Name != "第二局" || next.Hand.Players[1].ID != id {
+		t.Fatal("next hand did not use the renamed seat")
+	}
+	g.send("B", BattleCommand{Action: "rename", Name: "局中"}, ErrInvalidInput)
+	g.end()
+	g.send("A", BattleCommand{Action: "return"})
+	g.send("A", BattleCommand{Action: "rename", Name: "房主"})
+	g.send("B", BattleCommand{Action: "rename", Name: "最新"})
+	v := g.send("A", BattleCommand{Action: "settle", Cents: 100})
+	if v.Records[0].Players[1].Name != "B" || v.Records[1].Players[1].Name != "第二局" ||
+		v.Records[1].Players[0].Name != "A" {
+		t.Fatal("renaming changed a completed hand")
+	}
+	winner := v.Final.Rows[0]
+	if len(v.Final.Rows) != 3 || winner.ID != id || winner.Name != "最新" || winner.Count != 2 ||
+		winner.Net != 4 || winner.Amount != 400 || v.Final.Rows[1].Name != "房主" {
+		t.Fatal("expected one balance per player under their latest name", v.Final.Rows)
+	}
+	g.send("B", rename, ErrInvalidState)
+}
+
+func TestBattleRenameThenLeaveBeforeSettlement(t *testing.T) {
+	for _, action := range []string{"leave", "remove"} {
+		t.Run(action, func(t *testing.T) {
+			g := openWaitTable(t, 3)
+			g.end()
+			id := g.send("A", BattleCommand{Action: "return"}).Members[1].ID
+			g.send("B", BattleCommand{Action: "rename", Name: "离桌前"})
+			if action == "leave" {
+				g.send("B", BattleCommand{Action: "leave"})
+			} else {
+				g.send("A", BattleCommand{Action: "remove", MemberID: id})
+			}
+			v := g.send("A", BattleCommand{Action: "settle", Cents: 100})
+			if row := v.Final.Rows[0]; row.ID != id || row.Name != "离桌前" || v.Records[0].Players[1].Name != "B" {
+				t.Fatal("departure lost the latest name or rewrote the first hand", row)
+			}
+		})
+	}
+}
+
 func TestBattleRejoinBeforeImmediateSettlement(t *testing.T) {
 	g := openWaitTable(t, 3)
 	g.end()

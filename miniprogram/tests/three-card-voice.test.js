@@ -98,6 +98,89 @@ function mount(t) {
   return { page, room, sockets, audio, recorder, prompts, commands, sounds, files, toasts, join, tick: ms => t.mock.timers.tick(ms) };
 }
 
+test("首次入桌只申请一次，五秒后即使没有点击也不再引导", async t => {
+  const { page, room, tick } = mount(t);
+  const requests = [];
+  page.api.send = async cmd => { requests.push(cmd); return { show: true }; };
+  page.receive({ ...room, version: 4, hand: null });
+  page.tick();
+  page.receive(room);
+  page.data.sheet = "more";
+  page.tick();
+  page.data.sheet = "";
+  assert.equal(requests.length, 0);
+  page.tick();
+  page.tick();
+  await flush();
+  assert.deepEqual(requests, [{ action: "voiceGuide", code: room.code, voiceEpoch: 2 }]);
+  assert.equal(page.data.voiceGuide, true);
+  tick(4999);
+  assert.equal(page.data.voiceGuide, true);
+  tick(1);
+  page.receive({ ...room, version: 6, hand: { ...room.hand, number: 2 } });
+  page.tick();
+  assert.equal(page.data.voiceGuide, false);
+  assert.equal(requests.length, 1);
+});
+
+test("首次引导随加入状态切换，长按打开设置即结束，再次加入不提示", async t => {
+  const { page, room, sockets } = mount(t);
+  const send = page.api.send;
+  page.api.send = cmd => cmd.action === "voiceGuide" ? Promise.resolve({ show: true }) : send(cmd);
+  page.receive(room);
+  page.tick();
+  await flush();
+  assert.equal(page.data.voiceGuide, true);
+  for (const first of [true, false]) {
+    page.voiceMain();
+    await flush();
+    sockets.at(-1).roster();
+    page.tick();
+    assert.equal(page.data.voice.joined, true);
+    assert.equal(page.data.voiceGuide, first);
+    assert.equal(page.data.voiceHint, "");
+    page.voiceManage();
+    assert.equal(page.data.voicePanel, true);
+    assert.equal(page.data.voiceGuide, false);
+    page.voiceExit();
+  }
+});
+
+test("加入语音只切换文案，不重新计算五秒，超时也不再提示长按", async t => {
+  const { page, room, sockets, tick } = mount(t);
+  const send = page.api.send;
+  page.api.send = cmd => cmd.action === "voiceGuide" ? Promise.resolve({ show: true }) : send(cmd);
+  page.receive(room);
+  page.tick();
+  await flush();
+  tick(3000);
+  page.voiceMain();
+  await flush();
+  sockets[0].roster();
+  tick(1999);
+  assert.equal(page.data.voiceGuide, true);
+  tick(1);
+  page.tick();
+  assert.equal(page.data.voiceGuide, false);
+  assert.equal(page.data.voiceHint, "");
+});
+
+test("已看过、请求失败和切后台后的迟到响应都不会显示气泡", async t => {
+  const { page, room } = mount(t);
+  page.receive(room);
+  let calls = 0;
+  for (const reply of [() => ({ show: false }), () => { throw Error("offline"); }, () => ({ show: true })]) {
+    page.api.send = async () => { calls++; return reply(); };
+    page.tick();
+    page.tick();
+    if (calls === 3) page.onHide();
+    await flush();
+    assert.equal(page.data.voiceGuide, false);
+    page.chat.pause();
+  }
+  assert.equal(calls, 3);
+});
+
 test("左侧单键加入只听、开麦和闭麦，长按管理与更多菜单不会切换麦克风", async t => {
   const { page, room, recorder, prompts, sockets, commands } = mount(t);
   page.receive(room);
@@ -109,7 +192,7 @@ test("左侧单键加入只听、开麦和闭麦，长按管理与更多菜单�
   socket.roster();
   assert.equal(page.data.voice.joined, true);
   assert.equal(page.data.voice.mic, false);
-  assert.match(page.data.voiceHint, /轻点开麦.*长按管理/);
+  assert.equal(page.data.voiceHint, "");
   page.voiceManage();
   assert.equal(page.data.voiceHint, "");
   assert.equal(page.data.voicePanel, true);
@@ -170,6 +253,7 @@ test("语音只有一个常驻入口，面板的麦克风在左侧，更多菜�
   assert.equal(keys.match(/<button\b/g).length, 1);
   assert.match(keys, /class="voice-key voice-room [^>]*bindtap="voiceMain"[^>]*bindlongpress="voiceManage"/);
   assert.match(keys, /class="voice-count"/);
+  assert.match(keys, /voiceGuide && !voice.connecting[\s\S]*'长按' : '轻点'[\s\S]*'打开' : '加入'[\s\S]*'语音设置' : '语音'/);
   assert.match(panel, /bindtap="voiceMic"[\s\S]*bindtap="voiceAll"[\s\S]*bindtap="voiceExit"/);
   const board = read("index.wxml");
   assert.match(board, /class="bar-menu">\s*<button wx:if="{{voiceAvailable && !wait.viewer}}"[^>]*bindtap="voiceRoom"/);
@@ -180,10 +264,11 @@ test("等待页无语音，心跳刷新人数，主动加入只听，回合切�
   const { page, room, commands, recorder, sockets, prompts, tick } = mount(t);
   page.receive({ ...room, version: 4, hand: null });
   page.voiceRoom();
+  assert.equal(commands.length, 0);
   page.receive(room);
   page.receive({ code: room.code, version: 5, voiceCount: 2, now: room.now });
   assert.equal(page.data.voice.count, 2);
-  assert.equal(commands.length, 0);
+  assert.deepEqual(commands.splice(0), [{ action: "voiceGuide", code: room.code, voiceEpoch: 2 }]);
   page.voiceRoom();
   await flush();
   assert.equal(page.data.busy, false);

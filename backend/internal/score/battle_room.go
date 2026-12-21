@@ -84,6 +84,9 @@ type BattleState struct {
 	Records   []BattleHand     `json:"records"`
 	Final     *BattleStatement `json:"final,omitempty"`
 	Closed    bool             `json:"closed,omitempty"`
+
+	// Only when the last seated name differs from the last completed hand.
+	DepartedNames map[int]string `json:"departedNames,omitempty"`
 }
 
 // Only BattleView may cross the network. Private identities and unsanitized cards
@@ -429,7 +432,7 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 	case "remove", "undoRemove", "allowRejoin":
 		return r.manageMember(i, c)
 	case "rename":
-		if r.Hand != nil || len(r.Records) > 0 || !validBattleName(c.Name, battleNameLimit) {
+		if r.Hand != nil || !validBattleName(c.Name, battleNameLimit) {
 			return ErrInvalidInput
 		}
 		if r.reservedName(r.Actors[i], c.Name) {
@@ -506,11 +509,13 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 		if err != nil {
 			return err
 		}
-		// A player may return under a new name just before settlement.
+		// A player may rename or rejoin without playing another hand.
 		for i := range final.Rows {
 			row := &final.Rows[i]
 			if j := slices.IndexFunc(r.Members, func(m BattleSeat) bool { return m.ID == row.ID }); j >= 0 {
 				row.BattleSeat = r.Members[j]
+			} else if name, ok := r.DepartedNames[row.ID]; ok {
+				row.Name = name
 			}
 		}
 		if r.Hand != nil && r.Hand.Turn >= 0 {
@@ -784,8 +789,14 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	}
 	if changed && r.Hand == nil {
 		_, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=?", r.Code)
-	} else if view.ChatEnabled && c.Action == "sync" && c.ChatAfter != nil {
-		view.Messages, err = battleMessages(ctx, tx, r.Code, r.LobbyVersion, *c.ChatAfter)
+	} else if view.ChatEnabled && c.ChatAfter != nil && (c.Action == "sync" || c.Action == "join") {
+		after := *c.ChatAfter
+		// A client that missed the return to the lobby still has the previous
+		// table's cursor. Message IDs start over at the new table.
+		if c.Action == "sync" && c.Version > 0 && c.Version < r.LobbyVersion {
+			after = 0
+		}
+		view.Messages, err = battleMessages(ctx, tx, r.Code, r.LobbyVersion, after)
 	}
 	if err != nil {
 		return empty, nil, err

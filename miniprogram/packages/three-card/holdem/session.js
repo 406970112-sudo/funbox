@@ -196,6 +196,7 @@ const lifecycle = {
   tick() {
     const room = this.room;
     if (!room || room.final || !this.live()) return;
+    this.chat.guideTick();
     const deadline = room.rematch?.deadline || room.hand?.deadline;
     const now = Date.now() + this.offset;
     const left = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
@@ -205,7 +206,9 @@ const lifecycle = {
     if (left && left <= 5 && room.hand?.turn === room.me && !room.viewer) {
       if (secondChanged && left === 5) this.audio.alert("clock");
       if (this.data.chatOpen) this.dismissTableChat();
-      if (this.data.voicePanel || this.data.moreOpen) this.setData({ voicePanel: false, moreOpen: false });
+      if (this.data.voicePanel || this.data.moreOpen || this.data.chatQuickOpen) {
+        this.setData({ voicePanel: false, moreOpen: false, chatQuickOpen: false });
+      }
       if (this.data.sheet && !["raise", "fold"].includes(this.data.sheet)) this.dismiss();
       if (secondChanged && left <= 3) haptics.remindTurn();
     }
@@ -415,15 +418,19 @@ const lifecycle = {
     const newHand = h && h.number !== was?.number;
     const wasActing = was?.turn === old?.me && !!was;
     const acting = !!h?.legal && !r.viewer;
+    const closeForTurn = changed && acting;
     const close = command && !["remove", "allowRejoin", "undoRemove"].includes(command.action) ||
       patch.mode !== this.data.mode || newHand || finished || newVote || old?.rematch && !r.rematch ||
       qrChanged && this.data.sheet === "qr" || changed && (acting || wasActing) ||
       this.data.sheet === "rate" && !patch.canSettle;
+    const closeChat = command && !["remove", "allowRejoin", "undoRemove"].includes(command.action) ||
+      patch.mode !== this.data.mode || newHand || finished || newVote || old?.rematch && !r.rematch ||
+      changed && wasActing || this.data.sheet === "rate" && !patch.canSettle;
     if (close) {
       clearTimeout(this.resultTimer);
       this.reading = null;
-      if (this.data.chatOpen) this.dismissTableChat();
-      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
+      if (this.data.chatOpen && (closeChat || !closeForTurn)) this.dismissTableChat();
+      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, chatQuickOpen: false, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
     } else if (this.data.sheet === "wait" && this.data.pickedCount) {
       const picked = {};
       for (const p of patch.waiting) if (this.data.picked[p.id]) picked[p.id] = true;

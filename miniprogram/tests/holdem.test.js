@@ -45,8 +45,7 @@ function voting(r) {
   return { ...r, version: r.version + 1, phase: "rematch",
     rematch: { id: r.version + 1, yes: [1], deadline: Date.now() + 30000 } };
 }
-function mount(t) {
-  const store = { [guestKey]: "local-session" };
+function mount(t, store = { [guestKey]: "local-session" }) {
   global.wx = {
     getStorageSync: key => store[key] || "", setStorageSync: (key, v) => { store[key] = v; },
     removeStorageSync: key => { delete store[key]; }, showToast() {},
@@ -181,6 +180,40 @@ test("确认中重试使用同一编号，心跳保留手牌与聊天", async t 
   assert.equal(page.data.hand.mine.hole.length,2);
   assert.equal(page.data.chatRows.length,1);
   assert.equal(page.data.chatLast,1);
+});
+test("德州重进同桌只标记离线新增的他人消息，换桌次后重新计算未读", async t => {
+  const store = { [guestKey]: "local-session" };
+  const state = room(3, 1);
+  const pulse = messages => ({ roomId: state.roomId, version: state.version, now: Date.now(), messages });
+  const messages = [
+    { id: 1, seat: 0, text: "好牌！", at: Date.now() },
+    { id: 2, seat: 2, sticker: 9, at: Date.now() },
+    { id: 3, seat: 1, text: "等一下", at: Date.now() },
+    { id: 4, seat: 0, text: "回来了吗", at: Date.now() },
+  ];
+  await t.test("聊天打开期间补到的消息也已读，随后卸载页面", async first => {
+    const { page } = mount(first, store);
+    page.receive({ ...state, messages: messages.slice(0, 1) });
+    assert.equal(page.data.chatUnread, 1);
+    page.api.send = async () => pulse([messages[1]]);
+    page.openTableChat();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page.data.chatLast, 2);
+    assert.equal(page.data.chatUnread, 0);
+  });
+
+  const { page: next } = mount(t, store);
+  next.api.send = async cmd => cmd.version === state.version ? pulse([]) : { ...state, messages };
+  await next.resume();
+  assert.deepEqual(next.data.chatRows, messages);
+  assert.deepEqual(next.data.chatBubbles, {});
+  assert.equal(next.data.chatUnread, 1);
+  next.openTableChat();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(next.data.chatDivider, 4);
+  next.receive({ ...state, version: 13, voiceEpoch: 4, messages: [{ id: 1, seat: 2, text: "新桌", at: Date.now() }] });
+  assert.equal(next.data.chatUnread, 1);
+  assert.deepEqual(next.data.chatRows.map(m => m.text), ["新桌"]);
 });
 test("本手结果发起下一手断网，原按钮可用同一请求重试，重复点击只发一次", async t => {
   const { page } = mount(t);
@@ -619,6 +652,29 @@ test("德州累计 13 人同名换座仍可识别，海报完整且净分守恒"
   assert.equal(model.rows.at(-1).name, final.mine.name);
   assert.match(model.metaLine, /13 位玩家/);
   assert.equal(buildPosterModel({ room: { gameType: "zhajinhua", battle: {} }, settlementRows: page.data.posterRows }).rows.length, 12);
+});
+
+test("德州语音引导避开旁观和本人回合，轮到自己立即收起", async t => {
+  const { page } = mount(t);
+  wx.createWebAudioContext = () => ({ close() {} });
+  wx.connectSocket = () => {};
+  const calls = [];
+  page.api.send = async cmd => { calls.push(cmd); return { show: true }; };
+  page.receive({ ...room(2, -1), viewer: true, version: 10 });
+  page.receive({ ...room(2), version: 11 });
+  assert.equal(calls.length, 0);
+  const state = room(2);
+  state.hand.turn = 1;
+  state.hand.legal = null;
+  page.receive(state);
+  await Promise.resolve();
+  assert.deepEqual(calls, [{ action: "voiceGuide", code: state.code, voiceEpoch: 3 }]);
+  assert.equal(page.data.voiceGuide, true);
+  page.receive({ ...room(2), version: 13 });
+  assert.equal(page.data.voiceGuide, false);
+  page.receive({ ...state, version: 14 });
+  assert.equal(calls.length, 1);
+  assert.equal(page.data.voiceGuide, false);
 });
 
 for (const code of [4002, "voice_session_revoked", "voice_session_closed", "voice_session_replaced", 4001, null]) {

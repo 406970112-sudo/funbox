@@ -1585,6 +1585,60 @@ function configLobby(me = 0) {
   return { ...room, limit: 6, hand: null, records: [{ ...room.hand, turn: -1, winners: [1] }], version: 8, now: 1000 };
 }
 
+test("每局返回等待页都能改名，已准备的玩家保留战绩和当局昵称", async t => {
+  const page = mountBattle(t);
+  const room = configLobby(1);
+  assert.equal(project({ ...room, records: [] }).canRename, true);
+  assert.equal(project({ ...room, me: 0 }).canRename, true);
+  assert.equal(project({ ...room, me: -1, viewer: { id: 5, name: "旁观" } }).canRename, false);
+  page.receive(room);
+  assert.equal(page.data.canRename, true);
+  let modal;
+  global.wx.showModal = options => { modal = options; };
+  page.api.send = async command => {
+    assert.equal(command.action, "rename");
+    return { ...room, version: 9, members: room.members.map((m, i) => i === 1 ? { ...m, name: command.name } : m) };
+  };
+  page.rename();
+  assert.equal(modal.content, "牌友1");
+  await modal.success({ confirm: true, content: "  新昵称  " });
+  assert.equal(page.data.self.name, "新昵称");
+  assert.equal(page.data.self.ready, true);
+  assert.equal(page.data.totals[0].name, "新昵称");
+  assert.equal(page.data.rounds[0].winner, "牌友1");
+  page.detail({ currentTarget: { dataset: { n: 1 } } });
+  assert.equal(page.data.detail.players[1].name, "牌友1");
+});
+
+test("等待页改名弹窗打开后已发牌，旧确认不能再提交", t => {
+  const page = mountBattle(t);
+  const room = configLobby(1);
+  page.receive(room);
+  let modal;
+  global.wx.showModal = options => { modal = options; };
+  page.rename();
+  page.receive({ ...room, version: 9, hand: { ...game(4, 1).hand, number: 2 } });
+  page.send = () => assert.fail("开局后不能提交改名");
+  modal.success({ confirm: true, content: "迟到" });
+  assert.equal(page.data.canRename, false);
+});
+
+test("改名后直接离桌，结算预览与最终账单沿用离桌前的昵称", () => {
+  const room = configLobby();
+  room.members.splice(1, 1);
+  room.departedNames = { 2: "离桌前" };
+  const { totals } = project(room);
+  assert.equal(preview(totals, 100)[0].name, "离桌前");
+  room.final = { rows: preview(totals, 100), cents: 100, transfers: [
+    { fromParticipantId: "1", toParticipantId: "2", amountCents: 100 },
+  ] };
+  const result = project(room);
+  assert.equal(result.canRename, false);
+  assert.equal(result.rounds[0].winner, "牌友1");
+  assert.equal(result.final.rows[0].name, "离桌前·已离桌");
+  assert.equal(result.final.transfers[0].toName, "离桌前·已离桌");
+});
+
 const configEdit = (key, n, value) => ({ currentTarget: { dataset: { key, n } }, detail: { value } });
 const configUpdate = {
   id: 9, nextHand: 2, host: "牌友0", before: { title: "周末局", cap: 10, limit: 6 },

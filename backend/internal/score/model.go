@@ -94,6 +94,7 @@ type RoomSnapshot struct {
 	Rounds                   []Round           `json:"rounds"`
 	GiftBatches              []GiftBatch       `json:"giftBatches"`
 	ZhaJinHuaSettings        ZhaJinHuaSettings `json:"zhaJinHuaSettings"`
+	NextZhaJinHuaOpening     *ZhaJinHuaOpening `json:"nextZhaJinHuaOpening,omitempty"`
 	CurrentZhaJinHuaHand     *ZhaJinHuaHand    `json:"currentZhaJinHuaHand,omitempty"`
 	ZhaJinHuaHands           []ZhaJinHuaHand   `json:"zhaJinHuaHands"`
 	Settlement               *Settlement       `json:"settlement,omitempty"`
@@ -213,6 +214,12 @@ type ZhaJinHuaShowdownVote struct {
 	ExpiresAt            time.Time `json:"expiresAt"`
 }
 
+type ZhaJinHuaOpening struct {
+	SeatParticipantIDs   []string `json:"seatParticipantIds"`
+	DealerParticipantID  string   `json:"dealerParticipantId,omitempty"`
+	StarterParticipantID string   `json:"starterParticipantId"`
+}
+
 type ZhaJinHuaHand struct {
 	RulesVersion             int                    `json:"rulesVersion,omitempty"`
 	Phase                    string                 `json:"phase,omitempty"`
@@ -228,6 +235,8 @@ type ZhaJinHuaHand struct {
 	Status                   ZhaJinHuaHandStatus    `json:"status"`
 	PotPoints                int64                  `json:"potPoints"`
 	CurrentBetPoints         int64                  `json:"currentBetPoints"`
+	DealerParticipantID      string                 `json:"dealerParticipantId,omitempty"`
+	StarterParticipantID     string                 `json:"starterParticipantId,omitempty"`
 	CurrentTurnParticipantID string                 `json:"currentTurnParticipantId,omitempty"`
 	ForceOpenThreshold       int                    `json:"forceOpenThreshold,omitempty"`
 	WinnerParticipantID      string                 `json:"winnerParticipantId,omitempty"`
@@ -241,6 +250,7 @@ type ZhaJinHuaHand struct {
 
 type ZhaJinHuaPlayer struct {
 	Seen               bool                  `json:"seen"`
+	BonusEligible      bool                  `json:"bonusEligible,omitempty"`
 	ExitReason         string                `json:"exitReason,omitempty"`
 	GamePoints         int64                 `json:"gamePoints"`
 	BonusPoints        int64                 `json:"bonusPoints"`

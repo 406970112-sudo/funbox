@@ -25,6 +25,15 @@ type voiceGrant struct {
 	Seat                   score.BattleVoiceSeat
 }
 
+func (s *Server) claimVoiceGuide(w http.ResponseWriter, r *http.Request, actor, game, room string, epoch int64) {
+	show, err := s.scoreService.ClaimVoiceGuide(r.Context(), actor, game, room, epoch)
+	if err != nil {
+		s.writeScoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"show": show})
+}
+
 func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor, code string, epoch int64, role roles.Role) {
 	seat, err := s.scoreService.BattleVoiceSeat(r.Context(), actor, code)
 	if err == nil && seat.Epoch != epoch {

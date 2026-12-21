@@ -36,6 +36,11 @@ function derivePoker(room, selfId, flags = {}) {
   const settled = room.status === 'settled';
   const ended = settled || room.status === 'cancelled';
   const betweenHands = !ended && (!hand || phase === 'finished' || hand.status === 'cancelled');
+  const opening = betweenHands ? room.nextZhaJinHuaOpening : hand;
+  // The room settings stay at version 2. Only an already dealt hand keeps its old rules.
+  const legacyHand = !betweenHands && hand?.rulesVersion === 2;
+  const isPotCapped = !!hand && hand.currentBetPoints === settings.maxBetPoints;
+  const hasBonuses = !!(settings.baoziBonusPoints || settings.shunjinBonusPoints);
   const players = hand?.players || [];
   const live = players.filter(p => p.status === 'active');
   const own = live.find(p => p.participantId === selfId);
@@ -55,20 +60,28 @@ function derivePoker(room, selfId, flags = {}) {
       stateText, deltaText: formatScore(p.deltaPoints), bonusText: formatScore(p.bonusPoints), gameText: formatScore(p.gamePoints),
     };
   };
-  const seated = participants.filter(p => (p.seatStatus || 'seated') === 'seated' && p.status !== 'left' && p.status !== 'removed');
+  const seated = betweenHands && opening?.seatParticipantIds
+    ? opening.seatParticipantIds.map(id => byId.get(id)).filter(Boolean)
+    : participants.filter(p => (p.seatStatus || 'seated') === 'seated' && p.status !== 'left' && p.status !== 'removed');
   const seats = betweenHands ? seated.map((p, i) => ({
     ...p, name: p.displayName, position: i + 1, isSelf: p.id === selfId, stateText: '已入座', scoreText: formatScore(p.totalPoints),
-  })) : players.map(row);
+  })) : players.map(p => ({...row(p), isDealer: p.participantId === hand.dealerParticipantId}));
   const history = room.zhaJinHuaHands || [];
   const latestFinishedHand = history.filter(h => h.phase === 'finished' || h.status === 'finished')
     .sort((a, b) => b.number - a.number)[0] || (phase === 'finished' ? hand : null);
-  const activeOrder = live.slice().sort((a, b) => a.position - b.position);
+  const activeOrder = live.slice().sort((a, b) => legacyHand ? a.position - b.position : b.position - a.position);
   const actorIndex = activeOrder.findIndex(p => p.participantId === hand?.currentTurnParticipantId);
-  const nextSeat = actorIndex >= 0 && activeOrder.length > 1 ? activeOrder[(actorIndex + 1) % activeOrder.length] : null;
+  const opponents = actorIndex < 0 ? [] : activeOrder.slice(actorIndex + 1).concat(activeOrder.slice(0, actorIndex));
+  const nextSeat = opponents[0];
   const pendingMembers = participants.filter(p => p.seatStatus === 'pending');
   const canManage = betweenHands && isHost && !locked;
+  const bonusPlayers = players.filter(p => legacyHand || p.bonusEligible).map(row);
   return {
     hand, phase, settings, self, isHost, betweenHands, ended, seats, pendingMembers,
+    legacyHand, isPotCapped, hasBonuses,
+    dealerName: byId.get(opening?.dealerParticipantId)?.displayName || '',
+    starterName: byId.get(opening?.starterParticipantId)?.displayName || '',
+    winnerName: byId.get(hand?.winnerParticipantId)?.displayName || '',
     seatNotice: !ended && ['left', 'pending'].includes(self?.seatStatus) ? self.seatStatus : '',
     showAdmissionNotice: !ended && isHost && pendingMembers.length > 0,
     actorPosition: activeOrder[actorIndex]?.position, actorName: actor?.displayName || '玩家',
@@ -76,11 +89,13 @@ function derivePoker(room, selfId, flags = {}) {
     latestFinishedHand, resultPlayers: (latestFinishedHand?.players || []).map(row),
     nextHandNumber: Math.max(0, ...history.map(h => h.number), hand?.number || 0) + 1,
     canAct, canLook: canAct && !own.seen, canRaise: canAct && hand.currentBetPoints < settings.maxBetPoints,
-    canCompare, canPropose: canCompare && !hand.showdownProposed,
+    canCompare, canPropose: canCompare && (legacyHand || isPotCapped) && !hand.showdownProposed,
     canVote: !locked && !!vote && !!own && !agreed.has(selfId), agreedCount: agreed.size,
     comparePending: !locked && phase === 'comparing' && hand.pendingComparison?.actorParticipantId === selfId,
-    compareTargets: live.filter(p => p.participantId !== selfId).map(row),
-    bonusPlayers: players.map(row), showdownPlayers: live.map(row), seatColumns: flags.width >= 600 ? 3 : 2,
+    compareTargets: hand?.currentTurnParticipantId === selfId ? opponents.map(row) : [],
+    bonusPlayers, canRegisterBonus: phase === 'bonus' && hasBonuses && bonusPlayers.length > 0,
+    warnLookBonus: canAct && !legacyHand && hasBonuses && hand.circleNumber === 1 && !own.seen,
+    showdownPlayers: live.map(row), seatColumns: flags.width >= 600 ? 3 : 2,
     liveCount: live.length, followPoints: (hand?.currentBetPoints || 0) * (own?.seen ? 2 : 1),
     rateMoney: settled ? formatCNY(room.centsPerPoint) : '',
     canManage, canStart: canManage && seated.length >= 2,

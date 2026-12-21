@@ -163,6 +163,10 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"messages": messages})
 		return
 	}
+	if action == "voiceGuide" {
+		s.claimVoiceGuide(w, r, actor, "three-card", c.Code, c.VoiceEpoch)
+		return
+	}
 	if action == "voice" {
 		s.issueBattleVoice(w, r, actor, c.Code, c.VoiceEpoch, account.Role)
 		return

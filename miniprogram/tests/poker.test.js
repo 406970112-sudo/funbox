@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const poker = require('../utils/poker-state');
-function room(phase='betting') { return {id:'r',status:'active',selfParticipantId:'a',centsPerPoint:50,zhaJinHuaSettings:{maxBetPoints:20,compareThreshold:3},participants:[{id:'a',displayName:'甲',role:'host',seatStatus:'seated',totalPoints:0},{id:'b',displayName:'乙',seatStatus:'seated',totalPoints:0}],currentZhaJinHuaHand:{id:'h',phase,circleNumber:2,number:1,currentBetPoints:5,potPoints:11,currentTurnParticipantId:'a',players:[{participantId:'a',status:'active',seen:false},{participantId:'b',status:'active',seen:true}]}}; }
+function room(phase='betting') { return {id:'r',status:'active',selfParticipantId:'a',centsPerPoint:50,zhaJinHuaSettings:{rulesVersion:2,maxBetPoints:20,baoziBonusPoints:10,shunjinBonusPoints:5},participants:[{id:'a',displayName:'甲',role:'host',seatStatus:'seated',totalPoints:0},{id:'b',displayName:'乙',seatStatus:'seated',totalPoints:0}],currentZhaJinHuaHand:{id:'h',rulesVersion:3,phase,circleNumber:2,number:1,currentBetPoints:5,potPoints:11,currentTurnParticipantId:'a',players:[{participantId:'a',status:'active',bonusEligible:true,seen:false},{participantId:'b',status:'active',bonusEligible:true,seen:true}]}}; }
 test('snapshot determines exact pot, blind/seen follow and turn permissions',()=>{let r=room();let v=poker.derivePoker(r,'a');assert.equal(v.hand.potPoints,11);assert.equal(v.rateMoney,'');assert.equal(v.members[0].money,'');assert.equal(v.followPoints,5);assert.equal(v.canCompare,true);r.currentZhaJinHuaHand.players[0].seen=true;assert.equal(poker.derivePoker(r,'a').followPoints,10);assert.equal(poker.derivePoker(r,'b').canAct,false);assert.equal(poker.derivePoker(r,'a',{offline:true}).canAct,false);assert.equal(poker.derivePoker(r,'a',{busy:true}).canAct,false);});
 test('paid comparison restores selection without charging again',()=>{const r=room('comparing');r.currentZhaJinHuaHand.pendingComparison={actorParticipantId:'a',points:5};const v=poker.derivePoker(r,'a');assert.equal(v.comparePending,true);assert.equal(v.canCompare,false);assert.deepEqual(v.compareTargets.map(p=>p.id),['b']);assert.equal(poker.derivePoker(r,'b').comparePending,false);});
 test('bonus uses frozen roster including folded and members only change between hands',()=>{const r=room('bonus');r.currentZhaJinHuaHand.players[1].status='folded';assert.equal(poker.derivePoker(r,'a').bonusPlayers.length,2);assert.equal(poker.derivePoker(r,'a').betweenHands,false);r.currentZhaJinHuaHand.phase='finished';r.participants.push({id:'c',seatStatus:'pending'});const v=poker.derivePoker(r,'a');assert.equal(v.canStart,true);assert.equal(v.pendingMembers.length,1);assert.equal(v.canManage,true);r.pendingHostParticipantId='b';assert.equal(poker.derivePoker(r,'b').canAcceptHost,true);});
@@ -16,19 +16,71 @@ test('room creation drops obsolete rate and headcount even from a cached preset'
   assert.throws(() => poker.createPokerInput({...data, maxBetPoints:'0'}));
 });
 
-test('both comparisons open after the first circle, even with five players below the bet cap', () => {
+test('one-on-one opens in the second circle, showdown additionally needs the frozen cap', () => {
   const r = room(), h = r.currentZhaJinHuaHand;
   for (const id of ['c','d','e']) h.players.push({participantId:id, status:'active'});
+  h.settings = {...r.zhaJinHuaSettings, maxBetPoints:10};
   h.circleNumber = 1;
+  h.currentBetPoints = 10;
   assert.equal(poker.derivePoker(r,'a').canCompare, false);
   assert.equal(poker.derivePoker(r,'a').canPropose, false);
   h.circleNumber++;
+  h.currentBetPoints = 5;
+  h.players[0].seen = true;
+  assert.equal(poker.derivePoker(r,'a').canCompare, true);
+  assert.equal(poker.derivePoker(r,'a').canPropose, false);
+  h.currentBetPoints = 10;
   assert.equal(poker.derivePoker(r,'a').canCompare, true);
   assert.equal(poker.derivePoker(r,'a').canPropose, true);
   assert.equal(poker.derivePoker(r,'b').canPropose, false);
   h.showdownProposed = true;
   assert.equal(poker.derivePoker(r,'a').canCompare, true);
   assert.equal(poker.derivePoker(r,'a').canPropose, false);
+});
+
+test('lobby preview and active seats use the table order even when the host changes', () => {
+  const r = room(), h = r.currentZhaJinHuaHand;
+  r.currentZhaJinHuaHand = null;
+  r.participants.push({id:'c',displayName:'丙'}, {id:'d',displayName:'丁'}, {id:'e',displayName:'戊'});
+  const ids = ['b','a','c','d','e'];
+  r.nextZhaJinHuaOpening = {seatParticipantIds:ids, dealerParticipantId:'c', starterParticipantId:'a'};
+  let v = poker.derivePoker(r,'b');
+  assert.equal(v.dealerName,'丙');
+  assert.equal(v.starterName,'甲');
+  assert.deepEqual(v.seats.map(s=>s.id),ids);
+  delete r.nextZhaJinHuaOpening;
+  r.currentZhaJinHuaHand = h;
+  h.players = ids.map((participantId,i)=>({participantId,position:i+1,status:'active'}));
+  Object.assign(h,{dealerParticipantId:'c',starterParticipantId:'a'});
+  v = poker.derivePoker(r,'b');
+  assert.equal(v.seats.find(s=>s.isDealer).id,'c');
+  assert.equal(v.nextActorName,'乙');
+  assert.deepEqual(poker.derivePoker(r,'a').compareTargets.map(p=>p.id), ['b','e','d','c']);
+  h.currentTurnParticipantId = 'b';
+  h.players[4].status = 'folded';
+  h.players[3].status = 'eliminated';
+  assert.equal(poker.derivePoker(r,'a').nextActorName,'丙');
+  h.rulesVersion = 2;
+  v = poker.derivePoker(r,'b');
+  assert.equal(v.nextActorName,'甲');
+  assert.equal(v.canPropose,true);
+  assert.equal(v.bonusPlayers.length,5);
+});
+
+test('first-circle look warning and eligibility come from the current hand', () => {
+  const r = room(), h = r.currentZhaJinHuaHand;
+  h.circleNumber = 1;
+  for (const p of h.players) delete p.bonusEligible;
+  assert.equal(poker.derivePoker(r,'a').warnLookBonus,true);
+  h.players[0].seen = true;
+  assert.equal(poker.derivePoker(r,'a').warnLookBonus,false);
+  h.phase = 'bonus';
+  assert.equal(poker.derivePoker(r,'a').canRegisterBonus,false);
+  Object.assign(h.players[1], {bonusEligible:true,status:'eliminated'});
+  const v = poker.derivePoker(r,'a');
+  assert.equal(v.canRegisterBonus,true);
+  assert.deepEqual(v.bonusPlayers.map(p=>p.id),['b']);
+  assert.equal(v.seats.length,2);
 });
 
 test('only remaining players without a vote may respond and voting pauses all other actions', () => {

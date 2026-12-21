@@ -85,6 +85,7 @@ module.exports = {
   "three-card/card.png": "cd8c61a4fddc00e19ea8371dd75b255fe6050c27",
   "three-card/challenge.mp3": "2ac8867c08f837aa2d841bdffeeb345309ddbd68",
   "three-card/champion.png": "d134b321e153a1996445e16f7448d20a900411ae",
+  "three-card/chat-bluff.png": "77f982d6f69bb76ee455427a89c38f4c9a8e1357",
   "three-card/chat-faces.png": "ebafb59128e3f8cbaa143d7917bb3971bdf3d573",
   "three-card/chat.png": "52c7c218ac9e67318d6c9aa5d875e3bcee6873db",
   "three-card/chip.png": "cdb36deb19d26d373451f422543fa6fa49de15b4",

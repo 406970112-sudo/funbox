@@ -193,19 +193,25 @@
             </view>
             <button class="poker-rule-edit" data-sheet="settings" bindtap="openSheet">{{isHost ? '改规则 ›' : '规则 ›'}}</button>
           </view>
+          <view wx:if="{{poker.starterName}}" class="poker-opening" role="status">
+            <text class="opening-person">{{poker.dealerName ? '庄家 · ' + poker.dealerName : '上场赢家已离场'}}</text>
+            <text class="opening-person opening-first">先手 · {{poker.starterName}}</text>
+            <text>逆时针</text>
+          </view>
         </block>
         <block wx:else>
           <view class="turn-banner {{poker.canAct ? 'my-turn my-turn-glow' : ''}}" role="status">
             <view class="turn-title-row">
               <view wx:if="{{poker.canAct}}" class="turn-live-dot" aria-hidden="true"></view>
-              <text class="card-title">{{poker.phase === 'comparing' ? '已跟注，等待现场比牌' : poker.phase === 'voting' ? poker.actorName + ' 申请全场比牌' : poker.phase === 'showdown' ? '全场比牌，请现场核对赢家' : poker.phase === 'bonus' ? '亮牌后，记喜钱' : poker.canAct ? '轮到你了' : '轮到' + poker.actorName + '了'}}</text>
+              <text class="card-title">{{poker.phase === 'comparing' ? '已跟注，等待现场比牌' : poker.phase === 'voting' ? poker.actorName + ' 申请全场比牌' : poker.phase === 'showdown' ? '全场比牌，请现场核对赢家' : poker.phase === 'bonus' ? poker.winnerName + ' 赢得积分池' : poker.canAct ? '轮到你了' : '轮到' + poker.actorName + '了'}}</text>
             </view>
-            <text class="muted">第 {{poker.hand.number}} 场 · 第 {{poker.hand.circleNumber}} 圈 · {{poker.liveCount}} 人在局</text><text wx:if="{{poker.phase === 'betting' && poker.nextActorName}}" class="muted">{{poker.actorPosition}} 号位行动 · 下一位：{{poker.nextActorName}}（{{poker.nextActorPosition}} 号）</text>
+            <text class="muted">第 {{poker.hand.number}} 场 · 第 {{poker.hand.circleNumber}} 圈 · {{poker.liveCount}} 人在局 · {{poker.legacyHand ? '顺时针' : '逆时针'}}</text>
+            <text wx:if="{{poker.phase === 'betting' && poker.nextActorName}}" class="muted">{{poker.actorPosition}} 号位行动 · 下一位 {{poker.nextActorName}}（{{poker.nextActorPosition}} 号）</text>
             <text wx:if="{{poker.phase === 'voting'}}" class="muted">已同意 {{poker.agreedCount}} / {{poker.liveCount}} 人 · 30 秒内全员同意才开牌</text>
             <text wx:elif="{{poker.phase === 'betting' && poker.hand.showdownProposed}}" class="muted">全场比牌未通过，原回合继续</text>
           </view>
           <view class="card pot-card pot-vault-card {{isPotCapped ? 'pot-card-heat' : ''}}">
-            <view class="pot-caption"><text>公共积分池</text><text wx:if="{{isPotCapped}}">单注已封顶</text></view>
+            <view class="pot-caption"><text>公共积分池</text><text wx:if="{{isPotCapped}}">基准已封顶</text></view>
             <view class="pot-vault-main">
               <view id="poker-pot-values" class="pot-values"><text class="pot-points">{{poker.hand.potPoints}}<text class="unit"> 分</text></text></view>
               <view class="pot-chip-stacks" aria-hidden="true">
@@ -221,7 +227,7 @@
               </view>
             </block>
           </view>
-          <view class="base-bet"><text>基准 {{poker.hand.currentBetPoints}} 分</text><text wx:if="{{poker.phase === 'betting' && poker.hand.circleNumber === 1}}">走完首轮可比牌</text><text wx:elif="{{poker.canAct}}">本人应跟 {{poker.followPoints}} 分</text></view>
+          <view class="base-bet"><text>基准 {{poker.hand.currentBetPoints}} / {{poker.settings.maxBetPoints}} 分</text><text wx:if="{{poker.phase === 'betting' && poker.hand.circleNumber === 1}}">第二圈起可一对一比牌</text><text wx:elif="{{poker.canAct}}">本人应跟 {{poker.followPoints}} 分</text></view>
         </block>
       </block>
       <block wx:elif="{{region.type === 'seats'}}">
@@ -268,7 +274,7 @@
         <view wx:elif="{{!poker.ended}}" class="seat-grid columns-{{poker.seatColumns}}">
           <view wx:for="{{poker.seats}}" wx:key="id" class="seat {{item.isActor ? 'actor-seat' : ''}} {{item.status === 'folded' || item.status === 'eliminated' ? 'out-seat' : ''}}">
             <view wx:if="{{item.status === 'folded' || item.status === 'eliminated'}}" class="seat-fold-stamp">{{item.status === 'folded' ? '已弃牌' : '已出局'}}</view>
-            <view class="seat-top"><text id="poker-seat-number-{{item.position}}" class="seat-number">{{item.position}}</text><text class="seat-role">{{item.role === 'host' ? '房主' : '牌友'}}</text><text wx:if="{{item.isSelf}}" class="self-mark">我</text></view>
+            <view class="seat-top"><text id="poker-seat-number-{{item.position}}" class="seat-number">{{item.position}}</text><text class="seat-role">{{item.isDealer ? (item.role === 'host' ? '房主 · 庄家' : '庄家') : item.role === 'host' ? '房主' : '牌友'}}</text><text wx:if="{{item.isSelf}}" class="self-mark">我</text></view>
             <text class="seat-name">{{item.name}}</text>
             <view class="seat-status"><text class="seat-dot"></text><text>{{item.isActor ? '行动中 · ' + item.stateText : item.stateText}}</text></view>
             <view class="seat-score"><text class="seat-score-label">{{poker.betweenHands ? '整桌累计' : '本场投入'}}</text><text class="seat-points">{{poker.betweenHands ? item.scoreText : (item.contributionPoints || 0)}}<text class="seat-unit"> 分</text></text></view>
@@ -287,12 +293,15 @@
         <view wx:if="{{!poker.ended && !poker.betweenHands}}" class="toolbar"><button class="tiny" hover-class="fb-tap-btn" data-sheet="ledger" bindtap="openSheet"><text>{{region.ledger}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="members" bindtap="openSheet"><text>{{isHost ? '成员管理' : '管理玩家'}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button><button class="tiny" hover-class="fb-tap-btn" data-sheet="settings" bindtap="openSheet"><text>{{region.rules}}</text><view class="toolbar-arrow" aria-hidden="true"></view></button></view>
         <view wx:if="{{poker.phase === 'showdown'}}" class="card"><text class="card-title">现场核对，选择在局赢家</text><text class="muted">并列时先按桌上约定核对唯一赢家</text><view class="choices"><button wx:for="{{poker.showdownPlayers}}" wx:key="id" class="choice {{winnerId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectWinner" disabled="{{!isHost || busy || offline || networkSyncing}}">{{item.name}}</button></view><button wx:if="{{isHost}}" class="primary-button" disabled="{{!winnerId || busy || offline || networkSyncing}}" bindtap="confirmShowdown">确认赢家，核对喜钱</button><text wx:else class="muted">等待房主记录现场结果</text></view>
         <view wx:if="{{poker.phase === 'bonus'}}" class="card bonus-card">
-          <view class="bonus-heading"><text class="card-title">本场有喜钱吗？</text><text class="muted">默认无喜钱</text></view>
+          <view class="bonus-heading">
+            <text class="card-title">{{poker.canRegisterBonus ? '本场有喜钱吗？' : poker.hasBonuses ? '首圈无人闷跟或闷加' : '本场未设置喜钱'}}</text>
+            <text class="muted">{{poker.canRegisterBonus ? bonusRows.length + ' 人可领喜钱' : '本场无喜钱'}}</text>
+          </view>
           <block wx:if="{{isHost}}">
-            <view wx:if="{{!bonusEnabled}}" class="bonus-gate"><button class="primary-button" data-none="true" bindtap="confirmBonus" disabled="{{busy || offline || networkSyncing}}">无喜钱，记入本场账单</button><button class="tiny" bindtap="enableBonuses" disabled="{{busy || offline || networkSyncing}}">有喜钱，去登记</button></view>
+            <view wx:if="{{!bonusEnabled}}" class="bonus-gate"><button class="primary-button" data-none="true" bindtap="confirmBonus" disabled="{{busy || offline || networkSyncing}}">无喜钱，记入本场账单</button><button wx:if="{{poker.canRegisterBonus}}" class="tiny" bindtap="enableBonuses" disabled="{{busy || offline || networkSyncing}}">有喜钱，去登记</button></view>
             <block wx:else>
               <view class="bonus-heading"><text class="muted">豹子 {{poker.settings.baoziBonusPoints}} · 顺金 {{poker.settings.shunjinBonusPoints}} 分/人</text><button class="bonus-reset" bindtap="disableBonuses" disabled="{{busy || offline || networkSyncing}}">改为无喜钱</button></view>
-              <text class="muted bonus-help">点选有喜钱的牌友；其他人默认为无，弃牌玩家也参与支付。</text>
+              <text class="muted bonus-help">{{poker.legacyHand ? '点选有喜钱的牌友。' : '只列出首圈闷跟或闷加的牌友。'}}请核对牌型，弃牌和出局玩家也参与支付。</text>
               <view wx:for="{{bonusRows}}" wx:key="id" class="bonus-row">
                 <button class="bonus-player {{item.selectedKind ? 'has-bonus' : ''}}" data-id="{{item.id}}" bindtap="toggleBonusPlayer" disabled="{{busy || offline || networkSyncing}}"><text class="bonus-name">{{item.name}}</text><view class="bonus-player-value"><text>{{item.selectedKind === 'baozi' ? '豹子' : item.selectedKind === 'shunjin' ? '顺金' : '无'}}</text><text class="bonus-chevron">{{expandedBonusId === item.id ? '⌃' : '›'}}</text></view></button>
                 <view wx:if="{{expandedBonusId === item.id}}" class="bonus-options"><button class="bonus-option {{!item.selectedKind ? 'selected' : ''}}" data-id="{{item.id}}" data-kind="" bindtap="chooseBonus" disabled="{{busy || offline || networkSyncing}}">无</button><button class="bonus-option {{item.selectedKind === 'baozi' ? 'selected' : ''}}" data-id="{{item.id}}" data-kind="baozi" bindtap="chooseBonus" disabled="{{busy || offline || networkSyncing}}">豹子</button><button class="bonus-option {{item.selectedKind === 'shunjin' ? 'selected' : ''}}" data-id="{{item.id}}" data-kind="shunjin" bindtap="chooseBonus" disabled="{{busy || offline || networkSyncing}}">顺金</button></view>
@@ -360,7 +369,7 @@
                 <view wx:if="{{!busy}}" class="lobby-btn-badge {{poker.seats.length >= 2 ? 'lobby-badge-on-hero' : 'lobby-badge-on-wait'}}">
                   <view class="lobby-icon {{poker.seats.length >= 2 ? 'lobby-icon-play-gold' : 'lobby-icon-clock-muted'}}" aria-hidden="true"></view>
                 </view>
-                <text class="lobby-btn-label">{{poker.seats.length >= 2 ? (poker.latestFinishedHand ? '开始第 ' + poker.nextHandNumber + ' 场' : '开始第 1 场') : '差 ' + (2 - poker.seats.length) + ' 人可开始'}}</text>
+                <text class="lobby-btn-label">{{poker.seats.length >= 2 ? (poker.nextHandNumber > 1 ? '开始第 ' + poker.nextHandNumber + ' 场' : '开始第 1 场') : '差 ' + (2 - poker.seats.length) + ' 人可开始'}}</text>
               </button>
             </view>
             <view class="lobby-secondary-rail">
@@ -418,12 +427,12 @@
             <text wx:else class="waiting-copy">{{busy ? '正在同步…' : offline || networkSyncing ? '等待网络同步' : '等待其他在局玩家表态'}}</text>
           </block>
           <block wx:elif="{{poker.canAct}}">
-            <text class="look-cost" role="status">{{poker.canLook ? (lookHolding ? '提前松开可取消' : '闷牌 1 倍') + ' · 看牌后跟注 ' + (poker.hand.currentBetPoints * 2) + ' 分' : '已看牌 · 按基准的 2 倍跟注'}}</text>
-            <button class="primary-button" hover-class="motion-pressed" bindtap="follow">跟注 {{poker.followPoints}} 分</button>
+            <text class="look-cost" role="status">{{poker.canLook ? (lookHolding ? '提前松开可取消' : poker.warnLookBonus ? '首圈看牌不能领喜钱' : '闷牌 1 倍') + ' · 看牌后跟注 ' + (poker.hand.currentBetPoints * 2) + ' 分' : '已看牌 · 按基准的 2 倍跟注'}}</text>
+            <button class="primary-button" hover-class="motion-pressed" bindtap="follow">{{poker.canLook ? '闷跟' : '跟注'}} {{poker.followPoints}} 分</button>
             <view class="choices">
-              <button class="secondary-button" hover-class="motion-pressed" disabled="{{!poker.canRaise}}" bindtap="openRaise">加注</button>
+              <button class="secondary-button" hover-class="motion-pressed" disabled="{{!poker.canRaise}}" bindtap="openRaise">{{poker.canLook ? '闷加' : '加注'}}</button>
               <button id="poker-look-hold" class="secondary-button look-hold-button" hover-class="motion-pressed" disabled="{{!poker.canLook}}"
-                aria-label="{{poker.canLook ? '长按看牌，提前松开取消，看牌后按两倍计分' : '已看牌，按两倍计分'}}"
+                aria-label="{{poker.canLook ? '长按看牌，提前松开取消，看牌后按两倍计分' + (poker.warnLookBonus ? '，首圈看牌不能领取喜钱' : '') : '已看牌，按两倍计分'}}"
                 bindtouchstart="startLookHold" catchtouchmove="moveLookHold" bindtouchend="cancelLookHold" bindtouchcancel="cancelLookHold">
                 <view wx:if="{{lookHolding && !reducedMotion}}" class="look-hold-fill"></view>
                 <text class="look-hold-label">{{poker.canLook ? (lookHolding ? '松开取消' : '长按看牌') : '已看 · 2倍'}}</text>
@@ -432,7 +441,7 @@
             </view>
             <view wx:if="{{poker.canCompare}}" class="choices compare-choices">
               <button class="secondary-button" hover-class="motion-pressed" bindtap="openCompare">一对一比牌</button>
-              <button class="secondary-button" hover-class="motion-pressed" bindtap="proposeShowdown" disabled="{{!poker.canPropose}}">{{poker.hand.showdownProposed ? '本回合已申请' : '申请全场比牌'}}</button>
+              <button class="secondary-button" hover-class="motion-pressed" bindtap="proposeShowdown" disabled="{{!poker.canPropose}}">{{poker.hand.showdownProposed ? '本回合已申请' : poker.canPropose ? '申请全场比牌' : '封顶后全场比牌'}}</button>
             </view>
           </block>
           <text wx:elif="{{busy}}" class="waiting-copy">同步中，请勿重复操作…</text><text wx:elif="{{poker.phase === 'betting'}}" class="waiting-copy">{{offline ? '网络中断，操作已暂停' : '等待' + poker.actorName + '行动 · 自动同步，无需反复刷新'}}</text>
@@ -489,8 +498,14 @@
     <block wx:elif="{{sheet === 'feedback'}}"><view class="preference-row"><text>轮到我时震动</text><switch checked="{{vibrate}}" data-field="vibrate" bindchange="togglePreference"/></view><view class="preference-row"><text>减少动态</text><switch checked="{{reducedMotion}}" data-field="reducedMotion" bindchange="togglePreference"/></view><view class="preference-row"><text>积分池动效</text><switch checked="{{potMotion}}" data-field="potMotion" bindchange="togglePreference"/></view><text class="sheet-info">轮次提醒和动效与「我的」偏好同步。减少动态时仍需长按看牌，积分直接显示结果。</text></block>
     <block wx:elif="{{sheet === 'settings'}}">
       <text class="sheet-info">{{room.maxPlayers > 0 ? room.maxPlayers + ' 人上限' : '人数不限'}} · {{poker.rateMoney ? '每分 ' + poker.rateMoney : '换算比例由房主散场时设置'}}</text>
-      <text class="sheet-info">闷牌 1 倍，看牌后 2 倍。看牌不扣分。单注封顶后不能加注，圈数不限。</text>
-      <text class="sheet-info">走完首轮，轮到你时可跟注一次发起一对一比牌，也可直接申请全场比牌。每回合可申请一次，30 秒内所有在局玩家同意才开牌。有人不同意或超时，申请人继续行动。</text>
+      <text wx:if="{{poker.legacyHand}}" class="sheet-info">本场沿用旧规则，按座号顺时针行动。第二圈起可申请全场比牌，喜钱由房主现场核对。下一场起按新规则记分。</text>
+      <block wx:else>
+        <text class="sheet-info">首场房主坐庄并先行动。之后由上场赢家坐庄，下家先行动。按座号逆时针轮转，1 号之后是最后一号，跳过已离场或出局的玩家。撤销的场次不换庄。</text>
+        <text class="sheet-info">首圈闷跟或闷加才可领喜钱，之后看牌或出局仍可领。每份喜钱由开场时的其他所有玩家支付。</text>
+        <text class="sheet-info">第二圈起，基准封顶后才能申请全场比牌。</text>
+      </block>
+      <text class="sheet-info">闷牌按基准计分，看牌后按 2 倍计分。看牌不扣分，不换人。基准封顶后不能加注，圈数不限。</text>
+      <text class="sheet-info">第二圈起可跟注一次发起一对一比牌，同大小发起人输。比牌后从发起人的下家继续。全场比牌每回合可申请一次，30 秒内所有在局玩家同意才开牌。有人不同意或超时，申请人继续行动。</text>
       <view class="setting-row"><text>底注（分）</text><input type="number" value="{{settingsDraft.antePoints}}" data-field="settingsDraft.antePoints" bindinput="field" disabled="{{!poker.canManage}}"/></view>
       <view class="setting-row"><text>基准封顶（分）</text><input type="number" value="{{settingsDraft.maxBetPoints}}" data-field="settingsDraft.maxBetPoints" bindinput="field" disabled="{{!poker.canManage}}"/></view>
       <view class="setting-row"><text>豹子（分/人）</text><input type="number" value="{{settingsDraft.baoziBonusPoints}}" data-field="settingsDraft.baoziBonusPoints" bindinput="field" disabled="{{!poker.canManage}}"/></view>

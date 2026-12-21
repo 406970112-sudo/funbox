@@ -19,6 +19,7 @@ type battleVoiceResponse struct {
 	score.BattleView
 	VoiceCount int
 	Ticket     string
+	Show       bool
 }
 
 type battlePost func(int, string, score.BattleView, int) battleVoiceResponse
@@ -64,6 +65,16 @@ func voiceTestRoom(t *testing.T) (string, battlePost, func(int, int) score.Battl
 		return post(host, "start", r, 200).BattleView
 	}
 	return server.URL, post, desk
+}
+
+func TestBattleVoiceGuide(t *testing.T) {
+	_, post, desk := voiceTestRoom(t)
+	room := desk(1, 3)
+	post(4, "voiceGuide", room, 403)
+	if !post(1, "voiceGuide", room, 200).Show || post(1, "voiceGuide", room, 200).Show ||
+		!post(2, "voiceGuide", room, 200).Show {
+		t.Fatal("guide should be shared by the same guest only")
+	}
 }
 
 func TestBattleVoice(t *testing.T) {

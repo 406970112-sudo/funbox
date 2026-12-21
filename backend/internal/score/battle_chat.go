@@ -11,7 +11,7 @@ import (
 
 const (
 	battleChatLimit  = 60
-	chatStickerCount = 24
+	chatStickerCount = 29
 )
 
 // IDs are shared by both tables. Keep the first seven for earlier clients.
@@ -37,6 +37,9 @@ var chatPhrases = [...]struct {
 	{"太会了！", 6},
 	{"手气不错", 16},
 	{"再来一局", 1},
+	{"又想偷鸡", 25},
+	{"偷鸡成功", 26},
+	{"抓鸡", 28},
 }
 
 var ErrChatTooFast = errors.New("battle chat rate limited")

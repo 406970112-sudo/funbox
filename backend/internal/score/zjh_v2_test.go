@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 )
@@ -206,6 +207,168 @@ func v2RejectAction(t *testing.T, s *Service, r RoomSnapshot, a Actor, in ZhaJin
 	}
 }
 
+func TestV2WinnerDealsAndNeighborOpens(t *testing.T) {
+	s, _, a := v2Room(t, 4, v2Settings())
+	r := v2Start(t, s, a)
+	ctx := context.Background()
+	for _, winner := range []int{0, 3, 2, 1} {
+		h := r.CurrentZhaJinHuaHand
+		if h.CurrentTurnParticipantID != a[winner].ParticipantID || h.CircleNumber != 1 {
+			t.Fatalf("hand %d: expected seat %d to open", h.Number, winner+1)
+		}
+		// Crossing seat 1 does not start a new circle unless the opener is next.
+		for i := range a {
+			seat := (winner + len(a) - i) % len(a)
+			if r.CurrentZhaJinHuaHand.CircleNumber != 1 {
+				t.Fatalf("hand %d: second circle started before seat %d acted", h.Number, seat+1)
+			}
+			r = v2Act(t, s, r, a[seat], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+		}
+		if r.CurrentZhaJinHuaHand.CircleNumber != 2 {
+			t.Fatal("full rotation did not complete the first circle")
+		}
+		r = v2Act(t, s, r, a[winner], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+		for i := 1; i < len(a); i++ {
+			seat := (winner + len(a) - i) % len(a)
+			r = v2Act(t, s, r, a[seat], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+		}
+		var err error
+		r, err = s.ConfirmZhaJinHuaBonuses(ctx, a[0], CommandMeta{}, h.ID, ZhaJinHuaBonusInput{Bonuses: []ZhaJinHuaBonusEntry{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		preview := r.NextZhaJinHuaOpening
+		if preview == nil || preview.DealerParticipantID != a[winner].ParticipantID || preview.StarterParticipantID != a[(winner+3)%4].ParticipantID {
+			t.Fatalf("hand %d: invalid next dealer or starter: %+v", h.Number, preview)
+		}
+		r, err = s.StartZhaJinHuaHand(ctx, a[0], CommandMeta{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := r.CurrentZhaJinHuaHand
+		if next.DealerParticipantID != preview.DealerParticipantID || next.StarterParticipantID != preview.StarterParticipantID || next.CirclePending[0] != preview.StarterParticipantID {
+			t.Fatal("opening changed after preview")
+		}
+	}
+	if r.CurrentZhaJinHuaHand.CurrentTurnParticipantID != a[0].ParticipantID {
+		t.Fatal("host should open again only after their neighbor wins")
+	}
+}
+
+func TestV2OpeningSkipsVacanciesBeforeSeatingNewPlayers(t *testing.T) {
+	last := ZhaJinHuaHand{Status: ZhaJinHuaHandFinished, WinnerParticipantID: "E"}
+	for i, id := range []string{"A", "B", "C", "D", "E"} {
+		last.Players = append(last.Players, ZhaJinHuaPlayer{ParticipantID: id, Position: i + 1})
+	}
+	r := RoomSnapshot{
+		ZhaJinHuaHands: []ZhaJinHuaHand{{Status: ZhaJinHuaHandCancelled, WinnerParticipantID: "B"}, last},
+		Participants: []Participant{
+			{ID: "B", Role: ParticipantHost, Status: ParticipantActive},
+			{ID: "A", Status: ParticipantActive}, {ID: "C", Status: ParticipantActive},
+			{ID: "D", Status: ParticipantActive, SeatStatus: "left"}, {ID: "E", Status: ParticipantRemoved},
+			{ID: "F", Status: ParticipantActive}, {ID: "G", Status: ParticipantActive, SeatStatus: "pending"},
+		},
+	}
+	opening := nextV2Opening(r)
+	if !slices.Equal(opening.SeatParticipantIDs, []string{"A", "B", "C", "F"}) || opening.DealerParticipantID != "" || opening.StarterParticipantID != "C" {
+		t.Fatalf("should skip departed winner and neighbor: %+v", opening)
+	}
+	r.ZhaJinHuaHands[1].WinnerParticipantID = "A"
+	if nextV2Opening(r).StarterParticipantID != "C" {
+		t.Fatal("new player jumped ahead of the previous neighbor")
+	}
+	r.Participants[1].SeatStatus, r.Participants[2].SeatStatus = "left", "left"
+	r.ZhaJinHuaHands[1].WinnerParticipantID = "B"
+	if nextV2Opening(r).StarterParticipantID != "F" {
+		t.Fatal("the sole returning player cannot be both dealer and their own neighbor")
+	}
+}
+
+func TestV2PersistedHandKeepsOldRulesUntilNextDeal(t *testing.T) {
+	s, _, a := v2Room(t, 3, v2Settings())
+	r := v2Start(t, s, a)
+	ctx := context.Background()
+	h := r.CurrentZhaJinHuaHand
+	h.RulesVersion, h.StarterParticipantID, h.DealerParticipantID = 2, "", ""
+	h.CirclePending = []string{a[0].ParticipantID, a[1].ParticipantID, a[2].ParticipantID}
+	data, err := json.Marshal(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.db.ExecContext(ctx, "UPDATE score_zjh_v2_hands SET hand_json=? WHERE hand_id=?", string(data), h.ID); err != nil {
+		t.Fatal(err)
+	}
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionLook})
+	for _, actor := range a {
+		r = v2Act(t, s, r, actor, ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+	}
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownPropose})
+	for _, actor := range a[1:] {
+		r = v2Act(t, s, r, actor, ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownVote, Outcome: "agree"})
+	}
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdown, WinnerParticipantID: a[0].ParticipantID})
+	_, err = s.ConfirmZhaJinHuaBonuses(ctx, a[0], CommandMeta{}, h.ID, ZhaJinHuaBonusInput{Bonuses: []ZhaJinHuaBonusEntry{{ParticipantID: a[0].ParticipantID, Kind: "baozi"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = s.StartZhaJinHuaHand(ctx, a[0], CommandMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next := r.CurrentZhaJinHuaHand; next.RulesVersion != zjhTableRules || next.CurrentTurnParticipantID != a[2].ParticipantID {
+		t.Fatalf("new hand did not switch rules: %+v", next)
+	}
+}
+
+func TestV2TurnAndComparisonGates(t *testing.T) {
+	s, _, a := v2Room(t, 2, v2Settings())
+	r := v2Start(t, s, a)
+	v2RejectAction(t, s, r, a[1], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionLook}, ErrNotYourTurn)
+	for _, actor := range a {
+		r = v2Act(t, s, r, actor, ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+	}
+	v2RejectAction(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownPropose}, ErrInvalidState)
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionComparePay})
+	if h := r.CurrentZhaJinHuaHand; h.Phase != "comparing" || h.PotPoints != 5 {
+		t.Fatal("one-on-one comparison should be available below the cap")
+	}
+}
+
+func TestV2OnlyBlindFirstCircleBetsEarnBonuses(t *testing.T) {
+	s, _, a := v2Room(t, 4, v2Settings())
+	r := v2Start(t, s, a)
+	ctx := context.Background()
+	id := r.CurrentZhaJinHuaHand.ID
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionLook})
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+	r = v2Act(t, s, r, a[3], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+	r = v2Act(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionRaise, Points: 2})
+	r = v2Act(t, s, r, a[1], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+	r = v2Act(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionLook})
+	r = v2Act(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+	for _, i := range []int{0, 3} {
+		input := ZhaJinHuaBonusInput{Bonuses: []ZhaJinHuaBonusEntry{{ParticipantID: a[i].ParticipantID, Kind: "baozi"}}}
+		if _, err := s.ConfirmZhaJinHuaBonuses(ctx, a[0], CommandMeta{}, id, input); !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("seat %d should not be eligible: %v", i+1, err)
+		}
+	}
+	input := ZhaJinHuaBonusInput{Bonuses: []ZhaJinHuaBonusEntry{{ParticipantID: a[2].ParticipantID, Kind: "shunjin"}}}
+	r, err := s.ConfirmZhaJinHuaBonuses(ctx, a[0], CommandMeta{}, id, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range r.ZhaJinHuaHands[0].Players {
+		want := int64(-10)
+		if i == 2 {
+			want = 30
+		}
+		if p.BonusPoints != want {
+			t.Fatalf("seat %d bonus=%d, want %d", i+1, p.BonusPoints, want)
+		}
+	}
+}
+
 func TestV2ComparisonsRequireOneFullCircleRegardlessOfCapOrCount(t *testing.T) {
 	settings := v2Settings()
 	settings.CompareThreshold = 2
@@ -214,8 +377,8 @@ func TestV2ComparisonsRequireOneFullCircleRegardlessOfCapOrCount(t *testing.T) {
 	pay := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionComparePay}
 	propose := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownPropose}
 	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionRaise, Points: 5})
-	r = v2Act(t, s, r, a[1], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
-	for _, i := range []int{2, 3, 4} {
+	r = v2Act(t, s, r, a[4], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+	for _, i := range []int{3, 2, 1} {
 		v2RejectAction(t, s, r, a[i], pay, ErrInvalidState)
 		v2RejectAction(t, s, r, a[i], propose, ErrInvalidState)
 		r = v2Act(t, s, r, a[i], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
@@ -224,7 +387,7 @@ func TestV2ComparisonsRequireOneFullCircleRegardlessOfCapOrCount(t *testing.T) {
 		t.Fatalf("first circle: %+v", h)
 	}
 	for range 4 {
-		for _, i := range []int{0, 2, 3, 4} {
+		for _, i := range []int{0, 3, 2, 1} {
 			r = v2Act(t, s, r, a[i], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
 		}
 	}
@@ -232,11 +395,11 @@ func TestV2ComparisonsRequireOneFullCircleRegardlessOfCapOrCount(t *testing.T) {
 		t.Fatalf("unexpected cap limit: %+v", h)
 	}
 	r = v2Act(t, s, r, a[0], pay)
-	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionCompareResult, TargetParticipantID: a[2].ParticipantID, Outcome: "win"})
-	if h := r.CurrentZhaJinHuaHand; h.CurrentTurnParticipantID != a[3].ParticipantID || h.CircleNumber != 6 {
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionCompareResult, TargetParticipantID: a[3].ParticipantID, Outcome: "win"})
+	if h := r.CurrentZhaJinHuaHand; h.CurrentTurnParticipantID != a[2].ParticipantID || h.CircleNumber != 6 {
 		t.Fatalf("next player: %+v", h)
 	}
-	for _, i := range []int{3, 4} {
+	for _, i := range []int{2, 1} {
 		r = v2Act(t, s, r, a[i], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
 	}
 	if h := r.CurrentZhaJinHuaHand; h.CircleNumber != 7 || h.Phase != "betting" {
@@ -245,7 +408,9 @@ func TestV2ComparisonsRequireOneFullCircleRegardlessOfCapOrCount(t *testing.T) {
 }
 
 func TestV2ShowdownNeedsAllLivePlayersAndResumesSameTurnOnVeto(t *testing.T) {
-	s, _, a := v2Room(t, 4, v2Settings())
+	settings := v2Settings()
+	settings.MaxBetPoints = settings.AntePoints
+	s, _, a := v2Room(t, 4, settings)
 	r := v2Start(t, s, a)
 	follow := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow}
 	propose := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownPropose}
@@ -253,40 +418,40 @@ func TestV2ShowdownNeedsAllLivePlayersAndResumesSameTurnOnVeto(t *testing.T) {
 	reject := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownVote, Outcome: "reject"}
 	showdown := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdown, WinnerParticipantID: a[2].ParticipantID}
 	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
-	for _, i := range []int{1, 2, 3} {
+	for _, i := range []int{3, 2, 1} {
 		r = v2Act(t, s, r, a[i], follow)
 	}
 	v2RejectAction(t, s, r, a[2], propose, ErrNotYourTurn)
-	r = v2Act(t, s, r, a[1], propose)
+	r = v2Act(t, s, r, a[3], propose)
 	if h := r.CurrentZhaJinHuaHand; h.Phase != "voting" || h.ShowdownVote == nil || len(h.ShowdownVote.AgreedParticipantIDs) != 1 || h.PotPoints != 7 {
 		t.Fatalf("proposal %+v", h)
 	}
 	v2RejectAction(t, s, r, a[0], showdown, ErrInvalidState)
 	v2RejectAction(t, s, r, a[0], agree, ErrForbidden)
-	v2RejectAction(t, s, r, a[1], agree, ErrInvalidState)
-	v2RejectAction(t, s, r, a[1], follow, ErrInvalidState)
+	v2RejectAction(t, s, r, a[3], agree, ErrInvalidState)
+	v2RejectAction(t, s, r, a[3], follow, ErrInvalidState)
 	v2RejectAction(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionLook}, ErrInvalidState)
 	v2RejectAction(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownVote}, ErrInvalidInput)
 	proposal := r
 	r = v2Act(t, s, r, a[2], agree)
 	v2RejectAction(t, s, r, a[2], agree, ErrInvalidState)
-	r = v2Act(t, s, proposal, a[3], reject)
-	if h := r.CurrentZhaJinHuaHand; h.Phase != "betting" || h.CurrentTurnParticipantID != a[1].ParticipantID || h.CircleNumber != 2 || h.PotPoints != 7 || h.ShowdownVote != nil {
+	r = v2Act(t, s, proposal, a[1], reject)
+	if h := r.CurrentZhaJinHuaHand; h.Phase != "betting" || h.CurrentTurnParticipantID != a[3].ParticipantID || h.CircleNumber != 2 || h.PotPoints != 7 || h.ShowdownVote != nil {
 		t.Fatalf("veto %+v", h)
 	}
-	v2RejectAction(t, s, r, a[1], propose, ErrInvalidState)
-	r = v2Act(t, s, r, a[1], follow)
+	v2RejectAction(t, s, r, a[3], propose, ErrInvalidState)
+	r = v2Act(t, s, r, a[3], follow)
 	r = v2Act(t, s, r, a[2], propose)
-	v2RejectAction(t, s, proposal, a[3], reject, ErrVersionConflict)
-	r = v2Act(t, s, r, a[3], agree)
+	v2RejectAction(t, s, proposal, a[1], reject, ErrVersionConflict)
+	r = v2Act(t, s, r, a[1], agree)
 	if r.CurrentZhaJinHuaHand.Phase != "voting" {
 		t.Fatal("opened before unanimous approval")
 	}
-	r = v2Act(t, s, r, a[1], agree)
+	r = v2Act(t, s, r, a[3], agree)
 	if h := r.CurrentZhaJinHuaHand; h.Phase != "showdown" || h.CurrentTurnParticipantID != "" || h.PotPoints != 8 || h.ShowdownVote != nil {
 		t.Fatalf("approval %+v", h)
 	}
-	v2RejectAction(t, s, r, a[1], showdown, ErrForbidden)
+	v2RejectAction(t, s, r, a[3], showdown, ErrForbidden)
 	r = v2Act(t, s, r, a[0], showdown)
 	if r.CurrentZhaJinHuaHand.Phase != "bonus" {
 		t.Fatal("missing bonus")
@@ -299,7 +464,7 @@ func TestV2ShowdownVoteTimeoutDoesNotFoldOrCharge(t *testing.T) {
 	s.now = func() time.Time { return now }
 	r := v2Start(t, s, a)
 	follow := ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow}
-	r = v2Act(t, s, r, a[0], follow)
+	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionRaise, Points: 5})
 	r = v2Act(t, s, r, a[1], follow)
 	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionShowdownPropose})
 	now = now.Add(30 * time.Second)
@@ -308,11 +473,11 @@ func TestV2ShowdownVoteTimeoutDoesNotFoldOrCharge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := r.CurrentZhaJinHuaHand; h.Phase != "betting" || h.ShowdownVote != nil || h.CurrentTurnParticipantID != a[0].ParticipantID || h.PotPoints != 4 {
+	if h := r.CurrentZhaJinHuaHand; h.Phase != "betting" || h.ShowdownVote != nil || h.CurrentTurnParticipantID != a[0].ParticipantID || h.PotPoints != 12 {
 		t.Fatalf("timeout %+v", h)
 	}
 	r = v2Act(t, s, r, a[0], follow)
-	if r.CurrentZhaJinHuaHand.PotPoints != 5 {
+	if r.CurrentZhaJinHuaHand.PotPoints != 17 {
 		t.Fatal("incorrect resumed cost")
 	}
 }
@@ -322,7 +487,7 @@ func TestV2BonusPersistsZeroSumAndIsIdempotent(t *testing.T) {
 	r := v2Start(t, s, a)
 	ctx := context.Background()
 	id := r.CurrentZhaJinHuaHand.ID
-	for _, actor := range a {
+	for _, actor := range []Actor{a[0], a[2], a[1]} {
 		r = v2Act(t, s, r, actor, ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFollow})
 	}
 	r = v2Act(t, s, r, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionLook})
@@ -340,10 +505,10 @@ func TestV2BonusPersistsZeroSumAndIsIdempotent(t *testing.T) {
 		t.Fatalf("pay again=%v", err)
 	}
 	r = v2Act(t, s, paid, a[0], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionCompareResult, TargetParticipantID: a[1].ParticipantID, Outcome: "tie"})
-	if r.CurrentZhaJinHuaHand.CurrentTurnParticipantID != a[1].ParticipantID {
+	if r.CurrentZhaJinHuaHand.CurrentTurnParticipantID != a[2].ParticipantID {
 		t.Fatal("turn not advanced from initiator")
 	}
-	r = v2Act(t, s, r, a[1], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
+	r = v2Act(t, s, r, a[2], ZhaJinHuaActionInput{ActionType: ZhaJinHuaActionFold})
 	if r.CurrentZhaJinHuaHand.Phase != "bonus" {
 		t.Fatal("missing bonus")
 	}
@@ -352,7 +517,7 @@ func TestV2BonusPersistsZeroSumAndIsIdempotent(t *testing.T) {
 			t.Fatal("premature ledger")
 		}
 	}
-	bonus := ZhaJinHuaBonusInput{Bonuses: []ZhaJinHuaBonusEntry{{ParticipantID: a[0].ParticipantID, Kind: "baozi"}, {ParticipantID: a[1].ParticipantID, Kind: "shunjin"}}}
+	bonus := ZhaJinHuaBonusInput{Bonuses: []ZhaJinHuaBonusEntry{{ParticipantID: a[0].ParticipantID, Kind: "baozi"}, {ParticipantID: a[2].ParticipantID, Kind: "shunjin"}}}
 	meta = CommandMeta{ClientActionID: "bonus", ExpectedRoomVersion: r.Version}
 	r, err = s.ConfirmZhaJinHuaBonuses(ctx, a[0], meta, id, bonus)
 	if err != nil {
@@ -362,7 +527,7 @@ func TestV2BonusPersistsZeroSumAndIsIdempotent(t *testing.T) {
 	if err != nil || repeated.Version != r.Version {
 		t.Fatalf("bonus retry=%v", err)
 	}
-	want := map[string]int64{a[0].ParticipantID: 26, a[1].ParticipantID: -2, a[2].ParticipantID: -24}
+	want := map[string]int64{a[0].ParticipantID: 26, a[2].ParticipantID: -2, a[1].ParticipantID: -24}
 	var sum int64
 	for _, p := range r.Participants {
 		if p.TotalPoints != want[p.ID] {
@@ -621,7 +786,7 @@ func TestV2CancelledHistoryPreservesNumbersAndLastFinishedWinner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.CurrentZhaJinHuaHand.Number != 4 || r.CurrentZhaJinHuaHand.CurrentTurnParticipantID != a[1].ParticipantID {
+	if h := r.CurrentZhaJinHuaHand; h.Number != 4 || h.DealerParticipantID != a[1].ParticipantID || h.CurrentTurnParticipantID != a[0].ParticipantID {
 		t.Fatalf("cancel reset winner or sequence: %+v", r.CurrentZhaJinHuaHand)
 	}
 }

@@ -72,6 +72,7 @@ func (s *Store) migrate() error {
 		`CREATE INDEX IF NOT EXISTS battle_room_expiry ON battle_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, action TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(actor,request_id))`,
 		`CREATE INDEX IF NOT EXISTS battle_receipt_room ON battle_receipts(code)`,
+		`CREATE TABLE IF NOT EXISTS battle_voice_guide(actor TEXT PRIMARY KEY NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS battle_chat(
 			code TEXT NOT NULL REFERENCES battle_rooms(code) ON DELETE CASCADE, epoch INTEGER NOT NULL,
 			seq INTEGER NOT NULL, seat INTEGER NOT NULL, request_id TEXT NOT NULL,

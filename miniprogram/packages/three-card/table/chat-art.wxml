@@ -1,8 +1,12 @@
 <template name="chat-art">
-  <!-- 老图集第九格仍然是聊天入口。新图集按 5 列 3 行排列，编号从 10 开始。 -->
+  <!-- 老图集第九格仍是聊天入口。10–24 使用三行图集，25–29 使用单行图集。 -->
   <image wx:if="{{n === 9 && art.chatShock}}" class="chat-art" aria-hidden="true"
     src="{{art.chatShock}}" data-src="{{art.chatShock}}" data-slot="chatShock" binderror="chatArtError" mode="aspectFit"/>
-  <view wx:elif="{{n >= 10 && art.chatFaces}}" class="chat-art chat-art-more" aria-hidden="true"
+  <view wx:elif="{{n >= 25 && n <= 29 && art.chatBluff}}" class="chat-art chat-art-bluff" aria-hidden="true"
+    style="--chat-x:{{-100 * (n - 25)}}%;--chat-y:0%">
+    <image src="{{art.chatBluff}}" data-src="{{art.chatBluff}}" data-slot="chatBluff" binderror="chatArtError" mode="scaleToFill"/>
+  </view>
+  <view wx:elif="{{n >= 10 && n <= 24 && art.chatFaces}}" class="chat-art chat-art-more" aria-hidden="true"
     style="--chat-x:{{-100 * ((n - 10) % 5)}}%;--chat-y:{{n > 19 ? -200 : n > 14 ? -100 : 0}}%">
     <image src="{{art.chatFaces}}" data-src="{{art.chatFaces}}" data-slot="chatFaces" binderror="chatArtError" mode="scaleToFill"/>
   </view>
@@ -11,12 +15,12 @@
     <image src="{{art.chat}}" data-src="{{art.chat}}" data-slot="chat" binderror="chatArtError" mode="scaleToFill"/>
   </view>
   <view wx:elif="{{!n}}" class="chat-symbol" aria-hidden="true">•••</view>
-  <view wx:else class="chat-fallback" aria-hidden="true">{{['😂','🥰','🫣','😎','😲','👍','😭','🤔','😱','😅','🤫','🧐','🏳️','😭','🔥','👑','😵','🙏','⏰','😤','🤣','✋','😜','😴'][n-1]}}</view>
+  <view wx:else class="chat-fallback" aria-hidden="true">{{['😂','🥰','🫣','😎','😲','👍','😭','🤔','😱','😅','🤫','🧐','🏳️','😭','🔥','👑','😵','🙏','⏰','😤','🤣','✋','😜','😴','😏','🥳','😰','🐥','↩️'][n-1]}}</view>
 </template>
 <template name="seat-message">
-  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.sticker ? 'pop-sticker' : message.quickSticker ? 'pop-quick' : ''}} {{dealer ? 'pop-dealer' : ''}}"
+  <view class="chat-pop pop-{{message.side}} pop-slot-{{message.slot}} {{message.compact ? 'pop-compact' : message.sticker ? 'pop-sticker' : message.quickSticker ? 'pop-quick' : ''}} {{dealer ? 'pop-dealer' : ''}}"
     catchtap="openTableChat" aria-role="button" aria-label="{{message.text || labels[message.sticker - 1]}}，打开牌桌聊天">
     <template wx:if="{{message.sticker || message.quickSticker}}" is="chat-art" data="{{art,n:message.sticker || message.quickSticker}}"/>
-    <text wx:if="{{message.text}}">{{message.text}}</text>
+    <text wx:if="{{message.text && !message.compact}}">{{message.text}}</text>
   </view>
 </template>

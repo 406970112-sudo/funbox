@@ -192,6 +192,7 @@ func (r *battleRoom) seat(actor string, seat BattleSeat) {
 	}
 	seat.Avatar = slot
 	delete(r.DepartedIDs, actor)
+	delete(r.DepartedNames, seat.ID)
 	delete(r.Removed, actor)
 	r.Members = append(r.Members, seat)
 	r.Actors = append(r.Actors, actor)

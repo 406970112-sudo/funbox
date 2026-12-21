@@ -13,6 +13,10 @@ import (
 // Both point totals and final amounts in cents must be exact in the mini program.
 const maxExactV2Integer int64 = 1<<53 - 1
 
+// Room settings and endpoints stay at V2. The hand freezes its own play rules
+// so an in-progress V2 hand can finish in its original direction and terms.
+const zjhTableRules = 3
+
 const (
 	ZhaJinHuaActionShowdownPropose ZhaJinHuaActionType   = "showdown_propose"
 	ZhaJinHuaActionShowdownVote    ZhaJinHuaActionType   = "showdown_vote"
@@ -124,15 +128,76 @@ func saveV2Hand(ctx context.Context, tx *sql.Tx, h *ZhaJinHuaHand) error {
 	_, err = tx.ExecContext(ctx, `UPDATE score_zjh_hands SET status=?,pot_points=?,current_turn_participant_id=NULLIF(?,''),winner_participant_id=NULLIF(?,''),finished_at=?,cancelled_at=? WHERE id=?`, h.Status, h.PotPoints, h.CurrentTurnParticipantID, h.WinnerParticipantID, v2Unix(h.FinishedAt), v2Unix(h.CancelledAt), h.ID)
 	return err
 }
-func activeV2(h *ZhaJinHuaHand) []string {
-	out := []string{}
-	for _, p := range h.Players {
+
+// The participant list puts the current host first. Keep the previous table's
+// seat order across host transfers, then append newly seated players.
+func nextV2Opening(r RoomSnapshot) *ZhaJinHuaOpening {
+	seated := seatedV2(r.Participants)
+	if len(seated) < 2 {
+		return nil
+	}
+	host := seated[0].ID
+	opening := &ZhaJinHuaOpening{DealerParticipantID: host, StarterParticipantID: host}
+	unplaced := make(map[string]bool, len(seated))
+	for _, p := range seated {
+		unplaced[p.ID] = true
+	}
+	var onlyDealerRemains bool
+	for _, last := range r.ZhaJinHuaHands { // newest first, cancelled hands never deal
+		if last.Status != ZhaJinHuaHandFinished {
+			continue
+		}
+		opening.DealerParticipantID = last.WinnerParticipantID
+		if !unplaced[last.WinnerParticipantID] {
+			opening.DealerParticipantID = ""
+		}
+		// Keep the winner's place in the compacted table even if they left.
+		dealerSeat := -1
+		for _, p := range last.Players {
+			if p.ParticipantID == last.WinnerParticipantID {
+				dealerSeat = len(opening.SeatParticipantIDs)
+			}
+			if unplaced[p.ParticipantID] {
+				opening.SeatParticipantIDs = append(opening.SeatParticipantIDs, p.ParticipantID)
+				delete(unplaced, p.ParticipantID)
+			}
+		}
+		if count := len(opening.SeatParticipantIDs); dealerSeat >= 0 && count > 0 {
+			opening.StarterParticipantID = opening.SeatParticipantIDs[nextBattleSeat(dealerSeat, count)]
+			onlyDealerRemains = opening.StarterParticipantID == opening.DealerParticipantID
+		}
+		break
+	}
+	for _, p := range seated {
+		if unplaced[p.ID] {
+			opening.SeatParticipantIDs = append(opening.SeatParticipantIDs, p.ID)
+		}
+	}
+	if onlyDealerRemains {
+		opening.StarterParticipantID = opening.SeatParticipantIDs[len(seated)-1]
+	}
+	return opening
+}
+
+func nextV2Seat(h *ZhaJinHuaHand, seat int) int {
+	if h.RulesVersion >= zjhTableRules {
+		return nextBattleSeat(seat, len(h.Players))
+	}
+	return (seat + 1) % len(h.Players)
+}
+
+func activeV2(h *ZhaJinHuaHand, seat int) []string {
+	out := make([]string, 0, len(h.Players))
+	for range h.Players {
+		p := h.Players[seat]
 		if p.Status == ZhaJinHuaPlayerActive {
 			out = append(out, p.ParticipantID)
 		}
+		seat = nextV2Seat(h, seat)
 	}
 	return out
 }
+
 func (s *Service) startV2Hand(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Actor) error {
 	if a.Role != ParticipantHost {
 		return ErrForbidden
@@ -140,29 +205,32 @@ func (s *Service) startV2Hand(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a
 	if r.Status != RoomActive || r.CurrentRound != nil || r.CurrentZhaJinHuaHand != nil {
 		return ErrInvalidState
 	}
-	ps := seatedV2(r.Participants)
-	if len(ps) < 2 {
+	opening := r.NextZhaJinHuaOpening
+	if opening == nil {
 		return ErrInvalidState
 	}
-	h := ZhaJinHuaHand{ID: uuid.NewString(), RoomID: r.ID, RulesVersion: 2, Phase: "betting", Settings: r.ZhaJinHuaSettings, Status: ZhaJinHuaHandActive, CreatedBy: a.ParticipantID, CreatedAt: s.now().UTC(), CurrentBetPoints: r.ZhaJinHuaSettings.AntePoints, CircleNumber: 1, Actions: []ZhaJinHuaAction{}}
+	h := ZhaJinHuaHand{
+		ID: uuid.NewString(), RoomID: r.ID, RulesVersion: zjhTableRules, Phase: "betting",
+		Settings: r.ZhaJinHuaSettings, Status: ZhaJinHuaHandActive, CreatedBy: a.ParticipantID, CreatedAt: s.now().UTC(),
+		CurrentBetPoints: r.ZhaJinHuaSettings.AntePoints, CircleNumber: 1, Actions: []ZhaJinHuaAction{},
+		DealerParticipantID: opening.DealerParticipantID, StarterParticipantID: opening.StarterParticipantID,
+		CurrentTurnParticipantID: opening.StarterParticipantID,
+	}
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(number),0)+1 FROM score_zjh_hands WHERE room_id=?`, r.ID).Scan(&h.Number); err != nil {
 		return err
 	}
-	for i, p := range ps {
-		h.Players = append(h.Players, ZhaJinHuaPlayer{ParticipantID: p.ID, Position: i + 1, Status: ZhaJinHuaPlayerActive, ContributionPoints: h.Settings.AntePoints})
+	starter := -1
+	for i, id := range opening.SeatParticipantIDs {
+		if id == h.StarterParticipantID {
+			starter = i
+		}
+		h.Players = append(h.Players, ZhaJinHuaPlayer{ParticipantID: id, Position: i + 1, Status: ZhaJinHuaPlayerActive, ContributionPoints: h.Settings.AntePoints})
 		h.PotPoints += h.Settings.AntePoints
 	}
-	h.CurrentTurnParticipantID = ps[0].ID
-	for _, last := range r.ZhaJinHuaHands {
-		if last.Status != ZhaJinHuaHandFinished {
-			continue
-		}
-		if p := findZhaJinHuaPlayer(h.Players, last.WinnerParticipantID); p != nil {
-			h.CurrentTurnParticipantID = p.ParticipantID
-		}
-		break
+	if starter < 0 {
+		return ErrInvalidState
 	}
-	h.CirclePending = activeV2(&h)
+	h.CirclePending = activeV2(&h, starter)
 	// The legacy hand table requires a threshold of 2–8 and a positive fee.
 	_, err := tx.ExecContext(ctx, `INSERT INTO score_zjh_hands(id,room_id,number,status,pot_points,current_turn_participant_id,force_open_threshold,force_open_fee_points,created_by,created_at) VALUES (?,?,?,'active',?,?,2,1,?,?)`, h.ID, h.RoomID, h.Number, h.PotPoints, h.CurrentTurnParticipantID, h.CreatedBy, h.CreatedAt.Unix())
 	if err != nil {
@@ -170,10 +238,12 @@ func (s *Service) startV2Hand(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a
 	}
 	return saveV2Hand(ctx, tx, &h)
 }
+
 func bonusV2(h *ZhaJinHuaHand, winner string) {
 	h.WinnerParticipantID = winner
 	h.Phase = "bonus"
 	h.CurrentTurnParticipantID = ""
+	h.CirclePending = nil
 	h.PendingComparison = nil
 	for i := range h.Players {
 		p := &h.Players[i]
@@ -185,35 +255,28 @@ func bonusV2(h *ZhaJinHuaHand, winner string) {
 		p.DeltaPoints = p.GamePoints
 	}
 }
-func advanceV2(h *ZhaJinHuaHand, actor string) {
+
+func advanceV2(h *ZhaJinHuaHand, actor *ZhaJinHuaPlayer) {
 	h.ShowdownProposed = false
-	active := activeV2(h)
+	active := activeV2(h, nextV2Seat(h, actor.Position-1))
 	if len(active) == 1 {
 		bonusV2(h, active[0])
 		return
 	}
-	pos := 0
-	for i, p := range h.Players {
-		if p.ParticipantID == actor {
-			pos = i
-			break
-		}
-	}
-	for n := 1; n <= len(h.Players); n++ {
-		p := h.Players[(pos+n)%len(h.Players)]
-		if p.Status == ZhaJinHuaPlayerActive {
-			h.CurrentTurnParticipantID = p.ParticipantID
-			break
-		}
-	}
-	pending := []string{}
+	h.CurrentTurnParticipantID = active[0]
+	// Both the actor and a defeated opponent can drop out on this turn.
+	// A circle ends when nobody in it is still waiting to act.
+	due := make(map[string]bool, len(h.CirclePending))
 	for _, id := range h.CirclePending {
-		if id != actor && containsString(active, id) {
-			pending = append(pending, id)
+		due[id] = true
+	}
+	h.CirclePending = h.CirclePending[:0]
+	for _, id := range active {
+		if id != actor.ParticipantID && due[id] {
+			h.CirclePending = append(h.CirclePending, id)
 		}
 	}
-	h.CirclePending = pending
-	if len(pending) == 0 {
+	if len(h.CirclePending) == 0 {
 		h.CircleNumber++
 		h.CirclePending = active
 	}
@@ -273,6 +336,9 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 			if h.Phase != "betting" || p.Seen {
 				return ErrInvalidState
 			}
+			if h.RulesVersion >= zjhTableRules && h.CurrentTurnParticipantID != a.ParticipantID {
+				return ErrNotYourTurn
+			}
 			p.Seen = true
 		} else {
 			if h.CurrentTurnParticipantID != a.ParticipantID {
@@ -298,14 +364,14 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 				loser.ExitReason = "compare"
 				h.PendingComparison = nil
 				h.Phase = "betting"
-				advanceV2(h, a.ParticipantID)
+				advanceV2(h, p)
 			} else {
 				if h.Phase != "betting" {
 					return ErrInvalidState
 				}
 				switch in.ActionType {
 				case ZhaJinHuaActionShowdownPropose:
-					if h.CircleNumber < 2 || h.ShowdownProposed {
+					if h.CircleNumber < 2 || h.ShowdownProposed || (h.RulesVersion >= zjhTableRules && h.CurrentBetPoints != h.Settings.MaxBetPoints) {
 						return ErrInvalidState
 					}
 					h.ShowdownProposed = true
@@ -337,6 +403,9 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 					}
 					p.ContributionPoints += cost
 					h.PotPoints += cost
+					if h.RulesVersion >= zjhTableRules && h.CircleNumber == 1 && !p.Seen {
+						p.BonusEligible = true
+					}
 					if in.ActionType == ZhaJinHuaActionComparePay {
 						h.PendingComparison = &ZhaJinHuaComparison{ActorParticipantID: a.ParticipantID, Points: cost}
 						h.Phase = "comparing"
@@ -345,7 +414,7 @@ func (s *Service) actionV2(ctx context.Context, tx *sql.Tx, r RoomSnapshot, a Ac
 					return ErrInvalidInput
 				}
 				if h.Phase == "betting" {
-					advanceV2(h, a.ParticipantID)
+					advanceV2(h, p)
 				}
 			}
 		}
@@ -379,7 +448,7 @@ func (s *Service) ConfirmZhaJinHuaBonuses(ctx context.Context, a Actor, m Comman
 			return ErrForbidden
 		}
 		h := r.CurrentZhaJinHuaHand
-		if h == nil || h.ID != id || h.RulesVersion != 2 || h.Phase != "bonus" {
+		if h == nil || h.ID != id || r.ZhaJinHuaSettings.RulesVersion != 2 || h.Phase != "bonus" {
 			return ErrInvalidState
 		}
 		if in.Bonuses == nil {
@@ -388,7 +457,7 @@ func (s *Service) ConfirmZhaJinHuaBonuses(ctx context.Context, a Actor, m Comman
 		seen := map[string]bool{}
 		for _, b := range in.Bonuses {
 			p := findZhaJinHuaPlayer(h.Players, b.ParticipantID)
-			if p == nil || seen[b.ParticipantID] {
+			if p == nil || seen[b.ParticipantID] || (h.RulesVersion >= zjhTableRules && !p.BonusEligible) {
 				return ErrInvalidInput
 			}
 			seen[b.ParticipantID] = true

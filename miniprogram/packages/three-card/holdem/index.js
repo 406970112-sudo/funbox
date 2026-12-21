@@ -17,7 +17,7 @@ Page(withTemplate("game.holdem", {
   ...mediaMethods, ...lifecycle, ...recordMethods,
   data: {
     ...getInitialPageThemeData(), ...chatData, ...clean, holdem: true, tab: "create", art: {},
-    voice: { speaking: {}, count: 0, list: [] }, banners: [], voiceHint: "", draft: newDraft(),
+    voice: { speaking: {}, count: 0, list: [] }, banners: [], voiceHint: "", voiceGuide: false, draft: newDraft(),
     sizes: [2, 3, 4, 5, 6], capOptions: [10, 20, 50, 100], blinds: [2, 4, 10], seconds: [0, 30, 60],
     sheetTitles: { manual: "输入房间码", qr: "邀请好友", options: "盲注与计时", rules: "玩法规则",
       raise: "加注至", fold: "确认弃牌？", pot: "底池明细", log: "行动记录", best: "我的牌型", person: "牌友详情",
@@ -144,7 +144,7 @@ Page(withTemplate("game.holdem", {
     this.reading = null;
     if (sheet === "scores" || sheet === "rate") return this.scores(sheet);
     if (sheet === "records") return this.records();
-    const patch = { sheet, voicePanel: false, error: "", editHeight: 0, reading: false };
+    const patch = { sheet, voicePanel: false, chatQuickOpen: false, error: "", editHeight: 0, reading: false };
     if (sheet === "log") patch.events = eventsOf(this.room.hand);
     if (sheet === "person") patch.person = this.data.hand.players[i];
     if (sheet === "wait") Object.assign(patch, { picked: {}, pickedCount: 0 });

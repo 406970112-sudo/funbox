@@ -169,7 +169,7 @@
             <view class="h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
               <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
               <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
-              <template wx:if="{{chatBubbles[item.i] && !chatOpen && !sheet && !voicePanel}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
+              <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
             </view>
             <view class="h-name"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{item.total}}</view>
             <view class="h-holding">
@@ -204,7 +204,7 @@
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.legal ? 'is-my-turn' : ''}}">
       <view wx:if="{{viewer}}" class="h-self">旁观中 · {{queued ? '已加入候补' : queueClosed ? '续局确认中' : '下一手可申请入座'}}</view>
       <view wx:else class="h-self">
-        <view wx:if="{{chatBubbles[me] && !chatOpen && !sheet && !voicePanel}}" class="chat-self-anchor">
+        <view wx:if="{{chatBubbles[me]}}" class="chat-self-anchor">
           <template is="seat-message" data="{{art, message:chatBubbles[me], labels:chatStickers}}"/>
         </view>
         <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>

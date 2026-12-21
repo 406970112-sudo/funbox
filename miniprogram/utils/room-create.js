@@ -10,8 +10,8 @@ const fields = {
   name: { ...nickname, length: 32 },
   password,
   cap: { ...points, label: "自定义单次封顶", hint: "可输入 2～999 的整数，切换跟注规则不改变封顶", length: 3, min: 2, max: 999 },
-  antePoints: { ...points, label: "底注", hint: "不能高于单注封顶", min: 1 },
-  maxBetPoints: { ...points, label: "单注封顶", hint: "不能低于底注", min: 1 },
+  antePoints: { ...points, label: "底注", hint: "不能高于基准封顶", min: 1 },
+  maxBetPoints: { ...points, label: "基准封顶", hint: "不能低于底注", min: 1 },
   baoziBonusPoints: { ...points, label: "豹子喜钱", hint: "每人支付的分数，可设为 0" },
   shunjinBonusPoints: { ...points, label: "顺金喜钱", hint: "每人支付的分数，可设为 0" },
 };
@@ -25,8 +25,8 @@ function validate(field, value, data) {
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < spec.min || n > spec.max) {
       return `请输入 ${spec.min}～${spec.max} 的整数`;
     }
-    if (field === "antePoints" && n > Number(data.maxBetPoints)) return "底注不能高于单注封顶";
-    if (field === "maxBetPoints" && n < Number(data.antePoints)) return "单注封顶不能低于底注";
+    if (field === "antePoints" && n > Number(data.maxBetPoints)) return "底注不能高于基准封顶";
+    if (field === "maxBetPoints" && n < Number(data.antePoints)) return "基准封顶不能低于底注";
   }
   return "";
 }

@@ -8,6 +8,71 @@ import (
 	"time"
 )
 
+func TestBattleChatRestoreSeat(t *testing.T) {
+	g := openWaitTable(t, 4)
+	var after int64
+	_, _, err := g.s.SendBattleChat(context.Background(), "B", BattleCommand{
+		Code: g.code, RequestID: "greeting", Text: "大家好", ChatAfter: &after,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"join", "sync"} {
+		c := BattleCommand{Action: action, Invite: g.invite}
+		if v := g.send("A", c); len(v.Messages) != 0 {
+			t.Fatal(action, "legacy client received chat")
+		}
+		c.ChatAfter = &after
+		if v := g.send("A", c); len(v.Messages) != 1 || v.Messages[0].Text != "大家好" {
+			t.Error(action, "missing history on seat restore", v.Messages)
+		}
+		c.Name, c.Waitlist = "D", true
+		if v := g.send("D", c); v.Viewer == nil || v.ChatEnabled || len(v.Messages) != 0 {
+			t.Fatal(action, "spectator received chat")
+		}
+	}
+	after = 1
+	if v := g.send("A", BattleCommand{Action: "join", Invite: g.invite, ChatAfter: &after}); len(v.Messages) != 0 {
+		t.Fatal("join repeated messages at the cursor", v.Messages)
+	}
+}
+
+func TestBattleChatSyncAcrossLobby(t *testing.T) {
+	g := openWaitTable(t, 3)
+	g.end()
+	previous := g.version
+	lobby := g.send("A", BattleCommand{Action: "return"})
+	for _, actor := range []string{"B", "C"} {
+		g.send(actor, BattleCommand{Action: "ready", Yes: true})
+	}
+	table := g.send("A", BattleCommand{Action: "start"})
+	var after int64
+	for _, actor := range []string{"B", "C"} {
+		_, _, err := g.s.SendBattleChat(context.Background(), actor, BattleCommand{
+			Code: g.code, VoiceEpoch: table.VoiceEpoch, RequestID: actor, Text: actor, ChatAfter: &after,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	after = 1
+	for _, version := range []int64{0, previous, lobby.Version, table.Version} {
+		v, _, err := g.s.Battle(context.Background(), "A", BattleCommand{
+			Action: "sync", Code: g.code, Version: version, ChatAfter: &after,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if version == previous {
+			if len(v.Messages) != 2 || v.Messages[0].Text != "B" || v.Messages[1].Text != "C" {
+				t.Error("stale cursor skipped messages at new table", v.Messages)
+			}
+		} else if len(v.Messages) != 1 || v.Messages[0].Text != "C" {
+			t.Error("ignored valid cursor", version, v.Messages)
+		}
+	}
+}
+
 func TestBattleChatLifecycle(t *testing.T) {
 	s := newTestService(t)
 	ctx := context.Background()

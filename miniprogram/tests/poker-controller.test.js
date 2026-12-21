@@ -10,7 +10,7 @@ let savedSession;
 global.wx={env:{USER_DATA_PATH:'/tmp'},getFileSystemManager:()=>({writeFile:o=>o.success(),unlink:()=>{}}),getStorageSync:key=>key==='funboxScoreSessionV1'?savedSession||'':'',setStorageSync:()=>{},showModal:o=>o.success({confirm:true}),redirectTo:o=>calls.push(o)};
 let pageDefinition;global.Page=d=>pageDefinition=d;require('../pages/score/poker-room/index');const pokerDefinition=pageDefinition;
 const {derivePoker}=require('../utils/poker-state');
-function room(){return {id:'r',version:2,status:'active',gameType:'zhajinhua',maxPlayers:4,centsPerPoint:50,selfParticipantId:'a',zhaJinHuaSettings:{antePoints:1,maxBetPoints:20,compareThreshold:3},participants:[{id:'a',displayName:'甲',role:'host',status:'active',seatStatus:'seated',totalPoints:0},{id:'b',displayName:'乙',status:'active',seatStatus:'seated',totalPoints:0}],currentZhaJinHuaHand:{id:'h',phase:'betting',circleNumber:2,number:1,currentBetPoints:2,players:[{participantId:'a',status:'active'},{participantId:'b',status:'active'}],currentTurnParticipantId:'a'}};}
+function room(){return {id:'r',version:2,status:'active',gameType:'zhajinhua',maxPlayers:4,centsPerPoint:50,selfParticipantId:'a',zhaJinHuaSettings:{antePoints:1,rulesVersion:2,maxBetPoints:20,baoziBonusPoints:10,shunjinBonusPoints:5},participants:[{id:'a',displayName:'甲',role:'host',status:'active',seatStatus:'seated',totalPoints:0},{id:'b',displayName:'乙',status:'active',seatStatus:'seated',totalPoints:0}],currentZhaJinHuaHand:{id:'h',rulesVersion:3,phase:'betting',circleNumber:2,number:1,currentBetPoints:2,players:[{participantId:'a',status:'active',bonusEligible:true},{participantId:'b',status:'active',bonusEligible:true}],currentTurnParticipantId:'a'}};}
 function page(r=room()){return {...pokerDefinition,credential:{token:'token'},data:{...pokerDefinition.data,room:r,poker:derivePoker(r,'a')},setData(patch,cb){for(const [key,value] of Object.entries(patch)){if(key.includes('.')){const [a,b]=key.split('.');this.data[a][b]=value;}else this.data[key]=value;}if(cb)cb();},startRealtime(){},startPolling(){},maybeBindParticipantAccount(){},ensureInviteToken:async()=>{},ensureInviteCode(){},renderInviteCode(){},refreshRoom:pokerDefinition.refreshRoom};}
 test.beforeEach(()=>{calls.length=0;startRoomRequest=null;apiError=null;settlementFailure=null;savedSession=null;readRoom=async()=>{throw new Error('read unavailable');};});
 test('pending requests lock duplicate follow and restore paid compare on snapshot',async()=>{const p=page();const first=p.payCompare();p.payCompare();p.follow();assert.equal(calls.length,1);assert.equal(p.data.busy,true);const response=room();response.version=3;response.currentZhaJinHuaHand.phase='comparing';response.currentZhaJinHuaHand.pendingComparison={actorParticipantId:'a',points:2};finishAction(response);await first;assert.equal(p.data.sheet,'compare');assert.equal(p.data.poker.comparePending,true);assert.equal(p.data.poker.canAct,false);assert.equal(p.data.busy,false);});
@@ -122,20 +122,46 @@ test('proposing showdown waits for consent and a veto restores the same turn wit
  await p.payCompare();
  assert.equal(calls.length,0);
  await p.applyRoom({...room(),version:3});
+ await p.proposeShowdown();
+ assert.equal(calls.length,0);
+ const capped = room();
+ capped.currentZhaJinHuaHand.currentBetPoints = 20;
+ await p.applyRoom({...capped,version:4});
  const proposing = p.proposeShowdown();
  await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(calls[0].input,{actionType:'showdown_propose'});
- const voting = {...room(),version:4};
- Object.assign(voting.currentZhaJinHuaHand,{phase:'voting',showdownProposed:true,showdownVote:{version:4,agreedParticipantIds:['a']}});
+ const voting = {...structuredClone(capped),version:5};
+ Object.assign(voting.currentZhaJinHuaHand,{phase:'voting',showdownProposed:true,showdownVote:{version:5,agreedParticipantIds:['a']}});
  finishAction(voting);
  await proposing;
  assert.equal(p.data.poker.canVote,false);
  assert.equal(p.data.poker.canAct,false);
- const resumed = {...room(),version:5};
+ const resumed = {...capped,version:6};
  resumed.currentZhaJinHuaHand.showdownProposed = true;
  await p.applyRoom(resumed);
  assert.equal(p.data.poker.canCompare,true);
  assert.equal(p.data.poker.canPropose,false);
+});
+
+test('bonus picker ignores an ineligible seat and stays closed when nobody qualified', async t => {
+ const r = room();
+ const h = r.currentZhaJinHuaHand;
+ h.phase = 'bonus';
+ delete h.players[0].bonusEligible;
+ const p = page(r);
+ t.after(()=>p.onHide());
+ await p.applyRoom(r);
+ p.enableBonuses();
+ assert.deepEqual(p.data.bonusRows.map(row=>row.id), ['b']);
+ p.chooseBonus({currentTarget:{dataset:{id:'a',kind:'baozi'}}});
+ assert.deepEqual(p.data.bonusSelections,[]);
+ p.disableBonuses();
+ delete h.players[1].bonusEligible;
+ await p.applyRoom({...r,version:3});
+ p.enableBonuses();
+ assert.equal(p.data.bonusEnabled,false);
+ await p.confirmBonus({currentTarget:{dataset:{none:true}}});
+ assert.deepEqual(calls,[{bonuses:[],h:'h'}]);
 });
 
 test('vote timeout refreshes the server snapshot without charging or passing the turn', async t => {

@@ -152,6 +152,7 @@ Page(
       moreOpen: false,
       voice: { count: 0, speaking: {}, list: [] },
       voiceHint: "",
+      voiceGuide: false,
       voicePanel: false,
       busy: false,
       online: false,
@@ -336,11 +337,17 @@ Page(
     },
     tick() {
       const deadline = clockDeadline(this.room);
-      if (!this.live() || !deadline || this.room.final) return;
+      if (!this.live() || !this.room || this.room.final) return;
+      if (!this.resuming) this.chat?.guideTick();
+      if (!deadline) return;
       const clock = countdown(deadline, Date.now() + this.offset);
       if (clock.left !== this.data.left) {
         if (!this.room.rematch) this.audio?.keepMusicPlaying();
         this.setData(clock);
+      }
+      if (clock.left > 0 && clock.left <= 5 && this.room.hand?.turn === this.room.me && !this.room.rematch && !this.room.hand?.vote && !this.room.viewer) {
+        if (this.data.chatOpen) this.dismissTableChat();
+        else if (this.data.chatQuickOpen) this.setData({ chatQuickOpen: false });
       }
       if (!this.room.rematch) this.remindCountdown(clock.left);
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
@@ -361,13 +368,14 @@ Page(
       try {
         const data = await this.api.send({
           action: "sync", code, version: this.room.version,
-          ...(this.data.chatReady ? { chatAfter: this.data.chatLast } : {}),
+          ...(this.data.chatReady ? { chatAfter: this.resuming ? 0 : this.data.chatLast } : {}),
         });
         if (this.live(seq) && this.room?.code === code) {
           // An earlier sync can still show our seat after an exit has been submitted.
           if (data.left && this.pending?.action === "leave") return this.clearRoom(code, true);
           if (pending?.action === "leave" && this.pending === pending) this.pending = null;
           this.receive(data);
+          this.chatHistoryPending = false;
           if (pending?.action === "configure" && this.pending === pending) this.pending = null;
         }
       } catch (e) {
@@ -414,6 +422,7 @@ Page(
         version: this.room?.version || 0,
         action,
         requestId: requestId(),
+        ...(action === "join" || action === "sync" ? { chatAfter: 0 } : {}),
         ...fields,
       };
       const rematchExit = action === "leave" && command.poll;
@@ -443,6 +452,11 @@ Page(
         this.link = null;
         this.pending = null;
         this.receive(data, command);
+        // 旧版服务端的 join 不带消息，解除 busy 后立即静默补拉，不等下一次心跳。
+        if (action === "join" && this.data.chatReady && !data.messages) {
+          this.chatHistoryPending = true;
+          this.dirty = true;
+        }
         if (action === "create" || action === "join" || fields.invite) this.subscribe();
         return true;
       } catch (e) {
@@ -638,9 +652,12 @@ Page(
       if (sheet !== "poll" || !patch.hand?.rematch || !patch.hand.poll.canReply || patch.hand.poll.id !== this.data.exitPoll) {
         patch.exitPoll = 0;
       }
-      if (first || !h || sheet || (changedTurn && (h.turn === room.me || h.turn < 0))) {
+      if (first || !h || sheet || (changedTurn && h.turn < 0)) {
         patch.voicePanel = false;
-        if (this.data.chatOpen) Object.assign(patch, chatClosed);
+        if (this.data.chatOpen || this.data.chatQuickOpen) Object.assign(patch, chatClosed);
+      } else if (changedTurn && h.turn === room.me) {
+        patch.voicePanel = false;
+        if (this.data.chatQuickOpen) patch.chatQuickOpen = false;
       }
       this.observeTableChat(room, room.messages, patch, resuming);
       if (first || !h || changedTurn || sheet) patch.moreOpen = false;
@@ -761,7 +778,7 @@ Page(
       const seq = this.seq;
       this.setData({ busy: true });
       try {
-        const data = await this.api.send({ action: "sync", code: this.data.resumeCode });
+        const data = await this.api.send({ action: "sync", code: this.data.resumeCode, chatAfter: 0 });
         if (this.live(seq)) {
           this.receive(data);
           this.subscribe();
@@ -899,14 +916,17 @@ Page(
       });
     },
     rename() {
+      if (!this.room || !this.data.canRename || this.data.busy) return;
+      const { seq, room } = this;
       wx.showModal({
         title: "修改昵称",
         editable: true,
         content: this.data.self.name,
         success: (res) => {
-          if (!res.confirm || !this.live()) return;
+          if (!res.confirm || !this.live(seq) || !this.data.canRename || this.room?.code !== room.code ||
+              this.room.records.length !== room.records.length) return;
           if (!validName(res.content || "")) return toast("请填写 1～32 个字符的昵称");
-          this.send("rename", { name: res.content.trim() });
+          return this.send("rename", { name: res.content.trim() });
         },
       });
     },
@@ -914,7 +934,7 @@ Page(
     toggleMore() {
       if (this.data.mode === "table" && !this.data.sheet) {
         this.tapTable();
-        this.setData({ moreOpen: !this.data.moreOpen });
+        this.setData({ moreOpen: !this.data.moreOpen, chatQuickOpen: false });
       }
     },
     toggleRule(e) {
@@ -944,7 +964,7 @@ Page(
         return this.setData({ sheet, raiseButtons, ...raiseSelection(hand, choices[0]), customPrice: "" });
       }
       if (this.data.mode === "table") this.tapTable();
-      const update = { sheet, moreOpen: false };
+      const update = { sheet, moreOpen: false, chatQuickOpen: false };
       if (sheet === "rules") {
         update.expandedRule = 0;
         update.activeRule = ruleFor((this.room || this.data.draft).betRule);
@@ -1064,7 +1084,7 @@ Page(
       const player = hand.targets.find(p => p.i === Number(n));
       if (n !== undefined && !player) return;
       this.tapTable();
-      this.setData({ duel: duelChoice(hand, player?.id) });
+      this.setData({ duel: duelChoice(hand, player?.id), chatQuickOpen: false });
     },
     cancelCompare() {
       if (!this.data.duel || !this.canChooseOpponent()) return;

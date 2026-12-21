@@ -80,7 +80,7 @@ function score(p) {
 function rankedScore(p, index) {
   return { ...score(p), champion: index === 0 && p.net > 0 };
 }
-function summarize(records, members) {
+function summarize(records, members, departedNames) {
   const list = new Map();
   for (const hand of records)
     for (const p of hand.players) {
@@ -96,9 +96,11 @@ function summarize(records, members) {
       row.count++;
       row.wins += Number(p.won);
     }
-  // 回房可能换了昵称和头像。离桌后沿用最后一局的资料，逐局明细保持原样。
+  // 玩家可能在最后一局之后改名或回房。汇总用最新昵称，逐局明细保留当局昵称。
   return Array.from(list.values(), ({ last, ...total }) => {
-    const { id, name, avatar, avatarPreset, avatarUrl } = members.find(m => m.id === last.id) || last;
+    const member = members.find(m => m.id === last.id);
+    const { id, avatar, avatarPreset, avatarUrl } = member || last;
+    const name = member?.name || departedNames?.[id] || last.name;
     return { id, name, avatar, avatarPreset, avatarUrl, ...total };
   })
     .sort((a, b) => b.net - a.net || a.seatOrder - b.seatOrder)
@@ -190,10 +192,11 @@ function waitingView(room, totals) {
 function project(room) {
   const { me, members, hand: h, rematch } = room;
   const rule = ruleFor(room.betRule);
-  const totals = summarize(room.records, members);
+  const totals = summarize(room.records, members, room.departedNames);
   const wait = waitingView(room, totals);
   const data = {
     mode: room.final ? "final" : h ? "table" : "lobby",
+    canRename: !room.final && !h && !wait.viewer,
     host: me === 0,
     me,
     title: room.title,
