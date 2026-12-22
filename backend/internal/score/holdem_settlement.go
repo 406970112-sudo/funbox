@@ -44,7 +44,7 @@ func (r *holdemRoom) recordHand(ctx context.Context, tx *sql.Tx) error {
 			return ErrBalancesNotZero
 		}
 	}
-	return nil
+	return r.recordTask(ctx, tx)
 }
 
 // Derive the independent totals from the immutable, public hand ledger.

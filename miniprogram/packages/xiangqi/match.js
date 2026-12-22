@@ -1,24 +1,35 @@
-const engine = require("../../utils/xiangqi-engine");
-const { color, encode, position, legal } = require("../../utils/xiangqi-board");
+const rules = require("../../utils/xiangqi-rules");
+const ai = require("./ai");
+const { color, encode, position, legalFrom } = require("../../utils/xiangqi-board");
 
 const turn = game => (1 - game.black + game.moves.length) % 2;
 const canPlay = game => game.phase === "playing" && turn(game) === game.me;
 const canUndo = game => game.phase === "playing" &&
   game.moves.length > (game.me !== game.black ? 0 : 1);
 
-function localGame(form, now, previous) {
-  const red = form.first === "random" ? Math.floor(Math.random() * 2) : Number(form.first === "guest");
+function localGame(form, now, previous, restart = false) {
+  const first = previous?.first || form.first || "host";
+  let black = Number(first === "host");
+  if (restart && previous) black = previous.black;
+  else if (first === "random") black = 1 - Math.floor(Math.random() * 2);
+  else if (previous) black = 1 - previous.black;
   return {
-    gameType: "xiangqi", phase: "playing", mode: "ai", seconds: form.seconds, level: form.level,
-    round: previous ? previous.round + 1 : 1, score: previous ? [...previous.score] : [0, 0],
+    gameType: "xiangqi", phase: "playing", mode: "ai", seconds: form.seconds, level: form.level, first,
+    round: previous ? previous.round + (restart ? 0 : 1) : 1, score: previous ? [...previous.score] : [0, 0],
     members: [{ name: form.name || "我" }, { name: "小橘" }],
-    me: 0, black: 1 - red, moves: [], elapsed: [0, 0], startedAt: now, winner: -1,
+    me: 0, black, moves: [], elapsed: [0, 0], startedAt: now, winner: -1,
   };
 }
 
 function suggest(game, level) {
-  const move = engine.chooseXiangqiAiMove(position(game.moves), color(game.moves.length), level, { timeBudgetMs: 160 });
+  const move = ai.chooseXiangqiAiMove(position(game.moves), color(game.moves.length), level);
   return move ? encode(move) : -1;
+}
+
+async function suggestAsync(game, level, isCurrent) {
+  if (!isCurrent()) return -1;
+  const move = await ai.chooseXiangqiAiMoveAsync(position(game.moves), color(game.moves.length), level, isCurrent);
+  return move && isCurrent() ? encode(move) : -1;
 }
 
 function clocks(game, now) {
@@ -58,15 +69,14 @@ function localAction(game, action, now, point) {
   } else if (action === "undo" && canUndo(game)) {
     charge(game, now);
     game.moves.splice(side !== game.me ? -1 : -2);
-  } else if (action === "move" && legal(position(game.moves), game.moves.length).includes(point)) {
+  } else if (action === "move") {
+    const from = Math.floor(point / 100);
+    if (!legalFrom(position(game.moves), from, game.moves.length).includes(point)) return;
     charge(game, now);
     game.moves.push(point);
-    const board = position(game.moves);
-    const next = color(game.moves.length);
-    if (!engine.generateXiangqiLegalMoves(board, next).length) {
-      finish(game, side, engine.isXiangqiInCheck(board, next) ? "将死" : "困毙");
-    }
+    const { winner, reason } = rules.getXiangqiOutcome(position(game.moves), color(game.moves.length));
+    if (reason) finish(game, winner ? side : -1, reason);
   }
 }
 
-module.exports = { color, turn, canPlay, canUndo, localGame, clocks, localAction, expire, suggest };
+module.exports = { color, turn, canPlay, canUndo, localGame, clocks, localAction, expire, suggest, suggestAsync };

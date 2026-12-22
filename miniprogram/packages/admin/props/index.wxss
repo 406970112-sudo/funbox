@@ -1,0 +1,17 @@
+@import "../shared.wxss";
+@import "/templates/prop-icon.wxss";
+.block{padding:26rpx;margin:20rpx 0;font-size:26rpx}
+.heading{font-size:32rpx;font-weight:bold;margin:16rpx 0}
+.muted,label{font-size:24rpx;color:#6f809b}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12rpx;margin:15rpx 0}
+.row text{flex:1;font-weight:600;font-size:29rpx}
+.prop-icon{font-size:94rpx}
+.row label{flex:1;min-width:0}
+input{width:150rpx;background:#f5f7fc;border:2rpx solid #e3e9f3;border-radius:16rpx;padding:10rpx;font-size:30rpx;color:#172743;text-align:center;margin-top:8rpx}
+label input{width:100%;box-sizing:border-box;height:76rpx}
+input.selected{border-color:#2d5bff}
+.prices view{background:#eaf0ff;color:#2d5bff;border-radius:22rpx;text-align:center;flex:1;line-height:54rpx}
+.actions{position:fixed;left:0;right:0;bottom:0;background:#fff;padding:20rpx 30rpx calc(20rpx + env(safe-area-inset-bottom));z-index:10}
+.actions button{width:100%;background:#2d5bff;border-radius:22rpx;color:#fff;font-size:30rpx}
+.actions button[disabled]{background:#e7edf7;color:#7d8aa1}
+.change{padding:14rpx 0;line-height:1.7;word-break:break-all}

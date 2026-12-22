@@ -8,11 +8,13 @@ const { getThemeState, setUserThemeChoice, refreshServerTheme, watchTheme } = re
 const { supportsPay, tryOnHome } = require("../../utils/theme-store");
 const { shouldCelebrate } = require("../../utils/ui-motion");
 const { startSignEffect, stopSignEffect } = require("./sign-effect");
+const { taskView, taskActions } = require("./tasks");
 
 const path = "/miniprogram/points";
 const page = "/packages/points/index";
 const ids = ["new-year", ...FESTIVALS.map(f => f.id), ...ROLE_THEMES.map(r => r.id)];
-const names = { center: "积分中心", store: "权益商城", detail: "主题详情", owned: "我的权益", history: "积分明细" };
+const props = require("../../utils/table-props");
+const names = { "prop-detail":"道具详情", center: "积分中心", tasks: "积分任务", store: "权益商城", detail: "主题详情", owned: "我的权益", history: "积分明细" };
 const toast = title => wx.showToast({ title, icon: "none" });
 const open = view => wx.navigateTo({ url: page + "?view=" + view });
 function prompt(title, content, confirmText) {
@@ -26,9 +28,12 @@ function call(token, suffix = "", data = {}) {
   return request({ path: path + suffix, bearerToken: token, method: suffix ? "POST" : "GET", data });
 }
 Page(withTemplate("account.points", {
+  ...taskActions,
   data: { view: "center", category: "festival", wallet: null, busy: false, error: "", method: "points",
-    signGain: 0, signBalance: 0, stamped: false, flight: null },
+    signGain: 0, signBalance: 0, stamped: false, flight: null, tasks: null, taskDialog: "" },
   onLoad({ view, id }) {
+    this.propId = view === "prop-detail" && props.ids.slice(0,8).includes(id) ? id : "";
+    if (view === "prop-detail" && !this.propId) view = "store";
     this.id = ids.includes(id) ? id : "";
     this.setData({ view: Object.prototype.hasOwnProperty.call(names, view) && (view !== "detail" || this.id) ? view : "center" });
   },
@@ -39,7 +44,9 @@ Page(withTemplate("account.points", {
     if (this.token !== token) {
       this.token = token;
       this.refreshAfterAction = false;
-      this.setData({ wallet: null, busy: false, method: "points" });
+      this.loadSeq = (this.loadSeq || 0) + 1;
+      this.setData({ wallet: null, tasks: null, busy: false, method: "points",
+        prop: null, propList: [], propLoaded: false, propError: "" });
     }
     if (this.data.view === "detail") {
       if (this.stopTheme) this.stopTheme();
@@ -48,7 +55,12 @@ Page(withTemplate("account.points", {
     if (!this.data.busy) return this.reload();
   },
   onHide() {
+    clearTimeout(this.previewTimer);
+    this.propAudio?.destroy();
+    this.setData({ showingProp:false });
     this.visit = null;
+    clearTimeout(this.taskReset);
+    this.closeTaskDialog();
     stopSignEffect(this);
     if (this.stopTheme) this.stopTheme();
     this.stopTheme = null;
@@ -63,7 +75,8 @@ Page(withTemplate("account.points", {
     try { if (!this.data.busy) await this.reload(); } finally { wx.stopPullDownRefresh(); }
   },
   redirectToAuth() {
-    const dest = page + "?view=" + this.data.view + (this.id ? "&id=" + this.id : "");
+    const id = this.propId || this.id;
+    const dest = page + "?view=" + this.data.view + (id ? "&id=" + id : "");
     wx.redirectTo({ url: "/pages/auth/index?returnTo=" + encodeURIComponent(dest) });
   },
   live(token) { return !!token && token === this.token && token === getAccessToken(); },
@@ -86,13 +99,24 @@ Page(withTemplate("account.points", {
     }
   },
   display({ wallet, cashThemes }, signGain = 0) {
+    clearTimeout(this.taskReset);
+    if (this.visit && ["tasks", "center"].includes(this.data.view) && wallet.tasks?.resetIn > 0) {
+      // Use the server's remaining seconds even if the device clock is wrong.
+      this.taskReset = setTimeout(() => {
+        if (!this.visit || !this.live(this.token)) return;
+        this.closeTaskDialog();
+        if (this.data.busy) this.refreshAfterAction = true;
+        else this.reload();
+      }, wallet.tasks.resetIn * 1000);
+    }
     const pay = supportsPay();
     const days = [10,10,10,10,10,10,30].map((value, i) => ({
       value, done: i < wallet.days, today: i === wallet.days - Number(wallet.signed),
     }));
     const history = wallet.history.map(h => ({
       ...h,
-      label: h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
+      label: h.propKind ? props.ledger(h) : h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
+        : h.source === "task" ? h.taskLabel || "积分任务"
         : h.source === "add-guide" ? "添加到「我的小程序」"
         : h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
     }));
@@ -105,6 +129,7 @@ Page(withTemplate("account.points", {
     const item = this.items.find(t => t.id === this.id) || null;
     if (item) this.syncTheme(state);
     this.setData({ error: "", days, history, recent: history.slice(0,2), wallet, item,
+      tasks: ["tasks", "center"].includes(this.data.view) ? taskView(wallet.tasks) : null,
       signGain, signBalance: wallet.balance - signGain,
       method: item && item.cash ? this.data.method : "points" });
     this.filter();
@@ -114,8 +139,80 @@ Page(withTemplate("account.points", {
     const list = this.items.filter(t => this.data.view === "owned" ? t.owned :
       category === "roles" ? t.isRole : category === "festival" && !t.isRole);
     this.setData({ list, category });
+    if (this.data.view === "owned" && !this.data.wallet.ownedProps?.length) {
+      this.setData({ propList:[], propError:"" });
+    } else if (category === "props" || this.propId || this.data.view === "owned") this.loadProps();
+  },
+  async loadProps() {
+    const token = this.token, seq = this.loadSeq = (this.loadSeq || 0)+1;
+    try {
+      const cat = await props.catalog();
+      if (!this.live(token) || seq !== this.loadSeq) return;
+      const list = props.choices(cat,true);
+      const selected = list.find(p=>p.id===this.propId);
+      const owned = (this.data.wallet.ownedProps || []).map(id=>list.find(p=>p.id===id) ||
+        { ...props.item(id), owned:true, disabled:true }).filter(p=>p.name);
+      this.setData({ propList:this.data.view === "owned" ? owned : list, prop:selected ? {...selected,labelText:props.caption(selected.id,"对方")} : null,
+        propError:selected || !this.propId ? "" : "道具已下架", propLoaded:true });
+    } catch (_) {
+      if (this.live(token) && seq === this.loadSeq) this.setData({ propError:"加载失败，点此重试" });
+    }
+  },
+  openProp(e) { if (!e.currentTarget.dataset.disabled) open("prop-detail&id="+e.currentTarget.dataset.id); },
+  previewProp() {
+    if (this.data.showingProp || !this.data.prop) return;
+    const sound = this.propAudio || (this.propAudio = new props.PropAudio());
+    this.setData({ showingProp:true });
+    sound.play(this.data.prop.id,()=>this.visit ? .75 : 0);
+    this.previewTimer = setTimeout(()=>this.setData({ showingProp:false }),1500);
+  },
+  unlockProp() {
+    const {prop:p,wallet} = this.data;
+    if (!p?.locked) return;
+    if (wallet.balance < p.unlockPrice) return wallet.signed ? this.showRules() : this.sign();
+    return this.run(async token=>{
+      if (!await prompt("永久解锁「"+p.name+"」","花费 "+p.unlockPrice+" 积分，解锁后每次使用 "+p.usePrice+" 积分。","确认解锁") || !this.live(token)) return;
+      try {
+        const result = await props.unlock(p);
+        if (this.live(token)) { this.display(result); toast("已永久解锁"); }
+      } catch(e) {
+        if (this.live(token)) {
+          toast(props.errorText(e,e.response?.data?.catalog?.balance ?? wallet.balance));
+          await this.reload();
+        }
+      }
+    });
   },
   openStore() { open("store"); },
+  openTasks() { if (this.data.wallet?.tasks) open("tasks"); },
+  taskTap(e) {
+    const { wallet, busy, view } = this.data;
+    if (view !== "tasks" || !wallet?.tasks || busy || !this.live(this.token)) return;
+    const id = e.currentTarget.dataset.id;
+    const { day, items, batch } = wallet.tasks;
+    const task = items.find(t => t.id === id);
+    if (id !== "all" && !task?.claimable) {
+      if (task && !task.weekly && !task.claimed && wallet.tasks.dailyClaimed < wallet.tasks.dailyLimit) {
+        this.pickTaskGame(id === "variety");
+      }
+      return;
+    }
+    const ids = id === "all" ? batch : [id];
+    if (!ids.length) return;
+    const visit = this.visit;
+    stopSignEffect(this);
+    return this.run(async token => {
+      const data = await call(token, "/tasks/claim", { day, ids });
+      if (!this.live(token)) return;
+      const gain = data.taskReward;
+      const visible = visit && visit === this.visit;
+      const animate = visible && gain > 0 && wx.createSelectorQuery && wx.nextTick && shouldCelebrate();
+      this.display(data, animate ? gain : 0);
+      const notify = () => toast(gain > 0 ? "领取成功，+" + gain + " 积分" : "奖励已领取");
+      if (animate) startSignEffect(this, token, notify, "#task-" + id);
+      else if (visible) notify();
+    });
+  },
   openHistory() { open("history"); },
   openOwned() { open("owned"); },
   openItem(e) { open("detail&id=" + e.currentTarget.dataset.id); },

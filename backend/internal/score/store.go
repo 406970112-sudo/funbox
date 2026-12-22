@@ -12,6 +12,7 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+	"my-first-expo-app/backend/internal/pointtasks"
 )
 
 type Store struct {
@@ -57,6 +58,7 @@ func (s *Store) Close() error {
 
 func (s *Store) migrate() error {
 	statements := []string{
+		pointtasks.Schema,
 		holdemSchema,
 		`CREATE TABLE IF NOT EXISTS gomoku_rooms(
 			code TEXT PRIMARY KEY, invitation TEXT UNIQUE NOT NULL, creator TEXT NOT NULL, request_id TEXT NOT NULL,
@@ -72,6 +74,15 @@ func (s *Store) migrate() error {
 		`CREATE INDEX IF NOT EXISTS battle_room_expiry ON battle_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, action TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(actor,request_id))`,
 		`CREATE INDEX IF NOT EXISTS battle_receipt_room ON battle_receipts(code)`,
+		`CREATE TABLE IF NOT EXISTS board_props(
+ code TEXT NOT NULL REFERENCES gomoku_rooms(code) ON DELETE CASCADE,seq INTEGER NOT NULL,seat INTEGER NOT NULL,
+ target_seat INTEGER NOT NULL,prop_id TEXT NOT NULL,request_id TEXT NOT NULL,sent_at INTEGER NOT NULL,
+ PRIMARY KEY(code,seq), UNIQUE(code,seat,request_id))`,
+		`CREATE TABLE IF NOT EXISTS prop_receipts(
+ actor TEXT NOT NULL,request_id TEXT NOT NULL,room TEXT NOT NULL,fingerprint TEXT NOT NULL,sent_at INTEGER NOT NULL,
+ PRIMARY KEY(actor,request_id))`,
+		`CREATE INDEX IF NOT EXISTS prop_recent ON prop_receipts(actor,room,sent_at)`,
+		`CREATE INDEX IF NOT EXISTS prop_cleanup ON prop_receipts(sent_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_voice_guide(actor TEXT PRIMARY KEY NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS battle_chat(
 			code TEXT NOT NULL REFERENCES battle_rooms(code) ON DELETE CASCADE, epoch INTEGER NOT NULL,
@@ -322,6 +333,9 @@ func (s *Store) migrate() error {
 		}
 	}
 	for _, table := range []string{"battle_chat", "holdem_chat"} {
+		if err := s.ensureRoomColumn(table, "prop_id", "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
 		if err := s.ensureRoomColumn(table, "target_seat", "INTEGER"); err != nil {
 			return err
 		}

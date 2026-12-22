@@ -9,8 +9,10 @@ let bytes = 0;
 
 // Only these public media directories belong in the web release.
 const publicAssets = {
+  'table-props': ['png', 'mp3'], points: ['png'],
   illustrations: ['png'], avatars: ['jpg'], share: ['jpg'], 'three-card': ['png', 'mp3'],
   holdem: ['png', 'mp3'], zombie: ['png', 'jpg', 'mp3'], 'add-guide': ['png'],
+  gomoku: ['png', 'jpg', 'mp3'], xiangqi: ['png', 'jpg', 'mp3'],
 };
 for (const [folder, extensions] of Object.entries(publicAssets)) {
   const directory = miniAssetSource(folder);

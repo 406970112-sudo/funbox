@@ -57,7 +57,8 @@
             aria-label="{{item.title}}"
           >
             <view class="workbench-icon" aria-hidden="true">
-              <image wx:if="{{item.id === 'xpay'}}" class="workbench-icon-img workbench-wechat" src="/assets/icons/wechat.png" mode="aspectFit" />
+              <fb-asset wx:if="{{item.id === 'props'}}" class="workbench-icon-img prop-entry" src="table-props/admin-icon.png" fallback="" mode="aspectFit">互动</fb-asset>
+              <image wx:elif="{{item.id === 'xpay'}}" class="workbench-icon-img workbench-wechat" src="/assets/icons/wechat.png" mode="aspectFit" />
               <image wx:else class="workbench-icon-img" src="./icons/{{item.id}}.png" mode="aspectFit" />
             </view>
             <view class="admin-grow">

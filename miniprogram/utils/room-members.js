@@ -83,16 +83,20 @@ function choiceFor(list, id, action) {
     confirm: allow ? "允许回房" : later ? "确认局后移出" : "确认移出" };
 }
 
+function showMembers(page) {
+  return { memberChoice: null, ...page.memberListVisible?.() };
+}
+
 const memberMethods = {
   openMemberPanel() {
     if (!this.data.memberList || this.data.busy || this.data.giftPending) return;
     this.stopQuickHold?.();
     const patch = this.data.memberList.battle ? { moreOpen: false, voicePanel: false } : { panel: "", historyMatches: [], seatPlayers: [] };
-    this.setData({ ...patch, sheet: sheetName, memberChoice: null, memberError: "" });
+    this.setData({ ...patch, sheet: sheetName, ...showMembers(this), memberError: "" });
   },
   closeMemberPanel(event) {
     if (this.data.busy) return;
-    if (this.data.memberChoice) return this.setData({ memberChoice: null, memberError: "" });
+    if (this.data.memberChoice) return this.setData({ ...showMembers(this), memberError: "" });
     if (this.data.memberList?.battle) return this.dismiss();
     dismissSheet(this, event, "sheet", { sheet: "", memberError: "" });
   },
@@ -113,7 +117,7 @@ const memberMethods = {
     if (!list || !choice || busy || giftPending || sheet !== sheetName) return;
     const { action, member } = choice;
     if (choice.version !== list.version || !choiceFor(list, member.id, action)) {
-      this.setData({ memberChoice: null, memberError: "房间已变化，请重新选择成员。" });
+      this.setData({ ...showMembers(this), memberError: "房间已变化，请重新选择成员。" });
       return;
     }
     const immediate = action === "remove" && !choice.later;
@@ -122,7 +126,7 @@ const memberMethods = {
     this.setData({ memberError: "" });
     const ok = await this.changeRoomMember(action, member.id);
     if (!ok) return;
-    this.setData({ memberChoice: null });
+    this.setData(this.data.sheet === sheetName ? showMembers(this) : { memberChoice: null });
     if (immediate && this.data.sheet === sheetName) this.closeMemberPanel();
     wx.showToast({ title: feedback, icon: "none" });
   },

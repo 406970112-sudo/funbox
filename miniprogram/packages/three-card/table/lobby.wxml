@@ -112,15 +112,14 @@
 </view>
 <view class="lobby-seat-grid">
   <view wx:for="{{members}}" wx:key="id" class="lobby-seat-card {{item.i === me ? 'lobby-seat-self' : ''}}"
-    data-i="{{item.i}}" bindtap="openChatReactions" hover-class="{{chatReady && item.i !== me ? 'fb-tap-card' : 'none'}}"
     aria-label="{{item.name}}{{chatReady && item.i !== me ? '，点击互动' : ''}}">
-    <view class="member-face">
+    <view mark:prop="1" data-i="{{item.i}}" catchtap="openChatReactions" data-prop-seat="{{item.i}}" class="member-face prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}}">
       <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
     </view>
     <view class="lobby-seat-copy">
       <view class="lobby-seat-name-row">
         <text class="lobby-seat-name">{{item.name}}</text>
-        <text wx:if="{{item.i === me}}" class="lobby-self-tag">我</text>
+        <text wx:if="{{item.i === me && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">登录 ›</text><text wx:elif="{{item.i === me}}" class="lobby-self-tag">我</text>
       </view>
       <view class="lobby-seat-status">
         <view class="lobby-seat-dot {{item.ready ? '' : 'unready'}}"/>

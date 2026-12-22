@@ -1,3 +1,4 @@
+const Props = require("../../../utils/table-props");
 const { requestId, errorText } = require("./api");
 const { chatLines } = require("./audio");
 const haptics = require("../../../utils/haptics");
@@ -103,6 +104,7 @@ function buildMentions(room) {
 
 function directedText(m, members) {
   if (m.chatTarget == null) return "";
+  if (m.propId) return Props.caption(m.propId, members?.[m.chatTarget]?.name);
   return reactionText(m.sticker, members?.[m.chatTarget]?.name || "牌友") || "";
 }
 
@@ -203,6 +205,8 @@ const dockItems = choices => ({
   chatDockPhrases: choices.dock, chatDockStickers: choices.stickers.slice(0, 4), chatPin: choices.pin?.text || "",
 });
 const chatMethods = {
+  ...Props.methods,
+  propLayout: require("./prop-layout"),
   resetTableChat() {
     clearTimeout(this.bubbleTimer);
     this.chatOpenedAfter = null;
@@ -238,6 +242,7 @@ const chatMethods = {
       Object.assign(patch, this.resetTableChat(), { chatReady: !!key, chatAutoClose: autoCloseEnabled() });
       this.messageKey = key;
     }
+    this.updateProps(room);
     if (!key) return;
     const pulse = buildChatPulse(room, !!this.data.holdem);
     patch.chatPulse = pulse;
@@ -267,6 +272,8 @@ const chatMethods = {
       .sort((a, b) => a.id - b.id)
       .filter((m, i, all) => !i || m.id !== all[i - 1].id);
     if (!rows.length) return;
+    const stage = Props.stage(this);
+    if (stage) stage.events(rows.filter(m => m.chatTarget != null), Date.now() + (this.offset || 0));
     patch.chatRows = d.chatRows.concat(rows).slice(-historyLimit);
     patch.chatMeta = buildMeta(patch.chatRows, d.chatMeta, room.me, room.hand?.number || 0, !!d.quickOnly, room.members);
     patch.chatRecentTwo = buildRecentTwo(patch.chatRows, room.members);
@@ -278,7 +285,7 @@ const chatMethods = {
     }
     if (!silent) {
       const now = Date.now() + (this.offset || 0);
-      const fresh = rows.filter(m => m.id > this.chatReadThrough && now - m.at < bubbleLife);
+      const fresh = rows.filter(m => !(stage && m.chatTarget != null) && m.id > this.chatReadThrough && now - m.at < bubbleLife);
       if (fresh.length) this.audio?.chatMessage?.(patch.chatMeta[patch.chatLast].phraseId, fresh.some(m => m.seat !== room.me));
     }
     if (d.chatOpen) {
@@ -308,6 +315,7 @@ const chatMethods = {
     // 记录每个同款的首发时间，穿插其他消息或本人重复发送不会重置五秒窗口。
     const chains = this.chatChains || (this.chatChains = new Map());
     for (const m of rows) {
+      if (m.chatTarget != null && Props.stage(this)) continue;
       if (!Number.isFinite(m.at) || now - m.at >= (closing ? recentWindow : bubbleLife)) continue;
       const seat = m.chatTarget ?? m.seat;
       const slot = (seat + count - room.me) % count;
@@ -362,13 +370,21 @@ const chatMethods = {
   openChatReactions(e) {
     const d = this.data;
     const seat = Number(e.currentTarget.dataset.i);
-    if (d.duel || this.canChooseOpponent?.()) return this.selectOpponent(e);
+    const stage = Props.stage(this);
+    if (d.duel || (!stage && this.canChooseOpponent?.())) return this.selectOpponent(e);
     if (!d.chatReady) {
       if (d.holdem && d.mode !== "lobby") this.openSheet("person", seat);
       return;
     }
+    if (seat === this.room?.me) return this.loginProps();
     const member = this.room?.members?.[seat];
-    if (!member || seat === this.room.me || d.sheet || d.chatOpen || d.chatSending) return;
+    if (!member || d.sheet || d.chatOpen || d.chatSending) return;
+    if (stage) {
+      if (stage.page !== this) this.updateProps();
+      this.setData({ chatQuickOpen:false, chatPeek:null, voicePanel:false, moreOpen:false });
+      stage.open(seat);
+      return;
+    }
     this.setData({ chatRecipient: { seat, id: member.id, name: member.name }, chatQuickOpen: false,
       chatPeek: null, voicePanel: false, moreOpen: false });
   },

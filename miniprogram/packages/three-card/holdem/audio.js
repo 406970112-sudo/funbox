@@ -1,6 +1,8 @@
 const { TableAudio } = require("../table/audio");
+const { spokenActions } = require("../table/broadcast");
 
 const lines = ["check", "bet", "flop", "turn", "river", "auto", "showdown", "split"];
+const speechMs = { check: 700, bet: 580, auto: 1090, flop: 780, turn: 750, river: 800 };
 const cues = { check: "holdem/check", refund: "holdem/refund", call: "call", raise: "raise", bet: "raise", fold: "fold" };
 
 class HoldemAudio extends TableAudio {
@@ -53,15 +55,20 @@ class HoldemAudio extends TableAudio {
     const line = last.auto ? last.kind === "check" ? "auto" : "timeout" : last.kind;
     const say = word => this.play("speech", this.speechName(word));
     if (line !== "refund") say(line);
-    if (reveal) this.timers.push(setTimeout(() => {
-      this.play("board", "holdem/reveal");
-      say(h.street);
-    }, 490));
+    // 音效跟随画面，公共牌和结算播报等上一句说完再使用同一声道。
+    let speechEnd = speechMs[line] || spokenActions[line]?.ms || 0;
+    if (reveal) {
+      this.timers.push(setTimeout(() => this.play("board", "holdem/reveal"), 490));
+      const streetAt = Math.max(490, speechEnd);
+      this.timers.push(setTimeout(() => say(h.street), streetAt));
+      speechEnd = streetAt + (speechMs[h.street] || 0);
+    }
     if (h.turn < 0) {
-      this.timers.push(setTimeout(() => {
-        if (h.reason !== "fold") say(h.winners.length > 1 ? "split" : "showdown");
-        this.play("board", h.winners.includes(room.me) ? "win" : "pot");
-      }, 570));
+      this.timers.push(setTimeout(() => this.play("board", h.winners.includes(room.me) ? "win" : "pot"), 570));
+      if (h.reason !== "fold") {
+        const result = h.winners.length > 1 ? "split" : "showdown";
+        this.timers.push(setTimeout(() => say(result), Math.max(570, speechEnd)));
+      }
     }
   }
 }

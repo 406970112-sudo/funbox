@@ -160,6 +160,59 @@ test("adding before login, existing credits and removals never prompt another aw
   assert.deepEqual(g.modals, []);
 });
 
+for (const placement of ["home", "points"]) {
+  test(placement + " 已添加但未领奖，原页移除后恢复引导，只上报状态变化", async t => {
+    const g = mount(t, "member", placement);
+    g.state.added = true;
+    await g.template();
+    const first = await g.observe({ claimed: false, gain: 0 });
+    assert.deepEqual(first.data, { placement, added: true });
+    assert.equal(g.guide.data.stage, "");
+    await g.wait(5000);
+    assert.deepEqual(g.requests, []);
+
+    // The WeChat menu can close without another onShow.
+    g.state.added = false;
+    await g.wait(5000);
+    const removed = await g.observe({ claimed: false, gain: 0 });
+    assert.deepEqual(removed.data, { placement, added: false });
+    assert.equal(g.guide.data.stage, "member");
+    assert.deepEqual(g.modals, []);
+    await g.wait(5000);
+    assert.deepEqual(g.requests, []);
+
+    g.state.added = true;
+    await g.wait(5000);
+    await g.observe({ claimed: true, gain: 500, balance: 500 });
+    assert.equal(g.guide.data.stage, "");
+    assert.equal(g.modals.length, 1);
+    assert.deepEqual(g.events, ["awarded"]);
+  });
+}
+
+test("游客在微信菜单移除后恢复首页登录引导，不请求积分接口", async t => {
+  const g = mount(t, "");
+  g.state.added = true;
+  await g.template();
+  assert.equal(g.guide.data.stage, "");
+  g.state.added = false;
+  await g.wait(5000);
+  assert.equal(g.guide.data.stage, "guest");
+  assert.deepEqual(g.requests, []);
+});
+
+test("已领过积分时停止检测，移除也不再显示奖励引导", async t => {
+  const g = mount(t);
+  g.state.added = true;
+  await g.template();
+  await g.observe({ claimed: true, gain: 0 });
+  g.state.added = false;
+  await g.wait(10000);
+  assert.equal(g.state.checks, 1);
+  assert.equal(g.guide.data.stage, "");
+  assert.deepEqual(g.requests, []);
+});
+
 test("no checks on denied, unconfirmed, maintenance, or unsupported entries", async t => {
   const g = mount(t);
   for (const patch of [{ visiblePlacements: ["points"] }, { enabled: false }, { audience: "vip" }, { id: "unknown" }, { maintenance: true }]) {

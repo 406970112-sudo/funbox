@@ -1,3 +1,4 @@
+@import "/templates/prop-cue.wxss";
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/room-lobby.wxss";
 @import "../../../templates/room-members.wxss";
@@ -129,10 +130,12 @@ label + label {border-top:1rpx solid var(--line)}
 /* Keyed seats retain their nodes when readiness or the socket state changes. */
 @media (prefers-reduced-motion: no-preference) {
   .battle:not(.motion-reduced) .invitation {animation:join-rise .3s ease-out}
+  .battle:not(.motion-reduced) .wait-flash {animation:wait-appear .18s ease-out}
   .battle:not(.motion-reduced) .member-face {animation:seat-in .5s ease-out}
   .battle:not(.motion-reduced) .member-face::after {content:"";position:absolute;inset:0;border-radius:50%;border:4rpx solid #6093ff;opacity:0;animation:join-wave .62s .2s ease-out}
 }
 @keyframes join-rise {from {opacity:0;transform:translateY(24rpx)}}
+@keyframes wait-appear {from {opacity:0}}
 @keyframes join-wave {0% {opacity:.9;transform:scale(.85)}100% {opacity:0;transform:scale(1.32)}}
 @keyframes seat-in {0% {opacity:0;transform:translateY(28rpx) scale(.55)}65% {transform:translateY(-4rpx) scale(1.1)}}
 @media(max-height:680px){
@@ -154,12 +157,13 @@ label + label {border-top:1rpx solid var(--line)}
    dock share a single flexible arena, including the bottom safe area. */
 .battle.mode-table {height:100vh;padding:0;gap:0;overflow:hidden;background:linear-gradient(#eff6ff,#cce2ff 56%,#e7f1ff)}
 .row>.settle {font-size:26rpx;border-radius:46rpx;padding:0 20rpx;min-height:58rpx;color:#873904}
-.table-bar,.bar-rounds,.bar-prices,.table-bar button,.bar-scores>view {display:flex;align-items:center}
+.table-bar,.bar-values,.bar-rounds,.bar-prices,.table-bar button,.bar-scores>view {display:flex;align-items:center}
 .table-bar {
   position:relative;z-index:10;flex:none;box-sizing:border-box;height:48px;margin:16rpx 20rpx 8rpx;padding:0 14rpx 0 24rpx;
   background:#fff;border-radius:26rpx;box-shadow:0 5rpx 20rpx #244a9810,0 2rpx 4rpx #174db507;
   font-size:25rpx;line-height:1.2;font-weight:620;white-space:nowrap;font-variant-numeric:tabular-nums;
 }
+.bar-info {flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center}
 .bar-rounds {gap:7rpx;color:#142644}
 .bar-rounds::after {content:"";height:30rpx;width:1px;background:#d7e2f2;margin-left:14rpx}
 .bar-online {width:13rpx;height:13rpx;border-radius:50%;background:#17b681;box-shadow:0 0 0 5rpx #dff8ef;margin-right:5rpx}
@@ -195,7 +199,7 @@ label + label {border-top:1rpx solid var(--line)}
 .bar-dismiss {position:fixed;top:0;right:0;bottom:0;left:0;z-index:1}
 .bar-menu {
   position:absolute;top:calc(100% + 12rpx);right:0;z-index:2;
-  width:clamp(148px,42vw,164px);max-height:65vh;overflow-y:auto;box-sizing:border-box;padding:3px 14px;
+  width:clamp(206px,54vw,232px);max-height:65vh;overflow-y:auto;box-sizing:border-box;padding:3px 14px;
   background:white;border-radius:15px;box-shadow:0 8rpx 54rpx #09276833,0 2rpx 10rpx #0927680d;
 }
 .bar-menu>button,.menu-sound {
@@ -205,6 +209,43 @@ label + label {border-top:1rpx solid var(--line)}
 .bar-menu>button:not(:first-child),.menu-sound {border-top:1px solid #eaf0f8}
 .bar-menu .menu-link {justify-content:space-between;text-align:left}
 .menu-link text {overflow:hidden;text-overflow:ellipsis}
+.wait-dot {flex:none;width:7px;height:7px;margin-left:5px;border-radius:50%;background:#ed5548}
+.menu-link.wait-entry {position:relative;overflow:visible;gap:3px}
+.wait-entry .wait-dot {position:absolute;left:-10px;top:calc(50% - 3px);margin:0}
+.wait-entry text {letter-spacing:-.15px}
+.h-menu .wait-dot {margin-right:auto}
+.wait-name {display:flex;align-items:center;min-width:0}
+.wait-name>view:first-child,.wait-flash-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wait-new {
+  flex:none;margin-left:6px;padding:0 5px;border-radius:5px;background:#ffefec;color:#c44236;
+  font-size:11px;font-weight:550;line-height:17px;white-space:nowrap;
+}
+/* 在固定高度的顶栏内分两行显示，战绩、更多和牌桌都不随提示移动。 */
+.table-bar .wait-flash {
+  order:1;gap:5px;min-width:0;min-height:0;height:21px;margin:2px 6px 0 0;padding:0 10px;overflow:hidden;
+  border-radius:7px;background:#f0f5ff;color:#172139;font-size:12px;font-weight:550;
+}
+/* 宽屏的 rpx 字号会随屏宽增大，仅在显示两行时限制信息行高度。 */
+@media (min-width:500px) {
+  .wait-flash + .bar-values,.wait-flash + .bar-values .bar-prices,.bar-info .wait-flash + .bar-values text {font-size:15px}
+  .wait-flash + .bar-values .bar-rounds::after {height:16px}
+}
+/* 四人桌空间足够时保留原气泡，给德州正上方的庄家、盲注标记留出宽度。 */
+@media (min-height:640px) and (min-width:360px) and (max-width:499px) {
+  .table-bar .wait-float {
+    position:absolute;right:0;top:calc(100% + 6px);z-index:4;overflow:visible;margin:0;
+    height:32px;max-width:min(35vw,168px);padding:0 6px;border-radius:11px;background:white;box-shadow:0 6px 20px #09276826;
+  }
+  .wait-float::before {content:"";position:absolute;top:-3px;right:25px;width:8px;height:8px;transform:rotate(45deg);background:white}
+}
+.wait-flash-name {margin-right:-5px}
+.wait-flash text {flex:none;color:var(--blue)}
+.wait-flash .info-chevron {margin:0;border-color:var(--blue)}
+@media (max-width:360px) {
+  .bar-menu .menu-link.wait-entry {font-size:13px}
+  .table-bar .wait-flash {font-size:11px;padding:0 6px;gap:3px}
+  .wait-flash-name {margin-right:-3px}
+}
 .info-chevron {
   flex:none;width:7px;height:7px;margin-right:4px;box-sizing:border-box;
   border:solid #8599b7;border-width:0 2px 2px 0;transform:rotate(-45deg);
@@ -297,53 +338,23 @@ label + label {border-top:1rpx solid var(--line)}
 .dock button {min-height:max(44px,6.8vh);font-size:30rpx;transition:transform 90ms ease,filter 90ms ease}
 .dock .actions {gap:12rpx}
 
-/* 比牌时按仍在局的人数排座，底部按钮与座位共用选中状态。 */
-.board.comparing {
-  --u:min(.78vw,.34vh);--alarm-size:min(17vw,8vh);
-  --pool-y:min(47%,calc(100% - var(--card-top) - var(--alarm-size) - var(--u) * 11.7 - min(9.44vw,5.1vh) - 8rpx));
+/* 比牌只改变头像描边，选人和确认沿用原操作栏高度。 */
+.compare-available .portrait .avatar {
+  border-color:#d5fffd;box-shadow:0 0 0 4rpx #3ceaff,0 0 18rpx 5rpx #38eaff88,0 7rpx 16rpx #12326f55;
 }
-.comparing.count-2 {--size:min(12vh,22vw);--mini:min(4.1vh,7vw)}
-.comparing.count-6 {--size:min(8vh,16vw);--mini:min(2.8vh,5vw);--hero:min(8vh,16vw)}
-.comparing.count-7,.comparing.count-8 {
-  --size:min(6.9vh,14vw);--mini:min(2.3vh,5vw);--hero:min(8vh,16vw);
+.compare-selected .portrait .avatar {
+  border-color:#ffdf3b;box-shadow:0 0 0 5rpx #ffcb23,0 0 18rpx 5rpx #ffce4899,0 7rpx 16rpx #12326f55;
 }
-@media(max-height:670px) {
-  .board.comparing {--u:.28vh;--alarm-size:6.5vh;--hero:min(7.2vh,16vw)}
-  .comparing.count-6 {--size:7.3vh;--mini:2.4vh}
-  .comparing.count-7,.comparing.count-8 {--size:6.3vh;--mini:2vh;--voice-key:44px}
-  .comparing.count-7 .seat,.comparing.count-8 .seat {gap:1rpx}
-  .comparing .nameplate,.comparing .tag {padding:2rpx 8rpx}
-}
-.compare-selected .portrait .avatar {border-color:#ffdf3b;box-shadow:0 0 0 2rpx #ffdf3b,0 7rpx 16rpx #12326f55}
+/* 说话标记与勾选共用头像右上角，选中时优先展示勾选。 */
+.compare-selected .portrait.voice-live::after {display:none}
 .compare-check {
-  position:absolute;top:-5%;right:-6%;z-index:4;width:34%;height:34%;border-radius:50%;background:#ffdf3b;
-  display:flex;align-items:center;justify-content:center;color:#102452;box-shadow:0 3rpx 8rpx #12326f33;
+  position:absolute;top:-5%;right:-6%;z-index:4;width:36%;height:36%;border-radius:50%;background:#ffdf3b;
+  display:flex;align-items:center;justify-content:center;color:#102452;box-shadow:0 0 0 2rpx white,0 3rpx 8rpx #12326f55;
 }
 .compare-check::after {content:"";width:40%;height:21%;border-left:4rpx solid;border-bottom:4rpx solid;transform:translateY(-12%) rotate(-45deg)}
-.compare-state,.compare-label view,.compare-name {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.compare-tip {
-  display:flex;align-items:center;justify-content:center;min-height:62rpx;margin:14rpx 0 28rpx;border-radius:66rpx;
-  background:#eaf1ff;font-weight:650;color:#25416d;font-size:25rpx;
-}
-.compare-tip text {color:var(--blue);margin-left:6rpx}
-.compare-info {border:2rpx solid;border-radius:50%;width:23rpx;text-align:center;line-height:23rpx;color:var(--blue);font-size:20rpx;margin-right:14rpx}
-.compare-list {display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:16rpx 0 22rpx}
-.dock .compare-person {
-  position:relative;overflow:visible;display:flex;align-items:center;justify-content:center;gap:8rpx;
-  width:calc(25% - 5px);min-width:0;min-height:max(44px,5.7vh);padding:4rpx 6rpx;
-  background:linear-gradient(135deg,#f1f5ff,#e4ecfc);border-radius:20rpx;border:3rpx solid #e7eeff;
-  text-align:left;font-size:24rpx;line-height:1.28;font-weight:700;
-}
-.compare-n2 .compare-person {width:calc(50% - 3px)}
-.compare-n3 .compare-person,.compare-n5 .compare-person,.compare-n6 .compare-person {width:calc(33.33% - 4px)}
-.compare-label {min-width:0}
-.compare-label text {font-size:20rpx;color:var(--muted)}
-.compare-person.compare-selected {border-color:var(--blue)}
-.compare-person .compare-check {top:-10rpx;right:-7rpx;width:24rpx;height:24rpx;color:white;background:var(--blue);border:2rpx solid white}
-.compare-person .compare-check::after {border-width:3rpx}
+.compare-state,.compare-name {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .compare-actions .soft {flex:0 0 27%}
 .compare-actions .primary {min-width:0;white-space:nowrap;gap:4rpx}
-.compare-name {min-width:0}
 
 .turn-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.52fr);gap:14rpx}
 .turn-actions button {min-width:0;padding:0 4rpx;font-size:max(14px,30rpx);white-space:nowrap}

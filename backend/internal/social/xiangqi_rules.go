@@ -448,14 +448,61 @@ func xiangqiInsidePalace(col, row int, color string) bool {
 	return row >= 0 && row <= 2
 }
 
+const (
+	xiangqiRepeat = "三次重复局面"
+	xiangqiLimit  = "自然限着和棋"
+)
+
+func XiangqiDraw(reason string) bool {
+	return reason == xiangqiRepeat || reason == xiangqiLimit
+}
+
+// A captured piece can never return. Replay only the reversible suffix
+// backwards from the new position, comparing equal sides to move. This
+// keeps a takeback correct without adding counters to persisted rooms.
+func xiangqiDrawReason(board []*xiangqiPiece, quiet []int) string {
+	var earlier [90]*xiangqiPiece
+	copy(earlier[:], board)
+	matches := 1
+	for i := len(quiet) - 1; i >= 0; i-- {
+		move := quiet[i]
+		earlier[move/100], earlier[move%100] = earlier[move%100], nil
+		if (len(quiet)-i)%2 != 0 {
+			continue
+		}
+		equal := true
+		for j, p := range board {
+			q := earlier[j]
+			if p != q && (p == nil || q == nil || *p != *q) {
+				equal = false
+				break
+			}
+		}
+		if equal {
+			matches++
+			if matches == 3 {
+				return xiangqiRepeat
+			}
+		}
+	}
+	if len(quiet) >= 120 {
+		return xiangqiLimit
+	}
+	return ""
+}
+
 // XiangqiTurn checks a new move against server-accepted moves, encoded as
 // 100*from+to on the 9x10 board, red at the bottom. A reason ends the game.
 func XiangqiTurn(moves []int, point int) (reason string, valid bool) {
 	board := xiangqiInitialBoard()
-	for _, m := range moves {
+	lastCapture := 0
+	for idx, m := range moves {
 		from, to := m/100, m%100
 		if m < 0 || from >= 90 || to >= 90 || board[from] == nil {
 			return "", false
+		}
+		if board[to] != nil {
+			lastCapture = idx + 1
 		}
 		board[to], board[from] = board[from], nil
 	}
@@ -481,6 +528,10 @@ func XiangqiTurn(moves []int, point int) (reason string, valid bool) {
 				return "将死", true
 			}
 			return "困毙", true
+		}
+		if board[to] == nil {
+			quiet := moves[lastCapture:]
+			return xiangqiDrawReason(next, append(quiet[:len(quiet):len(quiet)], point)), true
 		}
 		return "", true
 	}

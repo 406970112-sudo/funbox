@@ -151,6 +151,72 @@ test("entry search distinguishes scorekeeping from battles and searches page tit
   assert.equal(env.requests.length, 2);
 });
 
+test("recent changes show published entries newest first and keep search, filters and catalog order independent", async () => {
+  const features = [
+    entry("gomoku", "五子棋对战", { lastChangeId: 7 }),
+    entry("notebook", "笔记本", { enabled: false, lastChangeId: 12 }),
+    entry("meetups", "好友组局", { revision: 0 }),
+  ];
+  const { page } = await featureList(features);
+  assert.ok(ids(page.data.groups).includes("recent"));
+  page.chooseGroup(event({ id: "recent" }));
+  assert.deepEqual(ids(page.data.items), ["notebook", "gomoku"]);
+  page.openFilters();
+  page.chooseFilter(event({ key: "state", id: "closed" }));
+  assert.equal(page.data.filterAction.count, 1);
+  page.applyFilters();
+  assert.deepEqual(ids(page.data.items), ["notebook"]);
+  page.removeFilter(event({ key: "state" }));
+  page.editSearch(event({}, { value: "组局" }));
+  assert.deepEqual(ids(page.data.items), ["meetups"]);
+  page.clearSearch();
+  assert.deepEqual(ids(page.data.items), ["notebook", "gomoku"]);
+  features[2] = { ...features[2], revision: 1, lastChangeId: 13, maintenance: true };
+  await page.onShow();
+  assert.deepEqual(ids(page.data.items), ["meetups", "notebook", "gomoku"]);
+  page.chooseGroup(event({ id: "" }));
+  assert.deepEqual(ids(page.data.items), ["gomoku", "meetups", "notebook"]);
+});
+
+test("quick toggles and sheet publications move a single entry to the front only after confirmation", async () => {
+  const features = [entry("gomoku", "五子棋对战", { revision: 0 }), entry("notebook", "笔记本", { revision: 0 })];
+  let lastChangeId = 0;
+  const save = index => ({ data }) => {
+    features[index] = { ...features[index], ...data, revision: data.revision + 1, lastChangeId: ++lastChangeId };
+    return { feature: features[index] };
+  };
+  const { page, env } = await featureList(features, {
+    "PUT /mini-admin/features/gomoku": save(0),
+    "PUT /mini-admin/features/notebook": save(1),
+  });
+  page.chooseGroup(event({ id: "recent" }));
+  assert.deepEqual(page.data.items, []);
+  page.recoverResults();
+  assert.equal(page.data.group, "");
+  const toggle = async (id, confirm = true) => {
+    const pending = page.toggleFeature(event({ id }));
+    env.confirm(confirm);
+    await pending;
+  };
+  await toggle("gomoku");
+  page.chooseGroup(event({ id: "recent" }));
+  assert.deepEqual(ids(page.data.items), ["gomoku"]);
+  assert.equal(page.data.items[0].enabled, false);
+  page.openSettings(event({ id: "notebook" }));
+  page.changeAudience(event({ audience: "vip" }));
+  const pending = page.publish();
+  env.confirm();
+  await pending;
+  assert.deepEqual(ids(page.data.items), ["notebook", "gomoku"]);
+  await toggle("gomoku", false);
+  assert.deepEqual(ids(page.data.items), ["notebook", "gomoku"]);
+  await toggle("gomoku");
+  assert.deepEqual(ids(page.data.items), ["gomoku", "notebook"]);
+  assert.equal(page.data.items[0].enabled, true);
+  await page.onPullDownRefresh();
+  assert.deepEqual(ids(page.data.items), ["gomoku", "notebook"]);
+});
+
 test("filter drafts count actual vs supported placements, keep audience and allow cross-group recovery", async () => {
   const { page } = await featureList([
     entry("gomoku", "五子棋对战"), entry("holdem", "德州扑克 · 好友对战", { enabled: false }),
@@ -468,7 +534,7 @@ test("only owners can reach grants from user management, including after permiss
   });
   const work = createPage("workbench");
   await work.onShow();
-  assert.deepEqual(work.data.modules.map(m => m.id), ["features", "theme", "templates", "feedback", "users", "xpay"]);
+  assert.deepEqual(work.data.modules.map(m => m.id), ["features", "theme", "templates", "feedback", "users", "props", "xpay"]);
   work.openModule(event({ id: "grants" }));
   work.openModule(event({ id: "users" }));
   const users = createPage("users");
@@ -927,4 +993,33 @@ test("ledger failure can retry inline and losing points permission clears privat
   assert.equal(page.data.pointsPanel, "");
   assert.equal(page.data.ledger, null);
   assert.equal(page.data.points, null);
+});
+
+test("互动道具权限、上架计数、差异确认和价格提交", async () => {
+  const cfg = { revision:2, settings:{cooldownMs:800,burstWindowSec:5,burstLimit:3},
+    items:[{id:"tomato",name:"砸番茄",enabled:true,unlockPrice:0,usePrice:1,sortOrder:1}] };
+  const env = harness({
+    "GET /mini-admin/session":{owner:false,permissions:["props.manage"]},
+    "GET /mini-admin/summary":{summary:{propsEnabledCount:7,propsTotalCount:8}},
+    "GET /mini-admin/props":cfg,
+    "PUT /mini-admin/props":({data})=>{
+      assert.equal(data.revision,2);
+      assert.equal(data.items[0].usePrice,5);
+      assert.equal(data.items[0].icon,undefined);
+      assert.equal(data.settings.burstLimit,4);
+      return {...data,revision:3,items:[{...cfg.items[0],usePrice:5}]};
+    },
+  });
+  const work = createPage("workbench");await work.onShow();
+  assert.deepEqual(work.data.modules.map(m=>[m.id,m.badge]),[["props","7/8 已上架"]]);
+  work.openModule(event({id:"props"}));assert.equal(env.navigation[0],"/packages/admin/props/index");
+  const page=createPage("props");await page.onShow();
+  page.focus(event({row:0,field:"usePrice"}));
+  page.update(event({price:5}));
+  page.update(event({field:"burstLimit"},{value:"4"}));
+  assert.ok(page.data.changed);
+  const first=page.save();env.confirm(false);await first;
+  assert.ok(!env.requests.some(r=>r.method==="PUT"));
+  const next=page.save();env.confirm();await next;
+  assert.equal(page.data.changed,false);assert.equal(page.data.revision,3);
 });

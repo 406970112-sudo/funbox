@@ -300,11 +300,10 @@
   background:radial-gradient(ellipse closest-side,#061748f5,#061748c2 55%,#04184900);
 }
 .fx-challenge .pot,.fx-duel .pot {opacity:0;transform:translateX(-50%) scale(.92)}
-.battle:not(.motion-reduced) .fx-challenge .felt,
 .battle:not(.motion-reduced) .fx-challenge .showdown {
-  animation:table-shake calc(180ms * var(--pace)) calc(220ms * var(--pace) - var(--lag)) ease-out
+  animation:showdown-shake calc(180ms * var(--pace)) calc(220ms * var(--pace) - var(--lag)) ease-out
 }
-@keyframes table-shake {
+@keyframes showdown-shake {
   0%,100% {transform:translate(0,0)}
   20% {transform:translate(-8rpx,4rpx)}
   45% {transform:translate(8rpx,-4rpx)}

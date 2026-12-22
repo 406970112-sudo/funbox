@@ -113,7 +113,9 @@ func (s *Server) battleActor(w http.ResponseWriter, r *http.Request, action stri
 			*avatar = "/avatars/" + account.AvatarFile
 		}
 	}
-	if !signed {
+	// An in-game login authorizes the wallet, while the original guest key
+	// still proves control of the seat for this hand.
+	if !signed || action == "prop" && r.Header.Get("X-Battle-Seat") == "guest" {
 		key, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Battle-Key"))
 		if err != nil || len(key) != 32 {
 			s.writeScoreError(w, score.ErrUnauthorized)
@@ -141,6 +143,10 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	account, _ := authenticatedUserFromContext(r.Context())
 	action := c.Action
 	if action == "configure" && !s.allowRateLimitedRequest(w, r, "battle-configure:"+actor) {
+		return
+	}
+	if action == "prop" {
+		s.tableProp(w, r, "battle", c.Code, actor, c, c.PhraseID)
 		return
 	}
 	if action == "chat" {

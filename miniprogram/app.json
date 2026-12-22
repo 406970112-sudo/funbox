@@ -4,12 +4,7 @@
     "pages/discover/index",
     "pages/profile/index",
     "pages/interaction-settings/index",
-    "pages/theme-settings/index",
-    "pages/auth/index",
-    "pages/legal/index",
-    "pages/feedback/index",
-    "pages/feedback/history/index",
-    "pages/feedback/detail/index"
+    "pages/auth/index"
   ],
   "window": {
     "navigationBarTitleText": "你的功能盒",
@@ -61,6 +56,9 @@
     "fb-snow": "/components/fb-snow/index"
   },
   "subPackages": [
+    { "root": "pages/feedback", "pages": ["index", "history/index", "detail/index"] },
+    { "root": "pages/legal", "pages": ["index"] },
+    { "root": "pages/theme-settings", "pages": ["index"] },
     { "root": "pages/game-history", "pages": ["index"] },
     { "root": "pages/profile-settings", "pages": ["index"] },
     {
@@ -98,6 +96,7 @@
       "root": "packages/admin",
       "pages": [
         "workbench/index",
+        "props/index",
         "templates/index",
         "users/index",
         "user/index",

@@ -1,0 +1,5 @@
+<button wx:if="{{waitFlash && !sheet && !moreOpen && !voicePanel && !chatOpen && !chatQuickOpen && !chatRecipient && !duel && !busy}}"
+  class="wait-flash {{count === 4 ? 'wait-float' : ''}}" data-sheet="{{holdem ? 'wait' : 'roomMembers'}}" bindtap="open" hover-class="fb-tap-btn"
+  aria-label="{{(waitFlash.ids.length > 1 ? waitFlash.ids.length + ' 人' : waitFlash.name) + '加入候补，查看名单'}}">
+  <view class="wait-flash-name">{{waitFlash.ids.length > 1 ? waitFlash.ids.length + ' 人' : waitFlash.name}}</view>加入候补<text>查看</text><view class="info-chevron" aria-hidden="true"/>
+</button>

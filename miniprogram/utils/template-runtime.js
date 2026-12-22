@@ -119,6 +119,7 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
     },
     hide() { clearInterval(timer); gate.hide(); },
     refresh: gate.refresh,
+    guestGameLogin: gate.guestGameLogin,
   };
 }
 module.exports = { createRuntime, initial };

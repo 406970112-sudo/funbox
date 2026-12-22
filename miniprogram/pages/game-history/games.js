@@ -86,15 +86,38 @@ async function loadGames(userId, { from, offset, limit }) {
   };
 }
 
+// History is a separate subpackage. Identify the terminal run once without loading the AI.
+function winningPoints(moves) {
+  const last = moves[moves.length - 1];
+  const side = new Set(moves.filter((_, i) => (moves.length - i) % 2 === 1));
+  for (const [dx, dy] of [[1,0],[0,1],[1,1],[1,-1]]) {
+    const line = [last];
+    for (const sign of [-1,1]) {
+      let x = last % 15, y = Math.floor(last / 15);
+      while (true) {
+        x += dx * sign;
+        y += dy * sign;
+        if (x < 0 || x >= 15 || y < 0 || y >= 15 || !side.has(y * 15 + x)) break;
+        line.push(y * 15 + x);
+      }
+    }
+    if (line.length >= 5) return line;
+  }
+  return [];
+}
+
 function replayBoard(match, step = match.moves.length) {
   if (match.gameType === "xiangqi") {
     const { cells, notation } = xiangqi.diagram({ me: 0, black: match.black ? 0 : 1, moves: match.moves }, step);
     return { id: match.id, cells, notation, step };
   }
+  const location = point => ({ point, x: axis[point % 15], y: axis[Math.floor(point / 15)] });
+  const stars = [48, 56, 112, 168, 176].map(location);
+  const line = winningPoints(match.moves);
   const stones = match.moves.map((point, index) => ({
-    point, x: axis[point % 15], y: axis[Math.floor(point / 15)], black: index % 2 === 0,
+    ...location(point), black: index % 2 === 0, winning: line.includes(point),
   }));
-  return { id: match.id, axis, stones, step: stones.length };
+  return { id: match.id, axis, stars, stones, step };
 }
 
 module.exports = { loadGames, replayBoard };

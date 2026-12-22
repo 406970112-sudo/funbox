@@ -1,4 +1,4 @@
-/* 筹码始终预留闹钟空间。轮到谁都使用相同的落点和尺寸，比牌沿用独立布局。 */
+/* 筹码始终预留闹钟空间，换人和比牌时都保持落点和尺寸。 */
 .board {
   --alarm-size:min(23.15vw,11.9vh);
   --chip-unit:min(.90vw,.46vh);
@@ -9,7 +9,7 @@
 .board.count-4,.board.count-5,.board.count-6 {
   --chip-unit:min(.84vw,.36vh);--alarm-size:min(22vw,10.5vh)
 }
-.board.my-turn,.board:not(.comparing) .pot,.board:not(.comparing) .flying-chip,.board:not(.comparing) .splash {
+.board.my-turn,.board .pot,.board .flying-chip,.board .splash {
   --u:var(--chip-unit);--pool-y:var(--chip-y)
 }
 .turn-alarm {

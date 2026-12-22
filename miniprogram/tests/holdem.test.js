@@ -403,6 +403,78 @@ test("翻牌前弃牌不补空牌，翻牌后只展示已发出的公共牌", ()
   assert.deepEqual(describe(r.hand, 1).board.map(c => c.rank), ["10", "5", "2"]);
 });
 
+test("德州仅候补名单消红点，短提示超时、重连和同人数换人不影响读状态", t => {
+  const { page } = mount(t);
+  const r = room(4);
+  Object.assign(r.hand, { turn: 1, legal: null });
+  const a = { id: 5, name: "甲" }, b = { id: 6, name: "乙" };
+  page.receive(r, null, true);
+  page.receive({ ...r, version: 13, waiting: [a] });
+  assert.equal(page.data.waitFlash.name, "甲");
+  assert.equal(page.data.waitUnread, 1);
+  t.mock.method(Date, "now", () => r.now + 4000);
+  page.tick();
+  assert.equal(page.data.waitFlash, null);
+  page.openSheet("more");
+  assert.equal(page.data.waitUnread, 1);
+  page.openMemberPanel();
+  assert.equal(page.data.waitUnread, 1);
+  page.dismiss();
+  page.open(event({ sheet: "wait" }));
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 5: true });
+  page.dismiss();
+  page.receive({ ...r, version: 14, waiting: [b] }, null, true);
+  assert.equal(page.data.waitUnread, 1);
+  assert.equal(page.data.waitFlash, null);
+  page.openSheet("wait");
+  assert.deepEqual(page.data.waitNew, { 6: true });
+  page.receive({ ...r, version: 15, waiting: [a, b] });
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 5: true, 6: true });
+  page.dismiss();
+  page.openSheet("wait");
+  assert.deepEqual(page.data.waitNew, {});
+});
+
+test("德州各人数牌桌都能从短提示直达候补名单", t => {
+  const { page } = mount(t);
+  for (let n = 2; n <= 6; n++) {
+    const r = { ...room(n), roomId: "table-" + n };
+    Object.assign(r.hand, { turn: 1, legal: null });
+    page.receive(r);
+    page.receive({ ...r, version: 13, waiting: [{ id: 7, name: "阿林" }] });
+    assert.deepEqual(page.data.waitFlash?.ids, [7], n + " 人桌");
+    page.open(event({ sheet: "wait" }));
+    assert.equal(page.data.sheet, "wait");
+    assert.equal(page.data.waitFlash, null);
+    assert.equal(page.data.waitUnread, 0);
+    page.resetRoom();
+  }
+});
+
+test("德州房主轮到自己立即收起提示，非房主不提示", t => {
+  const { page } = mount(t);
+  const waiting = [{ id: 6, name: "阿林" }];
+  const r = room(4);
+  const playing = { ...r, hand: { ...r.hand, turn: 1, legal: null } };
+  page.receive(playing);
+  page.receive({ ...playing, version: 13, waiting });
+  assert.ok(page.data.waitFlash);
+  page.receive({ ...r, version: 14, waiting, hand: { ...r.hand, turnId: 6, events: [{ seat: 1, kind: "call" }] } });
+  assert.equal(page.data.waitFlash, null);
+  assert.equal(page.data.waitUnread, 1);
+  for (const me of [1, -1]) {
+    page.resetRoom();
+    const next = room(5, me);
+    Object.assign(next.hand, { turn: 2, legal: null });
+    page.receive(next);
+    page.receive({ ...next, version: 13, waiting });
+    assert.equal(page.data.waitFlash, null);
+    assert.equal(page.data.waitUnread, 0);
+  }
+});
+
 test("候补退出后释放已选名额，重新选择后按原名单重试续局", async t => {
   const { page } = mount(t);
   const waiting = [{ id: 3, name: "甲" }, { id: 4, name: "乙" }];
@@ -410,6 +482,8 @@ test("候补退出后释放已选名额，重新选择后按原名单重试续�
   page.receive(r);
   await page.action(event({ action: "rematch" }));
   assert.equal(page.data.sheet, "wait");
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 3: true, 4: true });
   page.togglePick(event({ id: 3 }));
   const updated = { ...r, version: 13, waiting: waiting.slice(1) };
   page.receive(updated);

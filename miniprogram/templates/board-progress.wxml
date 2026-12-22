@@ -1,0 +1,3 @@
+<view wx:if="{{limit && !disconnected}}" class="turn-track {{remaining <= 5 ? 'ending' : ''}}" aria-hidden="true">
+  <view style="width:{{progress}}%"></view>
+</view>

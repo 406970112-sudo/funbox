@@ -19,6 +19,10 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	}
 	registerTemplateRoutes(mux, api, register)
 	registerRewards(mux, api)
+	register("GET /api/v1/mini-admin/props", miniadmin.PropsManage, api.adminProps)
+	register("PUT /api/v1/mini-admin/props", miniadmin.PropsManage, api.adminProps)
+	mux.HandleFunc("GET /api/v1/miniprogram/props/catalog", api.withOptionalAuth(api.withAPIPipeline(api.propCatalog)))
+	mux.HandleFunc("POST /api/v1/miniprogram/props/unlock", api.withAuth(api.withRateLimitedAPIPipeline("mini-points", api.unlockProp)))
 	register("POST /api/v1/mini-admin/xpay/generate", miniadmin.PaymentsManage, api.generatePushSettings)
 	register("GET /api/v1/mini-admin/xpay", miniadmin.PaymentsManage, api.handleMiniPayment)
 	register("PUT /api/v1/mini-admin/xpay", miniadmin.PaymentsManage, api.handleMiniPayment)
@@ -157,6 +161,8 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 	intPtr := func(value int) *int { return &value }
 
 	type summaryPayload struct {
+		PropsEnabledCount   *int   `json:"propsEnabledCount,omitempty"`
+		PropsTotalCount     *int   `json:"propsTotalCount,omitempty"`
 		PaymentState        string `json:"paymentState,omitempty"`
 		ActiveProducts      *int   `json:"activeProducts,omitempty"`
 		PendingFeedback     *int   `json:"pendingFeedback,omitempty"`
@@ -169,6 +175,18 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 		GrantsTotal         *int   `json:"grantsTotal,omitempty"`
 	}
 	var summary summaryPayload
+	if has(miniadmin.PropsManage) {
+		if cfg, e := s.authService.MiniAdmin().PropConfig(r.Context()); e == nil {
+			count := 0
+			for _, p := range cfg.Items {
+				if p.Enabled {
+					count++
+				}
+			}
+			summary.PropsEnabledCount = intPtr(count)
+			summary.PropsTotalCount = intPtr(len(cfg.Items))
+		}
+	}
 
 	if has(miniadmin.FeedbackManage) && s.feedbackService != nil {
 		if page, err := s.feedbackService.List(r.Context(), feedback.ListOptions{Status: "pending", Limit: 1}); err == nil {
@@ -338,7 +356,11 @@ func (s *Server) handleMiniFeatures(w http.ResponseWriter, r *http.Request) {
 		writeMiniAdminError(w, nil)
 		return
 	}
-	features, err := s.authService.MiniAdmin().ListFeatures(r.Context())
+	list := s.authService.MiniAdmin().ListFeatures
+	if isMiniAdminRequest(r) {
+		list = s.authService.MiniAdmin().ListAdminFeatures
+	}
+	features, err := list(r.Context())
 	if err != nil {
 		writeMiniAdminError(w, err)
 		return

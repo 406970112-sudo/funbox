@@ -9,6 +9,10 @@ import (
 var ErrLedgerQuery = errors.New("invalid points ledger query")
 
 type AdminPointsEntry struct {
+	PropID   string `json:"propId,omitempty"`
+	PropKind string `json:"propKind,omitempty"`
+
+	TaskLabel    string    `json:"taskLabel,omitempty"`
 	ID           int       `json:"id"`
 	Source       string    `json:"source"`
 	Delta        int       `json:"delta"`
@@ -54,12 +58,12 @@ func (s *Store) AdminPointsLedger(ctx context.Context, operatorID, uid, filter s
 	rows, err := tx.QueryContext(ctx, `WITH ledger AS (
 		SELECT *, ROW_NUMBER() OVER sequence AS seq, SUM(delta) OVER sequence AS balance
 		FROM mini_points_ledger WHERE user_id=?
-		WINDOW sequence AS (ORDER BY point_id, topup_id, add_reward)
+		WINDOW sequence AS (ORDER BY point_id, topup_id, guide_order, task_id, prop_tx_id)
 	)
 	SELECT l.seq, l.delta, l.balance, COALESCE(l.theme,''), l.created,
-		COALESCE(a.operator_id,''), COALESCE(u.display_name,''), COALESCE(a.reason,''), l.add_reward
+		COALESCE(a.operator_id,''), COALESCE(u.display_name,''), COALESCE(a.reason,''), l.source, l.task,l.prop_id,l.prop_kind
 	FROM ledger l
-	LEFT JOIN mini_points_topups a ON NOT l.add_reward AND a.id=l.topup_id AND a.user_id=l.user_id
+	LEFT JOIN mini_points_topups a ON l.source='admin' AND a.id=l.topup_id AND a.user_id=l.user_id
 	LEFT JOIN users u ON u.id=a.operator_id
 	WHERE (?=0 OR l.seq<?) AND
 		(?='' OR (?='income' AND l.delta>0) OR (?='expense' AND l.delta<0) OR (?='admin' AND a.id IS NOT NULL))
@@ -75,21 +79,18 @@ func (s *Store) AdminPointsLedger(ctx context.Context, operatorID, uid, filter s
 		}
 		var entry AdminPointsEntry
 		var created int64
-		var addReward bool
+		var task string
 		if err := rows.Scan(&entry.ID, &entry.Delta, &entry.Balance, &entry.Theme, &created,
-			&entry.OperatorID, &entry.OperatorName, &entry.Reason, &addReward); err != nil {
+			&entry.OperatorID, &entry.OperatorName, &entry.Reason, &entry.Source, &task, &entry.PropID, &entry.PropKind); err != nil {
 			return result, err
 		}
 		entry.CreatedAt = time.Unix(created, 0).UTC()
-		switch {
-		case addReward:
-			entry.Source = "add-guide"
-		case entry.OperatorID != "":
-			entry.Source = "admin"
-		case entry.Theme != "":
-			entry.Source = "redeem"
-		default:
+		entry.TaskLabel = taskLabel(task)
+		if entry.Source == "" {
 			entry.Source = "sign"
+			if entry.Theme != "" {
+				entry.Source = "redeem"
+			}
 		}
 		result.Entries = append(result.Entries, entry)
 	}

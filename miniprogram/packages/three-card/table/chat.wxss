@@ -370,7 +370,7 @@ button.chat-dot {width:21px;height:100%}
 .chat-float-mask {
   position:fixed;inset:0;z-index:28;display:flex;align-items:center;justify-content:center;background:#071c4840
 }
-.chat-peek,.chat-interact {
+.chat-peek {
   position:relative;box-sizing:border-box;color:#172e56;text-align:center;
   border-radius:19px;background:white;box-shadow:0 6px 20px #17397133;font-size:14px;font-weight:620
 }
@@ -379,12 +379,6 @@ button.chat-dot {width:21px;height:100%}
 .chat-meaning {font-size:12px;color:#526687;font-weight:500}
 button.chat-listen {height:29px;line-height:29px;font-size:12px;color:#315eff}
 button.chat-set-pin {margin-top:4px;line-height:36px;font-size:13px;width:100%;color:white;background:#315eff;border-radius:12px}
-.chat-interact {width:270px;padding:0 10px 12px;--chat-icon:40px}
-.chat-interact-title,.chat-interact-list {display:flex;align-items:center}
-.chat-interact-title {padding-left:6px}
-.chat-interact-title text {flex:1;min-width:0;text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.chat-interact-title button:not(.chat-close) {font-size:12px;color:#315eff}
-.chat-interact-list button {width:25%;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#375485}
 
 /* 键盘输入态：悬浮透明上下文（完整 2 条对话）+ @牌友 快捷胶囊 */
 .chat-typing-context {

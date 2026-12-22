@@ -1,7 +1,7 @@
 const { bindPageTheme, getInitialPageThemeData } = require("./theme");
 const { dismissSheet, finishSheetClose } = require("./sheet-motion");
 const { motionClass } = require("./ui-motion");
-const { getFeatureEntriesSnapshot } = require("./feature-entries");
+const { getFeatureEntriesSnapshot, canOpenFeatureEntry } = require("./feature-entries");
 const { recordRecentTool } = require("./discover-entries");
 const { roomCreateMethods } = require("./room-create");
 const { getStoredUser } = require("./auth");
@@ -10,6 +10,9 @@ const haptics = require("./haptics");
 const { session } = require("./battle-api");
 const { boardOnline, savedRoom } = require("./board-online");
 
+const { options: gameOptions, saveProgress, readPractice, restorePractice } = require("./board-practice");
+const { createBoardAudio } = require("./board-audio");
+
 const password = () => String(Math.floor(100000 + Math.random() * 900000));
 const empty = {
   editingField: "", roomEditor: null, errorField: "", confirmation: null, closingSheet: "",
@@ -17,20 +20,22 @@ const empty = {
   phase: "entry", sheet: "", resumeCode: "", code: "", error: "", busy: false, offer: null,
   joinCode: "", joinPassword: "", roomTitle: "", roomPassword: "", players: [], disconnected: false,
   selected: -1, hint: -1, step: 0, count: 0, zoom: false, x: 0, y: 0, stones: {}, last: -1, stroke: "",
+  pendingPoint: -1, pendingFrom: -1, analyzing: false, resumePractice: false, notationOpen: false, notationRows: [],
   replaying: false, online: false, ended: false, localQr: false, qrPath: "",
 };
 
-function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells = [] }) {
+function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [], cells = [] }) {
   const SETTINGS = "funbox." + gameId + ".settings.v1";
   const chess = gameId === "xiangqi";
   return {
     ...roomCreateMethods,
+    ...require("./table-props").methods,
     ...boardOnline(gameId, gameTitle, links),
     ...play,
     data: {
-      ...getInitialPageThemeData(), ...empty, axis, cells, chess, gameTitle,
-      pieces: "/packages/" + gameId + "/art/pieces.png",
-      trophy: "/packages/" + gameId + (chess ? "/art/cup.png" : "/art/pieces.png"),
+      ...getInitialPageThemeData(), ...empty, axis, cells, chess, gameTitle, chapters,
+      pieces: gameId + "/pieces.png",
+      trophy: gameId + "/cup.png", confirm: true, showCoords: false, celebrateNonce: 0,
       order: false, sound: true,
       draft: { mode: "friend", title: chess ? "好友象棋局" : "好友棋局", name: "", password: "", first: chess ? "host" : "random", seconds: chess ? 30 : 0, level: "medium" },
       limits: [30, 60, 0],
@@ -44,7 +49,11 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       this.openCode = !this.link && /^\d{6}$/.test(options.resume) ? options.resume : "";
       this.invalidInvite = raw && !this.link;
       const prefs = wx.getStorageSync(SETTINGS);
-      this.setData({ order: !!prefs?.order, sound: prefs?.sound !== false });
+      this.audio = createBoardAudio(gameId);
+      this.setData({
+        order: prefs?.order === true, sound: prefs?.sound !== false, confirm: prefs?.confirm !== false,
+        showCoords: prefs?.showCoords === true, draft: { ...this.data.draft, ...gameOptions(prefs) },
+      });
     },
 
     live(epoch = this.epoch) {
@@ -56,16 +65,18 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       this.epoch++;
       this.unbind = bindPageTheme(this);
       recordRecentTool(gameId);
-      const api = session(this._tplPlacement, gameId);
+      const api = this.game?.code && this.api?.walletPinned?.() ? this.api : session(this._tplPlacement, gameId);
       const changed = !this.api || !this.api.current();
       this.api = api;
       if (changed) {
         this.game = null;
+        this.guardExit(null);
         this.creation = null;
         this.setData({ ...empty, draft: { ...this.data.draft, name: api.username, password: password() } });
       }
       this.setData({
-        historyEntry: chess ? getFeatureEntriesSnapshot("profile").entries.gameHistory : "",
+        historyEntry: getFeatureEntriesSnapshot("profile").entries.gameHistory,
+        resumePractice: !!readPractice(api),
         signedIn: !!api.token, accountName: api.username || (api.token ? "已登录" : "游客"),
         accountInitial: api.token ? initialOf(api.username || "功能盒用户") : "游",
         ...profileAvatar(api.token && getStoredUser()),
@@ -97,6 +108,8 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       this.pauseTime = 0;
     },
     onHide() {
+      this.hideProps();
+      this.saveLocal();
       this.active = false;
       finishSheetClose(this);
       this.epoch++;
@@ -105,15 +118,41 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       this.stopNetwork();
       this.stopReplay();
       clearInterval(this.ticker);
-      clearTimeout(this.thinking);
+      this.cancelAnalysis();
       clearTimeout(this.effectTimer);
       clearTimeout(this.noticeTimer);
       if (this.data.turnNotice && !this._tplDisposed) this.setData({ turnNotice: "" });
       this.audio?.stop();
-      if (this.data.flash && !this._tplDisposed) this.setData({ flash: "" });
+      if ((this.data.flash || this.data.slideTo >= 0) && !this._tplDisposed) this.setData({ flash: "", slideTo: -1 });
       if (["qr", "confirm"].includes(this.data.sheet) && !this._tplDisposed) this.setData({ sheet: "", confirmation: null });
     },
-    onUnload() { this.audio?.destroy(); },
+    onUnload() { this.hideProps(); this.guardExit(null); this.audio?.destroy(); },
+
+    guardExit(game) {
+      const message = game?.phase !== "playing" ? "" : !game.code ? "练习进行中，返回后可在大厅继续。"
+        : game.seconds ? "离开后计时仍会继续，可在大厅回到棋局。" : "对局进行中，离开后可在大厅回到棋局。";
+      if (this.exitMessage === message) return;
+      this.exitMessage = message;
+      if (message) wx.enableAlertBeforeUnload?.({ message });
+      else wx.disableAlertBeforeUnload?.();
+    },
+    openHistory() {
+      if (!canOpenFeatureEntry(this.data.historyEntry)) return;
+      wx.navigateTo({ url: "/pages/game-history/index?game=games" });
+    },
+    saveLocal() {
+      try { saveProgress(this.api, this.game, Date.now()); }
+      catch { if (!this._tplDisposed) this.toast("练习进度未保存，请检查本机存储空间"); }
+    },
+    resumeLocal() {
+      if (!this.live() || this.game || this.data.busy || !this.api.current()) return;
+      const g = restorePractice(this.api, rules, this.data.draft.name, Date.now());
+      if (!g) {
+        this.setData({ resumePractice: false });
+        return this.toast("上次练习无法恢复，请重新开局");
+      }
+      this.showGame(g);
+    },
 
     toast(title) { this.setData({ toastText: title, toastNonce: this.data.toastNonce + 1 }); },
     offerNotice(title) {
@@ -139,6 +178,7 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       if (this.data.draft.mode === mode) return;
       haptics.tapLight();
       this.setData({ "draft.mode": mode, editingField: "", roomEditor: null, error: "" });
+      this.savePreferences();
     },
     setCreateField(field, value) {
       this.setData({ ["draft." + field]: value, error: "" });
@@ -146,7 +186,10 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     choose(e) {
       const { field, value } = e.currentTarget.dataset;
       if (this.data.busy || !["first", "seconds", "level"].includes(field)) return;
-      this.setCreateField(field, field === "seconds" ? Number(value) : value);
+      const option = gameOptions({ [field]: field === "seconds" ? Number(value) : value });
+      if (option[field] === undefined) return;
+      this.setCreateField(field, option[field]);
+      this.savePreferences();
     },
     edit(e) {
       const field = e.currentTarget.dataset.field;
@@ -168,23 +211,30 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       dismissSheet(this, e, "sheet", { sheet: "", confirmation: null, error: "", errorField: "" }, () => this.previewQr());
     },
     noop() {},
+    savePreferences() {
+      const { order, sound, confirm, showCoords, draft } = this.data;
+      try { wx.setStorageSync(SETTINGS, { order, sound, confirm, showCoords, ...gameOptions(draft) }); }
+      catch { this.toast("偏好未保存，请检查本机存储空间"); }
+    },
     setPreference(e) {
       const key = e.currentTarget.dataset.key;
-      if (key !== "order" && key !== "sound") return;
+      if (!["order", "sound", "confirm", "showCoords"].includes(key)) return;
       this.setData({ [key]: !!e.detail.value });
       if (!this.data.sound) this.audio?.stop();
-      wx.setStorageSync(SETTINGS, { order: this.data.order, sound: this.data.sound });
+      if (key === "confirm") this.setData({ selected: -1 });
+      if (key === "showCoords") this.layoutBoard(this.data.zoom);
+      this.savePreferences();
     },
     avatarError(e) {
       const i = e.currentTarget.dataset.index;
       const p = this.data.players[i];
-      if (p && p.image !== p.fallback) this.setData({ ["players[" + i + "].image"]: p.fallback });
+      if (p?.image) this.setData({ ["players[" + i + "].image"]: "" });
     },
 
     start() {
       if (!this.live() || this.data.busy) return;
       const { mode, title, name, password, seconds, first } = this.data.draft;
-      if (mode === "ai") return this.startLocal();
+      if (mode === "ai") return this.data.resumePractice ? this.showConfirmation("overwrite") : this.startLocal();
       if (mode !== "friend") return;
       if (!title.trim()) return this.setData({ error: "请填写房间名称" });
       if (!name.trim()) return this.setData({ error: "请填写我的昵称" });
@@ -193,7 +243,8 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     },
     startLocal(previous) {
       this.setData({ sheet: "", error: "" });
-      this.showGame(localGame(this.data.draft, Date.now(), previous));
+      const form = previous ? { ...this.data.draft, ...gameOptions(previous) } : this.data.draft;
+      this.showGame(rules.localGame(form, Date.now(), previous, previous?.phase === "playing"));
     },
     startRoom() { return this.command("start"); },
     join() {
@@ -225,14 +276,16 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
     },
     showConfirmation(action) {
       const g = this.game;
-      if (!g || this.data.busy || this.data.closingSheet || this.data.disconnected) return;
+      if ((!g && action !== "overwrite") || this.data.busy || this.data.closingSheet || this.data.disconnected) return;
       const messages = {
         resign: ["确认认输？", "认输后，本局由对方获胜。", "确认认输"],
-        restart: ["重新开局？", "当前对局不计入比分。", "重新开局"],
-        leave: g.phase === "result" ? ["返回大厅？", "离开房间后，好友将无法接受这次邀请。", "返回大厅"]
-          : g.me === 0 ? ["解散房间？", "解散后，好友将无法加入这个房间。", "解散房间"]
+        overwrite: ["开始新练习？", "上次练习还没结束，开始新局会覆盖原进度。", "开始新练习"],
+        restart: ["重新开局？", "将覆盖当前进度，保留先手和比分。", "重新开局"],
+        leave: g?.phase === "result" ? ["返回大厅？", "离开房间后，好友将无法接受这次邀请。", "返回大厅"]
+          : g?.me === 0 ? ["解散房间？", "解散后，好友将无法加入这个房间。", "解散房间"]
           : ["退出房间？", "退出后，房主仍会留在房间内。", "退出房间"],
-        quit: ["退出本局？", "返回大厅后，本局进度将清除。", "退出练习"],
+        quit: ["返回大厅？", g?.code ? (g.seconds ? "离开后计时仍会继续，超时判负。可从大厅回到棋局。" : "离开不会认输，可从大厅回到棋局。")
+          : "练习进度将保存在本机，可从大厅继续。", "返回大厅"],
       };
       const [title, content, confirmText] = messages[action];
       this.setData({ sheet: "confirm", confirmation: { action, title, content, confirmText, version: this.data.version } });
@@ -244,6 +297,7 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       const { action } = confirmation;
       const g = this.game;
       this.setData({ sheet: "", confirmation: null });
+      if (!g && action === "overwrite") return this.startLocal();
       if (!g || (action !== "leave" && g.phase !== "playing")) return;
       if (action === "quit") return this.toEntry();
       if (g.code) return this.command(action);
@@ -263,13 +317,16 @@ function boardPage({ gameId, gameTitle, links, localGame, play, axis = [], cells
       this.toEntry();
     },
     toEntry() {
+      this.saveLocal();
+      this.guardExit(null);
       this.stopReplay();
       this.stopNetwork();
-      clearTimeout(this.thinking);
+      this.cancelAnalysis();
       clearTimeout(this.noticeTimer);
+      clearTimeout(this.effectTimer);
       this.game = null;
       this.invite = "";
-      this.setData({ ...empty, resumeCode: savedRoom(this.api), "draft.password": password() });
+      this.setData({ ...empty, resumePractice: !!readPractice(this.api), resumeCode: savedRoom(this.api), "draft.password": password() });
     },
   };
 }

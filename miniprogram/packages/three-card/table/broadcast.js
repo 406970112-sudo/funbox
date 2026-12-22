@@ -1,21 +1,19 @@
 const { dealDuration } = require("./effects");
 const { bonusEffect } = require("./bonus");
 
-// Allow for the longer V3 voice on each line, plus local playback startup. Only the confirmed
-// challenge speaks, so payment, opponent selection and verdict don't repeat it.
+// 取男女声中较长的 MP3 时长并预留起播时间。比牌只在确定对手后播报一次。
 const spokenActions = {
-  call: { name: "call", ms: 570 },
-  raise: { name: "raise", ms: 600 },
-  look: { name: "look", ms: 760 },
-  fold: { name: "fold", ms: 680 },
-  challenge: { name: "compare", ms: 580 },
-  timeout: { name: "timeout", ms: 1000 },
-  proposal: { name: "all", ms: 1000 },
-  vote: { name: "yes", ms: 580 },
-  resume: { name: "no", ms: 790 },
-  cancel: { name: "cancel", ms: 1000 },
+  call: { name: "call", ms: 630 },
+  raise: { name: "raise", ms: 580 },
+  look: { name: "look", ms: 650 },
+  fold: { name: "fold", ms: 750 },
+  challenge: { name: "compare", ms: 680 },
+  timeout: { name: "timeout", ms: 1060 },
+  proposal: { name: "all", ms: 940 },
+  vote: { name: "yes", ms: 560 },
+  resume: { name: "no", ms: 780 },
+  cancel: { name: "cancel", ms: 1010 },
 };
-const catchUpRate = 1.3;
 
 // The server's append-only hand ledger is the ordering source. Never infer a
 // player's identity or a price by parsing a nickname or comparing pot totals.
@@ -94,10 +92,11 @@ class BroadcastQueue {
   enqueue(items, patch) {
     if (!items.length) return;
     this.items.push(...items);
-    if (!this.timer) this.next(patch);
+    if (!this.current) this.next(patch);
   }
   next(patch) {
     const item = this.items.shift();
+    this.current = item;
     if (item) {
       // 分池和喜钱同时写入。局末没有行动倒计时，每笔喜钱都从头播完，
       // 避免分池的 1870ms 把后面的动画都压缩至 35%。
@@ -112,25 +111,30 @@ class BroadcastQueue {
       this.until = start + duration;
       item.pace = lag > duration * 0.55 ? 0.35 : pace;
       item.elapsed = lag > duration * 0.55 ? 0 : lag;
-      // Keep the last syllable audible even when several turns arrive together.
+      // 追赶积压事件时只加快动画。所有座位的语音都用原速，给整句留足时间。
       const line = spokenActions[item.kind];
       const remaining = item.duration * item.pace - item.elapsed;
-      item.speechRate = line && remaining < line.ms ? catchUpRate : 1;
-      const wait = line ? Math.max(remaining, line.ms / item.speechRate) : remaining;
-      this.timer = setTimeout(() => this.next(), wait);
+      const wait = line ? Math.max(remaining, line.ms) : remaining;
+      this.timer = item.flare ? null : setTimeout(() => this.next(), wait);
     } else {
       this.timer = null;
       this.until = 0;
     }
     this.show(item || null, patch);
   }
+  bonusRendered(item) {
+    // 正常由整层动画结束事件推进。渲染完成后才开始计时，给丢失的回调留一秒余量。
+    if (item !== this.current) return;
+    this.timer = setTimeout(() => this.next(), item.duration + 1000);
+  }
   skip() {
-    if (!this.timer) return;
+    if (!this.current) return;
     clearTimeout(this.timer);
     this.next();
   }
   stop() {
     clearTimeout(this.timer);
+    this.current = null;
     this.timer = null;
     this.until = 0;
     this.items = [];

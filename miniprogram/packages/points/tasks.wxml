@@ -1,0 +1,73 @@
+<view wx:if="{{!tasks}}" class="empty" bindtap="reload">积分任务暂未开放，点此刷新</view>
+<view wx:else class="tasks {{flight ? 'collecting' : ''}}" style="{{flight.style}}">
+  <view class="fb-card line wallet">
+    <view class="balance-slot">
+      <fb-asset class="balance-coin" src="points/coin.png" fallback="" aria-hidden="true"><view class="task-star">★</view></fb-asset>
+    </view>
+    <view class="balance balance-amount">
+      {{signGain ? signBalance : wallet.balance}}
+      <text wx:if="{{flight}}" class="sign-plus">+{{signGain}}</text>
+    </view>
+    <text class="grow muted">可用积分</text>
+    <view class="line owned-link" bindtap="openHistory" role="button" hover-class="fb-tap-btn">积分明细<view class="arrow"></view></view>
+  </view>
+  <view wx:for="{{['daily','weekly']}}" wx:for-item="section" wx:key="*this" class="paper task-section task-{{section}}">
+    <view class="line">
+      <text class="title grow">{{section === 'daily' ? '每日任务' : '每周挑战'}}</text>
+      <view wx:if="{{section === 'daily'}}" class="task-summary">今日已领 <text class="blue">{{wallet.tasks.dailyClaimed}}</text> / {{wallet.tasks.dailyLimit}} 积分</view>
+      <view wx:else class="task-summary">本周已对战 <text class="blue">{{wallet.tasks.days}}</text> 天</view>
+    </view>
+    <view class="muted task-caption">{{section === 'daily' ? '任选 2 项，每天零点刷新' : '无需连续，每周一零点刷新'}}</view>
+    <view wx:for="{{tasks[section]}}" wx:key="id" class="line record task-row">
+      <fb-asset class="task-art" src="points/{{item.icon}}.png" fallback="" aria-hidden="true">
+        <view class="task-star task-{{item.icon}}">{{item.claimed ? '✓' : item.weekly ? '礼' : '★'}}</view>
+      </fb-asset>
+      <view class="grow">
+        <view class="line task-title">{{item.title}}<text class="blue">+{{item.reward}} 积分</text></view>
+        <view class="muted">{{item.detail}}</view>
+      </view>
+      <button class="cta task-action {{item.claimed ? 'claimed' : item.claimable ? '' : 'secondary'}}" id="task-{{item.id}}"
+        disabled="{{busy || item.disabled}}" data-id="{{item.id}}" bindtap="taskTap" hover-class="fb-tap-btn"
+        aria-label="{{item.title}}，{{item.action}}">{{item.action}}</button>
+    </view>
+  </view>
+  <view class="line task-foot">
+    <view class="grow task-summary">本周任务已领 <text class="blue">{{wallet.tasks.weekClaimed}}</text> / {{wallet.tasks.weekLimit}} 积分</view>
+    <view class="blue" bindtap="showTaskRules" role="button" hover-class="fb-tap-btn">任务规则 ›</view>
+  </view>
+  <button id="task-all" class="cta task-all" disabled="{{busy || !wallet.tasks.pending}}" data-id="all"
+    bindtap="taskTap" hover-class="fb-tap-btn">{{tasks.action}}</button>
+  <view wx:if="{{flight}}" class="coin-flight" style="{{flight.origin}}" aria-hidden="true">
+    <view wx:for="{{flight.coins}}" wx:key="index" class="flying-coin" style="{{item}}">
+      <fb-asset class="coin-face" src="points/coin.png" fallback=""><view class="task-star">★</view></fb-asset>
+    </view>
+  </view>
+</view>
+<view wx:if="{{taskDialog}}" class="task-mask {{taskDialog === 'games' ? 'task-picker' : ''}}" bindtap="closeTaskDialog">
+  <view wx:if="{{taskDialog === 'games'}}" class="task-sheet" catchtap="keepTaskDialog">
+    <view class="task-handle"></view>
+    <view class="line"><text class="title grow">好友对战</text><view class="task-close" bindtap="closeTaskDialog" role="button" aria-label="关闭">×</view></view>
+    <view class="muted task-caption">{{variety ? '选择今天没玩过的游戏，完成有效对战即可计入。' : '任选一款游戏，与登录好友对战满 60 秒并正常完赛。'}}</view>
+    <view wx:if="{{!gameOptions.length}}" class="empty">{{gameMessage}}</view>
+    <view wx:for="{{gameOptions}}" wx:key="id" class="line record task-game" data-id="{{item.id}}" bindtap="chooseTaskGame" role="radio" aria-checked="{{selected === item.id}}" hover-class="fb-tap-row">
+      <fb-asset class="task-game-icon" src="points/{{item.icon}}.png" fallback="" aria-hidden="true"><text>{{item.name}}</text></fb-asset>
+      <view class="grow">{{item.name}}<view class="muted">{{item.played ? '今日已玩' : '今日未玩'}}</view></view>
+      <view class="radio {{selected === item.id ? 'checked' : ''}}"></view>
+    </view>
+    <button class="cta task-all" disabled="{{!selected}}" bindtap="openTaskGame" hover-class="fb-tap-btn">去对战</button>
+  </view>
+  <view wx:else class="task-rules" catchtap="keepTaskDialog">
+    <view class="title">任务规则</view>
+    <view class="task-copy">
+      <view>每天最多 {{wallet.tasks.dailyLimit}} 积分</view>
+      完成首局、累计 3 局、体验 2 款游戏，每项 {{tasks.daily[0].reward}} 分，任选两项领取。一局可推进多项任务。
+      <view>每周额外 {{tasks.weekly[0].reward + tasks.weekly[1].reward}} 积分</view>
+      对战满 3 天和 5 天各领 {{tasks.weekly[0].reward}} 分，无需连续。含每日任务每周最多 {{wallet.tasks.weekLimit}} 分，签到另算。
+      <view>怎样算有效对战</view>
+      你和至少一位已登录的对手实际参与，满 60 秒并正常结算，输赢都算。棋类双方各走至少 3 步，牌类按单手计算。人机、挂机、认输、中退、重叠对局和重复结算不计。
+      <view>领取期限</view>
+      按北京时间，每日任务每天零点刷新，周挑战每周一零点刷新。每项每期限领一次，未领取的奖励到期失效。
+    </view>
+    <button class="task-confirm" bindtap="closeTaskDialog" hover-class="fb-tap-btn">知道了</button>
+  </view>
+</view>

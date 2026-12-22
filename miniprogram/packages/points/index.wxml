@@ -1,3 +1,4 @@
+<import src="/templates/prop-icon.wxml"/>
 <import src="/templates/template-state.wxml" />
 <import src="/templates/theme-art.wxml" />
 <template name="store-cover">
@@ -83,6 +84,15 @@
       <template is="records" data="{{rows:recent}}" />
     </view>
     <view wx:elif="{{region.type === 'notice'}}" class="ft-notice">{{region.text}}</view>
+    <view wx:if="{{region.type === 'daily' && tasks}}" class="line shop task-entry" bindtap="openTasks" role="button" hover-class="fb-tap-card">
+      <view class="task-gift">
+        <fb-asset class="task-gift-art" src="points/gift.png" mode="aspectFit" fallback="" aria-hidden="true">
+          <view class="task-gift-box"><view></view></view>
+        </fb-asset>
+      </view>
+      <view class="grow title">积分任务<view class="muted">{{tasks.subtitle}}</view></view>
+      <text wx:if="{{wallet.tasks.pending}}" class="blue task-pending">{{wallet.tasks.pending}} 积分待领</text>›
+    </view>
   </block>
   <view wx:if="{{flight}}" class="coin-flight" style="{{flight.origin}}" aria-hidden="true">
     <view class="sign-burst"><template is="sign-burst" /></view>
@@ -92,9 +102,29 @@
     </view>
   </view>
 </view>
+<block wx:elif="{{view === 'tasks'}}">
+  <include src="./tasks.wxml" />
+</block>
 <view wx:elif="{{view === 'history'}}" class="paper">
   <view class="title">可用积分 {{wallet.balance}}</view><view class="muted">最近 100 条记录 · 北京时间</view>
   <template is="records" data="{{rows:history}}" />
+</view>
+<view wx:elif="{{view === 'prop-detail'}}" class="paper prop-detail">
+  <view wx:if="{{!prop}}" class="empty" bindtap="loadProps">{{propError || '正在加载道具…'}}</view>
+  <block wx:else>
+    <view class="prop-demo">
+      <view wx:if="{{showingProp}}" class="prop-film"><fb-asset class="prop-strip" src="table-props/fx-{{prop.id}}.png" fallback="" mode="scaleToFill"/></view>
+      <template wx:else is="prop-icon" data="{{p:prop}}"/>
+    </view>
+    <view class="section-title">{{prop.name}}</view>
+    <view class="muted">{{prop.labelText}} · 好友联机时点击对手头像发送</view>
+    <view class="games">炸金花 · 德州扑克 · 五子棋 · 中国象棋</view>
+    <button class="cta trial secondary" bindtap="previewProp">预览动画与音效</button>
+    <view class="muted">仅本机预览，不消耗积分</view>
+    <view class="prop-detail-price">永久解锁 {{prop.unlockPrice}} 积分 · 每次使用 {{prop.usePrice}} 积分</view>
+    <view class="muted">当前可用 {{wallet.balance}} 积分</view>
+    <button class="cta" disabled="{{busy || !prop.locked}}" loading="{{busy}}" bindtap="unlockProp">{{prop.owned ? '已永久解锁' : !prop.locked ? '免费解锁' : wallet.balance >= prop.unlockPrice ? '确认解锁（'+prop.unlockPrice+' 积分）' : wallet.signed ? '积分不足，查看获取方式' : '立即签到 +'+wallet.reward+' 积分'}}</button>
+  </block>
 </view>
 <view wx:elif="{{view === 'detail' && item}}" class="detail">
   <view class="fb-card showcase">
@@ -160,7 +190,7 @@
       <view class="fb-spring-thumb" style="transform:translateX({{category === 'festival' ? 0 : category === 'roles' ? 100 : 200}}%)"></view>
       <text class="{{category === 'festival' ? 'on' : ''}}" data-id="festival" bindtap="filter" role="tab" aria-selected="{{category === 'festival'}}">节日主题</text>
       <text class="{{category === 'roles' ? 'on' : ''}}" data-id="roles" bindtap="filter" role="tab" aria-selected="{{category === 'roles'}}">鬼灭之刃</text>
-      <text class="{{category === 'tools' ? 'on' : ''}}" data-id="tools" bindtap="filter" role="tab" aria-selected="{{category === 'tools'}}">高级功能</text>
+      <text class="{{category === 'props' ? 'on' : ''}}" data-id="props" bindtap="filter" role="tab" aria-selected="{{category === 'props'}}">互动道具</text>
     </view>
   </block>
   <view wx:elif="{{list.length}}" class="owned-heading section-title">已解锁主题 <text class="muted">{{list.length}} 款</text></view>
@@ -177,8 +207,19 @@
       </view>
     </view>
   </view>
-  <view wx:if="{{!list.length}}" class="empty">
-    <image src="/packages/points/art/bags.png" mode="aspectFit" />
-    {{category === 'tools' ? '高级功能即将开放' : '暂未解锁主题'}}
+  <view wx:if="{{!list.length && category !== 'props'}}" class="empty">
+    <image src="/packages/points/art/bags.png" mode="aspectFit" />暂未解锁主题
   </view>
+  <block wx:if="{{category === 'props' || view === 'owned'}}">
+    <view wx:if="{{view === 'owned'}}" class="owned-heading section-title">已解锁互动道具</view>
+    <view wx:if="{{!propList.length}}" class="empty" bindtap="loadProps">{{propError || (view === 'owned' ? '暂未解锁道具' : propLoaded ? '暂时没有上架的道具' : '正在加载道具…')}}</view>
+    <view class="grid">
+      <view class="fb-card product prop-card" wx:for="{{propList}}" wx:key="id" data-id="{{item.id}}" data-disabled="{{item.disabled}}" bindtap="openProp" hover-class="fb-tap-card">
+        <template is="prop-icon" data="{{p:item}}"/>
+        <view class="product-name">{{item.name}}</view>
+        <view class="price blue">{{item.owned?'已拥有':item.locked?item.unlockPrice+' 积分':'免费解锁'}}</view>
+        <view class="price">{{item.disabled?'已下架':item.usePrice?item.usePrice+'分/次':'使用免费'}}</view>
+      </view>
+    </view>
+  </block>
 </view>

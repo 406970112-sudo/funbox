@@ -1,6 +1,8 @@
 'use strict'
 
 const { roundPath, ellipsePath, drawFrame } = require('./canvas')
+const { drawBoss, soloMotion } = require('./boss-motion')
+const { enemyMotion, enemyGesture } = require('./enemy-motion')
 
 // 角色骨架、枪械朝向、怪物动作与名牌。
 module.exports = function installCharacters(game) {
@@ -288,6 +290,13 @@ module.exports = function installCharacters(game) {
     if (a.hit > 0 && who) oval(0, -8, 24, 31, '#ff5c3f20')
   }
   function walker(e) {
+    if ((e.n === 7 || e.n === 32) && sprites[e.n === 7 ? 140 : 141]) {
+      const action = soloMotion(e, game.elapsed)
+      const dir = Math.cos(action.angle ?? Math.PI / 2)
+      const facing = Math.abs(dir) > 0.14 ? -Math.sign(dir) : -e.pose.side
+      drawBoss(game, e.n === 7 ? 0 : 1, e, e.size, facing, action, e.fallen, e.pose.cycle)
+      return
+    }
     const s = e.pose,
       sz = e.size,
       n = e.n,
@@ -297,11 +306,13 @@ module.exports = function installCharacters(game) {
       dog = n === 30,
       fly = n === 32
     const lift = fly ? 3 + Math.sin(s.cycle * 3) * 4 : Math.abs(Math.sin(k)) * w * 3.3
-    const hurt = e.hit > 0 ? e.hit / 0.11 : 0,
-      prep = e.cast ? clamp(1 - e.cast.t / e.cast.total, 0, 1) : 0
+    const hurt = e.hit > 0 ? e.hit / 0.11 : 0
+    const motion = enemyMotion(e, game.elapsed)
+    const hip = motion?.hip || 0,
+      sink = motion?.sink || 0
     const sway = fly ? 0.06 * Math.sin(s.cycle * 2) : Math.sin(k) * w * (n === 4 ? 0.11 : 0.065)
     const knock = Math.cos(e.hitAngle || 0) * dir * hurt
-    const lean = (e.dash ? 0.22 : 0) - prep * 0.15 + knock * 0.19 + sway
+    const lean = (motion?.lean || 0) + knock * 0.19 + sway
     const upper = n >= 80 || [4, 5, 6, 7, 25, 26, 27, 28, 29, 31].includes(n)
     const edge =
       n >= 80
@@ -329,8 +340,9 @@ module.exports = function installCharacters(game) {
           leg = k + (back ? 0 : pi) + (i >= 2 ? pi : 0),
           d = dog ? (i < 2 ? -11 : 9) : back ? -5.25 : 5.25
         const high = Math.max(0, -Math.cos(leg)) * w
-        const x = d - Math.sin(leg) * w * (n === 6 ? 5 : 9) * (0.32 + 0.68 * Math.abs(s.stepX)),
-          y = 19.5 - high * 7 + (back ? -0.7 : 1) - s.stepY * Math.sin(leg) * w * 3
+        const kick = back ? 0 : motion?.kick || 0
+        const x = d + kick - Math.sin(leg) * w * (n === 6 ? 5 : 9) * (0.32 + 0.68 * Math.abs(s.stepX)),
+          y = 19.5 - Math.abs(kick) * 0.68 - high * 7 + (back ? -0.7 : 1) - s.stepY * Math.sin(leg) * w * 3
         const trousers =
           n >= 80
             ? [
@@ -382,8 +394,9 @@ module.exports = function installCharacters(game) {
               : n === 7 || n === 31
                 ? '#684b3e'
                 : sock
-        const y0 = (dog ? 0.63 : edge) * 50 - 30 - lift
-        limb(d * 0.91, y0, x, y, 8.25, 1, n === 6 ? 8 : dog ? 4.6 : 6.3, dog ? sock : trousers, sock)
+        const y0 = (dog ? 0.63 : edge) * 50 - 30 - lift + sink
+        const joint = dog ? (i < 2 ? -12 : 1) : d * 0.91
+        limb(joint + hip, y0, x, y, 8.25, 1, n === 6 ? 8 : dog ? 4.6 : 6.3, dog ? sock : trousers, sock)
         if (n >= 80) {
           c.save()
           c.translate(x, y)
@@ -404,13 +417,18 @@ module.exports = function installCharacters(game) {
       }
     }
     c.translate(
-      knock * 3,
-      -lift - 0.1 - 1.3 * hurt + (e.cast ? prep * 3 : 0) + Math.sin(s.cycle * 3 + e.phase) * 0.7
+      knock * 3 + hip,
+      -lift - 0.1 - 1.3 * hurt + sink + Math.sin(s.cycle * 3 + e.phase) * 0.7
     )
     c.rotate(lean)
     const icon = sprites[n],
-      h = dog ? 0.704 : upper ? edge : 1
+      h = dog ? 0.675 : upper ? edge : 1
     if (icon) {
+      // 四足前扑时腹部随肩胯扭转，补齐裁掉原腿后露出的腹线与铃铛。
+      if (dog) {
+        oval(-6.6, 6.6, 10.3, 5.9, '#b9eb45', ink, 1.25)
+        oval(5.9 - lean * 4, 11.3, 2.7, 2.8, '#ffc324', ink, 1.2)
+      }
       if (upper && n < 80 && n !== 6 && n !== 7 && n !== 25) {
         const jacket =
           n === 5
@@ -424,9 +442,9 @@ module.exports = function installCharacters(game) {
                   : '#64537b'
         pill(-9.8, h * 50 - 31, 17, 7, 2.7, jacket, ink, 1.2)
       }
+      if (n >= 80 || hurt > 0.28) c.save()
       if (n >= 80) {
         const v = -25 + h * 50
-        c.save()
         c.beginPath()
         c.moveTo(-26, -26)
         c.lineTo(26, -26)
@@ -435,16 +453,18 @@ module.exports = function installCharacters(game) {
         c.quadraticCurveTo(-13, v + 1, -26, v - 3)
         c.closePath()
         c.clip()
-        drawFrame(c, icon, -25, -25, 50, 50)
-        c.restore()
-      } else drawFrame(c, icon, -25, -25, 50, 50 * h, h)
+      }
+      const crop = n >= 80 ? 1 : h
+      drawFrame(c, icon, -25, -25, 50, 50 * crop, crop)
       if (e.fallen) game.crossEyes(n)
       else if (n >= 80 && n !== 87 && hurt > 0.1) game.flinch(n)
       if (hurt > 0.28) {
         c.globalCompositeOperation = 'lighter'
         c.globalAlpha *= Math.min(0.91, 0.64 * hurt * hurt)
-        drawFrame(c, icon, -25, -25, 50, 50 * h, h)
+        drawFrame(c, icon, -25, -25, 50, 50 * crop, crop)
       }
+      if (n >= 80 || hurt > 0.28) c.restore()
+      if (motion) enemyGesture(game, e, motion)
     }
     c.restore()
   }

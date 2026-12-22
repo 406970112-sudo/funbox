@@ -2,10 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
+	"time"
 
 	"my-first-expo-app/backend/internal/miniadmin"
+	"my-first-expo-app/backend/internal/pointtasks"
 )
 
 func TestPointsHTTP(t *testing.T) {
@@ -290,5 +293,60 @@ func TestAddGuideHTTP(t *testing.T) {
 	}
 	if r := post(finish, f.VIPToken, 200); !r.Claimed || r.Gain != 0 {
 		t.Fatal(r)
+	}
+}
+
+func TestTaskClaimsHTTP(t *testing.T) {
+	f := newAdminUsersTestServer(t)
+	root, c := f.Server.URL+rewardsPath, f.Server.Client()
+	type result struct {
+		Wallet     miniadmin.Wallet
+		TaskReward int
+	}
+	w := requestJSON[result](t, c, "GET", root, "", f.MemberToken, 200).Wallet
+	if w.Tasks.Day == "" || w.Tasks.Pending != 0 || len(w.Tasks.Items) != 5 {
+		t.Fatal(w)
+	}
+	path := root + "/tasks/claim"
+	body := "{\"day\":\"" + w.Tasks.Day + "\",\"ids\":[\"first\"]}"
+	requestJSON[map[string]any](t, c, "POST", path, body, "", 401)
+	for _, extra := range []string{"\"reward\":500", "\"userId\":\"admin\"", "\"rounds\":3"} {
+		requestJSON[map[string]any](t, c, "POST", path, body[:len(body)-1]+","+extra+"}", f.MemberToken, 400)
+	}
+	requestJSON[map[string]any](t, c, "POST", path, strings.Replace(body, "first", "unknown", 1), f.MemberToken, 400)
+	requestJSON[map[string]any](t, c, "POST", path, body, f.MemberToken, 409)
+	requestJSON[map[string]any](t, c, "POST", path, strings.Replace(body, w.Tasks.Day, "2020-01-01", 1), f.MemberToken, 409)
+	w = requestJSON[result](t, c, "GET", root, "", f.MemberToken, 200).Wallet
+	if w.Balance != 0 || w.Signed || len(w.History) > 0 {
+		t.Fatal(w)
+	}
+	// Settlements and the wallet use different handles to the same file.
+	db, err := sql.Open("sqlite", f.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	at := time.Now().UnixMilli()
+	if err = pointtasks.Record(context.Background(), tx, "gomoku", "game/1", at-60000, at, []string{"u:" + f.MemberID, "u:" + f.VIPID}); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	requestJSON[map[string]any](t, c, "POST", path, body, f.AdminToken, 409)
+	for _, want := range []int{10, 0} {
+		got := requestJSON[result](t, c, "POST", path, body, f.MemberToken, 200)
+		if got.TaskReward != want || got.Wallet.Balance != 10 || got.Wallet.Signed || got.Wallet.Tasks.Pending != 0 || len(got.Wallet.History) != 1 || got.Wallet.History[0].Source != "task" {
+			t.Fatal(got)
+		}
+	}
+	vip := requestJSON[result](t, c, "GET", root, "", f.VIPToken, 200)
+	if vip.Wallet.Balance != 0 || vip.Wallet.Tasks.Pending != 10 {
+		t.Fatal(vip)
 	}
 }

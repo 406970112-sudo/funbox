@@ -37,8 +37,12 @@ function session(placement, game) {
   const user = token && getStoredUser();
   const storage = battleStorage(user?.id, game);
   let guest = token ? "" : wx.getStorageSync(guestKey);
+  let wallet = "";
+  // A mid-game login pays for props only. Voice, gameplay and room history
+  // continue using the same bearer or guest key that originally took the seat.
+  function pinWallet() { if (!token && guest) wallet = getAccessToken(); }
   function current() {
-    return token === getAccessToken() && (token ? user?.id === getStoredUser()?.id : guest === wx.getStorageSync(guestKey));
+    return (token || wallet) === getAccessToken() && (token ? user?.id === getStoredUser()?.id : guest === wx.getStorageSync(guestKey));
   }
   const path = "/miniprogram/" + endpoint(game) + "?placement=" + placement;
   async function send(data) {
@@ -64,8 +68,10 @@ function session(placement, game) {
       if (endpoint(game) === "three-card") data = { ...data, waitlist: true, autoSeat: true };
       if (endpoint(game) === "holdem") data = { ...data, waitlist: true };
     }
-    return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: token, header, data });
+    const paidGuest = data.action === "prop" && !token && wallet;
+    if (paidGuest) header["X-Battle-Seat"] = "guest";
+    return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: paidGuest || token, header, data });
   }
-  return { token, storage, userId: user?.id || "guest", send, current, username: ((user && user.displayName) || "").trim() };
+  return { pinWallet, walletPinned: () => !!wallet && current(), token, storage, userId: user?.id || "guest", send, current, username: ((user && user.displayName) || "").trim() };
 }
 module.exports = { session, errorText, requestId, guestKey, battleStorage };

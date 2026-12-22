@@ -250,3 +250,86 @@ test('快速切换前后台丢弃上次的枪声，新一发可立即播放且�
   assert.ok(pool[0].active && pool[0].src.endsWith(sounds.gun1))
   mixer.dispose()
 })
+
+test('入口透明留白、居中和对比度适合首页、发现、搜索和最近使用的主题底色', () => {
+  const { FESTIVALS } = require('../utils/festivals')
+  const { ROLE_THEMES } = require('../utils/role-themes')
+  const { resolveTheme, THEMES } = require('../utils/theme')
+  const { data, width, height } = PNG.sync.read(read(images.entry))
+  const template = name => fs.readFileSync(path.resolve(__dirname, '../' + name + '.wxml'), 'utf8')
+  for (const view of ['pages/index/panel', 'pages/discover/panel', 'templates/discover-entry']) {
+    const markup = template(view)
+    assert.match(markup, /<fb-asset[^>]*src="zombie\/entry.png"[^>]*fallback=""[^>]*mode="aspectFit"[^>]*>\s*<view class="zombie-placeholder"/)
+    assert.match(markup, /bindtap="open(Zombie|RecentTool)"/)
+  }
+  for (const id of THEMES) assert.equal(resolveTheme('auto', { defaultTheme: id }).effectiveTheme, id)
+
+  const backgrounds = new Set([
+    '#eef5ff', '#d3e5ff', '#fff7e9', '#ffe7c3', '#f4f7fc', '#ffffff',
+    '#faffff', '#c9e8ff', '#f5fbff', '#d6eaff', '#f0f7ff', '#d6e6fc',
+    '#fff6df', '#ffd5b8', '#fff6e2', '#ffdbc3', '#ffede2'
+  ])
+  for (const { style } of [...FESTIVALS, ...ROLE_THEMES]) {
+    for (const [, color] of style.matchAll(/--(?:fest|role)-(?:mist|tint|rose|card|shade):([^;]+)/g)) backgrounds.add(color)
+  }
+  const pixels = []
+  let left = width, top = height, right = 0, bottom = 0
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 180) continue
+    const x = i / 4 % width, y = Math.floor(i / 4 / width)
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x)
+    bottom = Math.max(bottom, y)
+    pixels.push(i)
+  }
+  assert.ok(Math.min(left, top, width - 1 - right, height - 1 - bottom) >= width * 0.02)
+  assert.ok(Math.abs(left + right + 1 - width) < width * 0.06)
+  assert.ok(Math.abs(top + bottom + 1 - height) < height * 0.06)
+  for (const bg of backgrounds) {
+    const [r,g,b] = bg.startsWith('#') ? bg.slice(1).match(/../g).map(v => parseInt(v, 16)) : bg.match(/\d+/g).map(Number)
+    let distinct = 0
+    for (const i of pixels) {
+      if (Math.abs(data[i] - r) + Math.abs(data[i+1] - g) + Math.abs(data[i+2] - b) > 135) distinct++
+    }
+    assert.ok(distinct > width * height * 0.25, bg)
+  }
+})
+
+test('入口冷启动断网时保留准星占位，联网更新和离屏重挂均能恢复同一张图', async t => {
+  let definition, refresh, local = ''
+  const file = require.resolve('../components/fb-asset/index')
+  delete require.cache[file]
+  global.Component = spec => { definition = spec }
+  t.after(() => { delete global.Component; delete require.cache[file] })
+  t.mock.method(online, 'subscribeAssets', fn => {
+    refresh = fn
+    return () => { refresh = null }
+  })
+  t.mock.method(online, 'cachedAsset', () => local)
+  t.mock.method(online, 'loadAsset', async () => local)
+  require(file)
+  const attach = () => {
+    const view = {
+      ...definition.methods,
+      data: { src: images.entry, path: '', fallback: '' },
+      setData(patch) { Object.assign(this.data, patch) }
+    }
+    definition.lifetimes.attached.call(view)
+    return view
+  }
+  const view = attach()
+  assert.equal(view.data.path, '')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(view.data.path, online.assetUrl(images.entry))
+  view.onError()
+  assert.equal(view.data.path, '')
+  local = 'wxfile://usr/entry.png'
+  await refresh()
+  assert.equal(view.data.path, local)
+  definition.lifetimes.detached.call(view)
+  assert.equal(refresh, null)
+  const next = attach()
+  assert.equal(next.data.path, local)
+  definition.lifetimes.detached.call(next)
+})

@@ -39,6 +39,9 @@ function validate(key, spec, cover = false) {
     check(!seen.has(b.type), "区块不能重复", i);
     seen.add(b.type);
     check(shape && b.type === shape.type, "组件顺序不匹配，预期 " + (shape ? shape.type : "页面结束"), i);
+    // Published templates from before both board games had a history link.
+    if ((key === "game.gomoku" || key === "game.xiangqi") && b.type === "entry" &&
+        (!owns(b, "history") || b.history === "最近牌局")) b = { ...b, history: shape.history };
     const output = {};
     for (const field of Object.keys(shape)) {
       const value = b[field];

@@ -206,3 +206,26 @@ func TestXiangqiChecksRespectAttackDirection(t *testing.T) {
 		t.Fatal("crossed pawn failed to give check")
 	}
 }
+
+func TestXiangqiQuietLimitAndCaptureReset(t *testing.T) {
+	// Different periods prevent a third occurrence before the quiet limit.
+	red, black := []int{64, 65, 66, 67, 68, 63}, []int{19, 20, 21, 22, 23, 24, 18}
+	var moves []int
+	for i := 0; i < 60; i++ {
+		for _, route := range [][]int{red, black} {
+			point := route[i%len(route)]*100 + route[(i+1)%len(route)]
+			reason, ok := XiangqiTurn(moves, point)
+			if len(moves) == 119 {
+				if !ok || reason != "自然限着和棋" {
+					t.Fatal(reason, ok)
+				}
+				if reason, ok = XiangqiTurn(moves, 2588); !ok || reason != "" {
+					t.Fatal("capture", reason, ok)
+				}
+			} else if !ok || reason != "" {
+				t.Fatal(len(moves), reason, ok)
+			}
+			moves = append(moves, point)
+		}
+	}
+}

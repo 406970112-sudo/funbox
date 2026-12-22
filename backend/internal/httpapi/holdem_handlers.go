@@ -96,6 +96,10 @@ func (s *Server) handleHoldem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "holdem_" + c.Action + "_disabled"})
 		return
 	}
+	if c.Action == "prop" {
+		s.tableProp(w, r, "holdem", c.RoomID, actor, c.BattleCommand, c.PhraseID)
+		return
+	}
 	if c.Action == "voiceGuide" {
 		s.claimVoiceGuide(w, r, actor, "holdem", c.RoomID, c.VoiceEpoch)
 		return

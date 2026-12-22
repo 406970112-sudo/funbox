@@ -24,6 +24,7 @@
       "limit": "每手用时",
       "level": "对手难度",
       "rules": "玩法规则",
+      "history": "历史棋局",
       "create": "创建房间",
       "join": "输入房间码加入",
       "start": "开始对战"
@@ -40,9 +41,9 @@
       "type": "table",
       "density": "comfortable",
       "tone": "plain",
-      "turn": "轮到你落子",
-      "confirm": "再点蓝圈落子",
-      "waiting": "等待好友落子"
+      "turn": "轮到你",
+      "confirm": "再点确认",
+      "waiting": "等好友"
     },
     {
       "type": "controls",

@@ -9,6 +9,7 @@ const { motionClass } = require("../../../utils/ui-motion");
 const PREFIX = "/mini-admin";
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const PERMISSIONS = [
+  { id: "props.manage", label: "管理互动道具", hint: "配置游戏互动道具的上下架状态、解锁与消耗积分及限频参数" },
   { id: "payments.manage", label: "支付管理", hint: "可更换支付凭据、验证消息推送并开放收款，仅授权给可信管理员" },
   { id: "templates.edit", label: "编辑模板", hint: "预览、保存草稿和恢复历史版本" },
   { id: "templates.publish", label: "发布模板", hint: "复核并发布最新草稿" },

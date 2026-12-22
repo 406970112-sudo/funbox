@@ -1,0 +1,61 @@
+/* Match the store row's image slot even before the first download. */
+.shop.task-entry { background:linear-gradient(110deg,#fff,#edf3ff);color:var(--fb-ink); }
+.task-entry .task-gift { width:118rpx;height:110rpx;display:flex;align-items:center;justify-content:center;flex:none; }
+.task-gift-art { display:block;width:96rpx;height:92rpx; }
+.task-gift-box { position:relative;margin:24rpx auto 0;width:76rpx;height:58rpx;border-radius:6rpx;background:linear-gradient(90deg,#ff797e,#f23e65); }
+.task-gift-box::before { content:"";position:absolute;left:-5rpx;right:-5rpx;height:17rpx;background:#ff5365;border-radius:6rpx;box-shadow:0 4rpx 4rpx #b21e392b; }
+.task-gift-box view { position:absolute;left:31rpx;width:14rpx;top:0;bottom:0;background:#ffcb36; }
+.task-gift-box view::before,.task-gift-box view::after { content:"";position:absolute;width:21rpx;height:10rpx;border:6rpx solid #ffbc23;bottom:98%;border-radius:18rpx 18rpx 0 18rpx;right:4rpx;transform:rotate(16deg); }
+.task-gift-box view::after { transform:scaleX(-1) rotate(16deg);left:4rpx; }
+.task-entry .task-pending { font-size:26rpx;white-space:nowrap; }
+.task-entry .muted { white-space:nowrap; }
+.tasks { position:relative;overflow:hidden;padding:20rpx 30rpx 28rpx;font-variant-numeric:tabular-nums; }
+.tasks .balance-slot,.tasks .balance-coin { display:block;width:52rpx;height:52rpx; }
+.tasks .balance { max-width:274rpx;overflow-wrap:anywhere; }
+.tasks .sign-plus { top:0;left:100%;font-size:32rpx; }
+.tasks .task-section { margin-top:24rpx;padding:28rpx 30rpx 12rpx; }
+.task-summary,.task-foot { white-space:nowrap;color:var(--fb-ink-secondary);font-size:27rpx; }
+.task-caption { margin:6rpx 0 4rpx; }
+.tasks .task-row { box-sizing:border-box;gap:16rpx;min-height:142rpx;padding:20rpx 0; }
+.tasks .task-weekly .task-row { min-height:127rpx; }
+.task-row .muted { margin-top:4rpx; }
+.task-art { display:block;flex:none;width:48rpx;height:48rpx; }
+.task-star { display:flex;width:100%;height:100%;align-items:center;justify-content:center;border-radius:50%;box-sizing:border-box;color:#fff8cd;background:linear-gradient(#ffda4c,#ef9300);border:3rpx solid #ffb624;font-size:30rpx; }
+.task-star.task-signed { background:var(--fb-primary);border-color:#6ac4ff;color:white; }
+.task-star.task-gift { border:0;background:#fd5469;color:white;font-size:24rpx;border-radius:10rpx; }
+.task-row .task-title { gap:12rpx;flex-wrap:wrap; }
+.task-title .blue { font-size:26rpx;white-space:nowrap; }
+.tasks .task-action { width:auto;min-width:136rpx;line-height:62rpx;padding:0 12rpx;flex:none;border-radius:16rpx;font-size:27rpx;margin:0; }
+.tasks .task-action.secondary { background:#edf3ff;color:var(--fb-primary); }
+.tasks .task-action[disabled] { color:var(--fb-muted);background:#f4f6fc;font-weight:550; }
+.tasks .task-action.claimed[disabled] { color:#4166ad;background:#eef4ff; }
+.tasks .task-foot { min-height:78rpx;margin:3rpx 0; }
+.task-foot .blue { padding:14rpx 0; }
+button.cta.task-all { width:100%;padding:0; }
+.task-mask { position:fixed;z-index:10;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45); }
+.task-rules,.task-sheet { box-sizing:border-box;max-height:92vh;overflow-y:auto;overscroll-behavior:contain;background:#fff; }
+.task-rules { width:82%;padding-top:40rpx;text-align:center;border-radius:24rpx; }
+.task-rules .title { font-size:34rpx; }
+.task-copy { text-align:left;color:#576174;padding:0 42rpx 34rpx;font-size:28rpx;line-height:1.55; }
+.task-copy view { margin-top:16rpx;color:var(--fb-ink);font-weight:650; }
+.task-rules .task-confirm { border-top:1rpx solid var(--fb-line);border-radius:0;line-height:100rpx;width:100%;font-size:32rpx;color:var(--fb-primary);background:white; }
+.task-picker { align-items:flex-end; }
+.task-sheet { width:100%;border-radius:44rpx 44rpx 0 0;padding:20rpx 40rpx calc(36rpx + env(safe-area-inset-bottom)); }
+.task-handle { margin:0 auto 10rpx;width:72rpx;height:8rpx;border-radius:8rpx;background:#dfe5ef; }
+.task-close { width:72rpx;line-height:74rpx;font-size:48rpx;color:var(--fb-muted);text-align:center; }
+.task-sheet .task-game { padding:17rpx 0; }
+.task-game-icon { display:block;width:80rpx;height:80rpx;box-sizing:border-box;border-radius:18rpx;font-size:24rpx;text-align:center;color:var(--fb-primary);background:var(--fb-primary-soft); }
+.task-game-icon text { display:block;padding:4rpx 10rpx; }
+.task-sheet .task-all { margin-top:28rpx; }
+@media (max-height:850px) {
+  .tasks { padding:18rpx 30rpx 24rpx; }
+  .tasks .task-section { margin-top:22rpx;padding-bottom:10rpx; }
+  .tasks .task-row { min-height:122rpx;padding:14rpx 0; }
+  .tasks .task-weekly .task-row { min-height:116rpx; }
+  .tasks .task-foot { margin:0; }
+}
+@media (max-width:350px) {
+  .task-entry .muted { font-size:24rpx; }
+  .tasks .task-row { gap:12rpx; }
+  .tasks .task-action { min-width:128rpx; }
+}

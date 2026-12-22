@@ -170,3 +170,4 @@
   border-radius: 22rpx;
   background: #10bd59;
 }
+.prop-entry{display:block;color:#23489c;background:#edf4ff;border-radius:18rpx;font-size:20rpx;text-align:center}

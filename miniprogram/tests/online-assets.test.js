@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (/^(three-card|holdem|zombie|add-guide)\//.test(name)) {
+    if (/^(three-card|holdem|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -254,25 +254,26 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
   const root = buildMedia(t);
   const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   for (const [key, digest] of Object.entries(files)) {
-    if (!/^(three-card|avatars|zombie|add-guide)\//.test(key)) continue;
+    if (!/^(three-card|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
     assert.ok(seed[key], key);
-    if (key.endsWith(".mp3") || key.startsWith("add-guide/")) assert.equal(seed[key], digest, key);
+    if (key.endsWith(".mp3") || /^(add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
   }
   for (const key of Object.keys(seed)) {
-    if (/^(three-card|avatars|zombie|add-guide)\//.test(key)) assert.ok(files[key], key);
+    if (/^(three-card|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.ok(files[key], key);
   }
 });
 
-test("发布验收逐个下载僵尸游戏资源，拒绝过期清单、网站首页和被截断的音频", async t => {
+test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单、网站首页和被截断的音频", async t => {
   const { createServer } = require("node:http");
   const { once } = require("node:events");
   const { verifyMedia } = require("../../scripts/verify-mini-media.cjs");
   const root = buildMedia(t);
   const types = { ".png": "image/png", ".jpg": "image/jpeg", ".mp3": "audio/mpeg" };
-  const names = fs.readdirSync(path.join(root, "zombie"));
+  const names = new Set(["zombie", "gomoku", "xiangqi", "avatars", "points"].flatMap(group =>
+    fs.readdirSync(path.join(root, group)).map(name => group + "/" + name)));
   const requests = new Set();
   let fault = "";
   const server = createServer((req, res) => {
@@ -281,28 +282,147 @@ test("发布验收逐个下载僵尸游戏资源，拒绝过期清单、网站�
       res.end(fault === "manifest" ? '{"files":{}}' : fs.readFileSync(path.join(root, "manifest.json")));
       return;
     }
-    const name = path.basename(req.url);
-    if (req.url !== "/miniprogram/zombie/" + name || !names.includes(name) ||
-        (fault === "html" && name.startsWith("entry."))) {
+    const name = req.url.replace(/^\/miniprogram\//, "");
+    if (!names.has(name) || (fault === "html" && name.startsWith("zombie/entry."))) {
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end("<html></html>");
       return;
     }
     requests.add(name);
-    const data = fs.readFileSync(path.join(root, "zombie", name));
+    const data = fs.readFileSync(path.join(root, name));
     res.setHeader("Content-Type", types[path.extname(name)]);
-    res.end(fault === "audio" && name.startsWith("bgm.") ? data.subarray(0, 20) : data);
+    res.end(fault === "audio" && name.startsWith("zombie/bgm.") ? data.subarray(0, 20) : data);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => { server.close(); server.closeAllConnections(); });
-  const verify = () => verifyMedia("zombie", "http://127.0.0.1:" + server.address().port + "/miniprogram");
-  assert.equal((await verify()).count, names.length);
-  assert.deepEqual(requests, new Set(names));
+  const verify = (group = "zombie") => verifyMedia(group, "http://127.0.0.1:" + server.address().port + "/miniprogram");
+  for (const group of ["gomoku", "xiangqi", "zombie", "points"]) {
+    requests.clear();
+    const wanted = [...names].filter(name => name.startsWith(group + "/") ||
+      (["gomoku", "xiangqi"].includes(group) && /^avatars\/(cat|girl-braids)\./.test(name)) ||
+      (group === "xiangqi" && /^gomoku\/(maple\.|.+\.mp3$)/.test(name)));
+    assert.equal((await verify(group)).count, wanted.length);
+    assert.deepEqual(requests, new Set(wanted));
+  }
   fault = "manifest";
   await assert.rejects(verify, /outdated entry/);
   fault = "html";
   await assert.rejects(verify, /text\/html/);
   fault = "audio";
   await assert.rejects(verify, /content mismatch: zombie\/bgm.mp3/);
+});
+
+function boardPlayer(t, game = "xiangqi") {
+  const setupData = setup(t);
+  const players = [];
+  const calls = [];
+  wx.createInnerAudioContext = () => {
+    const context = {
+      onCanplay(handler) { this.ready = handler; },
+      onError(handler) { this.error = handler; },
+      seek(seconds) { calls.push(["seek", this.src, seconds]); },
+      play() { calls.push(["play", this.src]); },
+      stop() { calls.push(["stop", this.src]); },
+      destroy() { this.destroyed = true; },
+    };
+    players.push(context);
+    return context;
+  };
+  const modulePath = require.resolve("../utils/board-audio");
+  delete require.cache[modulePath];
+  const audio = require(modulePath).createBoardAudio(game);
+  t.after(() => { audio.destroy(); delete require.cache[modulePath]; });
+  return { ...setupData, audio, players, calls };
+}
+
+test("两棋种按需预取，选子与走子各自等到可播放，同音重复先回到开头", async t => {
+  const { assets, downloads, audio, players, calls } = boardPlayer(t, "gomoku");
+  assert.equal(downloads.length, 0);
+  await audio.preload();
+  assert.ok(downloads.includes(assets.assetUrl("gomoku/pick.mp3")));
+  assert.ok(downloads.includes(assets.assetUrl("gomoku/move.mp3")));
+  assert.ok(downloads.every(url => url.startsWith(base + "gomoku/")));
+  const pick = assets.cachedAsset("gomoku/pick.mp3");
+  const move = assets.cachedAsset("gomoku/move.mp3");
+  assert.match(move, /^wxfile:\/\/usr\//);
+  audio.play("pick");
+  audio.play("move");
+  assert.deepEqual(calls, []);
+  assert.equal(players.length, 2);
+  players[0].ready();
+  players[1].ready();
+  audio.play("pick");
+  players[0].ready(); // seek may signal canplay again.
+  assert.equal(players.length, 2);
+  assert.deepEqual(calls, [["play", pick], ["play", move], ["seek", pick, 0], ["play", pick]]);
+  audio.stop();
+  assert.deepEqual(new Set(calls.filter(([op]) => op === "stop").map(([, file]) => file)), new Set([pick, move]));
+  audio.destroy();
+  assert.ok(players.every(ctx => ctx.destroyed));
+});
+
+test("后台、静音与离桌都不补播迟到的棋声，恢复后可重用已校验的下载", async t => {
+  const { audio, players, calls, assets } = boardPlayer(t);
+  const download = wx.downloadFile;
+  let finish;
+  wx.downloadFile = options => { finish = () => download(options); };
+  const pending = audio.play("capture");
+  audio.stop();
+  finish();
+  await pending;
+  assert.equal(players.length, 0);
+  audio.play("capture");
+  assert.equal(players[0].src, assets.cachedAsset("xiangqi/capture.mp3"));
+  audio.stop();
+  players[0].ready();
+  assert.ok(calls.every(([op]) => op !== "play"));
+  const last = audio.play("check");
+  audio.destroy();
+  finish();
+  await last;
+  await audio.play("check");
+  assert.ok(players.every(ctx => ctx.destroyed));
+  assert.ok(calls.every(([op]) => op !== "play"));
+});
+
+test("棋声校验失败静默跳过，解码失败回收播放器，重试后旧回调不影响新实例", async t => {
+  const { audio, players, calls, fileSystem, assets } = boardPlayer(t);
+  const getFileInfo = fileSystem.getFileInfo;
+  fileSystem.getFileInfo = ({ success }) => success({ digest: "incorrect" });
+  await audio.play("check");
+  assert.equal(players.length, 0);
+  fileSystem.getFileInfo = getFileInfo;
+  await audio.play("check");
+  players[0].error();
+  assert.ok(players[0].destroyed);
+  await audio.play("check");
+  players[0].ready();
+  players[0].error();
+  players[1].ready();
+  assert.deepEqual(calls, [["play", assets.cachedAsset("xiangqi/check.mp3")]]);
+  assert.ok(!players[1].destroyed);
+});
+
+test("象棋快速连续反馈限制活跃实例，网络迟到的倒计时不干扰新着法", async t => {
+  const { audio, players, calls, assets } = boardPlayer(t);
+  await audio.preload();
+  const download = wx.downloadFile;
+  let finish;
+  wx.downloadFile = options => { finish = () => download(options); };
+  const pending = audio.play("tick");
+  audio.play("move");
+  players[0].ready();
+  finish();
+  await pending;
+  assert.deepEqual(calls, [["play", assets.cachedAsset("gomoku/move.mp3")]]);
+  assert.equal(players.length, 1);
+  wx.downloadFile = download;
+  for (const name of ["pick", "start", "hint", "undo", "win", "loss", "draw", "on", "check", "capture"]) {
+    await audio.play(name);
+    players.at(-1).ready();
+    assert.ok(players.filter(ctx => !ctx.destroyed).length <= 6);
+  }
+  assert.equal(calls.filter(([op]) => op === "play").length, 11);
+  assert.equal(calls.at(-1)[1], assets.cachedAsset("xiangqi/capture.mp3"));
 });

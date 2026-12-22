@@ -24,18 +24,24 @@ func TestBattleHandVisibility(t *testing.T) {
 			r.expire(r.Hand.Deadline)
 			move(c, BattleCommand{Action: "fold"})
 		}, [][]int{{a}, {b}, {c}, {d}}},
-		{"duel rights are direct and survive elimination", func(r *battleRoom, move func(int, BattleCommand)) {
+		{"both players see each other when the challenger loses", func(r *battleRoom, move func(int, BattleCommand)) {
+			move(a, BattleCommand{Action: "compare", Target: target(c)})
+			move(d, BattleCommand{Action: "fold"})
+			move(c, BattleCommand{Action: "call"})
+			move(b, BattleCommand{Action: "fold"})
+		}, [][]int{{a, c}, {b}, {a, c}, {d}}},
+		{"duel visibility is mutual and does not extend to indirect opponents", func(r *battleRoom, move func(int, BattleCommand)) {
 			move(a, BattleCommand{Action: "compare", Target: target(b)})
 			move(d, BattleCommand{Action: "call"})
 			move(c, BattleCommand{Action: "compare", Target: target(a)})
 			move(d, BattleCommand{Action: "fold"})
-		}, [][]int{{a, b}, {b}, {a, c}, {d}}},
-		{"defender keeps both private wins after folding", func(r *battleRoom, move func(int, BattleCommand)) {
+		}, [][]int{{a, b, c}, {a, b}, {a, c}, {d}}},
+		{"both duels remain mutually visible after the winner folds", func(r *battleRoom, move func(int, BattleCommand)) {
 			move(a, BattleCommand{Action: "compare", Target: target(b)})
 			move(d, BattleCommand{Action: "compare", Target: target(a)})
 			move(c, BattleCommand{Action: "call"})
 			move(a, BattleCommand{Action: "fold"})
-		}, [][]int{{a, b, d}, {b}, {c}, {d}}},
+		}, [][]int{{a, b, d}, {a, b}, {c}, {a, d}}},
 		{"only the finishing duel is public", func(r *battleRoom, move func(int, BattleCommand)) {
 			move(a, BattleCommand{Action: "compare", Target: target(b)})
 			move(d, BattleCommand{Action: "fold"})

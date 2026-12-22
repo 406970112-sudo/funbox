@@ -480,3 +480,36 @@ test("炸金花闲置结算可展开全桌净分和积分流向，手动结算�
   assert.equal(manual.amountText, "-0.75 金币");
   assert.equal(manual.statement.excluded, 4);
 });
+
+test("历史五子棋复盘有五颗星位和终局五连，拖动与切页会停止播放", async () => {
+  accessToken = "review";
+  const page = createPage();
+  gameResponse = { matches:[chess], total:1, wins:1, losses:0, draws:0 };
+  await page.changeGame(event({ game:"games" }));
+  page.toggleReplay(event({ id:71 }));
+  assert.deepEqual(page.data.replay.stars.map(s => s.point), [48,56,112,168,176]);
+  assert.deepEqual(page.data.replay.stones.filter(s => s.winning).map(s => s.point), [15,16,17,18,19]);
+  page.playHistory();
+  assert.equal(page.data.replay.step,0);
+  page.previewReplay({ ...event({}), detail:{ value:5 } });
+  assert.equal(page.data.autoplay,false);
+  assert.equal(page.data.replay.step,5);
+  page.playHistory();
+  await page.loadPage(1);
+  assert.equal(page.data.autoplay,false);
+});
+
+test("旧混合存储在写入任一棋种后仍能读取，各自保留最近一百局", () => {
+  const { savePractice, listPractice } = require("../utils/gomoku-practice");
+  const game = { phase:"result", mode:"ai", level:"easy", me:0, black:1, winner:1, reason:"认输",
+    members:[{name:"我"},{name:"小橘"}], elapsed:[1,2], moves:[112] };
+  const legacy = { finishedAt:1, gameType:"xiangqi", id:"old", outcome:"loss", details:{moves:[7069]} };
+  storage.set("funbox.gomoku.practice.v1.legacy",[legacy]);
+  for (let i=2; i<=102; i++) savePractice("legacy",game,i);
+  assert.equal(listPractice("legacy").at(-1).id,"old");
+  for (let i=103; i<=203; i++) savePractice("legacy",{...game,gameType:"xiangqi",moves:[7069]},i);
+  const records = listPractice("legacy");
+  assert.equal(records.length,200);
+  assert.equal(records[99].finishedAt,104);
+  assert.equal(records.at(-1).finishedAt,3);
+});

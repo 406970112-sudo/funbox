@@ -23,6 +23,12 @@ async function download(url, type) {
 async function verifyMedia(group, base = ASSET_BASE_URL) {
   const keys = Object.keys(seed).filter(key => key.split("/")[0] === group);
   if (!keys.length) throw new Error("Unknown media group: " + group);
+  if (group === "gomoku" || group === "xiangqi") {
+    keys.push("avatars/cat.jpg", "avatars/girl-braids.jpg");
+  }
+  if (group === "xiangqi") {
+    keys.push("gomoku/maple.jpg", ...Object.keys(seed).filter(key => /^gomoku\/.+\.mp3$/.test(key)));
+  }
   const url = base.replace(/\/+$/, "");
   const manifest = await download(url + "/manifest.json?t=" + Date.now(), "application/json");
   const { files } = JSON.parse(manifest);
@@ -52,7 +58,7 @@ if (require.main === module) {
   (async () => {
     for (const base of new Set([ASSET_BASE_URL, fallback])) {
       const { count, bytes } = await verifyMedia(group, base);
-      console.log(`Verified ${count} files (${bytes} bytes) under ${base}/${group}/`);
+      console.log(`Verified ${count} files (${bytes} bytes) for ${group} at ${base}`);
     }
   })().catch(error => {
     console.error(error.message);

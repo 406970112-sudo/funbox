@@ -3,10 +3,11 @@ const pages = require("../../../utils/template-catalog");
 const { AUDIENCE_LABELS, PLACEMENT_LABELS } = require("../utils/admin");
 const { featureView } = require("../utils/feature");
 
-const groups = [
-  { id: "", name: "全部" }, { id: "games", name: "好友对战" },
-  { id: "score", name: "记分房间" }, { id: "tools", name: "实用工具" }, { id: "other", name: "其他" },
+const categories = [
+  { id: "games", name: "好友对战" }, { id: "score", name: "记分房间" },
+  { id: "tools", name: "实用工具" }, { id: "other", name: "其他" },
 ];
+const groups = [{ id: "", name: "全部" }, { id: "recent", name: "最近变更" }, ...categories];
 
 // Local PNGs and fb-asset keys follow the same split as the home, discover and profile panels.
 const entries = {
@@ -72,7 +73,7 @@ function match(item, term) {
   const words = (entries[item.id]?.terms || "").split(" ").concat(tool?.keywords || []);
   const alias = words.find(includes);
   if (alias) return { rank: 3, meta: /[a-z]/i.test(alias) ? item.meta : "相关词 · " + alias };
-  if (groups.some(g => g.id === item.group && includes(g.name))) return { rank: 4 };
+  if (categories.some(g => g.id === item.group && includes(g.name))) return { rank: 4 };
 }
 
 function searchEntries(features, query) {
@@ -92,9 +93,12 @@ function searchEntries(features, query) {
 }
 
 function select(items, group, { state, location, mode, audience }) {
-  return items.filter(t => (!group || t.group === group) && (!state || t.state === state)
-    && (!audience || t.audience === audience) && (!location || (mode === "supported"
-      ? t.placements.includes(location) : t.enabled && t.visiblePlacements.includes(location))));
+  const recent = group === "recent";
+  const selected = items.filter(t => (recent ? t.lastChangeId > 0 : !group || t.group === group)
+    && (!state || t.state === state) && (!audience || t.audience === audience)
+    && (!location || (mode === "supported" ? t.placements.includes(location)
+      : t.enabled && t.visiblePlacements.includes(location))));
+  return recent ? selected.sort((a, b) => b.lastChangeId - a.lastChangeId) : selected;
 }
 
 function filteredView({ features, search, group }, filter) {
@@ -114,8 +118,10 @@ function filteredView({ features, search, group }, filter) {
     const across = category && select(matches, "", filter).length;
     const supported = filter.location && filter.mode !== "supported"
       && select(matches, category, { ...filter, mode: "supported" }).length;
-    if (across) action = { count: across, widen: "group", label: "跨分类查看 " + across + " 个入口" };
-    else if (supported) action = { count: supported, widen: "mode", label: "查看可配置的 " + supported + " 个入口" };
+    if (across) {
+      const label = category === "recent" && !tags.length ? "查看全部入口" : "跨分类查看 " + across + " 个入口";
+      action = { count: across, widen: "group", label };
+    } else if (supported) action = { count: supported, widen: "mode", label: "查看可配置的 " + supported + " 个入口" };
   }
   const recovery = action.widen ? action.label : tags.length && matches.length ? "清除筛选条件" : "";
   return { items, tags, searching: !!query, action, recovery };
@@ -130,7 +136,7 @@ function readPins(userId, features) {
 }
 
 function pinGroups(features, draft) {
-  return groups.slice(1).map(({ id, name }) => ({
+  return categories.map(({ id, name }) => ({
     id, name, items: features.filter(t => t.group === id).map(t => ({
       id: t.id, label: t.label, icon: t.icon, local: t.local, position: draft.indexOf(t.id) + 1,
     })),

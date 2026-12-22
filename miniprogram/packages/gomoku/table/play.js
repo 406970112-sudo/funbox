@@ -1,116 +1,54 @@
 const rules = require("../match");
-const { timing, matchView } = require("../../../utils/board-view");
+const { boardPlay } = require("../../../utils/board-play");
 const board = require("./board");
 const haptics = require("../../../utils/haptics");
-const { resolveAvatarUrl } = require("../../../utils/profile-avatar");
-const { getStoredUser } = require("../../../utils/auth");
-const { savePractice } = require("../../../utils/gomoku-practice");
-
-const localArt = "/packages/gomoku/art/";
-const levels = { easy: "轻松", medium: "进阶", hard: "高手" };
-function players(g) {
-  return [g.me, 1 - g.me].map(i => {
-    const p = g.members[i];
-    const fallback = i === 0 ? "/assets/icons/room-avatar.jpg" : localArt + (g.mode === "ai" ? "cat.jpg" : "girl-braids.jpg");
-    const name = p ? p.name : "等待好友";
-    return {
-      seat: i, name, image: resolveAvatarUrl(p?.avatarUrl) || fallback, fallback,
-      level: i === 1 && g.mode === "ai" ? levels[g.level] : "",
-      color: i === g.black ? "black" : "white",
-    };
-  });
-}
 
 function windowInfo() {
   return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
 }
 
+function edges(area, { x, y }) {
+  return [x < -1 && "west", x + area.board > area.width + 1 && "east",
+    y < -1 && "north", y + area.board > area.height + 1 && "south"].filter(Boolean).join(" ");
+}
+
 const play = {
-  now() { return Date.now() + (this.game?.code ? this.clockOffset || 0 : 0); },
+  ...boardPlay(rules, board),
 
-  playSound() {
-    if (!this.data.sound || !wx.createInnerAudioContext) return;
-    if (!this.audio) {
-      this.audio = wx.createInnerAudioContext();
-      this.audio.src = localArt + "move.wav";
-      this.audio.volume = 0.6;
+  updateBoard(g, patch, same) {
+    patch.next = rules.color(g.moves.length);
+    patch.area = board.area(windowInfo(), same && this.data.zoom, g, this.data.showCoords);
+    if (!same || !this.data.area) {
+      patch.zoom = false;
+      patch.x = patch.y = 0;
+      this.dragged = false;
+      this.pan = null;
+      this.focusTask = null;
+    } else if (this.data.zoom && (patch.step !== this.data.step || patch.area.height !== this.data.area.height)) {
+      this.position(patch, patch.area, patch.selected, this.pan);
     }
-    this.audio.stop();
-    this.audio.play();
-  },
-
-  showGame(g) {
-    if (g.mode === "ai" && g.phase === "result" && this.data.phase === "playing" &&
-        this.api?.token && this.api.current()) {
-      try {
-        savePractice(getStoredUser()?.id, g, Date.now());
-      } catch {
-        this.toast("本局练习记录未能保存");
-      }
-    }
-    const { step, same, patch } = matchView(this, g, players(g), rules, board);
-    const advanced = same && g.phase === "playing" && step > this.data.step;
-    this.game = g;
-    if (!same) this.stopReplay();
-    clearTimeout(this.thinking);
-    if (g.phase !== "waiting") {
-      patch.next = rules.color(g.moves.length);
-      patch.area = board.area(windowInfo(), same && this.data.zoom, g);
-      if (!same || !this.data.area) {
-        patch.zoom = false;
-        patch.x = patch.y = 0;
-        this.pan = null;
-      } else if (this.data.zoom && (step !== this.data.step || patch.area.height !== this.data.area.height)) {
-        this.position(patch, patch.area, patch.selected, this.pan);
-      }
-      if (advanced || (g.phase === "result" && g.reason === "五连" && this.data.phase === "playing")) {
-        this.playSound();
-        if (g.code && patch.canPlay) haptics.remindTurn();
-      }
-    }
-    this.setData(patch, () => { if (g.phase === "waiting" && g === this.game) this.previewQr(); });
-    this.scheduleAI();
-  },
-
-  scheduleAI() {
-    const g = this.game;
-    if (g?.mode !== "ai" || g.phase !== "playing" || rules.canPlay(g)) return;
-    clearTimeout(this.thinking);
-    this.thinking = setTimeout(() => {
-      if (!this.live() || this.game !== g || rules.canPlay(g)) return;
-      this.local("move", rules.suggest(g, g.level));
-    }, 420);
-  },
-
-  tick() {
-    const g = this.game;
-    if (!this.live() || !g || this.data.disconnected) return;
-    if (g.phase === "playing") {
-      if (!g.code && rules.expire(g, this.now())) return this.showGame(g);
-      const data = timing(g, this.now(), rules);
-      if (data.duration !== this.data.duration || data.remaining !== this.data.remaining ||
-          data.offerSeconds !== this.data.offerSeconds) this.setData(data);
-    } else if (g.offer) {
-      const { offerSeconds } = timing(g, this.now(), rules);
-      if (offerSeconds !== this.data.offerSeconds) this.setData({ offerSeconds });
-    }
-  },
-
-  local(action, point) {
-    rules.localAction(this.game, action, this.now(), point);
-    this.showGame(this.game);
   },
 
   position(patch, area, selected, pan) {
     const target = board.focus(area, this.game.moves, selected, pan);
-    // A movable-view can be panned independently of its initial x/y bindings.
-    if (!pan || target.x !== pan.x || target.y !== pan.y) Object.assign(patch, target);
+    const actual = this.pan;
+    const task = this.focusTask = {};
+    const { x, y } = this.data;
+    if (actual && ((actual.x !== target.x && x === target.x) || (actual.y !== target.y && y === target.y))) {
+      // Dragging changes the native view without updating its x/y bindings.
+      // Commit the real position first so an identical target still generates a diff.
+      const game = this.game;
+      this.setData({ x: actual.x, y: actual.y }, () => {
+        if (this.live() && this.game === game && this.focusTask === task) this.setData(target);
+      });
+    } else if (!pan || target.x !== pan.x || target.y !== pan.y) Object.assign(patch, target);
+    patch.panEdges = edges(area, target);
     this.pan = target;
   },
 
   layoutBoard(zoom) {
     if (!this.game || this.game.phase === "waiting") return;
-    const area = board.area(windowInfo(), zoom, this.game);
+    const area = board.area(windowInfo(), zoom, this.game, this.data.showCoords);
     const patch = { area, zoom };
     this.position(patch, area, Math.max(this.data.selected, this.data.hint), null);
     this.setData(patch);
@@ -118,12 +56,18 @@ const play = {
   onResize() { this.layoutBoard(this.data.zoom); },
   zoomBoard() { this.layoutBoard(!this.data.zoom); },
   onPan(e) {
-    if (this.data.zoom) this.pan = { x: e.detail.x, y: e.detail.y };
+    if (!this.data.zoom) return;
+    const { x, y, source } = e.detail;
+    this.pan = { x, y };
+    const panEdges = edges(this.data.area, this.pan);
+    if (panEdges !== this.data.panEdges) this.setData({ panEdges });
+    if (source) this.focusTask = null;
+    if (source === "friction") this.inertiaUntil = Date.now() + 90;
   },
 
   touchStart(e) {
     this.touch = e.touches[0];
-    this.dragged = e.touches.length !== 1;
+    this.dragged = e.touches.length !== 1 || (this.data.zoom && Date.now() < this.inertiaUntil);
   },
   touchMove(e) {
     const p = e.touches[0], start = this.touch;
@@ -132,13 +76,16 @@ const play = {
   },
   cancelTouch() { this.dragged = true; },
   tapCell(e) {
+    if (this.propInterrupted) return;
     const g = this.game;
-    if (!this.live() || this.dragged || this.data.disconnected || this.data.busy || !g || !rules.canPlay(g) || this.data.sheet ||
-        (g.seconds && !rules.clocks(g, this.now()).remaining)) return;
+    if (!this.live() || this.dragged || this.data.disconnected || this.data.busy || this.data.pendingPoint >= 0 ||
+        !g || !rules.canPlay(g) || this.data.sheet || (g.seconds && !rules.clocks(g, this.now()).remaining)) return;
     const point = Number(e.currentTarget.dataset.point);
     if (!Number.isInteger(point) || point < 0 || point >= 225 || g.moves.includes(point)) return;
-    if (point !== this.data.selected) {
+    this.cancelAnalysis();
+    if (this.data.confirm && point !== this.data.selected) {
       this.setData({ selected: point, hint: -1 });
+      this.playSound("pick");
       haptics.tapLight();
       return;
     }
@@ -146,47 +93,10 @@ const play = {
     if (g.code) return this.command("move", { point });
     this.local("move", point);
   },
-
-  hint() {
-    const g = this.game;
-    if (!g || g.code || !rules.canPlay(g)) return;
-    const hint = rules.suggest(g, "hard");
+  displayHint(hint) {
     const patch = { hint, selected: -1 };
     if (this.data.zoom) this.position(patch, this.data.area, hint, this.pan);
     this.setData(patch);
-  },
-
-  undo() {
-    if (!this.game || !rules.canUndo(this.game)) return;
-    if (this.game.code) return this.command("undo");
-    this.local("undo");
-  },
-  draw() { return this.command("draw"); },
-  seek(step) {
-    const g = this.game;
-    if (g?.phase !== "result") return;
-    this.setData(board.diagram(g, Math.min(g.moves.length, Math.max(0, step))));
-  },
-  seekStep(e) {
-    this.stopReplay();
-    this.seek(e.detail.value);
-  },
-  shift(e) {
-    this.stopReplay();
-    this.seek(this.data.step + Number(e.currentTarget.dataset.delta));
-  },
-  stopReplay() {
-    clearInterval(this.replay);
-    if (this.data.replaying && !this._tplDisposed) this.setData({ replaying: false });
-  },
-  toggleReplay() {
-    if (this.data.replaying) return this.stopReplay();
-    if (this.data.step >= this.data.count) this.seek(0);
-    this.setData({ replaying: true });
-    this.replay = setInterval(() => {
-      this.seek(this.data.step + 1);
-      if (this.data.step >= this.data.count) this.stopReplay();
-    }, 650);
   },
 };
 

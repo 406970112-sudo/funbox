@@ -1,11 +1,16 @@
+@import "/templates/prop-cue.wxss";
 @import "../../../templates/board-corners.wxss";
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/board-ui.wxss";
 
-.gomoku .art image { position:absolute; width:236%; height:236%; left:-12.24%; top:-15.78%; }
-.gomoku .trophy image { width:224%; height:224%; left:-114%; top:-11.78%; }
 .viewport { flex:none; display:block; border-radius:20rpx; overflow:hidden; box-shadow:0 2px 0 #e89c3c,0 6px 10px rgba(112,66,23,.14); background:#ffdb98; }
-.board { position:absolute; left:0; top:0; display:block; background:#ffdb98; border-radius:20rpx; overflow:hidden; }
+.board-grid { position:absolute; }
+.board::after { content:""; position:absolute; inset:1%; border:1px solid #ad672a88; border-radius:14rpx; box-shadow:inset 0 1px 0 #fff4ce; pointer-events:none; }
+.coord { position:absolute; color:#75461c; text-align:center; font-size:10px; line-height:1; }
+.coord-x { top:-2.65%; transform:translateX(-50%); }
+.coord-y { left:-2.65%; transform:translateY(-50%); }
+.top .turn .time { white-space:nowrap; font-size:11px; }
+.board { --board-mark:#2558e8; position:absolute; left:0; top:0; display:block; background:#ffdb98; border-radius:20rpx; overflow:hidden; }
 .maple { position:absolute; top:0; left:0; width:100%; height:100%; }
 .line { position:absolute; background:rgba(132,70,20,.79); }
 .horizontal { height:1px; left:3.333333%; width:93.333334%; transform:translateY(-.5px); }
@@ -20,16 +25,16 @@
 .red-dot { width:38%; height:38%; border-radius:50%; background:#ff453a; box-shadow:0 0 0 1px rgba(255,255,255,.52); }
 .pick,.suggest {
   display:flex; align-items:center; justify-content:center; width:100%; height:100%; box-sizing:border-box;
-  border:2px solid var(--blue); border-radius:24%; box-shadow:0 0 0 1px white,inset 0 0 0 1px white;
+  border:2px solid var(--board-mark); border-radius:24%; box-shadow:0 0 0 1px white,inset 0 0 0 1px white;
 }
 .pick .stone { opacity:.55; width:78%; height:78%; }
 .suggest { border-radius:50%; border-style:dashed; background:rgba(255,255,255,.45); }
 .cell .last,.pick { animation:gm-land var(--fb-select) ease-out; }
 @keyframes gm-land { from { transform:scale(1.12); } to { transform:scale(1); } }
-.last-corners { position:absolute; inset:0; z-index:2; color:var(--blue); filter:drop-shadow(0 0 1px white); }
-.winning .stone { z-index:1; box-shadow:0 0 0 1px white,0 0 0 2.5px var(--blue); }
+.last-corners { position:absolute; inset:0; z-index:2; color:var(--board-mark); filter:drop-shadow(0 0 1px white); }
+.winning .stone { z-index:1; box-shadow:0 0 0 1px white,0 0 0 2.5px var(--board-mark); }
 .win-line { pointer-events:none; position:absolute; height:2.5px; margin-top:-1.25px; transform-origin:0 50%; }
-.win-line::before { content:""; display:block; width:100%; height:100%; background:var(--blue); animation:gm-line var(--fb-value) ease-out; }
+.win-line::before { content:""; display:block; width:100%; height:100%; background:var(--board-mark); animation:gm-line var(--fb-value) ease-out; }
 @keyframes gm-line { from { width:0; } to { width:100%; } }
 .motion-reduced .cell .last,.motion-reduced .win-line::before,.motion-reduced .pick { animation:none; }
 
@@ -38,7 +43,7 @@
 .top .side + .side { flex:1.14; order:3; flex-direction:row-reverse; text-align:right; }
 .portrait { position:relative; border-radius:50%; flex:none; }
 .active .portrait { outline:2px solid var(--blue); outline-offset:2px; }
-.top .turn { max-width:42%; text-align:center; }
+.top .turn { max-width:30%; text-align:center; font-size:14px; }
 .top .level { font-size:12px; }
 .lens { margin-right:3px; top:-1px; }
 .lens::after { width:7px; height:2px; background:currentColor; transform:rotate(45deg); bottom:-3px; right:-6px; }
@@ -47,3 +52,13 @@
 @media (prefers-reduced-motion:reduce) {
   .cell .last,.win-line::before,.pick { animation:none; }
 }
+
+.zoom .viewport::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  box-shadow:inset var(--left,0px) 0 8px -5px #72380880,inset var(--right,0px) 0 8px -5px #72380880,
+    inset 0 var(--top,0px) 8px -5px #72380880,inset 0 var(--bottom,0px) 8px -5px #72380880;
+}
+.viewport.west { --left:10px; }
+.viewport.east { --right:-10px; }
+.viewport.north { --top:10px; }
+.viewport.south { --bottom:-10px; }

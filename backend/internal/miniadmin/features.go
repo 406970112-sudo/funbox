@@ -25,10 +25,11 @@ type FeatureSettings struct {
 }
 
 type Feature struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Placements []string `json:"placements"`
-	Revision   int      `json:"revision"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Placements   []string `json:"placements"`
+	Revision     int      `json:"revision"`
+	LastChangeID int64    `json:"lastChangeId,omitempty"`
 	FeatureSettings
 }
 
@@ -59,6 +60,17 @@ var featureCatalog = []struct {
 }
 
 func (s *Store) ListFeatures(ctx context.Context) ([]Feature, error) {
+	return s.listFeatures(ctx, `SELECT feature_id, settings, revision, 0 FROM mini_feature_settings`)
+}
+
+func (s *Store) ListAdminFeatures(ctx context.Context) ([]Feature, error) {
+	// Change IDs order publications across entries, even within the same millisecond.
+	return s.listFeatures(ctx, `SELECT s.feature_id, s.settings, s.revision,
+		(SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE feature_id = s.feature_id)
+		FROM mini_feature_settings s`)
+}
+
+func (s *Store) listFeatures(ctx context.Context, query string) ([]Feature, error) {
 	features := make([]Feature, 0, len(featureCatalog))
 	positions := make(map[string]int, len(featureCatalog))
 	for _, definition := range featureCatalog {
@@ -66,7 +78,7 @@ func (s *Store) ListFeatures(ctx context.Context) ([]Feature, error) {
 		feature, _ := defaultFeature(definition.id)
 		features = append(features, feature)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT feature_id, settings, revision FROM mini_feature_settings`)
+	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -74,11 +86,13 @@ func (s *Store) ListFeatures(ctx context.Context) ([]Feature, error) {
 	for rows.Next() {
 		var id, settings string
 		var revision int
-		if err := rows.Scan(&id, &settings, &revision); err != nil {
+		var lastChangeID int64
+		if err := rows.Scan(&id, &settings, &revision, &lastChangeID); err != nil {
 			return nil, err
 		}
 		position, ok := positions[id]
 		if ok {
+			features[position].LastChangeID = lastChangeID
 			if err := applySettings(&features[position], settings, revision); err != nil {
 				return nil, err
 			}
@@ -109,7 +123,9 @@ func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revisi
 	}
 	if current.Enabled == settings.Enabled && current.Audience == settings.Audience &&
 		current.Maintenance == settings.Maintenance && slices.Equal(current.VisiblePlacements, settings.VisiblePlacements) {
-		return current, nil
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE feature_id = ?`, id).
+			Scan(&current.LastChangeID)
+		return current, err
 	}
 
 	previous, _ := json.Marshal(current.FeatureSettings)
@@ -121,9 +137,9 @@ func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revisi
 	if err != nil {
 		return Feature{}, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO mini_feature_changes
-		(feature_id, operator_id, previous_settings, settings, created_at) VALUES (?, ?, ?, ?, ?)`,
-		id, operatorID, string(previous), string(next), time.Now().UnixMilli())
+	err = tx.QueryRowContext(ctx, `INSERT INTO mini_feature_changes
+		(feature_id, operator_id, previous_settings, settings, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		id, operatorID, string(previous), string(next), time.Now().UnixMilli()).Scan(&current.LastChangeID)
 	if err != nil {
 		return Feature{}, err
 	}

@@ -1,0 +1,39 @@
+<import src="/templates/prop-icon.wxml"/>
+<import src="/templates/template-state.wxml"/>
+<import src="../state.wxml"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}} admin-page--with-bar">
+  <view class="admin-page-head"><text class="admin-heading">{{tpl.sections.current.pageTitle}}</text><text class="admin-count-pill">版本 #{{revision}}</text></view>
+  <template is="admin-state" data="{{loading,ready,denied,error}}"/>
+  <block wx:if="{{ready}}">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="fb-card">{{region.text}}</view>
+      <view wx:elif="{{region.type === 'current'}}" class="block fb-card{{region.skin}}">
+        <view class="heading">{{region.title}}</view>
+        <view class="row" wx:for="{{limits}}" wx:key="key">{{item.label}}<input type="number" value="{{settings[item.key]}}" data-field="{{item.key}}" bindinput="update" disabled="{{busy}}"/></view>
+      </view>
+      <block wx:elif="{{region.type === 'choices'}}">
+        <view class="heading">{{region.title}}</view>
+        <view class="muted">积分填 0 表示免费。排序数字越小越靠前。</view>
+        <view class="block fb-card{{region.skin}}" wx:for="{{items}}" wx:key="id" wx:for-index="i" wx:for-item="prop">
+          <view class="row"><template is="prop-icon" data="{{p:prop.icon}}"/><text>{{prop.name}}</text>{{prop.enabled?'上架':'下架'}}<switch color="#2d5bff" checked="{{prop.enabled}}" data-row="{{i}}" data-field="enabled" bindchange="update" disabled="{{busy}}"/></view>
+          <view class="row">
+            <label wx:for="{{fields}}" wx:key="key">{{item.label}}
+              <input class="{{row===i && field===item.key?'selected':''}}" type="number" value="{{prop[item.key]}}" data-row="{{i}}" data-field="{{item.key}}" bindfocus="focus" bindinput="update" disabled="{{busy}}"/>
+            </label>
+          </view>
+          <view class="row prices" wx:if="{{row===i && field!=='sortOrder'}}"><view wx:for="{{prices}}" wx:key="*this" data-price="{{item}}" bindtap="update">{{item}}</view></view>
+        </view>
+      </block>
+      <view wx:elif="{{region.type === 'help' && region.showBlock}}" class="block fb-card{{region.skin}}">
+        <view class="heading">{{region.title}}</view>
+        <view wx:if="{{!changes.length}}">暂无变更</view>
+        <view class="change" wx:for="{{changes}}" wx:key="at">
+          <view class="muted">{{item.at}} · {{item.operator}}</view>
+          <view wx:for="{{item.lines}}" wx:key="index">{{item}}</view>
+        </view>
+      </view>
+    </block>
+    <view class="actions"><button disabled="{{!changed || busy}}" loading="{{busy}}" bindtap="save">保存并发布</button></view>
+  </block>
+</view>

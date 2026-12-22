@@ -1,5 +1,7 @@
 'use strict'
 
+const { drawBoss, bossMotion } = require('./boss-motion')
+
 // 首领入场、转阶段和击退动画。
 module.exports = function installBossIntro(game) {
   const { settings, c, TAU } = game
@@ -338,7 +340,8 @@ module.exports = function installBossIntro(game) {
     }
     if (!ko || age < 0.63) {
       board(x, y, r)
-      game.sprite(140 + id, 0, 0, size)
+      const motion = bossMotion(['ring', 'spores', 'bolt'][id], age, hit, { hold: 0.14, recovery: 0.52 })
+      drawBoss(game, id, game.chief, size, 1, motion, ko && age > 0, t)
       c.restore()
     }
     if (open && cut < 1) c.restore()

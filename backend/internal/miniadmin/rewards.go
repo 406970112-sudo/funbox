@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"my-first-expo-app/backend/internal/pointtasks"
 )
 
 // Theme inventory is separate from the publishable defaults. Only holidays have a cash price.
@@ -27,10 +29,10 @@ var (
 	ErrPending      = errors.New("有待确认订单，请稍后重试")
 	ErrPayment      = errors.New("订单信息不匹配")
 	ErrBinding      = errors.New("请先在账号设置中绑定当前微信")
-	beijing         = time.FixedZone("UTC+8", 8*3600)
+	beijing         = pointtasks.Beijing
 )
 
-const rewardSchema = `
+const rewardSchema = taskSchema + `
 CREATE TABLE IF NOT EXISTS mini_points (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  day TEXT, theme TEXT, delta INTEGER NOT NULL, created INTEGER NOT NULL,
@@ -89,16 +91,22 @@ func migratePointsLedger(db *sql.DB) error {
 			return err
 		}
 	}
-	// A reward follows both the latest sign/redemption and the latest manual
-	// adjustment at that point, even when all three share a timestamp.
+	// Each new source anchors to all earlier sources for stable balances
+	// even when sign, redemption, adjustment and rewards share a timestamp.
 	_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
 		CREATE VIEW mini_points_ledger AS
-		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id, 0 AS add_reward FROM mini_points
+		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id,
+			0 AS guide_order, 0 AS task_id, '' AS task, '' AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id FROM mini_points
 		UNION ALL
-		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0 FROM mini_points_topups
+		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0 FROM mini_points_topups
 		UNION ALL
-		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1
-		FROM mini_add_guide`)
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1, 0, '', 'add-guide','','',0 FROM mini_add_guide
+		UNION ALL
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, after_guide, id, task, 'task','','',0
+        FROM mini_task_claims
+        UNION ALL
+        SELECT user_id,NULL,NULL,delta,created,after_point_id,after_topup_id,after_guide,after_task_id,'','prop_'||kind,prop_id,kind,id
+        FROM mini_prop_transactions`)
 	if err != nil {
 		return err
 	}
@@ -106,18 +114,24 @@ func migratePointsLedger(db *sql.DB) error {
 }
 
 type PointsEntry struct {
-	Delta  int    `json:"delta"`
-	Source string `json:"source,omitempty"`
-	Theme  string `json:"theme,omitempty"`
-	Time   string `json:"time"`
+	PropID   string `json:"propId,omitempty"`
+	PropKind string `json:"propKind,omitempty"`
+
+	TaskLabel string `json:"taskLabel,omitempty"`
+	Delta     int    `json:"delta"`
+	Source    string `json:"source,omitempty"`
+	Theme     string `json:"theme,omitempty"`
+	Time      string `json:"time"`
 }
 type Wallet struct {
-	Balance int           `json:"balance"`
-	Signed  bool          `json:"signed"`
-	Days    int           `json:"days"`
-	Reward  int           `json:"reward"`
-	History []PointsEntry `json:"history"`
-	Owned   []string      `json:"owned"`
+	OwnedProps []string      `json:"ownedProps"`
+	Tasks      TaskProgress  `json:"tasks"`
+	Balance    int           `json:"balance"`
+	Signed     bool          `json:"signed"`
+	Days       int           `json:"days"`
+	Reward     int           `json:"reward"`
+	History    []PointsEntry `json:"history"`
+	Owned      []string      `json:"owned"`
 }
 
 func summary(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (Wallet, error) {
@@ -173,9 +187,16 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	if err != nil {
 		return w, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,
-		CASE WHEN add_reward THEN 'add-guide' WHEN topup_id > 0 THEN 'admin' ELSE '' END
-		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, add_reward DESC LIMIT 100`, uid)
+	w.OwnedProps, err = ownedProps(ctx, tx, uid)
+	if err != nil {
+		return w, err
+	}
+	w.Tasks, err = taskProgress(ctx, tx, uid, now)
+	if err != nil {
+		return w, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,source,task,prop_id,prop_kind
+		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, guide_order DESC, task_id DESC, prop_tx_id DESC LIMIT 100`, uid)
 	if err != nil {
 		return w, err
 	}
@@ -184,9 +205,11 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	for rows.Next() {
 		var e PointsEntry
 		var ts int64
-		if err = rows.Scan(&e.Delta, &e.Theme, &ts, &e.Source); err != nil {
+		var task string
+		if err = rows.Scan(&e.Delta, &e.Theme, &ts, &e.Source, &task, &e.PropID, &e.PropKind); err != nil {
 			return w, err
 		}
+		e.TaskLabel = taskLabel(task)
 		e.Time = time.Unix(ts, 0).In(beijing).Format("2006-01-02 15:04")
 		w.History = append(w.History, e)
 	}

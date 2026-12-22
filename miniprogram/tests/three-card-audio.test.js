@@ -7,7 +7,7 @@ const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { assetUrl, cachedAsset } = require("../utils/online-assets");
 const { TableAudio } = require("../packages/three-card/table/audio");
 const { HoldemAudio } = require("../packages/three-card/holdem/audio");
-const { BroadcastQueue } = require("../packages/three-card/table/broadcast");
+const { BroadcastQueue, spokenActions } = require("../packages/three-card/table/broadcast");
 
 function mount(t, storage = {}) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
@@ -42,7 +42,7 @@ function mount(t, storage = {}) {
     active: true,
     api: { token: "", storage: "test" },
     _tplRuntime: { live: () => true },
-    setData(patch) { Object.assign(this.data, patch); },
+    setData(patch, done) { Object.assign(this.data, patch); done?.(); },
   });
   page.onLoad({});
   t.after(() => {
@@ -294,6 +294,25 @@ test("只听时播报和音效让出音量，说话时进一步降低，离开�
   assert.deepEqual([speech.volume, board.volume], normal);
 });
 
+test("德州连续过牌、发牌和摊牌时音效照常触发，播报给上一句留足原速时长", t => {
+  const { sounds, tick } = mount(t);
+  const audio = new HoldemAudio();
+  const hand = { number: 1, turn: 0, street: "turn", turnId: 4 };
+  const end = { ...hand, turn: -1, street: "river", winners: [0], events: [{ kind: "check", auto: true }] };
+  audio.observe({ roomId: "holdem", me: 0, hand: end }, { hand });
+  tick(570);
+  assert.deepEqual(sounds, ["check", "say-auto", "reveal", "win"]);
+  tick(410);
+  assert.equal(sounds.at(-1), "win");
+  tick(150);
+  assert.equal(sounds.at(-1), "say-river");
+  tick(630);
+  assert.equal(sounds.at(-1), "say-river");
+  tick(200);
+  assert.equal(sounds.at(-1), "say-showdown");
+  audio.stop();
+});
+
 test("德州开麦不补播第二张牌和摊牌，切麦不能取消结算停乐或误停下一局", t => {
   const { sounds, tick } = mount(t);
   const audio = new HoldemAudio();
@@ -411,9 +430,9 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   page.receive(next);
   tick(1200);
   tick(780);
-  assert.equal(page.audio.channels.speech.playbackRate, 1.3);
-  tick(525);
-  tick(450);
+  assert.equal(page.audio.channels.speech.playbackRate, 1);
+  tick(spokenActions.raise.ms);
+  tick(spokenActions.fold.ms);
   tick(420);
   tick(525);
   assert.deepEqual(sounds, ["teahouse", "say-look", "say-call", "say-raise", "say-fold", "say-compare"]);
@@ -422,14 +441,38 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   assert.equal(page.audio.channels.music.paused, false);
 });
 
-test("追赶积压操作时，男声看牌和两种弃牌播报都能读完再播下一句", t => {
+test("自己和其他座位连续加注时，两套音色均复用同一条原速语音", t => {
+  const { page, sounds, tick } = mount(t);
+  const audio = page.audio;
+  audio.setOption("effects", false);
+  for (const speaker of ["female", "male"]) {
+    audio.setOption("speaker", speaker);
+    const queue = new BroadcastQueue(item => audio.notice(item, { mine: { i: 0 } }));
+    queue.enqueue([0, 1, 2].map(seat => ({ kind: "raise", seat, at: Date.now(), duration: 1500 })));
+    const src = audio.channels.speech.src;
+    tick(1500);
+    tick(975);
+    assert.equal(audio.channels.speech.src, src);
+    assert.equal(audio.channels.speech.playbackRate, 1);
+    assert.deepEqual(sounds.slice(-3), Array(3).fill(speaker === "male" ? "say-male-raise" : "say-raise"));
+    queue.stop();
+  }
+});
+
+test("积压操作仍留出两套原速播报中较长一条的播放时间", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  // V3 两套音色中较长一条的 MP3 时长（毫秒）。
-  for (const [kind, ms] of [["look", 705], ["fold", 627]]) {
+  for (const [kind, line] of Object.entries(spokenActions)) {
+    // 本版播报为 96 kbps 恒定码率，每毫秒 12 字节，整文件计时包含首帧和编码填充。
+    const ms = Math.max(...["say-", "say-male-"].map(prefix => {
+      const data = fs.readFileSync(miniAssetSource("three-card/" + prefix + line.name + ".mp3"));
+      assert.equal(data.readUInt16BE(0), 0xfff3);
+      assert.equal(data[2] >> 4, 10);
+      return data.length / 12;
+    }));
     const played = [];
     const queue = new BroadcastQueue(item => played.push(item), () => 5000);
     queue.enqueue([{ kind, at: 1000, duration: 1200 }, { kind: "call", at: 1001, duration: 1200 }]);
-    t.mock.timers.tick(Math.floor(ms / played[0].speechRate));
+    t.mock.timers.tick(ms);
     assert.equal(played.length, 1, kind);
     t.mock.timers.tick(100);
     assert.equal(played[1]?.kind, "call");
@@ -452,6 +495,8 @@ test("喜钱音效对齐亮牌，切后台取消待播音效，返回后只看�
   tick(1);
   assert.deepEqual(sounds, ["teahouse", "bonus"]);
   tick(1820);
+  const target = { dataset: { key: page.data.banners[0].key } };
+  page.onBonusEnd({ target, currentTarget: target, detail: { animationName: "bonus-show" } });
   assert.equal(page.data.banners[0].bonus, "AAA");
   page.onHide();
   page.active = true;
@@ -688,7 +733,8 @@ test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒
   for (const file of files) {
     assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);
     const mp3 = fs.readFileSync(path.join(dir, file));
-    assert.ok(mp3.length > 1024 && mp3[0] === 0xff && (mp3[1] & 0xfe) === 0xfa, file);
+    // 24 kHz 播报使用 MPEG-2 Layer III，原有背景音乐和音效使用 MPEG-1 Layer III。
+    assert.ok(mp3.length > 1024 && mp3[0] === 0xff && [0xfa, 0xf2].includes(mp3[1] & 0xfe), file);
   }
   const sub = path.join(root, "packages/three-card");
   const bytes = fs.readdirSync(sub, { recursive: true }).map(file => fs.statSync(path.join(sub, file)))

@@ -16,7 +16,7 @@ function readView(file) {
 
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.filter(p => !p.embedded).length, 52);
+  assert.equal(pages.filter(p => !p.embedded).length, 53);
   assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide"]);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
@@ -104,6 +104,57 @@ function mount(t, key, parent = {}, options = {}) {
   t.after(() => { if (!page._tplDisposed) page.onUnload(); delete global.wx; delete global.getCurrentPages; });
   return { page, requests, user, policy, template, reply, events, redirects };
 }
+
+test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前台重新开启", async t => {
+  for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.zombie"]) {
+    await t.test(key, async t => {
+      const { page, policy, template } = mount(t, key);
+      const changes = [];
+      wx.setKeepScreenOn = ({ keepScreenOn }) => changes.push(keepScreenOn);
+      const id = pages.find(p => p.key === key).feature;
+      const show = async () => {
+        const pending = page.onShow();
+        await policy({ id });
+        await template();
+        await pending;
+      };
+      const denied = page.onShow();
+      await policy({ id, maintenance: true });
+      await denied;
+      assert.deepEqual(changes, []);
+      await show();
+      assert.deepEqual(changes, [true]);
+      page.onHide();
+      assert.deepEqual(changes, [true, false]);
+      await show();
+      page.onUnload();
+      assert.deepEqual(changes, [true, false, true, false]);
+    });
+  }
+});
+
+test("常亮接口异常不阻断游戏加载和退出", async t => {
+  const { page, policy, template, events } = mount(t, "game.gomoku");
+  wx.setKeepScreenOn = () => { throw Error("unsupported"); };
+  const pending = page.onShow();
+  await policy({ id: "gomoku" });
+  await template();
+  await pending;
+  page.onUnload();
+  assert.deepEqual(events, [["load", {}], "show", "hide", "unload"]);
+});
+
+test("查看最近战绩不改变屏幕常亮状态", async t => {
+  const { page, policy, template } = mount(t, "score.history");
+  const changes = [];
+  wx.setKeepScreenOn = ({ keepScreenOn }) => changes.push(keepScreenOn);
+  const pending = page.onShow();
+  await policy({ id: "game-history", visiblePlacements: ["profile"] });
+  await template();
+  await pending;
+  page.onUnload();
+  assert.deepEqual(changes, []);
+});
 
 test("every feature-backed section page leaves a closed entry silently without loading content", async t => {
   for (const entry of pages.filter(p => p.feature && usesSections(p.key))) {

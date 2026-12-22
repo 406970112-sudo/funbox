@@ -7,7 +7,7 @@
 <import src="../table/fragments.wxml" />
 <import src="../table/chat-art.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" class="battle holdem mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <fb-confetti gold="{{true}}" trigger="{{confetti}}" />
   <block wx:if="{{mode !== 'table'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
@@ -150,24 +150,31 @@
 
     <block wx:elif="{{region.type === 'table' && mode === 'table'}}">
       <view class="table-bar{{region.skin}} {{!online || hand.number > 9 || rules.cap > 99 ? 'bar-tight' : ''}}">
-        <view class="bar-rounds">
-          <view class="bar-online {{online ? '' : 'h-off'}}" aria-label="{{online ? '实时同步' : '重新连接中'}}"/>
-          <view><text>{{hand.number}}</text>手</view><text class="bar-dot">·</text>{{hand.street}}
-        </view>
-        <view class="bar-prices">
-          <view>盲注<text>{{rules.bigBlind / 2}}/{{rules.bigBlind}}</text></view>
-          <view class="{{hand.capped ? 'h-capped' : ''}}">封顶<text>{{rules.cap}}</text></view>
+        <view class="bar-info">
+          <include src="../shared/wait-notice.wxml"/>
+          <view class="bar-values">
+            <view class="bar-rounds">
+              <view class="bar-online {{online ? '' : 'h-off'}}" aria-label="{{online ? '实时同步' : '重新连接中'}}"/>
+              <view><text>{{hand.number}}</text>手</view><text class="bar-dot">·</text>{{hand.street}}
+            </view>
+            <view class="bar-prices">
+              <view>盲注<text>{{rules.bigBlind / 2}}/{{rules.bigBlind}}</text></view>
+              <view class="{{hand.capped ? 'h-capped' : ''}}">封顶<text>{{rules.cap}}</text></view>
+            </view>
+          </view>
         </view>
         <button wx:if="{{!viewer}}" class="bar-scores" data-sheet="scores" bindtap="open" aria-label="{{region.standings}}">
           <view><view class="chart-mark"/><text>{{region.standings === '总战绩' ? '战绩' : region.standings}}</text></view>
         </button>
-        <button class="bar-more" data-sheet="more" bindtap="open">更多<view class="bar-arrow"/></button>
+        <button class="bar-more" data-sheet="more" bindtap="open" aria-label="{{waitUnread ? '更多，' + waitUnread + ' 位新候补' : '更多'}}">
+          更多<view class="bar-arrow"/><view wx:if="{{waitUnread}}" class="config-unread" aria-hidden="true"/>
+        </button>
       </view>
       <view class="board h-board count-{{count}}">
         <image wx:if="{{art.felt}}" class="h-felt" src="{{art.felt}}" mode="scaleToFill" aria-hidden="true"/>
         <block wx:for="{{hand.players}}" wx:key="id">
           <view wx:if="{{item.i !== me}}" class="h-seat {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
-            <view catchtap="openChatReactions" data-i="{{item.i}}" aria-label="与{{item.name}}互动" class="h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
+            <view catchtap="openChatReactions" data-i="{{item.i}}" aria-role="button" aria-label="与{{item.name}}互动" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
               <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
               <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
               <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
@@ -190,7 +197,7 @@
           <text>底池</text>{{hand.pot}}
         </button>
         <view class="h-community"><template is="holdem-cards" data="{{cards:hand.board, size:'h-public', fx}}"/></view>
-        <button class="h-action-tip" data-sheet="{{hand.ended && !viewer ? 'result' : 'log'}}" bindtap="open">
+        <button class="h-action-tip {{propTip}}" data-sheet="{{hand.ended && !viewer ? 'result' : 'log'}}" bindtap="open">
           <text>{{settling ? '本手结束后结算' : leaving ? '本手结束后离座' : hand.capped && !hand.ended ? '本轮已封顶' : ''}}</text>{{hand.extra}} ›
         </button>
         <button wx:if="{{!viewer}}" class="h-mine {{hand.mine.folded ? 'h-folded' : ''}}" data-sheet="best" bindtap="open">
@@ -208,8 +215,8 @@
         <view wx:if="{{chatBubbles[me]}}" class="chat-self-anchor">
           <template is="seat-message" data="{{art, message:chatBubbles[me], labels:chatStickers}}"/>
         </view>
-        <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>
-        <view class="h-grow"><view class="h-player-name">{{self.name}} <text class="tiny">{{hand.mine.tag}}</text></view><text class="tiny">累计 {{hand.mine.total}} 分</text></view>
+        <view bindtap="loginProps" data-prop-seat="{{me}}" class="prop-anchor hit-{{propHits[me]}}"><template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/></view>
+        <view class="h-grow"><view class="h-player-name"><text wx:if="{{propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><block wx:else>{{self.name}} <text class="tiny">{{hand.mine.tag}}</text></block></view><text class="tiny">累计 {{hand.mine.total}} 分</text></view>
         <view class="h-metrics">本轮 {{hand.mine.streetPaid}}<view>本手 {{hand.mine.paid}}</view></view>
         <view class="h-status {{left !== null && left <= 5 && hand.legal ? 'minus' : ''}}">
           <block wx:if="{{hand.ended}}">本手 {{hand.mine.net}}</block>
@@ -275,3 +282,5 @@
   <include src="./sheets.wxml"/>
   <include src="/templates/room-members.wxml"/>
 </view>
+
+<fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage"/>

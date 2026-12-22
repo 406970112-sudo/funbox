@@ -52,6 +52,12 @@ module.exports = function installEnemies(game) {
       e.n === 31 && (a.x - e.x) * math.cos(e.shieldDir) + (a.y - e.y) * math.sin(e.shieldDir) > 0
     return front ? 0.4 : 1
   }
+  // 只记录已实际打出的动作。冰冻、击退等也会写 rest，不能靠它判断是否出招。
+  function attackPose(e, attack, angle) {
+    e.pose.shot = game.elapsed
+    e.pose.attack = attack
+    e.pose.aim = angle
+  }
   function brain(e, a, dt) {
     if (e.elite) return game.eliteBrain(e, a, dt)
     const n = e.n,
@@ -79,6 +85,7 @@ module.exports = function installEnemies(game) {
           game.spark(e, rushTint, 5)
         }
       if (b.left <= 0) {
+        attackPose(e, 'land', b.angle)
         e.dash = null
         e.rest = 0.5
         e.cd = 0.7
@@ -89,13 +96,14 @@ module.exports = function installEnemies(game) {
       const b = e.cast
       b.t -= dt
       if (b.t > 0) return
+      attackPose(e, b.form || 'skill', b.angle)
       e.cast = null
       e.rest = 0.45
       e.cd = 0.6
       if (b.length) {
         e.dash = { ...b, left: b.length, caught: new Set() }
         game.spark(e, b.col, 5)
-      } else if (b.fan) {
+      } else if (b.form === 'fan') {
         for (let i = -3; i <= 3; i++) {
           const t = b.angle + i * 0.25
           threats.push({
@@ -131,26 +139,28 @@ module.exports = function installEnemies(game) {
     if (n === 28) e.alpha = d > 115 && e.hit <= 0 ? 0.31 + 0.07 * math.sin(game.elapsed * 5) : 1
     if (e.skill <= 0) {
       if (n === 25 && d < 249) {
+        attackPose(e, 'spit', ang)
         threats.push({ acid: true, x: a.x, y: a.y, ox: e.x, oy: e.y, t: 2.48, tick: 0 })
         e.skill = 3.65
         e.rest = 0.43
         return
       }
       if (n === 7 && d < 255) {
-        if (e.burst++ % 2) return warn(0.72, 244, red, 8, 2, { fan: true })
-        return warn(1.05, 74, red, 14, 1.8, { x: a.x, y: a.y })
+        if (e.burst++ % 2) return warn(0.72, 244, red, 8, 2, { form: 'fan' })
+        return warn(1.05, 74, red, 14, 1.8, { x: a.x, y: a.y, form: 'cone' })
       }
       if (n === 26 && d < 228) return warn(0.77, 30, rushTint, 10, 3.2, { length: 240, v: 452 })
       if (n === 27 && d < 255) return warn(0.67, 61, howlTint, 0, 5.3)
       if (n === 28 && d < 110) return warn(0.35, 24, howlTint, 7, 2.55, { length: 127, v: 360 })
       if (n === 29 && d < 64) return warn(0.85, 74, red, 13, 2)
       if (n === 30 && d < 203) return warn(0.42, 24, rushTint, 6, 2.4, { length: 218, v: 505 })
-      if (n === 32 && d < 207) return warn(1.06, 145, acidTint, 10, 3.7, { inner: 64 })
+      if (n === 32 && d < 207) return warn(1.06, 145, acidTint, 10, 3.7, { inner: 64, form: 'spores' })
     }
     const range = n === 25 ? 165 : n === 27 ? 142 : m
     if (d > range + 0.8) {
       chase(e, a, dt, ang, d, range)
     } else if (d <= m + 0.8 && e.cd <= 0 && n !== 29) {
+      attackPose(e, n === 32 ? 'vine' : 'punch', ang)
       game.hurt(a, foeTraits[n][3] + map)
       e.cd = 1.15
     }
@@ -227,11 +237,11 @@ module.exports = function installEnemies(game) {
       const b = e.cast
       if (!b || e.elite) continue
       const f = clamp(1 - b.t / b.total, 0, 1)
-      if (b.fan || b.length) {
+      if (b.form === 'fan' || b.length) {
         c.save()
         c.translate(b.x, b.y)
         c.rotate(b.angle)
-        if (b.fan) {
+        if (b.form === 'fan') {
           c.beginPath()
           c.moveTo(0, 0)
           c.arc(0, 0, b.r, -0.75, 0.75)
@@ -432,5 +442,5 @@ module.exports = function installEnemies(game) {
     }
   }
 
-  Object.assign(game, { threats, makeFoe, armor, brain, dangers, drawDanger, chase, separate })
+  Object.assign(game, { threats, makeFoe, attackPose, armor, brain, dangers, drawDanger, chase, separate })
 }

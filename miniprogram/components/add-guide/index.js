@@ -20,7 +20,7 @@ const { data, ...host } = withTemplate("account.addGuide", {
   data: { stage: "" },
   onShow() {
     if (typeof wx.checkIsAddedToMyMiniProgram !== "function") return;
-    this.visit = { token: getAccessToken(), viewer: viewerKey(), prepared: false, retries: 0 };
+    this.visit = { token: getAccessToken(), viewer: viewerKey(), lastReported: null, retries: 0 };
     this.check(this.visit);
   },
   onHide() {
@@ -43,14 +43,13 @@ const { data, ...host } = withTemplate("account.addGuide", {
       if (!this.current(visit)) return;
       const home = this.data.placement === "home";
       const hidden = home && dismissed.has(visit.viewer);
+      // Adding or removing via the WeChat menu need not trigger onShow.
+      // Until claimed, keep checking locally and report only changes.
       if (!visit.token) {
-        if (!home || hidden || added) return this.setData({ stage: "" });
-        if (!this.data.stage) this.setData({ stage: "guest" });
-        return this.schedule(visit, 5000);
-      }
-      // The native menu can close without a page show event. Recheck locally
-      // while visible, sending only the first observation and a change to added.
-      if (!visit.prepared || added) {
+        if (!home || hidden) return this.setData({ stage: "" });
+        const stage = added ? "" : "guest";
+        if (stage !== this.data.stage) this.setData({ stage });
+      } else if (visit.lastReported !== added) {
         const reply = await request({
           path: "/miniprogram/points/add-guide", method: "POST", bearerToken: visit.token,
           data: { placement: this.data.placement, added },
@@ -58,16 +57,16 @@ const { data, ...host } = withTemplate("account.addGuide", {
         if (!this.current(visit)) return;
         const result = typeof reply === "string" ? JSON.parse(reply) : reply;
         if (typeof result?.claimed !== "boolean") throw Error("Invalid reward status");
-        if (result.claimed || added) {
+        if (result.claimed) {
           this.setData({ stage: "" });
-          if (result.claimed && added) {
-            if (result.gain === 500 || visit.prepared) this.triggerEvent("awarded");
+          if (added) {
+            if (result.gain === 500 || visit.lastReported === false) this.triggerEvent("awarded");
             if (result.gain === 500) this.receipt(visit, result);
           }
           return;
         }
-        visit.prepared = true;
-        if (!hidden) this.setData({ stage: "member" });
+        visit.lastReported = added;
+        this.setData({ stage: added || hidden ? "" : "member" });
       }
       visit.retries = 0;
       const followingSteps = this.data.stage === "steps" && Date.now() < visit.fastUntil;

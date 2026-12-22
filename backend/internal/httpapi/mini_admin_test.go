@@ -122,6 +122,52 @@ func TestMiniFeatureRevisionAndRoomMaintenance(t *testing.T) {
 		`{"code":"123456","displayName":"测试用户"}`, "", http.StatusServiceUnavailable)
 }
 
+func TestMiniAdminFeatureChangesKeepLastPublicationPerEntry(t *testing.T) {
+	fixture := newAdminUsersTestServer(t)
+	client, root := fixture.Server.Client(), fixture.Server.URL+"/api/v1"
+	if err := fixture.Store.MiniAdmin().BootstrapOwner(context.Background(), fixture.MemberID); err != nil {
+		t.Fatal(err)
+	}
+	type entry struct {
+		ID           string
+		Enabled      bool
+		LastChangeID int64 `json:"lastChangeId"`
+	}
+	publish := func(id, body string) entry {
+		t.Helper()
+		return requestJSON[struct{ Feature entry }](t, client, http.MethodPut,
+			root+"/mini-admin/features/"+id, body, fixture.MemberToken, http.StatusOK).Feature
+	}
+	off := `{"enabled":false,"visiblePlacements":["home"],"audience":"all","maintenance":false,"revision":0}`
+	first := publish("general", off)
+	second := publish("mahjong", off)
+	latest := publish("general", `{"enabled":true,"visiblePlacements":["home"],"audience":"all","maintenance":false,"revision":1}`)
+	if first.LastChangeID <= 0 || second.LastChangeID <= first.LastChangeID || latest.LastChangeID <= second.LastChangeID {
+		t.Fatalf("missing publication order: %+v, %+v, %+v", first, second, latest)
+	}
+	if unchanged := publish("mahjong", strings.Replace(off, `"revision":0`, `"revision":1`, 1)); unchanged != second {
+		t.Fatalf("unchanged settings moved the entry: %+v", unchanged)
+	}
+	list := requestJSON[struct{ Features []entry }](t, client, http.MethodGet,
+		root+"/mini-admin/features", "", fixture.MemberToken, http.StatusOK)
+	var changed []entry
+	for _, item := range list.Features {
+		if item.LastChangeID > 0 {
+			changed = append(changed, item)
+		}
+	}
+	if len(changed) != 2 || !slices.Contains(changed, latest) || !slices.Contains(changed, second) {
+		t.Fatalf("unexpected changed entries: %+v", changed)
+	}
+	public := requestJSON[struct{ Features []entry }](t, client, http.MethodGet,
+		root+"/miniprogram/features", "", "", http.StatusOK)
+	for _, item := range public.Features {
+		if item.LastChangeID != 0 {
+			t.Fatalf("public catalog exposed the change order: %+v", item)
+		}
+	}
+}
+
 func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 	fixture := newAdminUsersTestServer(t)
 	if err := fixture.Store.MiniAdmin().BootstrapOwner(context.Background(), fixture.MemberID); err != nil {

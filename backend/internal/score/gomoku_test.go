@@ -198,3 +198,34 @@ func TestGomokuOfflineTimeoutRecordedOnceBeforeCleanup(t *testing.T) {
 		t.Fatal(count, err)
 	}
 }
+
+func TestBoardRematchAlternatesActualFirstSeat(t *testing.T) {
+	for _, game := range []string{"gomoku", "xiangqi"} {
+		for seat, first := range []string{"host", "guest"} {
+			r := gomokuRoom{GomokuState: GomokuState{GameType: game, First: first}}
+			for round := 0; round < 3; round++ {
+				if err := r.start(100); err != nil || r.turn() != (seat+round)%2 {
+					t.Fatalf("%s %s round %d: turn=%d err=%v", game, first, round+1, r.turn(), err)
+				}
+			}
+		}
+	}
+}
+
+func TestXiangqiThirdPositionDrawIncludesInitialAndAwardsNoPoint(t *testing.T) {
+	r := gomokuRoom{GomokuState: GomokuState{GameType: "xiangqi", First: "host"}}
+	if err := r.start(100); err != nil {
+		t.Fatal(err)
+	}
+	for i, point := range []int{8263, 118, 6382, 1801, 8263, 118, 6382, 1801} {
+		if err := r.apply(i%2, GomokuCommand{Action: "move", Point: &point}, 101+int64(i)); err != nil {
+			t.Fatal(i, err)
+		}
+		if i < 7 && r.Phase != "playing" {
+			t.Fatal("premature ending", i, r.Reason)
+		}
+	}
+	if r.Phase != "result" || r.Reason != "三次重复局面" || r.Winner != -1 || r.Score != [2]int{} {
+		t.Fatalf("incorrect draw %+v", r)
+	}
+}

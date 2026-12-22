@@ -1,25 +1,34 @@
 <template name="xiangqi-board">
-  <view class="xq-board {{landing ? 'xq-live' : ''}}">
-    <image wx:if="{{wood}}" class="xq-maple" src="{{wood}}" mode="aspectFill" aria-hidden="true" />
-    <view class="xq-grid" aria-hidden="true">
-      <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" class="xq-rank" style="top:{{item * 100 / 9}}%"></view>
-      <view wx:for="{{[0,1,2,3,4,5,6,7,8]}}" wx:key="*this" class="xq-file {{item === 0 || item === 8 ? 'xq-edge' : ''}}" style="left:{{item * 12.5}}%"></view>
-      <view class="xq-palace"></view><view class="xq-palace xq-bottom"></view>
-      <view class="xq-river"><text>楚 河</text><text>汉 界</text></view>
-    </view>
-    <view class="xq-cells">
-      <view wx:for="{{cells}}" wx:key="id" class="xq-cell xq-{{item.mark}} {{item.danger ? 'xq-danger' : ''}}" data-point="{{item.id}}" bindtap="tapCell"
-        aria-label="{{item.side === 'red' ? '红' : item.side === 'black' ? '黑' : ''}}{{item.glyph || '空位'}}{{item.mark === 'target' ? '可走' : ''}}">
-        <view wx:if="{{item.mark === 'last' || item.danger}}" class="xq-corners" aria-hidden="true"></view>
-        <view wx:if="{{item.mark === 'hint'}}" class="xq-tip" aria-hidden="true"></view>
-        <view wx:if="{{item.glyph}}" class="xq-disk xq-{{item.side}}">
-          <image wx:if="{{disks}}" class="xq-sprite" src="{{disks}}" aria-hidden="true" />
-          <text>{{item.glyph}}</text>
+  <view class="xq-board {{landing ? 'xq-live' : ''}} {{flash && flashEdge ? 'xq-warning' : ''}}">
+    <fb-asset wx:if="{{wood}}" fallback="" class="xq-maple" src="{{wood}}" mode="aspectFill" aria-hidden="true" />
+    <view class="xq-surface {{showCoords ? 'xq-numbered' : ''}}">
+      <block wx:if="{{showCoords}}">
+        <block wx:for="{{['一','二','三','四','五','六','七','八','九']}}" wx:key="*this">
+          <text class="xq-label xq-north" style="left:{{7 + index * 10.75}}%">{{flipped ? item : index + 1}}</text>
+          <text class="xq-label xq-south" style="right:{{7 + index * 10.75}}%">{{flipped ? index + 1 : item}}</text>
+        </block>
+      </block>
+      <view class="xq-grid" aria-hidden="true">
+        <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" class="xq-rank" style="top:{{item * 100 / 9}}%"></view>
+        <view wx:for="{{[0,1,2,3,4,5,6,7,8]}}" wx:key="*this" class="xq-file {{item === 0 || item === 8 ? 'xq-edge' : ''}}" style="left:{{item * 12.5}}%"></view>
+        <view class="xq-palace"></view><view class="xq-palace xq-bottom"></view>
+        <view class="xq-river"><text>楚 河</text><text>汉 界</text></view>
+      </view>
+      <view class="xq-cells">
+        <view wx:for="{{cells}}" wx:key="id" class="xq-cell xq-{{item.mark}} {{item.danger ? 'xq-danger' : ''}} {{item.id === slideTo ? 'xq-slide' : ''}} {{item.id === slideTo && captured ? 'xq-take' : ''}} {{item.id === pendingFrom ? 'xq-sending' : ''}}" style="{{item.id === slideTo ? slideStyle : ''}}" data-point="{{item.id}}" bindtap="tapCell"
+          aria-label="{{item.side === 'red' ? '红' : item.side === 'black' ? '黑' : ''}}{{item.glyph || '空位'}}{{item.mark === 'target' ? '可走' : ''}}">
+          <view wx:if="{{item.mark === 'last' || item.danger}}" class="xq-corners" aria-hidden="true"></view>
+          <view wx:if="{{item.mark === 'hint'}}" class="xq-tip" aria-hidden="true"></view>
+          <view wx:if="{{item.id === pendingPoint}}" class="xq-disk xq-{{pendingSide}} pending"><text>{{pendingGlyph}}</text></view>
+          <view wx:elif="{{item.glyph}}" class="xq-disk xq-{{item.side}}">
+            <fb-asset wx:if="{{disks}}" mode="scaleToFill" fallback="" class="xq-sprite" src="{{disks}}" aria-hidden="true" />
+            <text>{{item.glyph}}</text>
+          </view>
         </view>
       </view>
     </view>
-    <view wx:if="{{flash}}" class="xq-flash" role="alert">
-      <view class="xq-badge" aria-hidden="true"><view class="xq-sword"></view><view class="xq-sword"></view></view>{{flash}}
-    </view>
+  </view>
+  <view wx:if="{{flash}}" class="xq-flash {{flashEdge ? 'xq-flash-edge' : ''}}" role="alert">
+    <view class="xq-badge" aria-hidden="true"><view class="xq-sword"></view><view class="xq-sword"></view></view>{{flash}}
   </view>
 </template>

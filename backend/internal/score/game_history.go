@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 )
 
-// Allow a five-result page to overlap up to 100 locally stored games.
-const GameHistoryMaxLimit = 105
+// Allow a five-result page to overlap up to 100 local games of each board type.
+const GameHistoryMaxLimit = 205
 
 func saveGameResult(ctx context.Context, tx *sql.Tx, userID string, m GameResult) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO mini_game_results

@@ -45,7 +45,7 @@ function stopSignEffect(page) {
   page.setData({ signGain: 0, signBalance: page.data.wallet.balance, stamped: false, flight: null });
 }
 
-function startSignEffect(page, token, fallback) {
+function startSignEffect(page, token, fallback, taskOrigin) {
   const { signGain, wallet } = page.data;
   const timers = page.signTimers = [];
   const current = () => page.signTimers === timers && page.live(token);
@@ -64,19 +64,19 @@ function startSignEffect(page, token, fallback) {
   wx.nextTick(() => {
     if (!current()) return;
     const query = wx.createSelectorQuery().in(page);
-    query.select(".center").boundingClientRect();
-    query.select(".today .reward-art").boundingClientRect();
+    query.select(taskOrigin ? ".tasks" : ".center").boundingClientRect();
+    query.select(taskOrigin || ".today .reward-art").boundingClientRect();
     query.select(".balance-slot").boundingClientRect();
     query.exec(rects => {
       if (!current()) return;
-      const plan = planFlight(rects || [], wallet.days === 7);
+      const plan = planFlight(rects || [], taskOrigin ? signGain >= 20 : wallet.days === 7);
       if (!plan) return skip();
       clearTimeout(timeout);
       const { flight, first, last, gap, stamp } = plan;
       page.setData({ flight });
-      later(stamp, () => page.setData({ stamped: true }));
+      if (!taskOrigin) later(stamp, () => page.setData({ stamped: true }));
       // Other credits/debits may have arrived since the page opened. Only
-      // animate this sign-in, always ending at the server's actual balance.
+      // animate this credit, always ending at the server's actual balance.
       flight.coins.forEach((_, i) => {
         const received = Math.round(signGain * (i + 1) / flight.coins.length);
         later(first + i * gap + 50, () => page.setData({ signBalance: wallet.balance - signGain + received }));

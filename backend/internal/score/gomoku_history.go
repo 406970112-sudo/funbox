@@ -83,7 +83,7 @@ func (r *gomokuRoom) persist(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
-	return nil
+	return r.recordTask(ctx, tx, game)
 }
 
 type gomokuDetails struct {

@@ -5,7 +5,7 @@ const { size, color, winningLine } = require("../match");
 const axis = Array.from({ length: size }, (_, i) => (i + 0.5) * 100 / size);
 const stars = [48, 56, 112, 168, 176];
 const cells = Array.from({ length: size * size }, (_, i) => ({
-  id: i, star: stars.includes(i), label: String.fromCharCode(65 + i % size) + (Math.floor(i / size) + 1),
+  id: i, file: String.fromCharCode(65 + i % size), star: stars.includes(i), label: String.fromCharCode(65 + i % size) + (Math.floor(i / size) + 1),
 }));
 
 function diagram(game, step) {
@@ -26,19 +26,32 @@ function diagram(game, step) {
   return { stones, stroke, last: moves.length ? moves[moves.length - 1] : -1, step };
 }
 
-function area(info, zoom, game) {
+function advance(game, step) {
+  const last = game.moves[step - 1];
+  return { ["stones." + last]: { color: color(step - 1), order: step }, last, step };
+}
+
+function replayStep(game, before, step) {
+  if (game.reason === "五连" && Math.max(before, step) === game.moves.length) return diagram(game, step);
+  if (before < step) return advance(game, step);
+  return { ["stones." + game.moves[step]]: null, last: step ? game.moves[step - 1] : -1, step };
+}
+
+function area(info, zoom, game, coords) {
   const width = info.windowWidth - 8;
   const available = boardHeight(info, game, false);
   const full = Math.min(width, available);
-  return zoom ? { width, height: available, board: Math.max(available, Math.round(width * 1.8)) }
+  const dims = zoom ? { width, height: available, board: Math.max(available, Math.round(width * 1.8)) }
     : { width: full, height: full, board: full };
+  return { ...dims, inset: coords ? Math.round(dims.board * 0.034) : 0 };
 }
 
 function focus(area, moves, selected, pan) {
   const cells = selected >= 0 ? [selected] : moves.length ? moves : [112];
   function offset(view, at, previous) {
-    const step = area.board / size;
-    const values = cells.map(p => at(p) * step);
+    const pad = area.inset || 0;
+    const step = (area.board - pad * 2) / size;
+    const values = cells.map(p => pad + at(p) * step);
     const last = values[values.length - 1];
     if (previous != null && previous + last >= 0 && previous + last + step <= view) return previous;
     const start = Math.min(...values), end = Math.max(...values) + step;
@@ -47,4 +60,4 @@ function focus(area, moves, selected, pan) {
   }
   return { x: offset(area.width, p => p % size, pan && pan.x), y: offset(area.height, p => Math.floor(p / size), pan && pan.y) };
 }
-module.exports = { axis, cells, diagram, area, focus };
+module.exports = { axis, cells, diagram, advance, replayStep, area, focus };

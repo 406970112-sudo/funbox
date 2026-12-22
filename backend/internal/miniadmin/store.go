@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	PropsManage      = "props.manage"
 	UsersRead        = "users.read"
 	UsersRole        = "users.role"
 	UsersPoints      = "users.points"
@@ -27,7 +28,7 @@ var (
 	ErrOwnerProtected    = errors.New("mini-program owner protected")
 	ErrOwnerExists       = errors.New("mini-program owner already exists")
 	ErrUserNotFound      = errors.New("user not found")
-	allPermissions       = []string{UsersRead, UsersRole, UsersPoints, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage}
+	allPermissions       = []string{UsersRead, UsersRole, UsersPoints, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage, PropsManage}
 )
 
 type Store struct {
@@ -82,6 +83,7 @@ func Open(db *sql.DB) (*Store, error) {
 			settings TEXT NOT NULL,
 			created_at INTEGER NOT NULL
 		)`,
+		`CREATE INDEX IF NOT EXISTS mini_feature_changes_by_feature ON mini_feature_changes(feature_id, id)`,
 		`CREATE TABLE IF NOT EXISTS mini_theme_settings (
 			singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
 			default_theme TEXT NOT NULL,
@@ -101,6 +103,9 @@ func Open(db *sql.DB) (*Store, error) {
 		if _, err := db.Exec(statement); err != nil {
 			return nil, fmt.Errorf("migrate mini-program administration: %w", err)
 		}
+	}
+	if err := migrateProps(db); err != nil {
+		return nil, err
 	}
 	if err := migratePointsLedger(db); err != nil {
 		return nil, fmt.Errorf("migrate points ledger: %w", err)

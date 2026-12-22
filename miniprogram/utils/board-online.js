@@ -2,6 +2,7 @@ const { connectScoreRealtime } = require("./score-realtime");
 const { saveRecentBattleRoom, clearRecentScoreRoom, saveHostRoomPassword, getHostRoomPassword } = require("./score-session");
 const { errorText, requestId } = require("./battle-api");
 const { drawScoreQRCode, writeQrImageFile, removeQrImageFile } = require("./score-qr");
+const { cachedAsset, assetUrl } = require("./online-assets");
 const messages = {
   score_invalid_state: "棋局已变化，请重新确认",
   score_invalid_input: "请检查房间信息或落子位置",
@@ -10,12 +11,13 @@ const messages = {
 
 function savedRoom(api) {
   const last = wx.getStorageSync(api.storage);
+  if (last?.idleUntil && last.idleUntil <= Date.now()) return "";
   return last && /^\d{6}$/.test(last.code) ? last.code : "";
 }
 
 function forget(api, code) {
   clearRecentScoreRoom(code);
-  if (savedRoom(api) === code) wx.removeStorageSync(api.storage);
+  if (wx.getStorageSync(api.storage)?.code === code) wx.removeStorageSync(api.storage);
 }
 
 function canInvite(g) {
@@ -42,7 +44,8 @@ function boardOnline(gameId, gameTitle, links) {
       this.stopWatch = connectScoreRealtime({
         roomId: code, eventType: gameId + ".updated",
         issueTicket: async () => (await api.send({ action: "ticket", code })).ticket,
-        onInvalidate: version => {
+        onInvalidate: (version, sequence) => {
+          if (current() && sequence) this.selectComponent?.("#propStage")?.pull(sequence);
           if (current() && version > this.game.version) this.sync();
         },
         onStatus: status => {
@@ -61,7 +64,7 @@ function boardOnline(gameId, gameTitle, links) {
       let ms = delay || (this.connected ? 12000 : 2000);
       if (!delay) {
         const limit = g.phase === "playing" && g.seconds ? g.startedAt + g.seconds * 1000 : Infinity;
-        const next = Math.min(limit, g.offer?.until || Infinity, g.idleUntil);
+        const next = Math.min(limit, g.offer?.until || Infinity, g.idleUntil || Infinity);
         ms = Math.max(300, Math.min(ms, next - this.now() + 100));
       }
       this.poll = setTimeout(() => this.sync(), ms);
@@ -85,12 +88,24 @@ function boardOnline(gameId, gameTitle, links) {
       const { api, epoch, game } = this;
       if (!this.live(epoch) || !api.current() || this.data.busy) return;
       const reading = action === "sync";
-      if (!reading && (this.data.disconnected || this.data.ended)) return;
+      if (!reading && (this.data.disconnected || this.data.ended || this.data.pendingPoint >= 0)) return;
       if (game?.offer && ["undo", "draw", "rematch"].includes(action)) return;
       const code = extra.code || game?.code || "";
       const payload = { action, code, version: game?.version || 0, ...extra };
       if (!reading) {
-        this.setData({ busy: true, error: "" });
+        const patch = { busy: true, error: "" };
+        if (action === "move") {
+          // An older poll cannot confirm a move submitted after that poll started.
+          this.syncing = null;
+          patch.pendingPoint = gameId === "xiangqi" ? extra.point % 100 : extra.point;
+          patch.pendingFrom = gameId === "xiangqi" ? Math.floor(extra.point / 100) : -1;
+          if (patch.pendingFrom >= 0) {
+            const piece = this.data.cells.find(c => c.id === patch.pendingFrom);
+            patch.pendingGlyph = piece?.glyph || "";
+            patch.pendingSide = piece?.side || "";
+          }
+        }
+        this.setData(patch);
         if (action === "create") {
           const key = JSON.stringify(payload);
           if (this.creation?.key !== key) this.creation = { key, id: requestId() };
@@ -106,14 +121,19 @@ function boardOnline(gameId, gameTitle, links) {
         if (!active() || (this.game && room.version < this.game.version)) return;
         if (room.left) return this.roomClosed(code, action !== "leave");
         this.clockOffset = room.now - Date.now();
-        if (this.data.disconnected) this.setData({ disconnected: false });
+        if (reading && game?.phase === "playing") this.selectComponent?.("#propStage")?.pull();
+        if (!room.phase) throw Error("Missing room state");
+        if (this.data.disconnected || this.data.pendingPoint >= 0) {
+          this.setData({ disconnected: false, pendingPoint: -1, pendingFrom: -1 });
+        }
         // A polling response can arrive between the two taps or while a sheet is open.
-        if (!room.phase || (reading && this.game && room.version === this.game.version)) return;
+        if (reading && this.game && room.version === this.game.version) return;
         this.creation = null;
         if (action === "create") saveHostRoomPassword(api.storage + "." + room.code, payload.password);
         if (room.phase === "result") forget(api, room.code);
         else {
-          wx.setStorageSync(api.storage, { code: room.code, tracked: true });
+          wx.setStorageSync(api.storage, { code: room.code, tracked: true,
+            idleUntil: room.idleUntil ? room.idleUntil - this.clockOffset : 0 });
           saveRecentBattleRoom(room, gameId);
         }
         if (!canInvite(room) || game?.invite !== room.invite) this.releaseQr();
@@ -137,6 +157,14 @@ function boardOnline(gameId, gameTitle, links) {
         if (reading && (error.statusCode === 404 || error.statusCode === 403)) {
           return this.roomClosed(code, true);
         }
+        // Leave the real board and selection untouched until we know whether the server committed.
+        const rejected = error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408;
+        if (action === "move" && !rejected && !error.code?.startsWith("score_")) {
+          this.setData({ disconnected: true, sheet: "", confirmation: null });
+          this.needSync = true;
+          return;
+        }
+        if (action === "move") this.setData({ pendingPoint: -1, pendingFrom: -1 });
         if (reading && game) {
           this.setData({ disconnected: true, sheet: "", confirmation: null });
         } else {
@@ -188,7 +216,13 @@ function boardOnline(gameId, gameTitle, links) {
     },
 
     copyCode() {
-      if (this.game?.code) wx.setClipboardData({ data: this.game.code });
+      if (!this.game?.code) return;
+      const password = this.game.me === 0 && this.data.roomPassword;
+      wx.setClipboardData({
+        data: password ? "房间码 " + this.game.code + " 密码 " + password : this.game.code,
+        success: () => { if (this.live()) this.toast(password ? "已复制房间码和密码" : "已复制房间码"); },
+        fail: () => { if (this.live()) this.toast("复制失败，请手动复制"); },
+      });
     },
 
     previewQr() {
@@ -239,8 +273,9 @@ function boardOnline(gameId, gameTitle, links) {
 
     onShareAppMessage() {
       const invite = canInvite(this.game) ? this.game.invite : "";
+      const cover = gameId + "/invite.jpg";
       return {
-        imageUrl: gameId === "xiangqi" ? "/packages/xiangqi/art/pieces.png" : "/packages/gomoku/art/invite.jpg",
+        imageUrl: cachedAsset(cover) || assetUrl(cover),
         title: "来【你的功能盒】下" + gameTitle + "，" + (invite ? "点击免密加入「" + this.game.title + "」" : "约好友对战，也能和小橘练一局"),
         path: invite ? links.invitePath(invite, this._tplPlacement) : links.page + "?from=" + this._tplPlacement,
       };

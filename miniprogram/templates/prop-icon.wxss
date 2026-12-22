@@ -1,0 +1,3 @@
+.prop-icon{position:relative;display:inline-block;width:1em;height:1em;overflow:hidden;vertical-align:middle;flex:none}
+.prop-atlas{position:absolute;width:400%;display:block}
+.prop-fallback{position:absolute;display:flex;align-items:center;justify-content:center;width:25%;font-size:10px;color:#3059ad;background:#edf3ff;border-radius:35%;line-height:1.2;text-align:center}

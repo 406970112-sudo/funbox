@@ -81,7 +81,15 @@ function createTemplatePage({ pageKey, placement, fetchTemplate, render, clear }
     loader.stop("checking");
     return refresh();
   }
-  return { show, refresh, hide, revoke: status => loader.stop(status) };
+  // Only a guest already inside a public game may attach a wallet in place.
+  // Recheck the feature gate for the new account without tearing down the clock.
+  function guestGameLogin() {
+    if (session !== "" || !getAccessToken() ||
+      !["game.gomoku","game.xiangqi","game.threeCard","game.holdem"].includes(pageKey)) return;
+    session = getAccessToken();
+    return refresh();
+  }
+  return { show, refresh, guestGameLogin, hide, revoke: status => loader.stop(status) };
 }
 
 module.exports = { createTemplatePage };

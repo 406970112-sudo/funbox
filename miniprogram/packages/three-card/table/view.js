@@ -249,11 +249,8 @@ function project(room) {
   const bets = betView(rule.id, room.cap, h.level, mine.seen);
   const positions = seats[members.length + (wait.viewer ? 1 : 0)];
   const others = positions.map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
-  // 比牌时按牌桌顺序收拢空位，提交时仍使用原座位号。
-  const targets = wait.viewer ? [] : others.filter((p) => !p.out).map((p, index, live) => {
-    const [x, y] = seats[live.length + 1][index];
-    return { ...p, x, y };
-  });
+  // 可比名单只用于选人和提交校验，所有玩家始终沿用本局座位。
+  const targets = wait.viewer ? [] : others.filter((p) => !p.out);
   const canCompare = mine.acting && !mine.out && h.round > 1 && targets.length > 0;
   // Seat indices can change in the lobby. Match the first pot winner by member ID.
   const previous = room.records.find((record) => record.number === h.number - 1);

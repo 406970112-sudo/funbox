@@ -1,7 +1,8 @@
+<import src="/templates/board-avatar.wxml" />
 <view class="intro ticket card{{region.skin}}">
   <view>
     <view class="headline">{{roomTitle}}</view>
-    <view class="room-code row" bindtap="copyCode" role="button" aria-label="复制房间码">房间码　<text>{{code}}</text> <text class="copy">复制</text></view>
+    <view class="room-code row" bindtap="copyCode" role="button" aria-label="{{owner && roomPassword ? '复制房间码和密码' : '复制房间码'}}">房间码　<text>{{code}}</text> <text class="copy">{{owner && roomPassword ? '复制口令' : '复制'}}</text></view>
     <view wx:if="{{roomPassword}}" class="sub">密码　{{roomPassword}}</view>
   </view>
   <view wx:if="{{owner && seats === 1}}" class="qr-thumb" bindtap="showQr" role="button" aria-label="放大邀请码">
@@ -10,7 +11,7 @@
     <view wx:else class="qr-small">生成中…</view>
     <text>{{region.enlarge || '放大邀请码'}}</text>
   </view>
-  <view wx:else class="art"><image src="{{pieces}}" /></view>
+  <view wx:else class="art"><fb-asset class="board-art" src="{{pieces}}" fallback="" aria-hidden="true"><view class="art-placeholder">{{gameTitle}}</view></fb-asset></view>
 </view>
 <block wx:if="{{disconnected}}"><include src="/templates/board-offline.wxml" /></block>
 <view class="card members">
@@ -18,7 +19,7 @@
   <view class="row pair">
     <text class="versus" aria-hidden="true">VS</text>
     <view wx:for="{{players}}" wx:key="seat" class="member">
-      <image wx:if="{{item.seat < seats}}" class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError"/>
+      <block wx:if="{{item.seat < seats}}"><template is="board-avatar" data="{{player:item, i:index}}" /></block>
       <button wx:elif="{{!disconnected}}" class="face empty" open-type="share" aria-label="邀请好友入座">＋</button>
       <view wx:else class="face empty"></view>
       <view class="ellipsis">{{item.name}}{{index === 0 ? '（我）' : ''}}</view>

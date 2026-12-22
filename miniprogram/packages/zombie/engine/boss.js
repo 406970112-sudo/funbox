@@ -128,8 +128,6 @@ module.exports = function installBoss(game) {
       nextFire: r.phase === 1 ? 2.88 : 1.05,
       auto: -1,
       facing: 1,
-      dip: 0,
-      hitBeat: 0,
       extra: 0,
       nextHit: 0,
       impact: 0,
@@ -524,8 +522,6 @@ module.exports = function installBoss(game) {
       n = Math.ceil(step / 4)
     const ax = ((to.x - game.chief.x) * step) / (n * d),
       ay = ((to.y - game.chief.y) * step) / (n * d)
-    const X = game.chief.x,
-      Y = game.chief.y
     for (let j = 0; j < n; j++) {
       if (!game.blocked(game.chief.x + ax, game.chief.y + ay, 22)) {
         game.chief.x += ax
@@ -535,7 +531,6 @@ module.exports = function installBoss(game) {
         if (!game.blocked(game.chief.x, game.chief.y + ay, 22)) game.chief.y += ay
       }
     }
-    r.dip += math.hypot(game.chief.x - X, game.chief.y - Y) * 0.102
   }
   function raidFlank() {
     const r = game.raid,
@@ -726,7 +721,6 @@ module.exports = function installBoss(game) {
     game.energy = Math.min(100, game.energy + dt * 8.65)
     game.mateEnergy = Math.min(100, game.mateEnergy + dt * 8.65)
     if (!team[r.tank].hp) r.tank = 1 - r.tank
-    r.hitBeat = Math.max(0, r.hitBeat - dt)
     r.delta = dt
     if (r.stun <= 0 && r.warning < 0 && r.caught < 0) raidChase(dt)
     r.x = game.chief.x

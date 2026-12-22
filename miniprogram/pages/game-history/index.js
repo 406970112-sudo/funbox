@@ -36,7 +36,7 @@ Page(withTemplate("score.history", {
     rooms: [],
     matches: [],
     stats: null,
-    replay: null,
+    replay: null, autoplay: false,
     loading: false,
     errorMessage: "",
     page: 1,
@@ -66,6 +66,7 @@ Page(withTemplate("score.history", {
   },
 
   onHide() {
+    this.stopHistory();
     this.requestID = (this.requestID || 0) + 1;
     this.unbindTheme?.();
     this.unbindTheme = null;
@@ -107,6 +108,7 @@ Page(withTemplate("score.history", {
   async loadPage(page) {
     this.stopChart();
     const game = this.data.activeGame;
+    this.stopHistory();
     const token = getAccessToken();
     if (!token) return this.redirectToAuth();
     if (this._historyToken && this._historyToken !== token) page = 1;
@@ -180,6 +182,7 @@ Page(withTemplate("score.history", {
   },
 
   toggleReplay(event) {
+    this.stopHistory();
     if (this._historyToken !== getAccessToken()) return;
     const match = this.data.matches.find(m => m.id === event.currentTarget.dataset.id);
     if (match?.holdemID) {
@@ -198,11 +201,38 @@ Page(withTemplate("score.history", {
 
   tapCell() {}, // Shared chess board is read-only in history.
 
-  seekReplay(event) {
+  stopHistory() {
+    clearInterval(this.historyTimer);
+    if (this.data.autoplay && !this._tplDisposed) this.setData({ autoplay: false });
+  },
+  playHistory() {
+    if (this.data.autoplay) return this.stopHistory();
     const replay = this.data.replay;
-    if (!replay || this._historyToken !== getAccessToken()) return;
+    const match = this.data.matches.find(m => m.id === replay?.id);
+    if (!match?.moves.length || this._historyToken !== getAccessToken()) return;
+    if (replay.step === match.moves.length) this.showHistoryStep(0);
+    this.setData({ autoplay: true });
+    this.historyTimer = setInterval(() => {
+      if (this._historyToken !== getAccessToken() || this.data.replay?.id !== match.id) return this.stopHistory();
+      this.showHistoryStep(this.data.replay.step + 1);
+      if (this.data.replay.step === match.moves.length) this.stopHistory();
+    }, 650);
+  },
+  previewReplay(event) {
+    this.stopHistory();
+    if (Date.now() - this.previewTime < 60) return;
+    this.previewTime = Date.now();
+    this.showHistoryStep(event.detail.value);
+  },
+  seekReplay(event) {
+    this.stopHistory();
+    this.previewTime = 0;
     const delta = event.currentTarget.dataset.delta;
-    const step = delta == null ? event.detail.value : replay.step + Number(delta);
+    this.showHistoryStep(delta == null ? event.detail.value : this.data.replay?.step + Number(delta));
+  },
+  showHistoryStep(step) {
+    const replay = this.data.replay;
+    if (!replay || this._historyToken !== getAccessToken() || step === replay.step) return;
     const match = this.data.matches.find(m => m.id === replay.id);
     if (match && Number.isInteger(step) && step >= 0 && step <= match.moves.length) {
       if (match.gameType === "xiangqi") this.setData({ replay: replayBoard(match, step) });

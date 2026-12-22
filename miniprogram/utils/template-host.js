@@ -57,9 +57,18 @@ function project({ spec, cover, revision = 0 }) {
 function withTemplate(key, controller) {
   const entry = catalog[key];
   if (!entry) throw Error("未注册模板 " + key);
+  function setRunning(page, running) {
+    page._tplRunning = running;
+    if (!key.startsWith("game.")) return;
+    try {
+      wx.setKeepScreenOn?.({ keepScreenOn: running, fail() {} });
+    } catch {
+      // 常亮不可用时，仍需正常启动游戏或清理对局。
+    }
+  }
   function pause(page) {
     if (!page._tplRunning) return;
-    page._tplRunning = false;
+    setRunning(page, false);
     if (controller.onHide) controller.onHide.call(page);
   }
   function ready(page) {
@@ -93,7 +102,7 @@ function withTemplate(key, controller) {
       },
       load(result) {
         page.setData({ tpl: project(result), tplReady: true, tplMessage: "" });
-        page._tplRunning = true;
+        setRunning(page, true);
         if (!page._tplLoaded) {
           page._tplLoaded = true;
           if (controller.onLoad) controller.onLoad.call(page, page._tplOptions);

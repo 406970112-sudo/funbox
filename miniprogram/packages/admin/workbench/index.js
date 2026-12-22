@@ -8,11 +8,15 @@ const MODULES = [
   { id: "templates", title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
   { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
   { id: "users", title: "用户管理", description: "查找账号", permission: "users.read" },
+  { id: "props", title: "互动道具", description: "配置道具上下架、解锁与消耗积分", permission: "props.manage" },
   { id: "xpay", title: "微信虚拟支付", description: "配置支付凭据、消息推送和主题收款", permission: "payments.manage" },
 ];
 
 function buildModuleBadge(id, summary) {
   if (!summary) return { badge: "", badgeTone: "" };
+  if (id === "props" && typeof summary.propsEnabledCount === "number") {
+    return { badge: summary.propsEnabledCount + "/" + summary.propsTotalCount + " 已上架", badgeTone: "muted" };
+  }
   if (id === "xpay" && summary.paymentState) {
     if (summary.paymentState === "active") {
       return { badge: summary.activeProducts + " 款收款中", badgeTone: "success" };

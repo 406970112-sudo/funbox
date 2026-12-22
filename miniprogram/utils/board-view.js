@@ -8,6 +8,7 @@ function timing(g, now, rules) {
   return {
     times: [format(elapsed[g.me]), format(elapsed[1 - g.me])],
     duration: format(elapsed[0] + elapsed[1]), remaining,
+    progress: g.seconds ? Math.min(100, 100 * remaining / g.seconds) : 0,
     offerSeconds: g.offer ? Math.max(0, Math.ceil((g.offer.until - now) / 1000)) : 0,
   };
 }
@@ -26,7 +27,8 @@ function proposal(g, rules) {
 // Compare the displayed step, since local practice mutates the game in place.
 function matchView(page, g, players, rules, board) {
   const { game, data } = page;
-  const same = game?.round === g.round && data.phase === g.phase && game?.code === g.code;
+  const same = game?.round === g.round && data.phase === g.phase && game?.code === g.code &&
+    (!!g.code || game === g);
   const result = g.phase === "result";
   const step = same && result ? data.step : g.moves.length;
   const patch = {
@@ -47,7 +49,10 @@ function matchView(page, g, players, rules, board) {
 
   const won = g.winner === g.me;
   const now = Date.now() + (g.code ? page.clockOffset || 0 : 0);
-  const diagram = unchanged ? { selected: data.selected, hint: data.hint } : board.diagram(g, step);
+  const append = same && !result && board.advance && step === data.step + 1 &&
+    (!g.code || game.moves.every((point, i) => point === g.moves[i]));
+  const diagram = unchanged ? { selected: data.selected, hint: data.hint }
+    : append ? board.advance(g, step) : board.diagram(g, step);
   Object.assign(patch, diagram, timing(g, now, rules), {
     step, count: g.moves.length, limit: g.seconds, active: rules.turn(g) === g.me ? 0 : 1,
     canUndo: rules.canUndo(g), canPlay: rules.canPlay(g),
@@ -55,6 +60,12 @@ function matchView(page, g, players, rules, board) {
     reason: g.reason || "", score: g.score[g.me] + " : " + g.score[1 - g.me],
     celebrate: result && data.phase === "playing" && won && shouldCelebrate(),
   });
+  if (patch.celebrate) patch.celebrateNonce = data.celebrateNonce + 1;
+  if (result) {
+    const first = data.chess ? 1 - g.black : g.black;
+    patch.nextFirst = g.first === "random" ? "下局随机先手" :
+      first !== g.me ? "下局我先手" : g.code ? "下局好友先手" : "下局小橘先手";
+  }
   if (same && game.offer && !g.offer && game.moves.length === g.moves.length) {
     const expired = g.now >= game.offer.until;
     const mine = game.offer.by === g.me;
@@ -69,7 +80,7 @@ function matchView(page, g, players, rules, board) {
 
 // Reserve the card heights and minimum gaps from board-ui.wxss before sizing
 // the touch surface. Keep the same replay size as invitations come and go.
-function boardHeight(info, g, chess) {
+function boardHeight(info, g, chess, notationOpen = false) {
   const safe = info.safeArea ? info.screenHeight - info.safeArea.bottom : 0;
   const compact = info.windowHeight <= 700;
   const gap = compact ? 6 : 8;
@@ -79,7 +90,7 @@ function boardHeight(info, g, chess) {
   let cards;
   if (g.phase === "result") {
     const summary = compact ? 56 : 76;
-    const replay = compact ? 82 : 90;
+    const replay = (compact ? 82 : 90) + (notationOpen ? 104 : 0);
     const actions = g.code ? (compact ? 116 : 129) : 48;
     cards = summary + replay + actions + gap * 3;
   } else {

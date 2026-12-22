@@ -171,13 +171,13 @@ test("房主建房自动显示邀请码，分享只带邀请凭证，满座后�
   assert.equal(page.data.canUndo, true);
 });
 
-test("人机选子、提示、音效、悔棋、将死与最近牌局复盘", async t => {
+test("人机选子、提示、音效、悔棋、将死与历史棋局复盘", async t => {
   const { page, storage, routes } = mount(t);
   storage.set("accessToken", "first");
   storage.set("funboxUser", { id: "a", displayName: "北" });
   const cues = [];
-  wx.createInnerAudioContext = () => ({ stop(){}, play(){ cues.push(this.src); }, destroy(){} });
   await page.onShow();
+  page.audio.play = cue => cues.push(cue);
   page.switchMode(event({ mode:"join" }));
   page.start();
   assert.equal(page.data.cells.filter(c => c.glyph).length, 32);
@@ -188,25 +188,25 @@ test("人机选子、提示、音效、悔棋、将死与最近牌局复盘", as
   assert.equal(page.data.cells[69].mark, "target");
   tap(page, 70);
   assert.equal(page.data.selected, -1);
-  page.hint();
+  await page.hint();
   assert.ok(board.legal(board.position([]),0).includes(page.data.selected * 100 + page.data.hint));
   tap(page, page.data.hint);
   assert.equal(page.data.canPlay, false);
   assert.match(cues.at(-1), /move|capture|check/);
   page.undo();
   assert.equal(page.data.count, 0);
-  assert.match(cues.at(-1), /undo.wav/);
+  assert.equal(cues.at(-1), "undo");
   page.toggleSound();
   assert.equal(storage.get("funbox.xiangqi.settings.v1").sound, false);
   tap(page, 70);
   tap(page, 69);
-  assert.match(cues.at(-1), /undo.wav/);
+  assert.equal(cues.at(-1), "undo");
   page.toggleSound();
   for (const p of mate.slice(1)) page.local("move",p);
   assert.equal(page.data.phase,"result");
   assert.equal(page.data.reason,"将死");
   assert.equal(page.data.score,"1 : 0");
-  assert.match(cues.at(-1), /win.wav/);
+  assert.equal(cues.at(-1), "win");
   page.seek(0);
   assert.equal(page.data.cells.filter(c => c.glyph).length, 32);
   page.seek(1);
@@ -268,7 +268,7 @@ test("等待房间不再支持切换同屏，旧设置不能让一人操作双�
   assert.equal(page.data.canPlay, false);
 });
 
-test("最近牌局可以复盘旧同屏记录，不再写入新的同屏记录", t => {
+test("历史棋局可以复盘旧同屏记录，不再写入新的同屏记录", t => {
   const { storage } = mount(t);
   const { savePractice, listPractice } = require("../utils/gomoku-practice");
   const legacy = { id: "local-xq-1", gameType: "xiangqi", finishedAt: 1, outcome: "win",
@@ -296,7 +296,7 @@ test("首页输码按游戏类型查找，回桌使用象棋路径", async t => 
     ["three-card","gomoku","xiangqi"]);
 });
 
-test("象棋入口、主题、房间模板与首屏资源不依赖网络或其他分包", () => {
+test("象棋首屏有棋盘与棋子兜底且不依赖其他分包", () => {
   execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.resolve(root, "../scripts/sync-mini-xiangqi.cjs"), "--check"]);
   const file = name => fs.readFileSync(path.join(root,name),"utf8");
   const page = file("packages/xiangqi/table/index.wxml");
@@ -313,26 +313,12 @@ test("象棋入口、主题、房间模板与首屏资源不依赖网络或其�
   assert.match(styles,/@import ".*score-entry.wxss"/);
   assert.match(file("pages/discover/panel.wxml"),/is="discover-xiangqi"/);
   const { packOptions } = require("../project.config.json");
-  const dir = "packages/xiangqi/art";
-  assert.ok(packOptions.include.some(o => o.value === dir));
-  for (const name of ["pieces.png","cup.png","disks.png","maple.jpg","cat.jpg","girl-braids.jpg",
-    ...["pick","start","tick","hint","on","undo","capture","check","move","win","loss","draw"].map(k => k+".wav")]) {
-    const relative = dir+"/"+name;
-    assert.ok(!packOptions.ignore.some(rule => relative === rule.value || relative.startsWith(rule.value+"/")));
-    const bytes = fs.readFileSync(path.join(root,relative));
-    if (name.endsWith(".png")) {
-      const {data} = PNG.sync.read(bytes);
-      assert.ok(data.some((v,i)=>i%4===3 && v===0));
-      assert.ok(data.some((v,i)=>i%4===0 && data[i+1]<145 && data[i+3]>200));
-    } else if (name.endsWith(".jpg")) {
-      assert.equal(bytes.subarray(0,2).toString("hex"),"ffd8");
-      assert.equal(bytes.subarray(-2).toString("hex"),"ffd9");
-    } else {
-      assert.equal(bytes.subarray(0,4).toString(),"RIFF");
-      assert.equal(bytes.subarray(8,12).toString(),"WAVE");
-      assert.ok(bytes.length > 1500);
-    }
-  }
+  assert.ok(!packOptions.include.some(o => o.value === "packages/xiangqi/art"));
+  const boardPage = file("packages/xiangqi/table/index.wxml");
+  assert.doesNotMatch(boardPage, /packages\/\w+\/art\//);
+  assert.match(boardPage, /gomoku\/maple.jpg/);
+  assert.match(boardPage, /fb-asset/);
+  assert.match(file("templates/xiangqi-board.wxss"), /radial-gradient/);
 });
 
 test("发现、搜索与最近使用共用主包内的透明象棋插画，红黑棋子在浅色卡片上清晰可辨", () => {
@@ -427,7 +413,7 @@ test("微信小程序码在等待页与弹窗复用，关闭弹窗仍可分享�
   assert.deepEqual(removed,writes);
 });
 
-test("将军仅在河界空旷且允许动效时短显，棋子遮挡、关闭动效及将死仍保留将帅标记", async t => {
+test("河界被占或窄屏时将军提示移到边缘，关闭动效及将死仍保留将帅标记", async t => {
   const { page } = mount(t);
   await page.onShow();
   const game = { ...match.localGame({ first:"guest", seconds:0 }, Date.now()), mode:"friend", code:"123456" };
@@ -439,10 +425,12 @@ test("将军仅在河界空旷且允许动效时短显，棋子遮挡、关闭�
     assert.equal(page.data.flash, flash);
   }
   check([5445,222,6401], "将军");
-  check(mate.slice(0,29), "");
+  check(mate.slice(0,29), "将军");
+  assert.equal(page.data.flashEdge, true);
   check([5647,222,6401], "将军");
   wx.getWindowInfo = () => ({ windowWidth:320, windowHeight:470 });
-  check([5647,222,6401], "");
+  check([5647,222,6401], "将军");
+  assert.equal(page.data.flashEdge, true);
   page.setData({ motionClass: "motion-reduced motion-off" });
   check([5445,222,6401], "");
   page.setData({ motionClass: "" });
@@ -468,4 +456,42 @@ test("短屏收到求和保留双方信息、完整棋盘和按钮空间，同�
   assert.equal(page.data.phase, "result");
   assert.equal(page.data.won, false);
   assert.equal(page.data.flash, "");
+});
+
+test("复盘展开棋谱可按手跳转，拖动立即显示指定局面", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  page.switchMode(event({ mode:"join" }));
+  page.start();
+  for (const point of mate) page.local("move",point);
+  page.toggleNotation();
+  assert.equal(page.data.notationRows.length,18);
+  page.jumpMove(event({step:1}));
+  assert.equal(page.data.notation,"炮二平三");
+  page.previewStep({detail:{value:2}});
+  assert.equal(page.data.step,2);
+  assert.equal(page.data.cells[82].side,"black");
+  page.seekStep({detail:{value:3}});
+  assert.equal(page.data.cells[82].side,"red");
+});
+
+test("黑方点炮时有待确认预览，服务端确认后仅按黑方视角滑行", async t => {
+  const {page} = mount(t);
+  await page.onShow();
+  const room = { ...match.localGame({ first:"guest",seconds:0 }, Date.now()), mode:"friend", code:"123456",
+    version:4, moves:[7069], now:Date.now() };
+  page.showGame(room);
+  tap(page,19);
+  page.api.send = async () => ({...room, moves:[7069,1982],version:5});
+  const pending = tap(page,82);
+  assert.equal(page.data.pendingFrom,19);
+  assert.equal(page.data.pendingPoint,82);
+  assert.equal(page.data.pendingGlyph,"砲");
+  assert.equal(page.data.cells[7].glyph,"馬");
+  await pending;
+  assert.equal(page.data.pendingPoint,-1);
+  assert.equal(page.data.cells[7].glyph,"砲");
+  assert.equal(page.data.slideTo,82);
+  assert.match(page.data.slideStyle,/--dy:700%/);
+  assert.deepEqual(page.data.eaten,["馬",""]);
 });

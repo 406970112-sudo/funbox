@@ -97,13 +97,16 @@
         <block wx:elif="{{sheet === 'log'}}"><template is="holdem-events" data="{{events}}"/></block>
         <block wx:elif="{{sheet === 'more'}}">
           <view class="h-summary">{{title}} · {{formattedCode}}<view wx:if="{{!online}}" class="tiny">实时连接恢复中，正在定时同步</view></view>
+          <block wx:if="{{chatReady}}"><label class="h-line">接收互动道具特效<switch checked="{{propPrefs.receive}}" color="#2d5bff" data-prop="receive" bindchange="propSetting"/></label>
+            <label class="h-line">发后保持面板<switch checked="{{propPrefs.keep}}" color="#2d5bff" data-prop="keep" bindchange="propSetting"/></label>
+            <view class="h-line" bindtap="editProps">{{propDot != null ? '继续编辑' : '编辑常用互动'}} ›</view></block>
           <button class="h-menu" bindtap="open" data-sheet="log">行动记录</button>
           <button class="h-menu" bindtap="open" data-sheet="rules">玩法规则与牌型大小</button>
           <button class="h-menu" bindtap="open" data-sheet="settings">牌桌设置</button>
           <button wx:if="{{voiceAvailable}}" class="h-menu" bindtap="enterVoice">房间语音 · {{voice.count}} 人</button>
           <button wx:if="{{canInvite}}" class="h-menu" open-type="share">邀请好友旁观或候补</button>
           <button wx:if="{{host}}" class="h-menu" bindtap="openMemberPanel">成员管理</button>
-          <button wx:if="{{host}}" class="h-menu" bindtap="open" data-sheet="wait">候补名单 · {{waiting.length}}</button>
+          <button wx:if="{{host}}" class="h-menu" bindtap="open" data-sheet="wait">候补名单 · {{waiting.length}}<view wx:if="{{waitUnread}}" class="wait-dot" aria-label="候补有新成员"/></button>
           <button wx:if="{{host && hand.ended && !vote}}" class="h-menu" data-action="return" bindtap="action">返回等待室</button>
           <button class="h-menu" bindtap="goHome">暂离，返回首页</button>
           <button wx:if="{{leaving}}" class="soft spaced" data-action="undoLeave" bindtap="action">撤销离座</button>
@@ -131,7 +134,10 @@
         <block wx:elif="{{sheet === 'wait'}}">
           <view class="hint">空位 {{limit - count}} 个 · 按候补顺序入座</view>
           <button class="h-line" wx:for="{{waiting}}" wx:key="id" data-id="{{item.id}}" bindtap="togglePick" disabled="{{!hand.ended || !!vote}}">
-            <text>{{index + 1}}</text><text class="h-grow">{{item.name}}</text><text>{{picked[item.id] ? '已选中' : '候补中'}}</text>
+            <text>{{index + 1}}</text>
+            <view wx:if="{{waitNew[item.id]}}" class="h-grow wait-name"><view>{{item.name}}</view><view class="wait-new">新加入</view></view>
+            <text wx:else class="h-grow">{{item.name}}</text>
+            <text>{{picked[item.id] ? '已选中' : '候补中'}}</text>
           </button>
           <view wx:if="{{!waiting.length}}" class="h-summary">暂无候补</view>
         </block>

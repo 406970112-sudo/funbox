@@ -10,6 +10,7 @@ const { inviteFrom } = require("../../../utils/holdem-link");
 const { watchTableArt } = require("../table/art");
 const { HoldemVoice } = require("./voice");
 const { lobbyInvite } = require("../shared/table-tools");
+const { emptyWaitNotice, syncWaitNotice, tickWaitNotice } = require("../shared/wait-notice");
 const { HoldemAudio } = require("./audio");
 const { project } = require("./view");
 const haptics = require("../../../utils/haptics");
@@ -44,6 +45,7 @@ function superseded(cmd, room) {
   }
 }
 const clean = {
+  ...emptyWaitNotice,
   mode: "entry", hand: null, members: [], self: null, final: null, vote: null, statement: null,
   host: false, viewer: false, code: "", password: "", title: "", history: [], detail: null, rooms: [],
   memberList: null, memberChoice: null, summary: null, waiting: [], failedAvatars: {}, online: false,
@@ -108,7 +110,7 @@ const lifecycle = {
       this.link = this.resumeTarget = this.recordTarget = null;
       this.setData({ draft: newDraft(), inviteName: "", tab: "create" });
     }
-    const api = this.api = bindAPI(this);
+    const api = this.api = this.room && this.api?.walletPinned?.() ? this.api : bindAPI(this);
     this.unbind = bindPageTheme(this);
     this.unbindArt = watchTableArt(this, { share: "holdem/share" });
     recordRecentTool("holdem");
@@ -139,6 +141,7 @@ const lifecycle = {
     if (this.room && !this.room.final) return this.sync(true);
   },
   onHide() {
+    this.hideProps();
     this.active = false;
     this.seq++;
     clearInterval(this.timer);
@@ -151,7 +154,7 @@ const lifecycle = {
     this.pauseTableChat();
     this.chat.pause();
     this.audio.stop(true);
-    this.setData({ busy: false, online: false, voicePanel: false, sheet: "", moreOpen: false, editHeight: 0 });
+    this.setData({ busy: false, online: false, voicePanel: false, sheet: "", moreOpen: false, editHeight: 0, waitFlash: null });
   },
   onUnload() {
     if (this.active) this.onHide();
@@ -196,6 +199,8 @@ const lifecycle = {
   tick() {
     const room = this.room;
     if (!room || room.final || !this.live()) return;
+    this.updateProps();
+    tickWaitNotice(this);
     this.chat.guideTick();
     const deadline = room.rematch?.deadline || room.hand?.deadline;
     const now = Date.now() + this.offset;
@@ -463,6 +468,7 @@ const lifecycle = {
       this.fxEnd = setTimeout(() => { if (this.active) this.setData({fx:null}); }, 900);
     } else if (!h || replay) patch.fx = null;
     if (!old || old.voiceEpoch !== r.voiceEpoch) patch.failedAvatars = {};
+    syncWaitNotice(this, patch, old, replay);
     this.setData(patch, () => {
       if (lobbyInvite(r) && !this.data.qrImage && this.room === r) this.loadInviteCode();
     });

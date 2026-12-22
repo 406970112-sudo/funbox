@@ -1,6 +1,7 @@
+<import src="/templates/board-avatar.wxml" />
 <view class="reply card">
   <view class="row reply-head">
-    <image class="face" src="{{players[1].image}}" data-index="1" binderror="avatarError" />
+    <template is="board-avatar" data="{{player:players[1], i:1}}" />
     <view class="reply-info">
       <view class="row reply-title">
         <text wx:if="{{offer.mine}}">已邀请</text><text class="ellipsis">{{players[1].name}}</text><text>{{offer.mine ? '再来一局' : offer.action === 'rematch' ? '邀请你再来一局' : offer.action === 'undo' ? '申请悔棋' : '向你求和'}}</text>

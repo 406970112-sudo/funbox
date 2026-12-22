@@ -1,0 +1,9 @@
+.prop-anchor{position:relative;flex:none}
+.prop-anchor.prop-focus{border-radius:50%;outline:2px solid #ffcb41;outline-offset:2px;box-shadow:0 0 0 2px #fff,0 0 0 5px #e9a4214a}
+.prop-login{color:#2456dd;font-size:23rpx;line-height:1.5;font-weight:600;white-space:nowrap}
+.prop-history{font-size:23rpx;color:#62728a;max-height:180rpx;overflow-y:auto}
+.prop-setting{padding:12rpx 0}
+.hit-bomb,.hit-egg,.hit-splash,.hit-tomato,.hit-chicken,.hit-hurry{animation:prop-shake .12s 3}
+.hit-rose,.hit-cappuccino,.hit-cheers,.hit-catch,.hit-heart,.hit-tea{animation:prop-bump .46s}
+@keyframes prop-shake{25%{transform:translateX(-4px) rotate(-7deg)}75%{transform:translateX(4px) rotate(7deg)}}
+@keyframes prop-bump{50%{transform:translateY(-6px) scale(1.08)}}

@@ -53,7 +53,9 @@
           role="button"
         >
           <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
-          <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-meetup-icon" src="zombie/entry.png" fallback="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-meetup-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+            <view class="zombie-placeholder"></view>
+          </fb-asset>
           <image wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon" src="/assets/icons/gomoku.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
           <image wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />

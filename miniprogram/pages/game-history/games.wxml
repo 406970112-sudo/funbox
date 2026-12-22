@@ -70,24 +70,27 @@
       <view wx:elif="{{replay && replay.id === item.id}}" class="replay">
         <block wx:if="{{item.gameType === 'xiangqi'}}">
           <view class="replay-chess" aria-label="象棋复盘，第 {{replay.step}} 手">
-            <view><template is="xiangqi-board" data="{{cells:replay.cells}}" /></view>
+            <view><template is="xiangqi-board" data="{{cells:replay.cells, wood:'gomoku/maple.jpg', disks:'xiangqi/disks.png'}}" /></view>
           </view>
           <view class="replay-notation">{{replay.notation}}</view>
         </block>
         <view wx:else class="replay-board" aria-label="五子棋复盘，第 {{replay.step}} 手">
+          <fb-asset class="replay-maple" src="gomoku/maple.jpg" mode="aspectFill" fallback="" />
           <block wx:for="{{replay.axis}}" wx:for-item="offset" wx:key="*this">
             <view class="board-line board-row" style="top:{{offset}}%;"></view>
             <view class="board-line board-column" style="left:{{offset}}%;"></view>
           </block>
+          <view wx:for="{{replay.stars}}" wx:for-item="star" wx:key="point" class="replay-star" style="left:{{star.x}}%;top:{{star.y}}%;"></view>
           <block wx:for="{{replay.stones}}" wx:for-item="stone" wx:for-index="order" wx:key="point">
-            <view wx:if="{{order < replay.step}}" class="replay-stone {{stone.black ? 'stone-black' : 'stone-white'}} {{order + 1 === replay.step ? 'last-stone' : ''}}"
+            <view wx:if="{{order < replay.step}}" class="replay-stone {{stone.winning && replay.step === item.moves.length ? 'winning' : ''}} {{stone.black ? 'stone-black' : 'stone-white'}} {{order + 1 === replay.step ? 'last-stone' : ''}}"
               style="left:{{stone.x}}%;top:{{stone.y}}%;"></view>
           </block>
         </view>
-        <slider class="replay-slider" min="0" max="{{item.moves.length}}" value="{{replay.step}}" bindchange="seekReplay"
+        <slider class="replay-slider" min="0" max="{{item.moves.length}}" value="{{replay.step}}" bindchanging="previewReplay" bindchange="seekReplay"
           activeColor="#2d5bff" backgroundColor="#e1e8f3" block-size="18" aria-label="选择复盘手数" />
         <view class="game-row replay-steps">
           <button class="step-button" disabled="{{!replay.step}}" data-delta="-1" bindtap="seekReplay">上一手</button>
+          <button class="step-button" bindtap="playHistory">{{autoplay ? '暂停' : '播放'}}</button>
           <text>{{replay.step}} / {{item.moves.length}} 手</text>
           <button class="step-button" disabled="{{replay.step === item.moves.length}}" data-delta="1" bindtap="seekReplay">下一手</button>
         </view>

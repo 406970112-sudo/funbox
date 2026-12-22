@@ -262,8 +262,10 @@ module.exports = function installLoop(game) {
     if (game.chief && game.chief.hp > 0 && game.chief.hp < game.chief.max * 0.5 && !game.chief.angry) {
       game.chief.angry = true
       game.chief.v *= 1.4
+      const volley = (game.chief.pose.volley = [])
       if (game.chief.n === 32) {
         game.message('蘑菇女王发怒，离开脚下毒池', 1.8)
+        volley.push({ form: 'pool', at: game.elapsed, angle: game.bearing(game.chief, p), windup: 0.3, recovery: 0.3 })
         for (let i = -1; i <= 1; i++)
           game.threats.push({
             acid: true,
@@ -276,12 +278,19 @@ module.exports = function installLoop(game) {
           })
       } else {
         game.message('连环重拳！冲出红圈', 1.8)
-        for (let k = 0; k < 3; k++)
-          smashes.push({
+        const interval = 0.37, recovery = 0.19
+        for (let k = 0; k < 3; k++) {
+          const target = {
             x: p.x + game.facingX * 73 * k,
             y: p.y + game.facingY * 73 * k,
-            t: 0.9 + k * 0.37
+            t: 0.9 + k * interval
+          }
+          smashes.push(target)
+          volley.push({
+            form: 'cone', at: game.elapsed + target.t, angle: game.bearing(game.chief, target),
+            side: k === 1 ? -1 : 1, windup: k ? interval - recovery : target.t, recovery
           })
+        }
       }
     }
     if (game.battle && game.chief && game.chief.hp <= 0) {

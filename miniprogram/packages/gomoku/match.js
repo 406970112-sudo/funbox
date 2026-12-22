@@ -1,15 +1,19 @@
-const { GOMOKU_BOARD_SIZE: size, createEmptyGomokuBoard, chooseAiMove, getWinningLine } = require("./engine");
+const { GOMOKU_BOARD_SIZE: size, createEmptyGomokuBoard, chooseAiMove, chooseAiMoveAsync, getWinningLine } = require("./engine");
 
 const color = index => index % 2 === 0 ? "black" : "white";
 const turn = game => (game.black + game.moves.length) % 2;
 const canPlay = game => game.phase === "playing" && turn(game) === game.me;
 const canUndo = game => game.phase === "playing" && game.moves.length > (game.me === game.black ? 0 : 1);
 
-function localGame(form, now, previous) {
-  const black = form.first === "random" ? Math.floor(Math.random() * 2) : Number(form.first === "guest");
+function localGame(form, now, previous, restart = false) {
+  const first = previous?.first || form.first || "host";
+  let black = Number(first === "guest");
+  if (restart && previous) black = previous.black;
+  else if (first === "random") black = Math.floor(Math.random() * 2);
+  else if (previous) black = 1 - previous.black;
   return {
-    phase: "playing", mode: "ai", seconds: form.seconds, level: form.level,
-    round: previous ? previous.round + 1 : 1, score: previous ? [...previous.score] : [0, 0],
+    phase: "playing", mode: "ai", seconds: form.seconds, level: form.level, first,
+    round: previous ? previous.round + (restart ? 0 : 1) : 1, score: previous ? [...previous.score] : [0, 0],
     members: [{ name: form.name || "我" }, { name: "小橘" }],
     me: 0, black, moves: [], elapsed: [0, 0], startedAt: now, winner: -1,
   };
@@ -24,6 +28,12 @@ function board(game) {
 function suggest(game, level) {
   const p = chooseAiMove(board(game), level, { aiStone: color(game.moves.length) });
   return p ? p.row * size + p.col : -1;
+}
+
+async function suggestAsync(game, level, isCurrent) {
+  if (!isCurrent()) return -1;
+  const p = await chooseAiMoveAsync(board(game), level, { aiStone: color(game.moves.length), isCurrent });
+  return p && isCurrent() ? p.row * size + p.col : -1;
 }
 
 function winningLine(game) {
@@ -78,4 +88,4 @@ function localAction(game, action, now, point) {
   }
 }
 
-module.exports = { size, color, turn, canPlay, canUndo, localGame, clocks, localAction, expire, suggest, winningLine };
+module.exports = { size, color, turn, canPlay, canUndo, localGame, clocks, localAction, expire, suggest, suggestAsync, winningLine };

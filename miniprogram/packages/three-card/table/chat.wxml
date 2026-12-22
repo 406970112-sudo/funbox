@@ -61,21 +61,6 @@
   </view>
 </block>
 
-<view wx:if="{{chatRecipient && !sheet && !duel && !chatOpen}}" class="chat-float-mask" catchtap="closeChatReactions" catchtouchmove="noop">
-  <view class="chat-interact" catchtap="noop">
-    <view class="chat-interact-title">
-      <text>与{{chatRecipient.name}}互动</text>
-      <button wx:if="{{holdem && mode !== 'lobby'}}" catchtap="chatMemberProfile">牌友详情 ›</button>
-      <button class="chat-close" catchtap="closeChatReactions" aria-label="关闭互动">×</button>
-    </view>
-    <view class="chat-interact-list">
-      <button wx:for="{{chatReactions}}" wx:key="sticker" data-sticker="{{item.sticker}}" bindtap="sendChatReaction" hover-class="chat-pressed">
-        <template is="chat-art" data="{{art,n:item.sticker}}"/><text>{{item.text}}</text>
-      </button>
-    </view>
-  </view>
-</view>
-
 <view wx:if="{{chatPeek && (chatQuickOpen || chatOpen) && !sheet}}" class="chat-float-mask" catchtap="clearChatPeek" catchtouchmove="noop">
   <view class="chat-peek" catchtap="noop">
     <button class="chat-close" catchtap="clearChatPeek" aria-label="关闭预览">×</button>
@@ -154,7 +139,8 @@
                   <text wx:if="{{item.id === chatDivider}}" class="chat-new" aria-label="以下是新消息">新消息</text>
                 </view>
                 <view class="chat-bubble-row">
-                  <view wx:if="{{item.sticker}}" class="chat-sticker" aria-role="button" data-id="{{item.id}}" catchtap="toggleChatDetail" aria-label="{{chatMeta[item.id].reaction || chatStickers[item.sticker-1]}}">
+                  <view wx:if="{{item.chatTarget != null}}" class="chat-words">{{chatMeta[item.id].reaction}}</view>
+                  <view wx:elif="{{item.sticker}}" class="chat-sticker" aria-role="button" data-id="{{item.id}}" catchtap="toggleChatDetail" aria-label="{{chatMeta[item.id].reaction || chatStickers[item.sticker-1]}}">
                     <template is="chat-art" data="{{art,n:item.sticker}}"/>
                     <text>{{chatMeta[item.id].reaction || (chatDetail === item.id ? chatStickerDetails[item.sticker-1] : chatStickers[item.sticker-1])}}</text>
                   </view>

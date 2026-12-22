@@ -1,5 +1,7 @@
+@import "/templates/prop-icon.wxss";
 @import "/templates/theme-art.wxss";
 @import "./sign-effect.wxss";
+@import "./tasks.wxss";
 page { background:var(--fb-canvas);color:var(--fb-ink);padding-bottom:env(safe-area-inset-bottom); }
 .line { display:flex;align-items:center;gap:14rpx; }
 .grow { flex:1;min-width:0; }
@@ -112,3 +114,14 @@ page { background:var(--fb-canvas);color:var(--fb-ink);padding-bottom:env(safe-a
 .trial-note { margin-top:20rpx;color:var(--fb-muted);font-size:24rpx;text-align:center; }
 .empty { padding:110rpx 20rpx;text-align:center; }
 .empty image { display:block;width:152rpx;height:152rpx;margin:0 auto 26rpx; }
+
+.prop-card .prop-icon{font-size:150rpx}
+.prop-detail{text-align:center;padding:36rpx 30rpx}
+.prop-demo{height:320rpx;font-size:320rpx;line-height:1;margin-bottom:26rpx}
+.prop-detail .section-title{justify-content:center;margin:16rpx}
+.games{margin:24rpx auto;color:#2d5bff;font-size:25rpx}
+.prop-detail-price{font-size:28rpx;font-weight:bold;margin-top:50rpx}
+.prop-detail .cta{margin:24rpx auto;width:95%}
+.prop-film{position:relative;overflow:hidden;margin:auto;width:320rpx;height:320rpx}
+.prop-strip{position:absolute;width:800%;height:100%;left:0;animation:prop-demo 1.5s steps(8,end)}
+@keyframes prop-demo{to{transform:translateX(-100%)}}

@@ -197,7 +197,7 @@ test("人机执白会应手，提示不算点选，悔棋回到本人落子前�
   await page.onShow();
   page.data.draft = { ...page.data.draft, first:"host", mode:"ai", level:"easy", seconds:30 };
   page.start();
-  page.hint();
+  await page.hint();
   assert.equal(page.data.hint, 112);
   tap(page, 112);
   assert.equal(page.data.step, 0);
@@ -277,9 +277,10 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
   assert.equal(page.data.players[1].name, "等待好友");
   assert.equal(page.data.localQr, true);
   let copied;
-  wx.setClipboardData = ({ data }) => { copied = data; };
+  wx.setClipboardData = ({ data, success }) => { copied = data; success(); };
   page.copyCode();
-  assert.equal(copied, room.code);
+  assert.equal(copied, "房间码 702000 密码 012345");
+  assert.equal(page.data.toastText, "已复制房间码和密码");
   await page.showQr();
   assert.equal(page.data.sheet, "qr");
   assert.equal(page.data.localQr, true);
@@ -301,6 +302,8 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
   assert.equal(page.data.owner, false);
   assert.equal(page.data.roomPassword, "");
   assert.equal(page.data.players[0].name, "南");
+  page.copyCode();
+  assert.equal(copied, room.code);
 
   const wxml = fs.readFileSync(path.join(root, "packages/gomoku/table/index.wxml"), "utf8");
   assert.match(wxml, /region.type === 'seats'[\s\S]*src="\/templates\/board-lobby.wxml"/);
@@ -426,7 +429,7 @@ test("发现、搜索和最近使用共用主包内的透明五子棋插画，�
   assert.ok(Math.min(black, white) > width * height * .005);
 });
 
-test("首页无独立棋局卡片，发现和最近使用兼容主题，离线棋盘资源随包可用", () => {
+test("首页无独立棋局卡片，发现和最近使用兼容主题，棋盘使用在线木纹和本地绘制的棋子", () => {
   execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.resolve(root, "../scripts/sync-mini-gomoku.cjs"), "--check"]);
   const file = name => fs.readFileSync(path.resolve(root, name), "utf8");
   const { featureView } = require("../packages/admin/utils/feature");
@@ -449,19 +452,12 @@ test("首页无独立棋局卡片，发现和最近使用兼容主题，离线�
     const { data } = PNG.sync.read(fs.readFileSync(path.join(root, icon)));
     assert.ok(data.some((v,i) => i % 4 === 0 && v < 110 && data[i+3] > 200));
   }
-  const dir = "packages/gomoku/art";
-  assert.ok(packOptions.include.some(item => item.value === dir));
-  for (const asset of ["pieces.png","maple.jpg","invite.jpg","girl-braids.jpg","cat.jpg","move.wav"]) {
-    const name = dir + "/" + asset;
-    assert.ok(!packOptions.ignore.some(rule => name === rule.value || name.startsWith(rule.value + "/")));
-    const bytes = fs.readFileSync(path.join(root, name));
-    if (name.endsWith(".png")) assert.equal(PNG.sync.read(bytes).width, 736);
-    if (name.endsWith(".jpg")) {
-      assert.equal(bytes.readUInt16BE(0), 0xffd8);
-      assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9);
-    }
-    if (name.endsWith(".wav")) assert.equal(bytes.toString("ascii",8,12),"WAVE");
-  }
+  assert.ok(!packOptions.include.some(o => o.value === "packages/gomoku/art"));
+  const boardPage = file("packages/gomoku/table/index.wxml");
+  assert.doesNotMatch(boardPage, /packages\/\w+\/art\//);
+  assert.match(boardPage, /gomoku\/maple.jpg/);
+  assert.match(boardPage, /fb-asset/);
+  assert.match(file("packages/gomoku/table/index.wxss"), /radial-gradient/);
 });
 
 function friendGame(extra = {}) {
@@ -669,4 +665,204 @@ test("接收再战邀请时不停回放，服务端确认后停止，继承累�
   assert.equal(page.data.replaying, false);
   assert.equal(page.data.step, 0);
   assert.equal(page.data.score, "0 : 1");
+});
+
+test("单点练习存档保留用时和选项，离开、覆盖和重开不会误改先手", async t => {
+  const { page, storage } = mount(t);
+  let alert;
+  wx.enableAlertBeforeUnload = options => { alert = options.message; };
+  wx.disableAlertBeforeUnload = () => { alert = ""; };
+  await page.onShow();
+  page.switchMode(event({ mode:"join" }));
+  page.choose(event({field:"first", value:"host"}));
+  page.choose(event({field:"seconds", value:"30"}));
+  page.setPreference({ ...event({key:"confirm"}), detail:{value:false} });
+  const settings = storage.get("funbox.gomoku.settings.v1");
+  assert.equal(settings.seconds, 30);
+  assert.equal(settings.mode, "ai");
+  assert.equal(settings.confirm, false);
+  assert.equal(settings.password, undefined);
+  page.start();
+  assert.ok(alert);
+  tap(page, 112);
+  assert.deepEqual(page.game.moves, [112]);
+  page.local("move", 97);
+  page.game.startedAt -= 9000;
+  page.showConfirmation("quit");
+  page.commitAction();
+  assert.equal(alert, "");
+  assert.equal(page.data.resumePractice, true);
+  page.start();
+  assert.equal(page.data.confirmation.action, "overwrite");
+  page.setData({ sheet:"", confirmation:null });
+  page.resumeLocal();
+  assert.deepEqual(page.game.moves,[112,97]);
+  assert.ok(page.data.remaining <= 21 && page.data.remaining >= 20);
+  page.showConfirmation("restart");
+  page.commitAction();
+  assert.equal(page.game.black,0);
+  assert.equal(page.game.round,1);
+  assert.deepEqual(page.game.moves,[]);
+  page.local("resign");
+  page.back();
+  assert.equal(page.data.resumePractice,false);
+});
+
+test("提交失败先核对棋局，同版本解除待确认且保留预选，不重复提交", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const g = friendGame();
+  page.showGame(g);
+  let calls = 0;
+  page.api.send = async payload => {
+    if (payload.action === "sync") return { ...g, now:Date.now() };
+    calls++;
+    throw Object.assign(Error("timeout"),{isNetworkError:true});
+  };
+  tap(page, 3);
+  const task = tap(page, 3);
+  assert.equal(page.data.pendingPoint,3);
+  assert.equal(page.data.count,0);
+  await task;
+  tap(page,4); tap(page,4);
+  assert.equal(calls,1);
+  assert.equal(page.data.pendingPoint,3);
+  await page.sync();
+  assert.equal(page.data.pendingPoint,-1);
+  assert.equal(page.data.selected,3);
+  assert.equal(page.data.canPlay,true);
+});
+
+test("缩放手拖后可回到上次绑定的原点，提示计算不能覆盖新预选", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  page.data.draft = { ...page.data.draft, mode:"ai", first:"host" };
+  page.start();
+  tap(page,0);
+  page.zoomBoard();
+  page.onPan({ detail:{x:-200,y:-50,source:"touch"} });
+  const writes = [];
+  const set = page.setData.bind(page);
+  page.setData = (patch,cb) => { if ("x" in patch) writes.push(patch.x); set(patch,cb); };
+  page.layoutBoard(true);
+  assert.deepEqual(writes.slice(-2),[-200,0]);
+  const pending = page.hint();
+  tap(page,1);
+  await pending;
+  assert.equal(page.data.selected,1);
+  assert.equal(page.data.hint,-1);
+});
+
+test("拖到边界只提示可继续移动的方向，惯性滑停不落子，重开清空空盘预选", async t => {
+  const {page} = mount(t);
+  await page.onShow();
+  page.data.draft = {...page.data.draft, mode:"ai", first:"host"};
+  page.start();
+  page.zoomBoard();
+  page.onPan({detail:{x:0,y:0,source:"friction"}});
+  assert.equal(page.data.panEdges,"east south");
+  page.touchStart({touches:[{clientX:2,clientY:2}]});
+  tap(page,0);
+  assert.equal(page.data.selected,-1);
+  page.zoomBoard();
+  page.touchStart({touches:[{clientX:2,clientY:2}]});
+  tap(page,0);
+  assert.equal(page.data.selected,0);
+  page.showConfirmation("restart");
+  page.commitAction();
+  assert.equal(page.data.selected,-1);
+});
+
+test("预选轮询与明确拒绝不会吞掉落点，超时后以服务端新版本为准", async t => {
+  const {page} = mount(t);
+  await page.onShow();
+  const g = friendGame();
+  page.showGame(g);
+  let finish;
+  page.api.send = () => new Promise(resolve=>{finish=resolve;});
+  const old = page.sync();
+  tap(page,5);
+  let reject;
+  page.api.send = () => new Promise((_,fail)=>{reject=fail;});
+  const move = tap(page,5);
+  finish({...g,now:Date.now()});
+  await old;
+  assert.equal(page.data.pendingPoint,5);
+  reject({statusCode:400,code:"score_invalid_input"});
+  await move;
+  assert.equal(page.data.pendingPoint,-1);
+  assert.equal(page.data.selected,5);
+  page.api.send = async () => {throw {isNetworkError:true};};
+  await tap(page,5);
+  assert.equal(page.data.pendingPoint,5);
+  page.api.send = async () => ({...g,version:4,moves:[5],now:Date.now()});
+  await page.sync();
+  assert.equal(page.data.pendingPoint,-1);
+  assert.equal(page.data.selected,-1);
+  assert.equal(page.data.count,1);
+  assert.equal(page.data.canPlay,false);
+});
+
+test("续练按身份隔离，非法偏好回到默认值，登录后不会续上游客棋局", async t => {
+  const {page,storage} = mount(t);
+  storage.set("funbox.gomoku.settings.v1",{mode:"local",level:"other",first:"red",seconds:90,confirm:"no"});
+  await page.onShow();
+  assert.equal(page.data.confirm,true);
+  assert.equal(page.data.draft.mode,"friend");
+  assert.equal(page.data.draft.level,"medium");
+  assert.equal(page.data.draft.first,"random");
+  assert.equal(page.data.draft.seconds,0);
+  page.data.draft = {...page.data.draft,mode:"ai",first:"host"};
+  page.start();
+  page.local("move",112);
+  page.onHide();
+  storage.set("accessToken","a");
+  storage.set("funboxUser",{id:"a"});
+  await page.onShow();
+  assert.equal(page.data.resumePractice,false);
+  page.onHide();
+  storage.delete("accessToken");
+  storage.delete("funboxUser");
+  await page.onShow();
+  assert.equal(page.data.resumePractice,true);
+  page.resumeLocal();
+  assert.deepEqual(page.game.moves,[112]);
+});
+
+test("过期好友房间不会挡住续练，未过期仍优先回桌", async t => {
+  const {page,storage} = mount(t);
+  await page.onShow();
+  page.data.draft = {...page.data.draft,mode:"ai",first:"host"};
+  page.start();
+  page.local("move",112);
+  storage.set(page.api.storage,{code:"664411",idleUntil:Date.now()-1000});
+  page.toEntry();
+  assert.equal(page.data.resumeCode,"");
+  assert.equal(page.data.resumePractice,true);
+  storage.set(page.api.storage,{code:"664411",idleUntil:Date.now()+180000});
+  page.toEntry();
+  assert.equal(page.data.resumeCode,"664411");
+});
+
+test("好友入座只在房主端提醒一次，分享封面从在线清单获取且不携带密码", async t => {
+  const {page} = mount(t);
+  await page.onShow();
+  const cues = [];
+  wx.vibrateShort = ({type}) => cues.push(type);
+  page.audio.play = cue => cues.push(cue);
+  const room = {phase:"waiting", code:"702000", title:"好友棋局", invite, first:"host",
+    me:0, members:[{name:"北"}], moves:[], seconds:0, idleUntil:Date.now()+600000};
+  let version = 0;
+  page.api.send = async ({action}) => {
+    if (action === "qr") throw new Error("备用码");
+    return {...structuredClone(room), version:++version, now:Date.now()};
+  };
+  await page.command("create",{password:"011223"});
+  const share = page.onShareAppMessage();
+  assert.match(share.imageUrl,/^https:\/\/xwhub\.cn\/miniprogram\/gomoku\/invite\.[0-9a-f]{40}\.jpg$/);
+  assert.ok(!JSON.stringify(share).includes("011223"));
+  room.members.push({name:"南"});
+  await page.sync();
+  await page.sync();
+  assert.deepEqual(cues,["light","on"]);
 });

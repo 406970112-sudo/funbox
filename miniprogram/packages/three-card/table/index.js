@@ -25,11 +25,12 @@ const { configMethods, emptyConfig } = require("./config");
 const { betRules, ruleFor, betLimits, validRaise, raiseSelection } = require("./betting");
 const { project, preview, roundDetail, countdown, score } = require("./view");
 const { memberMethods, battleRoster } = require("../../../utils/room-members");
+const { emptyWaitNotice, readWaitNotice, syncWaitNotice, tickWaitNotice } = require("../shared/wait-notice");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const dataset = (e) => e.currentTarget.dataset;
-const emptyWait = { wait: null, waitExit: false, picked: {}, pickedCount: 0 };
+const emptyWait = { ...emptyWaitNotice, wait: null, waitExit: false, picked: {}, pickedCount: 0 };
 function duelChoice(hand, id) {
   const target = hand.targets.length === 1 ? hand.targets[0] : hand.targets.find(p => p.id === id);
   return target ? { target: target.i, id: target.id, name: target.name } : { target: -1 };
@@ -131,9 +132,9 @@ Page(
           label: "局末亮牌",
           paragraphs: [
             "本局结束后，你可以在「本局结果」查看自己的牌，即使一直闷牌或已出局。旁观和候补玩家看不到手牌。",
-            "中途一对一比牌只公布胜负。局末，只有比赢的人能看对手的牌。即使你后来弃牌或出局，仍能看自己直接比赢的对手的牌。",
+            "中途一对一比牌只公布胜负。本局结束后，无论输赢，比牌双方都能看到对方的牌，即使后来弃牌或出局也不例外。",
             "最后两人一对一比牌结束本局，双方都向本局所有玩家亮牌。全场比牌时，所有参加最终比牌的人都亮牌。已弃牌或出局的玩家也能看到这些牌。",
-            "主动弃牌和超时弃牌都不亮牌。如果最后一位对手弃牌，赢家也不亮牌。历史战绩不保留手牌。",
+            "主动弃牌或超时弃牌都不会向全桌亮牌。如果最后一位对手弃牌，赢家也不会向全桌亮牌。历史战绩不保留手牌。",
           ],
         },
       ],
@@ -201,7 +202,7 @@ Page(
       this.unbind = bindPageTheme(this);
       this.unbindArt = watchTableArt(this, { chips: "chips" });
       recordRecentTool("threeCard");
-      const api = session(this._tplPlacement);
+      const api = this.room && this.api?.walletPinned?.() ? this.api : session(this._tplPlacement);
       if (this.api && (this.api.token !== api.token || !this.api.current())) {
         this.chat?.leave();
         this.releaseCode();
@@ -266,6 +267,7 @@ Page(
       }
     },
     onHide() {
+      this.hideProps();
       this.active = false;
       this.pauseTableChat();
       this.chat?.pause();
@@ -283,6 +285,7 @@ Page(
       this.dirty = false;
       this.setData({
         sheet,
+        waitFlash: null,
         banners: [],
         pendingDuels: {},
         online: false,
@@ -291,6 +294,7 @@ Page(
       });
     },
     onUnload() {
+      this.hideProps();
       this.broadcasts?.stop();
       this.resetTableChat();
       this.audio?.stop();
@@ -298,7 +302,7 @@ Page(
       this.releaseCode();
     },
     live(seq = this.seq) {
-      return this.active && this.seq === seq && this._tplRuntime.live() && getAccessToken() === this.api.token;
+      return this.active && this.seq === seq && this._tplRuntime.live() && (getAccessToken() === this.api.token || this.api.walletPinned?.());
     },
     disconnect() {
       if (this.stopSocket) this.stopSocket();
@@ -344,6 +348,8 @@ Page(
     tick() {
       const deadline = clockDeadline(this.room);
       if (!this.live() || !this.room || this.room.final) return;
+      this.updateProps();
+      tickWaitNotice(this);
       if (!this.resuming) this.chat?.guideTick();
       if (!deadline) return;
       const clock = countdown(deadline, Date.now() + this.offset);
@@ -704,13 +710,22 @@ Page(
             () => Date.now() + this.offset,
           );
         this.broadcasts.enqueue(notices, patch);
-      } else if (h && !this.broadcasts?.timer) {
+      } else if (h && !this.broadcasts?.current) {
         patch.fx = boardEffect(patch.hand, h.events);
         if (patch.hand.ended) this.audio?.endMusic();
       }
+      syncWaitNotice(this, patch, old, resuming);
       const restorePreview = this.data.qrLocal && this.data.sheet && !sheet && !inviteChanged;
-      this.setData(patch, restorePreview ? () => this.drawLocalCode() : undefined);
+      this.renderTable(patch, restorePreview);
       if (inviteChanged && lobbyInvite(room)) this.loadInviteCode();
+    },
+    renderTable(patch, restorePreview) {
+      const item = patch.banners?.[0];
+      if (!item?.flare && !restorePreview) return this.setData(patch);
+      this.setData(patch, () => {
+        if (item?.flare) this.broadcasts.bonusRendered(item);
+        if (restorePreview) this.drawLocalCode();
+      });
     },
     showNotice(item, initial) {
       const hand = initial ? initial.hand : this.data.hand;
@@ -736,7 +751,11 @@ Page(
       }
       // The first frame must land in the same setData as the new snapshot.
       if (initial) Object.assign(initial, update);
-      else this.setData(update);
+      else this.renderTable(update);
+    },
+    onBonusEnd(e) {
+      // 只等整层淡出，忽略翻牌、落筹等子动画。
+      if (e.detail.animationName === "bonus-show") this.skipBonus(e);
     },
     skipBonus(e) {
       const current = this.data.banners[0];
@@ -956,7 +975,7 @@ Page(
     toggleMore() {
       if (this.data.mode === "table" && !this.data.sheet) {
         this.tapTable();
-        this.setData({ moreOpen: !this.data.moreOpen, chatQuickOpen: false });
+        this.setData({ moreOpen: !this.data.moreOpen, chatQuickOpen: false, waitFlash: null });
       }
     },
     toggleRule(e) {
@@ -968,7 +987,9 @@ Page(
       this.setData({ sheet: "" }, () => this.drawLocalCode());
     },
     open(e) {
+      if (this.propInterrupted) return;
       const sheet = dataset(e).sheet;
+      if (sheet === "roomMembers") return this.openMemberPanel();
       if (sheet === "propose" && (!this.data.hand?.canVote || !this.canChooseOpponent())) return;
       if (sheet === "rate" && !this.data.host) return;
       this.deferredResult = "";
@@ -986,7 +1007,7 @@ Page(
         return this.setData({ sheet, raiseButtons, ...raiseSelection(hand, choices[0]), customPrice: "" });
       }
       if (this.data.mode === "table") this.tapTable();
-      const update = { sheet, moreOpen: false, chatQuickOpen: false };
+      const update = { sheet, moreOpen: false, chatQuickOpen: false, waitFlash: null };
       if (sheet === "rules") {
         update.expandedRule = 0;
         update.activeRule = ruleFor((this.room || this.data.draft).betRule);
@@ -1016,10 +1037,13 @@ Page(
       this.cancelWaitExit();
       return this.send("unqueue");
     },
+    memberListVisible() {
+      return readWaitNotice(this);
+    },
     openWaiting() {
       const { host, hand, wait, busy } = this.data;
       if (!host || busy || !hand?.ended || wait.pending || !wait.open || !wait.people.length) return;
-      this.setData({ sheet: "waitPick", picked: {}, pickedCount: 0, moreOpen: false, memberChoice: null });
+      this.setData({ ...readWaitNotice(this), sheet: "waitPick", picked: {}, pickedCount: 0, moreOpen: false, memberChoice: null });
     },
     pickWaiting(e) {
       const id = Number(dataset(e).id);
@@ -1039,6 +1063,7 @@ Page(
       if (this.data.sheet === "waitPick" && this.data.hand?.number === hand.number) return this.send("rematch", { ids });
     },
     action(e) {
+      if (this.propInterrupted) return;
       const { action } = dataset(e);
       if (action === "rematch" && this.data.wait?.open && this.data.wait.people.length) return this.openWaiting();
       if (action === "ready") {
@@ -1050,6 +1075,7 @@ Page(
       return this.send(action);
     },
     danger(e) {
+      if (this.propInterrupted) return;
       return this.confirmExit(dataset(e).action);
     },
     canFold() {
@@ -1091,6 +1117,7 @@ Page(
       this.setData({ customPrice, price: validRaise(this.data.hand, price) ? price : 0 });
     },
     confirmRaise() {
+      if (this.propInterrupted) return;
       const { sheet, hand, price } = this.data;
       if (sheet !== "raise" || !canBet(hand) || !validRaise(hand, price)) return;
       return this.send("raise", { price });
@@ -1100,6 +1127,7 @@ Page(
       return !busy && hand?.canCompare && left > 0 && Date.now() + this.offset < this.room.hand.deadline;
     },
     selectOpponent(e) {
+      if (this.propInterrupted) return;
       const { hand, sheet, moreOpen, chatOpen, voicePanel } = this.data;
       if (sheet || moreOpen || chatOpen || voicePanel || !this.canChooseOpponent()) return;
       const { n } = dataset(e);
@@ -1115,6 +1143,7 @@ Page(
       this.setData({ duel: null });
     },
     compare() {
+      if (this.propInterrupted) return;
       const { duel, hand, sheet } = this.data;
       if (!duel || sheet || !this.canChooseOpponent()) return;
       if (!hand.targets.some(p => p.i === duel.target && p.id === duel.id)) return;

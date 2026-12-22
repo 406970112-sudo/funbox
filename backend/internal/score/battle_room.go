@@ -22,29 +22,32 @@ import (
 )
 
 type BattleCommand struct {
-	Action    string  `json:"action"`
-	Code      string  `json:"code"`
-	Invite    string  `json:"invite"`
-	Password  string  `json:"password"`
-	Title     string  `json:"title"`
-	Name      string  `json:"name"`
-	AvatarURL string  `json:"-"` // Supplied only by the authenticated account.
-	Limit     int     `json:"limit"`
-	Cap       int     `json:"cap"`
-	BetRule   string  `json:"betRule,omitempty"`
-	Version   int64   `json:"version"`
-	RequestID string  `json:"requestId"`
-	Yes       bool    `json:"yes"`
-	Poll      int64   `json:"poll"`
-	Target    *int    `json:"target"`
-	MemberID  int     `json:"memberId"`
-	ChangeID  int64   `json:"changeId,omitempty"`
-	Waitlist  bool    `json:"waitlist,omitempty"`
-	AutoSeat  bool    `json:"autoSeat,omitempty"`
-	HandNo    int     `json:"handNo,omitempty"`
-	IDs       []int   `json:"ids,omitempty"`
-	Price     float64 `json:"price"`
-	Cents     int64   `json:"cents"`
+	PropID           string  `json:"propId,omitempty"`
+	ExpectedUsePrice *int    `json:"expectedUsePrice,omitempty"`
+	TargetSeat       *int    `json:"targetSeat,omitempty"`
+	Action           string  `json:"action"`
+	Code             string  `json:"code"`
+	Invite           string  `json:"invite"`
+	Password         string  `json:"password"`
+	Title            string  `json:"title"`
+	Name             string  `json:"name"`
+	AvatarURL        string  `json:"-"` // Supplied only by the authenticated account.
+	Limit            int     `json:"limit"`
+	Cap              int     `json:"cap"`
+	BetRule          string  `json:"betRule,omitempty"`
+	Version          int64   `json:"version"`
+	RequestID        string  `json:"requestId"`
+	Yes              bool    `json:"yes"`
+	Poll             int64   `json:"poll"`
+	Target           *int    `json:"target"`
+	MemberID         int     `json:"memberId"`
+	ChangeID         int64   `json:"changeId,omitempty"`
+	Waitlist         bool    `json:"waitlist,omitempty"`
+	AutoSeat         bool    `json:"autoSeat,omitempty"`
+	HandNo           int     `json:"handNo,omitempty"`
+	IDs              []int   `json:"ids,omitempty"`
+	Price            float64 `json:"price"`
+	Cents            int64   `json:"cents"`
 
 	VoiceEpoch         int64               `json:"voiceEpoch,omitempty"`
 	ChatAfter          *int64              `json:"chatAfter,omitempty"`
@@ -163,16 +166,15 @@ func (h *BattleHand) visibleCards(viewer int) []bool {
 			visible[seat] = true
 		}
 	}
-	// A duel records the winner in Seat and the loser in Target. Only the
-	// duel immediately followed by the pot award ends the hand.
+	// Both duel participants see each other's cards. Only the duel
+	// immediately followed by the pot award is public to the table.
 	for k, e := range h.Events {
 		if e.Kind != "duel" || e.Seat < 0 || e.Seat >= len(visible) || e.Target < 0 || e.Target >= len(visible) {
 			continue
 		}
-		if k+1 < len(h.Events) && h.Events[k+1].Kind == "pot" {
+		finalDuel := k+1 < len(h.Events) && h.Events[k+1].Kind == "pot"
+		if finalDuel || e.Seat == viewer || e.Target == viewer {
 			visible[e.Seat], visible[e.Target] = true, true
-		} else if e.Seat == viewer {
-			visible[e.Target] = true
 		}
 	}
 	return visible
@@ -693,6 +695,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	if r.Continue.expired(now) || len(r.Scheduled) > 0 || c.Action == "remove" {
 		formerSeats = slices.Clone(r.Actors)
 	}
+	beforeHands := len(r.Records)
 	changed := r.expire(now)
 	if changed {
 		r.WaitBase = 0
@@ -801,6 +804,11 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 		if err = r.persist(ctx, tx, now); err != nil {
 			return empty, nil, err
+		}
+		for _, hand := range r.Records[beforeHands:] {
+			if err = r.recordTask(ctx, tx, hand); err != nil {
+				return empty, nil, err
+			}
 		}
 		for _, previous := range formerSeats {
 			if !slices.Contains(r.Actors, previous) {

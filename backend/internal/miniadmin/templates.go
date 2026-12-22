@@ -362,6 +362,10 @@ func scanRevision(row interface{ Scan(...any) error }) (TemplateRevision, error)
 			}
 		case r.Page == "ledger.overview" && block["type"] == "controls":
 			delete(block, "banquet")
+		case (r.Page == "game.gomoku" || r.Page == "game.xiangqi") && block["type"] == "entry":
+			if block["history"] == nil || block["history"] == "最近牌局" {
+				block["history"] = "历史棋局"
+			}
 		case r.Page == "game.gomoku" && block["type"] == "modes":
 			delete(block, "local")
 		case r.Page == "game.xiangqi" && block["type"] == "seats":

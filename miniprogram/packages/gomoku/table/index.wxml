@@ -1,8 +1,9 @@
+<import src="/templates/board-avatar.wxml" />
 <import src="/templates/template-state.wxml" />
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="/templates/room-create.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" class="gomoku board-game {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="gomoku board-game {{motionClass}} {{roleTheme ? '' : themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
     <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
@@ -24,24 +25,25 @@
                 <text class="hero-title">{{draft.mode === 'friend' ? region.title : '和小橘练一盘棋'}}</text>
                 <text class="hero-desc">{{draft.mode === 'friend' ? region.subtitle : '随时悔棋，卡住了就点提示'}}</text>
               </view>
-              <view class="art entry-art" aria-hidden="true"><image src="/packages/gomoku/art/pieces.png" /></view>
+              <view class="art entry-art" aria-hidden="true"><fb-asset class="board-art" src="{{pieces}}" fallback="" aria-hidden="true"><view class="art-placeholder">{{gameTitle}}</view></fb-asset></view>
             </view>
           </view>
           <view wx:elif="{{region.type === 'modes' && phase === 'entry'}}" class="tabs-wrap{{region.skin}}">
             <button wx:if="{{resumeCode}}" class="soft resume" bindtap="resume" disabled="{{busy}}">继续上次棋局 · {{resumeCode}}　›</button>
+            <button wx:elif="{{resumePractice}}" class="soft resume" bindtap="resumeLocal" disabled="{{busy}}">继续上次练习　›</button>
             <template is="room-mode-tabs" data="{{mode:draft.mode === 'friend' ? 'create' : 'join', createLabel:region.friend, joinLabel:region.ai, roomJoinEntry:'visible'}}" />
           </view>
           <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
             <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
             <view wx:else class="create-card create-options ai-level{{region.skin}}">
-              <view class="create-heading">{{region.level}}<image class="face" src="/packages/gomoku/art/cat.jpg" aria-hidden="true" /></view>
+              <view class="create-heading">{{region.level}}<fb-asset class="face" src="avatars/cat.jpg" fallback="/assets/icons/room-avatar.jpg" aria-hidden="true" /></view>
               <view class="create-choices">
                 <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
               </view>
             </view>
             <view class="create-card match-options">
               <view class="option-row">
-                <text>{{region.first}}</text>
+                <view class="first-side">{{region.first}}<view class="first-color"><view class="first-dot"></view>黑棋先行</view></view>
                 <view class="create-choices">
                   <button wx:for="{{['host','guest','random']}}" wx:key="*this" class="create-choice {{draft.first === item ? 'create-selected' : ''}}" data-field="first" data-value="{{item}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.first === item}}" hover-class="motion-pressed">{{item === 'host' ? '我先手' : item === 'random' ? '随机' : draft.mode === 'ai' ? '小橘先手' : '好友先手'}}</button>
                 </view>
@@ -63,6 +65,7 @@
               <button class="link" data-sheet="join" bindtap="openSheet" disabled="{{busy}}" hover-class="motion-pressed"><image src="/assets/icons/keyboard-clay.png" mode="aspectFit" aria-hidden="true" />{{region.join}}</button>
               <button class="link" bindtap="scan" disabled="{{busy}}" hover-class="motion-pressed"><image src="/assets/icons/scan-clay.png" mode="aspectFit" aria-hidden="true" />扫码加入</button>
             </view>
+            <button wx:if="{{historyEntry && historyEntry !== 'hidden'}}" class="link records" bindtap="openHistory">{{tpl.sections.entry.history}} ›</button>
           </view>
           <block wx:elif="{{region.type === 'seats' && phase === 'waiting'}}">
             <include src="/templates/board-lobby.wxml" />
@@ -78,39 +81,49 @@
       <block wx:if="{{region.type === 'table'}}">
         <view wx:if="{{phase === 'playing'}}" class="top row card {{active === 0 ? 'my-turn' : 'their-turn'}}{{region.skin}}">
           <view wx:for="{{players}}" wx:key="seat" class="side row {{active === index ? 'active' : ''}}">
-            <view class="portrait">
-              <image class="face" src="{{item.image}}" data-index="{{index}}" binderror="avatarError" />
+            <view class="portrait prop-anchor {{propTarget === item.seat ? 'prop-focus' : ''}} hit-{{propHits[item.seat]}}" mark:prop="1" data-prop-seat="{{item.seat}}" bindtap="openBoardProps" aria-label="{{index === 1 && online ? '与' + item.name + '互动' : item.name}}">
+              <template is="board-avatar" data="{{player:item, i:index}}" />
               <view class="stone {{item.color}}"></view>
             </view>
             <view class="identity">
-              <view class="ellipsis">{{item.name}}<text wx:if="{{item.level}}" class="level"> · {{item.level}}</text></view>
+              <view class="ellipsis"><text wx:if="{{online && index === 0 && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">登录 ›</text><block wx:else>{{item.name}}</block><text wx:if="{{item.level}}" class="level"> · {{item.level}}</text></view>
               <view class="time">{{disconnected ? '待同步' : times[index]}}</view>
             </view>
           </view>
           <include src="/templates/board-turn.wxml" />
+          <include src="/templates/board-progress.wxml" />
         </view>
         <block wx:else><include src="/templates/board-summary.wxml" /></block>
 
-        <movable-area class="viewport" style="width:{{area.width}}px;height:{{area.height}}px;">
-          <movable-view class="board" style="width:{{area.board}}px;height:{{area.board}}px;" direction="{{zoom ? 'all' : 'none'}}" x="{{x}}" y="{{y}}" animation="{{false}}" inertia="{{false}}" out-of-bounds="{{false}}" bindchange="onPan" bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchcancel="cancelTouch">
-            <image class="maple" src="/packages/gomoku/art/maple.jpg" mode="aspectFill" />
-            <block wx:for="{{axis}}" wx:key="*this">
-              <view class="line vertical" style="left:{{item}}%"></view>
-              <view class="line horizontal" style="top:{{item}}%"></view>
-            </block>
-            <view class="cells">
-              <view wx:for="{{cells}}" wx:key="id" class="cell {{stones[index].winning ? 'winning' : ''}}" data-point="{{index}}" bindtap="tapCell" aria-label="{{item.label}} {{stones[index] ? (stones[index].color === 'black' ? '黑棋' : '白棋') : selected === index ? '已预选' : '空位'}}">
-                <view wx:if="{{last === index && order}}" class="last-corners" aria-hidden="true"></view>
-                <view wx:if="{{item.star}}" class="star"></view>
-                <view wx:if="{{stones[index]}}" class="stone {{stones[index].color}} {{last === index && phase === 'playing' ? 'last' : ''}}">
-                  <text wx:if="{{order}}" style="font-size:{{area.board * 0.022}}px">{{stones[index].order}}</text>
-                  <view wx:elif="{{last === index}}" class="red-dot"></view>
+        <movable-area class="viewport {{zoom ? panEdges : ''}}" style="width:{{area.width}}px;height:{{area.height}}px;">
+          <movable-view class="board" style="width:{{area.board}}px;height:{{area.board}}px;" direction="{{zoom ? 'all' : 'none'}}" x="{{x}}" y="{{y}}" animation="{{false}}" inertia="{{zoom}}" out-of-bounds="{{false}}" bindchange="onPan" bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchcancel="cancelTouch">
+            <fb-asset class="maple" src="gomoku/maple.jpg" mode="aspectFill" fallback="" />
+            <view class="board-grid" style="inset:{{area.inset}}px;">
+              <block wx:if="{{showCoords}}">
+                <block wx:for="{{axis}}" wx:key="*this">
+                  <text class="coord coord-x" style="left:{{item}}%">{{cells[index].file}}</text>
+                  <text class="coord coord-y" style="top:{{item}}%">{{index + 1}}</text>
+                </block>
+              </block>
+              <block wx:for="{{axis}}" wx:key="*this">
+                <view class="line vertical" style="left:{{item}}%"></view>
+                <view class="line horizontal" style="top:{{item}}%"></view>
+              </block>
+              <view class="cells">
+                <view wx:for="{{cells}}" wx:key="id" class="cell {{stones[index].winning ? 'winning' : ''}}" data-point="{{index}}" bindtap="tapCell" aria-label="{{item.label}} {{stones[index] ? (stones[index].color === 'black' ? '黑棋' : '白棋') : selected === index ? '已预选' : '空位'}}">
+                  <view wx:if="{{last === index && order}}" class="last-corners" aria-hidden="true"></view>
+                  <view wx:if="{{item.star}}" class="star"></view>
+                  <view wx:if="{{stones[index]}}" class="stone {{stones[index].color}} {{last === index && phase === 'playing' ? 'last' : ''}}">
+                    <text wx:if="{{order}}" style="font-size:{{area.board * 0.022}}px">{{stones[index].order}}</text>
+                    <view wx:elif="{{last === index}}" class="red-dot"></view>
+                  </view>
+                  <view wx:elif="{{index === pendingPoint}}" class="stone pending {{next}}"></view>
+                  <view wx:elif="{{index === selected}}" class="pick"><view class="stone {{next}}"></view></view>
+                  <view wx:elif="{{index === hint}}" class="suggest"></view>
                 </view>
-                <view wx:elif="{{index === selected}}" class="pick"><view class="stone {{next}}"></view></view>
-                <view wx:elif="{{index === hint}}" class="suggest"></view>
               </view>
+              <view wx:if="{{stroke}}" class="win-line" style="{{stroke}}"></view>
             </view>
-            <view wx:if="{{stroke}}" class="win-line" style="{{stroke}}"></view>
           </movable-view>
         </movable-area>
       </block>
@@ -120,5 +133,8 @@
     </block>
   </view>
   <include src="/templates/board-sheets.wxml" />
+  <fb-confetti trigger="{{celebrateNonce}}" />
   <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{2000}}" />
 </view>
+
+<fb-prop-stage wx:if="{{tplReady && online}}" id="propStage"/>

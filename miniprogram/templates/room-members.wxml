@@ -23,7 +23,10 @@
           <view class="rm-label">候补 · {{wait.people.length}} 人</view>
           <view wx:for="{{wait.people}}" wx:key="id" class="rm-row">
             <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rm-avatar'}}"/>
-            <view class="rm-copy"><view class="rm-name">{{item.name}}</view><view class="rm-sub">{{hand.ended ? '等待入座' : '本局结束后可邀请'}}</view></view>
+            <view class="rm-copy">
+              <view class="rm-name wait-name"><view>{{item.name}}</view><view wx:if="{{waitNew[item.id]}}" class="wait-new">新加入</view></view>
+              <view class="rm-sub">{{hand.ended ? '等待入座' : '本局结束后可邀请'}}</view>
+            </view>
             <text class="rm-sub">第 {{item.order}} 位</text>
           </view>
           <button wx:if="{{hand.ended && !wait.pending}}" class="rm-action" bindtap="openWaiting">邀请候补入座</button>

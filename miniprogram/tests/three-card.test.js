@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { runInNewContext } = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
@@ -752,6 +753,49 @@ test("跟注或加注立即换人，比牌选人不扣分，连续确认只发�
   assert.equal(sent.at(-1).price, undefined);
 });
 
+test("比牌选人保留全部原座位，只有在局对手高亮，勾选跟随选择并在取消后消失", t => {
+  const page = mountBattle(t);
+  const room = game(5, 2);
+  Object.assign(room.hand, { round: 2, turn: 2 });
+  room.hand.players[4].out = "弃牌";
+  room.hand.players[1].out = "比牌出局";
+  page.receive({ ...room, version: 1, now: 1000 });
+
+  // 读取实际座位循环和标记绑定，避免只检查 hand.others 而漏掉模板切换名单。
+  const markup = read(table + "index.wxml");
+  const board = markup.split('class="board ')[1].split('class="pot"')[0];
+  const countExpr = board.match(/count-{{([^}]+)}}/)[1];
+  const loop = board.match(/wx:for="{{([^}]+)}}"[^>]*class="seat /)[1];
+  const highlight = board.match(/class="seat {{([^}]+)}}/)[1];
+  const check = board.match(/wx:if="{{([^}]+)}}" class="compare-check"/)[1];
+  const self = markup.match(/class="self {{([^}]+)}}/)[1];
+  const choose = n => page.selectOpponent({ currentTarget: { dataset: { n } } });
+  const positions = seats => seats.map(p => [p.i, p.x, p.y]);
+  const original = positions(page.data.hand.others);
+  function verify(available, selected) {
+    const { hand, duel, count } = page.data;
+    assert.equal(runInNewContext(countExpr, { hand, duel, count }), 5);
+    assert.equal(runInNewContext(self, { hand, duel }), duel ? "" : "acting");
+    const seats = runInNewContext(loop, { hand, duel });
+    assert.deepEqual(positions(seats), original);
+    const marked = (expr, value) => seats.filter(item => runInNewContext(expr, { hand, duel, item }) === value).map(p => p.i);
+    assert.deepEqual(marked(highlight, "compare-available"), available);
+    assert.deepEqual(marked(highlight, "compare-selected"), selected);
+    assert.deepEqual(marked(check, true), selected);
+  }
+  verify([], []);
+  choose();
+  verify([3, 0], []);
+  choose(3);
+  verify([0], [3]);
+  choose(4);
+  verify([0], [3]);
+  choose(0);
+  verify([3], [0]);
+  page.cancelCompare();
+  verify([], []);
+});
+
 test("仅剩一位对手时自动选中原座位 0，取消后不扣分、不换人、不重置计时", t => {
   const page = mountBattle(t);
   const room = game(4, 2);
@@ -763,7 +807,7 @@ test("仅剩一位对手时自动选中原座位 0，取消后不扣分、不换
   page.send = (action, fields) => sent.push([action, fields]);
   page.selectOpponent({ currentTarget: { dataset: {} } });
   assert.equal(page.data.hand.others.length, 3);
-  assert.deepEqual(page.data.hand.targets.map(p => [p.i, p.x]), [[0, 50]]);
+  assert.deepEqual(page.data.hand.targets.map(p => [p.i, p.x, p.y]), [[0, 50, 2]]);
   assert.equal(page.data.duel.target, 0);
   page.cancelCompare();
   assert.equal(page.data.duel, null);
@@ -2195,6 +2239,9 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
     if (kind === "bonus") {
       assert.equal(b.value, "+40 分");
       assert.equal(b.flare.tier, "aces");
+      assert.equal(b.duration, ms);
+      page.onBonusEnd(bonusEnd(b.key));
+      continue;
     }
     if (kind === "call") assert.equal(b.value, "4 分");
     assert.equal(timers.size, 1);
@@ -2252,6 +2299,76 @@ test("三档喜钱使用单笔流水和有权查看的牌，半分、非标准�
   }
 });
 
+function bonusEnd(key, animationName = "bonus-show") {
+  return { currentTarget: { dataset: { key } }, detail: { animationName } };
+}
+
+function delayRender(page, ms) {
+  const setData = page.setData.bind(page);
+  page.setData = (patch, done) => {
+    setData(patch);
+    if (done) setTimeout(done, ms);
+  };
+}
+
+test("喜钱首帧渲染慢时，等全屏动画结束才弹出本局结果", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const page = mountBattle(t);
+  const room = { ...game(3), now: Date.now(), version: 1 };
+  page.receive(room);
+  delayRender(page, 1300);
+  const events = [{ kind: "bonus", seat: 1, bonus: "顺金", amount: 10 }];
+  const hand = { ...room.hand, turn: -1, winners: [0], events };
+  page.receive({ ...room, version: 2, hand, records: [hand] });
+  const [run] = page.data.banners;
+  t.mock.timers.tick(1300);
+  t.mock.timers.tick(2399);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.banners[0].key, run.key);
+  page.onBonusEnd(bonusEnd(run.key, "bonus-collect"));
+  assert.equal(page.data.sheet, "");
+  t.mock.timers.tick(1);
+  page.onBonusEnd(bonusEnd(run.key));
+  assert.equal(page.data.sheet, "result");
+  assert.deepEqual(page.data.banners, []);
+});
+
+test("喜钱动画结束事件丢失时，保留完整播放时间后仍能查看结果", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const page = mountBattle(t);
+  const room = { ...game(3), now: Date.now(), version: 1 };
+  page.receive(room);
+  const events = [{ kind: "pot" }, { kind: "bonus", seat: 1, bonus: "AAA", amount: 40 }];
+  const hand = { ...room.hand, turn: -1, winners: [0], events };
+  page.receive({ ...room, version: 2, hand, records: [hand] });
+  t.mock.timers.tick(1870);
+  t.mock.timers.tick(3500);
+  assert.equal(page.data.sheet, "");
+  t.mock.timers.tick(2000);
+  assert.equal(page.data.sheet, "result");
+  assert.deepEqual(page.data.banners, []);
+});
+
+test("跳过顺金后才收到它的渲染回调，不会提前收起下一笔 AAA", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
+  const page = mountBattle(t);
+  const room = { ...game(3), now: Date.now(), version: 1 };
+  page.receive(room);
+  const events = [
+    { kind: "bonus", seat: 1, bonus: "顺金", amount: 10 },
+    { kind: "bonus", seat: 2, bonus: "AAA", amount: 40 },
+  ];
+  const hand = { ...room.hand, turn: -1, winners: [2], events };
+  delayRender(page, 100);
+  page.receive({ ...room, version: 2, hand, records: [hand] });
+  const [run] = page.data.banners;
+  page.skipBonus({ currentTarget: { dataset: { key: run.key } } });
+  t.mock.timers.tick(100);
+  t.mock.timers.tick(3499);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.banners[0].bonus, "AAA");
+});
+
 test("同一时间写入的多笔喜钱依次完整播放，跳过只作用于当前一笔，重复推送和总结算不重播", t => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
   const page = mountBattle(t);
@@ -2278,10 +2395,13 @@ test("同一时间写入的多笔喜钱依次完整播放，跳过只作用于�
   const tap = { currentTarget: { dataset: { key: run.key } } };
   page.skipBonus(tap);
   page.skipBonus(tap);
-  assert.equal(page.data.banners[0].flare.tier, "trips");
+  page.onBonusEnd(bonusEnd(run.key));
+  const [trips] = page.data.banners;
+  assert.equal(trips.flare.tier, "trips");
   t.mock.timers.tick(2849);
   assert.equal(page.data.sheet, "");
   t.mock.timers.tick(1);
+  page.onBonusEnd(bonusEnd(trips.key));
   assert.equal(page.data.sheet, "result");
   assert.deepEqual(page.data.banners, []);
   const final = { rows: hand.players, cents: 10 };
@@ -2483,7 +2603,7 @@ test("每种面值从图集取对应一行，飞行终点和落桌位置一致",
 test("连续跟注只增加对应面值，等待和轮到自己时已落桌筹码不移位", () => {
   const css = read(table + "countdown.wxss");
   for (const target of [".pot", ".flying-chip", ".splash"]) {
-    assert.ok(css.includes(".board:not(.comparing) " + target), "换人时固定底池坐标 " + target);
+    assert.ok(css.includes(".board " + target), "换人和比牌时固定底池坐标 " + target);
   }
   const room = game(3);
   const { events } = room.hand;
@@ -2643,6 +2763,95 @@ const waitingGuests = [
 ];
 const waitEvent = dataset => ({ currentTarget: { dataset } });
 
+test("炸金花各人数牌桌收到新候补都能从短提示直达成员管理", t => {
+  const page = mountBattle(t);
+  for (let n = 3; n <= 8; n++) {
+    const room = { ...game(n), code: String(100000 + n), limit: 8, now: 1000, version: 1 };
+    room.hand.turn = 1;
+    page.receive(room);
+    page.receive({ ...room, version: 2, waitBase: 1, waiting: [waitingGuests[0]] });
+    assert.deepEqual(page.data.waitFlash?.ids, [11], n + " 人桌");
+    page.open(waitEvent({ sheet: "roomMembers" }));
+    assert.equal(page.data.sheet, "roomMembers");
+    assert.equal(page.data.waitFlash, null);
+    assert.equal(page.data.waitUnread, 0);
+    page.closeMemberPanel();
+  }
+});
+
+test("房主只在查看候补时消红点，名单打开期间的新成员直接标注，退出后重排重新提醒", t => {
+  const page = mountBattle(t);
+  const room = { ...game(4), limit: 6, now: 1000, version: 1 };
+  room.hand.turn = 1;
+  const [a, b, c] = waitingGuests;
+  const sync = (version, waiting) => page.receive({ ...room, version, waitBase: 1, waiting });
+  sync(1, []);
+  sync(2, [a]);
+  assert.equal(page.data.waitUnread, 1);
+  assert.equal(page.data.waitFlash.name, a.name);
+  sync(3, [a, b]);
+  assert.deepEqual(page.data.waitFlash.ids, [a.id, b.id]);
+  page.toggleMore();
+  assert.equal(page.data.waitFlash, null);
+  assert.equal(page.data.waitUnread, 2);
+  page.openMemberPanel();
+  assert.equal(page.data.sheet, "roomMembers");
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 11: true, 18: true });
+  sync(4, [a, c]);
+  assert.deepEqual(page.data.waitNew, { 11: true, 24: true });
+  assert.equal(page.data.waitUnread, 0);
+  page.closeMemberPanel();
+  page.openMemberPanel();
+  assert.deepEqual(page.data.waitNew, {});
+  page.closeMemberPanel();
+  sync(5, [c, b]);
+  assert.equal(page.data.waitUnread, 1);
+  assert.equal(page.data.waitFlash.name, b.name);
+  sync(6, [c]);
+  assert.equal(page.data.waitUnread, 0);
+  assert.equal(page.data.waitFlash, null);
+  sync(7, [c, a]);
+  assert.equal(page.data.waitUnread, 1);
+  page.open(waitEvent({ sheet: "roomMembers" }));
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 11: true });
+  page.chooseRoomMember(waitEvent({ id: 2, action: "remove" }));
+  sync(8, [c, a, b]);
+  assert.equal(page.data.waitUnread, 1);
+  page.closeMemberPanel();
+  assert.equal(page.data.sheet, "roomMembers");
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 11: true, 18: true });
+});
+
+test("回到牌桌只提示未看过的候补，不打扰轮到自己的操作，不向其他玩家提示", t => {
+  const page = mountBattle(t);
+  const store = new Map();
+  wx.getStorageSync = key => store.get(key);
+  wx.setStorageSync = (key, value) => store.set(key, value);
+  wx.removeStorageSync = key => store.delete(key);
+  const r = { ...game(4), chatId: "room-a", limit: 6, now: 1000, version: 1 };
+  const [a, b] = waitingGuests;
+  page.receive({ ...r, waiting: [a] });
+  assert.equal(page.data.waitUnread, 1);
+  assert.equal(page.data.waitFlash, null);
+  page.openMemberPanel();
+  page.clearRoom();
+  page.receive({ ...r, waiting: [a] });
+  assert.equal(page.data.waitUnread, 0);
+  page.receive({ ...r, version: 2, waiting: [a, b] });
+  assert.equal(page.data.waitUnread, 1);
+  assert.equal(page.data.waitFlash, null);
+  page.clearRoom();
+  page.receive({ ...r, chatId: "room-b", waiting: [a] });
+  assert.equal(page.data.waitUnread, 1);
+  page.clearRoom();
+  page.receive({ ...r, me: 1, waiting: [a, b] });
+  assert.equal(page.data.waitUnread, 0);
+  assert.equal(page.data.waitFlash, null);
+});
+
 test("局中回房自动取得下一局座位，可提前准备或取消，回到等待页保留准备状态", async t => {
   const page = mountBattle(t);
   const guest = { ...waitingGuests[0], ready: false };
@@ -2746,11 +2955,15 @@ test("候补名单变更不打断原桌弃牌确认，房主只能在空位范�
   await page.confirmExit("fold");
   page.receive({ ...playing, waiting: waitingGuests, waitBase: 3, version: 4 });
   assert.equal(page.data.sheet, "fold");
+  assert.equal(page.data.waitUnread, 3);
+  assert.equal(page.data.waitFlash, null);
   const end = { ...rematchRoom(4), me: 0, rematch: null, limit: 6, waiting: waitingGuests };
   page.receive(end);
   assert.equal(page.data.sheet, "result");
   page.action(waitEvent({ action: "rematch" }));
   assert.equal(page.data.sheet, "waitPick");
+  assert.equal(page.data.waitUnread, 0);
+  assert.deepEqual(page.data.waitNew, { 11: true, 18: true, 24: true });
   for (const { id } of waitingGuests) page.pickWaiting(waitEvent({ id }));
   assert.equal(page.data.pickedCount, 2);
   assert.equal(notices.at(-1), "最多可邀请 2 人");

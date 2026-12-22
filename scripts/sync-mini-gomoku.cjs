@@ -6,7 +6,7 @@ const input = path.resolve(__dirname, "../frontend/features/games/gomoku-engine.
 const output = path.resolve(__dirname, "../miniprogram/packages/gomoku/engine.js");
 const exportsList = [];
 const code = stripTypeScriptTypes(fs.readFileSync(input, "utf8"), { mode: "transform" })
-  .replace(/^export (const|function) (\w+)/gm, (_, kind, name) => {
+  .replace(/^export (const|(?:async )?function) (\w+)/gm, (_, kind, name) => {
     exportsList.push(name);
     return kind + " " + name;
   })

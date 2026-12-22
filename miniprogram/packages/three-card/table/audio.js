@@ -123,7 +123,7 @@ class TableAudio {
     }
   }
 
-  play(channel, name, rate = 1) {
+  play(channel, name) {
     const music = channel === "music";
     const spoken = channel === "speech" || channel === "chatWord";
     if (this.micActive || this.disabled || !this.settings[music ? "music" : spoken ? "speech" : "effects"] || !wx.createInnerAudioContext) return;
@@ -134,7 +134,7 @@ class TableAudio {
     delete this.pending[channel];
     // 旧缓存只在下载失败时由 loadAsset 兜底，避免首局一直循环旧版配乐。
     const src = currentCachedAsset(key) || (!wx.downloadFile && url);
-    if (src) return this.playFile(channel, name, rate, src);
+    if (src) return this.playFile(channel, name, src);
 
     // 同一声道只接受最新动作。弱网时跳过已错过时机的短音，离桌后不能再响。
     const request = { at: Date.now() };
@@ -148,11 +148,11 @@ class TableAudio {
         return;
       }
       if (music ? this.interrupted : Date.now() - request.at > 250) return;
-      this.playFile(channel, name, rate, path);
+      this.playFile(channel, name, path);
     });
   }
 
-  playFile(channel, name, rate, src) {
+  playFile(channel, name, src) {
     const music = channel === "music";
     const spoken = channel === "speech";
     let player = this.channels[channel];
@@ -176,7 +176,6 @@ class TableAudio {
         player.startTime = this.position;
         this.position = 0;
       }
-      if (spoken && "playbackRate" in player) player.playbackRate = rate;
       player.play();
     } catch {
       this.release(channel);
@@ -283,7 +282,7 @@ class TableAudio {
     this.cancelCues();
     if (this.micActive || !item || !wx.createInnerAudioContext) return;
     const line = spokenActions[item.kind];
-    if (line) this.play("speech", this.speechName(line.name), item.speechRate);
+    if (line) this.play("speech", this.speechName(line.name));
     if (!this.settings.effects) return;
     const win = item.kind === "pot" && hand.winners.includes(hand.mine.i);
     const sound = win ? "win" : cues[item.kind];

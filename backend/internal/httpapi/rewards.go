@@ -21,6 +21,7 @@ const rewardsPath = "/api/v1/miniprogram/points"
 
 func registerRewards(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST "+rewardsPath+"/add-guide", s.withAuth(s.withRateLimitedAPIPipeline("mini-points", s.observeAddGuide)))
+	mux.HandleFunc("POST "+rewardsPath+"/tasks/claim", s.withAuth(s.withRateLimitedAPIPipeline("mini-task-claim", s.rewards)))
 	for _, pattern := range []string{"GET " + rewardsPath, "POST " + rewardsPath + "/sign", "POST " + rewardsPath + "/redeem", "POST " + rewardsPath + "/pay/order", "POST " + rewardsPath + "/pay/query"} {
 		mux.HandleFunc(pattern, s.withAuth(s.withRateLimitedAPIPipeline("mini-points", s.rewards)))
 	}
@@ -65,6 +66,10 @@ func (s *Server) observeAddGuide(w http.ResponseWriter, r *http.Request) {
 func rewardError(w http.ResponseWriter, err error) {
 	status, detail := http.StatusServiceUnavailable, "暂时无法处理，请稍后再试"
 	switch {
+	case errors.Is(err, miniadmin.ErrInvalidTask):
+		status, detail = http.StatusBadRequest, err.Error()
+	case errors.Is(err, miniadmin.ErrStaleTask), errors.Is(err, miniadmin.ErrTaskLocked):
+		status, detail = http.StatusConflict, err.Error()
 	case errors.Is(err, miniadmin.ErrOwned), errors.Is(err, miniadmin.ErrPending), errors.Is(err, miniadmin.ErrInsufficient), errors.Is(err, miniadmin.ErrBinding):
 		status, detail = http.StatusConflict, err.Error()
 	case errors.Is(err, miniadmin.ErrThemeInvalid), errors.Is(err, miniadmin.ErrPayment), errors.Is(err, sql.ErrNoRows):
@@ -90,7 +95,19 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 		ID    string `json:"outTradeNo"`
 	}
 	var err error
-	if r.Method == "POST" && r.URL.Path != rewardsPath+"/sign" {
+	var taskReward int
+	if r.URL.Path == rewardsPath+"/tasks/claim" {
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		var claim struct {
+			Day string   `json:"day"`
+			IDs []string `json:"ids"`
+		}
+		if err = decodeJSONBody(r, &claim); err != nil {
+			writeRequestBodyError(w, err)
+			return
+		}
+		taskReward, err = db.ClaimTasks(ctx, uid, claim.Day, claim.IDs, now)
+	} else if r.Method == "POST" && r.URL.Path != rewardsPath+"/sign" {
 		if err = decodeJSONBody(r, &in); err != nil {
 			writeRequestBodyError(w, err)
 			return
@@ -146,6 +163,8 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 	response := map[string]any{"wallet": wallet, "cashThemes": cash}
 	if r.URL.Path == rewardsPath+"/sign" {
 		response["signReward"] = signReward
+	} else if r.URL.Path == rewardsPath+"/tasks/claim" {
+		response["taskReward"] = taskReward
 	}
 	writeJSON(w, 200, response)
 }

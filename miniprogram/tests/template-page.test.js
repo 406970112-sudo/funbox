@@ -154,3 +154,18 @@ test("only explicit visible starts work and an error allows a clean retry", asyn
   await loader.apply("visible");
   assert.equal(events.at(-1), "ok");
 });
+
+test("对局内游客登录不卸载已通过的游戏页，账号切换依旧失效",async t=>{
+  const {page,storage,reply,loads,clears}=setup(t,"game.holdem");
+  storage[ACCESS_TOKEN_STORAGE_KEY]="";
+  const games=[{...feedback,id:"holdem",visiblePlacements:["discover"]}];
+  const showing=page.show();reply(games,"");await tick();
+  assert.equal(loads.length,1);loads[0].resolve({});await showing;
+  storage[ACCESS_TOKEN_STORAGE_KEY]="wallet";
+  const linking=page.guestGameLogin();
+  assert.equal(loads[0].current(),true);reply(games,"normal");await linking;
+  assert.equal(loads.length,1);assert.deepEqual(clears,["checking"]);
+  storage[ACCESS_TOKEN_STORAGE_KEY]="another";
+  page.guestGameLogin();
+  assert.equal(loads[0].current(),false);
+});

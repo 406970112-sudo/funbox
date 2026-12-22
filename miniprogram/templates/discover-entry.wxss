@@ -1,4 +1,5 @@
 @import "./entry-state.wxss";
+@import "./zombie-placeholder.wxss";
 
 .home-page, .discover-page {
   --entry-card-height: 160rpx;

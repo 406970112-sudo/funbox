@@ -111,7 +111,9 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友组队'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">单人出击</text>
     </view>
-    <fb-asset class="discover-entry-art" src="zombie/entry.png" fallback="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+      <view class="zombie-placeholder"></view>
+    </fb-asset>
   </view>
 </template>
 

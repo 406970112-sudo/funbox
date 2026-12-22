@@ -1,3 +1,4 @@
+@import "/templates/prop-cue.wxss";
 @import "../../../templates/xiangqi-board.wxss";
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/board-ui.wxss";
@@ -12,6 +13,7 @@
 .clock .dial { color:var(--muted); }
 .in-check.card { background:linear-gradient(110deg,var(--paper) 32%,var(--fb-danger-soft)); border-color:#f9d6cf; }
 .in-check .turn { color:#ae3929; }
+.viewport { position:relative; }
 .xq-flash {
   position:absolute; z-index:3; top:50%; left:50%; transform:translate(-50%,-50%);
   display:flex; align-items:center; justify-content:center; gap:7px; pointer-events:none;
@@ -22,12 +24,38 @@
   animation:xq-flash 760ms ease-in-out both;
 }
 /* One 120 ms fade at either end, with a readable hold in light mode too. */
-.motion-light .xq-board .xq-flash { animation-duration:760ms !important; }
-.xq-badge { width:22px; height:22px; display:flex; align-items:center; justify-content:center; background:var(--mark); border-radius:50%; }
+.motion-light .viewport .xq-flash { animation-duration:760ms !important; }
+.xq-badge { width:22px; height:22px; display:flex; align-items:center; justify-content:center; background:#2558e8; border-radius:50%; }
 .xq-sword { position:absolute; width:2px; height:16px; background:#fff; border-radius:2px; transform:rotate(45deg); }
 .xq-sword + .xq-sword { transform:rotate(-45deg); }
 .xq-sword::after { content:""; position:absolute; left:-2px; bottom:3px; width:6px; height:1.5px; border-radius:1px; background:white; }
 @keyframes xq-flash { 0%,100% { opacity:0; } 15.79%,84.21% { opacity:1; } }
 @media (prefers-reduced-motion:reduce) {
-  .xq-board .xq-flash { animation:none; }
+  .viewport .xq-flash { animation:none; }
+}
+
+.xq-flash-edge { top:0; height:26px; min-width:74px; font-size:14px; color:#ae3929; }
+.xq-flash-edge .xq-badge { background:#d93025; height:18px; width:18px; }
+.notation-list { height:102px; border-top:1px solid var(--edge); }
+.notation-row { height:34px; text-align:center; font-size:14px; }
+.notation-row text { width:14%; color:var(--muted); }
+.notation-row button { width:43%; min-height:32px; height:32px; border-radius:8px; }
+.notation-row button.chosen { background:var(--light); color:var(--blue); font-weight:700; }
+.board-game .review-head .notation-toggle { margin-left:auto; }
+.notation-toggle .arrow { transform:rotate(135deg); }
+.xq-numbered { inset:3% 2%; }
+.xq-label { position:absolute; transform:translateX(-50%); color:#75461c; line-height:1; font-size:max(9px,.48em); }
+.xq-north { top:-2.8%; }
+.xq-south { bottom:-2.8%; transform:translateX(50%); }
+.xq-sending .xq-disk { opacity:.35; }
+.xq-slide { z-index:2; }
+.xq-live .xq-slide { animation:xq-slide 180ms ease-out; }
+.xq-live .xq-take .xq-disk { animation:xq-capture 420ms 130ms ease-out; }
+.xq-warning { animation:xq-edge-alert 760ms ease-in-out; }
+@keyframes xq-slide { from { transform:translate(var(--dx),var(--dy)); } to { transform:translate(0,0); } }
+@keyframes xq-capture { 40% { box-shadow:0 0 0 2px #d93025,0 0 10px 3px #ffc55c; } }
+@keyframes xq-edge-alert { 32%,68% { box-shadow:0 0 0 2px #d93025,0 0 10px #d9302577; } }
+.motion-reduced .xq-warning,.motion-reduced .xq-live .xq-slide,.motion-reduced .xq-live .xq-take .xq-disk { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  .xq-warning,.xq-live .xq-slide,.xq-live .xq-take .xq-disk { animation:none; }
 }

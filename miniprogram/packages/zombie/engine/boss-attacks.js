@@ -1,6 +1,10 @@
 'use strict'
 
 const { roundPath, dashPath } = require('./canvas')
+const { bossMotion } = require('./boss-motion')
+
+// 播种先甩手再抛射，落地和伤害仍取原预警结束的时刻。
+const toss = 0.32
 
 // 三位首领的九种定向攻击、预警与碰撞。
 module.exports = function installBossAttacks(game) {
@@ -57,8 +61,14 @@ module.exports = function installBossAttacks(game) {
       game.raid.a = lock
       game.raid.act = titles[kind]
       clock = 0
-      const add = (delay, warn, duration, power, params) =>
+      let recovered = 0
+      const add = (delay, warn, duration, power, params) => {
+        const release = delay + (params.form === 'pool' ? toss : warn)
+        const hold = params.form === 'spin' ? duration : 0
+        const recovery = params.form === 'pool' ? 0.12 : 0.29
         active.push({
+          release, hold, recovery, windup: release - Math.max(delay, recovered),
+          side: active.length % 2 ? -1 : 1,
           delay,
           warn,
           duration,
@@ -70,6 +80,8 @@ module.exports = function installBossAttacks(game) {
           hit: new Set(),
           ...params
         })
+        recovered = release + hold + recovery
+      }
       if (kind === 0) add(0, 1.04, 0.17, 16, { form: 'cone', r: 282, w: 0.61 })
       if (kind === 1)
         for (let j = 0; j < 3; j++)
@@ -111,6 +123,18 @@ module.exports = function installBossAttacks(game) {
       game.raid.cast = Math.max(...active.map((o) => o.delay + o.warn + o.duration))
       step(0)
     }
+    // 连招中下一轮预警可能先亮起。上一击收势后再交棒，不能用整段 cast 倒计时。
+    function motion() {
+      for (const o of active) {
+        const age = clock - o.release
+        if (!o.ready || age < -o.windup || age > o.hold + o.recovery) continue
+        // 藤墙和交叉电轨的轴线不是施法者的朝向。
+        return bossMotion(o.form, age, o.windup, {
+          side: o.side, hold: o.hold, recovery: o.recovery,
+          angle: o.form === 'spin' ? o.a : o.aimAngle ?? lock
+        })
+      }
+    }
     function ray(o, a, len, pad = 3) {
       const x = cos(a),
         y = sin(a)
@@ -131,6 +155,7 @@ module.exports = function installBossAttacks(game) {
         const a = team[(main + o.aim) % team.length],
           v = a.hp ? a : team.find((b) => b.hp) || p
         game.raid.a = angle(start, v)
+        o.aimAngle = game.raid.a
         if (o.form === 'spores') o.a = game.raid.a + o.delta
         else {
           const landing = dist(start, v) < 580 ? v : game.raidOpen(offset(start, 560, game.raid.a))
@@ -197,7 +222,6 @@ module.exports = function installBossAttacks(game) {
         }
         if (!o.fired) {
           o.fired = true
-          game.raid.hitBeat = 0.39
           sfx(kind < 3 ? 'smash' : kind < 6 ? 'pop' : 'iceKO')
           if (kind < 3) game.shakeMag = Math.max(game.shakeMag, 3.6)
         }
@@ -358,9 +382,10 @@ module.exports = function installBossAttacks(game) {
     }
     function toxic(o, front) {
       if (o.t < 0 && front) {
-        const k = cl(1 + o.t / o.warn),
-          a = mix(start.x, o.x, k) - o.x,
-          b = mix(start.y, o.y, k) - o.y - 238 * k * (1 - k)
+        if (clock < o.release) return
+        const k = cl(1 + o.t / (o.warn - toss)),
+          a = mix(start.x + cos(lock) * 48, o.x, k) - o.x,
+          b = mix(start.y - 30, o.y, k) - o.y - 238 * k * (1 - k)
         sprout(a, b, 1.33)
       } else if (o.t >= 0 && !front) {
         game.bead(0, 0, 39, 39, '#b020a970', base)
@@ -503,7 +528,7 @@ module.exports = function installBossAttacks(game) {
       }
       c.restore()
     }
-    return { fire, step, draw, clearAll }
+    return { fire, step, draw, clearAll, motion }
   })()
   function raidFire(k) {
     raidAttacks.fire(k)
@@ -518,5 +543,5 @@ module.exports = function installBossAttacks(game) {
     raidAttacks.clearAll()
   }
 
-  Object.assign(game, { raidFire, raidHazardsStep, raidHazardsDraw, raidHazardsClear })
+  Object.assign(game, { raidFire, raidHazardsStep, raidHazardsDraw, raidHazardsClear, raidMotion: raidAttacks.motion })
 }

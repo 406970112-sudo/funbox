@@ -191,7 +191,8 @@ func TestGomokuHistoryHTTP(t *testing.T) {
 	const profile = "placement=profile"
 	get("", profile, 401)
 	get(a, "placement=home", 403)
-	get(b, profile+"&limit=106", 400)
+	get(b, profile+"&limit=205", 200)
+	get(b, profile+"&limit=206", 400)
 	get(b, profile+"&from=invalid", 400)
 	data := get(b, profile+"&limit=5&offset=0", 200)
 	match := data["matches"].([]any)[0].(map[string]any)

@@ -119,7 +119,7 @@ test("preferences opens the picker, which previews without changing the saved th
   assert.equal(env.navCalls.at(-1).animation, undefined);
   page.openThemeSettings();
   assert.deepEqual(env.navigation, ["/pages/theme-settings/index"]);
-  assert.ok(require("../app.json").pages.includes(env.navigation[0].slice(1)));
+  assert.ok(require("../app.json").subPackages.some(p => p.root === "pages/theme-settings" && p.pages.includes("index")));
   page.onHide();
 
   const first = mount("theme-settings");

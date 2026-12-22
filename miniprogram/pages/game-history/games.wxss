@@ -101,7 +101,7 @@
 .replay-steps { color: var(--fb-muted); font-size: 24rpx; font-variant-numeric: tabular-nums; }
 .step-button {
   min-height: 76rpx;
-  padding: 0 34rpx;
+  padding: 0 20rpx;
   margin: 0;
   border-radius: 20rpx;
   background: var(--fb-primary-soft);
@@ -115,3 +115,7 @@
 .replay-chess { position:relative; width:100%; padding-bottom:106.5%; font-size:5.4vw; pointer-events:none; }
 .replay-chess > view { position:absolute; inset:0; }
 .replay-notation { text-align:center; margin-top:22rpx; color:var(--fb-ink); font-size:26rpx; font-weight:600; }
+
+.replay-maple { position:absolute; inset:0; border-radius:inherit; }
+.replay-star { position:absolute; width:1.8%; height:1.8%; transform:translate(-50%,-50%); border-radius:50%; background:#824019; }
+.replay-stone.winning { box-shadow:0 0 0 1px white,0 0 0 2.5px #2558e8; }

@@ -87,7 +87,7 @@
             <button wx:for="{{wait.people}}" wx:key="id" class="wait-option row {{picked[item.id] ? 'picked' : ''}}" disabled="{{busy}}" data-id="{{item.id}}" aria-pressed="{{!!picked[item.id]}}" hover-class="table-pressed" bindtap="pickWaiting">
               <view class="who">
                 <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
-                <view>{{item.name}}</view>
+                <view class="wait-name"><view>{{item.name}}</view><view wx:if="{{waitNew[item.id]}}" class="wait-new">新加入</view></view>
               </view>
               <text>{{picked[item.id] ? '✓ 已选' : '选择'}}</text>
             </button>

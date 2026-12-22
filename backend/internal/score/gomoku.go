@@ -17,19 +17,22 @@ import (
 )
 
 type GomokuCommand struct {
-	Action    string `json:"action"`
-	Code      string `json:"code"`
-	Invite    string `json:"invite"`
-	Password  string `json:"password"`
-	Title     string `json:"title"`
-	Name      string `json:"name"`
-	AvatarURL string `json:"-"`
-	First     string `json:"first"`
-	Seconds   int    `json:"seconds"`
-	RequestID string `json:"requestId"`
-	Version   int64  `json:"version"`
-	Point     *int   `json:"point"`
-	Yes       bool   `json:"yes"`
+	PropID           string `json:"propId,omitempty"`
+	ExpectedUsePrice *int   `json:"expectedUsePrice,omitempty"`
+	PropAfter        *int64 `json:"propAfter,omitempty"`
+	Action           string `json:"action"`
+	Code             string `json:"code"`
+	Invite           string `json:"invite"`
+	Password         string `json:"password"`
+	Title            string `json:"title"`
+	Name             string `json:"name"`
+	AvatarURL        string `json:"-"`
+	First            string `json:"first"`
+	Seconds          int    `json:"seconds"`
+	RequestID        string `json:"requestId"`
+	Version          int64  `json:"version"`
+	Point            *int   `json:"point"`
+	Yes              bool   `json:"yes"`
 }
 
 type GomokuPlayer struct {
@@ -74,6 +77,8 @@ type gomokuRoom struct {
 	finishedAt int64
 }
 type GomokuView struct {
+	PropSeq int64            `json:"propSeq,omitempty"`
+	Props   []BoardPropEvent `json:"props,omitempty"`
 	GomokuState
 	Me     int    `json:"me"`
 	Now    int64  `json:"now"`
@@ -90,20 +95,20 @@ func (r *gomokuRoom) firstSeat() int {
 func (r *gomokuRoom) turn() int { return (r.firstSeat() + len(r.Moves)) % 2 }
 
 func (r *gomokuRoom) start(now int64) error {
-	switch r.First {
-	case "host":
-		r.Black = 0
-	case "guest":
-		r.Black = 1
-	case "random":
+	switch {
+	case r.First == "random":
 		var b [1]byte
 		if _, err := rand.Read(b[:]); err != nil {
 			return err
 		}
 		r.Black = int(b[0] & 1)
-	}
-	if r.GameType == "xiangqi" {
+	case r.Round > 0:
 		r.Black = 1 - r.Black
+	default:
+		r.Black = 0
+		if (r.First == "guest") != (r.GameType == "xiangqi") {
+			r.Black = 1
+		}
 	}
 	r.Round++
 	r.Phase = "playing"
@@ -219,7 +224,9 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 			r.charge(now)
 			r.Offer = nil
 			r.Moves = append(r.Moves, *c.Point)
-			if reason != "" {
+			if social.XiangqiDraw(reason) {
+				r.finish(-1, reason, now)
+			} else if reason != "" {
 				r.finish(i, reason, now)
 			}
 			return nil

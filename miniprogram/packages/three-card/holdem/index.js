@@ -5,6 +5,7 @@ const { memberMethods } = require("../../../utils/room-members");
 const { invitePath, inviteFrom, PAGE } = require("../../../utils/holdem-link");
 const { chatMethods, chatData } = require("../table/chat");
 const { inviteMethods, mediaMethods } = require("../shared/table-tools");
+const { readWaitNotice } = require("../shared/wait-notice");
 const { lifecycle, clean, newDraft, toast, turnKey } = require("./session");
 const { eventsOf, raiseOptions } = require("./view");
 const { recordMethods } = require("./records");
@@ -101,6 +102,7 @@ Page(withTemplate("game.holdem", {
   cancelRoom() { this.setData({ sheet: "close" }); },
   changeRoomMember(action, memberId) { return this.send(action, { memberId }); },
   action(e) {
+    if (this.propInterrupted) return;
     const { action } = dataOf(e);
     if (action === "settle" || action === "settleAfterHand") {
       const { sheet, statement, hand, canSettle, completed } = this.data;
@@ -137,17 +139,20 @@ Page(withTemplate("game.holdem", {
     if (this.pending?.action === "rematch") return this.retry();
     return this.send("rematch", { ids: this.data.waiting.filter(p => this.data.picked[p.id]).map(p => p.id) });
   },
-  open(e) { return this.openSheet(dataOf(e).sheet, dataOf(e).i); },
+  open(e) {
+    if (this.propInterrupted) return;
+    return this.openSheet(dataOf(e).sheet, dataOf(e).i);
+  },
   openSheet(sheet, i) {
     if (this.data.busy) return;
     if (sheet === "rate" && !this.data.canSettle) return;
     this.reading = null;
     if (sheet === "scores" || sheet === "rate") return this.scores(sheet);
     if (sheet === "records") return this.records();
-    const patch = { sheet, voicePanel: false, chatQuickOpen: false, error: "", editHeight: 0, reading: false };
+    const patch = { sheet, voicePanel: false, chatQuickOpen: false, error: "", editHeight: 0, reading: false, waitFlash: null };
     if (sheet === "log") patch.events = eventsOf(this.room.hand);
     if (sheet === "person") patch.person = this.data.hand.players[i];
-    if (sheet === "wait") Object.assign(patch, { picked: {}, pickedCount: 0 });
+    if (sheet === "wait") Object.assign(patch, readWaitNotice(this), { picked: {}, pickedCount: 0 });
     if (sheet === "raise") {
       if (!this.data.hand.legal?.maxRaiseTo || this.data.left === 0) return;
       this.raiseTurn = turnKey(this.room);
@@ -169,6 +174,7 @@ Page(withTemplate("game.holdem", {
   },
   moveKeyboard(e) { this.setData({ editHeight: e.detail.height || 0 }); },
   confirmRaise() {
+    if (this.propInterrupted) return;
     const { hand, raise, left } = this.data;
     if (this.raiseTurn !== turnKey(this.room) || !hand?.legal || !raise.valid || left === 0) return;
     return this.send(hand.highest ? "raise" : "bet", { to: Number(raise.value) });

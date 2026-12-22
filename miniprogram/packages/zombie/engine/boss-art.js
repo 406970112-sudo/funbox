@@ -1,10 +1,11 @@
 'use strict'
 
+const { drawBoss, bossMotion } = require('./boss-motion')
 const { ellipsePath, dashPath } = require('./canvas')
 
 // 首领动作、弱点和协作站位。
 module.exports = function installBossArt(game) {
-  const { team, c, TAU, white, pi, dist, cyan, clamp, gold } = game
+  const { team, c, TAU, white, pi, dist, cyan, gold } = game
   function kingFloor() {
     const r = game.raid,
       m = r.spec,
@@ -137,17 +138,23 @@ module.exports = function installBossArt(game) {
     const r = game.raid,
       m = r.spec,
       t = game.elapsed,
-      s = Math.sin(t * 6),
       x = game.chief.x,
       y = game.chief.y
-    const sh = clamp(game.chief.hit / 0.12, 0, 1),
-      fire = r.cast > 0 && r.stun <= 0,
-      ex = fire ? (r.id === 0 ? Math.sin(8 * t) * 0.35 : Math.sin(5 * t) * 0.16) : 0
-    const a = r.a,
-      ch = r.phase == 2
+    const a = r.a, ch = r.phase === 2
+    const victim = team[Math.max(r.warning, r.caught)]
+    let motion
+    if (!r.stun) {
+      motion = victim
+        ? bossMotion('grab', r.warning >= 0 ? -r.deadline : 7 - r.deadline, 1.18, {
+            hold: 7, angle: game.bearing(game.chief, victim)
+          })
+        : game.raidMotion()
+    }
+    const dir = Math.cos(motion?.angle ?? a)
+    const facing = Math.abs(dir) > 0.14 ? -Math.sign(dir) : r.facing
     c.save()
-    c.translate(x, y - 8 + (r.id ? 5 : 2) * s + (r.stun ? 10 : 0))
-    if (ch || fire)
+    c.translate(x, y - 8)
+    if (ch || motion)
       for (let j = 0; j < 11; j++) {
         const f = (t * 1.45 + j * 0.537) % 1
         const z = (j & 1 ? 1 : -1) * (37 + 19 * Math.sin(j * 43))
@@ -158,37 +165,7 @@ module.exports = function installBossArt(game) {
           j % 2 ? m.primary : m.sun
         )
       }
-    const side = r.facing
-    const kick = Math.sin((pi * r.hitBeat) / 0.39) * (r.id === 0 ? 21 : r.id === 1 ? 10 : 15),
-      rise = 7 * Math.abs(Math.sin(r.dip))
-    c.save()
-    c.translate(Math.cos(a) * (kick + 9 * ex - 3 * sh), Math.sin(a) * (kick + 9 * ex) - (fire ? 0 : rise))
-    c.rotate(r.stun ? 0.16 * Math.sin(t * 8) : 0.035 * Math.sin(t * 3.7) + ex * 0.24 + sh * 0.048)
-    const z = (r.phase === 2 ? 1.09 : 1) * (1 + ex * 0.21)
-    c.scale(side * z, z)
-    game.sprite(140 + r.id, 0, 0, 124)
-    if (sh > 0.76) {
-      c.save()
-      c.globalCompositeOperation = 'lighter'
-      c.globalAlpha = 0.24 * sh
-      game.sprite(140 + r.id, 0, 0, 124)
-      c.restore()
-    }
-    if (fire && r.id === 2) {
-      c.beginPath()
-      c.moveTo(-48, -36)
-      for (let i = 0; i < 15; i++) c.lineTo(-45 + i * 6.4, -53 + Math.sin(i * t * 23) * 7)
-      c.lineTo(46, -35)
-      game.stroke('#288bff', 7)
-      game.stroke(white, 2)
-    }
-    if (r.id === 1)
-      for (let i = 0; i < 5; i++) {
-        const w = t * 1.72 + (i * TAU) / 5,
-          h = Math.cos(w)
-        if (h > 0) game.bead(Math.sin(w) * 58, 25 + 6 * h + Math.sin(t * 3 + w) * 4, 5, 6, '#ff62ac', white)
-      }
-    c.restore()
+    drawBoss(game, r.id, game.chief, ch ? 135 : 124, facing, motion, r.stun > 0)
     if (r.stun)
       for (let i = 0; i < 3; i++) {
         const b = t * 5 + (i * TAU) / 3

@@ -3,6 +3,7 @@
 const { roundPath, ellipsePath, drawFrame, createSurface, release } = require('./canvas')
 
 const { paintSite } = require('./site-art')
+const { bossParts } = require('./boss-parts')
 
 // 在页面加载图集后调用一次，主局、试枪和训练共用。同一图集上保留两像素边缘，避免缩放串色。
 function prepareSprites(sprites = [], createCanvas = createSurface) {
@@ -29,6 +30,7 @@ function prepareSprites(sprites = [], createCanvas = createSurface) {
     owned.push(150 + i)
   }
   const faceCache = new Map()
+  const bosses = bossParts(sprites, createCanvas)
   function faceFrame(n, view, mood) {
     const key = n + '-' + view + '-' + mood,
       ref = sprites[60 + n + view * 4]
@@ -209,12 +211,13 @@ function prepareSprites(sprites = [], createCanvas = createSurface) {
     return drawFrame(ctx, faceFrame(n, view, mood), x, y, w, h)
   }
   function dispose() {
+    bosses.dispose()
     for (const id of owned) if (sprites[id]?.image === sitePaper) delete sprites[id]
     faceCache.clear()
     release(facePaper)
     release(sitePaper)
     facePaper = sitePaper = null
   }
-  return { sprites, drawSprite, drawFace, faceFrame, dispose }
+  return { sprites, drawSprite, drawFace, faceFrame, bossParts: bosses.get, dispose }
 }
 module.exports = { prepareSprites }

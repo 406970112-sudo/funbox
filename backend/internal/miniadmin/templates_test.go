@@ -124,13 +124,16 @@ func TestGomokuReadsOlderModes(t *testing.T) {
 	}
 	const key = "game.gomoku"
 	if _, err := db.Exec(`UPDATE mini_template_revisions
-		SET spec=json_set(spec,'$.blocks[1].local','old','$.blocks[1].friend','邀请棋友')
+		SET spec=json_set(json_remove(spec,'$.blocks[2].history'),'$.blocks[1].local','old','$.blocks[1].friend','邀请棋友')
 		WHERE page=? AND revision=1`, key); err != nil {
 		t.Fatal(err)
 	}
 	r, _, err := s.PublishedTemplate(context.Background(), key, 3)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if r.Spec.Blocks[2]["history"] != "历史棋局" {
+		t.Fatal(r.Spec.Blocks[2])
 	}
 	modes := r.Spec.Blocks[1]
 	if modes["local"] != nil || modes["friend"] != "邀请棋友" || modes["ai"] != "人机练习" {
@@ -155,13 +158,16 @@ func TestXiangqiReadsOlderSeats(t *testing.T) {
 	}
 	const key = "game.xiangqi"
 	if _, err := db.Exec(`UPDATE mini_template_revisions
-		SET spec=json_set(spec,'$.blocks[3].sameScreen','old','$.blocks[3].invite','邀请棋友')
+		SET spec=json_set(spec,'$.blocks[2].history','最近牌局','$.blocks[3].sameScreen','old','$.blocks[3].invite','邀请棋友')
 		WHERE page=? AND revision=1`, key); err != nil {
 		t.Fatal(err)
 	}
 	r, _, err := s.PublishedTemplate(context.Background(), key, 3)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if r.Spec.Blocks[2]["history"] != "历史棋局" {
+		t.Fatal(r.Spec.Blocks[2])
 	}
 	seats := r.Spec.Blocks[3]
 	if seats["sameScreen"] != nil || seats["invite"] != "邀请棋友" || seats["start"] != "开始对战" {
@@ -202,8 +208,8 @@ func TestHistoryUpdatesLegacyCopyAndKeepsCustomText(t *testing.T) {
 }
 
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 53 || !templatePages["account.addGuide"].Embedded {
-		t.Fatalf("want 52 non-tab pages and one embedded guide, have %d templates", len(templatePages))
+	if len(templatePages) != 54 || !templatePages["account.addGuide"].Embedded {
+		t.Fatalf("want 53 non-tab pages and one embedded guide, have %d templates", len(templatePages))
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

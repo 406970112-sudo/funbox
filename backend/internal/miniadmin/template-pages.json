@@ -551,6 +551,18 @@
     "noCover": true
   },
   {
+    "key": "admin.props",
+    "route": "packages/admin/props/index",
+    "title": "互动道具",
+    "group": "管理工作台",
+    "positions": ["admin"],
+    "login": true,
+    "permission": "props.manage",
+    "ownerOnly": true,
+    "movable": ["current", "choices"],
+    "noCover": true
+  },
+  {
     "key": "admin.xpay",
     "route": "packages/admin/xpay/index",
     "title": "微信虚拟支付",

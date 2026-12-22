@@ -31,23 +31,18 @@
 .xq-sprite { position:absolute; width:235.71%; height:225.95%; top:-119.5%; left:-8.1%; }
 .xq-black .xq-sprite { left:-126.6%; }
 .xq-disk text { position:relative; line-height:1; margin-top:-.05em; text-shadow:0 1px #fff2cb; }
-.xq-board { --mark:var(--blue,var(--fb-primary)); }
-.xq-live .xq-last .xq-disk { animation:xq-land var(--fb-select) ease-out; }
+.xq-board { --mark:#2558e8; }
+.xq-surface { position:absolute; inset:0; }
 .xq-picked { z-index:1; }
 .xq-picked .xq-disk { box-shadow:0 0 0 2px var(--mark),0 2px 4px #7943177a; }
 .xq-origin::before,.xq-target::before,.xq-hint::before {
   content:""; position:absolute; width:25%; height:26%; border-radius:50%;
   background:var(--mark); box-shadow:0 0 0 2px #fff9;
 }
-.xq-origin::before { background:transparent; box-shadow:0 0 0 1.5px #8e5127; }
+.xq-origin::before { width:60%; height:62%; box-shadow:none; background:transparent; border:1.5px dashed #794016; }
 .xq-target .xq-disk,.xq-hint .xq-disk { box-shadow:0 0 0 2px #cf3324,0 2px 4px #7943177a; }
 .xq-hint::after { content:""; position:absolute; inset:-5%; border:1.5px dashed var(--mark); border-radius:50%; }
 .xq-hint { z-index:2; }
 .xq-tip { position:absolute; top:-9%; right:-9%; transform:rotate(45deg); border:5px solid transparent; border-top:8px solid var(--mark); filter:drop-shadow(0 0 1px white); z-index:2; }
 .xq-corners { position:absolute; inset:0; z-index:1; color:var(--mark); pointer-events:none; }
 .xq-danger .xq-corners { color:#cf3324; }
-@keyframes xq-land { from { transform:scale(1.08); } to { transform:scale(1); } }
-.motion-reduced .xq-live .xq-last .xq-disk { animation:none; }
-@media (prefers-reduced-motion:reduce) {
-  .xq-live .xq-last .xq-disk { animation:none; }
-}

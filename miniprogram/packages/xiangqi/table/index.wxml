@@ -1,9 +1,10 @@
+<import src="/templates/board-avatar.wxml" />
 <import src="/templates/xiangqi-board.wxml" />
 <import src="/templates/template-state.wxml" />
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="/templates/room-create.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" class="xiangqi board-game {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="xiangqi board-game {{motionClass}} {{roleTheme ? '' : themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
     <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
@@ -25,24 +26,25 @@
                 <text class="hero-title">{{draft.mode === 'friend' ? region.title : region.aiTitle}}</text>
                 <text class="hero-desc">{{draft.mode === 'friend' ? region.subtitle : region.aiSubtitle}}</text>
               </view>
-              <view class="art entry-art" aria-hidden="true"><image src="/packages/xiangqi/art/pieces.png" /></view>
+              <view class="art entry-art" aria-hidden="true"><fb-asset class="board-art" src="{{pieces}}" fallback="" aria-hidden="true"><view class="art-placeholder">{{gameTitle}}</view></fb-asset></view>
             </view>
           </view>
           <view wx:elif="{{region.type === 'modes' && phase === 'entry'}}" class="tabs-wrap{{region.skin}}">
             <button wx:if="{{resumeCode}}" class="soft resume" bindtap="resume" disabled="{{busy}}">继续上次棋局 · {{resumeCode}}　›</button>
+            <button wx:elif="{{resumePractice}}" class="soft resume" bindtap="resumeLocal" disabled="{{busy}}">继续上次练习　›</button>
             <template is="room-mode-tabs" data="{{mode:draft.mode === 'friend' ? 'create' : 'join', createLabel:region.friend, joinLabel:region.ai, roomJoinEntry:'visible'}}" />
           </view>
           <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
             <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
             <view wx:else class="create-card create-options ai-level{{region.skin}}">
-              <view class="create-heading">{{region.level}}<image class="face" src="/packages/xiangqi/art/cat.jpg" aria-hidden="true" /></view>
+              <view class="create-heading">{{region.level}}<fb-asset class="face" src="avatars/cat.jpg" fallback="/assets/icons/room-avatar.jpg" aria-hidden="true" /></view>
               <view class="create-choices">
                 <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
               </view>
             </view>
             <view class="create-card match-options">
               <view class="option-row">
-                <text>{{region.first}}</text>
+                <view class="first-side">{{region.first}}<view class="first-color"><view class="first-dot"></view>红方先行</view></view>
                 <view class="create-choices">
                   <button wx:for="{{['host','guest','random']}}" wx:key="*this" class="create-choice {{draft.first === item ? 'create-selected' : ''}}" data-field="first" data-value="{{item}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.first === item}}" hover-class="motion-pressed">{{item === 'host' ? '我先手' : item === 'random' ? '随机' : draft.mode === 'ai' ? '小橘先手' : '好友先手'}}</button>
                 </view>
@@ -78,11 +80,12 @@
   <view wx:else class="match {{phase}} {{offer && !offer.mine ? 'receiving' : ''}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <block wx:if="{{region.type === 'table'}}">
-        <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 1 ? 'active' : ''}}{{region.skin}}">
-          <image class="face" src="{{players[1].image}}" data-index="1" binderror="avatarError" />
+        <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 1 ? 'active' : ''}} {{check && !canPlay ? 'in-check' : ''}}{{region.skin}}">
+          <block wx:if="{{active === 1}}"><include src="/templates/board-progress.wxml" /></block>
+          <view mark:prop="1" aria-label="与{{players[1].name}}互动" data-prop-seat="{{players[1].seat}}" class="prop-anchor {{propTarget === players[1].seat ? 'prop-focus' : ''}} hit-{{propHits[players[1].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[1], i:1}}" /></view>
           <view class="identity">
             <view class="ellipsis">{{players[1].name}}<text wx:if="{{players[1].level}}" class="level"> · {{players[1].level}}</text></view>
-            <view class="camp {{players[1].color}}">{{players[1].color === 'red' ? '红方' : '黑方'}}</view>
+            <view class="camp ellipsis {{players[1].color}}">{{players[1].color === 'red' ? '红方' : '黑方'}}<text wx:if="{{eaten[1]}}"> · 吃{{eaten[1]}}</text><text wx:if="{{material[1] > 0}}"> +{{material[1]}}</text></view>
           </view>
           <view class="clock">
             <view class="row"><view class="dial"></view>{{disconnected ? '待同步' : duration}}</view>
@@ -93,13 +96,14 @@
         <block wx:else><include src="/templates/board-summary.wxml" /></block>
 
         <view class="viewport" style="width:{{area.width}}px;height:{{area.height}}px;font-size:{{area.width * 0.064}}px;">
-          <template is="xiangqi-board" data="{{cells, flash, landing:phase === 'playing', wood:'/packages/xiangqi/art/maple.jpg', disks:'/packages/xiangqi/art/disks.png'}}" />
+          <template is="xiangqi-board" data="{{cells, flash, flashEdge, landing:phase === 'playing', wood:'gomoku/maple.jpg', disks:'xiangqi/disks.png', showCoords, flipped:players[0].color === 'black', pendingPoint, pendingFrom, pendingGlyph, pendingSide, slideTo, slideStyle, captured}}" />
         </view>
         <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 0 ? 'active' : ''}} {{check && canPlay ? 'in-check' : ''}}">
-          <image class="face" src="{{players[0].image}}" data-index="0" binderror="avatarError" />
+          <block wx:if="{{active === 0}}"><include src="/templates/board-progress.wxml" /></block>
+          <view data-prop-seat="{{players[0].seat}}" class="prop-anchor hit-{{propHits[players[0].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[0], i:0}}" /></view>
           <view class="identity">
-            <view class="ellipsis">{{players[0].name}}（我）</view>
-            <view class="camp {{players[0].color}}">{{players[0].color === 'red' ? '红方' : '黑方'}}</view>
+            <view class="ellipsis"><text wx:if="{{online && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><block wx:else>{{players[0].name}}（我）</block></view>
+            <view class="camp ellipsis {{players[0].color}}">{{players[0].color === 'red' ? '红方' : '黑方'}}<text wx:if="{{eaten[0]}}"> · 吃{{eaten[0]}}</text><text wx:if="{{material[0] > 0}}"> +{{material[0]}}</text></view>
           </view>
           <include src="/templates/board-turn.wxml" />
         </view>
@@ -110,5 +114,8 @@
     </block>
   </view>
   <include src="/templates/board-sheets.wxml" />
+  <fb-confetti trigger="{{celebrateNonce}}" />
   <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{2000}}" />
 </view>
+
+<fb-prop-stage wx:if="{{tplReady && online}}" id="propStage"/>

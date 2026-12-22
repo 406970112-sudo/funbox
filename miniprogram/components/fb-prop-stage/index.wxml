@@ -1,0 +1,114 @@
+<import src="/templates/prop-icon.wxml"/>
+<template name="choice">
+  <template is="prop-icon" data="{{p}}"/>
+  <view class="name">{{p.name}}</view>
+  <view class="cost {{p.locked ? 'locked' : p.usePrice ? '' : 'green'}}">{{p.label}}</view>
+</template>
+
+<view wx:if="{{mode === 'quick'}}" class="card {{box.kind}} {{guest ? 'guest' : ''}}" style="{{style}}" catchtap="keepAlive"
+  aria-label="与{{name}}互动" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <view wx:if="{{box.arrowX != null}}" class="arrow" style="left:{{box.arrowX}}px;top:{{box.arrowY}}px"></view>
+  <view wx:if="{{box.kind === 'packed' || box.profile}}" class="recipient"
+    catchtap="profile" aria-label="{{box.profile ? '查看' + name + '的牌友详情' : '发给' + name}}">
+    <view class="face">
+      <text>{{initial}}</text>
+      <image wx:if="{{photo}}" src="{{photo}}" class="photo" mode="aspectFill"/>
+      <fb-asset wx:elif="{{presetKey}}" src="{{presetKey}}" class="photo" mode="aspectFill" fallback=""/>
+    </view>
+    <text class="cut">{{name}}</text>
+  </view>
+  <view class="picks count-{{quick.length}}">
+    <view class="pick" wx:for="{{quick}}" wx:key="id" data-id="{{item.id}}" hover-class="active" catchtap="choose" catchlongpress="edit"
+      aria-role="button" aria-label="向{{name}}发送{{item.name}}，{{item.label}}">
+      <template is="prop-icon" data="{{p:item, small:true}}"/>
+      <view class="cost {{item.locked ? 'locked' : item.usePrice ? '' : 'green'}}">
+        <view wx:if="{{!item.locked && item.usePrice}}" class="coin">★</view>{{item.locked ? '解锁' : item.usePrice ? item.usePrice + '分' : '免费'}}
+      </view>
+    </view>
+    <view wx:if="{{!quick.length}}" class="empty" catchtap="refresh">{{offline ? '重新加载' : '暂无互动'}}</view>
+  </view>
+  <view class="tools {{mine ? 'paused' : ''}}">
+    <view wx:if="{{box.kind === 'crowded'}}" class="tool detail cut" catchtap="profile" data-id="log">{{extra}} ›</view>
+    <view class="tool" aria-disabled="{{mine}}" catchtap="all" aria-role="button" aria-label="全部互动"><text class="symbol">▦</text>全部</view>
+    <view class="tool link" aria-disabled="{{mine}}" catchtap="edit" aria-role="button" aria-label="{{draft ? '继续编辑' : '编辑常用'}}"><text class="symbol">✎</text>{{draft ? '继续' : '编辑'}}</view>
+    <view wx:if="{{guest && box.kind === 'bubble'}}" class="tool link" catchtap="promptLogin">登录</view>
+  </view>
+  <view class="timer {{tick ? 'tick' : ''}}"></view>
+</view>
+<view wx:elif="{{mode === 'again'}}" class="pill {{repeat ? 'repeat' : ''}}" style="{{repeat}}" catchtap="confirm">
+  <template is="prop-icon" data="{{p:chosen}}"/><view class="pill-copy">再送一次<view class="cost">{{chosen.label}}</view></view><text class="x" catchtap="close">×</text>
+</view>
+<view wx:elif="{{mode}}" class="shade" catchtap="backdrop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <view class="sheet" catchtap="noop">
+    <block wx:if="{{mode === 'edit'}}">
+      <view class="row heading"><text class="heading-side" catchtap="finish">取消</text><text>{{resumed ? '继续编辑' : '编辑常用'}}</text><text class="link heading-side" data-id="save" catchtap="finish">保存</text></view>
+      <scroll-view scroll-y class="scroll" scroll-into-view="{{shelfAnchor}}">
+        <view class="hint">拖动排序，点选后可移动或替换。轮到你时自动暂存。</view>
+        <view class="row presets"><text class="preset-option" wx:for="{{presets}}" wx:key="name" data-id="{{index}}" catchtap="preset">{{item.name}}</text></view>
+        <view class="row sub"><text>我的常用 · {{slots.length}}/6</text><text class="{{canUndo?'link':'dim'}}" catchtap="undo">↶ 撤销</text></view>
+        <view class="slots">
+          <view class="slot {{index===hover || index===indexPicked ? 'selected':''}} {{index===moving?'moving':''}}" wx:for="{{slots}}" wx:key="id" data-id="{{index}}"
+            style="{{index===moving?'transform:translate('+dx+'px,'+dy+'px)':''}}" catchtap="slot" catchtouchstart="startDrag" catchtouchmove="dragOver" catchtouchend="drop" catchtouchcancel="drop">
+            <template is="prop-icon" data="{{p:item}}"/><view class="name">{{item.name}}</view>
+            <text class="remove" data-id="{{index}}" catchtouchstart="noop" catchtap="remove" aria-label="移除{{item.name}}">−</text>
+          </view>
+          <view wx:for="{{blanks}}" wx:key="*this" class="vacant" catchtap="candidate">＋ 待添加</view>
+        </view>
+        <view class="row arrange"><view class="picked-label"><text wx:if="{{pending}}">点上方要替换的动作</text><text wx:elif="{{indexPicked<0}}">选中动作后可调整顺序</text><text wx:else>已选 {{slots[indexPicked].name}}</text></view>
+          <text class="{{indexPicked>0?'link':'dim'}}" data-id="-1" catchtap="move">← 前移</text>
+          <text class="{{indexPicked>=0 && indexPicked<slots.length-1?'link':'dim'}}" data-id="1" catchtap="move">后移 →</text></view>
+        <view id="candidates" class="sub">更多动作 <text class="dim">· 只改常用列表，不消耗积分</text></view>
+        <view class="grid library">
+          <view wx:for="{{shelf}}" wx:key="id" class="cell {{pending===item.id?'selected':''}}" data-id="{{item.id}}" catchtap="add">
+            <template is="choice" data="{{p:item}}"/>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
+    <block wx:elif="{{mode === 'all'}}">
+      <view class="row heading"><text class="heading-side" catchtap="back">返回</text><text>全部互动</text><text class="link heading-side" catchtap="edit">{{draft?'继续编辑':'编辑常用'}}</text></view>
+      <view class="row hint">
+        <text class="cut">发给 {{name}}</text>
+        <text wx:if="{{offline}}" class="link" catchtap="refresh">重新加载</text>
+        <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">去登录 ›</text>
+        <text wx:else>可用 {{balance}} 积分</text>
+      </view>
+      <scroll-view scroll-y class="scroll"><view class="grid library">
+        <view wx:for="{{list}}" wx:key="id" class="cell {{chosen.id===item.id?'selected':''}}" data-id="{{item.id}}" catchtap="choose">
+          <template is="choice" data="{{p:item}}"/>
+        </view>
+      </view></scroll-view>
+      <button class="primary" loading="{{busy}}" disabled="{{!chosen || busy}}" catchtap="confirm">{{chosen ? chosen.locked ? '确认永久解锁 · '+chosen.unlockPrice+' 积分' : '发送'+chosen.name+' · '+chosen.label : '请先选择互动'}}</button>
+    </block>
+    <block wx:elif="{{mode === 'login'}}">
+      <view class="headline">登录后使用积分</view>
+      <view class="desc">保留当前座位和对局进度，登录后再确认消费。首次微信登录会创建账号。</view>
+      <button class="primary wx" catchtap="login" loading="{{busy}}">微信一键登录</button>
+      <view class="cancel" catchtap="close">先不登录，继续游戏</view>
+    </block>
+    <block wx:else>
+      <view class="large"><template is="prop-icon" data="{{p:chosen}}"/></view>
+      <view class="headline">{{chosen.locked ? '永久解锁' : '向'+name+'发送'}}「{{chosen.name}}」</view>
+      <view class="desc">当前可用 {{balance}} 积分 · {{chosen.usePrice? '每次使用 '+chosen.usePrice+' 积分' : '使用免费'}}{{chosen.locked?'，解锁后需手动发送。':''}}</view>
+      <button class="primary" catchtap="confirm" loading="{{busy}}" disabled="{{!chosen || busy}}">{{chosen.locked?'确认解锁 · '+chosen.unlockPrice+' 积分':'确认发送 · '+chosen.label}}</button>
+      <view class="cancel" catchtap="close">取消</view>
+    </block>
+  </view>
+</view>
+<view wx:elif="{{reply}}" class="pill" catchtap="reply"><text class="cut">{{reply.line}}</text><text class="link">反手回敬 · {{reply.label}}</text></view>
+
+<view wx:for="{{effects}}" wx:key="key" class="effect fx-{{item.p.id}}" style="{{item.style}}">
+  <view wx:if="{{!item.land}}" class="path"><view class="arc"><view class="spin"><template is="prop-icon" data="{{p:item.p}}"/></view></view></view>
+  <view wx:else class="impact">
+    <view wx:if="{{!item.full}}" class="light"><template is="prop-icon" data="{{p:item.p}}"/></view>
+    <block wx:else>
+      <view class="ring"></view>
+      <view class="film {{item.p.sticker ? 'friend' : ''}}">
+        <fb-asset wx:if="{{item.p.sticker}}" class="poses" src="table-props/friends.png" style="top:{{(8-item.p.n)*100}}%" mode="scaleToFill" fallback=""/>
+        <fb-asset wx:else class="strip" src="table-props/fx-{{item.p.id}}.png" mode="scaleToFill" fallback=""/>
+      </view>
+      <view wx:for="{{[0,1,2,3,4,5,6,7]}}" wx:for-item="k" wx:key="*this" class="ray" style="transform:rotate({{k*45}}deg)"><text class="spark" style="animation-delay:{{k%3*85}}ms">{{item.p.id==='heart'?'♥':item.p.id==='hurry'?'!':item.p.id==='tea'?'❧':item.p.id==='catch'?'✧':'✦'}}</text></view>
+    </block>
+    <text wx:if="{{item.combo>1}}" class="combo">×{{item.combo}}</text>
+  </view>
+</view>

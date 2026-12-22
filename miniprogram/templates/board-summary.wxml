@@ -1,5 +1,5 @@
 <view class="row summary card{{region.skin}}">
-  <view class="art {{won ? 'trophy' : ''}} {{celebrate ? 'celebrate' : ''}}"><image src="{{won ? trophy : pieces}}" aria-hidden="true" /></view>
+  <view class="art {{won ? 'trophy' : ''}} {{celebrate ? 'celebrate' : ''}}"><fb-asset class="board-art" src="{{won ? trophy : pieces}}" fallback="" aria-hidden="true"><view class="art-placeholder">{{won ? '胜' : '棋'}}</view></fb-asset></view>
   <view class="summary-text">
     <view class="outcome">{{outcome}}</view>
     <view class="time">{{reason ? reason + ' · ' : ''}}{{count}} 手 · {{duration}}</view>

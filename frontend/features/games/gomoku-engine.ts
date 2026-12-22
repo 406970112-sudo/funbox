@@ -27,10 +27,15 @@ type AiOptions = {
 };
 
 type RankedMove = GomokuPosition & {
+  attack: number;
+  defense: number;
   score: number;
 };
 
 const WIN_SCORE = 100_000_000;
+const OPEN_FOUR = 5_000_000;
+const FOUR = 700_000;
+const OPEN_THREE = 110_000;
 const DIRECTIONS = [
   { col: 1, row: 0 },
   { col: 0, row: 1 },
@@ -57,7 +62,7 @@ const DIFFICULTY_CONFIG: Record<GomokuDifficulty, DifficultyConfig> = {
     candidateLimit: 10,
     candidateRadius: 2,
     randomPool: 1,
-    searchDepth: 3,
+    searchDepth: 4,
     timeBudgetMs: 650,
   },
 };
@@ -140,220 +145,146 @@ export function chooseAiMove(
   difficulty: GomokuDifficulty,
   options: AiOptions = {},
 ): GomokuPosition | null {
+  const search = searchMoves(board, difficulty, options);
+  let step = search.next();
+  while (!step.done) step = search.next();
+  return step.value;
+}
+
+export async function chooseAiMoveAsync(
+  board: GomokuBoard,
+  difficulty: GomokuDifficulty,
+  options: AiOptions & { isCurrent?: () => boolean } = {},
+): Promise<GomokuPosition | null> {
+  const { isCurrent = () => true } = options;
+  const search = searchMoves(board, difficulty, options);
+  while (isCurrent()) {
+    const frameEnd = Date.now() + 8;
+    for (let nodes = 0; nodes < 64; nodes++) {
+      const step = search.next();
+      if (step.done) return isCurrent() ? step.value : null;
+      if (Date.now() >= frameEnd) break;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+  return null;
+}
+
+function* searchMoves(
+  board: GomokuBoard,
+  difficulty: GomokuDifficulty,
+  options: AiOptions,
+): Generator<void, GomokuPosition | null> {
   const aiStone = options.aiStone ?? 'white';
   const humanStone = getOpponent(aiStone);
   const random = options.random ?? Math.random;
   const now = options.now ?? Date.now;
   const config = DIFFICULTY_CONFIG[difficulty];
+  const deadline = now() + config.timeBudgetMs;
   const candidates = getCandidateMoves(board, config.candidateRadius);
+  const moves = rankMoves(board, aiStone, humanStone, candidates, config.candidateLimit);
 
-  if (candidates.length === 0) {
-    return null;
+  if (moves.length < 2 || moves[0].attack === WIN_SCORE) return toPosition(moves[0]);
+  if (moves[0].defense === WIN_SCORE && (difficulty !== 'easy' || random() < 0.72)) {
+    return toPosition(moves[0]);
   }
-
-  const winningMove = findImmediateMove(board, candidates, aiStone);
-
-  if (winningMove) {
-    return winningMove;
-  }
-
-  const blockingMove = findImmediateMove(board, candidates, humanStone);
-
-  if (blockingMove && (difficulty !== 'easy' || random() < 0.72)) {
-    return blockingMove;
-  }
-
-  const rankedMoves = rankMoves(
-    board,
-    aiStone,
-    humanStone,
-    candidates,
-    config.candidateLimit,
-  );
 
   if (difficulty === 'easy') {
-    return chooseFromPool(rankedMoves, config.randomPool, random);
+    return chooseFromPool(moves, config.randomPool, random);
   }
-
   if (difficulty === 'medium') {
-    if (random() < 0.82) {
-      return toPosition(rankedMoves[0]);
-    }
-
-    return (
-      chooseFromPool(rankedMoves.slice(1), config.randomPool - 1, random) ??
-      toPosition(rankedMoves[0])
-    );
+    if (random() < 0.82) return toPosition(moves[0]);
+    return chooseFromPool(moves.slice(1), config.randomPool - 1, random);
   }
 
-  return chooseHardMove(board, rankedMoves, aiStone, humanStone, config, now);
+  // One private board per search: even a paused search never exposes speculative stones.
+  const working = board.slice();
+  let completed = moves[0];
+  for (let depth = 1; depth <= config.searchDepth; depth++) {
+    let best = completed;
+    let alpha = -Infinity;
+    for (const move of moves) {
+      const index = getBoardIndex(move.row, move.col);
+      working[index] = aiStone;
+      const child = yield* negamax(working, depth - 1, humanStone, -Infinity, -alpha, deadline, now);
+      working[index] = null;
+      if (child === null || now() >= deadline) return toPosition(completed);
+      if (-child > alpha) {
+        best = move;
+        alpha = -child;
+      }
+    }
+    completed = best;
+  }
+  return toPosition(completed);
 }
 
-function chooseHardMove(
-  board: GomokuBoard,
-  rankedMoves: RankedMove[],
-  aiStone: Stone,
-  humanStone: Stone,
-  config: DifficultyConfig,
-  now: () => number,
-): GomokuPosition | null {
-  if (rankedMoves.length === 0) {
-    return null;
-  }
-
-  const deadline = now() + config.timeBudgetMs;
-  let alpha = Number.NEGATIVE_INFINITY;
-  let bestMove: GomokuPosition = toPosition(rankedMoves[0])!;
-  let bestScore = Number.NEGATIVE_INFINITY;
-
-  for (const move of rankedMoves) {
-    if (now() >= deadline) {
-      break;
-    }
-
-    const nextBoard = placeStone(board, move, aiStone);
-
-    if (!nextBoard) {
-      continue;
-    }
-
-    const score = minimax(
-      nextBoard,
-      config.searchDepth - 1,
-      false,
-      alpha,
-      Number.POSITIVE_INFINITY,
-      aiStone,
-      humanStone,
-      deadline,
-      now,
-      move,
-    );
-
-    if (score > bestScore) {
-      bestScore = score;
-      bestMove = toPosition(move)!;
-    }
-
-    alpha = Math.max(alpha, bestScore);
-  }
-
-  return bestMove;
-}
-
-function minimax(
+// Each node scores from the side to move. A timeout propagates separately from scores.
+function* negamax(
   board: GomokuBoard,
   depth: number,
-  maximizing: boolean,
-  alphaValue: number,
-  betaValue: number,
-  aiStone: Stone,
-  humanStone: Stone,
+  stone: Stone,
+  alpha: number,
+  beta: number,
   deadline: number,
   now: () => number,
-  lastMove: GomokuPosition,
-): number {
-  const winningLine = getWinningLine(board, lastMove);
+): Generator<void, number | null> {
+  yield;
+  if (now() >= deadline) return null;
+  const opponent = getOpponent(stone);
+  if (!depth) return evaluateBoard(board, stone, opponent, stone);
 
-  if (winningLine.length >= 5) {
-    const winner = getBoardCell(board, lastMove.row, lastMove.col);
-    return winner === aiStone ? WIN_SCORE + depth : -WIN_SCORE - depth;
-  }
-
-  if (depth <= 0 || isBoardFull(board) || now() >= deadline) {
-    return evaluateBoard(board, aiStone, humanStone);
-  }
-
-  const currentStone = maximizing ? aiStone : humanStone;
-  const opponentStone = maximizing ? humanStone : aiStone;
-  const candidateLimit = depth >= 2 ? 8 : 6;
-  const moves = rankMoves(
-    board,
-    currentStone,
-    opponentStone,
-    getCandidateMoves(board, 2),
-    candidateLimit,
-  );
-
-  if (maximizing) {
-    let value = Number.NEGATIVE_INFINITY;
-    let alpha = alphaValue;
-
-    for (const move of moves) {
-      const nextBoard = placeStone(board, move, currentStone);
-
-      if (!nextBoard) {
-        continue;
-      }
-
-      value = Math.max(
-        value,
-        minimax(
-          nextBoard,
-          depth - 1,
-          false,
-          alpha,
-          betaValue,
-          aiStone,
-          humanStone,
-          deadline,
-          now,
-          move,
-        ),
-      );
-      alpha = Math.max(alpha, value);
-
-      if (alpha >= betaValue || now() >= deadline) {
-        break;
-      }
-    }
-
-    return value;
-  }
-
-  let value = Number.POSITIVE_INFINITY;
-  let beta = betaValue;
-
+  const moves = rankMoves(board, stone, opponent, getCandidateMoves(board, 2), depth >= 2 ? 8 : 6);
+  if (!moves.length) return 0;
+  if (moves[0].attack === WIN_SCORE) return WIN_SCORE + depth;
+  const forced = moves[0].defense === WIN_SCORE;
+  let best = -Infinity;
   for (const move of moves) {
-    const nextBoard = placeStone(board, move, currentStone);
-
-    if (!nextBoard) {
-      continue;
-    }
-
-    value = Math.min(
-      value,
-      minimax(
-        nextBoard,
-        depth - 1,
-        true,
-        alphaValue,
-        beta,
-        aiStone,
-        humanStone,
-        deadline,
-        now,
-        move,
-      ),
-    );
-    beta = Math.min(beta, value);
-
-    if (alphaValue >= beta || now() >= deadline) {
-      break;
-    }
+    const index = getBoardIndex(move.row, move.col);
+    board[index] = stone;
+    const child = yield* negamax(board, depth - 1, opponent, -beta, -alpha, deadline, now);
+    board[index] = null;
+    if (child === null) return null;
+    best = Math.max(best, -child);
+    alpha = Math.max(alpha, best);
+    if (forced || alpha >= beta) break;
   }
-
-  return value;
+  return best;
 }
 
-function evaluateBoard(board: GomokuBoard, aiStone: Stone, humanStone: Stone): number {
+export function evaluateBoard(
+  board: GomokuBoard,
+  aiStone: Stone,
+  humanStone: Stone,
+  nextStone: Stone,
+): number {
   const candidates = getCandidateMoves(board, 2);
-  const aiMoves = rankMoves(board, aiStone, humanStone, candidates, 2);
-  const humanMoves = rankMoves(board, humanStone, aiStone, candidates, 2);
-  const aiScore = aiMoves[0]?.score ?? 0;
-  const humanScore = humanMoves[0]?.score ?? 0;
+  const sign = nextStone === aiStone ? 1 : -1;
+  const next = attackValue(board, candidates, nextStone);
+  if (next.wins) return sign * (WIN_SCORE - 1);
+  const other = attackValue(board, candidates, sign > 0 ? humanStone : aiStone);
+  if (other.wins > 1) return -sign * (WIN_SCORE - 2);
+  if (!other.wins && next.best >= OPEN_FOUR) return sign * (WIN_SCORE - 3);
+  return sign * (next.score * 1.1 - other.score);
+}
 
-  return aiScore - humanScore * 1.06;
+// Evaluate only the player's own threats. Defensive weights belong to move ordering.
+function attackValue(board: GomokuBoard, candidates: GomokuPosition[], stone: Stone) {
+  let best = 0;
+  let total = 0;
+  let wins = 0;
+  for (const move of candidates) {
+    const score = evaluatePlacement(board, move, stone);
+    if (score === WIN_SCORE) {
+      wins++;
+    } else {
+      best = Math.max(best, score);
+      total += score;
+    }
+  }
+  // One winning point forces a block. It outweighs all lesser threats, even with initiative.
+  const score = (wins ? WIN_SCORE / 4 : 0) + Math.min(total, WIN_SCORE / 5);
+  return { wins, best, score };
 }
 
 function rankMoves(
@@ -367,13 +298,15 @@ function rankMoves(
 
   return candidates
     .map((position) => {
-      const attackScore = evaluatePlacement(board, position, stone);
-      const defenseScore = evaluatePlacement(board, position, opponent);
+      const attack = evaluatePlacement(board, position, stone);
+      const defense = evaluatePlacement(board, position, opponent);
       const centerDistance = Math.abs(position.row - center) + Math.abs(position.col - center);
 
       return {
         ...position,
-        score: attackScore + defenseScore * 1.08 + (GOMOKU_BOARD_SIZE - centerDistance),
+        attack,
+        defense,
+        score: attack === WIN_SCORE ? 3 * WIN_SCORE : attack + defense * 1.08 - centerDistance,
       };
     })
     .sort((left, right) => right.score - left.score)
@@ -385,23 +318,33 @@ function evaluatePlacement(
   position: GomokuPosition,
   stone: Stone,
 ): number {
-  if (getBoardCell(board, position.row, position.col) !== null) {
-    return Number.NEGATIVE_INFINITY;
-  }
-
   let score = 0;
+  let fours = 0;
+  let threes = 0;
 
   for (const direction of DIRECTIONS) {
-    const forward = inspectDirection(board, position, stone, direction.row, direction.col);
-    const backward = inspectDirection(board, position, stone, -direction.row, -direction.col);
-    const count = 1 + forward.count + backward.count;
-    const openEnds = Number(forward.open) + Number(backward.open);
-
-    score += scoreLine(count, openEnds);
+    const line = inspectDirection(board, position, stone, direction.row, direction.col);
+    if (line === WIN_SCORE) return line;
+    if (line === FOUR) fours++;
+    if (line === OPEN_THREE) threes++;
+    score += line;
   }
 
+  if (fours >= 2) return score + OPEN_FOUR;
+  if (fours && threes) return score + 3_000_000;
+  if (threes >= 2) return score + 2_000_000;
   return score;
 }
+
+// Each bit represents one cell in a five-cell run.
+const gapCounts = Array.from({ length: 32 }, (_, gaps) => {
+  let count = 0;
+  while (gaps) {
+    gaps &= gaps - 1;
+    count++;
+  }
+  return count;
+});
 
 function inspectDirection(
   board: GomokuBoard,
@@ -409,57 +352,45 @@ function inspectDirection(
   stone: Stone,
   rowStep: number,
   colStep: number,
-): { count: number; open: boolean } {
-  let count = 0;
-  let row = position.row + rowStep;
-  let col = position.col + colStep;
-
-  while (isInsideBoard(row, col) && getBoardCell(board, row, col) === stone) {
-    count += 1;
-    row += rowStep;
-    col += colStep;
-  }
-
-  return {
-    count,
-    open: isInsideBoard(row, col) && getBoardCell(board, row, col) === null,
-  };
-}
-
-function scoreLine(count: number, openEnds: number): number {
-  if (count >= 5) {
-    return WIN_SCORE;
-  }
-
-  if (count === 4) {
-    return openEnds === 2 ? 5_000_000 : openEnds === 1 ? 700_000 : 0;
-  }
-
-  if (count === 3) {
-    return openEnds === 2 ? 110_000 : openEnds === 1 ? 12_000 : 0;
-  }
-
-  if (count === 2) {
-    return openEnds === 2 ? 4_000 : openEnds === 1 ? 450 : 0;
-  }
-
-  return openEnds === 2 ? 70 : openEnds === 1 ? 12 : 0;
-}
-
-function findImmediateMove(
-  board: GomokuBoard,
-  candidates: GomokuPosition[],
-  stone: Stone,
-): GomokuPosition | null {
-  for (const candidate of candidates) {
-    const nextBoard = placeStone(board, candidate, stone);
-
-    if (nextBoard && getWinningLine(nextBoard, candidate).length >= 5) {
-      return candidate;
+): number {
+  // Scan the nine cells once. The center is the proposed stone, and board edges block.
+  let empty = 0;
+  let blocked = 0;
+  for (let offset = -4; offset <= 4; offset++) {
+    if (!offset) continue;
+    const row = position.row + offset * rowStep;
+    const col = position.col + offset * colStep;
+    const bit = 1 << (offset + 4);
+    if (!isInsideBoard(row, col)) {
+      blocked |= bit;
+    } else {
+      const cell = board[getBoardIndex(row, col)];
+      if (cell === null) empty |= bit;
+      else if (cell !== stone) blocked |= bit;
     }
   }
 
-  return null;
+  let best = 0;
+  let winningPoints = 0;
+  for (let start = 0; start <= 4; start++) {
+    const run = 0b11111 << start;
+    if (blocked & run) continue;
+    const gaps = empty & run;
+    const count = gapCounts[gaps >> start];
+    if (count === 0) return WIN_SCORE;
+    if (count === 1) {
+      winningPoints |= gaps;
+      continue;
+    }
+    // With two empty ends, the inner four can become an open four (e.g. _X_XX_).
+    const ends = 0b100001 << start;
+    const open = (empty & ends) === ends;
+    if (count === 2) best = Math.max(best, open ? OPEN_THREE : 12_000);
+    if (count === 3) best = Math.max(best, open ? 4_000 : 450);
+  }
+
+  if (!winningPoints) return best;
+  return winningPoints & (winningPoints - 1) ? OPEN_FOUR : FOUR;
 }
 
 function getCandidateMoves(board: GomokuBoard, radius: number): GomokuPosition[] {

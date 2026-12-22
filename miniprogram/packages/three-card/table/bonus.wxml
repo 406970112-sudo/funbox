@@ -4,7 +4,7 @@
 <block wx:for="{{banners}}" wx:for-item="notice" wx:key="key">
   <view wx:if="{{notice.flare && !motionClass && !sheet && mode !== 'final'}}"
     class="bonus-show bonus-{{notice.flare.tier}}" style="{{notice.flare.style}}"
-    catchtouchmove="noop" catchtap="skipBonus" data-key="{{notice.key}}" aria-live="polite"
+    catchtouchmove="noop" catchtap="skipBonus" bindanimationend="onBonusEnd" data-key="{{notice.key}}" aria-live="polite"
     aria-label="{{notice.name}}获得{{notice.bonus}}喜钱，共{{notice.amount}}分，其余{{notice.flare.count}}人各付{{notice.flare.each}}分。轻触跳过">
     <view class="bonus-shade"/>
     <view class="bonus-stage" aria-hidden="true">

@@ -58,6 +58,7 @@ type adminUsersTestChange struct {
 }
 
 type adminUsersTestFixture struct {
+	DBPath      string
 	AdminID     string
 	AdminToken  string
 	MemberID    string
@@ -295,6 +296,7 @@ func newAdminUsersTestServer(t *testing.T) adminUsersTestFixture {
 	}
 
 	return adminUsersTestFixture{
+		DBPath:      databasePath,
 		AdminID:     admin.User.ID,
 		AdminToken:  admin.AccessToken,
 		MemberID:    member.User.ID,

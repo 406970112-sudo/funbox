@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.props",
+  "blocks": [
+    {
+      "type": "current",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "发送频率",
+      "pageTitle": "互动道具"
+    },
+    {
+      "type": "choices",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "道具目录"
+    },
+    {
+      "type": "help",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "最近变更"
+    }
+  ]
+}

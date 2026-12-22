@@ -80,6 +80,7 @@ module.exports = function installElites(game) {
     if (d > (lab ? 126 : 41)) game.chase(e, a, dt, g, d, lab ? 125 : 40)
     else if (lab && d > 43) return
     else if (e.cd <= 0) {
+      game.attackPose(e, 'punch', g)
       game.hurt(a, 6 + map)
       e.cd = 1.16
     }
@@ -104,6 +105,7 @@ module.exports = function installElites(game) {
         lock.t = Math.max(0, lock.total - b.delay - t)
         if (lock.t > 1e-6) continue
         lock.fired = true
+        game.attackPose(e, 'skill', b.ang)
         e.cast = null
         e.rest = k === 3 ? 0.82 : 0.32
         e.cd = 0.67

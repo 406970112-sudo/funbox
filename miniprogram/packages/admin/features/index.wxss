@@ -1,5 +1,6 @@
 @import "../shared.wxss";
 @import "/components/add-guide/placeholder.wxss";
+@import "/templates/zombie-placeholder.wxss";
 
 .entries {
   padding-top: 0;

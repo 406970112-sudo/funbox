@@ -8,8 +8,9 @@
     </view>
     <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
     <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit"
-      fallback="{{item.id === 'add-guide' ? '' : '/assets/icons/funbox-logo.png'}}">
+      fallback="{{item.id === 'add-guide' || item.id === 'zombie' ? '' : '/assets/icons/funbox-logo.png'}}">
       <view wx:if="{{item.id === 'add-guide'}}" class="guide-placeholder">+</view>
+      <view wx:elif="{{item.id === 'zombie'}}" class="zombie-placeholder"></view>
     </fb-asset>
     <view wx:if="{{item.id === 'room-resume'}}" class="entry-live"></view>
   </view>
@@ -78,8 +79,14 @@
       </block>
       <block wx:elif="{{region.type === 'results'}}">
         <view wx:if="{{!items.length}}" class="fb-card admin-state{{region.skin}}">
-          <text class="admin-item-title">{{region.emptyTitle}}</text>
-          <text class="admin-muted">{{tags.length ? '试试减少筛选条件或更换关键词' : '试试功能名、拼音首字母或关联页面名'}}</text>
+          <block wx:if="{{group === 'recent' && !searching && !tags.length}}">
+            <text class="admin-item-title">暂无变更记录</text>
+            <text class="admin-muted">发布入口设置后，最近修改的入口会排在最前面</text>
+          </block>
+          <block wx:else>
+            <text class="admin-item-title">{{region.emptyTitle}}</text>
+            <text class="admin-muted">{{tags.length ? '试试减少筛选条件或更换关键词' : '试试功能名、拼音首字母或关联页面名'}}</text>
+          </block>
           <view class="admin-secondary admin-state-btn" hover-class="fb-tap-btn" bindtap="recoverResults" role="button">{{recovery || region.reset}}</view>
         </view>
         <block wx:else>
