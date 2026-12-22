@@ -125,3 +125,85 @@
   <view wx:for="{{items}}" wx:key="index" class="{{item.kind === 'bonus' ? 'reward' : 'line'}}">{{item.text}}</view>
   <view wx:if="{{!items.length}}" class="sub">本局无人满足喜钱条件</view>
 </template>
+<template name="hand-history">
+  <view wx:for="{{hand.events}}" wx:key="index" class="event line">
+    <text class="tiny">第 {{item.round}} 轮</text><text class="{{item.kind === 'bonus' ? 'plus' : ''}}">{{item.text}}</text><text>共 {{item.pot}} 分</text>
+  </view>
+</template>
+<template name="score-list">
+  <view wx:if="{{!rounds.length}}" class="hint">首局结束后，可在这里查看每局输赢和喜钱。</view>
+  <block wx:else>
+    <view class="tabs"><button data-tab="players" class="{{scoreTab === 'players' ? 'on' : ''}}" bindtap="scoreTab">玩家汇总</button>
+      <button data-tab="rounds" class="{{scoreTab === 'rounds' ? 'on' : ''}}" bindtap="scoreTab">逐局明细</button></view>
+    <block wx:if="{{scoreTab === 'players'}}">
+      <template is="cols" data="{{label:'玩家'}}"/>
+      <button class="cols line {{item.champion ? 'champion-row' : ''}}" wx:for="{{totals}}" wx:key="id" bindtap="player" data-id="{{item.id}}">
+        <template is="ranked-player" data="{{art, p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+        <template is="points" data="{{p:item}}"/>
+      </button>
+      <view class="hint">净分已含喜钱，点玩家查看每局输赢</view>
+    </block>
+    <block wx:else><button wx:for="{{rounds}}" wx:key="number" data-n="{{item.number}}" bindtap="detail" class="row line">第 {{item.number}} 局 · {{item.winner}} 获胜<text>底池 {{item.pot}} ›</text></button></block>
+  </block>
+</template>
+<template name="reply-state">
+  <view class="reply-state {{status === '已同意' || status === '已准备' ? 'rematch-yes plus' : status === '不继续' || status === '已离开' ? 'rematch-no minus' : 'tiny'}}">
+    <view class="rematch-badge" aria-hidden="true"/>{{status}}
+  </view>
+</template>
+<template name="hand-result">
+  <view class="row">
+    <view class="row-heading"><text class="heading">{{hand.result.winner}} 获胜</text><text class="sub">底池 {{hand.pot}} 分</text></view>
+    <button class="link" bindtap="toggleResult" data-panel="history" aria-expanded="{{resultPanel === 'history'}}">{{resultPanel === 'history' ? '收起记录' : '给分记录'}}</button>
+  </view>
+  <view class="result-row line" wx:for="{{hand.players}}" wx:key="id">
+    <view class="who">
+      <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+      <view class="reply-meta">
+        <text class="result-name">{{item.name}}</text>
+        <template wx:if="{{hand.rematch || hand.interrupted}}" is="reply-state" data="{{status:item.status}}"/>
+      </view>
+    </view>
+    <view wx:if="{{item.kind}}" class="small-faces">
+      <text wx:for="{{item.cards}}" wx:key="i" wx:for-item="card" class="{{card.red ? 'red' : ''}}">{{card.rank}}{{card.suit}}</text>
+      {{item.kind}}
+    </view>
+    <text wx:else class="tiny">{{item.out || '未亮牌'}}</text>
+    <text class="{{item.net > 0 ? 'plus' : item.net < 0 ? 'minus' : ''}}">{{item.netText}}</text>
+  </view>
+  <view class="reward bonus-strip" wx:for="{{hand.result.awards}}" wx:key="index">
+    <text class="bonus-kind">{{item.kind}}喜钱</text>
+    <text class="bonus-summary">{{item.name}} +{{item.amount}}，其余每人 −{{item.each}}</text>
+    <text class="bonus-included">已计入净分</text>
+  </view>
+  <block wx:if="{{guests.length}}">
+    <view class="heading">下一局入座 · {{guests.length}} 人</view>
+    <view class="row line wait-row" wx:for="{{guests}}" wx:key="id">
+      <view class="who">
+        <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
+        <view>{{item.name}}</view>
+      </view>
+      <template wx:if="{{hand.rematch}}" is="reply-state" data="{{status:item.status}}"/>
+      <view wx:else class="tiny">{{item.ready ? '已准备' : '未准备'}}</view>
+    </view>
+  </block>
+  <view class="row links" id="result-{{resultPanel}}">
+    <button class="link" bindtap="toggleResult" data-panel="scores" aria-expanded="{{resultPanel === 'scores'}}">{{resultPanel === 'scores' ? '收起战绩' : '总战绩 · ' + rounds.length + ' 局'}}</button>
+    <button class="link" bindtap="toggleResult" data-panel="receipt" aria-expanded="{{resultPanel === 'receipt'}}">{{resultPanel === 'receipt' ? '收起明细' : '计分明细'}}</button>
+    <button wx:if="{{host && !hand.rematch}}" class="link" data-action="return" bindtap="action">返回房间 ›</button>
+  </view>
+  <view wx:if="{{resultPanel}}" class="section-detail">
+    <block wx:if="{{resultPanel === 'receipt'}}">
+      <view class="sub">{{hand.result.reason}}</view>
+      <view class="receipt">我的净分 {{hand.mine.netText}}
+        <view class="tiny">投入 −{{hand.mine.paid}}　分池 +{{hand.mine.share}}<text wx:if="{{hand.result.awards.length}}">　喜钱 {{hand.mine.bonusText}}</text></view>
+      </view>
+      <view wx:if="{{hand.result.transfers.length}}" class="bonus-lines">
+        <view class="heading">喜钱明细</view>
+        <view class="line" wx:for="{{hand.result.transfers}}" wx:key="index">{{item.text}}</view>
+      </view>
+    </block>
+    <template wx:elif="{{resultPanel === 'history'}}" is="hand-history" data="{{hand}}"/>
+    <template wx:elif="{{resultPanel === 'scores'}}" is="score-list" data="{{scoreTab, totals, rounds, art, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
+  </view>
+</template>

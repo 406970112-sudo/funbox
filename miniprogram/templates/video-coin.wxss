@@ -1,0 +1,33 @@
+/* Match the task coin's circular rim while keeping the play mark readable offline. */
+.video-coin {
+  position: relative;
+  display: block;
+  flex: none;
+  font-size: 48rpx;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 36% 10%, #fff9bd, transparent 38%), linear-gradient(130deg,#ffd021,#ffb402 39%,#fff888 65%,#ef9700 94%);
+  box-shadow: inset 0 0 0 .04em #ffbc00, 0 .044em .05em #da810948;
+}
+.video-coin::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  top: 12%;
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 43% 38%,#ffc400,#ffb10b 46%,#f68a03 86%);
+  box-shadow: inset .04em .06em .07em #ce6808bb, 0 .04em .04em #fff678;
+}
+.video-coin::after {
+  content: "";
+  position: absolute;
+  left: 34%;
+  top: 23%;
+  border-left: .46em solid #fff4a4;
+  border-top: .265em solid transparent;
+  border-bottom: .265em solid transparent;
+  filter: drop-shadow(.01em .05em .04em #c86c00);
+}

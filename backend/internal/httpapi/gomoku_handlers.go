@@ -33,7 +33,7 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 	}
 	action := c.Action
 	if action == "prop" || action == "props" {
-		s.propEvents(w, r, score.PropRequest{Game: game, Room: c.Code, Actor: actor, ID: c.PropID, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.PropAfter}, action == "props")
+		s.propEvents(w, r, score.PropRequest{Game: game, Room: c.Code, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.PropAfter}, action == "props")
 		return
 	}
 	if action == "qr" || action == "ticket" {

@@ -303,15 +303,8 @@ func (s *Server) publishPresence(userID string, online bool) {
 }
 
 func (s *Server) socialUser(account social.UserSummary) socialUserResponse {
-	avatarURL := ""
-	if account.AvatarFile != "" {
-		avatarURL = "/avatars/" + account.AvatarFile
-		if baseURL := strings.TrimRight(strings.TrimSpace(s.cfg.Server.PublicBaseURL), "/"); baseURL != "" {
-			avatarURL = baseURL + avatarURL
-		}
-	}
 	return socialUserResponse{
-		AvatarURL:   avatarURL,
+		AvatarURL:   s.avatarURL(account.AvatarFile),
 		DisplayName: account.DisplayName,
 		ID:          account.ID,
 		Online:      s.realtimeHub.IsOnline(account.ID),

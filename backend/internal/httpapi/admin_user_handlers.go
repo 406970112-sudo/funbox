@@ -165,10 +165,9 @@ func (s *Server) handleAdminUserRoleChanges(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *Server) adminUserSummary(account user.User) adminUserSummaryResponse {
-	public := s.publicUser(account)
 	return adminUserSummaryResponse{
 		AccountType:    account.AccountType,
-		AvatarURL:      public.AvatarURL,
+		AvatarURL:      s.avatarURL(account.AvatarFile),
 		CreatedAt:      account.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		DisplayName:    account.DisplayName,
 		ID:             account.ID,

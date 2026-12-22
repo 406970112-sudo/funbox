@@ -1,1 +1,1 @@
-{ "component": true }
+{"component":true,"usingComponents":{"fb-prop-film":"./film/index"}}

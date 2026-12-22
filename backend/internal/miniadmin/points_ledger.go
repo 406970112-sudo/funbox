@@ -58,7 +58,7 @@ func (s *Store) AdminPointsLedger(ctx context.Context, operatorID, uid, filter s
 	rows, err := tx.QueryContext(ctx, `WITH ledger AS (
 		SELECT *, ROW_NUMBER() OVER sequence AS seq, SUM(delta) OVER sequence AS balance
 		FROM mini_points_ledger WHERE user_id=?
-		WINDOW sequence AS (ORDER BY point_id, topup_id, guide_order, task_id, prop_tx_id)
+		WINDOW sequence AS (ORDER BY point_id, topup_id, guide_order, task_id, prop_tx_id, ad_tx_id)
 	)
 	SELECT l.seq, l.delta, l.balance, COALESCE(l.theme,''), l.created,
 		COALESCE(a.operator_id,''), COALESCE(u.display_name,''), COALESCE(a.reason,''), l.source, l.task,l.prop_id,l.prop_kind

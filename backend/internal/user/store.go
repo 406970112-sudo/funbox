@@ -34,6 +34,7 @@ type User struct {
 	Birthday               string
 	Role                   roles.Role
 	AvatarFile             string
+	AvatarPreset           string
 	SecurityQuestion       string
 	SecurityAnswerHash     string
 	RecoveryFailedAttempts int
@@ -174,6 +175,7 @@ func (s *Store) migrate() error {
 		name       string
 		definition string
 	}{
+		{name: "avatar_preset", definition: "TEXT NOT NULL DEFAULT ''"},
 		{name: "account_type", definition: "TEXT NOT NULL DEFAULT 'password'"},
 		{name: "security_question", definition: "TEXT NOT NULL DEFAULT ''"},
 		{name: "security_answer_hash", definition: "TEXT NOT NULL DEFAULT ''"},
@@ -581,7 +583,7 @@ func (s *Store) UpdateAvatar(ctx context.Context, id string, avatarFile string) 
 
 	result, err := s.db.ExecContext(
 		ctx,
-		`UPDATE users SET avatar_file = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE users SET avatar_file = ?, avatar_preset = '', updated_at = ? WHERE id = ?`,
 		avatarFile,
 		time.Now().UTC().Unix(),
 		id,
@@ -595,6 +597,15 @@ func (s *Store) UpdateAvatar(ctx context.Context, id string, avatarFile string) 
 
 	updated, err := s.GetByID(ctx, id)
 	return updated, existing.AvatarFile, err
+}
+
+// RememberAvatarPreset may run after another upload. Never attach the previous
+// preset to a new photo or change the account's modification time.
+func (s *Store) RememberAvatarPreset(ctx context.Context, id, file, preset string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE users SET avatar_preset = ? WHERE id = ? AND avatar_file = ? AND avatar_preset = ''`,
+		preset, id, file)
+	return err
 }
 
 func (s *Store) UpdatePasswordHash(ctx context.Context, id string, passwordHash string) (User, error) {
@@ -644,7 +655,7 @@ func (s *Store) UpdateRecoveryState(
 }
 
 const userSelect = `SELECT
-	id, username, password_hash, display_name, birthday, role, avatar_file,
+	id, username, password_hash, display_name, birthday, role, avatar_file, avatar_preset,
 	security_question, security_answer_hash,
 	recovery_failed_attempts, recovery_locked_until,
 	token_version, created_at, updated_at, account_type,
@@ -669,6 +680,7 @@ func scanUser(row rowScanner) (User, error) {
 		&result.Birthday,
 		&result.Role,
 		&result.AvatarFile,
+		&result.AvatarPreset,
 		&result.SecurityQuestion,
 		&result.SecurityAnswerHash,
 		&result.RecoveryFailedAttempts,

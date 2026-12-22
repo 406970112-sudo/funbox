@@ -98,11 +98,14 @@
 .turn-face {flex:none;width:min(44rpx,3.1vh);height:min(44rpx,3.1vh);border-radius:50%}
 .turn-player text {overflow:hidden;text-overflow:ellipsis}
 
-/* 底栏只变配色和光晕，不缩放、旋转文字。 */
-.dock.warn {--clock:#cc590a;--pill-top:#ff962b;--pill-base:#cb5007;--track:#ffe1d6;--glow:#ff8a3859}
-.dock.last,.dock.expired {--clock:#cb2e28;--pill-top:#ff4936;--pill-base:#c8222d;--track:#ffdedf;--glow:#fa473b66}
+/* 两种玩法的个人区都在最后 5 秒变红，牌桌中央的闹钟仍按原有档位摆动。 */
+.dock.last {--clock:#cb2e28;--pill-top:#ff4936;--pill-base:#c8222d;--track:#ffdedf}
+.dock.last .self .portrait::before {border-color:#ff514b;box-shadow:0 0 14rpx #fa473b66}
+.dock.last .self .portrait .avatar,.dock.last .h-profile .mini {
+  border-color:white;box-shadow:0 0 0 4rpx #f64d4b,0 4rpx 12rpx #19366522
+}
 .dock .current {color:var(--clock)}
-.dock.warn .current,.dock.last .current {overflow:visible}
+.dock.last .current {overflow:visible}
 .clock-pill {
   position:relative;display:flex;justify-content:center;align-items:center;gap:5rpx;width:156rpx;height:min(48rpx,3.3vh);
   margin:.44vh auto 0;border-radius:36rpx;background:#eaf0ff;line-height:1
@@ -123,15 +126,13 @@
   width:2px;height:calc(50% - 1px);border-radius:2px;background:currentColor;
   transform-origin:50% calc(100% - 1px);transform:rotate(30deg)
 }
-.dock.warn .clock-pill,.dock.last .clock-pill,.dock.expired .clock-pill {
+.dock.last .clock-pill {
   color:#fff;background:linear-gradient(var(--pill-top),var(--pill-base))
 }
-.battle:not(.motion-reduced) .dock.warn .clock-pill::after,
 .battle:not(.motion-reduced) .dock.last .clock-pill::after {
   content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;pointer-events:none;
   border:3rpx solid var(--pill-top);animation:clock-glow 1s ease-out infinite
 }
-.battle:not(.motion-reduced) .dock.last .clock-pill::after {animation-duration:.5s}
 @keyframes clock-glow {
   from {transform:scale(1);opacity:.85}
   to {transform:scale(1.22,1.45);opacity:0}

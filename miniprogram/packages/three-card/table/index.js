@@ -26,11 +26,27 @@ const { betRules, ruleFor, betLimits, validRaise, raiseSelection } = require("./
 const { project, preview, roundDetail, countdown, score } = require("./view");
 const { memberMethods, battleRoster } = require("../../../utils/room-members");
 const { emptyWaitNotice, readWaitNotice, syncWaitNotice, tickWaitNotice } = require("../shared/wait-notice");
+const { updateTurnReminder, cancelTurnReminder } = require("../shared/turn-reminder");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const dataset = (e) => e.currentTarget.dataset;
 const emptyWait = { ...emptyWaitNotice, wait: null, waitExit: false, picked: {}, pickedCount: 0 };
+const emptyResult = { previousHand: null, resultPanel: "", exitPoll: 0 };
+function previousResult(hand) {
+  // 只复用本机刚才收到的可见牌面。战绩不补牌，上一局的邀请也不能再次操作。
+  const { number, pot, players, mine, events, result: { winner, reason, awards, transfers } } = hand;
+  return { number, pot, players, mine, events, result: { winner, reason, awards, transfers } };
+}
+function interruptedResult(hand, members) {
+  // 退出、超时等均可能直接返回大厅。按成员 ID 核对，不能用重排后的座位推断谁离开了。
+  const remaining = new Set(members.map(p => p.id));
+  if (hand.players.every(p => remaining.has(p.id))) return null;
+  const players = hand.players.map(p => ({
+    ...p, status: !remaining.has(p.id) ? "已离开" : p.status === "待回应" ? "未回应" : p.status,
+  }));
+  return { ...previousResult(hand), players, interrupted: true };
+}
 function duelChoice(hand, id) {
   const target = hand.targets.length === 1 ? hand.targets[0] : hand.targets.find(p => p.id === id);
   return target ? { target: target.i, id: target.id, name: target.name } : { target: -1 };
@@ -80,6 +96,7 @@ Page(
         propose: "申请全场比牌？",
         poll: "全桌表决",
         result: "本局结果",
+        previous: "上局结果",
         history: "给分记录",
         scores: "总战绩",
         person: "个人战绩",
@@ -149,7 +166,7 @@ Page(
       inviteStep: "",
       inviteName: "",
       sheet: "",
-      exitPoll: 0,
+      ...emptyResult,
       duel: null,
       moreOpen: false,
       voice: { count: 0, speaking: {}, list: [] },
@@ -215,7 +232,7 @@ Page(
           ...emptyConfig,
           mode: "entry",
           sheet: "",
-          exitPoll: 0,
+          ...emptyResult,
           posterOpen: false,
           hand: null,
           final: null,
@@ -267,6 +284,7 @@ Page(
       }
     },
     onHide() {
+      cancelTurnReminder(this);
       this.hideProps();
       this.active = false;
       this.pauseTableChat();
@@ -294,6 +312,7 @@ Page(
       });
     },
     onUnload() {
+      cancelTurnReminder(this);
       this.hideProps();
       this.broadcasts?.stop();
       this.resetTableChat();
@@ -332,20 +351,7 @@ Page(
         if (!this.data.online || Date.now() - (this.lastSync || 0) >= 5000) this.sync();
       }, 2000);
     },
-    remindCountdown(left, changedTurn = false) {
-      const { hand, me, final } = this.room;
-      if (changedTurn) this.lastCountdownSecond = Infinity;
-      if (!this.active || this.resuming || final || hand.turn !== me || hand.vote || hand.players[me].out) return;
-      // 推送和本地计时可能落在同一秒。校时回拨或表决恢复时也不重复提醒。
-      if (left >= this.lastCountdownSecond) return;
-      this.lastCountdownSecond = left;
-      if (left <= 0) return;
-      if (left === 5) this.audio?.alert("clock");
-      else if (changedTurn) this.audio?.alert("turn");
-      if (changedTurn) haptics.remindTurn();
-      else if (left <= 3) haptics.tapLight();
-    },
-    tick() {
+    tick(silent = false) {
       const deadline = clockDeadline(this.room);
       if (!this.live() || !this.room || this.room.final) return;
       this.updateProps();
@@ -357,12 +363,8 @@ Page(
         if (!this.room.rematch) this.audio?.keepMusicPlaying();
         this.refreshChatScene(clock);
         this.setData(clock);
+        updateTurnReminder(this, clock.left, false, silent);
       }
-      if (clock.left > 0 && clock.left <= 5 && this.room.hand?.turn === this.room.me && !this.room.rematch && !this.room.hand?.vote && !this.room.viewer) {
-        if (this.data.chatOpen) this.dismissTableChat();
-        else if (this.data.chatQuickOpen || this.data.chatRecipient) this.setData({ chatQuickOpen: false, chatRecipient: null, chatPeek: null });
-      }
-      if (!this.room.rematch) this.remindCountdown(clock.left);
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
         this.nextTimeout = Date.now() + 1000;
         this.sync();
@@ -545,7 +547,7 @@ Page(
         const pulse = this.data.error ? { error: "" } : {};
         this.observeTableChat(snapshot, room.messages, pulse, resuming);
         if (Object.keys(pulse).length) this.setData(pulse);
-        this.tick();
+        this.tick(resuming);
         return;
       }
       this.room = room;
@@ -601,6 +603,18 @@ Page(
       let sheet = this.data.sheet;
       const newHand = h && (first || prev?.number !== h.number);
       const resetBroadcasts = first || newHand || (!h && prev) || room.final;
+      if (resetBroadcasts || (h?.turn === -1 && prev?.turn !== -1)) {
+        Object.assign(patch, emptyResult);
+        if (!first && !room.final && !wait.viewer && !old.viewer && prev?.turn === -1 &&
+            this.data.hand?.mine.id === patch.self.id) {
+          if (h?.turn >= 0 && prev.number + 1 === h.number) {
+            patch.previousHand = previousResult(this.data.hand);
+          } else if (!h && old.rematch && sheet === "result") {
+            patch.previousHand = interruptedResult(this.data.hand, room.members);
+            if (patch.previousHand) patch.resultPanel = this.data.resultPanel;
+          }
+        }
+      }
       const celebrate = !this.data.motionClass && h?.turn === -1 && shouldCelebrate();
       const recent = (n) => !resuming || (n.at && room.now - n.at < n.duration);
       let notices = !first && h && !room.final
@@ -619,6 +633,7 @@ Page(
         (sheet === "qr" && !lobbyInvite(room))
       )
         sheet = "";
+      if (patch.previousHand?.interrupted) sheet = "previous";
       if (h?.vote && !wait.viewer) sheet = "poll";
       // 仅在同一回合保留本地选择。旧版已扣分的回合重连后直接恢复选人。
       const choice = changedTurn ? null : this.data.duel;
@@ -626,7 +641,7 @@ Page(
         ? duelChoice(patch.hand, choice?.id) : null;
       if (sheet === "propose" && !patch.hand?.canVote) sheet = "";
       if (newHand) this.audio?.clearActions();
-      if (h && h.turn >= 0) this.remindCountdown(patch.left, changedTurn);
+      updateTurnReminder(this, patch.left, changedTurn, resuming);
       if (resetBroadcasts || room.rematch) this.deferredResult = "";
       if (!room.final && !wait.viewer && h?.turn === -1 && (newHand || prev?.turn !== -1)) {
         // Let all clients see the verdict and the pot travel before the sheet.
@@ -634,13 +649,17 @@ Page(
         this.deferredResult = !room.rematch && pending ? "result" : "";
         if (!this.deferredResult) sheet = "result";
       }
-      if (room.rematch) {
+      if (room.rematch && !room.final) {
         const { canReply, declined, id } = patch.hand.poll;
-        if (first || old.rematch?.id !== id || old.rematch.no !== room.rematch.no) {
-          sheet = canReply || patch.host || (declined && !wait.viewer) ? "poll" : "";
-        } else if (sheet === "poll" && this.data.hand.poll.canReply && !canReply) {
-          // Both command replies and realtime sync can be the first acknowledgement.
-          sheet = "";
+        const invited = first || old.rematch?.id !== id;
+        if (wait.viewer) {
+          // 候补只收到入座邀请，不展示原桌玩家的结算。
+          if (invited && canReply) sheet = "poll";
+          else if (sheet === "poll" && (!wait.invitedMe || (this.data.hand.poll.canReply && !canReply))) sheet = "";
+        } else if (invited) {
+          // 原桌玩家在同一个结果页回应。收到同意回执时保留正在查看的内容，手动关闭后也不抢回焦点。
+          if (canReply || patch.host || declined) sheet = "result";
+          else if (first) sheet = "";
         }
       }
       if (sheet === "waitPick") {
@@ -672,7 +691,7 @@ Page(
       sheet = this.syncRoomConfig(room, old, patch, sheet, command);
       if (sheet !== "roomMembers") patch.memberChoice = null;
       patch.sheet = sheet;
-      if (sheet !== "poll" || !patch.hand?.rematch || !patch.hand.poll.canReply || patch.hand.poll.id !== this.data.exitPoll) {
+      if (sheet !== "result" || !patch.hand?.rematch || !patch.hand.poll.canReply || patch.hand.poll.id !== this.data.exitPoll) {
         patch.exitPoll = 0;
       }
       if (first || (!h && prev) || sheet || (changedTurn && h.turn < 0)) {
@@ -680,7 +699,6 @@ Page(
         if (this.data.chatOpen || this.data.chatQuickOpen || this.data.chatRecipient) Object.assign(patch, chatClosed);
       } else if (changedTurn && h.turn === room.me) {
         patch.voicePanel = false;
-        if (this.data.chatQuickOpen || this.data.chatRecipient) Object.assign(patch, { chatQuickOpen: false, chatRecipient: null, chatPeek: null });
       }
       this.observeTableChat(room, room.messages, patch, resuming);
       if (first || !h || changedTurn || sheet) patch.moreOpen = false;
@@ -762,6 +780,7 @@ Page(
       if (current?.flare && current.key === dataset(e).key) this.broadcasts?.skip();
     },
     clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
+      cancelTurnReminder(this);
       clearRecentScoreRoom(code);
       this.audio?.stop();
       this.chat?.leave();
@@ -784,7 +803,7 @@ Page(
         memberList: null, memberChoice: null, members: [], self: null, totals: [],
         mode: "entry",
         sheet: "",
-        exitPoll: 0,
+        ...emptyResult,
         duel: null,
         moreOpen: false,
         hand: null,
@@ -984,11 +1003,16 @@ Page(
       this.setData({ expandedRule: this.data.expandedRule === index ? -1 : index });
     },
     dismiss() {
-      this.setData({ sheet: "" }, () => this.drawLocalCode());
+      const clearReview = this.data.previousHand?.interrupted ? emptyResult : {};
+      this.setData({ ...clearReview, sheet: "" }, () => this.drawLocalCode());
     },
     open(e) {
       if (this.propInterrupted) return;
+      const { hand, wait, previousHand } = this.data;
       const sheet = dataset(e).sheet;
+      if (sheet === "result" && (!hand?.ended || wait.viewer)) return;
+      if (sheet === "previous" && (!previousHand || !hand || hand.ended || hand.vote || wait.viewer)) return;
+      if (sheet === "poll" && !hand?.vote && !wait?.invitedMe) return;
       if (sheet === "roomMembers") return this.openMemberPanel();
       if (sheet === "propose" && (!this.data.hand?.canVote || !this.canChooseOpponent())) return;
       if (sheet === "rate" && !this.data.host) return;
@@ -1151,9 +1175,12 @@ Page(
     },
     respond(e) {
       const { hand, sheet, busy, exitPoll } = this.data;
-      if (busy || exitPoll || sheet !== "poll" || !hand?.poll?.canReply) return;
+      if (busy || exitPoll || !hand?.poll?.canReply) return;
+      if (sheet !== (hand.rematch && !this.data.wait.viewer ? "result" : "poll")) return;
+      const { poll, reply } = dataset(e);
+      if (poll != null && Number(poll) !== hand.poll.id) return;
       if (hand.rematch && this.rematchExpired()) return;
-      const yes = dataset(e).reply === "yes";
+      const yes = reply === "yes";
       if (hand.rematch && this.data.wait?.viewer) {
         return this.send("waitReply", { yes, poll: hand.poll.id });
       }
@@ -1174,9 +1201,17 @@ Page(
     },
     confirmRematchExit() {
       const { hand, sheet, busy, exitPoll, host } = this.data;
-      if (host || busy || !exitPoll || sheet !== "poll" || !hand?.rematch ||
+      if (host || busy || !exitPoll || sheet !== "result" || !hand?.rematch ||
           !hand.poll.canReply || hand.poll.id !== exitPoll || this.rematchExpired()) return;
       return this.send("leave", { poll: exitPoll });
+    },
+    toggleResult(e) {
+      const { sheet, resultPanel, exitPoll } = this.data;
+      if (exitPoll || (sheet !== "result" && sheet !== "previous")) return;
+      const { panel } = dataset(e);
+      const update = { resultPanel: resultPanel === panel ? "" : panel };
+      if (update.resultPanel === "scores") update.scoreTab = "players";
+      this.setData(update);
     },
     scoreTab(e) {
       this.setData({ scoreTab: dataset(e).tab });
@@ -1191,7 +1226,7 @@ Page(
         })
         .filter(Boolean)
         .reverse();
-      this.setData({ sheet: "person", person, details });
+      this.setData({ sheet: "person", personBack: this.data.sheet, person, details });
     },
     detail(e) {
       const hand = this.room.records.find((h) => h.number === Number(dataset(e).n));
@@ -1200,7 +1235,7 @@ Page(
       this.setData({ sheet: "detail", roundBack: this.data.sheet, detail });
     },
     goBack() {
-      this.setData({ sheet: this.data.sheet === "detail" ? this.data.roundBack : "scores" });
+      this.setData({ sheet: this.data.sheet === "detail" ? this.data.roundBack : this.data.personBack || "scores" });
     },
     updateRate(value) {
       const cents = parseYuanToCents(value);

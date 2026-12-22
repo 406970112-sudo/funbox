@@ -61,7 +61,8 @@
           <label wx:if="{{!chess}}"><view class="sample-pick"></view>二次点击确认落子<switch checked="{{confirm}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="confirm" bindchange="setPreference" /></label>
           <label><view class="axis-icon"></view>显示坐标<switch checked="{{showCoords}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="showCoords" bindchange="setPreference" /></label>
           <block wx:if="{{online && phase === 'playing'}}"><label class="prop-setting">接收互动道具特效<switch checked="{{propPrefs.receive}}" color="#2d5bff" data-prop="receive" bindchange="propSetting"/></label>
-            <label class="prop-setting">发后保持面板<switch checked="{{propPrefs.keep}}" color="#2d5bff" data-prop="keep" bindchange="propSetting"/></label>
+            <label class="prop-setting">本局静音<switch checked="{{propMuted}}" color="#2d5bff" data-prop="muted" bindchange="propSetting"/></label>
+            <label class="prop-setting">发送后保留面板 3 秒<switch checked="{{propPrefs.keep}}" color="#2d5bff" data-prop="keep" bindchange="propSetting"/></label>
             <view class="prop-setting" bindtap="editProps">{{propDot != null ? '继续编辑' : '编辑常用互动'}} ›</view><view wx:if="{{propHistory.length}}" class="prop-history">本房互动<view wx:for="{{propHistory}}" wx:key="index">{{item}}</view></view></block>
           <label><view class="speaker"></view>落子音效<switch checked="{{sound}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="sound" bindchange="setPreference" /></label>
           <button data-sheet="rules" bindtap="openSheet"><view class="book-icon"></view>{{tpl.sections.entry.rules}}<view class="arrow"></view></button>

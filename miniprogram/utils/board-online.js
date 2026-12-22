@@ -45,7 +45,7 @@ function boardOnline(gameId, gameTitle, links) {
         roomId: code, eventType: gameId + ".updated",
         issueTicket: async () => (await api.send({ action: "ticket", code })).ticket,
         onInvalidate: (version, sequence) => {
-          if (current() && sequence) this.selectComponent?.("#propStage")?.pull(sequence);
+          if (current() && sequence) this.selectComponent?.("#propStage")?.pull?.(sequence);
           if (current() && version > this.game.version) this.sync();
         },
         onStatus: status => {
@@ -121,7 +121,7 @@ function boardOnline(gameId, gameTitle, links) {
         if (!active() || (this.game && room.version < this.game.version)) return;
         if (room.left) return this.roomClosed(code, action !== "leave");
         this.clockOffset = room.now - Date.now();
-        if (reading && game?.phase === "playing") this.selectComponent?.("#propStage")?.pull();
+        if (reading && game?.phase === "playing") this.selectComponent?.("#propStage")?.pull?.();
         if (!room.phase) throw Error("Missing room state");
         if (this.data.disconnected || this.data.pendingPoint >= 0) {
           this.setData({ disconnected: false, pendingPoint: -1, pendingFrom: -1 });

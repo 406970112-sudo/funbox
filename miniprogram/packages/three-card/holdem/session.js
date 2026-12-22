@@ -13,13 +13,14 @@ const { lobbyInvite } = require("../shared/table-tools");
 const { emptyWaitNotice, syncWaitNotice, tickWaitNotice } = require("../shared/wait-notice");
 const { HoldemAudio } = require("./audio");
 const { project } = require("./view");
-const haptics = require("../../../utils/haptics");
+const { turnClock, isMyTurn, updateTurnReminder, cancelTurnReminder } = require("../shared/turn-reminder");
 
 const toast = title => wx.showToast({ title, icon: "none" });
 const gated = e => ["mini_feature_maintenance", "mini_feature_restricted", "unauthorized"].includes(e.code);
 const departed = e => ["score_action_forbidden", "score_not_found", "score_rejoin_approval"].includes(e.code);
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const turnKey = r => r?.hand && [r.roomId, r.hand.number, r.hand.turnId].join("/");
+const tableClock = (room, now) => turnClock(room.rematch?.deadline || room.hand?.deadline, now, room.rules?.turnSeconds || 30);
 // Match the server's command preconditions. A newer snapshot can make an
 // old write impossible even if we never got its receipt. Unrelated roster
 // updates must not unlock a still-valid turn or vote.
@@ -141,6 +142,9 @@ const lifecycle = {
     if (this.room && !this.room.final) return this.sync(true);
   },
   onHide() {
+    cancelTurnReminder(this);
+    // 恢复时计时器先于同步结果启动，旧牌局只能更新显示，不能补震。
+    this.resuming = !!this.room;
     this.hideProps();
     this.active = false;
     this.seq++;
@@ -166,6 +170,8 @@ const lifecycle = {
     return this.active && seq === this.seq && this.api.current();
   },
   resetRoom(remove = false) {
+    cancelTurnReminder(this);
+    this.resuming = false;
     if (remove) remember(this.api, this.room || this.resumeTarget, true);
     this.seq++;
     clearTimeout(this.resultTimer);
@@ -202,24 +208,21 @@ const lifecycle = {
     this.updateProps();
     tickWaitNotice(this);
     this.chat.guideTick();
-    const deadline = room.rematch?.deadline || room.hand?.deadline;
     const now = Date.now() + this.offset;
-    const left = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+    const { left, progress } = tableClock(room, now);
     const idle = room.idleUntil && room.idleUntil - now < 60000 ? Math.max(0, Math.ceil((room.idleUntil - now) / 1000)) : 0;
     const secondChanged = left !== this.data.left;
     if (secondChanged || idle !== this.data.idle) {
-      const patch = { left, idle };
+      const patch = { left, progress, idle };
       if (secondChanged) this.refreshChatScene(patch);
       this.setData(patch);
+      if (secondChanged) updateTurnReminder(this, left);
     }
-    if (left && left <= 5 && room.hand?.turn === room.me && !room.viewer) {
-      if (secondChanged && left === 5) this.audio.alert("clock");
-      if (this.data.chatOpen) this.dismissTableChat();
-      if (this.data.voicePanel || this.data.moreOpen || this.data.chatQuickOpen || this.data.chatRecipient) {
-        this.setData({ voicePanel: false, moreOpen: false, chatQuickOpen: false, chatRecipient: null, chatPeek: null });
+    if (left && left <= 5 && isMyTurn(room, true)) {
+      if (this.data.voicePanel || this.data.moreOpen) {
+        this.setData({ voicePanel: false, moreOpen: false });
       }
       if (this.data.sheet && !["raise", "fold"].includes(this.data.sheet)) this.dismiss();
-      if (secondChanged && left <= 3) haptics.remindTurn();
     }
     if (this.pending && this.retryAt && Date.now() >= this.retryAt && !this.data.busy && !this.syncing) return this.retry();
     const gap = Date.now() - this.lastPull;
@@ -307,6 +310,10 @@ const lifecycle = {
         if (Object.keys(patch).length) this.setData(patch);
         this.chat.observe(this.room, state.voiceCount);
         this.offset = state.now - Date.now();
+        if (this.resuming) {
+          this.tick();
+          this.resuming = false;
+        }
       } else this.receive(state, null, full);
     } catch (e) {
       if (!this.live(seq) || request !== this.syncing) return;
@@ -403,7 +410,7 @@ const lifecycle = {
     this.offset = r.now - Date.now();
     this.lastPull = Date.now();
     this.resumeTarget = null;
-    const patch = project(r);
+    const patch = { ...project(r), ...tableClock(r, r.now) };
     if (this.data.retryWrite && superseded(this.pending, r)) {
       this.pending = null;
       patch.retryWrite = false;
@@ -426,17 +433,18 @@ const lifecycle = {
     const finished = h && h.turn < 0 && was?.turn >= 0;
     const newHand = h && h.number !== was?.number;
     const wasActing = was?.turn === old?.me && !!was;
-    const acting = !!h?.legal && !r.viewer;
-    const closeForTurn = changed && acting;
+    const closeForTurn = changed && (wasActing || isMyTurn(r, true));
     const closeChat = command && !["remove", "allowRejoin", "undoRemove", "ready"].includes(command.action) ||
       patch.mode !== this.data.mode || newHand || finished || newVote || old?.rematch && !r.rematch ||
-      changed && wasActing || this.data.sheet === "rate" && !patch.canSettle;
-    const close = closeChat || closeForTurn || qrChanged && this.data.sheet === "qr";
-    if (close) {
+      this.data.sheet === "rate" && !patch.canSettle || qrChanged && this.data.sheet === "qr";
+    if (closeChat || closeForTurn) {
       clearTimeout(this.resultTimer);
       this.reading = null;
-      if (this.data.chatOpen && !(newHand && !was) && (closeChat || !closeForTurn)) this.dismissTableChat();
-      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, chatQuickOpen: false, chatRecipient: null, chatPeek: null, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
+      if (closeChat) {
+        if (this.data.chatOpen && !(newHand && !was)) this.dismissTableChat();
+        Object.assign(patch, { chatQuickOpen: false, chatRecipient: null, chatPeek: null });
+      }
+      Object.assign(patch, { sheet: "", reading: false, moreOpen: false, voicePanel: false, editHeight: 0, memberChoice: null, picked: {}, pickedCount: 0 });
     } else if (this.data.sheet === "wait" && this.data.pickedCount) {
       const picked = {};
       for (const p of patch.waiting) if (this.data.picked[p.id]) picked[p.id] = true;
@@ -450,14 +458,12 @@ const lifecycle = {
           !this.data.sheet && !this.data.chatOpen && !this.data.voicePanel) this.setData({sheet: "result"});
       }, this.data.reduced ? 0 : 1000);
     }
-    const replay = full || !old || r.replayed;
+    const replay = full || !old || r.replayed || this.resuming;
+    this.resuming = false;
     this.audio.observe(r, old, replay);
     this.chat.observe(r, r.voiceCount);
     this.observeTableChat(r, r.messages, patch, replay);
-    if (!replay && changed && acting) {
-      this.audio.alert("turn");
-      haptics.remindTurn();
-    }
+    updateTurnReminder(this, patch.left, changed, replay);
     if (h && !replay && (changed || finished)) {
       const e = h.events[h.events.length - 1];
       patch.fx = !this.data.reduced ? {

@@ -77,7 +77,7 @@
     <view wx:if="{{editingField}}" class="room-create"><template is="room-create-editor" data="{{editor:roomEditor}}" /></view>
   </block>
 
-  <view wx:else class="match {{phase}} {{offer && !offer.mine ? 'receiving' : ''}}">
+  <view wx:else class="match {{phase}} {{propTray ? 'prop-open' : ''}} {{offer && !offer.mine ? 'receiving' : ''}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <block wx:if="{{region.type === 'table'}}">
         <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 1 ? 'active' : ''}} {{check && !canPlay ? 'in-check' : ''}}{{region.skin}}">
@@ -118,4 +118,4 @@
   <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{2000}}" />
 </view>
 
-<fb-prop-stage wx:if="{{tplReady && online}}" id="propStage"/>
+<fb-prop-stage wx:if="{{tplReady && online}}" id="propStage" bind:stageavailable="propStageReady"/>

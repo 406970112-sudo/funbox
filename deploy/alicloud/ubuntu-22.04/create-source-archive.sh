@@ -42,13 +42,13 @@ release="$(mktemp)"
 trap 'rm -- "$release"' EXIT
 
 # Archive tracked runtime sources only; design documents dominate the full archive.
-# The Web editors share the mini program's template modules and avatar assets.
+# The Web editors share the mini program's template modules and avatar catalog.
 git archive --format=tar --output="$release" "$source_ref" \
   .gitattributes package.json package-lock.json \
   frontend backend email-agent deploy \
   miniprogram/packages/admin/utils/template-studio.js miniprogram/packages/admin/utils/template-compiler.js \
   miniprogram/utils/template-catalog.js miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
-  miniprogram/utils/avatar-presets.js miniprogram/assets/avatars \
+  miniprogram/utils/avatar-presets.js \
   miniprogram/assets/illustrations miniprogram/assets/share \
   ':(exclude,glob)**/.env' ':(exclude)frontend/dist' ':(exclude)backend/bin'
 

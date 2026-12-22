@@ -431,13 +431,6 @@ func (s *Server) feedbackItemResponse(item feedback.Submission, imageBase string
 			"sortOrder":   image.SortOrder,
 		})
 	}
-	avatarURL := ""
-	if item.User.AvatarFile != "" {
-		avatarURL = "/avatars/" + item.User.AvatarFile
-		if baseURL := strings.TrimRight(strings.TrimSpace(s.cfg.Server.PublicBaseURL), "/"); baseURL != "" {
-			avatarURL = baseURL + avatarURL
-		}
-	}
 	username := item.User.Username
 	if strings.HasPrefix(imageBase, miniAdminPrefix) {
 		username = ""
@@ -456,7 +449,7 @@ func (s *Server) feedbackItemResponse(item feedback.Submission, imageBase string
 		"status":         item.Status,
 		"title":          item.Title,
 		"user": map[string]any{
-			"avatarUrl":   avatarURL,
+			"avatarUrl":   s.avatarURL(item.User.AvatarFile),
 			"displayName": item.User.DisplayName,
 			"id":          item.User.ID,
 			"username":    username,

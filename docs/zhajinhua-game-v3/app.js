@@ -37,7 +37,7 @@
   const act = (id,text,style='primary',disabled=false)=>btn(id,text,'action '+style,disabled);
   const row = (...content) => '<div class="pair">'+content.join('')+'</div>';
   const cancel = () => act('dismiss','取消','');
-  const photo = name => '<img class="avatar" src="../../miniprogram/assets/avatars/'+name+'.jpg" alt="">';
+  const photo = name => '<img class="avatar" src="../../frontend/assets/avatars/'+name+'.jpg" alt="">';
   const hero = '<img class="art" src="art/cards.webp" alt="">';
   const fmt = code => code.slice(0,3)+' '+code.slice(3);
   const esc = text => text.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');

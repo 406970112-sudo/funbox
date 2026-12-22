@@ -1,0 +1,11 @@
+<import src="/templates/prop-icon.wxml"/>
+<template name="admin-prop-icon">
+  <template wx:if="{{p.icon}}" is="prop-icon" data="{{p:p.icon, small:true}}"/>
+  <view wx:else class="prop-icon missing"><text>{{p.brief}}</text></view>
+</template>
+<template name="price-options">
+  <view class="preset-row">
+    <view wx:for="{{presets}}" wx:key="*this" class="preset {{current !== '' && current == item ? 'chosen' : ''}}"
+      data-action="quick" data-value="{{item}}" bindtap="tap" role="button">{{item || '免费'}}</view>
+  </view>
+</template>

@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"my-first-expo-app/backend/internal/roles"
@@ -18,10 +20,28 @@ var (
 )
 
 type FeatureSettings struct {
-	Enabled           bool     `json:"enabled"`
-	VisiblePlacements []string `json:"visiblePlacements"`
-	Audience          string   `json:"audience"`
-	Maintenance       bool     `json:"maintenance"`
+	RewardedAd        *RewardedAdSettings `json:"rewardedAd,omitempty"`
+	Enabled           bool                `json:"enabled"`
+	VisiblePlacements []string            `json:"visiblePlacements"`
+	Audience          string              `json:"audience"`
+	Maintenance       bool                `json:"maintenance"`
+}
+
+const RewardedAdID = "rewarded-ad"
+
+type RewardedAdSettings struct {
+	AdUnitID        string `json:"adUnitId"`
+	Reward          int    `json:"reward"`
+	DailyLimit      int    `json:"dailyLimit"`
+	CooldownSeconds int    `json:"cooldownSeconds"`
+}
+
+var adUnitPattern = regexp.MustCompile(`^adunit-[a-zA-Z0-9_-]{1,100}$`)
+
+func (a RewardedAdSettings) valid(enabled bool) bool {
+	return (adUnitPattern.MatchString(a.AdUnitID) || (!enabled && a.AdUnitID == "")) &&
+		a.Reward >= 1 && a.Reward <= 10000 && a.DailyLimit >= 1 && a.DailyLimit <= 100 &&
+		a.CooldownSeconds >= 0 && a.CooldownSeconds <= 86400
 }
 
 type Feature struct {
@@ -56,6 +76,7 @@ var featureCatalog = []struct {
 	{"game-history", "最近战绩", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
 	{"add-guide", "「我的小程序」添加引导", []string{"home", "points"}},
+	{RewardedAdID, "看广告领积分", []string{"points"}},
 	{"website", "更多网页版功能", []string{"home"}},
 }
 
@@ -118,10 +139,28 @@ func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revisi
 	if revision != current.Revision {
 		return Feature{}, ErrFeatureChanged
 	}
-	if !validSettings(current.Placements, settings) {
+	if id == RewardedAdID {
+		if current.RewardedAd == nil {
+			return Feature{}, ErrFeatureInvalid
+		}
+		// Older editors only send the four common fields. Never erase the ad settings.
+		if settings.RewardedAd == nil {
+			settings.RewardedAd = current.RewardedAd
+		}
+		ad := *settings.RewardedAd
+		ad.AdUnitID = strings.TrimSpace(ad.AdUnitID)
+		if !ad.valid(settings.Enabled) {
+			return Feature{}, ErrFeatureInvalid
+		}
+		settings.RewardedAd = &ad
+	} else if settings.RewardedAd != nil {
+		return Feature{}, ErrFeatureInvalid
+	}
+	if !validSettings(id, current.Placements, settings) {
 		return Feature{}, ErrFeatureInvalid
 	}
 	if current.Enabled == settings.Enabled && current.Audience == settings.Audience &&
+		(id != RewardedAdID || *current.RewardedAd == *settings.RewardedAd) &&
 		current.Maintenance == settings.Maintenance && slices.Equal(current.VisiblePlacements, settings.VisiblePlacements) {
 		err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE feature_id = ?`, id).
 			Scan(&current.LastChangeID)
@@ -165,14 +204,20 @@ func (f Feature) Allows(role roles.Role) bool {
 func defaultFeature(id string) (Feature, error) {
 	for _, definition := range featureCatalog {
 		if definition.id == id {
-			return Feature{
+			f := Feature{
 				ID: id, Name: definition.name, Placements: slices.Clone(definition.placements),
 				FeatureSettings: FeatureSettings{
 					Enabled:           id != "website" && id != "holdem" && id != "add-guide",
 					Audience:          "all",
 					VisiblePlacements: slices.Clone(definition.placements),
 				},
-			}, nil
+			}
+			if id == RewardedAdID {
+				f.Enabled = false
+				f.Audience = "mini_admin"
+				f.RewardedAd = &RewardedAdSettings{Reward: 50, DailyLimit: 3, CooldownSeconds: 60}
+			}
+			return f, nil
 		}
 	}
 	return Feature{}, ErrFeatureNotFound
@@ -204,9 +249,13 @@ func applySettings(feature *Feature, settings string, revision int) error {
 	return json.Unmarshal([]byte(settings), &feature.FeatureSettings)
 }
 
-func validSettings(placements []string, settings FeatureSettings) bool {
+func validSettings(id string, placements []string, settings FeatureSettings) bool {
 	switch settings.Audience {
 	case "all", "signed_in", "vip", "svip":
+	case "mini_admin":
+		if id != RewardedAdID {
+			return false
+		}
 	default:
 		return false
 	}

@@ -2,6 +2,7 @@ const { bindPageTheme, getInitialPageThemeData } = require("./theme");
 const { shareCover } = require("./online-assets");
 const { TAB_LIST } = require("./tab-navigation");
 const { openThemeDetail } = require("./theme-store");
+const updates = require("./app-update");
 
 // All three public tab routes mount the same view. Bottom taps never replace
 // the current WebView, and each visited panel keeps its own scroll position.
@@ -32,14 +33,21 @@ function createTabPage(initialTab) {
       }
       if (this.data.snowPaused) this.setData({ snowPaused: false });
       this.syncTabBar();
+      updates.showTab(this);
+    },
+
+    onReady() {
+      updates.offerUpdate();
     },
 
     onHide() {
+      updates.hideTab(this);
       this._themeBinding.hide();
       if (this.data.isWinter) this.setData({ snowPaused: true });
     },
 
     onUnload() {
+      updates.hideTab(this);
       this._themeBinding.stop();
     },
 
@@ -57,6 +65,7 @@ function createTabPage(initialTab) {
       const tab = TAB_LIST[index];
       wx.setNavigationBarTitle({ title: tab.title || tab.text });
       this.syncShareMenu();
+      updates.offerUpdate();
     },
 
     onPanelTab(event) {

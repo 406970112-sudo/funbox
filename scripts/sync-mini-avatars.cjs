@@ -5,7 +5,6 @@ const path = require("node:path");
 const { avatarGroups } = require("../miniprogram/utils/avatar-presets");
 const { battleAvatarIds } = require("../miniprogram/packages/three-card/table/avatars");
 const root = path.resolve(__dirname, "..");
-const mini = path.join(root, "miniprogram");
 const all = avatarGroups.flatMap(group => group.items.map(item => item.id));
 const pool = battleAvatarIds(avatarGroups);
 if (new Set(all).size !== all.length || all.some(id => !/^[a-z0-9-]+$/.test(id))) throw Error("Invalid or duplicate avatar ID");
@@ -22,8 +21,7 @@ const digests = new Map();
 let maxBytes = 0;
 for (const id of all) {
   const file = id + ".jpg";
-  const bytes = fs.readFileSync(path.join(mini, "assets/avatars", file));
-  sync(path.join(mini, "pages/profile-settings/avatars", file), bytes);
+  const bytes = fs.readFileSync(path.join(root, "frontend/assets/avatars", file));
   const digest = createHash("sha256").update(bytes).digest("hex");
   if (digests.has(digest)) throw Error("Duplicate avatar image: " + id);
   digests.set(digest, id);
@@ -49,4 +47,4 @@ ${Array.from(digests, ([hash, id]) => '\t"' + hash + '": "' + id + '",').join("\
 }
 `;
 sync(path.join(root, "backend/internal/httpapi/battle_avatar_presets.go"), Buffer.from(lookup));
-console.log(all.length + " bundled avatars, " + pool.length + " random battle avatars");
+console.log(all.length + " online avatars, " + pool.length + " random battle avatars");

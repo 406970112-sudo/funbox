@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (/^(three-card|holdem|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
+    if (/^(avatars|three-card|holdem|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -256,7 +256,7 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
   for (const [key, digest] of Object.entries(files)) {
     if (!/^(three-card|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
     assert.ok(seed[key], key);
-    if (key.endsWith(".mp3") || /^(add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
+    if (key.endsWith(".mp3") || /^(avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
@@ -297,7 +297,7 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   await once(server, "listening");
   t.after(() => { server.close(); server.closeAllConnections(); });
   const verify = (group = "zombie") => verifyMedia(group, "http://127.0.0.1:" + server.address().port + "/miniprogram");
-  for (const group of ["gomoku", "xiangqi", "zombie", "points"]) {
+  for (const group of ["gomoku", "xiangqi", "zombie", "points", "avatars"]) {
     requests.clear();
     const wanted = [...names].filter(name => name.startsWith(group + "/") ||
       (["gomoku", "xiangqi"].includes(group) && /^avatars\/(cat|girl-braids)\./.test(name)) ||

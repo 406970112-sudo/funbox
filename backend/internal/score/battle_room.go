@@ -22,6 +22,7 @@ import (
 )
 
 type BattleCommand struct {
+	PropReplyTo      int64   `json:"propReplyTo,omitempty"`
 	PropID           string  `json:"propId,omitempty"`
 	ExpectedUsePrice *int    `json:"expectedUsePrice,omitempty"`
 	TargetSeat       *int    `json:"targetSeat,omitempty"`

@@ -1,6 +1,10 @@
 // First-launch versions. Later releases are discovered via manifest.json.
 module.exports = {
   "table-props/admin-icon.png": "a1149a3d5fe6f9f1fffe1de0a6026a5ed9f72996",
+  "table-props/atlas-a.png": "f5ef40859f15181c44383dbdea4ddb213539afec",
+  "table-props/atlas-b.png": "0fa489f064a51a38408df74d0757709dcc93777e",
+  "table-props/atlas-c.png": "6607bce1f642baeb6fc687a7fa7e9b3af8e9a06c",
+  "table-props/atlas-d.png": "274e074f8b2bc2abfd7c4cd6f16ddeef19bff11b",
   "table-props/friends.png": "a21c4ea31913db9cdfd7a533c4f44fe063153095",
   "table-props/fx-bomb.png": "a9a534ad7481ed1a746d3e5f12c17bb10aa1414d",
   "table-props/fx-cappuccino.png": "1ca396ff6a417b1442acb723c9a4ae2beb4f7900",

@@ -48,7 +48,7 @@ test('detects web runtime inputs including shared mini-program modules and media
   let base = commit();
   for (const name of [
     'frontend/assets/zombie/sound.mp3', 'package-lock.json', 'miniprogram/assets/share/card.jpg',
-    'miniprogram/assets/avatars/a.jpg', 'miniprogram/assets/illustrations/a.png',
+    'frontend/assets/avatars/a.jpg', 'miniprogram/assets/illustrations/a.png',
     'miniprogram/packages/admin/utils/template-compiler.js', 'miniprogram/utils/template-defaults.js',
     'miniprogram/utils/avatar-presets.js',
   ]) {

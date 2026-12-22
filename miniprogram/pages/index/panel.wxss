@@ -1,3 +1,4 @@
+@import "/templates/dialog.wxss";
 @import "../../templates/manual-join.wxss";
 
 @import "../../templates/discover-entry.wxss";
@@ -467,15 +468,6 @@
   line-height: 1;
 }
 
-.discover-more-arrow {
-  width: 11rpx;
-  height: 11rpx;
-  box-sizing: border-box;
-  border-top: 3rpx solid currentColor;
-  border-right: 3rpx solid currentColor;
-  transform: rotate(45deg);
-  flex-shrink: 0;
-}
 
 .discover-pair-single {
   grid-template-columns: minmax(0, 1fr);
@@ -839,14 +831,10 @@
 .website-address { margin-top: 2rpx; color: var(--fb-muted); font-size: 24rpx; }
 .website-button { flex-shrink: 0; margin: 0; padding: 14rpx 20rpx; border-radius: 18rpx; background: #edf3ff; color: var(--fb-primary); font-size: 24rpx; font-weight: 700; line-height: 1.5; }
 
-.website-mask { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 40rpx; background: rgba(17, 24, 34, .58); }
-.website-dialog { box-sizing: border-box; width: 590rpx; max-width: 100%; padding: 48rpx 36rpx 36rpx; border-radius: 32rpx; background: #fff; text-align: center; }
 .website-success { display: flex; align-items: center; justify-content: center; width: 112rpx; height: 112rpx; margin: 0 auto 24rpx; border-radius: 50%; background: #20c773; }
 .website-check { width: 44rpx; height: 24rpx; margin-top: -12rpx; border-bottom: 9rpx solid #fff; border-left: 9rpx solid #fff; transform: rotate(-45deg); }
-.website-dialog-title { display: block; font-size: 38rpx; font-weight: 800; }
 .website-dialog-hint { display: block; margin-top: 10rpx; color: var(--fb-muted); font-size: 26rpx; }
 .website-dialog-url { display: block; margin-top: 26rpx; padding: 24rpx 12rpx; border-radius: 18rpx; background: #f0f3f8; font-size: 28rpx; }
-.website-confirm { margin-top: 30rpx; padding: 24rpx 0; border-radius: 20rpx; background: var(--fb-primary); color: #fff; font-size: 28rpx; font-weight: 700; line-height: 1.5; }
 
 /* Small screen & Reduced Motion */
 @media (max-width: 350px) {
@@ -940,6 +928,47 @@
   box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
 }
 
+.home-page {
+  --strip-bg: #fff;
+  --strip-shadow: 0 10rpx 26rpx rgba(38,76,133,.045);
+}
+.home-page.theme-winter {
+  --strip-bg: linear-gradient(110deg,#fdfefe,#f0f7ff);
+  --strip-shadow: 0 12rpx 30rpx rgba(37,88,175,.08);
+}
+
+/* The guide inherits these values across the component boundary, including during a theme trial. */
+.home-page.theme-new-year, .home-page.festive, .home-page.role-skin {
+  --guide-sweep: linear-gradient(104deg,transparent 20%,var(--guide-sheen) 50%,transparent 80%);
+  --guide-sweep-opacity: .16;
+}
+.home-page.theme-new-year {
+  --guide-bg: linear-gradient(110deg,#fffdf3,#fff2d9);
+  --guide-border: 2rpx solid #ffdaa1;
+  --guide-shadow: 0 8rpx 24rpx rgba(118,35,17,.04);
+  --guide-button: linear-gradient(110deg,#d7331e,#a51a14);
+  --guide-sheen: #ffcd88;
+}
+.home-page.festive {
+  --guide-bg: linear-gradient(110deg,#fff 24%,var(--fest-mist));
+  --guide-border: 2rpx solid var(--fest-tint);
+  --guide-shadow: 0 8rpx 24rpx rgba(0,0,0,.04);
+  --guide-button: var(--fest-primary);
+  --guide-sheen: var(--fest-shine);
+}
+.home-page.role-skin {
+  --guide-bg: linear-gradient(120deg,var(--role-card) 20%,var(--role-tint));
+  --guide-border: 1rpx solid var(--role-edge);
+  --guide-shadow: none;
+  --guide-button: var(--role-accent);
+  --guide-button-ink: var(--role-contrast);
+  --guide-sheen: var(--role-glow);
+  --guide-icon-filter: drop-shadow(0 0 2rpx rgba(255,255,255,.72));
+}
+.home-page.theme-role-zenitsu {
+  --guide-button: linear-gradient(130deg,#ffcf4b,#efa325);
+  --guide-button-ink: #382100;
+}
 .meetup-strip {
   display: flex;
   align-items: center;
@@ -950,12 +979,8 @@
   padding: 12rpx 22rpx;
   border: 2rpx solid #fff;
   border-radius: 26rpx;
-  background: #fff;
-  box-shadow: 0 10rpx 26rpx rgba(38, 76, 133, .045);
-}
-.theme-winter .meetup-strip {
-  background: linear-gradient(110deg, #fdfefe, #f0f7ff);
-  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, .08);
+  background: var(--strip-bg);
+  box-shadow: var(--strip-shadow);
 }
 .meetup-icon { width: 88rpx; height: 88rpx; }
 .meetup-copy { flex: 1; min-width: 0; }

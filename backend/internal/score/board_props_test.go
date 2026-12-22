@@ -80,6 +80,16 @@ func TestBoardProps(t *testing.T) {
 			if err != nil || len(next.Props) != 2 || next.Sequence != 3 || paid != 3 {
 				t.Fatal(next, paid, err)
 			}
+			zero := 0
+			c.Price = &zero
+			c.Request = "board-response"
+			c.ID = "heart"
+			c.ReplyTo = first.Sequence
+			c.After = &next.Sequence
+			response, err := s.PropEvents(ctx, c, false, charge)
+			if err != nil || len(response.Props) != 1 || response.Props[0].ReplyTo != first.Sequence || response.Props[0].Target != 0 {
+				t.Fatal(response, err)
+			}
 			after, _, err := run(ctx, "u:A", GomokuCommand{Action: "sync", Code: v.Code})
 			if err != nil || v.IdleUntil != after.IdleUntil || v.StartedAt != after.StartedAt || v.Version != after.Version {
 				t.Fatal(after, err)
@@ -121,7 +131,88 @@ func TestPokerProps(t *testing.T) {
 	c = testPropRequest("holdem", before.RoomID, "u:A")
 	c.Epoch = before.VoiceEpoch
 	send(h.s, c)
+	zero := 0
+	seq := int64(1)
+	c.After = &seq
+	c.Actor = "u:B"
+	c.Target = &zero
+	c.Request = "holdem-response"
+	c.ReplyTo = seq
+	c.Price = &zero
+	c.ID = "heart"
+	reply, err := h.s.PropEvents(ctx, c, false, func(*sql.Tx) error { return nil })
+	if err != nil || len(reply.Messages) != 1 || reply.Messages[0].ReplyTo != seq || reply.Messages[0].Seat != 1 {
+		t.Fatal(reply, err)
+	}
 	if after := h.act("A", "sync"); after.Version != before.Version || after.IdleUntil != before.IdleUntil || after.Hand.TurnID != before.Hand.TurnID {
 		t.Fatal(after)
+	}
+}
+
+func TestPropResponsePairs(t *testing.T) {
+	for from, to := range map[string]string{
+		"egg": "tomato", "bomb": "shield", "rose": "heart", "cheers": "cheers",
+		"chicken": "cage", "slipper": "pan", "storm": "umbrella", "splash": "ice",
+	} {
+		t.Run(from, func(t *testing.T) {
+			ctx := context.Background()
+			g := openWaitTable(t, 4)
+			a := testPropRequest("battle", g.code, "A")
+			a.ID = from
+			a.Epoch = g.send("A", BattleCommand{Action: "sync"}).VoiceEpoch
+			count := 0
+			pay := func(*sql.Tx) error { count++; return nil }
+			sent, err := g.s.PropEvents(ctx, a, false, pay)
+			if err != nil {
+				t.Fatal(err)
+			}
+			zero := 0
+			r := a
+			r.Request = "respond"
+			r.Target = &zero
+			r.After = &sent.Sequence
+			r.ReplyTo = sent.Sequence
+			r.Actor = "B"
+			r.ID = to
+			if to == "heart" {
+				r.Price = &zero
+			}
+			reject := func(c PropRequest) {
+				t.Helper()
+				if _, e := g.s.PropEvents(ctx, c, false, pay); !errors.Is(e, ErrPropReply) {
+					t.Fatalf("invalid reply accepted: %+v %v", c, e)
+				}
+			}
+			bad := r
+			bad.Actor = "C"
+			reject(bad)
+			bad = r
+			bad.ID = "clap"
+			reject(bad)
+			g.now = g.now.Add(10001 * time.Millisecond)
+			reject(r)
+			g.now = g.now.Add(-time.Second)
+			if count != 1 {
+				t.Fatal("charged on rejection", count)
+			}
+			out, err := g.s.PropEvents(ctx, r, false, pay)
+			if err != nil || len(out.Messages) != 1 || out.Messages[0].ReplyTo != sent.Sequence || out.Messages[0].PropID != to {
+				t.Fatal(out, err)
+			}
+			replay, err := g.s.PropEvents(ctx, r, false, pay)
+			if err != nil || !replay.Replay || count != 2 {
+				t.Fatal(replay, err, count)
+			}
+			bad = r
+			bad.ReplyTo = 0
+			if _, err = g.s.PropEvents(ctx, bad, false, pay); !errors.Is(err, ErrActionIDReused) {
+				t.Fatal("lost binding", err)
+			}
+			r.Request = "again"
+			reject(r)
+			if count != 2 {
+				t.Fatal("duplicate charged")
+			}
+		})
 	}
 }

@@ -88,6 +88,7 @@
 }
 
 .avatar {
+  overflow: hidden;
   flex-shrink: 0;
   width: 116rpx;
   height: 116rpx;
@@ -96,6 +97,8 @@
   background: #e9f0ff;
   box-shadow: 0 8rpx 20rpx rgba(45, 91, 255, .14);
 }
+
+.preset-initial { height: 100%; }
 
 .avatar-fallback {
   display: flex;
@@ -451,6 +454,12 @@
   color: #93a0b5;
   font-size: 36rpx;
   line-height: 1;
+}
+
+.service-version {
+  color: var(--role-muted, var(--fb-ink-secondary));
+  font-size: 26rpx;
+  font-weight: 500;
 }
 
 /* Minimal Footer */

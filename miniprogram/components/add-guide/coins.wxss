@@ -1,0 +1,81 @@
+.card-coins,.coin-hill { position:relative;flex:none;isolation:isolate;width:32px;height:19px; }
+.coin-hill { width:130px;height:66px;margin:18rpx auto 0; }
+.coin-hill::before {
+  content: "";
+  position: absolute;
+  inset: 69% 14% 1% 2%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ab6b1e38, transparent 70%);
+  filter: blur(1.4px);
+}
+.gold-piece { position:absolute;transform-origin:50% 60%; }
+.gold-piece::before {
+  content: "";
+  position: absolute;
+  inset: 0 1.5% calc(-1 * var(--edge));
+  border-radius: 50% / calc((100% - var(--edge)) / 2);
+  background: linear-gradient(90deg,#c77604,#f59b07 5%,#ffce41 15%,#ffe68a 23%,#f7a30c 39%,#db7105 64%,#ffb516 83%,#e88502 93%,#b95502);
+  box-shadow: inset 0 -.7px 1px #ac53007d,0 1px 2px #a64b0047;
+}
+.card-coins .gold-piece::before { box-shadow:inset 0 -.45px 0 #c66600aa; }
+.gold-face,.gold-fallback { display:block;position:relative;width:100%;height:100%; }
+.gold-fallback {
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 32%,#ffe67b,#ffba19 65%,#ed8e00);
+  box-shadow: inset 0 0 0 1px #ffda50;
+}
+
+/* Only this coin moves. Without motion the coin rests at the foot of the pile. */
+.sliding-coin {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  transform: translate(108px,51px);
+  filter: drop-shadow(0 1px 1.2px rgba(134,73,4,.34));
+}
+.coin-body { position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(62deg); }
+.coin-body .gold-face { transform:translateZ(.1px) rotate(38deg); }
+.coin-rim {
+  position: absolute;
+  inset: .8% 1%;
+  border-radius: 50%;
+  background: linear-gradient(90deg,#d88306,#f9af14 10%,#ffe182 26%,#f6ae22 41%,#dd7b08 68%,#ffb51c 84%,#be6002);
+}
+.coin-rim:nth-child(8) { background:#c57808; }
+@media (prefers-reduced-motion: no-preference) {
+  .spill { --slide:720ms 80ms linear both; }
+  .spill .sliding-coin { animation:spill-path var(--slide); }
+  .spill .coin-body { animation:spill-pitch var(--slide); }
+  .spill .coin-body .gold-face { animation:spill-turn var(--slide); }
+}
+@keyframes spill-path {
+  0%   { transform:translate(56px,16px) rotate(1deg);animation-timing-function:cubic-bezier(.51,0,.8,.56) }
+  33%  { transform:translate(64px,16.6px) rotate(6deg) }
+  40%  { transform:translate(67px,17.6px) rotate(16deg) }
+  47%  { transform:translate(71px,20px) rotate(28deg) }
+  53%  { transform:translate(76px,24px) rotate(34deg) }
+  60%  { transform:translate(83px,29.5px) rotate(36deg) }
+  66%  { transform:translate(89px,34px) rotate(39deg) }
+  73%  { transform:translate(96px,41px) rotate(36deg) }
+  78%  { transform:translate(100px,46px) rotate(24deg) }
+  82%  { transform:translate(103px,51px) rotate(1deg);animation-timing-function:ease-out }
+  86%  { transform:translate(105.3px,50.7px) rotate(-4deg);animation-timing-function:ease-in-out }
+  92%  { transform:translate(107.3px,51px) rotate(1.4deg);animation-timing-function:ease-out }
+  100% { transform:translate(108px,51px) rotate(0deg) }
+}
+@keyframes spill-pitch{
+  0%,34%{ transform:rotateX(62deg) }
+  50%{ transform:rotateX(58deg) }
+  73%{ transform:rotateX(49deg) }
+  82%{ transform:rotateX(65deg) }
+  88%{ transform:rotateX(60deg) }
+  100%{ transform:rotateX(62deg) }
+}
+@keyframes spill-turn{
+  0%,30%{ transform:translateZ(.1px) rotate(-13deg) }
+  54%{ transform:translateZ(.1px) rotate(-9deg) }
+  82%{ transform:translateZ(.1px) rotate(32deg);animation-timing-function:ease-out }
+  100%{ transform:translateZ(.1px) rotate(38deg) }
+}

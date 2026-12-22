@@ -1,10 +1,23 @@
 const { API_BASE_URL } = require("../config/index");
+const { assetUrl, currentCachedAsset } = require("./online-assets");
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 
 function resolveAvatarUrl(value) {
   const url = String(value || "").trim();
-  if (!url || /^https?:\/\//i.test(url)) return url;
-  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+  // Older sessions contain the server's HTTP IP. Only rebase upload paths.
+  const upload = /^(?:https?:\/\/[^/?#]+\/|\/?)(avatars\/[\w-]+\.(?:jpe?g|png)(?:[?#].*)?)$/i.exec(url);
+  if (upload) return API_ORIGIN + "/" + upload[1];
+  if (url === "/avatars/") return API_ORIGIN + url;
+  return /^https:\/\//i.test(url) ? url : "";
+}
+
+function avatarPresetId(user) {
+  if (!user) return "";
+  // Recover the ID before checking access. The old file may already be gone.
+  const path = user.localAvatarPath || user.presetAvatarPath || "";
+  const old = /\/fb-(?:preset|avatars)-([a-z0-9-]+)(?:\.[a-f0-9]{40})?\.jpg$/.exec(path);
+  const id = user.avatarPreset || old?.[1];
+  return id && assetUrl("avatars/" + id + ".jpg") ? id : "";
 }
 
 function localAvatarPath(user) {
@@ -51,8 +64,10 @@ function removeAvatarPhoto(user) {
 
 function profileAvatar(user) {
   const remote = resolveAvatarUrl(user && user.avatarUrl);
-  const local = localAvatarPath(user);
-  return { avatarUrl: local || remote, avatarFallbackUrl: local ? remote : "" };
+  const preset = avatarPresetId(user);
+  const avatarPresetKey = preset ? "avatars/" + preset + ".jpg" : "";
+  const local = localAvatarPath(user) || (avatarPresetKey && currentCachedAsset(avatarPresetKey));
+  return { avatarUrl: local || remote, avatarFallbackUrl: local ? remote : "", avatarPresetKey };
 }
 
 function handleAvatarError(event) {
@@ -65,4 +80,4 @@ function initialOf(value) {
   return text ? Array.from(text)[0] : "游";
 }
 
-module.exports = { profileAvatar, handleAvatarError, initialOf, localAvatarPath, saveAvatarPhoto, removeAvatarPhoto, resolveAvatarUrl };
+module.exports = { profileAvatar, handleAvatarError, initialOf, localAvatarPath, saveAvatarPhoto, removeAvatarPhoto, resolveAvatarUrl, avatarPresetId };

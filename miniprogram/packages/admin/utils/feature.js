@@ -1,6 +1,7 @@
 const { PLACEMENT_LABELS, AUDIENCE_LABELS } = require("./admin");
 
 function placementLabel(feature, id) {
+  if (feature.id === "rewarded-ad" && id === "points") return "积分任务";
   if (["gomoku", "xiangqi"].includes(feature.id) && id === "home") return "首页输码和回桌";
   return PLACEMENT_LABELS[id] || id;
 }
@@ -22,8 +23,10 @@ function featureView(feature) {
     totalCount: placements.length,
     audienceLabel: AUDIENCE_LABELS[audience] || "所有人",
     audienceRestricted: audience !== "all",
-    rewardHint: feature.id === "add-guide" ? "登录后添加即赠 500 积分，每个账号限一次。关闭后暂停发放，已领记录保留" : "",
-    maintenanceHint: feature.id === "add-guide" ? "显示维护提示，暂停发放积分"
+    rewardHint: feature.id === "rewarded-ad" ? "在积分任务展示。关闭后隐藏入口，保留已领积分和次数"
+      : feature.id === "add-guide" ? "登录后添加即赠 500 积分，每个账号限一次。关闭后暂停发放，已领记录保留" : "",
+    maintenanceHint: feature.id === "rewarded-ad" ? "隐藏广告任务并暂停发放积分"
+      : feature.id === "add-guide" ? "显示维护提示，暂停发放积分"
       : ["mahjong", "poker", "general"].includes(feature.id) ? "暂停创建新牌局，进行中的牌局可继续" : "打开此功能时提示维护中",
     statusLabel: !feature.enabled ? "入口已关闭"
       : feature.maintenance ? "维护中" : visiblePlacements.length ? "已展示" : "未展示",
@@ -38,6 +41,7 @@ function featurePayload(feature, changes = {}) {
     audience: feature.audience,
     maintenance: feature.maintenance,
     revision: feature.revision,
+    ...(feature.id === "rewarded-ad" ? { rewardedAd: { ...feature.rewardedAd } } : {}),
     ...changes,
   };
 }

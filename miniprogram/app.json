@@ -3,7 +3,6 @@
     "pages/index/index",
     "pages/discover/index",
     "pages/profile/index",
-    "pages/interaction-settings/index",
     "pages/auth/index"
   ],
   "window": {
@@ -59,6 +58,7 @@
     { "root": "pages/feedback", "pages": ["index", "history/index", "detail/index"] },
     { "root": "pages/legal", "pages": ["index"] },
     { "root": "pages/theme-settings", "pages": ["index"] },
+    { "root": "pages/interaction-settings", "pages": ["index"] },
     { "root": "pages/game-history", "pages": ["index"] },
     { "root": "pages/profile-settings", "pages": ["index"] },
     {
@@ -73,6 +73,7 @@
       ]
     },
     { "root": "packages/zombie", "pages": ["game/index"] },
+    { "root": "components/fb-prop-stage", "pages": [] },
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },
     { "root": "packages/three-card", "pages": ["table/index", "holdem/index"] },

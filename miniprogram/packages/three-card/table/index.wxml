@@ -115,7 +115,7 @@
     <block wx:elif="{{region.type === 'seats' && mode === 'lobby'}}">
       <include src="./lobby.wxml" />
       <view class="lobby-dock-clearance"/>
-      <view class="lobby-dock">
+      <view class="lobby-dock {{propTray ? 'prop-open' : ''}}">
         <block wx:if="{{chatReady && !chatOpen}}"><include src="./lobby-chat.wxml"/></block>
         <block wx:if="{{wait.viewer}}">
           <button class="lobby-hero-btn lobby-btn-share-ready" disabled>{{wait.open ? '正在入座…' : '牌桌已满'}}</button>
@@ -182,6 +182,9 @@
               <text>{{region.records === '记录' ? sheetTitles.history : region.records}}</text>
               <view class="info-chevron" aria-hidden="true"/>
             </button>
+            <button wx:if="{{previousHand && !hand.vote}}" class="menu-link" data-sheet="previous" bindtap="open" hover-class="fb-tap-row">
+              <text>上局结果 · 第 {{previousHand.number}} 局</text><view class="info-chevron" aria-hidden="true"/>
+            </button>
             <button class="menu-link" data-sheet="rules" bindtap="open" hover-class="fb-tap-row">
               <text>{{sheetTitles.rules}}</text>
               <view class="info-chevron" aria-hidden="true"/>
@@ -190,7 +193,8 @@
               <text>申请全场比牌</text><view class="info-chevron" aria-hidden="true"/>
             </button>
             <label class="menu-sound">接收互动道具特效<switch checked="{{propPrefs.receive}}" color="#2d5bff" data-prop="receive" bindchange="propSetting"/></label>
-            <label class="menu-sound">发后保持面板<switch checked="{{propPrefs.keep}}" color="#2d5bff" data-prop="keep" bindchange="propSetting"/></label>
+            <label class="menu-sound">本局静音<switch checked="{{propMuted}}" color="#2d5bff" data-prop="muted" bindchange="propSetting"/></label>
+            <label class="menu-sound">发送后保留面板 3 秒<switch checked="{{propPrefs.keep}}" color="#2d5bff" data-prop="keep" bindchange="propSetting"/></label>
             <view class="menu-sound" bindtap="editProps">{{propDot != null ? '继续编辑' : '编辑常用互动'}} ›</view>
             <label class="menu-sound">
               背景音乐<switch color="#2d5bff" checked="{{audioSettings.music}}" data-key="music" bindchange="toggleAudio" aria-label="背景音乐"/>
@@ -221,7 +225,7 @@
         <view wx:for="{{hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
           aria-role="{{hand.canCompare && !item.out ? 'button' : ''}}" aria-pressed="{{!!duel && duel.target === item.i}}"
           class="seat {{duel && !item.out ? (duel.target === item.i ? 'compare-selected' : 'compare-available') : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{fx.seats[item.i].hideHand && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
-          <view catchtap="openChatReactions" data-i="{{item.i}}" data-n="{{item.i}}" aria-role="button" aria-label="{{duel ? item.name + (item.out ? '，不可比牌' : '，选择比牌对象') : '与' + item.name + '互动'}}" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} portrait {{voice.speaking[item.i] ? 'voice-live' : ''}}">
+          <view catchtap="openChatReactions" data-i="{{item.i}}" data-n="{{item.i}}" aria-role="button" aria-label="{{duel ? item.name + (item.out ? '，不可比牌' : '，选择比牌对象') : '与' + item.name + '互动'}}" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} portrait {{voice.speaking[item.i] && propTarget !== item.i ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
               <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" wx:for-item="deg" class="win-spark" style="transform:rotate({{deg}}deg)"><view/></view>
@@ -325,7 +329,7 @@
       </view>
     </block>
 
-    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.mine.acting ? 'is-my-turn ' + urgency : ''}}">
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{propTray ? 'prop-open' : ''}} {{hand.mine.acting ? 'is-my-turn' : ''}} {{hand.mine.acting && left <= 5 ? 'last' : ''}}">
       <block wx:if="{{wait.viewer}}"><include src="./watcher.wxml" /></block>
       <block wx:else>
       <view class="row stats">
@@ -368,11 +372,15 @@
       <button wx:if="{{hand.ended && !fx.finished && !hand.rematch}}" class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看本局结果</button>
       <view class="actions" wx:elif="{{hand.ended}}">
         <button class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">本局结果</button>
-        <button wx:if="{{hand.rematch}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{hand.poll.canReply ? '回应邀请' : '续局进度'}}</button>
+        <button wx:if="{{hand.rematch}}" class="primary" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{hand.poll.canReply ? '回应邀请' : '续局进度'}}</button>
         <button wx:elif="{{host}}" class="primary" data-action="rematch" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{tpl.sections.result.again}}</button>
         <button wx:else class="soft" data-sheet="scores" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看战绩</button>
       </view>
       <button wx:elif="{{hand.vote}}" class="primary" data-sheet="poll" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">全场表决 · {{hand.poll.yes}} 人同意</button>
+      <view wx:elif="{{!hand.mine.acting && previousHand}}" class="actions review-actions">
+        <button class="soft" data-sheet="history" bindtap="open" hover-class="table-pressed">给分记录</button>
+        <button class="soft" data-sheet="previous" bindtap="open" hover-class="table-pressed">第 {{hand.number}} 局已开始 · 查看上局结果</button>
+      </view>
       <button wx:elif="{{!hand.mine.acting}}" class="soft" data-sheet="history" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">等待{{hand.players[hand.turn].name}}行动 · 查看记录</button>
       <view wx:elif="{{duel}}" class="actions compare-actions">
         <button class="soft" bindtap="cancelCompare" disabled="{{busy || !left}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">{{hand.choosing ? '不比了' : '取消'}}</button>
@@ -423,4 +431,4 @@
   <include src="/templates/room-members.wxml" />
 </view>
 
-<fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage"/>
+<fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage" bind:stageavailable="propStageReady"/>

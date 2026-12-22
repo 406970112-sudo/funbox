@@ -1,4 +1,5 @@
 @import "../shared.wxss";
+@import "../rewarded-ad.wxss";
 
 .feature-hero-title {
   color: var(--fb-ink);

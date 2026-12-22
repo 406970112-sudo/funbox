@@ -1,5 +1,8 @@
 .prop-anchor{position:relative;flex:none}
-.prop-anchor.prop-focus{border-radius:50%;outline:2px solid #ffcb41;outline-offset:2px;box-shadow:0 0 0 2px #fff,0 0 0 5px #e9a4214a}
+.prop-anchor.prop-focus{border-radius:50%;outline:2px solid #2d5bff;outline-offset:2px;box-shadow:0 0 0 2px #fff,0 0 0 5px #2d5bff40}
+.prop-anchor.prop-focus::after{content:"✓";position:absolute;right:-4px;top:-5px;z-index:9;width:17px;height:17px;border-radius:50%;border:1px solid #fff;color:#fff;background:#2d5bff;font-size:12px;font-weight:bold;text-align:center;line-height:17px;pointer-events:none}
+.match.prop-open .controls{visibility:hidden;pointer-events:none;height:164px}
+@media (max-height:700px){.match.prop-open .controls{height:146px}}
 .prop-login{color:#2456dd;font-size:23rpx;line-height:1.5;font-weight:600;white-space:nowrap}
 .prop-history{font-size:23rpx;color:#62728a;max-height:180rpx;overflow-y:auto}
 .prop-setting{padding:12rpx 0}
@@ -7,3 +10,8 @@
 .hit-rose,.hit-cappuccino,.hit-cheers,.hit-catch,.hit-heart,.hit-tea{animation:prop-bump .46s}
 @keyframes prop-shake{25%{transform:translateX(-4px) rotate(-7deg)}75%{transform:translateX(4px) rotate(7deg)}}
 @keyframes prop-bump{50%{transform:translateY(-6px) scale(1.08)}}
+.hit-slipper,.hit-swat,.hit-fish,.hit-storm{animation:prop-shake .12s 3}
+.hit-glove{animation:prop-punch .4s}
+.hit-pan{animation:prop-knock .42s}
+@keyframes prop-punch{30%{transform:scale(.68,1.1)}65%{transform:scale(1.1,.96)}}
+@keyframes prop-knock{28%{transform:translateY(8px) scale(1.1,.76)}67%{transform:translateY(-3px)}}

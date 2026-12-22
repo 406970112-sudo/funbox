@@ -35,7 +35,7 @@ function scope(paths) {
       continue;
     }
     if (path.startsWith('miniprogram/')) {
-      if (miniWebInputs.has(path) || /^miniprogram\/assets\/(avatars|illustrations|share)\//.test(path)) {
+      if (miniWebInputs.has(path) || /^miniprogram\/assets\/(illustrations|share)\//.test(path)) {
         targets.web = true;
       }
     } else if (path.startsWith('frontend/') || path === 'package.json' || path === 'package-lock.json') {

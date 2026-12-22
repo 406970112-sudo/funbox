@@ -26,6 +26,7 @@ done
 cat >"$fixtures/update-server.sh" <<'EOF'
 set -eu
 [[ "$APP_ROOT" == "$PWD" && "$PREBUILT_WEB.$PREBUILT_GO" == 1.1 ]]
+[[ "$SERVER_PUBLIC_BASE_URL_OVERRIDE" == https://www.xwhub.cn ]]
 echo "$DEPLOY_COMMIT $BUILD_WEB $BUILD_EMAIL" >updated
 exit "$UPDATE_EXIT"
 EOF

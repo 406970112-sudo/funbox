@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 function api() {
-  const p = path.resolve(__dirname, '../utils/meme.js');
+  const p = path.resolve(__dirname, '../packages/meme/utils/meme.js');
   return fs.existsSync(p) ? require(p) : {};
 }
 

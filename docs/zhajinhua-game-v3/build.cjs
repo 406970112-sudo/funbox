@@ -11,13 +11,13 @@ function bundle(live=false) {
   const licenses=read('../../miniprogram/libs/qrcode/LICENSE')+'\njsQR\n'+read('../../node_modules/jsqr/LICENSE');
   html=html.replace('</head>',()=>'<!--'+licenses+'-->\n</head>');
   if(live) html=html.replace('<head>','<head><meta name="room-service" content="local">');
-  const photos=Object.fromEntries(avatars.map(a=>[a,asset('../../miniprogram/assets/avatars/'+a+'.jpg')]));
+  const photos=Object.fromEntries(avatars.map(a=>[a,asset('../../frontend/assets/avatars/'+a+'.jpg')]));
   html=html.replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,href)=>{
     const folder=path.dirname(href);
     return '<style>'+read(href).replace(/url\(([^)]+)\)/g,(_,file)=>'url('+asset(path.join(folder,file))+')')+'</style>';
   });
   return html.replace(/<script src="([^"]+)"><\/script>/g,(_,src)=>{
-    const script=read(src).replace("../../miniprogram/assets/avatars/'+name+'.jpg","'+photos[name]+'")
+    const script=read(src).replace("../../frontend/assets/avatars/'+name+'.jpg","'+photos[name]+'")
       .replace(/src="([^"]+\.(?:webp|png|svg))"/g,(_,file)=>'src="'+asset(file)+'"');
     return '<script>'+(src==='app.js'?'const photos='+JSON.stringify(photos)+';':'')+script+'</script>';
   });

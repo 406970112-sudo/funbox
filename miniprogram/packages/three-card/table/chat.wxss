@@ -225,6 +225,10 @@ button.chat-danmaku-echo {
 }
 .battle:not(.motion-reduced) .chat-panel {animation:voice-up .22s ease-out}
 .chat-panel.chat-glance {opacity:.08}
+.chat-glance-hint {
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);pointer-events:none;
+  padding:7px 16px;border-radius:24px;white-space:nowrap;background:#162e56;color:white;font-size:13px
+}
 .chat-picker.chat-expanded,.chat-quick-only .chat-picker {padding-bottom:var(--chat-safe)}
 
 .chat-pulse,.chat-pulse-btn,.chat-header,.chat-heading,.chat-post,.chat-bubble-row,
@@ -235,28 +239,41 @@ button.chat-danmaku-echo {
 
 /* 标题与行动提示共用一栏，回到最新不覆盖聊天记录。 */
 .chat-header {
-  --chat-icon:18px;flex:none;height:var(--chat-head);padding:0 5px 0 13px;gap:5px;
+  --chat-icon:18px;position:relative;flex:none;height:var(--chat-head);padding:0 5px 0 13px;gap:5px;
   box-sizing:border-box;white-space:nowrap;border-bottom:1px solid #dce7f8
 }
-.chat-info {flex:1;min-width:0}
-.chat-heading {gap:5px;height:22px;font-size:13.5px;font-weight:740}
+.chat-info {flex:1;min-width:0;padding-bottom:2px}
+.chat-heading {gap:5px;height:20px;font-size:13.5px;font-weight:740}
 .chat-count {color:#5b7499;font-size:11.5px;font-weight:560}
-button.chat-latest {font-size:11.5px;color:#2453d8;line-height:22px;font-weight:650;padding:0 3px}
+button.chat-latest {font-size:11.5px;color:#2453d8;line-height:20px;font-weight:650;padding:0 3px}
 .chat-pulse {gap:5px;height:18px;font-size:11.5px;font-weight:570;color:#355389}
 .chat-pulse-dot {width:6px;height:6px;border-radius:50%;background:#f59e0b;flex:none}
 .chat-pulse-copy {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .chat-pulse-sec {
   flex:none;color:var(--blue,#2d5bff);font-size:11.5px;font-weight:760;font-variant-numeric:tabular-nums
 }
-.chat-pulse-turn {background:linear-gradient(90deg,#dd650c,#d84c0c);color:white;border-bottom-color:transparent}
-.chat-pulse-turn .chat-pulse,.chat-pulse-turn .chat-count,.chat-pulse-turn .chat-pulse-sec,
-.chat-pulse-turn button.chat-latest,.chat-pulse-turn button.chat-close {color:white}
-.chat-pulse-turn .chat-pulse-dot {background:white}
+.chat-pulse-turn {--turn-bg:linear-gradient(100deg,#d6650b,#c64907);--turn-ink:#ba4800}
+.chat-pulse-urgent {--turn-bg:linear-gradient(100deg,#e43a36,#c71e36);--turn-ink:#c5162d}
+.chat-pulse-turn .chat-header,.chat-pulse-turn .chat-typing-pulse {
+  background:var(--turn-bg);color:white;border-bottom-color:transparent
+}
+.chat-pulse-turn .chat-pulse,.chat-pulse-turn .chat-count,.chat-pulse-turn button.chat-latest,
+.chat-pulse-turn button.chat-close {color:white}
+.chat-pulse-turn .chat-pulse-copy {font-size:13px;line-height:18px;font-weight:750;flex:none}
+.chat-pulse-turn .chat-pulse-dot {background:#ffefac}
+.chat-turn-time {display:flex;align-items:center;gap:3px;white-space:nowrap;line-height:18px;flex:none}
+.chat-time-number {font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff8c4}
+.battle:not(.motion-reduced) .chat-pulse-urgent .chat-time-number {animation:chat-emphasis .42s ease-out}
+@keyframes chat-emphasis {50% {transform:scale(1.12)}}
+.chat-turn-track {position:absolute;bottom:0;left:0;right:0;height:2px;background:#66140038;pointer-events:none}
+.chat-turn-track>view {height:100%;background:#ffdf7d}
+.battle:not(.motion-reduced) .chat-turn-track>view {transition:width 1s linear}
 button.chat-pulse-btn {
   flex:none;height:29px;padding:0 9px;border-radius:16px;gap:5px;
   background:#ffffffba;color:#355389;border:1px solid #d7e4fb;font-size:11.5px;font-weight:650
 }
-button.chat-pulse-go {background:white;color:#bc4307;border-color:white;font-weight:760}
+button.chat-pulse-go {background:white;color:var(--turn-ink);border-color:white;font-weight:760}
+.chat-pulse-turn button.chat-glance-btn {background:#ffffff10;color:white;border-color:#ffffff96}
 button.chat-close {width:36px;height:40px;line-height:38px;color:#526c91;font-size:23px;font-weight:500}
 .chat-eye {
   position:relative;width:13px;height:8px;border:1.5px solid currentColor;border-radius:50%;
@@ -386,9 +403,15 @@ button.chat-set-pin {margin-top:4px;line-height:36px;font-size:13px;width:100%;c
   background:rgba(14,38,88,.9);border:1px solid rgba(255,255,255,.22);
   box-shadow:0 8px 22px rgba(6,20,52,.36);color:white
 }
-.chat-typing-pulse {gap:6px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.16);font-size:11.5px;font-weight:650}
+.chat-typing-pulse {
+  position:relative;gap:5px;height:33px;margin:-9px -11px 6px;padding:0 8px 0 11px;
+  border-radius:15px 15px 0 0;border-bottom:1px solid rgba(255,255,255,.16);font-size:11.5px;font-weight:650
+}
 .chat-typing-pulse .chat-pulse-sec {color:#bed5ff}
-.chat-typing-pulse.chat-pulse-turn {color:#ffe082;background:transparent}
+.chat-typing-pulse button.chat-pulse-btn {height:25px;padding:0 7px;font-size:11.5px}
+.chat-typing-pulse button.chat-glance-btn {color:white;border-color:#ffffff96;background:#ffffff10}
+.chat-typing-pulse .chat-pulse-go {margin-left:auto}
+.chat-typing-pulse .chat-time-label {display:none}
 .chat-typing-pot {margin-left:auto;font-size:11px;color:#bed5ff;font-weight:560;flex:none}
 .chat-typing-row {align-items:flex-start;gap:5px;font-size:12px;line-height:1.4;margin-top:3px}
 .chat-typing-sender {color:#b7d2ff;font-weight:680;flex:none}
@@ -420,9 +443,22 @@ button.chat-clear-btn {
 .chat-footer .chat-send {width:66px;height:40px;min-height:40px;font-weight:650;font-size:15px;border-radius:14px;background:linear-gradient(145deg,#437dff,#2751ed)}
 .chat-footer .chat-send[disabled] {background:#89a8f5;color:white}
 
+@media(max-width:379px) {
+  .chat-header {gap:4px;padding:0 3px 0 11px}
+  .chat-pulse {gap:4px}
+  .chat-header button.chat-pulse-btn {padding:0 7px}
+  .chat-header button.chat-close {width:32px}
+  .chat-turn-time {gap:2px}
+}
 @media(max-width:355px) {
   .chat-header {padding:0 2px 0 9px;gap:2px}
   .chat-heading {gap:3px;font-size:13px}
+  .chat-pulse-turn .chat-scrolled .chat-count {display:none}
+  .chat-time-label,.chat-typing-pulse .chat-eye {display:none}
+  .chat-time-number {font-size:16px}
+  .chat-pulse-turn .chat-pulse-copy {font-size:12px}
+  .chat-typing-pulse {gap:3px;padding:0 6px}
+  .chat-typing-pulse button.chat-pulse-btn {padding:0 5px}
   button.chat-latest {font-size:11px;padding:0}
   .chat-picker {padding:0 8px}
   .chat-compose text {display:none}

@@ -23,7 +23,7 @@ func (s *Server) propError(w http.ResponseWriter, r *http.Request, err error) {
 		status = 401
 	case miniadmin.ErrPropLocked:
 		status = 403
-	case miniadmin.ErrPropOwned, miniadmin.ErrPropDisabled, miniadmin.ErrPropConflict, miniadmin.ErrPropPrice, miniadmin.ErrPropReused:
+	case score.ErrPropReply, miniadmin.ErrPropOwned, miniadmin.ErrPropDisabled, miniadmin.ErrPropConflict, miniadmin.ErrPropPrice, miniadmin.ErrPropReused:
 	case miniadmin.ErrInsufficient:
 		code = "points_insufficient"
 	case score.ErrChatTooFast:
@@ -53,6 +53,8 @@ func (s *Server) adminProps(w http.ResponseWriter, r *http.Request) {
 			Items    []struct {
 				ID      string `json:"id"`
 				Name    string `json:"name"`
+				Group   string `json:"groupName"`
+				Number  int    `json:"number"`
 				Enabled *bool  `json:"enabled"`
 				Unlock  *int   `json:"unlockPrice"`
 				Use     *int   `json:"usePrice"`
@@ -71,7 +73,7 @@ func (s *Server) adminProps(w http.ResponseWriter, r *http.Request) {
 				s.propError(w, r, miniadmin.ErrPropConfig)
 				return
 			}
-			in.Items = append(in.Items, miniadmin.Prop{ID: p.ID, Enabled: *p.Enabled, Unlock: *p.Unlock, Use: *p.Use, Sort: *p.Sort})
+			in.Items = append(in.Items, miniadmin.Prop{ID: p.ID, Group: p.Group, Enabled: *p.Enabled, Unlock: *p.Unlock, Use: *p.Use, Sort: *p.Sort})
 		}
 		account, _ := authenticatedUserFromContext(ctx)
 		if err := db.UpdateProps(ctx, account.ID, in); err != nil {
@@ -134,7 +136,7 @@ func (s *Server) tableProp(w http.ResponseWriter, r *http.Request, game, room, a
 		s.writeScoreError(w, score.ErrInvalidInput)
 		return
 	}
-	s.propEvents(w, r, score.PropRequest{Game: game, Room: room, Actor: actor, ID: c.PropID, Epoch: c.VoiceEpoch, Target: c.TargetSeat, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.ChatAfter}, false)
+	s.propEvents(w, r, score.PropRequest{Game: game, Room: room, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Epoch: c.VoiceEpoch, Target: c.TargetSeat, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.ChatAfter}, false)
 }
 func (s *Server) propEvents(w http.ResponseWriter, r *http.Request, c score.PropRequest, read bool) {
 	ctx := r.Context()
@@ -170,6 +172,10 @@ func (s *Server) propEvents(w http.ResponseWriter, r *http.Request, c score.Prop
 	if !out.Replay {
 		order := miniadmin.PropOrder{ID: c.ID, Request: c.Request, Expected: c.Price, Room: c.Game + ":" + c.Room}
 		out, err = s.scoreService.PropEvents(ctx, c, false, func(tx *sql.Tx) error {
+			// Free sticker replies still pass the room, price, rate and pairing checks.
+			if c.ID == "heart" && c.ReplyTo > 0 {
+				return nil
+			}
 			var e error
 			cost, separate, e = db.ChargeForEvent(ctx, tx, uid, order)
 			return e

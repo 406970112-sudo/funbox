@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"my-first-expo-app/backend/internal/pointtasks"
+	"my-first-expo-app/backend/internal/roles"
 )
 
 // Theme inventory is separate from the publishable defaults. Only holidays have a cash price.
@@ -32,7 +33,7 @@ var (
 	beijing         = pointtasks.Beijing
 )
 
-const rewardSchema = taskSchema + `
+const rewardSchema = taskSchema + adSchema + `
 CREATE TABLE IF NOT EXISTS mini_points (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  day TEXT, theme TEXT, delta INTEGER NOT NULL, created INTEGER NOT NULL,
@@ -96,17 +97,20 @@ func migratePointsLedger(db *sql.DB) error {
 	_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
 		CREATE VIEW mini_points_ledger AS
 		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id,
-			0 AS guide_order, 0 AS task_id, '' AS task, '' AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id FROM mini_points
+			0 AS guide_order, 0 AS task_id, '' AS task, '' AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id FROM mini_points
 		UNION ALL
-		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0 FROM mini_points_topups
+		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0,0 FROM mini_points_topups
 		UNION ALL
-		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1, 0, '', 'add-guide','','',0 FROM mini_add_guide
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1, 0, '', 'add-guide','','',0,0 FROM mini_add_guide
 		UNION ALL
-		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, after_guide, id, task, 'task','','',0
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, after_guide, id, task, 'task','','',0,0
         FROM mini_task_claims
         UNION ALL
-        SELECT user_id,NULL,NULL,delta,created,after_point_id,after_topup_id,after_guide,after_task_id,'','prop_'||kind,prop_id,kind,id
-        FROM mini_prop_transactions`)
+        SELECT user_id,NULL,NULL,delta,created,after_point_id,after_topup_id,after_guide,after_task_id,'','prop_'||kind,prop_id,kind,id,0
+        FROM mini_prop_transactions
+        UNION ALL
+        SELECT user_id,NULL,NULL,amount,paid_ms/1000,after_point_id,after_topup_id,after_guide,after_task_id,'','rewarded-ad','','',after_prop_id,id
+        FROM mini_ad_rewards`)
 	if err != nil {
 		return err
 	}
@@ -124,14 +128,15 @@ type PointsEntry struct {
 	Time      string `json:"time"`
 }
 type Wallet struct {
-	OwnedProps []string      `json:"ownedProps"`
-	Tasks      TaskProgress  `json:"tasks"`
-	Balance    int           `json:"balance"`
-	Signed     bool          `json:"signed"`
-	Days       int           `json:"days"`
-	Reward     int           `json:"reward"`
-	History    []PointsEntry `json:"history"`
-	Owned      []string      `json:"owned"`
+	RewardedAd *RewardedAdProgress `json:"rewardedAd,omitempty"`
+	OwnedProps []string            `json:"ownedProps"`
+	Tasks      TaskProgress        `json:"tasks"`
+	Balance    int                 `json:"balance"`
+	Signed     bool                `json:"signed"`
+	Days       int                 `json:"days"`
+	Reward     int                 `json:"reward"`
+	History    []PointsEntry       `json:"history"`
+	Owned      []string            `json:"owned"`
 }
 
 func summary(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (Wallet, error) {
@@ -173,6 +178,10 @@ func (s *Store) Owned(ctx context.Context, uid string) ([]string, error) {
 	return owned(ctx, s.db, uid)
 }
 func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, error) {
+	return s.WalletForRole(ctx, uid, "", now)
+}
+
+func (s *Store) WalletForRole(ctx context.Context, uid string, role roles.Role, now time.Time) (Wallet, error) {
 	var w Wallet
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -195,8 +204,14 @@ func (s *Store) Wallet(ctx context.Context, uid string, now time.Time) (Wallet, 
 	if err != nil {
 		return w, err
 	}
+	if roles.IsValid(role) {
+		w.RewardedAd, err = adProgress(ctx, tx, uid, role, now)
+		if err != nil {
+			return w, err
+		}
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,source,task,prop_id,prop_kind
-		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, guide_order DESC, task_id DESC, prop_tx_id DESC LIMIT 100`, uid)
+		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, guide_order DESC, task_id DESC, prop_tx_id DESC, ad_tx_id DESC LIMIT 100`, uid)
 	if err != nil {
 		return w, err
 	}

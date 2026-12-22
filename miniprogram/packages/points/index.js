@@ -9,6 +9,7 @@ const { supportsPay, tryOnHome } = require("../../utils/theme-store");
 const { shouldCelebrate } = require("../../utils/ui-motion");
 const { startSignEffect, stopSignEffect } = require("./sign-effect");
 const { taskView, taskActions } = require("./tasks");
+const { syncAd, stopAd, watchAd } = require("./rewarded-ad");
 
 const path = "/miniprogram/points";
 const page = "/packages/points/index";
@@ -30,9 +31,9 @@ function call(token, suffix = "", data = {}) {
 Page(withTemplate("account.points", {
   ...taskActions,
   data: { view: "center", category: "festival", wallet: null, busy: false, error: "", method: "points",
-    signGain: 0, signBalance: 0, stamped: false, flight: null, tasks: null, taskDialog: "" },
+    signGain: 0, signBalance: 0, stamped: false, flight: null, tasks: null, taskDialog: "", ad: null },
   onLoad({ view, id }) {
-    this.propId = view === "prop-detail" && props.ids.slice(0,8).includes(id) ? id : "";
+    this.propId = view === "prop-detail" && props.ids.includes(id) && !props.item(id).sticker ? id : "";
     if (view === "prop-detail" && !this.propId) view = "store";
     this.id = ids.includes(id) ? id : "";
     this.setData({ view: Object.prototype.hasOwnProperty.call(names, view) && (view !== "detail" || this.id) ? view : "center" });
@@ -42,10 +43,11 @@ Page(withTemplate("account.points", {
     wx.setNavigationBarTitle({ title: names[this.data.view] });
     const token = getAccessToken();
     if (this.token !== token) {
+      stopAd(this);
       this.token = token;
       this.refreshAfterAction = false;
       this.loadSeq = (this.loadSeq || 0) + 1;
-      this.setData({ wallet: null, tasks: null, busy: false, method: "points",
+      this.setData({ wallet: null, tasks: null, ad: null, busy: false, method: "points",
         prop: null, propList: [], propLoaded: false, propError: "" });
     }
     if (this.data.view === "detail") {
@@ -55,6 +57,7 @@ Page(withTemplate("account.points", {
     if (!this.data.busy) return this.reload();
   },
   onHide() {
+    clearTimeout(this.adTimer);
     clearTimeout(this.previewTimer);
     this.propAudio?.destroy();
     this.setData({ showingProp:false });
@@ -66,7 +69,7 @@ Page(withTemplate("account.points", {
     this.stopTheme = null;
   },
   onResize() { stopSignEffect(this); },
-  onUnload() { this.onHide(); this.token = ""; },
+  onUnload() { this.onHide(); stopAd(this); this.token = ""; },
   syncTheme({ trialId, userChoice, canChooseFestivals }) {
     this.setData({ trying: trialId === this.id, admin: canChooseFestivals,
       active: !trialId && userChoice === this.id });
@@ -117,6 +120,7 @@ Page(withTemplate("account.points", {
       ...h,
       label: h.propKind ? props.ledger(h) : h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
         : h.source === "task" ? h.taskLabel || "积分任务"
+        : h.source === "rewarded-ad" ? "看广告领积分"
         : h.source === "add-guide" ? "添加到「我的小程序」"
         : h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",
     }));
@@ -128,8 +132,9 @@ Page(withTemplate("account.points", {
     });
     const item = this.items.find(t => t.id === this.id) || null;
     if (item) this.syncTheme(state);
-    this.setData({ error: "", days, history, recent: history.slice(0,2), wallet, item,
-      tasks: ["tasks", "center"].includes(this.data.view) ? taskView(wallet.tasks) : null,
+    const tasks = ["tasks", "center"].includes(this.data.view) ? taskView(wallet.tasks) : null;
+    const ad = syncAd(this, wallet, tasks);
+    this.setData({ error: "", days, history, recent: history.slice(0,2), wallet, item, tasks, ad,
       signGain, signBalance: wallet.balance - signGain,
       method: item && item.cash ? this.data.method : "points" });
     this.filter();
@@ -162,9 +167,13 @@ Page(withTemplate("account.points", {
   previewProp() {
     if (this.data.showingProp || !this.data.prop) return;
     const sound = this.propAudio || (this.propAudio = new props.PropAudio());
-    this.setData({ showingProp:true });
+    this.setData({ showingProp:{
+      started:Date.now(),trial:true,full:props.getInteractionPreferences().motion==="full",
+      people:[{name:"我",presetKey:"avatars/boy-glasses.jpg"},{name:"好友",presetKey:"avatars/girl-beret.jpg"}],
+      p:this.data.prop,
+    } });
     sound.play(this.data.prop.id,()=>this.visit ? .75 : 0);
-    this.previewTimer = setTimeout(()=>this.setData({ showingProp:false }),1500);
+    this.previewTimer = setTimeout(()=>this.setData({ showingProp:false }),2310);
   },
   unlockProp() {
     const {prop:p,wallet} = this.data;
@@ -185,6 +194,10 @@ Page(withTemplate("account.points", {
   },
   openStore() { open("store"); },
   openTasks() { if (this.data.wallet?.tasks) open("tasks"); },
+  watchRewardedAd() {
+    if (!this.data.busy) stopSignEffect(this);
+    return watchAd(this, call);
+  },
   taskTap(e) {
     const { wallet, busy, view } = this.data;
     if (view !== "tasks" || !wallet?.tasks || busy || !this.live(this.token)) return;
@@ -204,14 +217,16 @@ Page(withTemplate("account.points", {
     return this.run(async token => {
       const data = await call(token, "/tasks/claim", { day, ids });
       if (!this.live(token)) return;
-      const gain = data.taskReward;
-      const visible = visit && visit === this.visit;
-      const animate = visible && gain > 0 && wx.createSelectorQuery && wx.nextTick && shouldCelebrate();
-      this.display(data, animate ? gain : 0);
-      const notify = () => toast(gain > 0 ? "领取成功，+" + gain + " 积分" : "奖励已领取");
-      if (animate) startSignEffect(this, token, notify, "#task-" + id);
-      else if (visible) notify();
+      this.showTaskGain(data, data.taskReward, id, token, visit);
     });
+  },
+  showTaskGain(data, gain, id, token, visit) {
+    const visible = visit && visit === this.visit;
+    const animate = visible && gain > 0 && wx.createSelectorQuery && wx.nextTick && shouldCelebrate();
+    this.display(data, animate ? gain : 0);
+    const notify = () => toast(gain > 0 ? "领取成功，+" + gain + " 积分" : "奖励已领取");
+    if (animate) startSignEffect(this, token, notify, "#task-" + id);
+    else if (visible) notify();
   },
   openHistory() { open("history"); },
   openOwned() { open("owned"); },

@@ -28,6 +28,7 @@
             </view>
 
             <view wx:if="{{!draft.enabled}}" class="feature-disabled-tip">入口当前已关闭，以下展示位置与人群配置会在重新开启后生效。</view>
+            <include src="../rewarded-ad.wxml" />
 
             <view class="admin-field {{draft.enabled ? '' : 'admin-field--dimmed'}}">
               <view class="admin-split">
@@ -51,7 +52,7 @@
               </view>
             </view>
 
-            <view class="admin-field admin-split {{draft.enabled ? '' : 'admin-field--dimmed'}}">
+            <view wx:if="{{!draft.rewardedAd}}" class="admin-field admin-split {{draft.enabled ? '' : 'admin-field--dimmed'}}">
               <view class="admin-grow">
                 <text class="admin-item-title">仅登录后展示</text>
                 <text class="admin-meta">开启后，游客看不到此功能入口</text>
@@ -59,7 +60,7 @@
               <switch class="admin-switch" aria-label="仅登录后展示" color="#2d5bff" checked="{{draft.audience !== 'all'}}" disabled="{{busy}}" bindchange="changeRequireLogin" />
             </view>
 
-            <view wx:if="{{draft.audience !== 'all'}}" class="admin-field {{draft.enabled ? '' : 'admin-field--dimmed'}}">
+            <view wx:if="{{draft.rewardedAd || draft.audience !== 'all'}}" class="admin-field {{draft.enabled ? '' : 'admin-field--dimmed'}}">
               <text class="admin-item-title">{{region.audience}}</text>
               <view class="admin-pill-grid">
                 <view

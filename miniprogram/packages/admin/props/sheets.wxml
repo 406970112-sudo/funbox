@@ -1,0 +1,145 @@
+<import src="./parts.wxml"/>
+<view wx:if="{{sheet}}" class="mask">
+  <view class="shade" data-action="close" bindtap="tap" catchtouchmove="hold"></view>
+  <view class="sheet" style="{{keyboard ? 'bottom:' + keyboard + 'px;max-height:calc(96vh - ' + keyboard + 'px)' : ''}}">
+    <view class="sheet-head">
+      <view class="flex title">
+        <block wx:if="{{sheet === 'edit'}}">
+          <block wx:if="{{editor.type === 'single'}}"><template is="admin-prop-icon" data="{{p:editor.single}}"/>{{editor.single.name}}<text class="serial">#{{editor.single.code}}</text></block>
+          <block wx:elif="{{editor.type === 'batch'}}">批量设置 {{editor.ids.length}} 个道具</block>
+          <block wx:else>{{tpl.sections.current.title}}</block>
+        </block>
+        <block wx:elif="{{sheet === 'groups'}}">选择分组</block>
+        <block wx:elif="{{sheet === 'filter'}}">筛选积分条件</block>
+        <block wx:elif="{{sheet === 'selected'}}">已选 {{selected.length}} 个道具</block>
+        <block wx:elif="{{sheet === 'header'}}">{{tpl.sections.current.pageTitle}}设置</block>
+        <block wx:elif="{{sheet === 'history'}}">{{tpl.sections.help.title}}</block>
+        <block wx:elif="{{sheet === 'move'}}"><template is="admin-prop-icon" data="{{p:moving}}"/>移动{{moving.name}}</block>
+        <block wx:elif="{{sheet === 'review'}}">确认发布 {{changeCount}} 项变更</block>
+      </view>
+      <view class="close" bindtap="tap" data-action="close" aria-label="关闭">×</view>
+    </view>
+    <scroll-view scroll-y class="sheet-scroll" scroll-into-view="{{formAnchor}}">
+      <view class="sheet-body">
+        <block wx:if="{{sheet === 'header'}}">
+          <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+            <view wx:if="{{region.type === 'current'}}" class="option{{region.skin}}" bindtap="tap" data-action="frequency">
+              <view class="flex">{{region.title}}<view class="hint">间隔 {{settings.cooldownMs}} 毫秒 · {{settings.burstWindowSec}} 秒内最多 {{settings.burstLimit}} 次</view></view>
+              <view class="chevron right"></view>
+            </view>
+            <view wx:elif="{{region.type === 'choices'}}" class="option{{region.skin}}" data-action="groups" bindtap="tap">
+              <text class="flex">{{region.title}}</text><text class="muted">{{groupNames.length}} 组 · {{items.length}} 个</text><view class="chevron right"></view>
+            </view>
+            <view wx:elif="{{region.type === 'help' && region.showBlock}}" class="option{{region.skin}}" bindtap="tap" data-action="history">
+              <text class="flex">{{region.title}}</text><text class="admin-count-pill">版本 #{{revision}}</text><view class="chevron right"></view>
+            </view>
+          </block>
+        </block>
+        <block wx:elif="{{sheet === 'groups'}}">
+          <view class="option {{!group ? 'blue' : ''}}" bindtap="tap" data-action="group">
+            <view class="group-symbol"><view class="grid-symbol"></view></view><text class="flex">全部分组</text>
+            <text class="muted">{{items.length}} 个</text><view class="tick {{!group ? 'yes' : ''}}"></view>
+          </view>
+          <view class="option {{group === item.name ? 'blue' : ''}}" wx:for="{{options}}" wx:key="name" bindtap="tap" data-action="group" data-name="{{item.name}}">
+            <template is="admin-prop-icon" data="{{p:item}}"/><text class="flex">{{item.name}}</text><text class="muted">{{item.total}} 个</text>
+            <view class="tick {{group === item.name ? 'yes' : ''}}"></view>
+          </view>
+        </block>
+        <view wx:elif="{{sheet === 'filter'}}">
+          <view class="option {{fee === index ? 'blue' : ''}}" wx:for="{{feeFilters}}" wx:key="*this" data-action="fee" data-value="{{index}}" bindtap="tap">
+            <text class="flex">{{item}}</text><view class="tick {{fee === index ? 'yes' : ''}}"></view>
+          </view>
+        </view>
+        <block wx:elif="{{sheet === 'selected'}}">
+          <view class="option"><text class="flex muted">跨分组保留选择</text><text class="blue" bindtap="tap" data-action="remove">清空选择</text></view>
+          <view class="option" wx:for="{{chosen}}" wx:key="id" bindtap="tap" data-action="remove" data-id="{{item.id}}">
+            <template is="admin-prop-icon" data="{{p:item}}"/><text class="flex">{{item.name}}</text><text class="muted">{{item.groupName}}</text><text class="close">×</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'move'}}">
+          <view class="option"><text class="flex">全局位置</text><view class="number-box">
+            <input type="number" value="{{target}}" bindinput="typeTarget" bindconfirm="place" bindkeyboardheightchange="keyboardChange" adjust-position="{{false}}" aria-label="目标位置"/>
+            <text>/ {{sortItems.length}}</text>
+          </view></view>
+          <view class="preset-row">
+            <view class="preset" data-action="target" data-value="{{1}}" bindtap="tap">置顶</view>
+            <view class="preset" data-action="target" data-value="{{sortItems.length}}" bindtap="tap">移到末尾</view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'edit'}}">
+          <view class="summary" wx:if="{{editor.type === 'batch'}}">
+            <text wx:for="{{editor.summary}}" wx:key="name">{{item.name}} {{item.count}}</text>
+          </view>
+          <view class="option" wx:if="{{editor.type !== 'frequency'}}">
+            <text class="flex">上架状态</text>
+            <switch wx:if="{{editor.type === 'single'}}" color="#2d5bff" checked="{{editor.state === 1}}" bindchange="switchState"/>
+            <view wx:else class="state-picker">
+              <view wx:for="{{states}}" wx:key="*this" class="{{editor.state === index ? 'current' : ''}}" data-action="editorState" data-value="{{index}}" bindtap="tap">{{item}}</view>
+            </view>
+          </view>
+          <view wx:for="{{editor.fields}}" wx:key="key" wx:for-item="f" class="option" id="field-{{f.key}}">
+            <view class="flex">{{f.label}}<view class="hint">{{f.hint}}</view></view>
+            <view class="number-box">
+              <input type="number" value="{{editor.values[f.key]}}" placeholder="{{editor.type === 'batch' ? '不修改' : ''}}" placeholder-class="placeholder"
+                data-key="{{f.key}}" bindinput="editorInput" bindfocus="editorFocus" adjust-position="{{false}}" bindkeyboardheightchange="keyboardChange" aria-label="{{f.label}}"/>
+              <text wx:if="{{f.unit}}">{{f.unit}}</text>
+            </view>
+          </view>
+          <block wx:if="{{editor.type !== 'frequency'}}">
+            <view class="option"><text class="flex">所属分组</text>
+              <picker mode="selector" range="{{editor.groups}}" value="{{editor.groupIndex}}" bindchange="chooseGroup">
+                <view class="number-box group-value">{{editor.groupChoice}}<view class="chevron"></view></view>
+              </picker>
+            </view>
+            <view wx:if="{{editor.groupChoice === '新建分组…'}}" class="option" id="field-newName">
+              <text class="flex">新分组名称</text>
+              <view class="number-box"><input type="text" maxlength="6" placeholder="最多 6 个字" value="{{editor.newName}}" data-key="newName"
+                focus="{{true}}" bindinput="editorInput" bindfocus="editorFocus" adjust-position="{{false}}" bindkeyboardheightchange="keyboardChange"/></view>
+            </view>
+            <view class="sheet-hint">{{editor.type === 'batch' ? '留空保留原值，' : '积分'}}填 0 表示免费。</view>
+          </block>
+          <view wx:else class="summary">间隔 {{editor.values.cooldownMs || '—'}} 毫秒 · {{editor.values.burstWindowSec || '—'}} 秒内最多 {{editor.values.burstLimit || '—'}} 次</view>
+        </block>
+        <block wx:elif="{{sheet === 'review'}}">
+          <view wx:for="{{review}}" wx:for-item="bundle" wx:key="key">
+            <view wx:if="{{bundle.compact}}" class="option" bindtap="tap" data-action="expand" data-key="{{bundle.key}}">
+              <view class="chevron {{bundle.open ? '' : 'right'}}"></view><text class="flex">{{bundle.title}} · {{bundle.rows.length}} 个道具</text>
+            </view>
+            <block wx:if="{{!bundle.compact || bundle.open}}">
+              <view wx:if="{{bundle.compact}}" class="undo-set" bindtap="tap" data-action="revert" data-key="{{bundle.key}}">撤销这 {{bundle.rows.length}} 项</view>
+              <view class="diff-row" wx:for="{{bundle.rows}}" wx:key="uid">
+                <view class="flex">{{item.name}}<view class="hint">{{item.title}}</view></view>
+                <text class="old">{{item.before}}</text><text>→</text><text class="blue">{{item.after}}</text>
+                <text class="undo-one" bindtap="tap" data-action="revert" data-id="{{item.id}}" data-key="{{item.key}}">撤销</text>
+              </view>
+            </block>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'history'}}">
+          <view class="empty" wx:if="{{!history.length}}">暂无变更记录</view>
+          <view wx:for="{{history}}" wx:key="revision" wx:for-item="entry" class="history">
+            <view class="summary">版本 #{{entry.revision}} · {{entry.at}}<view>{{entry.operator}}</view></view>
+            <view wx:for="{{entry.lines}}" wx:key="uid">{{item.name}} · {{item.title}} {{item.before}} → {{item.after}}</view>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+    <view class="warning" wx:if="{{warning}}" role="alert">{{warning}}</view>
+    <view class="quick" wx:if="{{sheet === 'edit' && quickField}}">
+      <template is="price-options" data="{{presets:presets,current:editor.values[quickField]}}"/>
+    </view>
+    <view class="sheet-actions {{keyboard ? 'typing' : ''}}">
+      <block wx:if="{{sheet === 'groups' && grid}}">
+        <button class="secondary flex" data-action="collapse" data-value="{{true}}" bindtap="tap">全部收起</button>
+        <button class="primary flex" data-action="collapse" data-value="{{false}}" bindtap="tap">全部展开</button>
+      </block>
+      <block wx:elif="{{sheet === 'review' || sheet === 'edit' || sheet === 'move'}}">
+        <button class="secondary" data-action="close" bindtap="tap" disabled="{{busy}}">{{sheet === 'review' ? '继续编辑' : '取消'}}</button>
+        <button wx:if="{{sheet === 'review'}}" class="primary flex" bindtap="tap" data-action="publish" disabled="{{busy}}" loading="{{busy}}">确认发布</button>
+        <button wx:elif="{{sheet === 'move'}}" class="primary flex" data-action="place" bindtap="tap">确认移动</button>
+        <button wx:else class="primary flex" bindtap="tap" data-action="apply" disabled="{{!editor.pending}}">{{editor.type === 'batch' ? '应用到 ' + editor.ids.length + ' 个道具' : '完成'}}</button>
+      </block>
+      <button wx:else class="primary flex" data-action="close" bindtap="tap">完成</button>
+    </view>
+  </view>
+</view>

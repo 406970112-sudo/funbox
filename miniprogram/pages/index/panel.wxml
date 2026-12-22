@@ -24,7 +24,7 @@
     </view>
   </view>
 
-  <fb-add-guide active="{{active}}" placement="home" />
+  <fb-add-guide active="{{active}}" placement="home" reduce-motion="{{reduceMotion}}" bind:receiptchange="onGuideReceiptChange" />
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->
@@ -125,7 +125,7 @@
     <text class="section-title" bindtap="openDiscover">发现更多</text>
     <view class="discover-head-actions">
       <button wx:if="{{canCustomizeHome}}" class="discover-custom-btn" catchtap="openCustomTools" hover-class="fb-tap-btn" aria-label="自定义首页常用工具">自定义</button>
-      <view class="discover-more" bindtap="openDiscover" role="button" aria-label="发现更多，查看全部入口"><text>全部工具</text><view class="discover-more-arrow" aria-hidden="true"></view></view>
+      <view class="discover-more" bindtap="openDiscover" role="button" aria-label="发现更多，查看全部入口"><text>全部工具</text><view class="fb-chevron" aria-hidden="true"></view></view>
     </view>
   </view>
 
@@ -275,12 +275,12 @@
   </view>
 </view>
 
-<view wx:if="{{showWebsiteDialog}}" class="website-mask {{motionClass}}" catchtouchmove="noop">
-  <view class="website-dialog" role="dialog" aria-label="网址已复制，请打开浏览器粘贴访问" catchtap="noop">
+<view wx:if="{{showWebsiteDialog}}" class="fb-modal-mask {{motionClass}}" catchtouchmove="noop">
+  <view class="fb-modal" role="dialog" aria-label="网址已复制，请打开浏览器粘贴访问" catchtap="noop">
     <view class="website-success" aria-hidden="true"><view class="website-check" /></view>
-    <text class="website-dialog-title">网址已复制</text>
+    <text class="fb-modal-title">网址已复制</text>
     <text class="website-dialog-hint">请打开浏览器，粘贴网址访问</text>
     <text class="website-dialog-url" selectable>{{websiteUrl}}</text>
-    <button class="website-confirm" hover-class="fb-tap-btn" bindtap="closeWebsiteDialog">我知道了</button>
+    <button class="fb-modal-confirm" hover-class="fb-tap-btn" bindtap="closeWebsiteDialog">我知道了</button>
   </view>
 </view>

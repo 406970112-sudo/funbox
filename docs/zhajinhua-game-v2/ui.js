@@ -4,7 +4,7 @@
   const panel = $('#panel');
   const overlay = $('#overlay');
   const signed = n => n > 0 ? '+' + n : String(n);
-  const avatar = p => '<img class="avatar" src="../../miniprogram/assets/avatars/' + p.avatar + '.jpg" alt="">';
+  const avatar = p => '<img class="avatar" src="../../frontend/assets/avatars/' + p.avatar + '.jpg" alt="">';
   const button = (id, text, style = '', disabled = false) =>
     '<button class="action ' + style + '" data-do="' + id + '"' + (disabled ? ' disabled' : '') + '>' + text + '</button>';
   const pair = (a,b) => '<div class="pair">' + a + b + '</div>';

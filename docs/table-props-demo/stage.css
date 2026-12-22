@@ -1,0 +1,155 @@
+/* 从 fb-prop-stage 和 prop-icon 原样式导出，在预览窗口内定位。 */
+.prop-icon{position:relative;display:inline-block;width:1em;height:1em;overflow:hidden;vertical-align:middle;flex:none}
+.prop-atlas{position:absolute;width:400%;display:block}
+.prop-fallback{position:absolute;display:flex;align-items:center;justify-content:center;width:25%;font-size:10px;color:#3059ad;background:#edf3ff;border-radius:35%;line-height:1.2;text-align:center}
+
+#stage{font-size:14px;color:#172743;font-weight:500;line-height:1.4;text-align:left}
+.tray,.sheet{background:#fff;color:#172743;box-shadow:0 -5px 22px #13327d14;box-sizing:border-box;width:100%;border-radius:22px 22px 0 0;--cell:98px;--gap:7px}
+.tray,.shade{position:absolute;z-index:710;bottom:0;left:0;right:0}
+.row,.picks,.pick,.cell,.tray,.sheet,.vacant{display:flex;align-items:center;gap:7px}
+.row,.tray{justify-content:space-between}
+.tray,.sheet{flex-direction:column;align-items:stretch}
+.tray{height:calc(164px + env(safe-area-inset-bottom));padding:0 12px calc(9px + env(safe-area-inset-bottom));gap:3px}
+.row{flex:none}
+.cut,.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.grow{flex:1;min-width:0}
+.link,.tool{font-size:14px;font-weight:600;white-space:nowrap}
+.link{color:#2d5bff}
+.strong,.who{color:#172743;font-weight:650;white-space:nowrap}
+.tool,.x{line-height:38px;text-align:center}
+.x{width:32px;font-size:23px;color:#7484a2}
+.recipient,.hint,.desc,.arrange,.dim,.summary,.foot,.reply-head{font-size:12px;color:#5a7197}
+.recipient{height:39px;white-space:nowrap}
+.who{font-size:15px}
+.face{width:26px;height:26px;line-height:26px;position:relative;flex:none;background:#edf3ff;border-radius:50%;text-align:center;overflow:hidden}
+.photo{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.picks{gap:5px;min-height:0;flex:1}
+.pick,.cell,.slot{flex-direction:column;gap:0;justify-content:center;border-radius:11px;line-height:1;background:#f5f7fc;box-sizing:border-box;position:relative;min-width:0;text-align:center}
+.pick{flex:1;font-size:34px;height:100%}
+.name{font-size:12px;font-weight:600;line-height:17px;max-width:100%}
+.cost{font-size:11px;line-height:15px;color:#2d5bff;font-weight:600}
+.free{background:#edf9f5}
+.pick .green{background:#daf6ea;border-radius:5px;padding:0 5px}
+.green{color:#008064}
+.locked{color:#94500c}
+.active,.selected{background:#eaf0ff;box-shadow:inset 0 0 0 1.5px #3460ff}
+.selected::after{content:"✓";position:absolute;top:0;right:0;width:16px;background:#2d5bff;color:#fff;font-size:11px;line-height:16px;border-radius:0 10px 0 9px}
+.foot,.summary{border-top:1px solid #e2eaf7}
+.foot{height:42px;padding-top:3px}
+.primary,.soft{box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:13px;border:none;padding:0 10px;min-width:0;margin:0;width:auto!important;min-height:46px;line-height:1.3;font-weight:600;font-size:15px}
+.primary{background:#2d5bff;color:#fff}
+.soft{background:#eff4ff;color:#2954d4}
+.primary::after,.soft::after{border:none}
+.primary[disabled],.soft[disabled]{background:#edf2f9;color:#8494af}
+.foot .primary{min-height:40px;max-width:54%;font-size:14px}
+.amount{flex:none;white-space:pre}
+.reply-head{padding-top:10px}
+.reply-head .strong{font-size:15px}
+.reply-actions{padding-bottom:22px}
+.reply-actions .soft,.reply-actions .primary,.send .primary{flex:1}
+.timer{position:absolute;bottom:calc(3px + env(safe-area-inset-bottom));left:12px;right:12px;height:2px;background:#80a0ff;transform-origin:left;animation:idle-a 5s linear forwards}
+.timer.tick{animation-name:idle-b}
+@keyframes idle-a{to{transform:scaleX(0)}}
+@keyframes idle-b{to{transform:scaleX(0)}}
+.shade{top:0;background:rgba(11,26,50,.35);display:flex;align-items:flex-end;justify-content:center}
+.sheet{max-width:470px;padding:6px 16px calc(13px + env(safe-area-inset-bottom));max-height:96cqh;gap:0;overflow-y:auto}
+.heading{font-size:16px;font-weight:bold;line-height:44px}
+.heading-side{font-size:14px;font-weight:550;width:76px}
+.heading-side:last-child{text-align:right}
+.sheet .recipient{height:34px}
+.categories{border-bottom:1px solid #e2eaf7;margin-bottom:9px}
+.tab{flex:1;text-align:center;font-size:14px;line-height:42px;color:#52688e;position:relative;font-weight:600}
+.on{color:#2d5bff}
+.on::after{content:"";position:absolute;bottom:0;left:50%;margin-left:-10px;width:20px;height:3px;background:#2d5bff;border-radius:3px}
+.catalog,.edit-list{height:calc(3 * var(--cell) + 2 * var(--gap));min-height:86px;flex-shrink:1;overflow:hidden}
+.short,.edit-list{height:calc(2 * var(--cell) + var(--gap))}
+.grid,.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+.cell{height:var(--cell);font-size:40px}
+.star{position:absolute;top:4px;right:5px;color:#5779cf;font-size:11px}
+.empty{font-size:13px;line-height:52px;text-align:center;color:#55739f;width:100%}
+.summary{min-height:36px;margin-top:9px}
+.detail{text-align:right}
+.tool-button{width:54px!important;flex:none;flex-direction:column;gap:3px;font-size:11px;padding:0}
+.save-icon{font-size:19px;line-height:16px}
+.play{border:6px solid transparent;border-left:10px solid currentColor;margin:3px -6px 1px 3px}
+.saved .save-icon{color:#dc9212}
+.swap{justify-content:center;margin:6px 0 15px;font-size:44px}
+.swap-title{font-size:16px;font-weight:600}
+.headline{text-align:center;font-size:19px;font-weight:700;margin:14px 0}
+.desc{text-align:center;font-size:14px;line-height:1.65;margin:0 4% 16px}
+.primary.wx{background:#08ac63}
+.cancel{text-align:center;color:#65748e;line-height:42px}
+.hint{margin:4px 0 9px;flex:none}
+.preset-option{flex:1;text-align:center;background:#f0f4fe;border-radius:12px;line-height:34px;font-size:12px;white-space:nowrap;color:#345489}
+.sub{margin:10px 0 8px;font-size:14px;font-weight:bold}
+.slots{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex:none}
+.slot,.vacant{height:58px;padding:4px 0;font-size:31px}
+.vacant{justify-content:center;box-sizing:border-box;border-radius:12px;border:1px dashed #c8d6f9;background:#fbfcff;color:#5778b5;font-size:12px}
+.remove{position:absolute;right:0;top:0;font-size:20px;line-height:30px;width:30px;color:#ec5260;z-index:1}
+.slot.selected::after{display:none}
+.moving{opacity:.86;z-index:2;box-shadow:0 5px 18px #2d5bff33}
+.arrange{height:38px}
+.picked-label{flex:1}
+@container (max-width:360px),(max-height:700px){
+  .tray,.sheet{padding-left:9px;padding-right:9px;--cell:86px;--gap:5px}
+  .reply-actions .soft,.reply-actions .primary,.foot .primary,.send .primary,.preset-option,.link,.tool{font-size:13px}
+  .row{gap:4px}
+  .picks{gap:3px}
+  .pick{font-size:29px}
+  .cell{font-size:34px}
+  .name,.preset-option,.hint,.summary,.foot,.recipient,.arrange{font-size:11px}
+  .cost{font-size:10px;line-height:14px}
+  .tool-button{width:46px!important}
+  .slot,.vacant{height:50px}
+  .slot{font-size:27px}
+  .who{font-size:14px}
+  .tab,.heading{line-height:38px}
+}
+@container (max-height:700px){
+  .tray{height:calc(146px + env(safe-area-inset-bottom));padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .recipient{height:34px}
+  .tool,.x{line-height:33px}
+  .foot{height:38px;padding-top:1px}
+  .foot .primary{min-height:36px}
+}
+.effect,.path,.arc,.spin,.impact,.film,.ring,.ray,.light{position:absolute;pointer-events:none}
+.effect{position:absolute;z-index:500;width:0;height:0;--tone:#ffb231}
+.fx-tomato,.fx-heart,.fx-rose{--tone:#ff5179}
+.fx-splash{--tone:#5bcbff}
+.fx-tea{--tone:#56cd90}
+.path{animation:path var(--t) linear both}
+.arc{animation:arc var(--t) ease-in-out both}
+.spin,.light{font-size:60px;left:-30px;top:-30px;line-height:1;animation:toss var(--t) both}
+.fx-rose .spin,.fx-tea .spin,.fx-cappuccino .spin,.fx-heart .spin{animation-name:sway}
+.fx-hurry .spin,.fx-chicken .spin,.fx-catch .spin{animation:dash .16s alternate infinite}
+.fx-bomb .spin{filter:drop-shadow(0 -3px 5px #f97)}
+.fx-cheers .spin{animation-name:cheers}
+.fx-splash .spin{animation-name:pour}
+.impact{animation:fade var(--life) both}
+.light{animation:pop .78s ease-out both}
+.film{width:112px;height:112px;left:-56px;top:-56px;overflow:hidden}
+.film .strip,.poses{position:absolute;left:0;top:0;width:800%;height:100%;animation:frames var(--life) steps(8,end) both}
+.poses{width:400%;height:400%;animation:poses var(--life) steps(4,end) both}
+.friend{animation:pop var(--life) both}
+.fx-hurry .friend{animation:dash .12s infinite alternate}
+.fx-tea .friend{animation:sway var(--life) both}
+.fx-catch .friend{animation:hop var(--life) both}
+.ring{left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;box-shadow:0 0 14px 6px var(--tone);animation:ring .7s ease-out both}
+.ray{height:1px;width:1px}
+.spark{position:absolute;color:var(--tone);font-size:17px;animation:spark 1s ease-out both;font-weight:bold;text-shadow:0 0 3px white}
+.combo{position:absolute;left:8px;top:-45px;color:#ffb312;font-size:24px;text-shadow:1px 1px 2px #64320b;font-weight:900}
+@keyframes path{from{transform:translate(var(--x),var(--y))}to{transform:translate(0,0)}}
+@keyframes arc{0%,100%{transform:translateY(0)}50%{transform:translateY(-64px)}}
+@keyframes toss{0%{transform:scale(.5)}65%{transform:rotate(255deg) scale(1.2)}100%{transform:rotate(380deg)}}
+@keyframes sway{0%{transform:rotate(-18deg) scale(.65)}45%{transform:rotate(16deg) scale(1.12)}100%{transform:rotate(-7deg)}}
+@keyframes dash{from{transform:rotate(-10deg) translateX(-5px)}to{transform:rotate(10deg) translateX(5px)}}
+@keyframes cheers{0%{transform:rotate(-30deg)}70%{transform:scale(1.3)}100%{transform:rotate(25deg)}}
+@keyframes pour{from{transform:rotate(20deg)}to{transform:rotate(-86deg) scale(1.3)}}
+@keyframes frames{to{transform:translateX(-100%)}}
+@keyframes poses{to{transform:translateX(-100%)}}
+@keyframes fade{0%,77%{opacity:1}100%{opacity:0}}
+@keyframes pop{0%{transform:scale(.55)}35%{transform:scale(1.2)}60%{transform:scale(.96)}85%{transform:scale(1.1)}}
+@keyframes hop{0%,45%,90%{transform:translateY(0)}24%,67%{transform:translateY(-22px) rotate(8deg)}}
+@keyframes ring{from{transform:scale(.55)}to{transform:scale(1.65);opacity:0}}
+@keyframes spark{0%{transform:translateY(10px) scale(0)}45%{opacity:1}100%{transform:translateY(72px) scale(1.2);opacity:0}}
+.effect.preview-fx{z-index:720;left:50%;top:50%}

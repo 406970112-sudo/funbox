@@ -21,8 +21,13 @@
           <text class="section-desc">{{pickerOpen ? '选择默认头像，或上传自己的照片' : '每一局，都有熟悉的你'}}</text>
         </view>
         <button class="avatar-button" hover-class="fb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" disabled="{{uploading || saving || userLoading}}" aria-label="{{pickerOpen ? '取消更换' : '更换头像'}}">
-          <image wx:if="{{selectedAvatar}}" class="avatar-image" src="/pages/profile-settings/avatars/{{selectedAvatar}}.jpg" mode="aspectFill" />
+          <fb-asset wx:if="{{selectedAvatar}}" class="avatar-image" src="avatars/{{selectedAvatar}}.jpg" fallback="" mode="aspectFill">
+            <view class="avatar-placeholder">{{selectedAvatarName}}</view>
+          </fb-asset>
           <image wx:elif="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+          <fb-asset wx:elif="{{avatarPresetKey}}" class="avatar-image" src="{{avatarPresetKey}}" fallback="" mode="aspectFill">
+            <view class="avatar-image avatar-fallback">{{initial}}</view>
+          </fb-asset>
           <view wx:else class="avatar-image avatar-fallback">{{initial}}</view>
           <text class="avatar-edit">{{uploading ? '上传中' : (pickerOpen ? '取消' : '更换')}}</text>
         </button>
@@ -37,7 +42,9 @@
             <button wx:for="{{avatarGroups[avatarGroupIndex].items}}" wx:key="id" class="avatar-option {{selectedAvatar === item.id ? 'avatar-selected' : ''}}"
               hover-class="fb-tap-btn" bindtap="selectAvatar" data-id="{{item.id}}" disabled="{{uploading}}"
               aria-label="{{item.name}}{{selectedAvatar === item.id ? '，已选择' : ''}}">
-              <image class="avatar-image" mode="aspectFill" src="/pages/profile-settings/avatars/{{item.id}}.jpg" />
+              <fb-asset class="avatar-image" mode="aspectFill" src="avatars/{{item.id}}.jpg" fallback="">
+                <view class="avatar-placeholder">{{item.name}}</view>
+              </fb-asset>
               <text wx:if="{{selectedAvatar === item.id}}" class="avatar-check">✓</text>
             </button>
           </view>

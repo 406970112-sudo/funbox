@@ -9,8 +9,8 @@ if (!output || !output.endsWith('.html')) throw new Error('请指定一个新的
 const css = read('table.css').replace(/art\/\w+\.webp/g,asset);
 const ui = read('ui.js');
 const avatars = Object.fromEntries([...ui.matchAll(/\['[^']+','([a-z-]+)'\]/g)].map(([,name]) =>
-  [name,asset('../../miniprogram/assets/avatars/' + name + '.jpg')]));
-const script = ui.replace("../../miniprogram/assets/avatars/' + p.avatar + '.jpg", "' + avatarURLs[p.avatar] + '");
+  [name,asset('../../frontend/assets/avatars/' + name + '.jpg')]));
+const script = ui.replace("../../frontend/assets/avatars/' + p.avatar + '.jpg", "' + avatarURLs[p.avatar] + '");
 const html = read('index.html')
   .replace(/art\/\w+\.webp/g,asset)
   .replace('<link rel="stylesheet" href="table.css">',()=>'<style>'+css+'</style>')

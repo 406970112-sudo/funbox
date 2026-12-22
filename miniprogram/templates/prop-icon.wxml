@@ -1,7 +1,7 @@
 <template name="prop-icon">
   <view class="prop-icon">
     <fb-asset class="prop-atlas" mode="scaleToFill" src="table-props/{{p.src}}.png" style="{{p.pos}}" fallback="">
-      <view class="prop-fallback" style="left:{{p.sticker ? (p.n === 8 ? 25 : 50) : p.n % 4 * 25}}%;top:{{p.sticker ? (p.n-8)*25 : p.n >= 4 ? 50 : 0}}%;height:{{p.sticker ? 25 : 50}}%">{{small ? p.brief : p.name}}</view>
+      <view class="prop-fallback" style="{{p.fallback}}">{{small ? p.brief : p.name}}</view>
     </fb-asset>
   </view>
 </template>

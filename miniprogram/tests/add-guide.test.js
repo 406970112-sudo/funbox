@@ -12,7 +12,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function mount(t, token = "member", placement = "home") {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
-  const requests = [], events = [], modals = [], links = [];
+  const requests = [], events = [], visibility = [], links = [];
   const state = { token, added: false, checks: 0 };
   let def;
   global.Component = c => { def = c; };
@@ -20,17 +20,22 @@ function mount(t, token = "member", placement = "home") {
   require("../components/add-guide/index");
   delete global.Component;
   global.wx = {
-    getStorageSync(id) { return id === "accessToken" ? state.token : id === "funboxUser" ? { id: state.token } : null; },
+    getStorageSync(id) {
+      if (id === "funboxInteractionPreferencesV1") return state.preferences;
+      return id === "accessToken" ? state.token : id === "funboxUser" ? { id: state.token } : null;
+    },
     setStorageSync() {},
     request(r) { requests.push(r); },
     checkIsAddedToMyMiniProgram(o) { state.checks++; o.success({ added: state.added }); },
     navigateTo(o) { links.push(o.url); },
-    showModal(o) { modals.push(o); },
   };
   const guide = {
     ...def.methods, data: { ...def.data, active: true, placement },
     setData(delta) { Object.assign(this.data, delta); },
-    triggerEvent(name) { events.push(name); },
+    triggerEvent(name, detail) {
+      if (name === "receiptchange") visibility.push(detail.visible);
+      else events.push(name);
+    },
   };
   def.lifetimes.attached.call(guide);
   t.after(() => { def.lifetimes.detached.call(guide); delete global.wx; });
@@ -61,10 +66,10 @@ function mount(t, token = "member", placement = "home") {
   };
   const active = value => { guide.data.active = value; def.properties.active.observer.call(guide); };
   const wait = async ms => { t.mock.timers.tick(ms); await flush(); };
-  return { guide, policy, template, ready, observe, state, events, modals, requests, links, active, wait, tap };
+  return { guide, policy, template, ready, observe, state, events, visibility, requests, links, active, wait, tap };
 }
 
-test("the same compact guide appears before home actions and between points balance and sign-in", () => {
+test("the shared guide appears before home actions and between points balance and sign-in", () => {
   for (const [file, placement] of [["pages/index/panel", "home"], ["packages/points/index", "points"]]) {
     assert.equal(JSON.parse(read(file + ".json")).usingComponents["fb-add-guide"], "/components/add-guide/index");
     const view = read(file + ".wxml");
@@ -78,7 +83,37 @@ test("the same compact guide appears before home actions and between points bala
   assert.match(entry.maintenanceHint, /暂停发放/);
 });
 
-test("添加引导与入口管理共用透明插画，在浅蓝和白色卡片上都有清晰轮廓", () => {
+test("首页小金币堆保持静态堆叠，到账只滑落一枚，图片失败时仍有占位", t => {
+  const { guide } = mount(t);
+  const markup = read("components/add-guide/index.wxml");
+  const coins = read("components/add-guide/coins.wxss");
+  assert.equal(guide.data.cardCoins.length, 6);
+  assert.equal(guide.data.receiptCoins.length, 14);
+  assert.equal(markup.match(/class="sliding-coin"/g).length, 1);
+  assert.match(markup, /<root-portal wx:if="{{receipt}}">[\s\S]*bindtap="replaySlide"/);
+  assert.match(markup, /<fb-asset[^>]+src="points\/coin.png"[^>]+fallback=""[^>]*>\s*<view class="gold-fallback"/);
+  assert.ok(require("../config/asset-seed")["points/coin.png"]);
+  assert.match(coins, /prefers-reduced-motion:\s*no-preference/);
+  assert.match(coins, /--slide:\s*720ms 80ms linear both/);
+  assert.doesNotMatch(coins, /infinite/);
+});
+
+test("首页引导随主题切换卡片、按钮与扫光，角色配色覆盖深浅模式", () => {
+  const home = read("pages/index/panel.wxss");
+  const guide = read("components/add-guide/index.wxss");
+  const rule = selector => home.split("\n" + selector + " {")[1].split("}")[0];
+  assert.match(rule(".home-page.theme-new-year"), /--guide-button: linear-gradient/);
+  assert.match(rule(".home-page.festive"), /--guide-button: var\(--fest-primary\)/);
+  const role = rule(".home-page.role-skin");
+  for (const token of ["card", "tint", "edge", "accent", "contrast", "glow"]) {
+    assert.ok(role.includes("var(--role-" + token + ")"), token);
+  }
+  for (const token of ["guide-bg", "guide-button", "guide-button-ink", "guide-sweep", "role-muted", "role-ink", "role-accent"]) {
+    assert.ok(guide.includes("var(--" + token + ","), token);
+  }
+});
+
+test("首页星标和金币在每套主题的卡片底色上都有清晰轮廓，星标与入口管理共用", () => {
   const { PNG } = require("pngjs");
   const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
   const entry = entryView(feature);
@@ -94,18 +129,31 @@ test("添加引导与入口管理共用透明插画，在浅蓝和白色卡片�
     assert.doesNotMatch(view, /guide-coin|★/);
     assert.match(view, /class="guide-placeholder"/);
   }
-  const { width, height, data } = PNG.sync.read(fs.readFileSync(miniAssetSource(entry.icon)));
-  assert.equal(width, height);
-  assert.ok(width >= 144);
-  for (const background of [[241, 246, 255], [255, 255, 255]]) {
-    let visible = 0;
+  const { FESTIVALS } = require("../utils/festivals");
+  const { ROLE_THEMES } = require("../utils/role-themes");
+  const backgrounds = new Set(["#fffdf3", "#fff2d9", "#fdfefe", "#f0f7ff", "#ffffff"]);
+  for (const theme of [...FESTIVALS, ...ROLE_THEMES]) {
+    const vars = Object.fromEntries(theme.style.split(";").map(pair => pair.split(":")));
+    if (vars["--fest-mist"]) backgrounds.add(vars["--fest-mist"]);
+    else backgrounds.add(vars["--role-card"]).add(vars["--role-tint"]);
+  }
+  for (const key of [entry.icon, "points/coin.png"]) {
+    const { width, height, data } = PNG.sync.read(fs.readFileSync(miniAssetSource(key)));
+    assert.equal(width, height);
+    if (key === entry.icon) assert.ok(width >= 144);
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] < 128) continue;
       const x = i / 4 % width, y = Math.floor(i / 4 / width);
       assert.ok(x > 0 && x < width - 1 && y > 0 && y < height - 1, "图案边缘被裁切");
-      if (background.some((value, c) => value - data[i + c] > 90)) visible++;
     }
-    assert.ok(visible > width * height * 0.2);
+    for (const color of backgrounds) {
+      const rgb = color.startsWith("#") ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : color.match(/\d+/g).map(Number);
+      let visible = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] >= 128 && rgb.some((value, c) => Math.abs(value - data[i + c]) > 90)) visible++;
+      }
+      assert.ok(visible > width * height * 0.2, key + " 在 " + color + " 上不清晰");
+    }
   }
 });
 
@@ -134,9 +182,17 @@ test("guest goes to login, then only sees add instructions and receives a single
   assert.deepEqual(post.data, { placement: "home", added: true });
   assert.equal(g.guide.data.stage, "");
   assert.deepEqual(g.events, ["awarded"]);
-  assert.match(g.modals[0].content, /30 → 530/);
-  g.modals[0].success({ confirm: true });
-  assert.equal(g.links.at(-1), "/packages/points/index?view=history");
+  assert.deepEqual(g.visibility, [true]);
+  assert.deepEqual(g.guide.data.receipt, { gain: 500, before: 30, balance: 530, animate: true });
+  g.guide.replaySlide();
+  assert.equal(g.guide.data.slideId, 1);
+  assert.equal(g.guide.data.receipt.balance, 530);
+  assert.deepEqual(g.events, ["awarded"]);
+  g.guide.viewHistory();
+  g.guide.viewHistory();
+  assert.equal(g.guide.data.receipt, null);
+  assert.deepEqual(g.visibility, [true, false]);
+  assert.deepEqual(g.links.slice(1), ["/packages/points/index?view=history"]);
   await g.wait(10000);
   assert.deepEqual(g.requests, []);
 });
@@ -156,8 +212,9 @@ test("adding before login, existing credits and removals never prompt another aw
     await g.template();
     await g.observe({ claimed, gain: 0 });
     assert.equal(g.guide.data.stage, "");
+    assert.equal(g.guide.data.receipt, null);
   }
-  assert.deepEqual(g.modals, []);
+  assert.deepEqual(g.visibility, []);
 });
 
 for (const placement of ["home", "points"]) {
@@ -177,7 +234,7 @@ for (const placement of ["home", "points"]) {
     const removed = await g.observe({ claimed: false, gain: 0 });
     assert.deepEqual(removed.data, { placement, added: false });
     assert.equal(g.guide.data.stage, "member");
-    assert.deepEqual(g.modals, []);
+    assert.equal(g.guide.data.receipt, null);
     await g.wait(5000);
     assert.deepEqual(g.requests, []);
 
@@ -185,7 +242,13 @@ for (const placement of ["home", "points"]) {
     await g.wait(5000);
     await g.observe({ claimed: true, gain: 500, balance: 500 });
     assert.equal(g.guide.data.stage, "");
-    assert.equal(g.modals.length, 1);
+    assert.deepEqual(g.guide.data.receipt, { gain: 500, before: 0, balance: 500, animate: true });
+    g.guide.finishReceipt();
+    g.guide.finishReceipt();
+    g.guide.viewHistory();
+    assert.equal(g.guide.data.receipt, null);
+    assert.deepEqual(g.visibility, placement === "home" ? [true, false] : []);
+    assert.deepEqual(g.links, []);
     assert.deepEqual(g.events, ["awarded"]);
   });
 }
@@ -257,13 +320,13 @@ test("points checks on return, retries a failed request and ignores a late credi
   g.active(true);
   await g.template();
   await g.observe({}, 503);
-  assert.deepEqual(g.modals, []);
+  assert.equal(g.guide.data.receipt, null);
   await g.wait(2000);
   g.state.token = "next";
   const post = await g.observe({ claimed: true, gain: 500, balance: 500 });
   assert.deepEqual(post.data, { placement: "points", added: true });
   assert.deepEqual(g.events, []);
-  assert.deepEqual(g.modals, []);
+  assert.equal(g.guide.data.receipt, null);
 });
 
 test("a policy change during the guide prevents late callbacks and further observations", async t => {
@@ -279,7 +342,7 @@ test("a policy change during the guide prevents late callbacks and further obser
   pending.success({ statusCode: 200, data: { claimed: true, gain: 500, balance: 500 } });
   await g.wait(5000);
   assert.equal(g.guide.data.stage, "");
-  assert.deepEqual(g.modals, []);
+  assert.equal(g.guide.data.receipt, null);
   assert.deepEqual(g.links, []);
   assert.deepEqual(g.requests, []);
 });
@@ -298,5 +361,35 @@ test("an invalid WeChat result never prepares a credit and the next valid observ
   await g.wait(5000);
   await g.observe({ claimed: true, gain: 500, balance: 500 });
   assert.deepEqual(g.events, ["awarded"]);
-  assert.equal(g.modals.length, 1);
+  assert.equal(g.guide.data.receipt.balance, 500);
 });
+
+test("已在别处领取时只刷新余额，不展示到账弹窗", async t => {
+  const g = mount(t);
+  await g.ready();
+  g.state.added = true;
+  await g.wait(5000);
+  await g.observe({ claimed: true, gain: 0, balance: 560 });
+  assert.deepEqual(g.events, ["awarded"]);
+  assert.equal(g.guide.data.receipt, null);
+  assert.deepEqual(g.visibility, []);
+});
+
+for (const preferences of [{ motion: "light" }, { motion: "off" }, { celebration: false }]) {
+  test("收起页面清除回执，关闭动效仍可查看到账积分 " + JSON.stringify(preferences), async t => {
+    const g = mount(t);
+    g.state.preferences = preferences;
+    await g.ready();
+    g.state.added = true;
+    await g.wait(5000);
+    await g.observe({ claimed: true, gain: 500, balance: 560 });
+    assert.deepEqual(g.guide.data.receipt, { gain: 500, before: 60, balance: 560, animate: false });
+    g.guide.replaySlide();
+    assert.equal(g.guide.data.slideId, 0);
+    g.active(false);
+    assert.equal(g.guide.data.receipt, null);
+    assert.deepEqual(g.visibility, [true, false]);
+    g.guide.viewHistory();
+    assert.deepEqual(g.links, []);
+  });
+}

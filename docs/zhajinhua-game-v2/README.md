@@ -17,7 +17,7 @@
 
 ## 素材和接入
 
-颜色取自 [app.wxss](../../miniprogram/app.wxss)，复用项目的六个人物、熊猫和橘猫[预设头像](../../miniprogram/assets/avatars)。牌桌、牌背和计分图案在本目录 art 下。网页使用相对路径，以下命令可将代码和素材打包为单个离线 HTML，输出文件须未存在。
+颜色取自 [app.wxss](../../miniprogram/app.wxss)，复用项目的六个人物、熊猫和橘猫[预设头像](../../frontend/assets/avatars)。牌桌、牌背和计分图案在本目录 art 下。网页使用相对路径，以下命令可将代码和素材打包为单个离线 HTML，输出文件须未存在。
 
 ```sh
 node docs/zhajinhua-game-v2/standalone.cjs /tmp/funbox-table-v2.html
@@ -26,4 +26,4 @@ node --test docs/zhajinhua-game-v{1,2}/*.test.js
 
 本版沿用 V1 规则，发牌函数支持传入座位列表，默认四人保持兼容。总分守恒条件改为所有玩家余额加未分配底池等于人数乘 100。顶部人数条用于评审与单机换桌。若改成好友房，人数由房主在开局前选定，局中锁定座位。
 
-本次仅修改 docs 下的浏览器原型。原生接入时注意 project.config.json 会忽略 assets/avatars，需将练习用头像和桌面图放进当前分包并核对打包清单。微信胶囊留给系统，设置并入玩法面板。在 iPhone 上按 [图片检查清单](../miniprogram-ios-images.md) 验证冷启动、默认晴日与冬日初雪、弱网、滚动返回和底部安全区。
+本次仅修改 docs 下的浏览器原型。原生接入时通过在线资源清单读取头像和桌面图，检查主包及分包不包含这些素材。微信胶囊留给系统，设置并入玩法面板。在 iPhone 上按 [图片检查清单](../miniprogram-ios-images.md) 验证冷启动、默认晴日与冬日初雪、弱网、滚动返回和底部安全区。

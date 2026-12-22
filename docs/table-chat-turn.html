@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>牌桌聊天 · 轮到你了</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132341;--sub:#506587;--blue:#2856eb;--line:#d9e3f3;--red:#ce2e32;--paper:#f1f5fc}
+body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;background:none;border:none;padding:0;margin:0}
+button,select{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;font-weight:600}
+button:active:not(:disabled){filter:brightness(.94)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7596ff;outline-offset:2px}
+button:disabled{cursor:default;opacity:.5}
+[hidden]{display:none!important}
+h1,h2,p,figure{margin:0}
+img{display:block;pointer-events:none;user-select:none}
+svg{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.row,.center,.between,.action,.game-tabs,.tools,.playback,.time,.sender,.chat-tabs,.compose,.line{display:flex;align-items:center}
+.between{justify-content:space-between}
+.center,.action,.time{justify-content:center}
+.action{gap:7px;border-radius:12px;height:46px;background:white;border:1px solid #d7e1f1;color:#264575;padding:0 15px}
+.primary{background:var(--blue);color:white;border-color:transparent;box-shadow:0 4px 12px #2452d526}
+#live{width:min(100%,1010px);padding:24px 32px;display:grid;grid-template-columns:minmax(322px,390px) minmax(345px,395px);align-items:center;justify-content:center;gap:clamp(46px,7vw,104px);min-height:100svh;margin:auto}
+h1{font-size:34px;letter-spacing:-.04em;font-weight:750;line-height:1.3}
+.switch-view{gap:5px;color:#315bc2;min-height:36px;font-size:13px}
+.lead{margin-top:10px;color:var(--sub);font-size:15px;line-height:1.75}
+.game-tabs{background:#e2eaf7;border-radius:12px;padding:4px;gap:4px;margin:21px 0 20px}
+.game-tabs button{height:36px;border-radius:9px;color:#506481;flex:1}
+.game-tabs [aria-pressed=true]{color:#214ed3;background:white;box-shadow:0 2px 6px #213b7514}
+.steps{display:grid}
+.step{display:grid;grid-template-columns:38px 1fr auto;position:relative;text-align:left;align-items:center;padding:12px 13px;border-radius:16px;border:1.5px solid transparent;gap:5px}
+.step strong{font-size:16px;display:block;line-height:1.4}
+.step small{font-size:13px;color:var(--sub);font-weight:460;display:block;margin-top:3px}
+.step .num{border:1px solid #c9d7ed;color:#577197;background:#f7faff;width:26px;height:26px;display:grid;place-content:center;border-radius:50%;font:650 12px/1 system-ui;z-index:1}
+.step .stamp{color:#62799b;font:600 14px/1.4 system-ui}
+.step:not(:last-child):after{content:"";position:absolute;left:25px;top:calc(50% + 13px);width:1px;height:calc(100% - 23px);background:#d2dff1}
+.step[aria-current=true]{background:white;border-color:#c6d8ff;box-shadow:0 6px 20px #13429109}
+.step[aria-current=true] strong,.step[aria-current=true] .stamp{color:#214ed3}
+.step[aria-current=true] .num{background:var(--blue);border-color:var(--blue);color:white}
+.playback{gap:10px;margin-top:19px}
+.playback .action{flex:1}
+.playback .action:first-child{flex:1.35}
+.note{font-size:12px;line-height:1.65;color:#607494;margin:14px 2px 0}
+/* 触感示意只出现在演示控件中，不占用牌桌、标题栏或消息区。 */
+.rhythm{display:inline-flex;align-items:center;vertical-align:middle;gap:4px;margin-left:9px;padding:2px 7px;
+  font-size:12px;line-height:17px;font-weight:650;letter-spacing:0;white-space:nowrap;border-radius:6px;
+  background:#ffebca;color:#934405;--repeat:1;--glow:#e88014}
+.rhythm[data-phase="2"]{background:#ffe1e4;color:#b82138;--repeat:2;--glow:#ee4051}
+.rhythm svg{width:16px;height:16px;stroke-width:1.8}
+body[data-cue="1"] .rhythm[data-phase="1"],body[data-cue="2"] .rhythm[data-phase="2"]{
+  animation:beat .26s ease-out var(--repeat)}
+@keyframes beat{
+  0%,100%{transform:translateX(0);box-shadow:0 0 0 0 transparent}
+  22%,56%{transform:translateX(-1.5px)}
+  38%,70%{transform:translateX(1.5px);box-shadow:0 0 0 2px var(--glow)}
+}
+#mini{display:none}
+@media (hover:hover){.step:not([aria-current=true]):hover{background:#ffffff92}.action:hover{filter:brightness(.98)}.switch-view:hover{color:#12398c}}
+
+/* 牌桌背景与原版交互稿保持一致。 */
+.phone{container-type:size;isolation:isolate;position:relative;overflow:hidden;width:100%;height:clamp(642px,calc(100svh - 60px),812px);background:linear-gradient(#edf5ff,#cfe3ff 47%,#e5efff 82%);border-radius:32px;box-shadow:0 0 0 6px #fff,0 24px 64px #27487e24,0 4px 16px #27487e1a;--ink:#152443}
+.app{width:100%;height:100%;display:flex;flex-direction:column;font-size:3.5cqw;line-height:1.35}
+.nav{position:relative;height:clamp(36px,6cqh,48px);flex:none;background:#f5f7fa;color:#111827;font-size:4.15cqw;font-weight:650}
+.nav>.back{position:absolute;left:4%;font-size:4.6cqw}
+.wx{position:absolute;right:2.5%;width:21cqw;height:8cqw;background:#ffffffba;border:1px solid #13204024;border-radius:24px;justify-content:space-evenly}
+.wx i:first-child{background:#141821;border-radius:50%;width:4px;height:4px;margin:0 4px;box-shadow:6px 0 #141821,-6px 0 #141821}
+.wx i:nth-child(2){background:#14182129;width:1px;height:55%}
+.wx i:last-child{border-radius:50%;width:4.2cqw;height:4.2cqw;border:2px solid #141821;box-shadow:inset 0 0 0 .7cqw white;background:#141821}
+.bar{position:relative;flex:none;margin:2cqw 2.6cqw 0;background:white;border-radius:3.7cqw;box-shadow:0 4px 12px #17457d0e;height:clamp(40px,6cqh,50px);padding:0 2.9cqw;white-space:nowrap;font-size:3.25cqw;font-weight:600;color:#405678}
+.online{width:1.7cqw;height:1.7cqw;background:#0cbd81;border-radius:50%;box-shadow:0 0 0 .65cqw #dcf8ee;margin-right:1.8cqw}
+.round{display:flex;align-items:center;color:var(--ink);border-right:1px solid #dde5f1;padding-right:2.4cqw}
+.bar b{font-size:3.6cqw;color:var(--ink)}
+.score{display:flex;gap:1cqw;align-items:center;padding:1.65cqw 2cqw;border-radius:2.2cqw;background:#edf3ff;color:#2d59ef}
+.score svg{stroke-width:3}
+.board{position:relative;container-type:size;flex:1;min-height:0;margin-top:2px;font-weight:650}
+.felt{position:absolute;inset:1% 1% 0}
+.felt>img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 8px #164eaa36)}
+.felt:not(:has(img.loaded)){border-radius:47%;background:radial-gradient(ellipse,#3288eb,#1744a3);box-shadow:inset 0 0 0 6px #133780}
+.seat,.pool,.own,.alarm,.hand-label,.public,.latest,.message{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;white-space:nowrap}
+.seat{top:4%;gap:.75cqh;--av:min(22cqw,16cqh);--cw:min(7cqw,6cqh);font-size:min(3.45cqw,2.95cqh)}
+.seat.left{left:22%}.seat.right{left:78%}
+.avatar{flex:none;width:var(--av);height:var(--av);border-radius:50%;display:grid;place-items:center;position:relative;background:#deebff;color:#245298;box-shadow:0 4px 10px #10336e38}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;border:2px solid white}
+.status,.name,.hand-label,.badge,.label{border-radius:40px;padding:.25em .65em;background:#123475f0;color:white;font-weight:650;line-height:1.25;box-shadow:0 2px 5px #0f30703d}
+.status{position:absolute;right:-7%;bottom:0;padding:.15em .5em;border:1px solid white;font-size:.8em}
+.status.green{background:#137053}
+.name{gap:.27em;font-weight:600}
+.coin{width:1em;height:1em;object-fit:contain}
+.fan{display:flex;justify-content:center;position:relative;--cw:min(7cqw,6cqh)}
+.card{display:block;width:var(--cw);height:calc(var(--cw)*1.36);border-radius:12%;background:repeating-linear-gradient(45deg,#265eca 0 2px,#336ada 2px 4px);box-shadow:0 0 0 .8px white,0 3px 7px #17397b54}
+.card img{width:100%;height:100%}
+.fan .card:first-child{transform:translateY(7%) rotate(-15deg)}
+.fan .card:last-of-type{transform:translateY(7%) rotate(15deg)}
+.fan .card:nth-child(2):not(:last-of-type){margin-inline:calc(var(--cw)*-.26);z-index:1}
+.hand-label{bottom:8%;z-index:2;background:white;color:#233c6d;padding:.25em .58em;font-size:.92em}
+.waiting .seat.right .avatar,.mine .stats .avatar{outline:2px solid #ffd661;outline-offset:1px}
+.waiting .seat.right .hand-label{background:#162e5c;color:white}
+.pool{top:41%;transform:translate(-50%,-50%);color:white;text-shadow:0 2px 3px #174582;gap:.6cqh;font-size:min(3.7cqw,3cqh)}
+.pool img{width:min(24cqw,17cqh);height:min(17cqw,11.8cqh);object-fit:contain;filter:drop-shadow(0 4px 3px #173e7e59)}
+.pool strong{font:800 1.85em/1 system-ui;letter-spacing:-.04em}
+.pool .row{gap:1.5cqw}
+.own{bottom:4%;--hero:min(20.5cqw,15.4cqh)}
+.own .fan{--cw:var(--hero)}
+.own .fan .card:nth-child(2){margin-inline:calc(var(--cw)*-.15)}
+.look{position:absolute;bottom:-2.5cqh;color:#703801;background:#fff6d9;border:1px solid #ffe6a1;padding:.35em 1.1em;border-radius:50px;box-shadow:0 3px 7px #1d397438;font-size:min(3.9cqw,3.15cqh);gap:1cqw;z-index:3}
+.look img{width:1.5em;height:1.5em}
+.alarm{bottom:26%;width:min(21cqw,16.8cqh);aspect-ratio:1;filter:drop-shadow(0 3px 3px #0a256773);pointer-events:none}
+.alarm .shell,.shell>img{position:absolute;inset:0;width:100%;height:100%}
+.shell>img:first-child{left:40%;width:20%;height:20%}
+.alarm .digit{position:absolute;top:33.75%;left:30%;width:40%;height:40%;overflow:hidden}
+.digit img{position:absolute;height:100%;width:1000%;max-width:none}
+.alarm .fallback{display:none}
+.alarm:has(.failed) .fallback{display:grid;place-items:center;position:absolute;inset:13%;border-radius:50%;background:#c53021;color:white;font-size:6cqh}
+.urgent .alarm .shell{animation:swing .42s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.side{position:absolute;bottom:4.7%;left:3.4%;display:grid;justify-items:center;font-size:min(3.15cqw,2.7cqh);--key:min(12.6cqw,10cqh);gap:3px}
+.side.chat{right:3.4%;left:auto}
+.tool-icon{position:relative;width:var(--key);height:var(--key);border-radius:50%;background:linear-gradient(155deg,#fcfdff 6%,#dfecff 50%,#a0bffb);border:1.5px solid white;box-shadow:0 4px 9px #0a358745,inset 0 -2px 4px #205acd30}
+.sprite{position:relative;display:inline-block;overflow:hidden;width:92%;height:92%;flex:none;vertical-align:middle}
+.sprite img{position:absolute;width:300%;height:300%;left:calc(var(--x,2)*-100%);top:calc(var(--y,2)*-100%)}
+.voice .sprite img{width:200%;height:100%;left:0;top:0}
+.badge{background:#ffecd4;color:#964208;position:absolute;right:-14%;top:-12%;white-space:nowrap;font-size:.84em;padding:.15em .5em;border:1px solid white}
+.quick{position:absolute;bottom:calc(100% + 9px);font-size:1em;color:#2352d6;border-radius:26px;padding:.48em .75em;background:linear-gradient(white,#e3eeff);box-shadow:0 2px 9px #0b318153;border:1.5px solid white;white-space:nowrap;gap:2px}
+.quick svg{fill:currentColor;width:1em}
+.message{bottom:28%;z-index:5;max-width:69%;padding:7px 14px;background:white;border-radius:16px;box-shadow:0 4px 13px #12337143;white-space:normal;overflow-wrap:anywhere}
+.hold .felt>img{object-fit:fill}
+.hold .seat{--av:min(14cqw,12cqh);top:4%;font-size:min(3.2cqw,2.7cqh)}
+.hold .seat.left{left:16%}.hold .seat.right{left:84%}
+.hold .seat .fan{--cw:min(5cqw,4cqh)}
+.hold .status{background:#ffdfa2;color:#763f04;right:-28%}
+.hold .pool{top:26%;background:#16408cd9;border-radius:35px;flex-direction:row;padding:2px 12px 2px 0;font-size:min(3.45cqw,2.9cqh)}
+.hold .pool strong{font-size:1.3em}
+.hold .pool img{width:min(14cqw,10cqh);height:min(10cqw,7cqh);margin-left:-3cqw}
+.public{top:43%;transform:translate(-50%,-50%);flex-direction:row;gap:1.3cqw;--cw:min(14.5cqw,12cqh)}
+.face{display:flex;align-items:center;justify-content:center;flex-direction:column;background:white;color:#193151;font:760 calc(var(--cw)*.46)/1.04 Georgia,serif}
+.face.red{color:#da3339}
+.face.empty{background:#1349984d;border:1.5px dashed #ffffffa8;box-shadow:none}
+.latest{top:57%;color:white;text-shadow:0 1px 3px #173373;font-size:min(3.5cqw,2.9cqh)}
+.open:not(.peeking) .hold .latest{visibility:hidden}
+@container (height < 450px){
+  .hold .public{top:39%;--cw:min(14cqw,10.5cqh)}
+  .hold .pool{top:24%}
+  .app:not(.hold) .pool{top:37%}
+}
+.hold .own{bottom:6%}
+.hold .own .fan{gap:2cqw;--cw:min(19cqw,15.5cqh)}
+.hold .own .card:first-child{transform:rotate(-8deg)}.hold .own .card:last-child{transform:rotate(8deg)}
+.hold .look{bottom:-2cqh;font-size:min(3.1cqw,2.5cqh);background:#143971;color:white;border-color:#4366ae}
+.dock{flex:none;padding:0 3cqw 2.25cqh;background:white;box-shadow:0 -3px 13px #25448714;border-radius:5.6cqw 5.6cqw 0 0}
+.stats{height:clamp(59px,9.8cqh,82px);--av:min(10.7cqw,6.2cqh);text-align:center;font-weight:660;font-size:3.55cqw}
+.stats>div{flex:1}
+.stats .me{gap:2.6cqw;text-align:left;padding-left:.7cqw;white-space:nowrap}
+.balance{gap:3px}
+.stats small{display:block;margin-top:3px;color:#5e7091;font-size:.84em;font-weight:540}
+.remain{color:#2454cc;border-inline:1px solid #dbe5f2}
+.time{width:20cqw;height:min(26px,3.7cqh);margin:3px auto 0;gap:.28em;border-radius:36px;background:#edf2ff;font-size:1.07em;font-weight:720}
+.time svg{width:1.08em;stroke-width:2.2}
+.urgent .remain{color:var(--red)}
+.urgent .time{background:linear-gradient(#ff5345,#d92732);color:white;animation:pulse 1s ease-out infinite}
+.urgent .stats .avatar{outline-color:#f64d4b}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #f444404f}90%,100%{box-shadow:0 0 0 6px #f4444000}}
+.rail{margin-bottom:1.3cqh;height:3px;border-radius:6px;overflow:hidden;background:#e3edff}
+.rail>i{display:block;height:100%;background:#3569ff}
+.urgent .rail{background:#ffe2e3}.urgent .rail>i{background:#ef3e43}
+.bets{display:flex;gap:1.6cqw;min-height:clamp(42px,6.4cqh,54px)}
+.bets button{flex:1;height:clamp(42px,6.4cqh,54px);font-size:3.86cqw;font-weight:680;border-radius:3.4cqw;white-space:nowrap}
+.bets .primary{flex:1.5}
+.fold{background:#ffebeb;color:#c52d3f}.compare{background:#ecf1f9;color:#304e7b}.raise{background:linear-gradient(#ffe381,#ffc344);color:#613100}
+.hold .bets .fold{background:#ffe4df;color:#b43c2b}
+.hold .bets .raise{background:#e4edff;color:#204ddb}
+.hold .bets .primary{flex:1.3;background:#2d5bff}
+.app:not(.hold) .bets .compare{color:#2a53c7;background:#e9efff;border:1px solid #ffc27a}
+.app:not(.hold) .bets .primary{background:linear-gradient(175deg,#4076ff,#234ff0)}
+.bets .next{background:#edf3ff;color:#2454cf}
+.bets .done{display:grid;align-items:center;flex:1;font-size:3.6cqw;font-weight:600;text-align:center;color:var(--sub)}
+
+/* 聊天面板高度固定，切换回合时仅更新标题栏。 */
+.overlay{position:absolute;inset:0;z-index:7;pointer-events:none;visibility:hidden;transition:visibility 0s .22s}
+.open .overlay{visibility:visible;pointer-events:auto;transition-delay:0s}
+/* 面板还没滑走时，原发送键下方的出牌区暂不接收新点击。 */
+.leaving .dock,.leaving .look{pointer-events:none}
+.panel{position:absolute;bottom:0;width:100%;height:min(52cqh,409px);display:flex;flex-direction:column;background:linear-gradient(115deg,#f1f6ff,#e4efff);border-radius:5.6cqw 5.6cqw 0 0;overflow:hidden;box-shadow:0 -6px 25px #0e2a6336;transform:translateY(105%);transition:transform .22s cubic-bezier(.2,.75,.3,1)}
+.open .panel{transform:translateY(0)}
+/* 与小程序标题栏同高。状态、倒计时和进度都画在栏内，不改变消息区的起点。 */
+.chat-top{
+  position:relative;display:flex;align-items:center;flex:none;height:46px;gap:6px;
+  padding:0 5px 0 13px;white-space:nowrap;background:white;color:#172747;
+  box-shadow:inset 0 -1px #dce7f8;--action:#ba4800
+}
+.chat-info{flex:1;min-width:0}
+.chat-heading{gap:5px;height:21px;font-size:13.5px;font-weight:740}
+.chat-heading .sprite{width:18px;height:18px;filter:drop-shadow(0 2px 2px #14439229)}
+.chat-heading small{font-size:11.5px;font-weight:560;color:#5b7499}
+.chat-state{height:19px;gap:5px;font-size:11.5px;line-height:1;color:#355389;font-weight:560}
+.chat-state:before{content:"";width:6px;height:6px;border-radius:50%;background:#f59e0b;flex:none}
+.actor-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-state small{font:inherit}
+.chat-state strong{font-size:13px;font-weight:750}
+.turn-timer{display:flex;align-items:baseline;gap:3px;font-weight:560;line-height:1}
+.turn-timer:before{content:"·";margin-right:2px}
+.turn-timer b{font:800 17px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff8c4}
+.chat-top .track{position:absolute;inset:auto 0 0;height:2px;background:#66140038;pointer-events:none}
+.track i{display:block;background:#ffdf7d;width:100%;height:100%;transform:scaleX(var(--left,1));transform-origin:left}
+.peek,.return{flex:none;gap:4px;height:30px;padding:0 9px;border-radius:18px;font-size:12px;line-height:1}
+.peek{color:#355389;background:#f3f7ff;border:1px solid #d7e4fb;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.peek svg{width:15px;height:15px}
+.return{color:var(--action);background:white;font-weight:750;padding-right:6px;gap:1px}
+.return svg{stroke-width:2.6}
+.close{width:36px;height:40px;flex:none;font-size:17px;color:#526c91}
+.mine .chat-top{background:linear-gradient(100deg,#d6650b,#c64907);color:white;box-shadow:none}
+.mine .chat-state,.mine .chat-heading small,.mine .chat-top .close{color:white}
+.mine .chat-state:before{background:#ffefac}
+.mine .peek{color:white;background:#ffffff10;border-color:#ffffff96}
+.mine .chat-top button:focus-visible{outline-color:#fff7be;outline-width:2px}
+.urgent .chat-top{background:linear-gradient(100deg,#e43a36,#c71e36);--action:#c5162d}
+.urgent .turn-timer b{animation:emphasize .42s ease-out 1}
+@keyframes emphasize{50%{transform:scale(1.14)}}
+.mine .actor-text,.mine .chat-state small,.waiting .chat-state strong,.waiting .turn-timer,
+.waiting .track,.waiting .return,.ended .chat-state small{display:none}
+.ended .chat-state:before{background:#869bb9}
+@container (max-width:379px){
+  .chat-top{gap:4px;padding:0 3px 0 11px}
+  .chat-heading{gap:3px;font-size:13px}
+  .chat-state{gap:4px}
+  .peek,.return{padding:0 7px;font-size:11.5px}
+  .return{padding-right:5px}
+  .chat-top .close{width:32px}
+  .turn-timer{gap:2px}
+  .turn-timer:before{margin:0}
+}
+@container (max-width:349px){
+  .chat-top{gap:3px;padding:0 2px 0 9px}
+  .chat-state{gap:3px}
+  .chat-state strong{font-size:12px}
+  .turn-timer .prefix{display:none}
+  .turn-timer b{font-size:16px}
+}
+@container (height < 760px){
+  .chat-top{height:44px}
+  .chat-heading{height:20px}
+}
+.peek-hint{position:absolute;z-index:8;top:calc(clamp(36px,6cqh,48px) + 2cqw);height:clamp(40px,6cqh,50px);left:2.6cqw;right:2.6cqw;border-radius:3.7cqw;display:none;background:#162e56;color:white;gap:2cqw;font-size:3.5cqw;font-weight:630;pointer-events:none}
+.peeking .peek-hint{display:flex}
+.peeking .panel{opacity:0}
+.peeking .overlay{user-select:none}
+.peeking .overlay *{cursor:grabbing}
+.peeking .panel>*:not(.chat-top){pointer-events:none}
+.overlay .panel{transition:transform .22s cubic-bezier(.2,.75,.3,1),opacity .1s}
+#phone:has(.compose input:focus) .compose input{outline:none;box-shadow:inset 0 0 0 1.5px #4e7bfb}
+@media (pointer:coarse){#phone .compose input{font-size:16px}}
+/* 在软键盘上沿仍然能看到同一组提示与操作。 */
+#phone.keyboard .panel{bottom:var(--keyboard);height:min(360px,var(--visible));border-radius:16px 16px 0 0}
+#phone.keyboard .compose{padding-bottom:6px}
+#phone.keyboard .chat-tabs button{height:34px}
+#phone.keyboard .compose input,#phone.keyboard .send{height:38px}
+.feed{flex:1;overflow:auto;overscroll-behavior:contain;padding:1.2cqh 4cqw;scrollbar-width:thin;container:messages / size}
+.divider{gap:2.5cqw;margin:0 auto 1.1cqh;font-size:3cqw;color:#5d7495}
+.divider:before,.divider:after{content:"";width:13cqw;height:1px;background:#cfdcf0}
+.line{gap:2cqw;--av:9.5cqw;align-items:center;font-size:3.93cqw}
+.feed .divider{margin-bottom:5px}
+.line+.line{margin-top:2.6cqw}
+.line .avatar{box-shadow:0 2px 5px #24468020}
+.sender{color:#51678a;font-size:3.4cqw;font-weight:570}
+.words{display:flex;align-items:center;gap:1.2cqw;max-width:75%;overflow-wrap:anywhere;padding:1.95cqw 3cqw;border-radius:1.5cqw 4cqw 4cqw;background:white;box-shadow:0 1px 5px #213a730c;font-weight:500}
+.line.self{flex-direction:row-reverse}
+.self .words{border-radius:4cqw 1.5cqw 4cqw 4cqw;background:linear-gradient(140deg,#4280ff,#2754ed);color:white}
+.words .sprite,.options .sprite{width:6.5cqw;height:6.5cqw}
+@container messages (aspect-ratio > 2.3){
+  .divider{display:none}
+  .line+.line{margin-top:1.8cqw}
+  .words{padding-block:1.5cqw}
+}
+.chat-tabs,.compose,.options{background:white;padding-inline:3.2cqw;gap:2cqw;flex:none}
+.chat-tabs{justify-content:space-between;border-radius:4.6cqw 4.6cqw 0 0;font-size:3.5cqw;color:#425f88}
+.chat-tabs button{gap:1cqw;height:clamp(36px,5.65cqh,46px)}
+.chat-tabs button[aria-pressed=true]{color:#2b5af1}
+.pref{margin-left:auto;display:flex;align-items:center;gap:1cqw;font-size:3.1cqw;font-weight:550;cursor:pointer}
+.pref input{width:4cqw;height:4cqw;accent-color:#2e5aff;cursor:pointer}
+.compose,.options{padding-bottom:max(2.2cqh,env(safe-area-inset-bottom))}
+.compose input,.send{height:clamp(39px,5.4cqh,45px);font-size:3.8cqw;border-radius:3.4cqw}
+.compose input{padding-inline:3.2cqw;min-width:0;flex:1;background:#f1f5fb;border:1px solid #d9e4f2}
+.send{width:18cqw}
+.options{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw}
+.options button{display:flex;align-items:center;justify-content:center;gap:.7cqw;font-size:3.25cqw;min-height:clamp(34px,5cqh,44px);border-radius:2.4cqw;color:#274677;background:#eef4ff}
+.options.faces .sprite{width:8.7cqw;height:8.7cqw}
+.quick-panel{background:white;padding:3cqw;border-radius:5cqw;box-shadow:0 5px 30px #10396e47;position:absolute;bottom:21cqh;right:3cqw;width:94%;z-index:8}
+.quick-panel .options{padding:0;margin-bottom:2cqw}
+.quick-panel .close{font-size:3.8cqw}
+.quick-panel .row{justify-content:space-between;color:#335dc9}
+.quick-mask{position:absolute;inset:0;z-index:7}
+#story{max-width:1250px;margin:auto;padding:34px 46px 44px}
+.story-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3.3vw,48px)}
+#story header{margin-bottom:26px}
+#story h1{font-size:30px}
+#story h1 span{display:inline-block;font-weight:500;font-size:15px;line-height:1.2;letter-spacing:0;margin-left:18px;color:var(--sub);vertical-align:middle;border-left:1px solid #bdc9dd;padding-left:18px}
+figcaption{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+figcaption strong{font-size:18px;letter-spacing:-.03em}
+figcaption p{color:var(--sub);font-size:13px;margin-top:3px}
+figcaption .sec{border-radius:14px;padding:7px 9px;background:#e1eaff;color:#2752d3;min-width:52px;text-align:center;font:750 23px/1.35 system-ui}
+figcaption .sec small{font-size:13px;margin-left:1px}
+figure:nth-child(2) .sec{color:#a54d01;background:#ffebc7}
+figure:nth-child(3) .sec{color:#c72734;background:#ffe1e3}
+figure .phone{aspect-ratio:390/810;height:auto;pointer-events:none;box-shadow:0 0 0 5px white,0 10px 30px #27487e1a,0 2px 10px #213e750c}
+figure{cursor:pointer}
+figure:hover .phone{outline:2px solid #759cff;outline-offset:5px}
+#story .phone *, .frozen *{transition:none!important;animation:none!important}
+@media print{#story .switch-view{display:none}}
+@media(max-width:935px){
+  #story{max-width:472px;padding:22px 24px}.story-grid{grid-template-columns:1fr;gap:32px}
+  #story h1{font-size:22px}#story h1 span{display:block;font-size:14px;margin:6px 0 0;border:none;padding:0}
+}
+@media(max-width:785px){
+  #live{display:flex;flex-direction:column;width:min(100%,454px);gap:0;padding:0;min-height:0;margin:auto}
+  #live>.phone{order:2;height:clamp(485px,calc(100svh - 55px),900px);border-radius:0;box-shadow:none}
+  aside{display:none}
+  #mini{display:flex;align-items:center;width:100%;height:55px;gap:6px;padding:0 9px;background:white;border-bottom:1px solid #e3eaf4}
+  #mini select,#mini button{font-size:13px;height:36px;min-width:0;border-radius:10px;background:#eff4ff;color:#244ea5;padding:0 6px}
+  #mini .jump{flex:1;min-width:0;position:relative}
+  #mini #jump{display:block;width:100%}
+  #mini .rhythm{display:none;position:absolute;inset:0;margin:0;padding:0 2px;border-radius:10px;justify-content:center;pointer-events:none}
+  body[data-cue="1"] #mini .rhythm[data-phase="1"],body[data-cue="2"] #mini .rhythm[data-phase="2"]{display:flex}
+  #mini button{width:38px;display:grid;place-items:center}
+  #mini button.primary{background:var(--blue);color:white;border:0}
+  #mini svg{width:18px;height:18px}
+}
+@media(max-width:360px){#mini{gap:4px;padding:0 5px}#mini select,#mini button{font-size:12px;padding:0 2px}#mini button{width:33px}}
+@container (height < 610px){
+  .feed{padding-block:1cqh}
+  .seat{font-size:min(3.4cqw,3.35cqh)}.board .label{font-size:10px}.board .quick{font-size:11px}.hold .latest{font-size:3.2cqh}
+  .stats{font-size:3.3cqw}.time{font-size:1em}.panel{height:55cqh}
+}
+
+/* 同秒对照。每个局部都使用相同的 390 × 800 参考画布。 */
+.view-links{display:flex;gap:16px;align-items:center}
+.view-links button{white-space:nowrap}
+.view-links button:first-child{font-weight:700}
+#diff{max-width:900px;margin:auto;padding:clamp(24px,4vh,45px) 40px 34px}
+#diff h1{font-size:29px;letter-spacing:-.035em;white-space:nowrap}
+#diff .action{height:39px;gap:6px;padding-inline:14px;font-size:14px}
+#diff .controls{margin:21px 0 27px}
+#diff .game-tabs{margin:0}
+#diff .game-tabs button{padding-inline:20px;white-space:nowrap;height:33px}
+#diff .choices{gap:9px;font-size:13px;color:var(--sub);font-weight:550}
+#diff .choices button{padding-inline:12px}
+#diff .choices .action{width:41px;padding:0;border-radius:11px}
+#diff h2{font-size:18px;font-weight:720;line-height:1.4;letter-spacing:-.015em}
+#diff .group+.group{margin-top:24px}
+.diff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;row-gap:14px;margin-top:12px}
+.diff-grid>div{min-width:0;container-type:inline-size}
+.diff-caption{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.45;color:#475e80;margin:0 0 9px}
+.diff-caption strong{font-size:12px;color:#435d80;padding:2px 8px;border-radius:6px;background:#dfe7f4;flex:none}
+.diff-grid>div:last-child .diff-caption strong{color:#1b50d5;background:#dbe6ff}
+#diff .explain{font-size:13px;line-height:1.6;margin:12px 0 0;color:#4c6183}
+#diff .explain b{color:#9b4b16}
+#diff footer{padding-top:14px;border-top:1px solid #d9e2ef;margin-top:22px;color:#647693;font-size:12px;line-height:1.6}
+.crop{position:relative;width:100%;overflow:hidden;border-radius:20px;box-shadow:0 5px 14px #1435780d,0 0 0 1px #162e6006}
+.crop .sample{container-type:size;width:100%;aspect-ratio:390/800;position:absolute;inset:0 0 auto;line-height:1.35}
+.head-crop{height:max(126px,36.7cqw);background:linear-gradient(115deg,#f1f6ff,#e4efff)}
+.head-crop .divider{height:7.2cqw;margin:0;font-size:11px}
+.head-crop .line{margin:1cqw 4cqw}
+.foot-crop{height:max(135px,42.57cqw);background:white}
+.foot-crop .app{height:auto}
+.foot-crop .sample .stats{--av:min(6.4cqh,11cqw);height:10cqh;gap:1.6cqw;font-size:min(3.5cqw,2cqh);line-height:1.45;font-weight:700}
+.foot-crop .stats .me{gap:2cqw;padding-left:0;text-align:center}
+.foot-crop .stats small{font-size:2.67cqw;margin:0;color:#586b88;font-weight:500}
+.foot-crop .balance{gap:1.07cqw}
+.foot-crop .balance .coin{width:4cqw;height:3.2cqw}
+.foot-crop .rail{height:.8cqw;margin-bottom:1.1cqh}
+.foot-crop .dock{box-shadow:none}
+.foot-crop .bets button{height:max(44px,6.8cqh);font-size:max(14px,4cqw);font-weight:720;border-radius:3.2cqw}
+.foot-crop .app:not(.hold) .bets{gap:1.87cqw}
+.foot-crop .app:not(.hold) .bets .primary{flex:1.52}
+/* 现版标题取 table/chat.wxml 与 chat.wxss，秒数独立于状态文案。 */
+.old-head{display:flex;align-items:center;gap:5px;height:46px;padding:0 5px 0 13px;background:linear-gradient(90deg,#dd650c,#d84c0c);color:white;white-space:nowrap}
+@container (height < 760px){.old-head{height:44px}}
+.old-head>div:first-child{flex:1}
+.old-heading{gap:5px;height:22px;font-size:13.5px;font-weight:740}
+.old-heading small{font-size:11.5px;font-weight:560}
+.old-heading .sprite{width:18px;height:18px;filter:drop-shadow(0 2px 2px #14439229)}
+.old-state{height:18px;display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:570}
+.old-state:before{content:"";width:6px;height:6px;border-radius:50%;background:white}
+.old-state b{font-weight:760}
+.old-go{height:29px;padding:0 9px;background:white;border:1px solid white;color:#bc4307;border-radius:16px;display:grid;place-items:center;font-size:11.5px;font-weight:760}
+.old-x{font-size:23px;width:36px;line-height:38px;height:40px;text-align:center;font-weight:500}
+/* 现版底栏分别取 table/countdown.wxss、table/index.wxss、holdem/index.wxss。 */
+.original{--clock:#265aff;--track:#e8effc}
+.original.warn{--clock:#cc590a;--pill-top:#ff962b;--pill-base:#cb5007;--track:#ffe1d6}
+.original.last{--clock:#cb2e28;--pill-top:#ff4936;--pill-base:#c8222d;--track:#ffdedf}
+.original .me .avatar{outline:2px solid #ffdf6b;outline-offset:1px;box-shadow:0 0 0 1.5px #ffdb62cc,0 4px 8px #0a204e66}
+.original .me .avatar img{border-color:#ffe88f}
+.original .remain{color:var(--clock)}
+.original .time{line-height:1;width:20.8cqw;height:3.3cqh;margin:.44cqh auto 0;font-size:1em;gap:.67cqw;position:relative;background:#eaf0ff}
+.original .time b{font-size:1.14em;width:1.24em;font-weight:800}
+.original .time svg{width:17px;height:17px;stroke-width:2.5}
+.original:is(.warn,.last) .time{color:white;background:linear-gradient(var(--pill-top),var(--pill-base))}
+.original:is(.warn,.last) .time:after{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px solid var(--pill-top);animation:old-glow 1s ease-out infinite}
+.original.last .time:after{animation-duration:.5s}
+@keyframes old-glow{from{transform:scale(1);opacity:.85}to{transform:scale(1.22,1.45);opacity:0}}
+.original .rail{background:var(--track)}
+.original .rail i{background:var(--clock)}
+.old-texas{display:flex;gap:2.13cqw;align-items:center;height:clamp(56px,8.9cqh,82px);--av:min(11cqw,6cqh);font-size:3.73cqw;font-weight:680;line-height:1.45}
+.old-texas .avatar img{border-width:1px}
+.old-texas .avatar{box-shadow:0 2px 6px #19366522}
+.old-texas .player{flex:1}
+.old-texas small{font-size:3.06cqw;font-weight:500;color:#586b88}
+.old-texas .chips,.old-texas .turn{font-size:3.2cqw;line-height:1.48;min-width:16cqw;white-space:nowrap}
+.old-texas .chips{text-align:right;color:#52678a}
+.old-texas .turn{color:#2d5bff;background:#edf3ff;padding:.8cqw 1.87cqw;border-radius:2.4cqw;text-align:center;min-width:19.73cqw}
+.old-texas .turn.minus{color:#c13432;background:#ffede8}
+@container (max-width:355px){
+  .old-head{padding:0 2px 0 9px;gap:2px}
+  .old-heading{gap:3px;font-size:13px}
+}
+@media(max-width:825px){
+  #diff{max-width:438px;padding:20px 19px 30px}
+  #diff h1{font-size:22px}
+  #diff .action{height:34px;padding-inline:9px;font-size:13px}
+  #diff .controls{display:grid;gap:10px;margin:17px 0 19px;justify-content:stretch}
+  #diff .choices{gap:6px}
+  #diff .choices .game-tabs{flex:1}
+  #diff .choices button{padding-inline:5px}
+  .diff-grid{grid-template-columns:minmax(0,1fr);margin-top:9px;row-gap:12px}
+  .diff-caption{margin-bottom:6px;font-size:12px}
+  #diff .group+.group{margin-top:22px}
+  #diff h2{font-size:17px}
+  #diff .explain{font-size:12px;margin-top:10px}
+}
+@media(max-width:360px){
+  #diff h1{font-size:19px}#diff .action{padding-inline:6px}
+  #diff{padding-inline:12px}
+  #diff .choices{font-size:12px}
+  #diff .choices button{padding-inline:2px}
+}
+@media(max-width:785px){
+  #mini .diff-link{font-size:12px;width:38px}
+  #mini select{font-size:12px;padding-left:4px}
+  #mini #game{width:77px}
+}
+@media(max-width:365px){
+  #mini #game{width:66px;font-size:11px}
+  #mini #jump,#mini .rhythm{font-size:11px}
+  #mini .diff-link,#mini button{width:29px}
+}
+@media print{#diff .action{display:none}}
+
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section id="diff" hidden aria-labelledby="diff-title">
+  <header class="between">
+    <h1 id="diff-title">牌桌提醒 · 改前改后</h1>
+    <button class="action primary" id="toDemo">进入交互稿</button>
+  </header>
+  <div class="controls between">
+    <div class="game-tabs" aria-label="对照游戏"><button data-diff-game="0">炸金花</button><button data-diff-game="1">德州扑克</button></div>
+    <div class="choices row"><span id="diffTime">剩余 5 秒</span>
+      <div class="game-tabs" aria-label="对照时间">
+        <button data-sec="8">8 秒</button><button data-sec="6">6 秒</button>
+        <button data-sec="5">5 秒</button><button data-sec="3">3 秒</button>
+      </div>
+      <button class="action" id="playDiff" aria-label="播放倒计时"></button>
+    </div>
+  </div>
+  <section class="group">
+    <h2>聊天弹窗标题栏</h2>
+    <div class="diff-grid" id="headers"></div>
+    <p class="explain" id="chatExplanation"></p>
+  </section>
+  <section class="group">
+    <h2>个人操作区</h2>
+    <div class="diff-grid" id="footers"></div>
+    <p class="explain" id="dockExplanation"></p>
+  </section>
+  <footer>改前画面按小程序代码还原。为便于比较，同一秒分别展示聊天展开时的标题栏和收起后的操作区。</footer>
+</section>
+<main id="live" hidden>
+  <div id="mini">
+    <select id="game" aria-label="切换游戏"><option>炸金花</option><option>德州扑克</option></select>
+    <div class="jump"><select id="jump" aria-label="选择时间点"></select></div>
+    <button id="mobileToggle" aria-label="继续倒计时"></button>
+    <button class="primary" data-play aria-label="从头演示"></button>
+    <button class="diff-link" aria-label="查看改前改后">对比</button>
+    <button data-view aria-label="三帧对照"></button>
+  </div>
+  <span id="speak" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></span>
+  <section id="phone" class="phone" aria-label="牌桌交互预览"></section>
+  <aside>
+    <header class="between"><h1>牌桌聊天提醒</h1><div class="view-links"><button class="switch-view diff-link">改前改后</button><button class="row switch-view" data-view>三帧对照</button></div></header>
+    <p class="lead">标题栏里就能看到轮到谁、还剩几秒。你可以继续聊，或点「回牌桌」出牌。</p>
+    <div class="game-tabs"><button data-game="0">炸金花</button><button data-game="1">德州扑克</button></div>
+    <div class="steps" id="steps"></div>
+    <div class="playback">
+      <button class="action primary" data-play>播放完整演示</button>
+      <button class="action" id="toggle"></button>
+    </div>
+    <p class="note">点选时间点可体验震动节奏，设备不支持震动时可看图标演示。每回合为 10 秒，消息和出牌仅在本页模拟。</p>
+  </aside>
+</main>
+<section id="story" hidden>
+  <header class="between">
+    <h1>牌桌聊天 · 标题栏提醒<span id="gameName"></span></h1>
+    <button class="row switch-view" data-view>返回交互稿</button>
+  </header>
+  <div class="story-grid"></div>
+</section>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const phone = $('phone');
+const shapes = {
+  vibrate:'<rect x="7.5" y="3" width="9" height="18" rx="2"/><path d="M4 7v10M1 10v4M20 7v10M23 10v4"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2"/>',
+  back:'<path d="m15 5-7 7 7 7"/>',
+  right:'<path d="m9 5 7 7-7 7"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  chart:'<path d="M4 20v-6m8 6V4m8 16V9"/>',
+  bolt:'<path d="M13.5 2 4 14h7l-1 8 10-13h-8z"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9h.1m5.9 0h.1"/>',
+  alarm:'<circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 8 2-4m4-4 1.5-1.5"/>',
+  play:'<path d="M6 4a1 1 0 0 1 1.5-.87l13 8a1 1 0 0 1 0 1.74l-13 8A1 1 0 0 1 6 20Z" fill="currentColor" stroke="none"/>',
+  pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+  restart:'<path d="M3 4v6h6M4 9a8.5 8.5 0 1 1 1 8"/>',
+  grid:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M8.5 4v16m7-16v16"/>'
+};
+const icon = k => '<svg aria-hidden="true" viewBox="0 0 24 24">'+shapes[k]+'</svg>';
+// 只取项目现有的已发布资源，没有数据接口或本地素材。
+const versions = {
+  bunny:'222934d4f64d236a3613c63afe32bfef8fd96e67',panda:'2cfa783240237771aa963539351cce55d1f9262c',cat:'0fe23a2a73ef3a68c6935c83ba00aea4720245eb',
+  'blue-table':'69156ef224dc9c7bff620d8153b6dd8b95115681',card:'cd8c61a4fddc00e19ea8371dd75b255fe6050c27',
+  pot:'4a840973b81511503bde3bd00ec862304a6cf06e',chip:'cdb36deb19d26d373451f422543fa6fa49de15b4',
+  'turn-alarm':'8361e867117ca520ebc930b5e347df58c07c3613','turn-hammer':'48db422b4a18a00f06c1cf35a2425b5e0f8f9c7f',
+  'turn-digits':'983c0b5efc9d115375e28bf3549f01b5d2f54b57','look-eye':'8a4ae84b8a943937082b7d91273cdb5fd193f63a',
+  'voice-tools':'5e2f16fa18f58e84dd3fe258f1393ac5274484c9',chat:'4ee6a522b4a08f874971c2ead2206ca08b785b7b'
+};
+const names = ['小芸','阿哲','我'], photos=['bunny','panda','cat'];
+function img(key,cls=''){
+  const avatar=photos.includes(key);
+  const src='https://xwhub.cn/miniprogram/'+(avatar?'avatars/':'three-card/')+key+'.'+versions[key]+(avatar?'.jpg':'.png');
+  return `<img class="${cls}" alt="" src="${src}" draggable="false" onload="this.classList.add('loaded')" onerror="this.classList.add('failed');this.hidden=true">`;
+}
+const portrait = (i,extra='') => `<span class="avatar">${names[i][0]}${img(photos[i])}${extra}</span>`;
+const sprite = (n=8) => `<span class="sprite" style="--x:${n%3};--y:${Math.floor(n/3)}">${img('chat')}</span>`;
+const backs = () => '<span class="card">'+img('card')+'</span>';
+const fan = n => '<div class="fan">'+backs().repeat(n)+'</div>';
+const face = (rank,suit) => rank ? `<span class="card face ${'♥♦'.includes(suit)?'red':''}">${rank}<span>${suit}</span></span>` : '<span class="card face empty"></span>';
+const games = ['炸金花','德州扑克'];
+const cues = {
+  1:{label:'轻震 1 次',pattern:[40]},
+  2:{label:'连震 2 次',pattern:[55,110,55]}
+};
+function rhythm(i){
+  return cues[i]? `<span class="rhythm" data-phase="${i}">${icon('vibrate')}${cues[i].label}</span>`:'';
+}
+const moments = [
+  [null,'等待行动','阿哲行动中，下一位是你。'],
+  [10,'轮到你了','标题栏变橙，显示剩余秒数。'],
+  [5,'最后 5 秒','标题栏变红，仍可继续聊天。'],
+  [0,'本回合结束','停止提醒，保留聊天记录和草稿。']
+];
+const seedDraft='等我一下，我再想想';
+const quickWords=['这把稳了','好牌！','我再想想','别急呀','跟到底','等我一下'];
+const emojis=['笑死我了','比心','偷偷看牌','稳了','加注','漂亮'];
+const initialMessages=[{who:0,text:'这把敢跟吗？'},{who:2,text:'你猜！',face:3},{who:0,text:'我先看牌了'},{who:1,text:'等你出招了',face:0}];
+let draft=seedDraft, messages=[...initialMessages], hold=false, open=false, picker='', autoClose=false;
+let ms=10000, playing=false, last=0, frame=0, result='', step=1;
+let bubbleTimer, leaveTimer;
+let cueTimer, pendingCue=0;
+function clearCue(){
+  clearTimeout(cueTimer);
+  delete document.body.dataset.cue;
+}
+// 只在演示进入提醒节点时触发一次。重绘标题、开关聊天和暂停恢复都不重发。
+function playCue(i){
+  const cue=cues[i];
+  if(!cue||document.hidden)return;
+  clearCue();
+  document.body.dataset.cue=String(i);
+  cueTimer=setTimeout(clearCue,1250);
+  try{navigator.vibrate?.(cue.pattern)}catch{/* 无法调用设备震动时仍显示演示标记。 */}
+}
+function playPendingCue(){
+  const i=pendingCue;
+  pendingCue=0;
+  playCue(i);
+}
+const q = sel => phone.querySelector(sel);
+function seat(i){
+  const tag=hold?['小盲','大盲'][i]:['已看','闷牌'][i];
+  return `<div class="seat ${i?'right':'left'}">
+    ${portrait(i,`<span class="status ${i?'':'green'}">${tag}</span>`)}
+    <div class="name row">${names[i]} ${img('chip','coin')} ${i?96:94}</div>
+    <div style="position:relative">${fan(hold?2:3)}<div class="hand-label">${i?'加注':'跟注'}</div></div>
+  </div>`;
+}
+function scene(){
+  const prices=hold?'<span>盲注 <b>1/2</b></span><span>封顶 <b>100</b></span>':'<span>闷 <b>2</b></span><span>看 <b>4</b></span><span>封顶 <b>10</b></span>';
+  const cards=hold?`<div class="public">${face('Q','♥')+face('8','♠')+face('5','♦')+face()+face()}</div>
+    <div class="latest">最近行动　阿哲加至 6 分</div>
+    <div class="own"><div class="fan">${face('A','♣')+face('Q','♠')}</div><span class="look">一对</span></div>`:
+    `<div class="alarm" aria-hidden="true"><div class="shell">${img('turn-hammer')+img('turn-alarm')}</div>
+      <div class="digit">${img('turn-digits')}</div><span class="fallback"></span></div>
+    <div class="own">${fan(3)}<button class="look center" data-do="look">${img('look-eye')}看牌</button></div>`;
+  return `<div class="app ${hold?'hold':''}">
+    <div class="nav center"><span class="back">${icon('back')}</span>${games[+hold]} · 好友对战<span class="wx row"><i></i><i></i><i></i></span></div>
+    <div class="bar between"><span class="round"><i class="online"></i>${hold?'3 手 · 翻牌':'3 局 · 2 轮'}</span>${prices}
+      <span class="score">${icon('chart')}战绩</span><span>更多 ${icon('down')}</span>
+    </div>
+    <div class="board">
+      <div class="felt">${img('blue-table')}</div>${seat(0)+seat(1)}
+      <div class="pool">${img('pot')}<div class="row">${hold?'底池':'本局底池'}<strong>${hold?24:14}</strong></div></div>
+      ${cards}
+      <div class="side voice"><div class="tool-icon center"><span class="sprite">${img('voice-tools')}</span></div><span class="label">语音</span></div>
+      <div class="side chat">
+        <button class="quick center" data-do="quick">${icon('bolt')}速发</button>
+        <button data-do="open" aria-label="打开聊天" class="tool-icon center">${sprite()}<span class="badge">草稿</span></button>
+        <button data-do="open" class="label">聊天</button>
+      </div>
+      <div class="message" hidden role="status"></div>
+    </div>
+    <div class="dock">
+      <div class="stats between">
+        <div class="row me">${portrait(2)}<div><span class="self-status">${hold?'我 · 庄家':'我 · 闷牌'}</span><div class="row balance">${img('chip','coin')} 96</div></div></div>
+        <div class="remain"><span class="turn-copy"></span><div class="time">${icon('alarm')}<span></span></div></div>
+        <div>${hold?'本轮 2':'已投入 4'}<small>${hold?'本手 4':'已闷一轮'}</small></div>
+      </div>
+      <div class="rail"><i></i></div>
+      <div class="bets"></div>
+    </div>
+  </div>
+  <div class="overlay" inert>
+    <section class="panel" role="dialog" aria-label="牌桌聊天">
+      <div class="chat-top">
+        <div class="chat-info">
+          <div class="chat-heading row">${sprite()}牌桌聊天<small>3 人</small></div>
+          <div class="chat-state row">
+            <span class="actor-text">阿哲行动中</span><small>· 下一位是你</small>
+            <strong>轮到你了</strong><span class="turn-timer" role="timer"><span class="prefix">剩余</span><b></b> 秒</span>
+          </div>
+        </div>
+        <button class="return center" data-do="close">回牌桌${icon('right')}</button>
+        <button class="peek center" aria-label="按住看桌" aria-pressed="false">${icon('eye')}按住看桌</button>
+        <button class="close center" aria-label="收起聊天" data-do="close">${icon('close')}</button>
+        <div class="track" aria-hidden="true"><i></i></div>
+      </div>
+      <div class="feed"></div>
+      <div class="chat-tabs">
+        <button class="row" data-do="words">${icon('bolt')}快捷语</button>
+        <button class="row" data-do="faces">${icon('smile')}表情</button>
+        <label class="pref"><input type="checkbox" class="pref-input">发后回桌</label>
+      </div>
+      <form class="compose"><input maxlength="80" autocomplete="off" aria-label="消息草稿" placeholder="和牌友聊两句…"><button class="primary send">发送</button></form>
+      <div class="options" hidden></div>
+    </section>
+  </div>
+  <div class="peek-hint center">${icon('eye')}松开返回聊天</div>
+  <div class="quick-mask" hidden></div>
+  <div class="quick-panel" hidden><div class="row"><button data-do="open">打开聊天 ${icon('right')}</button><button class="close" aria-label="关闭速发" data-do="close">${icon('close')}</button></div><div class="options"></div></div>`;
+}
+function feed(root){
+  const target=root.querySelector('.feed');
+  target.innerHTML='<div class="center divider">第 3 '+(hold?'手':'局')+'</div>';
+  for(const m of messages){
+    const row=document.createElement('div');
+    row.className='line'+(m.who===2?' self':'');
+    row.innerHTML=portrait(m.who)+(m.who===2?'':`<span class="sender">${names[m.who]}</span>`)+
+      '<span class="words">'+(m.face==null?'':sprite(m.face))+'</span>';
+    row.lastElementChild.append(m.text);
+    target.append(row);
+  }
+  target.scrollTop=target.scrollHeight;
+}
+function drawActions(root,active,done){
+  const bets=root.querySelector('.bets');
+  if(!active){
+    bets.innerHTML=done?'<span class="done"></span><button class="next" data-do="next">再体验一次</button>':'<span class="done">等待阿哲行动</span>';
+    if(done) bets.firstChild.textContent=done;
+    return;
+  }
+  bets.innerHTML=`<button class="fold" data-bet>弃牌</button>${hold?'':'<button class="compare" data-bet>比牌</button>'}
+    <button class="raise" data-bet>加注</button><button class="primary" data-bet>跟注 ${hold?'4':'2 分'}</button>`;
+}
+function clock(root,t,done=''){
+  const node=s=>root.querySelector(s);
+  const mine=t<=10000&&t>0&&!done;
+  const seconds=Math.ceil(t/1000);
+  const urgent=mine&&seconds<=5;
+  if(mine!==root.classList.contains('mine')||!node('.bets').children.length||done) drawActions(root,mine,done);
+  root.classList.toggle('mine',mine);
+  root.classList.toggle('waiting',!mine);
+  root.classList.toggle('urgent',urgent);
+  root.classList.toggle('ended',!!done);
+  node('.actor-text').textContent=done||'阿哲行动中';
+  node('.turn-timer b').textContent=mine?seconds:'';
+  node('.chat-top').style.setProperty('--left',Math.min(1,t/10000));
+  if(root===phone){
+    const event=done||(!mine?'阿哲行动中，下一位是你':urgent?'轮到你了，最后 5 秒':'轮到你了，剩余 '+seconds+' 秒');
+    const key=done?'done':!mine?'wait':urgent?'urgent':'mine';
+    if($('speak').dataset.event!==key){
+      $('speak').dataset.event=key;
+      $('speak').textContent=event;
+    }
+  }
+  node('.seat.right .hand-label').textContent=mine?'加注':'行动中';
+  node('.turn-copy').textContent=mine?'轮到你了':'阿哲行动中';
+  node('.time').hidden=!mine;
+  node('.time span').textContent=seconds+' 秒';
+  node('.rail i').style.width=(mine?t/100:0)+'%';
+  if(root===phone)updateJump();
+  if(!hold){
+    node('.alarm').hidden=!mine;
+    node('.digit img').style.left=(1-seconds)*100+'%';
+    node('.fallback').textContent=seconds;
+    node('.look').hidden=!mine;
+  }
+}
+function chatState(root,isOpen){
+  root.classList.toggle('open',isOpen);
+  root.querySelector('.app').inert=isOpen;
+  root.querySelector('.overlay').inert=!isOpen;
+  root.querySelector('.quick-mask').hidden=true;
+  root.querySelector('.quick-panel').hidden=true;
+  root.querySelector('.badge').hidden=!draft.trim();
+  root.querySelector('.compose input').value=draft;
+  root.querySelector('.pref-input').checked=autoClose;
+  root.querySelector('.send').disabled=!draft.trim();
+  if(isOpen) feed(root);
+}
+function fillOptions(el,kind){
+  const faces=kind==='faces';
+  el.classList.toggle('faces',faces);
+  el.innerHTML=(faces?emojis:quickWords).map((label,i)=>
+    `<button data-choice="${i}" data-type="${kind}" aria-label="${label}">${faces?sprite(i):label}</button>`).join('');
+}
+function setPicker(tab=''){
+  picker=tab;
+  q('.compose').hidden=!!tab;
+  q('.panel .options').hidden=!tab;
+  for (const b of phone.querySelectorAll('.chat-tabs button')) b.setAttribute('aria-pressed',b.dataset.do===tab);
+  if(tab) fillOptions(q('.panel .options'),tab);
+  q('.feed').scrollTop=q('.feed').scrollHeight;
+}
+function chat(show){
+  endPeek();
+  if(!show&&q('.overlay').contains(document.activeElement)) document.activeElement.blur();
+  if(!show&&open&&playing&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    phone.classList.add('leaving');
+    clearTimeout(leaveTimer);
+    leaveTimer=setTimeout(()=>phone.classList.remove('leaving'),220);
+  }
+  open=show;
+  chatState(phone,open);
+  setPicker();
+  if(show)q('.message').hidden=true;
+  updateJump();
+  placeAboveKeyboard();
+}
+function updateJump(){
+  if(result||step===0){
+    $('jump').value=result?'3':'0';
+    return;
+  }
+  const seconds=Math.ceil(ms/1000);
+  if(seconds===moments[step][0]&&open){
+    $('jump').value=String(step);
+    return;
+  }
+  $('currentScene').textContent=seconds+' 秒 · '+(open?'聊天中':'牌桌上');
+  $('jump').value='now';
+}
+function mark(){
+  for(const b of document.querySelectorAll('.step')) b.setAttribute('aria-current',Number(b.dataset.step)===step);
+  updateJump();
+  $('toggle').innerHTML=icon(playing?'pause':'play')+(playing?'暂停演示':'继续倒计时');
+  $('toggle').disabled=!!result;
+  $('mobileToggle').disabled=!!result;
+  $('mobileToggle').innerHTML=icon(playing?'pause':'play');
+  $('mobileToggle').setAttribute('aria-label',playing?'暂停演示':'继续倒计时');
+  phone.classList.toggle('frozen',!playing);
+}
+function stop(){
+  playing=false;
+  cancelAnimationFrame(frame);
+  mark();
+}
+function finish(label){
+  clearCue();
+  result=label;
+  ms=0;
+  step=3;
+  stop();
+  clock(phone,ms,result);
+}
+function advance(now){
+  if(!playing)return;
+  const previous=ms;
+  ms=Math.max(0,ms-Math.max(0,now-last));
+  last=now;
+  // 回合切换只更新行动状态，保留面板、滚动位置、输入焦点和光标。
+  if(!ms)return finish('本回合已结束');
+  const stage=ms>10000?0:ms>5000?1:2;
+  if(step!==stage){
+    step=stage;
+    mark();
+    playCue(stage);
+  }
+  if(Math.ceil(previous/1000)!==Math.ceil(ms/1000))clock(phone,ms);
+  else if(ms<=10000){
+    q('.chat-top').style.setProperty('--left',ms/10000);
+    q('.rail i').style.width=(ms/100)+'%';
+  }
+  frame=requestAnimationFrame(advance);
+}
+function toggle(){
+  if(playing)return stop();
+  if(result)return;
+  playPendingCue();
+  playing=true;
+  last=performance.now();
+  mark();
+  frame=requestAnimationFrame(advance);
+}
+function showStep(i){
+  stop();
+  clearCue();
+  pendingCue=cues[i]?i:0;
+  endPeek();
+  clearTimeout(bubbleTimer);
+  clearTimeout(leaveTimer);
+  result=i===3?'本回合已结束':'';
+  step=i;
+  ms=i===0?12000:moments[i][0]*1000;
+  phone.className='phone frozen';
+  phone.innerHTML=scene();
+  chat(true);
+  clock(phone,ms,result);
+  mark();
+}
+function previewStep(i){
+  showStep(i);
+  playPendingCue();
+}
+function replay(){
+  // 重播只重置回合，已经编辑的消息仍可接着写。
+  showStep(0);
+  toggle();
+}
+function setGame(value){
+  hold=Boolean(Number(value));
+  $('game').selectedIndex=+hold;
+  for(const b of document.querySelectorAll('[data-game]'))b.setAttribute('aria-pressed',Number(b.dataset.game)===+hold);
+  showStep(step);
+}
+function send(text,face,fromChoice=false){
+  messages.push({who:2,text,face});
+  if(!fromChoice)draft='';
+  q('.compose input').value=draft;
+  q('.badge').hidden=!draft.trim();
+  q('.send').disabled=!draft.trim();
+  if(open&&!autoClose){
+    feed(phone);
+    if(!fromChoice)q('.compose input').focus({preventScroll:true});
+    return;
+  }
+  chat(false);
+  clearTimeout(bubbleTimer);
+  const bubble=q('.message');
+  bubble.textContent=text||emojis[face];
+  bubble.hidden=false;
+  bubbleTimer=setTimeout(()=>bubble.hidden=true,1600);
+}
+function action(event){
+  const b=event.target.closest('button');
+  if(!b)return;
+  const a=b.dataset.do;
+  if(a==='open')chat(true);
+  if(a==='close')chat(false);
+  if(a==='quick'){
+    const dock=q('.quick-panel');
+    dock.hidden=!dock.hidden;
+    q('.quick-mask').hidden=dock.hidden;
+    q('.app').inert=!dock.hidden;
+    fillOptions(dock.querySelector('.options'),'words');
+  }
+  if(a==='words'||a==='faces')setPicker(picker===a?'':a);
+  if(a==='next')replay();
+  if(a==='look'){
+    q('.own .fan').innerHTML=face('A','♠')+face('9','♥')+face('9','♦');
+    b.outerHTML='<span class="look">对子</span>';
+    q('.self-status').textContent='我 · 已看';
+    q('.bets .primary').textContent='跟注 4 分';
+  }
+  if(b.hasAttribute('data-bet'))finish('已模拟'+b.textContent);
+  if(b.dataset.choice!=null){
+    const n=Number(b.dataset.choice);
+    send(b.dataset.type==='faces'?'':quickWords[n],b.dataset.type==='faces'?n:null,true);
+  }
+}
+function overview(show){
+  stop();
+  clearCue();
+  $('live').hidden=show;
+  $('story').hidden=!show;
+  if(show){
+    $('gameName').textContent=games[+hold];
+    const grid=document.querySelector('.story-grid');
+    grid.replaceChildren();
+    for(const i of [0,1,2]){
+      const [seconds,heading,body]=moments[i];
+      const item=document.createElement('figure');
+      item.tabIndex=0;
+      item.setAttribute('role','button');
+      item.setAttribute('aria-label','体验'+heading);
+      item.innerHTML=`<figcaption><div class="sec">${i===0?icon('eye'):seconds+'<small>秒</small>'}</div><div><strong>${heading}${rhythm(i)}</strong><p>${body}</p></div></figcaption><div class="phone" inert>${scene()}</div>`;
+      grid.append(item);
+      const root=item.querySelector('.phone');
+      chatState(root,true);
+      clock(root,i===0?12000:seconds*1000);
+      item.onclick=()=>{overview(false);previewStep(i)};
+      item.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();item.click()}};
+    }
+  }else document.querySelector('.story-grid').replaceChildren();
+  window.scrollTo(0,0);
+}
+$('steps').innerHTML=moments.map(([seconds,title,desc],i)=>
+  `<button class="step" data-step="${i}"><span class="num">${i+1}</span><span><strong>${title}${rhythm(i)}</strong><small>${desc}</small></span><span class="stamp">${seconds==null?'':seconds+'s'}</span></button>`).join('');
+$('jump').insertAdjacentHTML('afterend',rhythm(1)+rhythm(2));
+$('jump').innerHTML='<option id="currentScene" value="now" hidden disabled></option>'+moments.map(([,title],i)=>`<option value="${i}">${title}</option>`).join('');
+$('game').onchange=e=>setGame(e.target.selectedIndex);
+$('jump').onchange=e=>previewStep(Number(e.target.value));
+$('toggle').onclick=$('mobileToggle').onclick=toggle;
+document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>setGame(b.dataset.game));
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>previewStep(+b.dataset.step));
+document.querySelectorAll('[data-play]').forEach(b=>{b.innerHTML=icon(b.closest('#mini')?'restart':'play')+b.textContent;b.onclick=replay});
+document.querySelectorAll('[data-view]').forEach(b=>{b.innerHTML=icon(b.closest('#story')?'back':'grid')+b.textContent;b.onclick=()=>overview($('story').hidden)});
+// 查看时保持聊天挂载、牌桌不可点击，避免松手触发底部操作。
+function startPeek(button){
+  phone.classList.add('peeking');
+  button.setAttribute('aria-pressed','true');
+}
+function endPeek(){
+  phone.classList.remove('peeking');
+  q('.peek')?.setAttribute('aria-pressed','false');
+}
+phone.addEventListener('pointerdown',e=>{
+  const btn=e.target.closest('.peek');
+  if(!btn||!e.isPrimary||e.button!==0)return;
+  e.preventDefault();
+  btn.setPointerCapture(e.pointerId);
+  startPeek(btn);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  phone.addEventListener(type,e=>{if(e.target.closest('.peek'))endPeek()});
+}
+phone.addEventListener('contextmenu',e=>{if(e.target.closest('.peek'))e.preventDefault()});
+phone.addEventListener('keydown',e=>{
+  if(e.target.closest('.peek')&&[' ','Enter'].includes(e.key)){
+    e.preventDefault();
+    startPeek(e.target.closest('.peek'));
+  }
+});
+phone.addEventListener('keyup',e=>{if([' ','Enter'].includes(e.key))endPeek()});
+phone.addEventListener('focusout',e=>{if(e.target.closest('.peek'))endPeek()});
+window.addEventListener('blur',endPeek);
+function placeAboveKeyboard(){
+  const vv=window.visualViewport;
+  const typing=vv&&open&&document.activeElement===q('.compose input');
+  const rect=phone.getBoundingClientRect();
+  const offset=typing?Math.max(0,rect.bottom-vv.offsetTop-vv.height):0;
+  phone.classList.toggle('keyboard',offset>70);
+  if(offset>70){
+    phone.style.setProperty('--keyboard',offset+'px');
+    phone.style.setProperty('--visible',Math.min(rect.height-offset,vv.height)+'px');
+  }
+}
+for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,placeAboveKeyboard);
+phone.addEventListener('focusin',placeAboveKeyboard);
+phone.addEventListener('focusout',()=>requestAnimationFrame(placeAboveKeyboard));
+
+phone.addEventListener('click',e=>{
+  if(e.target.matches('.overlay,.quick-mask'))chat(false);
+  else action(e);
+});
+phone.addEventListener('input',e=>{
+  if(e.target.matches('.compose input')){
+    draft=e.target.value;
+    q('.send').disabled=!draft.trim();
+    q('.badge').hidden=!draft.trim();
+  }
+  if(e.target.matches('.pref-input'))autoClose=e.target.checked;
+});
+phone.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(draft.trim())send(draft.trim());
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(!$('diff').hidden)return $('toDemo').click();
+  if(!$('story').hidden)return overview(false);
+  chat(false);
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  clearCue();
+  endPeek();
+  if(playing)stop();
+  if(diffTimer){stopComparison();drawComparison()}
+});
+// 局部对照只冻结画面，不让现版每 250ms 收起弹窗的逻辑妨碍看清标题。
+let second=5, diffTimer=0;
+function oldTitle(s){
+  return `<div class="old-head">
+    <div><div class="row old-heading">${sprite()}牌桌聊天<small>3人</small></div>
+    <div class="old-state">轮到你行动！<b>${s}s</b></div></div>
+    <span class="old-go">回牌桌 ›</span><span class="old-x">×</span>
+  </div>`;
+}
+function oldFooter(s,bets){
+  const left=hold?`<div class="old-texas">${portrait(2)}
+    <div class="player">我 <small>庄家</small><br><small>累计 96 分</small></div>
+    <div class="chips">本轮 2<br>本手 4</div>
+    <div class="turn ${s<=5?'minus':''}">轮到你了<br>${s} 秒</div></div>`:
+    `<div class="stats between">
+      <div class="row me">${portrait(2)}<div>我 · 闷牌<div class="row balance">${img('chip','coin')} 96</div></div></div>
+      <div class="remain">轮到你了<div class="time">${icon('alarm')}<b>${s}</b>秒</div></div>
+      <div>已投入 4<small>已闷一轮</small></div>
+    </div><div class="rail"><i style="width:${(s-1)*100/30}%"></i></div>`;
+  return `<div class="dock">${left}${bets}</div>`;
+}
+function crop(before,tag,caption,html){
+  const state=before?'original '+(second<=3?'last':second<=6?'warn':''):'mine '+(second<=5?'urgent':'');
+  return `<div><div class="diff-caption"><strong>${before?'改前':'设计稿'}</strong>${caption}</div>
+    <div class="crop ${tag}-crop" inert><div class="sample ${state}">${html}</div></div></div>`;
+}
+function drawComparison(){
+  const s=second, low=s<=5;
+  $('diffTime').textContent='剩余 '+s+' 秒';
+  // 设计稿一侧直接复用演示里的组件与倒计时，操作按钮在两列完全相同。
+  const source=document.createElement('template');
+  source.innerHTML=scene();
+  const sample=document.createElement('div');
+  sample.append(source.content);
+  clock(sample,s*1000);
+  // 截取这一秒动画结束的位置，与 table/view.js 的 countdown 目标宽度相同。
+  sample.querySelector('.rail i').style.width=(s-1)*100/30+'%';
+  sample.querySelector('.chat-top').style.setProperty('--left',(s-1)/30);
+  const divider=`<div class="center divider">第 3 ${hold?'手':'局'}</div>`;
+  const oldNote=hold?(low?'右侧浅红底，红色秒数':'右侧浅蓝底，蓝色秒数'):
+    (s<=3?'金色头像圈，红色倒计时':s<=6?'金色头像圈，橙色倒计时':'金色头像圈，蓝色倒计时');
+  const newNote=low?'红色头像圈，红色倒计时和进度条':'金色头像圈，蓝色倒计时和进度条';
+  const firstLine=`<div class="line">${portrait(0)}<span class="sender">${names[0]}</span><span class="words">${initialMessages[0].text}</span></div>`;
+  $('headers').innerHTML=crop(true,'head','回桌按钮替换「按住看桌」',oldTitle(s)+divider+firstLine)+
+    crop(false,'head',low?'剩 5 秒变红'+rhythm(2):'轮到你时变橙'+rhythm(1),sample.querySelector('.chat-top').outerHTML+divider+firstLine);
+  const wrap=body=>`<div class="app ${hold?'hold':''}">${body}</div>`;
+  $('footers').innerHTML=crop(true,'foot',oldNote,wrap(oldFooter(s,sample.querySelector('.bets').outerHTML)))+
+    crop(false,'foot',newNote,wrap(sample.querySelector('.dock').outerHTML));
+  $('chatExplanation').innerHTML=low?'<b>改前展示重开瞬间。</b> 现版最后 5 秒会反复收起聊天。新版在原高度内更新倒计时，消息位置不变，聊天保持展开。':
+    '提醒沿用标题栏原有的两行布局。按住看桌，松开继续聊天，点「回牌桌」即可操作。';
+  $('dockExplanation').textContent=hold?
+    '现版剩 5 秒时，右侧计时区就会变红。设计稿把计时移到中间，增加头像描边和进度条。':
+    '现版剩 6 秒时变橙，3 秒时变红，倒计时已有光晕。设计稿从 5 秒开始统一用红色，头像外圈也跟着变色。';
+  for(const b of document.querySelectorAll('[data-diff-game]'))b.setAttribute('aria-pressed',Number(b.dataset.diffGame)===+hold);
+  for(const b of document.querySelectorAll('[data-sec]'))b.setAttribute('aria-pressed',Number(b.dataset.sec)===s);
+  $('playDiff').innerHTML=icon(diffTimer?'pause':'play');
+  $('playDiff').setAttribute('aria-label',diffTimer?'暂停倒计时':'播放倒计时');
+}
+function stopComparison(){
+  clearInterval(diffTimer);
+  diffTimer=0;
+}
+function compareView(show){
+  stopComparison();
+  stop();
+  clearCue();
+  $('live').hidden=show;
+  $('diff').hidden=!show;
+  if(show){
+    second=ms>0&&ms<=8000?Math.ceil(ms/1000):5;
+    drawComparison();
+  }
+  window.scrollTo(0,0);
+}
+function changeSecond(next){
+  const crossed=(second<=5)!==(next<=5);
+  second=next;
+  drawComparison();
+  if(crossed)playCue(next<=5?2:1);
+}
+$('playDiff').onclick=()=>{
+  if(diffTimer){stopComparison();drawComparison()}
+  else{
+    diffTimer=setInterval(()=>{
+      if(second===2)stopComparison();
+      changeSecond(second-1);
+    },1000);
+    changeSecond(second<=1?8:second);
+  }
+};
+document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{
+  stopComparison();
+  changeSecond(Number(b.dataset.sec));
+});
+document.querySelectorAll('[data-diff-game]').forEach(b=>b.onclick=()=>{
+  if(hold!==Boolean(+b.dataset.diffGame))setGame(b.dataset.diffGame);
+  drawComparison();
+});
+document.querySelectorAll('.diff-link').forEach(b=>b.onclick=()=>compareView(true));
+$('toDemo').innerHTML+=icon('right');
+$('toDemo').onclick=()=>{
+  compareView(false);
+  showStep(second<=5?2:1);
+  pendingCue=0;
+  ms=second*1000;
+  clock(phone,ms);
+};
+
+const params=new URLSearchParams(location.search);
+$('live').hidden=false;
+setGame(params.get('game')==='holdem'?1:0);
+if(params.get('view')==='story')overview(true);
+else if(params.get('view')==='compare')compareView(true);
+</script>
+</body>
+</html>

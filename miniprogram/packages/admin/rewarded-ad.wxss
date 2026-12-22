@@ -1,0 +1,21 @@
+@import "/templates/video-coin.wxss";
+.ad-settings .ad-field {
+  box-sizing: border-box;
+  margin-top: 16rpx;
+  padding: 0 20rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  border-radius: 18rpx;
+  background: var(--fb-canvas);
+  color: var(--fb-ink);
+}
+.ad-settings .ad-number { width: 190rpx; margin: 0; text-align: right; font-weight: 600; }
+.ad-settings .ad-setting { margin: 24rpx 0 12rpx; gap: 16rpx; }
+.ad-preview { margin-top: 24rpx; border-radius: 24rpx; padding: 24rpx; background: #f2f6ff; }
+.ad-gain { font-weight: 600; font-size: 26rpx; color: var(--fb-primary); }
+.ad-preview .ad-preview-button {
+  color: white; background: linear-gradient(110deg,#2872ff,#254bfc);
+  margin: 0; padding: 0 16rpx; border-radius: 16rpx; font-size: 26rpx; line-height: 66rpx;
+}
+.ad-preview .ad-preview-button[disabled] { color: var(--fb-muted); background: white; }

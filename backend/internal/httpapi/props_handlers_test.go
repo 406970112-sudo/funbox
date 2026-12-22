@@ -22,7 +22,7 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	ctx := context.Background()
 	db := auth.MiniAdmin()
 	catalog := requestJSON[miniadmin.PropCatalog](t, client, "GET", root+"/miniprogram/props/catalog", "", "", 200)
-	if len(catalog.Props) != 8 {
+	if len(catalog.Props) != 49 {
 		t.Fatal(catalog)
 	}
 	admin := root + "/mini-admin/props"
@@ -33,9 +33,11 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	cfg := requestJSON[miniadmin.PropConfig](t, client, "GET", admin, "", token, 200)
 	requestJSON[map[string]any](t, client, "PUT", admin, `{"revision":1,"items":[{"id":"tomato","enabled":true}]}`, token, 400)
 	cfg.Items[2].Use = 0
+	cfg.Items[2].Group = "送礼"
+	cfg.Items[2].Number = 99
 	raw, _ := json.Marshal(cfg)
 	cfg = requestJSON[miniadmin.PropConfig](t, client, "PUT", admin, string(raw), token, 200)
-	if cfg.Revision != 2 || len(cfg.Changes) != 1 {
+	if cfg.Revision != 2 || len(cfg.Changes) != 1 || cfg.Items[2].Group != "送礼" || cfg.Items[2].Number != 3 {
 		t.Fatal(cfg)
 	}
 	requestJSON[map[string]any](t, client, "PUT", admin, string(raw), token, 409)
@@ -90,7 +92,20 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	c.ExpectedUsePrice = &zero
 	c.RequestID = "free"
 	time.Sleep(810 * time.Millisecond)
-	post(c, false, 200)
+	var rose score.PropResult
+	if err := json.Unmarshal(post(c, false, 200), &rose); err != nil {
+		t.Fatal(err)
+	}
+	reply := score.BattleCommand{Action: "prop", RequestID: "counter", PropID: "heart", TargetSeat: &one, VoiceEpoch: guest.VoiceEpoch, Code: room.Code, ChatAfter: &rose.Sequence, ExpectedUsePrice: &zero, PropReplyTo: rose.Sequence}
+	for range 2 {
+		answer := scoreRequestJSON[score.PropResult](t, client, "POST", path, reply, token, 200)
+		if len(answer.Messages) != 1 || answer.Messages[0].ReplyTo != rose.Sequence || answer.Charged != 0 || answer.Balance != 9 {
+			t.Fatal(answer)
+		}
+	}
+	reply.RequestID = "wrong-reply"
+	reply.PropID = "shield"
+	scoreRequestJSON[map[string]any](t, client, "POST", path, reply, token, 409)
 	wallet, err := db.Wallet(ctx, registered.User.ID, time.Now())
 	if err != nil || wallet.Balance != 9 || len(wallet.History) != 2 {
 		t.Fatal(wallet, err)

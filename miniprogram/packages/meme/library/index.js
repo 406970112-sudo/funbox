@@ -7,7 +7,7 @@ const {
   uniqueImages,
   runImageMedia,
   mediaUrl
-} = require('../../../utils/meme');
+} = require('../utils/meme');
 const {
   getAccessToken
 } = require('../../../utils/auth');

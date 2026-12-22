@@ -104,7 +104,7 @@ func (s *Server) handleHoldem(w http.ResponseWriter, r *http.Request) {
 		s.claimVoiceGuide(w, r, actor, "holdem", c.RoomID, c.VoiceEpoch)
 		return
 	}
-	c.LookupAvatarPreset = s.battleAvatarPreset
+	c.LookupAvatarPreset = s.lookupAvatarPreset
 	c.QuickOnly = holdemDisabled("TEXT")
 	action := c.Action
 	view, targets, err := s.scoreService.Holdem(r.Context(), actor, c)

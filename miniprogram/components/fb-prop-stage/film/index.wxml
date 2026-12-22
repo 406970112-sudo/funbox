@@ -1,0 +1,3 @@
+<canvas wx:if="{{!failed}}" type="2d" id="surface" class="surface"></canvas>
+<view wx:elif="{{preview}}" class="backup">{{preview.title || preview.p.name}}</view>
+<block wx:else><view wx:for="{{scenes}}" wx:key="key" class="backup live" style="left:{{item.to.x}}px;top:{{item.to.y}}px">{{item.title || item.p.name}}</view></block>

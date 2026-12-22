@@ -6,6 +6,7 @@
     <view wx:if="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
       <fb-asset class="art-atlas" src="{{item.icon}}" mode="scaleToFill" />
     </view>
+    <view wx:elif="{{item.id === 'rewarded-ad'}}" class="video-coin"></view>
     <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
     <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit"
       fallback="{{item.id === 'add-guide' || item.id === 'zombie' ? '' : '/assets/icons/funbox-logo.png'}}">
@@ -180,6 +181,7 @@
                 </view>
                 <switch class="admin-switch" aria-label="开启入口" color="#2d5bff" checked="{{draft.enabled}}" disabled="{{busy}}" bindchange="changeEnabled" />
               </view>
+              <include src="../rewarded-ad.wxml" />
               <view class="sheet-section">
                 <view class="admin-split">
                   <text class="admin-item-title">展示位置</text>
@@ -197,7 +199,7 @@
               <view class="sheet-section">
                 <text class="admin-item-title">开放对象</text>
                 <view class="option-grid two">
-                  <view wx:for="{{audienceOptions}}" wx:key="id" class="option {{draft.audience === item.id ? 'selected' : ''}}"
+                  <view wx:for="{{draft.rewardedAd ? audiences : audienceOptions}}" wx:key="id" class="option {{draft.audience === item.id ? 'selected' : ''}}"
                     data-audience="{{item.id}}" bindtap="changeAudience" role="radio" aria-checked="{{draft.audience === item.id}}">{{item.label}}</view>
                 </view>
               </view>

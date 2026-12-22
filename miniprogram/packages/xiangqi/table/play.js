@@ -4,9 +4,9 @@ const { boardPlay } = require("../../../utils/board-play");
 const { boardHeight } = require("../../../utils/board-view");
 const haptics = require("../../../utils/haptics");
 
-function area(game, notationOpen) {
+function area(game, notationOpen, propTray) {
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-  const width = Math.floor(Math.min(560, info.windowWidth - 16, boardHeight(info, game, true, notationOpen) / 1.065));
+  const width = Math.floor(Math.min(560, info.windowWidth - 16, boardHeight(info, game, true, notationOpen, propTray) / 1.065));
   return { width, height: Math.round(width * 1.065) };
 }
 
@@ -21,7 +21,7 @@ const play = {
   ...boardPlay(rules, board),
 
   updateBoard(g, patch, same, advanced) {
-    patch.area = area(g, same && this.data.notationOpen);
+    patch.area = area(g, same && this.data.notationOpen, this.data.propTray);
     if (same && patch.step === this.data.step) return;
     clearTimeout(this.effectTimer);
     patch.flash = "";
@@ -47,7 +47,7 @@ const play = {
 
   layoutBoard() {
     if (!this.game || this.game.phase === "waiting") return;
-    const patch = { area: area(this.game, this.data.notationOpen) };
+    const patch = { area: area(this.game, this.data.notationOpen, this.data.propTray) };
     if (this.data.flash) patch.flashEdge = !riverClear(this.data.cells, patch.area.width);
     this.setData(patch);
   },

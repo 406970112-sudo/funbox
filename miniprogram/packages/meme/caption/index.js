@@ -1,5 +1,5 @@
 const { withTemplate } = require("../../../utils/template-host");
-const { mediaUrl } = require("../../../utils/meme");
+const { mediaUrl } = require("../utils/meme");
 const { reduceMotionEnabled, motionClass } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
 const {

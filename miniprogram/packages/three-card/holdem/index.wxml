@@ -123,7 +123,7 @@
     <block wx:elif="{{region.type === 'seats' && mode === 'lobby'}}">
       <include src="../table/lobby.wxml" />
       <view class="lobby-dock-clearance"/>
-      <view class="lobby-dock">
+      <view class="lobby-dock {{propTray ? 'prop-open' : ''}}">
         <block wx:if="{{chatReady && !chatOpen}}"><include src="../table/lobby-chat.wxml"/></block>
         <block wx:if="{{viewer}}">
           <button class="lobby-hero-btn lobby-btn-share-ready" disabled>等待房主开始下一局</button>
@@ -174,7 +174,7 @@
         <image wx:if="{{art.felt}}" class="h-felt" src="{{art.felt}}" mode="scaleToFill" aria-hidden="true"/>
         <block wx:for="{{hand.players}}" wx:key="id">
           <view wx:if="{{item.i !== me}}" class="h-seat {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
-            <view catchtap="openChatReactions" data-i="{{item.i}}" aria-role="button" aria-label="与{{item.name}}互动" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} h-photo {{voice.speaking[item.i] ? 'h-speaking' : ''}}">
+            <view catchtap="openChatReactions" data-i="{{item.i}}" aria-role="button" aria-label="与{{item.name}}互动" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} h-photo {{voice.speaking[item.i] && propTarget !== item.i ? 'h-speaking' : ''}}">
               <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
               <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
               <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
@@ -197,7 +197,7 @@
           <text>底池</text>{{hand.pot}}
         </button>
         <view class="h-community"><template is="holdem-cards" data="{{cards:hand.board, size:'h-public', fx}}"/></view>
-        <button class="h-action-tip {{propTip}}" data-sheet="{{hand.ended && !viewer ? 'result' : 'log'}}" bindtap="open">
+        <button class="h-action-tip" data-sheet="{{hand.ended && !viewer ? 'result' : 'log'}}" bindtap="open">
           <text>{{settling ? '本手结束后结算' : leaving ? '本手结束后离座' : hand.capped && !hand.ended ? '本轮已封顶' : ''}}</text>{{hand.extra}} ›
         </button>
         <button wx:if="{{!viewer}}" class="h-mine {{hand.mine.folded ? 'h-folded' : ''}}" data-sheet="best" bindtap="open">
@@ -209,20 +209,37 @@
       </view>
     </block>
 
-    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{hand.legal ? 'is-my-turn' : ''}}">
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{propTray ? 'prop-open' : ''}} {{hand.legal ? 'is-my-turn' : ''}} {{hand.legal && left !== null && left <= 5 ? 'last' : ''}}">
       <view wx:if="{{viewer}}" class="h-self">旁观中 · {{queued ? '已加入候补' : queueClosed ? '续局确认中' : '下一手可申请入座'}}</view>
       <view wx:else class="h-self">
         <view wx:if="{{chatBubbles[me]}}" class="chat-self-anchor">
           <template is="seat-message" data="{{art, message:chatBubbles[me], labels:chatStickers}}"/>
         </view>
-        <view bindtap="loginProps" data-prop-seat="{{me}}" class="prop-anchor hit-{{propHits[me]}}"><template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/></view>
-        <view class="h-grow"><view class="h-player-name"><text wx:if="{{propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><block wx:else>{{self.name}} <text class="tiny">{{hand.mine.tag}}</text></block></view><text class="tiny">累计 {{hand.mine.total}} 分</text></view>
-        <view class="h-metrics">本轮 {{hand.mine.streetPaid}}<view>本手 {{hand.mine.paid}}</view></view>
-        <view class="h-status {{left !== null && left <= 5 && hand.legal ? 'minus' : ''}}">
-          <block wx:if="{{hand.ended}}">本手 {{hand.mine.net}}</block>
-          <block wx:else>{{hand.mine.folded ? '已弃牌' : hand.legal ? '轮到你了' : '等待行动'}}<view wx:if="{{left !== null}}">{{left}} 秒</view></block>
+        <view class="h-profile">
+          <view bindtap="loginProps" data-prop-seat="{{me}}" class="prop-anchor hit-{{propHits[me]}}"><template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/></view>
+          <view class="h-grow">
+            <view class="h-player-name">
+              <text wx:if="{{propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text>
+              <block wx:else>
+                <text class="h-nickname">{{self.name}}</text>
+                <text wx:if="{{hand.mine.tag}}" class="tiny">{{hand.mine.tag}}</text>
+              </block>
+            </view>
+            <text class="tiny">累计 {{hand.mine.total}} 分</text>
+          </view>
         </view>
+        <view class="h-status current {{hand.legal ? '' : 'watching'}}">
+          <block wx:if="{{hand.ended}}">本手 {{hand.mine.net}}</block>
+          <block wx:else>{{hand.mine.folded ? '已弃牌' : hand.legal ? '轮到你了' : '等待行动'}}
+            <view wx:if="{{hand.legal && left !== null}}" class="clock-pill">
+              <view class="clock-icon" aria-hidden="true"/><text class="seconds-value">{{left}}</text>秒
+            </view>
+            <view wx:elif="{{left !== null}}" class="tiny">{{left}} 秒</view>
+          </block>
+        </view>
+        <view class="h-metrics">本轮 {{hand.mine.streetPaid}}<view>本手 {{hand.mine.paid}}</view></view>
       </view>
+      <view wx:if="{{!viewer}}" class="rail {{hand.legal && left !== null ? 'timed' : ''}}"><view wx:if="{{hand.legal && left !== null}}" style="width:{{progress}}%"/></view>
       <view class="actions">
         <button wx:if="{{retryWrite}}" class="settle" bindtap="retry">{{retryLabel}} ›</button>
         <button wx:elif="{{vote}}" class="primary" data-sheet="poll" bindtap="open">{{vote.canReply ? '回应邀请' : '续局进度'}} · {{left}} 秒</button>
@@ -283,4 +300,4 @@
   <include src="/templates/room-members.wxml"/>
 </view>
 
-<fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage"/>
+<fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage" bind:stageavailable="propStageReady"/>

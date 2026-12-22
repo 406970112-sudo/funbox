@@ -7,7 +7,7 @@ const {
   getMemeClient,
   runImageMedia,
   normalizeImage
-} = require('../../../utils/meme');
+} = require('../utils/meme');
 const { reduceMotionEnabled, motionClass, shouldCelebrate } = require('../../../utils/ui-motion');
 const haptics = require('../../../utils/haptics');
 const DOUBLE_TAP_MS = 300;

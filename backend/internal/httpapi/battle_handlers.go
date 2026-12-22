@@ -4,12 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"my-first-expo-app/backend/internal/realtime"
@@ -42,25 +38,6 @@ func (s *Server) handleGameHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, history)
-}
-
-// Uploads use opaque filenames, including presets saved before this release.
-// Only an exact match can substitute a bundled image for the account photo.
-func (s *Server) battleAvatarPreset(name string) string {
-	if filepath.Ext(name) != ".jpg" {
-		return ""
-	}
-	f, err := os.Open(filepath.Join(s.cfg.Storage.AvatarDir, filepath.Base(name)))
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxPresetBytes+1))
-	if err != nil || len(data) > maxPresetBytes {
-		return ""
-	}
-	sum := sha256.Sum256(data)
-	return avatarPresetBySHA256[hex.EncodeToString(sum[:])]
 }
 
 func (s *Server) allowBattleFeature(w http.ResponseWriter, r *http.Request, feature string) bool {
@@ -180,7 +157,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	if action == "ticket" || action == "qr" {
 		c.Action = "sync"
 	}
-	c.LookupAvatarPreset = s.battleAvatarPreset
+	c.LookupAvatarPreset = s.lookupAvatarPreset
 	view, targets, err := s.scoreService.Battle(r.Context(), actor, c)
 	// A heartbeat may also end the table when a rematch deadline passes.
 	if len(targets) > 0 && view.Hand == nil {

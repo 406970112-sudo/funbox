@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +19,8 @@ type Prop struct {
 	Use     int    `json:"usePrice"`
 	Sort    int    `json:"sortOrder"`
 	Updated int64  `json:"updatedAt"`
+	Group   string `json:"groupName,omitempty"`
+	Number  int    `json:"number,omitempty"`
 }
 type PropLimits struct {
 	Cooldown int `json:"cooldownMs"`
@@ -43,12 +46,60 @@ type PropCatalog struct {
 	Balance int        `json:"balance"`
 }
 
+// Number is a stable admin search key, independent of the editable display order.
 var propSeeds = []Prop{
-	{"tomato", "砸番茄", true, 0, 1, 1, 0}, {"cappuccino", "倒卡布奇诺", true, 10, 2, 2, 0},
-	{"rose", "献玫瑰", true, 0, 1, 3, 0}, {"egg", "扔鸡蛋", true, 0, 1, 4, 0},
-	{"splash", "泼冷水", true, 10, 2, 5, 0}, {"bomb", "小炸弹", true, 20, 3, 6, 0},
-	{"cheers", "干杯碰杯", true, 0, 1, 7, 0}, {"chicken", "抓小鸡", true, 10, 2, 8, 0},
+	{ID: "tomato", Name: "砸番茄", Use: 1, Sort: 1, Number: 1},
+	{ID: "cappuccino", Name: "倒卡布奇诺", Unlock: 10, Use: 2, Sort: 2, Number: 2},
+	{ID: "rose", Name: "献玫瑰", Use: 1, Sort: 3, Number: 3},
+	{ID: "egg", Name: "扔鸡蛋", Use: 1, Sort: 4, Number: 4},
+	{ID: "splash", Name: "泼冷水", Unlock: 10, Use: 2, Sort: 5, Number: 5},
+	{ID: "bomb", Name: "小炸弹", Unlock: 20, Use: 3, Sort: 6, Number: 6},
+	{ID: "cheers", Name: "干杯碰杯", Use: 1, Sort: 7, Number: 7},
+	{ID: "chicken", Name: "抓小鸡", Unlock: 10, Use: 2, Sort: 8, Number: 8},
+	{ID: "slipper", Name: "飞拖鞋", Group: "搞怪", Unlock: 0, Use: 1, Sort: 9, Number: 9},
+	{ID: "pan", Name: "平底锅", Group: "搞怪", Unlock: 10, Use: 2, Sort: 10, Number: 10},
+	{ID: "glove", Name: "弹簧拳套", Group: "搞怪", Unlock: 10, Use: 2, Sort: 11, Number: 11},
+	{ID: "award", Name: "影帝奖杯", Group: "牌桌", Unlock: 10, Use: 2, Sort: 12, Number: 12},
+	{ID: "tissue", Name: "递纸巾", Group: "牌桌", Unlock: 0, Use: 1, Sort: 13, Number: 13},
+	{ID: "abacus", Name: "送算盘", Group: "牌桌", Unlock: 0, Use: 1, Sort: 14, Number: 14},
+	{ID: "storm", Name: "雷劈", Group: "搞怪", Unlock: 20, Use: 3, Sort: 15, Number: 15},
+	{ID: "koi", Name: "送锦鲤", Group: "友好", Unlock: 0, Use: 2, Sort: 16, Number: 16},
+	{ID: "shield", Name: "盾牌", Group: "搞怪", Unlock: 0, Use: 1, Sort: 17, Number: 17},
+	{ID: "crown", Name: "戴皇冠", Group: "友好", Unlock: 20, Use: 3, Sort: 18, Number: 18},
+	{ID: "umbrella", Name: "雨伞", Group: "搞怪", Unlock: 0, Use: 1, Sort: 19, Number: 19},
+	{ID: "ice", Name: "冰封", Group: "搞怪", Unlock: 10, Use: 2, Sort: 20, Number: 20},
+	{ID: "poop", Name: "臭便便", Group: "搞怪", Unlock: 0, Use: 1, Sort: 21, Number: 21},
+	{ID: "sock", Name: "臭袜子", Group: "搞怪", Unlock: 0, Use: 1, Sort: 22, Number: 22},
+	{ID: "swat", Name: "苍蝇拍", Group: "搞怪", Unlock: 0, Use: 1, Sort: 23, Number: 23},
+	{ID: "crackers", Name: "放鞭炮", Group: "搞怪", Unlock: 0, Use: 2, Sort: 24, Number: 24},
+	{ID: "fish", Name: "咸鱼拍脸", Group: "搞怪", Unlock: 0, Use: 2, Sort: 25, Number: 25},
+	{ID: "turtle", Name: "送乌龟", Group: "牌桌", Unlock: 0, Use: 1, Sort: 26, Number: 26},
+	{ID: "alarm", Name: "闹钟", Group: "牌桌", Unlock: 0, Use: 1, Sort: 27, Number: 27},
+	{ID: "cage", Name: "送鸡笼", Group: "牌桌", Unlock: 0, Use: 1, Sort: 28, Number: 28},
+	{ID: "ox", Name: "你真牛", Group: "牌桌", Unlock: 0, Use: 1, Sort: 29, Number: 29},
+	{ID: "mirror", Name: "照妖镜", Group: "牌桌", Unlock: 0, Use: 2, Sort: 30, Number: 30},
+	{ID: "luck", Name: "吸欧气", Group: "牌桌", Unlock: 10, Use: 2, Sort: 31, Number: 31},
+	{ID: "ace", Name: "赌神降临", Group: "牌桌", Unlock: 20, Use: 3, Sort: 32, Number: 32},
+	{ID: "milk", Name: "喝口奶", Group: "牌桌", Unlock: 0, Use: 1, Sort: 33, Number: 33},
+	{ID: "lemon", Name: "柠檬精", Group: "牌桌", Unlock: 0, Use: 1, Sort: 34, Number: 34},
+	{ID: "clap", Name: "鼓掌", Group: "友好", Unlock: 0, Use: 0, Sort: 35, Number: 35},
+	{ID: "fireworks", Name: "放烟花", Group: "友好", Unlock: 0, Use: 2, Sort: 36, Number: 36},
+	{ID: "fortune", Name: "送福气", Group: "友好", Unlock: 0, Use: 1, Sort: 37, Number: 37},
+	{ID: "boba", Name: "请喝奶茶", Group: "友好", Unlock: 0, Use: 1, Sort: 38, Number: 38},
+	{ID: "leg", Name: "加鸡腿", Group: "友好", Unlock: 0, Use: 1, Sort: 39, Number: 39},
+	{ID: "handshake", Name: "握个手", Group: "友好", Unlock: 0, Use: 0, Sort: 40, Number: 40},
+	{ID: "hug", Name: "抱抱", Group: "友好", Unlock: 0, Use: 1, Sort: 41, Number: 41},
+	{ID: "bow", Name: "甘拜下风", Group: "友好", Unlock: 0, Use: 0, Sort: 42, Number: 42},
+	{ID: "fan", Name: "诸葛扇", Group: "棋局", Unlock: 0, Use: 1, Sort: 43, Number: 43},
+	{ID: "seal", Name: "妙手盖章", Group: "棋局", Unlock: 0, Use: 1, Sort: 44, Number: 44},
+	{ID: "scroll", Name: "下战书", Group: "棋局", Unlock: 0, Use: 1, Sort: 45, Number: 45},
+	{ID: "salute", Name: "抱拳", Group: "棋局", Unlock: 0, Use: 0, Sort: 46, Number: 46},
+	{ID: "candle", Name: "点蜡烛", Group: "棋局", Unlock: 0, Use: 1, Sort: 47, Number: 47},
+	{ID: "horse", Name: "送木马", Group: "棋局", Unlock: 0, Use: 1, Sort: 48, Number: 48},
+	{ID: "gongfu", Name: "功夫茶", Group: "棋局", Unlock: 0, Use: 1, Sort: 49, Number: 49},
 }
+
+var propGroupName = regexp.MustCompile(`^[a-zA-Z0-9一-龥]{1,6}$`)
 var (
 	ErrPropInvalid  = errors.New("prop_invalid")
 	ErrPropConfig   = errors.New("prop_config_invalid")
@@ -71,6 +122,9 @@ func migrateProps(db *sql.DB) error {
  prop_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
  unlock_price INTEGER NOT NULL CHECK(unlock_price BETWEEN 0 AND 100000),
  use_price INTEGER NOT NULL CHECK(use_price BETWEEN 0 AND 10000), sort_order INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS mini_prop_groups(
+ prop_id TEXT PRIMARY KEY REFERENCES mini_prop_configs(prop_id) ON DELETE CASCADE,
+ group_name TEXT NOT NULL CHECK(length(group_name) BETWEEN 1 AND 6));
  CREATE TABLE IF NOT EXISTS mini_prop_settings(singleton INTEGER PRIMARY KEY CHECK(singleton=1),
  cooldown_ms INTEGER NOT NULL CHECK(cooldown_ms BETWEEN 500 AND 10000),
  burst_limit INTEGER NOT NULL CHECK(burst_limit BETWEEN 1 AND 10),
@@ -119,10 +173,34 @@ func readProps(ctx context.Context, tx *sql.Tx) (cfg PropConfig, err error) {
 	if err != nil {
 		return
 	}
-	for _, p := range propSeeds {
-		err = tx.QueryRowContext(ctx, "SELECT enabled,unlock_price,use_price,sort_order,updated_at FROM mini_prop_configs WHERE prop_id=?", p.ID).Scan(&p.Enabled, &p.Unlock, &p.Use, &p.Sort, &p.Updated)
-		if err != nil {
+	rows, err := tx.QueryContext(ctx, `SELECT c.prop_id,enabled,unlock_price,use_price,sort_order,updated_at,COALESCE(g.group_name,'')
+ FROM mini_prop_configs c LEFT JOIN mini_prop_groups g ON c.prop_id=g.prop_id`)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	byID := make(map[string]Prop, len(propSeeds))
+	for rows.Next() {
+		var p Prop
+		if err = rows.Scan(&p.ID, &p.Enabled, &p.Unlock, &p.Use, &p.Sort, &p.Updated, &p.Group); err != nil {
 			return
+		}
+		byID[p.ID] = p
+	}
+	if err = rows.Err(); err != nil {
+		return
+	}
+	for _, seed := range propSeeds {
+		p, ok := byID[seed.ID]
+		if !ok {
+			return cfg, sql.ErrNoRows
+		}
+		p.Name, p.Number = seed.Name, seed.Number
+		if p.Group == "" {
+			p.Group = seed.Group
+		}
+		if p.Group == "" {
+			p.Group = "经典互动"
 		}
 		cfg.Items = append(cfg.Items, p)
 	}
@@ -143,6 +221,7 @@ func (s *Store) PropCatalog(ctx context.Context, uid string) (c PropCatalog, err
 	c.Limits = cfg.Settings
 	for _, p := range cfg.Items {
 		if p.Enabled {
+			p.Group, p.Number = "", 0
 			c.Props = append(c.Props, p)
 		}
 	}
@@ -206,12 +285,26 @@ func (s *Store) UpdateProps(ctx context.Context, op string, in PropConfig) error
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrPropConflict
 	}
-	seen := map[string]bool{}
+	remaining := make(map[string]Prop, len(old.Items))
+	for _, p := range old.Items {
+		remaining[p.ID] = p
+	}
 	for _, p := range in.Items {
-		if seen[p.ID] || p.Unlock < 0 || p.Unlock > 100000 || p.Use < 0 || p.Use > 10000 || p.Sort < 0 || p.Sort > 100000 {
+		prev, ok := remaining[p.ID]
+		if !ok || p.Unlock < 0 || p.Unlock > 100000 || p.Use < 0 || p.Use > 10000 || p.Sort < 0 || p.Sort > 100000 {
 			return ErrPropConfig
 		}
-		seen[p.ID] = true
+		delete(remaining, p.ID)
+		// A missing group on older clients preserves the current assignment.
+		if p.Group != "" && p.Group != prev.Group {
+			if !propGroupName.MatchString(p.Group) || p.Group == "全部分组" || p.Group == "不修改" {
+				return ErrPropConfig
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO mini_prop_groups(prop_id,group_name) VALUES(?,?)
+ ON CONFLICT(prop_id) DO UPDATE SET group_name=excluded.group_name`, p.ID, p.Group); err != nil {
+				return err
+			}
+		}
 		res, err = tx.ExecContext(ctx, "UPDATE mini_prop_configs SET enabled=?,unlock_price=?,use_price=?,sort_order=?,updated_at=? WHERE prop_id=?", p.Enabled, p.Unlock, p.Use, p.Sort, now, p.ID)
 		if err != nil {
 			return err

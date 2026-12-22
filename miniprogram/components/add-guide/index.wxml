@@ -1,27 +1,76 @@
-<template name="guide-copy">
-  <fb-asset class="guide-icon" src="add-guide/entry.png" mode="aspectFit" fallback="" aria-hidden="true">
-    <view class="guide-placeholder">+</view>
+<template name="coin-face">
+  <fb-asset class="gold-face" src="points/coin.png" mode="scaleToFill" fallback="" aria-hidden="true">
+    <view class="gold-fallback" />
   </fb-asset>
-  <view class="copy">
-    <view class="headline">{{region.title}}</view>
-    <view class="detail"><text class="reward">500 积分</text>{{region.subtitle}}</view>
+</template>
+<template name="coin-pile">
+  <view wx:for="{{pieces}}" wx:key="*this" class="gold-piece" style="{{item}}">
+    <template is="coin-face" />
   </view>
 </template>
-<view wx:if="{{tplReady && stage}}" class="guide {{placement}}">
-  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
-    <view wx:if="{{(region.type === 'guest' || region.type === 'member') && stage === region.type}}"
-      class="strip" role="button" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">
-      <template is="guide-copy" data="{{region}}" />
-      <text class="action">{{region.label}} ›</text>
-      <view wx:if="{{placement === 'home'}}" class="close" aria-label="收起首页引导" role="button" catchtap="close">×</view>
+
+<template name="copy">
+  <view class="star">
+    <fb-asset class="guide-icon" src="add-guide/entry.png" mode="aspectFit" fallback="" aria-hidden="true">
+      <view class="guide-placeholder">+</view>
+    </fb-asset>
+  </view>
+  <view class="copy {{reveal ? 'fb-stagger' : ''}}">
+    <view class="headline">{{region.title}}</view>
+    <view class="caption">
+      <view wx:if="{{placement === 'home'}}" class="card-coins" aria-hidden="true">
+        <template is="coin-pile" data="{{pieces:cardCoins}}" />
+      </view>
+      <text class="reward">500 积分</text><text>{{region.subtitle}}</text>
     </view>
-    <view wx:elif="{{region.type === 'steps' && stage === 'steps'}}" class="strip steps">
-      <template is="guide-copy" data="{{region}}" />
-      <view class="close" role="button" aria-label="收起步骤" bindtap="close">×</view>
+  </view>
+</template>
+<view wx:if="{{tplReady && stage}}" class="{{placement}} {{stage}}">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === stage}}" class="strip fb-snow-host">
+      <view wx:if="{{placement === 'home'}}" class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true" />
+      <view wx:if="{{region.type === 'guest' || region.type === 'member'}}" class="tap {{placement === 'home' && !reduceMotion ? 'cue' : ''}}"
+        role="button" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap"
+        hover-class="{{placement === 'home' && !reduceMotion ? 'fb-tap-btn' : 'none'}}" hover-start-time="0" hover-stay-time="100">
+        <view wx:if="{{placement === 'home' && !reduceMotion}}" class="sweep fb-sheen" aria-hidden="true" />
+        <template is="copy" data="{{region, placement, cardCoins}}" />
+        <text class="action">{{region.label}}{{placement === 'points' ? ' ›' : ''}}</text>
+      </view>
+      <template wx:elif="{{region.type === 'steps'}}" is="copy" data="{{region, placement, cardCoins, reveal:placement === 'home' && !reduceMotion}}" />
+      <view wx:if="{{stage === 'steps' || placement === 'home'}}" class="close" role="button"
+        aria-label="{{stage === 'steps' ? '收起步骤' : '收起首页引导'}}" catchtap="close">×</view>
     </view>
     <view wx:elif="{{region.type === 'notice'}}" class="notice">{{region.text}}</view>
   </block>
 </view>
-<view wx:elif="{{!tplReady && tplMessage}}" class="guide {{placement}}">
+<view wx:elif="{{!tplReady && tplMessage}}" class="{{placement}}">
   <view class="strip notice">添加引导维护中，请稍后再试</view>
 </view>
+
+<root-portal wx:if="{{receipt}}">
+  <view class="fb-modal-mask" catchtouchmove="blockScroll">
+    <view class="fb-modal receipt" role="dialog" aria-label="收藏奖励已到账">
+      <view class="fb-modal-title">收藏奖励已到账</view>
+      <view class="coin-hill {{receipt.animate ? 'spill' : ''}}" bindtap="replaySlide"
+        role="{{receipt.animate ? 'button' : 'img'}}" aria-label="{{receipt.animate ? '重播金币滑落动效' : '金币堆'}}">
+        <template is="coin-pile" data="{{pieces:receiptCoins}}" />
+        <view wx:for="{{[slideId]}}" wx:key="*this" class="sliding-coin">
+          <view class="coin-body">
+            <view wx:for="{{[0,1,2,3,4,5,6,7]}}" wx:for-item="slice" wx:key="*this"
+              class="coin-rim" style="transform:translateZ({{-0.68 * slice}}px)" />
+            <template is="coin-face" />
+          </view>
+        </view>
+      </view>
+      <view class="amount"><text class="gain">+{{receipt.gain}}</text><text class="unit">积分</text></view>
+      <view class="balance-row" role="button" bindtap="viewHistory" hover-class="fb-tap-btn" hover-start-time="0">
+        <text class="available">可用积分</text>
+        <view class="change">
+          <text>{{receipt.before}}</text><text class="arrow-to">→</text><text class="current">{{receipt.balance}}</text>
+        </view>
+        <view class="more-link">查看明细<view class="fb-chevron" /></view>
+      </view>
+      <view class="fb-modal-confirm" role="button" bindtap="finishReceipt" hover-class="fb-tap-btn" hover-start-time="0">完成</view>
+    </view>
+  </view>
+</root-portal>

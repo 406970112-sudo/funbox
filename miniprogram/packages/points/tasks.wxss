@@ -1,3 +1,4 @@
+@import "/templates/video-coin.wxss";
 /* Match the store row's image slot even before the first download. */
 .shop.task-entry { background:linear-gradient(110deg,#fff,#edf3ff);color:var(--fb-ink); }
 .task-entry .task-gift { width:118rpx;height:110rpx;display:flex;align-items:center;justify-content:center;flex:none; }

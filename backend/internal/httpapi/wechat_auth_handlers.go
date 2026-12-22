@@ -33,7 +33,7 @@ func (s *Server) handleWeChatLogin(w http.ResponseWriter, r *http.Request) {
 		s.writeAuthError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.sessionResponse(session))
+	writeJSON(w, http.StatusOK, s.sessionResponse(r.Context(), session))
 }
 
 func (s *Server) handleBindWeChat(w http.ResponseWriter, r *http.Request) {
@@ -51,5 +51,5 @@ func (s *Server) handleBindWeChat(w http.ResponseWriter, r *http.Request) {
 		s.writeAuthError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(updated)})
+	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(r.Context(), updated)})
 }

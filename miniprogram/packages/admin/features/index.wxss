@@ -1,4 +1,5 @@
 @import "../shared.wxss";
+@import "../rewarded-ad.wxss";
 @import "/components/add-guide/placeholder.wxss";
 @import "/templates/zombie-placeholder.wxss";
 
@@ -308,6 +309,9 @@
 }
 .pin-option { min-height: 92rpx; padding: 10rpx 14rpx; text-align: left; overflow-wrap: anywhere; }
 .pin-option .entry-icon { width: 54rpx; height: 54rpx; }
+.entry-icon--rewarded-ad .video-coin { font-size: 68rpx; margin:auto; }
+.pin-art .entry-icon--rewarded-ad { display: flex; }
+.pin-option .video-coin { font-size: 48rpx; }
 .pin-number { font-size: 23rpx; }
 .sheet-actions { gap: 18rpx; padding: 24rpx 38rpx; border-top: 1rpx solid var(--fb-line); }
 .sheet-actions .admin-secondary { width: 200rpx; }

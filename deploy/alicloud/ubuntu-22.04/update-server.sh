@@ -908,6 +908,10 @@ log "Synchronized DeepSeek configuration from the email agent"
 sync_stock_alert_config
 log "Synchronized stock alert configuration"
 
+# Replace the legacy HTTP IP in the copied release environment.
+if [[ -n "${SERVER_PUBLIC_BASE_URL_OVERRIDE:-}" ]]; then
+  set_env_value "$BACKEND_ROOT/.env" "SERVER_PUBLIC_BASE_URL" "$SERVER_PUBLIC_BASE_URL_OVERRIDE"
+fi
 if [[ -n "$CORS_ALLOWED_ORIGINS_OVERRIDE" ]]; then
   set_env_value "$BACKEND_ROOT/.env" "CORS_ALLOWED_ORIGINS" "$CORS_ALLOWED_ORIGINS_OVERRIDE"
   log "Applied deployment CORS allowed origins"

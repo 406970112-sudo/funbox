@@ -2,6 +2,7 @@ const Props = require("../../../utils/table-props");
 const { requestId, errorText } = require("./api");
 const { chatLines } = require("./audio");
 const haptics = require("../../../utils/haptics");
+const { isMyTurn } = require("../shared/turn-reminder");
 
 const {
   quick, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
@@ -31,11 +32,12 @@ const empty = {
   chatPage: 0, chatPages: [], chatCategories: [], chatOneRow: false, chatPin: "", chatDockPhrases: [], chatDockStickers: [],
 };
 
-function autoCloseEnabled() {
+function autoCloseEnabled(lobby) {
   try {
-    return wx.getStorageSync(prefsKey)?.autoClose !== false;
+    const saved = wx.getStorageSync(prefsKey)?.autoClose;
+    return typeof saved === "boolean" ? saved : lobby;
   } catch {
-    return true;
+    return lobby;
   }
 }
 
@@ -56,7 +58,7 @@ function buildChatPulse(room, holdem = false) {
   const vote = !!h.vote || !!room.rematch;
   const mine = h.players?.[room.me];
   const folded = !!(mine?.out || mine?.folded);
-  const myTurn = !folded && !ended && !vote && !room.viewer && h.turn === room.me;
+  const myTurn = isMyTurn(room, holdem);
   let nextIsMe = false;
   if (!ended && !vote && !room.viewer && !myTurn && h.turn >= 0 && room.me >= 0 && count > 1) {
     // 炸金花逆时针递减，德州顺时针递增，跳过已出局/弃牌玩家。
@@ -75,7 +77,7 @@ function buildChatPulse(room, holdem = false) {
   if (vote) statusText = "表决确认中";
   else if (ended) statusText = "本" + unit + "已结束";
   else if (folded) statusText = "已弃牌 · 观战中";
-  else if (myTurn) statusText = "轮到你行动！";
+  else if (myTurn) statusText = "轮到你了";
   else if (nextIsMe) statusText = actorName + "行动中 · 下一位是你";
   return {
     folded,
@@ -104,7 +106,10 @@ function buildMentions(room) {
 
 function directedText(m, members) {
   if (m.chatTarget == null) return "";
-  if (m.propId) return Props.caption(m.propId, members?.[m.chatTarget]?.name);
+  if (m.propId) {
+    const pair = m.propReplyTo && Props.recipes.find(r=>r.to===m.propId);
+    return Props.caption(m.propId, members?.[m.chatTarget]?.name) + (pair ? " · "+pair.name : "");
+  }
   return reactionText(m.sticker, members?.[m.chatTarget]?.name || "牌友") || "";
 }
 
@@ -165,7 +170,7 @@ function buildMeta(rows, prevMeta, me, handNumber, quickOnly, members) {
 
 const chatData = {
   ...empty,
-  chatAutoClose: true,
+  chatAutoClose: false,
   chatQuick: quick,
   chatStickers: stickers,
   chatStickerOrder: stickerOrder,
@@ -206,7 +211,6 @@ const dockItems = choices => ({
 });
 const chatMethods = {
   ...Props.methods,
-  propLayout: require("./prop-layout"),
   resetTableChat() {
     clearTimeout(this.bubbleTimer);
     this.chatOpenedAfter = null;
@@ -239,12 +243,13 @@ const chatMethods = {
     const key = chatKey(room, this.api?.storage);
     const changed = key !== (this.messageKey || "");
     if (changed) {
-      Object.assign(patch, this.resetTableChat(), { chatReady: !!key, chatAutoClose: autoCloseEnabled() });
+      Object.assign(patch, this.resetTableChat(), { chatReady: !!key });
       this.messageKey = key;
     }
     this.updateProps(room);
     if (!key) return;
     const pulse = buildChatPulse(room, !!this.data.holdem);
+    if (changed || !!this.data.chatPulse.lobby !== !!pulse.lobby) patch.chatAutoClose = autoCloseEnabled(!!pulse.lobby);
     patch.chatPulse = pulse;
     // 开局只收起等待页的浮层，保留同一桌的已读位置、消息和输入草稿。
     if (!changed && this.data.chatPulse.lobby && room.hand) {
@@ -406,7 +411,7 @@ const chatMethods = {
   refreshChatScene(patch, pulse = this.data.chatPulse) {
     const d = this.data;
     if (!this.chatChoices || d.chatPeek || !(d.chatQuickOpen || d.chatOpen)) return;
-    const scene = sceneFor(pulse, patch.left ?? d.left);
+    const scene = sceneFor(pulse, patch.left === undefined ? d.left : patch.left);
     if (scene === this.chatChoices.scene) return;
     this.chatChoices = choicesFor(this, scene);
     if (d.chatQuickOpen) Object.assign(patch, dockItems(this.chatChoices));
@@ -431,6 +436,7 @@ const chatMethods = {
     const d = this.data;
     if (d.chatQuickOpen && !e?.currentTarget?.dataset?.dock && Date.now() < this.chatIgnoreEntryTap) return;
     if (d.chatOpen || !d.chatReady || d.sheet || !this.room) return;
+    this.chatSession = (this.chatSession || 0) + 1;
     clearTimeout(this.bubbleTimer);
     this.markTableChatRead(d.chatLast);
     this.chatOpenedAfter = this.chatReadThrough;
@@ -476,7 +482,7 @@ const chatMethods = {
     else this.setData(picker(this.chatChoices, ""), () => this.measureChatFeed());
   },
   glanceTable() {
-    if (!this.data.chatKeyboard) this.setData({ chatGlance: true });
+    this.setData({ chatGlance: true });
   },
   endGlanceTable() {
     if (this.data.chatGlance) this.setData({ chatGlance: false });
@@ -693,7 +699,7 @@ const chatMethods = {
     const { typed = false, fromDock = false, fromPicker = false, allowClosed = false, preview = null } = opts;
     const d = this.data;
     if (!this.live() || !this.messageKey || (!d.chatOpen && !d.chatQuickOpen && !allowClosed) || d.chatSending) return;
-    const key = this.messageKey, seq = this.seq, draft = d.chatDraft;
+    const key = this.messageKey, seq = this.seq, draft = d.chatDraft, chatSession = this.chatSession;
     const prev = this.retryChat;
     const request = prev && prev.phraseId === body.phraseId && prev.text === body.text && prev.sticker === body.sticker && prev.chatTarget === body.chatTarget ? prev : {
       ...body, requestId: requestId(), code: this.room.code, action: "chat",
@@ -735,14 +741,17 @@ const chatMethods = {
         }
       }
       if (typed && this.data.chatDraft === draft) Object.assign(patch, { chatDraft: "", chatCanSend: false });
-      const shouldAutoClose = fromPicker && !fromDock && this.data.chatOpen && this.data.chatAutoClose;
+      // 旧回执不能收起后来重新打开的面板，也不能打断下一条草稿。
+      const samePanel = this.data.chatOpen && this.chatSession === chatSession && this.data.chatDraft === draft;
+      const shouldAutoClose = samePanel && this.data.chatAutoClose && !fromDock &&
+        (fromPicker || (typed && !this.data.chatPulse.lobby));
       this.observeTableChat(this.room, response.messages, patch);
       if (shouldAutoClose) {
         Object.assign(patch, closed);
         this.flushChatBubbles(this.room, { ...this.data, ...patch }, patch);
       }
       this.setData(patch);
-      if (typed && this.data.chatKeyboard) this.hideChatKeyboard();
+      if (typed && samePanel && this.data.chatKeyboard && this.data.chatPulse.lobby) this.hideChatKeyboard();
     } catch (err) {
       if (!this.live(seq) || this.messageKey !== key) return;
       const retryable = !!(err.isNetworkError || err.statusCode >= 500);

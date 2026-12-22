@@ -11,6 +11,24 @@
     <text class="grow muted">可用积分</text>
     <view class="line owned-link" bindtap="openHistory" role="button" hover-class="fb-tap-btn">积分明细<view class="arrow"></view></view>
   </view>
+  <view wx:if="{{ad}}" class="paper task-section">
+    <view class="line">
+      <text class="title grow">额外奖励</text>
+      <view class="task-summary">今日已看 <text class="blue">{{ad.watched}}</text> / {{ad.dailyLimit}} 次</view>
+    </view>
+    <view class="line record task-row">
+      <fb-asset wx:if="{{ad.full}}" class="task-art" src="points/signed.png" fallback="" aria-hidden="true">
+        <view class="task-star task-signed">✓</view>
+      </fb-asset>
+      <view wx:else class="video-coin" aria-hidden="true"></view>
+      <view class="grow">
+        <view class="line task-title">看广告领积分<text class="blue">+{{ad.reward}} 积分</text></view>
+        <view class="muted">{{ad.detail}}</view>
+      </view>
+      <button id="task-ad" class="cta task-action {{ad.full ? 'claimed' : ''}}" disabled="{{busy || ad.disabled}}"
+        bindtap="watchRewardedAd" hover-class="fb-tap-btn" aria-label="看广告领积分，{{ad.action}}">{{ad.action}}</button>
+    </view>
+  </view>
   <view wx:for="{{['daily','weekly']}}" wx:for-item="section" wx:key="*this" class="paper task-section task-{{section}}">
     <view class="line">
       <text class="title grow">{{section === 'daily' ? '每日任务' : '每周挑战'}}</text>
@@ -32,7 +50,7 @@
     </view>
   </view>
   <view class="line task-foot">
-    <view class="grow task-summary">本周任务已领 <text class="blue">{{wallet.tasks.weekClaimed}}</text> / {{wallet.tasks.weekLimit}} 积分</view>
+    <view class="grow task-summary">{{ad ? '本周对战已领' : '本周任务已领'}} <text class="blue">{{wallet.tasks.weekClaimed}}</text> / {{wallet.tasks.weekLimit}} 积分</view>
     <view class="blue" bindtap="showTaskRules" role="button" hover-class="fb-tap-btn">任务规则 ›</view>
   </view>
   <button id="task-all" class="cta task-all" disabled="{{busy || !wallet.tasks.pending}}" data-id="all"
@@ -59,7 +77,11 @@
   <view wx:else class="task-rules" catchtap="keepTaskDialog">
     <view class="title">任务规则</view>
     <view class="task-copy">
-      <view>每天最多 {{wallet.tasks.dailyLimit}} 积分</view>
+      <block wx:if="{{ad}}">
+        <view>看广告领积分</view>
+        完整观看广告并关闭后自动到账 {{ad.reward}} 积分，每天最多 {{ad.dailyLimit}} 次。<text wx:if="{{ad.cooldownSeconds}}">两次观看间隔 {{ad.cooldownSeconds}} 秒。</text>中途退出或加载失败不计次数。广告奖励单独计算。
+      </block>
+      <view>{{ad ? '每日对战' : '每天'}}最多 {{wallet.tasks.dailyLimit}} 积分</view>
       完成首局、累计 3 局、体验 2 款游戏，每项 {{tasks.daily[0].reward}} 分，任选两项领取。一局可推进多项任务。
       <view>每周额外 {{tasks.weekly[0].reward + tasks.weekly[1].reward}} 积分</view>
       对战满 3 天和 5 天各领 {{tasks.weekly[0].reward}} 分，无需连续。含每日任务每周最多 {{wallet.tasks.weekLimit}} 分，签到另算。

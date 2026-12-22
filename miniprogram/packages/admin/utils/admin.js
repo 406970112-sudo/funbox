@@ -17,7 +17,7 @@ const PERMISSIONS = [
   { id: "users.role", label: "调整会员", hint: "修改普通/VIP/SVIP 身份（自动包含查看用户）" },
   { id: "users.points", label: "积分管理", hint: "查看其他账号的积分流水、充值或扣除积分（自动包含查看用户）" },
   { id: "feedback.manage", label: "处理反馈", hint: "查看反馈详情、截图并回复用户" },
-  { id: "features.manage", label: "管理功能入口", hint: "控制入口、人群与维护开关，发布默认主题" },
+  { id: "features.manage", label: "管理功能入口", hint: "控制入口、人群与维护开关，配置广告奖励，发布默认主题" },
 ];
 const PAGE_SIZE = 20;
 const ROLE_LABELS = { normal: "普通用户", vip: "VIP", svip: "SVIP", admin: "网页管理员" };
@@ -31,6 +31,7 @@ const AUDIENCES = [
   { id: "svip", label: "仅 SVIP" },
 ];
 const AUDIENCE_LABELS = AUDIENCES.reduce((acc, item) => ({ ...acc, [item.id]: item.label }), {});
+AUDIENCE_LABELS.mini_admin = "仅小程序管理员";
 const ERRORS = {
   template_conflict: "有新版本或发布记录，请复制修改后重新加载。",
   template_invalid: "请检查模板或封面图片是否满足要求。",

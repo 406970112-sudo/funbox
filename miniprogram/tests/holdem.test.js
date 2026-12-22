@@ -181,6 +181,89 @@ test("确认中重试使用同一编号，心跳保留手牌与聊天", async t 
   assert.equal(page.data.chatRows.length,1);
   assert.equal(page.data.chatLast,1);
 });
+test("德州换人不关聊天，推送与时钟共用一次单震、一次双震，切回牌桌再打开不补震", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
+  const { page } = mount(t);
+  page.sync = () => {};
+  const buzz = [];
+  wx.vibrateShort = ({ type }) => buzz.push(type);
+  const state = room(3);
+  state.rules.turnSeconds = 60;
+  state.hand.events = [{ seat: 1, kind: "call", paidDelta: 6 }];
+  state.hand.deadline = Date.now() + 60000;
+  const other = { ...state, version: 11, hand: { ...state.hand, turn: 1, turnId: 4, legal: null } };
+  page.receive(other);
+  page.openTableChat();
+  page.editChat({ detail: { value: "我再想想" } });
+  page.chatKeyboardChange({ type: "focus", detail: { height: 300 } });
+  page.receive(state);
+  page.receive(state);
+  assert.equal(page.data.chatPulse.myTurn, true);
+  assert.deepEqual(buzz, ["light"]);
+  assert.equal(page.data.progress, 100);
+  t.mock.timers.tick(55000);
+  page.tick();
+  page.receive({ ...state, now: Date.now() });
+  assert.equal(page.data.left, 5);
+  assert.equal(page.data.progress, 400 / 60);
+  assert.equal(page.data.chatFocus, true);
+  assert.equal(page.data.chatKeyboard, 300);
+  assert.equal(page.data.chatOpen, true);
+  assert.deepEqual(buzz, ["light", "light"]);
+  page.dismissTableChat();
+  page.openTableChat();
+  t.mock.timers.tick(110);
+  page.tick();
+  assert.deepEqual(buzz, ["light", "light", "light"]);
+  for (let i = 0; i < 5; i++) {
+    t.mock.timers.tick(1000);
+    page.tick();
+    assert.equal(page.data.chatOpen, true);
+  }
+  page.receive({ ...other, version: 13, now: Date.now(), hand: { ...other.hand, turnId: 6 } });
+  assert.equal(page.data.chatOpen, true);
+  assert.equal(page.data.chatPulse.myTurn, false);
+  assert.equal(page.data.chatDraft, "我再想想");
+  assert.equal(buzz.length, 3);
+});
+
+test("德州切回前台时，首次同步完成前不会用后台旧倒计时补震", t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
+  const { page } = mount(t);
+  page.sync = () => {};
+  const buzz = [];
+  wx.vibrateShort = ({ type }) => buzz.push(type);
+  const state = room(3);
+  state.hand.deadline = Date.now() + 6000;
+  page.receive(state);
+  page.onHide();
+  t.mock.timers.tick(1200);
+  page.active = true;
+  page.tick();
+  page.receive({ ...state, now: Date.now() }, null, true);
+  t.mock.timers.tick(110);
+  assert.deepEqual(buzz, []);
+});
+
+test("德州不限时只提醒轮到自己，重连和终局不补震", t => {
+  const { page } = mount(t);
+  const buzz = [];
+  wx.vibrateShort = ({ type }) => buzz.push(type);
+  const state = room(3);
+  state.rules.turnSeconds = 0;
+  state.hand.deadline = 0;
+  state.hand.events = [{ seat: 1, kind: "check" }];
+  page.receive({ ...state, version: 11, hand: { ...state.hand, turn: 1, turnId: 4, legal: null } });
+  page.receive(state);
+  page.tick();
+  assert.equal(page.data.left, null);
+  assert.equal(page.data.progress, 0);
+  page.receive({ ...state, version: 13, hand: { ...state.hand, turnId: 6, deadline: Date.now() + 4000 } }, null, true);
+  page.tick();
+  page.receive({ ...handEnd(), version: 14 });
+  assert.deepEqual(buzz, ["light"]);
+});
+
 test("德州重进同桌只标记离线新增的他人消息，换桌次后重新计算未读", async t => {
   const store = { [guestKey]: "local-session" };
   const state = room(3, 1);

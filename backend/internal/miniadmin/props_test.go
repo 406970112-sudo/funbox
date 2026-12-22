@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -20,7 +21,7 @@ func TestPropPricingLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := s.PropConfig(ctx)
-	if err != nil || len(cfg.Items) != 8 || cfg.Settings.Cooldown != 800 {
+	if err != nil || len(cfg.Items) != 49 || cfg.Settings.Cooldown != 800 {
 		t.Fatal(cfg, err)
 	}
 	zero, one, two, ten := 0, 1, 2, 10
@@ -92,7 +93,7 @@ func TestPropPricingLedger(t *testing.T) {
 		t.Fatal(current, err)
 	}
 	cat, err := s.PropCatalog(ctx, "u")
-	if err != nil || len(cat.Props) != 7 || cat.Balance != 9 {
+	if err != nil || len(cat.Props) != 48 || cat.Balance != 9 {
 		t.Fatal(cat, err)
 	}
 	o.Expected = &zero
@@ -185,5 +186,71 @@ func TestPropDeliveryFailureRestoresPoints(t *testing.T) {
 				t.Fatal(w, err)
 			}
 		})
+	}
+}
+
+func TestPropAdminGrouping(t *testing.T) {
+	s := rewardsStore(t)
+	ctx := context.Background()
+	cfg, err := s.PropConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Items[0].Group != "经典互动" || cfg.Items[0].Number != 1 {
+		t.Fatal(cfg.Items[0])
+	}
+	numbers := make(map[int]bool)
+	for _, item := range cfg.Items {
+		if item.Number <= 0 || numbers[item.Number] {
+			t.Fatalf("invalid or duplicate search number %d for %s", item.Number, item.ID)
+		}
+		numbers[item.Number] = true
+	}
+	cfg.Items[0].Group = "趣味互怼"
+	cfg.Items[0].Sort = 99
+	cfg.Items[1].Group = "好友礼物"
+	if err := s.UpdateProps(ctx, "owner", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(s.db); err != nil {
+		t.Fatal(err)
+	}
+	next, err := s.PropConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := next.Items[len(next.Items)-1]
+	if last.ID != "tomato" || last.Group != "趣味互怼" || last.Number != 1 || next.Items[0].Group != "好友礼物" {
+		t.Fatal(next.Items)
+	}
+	if len(next.Changes) != 1 || !strings.Contains(string(next.Changes[0].After), "趣味互怼") {
+		t.Fatal("missing group history")
+	}
+	// An older client does not send group names.
+	for i := range next.Items {
+		next.Items[i].Group = ""
+	}
+	next.Items[0].Use = 7
+	if err := s.UpdateProps(ctx, "owner", next); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.PropConfig(ctx)
+	if err != nil || current.Items[0].Group != "好友礼物" || current.Items[0].Use != 7 {
+		t.Fatal(current.Items, err)
+	}
+	for _, name := range []string{"全部分组", "不修改", "  ", "七个字的长组名", "坏\n名字"} {
+		current.Items[1].Group = name
+		current.Items[0].Use = 9
+		if err := s.UpdateProps(ctx, "owner", current); !errors.Is(err, ErrPropConfig) {
+			t.Fatal(name, err)
+		}
+	}
+	check, err := s.PropConfig(ctx)
+	if err != nil || check.Revision != current.Revision || check.Items[0].Use != 7 {
+		t.Fatal(check.Items, err)
+	}
+	catalog, err := s.PropCatalog(ctx, "")
+	if err != nil || catalog.Props[0].Group != "" || catalog.Props[0].Number != 0 {
+		t.Fatal(catalog, err)
 	}
 }

@@ -1,4 +1,5 @@
 const { returnToTab } = require("./utils/tab-navigation");
+const updates = require("./utils/app-update");
 const { refreshAssets } = require("./utils/online-assets");
 const { getAccessToken, getStoredUser } = require("./utils/auth");
 const { watchFeatureAccess } = require("./utils/feature-entries");
@@ -30,6 +31,7 @@ App({
 
   onLaunch() {
     this.globalData.launchedAt = Date.now();
+    updates.initUpdates();
     if (wx.onNetworkStatusChange) {
       wx.onNetworkStatusChange(({ isConnected }) => { if (isConnected) refreshAssets(true); });
     }
@@ -39,7 +41,7 @@ App({
   },
 
   onShow(options = {}) {
-    this.onHide();
+    this.stopFeatureWatcher();
     checkThemeTrial();
     refreshAssets();
     if (refreshServerTheme) refreshServerTheme();
@@ -62,6 +64,11 @@ App({
   },
 
   onHide() {
+    updates.hideTab();
+    this.stopFeatureWatcher();
+  },
+
+  stopFeatureWatcher() {
     if (this.stopFeatureAccess) this.stopFeatureAccess();
     this.stopFeatureAccess = null;
   },

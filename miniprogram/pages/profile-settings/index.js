@@ -9,28 +9,19 @@ const {
   getCurrentUser,
   getStoredUser,
   updateDisplayName,
-  uploadAvatar,
 } = require("../../utils/auth");
+const { uploadAvatar } = require("./upload");
 const { profileAvatar, handleAvatarError } = require("../../utils/profile-avatar");
 const { motionClass } = require("../../utils/ui-motion");
 const { avatarGroups } = require("../../utils/avatar-presets");
 
+const presets = avatarGroups.flatMap(group => group.items);
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 
 async function preparePreset(id) {
-  try {
-    // uploadFile and the main package need a user file outside the page's subpackage.
-    const fs = wx.getFileSystemManager();
-    const bytes = fs.readFileSync(`/pages/profile-settings/avatars/${id}.jpg`);
-    const file = `${wx.env.USER_DATA_PATH}/fb-preset-${id}.jpg`;
-    fs.writeFileSync(file, bytes);
-    return file;
-  } catch {
-    // A full user directory can still use a verified temporary download.
-    const path = await loadAsset(`avatars/${id}.jpg`);
-    if (!path) throw new Error("默认头像下载失败，请检查网络后重试。");
-    return path;
-  }
+  const path = await loadAsset(`avatars/${id}.jpg`);
+  if (!path) throw new Error("默认头像下载失败，请检查网络后重试。");
+  return path;
 }
 
 async function pickPhoto() {
@@ -61,6 +52,7 @@ Page(withTemplate("account.profile", {
     avatarGroupIndex: 0,
     pickerOpen: false,
     selectedAvatar: "",
+    selectedAvatarName: "",
     funBoxId: "",
     userLoading: false,
     saving: false,
@@ -212,8 +204,9 @@ Page(withTemplate("account.profile", {
   selectAvatar(event) {
     if (!this.data.pickerOpen || this.data.uploading) return;
     const id = event.currentTarget.dataset.id;
-    if (!avatarGroups.some(group => group.items.some(item => item.id === id))) return;
-    this.setData({ selectedAvatar: id, errorMessage: "" });
+    const item = presets.find(item => item.id === id);
+    if (!item) return;
+    this.setData({ selectedAvatar: id, selectedAvatarName: item.name, errorMessage: "" });
   },
 
   confirmAvatar() {
@@ -236,7 +229,7 @@ Page(withTemplate("account.profile", {
     try {
       filePath = presetId ? await preparePreset(presetId) : await pickPhoto();
       if (!filePath || !this.isCurrentSession(token)) return;
-      const user = await uploadAvatar(filePath, { preset: Boolean(presetId) });
+      const user = await uploadAvatar(filePath, { presetId });
       if (!this.isCurrentSession(token)) return;
       this.applyUser(user, true);
       this.setData({ pickerOpen: false, selectedAvatar: "" });

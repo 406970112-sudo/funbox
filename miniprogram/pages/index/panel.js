@@ -1,4 +1,5 @@
 const tabPanel = require("../../utils/tab-panel");
+const { offerUpdate } = require("../../utils/app-update");
 const { ROOT: meetupRoot, watchNextMeetup } = require("../../utils/meetup-entry");
 const { request } = require("../../utils/request");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
@@ -104,6 +105,7 @@ function buildInitialHomeData() {
     websiteUrl: "https://xwhub.cn",
     copyingWebsite: false,
     showWebsiteDialog: false,
+    showGuideReceipt: false,
   };
 }
 
@@ -112,17 +114,14 @@ Component({
   data: buildInitialHomeData(),
 
   observers: {
-    "active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog"(active, open, closing, entry, website) {
-      const hidden = active && (website || ((open || closing) && entry === "visible"));
-      this.getTabBar?.()?.syncState({ hidden: Boolean(hidden) });
+    "recentRoom, scanning, joining, manualJoinOpen, manualClosing, resumeBusy, customToolsOpen, showWebsiteDialog, showGuideReceipt"() {
+      offerUpdate();
     },
-    "active, customToolsOpen"(active, customOpen) {
-      if (!active) return;
-      const d = this.data || {};
-      const otherHidden = Boolean(
-        d.showWebsiteDialog || ((d.manualJoinOpen || d.manualClosing) && d.featureEntries?.roomJoin === "visible")
-      );
-      this.getTabBar?.()?.syncState({ hidden: Boolean(customOpen || otherHidden) });
+    "active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog, customToolsOpen, showGuideReceipt"(
+      active, open, closing, entry, website, tools, receipt
+    ) {
+      const hidden = active && (website || tools || receipt || ((open || closing) && entry === "visible"));
+      this.getTabBar?.()?.syncState({ hidden: Boolean(hidden) });
     },
   },
 
@@ -131,6 +130,10 @@ Component({
 
     onLoad() {
       patchData(this, buildInitialHomeData());
+    },
+
+    onGuideReceiptChange({ detail }) {
+      this.setData({ showGuideReceipt: detail.visible });
     },
 
     onShow() {

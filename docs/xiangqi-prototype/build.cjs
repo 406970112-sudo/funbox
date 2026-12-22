@@ -7,9 +7,9 @@ const read = name => fs.readFileSync(path.resolve(__dirname, name));
 const mini = '../../miniprogram/';
 const assets = {
   logo: mini + 'assets/icons/funbox-logo.png',
-  host: mini + 'assets/avatars/boy-shirt.jpg',
-  friend: mini + 'assets/avatars/girl-bow.jpg',
-  cap: mini + 'assets/avatars/boy-cap.jpg',
+  host: '../../frontend/assets/avatars/boy-shirt.jpg',
+  friend: '../../frontend/assets/avatars/girl-bow.jpg',
+  cap: '../../frontend/assets/avatars/boy-cap.jpg',
   cat: mini + 'packages/gomoku/art/cat.jpg',
   keyboard: mini + 'assets/icons/keyboard-clay.png',
   scan: mini + 'assets/icons/scan-clay.png',

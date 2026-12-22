@@ -62,7 +62,8 @@ if [[ "$email" == false ]]; then
   test -s email-agent/frontend/dist/index.html
 fi
 
-CORS_ALLOWED_ORIGINS_OVERRIDE=https://xwhub.cn,https://www.xwhub.cn \
+SERVER_PUBLIC_BASE_URL_OVERRIDE=https://www.xwhub.cn \
+  CORS_ALLOWED_ORIGINS_OVERRIDE=https://xwhub.cn,https://www.xwhub.cn \
   PERSISTENT_ROOT=/srv/my-first-expo-app-shared PREVIOUS_APP_ROOT="$current" \
   PUBLIC_FRONTEND_URL=https://www.xwhub.cn APP_ROOT="$candidate" SKIP_GIT_UPDATE=1 \
   PREBUILT_WEB=1 PREBUILT_GO=1 BUILD_WEB="$web" BUILD_EMAIL="$email" DEPLOY_COMMIT="$sha" BRANCH=main \

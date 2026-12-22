@@ -2,6 +2,7 @@ const { formatCNY } = require("../../../utils/score-format");
 const { seatAvatar } = require("./avatars");
 const { betView, ruleFor } = require("./betting");
 const { assetUrl } = require("../../../utils/online-assets");
+const { turnClock } = require("../shared/turn-reminder");
 const seats = {
   2: [[50, 3]],
   3: [
@@ -168,6 +169,24 @@ function roundDetail(h) {
     bonuses: h.events.filter((e) => e.kind === "bonus" || e.kind === "transfer"),
   };
 }
+function handResult(h) {
+  const result = roundDetail(h);
+  // 一局可以发多份喜钱，收付相抵后个人喜钱甚至为零。按发放事件逐笔展示，净分沿用服务端结算。
+  result.awards = result.bonuses
+    .filter(e => e.kind === "bonus" && e.amount > 0 && h.players[e.seat] && h.players.length > 1)
+    .map(e => ({
+      kind: e.bonus, name: h.players[e.seat].name, amount: e.amount, each: e.amount / (h.players.length - 1),
+    }));
+  result.transfers = result.bonuses.filter(e => e.kind === "transfer");
+  return result;
+}
+
+function pollStatus(poll, i, rematch) {
+  if (poll.yes.includes(i)) return "已同意";
+  if (poll.no === i) return rematch ? "不继续" : "不同意";
+  return rematch && poll.no >= 0 ? "未回应" : "待回应";
+}
+
 function waitingView(room, totals) {
   const { viewer, rematch } = room;
   const people = (room.waiting || []).map((p, i) => ({ ...p, ...seatAvatar(p), order: i + 1 }));
@@ -234,14 +253,7 @@ function project(room) {
     cards: cards(p.cards),
     balance: (settledNet.get(p.id) || 0) + (ended ? 0 : p.net),
     acting: !h.vote && h.turn === i,
-    status:
-      poll && !(h.vote && p.out)
-        ? poll.yes.includes(i)
-          ? "已同意"
-          : poll.no === i
-            ? "不同意"
-            : "待回应"
-        : p.out || p.last,
+    status: poll && !(h.vote && p.out) ? pollStatus(poll, i, rematch) : p.out || p.last,
   }));
   const mine = wait.viewer ? { i: -1, seen: false, acting: false, out: "" } : players[me];
   mine.tier = mine.kind === "豹子" || mine.kind === "顺金" ? "gold" : mine.kind === "金花" ? "jade" : "";
@@ -257,7 +269,8 @@ function project(room) {
   const dealerId = previous?.players[previous.winners[0]]?.id;
   const dealer = Math.max(0, players.findIndex((player) => player.id === dealerId));
   const prepared = rematch ? wait.nextSeats.filter(p => p.ready).map(p => ({ ...p, status: "已准备" })) : [];
-  const responders = rematch ? players.concat(wait.invited, prepared) : active;
+  const guests = wait.invited.concat(prepared);
+  const responders = rematch ? players.concat(guests) : active;
   data.hand = {
     number: h.number,
     dealer,
@@ -277,7 +290,7 @@ function project(room) {
     proposed: h.proposed,
     targets,
     status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",
-    result: ended ? roundDetail(h) : null,
+    result: ended ? handResult(h) : null,
     next: ended ? players[nextSeat(h.winners[0], players.length)].name : "",
     vote: !!h.vote,
     rematch: !!rematch,
@@ -288,6 +301,7 @@ function project(room) {
           deadline: poll.deadline || 0,
           yes: poll.yes.length + (rematch?.accepted?.length || 0) + prepared.length,
           people: responders,
+          guests,
           declined: poll.no >= 0 ? players[poll.no].name : "",
           canReply: wait.viewer
             ? wait.invitedMe && !wait.ready
@@ -298,12 +312,10 @@ function project(room) {
   return data;
 }
 function countdown(deadline, now) {
-  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const { left, progress } = turnClock(deadline, now);
   return {
-    left,
+    left, progress,
     urgency: !left ? "expired" : left <= 3 ? "last" : left <= 6 ? "warn" : left <= 10 ? "steady" : "normal",
-    // 进度条用一秒走到目标宽度，显示「1 秒」时应开始走向零。
-    progress: left >= 30 ? 100 : (Math.max(0, left - 1) * 100) / 30,
   };
 }
 module.exports = { project, preview, roundDetail, countdown, score, nextSeat };

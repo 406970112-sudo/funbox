@@ -244,7 +244,6 @@ test("两行分页每页六条快捷语或十个带短名的表情，筛选后�
   const d = page.data;
   page.openTableChat();
   await flush();
-  page.toggleChatAutoClose();
   assert.equal(d.chatAutoClose, false);
   const items = () => d.chatPages.flatMap(p => p.items);
   const category = category => page.changeChatCategory({ currentTarget: { dataset: { category } } });
@@ -291,7 +290,6 @@ test("速发与聊天共享个人成功次数，分别排序、同次数最近�
   page.api.userId = "user-A";
   page.openTableChat();
   await flush();
-  page.toggleChatAutoClose();
   const pick = (index, type) => page.pickChatItem({ currentTarget: { dataset: { index, type } } });
   for (const index of [10, 10, 7, 8, 13]) await pick(index, "quick");
   page.changeChatTab({ currentTarget: { dataset: { tab: "stickers" } } });
@@ -483,9 +481,13 @@ test("速发浮条、发后回桌、+1跟发、长按预览、@牌友与按住�
   assert.equal(d.chatDanmaku.at(-1).canEcho, true);
   await page.echoChatMessage({ currentTarget: { dataset: { id: 2 } } });
   assert.equal(calls.at(-1).phraseId, 8);
-  // 面板内发后自动回桌开关默认开启
+  // 默认留在聊天，显式选择发后回桌才关闭。
   page.openTableChat();
   await flush();
+  assert.equal(d.chatAutoClose, false);
+  await page.pickChatItem({ currentTarget: { dataset: { index: 1, type: "quick" } } });
+  assert.equal(d.chatOpen, true);
+  page.toggleChatAutoClose();
   assert.equal(d.chatAutoClose, true);
   await page.pickChatItem({ currentTarget: { dataset: { index: 1, type: "quick" } } });
   assert.equal(d.chatOpen, false);
@@ -529,7 +531,48 @@ test("速发浮条、发后回桌、+1跟发、长按预览、@牌友与按住�
   assert.equal(d.chatOpen, true);
 });
 
-test("轮到自己时脉搏条柔和提醒并保留草稿，倒计时不足5秒或表决时收起，弱网失败支持就地重发", async t => {
+test("速发面板跨回合保留，发后回桌只关闭本次发送所在的聊天", async t => {
+  const { page, room } = setup(t);
+  const d = page.data;
+  page.sync = () => {};
+  page.openChatQuickDock();
+  page.receive({ ...room, version: 6, hand: { ...room.hand, turn: room.me, deadline: Date.now() + 6000 } });
+  t.mock.timers.tick(1000);
+  page.tick();
+  assert.equal(d.left, 5);
+  assert.equal(d.chatQuickOpen, true);
+  page.dismissChatQuickDock();
+  page.openTableChat();
+  page.chatKeyboardChange({ type: "focus", detail: { height: 270 } });
+  page.editChat(input("第一条"));
+  await page.sendChatText();
+  assert.equal(d.chatOpen, true);
+  assert.equal(d.chatKeyboard, 270);
+  page.toggleChatAutoClose();
+  page.editChat(input("发完回桌"));
+  await page.sendChatText();
+  assert.equal(d.chatOpen, false);
+  page.openTableChat();
+  assert.equal(d.chatAutoClose, true);
+  let finish;
+  page.api.send = () => new Promise(resolve => { finish = resolve; });
+  page.editChat(input("慢消息"));
+  const pending = page.sendChatText();
+  page.dismissTableChat();
+  page.openTableChat();
+  finish({ messages: [] });
+  await pending;
+  assert.equal(d.chatOpen, true);
+  page.editChat(input("再发一条"));
+  const next = page.sendChatText();
+  page.editChat(input("新草稿"));
+  finish({ messages: [] });
+  await next;
+  assert.equal(d.chatOpen, true);
+  assert.equal(d.chatDraft, "新草稿");
+});
+
+test("轮到自己和最后五秒都保留聊天、输入焦点与草稿，表决时收起，弱网支持重发", async t => {
   const { page, room, pulse } = setup(t);
   const d = page.data;
   page.receive(pulse([row(1)]));
@@ -538,20 +581,34 @@ test("轮到自己时脉搏条柔和提醒并保留草稿，倒计时不足5秒�
   assert.equal(d.chatMeta[1].showRound, true);
   assert.equal(d.chatMeta[1].round, 1);
   page.editChat(input("等我一下"));
+  page.chatKeyboardChange({ type: "focus", detail: { height: 270 } });
   page.receive({ ...room, version: 6, hand: { ...room.hand, turn: 2 } });
   assert.equal(d.chatOpen, true);
   assert.equal(d.chatPulse.myTurn, false);
-  // 轮到自己时不突然闪退，而是通过脉搏条醒目提醒
+  // 轮到自己时只更新标题栏，不打断输入。
   page.receive({ ...room, version: 7, hand: { ...room.hand, turn: 1, deadline: Date.now() + 25000 } });
   assert.equal(d.chatOpen, true);
   assert.equal(d.chatPulse.myTurn, true);
   assert.equal(d.chatDraft, "等我一下");
-  // 倒计时进入最后 5 秒自动安全收起，草稿仍保留
-  t.mock.timers.tick(21000);
+  assert.equal(d.chatPulse.statusText, "轮到你了");
+  t.mock.timers.tick(20000);
   page.tick();
-  assert.equal(d.chatOpen, false);
+  assert.equal(d.left, 5);
+  assert.equal(d.chatOpen, true);
+  assert.equal(d.chatKeyboard, 270);
+  assert.equal(d.chatFocus, true);
+  page.glanceTable();
+  assert.equal(d.chatGlance, true);
+  page.endGlanceTable();
+  assert.equal(d.chatFocus, true);
   assert.equal(d.chatDraft, "等我一下");
+  page.dismissTableChat();
   page.openTableChat();
+  await flush();
+  t.mock.timers.tick(1000);
+  page.tick();
+  assert.equal(d.chatOpen, true);
+  assert.equal(d.chatDraft, "等我一下");
   page.receive({ ...room, version: 8, hand: { ...room.hand, vote: { id: 8, yes: [0], no: -1 } } });
   assert.equal(d.chatOpen, false);
   assert.equal(d.sheet, "poll");
@@ -668,6 +725,11 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
   assert.match(chat, /chat-quick-dock/);
   assert.match(chat, /chat-danmaku/);
   assert.match(chat, /chat-pulse/);
+  assert.match(chat, /chat-pulse-urgent/);
+  assert.match(chat, /chat-pulse-go[^>]*>回牌桌/);
+  assert.doesNotMatch(chat, /wx:else[^>]*bindtouchstart="glanceTable"/);
+  assert.match(css, /--chat-head:46px/);
+  assert.match(css, /--chat-head:44px/);
   assert.match(chat, /chat-echo-btn/);
   assert.match(chat, /adjust-position="{{false}}"/);
   assert.match(chat, /<swiper .*chat-pages/);

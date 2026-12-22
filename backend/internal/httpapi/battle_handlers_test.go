@@ -260,7 +260,7 @@ func TestBattleHostSeesAccountAvatars(t *testing.T) {
 	}
 	preset := func(token, id string) string {
 		t.Helper()
-		jpeg, err := os.ReadFile(filepath.Join("..", "..", "..", "miniprogram", "assets", "avatars", id+".jpg"))
+		jpeg, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "assets", "avatars", id+".jpg"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -81,8 +81,6 @@
 .h-pot image {width:min(13vw,7vh);height:min(10vw,5.8vh);margin-left:-5vw}
 .h-community {top:46.5%}
 .h-action-tip {top:58.6%;font-size:min(3.4vw,1.9vh);font-weight:650;color:white;max-width:60vw;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #15479c;line-height:2.1;padding:0 10rpx}
-.h-action-tip.prop-higher {top:calc(46.5% + var(--public)*.695 + 11px);min-height:0;height:20px;line-height:20px}
-.h-action-tip.prop-hidden {visibility:hidden}
 .h-action-tip text:not(:empty) {color:#ffe498;margin-right:10rpx}
 .h-faces {display:flex;justify-content:center;align-items:center;gap:calc(var(--face)*.105);flex:none}
 .h-card {display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(165deg,#fff,#fbfcff);box-sizing:border-box;width:var(--face);height:calc(var(--face)*1.39);font-family:Arial,sans-serif;font-weight:800;font-size:calc(var(--face)*.47);line-height:1.07;color:#172448;box-shadow:0 4rpx 7rpx #10295f40;border-radius:calc(var(--face)*.13)}
@@ -115,11 +113,16 @@
 .holdem .dock {position:relative;flex:none;margin-top:10rpx}
 .h-self {display:flex;align-items:center;gap:16rpx;height:clamp(56px,8.9vh,82px);font-size:28rpx;font-weight:680}
 .h-self .mini {width:min(11vw,6vh);height:min(11vw,6vh)}
+.h-profile,.h-status,.h-metrics {flex:1;min-width:0}
+.h-profile {flex:1.35;display:flex;align-items:center;gap:12rpx}
+.h-profile .h-player-name {display:flex;align-items:baseline;gap:6rpx}
+.h-profile .h-nickname {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.h-profile .tiny {flex:none;white-space:nowrap}
+.is-my-turn .h-profile .mini {border-color:#ffe88f;box-shadow:0 0 0 4rpx #ffdb62,0 4rpx 12rpx #19366522}
 .h-grow {flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
-.h-status,.h-metrics {font-size:24rpx;line-height:1.48;white-space:nowrap;text-align:center;min-width:120rpx}
-.h-status {color:var(--blue);border-radius:18rpx;background:#edf3ff;padding:6rpx 14rpx}
-.h-status.minus {background:#ffede8;color:#c13432}
-.h-metrics {text-align:right;color:#52678a}
+.h-status,.h-metrics {font-size:26rpx;line-height:1.4;white-space:nowrap;text-align:center}
+.h-metrics {flex:.9}
+.h-metrics view {font-size:22rpx;color:#52678a}
 .holdem .dock .actions {display:flex}
 .holdem .dock .actions button {flex:1.08;min-width:0;white-space:nowrap;padding:0 12rpx}
 .holdem .dock .actions .primary {flex:1.4}

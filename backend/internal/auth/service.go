@@ -53,6 +53,7 @@ type Store interface {
 	List(context.Context, user.ListOptions) (user.ListResult, error)
 	ListRoleChangesByUserID(context.Context, string, int, int) (user.RoleChangeListResult, error)
 	UpdateAvatar(context.Context, string, string) (user.User, string, error)
+	RememberAvatarPreset(context.Context, string, string, string) error
 	UpdateDisplayName(context.Context, string, string) (user.User, error)
 	UpdateBirthday(context.Context, string, string) (user.User, error)
 	UpdatePasswordHash(context.Context, string, string) (user.User, error)
@@ -357,6 +358,10 @@ func (s *Service) UpdateBirthday(
 		}
 	}
 	return s.store.UpdateBirthday(ctx, userID, normalized)
+}
+
+func (s *Service) RememberAvatarPreset(ctx context.Context, id, file, preset string) error {
+	return s.store.RememberAvatarPreset(ctx, id, file, preset)
 }
 
 func (s *Service) UpdateAvatar(

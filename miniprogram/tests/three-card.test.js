@@ -221,7 +221,8 @@ test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后�
   const actions = markup => [...markup.matchAll(/<button\b[^>]*data-sheet="(\w+)"[^>]*bindtap="open"/g)].map(m => m[1]);
   assert.deepEqual(actions(bar), ["scores"]);
   assert.match(bar, /bindtap="toggleMore"/);
-  assert.deepEqual(actions(menu), ["history", "rules", "propose", "rate"]);
+  assert.deepEqual(actions(menu), ["history", "previous", "rules", "propose", "rate"]);
+  assert.match(menu, /wx:if="{{previousHand && !hand.vote}}" class="menu-link" data-sheet="previous"/);
   assert.match(menu, /wx:if="{{hand.canVote && left}}" class="menu-link" data-sheet="propose"/);
   assert.match(menu, /<button wx:if="{{host}}"[^>]*data-sheet="rate"/);
   const open = sheet => {
@@ -323,22 +324,24 @@ function rematchRoom(n = 3) {
 
 const reply = value => ({ currentTarget: { dataset: { reply: value } } });
 
-test("3～8 人收到续局邀请，同意成功后回到牌桌，进度更新和重进都不再自动弹窗", async t => {
+test("3～8 人续局始终用本局结果，同意后仍可阅读，手动关闭和重进不再自动弹窗", async t => {
   for (let n = 3; n <= 8; n++) {
     const page = mountBattle(t);
     const room = rematchRoom(n);
     page.receive(room);
-    assert.equal(page.data.sheet, "poll");
+    assert.equal(page.data.sheet, "result");
     assert.equal(page.data.hand.poll.people.length, n);
+    assert.deepEqual(page.data.hand.players.map(p => p.status), ["已同意", ...Array(n - 1).fill("待回应")]);
     assert.equal(page.data.hand.next, "牌友" + (n - 1));
     const accepted = { ...room, version: 11, now: 6000, rematch: { ...room.rematch, yes: [0, 1] } };
     let finish;
     page.api.send = () => new Promise(resolve => { finish = resolve; });
     const sending = page.respond(reply("yes"));
-    assert.equal(page.data.sheet, "poll");
+    assert.equal(page.data.sheet, "result");
     finish(accepted);
     await sending;
-    assert.equal(page.data.sheet, "");
+    assert.equal(page.data.sheet, "result");
+    assert.equal(page.data.hand.players[1].status, "已同意");
     assert.equal(page.data.mode, "table");
     assert.equal(page.data.hand.poll.canReply, false);
     assert.equal(page.data.hand.poll.yes, 2);
@@ -346,14 +349,15 @@ test("3～8 人收到续局邀请，同意成功后回到牌桌，进度更新�
     const restored = mountBattle(t);
     restored.receive(accepted);
     assert.equal(restored.data.sheet, "");
+    page.dismiss();
     const progress = n > 3 ? { ...accepted.rematch, yes: [0, 1, 2] } : accepted.rematch;
     page.receive({ ...accepted, rematch: progress, version: 12, now: 7000 });
     assert.equal(page.data.sheet, "");
     assert.equal(page.data.hand.poll.yes, n > 3 ? 3 : 2);
-    page.open({ currentTarget: { dataset: { sheet: "poll" } } });
-    assert.equal(page.data.sheet, "poll");
+    page.open({ currentTarget: { dataset: { sheet: "result" } } });
+    assert.equal(page.data.sheet, "result");
     page.receive({ ...accepted, rematch: progress, version: 13, now: 8000 });
-    assert.equal(page.data.sheet, "poll");
+    assert.equal(page.data.sheet, "result");
     const next = game(n, 1);
     next.hand.number = 2;
     next.hand.deadline = 39000;
@@ -361,6 +365,111 @@ test("3～8 人收到续局邀请，同意成功后回到牌桌，进度更新�
     assert.equal(page.data.sheet, "");
     assert.equal(page.data.left, 30);
   }
+});
+
+test("收到邀请、同意推送和迟到的回执都不收起计分、给分或战绩，保留标签和牌面", t => {
+  const room = rematchRoom(4);
+  Object.assign(room.hand.players[1], { cards: [0, 1, 2], kind: "顺金", out: "弃牌" });
+  for (const panel of ["receipt", "history", "scores"]) {
+    const page = mountBattle(t);
+    page.receive({ ...room, version: 9, rematch: null });
+    const cards = page.data.hand.mine.cards;
+    page.toggleResult(waitEvent({ panel }));
+    if (panel === "scores") page.scoreTab(waitEvent({ tab: "rounds" }));
+    page.receive(room);
+    assert.equal(page.data.sheet, "result");
+    assert.equal(page.data.resultPanel, panel);
+    assert.equal(page.data.left, 30);
+    assert.deepEqual(page.data.hand.mine.cards, cards);
+    assert.equal(page.data.hand.mine.status, "待回应");
+    page.receive({ ...room, version: 11, now: 7000, rematch: { ...room.rematch, yes: [0, 1] } });
+    page.receive(room);
+    assert.equal(page.data.sheet, "result");
+    assert.equal(page.data.hand.mine.status, "已同意");
+    assert.equal(page.data.resultPanel, panel);
+    assert.equal(page.data.left, 28);
+    if (panel === "scores") {
+      assert.equal(page.data.scoreTab, "rounds");
+      page.detail(waitEvent({ n: 1 }));
+      page.goBack();
+      assert.equal(page.data.sheet, "result");
+      page.scoreTab(waitEvent({ tab: "players" }));
+      page.player(waitEvent({ id: 2 }));
+      page.detail(waitEvent({ n: 1 }));
+      page.goBack();
+      assert.equal(page.data.sheet, "person");
+      page.goBack();
+      assert.equal(page.data.sheet, "result");
+    }
+    page.toggleResult(waitEvent({ panel }));
+    assert.equal(page.data.resultPanel, "");
+  }
+});
+
+test("房主发起后留在本局结果，区分拒绝和未回应，重邀后不能用前一轮的按钮代答", t => {
+  const page = mountBattle(t);
+  const room = { ...rematchRoom(), me: 0 };
+  page.receive({ ...room, version: 9, rematch: null });
+  page.toggleResult(waitEvent({ panel: "history" }));
+  page.receive(room);
+  assert.equal(page.data.sheet, "result");
+  assert.equal(page.data.resultPanel, "history");
+  page.receive({ ...room, version: 11, rematch: { ...room.rematch, no: 2 } });
+  assert.deepEqual(page.data.hand.players.map(p => p.status), ["已同意", "未回应", "不继续"]);
+  assert.equal(page.data.hand.poll.declined, "牌友2");
+  assert.equal(page.data.sheet, "result");
+  const guest = mountBattle(t);
+  guest.receive({ ...room, me: 1, version: 12, rematch: { ...room.rematch, id: 12 } });
+  guest.send = () => assert.fail("不能回应旧邀请");
+  guest.respond(waitEvent({ reply: "yes", poll: 10 }));
+  guest.respond(waitEvent({ reply: "no", poll: 10 }));
+  assert.equal(guest.data.exitPoll, 0);
+});
+
+test("按事件逐笔展示喜钱，含半分、弃牌者和相互抵消的喜钱，净分不重复加减", () => {
+  const room = rematchRoom();
+  const empty = project(room).hand.result;
+  assert.deepEqual(empty.awards, []);
+  assert.deepEqual(empty.transfers, []);
+  room.hand.players[1].out = "弃牌";
+  for (const [seat, player] of room.members.entries()) {
+    room.hand.events.push({ kind: "bonus", seat, bonus: "顺金", amount: 5 });
+    for (const p of room.members.filter(p => p.id !== player.id)) {
+      room.hand.events.push({ kind: "transfer", text: p.name + " → " + player.name + " · 顺金喜钱 2.5 分" });
+    }
+  }
+  const { result, mine } = project(room).hand;
+  assert.deepEqual(result.awards, room.members.map(p => ({ kind: "顺金", name: p.name, each: 2.5, amount: 5 })));
+  assert.deepEqual(result.transfers, room.hand.events.filter(e => e.kind === "transfer"));
+  assert.equal(mine.bonusText, "0");
+  assert.equal(mine.net, room.hand.players[1].net);
+});
+
+test("下一局仅可回看同房间本人刚结束的可见结果，不复用邀请，轮到本人时让出操作区", t => {
+  const page = mountBattle(t);
+  const room = rematchRoom();
+  Object.assign(room.hand.players[0], { cards: [0, 1, 2], kind: "顺金" });
+  page.receive(room);
+  page.toggleResult(waitEvent({ panel: "scores" }));
+  const next = { ...game(3, 1), version: 11, now: 7000, records: room.records };
+  next.hand.number = 2;
+  page.receive(next);
+  assert.equal(page.data.resultPanel, "");
+  assert.equal(page.data.sheet, "");
+  const previous = page.data.previousHand;
+  assert.equal(previous.number, 1);
+  assert.equal(previous.poll, undefined);
+  assert.equal(previous.players[0].kind, "顺金");
+  assert.ok(previous.players[2].cards.every(c => !c.face));
+  page.open(waitEvent({ sheet: "previous" }));
+  assert.equal(page.data.sheet, "previous");
+  page.toggleResult(waitEvent({ panel: "receipt" }));
+  page.receive({ ...next, version: 12, hand: { ...next.hand, turn: 1 } });
+  assert.equal(page.data.sheet, "");
+  page.receive({ ...next, code: "123457", version: 13 });
+  assert.equal(page.data.previousHand, null);
+  page.open(waitEvent({ sheet: "previous" }));
+  assert.equal(page.data.sheet, "");
 });
 
 test("关掉续局弹窗不停止计时，同版本校时后仍按原截止时间同步退房", async t => {
@@ -412,9 +521,33 @@ test("续局截止后不能用旧按钮继续或提交退出确认，房主和�
       now: 32000, hand: null, rematch: null,
     });
     assert.equal(page.data.mode, "lobby");
-    assert.equal(page.data.sheet, "");
+    // 房主仍在阅读，保留只读结果。已同意且未打开结果的玩家不弹窗。
+    assert.equal(page.data.sheet, me === 0 ? "previous" : "");
     assert.equal(page.data.exitPoll, 0);
   }
+});
+
+test("同桌退出导致返回房间，仍在阅读的玩家保留只读明细，按原玩家而非新座次显示离开状态", t => {
+  const page = mountBattle(t);
+  const room = { ...rematchRoom(4), me: 2 };
+  page.receive(room);
+  page.toggleResult(waitEvent({ panel: "receipt" }));
+  page.respond(reply("no"));
+  page.receive({ ...room, version: 11, members: room.members.filter(p => p.id !== 2), me: 1, hand: null, rematch: null });
+  assert.equal(page.data.mode, "lobby");
+  assert.equal(page.data.sheet, "previous");
+  assert.equal(page.data.exitPoll, 0);
+  assert.equal(page.data.resultPanel, "receipt");
+  const previous = page.data.previousHand;
+  assert.equal(previous.interrupted, true);
+  assert.equal(previous.mine.id, 3);
+  assert.deepEqual(previous.players.map(p => p.status), ["已同意", "已离开", "未回应", "未回应"]);
+  page.send = () => assert.fail("续局已结束");
+  page.confirmRematchExit();
+  page.respond(reply("yes"));
+  page.dismiss();
+  assert.equal(page.data.previousHand, null);
+  assert.equal(page.data.sheet, "");
 });
 
 test("不继续先确认，返回邀请仍待回应，同桌同意后仍能确认且只退房一次", async t => {
@@ -439,7 +572,7 @@ test("不继续先确认，返回邀请仍待回应，同桌同意后仍能确�
   assert.deepEqual(events, []);
   assert.equal(page.data.exitPoll, 10);
   page.cancelRematchExit();
-  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.sheet, "result");
   assert.equal(page.data.hand.poll.canReply, true);
   assert.equal(page.data.exitPoll, 0);
   page.respond(reply("no"));
@@ -947,7 +1080,7 @@ test("改名换座回房仍累计原来的净分，汇总沿用最近昵称，�
 });
 
 test("本局结果固定玩家和手牌列，长昵称在头像旁单行省略", () => {
-  const result = read(table + "sheets.wxml").split("sheet === 'result'")[1].split('class="receipt"')[0];
+  const result = read(table + "fragments.wxml").split('name="hand-result"')[1].split('class="receipt"')[0];
   assert.match(result, /class="result-row line" wx:for="{{hand.players}}"/);
   assert.match(result, /<text class="result-name">{{item.name}}<\/text>/);
   const styles = read(table + "index.wxss");
@@ -956,6 +1089,21 @@ test("本局结果固定玩家和手牌列，长昵称在头像旁单行省略",
   const name = styles.match(/\.result-name\s*\{([^}]+)\}/)[1];
   for (const rule of ["min-width:0", "overflow:hidden", "white-space:nowrap", "text-overflow:ellipsis"])
     assert.ok(name.includes(rule), rule);
+});
+
+test("结果与续局共用同一滚动区，只有主动切换明细才改变滚动目标，回应区在滚动区外", () => {
+  const controls = read(table + "index.wxml");
+  const sheets = read(table + "sheets.wxml");
+  const result = read(table + "fragments.wxml").split('name="hand-result"')[1];
+  assert.match(controls, /hand.rematch}}" class="primary" data-sheet="result"[^>]*>.*回应邀请/);
+  assert.match(sheets, /scroll-into-view="[^"]*'result-' \+ resultPanel/);
+  assert.match(result, /class="row links" id="result-{{resultPanel}}"/);
+  assert.match(result, /<text class="result-name">[\s\S]*?is="reply-state" data="{{status:item.status}}"/);
+  assert.match(result, /class="reward bonus-strip" wx:for="{{hand.result.awards}}"/);
+  assert.match(result, /wx:if="{{hand.result.awards.length}}">　喜钱/);
+  assert.doesNotMatch(result, /本局无人满足喜钱条件|is="bonuses"/);
+  const footer = sheets.split("</scroll-view>").pop();
+  assert.match(footer, /sheet === 'result' && hand.rematch[\s\S]*?data-reply="yes" data-poll="{{hand.poll.id}}"/);
 });
 
 test("总结算的分享战绩栏吸底时沿用主题底色，保留底部安全区", () => {
@@ -1039,9 +1187,11 @@ test("赌神跟随累计净分首位，同分只标一人，全平不标，换�
   }
   const fragments = read(table + "fragments.wxml");
   assert.match(fragments, /wx:if="{{p.champion}}"[\s\S]*?champion-frame[\s\S]*?赌神/);
-  for (const file of ["fragments.wxml", "sheets.wxml"]) {
-    assert.match(read(table + file), /item.champion \? 'champion-row'[\s\S]*?is="ranked-player"/);
+  for (const name of ["amounts", "score-list"]) {
+    const list = fragments.split('name="' + name + '"')[1].split("</template>")[0];
+    assert.match(list, /item.champion \? 'champion-row'[\s\S]*?is="ranked-player"/);
   }
+  assert.match(read(table + "sheets.wxml"), /is="score-list"/);
   for (const file of ["index.wxml", "sheets.wxml"]) assert.match(read(table + file), /is="amounts"/);
 });
 
@@ -2749,7 +2899,8 @@ test("牌桌交互特效：行动光环、按钮按压态、牌型分级、封�
   assert.match(wxss, /\.battle:not\(\.motion-reduced\) \.acting \.portrait::before/);
   assert.match(countdownWxss, /\.battle:not\(\.motion-reduced\) \.board \.pot/);
   assert.match(countdownWxss, /\.battle:not\(\.motion-reduced\) \.dock\.is-my-turn::before/);
-  assert.match(countdownWxss, /\.battle:not\(\.motion-reduced\) \.dock\.warn \.clock-pill::after/);
+  assert.match(countdownWxss, /\.battle:not\(\.motion-reduced\) \.dock\.last \.clock-pill::after/);
+  assert.match(wxml, /hand\.mine\.acting && left <= 5 \? 'last'/);
   assert.match(effectsWxss, /\.battle:not\(\.motion-reduced\) \.flipping \.card-back-ghost/);
   assert.match(effectsWxss, /\.showdown:not\(\.verdict\) \.strike/);
   assert.match(effectsWxss, /\.verdict \.victory/);
@@ -2905,6 +3056,7 @@ test("房主能看到回房玩家，预留座位不重复邀请，已准备者�
   assert.equal(hand.players.length, 3);
   assert.equal(hand.poll.people.length, 4);
   assert.equal(hand.poll.people[3].id, back.id);
+  assert.deepEqual(hand.poll.guests.map(p => [p.id, p.status]), [[back.id, "已准备"]]);
   assert.equal(hand.poll.yes, 2);
   assert.equal(inviteFrom(page.onShareAppMessage().path), null);
 });
@@ -3013,11 +3165,14 @@ test("续局只弹给受邀候补，重连保持确认状态，确认后发牌�
   wx.showToast = o => notices.push(o.title);
   page.receive(end);
   assert.equal(page.data.sheet, "");
+  page.open(waitEvent({ sheet: "result" }));
+  assert.equal(page.data.sheet, "");
   page.confirmWaitExit();
   page.receive({ ...end, rematch: { ...poll, id: 11 }, version: 11 });
   assert.equal(page.data.waitExit, false);
   assert.equal(page.data.sheet, "poll");
   assert.equal(page.data.hand.poll.people.length, 6);
+  assert.deepEqual(page.data.hand.poll.guests.map(p => [p.id, p.status]), [[11, "已同意"], [24, "待回应"]]);
   assert.equal(page.data.hand.poll.yes, 2);
   page.dismiss();
   page.open(waitEvent({ sheet: "poll" }));
@@ -3043,6 +3198,7 @@ test("续局只弹给受邀候补，重连保持确认状态，确认后发牌�
   Object.assign(dealt.hand.players[5], viewer);
   page.receive({ ...dealt, now: 7000, version: 13, records: end.records, chatEnabled: true });
   assert.equal(page.data.me, 5);
+  assert.equal(page.data.previousHand, null);
   assert.equal(page.data.chatReady, true);
   assert.equal(page.data.hand.mine.balance, -1);
   assert.equal(page.data.wait.viewer, false);

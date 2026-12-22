@@ -12,13 +12,15 @@ import (
 )
 
 type BoardPropEvent struct {
-	ID     int64  `json:"id"`
-	Seat   int    `json:"seat"`
-	Target int    `json:"target"`
-	PropID string `json:"propId"`
-	At     int64  `json:"at"`
+	ReplyTo int64  `json:"propReplyTo,omitempty"`
+	ID      int64  `json:"id"`
+	Seat    int    `json:"seat"`
+	Target  int    `json:"target"`
+	PropID  string `json:"propId"`
+	At      int64  `json:"at"`
 }
 type PropRequest struct {
+	ReplyTo                        int64
 	Game, Room, Actor, ID, Request string
 	Epoch                          int64
 	Target                         *int
@@ -133,6 +135,48 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 	return p, nil
 }
 
+// A reply references one unconsumed, opposite-direction event in the same
+// room and seating epoch. Check before charging, including on the commit pass.
+var propCounters = map[string]string{
+	"egg": "tomato", "bomb": "shield", "rose": "heart", "cheers": "cheers",
+	"chicken": "cage", "slipper": "pan", "storm": "umbrella", "splash": "ice",
+}
+var ErrPropReply = errors.New("prop_reply_expired")
+
+func (c PropRequest) checkReply(ctx context.Context, tx *sql.Tx, table, where string, args []any, p propSeat, now int64) error {
+	if c.ReplyTo == 0 {
+		if c.ID == "heart" {
+			return ErrPropReply
+		}
+		return nil
+	}
+	if c.ReplyTo < 1 || c.ReplyTo > *c.After {
+		return ErrPropReply
+	}
+	var from string
+	var at int64
+	err := tx.QueryRowContext(ctx, "SELECT prop_id,sent_at FROM "+table+" WHERE "+where+
+		" AND seq=? AND seat=? AND target_seat=? AND prop_reply_to=0", append(args, c.ReplyTo, p.target, p.seat)...).Scan(&from, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrPropReply
+	}
+	if err != nil {
+		return err
+	}
+	if at > now || now-at > 10000 || propCounters[from] != c.ID || (c.ID == "heart" && *c.Price != 0) {
+		return ErrPropReply
+	}
+	var used bool
+	err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+table+" WHERE "+where+" AND prop_reply_to=?)", append(args, c.ReplyTo)...).Scan(&used)
+	if err != nil {
+		return err
+	}
+	if used {
+		return ErrPropReply
+	}
+	return nil
+}
+
 // A nil commit performs a read-only preflight. Both passes check the current
 // roster, epoch, cursor and rate limits. No game state or timers are written.
 func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, commit func(*sql.Tx) error) (out PropResult, err error) {
@@ -169,6 +213,9 @@ func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, comm
 	if !read {
 		room := c.Game + ":" + c.Room
 		fp := fmt.Sprintf("%d/%d/%d/%s/%d", c.Epoch, p.seat, p.target, c.ID, *c.Price)
+		if c.ReplyTo != 0 {
+			fp += fmt.Sprintf("/reply/%d", c.ReplyTo)
+		}
 		var prior, ref string
 		err = tx.QueryRowContext(ctx, "SELECT fingerprint,room FROM prop_receipts WHERE actor=? AND request_id=?", c.Actor, c.Request).Scan(&prior, &ref)
 		switch {
@@ -178,6 +225,9 @@ func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, comm
 			}
 			out.Replay = true
 		case errors.Is(err, sql.ErrNoRows):
+			if err = c.checkReply(ctx, tx, table, where, args, p, now); err != nil {
+				return
+			}
 			var last int64
 			var count int
 			err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sent_at),0),COUNT(CASE WHEN sent_at>? THEN 1 END)
@@ -203,11 +253,11 @@ func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, comm
 			out.Sequence++
 			switch c.Game {
 			case "battle":
-				_, err = tx.ExecContext(ctx, `INSERT INTO battle_chat(code,epoch,seq,seat,request_id,body,sticker,sent_at,target_seat,prop_id) VALUES(?,?,?,?,?,'',0,?,?,?)`, c.Room, c.Epoch, out.Sequence, p.seat, c.Request, now, p.target, c.ID)
+				_, err = tx.ExecContext(ctx, `INSERT INTO battle_chat(code,epoch,seq,seat,request_id,body,sticker,sent_at,target_seat,prop_id,prop_reply_to) VALUES(?,?,?,?,?,'',0,?,?,?,?)`, c.Room, c.Epoch, out.Sequence, p.seat, c.Request, now, p.target, c.ID, c.ReplyTo)
 			case "holdem":
-				_, err = tx.ExecContext(ctx, `INSERT INTO holdem_chat(room_id,epoch,seq,member_id,seat,request_id,body,sticker,sent_at,target_seat,prop_id) VALUES(?,?,?,?,?,?,'',0,?,?,?)`, c.Room, c.Epoch, out.Sequence, p.member, p.seat, c.Request, now, p.target, c.ID)
+				_, err = tx.ExecContext(ctx, `INSERT INTO holdem_chat(room_id,epoch,seq,member_id,seat,request_id,body,sticker,sent_at,target_seat,prop_id,prop_reply_to) VALUES(?,?,?,?,?,?,'',0,?,?,?,?)`, c.Room, c.Epoch, out.Sequence, p.member, p.seat, c.Request, now, p.target, c.ID, c.ReplyTo)
 			default:
-				_, err = tx.ExecContext(ctx, `INSERT INTO board_props VALUES(?,?,?,?,?,?,?)`, c.Room, out.Sequence, p.seat, p.target, c.ID, c.Request, now)
+				_, err = tx.ExecContext(ctx, `INSERT INTO board_props(code,seq,seat,target_seat,prop_id,request_id,sent_at,prop_reply_to) VALUES(?,?,?,?,?,?,?,?)`, c.Room, out.Sequence, p.seat, p.target, c.ID, c.Request, now, c.ReplyTo)
 			}
 			if err != nil {
 				return
@@ -229,14 +279,14 @@ func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, comm
 		out.Messages, err = p.holdem.messages(ctx, tx, HoldemCommand{BattleCommand: BattleCommand{VoiceEpoch: c.Epoch, ChatAfter: c.After}})
 	default:
 		var rows *sql.Rows
-		rows, err = tx.QueryContext(ctx, "SELECT seq,seat,target_seat,prop_id,sent_at FROM board_props WHERE code=? AND seq>? ORDER BY seq", c.Room, *c.After)
+		rows, err = tx.QueryContext(ctx, "SELECT seq,seat,target_seat,prop_id,sent_at,prop_reply_to FROM board_props WHERE code=? AND seq>? ORDER BY seq", c.Room, *c.After)
 		if err != nil {
 			return
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var e BoardPropEvent
-			if err = rows.Scan(&e.ID, &e.Seat, &e.Target, &e.PropID, &e.At); err != nil {
+			if err = rows.Scan(&e.ID, &e.Seat, &e.Target, &e.PropID, &e.At, &e.ReplyTo); err != nil {
 				return
 			}
 			out.Props = append(out.Props, e)

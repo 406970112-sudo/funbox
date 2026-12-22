@@ -85,6 +85,66 @@ async function featureList(features, routes = {}) {
 
 const ids = items => items.map(item => item.id);
 
+test("广告入口独有字段支持搜索、模拟、校验、单独调价和关闭保留参数", async () => {
+  const ad = entry("rewarded-ad", "看广告领积分", {
+    enabled: false, audience: "mini_admin", placements: ["points"], visiblePlacements: ["points"],
+    rewardedAd: { adUnitId: "", reward: 50, dailyLimit: 3, cooldownSeconds: 60 },
+  });
+  const writes = [];
+  const { page, env } = await featureList([ad, entry("notebook", "笔记本")], {
+    "PUT /mini-admin/features/rewarded-ad": ({data}) => {
+      writes.push(data);
+      return { feature: { ...ad, ...data, revision: data.revision + 1 } };
+    },
+  });
+  const open = event({id: ad.id});
+  page.editSearch(event({}, {value:"广告位"}));
+  assert.deepEqual(ids(page.data.items), [ad.id]);
+  page.toggleFeature(open);
+  assert.equal(page.data.sheet, "settings");
+  assert.equal(page.data.feature.audienceLabel, "仅小程序管理员");
+  const demo = page.previewAd();
+  env.confirm(); await demo;
+  assert.equal(page.data.previewCount,1);
+  assert.equal(page.data.changed,false);
+  page.changeEnabled(event({}, {value:true}));
+  assert.match(page.data.adError,/广告位/);
+  await page.publish();
+  assert.equal(writes.length,0);
+  const input = (key,value) => page.editAd(event({key},{value}));
+  input("adUnitId"," adunit-12345678 ");
+  input("reward","1.25");
+  assert.match(page.data.adError,/每次奖励/);
+  input("reward","80");
+  input("dailyLimit","0");
+  assert.match(page.data.adError,/每日上限/);
+  input("dailyLimit","5");
+  input("cooldownSeconds","0");
+  assert.equal(page.data.adError,"");
+  assert.equal(ad.rewardedAd.reward,50);
+  page.changeAudience(event({audience:"signed_in"}));
+  let publish = page.publish();
+  env.confirm(); await publish;
+  assert.deepEqual(writes[0].rewardedAd,{adUnitId:"adunit-12345678",reward:80,dailyLimit:5,cooldownSeconds:0});
+  assert.equal(writes[0].audience,"signed_in");
+  page.openSettings(open);
+  input("reward","99");
+  page.resetDraft();
+  assert.equal(page.data.draft.rewardedAd.reward,80);
+  input("reward","99");
+  publish=page.publish();
+  env.confirm(); await publish;
+  assert.equal(writes[1].rewardedAd.reward,99);
+  const disable=page.toggleFeature(open);
+  env.confirm(); await disable;
+  assert.equal(writes[2].enabled,false);
+  assert.deepEqual(writes[2].rewardedAd,writes[1].rewardedAd);
+  page.openSettings(event({id:"notebook"}));
+  assert.equal(page.data.draft.rewardedAd,undefined);
+  assert.ok(!ids(page.data.audiences).includes("mini_admin"));
+  assert.ok(!env.requests.some(r=>r.route.includes("/points/ad/")));
+});
+
 test("feature rows reuse the packaged entry icons and seeded artwork on light card backgrounds", async () => {
   const fs = require("node:fs");
   const path = require("node:path");
@@ -1014,12 +1074,260 @@ test("互动道具权限、上架计数、差异确认和价格提交", async ()
   assert.deepEqual(work.data.modules.map(m=>[m.id,m.badge]),[["props","7/8 已上架"]]);
   work.openModule(event({id:"props"}));assert.equal(env.navigation[0],"/packages/admin/props/index");
   const page=createPage("props");await page.onShow();
-  page.focus(event({row:0,field:"usePrice"}));
-  page.update(event({price:5}));
-  page.update(event({field:"burstLimit"},{value:"4"}));
+  const tap = (action, data = {}) => page.tap(event({ action, ...data }));
+  assert.equal(page.data.sections[0].rows[0].icon.src, "props-icons");
+  tap("view");
+  tap("price", { id: "tomato", key: "usePrice" });
+  tap("quick", { value: 5 });
+  tap("header");
+  tap("frequency");
+  page.editorInput(event({key:"burstLimit"},{value:"4"}));
+  tap("apply");
   assert.ok(page.data.changed);
-  const first=page.save();env.confirm(false);await first;
+  tap("review");
+  assert.deepEqual(page.data.review.map(g => g.key), ["burstLimit", "usePrice"]);
+  tap("close");
   assert.ok(!env.requests.some(r=>r.method==="PUT"));
-  const next=page.save();env.confirm();await next;
+  tap("review");
+  await tap("publish");
   assert.equal(page.data.changed,false);assert.equal(page.data.revision,3);
+});
+
+async function propDirectory() {
+  const real = ["tomato", "cappuccino", "rose", "egg", "splash", "bomb", "cheers", "chicken"];
+  const { item } = require("../utils/table-props");
+  const config = {
+    revision: 7, settings: { cooldownMs: 800, burstWindowSec: 5, burstLimit: 3 },
+    items: Array.from({ length: 48 }, (_, i) => ({
+      id: real[i] || "test-" + i, name: real[i] ? item(real[i]).name : "样例" + (i + 1),
+      number: i + 1, groupName: i < 8 ? "经典互动" : "组" + Math.floor(i / 8),
+      sortOrder: i + 1, enabled: i % 4 !== 3, unlockPrice: i % 2 ? 10 : 0, usePrice: i % 3,
+    })),
+  };
+  const env = harness({
+    "GET /mini-admin/session": { permissions: ["props.manage"] },
+    "GET /mini-admin/props": config,
+    "PUT /mini-admin/props": ({ data }) => {
+      const after = { ...data, revision: 8, items: data.items.map(p => ({
+        ...config.items.find(original => original.id === p.id), ...p,
+      })) };
+      return { ...after, changes: [{ before: config, after, at: 1700000000000, operatorId: accountId }] };
+    },
+  });
+  const page = createPage("props");
+  await page.onShow();
+  return { page, env, config, data: page.data, tap: (action, fields) => page.tap(event({ action, ...fields })),
+    search: value => page.editSearch(event({}, { value })),
+    input: (key, value) => page.editorInput(event({ key }, { value })) };
+}
+
+test("互动道具按分组展示，筛选后的整组设置只修改命中的道具", async () => {
+  const { page, data, tap, input, search, config } = await propDirectory();
+  assert.equal(data.sections.length, 6);
+  assert.equal(data.sections[1].rows[0].icon, null);
+  assert.deepEqual(data.tabs.map(t => t.count), [48, 36, 12, 0]);
+  tap("groups");
+  tap("collapse", { value: true });
+  assert.ok(data.sections.every(s => s.closed));
+  tap("fold", { name: "经典互动" });
+  assert.equal(data.sections.filter(s => !s.closed).length, 1);
+  tap("group", { name: "经典互动" });
+  tap("fee", { value: 3 });
+  tap("status", { value: 2 });
+  assert.deepEqual(ids(data.sections[0].rows), ["egg", "chicken"]);
+  tap("whole", { name: "经典互动" });
+  assert.deepEqual(data.editor.ids, ["egg", "chicken"]);
+  assert.equal(data.editor.pending, false);
+  input("usePrice", "10001");
+  tap("apply");
+  assert.match(data.warning, /单次消耗/);
+  assert.equal(data.changed, false);
+  input("usePrice", "0");
+  tap("editorState", { value: 1 });
+  tap("apply");
+  assert.equal(data.count, 0);
+  assert.equal(data.changeCount, 3);
+  assert.equal(data.items[7].unlockPrice, 10);
+  assert.equal(data.items[7].usePrice, 0);
+  assert.equal(data.items[5].usePrice, config.items[5].usePrice);
+  tap("reset");
+  tap("status", { value: 3 });
+  assert.deepEqual(ids(data.sections[0].rows), ["egg", "chicken"]);
+  tap("undo");
+  assert.equal(data.changed, false);
+  tap("reset");
+  search("咖啡");
+  assert.equal(data.sections[0].rows[0].id, "cappuccino");
+  search("#01");
+  assert.equal(data.count, 1);
+  tap("prop", { id: "tomato" });
+  page.editorFocus(event({ key: "unlockPrice" }));
+  page.keyboardChange(event({}, { height: 260 }));
+  assert.equal(data.formAnchor, "field-unlockPrice");
+  tap("quick", { value: 20 });
+  tap("apply");
+  assert.equal(data.items[0].unlockPrice, 20);
+  assert.equal(data.keyboard, 0);
+});
+
+test("互动道具跨组选择、移除、合并改价与分组，核对后按字段撤销并发布", async () => {
+  const { page, data, tap, input, search, env } = await propDirectory();
+  tap("batch");
+  tap("whole", { name: "经典互动" });
+  tap("group", { name: "组3" });
+  search("26");
+  tap("all");
+  assert.equal(data.selected.length, 9);
+  tap("selected");
+  assert.equal(data.chosen.length, 9);
+  tap("remove", { id: "chicken" });
+  tap("close");
+  tap("reset");
+  tap("batchSet");
+  assert.deepEqual(data.editor.summary, [{ name: "经典互动", count: 7 }, { name: "组3", count: 1 }]);
+  page.chooseGroup(event({}, { value: String(data.editor.groups.length - 1) }));
+  input("newName", "全部分组");
+  tap("apply");
+  assert.ok(data.warning);
+  input("newName", "组3");
+  tap("apply");
+  assert.match(data.warning, /已存在/);
+  input("newName", "礼物");
+  input("usePrice", "5");
+  tap("apply");
+  assert.equal(data.mode, "browse");
+  assert.equal(data.sections.find(s => s.name === "礼物").total, 8);
+  assert.equal(data.items[3].enabled, false);
+  assert.equal(data.items[7].groupName, "经典互动");
+  assert.equal(data.changeCount, 16);
+  tap("review");
+  assert.ok(data.review.every(g => g.compact && !g.open));
+  tap("expand", { key: "groupName" });
+  assert.ok(data.review.find(g => g.key === "groupName").open);
+  tap("revert", { id: "bomb", key: "groupName" });
+  tap("revert", { key: "usePrice" });
+  assert.equal(data.changeCount, 7);
+  assert.equal(data.items[5].groupName, "经典互动");
+  await tap("publish");
+  const payload = env.requests.find(r => r.method === "PUT").data;
+  assert.equal(payload.items.length, 48);
+  assert.equal(payload.items.filter(p => p.groupName === "礼物").length, 7);
+  assert.ok(payload.items.every(p => !("icon" in p || "number" in p || "picked" in p)));
+  tap("history");
+  assert.equal(data.history[0].lines.length, 7);
+  assert.equal(data.history[0].lines[0].after, "礼物");
+});
+
+test("互动道具全局排序支持搜索定位、撤销与手柄拖动，编号固定", async () => {
+  const { page, data, tap, search } = await propDirectory();
+  tap("group", { name: "经典互动" });
+  tap("sort");
+  assert.equal(data.rows.length, 48);
+  search("#48");
+  assert.equal(data.rows[0].position, 48);
+  tap("move", { id: "test-47" });
+  page.typeTarget(event({}, { value: "0" }));
+  tap("place");
+  assert.ok(data.warning);
+  tap("target", { value: 1 });
+  tap("place");
+  assert.equal(data.rows[0].position, 1);
+  tap("finishSort");
+  assert.equal(data.items[0].number, 48);
+  assert.equal(data.items[0].sortOrder, 1);
+  assert.equal(data.group, "经典互动");
+  tap("undo");
+  tap("sort");
+  tap("shift", { id: "tomato", value: 1 });
+  tap("cancel");
+  assert.equal(data.items[0].id, "tomato");
+  tap("sort");
+  wx.createSelectorQuery = () => ({
+    in() { return this; }, select() { return this; }, boundingClientRect() {},
+    exec(done) { done([{ top: 200, bottom: 640 }, { height: 50 }]); },
+  });
+  page.dragStart({ ...event({ id: "tomato", index: 0 }), touches: [{ clientY: 260 }] });
+  page.dragMove({ touches: [{ clientY: 361 }] });
+  page.dragEnd();
+  assert.equal(data.rows[2].id, "tomato");
+  tap("finishSort");
+  tap("reset");
+  search("#01");
+  assert.equal(data.count, 1);
+  assert.equal(data.sections[0].rows[0].sortOrder, 3);
+  tap("review");
+  tap("revert", { key: "sortOrder" });
+  assert.equal(data.items[0].id, "tomato");
+  assert.equal(data.changed, false);
+});
+
+test("互动道具连续定价和版本冲突不会覆盖本地草稿，退出登录清空选择", async () => {
+  const { page, data, tap, env, config } = await propDirectory();
+  tap("view");
+  tap("price", { id: "tomato", key: "usePrice" });
+  page.typePrice(event({}, { value: "1.5" }));
+  tap("step", { value: 1 });
+  assert.equal(data.edit.id, "tomato");
+  page.cancelPrice();
+  assert.equal(data.changed, false);
+  tap("price", { id: "tomato", key: "usePrice" });
+  page.typePrice(event({}, { value: "8" }));
+  page.keyboardChange(event({}, { height: 245 }));
+  tap("step", { value: 1 });
+  assert.equal(data.edit.id, "cappuccino");
+  assert.equal(data.keyboard, 245);
+  tap("quick", { value: 0 });
+  assert.equal(data.keyboard, 0);
+  page.switchState(event({ id: "cappuccino" }, { value: false }));
+  assert.equal(data.changeCount, 3);
+  config.revision++;
+  await page.onShow();
+  assert.equal(data.revision, 7);
+  assert.equal(data.stale, true);
+  assert.equal(data.rows[0].usePrice, 8);
+  const first = tap("reload");
+  env.confirm(false);
+  await first;
+  assert.equal(data.changed, true);
+  const second = tap("reload");
+  env.confirm();
+  await second;
+  assert.equal(data.changed, false);
+  assert.equal(data.revision, 8);
+  tap("batch");
+  tap("all");
+  assert.equal(data.selected.length, 48);
+  env.setToken("");
+  await page.onShow();
+  assert.equal(data.denied, true);
+  assert.deepEqual(data.selected, []);
+  assert.deepEqual(data.items, []);
+});
+
+test("互动道具发布期间锁定编辑，服务端拒绝过期版本后取消刷新可继续核对", async () => {
+  const { page, data, tap, env } = await propDirectory();
+  tap("view");
+  tap("price", { id: "rose", key: "usePrice" });
+  tap("quick", { value: 10 });
+  assert.equal(data.rows[2].edited.usePrice, true);
+  tap("review");
+  const requests = [];
+  wx.request = options => requests.push(options);
+  const publishing = tap("publish");
+  tap("publish");
+  tap("revert", { id: "rose", key: "usePrice" });
+  assert.equal(requests.length, 1);
+  assert.equal(data.busy, true);
+  requests[0].success({ statusCode: 409, data: { error: "prop_config_changed" } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(data.stale, true);
+  env.confirm(false);
+  await publishing;
+  assert.equal(data.busy, false);
+  assert.equal(data.changed, true);
+  tap("review");
+  assert.equal(data.review[0].rows[0].after, "10积分");
+  tap("revert", { id: "rose", key: "usePrice" });
+  assert.equal(data.sheet, "");
+  assert.equal(data.changed, false);
 });

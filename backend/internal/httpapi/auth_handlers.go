@@ -64,15 +64,16 @@ type changePasswordRequest struct {
 }
 
 type authUserResponse struct {
-	AccountType string     `json:"accountType"`
-	WeChatBound bool       `json:"wechatBound"`
-	AvatarURL   string     `json:"avatarUrl"`
-	Birthday    string     `json:"birthday"`
-	CreatedAt   string     `json:"createdAt"`
-	DisplayName string     `json:"displayName"`
-	ID          string     `json:"id"`
-	Role        roles.Role `json:"role"`
-	Username    string     `json:"username"`
+	AccountType  string     `json:"accountType"`
+	WeChatBound  bool       `json:"wechatBound"`
+	AvatarURL    string     `json:"avatarUrl"`
+	AvatarPreset string     `json:"avatarPreset"`
+	Birthday     string     `json:"birthday"`
+	CreatedAt    string     `json:"createdAt"`
+	DisplayName  string     `json:"displayName"`
+	ID           string     `json:"id"`
+	Role         roles.Role `json:"role"`
+	Username     string     `json:"username"`
 }
 
 type sessionResponse struct {
@@ -100,7 +101,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, s.sessionResponse(session))
+	writeJSON(w, http.StatusCreated, s.sessionResponse(r.Context(), session))
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +117,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, s.sessionResponse(session))
+	writeJSON(w, http.StatusOK, s.sessionResponse(r.Context(), session))
 }
 
 func (s *Server) handleRecoveryQuestion(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +178,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(account)})
+	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(r.Context(), account)})
 }
 
 func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
@@ -210,7 +211,7 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		updated = next
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(updated)})
+	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(r.Context(), updated)})
 }
 
 func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -236,7 +237,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		s.writeAuthError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.sessionResponse(session))
+	writeJSON(w, http.StatusOK, s.sessionResponse(r.Context(), session))
 }
 
 func (s *Server) handleUploadAvatar(w http.ResponseWriter, r *http.Request) {
@@ -301,7 +302,7 @@ func (s *Server) handleUploadAvatar(w http.ResponseWriter, r *http.Request) {
 		_ = os.Remove(filepath.Join(s.cfg.Storage.AvatarDir, filepath.Base(previousAvatar)))
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(updated)})
+	writeJSON(w, http.StatusOK, map[string]any{"user": s.publicUser(r.Context(), updated)})
 }
 
 func (s *Server) handleServeAvatar(w http.ResponseWriter, r *http.Request) {
@@ -350,36 +351,40 @@ func contextWithAuthenticatedUser(ctx context.Context, account user.User) contex
 	return context.WithValue(ctx, authenticatedUserContextKey{}, account)
 }
 
-func (s *Server) sessionResponse(session auth.Session) sessionResponse {
+func (s *Server) sessionResponse(ctx context.Context, session auth.Session) sessionResponse {
 	return sessionResponse{
 		AccessToken: session.AccessToken,
-		User:        s.publicUser(session.User),
+		User:        s.publicUser(ctx, session.User),
 	}
 }
 
-func (s *Server) publicUser(account user.User) authUserResponse {
-	avatarURL := ""
-	if account.AvatarFile != "" {
-		avatarURL = "/avatars/" + account.AvatarFile
-		if baseURL := strings.TrimRight(strings.TrimSpace(s.cfg.Server.PublicBaseURL), "/"); baseURL != "" {
-			avatarURL = baseURL + avatarURL
+func (s *Server) publicUser(ctx context.Context, account user.User) authUserResponse {
+	// The original upload is the source of truth, including for older clients
+	// that did not know which presets the server supported.
+	preset := account.AvatarPreset
+	if preset == "" && account.AvatarFile != "" {
+		preset = s.lookupAvatarPreset(account.AvatarFile)
+		if preset != "" {
+			if err := s.authService.RememberAvatarPreset(ctx, account.ID, account.AvatarFile, preset); err != nil {
+				log.Printf("remember avatar preset: %v", err)
+			}
 		}
 	}
-
 	username := account.Username
 	if account.AccountType == "wechat" {
 		username = ""
 	}
 	return authUserResponse{
-		AccountType: account.AccountType,
-		WeChatBound: account.WeChatBound,
-		AvatarURL:   avatarURL,
-		Birthday:    account.Birthday,
-		CreatedAt:   account.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		DisplayName: account.DisplayName,
-		ID:          account.ID,
-		Role:        account.Role,
-		Username:    username,
+		AccountType:  account.AccountType,
+		WeChatBound:  account.WeChatBound,
+		AvatarURL:    s.avatarURL(account.AvatarFile),
+		AvatarPreset: preset,
+		Birthday:     account.Birthday,
+		CreatedAt:    account.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		DisplayName:  account.DisplayName,
+		ID:           account.ID,
+		Role:         account.Role,
+		Username:     username,
 	}
 }
 

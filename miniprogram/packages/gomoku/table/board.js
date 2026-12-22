@@ -37,9 +37,9 @@ function replayStep(game, before, step) {
   return { ["stones." + game.moves[step]]: null, last: step ? game.moves[step - 1] : -1, step };
 }
 
-function area(info, zoom, game, coords) {
+function area(info, zoom, game, coords, propTray) {
   const width = info.windowWidth - 8;
-  const available = boardHeight(info, game, false);
+  const available = boardHeight(info, game, false, false, propTray);
   const full = Math.min(width, available);
   const dims = zoom ? { width, height: available, board: Math.max(available, Math.round(width * 1.8)) }
     : { width: full, height: full, board: full };

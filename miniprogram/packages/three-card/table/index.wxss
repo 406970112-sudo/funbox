@@ -325,6 +325,12 @@ label + label {border-top:1rpx solid var(--line)}
 .look-eye {width:48rpx;height:48rpx;flex:none;display:block;margin:-6rpx -2rpx -6rpx -10rpx}
 .eye-mark {width:34rpx;height:22rpx;border:3rpx solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none}
 .eye-mark::after {content:"";display:block;width:10rpx;height:10rpx;border-radius:50%;background:currentColor}
+/* 互动栏替换操作区，保留自己的头像坐标供飞行动画测量。 */
+.battle .dock.prop-open,.battle .lobby-dock.prop-open {visibility:hidden;pointer-events:none}
+.battle .dock.prop-open {height:calc(164px + env(safe-area-inset-bottom));box-sizing:border-box;flex:none;overflow:hidden}
+@media (max-height:700px) {
+  .battle .dock.prop-open {height:calc(146px + env(safe-area-inset-bottom))}
+}
 .dock {background:#fff;border-radius:42rpx 42rpx 0 0;padding:0 24rpx calc(18rpx + env(safe-area-inset-bottom));box-shadow:0 -8rpx 25rpx #21447712}
 .stats {height:10vh;font-size:min(3.5vw,2vh);text-align:center;font-weight:700}
 .stats>view {flex:1;min-width:0}
@@ -337,6 +343,7 @@ label + label {border-top:1rpx solid var(--line)}
 .rail {height:6rpx;overflow:hidden;border-radius:16rpx;margin-bottom:1.1vh}
 .dock button {min-height:max(44px,6.8vh);font-size:30rpx;transition:transform 90ms ease,filter 90ms ease}
 .dock .actions {gap:12rpx}
+.dock .review-actions button:last-child {flex:2.2;font-size:28rpx}
 
 /* 比牌只改变头像描边，选人和确认沿用原操作栏高度。 */
 .compare-available .portrait .avatar {
@@ -514,6 +521,52 @@ label + label {border-top:1rpx solid var(--line)}
 .result-row>.tiny {text-align:center}
 .small-faces {font-size:23rpx;display:flex;align-items:center;gap:5rpx;white-space:nowrap}
 .small-faces text {width:70rpx;text-align:center;background:#eff3fa;padding:6rpx 0;font-weight:800;border-radius:8rpx}
+/* 续局只更新昵称下的状态和底部操作，保持结果行、倒计时和操作栏的高度稳定。 */
+.joined .body {flex:0 1 auto;margin-bottom:8rpx}
+.joined .caption .heading,.row-heading {display:flex;align-items:center;gap:16rpx}
+.row-heading {min-width:0;gap:14rpx;overflow-wrap:anywhere}
+.row-heading .sub,.joined .link {white-space:nowrap;flex:none}
+.reply-meta {flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0;height:60rpx}
+.reply-meta .result-name {display:block;line-height:32rpx;flex:none}
+.reply-state {
+  display:flex;align-items:center;gap:5rpx;flex:none;height:28rpx;
+  font-size:clamp(11px,22rpx,13px);font-weight:550;line-height:1;white-space:nowrap
+}
+.reply-state .rematch-badge {
+  position:static;width:22rpx;height:22rpx;min-width:10px;min-height:10px;
+  border:none;box-sizing:border-box;font-size:20rpx;flex:none
+}
+.reply-state.rematch-yes .rematch-badge::before {border-width:0 0 1.5px 1.5px}
+.bonus-strip {
+  display:flex;flex-wrap:wrap;gap:4rpx 12rpx;align-items:center;
+  margin:16rpx 0 0;padding:16rpx 20rpx;font-size:25rpx;line-height:1.5
+}
+.bonus-kind {font-weight:730}
+.bonus-summary {flex:auto;min-width:0;overflow-wrap:anywhere}
+.bonus-included {font-size:22rpx;color:#8d4d17;white-space:nowrap}
+.bonus-lines .line {min-height:60rpx;padding:10rpx 0;overflow-wrap:anywhere}
+.bonus-lines .heading {font-size:26rpx}
+.joined .links {padding-top:6rpx}
+.joined .links .link {font-size:27rpx}
+.joined .link:active {opacity:.6}
+.section-detail {margin:0 0 8rpx;border-top:1rpx solid var(--line);padding-top:12rpx}
+.section-detail .receipt {margin:8rpx 0 14rpx}
+.section-detail .line:last-child {border-bottom:none}
+.section-detail>button {width:100%}
+.section-detail .event {grid-template-columns:auto minmax(0,1fr) auto;overflow-wrap:anywhere}
+.joined .wait-line,.joined .rematch-time {
+  display:flex;align-items:center;justify-content:center;flex:none;min-height:48rpx;
+  margin-top:0;padding:0 16rpx;text-align:center;font-size:clamp(12px,25rpx,14px)
+}
+.joined .wait-line {overflow-wrap:anywhere}
+.joined .rematch-time text {font-size:32rpx;margin-right:12rpx}
+.joined .rematch-time .clock-icon {width:16px;height:16px}
+.joined .rematch-time.urgent,.joined .rematch-time.urgent text,.joined .rematch-time.urgent .clock-icon {color:#c13432}
+@media (max-width:354px) {
+  .joined .rematch-time {font-size:12px}
+  .joined .rematch-time text {font-size:14px}
+  .joined .caption .rematch-count {font-size:11px}
+}
 @keyframes enter {from {opacity:.35;transform:translateY(15%)}}
 .battle:not(.motion-reduced) .sheet {animation:enter .2s ease-out}
 @media(max-height:620px){

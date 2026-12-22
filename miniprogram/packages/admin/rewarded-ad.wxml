@@ -1,0 +1,31 @@
+<view wx:if="{{draft.rewardedAd}}" class="admin-field ad-settings">
+  <text class="admin-item-title">微信激励视频广告位 ID</text>
+  <input class="ad-field" value="{{draft.rewardedAd.adUnitId}}" data-key="adUnitId" maxlength="108"
+    aria-label="微信激励视频广告位 ID" placeholder="adunit-…" disabled="{{busy}}" bindinput="editAd" />
+  <text class="admin-meta">未开通流量主时可留空，关闭入口后保存。开启前请核对广告位所属小程序。</text>
+  <view class="admin-split ad-setting" wx:for="{{adFields}}" wx:key="key">
+    <view class="admin-grow">
+      <text class="admin-item-title">{{item.label}}</text>
+      <text class="admin-meta">{{item.min}}～{{item.max}} {{item.unit}}</text>
+    </view>
+    <input class="ad-field ad-number" value="{{draft.rewardedAd[item.key]}}" type="number" maxlength="8"
+      data-key="{{item.key}}" aria-label="{{item.label}}（{{item.unit}}）" disabled="{{busy}}" bindinput="editAd" />
+  </view>
+  <text wx:if="{{adError}}" class="admin-inline-error" role="alert">{{adError}}</text>
+  <text wx:else class="admin-meta">每人每天最多 {{draft.rewardedAd.reward * draft.rewardedAd.dailyLimit}} 积分，北京时间零点刷新。修改规则不会清空当日次数。</text>
+  <view class="ad-preview">
+    <view class="admin-split">
+      <text class="admin-item-title">模拟预览</text>
+      <text class="admin-meta">已看 {{previewCount}} / {{draft.rewardedAd.dailyLimit}} 次</text>
+    </view>
+    <view class="admin-split ad-setting">
+      <view class="video-coin" aria-hidden="true"></view>
+      <view class="admin-grow">
+        <text class="admin-item-title">看广告领积分</text>
+        <text class="ad-gain">{{previewCount >= draft.rewardedAd.dailyLimit ? '今日已领满' : '+' + draft.rewardedAd.reward + ' 积分'}}</text>
+      </view>
+      <button class="ad-preview-button" disabled="{{busy || !!adError}}" bindtap="previewAd">{{previewCount >= draft.rewardedAd.dailyLimit ? '重新预览' : '模拟观看'}}</button>
+    </view>
+    <text class="admin-meta">仅演示，不发放积分。真机联调请选择「仅小程序管理员」。</text>
+  </view>
+</view>

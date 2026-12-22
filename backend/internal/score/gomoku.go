@@ -17,6 +17,7 @@ import (
 )
 
 type GomokuCommand struct {
+	PropReplyTo      int64  `json:"propReplyTo,omitempty"`
 	PropID           string `json:"propId,omitempty"`
 	ExpectedUsePrice *int   `json:"expectedUsePrice,omitempty"`
 	PropAfter        *int64 `json:"propAfter,omitempty"`

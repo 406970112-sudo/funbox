@@ -16,7 +16,7 @@ function vibrate(type, preference = "haptics") {
 function tapLight() { vibrate("light"); }
 function tapMedium() { vibrate("medium"); }
 function notifyWarn() { vibrate("heavy"); }
-function remindTurn() { vibrate("light", "turnReminder"); }
+function remindTurn() { return vibrate("light", "turnReminder"); }
 
 function notifySuccess() {
   if (vibrate("light")) setTimeout(tapMedium, 70);

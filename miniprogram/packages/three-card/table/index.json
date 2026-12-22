@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "炸金花 · 好友对战",
   "navigationBarBackgroundColor": "#f5f7fa",
+  "componentPlaceholder": { "fb-prop-stage": "view" },
   "usingComponents": { "fb-prop-stage": "/components/fb-prop-stage/index", "score-poster-sheet": "/components/score-poster-sheet/index" }
 }

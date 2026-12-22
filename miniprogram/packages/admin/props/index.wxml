@@ -1,39 +1,149 @@
-<import src="/templates/prop-icon.wxml"/>
+<import src="./parts.wxml"/>
 <import src="/templates/template-state.wxml"/>
 <import src="../state.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}} admin-page--with-bar">
-  <view class="admin-page-head"><text class="admin-heading">{{tpl.sections.current.pageTitle}}</text><text class="admin-count-pill">版本 #{{revision}}</text></view>
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page prop-page {{motionClass}}">
   <template is="admin-state" data="{{loading,ready,denied,error}}"/>
   <block wx:if="{{ready}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
-      <view wx:if="{{region.type === 'notice'}}" class="fb-card">{{region.text}}</view>
-      <view wx:elif="{{region.type === 'current'}}" class="block fb-card{{region.skin}}">
-        <view class="heading">{{region.title}}</view>
-        <view class="row" wx:for="{{limits}}" wx:key="key">{{item.label}}<input type="number" value="{{settings[item.key]}}" data-field="{{item.key}}" bindinput="update" disabled="{{busy}}"/></view>
+      <view wx:if="{{region.type === 'notice'}}" class="notice fb-card{{region.skin}}">{{region.text}}</view>
+    </block>
+    <view wx:if="{{stale}}" class="conflict" data-action="reload" bindtap="tap">有新版本，当前修改已保留<text>重新加载</text></view>
+    <view class="search-line">
+      <view class="search-box fb-card">
+        <view class="magnify"></view>
+        <input class="flex" placeholder="搜索道具名称或编号" placeholder-class="placeholder" value="{{search}}"
+          confirm-type="search" bindinput="editSearch" disabled="{{busy || (edit && edit.invalid)}}" aria-label="搜索道具名称或编号"/>
+        <view class="clear" wx:if="{{search}}" bindtap="tap" data-action="clear" aria-label="清空搜索">×</view>
+        <view wx:if="{{mode !== 'sort'}}" class="filter {{fee ? 'blue' : ''}}" data-action="filter" bindtap="tap" role="button">
+          <view class="funnel"></view>{{fee ? feeFilters[fee] : '筛选'}}
+        </view>
       </view>
-      <block wx:elif="{{region.type === 'choices'}}">
-        <view class="heading">{{region.title}}</view>
-        <view class="muted">积分填 0 表示免费。排序数字越小越靠前。</view>
-        <view class="block fb-card{{region.skin}}" wx:for="{{items}}" wx:key="id" wx:for-index="i" wx:for-item="prop">
-          <view class="row"><template is="prop-icon" data="{{p:prop.icon}}"/><text>{{prop.name}}</text>{{prop.enabled?'上架':'下架'}}<switch color="#2d5bff" checked="{{prop.enabled}}" data-row="{{i}}" data-field="enabled" bindchange="update" disabled="{{busy}}"/></view>
-          <view class="row">
-            <label wx:for="{{fields}}" wx:key="key">{{item.label}}
-              <input class="{{row===i && field===item.key?'selected':''}}" type="number" value="{{prop[item.key]}}" data-row="{{i}}" data-field="{{item.key}}" bindfocus="focus" bindinput="update" disabled="{{busy}}"/>
-            </label>
+      <view wx:if="{{mode === 'browse'}}" class="settings fb-card {{frequencyChanged ? 'marked' : ''}}" data-action="header"
+        bindtap="tap" role="button" aria-label="{{tpl.sections.current.title}}与变更记录"><view class="gear"></view></view>
+    </view>
+    <view wx:if="{{mode !== 'sort'}}" class="tabs">
+      <view wx:for="{{tabs}}" wx:key="title" role="button" class="tab {{status === index ? 'active' : ''}}"
+        bindtap="tap" data-action="status" data-value="{{index}}">{{item.title}}<text>{{item.count}}</text></view>
+    </view>
+    <view class="toolbar">
+      <view wx:if="{{mode === 'sort'}}" class="muted">全局顺序 · 共 {{sortItems.length}} 个</view>
+      <view wx:else class="group-trigger {{group ? 'blue' : ''}}" bindtap="tap" data-action="groups" role="button">{{group || '全部分组'}}<view class="chevron"></view></view>
+      <view class="commands">
+        <block wx:if="{{mode === 'browse'}}">
+          <view bindtap="tap" data-action="view" role="button"><view class="{{grid ? 'list-symbol' : 'grid-symbol'}}"></view>{{grid ? '列表' : '宫格'}}</view>
+          <view bindtap="tap" data-action="sort" role="button"><text class="sort-symbol">⇅</text>排序</view>
+          <view class="blue separated" bindtap="tap" data-action="batch" role="button"><view class="pen"></view>批量编辑</view>
+        </block>
+        <block wx:else>
+          <view wx:if="{{mode === 'batch' && count}}" class="blue" bindtap="tap" data-action="all" role="button">{{allSelected ? '取消全选' : '全选'}} ({{count}})</view>
+          <view class="blue" bindtap="tap" data-action="cancel" role="button">取消</view>
+        </block>
+      </view>
+    </view>
+    <scroll-view class="directory" scroll-y="{{!drag}}" scroll-into-view="{{anchor}}" scroll-top="{{scrollTarget}}"
+      bindscroll="recordScroll" aria-label="{{tpl.sections.choices.title}}">
+      <view id="catalog-top"></view>
+      <view wx:if="{{!count}}" class="fb-card empty">
+        {{status === 3 && !search && mode !== 'sort' ? '没有修改过的道具' : '没有符合条件的道具'}}
+        <view class="blue" bindtap="tap" data-action="reset" role="button">查看全部道具</view>
+      </view>
+      <block wx:elif="{{grid}}">
+        <view wx:for="{{sections}}" wx:key="name" wx:for-item="section" class="fb-card group-card {{section.closed ? 'folded' : ''}}{{tpl.sections.choices.skin}}">
+          <view class="group-head">
+            <view class="group-title flex" data-action="fold" data-name="{{section.name}}" bindtap="tap" role="button" aria-expanded="{{!section.closed}}">
+              <template wx:if="{{section.closed}}" is="admin-prop-icon" data="{{p:section}}"/>
+              <text>{{section.name}}</text><view class="chevron {{section.closed ? 'right' : ''}}"></view>
+              <text class="group-count" wx:if="{{mode === 'batch'}}">{{section.picked}}/{{section.rows.length}} 已选</text>
+              <text class="group-count" wx:elif="{{section.rows.length === section.total}}">{{section.enabled}}/{{section.total}} 上架</text>
+              <text class="group-count" wx:else>{{section.rows.length}} 个</text>
+            </view>
+            <view class="blue whole" bindtap="tap" data-action="whole" data-name="{{section.name}}" role="button">
+              <block wx:if="{{mode === 'batch'}}">{{section.picked === section.rows.length ? '取消本组' : (section.total === section.rows.length ? '全选本组' : '全选本组结果')}}</block>
+              <block wx:elif="{{section.rows.length === section.total}}">整组设置</block>
+              <block wx:else>设置这 {{section.rows.length}} 个</block>
+            </view>
           </view>
-          <view class="row prices" wx:if="{{row===i && field!=='sortOrder'}}"><view wx:for="{{prices}}" wx:key="*this" data-price="{{item}}" bindtap="update">{{item}}</view></view>
+          <view wx:if="{{!section.closed}}" class="tiles">
+            <view wx:for="{{section.rows}}" wx:for-item="prop" wx:key="id" hover-class="fb-tap-row" role="{{mode === 'batch' ? 'checkbox' : 'button'}}"
+              aria-label="{{prop.name}}，{{prop.cost}}" aria-checked="{{prop.picked}}"
+              class="tile {{prop.picked ? 'picked' : ''}} {{prop.modified ? 'marked' : ''}}" data-id="{{prop.id}}" bindtap="tap" data-action="prop">
+              <template is="admin-prop-icon" data="{{p:prop}}"/>
+              <text class="tile-name">{{prop.name}}</text>
+              <text class="tile-cost {{!prop.enabled ? 'off' : ''}}">{{prop.cost}}</text>
+              <view wx:if="{{mode === 'batch'}}" class="check {{prop.picked ? 'checked' : ''}}"></view>
+            </view>
+          </view>
         </view>
       </block>
-      <view wx:elif="{{region.type === 'help' && region.showBlock}}" class="block fb-card{{region.skin}}">
-        <view class="heading">{{region.title}}</view>
-        <view wx:if="{{!changes.length}}">暂无变更</view>
-        <view class="change" wx:for="{{changes}}" wx:key="at">
-          <view class="muted">{{item.at}} · {{item.operator}}</view>
-          <view wx:for="{{item.lines}}" wx:key="index">{{item}}</view>
+      <view wx:else class="fb-card table {{mode}}{{tpl.sections.choices.skin}}">
+        <view class="line thead" wx:if="{{mode === 'sort'}}"><text class="position">位置</text><text class="flex">道具</text><text>调整顺序</text></view>
+        <view class="line thead" wx:else>
+          <view wx:if="{{mode === 'batch'}}" class="check {{allSelected ? 'checked' : (partial ? 'partial' : '')}}" bindtap="tap" data-action="all"></view>
+          <text class="flex">道具 ({{count}})</text>
+          <text class="amount">永久解锁</text><text class="amount">单次消耗</text><text class="state-col">{{mode === 'batch' ? '状态' : '上架'}}</text>
         </view>
+        <block wx:for="{{rows}}" wx:key="id" wx:for-item="prop">
+          <view wx:if="{{mode === 'sort'}}" id="position-{{prop.position}}" class="line sort-row {{drag && drag.id === prop.id ? 'dragging' : ''}} {{drag && drag.to === index && drag.id !== prop.id ? 'drop' : ''}}"
+            style="{{drag && drag.id === prop.id ? 'transform:translateY(' + drag.offset + 'px)' : ''}}">
+            <text class="position">{{prop.position}}</text>
+            <view class="identity flex"><template is="admin-prop-icon" data="{{p:prop}}"/><text>{{prop.name}}</text></view>
+            <view class="place" bindtap="tap" data-action="move" data-id="{{prop.id}}" role="button">移至</view>
+            <block wx:if="{{!search}}">
+              <view class="shift {{index === 0 ? 'dim' : ''}}" bindtap="tap" data-action="shift" data-id="{{prop.id}}" data-value="{{-1}}" aria-label="上移">↑</view>
+              <view class="shift {{index === rows.length - 1 ? 'dim' : ''}}" bindtap="tap" data-action="shift" data-id="{{prop.id}}" data-value="{{1}}" aria-label="下移">↓</view>
+              <view class="handle" data-id="{{prop.id}}" data-index="{{index}}" catchtouchstart="dragStart" catchtouchmove="dragMove" catchtouchend="dragEnd" catchtouchcancel="cancelDrag"><view></view></view>
+            </block>
+          </view>
+          <view wx:elif="{{mode === 'batch'}}" bindtap="tap" data-action="prop" data-id="{{prop.id}}" class="line {{prop.picked ? 'picked' : ''}}">
+            <view class="check {{prop.picked ? 'checked' : ''}}"></view>
+            <view class="identity flex"><template is="admin-prop-icon" data="{{p:prop}}"/><text>{{prop.name}}</text></view>
+            <text class="amount">{{prop.unlockPrice || '免费'}}</text><text class="amount">{{prop.usePrice || '免费'}}</text>
+            <text class="state-col {{prop.enabled ? 'blue' : 'muted'}}">{{prop.enabled ? '上架' : '下架'}}</text>
+          </view>
+          <view wx:else id="price-{{prop.number}}" class="line {{prop.modified ? 'marked' : ''}}">
+            <view class="identity flex" bindtap="tap" data-action="prop" data-id="{{prop.id}}" role="button"><template is="admin-prop-icon" data="{{p:prop}}"/><text>{{prop.name}}</text></view>
+            <view wx:for="{{priceFields}}" wx:key="key" wx:for-item="f" class="amount" bindtap="tap" data-action="price" data-id="{{prop.id}}" data-key="{{f.key}}" role="button" aria-label="{{prop.name}}{{f.label}}">
+              <view class="value {{prop[f.key] === 0 ? 'zero' : ''}} {{prop.edited && prop.edited[f.key] ? 'dirty' : ''}} {{edit && edit.id === prop.id && edit.key === f.key ? 'editing' : ''}}">{{prop[f.key] || '免费'}}</view>
+            </view>
+            <view class="state-col"><switch color="#2d5bff" checked="{{prop.enabled}}" data-id="{{prop.id}}" bindchange="switchState" disabled="{{busy || (edit && edit.invalid)}}" aria-label="{{prop.name}}上架"/></view>
+          </view>
+        </block>
       </view>
-    </block>
-    <view class="actions"><button disabled="{{!changed || busy}}" loading="{{busy}}" bindtap="save">保存并发布</button></view>
+      <view class="note">
+        <text wx:if="{{mode === 'batch'}}">切换分组会保留选择，点下方已选数量可核对。</text>
+        <text wx:elif="{{mode === 'sort'}}">拖动手柄换位，或点「移至」指定位置。</text>
+        <block wx:else>
+          <text>{{grid ? '共 ' + count + ' 个道具' : '单位为积分，填 0 表示免费'}} · 版本 #{{revision}}</text>
+          <view wx:if="{{tpl.sections.help.showBlock}}" bindtap="tap" data-action="history">{{tpl.sections.help.title}} ›</view>
+        </block>
+      </view>
+    </scroll-view>
+    <view wx:if="{{undoText}}" class="undo-bar">{{undoText}}<text bindtap="tap" data-action="undo">撤销</text></view>
+    <view wx:if="{{edit}}" class="price-dock" style="{{keyboard ? 'margin-bottom:' + keyboard + 'px;padding-bottom:16rpx' : ''}}">
+      <view class="dock-head">
+        <template is="admin-prop-icon" data="{{p:edit.row}}"/>
+        <view class="flex">{{edit.row.name}}<view class="hint">{{edit.label}}</view></view>
+        <input type="number" class="dock-input" focus="{{true}}" adjust-position="{{false}}" value="{{edit.value}}" bindinput="typePrice"
+          bindkeyboardheightchange="keyboardChange" bindconfirm="finishPrice" selection-start="0" selection-end="6"/>
+        <view class="shift {{!edit.index ? 'dim' : ''}}" bindtap="tap" data-action="step" data-value="{{-1}}">↑</view>
+        <view class="shift {{edit.index === count - 1 ? 'dim' : ''}}" bindtap="tap" data-action="step" data-value="{{1}}">↓</view>
+        <view class="muted" bindtap="cancelPrice">取消</view>
+        <view class="blue" bindtap="tap" data-action="done">完成</view>
+      </view>
+      <template is="price-options" data="{{presets:presets,current:edit.value}}"/>
+    </view>
+    <view wx:else class="actions">
+      <button wx:if="{{mode === 'sort'}}" class="primary flex" bindtap="tap" data-action="finishSort">完成排序</button>
+      <block wx:elif="{{mode === 'batch'}}">
+        <view class="selected-count" data-action="selected" bindtap="tap">已选 <text class="blue">{{selected.length}}</text> 个 <view class="chevron up"></view></view>
+        <button class="primary flex" disabled="{{!selected.length}}" data-action="batchSet" bindtap="tap">批量设置</button>
+      </block>
+      <block wx:else>
+        <view wx:if="{{changed}}" class="blue discard" bindtap="tap" data-action="discard">放弃修改</view>
+        <button class="primary flex" disabled="{{!changed || busy}}" loading="{{busy}}" bindtap="tap" data-action="review">保存并发布{{changed ? '（' + changeCount + '）' : ''}}</button>
+      </block>
+    </view>
+    <include src="./sheets.wxml"/>
   </block>
 </view>

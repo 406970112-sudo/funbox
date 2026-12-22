@@ -20,6 +20,9 @@ import (
 const rewardsPath = "/api/v1/miniprogram/points"
 
 func registerRewards(mux *http.ServeMux, s *Server) {
+	for _, path := range []string{"/ad/start", "/ad/claim"} {
+		mux.HandleFunc("POST "+rewardsPath+path, s.withAuth(s.withRateLimitedAPIPipeline("mini-rewarded-ad", s.rewards)))
+	}
 	mux.HandleFunc("POST "+rewardsPath+"/add-guide", s.withAuth(s.withRateLimitedAPIPipeline("mini-points", s.observeAddGuide)))
 	mux.HandleFunc("POST "+rewardsPath+"/tasks/claim", s.withAuth(s.withRateLimitedAPIPipeline("mini-task-claim", s.rewards)))
 	for _, pattern := range []string{"GET " + rewardsPath, "POST " + rewardsPath + "/sign", "POST " + rewardsPath + "/redeem", "POST " + rewardsPath + "/pay/order", "POST " + rewardsPath + "/pay/query"} {
@@ -66,6 +69,8 @@ func (s *Server) observeAddGuide(w http.ResponseWriter, r *http.Request) {
 func rewardError(w http.ResponseWriter, err error) {
 	status, detail := http.StatusServiceUnavailable, "暂时无法处理，请稍后再试"
 	switch {
+	case errors.Is(err, miniadmin.ErrAdUnavailable), errors.Is(err, miniadmin.ErrAdLimit), errors.Is(err, miniadmin.ErrAdTicket):
+		status, detail = http.StatusConflict, err.Error()
 	case errors.Is(err, miniadmin.ErrInvalidTask):
 		status, detail = http.StatusBadRequest, err.Error()
 	case errors.Is(err, miniadmin.ErrStaleTask), errors.Is(err, miniadmin.ErrTaskLocked):
@@ -95,8 +100,35 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 		ID    string `json:"outTradeNo"`
 	}
 	var err error
-	var taskReward int
-	if r.URL.Path == rewardsPath+"/tasks/claim" {
+	var taskReward, adReward int
+	if r.URL.Path == rewardsPath+"/ad/start" || r.URL.Path == rewardsPath+"/ad/claim" {
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		session := sha256.Sum256([]byte(strings.Fields(r.Header.Get("Authorization"))[1]))
+		if r.URL.Path == rewardsPath+"/ad/start" {
+			var start struct {
+				Revision int `json:"revision"`
+			}
+			if err = decodeJSONBody(r, &start); err != nil {
+				writeRequestBodyError(w, err)
+				return
+			}
+			ticket, err := db.StartAd(ctx, uid, user.Role, session, start.Revision, now)
+			if err != nil {
+				rewardError(w, err)
+				return
+			}
+			writeJSON(w, 200, map[string]string{"ticket": ticket})
+			return
+		}
+		var claim struct {
+			Ticket string `json:"ticket"`
+		}
+		if err = decodeJSONBody(r, &claim); err != nil {
+			writeRequestBodyError(w, err)
+			return
+		}
+		adReward, err = db.ClaimAd(ctx, uid, user.Role, session, claim.Ticket, now)
+	} else if r.URL.Path == rewardsPath+"/tasks/claim" {
 		r.Body = http.MaxBytesReader(w, r.Body, 1024)
 		var claim struct {
 			Day string   `json:"day"`
@@ -151,7 +183,7 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 		rewardError(w, err)
 		return
 	}
-	wallet, err := db.Wallet(ctx, uid, now)
+	wallet, err := db.WalletForRole(ctx, uid, user.Role, now)
 	if err != nil {
 		rewardError(w, err)
 		return
@@ -165,6 +197,8 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 		response["signReward"] = signReward
 	} else if r.URL.Path == rewardsPath+"/tasks/claim" {
 		response["taskReward"] = taskReward
+	} else if r.URL.Path == rewardsPath+"/ad/claim" {
+		response["adReward"] = adReward
 	}
 	writeJSON(w, 200, response)
 }

@@ -91,7 +91,7 @@ test("背景音乐只在牌桌循环，三圈发牌各响一次，重复推送�
   assert.ok(players.every(p => p.destroyed));
 });
 
-test("轮到我时提示，五秒音效不再重震，最后三秒每秒轻震一次，按键不打断落筹声", async t => {
+test("轮到我轻震一次，五秒提示音配两次短震，后续不逐秒震动，按键不打断落筹声", async t => {
   const { page, room, sounds, vibrations, tick } = mount(t);
   page.receive(room);
   const next = structuredClone(room);
@@ -113,24 +113,27 @@ test("轮到我时提示，五秒音效不再重震，最后三秒每秒轻震�
   assert.equal(vibrations.at(-1), "medium");
   assert.equal(sounds.filter(s => s === "call").length, 1);
   tick(24520);
+  const before = vibrations.length;
   page.tick();
   page.tick();
   assert.equal(sounds.filter(s => s === "clock").length, 1);
-  assert.equal(vibrations.at(-1), "medium");
-  const before = vibrations.length;
+  tick(109);
+  assert.deepEqual(vibrations.slice(before), ["light"]);
+  tick(1);
+  assert.deepEqual(vibrations.slice(before), ["light", "light"]);
   for (let left = 4; left >= 1; left--) {
     tick(1000);
     page.tick();
     page.tick();
     page.receive({ ...next, now: Date.now() });
     assert.equal(page.data.left, left);
-    assert.deepEqual(vibrations.slice(before), Array(4 - left).fill("light"));
+    assert.deepEqual(vibrations.slice(before), ["light", "light"]);
   }
   page.sync = () => {};
   tick(1000);
   page.tick();
   assert.equal(page.data.left, 0);
-  assert.equal(vibrations.length, before + 3);
+  assert.equal(vibrations.length, before + 2);
 });
 
 test("推送先到、校时回拨和表决恢复不重复触发，切到下一轮重新计时", t => {
@@ -142,23 +145,25 @@ test("推送先到、校时回拨和表决恢复不重复触发，切到下一�
   vibrations.length = 0;
   send(2, 3);
   page.tick();
+  tick(110);
   send(3, 4);
   send(4, 3);
   send(5, 2, { vote: { id: 5, yes: [0], no: -1 } });
   tick(1000);
   page.tick();
-  assert.deepEqual(vibrations, ["light"]);
+  assert.deepEqual(vibrations, ["light", "light"]);
   send(6, 3);
-  assert.equal(vibrations.length, 1);
+  assert.equal(vibrations.length, 2);
   send(7, 2);
   assert.equal(vibrations.length, 2);
   send(8, 30, { round: 2 });
   tick(27000);
   page.tick();
-  assert.deepEqual(vibrations, Array(4).fill("light"));
+  tick(110);
+  assert.deepEqual(vibrations, Array(5).fill("light"));
 });
 
-test("旁观、后台和已换人时不震动，倒计时轻震单独遵循操作震动偏好", t => {
+test("旁观、后台和已换人时不震动，两个节点都遵循轮到我时震动偏好", t => {
   const storage = {};
   const { page, room, sounds, vibrations, tick } = mount(t, storage);
   page.receive(room);
@@ -184,15 +189,30 @@ test("旁观、后台和已换人时不震动，倒计时轻震单独遵循操�
   storage.funboxInteractionPreferencesV1 = { turnReminder: true, haptics: false };
   page.receive({ ...mine, version: 4, now: Date.now() });
   assert.equal(vibrations.length, 2);
-  tick(1000);
-  page.tick();
-  assert.equal(vibrations.length, 2);
-  storage.funboxInteractionPreferencesV1 = { turnReminder: false, haptics: true };
-  page.receive({ ...mine, version: 5, now: Date.now(), hand: { ...mine.hand, round: 2, deadline: Date.now() + 30000 } });
-  assert.equal(vibrations.length, 2);
-  tick(27000);
+  tick(110);
   page.tick();
   assert.equal(vibrations.length, 3);
+  storage.funboxInteractionPreferencesV1 = { turnReminder: false, haptics: true };
+  page.receive({ ...mine, version: 5, now: Date.now(), hand: { ...mine.hand, round: 2, deadline: Date.now() + 30000 } });
+  assert.equal(vibrations.length, 3);
+  tick(27000);
+  page.tick();
+  tick(110);
+  assert.equal(vibrations.length, 3);
+});
+
+test("首次收到回合已不足五秒只播紧急节奏，换人或切后台立即取消第二次震动", t => {
+  const { page, room, vibrations, tick } = mount(t);
+  const send = (version, turn) => page.receive({ ...room, version, now: Date.now(),
+    hand: { ...room.hand, turn, deadline: Date.now() + 4500 } });
+  send(1, room.me);
+  send(2, 2);
+  tick(120);
+  assert.deepEqual(vibrations, ["light"]);
+  send(3, room.me);
+  page.onHide();
+  tick(120);
+  assert.deepEqual(vibrations, ["light", "light"]);
 });
 
 test("音乐、音效和播报分别记忆，关闭音效或切后台取消待播的落筹声", t => {

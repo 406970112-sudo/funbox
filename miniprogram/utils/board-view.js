@@ -80,13 +80,13 @@ function matchView(page, g, players, rules, board) {
 
 // Reserve the card heights and minimum gaps from board-ui.wxss before sizing
 // the touch surface. Keep the same replay size as invitations come and go.
-function boardHeight(info, g, chess, notationOpen = false) {
+function boardHeight(info, g, chess, notationOpen = false, propTray = false) {
   const safe = info.safeArea ? info.screenHeight - info.safeArea.bottom : 0;
   const compact = info.windowHeight <= 700;
   const gap = compact ? 6 : 8;
   const top = gap;
   const reply = compact ? 132 : 142;
-  const tools = compact ? 66 : 74;
+  const tools = propTray ? (compact ? 146 : 164) : (compact ? 66 : 74);
   let cards;
   if (g.phase === "result") {
     const summary = compact ? 56 : 76;

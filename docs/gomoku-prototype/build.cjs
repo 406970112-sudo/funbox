@@ -10,8 +10,8 @@ const assets = {
   keyboard: '../../miniprogram/assets/icons/keyboard-clay.png',
   scan: '../../miniprogram/assets/icons/scan-clay.png',
   host: '../../miniprogram/assets/icons/room-avatar.jpg',
-  friend: '../../miniprogram/assets/avatars/girl-braids.jpg',
-  cat: '../../miniprogram/assets/avatars/cat.jpg',
+  friend: '../../frontend/assets/avatars/girl-braids.jpg',
+  cat: '../../frontend/assets/avatars/cat.jpg',
   pieces: 'art/pieces.png',
   maple: 'art/maple.jpg',
 };

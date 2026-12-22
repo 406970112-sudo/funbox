@@ -32,6 +32,9 @@
     </block>
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+    <fb-asset wx:elif="{{avatarPresetKey}}" class="avatar" src="{{avatarPresetKey}}" fallback="" mode="aspectFill">
+      <view class="avatar-fallback preset-initial">{{initial}}</view>
+    </fb-asset>
     <view wx:else class="avatar avatar-fallback">{{initial}}</view>
     <view class="identity-copy">
       <view class="identity-head">
@@ -194,6 +197,10 @@
       <view class="service-row" data-type="privacy" bindtap="openLegal" hover-class="fb-tap-row" role="button">
         <text class="service-row-title">隐私政策</text>
         <text class="service-row-arrow" aria-hidden="true">›</text>
+      </view>
+      <view class="service-row">
+        <text class="service-row-title">当前版本</text>
+        <text class="service-version">{{versionLabel}}</text>
       </view>
     </view>
   </view>

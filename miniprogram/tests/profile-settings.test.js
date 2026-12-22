@@ -45,7 +45,7 @@ global.wx = {
   switchTab(options) { navigations.push(options); },
 };
 global.getApp = () => ({ syncAuthState() { syncedAuth += 1; } });
-const { getCurrentUser, getStoredUser, saveSession, updateDisplayName } = require("../utils/auth");
+const { clearSession, getCurrentUser, getStoredUser, saveSession, updateDisplayName } = require("../utils/auth");
 let definition;
 global.Page = (page) => { definition = page; };
 require("../pages/profile-settings/index");
@@ -242,7 +242,7 @@ test("an album upload finishing after an account switch cannot cache or display 
 
 test("a blocked preset upload posts the verified JPEG to the same authenticated endpoint", async t => {
   const digest = require("../config/asset-seed")["avatars/boy-shirt.jpg"];
-  const jpeg = fs.readFileSync(path.join(__dirname, "../assets/avatars/boy-shirt.jpg"));
+  const jpeg = fs.readFileSync(path.join(__dirname, "../../frontend/assets/avatars/boy-shirt.jpg"));
   wx.env = { USER_DATA_PATH: "wxfile://usr" };
   wx.downloadFile = ({ success }) => success({ statusCode: 200, tempFilePath: "tmp/boy.jpg" });
   wx.getFileSystemManager = () => ({
@@ -335,17 +335,22 @@ test("canceling avatar selection leaves the form unchanged", async () => {
   assert.equal(page.data.uploading, false);
 });
 
-test("the grid and preview use all 45 JPEGs from the profile page's own package", () => {
-  const root = "pages/profile-settings";
-  const { subPackages } = require("../app.json");
+test("预设头像的预览、选择和回显复用在线资源，主包和个人资料分包不带头像", () => {
+  assert.ok(require("../app.json").subPackages.some(pkg => pkg.root === "pages/profile-settings" && pkg.pages.includes("index")));
   const { packOptions } = require("../project.config.json");
-  assert.ok(subPackages.some(pkg => pkg.root === root && pkg.pages.includes("index")));
-  assert.ok(packOptions.include.some(rule => rule.type === "folder" && rule.value === root + "/avatars"));
-  const template = fs.readFileSync(path.join(__dirname, "..", root, "index.wxml"), "utf8");
-  for (const id of ["item.id", "selectedAvatar"]) {
-    assert.ok(template.includes(`src="/${root}/avatars/{{${id}}}.jpg"`));
+  for (const dir of ["assets/avatars", "pages/profile-settings/avatars"]) {
+    assert.ok(!packOptions.include.some(rule => rule.value === dir));
+    assert.ok(!fs.existsSync(path.resolve(__dirname, "..", dir)));
   }
-  assert.doesNotMatch(template, /<fb-asset\b[^>]*avatars\//);
+  for (const name of ["profile/panel", "profile-settings/index"]) {
+    const template = fs.readFileSync(path.join(__dirname, "../pages", name + ".wxml"), "utf8");
+    assert.match(template, /<fb-asset\b[^>]*src="{{avatarPresetKey}}"[^>]*fallback=""/);
+    assert.doesNotMatch(template, /pages\/profile-settings\/avatars/);
+  }
+  const picker = fs.readFileSync(path.resolve(__dirname, "../pages/profile-settings/index.wxml"), "utf8");
+  for (const id of ["item.id", "selectedAvatar"]) {
+    assert.ok(picker.includes(`src="avatars/{{${id}}}.jpg"`));
+  }
   const seed = require("../config/asset-seed");
   const page = createPage();
   page.toggleAvatarPicker();
@@ -359,10 +364,8 @@ test("the grid and preview use all 45 JPEGs from the profile page's own package"
     assert.equal(group.items.length, 9);
     for (const { id, name } of group.items) {
       assert.ok(name.trim());
-      const file = `${root}/avatars/${id}.jpg`;
-      assert.ok(!packOptions.ignore.some(rule => file === rule.value || file.startsWith(rule.value + "/")));
-      const image = fs.readFileSync(path.join(__dirname, "..", file));
-      assert.deepEqual(image, fs.readFileSync(path.join(__dirname, "../assets/avatars", id + ".jpg")));
+      const file = path.resolve(__dirname, "../../frontend/assets/avatars", id + ".jpg");
+      const image = fs.readFileSync(file);
       assert.equal(image.readUInt16BE(0), 0xffd8);
       assert.equal(image.readUInt16BE(image.length - 2), 0xffd9);
       const digest = createHash("sha1").update(image).digest("hex");
@@ -381,13 +384,19 @@ test("the grid and preview use all 45 JPEGs from the profile page's own package"
   assert.equal(getStoredUser().avatarUrl, "/avatars/old.png");
 });
 
-test("a cold preview can save every preset when the image server still returns HTML", async t => {
+test("首次打开时只上传经过校验的 JPEG，所有预设头像保存后都能在重新登录时复用", async t => {
   const files = new Map();
+  const seed = require("../config/asset-seed");
   wx.env = { USER_DATA_PATH: "wxfile://usr" };
-  wx.downloadFile = t.mock.fn(({ success }) => success({ statusCode: 200, tempFilePath: "index.html" }));
+  wx.downloadFile = ({ url, success }) => {
+    const id = url.split("/").pop().split(".")[0];
+    const bytes = fs.readFileSync(path.resolve(__dirname, "../../frontend/assets/avatars", id + ".jpg"));
+    files.set(url, bytes);
+    success({ statusCode: 200, tempFilePath: url });
+  };
   wx.getFileSystemManager = () => ({
-    readFileSync(file) { return fs.readFileSync(path.join(__dirname, "..", file)); },
-    writeFileSync(file, bytes) { files.set(file, bytes); },
+    getFileInfo({ filePath, success }) { success({ digest: createHash("sha1").update(files.get(filePath)).digest("hex") }); },
+    copyFileSync(src, dest) { files.set(dest, files.get(src)); },
     accessSync(file) { assert.ok(files.has(file)); },
   });
   t.after(() => { delete wx.env; delete wx.downloadFile; delete wx.getFileSystemManager; });
@@ -397,17 +406,23 @@ test("a cold preview can save every preset when the image server still returns H
       page.toggleAvatarPicker();
       page.switchAvatarGroup({ currentTarget: { dataset: { index } } });
       page.selectAvatar({ currentTarget: { dataset: { id } } });
-      responseUser = { ...responseUser, avatarUrl: `/avatars/${id}.jpg` };
+      responseUser = { ...responseUser, avatarUrl: `/avatars/${id}.jpg`, avatarPreset: id };
       await page.confirmAvatar();
       const file = uploads.at(-1).filePath;
+      const digest = seed[`avatars/${id}.jpg`];
+      assert.deepEqual(files.get(file), files.get(`https://xwhub.cn/miniprogram/avatars/${id}.${digest}.jpg`));
       assert.ok(file.startsWith(wx.env.USER_DATA_PATH + "/"));
-      assert.deepEqual(files.get(file), fs.readFileSync(path.join(__dirname, "../assets/avatars", id + ".jpg")));
+      assert.ok(files.get(file));
       assert.equal(page.data.avatarUrl, file);
       assert.equal(getStoredUser().avatarUrl, responseUser.avatarUrl);
+      clearSession();
+      saveSession({ accessToken: "returning", user: responseUser });
+      const mine = createPage(profile);
+      await mine.loadProfile();
+      assert.equal(mine.data.avatarUrl, file);
     }
   }
   assert.equal(uploads.length, 45);
-  assert.equal(wx.downloadFile.mock.callCount(), 0);
 });
 
 test("unavailable presets never upload a placeholder", async t => {
@@ -643,4 +658,71 @@ test("an invalid WeChat binding code keeps the authenticated legacy session for 
   responseUser = { ...responseUser, wechatBound: true };
   await page.bindWeChatAccount();
   assert.equal(page.data.wechatBound, true);
+});
+
+test("老用户的 HTTP 头像和相对路径都走 HTTPS，地址升级不丢本地副本", async t => {
+  const { resolveAvatarUrl } = require("../utils/profile-avatar");
+  const old = "http://39.107.136.182/avatars/u1-original.jpg";
+  const canonical = "https://www.xwhub.cn/avatars/u1-original.jpg";
+  for (const input of [old, "/avatars/u1-original.jpg", "avatars/u1-original.jpg", canonical]) {
+    assert.equal(resolveAvatarUrl(input), canonical);
+  }
+  assert.equal(resolveAvatarUrl(old + "?v=2"), canonical + "?v=2");
+  assert.equal(resolveAvatarUrl("http://unrelated.invalid/image.jpg"), "");
+  assert.equal(resolveAvatarUrl("http://39.107.136.182/avatars/../bad"), "");
+  const local = "wxfile://usr/fb-preset-bunny.jpg";
+  storage.funboxUser = { ...responseUser, avatarUrl: old, localAvatarPath: local };
+  responseUser = { ...responseUser, avatarUrl: canonical };
+  const mine = createPage(profile);
+  await mine.loadProfile();
+  assert.equal(mine.data.avatarUrl, local);
+  assert.equal(mine.data.avatarFallbackUrl, canonical);
+  assert.equal(getStoredUser().avatarPreset, "bunny");
+  wx.getFileSystemManager = () => ({ accessSync() { throw new Error("cache missing"); } });
+  t.after(() => { delete wx.getFileSystemManager; });
+  await mine.loadProfile();
+  assert.equal(mine.data.avatarUrl, canonical);
+  assert.equal(mine.data.avatarPresetKey, "avatars/bunny.jpg");
+  assert.equal(uploads.length, 0);
+});
+
+test("同一账号重新登录时，已上传的预设头像可回退到对应的在线资源，不再上传", async () => {
+  clearSession();
+  responseUser = { ...responseUser, avatarUrl: "http://39.107.136.182/avatars/old-id.jpg", avatarPreset: "girl-beret" };
+  saveSession({ accessToken: "returning", user: responseUser });
+  for (const page of [createPage(profile), createPage()]) {
+    await page.loadProfile();
+    assert.equal(page.data.avatarUrl, "https://www.xwhub.cn/avatars/old-id.jpg");
+    page.handleAvatarError({ currentTarget: { dataset: { src: page.data.avatarUrl } } });
+    assert.equal(page.data.avatarUrl, "");
+    assert.equal(page.data.avatarPresetKey, "avatars/girl-beret.jpg");
+    assert.equal(getStoredUser().avatarPreset, "girl-beret");
+  }
+  assert.equal(uploads.length, 0);
+  responseUser = { ...responseUser, avatarUrl: "/avatars/new-photo.png", avatarPreset: "" };
+  const page = createPage(profile);
+  await page.loadProfile();
+  assert.equal(page.data.avatarPresetKey, "");
+  assert.equal(page.data.avatarUrl, "https://www.xwhub.cn/avatars/new-photo.png");
+  page.applyUser({ ...responseUser, avatarPreset: "../cat" });
+  assert.equal(page.data.avatarPresetKey, "");
+});
+
+test("旧接口没有预设 ID 时保留本机已选头像，切换账号和更换照片时清除关联", async () => {
+  const { uploadAvatar } = require("../pages/profile-settings/upload");
+  responseUser = { ...responseUser, avatarUrl: "/avatars/preset.jpg" };
+  await uploadAvatar("wxfile://tmp/bunny.jpg", { presetId: "bunny" });
+  assert.equal((await getCurrentUser()).avatarPreset, "bunny");
+  responseUser = { ...responseUser, id: "u2" };
+  saveSession({ accessToken: "other", user: responseUser });
+  assert.ok(!getStoredUser().avatarPreset);
+  assert.ok(!getStoredUser().localAvatarPath);
+});
+
+test("历史 HTTP 地址改成相对路径不能冒充新的上传结果", async () => {
+  storage.funboxUser = { ...responseUser, avatarUrl: "http://39.107.136.182/avatars/old.png" };
+  const page = createPage();
+  await page.chooseAvatar();
+  assert.match(page.data.errorMessage, /未获取到新头像/);
+  assert.equal(toasts.length, 0);
 });

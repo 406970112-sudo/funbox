@@ -430,6 +430,183 @@ function taskProgress(claimed = false) {
   };
 }
 
+function adHarness(t) {
+  const result = setup(t, "ios");
+  const { page, storage, wallet } = result;
+  t.after(() => page.onUnload());
+  storage.funboxUser = { id: "u" };
+  wallet.tasks = taskProgress();
+  wallet.rewardedAd = { adUnitId: "adunit-12345678", revision: 5, reward: 75, dailyLimit: 2, cooldownSeconds: 20,
+    watched: 0, waitSeconds: 0, earned: 0 };
+  const request = wx.request;
+  const ads = [], starts = [], claims = [];
+  wx.removeStorageSync = key => delete storage[key];
+  wx.request = o => {
+    if (o.url.endsWith("/ad/start")) {
+      starts.push(o.data);
+      o.success({ statusCode:200, data:{ ticket:"view-" + starts.length } });
+    } else if (o.url.endsWith("/ad/claim")) claims.push(o);
+    else request(o);
+  };
+  wx.createRewardedVideoAd = opts => {
+    const video = { opts, onClose(fn) { this.close=fn; }, onError(fn) { this.fail=fn; },
+      show() { return Promise.resolve(); }, destroy() { this.destroyed=true; } };
+    ads.push(video);
+    return video;
+  };
+  page.onLoad({view:"tasks"});
+  return { ...result, ads, starts, claims };
+}
+
+test("未开放、旧后端或不支持微信广告时隐藏，广告不参与任务一键领取", async t => {
+  const { page, wallet, ads } = adHarness(t);
+  const sdk = wx.createRewardedVideoAd;
+  delete wx.createRewardedVideoAd;
+  await page.onShow();
+  assert.equal(page.data.ad,null);
+  wx.createRewardedVideoAd = sdk;
+  delete wallet.rewardedAd;
+  await page.reload();
+  await page.watchRewardedAd();
+  assert.equal(page.data.ad,null);
+  assert.equal(ads.length,0);
+  assert.deepEqual(page.data.wallet.tasks.batch,["first","week3"]);
+});
+
+test("各主题首次进入时广告播放图标不依赖下载，领满后有在线图标和离线占位", async t => {
+  const { page, wallet, ads } = adHarness(t);
+  const read = name => fs.readFileSync(path.join(__dirname,"..",name),"utf8");
+  const task = read("packages/points/tasks.wxml");
+  const icon = read("templates/video-coin.wxss");
+  assert.match(task, /wx:if="{{ad}}"[\s\S]*src="points\/signed.png" fallback=""[\s\S]*task-signed">✓[\s\S]*wx:else class="video-coin"/);
+  assert.ok(require("../config/asset-seed")["points/signed.png"]);
+  assert.match(icon, /font-size: 48rpx/);
+  assert.doesNotMatch(icon, /url\(|data:image/);
+  for (const file of ["packages/points/tasks.wxss","packages/admin/rewarded-ad.wxss"]) {
+    assert.match(read(file), /@import "\/templates\/video-coin.wxss"/);
+  }
+  assert.match(read("packages/admin/features/index.wxml"), /item.id === 'rewarded-ad'}}" class="video-coin"/);
+  wallet.owned = Object.keys(theme.THEME_LABELS);
+  await theme.refreshServerTheme(true);
+  for (const id of [...wallet.owned,"auto"]) {
+    assert.equal(theme.setUserThemeChoice(id), id);
+    await page.onShow();
+    assert.equal(page.data.ad.action, "去观看");
+    page.onHide();
+  }
+  assert.equal(ads.length, 0);
+});
+
+test("广告仅完整播放并关闭才自动入账，重复点击、关闭、无填充不重复领，次数用服务器返回值", async t => {
+  const { page, wallet, ads, starts, claims } = adHarness(t);
+  await page.onShow();
+  for (const res of [undefined,{isEnded:false},{isEnded:1},"error"]) {
+    const watch=page.watchRewardedAd();
+    await Promise.resolve();
+    const ad=ads.at(-1);
+    if (res==="error") ad.fail({errCode:1004});
+    else ad.close(res);
+    await watch;
+    assert.equal(ad.destroyed,true);
+    assert.equal(claims.length,0);
+  }
+  const watch=page.watchRewardedAd();
+  await page.watchRewardedAd();
+  const video=ads.at(-1);
+  assert.equal(ads.length,5);
+  assert.equal(video.opts.adUnitId,wallet.rewardedAd.adUnitId);
+  assert.deepEqual(starts.at(-1),{revision:5});
+  page.onHide();
+  await page.onShow();
+  video.close({isEnded:true});
+  video.close({isEnded:true});
+  await Promise.resolve();
+  assert.equal(claims.length,1);
+  assert.deepEqual(claims[0].data,{ticket:"view-5"});
+  claims[0].success({statusCode:200,data:{wallet:{...wallet,balance:85,history:[{source:"rewarded-ad",delta:75}],
+    rewardedAd:{...wallet.rewardedAd,watched:2,earned:150}},cashThemes:[],adReward:75}});
+  await watch;
+  assert.equal(page.data.history[0].label,"看广告领积分");
+  assert.equal(page.data.ad.action,"已领满");
+  assert.equal(page.data.wallet.balance,85);
+  assert.equal(page.data.wallet.tasks.dailyClaimed,0);
+  await page.watchRewardedAd();
+  assert.equal(starts.length,5);
+});
+
+test("完整观看后断网只重试原凭证，重新进页面无需再看，冷却期间禁止播放", async t => {
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:1000});
+  const { page, wallet, ads, starts, claims } = adHarness(t);
+  await page.onShow();
+  const watch=page.watchRewardedAd();
+  await Promise.resolve();
+  ads[0].close({isEnded:true});
+  await Promise.resolve();
+  claims[0].fail({errMsg:"timeout"});
+  await watch;
+  page.onUnload();
+  await page.onShow();
+  assert.equal(page.data.ad.action,"重新领取");
+  const retry=page.watchRewardedAd();
+  assert.equal(starts.length,1);
+  assert.equal(ads.length,1);
+  assert.deepEqual(claims[1].data,claims[0].data);
+  claims[1].success({statusCode:200,data:{wallet:{...wallet,balance:85,
+    rewardedAd:{...wallet.rewardedAd,watched:1,earned:75,waitSeconds:20}},cashThemes:[],adReward:0}});
+  await retry;
+  assert.equal(page.data.ad.action,"20 秒");
+  await page.watchRewardedAd();
+  assert.equal(starts.length,1);
+  page.data.wallet = structuredClone(page.data.wallet);
+  t.mock.timers.tick(19000);
+  assert.equal(page.data.ad.action,"1 秒");
+  t.mock.timers.tick(1000);
+  assert.equal(page.data.ad.action,"再看一次");
+  assert.equal(page.data.ad.disabled,false);
+});
+
+test("广告开始请求失败仍可操作任务，重新领取过期只刷新余额，不擅自播放下一条", async t => {
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:1000});
+  const { page, ads, claims, calls } = adHarness(t);
+  await page.onShow();
+  const request = wx.request;
+  wx.request = opts => opts.fail({errMsg:"timeout"});
+  await page.watchRewardedAd();
+  assert.equal(page.data.ad.action,"去观看");
+  assert.equal(page.data.busy,false);
+  assert.ok(page.data.wallet.tasks);
+  wx.request = request;
+  const watch = page.watchRewardedAd();
+  await Promise.resolve();
+  t.mock.timers.tick(30000);
+  ads[0].close({isEnded:true});
+  await Promise.resolve();
+  claims[0].fail({errMsg:"timeout"});
+  await watch;
+  assert.equal(page.data.ad.action,"重新领取");
+  t.mock.timers.tick(15 * 60000 - 30000);
+  await page.watchRewardedAd();
+  assert.equal(ads.length,1);
+  assert.equal(claims.length,1);
+  assert.equal(calls.at(-1),"points");
+  assert.equal(page.data.ad.action,"去观看");
+});
+
+test("离开广告页或切换账号后，旧广告回调不能给新账号领取",async t=>{
+  const {page,storage,ads,claims}=adHarness(t);
+  await page.onShow();
+  const watch=page.watchRewardedAd();
+  await Promise.resolve();
+  storage.accessToken="B";
+  storage.funboxUser={id:"v"};
+  await page.onShow();
+  ads[0].close({isEnded:true});
+  await watch;
+  assert.equal(claims.length,0);
+  assert.equal(page.data.ad.action,"去观看");
+  assert.equal(page.data.busy,false);
+});
+
 test("积分任务只提交服务端给出的日期和任务，连点不重复请求，领取后按账本展示", async t => {
   const { page, wallet, rects } = mockFlight(t);
   wallet.tasks = taskProgress();

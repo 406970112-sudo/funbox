@@ -365,17 +365,24 @@ func (s *Server) handleMiniFeatures(w http.ResponseWriter, r *http.Request) {
 		writeMiniAdminError(w, err)
 		return
 	}
+	if !isMiniAdminRequest(r) {
+		// The authenticated points wallet supplies ad configuration to eligible users.
+		for i := range features {
+			features[i].RewardedAd = nil
+		}
+	}
 	account, _ := authenticatedUserFromContext(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"features": features, "viewerRole": account.Role})
 }
 
 func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Enabled           *bool    `json:"enabled"`
-		VisiblePlacements []string `json:"visiblePlacements"`
-		Audience          string   `json:"audience"`
-		Maintenance       *bool    `json:"maintenance"`
-		Revision          *int     `json:"revision"`
+		RewardedAd        *miniadmin.RewardedAdSettings `json:"rewardedAd"`
+		Enabled           *bool                         `json:"enabled"`
+		VisiblePlacements []string                      `json:"visiblePlacements"`
+		Audience          string                        `json:"audience"`
+		Maintenance       *bool                         `json:"maintenance"`
+		Revision          *int                          `json:"revision"`
 	}
 	if err := decodeJSONBody(r, &request); err != nil {
 		writeRequestBodyError(w, err)
@@ -387,7 +394,8 @@ func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request)
 	}
 	operator, _ := authenticatedUserFromContext(r.Context())
 	feature, err := s.authService.MiniAdmin().UpdateFeature(r.Context(), r.PathValue("featureID"), operator.ID, *request.Revision, miniadmin.FeatureSettings{
-		Enabled: *request.Enabled, VisiblePlacements: request.VisiblePlacements, Audience: request.Audience, Maintenance: *request.Maintenance,
+		RewardedAd: request.RewardedAd,
+		Enabled:    *request.Enabled, VisiblePlacements: request.VisiblePlacements, Audience: request.Audience, Maintenance: *request.Maintenance,
 	})
 	if err != nil {
 		writeMiniAdminError(w, err)

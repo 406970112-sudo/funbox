@@ -50,6 +50,16 @@ function formatRegisteredAt(value) {
   return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月加入`;
 }
 
+function currentVersion() {
+  const info = safeCall(() => wx.getAccountInfoSync().miniProgram, null);
+  if (!info) return "暂不可用";
+  if (info.envVersion === "develop") return "开发版";
+  if (info.envVersion === "trial") return "体验版";
+  const version = String(info.version || "").trim();
+  if (!version) return "暂不可用";
+  return /^v/i.test(version) ? version : "v" + version;
+}
+
 function syncAppAuthState() {
   try {
     getApp().syncAuthState();
@@ -108,6 +118,7 @@ function buildInitialProfileData() {
     };
   return {
     ...userState,
+    versionLabel: currentVersion(),
     userError: "",
     reduceMotion: prefs.motion !== "full",
     motionClass: typeof motionClass === "function" ? motionClass(prefs) : "",

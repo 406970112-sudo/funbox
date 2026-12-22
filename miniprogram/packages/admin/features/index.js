@@ -133,10 +133,12 @@ adminPage({
   toggleFeature(event) {
     const feature = this.data.features.find(({ id }) => id === event.currentTarget.dataset.id);
     if (!feature) return;
+    if (feature.id === "rewarded-ad" && !feature.enabled) return this.openSettings(event);
     return this.action(async ({ api, active }) => {
       const enabled = !feature.enabled;
       const title = enabled ? "开启功能入口" : "关闭功能入口";
-      const content = enabled ? "将按已配置的位置和开放对象展示" + feature.label + "。"
+      const content = feature.id === "rewarded-ad" ? "关闭后隐藏广告任务，正在观看或待领取的广告将无法结算。已到账积分和次数保留。"
+        : enabled ? "将按已配置的位置和开放对象展示" + feature.label + "。"
         : "将在小程序各位置隐藏" + feature.label + "的入口，业务数据会保留。";
       if (!await confirm(title, content, "发布") || !active()) return;
       const response = await api(resource("/features", feature.id), { method: "PUT", data: featurePayload(feature, { enabled }) });

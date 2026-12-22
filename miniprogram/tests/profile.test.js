@@ -284,5 +284,6 @@ test("guests can open device-wide interaction settings without signing in", () =
   page.openInteractions();
   const path = "pages/interaction-settings/index";
   assert.equal(navigations[0].url, "/" + path);
-  assert.ok(require("../app.json").pages.includes(path));
+  const config = require("../app.json");
+  assert.ok(config.subPackages.some(pkg => pkg.root === "pages/interaction-settings" && pkg.pages.includes("index") && !pkg.independent));
 });
