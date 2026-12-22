@@ -616,8 +616,6 @@ label + label {border-top:1rpx solid var(--line)}
 .b-cards image {width:1.14em;height:1.58em;transform:rotate(14deg);border-radius:13%;border:1px solid white}
 .b-cards image:first-child {left:0;top:.04em;transform:rotate(-18deg)}
 .b-fold .b-cards,.b-timeout .b-cards {filter:grayscale(.8)}
-.b-eye {width:1.9em;height:1.3em;border-radius:65% 65%;background:linear-gradient(#c8ffea,#35e6b7 75%,#05a698);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 3px #091838}
-.b-eye view {width:.85em;height:.85em;background:radial-gradient(circle at 65% 28%,white 0,white 13%,#0a565a 18%,#072e48 90%);border-radius:50%}
 .versus .broadcast-card {gap:.26em;padding:.32em .42em}
 .versus .b-face {width:2.08em;height:2.08em}
 .versus .b-copy {text-align:center;font-size:.9em;line-height:1.38}
@@ -637,8 +635,63 @@ label + label {border-top:1rpx solid var(--line)}
 .battle:not(.motion-reduced) .broadcast-card {animation:pop-in .22s ease-out both}
 .battle:not(.motion-reduced) .b-challenge .b-left {animation:clash-left .52s ease-out both}
 .battle:not(.motion-reduced) .b-challenge .b-right {animation:clash-right .52s ease-out both}
-.battle:not(.motion-reduced) .b-eye,.battle:not(.motion-reduced) .fx-look .actor .seen {animation:eye-glow .56s ease-out}
 @keyframes pop-in {0%{opacity:0;transform:translateY(6px) scale(.89)}75%{transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
 @keyframes clash-left {0%{transform:translateX(-40%)}40%{transform:translateX(32%) scale(1.16)}}
 @keyframes clash-right {0%{transform:translateX(40%)}40%{transform:translateX(-32%) scale(1.16)}}
 @keyframes eye-glow {40%{transform:scale(1.14);box-shadow:0 0 16rpx #6dffcf}}
+
+/* 看牌通知独立于下注动画，四人桌的单条提示跟随头像。 */
+.look-bubble,.look-digest {
+  position:absolute;display:flex;align-items:center;gap:.34em;white-space:nowrap;pointer-events:none;
+  font-size:min(3.35vw,1.9vh);font-weight:700;line-height:1.3;padding:.46em .78em .46em .63em;
+  border:1.4px solid white;background:linear-gradient(155deg,#e6fff2,#c1f8e4);color:#075843;
+  border-radius:22px;box-shadow:0 3px 9px #102c6350;z-index:8
+}
+.look-bubble image,.look-digest image {width:1.65em;height:1.65em;margin:-.25em -.04em -.25em -.12em;flex:none}
+.seat.notifying {z-index:6}
+.look-bubble {left:calc(100% + 8px);top:24%;border-radius:5px 16px 16px 16px}
+.look-bubble.at-left,.look-bubble.at-right {top:auto;bottom:calc(100% + 13px)}
+.look-bubble.at-left {left:-20%;border-radius:16px 16px 16px 5px}
+.look-bubble.at-right {right:-20%;left:auto;border-radius:16px 16px 5px 16px}
+.look-digest {top:66%;left:50%;transform:translate(-50%,-50%)}
+.look-digest.look-above {position:fixed;top:calc(16rpx + 24px);z-index:24}
+.look-bonus-tip.below-alarm {bottom:calc(100% - 17px)}
+.look-out {position:absolute;bottom:32%;border-radius:20px;padding:6px 15px;font-size:14px;background:#11336dc9;color:#f0f5ff;white-space:nowrap}
+.battle:not(.motion-reduced) .notifying .seen {animation:eye-glow .56s ease-out}
+.my-hand .looked-price {border-color:#a5e2ff88;color:#e6faff;background:#103572dd}
+.look-description {font-weight:450;color:#506483;line-height:1.65;font-size:14px}
+.look-description text {color:#9b4a0e;font-weight:650}
+.look-price {font-size:13px;color:#506483;background:#eef4ff;padding:10px 12px;border-radius:11px;margin:12px 0}
+.look-price text {color:#1e50da;white-space:nowrap;font-weight:650}
+@media(max-width:355px){.look-price {font-size:12px;padding:10px 8px}}
+
+/* 全场比牌沿用续局时的头像与同意标志。 */
+.vote-sheet .caption {gap:8px;white-space:nowrap}
+.vote-sheet .rematch-title {gap:8px;font-size:clamp(17px,4.9vw,21px)}
+.vote-sheet .rematch-count {font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;padding:3px 9px}
+.vote-sheet .caption .x {margin-left:-7px}
+.vote-sheet .poll-clock {margin-left:auto;display:flex;align-items:center;color:#3160e5;font-weight:650;font-size:13px;line-height:1}
+.poll-clock .clock-icon {height:15px;width:15px;margin-right:4px}
+.poll-clock .seconds-value {font-size:15px;margin-right:2px}
+.poll-clock.urgent {color:#d73938}
+.vote-sheet .rematch-note {font-size:clamp(12px,3.45vw,14px);line-height:1.5}
+.vote-sheet .initiator {max-width:43%;color:#314364;font-weight:650}
+.vote-sheet .rematch-grid {margin-top:15px;row-gap:13px}
+.vote-sheet .rematch-face {width:clamp(42px,12vw,50px);height:clamp(42px,12vw,50px)}
+.vote-sheet .rematch-name {display:flex;align-items:center;justify-content:center;gap:3px;font-size:clamp(12px,3.35vw,14px);margin-top:4px;line-height:17px}
+.vote-sheet .rematch-name>text:first-child {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vote-sheet .me-label {font-size:10px;line-height:15px;flex:none;border-radius:4px;color:#2357db;background:#e8f0ff;padding:0 3px;font-weight:600}
+.vote-sheet .rematch-badge {right:-7%;bottom:-4%;width:17px;height:17px}
+.vote-sheet .rematch-pending .rematch-badge {background:#e8edf6;color:#526b8e}
+.vote-sheet .rematch-pending .rematch-badge::before {width:10px;height:10px;border:1.35px solid currentColor;box-shadow:none;background:transparent}
+.vote-sheet .rematch-pending .rematch-badge::after {content:"";box-sizing:border-box;position:absolute;left:8px;top:5px;width:3.6px;height:4.5px;border:solid currentColor;border-width:0 0 1.4px 1.4px;transform:skewY(20deg)}
+.vote-sheet .actions.tray {margin:0;padding-top:17px}
+.vote-sheet .actions.tray button {font-size:16px}
+@media(max-height:610px) {
+ .vote-sheet .rematch-face {width:40px;height:40px}
+ .vote-sheet .rematch-grid {margin-top:9px;row-gap:8px}
+ .vote-sheet .actions.tray {padding-top:12px}
+ .vote-sheet .rematch-name {margin-top:2px}
+ .vote-sheet .caption {min-height:40px}
+}
+@media(max-width:345px) {.vote-sheet .caption{gap:4px}.vote-sheet .rematch-title{gap:6px}.vote-sheet .rematch-count{padding:2px 7px}}

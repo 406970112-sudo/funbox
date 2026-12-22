@@ -190,15 +190,27 @@ class VoicePlayer {
 
 // RecorderManager is an app singleton without portable offFrameRecorded.
 // Register once and keep the old owner until its asynchronous stop completes.
-let recorder, owner, queued;
+let recorder, owner, queued, dictation;
+// WechatSI 和房间通话共用系统麦克风。闭麦的 stop 异步结束后才能交给插件。
+async function reserveDictation(session) {
+  if (dictation || queued || (owner && !owner.stopping)) throw Error("recorder busy");
+  dictation = session;
+  if (owner) await new Promise(resolve => { owner.afterStop = resolve; });
+}
+function releaseDictation(session) {
+  if (dictation === session) dictation = null;
+}
+const dictating = () => !!dictation;
+
 function finish(result, error) {
   const current = owner;
+  if (!current) return;
   if (result?.tempFilePath) {
     try { wx.getFileSystemManager().unlink({ filePath: result.tempFilePath, fail() {} }); } catch { /* temporary file */ }
   }
-  if (!current) return;
   owner = null;
   clearTimeout(current.timeout);
+  current.afterStop?.();
   if (!current.stopping) current.end(error);
   if (queued) {
     const next = queued;
@@ -244,6 +256,8 @@ function failed(error) {
 function setup() {
   const manager = wx.getRecorderManager();
   manager.onStart(() => {
+    // 插件也可能触发全局录音事件，不能停止别人的录音。
+    if (!owner && dictation) return;
     if (!owner || owner.stopping) {
       try { manager.stop(); } catch { /* cancelled while starting */ }
       return;
@@ -293,6 +307,7 @@ function begin(current, mode) {
   }
 }
 function startCapture(callbacks) {
+  if (dictation) throw Error("recorder busy");
   if (owner?.stopping && !queued) {
     queued = callbacks;
     return;
@@ -308,4 +323,4 @@ function stopCapture(callbacks) {
   if (owner === callbacks && owner && !owner.stopping) stop();
 }
 
-module.exports = { VoicePlayer, startCapture, stopCapture };
+module.exports = { VoicePlayer, startCapture, stopCapture, reserveDictation, releaseDictation, dictating };

@@ -14,19 +14,25 @@
       <button class="danger" bindtap="confirmFold" disabled="{{busy || !left}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">确认弃牌</button>
     </view>
   </view>
-  <view wx:else class="sheet {{sheet === 'rules' || sheet === 'history' ? 'info-sheet' : ''}} {{(sheet === 'poll' && hand.rematch) || sheet === 'waitPick' || sheet === 'waitList' ? 'rematch-sheet' : ''}} {{sheet === 'result' || sheet === 'previous' ? 'joined' : ''}}" catchtap="noop">
+  <view wx:else class="sheet {{sheet === 'rules' || sheet === 'history' ? 'info-sheet' : ''}} {{sheet === 'poll' && hand.vote ? 'vote-sheet' : ''}} {{sheet === 'poll' || sheet === 'waitPick' || sheet === 'waitList' ? 'rematch-sheet' : ''}} {{sheet === 'result' || sheet === 'previous' ? 'joined' : ''}}" catchtap="noop">
     <view class="caption row">
       <view wx:if="{{sheet === 'waitList' || sheet === 'waitPick'}}" class="rematch-title">{{sheetTitles[sheet]}}
         <text class="rematch-count">{{sheet === 'waitPick' ? '已选 ' + pickedCount + '/' + wait.open : wait.people.length + ' 人'}}</text>
       </view>
       <view wx:elif="{{sheet === 'poll' && hand.rematch}}" class="rematch-title">
         {{hand.poll.canReply ? '邀请你入座' : '续局进度'}}
-        <text class="rematch-count">已同意 {{hand.poll.yes}}/{{hand.poll.people.length}}</text>
+        <text class="rematch-count">已同意 {{hand.poll.yes}}/{{hand.poll.total}}</text>
+      </view>
+      <view wx:elif="{{sheet === 'poll' && hand.vote}}" class="rematch-title">
+        全场比牌<text aria-live="polite" class="rematch-count">已同意 {{hand.poll.yes}}/{{hand.poll.total}}</text>
       </view>
       <view wx:else class="heading">
         {{sheetTitles[sheet]}}{{sheet === 'previous' ? ' · 第 ' + previousHand.number + ' 局' : ''}}
-        <text wx:if="{{sheet === 'result' && hand.rematch}}" class="rematch-count">下一局 · 已同意 {{hand.poll.yes}}/{{hand.poll.people.length}}</text>
-        <text wx:elif="{{hand && !hand.ended}}" class="clock"> {{left}} 秒</text>
+        <text wx:if="{{sheet === 'result' && hand.rematch}}" class="rematch-count">下一局 · 已同意 {{hand.poll.yes}}/{{hand.poll.total}}</text>
+        <text wx:elif="{{hand && !hand.ended && (sheet !== 'look' || hand.mine.acting)}}" class="clock"> {{left}} 秒</text>
+      </view>
+      <view wx:if="{{sheet === 'poll' && hand.vote}}" class="poll-clock {{left <= 5 ? 'urgent' : ''}}">
+        <view class="clock-icon" aria-hidden="true"/><text class="seconds-value">{{left}}</text>秒
       </view>
       <button class="x" bindtap="dismiss" aria-label="关闭">×</button>
     </view>
@@ -106,23 +112,27 @@
           </block>
           <view class="hint">{{sheet === 'waitPick' ? '未选中的好友继续候补，满座后候补结束' : '候补期间只能旁观，入座后开始计分'}}</view>
         </block>
-        <block wx:elif="{{sheet === 'poll' && hand.rematch}}">
-          <view class="rematch-note">房主邀请你参加第 {{hand.number + 1}} 局，{{wait.returning ? '保留原有战绩' : '从 0 分开始计分'}}</view>
-          <view class="rematch-grid {{hand.poll.people.length === 3 || hand.poll.people.length === 5 || hand.poll.people.length === 6 ? 'three-cols' : ''}}">
-            <view wx:for="{{hand.poll.people}}" wx:key="id" class="rematch-player" aria-label="{{item.name}}，{{item.status}}">
-              <view class="rematch-face {{item.status === '已同意' || item.status === '已准备' ? 'rematch-yes' : ''}}">
+        <block wx:elif="{{sheet === 'look'}}">
+          <view class="look-description">现在看牌将<text>失去本局喜钱资格</text>。先闷跟或闷加一次，就能保留资格。</view>
+          <view class="look-price">看牌不扣分，当前跟注从 <text>{{hand.level}} 分</text> 变为 <text>{{hand.seenCost}} 分</text>。</view>
+          <view class="actions">
+            <button class="soft" bindtap="dismiss">继续闷牌</button>
+            <button class="primary" data-hand-no="{{hand.number}}" bindtap="confirmLook" disabled="{{busy || !left || lookChecking}}">确认看牌</button>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'poll'}}">
+          <view wx:if="{{hand.rematch}}" class="rematch-note">房主邀请你参加第 {{hand.number + 1}} 局，{{wait.returning ? '保留原有战绩' : '从 0 分开始计分'}}</view>
+          <view wx:elif="{{hand.poll.canReply}}" class="rematch-note"><text class="initiator">{{hand.players[hand.turn].name}}</text>发起，全员同意后开牌</view>
+          <view wx:else class="rematch-note">{{hand.turn === me ? '你已发起比牌' : hand.mine.out ? '表决进行中' : '你已同意'}}，等待另外 {{hand.poll.total - hand.poll.yes}} 人回应</view>
+          <view class="rematch-grid {{hand.poll.total === 3 || hand.poll.total === 5 || hand.poll.total === 6 ? 'three-cols' : ''}}">
+            <view wx:for="{{hand.poll.people}}" wx:key="id" class="rematch-player" aria-label="{{item.name}}{{hand.vote && item.i === me ? '（我）' : ''}}，{{item.status}}">
+              <view class="rematch-face {{item.status === '已同意' || item.status === '已准备' ? 'rematch-yes' : hand.vote ? 'rematch-pending' : ''}}">
                 <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'rematch-avatar'}}"/>
                 <view class="rematch-badge" aria-hidden="true"/>
               </view>
-              <view class="rematch-name">{{item.name}}{{wait.viewer && item.id === self.id ? '（我）' : ''}}</view>
+              <view wx:if="{{hand.vote}}" class="rematch-name"><text>{{item.name}}</text><text wx:if="{{item.i === me}}" class="me-label">我</text></view>
+              <view wx:else class="rematch-name">{{item.name}}{{wait.viewer && item.id === self.id ? '（我）' : ''}}</view>
             </view>
-          </view>
-        </block>
-        <block wx:elif="{{sheet === 'poll' && hand.vote}}">
-          <view class="reward">{{hand.players[hand.turn].name}} 请求全场比牌</view>
-          <view class="row line">全员同意才开牌<text>{{hand.poll.yes}} / {{hand.poll.people.length}} 同意</text></view>
-          <view wx:for="{{hand.poll.people}}" wx:key="id" class="row line">
-            <view class="who"><template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>{{item.name}}</view><text class="{{item.status === '已同意' ? 'plus' : ''}}">{{item.status}}</text>
           </view>
         </block>
         <block wx:elif="{{sheet === 'result' || sheet === 'previous'}}">
@@ -213,9 +223,10 @@
     </view>
     <view class="actions tray" wx:if="{{sheet === 'poll' || (sheet === 'result' && hand.rematch)}}">
       <block wx:if="{{hand.poll.canReply}}">
-        <button class="soft" data-reply="no" data-poll="{{hand.poll.id}}" bindtap="respond" disabled="{{busy || (hand.poll.deadline && !left)}}">{{hand.vote ? '不同意' : wait.viewer ? '继续候补' : '不继续'}}</button>
-        <button class="primary" data-reply="yes" data-poll="{{hand.poll.id}}" bindtap="respond" disabled="{{busy || (hand.poll.deadline && !left)}}">{{hand.vote ? '同意开牌' : wait.viewer ? '确认入座' : '同意继续'}}</button>
+        <button class="soft" data-reply="no" data-poll="{{hand.poll.id}}" bindtap="respond" disabled="{{busy || ((hand.vote || hand.poll.deadline) && !left)}}">{{hand.vote ? '不同意' : wait.viewer ? '继续候补' : '不继续'}}</button>
+        <button class="primary" data-reply="yes" data-poll="{{hand.poll.id}}" bindtap="respond" disabled="{{busy || ((hand.vote || hand.poll.deadline) && !left)}}">{{hand.vote ? '同意开牌' : wait.viewer ? '确认入座' : '同意继续'}}</button>
       </block>
+      <button wx:elif="{{hand.vote}}" class="soft" bindtap="dismiss">返回牌桌</button>
       <block wx:else>
         <button wx:if="{{host && hand.rematch}}" class="soft" data-action="return" bindtap="action">返回房间</button>
         <button wx:if="{{host && hand.poll.declined}}" class="primary" data-action="rematch" bindtap="action">重新邀请</button>

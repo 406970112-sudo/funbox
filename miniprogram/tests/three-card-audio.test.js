@@ -442,10 +442,20 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   assert.equal(page.data.audioSettings.speech, false);
   toggle("speech", true);
   assert.deepEqual(new TableAudio().settings, { effects: false, speech: true, music: true, speaker: "female" });
-  const next = structuredClone(room);
+  const seen = structuredClone(room);
+  seen.version++;
+  seen.hand.players[0].seen = true;
+  seen.hand.events.push({ kind: "look", at: room.now, seat: 0 });
+  page.receive(seen);
+  page.receive(seen);
+  assert.deepEqual(sounds, ["teahouse", "say-look"]);
+  assert.deepEqual(page.data.banners, []);
+  const next = structuredClone(seen);
   next.version++;
-  next.hand.events = ["look", "call", "raise", "fold", "startDuel", "challenge", "duel"].map(kind =>
-    ({ kind, at: room.now, seat: kind === "fold" ? 1 : 0, target: 2, amount: 1 }));
+  next.hand.players[2].seen = true;
+  next.hand.events.push({ kind: "look", at: room.now, seat: 2 });
+  next.hand.events.push(...["call", "raise", "fold", "startDuel", "challenge", "duel"].map(kind =>
+    ({ kind, at: room.now, seat: kind === "fold" ? 1 : 0, target: 2, amount: 1 })));
   page.receive(next);
   page.receive(next);
   tick(1200);

@@ -125,10 +125,6 @@ function seatFrame(hand, events, end, finished, reveal) {
     const e = events[i],
       seat = seats[e.seat];
     if (!seat) continue;
-    if (e.kind === "look") {
-      seat.seen = false;
-      seat.status = "";
-    }
     if (isPayment(e.kind)) {
       seat.balance += e.amount;
       seat.paid -= e.amount;

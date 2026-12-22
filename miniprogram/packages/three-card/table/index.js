@@ -14,7 +14,7 @@ const { formatRoomCode } = require("../../../utils/score-qr");
 const { motionClass, shouldCelebrate } = require("../../../utils/ui-motion");
 const haptics = require("../../../utils/haptics");
 const { session, errorText, requestId } = require("./api");
-const { announcements, BroadcastQueue } = require("./broadcast");
+const { announcements, BroadcastQueue, lookFrame } = require("./broadcast");
 const { boardEffect } = require("./effects");
 const { TableAudio } = require("./audio");
 const { watchTableArt } = require("./art");
@@ -86,7 +86,10 @@ Page(
       ...chatData,
       ...emptyConfig,
       ...emptyWait,
+      lookFlash: null,
+      lookChecking: false,
       sheetTitles: {
+        look: "现在看牌？",
         waitList: "候补名单",
         waitPick: "邀请候补入座",
         manual: "输入房间码",
@@ -94,7 +97,7 @@ Page(
         rules: "玩法规则",
         raise: "加注",
         propose: "申请全场比牌？",
-        poll: "全桌表决",
+        poll: "全场比牌",
         result: "本局结果",
         previous: "上局结果",
         history: "给分记录",
@@ -109,6 +112,7 @@ Page(
           label: "开局与计时",
           paragraphs: [
             "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
+            "发牌后，在局玩家随时可以看牌。只有自己能看见牌面，牌友会看到「已看」。看牌不扣分，之后按看牌档位计分。全场表决和自己选择比牌对象时暂停看牌。",
             "每回合 30 秒，看牌与选人不重置。超时自动弃牌。",
             "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
             "中途离桌后回房，有空位就会自动入座。如果本局已经开始，点「准备好了」即可参加下一局。发牌前可以取消准备。",
@@ -140,7 +144,7 @@ Page(
         {
           label: "喜钱与结算",
           paragraphs: [
-            "首轮闷牌跟注或加注才有喜钱资格。喜钱按房主设置的封顶分数计算。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
+            "首轮闷牌跟注或加注一次就有喜钱资格，之后看牌仍保留资格。喜钱按房主设置的封顶分数计算。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
             "不限轮数。剩一人或全场同意比牌后结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
             "连续 10 分钟无人操作，房间自动解散，已完成的牌局按 1 分 1 金币结算。登录玩家可在「我的 → 最近战绩 → 游戏」查看全桌结算。",
           ],
@@ -230,6 +234,7 @@ Page(
           ...this.resetTableChat(),
           ...emptyWait,
           ...emptyConfig,
+          lookFlash: null, lookChecking: false,
           mode: "entry",
           sheet: "",
           ...emptyResult,
@@ -302,7 +307,8 @@ Page(
       this.syncing = false;
       this.dirty = false;
       this.setData({
-        sheet,
+        sheet: sheet === "look" ? "" : sheet,
+        lookFlash: null,
         waitFlash: null,
         banners: [],
         pendingDuels: {},
@@ -356,6 +362,9 @@ Page(
       if (!this.live() || !this.room || this.room.final) return;
       this.updateProps();
       tickWaitNotice(this);
+      const flash = this.data.lookFlash;
+      const now = Date.now() + this.offset;
+      if (flash && flash.until <= now) this.setData({ lookFlash: lookFrame(this.data.hand, flash, [], now) });
       if (!this.resuming) this.chat?.guideTick();
       if (!deadline) return;
       const clock = countdown(deadline, Date.now() + this.offset);
@@ -379,6 +388,7 @@ Page(
       const code = this.room.code,
         seq = this.seq;
       const pending = this.pending;
+      const checkingLook = this.data.lookChecking;
       this.syncing = true;
       try {
         const data = await this.api.send({
@@ -390,6 +400,7 @@ Page(
           if (data.left && this.pending?.action === "leave") return this.clearRoom(code, true);
           if (pending?.action === "leave" && this.pending === pending) this.pending = null;
           this.receive(data);
+          if (checkingLook) this.setData({ lookChecking: false });
           this.chatHistoryPending = false;
           if (pending?.action === "configure" && this.pending === pending) this.pending = null;
         }
@@ -426,6 +437,7 @@ Page(
     },
     async send(action, fields = {}) {
       if (!this.live() || this.data.busy) return;
+      if (this.data.lookChecking && ["call", "raise", "compare", "look"].includes(action)) return;
       if (action === "ready" || action === "start" || this.data.mode === "table") {
         if (["raise", "compare", "fold"].includes(action)) haptics.tapMedium();
         else haptics.tapLight();
@@ -502,6 +514,8 @@ Page(
           this.pending = null;
           if (command.invite) this.setData({ inviteStep: "" });
         }
+        // A lost look receipt may mean the server has already changed our price.
+        if (e.isNetworkError && action === "look") this.setData({ lookChecking: true });
         this.setData({ error: errorText(e), retryInvite: !!this.pending?.invite });
         if (this.room) {
           toast(errorText(e));
@@ -620,9 +634,17 @@ Page(
       let notices = !first && h && !room.final
         ? announcements(patch.hand, h.events, newHand ? 0 : prev.events.length, celebrate).filter(recent)
         : [];
+      const looks = notices.filter(n => n.kind === "look" && !resuming && (!n.at || room.now - n.at < n.duration));
+      notices = notices.filter(n => n.kind !== "look");
+      const priorFlash = resetBroadcasts || resuming ? null : this.data.lookFlash;
+      patch.lookFlash = lookFrame(patch.hand, priorFlash, looks, room.now);
+      if (looks.length && patch.lookFlash && !priorFlash && !notices.length && !this.broadcasts?.current) {
+        this.audio?.notice(looks[0], patch.hand);
+      }
       const changedTurn = h && (newHand || prev.turn !== h.turn || prev.round !== h.round);
       // A second device can look at the cards without advancing the turn.
-      if (sheet === "raise" && this.data.hand?.mine.seen !== patch.hand?.mine.seen) sheet = "";
+      const priceChanged = this.data.hand?.mine.seen !== patch.hand?.mine.seen;
+      if ((sheet === "raise" && priceChanged) || (sheet === "look" && !patch.hand?.warnLook)) sheet = "";
       if (
         first ||
         (!h && prev) ||
@@ -634,9 +656,9 @@ Page(
       )
         sheet = "";
       if (patch.previousHand?.interrupted) sheet = "previous";
-      if (h?.vote && !wait.viewer) sheet = "poll";
+      if (h?.vote && !wait.viewer && (newHand || prev?.vote?.id !== h.vote.id)) sheet = "poll";
       // 仅在同一回合保留本地选择。旧版已扣分的回合重连后直接恢复选人。
-      const choice = changedTurn ? null : this.data.duel;
+      const choice = changedTurn || priceChanged ? null : this.data.duel;
       patch.duel = patch.hand?.canCompare && (choice || h.choosing)
         ? duelChoice(patch.hand, choice?.id) : null;
       if (sheet === "propose" && !patch.hand?.canVote) sheet = "";
@@ -768,6 +790,7 @@ Page(
         this.deferredResult = "";
       }
       // The first frame must land in the same setData as the new snapshot.
+      if (update.chatOpen === false) this.cancelChatDictation();
       if (initial) Object.assign(initial, update);
       else this.renderTable(update);
     },
@@ -800,6 +823,7 @@ Page(
         ...this.resetTableChat(),
         ...emptyWait,
         ...emptyConfig,
+        lookFlash: null, lookChecking: false,
         memberList: null, memberChoice: null, members: [], self: null, totals: [],
         mode: "entry",
         sheet: "",
@@ -1086,9 +1110,29 @@ Page(
       if (original && pickedCount && !await confirm("原桌续局？", "本次不邀请候补好友，已准备的回房玩家会一起开局。", "原桌续局")) return;
       if (this.data.sheet === "waitPick" && this.data.hand?.number === hand.number) return this.send("rematch", { ids });
     },
+    requestLook(e, confirm = false) {
+      const { hand, sheet, duel, busy, left, fx, lookChecking } = this.data;
+      if (!hand?.canLook || duel || busy || lookChecking || !left || fx?.kind === "deal" ||
+          this.resuming || this.propInterrupted || Number(dataset(e).handNo) !== hand.number) return;
+      if (confirm) {
+        if (sheet !== "look" || !hand.warnLook) return;
+        this.dismiss();
+      } else {
+        if (sheet) return;
+        if (hand.warnLook) {
+          this.tapTable();
+          return this.setData({ sheet: "look", moreOpen: false, chatQuickOpen: false });
+        }
+      }
+      return this.send("look", { handNo: hand.number });
+    },
+    confirmLook(e) {
+      return this.requestLook(e, true);
+    },
     action(e) {
       if (this.propInterrupted) return;
       const { action } = dataset(e);
+      if (action === "look") return this.requestLook(e);
       if (action === "rematch" && this.data.wait?.open && this.data.wait.people.length) return this.openWaiting();
       if (action === "ready") {
         if (this.data.configNotice?.unread) return this.viewRoomConfig();
@@ -1179,6 +1223,7 @@ Page(
       if (sheet !== (hand.rematch && !this.data.wait.viewer ? "result" : "poll")) return;
       const { poll, reply } = dataset(e);
       if (poll != null && Number(poll) !== hand.poll.id) return;
+      if (hand.vote && (!this.data.left || Date.now() + this.offset >= this.room.hand.deadline)) return;
       if (hand.rematch && this.rematchExpired()) return;
       const yes = reply === "yes";
       if (hand.rematch && this.data.wait?.viewer) {

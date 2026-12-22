@@ -661,7 +661,7 @@ test("同意续局和拒绝全场比牌仍直接回应原表决", t => {
   page.respond(reply("yes"));
   const next = game(3, 1);
   Object.assign(next.hand, { number: 2, vote: { id: 15, yes: [0], no: -1 } });
-  page.receive({ ...next, version: 15 });
+  page.receive({ ...next, version: 15, now: 0 });
   page.respond(reply("no"));
   assert.deepEqual(sent, [["respond", true, 10], ["vote", false, 15]]);
 });
@@ -2370,8 +2370,8 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
   page.receive(r);
   page.toggleMore();
   assert.equal(page.data.moreOpen, true);
+  assert.equal(page.data.lookFlash, null, "局末不补播看牌，也不推迟下注和结算");
   for (const [kind, ms, seat] of [
-    ["look", 1200, 0],
     ["raise", 1500, 0],
     ["call", 1200, 1],
     ["startDuel", 1200, 2],
@@ -2891,7 +2891,7 @@ test("牌桌交互特效：行动光环、按钮按压态、牌型分级、封�
   const effectsWxss = fs.readFileSync(path.join(root, table, "effects.wxss"), "utf8");
   assert.match(wxml, /class="look"[^>]*hover-class="table-pressed"[^>]*><image wx:if="{{art\.look}}" class="look-eye" src="{{art\.look}}"[^>]*\/><view wx:else class="eye-mark"[^>]*\/>看牌<\/button>/);
   assert.match(wxml, /class="primary" data-action="call"[^>]*hover-class="table-pressed"/);
-  assert.match(wxml, /首轮看牌放弃喜钱/);
+  assert.match(wxml, /现在看牌将放弃喜钱/);
   assert.match(wxml, /is-my-turn/);
   assert.match(fragments, /card-back-ghost/);
   assert.match(fragments, /card-sheen/);
@@ -3250,4 +3250,208 @@ test("候补先拿到编号、后入座时，战绩同分和半分补齐按首�
   const totals = project(r).totals;
   assert.deepEqual(totals.slice(0, 2).map(p => p.id), [22, 18]);
   assert.deepEqual(preview(totals, 1).slice(0, 2).map(p => p.amount), [1, 0]);
+});
+
+const lookTap = (handNo = 1) => ({ currentTarget: { dataset: { action: "look", handNo } } });
+function withLook(room, ...seats) {
+  const next = structuredClone(room);
+  next.waitBase = room.version;
+  for (const seat of seats) {
+    next.version++;
+    next.now += 100;
+    const p = next.hand.players[seat];
+    p.seen = true;
+    if (seat === next.me) Object.assign(p, { cards: [1, 14, 25], kind: "对子" });
+    next.hand.events.push({ seat, kind: "look", at: next.now, pot: next.hand.pot, text: p.name + " 已看牌" });
+  }
+  return next;
+}
+
+test("首轮等待可看牌，取消不提交，确认后以服务端手牌与实际档位为准", async t => {
+  const page = mountBattle(t);
+  const room = { ...game(4, 2), now: 1000, version: 5, betRule: "tiered" };
+  room.hand.level = 2;
+  page.receive(room);
+  const sent = [];
+  let finish;
+  page.api.send = cmd => new Promise(resolve => { sent.push(cmd); finish = resolve; });
+  assert.equal(page.data.hand.mine.acting, false);
+  assert.equal(page.data.hand.canLook, true);
+  assert.equal(page.data.hand.warnLook, true);
+  page.action(lookTap(2));
+  assert.equal(page.data.sheet, "");
+  page.action(lookTap());
+  assert.equal(page.data.sheet, "look");
+  page.dismiss();
+  page.confirmLook(lookTap());
+  assert.equal(sent.length, 0);
+  page.action(lookTap());
+  const result = page.confirmLook(lookTap());
+  page.confirmLook(lookTap());
+  page.action(lookTap());
+  assert.equal(sent.length, 1);
+  assert.deepEqual([sent[0].action, sent[0].version, sent[0].handNo], ["look", 5, 1]);
+  assert.equal(page.data.hand.mine.seen, false);
+  finish(withLook(room, 2));
+  await result;
+  const { hand, lookFlash } = page.data;
+  assert.equal(hand.cost, 5);
+  assert.equal(hand.turn, 0);
+  assert.equal(hand.pot, 4);
+  assert.equal(hand.mine.kind, "对子");
+  assert.equal(hand.mine.cards.length, 3);
+  assert.equal(hand.canLook, false);
+  assert.equal(lookFlash.mine, true);
+  assert.equal(lookFlash.message, "");
+  page.action(lookTap());
+  assert.equal(sent.length, 1);
+});
+
+test("首轮已闷跟、第二轮直接看牌，发牌、选人、弃牌、旁观、表决、局末均拦截", t => {
+  const page = mountBattle(t);
+  const room = { ...game(4), version: 1, now: 1000 };
+  room.hand.players[0].eligible = true;
+  page.receive(room);
+  let sends = 0;
+  page.send = action => { assert.equal(action, "look"); sends++; };
+  assert.equal(page.data.hand.warnLook, false);
+  page.action(lookTap());
+  assert.equal(sends, 1);
+  page.data.fx.kind = "deal";
+  page.action(lookTap());
+  const second = structuredClone(room);
+  second.hand.round = 2;
+  second.hand.players[0].eligible = false;
+  second.version++;
+  page.receive(second);
+  page.selectOpponent({ currentTarget: { dataset: { n: 1 } } });
+  assert.equal(page.data.duel.target, 1);
+  page.action(lookTap());
+  assert.equal(sends, 1);
+  page.cancelCompare();
+  page.action(lookTap());
+  assert.equal(sends, 2);
+  const blocked = changes => project({ ...room, hand: { ...room.hand, ...changes } }).hand.canLook;
+  assert.equal(blocked({ choosing: true }), false);
+  assert.equal(blocked({ choosing: true, turn: 1 }), true);
+  assert.equal(blocked({ vote: { id: 3, yes: [0], no: -1 } }), false);
+  assert.equal(blocked({ turn: -1, winners: [2] }), false);
+  assert.equal(project({ ...room, viewer: { id: 5, name: "旁观" }, me: -1 }).hand.canLook, false);
+  room.hand.players[0].out = "弃牌";
+  assert.equal(project(room).hand.canLook, false);
+});
+
+test("旁家看牌保留加注、弃牌和比牌目标，合并通知单独过期，不挤占播报", t => {
+  const page = mountBattle(t);
+  const room = { ...game(4), now: 1000, version: 10 };
+  room.hand.round = 2;
+  room.hand.players[1].last = "跟注 2";
+  page.receive(room);
+  page.open({ currentTarget: { dataset: { sheet: "raise" } } });
+  const price = page.data.price;
+  const a = withLook(room, 1);
+  page.receive(a);
+  assert.equal(page.data.sheet, "raise");
+  assert.equal(page.data.price, price);
+  assert.equal(page.data.lookFlash.seat, 1);
+  assert.equal(page.data.lookFlash.message, "牌友1已看牌");
+  assert.equal(page.data.fx.seats[1].status, "跟注 2");
+  assert.equal(page.data.hand.cost, 1);
+  assert.equal(page.data.hand.players[1].seen, true);
+  page.dismiss();
+  page.confirmExit("fold");
+  const b = withLook(a, 3);
+  page.receive(b);
+  assert.equal(page.data.sheet, "fold");
+  page.dismiss();
+  page.selectOpponent({ currentTarget: { dataset: { n: 2 } } });
+  const c = withLook(b, 2);
+  page.receive(c);
+  page.receive(c);
+  assert.equal(page.data.duel.target, 2);
+  assert.equal(page.data.lookFlash.message, "牌友1、牌友3、牌友2已看牌");
+  assert.equal(page.data.lookFlash.seat, -1);
+  assert.deepEqual(page.data.banners, []);
+  page.offset = 3250 - Date.now();
+  page.tick();
+  assert.equal(page.data.lookFlash.message, "牌友3、牌友2已看牌");
+  page.offset = 4000 - Date.now();
+  page.tick();
+  assert.equal(page.data.lookFlash, null);
+  assert.equal(page.data.hand.players[1].seen, true);
+  page.receive(withLook(c, 0));
+  assert.equal(page.data.duel, null, "本人跨端看牌，必须按新价格重选对手");
+});
+
+test("断网回执不明必须重新同步，看牌只确认一次，恢复前台不补播", async t => {
+  const page = mountBattle(t);
+  global.wx.showToast = () => {};
+  const room = { ...game(4), now: 1000, version: 2 };
+  room.hand.round = 2;
+  page.receive(room);
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd.action);
+    throw Object.assign(Error("offline"), { isNetworkError: true });
+  };
+  await page.action(lookTap());
+  assert.equal(page.data.lookChecking, true);
+  page.action(lookTap());
+  await page.send("call");
+  assert.deepEqual(sent, ["look", "sync"]);
+  const state = withLook(room, 0, 3);
+  page.api.send = async () => state;
+  page.resuming = true;
+  await page.sync();
+  assert.equal(page.data.lookChecking, false);
+  assert.equal(page.data.hand.mine.seen, true);
+  assert.equal(page.data.hand.cost, 2);
+  assert.equal(page.data.lookFlash, null);
+  const stale = withLook(state, 1);
+  stale.now += 3000;
+  page.receive(stale);
+  assert.equal(page.data.lookFlash, null);
+});
+
+test("全场比牌只显示在局头像，关闭后推送不强开，旧票和过期操作无效", t => {
+  const page = mountBattle(t);
+  const sent = [];
+  page.send = (action, fields) => sent.push([action, fields]);
+  const room = { ...game(8, 2), now: 1000, version: 10 };
+  room.hand.players[7].out = "弃牌";
+  page.receive(room);
+  page.action(lookTap());
+  assert.equal(page.data.sheet, "look");
+  const vote = structuredClone(room);
+  vote.version++;
+  vote.hand.vote = { id: 11, yes: [0], no: -1 };
+  page.receive(vote);
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(page.data.hand.poll.people.length, 7);
+  assert.equal(page.data.hand.poll.total, 7);
+  page.confirmLook(lookTap());
+  page.dismiss();
+  const more = structuredClone(vote);
+  more.version++;
+  more.hand.vote.yes.push(3, 4);
+  page.receive(more);
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.hand.poll.yes, 3);
+  page.open({ currentTarget: { dataset: { sheet: "poll" } } });
+  page.respond({ currentTarget: { dataset: { poll: 10, reply: "yes" } } });
+  assert.equal(sent.length, 0);
+  page.respond({ currentTarget: { dataset: { poll: 11, reply: "yes" } } });
+  assert.deepEqual(sent, [["vote", { poll: 11, yes: true }]]);
+  page.data.left = 0;
+  page.respond(reply("no"));
+  assert.equal(sent.length, 1);
+  page.receive({ ...room, version: 14 });
+  assert.equal(page.data.sheet, "");
+  assert.equal(page.data.hand.canLook, true);
+  const template = read(table + "sheets.wxml");
+  const grid = template.split('<block wx:elif="{{sheet === \'poll\'}}">')[1].split('<block wx:elif=')[0];
+  assert.match(grid, /rematch-grid.*three-cols/);
+  assert.match(grid, /rematch-pending/);
+  assert.match(grid, /me-label/);
+  assert.doesNotMatch(grid, /class="row line"/);
 });

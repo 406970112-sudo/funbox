@@ -76,7 +76,13 @@
     { "root": "components/fb-prop-stage", "pages": [] },
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },
-    { "root": "packages/three-card", "pages": ["table/index", "holdem/index"] },
+    {
+      "root": "packages/three-card",
+      "pages": ["table/index", "holdem/index"],
+      "plugins": {
+        "WechatSI": { "version": "0.3.10", "provider": "wx069ba97219f66d99" }
+      }
+    },
     {
       "root": "packages/points",
       "pages": ["index"]

@@ -1,6 +1,6 @@
 const { openRealtimeSocket } = require("../../../utils/score-realtime");
 const { openVoiceHTTP } = require("./voice-http");
-const { VoicePlayer, startCapture, stopCapture } = require("./voice-media");
+const { VoicePlayer, startCapture, stopCapture, dictating } = require("./voice-media");
 
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const volumeKey = "funbox.table.voice.volume";
@@ -36,24 +36,24 @@ function micError(error) {
   return "未能开麦，请稍后重试";
 }
 
-async function allowMic(current) {
+async function allowMic(current, typing = false) {
   const { authSetting } = await call("getSetting");
   if (!current()) return false;
   const permission = authSetting?.["scope.record"];
   const system = systemMicDenied();
   if (system || permission === false) {
+    const action = typing ? "点输入框的麦克风" : "点开麦";
     const { confirm } = await call("showModal", {
       title: "麦克风权限已关闭",
-      content: system ? "请在手机设置中允许微信使用麦克风，返回牌桌后再点开麦。"
-        : "请在小程序设置中允许使用麦克风，返回牌桌后再点开麦。",
-      cancelText: "继续只听", confirmText: "去设置", confirmColor: "#2d5bff",
+      content: (system ? "请在手机设置中允许微信使用麦克风" : "请在小程序设置中允许使用麦克风") + "，返回牌桌后再" + action + "。",
+      cancelText: typing ? "继续打字" : "继续只听", confirmText: "去设置", confirmColor: "#2d5bff",
     });
     if (!current() || !confirm) return false;
     if (system && !wx.openAppAuthorizeSetting) toast("请在手机设置中允许微信使用麦克风");
     else await call(system ? "openAppAuthorizeSetting" : "openSetting");
     return false;
   }
-  if (!permission) {
+  if (!permission && !typing) {
     const { confirm } = await call("showModal", {
       title: "允许使用麦克风？",
       content: "开麦后，同桌已加入语音的牌友能听到你说话。你可以随时闭麦。",
@@ -311,7 +311,7 @@ class TableVoice {
     if (!this.joined || this.all || !data || data.byteLength < 2 || data.byteLength > 1025) return;
     const bytes = new Uint8Array(data);
     const seat = bytes[0];
-    if (this.muted.has(seat) || seat === this.me || !this.members.some(p => p.seat === seat && p.mic)) return;
+    if (dictating() || this.muted.has(seat) || seat === this.me || !this.members.some(p => p.seat === seat && p.mic)) return;
     try {
       if (this.player.play(seat, bytes.subarray(1))) this.talk(seat);
     } catch {
@@ -364,6 +364,7 @@ class TableVoice {
     this.dismissGuide();
     this.dismissHint();
     if (this.mic || this.opening) return this.closeMic();
+    if (dictating() || this.page.chatDictation) return toast("语音输入结束后再开麦");
     if (!wx.getRecorderManager) return toast("当前设备只能收听");
     const request = this.opening = {};
     const current = () => this.opening === request && this.joined && this.page.live();
@@ -534,4 +535,4 @@ class TableVoice {
   }
 }
 
-module.exports = { TableVoice };
+module.exports = { TableVoice, allowMic };

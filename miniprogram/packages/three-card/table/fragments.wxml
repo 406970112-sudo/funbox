@@ -87,7 +87,7 @@
         <view class="raise-icon" aria-hidden="true"><view/></view>
         <text>加注 {{notice.amount}}</text>
       </view>
-      <view wx:elif="{{notice.paid || notice.kind === 'look' || notice.kind === 'fold' || notice.kind === 'timeout'}}"
+      <view wx:elif="{{notice.paid || notice.kind === 'fold' || notice.kind === 'timeout'}}"
         class="action-flag {{fx.foldSeat !== undefined ? 'fold-flag' : ''}}" style="{{fx.label}}">
         {{notice.kind === 'startDuel' ? '比牌' : notice.kind === 'timeout' ? '超时弃牌' : notice.label}} {{notice.amount || ''}}
       </view>
@@ -127,7 +127,7 @@
 </template>
 <template name="hand-history">
   <view wx:for="{{hand.events}}" wx:key="index" class="event line">
-    <text class="tiny">第 {{item.round}} 轮</text><text class="{{item.kind === 'bonus' ? 'plus' : ''}}">{{item.text}}</text><text>共 {{item.pot}} 分</text>
+    <text class="tiny">第 {{item.round}} 轮</text><text class="{{item.kind === 'bonus' || item.kind === 'look' ? 'plus' : ''}}">{{item.text}}</text><text>共 {{item.pot}} 分</text>
   </view>
 </template>
 <template name="score-list">

@@ -263,6 +263,7 @@ function project(room) {
   const others = positions.map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
   // 可比名单只用于选人和提交校验，所有玩家始终沿用本局座位。
   const targets = wait.viewer ? [] : others.filter((p) => !p.out);
+  const canLook = !wait.viewer && !ended && !mine.out && !mine.seen && !h.vote && !(mine.acting && h.choosing);
   const canCompare = mine.acting && !mine.out && h.round > 1 && targets.length > 0;
   // Seat indices can change in the lobby. Match the first pot winner by member ID.
   const previous = room.records.find((record) => record.number === h.number - 1);
@@ -285,6 +286,8 @@ function project(room) {
     mine,
     players,
     ...bets,
+    canLook,
+    warnLook: canLook && h.round === 1 && !mine.eligible,
     canCompare,
     canVote: canCompare && !h.choosing && bets.capped && !h.proposed,
     proposed: h.proposed,
@@ -300,6 +303,7 @@ function project(room) {
           id: poll.id,
           deadline: poll.deadline || 0,
           yes: poll.yes.length + (rematch?.accepted?.length || 0) + prepared.length,
+          total: responders.length,
           people: responders,
           guests,
           declined: poll.no >= 0 ? players[poll.no].name : "",

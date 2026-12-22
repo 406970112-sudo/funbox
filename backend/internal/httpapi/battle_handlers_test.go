@@ -170,6 +170,13 @@ func TestBattleHTTP(t *testing.T) {
 	post("home", guest(), sync, 403)
 	post("profile", host, sync, 403)
 	post("home", host, score.BattleCommand{Action: "call", Code: room.Code, Version: start.Version, RequestID: "late"}, 409)
+	peek := play(b, score.BattleCommand{Action: "look", Code: room.Code, Version: seen.Version, HandNo: 1, RequestID: "off-turn"})
+	called := play(host, score.BattleCommand{Action: "call", Code: room.Code, Version: seen.Version, RequestID: "in-flight"})
+	if len(peek.Hand.Players[1].Cards) != 3 || peek.Hand.Deadline != seen.Hand.Deadline || peek.Hand.Turn != 0 ||
+		called.Hand.Events[2].Seat != 1 || !called.Hand.Players[1].Seen || called.Hand.Players[1].Cards != nil ||
+		called.Hand.Players[1].Kind != "" || called.Hand.Pot != 5 {
+		t.Fatal("off-turn look must keep cards private and preserve an in-flight call")
+	}
 	f, err := authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", 0, miniadmin.FeatureSettings{Enabled: true, Maintenance: true, Audience: "all", VisiblePlacements: []string{"home"}})
 	if err != nil {
 		t.Fatal(err)

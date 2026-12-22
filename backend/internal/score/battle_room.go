@@ -105,7 +105,7 @@ type battleRoom struct {
 
 	ConfigLog       []battleConfigUpdate `json:",omitempty"`
 	PasswordVersion string               `json:",omitempty"`
-	// Queue, next-deal and read-receipt updates do not interrupt a turn.
+	// Queue, next-deal, read-receipt and off-turn look updates preserve the acting price.
 	WaitBase     int64 `json:",omitempty"`
 	NextID       int
 	LobbyVersion int64
@@ -430,7 +430,9 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 	}
 	// Another player's acceptance advances the version, but not the invitation.
 	rematchExit := c.Action == "leave" && c.Poll != 0
-	if !rematchExit && c.Action != "respond" && c.Action != "vote" && c.Action != "ready" && c.Version != r.Version &&
+	// A look can cross a bet or turn change only when explicitly bound to this deal.
+	sameDealLook := c.Action == "look" && r.Hand != nil && c.HandNo == r.Hand.Number && c.Version > 0 && c.Version <= r.Version
+	if !sameDealLook && !rematchExit && c.Action != "respond" && c.Action != "vote" && c.Action != "ready" && c.Version != r.Version &&
 		(r.WaitBase == 0 || c.Version < r.WaitBase || c.Version > r.Version) {
 		return ErrVersionConflict
 	}
@@ -711,7 +713,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		removed = wasSeated && i < 0
 	}
 	versionBeforeCommand := r.Version
-	waitOnly := false
+	waitOnly, offTurnLook := false, false
 	var commandErr error
 	// A fresh join may itself trigger the rematch timeout. It still has to
 	// pass normal admission checks. Never replay a late move on a new seat.
@@ -751,6 +753,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				waitOnly = c.Action == "queue" || c.Action == "unqueue" || c.Action == "readyNext"
 				commandErr = r.watchCommand(watcher, c, now)
 			} else if !creating {
+				// A look by the acting player changes their price. Invalidate older
+				// commands from their other devices, even though the turn stays put.
+				offTurnLook = c.Action == "look" && r.Hand != nil && i != r.Hand.Turn
 				commandErr = r.apply(i, c, now)
 			}
 			if commandErr == nil {
@@ -773,7 +778,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	}
 	playerActivity := r.Version != versionBeforeCommand && c.Action != "sync" && (!waitOnly || c.Action == "readyNext")
 	if r.Version != versionBeforeCommand {
-		if !waitOnly {
+		if !waitOnly && !offTurnLook {
 			r.WaitBase = 0
 		} else if r.WaitBase == 0 {
 			r.WaitBase = versionBeforeCommand

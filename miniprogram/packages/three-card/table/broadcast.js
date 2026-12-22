@@ -21,7 +21,7 @@ const actions = {
   call: ["跟注", 1200],
   raise: ["加注至", 1500],
   startDuel: ["比牌扣分", 1200],
-  look: ["已看牌", 1200],
+  look: ["已看牌", 2100],
   fold: ["弃牌", 1200],
   timeout: ["超时自动弃牌", 1500],
   choiceTimeout: ["选人超时，已过", 1500],
@@ -72,7 +72,7 @@ function announcements(hand, events, start, celebrate = true) {
       foldSeat,
       paid,
       duel,
-      animated: !!flare || paid || duel || foldSeat >= 0 || ["deal", "pot", "look"].includes(kind),
+      animated: !!flare || paid || duel || foldSeat >= 0 || ["deal", "pot"].includes(kind),
       name: kind === "pot" ? hand.result.winner : player.name,
       targetName: opponent ? opponent.name : "",
       value: amount ? (kind === "bonus" ? "+" : "") + amount + " 分" : "",
@@ -141,4 +141,29 @@ class BroadcastQueue {
   }
 }
 
-module.exports = { announcements, BroadcastQueue, spokenActions };
+// Looks use the event cursor but never queue behind a bet, or hold up the next one.
+// Expire each seat separately, including when several events arrive in one sync.
+function lookFrame(hand, previous, looks, now) {
+  if (!hand || hand.ended || hand.vote) return null;
+  const entries = (previous?.entries || []).concat(looks.map(({ seat, at, duration }) => ({
+    seat, until: (at || now) + duration,
+  }))).filter(({ seat, until }) => until > now && hand.players[seat]?.seen && !hand.players[seat].out);
+  if (!entries.length) return null;
+  const peers = entries.filter(e => e.seat !== hand.mine.i);
+  const names = peers.slice(0, 3).map(e => {
+    const name = Array.from(hand.players[e.seat].name);
+    return name.length > 5 ? name.slice(0, 4).join("") + "…" : name.join("");
+  });
+  const message = peers.length ? names.join("、") + (peers.length > 3 ? "等" + peers.length + "人" : "") + "已看牌" : "";
+  const highlight = {};
+  for (const { seat } of peers) highlight[seat] = true;
+  return {
+    entries, highlight, message,
+    long: Array.from(message).length > 12,
+    until: Math.min(...entries.map(e => e.until)),
+    mine: peers.length < entries.length,
+    seat: peers.length === 1 && hand.players.length === 4 && hand.mine.i >= 0 ? peers[0].seat : -1,
+  };
+}
+
+module.exports = { announcements, BroadcastQueue, spokenActions, lookFrame };

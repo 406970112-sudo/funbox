@@ -343,7 +343,7 @@ func (r *battleRoom) expire(now int64) bool {
 
 func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 	h := r.Hand
-	if h == nil || h.Turn < 0 || h.Players[i].Out != "" {
+	if h == nil || h.Turn < 0 || i < 0 || i >= len(h.Players) || h.Players[i].Out != "" {
 		return ErrInvalidState
 	}
 	p := &h.Players[i]
@@ -360,6 +360,19 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		if len(v.Yes) == len(h.active()) {
 			r.finish(now, "全员同意，全场比牌")
 		}
+		return nil
+	}
+	// Looking belongs to the requesting seat, independently of the betting turn.
+	// Keep the last bet, eligibility and clock intact, including during a peer's duel.
+	if c.Action == "look" {
+		if c.HandNo != 0 && c.HandNo != h.Number {
+			return ErrVersionConflict
+		}
+		if p.Seen || (h.Choosing && h.Turn == i) {
+			return ErrInvalidState
+		}
+		p.Seen = true
+		h.log(now, "look", p.Name+" 已看牌").Seat = i
 		return nil
 	}
 	if h.Turn != i {
@@ -415,14 +428,6 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		h.Vote = &BattlePoll{ID: r.Version + 1, Yes: []int{i}, No: -1, Remaining: h.Deadline - now}
 		h.Deadline = now + turnMS
 		h.log(now, "proposal", p.Name+" 申请全场比牌")
-		return nil
-	case "look":
-		if p.Seen {
-			return ErrInvalidState
-		}
-		p.Seen = true
-		p.Last = "已看牌"
-		h.log(now, "look", p.Name+" 看牌")
 		return nil
 	case "fold":
 		p.Out = "弃牌"
