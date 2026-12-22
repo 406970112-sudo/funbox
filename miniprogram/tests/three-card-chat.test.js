@@ -221,9 +221,10 @@ test("八人同桌轻弹幕保留多条完整文本、头像紧凑表情可共�
   assert.equal(page.data.chatBubbles[4].compact, true);
   assert.equal(page.data.chatBubbles[5].compact, true);
   assert.equal(page.data.chatDanmaku.at(-1).text, "好牌！");
-  assert.equal(page.data.chatDanmaku[0].sticker, 25);
+  assert.deepEqual(page.data.chatDanmaku.map(m => m.id), [2, 3, 4]);
+  assert.equal(page.data.chatDanmaku[1].sticker, 25);
   page.receive(pulse([row(5, 6), row(6, 2)]));
-  assert.deepEqual(page.data.chatDanmaku.map(m => m.id), [5, 6]);
+  assert.deepEqual(page.data.chatDanmaku.map(m => m.id), [4, 5, 6]);
   assert.ok(Object.values(page.data.chatBubbles).every(m => m.compact));
   page.pauseTableChat();
   page.resuming = true;
@@ -740,7 +741,14 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
   assert.match(chat, /class="chat-sender">[^]*?item.id === chatDivider[^]*?新消息/);
   assert.match(css, /\.chat-panel\s*\{[^}]*height:calc\([^}]*var\(--chat-row\) \* 4/);
   assert.match(css, /\.chat-pages\s*\{[^}]*var\(--chat-cell\) \* 2/);
-  assert.match(css, /\.chat-danmaku\s*\{[^}]*left:4vw;width:46vw/);
+  assert.match(chat, /wx:for="{{chatDanmaku}}" wx:key="id"/);
+  assert.doesNotMatch(chat, /index === chatDanmaku.length - 1/);
+  assert.match(css, /\.chat-danmaku\s*\{[^}]*left:var\(--voice-inset\);bottom:calc\(var\(--chat-key-top\) \+ 6px\)/);
+  assert.match(css, /--chat-key-top:calc\(var\(--voice-bottom\) \+ var\(--voice-height\)\)/);
+  assert.match(css, /button\.voice-key\s*\{[^}]*bottom:var\(--voice-bottom\)[^}]*height:var\(--voice-height\)/);
+  assert.match(css, /\.pop-self\.pop-sticker\s*\{[^}]*bottom:48%/);
+  const holdemCss = fs.readFileSync(dir + "../holdem/index.wxss", "utf8");
+  assert.doesNotMatch(holdemCss, /\.h-board \.(?:voice-key|voice-room|chat-entry|chat-danmaku)\s*\{[^}]*(?:bottom|left|right):\d/);
   assert.match(css, /\.chat-pop\.pop-sticker\s*\{[^}]*background:none/);
   assert.match(css, /button\.chat-quick-pill\s*\{[^}]*width:33.333/);
   assert.match(css, /button\.chat-sticker-key\s*\{[^}]*width:20%/);
@@ -827,6 +835,49 @@ test("最近四十条成功记录按账号和游戏隔离，定向互动不影�
   assert.equal(top().quick[0].phraseId, 12);
 });
 
+test("左侧保留最新三条，每条各计六秒，重复回执不续期，本人头像表情单独消失", t => {
+  const { page, room, pulse } = setup(t, 8);
+  const ids = () => page.data.chatDanmaku.map(m => m.id);
+  const tick = ms => t.mock.timers.tick(ms);
+  page.receive(pulse([row(1)]));
+  tick(1000);
+  const sticker = { id: 2, at: Date.now(), seat: room.me, sticker: 3 };
+  page.receive(pulse([sticker]));
+  tick(1000);
+  page.receive(pulse([row(3)]));
+  tick(1000);
+  page.receive(pulse([sticker, row(4)]));
+  assert.deepEqual(ids(), [2, 3, 4]);
+  assert.equal(page.data.chatBubbles[room.me].side, "self");
+  assert.equal(page.data.chatBubbles[room.me].sticker, 3);
+  tick(2600);
+  assert.equal(page.data.chatBubbles[room.me], undefined);
+  assert.deepEqual(ids(), [2, 3, 4]);
+  tick(1140);
+  assert.deepEqual(page.data.chatDanmaku.map(m => m.leaving), [true, false, false]);
+  tick(260);
+  assert.deepEqual(ids(), [3, 4]);
+  tick(1000);
+  assert.deepEqual(ids(), [4]);
+  tick(1000);
+  assert.deepEqual(ids(), []);
+  assert.equal(page.data.chatRows.length, 4);
+  assert.equal(page.data.chatUnread, 3);
+});
+
+test("延迟到达的消息只显示剩余时间，不补播头像气泡，满六秒只留聊天记录", t => {
+  const { page, pulse } = setup(t);
+  const at = Date.now();
+  page.receive(pulse([{ ...row(1), at: at - 6000 }, { ...row(2), at: at - 5200, quickSticker: 3 }]));
+  assert.deepEqual(page.data.chatBubbles, {});
+  assert.deepEqual(page.data.chatDanmaku.map(m => m.id), [2]);
+  t.mock.timers.tick(799);
+  assert.equal(page.data.chatDanmaku.length, 1);
+  t.mock.timers.tick(1);
+  assert.deepEqual(page.data.chatDanmaku, []);
+  assert.equal(page.data.chatRows.length, 2);
+});
+
 test("同款按五秒内不同座位聚合，穿插其他消息不中断，回执不重复响，手输同文不计", t => {
   const { page, room, pulse } = setup(t);
   const alerts = [];
@@ -839,6 +890,7 @@ test("同款按五秒内不同座位聚合，穿插其他消息不中断，回�
   page.receive(pulse([row(2), row(3)]));
   t.mock.timers.tick(1000);
   page.receive(pulse([phrase(4, 2), phrase(5, 2)]));
+  assert.deepEqual(page.data.chatDanmaku.map(m => m.id), [2, 3, 5]);
   assert.deepEqual(latest().seats, [0, 2]);
   assert.ok(latest().canEcho);
   page.receive(pulse([phrase(6, room.me)]));

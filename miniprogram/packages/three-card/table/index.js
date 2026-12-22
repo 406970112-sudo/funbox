@@ -16,6 +16,7 @@ const haptics = require("../../../utils/haptics");
 const { session, errorText, requestId } = require("./api");
 const { announcements, BroadcastQueue, lookFrame } = require("./broadcast");
 const { boardEffect } = require("./effects");
+const peekMethods = require("./peek");
 const { TableAudio } = require("./audio");
 const { watchTableArt } = require("./art");
 const { assetUrl, cachedAsset } = require("../../../utils/online-assets");
@@ -81,6 +82,7 @@ Page(
     ...inviteMethods(invitePath),
     ...configMethods,
     ...chatMethods,
+    ...peekMethods,
     ...memberMethods,
     data: {
       ...chatData,
@@ -88,6 +90,7 @@ Page(
       ...emptyWait,
       lookFlash: null,
       lookChecking: false,
+      peek: null,
       sheetTitles: {
         look: "现在看牌？",
         waitList: "候补名单",
@@ -113,6 +116,7 @@ Page(
           paragraphs: [
             "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
             "发牌后，在局玩家随时可以看牌。只有自己能看见牌面，牌友会看到「已看」。看牌不扣分，之后按看牌档位计分。全场表决和自己选择比牌对象时暂停看牌。",
+            "确认看牌后即为已看。向右搓开下一张，向左推回，也可轻点逐张看。点「全开」立即看完，只有自己可见。轮到你时最后 5 秒会自动展开。",
             "每回合 30 秒，看牌与选人不重置。超时自动弃牌。",
             "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
             "中途离桌后回房，有空位就会自动入座。如果本局已经开始，点「准备好了」即可参加下一局。发牌前可以取消准备。",
@@ -290,6 +294,7 @@ Page(
     },
     onHide() {
       cancelTurnReminder(this);
+      this.resetPeek();
       this.hideProps();
       this.active = false;
       this.pauseTableChat();
@@ -308,6 +313,7 @@ Page(
       this.dirty = false;
       this.setData({
         sheet: sheet === "look" ? "" : sheet,
+        peek: null,
         lookFlash: null,
         waitFlash: null,
         banners: [],
@@ -319,6 +325,7 @@ Page(
     },
     onUnload() {
       cancelTurnReminder(this);
+      this.resetPeek();
       this.hideProps();
       this.broadcasts?.stop();
       this.resetTableChat();
@@ -368,6 +375,7 @@ Page(
       if (!this.resuming) this.chat?.guideTick();
       if (!deadline) return;
       const clock = countdown(deadline, Date.now() + this.offset);
+      if (this.peekSession && this.data.hand?.mine.acting && clock.left <= 5) this.clearPeek();
       if (clock.left !== this.data.left) {
         if (!this.room.rematch) this.audio?.keepMusicPlaying();
         this.refreshChatScene(clock);
@@ -400,7 +408,10 @@ Page(
           if (data.left && this.pending?.action === "leave") return this.clearRoom(code, true);
           if (pending?.action === "leave" && this.pending === pending) this.pending = null;
           this.receive(data);
-          if (checkingLook) this.setData({ lookChecking: false });
+          if (checkingLook) {
+            this.setData({ lookChecking: false });
+            if (!this.data.peek) this.clearPeek();
+          }
           this.chatHistoryPending = false;
           if (pending?.action === "configure" && this.pending === pending) this.pending = null;
         }
@@ -463,6 +474,7 @@ Page(
         }
         this.pending = command;
       }
+      if (action === "look") this.beginPeek();
       this.setData({ busy: true, error: "" });
       try {
         const data = await this.api.send(command);
@@ -523,6 +535,7 @@ Page(
         } else if (e.code === "score_not_found" && command.code === this.data.resumeCode) this.clearRoom();
       } finally {
         if (this.live(seq)) {
+          if (action === "look" && !this.data.peek && !this.data.lookChecking) this.clearPeek();
           this.setData({ busy: false });
           this.flush();
         }
@@ -549,6 +562,7 @@ Page(
       this.offset = room.now - this.lastSync;
       const resuming = this.resuming;
       this.resuming = false;
+      if (resuming) this.resetPeek();
       const unchanged = old && room.code === old.code && room.version === old.version;
       const snapshot = unchanged ? old : room;
       if (snapshot.final || (!snapshot.hand && old?.hand)) this.audio?.stop();
@@ -722,6 +736,7 @@ Page(
       } else if (changedTurn && h.turn === room.me) {
         patch.voicePanel = false;
       }
+      this.syncPeek(patch, command);
       this.observeTableChat(room, room.messages, patch, resuming);
       if (first || !h || changedTurn || sheet) patch.moreOpen = false;
       if (room.final) {
@@ -804,6 +819,7 @@ Page(
     },
     clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
       cancelTurnReminder(this);
+      this.resetPeek();
       clearRecentScoreRoom(code);
       this.audio?.stop();
       this.chat?.leave();
@@ -823,6 +839,7 @@ Page(
         ...this.resetTableChat(),
         ...emptyWait,
         ...emptyConfig,
+        peek: null,
         lookFlash: null, lookChecking: false,
         memberList: null, memberChoice: null, members: [], self: null, totals: [],
         mode: "entry",

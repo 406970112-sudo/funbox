@@ -123,6 +123,24 @@ test("首次入桌只申请一次，五秒后即使没有点击也不再引导",
   assert.equal(requests.length, 1);
 });
 
+test("语音引导等左侧消息清空后才申请，新消息进来时及时让位", async t => {
+  const { page, room } = mount(t);
+  const requests = [];
+  page.api.send = async cmd => { requests.push(cmd); return { show: true }; };
+  page.receive(room);
+  page.data.chatDanmaku = [{ id: 1 }];
+  page.tick();
+  assert.equal(requests.length, 0);
+  page.data.chatDanmaku = [];
+  page.tick();
+  await flush();
+  assert.equal(page.data.voiceGuide, true);
+  page.data.chatDanmaku = [{ id: 2 }];
+  page.tick();
+  assert.equal(page.data.voiceGuide, false);
+  assert.equal(requests.length, 1);
+});
+
 test("首次引导随加入状态切换，长按打开设置即结束，再次加入不提示", async t => {
   const { page, room, sockets } = mount(t);
   const send = page.api.send;

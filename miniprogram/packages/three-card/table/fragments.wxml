@@ -33,10 +33,11 @@
   </view>
 </template>
 <template name="cards">
-  <view class="fan">
+  <view class="fan" aria-hidden="{{!!peeking}}">
     <block wx:for="{{cards}}" wx:key="i" wx:for-item="card">
       <view wx:if="{{card.face && !conceal}}" class="card face {{card.red ? 'red' : ''}} {{flip ? 'hero-card' : ''}}">
         <image wx:if="{{flip && art.card}}" class="card-back-ghost" mode="scaleToFill" src="{{art.card}}" aria-hidden="true"/>
+        <view wx:elif="{{peeking}}" class="card-back-ghost card-fallback"/>
         <view class="rank">{{card.rank}}<view>{{card.suit}}</view></view><text class="suit">{{card.suit}}</text>
         <view wx:if="{{flip}}" class="card-sheen" aria-hidden="true"/>
       </view>

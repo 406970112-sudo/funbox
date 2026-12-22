@@ -39,8 +39,13 @@ function mount(t, board=false) {
     startedAt:Date.now(), seconds:30, hand:{turn:1,deadline:Date.now()+30000}};
   const page={data:{chatLast:0},room:g,game:g,api:session("home",board?"gomoku":undefined),setData,now:()=>Date.now(),
     selectComponent:()=>c,observeTableChat(){},...P.methods,
-    createSelectorQuery(){return {selectAll(){return this;},select(){return this;},boundingClientRect(){return this;},
-      exec(cb){cb([Array.from({length:7},(_,propSeat)=>({dataset:{propSeat},left:propSeat*32,top:100,width:44,height:44})),{top:440}]);}};}};
+    createSelectorQuery(){return {selectAll(){return this;},select(key){this.key=key;return this;},boundingClientRect(){return this;},
+      exec(cb){
+        if (this.key===".board") return cb([{height:116,top:484,bottom:600},[{bottom:396}],{bottom:479}]);
+        if (this.key.endsWith("dock")) return cb([{height:119,top:481,bottom:600},[{bottom:340},{bottom:251}]]);
+        cb([Array.from({length:7},(_,propSeat)=>({dataset:{propSeat},left:propSeat*32,top:100,width:44,height:44})),
+          {left:100,top:410,width:120,height:60}]);
+      }};}};
   definition.lifetimes.attached.call(c);
   page.updateProps(g,false,board);
   t.after(()=>{definition.lifetimes.detached.call(c);delete global.wx;});
@@ -60,7 +65,8 @@ test("六格默认四款按次付费与两款免费，移除下架项并分开�
   c.cat.props=c.cat.props.filter(p=>p.id!=="bomb");c.render();
   assert.equal(c.data.quick.length,4);
   assert.equal(c.data.mode,"quick");
-  t.mock.timers.tick(5000);
+  t.mock.timers.tick(5000);assert.equal(c.data.mode,"quick");
+  c.outside();
   assert.equal(c.data.mode,"");
   assert.equal(page.data.propDot,null);
 });
@@ -97,16 +103,16 @@ test("回合抢占编辑和未完成拖动，保存撤销栈，结算跨局恢�
   assert.ok(calls.every(o=>!o.data?.action));
 });
 
-test("游客登录保持原座位，手动确认后才消费，普通对局命令仍用原凭证",async t=>{
+test("游客登录保持原座位，重新点击才消费，普通对局命令仍用原凭证",async t=>{
   const {c,page,calls}=mount(t);
   await c.refresh();c.open(1);
   c.choose(event("tomato"));
-  assert.equal(c.data.pay.action,"login");c.confirm();assert.equal(c.data.mode,"login");
+  assert.equal(c.data.pay.action,"login");assert.equal(c.data.mode,"login");
   await c.login();
   assert.equal(c.data.mode,"quick");
   assert.ok(page.api.current());assert.equal(page.api.token,"");
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,0);
-  await c.confirm();
+  await c.choose(event("tomato"));
   const req=calls.find(o=>o.data?.action==="prop");
   assert.equal(req.data.expectedUsePrice,1);assert.equal(req.data.targetSeat,1);
   assert.equal(req.header["X-Battle-Key"],"seat-key");
@@ -123,7 +129,8 @@ test("游客免费贴纸兼容旧协议，永久解锁不会自动发送",async 
   await c.choose(event("hurry"));assert.equal(calls.at(-1).data.sticker,19);
   assert.equal(calls.at(-1).data.chatTarget,1);
   assert.equal(calls.at(-1).data.action,"chat");
-  c.close();c.open(1);c.choose(event("cappuccino"));c.confirm();await c.login();
+  c.close();c.open(1);c.all();c.choose(event("cappuccino"));await c.login();
+  assert.equal(c.data.mode,"unlock");
   assert.equal(c.data.chosen.locked,true);
   await c.confirm();
   assert.equal(c.data.balance,12);assert.equal(c.data.chosen.locked,false);
@@ -197,7 +204,6 @@ test("点头像切换或收起，捕获触摸不提前关闭，选人比牌优�
   assert.equal(c.data.name,"小兔");
   assert.equal(page.data.propTarget,2);
   c.all();
-  c.choose(event("rose"));
   c.back();
   assert.equal(c.data.mode,"quick");
   assert.equal(c.data.chosen,null);
@@ -213,23 +219,39 @@ test("点头像切换或收起，捕获触摸不提前关闭，选人比牌优�
   assert.equal(c.data.mode,"");
 });
 
-test("底栏与操作区互斥，切换对象清空选择，延迟遮罩点击不影响新目标",async t=>{
+test("原操作区保留占位，展开避开倒计时，切换玩家保留分类和展开状态",async t=>{
   const {c,page,g}=mount(t);
   await c.refresh();
   g.members.push({id:3,name:"小兔"});
-  c.open(1);c.choose(event("tomato"));
-  assert.equal(c.data.chosen.id,"tomato");
+  c.open(1);
   assert.equal(page.data.propTray,true);
-  c.all();assert.equal(page.data.propTray,false);
-  let measured;
-  c.measure=cb=>{measured=cb;};
-  c.backdrop({detail:{x:200,y:100}});
-  c.open(2);measured({});
-  assert.equal(c.data.mode,"quick");
+  assert.match(c.data.trayStyle,/--dock:119px;--full:253px/);
+  c.all();assert.equal(page.data.propTray,true);
+  c.category(event("友好"));c.scroll({...event("友好"),detail:{scrollTop:20}});
+  c.open(2);
+  assert.equal(c.data.mode,"all");
+  assert.equal(c.data.tab,"友好");
+  assert.equal(c.data.scrollTop,20);
   assert.equal(page.data.propTarget,2);
   assert.equal(c.data.chosen,null);
   page.tapOutsideProps();
   assert.equal(c.data.mode,"");assert.equal(page.data.propTray,false);
+  const css=fs.readFileSync(path.join(__dirname,"../packages/three-card/table/index.wxss"),"utf8");
+  assert.doesNotMatch(css,/\.dock\.prop-open[^{]*\{[^}]*(?:height|flex|transform)\s*:/);
+});
+
+test("德州六人桌按牌桌底边排布聊天入口，展开时隐藏速发，关闭后恢复",async t=>{
+  const {c,page}=mount(t);
+  await c.refresh();
+  Object.assign(page.data,{count:6,mode:"table",holdem:true});
+  page.updateProps();
+  c.open(1);
+  const px=name=>Number(page.data.propSpacing.match(new RegExp("--prop-"+name+":([0-9.]+)px"))[1]);
+  assert.ok(479-px("trigger")-px("size")>=396);
+  assert.match(c.data.trayStyle,/--dock:116px;--full:197px/);
+  c.all();assert.equal(page.data.propExpanded,true);
+  c.back();assert.equal(page.data.propExpanded,false);
+  c.close();assert.equal(page.data.propSpacing,"");
 });
 
 test("棋类底栏替换控制区，为两种棋盘保留完整空间，自己的头像仍可登录",async t=>{
@@ -280,11 +302,11 @@ test("全部只展示实际道具，分类根据上架情况更新，切换与�
   assert.deepEqual(c.data.library.map(p=>p.id),P.ids.slice(0,12));
   c.category(event("免费"));
   assert.equal(c.data.library.length,4);
-  c.choose(event("heart"));c.preview();
-  assert.equal(c.data.previewFx.p.id,"heart");
+  c.review(event("0"));
+  assert.ok(!c.data.previewFx);
   assert.deepEqual(c.data.effects,[]);
   t.mock.timers.tick(6500);
-  assert.equal(c.data.previewFx,null);
+  assert.ok(!c.data.previewFx);
   assert.equal(c.data.mode,"all");
   c.category(event("友好"));
   assert.equal(c.data.chosen,null);
@@ -302,12 +324,12 @@ test("全部只展示实际道具，分类根据上架情况更新，切换与�
   assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
 });
 
-test("长按与加常用共用替换面板，可取消、去重，不发送也不解锁",async t=>{
+test("长按加入常用可取消、去重，松手不发送也不解锁",async t=>{
   const {c,calls}=mount(t);
   await c.refresh();c.open(1);c.all();c.category(event("搞怪"));
   const before=c.data.quick.map(p=>p.id);
-  c.choose(event("bomb"));c.preview();c.pin();
-  assert.equal(c.data.previewFx,null);assert.equal(c.data.mode,"replace");
+  c.pin({...event("bomb"),type:"longpress"});
+  assert.ok(!c.data.previewFx);assert.equal(c.data.mode,"replace");
   t.mock.timers.tick(6000);
   c.cancelPin();assert.deepEqual(c.data.quick.map(p=>p.id),before);
   c.pin({...event("bomb"),type:"longpress"});c.replace(event(1));
@@ -315,6 +337,7 @@ test("长按与加常用共用替换面板，可取消、去重，不发送也�
   assert.equal(c.data.chosen.locked,true);
   assert.equal(P.prefs().cards[1],"bomb");
   assert.equal(c.data.saved,true);
+  c.choose(event("bomb"));
   c.pin();assert.equal(c.data.mode,"all");
   c.edit();c.category(event("友好"));assert.deepEqual(c.data.shelf.map(p=>p.id),["cappuccino","tea"]);
   c.finish(event("cancel"));assert.equal(c.data.chosen.id,"bomb");
@@ -337,19 +360,20 @@ test("棋局空位直接加入，余额不足只列可用动作，和牌局偏�
   assert.ok(!calls.some(o=>o.url.endsWith("/props/unlock")||o.data?.action==="prop"));
 });
 
-test("收费点选暂停收起，防双击与冷却，成功连发后重新计时 3 秒",async t=>{
+test("常用收费道具点击即发，防双击与冷却，成功连发后重新计时 3 秒",async t=>{
   const {c,calls,storage,page}=mount(t);
   await c.refresh();signedIn(c,storage);
   c.open(1);c.press();t.mock.timers.tick(5100);assert.equal(c.data.mode,"quick");
-  c.release();t.mock.timers.tick(4800);c.choose(event("tomato"));
-  assert.equal(c.data.delay,0);assert.match(c.data.pay.detail,/22 → 21/);
-  t.mock.timers.tick(6100);assert.equal(c.data.mode,"quick");
+  c.release();t.mock.timers.tick(6100);assert.equal(c.data.mode,"quick");
   const sends=()=>calls.filter(o=>o.data?.action==="prop");
   assert.equal(sends().length,0);
-  await Promise.all([c.confirm(),c.confirm()]);assert.equal(sends().length,1);
+  const tap=()=>c.choose(event("tomato"));
+  const first=tap();
+  assert.equal(sends().length,1);
+  await Promise.all([first,tap()]);assert.equal(sends().length,1);
   assert.equal(c.data.delay,3000);assert.equal(c.data.receipt.price,1);assert.equal(c.data.balance,21);
-  await c.confirm();assert.equal(sends().length,1);assert.equal(c.data.pay.disabled,true);
-  t.mock.timers.tick(2500);await c.confirm();
+  await tap();assert.equal(sends().length,1);assert.equal(c.data.pay.disabled,true);
+  t.mock.timers.tick(2500);assert.equal(c.data.sent,false);await tap();
   assert.equal(sends().length,2);assert.equal(c.data.receipt.combo,2);
   t.mock.timers.tick(2999);assert.equal(c.data.mode,"quick");
   t.mock.timers.tick(1);assert.equal(c.data.mode,"");assert.equal(page.data.propTarget,null);
@@ -357,16 +381,15 @@ test("收费点选暂停收起，防双击与冷却，成功连发后重新计�
   assert.equal(c.data.mode,"");assert.equal(calls.at(-1).data.sticker,2);
 });
 
-test("回敬保留发件人，收费和余额不足不自动消费，切换免费再确认",async t=>{
+test("回敬时积分不足不消费，换道具保留发件人，免费贴纸直接发送",async t=>{
   const {c,calls,storage}=mount(t);
   await c.refresh();signedIn(c,storage,0);
   const m={id:1,seat:1,chatTarget:0,propId:"tomato",at:Date.now()};
   c.events([m],Date.now());c.reply();
-  assert.equal(c.data.mode,"quick");assert.equal(c.data.pay.button,"换免费");
-  assert.equal(c.target.seat,1);c.confirm();
-  assert.equal(c.data.mode,"all");assert.equal(c.data.tab,"免费");
-  c.choose(event("heart"));assert.ok(!calls.some(o=>o.data?.action));
-  await c.confirm();assert.equal(calls.at(-1).data.action,"chat");assert.equal(calls.at(-1).data.chatTarget,1);
+  assert.equal(c.data.mode,"reply");assert.equal(c.target.seat,1);
+  c.reply(event("quick"));assert.equal(c.data.mode,"quick");
+  c.all();c.category(event("免费"));assert.ok(!calls.some(o=>o.data?.action));
+  await c.choose(event("heart"));assert.equal(calls.at(-1).data.action,"chat");assert.equal(calls.at(-1).data.chatTarget,1);
   c.close();t.mock.timers.tick(1000);
   c.events([m],Date.now());await c.reply(event("heart"));
   assert.equal(calls.filter(o=>o.data?.action==="chat").length,2);
@@ -385,7 +408,7 @@ test("本局静音不改长期偏好，保留文字记录，可手动恢复且�
   g.members[1].id=3;page.updateProps(g,false,true);assert.equal(c.data.mode,"");
 });
 
-test("调价后再次确认，网络结果未明重用请求，回合切换后不弹回",async t=>{
+test("调价后重新点击，网络结果未明重用请求，回合切换后不弹回",async t=>{
   const {c,g,page,storage}=mount(t);
   await c.refresh();signedIn(c,storage);
   const requests=[];
@@ -398,31 +421,32 @@ test("调价后再次确认，网络结果未明重用请求，回合切换后�
     g.hand.turn=0;page.updateProps();
     return {balance:19,messages:[]};
   };
-  c.open(1);c.choose(event("tomato"));await c.confirm();
+  c.open(1);await c.choose(event("tomato"));
   assert.equal(requests.length,1);assert.match(c.data.pay.button,/3 积分/);
-  await c.confirm();assert.equal(requests.length,2);assert.equal(requests[1].expectedUsePrice,3);
+  await c.choose(event("tomato"));assert.equal(requests.length,2);assert.equal(requests[1].expectedUsePrice,3);
   assert.match(c.data.pay.detail,/待确认/);
-  await c.confirm();assert.equal(requests[2].requestId,requests[1].requestId);
+  await c.choose(event("tomato"));assert.equal(requests[2].requestId,requests[1].requestId);
   assert.equal(c.data.mode,"");assert.equal(c.data.balance,19);assert.equal(page.data.propTray,false);
 });
 
-test("解锁后双击不会误发，确认发送遵守服务端连发上限，不占免费贴纸冷却",async t=>{
+test("解锁后双击不会误发，直接发送遵守服务端连发上限，不占免费贴纸冷却",async t=>{
   const {c,storage,calls}=mount(t);
   await c.refresh();signedIn(c,storage);
   c.cat.limits={cooldownMs:800,burstWindowSec:5,burstLimit:2};
   c.open(1);c.all();c.choose(event("cappuccino"));
-  await c.confirm();await c.confirm();
+  assert.equal(c.data.mode,"unlock");assert.equal(calls.filter(o=>o.url.endsWith("/props/unlock")).length,0);
+  await c.confirm();await c.choose(event("cappuccino"));
   assert.equal(c.data.mode,"all");
   assert.equal(c.data.chosen.locked,false);
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,0);
-  t.mock.timers.tick(700);await c.confirm();
-  t.mock.timers.tick(800);await c.confirm();
-  t.mock.timers.tick(800);await c.confirm();
+  t.mock.timers.tick(700);await c.choose(event("cappuccino"));
+  t.mock.timers.tick(800);c.all();await c.choose(event("cappuccino"));
+  t.mock.timers.tick(800);c.all();await c.choose(event("cappuccino"));
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,2);
   await c.choose(event("heart"));assert.equal(calls.at(-1).data.sticker,2);
 });
 
-test("首次加载没有目录仍可发牌局免费贴纸，迟到的试看不干扰回合",async t=>{
+test("首次加载没有目录仍可发牌局免费贴纸，迟到的面板测量不干扰回合",async t=>{
   const {c,g,page,calls}=mount(t);
   await c.refresh();c.cat=null;c.render();
   const request=wx.request;
@@ -431,12 +455,13 @@ test("首次加载没有目录仍可发牌局免费贴纸，迟到的试看不�
   assert.equal(c.data.offline,true);assert.ok(c.data.quick.every(p=>p.sticker));
   await c.choose(event("heart"));
   assert.equal(calls.at(-1).data.action,"chat");
-  wx.request=request;await c.refresh();c.all();c.choose(event("bomb"));
+  wx.request=request;await c.refresh();c.close();
   let callback;
-  c.createSelectorQuery=()=>({select(){return this},boundingClientRect(){return this},exec(cb){callback=cb;}});
-  c.preview();
-  g.hand.turn=0;page.updateProps();callback([]);
-  assert.equal(c.data.mode,"");assert.ok(!c.data.previewFx);
+  page.createSelectorQuery=()=>({select(){return this},selectAll(){return this},boundingClientRect(){return this},exec(cb){callback=cb;}});
+  c.open(1);c.all();
+  const initial=c.data.trayStyle;
+  g.hand.turn=0;page.updateProps();callback([{height:202,bottom:600},[]]);
+  assert.equal(c.data.mode,"");assert.equal(c.data.trayStyle,initial);
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,0);
 });
 
@@ -447,9 +472,9 @@ function expanded(c) {
   c.render();
   for (const p of c.data.list) assert.ok(seed["table-props/"+p.src+".png"],p.id);
 }
-test("完整道具库使用 49 款服务端道具和 4 张牌桌贴纸，逐项试看与排练不会下单",async t=>{
-  const {c,calls}=mount(t);
-  await c.refresh();expanded(c);
+test("全部互动含 49 款道具和 4 张贴纸，点道具或组合技直接发送第一件",async t=>{
+  const {c,calls,storage}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
   c.open(1);c.all();
   assert.deepEqual(c.data.quick.map(p=>p.id),["heart","hurry","slipper","pan","award","egg"]);
   assert.deepEqual(c.data.tabs,["全部","免费","友好","搞怪","牌桌","棋局"]);
@@ -457,10 +482,26 @@ test("完整道具库使用 49 款服务端道具和 4 张牌桌贴纸，逐项�
   assert.equal(new Set(c.data.library.map(p=>p.src+p.pos)).size,53);
   assert.equal(c.data.pairs.length,8);
   assert.equal(P.item("gongfu").art,40);
+  await c.choose(event("rose"));
+  assert.equal(calls.at(-1).data.propId,"rose");
+  assert.equal(calls.at(-1).data.expectedUsePrice,1);
+  assert.equal(c.data.mode,"quick");assert.ok(!c.data.previewFx);
+  t.mock.timers.tick(800);c.all();c.combos();
+  c.watch(event("all"));c.rehearse(event("0"));assert.ok(!c.data.previewFx);
+  await c.startPair(event("0"));
+  assert.equal(calls.at(-1).data.propId,"egg");assert.equal(calls.at(-1).data.propReplyTo,undefined);
+  assert.equal(calls.filter(o=>o.data?.action==="prop").length,2);
+  assert.equal(c.data.mode,"quick");
+});
+test("棋局保留逐项试看与组合排练，不发起真实订单",async t=>{
+  const {c,calls}=mount(t,true);
+  await c.refresh();expanded(c);
+  c.open(1);c.all();
+  assert.equal(c.data.library.length,49);
   c.review(event("0"));
   c.review(event("1"));assert.equal(c.data.review.i,1);
   c.review(event("-1"));
-  for (let i=0;i<53;i++) {
+  for (let i=0;i<49;i++) {
     assert.equal(c.data.previewFx.p.id,c.data.library[i].id);
     c.confirm();
     t.mock.timers.tick(2310);
@@ -481,19 +522,61 @@ test("完整道具库使用 49 款服务端道具和 4 张牌桌贴纸，逐项�
   assert.ok(!c.data.previewFx.hold);
   c.combos();c.startPair(event("1"));
   assert.equal(c.data.chosen.id,"bomb");
-  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
+  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog") || o.data?.action==="props"));
 });
-test("组合回敬绑定具体消息，回敬收费须确认，晚到的回复不能再扣费",async t=>{
+test("鸡蛋、番茄和拖鞋从手牌连续飞行 1 秒，声音、命中和收尾对齐，其他道具保留原速",async t=>{
+  const {sceneTime}=require("../components/fb-prop-stage/film/scene");
+  const {c,page}=mount(t);
+  await c.refresh();expanded(c);
+  const sounds=[];
+  c.audio.play=id=>sounds.push(id);
+  for (const [n,id] of ["egg","tomato","slipper","pan"].entries()) {
+    c.events([{id:n+1,seat:0,chatTarget:1,propId:id,at:Date.now()}],Date.now());
+    const [fx]=c.data.effects;
+    assert.ok(!fx.hold && fx.pair==null);
+    assert.deepEqual([fx.from.x,fx.from.y,fx.to.x,fx.to.y],[160,440,54,122]);
+    const normal=id==="pan", hit=normal?595:1000;
+    assert.equal(sceneTime(fx,500),normal?500:280);
+    assert.equal(sceneTime(fx,hit),normal?595:560);
+    assert.equal(sceneTime(fx,hit+300),normal?895:860);
+    t.mock.timers.tick(hit-1);
+    assert.equal(page.data["propHits.1"],"");
+    if (!normal) assert.equal(sounds.at(-1),"throw");
+    t.mock.timers.tick(1);
+    assert.equal(page.data["propHits.1"],id);
+    assert.equal(sounds.at(-1),id);
+    t.mock.timers.tick((normal?2310:2750)-hit-1);
+    assert.equal(c.data.effects.length,1);
+    t.mock.timers.tick(1);assert.equal(c.data.effects.length,0);
+  }
+});
+test("连发不会截断上一件的飞行，也不会让下一件排队",async t=>{
+  const {c,page}=mount(t);
+  await c.refresh();expanded(c);
+  const fire=(id,propId)=>c.events([{id,seat:0,chatTarget:1,propId,at:Date.now()}],Date.now());
+  fire(1,"egg");t.mock.timers.tick(800);fire(2,"tomato");
+  assert.equal(c.data.effects.length,2);
+  assert.equal(c.data.effects[1].started-c.data.effects[0].started,800);
+  t.mock.timers.tick(200);assert.equal(page.data["propHits.1"],"egg");
+  t.mock.timers.tick(800);assert.equal(page.data["propHits.1"],"tomato");
+  assert.deepEqual(c.data.effects.map(f=>f.id),[2]);
+  fire(3,"slipper");t.mock.timers.tick(800);fire(4,"pan");
+  t.mock.timers.tick(200);assert.equal(page.data["propHits.1"],"slipper");
+  t.mock.timers.tick(395);assert.equal(page.data["propHits.1"],"pan");
+  assert.deepEqual(c.data.effects.map(f=>f.id),[4]);
+  page.room.hand.turn=0;page.updateProps();
+  assert.deepEqual(c.data.effects,[]);
+});
+test("组合回敬绑定具体消息，单发不停留，点击回敬即发，超时不能再扣费",async t=>{
   const {c,storage,calls}=mount(t);
   await c.refresh();expanded(c);signedIn(c,storage);
   const incoming={id:12,seat:1,chatTarget:0,propId:"bomb",at:Date.now()};
   c.events([incoming],Date.now());
   assert.equal(c.data.reply.pair.to,"shield");
-  assert.ok(c.data.effects[0].hold);
-  c.counterPick();
-  assert.equal(c.data.chosen.id,"shield");
+  assert.ok(!c.data.effects[0].hold);
+  assert.equal(c.data.replyItem.id,"shield");
   assert.ok(calls.every(o=>!o.data?.propId));
-  await c.confirm();
+  await c.reply();
   assert.equal(calls.at(-1).data.propReplyTo,12);
   assert.equal(calls.at(-1).data.expectedUsePrice,1);
   assert.equal(calls.at(-1).data.propId,"shield");
@@ -503,11 +586,33 @@ test("组合回敬绑定具体消息，回敬收费须确认，晚到的回复�
   assert.equal(c.data.effects[0].sender,1);
   assert.equal(c.data.effects[0].offset,440);
   c.close();t.mock.timers.tick(3200);
-  c.events([{...incoming,id:14,at:Date.now()}],Date.now());c.counterPick();
-  t.mock.timers.tick(11000);
-  await c.confirm();
+  c.events([{...incoming,id:14,at:Date.now()}],Date.now());
+  t.mock.timers.tick(9999);assert.equal(c.data.mode,"reply");
+  t.mock.timers.tick(1);
+  await c.reply();
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,1);
   assert.equal(c.data.mode,"");
+});
+test("回敬途中登录不自动扣费，重试时保留原消息和同一请求编号",async t=>{
+  const {c,page,calls}=mount(t);
+  await c.refresh();
+  c.events([{id:17,seat:1,chatTarget:0,propId:"egg",at:Date.now()}],Date.now());
+  c.reply();assert.equal(c.data.mode,"login");
+  await c.login();
+  assert.equal(c.data.mode,"reply");
+  assert.ok(!calls.some(o=>o.data?.action==="prop"));
+  const requests=[];
+  page.api.send=async req=>{
+    requests.push(req);
+    if (requests.length===1) throw new Error("timeout");
+    return {balance:21,messages:[]};
+  };
+  await c.reply();assert.equal(c.data.mode,"reply");await c.reply();
+  assert.equal(requests.length,2);
+  assert.equal(requests[1].propId,"tomato");
+  assert.equal(requests[1].propReplyTo,17);
+  assert.equal(requests[1].requestId,requests[0].requestId);
+  assert.equal(c.data.mode,"quick");
 });
 test("棋盘自己的回合优先，落子后可以比心回敬玫瑰，不误走牌桌聊天协议",async t=>{
   const {c,g,page,calls}=mount(t,true);
@@ -531,7 +636,91 @@ test("棋盘自己的回合优先，落子后可以比心回敬玫瑰，不误�
   assert.ok(!req.sticker);
   assert.ok(!c.data.list.find(p=>p.id==="heart"));
 });
-test("异步分包到达时使用最新座位与回合，切后台后连播和迟到的 ready 均不会唤醒面板", async t=>{
+const incomingProp = (id, propId="egg") => ({id,seat:1,chatTarget:0,propId,at:Date.now()});
+
+test("搓牌期间暂缓道具、声音和回敬，自己行动后顺序补播，连发合并且不重复消费", async t=>{
+  const {c,page,g,calls}=mount(t);
+  await c.refresh();
+  const sounds=[];
+  c.audio.play=id=>sounds.push(id);
+  page.peekSession={};
+  page.updateProps();
+  const before=calls.length;
+  const tomato=incomingProp(3,"tomato");
+  c.events([incomingProp(1), incomingProp(2), tomato],Date.now());
+  c.open(1);
+  assert.equal(page.data.propBlocked,true);
+  assert.equal(c.data.mode,"");
+  assert.equal(c.data.effects.length,0);
+  g.hand.turn=0;
+  page.peekSession=null;
+  page.updateProps();
+  t.mock.timers.tick(1600);
+  assert.equal(c.data.effects.length,0);
+  assert.deepEqual(sounds,[]);
+  g.hand.turn=1;
+  page.updateProps();
+  assert.deepEqual(c.data.effects.map(f=>[f.id,f.combo]),[[2,2]]);
+  assert.equal(c.data.reply,null);
+  t.mock.timers.tick(300);
+  g.hand.turn=0;
+  page.updateProps();
+  assert.equal(c.data.effects.length,0);
+  g.hand.turn=1;
+  page.updateProps();
+  assert.deepEqual(c.data.effects.map(f=>[f.id,f.combo]),[[2,2]]);
+  t.mock.timers.tick(2800);
+  page.updateProps();
+  assert.deepEqual(c.data.effects.map(f=>f.id),[3]);
+  assert.equal(c.data.reply.reference,3);
+  assert.equal(c.data.reply.until,tomato.at+10000);
+  assert.equal(calls.length,before);
+});
+
+test("提前看牌能拦截已飞出的鸡蛋和迟到的测量，过期后只补动画", async t=>{
+  const {c,page}=mount(t);
+  await c.refresh();
+  page.data.hand={canLook:true};
+  c.events([incomingProp(1)],Date.now());
+  assert.equal(c.data.effects.length,1);
+  assert.equal(c.data.mode,"reply");
+  let measured;
+  const measure=c.measure;
+  c.measure=cb=>{measured=cb;};
+  c.events([incomingProp(2,"tomato")],Date.now());
+  page.peekSession={};
+  page.updateProps();
+  c.measure=measure;
+  c.measure(measured);
+  t.mock.timers.tick(11000);
+  assert.equal(c.data.mode,"");
+  assert.equal(c.data.effects.length,0);
+  assert.ok(!page.data["propHits.0"]);
+  page.peekSession=null;
+  page.updateProps();
+  assert.deepEqual(c.data.effects.map(f=>f.id),[1]);
+  t.mock.timers.tick(2800);
+  page.updateProps();
+  assert.deepEqual(c.data.effects.map(f=>f.id),[2]);
+  assert.equal(c.data.reply,null);
+});
+
+test("搓牌的待播互动不会跨局、跨玩家或在静音和切后台后出现", async t=>{
+  const {c,page,g}=mount(t);
+  await c.refresh();
+  for (const change of [()=>{g.hand.number=2;},()=>{g.members[1].id++;},()=>{c.mute(true);c.mute(false);},()=>page.hideProps()]) {
+    page.peekSession={};
+    page.updateProps();
+    c.events([incomingProp(4)],Date.now());
+    change();
+    page.peekSession=null;
+    page.updateProps();
+    assert.equal(c.data.reply,null);
+    assert.equal(c.data.effects.length,0);
+  }
+});
+
+test("异步分包到达时使用最新座位与回合，切后台后动画和迟到的 ready 均不会唤醒面板", async t=>{
   const {c,page,g,calls}=mount(t);
   await c.refresh();
   page.selectComponent=()=>({});
@@ -545,20 +734,21 @@ test("异步分包到达时使用最新座位与回合，切后台后连播和�
   assert.equal(page.pendingProps,null);
   page.updateProps(g);
   expanded(c);
-  c.open(1);c.all();c.review(event("0"));
-  assert.ok(c.data.previewFx);
+  c.open(1);c.all();
+  c.events([{id:14,seat:1,chatTarget:0,propId:"egg",at:Date.now()}],Date.now());
+  assert.equal(c.data.effects.length,1);
   page.hideProps();page.active=false;
   page.propStageReady();
   t.mock.timers.tick(6000);
   assert.ok(c.paused);
-  assert.equal(c.data.review,null);
-  assert.equal(c.data.previewFx,null);
+  assert.ok(!c.data.review);
+  assert.ok(!c.data.previewFx);
   assert.deepEqual(c.data.effects,[]);
   assert.equal(c.data.mode,"");
   assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
 });
 test("好友发来的道具不能把本机排练按钮切换成真实回敬", async t=>{
-  const {c,calls}=mount(t);
+  const {c,calls}=mount(t,true);
   await c.refresh();expanded(c);
   c.open(1);c.all();c.combos();c.rehearse(event("1"));
   c.events([{id:14,seat:1,chatTarget:0,propId:"rose",at:Date.now()}],Date.now());
@@ -567,7 +757,7 @@ test("好友发来的道具不能把本机排练按钮切换成真实回敬", as
   c.counterPick();
   assert.equal(c.data.mode,"result");
   assert.equal(c.data.previewFx.pair,1);
-  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
+  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog") || o.data?.action==="props"));
 });
 test("全部动作和组合在 Canvas 2D 逐帧执行，覆盖图片未下载、正常和轻量模式",()=>{
   const {drawScene}=require("../components/fb-prop-stage/film/scene");

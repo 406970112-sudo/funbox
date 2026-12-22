@@ -1,7 +1,7 @@
 const { loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 const { recipes } = require("../../../utils/table-props");
 const { pt, clamp, brush } = require("./paint");
-const { drawScene, stills } = require("./scene");
+const { drawScene, stills, sceneTime } = require("./scene");
 const { interceptTime } = require("./combos");
 
 function layout(scene, width, height) {
@@ -98,7 +98,7 @@ Component({
       let running = false;
       for (const scene of scenes) {
         const pair = scene.pair != null ? recipes[scene.pair] : null;
-        const elapsed = Math.max(0, now - scene.started) + (scene.offset || 0);
+        const elapsed = sceneTime(scene, Math.max(0,now-scene.started));
         const limit = scene.hold ? interceptTime : pair ? 2670 : 2310;
         const still = pair ? [1750,1840,1620,1010,1530,1810,1220,1480][pair.id] : stills[scene.p.id] || 1270;
         const time = scene.full ? Math.min(elapsed,limit) : scene.hold ? interceptTime : still;
@@ -111,7 +111,7 @@ Component({
         const {textAt} = brush(g,time);
         const {b,w,h} = view;
         if (scene.combo>1) textAt("×"+scene.combo,pt(clamp(b.x+32,26,w-28),b.y-25),22,"#ffdf74");
-        if (!scene.trial && scene === scenes[scenes.length-1]) {
+        if (!scene.trial && !scene.cards && scene === scenes[scenes.length-1]) {
           const label = scene.hold ? "等待回敬" : pair ? pair.name : scene.p.line;
           if (label && (scene.hold || time>720)) {
             // 组合会穿越桌心，提示放在路径以外。

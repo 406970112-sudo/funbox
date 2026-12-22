@@ -1,0 +1,69 @@
+/* 沿用原手牌的占位、牌背与点数。只在桌内放大，不改变底栏和倒计时的坐标。 */
+.my-hand.peeking {--a:0;--b:0;--zoom:1.51;--lift:9px}
+@media(max-height:650px) {
+  .my-hand.peeking {--zoom:1.34;--lift:6px}
+}
+@media(max-height:540px) {
+  .my-hand.peeking {--zoom:1.16;--lift:3px}
+}
+.my-hand.peeking.peek-urgent {--zoom:1;--lift:0px}
+.battle .board.my-turn .my-hand.peeking:not(.folding) {animation-duration:0s}
+.peeking .turn-arrival {visibility:hidden}
+.peeking .fan {
+  --raised:translateY(calc(0px - var(--lift))) scale(var(--zoom));
+  transform-origin:center bottom;transform:var(--raised);pointer-events:none
+}
+.peek-touch {
+  position:absolute;bottom:0;left:-3%;width:106%;z-index:2;
+  height:calc(var(--hero) * 1.36 * var(--zoom) + var(--lift));touch-action:none
+}
+.peek-hint {
+  display:flex;align-items:center;gap:7rpx;font-size:22rpx;line-height:1.5
+}
+.peek-hint view {width:9rpx;height:9rpx;transform:rotate(-45deg);border:solid currentColor;border-width:0 3rpx 3rpx 0}
+.peek-hint view + view {margin-left:-3rpx}
+.battle:not(.motion-reduced) .peek-hint view {animation:peek-arrow 1450ms ease-in-out infinite both}
+.battle:not(.motion-reduced) .peek-hint view + view {animation-delay:190ms}
+@keyframes peek-arrow {0%,90%,100%{opacity:.38}42%{opacity:1}}
+
+/* 左右原始牌心相距中牌各 86%。以牌底附近为支点，先推开顶牌，再推开中牌。 */
+.peeking .fan .card {
+  transform-origin:50% 84%;transform:var(--stack);
+  box-shadow:0 0 0 1rpx #bacfed,0 4rpx 18rpx #0a235547,-3rpx 0 12rpx #142e592d
+}
+.peeking .fan .card:first-child {
+  --rest:translate(12%,5.84%) rotate(-15deg);
+  --stack:translateX(calc(82.2% - 2.2% * var(--a) - 9% * var(--b))) rotate(calc(-5.6deg - 5deg * var(--a) - 8.4deg * var(--b)))
+}
+.peeking .fan .card:nth-child(2) {
+  --rest:translate(0,0) rotate(0deg);
+  --stack:translateX(calc(-2% * var(--a) + 2% * var(--b))) rotate(calc(-5deg - 5deg * var(--a) + 10deg * var(--b)))
+}
+.peeking .fan .card:last-child {
+  z-index:2;--rest:translate(-12%,5.84%) rotate(15deg);
+  --stack:translateX(calc(-82.2% + 4.2% * var(--a) + 7% * var(--b))) rotate(calc(-4.4deg + 13.9deg * var(--a) + 9.5deg * var(--b)))
+}
+.peek-gather .fan {animation:peek-turn 860ms both}
+.peek-gather .fan .card {animation:peek-collect 460ms ease-in-out both}
+.peek-gather .card-back-ghost {animation:peek-back 860ms both}
+.peek-gather .rank,.peek-gather .suit {animation:peek-face 860ms both}
+.peek-gather .peek-open {animation:peek-button 860ms both}
+@keyframes peek-collect {from{transform:var(--rest)}to{transform:var(--stack)}}
+@keyframes peek-turn {
+  0%,8%{transform:translateY(0) scale(1)}
+  52%,100%{transform:var(--raised) scaleX(1)}
+  74%{transform:var(--raised) scaleX(.027)}
+}
+@keyframes peek-back {0%,73.9%{opacity:1}74%,100%{opacity:0}}
+@keyframes peek-face {0%,73.9%{opacity:0}74%,100%{opacity:1}}
+@keyframes peek-button {0%,74%{opacity:0}100%{opacity:1}}
+.battle:not(.motion-reduced) .peek-hold .fan .card {transition:transform 42ms linear}
+.battle:not(.motion-reduced) .peek-hold .card:last-child .card-sheen {
+  opacity:.48;transform:translateX(calc(-140% + 280% * var(--shine)))
+}
+.peek-slide .fan .card {transition:transform 330ms ease-in-out}
+.peek-spread .fan .card {transition:transform 230ms ease-out}
+.peek-return .fan {transform:translateY(0) scale(1);transition:transform 290ms ease-in-out}
+.peek-return .fan .card {transform:var(--rest);transition:transform 290ms ease-in-out}
+.peek-return .fan .card:nth-child(2) {z-index:3}
+.peek-return .peek-open {opacity:0;transition:opacity 150ms}

@@ -11,7 +11,9 @@ const {
 } = require("./chat-choices");
 const quickReplyChips = ["等我一下", "这把稳了", "哈哈哈哈"];
 const bubbleLife = 4600;
-const danmakuLife = 5400;
+const danmakuLife = 6000;
+const danmakuLimit = 3;
+const danmakuFade = 260;
 const recentWindow = 30000;
 const historyLimit = 60;
 const readMarksKey = "funbox.tableChat.read.v1";
@@ -284,7 +286,13 @@ const chatMethods = {
       .filter((m, i, all) => !i || m.id !== all[i - 1].id);
     if (!rows.length) return;
     const stage = Props.stage(this);
-    if (stage) stage.events(rows.filter(m => m.chatTarget != null), Date.now() + (this.offset || 0));
+    const directed = rows.filter(m => m.chatTarget != null);
+    if (stage) stage.events(directed, Date.now() + (this.offset || 0));
+    else if (this.peekSession && !silent && directed.length) {
+      // 道具分包尚未就绪时仍更新聊天记录，不在手牌上播放备用动画。
+      const pending = this.peekSession.pending || [];
+      this.peekSession.pending = pending.concat(directed).slice(-historyLimit);
+    }
     patch.chatRows = d.chatRows.concat(rows).slice(-historyLimit);
     patch.chatMeta = buildMeta(patch.chatRows, d.chatMeta, room.me, room.hand?.number || 0, !!d.quickOnly, room.members);
     patch.chatRecentTwo = buildRecentTwo(patch.chatRows, room.members);
@@ -296,7 +304,7 @@ const chatMethods = {
     }
     if (!silent) {
       const now = Date.now() + (this.offset || 0);
-      const fresh = rows.filter(m => !(stage && m.chatTarget != null) && m.id > this.chatReadThrough && now - m.at < bubbleLife);
+      const fresh = rows.filter(m => !((stage || this.peekSession) && m.chatTarget != null) && m.id > this.chatReadThrough && now - m.at < bubbleLife);
       if (fresh.length) this.audio?.chatMessage?.(patch.chatMeta[patch.chatLast].phraseId, fresh.some(m => m.seat !== room.me));
     }
     if (d.chatOpen) {
@@ -326,35 +334,38 @@ const chatMethods = {
     // 记录每个同款的首发时间，穿插其他消息或本人重复发送不会重置五秒窗口。
     const chains = this.chatChains || (this.chatChains = new Map());
     for (const m of rows) {
-      if (m.chatTarget != null && Props.stage(this)) continue;
-      if (!Number.isFinite(m.at) || now - m.at >= (closing ? recentWindow : bubbleLife)) continue;
+      if (m.chatTarget != null && (this.peekSession || Props.stage(this))) continue;
+      if (!Number.isFinite(m.at) || now - m.at >= (closing ? recentWindow : danmakuLife)) continue;
+      // 延迟到达的消息可以留在左侧，但不重播已经过期的头像表情。
+      const start = closing ? now : m.at;
       const seat = m.chatTarget ?? m.seat;
       const slot = (seat + count - room.me) % count;
       const side = slot === 0 ? "self" : slot * 2 <= count ? "left" : "right";
       const hasVisual = !!(m.sticker || m.quickSticker);
       const crowded = slot !== 0 && count > 4;
-      if (crowded && hasVisual) {
-        // 多人桌最多同时显示三个对手的表情徽章，长文本保留在弹幕里。
-        const others = Object.keys(bubbles)
-          .filter(i => Number(i) !== room.me && Number(i) !== seat)
-          .sort((a, b) => bubbles[a].until - bubbles[b].until);
-        while (others.length >= 3) delete bubbles[others.shift()];
-      }
-      if (hasVisual || (room.hand && !crowded)) {
+      if (start + bubbleLife > now && (hasVisual || (room.hand && !crowded))) {
+        if (crowded) {
+          // 多人桌最多同时显示三个对手的表情徽章，长文本保留在弹幕里。
+          const others = Object.keys(bubbles)
+            .filter(i => Number(i) !== room.me && Number(i) !== seat)
+            .sort((a, b) => bubbles[a].until - bubbles[b].until);
+          while (others.length >= 3) delete bubbles[others.shift()];
+        }
         bubbles[seat] = {
           ...(m.chatTarget != null ? flight(patch.hand || d.hand, room.me, m.seat, seat) : {}),
           motion: stickerMotion(m.sticker),
           ...m, slot, side, compact: hasVisual && (crowded || slot === 0),
-          until: (closing ? now : m.at) + bubbleLife,
+          until: start + bubbleLife,
         };
       }
       if (room.hand && (m.text || m.sticker)) {
         const summary = summarize(m, room, d.quickOnly, chains);
         danmaku = danmaku.filter(item => item.id !== m.id && (!summary.group || item.group !== summary.group));
-        danmaku.push({ ...summary, until: (closing ? now : m.at) + danmakuLife });
+        const until = start + danmakuLife;
+        danmaku.push({ ...summary, until, leaving: until - now <= danmakuFade });
       }
     }
-    danmaku = danmaku.slice(-2);
+    danmaku = danmaku.slice(-danmakuLimit);
     patch.chatBubbles = bubbles;
     patch.chatDanmaku = danmaku;
     this.scheduleBubbles(bubbles, danmaku);
@@ -363,7 +374,7 @@ const chatMethods = {
     clearTimeout(this.bubbleTimer);
     const ends = [
       ...Object.values(bubbles || {}).map(m => m.until),
-      ...(danmaku || []).map(m => m.until),
+      ...(danmaku || []).map(m => m.leaving ? m.until : m.until - danmakuFade),
     ];
     if (!ends.length) return;
     this.bubbleTimer = setTimeout(() => {
@@ -373,7 +384,9 @@ const chatMethods = {
       for (const seat of Object.keys(nextBubbles)) {
         if (nextBubbles[seat].until <= now) delete nextBubbles[seat];
       }
-      const nextDanmaku = (this.data.chatDanmaku || []).filter(item => item.until > now);
+      const nextDanmaku = (this.data.chatDanmaku || [])
+        .filter(item => item.until > now)
+        .map(item => item.until - now <= danmakuFade ? { ...item, leaving: true } : item);
       this.setData({ chatBubbles: nextBubbles, chatDanmaku: nextDanmaku });
       this.scheduleBubbles(nextBubbles, nextDanmaku);
     }, Math.max(0, Math.min(...ends) - Date.now() - (this.offset || 0)));

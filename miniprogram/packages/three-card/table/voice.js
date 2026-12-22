@@ -119,7 +119,8 @@ class TableVoice {
     if (!this.key || !data.voiceAvailable || data.mode !== "table" || !room?.hand) return;
     if (this.guide && !this.guide.ready && !data.voiceGuide) return;
     if (room.hand.turn < 0 || room.hand.turn === room.me || data.sheet || data.duel ||
-        data.moreOpen || data.chatOpen || data.chatQuickOpen || data.voicePanel || data.voiceHint || data.chatBubbles?.[room.me]) {
+        data.moreOpen || data.chatOpen || data.chatQuickOpen || data.voicePanel || data.voiceHint ||
+        data.chatDanmaku?.length || data.chatBubbles?.[room.me]) {
       if (data.voiceGuide) this.dismissGuide();
       return;
     }

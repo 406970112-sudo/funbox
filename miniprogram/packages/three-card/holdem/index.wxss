@@ -44,12 +44,13 @@
 .holdem .bar-online.h-off {background:#e2a345;box-shadow:0 0 0 4rpx #fff2d9}
 .holdem .bar-prices .h-capped,.holdem .h-capped text {color:#b75a0b}
 /* 聊天和语音的全屏遮罩要覆盖同级的底部操作栏。 */
-.h-board {--public:min(14.8vw,7.7vh);--hero:min(11.8vw,6.7vh);--voice-inset:6vw;--photo:min(13vw,7vh)}
+.h-board {--public:min(14.8vw,7.7vh);--hero:min(11.8vw,6.7vh);--photo:min(13vw,7vh);--hole-width:min(20vw,11vh)}
 .h-board::before {content:"";position:absolute;inset:4% 3% 2%;border-radius:45vw;background:radial-gradient(ellipse at center,#4c97f9,#1e5ab8);border:14rpx solid #f7fbff;box-shadow:0 6px 12px #254a921d}
 .h-felt {position:absolute;width:98%;height:99%;left:1%;top:1%;filter:drop-shadow(0 12rpx 15rpx #15439d30)}
 .h-seat {position:absolute;transform:translateX(-50%);width:29%;text-align:center;display:flex;flex-direction:column;align-items:center;line-height:1.2;z-index:3;font-size:min(3.3vw,1.83vh);font-weight:650}
 .h-seat.h-folded {opacity:.63}
 .h-photo {position:relative;flex:none}
+.h-photo.prop-anchor.prop-focus::after {left:-5px;right:auto}
 .holdem .h-photo .avatar {width:var(--photo);height:var(--photo);border-radius:50%;border:4rpx solid white}
 .h-active .h-photo .avatar,.h-win .h-photo .avatar {box-shadow:0 0 0 5rpx #ffbf34,0 0 20rpx #ffcc55}
 .h-speaking::after {content:"";position:absolute;inset:-8rpx;border:5rpx solid #42e3c5;border-radius:50%}
@@ -92,23 +93,18 @@
 .h-tiny {--face:min(5.6vw,3.1vh)}
 .h-medium {--face:min(13vw,7vh);margin:18rpx auto 6rpx}
 .h-mine {top:81%;overflow:visible;padding-bottom:14rpx}
-.h-own {--face:min(20vw,11vh);gap:0}
+.h-own {--face:var(--hole-width);gap:0}
 .h-own .h-card:first-child {transform:rotate(-8deg);transform-origin:right bottom}
 .h-own .h-card+.h-card {transform:rotate(8deg);transform-origin:left bottom;margin-left:calc(var(--face)*-.09)}
 .h-mine.h-folded .h-faces {opacity:.67}
 .h-kind {position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:min(3.45vw,1.95vh);background:#113876;padding:5rpx 24rpx}
-.h-board .voice-key {bottom:max(24px,5%)}
-.h-board .voice-room {left:6%}
-.h-board .voice-guide {--guide-left:calc(var(--voice-key) * .5 - 35px);width:70px;box-sizing:border-box;padding:5px 0;justify-content:center;font-size:13px;line-height:17px}
+.h-board .voice-guide {--guide-left:calc(4px - var(--voice-inset));width:70px;box-sizing:border-box;padding:5px 0;justify-content:center;font-size:13px;line-height:17px}
 .h-board .guide-gesture {display:none}
 .h-board .guide-target {display:block}
-.h-board .voice-guide.guide-below {--guide-left:calc(8px - 6vw);width:auto;padding:2px 6px;font-size:11px;line-height:14px}
-.h-board .guide-below .guide-target {display:inline}
-.h-board .chat-entry {right:6%}
-.h-board {--chat-key-top:calc(max(24px,5%) + var(--voice-key) * 1.15)}
-.h-board .chat-danmaku {bottom:29%}
+.h-board .voice-guide.guide-compact {padding:2px 0;font-size:11px;line-height:14px}
+.h-board .chat-danmaku {--hand-left:calc(50vw - var(--hole-width) * 1.14)}
 .h-board .chat-quick-dock {
-  bottom:max(calc(19% + min(20vw,11vh) * .85 + 10px),calc(var(--chat-key-top) + 50px))
+  bottom:max(calc(19% + var(--hole-width) * .85 + 10px),calc(var(--chat-key-top) + 50px))
 }
 .holdem .dock {position:relative;flex:none;margin-top:10rpx}
 .h-self {display:flex;align-items:center;gap:16rpx;height:clamp(56px,8.9vh,82px);font-size:28rpx;font-weight:680}

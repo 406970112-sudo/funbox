@@ -11,13 +11,16 @@
     <view wx:if="{{combosAvailable}}" class="tab {{tab==='组合技'?'on':''}}" catchtap="combos">组合技</view>
   </view>
 </template>
+<template name="recipient-face">
+  <view class="face">
+    <text>{{initial}}</text>
+    <image wx:if="{{photo}}" src="{{photo}}" class="photo" mode="aspectFill"/>
+    <fb-asset wx:elif="{{presetKey}}" src="{{presetKey}}" class="photo" mode="aspectFill" fallback=""/>
+  </view>
+</template>
 <template name="address">
   <view class="row recipient">
-    <view class="face">
-      <text>{{initial}}</text>
-      <image wx:if="{{photo}}" src="{{photo}}" class="photo" mode="aspectFill"/>
-      <fb-asset wx:elif="{{presetKey}}" src="{{presetKey}}" class="photo" mode="aspectFill" fallback=""/>
-    </view>
+    <template is="recipient-face" data="{{initial, photo, presetKey}}"/>
     <text class="cut who" catchtap="profile">发给 {{name}}{{holdem ? ' ›' : ''}}</text>
     <text wx:if="{{offline}}" class="link" catchtap="refresh">重新加载</text>
     <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">游客登录 ›</text>
@@ -34,7 +37,66 @@
   </view>
 </template>
 
-<view wx:if="{{mode === 'quick' || mode === 'reply' || mode === 'result'}}" class="tray" catchtap="noop" catchtouchmove="noop"
+<template name="card-choice">
+  <template is="prop-icon" data="{{p, small:true}}"/>
+  <view class="name">{{compact && p.name.length > 4 ? p.brief : p.name}}</view>
+  <view class="cost {{p.locked ? 'locked' : p.usePrice ? '' : 'green'}}">{{p.locked ? '需解锁' : p.label}}</view>
+</template>
+
+<view wx:if="{{!board && (mode==='quick' || mode==='all' || mode==='reply')}}" class="tray card-tray {{mode==='all'?'expanded':''}}"
+  style="{{trayStyle}}" catchtap="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <view class="row recipient" catchtouchmove="noop">
+    <view class="row target" catchtap="profile">
+      <template is="recipient-face" data="{{initial, photo, presetKey}}"/>
+      <text class="cut who">{{mode==='reply' ? reply.line : '发给 '+name+(holdem ? ' ›' : '')}}</text>
+    </view>
+    <text wx:if="{{busy}}" class="link">发送中…</text>
+    <text wx:elif="{{offline}}" class="link" catchtap="refresh">重新加载</text>
+    <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">游客登录 ›</text>
+    <text wx:elif="{{sent && receipt}}" class="green">{{receipt.reply ? '已回敬' : '已发'}} · 余 {{balance}}</text>
+    <text wx:else>余 {{balance}} 积分</text>
+    <view class="grow"/>
+    <view wx:if="{{mode==='quick'}}" class="row link next" catchtap="all" aria-role="button"><view class="squares"/>全部互动</view>
+    <view wx:elif="{{mode==='all'}}" class="row link next" catchtap="back" aria-role="button">收起<view class="down"/></view>
+    <view class="x" aria-role="button" aria-label="关闭互动" catchtap="close">×</view>
+  </view>
+  <view wx:if="{{mode==='quick'}}" class="picks" catchtouchmove="noop">
+    <view wx:for="{{quick}}" wx:key="id" class="pick {{!item.locked && !item.usePrice ? 'free' : ''}}"
+      data-id="{{item.id}}" hover-class="active" hover-start-time="0" catchtap="choose" catchlongpress="edit"
+      aria-role="button" aria-label="{{item.name}}，{{item.label}}">
+      <template is="card-choice" data="{{p:item,compact:true}}"/>
+      <text wx:if="{{sent && receipt.id===item.id}}" class="sent">已发送</text>
+    </view>
+  </view>
+  <block wx:elif="{{mode==='all'}}">
+    <template is="categories" data="{{tab, tabs, combosAvailable:pairs.length>0}}"/>
+    <scroll-view scroll-y class="card-library" bindscroll="scroll" data-id="{{tab}}" scroll-top="{{scrollTop}}">
+      <block wx:if="{{tab==='组合技'}}">
+        <view class="row recipe" wx:for="{{pairs}}" wx:key="id" data-id="{{item.id}}" hover-class="active" catchtap="startPair" aria-role="button">
+          <view class="row pair grow">
+            <template is="prop-icon" data="{{p:item.first}}"/><template is="prop-icon" data="{{p:item.counter}}"/>
+            <view class="grow"><view class="strong">{{item.name}}</view><view class="cut ingredients">发{{item.first.name}}，对方回{{item.counter.name}}</view></view>
+          </view>
+          <text class="cost {{item.first.locked ? 'locked' : item.first.usePrice ? '' : 'green'}}">{{item.first.locked ? '需解锁' : '发起 · '+item.first.label}}</text>
+        </view>
+      </block>
+      <view wx:else class="grid">
+        <view wx:for="{{library}}" wx:key="id" class="cell" data-id="{{item.id}}" catchtap="choose" catchlongpress="pin"
+          hover-class="active" hover-start-time="0" aria-role="button" aria-label="{{item.name}}，{{item.label}}">
+          <template is="card-choice" data="{{p:item}}"/>
+        </view>
+      </view>
+    </scroll-view>
+  </block>
+  <view wx:else class="row reply-actions">
+    <button class="soft" data-id="quick" catchtap="reply" disabled="{{busy}}">换个道具</button>
+    <button class="primary" catchtap="reply" disabled="{{busy || !replyItem}}">
+      <template wx:if="{{replyItem}}" is="prop-icon" data="{{p:replyItem}}"/>
+      {{!replyItem ? '已下架' : replyItem.locked ? '查看解锁详情' : '回敬 · '+replyItem.label}}
+    </button>
+  </view>
+</view>
+<view wx:elif="{{mode === 'quick' || mode === 'reply' || mode === 'result'}}" class="tray" catchtap="noop" catchtouchmove="noop"
   bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
   <block wx:if="{{mode === 'quick'}}">
     <template is="address" data="{{name, initial, photo, presetKey, holdem, mode, offline, guest, balance}}"/>
@@ -204,9 +266,15 @@
         </view>
       </view>
     </block>
+    <block wx:elif="{{mode === 'unlock'}}">
+      <view class="row swap"><template is="prop-icon" data="{{p:chosen}}"/><text class="swap-title">永久解锁「{{chosen.name}}」</text></view>
+      <view class="desc">{{pay.detail}}。解锁后不会自动发送。</view>
+      <button class="primary" loading="{{busy}}" disabled="{{busy || pay.disabled}}" catchtap="confirm">{{pay.button}}</button>
+      <view class="cancel" catchtap="all">返回全部互动</view>
+    </block>
     <block wx:elif="{{mode === 'login'}}">
       <view class="headline">登录后使用积分</view>
-      <view class="desc">保留当前座位和对局进度，登录后再确认消费。首次微信登录会创建账号。</view>
+      <view class="desc">保留当前座位和对局进度，登录后不会自动消费。首次微信登录会创建账号。</view>
       <button class="primary wx" catchtap="login" loading="{{busy}}">微信一键登录</button>
       <view class="cancel" catchtap="skipLogin">{{board || !chosen ? '先不登录，继续游戏' : '先用免费贴纸'}}</view>
     </block>

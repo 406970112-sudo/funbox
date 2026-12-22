@@ -120,14 +120,16 @@ function boardOnline(gameId, gameTitle, links) {
         const room = await api.send(payload);
         if (!active() || (this.game && room.version < this.game.version)) return;
         if (room.left) return this.roomClosed(code, action !== "leave");
+        // An unchanged sync returns only code, version and server time.
+        const unchanged = reading && this.game && room.code === this.game.code && room.version === this.game.version;
+        if (!room.phase && (!unchanged || !Number.isFinite(room.now))) throw Error("Missing room state");
         this.clockOffset = room.now - Date.now();
         if (reading && game?.phase === "playing") this.selectComponent?.("#propStage")?.pull?.();
-        if (!room.phase) throw Error("Missing room state");
         if (this.data.disconnected || this.data.pendingPoint >= 0) {
           this.setData({ disconnected: false, pendingPoint: -1, pendingFrom: -1 });
         }
         // A polling response can arrive between the two taps or while a sheet is open.
-        if (reading && this.game && room.version === this.game.version) return;
+        if (unchanged) return;
         this.creation = null;
         if (action === "create") saveHostRoomPassword(api.storage + "." + room.code, payload.password);
         if (room.phase === "result") forget(api, room.code);

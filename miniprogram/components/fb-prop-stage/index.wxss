@@ -138,3 +138,51 @@
   .recipe{min-height:60px}
   .summary{margin-top:3px}
 }
+
+/* 牌桌的尺寸由原操作区和对手位置决定，展开时只改变浮层高度。 */
+.card-tray{
+  height:var(--dock,calc(124px + env(safe-area-inset-bottom)));gap:0;justify-content:flex-start;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom));overflow:hidden
+}
+.card-tray .recipient{height:clamp(43px,7.1vh,55px)}
+.card-tray .target{min-width:0;flex-shrink:1;justify-content:flex-start}
+.card-tray .face{width:27px;height:27px;line-height:27px}
+.card-tray .x{flex:none;margin-left:-4px;line-height:40px}
+.card-tray .next{gap:5px;height:100%}
+.squares{width:4px;height:4px;border:1px solid currentColor;border-radius:1px;box-shadow:7px 0 0 -1px white,7px 0,0 7px 0 -1px white,0 7px,7px 7px 0 -1px white,7px 7px;margin:0 7px 7px 0}
+.down{width:7px;height:7px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin:-3px 3px 0}
+.card-tray .picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.card-tray .pick{font-size:clamp(30px,10.3vw,43px);overflow:hidden;border-radius:12px}
+.card-tray .pick .green{padding:0;background:transparent}
+.card-tray .name{font-size:clamp(11px,3.08vw,12px);line-height:1.34}
+.card-tray .cost{line-height:1.34;white-space:nowrap}
+.sent{position:absolute;bottom:0;left:0;right:0;padding:4px 0;color:#fff;background:#2e60f6;font-size:11px;animation:sent-fade .72s forwards}
+@keyframes sent-fade{0%,75%{opacity:1}100%{opacity:0}}
+.card-tray.expanded{height:var(--full,42vh);padding-bottom:env(safe-area-inset-bottom);transition:height .15s cubic-bezier(.21,.78,.19,1)}
+.expanded .recipient{height:var(--header,43px)}
+.expanded .categories{height:var(--tabs,39px);box-sizing:border-box;margin-bottom:3px}
+.expanded .tab{line-height:var(--tabs,39px);white-space:nowrap}
+.card-library{height:0;flex:1;min-height:0}
+.card-library .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.card-library .cell{height:var(--row,74px);font-size:min(var(--icon,40px),11.8vw);background:white}
+.card-library .cell.active{background:#edf4ff}
+.card-library .recipe{min-height:max(56px,var(--row,74px));box-sizing:border-box}
+.card-library .pair{min-height:0}
+.card-tray .reply-actions{flex:1;padding:0}
+.card-tray .reply-actions .primary{gap:5px;white-space:nowrap;padding:0 5px}
+.card-tray .reply-actions .prop-icon{font-size:28px}
+@media(max-height:700px){
+  .card-tray:not(.expanded){padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+  .card-tray:not(.expanded) .recipient{height:41px}
+  .card-tray .pick{font-size:clamp(26px,5.7vh,38px)}
+  .card-tray .name,.card-tray .cost{line-height:1.2}
+}
+@media(max-width:360px){
+  .card-tray .face{width:24px;height:24px;line-height:24px}
+  .card-tray .link,.card-tray .reply-actions .primary{font-size:12px}
+  .card-tray .x{width:30px}
+}
+@media(max-height:545px){
+  .card-tray:not(.expanded) .recipient{height:38px}
+  .card-tray .pick{font-size:26px}
+}

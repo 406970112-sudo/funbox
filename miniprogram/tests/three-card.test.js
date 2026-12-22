@@ -3267,6 +3267,189 @@ function withLook(room, ...seats) {
   return next;
 }
 
+const finger = (clientX, clientY = 480) => ({ touches: [{ identifier: 2, clientX, clientY }] });
+const releasePeek = { type: "touchend", touches: [] };
+
+test("搓牌只发一次看牌，先按已看计分，拖动、回推和心跳不改变手牌或截止时间", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  const page = mountBattle(t);
+  const room = { ...game(3), now: 1000, version: 4 };
+  room.hand.round = 2;
+  page.receive(room);
+  const seen = withLook(room, 0);
+  const requests = [];
+  page.api.send = async cmd => { requests.push(cmd.action); return seen; };
+  await page.action(lookTap());
+  assert.equal(page.data.peek.phase, "gather");
+  assert.equal(page.data.hand.mine.seen, true);
+  assert.equal(page.data.hand.cost, 2);
+  t.mock.timers.tick(900);
+  assert.equal(page.data.peek.hint, "向右搓开");
+  page.peekStart(finger(130));
+  page.peekMove(finger(250));
+  page.peekEnd(releasePeek);
+  assert.equal(page.peekSession.step, 1, "一次大幅拖动最多多看一张");
+  page.peekStart(finger(130));
+  page.peekMove(finger(162));
+  const corner = page.peekSession.step;
+  assert.ok(corner > 1 && corner < 1.55);
+  page.peekEnd(releasePeek);
+  const before = page.data.peek;
+  const left = page.data.left;
+  t.mock.timers.tick(2000);
+  page.tick();
+  assert.ok(page.data.left < left);
+  page.receive(withLook(seen, 1));
+  assert.strictEqual(page.data.peek, before);
+  page.peekStart(finger(210));
+  page.peekMove(finger(130));
+  assert.ok(page.peekSession.step < 1);
+  page.peekEnd({ ...releasePeek, type:"touchcancel" });
+  page.peekStart(finger(150));
+  page.peekEnd(releasePeek);
+  t.mock.timers.tick(360);
+  assert.equal(page.peekSession.step, 1);
+  page.peekStart(finger(150));
+  page.peekMove(finger(242));
+  assert.equal(page.data.peek.hint, "松手亮牌");
+  page.peekEnd(releasePeek);
+  assert.equal(page.data.peek.phase, "spread");
+  t.mock.timers.tick(240);
+  assert.equal(page.data.peek.phase, "return");
+  t.mock.timers.tick(300);
+  assert.equal(page.data.peek, null);
+  assert.equal(page.data.hand.mine.kind, "对子");
+  assert.equal(page.room.hand.deadline, room.hand.deadline);
+  assert.deepEqual(requests, ["look"]);
+});
+
+test("互动与看牌确认同时到达，分包迟到也不会从聊天区打断搓牌或重复接收", async t => {
+  t.mock.timers.enable({ apis:["Date","setTimeout"], now:1000 });
+  const page = mountBattle(t);
+  const room = { ...game(3, 1), now:1000, version:5, chatEnabled:true };
+  room.hand.round = 2;
+  page.receive(room);
+  const seen = withLook(room, 1);
+  seen.messages = [{id:1,seat:0,chatTarget:1,propId:"egg",at:seen.now}];
+  page.api.send = async () => seen;
+  await page.action(lookTap());
+  assert.equal(page.data.chatLast, 1);
+  assert.deepEqual(page.data.chatBubbles, {});
+  assert.deepEqual(page.data.chatDanmaku, []);
+  t.mock.timers.tick(900);
+  page.peekStart(finger(130));
+  page.peekMove(finger(170));
+  const corner = page.data.peek;
+  const received = [];
+  const stage = {
+    sync(p, g, board, status) { this.protected = !!status.peeking; },
+    events(rows) { for (const m of rows) received.push([m.id, this.protected]); },
+  };
+  page.selectComponent = () => stage;
+  page.propStageReady();
+  const pulse = { ...seen, messages:seen.messages.concat({ ...seen.messages[0], id:2 }) };
+  page.receive(pulse);
+  page.receive(pulse);
+  assert.deepEqual(received, [[1,true],[2,true]]);
+  assert.equal(page.data.peek, corner);
+  page.openPeek();
+  t.mock.timers.tick(240);
+  t.mock.timers.tick(300);
+  assert.equal(stage.protected, false);
+});
+
+test("提前看牌可跨回合，轮到本人最后五秒自动展开，重入已看手牌不重新搓", async t => {
+  t.mock.timers.enable({ apis:["Date","setTimeout"], now:1000 });
+  const page = mountBattle(t);
+  const room = { ...game(3, 1), now:1000, version:5 };
+  room.hand.round = 2;
+  room.hand.deadline = 4000;
+  page.receive(room);
+  const seen = withLook(room, 1);
+  page.api.send = async () => seen;
+  await page.action(lookTap());
+  t.mock.timers.tick(900);
+  page.tick();
+  assert.equal(page.data.peek.phase, "hold", "别人的最后五秒不强开");
+  const next = structuredClone(seen);
+  next.version++;
+  Object.assign(next.hand, {turn:1, deadline:next.now+6000});
+  page.receive(next);
+  assert.equal(page.data.peek.phase, "hold");
+  page.peekStart(finger(140));
+  t.mock.timers.tick(1050);
+  page.tick();
+  assert.equal(page.data.left, 5);
+  assert.equal(page.data.peek, null);
+  page.peekMove(finger(240));
+  page.peekEnd(releasePeek);
+  page.receive(withLook(next, 2));
+  assert.equal(page.data.peek, null);
+  assert.ok(page.data.hand.mine.seen);
+});
+
+test("看牌回执与推送乱序、全开、换局及切后台均不会让旧搓牌动效重现", async t => {
+  t.mock.timers.enable({ apis:["Date","setTimeout"], now:1000 });
+  t.mock.method(require("../utils/template-host"), "withTemplate", (_, controller) => controller);
+  const page = mountBattle(t);
+  const room = { ...game(3, 1), now:1000, version:5 };
+  room.hand.round = 2;
+  page.receive(room);
+  const seen = withLook(room, 1);
+  let reply;
+  page.api.send = () => new Promise(resolve => { reply = resolve; });
+  const result = page.action(lookTap());
+  assert.ok(page.peekSession);
+  assert.equal(page.data.peek, null);
+  page.receive(seen);
+  const session = page.peekSession;
+  reply(seen);
+  await result;
+  assert.strictEqual(page.peekSession, session);
+  page.openPeek();
+  t.mock.timers.tick(240);
+  const next = { ...game(3, 1), now:1500, version:7 };
+  next.hand.number = 2;
+  next.hand.round = 2;
+  page.receive(next);
+  assert.equal(page.data.peek, null);
+  page.api.send = async () => withLook(next, 1);
+  await page.action(lookTap(2));
+  t.mock.timers.tick(350);
+  assert.equal(page.data.peek.phase, "gather");
+  page.onHide();
+  t.mock.timers.tick(1000);
+  assert.equal(page.data.peek, null);
+  assert.equal(page.peekSession, null);
+});
+
+test("跨设备看牌不重播，关闭动效时可轻点逐张看或直接全开", async t => {
+  const page = mountBattle(t);
+  const room = { ...game(3), now:1000, version:5 };
+  room.hand.round = 2;
+  page.receive(room);
+  page.receive(withLook(room, 0));
+  assert.equal(page.data.peek, null);
+  const next = structuredClone(room);
+  next.hand.number++;
+  next.version = 7;
+  page.data.motionClass = "motion-reduced motion-off";
+  page.receive(next);
+  page.api.send = async () => withLook(next, 0);
+  await page.action(lookTap(2));
+  assert.equal(page.data.peek.phase, "hold");
+  page.peekStart(finger(130));
+  page.peekEnd(releasePeek);
+  assert.equal(page.data.peek.hint, "再搓一张");
+  assert.equal(page.data.peek.phase, "hold");
+  page.openPeek();
+  assert.equal(page.data.peek, null);
+  assert.ok(!page.data.lookFlash?.mine);
+  const wxml = read(table+"index.wxml");
+  assert.match(wxml, /catchtouchmove="peekMove".*catchtouchcancel="peekEnd"/);
+  assert.doesNotMatch(wxml, /模拟扔鸡蛋|模拟砸番茄|模拟收到互动|播放演示/);
+});
+
 test("首轮等待可看牌，取消不提交，确认后以服务端手牌与实际档位为准", async t => {
   const page = mountBattle(t);
   const room = { ...game(4, 2), now: 1000, version: 5, betRule: "tiered" };
@@ -3407,6 +3590,8 @@ test("断网回执不明必须重新同步，看牌只确认一次，恢复前�
   assert.equal(page.data.hand.mine.seen, true);
   assert.equal(page.data.hand.cost, 2);
   assert.equal(page.data.lookFlash, null);
+  assert.equal(page.data.peek, null);
+  assert.equal(page.peekSession, null);
   const stale = withLook(state, 1);
   stale.now += 3000;
   page.receive(stale);

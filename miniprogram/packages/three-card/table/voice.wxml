@@ -3,8 +3,8 @@
 <button class="voice-key voice-room {{voice.joined ? 'voice-joined' : ''}} {{voice.opening || voice.connecting ? 'voice-wait' : voice.mic ? 'voice-on' : ''}} {{voice.all ? 'voice-deaf' : ''}}"
   bindtap="voiceMain" bindlongpress="voiceManage" hover-class="fb-tap-btn"
   aria-label="{{voice.connecting ? '取消语音连接' : voice.joined ? voice.micButton.label + (voice.all ? '，已静音全部牌友' : '') + '，点击' + voice.micButton.action + '，长按管理语音' : '加入语音，默认只听'}}，{{voice.count}} 人">
-  <view wx:if="{{voiceGuide && !voice.connecting && !voicePanel && !chatOpen && !moreOpen && !sheet && !duel && !hand.ended && hand.turn !== me}}"
-    class="voice-guide {{count >= (holdem ? 5 : 6) ? 'guide-below' : ''}} {{motionClass || reduced ? '' : 'guide-float'}}" aria-live="polite">
+  <view wx:if="{{voiceGuide && !voice.connecting && !voicePanel && !chatOpen && !chatDanmaku.length && !moreOpen && !sheet && !duel && !hand.ended && hand.turn !== me}}"
+    class="voice-guide {{count >= (holdem ? 5 : 6) ? 'guide-compact' : ''}} {{motionClass || reduced ? '' : 'guide-float'}}" aria-live="polite">
     <view class="guide-gesture" aria-hidden="true"><view/><view/></view>
     <view><text class="guide-action">{{voice.joined ? '长按' : '轻点'}}</text>{{voice.joined ? '打开' : '加入'}}<text class="guide-target">{{voice.joined ? '语音设置' : '语音'}}</text></view>
   </view>

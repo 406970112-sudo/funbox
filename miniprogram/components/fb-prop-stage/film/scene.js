@@ -4,6 +4,12 @@ const {mechanisms} = require('./mechanisms')
 const {solo} = require('./actions')
 const {paired} = require('./combos')
 const impacts={slipper:560,pan:595,glove:540,swat:740,fish:675,storm:630,bomb:1190,egg:560,tomato:560,ice:1495,splash:680}
+// 只拉长抛出的那一段。命中后回到原时间轴，保留碎裂、滑落和淡出的速度。
+function sceneTime(scene,age){
+  if(!scene.flight)return age+(scene.offset||0)
+  const hit=impacts[scene.p.id]
+  return age<scene.flight ? age*hit/scene.flight : age-scene.flight+hit
+}
 function reaction(id,time,sign){
   if(!impacts[id])return [0,0,1,1]
   const u=progress(time,impacts[id],id==='storm'?711:432)
@@ -48,4 +54,4 @@ function drawScene(g,view,item,t,reduced,picture){
 const stills={glove:547,pan:667,fish:703,slipper:735,swat:704,storm:851,splash:852,ice:1255,bomb:1350,lemon:998,
   'milk':942,crackers:1065,fireworks:965,luck:1127,clap:838,hurry:930,tea:920,heart:1050,catch:860,horse:1170,candle:1220,leg:890,gongfu:820,cappuccino:820,turtle:1730,abacus:1420}
 
-module.exports = {drawScene, stills, impacts}
+module.exports = {drawScene, stills, impacts, sceneTime}

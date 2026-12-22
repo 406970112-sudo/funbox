@@ -1,19 +1,17 @@
-/* Keep the tokens outside the 2.72-card fan, including both rotated corners. */
+/* 语音、聊天和左侧消息共用同一组牌桌坐标。 */
 .board {
-  --voice-space:calc(50vw - var(--hero) * 1.51);
   --voice-key:clamp(44px,min(13vw,7.7vh),52px);
-  --voice-inset:clamp(5px,calc((var(--voice-space) - var(--voice-key)) / 2),18px);
+  --voice-inset:clamp(7px,2.1vw,12px);
+  --voice-bottom:10px;
+  --voice-height:calc(var(--voice-key) * 1.15);
+  --chat-key-top:calc(var(--voice-bottom) + var(--voice-height));
 }
-/* 两个入口保持对齐，下方留出本人头像上方的两行消息空间。 */
 button.voice-key {
-  position:absolute;z-index:8;bottom:max(34px,5%);
+  position:absolute;z-index:8;bottom:var(--voice-bottom);
   display:flex;justify-content:center;align-items:flex-start;overflow:visible;
-  width:var(--voice-key);height:calc(var(--voice-key) * 1.15);
+  width:var(--voice-key);height:var(--voice-height);
   font-size:clamp(11px,3.05vw,12px);font-weight:700;line-height:1.18;white-space:nowrap;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none
-}
-@media(max-height:525px) {
-  button.voice-key {bottom:26px}
 }
 .voice-key image,.voice-key view,.voice-key text {pointer-events:none}
 .voice-room {left:var(--voice-inset);touch-action:none}
@@ -92,7 +90,7 @@ button.voice-key {
 /* Anchor the pointer to the actual button, including when its inset changes. */
 .voice-guide {
   --guide-left:calc(12px - var(--voice-inset));
-  position:absolute;left:var(--guide-left);bottom:max(calc(100% + 16px),calc(var(--hero) * 1.36 + 3vh - 25px));
+  position:absolute;left:var(--guide-left);bottom:max(calc(100% + 16px),calc(var(--hero) * 1.36 + 3vh));
   display:flex;align-items:center;
   gap:6px;white-space:nowrap;padding:7px 11px;border-radius:13px;line-height:19px;font-size:14px;font-weight:650;
   color:#532e04;background:linear-gradient(#fff9de,#ffea9c);border:1.5px solid #fffbe6;
@@ -105,7 +103,7 @@ button.voice-key {
 }
 .voice-guide + .voice-token {box-shadow:0 0 0 2px #ffcf54,0 0 0 5px #ffdf6f45,0 3px 10px #04184266}
 .guide-action {color:#b74505;font-weight:800}
-.guide-float:not(.guide-below) {animation:voiceGuideFloat 1.5s ease-in-out infinite}
+.guide-float:not(.guide-compact) {animation:voiceGuideFloat 1.5s ease-in-out infinite}
 @keyframes voiceGuideFloat {50%{transform:translateY(-3px)}}
 .guide-gesture {position:relative;width:19px;height:21px;transform:rotate(-15deg);color:#a8510a}
 .guide-gesture::before {
@@ -119,14 +117,13 @@ button.voice-key {
   .guide-gesture {display:none}
   .voice-guide {font-size:12.5px;line-height:17px;padding:5px 8px;border-radius:11px}
 }
-/* Keep the lower seats' action timers clear on crowded tables. */
-.voice-guide.guide-below {
-  --guide-left:calc(6px - var(--voice-inset));bottom:auto;top:calc(100% + 5px);justify-content:center;
+/* 入口下移后，紧凑提示也放在按钮上方。 */
+.voice-guide.guide-compact {
+  --guide-left:calc(6px - var(--voice-inset));bottom:calc(100% + 9px);justify-content:center;
   width:62px;padding:1px 0;font-size:11px;line-height:11px;border-radius:8px
 }
-.guide-below .guide-gesture {display:none}
-.guide-below .guide-target {display:block}
-.guide-below::after {bottom:auto;top:-4px;width:6px;height:6px;transform:rotate(225deg);background:#fff9de}
+.guide-compact .guide-gesture {display:none}
+.guide-compact .guide-target {display:block}
 
 /* Share the table's bottom mask, avatar fallbacks and safe area. */
 .mask.voice-mask {z-index:24}

@@ -219,7 +219,7 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms">
+      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{propSpacing ? 'prop-dense' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms;{{propSpacing}}">
         <image wx:if="{{art.felt}}" class="felt" mode="aspectFit" src="{{art.felt}}"/>
         <view wx:else class="felt felt-fallback"/>
         <view wx:for="{{hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
@@ -280,12 +280,24 @@
           <image wx:if="{{art.look}}" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/>{{lookFlash.message}}
         </view>
         <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{art, left, urgency}}"/>
-        <view wx:if="{{!wait.viewer}}" class="my-hand {{fx.seats[me].hideHand && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}} {{(lookFlash.mine && !motionClass) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out) ? 'flipping' : ''}} {{(hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
+        <view wx:if="{{!wait.viewer}}" style="{{peek.style}}"
+          class="my-hand {{fx.seats[me].hideHand && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}}
+            {{peek ? 'peeking peek-' + peek.phase : ''}} {{peek && hand.mine.acting && left <= 10 ? 'peek-urgent' : ''}}
+            {{!peek && ((lookFlash.mine && !motionClass) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out)) ? 'flipping' : ''}}
+            {{!peek && (hand.mine.seen || fx.reveal) && hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">
           <view wx:if="{{hand.mine.acting && !motionClass && left > 10}}" class="turn-arrival" aria-hidden="true">轮到你了</view>
           <text wx:if="{{hand.warnLook && !duel && fx.kind !== 'deal'}}" class="look-bonus-tip {{hand.mine.acting && left <= 10 ? 'below-alarm' : ''}}">现在看牌将放弃喜钱</text>
-          <text wx:elif="{{lookFlash.mine && !hand.mine.acting}}" class="look-bonus-tip looked-price">当前跟注 {{hand.cost}} 分</text>
-          <template is="cards" data="{{art, cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal,flip:true}}"/>
-          <button wx:if="{{hand.canLook && !duel && fx.kind !== 'deal'}}" class="look" data-action="look" data-hand-no="{{hand.number}}" disabled="{{busy || !left || lookChecking}}" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>看牌</button>
+          <text wx:elif="{{!peek && lookFlash.mine && !hand.mine.acting}}" class="look-bonus-tip looked-price">当前跟注 {{hand.cost}} 分</text>
+          <template is="cards" data="{{art, cards:hand.mine.cards,conceal:!hand.mine.seen && !fx.reveal,flip:true,peeking:!!peek}}"/>
+          <block wx:if="{{peek}}">
+            <view class="peek-touch" catchtouchstart="peekStart" catchtouchmove="peekMove" catchtouchend="peekEnd" catchtouchcancel="peekEnd" catchtap="noop">
+              <view wx:if="{{peek.phase === 'hold' && !(hand.mine.acting && left <= 10)}}" class="look-bonus-tip peek-hint">{{peek.hint}}<view/><view/></view>
+            </view>
+            <button class="look peek-open" catchtap="openPeek" hover-class="table-pressed" aria-label="只向自己展开全部手牌">
+              <image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>全开
+            </button>
+          </block>
+          <button wx:elif="{{hand.canLook && !duel && fx.kind !== 'deal'}}" class="look" data-action="look" data-hand-no="{{hand.number}}" disabled="{{busy || !left || lookChecking}}" bindtap="action" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100"><image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>看牌</button>
           <text wx:elif="{{hand.mine.out && !hand.ended && !pendingDuels[me] && fx.foldSeat !== me}}" class="look-out">{{hand.mine.out === '比牌出局' ? '已出局' : '已弃牌'}}</text>
           <text wx:elif="{{hand.mine.kind && (hand.mine.seen || fx.reveal)}}" class="look {{lookFlash.mine && !motionClass ? 'badge-pop' : ''}} {{hand.mine.tier ? 'tier-' + hand.mine.tier : ''}}">{{hand.mine.kind}}</text>
         </view>

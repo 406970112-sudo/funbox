@@ -170,7 +170,7 @@
           更多<view class="bar-arrow"/><view wx:if="{{waitUnread}}" class="config-unread" aria-hidden="true"/>
         </button>
       </view>
-      <view class="board h-board count-{{count}}">
+      <view class="board h-board count-{{count}} {{propSpacing ? 'prop-dense' : ''}}" style="{{propSpacing}}">
         <image wx:if="{{art.felt}}" class="h-felt" src="{{art.felt}}" mode="scaleToFill" aria-hidden="true"/>
         <block wx:for="{{hand.players}}" wx:key="id">
           <view wx:if="{{item.i !== me}}" class="h-seat {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">

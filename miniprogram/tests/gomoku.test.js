@@ -265,12 +265,15 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
     phase: "waiting", code: "702000", title: "好友棋局", invite, first: "random",
     me: 0, members: [{ name: "北" }], moves: [], seconds: 0, idleUntil: Date.now() + 600000,
   };
-  let version = 0;
-  page.api.send = async ({ action }) => {
+  let version = 1;
+  page.api.send = async ({ action, version: known }) => {
     if (action === "qr") throw new Error("小程序码不可用");
-    return { ...structuredClone(room), version: ++version, now: Date.now() };
+    if (action === "sync" && known === version) return { code: room.code, version, now: Date.now() };
+    return { ...structuredClone(room), version, now: Date.now() };
   };
   await page.command("create", { password: "012345" });
+  await page.sync();
+  assert.equal(page.data.disconnected, false);
   assert.equal(page.data.owner, true);
   assert.equal(page.data.roomPassword, "012345");
   assert.equal(page.data.seats, 1);
@@ -282,15 +285,18 @@ test("五子棋等待页仅房主满座时显示开局，好友离开后恢复�
   assert.equal(copied, "房间码 702000 密码 012345");
   assert.equal(page.data.toastText, "已复制房间码和密码");
   await page.showQr();
+  await page.sync();
   assert.equal(page.data.sheet, "qr");
   assert.equal(page.data.localQr, true);
   room.members.push({ name: "南" });
+  version++;
   await page.sync();
   assert.equal(page.data.sheet, "");
   assert.equal(page.data.seats, 2);
   assert.equal(page.data.players[1].name, "南");
   assert.equal(page.data.localQr, false);
   room.members.pop();
+  version++;
   await page.sync();
   assert.equal(page.data.seats, 1);
   assert.equal(page.data.players[1].name, "等待好友");
@@ -715,7 +721,7 @@ test("提交失败先核对棋局，同版本解除待确认且保留预选，�
   page.showGame(g);
   let calls = 0;
   page.api.send = async payload => {
-    if (payload.action === "sync") return { ...g, now:Date.now() };
+    if (payload.action === "sync") return { code:g.code, version:g.version, now:Date.now() };
     calls++;
     throw Object.assign(Error("timeout"),{isNetworkError:true});
   };
@@ -727,7 +733,10 @@ test("提交失败先核对棋局，同版本解除待确认且保留预选，�
   tap(page,4); tap(page,4);
   assert.equal(calls,1);
   assert.equal(page.data.pendingPoint,3);
+  assert.equal(page.data.disconnected,true);
   await page.sync();
+  assert.equal(page.data.disconnected,false);
+  assert.equal(page.data.retrying,false);
   assert.equal(page.data.pendingPoint,-1);
   assert.equal(page.data.selected,3);
   assert.equal(page.data.canPlay,true);

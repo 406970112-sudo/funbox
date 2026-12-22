@@ -8,6 +8,7 @@
 @import "./chat.wxss";
 @import "./lobby-chat.wxss";
 @import "./countdown.wxss";
+@import "./peek.wxss";
 @import "./config.wxss";
 
 page {background:#f5f7fa}
@@ -325,12 +326,11 @@ label + label {border-top:1rpx solid var(--line)}
 .look-eye {width:48rpx;height:48rpx;flex:none;display:block;margin:-6rpx -2rpx -6rpx -10rpx}
 .eye-mark {width:34rpx;height:22rpx;border:3rpx solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none}
 .eye-mark::after {content:"";display:block;width:10rpx;height:10rpx;border-radius:50%;background:currentColor}
-/* 互动栏替换操作区，保留自己的头像坐标供飞行动画测量。 */
+/* 只隐藏操作区，保留它在当前机型和回合下的实际占位，牌桌不参与面板伸缩。 */
 .battle .dock.prop-open,.battle .lobby-dock.prop-open {visibility:hidden;pointer-events:none}
-.battle .dock.prop-open {height:calc(164px + env(safe-area-inset-bottom));box-sizing:border-box;flex:none;overflow:hidden}
-@media (max-height:700px) {
-  .battle .dock.prop-open {height:calc(146px + env(safe-area-inset-bottom))}
-}
+.board.prop-dense {--voice-bottom:var(--prop-y)}
+.board.prop-dense .chat-quick-trigger {bottom:var(--prop-trigger);height:var(--prop-size)}
+.board.prop-dense .chat-quick-label {height:var(--prop-size);width:51px}
 .dock {background:#fff;border-radius:42rpx 42rpx 0 0;padding:0 24rpx calc(18rpx + env(safe-area-inset-bottom));box-shadow:0 -8rpx 25rpx #21447712}
 .stats {height:10vh;font-size:min(3.5vw,2vh);text-align:center;font-weight:700}
 .stats>view {flex:1;min-width:0}

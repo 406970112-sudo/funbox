@@ -174,7 +174,13 @@ const methods = {
     this.pendingProps = !s && g ? {g, mine, board} : null;
     if (!s) return;
     const active = board ? mine : g?.hand?.turn === g?.me && !!g?.hand;
-    s.sync(this, g, board, priority(g, board, active, board ? this.now() : Date.now() + (this.offset || 0)));
+    const status = priority(g, board, active, board ? this.now() : Date.now() + (this.offset || 0));
+    if (this.peekSession) status.peeking = true;
+    s.sync(this, g, board, status);
+    if (this.peekSession?.pending) {
+      s.events(this.peekSession.pending, Date.now() + (this.offset || 0));
+      this.peekSession.pending = null;
+    }
   },
   tapOutsideProps(e) {
     this.propInterrupted = false;

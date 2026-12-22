@@ -117,12 +117,16 @@ test("房主建房自动显示邀请码，分享只带邀请凭证，满座后�
   const room = waitingRoom();
   page.reply = req => {
     if (req.data.action === "qr") pending = req;
-    else respond(req, structuredClone(room));
+    else if (req.data.action === "sync" && req.data.version === room.version) {
+      respond(req, { code: room.code, version: room.version, now: Date.now() });
+    } else respond(req, structuredClone(room));
   };
   const drawn = captureCodes(links);
   page.setCreateField("name", "北");
   page.setCreateField("password", "094321");
   await page.start();
+  await page.sync();
+  assert.equal(page.data.disconnected, false);
   assert.equal(page.data.phase, "waiting");
   assert.equal(page.data.roomPassword, "094321");
   assert.equal(getRecentScoreRoom().gameType, "xiangqi");
@@ -153,6 +157,7 @@ test("房主建房自动显示邀请码，分享只带邀请凭证，满座后�
   assert.equal(page.data.selected, -1);
   tap(page, 70);
   await page.sync();
+  assert.equal(page.data.disconnected, false);
   assert.equal(page.data.selected, 70);
   room.version++;
   room.moves.push(7069);
@@ -169,6 +174,27 @@ test("房主建房自动显示邀请码，分享只带邀请凭证，满座后�
   assert.equal(page.data.capturedGlyph, "馬");
   assert.equal(page.data.canPlay, true);
   assert.equal(page.data.canUndo, true);
+});
+
+test("象棋断线后只有当前房间同版本的有效心跳能代替完整房间数据", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const room = waitingRoom();
+  page.api.send = async ({ action }) => action === "qr" ? { inviteScene: "xqh_" + invite } : room;
+  await page.command("create", { password: "012345" });
+  page.api.send = async () => { throw Error("offline"); };
+  await page.sync();
+  assert.equal(page.data.disconnected, true);
+  const heartbeat = { code: room.code, version: room.version, now: Date.now() };
+  for (const patch of [{ code: "123456" }, { version: 2 }, { now: undefined }]) {
+    page.api.send = async () => ({ ...heartbeat, ...patch });
+    await page.sync();
+    assert.equal(page.data.disconnected, true);
+  }
+  page.api.send = async () => heartbeat;
+  await page.sync();
+  assert.equal(page.data.disconnected, false);
+  assert.equal(page.data.seats, 1);
 });
 
 test("人机选子、提示、音效、悔棋、将死与历史棋局复盘", async t => {
