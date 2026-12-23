@@ -1,4 +1,5 @@
 <import src="/templates/battle-avatar.wxml" />
+<import src="/templates/prop-icon.wxml" />
 <import src="./fragments.wxml" />
 <view wx:if="{{sheet && sheet !== 'roomMembers' && sheet !== 'config'}}" class="mask {{sheet === 'fold' ? 'fold-mask' : ''}}" bindtap="dismiss" catchtouchmove="noop" aria-hidden="{{!!exitPoll}}">
   <view wx:if="{{sheet === 'fold'}}" class="sheet fold-sheet" catchtap="noop" aria-role="dialog" aria-label="确认弃牌">
@@ -13,6 +14,57 @@
       <button class="soft" bindtap="dismiss" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">取消</button>
       <button class="danger" bindtap="confirmFold" disabled="{{busy || !left}}" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">确认弃牌</button>
     </view>
+  </view>
+  <view wx:elif="{{sheet === 'settings'}}" class="sheet pref-sheet" catchtap="noop" aria-role="dialog" aria-label="对局设置">
+    <view class="pref-header">
+      <text class="clock" wx:if="{{hand.mine.acting}}">{{left}} 秒</text>
+      <text>{{sheetTitles.settings}}</text>
+      <button class="link" bindtap="dismiss" hover-class="fb-tap-btn">完成</button>
+    </view>
+    <scroll-view scroll-y class="pref-body" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <block wx:if="{{chatReady}}">
+        <view class="pref-title">互动</view>
+        <button class="pref-row" data-return-sheet="settings" bindtap="editProps" hover-class="fb-tap-row">
+          <text>{{propDot != null ? '继续编辑' : '编辑常用互动'}}</text>
+          <view class="pref-preview" aria-hidden="true">
+            <template wx:for="{{propPreview}}" wx:key="id" is="prop-icon" data="{{p:item, small:true}}"/>
+            <view class="info-chevron"/>
+          </view>
+        </button>
+        <label class="pref-row">
+          <text>接收互动道具特效</text>
+          <switch checked="{{propPrefs.receive}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="receive" bindchange="propSetting" aria-label="接收互动道具特效"/>
+        </label>
+        <label class="pref-row">
+          <text>发送后保留面板 3 秒</text>
+          <switch checked="{{propPrefs.keep}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="keep" bindchange="propSetting" aria-label="发送后保留面板 3 秒"/>
+        </label>
+      </block>
+      <view class="pref-title">声音</view>
+      <label class="pref-row">
+        <text>背景音乐</text>
+        <switch color="#2d5bff" checked="{{audioSettings.music}}" data-key="music" bindchange="toggleAudio" aria-label="背景音乐"/>
+      </label>
+      <label class="pref-row">
+        <text>互动音效</text>
+        <switch color="#2d5bff" checked="{{audioSettings.effects}}" data-key="effects" bindchange="toggleAudio" aria-label="互动音效"/>
+      </label>
+      <label class="pref-row">
+        <text>操作播报</text>
+        <switch color="#2d5bff" checked="{{audioSettings.speech}}" data-key="speech" bindchange="toggleAudio" aria-label="操作播报"/>
+      </label>
+      <view wx:if="{{audioSettings.speech}}" class="pref-row">
+        <text>播报声音</text>
+        <view class="menu-speakers">
+          <button wx:for="{{['female', 'male']}}" wx:for-item="speaker" wx:key="*this"
+            class="{{audioSettings.speaker === speaker ? 'speaker-selected' : ''}}"
+            data-key="speaker" data-value="{{speaker}}" bindtap="toggleAudio" hover-class="fb-tap-btn"
+            aria-label="操作播报{{speaker === 'female' ? '女声' : '男声'}}" aria-pressed="{{audioSettings.speaker === speaker}}">
+            {{speaker === 'female' ? '女声' : '男声'}}
+          </button>
+        </view>
+      </view>
+    </scroll-view>
   </view>
   <view wx:else class="sheet {{sheet === 'rules' || sheet === 'history' ? 'info-sheet' : ''}} {{sheet === 'poll' && hand.vote ? 'vote-sheet' : ''}} {{sheet === 'poll' || sheet === 'waitPick' || sheet === 'waitList' ? 'rematch-sheet' : ''}} {{sheet === 'result' || sheet === 'previous' ? 'joined' : ''}}" catchtap="noop">
     <view class="caption row">
@@ -145,6 +197,10 @@
           <template is="hand-history" data="{{hand}}"/>
         </block>
         <block wx:elif="{{sheet === 'scores'}}">
+          <view wx:if="{{hand && !final}}" class="row">
+            <button class="link" data-sheet="history" bindtap="open">{{tpl.sections.table.records === '记录' ? sheetTitles.history : tpl.sections.table.records}} ›</button>
+            <button wx:if="{{previousHand && !hand.vote && !wait.viewer}}" class="link" data-sheet="previous" bindtap="open">上局结果 · 第 {{previousHand.number}} 局 ›</button>
+          </view>
           <template is="score-list" data="{{scoreTab, totals, rounds, art, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
           <button wx:if="{{rounds.length && host && !final}}" data-sheet="rate" bindtap="open" class="settle spaced">{{tpl.sections.result.title}}</button>
         </block>

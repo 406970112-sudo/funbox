@@ -71,6 +71,52 @@ test("六格默认四款按次付费与两款免费，移除下架项并分开�
   assert.equal(page.data.propDot,null);
 });
 
+test("从对局设置编辑，保存更新前三项预览，取消保留原顺序，轮到自己时不弹回设置", async t=>{
+  const {c,page,g}=mount(t);
+  page.data.propPreview=[];
+  await c.refresh();
+  const preview=()=>page.data.propPreview.map(p=>p.id);
+  const edit=()=>{
+    page.data.sheet="settings";
+    page.editProps({currentTarget:{dataset:{returnSheet:"settings"}}});
+    assert.equal(page.data.sheet,"");
+    assert.equal(c.data.mode,"edit");
+  };
+  assert.deepEqual(preview(),["heart","hurry","tomato"]);
+  edit();
+  assert.equal(c.data.activePreset,0);
+  c.slot(event(0));c.move(event(1));
+  assert.equal(c.data.activePreset,-1);
+  c.finish(event("save"));
+  assert.equal(page.data.sheet,"settings");
+  assert.deepEqual(preview(),["hurry","heart","tomato"]);
+  edit();
+  c.preset(event(1));assert.equal(c.data.activePreset,1);
+  c.finish(event("cancel"));
+  assert.equal(page.data.sheet,"settings");
+  assert.deepEqual(preview(),["hurry","heart","tomato"]);
+  edit();
+  c.remove(event(0));
+  g.hand.turn=0;page.updateProps();
+  assert.equal(page.data.sheet,"");
+  assert.equal(c.data.mode,"");
+  assert.equal(page.data.propDot,1);
+  g.hand.turn=1;page.updateProps();c.open(1);c.edit();c.finish(event("cancel"));
+  assert.equal(page.data.sheet,"");
+  assert.equal(c.data.mode,"quick");
+});
+
+test("设置入口和常用格居中，移除按钮不占用图标与名称的布局空间", ()=>{
+  const table=fs.readFileSync(path.join(__dirname,"../packages/three-card/table/index.wxss"),"utf8");
+  const css=fs.readFileSync(path.join(__dirname,"../components/fb-prop-stage/index.wxss"),"utf8");
+  assert.match(table,/\.pref-row\s*\{[^}]*display:flex;align-items:center;justify-content:space-between/);
+  assert.match(table,/\.pref-preview\s*\{[^}]*align-items:center/);
+  assert.match(css,/\.edit-sheet \.heading\s*\{[^}]*grid-template-columns:1fr auto 1fr/);
+  assert.match(css,/\.slot\b[^{}]*\{[^}]*display:flex;align-items:center/);
+  assert.match(css,/\.slot\b[^{}]*\{[^}]*flex-direction:column;[^}]*justify-content:center/);
+  assert.match(css,/\.remove\s*\{[^}]*position:absolute/);
+});
+
 test("回合抢占编辑和未完成拖动，保存撤销栈，结算跨局恢复，最后五秒不影响加注",async t=>{
   const {c,g,page,calls}=mount(t);
   await c.refresh();

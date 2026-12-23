@@ -364,11 +364,13 @@ test("德州开麦不补播第二张牌和摊牌，切麦不能取消结算停�
   audio.stop();
 });
 
-test("开局后从更多切换播报音色，默认女声，切换只打断旧播报并记住选择", t => {
+test("从更多进入对局设置切换播报音色，默认女声，切换只打断旧播报并记住选择", t => {
   const { page, room, sounds, selectSpeaker, toggle } = mount(t);
   selectSpeaker("male");
   page.receive(room);
   page.toggleMore();
+  page.open({ currentTarget: { dataset: { sheet: "settings" } } });
+  assert.equal(page.data.moreOpen, false);
   assert.equal(page.data.audioSettings.speaker, "female");
   const audio = page.audio;
   const music = audio.channels.music;
@@ -379,7 +381,7 @@ test("开局后从更多切换播报音色，默认女声，切换只打断旧�
   const board = audio.channels.board;
   selectSpeaker("male");
   assert.equal(page.data.audioSettings.speaker, "male");
-  assert.equal(page.data.moreOpen, true);
+  assert.equal(page.data.sheet, "settings");
   assert.ok(female.destroyed);
   assert.ok(!board.destroyed && !music.destroyed);
   speak();

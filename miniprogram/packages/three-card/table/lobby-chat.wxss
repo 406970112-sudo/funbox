@@ -1,11 +1,11 @@
-/* 等待页的准备、开局和退出操作始终留在抽屉下方。 */
+/* 速发贴着操作栏，完整聊天与牌桌共用贴底抽屉。 */
 .mode-lobby {
   --lobby-actions:calc(228rpx + env(safe-area-inset-bottom));
   --lobby-entry:180rpx;
 }
 .mode-lobby .lobby-dock {background:#fff}
 .lobby-chat-space {height:var(--lobby-entry)}
-.lobby-chat {height:var(--lobby-entry);color:#17294b;box-sizing:border-box}
+.lobby-chat {display:flow-root;height:var(--lobby-entry);color:#17294b;box-sizing:border-box}
 .lobby-chat-head,.lobby-chat-head button,.lobby-chat-ticker,button.lobby-chat-preview,
 .lobby-chat-faces,.lobby-guest-code,button.lobby-guest-rules {
   display:flex;align-items:center;white-space:nowrap
@@ -19,11 +19,11 @@ button.lobby-chat-title {
 .lobby-chat-title .chat-badge {position:static;font-size:21rpx}
 .lobby-chat-title .bar-arrow {margin-left:4rpx;color:#506485}
 button.lobby-chat-type {color:#46628b;font-size:25rpx;font-weight:650;padding:0 8rpx}
-.lobby-chat-type image {width:36rpx;height:36rpx}
 .lobby-chat-speed .chat-quick-label {height:58rpx;width:120rpx;font-size:25rpx;gap:6rpx;box-shadow:0 3rpx 12rpx #235bde24}
 .lobby-chat-speed .chat-flash {width:22rpx;height:26rpx}
+.lobby-chat-ticker,.mode-lobby .lobby-chat-inline {height:78rpx;margin-top:2px}
 .lobby-chat-ticker {
-  height:78rpx;padding:0 12rpx 0 18rpx;gap:8rpx;border-radius:24rpx;
+  padding:0 12rpx 0 18rpx;gap:8rpx;border-radius:24rpx;
   background:linear-gradient(105deg,#edf4ff,#f2f7ff);border:1rpx solid #e2ebfc;box-sizing:border-box
 }
 button.lobby-chat-preview {
@@ -47,17 +47,35 @@ button.lobby-chat-echo {
   position:fixed;right:28rpx;bottom:calc(var(--lobby-actions) + var(--lobby-entry) + 4rpx)
 }
 .mode-lobby .chat-quick-dock::after {right:50rpx}
-.mode-lobby .mask.chat-mask {bottom:var(--lobby-actions);background:#10295524}
-.mode-lobby .mask.chat-mask-typing {bottom:0;background:#10295542}
-.mode-lobby .chat-panel:not(.chat-typing) {
-  --chat-safe:10px;--chat-head:53px;max-height:90%;
-  height:min(424px,62vh);background:linear-gradient(#fff 0,#f0f6ff 36%,#eef4fe)
-}
+.mode-lobby .mask.chat-mask {background:#10295516}
+.mode-lobby .mask.chat-mask-typing {background:#10295542}
+.mode-lobby .mask.chat-mask-glance {background:transparent}
 .mode-lobby .chat-pulse-dot {background:#269d72}
-.mode-lobby .chat-glance {opacity:.03}
+.mode-lobby .chat-panel.chat-glance {opacity:0}
+.mode-lobby .chat-typing-context {background:#172e58;max-height:32vh;overflow:auto}
 .mode-lobby .chat-typing-context .chat-pulse-copy {flex:1}
+.mode-lobby .chat-typing-sender {max-width:32%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mode-lobby .chat-typing-body {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* 以固定操作栏的上沿为锚点。座位下方没有留白时，借用一行常驻预览。 */
+.mode-lobby .chat-danmaku {
+  --beside:min(66vw,252px);--line:30px;--step:35px;--lift:10px;
+  left:28rpx;bottom:calc(100% + var(--lift));width:var(--beside)
+}
+.mode-lobby .chat-danmaku-item {
+  --face-size:20px;--gap:5px;--shade:.83;font-size:12px;padding:0 6px 0 5px;
+  border-radius:16px;box-shadow:0 2px 7px #10264a17,inset 0 0 0 .5px #fff4
+}
+.mode-lobby .chat-danmaku-item:nth-last-child(2) {--shade:.73}
+.mode-lobby .chat-danmaku-item:nth-last-child(3) {--shade:.63}
+.mode-lobby .chat-danmaku-echo {height:20px;width:23px;font-size:10px}
+.mode-lobby .chat-danmaku-text.chat-short {white-space:nowrap;letter-spacing:0}
+.mode-lobby .chat-danmaku-ico {--chat-icon:19px}
+.mode-lobby .chat-danmaku-name {max-width:4em}
+.mode-lobby .chat-danmaku.lobby-chat-inline {position:relative;left:0;bottom:auto;--beside:84vw}
+.lobby-chat-inline .chat-danmaku-item {bottom:calc(50% - var(--line) / 2)}
+.lobby-chat-inline + .lobby-chat-ticker {display:none}
 .mode-lobby .lobby-seat-stamp {
-  --chat-icon:52rpx;position:relative;z-index:2;flex:none;margin-left:-8rpx;pointer-events:none
+  --chat-icon:24px;position:relative;z-index:2;flex:none;margin-left:auto;pointer-events:none
 }
 .mode-lobby .lobby-guest-pass {padding:0 26rpx}
 .lobby-guest-pass .lobby-guest-ticket {padding:18rpx 6rpx 18rpx 0}
@@ -72,5 +90,7 @@ button.lobby-guest-rules {
 .lobby-guest-rules view text {color:#2354dc}
 @media(max-height:640px) {
   .mode-lobby .chat-quick-dock {max-height:calc(100vh - var(--lobby-actions) - var(--lobby-entry) - 26rpx);overflow:auto}
-  .mode-lobby .chat-panel:not(.chat-typing) {--chat-head:46px;height:88%}
+}
+@media(max-height:610px) {
+  .mode-lobby .chat-danmaku {--line:27px;--step:31px;--lift:6px}
 }

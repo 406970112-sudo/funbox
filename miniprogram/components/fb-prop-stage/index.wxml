@@ -182,23 +182,41 @@
   <view wx:if="{{delay}}" class="timer {{tick ? 'tick' : ''}}" style="animation-duration:{{delay}}ms"/>
 </view>
 <view wx:elif="{{mode}}" class="shade" catchtap="backdrop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
-  <view class="sheet {{mode==='all'?'library-sheet':''}}" catchtap="noop">
+  <view class="sheet {{mode==='all'?'library-sheet':mode==='edit'?'edit-sheet':''}}" catchtap="noop">
     <block wx:if="{{mode === 'edit'}}">
-      <view class="row heading"><text class="heading-side" catchtap="finish">取消</text><text>{{resumed ? '继续编辑' : '编辑常用'}}</text><text class="link heading-side" data-id="save" catchtap="finish">保存</text></view>
+      <view class="row heading">
+        <text class="heading-side" aria-role="button" catchtap="finish">取消</text>
+        <text>{{resumed ? '继续编辑' : '编辑常用互动'}}</text>
+        <text class="link heading-side" aria-role="button" data-id="save" catchtap="finish">保存</text>
+      </view>
       <view class="hint">{{board ? '五子棋与象棋' : '炸金花与德州'}}共用 · 编辑不扣积分，轮到你时自动暂存</view>
-        <view class="row presets"><text class="preset-option" wx:for="{{presets}}" wx:key="name" data-id="{{index}}" catchtap="preset">{{item.name}}</text></view>
-        <view class="row sub"><text>我的常用 · {{slots.length}}/6</text><text class="{{canUndo?'link':'dim'}}" catchtap="undo">↶ 撤销</text></view>
-        <view class="slots">
-          <view class="slot {{index===hover || index===indexPicked ? 'selected':''}} {{index===moving?'moving':''}}" wx:for="{{slots}}" wx:key="id" data-id="{{index}}"
-            style="{{index===moving?'transform:translate('+dx+'px,'+dy+'px)':''}}" catchtap="slot" catchtouchstart="startDrag" catchtouchmove="dragOver" catchtouchend="drop" catchtouchcancel="drop">
-            <template is="prop-icon" data="{{p:item}}"/><view class="name">{{item.name}}</view>
-            <text class="remove" data-id="{{index}}" catchtouchstart="noop" catchtap="remove" aria-label="移除{{item.name}}">−</text>
-          </view>
-          <view wx:for="{{blanks}}" wx:key="*this" class="vacant" catchtap="candidate">＋ 添加</view>
+      <view class="row presets">
+        <text wx:for="{{presets}}" wx:key="name" class="preset-option {{index===activePreset?'preset-active':''}}"
+          aria-role="button" aria-pressed="{{index===activePreset}}" data-id="{{index}}" catchtap="preset">{{item.name}}</text>
+      </view>
+      <view class="row sub">
+        <text>我的常用 · {{slots.length}}/6</text>
+        <view class="undo {{canUndo?'link':'dim'}}" aria-role="button" aria-disabled="{{!canUndo}}" catchtap="undo">
+          <view class="undo-arrow"/>撤销
         </view>
-        <view class="row arrange"><view class="picked-label"><text wx:if="{{pending}}">点上方要替换的动作</text><text wx:elif="{{indexPicked<0}}">拖动排序，或点选后替换</text><text wx:else>已选 {{slots[indexPicked].name}}</text></view>
-          <text class="{{indexPicked>0?'link':'dim'}}" data-id="-1" catchtap="move">← 前移</text>
-          <text class="{{indexPicked>=0 && indexPicked<slots.length-1?'link':'dim'}}" data-id="1" catchtap="move">后移 →</text></view>
+      </view>
+      <view class="slots">
+        <view class="slot {{index===hover || index===indexPicked ? 'selected':''}} {{index===moving?'moving':''}}" wx:for="{{slots}}" wx:key="id" data-id="{{index}}"
+          style="{{index===moving?'transform:translate('+dx+'px,'+dy+'px)':''}}" catchtap="slot" catchtouchstart="startDrag" catchtouchmove="dragOver" catchtouchend="drop" catchtouchcancel="drop">
+          <template is="prop-icon" data="{{p:item}}"/><view class="name">{{item.name}}</view>
+          <view class="remove" data-id="{{index}}" catchtouchstart="noop" catchtap="remove" aria-role="button" aria-label="移除{{item.name}}"/>
+        </view>
+        <view wx:for="{{blanks}}" wx:key="*this" class="vacant" catchtap="candidate">＋ 添加</view>
+      </view>
+      <view class="row arrange">
+        <view class="picked-label">
+          <text wx:if="{{pending}}">点上方要替换的动作</text>
+          <text wx:elif="{{indexPicked<0}}">拖动排序，或点选后替换</text>
+          <text wx:else>已选 {{slots[indexPicked].name}}</text>
+        </view>
+        <text class="{{indexPicked>0?'link':'dim'}}" data-id="-1" catchtap="move">← 前移</text>
+        <text class="{{indexPicked>=0 && indexPicked<slots.length-1?'link':'dim'}}" data-id="1" catchtap="move">后移 →</text>
+      </view>
       <template is="categories" data="{{tab:editTab, tabs}}"/>
       <scroll-view scroll-y class="edit-list" scroll-into-view="{{shelfAnchor}}">
         <view id="candidates" class="grid">

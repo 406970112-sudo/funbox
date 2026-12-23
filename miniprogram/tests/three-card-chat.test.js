@@ -946,7 +946,9 @@ test("金花等待页共享聊天游标，准备时不收起，首局保留历�
   assert.equal(d.chatPreview.canEcho, true);
   assert.equal(d.chatUnread, 3);
   assert.equal(d.chatBubbles[2].quickSticker, 19);
-  assert.deepEqual(d.chatDanmaku, []);
+  assert.deepEqual(d.chatDanmaku.map(m => m.id), [3]);
+  assert.deepEqual(d.chatDanmaku[0].seats, [0, 2]);
+  assert.equal(d.chatDanmaku[0].canEcho, true);
   t.mock.timers.tick(5500);
   assert.deepEqual(d.chatBubbles, {});
   assert.equal(d.chatPreview.id, 3);
@@ -974,6 +976,7 @@ test("金花等待页共享聊天游标，准备时不收起，首局保留历�
   page.dismissTableChat();
   page.receive({ code: room.code, version: 7, now: Date.now(), messages: [msg(5, 2)] });
   assert.equal(d.chatUnread, 1);
+  assert.equal(d.chatDanmaku.at(-1).id, 5);
   page.openChatQuickDock();
   page.receive({ ...room, version: 8, chatId: lobby.chatId, voiceEpoch: 0,
     hand: { ...room.hand, events: [{ kind: "deal", at: Date.now() }] } });
@@ -985,8 +988,70 @@ test("金花等待页共享聊天游标，准备时不收起，首局保留历�
   assert.equal(d.chatDraft, "等我一下");
   assert.equal(d.chatMeta[5].round, 0);
   assert.deepEqual(d.chatBubbles, {});
+  assert.deepEqual(d.chatDanmaku, []);
   page.receive({ code: room.code, version: 8, now: Date.now(), messages: [row(6, 2)] });
   assert.equal(d.chatMeta[6].showRound, true);
+});
+
+test("两种玩法的等待页都沿用牌桌抽屉高度，展开时移除操作栏，收起时共用左侧气泡", () => {
+  const read = file => fs.readFileSync(__dirname + "/../packages/three-card/table/" + file, "utf8");
+  const css = read("lobby-chat.wxss");
+  assert.doesNotMatch(css, /\.chat-panel[^{]*\{[^}]*height\s*:/);
+  assert.doesNotMatch(css, /\.chat-mask[^{]*\{[^}]*bottom\s*:/);
+  for (const page of ["index.wxml", "../holdem/index.wxml"]) {
+    assert.match(read(page), /<view wx:if="{{!chatOpen}}" class="lobby-dock /);
+  }
+  for (const view of ["chat.wxml", "lobby-chat.wxml"]) assert.match(read(view), /is="chat-danmaku-item"/);
+  assert.match(read("lobby-chat.wxml"), /chatDanmaku.length - \(chatLobbyLines \|\| 1\)/);
+});
+
+test("等待页只弹新消息，按空隙展示最新三条，点击定位并在收起后恢复预览", async t => {
+  const { page, room } = setup(t);
+  const d = page.data;
+  const lobby = { ...room, version: 6, hand: null, voiceEpoch: 6, messages: [row(1)] };
+  const dock = { top: 510, bottom: 753 };
+  const foot = { bottom: 398 };
+  const viewport = { scrollTop: 0 };
+  wx.nextTick = queueMicrotask;
+  page.createSelectorQuery = () => ({
+    select() { return this; }, boundingClientRect() { return this; },
+    selectViewport() { return this; }, scrollOffset() { return this; },
+    exec: cb => cb?.([foot, dock, viewport]),
+  });
+  page.receive(lobby);
+  await flush();
+  assert.equal(d.chatLobbyLines, 3);
+  assert.deepEqual(d.chatDanmaku, []);
+  page.receive({ ...lobby, messages: [row(2), row(3), row(4), row(5)] });
+  await flush();
+  assert.deepEqual(d.chatDanmaku.map(m => m.id), [3, 4, 5]);
+  assert.equal(d.chatPreview.id, 5);
+  assert.deepEqual(d.chatBubbles, {});
+  dock.top = 365;
+  dock.bottom = 600;
+  page.onResize();
+  await flush();
+  assert.equal(d.chatLobbyLines, 0);
+  page.onPageScroll({ scrollTop: 71 });
+  assert.equal(d.chatLobbyLines, 1);
+  page.onPageScroll({ scrollTop: 102 });
+  assert.equal(d.chatLobbyLines, 2);
+  page.openTableChat({ currentTarget: { dataset: { id: 4 } } });
+  assert.equal(d.chatAnchor, "msg-4");
+  assert.deepEqual(d.chatDanmaku, []);
+  page.glanceTable();
+  assert.equal(d.chatGlance, true);
+  page.endGlanceTable();
+  assert.equal(d.chatGlance, false);
+  assert.equal(d.chatOpen, true);
+  page.receive({ ...lobby, messages: [row(6)] });
+  assert.deepEqual(d.chatDanmaku, []);
+  page.dismissTableChat();
+  await flush();
+  assert.deepEqual(d.chatDanmaku.map(m => m.id), [6]);
+  t.mock.timers.tick(6000);
+  assert.deepEqual(d.chatDanmaku, []);
+  assert.equal(d.chatPreview.id, 6);
 });
 
 test("房间聊天可以直达输入、给指定座位送表情，座位重排时清理旧互动", async t => {

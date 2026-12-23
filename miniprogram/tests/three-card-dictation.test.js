@@ -5,7 +5,6 @@ const { chatMethods, chatData } = require("../packages/three-card/table/chat");
 const { TableVoice } = require("../packages/three-card/table/voice");
 const { dictating, startCapture } = require("../packages/three-card/table/voice-media");
 
-const touch = clientY => ({ touches: [{ clientY }] });
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function setup(t) {
@@ -55,8 +54,7 @@ function setup(t) {
   });
   return {
     page, d: page.data, manager, sent, audio, modals, auth, tick: ms => t.mock.timers.tick(ms),
-    tap() { page.touchChatMic(touch(300)); return page.tapChatMic(); },
-    hold() { page.touchChatMic(touch(300)); return page.holdChatMic(); },
+    tap() { return page.tapChatMic(); },
     edit(value, cursor = value.length) { page.editChat({ detail: { value, cursor } }); },
   };
 }
@@ -68,8 +66,13 @@ test("同声传译只在牌桌分包声明，入口在常驻输入框右端", ()
   assert.deepEqual(plugins.map(p => p.root), ["packages/three-card"]);
   assert.equal(plugins[0].plugins.WechatSI.provider, "wx069ba97219f66d99");
   const markup = fs.readFileSync(__dirname + "/../packages/three-card/table/chat.wxml", "utf8");
-  assert.doesNotMatch(markup.slice(0, markup.indexOf('class="chat-footer')), /tapChatMic|chat-compose/);
-  assert.match(markup, /wx:if="{{!quickOnly}}" class="chat-footer[^]*?<input value="{{chatDraft}}"[^]*?bindlongpress="holdChatMic"[^]*?catchtap="tapChatMic"[^]*?bindtap="sendChatText"/);
+  const start = markup.indexOf('wx:if="{{!quickOnly}}" class="chat-footer');
+  assert.notEqual(start, -1);
+  assert.doesNotMatch(markup.slice(0, start), /tapChatMic|chat-compose/);
+  const footer = markup.slice(start);
+  assert.match(footer, /<input value="{{chatDraft}}"[^]*?class="chat-mic"[^]*?catchtap="tapChatMic"[^]*?取消语音输入[^]*?bindtap="sendChatText"/);
+  assert.doesNotMatch(footer, /longpress|longtap|touchmove|touchend|touchcancel|按住说话|上滑取消|松开取消|chatMicHold|chatMicDiscard/);
+  assert.match(footer, /<text wx:elif="{{chatMic}}">取消<\/text>/);
 });
 
 test("轻点语音输入原位替换选区，停顿收尾，确认发送前不提交", async t => {
@@ -78,6 +81,7 @@ test("轻点语音输入原位替换选区，停顿收尾，确认发送前不�
   page.chatKeyboardChange({ type: "focus", detail: { height: 280 } });
   wx.getSelectedTextRange = opts => opts.success({ start: 1, end: 3 });
   wx.getSetting = opts => opts.success({ authSetting: {} });
+  page.captureChatSelection();
   await tap();
   assert.deepEqual(auth, ["privacy", "scope.record"]);
   assert.deepEqual(manager.starts, [{ lang: "zh_CN", duration: 15000 }]);
@@ -107,45 +111,44 @@ test("轻点语音输入原位替换选区，停顿收尾，确认发送前不�
   assert.equal(d.chatDraft, "");
 });
 
-test("长按不因停顿提前停止，上滑松开或中断不改变已有文字", async t => {
-  const { page, manager, d, hold, tick, edit } = setup(t);
-  edit("@北辰 ");
-  await hold();
-  manager.partial("快");
-  tick(3000);
-  assert.equal(manager.stops, 0);
-  tick(8000);
-  assert.equal(d.chatMicSeconds, 4);
-  page.moveChatMic(touch(230));
-  assert.equal(d.chatMicDiscard, true);
-  page.releaseChatMic();
-  assert.equal(manager.stops, 1);
-  assert.equal(d.chatDraft, "@北辰 ");
-  assert.equal(d.chatMicSeconds, 0);
-  manager.result("被取消");
-  assert.equal(d.chatDraft, "@北辰 ");
-  await hold();
-  page.moveChatMic(touch(210));
-  page.moveChatMic(touch(300));
-  page.releaseChatMic();
-  manager.result("等等我");
-  assert.equal(d.chatDraft, "@北辰 等等我");
-  await hold();
-  manager.partial("别");
-  wx.interrupt();
+test("再点麦克风立即撤回中间文字并恢复选区原稿，后续识别不能覆盖编辑", async t => {
+  const { page, manager, d, tap, edit, tick, sent, audio } = setup(t);
+  edit("我还没走");
+  page.chatKeyboardChange({ type: "focus", detail: { height: 280 } });
+  wx.getSelectedTextRange = opts => opts.success({ start: 1, end: 3 });
+  page.captureChatSelection();
+  await tap();
+  manager.partial("想先");
+  assert.equal(d.chatDraft, "我想先走");
+  await tap();
   assert.equal(d.chatMic, "");
-  manager.result("过期");
-  assert.equal(d.chatDraft, "@北辰 等等我");
+  assert.equal(d.chatDraft, "我还没走");
+  assert.equal(d.chatLength, 4);
+  assert.equal(d.chatCanSend, true);
+  assert.equal(d.chatKeyboard, 280);
+  assert.equal(manager.stops, 1);
+  assert.deepEqual(audio, [true, false]);
+  edit("我还没走呢");
+  manager.partial("已经");
+  manager.result("已经走了");
+  tick(16000);
+  assert.equal(d.chatDraft, "我还没走呢");
+  assert.equal(manager.stops, 1);
+  assert.equal(d.chatMicHint, "");
+  assert.deepEqual(sent, []);
   assert.equal(dictating(), false);
 });
 
-test("无中间回调时支持再次点击和 15 秒自动结束，超长全文可编辑但不能发", async t => {
+test("无中间结果时再点取消，未取消则 15 秒自动结束，超长全文可编辑但不能发", async t => {
   const { page, manager, d, tap, tick, sent, edit } = setup(t);
   await tap();
   await tap();
   assert.equal(manager.stops, 1);
   manager.result("先等等");
-  assert.equal(d.chatDraft, "先等等");
+  assert.equal(d.chatDraft, "");
+  assert.equal(d.chatCanSend, false);
+  assert.equal(d.chatMicHint, "");
+  edit("先等等");
   await tap();
   tick(15000);
   assert.equal(manager.stops, 2);
@@ -159,14 +162,15 @@ test("无中间回调时支持再次点击和 15 秒自动结束，超长全文�
   assert.equal(d.chatCanSend, true);
 });
 
-test("松手早于权限回调不补录，早于插件 onStart 仍然停止录音", async t => {
-  const { page, manager, d, hold, tap } = setup(t);
+test("授权中再点不补录，插件启动中再点也能取消并忽略迟到的结果", async t => {
+  const { manager, d, tap, edit } = setup(t);
+  edit("原稿");
   const permission = wx.requirePrivacyAuthorize;
   let pending;
   wx.requirePrivacyAuthorize = opts => { pending = opts; };
-  const request = hold();
+  const request = tap();
   await flush();
-  page.releaseChatMic();
+  await tap();
   pending.success();
   await request;
   assert.equal(manager.starts.length, 0);
@@ -177,36 +181,41 @@ test("松手早于权限回调不补录，早于插件 onStart 仍然停止录�
     if (++manager.stops === 1) manager.onError({ retcode: -30012 });
     else manager.result("刚才说的");
   };
-  await hold();
-  page.releaseChatMic();
-  assert.equal(d.chatMic, "ending");
+  await tap();
+  assert.equal(d.chatMic, "starting");
+  await tap();
+  assert.equal(d.chatMic, "");
   manager.onStart();
   assert.equal(manager.stops, 2);
-  assert.equal(d.chatDraft, "刚才说的");
-  assert.equal(dictating(), false);
-  await tap();
-  page.interruptChatMic();
-  page.pauseTableChat();
-  assert.equal(d.chatMic, "");
-  assert.equal(d.chatDraft, "刚才说的");
+  assert.equal(d.chatDraft, "原稿");
   assert.equal(dictating(), false);
 });
 
-test("长按取消和原生触摸中断只撤回本次输入，退后台后迟到的结果丢弃", async t => {
-  const { page, d, manager, hold, edit } = setup(t);
+test("自动收尾期间仍可点取消，不重复停止，也不覆盖原稿", async t => {
+  const { d, manager, tap, edit, tick } = setup(t);
+  edit("@北辰 ");
+  await tap();
+  manager.partial("等等我");
+  tick(1600);
+  assert.equal(d.chatMic, "ending");
+  await tap();
+  assert.equal(d.chatMic, "");
+  assert.equal(d.chatDraft, "@北辰 ");
+  assert.equal(manager.stops, 1);
+  manager.result("等等我。");
+  assert.equal(d.chatDraft, "@北辰 ");
+  assert.equal(dictating(), false);
+});
+
+test("录音中断或退后台时撤回本次输入，忽略迟到的结果", async t => {
+  const { page, d, manager, tap, edit } = setup(t);
   edit("在吗");
-  await hold();
+  await tap();
   manager.partial("快");
-  page.moveChatMic(touch(235));
-  page.releaseChatMic();
-  manager.result("废弃");
-  await page.tapChatMic();
-  assert.equal(manager.starts.length, 1);
-  await hold();
-  page.interruptChatMic();
+  wx.interrupt();
   manager.result("中断");
   assert.equal(d.chatDraft, "在吗");
-  await hold();
+  await tap();
   manager.partial("新文字");
   page.pauseTableChat();
   assert.equal(d.chatOpen, false);
@@ -281,7 +290,8 @@ test("断网、空结果、超时和插件不可用保留原稿，错误只在�
   manager.result("");
   assert.match(d.chatMicHint, /没听清/);
   await tap();
-  await tap();
+  manager.partial("未完成");
+  tick(1600);
   tick(5000);
   assert.match(d.chatMicHint, /超时/);
   assert.equal(dictating(), false);

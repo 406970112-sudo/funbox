@@ -207,11 +207,12 @@ const methods = {
     this.setData({ propPrefs: next });
     if (!next.receive) stage(this)?.clearFx();
   },
-  editProps() {
+  editProps(e) {
     const s = stage(this);
-    if (s && s.canEdit()) {
-      this.setData({ sheet: "", moreOpen: false }, () => s.edit());
-    }
+    if (!s) return toast("互动道具正在加载，请稍后再试");
+    if (!s.canEdit()) return;
+    const returnSheet = e?.currentTarget?.dataset?.returnSheet;
+    this.setData({ sheet: "", moreOpen: false }, () => s.edit({ returnSheet }));
   },
   refreshProps() { stage(this)?.resume(); },
   hideProps() { this.pendingProps = null; stage(this)?.pause(); },

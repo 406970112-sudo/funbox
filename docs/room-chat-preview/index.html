@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>房间聊天 · 等待区交互预览</title>
+<link rel="icon" href="https://xwhub.cn/miniprogram/points/battle-cards.b0fdc6cbf617c8c4dfe93a5b09e39f9f31bf50f3.png">
+<link rel="stylesheet" href="./preview.css">
+</head>
+<body>
+<header>
+  <h1><span id="logo"></span>房间聊天</h1>
+  <nav aria-label="预览场景">
+    <button data-scene="demo">交互预览</button>
+    <button data-scene="before">新旧对比</button>
+    <button data-scene="table">牌桌对照</button>
+  </nav>
+  <div class="actions">
+    <select id="game" aria-label="玩法"><option value="table">炸金花</option><option value="holdem">德州扑克</option></select>
+    <select id="role" aria-label="视角"><option value="guest">成员</option><option value="host">房主</option></select>
+    <button id="receive"><i></i>模拟来信</button>
+    <button id="reset" title="重置预览" aria-label="重置预览"><span></span></button>
+  </div>
+</header>
+<main>
+  <div class="pair">
+    <section>
+      <div class="caption"><strong></strong><span></span></div>
+      <div class="phone">
+        <div class="bar"><button aria-label="返回"></button><b></b><div class="menu" aria-hidden="true"><i></i><em></em><u></u></div></div>
+        <iframe title="左侧消息与原版对照" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </section>
+    <section>
+      <div class="caption"><strong></strong><span></span></div>
+      <div class="phone">
+        <div class="bar"><button aria-label="返回"></button><b></b><div class="menu" aria-hidden="true"><i></i><em></em><u></u></div></div>
+        <iframe title="新版房间聊天" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </section>
+  </div>
+  <div class="mobile" aria-label="选择画面"><button data-screen="demo">左侧消息</button><button data-screen="new">新版聊天</button><button data-screen="before">原版聊天</button><button data-screen="table">牌桌聊天</button></div>
+</main>
+<script src="./native.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

@@ -265,7 +265,7 @@ test("同一语音键可取消连接、开麦和重连，迟到的响应不触�
   assert.equal(sockets.length, 1);
 });
 
-test("语音只有一个常驻入口，面板的麦克风在左侧，更多菜单保留语音入口", () => {
+test("语音常驻牌桌，长按管理，更多菜单不重复展示", () => {
   const read = name => fs.readFileSync(path.join(__dirname, table, name), "utf8");
   const [keys, panel] = read("voice.wxml").split('<view wx:if="{{voicePanel');
   assert.equal(keys.match(/<button\b/g).length, 1);
@@ -274,7 +274,8 @@ test("语音只有一个常驻入口，面板的麦克风在左侧，更多菜�
   assert.match(keys, /voiceGuide && !voice.connecting[\s\S]*'长按' : '轻点'[\s\S]*'打开' : '加入'[\s\S]*'语音设置' : '语音'/);
   assert.match(panel, /bindtap="voiceMic"[\s\S]*bindtap="voiceAll"[\s\S]*bindtap="voiceExit"/);
   const board = read("index.wxml");
-  assert.match(board, /class="bar-menu">\s*<button wx:if="{{voiceAvailable && !wait.viewer}}"[^>]*bindtap="voiceRoom"/);
+  assert.match(board, /wx:if="{{voiceAvailable && !wait.viewer}}"><include src="\.\/voice.wxml"/);
+  assert.doesNotMatch(board, /bindtap="voiceRoom"/);
   assert.doesNotMatch(board, /chat-with-mic/);
 });
 

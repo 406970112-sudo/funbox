@@ -1,5 +1,6 @@
 <import src="/templates/battle-avatar.wxml" />
 <import src="./chat-art.wxml" />
+<import src="./fragments.wxml" />
 <view class="lobby-chat">
   <view class="lobby-chat-head">
     <button class="lobby-chat-title" bindtap="openTableChat" bindlongpress="openChatQuickDock" hover-class="fb-tap-btn"
@@ -11,7 +12,7 @@
       <view class="bar-arrow expanded" aria-hidden="true"/>
     </button>
     <button wx:if="{{!quickOnly}}" class="lobby-chat-type" bindtap="openTableChat" data-compose="1" hover-class="fb-tap-btn">
-      <image src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>{{chatDraft ? '续写' : '聊两句'}}
+      <view class="chat-keyboard-icon" aria-hidden="true"/>{{chatDraft ? '续写' : '聊两句'}}
     </button>
     <button class="lobby-chat-speed {{chatQuickOpen ? 'chat-raised' : ''}}" bindtap="openChatQuickDock"
       hover-class="fb-tap-btn" aria-expanded="{{chatQuickOpen}}">
@@ -21,6 +22,13 @@
         <text>{{chatQuickOpen ? '收起' : '速发'}}</text>
       </view>
     </button>
+  </view>
+  <view wx:if="{{chatDanmaku.length && !chatQuickOpen && !sheet && !voicePanel && !moreOpen && !duel && !chatRecipient && !propTray}}"
+    class="chat-danmaku {{chatLobbyLines ? '' : 'lobby-chat-inline'}}" aria-live="polite">
+    <block wx:for="{{chatDanmaku}}" wx:key="id">
+      <template wx:if="{{index >= chatDanmaku.length - (chatLobbyLines || 1)}}" is="chat-danmaku-item"
+        data="{{item,chatStickers,members,me,self,avatarUrl,avatarFallbackUrl,failedAvatars,art,lobby:true}}"/>
+    </block>
   </view>
   <view class="lobby-chat-ticker" aria-live="polite">
     <button class="lobby-chat-preview" bindtap="openTableChat" hover-class="fb-tap-row">

@@ -221,8 +221,9 @@ test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后�
   const actions = markup => [...markup.matchAll(/<button\b[^>]*data-sheet="(\w+)"[^>]*bindtap="open"/g)].map(m => m[1]);
   assert.deepEqual(actions(bar), ["scores"]);
   assert.match(bar, /bindtap="toggleMore"/);
-  assert.deepEqual(actions(menu), ["history", "previous", "rules", "propose", "rate"]);
-  assert.match(menu, /wx:if="{{previousHand && !hand.vote}}" class="menu-link" data-sheet="previous"/);
+  assert.deepEqual(actions(menu), ["propose", "settings", "rules", "rate"]);
+  assert.deepEqual([...menu.matchAll(/data-prop="(\w+)"/g)].map(m => m[1]), ["muted"]);
+  assert.doesNotMatch(menu, /toggleAudio|editProps|voiceRoom/);
   assert.match(menu, /wx:if="{{hand.canVote && left}}" class="menu-link" data-sheet="propose"/);
   assert.match(menu, /<button wx:if="{{host}}"[^>]*data-sheet="rate"/);
   const open = sheet => {
@@ -238,11 +239,23 @@ test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后�
   assert.equal(page.data.sheet, "");
   page.toggleMore();
   assert.equal(page.data.moreOpen, false);
-  for (const sheet of ["history", "rules", "rate", "scores"]) {
+  for (const sheet of ["history", "settings", "rules", "rate", "scores"]) {
     page.toggleMore();
     open(sheet);
   }
   assert.equal(page.rateVersion, 1);
+});
+
+test("对局设置集中展示互动与声音，行动时仍能从战绩查找对局记录", () => {
+  const sheets = read(table + "sheets.wxml");
+  const settings = sheets.split("sheet === 'settings'")[1].split('<view wx:else class="sheet ')[0];
+  assert.match(settings, /bindtap="editProps"[\s\S]*编辑常用互动[\s\S]*propPreview[\s\S]*is="prop-icon"[\s\S]*info-chevron/);
+  assert.deepEqual([...settings.matchAll(/data-prop="(\w+)"/g)].map(m => m[1]), ["receive", "keep"]);
+  assert.deepEqual([...settings.matchAll(/data-key="(\w+)"/g)].map(m => m[1]), ["music", "effects", "speech", "speaker"]);
+  assert.match(settings, /wx:if="{{audioSettings.speech}}"/);
+  const scores = sheets.split("sheet === 'scores'")[1].split("sheet === 'person'")[0];
+  assert.match(scores, /data-sheet="history"/);
+  assert.match(scores, /previousHand && !hand.vote && !wait.viewer[^>]*data-sheet="previous"/);
 });
 
 test("玩法规则默认展开首组，切换时只保留一组，再点可收起，重新打开恢复首组", t => {

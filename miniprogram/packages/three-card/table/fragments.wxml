@@ -1,4 +1,5 @@
 <import src="/templates/battle-avatar.wxml" />
+<import src="./chat-art.wxml" />
 <template name="voice-icon">
   <view class="voice-icon" aria-hidden="true">
     <!-- 图集每格 84px，图案整体右偏 3px。听筒延伸到 x=87，第一枚喇叭从 x=89 开始裁切。 -->
@@ -12,6 +13,20 @@
       <view wx:else class="voice-cone"/>
       <view wx:if="{{n === 2 || n === 4 || n === 6 || n === 8 || n === 10}}" class="voice-cut"/>
     </block>
+  </view>
+</template>
+<template name="chat-danmaku-item">
+  <view class="chat-danmaku-item {{item.leaving ? 'chat-leaving' : ''}} {{item.seats.length > 1 ? 'chat-combined' : ''}} {{item.canEcho ? 'chat-echoable' : ''}}"
+    data-id="{{item.id}}" catchtap="openTableChat" aria-role="button"
+    aria-label="{{item.name}}，{{item.text || chatStickers[item.sticker-1]}}，打开{{lobby ? '房间' : '牌桌'}}聊天">
+    <template is="battle-avatar" data="{{p:members[item.seat],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'chat-danmaku-face'}}"/>
+    <text wx:if="{{item.seats.length === 1 && item.text.length <= 3}}" class="chat-danmaku-name">{{item.seat === me ? '我' : item.name}}:</text>
+    <view wx:if="{{item.seats.length === 1 && item.text.length <= 3 && (item.quickSticker || item.sticker)}}" class="chat-danmaku-ico">
+      <template is="chat-art" data="{{art,n:item.quickSticker || item.sticker}}"/>
+    </view>
+    <text class="chat-danmaku-text {{item.text.length <= 4 ? 'chat-short' : ''}}">{{item.text || chatStickers[item.sticker-1]}}</text>
+    <text wx:if="{{item.seats.length > 1}}" class="chat-combo">×{{item.seats.length}}</text>
+    <button wx:if="{{item.canEcho}}" class="chat-danmaku-echo" data-id="{{item.id}}" catchtap="echoChatMessage" aria-label="跟发同款消息">+1</button>
   </view>
 </template>
 <template name="dealer-crown">

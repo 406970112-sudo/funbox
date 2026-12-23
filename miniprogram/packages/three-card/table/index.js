@@ -91,6 +91,7 @@ Page(
       lookFlash: null,
       lookChecking: false,
       peek: null,
+      propPreview: [],
       sheetTitles: {
         look: "现在看牌？",
         waitList: "候补名单",
@@ -98,6 +99,7 @@ Page(
         manual: "输入房间码",
         qr: "邀请好友",
         rules: "玩法规则",
+        settings: "对局设置",
         raise: "加注",
         propose: "申请全场比牌？",
         poll: "全场比牌",

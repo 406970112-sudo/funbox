@@ -29,7 +29,7 @@ const emptyPulse = {
   pot: 0, handNumber: 0, unit: "局", statusText: "",
 };
 const empty = {
-  ...closed, chatReady: false, chatBubbles: {}, chatDanmaku: [], chatRows: [], chatMeta: {},
+  ...closed, chatReady: false, chatBubbles: {}, chatDanmaku: [], chatLobbyLines: 0, chatRows: [], chatMeta: {},
   chatRecentTwo: [], chatPreview: null, chatPending: null, chatLast: 0, chatDraft: "", chatCanSend: false, chatLength: 0,
   chatSending: false, chatUnread: 0, chatTab: "quick", chatCategory: "",
   chatLastTab: "quick", chatPulse: emptyPulse, chatMentions: [],
@@ -226,6 +226,7 @@ const chatMethods = {
     this.retryChat = null;
     this.chatChoices = null;
     this.chatChains = new Map();
+    this.chatLobbyLayout = null;
     return { ...empty };
   },
   pauseTableChat() {
@@ -255,6 +256,7 @@ const chatMethods = {
     }
     this.updateProps(room);
     if (!key) return;
+    if (patch.mode === "lobby") this.measureLobbyChat();
     const pulse = buildChatPulse(room, !!this.data.holdem);
     if (changed || !!this.data.chatPulse.lobby !== !!pulse.lobby) patch.chatAutoClose = autoCloseEnabled(!!pulse.lobby);
     patch.chatPulse = pulse;
@@ -358,7 +360,7 @@ const chatMethods = {
           until: start + bubbleLife,
         };
       }
-      if (room.hand && (m.text || m.sticker)) {
+      if (m.text || m.sticker) {
         const summary = summarize(m, room, d.quickOnly, chains);
         danmaku = danmaku.filter(item => item.id !== m.id && (!summary.group || item.group !== summary.group));
         const until = start + danmakuLife;
@@ -368,7 +370,38 @@ const chatMethods = {
     danmaku = danmaku.slice(-danmakuLimit);
     patch.chatBubbles = bubbles;
     patch.chatDanmaku = danmaku;
+    if (!room.hand && danmaku.length && patch.mode !== "lobby") this.measureLobbyChat();
     this.scheduleBubbles(bubbles, danmaku);
+  },
+  measureLobbyChat() {
+    // 等待本次房间更新渲染完成，按实际座位区和固定操作栏之间的留白排布。
+    const key = this.messageKey;
+    wx.nextTick?.(() => {
+      if (!this.active || key !== this.messageKey || this.data.mode !== "lobby" || this.data.chatOpen) return;
+      const query = this.createSelectorQuery?.() || wx.createSelectorQuery?.();
+      if (!query) return;
+      query.select(".lobby-footnote-center").boundingClientRect();
+      query.select(".lobby-dock").boundingClientRect();
+      query.selectViewport().scrollOffset();
+      query.exec(([foot, dock, viewport]) => {
+        if (!foot || !dock || !viewport || !this.active || key !== this.messageKey || this.data.mode !== "lobby") return;
+        // 缓存未滚动时的间距，滚动时只换算行数。行距对应 lobby-chat.wxss 的 --step。
+        this.chatLobbyLayout = { space: dock.top - foot.bottom - viewport.scrollTop, step: dock.bottom <= 610 ? 31 : 35 };
+        this.fitLobbyChat(viewport.scrollTop);
+      });
+    });
+  },
+  fitLobbyChat(scrollTop) {
+    const { space, step } = this.chatLobbyLayout;
+    // 给操作栏和说明文字留出 7px，放不下一行时在原预览位显示最新消息。
+    const lines = Math.min(danmakuLimit, Math.max(0, Math.floor((space + scrollTop - 7) / step)));
+    if (lines !== this.data.chatLobbyLines) this.setData({ chatLobbyLines: lines });
+  },
+  onPageScroll({ scrollTop }) {
+    if (this.data.mode === "lobby" && this.chatLobbyLayout) this.fitLobbyChat(scrollTop);
+  },
+  onResize() {
+    if (this.data.mode === "lobby" && this.data.chatReady) this.measureLobbyChat();
   },
   scheduleBubbles(bubbles, danmaku = this.data.chatDanmaku) {
     clearTimeout(this.bubbleTimer);
@@ -661,7 +694,7 @@ const chatMethods = {
     this.setChatDraft(chatDraft, { chatCursor: -1 });
   },
   sendChatText(e) {
-    if (this.data.quickOnly || this.data.chatMicHold || (this.data.chatMic && !this.data.chatMicText)) return;
+    if (this.data.quickOnly || (this.data.chatMic && !this.data.chatMicText)) return;
     const text = this.chatDictation ? this.data.chatDraft : e?.detail?.value ?? this.data.chatDraft;
     if (!textAllowed(text)) return toast("请输入 1～80 个字符");
     return this.sendTableMessage({ text: text.trim() }, { typed: true });

@@ -947,6 +947,7 @@ test("德州等待页沿用文字开关、快捷语和表情，准备不打断�
   assert.equal(d.chatReady, true);
   assert.equal(d.voiceAvailable, false);
   assert.equal(d.chatPreview.canEcho, false);
+  assert.deepEqual(d.chatDanmaku, []);
   assert.match(d.chatPulse.statusText, /等你准备/);
   const sent = [];
   page.api.send = async cmd => {
@@ -963,7 +964,10 @@ test("德州等待页沿用文字开关、快捷语和表情，准备不打断�
   assert.equal(sent[0].phraseId, 32);
   assert.equal(d.chatQuickOpen, false);
   assert.equal(d.chatPreview.text, "等我一下");
+  assert.deepEqual(d.chatDanmaku.map(m => m.id), [2]);
+  assert.equal(d.chatDanmaku[0].canEcho, false);
   page.openTableChat(event({ compose: "1" }));
+  assert.deepEqual(d.chatDanmaku, []);
   assert.equal(d.chatFocus, false);
   assert.equal(d.chatTab, "quick");
   assert.ok(d.chatCategories.includes("德州专属"));

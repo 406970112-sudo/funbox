@@ -1,12 +1,8 @@
 const { allowMic } = require("./voice");
 const { reserveDictation, releaseDictation } = require("./voice-media");
 
-const idleMic = {
-  chatMic: "", chatMicHold: false, chatMicDiscard: false, chatMicText: false, chatMicHint: "",
-  chatMicSeconds: 0, chatCursor: -1,
-};
+const idleMic = { chatMic: "", chatMicText: false, chatMicHint: "", chatCursor: -1 };
 const duration = 15000;
-const slide = 44;
 const canDictate = page => page.live() && page.messageKey && page.data.chatReady && page.data.chatOpen &&
   !page.data.quickOnly && !page.data.sheet && !page.data.chatSending;
 
@@ -54,7 +50,7 @@ class Dictation {
       const manager = requirePlugin("WechatSI").getRecordRecognitionManager();
       manager.onStart = () => {
         if (this.done) return;
-        // 快速松手时，第一次 stop 可能早于原生录音启动。
+        // 连点取消时，第一次 stop 可能早于原生录音启动。
         if (this.stopping) return this.stopRecorder();
         if (!this.current()) return this.cancel();
         this.page.setData({ chatMic: "listen" });
@@ -71,23 +67,10 @@ class Dictation {
       page.audio?.setMicActive(true);
       this.manager = manager;
       this.limit = setTimeout(() => this.stop(), duration);
-      if (page.data.chatMicHold) {
-        const deadline = Date.now() + duration;
-        this.countdown = setTimeout(() => this.count(deadline), duration - 5000);
-      }
       manager.start({ lang: "zh_CN", duration });
     } catch (error) {
       this.complete("", failure(error));
     }
-  }
-
-  count(deadline) {
-    if (!this.current() || this.stopping) return;
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) return;
-    const seconds = Math.ceil(remaining / 1000);
-    this.page.setData({ chatMicSeconds: seconds });
-    if (seconds > 1) this.countdown = setTimeout(() => this.count(deadline), remaining - (seconds - 1) * 1000);
   }
 
   write(result, final) {
@@ -106,7 +89,6 @@ class Dictation {
     if (!this.current() || this.stopping || typeof result !== "string" || !result.trim() || result === this.partial) return;
     this.partial = result;
     this.write(result, false);
-    if (this.page.data.chatMicHold) return;
     clearTimeout(this.silence);
     this.silence = setTimeout(() => this.stop(), 1600);
   }
@@ -127,12 +109,10 @@ class Dictation {
   stop() {
     if (this.done || this.stopping) return;
     if (!this.manager) return this.cancel();
-    if (this.page?.data.chatMicDiscard) return this.cancel();
     this.stopping = true;
     clearTimeout(this.silence);
     clearTimeout(this.limit);
-    clearTimeout(this.countdown);
-    this.page?.setData({ chatMic: "ending", chatMicHold: false, chatMicSeconds: 0 });
+    this.page?.setData({ chatMic: "ending" });
     this.timeout = setTimeout(() => this.complete("", "识别超时，请重试"), 5000);
     this.stopRecorder();
   }
@@ -157,11 +137,10 @@ class Dictation {
     if (this.done) return;
     this.done = true;
     clearTimeout(this.timeout);
-    clearTimeout(this.countdown);
     clearTimeout(this.limit);
     clearTimeout(this.silence);
     const page = this.page;
-    if (this.current() && !page.data.chatMicDiscard) {
+    if (this.current()) {
       if (typeof result === "string" && result.trim()) this.write(result, true);
       else {
         page.setChatDraft(this.original, idleMic);
@@ -176,59 +155,37 @@ class Dictation {
   }
 }
 
-function begin(page, hold) {
-  if (!canDictate(page) || page.chatDictation) return;
-  clearTimeout(page.chatMicTimer);
-  if (page.chat?.mic || page.chat?.opening) {
-    if (page.data.chatMic !== "mute") return page.setData({ chatMic: "mute", chatMicHint: "" });
-    page.chat.closeMic();
-  }
-  const session = new Dictation(page, page.micTouch?.range);
-  page.chatDictation = session;
-  page.setData({ ...idleMic, chatMic: "starting", chatMicHold: hold });
-  return session.start();
-}
-
 const dictationMethods = {
-  touchChatMic(e) {
-    const touch = this.micTouch = { y: e.touches[0].clientY };
+  // 只在原生输入框失焦前记录选区，录音的开始和取消都由 tap 处理。
+  captureChatSelection() {
+    this.chatSelection = null;
     if (!this.data.chatFocus || this.chatDictation) return;
     const draft = this.data.chatDraft;
-    // 在原生输入框失焦前读取光标，旧客户端默认追加到末尾。
-    if (this.chatCaret >= 0 && this.chatCaret <= draft.length) touch.range = { start: this.chatCaret };
+    const range = this.chatSelection = {};
+    if (this.chatCaret >= 0 && this.chatCaret <= draft.length) range.start = this.chatCaret;
     wx.getSelectedTextRange?.({
       success: ({ start, end = start }) => {
-        if (start >= 0 && end >= start && end <= draft.length) touch.range = { start, end };
+        if (start >= 0 && end >= start && end <= draft.length) Object.assign(range, { start, end });
       },
     });
   },
   tapChatMic() {
-    if (this.micTouch?.long) return;
-    if (this.chatDictation) return this.chatDictation.stop();
-    return begin(this, false);
-  },
-  holdChatMic() {
-    if (!this.micTouch || this.chatDictation) return;
-    this.micTouch.long = true;
-    return begin(this, true);
-  },
-  moveChatMic(e) {
-    if (!this.data.chatMicHold || !this.micTouch) return;
-    const discard = this.micTouch.y - e.touches[0].clientY >= slide;
-    if (discard !== this.data.chatMicDiscard) this.setData({ chatMicDiscard: discard });
-  },
-  releaseChatMic() {
-    if (!this.data.chatMicHold) return;
-    if (this.data.chatMicDiscard) this.chatDictation?.cancel();
-    else this.chatDictation?.stop();
-  },
-  interruptChatMic() {
-    if (this.data.chatMicHold) this.cancelChatDictation();
-    this.micTouch = null;
+    if (this.chatDictation) return this.cancelChatDictation();
+    if (!canDictate(this)) return;
+    clearTimeout(this.chatMicTimer);
+    if (this.chat?.mic || this.chat?.opening) {
+      if (this.data.chatMic !== "mute") return this.setData({ chatMic: "mute", chatMicHint: "" });
+      this.chat.closeMic();
+    }
+    const session = new Dictation(this, this.chatSelection);
+    this.chatSelection = null;
+    this.chatDictation = session;
+    this.setData({ ...idleMic, chatMic: "starting" });
+    return session.start();
   },
   cancelChatDictation(keep = false) {
     clearTimeout(this.chatMicTimer);
-    this.micTouch = null;
+    this.chatSelection = null;
     this.chatCaret = -1;
     if (this.chatDictation) this.chatDictation.cancel(keep);
     else if (this.data.chatMic || this.data.chatMicHint) this.setData(idleMic);

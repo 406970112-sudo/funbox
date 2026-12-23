@@ -194,6 +194,11 @@ Component({
       const saved = pick(list, prefs()[this.group]);
       const defaults = pick(list, presets[0]?.ids);
       const quick = saved.length ? saved : defaults.length ? defaults : list.slice(0,6);
+      // 仅订阅预览的牌桌需要这三个图标，编辑草稿不影响已保存的顺序。
+      const preview = this.page?.data.propPreview;
+      if (preview && (preview.length !== Math.min(3,quick.length) || preview.some((p,i)=>p.id !== quick[i].id))) {
+        this.page.setData({ propPreview:quick.slice(0,3) });
+      }
       const d = this.draft, slots = pick(list, d?.order);
       const tabs = P.tabs(list,this.board);
       const balance = this.cat?.balance || 0;
@@ -213,6 +218,10 @@ Component({
         blanks:[1,2,3,4,5,6].slice(slots.length), indexPicked:d ? d.index : -1, canUndo:!!d?.undo.length,
         draft:!!d, guest:!getAccessToken(), offline:!this.cat, cooling:wait > 0 };
       fields.pay = P.payment({ ...this.data, ...fields });
+      if (this.data.mode === "edit") {
+        const order = slots.map(p=>p.id).join();
+        fields.activePreset = presets.findIndex(p=>p.ids.join() === order);
+      }
       if (this.data.review && (!chosen || this.data.library.map(p=>p.id).join()!==library.map(p=>p.id).join())) this.stopPreview();
       this.setData(fields);
     },
@@ -367,7 +376,8 @@ Component({
           seat:this.target?.seat ?? (this.game.me ? 0 : 1) };
       }
       this.page.setData({ propDot:null });
-      if (this.data.mode === "all") this.returnTo = { id:this.data.chosen?.id };
+      if (e?.returnSheet) this.returnTo = { sheet:e.returnSheet };
+      else if (this.data.mode === "all") this.returnTo = { id:this.data.chosen?.id };
       this.display("edit", { chosen:null, resumed, receipt:null, feedback:"" });
     },
     change(order, index = -1) {
@@ -469,6 +479,14 @@ Component({
       }
       this.draft = this.page.propDraft = null;
       this.page.setData({ propDot:null });
+      // 只有主动保存或取消才回到设置。回合抢占会直接 close，保留草稿。
+      if (this.returnTo?.sheet) {
+        const sheet = this.returnTo.sheet;
+        this.close();
+        if (dataId(e) === "save") this.render();
+        this.page.setData({ sheet });
+        return;
+      }
       if (dataId(e) !== "save" && this.returnTo && this.validTarget()) {
         const chosen = this.data.list.find(p=>p.id===this.returnTo.id) || null;
         this.returnTo = null;
@@ -578,7 +596,7 @@ Component({
       this.page.setData({ propMuted:this.muted });
       if (this.muted) {
         this.clearFx();
-        toast("本局已静音，可在设置中恢复");
+        toast("本局互动已静音");
       }
     },
     waitFor(p) {

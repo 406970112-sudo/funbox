@@ -464,7 +464,16 @@ button.chat-suggest-at {background:#e6efff;color:#1b47c9}
 .chat-input {flex:1;min-width:0;background:#f1f5fb;border-radius:14px;box-shadow:inset 0 0 0 1px #dee7f5;height:40px}
 .chat-input-active {box-shadow:inset 0 0 0 1.5px rgba(45,91,255,.45)}
 .chat-input button {width:36px;height:40px;justify-content:center;flex:none}
-.chat-input image {width:18px;height:18px;opacity:.72}
+.chat-keyboard-icon {
+  position:relative;flex:none;box-sizing:border-box;width:18px;height:13px;
+  color:#627896;border:1.5px solid currentColor;border-radius:3px
+}
+.chat-keyboard-icon::before,.chat-keyboard-icon::after {position:absolute;content:""}
+.chat-keyboard-icon::before {
+  left:2px;right:2px;top:2px;height:1.5px;filter:drop-shadow(0 3px currentColor);
+  background:repeating-linear-gradient(90deg,currentColor 0 1.6px,transparent 1.6px 3px)
+}
+.chat-keyboard-icon::after {left:4px;right:4px;bottom:1px;height:1px;background:currentColor}
 .chat-input input {height:40px;min-width:0;flex:1;font-size:15px;text-align:left;font-weight:450;color:#182c52}
 button.chat-clear-btn {
   width:20px;height:20px;border-radius:50%;background:#c7d3e6;color:white;font-size:13px;margin-right:4px
@@ -481,7 +490,6 @@ button.chat-clear-btn {
 }
 .chat-mic::before {content:"";position:absolute;left:0;top:13px;width:1px;height:18px;background:#cad7ec}
 .chat-mic-mute button.chat-mic {width:70px}
-.chat-mic-listen .chat-mic::before {display:none}
 .chat-input .chat-limit,.chat-input button.chat-clear-btn,.chat-mic-error {margin-right:6px}
 .chat-mic-error {flex:none;font-size:11px;color:#a74627;white-space:nowrap}
 .chat-mic-icon {width:20px;height:22px;position:relative;background:linear-gradient(currentColor,currentColor) center bottom/2px 5px no-repeat}
@@ -489,9 +497,6 @@ button.chat-clear-btn {
 .chat-mic-icon::before {width:10px;height:14px;top:0;left:5px;border-radius:6px}
 .chat-mic-icon::after {width:18px;height:9px;left:1px;top:9px;border-top:none;border-radius:0 0 10px 10px}
 .chat-mic-listen {box-shadow:inset 0 0 0 1.5px #648eff;background:#f3f7ff;color:#2d5bff}
-.chat-mic-listen button.chat-clear-btn {color:#4565a9;background:#dce7fc}
-.chat-mic-stop {display:flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:50%;background:currentColor}
-.chat-mic-stop::after {content:"";width:9px;height:9px;border-radius:2px;background:white}
 .chat-mic-spinner {width:16px;height:16px;border:2px solid #ccdcff;border-top-color:currentColor;border-radius:50%;animation:chat-mic-spin .85s linear infinite}
 @keyframes chat-mic-spin {to {transform:rotate(360deg)}}
 .chat-wave {display:flex;align-items:center;gap:2px;color:#2d5bff}
@@ -501,16 +506,13 @@ button.chat-clear-btn {
 .chat-wave view:nth-child(4) {height:14px;animation-delay:-.8s}
 @keyframes chat-level {from {transform:scaleY(.35)}to {transform:scaleY(1)}}
 .motion-reduced .chat-wave view {animation:none}
-.chat-input.chat-discard {box-shadow:inset 0 0 0 1.5px #e85756;background:#fff4f4}
-.chat-discard .chat-wave,.chat-discard .chat-mic-stop,.chat-discard input {color:#cd3737}
-.chat-footer .chat-send.chat-slide[disabled] {background:#e9f0ff;color:#325fd2;font-size:12px;opacity:1;white-space:nowrap}
-.chat-footer .chat-send.chat-discard[disabled] {background:#ffe7e6;color:#c93737}
 @media(max-width:356px) {
   .chat-footer {gap:6px;padding-left:8px;padding-right:8px}
   .chat-footer .chat-send {width:57px;padding:0}
   .chat-inline-hint {display:none}
 }
 @media(max-height:585px) {.chat-panel:not(.chat-typing) {max-height:69%}}
+@media(max-height:525px) {.chat-panel:not(.chat-typing) {max-height:max(58%,274px)}}
 
 @media(max-width:379px) {
   .chat-header {gap:4px;padding:0 3px 0 11px}
