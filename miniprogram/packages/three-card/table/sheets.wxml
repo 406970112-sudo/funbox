@@ -22,6 +22,15 @@
       <button class="link" bindtap="dismiss" hover-class="fb-tap-btn">完成</button>
     </view>
     <scroll-view scroll-y class="pref-body" enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view class="pref-title">看牌方式</view>
+      <label class="pref-row pref-peek">
+        <view>
+          <text>搓牌</text>
+          <view class="pref-hint" wx:if="{{peekEnabled}}">{{hand.mine.seen ? '下次看牌时，' : ''}}向右搓开或轻点，逐张看牌</view>
+          <view class="pref-hint" wx:else>{{hand.mine.seen ? '下次看牌时，' : '点「看牌」'}}直接展开三张牌</view>
+        </view>
+        <switch color="#2d5bff" checked="{{peekEnabled}}" bindchange="togglePeek" aria-label="搓牌"/>
+      </label>
       <block wx:if="{{chatReady}}">
         <view class="pref-title">互动</view>
         <button class="pref-row" data-return-sheet="settings" bindtap="editProps" hover-class="fb-tap-row">

@@ -16,7 +16,7 @@
   </view>
 </template>
 <template name="chat-danmaku-item">
-  <view class="chat-danmaku-item {{item.leaving ? 'chat-leaving' : ''}} {{item.seats.length > 1 ? 'chat-combined' : ''}} {{item.canEcho ? 'chat-echoable' : ''}}"
+  <view class="chat-danmaku-item {{item.leaving ? 'chat-leaving' : ''}} {{overHand ? 'chat-over-hand' : ''}} {{item.seats.length > 1 ? 'chat-combined' : ''}} {{item.canEcho ? 'chat-echoable' : ''}}"
     data-id="{{item.id}}" catchtap="openTableChat" aria-role="button"
     aria-label="{{item.name}}，{{item.text || chatStickers[item.sticker-1]}}，打开{{lobby ? '房间' : '牌桌'}}聊天">
     <template is="battle-avatar" data="{{p:members[item.seat],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'chat-danmaku-face'}}"/>

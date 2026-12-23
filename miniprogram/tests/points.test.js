@@ -534,6 +534,94 @@ test("广告仅完整播放并关闭才自动入账，重复点击、关闭、�
   assert.equal(starts.length,5);
 });
 
+test("微信拒绝广告时保留错误码并区分原因，配置和无填充错误不自动重试", async t => {
+  const { page, claims } = adHarness(t);
+  const create = wx.createRewardedVideoAd;
+  const messages = [];
+  wx.showToast = ({title}) => messages.push(title);
+  await page.onShow();
+  let reloads = 0;
+  for (const [code, reason] of [[1002,/无效/],[1004,/合适/],[1005,/审核中/],[1006,/未通过/],[1007,/封禁/],[1008,/关闭/]]) {
+    wx.createRewardedVideoAd = options => Object.assign(create(options), {
+      show() {
+        const error = { errCode:code, errMsg:"private-sdk-detail" };
+        if (code !== 1008) this.fail(error);
+        return Promise.reject(error);
+      },
+      load() { reloads++; return Promise.reject(new Error("unexpected reload")); },
+    });
+    await page.watchRewardedAd();
+    assert.match(page.data.ad.detail, reason);
+    assert.ok(page.data.ad.detail.includes(String(code)));
+    assert.ok(messages.at(-1).includes(String(code)));
+    assert.doesNotMatch(page.data.ad.detail, /private-sdk-detail/);
+    assert.equal(page.data.busy, false);
+  }
+  assert.equal(reloads, 0);
+  assert.equal(claims.length, 0);
+});
+
+test("微信只触发错误事件时也能结束加载，重试后仍报错不重复播放", async t => {
+  const { page, claims } = adHarness(t);
+  const create = wx.createRewardedVideoAd;
+  let reloads = 0;
+  wx.createRewardedVideoAd = options => Object.assign(create(options), {
+    show() { this.fail({errCode:1000}); return new Promise(() => {}); },
+    load() { reloads++; return Promise.resolve(); },
+  });
+  await page.onShow();
+  const watching = page.watchRewardedAd();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.busy, false);
+  await watching;
+  assert.equal(reloads, 1);
+  assert.match(page.data.ad.detail, /1000/);
+  assert.equal(claims.length, 0);
+});
+
+test("微信先报临时错误再拒绝 show 时，仅重载一次并在完整看完后用原凭证结算", async t => {
+  const { page, claims, starts } = adHarness(t);
+  const create = wx.createRewardedVideoAd;
+  let reloads = 0, shows = 0;
+  wx.createRewardedVideoAd = options => Object.assign(create(options), {
+    show() {
+      if (++shows === 1) {
+        const error = { errCode:1003 };
+        this.fail(error);
+        return Promise.reject(error);
+      }
+      this.close({isEnded:true});
+      return Promise.resolve();
+    },
+    load() { reloads++; return Promise.resolve(); },
+  });
+  await page.onShow();
+  const watching = page.watchRewardedAd();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(reloads, 1);
+  assert.equal(shows, 2);
+  assert.equal(starts.length, 1);
+  assert.equal(claims.length, 1);
+  assert.deepEqual(claims[0].data, {ticket:"view-1"});
+  claims[0].fail({errMsg:"timeout"});
+  await watching;
+});
+
+test("微信重新拉取仍失败时只展示最后的错误，不循环请求或发积分", async t => {
+  const { page, claims } = adHarness(t);
+  const create = wx.createRewardedVideoAd;
+  let reloads = 0;
+  wx.createRewardedVideoAd = options => Object.assign(create(options), {
+    show() { return Promise.reject({errCode:1000}); },
+    load() { reloads++; return Promise.reject({errCode:1004}); },
+  });
+  await page.onShow();
+  await page.watchRewardedAd();
+  assert.equal(reloads, 1);
+  assert.match(page.data.ad.detail, /1004/);
+  assert.equal(claims.length, 0);
+});
+
 test("完整观看后断网只重试原凭证，重新进页面无需再看，冷却期间禁止播放", async t => {
   t.mock.timers.enable({apis:["Date","setTimeout"],now:1000});
   const { page, wallet, ads, starts, claims } = adHarness(t);

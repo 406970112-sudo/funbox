@@ -90,6 +90,7 @@ Page(
       ...emptyWait,
       lookFlash: null,
       lookChecking: false,
+      peekEnabled: false,
       peek: null,
       propPreview: [],
       sheetTitles: {
@@ -118,7 +119,7 @@ Page(
           paragraphs: [
             "3～8 人全员准备后开局，每人先投入 1 分。从发牌人的下家开始逆时针发三圈，玩家按逆时针顺序行动。首局房主发牌并先行动，续局由上局赢家发牌、下家先行动。牌桌显示累计净分，从 0 分开始，可以为负。",
             "发牌后，在局玩家随时可以看牌。只有自己能看见牌面，牌友会看到「已看」。看牌不扣分，之后按看牌档位计分。全场表决和自己选择比牌对象时暂停看牌。",
-            "确认看牌后即为已看。向右搓开下一张，向左推回，也可轻点逐张看。点「全开」立即看完，只有自己可见。轮到你时最后 5 秒会自动展开。",
+            "默认直接展开三张牌。可在「更多 → 对局设置」开启搓牌，向右搓开、向左推回，也可轻点逐张看或点「全开」。搓牌时已按看牌计分，轮到你时最后 5 秒会自动展开。",
             "每回合 30 秒，看牌与选人不重置。超时自动弃牌。",
             "房主发起再来一局后，其他玩家有 30 秒回应。关闭邀请不会暂停计时，超时未回应将被移出房间，已完成的战绩保留。",
             "中途离桌后回房，有空位就会自动入座。如果本局已经开始，点「准备好了」即可参加下一局。发牌前可以取消准备。",
@@ -220,6 +221,7 @@ Page(
       this.seq = 0;
       this.setData({
         "draft.password": randomPassword(), audioSettings: this.audio.settings,
+        peekEnabled: this.readPeekPreference(),
         voiceAvailable: !!(wx.createWebAudioContext && wx.connectSocket),
       });
     },

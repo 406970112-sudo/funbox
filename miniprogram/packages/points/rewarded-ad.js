@@ -66,38 +66,83 @@ function stopAd(page) {
   page.pendingAd = null;
 }
 
+// Only expose the documented error code, never the raw SDK message.
+const adErrors = {
+  1000: "微信广告请求失败",
+  1001: "广告参数有误",
+  1002: "广告位无效",
+  1003: "微信广告服务异常",
+  1004: "暂无合适的广告",
+  1005: "广告组件审核中",
+  1006: "广告组件审核未通过",
+  1007: "广告组件已被封禁",
+  1008: "广告位已关闭",
+};
+function errorDetail(error) {
+  const code = Number(error?.errCode);
+  const message = adErrors[code] || "广告加载失败，请稍后再试";
+  return Number.isSafeInteger(code) && code ? message + "（" + code + "）" : message;
+}
+
 // A native ad can take the page through onHide/onShow. Only account changes
 // and unload cancel the listener. Neither show() nor a timer grants points.
 function play(page, adUnitId) {
   return new Promise(resolve => {
-    let instance, settled = false;
+    let instance, rejectPending, settled = false;
     const close = res => finish(res?.isEnded === true ? "ended" : "skipped");
-    const fail = () => finish("failed");
-    const timeout = setTimeout(fail, 4 * 60 * 1000);
-    function finish(status) {
+    const timeout = setTimeout(() => finish("failed", "广告加载超时，请稍后再试"), 4 * 60 * 1000);
+    function finish(status, detail) {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
       page.cancelVideo = null;
       try {
         instance?.offClose?.(close);
-        instance?.offError?.(fail);
+        instance?.offError?.(onError);
         instance?.destroy?.();
       } catch {}
-      resolve(status);
+      resolve({ status, detail });
+    }
+    // Both onError and the rejected SDK promise can report the same failure.
+    // Settle each operation only once, even when only the event arrives.
+    function onError(error) {
+      if (rejectPending) rejectPending(error);
+      else finish("failed", errorDetail(error));
+    }
+    function request(method) {
+      return new Promise((resolve, reject) => {
+        rejectPending = reject;
+        Promise.resolve(instance[method]()).then(resolve, reject);
+      });
+    }
+    async function show() {
+      try {
+        await request("show");
+      } catch (error) {
+        if (settled) return;
+        const code = Number(error?.errCode);
+        if (!page.visit || !instance.load || (code && code !== 1000 && code !== 1003)) {
+          return finish("failed", errorDetail(error));
+        }
+        try {
+          await request("load");
+          if (settled) return;
+          if (!page.visit || !page.live(page.token)) return finish("cancelled");
+          await request("show");
+        } catch (retryError) {
+          finish("failed", errorDetail(retryError?.errCode ? retryError : error));
+        }
+      } finally {
+        rejectPending = null;
+      }
     }
     page.cancelVideo = () => finish("cancelled");
     try {
       instance = wx.createRewardedVideoAd({ adUnitId, multiton: true, disableFallbackSharePage: true });
       instance.onClose(close);
-      instance.onError(fail);
-      Promise.resolve(instance.show()).catch(async () => {
-        if (settled) return;
-        await instance.load();
-        if (!settled && page.visit) await instance.show();
-        else fail();
-      }).catch(fail);
-    } catch { fail(); }
+      instance.onError(onError);
+      show();
+    } catch (error) { finish("failed", errorDetail(error)); }
   });
 }
 
@@ -126,12 +171,12 @@ function watchAd(page, call) {
       }
       if (!page.live(token)) return;
       if (!page.visit || !ticket) { page.setData({ ad }); return; }
-      const result = await play(page, ad.adUnitId);
-      if (!page.live(token) || result === "cancelled") return;
-      if (result !== "ended") {
-        const failed = result === "failed";
-        page.setData({ ad: failed ? { ...ad, action: "重新加载", detail: "暂无可用广告，请稍后再试" } : ad });
-        toast(failed ? "广告暂时不可用，未扣次数" : "未完整观看，不计次数");
+      const { status, detail } = await play(page, ad.adUnitId);
+      if (!page.live(token) || status === "cancelled") return;
+      if (status !== "ended") {
+        const failed = status === "failed";
+        page.setData({ ad: failed ? { ...ad, action: "重新加载", detail } : ad });
+        toast(failed ? detail + "，未扣次数" : "未完整观看，不计次数");
         return;
       }
       receipt = pending(page, { ticket, expires });

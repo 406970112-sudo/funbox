@@ -1,35 +1,30 @@
-/* Shared rank iconography. Drawn with native controls and CSS so it also works offline. */
-.gem,.crown,.shine,.shield { flex:none; display:inline-block; width:1.06em; height:1em; position:relative; font-style:normal }
-.gem { clip-path:polygon(18% 8%,82% 8%,100% 39%,50% 98%,0 39%);
-  background:conic-gradient(from 0deg at 50% 39%,#ffdc6a 0 38deg,#ffad03 39deg 90deg,#e88109 91deg 142deg,#ffa000 144deg 180deg,#ffbf20 181deg 220deg,#f5950e 221deg 270deg,#ffc124 271deg 320deg,#ffe190 321deg);
-  box-shadow:inset 0 0 .16em #e78207 }
-.gem:before,.gem:after,.gem i { content:''; position:absolute; inset:0 }
-.gem:before { background:linear-gradient(125deg,#fff8ad,#ffc928 55%,#ff9e00); clip-path:polygon(50% 8%,75% 39%,50% 98%,25% 39%) }
-.gem:after { background:#fff3bc; clip-path:polygon(0 37%,100% 37%,100% 41%,0 41%) }
-.gem i { background:#fff4ab; clip-path:polygon(18% 8%,28% 38%,50% 10%,72% 38%,82% 8%,76% 40%,50% 98%,71% 40%,50% 14%,29% 40%,50% 98%,24% 40%) }
-.crown:before { content:''; position:absolute; inset:6% 0 7%; background:linear-gradient(#cf96ff,#9d3def 55%,#7419c3 73%,#e1a7ff 75%,#862acf 81%,#6b15be);
-  clip-path:polygon(1% 20%,28% 44%,50% 2%,72% 44%,99% 20%,87% 94%,13% 94%) }
-.crown:after { content:''; position:absolute; background:#e4bafa; left:44%; top:43%; width:12%; height:21%; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%) }
-.crown i { position:absolute; width:.17em; height:.17em; border-radius:50%; left:calc(50% - .085em); top:3%; background:#ad51fe; box-shadow:-.42em .17em #b659ff,.42em .17em #9f42ec }
+.card-icon {height:32rem;width:32rem;flex:none}
+.shield,.ripple-icon {display:inline-block;position:relative;flex:none;height:1em}
+.ripple-icon {width:1em;border:1.4rem solid;border-radius:50%;display:inline-grid;place-items:center}
+.ripple-icon:before {content:'';width:48%;height:48%;border:1.4rem solid;border-radius:50%}
+.shield {width:1em}
 .shield { width:.95em; background:currentColor; clip-path:polygon(50% 0,97% 17%,90% 67%,50% 100%,10% 67%,3% 17%) }
 .shield:after { content:''; width:.35em; height:.18em; position:absolute; top:27%; left:23%; border:solid white; border-width:0 0 1.3px 1.3px; transform:rotate(-45deg) }
-.shine::before,.shine::after,.shine i { content:''; position:absolute; inset:12% 31% 4% 0; background:linear-gradient(120deg,#ffb205,#ffdf61 50%,#f49606); clip-path:polygon(50% 0,59% 29%,68% 40%,100% 50%,69% 60%,60% 70%,50% 100%,40% 70%,31% 60%,0 50%,31% 40%,40% 30%) }
-.shine:after { inset:0 0 55% 59% }.shine i { inset:63% 0 0 66% }
-.tier-1 { --type:#97410b; --pale:#fff5df; --select:#ff810e; --cream:#ffeadc }
-.tier-2 { --type:#4e165f; --pale:#f3eaff; --select:#8b42e6; --cream:#e9dcff }
-.badge { display:inline-flex; flex:none; gap:.25em; align-items:center; border-radius:2em; color:#a14b03; background:linear-gradient(110deg,#fff6d9,#ffe7a6); padding:.17em .57em; font:italic 850 11rem/1.24 -apple-system,BlinkMacSystemFont,Arial,sans-serif; letter-spacing:-.01em }
-.badge.tier-2 { color:#6f26ad; background:linear-gradient(110deg,#f9edff,#e9ceff) }
+.tier-1 {--type:#7c4311;--pale:#fff3dd;--select:#e47b17;--cream:#fff2d6}
+.tier-2 {--type:#293c85;--pale:#e9edff;--select:#2d5bff;--cream:#e7eeff}
+.badge {display:inline-flex;align-items:center;flex:none;gap:.32em;padding:.21em .54em;border-radius:.43em}
+.badge.rank {
+  position:relative;margin-left:.22em;padding:.19em .69em .19em 1.8em;border-radius:1em;
+  font:italic 800 10rem/1.22 Arial,sans-serif;letter-spacing:.035em;vertical-align:middle;
+  background:linear-gradient(165deg,#fff4c0,#ffc55d 76%,#ffad43);color:#713a0a;
+  box-shadow:inset 0 1px 1px #ffffff70,0 2rem 4rem #c77f2124
+}
+.badge.rank.tier-2 {background:linear-gradient(165deg,#849eff,#5b65ee 60%,#6551ca);color:white;box-shadow:inset 0 1px 1px #ffffff65,0 2rem 4rem #4d50e82b}
+.rank-star {height:2.21em;width:2.21em;position:absolute;left:-.46em;top:50%;transform:translateY(-50%)}
+.rank b,.name .rank b {font:inherit;letter-spacing:inherit}
 .badge.admin-badge { color:#2254a9; background:#e1ecff; font:700 10rem/1.45 "PingFang SC",sans-serif }
 .portrait { display:inline-grid; position:relative; flex:none; width:62rem; height:62rem; border-radius:15rem; padding:2rem; background:#fff; box-shadow:0 4rem 10rem #2d5bff24 }
 .avatar { display:grid; position:relative; place-items:center; overflow:hidden; color:white; background:linear-gradient(145deg,#5180ff,#2d5bff); border-radius:inherit; font-size:20rem; font-weight:800 }
 .avatar img { position:absolute; width:100%; height:100%; object-fit:cover }
-.frame-1,.frame-2 { padding:3rem; border-radius:50%; box-shadow:0 2rem 7rem #8a4c0e1f,inset 0 0 0 1px #eb970d; background:conic-gradient(#ffde73,#f6a524,#fff47d,#f99010,#ffe68b,#e68b00,#ffe56b) }
-.frame-2 { background:conic-gradient(#ae5eff,#f2b2ff,#9a61ff,#77ddff,#ce8fff,#7c48ff,#eabaff); box-shadow:0 0 8rem #a273ff70,inset 0 0 0 1px #a073e9 }
-.portrait>i { position:absolute; font-size:17rem; top:-6rem; left:calc(50% - .53em); filter:drop-shadow(0 1rem 2rem #9b671656) }
 .membership { padding:0 12rem 7rem }
 .account { gap:12rem; padding:16rem 4rem 17rem }
 .account .portrait { height:54rem; width:54rem; border-radius:13rem; box-shadow:none; padding:0 }
-.account .portrait:not(.frame-0) { padding:3rem; border-radius:50% }
+
 .account .name b { font-size:18rem }
 .account-level { color:var(--muted); font-size:13rem; margin-top:2rem }
 .balance { gap:7rem; font-weight:700; font-size:16rem }
@@ -39,22 +34,6 @@
 .plan { isolation:isolate; display:flex; flex-direction:column; position:relative; height:163rem; border-radius:15rem; padding:10rem 15rem; background:var(--cream); color:var(--type); overflow:hidden }
 .plan:after { content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none }
 .plan[aria-pressed="true"]:after { box-shadow:inset 0 0 0 2rem var(--select),inset 0 0 0 3rem #fff9ee }
-.landscape { position:absolute; z-index:-1; inset:0; background:linear-gradient(180deg,#ffeadd 0%,#ffdfce 28%,#fd9996 54%,#ffb98f 100%) }
-.tier-2 .landscape { background:linear-gradient(#e8deff 0%,#e5d6ff 24%,#b1a2eb 38%,#857ed6 66%,#5c54ab) }
-/* Extend only the clear sky and water at the edges of the square online art. */
-.scene { position:absolute; inset:calc(53rem - 2%) 0 -10%; display:flex; mask-image:linear-gradient(transparent,#000 19%) }
-.tier-2 .scene { inset:57rem 0 -4%; mask-image:linear-gradient(transparent,#000 13%) }
-.scene>img { height:100%; width:auto; min-width:0; aspect-ratio:1 }
-.scene i { flex:1; overflow:hidden; position:relative }
-.scene i img { position:absolute; height:100%; width:2400%; object-fit:fill; left:0 }
-.scene i:last-child img { left:auto; right:0 }
-.scene>img { mask-image:linear-gradient(to right,transparent,#000 4% 96%,transparent) }
-.scene i { margin-right:-6.5rem }
-.scene i:last-child { margin:0 0 0 -6.5rem; z-index:-1 }
-.scene i:first-child { z-index:-1 }
-.plan-label { display:flex; gap:5rem; align-items:center; font:italic 900 25rem/1.15 Arial,sans-serif; letter-spacing:-.8rem }
-.price { font-size:15.5rem; font-weight:700; line-height:1.4; margin-top:2rem; color:#5a2e14 }
-.tier-2 .price { color:#40175e }
 .radio { position:absolute; top:13rem; right:12rem; width:18rem; height:18rem; border-radius:50%; background:#fffeffdd; border:2rem solid #9891a6 }
 [aria-pressed="true"]>.radio { background:var(--select); border:1rem solid white }
 [aria-pressed="true"]>.radio:before { content:''; position:absolute; width:7rem; height:3.6rem; border:solid #fff; border-width:0 0 2.2rem 2.2rem; left:3.6rem; top:4.1rem; transform:rotate(-45deg) }
@@ -70,18 +49,17 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .benefit b { font-size:16rem; font-weight:700 }
 .benefit p { color:var(--muted); font-size:12.5rem; margin-top:1rem }
 .benefit>.arrow,.theme-link>.arrow { font-size:12rem; color:#929db1 }
-.benefit .badge { font-size:14rem; padding:.18em .5em }
 .benefit .blue { font-size:14rem }
-.sample { width:53rem; height:46rem; border-radius:11rem; font-size:28rem; background:linear-gradient(130deg,#fffdf9,var(--pale)) }
-.tier-2 .sample .shine { filter:hue-rotate(212deg) }
+.sample { width:53rem; height:46rem; border-radius:11rem; font-size:28rem; background:var(--pale) }
+.sample .ripple-icon {color:var(--type);font-size:22rem}
 .sample>img { width:100%; height:100%; border-radius:inherit; object-fit:cover }
 .sample:has(.portrait) { background:transparent }
 .sample .portrait { width:46rem; height:46rem }
-.sample .portrait>i { font-size:14rem }
+
 .policy { margin-top:10rem; font-size:11.5rem }
 .footer { padding:12rem 12rem 26rem; background:#fff; box-shadow:0 -4rem 16rem #27437106; position:relative }
-.cta { width:100%; min-height:45rem; padding:9rem 5rem; border-radius:12rem; background:linear-gradient(110deg,#2872ff,#254bfc); color:white; font-size:16.5rem; font-weight:650; text-align:center }
-.cta.soft,.cta:disabled { background:var(--soft); color:#315abd }
+.cta { width:100%; min-height:45rem; padding:9rem 5rem; border-radius:12rem; background:var(--blue); color:white; font-size:16.5rem; font-weight:650; text-align:center }
+.cta.soft,.cta:disabled { background:var(--soft); color:var(--blue) }
 .sliders,.reset { display:inline-block; height:14px; width:14px; position:relative }
 .sliders { background:linear-gradient(transparent 2px,currentColor 2px 3.5px,transparent 3.5px 10px,currentColor 10px 11.5px,transparent 11.5px) }
 .sliders:after,.sliders:before { content:''; position:absolute; height:3px; width:3px; border:1.5px solid; background:white; border-radius:50%; left:2px }
@@ -116,17 +94,6 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .prefs .seg button[aria-pressed="true"] { color:var(--blue); background:white; box-shadow:0 3rem 8rem #20396a14 }
 .prefs .service-row { padding:14rem 16rem; font-size:14.5rem }
 .prefs .service-row small { font-size:12rem }
-.quick button { background:var(--card); border-radius:14rem; border:1px solid var(--line); height:47rem; text-align:center; font-weight:800 }
-.quick button:first-child { background:var(--primary); color:var(--card); border:0 }
-.mahjong { width:100%; padding:8rem 13rem; background:color-mix(in srgb,var(--card) 65%,#aee8d7); margin-bottom:7rem }
-.mahjong h2 { margin:5rem 0 }
-.atlas { width:105rem; height:100rem; position:relative; overflow:hidden }
-.atlas img { position:absolute; width:300%; height:200%; left:-100%; object-fit:fill }
-.headline { margin:8rem 0 4rem; font-size:22rem; letter-spacing:-.75rem }
-.headline span { color:var(--primary) }
-.headline+small { color:var(--muted) }
-.search { width:100%; display:block; margin:11rem auto; padding:9rem 12rem; border-radius:12rem; height:41rem }
-.search::placeholder { color:var(--muted) }
 @media (max-height:810px) {
   .account { padding:12rem 4rem 14rem }
   .account .portrait { width:47rem; height:47rem }
@@ -149,7 +116,7 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 
 /* Bottom sheets share the mini program's white surfaces and primary action. */
 .overlay { position:absolute; inset:0; z-index:5; display:flex; align-items:flex-end; background:#111c3670; animation:fade .16s ease-out }
-.sheet { width:100%; background:white; border-radius:24rem 24rem 0 0; max-height:90%; padding:19rem 17rem 31rem; color:#172139; --ink:#172139; --muted:#66758d; --line:#eaf0f7; --primary:var(--blue); animation:rise .25s cubic-bezier(.22,.7,.3,1) }
+.sheet { width:100%; background:white; border-radius:24rem 24rem 0 0; max-height:90%; padding:19rem 17rem 31rem; color:#172139; --ink:#172139; --muted:#66758d; --line:#eaf0f7; --primary:var(--blue); --canvas:#f5f7f7; animation:rise .25s cubic-bezier(.22,.7,.3,1) }
 .sheet-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:16rem }
 .sheet-title h2 { font-size:19rem }
 .close { width:27rem; height:27rem; display:grid; place-items:center; background:#f1f4f8; border-radius:50%; color:#65788d; position:relative }
@@ -162,7 +129,7 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .actions .cta:last-child { flex:1 }
 .pair { padding:10rem 0; font-size:14rem }
 .pair span { color:#657188 }
-.bill,.success,.test-zone { padding:9rem 15rem; border-radius:15rem; background:#f5f8fe }
+.bill,.success,.test-zone { padding:9rem 15rem; border-radius:15rem; background:var(--soft) }
 .bill .pair:last-child { border-top:1px solid #dde5f0; margin-top:5rem }
 .bill .pair:last-child b { color:var(--blue) }
 .minor { text-align:center; width:100%; color:var(--muted); padding:14rem 0 0 }
@@ -171,9 +138,9 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .success .badge { font-size:23rem }
 .sheet table { width:100%; font-size:12rem; border-spacing:0; border:1px solid var(--line); border-radius:12rem; overflow:hidden; text-align:center }
 .sheet th,.sheet td { height:42rem; white-space:nowrap; padding:0 2rem }
-.sheet th { background:#edf3ff }
-.sheet th:nth-child(3) { color:#995000; background:#fff1d1 }
-.sheet th:nth-child(4) { color:#7836bf; background:#f2e6ff }
+.sheet th { background:var(--soft) }
+.sheet th:nth-child(3) { color:#855328; background:#f9f0e1 }
+.sheet th:nth-child(4) { color:#3e52c6; background:#eef1ff }
 .sheet td { border-bottom:1px solid var(--line) }
 .sheet tr:last-child td { border:0 }
 .sheet td:first-child { color:var(--muted) }
@@ -188,7 +155,7 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .choices { margin:16rem 0 }
 .choices button { display:inline-flex; align-items:center; gap:5rem; justify-content:center; padding:9rem 7rem }
 .choices button img { width:26rem; height:26rem; border-radius:7rem }
-.choices button[aria-pressed="true"] { background:#ecf2ff; color:var(--blue); border-color:var(--blue) }
+.choices button[aria-pressed="true"] { background:var(--soft); color:var(--blue); border-color:var(--blue) }
 .setting-list { margin-bottom:7rem }
 .setting-list .service-row { padding:11rem 2rem; font-size:15rem }
 .setting-list .service-row small { font-size:12rem }
@@ -196,11 +163,10 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .presets button { padding:4rem; border-radius:18rem; border:2rem solid transparent }
 .presets .portrait { width:53rem; height:53rem }
 .presets button[aria-pressed="true"] { border-color:var(--blue) }
-.try-on .identity:has(.identity-art) { position:relative; isolation:isolate; overflow:hidden }
-.test-zone { text-align:center; padding:23rem; font-weight:650; color:#365ba3; width:100%; min-height:112rem }
+.test-zone { text-align:center; padding:23rem; font-weight:650; color:var(--blue); width:100%; min-height:112rem }
 .test-zone span { display:block; font-size:32rem }
-#particles { position:fixed; inset:0; pointer-events:none; z-index:10; overflow:hidden }
-#particles i { position:absolute; aspect-ratio:1; clip-path:polygon(50% 0,64% 37%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 37%) }
+#ripples { position:fixed; inset:0; pointer-events:none; z-index:10; overflow:hidden }
+#ripples i {position:absolute;width:52px;aspect-ratio:1;translate:-50% -50%;border:1.5px solid currentColor;border-radius:50%}
 #toast { position:fixed; translate:-50% -50%; border-radius:13rem; background:#15213bec; color:white; padding:11rem 18rem; text-align:center; max-width:270rem; width:max-content; z-index:12; font-size:13rem; pointer-events:none; opacity:0; transition:opacity .18s }
 #toast.show { opacity:1 }
 @keyframes fade { from {opacity:0} }
@@ -208,14 +174,13 @@ h2 { font-size:18rem; font-weight:800; line-height:1.35 }
 .no-motion *,.no-motion *:after,.no-motion *:before { animation:none!important; transition:none!important }
 @media (prefers-reduced-motion:reduce) { .sheet,.overlay { animation:none } }
 
-#particles .petal { clip-path:none; border-radius:80% 0 80% 0; box-shadow:inset 2px 0 3px #ffffff99 }
 @media (max-width:759px) and (min-aspect-ratio: 53/100) {
   .status { height:25rem; font-size:14rem }
   .native { height:40rem }
   .footer { padding-top:8rem; padding-bottom:21rem }
   .benefit { min-height:52rem; padding-block:4rem }
   .sample .portrait { height:39rem; width:39rem }
-  .sample .portrait>i { top:-4rem; font-size:12rem }
+
   .account { padding-block:7rem }
   .account .portrait { width:40rem; height:40rem }
   .benefit-title { margin:9rem 3rem 6rem }

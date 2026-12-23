@@ -13,13 +13,28 @@ function initial() {
   };
 }
 let s = initial();
-let historyStack = ['member'];
+// Lead with the new look. "普通用户" and "重置" still start the exchange at 1280.
+let historyStack=[];
+preset(2);
+let outfit=beginOutfit();
+function beginOutfit(){
+  const frame=s.frame||firstFrame(s.tier);
+  const theme=skins[s.theme]?s.theme:skinIds[frame-1];
+  return {theme,frame:s.frame || (skins[s.theme]?0:frame),paired:s.frame===skinIds.indexOf(theme)+1 || (!s.frame&&!skins[s.theme])};
+}
+const outfitTier=()=>Math.max(skins[outfit.theme][1],frameTier(outfit.frame));
+function appearance(){
+  if(s.original)return {...s,theme:'default',tier:0,frame:0,effect:0};
+  if(trial) return {...s,theme:trial};
+  return current()==='studio'?{...s,theme:outfit.theme,frame:outfit.frame}:s;
+}
 let sheet = '', draft = {}, returnTo = '', toastTimer;
 let trial = null;
-const titles = {member:'会员中心',points:'积分中心',prefs:'交互偏好'};
-const pageViews = {member:centerPage,points:pointsPage,prefs:prefsPage};
+const titles = {studio:'我的装扮',member:'会员中心',points:'积分中心',prefs:'交互偏好'};
+const pageViews = {studio:studioPage,member:centerPage,points:pointsPage,prefs:prefsPage};
 const current = () => historyStack.at(-1);
-const surface = () => current()?right:left;
+let peeking=false;
+const surface = () => current()&&!peeking?right:activePhone();
 const cost = () => Math.max(0, prices[s.plan]-prices[s.tier]);
 const newSkin = id => Boolean(skins[id]);
 
@@ -29,6 +44,7 @@ function applyPalette(target, id) {
   target.classList.toggle('skin',!!top);
   target.classList.toggle('role',role);
   target.classList.toggle('member-skin',custom);
+  target.dataset.theme=id;
   const palette = top ? {
     top,'top-ink':topInk,canvas,primary,ink,muted,sub:muted,card,tint,
     tone:topInk, line:'color-mix(in srgb,'+muted+' 16%, '+card+')'
@@ -37,27 +53,26 @@ function applyPalette(target, id) {
   for (const [k,v] of Object.entries(palette)) target.style.setProperty('--'+k,v);
 }
 function renderMain(resetScroll=false) {
-  const y=left.querySelector('.scroll')?.scrollTop||0;
-  applyPalette(left,trial||s.theme);
-  left.innerHTML=navigation(['你的功能盒','发现','我的'][s.tab])+
-    `<div class="scroll"><div class="panel">${[home,discover,profile][s.tab]()}</div></div>`+navTabs();
-  left.querySelector('.scroll').scrollTop=resetScroll?0:y;
+  renderPanels(appearance(),resetScroll);
 }
 function render(resetScroll=false) {
   $('#bar').innerHTML=toolbar();
-  document.body.classList.toggle('detail',!!current());
+  if(current()!=='studio') peeking=false;
+  document.body.classList.toggle('detail',!!current()&&!peeking);
   document.body.classList.toggle('no-motion',s.motion===2);
-  renderMain();
+  document.body.classList.toggle('quiet',s.motion!==0);
+  renderMain(resetScroll);
   const y=right.querySelector('.scroll')?.scrollTop||0;
   const page=current();
   right.innerHTML=page?navigation(titles[page],true)+
     `<div class="scroll">${pageViews[page]()}</div>`+
-    (page==='member'?`<div class="footer">${redeemButton()}</div>`:''):'';
+    (page==='member'||page==='studio'?`<div class="footer">${page==='studio'?studioAction():redeemButton()}</div>`:''):'';
+  paintDetails(right);
   if (page) right.querySelector('.scroll').scrollTop=resetScroll?0:y;
   if(sheet) paintSheet();
 }
 function go(page) {
-  closeSheet();
+  closeSheet();peeking=false;s.original=false;
   const index=historyStack.indexOf(page);
   if(index>=0) historyStack=historyStack.slice(0,index+1);
   else historyStack.push(page);
@@ -66,12 +81,14 @@ function go(page) {
 }
 function back() {
   if(sheet) return closeSheet();
+  if(peeking) {peeking=false;return render()}
   historyStack.pop();
+  if(!current()) returnToPanels();
   render(true);
 }
 function exit() {
   closeSheet();
-  s.tab=2; historyStack=[]; render(true); renderMain(true);
+  s.tab=2; historyStack=[]; resetPanes(2); render(true);
 }
 function toast(text,target=surface()) {
   const el=$('#toast');
@@ -107,6 +124,7 @@ function paintSheet() {
     ${content}</section>`;
   const preview=overlay.querySelector('.try-on');
   if(preview) applyPalette(preview,draft.type==='theme'?draft.id:s.theme);
+  paintDetails(overlay);
   overlay.querySelector('.close').focus({preventScroll:true});
 }
 function pair(label,value) {
@@ -118,8 +136,8 @@ function compare(){
     ['永久兑换','免费','500 分','1000 分'],
     ['昵称标识','默认',badge(1),badge(2)],
     ['新增主题','—','2 款','4 款'],
-    ['头像框','—','蜜糖金边','另含紫晶星环'],
-    ['轻触动效','默认','指尖星光','另含流星花雨']
+    ['头像框','—','2 款','4 款'],
+    ['轻触动效','默认','轻漾','另含双涟漪']
   ];
   return `<table><thead><tr><th>权益</th><th>普通用户</th><th>VIP</th><th>SVIP</th></tr></thead>
     <tbody>${rows.map(row=>'<tr>'+row.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')}</tbody></table>
@@ -134,7 +152,8 @@ function themeOptions(selected) {
     `<optgroup label="${title}">${items.map(([id,name])=>`<option value="${id}" ${id===selected?'selected':''}>${name}</option>`).join('')}</optgroup>`:'').join('');
 }
 function demoContent(){
-  return `<p class="sub">模拟身份</p>${segment(levels,'preset',s.tier,icons)}
+  return `<p class="sub">模拟身份</p>${segment(levels,'preset',s.tier)}
+    ${!current()||s.tier?lookSwitcher(true):''}
     ${toggle('管理员','admin',s.admin)}
     ${note('管理员与会员等级独立。开启后可在「我的」看到管理工作台。')}
     <label class="form-line">可用积分<input id="balance" type="number" min="0" max="999999" step="1" value="${s.points}" inputmode="numeric"></label>
@@ -144,7 +163,7 @@ function demoContent(){
     <div class="actions"><button class="cta soft" data-do="reset">重置</button>${primary('applyDemo','完成')}</div>`;
 }
 function dress(){
-  return `<div class="setting-list">${service('身份标识',s.showBadge?'已展示':'已隐藏','dressBadge')}
+  return `${primary('studio','搭配主题与头像框')}<div class="setting-list">${service('身份标识',s.showBadge?'已展示':'已隐藏','dressBadge')}
     ${service('专属主题',themeName(s.theme),'dressTheme')}
     ${service('头像框',frames[s.frame],'dressFrame')}
     ${service('轻触动效',effects[s.effect],'dressEffect')}</div>
@@ -156,8 +175,9 @@ function choiceSet(type) {
   if(type==='theme') {
     return [['default','默认晴日',0], ...Object.entries(skins).map(([id,[name,min]])=>[id,name,min]).filter(item=>item[2]<=s.plan)];
   }
+  if(type==='frame') return frames.map((name,i)=>[String(i),name,frameTier(i)]).filter(o=>o[2]<=s.plan);
   if(type==='showBadge') return [['0','隐藏标识',s.plan], ['1',levels[s.plan]+' 标识',s.plan]];
-  return (type==='frame'?frames:effects).slice(0,s.plan+1).map((label,i)=>[String(i),label,i]);
+  return effects.slice(0,s.plan+1).map((label,i)=>[String(i),label,i]);
 }
 function selectBenefit(type,fromDress=false) {
   if((fromDress && s.plan!==s.tier) || (type==='showBadge' && s.tier>s.plan)) {
@@ -174,7 +194,7 @@ function previewChoice() {
     trial=draft.id;
     renderMain(true);
   }
-  if(draft.type==='effect') burst($('.test-zone'),+draft.id);
+  if(draft.type==='effect') ripple($('.test-zone'),+draft.id);
 }
 function benefitContent() {
   const {type,id}=draft;
@@ -183,7 +203,7 @@ function benefitContent() {
   const canApply=s.tier>=min && (s.tier>0 || type==='theme');
   let scene='';
   if(type==='effect'){
-    scene=`<button class="test-zone" data-do="play"><span>${shine}</span>${s.motion===2||reduce.matches?'当前动效已关闭':'点这里试试'}</button>`;
+    scene=`<button class="test-zone" data-do="play"><span>${rippleIcon}</span>${s.motion===2||reduce.matches?'当前动效已关闭':'点这里试试'}</button>`;
   } else {
     const preview={...s, tier:type==='showBadge'?s.plan:s.tier,showBadge:type==='showBadge'?id==='1':s.showBadge};
     if(type==='theme') preview.theme=id;
@@ -198,7 +218,7 @@ function benefitContent() {
   }[type];
   return `${scene}
     <div class="choices">${options.map(([value,name])=>`<button data-do="choice" data-value="${value}" aria-pressed="${id===value}">
-      ${type==='theme'&&skins[value]?img(value):''}${name}</button>`).join('')}</div>
+      ${type==='theme'&&skins[value]?panorama(value):type==='frame'&&+value?avatar(+value):''}${name}</button>`).join('')}</div>
     ${note(hint)}${canApply?primary('applyChoice','应用「'+label+'」'):note('当前仅预览，尚未扣除积分。')+primary('viewPlan','查看 '+levels[min||s.plan]+' 兑换方案',min||s.plan)}
     ${returnTo?'<button class="minor" data-do="dress">返回我的装扮</button>':''}`;
 }
@@ -230,8 +250,9 @@ function sheetContent() {
   }
 }
 function preset(tier){
-  const theme=skins[s.theme]?.[1]>tier?'auto':s.theme;
-  Object.assign(s,{tier,plan:tier||1,theme,frame:tier,effect:tier,showBadge:true});
+  s.original=false;
+  const frame=firstFrame(tier);
+  Object.assign(s,{tier,plan:tier||1,tab:tier?0:2,theme:skinIds[frame-1]||'auto',frame,effect:0,showBadge:true});
 }
 function redeem() {
   const paid=cost();
@@ -240,9 +261,8 @@ function redeem() {
   s.points-=paid;
   s.tier=s.plan;
   s.log.unshift([(upgrade?'升级 ':'兑换 ')+levels[s.tier],-paid,'刚刚']);
-  closeSheet();render(true);renderMain(true);
+  closeSheet();render(true);
   openSheet('success',{paid,upgrade});
-  if(s.options[2]) burst($('.success .badge'),s.tier,18);
 }
 function applyChoice() {
   const {type,id}=draft;
@@ -250,30 +270,24 @@ function applyChoice() {
   if(!item || s.tier<item[2] || (!s.tier && type!=='theme')) return;
   s[type]=type==='theme'?id:type==='showBadge'?id==='1':+id;
   const manager=returnTo;
-  closeSheet(); render(); renderMain(true);
+  closeSheet(); render(true);
   if(manager) openSheet('dress');
   toast(item[1]+' · 已应用');
 }
-function burst(target,kind,count=10,point=null) {
-  if(!kind || reduce.matches || s.motion===2 || !target) return;
+function ripple(target,kind,point=null) {
+  if(!kind || reduce.matches || s.motion===2 || !target)return;
   const box=target.getBoundingClientRect();
-  const x=point?.clientX??(box.left+box.width/2),y=point?.clientY??(box.top+box.height/2);
-  const colors=kind===1?['#ffa619','#ffcf32','#ff8935']:['#b472ff','#ff92c5','#7993ff'];
-  if(s.motion===1) count=4;
-  for(let i=0;i<count;i++) {
-    const star=document.createElement('i');
-    if(kind===2 && i%2===1) star.className='petal';
-    const rad=i*2*Math.PI/count,dist=(Math.random()*.65+.5)*(count>12?108:57);
-    const dx=Math.cos(rad)*dist,dy=Math.sin(rad)*dist;
-    const finalX = kind===2 ? dx-24 : dx;
-    star.style.cssText=`left:${x}px;top:${y}px;background:${colors[i%3]};width:${6+Math.random()*10}px`;
-    $('#particles').append(star);
-    const anim=star.animate([
-      {transform:'translate(-50%,-50%) scale(.2)',opacity:0},
-      {transform:`translate(${dx*.63}px,${dy*.63-14}px) rotate(40deg)`,opacity:1,offset:.38},
-      {transform:`translate(${finalX}px,${dy+(kind===2?57:0)}px) rotate(${kind===2?230:105}deg) scale(.3)`,opacity:0}
-    ],{duration:(s.motion===1?270:kind===2?850:570)+Math.random()*165,easing:'ease-out'});
-    anim.onfinish=()=>star.remove();
+  const tone=getComputedStyle(target).getPropertyValue('--primary')||'#236e60';
+  const loops=s.motion===1?1:kind;
+  for(let i=0;i<loops;i++){
+    const ring=document.createElement('i');
+    ring.style.left=(point?.clientX??(box.left+box.width/2))+'px';
+    ring.style.top=(point?.clientY??(box.top+box.height/2))+'px';
+    ring.style.color=tone;
+    $('#ripples').append(ring);
+    const anim=ring.animate([{scale:.22,opacity:.48},{scale:1,opacity:0}],
+      {duration:s.motion===1?200:465,delay:i*120,easing:'ease-out',fill:'both'});
+    anim.onfinish=()=>ring.remove();
   }
 }
 
@@ -281,11 +295,41 @@ function handle(action,value,target) {
   const n=Number(value);
   switch(action){
     case 'back':return back();
+    case 'baseline':
+      closeSheet();s.original=!s.original;render();return;
+    case 'look':{
+      if(skins[value]?.[1]>s.tier)return;
+      s.original=false;s.theme=value;s.frame=skinIds.indexOf(value)+1;
+      if(current()==='studio')outfit=beginOutfit();
+      closeSheet();render();return;
+    }
+    case 'overview':s.tab=0;resetPanes();render(true);return;
     case 'exit':return exit();
     case 'close':return closeSheet();
     case 'reset':
-      closeSheet();s=initial(); historyStack=['member']; render(true); renderMain(true);
+      closeSheet();s=initial();resetPanes(2); historyStack=['member'];render(true);
       return toast('已重置演示');
+    case 'peek':s.tab=0;peeking=true;render(true);return;
+    case 'unpeek':peeking=false;render();return;
+    case 'studio':
+      if(!s.tier)return go('member');
+      outfit=beginOutfit();go('studio');return;
+    case 'pair':
+      outfit.paired=!outfit.paired;
+      if(outfit.paired)outfit.frame=skinIds.indexOf(outfit.theme)+1;
+      render();return;
+    case 'wearTheme':
+      outfit.theme=value;
+      if(outfit.paired)outfit.frame=skinIds.indexOf(value)+1;
+      render();return;
+    case 'wearFrame':
+      outfit.frame=n;
+      if(skinIds[n-1]!==outfit.theme)outfit.paired=false;
+      render();return;
+    case 'saveOutfit':
+      if(outfitTier()>s.tier)return;
+      Object.assign(s,{frame:outfit.frame,theme:outfit.theme});
+      render();toast('装扮已保存');return;
     case 'demo':return openSheet('demo');
     case 'preset':
     case 'admin':{
@@ -294,11 +338,15 @@ function handle(action,value,target) {
       closeSheet();
       if(action==='admin') s.admin=!s.admin;
       else preset(n);
-      if(!demo) historyStack=['member'];
-      render(true); renderMain(true);
+      if(action==='preset'){
+        peeking=false;
+        resetPanes();s.tab=0;historyStack=[];
+        if(s.tier)outfit=beginOutfit();
+      }
+      render(true);
       if(demo) {
         openSheet('demo'); $('#balance').value=points;
-        if(themes.some(t=>t[0]===theme) && !(skins[theme]?.[1]>s.tier)) $('#background').value=theme;
+        if(action==='admin' && themes.some(t=>t[0]===theme) && !(skins[theme]?.[1]>s.tier)) $('#background').value=theme;
       }
       return;
     }
@@ -306,13 +354,16 @@ function handle(action,value,target) {
     case 'applyDemo':{
       const field=$('#balance');
       if(!field.value||!field.checkValidity()) return toast('请输入 0 到 999999 的整数');
-      s.points=field.valueAsNumber; s.theme=$('#background').value;
-      closeSheet(); render(); renderMain(true);return;
+      s.points=field.valueAsNumber;
+      const selected=$('#background').value;
+      if(current()==='studio' && selected!==s.theme) historyStack=['member'];
+      s.original=false;s.theme=selected;
+      closeSheet(); render(true);return;
     }
-    case 'tab':closeSheet();s.tab=n;renderMain(true);return;
+    case 'tab':closeSheet();switchMiniTab(n,target.closest('.phone'));return;
     case 'outside':return toast(value+' · 本稿仅演示会员相关流程',target.closest('.phone'));
     case 'member':case 'points':case 'prefs':
-      if(action==='member' && target.closest('#left')) s.plan=s.tier||1;
+      if(action==='member' && !target.closest('#right')) s.plan=s.tier||1;
       return go(action);
     case 'plan':s.plan=n;render();return;
     case 'edit':return openSheet('edit',{avatar:s.avatar,name:s.name});
@@ -330,13 +381,13 @@ function handle(action,value,target) {
       if(s.signed) return;
       s.points+=10; s.signed=true;
       s.log.unshift(['每日签到',10,'刚刚']);
-      render();toast('+10 积分已到账'); if(s.options[2]) burst($('.wallet .row img'),1); return;
+      render();toast('+10 积分已到账'); if(s.options[2]) ripple($('.wallet .row img'),1); return;
     case 'benefit':return selectBenefit(value);
     case 'choice':draft.id=value;paintSheet();previewChoice();return;
     case 'play':
       if(s.motion===2||reduce.matches) return toast('当前动效已关闭');
       if(!+draft.id) return toast('默认轻触反馈');
-      return burst(target,+draft.id);
+      return ripple(target,+draft.id);
     case 'applyChoice':return applyChoice();
     case 'viewPlan':s.plan=n;go('member');return;
     case 'dress':return openSheet('dress');
@@ -344,28 +395,30 @@ function handle(action,value,target) {
     case 'dressTheme':return selectBenefit('theme',true);
     case 'dressFrame':return selectBenefit('frame',true);
     case 'dressEffect':return selectBenefit('effect',true);
-    case 'motion':s.motion=n;$('#particles').replaceChildren();render();return;
+    case 'motion':s.motion=n;$('#ripples').replaceChildren();render();return;
     case 'option':s.options[n]=!s.options[n];render();return;
     case 'sample':
       s.done=!s.done; render();
-      if(s.done && s.motion===0 && s.options[2]) burst($('.prefs .cta'),s.effect||1,17);
+      if(s.done && s.motion===0 && s.options[2]) ripple($('.prefs .cta'),s.effect||1);
       return;
-    case 'applyTheme':s.theme=$('#theme').value;closeSheet();render();renderMain(true);return toast('已应用'+themeName(s.theme));
+    case 'applyTheme':s.theme=$('#theme').value;closeSheet();render(true);return toast('已应用'+themeName(s.theme));
   }
 }
 document.addEventListener('click',event=>{
   if(event.target.classList.contains('overlay')) return closeSheet();
+  const tapped=event.target.closest('.phone');
+  if(tapped && tapped!==right) focusPhone(tapped);
+  const native=event.target.closest('[data-mini]');
+  if(native && !event.target.closest('.overlay')) return miniTap(native,event);
   const target=event.target.closest('button[data-do]');
   if(!target || target.disabled || (sheet==='success' && event.detail>1)) return;
   if(sheet && !target.closest('.overlay')) closeSheet();
-  if(target.closest('#left') && !target.closest('.sheet') && s.effect && event.detail) burst(target,s.effect,8,event);
+  if(target.closest('.phone:not(#right)') && !target.closest('.sheet') && s.effect && event.detail) ripple(target,s.effect,event);
   handle(target.dataset.do,target.dataset.value,target);
 });
-document.addEventListener('input',e=>{
-  if(e.target.matches('.search')) $('#results').innerHTML=toolResults(e.target.value.trim());
-});
+
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape') {back();return}
+  if(e.key==='Escape') {if(!closeMiniDialog())back();return}
   if(e.key==='Tab' && sheet) {
     const nodes=$('.sheet').querySelectorAll('button:not([disabled]),select,input');
     const edge=e.shiftKey?nodes[0]:nodes[nodes.length-1];

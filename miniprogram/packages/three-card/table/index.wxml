@@ -254,7 +254,7 @@
           <image wx:if="{{art.look}}" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/>{{lookFlash.message}}
         </view>
         <template wx:if="{{hand.mine.acting}}" is="turn-alarm" data="{{art, left, urgency}}"/>
-        <view wx:if="{{!wait.viewer}}" style="{{peek.style}}"
+        <view wx:if="{{!wait.viewer}}" style="{{peek.style}}" bindanimationend="onHandMotionEnd" bindtransitionend="onHandMotionEnd"
           class="my-hand {{fx.seats[me].hideHand && !pendingDuels[me] ? 'out' : ''}} {{fx.foldSeat === me ? 'folding' : ''}}
             {{peek ? 'peeking peek-' + peek.phase : ''}} {{peek && hand.mine.acting && left <= 10 ? 'peek-urgent' : ''}}
             {{!peek && ((lookFlash.mine && !motionClass) || (fx.kind === 'pot' && !hand.mine.seen && !hand.mine.out)) ? 'flipping' : ''}}

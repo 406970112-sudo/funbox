@@ -393,6 +393,8 @@ label + label {border-top:1rpx solid var(--line)}
 }
 .pref-row+.pref-row::before {content:"";position:absolute;left:20px;right:20px;top:0;height:1rpx;background:var(--line)}
 .pref-row switch {flex:none;transform:scale(.82);transform-origin:right center}
+.pref-row.pref-peek {min-height:68px;padding:10px 20px}
+.pref-hint {margin-top:3px;font-size:13px;line-height:19px;font-weight:400;color:var(--muted)}
 .pref-preview {display:flex;align-items:center;gap:3px;font-size:26px}
 .pref-preview .info-chevron {margin-left:5px}
 @media (max-height:560px) {

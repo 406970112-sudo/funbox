@@ -1,0 +1,173 @@
+/* The showcase uses the same rpx scale on all three isolated tab surfaces. */
+.mirror {display:none}
+.pill {display:inline-flex;align-items:center;color:#34425b;border-radius:24rem}
+.triple .mirror {display:flex}
+.triple .stage {gap:clamp(19px,2.15vw,36px)}
+:root:has(.triple) {--width:clamp(304px,min(30.6vw,(100dvh - 96px) * .484),435px)}
+.triple {background:linear-gradient(120deg,#f0f4fb,#e6edf9)}
+.triple .phone {box-shadow:0 0 0 2px #ffffffdd,0 0 0 3px #d5e1f4,0 13px 24px -8px #2c4a8c1c}
+#bar .row {gap:9px}
+.triple #bar {margin:0 0 17px;font-size:12.5px}
+.triple #bar .seg button {padding:0 10px}
+.look-switch {display:flex;align-items:center;gap:2px;background:#ffffffd4;padding:3px;border-radius:13px}
+.look-switch button {display:flex;align-items:center;gap:6px;font-size:12px;line-height:31px;color:#354363;padding:0 10px;white-space:nowrap;border-radius:10px;font-weight:600}
+.look-switch button[aria-pressed=true] {background:#2d5bff;color:white}
+.look-switch button:disabled {opacity:.45}
+.look-switch button:enabled:hover {box-shadow:inset 0 0 0 1px #8e9fe2}
+.look-switch i {width:14px; height:14px;border-radius:50%;box-shadow:0 0 0 1px #9ba7c84d,inset 0 0 0 1px #ffffff7d}
+.color-default {background:#d3ddeb}
+.color-orange {background:#ffae51}
+.color-sea {background:#66ccf4}
+.color-orbit {background:#99a5ff}
+.color-peach {background:#ffa0bb}
+#bar .dress-btn {background:#2d5bff;color:#fff}
+#bar .dress-btn:hover {background:#2046dc;color:white}
+.triple #bar .restore {display:none}
+body:not(.triple) #bar .look-switch {display:none}
+.sheet .look-switch {display:flex;flex-wrap:wrap;gap:5rem;margin:10rem 0}
+.sheet .look-switch button {font-size:12rem;line-height:28rem;padding:0 8rem;background:#edf3ff}
+.sheet .look-switch button[aria-pressed=true] {background:#2d5bff}
+.unpeek {position:absolute;left:11rem;color:inherit;font-size:14rem}
+@media (max-width:1190px) {
+  .triple #bar .toolbar-btn {padding:0 9px}
+  .triple .look-switch button {padding:0 6px;gap:4px}
+  .triple #bar .row {gap:6px}
+}
+@media (max-width:1019px) {
+  body:not(.detail) #bar .restore{display:none}
+  body:not(.detail) main {min-width:0;width:100%}
+  body:not(.detail) #bar {margin-inline:auto;max-width:690px;flex-wrap:wrap}
+  body:not(.detail) #bar .look-switch {display:flex;order:1;margin:auto}
+}
+@media (min-width:760px) and (max-width:1019px) {
+  :root:has(body:not(.detail)) {--height:min(calc(var(--width) * 2.166),100dvh - 144px)}
+}
+
+/* Translate the small differences in the native and browser box models. */
+.phone .mini {position:relative;flex:1;min-height:0;--safe:24rem;--panel-h:calc(var(--height) - 82rem);isolation:isolate;container-type:inline-size}
+.mini .scroll {position:absolute;inset:0;background:var(--canvas)}
+.mini .scroll>div {min-height:100%;height:auto}
+.mini .tabbar-shell,.mini .manual-mask {position:absolute}
+.mini .tabbar-shell {z-index:5}
+.mini .manual-mask {z-index:7}
+.phone:after {z-index:3}
+:where(.mini div,.mini span) {box-sizing:content-box}
+.mini .portrait,.mini .portrait *,.mini .rank,.mini .rank *,.mini .members * {box-sizing:border-box}
+.mini .art-atlas {object-fit:fill}
+.mini .recent-scroll,.mini .manual-fields,.mini .custom-tools-scroll {overflow:auto;scrollbar-width:none}
+.mini .manual-sheet .sheet-title {display:block;height:auto;margin:0}
+.mini .manual-sheet {line-height:1.5;color:#172139}
+.mini .manual-sheet .sheet-heading {margin:0}
+.mini .manual-sheet .field-input {width:100%}
+.mini [data-mini]:not([data-mini=noop]) {cursor:pointer;touch-action:manipulation}
+.mini [data-mini]:active:not([data-mini=noop]) {filter:brightness(.96)}
+.mini .tabbar-item:active {transform:scale(.94)}
+.mini .profile-scroll {height:auto}
+.mini .tabbar-icon,.native-icon {background:currentColor}
+.mini .tabbar-icon-pill {color:inherit}
+.ico-tab-home,.ico-tab-home-active {clip-path:polygon(5% 45%,49% 8%,95% 44%,95% 90%,91% 95%,62% 95%,62% 65%,38% 65%,38% 95%,9% 95%,5% 90%)}
+.ico-tab-profile,.ico-tab-profile-active {mask:radial-gradient(circle at 50% 29%,#000 22%,transparent 24%),radial-gradient(ellipse 42% 46% at 50% 94%,#000 95%,transparent 98%) 0 0/100% 95% no-repeat}
+.mini :is(.ico-tab-discover,.ico-tab-discover-active) {background:transparent;position:relative}
+.mini .ico-tab-discover-active {position:absolute}
+.mini :is(.ico-tab-discover,.ico-tab-discover-active):before {position:absolute;content:'';top:14%;left:14%;width:31%;height:31%;border-radius:30%;background:currentColor;box-shadow:0 9rem currentColor,9rem 9rem currentColor}
+.mini :is(.ico-tab-discover,.ico-tab-discover-active) i {position:absolute;top:15%;right:15%;width:30%;height:30%;border-radius:23%;background:currentColor;rotate:45deg}
+.ico-keyboard-clay,.ico-scan-clay {position:relative;rotate:-7deg;filter:drop-shadow(0 1rem 1rem #0a288c50)}
+.mini .ico-keyboard-clay {border-radius:6rem;background:linear-gradient(#fcffff,#aec4ff);box-shadow:0 1.7rem 0 #2c57cb,inset 0 0 0 1.4rem #5379ee;scale:.88 1}
+.ico-keyboard-clay i {position:absolute;top:4rem;left:4rem;width:4rem;height:4rem;border-radius:1rem;background:#4266de;box-shadow:5.4rem 0 #4469de,10.8rem 0 #4469de,0 5.4rem #4668e8,5.4rem 5.4rem #416bec,10.8rem 5.4rem #4469ed,0 10.8rem #4266de,5.4rem 10.8rem #4266de,10.8rem 10.8rem #ff6855}
+.mini .ico-scan-clay {background:transparent}
+.ico-scan-clay:before {content:'';position:absolute;inset:0;border-radius:4rem;border:2.4rem solid #416cec;mask:linear-gradient(black 33%,transparent 33% 67%,black 67%),linear-gradient(90deg,black 33%,transparent 33% 67%,black 67%);mask-composite:intersect}
+.ico-scan-clay i {position:absolute;inset:23%;background:conic-gradient(#2852df 0 25%,#b9d8ff 25% 50%,#4f79fa 50% 75%,#2356d4 75%);border:1.3rem solid #7090ff;border-radius:1rem}
+.ico-scan-clay:after {content:'';position:absolute;top:45%;left:-2%;width:104%;height:2rem;background:#fa735c;border-radius:3rem}
+.mini .ico-poker-score {background:transparent;rotate:-5deg;filter:drop-shadow(0 3rem 2rem #3c09233d)}
+.ico-poker-score:before {content:'A♥';position:absolute;left:20%;top:2%;width:34%;height:57%;border-radius:3rem;background:#fff;rotate:-14deg;color:#f34427;padding:1rem 3rem;font:800 9rem/1.25 sans-serif;box-shadow:0 0 2rem #8734212e}
+.ico-poker-score i {position:absolute;inset:28% 3% 7%;background:linear-gradient(#ff7962,#ff481d);border-radius:7rem 7rem 4rem 4rem;box-shadow:0 2rem 0 #af2913,0 4.5rem 0 #ff4822;display:flex;padding:3rem;gap:2rem;font:900 15rem/1.65 Arial;text-align:center}
+.ico-poker-score i:after,.ico-poker-score i:before {content:'2';background:linear-gradient(#fff,#f8dedd);box-shadow:0 2rem 1rem #a73218;border-radius:3rem;flex:1;color:#2d63ef}
+.ico-poker-score i:after {content:'1';color:#f14825}
+.ico-poker-score:after {content:'';position:absolute;inset:21% auto auto 27%;width:4rem;height:9rem;background:linear-gradient(90deg,#1c55c2,#40a1ff,#245ae5);border-radius:4rem;box-shadow:19rem 0 #265ce4}
+.mini .discover-search-icon {position:relative;color:var(--fb-muted)}
+.discover-search-icon:before {content:'';position:absolute;top:5%;left:5%;width:59%;height:59%;border:1.7rem solid currentColor;border-radius:50%}
+.discover-search-icon:after {content:'';position:absolute;right:0;bottom:13%;height:1.7rem;width:40%;background:currentColor;rotate:45deg}
+.mini .account-pill:has(.rank) {height:22rem;max-width:119rem;gap:5rem;padding:4rem 8rem}
+.mini .account-pill .rank,.mini .identity-head .rank {font-size:10rem}
+.mini .identity-card .portrait .avatar {width:100%;height:100%}
+.mini .identity-card .portrait:not(.frame-0) .avatar {border:1.5rem solid #fff;border-radius:var(--shape);box-shadow:none}
+@container (max-width:350px){.mini .identity-card .portrait {width:55rem;height:55rem}}
+.mini .identity-card.double-id .identity-head {gap:4rem}
+.mini .identity-card.double-id .identity-edit-chip {display:flex}
+.mini .identity-card.double-id .identity-head {flex-wrap:wrap}
+.mini .identity-card.double-id .identity-head .admin-badge {font-size:9rem}
+.mini .identity-card.double-id .identity-name {max-width:45rem}
+.mini .identity-head .admin-badge {white-space:nowrap}
+.mini .fb-brand-lockup,.mini .brand-tag {white-space:nowrap}
+.mini .account-name {max-width:37rem}
+.mini .role-skin .fb-brand-icon {border-radius:6rem}
+.mini .theme-new-year {--ny-lanterns:none;--ny-plum:none;--ny-waves:none}
+.mini .theme-winter .fb-snow-cap {background:radial-gradient(ellipse at 50% 84%,#fff 0 54%,transparent 59%) 0 0/43% 100%;opacity:.95}
+.mini .mark i {font-size:9rem}
+.mini .identity-card .identity-name {min-width:0}
+.mini .brand-group {flex-wrap:nowrap}
+.mini .members .entry-go {white-space:nowrap}
+@media(max-height:740px){.mini{--safe:18rem}}
+.mini .brand-tag {overflow:hidden;text-overflow:ellipsis}
+.mini .role-skin .identity-card .identity-copy {max-width:54%}
+.mini .identity-copy:has(.rank) {max-width:53%}
+.mini .identity-card.double-id .identity-copy {max-width:58%}
+
+.look-switch .baseline {color:#344465;background:#edf3ff;margin-right:2px}
+.triple #bar .toolbar-btn,.triple #bar .seg button,.triple #bar .admin {white-space:nowrap}
+@media (min-width:1020px) and (max-width:1150px){
+  .triple #bar .toolbar-btn[data-do=member] {display:none}
+  .triple .look-switch button {font-size:11.5px;padding:0 5px}
+  .triple #bar .seg button {padding:0 7px}
+}
+@media(min-width:1020px) and (max-width:1240px){
+  .triple #bar:has([data-do=overview]) .look-switch i {display:none}
+}
+
+#bar {color:#344465}
+#bar .seg,#bar .toolbar-btn,.look-switch {box-shadow:0 2px 9px #19372b05}
+#bar .switch.on,.sheet .switch.on {background:#2d5bff}
+#bar .toolbar-btn:not(.dress-btn):hover,#bar .seg button:not([aria-pressed=true]):hover {color:#2d5bff}
+.mini .discover-search-input:focus-visible {outline:none}
+.mini .discover-search:focus-within {box-shadow:inset 0 0 0 1rem var(--fb-primary)}
+.mini .custom-step-btn {text-align:center}
+.service small {display:block;color:var(--muted);font-size:11rem}
+
+
+/* The three backdrops meet at the native title bar. Keep the original category colors. */
+.member-skin {--sky:color-mix(in srgb,var(--top) 53%,var(--canvas))}
+.phone.member-skin {background:linear-gradient(var(--top),var(--sky) 83rem)}
+.sky-header {position:absolute;inset:0 0 auto;width:100%;height:82rem;pointer-events:none}
+.member-skin :is(.status,.native) {background:transparent}
+.member-skin .mini :is(.home-page,.discover-page,.profile-page) {
+  --fb-primary:var(--primary);--fb-canvas:var(--canvas);
+  background:linear-gradient(var(--sky),transparent 142rem),
+    radial-gradient(ellipse 75% 315rem at 93% 183rem,color-mix(in srgb,var(--top) 49%,transparent),transparent),
+    linear-gradient(var(--canvas),color-mix(in srgb,var(--canvas) 80%,var(--tint)));
+}
+.member-skin .mini .illustrated {position:relative;isolation:isolate}
+.member-skin .mini :is(.mahjong-card,.identity-card) {overflow:hidden}
+.member-skin .mini .mahjong-card {background:linear-gradient(130deg,#e6f8f2,#ecf8f5 39%,color-mix(in srgb,#e0f9f3 72%,var(--top)))}
+.member-skin .mini .discover-hero .panorama {inset:-10rem -15rem -13rem}
+.member-skin .mini :is(.identity-card,.points-row) {background:linear-gradient(120deg,#ffffffda,color-mix(in srgb,var(--tint) 70%,#fffb));box-shadow:0 6rem 12rem #435d9d0a}
+.member-skin .mini .identity-edit-chip {position:relative}
+.member-skin .mini :is(.quick-scan-btn,.points-star,.recent-dot) {background:var(--primary)}
+.member-skin .mini .quick-scan-btn {box-shadow:0 5rem 12rem color-mix(in srgb,var(--primary) 21%,transparent)}
+.member-skin .mini :is(.discover-accent,.tabbar-item--active,.points-go,.identity-edit-chip,.discover-more,.meetup-state,.discover-custom-btn,.holiday-entry-count) {color:var(--primary)}
+.member-skin .mini :is(.discover-custom-btn,.recent-pill) {background:color-mix(in srgb,var(--tint) 49%,white)}
+.member-skin .mini .category-seg {background:color-mix(in srgb,var(--tint) 80%,#ebeef4)}
+.mini .entry.members {border-color:#fff;background:linear-gradient(114deg,#fff,#eef1ff 73%,#eeeaff);box-shadow:0 4rem 12rem #435d9d0c}
+.mini .members .entry-icon {flex:none}
+.member-skin:not([data-theme=orbit]) .mini .entry.members {background:linear-gradient(114deg,#fff,var(--tint))}
+.mini .members .entry-go {color:var(--fb-primary)}
+@media (max-width:1140px){.triple .look-switch button{padding-inline:4px}.triple #bar{gap:6px}}
+@media (max-width:500px){body:not(.detail) #bar .look-switch button{font-size:11px;gap:3px;padding:0 5px}}
+@media (max-width:420px){body:not(.detail) #bar .look-switch i{display:none}}
+.mini .discover-hero .panorama {mask-image:linear-gradient(to bottom,#000 73%,transparent)}
+.mini .identity-card .panorama {mask-image:linear-gradient(to bottom,#000 80%,#0005)}
+.mini .identity-card .identity-head:has(.rank) {max-width:144rem}
+.mini .identity-card.double-id .identity-head:has(.rank) {max-width:167rem}
+.mini .identity-card .portrait:not(.frame-0) .avatar {background:#fff}
+@media (min-width:1020px) and (max-width:1220px){
+  .triple .look-switch i{display:none}
+}

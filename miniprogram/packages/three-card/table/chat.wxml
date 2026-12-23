@@ -21,10 +21,11 @@
     </view>
   </button>
 
-  <view wx:if="{{chatDanmaku.length && !chatOpen && !chatQuickOpen && !sheet && !voicePanel && !moreOpen && !duel}}"
-    class="chat-danmaku" aria-live="polite">
+  <view wx:if="{{chatDanmaku.length && !chatOpen}}"
+    class="chat-danmaku {{chatQuickOpen || sheet || voicePanel || moreOpen || duel ? 'chat-danmaku-hidden' : ''}}" aria-live="polite">
     <template wx:for="{{chatDanmaku}}" wx:key="id" is="chat-danmaku-item"
-      data="{{item,chatStickers,members,me,self,avatarUrl,avatarFallbackUrl,failedAvatars,art}}"/>
+      data="{{item,chatStickers,members,me,self,avatarUrl,avatarFallbackUrl,failedAvatars,art,
+        overHand:chatHandOverlap[item.id] && !wait.viewer && fx.kind !== 'deal' && (!fx.seats[me].hideHand || pendingDuels[me])}}"/>
   </view>
 </block>
 

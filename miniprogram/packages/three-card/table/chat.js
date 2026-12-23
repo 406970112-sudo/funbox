@@ -29,7 +29,7 @@ const emptyPulse = {
   pot: 0, handNumber: 0, unit: "局", statusText: "",
 };
 const empty = {
-  ...closed, chatReady: false, chatBubbles: {}, chatDanmaku: [], chatLobbyLines: 0, chatRows: [], chatMeta: {},
+  ...closed, chatReady: false, chatBubbles: {}, chatDanmaku: [], chatHandOverlap: {}, chatLobbyLines: 0, chatRows: [], chatMeta: {},
   chatRecentTwo: [], chatPreview: null, chatPending: null, chatLast: 0, chatDraft: "", chatCanSend: false, chatLength: 0,
   chatSending: false, chatUnread: 0, chatTab: "quick", chatCategory: "",
   chatLastTab: "quick", chatPulse: emptyPulse, chatMentions: [],
@@ -134,6 +134,33 @@ function summarize(m, room, quickOnly, chains) {
   };
 }
 
+// 进场和上移动画期间，按气泡最终落点判断，行距与 chat.wxss 的 --step 一致。
+function overlapsHand(stack, row, fromBottom, cards, peeking) {
+  const radius = stack.height / 2;
+  const centerY = stack.bottom - fromBottom * (stack.height + 4) - radius;
+  // 扇形的两张边牌各转 15°，真实宽高取自中牌。搓牌时三张牌各自移动和缩放。
+  const fan = !peeking && cards.length === 3;
+  return cards.some((card, i) => {
+    if (row.right <= card.left || row.left >= card.right || centerY + radius <= card.top || centerY - radius >= card.bottom) return false;
+    const face = fan ? cards[1] : card;
+    const w = (face.right - face.left) / 2, h = (face.bottom - face.top) / 2;
+    const corner = w * .24; // 牌面圆角为牌宽的 12%。
+    const angle = fan ? (i - 1) * Math.PI / 12 : 0;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const cx = (card.left + card.right) / 2, dy = centerY - (card.top + card.bottom) / 2;
+    // 沿胶囊中线每 3px 取一点，转回牌面坐标，排除旋转后外接框中的空角。
+    const length = row.right - row.left - 2 * radius;
+    const steps = Math.max(1, Math.ceil(length / 3));
+    for (let j = 0; j <= steps; j++) {
+      const dx = row.left + radius + length * j / steps - cx;
+      const x = Math.max(0, Math.abs(dx * cos + dy * sin) - w + corner);
+      const y = Math.max(0, Math.abs(dy * cos - dx * sin) - h + corner);
+      if (x * x + y * y < (radius + corner - .5) ** 2) return true;
+    }
+    return false;
+  });
+}
+
 function flight(hand, me, from, to) {
   if (!hand) {
     // 等待页是两列等宽座位，位移以 rpx 为单位。
@@ -227,10 +254,12 @@ const chatMethods = {
     this.chatChoices = null;
     this.chatChains = new Map();
     this.chatLobbyLayout = null;
+    this.chatHandMeasure = null;
     return { ...empty };
   },
   pauseTableChat() {
     this.cancelChatDictation();
+    this.chatHandMeasure = null;
     this.chatChains?.clear();
     clearTimeout(this.bubbleTimer);
     this.chatOpenedAfter = null;
@@ -257,6 +286,7 @@ const chatMethods = {
     this.updateProps(room);
     if (!key) return;
     if (patch.mode === "lobby") this.measureLobbyChat();
+    if (patch.mode === "table" && this.data.chatDanmaku.length) this.measureHandChat();
     const pulse = buildChatPulse(room, !!this.data.holdem);
     if (changed || !!this.data.chatPulse.lobby !== !!pulse.lobby) patch.chatAutoClose = autoCloseEnabled(!!pulse.lobby);
     patch.chatPulse = pulse;
@@ -370,8 +400,44 @@ const chatMethods = {
     danmaku = danmaku.slice(-danmakuLimit);
     patch.chatBubbles = bubbles;
     patch.chatDanmaku = danmaku;
+    if (room.hand && danmaku.length) this.measureHandChat();
     if (!room.hand && danmaku.length && patch.mode !== "lobby") this.measureLobbyChat();
     this.scheduleBubbles(bubbles, danmaku);
+  },
+  onHandMotionEnd({ detail }) {
+    if (!this.data.chatDanmaku.length) return;
+    if (detail.propertyName === "transform" || ["show-card", "hand-nudge", "peek-turn"].includes(detail.animationName)) {
+      this.measureHandChat();
+    }
+  },
+  measureHandChat() {
+    if (this.data.holdem) return;
+    const request = {};
+    this.chatHandMeasure = request;
+    wx.nextTick?.(() => {
+      const current = () => this.active && this.chatHandMeasure === request &&
+        this.data.mode === "table" && this.data.chatDanmaku.length;
+      if (!current()) return;
+      const query = this.createSelectorQuery?.() || wx.createSelectorQuery?.();
+      if (!query) return;
+      query.select(".chat-danmaku").boundingClientRect();
+      query.selectAll(".chat-danmaku-item").boundingClientRect();
+      query.selectAll(".my-hand .card").boundingClientRect();
+      query.exec(([stack, rows, cards]) => {
+        if (!current() || !stack || !cards || rows?.length !== this.data.chatDanmaku.length) return;
+        const { peek, chatHandOverlap } = this.data;
+        const overlap = {};
+        rows.forEach((row, index) => {
+          if (overlapsHand(stack, row, rows.length - index - 1, cards, peek && peek.phase !== "return")) {
+            overlap[row.dataset.id] = true;
+          }
+        });
+        const ids = Object.keys(overlap);
+        if (ids.length !== Object.keys(chatHandOverlap).length || ids.some(id => !chatHandOverlap[id])) {
+          this.setData({ chatHandOverlap: overlap });
+        }
+      });
+    });
   },
   measureLobbyChat() {
     // 等待本次房间更新渲染完成，按实际座位区和固定操作栏之间的留白排布。
@@ -402,6 +468,7 @@ const chatMethods = {
   },
   onResize() {
     if (this.data.mode === "lobby" && this.data.chatReady) this.measureLobbyChat();
+    if (this.data.mode === "table" && this.data.chatDanmaku.length) this.measureHandChat();
   },
   scheduleBubbles(bubbles, danmaku = this.data.chatDanmaku) {
     clearTimeout(this.bubbleTimer);
@@ -420,6 +487,9 @@ const chatMethods = {
       const nextDanmaku = (this.data.chatDanmaku || [])
         .filter(item => item.until > now)
         .map(item => item.until - now <= danmakuFade ? { ...item, leaving: true } : item);
+      if (nextDanmaku.length && nextDanmaku.length !== this.data.chatDanmaku.length && this.data.mode === "table") {
+        this.measureHandChat();
+      }
       this.setData({ chatBubbles: nextBubbles, chatDanmaku: nextDanmaku });
       this.scheduleBubbles(nextBubbles, nextDanmaku);
     }, Math.max(0, Math.min(...ends) - Date.now() - (this.offset || 0)));

@@ -744,6 +744,9 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
   assert.match(chat, /wx:for="{{chatDanmaku}}" wx:key="id"/);
   assert.doesNotMatch(chat, /index === chatDanmaku.length - 1/);
   assert.match(css, /\.chat-danmaku\s*\{[^}]*left:var\(--voice-inset\);bottom:calc\(var\(--chat-key-top\) \+ 6px\)/);
+  assert.match(css, /\.board:not\(\.h-board\) \.chat-danmaku\s*\{[^}]*--beside:min\(74vw,304px,[^}]*width:var\(--beside\)/);
+  assert.match(css, /\.chat-danmaku-item\.chat-over-hand\s*\{[^}]*opacity:\.6;[^}]*backdrop-filter:none/);
+  assert.match(chat, /chatHandOverlap\[item.id\].*?!wait.viewer.*?fx.kind !== 'deal'.*?!fx.seats\[me\].hideHand \|\| pendingDuels\[me\]/);
   assert.match(css, /--chat-key-top:calc\(var\(--voice-bottom\) \+ var\(--voice-height\)\)/);
   assert.match(css, /button\.voice-key\s*\{[^}]*bottom:var\(--voice-bottom\)[^}]*height:var\(--voice-height\)/);
   assert.match(css, /\.pop-self\.pop-sticker\s*\{[^}]*bottom:48%/);
@@ -863,6 +866,68 @@ test("左侧保留最新三条，每条各计六秒，重复回执不续期，�
   assert.deepEqual(ids(), []);
   assert.equal(page.data.chatRows.length, 4);
   assert.equal(page.data.chatUnread, 3);
+});
+
+test("金花左侧消息按每行实际宽度和上移后的落点判断遮牌，旧测量不能覆盖新结果", async t => {
+  const { page, pulse } = setup(t);
+  const results = [];
+  wx.nextTick = queueMicrotask;
+  page.createSelectorQuery = () => {
+    const selectors = [];
+    const select = name => ({ boundingClientRect() { selectors.push(name); } });
+    return { select, selectAll: select, exec(done) {
+      assert.deepEqual(selectors, [".chat-danmaku", ".chat-danmaku-item", ".my-hand .card"]);
+      const rows = page.data.chatDanmaku.map(m => ({
+        dataset: { id: m.id }, left: 8, right: m.text.length >= 12 ? 225 : 90,
+      }));
+      results.push(top => done([{ bottom: 600, height: 30 }, rows, [{ left: 100, right: 173, top, bottom: 650 }]]));
+    } };
+  };
+  const long = id => ({ ...row(id), text: "我就不信你这把还能拿豹子" });
+  page.receive(pulse([long(1)]));
+  await flush();
+  results.shift()(570);
+  assert.deepEqual(page.data.chatHandOverlap, { 1: true });
+  page.receive(pulse([row(2)]));
+  await flush();
+  results.shift()(570);
+  assert.deepEqual(page.data.chatHandOverlap, {}); // 第一行已移到牌上方，短消息够不到牌。
+  page.receive(pulse([long(3)]));
+  await flush();
+  const stale = results.shift();
+  page.onResize();
+  await flush();
+  results.shift()(520);
+  assert.deepEqual(page.data.chatHandOverlap, { 1: true, 3: true });
+  stale(570);
+  assert.deepEqual(page.data.chatHandOverlap, { 1: true, 3: true });
+  page.data.holdem = true;
+  page.onResize();
+  await flush();
+  assert.equal(results.length, 0);
+});
+
+test("翻牌完成后重新判断，气泡只碰到斜牌外框的空角时不变淡", async t => {
+  const { page, pulse } = setup(t);
+  wx.nextTick = queueMicrotask;
+  const select = () => ({ boundingClientRect() {} });
+  const rows = [149, 233].map((right, i) => ({ dataset: { id: i + 1 }, left: 9, right }));
+  const cards = [
+    { left: 97, right: 199, top: 507, bottom: 629 },
+    { left: 176, right: 254, top: 508, bottom: 613 },
+    { left: 231, right: 333, top: 507, bottom: 629 },
+  ];
+  let bottom = 549;
+  page.createSelectorQuery = () => ({
+    select, selectAll: select, exec: done => done([{ bottom, height: 32 }, rows, cards]),
+  });
+  page.receive(pulse([row(1), row(2)]));
+  await flush();
+  assert.deepEqual(page.data.chatHandOverlap, { 2: true });
+  bottom += 12;
+  page.onHandMotionEnd({ detail: { animationName: "show-card" } });
+  await flush();
+  assert.deepEqual(page.data.chatHandOverlap, { 1: true, 2: true });
 });
 
 test("延迟到达的消息只显示剩余时间，不补播头像气泡，满六秒只留聊天记录", t => {
