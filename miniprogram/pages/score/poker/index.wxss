@@ -1,4 +1,28 @@
 @import "../../../templates/score-entry.wxss";
+.entry-theme-poker .hero-desc { color: #5e6e85; }
+.battle-link {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14rpx;
+  width: 100%;
+  margin: 0 0 18rpx;
+  padding: 14rpx 20rpx 14rpx 16rpx;
+  min-height: 88rpx;
+  box-sizing: border-box;
+  border: 2rpx solid #fff;
+  border-radius: 24rpx;
+  background: linear-gradient(110deg, #eef5ff, #deebff);
+  box-shadow: 0 8rpx 22rpx rgba(39, 86, 177, .045);
+  color: var(--fb-ink-secondary);
+  text-align: left;
+  font-size: 25rpx;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.battle-link-icon { flex: none; width: 58rpx; height: 58rpx; }
+.battle-link-action { margin-left: auto; color: #204eed; font-weight: 700; white-space: nowrap; }
+
 .room-create .create-preset { padding: 14rpx 0; }
 .create-preset text { display: block; }
 .create-preset-points { font-size: 23rpx; font-weight: 500; }

@@ -6,7 +6,6 @@ const { request } = require("../../utils/request");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getRecentScoreRoom, saveRecentScoreRoom, saveRecentBattleRoom, clearRecentScoreRoom, getScoreSession } = require("../../utils/score-session");
 const { getScoreRoom, getScoreErrorMessage } = require("../../utils/score-api");
-const { extractInviteScene, extractInviteToken } = require("../../utils/invite");
 const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join");
 const { getInteractionPreferences, reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
 const {
@@ -83,12 +82,11 @@ function buildInitialHomeData() {
     customDraftIds: [],
     customPinnedList: [],
     customAvailableList: [],
-    scanning: false,
-    scanError: "",
     websiteUrl: "https://xwhub.cn",
     copyingWebsite: false,
     showWebsiteDialog: false,
     showGuideReceipt: false,
+    showShareRules: false,
   };
 }
 
@@ -97,13 +95,13 @@ Component({
   data: buildInitialHomeData(),
 
   observers: {
-    "recentRoom, scanning, joining, manualJoinOpen, manualClosing, resumeBusy, customToolsOpen, showWebsiteDialog, showGuideReceipt"() {
+    "recentRoom, joining, manualJoinOpen, manualClosing, resumeBusy, customToolsOpen, showWebsiteDialog, showGuideReceipt, showShareRules"() {
       offerUpdate();
     },
-    "active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog, customToolsOpen, showGuideReceipt"(
-      active, open, closing, entry, website, tools, receipt
+    "active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog, customToolsOpen, showGuideReceipt, showShareRules"(
+      active, open, closing, entry, website, tools, receipt, rules
     ) {
-      const hidden = active && (website || tools || receipt || ((open || closing) && entry === "visible"));
+      const hidden = active && (website || tools || receipt || rules || ((open || closing) && entry === "visible"));
       this.getTabBar?.()?.syncState({ hidden: Boolean(hidden) });
     },
   },
@@ -113,6 +111,10 @@ Component({
 
     onLoad() {
       patchData(this, buildInitialHomeData());
+    },
+
+    onShareRulesChange({ detail }) {
+      this.setData({ showShareRules: detail.visible });
     },
 
     onGuideReceiptChange({ detail }) {
@@ -136,7 +138,6 @@ Component({
         resumeError: "",
         resumeBusy: false,
         resumeState: "checking",
-        scanError: "",
         joinSucceeded: false,
         isLoggedIn: Boolean(token),
         pinnedIds: safeCall(getHomePinnedTools, ["notebook", "memes"]),
@@ -352,46 +353,6 @@ Component({
         }
       })();
       return lookup.promise;
-    },
-
-    scanToJoin() {
-      if (this.data.scanning || this.data.manualJoinOpen || !this.canOpenFeature("roomJoin")) return;
-      this.setData({ scanning: true, scanError: "" });
-      wx.scanCode({
-        scanType: ["qrCode", "wxCode"],
-        success: (result) => {
-          if (!this.canOpenFeature("roomJoin")) return;
-          const scannedValue = result.path || result.result || "";
-          const holdemLinks = require("../../utils/holdem-link");
-          const holdem = holdemLinks.inviteFrom(scannedValue);
-          if (holdem) return navigateTo(wx, { url: holdemLinks.invitePath(holdem.invite, holdem.from) });
-          const xiangqiLinks = require("../../utils/xiangqi-link");
-          const xiangqi = xiangqiLinks.inviteFrom(scannedValue);
-          if (xiangqi) return navigateTo(wx, { url: xiangqiLinks.invitePath(xiangqi.invite, xiangqi.from) });
-          const chess = require("../../utils/gomoku-link");
-          const gomoku = chess.inviteFrom(scannedValue);
-          if (gomoku) return navigateTo(wx, { url: chess.invitePath(gomoku.invite, gomoku.from) });
-          const links = require("../../utils/battle-link");
-          const battle = links.inviteFrom(scannedValue);
-          if (battle) return navigateTo(wx, { url: links.invitePath(battle.invite, battle.from) });
-          const inviteScene = extractInviteScene(scannedValue);
-          if (inviteScene) {
-            navigateTo(wx, { url: `/pages/score/room/index?scene=${encodeURIComponent(inviteScene)}` });
-            return;
-          }
-          const inviteToken = extractInviteToken(scannedValue);
-          if (!inviteToken) {
-            this.setData({ scanError: "未识别到有效的牌局邀请码。" });
-            return;
-          }
-          navigateTo(wx, { url: `/pages/score/room/index?invite=${encodeURIComponent(inviteToken)}` });
-        },
-        fail: (error) => {
-          if (/cancel/i.test((error && error.errMsg) || "")) return;
-          this.setData({ scanError: "无法打开扫码，请检查相机权限，或点击「输码加入」。" });
-        },
-        complete: () => this.setData({ scanning: false }),
-      });
     },
 
     copyWebsite() {

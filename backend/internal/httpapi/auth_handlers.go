@@ -101,6 +101,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.creditLoginShare(r, session)
 	writeJSON(w, http.StatusCreated, s.sessionResponse(r.Context(), session))
 }
 
@@ -117,6 +118,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.creditLoginShare(r, session)
 	writeJSON(w, http.StatusOK, s.sessionResponse(r.Context(), session))
 }
 

@@ -1,6 +1,7 @@
 {
   "component": true,
   "usingComponents": {
+    "fb-share-rewards": "/components/share-rewards/index",
     "fb-add-guide": "/components/add-guide/index",
     "fb-role-hd": "/packages/admin/role-art/index"
   },

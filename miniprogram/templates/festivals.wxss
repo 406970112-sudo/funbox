@@ -67,12 +67,10 @@
 .festive .account-name, .festive .account-arrow, .festive .settings-pill-arrow,
 .festive .category-active, .festive .holiday-count, .festive .holiday-mini-day,
 .festive .theme-tile--active .tile-sub { color: var(--fest-primary); }
-.festive .account-dot, .festive .holiday-mini-month, .festive .avatar-fallback,
-.festive .quick-scan-btn {
+.festive .account-dot, .festive .holiday-mini-month, .festive .avatar-fallback {
   background: linear-gradient(120deg, var(--fest-shine), var(--fest-primary));
   color: white;
 }
-.festive .quick-code-btn { background: var(--fest-mist); color: var(--fest-primary); border-color: #fff; }
 .festive .scene-card, .festive .holiday-entry { position: relative; border-color: rgba(255,255,255,.9); }
 .festive .mahjong-card, .festive .holiday-entry {
   background: linear-gradient(112deg, var(--fest-tint), var(--fest-mist));
@@ -81,7 +79,7 @@
 .festive .general-card { background: linear-gradient(120deg, var(--fest-ice), var(--fest-tint)); }
 .festive .scene-title, .festive .discover-title { color: var(--fest-ink); }
 .festive .scene-desc, .festive .discover-desc { color: var(--fest-muted); }
-.festive .scene-tag, .festive .quick-code-btn { color: var(--fest-primary); }
+.festive .scene-tag { color: var(--fest-primary); }
 .festive .scene-tag { background: rgba(255,255,255,.85); }
 .festival-pattern {
   position: absolute;
@@ -111,5 +109,3 @@
 }
 .theme-dragon-boat .general-card { background: linear-gradient(110deg, #daeef4, #edf9ff); }
 .theme-dragon-boat .poker-card { background: linear-gradient(110deg, #ffebd6, #fff4e7); }
-.theme-dragon-boat .quick-scan-btn { background: linear-gradient(112deg, #15a98b, #007a65); }
-.theme-dragon-boat .quick-code-btn { background: #fffdf2; }

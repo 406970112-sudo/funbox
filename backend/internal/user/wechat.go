@@ -18,12 +18,18 @@ func validWeChatIdentity(appID, openID string) bool {
 }
 
 func (s *Store) FindOrCreateWeChat(ctx context.Context, appID, openID, unionID string) (User, error) {
+	account, _, err := s.FindOrCreateWeChatWithStatus(ctx, appID, openID, unionID)
+	return account, err
+}
+
+// Report creation from the same transaction that resolved the identity.
+func (s *Store) FindOrCreateWeChatWithStatus(ctx context.Context, appID, openID, unionID string) (User, bool, error) {
 	if !validWeChatIdentity(appID, openID) {
-		return User{}, errors.New("wechat identity required")
+		return User{}, false, errors.New("wechat identity required")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return User{}, err
+		return User{}, false, err
 	}
 	defer tx.Rollback()
 	var id string
@@ -31,16 +37,16 @@ func (s *Store) FindOrCreateWeChat(ctx context.Context, appID, openID, unionID s
 	if err == nil {
 		account, err := scanUser(tx.QueryRowContext(ctx, userSelect+` WHERE id=?`, id))
 		if err != nil {
-			return User{}, err
+			return User{}, false, err
 		}
-		return account, tx.Commit()
+		return account, false, tx.Commit()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return User{}, fmt.Errorf("find wechat identity: %w", err)
+		return User{}, false, fmt.Errorf("find wechat identity: %w", err)
 	}
 	displayName, err := newWeChatDisplayName(ctx, tx)
 	if err != nil {
-		return User{}, fmt.Errorf("choose wechat display name: %w", err)
+		return User{}, false, fmt.Errorf("choose wechat display name: %w", err)
 	}
 	id = uuid.NewString()
 	now := time.Now().UTC().Unix()
@@ -49,20 +55,20 @@ func (s *Store) FindOrCreateWeChat(ctx context.Context, appID, openID, unionID s
 	_, err = tx.ExecContext(ctx, `INSERT INTO users (id,username,password_hash,display_name,account_type,created_at,updated_at)
 		VALUES (?,?,'',?,'wechat',?,?)`, id, "wx_"+uuid.NewString(), displayName, now, now)
 	if err != nil {
-		return User{}, fmt.Errorf("create wechat user: %w", err)
+		return User{}, false, fmt.Errorf("create wechat user: %w", err)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO wechat_identities (appid,openid,user_id,unionid,created_at) VALUES (?,?,?,?,?)`, appID, openID, id, unionID, now)
 	if err != nil {
-		return User{}, fmt.Errorf("create wechat identity: %w", err)
+		return User{}, false, fmt.Errorf("create wechat identity: %w", err)
 	}
 	account, err := scanUser(tx.QueryRowContext(ctx, userSelect+` WHERE id=?`, id))
 	if err != nil {
-		return User{}, err
+		return User{}, false, err
 	}
 	if err = tx.Commit(); err != nil {
-		return User{}, err
+		return User{}, false, err
 	}
-	return account, nil
+	return account, true, nil
 }
 
 func (s *Store) BindWeChat(ctx context.Context, userID, appID, openID, unionID string) (User, error) {

@@ -42,7 +42,7 @@ function canRestart(page) {
   const home = page.selectComponent?.("#home-panel")?.data;
   if (page.data.activeTab === 0 && !home) return false;
   if (home && (home.scanning || home.joining || home.manualJoinOpen || home.manualClosing ||
-    home.resumeBusy || home.customToolsOpen || home.showWebsiteDialog || home.showGuideReceipt)) return false;
+    home.resumeBusy || home.customToolsOpen || home.showWebsiteDialog || home.showGuideReceipt || home.showShareRules)) return false;
   // Players can return to any tab without leaving their room.
   try {
     return !require("./score-session").getRecentScoreRoom();

@@ -80,6 +80,7 @@ func (s *Service) MiniAdmin() *miniadmin.Store {
 }
 
 type Session struct {
+	Registered  bool `json:"-"`
 	AccessToken string
 	User        user.User
 }
@@ -160,7 +161,9 @@ func (s *Service) Register(
 	if err != nil {
 		return Session{}, err
 	}
-	return s.sessionForUser(created)
+	session, err := s.sessionForUser(created)
+	session.Registered = true
+	return session, err
 }
 
 func (s *Service) Login(ctx context.Context, username string, password string) (Session, error) {

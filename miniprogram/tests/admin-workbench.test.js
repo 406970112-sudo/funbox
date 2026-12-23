@@ -153,7 +153,8 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
   const { ignore } = require("../project.config.json").packOptions;
   const sources = {
     "pages/index/panel": { mahjong: "tabletop-atlas", "room-resume": "tabletop-atlas", general: "general-score", poker: "poker-score",
-      "room-join": "scan-clay", website: "funbox-logo" },
+      website: "funbox-logo" },
+    "packages/gomoku/table/index": { "room-join": "scan-clay" },
     "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem",
       "gift-ledger": "gift-ledger-entry", holidays: "holiday-entry", meetups: "meetup-entry", memes: "meme-entry" },
     "templates/note-art": { notebook: "notebook-entry" },

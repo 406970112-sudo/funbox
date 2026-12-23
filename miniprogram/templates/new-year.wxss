@@ -41,15 +41,9 @@
 .theme-new-year .account-arrow,
 .theme-new-year .settings-pill-arrow { color: #972617; }
 
-.theme-new-year .quick-scan-btn,
 .theme-new-year .avatar-fallback {
   background: linear-gradient(120deg, #ff5937, #d61c17);
   box-shadow: inset 0 0 0 2rpx #ffcd88, 0 10rpx 24rpx rgba(174,41,20,.17);
-}
-.theme-new-year .quick-code-btn {
-  border-color: #ffdaa1;
-  background: #fffaf0;
-  color: #9e241b;
 }
 
 .theme-new-year .mahjong-card,

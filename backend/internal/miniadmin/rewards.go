@@ -33,7 +33,7 @@ var (
 	beijing         = pointtasks.Beijing
 )
 
-const rewardSchema = taskSchema + adSchema + `
+const rewardSchema = taskSchema + adSchema + shareSchema + `
 CREATE TABLE IF NOT EXISTS mini_points (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  day TEXT, theme TEXT, delta INTEGER NOT NULL, created INTEGER NOT NULL,
@@ -97,20 +97,24 @@ func migratePointsLedger(db *sql.DB) error {
 	_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
 		CREATE VIEW mini_points_ledger AS
 		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id,
-			0 AS guide_order, 0 AS task_id, '' AS task, '' AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id FROM mini_points
+			0 AS guide_order, 0 AS task_id, '' AS task, '' AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id, 0 AS share_tx_id FROM mini_points
 		UNION ALL
-		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0,0 FROM mini_points_topups
+		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0,0,0 FROM mini_points_topups
 		UNION ALL
-		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1, 0, '', 'add-guide','','',0,0 FROM mini_add_guide
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, 1, 0, '', 'add-guide','','',0,0,0 FROM mini_add_guide
 		UNION ALL
-		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, after_guide, id, task, 'task','','',0,0
+		SELECT user_id, NULL, NULL, amount, created, after_point_id, after_topup_id, after_guide, id, task, 'task','','',0,0,0
         FROM mini_task_claims
         UNION ALL
-        SELECT user_id,NULL,NULL,delta,created,after_point_id,after_topup_id,after_guide,after_task_id,'','prop_'||kind,prop_id,kind,id,0
+        SELECT user_id,NULL,NULL,delta,created,after_point_id,after_topup_id,after_guide,after_task_id,'','prop_'||kind,prop_id,kind,id,0,0
         FROM mini_prop_transactions
         UNION ALL
-        SELECT user_id,NULL,NULL,amount,paid_ms/1000,after_point_id,after_topup_id,after_guide,after_task_id,'','rewarded-ad','','',after_prop_id,id
-        FROM mini_ad_rewards`)
+        SELECT user_id,NULL,NULL,amount,paid_ms/1000,after_point_id,after_topup_id,after_guide,after_task_id,'','rewarded-ad','','',after_prop_id,id,0
+        FROM mini_ad_rewards
+        UNION ALL
+        SELECT user_id,NULL,NULL,amount,created,after_point_id,after_topup_id,after_guide,after_task_id,'',
+            CASE amount WHEN 100 THEN 'share-new' ELSE 'share-existing' END,'','',after_prop_id,after_ad_id,id
+        FROM mini_share_rewards WHERE amount>0`)
 	if err != nil {
 		return err
 	}
@@ -211,7 +215,7 @@ func (s *Store) WalletForRole(ctx context.Context, uid string, role roles.Role, 
 		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT delta,COALESCE(theme,''),created,source,task,prop_id,prop_kind
-		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, guide_order DESC, task_id DESC, prop_tx_id DESC, ad_tx_id DESC LIMIT 100`, uid)
+		FROM mini_points_ledger WHERE user_id=? ORDER BY point_id DESC, topup_id DESC, guide_order DESC, task_id DESC, prop_tx_id DESC, ad_tx_id DESC, share_tx_id DESC LIMIT 100`, uid)
 	if err != nil {
 		return w, err
 	}

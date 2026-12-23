@@ -22,7 +22,7 @@
   white-space: nowrap;
 }
 .role-skin .brand-tag, .role-skin .account-pill, .role-skin .settings-pill,
-.role-skin .quick-code-btn, .role-skin .discover-search, .role-skin .recent-section,
+.role-skin .discover-search, .role-skin .recent-section,
 .role-skin .category-seg, .role-skin .service-list, .role-skin .discover-empty {
   background: var(--role-card);
   color: var(--role-accent);
@@ -32,14 +32,13 @@
 .role-skin .account-name, .role-skin .account-arrow, .role-skin .settings-pill-arrow,
 .role-skin .discover-accent, .role-skin .discover-more, .role-skin .holiday-banner-right,
 .role-skin .service-row-arrow, .role-skin .search-empty-reset { color: var(--role-accent); }
-.role-skin .quick-scan-btn, .role-skin .account-dot, .role-skin .holiday-mini-month,
+.role-skin .account-dot, .role-skin .holiday-mini-month,
 .role-skin .category-thumb {
   background: var(--role-accent);
   color: var(--role-contrast);
   box-shadow: none;
 }
-.role-skin.theme-role-zenitsu .quick-scan-btn { color: #382100; background: linear-gradient(130deg,#ffcf4b,#efa325); }
-.role-skin .quick-code-btn, .role-skin .recent-label, .role-skin .category-seg-item,
+.role-skin .recent-label, .role-skin .category-seg-item,
 .role-skin .discover-search-input, .role-skin .search-empty-title { color: var(--role-ink); }
 .role-skin .category-seg-active { color: var(--role-contrast); }
 .role-skin .section-title::before, .role-skin .group-title::before {

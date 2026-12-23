@@ -52,7 +52,7 @@ for (const [group, members] of groups) {
       contrast: light ? "#ffffff" : base,
     };
     ROLE_THEMES.push({
-      id: "role-" + key, key, name, sub, base, light, accent,
+      id: "role-" + key, key, name, sub, base, light, accent, card, ink, glow,
       heading: index === 0 ? "鬼灭之刃 · " + group : "",
       src: path + ".jpg",
       icon: path + "-icon.png",

@@ -1,5 +1,7 @@
+const { getAccessToken } = require("./auth");
+const { rewardSharePath } = require("./share-invite");
 const { bindPageTheme, getInitialPageThemeData } = require("./theme");
-const { shareCover } = require("./online-assets");
+const { shareCover, assetUrl } = require("./online-assets");
 const { TAB_LIST } = require("./tab-navigation");
 const { openThemeDetail } = require("./theme-store");
 const updates = require("./app-update");
@@ -82,7 +84,11 @@ function createTabPage(initialTab) {
       else wx.hideShareMenu?.({ menus });
     },
 
-    onShareAppMessage() {
+    onShareAppMessage(event) {
+      const path = event?.from === "button" && rewardSharePath(event, getAccessToken());
+      if (path) {
+        return { title: "好用的工具，分你一盒", path, imageUrl: assetUrl("share-rewards/cover.png") };
+      }
       return {
         title: "你的功能盒 · 相聚记分，日常顺手的小工具箱",
         path: "/pages/index/index",

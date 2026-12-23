@@ -1,3 +1,4 @@
+const { acceptShare, endVisit } = require("./utils/share-invite");
 const updates = require("./utils/app-update");
 const { refreshAssets } = require("./utils/online-assets");
 const { getAccessToken, getStoredUser, syncAccessToken } = require("./utils/auth");
@@ -22,12 +23,13 @@ App({
     this.syncAuthState();
   },
 
-  onShow() {
+  onShow(options) {
     if (this.backgrounded) {
       this.backgrounded = false;
       syncAccessToken();
       if (this.globalData.accessToken !== getAccessToken()) this.syncAuthState();
     }
+    acceptShare(options, getAccessToken());
     entryEvents.show();
     checkThemeTrial();
     refreshAssets();
@@ -35,6 +37,7 @@ App({
   },
 
   onHide() {
+    endVisit();
     this.backgrounded = true;
     updates.hideTab();
     entryEvents.hide();

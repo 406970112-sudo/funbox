@@ -175,7 +175,7 @@ test("扫码、输码加入、返回房间或查看到账弹窗时暂缓，操�
   const s = launch(t);
   s.showRoot();
   s.listeners.ready();
-  for (const field of ["scanning", "manualJoinOpen", "manualClosing", "joining", "resumeBusy", "showGuideReceipt"]) {
+  for (const field of ["scanning", "manualJoinOpen", "manualClosing", "joining", "resumeBusy", "showGuideReceipt", "showShareRules"]) {
     s.home.data = { [field]: true };
     s.root.onShow();
     s.settle();

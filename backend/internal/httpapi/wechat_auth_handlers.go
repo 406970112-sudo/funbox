@@ -33,6 +33,7 @@ func (s *Server) handleWeChatLogin(w http.ResponseWriter, r *http.Request) {
 		s.writeAuthError(w, err)
 		return
 	}
+	s.creditLoginShare(r, session)
 	writeJSON(w, http.StatusOK, s.sessionResponse(r.Context(), session))
 }
 

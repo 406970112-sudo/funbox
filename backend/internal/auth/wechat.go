@@ -28,7 +28,7 @@ type WeChatLoginClient interface {
 	Code2Session(context.Context, string) (wechatminiprogram.Identity, error)
 }
 type weChatStore interface {
-	FindOrCreateWeChat(context.Context, string, string, string) (user.User, error)
+	FindOrCreateWeChatWithStatus(context.Context, string, string, string) (user.User, bool, error)
 	BindWeChat(context.Context, string, string, string, string) (user.User, error)
 }
 
@@ -70,11 +70,13 @@ func (s *Service) LoginWeChat(ctx context.Context, code string) (Session, error)
 	if !ok {
 		return Session{}, ErrWeChatUnavailable
 	}
-	account, err := store.FindOrCreateWeChat(ctx, identity.AppID, identity.OpenID, identity.UnionID)
+	account, created, err := store.FindOrCreateWeChatWithStatus(ctx, identity.AppID, identity.OpenID, identity.UnionID)
 	if err != nil {
 		return Session{}, err
 	}
-	return s.sessionForUser(account)
+	session, err := s.sessionForUser(account)
+	session.Registered = created
+	return session, err
 }
 
 func (s *Service) BindWeChat(ctx context.Context, userID, code string) (user.User, error) {

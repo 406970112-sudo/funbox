@@ -95,9 +95,21 @@ test("首页用不同的标题和主包图标区分炸金花记分和好友对�
     return data;
   }
 
-  const score = iconPixels("openPoker", "炸金花记分", "pages/score/poker/index.wxml", [255, 239, 234]);
-  const battle = iconPixels("openBattle", "炸金花 · 好友对战", "packages/three-card/table/index.wxml", [211, 229, 255]);
+  const score = iconPixels("openPoker", "线下记分", "pages/score/poker/index.wxml", [255, 239, 234]);
+  const battle = iconPixels("openBattle", "炸金花 · 在线对战", "packages/three-card/table/index.wxml", [211, 229, 255]);
   assert.ok(!score.equals(battle), "记分和对战不能使用相同图案");
+});
+
+test("首页先说明记分需要自备牌，发现更多首项直达系统发牌的对战", () => {
+  const home = fs.readFileSync(path.resolve(__dirname, "../pages/index/panel.wxml"), "utf8");
+  const score = home.split('bindtap="openPoker"')[1].split('bindtap=')[0];
+  assert.ok(home.includes('class="section-title">记分工具</text>'));
+  assert.match(score, /炸金花 · 自备扑克牌/);
+  assert.match(score, /featureEntries\.poker === 'maintenance' \? '维护中' : '仅记分，不发牌'/);
+  const first = home.split('class="meetup-strip ')[1];
+  assert.match(first, /bindtap="openBattle"/);
+  assert.match(first, /3～8 人联机 · 系统发牌/);
+  assert.match(first, /featureEntries\.threeCard === 'maintenance' \? '维护中' : '去对战 ›'/);
 });
 
 test('resume validates the account room before navigating without joining', async () => {

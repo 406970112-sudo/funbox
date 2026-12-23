@@ -1,9 +1,5 @@
 <view wx:if="{{entryState === 'loading'}}" class="entry-skeleton" role="status" aria-label="正在加载功能入口">
   <block wx:if="{{homeEntry}}">
-    <view class="quick-join-bar">
-      <view class="entry-ghost join-ghost" />
-      <view class="entry-ghost join-ghost" />
-    </view>
     <view class="entry-ghost entry-group-ghost" />
     <view class="entry-ghost mahjong-ghost" />
     <view class="entry-tools-ghost score-ghost">

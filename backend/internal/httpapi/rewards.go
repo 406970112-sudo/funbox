@@ -20,6 +20,9 @@ import (
 const rewardsPath = "/api/v1/miniprogram/points"
 
 func registerRewards(mux *http.ServeMux, s *Server) {
+	for _, path := range []string{"/share/code", "/share/accept"} {
+		mux.HandleFunc("POST "+rewardsPath+path, s.withAuth(s.withRateLimitedAPIPipeline("mini-points", s.shareRewards)))
+	}
 	for _, path := range []string{"/ad/start", "/ad/claim"} {
 		mux.HandleFunc("POST "+rewardsPath+path, s.withAuth(s.withRateLimitedAPIPipeline("mini-rewarded-ad", s.rewards)))
 	}

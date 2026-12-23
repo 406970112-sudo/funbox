@@ -100,7 +100,7 @@ test("home dialogs cover the bottom bar until the closing animation ends", t => 
   require("../pages/index/panel");
   const states = [];
   const panel = { getTabBar: () => ({ syncState: patch => states.push(patch.hidden) }) };
-  const update = home.observers["active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog, customToolsOpen, showGuideReceipt"];
+  const update = home.observers["active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog, customToolsOpen, showGuideReceipt, showShareRules"];
   update.call(panel, true, true, false, "visible", false);
   update.call(panel, true, false, true, "visible", false);
   update.call(panel, true, false, false, "visible", false);
@@ -109,5 +109,6 @@ test("home dialogs cover the bottom bar until the closing animation ends", t => 
   update.call(panel, true, false, false, "visible", false, false, true);
   update.call(panel, true, false, false, "visible", false, true, false);
   update.call(panel, true, false, false, "visible", false, false, false);
-  assert.deepEqual(states, [true, true, false, true, false, true, true, false]);
+  update.call(panel, true, false, false, "visible", false, false, false, true);
+  assert.deepEqual(states, [true, true, false, true, false, true, true, false, true]);
 });

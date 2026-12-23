@@ -4,9 +4,11 @@
 @import "../../templates/discover-entry.wxss";
 
 .home-page {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 20rpx 30rpx calc(156rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 30rpx calc(104rpx + env(safe-area-inset-bottom));
   background:
     linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
     radial-gradient(ellipse 74% 32% at 90% 26%, #e8f1ff 0%, rgba(232, 241, 255, 0) 64%),
@@ -163,76 +165,11 @@
   overflow-wrap: break-word;
 }
 
-/* 1-Tap Quick Join Action Bar */
-.quick-join-bar {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 16rpx;
-  margin-top: 22rpx;
-}
-
-.quick-btn-wrap {
-  min-width: 0;
-}
-
-.quick-scan-btn,
-.quick-code-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14rpx;
-  width: 100%;
-  height: 94rpx;
-  margin: 0;
-  padding: 0 20rpx;
-  box-sizing: border-box;
-  border-radius: 26rpx;
-  font-size: 27rpx;
-  font-weight: 800;
-  line-height: 1.4;
-  transition: transform .12s ease-out, opacity .12s ease-out;
-}
-
-.quick-scan-btn {
-  background: var(--fb-primary);
-  color: #fff;
-  box-shadow: 0 12rpx 26rpx rgba(45, 91, 255, .22);
-}
-
-.quick-code-btn {
-  border: 2rpx solid #e3eaf7;
-  background: #fff;
-  color: var(--fb-ink);
-  box-shadow: 0 8rpx 20rpx rgba(38, 76, 133, .04);
-}
-
-.quick-btn-icon {
+.home-share {
   display: block;
-  flex-shrink: 0;
-  width: 36rpx;
-  height: 36rpx;
-}
-
-.quick-scan-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 50rpx;
-  height: 50rpx;
-  border-radius: 15rpx;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 4rpx 10rpx rgba(16, 46, 150, 0.16);
-}
-
-.quick-btn-icon--scan {
-  width: 40rpx;
-  height: 40rpx;
-}
-
-.quick-btn-icon--clay {
-  width: 46rpx;
-  height: 46rpx;
+  flex: none;
+  width: calc(100% + 60rpx);
+  margin: auto -30rpx 0;
 }
 
 /* Section Heading */
@@ -277,7 +214,6 @@
   min-width: 0;
 }
 
-.entry-skeleton .join-ghost { height: 94rpx; }
 .entry-skeleton .score-ghost { margin-top: var(--entry-gap); }
 .entry-skeleton .mahjong-ghost,
 .entry-skeleton .score-ghost .entry-ghost,
@@ -415,7 +351,7 @@
 
 .bento-art {
   position: absolute;
-  right: 14rpx;
+  right: 10rpx;
   bottom: 12rpx;
   width: 96rpx;
   height: 96rpx;
@@ -839,12 +775,12 @@
 /* Small screen & Reduced Motion */
 @media (max-width: 350px) {
   .home-page { padding-left: 22rpx; padding-right: 22rpx; }
+  .home-share { width: calc(100% + 44rpx); margin: auto -22rpx 0; }
   .scene-art { right: 4rpx; width: 184rpx; height: 184rpx; }
   .brand-tag { display: none; }
 }
 
 .motion-reduced .home-hero,
-.motion-reduced .quick-join-bar,
 .motion-reduced .scene-entrance { animation: none; }
 
 .motion-reduced .scene-card,
@@ -858,7 +794,6 @@
 @media (prefers-reduced-motion: reduce) {
   .mahjong-card::after,
   .home-hero,
-  .quick-join-bar,
   .scene-entrance { animation: none; }
   .scene-card,
   .home-card-art,
@@ -879,17 +814,6 @@
 .theme-winter .resume-card {
   background: linear-gradient(135deg, #2558f5 0%, #4d88ff 55%, #65a8ff 100%);
   box-shadow: 0 14rpx 34rpx rgba(37, 88, 245, 0.22);
-}
-
-.theme-winter .quick-scan-btn {
-  background: linear-gradient(135deg, #2558f5 0%, #4d88ff 65%, #65a8ff 100%);
-  box-shadow: 0 12rpx 28rpx rgba(37, 88, 245, 0.22);
-}
-
-.theme-winter .quick-code-btn {
-  border-color: rgba(255, 255, 255, 0.96);
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10rpx 26rpx rgba(37, 88, 175, 0.08);
 }
 
 .theme-winter .mahjong-card {
@@ -988,6 +912,10 @@
 .meetup-title { display: block; font-size: 31rpx; font-weight: 800; color: var(--fb-ink); }
 .meetup-caption { display: flex; gap: 6rpx; margin-top: 6rpx; font-size: 23rpx; color: var(--fb-muted); }
 .meetup-add, .meetup-state { flex-shrink: 0; font-size: 25rpx; font-weight: 700; color: var(--fb-primary); }
+.three-card-entry .meetup-caption { color: var(--role-muted, var(--fest-muted, #566782)); }
+.three-card-entry .meetup-state { color: var(--role-accent, var(--fest-primary, #204eed)); }
+.theme-new-year .three-card-entry .meetup-caption { color: #78574b; }
+.theme-new-year .three-card-entry .meetup-state { color: #b32319; }
 .meetup-add { padding: 0 24rpx; line-height: 66rpx; margin: 0; border-radius: 36rpx; background: var(--fb-primary-soft); }
 .meetup-date { width: 84rpx; margin: 0 2rpx; text-align: center; border-radius: 20rpx; overflow: hidden; font-size: 36rpx; font-weight: 800; background: var(--fb-primary-soft); color: var(--fb-primary); }
 .meetup-date text { display: block; font-size: 22rpx; line-height: 36rpx; color: white; background: var(--fb-primary); }

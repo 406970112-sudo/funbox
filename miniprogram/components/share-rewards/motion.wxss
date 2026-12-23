@@ -1,0 +1,41 @@
+/* 8 x 8 transparent frames. Both axes advance on the compositor, with
+   no canvas redrawing, timers or frame-by-frame data bridge updates. */
+.full .frames { animation: share-x .5s steps(8, end) infinite; }
+.full .rows { animation: share-y 4s steps(8, end) infinite; }
+.full .amount { animation: share-pulse 4s ease-in-out infinite; }
+.full .glint {
+  position: absolute; width: 54%; height: 100%; left: 0; top: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.4) 45%, transparent);
+  animation: share-shine 4s ease-in-out infinite both;
+}
+.full .share-next .glint { animation-delay: .6s; }
+.full .mask { animation: share-fade .2s ease-out; }
+.full .sheet { animation: share-in .32s cubic-bezier(.18,.79,.27,1); }
+.full .sheet-top .toys { animation: share-pop .7s .12s ease-out both; }
+.full .new, .full .old { animation: share-highlight .56s .45s ease-in-out; }
+.full .old { animation-delay: .64s; }
+.light .toys { animation: share-float 3s ease-in-out infinite; }
+.light .mask { animation: share-fade .15s ease-out; }
+.paused .frames, .paused .rows, .paused .toys, .paused .amount, .paused .glint { animation-play-state: paused; }
+
+@keyframes share-x { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes share-y { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+@keyframes share-pulse { 0%, 9%, 25%, 100% { transform: scale(1); } 16% { transform: scale(1.06); } }
+@keyframes share-shine {
+  0%, 4% { transform: translateX(-145%) skew(-22deg); }
+  29%, 100% { transform: translateX(239%) skew(-22deg); }
+}
+@keyframes share-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes share-in { from { transform: translateY(25%); } to { transform: translateY(0); } }
+@keyframes share-pop {
+  0% { transform: scale(.15) translateY(30%); opacity: 0; }
+  60% { transform: scale(1.09); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes share-highlight { 50% { background-color: var(--line); } }
+@keyframes share-float { 50% { transform: translateY(-3rpx); } }
+@media (prefers-reduced-motion: reduce) {
+  .full .glint { display: none; }
+  .full .frames, .full .rows, .full .amount, .full .mask, .full .sheet, .full .sheet-top .toys,
+  .full .new, .full .old, .light .toys, .light .mask { animation: none; }
+}

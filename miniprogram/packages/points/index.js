@@ -121,6 +121,8 @@ Page(withTemplate("account.points", {
       ...h,
       label: h.propKind ? props.ledger(h) : h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
         : h.source === "task" ? h.taskLabel || "积分任务"
+        : h.source === "share-new" ? "邀请新用户"
+        : h.source === "share-existing" ? "邀请老用户"
         : h.source === "rewarded-ad" ? "看广告领积分"
         : h.source === "add-guide" ? "添加到「我的小程序」"
         : h.theme ? "兑换 · " + (ids.includes(h.theme) ? themeCard(h.theme).title : "外观主题") : "每日签到奖励",

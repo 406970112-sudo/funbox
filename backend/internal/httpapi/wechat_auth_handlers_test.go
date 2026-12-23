@@ -72,6 +72,17 @@ func TestWeChatHTTPLoginAndLegacyBinding(t *testing.T) {
 		t.Fatalf("WeChat owner must have independent authorization, account = %+v", second.User)
 	}
 	other := requestJSON[sessionResponse](t, server.Client(), "POST", loginURL, `{"code":"other-wechat"}`, "", 200)
+	invite, err := store.MiniAdmin().ShareCode(context.Background(), second.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"other-wechat", "first-visit", "first-visit"} {
+		shareAuthRequest(t, server.Client(), loginURL, invite, `{"code":"`+id+`"}`, 200)
+	}
+	wallet, err := store.MiniAdmin().Wallet(context.Background(), second.User.ID, time.Now())
+	if err != nil || wallet.Balance != 110 {
+		t.Fatalf("WeChat invites: %+v %v", wallet, err)
+	}
 	searchURL := server.URL + "/api/v1/mini-admin/users?q=" + url.QueryEscape(other.User.DisplayName)
 	page := requestJSON[adminUsersTestPage](t, server.Client(), "GET", searchURL, "", token, 200)
 	if page.Total != 1 || len(page.Users) != 1 || page.Users[0].ID != other.User.ID || page.Users[0].DisplayName != other.User.DisplayName {

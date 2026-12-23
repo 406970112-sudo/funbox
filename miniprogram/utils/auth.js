@@ -1,3 +1,4 @@
+const { loginInvite, resetShareSession } = require("./share-invite");
 const { resetThemeAccess } = require("./theme");
 const { request } = require("./request");
 const { localAvatarPath, saveAvatarPhoto, removeAvatarPhoto, resolveAvatarUrl, avatarPresetId } = require("./profile-avatar");
@@ -49,6 +50,7 @@ function syncAccessToken() {
 
 function updateAccessToken(token) {
   if (token === foregroundToken) return;
+  resetShareSession();
   if (foregroundToken !== undefined) foregroundToken = token;
   for (const callback of sessionListeners) callback(token);
 }
@@ -86,6 +88,7 @@ function clearSession() {
 async function login(username, password, { isActive } = {}) {
   const commit = sessionAttempt(isActive);
   const session = await request({
+    ...loginInvite(),
     path: "/auth/login",
     method: "POST",
     data: { username, password },
@@ -97,6 +100,7 @@ async function login(username, password, { isActive } = {}) {
 async function register(input, { isActive } = {}) {
   const commit = sessionAttempt(isActive);
   const session = await request({
+    ...loginInvite(),
     path: "/auth/register",
     method: "POST",
     data: input,
@@ -144,7 +148,7 @@ async function loginWithWeChat({ isActive } = {}) {
     const code = await getWeChatCode();
     commit.check();
     try {
-      const session = await request({ path: "/auth/wechat/login", method: "POST", data: { code } });
+      const session = await request({ ...loginInvite(), path: "/auth/wechat/login", method: "POST", data: { code } });
       commit(session);
       return session;
     } catch (error) {

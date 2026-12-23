@@ -27,6 +27,8 @@ const emptyDraft = { amount: "", amountError: "", pointsReason: "", hasReason: f
 function ledgerEntry(entry) {
   const label = entry.propKind ? require("../../../utils/table-props").ledger(entry) : entry.source === "admin" ? (entry.delta < 0 ? "管理员扣除" : "管理员充值")
     : entry.source === "task" ? entry.taskLabel || "积分任务"
+    : entry.source === "share-new" ? "邀请新用户"
+    : entry.source === "share-existing" ? "邀请老用户"
     : entry.source === "rewarded-ad" ? "看广告领积分"
     : entry.source === "add-guide" ? "添加到「我的小程序」"
     : entry.theme ? "兑换 · " + (THEME_LABELS[entry.theme] || entry.theme) : "每日签到奖励";
