@@ -76,6 +76,7 @@ var featureCatalog = []struct {
 	{"game-history", "最近战绩", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
 	{"add-guide", "「我的小程序」添加引导", []string{"home", "points"}},
+	{ShareRewardsID, "分享领积分", []string{"home"}},
 	{RewardedAdID, "看广告领积分", []string{"points"}},
 	{"website", "更多网页版功能", []string{"home"}},
 }

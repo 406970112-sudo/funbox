@@ -6,6 +6,8 @@ function pagesFor(session) {
 }
 
 const labels = {
+  shareCard: "首页分享卡片", rulesHeader: "规则弹窗标题", inviteSuccess: "邀请成功条件",
+  rewardRates: "积分奖励表", rewardNotes: "计分说明", shareAction: "分享按钮",
   member: "已登录", steps: "添加步骤", daily: "每日签到", store: "权益商城",
   identity: "个人信息", portrait: "头像", nickname: "昵称", account: "账号", footer: "页尾",
   appearance: "主题", motion: "动效", options: "偏好", example: "示例", summary: "概览", ranges: "时段",
@@ -28,6 +30,19 @@ const labels = {
 
 // Never invoke live controls or load personal records from the editor.
 function sectionPreview(block) {
+  // Show the fixed amounts alongside the editable copy in both editors.
+  if (block.type === "shareCard") return {
+    label: labels.shareCard, texts: [block.title + " 2,100 " + block.unit, block.label], flags: "",
+  };
+  if (block.type === "rewardRates") return {
+    label: labels.rewardRates,
+    texts: [
+      [block.friend, block.gain, block.limit].join(" · "),
+      block.newUser + "（" + block.newDetail + "） · +100 分 / 人 · 2,000 分",
+      block.oldUser + "（" + block.oldDetail + "） · +10 分 / 人 · 100 分",
+    ],
+    flags: "发分数值和上限由服务端控制",
+  };
   const texts = [], flags = [];
   for (const [key, value] of Object.entries(block)) {
     if (["type", "density", "tone", "showBlock", "onTap"].includes(key)) continue;

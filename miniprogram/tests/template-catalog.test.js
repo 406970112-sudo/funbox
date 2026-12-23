@@ -17,7 +17,7 @@ function readView(file) {
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
   assert.equal(pages.filter(p => !p.embedded).length, 53);
-  assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide"]);
+  assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide", "account.shareRewards"]);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
   assert.equal(studio.pagesFor({ owner: true }).length, pages.length);

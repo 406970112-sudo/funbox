@@ -6,6 +6,10 @@ const usesSections = key => key !== "feedback.history" && key !== "meetups.list"
 const limits = { title: 24, subtitle: 48, label: 16, all: 7, hosted: 7, joined: 7,
   emptyTitle: 24, emptyText: 240, joinedEmptyTitle: 24, joinedEmptyText: 240 };
 const owns = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const shareLimits = {
+  shareCard: { title: 8, unit: 3, label: 6 }, rulesHeader: { title: 9 },
+  shareAction: { label: 7, retry: 7, login: 7 }, inviteSuccess: { signed: 6, guest: 6 },
+};
 
 function check(ok, message, index) {
   if (ok) return;
@@ -56,7 +60,9 @@ function validate(key, spec, cover = false) {
         check(value === shape[field], field + " 只允许 " + shape[field], i);
         if (/^on[A-Z]/.test(field)) actions.push(value);
       } else {
-        const max = usesSections(key) ? 120 : limits[field];
+        const short = key === "account.shareRewards" && shareLimits[b.type]?.[field];
+        const max = short || (usesSections(key) ? 120 : limits[field]);
+        if (short) check(!/[\r\n]/.test(value), field + " 只能占一行", i);
         check(typeof value === "string" && value.trim() && Array.from(value).length <= max,
           field + " 需要 1 至 " + max + " 字", i);
       }

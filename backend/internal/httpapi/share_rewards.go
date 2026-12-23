@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"time"
 
 	"my-first-expo-app/backend/internal/auth"
+	"my-first-expo-app/backend/internal/miniadmin"
 )
 
 // An invitation is optional. Failures must never turn a valid login into a failed one.
@@ -31,6 +33,14 @@ func (s *Server) shareRewards(w http.ResponseWriter, r *http.Request) {
 	account, _ := authenticatedUserFromContext(r.Context())
 	if r.URL.Path == rewardsPath+"/share/code" {
 		code, err := db.ShareCode(r.Context(), account.ID)
+		if errors.Is(err, miniadmin.ErrShareClosed) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "mini_feature_restricted"})
+			return
+		}
+		if errors.Is(err, miniadmin.ErrShareMaintenance) {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "mini_feature_maintenance"})
+			return
+		}
 		if err != nil {
 			rewardError(w, err)
 			return

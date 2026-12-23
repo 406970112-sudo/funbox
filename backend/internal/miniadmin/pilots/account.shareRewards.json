@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "account.shareRewards",
+  "blocks": [
+    {"type":"shareCard","title":"每天最多领","unit":"积分","label":"积分规则","onTap":"openRules"},
+    {"type":"rulesHeader","title":"分享领积分规则","close":"关闭","onTap":"closeRules"},
+    {"type":"inviteSuccess","title":"怎样算邀请成功？","signed":"好友已登录","signedText":"点开你分享的卡片就算成功。","guest":"好友未登录","guestText":"点开卡片后，在本次访问中登录就算成功。"},
+    {"type":"rewardRates","friend":"受邀好友","gain":"你可获得","limit":"每日上限","newUser":"新用户","newDetail":"本次注册","oldUser":"老用户","oldDetail":"已有账号"},
+    {"type":"rewardNotes","excluded":"仅转发、游客浏览或打开自己的分享卡片均不计分。","first":"同一好友每天只计一次，积分发给最先邀请成功的人。","reset":"两类奖励分开累计，按北京时间每天零点重置。"},
+    {"type":"shareAction","label":"分享给好友","retry":"重新获取分享卡","login":"登录后分享","onTap":"onShareTap"}
+  ]
+}

@@ -24,8 +24,10 @@ function featureView(feature) {
     audienceLabel: AUDIENCE_LABELS[audience] || "所有人",
     audienceRestricted: audience !== "all",
     rewardHint: feature.id === "rewarded-ad" ? "在积分任务展示。关闭后隐藏入口，保留已领积分和次数"
+      : feature.id === "share-rewards" ? "首页卡片和规则弹窗共用此入口。开放对象指邀请人。关闭或取消首页展示后，旧链接也暂停发分，已得积分保留"
       : feature.id === "add-guide" ? "登录后添加即赠 500 积分，每个账号限一次。关闭后暂停发放，已领记录保留" : "",
     maintenanceHint: feature.id === "rewarded-ad" ? "隐藏广告任务并暂停发放积分"
+      : feature.id === "share-rewards" ? "显示维护提示，暂停分享领积分和旧链接发分"
       : feature.id === "add-guide" ? "显示维护提示，暂停发放积分"
       : ["mahjong", "poker", "general"].includes(feature.id) ? "暂停创建新牌局，进行中的牌局可继续" : "打开此功能时提示维护中",
     statusLabel: !feature.enabled ? "入口已关闭"

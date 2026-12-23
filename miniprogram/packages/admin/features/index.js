@@ -139,6 +139,7 @@ adminPage({
       const title = enabled ? "开启功能入口" : "关闭功能入口";
       const content = feature.id === "rewarded-ad" ? "关闭后隐藏广告任务，正在观看或待领取的广告将无法结算。已到账积分和次数保留。"
         : enabled ? "将按已配置的位置和开放对象展示" + feature.label + "。"
+        : feature.id === "share-rewards" ? "将隐藏首页分享卡片和规则弹窗，旧分享链接也会暂停发放积分。已得积分保留。"
         : "将在小程序各位置隐藏" + feature.label + "的入口，业务数据会保留。";
       if (!await confirm(title, content, "发布") || !active()) return;
       const response = await api(resource("/features", feature.id), { method: "PUT", data: featurePayload(feature, { enabled }) });

@@ -17,7 +17,7 @@ func rewardsStore(t *testing.T) *Store {
 	}
 	t.Cleanup(func() { db.Close() })
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec("CREATE TABLE users(id TEXT PRIMARY KEY, display_name TEXT);INSERT INTO users(id) VALUES('u'),('owner')"); err != nil {
+	if _, err = db.Exec("CREATE TABLE users(id TEXT PRIMARY KEY, display_name TEXT, role TEXT DEFAULT 'normal');INSERT INTO users(id) VALUES('u'),('owner')"); err != nil {
 		t.Fatal(err)
 	}
 	s, err := Open(db)

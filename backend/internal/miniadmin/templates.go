@@ -163,6 +163,15 @@ func validText(v any, limit int) bool {
 	return ok && strings.TrimSpace(text) != "" && utf8.RuneCountInString(text) <= limit
 }
 
+// The share strip and sheet header have fixed art and one-line controls.
+// Keep these limits in sync with the editor's template-contract.js.
+var shareTextLimits = map[string]map[string]int{
+	"shareCard":     {"title": 8, "unit": 3, "label": 6},
+	"rulesHeader":   {"title": 9},
+	"shareAction":   {"label": 7, "retry": 7, "login": 7},
+	"inviteSuccess": {"signed": 6, "guest": 6},
+}
+
 func validateTemplate(key string, s TemplateSpec, cover string) (int, []string, error) {
 	base, err := defaultTemplate(key)
 	if err != nil {
@@ -240,6 +249,14 @@ func validateTemplate(key string, s TemplateSpec, cover string) (int, []string, 
 				limit := textLimits[field]
 				if entry.Sections() {
 					limit = 120
+				}
+				if key == "account.shareRewards" {
+					if n := shareTextLimits[kind][field]; n > 0 {
+						limit = n
+						if text, ok := v.(string); !ok || strings.ContainsAny(text, "\r\n") {
+							return 0, nil, ErrTemplateInvalid
+						}
+					}
 				}
 				if !validText(v, limit) {
 					return 0, nil, ErrTemplateInvalid

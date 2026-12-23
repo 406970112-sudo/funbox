@@ -29,6 +29,7 @@ const entries = {
   holidays: { group: "tools", icon: "illustrations/holiday-entry.png", terms: "jjrdjs jiejiaridaojishi" },
   feedback: { group: "other", icon: "illustrations/feedback-entry.png", terms: "意见建议 客服 gnfk gongnengfankui" },
   "add-guide": { group: "other", icon: "add-guide/entry.png", terms: "收藏 添加 500积分 积分 tjxcx wdxcx tianjia wodexiaochengxu" },
+  "share-rewards": { group: "other", icon: "share-rewards/cover.png", terms: "邀请好友 分享奖励 积分规则 2100 fxljf fenxianglingjifen" },
   "rewarded-ad": { group: "other", icon: "points/coin.png", terms: "广告位 激励视频 流量主 积分任务 积分中心 adunit guanggao kggljf" },
   website: { group: "other", icon: "/assets/icons/funbox-logo.png", terms: "官网 网站 funbox gdwybgn gengduowangyebangongneng" },
 };

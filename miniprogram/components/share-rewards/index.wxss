@@ -28,9 +28,16 @@
 .box {
   position: absolute; right: 11%; width: 11%; height: 14%;
   border-radius: 7rpx 7rpx 18rpx 18rpx;
-  background: linear-gradient(110deg, #fff 48%, #dfe7fb 50%);
+  background: linear-gradient(90deg, transparent 41%, var(--primary) 41% 59%, transparent 59%),
+    linear-gradient(#fff 27%, var(--shadow) 28%, transparent 38%),
+    linear-gradient(110deg, #fff 48%, #dfe7fb 50%);
   box-shadow: 0 6rpx 12rpx var(--shadow);
 }
+.box::before, .box::after {
+  content: ""; position: absolute; bottom: 96%; right: 47%; width: 23%; height: 26%;
+  border: 5rpx solid var(--primary); border-radius: 50% 90% 0 90%;
+}
+.box::after { left: 47%; transform: scaleX(-1); }
 .card-box { top: 22%; }
 .sheet-box { bottom: 9%; right: 21%; transform: scale(1.28); }
 .toys { bottom: 0; width: 274rpx; height: 152rpx; overflow: hidden; }
@@ -125,6 +132,8 @@
 }
 .sheet-scroll { display: block; max-height: 100vh; }
 .sheet-top {
+  order: -1;
+  margin: 0 -36rpx;
   height: 210rpx;
   padding: 60rpx 38rpx 0;
   background: linear-gradient(103deg, var(--mist), var(--horizon) 46%, var(--finish));
@@ -151,7 +160,11 @@
 .title { position: relative; font-size: 39rpx; line-height: 1.35; font-weight: 750; letter-spacing: -.6rpx; }
 .summary { position: relative; font-size: 26rpx; font-weight: 550; line-height: 1.5; margin-top: 11rpx; }
 .summary .amount { margin: 0 6rpx; }
-.content { padding: 0 36rpx calc(19rpx + env(safe-area-inset-bottom)); }
+.content { display: flex; flex-direction: column; padding: 0 36rpx calc(19rpx + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+.notice, .maintenance { padding: 18rpx 26rpx; background: var(--mist); color: var(--muted); font-size: 25rpx; }
+.notice { margin: 16rpx 0; border-radius: 16rpx; }
+.maintenance { text-align: center; margin-top: 20rpx; }
+.rates + .question { margin-top: 24rpx; }
 .question { font-size: 30rpx; font-weight: 700; line-height: 1.42; margin: 6rpx 0 18rpx; }
 .intent { display: flex; align-items: baseline; gap: 15rpx; font-size: 25rpx; font-weight: 500; line-height: 1.55; letter-spacing: -.3rpx; }
 .intent + .intent { margin-top: 13rpx; }
@@ -170,7 +183,7 @@
   font-size: 26rpx;
   font-weight: 550;
   line-height: 1.4;
-  white-space: nowrap;
+  white-space: normal;
 }
 .head { min-height: 66rpx; background: var(--mist); font-size: 23rpx; color: var(--muted); }
 .old { border-top: 1.5rpx solid var(--line); margin: 0 25rpx; padding: 0; }

@@ -126,6 +126,11 @@ func (s *Server) templatePublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	release, err := s.authService.MiniAdmin().PublishTemplate(r.Context(), body.Page, account.ID, body.Revision, body.Base)
+	if err == nil {
+		if entry, ok := miniadmin.TemplateEntry(body.Page); ok && entry.Feature == miniadmin.ShareRewardsID {
+			s.featureEvents.notify(entry.Feature)
+		}
+	}
 	templateResult(w, release, err)
 }
 

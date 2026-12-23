@@ -17,6 +17,7 @@ const PLACEMENTS = {
   "room-resume": ["home"],
   website: ["home"],
   "add-guide": ["home", "points"],
+  "share-rewards": ["home"],
   "game-history": ["profile"],
   feedback: ["profile"],
   "gift-ledger": ["discover", "recent"],

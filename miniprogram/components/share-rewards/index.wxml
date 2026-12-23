@@ -11,58 +11,68 @@
 
 <template name="share-button">
   <button class="send {{large ? 'share-next' : ''}}" open-type="{{ready ? 'share' : ''}}" data-share-reward="1"
-    bindtap="onShareTap" disabled="{{loading}}" hover-class="pressed" hover-start-time="0" hover-stay-time="90">
+    data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap"
+    disabled="{{loading}}" hover-class="pressed" hover-start-time="0" hover-stay-time="90">
     <view class="arrow" aria-hidden="true" />
-    <text>{{failed ? (expired ? '登录后分享' : '重新获取分享卡') : '分享给好友'}}</text>
+    <text>{{failed ? (expired ? region.login : region.retry) : region.label}}</text>
     <view class="glint" aria-hidden="true" />
   </button>
 </template>
 
-<view class="rewards {{shown ? motion : 'off'}}" style="{{skin.style}}">
-  <view class="friend-share {{rules ? 'paused' : ''}}">
-    <template is="reward-art" data="{{skin}}" />
-    <view class="invitation">每天最多领<text class="amount">2,100</text>积分</view>
-    <view class="actions">
-      <template is="share-button" data="{{ready, loading, failed, expired}}" />
-      <button class="learn" bindtap="openRules" hover-class="pressed" aria-label="查看积分规则">积分规则<view class="chevron" /></button>
+<view wx:if="{{tplReady && tpl}}" class="rewards {{motion}}" style="{{skin.style}}">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'shareCard'}}" class="friend-share {{rules ? 'paused' : ''}}">
+      <template is="reward-art" data="{{skin}}" />
+      <view class="invitation">{{region.title}}<text class="amount">2,100</text>{{region.unit}}</view>
+      <view class="actions">
+        <template is="share-button" data="{{region:tpl.sections.shareAction, ready, loading, failed, expired}}" />
+        <button class="learn" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}"
+          bindtap="handleTemplateTap" hover-class="pressed">{{region.label}}<view class="chevron" /></button>
+      </view>
     </view>
-  </view>
-
+  </block>
   <view wx:if="{{rules}}" class="mask" catchtap="closeRules" catchtouchmove="noop">
-    <view class="sheet" role="dialog" aria-label="分享领积分规则" catchtap="noop">
+    <view class="sheet" role="dialog" aria-label="{{tpl.sections.rulesHeader.title}}" catchtap="noop">
       <scroll-view class="sheet-scroll" scroll-y>
-        <view class="sheet-top">
-          <template is="reward-art" data="{{skin}}" />
-          <view class="grab" aria-hidden="true" />
-          <button class="close" catchtap="closeRules" aria-label="关闭" hover-class="pressed" />
-          <view class="title">分享领积分规则</view>
-          <view class="summary">每天最多领<text class="amount">2,100</text>积分</view>
-        </view>
         <view class="content">
-          <view class="question">怎样算邀请成功？</view>
-          <view class="intent"><text class="tag">好友已登录</text><text>点开你分享的卡片就算成功。</text></view>
-          <view class="intent"><text class="tag">好友未登录</text><text>点开卡片后，在本次访问中登录就算成功。</text></view>
-          <view class="rates">
-            <view class="rate head"><view>受邀好友</view><view class="middle">你可获得</view><view class="end">每日上限</view></view>
-            <view class="rate new">
-              <view>新用户<text class="detail">本次注册</text></view>
-              <view class="middle reward"><text class="points">+100</text>分 / 人</view>
-              <view class="end"><text class="cap">2,000</text>分</view>
+          <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+            <view wx:if="{{region.type === 'rulesHeader'}}" class="sheet-top">
+              <template is="reward-art" data="{{skin}}" />
+              <view class="grab" aria-hidden="true" />
+              <button class="close" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}"
+                bindtap="handleTemplateTap" aria-label="{{region.close}}" hover-class="pressed" />
+              <view class="title">{{region.title}}</view>
+              <view class="summary">{{tpl.sections.shareCard.title}}<text class="amount">2,100</text>{{tpl.sections.shareCard.unit}}</view>
             </view>
-            <view class="rate old">
-              <view>老用户<text class="detail">已有账号</text></view>
-              <view class="middle reward"><text class="points">+10</text>分 / 人</view>
-              <view class="end"><text class="cap">100</text>分</view>
+            <block wx:elif="{{region.type === 'inviteSuccess'}}">
+              <view class="question">{{region.title}}</view>
+              <view class="intent"><text class="tag">{{region.signed}}</text><text>{{region.signedText}}</text></view>
+              <view class="intent"><text class="tag">{{region.guest}}</text><text>{{region.guestText}}</text></view>
+            </block>
+            <view wx:elif="{{region.type === 'rewardRates'}}" class="rates">
+              <view class="rate head"><view>{{region.friend}}</view><view class="middle">{{region.gain}}</view><view class="end">{{region.limit}}</view></view>
+              <view class="rate new">
+                <view>{{region.newUser}}<text class="detail">{{region.newDetail}}</text></view>
+                <view class="middle reward"><text class="points">+100</text>分 / 人</view>
+                <view class="end"><text class="cap">2,000</text>分</view>
+              </view>
+              <view class="rate old">
+                <view>{{region.oldUser}}<text class="detail">{{region.oldDetail}}</text></view>
+                <view class="middle reward"><text class="points">+10</text>分 / 人</view>
+                <view class="end"><text class="cap">100</text>分</view>
+              </view>
             </view>
-          </view>
-          <view class="notes">
-            <view class="note">仅转发、游客浏览或打开自己的分享卡片均不计分。</view>
-            <view class="note">同一好友每天只计一次，积分发给最先邀请成功的人。</view>
-            <view class="note">两类奖励分开累计，按北京时间每天零点重置。</view>
-          </view>
-          <template is="share-button" data="{{ready, loading, failed, expired, large: true}}" />
+            <view wx:elif="{{region.type === 'rewardNotes'}}" class="notes">
+              <view class="note">{{region.excluded}}</view>
+              <view class="note">{{region.first}}</view>
+              <view class="note">{{region.reset}}</view>
+            </view>
+            <view wx:elif="{{region.type === 'notice'}}" class="notice">{{region.text}}</view>
+            <template wx:elif="{{region.type === 'shareAction'}}" is="share-button" data="{{region, ready, loading, failed, expired, large:true}}" />
+          </block>
         </view>
       </scroll-view>
     </view>
   </view>
 </view>
+<view wx:elif="{{tplMessage}}" class="maintenance" style="{{skin.style}}">分享领积分维护中，请稍后再试</view>

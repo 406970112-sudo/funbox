@@ -156,6 +156,8 @@
 }
 .pin-art .entry-icon, .entry-icon .art, .entry-picture { display: block; width: 100%; height: 100%; }
 .entry-icon--general .entry-picture { transform: scale(1.25); }
+.pin-art .entry-icon--share-rewards { display: flex; }
+.entry-icon--share-rewards .entry-picture { height: 80%; border-radius: 14rpx; }
 .entry-live {
   position: absolute;
   right: 0;

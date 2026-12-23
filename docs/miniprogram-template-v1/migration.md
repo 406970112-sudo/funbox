@@ -6,11 +6,13 @@
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
+首页的分享卡片和规则弹窗由 [`account.shareRewards`](../../backend/internal/miniadmin/pilots/account.shareRewards.json) 内嵌模板统一发布。组件 `components/share-rewards/index` 校验 `share-rewards` 的 `home` 权限。卡片与弹窗共用分享动作，模板可调整短文案、奖励表与成功条件的顺序以及提示。微信分享、主题动效、邀请归属和[积分发放](../../miniprogram/README.md#首页分享领积分)由本地及服务端负责。
+
 ## 主包 · 基础与反馈
 
 | 完整路由 | 模板标识 | 页面与区块 | 继续由本地代码或服务端负责 |
 |---|---|---|---|
-| `pages/index/index` | 原生 Tab | 首页。分区标题、工具组、推荐卡排序 | panel 活跃状态、常用工具偏好、扫码加入、恢复房间和弹层 |
+| `pages/index/index` | 原生 Tab | 首页。分区标题、工具组、推荐卡排序 | panel 活跃状态、常用工具偏好、恢复房间和弹层 |
 | `pages/discover/index` | 原生 Tab | 发现 Tab。分类区块、搜索提示、工具卡 | 搜索匹配、最近使用、入口过滤和订阅回收 |
 | `pages/profile/index` | 原生 Tab | 我的。菜单分组、记录区卡片和空态 | 账号切换、头像、未读刷新、工作台权限和跳转 |
 | `pages/profile-settings/index` | [`account.profile`](../../backend/internal/miniadmin/pilots/account.profile.json) | 资料。信息行、输入提示 | 微信头像选择、上传、昵称校验、退出清理 |
