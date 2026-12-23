@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../../utils/page-entry");
 const { adminPage, hasPermission, openPage, copy } = require("../utils/admin");
 
 const { THEME_LABELS, normalizeTheme } = require("../../../utils/theme");
@@ -124,6 +125,6 @@ adminPage({
     else this.openProfileSettings();
   },
   openProfileSettings() {
-    if (this.data.ready) wx.navigateTo({ url: "/pages/profile-settings/index" });
+    if (this.data.ready) navigateTo(wx, { url: "/pages/profile-settings/index" });
   },
 });

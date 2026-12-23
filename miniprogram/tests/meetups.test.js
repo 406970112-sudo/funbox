@@ -89,12 +89,17 @@ test("home and discover route to list, creation with login, and next event", t =
   const home = mount("pages/index");
   const open = create => home.openMeetups({ currentTarget: { dataset: { create } } });
   open(false);
+  assert.equal(nav.length, 0);
+  home.data.featureEntries = { meetups: "visible" };
+  open(false);
   open(true);
   storage.accessToken = "user";
   open(true);
   home.data.nextMeetup = { id };
   open(false);
-  mount("pages/discover").openMeetups();
+  const discover = mount("pages/discover");
+  discover.data.featureEntries = { meetups: "visible" };
+  discover.openMeetups();
   assert.deepEqual(nav.map(decodeURIComponent), [
     discoverPath("meetups") + "?from=home", "/pages/auth/index?mode=login&returnTo=/packages/meetups/create/index",
     "/packages/meetups/create/index", "/packages/meetups/detail/index?id=" + id, discoverPath("meetups"),

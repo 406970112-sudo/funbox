@@ -110,6 +110,9 @@ test("profile page loads current user details and opens the history entrance", a
   assert.ok(syncedAuth >= 1);
 
   page.openHistory();
+  assert.equal(navigations.length, 0);
+  page.data.featureEntries = { gameHistory: "visible" };
+  page.openHistory();
   assert.equal(navigations.length, 1);
   assert.equal(navigations[0].url, "/pages/game-history/index");
 });
@@ -166,7 +169,7 @@ test("the workbench entrance follows mini-program grants rather than the web rol
   }
 });
 
-test("returning to the same profile keeps its Workbench entrance during permission refresh", async t => {
+test("returning to the same profile hides Workbench while access is unconfirmed", async t => {
   accessToken = "returning-admin";
   currentUserError = null;
   currentUser = { id: "returning-user", displayName: "运营" };
@@ -181,11 +184,11 @@ test("returning to the same profile keeps its Workbench entrance during permissi
   assert.equal(page.data.showWorkbench, true);
 
   const returning = page.loadProfile();
-  assert.equal(page.data.showWorkbench, true);
+  assert.equal(page.data.showWorkbench, false);
   await Promise.resolve();
   requests[1].fail({ errMsg: "network down" });
   await returning;
-  assert.equal(page.data.showWorkbench, true);
+  assert.equal(page.data.showWorkbench, false);
 
   const denied = page.loadProfile();
   await Promise.resolve();
@@ -251,7 +254,8 @@ test("profile entry cards are compact white surfaces below the identity card", (
   assert.match(template, /wx:if="\{\{isLoggedIn\}\}" class="profile-card history-entry-card fb-card" bindtap="openHistory"/);
   assert.match(template, /aria-label="查看最近战绩，牌局与游戏"/);
   assert.match(template, /class="history-entry-title">最近战绩</);
-  assert.equal(require("../pages/game-history/index.json").navigationBarTitleText, "最近战绩");
+  assert.equal(require("../pages/game-history/index.json").navigationBarTitleText, "你的功能盒");
+  assert.equal(require("../utils/template-titles")["score.history"], "最近战绩");
   const art = "illustrations/history-entry.png";
   const page = fs.readFileSync(path.resolve(__dirname, "../pages/game-history/index.wxml"), "utf8");
   for (const view of [template, page]) assert.ok(view.includes('src="' + art + '"'));

@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "炸金花记分",
+  "navigationBarTitleText": "你的功能盒",
   "enablePullDownRefresh": true,
   "usingComponents": {
     "score-poster-sheet": "/components/score-poster-sheet/index"

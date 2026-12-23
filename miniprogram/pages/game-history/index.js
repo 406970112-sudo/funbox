@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { clearSession, getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getScoreErrorMessage, listScoreHistory } = require("../../utils/score-api");
@@ -6,7 +7,7 @@ const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
 const { buildHistoryItems, formatCNY } = require("../../utils/score-format");
 const { buildHistorySparkline } = require("../../utils/score-visuals");
 const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
-const { getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
+const { getFeatureEntriesSnapshot, onFeatureSnapshot } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
 function holdemPlacement() {
@@ -62,10 +63,16 @@ Page(withTemplate("score.history", {
       return;
     }
     this.unbindTheme = bindPageTheme(this);
+    this.stopHoldemEntry?.();
+    this.stopHoldemEntry = onFeatureSnapshot(() => {
+      const placement = this.data.matches.some(m => m.holdemID) ? holdemPlacement() : "";
+      if (this.data.holdemPlacement !== placement) this.setData({ holdemPlacement: placement });
+    });
     return this.loadPage(this.data.page || 1);
   },
 
   onHide() {
+    this.stopHoldemEntry?.();
     this.stopHistory();
     this.requestID = (this.requestID || 0) + 1;
     this.unbindTheme?.();
@@ -188,7 +195,7 @@ Page(withTemplate("score.history", {
     if (match?.holdemID) {
       const from = holdemPlacement();
       if (!from) return this.setData({ holdemPlacement: "" });
-      return wx.navigateTo({ url: require("../../utils/holdem-link").PAGE + "?from=" + from + "&statement=" + encodeURIComponent(match.holdemID) });
+      return navigateTo(wx, { url: require("../../utils/holdem-link").PAGE + "?from=" + from + "&statement=" + encodeURIComponent(match.holdemID) });
     }
     const hasBoard = ["gomoku", "xiangqi"].includes(match?.gameType) && match.moves.length;
     if (!match?.statement && !hasBoard) return;
@@ -245,7 +252,7 @@ Page(withTemplate("score.history", {
     if (!room || this._opening || this.data.loading || !this._historyToken || this._historyToken !== getAccessToken()) return;
     this._opening = true;
     const page = room.gameType === "zhajinhua" ? "poker-room" : "room";
-    wx.navigateTo({
+    navigateTo(wx, {
       url: "/pages/score/" + page + "/index?roomId=" + encodeURIComponent(room.id) + "&identity=account",
       fail: () => {
         this._opening = false;

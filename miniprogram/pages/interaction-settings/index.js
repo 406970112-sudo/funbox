@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { getInteractionPreferences, setInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { getThemeState, watchTheme, applyNavigationBarTheme } = require("../../utils/theme");
@@ -69,7 +70,7 @@ Page(withTemplate("account.preferences", {
   },
 
   openThemeSettings() {
-    wx.navigateTo({ url: "/pages/theme-settings/index" });
+    navigateTo(wx, { url: "/pages/theme-settings/index" });
   },
 
   selectLevel(event) {

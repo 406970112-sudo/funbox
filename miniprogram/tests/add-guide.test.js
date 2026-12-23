@@ -331,6 +331,9 @@ test("points checks on return, retries a failed request and ignores a late credi
 
 test("a policy change during the guide prevents late callbacks and further observations", async t => {
   const g = mount(t);
+  const events = require("../utils/entry-events");
+  events.show();
+  t.after(events.hide);
   await g.ready();
   g.tap();
   g.state.added = true;

@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const {
   listNotebookBooks,
@@ -48,15 +50,31 @@ Page(withTemplate("notes.search", {
   onLoad() {
     this._active = true;
     this._searchTimer = null;
-    this.setData({ isLoggedIn: Boolean(getAccessToken()) });
+    this._accountToken = getAccessToken();
+    this.setData({ isLoggedIn: Boolean(this._accountToken) });
   },
 
   onShow() {
     this._active = true;
-    const loggedIn = Boolean(getAccessToken());
-    const changed = loggedIn !== this.data.isLoggedIn;
+    const token = getAccessToken();
+    const loggedIn = Boolean(token);
+    const changed = token !== this._accountToken;
+    if (changed) this.onAccessRevoked();
+    this._accountToken = token;
     this.setData({ isLoggedIn: loggedIn, motionClass: motionClass?.() || "" });
     if (loggedIn) this.loadReference(changed);
+  },
+
+  onAccessRevoked() {
+    clearTimeout(this._searchTimer);
+    this._generation = (this._generation || 0) + 1;
+    finishSheetClose(this);
+    this.setData({
+      loading: false, error: "", query: "", books: [], tags: [], results: [], referenceNotes: [],
+      activeBookId: "all", activeBookName: "", activeTag: "", favoriteOnly: false, filterCount: 0,
+      draftBookId: "all", draftTag: "", draftFavoriteOnly: false, filterOpen: false,
+      resultCount: 0, hasSearched: false, hasEncryptedNotes: false,
+    });
   },
 
   onHide() {
@@ -233,24 +251,24 @@ Page(withTemplate("notes.search", {
   openNote(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
-    wx.navigateTo({ url: `/packages/notebook/detail/index?id=${encodeURIComponent(id)}` });
+    navigateTo(wx, { url: `/packages/notebook/detail/index?id=${encodeURIComponent(id)}` });
   },
 
   manageBooks() {
-    wx.navigateTo({ url: "/packages/notebook/books/index" });
+    navigateTo(wx, { url: "/packages/notebook/books/index" });
   },
 
   createNote() {
     if (!this.data.isLoggedIn) {
-      wx.navigateTo({ url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/index/index")}` });
+      navigateTo(wx, { url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement("/packages/notebook/index/index", this._tplPlacement))}` });
       return;
     }
     const bookId = this.data.activeBookId === "all" ? "" : this.data.activeBookId;
-    wx.navigateTo({ url: `/packages/notebook/editor/index${bookId ? `?bookId=${encodeURIComponent(bookId)}` : ""}` });
+    navigateTo(wx, { url: `/packages/notebook/editor/index${bookId ? `?bookId=${encodeURIComponent(bookId)}` : ""}` });
   },
 
   openLogin() {
-    wx.navigateTo({ url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/search/index")}` });
+    navigateTo(wx, { url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement("/packages/notebook/search/index", this._tplPlacement))}` });
   },
 
   retry() {

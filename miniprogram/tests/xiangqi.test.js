@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const { PNG } = require("pngjs");
 const { captureCodes } = require("./board-qr");
 const { defaults, catalog } = require("../utils/template-contract");
-const { getFeatureEntriesSnapshot } = require("../utils/feature-entries");
+const { getFeatureEntriesSnapshot, resolveTemplateEntry } = require("../utils/feature-entries");
 const { searchTools, discoverPath, getRecentTools } = require("../utils/discover-entries");
 const { manualJoinMethods, manualJoinData } = require("../utils/manual-join");
 const { getRecentScoreRoom } = require("../utils/score-session");
@@ -37,8 +37,16 @@ function mount(t, opts = {}) {
       requests.push(o);
       if (o.url.endsWith("/features")) {
         o.success({ statusCode: 200, data: { viewerRole: storage.get("accessToken") ? "normal" : "", features: [feature,history] } });
-      } else if (o.url.includes("/templates/")) {
-        o.success({ statusCode: 200, data: { pageKey: key, revision: 3, contract: 3, actions: [], spec } });
+      } else if (o.url.includes("/page-entry/game.xiangqi?")) {
+        const placement = new URL(o.url).searchParams.get("placement");
+        if (!feature.enabled || !feature.visiblePlacements.includes(placement)) {
+          o.success({ statusCode: 403, data: { error: "mini_feature_restricted" } });
+        } else if (feature.maintenance) {
+          o.success({ statusCode: 503, data: { error: "mini_feature_maintenance" } });
+        } else {
+          o.success({ statusCode: 200, data: { access: "visible", features: [feature, history],
+            viewerRole: storage.get("accessToken") ? "normal" : "", pageKey: key, revision: 3, contract: 3, actions: [], spec } });
+        }
       } else if (o.url.endsWith("/theme")) o.success({ statusCode: 200, data: {} });
       else if (o.data.action === "guest") o.success({ statusCode: 200, data: { key: "guest" } });
       else if (o.url.includes("/xiangqi?")) controller.reply?.(o);
@@ -387,6 +395,7 @@ test("页面模板支持管理端编辑并发布，入口管理分别控制首�
   assert.equal(item.placementLabel,"首页输码和回桌 · 发现 · 最近使用");
   await page.onShow();
   assert.equal(page.data.tplReady,false);
+  assert.equal(await resolveTemplateEntry("xiangqi","home",false),"visible");
   assert.equal(getFeatureEntriesSnapshot("home").entries.xiangqi,"visible");
   assert.equal(getFeatureEntriesSnapshot("discover").entries.xiangqi,"hidden");
   assert.equal(getFeatureEntriesSnapshot("recent").entries.xiangqi,"hidden");
@@ -395,7 +404,7 @@ test("页面模板支持管理端编辑并发布，入口管理分别控制首�
   assert.equal(page.data.tplReady,true);
   assert.equal(getFeatureEntriesSnapshot("home").entries.xiangqi,"hidden");
   assert.equal(getFeatureEntriesSnapshot("recent").entries.xiangqi,"visible");
-  assert.ok(requests.some(o=>o.url.includes("/templates/game.xiangqi?") && o.url.includes("contract=3")));
+  assert.ok(requests.some(o=>o.url.includes("/page-entry/game.xiangqi?placement=discover&contract=3")));
   const revisions = [{revision:1,spec:defaults[key],cover:""}];
   const releases = [{releaseId:1,revision:1}];
   const view = await studio.open(null,key,1,{revisions,releases});

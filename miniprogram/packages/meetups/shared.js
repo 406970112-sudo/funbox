@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { API, ROOT, chinaTime } = require("../../utils/meetup-entry");
 const { getAccessToken, clearSession } = require("../../utils/auth");
 const { API_BASE_URL } = require("../../config/index");
@@ -80,18 +81,19 @@ function display(m) {
 }
 
 function loginTo(path) {
-  wx.navigateTo({ url: "/pages/auth/index?mode=login&returnTo=" + encodeURIComponent(path) });
+  navigateTo(wx, { url: "/pages/auth/index?mode=login&returnTo=" + encodeURIComponent(path) });
 }
 
-function themedPage(definition) {
+function themedPage(definition, { recordOnShow = true } = {}) {
   return {
     ...definition,
     data: { ...getInitialPageThemeData(), snowPaused: false, ...definition.data },
     onShow() {
       this.visible = true;
+      this.visit = (this.visit || 0) + 1;
       this.setData({ snowPaused: false });
       this.stopTheme = bindPageTheme(this);
-      recordRecentTool("meetups");
+      if (recordOnShow) recordRecentTool("meetups");
       if (definition.onShow) return definition.onShow.call(this);
     },
     onHide() {

@@ -17,6 +17,8 @@ function setup() {
   };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../packages/notebook/index/index.js'), 'utf8'), {
     require(id) {
+      if (id.endsWith("/page-entry")) return require("../utils/page-entry");
+      if (id.endsWith("/template-share")) return require("../utils/template-share");
       if (id.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (id === '../utils/notebook-api') return api;
       if (id === '../utils/notebook-format') return format;

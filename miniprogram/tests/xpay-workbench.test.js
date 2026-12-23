@@ -63,9 +63,12 @@ test("real workbench template routes to payment settings, checks current permiss
       let data;
       if (path.endsWith("/session")) data = { permissions, owner, userId: token };
       else if (path.endsWith("/summary")) data = { summary: {paymentState:"verify",activeProducts:0} };
-      else if (path.startsWith("/miniprogram/templates/")) {
+      else if (path.startsWith("/miniprogram/page-entry/")) {
         const key = path.split("/").pop();
-        data = {pageKey:key,revision:1,...validate(key,defaults[key])};
+        if (!owner && key === "admin.xpay" && !permissions.includes("payments.manage")) {
+          return o.success({statusCode:403,data:{error:"mini_admin_forbidden"}});
+        }
+        data = {access:"visible",session:{permissions,owner,userId:token},pageKey:key,revision:1,...validate(key,defaults[key])};
       } else if (path === "/mini-admin/xpay") {
         paymentRequests++;
         data = { configured:true,offerId:"1450774799",verifiedAt:0,products:[],revision:1 };

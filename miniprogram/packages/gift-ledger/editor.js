@@ -3,11 +3,11 @@ const { ledgerPage, open, toast } = require("./session");
 const { reasons, giftReferences, today, dateLabel, parseFen, decorate, recordView, limit } = require("./model");
 
 Page(withTemplate("ledger.entry", ledgerPage({
+  editTitle: "编辑记录",
   data: { presets: [200, 500, 600, 1000], reasons, giftReferences, sheet: "", custom: "" },
   init(params) {
     const existing = this.ledger.state.records.find(item => item.id === Number(params.id));
     if (params.id && !existing) { this.setData({ missing: true }); return; }
-    if (existing) wx.setNavigationBarTitle({ title: "编辑记录" });
     this.reset(existing || this.ledger.defaults || {});
     this.ledger.defaults = null;
   },

@@ -62,14 +62,14 @@ async function setNotebookPassword(action, current, newPassword) {
   return result.security || {};
 }
 
-async function unlockNotebook(password) {
+async function unlockNotebook(password, current = () => true) {
   const result = await request({
     path: "/notebook/security/unlock",
     method: "POST",
     auth: true,
     data: { password },
   });
-  setUnlockSession(result.unlockToken, result.expiresInSeconds);
+  if (current()) setUnlockSession(result.unlockToken, result.expiresInSeconds);
   return result;
 }
 
@@ -140,22 +140,24 @@ async function getNotebookNote(id) {
   return result.note;
 }
 
-async function createNotebookNote(data) {
+async function createNotebookNote(data, onTask) {
   const result = await request({
     path: "/notebook/notes",
     method: "POST",
     auth: true,
+    onTask,
     data,
     header: unlockHeader(),
   });
   return result.note;
 }
 
-async function updateNotebookNote(id, data) {
+async function updateNotebookNote(id, data, onTask) {
   const result = await request({
     path: `/notebook/notes/${encodeURIComponent(id)}`,
     method: "PATCH",
     auth: true,
+    onTask,
     data,
     header: unlockHeader(),
   });

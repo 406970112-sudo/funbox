@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
@@ -293,7 +295,7 @@ Page(withTemplate("meme.library", {
       if (!q || this._openingSearch) return;
       // Keep this exact ranking and scroll offset in the native page stack.
       this._openingSearch = true;
-      wx.navigateTo({
+      navigateTo(wx, {
         url: '/packages/meme/library/index?tab=all&fromRanking=1&q=' + encodeURIComponent(q),
         success: () => this.setData({q:'', searches:this.client.searches()}),
         fail: () => wx.showToast({title:'暂时无法打开搜索，请稍后重试',icon:'none'}),
@@ -546,7 +548,7 @@ Page(withTemplate("meme.library", {
     if (this._suppressTap && this._suppressTap.id === e.currentTarget.dataset.id && Date.now() < this._suppressTap.until) {this._suppressTap = null; return;}
     const item = this.data.items.find(x => x.id === e.currentTarget.dataset.id);
     if (item && item.unavailable) return;
-    wx.navigateTo({
+    navigateTo(wx, {
       url: '/packages/meme/detail/index?id=' + encodeURIComponent(e.currentTarget.dataset.id)
     });
   },
@@ -626,7 +628,7 @@ Page(withTemplate("meme.library", {
     }
   },
   login() {
-    wx.navigateTo({
+    navigateTo(wx, {
       url: '/pages/auth/index'
     });
   },
@@ -645,12 +647,12 @@ Page(withTemplate("meme.library", {
   onShareAppMessage() {
     if (this.data.mode === 'online') return {
       title: '你的功能盒 · 联网搜图',
-      path: '/packages/meme/library/index?mode=online&q=' + encodeURIComponent(this.data.q),
+      path: withPlacement('/packages/meme/library/index?mode=online&q=' + encodeURIComponent(this.data.q), this._tplPlacement),
       imageUrl: shareCover("tools")
     };
     return {
       title: this.data.categoryTitle ? this.data.categoryTitle + ' · 表情包' : '你的功能盒 · 表情包',
-      path: '/packages/meme/library/index?category=' + encodeURIComponent(this.data.category) + '&title=' + encodeURIComponent(this.data.categoryTitle) + '&q=' + encodeURIComponent(this.data.q),
+      path: withPlacement('/packages/meme/library/index?category=' + encodeURIComponent(this.data.category) + '&title=' + encodeURIComponent(this.data.categoryTitle) + '&q=' + encodeURIComponent(this.data.q), this._tplPlacement),
       imageUrl: shareCover("tools")
     };
   },

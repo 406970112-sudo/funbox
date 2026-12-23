@@ -1,7 +1,8 @@
+const { navigateTo } = require("./page-entry");
 const { bindPageTheme, getInitialPageThemeData } = require("./theme");
 const { dismissSheet, finishSheetClose } = require("./sheet-motion");
 const { motionClass } = require("./ui-motion");
-const { getFeatureEntriesSnapshot, canOpenFeatureEntry } = require("./feature-entries");
+const { getFeatureEntriesSnapshot, canOpenFeatureEntry, onFeatureSnapshot } = require("./feature-entries");
 const { recordRecentTool } = require("./discover-entries");
 const { roomCreateMethods } = require("./room-create");
 const { getStoredUser } = require("./auth");
@@ -63,6 +64,10 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       if (this.active) return;
       this.active = true;
       this.epoch++;
+      this.stopHistoryEntry = onFeatureSnapshot(() => {
+        const historyEntry = getFeatureEntriesSnapshot("profile").entries.gameHistory;
+        if (this.active && historyEntry !== this.data.historyEntry) this.setData({ historyEntry });
+      });
       this.unbind = bindPageTheme(this);
       recordRecentTool(gameId);
       const api = this.game?.code && this.api?.walletPinned?.() ? this.api : session(this._tplPlacement, gameId);
@@ -108,6 +113,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       this.pauseTime = 0;
     },
     onHide() {
+      this.stopHistoryEntry?.();
       this.hideProps();
       this.saveLocal();
       this.active = false;
@@ -138,7 +144,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
     },
     openHistory() {
       if (!canOpenFeatureEntry(this.data.historyEntry)) return;
-      wx.navigateTo({ url: "/pages/game-history/index?game=games" });
+      navigateTo(wx, { url: "/pages/game-history/index?game=games" });
     },
     saveLocal() {
       try { saveProgress(this.api, this.game, Date.now()); }
@@ -168,7 +174,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       }, 2000);
     },
     openAuth() {
-      if (!this.data.busy) wx.navigateTo({ url: "/pages/auth/index" });
+      if (!this.data.busy) navigateTo(wx, { url: "/pages/auth/index" });
     },
     switchMode(e) {
       const tab = e.currentTarget.dataset.mode;
@@ -265,7 +271,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
         success: res => {
           const link = links.inviteFrom(res.path || res.result);
           if (!link) return this.toast("请扫描" + gameTitle + "房间邀请码");
-          wx.navigateTo({ url: links.invitePath(link.invite, link.from) });
+          navigateTo(wx, { url: links.invitePath(link.invite, link.from) });
         },
         fail: err => { if (!/cancel/.test(err.errMsg)) this.toast("扫码失败，请重试"); },
       });

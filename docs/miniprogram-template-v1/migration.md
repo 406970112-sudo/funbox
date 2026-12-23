@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-55 条路由中，首页、发现和我的三个底部导航页保持原生。其余 52 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+56 条路由中，首页、发现和我的三个底部导航页保持原生。其余 53 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -60,6 +60,7 @@
 | 完整路由 | 模板标识 | 页面与区块 | 继续由本地代码或服务端负责 |
 |---|---|---|---|
 | `packages/admin/workbench/index` | [`admin.workbench`](../../backend/internal/miniadmin/pilots/admin.workbench.json) | 工作台。摘要和已授权模块排序 | adminPage、权限过滤、角标和固定管理导航 |
+| `packages/admin/props/index` | [`admin.props`](../../backend/internal/miniadmin/pilots/admin.props.json) | 互动道具。当前配置与选择区块 | props.manage 校验、选择与保存 |
 | `packages/admin/xpay/index` | [`admin.xpay`](../../backend/internal/miniadmin/pilots/admin.xpay.json) | 微信虚拟支付。凭据、推送与商品区块 | 管理权限、凭据校验和保存 |
 | `packages/admin/templates/index` | [`admin.templates`](../../backend/internal/miniadmin/pilots/admin.templates.json) | 页面模板。源码、预览、对比和版本 | 原生管理入口、授权、冲突校验和发布确认 |
 | `packages/admin/users/index` | [`admin.users`](../../backend/internal/miniadmin/pilots/admin.users.json) | 用户列表。搜索、角色筛选、行与加载更多 | users.read 校验、查询、脱敏和详情跳转 |
@@ -71,7 +72,7 @@
 | `packages/admin/theme/index` | [`admin.theme`](../../backend/internal/miniadmin/pilots/admin.theme.json) | 主题管理。复用主题样例 | 本地主题兼容、预览、版本和发布确认 |
 | `packages/admin/grants/index` | [`admin.grants`](../../backend/internal/miniadmin/pilots/admin.grants.json) | 管理员授权。复用审计记录行 | 所有者校验、授权、撤销、权限变更与审计 |
 
-管理页的模板只能由小程序负责人编辑、发布与恢复。每次访问先校验工作台权限，模板服务故障时可通过内置布局进入工作台。
+管理页的模板只能由小程序负责人编辑、发布与恢复。每次访问由服务端校验工作台权限后返回会话和模板。无法确认时隐藏管理内容，允许重试。
 
 ## 表情包、笔记本和发现分包
 

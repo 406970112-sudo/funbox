@@ -507,19 +507,30 @@ func (s *Store) PublishTemplate(ctx context.Context, key, author string, revisio
 }
 
 func (s *Store) PublishedTemplate(ctx context.Context, key string, maxContract int) (TemplateRevision, int, error) {
+	return s.PublishedTemplateSince(ctx, key, maxContract, 0)
+}
+
+// PublishedTemplateSince returns only release metadata if the caller already
+// has the immutable revision. Always select the latest compatible publication
+// before comparing versions, so a draft cannot affect the result.
+func (s *Store) PublishedTemplateSince(ctx context.Context, key string, maxContract, knownRevision int) (TemplateRevision, int, error) {
 	var r TemplateRevision
-	var release, revision int
+	var release int
 	if _, ok := TemplateEntry(key); !ok {
 		return r, 0, ErrTemplateMissing
 	}
-	err := s.db.QueryRowContext(ctx, "SELECT release,revision FROM mini_template_releases WHERE page=? AND contract<=? ORDER BY release DESC LIMIT 1", key, maxContract).Scan(&release, &revision)
+	err := s.db.QueryRowContext(ctx, "SELECT release,revision,contract FROM mini_template_releases WHERE page=? AND contract<=? ORDER BY release DESC LIMIT 1", key, maxContract).Scan(&release, &r.Revision, &r.Contract)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, 0, ErrTemplateIncompatible
 	}
 	if err != nil {
 		return r, 0, err
 	}
-	r, err = scanRevision(s.db.QueryRowContext(ctx, selectRevision+" AND revision=?", key, revision))
+	if knownRevision > 0 && knownRevision == r.Revision {
+		r.Page = key
+		return r, release, nil
+	}
+	r, err = scanRevision(s.db.QueryRowContext(ctx, selectRevision+" AND revision=?", key, r.Revision))
 	if err == nil && r.Contract > maxContract {
 		return TemplateRevision{}, 0, ErrTemplateIncompatible
 	}

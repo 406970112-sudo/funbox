@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="/templates/note-art.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="notebook-page {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="notebook-page {{motionClass}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>

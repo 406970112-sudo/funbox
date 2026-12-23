@@ -28,15 +28,16 @@ function fixture(t) {
   const layout = validate(key, template, false)
   let next,
     broken = ''
-  global.wx = {
+  const wechat = {
     getStorageSync: (key) => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, structuredClone(value)),
     request({ url, success }) {
       requests.push(url)
-      const data = url.endsWith('/features')
-        ? { viewerRole: '', features: [policy] }
-        : { pageKey: key, spec: template, revision: 1, actions: layout.actions, contract: layout.contract }
-      success({ statusCode: 200, data })
+      const snapshot = { viewerRole: '', features: [policy] }
+      if (url.endsWith('/features')) return success({ statusCode: 200, data: snapshot })
+      if (policy.maintenance) return success({ statusCode: 503, data: { error: 'mini_feature_maintenance' } })
+      success({ statusCode: 200, data: { ...snapshot, access: 'visible', pageKey: key,
+        spec: template, revision: 1, actions: layout.actions, contract: layout.contract } })
     },
     getWindowInfo() {
       return { windowWidth: 360, windowHeight: 727, screenHeight: 812, safeArea: { bottom: 785 } }
@@ -90,6 +91,7 @@ function fixture(t) {
       return socket
     }
   }
+  global.wx = wechat
   const media = require('../utils/online-assets')
   t.mock.method(media, 'loadAsset', async (key) => {
     assets.push(key)
@@ -107,6 +109,8 @@ function fixture(t) {
   }
   require(file)
   t.after(() => {
+    // Paired scenarios mount more than one fixture. Unload against its own host.
+    global.wx = wechat
     for (const page of pages) page.onUnload()
     for (const path of reload) delete require.cache[path]
     delete global.Page
@@ -196,7 +200,7 @@ test('僵尸分享链接被维护拦截时不下载、不建房，恢复后使�
   await p.retryTemplate()
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(p.data.tpl.sections.entry.friend, '和朋友出发')
-  assert.ok(f.requests.some((url) => url.includes('game.zombie?placement=home&contract=3')))
+  assert.ok(f.requests.some((url) => url.includes('/page-entry/game.zombie?placement=home&contract=3')))
   assert.equal(p.data.loaded, true)
   assert.equal(f.sockets.length, 1)
   const [s] = f.sockets

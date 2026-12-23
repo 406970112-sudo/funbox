@@ -1,3 +1,4 @@
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const { getHolidayView, watchHolidayCalendar } = require("../../../utils/holiday-calendar");
@@ -279,7 +280,7 @@ Page(withTemplate("tools.holidays", {
       : "节假日倒计时 · 查看全年放假与调休";
     return {
       title,
-      path: "/packages/discover/holidays/index",
+      path: withPlacement("/packages/discover/holidays/index", this._tplPlacement),
       imageUrl: shareCover("tools"),
     };
   },

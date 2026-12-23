@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view wx:if="{{tplReady && tpl}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
   <block wx:else>

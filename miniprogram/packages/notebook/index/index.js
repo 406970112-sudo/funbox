@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const { returnToTab } = require("../../../utils/tab-navigation");
 const { shareCover } = require("../../../utils/online-assets");
@@ -67,7 +69,22 @@ Page(withTemplate("notes.home", {
     if (token) return this.loadNotes();
   },
 
+  onAccessRevoked() {
+    this.resetNotes();
+    this.updateView({ userName: "", isLoggedIn: false });
+  },
+
+  securityAction() {
+    const token = getAccessToken();
+    const revision = this._securityRevision;
+    return () => this._active && this._securityRevision === revision && token === getAccessToken();
+  },
+
   onHide() {
+    this._securityRevision = (this._securityRevision || 0) + 1;
+    if (this.data.securityBusy) this.updateView({
+      securityBusy: false, securityPassword: "", securityConfirmPassword: "", securityNewPassword: "",
+    });
     finishSheetClose(this);
     this._active = false;
     this._generation = (this._generation || 0) + 1;
@@ -87,6 +104,7 @@ Page(withTemplate("notes.home", {
 
   // Cache is scoped to this page instance and the current login session.
   resetNotes() {
+    this._securityRevision = (this._securityRevision || 0) + 1;
     this._hasLoadedNotes = false;
     this._notes = [];
     this._generation = (this._generation || 0) + 1;
@@ -193,17 +211,17 @@ Page(withTemplate("notes.home", {
   },
 
   openLogin() {
-    wx.navigateTo({
-      url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/index/index")}`,
+    navigateTo(wx, {
+      url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement("/packages/notebook/index/index", this._tplPlacement))}`,
     });
   },
 
   manageBooks() {
-    wx.navigateTo({ url: "/packages/notebook/books/index" });
+    navigateTo(wx, { url: "/packages/notebook/books/index" });
   },
 
   openSearch() {
-    wx.navigateTo({ url: "/packages/notebook/search/index" });
+    navigateTo(wx, { url: "/packages/notebook/search/index" });
   },
 
   openSecurity() {
@@ -266,17 +284,20 @@ Page(withTemplate("notes.home", {
   },
 
   async submitSecurityUnlock() {
-    if (this.data.securityBusy) return;
+    const current = this.securityAction();
+    if (this.data.securityBusy || !current()) return;
     if (!this.data.securityPassword) {
       this.setData({ securityError: "请输入笔记密码" });
       return;
     }
     this.setData({ securityBusy: true, securityError: "" });
     try {
-      await unlockNotebook(this.data.securityPassword);
+      await unlockNotebook(this.data.securityPassword, current);
+      if (!current()) return;
       await this.loadNotes();
-      if (this._active) this.setData({ securityBusy: false, showSecuritySheet: false, securityMode: "summary", securityPassword: "" });
+      if (current()) this.setData({ securityBusy: false, showSecuritySheet: false, securityMode: "summary", securityPassword: "" });
     } catch (error) {
+      if (!current()) return;
       if (isNotebookUnauthorized(error)) {
         clearSession();
         this.setData({ isLoggedIn: false, securityBusy: false, showSecuritySheet: false });
@@ -287,7 +308,8 @@ Page(withTemplate("notes.home", {
   },
 
   async submitPasswordChange() {
-    if (this.data.securityBusy) return;
+    const current = this.securityAction();
+    if (this.data.securityBusy || !current()) return;
     const next = this.data.securityNewPassword;
     if (!this.data.securityPassword) {
       this.setData({ securityError: "请输入当前密码" });
@@ -304,9 +326,11 @@ Page(withTemplate("notes.home", {
     this.setData({ securityBusy: true, securityError: "" });
     try {
       await setNotebookPassword("change", this.data.securityPassword, next);
-      await unlockNotebook(next);
+      if (!current()) return;
+      await unlockNotebook(next, current);
+      if (!current()) return;
       await this.loadNotes();
-      if (this._active) {
+      if (current()) {
         this.setData({
           securityBusy: false,
           showSecuritySheet: false,
@@ -318,6 +342,7 @@ Page(withTemplate("notes.home", {
         wx.showToast({ title: "密码已更新", icon: "success" });
       }
     } catch (error) {
+      if (!current()) return;
       if (isNotebookUnauthorized(error)) {
         clearSession();
         this.setData({ isLoggedIn: false, securityBusy: false, showSecuritySheet: false });
@@ -328,13 +353,16 @@ Page(withTemplate("notes.home", {
   },
 
   async lockSecurity() {
-    if (this.data.securityBusy) return;
+    const current = this.securityAction();
+    if (this.data.securityBusy || !current()) return;
     this.setData({ securityBusy: true });
     try {
       await lockNotebook();
-      if (this._active) this.setData({ securityUnlocked: false, securityBusy: false });
+      if (!current()) return;
+      this.setData({ securityUnlocked: false, securityBusy: false });
       wx.showToast({ title: "已上锁", icon: "none" });
     } catch (error) {
+      if (!current()) return;
       this.setData({ securityBusy: false });
       if (isNotebookUnauthorized(error)) clearSession();
       else wx.showToast({ title: notebookErrorMessage(error), icon: "none" });
@@ -342,20 +370,24 @@ Page(withTemplate("notes.home", {
   },
 
   resetEncryption() {
+    const current = this.securityAction();
     wx.showModal({
       title: "清空所有加密笔记？",
       content: "此操作会永久删除全部加密笔记和附件，普通笔记不受影响。忘记密码时使用。",
       confirmText: "永久删除",
       confirmColor: "#c74d38",
       success: async result => {
-        if (!result.confirm) return;
+        if (!result.confirm || !current()) return;
         this.setData({ securityBusy: true, securityError: "" });
         try {
           await resetNotebookEncryption();
+          if (!current()) return;
           await this.loadNotes();
-          if (this._active) this.setData({ securityBusy: false, showSecuritySheet: false, securityMode: "summary" });
+          if (!current()) return;
+          this.setData({ securityBusy: false, showSecuritySheet: false, securityMode: "summary" });
           wx.showToast({ title: "已清空加密笔记", icon: "none" });
         } catch (error) {
+          if (!current()) return;
           if (isNotebookUnauthorized(error)) {
             clearSession();
             this.setData({ isLoggedIn: false, securityBusy: false, showSecuritySheet: false });
@@ -373,13 +405,13 @@ Page(withTemplate("notes.home", {
       return;
     }
     const bookId = this.data.activeBookId === "all" ? "" : this.data.activeBookId;
-    wx.navigateTo({ url: `/packages/notebook/editor/index${bookId ? `?bookId=${encodeURIComponent(bookId)}` : ""}` });
+    navigateTo(wx, { url: `/packages/notebook/editor/index${bookId ? `?bookId=${encodeURIComponent(bookId)}` : ""}` });
   },
 
   openNote(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
-    wx.navigateTo({ url: `/packages/notebook/detail/index?id=${encodeURIComponent(id)}` });
+    navigateTo(wx, { url: `/packages/notebook/detail/index?id=${encodeURIComponent(id)}` });
   },
 
   openProfile() {
@@ -395,7 +427,7 @@ Page(withTemplate("notes.home", {
   onShareAppMessage() {
     return {
       title: "你的功能盒 · 轻便笔记本，清单与灵感随手记",
-      path: "/packages/notebook/index/index",
+      path: withPlacement("/packages/notebook/index/index", this._tplPlacement),
       imageUrl: shareCover("home"),
     };
   },
@@ -403,7 +435,7 @@ Page(withTemplate("notes.home", {
   onShareTimeline() {
     return {
       title: "你的功能盒 · 轻便笔记本，清单与灵感随手记",
-      query: "",
+      query: withPlacement("", this._tplPlacement),
       imageUrl: shareCover("home"),
     };
   },

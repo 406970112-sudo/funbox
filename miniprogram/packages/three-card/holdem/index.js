@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData } = require("../../../utils/theme");
 const { roomCreateMethods } = require("../../../utils/room-create");
@@ -30,7 +31,7 @@ Page(withTemplate("game.holdem", {
   noop() {},
   enterVoice() { this.dismiss(); this.voiceRoom(); },
   cancelLeave() { if (this.data.vote) this.openSheet("poll"); else this.dismiss(); },
-  openAuth() { wx.navigateTo({ url: "/pages/auth/index?mode=login" }); },
+  openAuth() { navigateTo(wx, { url: "/pages/auth/index?mode=login" }); },
   goHome() { if (!this.data.busy) wx.reLaunch({ url: "/pages/index/index" }); },
   copy(e) { wx.setClipboardData({ data: this.data[dataOf(e).key] }); },
   setCreateField(field, value) {
@@ -72,7 +73,7 @@ Page(withTemplate("game.holdem", {
       if (!this.live(seq)) return;
       const link = inviteFrom(res.path || res.result);
       if (!link) return toast("请扫描德州扑克房间码");
-      wx.navigateTo({ url: invitePath(link.invite, link.from) });
+      navigateTo(wx, { url: invitePath(link.invite, link.from) });
     } });
   },
   editInviteName(e) { this.setData({ inviteName: e.detail.value }); },

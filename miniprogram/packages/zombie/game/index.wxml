@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="z-page">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady ? '' : 'display:none!important'}}" class="z-page">
   <canvas id="street" type="2d" class="world {{scene !== 'play' ? 'covered' : ''}}" style="width:{{box.w}}px;height:{{box.h}}px;margin-top:{{-box.bottom/2}}px" disable-scroll="{{true}}"
     bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel" />
   <scroll-view wx:if="{{scene !== 'play'}}" class="lobby" scroll-y enhanced show-scrollbar="{{false}}">

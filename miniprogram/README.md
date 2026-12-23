@@ -297,7 +297,9 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 
 「入口管理 → 最近变更」按最后一次成功发布的顺序从新到旧排列，每个入口只显示一次。开启、关闭、调整展示位置、开放对象和维护状态都会计入。所有有入口管理权限的管理员共用这份记录。先部署 Go 后端再发布小程序，即可查看已有变更。
 
-「页面模板」覆盖首页、发现、我的以外的 52 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
+「页面模板」覆盖首页、发现、我的以外的 53 个页面。网页路径为 `/admin/templates`，微信端从「我的 → 管理工作台 → 页面模板」进入。负责人可分别授予编辑和发布权限。账号与设置及管理页面的模板仅限负责人管理。详见[编辑、发布与版本恢复](../docs/miniprogram-template-v1/pilot.md)和[逐页清单](../docs/miniprogram-template-v1/migration.md)。
+
+33 个受控业务页和 12 个管理页通过 `GET /api/v1/miniprogram/page-entry/{key}` 一次确认访问权限和动态模板。Wi-Fi 下按 [app.json](app.json) 预下载常用分包。受控页面在本次请求确认前不展示内容，已缓存的模板不能用作权限凭据。先上线 Go 服务和支持 `/api/v1/miniprogram/feature-events` 的 WebSocket 代理，再发布小程序。详见[运行机制](../docs/miniprogram-template-v1/pilot.md#运行机制)。
 
 ## 交互偏好与操作恢复
 

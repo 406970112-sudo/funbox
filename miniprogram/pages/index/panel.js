@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const tabPanel = require("../../utils/tab-panel");
 const { offerUpdate } = require("../../utils/app-update");
 const { ROOT: meetupRoot, watchNextMeetup } = require("../../utils/meetup-entry");
@@ -7,10 +8,9 @@ const { getRecentScoreRoom, saveRecentScoreRoom, saveRecentBattleRoom, clearRece
 const { getScoreRoom, getScoreErrorMessage } = require("../../utils/score-api");
 const { extractInviteScene, extractInviteToken } = require("../../utils/invite");
 const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join");
-const { reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
+const { getInteractionPreferences, reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
 const {
   discoverPath,
-  getCachedHolidayCard,
   watchHolidayCard,
   recordRecentTool,
   getHomePinnedTools,
@@ -19,7 +19,7 @@ const {
   resolveHomePinnedCards,
   getHomeCustomizeState,
 } = require("../../utils/discover-entries");
-const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
 function safeCall(fn, fallback) {
@@ -52,31 +52,14 @@ function patchData(page, next) {
 }
 
 function buildInitialHomeData() {
-  const entriesSnapshot = typeof getFeatureEntriesSnapshot === "function"
-    ? safeCall(() => getFeatureEntriesSnapshot("home"), null)
-    : null;
-  const discoverSnapshot = typeof getFeatureEntriesSnapshot === "function"
-    ? safeCall(() => getFeatureEntriesSnapshot("discover"), null)
-    : null;
-  const readyEntries = entriesSnapshot && entriesSnapshot.entryState === "ready";
-  const featureEntries = readyEntries ? entriesSnapshot.entries : {};
-  const discoverEntries = discoverSnapshot && discoverSnapshot.entryState === "ready" ? discoverSnapshot.entries : {};
-  const pinnedIds = safeCall(getHomePinnedTools, ["notebook", "memes"]);
-  const homePinnedCards = readyEntries && typeof resolveHomePinnedCards === "function"
-    ? resolveHomePinnedCards(pinnedIds, featureEntries, discoverEntries)
-    : [];
-  const customState = typeof getHomeCustomizeState === "function"
-    ? getHomeCustomizeState(pinnedIds, featureEntries, discoverEntries)
-    : { pinned: [], available: [], allowedCount: 0 };
-  const token = safeCall(getAccessToken, "");
-  const user = safeCall(getStoredUser, null);
-  const displayName = user && user.displayName ? user.displayName : "";
+  const featureEntries = {};
+  const discoverEntries = {};
   return {
     ...manualJoinData,
     homeEntry: true,
-    motionClass: safeCall(motionClass, ""),
-    entryState: readyEntries ? "ready" : "loading",
-    recentRoom: safeCall(getRecentScoreRoom, null),
+    motionClass: "",
+    entryState: "loading",
+    recentRoom: null,
     resumeBusy: false,
     resumeState: "checking",
     resumeError: "",
@@ -84,22 +67,22 @@ function buildInitialHomeData() {
     backendStatus: "idle",
     statusLabel: "检测中",
     backendMessage: "正在连接牌局服务…",
-    isLoggedIn: Boolean(token),
-    userName: displayName || "游客",
-    nickname: displayName || "",
-    reduceMotion: Boolean(safeCall(reduceMotionEnabled, false)),
+    isLoggedIn: false,
+    userName: "游客",
+    nickname: "",
+    reduceMotion: false,
     nextMeetup: null,
-    holidayCard: safeCall(getCachedHolidayCard, null),
+    holidayCard: null,
     discoverSlide: 0,
     featureEntries,
     discoverEntries,
-    pinnedIds,
-    homePinnedCards,
-    canCustomizeHome: customState.allowedCount > 1,
+    pinnedIds: [],
+    homePinnedCards: [],
+    canCustomizeHome: false,
     customToolsOpen: false,
-    customDraftIds: pinnedIds,
-    customPinnedList: customState.pinned,
-    customAvailableList: customState.available,
+    customDraftIds: [],
+    customPinnedList: [],
+    customAvailableList: [],
     scanning: false,
     scanError: "",
     websiteUrl: "https://xwhub.cn",
@@ -142,29 +125,29 @@ Component({
       this._resumeGeneration = (this._resumeGeneration || 0) + 1;
       this._resumeLookup = null;
       this._resumeNavigating = false;
-      this.syncManualJoinOwner?.();
-      const recentRoom = typeof getRecentScoreRoom === "function" ? getRecentScoreRoom() : null;
-      const user = typeof getStoredUser === "function" ? getStoredUser() : null;
+      const token = safeCall(getAccessToken, "");
+      const user = token && safeCall(getStoredUser, null);
+      this.syncManualJoinOwner?.(token, user);
+      const prefs = safeCall(getInteractionPreferences, null);
       const displayName = user && user.displayName ? user.displayName : "";
       patchData(this, {
-        recentRoom,
+        recentRoom: null,
         nextMeetup: null,
         resumeError: "",
         resumeBusy: false,
         resumeState: "checking",
         scanError: "",
         joinSucceeded: false,
-        isLoggedIn: Boolean(typeof getAccessToken === "function" ? getAccessToken() : false),
+        isLoggedIn: Boolean(token),
+        pinnedIds: safeCall(getHomePinnedTools, ["notebook", "memes"]),
         userName: displayName || "游客",
         nickname: this.data.nickname || displayName,
-        reduceMotion: typeof reduceMotionEnabled === "function" ? reduceMotionEnabled() : false,
-        motionClass: typeof motionClass === "function" ? motionClass() : "",
+        reduceMotion: prefs ? prefs.motion !== "full" : safeCall(reduceMotionEnabled, false),
+        motionClass: typeof motionClass === "function" ? motionClass(prefs || undefined) : "",
       });
-      this.stopHolidayCard();
-      this._stopHolidayCard = typeof watchHolidayCard === "function" ? watchHolidayCard(this) : null;
       if (this._joinReturn || this.data.manualJoinOpen) this.restoreManualJoin();
       this.retryEntries();
-      return this.validateRecentRoom();
+      return this._resumeLookup?.promise;
     },
 
     syncPinnedCards(pinnedIds = this.data.pinnedIds, homeEntries = this.data.featureEntries, discoverEntries = this.data.discoverEntries) {
@@ -189,17 +172,31 @@ Component({
       if (typeof watchFeatureEntries !== "function") return;
       this._stopFeatureEntries = [
         watchFeatureEntries("home", (featureEntries, source, entryState = "ready") => {
-          patchData(this, { featureEntries, entryState });
-          const currentIds = safeCall(getHomePinnedTools, this.data.pinnedIds);
-          this.syncPinnedCards(currentIds, featureEntries, this.data.discoverEntries);
-          if (this._stopMeetups) this._stopMeetups();
-          this._stopMeetups = null;
-          if (entryState === "ready" && featureEntries.meetups === "visible" && this.data.isLoggedIn) {
-            this._stopMeetups = watchNextMeetup(nextMeetup => patchData(this, { nextMeetup }));
-          } else if (this.data.nextMeetup) {
-            this.setData({ nextMeetup: null });
+          const ready = entryState === "ready";
+          const recentRoom = ready && featureEntries.roomResume === "visible" ? getRecentScoreRoom() : null;
+          const canResume = this.canResumeRoom(recentRoom, featureEntries);
+          const hadResume = this.canResumeRoom(this.data.recentRoom, this.data.featureEntries);
+          patchData(this, { featureEntries, entryState, ...(!canResume ? { recentRoom: null, resumeError: "", resumeBusy: false } : {}) });
+          this.syncPinnedCards(this.data.pinnedIds, featureEntries, this.data.discoverEntries);
+          if (featureEntries.holidays === "visible") {
+            if (!this._stopHolidayCard && typeof watchHolidayCard === "function") this._stopHolidayCard = watchHolidayCard(this);
+          } else this.stopHolidayCard();
+          if (ready && featureEntries.meetups === "visible" && this.data.isLoggedIn) {
+            if (!this._stopMeetups) this._stopMeetups = watchNextMeetup(nextMeetup => patchData(this, { nextMeetup }));
+          } else {
+            this._stopMeetups?.();
+            this._stopMeetups = null;
+            if (this.data.nextMeetup) this.setData({ nextMeetup: null });
           }
-          if (entryState === "ready" && this.data.manualJoinOpen) this.updateJoinPolicy(featureEntries.roomJoin);
+          if (ready && (this.data.manualJoinOpen || this._joinReturn)) this.updateJoinPolicy(featureEntries.roomJoin);
+          if (featureEntries.website !== "visible") this.closeWebsiteDialog();
+          if (!canResume) {
+            if (this._resumeTimer) clearTimeout(this._resumeTimer);
+            this._resumeLookup = null;
+            this._resumeGeneration++;
+          } else if (!hadResume || this.data.recentRoom.roomId !== recentRoom.roomId) {
+            this.validateRecentRoom(false, recentRoom);
+          }
         }),
         watchFeatureEntries("discover", discoverEntries => {
           patchData(this, { discoverEntries });
@@ -227,7 +224,10 @@ Component({
       this.stopHolidayCard();
       this.stopFeatureEntries();
       this.closeWebsiteDialog();
-      if (this.data.customToolsOpen) this.setData({ customToolsOpen: false });
+      patchData(this, {
+        featureEntries: {}, discoverEntries: {}, entryState: "loading", homePinnedCards: [], canCustomizeHome: false,
+        customToolsOpen: false, nextMeetup: null, recentRoom: null, resumeError: "",
+      });
       this.entryVisible = false;
       if (this.data.manualJoinOpen || this.data.manualClosing) this.suspendManualJoin();
     },
@@ -241,22 +241,24 @@ Component({
       this._stopHolidayCard = null;
     },
 
+    canResumeRoom(recent, entries = this.data.featureEntries) {
+      return !!recent && entries.roomResume === "visible" &&
+        (recent.credentialKind !== "battle" || entries[recent.gameType] === "visible");
+    },
+
     resumeRoom() {
-      if (!this.canOpenFeature("roomResume") || (this.data.recentRoom?.gameType === "threeCard" && !this.canOpenFeature("threeCard"))) return;
-      if (this.data.recentRoom?.gameType === "holdem" && !this.canOpenFeature("holdem")) return;
-      if (this.data.recentRoom?.gameType === "gomoku" && !this.canOpenFeature("gomoku")) return;
-      if (this.data.recentRoom?.gameType === "xiangqi" && !this.canOpenFeature("xiangqi")) return;
+      if (!this.canOpenFeature("roomResume")) return;
+      const room = this.data.recentRoom;
+      if (room?.credentialKind === "battle" && !this.canOpenFeature(room.gameType)) return;
       return this.validateRecentRoom(true);
     },
 
     canOpenFeature(key) {
-      const status = this.data.featureEntries[key];
-      return !status || canOpenFeatureEntry(status);
+      return canOpenFeatureEntry(this.data.featureEntries[key]);
     },
 
-    validateRecentRoom(navigate = false) {
-      const recent = getRecentScoreRoom();
-      if (!recent || this._websiteHidden || this._resumeNavigating) return;
+    validateRecentRoom(navigate = false, recent = getRecentScoreRoom()) {
+      if (!this.canResumeRoom(recent) || this._websiteHidden || this._resumeNavigating) return;
       const battle = recent.credentialKind === "battle" ? require("../../utils/battle-api").session("home", recent.gameType) : null;
       const session = recent.credentialKind === "guest" ? getScoreSession(recent.roomId) : null;
       const accountToken = getAccessToken();
@@ -272,7 +274,7 @@ Component({
         const identityMatches = getAccessToken() === accountToken && (user && user.id) === accountId && (battle ? battle.current() : session
           ? activeSession && activeSession.roomId === recent.roomId && activeSession.guestToken === credential.token && activeSession.sessionId === recent.guestSessionId
           : accountId === recent.userId);
-        return !this._websiteHidden && this._resumeGeneration === generation && identityMatches;
+        return !this._websiteHidden && this._resumeGeneration === generation && this.canResumeRoom(recent) && identityMatches;
       };
       const current = () => identityCurrent() && JSON.stringify(getRecentScoreRoom()) === snapshot;
       // A tap can promote the visible background lookup to one navigation intent.
@@ -284,12 +286,12 @@ Component({
       if (this._resumeTimer) clearTimeout(this._resumeTimer);
       const lookup = { current, navigate };
       this._resumeLookup = lookup;
-      this.setData({ resumeBusy: navigate, resumeState: "checking", resumeError: "" });
+      patchData(this, { recentRoom: recent, resumeBusy: navigate, resumeState: "checking", resumeError: "" });
       const discard = (message, keepSeat = false) => {
         // Removing the home placement may still allow resuming from Discover.
         clearRecentScoreRoom(recent.roomId, { keepSeat });
         const next = getRecentScoreRoom();
-        const fallback = next && next.roomId !== recent.roomId ? next : null;
+        const fallback = this.canResumeRoom(next) && next.roomId !== recent.roomId ? next : null;
         this._joinReturn = null;
         this.setData({ recentRoom: fallback, joinedRoomName: "", resumeError: lookup.navigate ? message : "" });
         // A tap belongs to the room the user saw, never the older fallback.
@@ -327,7 +329,7 @@ Component({
               ? recent.gameType === "holdem" ? require("../../utils/holdem-link").resumePath(room.code, room.roomId)
               : (recent.gameType === "xiangqi" ? require("../../utils/xiangqi-link") : recent.gameType === "gomoku" ? require("../../utils/gomoku-link") : require("../../utils/battle-link")).resumePath(room.code)
               : `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`;
-            wx.navigateTo({ url,
+            navigateTo(wx, { url,
               fail: () => {
                 if (identityCurrent() && JSON.stringify(getRecentScoreRoom()) === savedSnapshot) {
                   this._resumeNavigating = false;
@@ -362,19 +364,19 @@ Component({
           const scannedValue = result.path || result.result || "";
           const holdemLinks = require("../../utils/holdem-link");
           const holdem = holdemLinks.inviteFrom(scannedValue);
-          if (holdem) return wx.navigateTo({ url: holdemLinks.invitePath(holdem.invite, holdem.from) });
+          if (holdem) return navigateTo(wx, { url: holdemLinks.invitePath(holdem.invite, holdem.from) });
           const xiangqiLinks = require("../../utils/xiangqi-link");
           const xiangqi = xiangqiLinks.inviteFrom(scannedValue);
-          if (xiangqi) return wx.navigateTo({ url: xiangqiLinks.invitePath(xiangqi.invite, xiangqi.from) });
+          if (xiangqi) return navigateTo(wx, { url: xiangqiLinks.invitePath(xiangqi.invite, xiangqi.from) });
           const chess = require("../../utils/gomoku-link");
           const gomoku = chess.inviteFrom(scannedValue);
-          if (gomoku) return wx.navigateTo({ url: chess.invitePath(gomoku.invite, gomoku.from) });
+          if (gomoku) return navigateTo(wx, { url: chess.invitePath(gomoku.invite, gomoku.from) });
           const links = require("../../utils/battle-link");
           const battle = links.inviteFrom(scannedValue);
-          if (battle) return wx.navigateTo({ url: links.invitePath(battle.invite, battle.from) });
+          if (battle) return navigateTo(wx, { url: links.invitePath(battle.invite, battle.from) });
           const inviteScene = extractInviteScene(scannedValue);
           if (inviteScene) {
-            wx.navigateTo({ url: `/pages/score/room/index?scene=${encodeURIComponent(inviteScene)}` });
+            navigateTo(wx, { url: `/pages/score/room/index?scene=${encodeURIComponent(inviteScene)}` });
             return;
           }
           const inviteToken = extractInviteToken(scannedValue);
@@ -382,7 +384,7 @@ Component({
             this.setData({ scanError: "未识别到有效的牌局邀请码。" });
             return;
           }
-          wx.navigateTo({ url: `/pages/score/room/index?invite=${encodeURIComponent(inviteToken)}` });
+          navigateTo(wx, { url: `/pages/score/room/index?invite=${encodeURIComponent(inviteToken)}` });
         },
         fail: (error) => {
           if (/cancel/i.test((error && error.errMsg) || "")) return;
@@ -400,7 +402,7 @@ Component({
         success: () => {
           wx.hideToast();
           this.setData({ copyingWebsite: false });
-          if (this._websiteHidden) return;
+          if (this._websiteHidden || this.data.featureEntries.website !== "visible") return;
           wx.hideTabBar({ animation: false });
           this.setData({ showWebsiteDialog: true });
         },
@@ -450,18 +452,18 @@ Component({
     openZombie() {
       if (!this.data.featureEntries.zombie || !this.canOpenFeature("zombie")) return;
       recordRecentTool("zombie");
-      wx.navigateTo({ url: discoverPath("zombie") + "?from=home" });
+      navigateTo(wx, { url: discoverPath("zombie") + "?from=home" });
     },
 
     openBattle() {
       if (!this.canOpenFeature("threeCard")) return;
       recordRecentTool("threeCard");
-      wx.navigateTo({ url: discoverPath("threeCard") + "?from=home" });
+      navigateTo(wx, { url: discoverPath("threeCard") + "?from=home" });
     },
     openHoldem() {
       if (!this.canOpenFeature("holdem")) return;
       recordRecentTool("holdem");
-      wx.navigateTo({ url: discoverPath("holdem") + "?from=home" });
+      navigateTo(wx, { url: discoverPath("holdem") + "?from=home" });
     },
 
     openMeetups(event) {
@@ -476,29 +478,29 @@ Component({
       } else if (next) {
         url = meetupRoot + "/detail/index?id=" + encodeURIComponent(next.id);
       }
-      wx.navigateTo({ url });
+      navigateTo(wx, { url });
     },
 
     openNotebook() {
       if (!this.canOpenFeature("notebook")) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("notebook");
-      wx.navigateTo({ url: discoverPath("notebook", Boolean(getAccessToken())) });
+      navigateTo(wx, { url: discoverPath("notebook", Boolean(getAccessToken())) });
     },
 
     openMemes() {
       if (!this.canOpenFeature("memes")) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("memes");
-      wx.navigateTo({ url: discoverPath("memes") });
+      navigateTo(wx, { url: discoverPath("memes") });
     },
 
     openGiftLedger() {
       const status = this.data.discoverEntries && this.data.discoverEntries.giftLedger;
-      if (status && !canOpenFeatureEntry(status)) return;
+      if (!canOpenFeatureEntry(status)) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("giftLedger");
-      wx.navigateTo({ url: discoverPath("giftLedger", Boolean(getAccessToken())) });
+      navigateTo(wx, { url: discoverPath("giftLedger", Boolean(getAccessToken())) });
     },
 
     openParty() {
@@ -506,7 +508,7 @@ Component({
       if (status && !canOpenFeatureEntry(status)) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("party");
-      wx.navigateTo({ url: discoverPath("party") });
+      navigateTo(wx, { url: discoverPath("party") });
     },
 
     openCustomTools() {
@@ -600,7 +602,7 @@ Component({
       if (!this.canOpenFeature("holidays")) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("holidays");
-      wx.navigateTo({ url: discoverPath("holidays") });
+      navigateTo(wx, { url: discoverPath("holidays") });
     },
 
     onDiscoverSlideChange(event) { this.setDiscoverSlide(event.detail.current); },
@@ -616,21 +618,21 @@ Component({
     openPoker() {
       if (this.canOpenFeature("poker")) {
         if (haptics && haptics.tapLight) haptics.tapLight();
-        wx.navigateTo({ url: "/pages/score/poker/index" });
+        navigateTo(wx, { url: "/pages/score/poker/index" });
       }
     },
 
     openGeneral() {
       if (this.canOpenFeature("general")) {
         if (haptics && haptics.tapLight) haptics.tapLight();
-        wx.navigateTo({ url: "/pages/score/general/index" });
+        navigateTo(wx, { url: "/pages/score/general/index" });
       }
     },
 
     openMahjong() {
       if (this.canOpenFeature("mahjong")) {
         if (haptics && haptics.tapLight) haptics.tapLight();
-        wx.navigateTo({ url: "/pages/score/mahjong/index" });
+        navigateTo(wx, { url: "/pages/score/mahjong/index" });
       }
     },
 

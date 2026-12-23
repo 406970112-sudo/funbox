@@ -10,7 +10,9 @@ function loadPage(relativePath, stubs = {}, wx = {}) {
   let definition;
   const source = fs.readFileSync(path.resolve(ROOT, relativePath), "utf8");
   vm.runInNewContext(source, {
-    require: (request) => request.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : stubs[request] || (request.endsWith("/sheet-motion") ? require("../utils/sheet-motion") : {}),
+    require: (request) => request.endsWith("/page-entry") ? require("../utils/page-entry") :
+      request.endsWith("/template-share") ? require("../utils/template-share") :
+      request.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : stubs[request] || (request.endsWith("/sheet-motion") ? require("../utils/sheet-motion") : {}),
     Component: ({ data, methods }) => { definition = { data, ...methods }; },
     Page: (page) => { definition = page; },
     wx,
@@ -92,8 +94,12 @@ test("home notebook entry gates guests and opens the notebook for signed-in user
     "../../utils/score-session": { getRecentScoreRoom: () => null, saveRecentScoreRoom() {}, clearRecentScoreRoom() {}, getScoreSession: () => null },
     "../../utils/score-api": { getScoreRoom: async () => ({}), getScoreErrorMessage: error => error.message },
     "../../utils/discover-entries": require("../utils/discover-entries"),
+    "../../utils/feature-entries": require("../utils/feature-entries"),
   }, { navigateTo: options => navigations.push(options.url), switchTab() {} });
   const page = pageInstance(definition);
+  page.openNotebook();
+  assert.equal(navigations.length, 0);
+  page.data.featureEntries = { notebook: "visible" };
   page.openNotebook();
   assert.match(navigations[0], /^\/pages\/auth\/index\?mode=login&returnTo=/);
   assert.match(decodeURIComponent(navigations[0]), /\/packages\/notebook\/index\/index/);
@@ -734,4 +740,18 @@ test("notebook home supports switching sort order and extended book colors", () 
   page.toggleSortMode();
   assert.equal(page.data.sortMode, "title");
   assert.equal(page.data.recentNotes[0].id, "2");
+});
+
+test("denying a note invalidates queued checklist changes even when the first save finishes", async () => {
+  const {page, writes, tap} = checklistPage();
+  const pending = tap(0);
+  tap(1);
+  page.onAccessRevoked("hidden");
+  page.onHide();
+  writes[0].finish();
+  await pending;
+  assert.equal(writes.length, 1);
+  assert.equal(page.data.checklist.length, 0);
+  assert.equal(page._note, null);
+  assert.equal(page._checklistQueue, null);
 });

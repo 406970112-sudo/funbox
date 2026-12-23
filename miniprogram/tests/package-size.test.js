@@ -27,3 +27,33 @@ test("主包未压缩源文件合计不超过 2048 KB", t => {
   t.diagnostic("主包源文件合计 " + size);
   assert.ok(bytes <= 2048 * 1024, "主包源文件超出预算，当前 " + size);
 });
+
+test("Wi-Fi 预下载仅包含已登记的代码分包，首次打开仍可单独按路由加载", t => {
+  const { pages, preloadRule } = require("../app.json");
+  const roots = new Set();
+  for (const [page, rule] of Object.entries(preloadRule)) {
+    assert.ok(pages.includes(page), page);
+    assert.equal(rule.network, "wifi");
+    for (const name of rule.packages) {
+      const pkg = subPackages.find(item => item.root === name);
+      assert.ok(pkg?.pages.length, name);
+      roots.add(name);
+      for (const route of pkg.pages) {
+        assert.ok(fs.existsSync(path.join(root, name, route + ".js")), route);
+        assert.ok(fs.existsSync(path.join(root, name, route + ".wxml")), route);
+      }
+    }
+  }
+  let size = 0;
+  for (const name of roots) {
+    const dir = path.join(root, name);
+    for (const file of fs.readdirSync(dir, { recursive: true })) {
+      const stat = fs.statSync(path.join(dir, file));
+      if (!stat.isFile() || path.basename(file).startsWith(".")) continue;
+      assert.match(file, /\.(js|json|wxml|wxss|wxs)$/);
+      size += stat.size;
+    }
+  }
+  t.diagnostic("预下载分包源文件去重合计 " + (size / 1024).toFixed(1) + " KB");
+  assert.ok(size > 0 && size <= 2048 * 1024);
+});

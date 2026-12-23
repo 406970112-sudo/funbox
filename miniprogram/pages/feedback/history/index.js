@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../../utils/page-entry");
 const { getAccessToken } = require("../../../utils/auth");
 const { motionClass } = require("../../../utils/ui-motion");
 const { getFeedbackErrorMessage } = require("../../../utils/feedback-api");
@@ -65,6 +66,6 @@ Page({
   openFeedback(event) {
     const { id, action } = event.currentTarget.dataset;
     if (!this.runtime.live() || action !== "feedback.openDetail" || !this.data.items.some(row => row.id === id)) return;
-    wx.navigateTo({ url: `/pages/feedback/detail/index?id=${encodeURIComponent(id)}` });
+    navigateTo(wx, { url: `/pages/feedback/detail/index?id=${encodeURIComponent(id)}` });
   },
 });

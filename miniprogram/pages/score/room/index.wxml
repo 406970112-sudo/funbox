@@ -37,7 +37,7 @@
 </template>
 
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="room-page {{motionClass}} {{isGeneral ? 'general-room' : ''}} {{room && room.status === 'waiting' ? (isGeneral ? 'room-waiting-page lobby-theme-general' : 'room-waiting-page lobby-theme-mahjong') : ''}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady ? '' : 'display:none!important'}}" class="room-page {{motionClass}} {{isGeneral ? 'general-room' : ''}} {{room && room.status === 'waiting' ? (isGeneral ? 'room-waiting-page lobby-theme-general' : 'room-waiting-page lobby-theme-mahjong') : ''}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{settleConfettiTrigger}}" />
   <view wx:if="{{overtakeBanner && !handoverReceipt && !giftReceipt}}" class="overtake-banner {{overtakeBanner.isMahjong ? 'overtake-banner-queshen' : ''}}" role="status">

@@ -63,10 +63,31 @@ Page(withTemplate("meme.caption", {
   onShow() {
     this._active = true;
     this.setData({ motionClass: motionClass?.() || "" });
+    if (this._resumeCanvas) {
+      this._resumeCanvas = false;
+      if (!this._localPath) return this.loadSourceImage();
+      const generation = this._generation;
+      this.setData({ loading: false }, () => {
+        if (this._active && generation === this._generation) this.initCanvasAndRender(generation);
+      });
+    }
+  },
+
+  onAccessRevoked(status) {
+    // A rejected template unmounts the native node. A short recheck keeps it.
+    if (status === "rechecking" && this._canvas) return;
+    this._generation++;
+    this._resumeCanvas = true;
+    this._canvas = this._ctx = this._img = null;
+    this.setData({ exporting: false });
   },
 
   onHide() {
     this._active = false;
+    if (!this._canvas && !this.data.loadError) {
+      this._generation++;
+      this._resumeCanvas = true;
+    }
   },
 
   onUnload() {
@@ -261,10 +282,11 @@ Page(withTemplate("meme.caption", {
 
   async shareEdited() {
     if (this.data.exporting || this.data.loading) return;
+    const generation = this._generation;
     this.setData({ exporting: true, actionError: "", permissionDenied: false });
     try {
       const filePath = await this.exportCanvasFile();
-      if (!this._active) return;
+      if (!this._active || generation !== this._generation) return;
       if (typeof wx.showShareImageMenu === "function") {
         await new Promise((resolve, reject) => {
           wx.showShareImageMenu({
@@ -294,10 +316,11 @@ Page(withTemplate("meme.caption", {
 
   async saveEdited() {
     if (this.data.exporting || this.data.loading) return;
+    const generation = this._generation;
     this.setData({ exporting: true, actionError: "", permissionDenied: false });
     try {
       const filePath = await this.exportCanvasFile();
-      if (!this._active) return;
+      if (!this._active || generation !== this._generation) return;
       await new Promise((resolve, reject) => {
         wx.saveImageToPhotosAlbum({
           filePath,

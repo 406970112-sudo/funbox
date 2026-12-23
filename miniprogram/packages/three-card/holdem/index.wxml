@@ -6,8 +6,8 @@
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="../table/fragments.wxml" />
 <import src="../table/chat-art.wxml" />
-<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}" />
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem mode-{{mode}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{tplLinking ? 'display:none!important' : roleTheme ? roleTheme.style : festivalStyle}}">
   <fb-confetti gold="{{true}}" trigger="{{confetti}}" />
   <block wx:if="{{mode !== 'table'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
@@ -300,4 +300,4 @@
   <include src="/templates/room-members.wxml"/>
 </view>
 
-<fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage" bind:stageavailable="propStageReady"/>
+<view hidden="{{tplLinking}}"><fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage" bind:stageavailable="propStageReady"/></view>

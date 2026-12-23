@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const { ROOT, themedPage, display, api, errorText, toast } = require("../shared");
@@ -12,9 +14,16 @@ Page(withTemplate("meetups.detail", themedPage({
   onShow() {
     if (this.owner !== getAccessToken()) {
       this.owner = getAccessToken();
-      this.setData({ m: null, panel: "", error: "" });
+      this.onAccessRevoked();
     }
     this.load();
+  },
+  onAccessRevoked() {
+    this.sequence = (this.sequence || 0) + 1;
+    this.setData({ m: null, panel: "", error: "", count: 0, selected: [], busy: false });
+  },
+  onHide() {
+    if (this.data.busy) this.setData({ busy: false });
   },
   schedule() {
     clearTimeout(this.timer);
@@ -58,13 +67,13 @@ Page(withTemplate("meetups.detail", themedPage({
     if (!m || !m.open) {
       return {
         title: "你的功能盒 · 好友组局",
-        path: ROOT + "/list/index",
+        path: withPlacement(ROOT + "/list/index", this._tplPlacement),
         imageUrl: shareCover("home"),
       };
     }
     return {
       title: m.title + " · " + m.date.label + " · " + m.statusLabel,
-      path: ROOT + "/detail/index?id=" + m.id,
+      path: withPlacement(ROOT + "/detail/index?id=" + m.id, this._tplPlacement),
       imageUrl: shareCover("home"),
     };
   },
@@ -78,9 +87,9 @@ Page(withTemplate("meetups.detail", themedPage({
     const pages = getCurrentPages();
     const prev = pages[pages.length - 2];
     if (prev && prev.route === "packages/meetups/list/index") return wx.navigateBack();
-    wx.redirectTo({ url: ROOT + "/list/index" });
+    wx.redirectTo({ url: withPlacement(ROOT + "/list/index", this._tplPlacement) });
   },
-  login() { wx.navigateTo({ url: "/pages/auth/index?mode=login" }); },
+  login() { navigateTo(wx, { url: "/pages/auth/index?mode=login" }); },
   close() { if (!this.data.busy) this.setData({ panel: "" }); },
   noop() {},
   cancel() { this.ask("cancel"); },
@@ -97,6 +106,8 @@ Page(withTemplate("meetups.detail", themedPage({
   },
   ask(action) {
     const m = this.data.m;
+    const owner = getAccessToken();
+    const visit = this.visit;
     const question = {
       join: ["确认报名", "邀请页会显示你的昵称和头像。"],
       wait: ["确认候补", "当前已满员，你将排在第 " + (m.queue.length + 1) + " 位。有人退出时自动递补。"],
@@ -108,7 +119,7 @@ Page(withTemplate("meetups.detail", themedPage({
     wx.showModal({
       title: question[0], content: question[1] + consent, confirmText: "确认", cancelText: "再想想",
       success: result => {
-        if (!result.confirm || !this.visible) return;
+        if (!result.confirm || !this.visible || owner !== getAccessToken() || visit !== this.visit) return;
         if (!this.data.m || m.selfId !== this.data.m.selfId || m.action !== this.data.m.action) return toast("名单已更新，请重新确认");
         this.change({ action, memberId: m.selfId || "" });
       },
@@ -129,15 +140,18 @@ Page(withTemplate("meetups.detail", themedPage({
   async change(body) {
     if (this.data.busy || !this.visible) return;
     clearTimeout(this.timer);
-    this.sequence++;
+    const sequence = this.sequence = (this.sequence || 0) + 1;
+    const token = getAccessToken();
+    const current = () => this.visible && this.sequence === sequence;
     this.setData({ busy: true, error: "" });
     try {
       const m = display(await api("/" + this.id, body));
+      if (!current() || token !== getAccessToken()) return;
       this.setData({ m, panel: "" });
-      if (!this.visible) return;
       if (body.action === "start" && m.roomId) return this.room(m);
       toast({ join: "报名成功", wait: "已加入候补", leave: "已退出", cancel: "组局已取消", start: "活动已开始", finish: "活动已结束" }[body.action]);
     } catch (err) {
+      if (!current() || (token !== getAccessToken() && (err.statusCode !== 401 || getAccessToken()))) return;
       this.setData({ error: errorText(err), panel: "" });
       if (this.visible) {
         toast(errorText(err));
@@ -151,12 +165,14 @@ Page(withTemplate("meetups.detail", themedPage({
         }
       }
     } finally {
-      this.setData({ busy: false });
-      this.schedule();
+      if (current()) {
+        this.setData({ busy: false });
+        this.schedule();
+      }
     }
   },
   room(m) {
-    wx.navigateTo({ url: "/pages/score/room/index?identity=account&roomId=" + encodeURIComponent(m.roomId),
+    navigateTo(wx, { url: "/pages/score/room/index?identity=account&roomId=" + encodeURIComponent(m.roomId),
       fail: () => toast("打开记分房失败，请重试") });
   },
 })));

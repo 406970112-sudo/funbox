@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { returnToTab } = require("../../utils/tab-navigation");
 const { getAuthErrorMessage, login, register, loginWithWeChat } = require("../../utils/auth");
@@ -53,7 +54,7 @@ Page(withTemplate("account.login", {
   openLegal(event) {
     if (this.data.loading) return;
     const type = event.currentTarget.dataset.type === "privacy" ? "privacy" : "terms";
-    wx.navigateTo({ url: `/pages/legal/index?type=${type}` });
+    navigateTo(wx, { url: `/pages/legal/index?type=${type}` });
   },
 
   nudgeAgreement() {

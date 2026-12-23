@@ -1,0 +1,103 @@
+// A socket carries invalidations only. It never grants access or supplies a layout.
+const { API_BASE_URL } = require("../config/index");
+const { onSessionChange } = require("./auth");
+const { invalidateFeatureEntries, refreshActiveEntries } = require("./feature-entries");
+const { cancelPending } = require("./page-entry");
+const listeners = new Map();
+let foreground = false, socket, retry, poll, backoff, connectedBefore, offline, stopSession;
+
+function listen(listener, refresh) {
+  listeners.set(listener, refresh);
+  return () => listeners.delete(listener);
+}
+
+// Start all live checks in the same turn, so cards, the add-guide panel and
+// the active feature can share one /features request.
+function refreshVisible() {
+  if (!foreground || offline) return;
+  refreshActiveEntries();
+  for (const refresh of listeners.values()) refresh();
+}
+
+function invalidate(id, accountChanged = false) {
+  cancelPending();
+  const resume = [];
+  for (const listener of [...listeners.keys()]) {
+    const restart = listener(id, offline, accountChanged);
+    if (restart) resume.push(restart);
+  }
+  invalidateFeatureEntries(id, !offline);
+  for (const restart of resume) restart();
+}
+
+function disconnect() {
+  const old = socket;
+  socket = null;
+  clearTimeout(retry);
+  try { old?.close?.({}); } catch { /* The network may already be down. */ }
+}
+
+function connect() {
+  if (!foreground || offline || socket || !wx.connectSocket) return;
+  let task;
+  const lost = () => {
+    if (socket !== task || !foreground) return;
+    connectedBefore = true;
+    disconnect();
+    retry = setTimeout(connect, backoff);
+    retry?.unref?.();
+    backoff = Math.min(30000, backoff * 2);
+  };
+  try {
+    task = wx.connectSocket({
+      url: API_BASE_URL.replace(/^https:/, "wss:").replace(/^http:/, "ws:") + "/miniprogram/feature-events",
+      timeout: 10000, fail() { Promise.resolve().then(lost); },
+    });
+    socket = task;
+    if (!task?.onMessage) return lost();
+    task.onClose(lost);
+    task.onError(lost);
+    task.onMessage(({ data }) => {
+      if (!foreground || socket !== task) return;
+      let message;
+      try { message = JSON.parse(data); } catch { return; }
+      if (message?.type === "ready") {
+        backoff = 1000;
+        // Reconcile any invalidation lost while the socket was disconnected.
+        if (connectedBefore) invalidate();
+        connectedBefore = true;
+      } else if (message?.type === "features-changed") {
+        invalidate(message.featureId);
+      }
+    });
+  } catch { socket = task; lost(); }
+}
+
+function show() {
+  if (foreground) return;
+  foreground = true;
+  offline = connectedBefore = false;
+  stopSession = onSessionChange(() => invalidate(undefined, true));
+  backoff = 1000;
+  poll = setInterval(refreshVisible, 30000);
+  poll?.unref?.();
+  connect();
+}
+
+function hide() {
+  foreground = false;
+  stopSession?.();
+  clearInterval(poll);
+  disconnect();
+  cancelPending();
+}
+
+function network(online) {
+  if (!foreground) return;
+  offline = !online;
+  disconnect();
+  invalidate();
+  if (online) { connectedBefore = false; connect(); }
+}
+
+module.exports = { listen, show, hide, network, isOffline: () => foreground && offline };

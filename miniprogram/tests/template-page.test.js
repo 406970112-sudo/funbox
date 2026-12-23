@@ -163,7 +163,8 @@ test("对局内游客登录不卸载已通过的游戏页，账号切换依旧�
   assert.equal(loads.length,1);loads[0].resolve({});await showing;
   storage[ACCESS_TOKEN_STORAGE_KEY]="wallet";
   const linking=page.guestGameLogin();
-  assert.equal(loads[0].current(),true);reply(games,"normal");await linking;
+  assert.equal(loads[0].current(),false);reply(games,"normal");await linking;
+  assert.equal(loads[0].current(),true);
   assert.equal(loads.length,1);assert.deepEqual(clears,["checking"]);
   storage[ACCESS_TOKEN_STORAGE_KEY]="another";
   page.guestGameLogin();

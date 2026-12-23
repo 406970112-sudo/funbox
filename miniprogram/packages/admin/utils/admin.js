@@ -1,7 +1,9 @@
+const { navigateTo } = require("../../../utils/page-entry");
 const { returnToTab } = require("../../../utils/tab-navigation");
 const { API_BASE_URL } = require("../../../config/index");
 const { getAccessToken } = require("../../../utils/auth");
 const { request } = require("../../../utils/request");
+const { trackTask, cancelTasks, resetView } = require("../../../utils/page-access");
 const haptics = require("../../../utils/haptics");
 
 const { motionClass } = require("../../../utils/ui-motion");
@@ -75,11 +77,11 @@ function hasPermission(session, permission) {
 function openPage(name, params) {
   const url = "/packages/admin/" + name + "/index";
   if (!params) {
-    wx.navigateTo({ url });
+    navigateTo(wx, { url });
     return;
   }
   const fields = typeof params === "string" ? { id: params } : params;
-  wx.navigateTo({ url: query(url, fields) });
+  navigateTo(wx, { url: query(url, fields) });
 }
 
 function confirm(title, content, confirmText = "确认", confirmColor = "#2d5bff") {
@@ -146,12 +148,12 @@ function isFeedbackImagePath(path) {
   return /^\/api\/v1\/mini-admin\/feedback\/[^/?#]+\/images\/[^/?#]+$/.test(path || "");
 }
 
-function downloadImage(path, token) {
+function downloadImage(path, token, onTask) {
   if (!isFeedbackImagePath(path)) {
     return Promise.reject({ displayMessage: "截图地址无效。" });
   }
   return new Promise((resolve, reject) => {
-    wx.downloadFile({
+    const task = wx.downloadFile({
       url: API_ORIGIN + path,
       header: { Authorization: "Bearer " + token },
       success(result) {
@@ -160,10 +162,18 @@ function downloadImage(path, token) {
       },
       fail: () => reject({ displayMessage: "截图下载失败，请稍后重试。" }),
     });
+    onTask?.(task);
   });
 }
 
 const { withTemplate } = require("../../../utils/template-host");
+
+function sameGrants(previous, next) {
+  return previous && previous.userId === (next.userId || "") &&
+    previous.owner === Boolean(next.owner) &&
+    previous.permissions.length === (next.permissions || []).length &&
+    previous.permissions.every(permission => next.permissions.includes(permission));
+}
 
 function adminPage({ templateKey, required, ownerOnly, load, data, rememberView, ...page }) {
   const initial = { ready: false, denied: false, loading: true, refreshing: false, busy: false, error: "", ...data };
@@ -175,7 +185,7 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
       this.pageOptions = options || {};
       if (!previousView) return;
       const token = getAccessToken();
-      if (token !== previousView.token) {
+      if (token !== previousView.token || (this._entrySession && !sameGrants(previousView.session, this._entrySession))) {
         previousView = undefined;
         return;
       }
@@ -184,8 +194,12 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
       this.setData({ ...previousView.data, ready: true, loading: false });
     },
     onShow() {
-      this.setData({ motionClass: motionClass() });
-      return this.refresh({ silent: Boolean(this.data.ready) });
+      const session = this._entrySession;
+      this._entrySession = null;
+      if (session && this.session && !sameGrants(this.session, session)) this.onAccessRevoked();
+      const motion = motionClass();
+      if (motion !== this.data.motionClass) this.setData({ motionClass: motion });
+      return this.refresh({ silent: Boolean(this.data.ready), session });
     },
     onPullDownRefresh() {
       return this.refresh({ silent: Boolean(this.data.ready) }).finally(() => {
@@ -197,22 +211,45 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
         this.handleReachBottom();
       }
     },
+    onAccessRevoked(status) {
+      this.revision = (this.revision || 0) + 1;
+      cancelTasks(this);
+      // Preserve an unsaved template draft only while the same account is
+      // being checked. Changed grants and failed/denied checks reset it.
+      if (status === "rechecking" && this.token && this.token === getAccessToken()) return;
+      previousView = undefined;
+      this.token = "";
+      this.session = this._imageCache = this.pendingAdjustment = this.history = null;
+      this.base = this.audit = this.undo = null;
+      this.draft = {};
+      this._prefilled = false;
+      resetView(this, initial);
+    },
+    onHide() {
+      this.revision = (this.revision || 0) + 1;
+      cancelTasks(this);
+      if (this.data.busy) this.setData({ busy: false });
+      if (page.onHide) page.onHide.call(this);
+    },
     onUnload() {
-      this.revision += 1;
+      this.revision = (this.revision || 0) + 1;
+      cancelTasks(this);
     },
     context(token) {
       const revision = this.revision;
+      const active = () => revision === this.revision && token === getAccessToken() &&
+        (!this._tplRuntime || this._tplRuntime.live());
       return {
-        token,
-        active: () => revision === this.revision && token === getAccessToken(),
-        api: (path, options = {}) => request({ ...options, path: PREFIX + path, auth: true, bearerToken: token }),
+        token, active,
+        api: (path, options = {}) => {
+          if (!active()) return Promise.reject(new Error("当前管理操作已失效"));
+          return trackTask(this, onTask => request({ ...options, path: PREFIX + path, auth: true, bearerToken: token, onTask }));
+        },
       };
     },
     block(error) {
-      this.revision += 1;
-      if (previousView?.token === this.token) previousView = undefined;
-      this.session = null;
-      this.setData({ ...initial, denied: true, loading: false, refreshing: false, error });
+      this.onAccessRevoked();
+      this.setData({ denied: true, loading: false, refreshing: false, error });
     },
     async refresh(options = {}) {
       const token = getAccessToken();
@@ -227,7 +264,8 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
       const keepVisible = Boolean(options.silent && sameAccount && this.data.ready);
       if (!sameAccount) {
         previousView = undefined;
-        this.setData(initial);
+        if (this.token) this.onAccessRevoked();
+        else this.setData(initial);
       }
       this.token = token;
       if (keepVisible) {
@@ -237,7 +275,7 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
       }
       const context = this.context(token);
       try {
-        const response = await context.api("/session");
+        const response = options.session || await context.api("/session");
         if (!context.active()) return;
         const session = {
           owner: Boolean(response.owner),
@@ -296,6 +334,7 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
     },
     async action(task) {
       if (!this.data.ready || this.data.busy) return;
+      if (this._tplRuntime && !this._tplRuntime.live()) return;
       if (!this.token || this.token !== getAccessToken()) {
         this.block(ERRORS.unauthorized);
         return;

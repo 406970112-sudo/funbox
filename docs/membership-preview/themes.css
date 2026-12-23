@@ -158,8 +158,12 @@ body:not(.triple) #bar .look-switch {display:none}
 .member-skin .mini .category-seg {background:color-mix(in srgb,var(--tint) 80%,#ebeef4)}
 .mini .entry.members {border-color:#fff;background:linear-gradient(114deg,#fff,#eef1ff 73%,#eeeaff);box-shadow:0 4rem 12rem #435d9d0c}
 .mini .members .entry-icon {flex:none}
-.member-skin:not([data-theme=orbit]) .mini .entry.members {background:linear-gradient(114deg,#fff,var(--tint))}
-.mini .members .entry-go {color:var(--fb-primary)}
+.mini .members .entry-note {color:color-mix(in srgb,var(--ink) 88%,var(--card))}
+.skin:not([data-theme=orbit]) .mini .entry.members {
+  background:linear-gradient(114deg,var(--card),var(--tint));
+  border-color:color-mix(in srgb,var(--primary) 15%,var(--card))
+}
+.mini .members .entry-go {color:color-mix(in srgb,var(--primary) 78%,var(--ink))}
 @media (max-width:1140px){.triple .look-switch button{padding-inline:4px}.triple #bar{gap:6px}}
 @media (max-width:500px){body:not(.detail) #bar .look-switch button{font-size:11px;gap:3px;padding:0 5px}}
 @media (max-width:420px){body:not(.detail) #bar .look-switch i{display:none}}
@@ -167,7 +171,7 @@ body:not(.triple) #bar .look-switch {display:none}
 .mini .identity-card .panorama {mask-image:linear-gradient(to bottom,#000 80%,#0005)}
 .mini .identity-card .identity-head:has(.rank) {max-width:144rem}
 .mini .identity-card.double-id .identity-head:has(.rank) {max-width:167rem}
-.mini .identity-card .portrait:not(.frame-0) .avatar {background:#fff}
+.mini .identity-card .portrait .avatar {background:linear-gradient(145deg,#5180ff,#2d5bff)}
 @media (min-width:1020px) and (max-width:1220px){
   .triple .look-switch i{display:none}
 }

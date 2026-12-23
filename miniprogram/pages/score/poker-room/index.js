@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { buildScoreShare } = require("../../../utils/invite");
 const base=require('../../../utils/score-room-base');
@@ -410,7 +411,7 @@ Page(withTemplate("score.pokerRoom", {...base,
   }
   this.initMahjongMotion();
  },
- openPokerCreate(){const name=encodeURIComponent(this.data.room?.name||'');const nick=encodeURIComponent(this.data.self?.displayName||'');wx.navigateTo({url:`/pages/score/poker/index?roomName=${name}&hostNickname=${nick}`});},
+ openPokerCreate(){const name=encodeURIComponent(this.data.room?.name||'');const nick=encodeURIComponent(this.data.self?.displayName||'');navigateTo(wx, {url:`/pages/score/poker/index?roomName=${name}&hostNickname=${nick}`});},
  onShareAppMessage() {
   const { room, previewRoom, inviteToken } = this.data;
   return buildScoreShare("zhajinhua", { roomName: room?.name || previewRoom?.name, inviteToken });

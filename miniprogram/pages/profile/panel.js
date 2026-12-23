@@ -1,9 +1,10 @@
+const { navigateTo } = require("../../utils/page-entry");
 const tabPanel = require("../../utils/tab-panel");
 const { clearSession, getAccessToken, getCurrentUser, getStoredUser } = require("../../utils/auth");
 const { profileAvatar, handleAvatarError, initialOf } = require("../../utils/profile-avatar");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
-const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 const { discoverPath, recordRecentTool } = require("../../utils/discover-entries");
 
 const MOTION_LABELS = { full: "完整", light: "轻量", off: "已关闭" };
@@ -95,15 +96,8 @@ function computeRecordLayout(isLoggedIn, featureEntries = {}, discoverEntries = 
 
 function buildInitialProfileData() {
   const prefs = safeCall(getInteractionPreferences, { motion: "full" });
-  const snapshot = typeof getFeatureEntriesSnapshot === "function"
-    ? safeCall(() => getFeatureEntriesSnapshot("profile"), null)
-    : null;
-  const discoverSnapshot = typeof getFeatureEntriesSnapshot === "function"
-    ? safeCall(() => getFeatureEntriesSnapshot("discover"), null)
-    : null;
-  const ready = snapshot && snapshot.entryState === "ready";
-  const featureEntries = ready ? snapshot.entries : {};
-  const discoverEntries = discoverSnapshot && discoverSnapshot.entryState === "ready" ? discoverSnapshot.entries : {};
+  const featureEntries = {};
+  const discoverEntries = {};
   const token = safeCall(getAccessToken, "");
   const cachedUser = token ? safeCall(getStoredUser, null) : null;
   const userState = cachedUser
@@ -126,7 +120,7 @@ function buildInitialProfileData() {
     featureEntries,
     discoverEntries,
     ...computeRecordLayout(userState.isLoggedIn, featureEntries, discoverEntries),
-    entryState: ready ? "ready" : "loading",
+    entryState: "loading",
     showWorkbench: false,
     refreshing: false,
   };
@@ -171,7 +165,10 @@ Component({
       this.loadGeneration = (this.loadGeneration || 0) + 1;
       this.stopFeatureEntries();
       this._refresh = null;
-      if (this.data.refreshing) this.setData({ refreshing: false });
+      patchData(this, {
+        refreshing: false, featureEntries: {}, discoverEntries: {}, entryState: "loading",
+        hasRecordEntries: false, notebookWide: false, showWorkbench: false,
+      });
     },
 
     retryEntries() {
@@ -251,10 +248,8 @@ Component({
         return;
       }
 
-      if (this.workbenchToken !== token) {
-        this.workbenchToken = token;
-        if (this.data.showWorkbench) this.setData({ showWorkbench: false });
-      }
+      this.workbenchToken = token;
+      if (this.data.showWorkbench) this.setData({ showWorkbench: false });
       const cachedUser = getStoredUser();
       if (cachedUser) this.applyUser(cachedUser);
       if (this.data.userError) this.setData({ userError: "" });
@@ -288,7 +283,7 @@ Component({
         ));
         if (isCurrent() && this.data.showWorkbench !== showWorkbench) this.setData({ showWorkbench });
       } catch (error) {
-        if (isCurrent() && this.data.showWorkbench && (error.statusCode === 401 || error.statusCode === 403)) {
+        if (isCurrent() && this.data.showWorkbench) {
           this.setData({ showWorkbench: false });
         }
       }
@@ -304,58 +299,58 @@ Component({
     openHistory() {
       if (!canOpenFeatureEntry(this.data.featureEntries.gameHistory)) return;
       if (!getAccessToken()) {
-        wx.navigateTo({
+        navigateTo(wx, {
           url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/pages/game-history/index")}`,
         });
         return;
       }
-      wx.navigateTo({ url: "/pages/game-history/index" });
+      navigateTo(wx, { url: "/pages/game-history/index" });
     },
 
     openPoints() {
       const page = "/packages/points/index";
-      wx.navigateTo({ url: getAccessToken() ? page : "/pages/auth/index?returnTo=" + encodeURIComponent(page) });
+      navigateTo(wx, { url: getAccessToken() ? page : "/pages/auth/index?returnTo=" + encodeURIComponent(page) });
     },
 
     openAuth() {
-      wx.navigateTo({ url: "/pages/auth/index" });
+      navigateTo(wx, { url: "/pages/auth/index" });
     },
 
     openInteractions() {
-      wx.navigateTo({ url: "/pages/interaction-settings/index" });
+      navigateTo(wx, { url: "/pages/interaction-settings/index" });
     },
 
     openMemeFavorites() {
       if (!canOpenFeatureEntry(this.data.featureEntries.memes)) return;
-      wx.navigateTo({ url: "/packages/meme/library/index?tab=favorites" });
+      navigateTo(wx, { url: "/packages/meme/library/index?tab=favorites" });
     },
 
     openMeetups() {
       if (!canOpenFeatureEntry(this.data.discoverEntries.meetups)) return;
       if (typeof recordRecentTool === "function") recordRecentTool("meetups");
-      wx.navigateTo({ url: discoverPath("meetups", Boolean(getAccessToken())) });
+      navigateTo(wx, { url: discoverPath("meetups", Boolean(getAccessToken())) });
     },
 
     openGiftLedger() {
       if (!canOpenFeatureEntry(this.data.discoverEntries.giftLedger)) return;
       if (typeof recordRecentTool === "function") recordRecentTool("giftLedger");
-      wx.navigateTo({ url: discoverPath("giftLedger", Boolean(getAccessToken())) });
+      navigateTo(wx, { url: discoverPath("giftLedger", Boolean(getAccessToken())) });
     },
 
     openNotebook() {
       if (!canOpenFeatureEntry(this.data.featureEntries.notebook)) return;
       if (!getAccessToken()) {
-        wx.navigateTo({
+        navigateTo(wx, {
           url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/index/index")}`,
         });
         return;
       }
-      wx.navigateTo({ url: "/packages/notebook/index/index" });
+      navigateTo(wx, { url: "/packages/notebook/index/index" });
     },
 
     openLegal(event) {
       const type = event.currentTarget.dataset.type === "privacy" ? "privacy" : "terms";
-      wx.navigateTo({ url: `/pages/legal/index?type=${type}` });
+      navigateTo(wx, { url: `/pages/legal/index?type=${type}` });
     },
 
     openSettings() {
@@ -363,23 +358,23 @@ Component({
         this.openAuth();
         return;
       }
-      wx.navigateTo({ url: "/pages/profile-settings/index" });
+      navigateTo(wx, { url: "/pages/profile-settings/index" });
     },
 
     openWorkbench() {
       if (!this.data.showWorkbench || this.workbenchToken !== getAccessToken()) return;
-      wx.navigateTo({ url: "/packages/admin/workbench/index" });
+      navigateTo(wx, { url: "/packages/admin/workbench/index" });
     },
 
     openFeedback() {
       if (!canOpenFeatureEntry(this.data.featureEntries.feedback)) return;
       if (!getAccessToken()) {
-        wx.navigateTo({
+        navigateTo(wx, {
           url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/pages/feedback/index")}`,
         });
         return;
       }
-      wx.navigateTo({ url: "/pages/feedback/index" });
+      navigateTo(wx, { url: "/pages/feedback/index" });
     },
   },
 });

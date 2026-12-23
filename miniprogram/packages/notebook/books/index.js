@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const {
   listNotebookBooks,
@@ -38,20 +40,37 @@ Page(withTemplate("notes.books", {
 
   onLoad() {
     this._active = true;
-    this.setData({ isLoggedIn: Boolean(getAccessToken()) });
+    this._accountToken = getAccessToken();
+    this.setData({ isLoggedIn: Boolean(this._accountToken) });
     this.measureSheetViewport();
   },
 
   onShow() {
     this._active = true;
-    const loggedIn = Boolean(getAccessToken());
+    const token = getAccessToken();
+    if (token !== this._accountToken) this.onAccessRevoked();
+    this._accountToken = token;
+    const loggedIn = Boolean(token);
     this.setData({ isLoggedIn: loggedIn, motionClass: motionClass?.() || "" });
     if (loggedIn) this.loadBooks();
   },
 
+  onAccessRevoked() {
+    this._bookRevision = (this._bookRevision || 0) + 1;
+    this._generation = (this._generation || 0) + 1;
+    finishSheetClose(this);
+    this.setData({
+      books: [], selectedBook: null, newBookName: "", renameName: "", nameValid: false,
+      renameValid: false, createOpen: false, renameOpen: false, deleteOpen: false,
+      busy: false, loading: false, error: "",
+    });
+  },
+
   onHide() {
+    this._bookRevision = (this._bookRevision || 0) + 1;
     finishSheetClose(this);
     this._active = false;
+    if (this.data.busy) this.setData({ busy: false });
     this._generation = (this._generation || 0) + 1;
   },
 
@@ -98,6 +117,12 @@ Page(withTemplate("notes.books", {
     if (color) this.setData({ selectedColor: color });
   },
 
+  bookAction() {
+    const token = getAccessToken();
+    const revision = this._bookRevision;
+    return () => this._active && this._bookRevision === revision && token === getAccessToken();
+  },
+
   async createBook() {
     if (this.data.busy) return;
     if (this.data.books.length >= 20) { wx.showToast({ title: "最多创建 20 本笔记本", icon: "none" }); return; }
@@ -106,14 +131,18 @@ Page(withTemplate("notes.books", {
       wx.showToast({ title: "请输入笔记本名称", icon: "none" });
       return;
     }
+    const current = this.bookAction();
+    if (!current()) return;
     this.setData({ busy: true });
     try {
       await createNotebookBook(name, this.data.selectedColor);
+      if (!current()) return;
       this.dismissCreateKeyboard();
       this.setData({ newBookName: "", busy: false, createOpen: false });
       wx.showToast({ title: "已创建", icon: "success" });
       await this.loadBooks();
     } catch (error) {
+      if (!current()) return;
       this.setData({ busy: false });
       this.handleActionError(error);
     }
@@ -171,13 +200,20 @@ Page(withTemplate("notes.books", {
     const name = this.data.renameName.trim();
     if (this.data.busy || !book || !name) return;
     if (name === book.name) { this.setData({ renameOpen: false, selectedBook: null }); return; }
+    const current = this.bookAction();
+    if (!current()) return;
     this.setData({ busy: true });
     try {
       await updateNotebookBook(book.id, { name });
+      if (!current()) return;
       this.setData({ busy: false, renameOpen: false, selectedBook: null });
       wx.showToast({ title: "名称已更新", icon: "success" });
       await this.loadBooks();
-    } catch (error) { this.setData({ busy: false }); this.handleActionError(error); }
+    } catch (error) {
+      if (!current()) return;
+      this.setData({ busy: false });
+      this.handleActionError(error);
+    }
   },
   deleteBook(event) {
     if (this.data.busy) return;
@@ -191,27 +227,34 @@ Page(withTemplate("notes.books", {
   async confirmDelete() {
     const book = this.data.selectedBook;
     if (this.data.busy || !book || book.noteCount > 0) return;
+    const current = this.bookAction();
+    if (!current()) return;
     this.setData({ busy: true });
     try {
       await deleteNotebookBook(book.id);
+      if (!current()) return;
       this.setData({ busy: false, deleteOpen: false, selectedBook: null });
       wx.showToast({ title: "已删除", icon: "success" });
       await this.loadBooks();
-    } catch (error) { this.setData({ busy: false }); this.handleActionError(error); }
+    } catch (error) {
+      if (!current()) return;
+      this.setData({ busy: false });
+      this.handleActionError(error);
+    }
   },
 
   handleActionError(error) {
     if (isNotebookUnauthorized(error)) {
       clearSession();
       this.setData({ isLoggedIn: false });
-      wx.navigateTo({ url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/books/index")}` });
+      navigateTo(wx, { url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement("/packages/notebook/books/index", this._tplPlacement))}` });
       return;
     }
     wx.showToast({ title: notebookErrorMessage(error), icon: "none" });
   },
 
   openLogin() {
-    wx.navigateTo({ url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/books/index")}` });
+    navigateTo(wx, { url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement("/packages/notebook/books/index", this._tplPlacement))}` });
   },
 
   retry() {

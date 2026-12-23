@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const {
   listNotebookBooks,
@@ -103,6 +105,36 @@ Page(withTemplate("notes.editor", {
     if (loggedIn) return this.loadEditor();
   },
 
+  onAccessRevoked(status) {
+    if (this._editorToken === undefined || this._sessionEnded) return;
+    // Invalidate callbacks before aborting. A late acknowledgement must never
+    // clear the draft or start another write for a now-closed entry.
+    this._accessRevision = (this._accessRevision || 0) + 1;
+    this._accessPaused = true;
+    // Only a queued edit can safely resume automatically. A request already
+    // sent to the server may have completed even if we abort the response.
+    this._resumePendingSave = status === "rechecking" && this._dirty && !this._savePromise &&
+      !this._encrypting && this.data.saveState === "pending";
+    clearTimeout(this._saveTimer);
+    clearTimeout(this._draftTimer);
+    try { this._saveTask?.abort?.(); } catch { /* stale responses are also guarded below */ }
+    this._saveTask = this._savePromise = null;
+    this._closing = false;
+    if (!["failed", "load-failed", "maintenance", "rechecking"].includes(status) ||
+        this._editorToken !== getAccessToken() || (this._owner && this._owner !== getStoredUser?.()?.id)) {
+      this.endEditorSession();
+      return;
+    }
+    // Keep unsaved encrypted text only in this instance while offline.
+    // Ordinary text uses the existing account-scoped, revision-checked slot.
+    this.backupDraft({ endingSession: true });
+    this.setData({
+      passwordBusy: false, passwordValue: "", passwordConfirm: "", passwordError: "",
+      showPasswordModal: false, passwordAcknowledged: false, encryptionSetupFailed: !!this._encrypting,
+    });
+    if (!this._resumePendingSave && (this._dirty || this._encrypting)) this.updateSaveIndicator("error", "尚未保存，点击重试");
+  },
+
   onHide() {
     finishSheetClose(this);
     this._active = false;
@@ -130,6 +162,7 @@ Page(withTemplate("notes.editor", {
   },
 
   flushBeforeLeaving() {
+    if (this._accessPaused) return;
     if (!this.sameEditorSession()) {
       this.endEditorSession();
       return;
@@ -140,6 +173,7 @@ Page(withTemplate("notes.editor", {
   },
 
   async onShow() {
+    this._accessPaused = false;
     this._active = true;
     if (!this.sameEditorSession()) {
       this.endEditorSession();
@@ -147,6 +181,10 @@ Page(withTemplate("notes.editor", {
     }
     this.setData({ reduceMotion: reduceMotionEnabled(), motionClass: motionClass?.() || "" });
     this.guardUnsaved(this._dirty && (this.protectedContent() || !this._hasBackup));
+    if (this._resumePendingSave) {
+      this._resumePendingSave = false;
+      this.scheduleSave();
+    }
     if (this.data.isLoggedIn) {
       if (!this._editorLoaded && (this._retryLoadOnShow || !this._loadInFlightGeneration)) {
         this._retryLoadOnShow = false;
@@ -162,8 +200,13 @@ Page(withTemplate("notes.editor", {
   },
 
   sameEditorSession() {
-    return !this._sessionEnded && (this._editorToken === undefined || (this._editorToken === getAccessToken()
+    return !this._accessPaused && !this._sessionEnded && (this._editorToken === undefined || (this._editorToken === getAccessToken()
       && (!this._owner || this._owner === getStoredUser?.()?.id)));
+  },
+
+  editorAction() {
+    const revision = this._accessRevision;
+    return () => revision === this._accessRevision && this.sameEditorSession();
   },
 
   protectedContent() {
@@ -544,7 +587,7 @@ Page(withTemplate("notes.editor", {
   manageBooks() {
     this._refreshBooksOnShow = true;
     this.closeBookSheet();
-    wx.navigateTo({ url: "/packages/notebook/books/index" });
+    navigateTo(wx, { url: "/packages/notebook/books/index" });
   },
 
   onBookChange(event) {
@@ -610,18 +653,20 @@ Page(withTemplate("notes.editor", {
       return true;
     }
     if (!this._dirty && this.noteId) return true;
-    this._savePromise = (async () => {
+    const current = this.editorAction();
+    const track = task => { this._saveTask = task; };
+    const saving = (async () => {
       let saved = true;
       while (true) {
-        if (!this.sameEditorSession()) return false;
+        if (!current()) return false;
         const payload = this.buildPayload();
         const snapshot = JSON.stringify(payload);
         if (options.unloading !== true) this.updateSaveIndicator("saving", "正在保存…");
         try {
           const note = this.noteId
-            ? await updateNotebookNote(this.noteId, payload)
-            : await createNotebookNote(payload);
-          if (!this.sameEditorSession()) return false;
+            ? await updateNotebookNote(this.noteId, payload, track)
+            : await createNotebookNote(payload, track);
+          if (!current()) return false;
           if (payload.encrypted && note.encrypted !== true) throw new Error("未能确认加密，请重试");
           const created = !this.noteId;
           this.noteId = note.id;
@@ -642,7 +687,7 @@ Page(withTemplate("notes.editor", {
           }
           if (this._dirty) this.backupDraft();
         } catch (error) {
-          if (!this.sameEditorSession()) return false;
+          if (!current()) return false;
           saved = false;
           this._dirty = true;
           this.backupDraft();
@@ -683,10 +728,11 @@ Page(withTemplate("notes.editor", {
       }
       return saved;
     })();
+    this._savePromise = saving;
     try {
-      return await this._savePromise;
+      return await saving;
     } finally {
-      this._savePromise = null;
+      if (this._savePromise === saving) this._saveTask = this._savePromise = null;
     }
   },
 
@@ -696,6 +742,8 @@ Page(withTemplate("notes.editor", {
   },
 
   async saveAndClose() {
+    const current = this.editorAction();
+    if (!current()) return;
     if (this.data.encryptionSetupFailed) return this.toggleEncryption();
     if (this._closing || this._encrypting || this.data.showDraft) return;
     if (!this.hasContent()) {
@@ -710,8 +758,9 @@ Page(withTemplate("notes.editor", {
     }
     this._closing = true;
     const saved = await this.saveNow();
+    if (!current()) return;
     this._closing = false;
-    if (!this._active || !this.sameEditorSession()) return;
+    if (!this._active) return;
     if (!saved) {
       if (this.protectedContent() && !this.data.showPasswordModal && this.data.isLoggedIn) {
         wx.showModal({
@@ -719,7 +768,7 @@ Page(withTemplate("notes.editor", {
           content: "不会在本机保留明文草稿。离开后，本次未保存的修改将丢失。",
           confirmText: "继续编辑", cancelText: "放弃修改",
           success: result => {
-            if (result.cancel && this._active && this._dirty) {
+            if (result.cancel && current() && this._active && this._dirty) {
               clearTimeout(this._saveTimer);
               this._dirty = false;
               this.guardUnsaved(false);
@@ -734,7 +783,8 @@ Page(withTemplate("notes.editor", {
   },
 
   async toggleEncryption() {
-    if (!this.sameEditorSession()) return;
+    const current = this.editorAction();
+    if (!current()) return;
     if (this.data.passwordBusy || this._savePromise || (this._encrypting && !this.data.encryptionSetupFailed)) {
       wx.showToast({ title: "正在保存，请稍后再试", icon: "none" });
       return;
@@ -756,7 +806,7 @@ Page(withTemplate("notes.editor", {
     }
     try {
       const security = await getNotebookSecurity();
-      if (!this.sameEditorSession() || this._unloaded) return;
+      if (!current() || this._unloaded) return;
       this._security = security || {};
       if (!security.hasPassword) {
         this.openPasswordModal("setup");
@@ -768,7 +818,7 @@ Page(withTemplate("notes.editor", {
       }
       this.confirmEncryption();
     } catch (error) {
-      if (!this.sameEditorSession() || this._unloaded) return;
+      if (!current() || this._unloaded) return;
       if (isNotebookUnauthorized(error)) this.handleUnauthorized();
       else this.encryptionSetupError(notebookErrorMessage(error));
     }
@@ -790,12 +840,13 @@ Page(withTemplate("notes.editor", {
   },
 
   confirmEncryption() {
+    const current = this.editorAction();
     wx.showModal({
       title: "开启加密笔记？",
       content: "标题、正文、清单和标签都会转为密文保存。",
       confirmText: "开启加密", cancelText: "普通保存",
-      success: result => result.confirm ? this.applyEncryption() : this.cancelEncryptionSetup(),
-      fail: () => this.encryptionSetupError("未能开启加密，请重试"),
+      success: result => current() && (result.confirm ? this.applyEncryption() : this.cancelEncryptionSetup()),
+      fail: () => current() && this.encryptionSetupError("未能开启加密，请重试"),
     });
   },
 
@@ -839,7 +890,8 @@ Page(withTemplate("notes.editor", {
   },
 
   async submitPasswordModal() {
-    if (this.data.passwordBusy) return;
+    const current = this.editorAction();
+    if (this.data.passwordBusy || !current()) return;
     const password = String(this.data.passwordValue || "");
     if (!password) {
       this.setData({ passwordError: "请输入笔记密码" });
@@ -864,20 +916,20 @@ Page(withTemplate("notes.editor", {
     try {
       if (this.data.passwordMode === "setup") {
         await setNotebookPassword("set", "", password);
-        if (!this.sameEditorSession() || this._unloaded) return;
+        if (!current() || this._unloaded) return;
         this.setData({ passwordMode: "unlock", passwordConfirm: "" });
       }
-      await unlockNotebook(password);
-      if (!this.sameEditorSession() || this._unloaded) return;
+      await unlockNotebook(password, () => current() && !this._unloaded);
+      if (!current() || this._unloaded) return;
       this.setData({ passwordBusy: false, showPasswordModal: false, passwordValue: "", passwordConfirm: "" });
       if (this._resumeSaveAfterUnlock) {
         this._resumeSaveAfterUnlock = false;
-        setTimeout(() => this.saveNow({ silent: false }), 0);
+        this._saveTimer = setTimeout(() => current() && this.saveNow({ silent: false }), 0);
       } else if (!this.data.encrypted) {
         this.confirmEncryption();
       }
     } catch (error) {
-      if (!this.sameEditorSession() || this._unloaded) return;
+      if (!current() || this._unloaded) return;
       if (isNotebookUnauthorized(error)) {
         this.handleUnauthorized();
         return;
@@ -890,7 +942,8 @@ Page(withTemplate("notes.editor", {
   },
 
   async applyEncryption() {
-    if (this.data.passwordBusy || !this.sameEditorSession() || this._unloaded) return;
+    const current = this.editorAction();
+    if (this.data.passwordBusy || !current() || this._unloaded) return;
     clearTimeout(this._draftTimer);
     if (this._draftSlot?.clear() === false) {
       this._encrypting = true;
@@ -907,6 +960,7 @@ Page(withTemplate("notes.editor", {
     this.setData({ encrypted: true });
     this._dirty = true;
     const saved = await this.saveNow({ silent: false });
+    if (!current()) return;
     if (!saved && this._active) {
       this.updateSaveIndicator("error", "加密保存失败，点击重试");
       return;
@@ -915,13 +969,14 @@ Page(withTemplate("notes.editor", {
   },
 
   disableEncryption() {
+    const current = this.editorAction();
     wx.showModal({
       title: "取消这条笔记的加密？",
       content: "取消后标题、正文、清单和标签会恢复为普通笔记，并重新参与搜索。",
       confirmText: "取消加密",
       confirmColor: "#c74d38",
       success: async result => {
-        if (!result.confirm) return;
+        if (!result.confirm || !current() || this._unloaded) return;
         if (!this.noteId) {
           this.setData({ encrypted: false, saveState: "saved", saveLabel: "已取消加密" });
           return;
@@ -929,6 +984,7 @@ Page(withTemplate("notes.editor", {
         this.setData({ encrypted: false });
         this._dirty = true;
         const saved = await this.saveNow({ silent: false });
+        if (!current()) return;
         if (!saved && this._active) {
           if (!this._resumeSaveAfterUnlock) this.setData({ encrypted: true });
           return;
@@ -974,7 +1030,7 @@ Page(withTemplate("notes.editor", {
   },
 
   openLogin() {
-    wx.navigateTo({ url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent("/packages/notebook/index/index")}` });
+    navigateTo(wx, { url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement("/packages/notebook/index/index", this._tplPlacement))}` });
   },
 
   retry() {

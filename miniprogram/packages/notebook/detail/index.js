@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
@@ -93,7 +95,25 @@ Page(withTemplate("notes.detail", {
     if (loggedIn) this.loadNote();
   },
 
+  onAccessRevoked(status) {
+    const queue = this._checklistQueue;
+    this.resetDetail();
+    if (queue && queue.token === getAccessToken?.() &&
+        ["rechecking", "failed", "load-failed", "maintenance"].includes(status)) {
+      // Restore only edits by ID. Refetch the text under the next authorization.
+      this._checklistQueue = { ...queue, task: null };
+    }
+  },
+
+  detailAction() {
+    const token = getAccessToken?.();
+    const revision = this._detailRevision;
+    return () => this._active && this._detailRevision === revision && token === getAccessToken?.();
+  },
+
   resetDetail() {
+    this._detailRevision = (this._detailRevision || 0) + 1;
+    try { this._checklistQueue?.task?.abort?.(); } catch { /* queue identity also guards callbacks */ }
     finishSheetClose(this);
     this._generation = (this._generation || 0) + 1;
     this._checklistQueue = null;
@@ -109,6 +129,10 @@ Page(withTemplate("notes.detail", {
   },
 
   onHide() {
+    this._detailRevision = (this._detailRevision || 0) + 1;
+    if (this.data.unlockBusy || this.data.favoriteBusy) this.setData({
+      unlockBusy: false, favoriteBusy: false, unlockPassword: "", passwordVisible: false,
+    });
     finishSheetClose(this);
     this._active = false;
     if (this.data.checklistMotionItemId) this.setData({ checklistMotionItemId: "" });
@@ -192,6 +216,7 @@ Page(withTemplate("notes.detail", {
         body: note.body || "",
         checklist,
         checklistDone,
+        checklistError: edits?.size ? "勾选尚未同步，已保留本次修改" : "",
         summaryLabel: noteSummary(note.body, checklist),
         tags: note.tags || [],
         bookName: note.bookName,
@@ -204,6 +229,7 @@ Page(withTemplate("notes.detail", {
         locked: false,
         unlockError: "",
       });
+      this.guardChecklist();
     } catch (error) {
       if (!this._active || generation !== this._generation || token !== getAccessToken?.()) return;
       if (isNotebookUnauthorized(error)) {
@@ -220,22 +246,22 @@ Page(withTemplate("notes.detail", {
       return;
     }
     if (this.data.favoriteBusy || !this._note) return;
-    const token = getAccessToken?.();
+    const current = this.detailAction();
     const next = !this.data.favorite;
     this.setData({ favoriteBusy: true, favorite: next });
     try {
       const note = await updateNotebookNote(this.noteId, { favorite: next });
-      if (token !== getAccessToken?.()) return;
-      if (!this._active) { this.setData({ favoriteBusy: false }); return; }
+      if (!current()) return;
       this._note = note;
       this.setData({ favoriteBusy: false, favorite: Boolean(note.favorite), pinned: Boolean(note.pinned) });
       if (haptics && haptics.tapMedium) haptics.tapMedium();
       this.showPillToast(next ? "已收藏笔记" : "已取消收藏", next ? "success" : "info");
     } catch (error) {
-      if (token !== getAccessToken?.()) return;
-      if (!this._active) { this.setData({ favoriteBusy: false }); return; }
+      if (!current()) return;
       this.setData({ favoriteBusy: false, favorite: !next });
       this.handleError(error);
+    } finally {
+      if (!this._active && this.data.favoriteBusy) this.setData({ favoriteBusy: false });
     }
   },
 
@@ -276,7 +302,7 @@ Page(withTemplate("notes.detail", {
       while (current()) {
         const revision = queue.revision;
         const checklist = this.data.checklist.map(({id, text, done}) => ({id, text, done}));
-        const note = await updateNotebookNote(queue.noteId, { checklist });
+        const note = await updateNotebookNote(queue.noteId, { checklist }, task => { queue.task = task; });
         if (!current()) return;
         if (queue.revision !== revision) continue;
         this._checklistQueue = null;
@@ -357,36 +383,36 @@ Page(withTemplate("notes.detail", {
     }
     this.closeMore();
     const next = !this.data.pinned;
-    const token = getAccessToken?.();
+    const current = this.detailAction();
     try {
       const note = await updateNotebookNote(this.noteId, { pinned: next });
-      if (!this._active || token !== getAccessToken?.()) return;
+      if (!current()) return;
       this._note = note;
       this.setData({ pinned: Boolean(note.pinned), favorite: Boolean(note.favorite) });
       wx.showToast({ title: next ? "已置顶" : "已取消置顶", icon: "none" });
     } catch (error) {
-      if (this._active && token === getAccessToken?.()) this.handleError(error);
+      if (current()) this.handleError(error);
     }
   },
 
   confirmDelete() {
-    const token = getAccessToken?.();
+    const current = this.detailAction();
     wx.showModal({
       title: this.data.encrypted ? "删除这条加密笔记？" : "删除这条笔记？",
       content: "删除后将无法在列表中找到它。",
       confirmText: "删除",
       confirmColor: "#c74d38",
       success: async result => {
-        if (!result.confirm || token !== getAccessToken?.()) return;
+        if (!result.confirm || !current()) return;
         try {
           await deleteNotebookNote(this.noteId);
-          if (token !== getAccessToken?.()) return;
+          if (!current()) return;
           wx.showToast({ title: "已删除", icon: "success" });
           setTimeout(() => {
-            if (this._active && token === getAccessToken?.()) wx.navigateBack();
+            if (current()) wx.navigateBack();
           }, 300);
         } catch (error) {
-          if (token === getAccessToken?.()) this.handleError(error);
+          if (current()) this.handleError(error);
         }
       },
     });
@@ -402,7 +428,7 @@ Page(withTemplate("notes.detail", {
       this.showPillToast(this.data.checklistBusy ? "正在同步清单，请稍候" : "请先重试同步清单", "info");
       return;
     }
-    wx.navigateTo({ url: `/packages/notebook/editor/index?id=${encodeURIComponent(this.noteId)}` });
+    navigateTo(wx, { url: `/packages/notebook/editor/index?id=${encodeURIComponent(this.noteId)}` });
   },
 
   handleError(error) {
@@ -454,7 +480,7 @@ Page(withTemplate("notes.detail", {
 
   async submitUnlock() {
     if (this.data.unlockBusy) return;
-    const token = getAccessToken?.();
+    const current = this.detailAction();
     const password = String(this.data.unlockPassword || "");
     if (!password) {
       this.setData({ unlockError: "请输入笔记密码" });
@@ -462,11 +488,11 @@ Page(withTemplate("notes.detail", {
     }
     this.setData({ unlockBusy: true, unlockError: "" });
     try {
-      await unlockNotebook(password);
-      if (token !== getAccessToken?.()) return;
+      await unlockNotebook(password, current);
+      if (!current()) return;
       this.setData({ unlockBusy: false, showUnlockSheet: false, unlockPassword: "" });
       await this.loadNote();
-      if (this._active && !this.data.locked && token === getAccessToken?.()) {
+      if (this._active && !this.data.locked && current()) {
         if (haptics && haptics.notifySuccess) haptics.notifySuccess();
         this.showPillToast("已安全解锁私密笔记", "success");
         if (this.data.motionClass) return;
@@ -476,7 +502,7 @@ Page(withTemplate("notes.detail", {
         }, 720);
       }
     } catch (error) {
-      if (token !== getAccessToken?.()) return;
+      if (!current()) return;
       if (isNotebookUnauthorized(error)) {
         this.handleError(error);
         return;
@@ -486,20 +512,21 @@ Page(withTemplate("notes.detail", {
   },
 
   forgotPassword() {
+    const current = this.detailAction();
     wx.showModal({
       title: "无法找回密码",
       content: "密码不会以明文保存，无法找回。可删除这条笔记；如果还有其它加密笔记，请回首页使用「清空加密笔记」。",
       confirmText: "删除笔记",
       confirmColor: "#c74d38",
       success: result => {
-        if (result.confirm) this.confirmDelete();
+        if (result.confirm && current()) this.confirmDelete();
       },
     });
   },
 
   openLogin() {
-    wx.navigateTo({
-      url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(`/packages/notebook/detail/index?id=${this.noteId}`)}`,
+    navigateTo(wx, {
+      url: `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(withPlacement(`/packages/notebook/detail/index?id=${encodeURIComponent(this.noteId)}`, this._tplPlacement))}`,
     });
   },
 
@@ -513,13 +540,13 @@ Page(withTemplate("notes.detail", {
     if (this.data.encrypted) {
       return {
         title: "你的功能盒 · 加密笔记",
-        path: "/packages/notebook/index/index",
+        path: withPlacement("/packages/notebook/index/index", this._tplPlacement),
         imageUrl: shareCover("home"),
       };
     }
     return {
       title: this.data.title || "你的功能盒 · 笔记",
-      path: `/packages/notebook/detail/index?id=${encodeURIComponent(this.noteId || "")}`,
+      path: withPlacement(`/packages/notebook/detail/index?id=${encodeURIComponent(this.noteId || "")}`, this._tplPlacement),
       imageUrl: shareCover("home"),
     };
   },

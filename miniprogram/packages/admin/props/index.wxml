@@ -2,7 +2,7 @@
 <import src="/templates/template-state.wxml"/>
 <import src="../state.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page prop-page {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="admin-page prop-page {{motionClass}}">
   <template is="admin-state" data="{{loading,ready,denied,error}}"/>
   <block wx:if="{{ready}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">

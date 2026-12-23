@@ -1,4 +1,4 @@
-const { readCalendar, getHolidayCard, watchHolidayCalendar } = require("./holiday-calendar");
+const { getHolidayCard, watchHolidayCalendar } = require("./holiday-calendar");
 
 const RECENT_KEY = "funbox.discover.recent.v1";
 const HOME_PINNED_KEY = "funbox.home.pinned.v1";
@@ -104,7 +104,7 @@ function searchTools(query, featureEntries = null) {
   if (!text) return [];
   return TOOL_CATALOG.filter(item => {
     if (featureEntries && featureEntries[item.id] === "hidden") return false;
-    if (featureEntries && ["giftLedger", "zombie", "gomoku", "xiangqi", "holdem", "threeCard", "meetups"].includes(item.id)
+    if (featureEntries && item.id !== "party"
       && !["visible", "maintenance"].includes(featureEntries[item.id])) return false;
     const fields = [item.title, item.shortLabel, item.desc, ...(item.keywords || [])];
     return fields.some(field => String(field || "").toLowerCase().includes(text));
@@ -227,11 +227,6 @@ function getRecentTools() {
   }
 }
 
-function getCachedHolidayCard(now = Date.now()) {
-  if (typeof readCalendar !== "function") return null;
-  return getHolidayCard(readCalendar(), now);
-}
-
 function watchHolidayCard(page) {
   let lastSerialized;
   return watchHolidayCalendar(({ calendar, now }) => {
@@ -246,7 +241,6 @@ function watchHolidayCard(page) {
 
 module.exports = {
   discoverPath,
-  getCachedHolidayCard,
   watchHolidayCard,
   recordRecentTool,
   getRecentTools,

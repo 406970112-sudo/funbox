@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="admin-page {{motionClass}}">
   <view class="admin-page-head">
     <view class="admin-split">
       <text class="admin-heading">{{tpl.sections.search.pageTitle}}</text>

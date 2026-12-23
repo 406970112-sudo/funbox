@@ -41,13 +41,15 @@ function mockWeChat(request) {
     getStorageSync: (key) => key === "accessToken" ? state.token : "",
     removeStorageSync(key) { if (key === "accessToken") state.token = ""; },
     request(options) {
+      const snapshot = { viewerRole: "normal", features: [{
+        id: "feedback", enabled: true, maintenance: false, visiblePlacements: ["profile"], audience: "all",
+      }] };
       if (options.url.endsWith("/miniprogram/features")) {
-        options.success({ statusCode: 200, data: { viewerRole: "normal", features: [{
-          id: "feedback", enabled: true, maintenance: false, visiblePlacements: ["profile"], audience: "all",
-        }] } });
-      } else if (options.url.includes("/templates/feedback.history?")) {
+        options.success({ statusCode: 200, data: snapshot });
+      } else if (options.url.includes("/page-entry/feedback.history?placement=profile&contract=2")) {
+        assert.equal(options.header.Authorization, "Bearer feedback-token");
         const spec = require("../utils/template-defaults")["feedback.history"];
-        options.success({ statusCode: 200, data: { ...require("../utils/template-contract").validate(spec.pageKey, spec),
+        options.success({ statusCode: 200, data: { ...snapshot, access: "visible", ...require("../utils/template-contract").validate(spec.pageKey, spec),
           pageKey: spec.pageKey, revision: 1, releaseId: 1 } });
       } else request(options);
     },

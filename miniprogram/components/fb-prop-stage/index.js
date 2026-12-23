@@ -100,10 +100,11 @@ Component({
     available() {
       const d = this.page?.data;
       if (!d || !this.status || this.paused || d.duel || d.chatOpen || d.sheet || d.moreOpen || d.disconnected || this.status.mine || this.status.blocked) return false;
+      if (this.page._tplRuntime && !this.page._tplRuntime.live()) return false;
       return !this.status.urgent && !this.status.peeking;
     },
     resume() {
-      if (!this.page) return;
+      if (!this.page || (this.page._tplRuntime && !this.page._tplRuntime.live())) return;
       this.paused = false;
       this.page.setData({ propPrefs: prefs(), propGuest: !getAccessToken() });
       this.render();
@@ -119,13 +120,15 @@ Component({
       this.audio?.destroy();
     },
     async refresh() {
+      const runtime = this.page?._tplRuntime;
+      if (runtime && !runtime.live()) return;
       const seq = this.fetchSeq = (this.fetchSeq || 0) + 1;
       try {
         const cat = await P.catalog();
-        if (this.paused || seq !== this.fetchSeq) return;
+        if (this.paused || seq !== this.fetchSeq || (runtime && !runtime.live())) return;
         this.cat = cat;
       } catch (_) { /* Free reactions work even when catalog retrieval fails. */ }
-      if (seq === this.fetchSeq && !this.paused) this.render();
+      if (seq === this.fetchSeq && !this.paused && (!runtime || runtime.live())) this.render();
     },
     // 牌桌底栏在原操作区上方浮动，展开时给最下方的玩家和倒计时留出空间。
     measureTray() {
@@ -511,15 +514,22 @@ Component({
     async login() {
       if (this.data.mode !== "login" || this.data.busy || !this.canEdit()) return;
       const gen = this.generation, page = this.page, id = this.data.chosen?.id;
+      const runtime = page?._tplRuntime;
+      if (!runtime?.live()) return;
       this.setData({ busy:true });
       try {
         const api = page.api;
         await loginWithWeChat({ isActive: () => this.page === page && page.api === api && !this.paused && gen === this.generation });
+        if (this.page !== page || page.api !== api || this.paused || gen !== this.generation || page._tplRuntime !== runtime) return;
+        // Keep the guest seat alive, but wait for account approval before using the wallet.
         api.pinWallet();
-        page._tplRuntime?.guestGameLogin?.();
+        await runtime.guestGameLogin();
+        const active = () => gen === this.generation && !this.paused && this.page === page &&
+          page.api === api && page._tplRuntime === runtime && runtime.live();
+        if (!active()) return;
         page.setData({ propGuest:false });
         await this.refresh();
-        if (gen !== this.generation) return;
+        if (!active()) return;
         if (!this.validTarget() || !id || !this.available()) return this.close();
         const chosen = this.data.list.find(p=>p.id===id);
         if (chosen && !this.board && chosen.locked) this.display("unlock",{ chosen, feedback:"" });
@@ -528,7 +538,7 @@ Component({
         else this.close();
       } catch (e) {
         if (gen === this.generation) toast(getAuthErrorMessage(e));
-      } finally { if (this.page) this.setData({ busy:false }); }
+      } finally { if (this.page === page && this.generation === gen) this.setData({ busy:false }); }
     },
     choose(e) {
       if (!["quick","all"].includes(this.data.mode) || this.data.busy || Date.now()<this.ignoreTap) return;

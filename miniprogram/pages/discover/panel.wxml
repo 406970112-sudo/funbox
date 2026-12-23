@@ -30,7 +30,7 @@
       value="{{searchQuery}}"
       maxlength="30"
       confirm-type="search"
-      placeholder="搜索工具或用途，如 随礼、骰子、调休"
+      placeholder="搜索工具名称或用途"
       bindinput="onSearchInput"
       aria-label="搜索实用工具"
     />
@@ -137,7 +137,7 @@
       <text class="group-note">灵感留档 · 聚会解闷</text>
     </view>
     <view class="discover-grid">
-      <view wx:if="{{featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+      <view wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
       </view>
@@ -186,7 +186,7 @@
       <text class="group-note">随手记录，方便查找</text>
     </view>
     <view class="discover-grid">
-      <view wx:if="{{featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
+      <view wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
       </view>

@@ -257,7 +257,7 @@ test('home entry navigates to meme subpackage while score routes stay functional
   let definition;
   const routes = [];
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
-    require: name => name.endsWith('/discover-entries') ? require('../utils/discover-entries') : {},
+    require: name => name.endsWith('/page-entry') ? require('../utils/page-entry') : name.endsWith('/feature-entries') ? require('../utils/feature-entries') : name.endsWith('/discover-entries') ? require('../utils/discover-entries') : {},
     Component: ({ data, methods }) => {
       definition = { data, ...methods };
     },
@@ -266,6 +266,9 @@ test('home entry navigates to meme subpackage while score routes stay functional
     }
   });
   assert.equal(typeof definition.openMemes, 'function');
+  definition.openMemes();
+  assert.deepEqual(routes, []);
+  definition.data.featureEntries = { memes: 'visible', mahjong: 'visible', poker: 'visible', general: 'visible' };
   definition.openMemes();
   definition.openMahjong();
   definition.openPoker();
@@ -285,6 +288,8 @@ function loadPage(file, client, token = '', platformOverrides = {}, clock = {}) 
   };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../packages/meme/' + file + '/index.js'), 'utf8'), {
     require: name => {
+      if (name.endsWith("/template-share")) return require("../utils/template-share");
+      if (name.endsWith("/page-entry")) return require("../utils/page-entry");
       if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.endsWith('/online-assets')) return require('../utils/online-assets');
       if (name.includes('auth')) return {getAccessToken: () => typeof token === 'function' ? token() : token};

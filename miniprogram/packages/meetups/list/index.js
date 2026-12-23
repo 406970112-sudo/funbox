@@ -1,3 +1,6 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
+const { recordRecentTool } = require("../../../utils/discover-entries");
 const { ROOT, themedPage, display, loginTo, errorText } = require("../shared");
 const { getAccessToken, clearSession } = require("../../../utils/auth");
 const { createRuntime, initial } = require("../../../utils/template-runtime");
@@ -21,6 +24,7 @@ Page(themedPage({
   onPullDownRefresh() { return this.retryTemplate().finally(() => wx.stopPullDownRefresh()); },
   async load() {
     if (!this.runtime.live()) return;
+    recordRecentTool("meetups");
     const tabs = this.data.layout.find(b => b.type === "tabs");
     const token = getAccessToken();
     if (this.owner !== token) this.setData({ tab: 0 });
@@ -48,16 +52,16 @@ Page(themedPage({
   filter(tab) {
     this.setData({ tab, items: this.items.filter(m => !tab || (tab === 1 ? m.isHost : !m.isHost)) });
   },
-  login() { wx.navigateTo({ url: "/pages/auth/index?mode=login" }); },
+  login() { if (this.runtime?.live()) navigateTo(wx, { url: "/pages/auth/index?mode=login" }); },
   create(event) {
     if (!this.runtime.live() || event.currentTarget.dataset.action !== "meetups.create") return;
-    const url = ROOT + "/create/index";
+    const url = withPlacement(ROOT + "/create/index", this.placement);
     if (!getAccessToken()) return loginTo(url);
-    wx.navigateTo({ url });
+    navigateTo(wx, { url });
   },
   detail(event) {
     const { action, id } = event.currentTarget.dataset;
     if (!this.runtime.live() || action !== "meetups.openDetail" || !this.data.items.some(row => row.id === id)) return;
-    wx.navigateTo({ url: ROOT + "/detail/index?id=" + encodeURIComponent(id) });
+    navigateTo(wx, { url: withPlacement(ROOT + "/detail/index?id=" + encodeURIComponent(id), this.placement) });
   },
-}));
+}, { recordOnShow: false }));

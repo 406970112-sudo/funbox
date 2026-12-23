@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const { PNG } = require("pngjs");
 const { captureCodes } = require("./board-qr");
 const { defaults, catalog } = require("../utils/template-contract");
-const { getFeatureEntriesSnapshot } = require("../utils/feature-entries");
+const { getFeatureEntriesSnapshot, resolveTemplateEntry } = require("../utils/feature-entries");
 const { searchTools, discoverPath, getRecentTools } = require("../utils/discover-entries");
 const { manualJoinMethods, manualJoinData } = require("../utils/manual-join");
 const { getRecentScoreRoom } = require("../utils/score-session");
@@ -36,8 +36,16 @@ function mount(t, opts = {}) {
       requests.push(o);
       if (o.url.endsWith("/features")) {
         o.success({ statusCode: 200, data: { viewerRole: storage.get("accessToken") ? "normal" : "", features: [feature] } });
-      } else if (o.url.includes("/templates/")) {
-        o.success({ statusCode: 200, data: { pageKey: key, revision: 3, contract: 3, actions: [], spec } });
+      } else if (o.url.includes("/page-entry/game.gomoku?")) {
+        const placement = new URL(o.url).searchParams.get("placement");
+        if (feature.id !== "gomoku" || !feature.enabled || feature.audience !== "all" || !feature.visiblePlacements.includes(placement)) {
+          o.success({ statusCode: 403, data: { error: "mini_feature_restricted" } });
+        } else if (feature.maintenance) {
+          o.success({ statusCode: 503, data: { error: "mini_feature_maintenance" } });
+        } else {
+          o.success({ statusCode: 200, data: { access: "visible", features: [feature],
+            viewerRole: storage.get("accessToken") ? "normal" : "", pageKey: key, revision: 3, contract: 3, actions: [], spec } });
+        }
       } else if (o.url.endsWith("/theme")) o.success({ statusCode: 200, data: {} });
       else if (o.data.action === "guest") o.success({ statusCode: 200, data: { key: "guest" } });
       else if (o.url.includes("/gomoku?")) controller.reply?.(o);
@@ -83,6 +91,8 @@ test("五子棋走独立模板、实时策略和入口来源，旧服务、越�
   feature.audience = "all";
   feature.visiblePlacements = ["home"];
   await page.retryTemplate();
+  // A rejected entry carries no settings. The home panel fetches them separately.
+  assert.equal(await resolveTemplateEntry("gomoku", "home", false), "visible");
   assert.equal(getFeatureEntriesSnapshot("home").entries.gomoku, "visible");
   assert.equal(getFeatureEntriesSnapshot("recent").entries.gomoku, "hidden");
   assert.deepEqual(routes, Array(3).fill("/pages/index/index"));
@@ -90,7 +100,8 @@ test("五子棋走独立模板、实时策略和入口来源，旧服务、越�
   feature.maintenance = true;
   await page.retryTemplate();
   assert.match(page.data.tplMessage, /维护/);
-  assert.equal(requests.some(o => /templates|gomoku/.test(o.url)), false);
+  assert.equal(requests.some(o => /\/templates\/|\/miniprogram\/gomoku\?/.test(o.url)), false);
+  assert.equal(requests.filter(o => o.url.includes("/page-entry/game.gomoku?placement=recent")).length, 4);
   feature.maintenance = false;
   await page.retryTemplate();
   assert.equal(page.data.tpl.sections.intro.title, "管理端发布的标题");

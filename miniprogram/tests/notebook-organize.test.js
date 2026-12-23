@@ -9,6 +9,8 @@ function page(kind, api = {}, wx = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, `../packages/notebook/${kind}/index.js`), 'utf8'), {
     Page(value) { definition = value; },
     require(name) {
+      if (name.endsWith("/page-entry")) return require("../utils/page-entry");
+      if (name.endsWith("/template-share")) return require("../utils/template-share");
       if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes('notebook-api')) return { notebookErrorMessage: error => error.message, isNotebookUnauthorized: () => false, listNotebookBooks: async () => [], ...api };
       if (name.includes('notebook-format')) return format;

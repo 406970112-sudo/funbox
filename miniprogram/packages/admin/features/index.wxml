@@ -18,7 +18,7 @@
 </template>
 
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page entries {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="admin-page entries {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">

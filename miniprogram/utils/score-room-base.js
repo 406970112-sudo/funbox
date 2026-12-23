@@ -1,3 +1,4 @@
+const { navigateTo } = require("./page-entry");
 const {
   bindScoreParticipantAccount,
   cancelScoreRoom,
@@ -773,7 +774,7 @@ module.exports = {
   openAccountLogin() {
     if (this.data.bindingAccount) return;
     this.accountBindingPaused = false;
-    wx.navigateTo({ url: "/pages/auth/index" });
+    navigateTo(wx, { url: "/pages/auth/index" });
   },
 
   setRoomTheme(room) {
@@ -783,7 +784,8 @@ module.exports = {
     }
     const isGeneral = room.gameType === "generic";
     this.setData({ isGeneral, settlementRateText: formatCNY(room.centsPerPoint) });
-    if (wx.setNavigationBarTitle && room.gameType !== "zhajinhua") {
+    if (wx.setNavigationBarTitle && room.gameType !== "zhajinhua" &&
+        this.pageVisible !== false && (!this._tplRuntime || this._tplRuntime.live())) {
       wx.setNavigationBarTitle({ title: isGeneral ? "通用记分" : "麻将牌局" });
     }
   },
@@ -1163,7 +1165,7 @@ module.exports = {
 
   rematch() {
     const url = rematchRoute(this.data.room, this.data.self);
-    if (url) wx.navigateTo({ url });
+    if (url) navigateTo(wx, { url });
   },
 
   startRealtime() {

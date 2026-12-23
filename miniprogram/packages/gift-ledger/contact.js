@@ -3,12 +3,12 @@ const { ledgerPage, toast } = require("./session");
 const { relations } = require("./model");
 
 Page(withTemplate("ledger.contact", ledgerPage({
+  editTitle: "编辑联系人",
   data: { relations, relationIndex: 0, name: "", relation: "朋友", memo: "", select: false },
   init(params) {
     const c = this.ledger.state.contacts.find(p => p.id === Number(params.id));
     if (params.id && !c) { this.setData({ missing: true }); return; }
     if (c) {
-      wx.setNavigationBarTitle({ title: "编辑联系人" });
       this.setData({ ...c, relationIndex: relations.indexOf(c.relation) });
     } else if (params.select) {
       this.setData({ select: true, name: this.ledger.prefill || "" });

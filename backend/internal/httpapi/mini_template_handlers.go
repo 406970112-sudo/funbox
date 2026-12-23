@@ -20,6 +20,7 @@ func registerTemplateRoutes(mux *http.ServeMux, s *Server, register func(string,
 	// Only this authenticated image endpoint needs more than the regular 64 KiB body limit.
 	mux.HandleFunc("POST "+assets+"/versions", s.withAuth(s.withMiniAdmin(miniadmin.TemplatesEdit, s.templateUpload)))
 	const page = "/api/v1/miniprogram/templates/{key}"
+	mux.HandleFunc("GET /api/v1/miniprogram/page-entry/{key}", s.withOptionalAuth(s.withAPIPipeline(s.pageEntry)))
 	mux.HandleFunc("GET "+page, s.withOptionalAuth(s.withAPIPipeline(s.publicTemplate)))
 	mux.HandleFunc("GET "+page+"/items", s.withAuth(s.withAPIPipeline(s.templateItems)))
 }
@@ -165,7 +166,9 @@ func (s *Server) templateAsset(w http.ResponseWriter, r *http.Request) {
 	templateResult(w, asset, err)
 }
 
-func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request) bool {
+// page is non-nil for the combined entry check. Legacy template and list
+// clients still supply their own entry check and expect the old 401 semantics.
+func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request, page map[string]any) bool {
 	w.Header().Set("Cache-Control", "private, no-store")
 	entry, known := miniadmin.TemplateEntry(r.PathValue("key"))
 	if !known {
@@ -173,7 +176,7 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	account, logged := authenticatedUserFromContext(r.Context())
-	if entry.Login && !logged {
+	if page == nil && entry.Login && !logged {
 		writeJSON(w, 401, map[string]string{"error": "unauthorized"})
 		return false
 	}
@@ -182,20 +185,65 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request) bool {
 		writeMiniAdminError(w, nil)
 		return false
 	}
-	placement := r.URL.Query().Get("placement")
+	query := r.URL.Query()
+	placement := query.Get("placement")
+	if page != nil && (len(query["placement"]) != 1 || placement == "") {
+		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
+		return false
+	}
 	if placement == "" {
 		placement = entry.Positions[0]
 	}
 	// The same score room can be created, joined, resumed, or opened from
 	// history. Only the compiled catalog can supply feature and role gates.
 	if origin, ok := entry.Origins[placement]; ok {
-		if origin.Login && !logged {
+		if page == nil && origin.Login && !logged {
 			writeJSON(w, 401, map[string]string{"error": "unauthorized"})
 			return false
 		}
 		entry.Feature, placement = origin.Feature, origin.Position
+		entry.Login = entry.Login || origin.Login
 	} else if !slices.Contains(entry.Positions, placement) {
 		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
+		return false
+	}
+	loginRequired := entry.Login && !logged
+	if entry.Feature != "" {
+		var feature miniadmin.Feature
+		var err error
+		if page != nil {
+			// The check and the public entry cards must see the same settings.
+			features, listErr := publicFeatures(r.Context(), store)
+			if listErr != nil {
+				writeMiniAdminError(w, listErr)
+				return false
+			}
+			for _, item := range features {
+				if item.ID == entry.Feature {
+					feature = item
+					break
+				}
+			}
+			page["features"], page["viewerRole"] = features, account.Role
+		} else {
+			feature, err = store.GetFeature(r.Context(), entry.Feature)
+			if err != nil {
+				writeMiniAdminError(w, err)
+				return false
+			}
+		}
+		// A guest following a closed private link must never be prompted to sign in.
+		if !feature.Enabled || !slices.Contains(feature.VisiblePlacements, placement) || (!loginRequired && !feature.Allows(account.Role)) {
+			writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
+			return false
+		}
+		if feature.Maintenance {
+			writeJSON(w, 503, map[string]string{"error": "mini_feature_maintenance"})
+			return false
+		}
+	}
+	if loginRequired {
+		writeJSON(w, 401, map[string]string{"error": "login_required"})
 		return false
 	}
 	if entry.Permission != "" {
@@ -208,44 +256,50 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request) bool {
 			writeJSON(w, 403, map[string]string{"error": "mini_admin_forbidden"})
 			return false
 		}
-	}
-	if entry.Feature == "" {
-		return true
-	}
-	f, err := store.GetFeature(r.Context(), entry.Feature)
-	if err != nil {
-		writeMiniAdminError(w, err)
-		return false
-	}
-	if !f.Enabled || !slices.Contains(f.VisiblePlacements, placement) || !f.Allows(account.Role) {
-		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
-		return false
-	}
-	if f.Maintenance {
-		writeJSON(w, 503, map[string]string{"error": "mini_feature_maintenance"})
-		return false
+		if page != nil {
+			page["session"] = miniAdminSession(account, grant)
+		}
 	}
 	return true
 }
 
-func (s *Server) publicTemplate(w http.ResponseWriter, r *http.Request) {
-	if !s.allowTemplate(w, r) {
+func (s *Server) pageEntry(w http.ResponseWriter, r *http.Request) {
+	result := make(map[string]any)
+	if !s.allowTemplate(w, r, result) {
 		return
 	}
+	result["access"] = "visible"
+	s.writePublishedTemplate(w, r, result)
+}
+
+func (s *Server) publicTemplate(w http.ResponseWriter, r *http.Request) {
+	if !s.allowTemplate(w, r, nil) {
+		return
+	}
+	s.writePublishedTemplate(w, r, make(map[string]any))
+}
+
+func (s *Server) writePublishedTemplate(w http.ResponseWriter, r *http.Request, result map[string]any) {
 	key := r.PathValue("key")
-	contract, _ := strconv.Atoi(r.URL.Query().Get("contract"))
-	if contract < 1 {
+	query := r.URL.Query()
+	contract, err := strconv.Atoi(query.Get("contract"))
+	if err != nil || contract < 1 {
 		templateResult(w, nil, miniadmin.ErrTemplateInvalid)
 		return
 	}
 	store := s.authService.MiniAdmin()
-	rev, release, err := store.PublishedTemplate(r.Context(), key, contract)
+	known, _ := strconv.Atoi(query.Get("knownRevision"))
+	if strconv.Itoa(known) != query.Get("knownRevision") {
+		known = 0
+	}
+	rev, release, err := store.PublishedTemplateSince(r.Context(), key, contract, known)
 	if err != nil {
 		templateResult(w, nil, err)
 		return
 	}
-	result := map[string]any{"releaseId": release, "revision": rev.Revision, "contract": rev.Contract, "pageKey": key}
-	if r.URL.Query().Get("knownRevision") == strconv.Itoa(rev.Revision) {
+	result["releaseId"], result["revision"] = release, rev.Revision
+	result["contract"], result["pageKey"] = rev.Contract, key
+	if known == rev.Revision {
 		result["unchanged"] = true
 	} else {
 		result["spec"], result["actions"] = rev.Spec, rev.Actions
@@ -263,7 +317,7 @@ func (s *Server) publicTemplate(w http.ResponseWriter, r *http.Request) {
 
 // Use the existing owner-scoped queries, without changing the shared Expo API.
 func (s *Server) templateItems(w http.ResponseWriter, r *http.Request) {
-	if !s.allowTemplate(w, r) {
+	if !s.allowTemplate(w, r, nil) {
 		return
 	}
 	switch r.PathValue("key") {

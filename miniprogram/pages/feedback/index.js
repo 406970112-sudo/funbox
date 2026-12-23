@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { returnToTab } = require("../../utils/tab-navigation");
 const { clearSession, getAccessToken, getStoredUser } = require("../../utils/auth");
@@ -159,7 +160,7 @@ Page(withTemplate("feedback.create", {
   },
 
   openHistory() {
-    wx.navigateTo({ url: "/pages/feedback/history/index" });
+    navigateTo(wx, { url: "/pages/feedback/history/index" });
   },
 
   async handleSubmit() {

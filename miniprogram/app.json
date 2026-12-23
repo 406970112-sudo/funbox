@@ -54,6 +54,11 @@
     "fb-role-weather": "/components/fb-role-weather/index",
     "fb-snow": "/components/fb-snow/index"
   },
+  "preloadRule": {
+    "pages/index/index": { "network": "wifi", "packages": ["pages/score", "packages/three-card", "packages/meme"] },
+    "pages/discover/index": { "network": "wifi", "packages": ["packages/meme", "packages/three-card", "packages/discover"] },
+    "pages/profile/index": { "network": "wifi", "packages": ["pages/game-history", "pages/profile-settings"] }
+  },
   "subPackages": [
     { "root": "pages/feedback", "pages": ["index", "history/index", "detail/index"] },
     { "root": "pages/legal", "pages": ["index"] },

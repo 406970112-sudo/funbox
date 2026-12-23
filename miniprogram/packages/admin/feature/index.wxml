@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page {{motionClass}} admin-page--with-bar">
+<view wx:if="{{tplReady && tpl}}" class="admin-page {{motionClass}} admin-page--with-bar">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <view class="admin-stack">

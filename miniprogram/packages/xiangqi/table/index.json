@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "中国象棋",
+  "navigationBarTitleText": "你的功能盒",
   "navigationBarBackgroundColor": "#f5f7fa",
   "disableScroll": true,
   "componentPlaceholder": { "fb-prop-stage": "view" },

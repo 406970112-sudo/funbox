@@ -38,6 +38,7 @@ function mount(t, board=false) {
   const g={code:"123456",members:[{id:1,name:"我"},{id:2,name:"小橘"}],me:0,voiceEpoch:1,phase:"playing",
     startedAt:Date.now(), seconds:30, hand:{turn:1,deadline:Date.now()+30000}};
   const page={data:{chatLast:0},room:g,game:g,api:session("home",board?"gomoku":undefined),setData,now:()=>Date.now(),
+    _tplRuntime:{live:()=>true,async guestGameLogin(){}},
     selectComponent:()=>c,observeTableChat(){},...P.methods,
     createSelectorQuery(){return {selectAll(){return this;},select(key){this.key=key;return this;},boundingClientRect(){return this;},
       exec(cb){
@@ -168,6 +169,36 @@ test("游客登录保持原座位，重新点击才消费，普通对局命令�
   assert.equal(calls.at(-1).header.Authorization,undefined);
   assert.equal(calls.at(-1).header["X-Battle-Key"],"seat-key");
   assert.equal(c.data.balance,21);
+});
+
+test("登录后等待新账号的入口权限，拒绝时不刷新钱包或继续操作", async t => {
+  const { c, page, calls } = mount(t);
+  await c.refresh();
+  c.open(1);
+  c.choose(event("tomato"));
+  const before = calls.filter(req => req.url.endsWith("/props/catalog")).length;
+  let finish, checking = false;
+  const started = new Promise(resolve => {
+    page._tplRuntime = {
+      live: () => !checking,
+      guestGameLogin() {
+        checking = true;
+        resolve();
+        return new Promise(done => { finish = done; });
+      },
+    };
+  });
+  const pending = c.login();
+  await started;
+  assert.equal(c.available(), false);
+  c.resume();
+  await c.refresh();
+  assert.equal(page.data.propGuest, true);
+  finish();
+  await pending;
+  assert.equal(page.data.propGuest, true);
+  assert.equal(calls.filter(req => req.url.endsWith("/props/catalog")).length, before);
+  assert.equal(calls.some(req => req.data?.action === "prop"), false);
 });
 
 test("游客免费贴纸兼容旧协议，永久解锁不会自动发送",async t=>{

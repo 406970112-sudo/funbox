@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { getAccessToken, getWeChatCode, clearSession } = require("../../utils/auth");
 const { request } = require("../../utils/request");
@@ -17,7 +18,7 @@ const ids = ["new-year", ...FESTIVALS.map(f => f.id), ...ROLE_THEMES.map(r => r.
 const props = require("../../utils/table-props");
 const names = { "prop-detail":"道具详情", center: "积分中心", tasks: "积分任务", store: "权益商城", detail: "主题详情", owned: "我的权益", history: "积分明细" };
 const toast = title => wx.showToast({ title, icon: "none" });
-const open = view => wx.navigateTo({ url: page + "?view=" + view });
+const open = view => navigateTo(wx, { url: page + "?view=" + view });
 function prompt(title, content, confirmText) {
   return new Promise(resolve => wx.showModal({
     title, content, confirmText, confirmColor: "#2d5bff",

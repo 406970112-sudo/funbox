@@ -47,6 +47,9 @@ test("home switches to the discover tab and opens guest utilities directly", () 
   page.openDiscover();
   page.openProfile();
   page.openHolidays();
+  assert.deepEqual(routes, []);
+  page.data.featureEntries = { holidays: "visible" };
+  page.openHolidays();
   assert.deepEqual(tabs, [["selecttab", 1], ["selecttab", 2]]);
   assert.deepEqual(routes, ["/packages/discover/holidays/index"]);
   const app = require("../app.json");
@@ -62,6 +65,7 @@ test("discover tab filters categories and routes to the remaining tools", () => 
   });
   page.selectCategory({ currentTarget: { dataset: { category: "life" } } });
   assert.equal(page.data.activeCategory, "life");
+  page.data.featureEntries = { holidays: "visible", notebook: "visible", memes: "visible" };
   page.openHolidays();
   page.openNotebook();
   token = "account-token";
@@ -115,6 +119,7 @@ test("all discover entries preserve notebook login and public destinations inclu
   const page = mount("packages/discover/index/index", { navigateTo: ({ url }) => routes.push(url) }, {
     "../../../utils/auth": { getAccessToken: () => token },
   });
+  page.data.featureEntries = { holidays: "visible", notebook: "visible", memes: "visible", meetups: "visible" };
   page.openNotebook();
   token = "account-token";
   page.openNotebook();
@@ -206,4 +211,35 @@ test("僵尸大作战按入口策略开放首页、发现、搜索和最近使�
   assert.equal(view.icon, "zombie/entry.png");
   assert.equal(view.local, false);
   assert.equal(view.visibleCount, 3);
+});
+
+test("发现权限撤回会同步移除搜索结果、搜索提示、最近使用，独立工具仍可进入", t => {
+  global.wx = { getStorageSync: () => ["notebook", "party"] };
+  t.after(() => { delete global.wx; });
+  const updates = {};
+  const routes = [];
+  const page = mount("pages/discover/panel", { navigateTo: ({ url }) => routes.push(url) }, {
+    "../../utils/feature-entries": {
+      ...require("../utils/feature-entries"),
+      watchFeatureEntries(placement, update) {
+        updates[placement] = update;
+        update({ notebook: "visible" }, "live", "ready");
+        return () => {};
+      },
+    },
+  });
+  page.onShow();
+  page.onSearchInput({ detail: { value: "清单" } });
+  assert.deepEqual(page.data.searchResults.map(tool => tool.id), ["notebook"]);
+  assert.ok(page.data.searchHints.includes("清单"));
+  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["notebook", "party"]);
+  updates.discover({ notebook: "hidden" }, "live", "ready");
+  updates.recent({ notebook: "hidden" }, "live", "ready");
+  assert.equal(page.data.searchResults.length, 0);
+  assert.ok(!page.data.searchHints.includes("清单"));
+  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["party"]);
+  page.openRecentTool({ currentTarget: { dataset: { id: "notebook" } } });
+  page.openNotebook();
+  page.openParty();
+  assert.deepEqual(routes, ["/packages/discover/party/index"]);
 });

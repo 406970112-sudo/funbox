@@ -10,7 +10,7 @@ function loadHome() {
   const toasts = [];
   const tabs = [];
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, "../pages/index/panel.js"), "utf8"), {
-    require: () => ({}),
+    require: p => p.includes("feature-entries") ? require("../utils/feature-entries") : {},
     Component: ({ data, methods }) => { definition = { data, ...methods }; },
     wx: {
       setClipboardData: (options) => { clipboard = options; },
@@ -20,7 +20,7 @@ function loadHome() {
       showTabBar: () => tabs.push("show"),
     },
   });
-  const page = { ...definition, data: { ...definition.data }, setData(patch) { Object.assign(this.data, patch); } };
+  const page = { ...definition, data: { ...definition.data, featureEntries: { website: "visible" } }, setData(patch) { Object.assign(this.data, patch); } };
   return { page, toasts, tabs, clipboard: () => clipboard };
 }
 
@@ -104,10 +104,10 @@ test('resume validates the account room before navigating without joining', asyn
   let definition, navigated = '', reads = 0;
   const recent = { roomId: 'r', credentialKind: 'account', userId: 'u', gameType: 'generic', status: 'active' };
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
-    require: (p) => p.includes('score-api') ? { getScoreRoom: async (credential) => { reads++; assert.equal(credential.kind, 'account'); return { id: 'r', status: 'active', gameType: 'generic' }; } } : p.includes('score-session') ? { getRecentScoreRoom: () => recent, saveRecentScoreRoom: () => {} } : p.includes('auth') ? { getAccessToken: () => 'account', getStoredUser: () => ({ id: 'u' }) } : {},
+    require: (p) => p.endsWith('/page-entry') ? require('../utils/page-entry') : p.includes('feature-entries') ? require('../utils/feature-entries') : p.includes('score-api') ? { getScoreRoom: async (credential) => { reads++; assert.equal(credential.kind, 'account'); return { id: 'r', status: 'active', gameType: 'generic' }; } } : p.includes('score-session') ? { getRecentScoreRoom: () => recent, saveRecentScoreRoom: () => {} } : p.includes('auth') ? { getAccessToken: () => 'account', getStoredUser: () => ({ id: 'u' }) } : {},
     Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx: { navigateTo: o => { navigated = o.url; } },
   });
-  const page = { ...definition, data: { ...definition.data, recentRoom: recent }, setData(p) { Object.assign(this.data, p); } };
+  const page = { ...definition, data: { ...definition.data, featureEntries: { roomResume: 'visible' }, recentRoom: recent }, setData(p) { Object.assign(this.data, p); } };
   await page.resumeRoom();
   assert.equal(reads, 1);
   assert.match(navigated, /roomId=r/);
@@ -120,9 +120,9 @@ test('resume ignores stale token, guest replacement, and hidden page results', a
     let recent = {roomId:'r', credentialKind: change === 'guest' ? 'guest' : 'account', userId:'u', guestSessionId:'s', status:'active'};
     let session = {roomId:'r',guestToken:'g',sessionId:'s'};
     vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
-      require: p => p.includes('score-api') ? {getScoreRoom: () => new Promise(r => {resolveRead=r;})} : p.includes('score-session') ? {getRecentScoreRoom:()=>recent,getScoreSession:()=>session,saveRecentScoreRoom:()=>{throw Error('stale save');}} : p.includes('auth') ? {getAccessToken:()=>token,getStoredUser:()=>({id:'u'})} : {},
+      require: p => p.endsWith('/page-entry') ? require('../utils/page-entry') : p.includes('feature-entries') ? require('../utils/feature-entries') : p.includes('score-api') ? {getScoreRoom: () => new Promise(r => {resolveRead=r;})} : p.includes('score-session') ? {getRecentScoreRoom:()=>recent,getScoreSession:()=>session,saveRecentScoreRoom:()=>{throw Error('stale save');}} : p.includes('auth') ? {getAccessToken:()=>token,getStoredUser:()=>({id:'u'})} : {},
       Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx:{navigateTo:()=>{navigated=true;}} });
-    const page={...definition,data:{...definition.data},setData(p){Object.assign(this.data,p);}};
+    const page={...definition,data:{...definition.data, featureEntries: { roomResume: 'visible' }},setData(p){Object.assign(this.data,p);}};
     const pending=page.resumeRoom();
     if(change==='token') token='new';
     if(change==='guest') session={...session,guestToken:'new'};
@@ -137,9 +137,9 @@ test('terminal and expired resume show feedback; transient failures preserve rec
   for(const scenario of ['terminal','expired','network']) {
     let definition, cleared=0; const recent={roomId:'r',credentialKind:'account',userId:'u',status:'active'};
     vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/index/panel.js'),'utf8'),{
-      require:p=>p.includes('score-api')?{getScoreRoom:async()=>{if(scenario==='terminal')return {id:'r',status:'settled'}; throw Object.assign(new Error('failure'),{statusCode:scenario==='expired'?401:0,isNetworkError:scenario==='network'});},getScoreErrorMessage:()=> 'failure'}:p.includes('score-session')?{getRecentScoreRoom:()=>recent,saveRecentScoreRoom:()=>{},clearRecentScoreRoom:()=>{cleared++;}}:p.includes('auth')?{getAccessToken:()=> 't',getStoredUser:()=>({id:'u'})}:{},
+      require:p=>p.endsWith('/page-entry') ? require('../utils/page-entry') : p.includes('feature-entries') ? require('../utils/feature-entries') : p.includes('score-api')?{getScoreRoom:async()=>{if(scenario==='terminal')return {id:'r',status:'settled'}; throw Object.assign(new Error('failure'),{statusCode:scenario==='expired'?401:0,isNetworkError:scenario==='network'});},getScoreErrorMessage:()=> 'failure'}:p.includes('score-session')?{getRecentScoreRoom:()=>recent,saveRecentScoreRoom:()=>{},clearRecentScoreRoom:()=>{cleared++;}}:p.includes('auth')?{getAccessToken:()=> 't',getStoredUser:()=>({id:'u'})}:{},
       Component: ({ data, methods }) => { definition = { data, ...methods }; },wx:{} });
-    const page={...definition,data:{...definition.data,recentRoom:recent},setData(p){Object.assign(this.data,p);}};
+    const page={...definition,data:{...definition.data, featureEntries: { roomResume: 'visible' },recentRoom:recent},setData(p){Object.assign(this.data,p);}};
     await page.resumeRoom();
     assert.ok(page.data.resumeError);
     assert.equal(cleared,scenario!=='network'?1:0);
@@ -151,21 +151,21 @@ test('resume coalesces repeated taps and rejects a switched account', async () =
   let definition, finish, reads=0, navigation=0, user={id:'u'};
   const recent={roomId:'r',credentialKind:'account',userId:'u',status:'active'};
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../pages/index/panel.js'),'utf8'),{
-    require:p=>p.includes('score-api')?{getScoreRoom:()=>{reads++;return new Promise(r=>{finish=r;});}}:p.includes('score-session')?{getRecentScoreRoom:()=>recent,saveRecentScoreRoom:()=>{throw Error('stale save');}}:p.includes('auth')?{getAccessToken:()=> 'token',getStoredUser:()=>user}:{},
+    require:p=>p.endsWith('/page-entry') ? require('../utils/page-entry') : p.includes('feature-entries') ? require('../utils/feature-entries') : p.includes('score-api')?{getScoreRoom:()=>{reads++;return new Promise(r=>{finish=r;});}}:p.includes('score-session')?{getRecentScoreRoom:()=>recent,saveRecentScoreRoom:()=>{throw Error('stale save');}}:p.includes('auth')?{getAccessToken:()=> 'token',getStoredUser:()=>user}:{},
     Component: ({ data, methods }) => { definition = { data, ...methods }; },wx:{navigateTo:()=>{navigation++;}} });
-  const page={...definition,data:{...definition.data},setData(p){Object.assign(this.data,p);}};
+  const page={...definition,data:{...definition.data, featureEntries: { roomResume: 'visible' }},setData(p){Object.assign(this.data,p);}};
   const pending=page.resumeRoom(); const repeated=page.resumeRoom(); assert.equal(reads,1);
   user={id:'other'}; finish({id:'r',status:'active'}); await Promise.all([pending, repeated]);
   assert.equal(navigation,0);
 });
 
-function freshHome(kind = 'account') {
+function freshHome(kind = 'account', roomResume = 'visible') {
   let definition;
   const state = {token: 'A', user: {id: 'u'}, reduceMotion: false, session: {roomId: 'r', sessionId: 's', guestToken: 'g'},
     recent: {roomId: 'r', name: 'old', status: 'active', credentialKind: kind, userId: 'u', guestSessionId: 's'}};
   const reads = [], routes = [];
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../pages/index/panel.js'), 'utf8'), {
-    require: p => p.includes('score-api') ? {
+    require: p => p.endsWith('/page-entry') ? require('../utils/page-entry') : p.includes('score-api') ? {
       getScoreRoom: () => new Promise((resolve, reject) => reads.push({resolve, reject})), getScoreErrorMessage: () => '连接失败，请重试'
     } : p.includes('score-session') ? {
       getRecentScoreRoom: () => state.recent, getScoreSession: () => state.session,
@@ -173,9 +173,9 @@ function freshHome(kind = 'account') {
       clearRecentScoreRoom: id => {if (state.recent && state.recent.roomId === id) state.recent = null;}
     } : p.includes('auth') ? {getAccessToken: () => state.token, getStoredUser: () => state.user}
       : p.includes('ui-motion') ? {reduceMotionEnabled: () => state.reduceMotion}
-      : p.includes('feature-entries') ? {
+      : p.endsWith('/page-entry') ? require('../utils/page-entry') : p.includes('feature-entries') ? {
         ...require('../utils/feature-entries'),
-        watchFeatureEntries: (_placement, update) => { update({roomResume: 'visible'}); return () => {}; }
+        watchFeatureEntries: (_placement, update) => { update({roomResume}); return () => {}; }
       }
       : p.includes('discover-entries') ? {watchHolidayCard: () => () => {}} : {},
     Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx: {navigateTo: o => routes.push(o.url)}
@@ -260,4 +260,16 @@ test('hidden validation never publishes completion and a later visible lookup ow
   assert.equal(updates,0);
   h.page.onShow(); h.reads[1].resolve({id:'r',name:'fresh',status:'active'}); await homeTick();
   assert.equal(h.page.data.recentRoom.name,'fresh'); assert.equal(h.page.data.resumeBusy,false);
+});
+
+test('home never reads a room or navigates without confirmed resume and game permissions', async () => {
+  for (const status of ['hidden', 'maintenance', 'visible']) {
+    const h = freshHome('account', status);
+    if (status === 'visible') Object.assign(h.state.recent, {credentialKind: 'battle', gameType: 'threeCard'});
+    h.page.onShow();
+    assert.equal(h.page.data.recentRoom, null);
+    if (status !== 'maintenance') await h.page.resumeRoom();
+    assert.equal(h.reads.length, 0);
+    assert.equal(h.routes.length, 0);
+  }
 });

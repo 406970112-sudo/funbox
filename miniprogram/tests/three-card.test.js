@@ -12,7 +12,7 @@ const { avatarGroups } = require("../utils/avatar-presets");
 const { announcements, BroadcastQueue } = require("../packages/three-card/table/broadcast");
 const { boardEffect } = require("../packages/three-card/table/effects");
 const { buildPosterModel } = require("../utils/score-poster");
-const { catalog } = require("../utils/template-contract");
+const { catalog, defaults, validate } = require("../utils/template-contract");
 const { discoverPath, searchTools } = require("../utils/discover-entries");
 const { resolveTemplateEntry } = require("../utils/feature-entries");
 const { withTemplate } = require("../utils/template-host");
@@ -1533,8 +1533,9 @@ test("等待、牌桌、播报和战绩按本人 ID 使用本机头像，图片�
   const user = { id: "me", displayName: "阿林", presetAvatarPath: "wxfile://usr/me.jpg", avatarUrl: "/avatars/lin.jpg" };
   wx.getStorageSync = k => ({ accessToken: "signed", funboxUser: user })[k] || "";
   wx.request = opts => {
-    if (opts.url.includes("/miniprogram/features")) {
-      opts.success({ statusCode: 200, data: { viewerRole: "normal", features: [
+    if (opts.url.includes("/miniprogram/page-entry/game.threeCard?placement=home&contract=3")) {
+      opts.success({ statusCode: 200, data: { access: "visible", pageKey: key, revision: 1,
+        ...validate(key, defaults[key]), viewerRole: "normal", features: [
         { id: "three-card", enabled: true, maintenance: false, visiblePlacements: ["home"], audience: "all" }
       ] } });
     } else opts.fail({ errMsg: "offline" });

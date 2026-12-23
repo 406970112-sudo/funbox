@@ -80,12 +80,98 @@ func TestPilotTemplateLifecycle(t *testing.T) {
 	if after["cover"] != nil || after["revision"] != float64(3) {
 		t.Fatal(after)
 	}
+	entry := strings.Replace(user, "/templates/", "/page-entry/", 1)
+	restored := call("GET", entry+"&knownRevision=2", "", edit, 200)
+	if restored["access"] != "visible" || restored["revision"] != float64(3) || restored["spec"] == nil || restored["cover"] != nil {
+		t.Fatal("restored layout not delivered by page entry", restored)
+	}
 	h = requestJSON[miniadmin.TemplateHistory](t, c, "GET", history, "", approve, 200)
 	if len(h.Releases) != 3 || len(h.Revisions) != 3 || h.Revisions[0].RestoredFrom != 1 || h.Revisions[1].Cover != id || h.Releases[1].By != f.VIPID || h.Revisions[1].By != f.MemberID {
 		t.Fatal(h)
 	}
 	call("PUT", admin+"/grants/"+f.MemberID, `{"permissions":[]}`, f.AdminToken, 200)
 	call("GET", history, "", edit, 403)
+}
+
+func TestMiniPageEntry(t *testing.T) {
+	f := newAdminUsersTestServer(t)
+	if err := f.Store.MiniAdmin().BootstrapOwner(context.Background(), f.AdminID); err != nil {
+		t.Fatal(err)
+	}
+	root := f.Server.URL + "/api/v1"
+	get := func(path, token string, status int) map[string]any {
+		t.Helper()
+		response := requestJSON[map[string]any](t, f.Server.Client(), "GET", root+"/miniprogram/page-entry/"+path, "", token, status)
+		if status != 200 && (response["error"] == nil || len(response) != 1) {
+			t.Fatal("denial must not include layouts, grants, or features", response)
+		}
+		return response
+	}
+	set := func(id string, revision int, enabled, maintenance bool, position, audience string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"enabled":%t,"visiblePlacements":["%s"],"audience":"%s","maintenance":%t,"revision":%d}`,
+			enabled, position, audience, maintenance, revision)
+		requestJSON[map[string]any](t, f.Server.Client(), "PUT", root+"/mini-admin/features/"+id, body, f.AdminToken, 200)
+	}
+	const first = "score.mahjong?contract=3&placement=home"
+	const cached = first + "&knownRevision=1"
+	initial := get(first, "", 200)
+	if initial["access"] != "visible" || initial["viewerRole"] != "" || initial["spec"] == nil || initial["pageKey"] != "score.mahjong" {
+		t.Fatal(initial)
+	}
+	reused := get(cached, f.MemberToken, 200)
+	if reused["access"] != "visible" || reused["unchanged"] != true || reused["spec"] != nil || reused["viewerRole"] != "normal" {
+		t.Fatal(reused)
+	}
+	full := requestJSON[map[string]any](t, f.Server.Client(), "GET", root+"/miniprogram/features", "", f.MemberToken, 200)
+	gotJSON, _ := json.Marshal(reused["features"])
+	wantJSON, _ := json.Marshal(full["features"])
+	if string(gotJSON) != string(wantJSON) || strings.Contains(string(gotJSON), "rewardedAd") {
+		t.Fatal("expected the public feature set only", string(gotJSON))
+	}
+	get("unregistered?contract=3&placement=home", "", 404)
+	get("score.mahjong?contract=3", "", 403)
+	get(first+"&placement=discover", "", 403)
+	get("score.mahjong?contract=3&placement=discover", f.MemberToken, 403)
+	get("score.mahjong?contract=2&placement=home", "", 426)
+	if get(first, "expired", 401)["error"] != "unauthorized" {
+		t.Fatal("invalid session was treated as a guest")
+	}
+	set("mahjong", 0, true, false, "home", "vip")
+	get(cached, f.MemberToken, 403)
+	get(cached, f.VIPToken, 200)
+	set("mahjong", 1, false, false, "home", "all")
+	get(cached, f.VIPToken, 403)
+	get("score.mahjong?contract=1&placement=home", "", 403)
+	const private = "ledger.overview?placement=discover&contract=3&knownRevision=1"
+	if get(private, "", 401)["error"] != "login_required" {
+		t.Fatal("open private entry should allow sign in")
+	}
+	set("gift-ledger", 0, true, true, "discover", "signed_in")
+	if get(private, "", 503)["error"] != "mini_feature_maintenance" {
+		t.Fatal("maintenance takes precedence over login")
+	}
+	set("gift-ledger", 1, true, false, "recent", "all")
+	get(private, "", 403)
+	set("gift-ledger", 2, false, true, "discover", "all")
+	get(private, "", 403)
+	get(private, f.VIPToken, 403)
+	set("room-join", 0, false, false, "home", "all")
+	get("score.room?contract=3&placement=home", "", 403)
+	get("score.room?contract=3&placement=room-resume", "", 200)
+	get("score.room?contract=3&placement=game-history", "", 401)
+	set("game-history", 0, false, false, "profile", "all")
+	get("score.room?contract=3&placement=game-history", "", 403)
+	const admin = "admin.workbench?contract=3&placement=admin&knownRevision=1"
+	get(admin, f.MemberToken, 403)
+	owner := get(admin, f.AdminToken, 200)
+	if session, ok := owner["session"].(map[string]any); !ok || session["owner"] != true || session["userId"] != f.AdminID || owner["features"] != nil {
+		t.Fatal(owner)
+	}
+	public := get("account.login?contract=3&placement=direct", "", 200)
+	if public["access"] != "visible" || public["session"] != nil || public["features"] != nil {
+		t.Fatal(public)
+	}
 }
 func TestPilotTemplatePolicyAndItems(t *testing.T) {
 	f := newAdminUsersTestServer(t)

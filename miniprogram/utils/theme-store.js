@@ -1,3 +1,4 @@
+const { navigateTo } = require("./page-entry");
 const { startThemeTrial } = require("./theme");
 const { returnToTab } = require("./tab-navigation");
 
@@ -16,7 +17,7 @@ function tryOnHome(id) {
 }
 
 function openThemeDetail(id) {
-  wx.navigateTo({ url: "/packages/points/index?view=detail&id=" + encodeURIComponent(id) });
+  navigateTo(wx, { url: "/packages/points/index?view=detail&id=" + encodeURIComponent(id) });
 }
 
 module.exports = { supportsPay, tryOnHome, openThemeDetail };

@@ -148,8 +148,7 @@ test("准备提示时切后台、进入记分或弹窗确认前进入牌桌，�
 test("等待中和进行中的房间跨标签保护，首页确认房间结束后再提示", t => {
   const s = launch(t);
   const sessions = require("../utils/score-session");
-  s.storage.set("accessToken", "token");
-  s.storage.set("funboxUser", { id: "user" });
+  require("../utils/auth").saveSession({ accessToken: "token", user: { id: "user" } });
   const credential = { kind: "account", token: "token" };
   sessions.saveRecentScoreRoom({ id: "room", status: "active", gameType: "mahjong" }, credential);
   sessions.saveRecentBattleRoom({ code: "123456", phase: "waiting" }, "gomoku");

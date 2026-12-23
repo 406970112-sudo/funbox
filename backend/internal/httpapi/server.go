@@ -90,6 +90,7 @@ type Server struct {
 	scoreCreateRateLimiter    *RateLimiter
 	realtimeHub               *realtime.Hub
 	battleVoice               battleVoiceHub
+	featureEvents             featureEvents
 	lotteryService            lotteryHistoryService
 	lotteryDrawService        lotteryDrawQueryService
 	lotteryLabService         lotteryLabHistoryService
@@ -1128,6 +1129,7 @@ func newServer(
 		})
 	}
 	server.RegisterOnShutdown(monitorCancel)
+	server.RegisterOnShutdown(api.featureEvents.shutdown)
 	return server
 }
 

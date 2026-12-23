@@ -56,6 +56,14 @@ func TestTemplatePersistenceAndConcurrentEdit(t *testing.T) {
 	if err != nil || rev.Spec.Blocks[0]["title"] != "另约时间" || release != 2 {
 		t.Fatal(rev, release, err)
 	}
+	cached, current, err := reopened.PublishedTemplateSince(ctx, page, 2, rev.Revision)
+	if err != nil || current != release || cached.Revision != rev.Revision || cached.Contract != rev.Contract || cached.Page != page || cached.Spec.Blocks != nil {
+		t.Fatal("cache hit should return only the published metadata", cached, current, err)
+	}
+	updated, current, err := reopened.PublishedTemplateSince(ctx, page, 2, initial.Revision)
+	if err != nil || current != release || updated.Revision != rev.Revision || updated.Spec.Blocks[0]["title"] != "另约时间" {
+		t.Fatal("old revision should get the full publication", updated, current, err)
+	}
 	h, err := reopened.TemplateHistory(ctx, page)
 	if err != nil || len(h.Revisions) != 2 || len(h.Releases) != 2 || h.Revisions[1].Spec.Blocks[0]["title"] == rev.Spec.Blocks[0]["title"] {
 		t.Fatal(h, err)

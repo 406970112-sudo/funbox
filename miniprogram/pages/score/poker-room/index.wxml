@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="/templates/score-notice.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" id="poker-motion-anchor" class="room-page poker-motion-anchor {{motionClass}} {{pokerNotice ? 'poker-notice-active' : ''}} {{poker && poker.ended ? 'poker-ended-page' : (poker && poker.betweenHands ? 'poker-lobby-page lobby-theme-poker' : '')}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady ? '' : 'display:none!important'}}" id="poker-motion-anchor" class="room-page poker-motion-anchor {{motionClass}} {{pokerNotice ? 'poker-notice-active' : ''}} {{poker && poker.ended ? 'poker-ended-page' : (poker && poker.betweenHands ? 'poker-lobby-page lobby-theme-poker' : '')}}">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{settleConfettiTrigger}}" />
   <view wx:if="{{loading}}" class="state-panel">

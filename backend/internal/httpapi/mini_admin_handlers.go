@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -48,6 +49,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("PUT /api/v1/mini-admin/grants/{userID}", "owner", api.handleUpdateMiniAdminGrant)
 	register("GET /api/v1/mini-admin/grant-changes", "owner", api.handleMiniAdminGrantChanges)
 	mux.HandleFunc("GET /api/v1/miniprogram/features", api.withOptionalAuth(api.withAPIPipeline(api.handleMiniFeatures)))
+	mux.HandleFunc("GET /api/v1/miniprogram/feature-events", api.withRateLimitedAPIPipeline("feature-events", api.handleFeatureEvents))
 	mux.HandleFunc("GET /api/v1/miniprogram/theme", api.withOptionalAuth(api.withAPIPipeline(api.handleMiniPublicTheme)))
 }
 
@@ -136,12 +138,16 @@ func (s *Server) handleMiniAdminSession(w http.ResponseWriter, r *http.Request) 
 		writeMiniAdminError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	writeJSON(w, http.StatusOK, miniAdminSession(account, grant))
+}
+
+func miniAdminSession(account user.User, grant miniadmin.Grant) map[string]any {
+	return map[string]any{
 		"owner":       grant.Owner,
 		"permissions": grant.Permissions,
 		"userId":      account.ID,
 		"displayName": account.DisplayName,
-	})
+	}
 }
 
 func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) {
@@ -356,23 +362,29 @@ func (s *Server) handleMiniFeatures(w http.ResponseWriter, r *http.Request) {
 		writeMiniAdminError(w, nil)
 		return
 	}
-	list := s.authService.MiniAdmin().ListFeatures
+	store := s.authService.MiniAdmin()
+	var features []miniadmin.Feature
+	var err error
 	if isMiniAdminRequest(r) {
-		list = s.authService.MiniAdmin().ListAdminFeatures
+		features, err = store.ListAdminFeatures(r.Context())
+	} else {
+		features, err = publicFeatures(r.Context(), store)
 	}
-	features, err := list(r.Context())
 	if err != nil {
 		writeMiniAdminError(w, err)
 		return
 	}
-	if !isMiniAdminRequest(r) {
-		// The authenticated points wallet supplies ad configuration to eligible users.
-		for i := range features {
-			features[i].RewardedAd = nil
-		}
-	}
 	account, _ := authenticatedUserFromContext(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"features": features, "viewerRole": account.Role})
+}
+
+func publicFeatures(ctx context.Context, store *miniadmin.Store) ([]miniadmin.Feature, error) {
+	features, err := store.ListFeatures(ctx)
+	// Only the authenticated points wallet supplies ad configuration to eligible users.
+	for i := range features {
+		features[i].RewardedAd = nil
+	}
+	return features, err
 }
 
 func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request) {
@@ -401,6 +413,7 @@ func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request)
 		writeMiniAdminError(w, err)
 		return
 	}
+	s.featureEvents.notify(feature.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"feature": feature})
 }
 
@@ -494,7 +507,7 @@ func (s *Server) allowMiniFeature(w http.ResponseWriter, r *http.Request, id str
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "mini_feature_maintenance"})
 		return false
 	}
-	if !feature.Allows(account.Role) {
+	if !feature.Enabled || !feature.Allows(account.Role) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "mini_feature_restricted"})
 		return false
 	}

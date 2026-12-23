@@ -24,6 +24,13 @@ function pageEntry(pageKey, placement = "discover") {
   return { id: page.feature, placement, requiresLogin: page.login, permission: page.permission };
 }
 
+function allowedAdmin(entry, info) {
+  const rights = Array.isArray(info.permissions) ? info.permissions : [];
+  return info.owner === true || (entry.permission === "any" && rights.length > 0) ||
+      (entry.permission === "templates.read" && rights.some(r => r === "templates.edit" || r === "templates.publish")) ||
+      (entry.permission !== "owner" && rights.includes(entry.permission));
+}
+
 async function access(entry, token) {
   if (entry.id) return resolveTemplateEntry(entry.id, entry.placement, entry.requiresLogin);
   if (entry.requiresLogin && !token) return "expired";
@@ -31,11 +38,7 @@ async function access(entry, token) {
   try {
     const response = await request({ path: "/mini-admin/session", bearerToken: token });
     const info = typeof response === "string" ? JSON.parse(response) : response;
-    const rights = Array.isArray(info.permissions) ? info.permissions : [];
-    const allowed = info.owner || (entry.permission === "any" && rights.length > 0) ||
-      (entry.permission === "templates.read" && rights.some(r => r === "templates.edit" || r === "templates.publish")) ||
-      (entry.permission !== "owner" && rights.includes(entry.permission));
-    return allowed ? "visible" : "hidden";
+    return allowedAdmin(entry, info) ? "visible" : "hidden";
   } catch (error) {
     if (error.statusCode === 401) return "expired";
     if (error.statusCode === 403) return "hidden";
@@ -43,53 +46,76 @@ async function access(entry, token) {
   }
 }
 
-function createTemplatePage({ pageKey, placement, fetchTemplate, render, clear }) {
+function createTemplatePage({ pageKey, placement, openEntry, fetchTemplate, render, clear }) {
   const entry = pageEntry(pageKey, placement);
   let session = null;
   let check = 0;
+  let opening, loaded = false, switching = false;
   const loader = createTemplateLoader({
-    isCurrent: () => session !== null && getAccessToken() === session,
-    fetchTemplate: current => fetchTemplate(pageKey, current),
-    render, clear,
+    isCurrent: () => !switching && session !== null && getAccessToken() === session,
+    fetchTemplate: (current, data) => fetchTemplate(pageKey, current, data),
+    render(result) { loaded = true; return render(result); },
+    clear(status) { loaded = false; clear(status); },
   });
 
-  function hide() {
+  function revoke(status) {
     check++;
+    switching = false;
+    const old = opening;
+    opening = null;
+    loader.stop(status);
+    old?.abort?.();
+  }
+
+  function hide() {
     session = null;
-    loader.stop();
+    revoke("inactive");
   }
 
   async function refresh() {
     if (session === null) return;
-    if (!entry) return loader.stop("hidden");
+    if (!entry) return revoke("hidden");
     if (session !== getAccessToken()) return hide();
+    if (opening) return opening.promise;
     const id = ++check;
-    let status;
+    let status, body;
     try {
-      status = await access(entry, session);
+      if (openEntry && !loaded) {
+        const task = openEntry(entry, session);
+        opening = task;
+        const result = await task.promise;
+        if (id !== check) return;
+        opening = null;
+        if (session !== getAccessToken()) return hide();
+        ({ status, body } = task.decision(result));
+      } else {
+        status = await access(entry, session);
+      }
     } catch {
       status = "failed";
     }
     if (id !== check) return;
     if (session !== getAccessToken()) return hide();
-    return loader.apply(status);
+    switching = false;
+    if (status !== "visible") return revoke(status);
+    return loader.apply(status, body);
   }
 
   function show() {
-    check++;
     session = getAccessToken();
-    loader.stop("checking");
+    revoke("checking");
     return refresh();
   }
-  // Only a guest already inside a public game may attach a wallet in place.
-  // Recheck the feature gate for the new account without tearing down the clock.
+  // Preserve the guest seat but suspend actions until the new identity is admitted.
   function guestGameLogin() {
-    if (session !== "" || !getAccessToken() ||
+    const token = getAccessToken();
+    if (session !== "" || !token || !loaded ||
       !["game.gomoku","game.xiangqi","game.threeCard","game.holdem"].includes(pageKey)) return;
-    session = getAccessToken();
+    switching = true;
+    session = token;
     return refresh();
   }
-  return { show, refresh, guestGameLogin, hide, revoke: status => loader.stop(status) };
+  return { entry, show, refresh, guestGameLogin, hide, revoke };
 }
 
-module.exports = { createTemplatePage };
+module.exports = { createTemplatePage, allowedAdmin };

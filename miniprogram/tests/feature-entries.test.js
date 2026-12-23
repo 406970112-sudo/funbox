@@ -187,7 +187,11 @@ test("an old account response cannot overwrite a new account audience", async t 
 test("loading, failure and a successfully hidden entry report distinct states across retries", async t => {
   const { watchFeatureEntries, requests, storage } = setup(t);
   const states = [];
-  const watch = () => watchFeatureEntries("home", ({ notebook }, source, state) => states.push([notebook, source, state]));
+  let stop;
+  const watch = () => {
+    stop?.();
+    stop = watchFeatureEntries("home", ({ notebook }, source, state) => states.push([notebook, source, state]));
+  };
   watch();
   requests.at(-1).fail({ errMsg: "network down" });
   await nextTick();
@@ -205,7 +209,7 @@ test("loading, failure and a successfully hidden entry report distinct states ac
   storage[ACCESS_TOKEN_STORAGE_KEY] = "another-user";
   watch();
   assert.deepEqual(states.at(-1), ["hidden", "cached", "loading"]);
-  respond(requests.at(-1), [notebook()]);
+  respond(requests.at(-1), [notebook()], "normal");
   await nextTick();
   assert.deepEqual(states.at(-1), ["visible", "live", "ready"]);
 });
@@ -228,4 +232,106 @@ test("gift ledger visibility follows discover and recent placements independentl
   await nextTick();
   assert.equal(latest.recent, "maintenance");
   assert.equal(latest.discover, "maintenance");
+});
+
+test("new panels hide earlier grants, share one check, and ignore a previous activation's response", async t => {
+  const c = setup(t);
+  const last = {};
+  const subscribe = place => c.watchFeatureEntries(place, (entries, source, state) => {
+    last[place] = [entries.notebook, state];
+  });
+  const first = subscribe("home");
+  respond(c.requests[0], [notebook()]);
+  await nextTick();
+  assert.deepEqual(last.home, ["visible", "ready"]);
+  first();
+  const stopDiscover = subscribe("discover");
+  const stopRecent = subscribe("recent");
+  assert.deepEqual(last.discover, ["hidden", "loading"]);
+  assert.deepEqual(last.recent, ["hidden", "loading"]);
+  assert.equal(c.requests.length, 2);
+  stopDiscover();
+  stopRecent();
+  const stopHome = subscribe("home");
+  assert.equal(c.requests.length, 3);
+  respond(c.requests[1], [notebook()]);
+  await nextTick();
+  assert.deepEqual(last.home, ["hidden", "loading"]);
+  respond(c.requests[2], [notebook({ enabled: false })]);
+  await nextTick();
+  assert.deepEqual(last.home, ["hidden", "ready"]);
+  stopHome();
+  c.invalidateFeatureEntries();
+  assert.equal(c.hasActiveEntryWatchers(), false);
+  assert.equal(c.requests.length, 3);
+});
+
+test("combined page authorization feeds child controls once, with targeted invalidation and silent refresh", async t => {
+  const c = setup(t);
+  const entry = { id: "notebook", placement: "home" };
+  const payload = { viewerRole: "", features: [notebook(), holidays()] };
+  const observed = [];
+  const stopListener = c.onFeatureSnapshot(token => observed.push(c.validateConfirmedEntry(token, entry)));
+  assert.equal(c.acceptPageFeatures("", payload, c.beginPageFeatures(), entry), true);
+  const updates = [];
+  const stop = c.watchFeatureEntries("home", (values, source, state) => {
+    updates.push([values.notebook, values.holidays, state]);
+  }, { useConfirmed: true });
+  assert.equal(c.requests.length, 0);
+  assert.deepEqual(updates, [["visible", "visible", "ready"]]);
+  const old = c.beginPageFeatures();
+  c.invalidateFeatureEntries("notebook");
+  assert.deepEqual(updates.at(-1), ["hidden", "visible", "ready"]);
+  assert.equal(c.acceptPageFeatures("", payload, old, entry), false);
+  assert.deepEqual(observed, ["visible", "hidden"], "cross-links hide before the new response");
+  respond(c.requests[0], [notebook({ enabled: false }), holidays()]);
+  await nextTick();
+  assert.equal(updates.length, 2, "an unchanged view does not render twice");
+  c.refreshActiveEntries();
+  assert.equal(updates.length, 2);
+  c.requests[1].fail({ errMsg: "network down" });
+  await nextTick();
+  assert.deepEqual(updates.at(-1), ["hidden", "hidden", "failed"]);
+  assert.deepEqual(observed, ["visible", "hidden", "hidden", "failed"]);
+  stop();
+  stopListener();
+});
+
+test("newer decisions win out of order, and malformed roles, duplicate settings and identity changes fail closed", async t => {
+  const c = setup(t);
+  const entry = { id: "notebook", placement: "home" };
+  const visible = { features: [notebook()], viewerRole: "" };
+  const old = c.beginPageFeatures();
+  assert.equal(c.acceptPageFeatures("", visible, c.beginPageFeatures(), entry), true);
+  assert.equal(c.acceptPageFeatures("", visible, old, entry), true);
+  assert.equal(c.acceptPageFeatures("", { features: [notebook({ maintenance: true })], viewerRole: "" }, c.beginPageFeatures(), entry), false);
+  assert.equal(c.acceptPageFeatures("", visible, old, entry), false);
+  assert.equal(c.validateConfirmedEntry("", entry), "maintenance");
+  const duplicate = { features: [notebook({ enabled: false }), notebook(), holidays()], viewerRole: "" };
+  assert.equal(c.acceptPageFeatures("", duplicate, c.beginPageFeatures(), entry), false);
+  assert.equal(c.validateConfirmedEntry("", entry), "hidden");
+  assert.equal(c.acceptPageFeatures("", visible, c.beginPageFeatures(), entry), true);
+  const oldUser = c.beginPageFeatures();
+  c.storage[ACCESS_TOKEN_STORAGE_KEY] = "next";
+  assert.equal(c.acceptPageFeatures("", visible, oldUser, entry), false);
+  assert.equal(c.getFeatureEntriesSnapshot("home").entries.notebook, "hidden");
+  assert.equal(c.acceptPageFeatures("next", visible, c.beginPageFeatures(), entry), false);
+  assert.equal(c.validateConfirmedEntry("next", entry), "failed");
+  assert.equal(c.acceptPageFeatures("next", { ...visible, viewerRole: "normal" }, c.beginPageFeatures(), entry), true);
+  assert.equal(c.validateConfirmedEntry("next", entry), "visible");
+});
+
+test("a targeted update cannot reveal cached cards on a panel still waiting for a new check", async t => {
+  const c = setup(t);
+  c.acceptPageFeatures("", { features: [notebook(), holidays()], viewerRole: "" });
+  const states = [];
+  const stop = c.watchFeatureEntries("home", ({ notebook, holidays }) => states.push([notebook, holidays]));
+  c.invalidateFeatureEntries("holidays");
+  respond(c.requests[0], [notebook(), holidays()]);
+  await nextTick();
+  assert.deepEqual(states, [["hidden", "hidden"]]);
+  respond(c.requests[1], [notebook()]);
+  await nextTick();
+  assert.deepEqual(states.at(-1), ["visible", "hidden"]);
+  stop();
 });

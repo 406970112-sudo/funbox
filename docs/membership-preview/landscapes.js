@@ -9,10 +9,7 @@ const paintDetails=(()=>{
   const cache=new Map();
   const sizes={home:[345,87],search:[375,103],profile:[345,98],compact:[345,98],trim:[375,82],
     studio:[350,210],plan:[170,163],swatch:[160,96],toy:[100,100]};
-  const shades={
-    orbit:['#9399fa','#665ee0','#d3d2fb'],orange:['#ffaa44','#ed7022','#ffd69a'],
-    sea:['#47bdff','#2288df','#95dcfa'],peach:['#ff91ac','#ed5383','#fcc2de']
-  };
+  const mistColors={orbit:'#d3d2fb',orange:'#ffd69a',sea:'#95dcfa',peach:'#fcc2de'};
   function draw(key,place){
     const canvas=document.createElement('canvas');
     const [w,h]=sizes[place];
@@ -20,7 +17,7 @@ const paintDetails=(()=>{
     const g=canvas.getContext('2d');
     g.scale(3,3);
     g.lineCap='round';g.lineJoin='round';
-    const [,,haze]=shades[key]||shades.orbit;
+    const haze=mistColors[key];
     const group=(x,y,scale,angle,fn)=>{
       g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);fn();g.restore();
     };
@@ -274,11 +271,10 @@ const paintDetails=(()=>{
       case 'profile':
         stroke('M175 54 Q212 -14 310 18','#ffffffb8',1.3);
         cloud(236,96,1.35);cloud(294,100,.87);
-        shadow(237,57,33,7);
         if(place==='compact'){
-          motif(263,20,.62);accent(312,15,5.8);
+          shadow(263,41,20,4);motif(263,20,.62);accent(312,15,5.8);
         }else{
-          motif(236,key==='orbit'?30:33,key==='peach'?.82:.89);accent(288,15,6);
+          shadow(237,57,33,7);motif(236,key==='orbit'?30:33,key==='peach'?.82:.89);accent(288,15,6);
         }
         break;
       case 'swatch':

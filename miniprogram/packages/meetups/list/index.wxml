@@ -1,10 +1,10 @@
 <import src="../../../templates/template-state.wxml" />
 <import src="../shared.wxml" />
-<view class="meet-page {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<template wx:if="{{!templateReady}}" is="template-state" data="{{message:templateMessage}}" />
+<view wx:if="{{templateReady}}" class="meet-page {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
-  <template wx:if="{{!templateReady}}" is="template-state" data="{{message:templateMessage}}" />
   <image wx:if="{{cover}}" class="template-cover" mode="aspectFill" src="{{cover}}" />
   <block wx:for="{{layout}}" wx:for-item="part" wx:key="slot">
     <view wx:if="{{part.type === 'notice'}}" class="fb-card template-notice">{{part.text}}</view>

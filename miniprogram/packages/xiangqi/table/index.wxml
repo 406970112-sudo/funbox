@@ -3,8 +3,8 @@
 <import src="/templates/template-state.wxml" />
 <import src="/templates/room-mode-tabs.wxml" />
 <import src="/templates/room-create.wxml" />
-<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="xiangqi board-game {{motionClass}} {{roleTheme ? '' : themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}" />
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="xiangqi board-game {{motionClass}} {{roleTheme ? '' : themeClass}} {{festivalId ? 'festive' : ''}}" style="{{tplLinking ? 'display:none!important' : festivalStyle}}">
   <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
     <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
     <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
@@ -118,4 +118,4 @@
   <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{2000}}" />
 </view>
 
-<fb-prop-stage wx:if="{{tplReady && online}}" id="propStage" bind:stageavailable="propStageReady"/>
+<view hidden="{{tplLinking}}"><fb-prop-stage wx:if="{{tplReady && online}}" id="propStage" bind:stageavailable="propStageReady"/></view>

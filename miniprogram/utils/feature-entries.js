@@ -33,6 +33,20 @@ let viewer;
 let pending;
 let confirmedToken;
 let confirmedRole;
+let issued = 0;
+let applied = 0;
+let invalidThrough = 0;
+const watchers = new Set();
+const snapshotListeners = new Set();
+
+function beginPageFeatures() {
+  return ++issued;
+}
+
+function onFeatureSnapshot(callback) {
+  snapshotListeners.add(callback);
+  return () => snapshotListeners.delete(callback);
+}
 
 function currentToken() {
   return typeof wx !== "undefined" && typeof wx.getStorageSync === "function" ? getAccessToken() : "";
@@ -48,9 +62,16 @@ function currentRole(token) {
 function normalizePolicies(features) {
   const valid = {};
   if (!Array.isArray(features)) return valid;
+  const seen = new Set();
   for (const feature of features) {
-    if (!feature || !Object.prototype.hasOwnProperty.call(PLACEMENTS, feature.id) ||
-        typeof feature.enabled !== "boolean" || typeof feature.maintenance !== "boolean" ||
+    if (typeof feature?.id !== "string" || !Object.prototype.hasOwnProperty.call(PLACEMENTS, feature.id)) continue;
+    // Conflicting records cannot grant access, irrespective of response order.
+    if (seen.has(feature.id)) {
+      delete valid[feature.id];
+      continue;
+    }
+    seen.add(feature.id);
+    if (typeof feature.enabled !== "boolean" || typeof feature.maintenance !== "boolean" ||
         !AUDIENCES.includes(feature.audience) || !Array.isArray(feature.visiblePlacements)) continue;
     valid[feature.id] = {
       id: feature.id,
@@ -74,34 +95,74 @@ function getPolicies() {
   return policies;
 }
 
-function refreshPolicies(token) {
-  if (typeof wx === "undefined" || typeof wx.request !== "function") return Promise.resolve("failed");
-  if (pending && pending.token === token) return pending.result;
-  const active = { token };
-  pending = active;
-  active.result = request({ path: "/miniprogram/features", bearerToken: token }).then(payload => {
-    if (pending !== active || currentToken() !== token) return "failed";
-    const response = typeof payload === "string" ? JSON.parse(payload) : payload;
-    const next = normalizePolicies(response && response.features);
-    if (!Object.keys(next).length) throw new Error("Invalid feature settings");
+// Feature lists come from both /features and the combined template response.
+// Only a response started in the current generation can change the snapshot.
+function publishSnapshot(token, sequence, source) {
+  for (const callback of [...snapshotListeners]) {
+    if (sequence !== applied || sequence <= invalidThrough) return;
+    callback(token, source);
+  }
+  for (const watch of watchers) {
+    if (sequence !== applied || sequence <= invalidThrough) return;
+    if (watch.token === token && sequence >= watch.since) notify(watch, source);
+  }
+}
+
+function failSnapshot(token, sequence, source = "failed") {
+  if (sequence <= invalidThrough || sequence <= applied || token !== currentToken()) return;
+  applied = sequence;
+  confirmedToken = confirmedRole = undefined;
+  publishSnapshot(token, sequence, source);
+}
+
+function acceptPageFeatures(token, payload, sequence = beginPageFeatures(), entry) {
+  if (sequence <= invalidThrough || token !== currentToken()) return false;
+  if (sequence > applied) {
+    const next = normalizePolicies(payload && payload.features);
+    const role = payload && payload.viewerRole;
+    if (!Object.keys(next).length || !ROLES.includes(role) || Boolean(role) !== Boolean(token)) {
+      failSnapshot(token, sequence);
+      return false;
+    }
+    const changed = JSON.stringify(next) !== JSON.stringify(policies);
+    applied = sequence;
     policies = next;
     confirmedToken = token;
-    confirmedRole = ROLES.includes(response.viewerRole) ? response.viewerRole : undefined;
-    if (ROLES.includes(response.viewerRole)) viewer = { token, role: response.viewerRole };
-    try {
-      wx.setStorageSync(STORAGE_KEY, Object.values(policies));
-    } catch (error) {
-      // In-memory updates still work when storage is unavailable.
-    }
-    return "live";
-  }).catch(error => {
-    if (pending === active && currentToken() === token) {
-      confirmedToken = undefined;
-      if (error.statusCode === 401) {
-        viewer = { token, role: "" };
-        return "expired";
+    confirmedRole = role;
+    viewer = { token, role };
+    if (changed) {
+      try {
+        if (wx.setStorage) wx.setStorage({ key: STORAGE_KEY, data: Object.values(next) });
+        else wx.setStorageSync(STORAGE_KEY, Object.values(next));
+      } catch {
+        // In-memory updates still work when storage is unavailable.
       }
     }
+    publishSnapshot(token, sequence, "live");
+  }
+  return confirmedToken === token && (!entry?.id || validateConfirmedEntry(token, entry) === "visible");
+}
+
+function refreshPolicies(token, forCards = false) {
+  if (pending && pending.token === token && pending.sequence > applied) {
+    if (!forCards) pending.forCards = false;
+    return pending.result;
+  }
+  const active = { token, sequence: beginPageFeatures(), forCards };
+  pending = active;
+  active.result = request({ path: "/miniprogram/features", bearerToken: token }).then(payload => {
+    if (pending !== active) return "failed";
+    const response = typeof payload === "string" ? JSON.parse(payload) : payload;
+    return acceptPageFeatures(token, response, active.sequence) ? "live" : "failed";
+  }).catch(error => {
+    if (pending !== active || token !== currentToken()) return "failed";
+    if (active.sequence < applied) return confirmedToken === token ? "live" : "failed";
+    if (error.statusCode === 401) {
+      viewer = { token, role: "" };
+      failSnapshot(token, active.sequence, "expired");
+      return "expired";
+    }
+    failSnapshot(token, active.sequence);
     return "failed";
   }).finally(() => {
     if (pending === active) pending = null;
@@ -153,48 +214,106 @@ function computeEntries(placement, snapshot, role, confirmed) {
 }
 
 function getFeatureEntriesSnapshot(placement) {
-  const token = currentToken();
-  const confirmed = confirmedToken === token;
-  const snapshot = getPolicies();
+  const confirmed = confirmedToken === currentToken();
   return {
-    entries: computeEntries(placement, snapshot, currentRole(token), confirmed),
+    entries: computeEntries(placement, policies, confirmedRole, confirmed),
     entryState: confirmed ? "ready" : "loading",
   };
 }
 
-function watchFeatureEntries(placement, update) {
-  return watchPolicies((snapshot, role, source) => {
-    const confirmed = confirmedToken === currentToken();
-    const entries = computeEntries(placement, snapshot, role, confirmed);
-    // Identical hidden entries can mean loading, an empty policy or a failed refresh.
-    update(entries, source, source === "failed" ? "failed" : confirmed ? "ready" : "loading");
-  });
+function notify(watch, source) {
+  const live = source === "live" && watch.token === confirmedToken;
+  watch.confirmed = live;
+  const entries = computeEntries(watch.placement, policies, confirmedRole, live);
+  const state = live ? "ready" : source === "failed" || source === "expired" ? "failed" : "loading";
+  const key = state + JSON.stringify(entries);
+  if (watch.last === key) return;
+  watch.last = key;
+  watch.update(entries, source, state);
 }
 
-// Template pages must wait for a fresh server decision. A cached role, an old
-// "ready" snapshot or the legacy shared-link access rule cannot authorize a load.
+function watchFeatureEntries(placement, update, { useConfirmed = false } = {}) {
+  const token = currentToken();
+  const watch = { placement, update, token, since: 0 };
+  watchers.add(watch);
+  // Only child controls mounting immediately after a live page authorization
+  // may use that result. A newly shown tab always starts with hidden entries.
+  if (useConfirmed && token === confirmedToken) {
+    notify(watch, "live");
+  } else {
+    notify(watch, policies && Object.keys(policies).length ? "cached" : "defaults");
+    refreshPolicies(token, true);
+    watch.since = pending.sequence;
+  }
+  return () => {
+    watchers.delete(watch);
+    if (!watchers.size && pending?.forCards) pending = null;
+  };
+}
+
+function hasActiveEntryWatchers() {
+  return watchers.size > 0;
+}
+
+function refreshActiveEntries() {
+  if (!watchers.size) return;
+  const token = currentToken();
+  for (const watch of watchers) {
+    if (watch.token === token) continue;
+    watch.token = token;
+    notify(watch, "defaults");
+  }
+  return refreshPolicies(token, true);
+}
+
+function invalidateFeatureEntries(featureId, refresh = true) {
+  invalidThrough = issued;
+  pending = null;
+  const token = currentToken();
+  const partial = featureId && Object.prototype.hasOwnProperty.call(PLACEMENTS, featureId) && confirmedToken === token;
+  if (partial) {
+    delete policies[featureId];
+  } else {
+    confirmedToken = confirmedRole = undefined;
+  }
+  // Recompute cross-links (for example, the history link inside a game)
+  // before waiting for the replacement snapshot.
+  for (const callback of [...snapshotListeners]) callback(token);
+  for (const watch of watchers) {
+    const keepOthers = partial && watch.confirmed && watch.token === token;
+    watch.token = token;
+    watch.since = issued + 1;
+    notify(watch, keepOthers ? "live" : "defaults");
+  }
+  if (refresh) return refreshActiveEntries();
+}
+
+function validateConfirmedEntry(token, { id, placement, requiresLogin }) {
+  if (token !== currentToken() || confirmedToken !== token) return "failed";
+  const policy = policies[id];
+  if (!policy || !policy.enabled || !policy.visiblePlacements.includes(placement)) return "hidden";
+  // A closed private link must not send a guest through sign-in first.
+  if (requiresLogin && !confirmedRole) return policy.maintenance ? "maintenance" : "login";
+  if (!allowsAudience(policy.audience, confirmedRole)) return "hidden";
+  return policy.maintenance ? "maintenance" : "visible";
+}
+
 async function resolveTemplateEntry(id, placement, requiresLogin) {
   const token = currentToken();
   const source = await refreshPolicies(token);
-  if (source === "expired") return "expired";
-  if (source !== "live" || token !== currentToken() || confirmedToken !== token ||
-      confirmedRole === undefined || Boolean(token) !== Boolean(confirmedRole)) return "failed";
-  // A closed private link must not send a guest through sign-in first.
-  if (requiresLogin && !confirmedRole) {
-    const policy = policies[id];
-    if (!policy || !policy.enabled || !policy.visiblePlacements.includes(placement)) return "hidden";
-    return policy.maintenance ? "maintenance" : "login";
-  }
-  const entries = computeEntries(placement, policies, confirmedRole, true);
-  if (!Object.prototype.hasOwnProperty.call(PLACEMENTS, id)) return "hidden";
-  return entries[id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] || "hidden";
+  if (source !== "live") return source;
+  return validateConfirmedEntry(token, { id, placement, requiresLogin });
 }
 
 function canOpenFeatureEntry(status) {
   if (status === "maintenance") {
     wx.showToast({ title: "该功能维护中，请稍后再试", icon: "none" });
   }
-  return status !== "hidden" && status !== "maintenance";
+  return status === "visible";
 }
 
-module.exports = { getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry, resolveTemplateEntry };
+module.exports = {
+  getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry, resolveTemplateEntry,
+  beginPageFeatures, acceptPageFeatures, hasActiveEntryWatchers, refreshActiveEntries, invalidateFeatureEntries,
+  onFeatureSnapshot, validateConfirmedEntry,
+};

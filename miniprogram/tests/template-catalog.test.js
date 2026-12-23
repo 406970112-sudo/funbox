@@ -97,25 +97,30 @@ function mount(t, key, parent = {}, options = {}) {
     await new Promise(resolve => setImmediate(resolve));
     return task;
   };
-  const policy = patch => reply("/miniprogram/features", { viewerRole: user.token ? "normal" : "", features: [{
-    id: "meetups", enabled: true, maintenance: false, visiblePlacements: ["discover"], audience: "all", ...patch,
-  }] });
-  const template = async spec => reply("/templates/" + key, { pageKey: key, revision: 2, ...validate(key, spec || defaults[key]) });
+  const endpoint = "/miniprogram/page-entry/" + key;
+  const policy = (patch = {}, spec) => {
+    const f = { id:"meetups", enabled:true, maintenance:false, visiblePlacements:["discover"], audience:"all", ...patch };
+    const decision = { viewerRole: user.token ? "normal" : "", features:[f] };
+    if (requests[0]?.url.endsWith("/features")) return reply("/miniprogram/features", decision);
+    if (!f.enabled) return reply(endpoint, { error:"mini_feature_restricted" }, 403);
+    if (f.maintenance) return reply(endpoint, { error:"mini_feature_maintenance" }, 503);
+    if (!user.token) return reply(endpoint, { error:"login_required" }, 401);
+    return reply(endpoint, { ...decision, access:"visible", pageKey:key, revision:2, ...validate(key,spec || defaults[key]) });
+  };
   t.after(() => { if (!page._tplDisposed) page.onUnload(); delete global.wx; delete global.getCurrentPages; });
-  return { page, requests, user, policy, template, reply, events, redirects };
+  return { page, requests, user, policy, reply, events, redirects };
 }
 
 test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前台重新开启", async t => {
   for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.zombie"]) {
     await t.test(key, async t => {
-      const { page, policy, template } = mount(t, key);
+      const { page, policy } = mount(t, key);
       const changes = [];
       wx.setKeepScreenOn = ({ keepScreenOn }) => changes.push(keepScreenOn);
       const id = pages.find(p => p.key === key).feature;
       const show = async () => {
         const pending = page.onShow();
         await policy({ id });
-        await template();
         await pending;
       };
       const denied = page.onShow();
@@ -134,23 +139,21 @@ test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前�
 });
 
 test("常亮接口异常不阻断游戏加载和退出", async t => {
-  const { page, policy, template, events } = mount(t, "game.gomoku");
+  const { page, policy, events } = mount(t, "game.gomoku");
   wx.setKeepScreenOn = () => { throw Error("unsupported"); };
   const pending = page.onShow();
   await policy({ id: "gomoku" });
-  await template();
   await pending;
   page.onUnload();
   assert.deepEqual(events, [["load", {}], "show", "hide", "unload"]);
 });
 
 test("查看最近战绩不改变屏幕常亮状态", async t => {
-  const { page, policy, template } = mount(t, "score.history");
+  const { page, policy } = mount(t, "score.history");
   const changes = [];
   wx.setKeepScreenOn = ({ keepScreenOn }) => changes.push(keepScreenOn);
   const pending = page.onShow();
   await policy({ id: "game-history", visiblePlacements: ["profile"] });
-  await template();
   await pending;
   page.onUnload();
   assert.deepEqual(changes, []);
@@ -223,7 +226,7 @@ test("a failed home navigation offers retry without restoring closed content", a
 });
 
 test("closed, restricted, maintenance or unconfirmed entries never load a view, business controller or cached data", async t => {
-  const { page, events, requests, policy, template, reply, redirects } = mount(t, "meetups.create");
+  const { page, events, requests, policy, reply, redirects } = mount(t, "meetups.create");
   const start = page.onShow();
   page.onReady();
   await policy({ enabled: false });
@@ -236,18 +239,19 @@ test("closed, restricted, maintenance or unconfirmed entries never load a view, 
     assert.equal(page.data.tpl, null);
     assert.deepEqual(requests, []);
   }
-  const failed = page._tplRuntime.refresh();
-  await reply("/miniprogram/features", {}, 503);
+  await page._tplRuntime.refresh();
+  assert.equal(requests.length, 0, "pending navigation cannot restart the page");
+  const failed = page.onShow();
+  await reply("/page-entry/meetups.create", {}, 503);
   await failed;
   assert.match(page.data.tplMessage, /无法确认/);
   assert.deepEqual(redirects, Array(3).fill("/pages/index/index"));
   assert.deepEqual(events, []);
   const next = page._tplRuntime.refresh();
-  await policy();
   const spec = structuredClone(defaults["meetups.create"]);
   spec.blocks[0].title = "选个类型";
   spec.blocks[0].tone = "accent";
-  await template(spec);
+  await policy({},spec);
   await next;
   assert.equal(page.data.tpl.sections.category.title, "选个类型");
   assert.equal(page.data.tpl.layout[0].skin, " ft-accent");
@@ -266,19 +270,17 @@ test("closed, restricted, maintenance or unconfirmed entries never load a view, 
   assert.deepEqual(requests, []);
   const show = page.retryTemplate();
   await policy();
-  await template();
   await show;
   page.onUnload();
   assert.deepEqual(events.slice(5), ["show", "hide", "unload"]);
 });
 
 test("hiding during fetch aborts it and a late response cannot start a controller", async t => {
-  const { page, requests, policy, template, events } = mount(t, "meetups.create");
+  const { page, requests, policy, events } = mount(t, "meetups.create");
   const pending = page.onShow();
-  await policy();
   page.onHide();
   assert.equal(requests[0].aborted, true);
-  await template();
+  await policy();
   await pending;
   assert.equal(page.data.tpl, null);
   assert.deepEqual(events, []);
@@ -287,24 +289,22 @@ test("hiding during fetch aborts it and a late response cannot start a controlle
 test("admin templates require a current grant and ignore responses after switching accounts", async t => {
   const { page, events, requests, reply, template, user, redirects } = mount(t, "admin.templates");
   const first = page.onShow();
-  await reply("/mini-admin/session", { permissions: ["users.read"] });
+  await reply("/page-entry/admin.templates", { pageKey:"admin.templates",access:"visible",session:{permissions:["users.read"]} });
   await first;
   assert.deepEqual(redirects, []);
   assert.deepEqual(requests, []);
   const second = page.retryTemplate();
-  await reply("/mini-admin/session", { permissions: ["templates.edit"] });
   user.token = "other";
-  await template();
+  await reply("/page-entry/admin.templates", {pageKey:"admin.templates",access:"visible",session:{permissions:["templates.edit"]},revision:1,...validate("admin.templates",defaults["admin.templates"])});
   await second;
   assert.deepEqual(events, []);
 });
 
 test("created rooms inherit the game gate and do not depend on manual joining", async t => {
-  const { page, policy, template, requests } = mount(t, "score.room", { _tplKey: "score.general" }, { roomId: "1", created: "1" });
+  const { page, policy, requests } = mount(t, "score.room", { _tplKey: "score.general" }, { roomId: "1", created: "1" });
   const pending = page.onShow();
-  await policy({ id: "general", visiblePlacements: ["home"] });
   assert.match(requests[0].url, /placement=general&contract=3/);
-  await template();
+  await policy({ id:"general", visiblePlacements:["home"] });
   await pending;
   assert.equal(page.data.tplReady, true);
 });

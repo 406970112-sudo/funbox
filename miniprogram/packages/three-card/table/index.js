@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { defaults } = require("../../../utils/template-contract");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
@@ -898,7 +899,7 @@ Page(
       }
     },
     openAuth() {
-      if (!this.data.busy) wx.navigateTo({ url: "/pages/auth/index" });
+      if (!this.data.busy) navigateTo(wx, { url: "/pages/auth/index" });
     },
     setCreateField(field, value) {
       const patch = { ["draft." + field]: value, error: "" };

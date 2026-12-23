@@ -7,6 +7,8 @@ const USER_STORAGE_KEY = "funboxUser";
 const WECHAT_LOGIN_GATEWAY_STATUSES = new Set([502, 503, 504]);
 let sessionRevision = 0;
 let profileRevision = 0;
+let foregroundToken;
+const sessionListeners = new Set();
 const AUTH_ERROR_MESSAGES = {
   wechat_code_invalid: "微信登录凭证已失效，请点击重试。",
   wechat_unavailable: "微信登录暂不可用，请稍后重试或使用手机号密码登录。",
@@ -34,7 +36,26 @@ function getStoredUser() {
 }
 
 function getAccessToken() {
-  return wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) || "";
+  return foregroundToken ?? (wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) || "");
+}
+
+// All token writes pass through saveSession/clearSession. Reconcile storage
+// on foreground entry instead of crossing the native bridge on every live().
+function syncAccessToken() {
+  const token = wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) || "";
+  if (foregroundToken === undefined) foregroundToken = token;
+  else updateAccessToken(token);
+}
+
+function updateAccessToken(token) {
+  if (token === foregroundToken) return;
+  if (foregroundToken !== undefined) foregroundToken = token;
+  for (const callback of sessionListeners) callback(token);
+}
+
+function onSessionChange(callback) {
+  sessionListeners.add(callback);
+  return () => sessionListeners.delete(callback);
 }
 
 function saveSession(session) {
@@ -43,15 +64,23 @@ function saveSession(session) {
   }
   sessionRevision += 1;
   wx.setStorageSync(ACCESS_TOKEN_STORAGE_KEY, session.accessToken);
-  cacheUser(session.user || null);
-  resetThemeAccess();
+  try {
+    cacheUser(session.user || null);
+  } finally {
+    updateAccessToken(session.accessToken);
+    resetThemeAccess();
+  }
 }
 
 function clearSession() {
   sessionRevision += 1;
   wx.removeStorageSync(ACCESS_TOKEN_STORAGE_KEY);
-  cacheUser(null);
-  resetThemeAccess();
+  try {
+    cacheUser(null);
+  } finally {
+    updateAccessToken("");
+    resetThemeAccess();
+  }
 }
 
 async function login(username, password, { isActive } = {}) {
@@ -200,6 +229,8 @@ function getAuthErrorMessage(error) {
 }
 
 module.exports = {
+  syncAccessToken,
+  onSessionChange,
   getWeChatCode,
   bindWeChat,
   loginWithWeChat,

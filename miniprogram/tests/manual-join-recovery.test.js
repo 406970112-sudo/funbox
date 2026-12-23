@@ -249,3 +249,31 @@ test("an expired account can still finish its guest join across a hide and show"
     assert.equal(navigation.length, 0);
   }
 });
+
+test("关闭加入入口后，首页和三个记分页禁止重新打开弹窗、提交或从旧回桌提示跳转", async () => {
+  for (const definition of pages) {
+    const page = form(definition);
+    const joining = page.joinByCode();
+    page.onHide();
+    requests[0].resolve(joined);
+    await joining;
+    policy = "hidden";
+    await page.onShow();
+    assert.equal(page.data.joinedRoomName, "");
+    page.openManualJoin();
+    assert.equal(page.data.manualJoinOpen, false);
+    await page.joinByCode();
+    page.returnToJoinedRoom();
+    assert.equal(requests.length, 1);
+    assert.equal(navigation.length, 0);
+  }
+});
+
+test("三个记分入口的手动加入弹窗均随动态模板一起隐藏", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  for (const game of ["mahjong", "poker", "general"]) {
+    const markup = fs.readFileSync(path.join(__dirname, "../pages/score", game, "index.wxml"), "utf8");
+    assert.match(markup, /<block wx:if="{{tplReady && tpl}}">\s*<include src="\/templates\/manual-join.wxml" \/>\s*<\/block>/);
+  }
+});

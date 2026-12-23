@@ -1,7 +1,7 @@
 <import src="/templates/room-create.wxml" />
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="mahjong-page {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
+<view wx:if="{{tplReady && tpl}}" class="mahjong-page {{motionClass}} {{mode === 'join' ? 'mahjong-join-page' : ''}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
@@ -61,4 +61,6 @@
   </block>
 </view>
 
-<include src="/templates/manual-join.wxml" />
+<block wx:if="{{tplReady && tpl}}">
+  <include src="/templates/manual-join.wxml" />
+</block>

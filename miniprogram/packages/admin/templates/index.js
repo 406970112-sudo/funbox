@@ -107,18 +107,22 @@ adminPage({
     if (next !== key) return this.switchView(event);
   },
   async switchView(event) {
+    const { active } = this.context(this.token);
     const { key, revision } = event.currentTarget.dataset;
     if ((this.data.check.dirty || this.data.view.note) && !await confirm("放弃未保存的改动？", "切换后将加载所选版本。")) return;
+    if (!active()) return;
     return this.action(async ({ api, active }) => {
       const view = await studio.open(api, key || this.data.key, revision, revision ? this.history : undefined);
       if (active()) this.showView(view);
     });
   },
   async submit(event) {
+    const { active } = this.context(this.token);
     const operation = event.currentTarget.dataset.operation;
     const view = { ...this.history, ...this.data.view };
     if (operation !== "save" && !await confirm(operation === "publish" ? "确认发布 V" + view.selected.revision + "？" : "恢复所选版本？",
       operation === "publish" ? "已检查差异和服务类目。用户下次打开页面时生效。" : "将生成待发布的草稿，线上版本保持不变。")) return;
+    if (!active()) return;
     return this.action(async ({ api, active }) => {
       await studio.submit(api, view, operation);
       if (!active()) return;

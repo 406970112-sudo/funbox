@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="detail-page {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="detail-page {{motionClass}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <view wx:if="{{loading}}" class="detail-skeleton" aria-label="正在加载图片">

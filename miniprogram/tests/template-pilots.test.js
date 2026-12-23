@@ -87,6 +87,9 @@ function runtime(t, key, placement) {
   const reply = async (part, data, statusCode = 200) => {
     const task = requests.shift();
     assert.ok(task.url.includes(part), task.url);
+    if (task.url.includes("/page-entry/") && statusCode === 200) {
+      data = { access: "visible", features:[feature], viewerRole:"normal", ...data };
+    }
     task.success({ statusCode, data });
     await new Promise(r => setImmediate(r));
     return task;
@@ -102,7 +105,6 @@ function runtime(t, key, placement) {
 test("actual runtime ignores cached layouts while hidden and aborts an in-flight business request on revocation", async t => {
   const { controller, requests, data, reply, policy, envelope, redirects } = runtime(t, "meetups.list", "recent");
   const first = controller.show();
-  await policy();
   await reply("meetups.list?placement=recent", envelope);
   const task = requests[0];
   assert.equal(data.layout[0].title, "测试版本");
@@ -118,11 +120,10 @@ test("actual runtime ignores cached layouts while hidden and aborts an in-flight
   assert.deepEqual(data.rows, []);
   assert.deepEqual(data.layout, []);
   const hidden = controller.show();
-  await policy({ audience: "vip" });
+  await reply("/page-entry/", {error:"mini_feature_restricted"}, 403);
   await hidden;
   assert.equal(requests.length, 0);
-  const reopened = controller.refresh();
-  await policy();
+  const reopened = controller.show();
   await reply("knownRevision=6", { pageKey: envelope.pageKey, revision: 6, contract: 1, unchanged: true });
   await reply("meetups.list/items", { rows: [2] });
   await reopened;
@@ -133,15 +134,13 @@ test("actual runtime ignores cached layouts while hidden and aborts an in-flight
 test("policy changes between check and download clear the screen, then recover on the next live approval", async t => {
   const { controller, requests, data, reply, policy, envelope, redirects } = runtime(t, "feedback.history", "profile");
   const first = controller.show();
-  await policy();
   await reply("feedback.history?", { error: "mini_feature_restricted" }, 403);
   await first;
   assert.deepEqual(redirects, ["/pages/index/index"]);
   assert.equal(data.templateMessage, "");
   assert.equal(requests.length, 0);
   assert.equal(data.templateReady, false);
-  const second = controller.refresh();
-  await policy();
+  const second = controller.show();
   await reply("feedback.history?", envelope);
   await reply("feedback.history/items", { error: "mini_feature_maintenance" }, 503);
   await second;
@@ -157,11 +156,15 @@ test("cover integrity is checked before attaching a template and no private data
   const image = "data:image/png;base64,YWJj";
   for (const hash of [digest, "bad"]) {
     const visit = controller.show();
-    await policy();
     await reply("feedback.history?", { ...envelope, contract: 2, cover: { digest: hash, data: image } });
     assert.equal(data.cover, hash === digest ? image : "");
-    assert.equal(data.layout[0].title, hash === digest ? "测试版本" : "我的反馈");
-    await reply("/items", { rows: ["private"] });
+    if (hash === digest) {
+      assert.equal(data.layout[0].title, "测试版本");
+      await reply("/items", { rows: ["private"] });
+    } else {
+      assert.equal(data.templateReady, false);
+      assert.deepEqual(data.layout, []);
+    }
     await visit;
     controller.hide();
     assert.deepEqual(data.rows, []);

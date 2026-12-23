@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="caption-page {{motionClass}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady ? '' : 'display:none!important'}}" class="caption-page {{motionClass}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
 

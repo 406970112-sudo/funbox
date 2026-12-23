@@ -83,6 +83,7 @@ test("meme detail opens the registered caption subpage with encoded source param
   const file = path.resolve(__dirname, "../packages/meme/detail/index.js");
   vm.runInNewContext(fs.readFileSync(file, "utf8"), {
     require(name) {
+      if (name.endsWith("/page-entry")) return require("../utils/page-entry");
       if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes("online-assets")) return { shareCover: () => "" };
       if (name.includes("auth")) return { getAccessToken: () => "" };
@@ -165,6 +166,7 @@ test("profile integrates meetups and gift ledger entries and balances notebook w
   let def;
   vm.runInNewContext(fs.readFileSync(file, "utf8"), {
     require(name) {
+      if (name.endsWith("/page-entry")) return require("../utils/page-entry");
       if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes("tab-panel")) return {};
       if (name.includes("auth")) return {

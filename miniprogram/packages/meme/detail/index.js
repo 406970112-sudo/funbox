@@ -1,3 +1,5 @@
+const { navigateTo } = require("../../../utils/page-entry");
+const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
 const { shareCover } = require("../../../utils/online-assets");
 const {
@@ -223,7 +225,7 @@ Page(withTemplate("meme.detail", {
     const source = this.data.imageFailed && image.thumbnailUrl ? image.thumbnailUrl : image.url;
     if (!source) return;
     if (haptics && haptics.tapLight) haptics.tapLight();
-    wx.navigateTo({
+    navigateTo(wx, {
       url: '/packages/meme/caption/index?url=' + encodeURIComponent(source)
         + '&title=' + encodeURIComponent(image.title || '表情包配字')
         + '&animated=' + (image.animated ? '1' : '0')
@@ -242,11 +244,11 @@ Page(withTemplate("meme.detail", {
   },
   openRelated(e) {
     wx.redirectTo({
-      url: '/packages/meme/detail/index?id=' + encodeURIComponent(e.currentTarget.dataset.id)
+      url: withPlacement('/packages/meme/detail/index?id=' + encodeURIComponent(e.currentTarget.dataset.id), this._tplPlacement)
     });
   },
   openCategory(e) {
-    wx.navigateTo({
+    navigateTo(wx, {
       url: '/packages/meme/library/index?category=' + encodeURIComponent(e.currentTarget.dataset.id) + '&title=' + encodeURIComponent(e.currentTarget.dataset.title)
     });
   },
@@ -306,7 +308,7 @@ Page(withTemplate("meme.detail", {
     }, DOUBLE_TAP_MS);
   },
   report() {
-    wx.navigateTo({
+    navigateTo(wx, {
       url: '/pages/feedback/index'
     });
   },
@@ -314,7 +316,7 @@ Page(withTemplate("meme.detail", {
     const image = this.data.image;
     return {
       title: image ? image.title : '你的功能盒 · 表情包',
-      path: '/packages/meme/detail/index?id=' + encodeURIComponent(this.id),
+      path: withPlacement('/packages/meme/detail/index?id=' + encodeURIComponent(this.id), this._tplPlacement),
       imageUrl: image ? image.thumbnailUrl : shareCover("tools")
     };
   },

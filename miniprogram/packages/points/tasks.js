@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const { watchFeatureEntries } = require("../../utils/feature-entries");
 const { discoverPath } = require("../../utils/discover-entries");
 
@@ -55,13 +56,17 @@ const taskActions = {
     const { selected, gameOptions, taskDialog } = this.data;
     if (taskDialog !== "games" || !this.live(this.token) || !gameOptions.some(game => game.id === selected)) return;
     this.closeTaskDialog();
-    wx.navigateTo({ url: discoverPath(selected, true), fail: () => wx.showToast({ title: "暂时无法进入对战", icon: "none" }) });
+    navigateTo(wx, { url: discoverPath(selected, true), fail: () => wx.showToast({ title: "暂时无法进入对战", icon: "none" }) });
   },
   pickTaskGame(variety) {
     this.closeTaskDialog();
     this.setData({ taskDialog: "games", variety, gameOptions: [], selected: "", gameMessage: "正在加载对战…" });
     this.stopGames = watchFeatureEntries("discover", (entries, source) => {
-      if (source === "cached" || source === "defaults" || !this.live(this.token) || this.data.taskDialog !== "games") return;
+      if (!this.live(this.token) || this.data.taskDialog !== "games") return;
+      if (source === "cached" || source === "defaults") {
+        if (this.data.gameOptions.length) this.setData({ gameOptions: [], selected: "", gameMessage: "正在加载对战…" });
+        return;
+      }
       const failed = source !== "live";
       const { available, selected } = gameChoices(failed ? {} : entries, this.data.wallet.tasks.games, variety);
       this.setData({ gameOptions: available, selected: selected || "",

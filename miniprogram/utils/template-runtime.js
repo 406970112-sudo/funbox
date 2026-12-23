@@ -1,6 +1,10 @@
 const { request } = require("./request");
 const { getAccessToken } = require("./auth");
-const { createTemplatePage } = require("./template-page");
+const { createTemplatePage, allowedAdmin } = require("./template-page");
+const { takeEntry, rememberRevision } = require("./page-entry");
+const { acceptPageFeatures, onFeatureSnapshot, validateConfirmedEntry } = require("./feature-entries");
+const entryEvents = require("./entry-events");
+const titles = require("./template-titles");
 const { returnToTab } = require("./tab-navigation");
 const { defaults, validate, catalog, usesSections } = require("./template-contract");
 const sha256 = require("../libs/js-sha256/sha256.min");
@@ -10,13 +14,17 @@ const cache = new Map();
 const messages = {
   checking: "正在确认入口…", hidden: "该入口暂未开放", maintenance: "功能维护中，请稍后再试",
   expired: "请重新登录", failed: "暂时无法确认入口状态", "load-failed": "页面暂时无法加载",
+  "account-changed": "账号已切换，请重新打开",
   "navigation-failed": "暂时无法返回首页",
 };
 const initial = { layout: [], cover: "", templateReady: false, templateMessage: messages.checking };
 
 function decode(key, body, saved) {
   if (!body || body.pageKey !== key || !Number.isSafeInteger(body.revision) || body.revision < 1) throw Error("revision");
-  if (body.unchanged && saved && saved.revision === body.revision && body.contract === saved.contract) return saved;
+  if (body.unchanged === true) {
+    if (!saved || saved.revision !== body.revision || body.contract !== saved.contract) throw Error("missing revision");
+    return saved;
+  }
   const valid = validate(key, body.spec, !!body.cover);
   if (body.contract !== valid.contract || JSON.stringify(body.actions) !== JSON.stringify(valid.actions)) throw Error("contract");
   let cover = "";
@@ -34,21 +42,30 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
   const entry = catalog[key];
   const base = "/miniprogram/templates/" + key;
   const query = "?placement=" + encodeURIComponent(placement);
-  let current, timer, itemsTask, pendingHome;
+  const combined = !entry.embedded && (entry.feature || entry.permission);
+  let current, itemsTask, pendingHome, unsubscribe, stopSnapshot, visible, activeTitle, owner, linking;
+  function title(value) {
+    if (!titles[key] || value === activeTitle || !visible) return;
+    activeTitle = value;
+    wx.setNavigationBarTitle?.({ title: value, fail() {} });
+  }
   const live = () => !!current && current() && (sections ? host.data.tplReady : host.data.templateReady);
   function clear(status) {
     current = null;
+    linking = null;
+    if (activeTitle) title("你的功能盒");
+    host._entrySession = null;
     if (itemsTask && itemsTask.abort) itemsTask.abort();
     itemsTask = null;
     // Room links can require a signed-in origin without having a login flow of their own.
-    const goHome = !entry.embedded && entry.feature && (status === "hidden" || (status === "login" && !entry.login));
+    const goHome = !entry.embedded && (status === "account-changed" ||
+      (entry.feature && (status === "hidden" || (status === "login" && !entry.login))));
     if (goHome && pendingHome) return;
     pendingHome = null;
     const message = goHome || (entry.embedded && status !== "maintenance") ? "" : messages[status] || "";
     if (sections) onClear(status, message);
     else host.setData({ ...initial, ...reset(), templateMessage: message });
     if (goHome) {
-      clearInterval(timer);
       const fail = () => {
         if (pendingHome === fail) gate.revoke("navigation-failed");
       };
@@ -59,42 +76,100 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
     }
   }
   function denial(err) {
-    if (err.statusCode === 401) return "expired";
+    if (err.statusCode === 401) return err.code === "login_required" ? "login" : "expired";
     if (err.code === "mini_feature_maintenance") return "maintenance";
     if (err.statusCode === 403 || err.statusCode === 404) return "hidden";
     return "";
   }
   const gate = createTemplatePage({
     pageKey: key, placement, clear,
-    fetchTemplate(_, stillCurrent) {
-      const saved = cache.get(key);
-      const path = base + query + "&contract=" + (sections ? 3 : 2) + (saved ? "&knownRevision=" + saved.revision : "");
-      let task;
-      const bearerToken = entry.feature || entry.login ? getAccessToken() : "";
-      const promise = request({ path, bearerToken, onTask: value => { task = value; } })
-        .then(body => {
-          if (!stillCurrent()) return;
-          const result = decode(key, typeof body === "string" ? JSON.parse(body) : body, saved);
-          cache.set(key, result);
-          return { ...result, stillCurrent };
-        }).catch(err => {
-          const status = denial(err);
-          if (status && !(err.statusCode === 404 && !entry.feature)) return { status };
-          if (entry.feature && err.statusCode && err.statusCode !== 426) throw err;
-          // No cached or remote layout on a corrupt/missing response.
-          return { spec: defaults[key], cover: "", stillCurrent };
-        });
-      return { promise, abort() { if (task && task.abort) task.abort(); } };
+    openEntry: combined ? (gateEntry, token) => {
+      const task = takeEntry(entry, placement, token);
+      return {
+        ...task,
+        decision({ data, error, sequence }) {
+          if (error) return { status: denial(error) || "failed" };
+          const body = typeof data === "string" ? JSON.parse(data) : data;
+          if (body?.access !== "visible" || body.pageKey !== key) return { status: "failed" };
+          if (gateEntry.id) {
+            if (!acceptPageFeatures(token, body, sequence, gateEntry)) {
+              const status = validateConfirmedEntry(token, gateEntry);
+              return { status: status === "visible" ? "failed" : status };
+            }
+          } else if (!body.session || !allowedAdmin(gateEntry, body.session)) {
+            return { status: "hidden" };
+          }
+          return { status: "visible", body };
+        },
+      };
+    } : null,
+    fetchTemplate(_, stillCurrent, body) {
+      function verify(data) {
+        if (!stillCurrent()) return;
+        const result = decode(key, typeof data === "string" ? JSON.parse(data) : data, cache.get(key));
+        cache.set(key, result);
+        rememberRevision(key, result.revision);
+        return { ...result, stillCurrent };
+      }
+      if (combined) {
+        const verified = verify(body);
+        if (entry.permission && verified) host._entrySession = body.session;
+        return verified;
+      }
+      // Direct pages and embedded panels retain their independent authorization.
+      const task = takeEntry(entry, placement, getAccessToken());
+      const promise = task.promise.then(({ data, error }) => {
+        if (error) throw error;
+        return verify(data);
+      }).catch(err => {
+        const status = denial(err);
+        if (status && !(err.statusCode === 404 && !entry.feature)) return { status };
+        if (entry.feature) throw err;
+        return { spec: defaults[key], cover: "", stillCurrent };
+      });
+      return { promise, abort: task.abort };
     },
     render(result) {
       if (result.status) return gate.revoke(result.status);
+      owner = getAccessToken();
       current = result.stillCurrent;
+      title(titles[key]);
       if (sections) return load(result);
       host.setData({ templateReady: true, templateMessage: "", cover: result.cover,
         layout: result.spec.blocks.map((block, i) => ({ ...block, slot: i })) });
       return load();
     },
   });
+  function refresh() {
+    if (linking) return linking;
+    if (visible && !pendingHome && !entryEvents.isOffline()) return gate.refresh();
+  }
+  function guestGameLogin() {
+    if (linking) return linking;
+    const check = gate.guestGameLogin();
+    if (!check) return;
+    const task = check.then(() => {
+      if (linking !== task) return;
+      linking = null;
+      if (!live()) return;
+      owner = getAccessToken();
+      title(titles[key]);
+      host.setData({ tplLinking: false });
+    });
+    linking = task;
+    return task;
+  }
+  function open() {
+    if (combined && owner && owner !== getAccessToken()) {
+      // The two board games partition local practice by account. Admin
+      // controllers can also start clean, after dropping every saved field.
+      if (!entry.permission && !["game.gomoku", "game.xiangqi"].includes(key)) return gate.revoke("account-changed");
+      gate.revoke("reset");
+      owner = undefined;
+    }
+    if ((entry.feature || entry.permission) && entryEvents.isOffline()) return gate.revoke("failed");
+    return gate.show();
+  }
   return {
     live,
     async items(extra = "") {
@@ -112,14 +187,41 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
       }
     },
     show() {
-      clearInterval(timer);
-      timer = setInterval(gate.refresh, 30000);
-      if (timer && timer.unref) timer.unref();
-      return gate.show();
+      visible = true;
+      if (entry.feature || entry.permission) {
+        if (!unsubscribe) unsubscribe = entryEvents.listen((id, disconnected, accountChanged) => {
+          if (!visible || pendingHome || (id && id !== gate.entry?.id && current)) return;
+          if (accountChanged && combined) {
+            // Guest players attach their wallet in place via guestGameLogin().
+            if (current && owner === "" && ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem"].includes(key)) {
+              title("你的功能盒");
+              host.setData({ tplLinking: true });
+              return guestGameLogin;
+            }
+            // An expired session already has a page-specific login/return flow.
+            if (!current && !getAccessToken()) return;
+            if (owner) return gate.revoke("account-changed");
+          }
+          gate.revoke(disconnected ? "failed" : "rechecking");
+          if (!disconnected) return () => { if (visible && !pendingHome) open(); };
+        }, refresh);
+        if (!stopSnapshot && gate.entry?.id) stopSnapshot = onFeatureSnapshot((token, source) => {
+          if (!visible || !current || !current()) return;
+          const status = source === "expired" ? "expired" : validateConfirmedEntry(token, gate.entry);
+          if (status !== "visible") gate.revoke(status);
+        });
+      }
+      return open();
     },
-    hide() { clearInterval(timer); gate.hide(); },
-    refresh: gate.refresh,
-    guestGameLogin: gate.guestGameLogin,
+    hide() {
+      unsubscribe?.();
+      stopSnapshot?.();
+      unsubscribe = stopSnapshot = null;
+      gate.hide();
+      visible = false;
+    },
+    refresh,
+    guestGameLogin,
   };
 }
 module.exports = { createRuntime, initial };

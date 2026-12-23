@@ -10,7 +10,7 @@ function createTemplateLoader({ fetchTemplate, render, clear, isCurrent = () => 
     if (previous && previous.abort) previous.abort();
   }
 
-  function apply(status) {
+  function apply(status, data) {
     if (status !== "visible" || !isCurrent()) {
       stop(status === "visible" ? "inactive" : status);
       return;
@@ -20,7 +20,7 @@ function createTemplateLoader({ fetchTemplate, render, clear, isCurrent = () => 
     active = load;
     const current = () => active === load && isCurrent();
     try {
-      const task = fetchTemplate(current);
+      const task = fetchTemplate(current, data);
       if (task && typeof task.abort === "function") load.abort = () => task.abort();
       load.promise = Promise.resolve(task && task.promise || task).then(spec => {
         load.abort = null;

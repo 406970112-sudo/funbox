@@ -265,3 +265,49 @@ test("pending gifts opens a filtered directory and keeps amounts masked across t
   assert.equal(index.data.exportData.count, 1);
   assert.equal(index.data.sheet, "export");
 });
+
+test("a closed ledger cancels a pending save and clears sensitive fields throughout the stack", async t => {
+  const app = mount(t);
+  const home = await app.push("index");
+  home.openExport();
+  const editor = await app.push("editor", { id: "1" });
+  editor.input({currentTarget:{dataset:{key:"note"}}, detail:{value:"私人往来"}});
+  let pending, aborted = 0;
+  wx.request = options => { pending = options; return { abort() { aborted++; } }; };
+  const saving = editor.save(tap({}));
+  editor.onAccessRevoked("hidden");
+  editor.onHide();
+  assert.equal(aborted, 1);
+  assert.equal(home.ledger.state, null);
+  assert.equal(home.data.exportData, null);
+  assert.equal(home.data.months, null);
+  assert.equal(editor.data.note, null);
+  assert.equal(editor.data.contact, null);
+  pending.success({ statusCode: 200, data: { revision: 4, action: "delete", deleteId: 1 } });
+  await saving;
+  assert.equal(app.stack.at(-1), editor);
+  assert.equal(editor.data.ready, false);
+  assert.equal(editor.ledger.state, null);
+});
+
+test("a temporary ledger recheck retains unsaved fields but drops a stale delete confirmation", async t => {
+  const app = mount(t);
+  const editor = await app.push("editor", { id: "1" });
+  editor.input({currentTarget:{dataset:{key:"note"}}, detail:{value:"未保存"}});
+  editor.onAccessRevoked("rechecking");
+  editor.onHide();
+  assert.equal(editor.ledger.state, null);
+  await editor.onShow();
+  assert.equal(editor.data.note, "未保存");
+  const detail = await app.push("detail", { id: "1" });
+  let modal;
+  wx.showModal = options => { modal = options; };
+  const deleting = detail.remove();
+  detail.onAccessRevoked("rechecking");
+  detail.onHide();
+  await detail.onShow();
+  modal.success({confirm:true});
+  await deleting;
+  assert.equal(app.stack.at(-1), detail);
+  assert.equal(detail.ledger.state.records.length, state.records.length);
+});

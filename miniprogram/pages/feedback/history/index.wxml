@@ -1,6 +1,6 @@
 <import src="../../../templates/template-state.wxml" />
-<view class="record-page {{motionClass}}">
-  <template wx:if="{{!templateReady}}" is="template-state" data="{{message:templateMessage}}" />
+<template wx:if="{{!templateReady}}" is="template-state" data="{{message:templateMessage}}" />
+<view wx:if="{{templateReady}}" class="record-page {{motionClass}}">
   <image wx:if="{{cover}}" class="template-cover" mode="aspectFill" src="{{cover}}" />
   <block wx:for="{{layout}}" wx:for-item="part" wx:key="slot">
     <view wx:if="{{part.type === 'notice'}}" class="fb-card template-notice">{{part.text}}</view>

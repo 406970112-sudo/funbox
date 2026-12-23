@@ -1,3 +1,4 @@
+const { navigateTo } = require("./page-entry");
 const { getAccessToken, getStoredUser } = require("./auth");
 const { canOpenFeatureEntry } = require("./feature-entries");
 const { joinScoreRoom, getScoreErrorMessage } = require("./score-api");
@@ -5,7 +6,7 @@ const { getScoreSession, saveScoreSession, saveRecentScoreRoom, getRecentScoreRo
 
 const manualJoinData = {
   roomCode: "", joinPassword: "", nickname: "",
-  joining: false, joinSucceeded: false, joinedRoomName: "",
+  joining: false, joinSucceeded: false, joinedRoomName: "", joinedGame: "",
   manualJoinOpen: false, manualClosing: false, manualKeyboardHeight: 0,
   focusedJoinField: "", joinErrorField: "", errorMessage: "",
 };
@@ -24,9 +25,7 @@ function errorField(error) {
 
 // A late result is a completed join, never an instruction to repeat the write.
 const manualJoinMethods = {
-  syncManualJoinOwner() {
-    const token = getAccessToken();
-    const user = token && getStoredUser();
+  syncManualJoinOwner(token = getAccessToken(), user = token && getStoredUser()) {
     const owner = user?.id ? "user:" + user.id : token ? "session:" + token : "";
     if (!this._joinIdentity) this._joinIdentity = { owner };
     if (this._joinIdentity.owner === owner) return true;
@@ -61,6 +60,12 @@ const manualJoinMethods = {
   },
 
   updateJoinPolicy(status) {
+    if (status !== "visible" && this.data.joining) this._joinInterrupted = true;
+    const game = this._joinReturn?.game;
+    if (this._joinReturn && (status !== "visible" || (game && this.data.featureEntries[game] !== "visible"))) {
+      this._joinReturn = null;
+      this.setData({ joinedRoomName: "", joinedGame: "" });
+    }
     if (status !== "visible" && !this.data.joining) {
       if (this.data.manualJoinOpen) this.closeManualJoin();
       if (this.data.mode === "join") this.setData({ mode: "create" });
@@ -69,7 +74,7 @@ const manualJoinMethods = {
 
   openManualJoin() {
     this.syncManualJoinOwner();
-    if (this.data.scanning || this.data.joining || !canOpenFeatureEntry(joinStatus(this))) return;
+    if (this.entryVisible === false || this.data.scanning || this.data.joining || !canOpenFeatureEntry(joinStatus(this))) return;
     clearTimeout(this._closingTimer);
     this.setData({
       manualJoinOpen: true, manualClosing: false, manualKeyboardHeight: 0,
@@ -132,7 +137,7 @@ const manualJoinMethods = {
   },
 
   async joinByCode() {
-    if (!this.syncManualJoinOwner() || this.data.joining || this.data.manualClosing || !canOpenFeatureEntry(joinStatus(this))) return;
+    if (this.entryVisible === false || !this.syncManualJoinOwner() || this.data.joining || this.data.manualClosing || !canOpenFeatureEntry(joinStatus(this))) return;
     const code = this.data.roomCode.trim();
     const displayName = this.data.nickname.trim();
     if (!/^\d{6}$/.test(code)) return this.joinError("roomCode", "请输入 6 位数字房间码。");
@@ -156,7 +161,7 @@ const manualJoinMethods = {
         // Only a definite miss can be tried at another table. Never repeat a
         // timed-out write or bypass a rejected password or entry policy.
         if (!this.data.homeEntry || error.statusCode !== 404 || error.scoreCode !== "score_not_found" ||
-            !current()) throw error;
+            !current() || this.entryVisible === false || joinStatus(this) !== "visible") throw error;
         const { session, requestId } = require("./battle-api");
         const entries = this.data.featureEntries;
         const games = [];
@@ -166,6 +171,7 @@ const manualJoinMethods = {
         if (entries.xiangqi === "visible") games.push("xiangqi");
         if (!games.length) throw error;
         for (const id of games) {
+          if (this.entryVisible === false || joinStatus(this) !== "visible" || this.data.featureEntries[id] !== "visible") throw error;
           game = id;
           battle = session("home", id);
           try {
@@ -184,7 +190,7 @@ const manualJoinMethods = {
       if (battle) {
         saveRecentBattleRoom(joined, game);
         this._joinReturn = {
-          roomId: joined.code, name: joined.title || (game === "holdem" ? "德州扑克 · 好友对战" : game === "xiangqi" ? "中国象棋" : game === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"),
+          roomId: joined.code, game, name: joined.title || (game === "holdem" ? "德州扑克 · 好友对战" : game === "xiangqi" ? "中国象棋" : game === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"),
           url: game === "holdem" ? require("./holdem-link").resumePath(joined.code, joined.roomId)
             : (game === "xiangqi" ? require("./xiangqi-link") : game === "gomoku" ? require("./gomoku-link") : require("./battle-link")).resumePath(joined.code),
         };
@@ -212,8 +218,10 @@ const manualJoinMethods = {
       if (this._entryUnloaded || !current()) return;
       this.setData({
         joining: false, manualJoinOpen: false, manualKeyboardHeight: 0, roomCode: "", joinPassword: "",
+        joinedGame: this._joinReturn?.game || "",
         joinedRoomName: this._joinInterrupted ? this._joinReturn?.name || "" : "",
       });
+      if (this.data.entryState === "ready") this.updateJoinPolicy(joinStatus(this));
       if (!this._joinInterrupted && this.entryVisible !== false) {
         if (wx.hideKeyboard) wx.hideKeyboard();
         this.returnToJoinedRoom();
@@ -234,10 +242,11 @@ const manualJoinMethods = {
   },
 
   returnToJoinedRoom() {
-    if (!this.syncManualJoinOwner() || this._openingJoinedRoom || !this.joinSessionCurrent()) return;
+    if (this.entryVisible === false || !this.syncManualJoinOwner() || this._openingJoinedRoom || !this.joinSessionCurrent()) return;
     const target = this._joinReturn;
+    if (!canOpenFeatureEntry(joinStatus(this)) || (target.game && !canOpenFeatureEntry(this.data.featureEntries[target.game]))) return;
     this._openingJoinedRoom = true;
-    wx.navigateTo({
+    navigateTo(wx, {
       url: target.url,
       success: () => {
         if (this._entryUnloaded || this._joinReturn !== target) return;

@@ -1,8 +1,8 @@
+const { navigateTo } = require("../../utils/page-entry");
 const tabPanel = require("../../utils/tab-panel");
 const { getAccessToken } = require("../../utils/auth");
 const {
   discoverPath,
-  getCachedHolidayCard,
   watchHolidayCard,
   recordRecentTool,
   getRecentTools,
@@ -11,20 +11,10 @@ const {
   TOOL_CATALOG,
 } = require("../../utils/discover-entries");
 const { motionClass } = require("../../utils/ui-motion");
-const { getFeatureEntriesSnapshot, watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
 const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
-
-function safeCall(fn, fallback) {
-  if (typeof fn !== "function") return fallback;
-  try {
-    const value = fn();
-    return value === undefined ? fallback : value;
-  } catch (error) {
-    return fallback;
-  }
-}
 
 function sameValue(a, b) {
   if (a === b) return true;
@@ -47,8 +37,8 @@ function patchData(page, next) {
 
 function buildToolGroups(featureEntries) {
   return {
-    life: featureEntries.holidays !== "hidden",
-    notes: featureEntries.notebook !== "hidden" || ["visible", "maintenance"].includes(featureEntries.giftLedger),
+    life: ["visible", "maintenance"].includes(featureEntries.holidays),
+    notes: [featureEntries.notebook, featureEntries.giftLedger].some(status => ["visible", "maintenance"].includes(status)),
     fun: ["zombie", "xiangqi", "gomoku", "threeCard", "holdem", "meetups"]
       .some(id => ["visible", "maintenance"].includes(featureEntries[id])) ||
       featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
@@ -56,31 +46,19 @@ function buildToolGroups(featureEntries) {
 }
 
 function buildInitialDiscoverData() {
-  const discoverSnapshot = typeof getFeatureEntriesSnapshot === "function"
-    ? safeCall(() => getFeatureEntriesSnapshot("discover"), null)
-    : null;
-  const recentSnapshot = typeof getFeatureEntriesSnapshot === "function"
-    ? safeCall(() => getFeatureEntriesSnapshot("recent"), null)
-    : null;
-  const ready = discoverSnapshot && discoverSnapshot.entryState === "ready";
-  const featureEntries = ready ? discoverSnapshot.entries : {};
-  const recentFeatureEntries = recentSnapshot && recentSnapshot.entryState === "ready" ? recentSnapshot.entries : {};
-  const recentTools = recentSnapshot && recentSnapshot.entryState === "ready"
-    ? safeCall(getRecentTools, []).filter(tool => recentFeatureEntries[tool.id] !== "hidden")
-    : [];
   return {
-    holidayCard: safeCall(getCachedHolidayCard, null),
-    motionClass: safeCall(motionClass, ""),
-    entryState: ready ? "ready" : "loading",
+    holidayCard: null,
+    motionClass: "",
+    entryState: "loading",
     activeCategory: "all",
     activeCategoryIndex: 0,
     searchQuery: "",
     searchResults: [],
-    searchHints: QUICK_SEARCH_HINTS || [],
-    recentTools,
-    featureEntries,
-    recentFeatureEntries,
-    toolGroups: ready ? buildToolGroups(featureEntries) : { life: false, notes: false, fun: false },
+    searchHints: [],
+    recentTools: [],
+    featureEntries: {},
+    recentFeatureEntries: {},
+    toolGroups: { life: false, notes: false, fun: false },
   };
 }
 
@@ -97,23 +75,26 @@ Component({
       patchData(this, {
         motionClass: typeof motionClass === "function" ? motionClass() : "",
       });
-      this.stopHolidayCard();
-      this._stopHolidayCard = typeof watchHolidayCard === "function" ? watchHolidayCard(this) : null;
       this.retryEntries();
     },
 
     retryEntries() {
       this.stopFeatureEntries();
       if (typeof watchFeatureEntries !== "function") return;
+      const recent = getRecentTools();
       this._stopFeatureEntries = [
         watchFeatureEntries("discover", (featureEntries, source, entryState = "ready") => {
+          if (featureEntries.holidays === "visible") {
+            if (!this._stopHolidayCard && typeof watchHolidayCard === "function") this._stopHolidayCard = watchHolidayCard(this);
+          } else this.stopHolidayCard();
           const searchResults = this.data.searchQuery
             ? (typeof searchTools === "function" ? searchTools(this.data.searchQuery, featureEntries) : [])
             : [];
-          patchData(this, { featureEntries, toolGroups: buildToolGroups(featureEntries), entryState, searchResults });
+          const searchHints = (QUICK_SEARCH_HINTS || []).filter(hint => searchTools(hint, featureEntries).length);
+          patchData(this, { featureEntries, toolGroups: buildToolGroups(featureEntries), entryState, searchResults, searchHints });
         }),
         watchFeatureEntries("recent", recentFeatureEntries => {
-          const recentTools = getRecentTools().filter(tool => recentFeatureEntries[tool.id] !== "hidden");
+          const recentTools = recent.filter(tool => tool.id === "party" || ["visible", "maintenance"].includes(recentFeatureEntries[tool.id]));
           patchData(this, { recentFeatureEntries, recentTools });
         }),
       ];
@@ -122,6 +103,10 @@ Component({
     onHide() {
       this.stopHolidayCard();
       this.stopFeatureEntries();
+      patchData(this, {
+        featureEntries: {}, recentFeatureEntries: {}, recentTools: [], searchResults: [], searchHints: [],
+        toolGroups: { life: false, notes: false, fun: false }, entryState: "loading",
+      });
     },
 
     stopHolidayCard() {
@@ -131,6 +116,7 @@ Component({
 
     stopFeatureEntries() {
       for (const stop of this._stopFeatureEntries || []) stop();
+      const recent = getRecentTools();
       this._stopFeatureEntries = [];
     },
 
@@ -171,11 +157,11 @@ Component({
     },
 
     openTool(id, entries = this.data.featureEntries) {
-      if ((id === "zombie" && !entries[id]) || !TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
+      if (!TOOL_CATALOG.some(tool => tool.id === id) || (id !== "party" && !canOpenFeatureEntry(entries[id]))) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
       const recent = entries === this.data.recentFeatureEntries && ["zombie", "gomoku", "xiangqi", "holdem", "threeCard", "meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
-      wx.navigateTo({ url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
+      navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
     },
 
     openHolidays() { this.openTool("holidays"); },

@@ -1,3 +1,4 @@
+const { navigateTo } = require("../../utils/page-entry");
 const panel = require("../../utils/tab-panel");
 const { withTemplate } = require("../../utils/template-host");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
@@ -110,7 +111,7 @@ const { data, ...host } = withTemplate("account.addGuide", {
   },
   openLogin() {
     if (this.data.stage !== "guest" || getAccessToken()) return;
-    wx.navigateTo({ url: "/pages/auth/index?returnTo=" + encodeURIComponent("/pages/index/index") });
+    navigateTo(wx, { url: "/pages/auth/index?returnTo=" + encodeURIComponent("/pages/index/index") });
   },
   showSteps() {
     if (this.data.stage !== "member") return;
@@ -138,7 +139,7 @@ const { data, ...host } = withTemplate("account.addGuide", {
   viewHistory() {
     if (!this.data.receipt || !this.current(this.visit)) return;
     this.finishReceipt();
-    wx.navigateTo({ url: "/packages/points/index?view=history" });
+    navigateTo(wx, { url: "/packages/points/index?view=history" });
   },
   blockScroll() {},
 });

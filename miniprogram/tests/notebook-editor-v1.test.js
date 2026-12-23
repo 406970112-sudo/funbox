@@ -15,7 +15,9 @@ function load(api = {}, wxPatch = {}, authPatch = {}) {
   const wx = { showToast() {}, showModal: options => calls.push(options), navigateBack() {}, ...wxPatch };
   vm.runInNewContext(source, {
     Page: value => { definition = value; }, wx,
-    require: request => request.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : ({
+    require: request => request.endsWith("/page-entry") ? require("../utils/page-entry") :
+      request.endsWith("/template-share") ? require("../utils/template-share") :
+      request.endsWith("/template-host") ? require("./helpers/native-controller.cjs") : ({
       '../utils/notebook-api': {
         listNotebookBooks: async () => [{ id: 'life', name: '生活' }],
         getNotebookSecurity: async () => ({ hasPassword: false }),
@@ -517,4 +519,91 @@ test('body flows to its content and growing paragraphs stay visible above the do
   page.setData({ keyboardHeight: 300 });
   page.onBodyLineChange();
   assert.equal(reveals, 1);
+});
+
+test('revocation cancels editor timers before hide/unload and stores an ordinary draft only for its owner', async () => {
+  const {storage, open} = device();
+  const page = await open('A', {updateNotebookNote() { assert.fail('closed editor must not autosave'); }});
+  page.onBodyInput({detail:{value:'未同步的正文'}});
+  page.onAccessRevoked('hidden');
+  page.onHide();
+  page.onUnload();
+  assert.equal(page.data.body, '');
+  assert.equal(page.data.title, '');
+  assert.equal(page._savePromise, null);
+  assert.equal(storage.size, 1);
+  assert.equal((await open('B')).data.showDraft, false);
+  const restored = await open('A');
+  restored.restoreDraft();
+  assert.equal(restored.data.body, '未同步的正文');
+});
+
+test('an aborted save cannot clear a newer draft or submit another write after reauthorization', async () => {
+  const {storage, open} = device();
+  let resolve, aborted = 0, writes = 0;
+  const page = await open('A', {updateNotebookNote(id, payload, onTask) {
+    writes++;
+    onTask({abort() { aborted++; }});
+    return new Promise(done => { resolve = () => done(loadedNote(payload)); });
+  }});
+  page.onBodyInput({detail:{value:'第一行'}});
+  const pending = page.saveNow();
+  page.onBodyInput({detail:{value:'第一行和第二行'}});
+  page.onAccessRevoked('rechecking');
+  page.onHide();
+  assert.equal(aborted, 1);
+  assert.equal(await page.saveNow(), false);
+  await page.onShow();
+  resolve();
+  assert.equal(await pending, false);
+  assert.equal(writes, 1);
+  assert.equal(page.data.saveState, 'error');
+  assert.equal(page.data.body, '第一行和第二行');
+  assert.equal([...storage.values()][0].payload.body, page.data.body);
+  const retry = page.retrySave();
+  resolve();
+  assert.equal(await retry, true);
+  assert.equal(writes, 2);
+  assert.equal(storage.size, 0);
+});
+
+test('encrypted edits survive a failed check only in memory and are scrubbed on a denied visit', async () => {
+  const {storage, open} = device();
+  let writes = 0;
+  const page = await open('A', {
+    getNotebookNote: async () => loadedNote({encrypted:true}),
+    updateNotebookNote() { writes++; },
+  });
+  page.onBodyInput({detail:{value:'不应落盘'}});
+  page.openPasswordModal('unlock');
+  page.onPasswordInput({detail:{value:'隐私密码'}});
+  page.onAccessRevoked('failed');
+  page.onHide();
+  assert.equal(page.data.passwordValue, '');
+  assert.equal(storage.size, 0);
+  await page.onShow();
+  assert.equal(page.data.body, '不应落盘');
+  page.onAccessRevoked('hidden');
+  page.onHide();
+  page.onUnload();
+  assert.equal(page.data.body, '');
+  assert.equal(storage.size, 0);
+  assert.equal(writes, 0);
+});
+
+test('a queued but unsent edit resumes autosave only after the access check passes', async () => {
+  let writes = 0;
+  const {page, timers} = load({createNotebookNote: async payload => { writes++; return loadedNote(payload); }});
+  await page.onLoad({});
+  page.onBodyInput({detail:{value:'未发送的修改'}});
+  assert.ok(timers.has(page._saveTimer));
+  page.onAccessRevoked('rechecking');
+  page.onHide();
+  assert.equal(timers.has(page._saveTimer), false);
+  assert.equal(writes, 0);
+  await page.onShow();
+  assert.equal(page.data.saveState, 'pending');
+  await timers.get(page._saveTimer)();
+  assert.equal(writes, 1);
+  assert.equal(page.data.saveState, 'saved');
 });

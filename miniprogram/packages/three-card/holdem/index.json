@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "德州扑克 · 好友对战",
+  "navigationBarTitleText": "你的功能盒",
   "navigationBarBackgroundColor": "#f5f7fa",
   "componentPlaceholder": { "fb-prop-stage": "view" },
   "usingComponents": { "fb-prop-stage": "/components/fb-prop-stage/index", "score-poster-sheet": "/components/score-poster-sheet/index" }

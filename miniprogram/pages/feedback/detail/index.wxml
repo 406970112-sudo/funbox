@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="record-page {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="record-page {{motionClass}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <view wx:if="{{loading && !item}}" class="fb-card record-state">
     <text>正在加载反馈</text>

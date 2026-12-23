@@ -115,6 +115,9 @@ func TestMiniFeatureRevisionAndRoomMaintenance(t *testing.T) {
 	requestJSON[map[string]any](t, client, http.MethodPost, root+"/score-rooms", room, "", http.StatusCreated)
 	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/features/general",
 		strings.Replace(strings.Replace(settings, `"maintenance":true`, `"maintenance":false`, 1), `"revision":0`, `"revision":1`, 1), fixture.MemberToken, http.StatusOK)
+	requestJSON[map[string]any](t, client, http.MethodPost, root+"/miniprogram/score-rooms", room, "", http.StatusForbidden)
+	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/features/general",
+		`{"enabled":true,"visiblePlacements":["home"],"audience":"all","maintenance":false,"revision":2}`, fixture.MemberToken, http.StatusOK)
 	requestJSON[map[string]any](t, client, http.MethodPost, root+"/miniprogram/score-rooms", room, "", http.StatusCreated)
 	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/features/room-join",
 		`{"enabled":true,"visiblePlacements":["score"],"audience":"all","maintenance":true,"revision":0}`, fixture.MemberToken, http.StatusOK)

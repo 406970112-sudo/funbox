@@ -1,43 +1,8 @@
 const { getAccessToken, clearSession } = require("./auth");
 const { createRuntime } = require("./template-runtime");
 const { catalog, defaults } = require("./template-contract");
-
-function placementFor(entry, options) {
-  const stack = typeof getCurrentPages === "function" ? getCurrentPages() : [];
-  const parent = stack[stack.length - 2];
-  const previous = parent && (parent._tplPlacement || parent.placement ||
-    ["home", "discover", "profile"][parent.data && parent.data.activeTab]);
-  if (entry.origins && !entry.embedded) {
-    const origin = parent && parent._tplKey;
-    if (options.roomId && !options.scene && !options.invite) {
-      if (origin === "score.history") return "game-history";
-      if (origin === "meetups.detail") return "meetups-" + previous;
-      if (options.from === "resume" && parent && parent.data && parent.data.activeTab === 0) return "room-resume";
-      if (options.created === "1" && ["score.mahjong", "score.general", "score.poker"].includes(origin)) {
-        return catalog[origin].feature;
-      }
-    }
-    return ["score.mahjong", "score.general", "score.poker"].includes(origin) ? "score" : "home";
-  }
-  if (entry.key === "game.xiangqi" && (options.invite || options.scene)) {
-    const link = require("./xiangqi-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  if (entry.key === "game.gomoku" && (options.invite || options.scene)) {
-    const link = require("./gomoku-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  if (entry.key === "game.holdem" && (options.invite || options.scene)) {
-    const link = require("./holdem-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  if (entry.key === "game.threeCard" && (options.invite || options.scene)) {
-    const link = require("./battle-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  const from = options.from || previous;
-  return entry.positions.includes(from) ? from : entry.positions[0];
-}
+const { withPlacement } = require("./template-share");
+const { placementFor } = require("./page-entry");
 
 function project({ spec, cover, revision = 0 }) {
   const sections = {};
@@ -84,16 +49,21 @@ function withTemplate(key, controller) {
       page.feedbackId = String(page._tplOptions.id || "").trim();
       return controller.redirectToLogin.call(page);
     }
-    wx.redirectTo({ url: "/pages/auth/index?mode=login&returnTo=" + encodeURIComponent("/packages/gift-ledger/index") });
+    const destination = withPlacement("/packages/gift-ledger/index", page._tplPlacement);
+    wx.redirectTo({ url: "/pages/auth/index?mode=login&returnTo=" + encodeURIComponent(destination) });
   }
   function runtime(page) {
     return createRuntime(page, key, page._tplPlacement, {
       onClear(status, tplMessage) {
-        pause(page);
         const inactive = status === "checking" || status === "inactive";
-        if (!page._tplDisposed) {
-          page.setData({ tplReady: false, tplMessage, ...(!inactive ? { tpl: null } : {}) });
-        }
+        const patch = {};
+        if (page.data.tplReady) patch.tplReady = false;
+        if (page.data.tplLinking) patch.tplLinking = false;
+        if (page.data.tplMessage !== tplMessage) patch.tplMessage = tplMessage;
+        if (!inactive && status !== "rechecking" && page.data.tpl) patch.tpl = null;
+        if (!page._tplDisposed && Object.keys(patch).length) page.setData(patch);
+        if (!inactive && page._tplLoaded) controller.onAccessRevoked?.call(page, status);
+        pause(page);
       },
       expired() {
         if (getAccessToken()) clearSession();
@@ -101,7 +71,11 @@ function withTemplate(key, controller) {
         else page.retryTemplate();
       },
       load(result) {
-        page.setData({ tpl: project(result), tplReady: true, tplMessage: "" });
+        // A confirmed unchanged layout need not cross the view bridge a second time.
+        const same = result.revision && page.data.tpl?.revision === result.revision;
+        const patch = { tplReady: true, tplMessage: "" };
+        if (!same) patch.tpl = project(result);
+        page.setData(patch);
         setRunning(page, true);
         if (!page._tplLoaded) {
           page._tplLoaded = true;

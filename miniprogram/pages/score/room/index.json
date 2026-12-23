@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "麻将牌局",
+  "navigationBarTitleText": "你的功能盒",
   "navigationBarBackgroundColor": "#f5f7fa",
   "enablePullDownRefresh": true,
   "usingComponents": {

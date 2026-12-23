@@ -1,7 +1,7 @@
 <import src="../state.wxml"/>
 <import src="/templates/template-state.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="admin-page">
+<view wx:if="{{tplReady && tpl}}" class="admin-page">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <view class="admin-split"><text class="admin-item-title">{{activeCount ? '收款中 · ' + activeCount + ' 款' : '收款未开放'}}</text><text class="admin-muted">{{status.appId}}</text></view>

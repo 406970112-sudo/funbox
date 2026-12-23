@@ -1,3 +1,4 @@
+const { trackTask } = require("../../../utils/page-access");
 const {
   adminPage,
   resource,
@@ -84,8 +85,8 @@ adminPage({
       if (!this._imageCache) this._imageCache = {};
       const fetchOne = async (path) => {
         if (this._imageCache[path]) return this._imageCache[path];
-        const file = await downloadImage(path, token);
-        this._imageCache[path] = file;
+        const file = await trackTask(this, onTask => downloadImage(path, token, onTask));
+        if (active()) this._imageCache[path] = file;
         return file;
       };
       const tappedFile = await fetchOne(tapped.path);

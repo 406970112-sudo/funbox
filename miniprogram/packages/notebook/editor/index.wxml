@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="editor-page {{motionClass}}" style="height: {{viewportHeight}}px;">
+<view wx:if="{{tplReady && tpl}}" class="editor-page {{motionClass}}" style="height: {{viewportHeight}}px;">
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
   <fb-confetti trigger="{{confettiTrigger}}" />
   <view wx:if="{{!isLoggedIn}}" class="state-card">

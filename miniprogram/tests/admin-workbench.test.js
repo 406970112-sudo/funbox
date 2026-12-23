@@ -1331,3 +1331,46 @@ test("互动道具发布期间锁定编辑，服务端拒绝过期版本后取�
   assert.equal(data.sheet, "");
   assert.equal(data.changed, false);
 });
+
+test("revoking the workbench cancels a pending admin request, clears the remembered view and ignores a late response", async () => {
+  harness({
+    "GET /mini-admin/session": { owner: true, permissions: [], userId: accountId },
+    "GET /mini-admin/summary": { summary: { pendingFeedback: 3 } },
+  });
+  const page = createPage("workbench");
+  await page.onShow();
+  assert.ok(page.data.modules.length);
+  page._entrySession = page.session;
+  let pending, aborted = 0;
+  wx.request = options => { pending = options; return { abort() { aborted++; } }; };
+  const loading = page.onShow();
+  const context = page.context(page.token);
+  page.onAccessRevoked("hidden");
+  page.onHide();
+  assert.equal(aborted, 1);
+  assert.equal(context.active(), false);
+  assert.equal(page.session, null);
+  assert.equal(page.data.ready, false);
+  assert.deepEqual(page.data.modules, []);
+  assert.deepEqual(page.remount().data.quickStats, []);
+  pending.success({ statusCode: 200, data: { summary: { pendingFeedback: 100 } } });
+  await loading;
+  assert.deepEqual(page.data.quickStats, []);
+  assert.equal(page.data.ready, false);
+  await assert.rejects(context.api("/summary"));
+});
+
+test("workbench never restores a cache with more privileges than the new session", async () => {
+  harness({
+    "GET /mini-admin/session": { owner: true, permissions: [], userId: accountId },
+    "GET /mini-admin/summary": { summary: { pendingFeedback: 3 } },
+  });
+  const page = createPage("workbench");
+  await page.onShow();
+  page._entrySession = { owner: false, permissions: ["feedback.manage"], userId: accountId };
+  const refresh = page.onShow();
+  assert.deepEqual(page.data.modules, []);
+  assert.equal(page.data.ready, false);
+  await refresh;
+  assert.deepEqual(page.data.modules.map(item => item.id), ["feedback"]);
+});

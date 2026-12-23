@@ -184,7 +184,12 @@ test('binding requires the current account, preserves its token and stores the u
 test('tab return targets, guest exit and policy links use working destinations',()=>{
  const p=page({returnTo:'/pages/profile/index'});p.finishAuth();assert.deepEqual(navigations.pop(),['tab',{url:'/pages/profile/index'}]);
  p.data.returnTo='/pages/score/room/index?roomId=123';p.continueAsGuest();assert.deepEqual(navigations.pop(),['tab',{url:'/pages/index/index'}]);
- p.openLegal({currentTarget:{dataset:{type:'privacy'}}});assert.deepEqual(navigations.pop(),['navigate',{url:'/pages/legal/index?type=privacy'}]);
+ p.openLegal({currentTarget:{dataset:{type:'privacy'}}});
+ const [action, navigation] = navigations.pop();
+ assert.equal(action,'navigate');
+ assert.equal(navigation.url,'/pages/legal/index?type=privacy');
+ assert.match(requests.at(-1).url,/templates\/account\.legal\?placement=direct/);
+ navigation.fail();
 });
 
 test('guest exit does not return into a protected-page login loop',()=>{
