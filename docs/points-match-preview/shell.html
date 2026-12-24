@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>好友对战 · 积分赛交互稿</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#edf2f9;color:#172139;font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+main{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;gap:clamp(42px,6.2vw,112px);padding:20px}
+button{cursor:pointer;border:0;background:transparent;padding:0;font:inherit;color:inherit;transition:background .15s,transform .15s}
+button:active{transform:scale(.97)}button:focus-visible{outline:3px solid #829fff}
+aside{width:248px;flex-shrink:0}
+h1{display:flex;gap:11px;align-items:center;font-size:26px;line-height:1.4;letter-spacing:-.75px;margin:0 0 24px}
+h1 img{height:40px;width:42px;object-fit:contain}
+h1 small{font-size:12px;font-weight:500;color:#637699;letter-spacing:0;border:1px solid #c7d3e6;padding:1px 7px;border-radius:6px}
+.segment{padding:4px;display:flex;border-radius:13px;background:#dfe7f3;gap:4px}
+.segment button{font-size:14px;line-height:36px;font-weight:600;flex:1;color:#566681;border-radius:10px}
+.segment [aria-pressed=true]{background:#fff;color:#2452f2;box-shadow:0 2px 6px #1a3c7710}
+.title{color:#7486a4;font-size:12px;font-weight:600;margin:24px 0 10px 4px;display:flex;align-items:center;justify-content:space-between}
+.title button{color:#39577e;display:flex;align-items:center;gap:4px;padding-right:5px}.title button:hover{color:#2d5bff}
+nav{display:grid;gap:3px}
+nav button{height:43px;display:flex;gap:15px;align-items:center;text-align:left;border-radius:12px;color:#3c506e;padding:0 15px;font-size:15px;font-weight:550}
+nav button:hover{background:#ffffff80}
+nav button svg{color:#7288ab}nav [aria-pressed=true] svg{color:inherit}
+nav [aria-pressed=true],nav [aria-pressed=true]:hover{color:white;background:#2d5bff;box-shadow:0 5px 14px #1d53fb24;font-weight:650}
+nav [aria-pressed=true]::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:rotate(45deg);margin-left:auto}
+#tip{line-height:1.75;min-height:68px;font-size:13px;margin:18px 3px 0;color:#526786;padding-top:16px;border-top:1px solid #d3dded}
+#context{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#context button{font-size:13px;font-weight:550;color:#2550d2;padding:6px 11px;border-radius:8px;background:#dfe9fc}
+#context button:hover{background:#d2e0fc}
+footer{font-size:12px;color:#697f9f;display:flex;gap:6px;align-items:center;margin:17px 3px 0}
+.device{width:min(402px,max(344px,47.5vh));height:min(874px,calc(100dvh - 40px));min-height:630px;border-radius:40px;box-shadow:0 26px 72px -17px #24467f36,0 5px 20px #3357830c;background:#f5f7fa;overflow:hidden;display:flex;flex-direction:column;border:7px solid white;position:relative;isolation:isolate}
+.wechat{height:49px;flex:none;display:flex;justify-content:center;align-items:center;position:relative;font-size:16px;font-weight:600;color:#13181e}
+.wechat button{display:grid;place-items:center}
+#back{position:absolute;left:0;width:48px;height:42px}
+.capsule{position:absolute;right:9px;display:flex;align-items:center;border:1px solid #0e1f381a;background:#fff9;border-radius:21px;overflow:hidden}
+.capsule button{width:42px;height:30px}.capsule i{height:16px;width:1px;background:#0002}
+iframe{width:100%;flex:1;border:none;display:block;min-height:0}
+#wxMenu{display:flex;align-items:flex-end;position:absolute;inset:0;background:#050c1b65;z-index:2}
+.wx-panel{width:100%;border-radius:20px 20px 0 0;background:#f2f3f5;color:#141517;padding-bottom:env(safe-area-inset-bottom);overflow:hidden;outline:none}
+.wx-title{padding:17px 20px 15px;display:flex;justify-content:space-between;align-items:center;color:#737780;font-size:12px}
+.wx-title strong{font-size:14px;color:#272a31;font-weight:550}
+.wx-panel button{display:flex;align-items:center;gap:13px;padding:0 20px;min-height:56px;width:100%;background:white;font-size:16px}
+.wx-panel button:active{background:#e9eaed;transform:none}
+.wx-panel #wxCancel{margin-top:8px;justify-content:center}
+.wx-panel #wxScenes{display:none;border-top:1px solid #eff0f1}
+#wxAdd svg{color:#181b20}
+#wxAdd[aria-pressed=true] svg{color:#e89a19;fill:#ffca4c}
+#rewardReceipt{position:absolute;z-index:1;pointer-events:none;left:50%;transform:translateX(-50%);top:calc(54px + env(safe-area-inset-top));border-radius:14px;background:#111d36f7;color:white;display:flex;align-items:center;gap:12px;line-height:1.5;padding:10px 21px 10px 16px;box-shadow:0 8px 24px #04163528;white-space:nowrap}
+#rewardReceipt img{width:34px;height:34px;object-fit:contain}
+#rewardReceipt b{font-size:15px;font-weight:600}
+#rewardReceipt b span{color:#ffd983}
+#rewardReceipt small{display:block;font-size:13px;color:#ceddf6;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+  .wx-panel,#rewardReceipt>div{animation:slide .2s ease-out}
+  @keyframes slide{from{transform:translateY(12px);opacity:0}}
+}
+#closeTools,#shade{display:none}
+@media(min-width:599px) and (max-height:760px){.title{margin-top:13px}h1{margin-bottom:15px}nav button{height:38px}#tip{margin-top:12px;padding-top:10px;min-height:55px}footer{margin-top:12px}}
+@media(min-width:599px) and (max-width:770px){main{padding:12px;gap:18px}aside{width:210px}.device{width:min(396px,calc(100vw - 252px));height:min(854px,calc(100dvh - 26px),calc((100vw - 252px) * 2.17))}h1{gap:8px}nav button{height:40px}}
+@media(max-width:598px){
+.wx-panel #wxScenes{display:flex}
+body{background:#f5f7fa}main{display:block;padding:0}aside{display:none}
+.device{height:100dvh;width:100%;min-height:0;padding-top:env(safe-area-inset-top);border-radius:0;box-shadow:none;border:0}
+body.tools #shade{display:block;background:#14223d66;position:fixed;inset:0;z-index:3}
+body.tools aside{display:block;position:fixed;z-index:4;top:0;right:0;padding:calc(22px + env(safe-area-inset-top)) 22px 30px;background:#f4f7fc;height:100dvh;overflow:auto;width:min(306px,92vw);box-shadow:-5px 0 40px #14223d1f}
+#closeTools{display:block;position:absolute;right:16px;top:calc(23px + env(safe-area-inset-top));font-size:23px;width:34px}
+}
+</style>
+</head>
+<body>
+<main>
+<div id="shade"></div>
+<aside aria-label="演示场景">
+  <button id="closeTools" aria-label="关闭场景">×</button>
+  <h1><img alt="" id="brand">积分赛<small>交互预览</small></h1>
+  <div class="segment" id="games"><button>炸金花</button><button>德州扑克</button></div>
+  <div class="title">预览场景<button id="reset">↺　重置演示</button></div>
+  <nav></nav>
+  <div class="title">当前视角</div>
+  <div class="segment" id="roles"><button>房主</button><button>玩家</button></div>
+  <div id="tip"></div>
+  <div id="context"></div>
+  <footer><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v2m0 2v6"/></svg>模拟牌局，不扣真实积分</footer>
+</aside>
+<section class="device">
+  <div class="wechat"><button id="back" aria-label="返回"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3l-9 9 9 9"/></svg></button>你的功能盒
+    <div class="capsule"><button id="tools" title="微信菜单" aria-label="微信菜单" aria-haspopup="dialog"><svg width="22" height="12" viewBox="0 0 22 12"><circle cx="4" cy="6" r="1.7"/><circle cx="11" cy="6" r="2.3"/><circle cx="18" cy="6" r="1.7"/></svg></button><i></i>
+    <button id="home" aria-label="返回建房页"><svg width="19" height="19" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="black" stroke-width="2.3"/><circle cx="11" cy="11" r="3.5"/></svg></button></div>
+  </div>
+  <iframe title="小程序牌局预览" allow="clipboard-write; web-share"></iframe>
+  <div id="rewardReceipt" role="status" hidden>
+    <img alt="" id="rewardCoin">
+    <div><b>收藏奖励 <span id="rewardGain"></span></b><small id="rewardBalance"></small></div>
+  </div>
+  <div id="wxMenu" hidden>
+    <div class="wx-panel" role="dialog" tabindex="-1" aria-label="微信菜单预览">
+      <div class="wx-title"><strong>你的功能盒</strong><span>微信菜单预览</span></div>
+      <button id="wxAdd">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.5l3 6.1 6.7 1-4.8 4.7 1.1 6.7-6-3.15L6 21l1.1-6.7-4.8-4.7 6.7-1z"/></svg>
+        <span>添加到我的小程序</span>
+      </button>
+      <button id="wxScenes"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><rect x="14" y="14" width="6.5" height="6.5" rx="1"/></svg>切换演示场景</button>
+      <button id="wxCancel">取消</button>
+    </div>
+  </div>
+</section>
+</main>
+<script>/* PREVIEW */</script>
+</body>
+</html>

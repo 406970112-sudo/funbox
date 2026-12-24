@@ -73,18 +73,21 @@ function tabs(list, board) {
 }
 function price(p) { return p.locked ? p.unlockPrice : p.usePrice || 0; }
 // 所有收费入口共用同一份展示与动作，解锁绝不隐含一次发送。
-function payment({ chosen:p, mode, balance, name, guest, board, list, feedback, receipt, cooling }) {
+function payment({ chosen:p, mode, balance, walletBalance, tablePoints, name, guest, board, list, feedback, receipt, cooling }) {
   if (!p) return { button:"请选择道具", disabled:true };
+  // 永久解锁走账户，按次发送才从桌上扣。两种余额不能相互替代。
+  if (p.locked && tablePoints) balance = walletBalance;
   const fee = price(p), left = balance - fee, label = fee ? fee + " 积分" : "免费";
   if (guest && fee) return { button:"登录后确认", detail:(p.locked ? "解锁 " : "发送 ") + label, action:"login" };
   if (left < 0) {
     const canSwap = filter(list, "可用", balance).length > 0;
     return { action:canSwap ? "swap" : "close", button:!canSwap ? "继续对局" : board ? "换个道具" : "换免费",
-      detail:"还差 " + -left + " 积分", short:true };
+      detail:(p.locked && tablePoints ? "永久解锁用账户积分，" : "") + "还差 " + -left + " 积分", short:true };
   }
   if (p.locked) return {
     button:mode === "quick" ? "查看解锁详情" : "只解锁 · " + label,
-    detail:"解锁后余 " + left + " 积分 · " + (left < p.usePrice ? "不足首次发送" : "发送 " + p.usePrice + " 积分/次"),
+    detail:tablePoints ? "账户解锁后余 "+left+" 分 · 发送扣桌上 "+p.usePrice+" 分" :
+      "解锁后余 " + left + " 积分 · " + (left < p.usePrice ? "不足首次发送" : "发送 " + p.usePrice + " 积分/次"),
     action:mode === "quick" ? "details" : "submit",
   };
   const detail = feedback || (fee ? "余额 " + balance + " → " + left + " 积分" : "免费 · 不扣积分");
@@ -152,7 +155,8 @@ function priority(g, board, mine, now) {
   const blocked = board ? !g?.code || g.phase !== "playing" || !!g.offer :
     !g || !!(g.viewer || g.final || g.rematch || h?.vote || h?.turn < 0 || g.me < 0);
   const deadline = board ? (g?.seconds ? g.startedAt + g.seconds * 1000 : 0) : h?.deadline;
-  return { blocked, mine, urgent: !!(mine && deadline && deadline - now <= 5000) };
+  const urgent = !!(mine && deadline && deadline - now <= 5000);
+  return { blocked, mine: mine && (board || !g?.match || urgent), urgent };
 }
 function stage(page) {
   const component = page.selectComponent?.("#propStage");
@@ -188,6 +192,10 @@ const methods = {
     if (!e?.mark?.prop) stage(this)?.outside();
   },
   loginProps() {
+    if (this.room?.match && this.showMatchLedger) {
+      stage(this)?.outside();
+      return this.showMatchLedger();
+    }
     if (!getAccessToken()) stage(this)?.open(-1);
     else stage(this)?.outside();
   },

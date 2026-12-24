@@ -82,6 +82,12 @@ func TestPointsMatchBattleAdmissionAndSettlement(t *testing.T) {
 		run(id, cmd(id, "ready"))
 	}
 	run("A", cmd("A", "start"))
+	// This scenario needs fixed balances after settlement. Keep the two
+	// eligible hands below straight flush regardless of the shuffle.
+	h.exec(`UPDATE battle_rooms SET state=json_set(CAST(state AS TEXT),
+		'$.hand.players[0].cards',json('[0,14,32]'),
+		'$.hand.players[1].cards',json('[4,21,36]'),
+		'$.hand.players[2].cards',json('[7,16,31]')) WHERE code=?`, v.Code)
 	if _, _, err := h.s.Battle(h.ctx, "u:D", cmd("D", "join")); !errors.Is(err, ErrMatchStarted) {
 		t.Fatal(err)
 	}
@@ -117,8 +123,15 @@ func TestPointsMatchBattleAdmissionAndSettlement(t *testing.T) {
 	if _, _, err := h.s.Battle(h.ctx, "u:"+caller, cmd(caller, "next")); !errors.Is(err, ErrInvalidState) {
 		t.Fatal(err)
 	}
-	h.now += matchPauseMS
-	run(caller, cmd(caller, "next"))
+	inviteNext := cmd(third, "rematch")
+	inviteNext.HandNo = v.Hand.Number
+	run(third, inviteNext)
+	if v.Continue == nil || len(v.Continue.Yes) != 1 || v.Members[v.Continue.Yes[0]].Name != third {
+		t.Fatal("the first surviving seat must host the next hand")
+	}
+	accept := cmd(caller, "respond")
+	accept.HandNo, accept.Poll = v.Hand.Number, v.Continue.ID
+	run(caller, accept)
 	if len(v.Members) != 2 || v.Members[0].Name == "A" || v.Hand.Number != 2 {
 		t.Fatal(v)
 	}
@@ -175,8 +188,9 @@ func TestPointsMatchHoldemTenHandsAndRetry(t *testing.T) {
 			t.Fatal(i, v)
 		}
 		if i < 10 {
-			h.now += matchPauseMS
-			h.act("A", "next")
+			h.reject("A", h.command("next"), ErrInvalidState)
+			h.act("A", "rematch")
+			h.act("B", "respond")
 		}
 	}
 	h.run(actor, last)

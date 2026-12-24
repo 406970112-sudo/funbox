@@ -37,13 +37,20 @@ type AdminPoints struct {
 	Latest  *TopUpRecord `json:"latest,omitempty"`
 }
 
-func checkPointsAccess(ctx context.Context, tx *sql.Tx, operatorID, uid string) error {
+func checkPointsOperator(ctx context.Context, tx *sql.Tx, operatorID string) error {
 	grant, err := getGrant(ctx, tx, operatorID)
 	if err != nil {
 		return err
 	}
 	if !slices.Contains(grant.Permissions, UsersPoints) {
 		return ErrPermissionInvalid
+	}
+	return nil
+}
+
+func checkPointsAccess(ctx context.Context, tx *sql.Tx, operatorID, uid string) error {
+	if err := checkPointsOperator(ctx, tx, operatorID); err != nil {
+		return err
 	}
 	if operatorID == uid {
 		return ErrTopUpSelf
@@ -86,10 +93,14 @@ func (s *Store) AdminPoints(ctx context.Context, operatorID, uid string, request
 	return result, tx.Commit()
 }
 
+func validCredit(amount int, requestID, reason string) bool {
+	return amount >= 1 && amount <= 1000000 && requestID != "" && len(requestID) <= 100 && utf8.RuneCountInString(reason) <= 100
+}
+
 func insertAdjustment(ctx context.Context, tx *sql.Tx, operatorID, uid string, in PointsAdjustment, now time.Time) error {
 	in.RequestID = strings.TrimSpace(in.RequestID)
 	in.Reason = strings.TrimSpace(in.Reason)
-	if in.Amount < 1 || in.Amount > 1000000 || in.RequestID == "" || len(in.RequestID) > 100 || utf8.RuneCountInString(in.Reason) > 100 {
+	if !validCredit(in.Amount, in.RequestID, in.Reason) || strings.HasPrefix(in.RequestID, batchPrefix) {
 		return ErrTopUpInvalid
 	}
 	direction := 1

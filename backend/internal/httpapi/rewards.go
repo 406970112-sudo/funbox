@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"my-first-expo-app/backend/internal/miniadmin"
+	"my-first-expo-app/backend/internal/realtime"
+	"my-first-expo-app/backend/internal/score"
 	"my-first-expo-app/backend/internal/wechatminiprogram"
 )
 
@@ -40,24 +42,38 @@ func (s *Server) observeAddGuide(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Placement string `json:"placement"`
 		Added     *bool  `json:"added"`
+		Game      string `json:"game"`
+		RoomID    string `json:"roomId"`
+		Code      string `json:"code"`
 	}
 	if err := decodeJSONBody(r, &in); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
-	if in.Added == nil || (in.Placement != "home" && in.Placement != "points") {
+	match := in.Game != "" || in.RoomID != "" || in.Code != ""
+	if in.Added == nil || (in.Placement != "home" && in.Placement != "points") || match && in.Placement != "points" {
 		writeJSON(w, 400, map[string]string{"error": "invalid_add_guide"})
 		return
 	}
 	db := s.authService.MiniAdmin()
-	if db == nil {
+	if db == nil || match && s.scoreService == nil {
 		rewardError(w, nil)
 		return
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
 	// withAuth has already authenticated this bearer. Never persist the token.
 	session := sha256.Sum256([]byte(strings.Fields(r.Header.Get("Authorization"))[1]))
-	result, err := db.ObserveAddGuide(r.Context(), account.ID, account.Role, in.Placement, session, *in.Added, time.Now())
+	var result score.MatchGuideResult
+	var err error
+	if match {
+		result, err = s.scoreService.ObserveMatchAddGuide(r.Context(), account.ID, account.Role, session, *in.Added, in.Game, in.RoomID, in.Code)
+	} else {
+		result.AddGuideResult, err = db.ObserveAddGuide(r.Context(), account.ID, account.Role, in.Placement, session, *in.Added, time.Now())
+	}
+	if errors.Is(err, score.ErrInvalidInput) {
+		writeJSON(w, 400, map[string]string{"error": "invalid_add_guide"})
+		return
+	}
 	if errors.Is(err, miniadmin.ErrGuideClosed) {
 		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
 		return
@@ -65,6 +81,14 @@ func (s *Server) observeAddGuide(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		rewardError(w, err)
 		return
+	}
+	if result.NotifyVersion > 0 && in.Game == "holdem" {
+		s.battleVoice.revokeHoldem(in.RoomID, result.MediaReset, nil)
+		s.publishHoldem(in.RoomID, result.NotifyVersion, result.Notify, 0)
+	} else if result.NotifyVersion > 0 {
+		for _, target := range result.Notify {
+			s.realtimeHub.Publish("battle:"+target, realtime.Event{Type: "battle.updated", Data: map[string]any{"roomId": in.Code, "roomVersion": result.NotifyVersion}})
+		}
 	}
 	writeJSON(w, 200, result)
 }

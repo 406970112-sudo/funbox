@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.pointsBatch",
+  "blocks": [
+    { "type": "current", "density": "comfortable", "tone": "plain", "pageTitle": "批量给分", "title": "预计发放" },
+    { "type": "choices", "density": "comfortable", "tone": "plain", "title": "每人发放" }
+  ]
+}

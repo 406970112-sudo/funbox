@@ -285,9 +285,11 @@ function invalidateFeatureEntries(featureId, refresh = true) {
   invalidThrough = issued;
   pending = null;
   const token = currentToken();
-  const partial = featureId && Object.prototype.hasOwnProperty.call(PLACEMENTS, featureId) && confirmedToken === token;
+  const ids = Array.isArray(featureId) ? featureId : [featureId];
+  const partial = ids.length && ids.every(id => Object.prototype.hasOwnProperty.call(PLACEMENTS, id) || id === "rewarded-ad")
+    && confirmedToken === token;
   if (partial) {
-    delete policies[featureId];
+    for (const id of ids) delete policies[id];
   } else {
     confirmedToken = confirmedRole = undefined;
   }

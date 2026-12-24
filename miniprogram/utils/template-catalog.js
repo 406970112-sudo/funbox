@@ -30,6 +30,7 @@ module.exports = [
   {"key":"admin.workbench","route":"packages/admin/workbench/index","title":"管理工作台","group":"管理工作台","positions":["admin"],"login":true,"permission":"any","ownerOnly":true,"movable":["operator","modules"],"noCover":true},
   {"key":"admin.templates","route":"packages/admin/templates/index","title":"模板编辑器","group":"管理工作台","positions":["admin"],"login":true,"permission":"templates.read","ownerOnly":true,"noCover":true},
   {"key":"admin.users","route":"packages/admin/users/index","title":"用户管理","group":"管理工作台","positions":["admin"],"login":true,"permission":"users.read","ownerOnly":true,"movable":["search","filters"],"noCover":true},
+  {"key":"admin.pointsBatch","route":"packages/admin/points-batch/index","title":"批量给分","group":"管理工作台","positions":["admin"],"login":true,"permission":"users.points","ownerOnly":true,"noCover":true},
   {"key":"admin.user","route":"packages/admin/user/index","title":"用户详情","group":"管理工作台","positions":["admin"],"login":true,"permission":"users.read","ownerOnly":true,"noCover":true},
   {"key":"admin.feedback","route":"packages/admin/feedback/index","title":"反馈处理","group":"管理工作台","positions":["admin"],"login":true,"permission":"feedback.manage","ownerOnly":true,"movable":["search","filters"],"noCover":true},
   {"key":"admin.feedbackDetail","route":"packages/admin/feedback-detail/index","title":"后台反馈详情","group":"管理工作台","positions":["admin"],"login":true,"permission":"feedback.manage","ownerOnly":true,"noCover":true},

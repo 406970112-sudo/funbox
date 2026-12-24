@@ -1,4 +1,8 @@
 <import src="/templates/battle-avatar.wxml"/>
+<view wx:if="{{matchRewardNotice && mode === 'table'}}" class="mp-credit" aria-role="status">
+  <fb-asset class="mp-coin" src="points/coin.png" mode="aspectFit" fallback=""/>
+  <view>收藏奖励 <text>+{{matchRewardNotice.gain}} 积分</text><view class="mp-credit-left">桌上可用 {{matchRewardNotice.available}} 分</view></view>
+</view>
 <view wx:if="{{matchIntent && !walletMounted}}" class="mp-mask">
   <view class="mp-sheet">正在加载积分中心…<button class="mp-button" bindtap="dismissMatch">取消</button></view>
 </view>
@@ -10,59 +14,47 @@
     <scroll-view scroll-y class="mp-copy">
       <block wx:if="{{matchMode}}">
         <view>入场与结算</view>
-        登录后满 10 积分可入场，按 1∶1 锁定全部余额。开赛前离开不扣分。完赛或离场时只结算净输赢，带入 68 分、剩 24 分就扣 44 分。
+        登录后满 10 积分可入场，按 1∶1 锁定全部余额。离场结算时，剩余积分等于带入分加牌局净分和本场收藏奖励，再减去互动消费。
+        <view>互动与收藏</view>
+        发送道具从桌上可用积分扣费，已下注的分不能使用。免费道具不扣分。开局前至少保留 1 分。对局中首次符合条件的收藏奖励自动加入本桌，每个账号限一次。
         <view>开赛与排名</view>
         满 {{holdem ? 2 : 3}} 人且全员准备后开赛。仅剩 1 人或打满 10 {{holdem ? '手' : '局'}}后结束，按剩余积分排名，同分并列，第一名为「赌神」。
         <view>跟注与破产</view>
-        刚好够可跟注，不够时只能弃牌。低于 10 分仍可继续，分配底池后为 0 才破产离场。{{holdem ? '盲注最多扣除剩余积分。' : '仅使用整数积分，关闭喜钱和赠分。最后两人可继续比牌。'}}
+        刚好够可跟注，不够时只能弃牌。低于 10 分仍可继续，本{{holdem ? '手' : '局'}}结算后为 0 才破产离场。{{holdem ? '盲注最多扣除剩余积分。' : '仅使用整数积分。最后两人可继续比牌。'}}
+        <block wx:if="{{!holdem}}"><view>喜钱与看牌</view>首轮先闷跟或闷加一次就保留资格，直接看牌则放弃。AAA、豹子、顺金分别按封顶的两倍、一倍、一半计算，向下取整。每人支付总额不超过分池后的余额。</block>
+        <view>续局确认</view>
+        房主发起即算同意，其他玩家有 30 秒确认，全员同意可提前发牌。超时未确认者自动退赛并结算。确认继续的玩家达到 2 人就发牌，否则整桌结算。
         <view>掉线与退赛</view>
-        掉线可重连。主动退赛将弃牌，本{{holdem ? '手' : '局'}}结束后结算。不能补分或重新入座，房主离场由下一位玩家接任。
+        掉线可重连，续局倒计时不暂停。主动退赛将弃牌，本{{holdem ? '手' : '局'}}结束后结算。退赛后不可重返本场，房主离场由下一位玩家接任。
       </block>
       <block wx:else>游客也可参加。每人从 0 分开始，累计本场净分，可以为负数。输赢不影响账户积分。</block>
     </scroll-view>
     <button class="mp-button" bindtap="closeMatchRules">知道了</button>
   </view>
 </view>
-<view wx:if="{{mode === 'matchResult' || matchStanding}}" class="mp-mask {{matchResult ? 'mp-final' : ''}}">
+<view wx:if="{{matchStanding}}" class="mp-mask">
   <view class="mp-sheet">
     <view class="mp-line">
-      <text class="mp-grow mp-heading">{{matchStanding ? '积分赛战绩' : matchResult.mine.exit === 'out' ? '已自动退出房间' : matchResult.mine.exit ? '已退出比赛' : '比赛结束'}}</text>
-      <text class="mp-sub">{{holdem ? '德州扑克' : '炸金花'}} · 积分赛</text>
+      <text class="mp-grow mp-heading">积分赛战绩</text>
+      <button class="mp-link" bindtap="showMatchLedger">积分明细 ›</button>
     </view>
-    <view wx:if="{{matchStanding}}" class="mp-sub">{{title}} · 已完成 {{match.completed}} / 10 {{holdem ? '手' : '局'}}</view>
-    <view wx:if="{{matchResult}}" class="mp-receipt">
-      <fb-asset class="mp-coin" src="{{holdem ? 'points/holdem.png' : 'points/battle-cards.png'}}" fallback=""/>
-      <view class="mp-grow">{{matchResult.title}}</view>
-      <view class="mp-rank">{{matchResult.mine.exit === 'out' ? '积分已用完' : matchResult.mine.exit ? '已离场结算' : matchResult.mine.rank === 1 ? '第 1 名 · 赌神' : '第 ' + matchResult.mine.rank + ' 名'}}</view>
-      <view>参加 {{matchResult.mine.exitHand || matchResult.completed}} {{holdem ? '手' : '局'}} · {{matchResult.rows.length}} 人参赛</view>
-    </view>
-    <block wx:if="{{matchResult}}">
-      <view class="mp-line"><text class="mp-grow mp-strong">我的结算</text>
-        <text wx:if="{{matchResult.mine.lastPaid != null}}" role="button" class="mp-link" bindtap="showLastMatchHand">最后一{{holdem ? '手' : '局'}}详情 ›</text>
-      </view>
-      <view class="mp-line mp-sub"><text class="mp-grow">入场 {{matchResult.mine.initial}} 分 · 剩余 {{matchResult.mine.balance}} 分</text><text class="mp-strong">净输赢 {{matchResult.mine.net}}</text></view>
-      <view class="mp-line mp-sub"><text class="mp-grow">{{matchBalance == null ? '已按本场净输赢结算' : '当前可用 ' + matchBalance + ' 积分'}}</text><text class="mp-link" role="button" bindtap="openMatchLedger">积分明细 ›</text></view>
-    </block>
-    <view>
-      <view wx:if="{{matchResult}}" class="mp-strong">{{matchResult.done ? '全桌排名' : '离桌时排名'}}</view>
-      <view class="mp-line mp-sub"><text class="mp-grow">玩家</text><text class="mp-net">净输赢</text><text class="mp-net">剩余积分</text></view>
-      <scroll-view class="mp-list" scroll-y>
-        <view wx:for="{{matchStanding || matchResult.rows}}" wx:key="id" class="mp-line mp-person {{item.mine ? 'mp-me' : ''}}">
-          <text class="mp-place {{item.rank === 1 && matchResult.done ? 'mp-winner' : ''}}">{{item.rank === 1 && matchResult.done ? '赌神' : item.rank}}</text>
-          <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mp-face'}}"/>
-          <view class="mp-grow"><view class="mp-grow">{{item.name}}{{item.mine ? '（我）' : ''}}</view><view class="mp-initial">入场 {{item.initial}} 分</view></view>
-          <text class="mp-tag" wx:if="{{item.exit}}">{{item.exit === 'out' ? '破产' : '退赛'}}</text>
-          <text class="mp-net">{{item.net}}</text><text class="mp-net">{{item.balance}}</text>
+    <view class="mp-sub">{{title}} · 已完成 {{match.completed}} / 10 {{holdem ? '手' : '局'}}</view>
+    <view class="mp-line mp-sub"><text class="mp-grow">玩家</text><text class="mp-net">净分</text><text class="mp-net">剩余积分</text></view>
+    <scroll-view class="mp-list" scroll-y>
+      <view wx:for="{{matchStanding}}" wx:key="id" class="mp-line mp-person {{item.mine ? 'mp-me' : ''}}">
+        <text class="mp-place">{{item.rank}}</text>
+        <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mp-face'}}"/>
+        <view class="mp-grow"><view class="mp-grow">{{item.name}}{{item.mine ? '（我）' : ''}}</view>
+          <view class="mp-initial">{{item.exit === 'timeout' ? '第 ' + item.exitHand + (holdem ? ' 手' : ' 局') + '后超时退赛' : '入场 ' + item.initial + ' 分'}}</view>
         </view>
-      </scroll-view>
-    </view>
-    <button wx:if="{{matchStanding}}" class="mp-button" bindtap="hideMatchScore">返回牌桌</button>
-    <view wx:else class="mp-line mp-footer">
-      <button class="mp-button mp-soft" bindtap="openMatchCenter">积分中心</button>
-      <button class="mp-button" bindtap="closeMatchResult">返回游戏首页</button>
-    </view>
+        <text class="mp-tag" wx:if="{{item.exit && item.exit !== 'timeout'}}">{{item.exit === 'out' ? '破产' : '退赛'}}</text>
+        <text class="mp-net">{{item.net}}</text><text class="mp-net">{{item.balance}}</text>
+      </view>
+    </scroll-view>
+    <button class="mp-button" bindtap="hideMatchScore">返回牌桌</button>
   </view>
 </view>
+<include src="./match-result.wxml"/>
 <view wx:if="{{matchResult && mode === 'table'}}" class="mp-freeze">
   <view>{{matchResult.mine.exit === 'out' ? '积分已用完，自动离场' : '本场比赛结束'}}</view>
 </view>

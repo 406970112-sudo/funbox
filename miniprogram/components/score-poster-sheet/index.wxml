@@ -5,7 +5,7 @@
     <view class="poster-sheet-head">
       <view>
         <text class="poster-sheet-title">牌局战报海报</text>
-        <text class="poster-sheet-sub">支持直接转发微信群或保存高清长图</text>
+        <text class="poster-sheet-sub">{{room.pointsMatch ? '只分享名次和净分，可保存高清长图' : '支持直接转发微信群或保存高清长图'}}</text>
       </view>
       <view class="poster-close-btn" bindtap="close" role="button" aria-label="关闭战报海报">×</view>
     </view>
@@ -91,7 +91,13 @@
       </view>
 
       <!-- Display Options -->
-      <view wx:if="{{room.gameType !== 'holdem'}}" class="poster-options">
+      <view wx:if="{{room.pointsMatch}}" class="poster-options">
+        <view class="poster-option-row" bindtap="toggleAnonymous" role="switch" aria-checked="{{room.anonymous}}">
+          <text class="poster-option-label">隐藏分享中的昵称和头像</text>
+          <view class="poster-switch {{room.anonymous ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>
+        </view>
+      </view>
+      <view wx:elif="{{room.gameType !== 'holdem'}}" class="poster-options">
         <view class="poster-option-row" bindtap="toggleTransfers">
           <text class="poster-option-label">显示积分流向</text>
           <view class="poster-switch {{showTransfers ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>

@@ -22,6 +22,7 @@ type holdemMember struct {
 
 type holdemRoom struct {
 	Match       *PointsMatch `json:"match,omitempty"`
+	Exits       matchExits   `json:",omitempty"`
 	ID          string
 	Code        string
 	Title       string

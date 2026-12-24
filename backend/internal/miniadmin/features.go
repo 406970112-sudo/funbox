@@ -140,6 +140,15 @@ func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revisi
 	if revision != current.Revision {
 		return Feature{}, ErrFeatureChanged
 	}
+	updated, err := saveFeature(ctx, tx, current, operatorID, settings)
+	if err != nil {
+		return Feature{}, err
+	}
+	return updated, tx.Commit()
+}
+
+func saveFeature(ctx context.Context, tx *sql.Tx, current Feature, operatorID string, settings FeatureSettings) (Feature, error) {
+	id := current.ID
 	if id == RewardedAdID {
 		if current.RewardedAd == nil {
 			return Feature{}, ErrFeatureInvalid
@@ -171,7 +180,7 @@ func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revisi
 	previous, _ := json.Marshal(current.FeatureSettings)
 	next, _ := json.Marshal(settings)
 	current.Revision++
-	_, err = tx.ExecContext(ctx, `INSERT INTO mini_feature_settings(feature_id, settings, revision)
+	_, err := tx.ExecContext(ctx, `INSERT INTO mini_feature_settings(feature_id, settings, revision)
 		VALUES (?, ?, ?) ON CONFLICT(feature_id) DO UPDATE SET settings = excluded.settings, revision = excluded.revision`,
 		id, string(next), current.Revision)
 	if err != nil {
@@ -184,7 +193,7 @@ func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revisi
 		return Feature{}, err
 	}
 	current.FeatureSettings = settings
-	return current, tx.Commit()
+	return current, nil
 }
 
 func (f Feature) Allows(role roles.Role) bool {

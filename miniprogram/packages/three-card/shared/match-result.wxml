@@ -1,0 +1,100 @@
+<import src="../table/fragments.wxml"/>
+<import src="../holdem/cards.wxml"/>
+<block wx:if="{{mode === 'matchResult' && matchResult}}">
+  <view class="row mp-result-title">
+    <view class="heading">{{matchResult.exited ? '离场结算' : tpl.sections.result.title}}</view>
+    <text class="sub">积分赛 · {{matchResult.rows.length}} 位玩家 · 共 {{matchResult.completed}} {{matchResult.unit}}</text>
+  </view>
+  <view wx:if="{{matchResult.mine.exit === 'timeout'}}" class="mp-exit-notice">
+    <view>续局确认超时，已自动退赛</view>
+    已结算 {{matchResult.mine.count}} {{matchResult.unit}}，未扣下一{{matchResult.unit}}的{{holdem ? '盲注' : '底注'}}。{{matchResult.endedByCount ? '确认人数不足 2 人，本场结束。' : ''}}
+  </view>
+  <view wx:elif="{{matchResult.mine.exit === 'out'}}" class="mp-exit-notice">
+    <view>积分已用完，已自动离场</view>
+    {{matchResult.endedByCount ? '剩余玩家不足 2 人，本场已自动结算。' : ''}}
+  </view>
+  <view wx:elif="{{matchResult.endedByCount}}" class="mp-exit-notice">
+    <view>{{matchResult.timeoutThisHand ? '确认继续的玩家不足 2 人' : '剩余玩家不足 2 人'}}</view>
+    本场已自动结算，未开始下一{{matchResult.unit}}。
+  </view>
+  <view wx:elif="{{matchResult.idle}}" class="mp-exit-notice">
+    房间已闲置关闭{{matchResult.excluded ? '，第 ' + matchResult.excluded + ' ' + matchResult.unit + '未完成，未计分' : ''}}。
+  </view>
+  <view class="room-hero {{holdem ? 'h-final-hero' : ''}}">
+    <view class="mp-grow">
+      <view class="mp-grow">{{matchResult.title}}</view>
+      <view class="mp-result-net">我的净分 <text>{{matchResult.mine.net}}</text></view>
+      <view class="mp-personal">{{matchResult.exited ? '离场时' : ''}}第 {{matchResult.mine.exitRank || matchResult.mine.rank}} 名 · 剩余 {{matchResult.mine.balance}} 积分</view>
+    </view>
+    <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot,size:'h-final-emblem'}}"/>
+    <fb-asset wx:else class="result-art" fallback="" src="points/battle-cards.png" mode="aspectFit"/>
+  </view>
+  <view class="box">
+    <view class="row">
+      <view class="heading">{{matchResult.exited ? '离桌时排名' : '全桌结算'}}</view>
+      <button class="link" bindtap="showMatchRecords">{{holdem ? '逐手记录' : '战绩与喜钱明细'}} ›</button>
+    </view>
+    <view class="amount line tiny"><text>玩家</text><text>净分</text><text>剩余积分</text></view>
+    <view class="amount line {{item.champion ? 'champion-row' : ''}}" wx:for="{{matchResult.rows}}" wx:key="id">
+      <view class="mp-result-player">
+        <text class="mp-number">{{item.rank}}</text>
+        <template is="ranked-player" data="{{art,p:item,self:matchResult.mine,avatarUrl,avatarFallbackUrl,failedAvatars}}"/>
+      </view>
+      <text class="{{item.totalNet > 0 ? 'plus' : item.totalNet < 0 ? 'minus' : ''}}">{{item.net}}</text>
+      <text>{{item.balance}}</text>
+    </view>
+    <view wx:if="{{matchResult.exitSummary && !matchResult.exited}}" class="mp-exit-log">超时退赛 · {{matchResult.exitSummary}}</view>
+  </view>
+  <view class="box">
+    <view class="row"><view class="heading">我的积分</view><button class="link" bindtap="showMatchLedger">积分明细 ›</button></view>
+    <view wx:if="{{matchResult.mine.reward}}" class="row sub">
+      <text>带入 {{matchResult.mine.initial}}</text><text>收藏奖励 <text class="mp-delta">+{{matchResult.mine.reward}}</text></text>
+    </view>
+    <view class="row sub">
+      <text wx:if="{{!matchResult.mine.reward}}">带入 {{matchResult.mine.initial}}</text>
+      <text>牌局 {{matchResult.mine.net}}</text><text>道具 {{matchResult.mine.spentText}}</text>
+      <text class="mp-delta">{{matchResult.mine.reward ? '总变动 ' : '合计 '}}{{matchResult.mine.deltaText}}</text>
+    </view>
+  </view>
+  <label class="box row">隐藏分享中的昵称和头像<switch checked="{{matchAnonymous}}" color="#2d5bff" bindchange="setMatchAnonymous"/></label>
+  <view class="actions"><button class="link" bindtap="closeMatchResult">返回好友对战</button><button class="link" bindtap="againMatch">再开一桌 ›</button></view>
+  <view class="bottom">
+    <view class="hint">分享仅展示名次和净分，隐藏账户余额与道具消费</view>
+    <view class="actions">
+      <button class="soft" bindtap="copyMatchStatement">{{holdem ? '复制结算单' : '复制战绩'}}</button>
+      <button class="primary" bindtap="showMatchPoster">{{tpl.sections.result.poster}}</button>
+    </view>
+  </view>
+  <score-poster-sheet visible="{{!!matchPoster}}" room="{{matchPoster.room}}" settlementRows="{{matchPoster.rows}}"
+    bind:anonymous="setMatchAnonymous" bindclose="closeMatchPoster"/>
+</block>
+
+<view wx:if="{{matchLedgerOpen && matchLedger}}" class="mp-mask" bindtap="hideMatchLedger" catchtouchmove="noop">
+  <view class="mp-sheet" catchtap="noop">
+    <view class="row">
+      <view class="mp-heading">我的积分明细</view>
+      <button class="x" bindtap="hideMatchLedger" aria-label="关闭">×</button>
+    </view>
+    <scroll-view scroll-y class="mp-ledger">
+      <view class="row line">入场带入<text>{{matchLedger.initial}} 分</text></view>
+      <view wx:if="{{matchLedger.reward}}" class="row line">收藏奖励<text>+{{matchLedger.reward}} 分</text></view>
+      <view class="row line">牌局净分<text>{{matchLedger.net}} 分</text></view>
+      <view wx:if="{{!holdem}}" class="row mp-sub">其中喜钱<text>{{matchLedger.bonusText}} 分</text></view>
+      <view class="row line">互动道具<text>{{matchLedger.spentText}} 分</text></view>
+      <view wx:if="{{matchLedger.partial}}" class="mp-sub">以下为最近 {{matchLedger.charges.length}} 笔消费</view>
+      <view class="row mp-sub" wx:for="{{matchLedger.charges}}" wx:key="index">
+        <view class="mp-charge">{{item.number ? '第 ' + item.number + (holdem ? ' 手' : ' 局') : '开赛前'}} · {{item.name}}{{item.target ? ' → ' + item.target : ''}}</view>
+        <text>-{{item.cost}} 分</text>
+      </view>
+      <view class="row line">总变动<text>{{matchLedger.deltaText}} 分</text></view>
+      <view wx:if="{{matchLedger.paid}}" class="row line">本{{holdem ? '手' : '局'}}已投入<text>{{matchLedger.paid}} 分</text></view>
+      <view class="row line mp-strong">{{matchResult ? '结算剩余' : '当前可用'}}<text>{{matchLedger.available}} 积分</text></view>
+      <button wx:if="{{matchResult && matchResult.mine.lastPaid != null}}" class="link" bindtap="showLastMatchHand">最后一{{matchResult.unit}}详情 ›</button>
+    </scroll-view>
+    <view wx:if="{{matchResult}}" class="mp-line mp-footer">
+      <button class="mp-button mp-soft" bindtap="openMatchCenter">积分中心</button>
+      <button class="mp-button" bindtap="openMatchLedger">查看账户流水</button>
+    </view>
+    <button wx:else class="mp-button" bindtap="hideMatchLedger">返回</button>
+  </view>
+</view>

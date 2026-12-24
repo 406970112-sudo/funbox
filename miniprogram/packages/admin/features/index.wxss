@@ -3,6 +3,7 @@
 @import "../rewarded-ad.wxss";
 @import "/components/add-guide/placeholder.wxss";
 @import "/templates/zombie-placeholder.wxss";
+@import "./batch.wxss";
 
 .entries {
   padding-top: 0;
@@ -26,16 +27,16 @@
   align-items: center;
   z-index: 4;
 }
-.entries .admin-search-row { width: 100%; margin: 0; gap: 18rpx; }
+.entries .admin-search-row { width: 100%; margin: 0; gap: 14rpx; }
 .entries .admin-search-box, .filter-trigger {
   height: 82rpx;
   border: 0;
   border-radius: 24rpx;
-  padding: 0 24rpx;
+  padding: 0 20rpx;
   background: var(--fb-surface);
   box-shadow: 0 4rpx 12rpx rgba(29, 61, 118, .05);
 }
-.entries .admin-search-input { font-size: 28rpx; }
+.entries .admin-search-input { font-size: 27rpx; }
 .search-mark {
   position: relative;
   flex-shrink: 0;
@@ -326,6 +327,7 @@
 .layout-focus { font-weight: 700; padding: 10rpx 0; }
 .layout-off { margin-top: 16rpx; }
 .layout-link { padding: 20rpx 26rpx 10rpx; margin-top: 18rpx; }
+.layout-link-head .admin-row-title { justify-content: flex-start; }
 .layout-fig { display: flex; justify-content: center; align-items: center; width: 78rpx; height: 78rpx; color: var(--fb-primary); background: #eaf0ff; border-radius: 21rpx; }
 .layout-quick { flex-wrap: wrap; gap: 8rpx 14rpx; padding: 16rpx 0 10rpx; font-size: 22rpx; color: #2450db; }
 .layout-quick-name { color: #57657c; }

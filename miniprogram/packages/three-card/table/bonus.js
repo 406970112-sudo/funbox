@@ -42,14 +42,16 @@ function bonusEffect(hand, event) {
   const flights = [];
   for (let seat = 0; seat < hand.players.length; seat++) {
     if (seat === event.seat) continue;
+    const value = event.payments ? event.payments[seat] : each;
+    if (!value) continue;
     const from = origin(hand, seat);
     const i = flights.length;
     const side = i % 2 ? 1 : -1;
     const layer = Math.floor(i / 2);
     flights.push({
       seat,
-      value: each,
-      face: chipFace(each, i % 6),
+      value,
+      face: chipFace(value, i % 6),
       style: `--sx:${from.x};--sy:${from.y};--side:${side};--layer:${layer};--delay:${i * 26}ms;`,
     });
   }
@@ -60,7 +62,7 @@ function bonusEffect(hand, event) {
   const cards = player.kind && player.cards?.every(card => card.face) && player.cards.length === 3
     ? player.cards : [0, 1, 2].map(i => ({ i, face: false }));
   const particles = sparks(spec.tier === "run" ? 15 : spec.tier === "trips" ? 24 : 36);
-  return { ...spec, style, flights, scores, each, count, cards, sparks: particles };
+  return { ...spec, style, flights, scores, each, count, cards, sparks: particles, varied: !!event.payments };
 }
 
 module.exports = { bonusEffect };

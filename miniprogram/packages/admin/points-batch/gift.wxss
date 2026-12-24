@@ -1,0 +1,50 @@
+.points-gift {
+  position: absolute;
+  top: 50%;
+  right: 22rpx;
+  transform: translateY(-50%);
+  width: 226rpx;
+  height: 190rpx;
+  pointer-events: none;
+}
+.points-gift view { position: absolute; box-sizing: border-box; }
+.points-gift .parcel { width: 58%; height: 77%; top: 10%; left: 16%; transform: rotate(-10deg); }
+.parcel .box, .parcel .lid {
+  background: linear-gradient(100deg,#a2d5ff,#6faaff 8%,#4585ff 42%,#3a72f6 76%,#3361e4 90%,#4f85ff);
+  box-shadow: inset 0 -8rpx 11rpx rgba(29,54,220,.25), 0 6rpx 12rpx rgba(39,79,195,.22);
+}
+.parcel .box { width:90%; height:54%; bottom:0; left:5%; border-radius:14rpx; }
+.parcel .lid { width:102%; height:23%; left:-1%; top:29%; border-radius:10rpx; background:linear-gradient(170deg,#c8e9ff,#7bbcff 25%,#589aff 55%,#437ff8); }
+.parcel .box::before, .parcel .lid::before {
+  content:""; position:absolute; left:38%; width:22%; height:100%;
+  background:linear-gradient(90deg,#ffad19,#ffcd4e 12%,#fff09a 45%,#ffcf4d 90%,#ffb02c);
+}
+.parcel .bow {
+  top:6%; left:15%; width:38%; height:27%; border:11rpx solid #ffcb42; border-top-color:#ffe579;
+  border-radius:62% 84% 12% 85%; transform:rotate(17deg); box-shadow: inset 0 2rpx 4rpx #df830a,0 3rpx 2rpx #f5960b;
+  background:linear-gradient(150deg,#ffc026,#fff49b);
+}
+.parcel .right { left:46%; border-radius:93% 48% 83% 12%; transform:rotate(-21deg); }
+.parcel .knot { width:20%; height:15%; left:39%; top:18%; border-radius:44%; background:radial-gradient(ellipse at 35% 5%,#fffcbb,#ffd352 51%,#ffa826 82%); }
+.points-gift .coins { width:32%; height:31%; right:6%; bottom:8%; }
+.points-gift .coins view {
+  width:100%; height:44%; bottom:0; border-radius:46%;
+  background:linear-gradient(90deg,#ffa91c,#ffda62 20%,#fff3a3 31%,#ffbd25 62%,#ff9614 90%);
+  box-shadow:inset 0 -3rpx 0 #e4810c,0 3rpx 5rpx rgba(185,117,48,.22);
+}
+.coins view::after { content:""; position:absolute; width:100%; height:65%; box-sizing:border-box; border-radius:50%; background:#ffe269; border:3rpx solid #fff19a; }
+.points-gift .coins view:nth-child(2) { bottom:20%; left:-4%; }
+.points-gift .coins view:nth-child(3) { bottom:40%; left:2%; }
+.points-gift .coins view:nth-child(4) { bottom:60%; left:-3%; }
+.points-gift .medal {
+  width:66rpx; height:66rpx; bottom:4%; left:38%; transform:rotate(-14deg) scaleX(.91); border-radius:50%;
+  background:linear-gradient(150deg,#ffffd5,#ffe87c 33%,#ffc33c 69%,#ff9c07);
+  box-shadow:4rpx 4rpx 0 #f7a418,6rpx 6rpx 8rpx rgba(145,87,24,.2);
+}
+.medal::before { content:""; position:absolute; top:10%; left:10%; width:80%; height:80%; border-radius:50%; background:#ffce38; box-shadow:inset 2rpx 2rpx 4rpx #e58614; }
+.points-gift .medal view {
+  top:20%; left:20%; width:60%; height:60%; background:#fff5ad;
+  clip-path:polygon(50% 0,66% 31%,100% 37%,75% 61%,81% 96%,50% 80%,19% 96%,25% 61%,0 37%,34% 31%);
+}
+.points-gift .glint { left:3%; top:32%; width:10%; height:14%; background:#ffc142; clip-path:polygon(50% 0,64% 34%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 34%); }
+.points-gift .glint.right { left:84%; top:16%; height:18%; background:#81afff; }

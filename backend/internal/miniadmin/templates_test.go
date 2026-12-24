@@ -216,8 +216,8 @@ func TestHistoryUpdatesLegacyCopyAndKeepsCustomText(t *testing.T) {
 }
 
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 55 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
-		t.Fatalf("want 53 non-tab pages and two embedded templates, have %d templates", len(templatePages))
+	if len(templatePages) != 56 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
+		t.Fatalf("want 54 non-tab pages and two embedded templates, have %d templates", len(templatePages))
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

@@ -5,6 +5,7 @@ const { getAccessToken } = require("../../../utils/auth");
 const { groups, prepare, entryView, filterOptions, emptyFilter, filteredView, pinKey, readPins, pinGroups } = require("./catalog");
 
 const { layoutData, layoutMethods } = require("./layout");
+const { batchData, batchMethods, batchView, readBatches, closeBatchSheet, setEntryTitle } = require("./batch");
 
 const closed = { ...editorData, sheet: "", pinDraft: [], picker: [], filterDraft: null, filterAction: null };
 
@@ -12,11 +13,15 @@ adminPage({
   templateKey: "admin.features",
   required: "features.manage",
   data: {
-    ...closed, ...layoutData, features: [], items: [], groups, group: "", search: "", searching: false,
+    ...closed, ...layoutData, ...batchData, features: [], items: [], groups, group: "", search: "", searching: false,
     filterOptions, filter: emptyFilter, tags: [], pins: [], pinIds: [], audienceOptions: AUDIENCES,
   },
   ...editorMethods,
   ...layoutMethods,
+  ...batchMethods,
+  onHide() {
+    this.dismissBatchUndo();
+  },
   async load({ api, active, session }) {
     const response = await api("/features");
     if (!active()) return;
@@ -28,7 +33,7 @@ adminPage({
       return;
     }
     const pinIds = readPins(session.userId, features);
-    this.updateItems({ features, pinIds });
+    this.updateItems({ features, pinIds, ...readBatches(session.userId, features) });
     const { sheet, feature, changed } = this.data;
     if (sheet === "settings") {
       const current = features.find(item => item.id === feature.id);
@@ -38,14 +43,19 @@ adminPage({
       else if (current.revision !== feature.revision) this.applyDraft({ feature: current });
     } else if (sheet === "filters") this.previewFilters(this.data.filterDraft);
     else if (sheet === "pins") this.previewPins(this.data.pinDraft.filter(id => features.some(t => t.id === id)));
-    const title = this.data.tpl?.sections.search.pageTitle;
-    if (title && wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title });
+    else if (sheet === "batchConfirm") {
+      // A confirmation must never silently pick up a newer revision or more entries.
+      this.setData(closeBatchSheet);
+      toast("列表已刷新，请重新核对变更");
+    } else if (sheet === "batchReview" && !this.data.selectedIds.length) this.setData(closeBatchSheet);
+    setEntryTitle(this);
   },
   updateItems(patch, top = false) {
     const next = { ...this.data, ...patch };
     const { items, tags, searching, recovery } = filteredView(next, next.filter);
     const pins = next.pinIds.map(id => next.features.find(item => item.id === id)).filter(Boolean);
-    this.setData({ ...patch, items, tags, searching, recovery, pins });
+    const view = next.batchMode ? batchView(next, items) : { items };
+    this.setData({ ...patch, ...view, tags, searching, recovery, pins });
     if (top && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
   editSearch({ detail }) {
@@ -58,6 +68,8 @@ adminPage({
     this.updateItems({ group: currentTarget.dataset.id }, true);
   },
   openFilters() {
+    if (this.data.busy) return;
+    this.dismissBatchUndo();
     this.previewFilters(this.data.filter);
   },
   previewFilters(filterDraft) {
@@ -94,6 +106,8 @@ adminPage({
     else this.clearSearch();
   },
   editPins() {
+    if (this.data.busy || this.data.batchMode) return;
+    this.dismissBatchUndo();
     this.previewPins(this.data.pinIds);
   },
   previewPins(pinDraft) {
@@ -120,11 +134,18 @@ adminPage({
   },
   openSettings({ currentTarget }) {
     if (this.data.busy || !this.data.ready) return;
+    if (this.data.batchMode) return this.pickBatchItem({ currentTarget });
+    this.dismissBatchUndo();
     const feature = this.data.features.find(item => item.id === currentTarget.dataset.id);
     if (feature) this.applyDraft({ sheet: "settings", feature, draft: featurePayload(feature) });
   },
   async closeSheet() {
     if (this.data.busy) return;
+    if (this.data.sheet === "batchEdit" && this.data.groupDraft?.index >= 0) return this.manageBatches();
+    if (this.data.sheet.startsWith("batch")) {
+      this.setData({ ...closeBatchSheet, error: "" });
+      return;
+    }
     if (this.data.changed && !await confirm("放弃本次修改？", "入口设置还没有发布。", "放弃修改")) return;
     this.setData(closed);
   },
@@ -140,6 +161,8 @@ adminPage({
     this.updateItems({ ...closed, features });
   },
   toggleFeature(event) {
+    if (this.data.batchMode) return this.pickBatchItem(event);
+    this.dismissBatchUndo();
     const feature = this.data.features.find(({ id }) => id === event.currentTarget.dataset.id);
     if (!feature) return;
     if (feature.id === "rewarded-ad" && !feature.enabled) return this.openSettings(event);

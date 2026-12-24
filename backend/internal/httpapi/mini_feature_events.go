@@ -12,36 +12,50 @@ import (
 // endpoint can make a new decision for a specific account and placement.
 type featureEvents struct {
 	mu      sync.Mutex
-	clients map[chan string]struct{}
+	clients map[chan featureChange]struct{}
 	closed  bool
 }
 
-func (h *featureEvents) subscribe() chan string {
+type featureChange struct {
+	Type       string   `json:"type"`
+	FeatureID  string   `json:"featureId,omitempty"`
+	FeatureIDs []string `json:"featureIds,omitempty"`
+}
+
+func (h *featureEvents) subscribe() chan featureChange {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed || len(h.clients) >= 4096 {
 		return nil
 	}
 	if h.clients == nil {
-		h.clients = make(map[chan string]struct{})
+		h.clients = make(map[chan featureChange]struct{})
 	}
-	ch := make(chan string, 8)
+	ch := make(chan featureChange, 8)
 	h.clients[ch] = struct{}{}
 	return ch
 }
 
-func (h *featureEvents) unsubscribe(ch chan string) {
+func (h *featureEvents) unsubscribe(ch chan featureChange) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.clients, ch)
 }
 
-func (h *featureEvents) notify(featureID string) {
+func (h *featureEvents) notify(ids ...string) {
+	// One event per commit, even when a batch exceeds the socket queue.
+	// Older clients refresh the whole snapshot when featureId is absent.
+	change := featureChange{Type: "features-changed"}
+	if len(ids) == 1 {
+		change.FeatureID = ids[0]
+	} else {
+		change.FeatureIDs = ids
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for ch := range h.clients {
 		select {
-		case ch <- featureID:
+		case ch <- change:
 		default:
 			// Never block a settings update or silently lose a revocation.
 			// Reconnecting clients must refresh their snapshot on ready.
@@ -97,12 +111,12 @@ func (s *Server) handleFeatureEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-r.Context().Done():
 			return
-		case id, ok := <-changes:
+		case change, ok := <-changes:
 			if !ok {
 				return
 			}
 			conn.SetWriteDeadline(time.Now().Add(4 * time.Second))
-			if conn.WriteJSON(map[string]string{"type": "features-changed", "featureId": id}) != nil {
+			if conn.WriteJSON(change) != nil {
 				return
 			}
 		case <-ticker.C:

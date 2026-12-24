@@ -252,7 +252,6 @@
           <button class="soft" data-sheet="log" bindtap="open">行动{{tpl.sections.table.records}}</button>
           <button class="primary" data-action="{{queued ? 'unqueue' : 'queue'}}" bindtap="action" disabled="{{busy || queueClosed && !queued}}">{{queued ? '退出候补' : queueClosed ? '等待发牌' : '加入候补'}}</button>
         </block>
-        <block wx:elif="{{match && hand.ended}}"><include src="../shared/match-next.wxml"/></block>
         <block wx:elif="{{hand.ended}}">
           <button class="soft" data-sheet="result" bindtap="open">本手结果</button>
           <button wx:if="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open" disabled="{{busy}}">{{tpl.sections.result.title}}</button>

@@ -1,4 +1,13 @@
 @import "../shared.wxss";
+@import "../points-batch/gift.wxss";
+
+.batch-entry {
+  margin-bottom: 20rpx;
+  background: linear-gradient(112deg, #fff 45%, #f0f6ff);
+}
+.batch-entry .admin-link { height: 56rpx; background: #e5eeff; }
+.gift-mini { position: relative; width: 82rpx; height: 72rpx; flex-shrink: 0; }
+.gift-mini .points-gift { top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.42); }
 
 .users-grants {
   height: 64rpx;

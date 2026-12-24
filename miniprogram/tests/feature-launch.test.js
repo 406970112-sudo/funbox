@@ -96,6 +96,23 @@ test("关闭事件同步隐藏内容，迟到的成功响应不能恢复；离�
   assert.equal(a.requests.length,3);
 });
 
+test("批量变更只重新校验命中的当前页面", async t => {
+  const a = launch(t);
+  const start = a.page.onShow();
+  a.reply();
+  await start;
+  const socket = a.sockets[0];
+  socket.send({ type: "features-changed", featureIds: ["notebook", "meetups"] });
+  assert.equal(a.page.data.tplReady, true);
+  assert.equal(a.requests.length, 1);
+  socket.send({ type: "features-changed", featureIds: ["notebook", "memes"] });
+  assert.equal(a.page.data.tplReady, false);
+  assert.equal(a.requests.length, 2);
+  a.reply(undefined, 403, { error: "mini_feature_restricted" });
+  await tick();
+  assert.deepEqual(a.redirects, ["/pages/index/index"]);
+});
+
 test("断网即隐藏，重连才可恢复，版本未变只更新可见状态", async t => {
   const a = launch(t);
   const start = a.page.onShow();

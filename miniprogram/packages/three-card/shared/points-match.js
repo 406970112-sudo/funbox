@@ -1,19 +1,14 @@
-const { seatAvatar } = require("../table/avatars");
+const { standings, matchResult, matchLedger, resultMethods } = require("./match-result");
+const { guideMethods } = require("./match-guide");
 const { request } = require("../../../utils/request");
 const { navigateTo } = require("../../../utils/page-entry");
-const emptyMatch = { match: null, matchResult: null, matchBusted: {}, matchLeft: {}, matchWait: 0, matchMine: null };
+const emptyMatch = {
+  match: null, matchResult: null, matchBusted: {}, matchLeft: {}, matchMine: null, matchRewardNotice:null,
+  matchPoster: null, matchAnonymous: false, matchLedgerOpen: false, matchLedger: null,
+};
 const matchData = { ...emptyMatch, matchMode:false, matchIntent:null, matchBalance:null, matchHeld:0, matchRules:false };
 const toast = title => wx.showToast({title, icon:"none"});
 
-function standings(match, me) {
-  const rows = Object.values(match.players).sort((a,b) => b.balance - a.balance || a.id - b.id);
-  let rank = 0;
-  return rows.map((p,i) => {
-    if (!i || p.balance !== rows[i-1].balance) rank = i+1;
-    const delta = p.balance - p.initial;
-    return {...p, ...seatAvatar(p), rank, mine:p.id === me, net:(delta > 0 ? "+" : "") + delta};
-  });
-}
 function bankruptcies(m) {
   const out = {};
   for (const p of Object.values(m.players)) {
@@ -23,6 +18,8 @@ function bankruptcies(m) {
 }
 
 const matchMethods = {
+  ...resultMethods,
+  ...guideMethods,
   selectMatch(e) {
     if (this.data.busy) return;
     const matchMode = e.currentTarget.dataset.mode === "points";
@@ -117,55 +114,82 @@ const matchMethods = {
     for (const p of room.hand?.players || []) {
       matchLeft[p.id] = match.players[p.id].balance - (room.hand.turn >= 0 ? p.paid : 0);
     }
-    Object.assign(patch,{match,matchMine,matchLeft,matchMode:true,matchIntent:null,
-      matchStanding:this.data.matchStanding && !patch.hand?.mine?.acting && !patch.hand?.legal ? standings(match,room.matchId) : null,
-      matchBusted:bankruptcies(match),matchWait:Math.max(0,Math.ceil(((match.nextAt || 0)-room.now)/1000)),
-      canSettle:false,canInvite:!room.hand && !!room.invite && room.members.length < room.limit});
+    const owner = room.members.find(m => !match.players[m.id]?.exit);
+    const host = owner?.id === room.matchId;
+    const reading = !patch.hand?.mine?.acting && !patch.hand?.legal && !room.rematch;
+    const matchLedgerOpen = !!this.data.matchLedgerOpen && reading;
+    const previousPoll = this.data.holdem ? this.data.vote?.id : this.data.hand?.poll?.id;
+    if (room.rematch && room.rematch.id !== previousPoll) patch.matchRules = false;
+    Object.assign(patch,{host,match,matchMine,matchLeft,matchMode:true,matchIntent:null,
+      matchLedgerOpen, matchLedger:matchLedgerOpen && matchMine ? matchLedger(matchMine,matchLeft) : null,
+      matchStanding:this.data.matchStanding && reading ? standings(match,room.matchId) : null,
+      matchBusted:bankruptcies(match),canSettle:host && !!patch.hand?.ended && !room.rematch,
+      canInvite:!room.hand && !!room.invite && room.members.length < room.limit});
+    const previous = this.data.match;
+    if (matchMine?.reward > 0 && this.data.code === room.code && previous?.players[room.matchId] &&
+        !previous.players[room.matchId].reward && room.hand) {
+      this.showMatchReward(matchMine.reward,matchLeft[room.matchId]);
+    }
+    if (previous && this.data.code === room.code && previous.completed === match.completed && !room.rematch) {
+      const absent = Object.values(match.players).filter(p=>p.exit==="timeout" && !previous.players[p.id]?.exit);
+      if (absent.length) toast(absent.map(p=>p.name).join("、")+" 超时，已自动退赛");
+    }
   },
-  tickMatch() {
-    if (!this.room?.match?.nextAt || !this.data.matchWait) return;
-    const n = Math.max(0,Math.ceil((this.room.match.nextAt - Date.now() - this.offset)/1000));
-    if (n !== this.data.matchWait) this.setData({matchWait:n});
-  },
-  nextMatch() {
-    if (!this.room?.match || this.data.matchWait || this.data.busy) return;
-    this.setData({sheet:"", moreOpen:false});
-    return this.send("next");
+  confirmMatchSettlement() {
+    const room = this.room;
+    if (!room?.match || !this.data.canSettle || this.data.busy) return;
+    wx.showModal({title:"确认总结算？",confirmText:"确认结算",
+      content:"已完成 "+room.match.completed+(this.data.holdem?" 手":" 局")+"，按剩余积分排名。结算后本场结束。",
+      success:res=>{
+        if (res.confirm && this.live() && this.data.canSettle && this.room?.code===room.code &&
+            this.room.version===room.version) this.send("settle");
+      }});
   },
   leaveMatch() {
     const room = this.room;
     if (!room?.match || this.data.busy) return;
     if (this.data.matchMine?.leaving) return toast("本轮结束后自动离场");
-    wx.showModal({title:"确认退赛？",confirmText:"退赛",confirmColor:"#d34444",
-      content:(room.hand.turn >= 0 ? "当前手牌将弃牌，本轮结束后" : "离场时") + "按净输赢结算，无法重新加入本场。",
+    const declining = !!(room.rematch && this.data.holdem && this.data.vote?.canReply);
+    const cancel = !!(room.rematch && this.data.host);
+    wx.showModal({title:declining?"确定不继续吗？":"确认退赛？",confirmText:"确认退出",confirmColor:"#d34444",
+      content:(cancel ? "将取消本次续局邀请，由下一位玩家接任房主。" : "") +
+        (room.hand.turn >= 0 ? "当前手牌将弃牌，本轮结束后" : "离场时") + "按实际剩余积分结算，无法重新加入本场。",
       success:res => {
-        if (res.confirm && this.room?.code === room.code && this.room?.hand?.number === room.hand.number) {
+        if (res.confirm && this.live() && this.room?.code === room.code && this.room?.hand?.number === room.hand.number &&
+            this.room.rematch?.id === room.rematch?.id) {
+          if (declining && (!this.data.vote?.canReply || room.rematch.deadline <= Date.now()+this.offset)) return this.sync();
           this.setData({sheet:"",moreOpen:false});
-          this.send("leave");
+          if (declining) this.send("respond",{yes:false});
+          else this.send("leave");
         }
       }});
   },
   openMatchCenter() { navigateTo(wx, {url:"/packages/points/index"}); },
   openMatchLedger() { navigateTo(wx, {url:"/packages/points/index?view=history"}); },
-  showLastMatchHand() {
-    const {mine,completed}=this.data.matchResult;
-    wx.showModal({ title:"第 " + (mine.exitHand || completed) + (this.data.holdem ? " 手" : " 局") + "明细",
-      content:"实际投入 " + mine.lastPaid + " 分，分得底池 " + mine.lastAward +
-        " 分，本轮净输赢 " + (mine.lastAward - mine.lastPaid) + " 分。", showCancel:false,confirmText:"知道了" });
-  },
-  finishMatch(r) {
+  finishMatch(r, fromHistory = false) {
     const match = r.match, mine = match?.players[r.matchId];
     if (!mine || !mine.settled || (!mine.exit && !match.done)) return false;
+    this.stopMatchGuide?.();
     const busted = bankruptcies(match);
     const animate = this.room?.hand && this.room.code === r.code && this.room.hand.turn >= 0 &&
       Object.keys(busted).length && !this.data.reduced && !this.data.motionClass;
     const frozen = animate ? {hand:this.data.hand, members:this.data.members, me:this.data.me, fx:this.data.fx,
       count:this.data.count, self:this.data.self, matchBusted:busted, match, matchMine:mine,
       matchLeft:Object.fromEntries(Object.values(match.players).map(p=>[p.id,p.balance]))} : {};
-    const rows = standings(match,r.matchId);
-    const result = {title:r.title,completed:match.completed, done:!!match.done, rows, mine:rows.find(p=>p.mine)};
-    if (this.data.holdem) { this.room = r; this.resetRoom(true); }
-    else this.clearRoom(r.code);
+    const result = matchResult(r, this.data.holdem);
+    const old = this.room?.code === r.code ? this.room : null;
+    this.matchSettings = {
+      title: r.title, limit: r.limit || old?.limit,
+      ...(this.data.holdem ? r.rules || old?.rules : { cap:r.cap || old?.cap, betRule:r.betRule || old?.betRule }),
+    };
+    if (this.data.holdem) {
+      if (!fromHistory) this.room = r;
+      this.resetRoom(!fromHistory);
+      this.historyID = r.roomId;
+    } else {
+      this.clearRoom(r.code);
+      this.matchRecords = (r.records || old?.records || []).filter(h => h.number <= result.completed);
+    }
     this.setData({...frozen, mode:animate ? "table" : "matchResult", matchIntent:null, matchMode:true,
       matchRules:false, matchStanding:null, matchResult:result, matchBalance:null, busy:false, sheet:"", moreOpen:false});
     this.loadMatchBalance();
@@ -177,8 +201,18 @@ const matchMethods = {
     if (this.data.matchResult) this.setData({mode:"matchResult",hand:null,match:null,members:[],self:null,fx:null});
   },
   closeMatchResult() {
-    this.setData({...emptyMatch, mode:"entry", tab:"create", matchBalance:null});
+    this.matchRecords = this.historyID = this.matchSettings = null;
+    this.setData({...emptyMatch, mode:"entry", tab:"create", matchBalance:null, totals:[], rounds:[], history:[], detail:null});
     this.loadMatchBalance();
+  },
+  againMatch() {
+    if (!this.data.matchResult) return;
+    const settings = this.matchSettings;
+    this.closeMatchResult();
+    for (const [key, value] of Object.entries(settings)) {
+      if (value != null) this.setCreateField(key, value);
+    }
+    if (this.data.holdem) this.setCreateField("password", String(100000 + Math.floor(Math.random() * 900000)));
   },
 };
 module.exports = { matchData, emptyMatch, matchMethods, standings };

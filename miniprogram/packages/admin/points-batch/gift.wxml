@@ -1,0 +1,11 @@
+<template name="points-gift">
+  <view class="points-gift" aria-hidden="true">
+    <view class="glint"></view><view class="glint right"></view>
+    <view class="parcel">
+      <view class="bow"></view><view class="bow right"></view>
+      <view class="box"></view><view class="lid"></view><view class="knot"></view>
+    </view>
+    <view class="coins"><view></view><view></view><view></view><view></view></view>
+    <view class="medal"><view></view></view>
+  </view>
+</template>

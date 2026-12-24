@@ -242,3 +242,38 @@ for (const [gameType, title, tag] of [
     assert.doesNotMatch(ctx.text.join(""), /雀神|赌神|榜首/);
   });
 }
+
+test("积分赛战报保留余额排名，切成匿名时立即撤下原图，转发和保存使用同一张新图", async t => {
+  const sheet = mountPoster(t);
+  const { canvas, shared, saved } = mockPosterCanvas(sheet);
+  Object.assign(sheet.properties.room, { pointsMatch: true, handCount: 3, anonymous: false });
+  sheet.properties.settlementRows = [
+    { rank: 1, name: "明明", totalPoints: -12 },
+    { rank: 2, name: "悠悠", totalPoints: 12 },
+  ];
+  sheet.rebuildModel();
+  await sheet._drawing;
+  assert.ok(canvas.ctx.text.includes("炸金花 · 积分赛"));
+  assert.ok(canvas.ctx.text.includes("明明") && canvas.ctx.text.includes("-12 分"));
+  assert.doesNotMatch(canvas.ctx.text.join(""), /金币|积分流向|余额|道具/);
+  const first = sheet.data.previewFile;
+  sheet.triggerEvent = (event, detail) => {
+    assert.equal(event, "anonymous");
+    assert.equal(detail.value, true);
+    assert.equal(sheet.data.previewFile, "");
+    sheet.properties.room = { name: "炸金花战报", gameType: "zhajinhua", pointsMatch: true, anonymous: true, handCount: 3 };
+    sheet.properties.settlementRows = sheet.properties.settlementRows.map((p, i) => ({ ...p, name: "玩家 " + (i + 1) }));
+    sheet.rebuildModel();
+  };
+  sheet.toggleAnonymous();
+  assert.throws(() => sheet.posterFile(), /poster_not_ready/);
+  await sheet._drawing;
+  assert.notEqual(first, sheet.data.previewFile);
+  assert.doesNotMatch(canvas.ctx.text.join(""), /金币|积分流向|明明|悠悠|周末/);
+  assert.ok(canvas.ctx.text.includes("玩家 1"));
+  assert.ok(!canvas.ctx.images.some(src => src.includes("avatars")));
+  await sheet.sharePoster();
+  await sheet.savePoster();
+  assert.deepEqual(shared, [sheet.data.previewFile]);
+  assert.deepEqual(saved, shared);
+});

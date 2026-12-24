@@ -473,6 +473,17 @@
     "noCover": true
   },
   {
+    "key": "admin.pointsBatch",
+    "route": "packages/admin/points-batch/index",
+    "title": "批量给分",
+    "group": "管理工作台",
+    "positions": ["admin"],
+    "login": true,
+    "permission": "users.points",
+    "ownerOnly": true,
+    "noCover": true
+  },
+  {
     "key": "admin.user",
     "route": "packages/admin/user/index",
     "title": "用户详情",

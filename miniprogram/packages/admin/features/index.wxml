@@ -1,25 +1,10 @@
 <import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
 <import src="/templates/home-layout.wxml" />
-
-<template name="entry-icon">
-  <view class="entry-icon entry-icon--{{item.id}}" aria-hidden="true">
-    <view wx:if="{{item.id === 'mahjong' || item.id === 'room-resume'}}" class="art {{item.id === 'mahjong' ? 'art-mahjong' : ''}}">
-      <fb-asset class="art-atlas" src="{{item.icon}}" mode="scaleToFill" />
-    </view>
-    <view wx:elif="{{item.id === 'rewarded-ad'}}" class="video-coin"></view>
-    <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
-    <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit"
-      fallback="{{item.id === 'add-guide' || item.group === 'games' || item.id === 'zombie' ? '' : '/assets/icons/funbox-logo.png'}}">
-      <view wx:if="{{item.id === 'add-guide'}}" class="guide-placeholder">+</view>
-      <view wx:elif="{{item.id === 'zombie'}}" class="zombie-placeholder"></view>
-    </fb-asset>
-    <view wx:if="{{item.id === 'room-resume'}}" class="entry-live"></view>
-  </view>
-</template>
+<import src="./entry-icon.wxml" />
 
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady && tpl}}" class="admin-page entries {{motionClass}}">
+<view wx:if="{{tplReady && tpl}}" class="admin-page entries {{batchMode ? 'entries-batch' : ''}} {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <view wx:if="{{ready && layoutMode}}" class="layout-page admin-page--with-bar">
     <text wx:if="{{!homeLayout}}" class="admin-error">当前服务暂不支持保存首页布局</text>
@@ -61,6 +46,11 @@
               <view class="filter-mark" aria-hidden="true"><view></view><view></view></view>
               <text>筛选{{tags.length ? ' ' + tags.length : ''}}</text>
             </view>
+            <view class="batch-trigger {{batchMode ? 'batch-cancel' : ''}}" hover-class="fb-tap-btn" bindtap="toggleBatch"
+              role="button" aria-disabled="{{busy || refreshing}}" aria-label="{{batchMode ? '取消批量开关' : '批量开关'}}">
+              <view wx:if="{{!batchMode}}" class="batch-symbol" aria-hidden="true"><view class="admin-tick"></view></view>
+              {{batchMode ? '取消' : '批量'}}
+            </view>
           </view>
         </view>
       </block>
@@ -70,7 +60,19 @@
             {{item.label}}<view class="cross"></view>
           </view>
         </view>
-        <view wx:if="{{!searching && !tags.length}}" class="fb-card entry-pins">
+        <view wx:if="{{batchMode && !searching && !tags.length && batch.quick.length}}" class="fb-card batch-presets">
+          <view class="admin-split">
+            <view class="admin-row-title"><view class="batch-folder" aria-hidden="true"></view>常用分组</view>
+            <view class="entry-action" bindtap="manageBatches" role="button" hover-class="fb-tap-btn">管理 ›</view>
+          </view>
+          <view class="batch-chips">
+            <view wx:for="{{batch.quick}}" wx:key="index" class="batch-chip {{item.index < 0 ? 'batch-last' : ''}} {{item.active ? 'selected' : ''}}"
+              data-index="{{item.index}}" bindtap="useBatchGroup" role="button" aria-pressed="{{item.active}}" hover-class="fb-tap-btn">
+              {{item.name}}<text>{{item.ids.length}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{!batchMode && !searching && !tags.length}}" class="fb-card entry-pins">
           <view class="admin-split pin-head">
             <view class="admin-row-title"><view class="pin-mark" aria-hidden="true"></view>常用入口</view>
             <view class="pin-edit" hover-class="fb-tap-btn" bindtap="editPins" role="button" aria-label="编辑常用入口">
@@ -90,7 +92,7 @@
             </view>
           </view>
         </view>
-        <view wx:if="{{!searching && !tags.length}}" class="fb-card layout-link">
+        <view wx:if="{{!batchMode && !searching && !tags.length}}" class="fb-card layout-link">
           <view class="layout-link-head" bindtap="openHomeLayout" role="button" hover-class="fb-tap-btn" aria-label="首页发现更多布局设置">
             <view class="layout-fig"><template is="layout-symbol" data="{{shape: layoutEditor.sizes[layoutEditor.count - 1].shape}}" /></view>
             <view class="admin-grow"><text class="admin-row-title">首页 · 发现更多</text><text class="admin-meta">已选 {{layoutEditor.count}} 个 · 最多展示 4 个</text></view>
@@ -134,8 +136,17 @@
           <view class="admin-secondary admin-state-btn" hover-class="fb-tap-btn" bindtap="recoverResults" role="button">{{recovery || region.reset}}</view>
         </view>
         <block wx:else>
+          <view wx:if="{{batchMode}}" class="batch-scope admin-split">
+            <view class="batch-all" bindtap="selectBatchScope" role="checkbox" aria-checked="{{batch.partial ? 'mixed' : batch.all}}">
+              <view class="batch-check {{batch.all ? 'checked' : batch.partial ? 'partial' : ''}}"></view>
+              全选当前 {{items.length}} 项
+            </view>
+            <text class="admin-meta">已开启 {{batch.enabledCount}} · 已关闭 {{items.length - batch.enabledCount}}</text>
+          </view>
           <view class="fb-card entry-list{{region.skin}}">
-            <view wx:for="{{items}}" wx:key="id" class="entry-row" hover-class="fb-tap-row" data-id="{{item.id}}" bindtap="openSettings" role="button" aria-label="{{item.label}}入口设置">
+            <view wx:for="{{items}}" wx:key="id" class="entry-row {{item.checked ? 'batch-picked' : ''}}" hover-class="fb-tap-row" data-id="{{item.id}}" bindtap="openSettings"
+              role="{{batchMode ? 'checkbox' : 'button'}}" aria-checked="{{item.checked}}" aria-label="{{item.label}}{{batchMode ? '，' + item.statusLabel : '入口设置'}}">
+              <view wx:if="{{batchMode}}" class="batch-check {{item.checked ? 'checked' : ''}}"></view>
               <template is="entry-icon" data="{{item}}" />
               <view class="entry-info">
                 <view class="admin-grow">
@@ -146,19 +157,23 @@
                   </view>
                   <text class="admin-meta entry-meta">{{item.meta}}</text>
                 </view>
-                <view class="entry-status status-{{item.state}}" data-id="{{item.id}}" catchtap="toggleFeature" hover-class="fb-tap-btn"
+                <view wx:if="{{batchMode}}" class="entry-status status-{{item.state}}">
+                  <view class="status-dot dot-{{item.state}}"></view>{{item.statusLabel}}
+                </view>
+                <view wx:else class="entry-status status-{{item.state}}" data-id="{{item.id}}" catchtap="toggleFeature" hover-class="fb-tap-btn"
                   role="button" aria-label="{{item.statusLabel}}，点按{{item.enabled ? '关闭' : '开启'}}{{item.label}}入口" aria-disabled="{{busy}}">
                   <view class="status-dot dot-{{item.state}}"></view>{{item.statusLabel}}
                 </view>
-                <view class="admin-chevron" aria-hidden="true"></view>
+                <view wx:if="{{!batchMode}}" class="admin-chevron" aria-hidden="true"></view>
               </view>
             </view>
           </view>
-          <text class="admin-list-end">共 {{items.length}} / {{features.length}} 个入口 · 点状态可快速开启或关闭</text>
+          <text class="admin-list-end">共 {{items.length}} / {{features.length}} 个入口 · {{batchMode ? '切换分类或搜索会保留已选项' : '点状态可快速开启或关闭'}}</text>
         </block>
       </block>
     </block>
-    <view wx:if="{{sheet}}" class="entry-mask" bindtap="closeSheet" catchtouchmove="stopPropagation">
+    <include src="./batch.wxml" />
+    <view wx:if="{{sheet && (!batchMode || sheet === 'filters')}}" class="entry-mask" bindtap="closeSheet" catchtouchmove="stopPropagation">
       <view class="entry-sheet" catchtap="stopPropagation" role="dialog" aria-modal="true">
         <view class="sheet-handle"></view>
         <view class="sheet-head">

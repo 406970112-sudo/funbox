@@ -77,7 +77,7 @@ function connect() {
         connectedBefore = true;
       } else if (message?.type === "features-changed") {
         if (message.featureId === "home-layout") refreshActiveEntries({ layoutChanged: true });
-        else invalidate(message.featureId);
+        else invalidate(Array.isArray(message.featureIds) && message.featureIds.length ? message.featureIds : message.featureId);
       }
     });
   } catch { socket = task; lost(); }

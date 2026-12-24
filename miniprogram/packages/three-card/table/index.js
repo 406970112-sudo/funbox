@@ -302,6 +302,7 @@ Page(
       }
     },
     onHide() {
+      this.stopMatchGuide();
       this.revealMatch();
       cancelTurnReminder(this);
       this.resetPeek();
@@ -334,6 +335,7 @@ Page(
       });
     },
     onUnload() {
+      this.stopMatchGuide();
       clearTimeout(this.matchTimer);
       cancelTurnReminder(this);
       this.resetPeek();
@@ -472,6 +474,8 @@ Page(
         version: this.room?.version || 0,
         action,
         requestId: requestId(),
+        ...(this.room?.match && this.room.hand ? { handNo:this.room.hand.number,
+          ...(this.room.rematch ? { poll:this.room.rematch.id } : {}) } : {}),
         ...(action === "join" || action === "sync" ? { chatAfter: 0 } : {}),
         ...fields,
       };
@@ -675,7 +679,7 @@ Page(
       const changedTurn = h && (newHand || prev.turn !== h.turn || prev.round !== h.round);
       // A second device can look at the cards without advancing the turn.
       const priceChanged = this.data.hand?.mine.seen !== patch.hand?.mine.seen;
-      if ((sheet === "raise" && priceChanged) || (sheet === "look" && !patch.hand?.warnLook)) sheet = "";
+      if ((sheet === "raise" && priceChanged) || (sheet === "look" && !patch.hand?.warnLook && !patch.hand?.lookLow)) sheet = "";
       if (
         first ||
         (!h && prev) ||
@@ -696,7 +700,7 @@ Page(
       if (newHand) this.audio?.clearActions();
       updateTurnReminder(this, patch.left, changedTurn, resuming);
       if (resetBroadcasts || room.rematch) this.deferredResult = "";
-      if (!room.match && !room.final && !wait.viewer && h?.turn === -1 && (newHand || prev?.turn !== -1)) {
+      if (!room.final && !wait.viewer && h?.turn === -1 && (newHand || prev?.turn !== -1)) {
         // Let all clients see the verdict and the pot travel before the sheet.
         const pending = notices.some((item) => item.duel || item.kind === "pot" || item.kind === "bonus");
         this.deferredResult = !room.rematch && pending ? "result" : "";
@@ -835,6 +839,7 @@ Page(
       if (current?.flare && current.key === dataset(e).key) this.broadcasts?.skip();
     },
     clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
+      this.stopMatchGuide();
       cancelTurnReminder(this);
       this.resetPeek();
       clearRecentScoreRoom(code);
@@ -1070,6 +1075,7 @@ Page(
       const { hand, wait, previousHand } = this.data;
       const sheet = dataset(e).sheet;
       if (sheet === "scores" && this.data.match) return this.showMatchScore();
+      if (sheet === "rate" && this.data.match) return this.confirmMatchSettlement();
       if (sheet === "result" && (!hand?.ended || wait.viewer)) return;
       if (sheet === "previous" && (!previousHand || !hand || hand.ended || hand.vote || wait.viewer)) return;
       if (sheet === "poll" && !hand?.vote && !wait?.invitedMe) return;
@@ -1151,11 +1157,11 @@ Page(
       if (!hand?.canLook || duel || busy || lookChecking || !left || fx?.kind === "deal" ||
           this.resuming || this.propInterrupted || Number(dataset(e).handNo) !== hand.number) return;
       if (confirm) {
-        if (sheet !== "look" || !hand.warnLook) return;
+        if (sheet !== "look" || !(hand.warnLook || hand.lookLow)) return;
         this.dismiss();
       } else {
         if (sheet) return;
-        if (hand.warnLook) {
+        if (hand.warnLook || hand.lookLow) {
           this.tapTable();
           return this.setData({ sheet: "look", moreOpen: false, chatQuickOpen: false });
         }
@@ -1169,6 +1175,7 @@ Page(
       if (this.propInterrupted) return;
       const { action } = dataset(e);
       if (action === "look") return this.requestLook(e);
+      if (this.data.match && action === "rematch" && !this.data.canSettle) return;
       if (action === "rematch" && this.data.wait?.open && this.data.wait.people.length) return this.openWaiting();
       if (action === "ready") {
         if (this.data.configNotice?.unread) return this.viewRoomConfig();
@@ -1284,6 +1291,7 @@ Page(
       const { hand, sheet, busy, exitPoll, host } = this.data;
       if (host || busy || !exitPoll || sheet !== "result" || !hand?.rematch ||
           !hand.poll.canReply || hand.poll.id !== exitPoll || this.rematchExpired()) return;
+      if (this.data.match) return this.send("respond", { poll:exitPoll, yes:false });
       return this.send("leave", { poll: exitPoll });
     },
     toggleResult(e) {
@@ -1300,7 +1308,9 @@ Page(
     player(e) {
       const id = Number(dataset(e).id);
       const person = this.data.totals.find((p) => p.id === id);
-      const details = this.room.records
+      const records = this.room?.records || this.matchRecords;
+      if (!person || !records) return;
+      const details = records
         .map((h) => {
           const item = h.players.find((p) => p.id === id);
           return item ? { ...score(item), number: h.number } : null;
@@ -1310,9 +1320,11 @@ Page(
       this.setData({ sheet: "person", personBack: this.data.sheet, person, details });
     },
     detail(e) {
-      const hand = this.room.records.find((h) => h.number === Number(dataset(e).n));
+      const hand = (this.room?.records || this.matchRecords)?.find((h) => h.number === Number(dataset(e).n));
+      if (!hand) return;
       const detail = roundDetail(hand);
-      if (hand.players.some((p) => p.id === this.data.self.id)) detail.events = hand.events;
+      const self = this.data.self || this.data.matchResult?.mine;
+      if (hand.players.some((p) => p.id === self?.id)) detail.events = hand.events;
       this.setData({ sheet: "detail", roundBack: this.data.sheet, detail });
     },
     goBack() {

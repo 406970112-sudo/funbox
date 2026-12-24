@@ -97,6 +97,24 @@ test("同一前台页面的三个 Tab 共用一次实时确认，来回切换不
   assert.equal(home.homePinnedCards[0].id, "notebook");
 });
 
+test("批量通知只发起一次复核，同步隐藏本批入口，未选入口不闪烁", async t => {
+  const a = mount(t);
+  const general = { ...mahjong, id: "general" };
+  await a.reply([notebook, mahjong, general]);
+  a.select(1);
+  const home = a.panels[0].data;
+  assert.equal(home.featureEntries.general, "visible");
+  a.sockets[0].send({ type: "features-changed", featureIds: ["mahjong", "notebook", "rewarded-ad"] });
+  assert.equal(a.checks().length, 2);
+  assert.equal(home.featureEntries.mahjong, "hidden");
+  assert.equal(home.featureEntries.notebook, "hidden");
+  assert.equal(home.featureEntries.general, "visible");
+  assert.equal(a.panels[1].data.recentTools.length, 0);
+  await a.reply([notebook, mahjong, general]);
+  assert.equal(home.featureEntries.mahjong, "visible");
+  assert.equal(home.featureEntries.notebook, "visible");
+});
+
 test("首次请求未返回就快速切换也能共享，推送立即收起所有面板入口，迟到响应不能重新开放", async t => {
   const a = mount(t);
   a.select(1);

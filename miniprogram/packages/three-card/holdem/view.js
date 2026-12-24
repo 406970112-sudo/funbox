@@ -104,7 +104,7 @@ function project(room) {
     const skipped = poll.declined || [];
     vote = { id: poll.id, canReply: !yes.includes(memberId) && !skipped.includes(memberId) &&
       (!viewer || invited.includes(memberId)),
-      people: [...members, ...waiting.filter(p => invited.includes(p.id))].map(p => ({
+      people: [...members.filter(p=>!room.match?.players[p.id]?.exit), ...waiting.filter(p => invited.includes(p.id))].map(p => ({
         id: p.id, name: p.name, state: yes.includes(p.id) ? "已同意" : skipped.includes(p.id) ? "继续候补" : "待回应",
         guest: invited.includes(p.id), yes: yes.includes(p.id),
       })),

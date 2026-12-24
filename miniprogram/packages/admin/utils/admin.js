@@ -17,7 +17,7 @@ const PERMISSIONS = [
   { id: "templates.publish", label: "发布模板", hint: "复核并发布最新草稿" },
   { id: "users.read", label: "查看用户", hint: "检索账号与查看身份变更记录" },
   { id: "users.role", label: "调整会员", hint: "修改普通/VIP/SVIP 身份（自动包含查看用户）" },
-  { id: "users.points", label: "积分管理", hint: "查看其他账号的积分流水、充值或扣除积分（自动包含查看用户）" },
+  { id: "users.points", label: "积分管理", hint: "可向全体用户批量给分，查看其他账号的积分流水、充值或扣除积分（自动包含查看用户）" },
   { id: "feedback.manage", label: "处理反馈", hint: "查看反馈详情、截图并回复用户" },
   { id: "features.manage", label: "管理功能入口", hint: "控制入口、人群与维护开关，配置广告奖励，发布默认主题" },
 ];
@@ -50,6 +50,9 @@ const ERRORS = {
   points_topup_invalid: "请核对积分数量和备注，扣除时需填写原因。",
   points_topup_self: "不能管理自己的积分。",
   points_topup_conflict: "这笔调整的内容已变更，请核对积分流水。",
+  points_batch_changed: "人数或日期已变化，请重新核对发放信息。",
+  points_batch_repeated: "已有相同分值的发放记录，请核对后再决定是否发放。",
+  points_batch_missing: "找不到这笔发放记录。",
   points_insufficient: "积分不足，请下拉刷新核对余额。",
   points_balance_changed: "余额已变化，请下拉刷新后重新确认。",
   role_changed: "该用户的身份已更新，请刷新后重试。",

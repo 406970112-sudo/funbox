@@ -94,6 +94,9 @@ adminPage({
     ]);
     if (!active()) return;
     this.applyUser(account.user, session);
+    if (points && !this.data.ready && this.pageOptions.panel === "ledger") {
+      this.setData({ pointsPanel: "ledger" });
+    }
     this.setData({ canManagePoints, points, ledger: null, ledgerPages: [0],
       amountError: this.data.amount && points ? amountError(this.data.amount, this.data.deduct, points.balance) : "",
     });

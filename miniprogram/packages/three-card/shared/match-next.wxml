@@ -1,3 +1,0 @@
-<button class="soft" data-sheet="result" bindtap="open">{{holdem ? '本手' : '本局'}}结果</button>
-<button class="danger" bindtap="leaveMatch" disabled="{{busy}}">退赛</button>
-<button class="primary" disabled="{{busy || matchWait}}" bindtap="nextMatch">下一{{holdem ? '手' : '局'}}{{matchWait ? ' ' + matchWait + 's' : ''}}</button>

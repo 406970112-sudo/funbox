@@ -853,3 +853,60 @@ test("全部动作和组合在 Canvas 2D 逐帧执行，覆盖图片未下载、
   }
   assert.equal(pics.size,6);
 });
+
+test("积分赛互动按桌上可用分支付，扣除已下注，收藏到账和道具回执刷新余额",async t=>{
+  const {c,page,storage,g}=mount(t);
+  await c.refresh();signedIn(c,storage,0);
+  g.version=1;
+  g.matchId=1;
+  g.match={players:{1:{balance:10}}};
+  g.hand.players=[{id:1,paid:4},{id:2,paid:2}];
+  page.updateProps();c.open(1);
+  assert.equal(c.data.balance,6);
+  assert.equal(c.data.tablePoints,true);
+  g.version=2;
+  g.match.players[1].balance=510;
+  page.updateProps();
+  assert.equal(c.data.balance,506);
+  page.api.send=async ()=>({balance:505,roomVersion:3,messages:[]});
+  let syncs=0;
+  page.sync=()=>{syncs++};
+  await c.sendCard(c.data.list.find(p=>p.id==="tomato"));
+  assert.equal(syncs,1);
+  assert.equal(c.data.balance,505);
+  page.updateProps();
+  assert.equal(c.data.balance,505);
+  assert.equal(c.cat.balance,0);
+  g.version=3;
+  g.match.players[1].balance=509;
+  page.updateProps();
+  assert.equal(c.data.balance,505);
+  g.version=4;
+  g.match.players[1].balance=4;
+  page.updateProps();
+  assert.equal(c.data.balance,0);
+  assert.ok(c.data.quick.some(p=>!P.price(p)));
+});
+
+test("同号新积分房不应用上桌迟到的道具扣款，永久解锁仍校验账户余额",async t=>{
+  const {c,page,storage,g}=mount(t);
+  Object.assign(g,{chatId:"old",version:3,matchId:1,match:{players:{1:{balance:30}}}});
+  g.hand.players=[{id:1,paid:5},{id:2,paid:3}];
+  page.updateProps();
+  await c.refresh();signedIn(c,storage,0);
+  c.open(1);
+  const pay=P.payment({...c.data,chosen:{locked:true,unlockPrice:5,usePrice:1}});
+  assert.ok(pay.short);
+  assert.match(pay.detail,/账户积分/);
+  let finish;
+  page.api.send=()=>new Promise(resolve=>{finish=resolve;});
+  let syncs=0;
+  page.sync=()=>{syncs++;};
+  const sending=c.sendCard(c.data.list.find(p=>p.id==="tomato"));
+  page.room={...g,chatId:"new",version:1,match:{players:{1:{balance:100}}}};
+  page.updateProps();
+  finish({balance:24,roomVersion:4,messages:[]});
+  await sending;
+  assert.equal(c.data.balance,95);
+  assert.equal(syncs,0);
+});

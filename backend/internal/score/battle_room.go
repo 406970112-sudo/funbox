@@ -102,6 +102,7 @@ type BattleState struct {
 // are persisted together in a single versioned SQLite row.
 type battleRoom struct {
 	BattleState
+	Exits    matchExits `json:",omitempty"`
 	Actors   []string
 	Watchers []battleWatcher `json:",omitempty"`
 
@@ -186,6 +187,16 @@ func (h *BattleHand) visibleCards(viewer int) []bool {
 	return visible
 }
 
+func (r *battleRoom) exitView(id int, now int64) BattleView {
+	m := r.Exits.view(r.Match, id)
+	state := BattleState{
+		Code: r.Code, Title: r.Title, Version: r.Version, Match: m,
+		Cap: r.Cap, BetRule: r.BetRule, Limit: r.Limit,
+		Records: r.Records[:min(len(r.Records), m.Players[id].ExitHand)],
+	}
+	return BattleView{BattleState: state, Me: -1, MatchID: id, Now: now}
+}
+
 func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 	if (i < 0 && watcher < 0) || r.Closed || (watcher >= 0 && r.Final != nil) {
 		return BattleView{BattleState: BattleState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
@@ -193,7 +204,11 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 	v := BattleView{BattleState: r.BattleState, Me: i, Now: now, WaitBase: r.WaitBase}
 	if r.Match != nil && i >= 0 {
 		v.MatchID = r.Members[i].ID
-		if r.Match.exited(v.MatchID) || r.Match.Done {
+		if r.Match.exited(v.MatchID) {
+			return r.exitView(v.MatchID, now)
+		}
+		v.Match = r.Match.visible(v.MatchID)
+		if r.Match.Done {
 			v.Hand = nil
 			return v
 		}
@@ -440,6 +455,12 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 	if r.Final != nil || r.Closed {
 		return ErrInvalidState
 	}
+	if r.Match != nil && r.Hand != nil {
+		switch c.Action {
+		case "rematch", "respond", "cancelRematch", "settle", "leave":
+			return r.matchCommand(i, c, now)
+		}
+	}
 	// Another player's acceptance advances the version, but not the invitation.
 	rematchExit := c.Action == "leave" && c.Poll != 0
 	// A look can cross a bet or turn change only when explicitly bound to this deal.
@@ -450,8 +471,6 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 	}
 	if r.Match != nil && r.Hand != nil {
 		switch c.Action {
-		case "next", "leave":
-			return r.matchCommand(i, c.Action, now)
 		case "look", "fold", "call", "compare", "raise", "propose", "vote":
 			if p := r.Match.Players[r.Members[i].ID]; p.Exit != "" || p.Leaving {
 				return ErrForbidden
@@ -717,6 +736,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				return empty, nil, ErrRoomNotFound
 			}
 			i := slices.Index(r.Actors, actor)
+			if id := r.DepartedIDs[actor]; r.Match.exited(id) {
+				return r.exitView(id, now), nil, nil
+			}
 			if i < 0 {
 				return empty, nil, ErrForbidden
 			}
@@ -725,7 +747,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	}
 	i, watcher := slices.Index(r.Actors, actor), r.watcher(actor)
 	if id := r.DepartedIDs[actor]; r.Match.exited(id) && (c.Action == "sync" || replay) {
-		return BattleView{BattleState: BattleState{Code: r.Code, Title: r.Title, Version: r.Version, Match: r.Match}, Me: -1, MatchID: id, Now: now}, nil, nil
+		return r.exitView(id, now), nil, nil
 	}
 	if i < 0 && c.Action == "sync" && c.Invite != "" && r.Match != nil && len(r.Members) > 0 {
 		if r.Hand != nil || r.Closed || r.Final != nil {
@@ -749,7 +771,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		formerSeats = slices.Clone(r.Actors)
 	}
 	beforeHands := len(r.Records)
-	changed := r.expire(now)
+	changed, err := r.advanceDeadlines(now)
+	if err != nil {
+		return empty, nil, err
+	}
 	if changed {
 		r.WaitBase = 0
 		r.Version++
@@ -767,7 +792,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	var commandErr error
 	// A fresh join may itself trigger the rematch timeout. It still has to
 	// pass normal admission checks. Never replay a late move on a new seat.
-	rejoining := c.Action == "join" && r.DepartedIDs[actor] != 0
+	rejoining := c.Action == "join" && r.DepartedIDs[actor] != 0 && r.Match == nil
 	if (!removed || rejoining) && !replay && c.Action != "sync" {
 		if c.Action == "join" {
 			if r.Closed || r.Final != nil {
@@ -848,7 +873,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 	}
 	i = slices.Index(r.Actors, actor)
-	if i >= 0 && !r.Closed && r.Final == nil && c.LookupAvatarPreset != nil {
+	if i >= 0 && !r.Closed && r.Final == nil && !r.Match.exited(r.Members[i].ID) && c.LookupAvatarPreset != nil {
 		profileChanged, err := r.refreshAvatars(ctx, tx, i, c)
 		if err != nil {
 			return empty, nil, err
@@ -886,6 +911,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 	}
 	view := r.roomView(i, r.watcher(actor), now)
+	if id := r.DepartedIDs[actor]; r.Match.exited(id) {
+		view = r.exitView(id, now)
+	}
 	if view.Left {
 		_, view.Kicked = r.Removed[actor]
 	}
@@ -920,8 +948,12 @@ func (r *battleRoom) persist(ctx context.Context, tx *sql.Tx, now int64) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at,idle_until_ms) VALUES(?,NULLIF(?,''),?,?,NULLIF(?,0))
-    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at, idle_until_ms=excluded.idle_until_ms`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds(), r.IdleUntil)
+	var matchPollDue any
+	if r.Match != nil && r.Continue != nil {
+		matchPollDue = r.Continue.Deadline
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at,idle_until_ms,match_poll_ms) VALUES(?,NULLIF(?,''),?,?,NULLIF(?,0),?)
+    ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at, idle_until_ms=excluded.idle_until_ms,match_poll_ms=excluded.match_poll_ms`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds(), r.IdleUntil, matchPollDue)
 	if err != nil {
 		return err
 	}

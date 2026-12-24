@@ -1,0 +1,99 @@
+@import "../shared.wxss";
+@import "./gift.wxss";
+
+.history {
+  height: 64rpx;
+  background: #fff;
+  gap: 9rpx;
+  font-size: 24rpx;
+}
+.clock {
+  width: 30rpx;
+  height: 30rpx;
+  border: 3rpx solid;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.clock::before {
+  content: "";
+  display: block;
+  width: 8rpx;
+  height: 10rpx;
+  border: solid;
+  border-width: 0 0 3rpx 3rpx;
+  margin: 4rpx 0 0 10rpx;
+  transform: skewY(24deg);
+}
+.estimate { overflow: hidden; }
+.totals {
+  position: relative;
+  padding: 30rpx 32rpx 26rpx;
+  background: radial-gradient(ellipse 58% 145% at 91% 12%, #dbe9ff, #ebf3ff 48%, transparent 98%), linear-gradient(120deg,#fff,#f6f9ff);
+}
+.total-label { font-size: 25rpx; color: var(--fb-ink-secondary); font-weight: 650; }
+.sum { margin: 2rpx 0 7rpx; color: var(--fb-primary); font-size: 25rpx; line-height: 1.21; font-weight: 700; }
+.sum text { font-size: 68rpx; letter-spacing: -2rpx; font-weight: 800; margin-right: 10rpx; font-family: -apple-system, sans-serif; }
+.long .sum text { font-size: 49rpx; }
+.compact-sum .sum text { font-size: 38rpx; }
+.long .points-gift { transform: translateY(-50%) scale(.85); transform-origin: right center; }
+.totals .admin-muted { font-size: 23rpx; }
+.scope { padding: 22rpx 32rpx; border-top: 1rpx solid var(--fb-line); }
+.scope > text, .blue { color: var(--fb-primary); font-weight: 750; font-size: 26rpx; }
+.scope .admin-chevron { transform: rotate(135deg); margin-top: -6rpx; }
+.scope .up { transform: rotate(-45deg); margin-top: 6rpx; }
+.breakdown { margin: 0 32rpx; padding: 12rpx 0 24rpx; border-top: 1rpx solid var(--fb-line); }
+.breakdown .admin-split { padding: 9rpx 0; font-size: 24rpx; }
+.form { padding: 30rpx 32rpx 32rpx; }
+.form .admin-meta { display: inline; font-weight: 400; }
+.form .admin-input, .form .admin-pill-grid, .form .admin-quick-row { margin-top: 16rpx; }
+.quantity { height: 96rpx; color: var(--fb-muted); }
+.quantity input { height: 90rpx; color: var(--fb-ink); font-weight: 750; font-size: 42rpx; }
+.quantity .admin-placeholder { font-size: 28rpx; }
+.admin-choice-pill, .admin-quick-chip { flex: 1; padding: 0; height: 64rpx; }
+.memo-label { margin-top: 28rpx; padding-top: 28rpx; border-top: 1rpx solid var(--fb-line); }
+.admin-quick-chip { height: 52rpx; }
+.selected { background: var(--fb-primary-soft); color: var(--fb-primary); border-color: #d3e1ff; }
+.review, .actions { margin-top: 14rpx; }
+.foot { text-align: center; }
+.mask {
+  position: fixed;
+  z-index: 40;
+  top: 0; bottom: 0; left: 0; right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0,0,0,.48);
+}
+.dialog { width: 610rpx; border-radius: 28rpx; background: #fff; overflow: hidden; color: #121212; }
+.body { padding: 48rpx 44rpx 36rpx; max-height: 63vh; overflow-y: auto; }
+.question { margin-bottom: 26rpx; font-size: 34rpx; font-weight: 600; text-align: center; }
+.warning { padding: 14rpx; margin-bottom: 16rpx; border-radius: 16rpx; background: #fff2e2; color: #a65712; font-size: 24rpx; overflow-wrap: anywhere; }
+.pair { display: flex; align-items: baseline; justify-content: space-between; gap: 24rpx; padding: 12rpx 0; }
+.pair text:first-child { flex-shrink: 0; color: var(--fb-muted); }
+.pair text:last-child { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.body .foot { margin-top: 22rpx; }
+.answers { display: flex; border-top: 1rpx solid #ededed; }
+.answers button { flex: 1; padding: 0; background: #fff; font-size: 32rpx; font-weight: 600; border-radius: 0; line-height: 102rpx; }
+.answers button + button { border-left: 1rpx solid #ededed; color: var(--fb-primary); }
+.record { padding: 28rpx; }
+.subtotal { margin-top: 22rpx; padding-top: 20rpx; border-top: 1rpx solid var(--fb-line); font-size: 24rpx; }
+.subtotal .blue { font-size: 30rpx; }
+.receipt { padding: 8rpx 32rpx; }
+.receipt .pair { padding: 16rpx 0; font-size: 25rpx; }
+.receipt .pair + .pair { border-top: 1rpx solid var(--fb-line); }
+.success { padding: 40rpx 0 28rpx; text-align: center; }
+.success .admin-heading { font-size: 35rpx; }
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 98rpx;
+  height: 98rpx;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(145deg, #42c997, #1ba277);
+  box-shadow: 0 0 0 11rpx #e4f7ef;
+  margin: 0 auto 24rpx;
+}
+.check .admin-tick { width: 42rpx; height: 22rpx; border-width: 0 0 6rpx 6rpx; transform: rotate(-45deg) translate(6%, -13%); }
+.actions button { flex: 1; }

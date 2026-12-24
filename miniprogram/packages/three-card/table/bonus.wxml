@@ -5,7 +5,7 @@
   <view wx:if="{{notice.flare && !motionClass && !sheet && mode !== 'final'}}"
     class="bonus-show bonus-{{notice.flare.tier}}" style="{{notice.flare.style}}"
     catchtouchmove="noop" catchtap="skipBonus" bindanimationend="onBonusEnd" data-key="{{notice.key}}" aria-live="polite"
-    aria-label="{{notice.name}}获得{{notice.bonus}}喜钱，共{{notice.amount}}分，其余{{notice.flare.count}}人各付{{notice.flare.each}}分。轻触跳过">
+    aria-label="{{notice.name}}获得{{notice.bonus}}喜钱，共{{notice.amount}}分，{{notice.flare.varied ? '按实际余额支付' : '其余' + notice.flare.count + '人各付' + notice.flare.each + '分'}}。轻触跳过">
     <view class="bonus-shade"/>
     <view class="bonus-stage" aria-hidden="true">
       <view class="bonus-rays" aria-hidden="true"/>
@@ -56,7 +56,8 @@
           </view></view>
           <text>分</text>
         </view>
-        <view class="bonus-each">其余 {{notice.flare.count}} 人各付 {{notice.flare.each}} 分</view>
+        <view wx:if="{{notice.flare.varied}}" class="bonus-each">按实际余额支付</view>
+        <view wx:else class="bonus-each">其余 {{notice.flare.count}} 人各付 {{notice.flare.each}} 分</view>
       </view>
       <view wx:for="{{notice.flare.flights}}" wx:key="seat" class="bonus-token" style="{{item.style}}">
         <view class="bonus-chip {{!item.face ? 'custom-chip' : ''}}">

@@ -62,7 +62,7 @@ func TestMiniFeatureEventsReleaseBackloggedClients(t *testing.T) {
 	slow, fast := h.subscribe(), h.subscribe()
 	for i := 0; i <= cap(slow); i++ {
 		h.notify("mahjong")
-		if <-fast != "mahjong" {
+		if (<-fast).FeatureID != "mahjong" {
 			t.Fatal("slow client delayed an active one")
 		}
 	}

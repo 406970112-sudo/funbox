@@ -176,6 +176,7 @@ function handResult(h) {
     .filter(e => e.kind === "bonus" && e.amount > 0 && h.players[e.seat] && h.players.length > 1)
     .map(e => ({
       kind: e.bonus, name: h.players[e.seat].name, amount: e.amount, each: e.amount / (h.players.length - 1),
+      ...(e.payments ? { varied: true } : {}),
     }));
   result.transfers = result.bonuses.filter(e => e.kind === "transfer");
   return result;
@@ -253,7 +254,8 @@ function project(room) {
     cards: cards(p.cards),
     balance: (settledNet.get(p.id) || 0) + (ended ? 0 : p.net),
     acting: !h.vote && h.turn === i,
-    status: poll && !(h.vote && p.out) ? pollStatus(poll, i, rematch) : p.out || p.last,
+    status: rematch && room.match?.players[p.id]?.exit ? "已离开" :
+      poll && !(h.vote && p.out) ? pollStatus(poll, i, rematch) : p.out || p.last,
   }));
   const mine = wait.viewer ? { i: -1, seen: false, acting: false, out: "" } : players[me];
   mine.tier = mine.kind === "豹子" || mine.kind === "顺金" ? "gold" : mine.kind === "金花" ? "jade" : "";
@@ -274,7 +276,7 @@ function project(room) {
   const dealer = Math.max(0, players.findIndex((player) => player.id === dealerId));
   const prepared = rematch ? wait.nextSeats.filter(p => p.ready).map(p => ({ ...p, status: "已准备" })) : [];
   const guests = wait.invited.concat(prepared);
-  const responders = rematch ? players.concat(guests) : active;
+  const responders = rematch ? players.filter(p=>!room.match?.players[p.id]?.exit).concat(guests) : active;
   data.hand = {
     number: h.number,
     dealer,
@@ -294,7 +296,8 @@ function project(room) {
     players,
     ...bets,
     canLook,
-    warnLook: !room.match && canLook && h.round === 1 && !mine.eligible,
+    warnLook: canLook && h.round === 1 && !mine.eligible,
+    lookLow: canLook && available !== null && available < bets.seenCost,
     canCompare,
     canVote: canCompare && !h.choosing && bets.capped && !h.proposed && capRound < 10,
     proposed: h.proposed,

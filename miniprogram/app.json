@@ -111,6 +111,7 @@
         "props/index",
         "templates/index",
         "users/index",
+        "points-batch/index",
         "user/index",
         "feedback/index",
         "feedback-detail/index",

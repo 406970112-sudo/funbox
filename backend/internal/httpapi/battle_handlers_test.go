@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -160,7 +161,7 @@ func TestBattleHTTP(t *testing.T) {
 	other := play(b, sync)
 	if len(start.Hand.Events) != 1 || len(seen.Hand.Events) != 2 || len(other.Hand.Events) != 2 ||
 		start.Hand.Events[0].At != start.Now || seen.Hand.Events[1].At != seen.Now ||
-		other.Hand.Events[0] != start.Hand.Events[0] || other.Hand.Events[1] != seen.Hand.Events[1] {
+		!reflect.DeepEqual(other.Hand.Events[0], start.Hand.Events[0]) || !reflect.DeepEqual(other.Hand.Events[1], seen.Hand.Events[1]) {
 		t.Fatal("actor and subscriber must receive the same timestamped deal and look events")
 	}
 	if len(seen.Hand.Players[0].Cards) != 3 || !other.Hand.Players[0].Seen || len(other.Hand.Players[0].Cards) > 0 || other.Hand.Deadline != seen.Hand.Deadline {

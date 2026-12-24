@@ -386,13 +386,12 @@
           <view class="tiny" wx:if="{{fx.opening || fx.comparing}}">不再扣分</view>
           <view class="tiny" wx:elif="{{duel}}">{{hand.choosing ? '比牌已扣 ' + hand.cost + ' 分' : '同牌时你出局'}}</view>
           <view class="tiny cap-last" wx:elif="{{!hand.ended && hand.capRound >= 9}}">{{hand.capRound === 10 ? '本轮结束开牌' : '还剩两轮'}}</view>
-          <view wx:elif="{{match && !hand.ended}}" class="tiny">{{matchMine.leaving ? '本局结束后离场' : hand.shortBy ? '积分不足，仅可弃牌' : '积分赛'}}</view>
+          <view wx:elif="{{match && !hand.ended}}" class="tiny">{{matchMine.leaving ? '本局结束后离场' : hand.shortBy && !hand.mine.out ? '积分不足，仅可弃牌' : hand.mine.eligible ? '已有喜钱资格' : hand.mine.seen || hand.mine.out ? '无喜钱资格' : '闷首轮享喜钱'}}</view>
           <view class="tiny" wx:elif="{{!hand.ended}}">{{hand.mine.eligible ? (hand.round === 1 ? '已有喜钱资格' : '已闷一轮') : hand.mine.seen || hand.mine.out ? '无喜钱资格' : '闷首轮享喜钱'}}</view>
         </view>
       </view>
       <view class="rail {{hand.mine.acting || hand.vote ? 'timed' : ''}}"><view wx:if="{{hand.mine.acting || hand.vote}}" style="width:{{progress}}%"/></view>
-      <view wx:if="{{match && hand.ended}}" class="actions"><include src="../shared/match-next.wxml"/></view>
-      <button wx:elif="{{(hand.autoShow && !fx.reveal) || fx.comparing}}" class="soft" data-sheet="history" bindtap="open" hover-class="table-pressed">{{hand.activeCount}} 人{{fx.comparing ? '参与比牌' : '同时亮牌'}} · 查看记录</button>
+      <button wx:if="{{(hand.autoShow && !fx.reveal) || fx.comparing}}" class="soft" data-sheet="history" bindtap="open" hover-class="table-pressed">{{hand.activeCount}} 人{{fx.comparing ? '参与比牌' : '同时亮牌'}} · 查看记录</button>
       <button wx:elif="{{hand.ended && !fx.finished && !hand.rematch}}" class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">查看本局结果</button>
       <view class="actions" wx:elif="{{hand.ended}}">
         <button class="soft" data-sheet="result" bindtap="open" hover-class="table-pressed" hover-start-time="0" hover-stay-time="100">本局结果</button>

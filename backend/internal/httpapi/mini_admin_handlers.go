@@ -30,6 +30,11 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/session", "", api.handleMiniAdminSession)
 	register("GET /api/v1/mini-admin/summary", "", api.handleMiniAdminSummary)
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
+	register("GET /api/v1/mini-admin/points-batches/preview", miniadmin.UsersPoints, api.previewPointsBatch)
+	register("POST /api/v1/mini-admin/points-batches", miniadmin.UsersPoints, api.creditPointsBatch)
+	register("GET /api/v1/mini-admin/points-batches", miniadmin.UsersPoints, api.listPointsBatches)
+	register("GET /api/v1/mini-admin/points-batches/{batchID}", miniadmin.UsersPoints, api.getPointsBatch)
+	register("GET /api/v1/mini-admin/points-batches/{batchID}/users", miniadmin.UsersPoints, api.handleAdminUsers)
 	register("GET /api/v1/mini-admin/users/{userID}", miniadmin.UsersRead, api.handleAdminUser)
 	register("GET /api/v1/mini-admin/users/{userID}/points", miniadmin.UsersPoints, api.handleMiniAdminPoints)
 	register("GET /api/v1/mini-admin/users/{userID}/points/ledger", miniadmin.UsersPoints, api.handleMiniAdminPointsLedger)
@@ -42,6 +47,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/feedback/{feedbackID}/images/{imageID}", miniadmin.FeedbackManage, api.handleFeedbackImage)
 	register("PUT /api/v1/mini-admin/home-layout", miniadmin.FeaturesManage, api.handleUpdateHomeLayout)
 	register("GET /api/v1/mini-admin/features", miniadmin.FeaturesManage, api.handleMiniFeatures)
+	register("PUT /api/v1/mini-admin/features/batch", miniadmin.FeaturesManage, api.handleBatchFeatureSwitches)
 	register("PUT /api/v1/mini-admin/features/{featureID}", miniadmin.FeaturesManage, api.handleUpdateMiniFeature)
 	register("GET /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleMiniAdminTheme)
 	register("PUT /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleUpdateMiniTheme)
@@ -111,6 +117,12 @@ func (s *Server) handleMiniAdminPointsLedger(w http.ResponseWriter, r *http.Requ
 
 func writePointsResult(w http.ResponseWriter, result any, err error) {
 	switch {
+	case errors.Is(err, miniadmin.ErrBatchChanged):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "points_batch_changed"})
+	case errors.Is(err, miniadmin.ErrBatchRepeated):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "points_batch_repeated"})
+	case errors.Is(err, miniadmin.ErrBatchMissing):
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "points_batch_missing"})
 	case errors.Is(err, miniadmin.ErrLedgerQuery):
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "points_ledger_invalid"})
 	case errors.Is(err, miniadmin.ErrInsufficient):
@@ -418,6 +430,36 @@ func publicFeatures(ctx context.Context, store *miniadmin.Store) ([]miniadmin.Fe
 		features[i].RewardedAd = nil
 	}
 	return features, err
+}
+
+func (s *Server) handleBatchFeatureSwitches(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Enabled *bool                           `json:"enabled"`
+		Items   []miniadmin.FeatureSwitchTarget `json:"items"`
+		Undo    bool                            `json:"undo"`
+	}
+	if err := decodeJSONBody(r, &body); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	if body.Enabled == nil {
+		writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
+		return
+	}
+	operator, _ := authenticatedUserFromContext(r.Context())
+	changed, err := s.authService.MiniAdmin().SetFeatureSwitches(r.Context(), operator.ID, body.Items, *body.Enabled, body.Undo)
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
+	if len(changed) > 0 {
+		ids := make([]string, len(changed))
+		for i, feature := range changed {
+			ids[i] = feature.ID
+		}
+		s.featureEvents.notify(ids...)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"features": changed})
 }
 
 func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request) {

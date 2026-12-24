@@ -133,13 +133,14 @@ func (r *holdemRoom) view(actor string, now int64) HoldemView {
 	v := HoldemView{RoomID: r.ID, Code: r.Code, Version: r.Version, Now: now, Me: -1}
 	m := r.People[id]
 	if r.Match != nil && r.Match.Players[id] != nil {
-		v.Match = r.Match
+		v.Match = r.Exits.view(r.Match, id)
 		v.MatchID = id
 		if r.Match.exited(id) {
 			v.Title = r.Title
+			v.Limit, v.Rules = r.Limit, r.Rules
 			v.MemberID = id
 			v.Phase = "settled"
-			v.Completed = r.Completed
+			v.Completed = v.Match.Players[id].ExitHand
 			return v
 		}
 	}
@@ -233,7 +234,7 @@ func (r *holdemRoom) history(ctx context.Context, tx *sql.Tx, actor string, c Ho
 	if id == 0 {
 		return HoldemView{}, ErrForbidden
 	}
-	inSeat := slices.Contains(r.Seats, id)
+	inSeat := slices.Contains(r.Seats, id) && !r.Match.exited(id)
 	if (!inSeat || r.Final != nil) && r.People[id].Count == 0 {
 		return HoldemView{}, ErrForbidden
 	}
@@ -243,6 +244,12 @@ func (r *holdemRoom) history(ctx context.Context, tx *sql.Tx, actor string, c Ho
 	if c.Action == "statement" {
 		if !inSeat && r.Final == nil {
 			return HoldemView{}, ErrForbidden
+		}
+		if r.Match != nil && r.Final != nil {
+			// Departed players can only reopen their frozen exit standings.
+			v = r.view(actor, now)
+			v.Statement = v.Final
+			return v, nil
 		}
 		v.Statement = r.Final
 		if v.Statement == nil {

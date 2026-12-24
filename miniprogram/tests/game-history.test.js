@@ -513,3 +513,26 @@ test("旧混合存储在写入任一棋种后仍能读取，各自保留最近�
   assert.equal(records[99].finishedAt,104);
   assert.equal(records.at(-1).finishedAt,3);
 });
+
+test("积分赛归档沿用离场时剩余积分名次，隐藏金币换算和流向", async () => {
+  accessToken = "points-match-history";
+  const page = createPage({ activeGame: "games", reduceMotion: true });
+  const details = { memberId: 2, completed: 1, pointsMatch: true, exit: "timeout", cents: 0,
+    rows: [
+      { id: 2, name: "小李", rank: 1, count: 1, wins: 0, net: -3, bonus: -2, amount: 0 },
+      { id: 1, name: "小林", rank: 2, count: 1, wins: 1, net: 3, bonus: 2, amount: 0 },
+    ] };
+  gameResponse = { total: 1, wins: 0, losses: 1, draws: 0, matches: [
+    { gameType: "three-card", id: 94, finishedAt: Date.now(), durationMs: 1000,
+      outcome: "loss", opponent: "好友桌", reason: "points", details },
+  ] };
+  await page.loadPage(1);
+  const [item] = page.data.matches;
+  assert.match(item.ended, /积分赛.*超时/);
+  assert.equal(item.amountText, "第 1 名");
+  assert.equal(item.statement.pointsMatch, true);
+  assert.equal(item.statement.exited, true);
+  assert.equal(item.statement.rows[1].amountText, "第 2 名");
+  assert.equal(item.statement.rows[1].bonusText, "+2");
+  assert.doesNotMatch(JSON.stringify(item), /金币/);
+});

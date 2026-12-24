@@ -50,11 +50,12 @@ type Store struct {
 }
 
 type ListOptions struct {
-	Limit    int
-	Offset   int
-	Query    string
-	Role     roles.Role
-	SearchID bool
+	PointsBatchID int64
+	Limit         int
+	Offset        int
+	Query         string
+	Role          roles.Role
+	SearchID      bool
 }
 
 type ListResult struct {
@@ -316,6 +317,10 @@ func (s *Store) List(ctx context.Context, options ListOptions) (ListResult, erro
 
 	clauses := make([]string, 0, 2)
 	args := make([]any, 0, 4)
+	if options.PointsBatchID > 0 {
+		clauses = append(clauses, `id IN (SELECT user_id FROM mini_points_topups WHERE batch_id=?)`)
+		args = append(args, options.PointsBatchID)
+	}
 	if query := strings.TrimSpace(options.Query); query != "" {
 		pattern := "%" + query + "%"
 		if options.SearchID {

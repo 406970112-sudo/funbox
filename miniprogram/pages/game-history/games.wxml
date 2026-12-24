@@ -52,7 +52,10 @@
         </view>
       </view>
       <view wx:if="{{item.statement && replay && replay.id === item.id}}" class="replay battle-statement">
-        <view class="game-row statement-title"><text>全桌结算 · {{item.statement.completed}} 局</text><text>每分 {{item.statement.rateText}}</text></view>
+        <view class="game-row statement-title">
+          <text>{{item.statement.exited ? '离桌时排名' : '全桌结算'}} · {{item.statement.completed}} 局</text>
+          <text wx:if="{{!item.statement.pointsMatch}}">每分 {{item.statement.rateText}}</text>
+        </view>
         <view wx:if="{{item.statement.excluded}}" class="game-meta">第 {{item.statement.excluded}} 局未完成，未计入结算</view>
         <view wx:for="{{item.statement.rows}}" wx:for-item="player" wx:key="id" class="statement-player">
           <view class="game-row">
@@ -65,7 +68,7 @@
         <view wx:for="{{item.statement.transfers}}" wx:for-item="flow" wx:key="index" class="game-row statement-flow">
           <text class="statement-name">{{flow.fromName}} → {{flow.toName}}</text><text class="statement-value">{{flow.amountText}}</text>
         </view>
-        <view class="game-time">金币换算仅供核对</view>
+        <view class="game-time">{{item.statement.pointsMatch ? '按剩余积分排名，同分并列' : '金币换算仅供核对'}}</view>
       </view>
       <view wx:elif="{{replay && replay.id === item.id}}" class="replay">
         <block wx:if="{{item.gameType === 'xiangqi'}}">

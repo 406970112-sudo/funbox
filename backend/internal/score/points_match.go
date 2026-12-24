@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+
+	"my-first-expo-app/backend/internal/miniadmin"
 )
 
 const (
-	matchMinimum = 10
-	matchHands   = 10
-	matchPauseMS = 4200
+	matchMinimum  = 10
+	matchHands    = 10
+	matchInviteMS = 30000
 )
 
 var (
@@ -23,21 +25,26 @@ var (
 // User IDs and the room's wallet reservations stay server-side.
 type MatchPlayer struct {
 	BattleSeat
-	LastPaid  int    `json:"lastPaid"`
-	LastAward int    `json:"lastAward"`
-	Initial   int    `json:"initial"`
-	Balance   int    `json:"balance"`
-	Leaving   bool   `json:"leaving,omitempty"`
-	Exit      string `json:"exit,omitempty"`
-	ExitHand  int    `json:"exitHand,omitempty"`
-	Settled   bool   `json:"settled,omitempty"`
+	LastPaid  int           `json:"lastPaid"`
+	LastAward int           `json:"lastAward"`
+	LastBonus int           `json:"lastBonus,omitempty"`
+	Bonus     int           `json:"bonus,omitempty"`
+	Initial   int           `json:"initial"`
+	Balance   int           `json:"balance"`
+	Reward    int           `json:"reward"`
+	Spent     int           `json:"spent"`
+	Charges   []MatchCharge `json:"charges,omitempty"`
+	Leaving   bool          `json:"leaving,omitempty"`
+	Exit      string        `json:"exit,omitempty"`
+	ExitHand  int           `json:"exitHand,omitempty"`
+	ExitRank  int           `json:"exitRank,omitempty"`
+	Settled   bool          `json:"settled,omitempty"`
 }
 
 type PointsMatch struct {
 	Players   map[int]*MatchPlayer `json:"players"`
 	Completed int                  `json:"completed"`
 	Done      bool                 `json:"done,omitempty"`
-	NextAt    int64                `json:"nextAt,omitempty"`
 }
 
 func newPointsMatch() *PointsMatch { return &PointsMatch{Players: map[int]*MatchPlayer{}} }
@@ -59,23 +66,32 @@ func (m *PointsMatch) active() int {
 	}
 	return n
 }
-func (m *PointsMatch) exit(id int) {
+func (m *PointsMatch) exit(id int, reason string) {
 	p := m.Players[id]
 	p.Leaving = false
-	p.Exit = "leave"
+	p.Exit = reason
 	if p.Balance == 0 {
 		p.Exit = "out"
 	}
 	p.ExitHand = m.Completed
+	p.ExitRank = m.rank(id)
 }
-func (m *PointsMatch) finish(now int64) {
+func (m *PointsMatch) rank(id int) int {
+	rank := 1
+	for _, other := range m.Players {
+		if other.Balance > m.Players[id].Balance {
+			rank++
+		}
+	}
+	return rank
+}
+func (m *PointsMatch) finish() {
 	m.Completed++
 	for id, p := range m.Players {
 		if p.Exit == "" && (p.Balance == 0 || p.Leaving) {
-			m.exit(id)
+			m.exit(id, "leave")
 		}
 	}
-	m.NextAt = now + matchPauseMS
 }
 func (m *PointsMatch) over() bool { return m.Completed >= matchHands || m.active() < 2 }
 
@@ -90,7 +106,8 @@ func (p *MatchPlayer) record(paid, award int) {
 }
 
 // The hold, room snapshot, receipt and any net ledger entries are committed by
-// the caller in one SQLite transaction. Rewards earned meanwhile stay separate.
+// the caller in one SQLite transaction. Only a new in-room add-guide reward
+// extends the original hold. The game delta excludes both that credit and props.
 func (m *PointsMatch) persist(ctx context.Context, tx *sql.Tx, key, game string, seats map[int]matchSeat, terminal bool, now int64) error {
 	if m == nil {
 		return nil
@@ -125,13 +142,11 @@ func (m *PointsMatch) persist(ctx context.Context, tx *sql.Tx, key, game string,
 		m.Players[id] = &MatchPlayer{BattleSeat: seat.member, Initial: balance, Balance: balance}
 	}
 	m.Done = terminal
-	if terminal {
-		m.NextAt = 0
-	}
 	net := 0
 	for id, p := range m.Players {
-		delta := p.Balance - p.Initial
-		if p.Balance < 0 || p.Initial < matchMinimum || p.ID != id {
+		held := p.Initial + p.Reward
+		delta := p.Balance - held + p.Spent
+		if p.Balance < 0 || p.Initial < matchMinimum || p.Reward < 0 || p.Spent < 0 || p.ID != id {
 			return ErrBalancesNotZero
 		}
 		net += delta
@@ -149,24 +164,31 @@ func (m *PointsMatch) persist(ctx context.Context, tx *sql.Tx, key, game string,
 			continue
 		}
 		var uid string
-		err := tx.QueryRowContext(ctx, `DELETE FROM mini_match_holds WHERE match_id=? AND member_id=? AND amount=? RETURNING user_id`, key, id, p.Initial).Scan(&uid)
+		err := tx.QueryRowContext(ctx, `DELETE FROM mini_match_holds WHERE match_id=? AND member_id=? AND amount=? RETURNING user_id`, key, id, held).Scan(&uid)
 		if err != nil {
 			return err
 		}
 		if present && "u:"+uid != seats[id].actor {
 			return ErrBalancesNotZero
 		}
-		if m.Completed == 0 {
-			if delta != 0 {
-				return ErrBalancesNotZero
-			}
-			delete(m.Players, id)
-			continue
+		if m.Completed == 0 && delta != 0 {
+			return ErrBalancesNotZero
 		}
 		if delta != 0 {
 			if _, err = tx.ExecContext(ctx, `INSERT INTO mini_points(user_id,match_id,game,delta,created) VALUES(?,?,?,?,?)`, uid, key, game, delta, now/1000); err != nil {
 				return err
 			}
+		}
+		spent, err := miniadmin.SettleMatchProps(ctx, tx, uid, key)
+		if err != nil {
+			return err
+		}
+		if spent != p.Spent {
+			return ErrBalancesNotZero
+		}
+		if m.Completed == 0 {
+			delete(m.Players, id)
+			continue
 		}
 		p.Settled = true
 	}
@@ -190,7 +212,18 @@ func (r *battleRoom) saveMatch(ctx context.Context, tx *sql.Tx, now int64) error
 	for i, p := range r.Members {
 		seats[p.ID] = matchSeat{r.Actors[i], p}
 	}
-	return r.Match.persist(ctx, tx, r.ChatID, "three-card", seats, r.Closed || r.Final != nil, now)
+	// A decline or deadline can release a seat and start the next hand
+	// within this same transaction. Keep its actor for the wallet check.
+	for actor, id := range r.DepartedIDs {
+		if p := r.Match.Players[id]; p != nil && p.Exit != "" && !p.Settled {
+			seats[id] = matchSeat{actor, p.BattleSeat}
+		}
+	}
+	if err := r.Match.persist(ctx, tx, r.ChatID, "three-card", seats, r.Closed || r.Final != nil, now); err != nil {
+		return err
+	}
+	r.Exits.freeze(r.Match)
+	return nil
 }
 func (r *holdemRoom) saveMatch(ctx context.Context, tx *sql.Tx, now int64) error {
 	if r.Match == nil {
@@ -201,32 +234,21 @@ func (r *holdemRoom) saveMatch(ctx context.Context, tx *sql.Tx, now int64) error
 		p := r.People[id]
 		seats[id] = matchSeat{p.Actor, p.BattleSeat}
 	}
-	return r.Match.persist(ctx, tx, r.ID, "holdem", seats, r.terminal(), now)
+	for id, p := range r.Match.Players {
+		if p.Exit != "" && !p.Settled {
+			seats[id] = matchSeat{r.People[id].Actor, p.BattleSeat}
+		}
+	}
+	if err := r.Match.persist(ctx, tx, r.ID, "holdem", seats, r.terminal(), now); err != nil {
+		return err
+	}
+	r.Exits.freeze(r.Match)
+	return nil
 }
 
-func (r *battleRoom) matchCommand(i int, action string, now int64) error {
-	m, h := r.Match, r.Hand
-	id := r.Members[i].ID
-	p := m.Players[id]
-	if p.Exit != "" || p.Leaving {
-		return ErrInvalidState
-	}
-	if action == "next" {
-		if h.Turn >= 0 || m.over() || now < m.NextAt {
-			return ErrInvalidState
-		}
-		for k := len(r.Members) - 1; k >= 0; k-- {
-			if m.exited(r.Members[k].ID) {
-				r.leaveSeat(k)
-			}
-		}
-		m.NextAt = 0
-		return r.deal(now)
-	}
-	if h.Turn < 0 {
-		m.exit(id)
-		return nil
-	}
+func (r *battleRoom) leaveMatchHand(i int, now int64) error {
+	h := r.Hand
+	p := r.Match.Players[r.Members[i].ID]
 	p.Leaving = true
 	if h.Players[i].Out == "" {
 		if h.Vote != nil {

@@ -44,6 +44,7 @@ const recordMethods = {
     this.historyID = roomId;
     if (!settled) return this.records();
     const r = await this.read({ action: "statement", roomId });
+    if (r?.match && this.finishMatch(r, true)) return;
     if (!r?.final) return;
     this.setData({
       sheet: "", mode: "final", rules: r.rules, limit: r.limit, title: r.title,

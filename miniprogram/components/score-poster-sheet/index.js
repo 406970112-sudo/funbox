@@ -113,6 +113,14 @@ Component({
       this.rebuildModel({ showMoney: !this.data.showMoney });
     },
 
+    toggleAnonymous() {
+      if (this.data.exporting || !this.properties.room?.pointsMatch) return;
+      // 新匿名数据由页面生成，等待它到达时不能继续转发旧图。
+      this._previewRevision = null;
+      this.setData({ previewFile: "", previewFailed: false });
+      this.triggerEvent("anonymous", { value: !this.properties.room.anonymous });
+    },
+
     close() {
       if (this.data.exporting || this.data.closing) return;
       haptics.tapLight();

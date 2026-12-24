@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS mini_points (
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
 `
-const rewardSchema = taskSchema + adSchema + shareSchema + pointsSchema + `
+const rewardSchema = taskSchema + adSchema + shareSchema + pointsSchema + pointsBatchSchema + `
 CREATE TABLE IF NOT EXISTS mini_match_holds (
  user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  match_id TEXT NOT NULL, member_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>=10),
@@ -101,6 +101,9 @@ func migratePointsLedger(db *sql.DB) error {
 		if err != nil {
 			return err
 		}
+	}
+	if err = migratePointsBatches(tx); err != nil {
+		return err
 	}
 	// SQLite CHECK constraints require a table rebuild. Preserve IDs (used
 	// by every other source) and the actual amounts of all historic rewards.

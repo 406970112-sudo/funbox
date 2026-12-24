@@ -190,7 +190,8 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
       visible = true;
       if (entry.feature || entry.permission) {
         if (!unsubscribe) unsubscribe = entryEvents.listen((id, disconnected, accountChanged) => {
-          if (!visible || pendingHome || (id && id !== gate.entry?.id && current)) return;
+          const affected = Array.isArray(id) ? id.includes(gate.entry?.id) : !id || id === gate.entry?.id;
+          if (!visible || pendingHome || (!affected && current)) return;
           if (accountChanged && combined) {
             // Guest players attach their wallet in place via guestGameLogin().
             if (current && owner === "" && ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem"].includes(key)) {

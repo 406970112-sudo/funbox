@@ -123,7 +123,7 @@ test("首页星标和金币在每套主题的卡片底色上都有清晰轮廓�
   const guide = read("components/add-guide/index.wxml");
   assert.ok(guide.includes('src="' + entry.icon + '"'));
   assert.match(guide, /<fb-asset[^>]*mode="aspectFit"/);
-  const admin = read("packages/admin/features/index.wxml");
+  const admin = read("packages/admin/features/entry-icon.wxml");
   assert.match(admin, /<fb-asset[^>]*class="entry-picture"[^>]*src="{{item.icon}}"[^>]*mode="aspectFit"/);
   for (const view of [guide, admin]) {
     assert.doesNotMatch(view, /guide-coin|★/);

@@ -1,4 +1,4 @@
-const { adminPage, query, openPage, userSummary, PAGE_SIZE, ROLE_LABELS } = require("../utils/admin");
+const { adminPage, query, openPage, userSummary, PAGE_SIZE, ROLE_LABELS, hasPermission, formatDate } = require("../utils/admin");
 
 const filters = [{ id: "", label: "全部" }, ...Object.entries(ROLE_LABELS).map(([id, label]) => ({ id, label }))];
 
@@ -6,13 +6,24 @@ adminPage({
   templateKey: "admin.users",
   required: "users.read",
   data: { search: "", submitted: "", role: "", filters, items: [], offset: 0, total: 0, canManageGrants: false },
-  load(context) {
-    this.setData({ canManageGrants: context.session.owner });
+  async load(context) {
+    const { batch } = this.pageOptions;
+    const points = hasPermission(context.session, "users.points");
+    if (batch) {
+      if (!points) throw { statusCode: 403 };
+      if (!/^[1-9]\d*$/.test(batch)) throw { code: "points_batch_missing" };
+      const record = await context.api("/points-batches/" + batch);
+      if (!context.active()) return;
+      this.setData({ record: { ...record, date: formatDate(record.createdAt) } });
+      wx.setNavigationBarTitle?.({ title: "到账用户" });
+    }
+    this.setData({ canManageGrants: !batch && context.session.owner, canBatch: !batch && points });
     return this.loadItems(context, true);
   },
   async loadItems({ api, active }, reset) {
     const offset = reset ? 0 : this.data.offset;
-    const response = await api(query("/users", { q: this.data.submitted, role: this.data.role, limit: PAGE_SIZE, offset }));
+    const path = this.pageOptions.batch ? "/points-batches/" + this.pageOptions.batch + "/users" : "/users";
+    const response = await api(query(path, { q: this.data.submitted, role: this.data.role, limit: PAGE_SIZE, offset }));
     if (!active()) return;
     const current = reset ? [] : this.data.items;
     const existing = new Set(current.map(({ id }) => id));
@@ -46,7 +57,13 @@ adminPage({
     if (this.data.offset < this.data.total) return this.action((context) => this.loadItems(context, false));
   },
   openUser(event) {
-    openPage("user", event.currentTarget.dataset.id);
+    const id = event.currentTarget.dataset.id;
+    openPage("user", this.data.record ? { id, panel: "ledger" } : id);
+  },
+  openBatch() {
+    if (this.data.ready && this.data.canBatch && !this.data.refreshing) {
+      openPage("points-batch", this.data.submitted || this.data.role ? { filtered: 1 } : null);
+    }
   },
   openGrants() {
     if (this.data.ready && this.session?.owner) openPage("grants");

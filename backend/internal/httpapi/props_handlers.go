@@ -192,15 +192,17 @@ func (s *Server) propEvents(w http.ResponseWriter, r *http.Request, c score.Prop
 			return
 		}
 	}
-	out.Balance = cat.Balance - cost
-	out.Charged = cost
-	if uid != "" {
-		if current, e := db.PropCatalog(ctx, uid); e == nil {
-			out.Balance = current.Balance
+	if out.RoomVersion == 0 {
+		out.Balance = cat.Balance - cost
+		out.Charged = cost
+		if uid != "" {
+			if current, e := db.PropCatalog(ctx, uid); e == nil {
+				out.Balance = current.Balance
+			}
 		}
 	}
 	for _, target := range out.Notify {
-		if target == c.Actor {
+		if target == c.Actor && out.RoomVersion == 0 {
 			continue
 		}
 		if c.Game == "holdem" {

@@ -16,6 +16,9 @@ type holdemDeal struct {
 	Deck      []string
 	Pending   []int
 	Aggressor int
+	// An unposted player can spend their entire stack before their first
+	// action. Zero then means empty, even though ordinary games omit stacks.
+	StackLimited bool `json:",omitempty"`
 }
 
 func holdemDeck() []string {
@@ -81,6 +84,7 @@ func newHoldemDeal(number int, rules HoldemRules, players []HoldemPlayer, button
 	}
 	small, big := rules.BigBlind/2, rules.BigBlind
 	if players[bb].Stack > 0 {
+		d.StackLimited = true
 		small = min(small, players[sb].Stack)
 		big = min(big, players[bb].Stack)
 		d.Highest = max(small, big)
@@ -121,7 +125,7 @@ func (d *holdemDeal) legal(rules HoldemRules) HoldemLegal {
 		l.MaxRaiseTo = rules.Cap
 	}
 	p := d.Players[d.Turn]
-	if p.Stack > 0 {
+	if d.StackLimited || p.Stack > 0 {
 		left := p.Stack - p.Paid
 		if left < diff {
 			l.CallBy = 0
@@ -329,7 +333,7 @@ func (d *holdemDeal) validate(rules HoldemRules) error {
 		if len(p.Hole) != 2 || p.Hole[0] != d.Deck[k] || p.Hole[1] != d.Deck[k+n] {
 			return errHoldemDeal
 		}
-		if p.Stack > 0 && p.Paid > p.Stack || p.StreetPaid < 0 || p.StreetPaid > d.Highest || d.Highest > rules.Cap || p.StreetPaid > rules.Cap || p.StreetPaid > p.Paid || p.Paid > 4*rules.Cap {
+		if (d.StackLimited || p.Stack > 0) && p.Paid > p.Stack || p.StreetPaid < 0 || p.StreetPaid > d.Highest || d.Highest > rules.Cap || p.StreetPaid > rules.Cap || p.StreetPaid > p.Paid || p.Paid > 4*rules.Cap {
 			return ErrBalancesNotZero
 		}
 		paid += p.Paid

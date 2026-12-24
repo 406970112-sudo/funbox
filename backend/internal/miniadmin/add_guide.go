@@ -2,6 +2,7 @@ package miniadmin
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"time"
@@ -21,12 +22,22 @@ type AddGuideResult struct {
 // Only a false -> true transition during the same login can earn points.
 // Once settled the account's primary key permanently prevents a second award.
 func (s *Store) ObserveAddGuide(ctx context.Context, uid string, role roles.Role, placement string, session [32]byte, added bool, now time.Time) (AddGuideResult, error) {
-	var result AddGuideResult
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return result, err
+		return AddGuideResult{}, err
 	}
 	defer tx.Rollback()
+	result, err := ObserveAddGuideTx(ctx, tx, uid, role, placement, session, added, now)
+	if err != nil {
+		return AddGuideResult{}, err
+	}
+	return result, tx.Commit()
+}
+
+// ObserveAddGuideTx lets an active points match extend its hold and update the
+// room in the same transaction as the normal account-wide claim.
+func ObserveAddGuideTx(ctx context.Context, tx *sql.Tx, uid string, role roles.Role, placement string, session [32]byte, added bool, now time.Time) (AddGuideResult, error) {
+	var result AddGuideResult
 	feature, err := getFeature(ctx, tx, "add-guide")
 	if err != nil {
 		return result, err
@@ -52,7 +63,7 @@ func (s *Store) ObserveAddGuide(ctx context.Context, uid string, role roles.Role
 		if err != nil {
 			return result, err
 		}
-		return result, tx.Commit()
+		return result, nil
 	}
 	if !prepared {
 		return result, nil
@@ -71,6 +82,6 @@ func (s *Store) ObserveAddGuide(ctx context.Context, uid string, role roles.Role
 	if err != nil {
 		return AddGuideResult{}, err
 	}
-	result.Balance, result.Claimed = wallet.Balance, true
-	return result, tx.Commit()
+	result.Balance, result.Claimed = wallet.Balance-wallet.Held, true
+	return result, nil
 }

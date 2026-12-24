@@ -28,6 +28,23 @@ test("主包未压缩源文件合计不超过 2048 KB", t => {
   assert.ok(bytes <= 2048 * 1024, "主包源文件超出预算，当前 " + size);
 });
 
+test("管理分包源文件合计不超过 2048 KB，批量给分入口首次展示无需加载素材", t => {
+  const admin = path.join(root, "packages/admin");
+  let bytes = 0;
+  for (const file of fs.readdirSync(admin, { recursive: true })) {
+    const stat = fs.statSync(path.join(admin, file));
+    if (!stat.isFile() || path.basename(file).startsWith(".")) continue;
+    if (file.startsWith("points-batch/")) assert.match(file, /\.(js|json|wxml|wxss|wxs)$/);
+    bytes += stat.size;
+  }
+  t.diagnostic("管理分包源文件合计 " + (bytes / 1024).toFixed(1) + " KB");
+  assert.ok(bytes <= 2048 * 1024);
+  const read = name => fs.readFileSync(path.join(admin, name), "utf8");
+  assert.match(read("users/index.wxss"), /\.batch-entry\s*\{[^}]*background:\s*linear-gradient\(112deg, #fff 45%, #f0f6ff\)/);
+  assert.doesNotMatch(read("points-batch/gift.wxml"), /<image|<web-view|<video/);
+  assert.doesNotMatch(read("points-batch/gift.wxss"), /url\(|@import/);
+});
+
 test("Wi-Fi 预下载仅包含已登记的代码分包，首次打开仍可单独按路由加载", t => {
   const { pages, preloadRule } = require("../app.json");
   const roots = new Set();

@@ -29,21 +29,23 @@ type PropRequest struct {
 	Cooldown, Burst, Window        int
 }
 type PropResult struct {
-	Messages []BattleMessage  `json:"messages,omitempty"`
-	Props    []BoardPropEvent `json:"props,omitempty"`
-	Sequence int64            `json:"propSeq"`
-	Now      int64            `json:"now"`
-	Balance  int              `json:"balance"`
-	Charged  int              `json:"charged"`
-	Version  int64            `json:"-"`
-	Notify   []string         `json:"-"`
-	Replay   bool             `json:"-"`
+	Messages    []BattleMessage  `json:"messages,omitempty"`
+	Props       []BoardPropEvent `json:"props,omitempty"`
+	Sequence    int64            `json:"propSeq"`
+	Now         int64            `json:"now"`
+	Balance     int              `json:"balance"`
+	Charged     int              `json:"charged"`
+	RoomVersion int64            `json:"roomVersion,omitempty"`
+	Version     int64            `json:"-"`
+	Notify      []string         `json:"-"`
+	Replay      bool             `json:"-"`
 }
 type propSeat struct {
 	seat, target, member int
 	actors               []string
 	version              int64
 	holdem               *holdemRoom
+	funds                *matchFunds
 }
 
 func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool) (p propSeat, err error) {
@@ -86,6 +88,16 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 				}
 			}
 			p.version = r.Version
+			if r.Match != nil {
+				target := r.Match.Players[r.Members[p.target].ID]
+				if target == nil || target.Exit != "" || target.Leaving || r.Hand != nil && r.Hand.Turn >= 0 && r.Hand.Deadline <= now {
+					return p, ErrForbidden
+				}
+				p.funds, err = battleFunds(&r, p.seat)
+				if err != nil {
+					return p, err
+				}
+			}
 		} else {
 			r, e := loadHoldem(ctx, tx, HoldemCommand{RoomID: c.Room}, now)
 			if e != nil {
@@ -101,7 +113,17 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 			if slices.Contains(r.Leaving, r.Seats[p.target]) || slices.Contains(r.Scheduled, r.Seats[p.target]) || slices.Contains(r.Scheduled, seat.MemberID) {
 				return p, ErrForbidden
 			}
-			p = propSeat{seat.Index, p.target, seat.MemberID, r.targets(true), r.Version, r}
+			p = propSeat{seat: seat.Index, target: p.target, member: seat.MemberID, actors: r.targets(true), version: r.Version, holdem: r}
+			if r.Match != nil {
+				target := r.Match.Players[r.Seats[p.target]]
+				if target == nil || target.Exit != "" || target.Leaving || r.nextDue() <= now {
+					return p, ErrForbidden
+				}
+				p.funds, err = holdemFunds(r, p.seat)
+				if err != nil {
+					return p, err
+				}
+			}
 		}
 	case "gomoku", "xiangqi":
 		var raw []byte
@@ -178,7 +200,8 @@ func (c PropRequest) checkReply(ctx context.Context, tx *sql.Tx, table, where st
 }
 
 // A nil commit performs a read-only preflight. Both passes check the current
-// roster, epoch, cursor and rate limits. No game state or timers are written.
+// roster, epoch, cursor and rate limits. Match props update the sender's
+// stack atomically with delivery. Only ordinary rooms use the wallet callback.
 func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, commit func(*sql.Tx) error) (out PropResult, err error) {
 	tx, err := s.store.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -192,6 +215,9 @@ func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, comm
 		return
 	}
 	out.Version = p.version
+	if p.funds != nil {
+		out.RoomVersion, out.Balance = p.version, p.funds.available()
+	}
 	table, key := "board_props", "code"
 	where := "code=?"
 	args := []any{c.Room}
@@ -241,7 +267,12 @@ func (s *Service) PropEvents(ctx context.Context, c PropRequest, read bool, comm
 			if commit == nil {
 				return out, nil
 			}
-			if err = commit(tx); err != nil {
+			if p.funds != nil {
+				err = p.funds.useProp(ctx, tx, c, &out, now)
+			} else {
+				err = commit(tx)
+			}
+			if err != nil {
 				return
 			}
 			if _, err = tx.ExecContext(ctx, "DELETE FROM prop_receipts WHERE sent_at<?", now-(24*time.Hour).Milliseconds()); err != nil {

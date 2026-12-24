@@ -6,17 +6,30 @@ const { formatHistoryTime, formatCNY } = require("../../utils/score-format");
 const labels = { win: "胜", loss: "负", draw: "和" };
 const axis = Array.from({ length: 15 }, (_, i) => (i + 0.5) * 100 / 15);
 
+function pointsStatus(exit, reason) {
+  const status = { timeout: "超时退赛", out: "破产离场", leave: "已退赛" }[exit];
+  return "积分赛 · " + (status || (reason === "idle" ? "自动结算" : "已结算"));
+}
+
 function battleDetails(details, reason) {
   const signed = value => (value > 0 ? "+" : "") + value;
+  const pointsMatch = !!details.pointsMatch;
   const names = {};
   const rows = details.rows.map(p => {
     names[p.id] = p.name;
     return {
       ...p, mine: p.id === details.memberId, netText: signed(p.net), bonusText: signed(p.bonus),
-      amountText: (p.amount > 0 ? "+" : "") + formatCNY(p.amount),
+      amountText: pointsMatch ? "第 " + p.rank + " 名" : (p.amount > 0 ? "+" : "") + formatCNY(p.amount),
     };
   });
   const me = rows.find(p => p.mine);
+  if (pointsMatch) {
+    return {
+      gameName: "炸金花", moves: [], ended: pointsStatus(details.exit, reason),
+      reason: me.netText + " 分", hands: me.count, amountText: me.amountText,
+      statement: { pointsMatch, exited: !!details.exit, completed: details.completed, excluded: details.excluded || 0, rows, transfers: [] },
+    };
+  }
   const transfers = (details.transfers || []).map(t => ({
     fromName: names[t.fromParticipantId], toName: names[t.toParticipantId], amountText: formatCNY(t.amountCents),
   }));
@@ -35,7 +48,7 @@ function gameDetails({ gameType, outcome, reason, details }) {
     const net = Number(details.totalNet) || 0;
     return { gameName: "德州扑克", moves: [], holdemID: details.roomId, opponent: details.title,
       reason: (net > 0 ? "+" : "") + net + " 分", hands: details.count,
-      ended: reason === "idle" ? "闲置结束" : "已结算" };
+      ended: details.pointsMatch ? pointsStatus(details.exit, reason) : reason === "idle" ? "闲置结束" : "已结算" };
   }
   const chess = gameType === "xiangqi";
   if (!chess && gameType !== "gomoku") return { gameName: gameType, reason, moves: [] };

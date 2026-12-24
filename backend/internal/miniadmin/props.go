@@ -140,7 +140,12 @@ func migrateProps(db *sql.DB) error {
  delta INTEGER NOT NULL CHECK((kind IN ('unlock','use') AND delta<0) OR (kind='refund' AND delta>0)),
  created INTEGER NOT NULL,after_point_id INTEGER NOT NULL,after_topup_id INTEGER NOT NULL,after_guide INTEGER NOT NULL,after_task_id INTEGER NOT NULL,
  UNIQUE(user_id,kind,request_id));
- CREATE INDEX IF NOT EXISTS mini_prop_tx_user ON mini_prop_transactions(user_id,id DESC);`)
+ CREATE INDEX IF NOT EXISTS mini_prop_tx_user ON mini_prop_transactions(user_id,id DESC);
+ CREATE TABLE IF NOT EXISTS mini_match_prop_uses(
+ id INTEGER PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ match_id TEXT NOT NULL,prop_id TEXT NOT NULL REFERENCES mini_prop_configs(prop_id),
+ request_id TEXT NOT NULL,room_ref TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>0),
+ created INTEGER NOT NULL,UNIQUE(user_id,request_id));`)
 	if err != nil {
 		return err
 	}
@@ -380,7 +385,7 @@ func (s *Store) ChargeForEvent(ctx context.Context, tx *sql.Tx, uid string, o Pr
 	price, err := s.UseProp(ctx, uid, o)
 	return price, err == nil && price > 0, err
 }
-func chargeProp(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind string) (int, error) {
+func propPrice(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind string) (int, error) {
 	var err error
 
 	if strings.TrimSpace(o.Request) == "" || len(o.Request) > 96 || o.Expected == nil || *o.Expected < 0 {
@@ -401,6 +406,16 @@ func chargeProp(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind s
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
+	}
+	if kind == "use" {
+		var pending bool
+		err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM mini_match_prop_uses WHERE user_id=? AND request_id=?)", uid, o.Request).Scan(&pending)
+		if err != nil {
+			return 0, err
+		}
+		if pending {
+			return 0, ErrPropReused
+		}
 	}
 	var enabled, owned bool
 	var unlock, use int
@@ -430,8 +445,13 @@ func chargeProp(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind s
 	if kind == "use" && unlock > 0 && !owned {
 		return 0, ErrPropLocked
 	}
-	if price == 0 {
-		return 0, nil
+	return price, nil
+}
+
+func chargeProp(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind string) (int, error) {
+	price, err := propPrice(ctx, tx, uid, o, kind)
+	if err != nil || price == 0 {
+		return price, err
 	}
 	w, err := summary(ctx, tx, uid, time.Now())
 	if err != nil {
@@ -450,6 +470,53 @@ func chargeProp(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind s
 	}
 	return price, nil
 }
+
+// ReserveMatchProp records the actual price in the same transaction as the
+// message and stack debit. A player may spend winnings that have not yet
+// reached their wallet. Keep these debits with the hold until settlement.
+func ReserveMatchProp(ctx context.Context, tx *sql.Tx, uid, key string, o PropOrder, available int, at int64) (string, error) {
+	price, err := propPrice(ctx, tx, uid, o, "use")
+	if err != nil || price == 0 {
+		return "", err
+	}
+	if price > available {
+		return "", ErrInsufficient
+	}
+	var name string
+	for _, seed := range propSeeds {
+		if seed.ID == o.ID {
+			name = seed.Name
+			break
+		}
+	}
+	if name == "" {
+		return "", ErrPropInvalid
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO mini_match_prop_uses(user_id,match_id,prop_id,request_id,room_ref,price,created)
+		VALUES(?,?,?,?,?,?,?)`, uid, key, o.ID, o.Request, o.Room, price, at)
+	return name, err
+}
+
+// SettleMatchProps posts the frozen charges after the game result, without
+// repricing them or charging an unlocked wallet. The caller verifies the sum.
+func SettleMatchProps(ctx context.Context, tx *sql.Tx, uid, key string) (int, error) {
+	var total int
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(SUM(price),0) FROM mini_match_prop_uses WHERE user_id=? AND match_id=?", uid, key).Scan(&total); err != nil || total == 0 {
+		return total, err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO mini_prop_transactions(user_id,prop_id,kind,request_id,room_ref,delta,created,after_point_id,after_topup_id,after_guide,after_task_id)
+		SELECT u.user_id,u.prop_id,'use',u.request_id,u.room_ref,-u.price,u.created,a.pt,a.topup,a.guide,a.task
+		FROM mini_match_prop_uses u CROSS JOIN
+		 (SELECT COALESCE(MAX(point_id),0) pt,COALESCE(MAX(topup_id),0) topup,COALESCE(MAX(guide_order),0) guide,
+		 COALESCE(MAX(task_id),0) task FROM mini_points_ledger WHERE user_id=?1) a
+		WHERE u.user_id=?1 AND u.match_id=?2 ORDER BY u.id`, uid, key)
+	if err != nil {
+		return 0, err
+	}
+	_, err = tx.ExecContext(ctx, "DELETE FROM mini_match_prop_uses WHERE user_id=? AND match_id=?", uid, key)
+	return total, err
+}
+
 func (s *Store) RefundPropUse(ctx context.Context, uid, req string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

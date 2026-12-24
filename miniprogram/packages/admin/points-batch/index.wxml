@@ -1,0 +1,129 @@
+<import src="/templates/template-state.wxml" />
+<import src="../state.wxml" />
+<import src="./gift.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="admin-page {{motionClass}}">
+  <template is="admin-state" data="{{loading, ready, denied, error}}" />
+  <block wx:if="{{ready && view === 'form'}}">
+    <view class="admin-page-head">
+      <text class="admin-heading">{{tpl.sections.current.pageTitle}}</text>
+      <view class="admin-link history" role="button" hover-class="fb-tap-btn" bindtap="openRecords">
+        <view class="clock"></view>发放记录<view class="admin-chevron admin-chevron--primary"></view>
+      </view>
+    </view>
+    <view class="admin-stack">
+      <view wx:if="{{uncertain}}" class="admin-error">上次发放尚未收到回执。请下拉刷新或核对发放记录，重试将沿用上次发放标识。</view>
+      <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+        <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+        <view wx:elif="{{region.type === 'current'}}" class="fb-card estimate{{region.skin}}">
+          <view class="totals {{sum.length > 9 ? 'long' : ''}} {{sum.length > 13 ? 'compact-sum' : ''}}">
+            <view class="total-label">{{region.title}}</view>
+            <view class="sum"><text>{{sum}}</text>积分</view>
+            <text class="admin-muted">{{!total ? '暂无可发放的用户' : each ? count + ' 人 × ' + each + ' 积分/人' : '共 ' + count + ' 人，待填写每人积分'}}</text>
+            <template is="points-gift" />
+          </view>
+          <view class="admin-split scope" role="button" aria-expanded="{{expanded}}" bindtap="toggleRange" hover-class="fb-tap-row">
+            <view class="admin-grow">
+              <text class="admin-item-title">全部用户</text>
+              <text class="admin-meta">{{filtered ? '不受列表筛选影响，' : ''}}不含当前操作账号</text>
+            </view>
+            <text>{{count}} 人</text><view class="admin-chevron {{expanded ? 'up' : ''}}"></view>
+          </view>
+          <view wx:if="{{expanded}}" class="breakdown">
+            <view wx:for="{{byRole}}" wx:key="id" class="admin-split"><text>{{item.label}}</text><text>{{item.count}} 人</text></view>
+            <text class="admin-meta">以确认发放时的用户为准，之后注册的账号不补发。</text>
+          </view>
+        </view>
+        <view wx:elif="{{region.type === 'choices'}}" class="fb-card form{{region.skin}}">
+          <view class="admin-split">
+            <text class="admin-item-title">{{region.title}}</text><text class="admin-meta">1～1,000,000 的整数</text>
+          </view>
+          <view class="admin-input admin-split quantity">
+            <input class="admin-grow" type="number" maxlength="-1" value="{{amount}}" placeholder="输入积分数量" placeholder-class="admin-placeholder"
+              disabled="{{busy || refreshing || !!review}}" bindinput="editAmount" aria-label="每人发放积分" />
+            <text>积分</text>
+          </view>
+          <text wx:if="{{amountError}}" class="admin-inline-error">{{amountError}}</text>
+          <view class="admin-pill-grid" role="group" aria-label="常用积分">
+            <view wx:for="{{presets}}" wx:key="*this" class="admin-choice-pill {{amount === item ? 'admin-choice-pill--active' : ''}}"
+              role="button" aria-pressed="{{amount === item}}" data-value="{{item}}" bindtap="editAmount" hover-class="fb-tap-btn">
+              <view wx:if="{{amount === item}}" class="admin-tick"></view>{{item}}
+            </view>
+          </view>
+          <view class="admin-split memo-label">
+            <view class="admin-item-title">内部备注<text class="admin-meta">（选填，仅管理员可见）</text></view>
+            <text class="admin-meta">{{reason.length}} / 100</text>
+          </view>
+          <input class="admin-input" maxlength="100" value="{{reason}}" placeholder="填写发放原因" placeholder-class="admin-placeholder"
+            disabled="{{busy || refreshing || !!review}}" bindinput="editReason" aria-label="内部备注" />
+          <view class="admin-quick-row">
+            <view wx:for="{{notes}}" wx:key="*this" class="admin-quick-chip {{reason === item ? 'selected' : ''}}"
+              role="button" aria-pressed="{{reason === item}}" data-value="{{item}}" bindtap="editReason" hover-class="fb-tap-btn">{{item}}</view>
+          </view>
+        </view>
+      </block>
+      <button class="admin-primary review" loading="{{busy && !review}}" disabled="{{!canReview || busy || refreshing || !!review}}" bindtap="reviewBatch" hover-class="fb-tap-btn">{{sending ? '正在发放' : '核对发放信息'}}</button>
+      <text class="admin-meta foot">确认后积分直接到账，用户无需领取</text>
+    </view>
+    <view wx:if="{{review}}" class="mask" catchtouchmove="hold">
+      <view class="dialog" role="dialog" aria-label="确认发放">
+        <view class="body">
+          <view class="question">{{review.previous ? '再次发放积分？' : '确认批量给分？'}}</view>
+          <view wx:if="{{review.previous}}" class="warning">{{review.previous.date}}，{{review.previous.operator}} 已发过相同数量。再次确认后，每人还会增加 {{each}} 积分。</view>
+          <view class="pair"><text>全部用户</text><text>{{count}} 人</text></view>
+          <view class="pair"><text>每人发放</text><text>{{each}} 积分</text></view>
+          <view class="pair"><text>发放总额</text><text class="blue">{{sum}} 积分</text></view>
+          <view class="pair"><text>内部备注</text><text>{{review.reason || '未填写'}}</text></view>
+          <text class="admin-muted foot">不含当前操作账号，发放后无法一键撤回。</text>
+        </view>
+        <view class="answers">
+          <button bindtap="cancelReview">取消</button>
+          <button disabled="{{busy || refreshing}}" bindtap="sendBatch">{{review.previous ? '再次发放' : '确认发放'}}</button>
+        </view>
+      </view>
+    </view>
+  </block>
+  <block wx:elif="{{ready && view === 'records'}}">
+    <view class="admin-page-head"><text class="admin-heading">发放记录</text><text class="admin-count-pill">共 {{total}} 笔</text></view>
+    <view wx:if="{{!items.length}}" class="fb-card admin-state admin-muted">暂无发放记录</view>
+    <view class="admin-stack">
+      <view wx:for="{{items}}" wx:key="id" class="fb-card record" role="button" bindtap="openDetail" data-id="{{item.id}}" hover-class="fb-tap-row">
+        <view class="admin-split"><text class="admin-item-title">{{item.reason || '批量给分'}}</text><text class="admin-pill admin-pill--success">已完成</text></view>
+        <text class="admin-meta">{{item.date}} · {{item.operator}}</text>
+        <view class="admin-split subtotal">
+          <text class="admin-grow">{{item.count}} 人 × {{item.each}} 积分</text>
+          <text class="blue">{{item.sum}} 积分</text><view class="admin-chevron"></view>
+        </view>
+      </view>
+      <button wx:if="{{offset < total}}" class="admin-secondary" loading="{{busy}}" disabled="{{busy || refreshing}}" bindtap="handleReachBottom">加载更多（{{items.length}} / {{total}}）</button>
+    </view>
+  </block>
+  <block wx:elif="{{ready && record}}">
+    <view class="admin-page-head">
+      <text class="admin-heading">{{view === 'result' ? '发放结果' : '发放详情'}}</text>
+      <text wx:if="{{view === 'detail'}}" class="admin-pill admin-pill--success">已完成</text>
+    </view>
+    <view class="admin-stack">
+      <view class="fb-card receipt">
+        <view wx:if="{{view === 'result'}}" class="success" role="status">
+          <view class="check"><view class="admin-tick"></view></view>
+          <view class="admin-heading">发放成功</view>
+          <text class="admin-meta">{{record.count}} 人已到账，每人增加 {{record.each}} 积分</text>
+        </view>
+        <view class="pair"><text>发放对象</text><text>全部用户（不含操作人）</text></view>
+        <view class="pair"><text>到账人数</text><text>{{record.count}} 人</text></view>
+        <view class="pair"><text>每人发放</text><text>{{record.each}} 积分</text></view>
+        <view class="pair"><text>发放总额</text><text class="blue">{{record.sum}} 积分</text></view>
+        <view class="pair"><text>内部备注</text><text>{{record.reason || '未填写'}}</text></view>
+        <view class="pair"><text>操作人</text><text>{{record.operator}}</text></view>
+        <view class="pair"><text>发放时间</text><text>{{record.date}}</text></view>
+      </view>
+      <view class="fb-card admin-row admin-split" bindtap="openRecipients" role="button" hover-class="fb-tap-row">查看到账用户<view class="admin-chevron"></view></view>
+      <view class="admin-split actions" wx:if="{{view === 'result'}}">
+        <button class="admin-secondary" bindtap="openRecords">发放记录</button>
+        <button class="admin-primary" bindtap="back">返回用户管理</button>
+      </view>
+      <button wx:else class="admin-secondary" bindtap="back">返回发放记录</button>
+    </view>
+  </block>
+</view>

@@ -67,7 +67,7 @@ function formatSettledTime(room) {
 
 function countRounds(room) {
   if (!room) return 0;
-  if (room.gameType === "holdem") return room.handCount || 0;
+  if (room.gameType === "holdem" || room.pointsMatch) return room.handCount || 0;
   if (Array.isArray(room.zhaJinHuaHands) && room.zhaJinHuaHands.length) {
     return room.zhaJinHuaHands.filter((h) => h && h.status !== "cancelled").length;
   }
@@ -100,15 +100,19 @@ function buildPosterModel({
   settlementRateText = "",
   options = {},
 } = {}) {
-  const showTransfers = options.showTransfers !== false;
-  const showMoney = room?.gameType !== "holdem" && options.showMoney !== false;
   // 线下记分也使用 zhajinhua，只有好友对战会传入分包头像和皇冠。
   const gameType = room?.gameType;
-  const poker = gameType === "zhajinhua" || gameType === "holdem";
+  const holdem = gameType === "holdem";
+  const poker = gameType === "zhajinhua" || holdem;
+  const pointsMatch = poker && !!room.pointsMatch;
+  const scoreOnly = holdem || pointsMatch;
+  const showTransfers = options.showTransfers !== false;
+  const showMoney = !scoreOnly && options.showMoney !== false;
   const championTitle = gameType === "mahjong" ? "雀神" : poker ? "赌神" : "";
   const battle = poker && room.battle;
   const balances = Array.isArray(settlementRows) ? settlementRows : [];
-  const rowsSource = battle || gameType === "holdem" ? balances : rankedSettlementRows(gameType, balances);
+  // 积分赛按剩余积分排好名次，海报只接收净分，不能据此重新排名。
+  const rowsSource = battle || scoreOnly ? balances : rankedSettlementRows(gameType, balances);
   const maxAbsPoints = Math.max(
     1,
     ...rowsSource.map((r) => Math.abs(Number(r.totalPoints) || 0)),
@@ -116,18 +120,17 @@ function buildPosterModel({
 
   const rows = (gameType === "holdem" ? rowsSource : rowsSource.slice(0, 12)).map((row, idx) => {
     const pts = Number(row.totalPoints) || 0;
-    const cents = Number(row.amountCents) || 0;
+    const cents = pointsMatch ? 0 : Number(row.amountCents) || 0;
     const barPct = pts === 0 ? 6 : Math.max(12, Math.round((Math.abs(pts) / maxAbsPoints) * 100));
     const scoreText = row.scoreText != null ? String(row.scoreText) : (pts > 0 ? `+${pts}` : String(pts));
     let amountText = row.amountText || (cents === 0 ? "0.00 金币" : `${cents > 0 ? "+" : "-"}${(Math.abs(cents) / 100).toFixed(2)} 金币`);
     if (championTitle && cents > 0 && !amountText.startsWith("+")) amountText = "+" + amountText;
     return {
-      rank: gameType === "holdem" ? row.rank || idx + 1 : idx + 1,
+      rank: scoreOnly ? row.rank || idx + 1 : idx + 1,
       name: String(row.name || "玩家"),
       totalPoints: pts,
-      amountCents: cents,
+      ...(pointsMatch ? {} : { amountCents: cents, amountText }),
       scoreText: `${scoreText} 分`,
-      amountText,
       valueText: showMoney ? amountText : `${scoreText} 分`,
       positive: pts > 0 || cents > 0,
       negative: pts < 0 || cents < 0,
@@ -135,10 +138,9 @@ function buildPosterModel({
     };
   });
 
-  const holdem = gameType === "holdem";
-  const tied = holdem && rows[1]?.rank === 1;
-  const mvpCandidate = rows[0] && (holdem || rows[0].totalPoints > 0 || (!battle && rows[0].amountCents > 0)) ? rows[0] : null;
-  const commentary = deriveCommentary(rows);
+  const tied = scoreOnly && rows[1]?.rank === 1;
+  const mvpCandidate = rows[0] && (scoreOnly || rows[0].totalPoints > 0 || (!battle && rows[0].amountCents > 0)) ? rows[0] : null;
+  const commentary = pointsMatch ? (tied ? "平分秋色，并列领先" : "本场第 1 名") : deriveCommentary(rows);
   const transfers = showTransfers && showMoney && Array.isArray(settlementTransfers)
     ? settlementTransfers.slice(0, 8).map((t) => ({
       fromName: String(t.fromName || "玩家"),
@@ -169,12 +171,17 @@ function buildPosterModel({
     championTitle,
     width: POSTER_WIDTH,
     height: Math.max(760, h),
-    gameTag: gameBadgeText(gameType, battle),
+    gameTag: pointsMatch ? (holdem ? "德州扑克" : "炸金花") + " · 积分赛" : gameBadgeText(gameType, battle),
     roomTitle: String((room && room.name) || "你的功能盒 · 牌局战报"),
     dateText: formatSettledTime(room),
     metaLine: metaParts.join(" · "),
     commentary,
-    mvp: mvpCandidate
+    mvp: pointsMatch && mvpCandidate ? {
+      name: tied ? "并列第一" : mvpCandidate.name,
+      primaryValue: tied ? rows.filter(row => row.rank === 1).length + " 人" : mvpCandidate.scoreText,
+      secondaryValue: tied ? "并列榜首" : "本场净分",
+      initial: tied || room.anonymous ? "♠" : "",
+    } : mvpCandidate
       ? {
         name: tied ? "并列第一" : mvpCandidate.name,
         primaryValue: showMoney ? mvpCandidate.amountText : mvpCandidate.scoreText,
@@ -184,7 +191,7 @@ function buildPosterModel({
     rows,
     transfers,
     showTransfersBox: showTransfers && showMoney,
-    totalTransferCount: Array.isArray(settlementTransfers) ? settlementTransfers.length : 0,
+    totalTransferCount: !pointsMatch && Array.isArray(settlementTransfers) ? settlementTransfers.length : 0,
   };
 }
 
@@ -271,7 +278,7 @@ function drawChampionPortrait(ctx, model, assets, x, y) {
     ctx.textBaseline = "middle";
     ctx.font = "bold 26px -apple-system, PingFang SC, sans-serif";
     ctx.fillStyle = "#713501";
-    ctx.fillText(model.battle?.initial || (model.holdem && !model.battle ? "♠" : Array.from(model.mvp.name)[0]), x, y);
+    ctx.fillText(model.battle?.initial || model.mvp.initial || (model.holdem && !model.battle ? "♠" : Array.from(model.mvp.name)[0]), x, y);
   }
   if (assets.frameImage) {
     ctx.drawImage(assets.frameImage, x - 40, y - 45, 80, 80);

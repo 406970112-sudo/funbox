@@ -1010,3 +1010,70 @@ test("积分赛待补积分不足时德州不显示可过牌", () => {
   r.hand.legal={shortBy:1,callBy:0,fold:true};
   assert.match(project(r).hand.extra,/仅可弃牌/);
 });
+
+test("德州积分赛未开邀请时可局间结算，已退出牌友不再加入续局名单", t=>{
+  const {page}=mount(t);
+  const r=handEnd();
+  r.matchId=1;
+  r.match={completed:1,players:{1:{id:1,name:"甲",balance:21,initial:20},2:{id:2,name:"乙",balance:19,initial:20}}};
+  page.receive(r);
+  assert.equal(page.data.canSettle,true);
+  const v=voting(r);
+  v.members=[...r.members,{id:3,name:"已离场"}];
+  v.match.players[3]={id:3,exit:"out",balance:0,initial:10};
+  page.receive(v);
+  assert.equal(page.data.canSettle,false);
+  assert.deepEqual(page.data.vote.people.map(p=>p.id),[1,2]);
+});
+
+test("德州积分赛离场后用原房间查逐手记录与详情，再开一桌恢复规则", async t => {
+  const { page } = mount(t);
+  const r = handEnd();
+  const players = {
+    1: { id: 1, name: "甲", balance: 21, initial: 20, exit: "timeout", exitHand: 1, settled: true },
+    2: { id: 2, name: "乙", balance: 19, initial: 20, settled: true },
+  };
+  page.receive({ ...r, hand: null, matchId: 1, match: { completed: 1, done: true, players } });
+  assert.equal(page.room, null);
+  page.api.send = async command => {
+    assert.equal(command.roomId, r.roomId);
+    if (command.action === "records") return { memberId: 1, records: [r.hand] };
+    assert.equal(command.action, "detail");
+    assert.equal(command.handNo, 1);
+    return { memberId: 1, detail: r.hand };
+  };
+  await page.showMatchRecords();
+  assert.equal(page.data.sheet, "records");
+  assert.equal(page.data.history[0].net, "+1");
+  await page.openDetail(event({ n: 1 }));
+  assert.equal(page.data.detail.net, "+1");
+  page.dismiss();
+  page.againMatch();
+  assert.equal(page.data.matchMode, true);
+  assert.equal(page.data.draft.title, r.title);
+  assert.equal(page.data.draft.limit, r.limit);
+  assert.equal(page.data.draft.bigBlind, r.rules.bigBlind);
+  assert.match(page.data.draft.password, /^\d{6}$/);
+  assert.equal(page.historyID, null);
+});
+
+test("德州我的对局中重看积分赛，保留本人离场快照和未完场座位", async t => {
+  const { page, store } = mount(t);
+  const saved = { rooms: [{ code: "123456", roomId: "different-table" }] };
+  store[page.api.storage] = saved;
+  const r = handEnd();
+  const players = {
+    1: { id: 1, name: "甲", balance: 21, initial: 20, exit: "timeout", exitHand: 1, settled: true },
+    2: { id: 2, name: "乙", balance: 19, initial: 20 },
+  };
+  page.api.send = async c => {
+    assert.equal(c.action, "statement");
+    return { ...r, hand: null, phase: "settled", matchId: 1, match: { completed: 1, players } };
+  };
+  await page.historyTable(r.roomId, true);
+  assert.equal(page.data.mode, "matchResult");
+  assert.equal(page.data.matchResult.mine.exit, "timeout");
+  assert.equal(page.data.matchResult.mine.net, "+1");
+  assert.equal(page.historyID, r.roomId);
+  assert.deepEqual(store[page.api.storage], saved);
+});

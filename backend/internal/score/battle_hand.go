@@ -38,15 +38,16 @@ type BattlePlayer struct {
 	Won      bool    `json:"won"`
 }
 type BattleEvent struct {
-	At     int64   `json:"at,omitempty"` // Server milliseconds shared by all viewers.
-	Round  int     `json:"round"`
-	Text   string  `json:"text"`
-	Kind   string  `json:"kind"`
-	Pot    float64 `json:"pot"`
-	Target int     `json:"target"`
-	Seat   int     `json:"seat"`
-	Amount float64 `json:"amount,omitempty"`
-	Bonus  string  `json:"bonus,omitempty"`
+	At       int64   `json:"at,omitempty"` // Server milliseconds shared by all viewers.
+	Round    int     `json:"round"`
+	Text     string  `json:"text"`
+	Kind     string  `json:"kind"`
+	Pot      float64 `json:"pot"`
+	Target   int     `json:"target"`
+	Seat     int     `json:"seat"`
+	Amount   float64 `json:"amount,omitempty"`
+	Bonus    string  `json:"bonus,omitempty"`
+	Payments []int   `json:"payments,omitempty"` // Per-seat contributions when a points bonus is not evenly paid.
 }
 type BattlePoll struct {
 	// Rematch guests have member IDs, not indices in the finished hand.
@@ -236,8 +237,16 @@ func (r *battleRoom) finish(now int64, reason string) {
 	h.Reason = reason
 	h.log(now, "pot", fmt.Sprintf("%s，%s赢得底池 %g 分", reason, strings.Join(names, "、"), h.Pot))
 	// Eligibility is fixed in round one. Even folded players can receive and owe bonuses.
+	// Only the stack left after splitting the pot can fund this hand's bonuses.
+	// Do not spend a collection twice or let earlier receipts increase the cap.
+	var budgets []int
+	if r.Match != nil {
+		for _, p := range h.Players {
+			budgets = append(budgets, r.Match.stack(p.ID)+int(p.Net))
+		}
+	}
 	for i, p := range h.Players {
-		if r.Match != nil || !p.Eligible {
+		if !p.Eligible {
 			continue
 		}
 		rank := battleRank(p.Cards)
@@ -255,17 +264,45 @@ func (r *battleRoom) finish(now int64, reason string) {
 			continue
 		}
 		total := amount * float64(len(h.Players)-1)
+		var payments []int
+		if r.Match != nil {
+			amount = float64(int(amount))
+			total = 0
+			payments = make([]int, len(h.Players))
+			for j := range h.Players {
+				if j == i {
+					continue
+				}
+				payments[j] = min(int(amount), max(budgets[j], 0))
+				budgets[j] -= payments[j]
+				total += float64(payments[j])
+			}
+			if total == 0 {
+				continue
+			}
+		}
 		event := h.log(now, "bonus", fmt.Sprintf("%s 获得%s喜钱，其他每人给 %g 分，共 +%g", p.Name, kind, amount, total))
 		event.Seat, event.Bonus, event.Amount = i, kind, total
+		if payments != nil && total != amount*float64(len(h.Players)-1) {
+			event.Payments = payments
+			event.Text = fmt.Sprintf("%s 获得%s喜钱，按剩余积分支付，共 +%g", p.Name, kind, total)
+		}
 		for j := range h.Players {
 			if i == j {
 				continue
 			}
-			h.Players[j].Bonus -= amount
-			h.Players[j].Net -= amount
-			h.Players[i].Bonus += amount
-			h.Players[i].Net += amount
-			h.log(now, "transfer", fmt.Sprintf("%s → %s · %s喜钱 %g 分", h.Players[j].Name, p.Name, kind, amount))
+			paid := amount
+			if payments != nil {
+				paid = float64(payments[j])
+			}
+			if paid == 0 {
+				continue
+			}
+			h.Players[j].Bonus -= paid
+			h.Players[j].Net -= paid
+			h.Players[i].Bonus += paid
+			h.Players[i].Net += paid
+			h.log(now, "transfer", fmt.Sprintf("%s → %s · %s喜钱 %g 分", h.Players[j].Name, p.Name, kind, paid))
 		}
 	}
 	h.Turn = -1
@@ -281,9 +318,13 @@ func (r *battleRoom) finish(now int64, reason string) {
 	r.Records = append(r.Records, record)
 	if r.Match != nil {
 		for _, p := range h.Players {
-			r.Match.Players[p.ID].record(int(p.Paid), int(p.Share))
+			account := r.Match.Players[p.ID]
+			account.record(int(p.Paid), int(p.Share))
+			account.LastBonus = int(p.Bonus)
+			account.Bonus += account.LastBonus
+			account.Balance += account.LastBonus
 		}
-		r.Match.finish(now)
+		r.Match.finish()
 	}
 	r.applyRemovals()
 }
@@ -552,7 +593,7 @@ func (r *battleRoom) placeBet(i int, c BattleCommand, now int64) error {
 		label = "比牌扣分"
 		h.Choosing = true
 	}
-	if r.Match == nil && h.Round == 1 && !p.Seen {
+	if h.Round == 1 && !p.Seen {
 		p.Eligible = true
 	}
 	price := r.betCost(h.Level, p.Seen)

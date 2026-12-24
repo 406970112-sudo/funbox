@@ -190,7 +190,7 @@
   </view>
   <view class="reward bonus-strip" wx:for="{{hand.result.awards}}" wx:key="index">
     <text class="bonus-kind">{{item.kind}}喜钱</text>
-    <text class="bonus-summary">{{item.name}} +{{item.amount}}，其余每人 −{{item.each}}</text>
+    <text class="bonus-summary">{{item.name}} +{{item.amount}}{{item.varied ? '，按实际余额支付' : '，其余每人 −' + item.each}}</text>
     <text class="bonus-included">已计入净分</text>
   </view>
   <block wx:if="{{guests.length}}">
@@ -207,7 +207,8 @@
   <view class="row links" id="result-{{resultPanel}}">
     <button class="link" bindtap="toggleResult" data-panel="scores" aria-expanded="{{resultPanel === 'scores'}}">{{resultPanel === 'scores' ? '收起战绩' : '总战绩 · ' + rounds.length + ' 局'}}</button>
     <button class="link" bindtap="toggleResult" data-panel="receipt" aria-expanded="{{resultPanel === 'receipt'}}">{{resultPanel === 'receipt' ? '收起明细' : '计分明细'}}</button>
-    <button wx:if="{{host && !hand.rematch}}" class="link" data-action="return" bindtap="action">返回房间 ›</button>
+    <button wx:if="{{match && host && !hand.rematch}}" class="link" bindtap="dismiss">回到牌桌 ›</button>
+    <button wx:elif="{{host && !hand.rematch}}" class="link" data-action="return" bindtap="action">返回房间 ›</button>
   </view>
   <view wx:if="{{hand.autoShow && !resultPanel}}" class="tiny cap-tip">小赌怡情，量力而行</view>
   <view wx:if="{{resultPanel}}" class="section-detail">

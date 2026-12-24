@@ -1,0 +1,126 @@
+<import src="./entry-icon.wxml" />
+
+<view wx:if="{{batchUndo && !sheet}}" class="batch-result" role="status">
+  <text>{{batchUndo.message}}</text>
+  <view bindtap="undoBatch" role="button" aria-disabled="{{busy || refreshing}}" hover-class="fb-tap-btn">{{busy ? '撤销中' : '撤销'}}</view>
+</view>
+<block wx:if="{{batchMode}}">
+  <view class="batch-bar">
+    <text wx:if="{{batch.skipAd}}" class="admin-meta">看广告领积分需在单项设置中开启，批量开启时将跳过。</text>
+    <view class="admin-split batch-summary">
+      <view class="batch-total" bindtap="reviewBatch" role="button" aria-disabled="{{!selectedIds.length}}">
+        已选 <text>{{selectedIds.length}}</text> 项<view wx:if="{{selectedIds.length}}" class="admin-chevron admin-chevron--primary"></view>
+      </view>
+      <view class="batch-links">
+        <view wx:if="{{selectedIds.length}}" bindtap="clearBatch" role="button" hover-class="fb-tap-btn">清空</view>
+        <view class="entry-action {{selectedIds.length ? '' : 'batch-disabled'}}" bindtap="editBatchGroup" data-index="-1" role="button"
+          aria-disabled="{{!selectedIds.length}}" hover-class="fb-tap-btn">存为分组</view>
+      </view>
+    </view>
+    <view class="batch-buttons">
+      <button class="admin-secondary" bindtap="previewBatch" data-action="close" disabled="{{!batch.closeCount || busy || refreshing}}" hover-class="fb-tap-btn">
+        批量关闭<text wx:if="{{selectedIds.length}}">({{batch.closeCount}})</text>
+      </button>
+      <button class="admin-primary" bindtap="previewBatch" data-action="open" disabled="{{!batch.openCount || busy || refreshing}}" hover-class="fb-tap-btn">
+        批量开启<text wx:if="{{selectedIds.length}}">({{batch.openCount}})</text>
+      </button>
+    </view>
+  </view>
+  <view wx:if="{{sheet && sheet !== 'filters'}}" class="entry-mask" bindtap="closeSheet" catchtouchmove="stopPropagation">
+    <view class="entry-sheet" catchtap="stopPropagation" role="dialog" aria-modal="true">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="admin-grow">
+          <block wx:if="{{sheet === 'batchConfirm'}}">
+            <text class="sheet-title">确认{{batchPlan.verb}} {{batchPlan.changes.length}} 个入口？</text>
+            <text wx:if="{{batchPlan.skipped}}" class="admin-meta">已选 {{selectedIds.length}} 项，跳过 {{batchPlan.skipped}} 项</text>
+            <text wx:else class="admin-meta">仅修改入口开关</text>
+          </block>
+          <text wx:elif="{{sheet === 'batchReview'}}" class="sheet-title">已选 {{selectedIds.length}} 个入口</text>
+          <text wx:elif="{{sheet === 'batchGroups'}}" class="sheet-title">常用分组</text>
+          <text wx:else class="sheet-title">{{groupDraft.index < 0 ? '存为分组' : '编辑分组'}}</text>
+        </view>
+        <view class="sheet-close" bindtap="closeSheet" role="button" aria-label="关闭面板" aria-disabled="{{busy}}"><view class="cross"></view></view>
+      </view>
+      <scroll-view class="batch-scroll batch-scroll--{{sheet}}" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="sheet-content">
+          <block wx:if="{{sheet === 'batchConfirm'}}">
+            <view class="batch-info">
+              {{batchPlan.enabled ? '沿用原有展示位置、开放对象和维护设置。' : '所有位置都会隐藏入口，保留原有设置和业务数据。'}}
+              <text wx:if="{{batchPlan.reason}}">{{batchPlan.reason}}</text>
+            </view>
+            <text wx:if="{{batchPlan.warning}}" class="sheet-tip batch-warning">{{batchPlan.warning}}</text>
+            <view wx:for="{{batchPlan.changes}}" wx:key="id" class="batch-line">
+              <template is="entry-icon" data="{{item}}" />
+              <view class="admin-grow">{{item.label}}<text wx:if="{{item.note}}" class="admin-meta">{{item.note}}</text></view>
+              <view class="entry-status status-{{item.state}}"><view class="status-dot dot-{{item.state}}"></view>{{item.statusLabel}}</view>
+              <text class="batch-arrow">→</text>
+              <view class="entry-status status-{{item.nextState}}"><view class="status-dot dot-{{item.nextState}}"></view>{{item.nextLabel}}</view>
+            </view>
+          </block>
+          <block wx:elif="{{sheet === 'batchReview'}}">
+            <view wx:for="{{batch.selected}}" wx:key="id" class="batch-line batch-review">
+              <template is="entry-icon" data="{{item}}" />
+              <text class="admin-grow">{{item.label}}</text>
+              <view class="entry-status status-{{item.state}}"><view class="status-dot dot-{{item.state}}"></view>{{item.statusLabel}}</view>
+              <view bindtap="pickBatchItem" data-id="{{item.id}}" role="button" class="batch-remove" aria-label="移除{{item.label}}">移除</view>
+            </view>
+          </block>
+          <block wx:elif="{{sheet === 'batchGroups'}}">
+            <text class="sheet-tip">选择分组会替换本次勾选。分组仅在本机保存，不改变开关。</text>
+            <view wx:for="{{batch.presets}}" wx:key="index" class="batch-line batch-review">
+              <view class="admin-grow batch-group" bindtap="useBatchGroup" data-index="{{item.index}}" role="button" hover-class="fb-tap-row">
+                {{item.name}}<text class="admin-meta">{{item.ids.length}} 个入口 · {{item.enabledCount}} 个已开启</text>
+              </view>
+              <block wx:if="{{item.index >= 0}}">
+                <view bindtap="editBatchGroup" data-index="{{item.index}}" role="button" class="entry-action">编辑</view>
+                <view bindtap="deleteBatchGroup" data-index="{{item.index}}" role="button" class="batch-remove">删除</view>
+              </block>
+            </view>
+            <text wx:if="{{!savedGroups.length}}" class="admin-meta">勾选入口后，可在底部存为分组。</text>
+          </block>
+          <block wx:elif="{{sheet === 'batchEdit'}}">
+            <view class="admin-split batch-input">
+              <input value="{{groupDraft.name}}" maxlength="12" placeholder="分组名称，如「周末活动」" bindinput="nameBatchGroup"
+                aria-label="分组名称" class="admin-grow" cursor-spacing="100" />
+              <text class="admin-meta">{{groupDraft.name.length}} / 12</text>
+            </view>
+            <text wx:if="{{groupDraft.error}}" class="admin-inline-error" role="alert">{{groupDraft.error}}</text>
+            <view class="admin-split batch-edit-head">
+              <text class="admin-item-title">已选 {{groupDraft.ids.length}} 项</text>
+              <text class="admin-meta">仅保存名单</text>
+            </view>
+            <text wx:if="{{groupDraft.index < 0}}" class="sheet-tip">{{groupDraft.labels}}</text>
+            <view wx:for="{{picker}}" wx:for-item="section" wx:key="id" class="sheet-section">
+              <text class="admin-item-title">{{section.name}}</text>
+              <view class="option-grid two">
+                <view wx:for="{{section.items}}" wx:key="id" class="option pin-option {{item.position ? 'selected' : ''}}"
+                  bindtap="pickBatchMember" data-id="{{item.id}}" role="checkbox" aria-checked="{{!!item.position}}">
+                  <template is="entry-icon" data="{{item}}" />
+                  <text class="admin-grow">{{item.label}}</text>
+                  <view wx:if="{{item.position}}" class="admin-tick"></view>
+                </view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+      <text wx:if="{{error && sheet === 'batchConfirm'}}" class="admin-inline-error batch-error" role="alert">{{error}}</text>
+      <view class="sheet-actions">
+        <block wx:if="{{sheet === 'batchConfirm'}}">
+          <button class="admin-secondary" bindtap="closeSheet" disabled="{{busy}}">返回修改</button>
+          <button class="admin-primary {{batchPlan.enabled ? '' : 'batch-danger'}}" bindtap="publishBatch" loading="{{busy}}"
+            disabled="{{busy || refreshing}}">确认{{batchPlan.verb}} {{batchPlan.changes.length}} 项</button>
+        </block>
+        <block wx:elif="{{sheet === 'batchEdit'}}">
+          <button class="admin-secondary" bindtap="closeSheet">取消</button>
+          <button class="admin-primary" bindtap="saveBatchGroup" disabled="{{!groupDraft.valid}}">保存</button>
+        </block>
+        <block wx:else>
+          <button wx:if="{{sheet === 'batchReview'}}" class="admin-secondary" bindtap="clearBatch">清空</button>
+          <button class="admin-primary" bindtap="closeSheet">完成</button>
+        </block>
+      </view>
+    </view>
+  </view>
+</block>

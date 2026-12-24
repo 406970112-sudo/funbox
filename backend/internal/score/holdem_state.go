@@ -76,7 +76,7 @@ func (r *holdemRoom) finishHand(at int64) {
 		for _, p := range h.Players {
 			r.Match.Players[p.ID].record(p.Paid, p.Award)
 		}
-		r.Match.finish(at)
+		r.Match.finish()
 		if r.Match.over() {
 			r.end("points", at)
 		}
@@ -149,6 +149,10 @@ func (r *holdemRoom) advance(now int64) error {
 		switch {
 		case at == r.IdleUntil:
 			r.end("idle", at)
+		case r.Poll != nil && r.Match != nil:
+			if err := r.tryMatchHand(at); err != nil {
+				return err
+			}
 		case r.Poll != nil:
 			if err := r.tryNextHand(at); err != nil {
 				return err
@@ -181,11 +185,8 @@ func (r *holdemRoom) apply(actor string, c HoldemCommand, now int64) error {
 			return ErrForbidden
 		}
 		switch c.Action {
-		case "next", "leave":
-			if c.Version != r.Version {
-				return ErrVersionConflict
-			}
-			return r.matchCommand(id, seat, c.Action, now)
+		case "rematch", "respond", "cancelRematch", "settle", "leave":
+			return r.matchCommand(id, seat, c, now)
 		case "check", "call", "fold", "bet", "raise":
 		default:
 			return ErrInvalidState
@@ -331,33 +332,8 @@ func (r *holdemRoom) apply(actor string, c HoldemCommand, now int64) error {
 	return nil
 }
 
-func (r *holdemRoom) matchCommand(id, seat int, action string, now int64) error {
-	m := r.Match
-	p := m.Players[id]
-	if p.Leaving {
-		return ErrInvalidState
-	}
-	if action == "next" {
-		if r.Phase != "handEnd" || m.over() || now < m.NextAt {
-			return ErrInvalidState
-		}
-		before := len(r.Seats)
-		r.Seats = slices.DeleteFunc(r.Seats, m.exited)
-		if before != len(r.Seats) {
-			r.Epoch++
-		}
-		r.touch(now)
-		m.NextAt = 0
-		return r.deal(now)
-	}
-	if r.Deal == nil {
-		m.exit(id)
-		if m.over() {
-			r.end("points", now)
-		}
-		return nil
-	}
-	p.Leaving = true
+func (r *holdemRoom) leaveMatchHand(id, seat int, now int64) error {
+	r.Match.Players[id].Leaving = true
 	d := r.Deal
 	if d.Players[seat].Folded {
 		return nil

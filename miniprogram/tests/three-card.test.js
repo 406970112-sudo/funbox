@@ -3877,3 +3877,105 @@ test("积分赛跟注刚好、差一分和普通场的可操作范围独立", ()
   delete r.match;
   assert.ok(project(r).hand.raises.includes(3));
 });
+
+test("积分赛首轮直接看牌先提醒，已闷跟保留喜钱，不影响普通场", () => {
+  const r = game(3);
+  r.match = {players:{1:{id:1,balance:20},2:{id:2,balance:20},3:{id:3,balance:20}}};
+  assert.equal(project(r).hand.warnLook,true);
+  r.hand.players[0].eligible=true;
+  assert.equal(project(r).hand.warnLook,false);
+  r.hand.players[0].eligible=false;
+  r.hand.round=2;
+  assert.equal(project(r).hand.warnLook,false);
+  r.hand.round=1;
+  delete r.match;
+  assert.equal(project(r).hand.warnLook,true);
+});
+
+test("低余额时喜钱按各座实付展示，不能将不足部分平摊",()=>{
+  const r=game(3);
+  r.hand.turn=-1;
+  r.hand.winners=[0];
+  const e={kind:"bonus",seat:0,bonus:"顺金",amount:9,payments:[0,2,7]};
+  r.hand.events=[e];
+  const h=project(r).hand;
+  const {bonusEffect}=require("../packages/three-card/table/bonus");
+  assert.deepEqual(bonusEffect(h,e).flights.map(f=>f.value),[2,7]);
+  assert.ok(h.result.awards[0].varied);
+});
+
+test("积分赛换房主后按在场玩家确认续局，未确认者退出用本次邀请号",async t=>{
+  const page=mountBattle(t);
+  const r=rematchRoom(4);
+  r.matchId=2;
+  r.match={completed:1,players:Object.fromEntries(r.members.map(p=>[p.id,{...p,initial:20,balance:p.id===1?0:20,exit:p.id===1?"out":""}]))};
+  r.rematch.yes=[1];
+  page.receive(r);
+  assert.equal(page.data.host,true);
+  assert.equal(page.data.hand.poll.total,3);
+  assert.equal(page.data.hand.players[0].status,"已离开");
+  assert.equal(page.data.canSettle,false);
+  const guest=mountBattle(t);
+  guest.receive({...r,me:2,matchId:3});
+  let sent;
+  guest.api.send=async cmd=>{sent=cmd;return {...r,me:2,matchId:3}};
+  guest.respond(reply("no"));
+  await guest.confirmRematchExit();
+  assert.equal(sent.action,"respond");
+  assert.equal(sent.yes,false);
+  assert.equal(sent.handNo,1);
+  assert.equal(sent.poll,10);
+  page.receive({...r,version:11,rematch:null});
+  assert.equal(page.data.canSettle,true);
+  page.api.send=async cmd=>{sent=cmd;return {...r,version:12}};
+  await page.action({currentTarget:{dataset:{action:"rematch"}}});
+  assert.equal(sent.action,"rematch");
+  assert.equal(sent.handNo,1);
+});
+
+test("炸金花积分赛离场后仍可按玩家和局次查喜钱，重新开桌保留上桌规则", t => {
+  const page = mountBattle(t);
+  const r = configLobby(1);
+  r.matchId = 2;
+  r.betRule = "classic";
+  r.cap = 50;
+  const h = r.records[0];
+  const players = {};
+  for (const p of h.players) {
+    p.bonus = p.id === 2 ? 9 : -3;
+    p.net += p.bonus;
+    players[p.id] = { id: p.id, name: p.name, initial: 40, balance: 40 + p.net, bonus: p.bonus };
+  }
+  Object.assign(players[2], {
+    exit: "timeout", exitHand: 1, settled: true, lastPaid: 1, lastAward: 4, lastBonus: 9,
+    reward: 500, spent: 1, balance: 551,
+  });
+  h.events = [{ kind: "bonus", text: "顺金喜钱" }];
+  r.match = { completed: 1, players };
+  page.receive(r);
+  assert.equal(page.room, null);
+  assert.equal(page.data.mode, "matchResult");
+  assert.equal(page.data.matchResult.mine.net, "+12");
+  page.showMatchRecords();
+  assert.equal(page.data.sheet, "scores");
+  assert.deepEqual(page.data.rounds.map(r => r.number), [1]);
+  assert.equal(page.data.totals[0].bonusText, "+9");
+  page.player({ currentTarget: { dataset: { id: 2 } } });
+  assert.equal(page.data.details[0].netText, "+12");
+  page.detail({ currentTarget: { dataset: { n: 1 } } });
+  assert.equal(page.data.detail.bonuses[0].text, "顺金喜钱");
+  assert.equal(page.data.detail.events.length, 1);
+  let modal;
+  wx.showModal = v => { modal = v; };
+  page.showLastMatchHand();
+  assert.match(modal.content, /喜钱 \+9 分，本轮净分 \+12 分/);
+  page.dismiss();
+  page.againMatch();
+  assert.equal(page.data.mode, "entry");
+  assert.equal(page.data.matchMode, true);
+  assert.equal(page.data.draft.cap, 50);
+  assert.equal(page.data.draft.betRule, "classic");
+  assert.equal(page.data.draft.title, r.title);
+  assert.equal(page.data.draft.limit, r.limit);
+  assert.equal(page.matchRecords, null);
+});

@@ -1,0 +1,65 @@
+body {margin:0}
+view,scroll-view,page,button {display:block}
+[hidden]{display:none!important}
+scroll-view{overflow:auto;overscroll-behavior:contain}
+::-webkit-scrollbar{display:none}
+img{display:inline-block}
+img[mode=aspectFit]{object-fit:contain}
+img[mode=aspectFill]{object-fit:cover}
+button,input{font-family:inherit}
+input {background:none;border:none;color:inherit;font-size:inherit}
+input[type=checkbox]{flex:none;appearance:none;cursor:pointer;border-radius:24px;background:#d3dbe8;width:45px;height:26px;margin:0}
+input[type=checkbox]::before{content:"";display:block;width:22px;height:22px;background:white;border-radius:50%;margin:2px;box-shadow:0 2px 5px #203a5b1c;transition:transform .15s}
+input[type=checkbox]:checked{background:#2d5bff}
+input[type=checkbox]:checked::before{transform:translateX(19px)}
+button,[role=button]{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default}
+button:active:not(:disabled){opacity:.84}
+#toast{position:fixed;z-index:20000;left:50%;top:42%;width:max-content;max-width:76%;transform:translate(-50%,-50%);font-size:14px;border-radius:12px;line-height:1.6;white-space:pre-wrap;padding:12px 18px;background:#11192ae8;color:#fff;pointer-events:none}
+#dialog:not(:empty){position:fixed;inset:0;background:#07162f77;z-index:810;display:flex;align-items:center;justify-content:center}
+#dialog .modal{width:min(310px,84%);border-radius:21px;overflow:hidden;background:#fff;text-align:center}
+#dialog .modal-title{font-size:18px;font-weight:700;padding:24px 16px 0}
+#dialog .modal-text{font-size:15px;line-height:1.7;color:#566885;padding:12px 21px 23px;white-space:pre-line;overflow-wrap:anywhere;max-height:48vh;overflow-y:auto}
+#dialog .modal-actions{display:flex;border-top:1px solid #edf0f6}
+#dialog button{min-height:50px;flex:1;color:#5d7090;font-size:16px;font-weight:620}
+#dialog button:last-child{color:#2d5bff}
+#dialog button+button{border-left:1px solid #edf0f6}
+#dialog button.red{color:#c3423b}
+.mode-final {gap:16rpx}
+.mode-final .box {padding:16rpx 26rpx}
+.mode-final .box .link {min-height:52rpx;font-size:26rpx}
+.mode-final .amount{grid-template-columns:1.55fr .74fr 1fr}
+.mode-final .amount .who{justify-content:flex-start}
+.mode-final .net-delta{font-weight:700;color:#172139}
+.mode-final .row.sub {font-size:24rpx;margin:5rpx 0 10rpx}
+.mode-final label{font-size:27rpx}
+.mode-final .bottom button{font-size:31rpx}
+.mode-final .bottom .hint{font-size:22rpx}
+.mode-final .amount.champion-row .champion-info{align-items:flex-start}
+.exit-notice{padding:18rpx 26rpx;border-radius:22rpx;background:#fff5e4;color:#89612d;font-size:24rpx;line-height:1.6}
+.exit-notice view{color:#8e4a0b;font-size:28rpx;font-weight:650}
+.exit-log{font-size:24rpx;color:#75592e;line-height:1.5;background:#fff6e7;border-radius:14rpx;padding:12rpx 16rpx;margin:10rpx 0;overflow-wrap:anywhere}
+img.letter-fallback{display:none}
+view.initial-fallback{display:inline-flex;align-items:center;justify-content:center;color:#2454d5;background:#e9f1ff}
+@media(max-width:345px){.mode-final .row.sub{font-size:22rpx;gap:5rpx}}
+/* 等待室原样式中的历史内联图改为纯 CSS 轮廓。 */
+.lobby-icon {display:inline-grid;place-items:center;position:relative;font-size:29rpx;line-height:1}
+.lobby-icon-play-white::before {content:"";border:10rpx solid transparent;border-left:15rpx solid #fff;transform:translateX(6rpx)}
+.lobby-icon-send-blue::before,.lobby-icon-send-white::before {content:"";background:currentColor;width:75%;height:75%;clip-path:polygon(0 45%,100% 0,70% 100%,45% 60%,82% 20%,38% 53%)}
+.lobby-icon-copy-blue::before,.lobby-icon-copy-muted::before {content:"";width:55%;height:59%;border:1.4px solid currentColor;border-radius:3px;box-shadow:-3px -3px 0 -1px #fff,-4px -4px 0 -1px currentColor}
+.lobby-icon-home::before {content:"⌂";font-size:37rpx}
+.lobby-icon-lock::before {content:"";width:55%;height:45%;background:currentColor;border-radius:2px;margin-top:20%}
+.lobby-icon-lock::after {content:"";position:absolute;height:42%;width:32%;border:1.5px solid currentColor;top:14%;border-radius:60%}
+.lobby-icon-cancel::before {content:"×";height:25rpx;width:25rpx;display:grid;place-items:center;border:1px solid;border-radius:50%;font-size:24rpx}
+.lobby-icon-users::before {content:"♙"}
+.lobby-icon-check::before {content:"✓"}
+.mode-entry .mp-badge img {object-fit:contain}
+/* 小屏结算底栏覆盖滚动内容时保持文字清晰。 */
+.mode-final .bottom{background:var(--fb-canvas);box-shadow:0 -6rpx 18rpx #16316b09}
+.mode-final {padding-top:20rpx}
+@media (max-height:600px){
+  .mode-final {gap:12rpx}
+  .mode-final .box{padding:10rpx 22rpx}
+  .mode-final .bottom{padding-top:12rpx}
+  .mode-final .bottom .hint{padding-bottom:12rpx}
+}

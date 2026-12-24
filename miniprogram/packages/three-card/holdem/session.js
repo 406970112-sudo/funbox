@@ -144,6 +144,7 @@ const lifecycle = {
     if (this.room && !this.room.final) return this.sync(true);
   },
   onHide() {
+    this.stopMatchGuide();
     this.revealMatch();
     cancelTurnReminder(this);
     // 恢复时计时器先于同步结果启动，旧牌局只能更新显示，不能补震。
@@ -173,6 +174,7 @@ const lifecycle = {
     return this.active && seq === this.seq && this.api.current();
   },
   resetRoom(remove = false) {
+    this.stopMatchGuide();
     cancelTurnReminder(this);
     this.resuming = false;
     if (remove) remember(this.api, this.room || this.resumeTarget, true);
@@ -461,7 +463,8 @@ const lifecycle = {
       patch.pickedCount = Object.keys(picked).length;
     }
     if (newVote && (patch.vote.canReply || patch.host)) patch.sheet = "poll";
-    if (finished && !r.match && !r.viewer && !r.rematch) {
+    if (r.match && !r.rematch && h?.turn < 0 && (old?.rematch || !was)) patch.sheet = "result";
+    if (finished && !r.viewer && !r.rematch) {
       this.resultTimer = setTimeout(() => {
         if (this.live() && this.room?.phase === "handEnd" && this.room.hand.number === h.number &&
           !this.data.sheet && !this.data.chatOpen && !this.data.voicePanel) this.setData({sheet: "result"});

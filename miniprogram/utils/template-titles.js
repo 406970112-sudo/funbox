@@ -22,6 +22,7 @@ module.exports = {
   "admin.workbench": "管理工作台",
   "admin.templates": "页面模板",
   "admin.users": "用户管理",
+  "admin.pointsBatch": "批量给分",
   "admin.user": "用户详情",
   "admin.feedback": "反馈处理",
   "admin.feedbackDetail": "反馈详情",

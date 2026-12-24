@@ -151,12 +151,14 @@ func (r *holdemRoom) reconcile(ctx context.Context, tx *sql.Tx) error {
 
 type holdemHistoryDetails struct {
 	HoldemSummary
-	Rank      int         `json:"rank"`
-	Wins      int         `json:"wins"`
-	Splits    int         `json:"splits"`
-	Completed int         `json:"completed"`
-	Excluded  int         `json:"excluded,omitempty"`
-	Rules     HoldemRules `json:"rules"`
+	PointsMatch bool        `json:"pointsMatch,omitempty"`
+	Exit        string      `json:"exit,omitempty"`
+	Rank        int         `json:"rank"`
+	Wins        int         `json:"wins"`
+	Splits      int         `json:"splits"`
+	Completed   int         `json:"completed"`
+	Excluded    int         `json:"excluded,omitempty"`
+	Rules       HoldemRules `json:"rules"`
 }
 
 func (r *holdemRoom) finalize(ctx context.Context, tx *sql.Tx) error {
@@ -187,11 +189,21 @@ func (r *holdemRoom) finalize(ctx context.Context, tx *sql.Tx) error {
 		} else if row.TotalNet < 0 {
 			outcome = "loss"
 		}
-		details, err := json.Marshal(holdemHistoryDetails{
+		history := holdemHistoryDetails{
 			HoldemSummary: HoldemSummary{RoomID: r.ID, Title: r.Title, Phase: r.Phase, SettlementID: f.SettlementID,
 				MemberID: row.ID, Count: row.Count, TotalNet: row.TotalNet, UpdatedAt: f.SettledAt},
 			Rank: row.Rank, Wins: row.Wins, Splits: row.Splits, Completed: r.Completed, Excluded: f.Excluded, Rules: r.Rules,
-		})
+		}
+		if r.Match != nil {
+			history.PointsMatch = true
+			if p := r.Match.Players[row.ID]; p != nil && p.Exit != "" {
+				history.Exit, history.Completed, history.Excluded = p.Exit, p.ExitHand, 0
+				if p.ExitRank > 0 {
+					history.Rank = p.ExitRank
+				}
+			}
+		}
+		details, err := json.Marshal(history)
 		if err != nil {
 			return err
 		}

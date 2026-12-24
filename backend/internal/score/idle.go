@@ -15,6 +15,9 @@ func (s *Store) migrateRoomDeadlines() error {
 			return err
 		}
 	}
+	if err := s.ensureRoomColumn("battle_rooms", "match_poll_ms", "INTEGER"); err != nil {
+		return err
+	}
 	// Older score rooms have an event log. Battle retention used to start at
 	// the last persisted change. Never restart the clock at deploy time.
 	if _, err := s.db.Exec(`
@@ -31,6 +34,7 @@ func (s *Store) migrateRoomDeadlines() error {
 	}
 	_, err := s.db.Exec(`
 		CREATE INDEX IF NOT EXISTS score_idle ON score_rooms(idle_until_ms) WHERE status IN ('waiting','active');
+		CREATE INDEX IF NOT EXISTS battle_match_poll ON battle_rooms(match_poll_ms) WHERE match_poll_ms IS NOT NULL;
 		CREATE INDEX IF NOT EXISTS battle_idle ON battle_rooms(idle_until_ms) WHERE invitation IS NOT NULL`)
 	return err
 }

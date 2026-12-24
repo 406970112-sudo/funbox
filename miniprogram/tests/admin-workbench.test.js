@@ -857,6 +857,219 @@ test("points grants include and lock user lookup independently of membership", a
   assert.equal(locked(), false);
 });
 
+const batchPath = "/mini-admin/points-batches";
+const sample = { id: 7, amount: 88, total: 1286, reason: "元旦福利", operatorId: accountId,
+  operatorName: "清风", createdAt: "2026-12-24T08:20:00Z" };
+const audience = { day: "2026-12-24", total: 1286, byRole: { normal: 1036, vip: 176, svip: 70, admin: 4 } };
+
+function batchHarness(routes = {}, session = { userId: accountId, permissions: ["users.points", "users.read"] }) {
+  const env = harness({
+    "GET /mini-admin/session": session,
+    ["GET " + batchPath + "/preview"]: audience,
+    "GET /mini-admin/users": { users: [], total: 0 },
+    ...routes,
+  });
+  const store = new Map();
+  const read = wx.getStorageSync;
+  wx.getStorageSync = key => key === "accessToken" ? read() : store.get(key);
+  wx.setStorageSync = (key, v) => store.set(key, v);
+  wx.removeStorageSync = key => store.delete(key);
+  return { ...env, store, session, posts: () => env.requests.filter(r => r.method === "POST") };
+}
+
+test("批量给分只向积分管理员开放，列表筛选不会成为发放条件", async () => {
+  const env = batchHarness({}, { userId: accountId, permissions: ["users.read"] });
+  const users = createPage("users");
+  await users.onShow();
+  users.openBatch();
+  assert.equal(env.navigation.length, 0);
+  const denied = createPage("points-batch");
+  await denied.onShow();
+  assert.equal(denied.data.denied, true);
+  assert.ok(!env.requests.some(r => r.route.includes("points-batches")));
+  env.session.permissions.push("users.points");
+  await users.onShow();
+  await users.chooseRole(event({ role: "vip" }));
+  users.openBatch();
+  assert.deepEqual(env.navigation, ["/packages/admin/points-batch/index?filtered=1"]);
+  const page = createPage("points-batch", { filtered: "1" });
+  await page.onShow();
+  assert.equal(page.data.sum, "128,600");
+  assert.equal(page.data.filtered, true);
+  assert.equal(new URL(env.requests.at(-1).url).search, "");
+  page.toggleRange();
+  assert.equal(page.data.expanded, true);
+  assert.deepEqual(page.data.byRole.map(r => r.count), ["1,036", "176", "70", "4"]);
+  for (const value of ["", "0", "-1", "0.5", "1000001", "1e3"]) {
+    page.editAmount(event({}, { value }));
+    await page.reviewBatch();
+    assert.equal(page.data.canReview, false);
+    assert.equal(page.data.review, null);
+  }
+  page.editAmount(event({}, { value: "1000000" }));
+  assert.equal(page.data.sum, "1,286,000,000");
+  page.editReason(event({}, { value: "字".repeat(101) }));
+  await page.reviewBatch();
+  assert.equal(page.data.review, null);
+  assert.equal(env.posts().length, 0);
+});
+
+test("核对当日重复发放，取消不清空，再次确认双击只提交一次", async () => {
+  const env = batchHarness({
+    ["GET " + batchPath + "/preview"]: o => new URL(o.url).searchParams.get("amount") === "88"
+      ? { ...audience, previous: sample } : audience,
+    ["POST " + batchPath]: { ...sample, id: 8 },
+  });
+  const page = createPage("points-batch");
+  await page.onShow();
+  page.sendBatch();
+  page.editAmount(event({ value: "88" }));
+  page.editReason(event({ value: "元旦福利" }));
+  await page.reviewBatch();
+  assert.equal(page.data.review.previous.id, 7);
+  assert.equal(page.data.sum, "113,168");
+  page.cancelReview();
+  page.sendBatch();
+  assert.equal(env.posts().length, 0);
+  await page.reviewBatch();
+  page.editAmount(event({ value: "500" }));
+  await Promise.all([page.sendBatch(), page.sendBatch()]);
+  assert.equal(env.posts().length, 1);
+  const { requestId, ...body } = env.posts()[0].data;
+  assert.ok(requestId);
+  assert.deepEqual(body, { expectedDay: audience.day, expectedTotal: 1286, previousId: 7, amount: 88, reason: "元旦福利" });
+  assert.equal(env.store.size, 0);
+  assert.equal(page.data.record.sum, "113,168");
+  assert.equal(page.data.view, "result");
+  await page.onShow();
+  await page.reviewBatch();
+  assert.equal(page.data.review, null);
+  page.openRecipients();
+  assert.equal(env.navigation.at(-1), "/packages/admin/users/index?batch=8");
+});
+
+test("丢失回执只查不写，原标识重试，重进页面可找回已成功的批次", async () => {
+  let done = false;
+  const env = batchHarness({
+    ["GET " + batchPath + "/preview"]: o => {
+      if (!done) return audience;
+      assert.equal(new URL(o.url).searchParams.get("requestId"), env.posts()[0].data.requestId);
+      return { ...audience, receipt: sample };
+    },
+    ["POST " + batchPath]: () => { throw Object.assign(new Error(), { isNetworkError: true }); },
+  });
+  const page = createPage("points-batch");
+  await page.onShow();
+  page.editAmount(event({ value: "88" }));
+  page.editReason(event({ value: "元旦福利" }));
+  for (let i = 0; i < 2; i++) {
+    await page.reviewBatch();
+    await page.sendBatch();
+    assert.equal(page.data.uncertain, true);
+    assert.equal(page.data.review, null);
+    assert.equal(env.posts().length, i + 1);
+  }
+  assert.deepEqual(env.posts()[0].data, env.posts()[1].data);
+  assert.deepEqual([...env.store.values()], [env.posts()[0].data.requestId]);
+  page.onHide();
+  done = true;
+  const reopened = page.remount();
+  await reopened.onShow();
+  assert.equal(reopened.data.view, "result");
+  assert.equal(reopened.data.record.id, sample.id);
+  assert.equal(env.posts().length, 2);
+  assert.equal(env.store.size, 0);
+});
+
+test("清理本地标识失败仍显示回执，重进时只核对已到账批次", async () => {
+  const env = batchHarness({
+    ["GET " + batchPath + "/preview"]: o => new URL(o.url).searchParams.has("requestId")
+      ? { ...audience, receipt: sample } : audience,
+    ["POST " + batchPath]: sample,
+  });
+  const page = createPage("points-batch");
+  await page.onShow();
+  page.editAmount(event({ value: "88" }));
+  page.editReason(event({ value: "元旦福利" }));
+  await page.reviewBatch();
+  const remove = wx.removeStorageSync;
+  wx.removeStorageSync = () => { throw new Error("storage unavailable"); };
+  await page.sendBatch();
+  assert.equal(page.data.view, "result");
+  assert.equal(env.store.size, 1);
+  wx.removeStorageSync = remove;
+  const reopened = page.remount();
+  await reopened.onShow();
+  assert.equal(reopened.data.record.id, sample.id);
+  assert.equal(env.store.size, 0);
+  assert.equal(env.posts().length, 1);
+});
+
+test("并发冲突重新核对，切账号、离开确认页、存储失败均不提交", async () => {
+  let previous;
+  const env = batchHarness({
+    ["GET " + batchPath + "/preview"]: () => ({ ...audience, previous }),
+    ["POST " + batchPath]: () => {
+      previous = sample;
+      throw { statusCode: 409, code: "points_batch_repeated" };
+    },
+  });
+  const page = createPage("points-batch");
+  await page.onShow();
+  page.editAmount(event({ value: "88" }));
+  await page.reviewBatch();
+  await page.sendBatch();
+  assert.equal(page.data.review, null);
+  assert.match(page.data.error, /相同分值/);
+  await page.reviewBatch();
+  assert.equal(page.data.review.previousId, sample.id);
+  page.onHide();
+  await page.sendBatch();
+  await page.onShow();
+  await page.reviewBatch();
+  wx.setStorageSync = () => { throw new Error("full"); };
+  await page.sendBatch();
+  assert.match(page.data.error, /尚未发放/);
+  await page.reviewBatch();
+  env.setToken("other");
+  await page.sendBatch();
+  assert.equal(page.data.denied, true);
+  assert.equal(env.posts().length, 1);
+});
+
+test("发放记录、详情、到账名单和个人流水按实际批次串联", async () => {
+  const env = batchHarness({
+    ["GET " + batchPath]: { batches: [sample], total: 1 },
+    ["GET " + batchPath + "/7"]: sample,
+    ["GET " + batchPath + "/7/users"]: { users: [{ id: "u", displayName: "小满", role: "vip" }], total: 1 },
+    "GET /mini-admin/users/u": { user: { id: "u", displayName: "小满", role: "vip" } },
+    "GET /mini-admin/users/u/role-changes": { changes: [], total: 0 },
+    "GET /mini-admin/users/u/points": { balance: 94 },
+    "GET /mini-admin/users/u/points/ledger": { balance: 94, entries: [{ id: 1, delta: 88, source: "admin" }] },
+  });
+  const history = createPage("points-batch", { view: "records" });
+  await history.onShow();
+  assert.equal(history.data.items[0].sum, "113,168");
+  history.openDetail(event({ id: 7 }));
+  const detail = createPage("points-batch", { id: "7" });
+  await detail.onShow();
+  assert.equal(detail.data.view, "detail");
+  detail.openRecipients();
+  const recipients = createPage("users", { batch: "7" });
+  await recipients.onShow();
+  assert.equal(recipients.data.canBatch, false);
+  recipients.openBatch();
+  await recipients.chooseRole(event({ role: "vip" }));
+  assert.ok(env.requests.at(-1).url.includes("/points-batches/7/users?role=vip"));
+  recipients.openUser(event({ id: "u" }));
+  assert.deepEqual(env.navigation, ["/packages/admin/points-batch/index?id=7", "/packages/admin/users/index?batch=7",
+    "/packages/admin/user/index?id=u&panel=ledger"]);
+  const user = createPage("user", { id: "u", panel: "ledger" });
+  await user.onShow();
+  assert.equal(user.data.pointsPanel, "ledger");
+  assert.equal(user.data.ledger.entries[0].label, "管理员充值");
+});
+
 function userDetail(session, post, ledger) {
   const path = "/mini-admin/users/" + accountId;
   const env = harness({

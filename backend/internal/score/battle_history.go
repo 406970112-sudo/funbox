@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -12,7 +13,8 @@ const battleIdleCentsPerPoint = 100
 func expireBattleRooms(ctx context.Context, tx *sql.Tx, now int64) error {
 	// Collect only keys before writing. Room snapshots can contain many hands.
 	rows, err := tx.QueryContext(ctx, `SELECT code FROM battle_rooms
-		WHERE invitation IS NOT NULL AND idle_until_ms <= ?`, now)
+		WHERE invitation IS NOT NULL AND idle_until_ms <= ?1
+		UNION SELECT code FROM battle_rooms WHERE match_poll_ms <= ?1`, now)
 	if err != nil {
 		return err
 	}
@@ -39,6 +41,20 @@ func expireBattleRooms(ctx context.Context, tx *sql.Tx, now int64) error {
 			return err
 		}
 		r.IdleUntil = deadline
+		if deadline > now {
+			changed, err := r.advanceDeadlines(now)
+			if err != nil {
+				return err
+			}
+			if changed {
+				r.Version++
+				r.WaitBase = 0
+				if err := r.persist(ctx, tx, now); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		if err := r.closeIdle(ctx, tx); err != nil {
 			return err
 		}
@@ -48,15 +64,17 @@ func expireBattleRooms(ctx context.Context, tx *sql.Tx, now int64) error {
 
 func (r *battleRoom) closeIdle(ctx context.Context, tx *sql.Tx) error {
 	at := r.IdleUntil
-	// Catch up the current hand just as a heartbeat would, without dealing
-	// a new hand from a pending rematch after everyone has gone offline.
-	if r.Hand != nil && r.Hand.Turn >= 0 {
-		r.expire(at)
+	// Points invitations bind the confirmed players even across downtime.
+	// Ordinary rematches still stop at the last completed hand.
+	if r.Hand != nil && (r.Hand.Turn >= 0 || r.Match != nil && r.Continue.expired(at)) {
+		if _, err := r.advanceDeadlines(at); err != nil {
+			return err
+		}
 	}
 	if len(r.Records) == 0 {
 		// Keep the expired deadline so code lookups still return not found.
 		r.Closed, r.Secret, r.Hand = true, "", nil
-	} else {
+	} else if r.Final == nil {
 		if err := r.settle(battleIdleCentsPerPoint, at, "idle"); err != nil {
 			return err
 		}
@@ -71,6 +89,7 @@ func (r *battleRoom) closeIdle(ctx context.Context, tx *sql.Tx) error {
 // be reused, and the room snapshot also contains private cards and identities.
 type battleHistoryRow struct {
 	ID     int     `json:"id"`
+	Rank   int     `json:"rank,omitempty"`
 	Name   string  `json:"name"`
 	Count  int     `json:"count"`
 	Wins   int     `json:"wins"`
@@ -80,12 +99,51 @@ type battleHistoryRow struct {
 }
 
 type battleHistoryDetails struct {
-	MemberID  int                `json:"memberId"`
-	Completed int                `json:"completed"`
-	Excluded  int                `json:"excluded,omitempty"`
-	Cents     int64              `json:"cents"`
-	Rows      []battleHistoryRow `json:"rows"`
-	Transfers []Transfer         `json:"transfers"`
+	PointsMatch bool               `json:"pointsMatch,omitempty"`
+	Exit        string             `json:"exit,omitempty"`
+	MemberID    int                `json:"memberId"`
+	Completed   int                `json:"completed"`
+	Excluded    int                `json:"excluded,omitempty"`
+	Cents       int64              `json:"cents"`
+	Rows        []battleHistoryRow `json:"rows"`
+	Transfers   []Transfer         `json:"transfers"`
+}
+
+// Store only the rank, never the balance. Rebuild public scores up to the
+// participant's departure so later hands cannot change their statement.
+func (r *battleRoom) pointsHistory(id int) (battleHistoryDetails, error) {
+	m := r.Exits.view(r.Match, id)
+	if m.Players[id] == nil || m.Completed < 1 || m.Completed > len(r.Records) {
+		return battleHistoryDetails{}, ErrBalancesNotZero
+	}
+	d := battleHistoryDetails{MemberID: id, PointsMatch: true, Completed: m.Completed, Exit: m.Players[id].Exit}
+	board := r.Final
+	if m.Completed < len(r.Records) {
+		var err error
+		board, err = BattleSummary(r.Records[:m.Completed], 1, r.Final.SettledAt)
+		if err != nil {
+			return d, err
+		}
+	}
+	if m.Done {
+		d.Excluded = board.Excluded
+	}
+	for _, p := range board.Rows {
+		if m.Players[p.ID] == nil {
+			return d, ErrBalancesNotZero
+		}
+		d.Rows = append(d.Rows, battleHistoryRow{
+			ID: p.ID, Name: m.Players[p.ID].Name, Rank: m.rank(p.ID),
+			Count: p.Count, Wins: p.Wins, Net: p.Net, Bonus: p.Bonus,
+		})
+	}
+	slices.SortFunc(d.Rows, func(a, b battleHistoryRow) int {
+		if a.Rank == b.Rank {
+			return a.ID - b.ID
+		}
+		return a.Rank - b.Rank
+	})
+	return d, nil
 }
 
 func (r *battleRoom) saveHistory(ctx context.Context, tx *sql.Tx) error {
@@ -101,8 +159,10 @@ func (r *battleRoom) saveHistory(ctx context.Context, tx *sql.Tx) error {
 	}
 	f := r.Final
 	details := battleHistoryDetails{Completed: len(r.Records), Excluded: f.Excluded, Cents: f.Cents, Transfers: f.Transfers}
-	for _, p := range f.Rows {
-		details.Rows = append(details.Rows, battleHistoryRow{ID: p.ID, Name: p.Name, Count: p.Count, Wins: p.Wins, Net: p.Net, Bonus: p.Bonus, Amount: p.Amount})
+	if r.Match == nil {
+		for _, p := range f.Rows {
+			details.Rows = append(details.Rows, battleHistoryRow{ID: p.ID, Name: p.Name, Count: p.Count, Wins: p.Wins, Net: p.Net, Bonus: p.Bonus, Amount: p.Amount})
+		}
 	}
 	var duration int64
 	if events := r.Records[0].Events; len(events) != 0 && events[0].At > 0 {
@@ -120,6 +180,13 @@ func (r *battleRoom) saveHistory(ctx context.Context, tx *sql.Tx) error {
 			outcome = "loss"
 		}
 		details.MemberID = p.ID
+		if r.Match != nil {
+			var err error
+			details, err = r.pointsHistory(p.ID)
+			if err != nil {
+				return err
+			}
+		}
 		raw, err := json.Marshal(details)
 		if err != nil {
 			return err

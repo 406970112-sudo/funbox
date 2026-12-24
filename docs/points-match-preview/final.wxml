@@ -1,0 +1,49 @@
+<block wx:elif="{{region.type === 'result' && mode === 'final'}}">
+  <view class="row h-final-title">
+    <view class="heading">{{exited ? '离场结算' : region.title}}</view>
+    <text class="sub">积分赛 · {{totals.length}} 位玩家 · 共 {{completed}} {{unit}}</text>
+  </view>
+  <view wx:if="{{personal.exit === 'timeout'}}" class="exit-notice">
+    <view>续局确认超时，已自动退赛</view>
+    已结算 {{personal.count}} {{unit}}，未扣下一{{unit}}的{{holdem ? '盲注' : '底注'}}。{{endedByCount ? '确认人数不足 2 人，本场结束。' : ''}}
+  </view>
+  <view wx:elif="{{endedByCount}}" class="exit-notice">
+    <view>确认继续的玩家不足 2 人</view>
+    本场已自动结算，未开始下一{{unit}}。
+  </view>
+  <view class="room-hero {{holdem ? 'h-final-hero' : ''}}">
+    <view class="h-grow">
+      <view class="h-player-name">{{title}}</view>
+      <view class="h-final-net">我的净分 <text>{{personal.netText}}</text></view>
+      <view class="h-personal">{{exited ? '离场时' : ''}}第 {{personal.rank}} 名 · 剩余 {{personal.balance}} 积分</view>
+    </view>
+    <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot, size:'h-final-emblem'}}"/>
+    <fb-asset wx:else class="result-art" fallback="" src="points/battle-cards.png" mode="aspectFit"/>
+  </view>
+  <view class="box">
+    <view class="row"><view class="heading">{{exited ? '离桌时排名' : '全桌结算'}}</view><button class="link" bindtap="records">{{holdem ? '逐手记录' : '战绩与喜钱明细'}} ›</button></view>
+    <view class="amount line tiny"><text>玩家</text><text>净分</text><text>剩余积分</text></view>
+    <view class="amount line {{item.champion ? 'champion-row' : ''}}" wx:for="{{totals}}" wx:key="id">
+      <template is="ranked-player" data="{{art,p:item,self,avatarUrl,failedAvatars}}"/>
+      <text class="{{item.net > 0 ? 'plus' : item.net < 0 ? 'minus' : ''}}">{{item.netText}}</text>
+      <text>{{item.balance}}</text>
+    </view>
+    <view wx:if="{{exitSummary && !exited}}" class="exit-log">超时退赛 · {{exitSummary}}</view>
+  </view>
+  <view class="box">
+    <view class="row"><view class="heading">我的积分</view><button class="link" bindtap="ledger">积分明细 ›</button></view>
+    <view wx:if="{{personal.reward}}" class="row sub reward-line">
+      <text>带入 {{personal.initial}}</text><text>收藏奖励 <text class="net-delta">+{{personal.reward}}</text></text>
+    </view>
+    <view class="row sub"><text wx:if="{{!personal.reward}}">带入 {{personal.initial}}</text><text>牌局 {{personal.netText}}</text><text>道具 {{spentText}}</text><text class="net-delta">{{personal.reward ? '总变动 ' : '合计 '}}{{deltaText}}</text></view>
+  </view>
+  <label class="box row">隐藏分享中的昵称和头像<switch checked="{{anonymous}}" color="#2d5bff" data-key="anonymous" bindchange="preference"/></label>
+  <view class="actions"><button class="link" bindtap="goHome">返回好友对战</button><button class="link" bindtap="again">再开一桌 ›</button></view>
+  <view class="bottom">
+    <view class="hint">分享仅展示名次和净分，隐藏账户余额与道具消费</view>
+    <view class="actions">
+      <button class="soft" bindtap="copyStatement">{{holdem ? '复制结算单' : '复制战绩'}}</button>
+      <button class="primary" bindtap="poster">{{region.poster}}</button>
+    </view>
+  </view>
+</block>

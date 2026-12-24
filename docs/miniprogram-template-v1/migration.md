@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-56 条路由中，首页、发现和我的三个底部导航页保持原生。其余 53 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+57 条路由中，首页、发现和我的三个底部导航页保持原生。其余 54 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -66,6 +66,7 @@
 | `packages/admin/xpay/index` | [`admin.xpay`](../../backend/internal/miniadmin/pilots/admin.xpay.json) | 微信虚拟支付。凭据、推送与商品区块 | 管理权限、凭据校验和保存 |
 | `packages/admin/templates/index` | [`admin.templates`](../../backend/internal/miniadmin/pilots/admin.templates.json) | 页面模板。源码、预览、对比和版本 | 原生管理入口、授权、冲突校验和发布确认 |
 | `packages/admin/users/index` | [`admin.users`](../../backend/internal/miniadmin/pilots/admin.users.json) | 用户列表。搜索、角色筛选、行与加载更多 | users.read 校验、查询、脱敏和详情跳转 |
+| `packages/admin/points-batch/index` | [`admin.pointsBatch`](../../backend/internal/miniadmin/pilots/admin.pointsBatch.json) | 批量给分。预计发放与每人发放区块 | users.points 校验、范围核对、重复提醒、到账回执与历史记录 |
 | `packages/admin/user/index` | [`admin.user`](../../backend/internal/miniadmin/pilots/admin.user.json) | 用户详情。复用只读资料行 | 身份变更、原因、受保护账号和变更记录 |
 | `packages/admin/feedback/index` | [`admin.feedback`](../../backend/internal/miniadmin/pilots/admin.feedback.json) | 管理反馈列表。筛选、搜索和记录行 | feedback.manage、查询范围与详情路由 |
 | `packages/admin/feedback-detail/index` | [`admin.feedbackDetail`](../../backend/internal/miniadmin/pilots/admin.feedbackDetail.json) | 反馈处理。正文、图片入口和回复布局 | 私有截图、处理状态流转、管理员回复与确认 |

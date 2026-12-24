@@ -53,8 +53,8 @@
     <text wx:if="{{busy}}" class="link">发送中…</text>
     <text wx:elif="{{offline}}" class="link" catchtap="refresh">重新加载</text>
     <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">游客登录 ›</text>
-    <text wx:elif="{{sent && receipt}}" class="green">{{receipt.reply ? '已回敬' : '已发'}} · 余 {{balance}}</text>
-    <text wx:else>余 {{balance}} 积分</text>
+    <text wx:elif="{{sent && receipt}}" class="green">{{receipt.reply ? '已回敬' : '已发'}} · {{tablePoints ? '桌上余' : '余'}} {{balance}}</text>
+    <text wx:else>{{tablePoints ? '桌上余' : '余'}} {{balance}} 积分</text>
     <view class="grow"/>
     <view wx:if="{{mode==='quick'}}" class="row link next" catchtap="all" aria-role="button"><view class="squares"/>全部互动</view>
     <view wx:elif="{{mode==='all'}}" class="row link next" catchtap="back" aria-role="button">收起<view class="down"/></view>

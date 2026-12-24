@@ -1,0 +1,90 @@
+/* 对应 fb-prop-stage 的 card-tray。保留小程序的 CSS 像素和视口尺寸。 */
+#props .pt-tray {
+  position:fixed; z-index:710; bottom:0; left:0; right:0;
+  display:flex; flex-direction:column; box-sizing:border-box;
+  padding:0 12px calc(8px + env(safe-area-inset-bottom)); height:var(--dock); overflow:hidden;
+  background:#fff; box-shadow:0 -5px 22px #13327d14; border-radius:22px 22px 0 0;
+  font-size:14px; font-weight:500; color:#172743; line-height:1.4; text-align:left;
+  pointer-events:auto; user-select:none; -webkit-user-select:none;
+}
+#props .pt-tray button {
+  margin:0; padding:0; border:none; background:none; font:inherit; color:inherit;
+  min-width:0; min-height:0; width:auto; cursor:pointer; touch-action:manipulation;
+}
+#props .pt-header {
+  display:flex; flex:none; align-items:center; gap:7px; height:clamp(41px,calc(var(--dock) - 82px),55px);
+  font-size:12px; color:#5a7197; white-space:nowrap;
+}
+#props .pt-face {
+  position:relative; width:27px; height:27px; line-height:27px; border-radius:50%;
+  text-align:center; overflow:hidden; background:#edf3ff; flex:none;
+}
+#props .pt-photo {position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+#props .pt-name {font-size:15px; font-weight:650; color:#172743; min-width:0; overflow:hidden; text-overflow:ellipsis}
+#props .pt-counter {flex:none}
+#props .pt-success, #props .pt-free .pt-cost {color:#008064}
+#props .pt-header .pt-toggle {
+  display:flex; flex:none; align-items:center; gap:5px; margin-left:auto;
+  height:100%; color:#2d5bff; font-weight:600; font-size:14px;
+}
+#props .pt-toggle::before {
+  content:""; box-sizing:content-box; width:4px; height:4px; margin:0 7px 7px 0;
+  border:1px solid currentColor; border-radius:1px;
+  box-shadow:7px 0 0 -1px white,7px 0,0 7px 0 -1px white,0 7px,7px 7px 0 -1px white,7px 7px;
+}
+#props .pt-header .pt-close {flex:none; margin-left:-4px; width:32px; font-size:23px; color:#7484a2; line-height:40px}
+#props .pt-list {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); gap:5px; min-height:0; flex:1}
+#props .pt-list .pt-pick {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font-size:clamp(30px,min(10.3vw,calc(var(--dock) - 89px)),43px); border-radius:12px;
+  overflow:hidden; background:#f5f7fc; text-align:center; line-height:1;
+}
+#props .pt-list .pt-free {background:#edf9f5}
+#props .pt-icon {position:relative; display:inline-block; width:1em; height:1em; overflow:hidden; flex:none; vertical-align:middle}
+#props .pt-atlas {position:absolute; width:400%; max-width:none; display:block}
+#props .pt-fallback {
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:10px;
+  color:#3059ad; background:#edf3ff; border-radius:35%; line-height:1.2; text-align:center;
+}
+#props .pt-label, #props .pt-cost {font-weight:600; line-height:1.34; white-space:nowrap; max-width:100%; text-overflow:ellipsis; overflow:hidden}
+#props .pt-label {font-size:clamp(11px,3.08vw,12px)}
+#props .pt-cost {font-size:11px; color:#2d5bff}
+#props .pt-sent {position:absolute; bottom:0; left:0; right:0; padding:4px 0; color:#fff; background:#2e60f6; font-size:11px; animation:pt-sent-fade .72s forwards}
+@keyframes pt-sent-fade {0%,75%{opacity:1}100%{opacity:0}}
+#props .pt-expanded {height:var(--full); padding-bottom:env(safe-area-inset-bottom); transition:height .15s cubic-bezier(.21,.78,.19,1)}
+#props .pt-expanded .pt-header {height:var(--header)}
+#props .pt-expanded .pt-toggle::before {display:none}
+#props .pt-expanded .pt-toggle::after {content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); margin:-3px 3px 0}
+#props .pt-expanded .pt-tabs {display:flex; gap:2px; height:var(--tabs); border-bottom:1px solid #e2eaf7; box-sizing:border-box; margin-bottom:3px; flex:none}
+#props .pt-tabs .pt-tab {flex:1; text-align:center; font-size:13px; line-height:var(--tabs); color:#52688e; position:relative; font-weight:600; white-space:nowrap}
+#props .pt-tab[aria-pressed=true] {color:#2d5bff}
+#props .pt-tab[aria-pressed=true]::after {content:""; position:absolute; bottom:0; left:50%; margin-left:-10px; width:20px; height:3px; background:#2d5bff; border-radius:3px}
+#props .pt-expanded .pt-list {
+  grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:none; grid-auto-rows:var(--row);
+  gap:2px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
+}
+#props .pt-expanded .pt-pick {font-size:min(var(--icon),11.8vw); background:white}
+#props .pt-list .pt-pick:active {background:#eaf0ff; box-shadow:inset 0 0 0 1.5px #3460ff}
+#props .pt-flight {position:fixed; pointer-events:none; z-index:711; font-size:58px; margin:-.5em 0 0 -.5em; line-height:1; filter:drop-shadow(0 4px 5px #06173d24)}
+@media (max-width:360px), (max-height:700px) {
+  #props .pt-tray {padding-left:9px; padding-right:9px}
+  #props .pt-header {gap:4px; font-size:11px}
+  #props .pt-name {font-size:14px}
+  #props .pt-list {gap:3px}
+  #props .pt-cost {font-size:10px}
+}
+@media (max-height:700px) {
+  #props .pt-tray:not(.pt-expanded) {padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+  #props .pt-tray:not(.pt-expanded) .pt-header {height:41px}
+  #props .pt-tray:not(.pt-expanded) .pt-pick {font-size:clamp(26px,5.7vh,38px)}
+  #props .pt-label, #props .pt-cost {line-height:1.2}
+}
+@media (max-width:360px) {
+  #props .pt-face {width:24px; height:24px; line-height:24px}
+  #props .pt-header .pt-toggle, #props .pt-tabs .pt-tab {font-size:12px}
+  #props .pt-header .pt-close {width:30px}
+}
+@media (prefers-reduced-motion:reduce) {
+  #props .pt-expanded {transition:none}
+  #props .pt-sent {animation:none}
+}

@@ -225,7 +225,7 @@ test("winter and default page backgrounds seamlessly match navigation bar colors
     }
   }
 
-  for (const shared of ["packages/admin/shared.wxss", "pages/feedback/records.wxss"]) {
+  for (const shared of ["packages/admin/shared.wxss", "templates/admin-shared.wxss", "pages/feedback/records.wxss"]) {
     const css = fs.readFileSync(path.join(root, shared), "utf8");
     assert.doesNotMatch(css, /radial-gradient\([^)]*at\s+\d+%\s+[0-9]%/, `${shared} has top-edge radial gradient seam`);
   }

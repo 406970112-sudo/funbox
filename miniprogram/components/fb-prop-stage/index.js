@@ -4,6 +4,14 @@ const { requestId } = require("../../utils/battle-api");
 const interactions = require("./interactions");
 const { toast, pick, prefs } = P;
 const dataId = e => e.currentTarget.dataset.id;
+const roomRef = g => g && (g.roomId || (g.match && g.chatId) || g.code);
+function tableBalance(g, receipt) {
+  if (receipt && receipt.version > g.version) return receipt.balance;
+  const me = g.match.players[g.matchId];
+  if (!me || me.exit || me.leaving) return 0;
+  const paid = g.hand?.turn >= 0 ? g.hand.players[g.me]?.paid || 0 : 0;
+  return Math.max(0,me.balance - paid);
+}
 Component({
   data: { mode: "", tab:"全部", editTab:"全部", scrollTop:0, list: [], quick: [], effects: [], pairs: [], reply: null, chosen: null, slots: [], indexPicked: -1, moving:-1, hover:-1, presets: [], balance: 0 },
   lifetimes: {
@@ -18,7 +26,7 @@ Component({
     ...interactions,
     noop() {},
     sync(page, g, board, status) {
-      const ref = g && (g.roomId || g.code);
+      const ref = roomRef(g);
       if (!ref || !g.members || g.viewer) {
         if (this.ref) { this.pause(); this.ref = ""; }
         return;
@@ -29,6 +37,7 @@ Component({
       this.status = status;
       this.page = page;
       this.game = g;
+      if (changed || !g.match || this.tableReceipt?.version <= g.version) this.tableReceipt = null;
       this.board = board;
       this.group = board ? "board" : "cards";
       const d = page.data;
@@ -60,6 +69,8 @@ Component({
         this.deferred = null;
         this.epoch = g.voiceEpoch;
         this.resume();
+      } else if (g.match && tableBalance(g,this.tableReceipt) !== this.data.balance) {
+        this.render();
       }
       const locked = status.mine || status.urgent || status.blocked || !!status.peeking || !!d.duel || !!d.disconnected;
       const layoutChanged = !board && (this.scene !== d.mode || this.count !== d.count);
@@ -204,7 +215,9 @@ Component({
       }
       const d = this.draft, slots = pick(list, d?.order);
       const tabs = P.tabs(list,this.board);
-      const balance = this.cat?.balance || 0;
+      const walletBalance = this.cat?.balance || 0;
+      const tablePoints = !!this.game?.match && !this.board;
+      const balance = tablePoints ? tableBalance(this.game,this.tableReceipt) : walletBalance;
       const tab = this.data.tab === "可用" || (pairs.length && this.data.tab==="组合技") || tabs.includes(this.data.tab) ? this.data.tab : "全部";
       const editTab = tabs.includes(d?.tab) ? d.tab : "全部";
       const shelf = P.filter(list, editTab).filter(p => !slots.some(s => s.id === p.id));
@@ -216,7 +229,7 @@ Component({
       const wait = chosen ? this.waitFor(chosen) : 0;
       clearTimeout(this.coolTimer);
       if (wait > 0 && this.data.mode) this.coolTimer = setTimeout(() => this.render(), wait);
-      const fields = { list, quick, pairs, counter:this.counter||null, presets, slots, shelf, tabs, tab, editTab, library, chosen, balance, replyItem,
+      const fields = { list, quick, pairs, counter:this.counter||null, presets, slots, shelf, tabs, tab, editTab, library, chosen, balance, walletBalance, tablePoints, replyItem,
         saved:quick.some(q => q.id === chosen?.id), scrollTop:this.scrolls[tab] || 0,
         blanks:[1,2,3,4,5,6].slice(slots.length), indexPicked:d ? d.index : -1, canUndo:!!d?.undo.length,
         draft:!!d, guest:!getAccessToken(), offline:!this.cat, cooling:wait > 0 };
@@ -563,7 +576,8 @@ Component({
         return this.promptLogin();
       }
       if (p.locked) return this.display("unlock", { chosen:p, receipt:null, feedback:"" });
-      if (P.price(p) > this.data.balance) return toast("积分不足，可以换个免费道具");
+      if (P.price(p) > this.data.balance) return toast(this.data.tablePoints?"桌上积分不足，可以换个免费道具":"积分不足，可以换个免费道具");
+      if (this.data.tablePoints && !this.game.hand && P.price(p) && P.price(p) === this.data.balance) return toast("请为开局保留 1 积分");
       if (reply?.pair) this.counter = { ...reply.pair, reference:reply.reference, until:reply.until };
       return this.send(p,true);
     },
@@ -633,7 +647,7 @@ Component({
         return this.promptLogin();
       }
       if (price && !confirmed) return this.all(p);
-      if (price > this.data.balance) return this.all(p);
+      if (price > (p.locked ? this.data.walletBalance : this.data.balance)) return this.all(p);
       if (!p.locked && this.waitFor(p) > 0) return toast("稍等一下再发");
       const gen = this.generation;
       const key = [this.ref,this.epoch,seat,t.id,p.id,!!p.locked,price,counter?.reference||0].join("/");
@@ -649,8 +663,8 @@ Component({
       try {
         if (p.locked) {
           const res = await P.unlock(p,id);
-          this.retry = null;
-          if (!this.page || this.paused || this.page !== page || (g.roomId || g.code) !== this.ref) return;
+          if (this.retry?.id === id) this.retry = null;
+          if (!this.page || this.paused || this.page !== page || roomRef(g) !== this.ref) return;
           this.fetchSeq++;
           this.cat = { ...this.cat, ownedProps:res.ownedProps, balance:res.wallet.balance };
           this.render();
@@ -666,10 +680,16 @@ Component({
           ...(this.board ? { propAfter:this.cursor } : { chatAfter:page.data.chatLast, voiceEpoch:g.voiceEpoch || 0 }),
           ...(chat ? { sticker:p.sticker, chatTarget:seat } : { propId:p.id, expectedUsePrice:price, ...(!this.board && { targetSeat:seat }) }) };
         const res = await page.api.send(req);
-        this.retry = null;
-        if (!this.page || this.paused || page !== this.page || (g.roomId || g.code) !== this.ref || g.voiceEpoch !== this.epoch) return;
+        if (this.retry?.id === id) this.retry = null;
+        if (!this.page || this.paused || page !== this.page || roomRef(g) !== this.ref || g.voiceEpoch !== this.epoch) return;
         this.cooldown(p,counter);
-        if (typeof res.balance === "number" && this.cat) {
+        if (g.match && res.roomVersion && !chat) {
+          if (res.roomVersion > this.game.version && typeof res.balance === "number") {
+            this.tableReceipt = {version:res.roomVersion,balance:res.balance};
+            this.render();
+          }
+          page.sync();
+        } else if (!g.match && typeof res.balance === "number" && this.cat) {
           this.fetchSeq++;
           this.cat.balance = res.balance;
           this.setData({ balance:res.balance });
@@ -695,13 +715,16 @@ Component({
         }
       } catch(e) {
         const rejected = e.statusCode && e.statusCode < 500;
-        if (rejected) this.retry = null;
-        if (!this.page || this.paused || page !== this.page || (g.roomId || g.code) !== this.ref) return;
+        if (rejected && this.retry?.id === id) this.retry = null;
+        if (!this.page || this.paused || page !== this.page || roomRef(g) !== this.ref) return;
         const catalog = e.response?.data?.catalog;
         if (catalog) { this.fetchSeq++; this.cat = catalog; this.render(); }
         else if (e.code?.startsWith("prop_") || e.code === "points_insufficient") await this.refresh();
         if (gen !== this.generation) return;
-        const message = rejected ? P.errorText(e,this.data.balance) : "结果待确认，请重试或查看积分记录";
+        const tableShort = g.match && !p.locked && e.code === "points_insufficient";
+        if (g.match && !p.locked) page.sync();
+        const message = tableShort ? "桌上积分不足，可以换个免费道具" :
+          rejected ? P.errorText(e,p.locked ? this.data.walletBalance : this.data.balance) : "结果待确认，请重试或查看积分记录";
         toast(message);
         if (e.code === "prop_reply_expired" || e.code === "prop_disabled" || e.code === "score_action_forbidden") return this.close();
         const chosen = this.data.list.find(q => q.id === p.id);

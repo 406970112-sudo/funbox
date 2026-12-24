@@ -488,7 +488,7 @@ test("各主题首次进入时广告播放图标不依赖下载，领满后有�
   for (const file of ["packages/points/tasks.wxss","packages/admin/rewarded-ad.wxss"]) {
     assert.match(read(file), /@import "\/templates\/video-coin.wxss"/);
   }
-  assert.match(read("packages/admin/features/index.wxml"), /item.id === 'rewarded-ad'}}" class="video-coin"/);
+  assert.match(read("packages/admin/features/entry-icon.wxml"), /item.id === 'rewarded-ad'}}" class="video-coin"/);
   wallet.owned = Object.keys(theme.THEME_LABELS);
   await theme.refreshServerTheme(true);
   for (const id of [...wallet.owned,"auto"]) {

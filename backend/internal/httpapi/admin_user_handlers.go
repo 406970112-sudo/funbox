@@ -59,12 +59,21 @@ func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var batchID int64
+	if r.PathValue("batchID") != "" {
+		batch, ok := s.readPointsBatch(w, r)
+		if !ok {
+			return
+		}
+		batchID = batch.ID
+	}
 	result, err := s.authService.ListUsers(r.Context(), user.ListOptions{
-		Limit:    limit,
-		Offset:   offset,
-		Query:    r.URL.Query().Get("q"),
-		Role:     role,
-		SearchID: isMiniAdminRequest(r),
+		PointsBatchID: batchID,
+		Limit:         limit,
+		Offset:        offset,
+		Query:         r.URL.Query().Get("q"),
+		Role:          role,
+		SearchID:      isMiniAdminRequest(r),
 	})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "list_users_failed"})

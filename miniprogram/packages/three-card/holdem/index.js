@@ -125,7 +125,9 @@ Page(withTemplate("game.holdem", {
     if (!this.data.vote?.canReply || !this.data.left) return;
     const yes = !!dataOf(e).yes;
     if (this.data.viewer) return this.send("waitReply", { yes });
+    if (this.data.match && this.room.rematch?.deadline <= Date.now()+this.offset) return this.sync();
     if (yes) return this.send("respond", { yes });
+    if (this.data.match) return this.leaveMatch();
     this.openSheet("leave");
   },
   togglePick(e) {
@@ -147,6 +149,7 @@ Page(withTemplate("game.holdem", {
   },
   openSheet(sheet, i) {
     if (sheet === "scores" && this.data.match) return this.showMatchScore();
+    if (sheet === "rate" && this.data.match) return this.confirmMatchSettlement();
     if (this.data.busy) return;
     if (sheet === "rate" && !this.data.canSettle) return;
     this.reading = null;
