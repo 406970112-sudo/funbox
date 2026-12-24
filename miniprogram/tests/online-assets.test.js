@@ -182,6 +182,47 @@ test("首页分享图冷启动、断网占位、恢复联网和快速切换主�
   component.lifetimes.detached.call(page);
 });
 
+test("发现更多的五种对战图可离线冷启占位，联网后加载并在换位和重启时复用缓存", async t => {
+  const { assets, downloads } = setup(t);
+  const battles = require("../utils/home-layout").CARDS.filter(item => item.battle);
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  let component;
+  global.Component = definition => { component = definition; };
+  delete require.cache[require.resolve("../components/fb-asset/index")];
+  require("../components/fb-asset/index");
+  const download = wx.downloadFile;
+  wx.downloadFile = options => options.fail({ errMsg: "offline" });
+  const tiles = battles.map(({ icon }) => {
+    assert.ok(seed[icon], icon);
+    const tile = {
+      ...component.methods, data: { src: icon, path: "", fallback: "" },
+      setData(patch) { Object.assign(this.data, patch); },
+    };
+    component.lifetimes.attached.call(tile);
+    return tile;
+  });
+  await settle();
+  for (const tile of tiles) {
+    assert.equal(tile.data.path, assets.assetUrl(tile.data.src));
+    tile.onError();
+    assert.equal(tile.data.path, "");
+  }
+  wx.downloadFile = download;
+  await assets.refreshAssets(true);
+  await settle();
+  const restarted = openClient();
+  for (const [index, tile] of tiles.entries()) {
+    assert.ok(tile.data.path.includes(seed[tile.data.src]));
+    const next = battles[(index + 1) % tiles.length].icon;
+    tile.data.src = next;
+    component.properties.src.observer.call(tile);
+    assert.ok(tile.data.path.includes(seed[next]));
+    assert.equal(await restarted.loadAsset(next), tile.data.path);
+    assert.equal(downloads.filter(url => url === assets.assetUrl(next)).length, 1);
+    component.lifetimes.detached.call(tile);
+  }
+});
+
 test("an installation with only the existing www domain can refresh and download", async t => {
   const { assets, downloads } = setup(t);
   for (const method of ["request", "downloadFile"]) {

@@ -55,14 +55,14 @@ const { data, ...host } = withTemplate("account.addGuide", {
     if (this.data.stage) this.setData({ stage: "" });
   },
   current(visit) {
-    return visit && this.visit === visit && this._tplRuntime.live();
+    return visit && !this.data.paused && this.visit === visit && this._tplRuntime.live();
   },
   schedule(visit, delay) {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.check(visit), delay);
   },
   async check(visit) {
-    if (!this.current(visit) || visit.checking) return;
+    if (!this.current(visit) || visit.checking || visit.claimed) return;
     visit.checking = true;
     try {
       const added = await checkAdded();
@@ -84,6 +84,7 @@ const { data, ...host } = withTemplate("account.addGuide", {
         const result = typeof reply === "string" ? JSON.parse(reply) : reply;
         if (typeof result?.claimed !== "boolean") throw Error("Invalid reward status");
         if (result.claimed) {
+          visit.claimed = true;
           const { gain, balance } = result;
           const receipt = added && gain === 500
             ? { gain, before: balance - gain, balance, animate: shouldCelebrate() }
@@ -110,11 +111,11 @@ const { data, ...host } = withTemplate("account.addGuide", {
     }
   },
   openLogin() {
-    if (this.data.stage !== "guest" || getAccessToken()) return;
+    if (this.data.paused || this.data.stage !== "guest" || getAccessToken()) return;
     navigateTo(wx, { url: "/pages/auth/index?returnTo=" + encodeURIComponent("/pages/index/index") });
   },
   showSteps() {
-    if (this.data.stage !== "member") return;
+    if (this.data.paused || this.data.stage !== "member") return;
     this.visit.fastUntil = Date.now() + 60000;
     this.setData({ stage: "steps" });
     this.schedule(this.visit, 1500);
@@ -146,7 +147,20 @@ const { data, ...host } = withTemplate("account.addGuide", {
 
 Component({
   options: panel.options,
-  properties: { active: panel.properties.active, placement: String, reduceMotion: Boolean },
+  properties: {
+    active: panel.properties.active, placement: String, reduceMotion: Boolean,
+    paused: {
+      type: Boolean,
+      observer(paused) {
+        if (!this.visit) return;
+        if (!paused) return this.check(this.visit);
+        clearTimeout(this.timer);
+        // Keep the last reported state but invalidate callbacks from the previous tab visit.
+        if (this.visit.checking) this.visit = { ...this.visit, checking: false };
+        if (this.data.receipt) this.finishReceipt();
+      },
+    },
+  },
   lifetimes: panel.lifetimes,
   pageLifetimes: panel.pageLifetimes,
   data,

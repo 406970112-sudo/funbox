@@ -1,5 +1,7 @@
-const { resource, confirm, toast, AUDIENCES, AUDIENCE_LABELS } = require("./admin");
+const { openPage, resource, confirm, toast, AUDIENCES, AUDIENCE_LABELS } = require("./admin");
 const { featureView, featurePayload, placementLabel } = require("./feature");
+
+const { CARDS, positioned, serverIds } = require("../../../utils/home-layout");
 
 const SIGNED_IN_AUDIENCES = AUDIENCES.filter(({ id }) => id !== "all");
 const AD_AUDIENCES = [{ id: "mini_admin", label: AUDIENCE_LABELS.mini_admin }, ...SIGNED_IN_AUDIENCES];
@@ -19,7 +21,7 @@ function validateAd(ad, enabled) {
   return "";
 }
 
-const editorData = { feature: null, draft: null, placements: [], audiences: SIGNED_IN_AUDIENCES, audienceIndex: 0, changed: false,
+const editorData = { homePosition: "", feature: null, draft: null, placements: [], audiences: SIGNED_IN_AUDIENCES, audienceIndex: 0, changed: false,
   adFields, adError: "", previewCount: 0 };
 
 function changes(feature, draft) {
@@ -45,15 +47,24 @@ function changes(feature, draft) {
 
 // The standalone editor and the list sheet submit the same versioned settings.
 const editorMethods = {
+  openHomeLayout({ currentTarget }) {
+    if (this.data.busy || !this.data.ready) return;
+    if (this.data.changed) return toast("请先发布或还原入口设置");
+    const focus = currentTarget.dataset.id;
+    openPage("features", focus ? { layout: "1", focus } : { layout: "1" });
+  },
   applyFeature(feature) {
     const prepared = featureView(feature);
     this.applyDraft({ feature: prepared, draft: featurePayload(prepared) });
   },
   applyDraft(patch) {
     const { feature, draft } = { ...this.data, ...patch };
+    const eligible = CARDS.some(item => item.featureId === feature.id);
+    const position = positioned(serverIds(this.data.homeLayout)).find(item => item.featureId === feature.id);
     const audiences = draft.rewardedAd ? AD_AUDIENCES : SIGNED_IN_AUDIENCES;
     this.setData({
       ...patch,
+      homePosition: eligible ? position?.position || "未放置" : "",
       audiences,
       adError: validateAd(draft.rewardedAd, draft.enabled),
       previewCount: 0,

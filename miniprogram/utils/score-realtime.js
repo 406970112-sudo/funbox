@@ -99,7 +99,8 @@ function connectScoreRealtime({ credential, roomId, onInvalidate, onStatus, issu
         try {
           const event = JSON.parse(String(message.data));
           if (event.type === eventType && event.data && event.data.roomId === roomId) {
-            onInvalidate(event.data.roomVersion || 0, event.data.sequence || 0);
+            if (event.data.chatSequence) onInvalidate(0, 0, event.data.chatSequence);
+            else onInvalidate(event.data.roomVersion || 0, event.data.sequence || 0);
           }
         } catch (error) {
           // REST snapshots remain authoritative when an event cannot be decoded.

@@ -5,6 +5,7 @@ const BEIJING_OFFSET = 8 * 60 * 60 * 1000;
 const CACHE_KEY = "funbox.holiday-calendar.v1";
 
 let latestCalendar;
+let lastFetched;
 let inflight;
 
 function dayIndex(date) {
@@ -42,11 +43,14 @@ function readCalendar() {
   return latestCalendar || null;
 }
 
-function refreshCalendar() {
+function refreshCalendar(maxAge) {
+  const age = Date.now() - lastFetched;
+  if (latestCalendar && age >= 0 && age < maxAge) return Promise.resolve(latestCalendar);
   if (!inflight) {
     inflight = request({ path: "/holiday-calendar" }).then(calendar => {
       if (!isCalendar(calendar)) throw new Error("Invalid holiday calendar");
       latestCalendar = calendar;
+      lastFetched = Date.now();
       try { wx.setStorageSync(CACHE_KEY, calendar); } catch (error) { /* Keep the in-memory copy. */ }
       return calendar;
     }).finally(() => { inflight = null; });
@@ -54,7 +58,7 @@ function refreshCalendar() {
   return inflight;
 }
 
-function watchHolidayCalendar(update) {
+function watchHolidayCalendar(update, { maxAge = 0 } = {}) {
   let calendar = readCalendar();
   let status = calendar ? "ready" : "loading";
   let active = true;
@@ -68,7 +72,7 @@ function watchHolidayCalendar(update) {
   }
 
   publish();
-  refreshCalendar().then(result => {
+  refreshCalendar(maxAge).then(result => {
     if (!active) return;
     calendar = result;
     status = "ready";

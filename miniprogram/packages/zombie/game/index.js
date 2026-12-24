@@ -66,6 +66,7 @@ Page(
     },
     onHide() {
       this.visible = false
+      this.selectComponent?.('#roomTalk')?.suspendTalk?.()
       this.stopFrames()
       this.configureAudio()
       if (this.display) this.display.cancel()
@@ -92,6 +93,7 @@ Page(
       const box = measure()
       this.setData({ box }, () => {
         if (!this.visible) return
+        this.selectComponent?.('#roomTalk')?.pageResized?.()
         wx.createSelectorQuery()
           .in(this)
           .select('#street')
@@ -174,7 +176,7 @@ Page(
     },
 
     refreshLobby() {
-      this.setData(lobby(this.party || this.pref, this.paths, this.role))
+      this.setData(lobby(this.party || this.pref, this.paths, this.role), () => this.talkReady())
     },
     save() {
       try {
@@ -185,7 +187,7 @@ Page(
       this.refreshLobby()
     },
     configureAudio() {
-      this.mixer.configure(this.pref.sound, this.pref.music, this.visible)
+      this.mixer.configure(this.pref.sound, this.pref.music, this.visible && !this.talkMic)
     },
     toggleMusic() {
       this.pref.music = !this.pref.music

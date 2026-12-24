@@ -1,11 +1,18 @@
 // A panel is visible only when both its tab and its parent page are visible.
-// Keep the instance mounted while releasing subscriptions and pending work.
+// A tab switch pauses business work but keeps the page's entry subscriptions.
 function syncVisibility(panel) {
   const visible = panel._attached && !panel._pageHidden && panel.data.active;
   if (visible === panel._visible) return;
   panel._visible = visible;
   if (visible) panel.onShow();
-  else panel.onHide();
+  else panel.onHide({ tabSwitch: panel._attached && !panel._pageHidden });
+}
+
+function hidePage(panel) {
+  if (panel._pageHidden) return;
+  panel._pageHidden = true;
+  if (panel._visible) syncVisibility(panel);
+  else panel.onPageHidden?.();
 }
 
 module.exports = {
@@ -28,7 +35,7 @@ module.exports = {
     },
     detached() {
       this._attached = false;
-      syncVisibility(this);
+      hidePage(this);
       this.onUnload?.();
     },
   },
@@ -38,8 +45,7 @@ module.exports = {
       syncVisibility(this);
     },
     hide() {
-      this._pageHidden = true;
-      syncVisibility(this);
+      hidePage(this);
     },
   },
 };

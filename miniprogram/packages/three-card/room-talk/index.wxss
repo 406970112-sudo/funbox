@@ -1,0 +1,85 @@
+@import "../table/voice.wxss";
+@import "../table/chat.wxss";
+@import "../table/lobby-chat.wxss";
+
+button {width:auto;min-width:0;min-height:0;margin:0;padding:0;border:none;background:transparent;line-height:1.4;font-size:inherit;color:inherit;font-weight:inherit;box-sizing:border-box}
+button::after {border:0}
+
+.talk {
+  --line:#e5ecf5;--clock:#265aff;--ink:#172139;--muted:#586b88;--blue:#2d5bff;--voice-inset:14px;
+  --voice-key:clamp(42px,min(12.5vw,7vh),50px);--voice-height:calc(var(--voice-key) * 1.15);
+  --voice-bottom:0px;--chat-key-top:0px;
+  font-size:14px;line-height:1.4;font-weight:550;color:var(--ink);text-align:left;
+}
+.talk .voice-key,.talk .chat-quick-trigger,.talk .lobby-chat-title,.talk .lobby-chat-speed,
+.talk .lobby-chat-type,.talk .lobby-chat-preview {background:transparent;padding:0;overflow:visible}
+.talk .mask {position:fixed;top:0;left:0;right:0;bottom:0;display:flex;align-items:flex-end}
+.talk .voice-mask {background:#0f224873}
+.talk .chat-mask:not(.chat-mask-typing) {background:#10295518}
+.talk .chat-mask.chat-mask-glance {background:transparent}
+.talk .chat-send {display:flex;align-items:center;justify-content:center;color:white}
+.talk .bar-arrow {width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-1.5px) rotate(45deg)}
+.talk .bar-arrow.expanded {transform:translateY(1.5px) rotate(225deg)}
+.talk .chat-quick-dock {position:fixed;bottom:auto;right:auto;left:10px;top:10px}
+.talk .chat-quick-dock::after {left:calc(var(--tip) - 4px);right:auto}
+.talk .dock-below {transform-origin:50% 0}
+.talk .dock-below::after {top:-4px;bottom:auto;background:#18376b}
+.talk .talk-sprite {position:relative;overflow:hidden;background:#fff5d4}
+.talk-sprite image {position:absolute;max-width:none}
+.talk.mode-lobby {
+  --lobby-entry:86px;box-sizing:border-box;background:#fff;border:1px solid #e1eaf7;
+  border-radius:17px;padding:8px 13px;margin:15px 0;box-shadow:0 6px 20px #264c8509;
+}
+.squad.mode-lobby {margin:12px 0 14px;border-color:#cfe5ff;box-shadow:0 3px #e4efff}
+.talk .lobby-chat-head {height:44px;margin-top:-3px;gap:8px}
+.talk .lobby-chat-title {--chat-icon:29px;color:var(--ink);gap:5px;line-height:1.3}
+.talk .lobby-chat-type {line-height:1.3;font-size:13px}
+.talk .lobby-chat-preview {justify-content:flex-start;color:#314b74;overflow:hidden;line-height:1.4}
+.talk .lobby-chat-echo {padding:0}
+.talk.mode-table {display:flex;align-items:center;gap:7px;height:var(--voice-height)}
+.talk.mode-table .voice-key,.talk.mode-table .chat-quick-trigger {display:flex;justify-content:center;position:relative;left:auto;right:auto;top:auto;bottom:auto;flex:none}
+.talk.mode-table .voice-key {align-items:flex-start;width:var(--voice-key);height:var(--voice-height)}
+.talk.mode-table .chat-quick-trigger {align-items:center;width:55px;height:44px;line-height:1.2}
+.talk .chat-entry {order:3}
+.talk.mode-table .chat-quick-label {height:30px;width:55px;box-shadow:0 1px 4px #21427b35}
+.talk.mode-table .lobby-chat {flex:1;min-width:0;height:auto}
+.talk.mode-table .lobby-chat-ticker {
+  background:#ffffffeb;gap:4px;min-width:0;height:38px;padding:0 6px;margin:0;
+  border-color:#e6ecf5;border-radius:19px;box-shadow:0 2px 9px #1b49860d;
+}
+.talk.mode-table .lobby-chat-preview {--chat-icon:21px;font-size:13px;gap:4px}
+.talk.mode-table .lobby-chat-face {width:24px;height:24px;border-width:1px}
+.talk.mode-table .lobby-chat-echo {width:33px;height:26px;line-height:26px;border-radius:16px;background:#edf3ff;font-size:13px}
+.talk .voice-hint {position:fixed;bottom:25%}
+.talk.blocked .voice-key,.talk.blocked .lobby-chat,.talk.blocked .chat-quick-trigger {pointer-events:none}
+.squad.mode-table {
+  --voice-key:clamp(38px,min(10vw,6vh),45px);position:fixed;
+  top:calc(50% - min(33vh,66vw));left:calc(50% - min(46vw,23vh));gap:6px;z-index:10;
+}
+.squad.mode-table .lobby-chat {position:absolute;top:calc(100% + 7px);left:0;max-width:64vw;width:max-content}
+.squad.mode-table .lobby-chat-face {width:21px;height:21px}
+.squad.mode-table .lobby-chat-ticker {height:31px;transition:opacity .24s,transform .24s;background:#122d4edb;padding:0 5px;border-color:#d8edff70}
+.squad.fading .lobby-chat-ticker {opacity:0;transform:translateY(-3px);pointer-events:none}
+.squad.mode-table .lobby-chat-preview {color:white;font-size:12px;max-width:48vw}
+.squad.mode-table .lobby-chat-echo {background:#ffffff24;color:white;height:21px;line-height:21px;width:29px;font-size:12px}
+.squad.mode-table .chat-quick-label {color:#fde792;border:1px solid #fffc;background:#153361e3}
+.squad .field {position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.squad-wave {position:absolute;top:1.4%;left:19.23%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:2px;background:#009977;box-shadow:0 0 0 1px white;width:26px;height:12px;border-radius:9px}
+.squad-wave.wave-1 {left:52.05%}
+.squad-wave view {background:white;width:2px;height:5px;border-radius:1px;animation:wave-pulse .4s infinite alternate}
+.squad-wave view:nth-child(2n) {height:9px;animation-delay:-.28s}
+@keyframes wave-pulse {to{transform:scaleY(.35)}}
+@media(max-width:370px) {
+  .talk.mode-table .lobby-chat-faces,.talk .lobby-chat-title .bar-arrow {display:none}
+  .talk.mode-table {gap:3px}
+  .talk.mode-lobby {padding:6px 8px}
+  .talk .lobby-chat-head {gap:4px}
+  .talk .lobby-chat-type {font-size:12px}
+}
+@media(max-height:700px) {
+  .board-talk.mode-table {--voice-key:clamp(40px,min(12.5vw,7vh),43px)}
+}
+@media(max-height:630px) {
+  .squad.mode-lobby {margin:9px 0 11px;--lobby-entry:82px}
+  .squad.mode-lobby .lobby-chat-head {height:40px}
+}

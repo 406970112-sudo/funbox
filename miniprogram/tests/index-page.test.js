@@ -73,7 +73,7 @@ test("home keeps three score entries without availability pills or arrow decorat
   assert.doesNotMatch(styles, /\.scene-pill\s*\{|\.available-pill\s*\{|\.poker-card\s+\.scene-pill\s*\{/);
 });
 
-test("首页用不同的标题和主包图标区分炸金花记分和好友对战", () => {
+test("首页用不同的标题和图标区分炸金花记分和好友对战", () => {
   const { PNG } = require("pngjs");
   const { ignore } = require("../project.config.json").packOptions;
   const markup = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
@@ -96,7 +96,10 @@ test("首页用不同的标题和主包图标区分炸金花记分和好友对�
   }
 
   const score = iconPixels("openPoker", "线下记分", "pages/score/poker/index.wxml", [255, 239, 234]);
-  const battle = iconPixels("openBattle", "炸金花 · 在线对战", "packages/three-card/table/index.wxml", [211, 229, 255]);
+  const entry = require("../utils/home-layout").CARDS.find(item => item.id === "threeCard");
+  assert.equal(entry.wideTitle, "炸金花 · 在线对战");
+  assert.ok(markup("packages/three-card/table/index.wxml").includes('src="' + entry.icon + '"'));
+  const { data: battle } = PNG.sync.read(fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")(entry.icon)));
   assert.ok(!score.equals(battle), "记分和对战不能使用相同图案");
 });
 
@@ -106,10 +109,13 @@ test("首页先说明记分需要自备牌，发现更多首项直达系统发�
   assert.ok(home.includes('class="section-title">记分工具</text>'));
   assert.match(score, /炸金花 · 自备扑克牌/);
   assert.match(score, /featureEntries\.poker === 'maintenance' \? '维护中' : '仅记分，不发牌'/);
-  const first = home.split('class="meetup-strip ')[1];
-  assert.match(first, /bindtap="openBattle"/);
-  assert.match(first, /3～8 人联机 · 系统发牌/);
-  assert.match(first, /featureEntries\.threeCard === 'maintenance' \? '维护中' : '去对战 ›'/);
+  const { DEFAULT_HOME_PINNED, positioned } = require("../utils/home-layout");
+  const [first] = positioned(DEFAULT_HOME_PINNED);
+  assert.equal(first.id, "threeCard");
+  assert.equal(first.slot, 0);
+  assert.equal(first.caption, "3～8 人联机 · 系统发牌");
+  assert.equal(first.action, "去对战");
+  assert.match(home, /item.status === 'maintenance'/);
 });
 
 test('resume validates the account room before navigating without joining', async () => {
@@ -189,7 +195,7 @@ function freshHome(kind = 'account', roomResume = 'visible') {
         ...require('../utils/feature-entries'),
         watchFeatureEntries: (_placement, update) => { update({roomResume}); return () => {}; }
       }
-      : p.includes('discover-entries') ? {watchHolidayCard: () => () => {}} : {},
+      : p.includes('discover-entries') ? {...require('../utils/discover-entries'), watchHolidayCard: () => () => {}} : {},
     Component: ({ data, methods }) => { definition = { data, ...methods }; }, wx: {navigateTo: o => routes.push(o.url)}
   });
   const page = {...definition, data: {...definition.data}, setData(p) {Object.assign(this.data, p);}};

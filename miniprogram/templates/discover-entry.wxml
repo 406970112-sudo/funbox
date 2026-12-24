@@ -90,7 +90,7 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '3～8 人'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">好友联机</text>
     </view>
-    <image class="discover-entry-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 <template name="discover-holdem">
@@ -100,7 +100,7 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '2～6 人'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">好友联机</text>
     </view>
-    <image class="discover-entry-art" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
@@ -124,7 +124,7 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机练习</text>
     </view>
-    <image class="discover-entry-art" src="/assets/icons/gomoku.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" fallback="" src="points/gomoku.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
@@ -135,6 +135,6 @@
       <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
       <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机练习</text>
     </view>
-    <image class="discover-entry-art" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset class="discover-entry-art" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>

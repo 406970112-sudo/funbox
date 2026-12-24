@@ -229,7 +229,12 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request, page map[
 					break
 				}
 			}
-			page["features"], page["viewerRole"] = features, account.Role
+			layout, layoutErr := store.HomeLayout(r.Context())
+			if layoutErr != nil {
+				writeMiniAdminError(w, layoutErr)
+				return false
+			}
+			page["features"], page["viewerRole"], page["homeLayout"] = features, account.Role, layout
 		} else {
 			feature, err = store.GetFeature(r.Context(), entry.Feature)
 			if err != nil {

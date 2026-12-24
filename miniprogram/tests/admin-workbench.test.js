@@ -171,7 +171,7 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
       const local = src.startsWith("/");
       if (local) assert.ok(!ignore.some(rule => src.startsWith("/" + rule.value + "/") || src === "/" + rule.value));
       else assert.ok(seed[src], src);
-      const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(root, local ? "" : "assets", src)));
+      const { width, height, data } = PNG.sync.read(fs.readFileSync(local ? path.join(root, src) : require("../../frontend/scripts/mini-asset-source.cjs")(src)));
       const atlas = name === "tabletop-atlas";
       const cell = atlas ? width / 3 : width;
       const rows = atlas ? height / 2 : height;
@@ -1374,4 +1374,56 @@ test("workbench never restores a cache with more privileges than the new session
   assert.equal(page.data.ready, false);
   await refresh;
   assert.deepEqual(page.data.modules.map(item => item.id), ["feedback"]);
+});
+
+test("可从入口管理和单项设置编辑首页，换位需确认，保存与功能开关独立", async () => {
+  let homeLayout = { ids: ["three-card", "gomoku", "xiangqi", "holidays"], revision: 3 };
+  const features = homeLayout.ids.map(id => entry(id, id));
+  const { page, env } = await featureList(features, {
+    "GET /mini-admin/features": () => ({ features, homeLayout }),
+    "PUT /mini-admin/home-layout": ({ data }) => {
+      assert.equal(data.revision, homeLayout.revision);
+      homeLayout = { ids: data.ids, revision: data.revision + 1 };
+      return { homeLayout };
+    },
+  });
+  page.openHomeLayout(event());
+  assert.equal(env.navigation[0], "/packages/admin/features/index?layout=1");
+  page.openSettings(event({ id: "gomoku" }));
+  assert.equal(page.data.homePosition, "中左");
+  page.openHomeLayout(event({ id: "gomoku" }));
+  assert.equal(env.navigation[1], "/packages/admin/features/index?layout=1&focus=gomoku");
+  const single = createPage("features", { layout: "1", focus: "gomoku" });
+  await single.onShow();
+  assert.equal(single.data.focusSlot, 1);
+  single.changeLayout(event({ action: "slot", value: 0 }));
+  assert.match(single.data.focusNote, /互换/);
+  single.applyHomePosition();
+  assert.deepEqual(single.data.layoutEditor.ids, ["gomoku", "threeCard", "xiangqi", "holidays"]);
+  const cancelled = single.saveHomeLayout();
+  env.confirm(false);
+  await cancelled;
+  assert.equal(homeLayout.revision, 3);
+  const pending = single.saveHomeLayout();
+  env.confirm();
+  await pending;
+  assert.deepEqual(homeLayout, { ids: ["gomoku", "three-card", "xiangqi", "holidays"], revision: 4 });
+  assert.equal(single.data.layoutDirty, false);
+  assert.equal(env.requests.filter(r => r.method === "PUT").length, 1);
+  await page.onShow();
+  assert.equal(page.data.homePosition, "上方");
+  const layout = createPage("features", { layout: "1" });
+  await layout.onShow();
+  layout.changeLayout(event({ action: "count", value: 2 }));
+  homeLayout = { ids: ["zombie"], revision: 5 };
+  await layout.onPullDownRefresh();
+  assert.ok(layout.data.layoutConflict);
+  assert.deepEqual(layout.data.layoutEditor.ids, ["threeCard", "xiangqi"]);
+  layout.resetHomeLayout();
+  assert.deepEqual(layout.data.layoutEditor.ids, ["zombie"]);
+  assert.equal(layout.data.layoutConflict, false);
+  const last = createPage("features", { layout: "1", focus: "zombie" });
+  await last.onShow();
+  last.changeLayout(event({ action: "slot", value: -1 }));
+  assert.equal(last.data.focusDisabled, true);
 });

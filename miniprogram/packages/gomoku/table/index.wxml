@@ -82,7 +82,7 @@
         <view wx:if="{{phase === 'playing'}}" class="top row card {{active === 0 ? 'my-turn' : 'their-turn'}}{{region.skin}}">
           <view wx:for="{{players}}" wx:key="seat" class="side row {{active === index ? 'active' : ''}}">
             <view class="portrait prop-anchor {{propTarget === item.seat ? 'prop-focus' : ''}} hit-{{propHits[item.seat]}}" mark:prop="1" data-prop-seat="{{item.seat}}" bindtap="openBoardProps" aria-label="{{index === 1 && online ? '与' + item.name + '互动' : item.name}}">
-              <template is="board-avatar" data="{{player:item, i:index}}" />
+              <template is="board-avatar" data="{{player:item, i:index}}" /><view wx:if="{{talkSpeaking[item.seat]}}" class="talk-wave"><view/><view/><view/><view/><view/></view>
               <view class="stone {{item.color}}"></view>
             </view>
             <view class="identity">

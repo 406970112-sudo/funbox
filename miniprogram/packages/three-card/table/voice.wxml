@@ -2,7 +2,7 @@
 <import src="./fragments.wxml" />
 <button class="voice-key voice-room {{voice.joined ? 'voice-joined' : ''}} {{voice.opening || voice.connecting ? 'voice-wait' : voice.mic ? 'voice-on' : ''}} {{voice.all ? 'voice-deaf' : ''}}"
   bindtap="voiceMain" bindlongpress="voiceManage" hover-class="fb-tap-btn"
-  aria-label="{{voice.connecting ? '取消语音连接' : voice.joined ? voice.micButton.label + (voice.all ? '，已静音全部牌友' : '') + '，点击' + voice.micButton.action + '，长按管理语音' : '加入语音，默认只听'}}，{{voice.count}} 人">
+  aria-label="{{voice.connecting ? '取消语音连接' : voice.joined ? voice.micButton.label + (voice.all ? '，已静音全部' + (partner || '牌友') : '') + '，点击' + voice.micButton.action + '，长按管理语音' : '加入语音，默认只听'}}，{{voice.count}} 人">
   <view wx:if="{{voiceGuide && !voice.connecting && !voicePanel && !chatOpen && !chatDanmaku.length && !moreOpen && !sheet && !duel && !hand.ended && hand.turn !== me}}"
     class="voice-guide {{count >= (holdem ? 5 : 6) ? 'guide-compact' : ''}} {{motionClass || reduced ? '' : 'guide-float'}}" aria-live="polite">
     <view class="guide-gesture" aria-hidden="true"><view/><view/></view>
@@ -18,7 +18,7 @@
   </view>
   <text class="voice-label">{{voice.connecting ? voice.retrying ? '重连中' : '连接中' : !voice.joined ? '语音' : voice.micButton.label}}</text>
   <text wx:if="{{voice.count && !voice.connecting}}" class="voice-count">{{voice.count}}</text>
-  <view wx:if="{{voice.all && voice.joined}}" class="speaker-off" aria-label="仅自己听不到牌友"><template is="voice-icon" data="{{art,n:10}}" /></view>
+  <view wx:if="{{voice.all && voice.joined}}" class="speaker-off" aria-label="仅自己听不到{{partner || '牌友'}}" ><template is="voice-icon" data="{{art,n:10}}" /></view>
 </button>
 
 <view wx:if="{{voiceHint && voice.joined && !voicePanel && !chatOpen && !moreOpen && !sheet && !duel && !banners.length && (!hand.mine.acting || urgency === 'normal')}}" class="voice-hint" aria-live="polite">{{voiceHint}}</view>
@@ -57,7 +57,7 @@
         backgroundColor="#dce6f8" bindchange="voiceVolume" aria-label="人声音量 {{voice.volume}}%"/>
       <text>{{voice.volume}}%</text>
     </view>
-    <view class="voice-tip" aria-live="polite">{{voice.all ? voice.mic ? '已静音全部牌友，你的麦克风仍开着' : '已静音全部牌友，仅对你生效' : voice.mic && voice.quiet ? '暂未检测到声音，请靠近麦克风说话' : voice.mic ? '开麦时暂停游戏声音，闭麦后恢复' : voice.count === 1 ? '还没有牌友加入语音' : voice.mutedCount ? '再点已静音的头像，恢复收听' : '点牌友头像单独静音，仅对你生效'}}</view>
+    <view class="voice-tip" aria-live="polite">{{voice.all ? voice.mic ? '已静音全部' + (partner || '牌友') + '，你的麦克风仍开着' : '已静音全部' + (partner || '牌友') + '，仅对你生效' : voice.mic && voice.quiet ? '暂未检测到声音，请靠近麦克风说话' : voice.mic ? '开麦时暂停游戏声音，闭麦后恢复' : voice.count === 1 ? '还没有' + (partner || '牌友') + '加入语音' : voice.mutedCount ? '再点已静音的头像，恢复收听' : '点' + (partner || '牌友') + '头像单独静音，仅对你生效'}}</view>
     <view class="voice-footer">
       <button class="voice-toggle {{voice.opening ? 'voice-wait' : voice.mic ? 'voice-on' : ''}}" bindtap="voiceMic" hover-class="fb-tap-btn"
         aria-label="{{voice.micButton.label}}，点击{{voice.micButton.action}}">

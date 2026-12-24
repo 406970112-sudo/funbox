@@ -43,7 +43,7 @@ test("首页移除扫码、输码和对应骨架，占用页面末尾而不覆�
   const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   const home = read("pages/index/panel.wxml");
   assert.doesNotMatch(home + read("templates/entry-status.wxml"), /quick-join-bar|scanToJoin|openManualJoin|扫一扫入桌|输码加入/);
-  assert.ok(home.indexOf("<fb-share-rewards") > home.indexOf("website-card"));
+  assert.ok(home.indexOf("<fb-share-rewards") > home.indexOf("homePinnedCards"));
   const component = read("components/share-rewards/index.wxml");
   const copy = JSON.stringify(defaults[key]);
   assert.match(copy, /每天最多领/);

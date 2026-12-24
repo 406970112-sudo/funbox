@@ -9,13 +9,13 @@ const categories = [
 ];
 const groups = [{ id: "", name: "全部" }, { id: "recent", name: "最近变更" }, ...categories];
 
-// Local PNGs and fb-asset keys follow the same split as the home, discover and profile panels.
+// Reuse the same online artwork as the user-facing battle entries.
 const entries = {
   zombie: { group: "games", icon: "zombie/entry.png", terms: "jsdzz jiangshidazuozhan" },
-  gomoku: { group: "games", icon: "/assets/icons/gomoku.png", terms: "wzqdz wuziqiduizhan" },
-  xiangqi: { group: "games", icon: "/assets/icons/xiangqi.png", terms: "zgxq xq zhongguoxiangqi" },
-  "three-card": { group: "games", label: "炸金花对战", icon: "/assets/icons/battle-cards.png", terms: "zjhdz zhajinhuaduizhan" },
-  holdem: { group: "games", label: "德州扑克对战", icon: "/assets/icons/holdem.png", terms: "德扑 dp dzpkdz dezhoupukeduizhan" },
+  gomoku: { group: "games", icon: "points/gomoku.png", terms: "wzqdz wuziqiduizhan" },
+  xiangqi: { group: "games", icon: "points/xiangqi.png", terms: "zgxq xq zhongguoxiangqi" },
+  "three-card": { group: "games", label: "炸金花对战", icon: "points/battle-cards.png", terms: "zjhdz zhajinhuaduizhan" },
+  holdem: { group: "games", label: "德州扑克对战", icon: "points/holdem.png", terms: "德扑 dp dzpkdz dezhoupukeduizhan" },
   mahjong: { group: "score", label: "麻将记分", icon: "illustrations/tabletop-atlas.png", terms: "mjjf majiangjifen" },
   poker: { group: "score", label: "炸金花记分", icon: "/assets/icons/poker-score.png", terms: "炸金花计分 zjhjf zhajinhuajifen" },
   general: { group: "score", label: "通用记分", icon: "illustrations/general-score.png", terms: "tyjf tongyongjifen" },
@@ -140,7 +140,7 @@ function readPins(userId, features) {
 function pinGroups(features, draft) {
   return categories.map(({ id, name }) => ({
     id, name, items: features.filter(t => t.group === id).map(t => ({
-      id: t.id, label: t.label, icon: t.icon, local: t.local, position: draft.indexOf(t.id) + 1,
+      id: t.id, label: t.label, icon: t.icon, local: t.local, group: t.group, position: draft.indexOf(t.id) + 1,
     })),
   })).filter(group => group.items.length);
 }

@@ -5,6 +5,7 @@ const { shareCover, assetUrl } = require("./online-assets");
 const { TAB_LIST } = require("./tab-navigation");
 const { openThemeDetail } = require("./theme-store");
 const updates = require("./app-update");
+const entryEvents = require("./entry-events");
 
 // All three public tab routes mount the same view. Bottom taps never replace
 // the current WebView, and each visited panel keeps its own scroll position.
@@ -64,6 +65,7 @@ function createTabPage(initialTab) {
       if (!this.data.visited[index]) patch.visited = this.data.visited.map((seen, i) => seen || i === index);
       this.setData(patch);
       this.syncTabBar();
+      entryEvents.onTabSwitch();
       const tab = TAB_LIST[index];
       wx.setNavigationBarTitle({ title: tab.title || tab.text });
       this.syncShareMenu();

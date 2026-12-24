@@ -84,6 +84,12 @@ func Open(db *sql.DB) (*Store, error) {
 			created_at INTEGER NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS mini_feature_changes_by_feature ON mini_feature_changes(feature_id, id)`,
+		`CREATE TABLE IF NOT EXISTS mini_home_layout_changes (
+			revision INTEGER PRIMARY KEY,
+			cards TEXT NOT NULL,
+			operator_id TEXT NOT NULL,
+			created_at INTEGER NOT NULL
+		)`,
 		`CREATE TABLE IF NOT EXISTS mini_theme_settings (
 			singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
 			default_theme TEXT NOT NULL,

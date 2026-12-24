@@ -1,9 +1,6 @@
 const { getHolidayCard, watchHolidayCalendar } = require("./holiday-calendar");
 
 const RECENT_KEY = "funbox.discover.recent.v1";
-const HOME_PINNED_KEY = "funbox.home.pinned.v1";
-const HOME_PINNABLE_IDS = ["notebook", "memes", "giftLedger", "party"];
-const DEFAULT_HOME_PINNED = ["notebook", "memes"];
 const QUICK_SEARCH_HINTS = ["随礼", "调休", "配字", "骰子", "清单", "组局"];
 
 const paths = {
@@ -111,95 +108,6 @@ function searchTools(query, featureEntries = null) {
   });
 }
 
-function normalizePinnedIds(ids) {
-  if (!Array.isArray(ids)) return [];
-  const seen = new Set();
-  const valid = [];
-  for (const id of ids) {
-    if (HOME_PINNABLE_IDS.includes(id) && !seen.has(id)) {
-      seen.add(id);
-      valid.push(id);
-    }
-    if (valid.length >= 4) break;
-  }
-  return valid;
-}
-
-function getHomePinnedTools() {
-  try {
-    if (typeof wx === "undefined" || typeof wx.getStorageSync !== "function") return [...DEFAULT_HOME_PINNED];
-    const saved = wx.getStorageSync(HOME_PINNED_KEY);
-    const list = normalizePinnedIds(saved);
-    return list.length ? list : [...DEFAULT_HOME_PINNED];
-  } catch (error) {
-    return [...DEFAULT_HOME_PINNED];
-  }
-}
-
-function saveHomePinnedTools(ids) {
-  const list = normalizePinnedIds(ids);
-  const next = list.length ? list : [...DEFAULT_HOME_PINNED];
-  try {
-    if (typeof wx !== "undefined" && typeof wx.setStorageSync === "function") {
-      wx.setStorageSync(HOME_PINNED_KEY, next);
-    }
-  } catch (error) {
-    // Ignore storage errors on restricted runtimes.
-  }
-  return next;
-}
-
-function resetHomePinnedTools() {
-  try {
-    if (typeof wx !== "undefined" && typeof wx.removeStorageSync === "function") {
-      wx.removeStorageSync(HOME_PINNED_KEY);
-    } else if (typeof wx !== "undefined" && typeof wx.setStorageSync === "function") {
-      wx.setStorageSync(HOME_PINNED_KEY, [...DEFAULT_HOME_PINNED]);
-    }
-  } catch (error) {
-    // Ignore storage errors on restricted runtimes.
-  }
-  return [...DEFAULT_HOME_PINNED];
-}
-
-function resolveHomeToolStatus(id, homeEntries = {}, discoverEntries = {}) {
-  if (id === "notebook" || id === "memes") {
-    return homeEntries[id] || "hidden";
-  }
-  if (id === "giftLedger") {
-    const status = discoverEntries.giftLedger;
-    return status === "visible" || status === "maintenance" ? status : "hidden";
-  }
-  if (id === "party") {
-    return discoverEntries.party === "hidden" ? "hidden" : "visible";
-  }
-  return "hidden";
-}
-
-function resolveHomePinnedCards(pinnedIds, homeEntries = {}, discoverEntries = {}) {
-  const list = normalizePinnedIds(pinnedIds);
-  const effective = list.length ? list : DEFAULT_HOME_PINNED;
-  return effective
-    .map(id => {
-      const status = resolveHomeToolStatus(id, homeEntries, discoverEntries);
-      if (status === "hidden") return null;
-      const meta = TOOL_CATALOG.find(item => item.id === id);
-      return meta ? { id, title: meta.title, desc: meta.desc, status } : null;
-    })
-    .filter(Boolean);
-}
-
-function getHomeCustomizeState(pinnedIds, homeEntries = {}, discoverEntries = {}) {
-  const allowedIds = HOME_PINNABLE_IDS.filter(id => resolveHomeToolStatus(id, homeEntries, discoverEntries) !== "hidden");
-  const normalized = normalizePinnedIds(pinnedIds).filter(id => allowedIds.includes(id));
-  const pinned = normalized.map(id => TOOL_CATALOG.find(item => item.id === id)).filter(Boolean);
-  const available = allowedIds
-    .filter(id => !normalized.includes(id))
-    .map(id => TOOL_CATALOG.find(item => item.id === id))
-    .filter(Boolean);
-  return { pinned, available, allowedCount: allowedIds.length };
-}
-
 function recordRecentTool(id) {
   if (!TOOL_CATALOG.some(item => item.id === id)) return;
   try {
@@ -236,7 +144,7 @@ function watchHolidayCard(page) {
     lastSerialized = serialized;
     if (page && page.data && JSON.stringify(page.data.holidayCard) === serialized) return;
     page.setData({ holidayCard: card });
-  });
+  }, { maxAge: 60000 });
 }
 
 module.exports = {
@@ -245,14 +153,7 @@ module.exports = {
   recordRecentTool,
   getRecentTools,
   searchTools,
-  getHomePinnedTools,
-  saveHomePinnedTools,
-  resetHomePinnedTools,
-  resolveHomeToolStatus,
-  resolveHomePinnedCards,
-  getHomeCustomizeState,
-  HOME_PINNABLE_IDS,
-  DEFAULT_HOME_PINNED,
+  ...require("./home-layout"),
   QUICK_SEARCH_HINTS,
   TOOL_CATALOG,
 };

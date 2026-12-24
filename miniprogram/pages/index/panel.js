@@ -16,7 +16,7 @@ const {
   saveHomePinnedTools,
   resetHomePinnedTools,
   resolveHomePinnedCards,
-  getHomeCustomizeState,
+  HOME_PINNABLE_IDS, resolveHomeToolStatus, serverIds, makeEditor, updateEditor,
 } = require("../../utils/discover-entries");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
@@ -79,9 +79,8 @@ function buildInitialHomeData() {
     homePinnedCards: [],
     canCustomizeHome: false,
     customToolsOpen: false,
-    customDraftIds: [],
-    customPinnedList: [],
-    customAvailableList: [],
+    defaultIds: [],
+    layoutEditor: null,
     websiteUrl: "https://xwhub.cn",
     copyingWebsite: false,
     showWebsiteDialog: false,
@@ -121,6 +120,17 @@ Component({
       this.setData({ showGuideReceipt: detail.visible });
     },
 
+    syncHomeUser(token) {
+      const user = token && safeCall(getStoredUser, null);
+      this.syncManualJoinOwner?.(token, user);
+      const displayName = user?.displayName || "";
+      patchData(this, {
+        isLoggedIn: Boolean(token),
+        userName: displayName || "游客",
+        nickname: this.data.nickname || displayName,
+      });
+    },
+
     onShow() {
       this._websiteHidden = false;
       this.entryVisible = true;
@@ -128,82 +138,104 @@ Component({
       this._resumeLookup = null;
       this._resumeNavigating = false;
       const token = safeCall(getAccessToken, "");
-      const user = token && safeCall(getStoredUser, null);
-      this.syncManualJoinOwner?.(token, user);
-      const prefs = safeCall(getInteractionPreferences, null);
-      const displayName = user && user.displayName ? user.displayName : "";
-      patchData(this, {
-        recentRoom: null,
-        nextMeetup: null,
-        resumeError: "",
-        resumeBusy: false,
-        resumeState: "checking",
-        joinSucceeded: false,
-        isLoggedIn: Boolean(token),
-        pinnedIds: safeCall(getHomePinnedTools, ["notebook", "memes"]),
-        userName: displayName || "游客",
-        nickname: this.data.nickname || displayName,
-        reduceMotion: prefs ? prefs.motion !== "full" : safeCall(reduceMotionEnabled, false),
-        motionClass: typeof motionClass === "function" ? motionClass(prefs || undefined) : "",
-      });
+      const returning = this._stopFeatureEntries && this._entryToken === token && this.data.entryState !== "failed";
+      this.syncHomeUser(token);
+      if (!returning) {
+        const prefs = safeCall(getInteractionPreferences, null);
+        patchData(this, {
+          recentRoom: null, nextMeetup: null, resumeError: "", resumeState: "checking",
+          pinnedIds: safeCall(getHomePinnedTools, []),
+          reduceMotion: prefs ? prefs.motion !== "full" : safeCall(reduceMotionEnabled, false),
+          motionClass: typeof motionClass === "function" ? motionClass(prefs || undefined) : "",
+        });
+      }
+      patchData(this, { resumeBusy: false, joinSucceeded: false });
       if (this._joinReturn || this.data.manualJoinOpen) this.restoreManualJoin();
-      this.retryEntries();
+      if (returning) {
+        this.syncCardDetails(this.data.homePinnedCards);
+        this.syncHomeActivity(true);
+      } else this.retryEntries();
       return this._resumeLookup?.promise;
     },
 
-    syncPinnedCards(pinnedIds = this.data.pinnedIds, homeEntries = this.data.featureEntries, discoverEntries = this.data.discoverEntries) {
-      const ids = Array.isArray(pinnedIds) && pinnedIds.length ? pinnedIds : safeCall(getHomePinnedTools, ["notebook", "memes"]);
-      const homePinnedCards = typeof resolveHomePinnedCards === "function"
-        ? resolveHomePinnedCards(ids, homeEntries || {}, discoverEntries || {})
-        : [];
-      const customState = typeof getHomeCustomizeState === "function"
-        ? getHomeCustomizeState(this.data.customToolsOpen ? this.data.customDraftIds : ids, homeEntries || {}, discoverEntries || {})
-        : { pinned: [], available: [], allowedCount: 0 };
-      patchData(this, {
-        pinnedIds: ids,
-        homePinnedCards,
-        canCustomizeHome: customState.allowedCount > 1,
-        customPinnedList: customState.pinned,
-        customAvailableList: customState.available,
-      });
+    syncPinnedCards() {
+      const { featureEntries, discoverEntries, pinnedIds, defaultIds, entryState, layoutEditor } = this.data;
+      if (entryState !== "ready") {
+        patchData(this, { homePinnedCards: [], canCustomizeHome: false, customToolsOpen: false, layoutEditor: null });
+        this.syncCardDetails([]);
+        return;
+      }
+      const resolve = ids => resolveHomePinnedCards(ids, featureEntries, discoverEntries);
+      const personal = resolve(pinnedIds);
+      const homePinnedCards = personal.length ? personal : resolve(defaultIds);
+      const allowed = HOME_PINNABLE_IDS.filter(id => resolveHomeToolStatus(id, featureEntries, discoverEntries) !== "hidden");
+      const patch = { homePinnedCards, canCustomizeHome: allowed.length > 1 || !!pinnedIds.length || !homePinnedCards.length };
+      if (layoutEditor && !sameValue(allowed, layoutEditor.allowed)) {
+        patch.layoutEditor = makeEditor(resolve(layoutEditor.ids).map(item => item.id), allowed);
+      }
+      patchData(this, patch);
+      this.syncCardDetails(homePinnedCards);
     },
 
     retryEntries() {
       this.stopFeatureEntries();
       if (typeof watchFeatureEntries !== "function") return;
+      this._entryToken = safeCall(getAccessToken, "");
       this._stopFeatureEntries = [
-        watchFeatureEntries("home", (featureEntries, source, entryState = "ready") => {
+        watchFeatureEntries("home", (featureEntries, source, entryState = "ready", layout) => {
+          const token = safeCall(getAccessToken, "");
+          if (token !== this._entryToken) {
+            this._entryToken = token;
+            this.syncHomeUser(token);
+          }
           const ready = entryState === "ready";
-          const recentRoom = ready && featureEntries.roomResume === "visible" ? getRecentScoreRoom() : null;
-          const canResume = this.canResumeRoom(recentRoom, featureEntries);
-          const hadResume = this.canResumeRoom(this.data.recentRoom, this.data.featureEntries);
-          patchData(this, { featureEntries, entryState, ...(!canResume ? { recentRoom: null, resumeError: "", resumeBusy: false } : {}) });
-          this.syncPinnedCards(this.data.pinnedIds, featureEntries, this.data.discoverEntries);
-          if (featureEntries.holidays === "visible") {
-            if (!this._stopHolidayCard && typeof watchHolidayCard === "function") this._stopHolidayCard = watchHolidayCard(this);
-          } else this.stopHolidayCard();
-          if (ready && featureEntries.meetups === "visible" && this.data.isLoggedIn) {
-            if (!this._stopMeetups) this._stopMeetups = watchNextMeetup(nextMeetup => patchData(this, { nextMeetup }));
-          } else {
-            this._stopMeetups?.();
-            this._stopMeetups = null;
-            if (this.data.nextMeetup) this.setData({ nextMeetup: null });
-          }
-          if (ready && (this.data.manualJoinOpen || this._joinReturn)) this.updateJoinPolicy(featureEntries.roomJoin);
-          if (featureEntries.website !== "visible") this.closeWebsiteDialog();
-          if (!canResume) {
-            if (this._resumeTimer) clearTimeout(this._resumeTimer);
-            this._resumeLookup = null;
-            this._resumeGeneration++;
-          } else if (!hadResume || this.data.recentRoom.roomId !== recentRoom.roomId) {
-            this.validateRecentRoom(false, recentRoom);
-          }
-        }),
+          patchData(this, { featureEntries, entryState, defaultIds: ready ? serverIds(layout) : [] });
+          this.syncPinnedCards();
+          this.syncHomeActivity();
+        }, { tab: true }),
         watchFeatureEntries("discover", discoverEntries => {
           patchData(this, { discoverEntries });
-          this.syncPinnedCards(this.data.pinnedIds, this.data.featureEntries, discoverEntries);
-        }),
+          this.syncPinnedCards();
+        }, { tab: true }),
       ];
+    },
+
+    // Watch only cards that are actually displayed, including after a local edit.
+    syncCardDetails(cards) {
+      const shown = id => cards.some(item => item.id === id && item.status === "visible");
+      if (!shown("holidays")) {
+        this.stopHolidayCard();
+        patchData(this, { holidayCard: null });
+      } else if (this.entryVisible && !this._stopHolidayCard && typeof watchHolidayCard === "function") {
+        this._stopHolidayCard = watchHolidayCard(this);
+      }
+      if (!this.data.isLoggedIn || !shown("meetups")) {
+        this._stopMeetups?.();
+        this._stopMeetups = null;
+        patchData(this, { nextMeetup: null });
+      } else if (this.entryVisible && !this._stopMeetups) {
+        this._stopMeetups = watchNextMeetup(nextMeetup => patchData(this, { nextMeetup }));
+      }
+    },
+
+    syncHomeActivity(returning = false) {
+      const { featureEntries, entryState, recentRoom } = this.data;
+      const ready = entryState === "ready";
+      if (!ready || !this.canResumeRoom(recentRoom, featureEntries)) {
+        patchData(this, { recentRoom: null, resumeError: "", resumeBusy: false });
+      }
+      if (!this.entryVisible) return;
+      if (ready && (this.data.manualJoinOpen || this._joinReturn)) this.updateJoinPolicy(featureEntries.roomJoin);
+      if (featureEntries.website !== "visible") this.closeWebsiteDialog();
+      const room = ready && featureEntries.roomResume === "visible" ? getRecentScoreRoom() : null;
+      if (!this.canResumeRoom(room, featureEntries)) {
+        if (this._resumeTimer) clearTimeout(this._resumeTimer);
+        this._resumeLookup = null;
+        this._resumeGeneration++;
+        patchData(this, { recentRoom: null, resumeError: "", resumeBusy: false });
+      } else if (returning || this.data.recentRoom?.roomId !== room.roomId) {
+        this.validateRecentRoom(false, room);
+      }
     },
 
     stopFeatureEntries() {
@@ -213,9 +245,10 @@ Component({
         this._stopFeatureEntries();
       }
       this._stopFeatureEntries = null;
+      this._entryToken = null;
     },
 
-    onHide() {
+    onHide({ tabSwitch = false } = {}) {
       this._websiteHidden = true;
       if (this._resumeTimer) clearTimeout(this._resumeTimer);
       if (this._stopMeetups) this._stopMeetups();
@@ -223,14 +256,19 @@ Component({
       this._resumeLookup = null;
       this._resumeGeneration = (this._resumeGeneration || 0) + 1;
       this.stopHolidayCard();
-      this.stopFeatureEntries();
       this.closeWebsiteDialog();
-      patchData(this, {
-        featureEntries: {}, discoverEntries: {}, entryState: "loading", homePinnedCards: [], canCustomizeHome: false,
-        customToolsOpen: false, nextMeetup: null, recentRoom: null, resumeError: "",
-      });
+      patchData(this, { customToolsOpen: false, layoutEditor: null });
       this.entryVisible = false;
       if (this.data.manualJoinOpen || this.data.manualClosing) this.suspendManualJoin();
+      if (!tabSwitch) this.onPageHidden();
+    },
+
+    onPageHidden() {
+      this.stopFeatureEntries();
+      patchData(this, {
+        featureEntries: {}, discoverEntries: {}, entryState: "loading", homePinnedCards: [], canCustomizeHome: false,
+        nextMeetup: null, recentRoom: null, resumeError: "",
+      });
     },
 
     onUnload() {
@@ -287,7 +325,8 @@ Component({
       if (this._resumeTimer) clearTimeout(this._resumeTimer);
       const lookup = { current, navigate };
       this._resumeLookup = lookup;
-      patchData(this, { recentRoom: recent, resumeBusy: navigate, resumeState: "checking", resumeError: "" });
+      const keepReady = !navigate && this.data.resumeState === "ready" && sameValue(this.data.recentRoom, recent);
+      patchData(this, { recentRoom: recent, resumeBusy: navigate, resumeState: keepReady ? "ready" : "checking", resumeError: "" });
       const discard = (message, keepSeat = false) => {
         // Removing the home placement may still allow resuming from Discover.
         clearRecentScoreRoom(recent.roomId, { keepSeat });
@@ -410,21 +449,24 @@ Component({
       }
     },
 
-    openZombie() {
-      if (!this.data.featureEntries.zombie || !this.canOpenFeature("zombie")) return;
-      recordRecentTool("zombie");
-      navigateTo(wx, { url: discoverPath("zombie") + "?from=home" });
+    openHomeCard(event) {
+      const { id } = event.currentTarget.dataset;
+      const item = this.data.homePinnedCards.find(card => card.id === id);
+      if (!item) return;
+      if (item.battle) return this.openBattleGame(id);
+      if (id === "meetups") return this.openMeetups(event);
+      if (id === "website") return this.copyWebsite();
+      if (id === "giftLedger") return this.openGiftLedger();
+      if (id === "holidays") return this.openHolidays();
+      if (id === "party") return this.openParty();
+      if (id === "notebook") return this.openNotebook();
+      if (id === "memes") return this.openMemes();
     },
 
-    openBattle() {
-      if (!this.canOpenFeature("threeCard")) return;
-      recordRecentTool("threeCard");
-      navigateTo(wx, { url: discoverPath("threeCard") + "?from=home" });
-    },
-    openHoldem() {
-      if (!this.canOpenFeature("holdem")) return;
-      recordRecentTool("holdem");
-      navigateTo(wx, { url: discoverPath("holdem") + "?from=home" });
+    openBattleGame(id) {
+      if (!this.canOpenFeature(id)) return;
+      recordRecentTool(id);
+      navigateTo(wx, { url: discoverPath(id) + "?from=home" });
     },
 
     openMeetups(event) {
@@ -473,85 +515,45 @@ Component({
     },
 
     openCustomTools() {
-      if (haptics && haptics.tapLight) haptics.tapLight();
-      const ids = Array.isArray(this.data.pinnedIds) && this.data.pinnedIds.length
-        ? [...this.data.pinnedIds]
-        : safeCall(getHomePinnedTools, ["notebook", "memes"]);
-      const customState = typeof getHomeCustomizeState === "function"
-        ? getHomeCustomizeState(ids, this.data.featureEntries || {}, this.data.discoverEntries || {})
-        : { pinned: [], available: [] };
+      if (!this.data.canCustomizeHome || this.data.entryState !== "ready") return;
+      haptics.tapLight?.();
+      const { homePinnedCards, featureEntries, discoverEntries } = this.data;
+      const allowed = HOME_PINNABLE_IDS.filter(id => resolveHomeToolStatus(id, featureEntries, discoverEntries) !== "hidden");
       this.setData({
         customToolsOpen: true,
-        customDraftIds: customState.pinned.map(item => item.id),
-        customPinnedList: customState.pinned,
-        customAvailableList: customState.available,
+        layoutEditor: makeEditor(homePinnedCards.map(item => item.id), allowed),
       });
     },
 
     closeCustomTools() {
-      if (!this.data.customToolsOpen) return;
-      this.setData({ customToolsOpen: false });
+      if (this.data.customToolsOpen) this.setData({ customToolsOpen: false, layoutEditor: null });
     },
 
-    applyCustomDraft(nextIds) {
-      const customState = typeof getHomeCustomizeState === "function"
-        ? getHomeCustomizeState(nextIds, this.data.featureEntries || {}, this.data.discoverEntries || {})
-        : { pinned: [], available: [] };
-      this.setData({
-        customDraftIds: customState.pinned.map(item => item.id),
-        customPinnedList: customState.pinned,
-        customAvailableList: customState.available,
-      });
-    },
-
-    movePinnedTool(event) {
-      const index = Number(event.currentTarget.dataset.index);
-      const delta = Number(event.currentTarget.dataset.delta);
-      const list = [...(this.data.customDraftIds || [])];
-      const target = index + delta;
-      if (target < 0 || target >= list.length) return;
-      if (haptics && haptics.tapLight) haptics.tapLight();
-      [list[index], list[target]] = [list[target], list[index]];
-      this.applyCustomDraft(list);
-    },
-
-    removePinnedTool(event) {
-      const id = event.currentTarget.dataset.id;
-      const list = (this.data.customDraftIds || []).filter(item => item !== id);
-      if (!list.length) {
-        wx.showToast({ title: "至少保留 1 个常用工具", icon: "none" });
-        return;
-      }
-      if (haptics && haptics.tapLight) haptics.tapLight();
-      this.applyCustomDraft(list);
-    },
-
-    addPinnedTool(event) {
-      const id = event.currentTarget.dataset.id;
-      const list = [...(this.data.customDraftIds || [])];
-      if (list.includes(id)) return;
-      if (list.length >= 4) {
-        wx.showToast({ title: "最多固定 4 个常用工具", icon: "none" });
-        return;
-      }
-      if (haptics && haptics.tapLight) haptics.tapLight();
-      list.push(id);
-      this.applyCustomDraft(list);
+    changeLayout({ currentTarget }) {
+      if (!this.data.layoutEditor) return;
+      const { action, value } = currentTarget.dataset;
+      this.setData({ layoutEditor: updateEditor(this.data.layoutEditor, action, value) });
     },
 
     resetCustomTools() {
-      if (haptics && haptics.tapLight) haptics.tapLight();
-      const defaults = typeof resetHomePinnedTools === "function" ? resetHomePinnedTools() : ["notebook", "memes"];
-      this.applyCustomDraft(defaults);
+      const { defaultIds, featureEntries, discoverEntries, layoutEditor } = this.data;
+      if (!layoutEditor) return;
+      const defaults = resolveHomePinnedCards(defaultIds, featureEntries, discoverEntries);
+      const draft = makeEditor(defaults.map(item => item.id), layoutEditor.allowed);
+      this.setData({ layoutEditor: { ...draft, restore: true } });
+      wx.showToast({ title: "点完成后恢复默认布局", icon: "none" });
     },
 
     saveCustomTools() {
-      const saved = typeof saveHomePinnedTools === "function"
-        ? saveHomePinnedTools(this.data.customDraftIds)
-        : (this.data.customDraftIds || ["notebook", "memes"]);
-      this.setData({ customToolsOpen: false });
-      this.syncPinnedCards(saved, this.data.featureEntries, this.data.discoverEntries);
-      wx.showToast({ title: "首页常用工具已更新", icon: "none" });
+      const { layoutEditor, defaultIds, featureEntries, discoverEntries } = this.data;
+      if (!layoutEditor || this.data.entryState !== "ready") return;
+      const defaults = resolveHomePinnedCards(defaultIds, featureEntries, discoverEntries).map(item => item.id);
+      const inherit = layoutEditor.restore || sameValue(layoutEditor.ids, defaults);
+      const pinnedIds = inherit ? resetHomePinnedTools() : saveHomePinnedTools(layoutEditor.ids);
+      if (!pinnedIds) return wx.showToast({ title: "保存失败，请重试", icon: "none" });
+      this.setData({ customToolsOpen: false, layoutEditor: null, pinnedIds });
+      this.syncPinnedCards();
+      wx.showToast({ title: inherit ? "已恢复默认布局" : "已保存个人布局", icon: "none" });
     },
 
     openDiscover() {

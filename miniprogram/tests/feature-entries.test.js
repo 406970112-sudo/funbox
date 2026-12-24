@@ -335,3 +335,36 @@ test("a targeted update cannot reveal cached cards on a panel still waiting for 
   assert.deepEqual(states.at(-1), ["visible", "hidden"]);
   stop();
 });
+
+test("布局推送比正在请求的旧配置更早到达时，补取新布局且不清空入口", async t => {
+  const c = setup(t);
+  const seen = [];
+  const stop = c.watchFeatureEntries("home", (_, source, state, layout) => seen.push(layout?.revision ?? state));
+  const pending = c.refreshActiveEntries({ layoutChanged: true });
+  function reply(revision, id) {
+    c.requests[revision].success({ statusCode: 200, data: {
+      viewerRole: "", features: [notebook(), holidays()], homeLayout: { ids: [id], revision },
+    } });
+  }
+  reply(0, "notebook");
+  await nextTick();
+  reply(1, "holidays");
+  await pending;
+  assert.deepEqual(seen, ["loading", 0, 1]);
+  stop();
+});
+
+test("仅改变首页布局也会更新卡片，迟到的旧快照不能覆盖已生效的布局", t => {
+  const c = setup(t);
+  const seen = [];
+  const stop = c.watchFeatureEntries("home", (entries, source, state, layout) => {
+    if (state === "ready") seen.push(layout.ids);
+  });
+  const payload = (ids, revision) => ({ viewerRole: "", features: [notebook(), holidays()], homeLayout: { ids, revision } });
+  c.acceptPageFeatures("", payload(["notebook"], 0));
+  const old = c.beginPageFeatures();
+  c.acceptPageFeatures("", payload(["holidays", "notebook"], 1));
+  c.acceptPageFeatures("", payload(["notebook"], 0), old);
+  assert.deepEqual(seen, [["notebook"], ["holidays", "notebook"]]);
+  stop();
+});

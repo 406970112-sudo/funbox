@@ -1,0 +1,61 @@
+<template name="home-art">
+  <fb-asset wx:if="{{card.icon}}" class="home-art home-art--{{card.id}}" src="{{card.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
+    <view wx:if="{{card.id === 'zombie'}}" class="zombie-placeholder"></view>
+    <view wx:else class="home-art-mark">{{card.mark}}</view>
+  </fb-asset>
+  <view wx:else class="home-art home-box" aria-hidden="true"><view class="home-box-base"></view><view class="home-box-lid"></view></view>
+</template>
+
+<template name="layout-symbol">
+  <view class="layout-symbol" aria-hidden="true">
+    <view wx:for="{{shape}}" wx:key="*this" class="{{item === 0 || item === 3 ? 'layout-span' : ''}}"></view>
+  </view>
+</template>
+
+<template name="layout-slots">
+  <view class="layout-grid" role="group" aria-label="选择卡片位置">
+    <view wx:for="{{editor.items}}" wx:key="slot" class="layout-slot {{item.wide ? 'layout-span' : ''}} {{selected === item.slot ? 'layout-active' : ''}}"
+      data-action="slot" data-value="{{item.slot}}" bindtap="changeLayout" hover-class="fb-tap-btn" role="button" aria-pressed="{{selected === item.slot}}" aria-label="{{item.position}}，{{item.title}}">
+      <text wx:if="{{item.wide}}" class="layout-meta">{{item.position}}</text>
+      <template is="home-art" data="{{card: item}}" />
+      <view class="layout-name">
+        <text wx:if="{{!item.wide}}" class="layout-meta">{{item.position}}</text>
+        <text>{{item.title}}</text>
+      </view>
+      <view class="{{selected === item.slot ? 'layout-tick' : 'layout-edit'}}" aria-hidden="true"></view>
+    </view>
+  </view>
+</template>
+
+<template name="layout-picker">
+  <view class="layout-block">
+    <view class="layout-line"><text>展示数量</text><text class="layout-meta">{{personal ? '仅在本机生效' : '首页默认布局'}}</text></view>
+    <view class="layout-counts">
+      <view wx:for="{{editor.sizes}}" wx:key="n" class="layout-count {{editor.count === item.n ? 'layout-active' : ''}}"
+        role="button" aria-pressed="{{editor.count === item.n}}" data-action="count" data-value="{{item.n}}" bindtap="changeLayout" hover-class="fb-tap-btn">
+        <template is="layout-symbol" data="{{shape: item.shape}}" />{{item.n}} 个
+      </view>
+    </view>
+  </view>
+  <view class="layout-block">
+    <view class="layout-line"><text>卡片位置</text><text class="layout-meta">先选位置，再点下方功能</text></view>
+    <template is="layout-slots" data="{{editor, selected: editor.selected}}" />
+  </view>
+  <view class="layout-block">
+    <view class="layout-line">
+      <view class="layout-tab {{editor.group === 'games' ? 'layout-selected' : ''}}" role="button" data-action="group" data-value="games" bindtap="changeLayout">好友对战</view>
+      <view class="layout-tab {{editor.group === 'tools' ? 'layout-selected' : ''}}" role="button" data-action="group" data-value="tools" bindtap="changeLayout">实用工具</view>
+      <view wx:if="{{editor.count > 1}}" class="layout-remove" role="button" data-action="remove" bindtap="changeLayout">移出{{editor.selection}}</view>
+    </view>
+    <view class="layout-grid">
+      <view wx:for="{{editor.choices}}" wx:key="id" class="layout-option {{item.id === editor.current ? 'layout-chosen' : ''}}"
+        data-action="pick" data-value="{{item.id}}" bindtap="changeLayout" role="button" aria-pressed="{{item.id === editor.current}}" hover-class="fb-tap-btn">
+        <template is="home-art" data="{{card: item}}" />
+        <text class="layout-name">{{item.title}}</text>
+        <view wx:if="{{item.id === editor.current}}" class="layout-tick"></view>
+        <text wx:elif="{{item.position}}" class="layout-meta">{{item.position}}</text>
+      </view>
+    </view>
+    <text class="layout-meta layout-tip">{{!editor.choices.length ? '暂无可配置的功能' : editor.count === 1 ? '点选功能可替换下方卡片' : '点已展示的功能，可与' + editor.selection + '互换位置'}}</text>
+  </view>
+</template>

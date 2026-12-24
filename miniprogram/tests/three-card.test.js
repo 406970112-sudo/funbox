@@ -1382,12 +1382,13 @@ test("不同屏幕上完整等比显示牌桌，加载前后的桌面比例一�
   assert.equal(data[3], 0, "桌沿外侧需要透明");
 });
 
-test("炸金花入口保留主包图标，模板和分享卡使用可解码的在线图片", (t) => {
+test("炸金花入口共用在线图标，模板和分享卡使用可解码的在线图片", (t) => {
   const { PNG } = require("pngjs");
   const cfg = require("../project.config.json").packOptions;
   const art = "three-card/";
-  const icon = "/assets/icons/battle-cards.png";
-  for (const file of ["pages/index/panel.wxml", "pages/discover/panel.wxml", "templates/discover-entry.wxml", table + "index.wxml", table + "lobby.wxml"])
+  const icon = "points/battle-cards.png";
+  assert.equal(require("../utils/home-layout").CARDS.find(item => item.id === "threeCard").icon, icon);
+  for (const file of ["pages/discover/panel.wxml", "templates/discover-entry.wxml", table + "index.wxml", table + "lobby.wxml"])
     assert.ok(read(file).includes('src="' + icon + '"'), file);
   const css = read("templates/discover-entry.wxss");
   for (const theme of ["theme-winter", "theme-new-year", "role-skin", "festive"])
@@ -1395,7 +1396,7 @@ test("炸金花入口保留主包图标，模板和分享卡使用可解码的�
   assert.ok(!cfg.include.some(x => x.value.startsWith("packages/three-card/")));
   const page = mountBattle(t);
   assert.equal(page.onShareAppMessage().imageUrl, assetUrl("three-card/share.png"));
-  const files = new Set([art + "share.png"]);
+  const files = new Set([icon, art + "share.png"]);
   const expected = {
     card: "card", chip: "chip", chips: "chips", felt: "blue-table", pot: "pot", champion: "champion", dealer: "dealer-crown",
     alarm: "turn-alarm", hammer: "turn-hammer", digits: "turn-digits", look: "look-eye",

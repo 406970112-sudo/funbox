@@ -84,6 +84,9 @@ func (s *Store) migrate() error {
 		`CREATE INDEX IF NOT EXISTS prop_recent ON prop_receipts(actor,room,sent_at)`,
 		`CREATE INDEX IF NOT EXISTS prop_cleanup ON prop_receipts(sent_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_voice_guide(actor TEXT PRIMARY KEY NOT NULL)`,
+		duoChatSchema("board_chat", " REFERENCES gomoku_rooms(code) ON DELETE CASCADE"),
+		duoChatSchema("squad_chat", ""),
+		`CREATE INDEX IF NOT EXISTS squad_chat_age ON squad_chat(sent_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_chat(
 			code TEXT NOT NULL REFERENCES battle_rooms(code) ON DELETE CASCADE, epoch INTEGER NOT NULL,
 			seq INTEGER NOT NULL, seat INTEGER NOT NULL, request_id TEXT NOT NULL,

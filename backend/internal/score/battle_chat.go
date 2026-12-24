@@ -71,7 +71,12 @@ type BattleMessage struct {
 }
 
 func battleMessages(ctx context.Context, tx *sql.Tx, code string, epoch, after int64) ([]BattleMessage, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat,prop_id,prop_reply_to FROM battle_chat
+	return roomMessages(ctx, tx, "battle_chat", code, epoch, after)
+}
+
+// The table is selected by the server, never by the request.
+func roomMessages(ctx context.Context, tx *sql.Tx, name, code string, epoch, after int64) ([]BattleMessage, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat,prop_id,prop_reply_to FROM `+name+`
 		WHERE code=? AND epoch=? AND seq>? ORDER BY seq`, code, epoch, after)
 	if err != nil {
 		return nil, err
@@ -165,57 +170,66 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	if err != nil {
 		return nil, nil, err
 	}
-	if table.Epoch != c.VoiceEpoch {
-		return nil, nil, ErrForbidden
+	rows, changed, err := writeRoomChat(ctx, tx, "battle_chat", now, table.BattleVoiceSeat, len(table.actors), c)
+	if changed {
+		return rows, table.actors, err
 	}
-	if !validChatTarget(c.ChatTarget, table.Index, len(table.actors), c.Sticker, c.Text) {
-		return nil, nil, ErrInvalidInput
+	return rows, nil, err
+}
+
+func writeRoomChat(ctx context.Context, tx *sql.Tx, name string, now int64, seat BattleVoiceSeat, seats int, c BattleCommand) ([]BattleMessage, bool, error) {
+	var err error
+	if seat.Epoch != c.VoiceEpoch {
+		return nil, false, ErrForbidden
+	}
+	if !validChatTarget(c.ChatTarget, seat.Index, seats, c.Sticker, c.Text) {
+		return nil, false, ErrInvalidInput
 	}
 	var last, sent int64
 	if err = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0), COALESCE(MAX(CASE WHEN seat=? THEN sent_at END),0)
-		FROM battle_chat WHERE code=? AND epoch=?`, table.Index, c.Code, table.Epoch).Scan(&last, &sent); err != nil {
-		return nil, nil, err
+		FROM `+name+` WHERE code=? AND epoch=?`, seat.Index, c.Code, seat.Epoch).Scan(&last, &sent); err != nil {
+		return nil, false, err
 	}
 	if *c.ChatAfter > last {
-		return nil, nil, ErrInvalidInput
+		return nil, false, ErrInvalidInput
 	}
 	var body string
 	var sticker int
 	var priorTarget *int
-	err = tx.QueryRowContext(ctx, `SELECT body,sticker,target_seat FROM battle_chat WHERE code=? AND epoch=? AND seat=? AND request_id=?`,
-		c.Code, table.Epoch, table.Index, c.RequestID).Scan(&body, &sticker, &priorTarget)
-	var targets []string
+	err = tx.QueryRowContext(ctx, `SELECT body,sticker,target_seat FROM `+name+` WHERE code=? AND epoch=? AND seat=? AND request_id=?`,
+		c.Code, seat.Epoch, seat.Index, c.RequestID).Scan(&body, &sticker, &priorTarget)
+	var changed bool
 	switch {
 	case err == nil:
 		if body != c.Text || sticker != c.Sticker || (priorTarget == nil) != (c.ChatTarget == nil) ||
 			priorTarget != nil && *priorTarget != *c.ChatTarget {
-			return nil, nil, ErrActionIDReused
+			return nil, false, ErrActionIDReused
 		}
 	case errors.Is(err, sql.ErrNoRows):
 		if sent != 0 && now-sent < 700 {
-			return nil, nil, ErrChatTooFast
+			return nil, false, ErrChatTooFast
 		}
 		last++
-		if _, err = tx.ExecContext(ctx, `INSERT INTO battle_chat(code,epoch,seq,seat,request_id,body,sticker,sent_at,target_seat)
-			VALUES(?,?,?,?,?,?,?,?,?)`, c.Code, table.Epoch, last, table.Index, c.RequestID, c.Text, c.Sticker, now, c.ChatTarget); err != nil {
-			return nil, nil, err
+		if _, err = tx.ExecContext(ctx, `INSERT INTO `+name+`(code,epoch,seq,seat,request_id,body,sticker,sent_at,target_seat)
+			VALUES(?,?,?,?,?,?,?,?,?)`, c.Code, seat.Epoch, last, seat.Index, c.RequestID, c.Text, c.Sticker, now, c.ChatTarget); err != nil {
+			return nil, false, err
 		}
 		if last > battleChatLimit {
-			if _, err = tx.ExecContext(ctx, "DELETE FROM battle_chat WHERE code=? AND epoch=? AND seq<=?",
-				c.Code, table.Epoch, last-battleChatLimit); err != nil {
-				return nil, nil, err
+			if _, err = tx.ExecContext(ctx, "DELETE FROM "+name+" WHERE code=? AND epoch=? AND seq<=?",
+				c.Code, seat.Epoch, last-battleChatLimit); err != nil {
+				return nil, false, err
 			}
 		}
-		targets = table.actors
+		changed = true
 	default:
-		return nil, nil, err
+		return nil, false, err
 	}
-	messages, err := battleMessages(ctx, tx, c.Code, table.Epoch, *c.ChatAfter)
+	messages, err := roomMessages(ctx, tx, name, c.Code, seat.Epoch, *c.ChatAfter)
 	if err != nil {
-		return nil, nil, err
+		return nil, false, err
 	}
 	if err = tx.Commit(); err != nil {
-		return nil, nil, err
+		return nil, false, err
 	}
-	return messages, targets, nil
+	return messages, changed, nil
 }

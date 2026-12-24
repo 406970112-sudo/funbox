@@ -2,11 +2,11 @@
 <import src="./chat-art.wxml" />
 <import src="./fragments.wxml" />
 <view class="lobby-chat">
-  <view class="lobby-chat-head">
+  <view wx:if="{{!talkGame || mode === 'lobby'}}" class="lobby-chat-head">
     <button class="lobby-chat-title" bindtap="openTableChat" bindlongpress="openChatQuickDock" hover-class="fb-tap-btn"
-      aria-label="房间聊天，{{chatUnread}} 条未读{{chatCanSend ? '，有草稿' : ''}}，长按速发">
+      aria-label="{{squad ? '小队聊天' : '房间聊天'}}，{{chatUnread}} 条未读{{chatCanSend ? '，有草稿' : ''}}，长按速发">
       <template is="chat-art" data="{{art}}"/>
-      <text>房间聊天</text>
+      <text>{{squad ? '小队聊天' : '房间聊天'}}</text>
       <text wx:if="{{chatUnread}}" class="chat-badge">{{chatUnread}}</text>
       <text wx:elif="{{chatCanSend}}" class="chat-badge chat-saved">草稿</text>
       <view class="bar-arrow expanded" aria-hidden="true"/>
@@ -23,7 +23,7 @@
       </view>
     </button>
   </view>
-  <view wx:if="{{chatDanmaku.length && !chatQuickOpen && !sheet && !voicePanel && !moreOpen && !duel && !chatRecipient && !propTray}}"
+  <view wx:if="{{!talkGame && chatDanmaku.length && !chatQuickOpen && !sheet && !voicePanel && !moreOpen && !duel && !chatRecipient && !propTray}}"
     class="chat-danmaku {{chatLobbyLines ? '' : 'lobby-chat-inline'}}" aria-live="polite">
     <block wx:for="{{chatDanmaku}}" wx:key="id">
       <template wx:if="{{index >= chatDanmaku.length - (chatLobbyLines || 1)}}" is="chat-danmaku-item"
@@ -37,12 +37,12 @@
           <template wx:for="{{chatPreview.seats}}" wx:key="*this" wx:if="{{index < 2}}" is="battle-avatar"
             data="{{p:members[item],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'lobby-chat-face'}}"/>
         </view>
-        <text class="lobby-chat-names">{{chatPreview.seats[0] === me ? '我' : members[chatPreview.seats[0]].name}}<block wx:if="{{chatPreview.seats.length > 1}}">、{{chatPreview.seats[1] === me ? '我' : members[chatPreview.seats[1]].name}}</block></text>
+        <text wx:if="{{!talkGame || mode === 'lobby'}}" class="lobby-chat-names">{{chatPreview.seats[0] === me ? '我' : members[chatPreview.seats[0]].name}}<block wx:if="{{chatPreview.seats.length > 1}}">、{{chatPreview.seats[1] === me ? '我' : members[chatPreview.seats[1]].name}}</block></text>
         <template wx:if="{{chatPreview.quickSticker || chatPreview.sticker}}" is="chat-art" data="{{art,n:chatPreview.quickSticker || chatPreview.sticker}}"/>
         <text class="lobby-chat-body">{{chatPreview.text || chatStickers[chatPreview.sticker - 1]}}</text>
         <text wx:if="{{chatPreview.seats.length > 1}}" class="lobby-chat-times">×{{chatPreview.seats.length}}</text>
       </block>
-      <text wx:else class="lobby-chat-empty">和房间里的牌友打个招呼吧</text>
+      <text wx:else class="lobby-chat-empty">{{talkGame ? '和' + partner + '聊两句…' : '和房间里的牌友打个招呼吧'}}</text>
     </button>
     <button wx:if="{{chatPreview.canEcho}}" class="lobby-chat-echo" data-id="{{chatPreview.id}}"
       catchtap="echoChatMessage" hover-class="chat-pressed" aria-label="跟发同款消息">+1</button>

@@ -5,6 +5,7 @@ const { invalidateFeatureEntries, refreshActiveEntries } = require("./feature-en
 const { cancelPending } = require("./page-entry");
 const listeners = new Map();
 let foreground = false, socket, retry, poll, backoff, connectedBefore, offline, stopSession;
+let socketReady = false;
 
 function listen(listener, refresh) {
   listeners.set(listener, refresh);
@@ -17,6 +18,12 @@ function refreshVisible() {
   if (!foreground || offline) return;
   refreshActiveEntries();
   for (const refresh of listeners.values()) refresh();
+}
+
+// While push delivery is unavailable, a tab switch still checks for changes
+// without clearing the current cards or waiting for the next scheduled poll.
+function onTabSwitch() {
+  if (foreground && !offline && !socketReady) refreshActiveEntries();
 }
 
 function invalidate(id, accountChanged = false) {
@@ -33,6 +40,7 @@ function invalidate(id, accountChanged = false) {
 function disconnect() {
   const old = socket;
   socket = null;
+  socketReady = false;
   clearTimeout(retry);
   try { old?.close?.({}); } catch { /* The network may already be down. */ }
 }
@@ -62,12 +70,14 @@ function connect() {
       let message;
       try { message = JSON.parse(data); } catch { return; }
       if (message?.type === "ready") {
+        socketReady = true;
         backoff = 1000;
         // Reconcile any invalidation lost while the socket was disconnected.
         if (connectedBefore) invalidate();
         connectedBefore = true;
       } else if (message?.type === "features-changed") {
-        invalidate(message.featureId);
+        if (message.featureId === "home-layout") refreshActiveEntries({ layoutChanged: true });
+        else invalidate(message.featureId);
       }
     });
   } catch { socket = task; lost(); }
@@ -100,4 +110,4 @@ function network(online) {
   if (online) { connectedBefore = false; connect(); }
 }
 
-module.exports = { listen, show, hide, network, isOffline: () => foreground && offline };
+module.exports = { listen, show, hide, network, onTabSwitch, isOffline: () => foreground && offline };

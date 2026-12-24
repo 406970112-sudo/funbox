@@ -21,7 +21,7 @@ function boardPlay(rules, board) {
   return {
     now() { return Date.now() + (this.game?.code ? this.clockOffset || 0 : 0); },
     playSound(kind) {
-      if (this.active && this.data.sound) this.audio?.play(kind);
+      if (this.active && !this.talkMic && this.data.sound) this.audio?.play(kind);
     },
     toggleSound() {
       this.setPreference({ currentTarget: { dataset: { key: "sound" } }, detail: { value: !this.data.sound } });
@@ -68,8 +68,10 @@ function boardPlay(rules, board) {
           if (!step) this.playSound("start");
         } else if (playing && step < data.step) this.playSound("undo");
       }
+      patch.talkEnabled = !!g.code && g.voiceEpoch != null;
       this.setData(patch, () => {
         if (g.phase === "waiting" && g === this.game) this.previewQr();
+        if (g.code && g === this.game) this.talkReady?.();
       });
       this.scheduleAI();
     },

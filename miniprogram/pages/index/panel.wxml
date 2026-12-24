@@ -1,4 +1,4 @@
-<import src="/templates/discover-entry.wxml" />
+<import src="/templates/home-layout.wxml" />
 <view class="home-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <!-- Compact Refined Brand Header -->
   <view class="home-hero">
@@ -24,7 +24,7 @@
     </view>
   </view>
 
-  <fb-add-guide active="{{active}}" placement="home" reduce-motion="{{reduceMotion}}" bind:receiptchange="onGuideReceiptChange" />
+  <fb-add-guide active="{{true}}" paused="{{!active}}" placement="home" reduce-motion="{{reduceMotion}}" bind:receiptchange="onGuideReceiptChange" />
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->
@@ -98,7 +98,7 @@
     </view>
   </view>
 
-  <!-- Zero-Hidden Discover Hub (Meetups + Custom Pinned Tools + Live Holiday Strip) -->
+  <!-- 发现更多 -->
   <view wx:if="{{entryState !== 'loading'}}" class="section-head discover-heading entry-fade">
     <text class="section-title" bindtap="openDiscover">发现更多</text>
     <view class="discover-head-actions">
@@ -107,102 +107,75 @@
     </view>
   </view>
 
-  <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="meetup-strip battle-entry three-card-entry fb-snow-host" role="button" bindtap="openBattle" hover-class="fb-tap-card">
-    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <image class="meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
-    <view class="meetup-copy">
-      <text class="meetup-title">炸金花 · 在线对战</text>
-      <text class="meetup-caption">3～8 人联机 · 系统发牌</text>
-    </view>
-    <text class="meetup-state">{{featureEntries.threeCard === 'maintenance' ? '维护中' : '去对战 ›'}}</text>
-  </view>
-  <view wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openZombie" hover-class="fb-tap-card">
-    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <fb-asset class="meetup-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
-      <view class="zombie-placeholder"></view>
-    </fb-asset>
-    <view class="meetup-copy">
-      <text class="meetup-title">僵尸大作战</text>
-      <text class="meetup-caption">单人出击 · 和好友组队打僵尸</text>
-    </view>
-    <text class="meetup-state">{{featureEntries.zombie === 'maintenance' ? '维护中' : '出击 ›'}}</text>
-  </view>
-  <view wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}" class="meetup-strip battle-entry fb-snow-host" role="button" bindtap="openHoldem" hover-class="fb-tap-card">
-    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <image class="meetup-icon" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true" />
-    <view class="meetup-copy">
-      <text class="meetup-title">德州扑克 · 好友对战</text>
-      <text class="meetup-caption">2～6 人联机 · 邀请微信好友</text>
-    </view>
-    <text class="meetup-state">{{featureEntries.holdem === 'maintenance' ? '维护中' : '开房 ›'}}</text>
-  </view>
-  <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="meetup-strip fb-snow-host" role="button" bindtap="openMeetups" hover-class="fb-tap-card">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <block wx:if="{{nextMeetup && featureEntries.meetups === 'visible'}}">
-      <view class="meetup-date"><text>{{nextMeetup.week}}</text>{{nextMeetup.day}}</view>
-      <view class="meetup-copy">
-        <text class="meetup-title">{{nextMeetup.title}}</text>
-        <view class="meetup-caption">{{nextMeetup.time}} · <text>{{nextMeetup.place}}</text> · 已报 {{nextMeetup.count}} 人</view>
-      </view>
-      <text class="meetup-state meetup-{{nextMeetup.tone}}">{{nextMeetup.label}} ›</text>
-    </block>
-    <block wx:else>
-      <fb-asset class="meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
-      <view class="meetup-copy">
-        <text class="meetup-title">好友组局</text>
-        <text class="meetup-caption">{{featureEntries.meetups === 'maintenance' ? '维护中' : '约时间、定地点，发群里报名'}}</text>
-      </view>
-      <button wx:if="{{featureEntries.meetups === 'visible'}}" class="meetup-add" catchtap="openMeetups" data-create="1" hover-class="fb-tap-btn">＋ 发起</button>
-    </block>
-  </view>
-
-  <view wx:if="{{homePinnedCards.length}}" class="discover-pair entry-fade {{homePinnedCards.length === 1 ? 'discover-pair-single' : ''}}">
-    <view wx:for="{{homePinnedCards}}" wx:key="id" class="discover-slot fb-snow-host">
-      <image wx:if="{{roleTheme && index % 2 === 0}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
-      <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-r' : 'fb-snow-cap--half-l'}}" aria-hidden="true"></view>
-      <template wx:if="{{item.id === 'notebook'}}" is="discover-notebook" data="{{status: item.status}}" />
-      <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: item.status}}" />
-      <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{status: item.status}}" />
-      <template wx:elif="{{item.id === 'party'}}" is="discover-party" />
-    </view>
-  </view>
-
-  <view wx:if="{{(featureEntries.holidays && featureEntries.holidays !== 'hidden')}}" class="holiday-banner fb-snow-host holiday-banner-{{holidayCard ? holidayCard.state : 'upcoming'}}" bindtap="openHolidays" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="节假日倒计时，{{featureEntries.holidays === 'maintenance' ? '维护中' : holidayCard ? holidayCard.label : '查看放假与调休'}}">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <view class="holiday-banner-left">
-      <view class="holiday-mini-cal" aria-hidden="true">
-        <text class="holiday-mini-month">{{holidayCard && holidayCard.monthBadge ? holidayCard.monthBadge : '假期'}}</text>
-        <text class="holiday-mini-day">{{holidayCard && holidayCard.dayBadge ? holidayCard.dayBadge : '休'}}</text>
-      </view>
-      <view class="holiday-banner-copy">
-        <view class="holiday-banner-top">
-          <text class="holiday-banner-title">节假日倒计时{{featureEntries.holidays === 'maintenance' ? ' · 维护中' : ''}}</text>
-          <text wx:if="{{holidayCard && holidayCard.isMakeupDay}}" class="holiday-banner-tag holiday-banner-tag-warn">今天调休上班</text>
-          <text wx:elif="{{holidayCard && holidayCard.name && !holidayCard.hasMakeup}}" class="holiday-banner-tag">无需调休</text>
+  <view wx:if="{{homePinnedCards.length}}" class="home-layout discover-pair entry-fade {{roleTheme && !roleTheme.light ? 'role-dark' : ''}}">
+    <view wx:for="{{homePinnedCards}}" wx:key="id" class="home-slot fb-snow-host {{item.wide ? 'layout-span' : ''}}">
+      <view class="fb-snow-cap {{item.wide ? 'fb-snow-cap--wide-a' : item.slot === 1 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
+      <view wx:if="{{!item.wide}}" class="home-tile home-half home-{{item.id}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
+        <text class="home-name">{{item.id === 'holdem' || item.id === 'threeCard' ? item.wideTitle : item.title}}</text>
+        <view class="home-lines">
+          <text wx:if="{{item.status === 'maintenance'}}" class="home-caption">维护中</text>
+          <block wx:elif="{{item.id === 'holidays' && holidayCard}}">
+            <text class="home-caption">{{holidayCard.count && holidayCard.state !== 'holiday' ? '距' + holidayCard.name + ' ' + holidayCard.count + ' 天' : holidayCard.label}}</text>
+            <text class="home-caption">{{holidayCard.isMakeupDay ? '今天调休上班' : holidayCard.dateLabel}}</text>
+          </block>
+          <block wx:elif="{{item.id === 'meetups' && nextMeetup}}">
+            <text class="home-caption">{{nextMeetup.title}}</text>
+            <text class="home-caption">{{nextMeetup.week}} {{nextMeetup.time}}</text>
+          </block>
+          <block wx:else>
+            <text class="home-caption">{{item.lines[0]}}</text>
+            <text class="home-caption">{{item.lines[1]}}</text>
+          </block>
         </view>
-        <text class="holiday-banner-desc">{{holidayCard ? (holidayCard.dateLabel ? holidayCard.label + ' · ' + holidayCard.dateLabel : holidayCard.label) : '查看全年放假与调休安排'}}</text>
+        <template is="home-art" data="{{card: item}}" />
+      </view>
+      <view wx:elif="{{item.id === 'holidays'}}" class="holiday-banner home-tile holiday-banner-{{holidayCard ? holidayCard.state : 'upcoming'}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
+        <view class="holiday-mini-cal" aria-hidden="true">
+          <text class="holiday-mini-month">{{holidayCard.monthBadge || '假期'}}</text>
+          <text class="holiday-mini-day">{{holidayCard.dayBadge || '休'}}</text>
+        </view>
+        <view class="holiday-banner-copy">
+          <view class="holiday-banner-top">
+            <text class="home-name">{{item.title}}</text>
+            <text wx:if="{{item.status === 'maintenance'}}" class="holiday-banner-tag holiday-banner-tag-warn">维护中</text>
+            <text wx:elif="{{holidayCard.isMakeupDay}}" class="holiday-banner-tag holiday-banner-tag-warn">今天调休上班</text>
+            <text wx:elif="{{holidayCard.name && !holidayCard.hasMakeup}}" class="holiday-banner-tag">无需调休</text>
+          </view>
+          <text class="home-caption">{{holidayCard ? (holidayCard.dateLabel ? holidayCard.label + ' · ' + holidayCard.dateLabel : holidayCard.label) : item.caption}}</text>
+        </view>
+        <view class="holiday-banner-right">
+          <block wx:if="{{holidayCard.count && item.status === 'visible'}}">
+            <text wx:if="{{holidayCard.state === 'holiday'}}" class="holiday-banner-unit">第</text>
+            <text class="holiday-banner-num">{{holidayCard.count}}</text>
+            <text class="holiday-banner-unit">天 ›</text>
+          </block>
+          <text wx:elif="{{item.status === 'visible'}}" class="holiday-banner-unit">查看 ›</text>
+        </view>
+      </view>
+      <view wx:else class="home-tile home-strip {{item.battle ? 'home-battle' : ''}} home-{{item.id}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
+        <block wx:if="{{item.id === 'meetups' && nextMeetup && item.status === 'visible'}}">
+          <view class="meetup-date"><text>{{nextMeetup.week}}</text>{{nextMeetup.day}}</view>
+          <view class="home-lines">
+            <text class="home-name">{{nextMeetup.title}}</text>
+            <text class="home-caption">{{nextMeetup.time}} · {{nextMeetup.place}} · 已报 {{nextMeetup.count}} 人</text>
+          </view>
+          <text class="home-action">{{nextMeetup.label}} ›</text>
+        </block>
+        <block wx:else>
+          <template is="home-art" data="{{card: item}}" />
+          <view class="home-lines">
+            <text class="home-name">{{item.wideTitle}}</text>
+            <text class="home-caption">{{item.caption}}</text>
+          </view>
+          <text wx:if="{{item.status === 'maintenance'}}" class="home-action">维护中</text>
+          <button wx:elif="{{item.id === 'meetups'}}" class="home-action home-button" catchtap="openMeetups" data-create="1" hover-class="fb-tap-btn">{{item.action}}</button>
+          <text wx:elif="{{item.id === 'website'}}" class="home-action home-button">{{copyingWebsite ? '复制中' : item.action}}</text>
+          <text wx:else class="home-action">{{item.action}} ›</text>
+        </block>
       </view>
     </view>
-    <view class="holiday-banner-right">
-      <block wx:if="{{holidayCard && holidayCard.count}}">
-        <text wx:if="{{holidayCard.state === 'holiday'}}" class="holiday-banner-unit">第</text>
-        <text class="holiday-banner-num">{{holidayCard.count}}</text>
-        <text class="holiday-banner-unit">天 ›</text>
-      </block>
-      <text wx:else class="holiday-banner-unit">查看 ›</text>
-    </view>
   </view>
-
-  <view wx:if="{{featureEntries.website && featureEntries.website !== 'hidden'}}" class="website-card fb-snow-host" bindtap="copyWebsite" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="更多功能，复制 xwhub.cn 网址">
-    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <image class="website-logo" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
-    <view class="website-copy">
-      <text class="website-title">更多功能</text>
-      <text class="website-address">访问 xwhub.cn</text>
-    </view>
-    <button class="website-button" hover-class="fb-tap-btn" catchtap="copyWebsite" disabled="{{copyingWebsite}}">{{featureEntries.website === 'maintenance' ? '维护中' : copyingWebsite ? '复制中' : '复制网址'}}</button>
-  </view>
-  <fb-share-rewards class="home-share" active="{{active}}" theme-class="{{themeClass}}" motion="{{festivalMotion}}" bind:ruleschange="onShareRulesChange" />
+  <fb-share-rewards class="home-share" active="{{true}}" paused="{{!active}}" theme-class="{{themeClass}}" motion="{{festivalMotion}}" bind:ruleschange="onShareRulesChange" />
 </view>
 
 <include src="/templates/manual-join.wxml" />
@@ -215,42 +188,15 @@
       <text class="sheet-title">自定义常用工具</text>
       <button class="sheet-close" bindtap="closeCustomTools" aria-label="关闭">×</button>
     </view>
-    <text class="sheet-desc">选择 1～4 个常用工具固定在首页，保存在本机</text>
-    <scroll-view class="custom-tools-scroll" scroll-y>
+    <scroll-view class="custom-tools-scroll" scroll-y enhanced show-scrollbar="{{false}}">
       <view class="custom-tools-body">
-        <view class="custom-group-head">
-          <text class="custom-group-title">已固定在首页（{{customPinnedList.length}}/4）</text>
-          <button class="custom-reset-link" bindtap="resetCustomTools">恢复默认</button>
-        </view>
-        <view class="custom-list">
-          <view wx:for="{{customPinnedList}}" wx:key="id" class="custom-row">
-            <view class="custom-row-copy">
-              <text class="custom-row-title">{{item.title}}</text>
-              <text class="custom-row-desc">{{item.desc}}</text>
-            </view>
-            <view class="custom-row-actions">
-              <button class="custom-step-btn" data-index="{{index}}" data-delta="-1" disabled="{{index === 0}}" bindtap="movePinnedTool" aria-label="上移">↑</button>
-              <button class="custom-step-btn" data-index="{{index}}" data-delta="1" disabled="{{index === customPinnedList.length - 1}}" bindtap="movePinnedTool" aria-label="下移">↓</button>
-              <button class="custom-remove-btn" data-id="{{item.id}}" bindtap="removePinnedTool">移出</button>
-            </view>
-          </view>
-        </view>
-
-        <block wx:if="{{customAvailableList.length}}">
-          <view class="custom-group-head custom-group-head-sub">
-            <text class="custom-group-title">可添加的工具</text>
-          </view>
-          <view class="custom-add-grid">
-            <button wx:for="{{customAvailableList}}" wx:key="id" class="custom-add-card" data-id="{{item.id}}" bindtap="addPinnedTool" hover-class="fb-tap-btn">
-              <text class="custom-add-name">{{item.title}}</text>
-              <text class="custom-add-plus">＋ 添加</text>
-            </button>
-          </view>
-        </block>
-
-        <button class="sheet-submit-btn" hover-class="fb-tap-btn" bindtap="saveCustomTools">完成</button>
+        <template is="layout-picker" data="{{editor: layoutEditor, personal: true}}" />
       </view>
     </scroll-view>
+    <view class="custom-actions">
+      <button class="custom-reset-link" hover-class="fb-tap-btn" bindtap="resetCustomTools">恢复默认</button>
+      <button class="sheet-submit-btn" hover-class="fb-tap-btn" bindtap="saveCustomTools">完成</button>
+    </view>
   </view>
 </view>
 

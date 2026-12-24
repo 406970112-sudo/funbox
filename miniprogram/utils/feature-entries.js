@@ -30,6 +30,7 @@ const AUDIENCES = ["all", "signed_in", "vip", "svip"];
 const ROLES = ["", "normal", "vip", "svip", "admin"];
 
 let policies;
+let homeLayout;
 let viewer;
 let pending;
 let confirmedToken;
@@ -128,6 +129,7 @@ function acceptPageFeatures(token, payload, sequence = beginPageFeatures(), entr
     const changed = JSON.stringify(next) !== JSON.stringify(policies);
     applied = sequence;
     policies = next;
+    homeLayout = payload.homeLayout;
     confirmedToken = token;
     confirmedRole = role;
     viewer = { token, role };
@@ -227,20 +229,24 @@ function notify(watch, source) {
   watch.confirmed = live;
   const entries = computeEntries(watch.placement, policies, confirmedRole, live);
   const state = live ? "ready" : source === "failed" || source === "expired" ? "failed" : "loading";
-  const key = state + JSON.stringify(entries);
+  const layout = live && watch.placement === "home" ? homeLayout : undefined;
+  const key = JSON.stringify([state, entries, layout]);
   if (watch.last === key) return;
   watch.last = key;
-  watch.update(entries, source, state);
+  watch.update(entries, source, state, layout);
 }
 
-function watchFeatureEntries(placement, update, { useConfirmed = false } = {}) {
+function watchFeatureEntries(placement, update, { useConfirmed = false, tab = false } = {}) {
   const token = currentToken();
-  const watch = { placement, update, token, since: 0 };
+  // Only a tab that has stayed subscribed since a live check can vouch for a
+  // sibling. Leaving the root page releases every tab, including hidden ones.
+  const shareTab = tab && [...watchers].some(w => w.tab && w.confirmed && w.token === token);
+  const watch = { placement, update, token, tab, since: 0 };
   watchers.add(watch);
-  // Only child controls mounting immediately after a live page authorization
-  // may use that result. A newly shown tab always starts with hidden entries.
-  if (useConfirmed && token === confirmedToken) {
+  if ((useConfirmed || shareTab) && token === confirmedToken) {
     notify(watch, "live");
+  } else if (tab && require("./entry-events").isOffline()) {
+    notify(watch, "failed");
   } else {
     notify(watch, policies && Object.keys(policies).length ? "cached" : "defaults");
     refreshPolicies(token, true);
@@ -248,7 +254,9 @@ function watchFeatureEntries(placement, update, { useConfirmed = false } = {}) {
   }
   return () => {
     watchers.delete(watch);
-    if (!watchers.size && pending?.forCards) pending = null;
+    // Embedded templates can share the root's check. Do not carry it through
+    // a page hide even when it was also requested by a template.
+    if (!watchers.size && (watch.tab || pending?.forCards)) pending = null;
   };
 }
 
@@ -256,12 +264,18 @@ function hasActiveEntryWatchers() {
   return watchers.size > 0;
 }
 
-function refreshActiveEntries() {
+function refreshActiveEntries({ layoutChanged = false } = {}) {
   if (!watchers.size) return;
   const token = currentToken();
+  // A layout push can overtake a request started before the edit. Preserve
+  // that request for access checks and fetch the new order once it finishes.
+  if (layoutChanged && pending?.token === token && pending.sequence > applied) {
+    return pending.result.then(() => refreshActiveEntries());
+  }
   for (const watch of watchers) {
     if (watch.token === token) continue;
     watch.token = token;
+    watch.last = undefined;
     notify(watch, "defaults");
   }
   return refreshPolicies(token, true);
@@ -282,6 +296,7 @@ function invalidateFeatureEntries(featureId, refresh = true) {
   for (const callback of [...snapshotListeners]) callback(token);
   for (const watch of watchers) {
     const keepOthers = partial && watch.confirmed && watch.token === token;
+    if (watch.token !== token) watch.last = undefined;
     watch.token = token;
     watch.since = issued + 1;
     notify(watch, keepOthers ? "live" : "defaults");

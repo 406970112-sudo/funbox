@@ -362,3 +362,54 @@ func TestMiniThemeSettingsPermissionsAndRevision(t *testing.T) {
 	requestJSON[map[string]any](t, client, http.MethodPut, root+"/mini-admin/grants/"+fixture.VIPID, `{"permissions":[]}`, fixture.MemberToken, http.StatusOK)
 	checkViewer(fixture.VIPToken, "")
 }
+
+func TestMiniHomeLayout(t *testing.T) {
+	f := newAdminUsersTestServer(t)
+	if err := f.Store.MiniAdmin().BootstrapOwner(context.Background(), f.MemberID); err != nil {
+		t.Fatal(err)
+	}
+	root := f.Server.URL + "/api/v1"
+	type response struct {
+		HomeLayout miniadmin.HomeLayout
+		Features   []miniadmin.Feature
+	}
+	get := func(path, token string) response {
+		return requestJSON[response](t, f.Server.Client(), "GET", root+path, "", token, 200)
+	}
+	put := func(body, token string, status int) miniadmin.HomeLayout {
+		return requestJSON[response](t, f.Server.Client(), "PUT", root+"/mini-admin/home-layout", body, token, status).HomeLayout
+	}
+	before := get("/miniprogram/features", "")
+	if !slices.Equal(before.HomeLayout.IDs, []string{"three-card", "gomoku", "xiangqi", "holidays"}) || before.HomeLayout.Revision != 0 {
+		t.Fatal(before.HomeLayout)
+	}
+	const body = `{"ids":["holdem","zombie","gomoku","three-card"],"revision":0}`
+	put(body, f.AdminToken, 403)
+	put(body, "", 401)
+	for _, ids := range []string{`[]`, `["three-card","three-card"]`, `["share-rewards"]`, `["mahjong"]`, `["unknown"]`, `["gomoku","holdem","zombie","xiangqi","three-card"]`} {
+		put(`{"revision":0,"ids":`+ids+`}`, f.MemberToken, 400)
+	}
+	put(`{"ids":["zombie"]}`, f.MemberToken, 400)
+	updated := put(body, f.MemberToken, 200)
+	if updated.Revision != 1 || !slices.Equal(updated.IDs, []string{"holdem", "zombie", "gomoku", "three-card"}) {
+		t.Fatal(updated)
+	}
+	put(body, f.MemberToken, 409)
+	for _, v := range []response{get("/miniprogram/features", ""), get("/mini-admin/features", f.MemberToken), get("/miniprogram/page-entry/score.mahjong?contract=3&placement=home", "")} {
+		if v.HomeLayout.Revision != 1 || !slices.Equal(v.HomeLayout.IDs, updated.IDs) {
+			t.Fatal(v.HomeLayout)
+		}
+		for i, feature := range v.Features {
+			prev := before.Features[i]
+			if feature.Enabled != prev.Enabled || feature.Revision != prev.Revision || !slices.Equal(feature.VisiblePlacements, prev.VisiblePlacements) {
+				t.Fatal(feature)
+			}
+		}
+	}
+	for i, ids := range [][]string{{"xiangqi", "party", "gift-ledger"}, {"meetups", "notebook"}, {"memes"}, {"website", "holidays"}} {
+		input, _ := json.Marshal(miniadmin.HomeLayout{Revision: i + 1, IDs: ids})
+		if got := put(string(input), f.MemberToken, 200); got.Revision != i+2 || !slices.Equal(ids, got.IDs) {
+			t.Fatal(got)
+		}
+	}
+}

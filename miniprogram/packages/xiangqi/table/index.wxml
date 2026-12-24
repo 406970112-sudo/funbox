@@ -82,7 +82,7 @@
       <block wx:if="{{region.type === 'table'}}">
         <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 1 ? 'active' : ''}} {{check && !canPlay ? 'in-check' : ''}}{{region.skin}}">
           <block wx:if="{{active === 1}}"><include src="/templates/board-progress.wxml" /></block>
-          <view mark:prop="1" aria-label="与{{players[1].name}}互动" data-prop-seat="{{players[1].seat}}" class="prop-anchor {{propTarget === players[1].seat ? 'prop-focus' : ''}} hit-{{propHits[players[1].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[1], i:1}}" /></view>
+          <view mark:prop="1" aria-label="与{{players[1].name}}互动" data-prop-seat="{{players[1].seat}}" class="prop-anchor {{propTarget === players[1].seat ? 'prop-focus' : ''}} hit-{{propHits[players[1].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[1], i:1}}" /><view wx:if="{{talkSpeaking[players[1].seat]}}" class="talk-wave"><view/><view/><view/><view/><view/></view></view>
           <view class="identity">
             <view class="ellipsis">{{players[1].name}}<text wx:if="{{players[1].level}}" class="level"> · {{players[1].level}}</text></view>
             <view class="camp ellipsis {{players[1].color}}">{{players[1].color === 'red' ? '红方' : '黑方'}}<text wx:if="{{eaten[1]}}"> · 吃{{eaten[1]}}</text><text wx:if="{{material[1] > 0}}"> +{{material[1]}}</text></view>
@@ -100,7 +100,7 @@
         </view>
         <view wx:if="{{phase === 'playing'}}" class="row player card {{active === 0 ? 'active' : ''}} {{check && canPlay ? 'in-check' : ''}}">
           <block wx:if="{{active === 0}}"><include src="/templates/board-progress.wxml" /></block>
-          <view data-prop-seat="{{players[0].seat}}" class="prop-anchor hit-{{propHits[players[0].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[0], i:0}}" /></view>
+          <view data-prop-seat="{{players[0].seat}}" class="prop-anchor hit-{{propHits[players[0].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[0], i:0}}" /><view wx:if="{{talkSpeaking[players[0].seat]}}" class="talk-wave"><view/><view/><view/><view/><view/></view></view>
           <view class="identity">
             <view class="ellipsis"><text wx:if="{{online && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><block wx:else>{{players[0].name}}（我）</block></view>
             <view class="camp ellipsis {{players[0].color}}">{{players[0].color === 'red' ? '红方' : '黑方'}}<text wx:if="{{eaten[0]}}"> · 吃{{eaten[0]}}</text><text wx:if="{{material[0] > 0}}"> +{{material[0]}}</text></view>

@@ -305,3 +305,11 @@ button {
 }
 .again-note { font-size:10px; font-weight:400; line-height:1.2; }
 .match .actions button > view { line-height:1.2; }
+
+.board-talk { flex:none; width:calc(100% - 28px); height:58px; }
+.board-talk[hidden] { display:none; }
+@media(max-height:700px){ .board-talk { height:50px; } }
+.prop-anchor .talk-wave { position:absolute; top:-5px; right:-8px; z-index:4; width:26px; height:14px; display:flex; align-items:center; justify-content:center; gap:2px; border-radius:12px; background:#009977; box-shadow:0 0 0 1px white; pointer-events:none; }
+.talk-wave view { width:2px; height:6px; background:white; border-radius:2px; animation:talk-pulse .4s infinite alternate; }
+.talk-wave view:nth-child(2n){ height:10px; animation-delay:-.28s; }
+@keyframes talk-pulse {to{transform:scaleY(.4)}}

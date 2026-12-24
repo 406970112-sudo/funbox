@@ -40,6 +40,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/feedback/{feedbackID}", miniadmin.FeedbackManage, api.handleMiniAdminFeedback)
 	register("POST /api/v1/mini-admin/feedback/{feedbackID}/resolve", miniadmin.FeedbackManage, api.handleResolveFeedback)
 	register("GET /api/v1/mini-admin/feedback/{feedbackID}/images/{imageID}", miniadmin.FeedbackManage, api.handleFeedbackImage)
+	register("PUT /api/v1/mini-admin/home-layout", miniadmin.FeaturesManage, api.handleUpdateHomeLayout)
 	register("GET /api/v1/mini-admin/features", miniadmin.FeaturesManage, api.handleMiniFeatures)
 	register("PUT /api/v1/mini-admin/features/{featureID}", miniadmin.FeaturesManage, api.handleUpdateMiniFeature)
 	register("GET /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleMiniAdminTheme)
@@ -374,8 +375,40 @@ func (s *Server) handleMiniFeatures(w http.ResponseWriter, r *http.Request) {
 		writeMiniAdminError(w, err)
 		return
 	}
+	layout, err := store.HomeLayout(r.Context())
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
 	account, _ := authenticatedUserFromContext(r.Context())
-	writeJSON(w, http.StatusOK, map[string]any{"features": features, "viewerRole": account.Role})
+	writeJSON(w, http.StatusOK, map[string]any{"features": features, "viewerRole": account.Role, "homeLayout": layout})
+}
+
+func (s *Server) handleUpdateHomeLayout(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs      []string `json:"ids"`
+		Revision *int     `json:"revision"`
+	}
+	if err := decodeJSONBody(r, &body); err != nil {
+		writeRequestBodyError(w, err)
+		return
+	}
+	if body.Revision == nil {
+		writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
+		return
+	}
+	operator, _ := authenticatedUserFromContext(r.Context())
+	layout, err := s.authService.MiniAdmin().UpdateHomeLayout(r.Context(), operator.ID, miniadmin.HomeLayout{
+		IDs: body.IDs, Revision: *body.Revision,
+	})
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
+	if layout.Revision != *body.Revision {
+		s.featureEvents.notify("home-layout")
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"homeLayout": layout})
 }
 
 func publicFeatures(ctx context.Context, store *miniadmin.Store) ([]miniadmin.Feature, error) {

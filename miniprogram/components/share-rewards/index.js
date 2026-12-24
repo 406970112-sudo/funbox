@@ -8,7 +8,7 @@ const { withTemplate } = require("../../utils/template-host");
 const { data, ...host } = withTemplate("account.shareRewards", {
   data: { skin: shareSkin(""), rules: false, ready: false, loading: false, failed: false, expired: false },
   onShow() {
-    this.refresh();
+    if (!this.data.paused) this.refresh();
   },
   onHide() {
     this.visit = null;
@@ -33,11 +33,12 @@ const { data, ...host } = withTemplate("account.shareRewards", {
     }
   },
   onShareTap() {
-    if (this.data.ready || this.data.loading) return;
+    if (this.data.paused || this.data.ready || this.data.loading) return;
     if (getAccessToken() && !this.data.expired) return this.refresh();
     navigateTo(wx, { url: "/pages/auth/index?returnTo=" + encodeURIComponent("/pages/index/index") });
   },
   openRules() {
+    if (this.data.paused) return;
     this.setData({ rules: true });
     this.triggerEvent("ruleschange", { visible: true });
   },
@@ -54,6 +55,18 @@ Component({
   pageLifetimes: panel.pageLifetimes,
   properties: {
     active: panel.properties.active,
+    paused: {
+      type: Boolean,
+      observer(paused) {
+        if (paused) {
+          this.closeRules();
+          if (this.data.loading) {
+            this.visit = null;
+            this.setData({ loading: false });
+          }
+        } else if (!this.visit && this._tplRuntime?.live()) this.refresh();
+      },
+    },
     themeClass: String,
     motion: { type: String, value: "full" },
   },

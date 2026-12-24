@@ -11,6 +11,7 @@ let nextReadyId = Date.now() >>> 0
 const kitVersion = 3
 const idle = {
   host: false,
+  talkEnabled: false,
   online: false,
   paired: false,
   partnerReady: false,
@@ -24,6 +25,16 @@ function samePlayer(a, b) {
 }
 
 const partyMethods = {
+  talkReady() {
+    const r = this.room
+    if (!this.visible || !r?.talkId || !r.paired || this.data.networkError) return
+    const talk = this.selectComponent?.('#roomTalk')
+    if (!talk?.connectRoom) return
+    talk.connectRoom(this, { storage: this.key, send: command => r.sendMedia(command) }, {
+      game: 'zombie', code: r.talkId, me: this.role, epoch: 0, playing: this.data.scene === 'play',
+      members: this.data.seats, ready: this.data.partnerReady
+    })
+  },
   createRoom() {
     this.connectParty('')
   },
@@ -38,7 +49,7 @@ const partyMethods = {
           this.party = profile(this.pref)
           if (role === 1) this.party.team.reverse()
         }
-        this.setData({ host: role === 0, invite })
+        this.setData({ host: role === 0, invite, talkEnabled: !!room.talkId })
         this.partnerPresence(paired)
       },
       onPresence: (paired) => this.partnerPresence(paired),
@@ -46,6 +57,7 @@ const partyMethods = {
       onLost: (message, retryRoom) => this.setData({ networkError: message, retryRoom }),
       onEnd: () => this.setData({ networkError: '好友已离开，小队已解散', retryRoom: false })
     }))
+    room.onTalk = sequence => this.selectComponent?.('#roomTalk')?.sync?.(sequence)
     room.open(invite)
   },
   resumeRoom() {
@@ -143,6 +155,7 @@ const partyMethods = {
     this.readyId = partnerReady ? ++nextReadyId >>> 0 : null
     this.setData({ partnerReady, roomHint: partnerReady ? '准备就绪' : '已加入队伍' })
     this.sendKit()
+    this.talkReady()
   },
   newLink() {
     this.link = new Link({
@@ -161,6 +174,7 @@ const partyMethods = {
     this.link.start(runConfig(this.party, this.seed(), true, true), this.readyId)
   },
   leaveRoom() {
+    this.selectComponent?.('#roomTalk')?.suspendTalk?.()
     this.stopGame()
     if (this.room) this.room.leave()
     this.suspended = false

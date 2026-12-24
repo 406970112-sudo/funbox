@@ -72,36 +72,46 @@ Component({
     },
 
     onShow() {
-      patchData(this, {
-        motionClass: typeof motionClass === "function" ? motionClass() : "",
-      });
-      this.retryEntries();
+      if (!this._stopFeatureEntries || this._entryToken !== getAccessToken() || this.data.entryState === "failed") {
+        patchData(this, { motionClass: typeof motionClass === "function" ? motionClass() : "" });
+        this.retryEntries();
+      } else {
+        this.syncHolidayCard(this.data.featureEntries);
+      }
+    },
+
+    syncHolidayCard(entries) {
+      if (this._visible === false || entries.holidays !== "visible") return this.stopHolidayCard();
+      if (!this._stopHolidayCard && typeof watchHolidayCard === "function") this._stopHolidayCard = watchHolidayCard(this);
     },
 
     retryEntries() {
       this.stopFeatureEntries();
       if (typeof watchFeatureEntries !== "function") return;
+      this._entryToken = getAccessToken();
       const recent = getRecentTools();
       this._stopFeatureEntries = [
         watchFeatureEntries("discover", (featureEntries, source, entryState = "ready") => {
-          if (featureEntries.holidays === "visible") {
-            if (!this._stopHolidayCard && typeof watchHolidayCard === "function") this._stopHolidayCard = watchHolidayCard(this);
-          } else this.stopHolidayCard();
+          this.syncHolidayCard(featureEntries);
           const searchResults = this.data.searchQuery
             ? (typeof searchTools === "function" ? searchTools(this.data.searchQuery, featureEntries) : [])
             : [];
           const searchHints = (QUICK_SEARCH_HINTS || []).filter(hint => searchTools(hint, featureEntries).length);
           patchData(this, { featureEntries, toolGroups: buildToolGroups(featureEntries), entryState, searchResults, searchHints });
-        }),
+        }, { tab: true }),
         watchFeatureEntries("recent", recentFeatureEntries => {
           const recentTools = recent.filter(tool => tool.id === "party" || ["visible", "maintenance"].includes(recentFeatureEntries[tool.id]));
           patchData(this, { recentFeatureEntries, recentTools });
-        }),
+        }, { tab: true }),
       ];
     },
 
-    onHide() {
+    onHide({ tabSwitch = false } = {}) {
       this.stopHolidayCard();
+      if (!tabSwitch) this.onPageHidden();
+    },
+
+    onPageHidden() {
       this.stopFeatureEntries();
       patchData(this, {
         featureEntries: {}, recentFeatureEntries: {}, recentTools: [], searchResults: [], searchHints: [],
@@ -116,8 +126,8 @@ Component({
 
     stopFeatureEntries() {
       for (const stop of this._stopFeatureEntries || []) stop();
-      const recent = getRecentTools();
-      this._stopFeatureEntries = [];
+      this._stopFeatureEntries = null;
+      this._entryToken = null;
     },
 
     selectCategory(event) {

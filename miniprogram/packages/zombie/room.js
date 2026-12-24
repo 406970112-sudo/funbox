@@ -193,6 +193,7 @@ class Room {
       if (!this._matchesAccount()) return this._lost('登录身份已变化，请重新组队')
       clearTimeout(link.timer)
       link.ready = true
+      this.talkId = secret(msg.talkId) ? msg.talkId : ''
       this._expires = this._tries = 0
       this._token = token
       this.invite = invite
@@ -200,12 +201,44 @@ class Room {
       this.paired = paired
       return this.events.onWelcome({ role, invite, paired })
     }
+    if (msg.type === 'media') {
+      const job = link.pending?.get(msg.id)
+      if (!job) return
+      clearTimeout(job.timer)
+      link.pending.delete(msg.id)
+      if (msg.error) job.reject({ code: msg.error, statusCode: msg.error === 'media_failed' ? 503 : 400 })
+      else job.resolve(msg)
+      return
+    }
+    if (msg.type === 'chatChanged') return this.onTalk?.(msg.sequence)
     if (msg.type === 'presence' && typeof msg.paired === 'boolean') {
       this.paired = msg.paired
       this.events.onPresence(msg.paired)
     } else if (this.paired && handles(msg.type, 1 - this.role) && object(msg.data)) {
       this.events.onMessage(msg.type, msg.data)
     }
+  }
+
+  // Requests stay on the seat-authenticated socket. The reconnect token
+  // and invitation are never copied into chat messages or page data here.
+  sendMedia(command) {
+    const link = this._link
+    if (!link?.ready || !this.talkId || !this.paired || !this._matchesAccount())
+      return Promise.reject({ isNetworkError: true })
+    return new Promise((resolve, reject) => {
+      const id = link.serial = (link.serial || 0) + 1
+      if (!link.pending) link.pending = new Map()
+      const fail = () => {
+        clearTimeout(link.pending.get(id)?.timer)
+        link.pending.delete(id)
+        reject({ isNetworkError: true })
+      }
+      link.pending.set(id, { resolve, reject, timer: setTimeout(fail, 8000) })
+      const { code, ...body } = command
+      try {
+        link.task.send({ data: JSON.stringify({ type: 'media', data: { id, command: body } }), fail })
+      } catch (_) { fail() }
+    })
   }
 
   send(type, data) {
@@ -234,6 +267,11 @@ class Room {
     this._link = null
     this.paired = false
     if (link) {
+      link.pending?.forEach(job => {
+        clearTimeout(job.timer)
+        job.reject({ isNetworkError: true })
+      })
+      link.pending?.clear()
       clearTimeout(link.timer)
       if (link.network) wx.offNetworkStatusChange(link.network)
     }
@@ -241,7 +279,7 @@ class Room {
   }
 
   _forget() {
-    this._token = this.invite = this._id = ''
+    this._token = this.invite = this.talkId = this._id = ''
     this._tries = this._expires = 0
     this.role = -1
     this.paired = false

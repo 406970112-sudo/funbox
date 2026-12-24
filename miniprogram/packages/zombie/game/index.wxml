@@ -1,6 +1,6 @@
 <import src="/templates/template-state.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady ? '' : 'display:none!important'}}" class="z-page">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady ? '' : 'display:none!important'}}" class="z-page {{scene === 'party' && paired && talkEnabled ? 'talk-party' : ''}}">
   <canvas id="street" type="2d" class="world {{scene !== 'play' ? 'covered' : ''}}" style="width:{{box.w}}px;height:{{box.h}}px;margin-top:{{-box.bottom/2}}px" disable-scroll="{{true}}"
     bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchCancel" />
   <scroll-view wx:if="{{scene !== 'play'}}" class="lobby" scroll-y enhanced show-scrollbar="{{false}}">
@@ -58,6 +58,7 @@
           <view class="grow"><view class="bold">{{mapName}} · {{level}}</view><view class="muted">{{paired ? synergy : '分享给一位微信好友，双方可独立走位'}}</view></view>
           <text wx:if="{{host}}" class="arrow">切换 ›</text>
         </button>
+        <room-talk wx:if="{{talkEnabled && paired && !networkError}}" id="roomTalk" blocked="{{!!sheet}}" bind:talkready="talkReady" />
         <view class="actions">
           <button class="blue" bindtap="leaveRoom">退出小队</button>
           <button wx:if="{{host && !paired}}" class="gold" open-type="share" disabled="{{!invite}}" aria-label="{{region.invite}}"><text class="caption">{{region.invite}}</text></button>
@@ -79,6 +80,7 @@
     </block>
   </scroll-view>
   <include src="./settings.wxml"/>
+  <room-talk wx:if="{{scene === 'play' && online && paired && talkEnabled && !networkError}}" id="roomTalk" bind:talkready="talkReady" />
   <view wx:if="{{networkError}}" class="overlay">
     <view class="network sheet"><view class="section">好友小队</view><text>{{networkError}}</text>
       <view class="actions"><button class="blue" bindtap="leaveRoom">返回大厅</button><button wx:if="{{retryRoom}}" class="gold" bindtap="resumeRoom">重新连接</button></view>

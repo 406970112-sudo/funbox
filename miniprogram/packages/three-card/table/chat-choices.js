@@ -79,8 +79,61 @@ const phrases = quick.map((p, index) => ({ ...p, index, key: "q" + p.phraseId })
 const faces = stickerOrder.map((sticker, index) => ({
   sticker, index, key: "s" + sticker, text: stickers[sticker - 1], short: mini[sticker - 1],
 }));
-const gameOf = page => page.data.holdem ? "holdem" : "three";
-const validPhrase = (page, p) => !!p && (!p.game || p.game === gameOf(page)) && (!p.lobby || page.data.chatPulse.lobby);
+// Non-card rooms use the same ranking, pinning, picker and send path.
+// Keep poker's public quick array and its original indices stable.
+const roomWords = [
+  [101, "好棋！", 6],
+  [102, "让我想想", 12],
+  [103, "小心双三", 9],
+  [104, "差点就赢了", 17],
+  [105, "这手够狠", 8],
+  [106, "再来一局", 1],
+  [107, "别急，慢慢下", 7],
+  [108, "守得漂亮", 2],
+  [109, "要连五啦", 4],
+  [110, "能悔一步吗", 22],
+  [111, "等我一下", 24],
+  [112, "你先下吧", 6],
+  [113, "将军！", 9],
+  [114, "小心我的炮", 17],
+  [115, "这马厉害", 8],
+  [116, "飞象护将", 4],
+  [117, "你先走吧", 6],
+  [121, "跟紧我", 22],
+  [122, "我来掩护", 4],
+  [123, "先去电台", 12],
+  [124, "救我一下", 17],
+  [125, "集合！", 19],
+  [126, "小心身后", 9],
+  [127, "技能好了", 16],
+  [128, "一起撤离", 2],
+  [129, "快来补给", 6],
+  [130, "换我带路", 1],
+  [131, "出发！", 4],
+  [141, "可以开啦", 6],
+  [142, "开局后开麦", 9],
+  [143, "我准备好了", 4],
+  [144, "收到", 6],
+  [145, "马上回来", 22],
+  [146, "来啦", 1],
+  [147, "欢迎加入", 7],
+  [148, "都到齐了", 2],
+  [149, "等你开局", 24],
+  [150, "没问题", 4],
+].map(([phraseId, text, sticker], index) => ({ phraseId, text, sticker, index, key: "q" + phraseId }));
+const roomIds = {
+  lobby: [141,111,142,143,144,145,146,147,148,149,150],
+  gomoku: [101,102,103,104,105,106,107,108,109,110,111,112],
+  xiangqi: [101,102,113,114,115,106,107,108,116,110,111,117],
+  zombie: [121,122,123,124,125,126,127,128,129,130,111,131],
+};
+const roomLabels = { lobby: "开局前", gomoku: "五子棋专属", xiangqi: "象棋专属", zombie: "小队配合" };
+const roomPhraseIds = new Map(roomWords.map(p => [p.text + "#" + p.sticker, p.phraseId]));
+const gameOf = page => page.data.talkGame || (page.data.holdem ? "holdem" : "three");
+const wordSet = page => page.data.chatPulse.lobby ? "lobby" : gameOf(page);
+const validPhrase = (page, p) => !!p && (page.data.talkGame ? roomIds[wordSet(page)].includes(p.phraseId) :
+  (!p.game || p.game === gameOf(page)) && (!p.lobby || page.data.chatPulse.lobby));
+const phraseAt = (page, index) => (page.data.talkGame ? roomWords : quick)[index];
 const recentLimit = 40;
 const unique = items => Array.from(new Set(items.filter(Boolean)));
 
@@ -89,11 +142,11 @@ function preferences(page) {
   const account = page.api?.userId || page.api?.storage || "guest";
   const key = "funbox.tableChat.usage.v2." + account;
   if (page.chatUnsavedUsage?.key === key) return page.chatUnsavedUsage;
-  const stats = { three: [], holdem: [], faces: [], pins: {} };
+  const stats = { three: [], holdem: [], gomoku: [], xiangqi: [], zombie: [], faces: [], pins: {} };
   try {
     const saved = wx.getStorageSync(key);
     if (saved) {
-      for (const k of ["three", "holdem", "faces"]) {
+      for (const k of ["three", "holdem", "gomoku", "xiangqi", "zombie", "faces"]) {
         if (Array.isArray(saved[k])) stats[k] = saved[k].filter(Number.isInteger).slice(-recentLimit);
       }
       if (saved.pins) stats.pins = { ...saved.pins };
@@ -155,15 +208,18 @@ function rank(list, recent, field, hot, demote = () => false) {
 function choicesFor(page, scene) {
   const { stats } = preferences(page), game = gameOf(page);
   const low = id => scene === "folded" && [11,12,13,15,23,24,25,26,27,28].includes(id);
-  const words = rank(phrases.filter(p => validPhrase(page, p)), stats[game], "phraseId",
-    [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11], low);
+  const room = page.data.talkGame && wordSet(page);
+  const source = room ? roomWords : phrases;
+  const hot = room ? roomIds[room] : [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11];
+  const words = rank(source.filter(p => validPhrase(page, p)), stats[game], "phraseId", hot, low);
   const lobby = scene === "lobby";
-  const icons = rank(faces, stats.faces, "sticker", lobby ? [19,2,7,1,21,22,24,6,25,28] : [1,5,7,21,2,25,19,28,9,14]);
+  const available = room ? faces.filter(p => p.sticker < 25 && ![3,5,15,18].includes(p.sticker)) : faces;
+  const icons = rank(available, stats.faces, "sticker", lobby ? [19,2,7,1,21,22,24,6,25,28] : [1,5,7,21,2,25,19,28,9,14]);
   const pinned = words.concat(icons).find(p => p.key === stats.pins[game]);
   const pin = pinned && { ...pinned, pinned: true };
   const sorted = list => list.map(p => p === pinned ? pin : p);
   const usual = sorted(words);
-  const recs = scenarios[scene].map(id => usual.find(p => p.phraseId === id && !p.pinned)).filter(Boolean);
+  const recs = (room ? [] : scenarios[scene]).map(id => usual.find(p => p.phraseId === id && !p.pinned)).filter(Boolean);
   const rest = usual.filter(p => !p.pinned && !recs.includes(p) && !low(p.phraseId));
   const lead = pin?.phraseId ? [pin, ...recs.slice(0, 1)] : recs.slice(0, 2);
   const dock = unique([...lead, ...(lobby ? recs : []), ...rest, ...usual]).slice(0, 3);
@@ -171,7 +227,7 @@ function choicesFor(page, scene) {
   const mark = p => recs.slice(0, 2).includes(p) ? { ...p, suggested: true } : p;
   const stickerList = unique([pin && !pin.phraseId && pin, ...sorted(icons)]);
   return {
-    scene, game, pin, quick: usual, stickers: stickerList, hero: hero.map(mark),
+    scene, game, pin, room, quick: usual, stickers: stickerList, hero: hero.map(mark),
     dock: dock.map(mark), wordCat: stats[game].length ? "常用" : "热门",
     faceCat: stats.faces.length ? "常用" : "热门",
   };
@@ -181,7 +237,7 @@ function choicesFor(page, scene) {
 function picker(choices, tab, category) {
   if (!tab) return { chatTab: "", chatPeek: null, chatPage: 0 };
   const words = tab === "quick";
-  const cats = words ? ["推荐", choices.wordCat, choices.game === "three" ? "金花专属" : "德州专属", "全部"]
+  const cats = choices.room ? (words ? ["推荐", roomLabels[choices.room], "全部"] : [choices.faceCat, "情绪", "全部"]) : words ? ["推荐", choices.wordCat, choices.game === "three" ? "金花专属" : "德州专属", "全部"]
     : [choices.faceCat, "偷鸡", "牌桌", "情绪", "全部"];
   const cat = cats.includes(category) ? category : cats[0];
   const size = words ? 6 : 10;
@@ -189,6 +245,7 @@ function picker(choices, tab, category) {
   if (cat === "推荐") items = choices.hero;
   else if (cat === "常用" || cat === "热门") items = items.slice(0, size);
   else if (groups[cat]) items = items.filter(p => groups[cat].includes(p.sticker));
+  else if (choices.room && cat === roomLabels[choices.room]) items = items.filter(p => roomIds[choices.room].slice(2, 8).includes(p.phraseId));
   else if (cat !== "全部") items = items.filter(p => p.game);
   const chatPages = [];
   for (let i = 0; i < items.length; i += size) {
@@ -201,6 +258,6 @@ function picker(choices, tab, category) {
   };
 }
 module.exports = {
-  quick, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
+  quick, phraseAt, roomPhraseIds, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
   pinChatChoice, validPhrase, sceneFor, stickerMotion, reactionNames, reactionText,
 };

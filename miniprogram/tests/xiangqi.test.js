@@ -355,18 +355,18 @@ test("象棋首屏有棋盘与棋子兜底且不依赖其他分包", () => {
   assert.match(file("templates/xiangqi-board.wxss"), /radial-gradient/);
 });
 
-test("发现、搜索与最近使用共用主包内的透明象棋插画，红黑棋子在浅色卡片上清晰可辨", () => {
-  const icon = "assets/icons/xiangqi.png";
+test("发现、搜索与最近使用共用在线透明象棋插画，红黑棋子在浅色卡片上清晰可辨", () => {
+  const icon = "points/xiangqi.png";
   const read = name => fs.readFileSync(path.join(root, name), "utf8");
   const card = read("templates/discover-entry.wxml").split('<template name="discover-xiangqi">')[1].split("</template>")[0];
   const recent = read("pages/discover/panel.wxml").split('class="recent-row"')[1].split("</scroll-view>")[0];
   for (const markup of [card, recent]) {
-    assert.ok(markup.includes('src="/' + icon + '" mode="aspectFit"'));
+    assert.ok(markup.includes('src="' + icon + '" mode="aspectFit"'));
   }
   assert.match(read("packages/discover/index/index.wxml"), /is="discover-xiangqi"/);
-  const { packOptions } = require("../project.config.json");
-  assert.ok(!packOptions.ignore.some(rule => icon === rule.value || icon.startsWith(rule.value + "/")));
-  const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(root, icon)));
+  assert.ok(require("../config/asset-seed")[icon]);
+  assert.equal(fs.existsSync(path.join(root, "assets/icons", path.basename(icon))), false);
+  const { width, height, data } = PNG.sync.read(fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")(icon)));
   assert.ok(width === height && width >= 160);
   let clear = 0, red = 0, black = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -391,8 +391,8 @@ test("页面模板支持管理端编辑并发布，入口管理分别控制首�
   feature.visiblePlacements = ["home"];
   feature.revision = 2;
   const item = featureView(feature);
-  assert.equal(item.visibleLabel,"首页输码和回桌");
-  assert.equal(item.placementLabel,"首页输码和回桌 · 发现 · 最近使用");
+  assert.equal(item.visibleLabel,"首页卡片与回桌");
+  assert.equal(item.placementLabel,"首页卡片与回桌 · 发现 · 最近使用");
   await page.onShow();
   assert.equal(page.data.tplReady,false);
   assert.equal(await resolveTemplateEntry("xiangqi","home",false),"visible");

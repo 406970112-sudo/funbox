@@ -1,5 +1,6 @@
 <template name="battle-avatar">
-  <image wx:if="{{p.id === self.id && avatarUrl && (!p.avatarUrl || avatarFallbackUrl === p.image)}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
+  <view wx:if="{{p.sprite}}" class="{{size}} talk-sprite"><image src="{{p.sprite}}" style="{{p.spriteStyle}}" mode="scaleToFill"/></view>
+  <image wx:elif="{{p.id === self.id && avatarUrl && (!p.avatarUrl || avatarFallbackUrl === p.image)}}" class="{{size}}" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
   <image wx:elif="{{p.photo && failedAvatars[p.id].src !== p.image}}" class="{{size}}" src="{{p.image}}" data-id="{{p.id}}" data-src="{{p.image}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
   <image wx:elif="{{p.photo && failedAvatars[p.id].path}}" class="{{size}}" src="{{failedAvatars[p.id].path}}" data-id="{{p.id}}" data-src="{{p.image}}" data-temp="{{failedAvatars[p.id].path}}" mode="aspectFill" binderror="handleSeatAvatarError"/>
   <fb-asset wx:else class="{{size}}" src="{{p.presetKey}}" mode="aspectFill" fallback="{{!p.photo && p.fallbackImage || '/assets/icons/room-avatar.jpg'}}"/>

@@ -1,0 +1,86 @@
+package miniadmin
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"slices"
+	"time"
+)
+
+// IDs are in reading order. Length selects the only valid shape: bottom,
+// middle pair, pair + bottom, or top + pair + bottom. No empty/duplicate slots.
+type HomeLayout struct {
+	IDs      []string `json:"ids"`
+	Revision int      `json:"revision"`
+}
+
+// Layout membership never grants feature access. Party is a direct tool and
+// the ledger inherits its discover policy, just like the existing local pins.
+func validHomeCards(ids []string) bool {
+	if len(ids) < 1 || len(ids) > 4 {
+		return false
+	}
+	for i, id := range ids {
+		switch id {
+		case "three-card", "holdem", "gomoku", "xiangqi", "zombie",
+			"notebook", "memes", "meetups", "gift-ledger", "holidays", "party", "website":
+		default:
+			return false
+		}
+		if slices.Contains(ids[:i], id) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Store) HomeLayout(ctx context.Context) (HomeLayout, error) {
+	var layout HomeLayout
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT revision, cards FROM mini_home_layout_changes ORDER BY revision DESC LIMIT 1`).Scan(&layout.Revision, &raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return HomeLayout{IDs: []string{"three-card", "gomoku", "xiangqi", "holidays"}}, nil
+	}
+	if err != nil {
+		return HomeLayout{}, err
+	}
+	if err = json.Unmarshal([]byte(raw), &layout.IDs); err != nil {
+		return HomeLayout{}, err
+	}
+	return layout, nil
+}
+
+func (s *Store) UpdateHomeLayout(ctx context.Context, operatorID string, layout HomeLayout) (HomeLayout, error) {
+	if layout.Revision < 0 || !validHomeCards(layout.IDs) {
+		return HomeLayout{}, ErrFeatureInvalid
+	}
+	current, err := s.HomeLayout(ctx)
+	if err != nil {
+		return HomeLayout{}, err
+	}
+	if current.Revision != layout.Revision {
+		return HomeLayout{}, ErrFeatureChanged
+	}
+	if slices.Equal(current.IDs, layout.IDs) {
+		return current, nil
+	}
+	// The primary key makes the publication and audit entry one atomic
+	// compare-and-swap, including two editors publishing revision 1.
+	layout.Revision++
+	raw, _ := json.Marshal(layout.IDs)
+	result, err := s.db.ExecContext(ctx, `INSERT INTO mini_home_layout_changes(revision,cards,operator_id,created_at)
+		VALUES(?,?,?,?) ON CONFLICT(revision) DO NOTHING`, layout.Revision, string(raw), operatorID, time.Now().UnixMilli())
+	if err != nil {
+		return HomeLayout{}, err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return HomeLayout{}, err
+	}
+	if rows == 0 {
+		return HomeLayout{}, ErrFeatureChanged
+	}
+	return layout, nil
+}

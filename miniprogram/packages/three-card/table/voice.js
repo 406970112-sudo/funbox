@@ -36,7 +36,7 @@ function micError(error) {
   return "未能开麦，请稍后重试";
 }
 
-async function allowMic(current, typing = false) {
+async function allowMic(current, typing = false, partner) {
   const { authSetting } = await call("getSetting");
   if (!current()) return false;
   const permission = authSetting?.["scope.record"];
@@ -45,7 +45,7 @@ async function allowMic(current, typing = false) {
     const action = typing ? "点输入框的麦克风" : "点开麦";
     const { confirm } = await call("showModal", {
       title: "麦克风权限已关闭",
-      content: (system ? "请在手机设置中允许微信使用麦克风" : "请在小程序设置中允许使用麦克风") + "，返回牌桌后再" + action + "。",
+      content: (system ? "请在手机设置中允许微信使用麦克风" : "请在小程序设置中允许使用麦克风") + "，返回对局后再" + action + "。",
       cancelText: typing ? "继续打字" : "继续只听", confirmText: "去设置", confirmColor: "#2d5bff",
     });
     if (!current() || !confirm) return false;
@@ -56,7 +56,7 @@ async function allowMic(current, typing = false) {
   if (!permission && !typing) {
     const { confirm } = await call("showModal", {
       title: "允许使用麦克风？",
-      content: "开麦后，同桌已加入语音的牌友能听到你说话。你可以随时闭麦。",
+      content: "开麦后，" + (partner ? "已加入语音的" + partner : "同桌已加入语音的牌友") + "能听到你说话。你可以随时闭麦。",
       cancelText: "继续只听", confirmText: "允许开麦", confirmColor: "#2d5bff",
     });
     if (!current() || !confirm) return false;
@@ -371,7 +371,7 @@ class TableVoice {
     const current = () => this.opening === request && this.joined && this.page.live();
     this.render();
     try {
-      if (!(await allowMic(current)) || !current()) return;
+      if (!(await allowMic(current, false, this.page.data.partner)) || !current()) return;
       this.openRecorder(false);
     } catch (error) {
       if (current()) {

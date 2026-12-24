@@ -257,7 +257,12 @@ test('入口透明留白、居中和对比度适合首页、发现、搜索和�
   const { resolveTheme, THEMES } = require('../utils/theme')
   const { data, width, height } = PNG.sync.read(read(images.entry))
   const template = name => fs.readFileSync(path.resolve(__dirname, '../' + name + '.wxml'), 'utf8')
-  for (const view of ['pages/index/panel', 'pages/discover/panel', 'templates/discover-entry']) {
+  const zombie = require('../utils/home-layout').CARDS.find(item => item.id === 'zombie')
+  assert.equal(zombie.icon, 'zombie/entry.png')
+  assert.match(template('pages/index/panel'), /bindtap="openHomeCard"/)
+  assert.match(template('templates/home-layout'), /src="{{card.icon}}" mode="aspectFit" fallback=""/)
+  assert.match(template('templates/home-layout'), /class="zombie-placeholder"/)
+  for (const view of ['pages/discover/panel', 'templates/discover-entry']) {
     const markup = template(view)
     assert.match(markup, /<fb-asset[^>]*src="zombie\/entry.png"[^>]*fallback=""[^>]*mode="aspectFit"[^>]*>\s*<view class="zombie-placeholder"/)
     assert.match(markup, /bindtap="open(Zombie|RecentTool)"/)

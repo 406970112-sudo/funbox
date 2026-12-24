@@ -6,7 +6,7 @@ const { isMyTurn } = require("../shared/turn-reminder");
 const { dictationMethods, idleMic } = require("./chat-dictation");
 
 const {
-  quick, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
+  quick, phraseAt, roomPhraseIds, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
   pinChatChoice, validPhrase, sceneFor, stickerMotion, reactionNames, reactionText,
 } = require("./chat-choices");
 const quickReplyChips = ["等我一下", "这把稳了", "哈哈哈哈"];
@@ -46,6 +46,7 @@ function autoCloseEnabled(lobby) {
 }
 
 function buildChatPulse(room, holdem = false) {
+  if (room?.pulse) return { ...emptyPulse, ...room.pulse };
   const unit = holdem ? "手" : "局";
   const h = room?.hand;
   if (!room?.members?.length) return { ...emptyPulse, unit };
@@ -119,7 +120,7 @@ function directedText(m, members) {
 
 // 等待页常驻预览与牌桌弹幕共用五秒合并规则，定向互动不能跟发。
 function summarize(m, room, quickOnly, chains) {
-  const phraseId = m.quickSticker ? (quickByTextAndSticker.get(m.text + "#" + m.quickSticker) || 0) : 0;
+  const phraseId = m.quickSticker ? ((room.talkGame ? roomPhraseIds : quickByTextAndSticker).get(m.text + "#" + m.quickSticker) || 0) : 0;
   const reaction = directedText(m, room.members);
   const group = reaction ? "" : m.sticker ? "s" + m.sticker : phraseId ? "q" + phraseId : "";
   const prev = group && chains.get(group);
@@ -184,7 +185,8 @@ function buildRecentTwo(rows, members) {
   }));
 }
 
-function buildMeta(rows, prevMeta, me, handNumber, quickOnly, members) {
+function buildMeta(rows, prevMeta, me, handNumber, quickOnly, room) {
+  const { members } = room;
   const meta = {};
   let prevRound = 0;
   for (const m of rows) {
@@ -192,7 +194,7 @@ function buildMeta(rows, prevMeta, me, handNumber, quickOnly, members) {
     const round = existing?.round ?? handNumber ?? 0;
     const showRound = round > 0 && round !== prevRound;
     if (round > 0) prevRound = round;
-    const phraseId = existing?.phraseId ?? (m.quickSticker && m.text ? (quickByTextAndSticker.get(m.text + "#" + m.quickSticker) || 0) : 0);
+    const phraseId = existing?.phraseId ?? (m.quickSticker && m.text ? ((room.talkGame ? roomPhraseIds : quickByTextAndSticker).get(m.text + "#" + m.quickSticker) || 0) : 0);
     const canEcho = m.chatTarget == null && m.seat !== me && !!(m.sticker || phraseId || (!quickOnly && m.text));
     meta[m.id] = { round, showRound, phraseId, canEcho, reaction: directedText(m, members) };
   }
@@ -283,7 +285,7 @@ const chatMethods = {
       Object.assign(patch, this.resetTableChat(), { chatReady: !!key });
       this.messageKey = key;
     }
-    this.updateProps(room);
+    if (!room.talkGame) this.updateProps(room);
     if (!key) return;
     if (patch.mode === "lobby") this.measureLobbyChat();
     if (patch.mode === "table" && this.data.chatDanmaku.length) this.measureHandChat();
@@ -326,10 +328,10 @@ const chatMethods = {
       this.peekSession.pending = pending.concat(directed).slice(-historyLimit);
     }
     patch.chatRows = d.chatRows.concat(rows).slice(-historyLimit);
-    patch.chatMeta = buildMeta(patch.chatRows, d.chatMeta, room.me, room.hand?.number || 0, !!d.quickOnly, room.members);
+    patch.chatMeta = buildMeta(patch.chatRows, d.chatMeta, room.me, room.hand?.number || 0, !!d.quickOnly, room);
     patch.chatRecentTwo = buildRecentTwo(patch.chatRows, room.members);
     patch.chatLast = rows[rows.length - 1].id;
-    if (!room.hand) {
+    if (!room.hand || room.talkGame) {
       // 历史恢复、打开聊天时也更新常驻预览，不回放旧消息的座位动画。
       const chains = new Map();
       for (const m of patch.chatRows) patch.chatPreview = summarize(m, room, d.quickOnly, chains);
@@ -358,7 +360,7 @@ const chatMethods = {
     if (rows.length) this.addChatBubbles(room, d, rows, patch, true);
   },
   addChatBubbles(room, d, rows, patch, closing = false) {
-    if (d.sheet || d.voicePanel || d.moreOpen) return;
+    if (d.sheet || d.voicePanel || d.moreOpen || (room.talkGame && room.talkGame !== "zombie")) return;
     const now = Date.now() + (this.offset || 0);
     const bubbles = { ...(patch.chatBubbles || d.chatBubbles) };
     let danmaku = (patch.chatDanmaku || d.chatDanmaku || []).filter(item => item.until > now);
@@ -411,6 +413,7 @@ const chatMethods = {
     }
   },
   measureHandChat() {
+    if (this.data.talkGame) return;
     if (this.data.holdem) return;
     const request = {};
     this.chatHandMeasure = request;
@@ -440,6 +443,7 @@ const chatMethods = {
     });
   },
   measureLobbyChat() {
+    if (this.data.talkGame) return;
     // 等待本次房间更新渲染完成，按实际座位区和固定操作栏之间的留白排布。
     const key = this.messageKey;
     wx.nextTick?.(() => {
@@ -662,7 +666,7 @@ const chatMethods = {
   peekChatItem(e) {
     const { type, index, sticker } = e.currentTarget.dataset;
     const word = (type || this.data.chatTab) === "quick";
-    const item = word ? quick[Number(index)] : null;
+    const item = word ? phraseAt(this, Number(index)) : null;
     const id = word ? item?.sticker : Number(sticker) || stickerOrder[Number(index)];
     if (!stickers[id - 1] || (word && !validPhrase(this, item))) return;
     const key = word ? "q" + item.phraseId : "s" + id;
@@ -772,7 +776,7 @@ const chatMethods = {
   sendChatQuick(e, opts = {}) {
     const { fromDock = false, fromPicker = false } = typeof opts === "boolean" ? { fromDock: opts } : opts;
     const index = Number(e.currentTarget.dataset.index);
-    const phrase = quick[index];
+    const phrase = phraseAt(this, index);
     if (validPhrase(this, phrase)) {
       return this.sendTableMessage({ phraseId: phrase.phraseId }, {
         fromDock: fromDock || !!e.currentTarget.dataset.fromDock,

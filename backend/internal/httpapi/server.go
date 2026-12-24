@@ -90,6 +90,7 @@ type Server struct {
 	scoreCreateRateLimiter    *RateLimiter
 	realtimeHub               *realtime.Hub
 	battleVoice               battleVoiceHub
+	zombieRooms               *zombieHub
 	featureEvents             featureEvents
 	lotteryService            lotteryHistoryService
 	lotteryDrawService        lotteryDrawQueryService
@@ -929,6 +930,8 @@ func newServer(
 	registerMomentsRoutes(mux, api)
 	registerScoreRoutes(mux, api)
 	zombieRooms := newZombieHub()
+	api.zombieRooms = zombieRooms
+	zombieRooms.voices = &api.battleVoice
 	mux.HandleFunc("GET /api/v1/miniprogram/zombie/ws", api.withRateLimitedAPIPipeline("zombie-ws", api.withOptionalAuth(api.zombieSocket(zombieRooms))))
 	mux.HandleFunc("POST /api/v1/game-matches", api.withAuth(api.withRateLimitedAPIPipeline("game-match", api.handleCreateGameMatch)))
 	mux.HandleFunc("GET /api/v1/game-matches", api.withAuth(api.withAPIPipeline(api.handleListGameMatches)))

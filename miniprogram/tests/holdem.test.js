@@ -675,7 +675,7 @@ test("德州战绩、总结算和战报海报的赌神都按净分名次授予�
 });
 test("入口图片、桌面资源及绑定事件能在原生分包解析",t=>{
   const { page }=mount(t);
-  const icon=PNG.sync.read(fs.readFileSync(path.join(__dirname,"../assets/icons/holdem.png")));
+  const icon=PNG.sync.read(fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")("points/holdem.png")));
   assert.ok(icon.width>=80 && icon.height===icon.width);
   const pixels=Array.from({length:icon.width*icon.height},(_,i)=>icon.data.subarray(i*4,i*4+4));
   for(const bg of [[245,247,250],[215,232,251]]) {

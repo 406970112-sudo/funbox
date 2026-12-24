@@ -183,7 +183,10 @@ test("僵尸大作战按入口策略开放首页、发现、搜索和最近使�
   for (const page of [home, discover, directory]) {
     for (const status of [undefined, "hidden", "maintenance"]) {
       page.data.featureEntries = { zombie: status };
-      page.openZombie();
+      if (page === home) {
+        page.data.homePinnedCards = [{ id: "zombie", battle: true }];
+        page.openHomeCard({ currentTarget: { dataset: { id: "zombie" } } });
+      } else page.openZombie();
     }
   }
   assert.deepEqual(routes, []);
@@ -191,7 +194,8 @@ test("僵尸大作战按入口策略开放首页、发现、搜索和最近使�
   assert.deepEqual(getRecentTools(), []);
   for (const page of [home, discover, directory]) {
     page.data.featureEntries = { zombie: "visible" };
-    page.openZombie();
+    if (page === home) page.openHomeCard({ currentTarget: { dataset: { id: "zombie" } } });
+    else page.openZombie();
   }
   assert.deepEqual(getRecentTools().map(t => t.id), ["zombie"]);
   const recent = { currentTarget: { dataset: { id: "zombie" } } };

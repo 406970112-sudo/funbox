@@ -4,20 +4,29 @@ const { editorData, editorMethods } = require("../utils/feature-editor");
 const { getAccessToken } = require("../../../utils/auth");
 const { groups, prepare, entryView, filterOptions, emptyFilter, filteredView, pinKey, readPins, pinGroups } = require("./catalog");
 
+const { layoutData, layoutMethods } = require("./layout");
+
 const closed = { ...editorData, sheet: "", pinDraft: [], picker: [], filterDraft: null, filterAction: null };
 
 adminPage({
   templateKey: "admin.features",
   required: "features.manage",
   data: {
-    ...closed, features: [], items: [], groups, group: "", search: "", searching: false,
+    ...closed, ...layoutData, features: [], items: [], groups, group: "", search: "", searching: false,
     filterOptions, filter: emptyFilter, tags: [], pins: [], pinIds: [], audienceOptions: AUDIENCES,
   },
   ...editorMethods,
+  ...layoutMethods,
   async load({ api, active, session }) {
     const response = await api("/features");
     if (!active()) return;
     const features = prepare(response.features);
+    this.loadHomeLayout(response.homeLayout, features);
+    if (this.data.layoutMode) {
+      this.setData({ features });
+      wx.setNavigationBarTitle?.({ title: "首页 · 发现更多" });
+      return;
+    }
     const pinIds = readPins(session.userId, features);
     this.updateItems({ features, pinIds });
     const { sheet, feature, changed } = this.data;

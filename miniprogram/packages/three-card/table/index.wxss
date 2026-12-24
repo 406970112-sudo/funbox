@@ -46,7 +46,7 @@ button[disabled],.primary[disabled] {background:#e2e8f5;color:#71819b;box-shadow
 .settle {color:#8e4305;background:#ffe2ba;border:1rpx solid #ffc27a}
 .spaced {margin-top:28rpx}
 .room-hero {flex:none;overflow:hidden;border-radius:38rpx;background:linear-gradient(115deg,#ffecde,#ffdfc4);padding:24rpx 18rpx 24rpx 38rpx;min-height:195rpx;box-sizing:border-box}
-.room-hero image {width:235rpx;height:186rpx;flex:none;transform:scale(1.08)}
+.room-hero .result-art {width:235rpx;height:186rpx;flex:none;transform:scale(1.08)}
 .room-hero .big {font-size:46rpx;font-weight:850;line-height:1.24;margin:7rpx 0 12rpx;word-break:break-all}
 .box {background:white;border:1rpx solid var(--line);border-radius:32rpx;padding:18rpx 30rpx;box-shadow:0 6rpx 14rpx #23416606}
 button.box {width:100%;min-height:98rpx;text-align:left}

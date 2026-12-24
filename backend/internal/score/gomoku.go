@@ -17,6 +17,12 @@ import (
 )
 
 type GomokuCommand struct {
+	ChatAfter        *int64 `json:"chatAfter,omitempty"`
+	VoiceEpoch       int64  `json:"voiceEpoch,omitempty"`
+	Text             string `json:"text,omitempty"`
+	PhraseID         int    `json:"phraseId,omitempty"`
+	Sticker          int    `json:"sticker,omitempty"`
+	ChatTarget       *int   `json:"chatTarget,omitempty"`
 	PropReplyTo      int64  `json:"propReplyTo,omitempty"`
 	PropID           string `json:"propId,omitempty"`
 	ExpectedUsePrice *int   `json:"expectedUsePrice,omitempty"`
@@ -51,24 +57,25 @@ type GomokuOffer struct {
 // Gomoku stores intersections, Xiangqi stores 100*from+to.
 // All clocks are server milliseconds. Elapsed excludes the current turn.
 type GomokuState struct {
-	GameType  string         `json:"gameType,omitempty"`
-	Code      string         `json:"code"`
-	Title     string         `json:"title"`
-	Version   int64          `json:"version"`
-	Phase     string         `json:"phase"`
-	First     string         `json:"first"`
-	Seconds   int            `json:"seconds"`
-	Members   []GomokuPlayer `json:"members"`
-	Score     [2]int         `json:"score"`
-	Round     int            `json:"round"`
-	Black     int            `json:"black"`
-	Moves     []int          `json:"moves"`
-	StartedAt int64          `json:"startedAt"`
-	Elapsed   [2]int64       `json:"elapsed"`
-	Offer     *GomokuOffer   `json:"offer,omitempty"`
-	Winner    int            `json:"winner"`
-	Reason    string         `json:"reason,omitempty"`
-	IdleUntil int64          `json:"idleUntil"`
+	VoiceEpoch int64          `json:"voiceEpoch"`
+	GameType   string         `json:"gameType,omitempty"`
+	Code       string         `json:"code"`
+	Title      string         `json:"title"`
+	Version    int64          `json:"version"`
+	Phase      string         `json:"phase"`
+	First      string         `json:"first"`
+	Seconds    int            `json:"seconds"`
+	Members    []GomokuPlayer `json:"members"`
+	Score      [2]int         `json:"score"`
+	Round      int            `json:"round"`
+	Black      int            `json:"black"`
+	Moves      []int          `json:"moves"`
+	StartedAt  int64          `json:"startedAt"`
+	Elapsed    [2]int64       `json:"elapsed"`
+	Offer      *GomokuOffer   `json:"offer,omitempty"`
+	Winner     int            `json:"winner"`
+	Reason     string         `json:"reason,omitempty"`
+	IdleUntil  int64          `json:"idleUntil"`
 }
 
 type gomokuRoom struct {
@@ -78,8 +85,9 @@ type gomokuRoom struct {
 	finishedAt int64
 }
 type GomokuView struct {
-	PropSeq int64            `json:"propSeq,omitempty"`
-	Props   []BoardPropEvent `json:"props,omitempty"`
+	VoiceCount int              `json:"voiceCount,omitempty"`
+	PropSeq    int64            `json:"propSeq,omitempty"`
+	Props      []BoardPropEvent `json:"props,omitempty"`
 	GomokuState
 	Me     int    `json:"me"`
 	Now    int64  `json:"now"`
@@ -187,6 +195,7 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 			return ErrInvalidState
 		}
 		if r.Phase == "waiting" && i == 1 {
+			r.VoiceEpoch++ // Never show messages from a previous guest to a new seat.
 			r.Actors = r.Actors[:1]
 			r.Members = r.Members[:1]
 		} else {
@@ -360,6 +369,7 @@ func (s *Service) createBoardRoom(ctx context.Context, game, actor string, c Gom
 	if !errors.Is(err, sql.ErrNoRows) {
 		return empty, nil, err
 	}
+	r.VoiceEpoch = now
 	r.Code, err = nextBattleCode(ctx, tx)
 	if err != nil {
 		return empty, nil, err

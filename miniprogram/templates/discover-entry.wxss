@@ -121,7 +121,7 @@
 .theme-winter .gift-ledger-entry { background: linear-gradient(130deg,#edfaff,#d3edf9); }
 .theme-new-year .gift-ledger-entry { background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat, linear-gradient(140deg,#ffe2d0,#fff5e7); }
 .theme-new-year .gift-ledger-entry .discover-desc { color: var(--fb-muted); }
-/* 入口使用主包插画。主题只改变卡片底色，文字与动效沿用面板。 */
+/* 入口使用在线插画。主题只改变卡片底色，文字与动效沿用面板。 */
 .discover-card.battle-entry,.home-page .battle-entry {background:linear-gradient(125deg,#eef5ff,#d3e5ff)}
 .theme-winter .battle-entry {background:linear-gradient(125deg,#faffff,#c9e8ff)}
 .theme-new-year .battle-entry {background:linear-gradient(120deg,#fff6df,#ffd5b8)}
@@ -150,3 +150,6 @@
   height: 104rpx;
   filter: drop-shadow(0 5rpx 4rpx rgba(113, 63, 23, .17));
 }
+
+.role-skin .battle-entry .discover-entry-art, .role-skin .gomoku-entry .discover-entry-art,
+.role-skin .recent-meetup-icon { filter: drop-shadow(0 2rpx 4rpx rgba(255,255,255,.58)); }

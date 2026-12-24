@@ -26,7 +26,17 @@ function canInvite(g) {
 
 function boardOnline(gameId, gameTitle, links) {
   return {
+    talkReady(heartbeat) {
+      const g = this.game;
+      if (!g?.code || g.voiceEpoch == null || !this.live() || this.data.disconnected || g.phase === "result") return;
+      this.selectComponent?.("#roomTalk")?.connectRoom?.(this, this.api, {
+        game: gameId, code: g.code, epoch: g.voiceEpoch, me: g.me, members: g.members, heartbeat: heartbeat === true,
+        playing: g.phase === "playing", voiceCount: g.voiceCount || 0,
+        turn: this.data.active === 0 ? g.me : 1 - g.me, step: g.moves.length + 1,
+      });
+    },
     stopNetwork() {
+      this.selectComponent?.("#roomTalk")?.suspendTalk?.();
       clearTimeout(this.poll);
       this.stopWatch?.();
       this.stopWatch = null;
@@ -44,7 +54,8 @@ function boardOnline(gameId, gameTitle, links) {
       this.stopWatch = connectScoreRealtime({
         roomId: code, eventType: gameId + ".updated",
         issueTicket: async () => (await api.send({ action: "ticket", code })).ticket,
-        onInvalidate: (version, sequence) => {
+        onInvalidate: (version, sequence, chatSequence) => {
+          if (current() && chatSequence) this.selectComponent?.("#roomTalk")?.sync?.(chatSequence);
           if (current() && sequence) this.selectComponent?.("#propStage")?.pull?.(sequence);
           if (current() && version > this.game.version) this.sync();
         },
@@ -92,6 +103,7 @@ function boardOnline(gameId, gameTitle, links) {
       if (game?.offer && ["undo", "draw", "rematch"].includes(action)) return;
       const code = extra.code || game?.code || "";
       const payload = { action, code, version: game?.version || 0, ...extra };
+      if (reading && game?.voiceEpoch != null) payload.voiceEpoch = game.voiceEpoch;
       if (!reading) {
         const patch = { busy: true, error: "" };
         if (action === "move") {
@@ -120,7 +132,7 @@ function boardOnline(gameId, gameTitle, links) {
         const room = await api.send(payload);
         if (!active() || (this.game && room.version < this.game.version)) return;
         if (room.left) return this.roomClosed(code, action !== "leave");
-        // An unchanged sync returns only code, version and server time.
+        // An unchanged sync omits the board, but may include an updated voice count.
         const unchanged = reading && this.game && room.code === this.game.code && room.version === this.game.version;
         if (!room.phase && (!unchanged || !Number.isFinite(room.now))) throw Error("Missing room state");
         this.clockOffset = room.now - Date.now();
@@ -129,7 +141,11 @@ function boardOnline(gameId, gameTitle, links) {
           this.setData({ disconnected: false, pendingPoint: -1, pendingFrom: -1 });
         }
         // A polling response can arrive between the two taps or while a sheet is open.
-        if (unchanged) return;
+        if (unchanged) {
+          game.voiceCount = room.voiceCount || 0;
+          this.talkReady(true);
+          return;
+        }
         this.creation = null;
         if (action === "create") saveHostRoomPassword(api.storage + "." + room.code, payload.password);
         if (room.phase === "result") forget(api, room.code);
@@ -162,12 +178,14 @@ function boardOnline(gameId, gameTitle, links) {
         // Leave the real board and selection untouched until we know whether the server committed.
         const rejected = error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408;
         if (action === "move" && !rejected && !error.code?.startsWith("score_")) {
+          this.selectComponent?.("#roomTalk")?.suspendTalk?.();
           this.setData({ disconnected: true, sheet: "", confirmation: null });
           this.needSync = true;
           return;
         }
         if (action === "move") this.setData({ pendingPoint: -1, pendingFrom: -1 });
         if (reading && game) {
+          this.selectComponent?.("#roomTalk")?.suspendTalk?.();
           this.setData({ disconnected: true, sheet: "", confirmation: null });
         } else {
           const message = messages[error.code] || errorText(error);

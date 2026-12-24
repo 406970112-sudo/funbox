@@ -52,6 +52,8 @@
               </view>
             </view>
 
+            <include src="../home-position.wxml" />
+
             <view wx:if="{{!draft.rewardedAd}}" class="admin-field admin-split {{draft.enabled ? '' : 'admin-field--dimmed'}}">
               <view class="admin-grow">
                 <text class="admin-item-title">仅登录后展示</text>

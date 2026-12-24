@@ -1,0 +1,10 @@
+<view wx:if="{{chatReady}}" class="battle talk mode-{{mode}} {{squad ? 'squad' : 'board-talk'}} {{blocked ? 'blocked' : ''}} {{squad && chatDanmaku.length && chatDanmaku[chatDanmaku.length - 1].leaving ? 'fading' : ''}}">
+  <view wx:if="{{squad && mode === 'table'}}" class="field" style="{{stageStyle}}">
+    <view wx:for="{{members}}" wx:key="id" wx:if="{{voice.speaking[index]}}" class="squad-wave wave-{{index}}">
+      <view/><view/><view/><view/><view/>
+    </view>
+  </view>
+  <block wx:if="{{mode === 'table' && voiceAvailable}}"><include src="../table/voice.wxml"/></block>
+  <block wx:if="{{!squad || mode === 'lobby' || chatDanmaku.length && !chatOpen && !voicePanel && !chatQuickOpen}}"><include src="../table/lobby-chat.wxml"/></block>
+  <include src="../table/chat.wxml"/>
+</view>

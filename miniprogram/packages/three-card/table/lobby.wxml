@@ -67,7 +67,7 @@
       <view class="lobby-guest-code"><text class="lobby-code-value">{{formattedCode}}</text><view class="lobby-icon lobby-icon-copy-blue"/></view>
     </view>
     <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
-    <image wx:else class="config-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
+    <fb-asset wx:else class="config-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
   </view>
   <button class="lobby-guest-rules" bindtap="open" data-sheet="rules" hover-class="fb-tap-row">
     <text>{{holdem ? '盲注 ' + (rules.bigBlind / 2) + ' / ' + rules.bigBlind : betRuleLabel}}</text>
@@ -86,7 +86,7 @@
 </view>
 <view wx:elif="{{!holdem && (host || configNotice)}}" class="room-config">
   <button wx:if="{{host}}" class="config-entry" bindtap="openConfigEntry" data-sheet="rules" hover-class="fb-tap-btn" aria-label="修改配置">
-    <image class="config-art" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
+    <fb-asset class="config-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
     <view class="config-summary">{{betRuleLabel}} · 封顶 <text>{{cap}} 分</text><view>{{limit}} 人局 · 每回合 30 秒</view></view>
     <view class="config-edit"><view class="config-pen" aria-hidden="true"/>修改配置</view>
   </button>

@@ -21,7 +21,7 @@
 
 <view wx:if="{{tplReady && tpl}}" class="rewards {{motion}}" style="{{skin.style}}">
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
-    <view wx:if="{{region.type === 'shareCard'}}" class="friend-share {{rules ? 'paused' : ''}}">
+    <view wx:if="{{region.type === 'shareCard'}}" class="friend-share {{rules || paused ? 'paused' : ''}}">
       <template is="reward-art" data="{{skin}}" />
       <view class="invitation">{{region.title}}<text class="amount">2,100</text>{{region.unit}}</view>
       <view class="actions">

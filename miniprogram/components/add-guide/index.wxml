@@ -29,10 +29,10 @@
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === stage}}" class="strip fb-snow-host">
       <view wx:if="{{placement === 'home'}}" class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true" />
-      <view wx:if="{{region.type === 'guest' || region.type === 'member'}}" class="tap {{placement === 'home' && !reduceMotion ? 'cue' : ''}}"
+      <view wx:if="{{region.type === 'guest' || region.type === 'member'}}" class="tap {{placement === 'home' && !reduceMotion && !paused ? 'cue' : ''}}"
         role="button" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap"
         hover-class="{{placement === 'home' && !reduceMotion ? 'fb-tap-btn' : 'none'}}" hover-start-time="0" hover-stay-time="100">
-        <view wx:if="{{placement === 'home' && !reduceMotion}}" class="sweep fb-sheen" aria-hidden="true" />
+        <view wx:if="{{placement === 'home' && !reduceMotion && !paused}}" class="sweep fb-sheen" aria-hidden="true" />
         <template is="copy" data="{{region, placement, cardCoins}}" />
         <text class="action">{{region.label}}{{placement === 'points' ? ' ›' : ''}}</text>
       </view>

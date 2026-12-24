@@ -56,10 +56,10 @@
           <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-meetup-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
             <view class="zombie-placeholder"></view>
           </fb-asset>
-          <image wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon" src="/assets/icons/gomoku.png" mode="aspectFit" aria-hidden="true" />
-          <image wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" src="/assets/icons/xiangqi.png" mode="aspectFit" aria-hidden="true" />
-          <image wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" src="/assets/icons/battle-cards.png" mode="aspectFit" aria-hidden="true" />
-          <image wx:elif="{{item.id === 'holdem'}}" class="recent-meetup-icon" src="/assets/icons/holdem.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon" fallback="" src="points/gomoku.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:elif="{{item.id === 'holdem'}}" class="recent-meetup-icon" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
           <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
           <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>
         </view>

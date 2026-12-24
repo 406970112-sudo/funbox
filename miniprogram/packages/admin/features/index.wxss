@@ -1,3 +1,4 @@
+@import "/templates/home-layout.wxss";
 @import "../shared.wxss";
 @import "../rewarded-ad.wxss";
 @import "/components/add-guide/placeholder.wxss";
@@ -318,3 +319,14 @@
 .sheet-actions { gap: 18rpx; padding: 24rpx 38rpx; border-top: 1rpx solid var(--fb-line); }
 .sheet-actions .admin-secondary { width: 200rpx; }
 .sheet-actions .admin-primary { flex: 1; }
+
+.layout-page { padding-top: 24rpx; }
+.layout-focus, .layout-link-head, .layout-quick { display: flex; align-items: center; gap: 16rpx; }
+.layout-focus .home-art { font-size: 66rpx; }
+.layout-focus { font-weight: 700; padding: 10rpx 0; }
+.layout-off { margin-top: 16rpx; }
+.layout-link { padding: 20rpx 26rpx 10rpx; margin-top: 18rpx; }
+.layout-fig { display: flex; justify-content: center; align-items: center; width: 78rpx; height: 78rpx; color: var(--fb-primary); background: #eaf0ff; border-radius: 21rpx; }
+.layout-quick { flex-wrap: wrap; gap: 8rpx 14rpx; padding: 16rpx 0 10rpx; font-size: 22rpx; color: #2450db; }
+.layout-quick-name { color: #57657c; }
+.layout-page .layout-warning { color: #8c4b29; margin: 16rpx; }

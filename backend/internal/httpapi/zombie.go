@@ -28,6 +28,7 @@ const (
 // Invitations grant the vacant player-two seat only. A separate private token
 // reserves each assigned seat across mobile network interruptions.
 type zombieHub struct {
+	voices  *battleVoiceHub
 	mu      sync.Mutex
 	rooms   map[string]*zombieRoom
 	tokens  map[string]*zombieSeat
@@ -43,9 +44,12 @@ func newZombieHub() *zombieHub {
 }
 
 type zombieRoom struct {
-	invite, from string
-	active       time.Time
-	seats        [2]*zombieSeat
+	playing              bool
+	runID                uint32
+	revision             int64
+	invite, from, talkID string
+	active               time.Time
+	seats                [2]*zombieSeat
 }
 
 type zombieSeat struct {
@@ -109,6 +113,7 @@ func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string
 		}
 		if seat.peer != nil {
 			// A reconnect may beat the old socket's disconnect notification.
+			h.revokeVoice(seat.room)
 			seat.peer.finish(zombieError("已在新连接中返回小队"))
 		}
 	case "create", "join":
@@ -125,7 +130,12 @@ func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string
 			if err != nil {
 				return nil, "组队失败，请稍后重试"
 			}
-			seat.room = &zombieRoom{invite: invite, from: from}
+			// History and read markers must never contain an invitation or reconnect token.
+			talkID, err := zombieSecret()
+			if err != nil {
+				return nil, "组队失败，请稍后重试"
+			}
+			seat.room = &zombieRoom{invite: invite, from: from, talkID: talkID}
 			h.rooms[invite] = seat.room
 		} else {
 			room := h.rooms[hello.Invite]
@@ -145,7 +155,7 @@ func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string
 
 	seat.peer, seat.audience, seat.room.active = p, audience, now
 	other := seat.partner()
-	p.send(map[string]any{"type": "welcome", "role": seat.role, "invite": seat.room.invite, "token": seat.token, "paired": other != nil})
+	p.send(map[string]any{"type": "welcome", "talkId": seat.room.talkID, "role": seat.role, "invite": seat.room.invite, "token": seat.token, "paired": other != nil})
 	if other != nil {
 		other.send(map[string]any{"type": "presence", "paired": true})
 	}
@@ -158,6 +168,7 @@ func (h *zombieHub) detach(seat *zombieSeat, p *zombiePeer) {
 	if seat.peer != p {
 		return
 	}
+	h.revokeVoice(seat.room)
 	seat.peer, seat.offline = nil, time.Now()
 	if other := seat.partner(); other != nil {
 		other.send(map[string]any{"type": "presence", "paired": false})
@@ -166,6 +177,7 @@ func (h *zombieHub) detach(seat *zombieSeat, p *zombiePeer) {
 
 // Caller holds h.mu. No network I/O runs under the room lock.
 func (h *zombieHub) end(room *zombieRoom) {
+	h.revokeVoice(room)
 	delete(h.rooms, room.invite)
 	for _, seat := range room.seats {
 		if seat == nil {
@@ -180,6 +192,13 @@ func (h *zombieHub) end(room *zombieRoom) {
 }
 
 func (h *zombieHub) relay(seat *zombieSeat, p *zombiePeer, msg zombieMessage) bool {
+	// Decode outside the hub lock, which is shared by every active game.
+	var frame zombieVoiceFrame
+	if msg.Type == "frame" && seat.role == 0 {
+		if err := json.Unmarshal(msg.Data, &frame); err != nil {
+			frame.ID = nil
+		}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if seat.peer != p {
@@ -190,6 +209,9 @@ func (h *zombieHub) relay(seat *zombieSeat, p *zombiePeer, msg zombieMessage) bo
 		return false
 	}
 	if other := seat.partner(); other != nil {
+		if frame.ID != nil {
+			h.observeFrame(seat.room, frame)
+		}
 		seat.room.active = time.Now()
 		other.send(msg)
 	}
@@ -281,8 +303,8 @@ func (p *zombiePeer) write(conn *websocket.Conn) {
 }
 
 type zombieRate struct {
-	window                time.Time
-	frames, actions, kits int
+	window                       time.Time
+	frames, actions, kits, media int
 }
 
 func (rate *zombieRate) accept(msg zombieMessage, role int) bool {
@@ -302,6 +324,9 @@ func (rate *zombieRate) accept(msg zombieMessage, role int) bool {
 	case "action":
 		rate.actions++
 		return role == 1 && rate.actions <= 60 && len(msg.Data) <= 4096
+	case "media":
+		rate.media++
+		return len(msg.Data) <= 2048 && rate.media <= 12
 	case "kit":
 		rate.kits++
 		return rate.kits <= 10 && len(msg.Data) <= 8192
@@ -368,6 +393,14 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 		conn.SetPongHandler(pong)
 		_ = pong("")
 		var rate zombieRate
+		// Keep database reads off the frame relay. Each seat has one bounded, ordered worker.
+		media := make(chan json.RawMessage, 4)
+		defer close(media)
+		go func() {
+			for data := range media {
+				s.squadMedia(r.Context(), h, seat, p, data)
+			}
+		}()
 		for {
 			kind, raw, err := conn.ReadMessage()
 			if err != nil {
@@ -377,6 +410,15 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 			if kind != websocket.TextMessage || !utf8.Valid(raw) || json.Unmarshal(raw, &msg) != nil || !rate.accept(msg, seat.role) {
 				p.finish(zombieError("消息无效或发送过于频繁"))
 				return
+			}
+			if msg.Type == "media" {
+				select {
+				case media <- msg.Data:
+				default:
+					p.finish(zombieError("发送过于频繁"))
+					return
+				}
+				continue
 			}
 			if !h.relay(seat, p, msg) {
 				return

@@ -1,3 +1,6 @@
+<view wx:if="{{online && talkEnabled && phase === 'playing' && !disconnected}}" class="board-talk" hidden="{{propTray}}">
+  <room-talk id="roomTalk" bind:talkready="talkReady" blocked="{{!!sheet || propTray || !!offer && !offer.mine}}" left="{{limit ? remaining : null}}" progress="{{progress}}" />
+</view>
 <block wx:if="{{phase === 'result'}}">
   <view class="review card{{region.skin}}">
     <view class="review-head row">

@@ -97,6 +97,7 @@ function boardHeight(info, g, chess, notationOpen = false, propTray = false) {
     const incoming = g.offer && g.offer.by !== g.me;
     const players = chess ? 2 * (compact ? 56 : incoming ? 62 : 70) : compact ? 56 : 84;
     cards = players + (incoming ? reply : tools) + gap * (chess ? 3 : 2);
+    if (g.code && g.voiceEpoch != null && !propTray) cards += gap + (compact ? 50 : 58);
   }
   return Math.max(160, info.windowHeight - Math.max(10, safe) - top - cards);
 }

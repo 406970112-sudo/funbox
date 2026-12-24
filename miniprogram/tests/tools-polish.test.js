@@ -143,7 +143,7 @@ test("home custom pinned tools persist cleanly, respect max-4 cap, and filter hi
   };
   t.after(() => { delete global.wx; });
 
-  assert.deepEqual(discoverEntries.getHomePinnedTools(), ["notebook", "memes"]);
+  assert.deepEqual(discoverEntries.getHomePinnedTools(), []);
   const saved = discoverEntries.saveHomePinnedTools(["giftLedger", "party", "notebook", "memes", "holidays", "giftLedger"]);
   assert.deepEqual(saved, ["giftLedger", "party", "notebook", "memes"]);
   assert.deepEqual(discoverEntries.getHomePinnedTools(), ["giftLedger", "party", "notebook", "memes"]);
@@ -153,10 +153,11 @@ test("home custom pinned tools persist cleanly, respect max-4 cap, and filter hi
     { notebook: "visible", memes: "hidden" },
     { giftLedger: "visible", party: "visible" },
   );
-  assert.deepEqual(resolved.map(c => c.id), ["giftLedger", "party", "notebook"]);
+  assert.deepEqual(resolved.map(c => c.id), ["party", "notebook", "giftLedger"]);
 
   const reset = discoverEntries.resetHomePinnedTools();
-  assert.deepEqual(reset, ["notebook", "memes"]);
+  assert.deepEqual(reset, []);
+  assert.deepEqual(discoverEntries.getHomePinnedTools(), []);
 });
 
 test("profile integrates meetups and gift ledger entries and balances notebook wide parity", () => {

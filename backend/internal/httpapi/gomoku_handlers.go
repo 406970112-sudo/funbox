@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"my-first-expo-app/backend/internal/realtime"
@@ -32,6 +33,44 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 		return
 	}
 	action := c.Action
+	if action == "voice" {
+		seat, err := s.scoreService.BoardVoiceSeat(r.Context(), game, actor, c.Code)
+		if err != nil {
+			s.writeScoreError(w, err)
+			return
+		}
+		if seat.Epoch != c.VoiceEpoch {
+			s.writeScoreError(w, score.ErrForbidden)
+			return
+		}
+		user, _ := authenticatedUserFromContext(r.Context())
+		s.issueVoiceTicket(w, r, voiceGrant{
+			Game: game, Room: c.Code, Code: boardVoiceKey(game, c.Code, seat.Epoch, seat.Revision),
+			Actor: actor, Placement: r.URL.Query().Get("placement"), Role: user.Role, Seat: seat,
+		})
+		return
+	}
+	if action == "chat" || action == "chatSync" {
+		rows, targets, err := s.scoreService.BoardChat(r.Context(), game, actor, score.BattleCommand{
+			Action: action, Code: c.Code, VoiceEpoch: c.VoiceEpoch, ChatAfter: c.ChatAfter,
+			RequestID: c.RequestID, Text: c.Text, PhraseID: c.PhraseID, Sticker: c.Sticker, ChatTarget: c.ChatTarget,
+		})
+		if errors.Is(err, score.ErrChatTooFast) {
+			writeJSON(w, 429, map[string]string{"error": "rate_limited"})
+			return
+		}
+		if err != nil {
+			s.writeScoreError(w, err)
+			return
+		}
+		for _, target := range targets {
+			if actor != target {
+				s.realtimeHub.Publish(game+":"+target, realtime.Event{Type: game + ".updated", Data: map[string]any{"roomId": c.Code, "chatSequence": rows[len(rows)-1].ID}})
+			}
+		}
+		writeJSON(w, 200, map[string]any{"messages": rows})
+		return
+	}
 	if action == "prop" || action == "props" {
 		s.propEvents(w, r, score.PropRequest{Game: game, Room: c.Code, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.PropAfter}, action == "props")
 		return
@@ -40,6 +79,9 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 		c.Action = "sync"
 	}
 	v, targets, err := run(r.Context(), actor, c)
+	if len(targets) > 0 && v.Phase == "result" {
+		s.battleVoice.closeRoom(boardVoiceKey(game, v.Code, v.VoiceEpoch, int64(v.Round)))
+	}
 	for _, target := range targets {
 		s.realtimeHub.Publish(game+":"+target, realtime.Event{Type: game + ".updated", Data: map[string]any{"roomId": v.Code, "roomVersion": v.Version}})
 	}
@@ -51,10 +93,17 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 		s.writeScoreError(w, err)
 		return
 	}
+	if v.Phase == "playing" {
+		v.VoiceCount = s.battleVoice.count(boardVoiceKey(game, v.Code, v.VoiceEpoch, int64(v.Round)))
+	}
 	switch action {
 	case "sync":
 		if !v.Left && c.Version == v.Version {
-			writeJSON(w, 200, map[string]any{"code": v.Code, "version": v.Version, "now": v.Now})
+			pulse := map[string]any{"code": v.Code, "version": v.Version, "now": v.Now}
+			if c.VoiceEpoch != 0 && c.VoiceEpoch == v.VoiceEpoch {
+				pulse["voiceCount"] = v.VoiceCount
+			}
+			writeJSON(w, 200, pulse)
 			return
 		}
 	case "ticket":
@@ -87,4 +136,8 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 		return
 	}
 	writeJSON(w, 200, v)
+}
+
+func boardVoiceKey(game, code string, epoch, round int64) string {
+	return fmt.Sprintf("%s:%s:%d:%d", game, code, epoch, round)
 }

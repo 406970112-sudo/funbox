@@ -421,17 +421,17 @@ test("创建房间共用滑块和编辑图标，冬日对局设置有独立实�
   assert.doesNotMatch(page, /同屏|region\.local|左方先手|右方先手/);
 });
 
-test("发现、搜索和最近使用共用主包内的透明五子棋插画，浅色卡片上能看清棋盘和黑白棋子", () => {
-  const icon = "assets/icons/gomoku.png";
+test("发现、搜索和最近使用共用在线透明五子棋插画，浅色卡片上能看清棋盘和黑白棋子", () => {
+  const icon = "points/gomoku.png";
   const read = name => fs.readFileSync(path.join(root, name), "utf8");
   const card = read("templates/discover-entry.wxml").split('<template name="discover-gomoku">')[1].split("</template>")[0];
   const recent = read("pages/discover/panel.wxml").split('class="recent-row"')[1].split("</scroll-view>")[0];
   for (const markup of [card, recent]) {
-    assert.ok(markup.includes('src="/' + icon + '" mode="aspectFit"'));
+    assert.ok(markup.includes('src="' + icon + '" mode="aspectFit"'));
   }
-  const { packOptions } = require("../project.config.json");
-  assert.ok(!packOptions.ignore.some(rule => icon === rule.value || icon.startsWith(rule.value + "/")));
-  const { width, height, data } = PNG.sync.read(fs.readFileSync(path.join(root, icon)));
+  assert.ok(require("../config/asset-seed")[icon]);
+  assert.equal(fs.existsSync(path.join(root, "assets/icons", path.basename(icon))), false);
+  const { width, height, data } = PNG.sync.read(fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")(icon)));
   assert.ok(width === height && width >= 160);
   let clear = 0, black = 0, white = 0, gold = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -446,14 +446,16 @@ test("发现、搜索和最近使用共用主包内的透明五子棋插画，�
   assert.ok(Math.min(black, white) > width * height * .005);
 });
 
-test("首页无独立棋局卡片，发现和最近使用兼容主题，棋盘使用在线木纹和本地绘制的棋子", () => {
+test("首页可配置棋局卡片，发现和最近使用兼容主题，棋盘使用在线木纹和本地绘制的棋子", () => {
   execFileSync(process.execPath, ["--disable-warning=ExperimentalWarning", path.resolve(root, "../scripts/sync-mini-gomoku.cjs"), "--check"]);
   const file = name => fs.readFileSync(path.resolve(root, name), "utf8");
   const { featureView } = require("../packages/admin/utils/feature");
   const entry = featureView({ id: "gomoku", placements: ["home","discover","recent"], visiblePlacements: ["home"] });
-  assert.equal(entry.visibleLabel, "首页输码和回桌");
-  assert.doesNotMatch(file("pages/index/panel.wxml"), /openGomoku|gomoku-icon|discover-gomoku/);
-  assert.doesNotMatch(file("pages/index/panel.js"), /openGomoku/);
+  assert.equal(entry.visibleLabel, "首页卡片与回桌");
+  assert.match(file("pages/index/panel.wxml"), /bindtap="openHomeCard"/);
+  const [card] = require("../utils/home-layout").resolveHomePinnedCards(["gomoku"], { gomoku: "visible" });
+  assert.equal(card.icon, "points/gomoku.png");
+  assert.equal(card.battle, true);
   assert.doesNotMatch(file("templates/discover-entry.wxml") + file("utils/discover-entries.js"), /同屏/);
   for (const theme of ["theme-winter","theme-new-year","festive","role-skin"]) {
     assert.ok(file("templates/discover-entry.wxss").includes("." + theme + " .gomoku-entry"));

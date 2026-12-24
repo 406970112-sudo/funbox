@@ -1,5 +1,6 @@
 <import src="/templates/template-state.wxml" />
 <import src="../state.wxml" />
+<import src="/templates/home-layout.wxml" />
 
 <template name="entry-icon">
   <view class="entry-icon entry-icon--{{item.id}}" aria-hidden="true">
@@ -9,7 +10,7 @@
     <view wx:elif="{{item.id === 'rewarded-ad'}}" class="video-coin"></view>
     <image wx:elif="{{item.local}}" class="entry-picture" src="{{item.icon}}" mode="aspectFit" />
     <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit"
-      fallback="{{item.id === 'add-guide' || item.id === 'zombie' ? '' : '/assets/icons/funbox-logo.png'}}">
+      fallback="{{item.id === 'add-guide' || item.group === 'games' || item.id === 'zombie' ? '' : '/assets/icons/funbox-logo.png'}}">
       <view wx:if="{{item.id === 'add-guide'}}" class="guide-placeholder">+</view>
       <view wx:elif="{{item.id === 'zombie'}}" class="zombie-placeholder"></view>
     </fb-asset>
@@ -20,7 +21,31 @@
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tplReady && tpl}}" class="admin-page entries {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
-  <block wx:if="{{ready}}">
+  <view wx:if="{{ready && layoutMode}}" class="layout-page admin-page--with-bar">
+    <text wx:if="{{!homeLayout}}" class="admin-error">当前服务暂不支持保存首页布局</text>
+    <text wx:if="{{layoutConflict}}" class="admin-error">其他管理员已更新布局，点「载入最新」后再编辑。</text>
+    <view wx:if="{{layoutFocus}}" class="layout-block">
+      <view class="layout-focus">
+        <template is="home-art" data="{{card: layoutFocus}}" />
+        <text class="admin-row-title">{{layoutFocus.title}}</text>
+      </view>
+      <view class="layout-line admin-split">
+        <text>首页 · 发现更多</text>
+        <view class="entry-action" bindtap="resetHomeLayout" role="button">调整数量 ›</view>
+      </view>
+      <template is="layout-slots" data="{{editor: layoutEditor, selected: focusSlot}}" />
+      <view class="layout-count layout-off {{focusSlot === -1 ? 'layout-active' : ''}}" data-action="slot" data-value="-1" bindtap="changeLayout" role="button" aria-pressed="{{focusSlot === -1}}">不在此处展示</view>
+      <text class="layout-meta layout-tip">{{focusNote}}</text>
+    </view>
+    <template wx:else is="layout-picker" data="{{editor: layoutEditor, personal: false}}" />
+    <text wx:if="{{layoutNotice}}" class="admin-meta layout-warning">{{layoutNotice}}</text>
+    <view class="admin-sticky-bar">
+      <button class="admin-secondary" disabled="{{busy || refreshing}}" bindtap="resetHomeLayout">{{layoutConflict ? '载入最新' : layoutFocus ? '布局设置' : '还原'}}</button>
+      <button wx:if="{{layoutFocus}}" class="admin-primary" disabled="{{focusDisabled || busy || refreshing || layoutConflict}}" bindtap="applyHomePosition">应用到布局</button>
+      <button wx:else class="admin-primary" loading="{{busy}}" disabled="{{busy || refreshing || layoutConflict || !layoutDirty || !homeLayout}}" bindtap="saveHomeLayout">保存默认布局</button>
+    </view>
+  </view>
+  <block wx:elif="{{ready}}">
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'search'}}">
@@ -62,6 +87,24 @@
             </view>
             <view wx:if="{{pins.length < 4}}" class="pin pin-add" hover-class="fb-tap-btn" bindtap="editPins" role="button">
               <view class="pin-art"><view class="cross"></view></view>添加常用
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{!searching && !tags.length}}" class="fb-card layout-link">
+          <view class="layout-link-head" bindtap="openHomeLayout" role="button" hover-class="fb-tap-btn" aria-label="首页发现更多布局设置">
+            <view class="layout-fig"><template is="layout-symbol" data="{{shape: layoutEditor.sizes[layoutEditor.count - 1].shape}}" /></view>
+            <view class="admin-grow"><text class="admin-row-title">首页 · 发现更多</text><text class="admin-meta">已选 {{layoutEditor.count}} 个 · 最多展示 4 个</text></view>
+            <text class="entry-action">布局设置 ›</text>
+          </view>
+          <view class="layout-quick" bindtap="toggleHomeItems" role="button" aria-expanded="{{showHomeItems}}">
+            <text>{{showHomeItems ? '收起' : '已放首页'}}</text>
+            <text class="layout-quick-name" wx:for="{{layoutEditor.items}}" wx:key="id">{{item.title}}</text>
+          </view>
+          <view wx:if="{{showHomeItems}}">
+            <view wx:for="{{layoutEditor.items}}" wx:key="id" class="layout-focus" bindtap="openHomeLayout" data-id="{{item.featureId}}" role="button">
+              <text class="layout-meta">{{item.position}}</text>
+              <template is="home-art" data="{{card: item}}" />
+              <text class="admin-grow">{{item.title}}</text><text class="entry-action">调整位置 ›</text>
             </view>
           </view>
         </view>
@@ -194,7 +237,7 @@
                   </view>
                 </view>
                 <text wx:if="{{!draft.visiblePlacements.length}}" class="admin-meta">未选择位置，开启后也不会展示入口</text>
-                <text wx:elif="{{feature.id === 'gomoku' || feature.id === 'xiangqi'}}" class="admin-meta">首页指输码加入和回桌入口</text>
+                <include src="../home-position.wxml" />
               </view>
               <view class="sheet-section">
                 <text class="admin-item-title">开放对象</text>

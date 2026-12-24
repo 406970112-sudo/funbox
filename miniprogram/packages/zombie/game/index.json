@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "你的功能盒",
-  "disableScroll": true
+  "disableScroll": true,
+  "componentPlaceholder": { "room-talk": "view" },
+  "usingComponents": { "room-talk": "/packages/three-card/room-talk/index" }
 }

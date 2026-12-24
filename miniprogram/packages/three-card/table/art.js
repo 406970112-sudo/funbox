@@ -8,11 +8,12 @@ const images = {
   chatShock: "shocked-cat", chatFaces: "chat-faces", chatBluff: "chat-bluff",
 };
 
-function watchTableArt(page, overrides = {}) {
+function watchTableArt(page, overrides = {}, only) {
   let active = true;
   function refresh() {
     const art = {};
     for (const [name, file] of Object.entries({ ...images, ...overrides })) {
+      if (only && !only.includes(name)) continue;
       const key = (file.includes("/") ? file : "three-card/" + file) + ".png";
       const url = assetUrl(key);
       art[name] = cachedAsset(key);

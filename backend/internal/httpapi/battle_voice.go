@@ -19,6 +19,7 @@ import (
 const voicePrefix = "battle-voice:"
 
 type voiceGrant struct {
+	Game, Room             string
 	Code, Actor, Placement string
 	HoldemID               string
 	Role                   roles.Role
@@ -50,12 +51,7 @@ func (s *Server) issueVoiceTicket(w http.ResponseWriter, r *http.Request, grant 
 	if !s.allowRateLimitedRequest(w, r, "battle-voice:"+grant.Actor) {
 		return
 	}
-	raw, err := json.Marshal(grant)
-	if err != nil {
-		s.writeScoreError(w, err)
-		return
-	}
-	key, _, err := s.realtimeHub.IssueTicket(voicePrefix + string(raw))
+	key, err := s.voiceTicket(grant)
 	if err != nil {
 		s.writeScoreError(w, err)
 		return
@@ -63,10 +59,22 @@ func (s *Server) issueVoiceTicket(w http.ResponseWriter, r *http.Request, grant 
 	writeJSON(w, 200, map[string]string{"ticket": key})
 }
 
+func (s *Server) voiceTicket(grant voiceGrant) (string, error) {
+	raw, err := json.Marshal(grant)
+	if err != nil {
+		return "", err
+	}
+	key, _, err := s.realtimeHub.IssueTicket(voicePrefix + string(raw))
+	return key, err
+}
+
 func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	feature := "three-card"
+	if g.Game != "" {
+		feature = g.Game
+	}
 	if g.HoldemID != "" {
 		if holdemDisabled("VOICE") {
 			return false
@@ -80,6 +88,13 @@ func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 	if g.HoldemID != "" {
 		seat, err := s.scoreService.HoldemVoiceSeat(ctx, g.Actor, g.HoldemID)
 		return err == nil && seat == g.Seat && g.Code == holdemVoiceKey(g.HoldemID, seat.Epoch)
+	}
+	if g.Game == "zombie" {
+		return s.zombieRooms != nil && s.zombieRooms.authorizeVoice(g)
+	}
+	if g.Game != "" {
+		seat, err := s.scoreService.BoardVoiceSeat(ctx, g.Game, g.Actor, g.Room)
+		return err == nil && seat == g.Seat && g.Code == boardVoiceKey(g.Game, g.Room, seat.Epoch, seat.Revision)
 	}
 	seat, err := s.scoreService.BattleVoiceSeat(ctx, g.Actor, g.Code)
 	return err == nil && seat == g.Seat

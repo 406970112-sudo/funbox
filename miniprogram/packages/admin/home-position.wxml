@@ -1,0 +1,7 @@
+<view wx:if="{{homePosition}}" class="admin-field">
+  <view class="admin-split" role="button" hover-class="fb-tap-btn" bindtap="openHomeLayout" data-id="{{feature.id}}">
+    <text class="admin-item-title">首页 · 发现更多</text>
+    <text class="admin-link">{{homePosition}} · 设置位置 ›</text>
+  </view>
+  <text class="admin-meta">{{changed ? '请先发布或还原本次入口设置' : feature.id === 'gift-ledger' ? '人情簿沿用「发现」的开放条件' : '首页开关控制入口权限，单独移出卡片不影响其他入口'}}</text>
+</view>

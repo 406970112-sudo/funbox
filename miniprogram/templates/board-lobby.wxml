@@ -29,6 +29,7 @@
   <view class="sub">{{roomFirst}} · {{roomLimit}} · {{chess ? '红方先行' : '黑棋先行'}}</view>
 </view>
 <block wx:if="{{!disconnected}}">
+  <room-talk wx:if="{{online && talkEnabled}}" id="roomTalk" bind:talkready="talkReady" blocked="{{!!sheet}}" />
   <block wx:if="{{owner}}">
     <block wx:if="{{seats === 1}}">
       <view class="sub waiting">{{localQr ? '分享邀请链接，或让好友用小程序内的「扫码加入」' : region.scanTip || '分享邀请链接，或让好友扫码加入'}}</view>

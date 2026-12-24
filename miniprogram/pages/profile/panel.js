@@ -4,10 +4,11 @@ const { clearSession, getAccessToken, getCurrentUser, getStoredUser } = require(
 const { profileAvatar, handleAvatarError, initialOf } = require("../../utils/profile-avatar");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
-const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry, refreshActiveEntries } = require("../../utils/feature-entries");
 const { discoverPath, recordRecentTool } = require("../../utils/discover-entries");
 
 const MOTION_LABELS = { full: "完整", light: "轻量", off: "已关闭" };
+const PERSONAL_REFRESH_MS = 15000;
 
 function safeCall(fn, fallback) {
   if (typeof fn !== "function") return fallback;
@@ -136,23 +137,31 @@ Component({
     },
 
     onShow() {
-      const prefs = getInteractionPreferences();
-      patchData(this, {
-        reduceMotion: prefs.motion !== "full",
-        motionClass: motionClass(prefs),
-        motionLabel: MOTION_LABELS[prefs.motion],
-      });
-      this.retryEntries();
-      this.loadProfile();
-      this.loadPoints();
+      const token = getAccessToken();
+      if (!this._stopFeatureEntries || this._entryToken !== token || this.data.entryState === "failed") {
+        const prefs = getInteractionPreferences();
+        patchData(this, {
+          reduceMotion: prefs.motion !== "full",
+          motionClass: motionClass(prefs),
+          motionLabel: MOTION_LABELS[prefs.motion],
+        });
+        this.retryEntries();
+      }
+      // Only personal reads (including in-flight reads) survive a quick tab switch.
+      // Workbench grants are checked independently on every activation.
+      if (token && token === this.pointsToken && token === this.workbenchToken && Date.now() < this._personalUntil) {
+        this.loadWorkbenchAccess(token);
+        return;
+      }
+      this.retryLoad();
     },
 
     onPullDownRefresh() {
       if (this.data.refreshing) return;
       this.setData({ refreshing: true });
-      this.retryEntries();
-      const refresh = this.loadProfile();
-      this.loadPoints();
+      if (this._stopFeatureEntries) refreshActiveEntries();
+      else this.retryEntries();
+      const refresh = this.retryLoad();
       this._refresh = refresh;
       refresh.finally(() => {
         if (this._refresh !== refresh) return;
@@ -161,32 +170,47 @@ Component({
       });
     },
 
-    onHide() {
+    onHide({ tabSwitch = false } = {}) {
+      this._workbenchRead = null;
+      this._refresh = null;
+      patchData(this, { refreshing: false, showWorkbench: false });
+      if (!tabSwitch) this.onPageHidden();
+    },
+
+    onPageHidden() {
+      this._personalUntil = 0;
       this.loadGeneration = (this.loadGeneration || 0) + 1;
       this.stopFeatureEntries();
-      this._refresh = null;
       patchData(this, {
-        refreshing: false, featureEntries: {}, discoverEntries: {}, entryState: "loading",
-        hasRecordEntries: false, notebookWide: false, showWorkbench: false,
+        featureEntries: {}, discoverEntries: {}, entryState: "loading",
+        hasRecordEntries: false, notebookWide: false,
       });
     },
 
     retryEntries() {
       this.stopFeatureEntries();
+      this._entryToken = getAccessToken();
       this._stopFeatureEntries = [
         watchFeatureEntries("profile", (featureEntries, source, entryState = "ready") => {
+          const token = getAccessToken();
+          if (token !== this._entryToken) {
+            this._entryToken = token;
+            this.loadGeneration = (this.loadGeneration || 0) + 1;
+            this.resetLoggedOut();
+            if (token && this._visible) this.retryLoad();
+          }
           patchData(this, {
             featureEntries,
             entryState,
             ...computeRecordLayout(this.data.isLoggedIn, featureEntries, this.data.discoverEntries),
           });
-        }),
+        }, { tab: true }),
         watchFeatureEntries("discover", discoverEntries => {
           patchData(this, {
             discoverEntries,
             ...computeRecordLayout(this.data.isLoggedIn, this.data.featureEntries, discoverEntries),
           });
-        }),
+        }, { tab: true }),
       ];
     },
 
@@ -197,9 +221,12 @@ Component({
         this._stopFeatureEntries();
       }
       this._stopFeatureEntries = null;
+      this._entryToken = null;
     },
 
     resetLoggedOut() {
+      this._personalUntil = 0;
+      this._workbenchRead = null;
       this.pointsToken = "";
       patchData(this, { pointsInfo: null });
       this.workbenchToken = "";
@@ -216,6 +243,13 @@ Component({
       });
     },
 
+    expireSession() {
+      clearSession();
+      this.resetLoggedOut();
+      if (this._visible !== false && this._entryToken !== "") this.retryEntries();
+      syncAppAuthState();
+    },
+
     applyUser(user) {
       patchData(this, {
         ...buildUserPatch(user),
@@ -230,12 +264,18 @@ Component({
       if (this.pointsToken !== token) patchData(this, { pointsInfo: null });
       this.pointsToken = token;
       request({ path: "/miniprogram/points", bearerToken: token }).then(({ wallet }) => {
-        if (generation === this.loadGeneration && token === getAccessToken() && wallet) {
-          const { balance, signed, reward } = wallet;
-          patchData(this, { pointsInfo: { balance, signed, reward } });
+        if (generation !== this.loadGeneration || token !== getAccessToken()) return;
+        if (!wallet) {
+          this._personalUntil = 0;
+          return;
         }
-      }).catch(() => {
-        if (generation === this.loadGeneration) patchData(this, { pointsInfo: null });
+        const { balance, signed, reward } = wallet;
+        patchData(this, { pointsInfo: { balance, signed, reward } });
+      }).catch(error => {
+        if (generation !== this.loadGeneration || token !== getAccessToken()) return;
+        if (error?.statusCode === 401) return this.expireSession();
+        this._personalUntil = 0;
+        patchData(this, { pointsInfo: null });
       });
     },
 
@@ -248,12 +288,12 @@ Component({
         return;
       }
 
-      this.workbenchToken = token;
-      if (this.data.showWorkbench) this.setData({ showWorkbench: false });
       const cachedUser = getStoredUser();
+      if (!cachedUser && this.workbenchToken !== token) this.resetLoggedOut();
+      this._personalUntil = Date.now() + PERSONAL_REFRESH_MS;
       if (cachedUser) this.applyUser(cachedUser);
       if (this.data.userError) this.setData({ userError: "" });
-      const workbenchAccess = this.loadWorkbenchAccess(token, generation);
+      const workbenchAccess = this.loadWorkbenchAccess(token);
       try {
         const user = await getCurrentUser();
         if (generation !== this.loadGeneration || token !== getAccessToken()) return;
@@ -262,20 +302,18 @@ Component({
         syncAppAuthState();
       } catch (error) {
         if (generation !== this.loadGeneration || token !== getAccessToken()) return;
-        if (error && error.statusCode === 401) {
-          clearSession();
-          this.resetLoggedOut();
-          this.retryEntries();
-          syncAppAuthState();
-          return;
-        }
+        if (error?.statusCode === 401) return this.expireSession();
+        this._personalUntil = 0;
         this.setData({ userError: error.message || "个人信息刷新失败，请稍后重试。" });
       }
       await workbenchAccess;
     },
 
-    async loadWorkbenchAccess(token, generation) {
-      const isCurrent = () => generation === this.loadGeneration && token === getAccessToken();
+    async loadWorkbenchAccess(token) {
+      const read = this._workbenchRead = {};
+      this.workbenchToken = token;
+      if (this.data.showWorkbench) this.setData({ showWorkbench: false });
+      const isCurrent = () => read === this._workbenchRead && token === getAccessToken();
       try {
         const session = await request({ path: "/mini-admin/session", bearerToken: token });
         const showWorkbench = Boolean(session && (
@@ -283,15 +321,14 @@ Component({
         ));
         if (isCurrent() && this.data.showWorkbench !== showWorkbench) this.setData({ showWorkbench });
       } catch (error) {
-        if (isCurrent() && this.data.showWorkbench) {
-          this.setData({ showWorkbench: false });
-        }
+        if (isCurrent() && error?.statusCode === 401) this.expireSession();
       }
     },
 
     retryLoad() {
-      this.loadProfile();
+      const refresh = this.loadProfile();
       this.loadPoints();
+      return refresh;
     },
 
     handleAvatarError,
