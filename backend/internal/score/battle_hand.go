@@ -10,7 +10,10 @@ import (
 
 // Battle is separate from the offline scorekeeper. All points are integral
 // multiples of 0.5 (exact in binary); money only exists on the final statement.
-const turnMS int64 = 30000
+const (
+	turnMS       int64 = 30000
+	maxCapRounds       = 10
+)
 
 type BattleSeat struct {
 	ID           int    `json:"id"`
@@ -67,6 +70,8 @@ type BattleHand struct {
 	Starter  int            `json:"starter"`
 	Turn     int            `json:"turn"`
 	Round    int            `json:"round"`
+	CapRound int            `json:"capRound,omitempty"`
+	CapDue   int            `json:"capDue,omitempty"` // Seats still to act in the final capped lap.
 	Deadline int64          `json:"deadline"`
 	Level    float64        `json:"level"`
 	Pot      float64        `json:"pot"`
@@ -168,6 +173,9 @@ func (r *battleRoom) beginHand(now int64, cards [][]int) {
 		}
 	}
 	h := &BattleHand{Number: len(r.Records) + 1, Starter: first, Turn: first, Round: 1, Level: 1, Deadline: now + turnMS, Pot: float64(len(cards))}
+	if h.Level == r.maxBlind() {
+		h.CapRound = 1
+	}
 	for i, m := range r.Members {
 		h.Players = append(h.Players, BattlePlayer{BattleSeat: m, Cards: cards[i], Paid: 1, Net: -1})
 	}
@@ -209,13 +217,17 @@ func (r *battleRoom) finish(now int64, reason string) {
 		}
 	}
 	for i, id := range best {
-		units := int(h.Pot * 2)
+		scale := 2
+		if r.Match != nil {
+			scale = 1
+		}
+		units := int(h.Pot * float64(scale))
 		share := units / len(best)
 		if i < units%len(best) {
 			share++
 		}
 		p := &h.Players[id]
-		p.Share = float64(share) / 2
+		p.Share = float64(share) / float64(scale)
 		p.Net += p.Share
 		p.Won = true
 		names = append(names, p.Name)
@@ -225,7 +237,7 @@ func (r *battleRoom) finish(now int64, reason string) {
 	h.log(now, "pot", fmt.Sprintf("%s，%s赢得底池 %g 分", reason, strings.Join(names, "、"), h.Pot))
 	// Eligibility is fixed in round one. Even folded players can receive and owe bonuses.
 	for i, p := range h.Players {
-		if !p.Eligible {
+		if r.Match != nil || !p.Eligible {
 			continue
 		}
 		rank := battleRank(p.Cards)
@@ -257,6 +269,7 @@ func (r *battleRoom) finish(now int64, reason string) {
 		}
 	}
 	h.Turn = -1
+	h.CapDue = 0
 	h.Deadline = 0
 	h.Vote = nil
 	h.Choosing = false
@@ -266,7 +279,59 @@ func (r *battleRoom) finish(now int64, reason string) {
 		record.Players[i].Cards = nil
 	}
 	r.Records = append(r.Records, record)
+	if r.Match != nil {
+		for _, p := range h.Players {
+			r.Match.Players[p.ID].record(int(p.Paid), int(p.Share))
+		}
+		r.Match.finish(now)
+	}
 	r.applyRemovals()
+}
+
+// A capped lap starts immediately after the last raise, even if the raiser
+// subsequently drops out. Compute the lap from the prospective seat and
+// table round so the last action remains the closing turn in the ledger.
+func (r *battleRoom) checkCap(now int64, turn, round int) bool {
+	h := r.Hand
+	if h.Level != r.maxBlind() {
+		return false
+	}
+	n := len(h.Players)
+	position := func(seat int) int {
+		if r.Counterclockwise {
+			return (h.Starter - seat + n) % n
+		}
+		return (seat - h.Starter + n) % n
+	}
+	lap, last := round, n-1 // When capped at deal, the lap ends just before the starter.
+	for k := len(h.Events) - 1; k >= 0; k-- {
+		if e := h.Events[k]; e.Kind == "raise" {
+			lap, last = round-e.Round, position(e.Seat)
+			if position(turn) > last {
+				lap++
+			}
+			break
+		}
+	}
+	h.CapRound = min(lap, maxCapRounds)
+	if lap == maxCapRounds {
+		// Count active seats from the current turn through the lap boundary,
+		// including the current player but skipping anyone just eliminated.
+		distance := func(seat int) int { return (position(seat) - position(turn) + n) % n }
+		through := (last - position(turn) + n) % n
+		h.CapDue = 0
+		for i, p := range h.Players {
+			if p.Out == "" && distance(i) <= through {
+				h.CapDue++
+			}
+		}
+	}
+	if lap <= maxCapRounds {
+		return false
+	}
+	h.log(now, "autoShow", fmt.Sprintf("封顶后已满 %d 轮，%d 人同时亮牌，不再扣分", maxCapRounds, len(h.active())))
+	r.finish(now, fmt.Sprintf("封顶后已满 %d 轮，全场开牌", maxCapRounds))
+	return true
 }
 
 func (r *battleRoom) advance(now int64) {
@@ -275,19 +340,24 @@ func (r *battleRoom) advance(now int64) {
 		r.finish(now, "其余玩家已出局")
 		return
 	}
+	turn, round := h.Turn, h.Round
 	for {
 		if r.Counterclockwise {
-			h.Turn = nextBattleSeat(h.Turn, len(h.Players))
+			turn = nextBattleSeat(turn, len(h.Players))
 		} else {
-			h.Turn = (h.Turn + 1) % len(h.Players)
+			turn = (turn + 1) % len(h.Players)
 		}
-		if h.Turn == h.Starter {
-			h.Round++
+		if turn == h.Starter {
+			round++
 		}
-		if h.Players[h.Turn].Out == "" {
+		if h.Players[turn].Out == "" {
 			break
 		}
 	}
+	if r.checkCap(now, turn, round) {
+		return
+	}
+	h.Turn, h.Round = turn, round
 	h.Choosing = false
 	h.Proposed = false
 	h.Deadline = now + turnMS
@@ -321,6 +391,10 @@ func (r *battleRoom) expire(now int64) bool {
 		return true
 	}
 	h := r.Hand
+	// A live room persisted before the limit may already be past ten laps.
+	if h != nil && h.Turn >= 0 && h.CapRound == 0 && r.checkCap(now, h.Turn, h.Round) {
+		return true
+	}
 	changed := false
 	for h != nil && h.Turn >= 0 && h.Deadline <= now {
 		changed = true
@@ -347,6 +421,13 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 		return ErrInvalidState
 	}
 	p := &h.Players[i]
+	if r.Match != nil && h.Vote == nil && c.Action != "fold" {
+		left := float64(r.Match.stack(p.ID)) - p.Paid
+		cost := r.betCost(h.Level, p.Seen)
+		if left < cost || left == cost && c.Action != "call" {
+			return ErrInvalidState
+		}
+	}
 	if v := h.Vote; v != nil {
 		if c.Action != "vote" || c.Poll != v.ID || slices.Contains(v.Yes, i) {
 			return ErrVersionConflict
@@ -421,7 +502,7 @@ func (r *battleRoom) move(i int, c BattleCommand, now int64) error {
 	}
 	switch c.Action {
 	case "propose":
-		if h.Round < 2 || h.Level != r.maxBlind() || h.Proposed {
+		if h.Round < 2 || h.Level != r.maxBlind() || h.CapRound >= maxCapRounds || h.Proposed {
 			return ErrInvalidState
 		}
 		h.Proposed = true
@@ -459,6 +540,9 @@ func (r *battleRoom) placeBet(i int, c BattleCommand, now int64) error {
 		if !ok {
 			return ErrInvalidInput
 		}
+		if r.Match != nil && (level != float64(int(level)) || p.Paid+c.Price > float64(r.Match.stack(p.ID))) {
+			return ErrInvalidInput
+		}
 		label = "加注"
 		h.Level = level
 	} else if c.Action == "startDuel" {
@@ -468,7 +552,7 @@ func (r *battleRoom) placeBet(i int, c BattleCommand, now int64) error {
 		label = "比牌扣分"
 		h.Choosing = true
 	}
-	if h.Round == 1 && !p.Seen {
+	if r.Match == nil && h.Round == 1 && !p.Seen {
 		p.Eligible = true
 	}
 	price := r.betCost(h.Level, p.Seen)

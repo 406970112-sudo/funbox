@@ -23,25 +23,34 @@ function betLimits(rule, cap) {
   return { blindMax, seenMax: seenPrice(blindMax) };
 }
 
-function betView(rule, cap, level, seen) {
+function betView(rule, cap, level, seen, left = null) {
+  const points = left !== null;
+  if (points && rule !== "tiered") cap -= cap % 2;
   const tiered = rule === "tiered";
   const { blindMax, seenMax } = betLimits(rule, cap);
   const seenCost = tiered ? seenPrice(level) : level * 2;
   const cost = seen ? seenCost : level;
-  const max = seen ? seenMax : blindMax;
+  const step = seen && !tiered ? 2 : 1;
+  let max = seen ? seenMax : blindMax;
+  if (points) max = Math.min(max, tiered && seen ? seenPrice(betLimits(rule, left).blindMax) : Math.floor(left / step) * step);
   const raises = [];
   if (tiered) {
-    for (let n = level + 1; n <= blindMax; n++) raises.push(seen ? seenPrice(n) : n);
+    for (let n = level + 1; n <= blindMax; n++) {
+      const price = seen ? seenPrice(n) : n;
+      if (points && price > left) break;
+      raises.push(price);
+    }
   } else {
-    for (let v = Math.floor(cost) + 1; v < max && raises.length < 10; v++) raises.push(v);
+    for (let v = Math.floor(cost) + 1; v < max && raises.length < 10; v++) if (!points || v % step === 0) raises.push(v);
     if (max > cost) raises.push(max);
   }
-  return { tiered, blindMax, seenMax, cost, max, seenCost, raises, capped: level === blindMax };
+  return { ...(points ? { points, shortBy:Math.max(0,cost-left), exact:cost === left } : {}), tiered, blindMax, seenMax, cost, max, seenCost, raises, capped: level === blindMax };
 }
 
 function validRaise(hand, price) {
   if (!hand || !(price > hand.cost && price <= hand.max)) return false;
   if (hand.tiered) return hand.raises.includes(price);
+  if (hand.points) return Number.isInteger(price / (hand.mine.seen ? 2 : 1));
   return Number.isInteger(price * (hand.mine.seen ? 1 : 2));
 }
 

@@ -5,13 +5,14 @@
 <view class="lobby-header">
   <view class="lobby-header-main">
     <view class="lobby-badge-row">
-      <text class="lobby-type-badge">{{holdem ? '德州扑克' : '炸金花'}} · {{limit}}人局</text>
+      <text class="lobby-type-badge">{{holdem ? '德州扑克' : '炸金花'}} · {{match ? '积分赛' : limit + '人局'}}</text>
       <view class="lobby-sync-pill {{online ? 'lobby-sync-online' : ''}}">
         <view class="lobby-sync-dot {{online ? 'fb-live-dot' : ''}}"></view>
         <text>{{online ? '实时同步' : '同步中'}}</text>
       </view>
     </view>
     <text class="lobby-room-title">{{title}}</text>
+    <view wx:if="{{match}}" class="mp-caption" bindtap="openMatchRules">带入 {{matchMine.initial}} 积分 · 最多 10 {{holdem ? '手' : '局'}} · 规则 ›</view>
   </view>
   <view class="lobby-count-pill">
     <text class="lobby-count-num">{{count}}</text><text class="lobby-count-cap">/{{limit}}</text><text class="lobby-count-unit">人</text>
@@ -118,7 +119,7 @@
     </view>
     <view class="lobby-seat-copy">
       <view class="lobby-seat-name-row">
-        <text class="lobby-seat-name">{{item.name}}</text>
+        <text class="lobby-seat-name">{{item.name}}{{match ? ' · ' + match.players[item.id].initial : ''}}</text>
         <text wx:if="{{item.i === me && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">登录 ›</text><text wx:elif="{{item.i === me}}" class="lobby-self-tag">我</text>
       </view>
       <view class="lobby-seat-status">
@@ -153,7 +154,7 @@
   <button wx:if="{{host}}" class="config-rule-link" data-sheet="rules" bindtap="open">玩法规则 ›</button>
   <text wx:elif="{{rounds.length}}">已完成 {{rounds.length}} 局</text>
 </view>
-<text class="lobby-footnote-center">{{holdem ? '全员连续 10 分钟无操作，房间将自动关闭' : '10 分钟无人操作将散房，已完成的牌局按 1 分 1 金币结算'}}</text>
+<text class="lobby-footnote-center">{{match ? '开赛前离开将解锁积分 · 连续 10 分钟无操作自动关闭' : holdem ? '全员连续 10 分钟无操作，房间将自动关闭' : '10 分钟无人操作将散房，已完成的牌局按 1 分 1 金币结算'}}</text>
 <block wx:if="{{chatReady}}">
   <view class="lobby-chat-space"/>
   <include src="./chat.wxml"/>

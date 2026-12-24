@@ -79,8 +79,14 @@ func newHoldemDeal(number int, rules HoldemRules, players []HoldemPlayer, button
 		p := &players[(button+1+k)%n]
 		p.Hole = append(p.Hole, card)
 	}
-	d.post(sb, rules.BigBlind/2, "smallBlind", "", now)
-	d.post(bb, rules.BigBlind, "bigBlind", "", now)
+	small, big := rules.BigBlind/2, rules.BigBlind
+	if players[bb].Stack > 0 {
+		small = min(small, players[sb].Stack)
+		big = min(big, players[bb].Stack)
+		d.Highest = max(small, big)
+	}
+	d.post(sb, small, "smallBlind", "", now)
+	d.post(bb, big, "bigBlind", "", now)
 	d.Pending = d.clockwise(bb+1, false)
 	d.nextTurn(rules, now)
 	return d
@@ -113,6 +119,19 @@ func (d *holdemDeal) legal(rules HoldemRules) HoldemLegal {
 	if d.Highest < rules.Cap {
 		l.MinRaiseTo = min(rules.Cap, d.Highest+d.LastFullRaise)
 		l.MaxRaiseTo = rules.Cap
+	}
+	p := d.Players[d.Turn]
+	if p.Stack > 0 {
+		left := p.Stack - p.Paid
+		if left < diff {
+			l.CallBy = 0
+			l.ShortBy = diff - left
+		}
+		l.MaxRaiseTo = min(l.MaxRaiseTo, p.StreetPaid+left)
+		if l.MaxRaiseTo < l.MinRaiseTo {
+			l.MinRaiseTo = 0
+			l.MaxRaiseTo = 0
+		}
 	}
 	return l
 }
@@ -147,7 +166,7 @@ func (d *holdemDeal) move(rules HoldemRules, action string, to int, auto string,
 		}
 		to = d.Highest
 	case "fold":
-		if !l.Fold {
+		if !l.Fold && auto != "leave" {
 			return ErrInvalidInput
 		}
 		p.Folded, p.FoldStreet = true, d.Street
@@ -310,7 +329,7 @@ func (d *holdemDeal) validate(rules HoldemRules) error {
 		if len(p.Hole) != 2 || p.Hole[0] != d.Deck[k] || p.Hole[1] != d.Deck[k+n] {
 			return errHoldemDeal
 		}
-		if p.StreetPaid < 0 || p.StreetPaid > d.Highest || d.Highest > rules.Cap || p.StreetPaid > rules.Cap || p.StreetPaid > p.Paid || p.Paid > 4*rules.Cap {
+		if p.Stack > 0 && p.Paid > p.Stack || p.StreetPaid < 0 || p.StreetPaid > d.Highest || d.Highest > rules.Cap || p.StreetPaid > rules.Cap || p.StreetPaid > p.Paid || p.Paid > 4*rules.Cap {
 			return ErrBalancesNotZero
 		}
 		paid += p.Paid

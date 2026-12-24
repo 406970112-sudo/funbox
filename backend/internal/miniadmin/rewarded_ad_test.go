@@ -164,11 +164,11 @@ func TestRewardedAdCredits(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, err = s.WalletForRole(ctx, "u", roles.Normal, now)
-	if err != nil || w.RewardedAd.Earned != 125 || w.Balance != 135 || w.History[0].Source != RewardedAdID || w.History[0].Delta != 75 || w.Tasks.DailyClaimed != 0 {
+	if err != nil || w.RewardedAd.Earned != 125 || w.Balance != 145 || w.History[0].Source != RewardedAdID || w.History[0].Delta != 75 || w.Tasks.DailyClaimed != 0 {
 		t.Fatal(w, err)
 	}
 	ledger, err := s.AdminPointsLedger(ctx, "owner", "u", "income", 0, 10)
-	if err != nil || len(ledger.Entries) != 3 || ledger.Entries[0].Balance != 135 || ledger.Entries[1].Balance != 60 || ledger.Entries[2].Balance != 50 {
+	if err != nil || len(ledger.Entries) != 3 || ledger.Entries[0].Balance != 145 || ledger.Entries[1].Balance != 70 || ledger.Entries[2].Balance != 50 {
 		t.Fatal(ledger, err)
 	}
 	now = now.Add(3 * time.Minute)

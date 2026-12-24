@@ -27,7 +27,7 @@
 <view wx:elif="{{view === 'center'}}" class="center {{flight ? 'collecting' : ''}}" style="{{flight.style}}">
   <view class="hero">
     <image class="box" src="/packages/points/art/box.png" mode="aspectFit" />
-    <view bindtap="showRules">可用积分  ⓘ</view>
+    <view bindtap="showRules">可用积分  ⓘ<text wx:if="{{wallet.held}}"> · 积分赛锁定 {{wallet.held}}</text></view>
     <view class="line total">
       <view class="balance-amount">
         <text wx:if="{{signGain}}" class="balance-count">{{signBalance}}</text>
@@ -54,7 +54,9 @@
         <view wx:for="{{days}}" wx:key="index" class="day {{item.today ? 'today' : ''}}">
           <view class="tile {{item.done ? 'done' : ''}}">
             <view wx:if="{{!item.done || (item.today && signGain && !stamped)}}" class="day-reward">
-              <image wx:if="{{index === 6}}" class="reward-art" src="/packages/points/art/gift.png" mode="aspectFit" />
+              <fb-asset wx:if="{{index === 6}}" class="reward-art day-gift" src="points/gift.png" mode="aspectFit" fallback="" aria-hidden="true">
+                <view class="task-gift-box"><view/></view>
+              </fb-asset>
               <image wx:else class="reward-art" src="/packages/points/art/coin.png" mode="aspectFit" />
               +{{item.value}}
             </view>

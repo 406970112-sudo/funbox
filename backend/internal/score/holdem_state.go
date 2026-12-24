@@ -21,7 +21,7 @@ func (r *holdemRoom) deal(now int64) error {
 	players := make([]HoldemPlayer, len(r.Seats))
 	for i, id := range r.Seats {
 		m := r.People[id]
-		players[i] = HoldemPlayer{BattleSeat: m.BattleSeat, TotalNet: m.TotalNet}
+		players[i] = HoldemPlayer{BattleSeat: m.BattleSeat, TotalNet: m.TotalNet, Stack: r.Match.stack(id)}
 	}
 	r.Deal = newHoldemDeal(r.Completed+1, r.Rules, players, button, deck, now)
 	r.Last, r.Poll = nil, nil
@@ -72,6 +72,16 @@ func (r *holdemRoom) finishHand(at int64) {
 	r.Completed++
 	r.Last, r.Deal = &h, nil
 	r.Phase = "handEnd"
+	if r.Match != nil {
+		for _, p := range h.Players {
+			r.Match.Players[p.ID].record(p.Paid, p.Award)
+		}
+		r.Match.finish(at)
+		if r.Match.over() {
+			r.end("points", at)
+		}
+		return
+	}
 	for _, id := range r.Leaving {
 		r.drop(id, false)
 	}
@@ -166,6 +176,21 @@ func (r *holdemRoom) apply(actor string, c HoldemCommand, now int64) error {
 		return r.watch(id, c, now)
 	}
 	host := seat == 0
+	if r.Match != nil && r.Phase != "waiting" {
+		if r.Match.exited(id) {
+			return ErrForbidden
+		}
+		switch c.Action {
+		case "next", "leave":
+			if c.Version != r.Version {
+				return ErrVersionConflict
+			}
+			return r.matchCommand(id, seat, c.Action, now)
+		case "check", "call", "fold", "bet", "raise":
+		default:
+			return ErrInvalidState
+		}
+	}
 	switch c.Action {
 	case "check", "call", "fold", "bet", "raise":
 		d := r.Deal
@@ -302,6 +327,55 @@ func (r *holdemRoom) apply(actor string, c HoldemCommand, now int64) error {
 		r.end("host", now)
 	default:
 		return ErrInvalidInput
+	}
+	return nil
+}
+
+func (r *holdemRoom) matchCommand(id, seat int, action string, now int64) error {
+	m := r.Match
+	p := m.Players[id]
+	if p.Leaving {
+		return ErrInvalidState
+	}
+	if action == "next" {
+		if r.Phase != "handEnd" || m.over() || now < m.NextAt {
+			return ErrInvalidState
+		}
+		before := len(r.Seats)
+		r.Seats = slices.DeleteFunc(r.Seats, m.exited)
+		if before != len(r.Seats) {
+			r.Epoch++
+		}
+		r.touch(now)
+		m.NextAt = 0
+		return r.deal(now)
+	}
+	if r.Deal == nil {
+		m.exit(id)
+		if m.over() {
+			r.end("points", now)
+		}
+		return nil
+	}
+	p.Leaving = true
+	d := r.Deal
+	if d.Players[seat].Folded {
+		return nil
+	}
+	if d.Turn == seat {
+		return r.play("fold", 0, "leave", now)
+	}
+	// Fold without charging an off-turn player or restarting the current clock.
+	d.Players[seat].Folded = true
+	d.Players[seat].FoldStreet = d.Street
+	d.post(seat, d.Players[seat].StreetPaid, "fold", "leave", now)
+	d.Pending = removeHoldemID(d.Pending, seat)
+	if active := d.clockwise(d.Dealer+1, false); len(active) == 1 {
+		d.finish(active, now)
+		if err := d.validate(r.Rules); err != nil {
+			return err
+		}
+		r.finishHand(now)
 	}
 	return nil
 }

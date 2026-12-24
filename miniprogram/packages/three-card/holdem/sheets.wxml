@@ -52,9 +52,9 @@
           <view class="h-rules">
             <view>牌型从大到小</view>同花顺、四条、葫芦、同花、顺子、三条、两对、一对、高牌。A 可作最低牌组成 A2345。相同牌型比较点数，花色不分大小。
             <view>发牌与行动</view>每人两张底牌，翻牌、转牌、河牌依次发 3、1、1 张公共牌。翻牌前大盲左侧先行动，之后由庄家左侧先行动。单挑时庄家兼小盲，翻牌前先行动。
-            <view>跟注与加注</view>每人每轮最多投入 {{mode === 'entry' ? draft.cap : rules.cap}} 分，含盲注。跟注只补差额，加注填本轮目标，通常至少增加上次加注幅度。不足时可直接加到封顶。无人跟注的部分退回。超时能过则过，否则弃牌。
-            <view>亮牌和记分</view>从七张牌中任选五张，胜者分得底池。相同牌力平分，余分从庄家左侧起顺时针分给赢家。全员从 0 分起，每手结束记净分，允许负分。仅供好友娱乐记分。
-            <view>暂离与续局</view>返回首页保留座位和计时。续局邀请限时 30 秒，未回应会离座。原账号或本机游客重进可接回累计分。连续 10 分钟无有效操作，房间关闭，未完成手不计分。
+            <view>跟注与加注</view>每人每轮最多投入 {{mode === 'entry' ? draft.cap : rules.cap}} 分，含盲注。跟注只补差额，加注填本轮目标，通常至少增加上次加注幅度。{{match ? '积分刚好够可跟注，不够时只能弃牌。' : '不足时可直接加到封顶。'}}无人跟注的部分退回。超时能过则过，否则弃牌。
+            <view>亮牌和记分</view>从七张牌中任选五张，胜者分得底池。相同牌力平分，余分从庄家左侧起顺时针分给赢家。{{match ? '分池后余额为 0 将自动离场。打满 10 手或只剩 1 人时按剩余积分排名。' : '全员从 0 分起，每手结束记净分，允许负分。仅供好友娱乐记分。'}}
+            <view>暂离与续局</view>返回首页保留座位和计时。{{match ? '主动退赛将弃牌，本手结束后按净输赢结算，不可重新加入。' : '续局邀请限时 30 秒，未回应会离座。原账号或本机游客重进可接回累计分。'}}连续 10 分钟无有效操作，房间关闭，未完成手不计分。
           </view>
         </block>
         <block wx:elif="{{sheet === 'raise'}}">
@@ -106,11 +106,13 @@
           <button class="h-menu" bindtap="open" data-sheet="settings">牌桌设置</button>
           <button wx:if="{{voiceAvailable}}" class="h-menu" bindtap="enterVoice">房间语音 · {{voice.count}} 人</button>
           <button wx:if="{{canInvite}}" class="h-menu" open-type="share">邀请好友旁观或候补</button>
-          <button wx:if="{{host}}" class="h-menu" bindtap="openMemberPanel">成员管理</button>
-          <button wx:if="{{host}}" class="h-menu" bindtap="open" data-sheet="wait">候补名单 · {{waiting.length}}<view wx:if="{{waitUnread}}" class="wait-dot" aria-label="候补有新成员"/></button>
-          <button wx:if="{{host && hand.ended && !vote}}" class="h-menu" data-action="return" bindtap="action">返回等待室</button>
+          <button wx:if="{{host && !match}}" class="h-menu" bindtap="openMemberPanel">成员管理</button>
+          <button wx:if="{{host && !match}}" class="h-menu" bindtap="open" data-sheet="wait">候补名单 · {{waiting.length}}<view wx:if="{{waitUnread}}" class="wait-dot" aria-label="候补有新成员"/></button>
+          <button wx:if="{{!match && host && hand.ended && !vote}}" class="h-menu" data-action="return" bindtap="action">返回等待室</button>
           <button class="h-menu" bindtap="goHome">暂离，返回首页</button>
-          <button wx:if="{{leaving}}" class="soft spaced" data-action="undoLeave" bindtap="action">撤销离座</button>
+          <button wx:if="{{match}}" class="h-menu" bindtap="openMatchRules">积分赛规则</button>
+          <button wx:if="{{match}}" class="danger spaced" bindtap="leaveMatch">{{matchMine.leaving ? '本手结束后离场' : '退赛'}}</button>
+          <button wx:elif="{{leaving}}" class="soft spaced" data-action="undoLeave" bindtap="action">撤销离座</button>
           <button wx:elif="{{!host && !vote}}" class="danger spaced" data-sheet="leave" bindtap="open">离开房间</button>
           <button wx:elif="{{!host && vote}}" class="soft spaced" data-sheet="poll" bindtap="open">{{vote.canReply ? '回应邀请' : '续局进度'}}</button>
         </block>
@@ -187,7 +189,7 @@
     <view wx:if="{{retryWrite}}" class="actions tray">
       <button class="settle" bindtap="retry">{{retryLabel}} ›</button>
     </view>
-    <view wx:elif="{{sheet === 'result'}}" class="actions tray">
+    <view wx:elif="{{sheet === 'result' && !match}}" class="actions tray">
       <button wx:if="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open" disabled="{{busy}}">{{tpl.sections.result.title}}</button>
       <button wx:else class="soft" bindtap="dismiss">回到牌桌</button>
       <button wx:if="{{vote}}" class="primary" bindtap="open" data-sheet="poll">{{vote.canReply ? '回应邀请' : '续局进度'}}</button>
@@ -209,7 +211,7 @@
         </view>
       </block>
     </view>
-    <view wx:elif="{{sheet === 'more' && host}}" class="actions tray">
+    <view wx:elif="{{sheet === 'more' && host && !match}}" class="actions tray">
       <button wx:if="{{vote}}" class="danger" data-action="cancelRematch" bindtap="action" disabled="{{busy}}">取消续局</button>
       <button wx:elif="{{settling}}" class="soft" data-action="cancelSettle" bindtap="action" disabled="{{busy}}">撤销总结算</button>
       <button wx:elif="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>

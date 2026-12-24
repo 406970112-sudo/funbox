@@ -44,14 +44,14 @@ func TestShareRewardsLimitsAndMidnight(t *testing.T) {
 	credit("new-0", false, next)
 	credit("fresh", true, next)
 	w, err = s.Wallet(ctx, "u", next)
-	if err != nil || w.Balance != 2220 || w.History[0].Source != "share-new" || w.History[1].Source != "share-existing" || w.History[2].Source != "" {
+	if err != nil || w.Balance != 2230 || w.History[0].Source != "share-new" || w.History[1].Source != "share-existing" || w.History[2].Source != "" {
 		t.Fatalf("%+v %v", w, err)
 	}
 	if err := s.BootstrapOwner(ctx, "owner"); err != nil {
 		t.Fatal(err)
 	}
 	ledger, err := s.AdminPointsLedger(ctx, "owner", "u", "", 0, 10)
-	if err != nil || ledger.Entries[0].Balance != 2220 || ledger.Entries[1].Balance != 2120 || ledger.Entries[2].Balance != 2110 {
+	if err != nil || ledger.Entries[0].Balance != 2230 || ledger.Entries[1].Balance != 2130 || ledger.Entries[2].Balance != 2120 {
 		t.Fatalf("%+v %v", ledger, err)
 	}
 }

@@ -134,6 +134,9 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 		v, err := s.myHoldemRooms(ctx, actor, c)
 		return v, nil, err
 	}
+	if c.Action == "create" && c.PointsMatch && !strings.HasPrefix(actor, "u:") {
+		return empty, nil, ErrUnauthorized
+	}
 	a, err := s.prepareHoldem(ctx, actor, c)
 	if err != nil {
 		return empty, nil, err
@@ -168,6 +171,9 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 			return empty, nil, err
 		}
 		r.CreatedAt = now
+		if c.PointsMatch {
+			r.Match = newPointsMatch()
+		}
 	}
 	initial := r.checkpoint()
 	if r.Version > 0 {
@@ -193,7 +199,7 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 	switch {
 	case replay:
 		v = r.view(actor, now)
-		if rec.outcome == "left" {
+		if rec.outcome == "left" && v.MatchID == 0 {
 			v = HoldemView{RoomID: r.ID, Code: r.Code, Version: r.Version, Now: now, Me: -1, Left: true}
 		}
 		v.Replayed, v.CommittedVersion = true, rec.version
@@ -211,6 +217,21 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 		case "create", "join":
 			authorized := c.Action == "create" || c.Invite != "" && c.Invite == r.Invite ||
 				(a.roomID == r.ID && len(a.hash) > 0 && hmac.Equal(a.hash, r.Hash))
+			if c.Action == "join" && authorized && !slices.Contains(r.Seats, r.id(actor)) {
+				if r.Match != nil {
+					if r.Phase != "waiting" || r.Completed > 0 {
+						return reject(ErrMatchStarted)
+					}
+					if !c.PointsMatch {
+						return HoldemView{MatchPreview: true, Title: r.Title, Limit: r.Limit, HostName: r.People[r.Seats[0]].Name, Me: -1}, nil, nil
+					}
+					if !strings.HasPrefix(actor, "u:") {
+						return reject(ErrUnauthorized)
+					}
+				} else if c.PointsMatch {
+					return reject(ErrInvalidState)
+				}
+			}
 			err = r.join(actor, c, a.preset, authorized, now)
 		default:
 			if due.Version > initial.version && (c.Action == "respond" || c.Action == "waitReply" || c.Action == "leave" && c.PollID != 0) && (r.Poll == nil || c.PollID != r.Poll.ID) {
@@ -259,6 +280,14 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 					return reject(ErrRejoinApproval)
 				}
 				v = HoldemView{Preview: true, RoomID: r.ID, Title: r.Title, Version: r.Version, Me: -1}
+				if r.Match != nil {
+					if r.Phase != "waiting" || r.Completed > 0 {
+						return reject(ErrMatchStarted)
+					}
+					v.MatchPreview = true
+					v.Limit = r.Limit
+					v.HostName = r.People[r.Seats[0]].Name
+				}
 				break
 			}
 		}

@@ -22,6 +22,7 @@ import (
 )
 
 type BattleCommand struct {
+	PointsMatch      bool    `json:"pointsMatch,omitempty"`
 	PropReplyTo      int64   `json:"propReplyTo,omitempty"`
 	PropID           string  `json:"propId,omitempty"`
 	ExpectedUsePrice *int    `json:"expectedUsePrice,omitempty"`
@@ -78,6 +79,7 @@ type BattleStatement struct {
 	Transfers []Transfer    `json:"transfers"`
 }
 type BattleState struct {
+	Match     *PointsMatch     `json:"match,omitempty"`
 	Title     string           `json:"title"`
 	Code      string           `json:"code"`
 	Limit     int              `json:"limit"`
@@ -125,6 +127,9 @@ type BattleRemoval struct {
 	Allowed bool `json:"allowed"`
 }
 type BattleView struct {
+	MatchID      int    `json:"matchId,omitempty"`
+	MatchPreview bool   `json:"matchPreview,omitempty"`
+	HostName     string `json:"hostName,omitempty"`
 	BattleState
 	ConfigNotice    *BattleConfigNotice `json:"configNotice,omitempty"`
 	WatchCount      int                 `json:"watchCount,omitempty"`
@@ -161,7 +166,7 @@ func (h *BattleHand) visibleCards(viewer int) []bool {
 		return visible
 	}
 
-	// Only a unanimous showdown ends with multiple players still in.
+	// A unanimous vote and the capped-round limit both reveal the remaining hands.
 	if active := h.active(); len(active) > 1 {
 		for _, seat := range active {
 			visible[seat] = true
@@ -186,6 +191,13 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		return BattleView{BattleState: BattleState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
 	}
 	v := BattleView{BattleState: r.BattleState, Me: i, Now: now, WaitBase: r.WaitBase}
+	if r.Match != nil && i >= 0 {
+		v.MatchID = r.Members[i].ID
+		if r.Match.exited(v.MatchID) || r.Match.Done {
+			v.Hand = nil
+			return v
+		}
+	}
 	if watcher >= 0 {
 		profile := r.Watchers[watcher].BattleSeat
 		v.Viewer = &profile
@@ -436,6 +448,19 @@ func (r *battleRoom) apply(i int, c BattleCommand, now int64) error {
 		(r.WaitBase == 0 || c.Version < r.WaitBase || c.Version > r.Version) {
 		return ErrVersionConflict
 	}
+	if r.Match != nil && r.Hand != nil {
+		switch c.Action {
+		case "next", "leave":
+			return r.matchCommand(i, c.Action, now)
+		case "look", "fold", "call", "compare", "raise", "propose", "vote":
+			if p := r.Match.Players[r.Members[i].ID]; p.Exit != "" || p.Leaving {
+				return ErrForbidden
+			}
+			return r.move(i, c, now)
+		default:
+			return ErrInvalidState
+		}
+	}
 	if i != 0 && slices.Contains([]string{"start", "return", "rematch", "settle", "close", "configure"}, c.Action) {
 		return ErrForbidden
 	}
@@ -543,6 +568,16 @@ func (r *battleRoom) settle(cents, now int64, reason string) error {
 		final.Excluded = r.Hand.Number
 	}
 	r.applyRemovals()
+	if r.Match != nil {
+		slices.SortStableFunc(final.Rows, func(a, b BattleTotal) int {
+			return r.Match.stack(b.ID) - r.Match.stack(a.ID)
+		})
+		final.Cents = 0
+		final.Transfers = nil
+		for i := range final.Rows {
+			final.Rows[i].Amount = 0
+		}
+	}
 	final.Reason = reason
 	r.Final = final
 	r.Hand = nil
@@ -568,6 +603,9 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 		c.BetRule = betClassic
 	}
 	r := &battleRoom{ChatID: uuid.NewString(), BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
+	if c.PointsMatch {
+		r.Match = newPointsMatch()
+	}
 	return r, r.add(actor, c.Name, c.AvatarURL)
 }
 
@@ -591,6 +629,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err != nil {
 			return empty, nil, err
 		}
+	}
+	if c.Action == "create" && c.PointsMatch && !strings.HasPrefix(actor, "u:") {
+		return empty, nil, ErrUnauthorized
 	}
 	if c.Action == "create" {
 		var err error
@@ -683,6 +724,15 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 	}
 	i, watcher := slices.Index(r.Actors, actor), r.watcher(actor)
+	if id := r.DepartedIDs[actor]; r.Match.exited(id) && (c.Action == "sync" || replay) {
+		return BattleView{BattleState: BattleState{Code: r.Code, Title: r.Title, Version: r.Version, Match: r.Match}, Me: -1, MatchID: id, Now: now}, nil, nil
+	}
+	if i < 0 && c.Action == "sync" && c.Invite != "" && r.Match != nil && len(r.Members) > 0 {
+		if r.Hand != nil || r.Closed || r.Final != nil {
+			return empty, nil, ErrMatchStarted
+		}
+		return BattleView{BattleState: BattleState{Title: r.Title, Limit: r.Limit}, Me: -1, MatchPreview: true, HostName: r.Members[0].Name}, nil, nil
+	}
 	if i < 0 && watcher < 0 && (c.Action != "join" || replay) {
 		if _, kicked := r.Removed[actor]; kicked && c.Action == "sync" && c.Invite == "" {
 			v := r.view(-1, now)
@@ -695,7 +745,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		return empty, nil, ErrForbidden
 	}
 	var formerSeats []string
-	if r.Continue.expired(now) || len(r.Scheduled) > 0 || c.Action == "remove" {
+	if r.Match != nil || r.Continue.expired(now) || len(r.Scheduled) > 0 || c.Action == "remove" {
 		formerSeats = slices.Clone(r.Actors)
 	}
 	beforeHands := len(r.Records)
@@ -727,6 +777,19 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			if i < 0 && (watcher < 0 || r.Hand == nil) {
 				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
 					return empty, nil, ErrPasswordInvalid
+				}
+				if r.Match != nil {
+					if r.Hand != nil {
+						return empty, nil, ErrMatchStarted
+					}
+					if !c.PointsMatch {
+						return BattleView{BattleState: BattleState{Title: r.Title, Limit: r.Limit}, Me: -1, MatchPreview: true, HostName: r.Members[0].Name}, nil, nil
+					}
+					if !strings.HasPrefix(actor, "u:") {
+						return empty, nil, ErrUnauthorized
+					}
+				} else if c.PointsMatch {
+					return empty, nil, ErrInvalidState
 				}
 				waitOnly = r.Hand != nil
 				if waitOnly {
@@ -847,6 +910,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 // Only changed rooms are persisted. Final statements are immutable, so
 // the transition to Final writes the account results exactly once.
 func (r *battleRoom) persist(ctx context.Context, tx *sql.Tx, now int64) error {
+	if err := r.saveMatch(ctx, tx, now); err != nil {
+		return err
+	}
 	if r.Final != nil || r.Closed {
 		r.Watchers = nil
 	}

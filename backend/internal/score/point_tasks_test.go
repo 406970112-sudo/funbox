@@ -42,17 +42,17 @@ func TestTaskBoardSettlementToWallet(t *testing.T) {
 	for _, id := range []string{"a", "b"} {
 		send(id, GomokuCommand{Action: "sync"})
 		w, err := admin.Wallet(ctx, id, now)
-		if err != nil || w.Balance != 0 || w.Tasks.Pending != 10 || w.Tasks.Items[1].Current != 1 {
+		if err != nil || w.Balance != 0 || w.Tasks.Pending != 20 || w.Tasks.Items[1].Current != 1 {
 			t.Fatal(w, err)
 		}
-		if n, err := admin.ClaimTasks(ctx, id, w.Tasks.Day, w.Tasks.Batch, now); err != nil || n != 10 {
+		if n, err := admin.ClaimTasks(ctx, id, w.Tasks.Day, w.Tasks.Batch, now); err != nil || n != 20 {
 			t.Fatal(n, err)
 		}
 		if err = admin.Redeem(ctx, id, "new-year", now); err != nil {
 			t.Fatal(err)
 		}
 		w, err = admin.Wallet(ctx, id, now)
-		if err != nil || w.Balance != 0 || w.Signed || w.Days != 0 || len(w.Owned) != 1 {
+		if err != nil || w.Balance != 10 || w.Signed || w.Days != 0 || len(w.Owned) != 1 {
 			t.Fatal(w, err)
 		}
 	}
@@ -67,7 +67,7 @@ func TestTaskBoardSettlementToWallet(t *testing.T) {
 	send("a", GomokuCommand{Action: "draw"})
 	send("b", GomokuCommand{Action: "respond", Yes: true})
 	w, err := admin.Wallet(ctx, "a", now)
-	if err != nil || w.Tasks.Pending != 10 || len(w.Tasks.Batch) != 1 || w.Tasks.Batch[0] != "variety" || w.Tasks.Days != 1 {
+	if err != nil || w.Tasks.Pending != 20 || len(w.Tasks.Batch) != 1 || w.Tasks.Batch[0] != "variety" || w.Tasks.Days != 1 {
 		t.Fatal(w, err)
 	}
 }

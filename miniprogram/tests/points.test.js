@@ -10,14 +10,17 @@ global.Page = value => { controller = value; };
 require("../packages/points/index");
 delete global.Page;
 
-test("points artwork uses packaged PNG files with static paths on iOS", () => {
+test("第七天礼物复用在线积分资源和离线占位，其他现有素材仍用静态路径", () => {
   const root = path.join(__dirname, "..");
   const template = fs.readFileSync(path.join(root, "packages/points/index.wxml"), "utf8");
   const folder = "packages/points/art";
   const { packOptions } = require("../project.config.json");
   assert.ok(packOptions.include.some(rule => rule.type === "folder" && rule.value === folder));
   assert.doesNotMatch(template, /\.webp|src="[^"]*art\/\{\{/);
-  for (const name of ["box", "coin", "gift", "bags", "signed", "spark"]) {
+  assert.match(template, /class="reward-art day-gift" src="points\/gift.png" mode="aspectFit" fallback=""[\s\S]*?task-gift-box/);
+  assert.ok(require("../config/asset-seed")["points/gift.png"]);
+  assert.equal(fs.existsSync(path.join(root, folder, "gift.png")), false);
+  for (const name of ["box", "coin", "bags", "signed", "spark"]) {
     const file = folder + "/" + name + ".png";
     assert.ok(template.includes('src="/' + file + '"'), file);
     assert.ok(!packOptions.ignore.some(rule => rule.value === file || file.startsWith(rule.value + "/")));

@@ -229,7 +229,7 @@ func (s *Store) PropCatalog(ctx context.Context, uid string) (c PropCatalog, err
 	if err == nil && uid != "" {
 		var w Wallet
 		w, err = summary(ctx, tx, uid, time.Now())
-		c.Balance = w.Balance
+		c.Balance = w.Balance - w.Held
 	}
 	return
 }
@@ -437,7 +437,7 @@ func chargeProp(ctx context.Context, tx *sql.Tx, uid string, o PropOrder, kind s
 	if err != nil {
 		return 0, err
 	}
-	if w.Balance < price {
+	if w.Balance-w.Held < price {
 		return 0, ErrInsufficient
 	}
 	if kind == "unlock" {

@@ -258,13 +258,16 @@ function project(room) {
   const mine = wait.viewer ? { i: -1, seen: false, acting: false, out: "" } : players[me];
   mine.tier = mine.kind === "豹子" || mine.kind === "顺金" ? "gold" : mine.kind === "金花" ? "jade" : "";
   const active = players.filter((p) => !p.out);
-  const bets = betView(rule.id, room.cap, h.level, mine.seen);
+  const capRound = h.capRound || 0;
+  const available = room.match ? room.match.players[mine.id].balance - (ended ? 0 : mine.paid) : null;
+  const bets = betView(rule.id, room.cap, h.level, mine.seen, available);
+  const restricted = bets.shortBy > 0 || bets.exact;
   const positions = seats[members.length + (wait.viewer ? 1 : 0)];
   const others = positions.map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
   // 可比名单只用于选人和提交校验，所有玩家始终沿用本局座位。
   const targets = wait.viewer ? [] : others.filter((p) => !p.out);
-  const canLook = !wait.viewer && !ended && !mine.out && !mine.seen && !h.vote && !(mine.acting && h.choosing);
-  const canCompare = mine.acting && !mine.out && h.round > 1 && targets.length > 0;
+  const canLook = !restricted && !wait.viewer && !ended && !mine.out && !mine.seen && !h.vote && !(mine.acting && h.choosing);
+  const canCompare = !restricted && mine.acting && !mine.out && h.round > 1 && targets.length > 0;
   // Seat indices can change in the lobby. Match the first pot winner by member ID.
   const previous = room.records.find((record) => record.number === h.number - 1);
   const dealerId = previous?.players[previous.winners[0]]?.id;
@@ -278,6 +281,10 @@ function project(room) {
     winners: h.winners || [],
     turn: h.turn,
     round: h.round,
+    capRound,
+    capDue: !ended && capRound === 10 ? h.capDue || 0 : 0,
+    autoShow: ended && h.events.some(e => e.kind === "autoShow"),
+    activeCount: active.length,
     pot: h.pot,
     level: h.level,
     choosing: h.choosing,
@@ -287,9 +294,9 @@ function project(room) {
     players,
     ...bets,
     canLook,
-    warnLook: canLook && h.round === 1 && !mine.eligible,
+    warnLook: !room.match && canLook && h.round === 1 && !mine.eligible,
     canCompare,
-    canVote: canCompare && !h.choosing && bets.capped && !h.proposed,
+    canVote: canCompare && !h.choosing && bets.capped && !h.proposed && capRound < 10,
     proposed: h.proposed,
     targets,
     status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",

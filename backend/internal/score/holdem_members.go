@@ -21,6 +21,7 @@ type holdemMember struct {
 }
 
 type holdemRoom struct {
+	Match       *PointsMatch `json:"match,omitempty"`
 	ID          string
 	Code        string
 	Title       string
@@ -63,7 +64,7 @@ func (r *holdemRoom) id(actor string) int {
 func (r *holdemRoom) targets(media bool) []string {
 	var actors []string
 	for _, id := range r.Seats {
-		if !media || !slices.Contains(r.Leaving, id) {
+		if !media || (!slices.Contains(r.Leaving, id) && !r.Match.exited(id)) {
 			actors = append(actors, r.People[id].Actor)
 		}
 	}

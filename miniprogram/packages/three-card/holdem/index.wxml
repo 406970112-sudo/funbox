@@ -29,7 +29,10 @@
           <text class="hero-title">{{region.title}}</text>
           <text class="hero-desc">{{region.subtitle}}</text>
         </view>
-        <template is="holdem-emblem" data="{{pot:art.pot, size:'h-entry-emblem'}}"/>
+        <view class="mp-logo">
+          <template is="holdem-emblem" data="{{pot:art.pot, size:'h-entry-emblem'}}"/>
+          <view wx:if="{{matchMode && tab === 'create'}}" class="mp-badge"><fb-asset src="points/coin.png" fallback=""/><text>✦</text></view>
+        </view>
       </view>
     </view>
     <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
@@ -61,6 +64,7 @@
         <button class="link" data-mode="join" bindtap="switchMode" disabled="{{busy}}">暂不加入</button>
       </block>
       <view wx:elif="{{tab === 'create'}}" class="room-create">
+        <include src="../shared/match-mode.wxml"/>
         <template is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
         <view class="create-card create-options">
           <view class="create-heading">人数上限</view>
@@ -114,7 +118,7 @@
           </button>
           <view class="join-bottom-note">
             <text class="invite-tip">收到好友邀请？点击微信里的小程序卡片即可加入</text>
-            <text class="join-footer">游客也可加入，无需注册</text>
+            <text class="join-footer">普通场可使用游客昵称，积分赛需登录</text>
           </view>
         </view>
       </block>
@@ -155,7 +159,7 @@
           <view class="bar-values">
             <view class="bar-rounds">
               <view class="bar-online {{online ? '' : 'h-off'}}" aria-label="{{online ? '实时同步' : '重新连接中'}}"/>
-              <view><text>{{hand.number}}</text>手</view><text class="bar-dot">·</text>{{hand.street}}
+              <view><text>{{hand.number}}{{match ? '/10' : ''}}</text>手</view><text class="bar-dot">·</text>{{hand.street}}
             </view>
             <view class="bar-prices">
               <view>盲注<text>{{rules.bigBlind / 2}}/{{rules.bigBlind}}</text></view>
@@ -173,13 +177,14 @@
       <view class="board h-board count-{{count}} {{propSpacing ? 'prop-dense' : ''}}" style="{{propSpacing}}">
         <image wx:if="{{art.felt}}" class="h-felt" src="{{art.felt}}" mode="scaleToFill" aria-hidden="true"/>
         <block wx:for="{{hand.players}}" wx:key="id">
-          <view wx:if="{{item.i !== me}}" class="h-seat {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
+          <view wx:if="{{item.i !== me}}" class="h-seat {{matchBusted[item.id] ? 'mp-eliminated' : ''}} {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
+            <include src="../shared/match-bust.wxml"/>
             <view catchtap="openChatReactions" data-i="{{item.i}}" aria-role="button" aria-label="与{{item.name}}互动" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} h-photo {{voice.speaking[item.i] && propTarget !== item.i ? 'h-speaking' : ''}}">
               <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
               <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
               <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
             </view>
-            <view class="h-name"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{item.total}}</view>
+            <view class="h-name"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{match ? matchLeft[item.id] : item.total}}</view>
             <view class="h-holding">
               <template wx:if="{{item.hole.length}}" is="holdem-cards" data="{{cards:item.hole, size:'h-tiny'}}"/>
               <view wx:elif="{{!item.folded}}" class="h-backs {{fx.deal ? 'h-deal' : ''}}">
@@ -198,7 +203,7 @@
         </button>
         <view class="h-community"><template is="holdem-cards" data="{{cards:hand.board, size:'h-public', fx}}"/></view>
         <button class="h-action-tip" data-sheet="{{hand.ended && !viewer ? 'result' : 'log'}}" bindtap="open">
-          <text>{{settling ? '本手结束后结算' : leaving ? '本手结束后离座' : hand.capped && !hand.ended ? '本轮已封顶' : ''}}</text>{{hand.extra}} ›
+          <text>{{matchMine.leaving ? '本手结束后离场' : settling ? '本手结束后结算' : leaving ? '本手结束后离座' : hand.capped && !hand.ended ? '本轮已封顶' : ''}}</text>{{hand.extra}} ›
         </button>
         <button wx:if="{{!viewer}}" class="h-mine {{hand.mine.folded ? 'h-folded' : ''}}" data-sheet="best" bindtap="open">
           <template wx:if="{{hand.mine.hole.length}}" is="holdem-cards" data="{{cards:hand.mine.hole,size:'h-own',fx:fx.deal ? fx : null}}"/>
@@ -225,7 +230,7 @@
                 <text wx:if="{{hand.mine.tag}}" class="tiny">{{hand.mine.tag}}</text>
               </block>
             </view>
-            <text class="tiny">累计 {{hand.mine.total}} 分</text>
+            <text class="tiny">{{match ? '剩余 ' + matchLeft[self.id] : '累计 ' + hand.mine.total}} 分</text>
           </view>
         </view>
         <view class="h-status current {{hand.legal ? '' : 'watching'}}">
@@ -247,6 +252,7 @@
           <button class="soft" data-sheet="log" bindtap="open">行动{{tpl.sections.table.records}}</button>
           <button class="primary" data-action="{{queued ? 'unqueue' : 'queue'}}" bindtap="action" disabled="{{busy || queueClosed && !queued}}">{{queued ? '退出候补' : queueClosed ? '等待发牌' : '加入候补'}}</button>
         </block>
+        <block wx:elif="{{match && hand.ended}}"><include src="../shared/match-next.wxml"/></block>
         <block wx:elif="{{hand.ended}}">
           <button class="soft" data-sheet="result" bindtap="open">本手结果</button>
           <button wx:if="{{canSettle}}" class="settle" data-sheet="rate" bindtap="open" disabled="{{busy}}">{{tpl.sections.result.title}}</button>
@@ -257,7 +263,7 @@
         <block wx:elif="{{hand.legal}}">
           <button wx:if="{{hand.legal.fold}}" class="danger" data-sheet="fold" bindtap="open" disabled="{{busy || left === 0}}">{{region.fold}}</button>
           <button class="soft" data-sheet="raise" bindtap="open" disabled="{{!hand.legal.maxRaiseTo || busy || left === 0}}">{{hand.capped ? '已封顶' : hand.highest ? region.raise : '下注'}}</button>
-          <button class="primary" data-action="{{hand.legal.callBy ? 'call' : 'check'}}" bindtap="action" disabled="{{busy || left === 0}}" loading="{{busy}}">{{hand.legal.callBy ? region.call + ' ' + hand.legal.callBy : '过牌'}}</button>
+          <button class="primary" data-action="{{hand.legal.callBy ? 'call' : 'check'}}" bindtap="action" disabled="{{busy || hand.legal.shortBy || left === 0}}" loading="{{busy}}">{{hand.legal.shortBy ? '积分不足' : hand.legal.callBy ? region.call + ' ' + hand.legal.callBy : '过牌'}}</button>
         </block>
         <button wx:else class="soft" data-sheet="log" bindtap="open">查看行动{{tpl.sections.table.records}}</button>
       </view>
@@ -297,6 +303,7 @@
   <button wx:if="{{retryWrite && ((!sheet && mode !== 'table') || sheet === 'roomMembers')}}" class="h-retry" bindtap="retry">{{retryLabel}} ›</button>
   <view wx:elif="{{!retryWrite && idle && (mode === 'lobby' || mode === 'table')}}" class="h-retry">无操作将在 {{idle}} 秒后关闭</view>
   <include src="./sheets.wxml"/>
+  <include src="../shared/match-overlays.wxml"/>
   <include src="/templates/room-members.wxml"/>
 </view>
 

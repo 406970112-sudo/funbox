@@ -610,6 +610,12 @@ func (s *Server) writeScoreError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "score_location_invalid"})
 	case errors.Is(err, score.ErrRoomNotFound), errors.Is(err, score.ErrRoundNotFound), errors.Is(err, score.ErrGiftBatchNotFound), errors.Is(err, score.ErrParticipantMissing), errors.Is(err, score.ErrInvalidZJHHand):
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "score_not_found"})
+	case errors.Is(err, score.ErrMatchLow):
+		writeJSON(w, 409, map[string]string{"error": "match_low"})
+	case errors.Is(err, score.ErrMatchBusy):
+		writeJSON(w, 409, map[string]string{"error": "match_busy"})
+	case errors.Is(err, score.ErrMatchStarted):
+		writeJSON(w, 409, map[string]string{"error": "match_started"})
 	case errors.Is(err, score.ErrRoomFull):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": "score_room_full"})
 	case errors.Is(err, score.ErrNicknameConflict):

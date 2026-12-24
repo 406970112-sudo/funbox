@@ -3,8 +3,9 @@
   --alarm-size:min(23.15vw,11.9vh);
   --chip-unit:min(.90vw,.46vh);
   --card-top:calc(3% + var(--hero) * 1.36);
-  --chip-y:min(43%,calc(100% - var(--card-top) - var(--alarm-size) - var(--chip-unit) * 11.7 - min(9.44vw,5.1vh) - 44rpx));
+  --chip-y:min(43%,calc(100% - var(--card-top) - var(--alarm-size) - var(--chip-unit) * 11.7 - min(9.44vw,5.1vh) - var(--badge-room,44rpx)));
 }
+.board.has-cap-lap {--badge-room:max(27px,60rpx)}
 /* 正上方有大头像和手牌的桌型，为高筹码堆留出顶部空间。 */
 .board.count-4,.board.count-5,.board.count-6 {
   --chip-unit:min(.84vw,.36vh);--alarm-size:min(22vw,10.5vh)

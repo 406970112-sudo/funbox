@@ -126,6 +126,10 @@ func (s *Server) handleHoldem(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if view.MatchPreview {
+		writeJSON(w, 200, map[string]any{"matchPreview": true, "preview": view.Preview, "title": view.Title, "limit": view.Limit, "hostName": view.HostName, "roomId": view.RoomID})
+		return
+	}
 	if view.Preview {
 		writeJSON(w, 200, map[string]any{"preview": true, "roomId": view.RoomID, "title": view.Title})
 		return

@@ -43,9 +43,9 @@ func TestTaskWeekAndSigning(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := w.Tasks
-		want := 20
+		want := 40
 		if i == 3 || i == 5 {
-			want += 20
+			want += 40
 		}
 		if p.Week != "2026-02-16" || p.ResetIn != 1 || p.Days != i || p.Pending != want || p.DailyClaimed != 0 || !p.Items[2].Claimable || len(p.Batch) < 2 || !slices.Equal(p.Batch[:2], []string{"first", "three"}) {
 			t.Fatal(p)
@@ -64,9 +64,9 @@ func TestTaskWeekAndSigning(t *testing.T) {
 			t.Fatal(err)
 		}
 		sign, err := s.Sign(ctx, "u", now)
-		wantSign := 10
+		wantSign := 20
 		if i == 7 {
-			wantSign = 30
+			wantSign = 60
 		}
 		if err != nil || sign != wantSign {
 			t.Fatal(sign, err)
@@ -75,11 +75,11 @@ func TestTaskWeekAndSigning(t *testing.T) {
 	}
 	end := now.Add(-24 * time.Hour)
 	w, err := s.Wallet(ctx, "u", end)
-	if err != nil || w.Tasks.WeekClaimed != 180 || w.Tasks.DailyClaimed != 20 || w.Balance != 270 || w.Days != 7 || !w.Signed || len(w.History) != 23 {
+	if err != nil || w.Tasks.WeekClaimed != 360 || w.Tasks.DailyClaimed != 40 || w.Balance != 540 || w.Days != 7 || !w.Signed || len(w.History) != 23 {
 		t.Fatal(w, err)
 	}
 	w, err = s.Wallet(ctx, "u", end.Add(time.Second))
-	if err != nil || w.Tasks.Days != 0 || w.Tasks.Pending != 0 || w.Tasks.WeekClaimed != 0 || w.Tasks.Week != "2026-02-23" || w.Balance != 270 || w.Days != 0 {
+	if err != nil || w.Tasks.Days != 0 || w.Tasks.Pending != 0 || w.Tasks.WeekClaimed != 0 || w.Tasks.Week != "2026-02-23" || w.Balance != 540 || w.Days != 0 {
 		t.Fatal(w, err)
 	}
 }
@@ -114,7 +114,7 @@ func TestTaskBatchRejectAndRace(t *testing.T) {
 		t.Fatal(n, err)
 	}
 	w, err := s.Wallet(ctx, "u", now)
-	if err != nil || w.Balance != 0 || w.Tasks.Pending != 20 {
+	if err != nil || w.Balance != 0 || w.Tasks.Pending != 40 {
 		t.Fatal(w, err)
 	}
 	var credited atomic.Int32
@@ -135,7 +135,7 @@ func TestTaskBatchRejectAndRace(t *testing.T) {
 		t.Fatal("expected concurrent SQLite connections")
 	}
 	w, err = s.Wallet(ctx, "u", now)
-	if err != nil || credited.Load() != 20 || w.Tasks.Pending != 0 || len(w.History) != 2 || w.Balance != 20 || w.Days != 0 || w.Signed || w.Reward != 10 {
+	if err != nil || credited.Load() != 40 || w.Tasks.Pending != 0 || len(w.History) != 2 || w.Balance != 40 || w.Days != 0 || w.Signed || w.Reward != 20 {
 		t.Fatal(w, credited.Load(), err)
 	}
 }
@@ -152,7 +152,7 @@ func TestTaskLedgerOrderingAndRedemption(t *testing.T) {
 	}
 	claim := func(id string) {
 		t.Helper()
-		if n, err := s.ClaimTasks(ctx, "u", now.In(beijing).Format(time.DateOnly), []string{id}, now); err != nil || n != 10 {
+		if n, err := s.ClaimTasks(ctx, "u", now.In(beijing).Format(time.DateOnly), []string{id}, now); err != nil || n != 20 {
 			t.Fatal(n, err)
 		}
 	}
@@ -168,7 +168,7 @@ func TestTaskLedgerOrderingAndRedemption(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, err := s.Wallet(ctx, "u", now)
-	if err != nil || w.Balance != 485 || len(w.Owned) != 1 || w.History[2].TaskLabel != "每日任务 · 首局热身" || w.History[4].TaskLabel != "每日任务 · 换个玩法" {
+	if err != nil || w.Balance != 515 || len(w.Owned) != 1 || w.History[2].TaskLabel != "每日任务 · 首局热身" || w.History[4].TaskLabel != "每日任务 · 换个玩法" {
 		t.Fatal(w, err)
 	}
 	l, err := s.AdminPointsLedger(ctx, "owner", "u", "", 0, 10)
@@ -177,7 +177,7 @@ func TestTaskLedgerOrderingAndRedemption(t *testing.T) {
 	}
 	for i, source := range []string{"sign", "redeem", "task", "add-guide", "task", "admin"} {
 		e := l.Entries[i]
-		if e.Source != source || e.Balance != []int{485, 475, 525, 515, 15, 5}[i] || e.TaskLabel != w.History[i].TaskLabel {
+		if e.Source != source || e.Balance != []int{515, 495, 545, 525, 25, 5}[i] || e.TaskLabel != w.History[i].TaskLabel {
 			t.Fatal(e)
 		}
 	}

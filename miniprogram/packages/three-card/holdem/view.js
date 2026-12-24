@@ -81,8 +81,8 @@ function table(h, me, memberId, cap) {
   const capped = h.highest >= cap;
   return {
     number: h.number, street: ended ? "已结束" : streets[h.street], pot: h.pot, ended, players,
-    mine, turn: h.turn, highest: h.highest, capped, legal, board: faces(h.board, h.mine?.best, 5),
-    extra: ended ? (mine?.winner ? "赢得底池" : "本手结束") : legal ?
+    mine, turn: h.turn, highest: h.highest, capped, cap, legal, board: faces(h.board, h.mine?.best, 5),
+    extra: legal?.shortBy ? "积分不足，仅可弃牌" : ended ? (mine?.winner ? "赢得底池" : "本手结束") : legal ?
       (legal.callBy ? "跟注需补 " + legal.callBy + " 分" : "可以过牌") : players[h.turn].name + " 行动中",
     result: ended ? describe(h, memberId) : null,
   };
@@ -131,7 +131,7 @@ function raiseOptions(hand, input) {
     const to = hand.highest + Math.round((hand.pot + callBy) * ratio);
     if (to > min && to < max && !choices.has(to)) choices.set(to, label);
   }
-  choices.set(max, "封顶");
+  choices.set(max, max < hand.cap ? "最高" : "封顶");
   const to = input == null ? min : Number(input);
   const valid = min > 0 && /^\d+$/.test(input ?? min) && Number.isSafeInteger(to) && to >= min && to <= max;
   return { min, max, paid, value: String(input ?? min), valid, extra: valid ? to - paid : 0,

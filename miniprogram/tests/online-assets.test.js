@@ -247,6 +247,20 @@ test("首次进桌从种子清单加载全部图集，重复筹码共用缓存�
   assert.equal(page.data.art.chip, first.chip);
 });
 
+test("封顶开牌橘猫首启可加载透明 PNG，下载成功后离线复用", async t => {
+  const { assets, downloads } = setup(t);
+  const key = "three-card/stop-cat.png";
+  const { width, height, data } = require("pngjs").PNG.sync.read(fs.readFileSync(miniAssetSource(key)));
+  assert.equal(width, height);
+  assert.equal(data[3], 0, "透明背景应露出原牌桌");
+  assert.ok(data[(Math.floor(height / 2) * width + Math.floor(width / 2)) * 4 + 3] > 200, "橘猫在桌心可见");
+  const local = await assets.loadAsset(key);
+  assert.match(local, /^wxfile:\/\/usr\//);
+  assert.deepEqual(downloads, [base + "three-card/stop-cat." + seed[key] + ".png"]);
+  wx.downloadFile = options => options.fail({ errMsg: "offline" });
+  assert.equal(await openClient().loadAsset(key), local);
+});
+
 test("老用户更新清单后直接进桌，首局配乐和播报使用新版，下载失败才复用旧缓存", async t => {
   const { assets } = setup(t);
   const music = "three-card/teahouse.mp3", speech = "three-card/say-call.mp3";
@@ -294,7 +308,7 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
   for (const [key, digest] of Object.entries(files)) {
     if (!/^(share-rewards|three-card|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
     assert.ok(seed[key], key);
-    if (key.endsWith(".mp3") || /^(share-rewards|avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
+    if (key.endsWith(".mp3") || /^(share-rewards|three-card|avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
@@ -307,10 +321,12 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
 test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单、网站首页和被截断的音频", async t => {
   const { createServer } = require("node:http");
   const { once } = require("node:events");
+  openClient(); // 发布脚本用首启摘要，不能沿用上个测试模拟的动态版本。
   const { verifyMedia } = require("../../scripts/verify-mini-media.cjs");
   const root = buildMedia(t);
   const types = { ".png": "image/png", ".jpg": "image/jpeg", ".mp3": "audio/mpeg" };
-  const names = new Set(["zombie", "gomoku", "xiangqi", "avatars", "points", "share-rewards"].flatMap(group =>
+  const groups = ["gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card"];
+  const names = new Set(groups.flatMap(group =>
     fs.readdirSync(path.join(root, group)).map(name => group + "/" + name)));
   const requests = new Set();
   let fault = "";
@@ -335,7 +351,7 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   await once(server, "listening");
   t.after(() => { server.close(); server.closeAllConnections(); });
   const verify = (group = "zombie") => verifyMedia(group, "http://127.0.0.1:" + server.address().port + "/miniprogram");
-  for (const group of ["gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards"]) {
+  for (const group of groups) {
     requests.clear();
     const wanted = [...names].filter(name => name.startsWith(group + "/") ||
       (["gomoku", "xiangqi"].includes(group) && /^avatars\/(cat|girl-braids)\./.test(name)) ||

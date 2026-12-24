@@ -57,6 +57,10 @@ type HoldemRules struct {
 }
 
 type HoldemView struct {
+	Match            *PointsMatch     `json:"match,omitempty"`
+	MatchID          int              `json:"matchId,omitempty"`
+	MatchPreview     bool             `json:"matchPreview,omitempty"`
+	HostName         string           `json:"hostName,omitempty"`
 	Preview          bool             `json:"-"`
 	ChatTargets      []string         `json:"-"`
 	MediaReset       bool             `json:"-"`
@@ -140,6 +144,7 @@ type HoldemHand struct {
 	FinishedAt    int64          `json:"finishedAt,omitempty"`
 }
 type HoldemPlayer struct {
+	Stack int `json:"stack,omitempty"`
 	BattleSeat
 	Hole       []string `json:"hole,omitempty"`
 	Kind       string   `json:"kind,omitempty"`
@@ -167,6 +172,7 @@ type HoldemEvent struct {
 	Auto      string `json:"auto,omitempty"`
 }
 type HoldemLegal struct {
+	ShortBy    int  `json:"shortBy,omitempty"`
 	Fold       bool `json:"fold"`
 	Check      bool `json:"check"`
 	CallBy     int  `json:"callBy"`
@@ -174,6 +180,7 @@ type HoldemLegal struct {
 	MaxRaiseTo int  `json:"maxRaiseTo"`
 }
 type HoldemTotal struct {
+	Balance int `json:"balance,omitempty"`
 	BattleSeat
 	FirstSeat int  `json:"firstSeat,omitempty"`
 	Rank      int  `json:"rank"`

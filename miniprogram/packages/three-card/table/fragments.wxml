@@ -172,6 +172,7 @@
     <view class="row-heading"><text class="heading">{{hand.result.winner}} 获胜</text><text class="sub">底池 {{hand.pot}} 分</text></view>
     <button class="link" bindtap="toggleResult" data-panel="history" aria-expanded="{{resultPanel === 'history'}}">{{resultPanel === 'history' ? '收起记录' : '给分记录'}}</button>
   </view>
+  <view wx:if="{{hand.autoShow}}" class="cap-result">{{hand.result.reason}}</view>
   <view class="result-row line" wx:for="{{hand.players}}" wx:key="id">
     <view class="who">
       <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
@@ -208,9 +209,10 @@
     <button class="link" bindtap="toggleResult" data-panel="receipt" aria-expanded="{{resultPanel === 'receipt'}}">{{resultPanel === 'receipt' ? '收起明细' : '计分明细'}}</button>
     <button wx:if="{{host && !hand.rematch}}" class="link" data-action="return" bindtap="action">返回房间 ›</button>
   </view>
+  <view wx:if="{{hand.autoShow && !resultPanel}}" class="tiny cap-tip">小赌怡情，量力而行</view>
   <view wx:if="{{resultPanel}}" class="section-detail">
     <block wx:if="{{resultPanel === 'receipt'}}">
-      <view class="sub">{{hand.result.reason}}</view>
+      <view class="sub" wx:if="{{!hand.autoShow}}">{{hand.result.reason}}</view>
       <view class="receipt">我的净分 {{hand.mine.netText}}
         <view class="tiny">投入 −{{hand.mine.paid}}　分池 +{{hand.mine.share}}<text wx:if="{{hand.result.awards.length}}">　喜钱 {{hand.mine.bonusText}}</text></view>
       </view>

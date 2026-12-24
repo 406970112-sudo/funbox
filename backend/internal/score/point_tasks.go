@@ -45,7 +45,7 @@ func (r *holdemRoom) recordTask(ctx context.Context, tx *sql.Tx) error {
 	}
 	var actors []string
 	for id := range active {
-		if m := r.People[id]; m != nil && !auto[id] && !m.Left && !m.Removed {
+		if m := r.People[id]; m != nil && !auto[id] && !m.Left && !m.Removed && (r.Match == nil || r.Match.Players[id].Exit != "leave") {
 			actors = append(actors, m.Actor)
 		}
 	}
@@ -75,7 +75,7 @@ func (r *battleRoom) recordTask(ctx context.Context, tx *sql.Tx, h BattleHand) e
 	}
 	var actors []string
 	for seat, p := range h.Players {
-		if !active[seat] || auto[seat] {
+		if !active[seat] || auto[seat] || r.Match != nil && r.Match.Players[p.ID].Exit == "leave" {
 			continue
 		}
 		// Members may have shifted upon settlement. Use immutable member IDs.

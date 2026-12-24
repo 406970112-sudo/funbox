@@ -118,16 +118,21 @@
           <button class="primary" open-type="share">分享给微信好友</button>
         </block>
         <block wx:elif="{{sheet === 'rules'}}">
-          <view class="rule-group" wx:for="{{rules}}" wx:for-item="group" wx:key="label">
+          <view class="rule-group" hidden="{{match && group.label === '喜钱与结算'}}" wx:for="{{rules}}" wx:for-item="group" wx:key="label">
             <button class="rule-toggle {{expandedRule === index ? 'rule-open' : ''}}" data-index="{{index}}"
               bindtap="toggleRule" aria-expanded="{{expandedRule === index}}" hover-class="fb-tap-row">
               <text>{{group.label}}{{group.betting ? ' · ' + activeRule.label : ''}}</text><view class="info-chevron" aria-hidden="true"/>
             </button>
             <view wx:if="{{expandedRule === index}}" class="rule-body">
               <block wx:if="{{group.betting}}">
-                <view wx:for="{{betRules}}" wx:key="id">{{item.label}}{{item.id === activeRule.id ? '（当前规则）' : ''}}　{{item.description}}</view>
+                <view wx:for="{{betRules}}" wx:key="id">{{item.label}}{{item.id === activeRule.id ? '（当前规则）' : ''}}　{{match && item.id === 'classic' ? '积分赛闷牌按整数跟注，看牌跟注为闷牌的 2 倍。' : item.description}}</view>
               </block>
-              <view wx:for="{{group.paragraphs}}" wx:key="*this">{{item}}</view>
+              <block wx:if="{{match && group.label === '开局与计时'}}">
+                <view>3～8 人全员准备后开赛，每人先投入 1 分。首局房主先行动，之后从上局赢家的下家起逆时针行动。</view>
+                <view>每回合 30 秒，超时弃牌。积分刚好够可跟注，不够只能弃牌。分配底池后仍有积分即可继续。</view>
+                <view>仅剩一人或打满 10 局结束，净输赢计入账户。主动退赛在本局结束后结算。</view>
+              </block>
+              <block wx:else><view wx:for="{{group.paragraphs}}" wx:key="*this">{{item}}</view></block>
             </view>
           </view>
         </block>
@@ -143,7 +148,8 @@
             <view class="sub" wx:if="{{price}}">加注后，闷牌跟 {{nextBlind}} 分，看牌跟 {{nextSeen}} 分</view>
           </block>
           <label wx:elif="{{hand.max - hand.cost > 10}}">自定义分数<input type="digit" maxlength="5" value="{{customPrice}}" placeholder="最多 {{hand.max}} 分" bindinput="customRaise" disabled="{{busy}}"/></label>
-          <view wx:if="{{customPrice && !price}}" class="warning">请填大于 {{hand.cost}} 且不超过 {{hand.max}} 的{{hand.mine.seen ? '整数' : '分数，最小单位为 0.5 分'}}</view>
+          <view wx:if="{{customPrice && !price}}" class="warning">请填大于 {{hand.cost}} 且不超过 {{hand.max}} 的{{match ? (hand.mine.seen ? '偶数' : '整数') : hand.mine.seen ? '整数' : '分数，最小单位为 0.5 分'}}</view>
+          <view wx:if="{{price === hand.max && !match}}" class="cap-hint">本次加注将封顶。从下家起最多再走 10 轮，届时自动开牌。</view>
         </block>
         <block wx:elif="{{sheet === 'propose'}}">
           <view class="line">发起后你将自动同意。全场同时收到表决，仍在局的玩家全部同意才开牌。</view>
@@ -211,7 +217,7 @@
             <button wx:if="{{previousHand && !hand.vote && !wait.viewer}}" class="link" data-sheet="previous" bindtap="open">上局结果 · 第 {{previousHand.number}} 局 ›</button>
           </view>
           <template is="score-list" data="{{scoreTab, totals, rounds, art, self, avatarUrl, avatarFallbackUrl, failedAvatars}}"/>
-          <button wx:if="{{rounds.length && host && !final}}" data-sheet="rate" bindtap="open" class="settle spaced">{{tpl.sections.result.title}}</button>
+          <button wx:if="{{!match && rounds.length && host && !final}}" data-sheet="rate" bindtap="open" class="settle spaced">{{tpl.sections.result.title}}</button>
         </block>
         <block wx:elif="{{sheet === 'person'}}">
           <view class="row heading">{{person.name}} · {{person.count}} 局<text>净分 {{person.netText}}</text></view>
@@ -268,7 +274,7 @@
         <button class="primary" bindtap="dismiss">{{previousHand.interrupted ? '回到房间' : '回到牌桌'}}</button>
       </view>
     </block>
-    <block wx:if="{{sheet === 'result' && !hand.rematch}}">
+    <block wx:if="{{sheet === 'result' && !match && !hand.rematch}}">
       <view wx:if="{{!host}}" class="wait-line sub">等待房主发起下一局</view>
       <view class="actions tray">
         <button wx:if="{{host}}" class="settle" data-sheet="rate" bindtap="open">{{tpl.sections.result.title}}</button>

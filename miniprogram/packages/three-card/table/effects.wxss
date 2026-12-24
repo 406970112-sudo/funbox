@@ -164,9 +164,9 @@
   0% {opacity:1;transform:perspective(500rpx) rotateY(0)}
   100% {opacity:0;transform:perspective(500rpx) rotateY(88deg)}
 }
-.flipping .face,.fx-pot .seat .face {--flip:70ms;animation:show-card calc(480ms * var(--pace)) calc(var(--flip) * var(--pace) - var(--lag)) ease-out both}
-.flipping .face:nth-child(2),.fx-pot .seat .face:nth-child(2) {--flip:185ms}
-.flipping .face:last-child,.fx-pot .seat .face:last-child {--flip:300ms}
+.flipping .face,.fx-pot:not(.cap-opened) .seat .face,.fx-reveal .seat .face {--flip:70ms;animation:show-card calc(480ms * var(--pace)) calc(var(--flip) * var(--pace) - var(--lag)) ease-out both}
+.flipping .face:nth-child(2),.fx-pot .seat .face:nth-child(2),.fx-reveal .seat .face:nth-child(2) {--flip:185ms}
+.flipping .face:last-child,.fx-pot .seat .face:last-child,.fx-reveal .seat .face:last-child {--flip:300ms}
 @keyframes show-card {0%{opacity:0;transform:perspective(500rpx) rotateY(-95deg)}45%{opacity:1;transform:translateY(-8%) rotateY(18deg)}}
 .battle:not(.motion-reduced) .tier-gold .hero-card {
   box-shadow:0 0 0 2rpx #fbbf24,0 0 20rpx #fbbf24b3,0 6rpx 16rpx #15337a33

@@ -23,6 +23,9 @@ func (r *battleRoom) maxBlind() float64 {
 	if r.BetRule == betTiered {
 		return floorTier(r.Cap)
 	}
+	if r.Match != nil {
+		return float64(r.Cap / 2)
+	}
 	return float64(r.Cap) / 2
 }
 

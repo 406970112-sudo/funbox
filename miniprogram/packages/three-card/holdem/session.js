@@ -1,3 +1,4 @@
+const { emptyMatch } = require("../shared/points-match");
 const { session, requestId, errorText } = require("../../../utils/battle-api");
 const { connectScoreRealtime } = require("../../../utils/score-realtime");
 const { saveRecentBattleRoom, clearRecentScoreRoom, getHostRoomPassword, saveHostRoomPassword, clearHostRoomPassword } = require("../../../utils/score-session");
@@ -127,6 +128,7 @@ const lifecycle = {
       busy: false,
     });
     this.timer = setInterval(() => this.tick(), 250);
+    if (this.data.matchMode && !this.room && !this.data.matchIntent) this.loadMatchBalance();
     if (this.pending) return this.retry();
     if (this.link) {
       if (!this.link.from || this.link.from !== this._tplPlacement) return this.switchMode({currentTarget:{dataset:{mode:"join"}}});
@@ -142,6 +144,7 @@ const lifecycle = {
     if (this.room && !this.room.final) return this.sync(true);
   },
   onHide() {
+    this.revealMatch();
     cancelTurnReminder(this);
     // 恢复时计时器先于同步结果启动，旧牌局只能更新显示，不能补震。
     this.resuming = !!this.room;
@@ -183,7 +186,7 @@ const lifecycle = {
     this.room = this.pending = this.resumeTarget = this.syncing = this.reading = this.historyID = null;
     this.refreshDue = false;
     const saved = this.api?.current() ? lastSeats(this.api) : [];
-    this.setData({ ...clean, ...this.resetTableChat(), recentSeats: saved, resumeCode: saved[0]?.code || "" });
+    this.setData({ ...clean, ...emptyMatch, matchStanding:null, matchRules:false, matchBalance:null, matchHeld:0, ...this.resetTableChat(), recentSeats: saved, resumeCode: saved[0]?.code || "" });
   },
   disconnect() {
     this.socket?.();
@@ -207,6 +210,7 @@ const lifecycle = {
     if (!room || room.final || !this.live()) return;
     this.updateProps();
     tickWaitNotice(this);
+    this.tickMatch();
     this.chat.guideTick();
     const now = Date.now() + this.offset;
     const { left, progress } = tableClock(room, now);
@@ -248,7 +252,7 @@ const lifecycle = {
             if (!departed(e)) throw e;
           }
           if (!this.live(seq)) return;
-          if (!prior || prior.left || prior.final) {
+          if (!prior || prior.left || prior.final || prior.match?.players[prior.matchId]?.settled) {
             remember(api, saved, true);
             const recentSeats = lastSeats(api);
             this.setData({ recentSeats, resumeCode: recentSeats[0]?.code || "" });
@@ -258,6 +262,7 @@ const lifecycle = {
         }
       }
       this.setData({ busy: false });
+      if (target.matchPreview) return this.previewMatch(target,{invite:link.invite});
       if (!target.preview && !(target.viewer && target.phase === "waiting")) {
         this.link = null;
         return this.receive(target, null, true);
@@ -360,6 +365,7 @@ const lifecycle = {
       const state = await this.api.send(command);
       if (!this.live(seq)) return false;
       this.pending = null;
+      if (state.matchPreview) return this.previewMatch(state,command);
       this.link = null;
       this.receive(state, command);
       if (action === "leaveAfterHand" && !state.left) toast("已预约离座，本手结束前可撤销");
@@ -381,6 +387,7 @@ const lifecycle = {
       }
       this.pending = null;
       if (gated(e)) return this.retryTemplate();
+      if (this.matchError(e,command)) return false;
       const message = e.code === "holdem_create_disabled" ? "暂不开放新房间" : errorText(e);
       if (r && departed(e)) this.refreshDue = true;
       if (e.statusCode === 409 || e.code === "score_not_your_turn") {
@@ -401,6 +408,7 @@ const lifecycle = {
   receive(state, command, full = false) {
     const old = this.room;
     if (old && (old.roomId !== state.roomId || state.version < old.version)) return;
+    if (this.finishMatch(state)) return;
     if (state.left) {
       this.resetRoom(true);
       toast(state.kicked ? "已被移出房间" : state.full ? "牌桌已满" : "已退出房间");
@@ -411,6 +419,7 @@ const lifecycle = {
     this.lastPull = Date.now();
     this.resumeTarget = null;
     const patch = { ...project(r), ...tableClock(r, r.now) };
+    this.applyMatch(r,patch);
     if (this.data.retryWrite && superseded(this.pending, r)) {
       this.pending = null;
       patch.retryWrite = false;
@@ -452,7 +461,7 @@ const lifecycle = {
       patch.pickedCount = Object.keys(picked).length;
     }
     if (newVote && (patch.vote.canReply || patch.host)) patch.sheet = "poll";
-    if (finished && !r.viewer && !r.rematch) {
+    if (finished && !r.match && !r.viewer && !r.rematch) {
       this.resultTimer = setTimeout(() => {
         if (this.live() && this.room?.phase === "handEnd" && this.room.hand.number === h.number &&
           !this.data.sheet && !this.data.chatOpen && !this.data.voicePanel) this.setData({sheet: "result"});

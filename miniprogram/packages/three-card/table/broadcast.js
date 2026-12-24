@@ -41,6 +41,16 @@ function announcements(hand, events, start, celebrate = true) {
   const list = [];
   for (let index = start; index < events.length; index++) {
     const event = events[index];
+    // 一条服务端事件分成两帧。先提示封顶，再公开牌面，最后由 pot 分池。
+    if (event.kind === "autoShow" && hand.ended) {
+      const key = hand.number + "-" + index;
+      const frame = { index, at: event.at || 0, pot: event.pot ?? hand.pot, seat: -1, foldSeat: -1, showdown: true };
+      list.push(
+        { ...frame, key, kind: "autoShow", duration: 2250 },
+        { ...frame, key: key + "-reveal", kind: "reveal", duration: 1680 },
+      );
+      continue;
+    }
     const action = actions[event.kind];
     const seat = event.kind === "pot" ? hand.winners[0] : event.kind === "deal" ? hand.dealer : event.seat;
     const player = hand.players[seat];
@@ -63,6 +73,7 @@ function announcements(hand, events, start, celebrate = true) {
       pot: event.pot ?? hand.pot,
       amount: amount || 0,
       kind,
+      showdown: kind === "pot" && hand.autoShow,
       seat,
       target,
       label,
@@ -100,7 +111,8 @@ class BroadcastQueue {
     if (item) {
       // 分池和喜钱同时写入。局末没有行动倒计时，每笔喜钱都从头播完，
       // 避免分池的 1870ms 把后面的动画都压缩至 35%。
-      const at = item.flare ? 0 : item.at;
+      // 连续开牌帧也共用最后一次行动的时间戳，必须留足读提示和看牌的时间。
+      const at = item.flare || item.showdown ? 0 : item.at;
       const start = Math.max(this.until || 0, at || 0);
       // Base compression on the event times, not the number of messages a
       // particular socket received. A batch and individual pushes then match.

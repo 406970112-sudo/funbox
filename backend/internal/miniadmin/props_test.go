@@ -17,7 +17,7 @@ func TestPropPricingLedger(t *testing.T) {
 	if err := s.BootstrapOwner(ctx, "owner"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Sign(ctx, "u", now); err != nil {
+	if _, err := s.AdminPoints(ctx, "owner", "u", &PointsAdjustment{RequestID: "seed", Amount: 10}); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := s.PropConfig(ctx)
@@ -182,7 +182,7 @@ func TestPropDeliveryFailureRestoresPoints(t *testing.T) {
 			if !shared {
 				expected = 3
 			}
-			if err != nil || w.Balance != 10 || len(w.History) != expected {
+			if err != nil || w.Balance != 20 || len(w.History) != expected {
 				t.Fatal(w, err)
 			}
 		})

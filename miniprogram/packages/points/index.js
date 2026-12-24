@@ -114,12 +114,13 @@ Page(withTemplate("account.points", {
       }, wallet.tasks.resetIn * 1000);
     }
     const pay = supportsPay();
-    const days = [10,10,10,10,10,10,30].map((value, i) => ({
+    const days = [20,20,20,20,20,20,60].map((value, i) => ({
       value, done: i < wallet.days, today: i === wallet.days - Number(wallet.signed),
     }));
     const history = wallet.history.map(h => ({
       ...h,
       label: h.propKind ? props.ledger(h) : h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
+        : h.source === "match-three-card" ? "炸金花积分赛" : h.source === "match-holdem" ? "德州扑克积分赛"
         : h.source === "task" ? h.taskLabel || "积分任务"
         : h.source === "share-new" ? "邀请新用户"
         : h.source === "share-existing" ? "邀请老用户"
@@ -208,7 +209,7 @@ Page(withTemplate("account.points", {
     const { day, items, batch } = wallet.tasks;
     const task = items.find(t => t.id === id);
     if (id !== "all" && !task?.claimable) {
-      if (task && !task.weekly && !task.claimed && wallet.tasks.dailyClaimed < wallet.tasks.dailyLimit) {
+      if (task && !task.weekly && !task.claimed && !(wallet.tasks.dailySlots >= 2) && wallet.tasks.dailyClaimed < wallet.tasks.dailyLimit) {
         this.pickTaskGame(id === "variety");
       }
       return;
@@ -236,7 +237,7 @@ Page(withTemplate("account.points", {
   openItem(e) { open("detail&id=" + e.currentTarget.dataset.id); },
   showRules() {
     wx.showModal({ title: "签到规则", showCancel: false,
-      content: "每天北京时间 0 点刷新。每轮前 6 天各领 10 积分，第 7 天领 30 积分，漏签保留进度。积分长期有效，与牌局记分独立。每款主题单独永久解锁。" });
+      content: "每天北京时间 0 点刷新。每轮前 6 天各领 20 积分，第 7 天领 60 积分，漏签保留进度。积分长期有效，可参加好友积分赛。每款主题单独永久解锁。" });
   },
   preview() {
     this.setData({ zoomed: !this.data.zoomed });

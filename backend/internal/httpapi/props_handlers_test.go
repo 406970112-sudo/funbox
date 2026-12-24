@@ -82,7 +82,7 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	c.ExpectedUsePrice = &one
 	for _, charged := range []int{1, 0} {
 		var result score.PropResult
-		if err := json.Unmarshal(post(c, true, 200), &result); err != nil || result.Balance != 9 || result.Charged != charged || len(result.Messages) != 1 || result.Messages[0].Seat != guest.Me {
+		if err := json.Unmarshal(post(c, true, 200), &result); err != nil || result.Balance != 19 || result.Charged != charged || len(result.Messages) != 1 || result.Messages[0].Seat != guest.Me {
 			t.Fatal(result, err)
 		}
 	}
@@ -99,7 +99,7 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	reply := score.BattleCommand{Action: "prop", RequestID: "counter", PropID: "heart", TargetSeat: &one, VoiceEpoch: guest.VoiceEpoch, Code: room.Code, ChatAfter: &rose.Sequence, ExpectedUsePrice: &zero, PropReplyTo: rose.Sequence}
 	for range 2 {
 		answer := scoreRequestJSON[score.PropResult](t, client, "POST", path, reply, token, 200)
-		if len(answer.Messages) != 1 || answer.Messages[0].ReplyTo != rose.Sequence || answer.Charged != 0 || answer.Balance != 9 {
+		if len(answer.Messages) != 1 || answer.Messages[0].ReplyTo != rose.Sequence || answer.Charged != 0 || answer.Balance != 19 {
 			t.Fatal(answer)
 		}
 	}
@@ -107,7 +107,7 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	reply.PropID = "shield"
 	scoreRequestJSON[map[string]any](t, client, "POST", path, reply, token, 409)
 	wallet, err := db.Wallet(ctx, registered.User.ID, time.Now())
-	if err != nil || wallet.Balance != 9 || len(wallet.History) != 2 {
+	if err != nil || wallet.Balance != 19 || len(wallet.History) != 2 {
 		t.Fatal(wallet, err)
 	}
 	unlock := root + "/miniprogram/props/unlock"

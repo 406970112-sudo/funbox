@@ -122,7 +122,7 @@ func insertAdjustment(ctx context.Context, tx *sql.Tx, operatorID, uid string, i
 		if err != nil {
 			return err
 		}
-		if wallet.Balance < in.Amount {
+		if wallet.Balance-wallet.Held < in.Amount {
 			return ErrInsufficient
 		}
 		if wallet.Balance != *in.ExpectedBalance {

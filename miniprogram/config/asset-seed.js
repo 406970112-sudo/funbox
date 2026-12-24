@@ -234,6 +234,7 @@ module.exports = {
   "three-card/say-yes.mp3": "04a1abb022c7d3dbb82780ae7f1033972aba56ed",
   "three-card/share.png": "e9008698165474ae2829b3a975391d896fbf82dd",
   "three-card/shocked-cat.png": "e40ae733afa3f1ab49d32ac62af220feedc485f7",
+  "three-card/stop-cat.png": "fccfbdfc156c3660ef75b721f23cc2367139407f",
   "three-card/tap.mp3": "fd43d9494e863da606566d5da17d491e94588c0f",
   "three-card/teahouse.mp3": "f6be3312d60392587ca08a7041e79eccd0ea0223",
   "three-card/turn-alarm.png": "8361e867117ca520ebc930b5e347df58c07c3613",

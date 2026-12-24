@@ -1,0 +1,118 @@
+/* 封顶后的轮次单独计数，顶部保留本局总轮数。 */
+.pot .cap-lap {
+  display:flex;align-items:center;gap:8rpx;white-space:nowrap;line-height:1.4;
+  font-size:clamp(11px,3vw,14px);font-weight:650;padding:5rpx 16rpx;pointer-events:auto;
+  box-shadow:0 3rpx 8rpx #0c285423;border:1px solid #fff9e3;
+}
+.pot .cap-lap text {font-size:1.08em;font-weight:800;font-variant-numeric:tabular-nums}
+.pot .cap-lap .info-chevron {height:6px;width:6px;border-color:currentColor;margin:0 3rpx;border-width:0 1.5px 1.5px 0}
+.pot .lap-9 {background:linear-gradient(#fff0b2,#ffd267);color:#773107}
+.pot .lap-10 {background:linear-gradient(#ffec9b,#ffc34a);color:#662f00}
+.stats .tiny.cap-last {font-size:clamp(11px,min(3vw,1.7vh),14px);color:#a44712;white-space:nowrap}
+.cap-hint,.cap-result {margin:12rpx 0;padding:14rpx 18rpx;border-radius:16rpx;font-size:25rpx;line-height:1.5}
+.cap-hint {background:#fff3d7;color:#814a0b}
+.cap-result {background:#edf4ff;color:#2a54a4}
+.cap-tip {text-align:center;margin-top:24rpx}
+
+/* 气泡、橘猫和开牌原因共用桌心的位置，不遮住头像和手牌。 */
+.board.cap-opening .pot {visibility:hidden}
+.cap-notice {
+  position:absolute;top:46.8%;left:50%;transform:translate(-50%,-50%);z-index:2;
+  width:1em;height:.96em;font-size:min(38.6vw,21.3vh);line-height:1;pointer-events:none;
+}
+.cap-notice::before {
+  content:"";position:absolute;inset:-24% -14% -18%;z-index:-1;
+  background:radial-gradient(ellipse closest-side,#52c3ffcc,#3398ff8c 61%,transparent);
+}
+.cap-callout {
+  position:absolute;left:15%;top:-2.4%;z-index:2;width:70%;padding:.062em .014em .068em .056em;
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+  border:.012em solid #fff;border-radius:.19em;transform:rotate(-6deg);transform-origin:50% 100%;
+  background:linear-gradient(#fff,#f0f7ff);
+  box-shadow:inset 0 -.019em #cbe4ff,0 .022em 0 #1246b0,0 .048em .05em #07327673;
+}
+.cap-callout text {color:#153b88;font-size:.146em;font-weight:900;letter-spacing:.02em}
+.cap-callout text:last-child {color:#ff8521;margin-right:-.45em}
+.cap-callout::after {
+  content:"";position:absolute;bottom:-.06em;right:34%;width:.13em;height:.1em;
+  clip-path:polygon(0 0,100% 0,80% 100%);background:#f4f9ff;
+}
+.cap-notice .stop-cat {
+  position:absolute;bottom:-2%;left:15%;display:block;width:70%;height:72.92%;
+  filter:drop-shadow(0 3px 3px #0a397547);transform-origin:50% 90%;
+}
+.cap-backs {width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.cap-backs view {width:36%;height:53%;border-radius:12%;transform:translateY(12%) rotate(-22deg)}
+.cap-backs view:nth-child(2) {transform:none;z-index:1;margin:0 -11%}
+.cap-backs view:last-child {transform:translateY(12%) rotate(22deg)}
+.cap-message {
+  position:absolute;left:50%;top:calc(100% + .3em);transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:.2em;white-space:nowrap;
+  font-size:clamp(14px,min(4.85vw,2.6vh),21px);font-weight:650;color:#f7fcff;
+  text-shadow:0 1px 2px #1033799e,0 0 6px #0b369656;
+}
+.cap-message::before {
+  content:"";position:absolute;inset:-35% -32%;z-index:-1;
+  background:radial-gradient(ellipse closest-side,#0e3f9f9e,#11469b79 46%,transparent);
+}
+.cap-kind {display:flex;align-items:center;gap:.6em;color:#fff1ad;font-weight:850;line-height:1.25}
+.cap-kind text {letter-spacing:.135em;padding-left:.135em}
+.cap-line {position:relative;width:1.58em;height:1px;background:linear-gradient(90deg,transparent,#ffe997)}
+.cap-line::after {
+  content:"";position:absolute;top:50%;right:0;width:.24em;height:.24em;
+  transform:translate(50%,-50%) rotate(45deg);background:#fff1b5;
+}
+.cap-line:last-child {transform:rotate(180deg)}
+.cap-reason {font-size:max(11.5px,.735em);font-weight:600;line-height:1.35;letter-spacing:.024em}
+.battle:not(.motion-reduced) .cap-opening .stop-cat {animation:cap-paw 1.16s ease-out both}
+.battle:not(.motion-reduced) .cap-opening .cap-callout {animation:cap-say .4s .12s cubic-bezier(.21,.8,.23,1.32) both}
+@keyframes cap-paw {
+  0% {opacity:0;transform:translateY(10%) scale(.72)}
+  34% {opacity:1;transform:scale(1.03)}
+  59% {transform:rotate(5deg)}
+  80% {transform:rotate(-3deg)}
+  100% {transform:none}
+}
+@keyframes cap-say {from{opacity:0;transform:scale(.25) rotate(-6deg)}}
+.battle:not(.motion-reduced) .cap-opening .fan {animation:cap-lift .46s cubic-bezier(.13,.7,.24,1.28) both}
+@keyframes cap-lift {from{transform:none}}
+.battle:not(.motion-reduced) .cap-opening .seat:not(.out) .fan {
+  transform:translate(calc(var(--in-x) * min(1.4vw,.8vh)),calc(var(--in-y) * 1.1vh)) scale(1.075);
+}
+.battle:not(.motion-reduced) .cap-opening.count-8 .seat:not(.out) .fan {
+  transform:translateX(calc(var(--in-x) * min(1.6vw,.92vh))) scale(1.03);
+}
+.battle:not(.motion-reduced) .cap-opening .my-hand:not(.out) .fan {transform:translateY(max(-2.9vh,-5.25vw)) scale(1.035)}
+.battle:not(.motion-reduced) .cap-opening.count-8 .my-hand:not(.out) .fan {transform:translateY(-1.4vh)}
+.cap-opening .fan .card {box-shadow:0 0 0 1px white,0 0 7px #a4eaff94,0 4px 6px #12397d50}
+
+/* 牌面已在分池前翻开。牌型移到头像角标，腾出手牌区域。 */
+.cap-opened .win-flag {top:var(--chip-y)}
+.cap-opened .seat .table-kind {
+  background:#fff;color:#173f8e;border:1px solid #d5e4ff;box-shadow:0 3rpx 8rpx #102d6e30;
+  font-weight:750;font-size:clamp(10px,min(3.1vw,1.8vh),14px);padding:1rpx 11rpx;line-height:1.36;
+}
+.cap-opened .seat .fan {--width:min(7.6vw,3.85vh);gap:min(.59vw,.38vh)}
+.cap-opened.count-7 .seat .fan,.cap-opened.count-8 .seat .fan {--width:min(6.75vw,3.14vh)}
+.cap-opened .seat .card.face {
+  flex-direction:column;width:var(--width);height:calc(var(--width) * 1.33);margin:0;
+  font-size:calc(var(--width) * .49);line-height:1.02;box-shadow:0 0 0 1rpx #c2ddff,0 3rpx 7rpx #17367055;
+}
+.cap-opened .seat .card.face:first-child {transform:translateY(3%) rotate(-5deg)}
+.cap-opened .seat .card.face:last-child {transform:translateY(3%) rotate(5deg)}
+.cap-opened .seat .face .rank {position:static;font-weight:800;letter-spacing:-.04em}
+.cap-opened .seat .rank view {display:none}
+.cap-opened .seat .card.face .suit {font-size:1.07em;transform:none}
+.cap-opened .my-hand .rank view {font-size:.64em}
+.cap-opened .my-hand .face .suit {font-size:1.58em;transform:translateY(19%)}
+.cap-opened .win-bounce .table-kind {color:#713909;background:linear-gradient(#fffef6,#ffe4a1);border-color:#fff3c3}
+@media(max-height:640px) {
+  /* 小屏七、八人桌右下角的玩家亮牌时，速发按钮留在手牌下方。 */
+  .has-cap-lap.count-7:not(.prop-dense),.has-cap-lap.count-8:not(.prop-dense) {--voice-bottom:4px}
+  .has-cap-lap.count-7:not(.prop-dense) .chat-quick-trigger,
+  .has-cap-lap.count-8:not(.prop-dense) .chat-quick-trigger {height:32px}
+  .pot .cap-lap {font-size:11px;padding:2rpx 10rpx}
+  .cap-notice {font-size:min(36vw,18.7vh)}
+  .cap-message {font-size:clamp(14px,min(4.65vw,2.47vh),17px);gap:.13em}
+  .cap-opened.count-8 .seat .fan {--width:min(6.25vw,3vh)}
+}

@@ -1,6 +1,9 @@
 const { getAccessToken, getStoredUser } = require("./auth");
 const { request } = require("./request");
 const messages = {
+  match_low: "至少需要 10 积分才能入场",
+  match_busy: "积分已锁定，请先完成当前积分赛",
+  match_started: "积分赛已开赛，不能再入场",
   score_not_found: "房间不存在或邀请已过期",
   score_room_full: "房间已满",
   score_rejoin_approval: "请先联系房主，在「成员管理」中允许你回房",

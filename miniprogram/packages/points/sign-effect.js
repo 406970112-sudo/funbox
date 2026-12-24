@@ -45,7 +45,7 @@ function stopSignEffect(page) {
   page.setData({ signGain: 0, signBalance: page.data.wallet.balance, stamped: false, flight: null });
 }
 
-function startSignEffect(page, token, fallback, taskOrigin) {
+function startSignEffect(page, token, fallback, taskOrigin, done) {
   const { signGain, wallet } = page.data;
   const timers = page.signTimers = [];
   const current = () => page.signTimers === timers && page.live(token);
@@ -81,7 +81,7 @@ function startSignEffect(page, token, fallback, taskOrigin) {
         const received = Math.round(signGain * (i + 1) / flight.coins.length);
         later(first + i * gap + 50, () => page.setData({ signBalance: wallet.balance - signGain + received }));
       });
-      later(last + 700, () => stopSignEffect(page));
+      later(last + 700, () => { stopSignEffect(page); done?.(); });
     });
   });
 }

@@ -161,6 +161,9 @@ func (r *holdemRoom) persist(ctx context.Context, tx *sql.Tx, before holdemCheck
 	if net != 0 {
 		return ErrBalancesNotZero
 	}
+	if err := r.saveMatch(ctx, tx, at); err != nil {
+		return err
+	}
 	raw, err := json.Marshal(r)
 	if err != nil {
 		return err

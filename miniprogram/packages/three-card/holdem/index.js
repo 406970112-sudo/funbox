@@ -1,3 +1,4 @@
+const { matchMethods, matchData } = require("../shared/points-match");
 const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData } = require("../../../utils/theme");
@@ -15,10 +16,10 @@ const { assetUrl } = require("../../../utils/online-assets");
 const dataOf = e => e.currentTarget.dataset;
 const validName = s => s?.trim() && Array.from(s.trim()).length <= 32;
 Page(withTemplate("game.holdem", {
-  ...roomCreateMethods, ...memberMethods, ...chatMethods, ...inviteMethods(invitePath),
+  ...roomCreateMethods, ...memberMethods, ...matchMethods, ...chatMethods, ...inviteMethods(invitePath),
   ...mediaMethods, ...lifecycle, ...recordMethods,
   data: {
-    ...getInitialPageThemeData(), ...chatData, ...clean, holdem: true, tab: "create", art: {},
+    ...getInitialPageThemeData(), ...chatData, ...matchData, ...clean, holdem: true, tab: "create", art: {},
     voice: { speaking: {}, count: 0, list: [] }, banners: [], voiceHint: "", voiceGuide: false, draft: newDraft(),
     sizes: [2, 3, 4, 5, 6], capOptions: [10, 20, 50, 100], blinds: [2, 4, 10], seconds: [0, 30, 60],
     sheetTitles: { manual: "输入房间码", qr: "邀请好友", options: "盲注与计时", rules: "玩法规则",
@@ -58,9 +59,9 @@ Page(withTemplate("game.holdem", {
   },
   create() {
     const { name, title, password, cap, limit, turnSeconds, bigBlind } = this.data.draft;
-    if (!validName(name)) return toast("请先填写我的昵称");
+    if ((!this.data.matchMode || this.api.token) && !validName(name)) return toast("请先填写我的昵称");
     if (!title.trim() || !/^\d{4,6}$/.test(password)) return toast("请检查房间名称和密码");
-    return this.send("create", { name: name.trim(), title: title.trim(), password, cap, limit, turnSeconds, bigBlind });
+    return this.createGame({ name: name.trim(), title: title.trim(), password, cap, limit, turnSeconds, bigBlind });
   },
   manual() {
     const { name, code, joinPassword } = this.data.draft;
@@ -86,7 +87,7 @@ Page(withTemplate("game.holdem", {
     const r = this.room;
     const invite = this.data.canInvite && !r?.final && r?.invite;
     return {
-      title: invite ? "来「" + r.title + "」打德州，" + (r.hand ? "旁观并候补下一手" : "点击加入房间") : "约上好友，来局德州扑克",
+      title: invite ? "来「" + r.title + "」打德州，" + (r.match ? "点击加入积分赛" : r.hand ? "旁观并候补下一手" : "点击加入房间") : "约上好友，来局德州扑克",
       path: invite ? invitePath(invite, this._tplPlacement) : PAGE + "?from=" + this._tplPlacement,
       imageUrl: this.data.art.share || assetUrl("holdem/share.png"),
     };
@@ -145,6 +146,7 @@ Page(withTemplate("game.holdem", {
     return this.openSheet(dataOf(e).sheet, dataOf(e).i);
   },
   openSheet(sheet, i) {
+    if (sheet === "scores" && this.data.match) return this.showMatchScore();
     if (this.data.busy) return;
     if (sheet === "rate" && !this.data.canSettle) return;
     this.reading = null;

@@ -1,3 +1,4 @@
+@import "../shared/points-match.wxss";
 @import "/templates/prop-cue.wxss";
 @import "/templates/prop-icon.wxss";
 @import "../../../templates/score-entry.wxss";
@@ -9,6 +10,7 @@
 @import "./chat.wxss";
 @import "./lobby-chat.wxss";
 @import "./countdown.wxss";
+@import "./cap.wxss";
 @import "./peek.wxss";
 @import "./config.wxss";
 

@@ -12,7 +12,10 @@ func (r *holdemRoom) statement(final bool) *HoldemStatement {
 	f := &HoldemStatement{Completed: r.Completed}
 	for id, m := range r.People {
 		row := m.HoldemTotal
-		row.Left = !slices.Contains(r.Seats, id)
+		row.Left = !slices.Contains(r.Seats, id) || r.Match.exited(id)
+		if r.Match != nil {
+			row.Balance = r.Match.stack(id)
+		}
 		if row.Count == 0 && (row.Left || final) {
 			continue
 		}
@@ -25,6 +28,12 @@ func (r *holdemRoom) statement(final bool) *HoldemStatement {
 			}
 			return -1
 		}
+		if r.Match != nil {
+			if a.Balance != b.Balance {
+				return b.Balance - a.Balance
+			}
+			return r.People[a.ID].FirstSeat - r.People[b.ID].FirstSeat
+		}
 		if a.TotalNet != b.TotalNet {
 			return b.TotalNet - a.TotalNet
 		}
@@ -36,7 +45,8 @@ func (r *holdemRoom) statement(final bool) *HoldemStatement {
 			continue
 		}
 		p.Rank = i + 1
-		if i > 0 && f.Rows[i-1].TotalNet == p.TotalNet {
+		if i > 0 && (r.Match == nil && f.Rows[i-1].TotalNet == p.TotalNet ||
+			r.Match != nil && f.Rows[i-1].Balance == p.Balance) {
 			p.Rank = f.Rows[i-1].Rank
 		}
 	}
@@ -53,7 +63,7 @@ func (r *holdemRoom) mediaSeat(actor string) (BattleVoiceSeat, error) {
 func (r *holdemRoom) chatSeat(actor string) (BattleVoiceSeat, error) {
 	id := r.id(actor)
 	i := slices.Index(r.Seats, id)
-	if i < 0 || r.terminal() || slices.Contains(r.Leaving, id) {
+	if i < 0 || r.terminal() || r.Match.exited(id) || slices.Contains(r.Leaving, id) {
 		return BattleVoiceSeat{}, ErrForbidden
 	}
 	return BattleVoiceSeat{Index: i, Epoch: r.Epoch, MemberID: id, Revision: r.People[id].MediaRevision}, nil
@@ -122,6 +132,17 @@ func (r *holdemRoom) view(actor string, now int64) HoldemView {
 	me := slices.Index(r.Seats, id)
 	v := HoldemView{RoomID: r.ID, Code: r.Code, Version: r.Version, Now: now, Me: -1}
 	m := r.People[id]
+	if r.Match != nil && r.Match.Players[id] != nil {
+		v.Match = r.Match
+		v.MatchID = id
+		if r.Match.exited(id) {
+			v.Title = r.Title
+			v.MemberID = id
+			v.Phase = "settled"
+			v.Completed = r.Completed
+			return v
+		}
+	}
 	if r.Phase == "closed" || m == nil || (me < 0 && !slices.Contains(r.Watchers, id)) || (r.Final != nil && (me < 0 || m.Count == 0)) {
 		v.Left = true
 		if m != nil {

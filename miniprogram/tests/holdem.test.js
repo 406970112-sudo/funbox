@@ -981,3 +981,32 @@ test("德州等待页沿用文字开关、快捷语和表情，准备不打断�
   assert.equal(d.chatMeta[2].phraseId, 32);
   assert.equal(d.chatPreview, null);
 });
+
+test("积分赛按不可变成员编号显示可用积分，破产玩家离席，剩余分相同并列第一", t => {
+  const {page} = mount(t);
+  const r = room(3);
+  r.matchId=1;
+  r.match={players:{1:{id:1,name:"甲",initial:68,balance:68},2:{id:2,name:"乙",initial:80,balance:80},
+    3:{id:3,name:"丙",initial:12,balance:12}},completed:0};
+  page.receive(r);
+  assert.equal(page.data.matchLeft[1],66);
+  assert.equal(page.data.matchLeft[3],4);
+  assert.equal(page.data.canSettle,false);
+  page.data.reduced=true;
+  const players=Object.fromEntries(Object.values(r.match.players).map(p=>[p.id,
+    {...p,settled:true,balance:p.id===3?0:80,exit:p.id===3?"out":"",exitHand:10}]));
+  page.receive({...r,version:r.version+1,hand:null,match:{players,done:true,completed:10}});
+  assert.equal(page.room,null);
+  assert.equal(page.data.mode,"matchResult");
+  assert.deepEqual(page.data.matchResult.rows.map(p=>p.rank),[1,1,3]);
+  assert.equal(page.data.matchResult.mine.net,"+12");
+  assert.equal(page.data.matchResult.rows[2].exit,"out");
+  page.closeMatchResult();
+  assert.equal(page.data.mode,"entry");
+});
+
+test("积分赛待补积分不足时德州不显示可过牌", () => {
+  const r=room(2);
+  r.hand.legal={shortBy:1,callBy:0,fold:true};
+  assert.match(project(r).hand.extra,/仅可弃牌/);
+});

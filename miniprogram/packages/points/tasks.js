@@ -12,7 +12,7 @@ const games = [
 function taskView(progress) {
   if (!progress) return null;
   const { dailyClaimed, dailyLimit, weekClaimed, weekLimit, pending } = progress;
-  const full = dailyClaimed >= dailyLimit;
+  const full = progress.dailySlots >= 2 || dailyClaimed >= dailyLimit;
   const weekFull = weekClaimed >= weekLimit;
   const rows = progress.items.map(task => {
     const { id, weekly, claimed, claimable, current, target } = task;

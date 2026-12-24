@@ -1,3 +1,4 @@
+const { matchMethods, matchData, emptyMatch } = require("../shared/points-match");
 const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { defaults } = require("../../../utils/template-contract");
@@ -38,7 +39,7 @@ const emptyResult = { previousHand: null, resultPanel: "", exitPoll: 0 };
 function previousResult(hand) {
   // 只复用本机刚才收到的可见牌面。战绩不补牌，上一局的邀请也不能再次操作。
   const { number, pot, players, mine, events, result: { winner, reason, awards, transfers } } = hand;
-  return { number, pot, players, mine, events, result: { winner, reason, awards, transfers } };
+  return { number, pot, players, mine, events, autoShow: hand.autoShow, result: { winner, reason, awards, transfers } };
 }
 function interruptedResult(hand, members) {
   // 退出、超时等均可能直接返回大厅。按成员 ID 核对，不能用重排后的座位推断谁离开了。
@@ -84,9 +85,9 @@ Page(
     ...configMethods,
     ...chatMethods,
     ...peekMethods,
-    ...memberMethods,
+    ...memberMethods, ...matchMethods,
     data: {
-      ...chatData,
+      ...chatData, ...matchData,
       ...emptyConfig,
       ...emptyWait,
       lookFlash: null,
@@ -139,21 +140,23 @@ Page(
           betting: true,
           paragraphs: [
             "单次封顶可填 2～999 的整数，切换规则不改变封顶。档位跟注取不超过封顶的最高档。例如封顶 16 分，最高可闷 6 分、看牌跟 15 分。",
-            "点跟注直接投入所示分数。加注选择本次投入的总分并确认。达到最高档后不能再加注。",
+            "点跟注直接投入所示分数。加注选择本次投入的总分并确认。封顶后不能再加注，仍可跟注、看牌、比牌或弃牌。",
+            "封顶后最多再走 10 轮。从封顶者的下家开始，每位在局玩家行动一次算一轮。开局即封顶时，从首位玩家开始计数。",
+            "看牌和表决不算行动，已出局的玩家直接跳过。第 10 轮走完，仍在局的玩家自动亮牌比大小，无需表决，不再扣分。",
           ],
         },
         {
           label: "比牌",
           paragraphs: [
             "第二轮起，点「比牌」或对手头像选人。只剩一位对手时自动选中。确认后按跟注分数扣分，取消不扣分。对手不能拒绝，同牌时发起人负。只结束发起方回合。",
-            "首轮走完且达到最高档后，轮到你时可在「更多」中申请全场比牌。每回合限一次，所有在局玩家同意才开牌。拒绝或表决超时继续原回合。",
+            "首轮走完且封顶后，轮到你时可在「更多」中申请提前全场比牌。每回合限一次，全员同意即开牌。拒绝或表决超时继续原回合。封顶后的第 10 轮不再接受申请。",
           ],
         },
         {
           label: "喜钱与结算",
           paragraphs: [
             "首轮闷牌跟注或加注一次就有喜钱资格，之后看牌仍保留资格。喜钱按房主设置的封顶分数计算。局末 AAA 每人给封顶的两倍，普通豹子给封顶，顺金给一半。输牌或之后弃牌仍可领取，开局时其他所有人都要给。",
-            "不限轮数。剩一人或全场同意比牌后结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
+            "只剩一人、全场同意比牌或封顶后满 10 轮时结算。并列赢家平分底池，余分按座次分配。仅供好友娱乐记分。",
             "连续 10 分钟无人操作，房间自动解散，已完成的牌局按 1 分 1 金币结算。登录玩家可在「我的 → 最近战绩 → 游戏」查看全桌结算。",
           ],
         },
@@ -242,7 +245,7 @@ Page(
         this.setData({
           ...this.resetTableChat(),
           ...emptyWait,
-          ...emptyConfig,
+          ...emptyConfig, ...emptyMatch, matchBalance:null, matchHeld:0,
           lookFlash: null, lookChecking: false,
           mode: "entry",
           sheet: "",
@@ -283,6 +286,7 @@ Page(
         "draft.name": this.data.draft.name || api.username,
       });
       this.clock = setInterval(() => this.tick(), 250);
+      if (this.data.matchMode && !this.room && !this.data.matchIntent) this.loadMatchBalance();
       // If the host ended the invitation while we were away, we still need lobby updates.
       if (this.pending?.action === "leave" || this.pending?.action === "configure") this.subscribe();
       if (this.pending) return this.send(this.pending.action, this.pending);
@@ -298,6 +302,7 @@ Page(
       }
     },
     onHide() {
+      this.revealMatch();
       cancelTurnReminder(this);
       this.resetPeek();
       this.hideProps();
@@ -329,6 +334,7 @@ Page(
       });
     },
     onUnload() {
+      clearTimeout(this.matchTimer);
       cancelTurnReminder(this);
       this.resetPeek();
       this.hideProps();
@@ -374,6 +380,7 @@ Page(
       if (!this.live() || !this.room || this.room.final) return;
       this.updateProps();
       tickWaitNotice(this);
+      this.tickMatch();
       const flash = this.data.lookFlash;
       const now = Date.now() + this.offset;
       if (flash && flash.until <= now) this.setData({ lookFlash: lookFrame(this.data.hand, flash, [], now) });
@@ -484,6 +491,7 @@ Page(
       try {
         const data = await this.api.send(command);
         if (!this.live(seq)) return;
+        if (data.matchPreview) return this.previewMatch(data,command);
         if (rematchExit && data.left) return this.clearRoom(command.code, true);
         // A guest's seat lookup can itself expire a rematch. Keep the invite
         // so the guest can submit a nickname through the regular join flow.
@@ -506,6 +514,7 @@ Page(
       } catch (e) {
         if (!this.live(seq)) return;
         if (gateError(e)) return this.retryTemplate();
+        if (this.matchError(e,command)) return;
         if (rematchExit && e.code === "score_action_forbidden") return this.clearRoom(command.code, true);
         if (
           command.invite &&
@@ -534,7 +543,7 @@ Page(
         // A lost look receipt may mean the server has already changed our price.
         if (e.isNetworkError && action === "look") this.setData({ lookChecking: true });
         this.setData({ error: errorText(e), retryInvite: !!this.pending?.invite });
-        if (this.room) {
+        if (this.room || command.pointsMatch) {
           toast(errorText(e));
           this.dirty = true;
         } else if (e.code === "score_not_found" && command.code === this.data.resumeCode) this.clearRoom();
@@ -548,6 +557,7 @@ Page(
     },
     receive(room, command) {
       if (this.room?.code === room.code && room.version < this.room.version) return;
+      if (this.finishMatch(room)) return;
       // A sync can arrive before the save response or recover a lost response.
       if (!command && this.pending?.action === "configure" && room.passwordVersion === this.pending.requestId) {
         command = this.pending;
@@ -587,6 +597,7 @@ Page(
       const prev = old?.hand,
         h = room.hand;
       const patch = project(room);
+      this.applyMatch(room,patch);
       patch.memberList = battleRoster(room, patch);
       const first = !old || old.code !== room.code;
       const waitOnly = !first && room.waitBase > 0 && old.version >= room.waitBase;
@@ -650,7 +661,8 @@ Page(
       }
       const celebrate = !this.data.motionClass && h?.turn === -1 && shouldCelebrate();
       const recent = (n) => !resuming || (n.at && room.now - n.at < n.duration);
-      let notices = !first && h && !room.final
+      // 后台错过开牌时直接恢复本局结果，避免只回放同一时间戳下的部分开牌帧。
+      let notices = !first && h && !room.final && !(resuming && patch.hand.autoShow)
         ? announcements(patch.hand, h.events, newHand ? 0 : prev.events.length, celebrate).filter(recent)
         : [];
       const looks = notices.filter(n => n.kind === "look" && !resuming && (!n.at || room.now - n.at < n.duration));
@@ -684,7 +696,7 @@ Page(
       if (newHand) this.audio?.clearActions();
       updateTurnReminder(this, patch.left, changedTurn, resuming);
       if (resetBroadcasts || room.rematch) this.deferredResult = "";
-      if (!room.final && !wait.viewer && h?.turn === -1 && (newHand || prev?.turn !== -1)) {
+      if (!room.match && !room.final && !wait.viewer && h?.turn === -1 && (newHand || prev?.turn !== -1)) {
         // Let all clients see the verdict and the pot travel before the sheet.
         const pending = notices.some((item) => item.duel || item.kind === "pot" || item.kind === "bonus");
         this.deferredResult = !room.rematch && pending ? "result" : "";
@@ -841,6 +853,7 @@ Page(
       this.link = null;
       if (wx.getStorageSync(this.api.storage)?.code === code) wx.setStorageSync(this.api.storage, {});
       const reset = () => this.setData({
+        ...emptyMatch, matchStanding:null, matchRules:false,
         ...this.resetTableChat(),
         ...emptyWait,
         ...emptyConfig,
@@ -934,18 +947,18 @@ Page(
     },
     beginInvite() {
       const invite = this.link.invite;
-      const restore = !this.api.token && !!this.data.resumeCode;
+
       this.setData({
         tab: "join",
         inviteName: "",
         error: "",
         retryInvite: false,
-        inviteStep: this.api.token || restore ? "opening" : "name",
+        inviteStep: "opening",
       });
       // Only the server supplies the signed-in profile name. Guests can look
       // up an existing seat, but must submit a nickname to create a new one.
       if (this.api.token) return this.send("join", { invite });
-      if (restore) return this.send("sync", { invite });
+      return this.send("sync", { invite });
     },
     editInviteName(e) {
       this.setData({ inviteName: e.detail.value, error: "" });
@@ -961,10 +974,10 @@ Page(
     },
     create() {
       const { name, title, limit, betRule, cap, password } = this.data.draft;
-      if (!validName(name) || !title.trim()) return toast("请填写房间名和昵称");
+      if (!title.trim() || ((!this.data.matchMode || this.api.token) && !validName(name))) return toast("请填写房间名和昵称");
       if (!/^\d{4,6}$/.test(password)) return toast("密码为 4～6 位数字");
       if (!Number.isInteger(+cap) || cap < 2 || cap > 999) return toast("封顶为 2～999 的整数");
-      return this.send("create", {
+      return this.createGame({
         name: name.trim(),
         title,
         limit,
@@ -996,11 +1009,11 @@ Page(
     },
     onShareAppMessage() {
       const r = this.room;
-      const watching = r?.me === 0 && r.hand?.number && r.members.length + (r.nextSeats?.length || 0) < r.limit && !r.final;
+      const watching = r?.me === 0 && !r.match && r.hand?.number && r.members.length + (r.nextSeats?.length || 0) < r.limit && !r.final;
       const invite = watching ? r.invite : lobbyInvite(r);
       return {
         title: "来【你的功能盒】玩炸金花，" +
-          (invite ? (watching ? "点击候补下一局「" : "点击免密加入「") + r.title + "」" : "约上好友在线对战、自动记分"),
+          (invite ? (r.match ? "点击加入积分赛「" : watching ? "点击候补下一局「" : "点击免密加入「") + r.title + "」" : "约上好友在线对战、自动记分"),
         path: invite
           ? invitePath(invite, this._tplPlacement)
           : "/packages/three-card/table/index?from=" + this._tplPlacement,
@@ -1056,6 +1069,7 @@ Page(
       if (this.propInterrupted) return;
       const { hand, wait, previousHand } = this.data;
       const sheet = dataset(e).sheet;
+      if (sheet === "scores" && this.data.match) return this.showMatchScore();
       if (sheet === "result" && (!hand?.ended || wait.viewer)) return;
       if (sheet === "previous" && (!previousHand || !hand || hand.ended || hand.vote || wait.viewer)) return;
       if (sheet === "poll" && !hand?.vote && !wait?.invitedMe) return;
@@ -1079,7 +1093,7 @@ Page(
       if (this.data.mode === "table") this.tapTable();
       const update = { sheet, moreOpen: false, chatQuickOpen: false, waitFlash: null };
       if (sheet === "rules") {
-        update.expandedRule = 0;
+        update.expandedRule = dataset(e).cap ? this.data.rules.findIndex(rule => rule.betting) : 0;
         update.activeRule = ruleFor((this.room || this.data.draft).betRule);
       }
       if (sheet === "scores") update.scoreTab = "players";

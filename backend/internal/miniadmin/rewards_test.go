@@ -54,18 +54,23 @@ func TestDailyRewards(t *testing.T) {
 		}
 	}
 	now = now.Add(10*24*time.Hour + time.Minute)
-	check(now, 90, 7, true)
+	check(now, 180, 7, true)
 	if err := s.Redeem(ctx, "u", "role-unknown", now); !errors.Is(err, ErrThemeInvalid) {
 		t.Fatal(err)
 	}
 	if err := s.Redeem(ctx, "u", "role-tanjiro", now); err != nil {
 		t.Fatal(err)
 	}
+	for _, theme := range []string{"role-zenitsu", "role-inosuke"} {
+		if err := s.Redeem(ctx, "u", theme, now); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := s.Redeem(ctx, "u", "role-giyu", now); !errors.Is(err, ErrInsufficient) {
 		t.Fatal(err)
 	}
 	now = now.Add(24 * time.Hour)
-	check(now, 40, 0, false)
+	check(now, 30, 0, false)
 	if _, err := s.Sign(ctx, "u", now); err != nil {
 		t.Fatal(err)
 	}
@@ -96,11 +101,11 @@ func TestConcurrentTopUpsPreserveSignProgress(t *testing.T) {
 	}
 	wg.Wait()
 	w, err := s.Wallet(ctx, "u", now)
-	if err != nil || w.Balance != 110 || w.Days != 6 || w.Reward != 30 || w.Signed ||
+	if err != nil || w.Balance != 170 || w.Days != 6 || w.Reward != 60 || w.Signed ||
 		len(w.History) != 8 || w.History[0].Source != "admin" || w.History[1].Source != "admin" {
 		t.Fatal(w, err)
 	}
-	if gain, err := s.Sign(ctx, "u", now); err != nil || gain != 30 {
+	if gain, err := s.Sign(ctx, "u", now); err != nil || gain != 60 {
 		t.Fatal(gain, err)
 	}
 }
@@ -218,7 +223,7 @@ func TestAddGuideOnceAcrossSessionsAndPlacements(t *testing.T) {
 	total := 0
 	for i := 0; i < n; i++ {
 		r := <-results
-		if !r.Claimed || (r.Gain != 0 && (r.Gain != 500 || r.Balance != 535)) {
+		if !r.Claimed || (r.Gain != 0 && (r.Gain != 500 || r.Balance != 545)) {
 			t.Error(r)
 		}
 		total += r.Gain
@@ -233,20 +238,58 @@ func TestAddGuideOnceAcrossSessionsAndPlacements(t *testing.T) {
 	}
 	topUp("after")
 	w, err := s.Wallet(ctx, "u", now)
-	if err != nil || w.Balance != 560 || len(w.History) != 4 || w.History[1].Source != "add-guide" ||
-		w.History[1].Delta != 500 || w.Days != 1 || !w.Signed || w.Reward != 10 {
+	if err != nil || w.Balance != 570 || len(w.History) != 4 || w.History[1].Source != "add-guide" ||
+		w.History[1].Delta != 500 || w.Days != 1 || !w.Signed || w.Reward != 20 {
 		t.Fatal(w, err)
 	}
 	l, err := s.AdminPointsLedger(ctx, "owner", "u", "", 0, 100)
-	if err != nil || len(l.Entries) != 4 || l.Entries[1].Source != "add-guide" || l.Entries[1].Balance != 535 ||
-		l.Entries[1].OperatorID != "" || l.Entries[1].Reason != "" || l.Entries[2].Balance != 35 {
+	if err != nil || len(l.Entries) != 4 || l.Entries[1].Source != "add-guide" || l.Entries[1].Balance != 545 ||
+		l.Entries[1].OperatorID != "" || l.Entries[1].Reason != "" || l.Entries[2].Balance != 45 {
 		t.Fatal(l, err)
 	}
 	l, err = s.AdminPointsLedger(ctx, "owner", "u", "admin", 0, 100)
-	if err != nil || len(l.Entries) != 2 || l.Entries[0].Balance != 560 {
+	if err != nil || len(l.Entries) != 2 || l.Entries[0].Balance != 570 {
 		t.Fatal(l, err)
 	}
 	if err := s.Redeem(ctx, "u", "role-giyu", now); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLegacyPointAmountsAndClaimSlots(t *testing.T) {
+	s := rewardsStore(t)
+	// Emulate the old checks before reopening the same database twice.
+	_, err := s.db.Exec(`DROP VIEW mini_points_ledger; DROP TABLE mini_points; DROP TABLE mini_task_claims;
+ CREATE TABLE mini_points(id INTEGER PRIMARY KEY,user_id TEXT,day TEXT,theme TEXT,delta INTEGER CHECK(delta IN (10,30,-10,-50)),created INTEGER);
+ INSERT INTO mini_points VALUES(91,'u','2026-02-15',NULL,10,123);
+ CREATE TABLE mini_task_claims(id INTEGER PRIMARY KEY,user_id TEXT,period TEXT,task TEXT,slot INTEGER,amount INTEGER CHECK(amount IN(10,20)),created INTEGER,after_point_id INTEGER,after_topup_id INTEGER,after_guide INTEGER);
+ INSERT INTO mini_task_claims VALUES(12,'u','2026-02-16','first',1,10,124,91,0,0);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if s, err = Open(s.db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Date(2026, 2, 16, 10, 0, 0, 0, beijing)
+	ctx := context.Background()
+	taskGames(t, s, now, "gomoku", "xiangqi", "three-card")
+	w, err := s.Wallet(ctx, "u", now)
+	if err != nil || w.Balance != 20 || w.Tasks.DailySlots != 1 || w.Tasks.Pending != 20 || w.Tasks.DailyClaimed != 10 || w.Tasks.WeekLimit != 360 {
+		t.Fatal(w, err)
+	}
+	if n, err := s.ClaimTasks(ctx, "u", w.Tasks.Day, []string{"three"}, now); err != nil || n != 20 {
+		t.Fatal(n, err)
+	}
+	if _, err := s.ClaimTasks(ctx, "u", w.Tasks.Day, []string{"variety"}, now); !errors.Is(err, ErrTaskLocked) {
+		t.Fatal(err)
+	}
+	if n, err := s.Sign(ctx, "u", now); err != nil || n != 20 {
+		t.Fatal(n, err)
+	}
+	w, err = s.Wallet(ctx, "u", now)
+	if err != nil || w.Balance != 60 || w.Tasks.DailySlots != 2 || w.Tasks.Pending != 0 || w.Tasks.DailyClaimed != 30 || w.Days != 2 {
+		t.Fatal(w, err)
 	}
 }

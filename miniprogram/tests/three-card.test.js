@@ -225,7 +225,7 @@ test("牌桌顶栏可直达战绩，更多菜单单独展开，打开详情后�
   assert.deepEqual([...menu.matchAll(/data-prop="(\w+)"/g)].map(m => m[1]), ["muted"]);
   assert.doesNotMatch(menu, /toggleAudio|editProps|voiceRoom/);
   assert.match(menu, /wx:if="{{hand.canVote && left}}" class="menu-link" data-sheet="propose"/);
-  assert.match(menu, /<button wx:if="{{host}}"[^>]*data-sheet="rate"/);
+  assert.match(menu, /<button wx:if="{{host && !match}}"[^>]*data-sheet="rate"/);
   const open = sheet => {
     page.open({ currentTarget: { dataset: { sheet } } });
     assert.equal(page.data.sheet, sheet);
@@ -2247,6 +2247,7 @@ test("邀请不会替游客起名，空白或重名不入座，改名后沿用�
   const sent = [];
   page.api.send = async (cmd) => {
     sent.push(cmd);
+    if (cmd.action === "sync") throw { code:"score_action_forbidden" };
     if (cmd.name === "小满") throw { code: "score_nickname_conflict" };
     const r = game(3, 1);
     r.hand = null;
@@ -2254,7 +2255,8 @@ test("邀请不会替游客起名，空白或重名不入座，改名后沿用�
     return r;
   };
   page.data.draft.name = "旧房间昵称";
-  page.beginInvite();
+  await page.beginInvite();
+  assert.equal(sent.shift().action, "sync");
   assert.equal(page.data.inviteName, "");
   assert.equal(page.data.inviteStep, "name");
   page.editInviteName({ detail: { value: "   " } });
@@ -2350,6 +2352,108 @@ test("游客重进只查原座位，登录邀请由服务端读取当前账号�
   assert.equal(page.data.inviteStep, "name");
   assert.match(page.data.error, /同名/);
   assert.equal(page.link.invite, "abc");
+});
+
+test("封顶计轮独立于总轮数，末轮仍可跟注和比牌，禁止重复申请提前开牌", t => {
+  const page = mountBattle(t);
+  const room = { ...game(4), version: 1, now: 1000 };
+  Object.assign(room.hand, { level: 5, round: 17, capRound: 9 });
+  page.receive(room);
+  assert.equal(page.data.hand.canVote, true);
+  page.open({ currentTarget: { dataset: { sheet: "rules", cap: true } } });
+  const rule = page.data.rules[page.data.expandedRule];
+  assert.equal(rule.betting, true);
+  assert.match(rule.paragraphs.join(""), /第 10 轮走完/);
+  const last = structuredClone(room);
+  last.version++;
+  Object.assign(last.hand, { round: 18, capRound: 10, capDue: 2 });
+  page.receive(last);
+  const hand = page.data.hand;
+  assert.equal(hand.round, 18);
+  assert.equal(hand.capRound, 10);
+  assert.equal(hand.capDue, 2);
+  assert.equal(hand.canCompare, true);
+  assert.equal(hand.canVote, false);
+  assert.equal(hand.canLook, true);
+  assert.equal(hand.cost, 5);
+  assert.deepEqual(hand.raises, []);
+  assert.equal(hand.autoShow, false);
+  page.open({ currentTarget: { dataset: { sheet: "propose" } } });
+  assert.equal(page.data.sheet, "");
+});
+
+function cappedShowdown() {
+  const room = { ...game(4, 3), version: 1, now: 1000 };
+  Object.assign(room.hand, { level: 5, round: 13, capRound: 10 });
+  Object.assign(room.hand.players[1], { out: "比牌出局", cards: [0, 3, 22], kind: "单张" });
+  const next = structuredClone(room);
+  next.version++;
+  const h = next.hand;
+  Object.assign(h, {
+    turn: -1, deadline: 0, pot: 9, winners: [3], reason: "封顶后已满 10 轮，全场开牌",
+    events: [
+      { at: 1000, seat: 0, kind: "call", amount: 5, pot: 9 },
+      { at: 1000, kind: "autoShow", pot: 9 },
+      { at: 1000, kind: "pot", pot: 9 },
+    ],
+  });
+  Object.assign(h.players[0], { paid: 6, net: -6, cards: [1, 8, 17], kind: "单张" });
+  Object.assign(h.players[2], { cards: [2, 15, 18], kind: "对子" });
+  Object.assign(h.players[3], { net: 8, share: 9, won: true, cards: [4, 6, 12], kind: "金花" });
+  next.records = [h];
+  return { room, next };
+}
+
+for (const motion of ["", "motion-reduced motion-off"]) {
+  test("封顶后先提示再同时亮牌，分池前保留原余额，重复推送不重播" + (motion ? "（减弱动效）" : ""), t => {
+    const page = mountBattle(t);
+    page.data.motionClass = motion;
+    const { room, next } = cappedShowdown();
+    page.receive(room);
+    page.receive(next);
+    assert.equal(page.data.hand.activeCount, 3);
+    assert.equal(page.data.hand.autoShow, true);
+    assert.equal(page.data.fx.reveal, false);
+    assert.equal(page.broadcasts.current.kind, "call");
+    for (const [kind, duration] of [["autoShow", 2250], ["reveal", 1680], ["pot", 1870]]) {
+      page.broadcasts.skip();
+      page.receive(next);
+      const { fx, banners: [notice], sheet } = page.data;
+      assert.equal(sheet, "");
+      assert.equal(notice.kind, kind);
+      assert.equal(notice.duration, duration);
+      assert.equal(notice.pace, 1);
+      assert.equal(notice.elapsed, 0);
+      assert.equal(fx.kind, motion ? "" : kind);
+      assert.equal(fx.opening, kind === "autoShow");
+      assert.equal(fx.comparing, kind === "reveal");
+      assert.equal(fx.reveal, kind !== "autoShow");
+      assert.deepEqual(fx.seats.map(s => s.hideHand), [false, true, false, false]);
+      if (kind !== "pot") {
+        assert.equal(fx.seats[3].balance, -1);
+        assert.deepEqual(fx.winnerSeats, {});
+        assert.equal(fx.winner, "");
+      }
+    }
+    page.broadcasts.skip();
+    assert.deepEqual(page.data.banners, []);
+    assert.equal(page.data.fx.seats[3].balance, 8);
+    assert.equal(page.data.sheet, "result");
+    assert.equal(page.data.hand.result.reason, next.hand.reason);
+  });
+}
+
+test("回到前台时已错过自动开牌，直接显示本局结果", t => {
+  const page = mountBattle(t);
+  const { room, next } = cappedShowdown();
+  page.receive(room);
+  page.resuming = true;
+  page.receive(next);
+  assert.deepEqual(page.data.banners, []);
+  assert.equal(page.data.sheet, "result");
+  assert.equal(page.data.fx.finished, true);
+  assert.equal(page.data.fx.reveal, true);
+  assert.equal(page.data.fx.seats[1].hideHand, true);
 });
 
 test("多条联机事件按顺序播报，重复快照不重播，喜钱先于局末结果，离开后停止", (t) => {
@@ -3724,4 +3828,51 @@ test("全场比牌只显示在局头像，关闭后推送不强开，旧票和�
   assert.match(grid, /rematch-pending/);
   assert.match(grid, /me-label/);
   assert.doesNotMatch(grid, /class="row line"/);
+});
+
+test("积分赛预览不占座，游客登录后确认仍带原邀请，服务端决定余额", async t => {
+  const page = mountBattle(t), sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd);
+    if (cmd.action === "sync") return {matchPreview:true, title:"周末局", hostName:"小满", limit:3};
+    return {...game(3,1), hand:null, now:1000, version:3, matchId:2,
+      match:{players:{1:{id:1,balance:20},2:{id:2,balance:68},3:{id:3,balance:10}},completed:0}};
+  };
+  await page.beginInvite();
+  assert.equal(page.data.matchIntent.title,"周末局");
+  assert.equal(page.data.inviteStep,"");
+  await page.confirmMatch();
+  assert.equal(sent.length,1);
+  page.api.token = "account";
+  page.api.username = "阿哲";
+  wx.getStorageSync = key => key === "accessToken" ? "account" : "";
+  await page.confirmMatch();
+  assert.equal(sent[1].action,"join");
+  assert.equal(sent[1].invite,"abc");
+  assert.equal(sent[1].pointsMatch,true);
+  assert.equal(sent[1].balance,undefined);
+  assert.equal(page.data.matchMine.balance,68);
+  assert.equal(page.data.matchIntent,null);
+  assert.equal(page.data.mode,"lobby");
+});
+
+test("积分赛跟注刚好、差一分和普通场的可操作范围独立", () => {
+  const r = game(3);
+  r.hand.level = 5;
+  r.hand.round = 2;
+  r.match = {players:{1:{id:1,balance:6},2:{id:2,balance:10},3:{id:3,balance:21}}};
+  const exact = project(r).hand;
+  assert.equal(exact.cost,5);
+  assert.equal(exact.shortBy,0);
+  assert.equal(exact.canCompare,false);
+  assert.equal(exact.canLook,false);
+  assert.deepEqual(exact.raises,[]);
+  r.match.players[1].balance--;
+  assert.equal(project(r).hand.shortBy,1);
+  r.match.players[1].balance=20;
+  r.hand.players[0].seen=true;
+  r.hand.level=1;
+  assert.deepEqual(project(r).hand.raises,[4,6,8,10]);
+  delete r.match;
+  assert.ok(project(r).hand.raises.includes(3));
 });

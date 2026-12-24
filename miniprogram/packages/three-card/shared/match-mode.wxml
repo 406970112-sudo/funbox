@@ -1,0 +1,19 @@
+<view class="create-card match-mode">
+  <view class="mp-line">
+    <text class="mp-grow">对战模式</text>
+    <view class="mp-tabs">
+      <view class="{{!matchMode ? 'mp-selected' : ''}}" data-mode="normal" bindtap="selectMatch" role="button">普通场</view>
+      <view class="{{matchMode ? 'mp-selected' : ''}}" data-mode="points" bindtap="selectMatch" role="button">积分赛</view>
+    </view>
+  </view>
+  <view class="mp-line mp-caption">
+    <view wx:if="{{matchMode}}" class="mp-line mp-wallet" role="button" bindtap="openMatchWallet">
+      <fb-asset class="mp-mini" src="points/coin.png" fallback=""/>
+      <text>{{!signedIn ? '登录查看' : matchBalance == null ? '查看积分' : (matchBalance >= 10 ? '带入 ' : '') + matchBalance + ' 积分'}}</text>
+    </view>
+    <text wx:else class="mp-wallet">初始 0 分</text>
+    <view class="mp-divider"></view>
+    <text class="mp-grow">{{!matchMode ? '仅记录本场输赢' : !signedIn ? '登录后带入积分' : matchHeld ? '已有比赛' : matchBalance == null ? '满 10 分入场' : matchBalance < 10 ? '还差 ' + (10 - matchBalance) + ' 分入场' : '输赢计入账户'}}</text>
+    <text class="mp-link" role="button" bindtap="openMatchRules">规则 ›</text>
+  </view>
+</view>

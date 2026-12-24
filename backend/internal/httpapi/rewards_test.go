@@ -21,16 +21,16 @@ func TestPointsHTTP(t *testing.T) {
 		SignReward int
 	}
 	requestJSON[map[string]any](t, c, "GET", root, "", "", 401)
-	for _, expected := range []int{10, 0} {
+	for _, expected := range []int{20, 0} {
 		b := requestJSON[balance](t, c, "POST", root+"/sign", "{}", f.MemberToken, 200)
-		if b.SignReward != expected || b.Wallet.Balance != 10 || !b.Wallet.Signed || len(b.CashThemes) > 0 {
+		if b.SignReward != expected || b.Wallet.Balance != 20 || !b.Wallet.Signed || len(b.CashThemes) > 0 {
 			t.Fatal(b)
 		}
 	}
 	requestJSON[map[string]any](t, c, "POST", root+"/redeem", `{"theme":"role-giyu"}`, f.MemberToken, 409)
 	requestJSON[map[string]any](t, c, "POST", root+"/pay/order", `{"theme":"role-giyu","code":"123"}`, f.MemberToken, 503)
 	b := requestJSON[balance](t, c, "POST", root+"/redeem", `{"theme":"new-year"}`, f.MemberToken, 200)
-	if b.Wallet.Balance != 0 || len(b.Wallet.Owned) != 1 || b.Wallet.History[0].Delta != -10 {
+	if b.Wallet.Balance != 10 || len(b.Wallet.Owned) != 1 || b.Wallet.History[0].Delta != -10 {
 		t.Fatal(b)
 	}
 	requestJSON[map[string]any](t, c, "POST", root+"/redeem", `{"theme":"new-year"}`, f.MemberToken, 409)
@@ -103,7 +103,7 @@ func TestMiniAdminPointsTopUp(t *testing.T) {
 	type result struct{ Wallet miniadmin.Wallet }
 	points := f.Server.URL + rewardsPath
 	w := requestJSON[result](t, c, "GET", points, "", f.MemberToken, 200).Wallet
-	if w.Balance != 53 || w.Signed || w.Days != 0 || w.Reward != 10 || len(w.History) != 1 || w.History[0].Source != "admin" || w.History[0].Delta != 53 {
+	if w.Balance != 53 || w.Signed || w.Days != 0 || w.Reward != 20 || len(w.History) != 1 || w.History[0].Source != "admin" || w.History[0].Delta != 53 {
 		t.Fatal(w)
 	}
 	w = requestJSON[result](t, c, "POST", points+"/redeem", `{"theme":"role-giyu"}`, f.MemberToken, 200).Wallet
@@ -111,7 +111,7 @@ func TestMiniAdminPointsTopUp(t *testing.T) {
 		t.Fatal(w)
 	}
 	w = requestJSON[result](t, c, "POST", points+"/sign", "{}", f.MemberToken, 200).Wallet
-	if w.Balance != 13 || !w.Signed || w.Days != 1 {
+	if w.Balance != 23 || !w.Signed || w.Days != 1 {
 		t.Fatal(w)
 	}
 	s := requestJSON[status](t, c, "POST", root+"/users/"+f.VIPID+"/points", body, f.MemberToken, 200)
@@ -172,7 +172,7 @@ func TestAdminPointsDeductionsAndLedger(t *testing.T) {
 	if l := ledger(""); l.Entries == nil || len(l.Entries) != 0 || l.HasMore {
 		t.Fatal(l)
 	}
-	credit := `{"amount":12,"requestId":"credit","reason":"测试充值"}`
+	credit := `{"amount":2,"requestId":"credit","reason":"测试充值"}`
 	requestJSON[object](t, c, "POST", target, credit, f.VIPToken, 200)
 	requestJSON[object](t, c, "POST", points+"/sign", "{}", f.MemberToken, 200)
 	checkConflict(deduct, "points_balance_changed")
@@ -204,13 +204,13 @@ func TestAdminPointsDeductionsAndLedger(t *testing.T) {
 	requestJSON[object](t, c, "POST", target, credit, f.AdminToken, 200)
 	older := ledger("?limit=2&before=3")
 	if older.HasMore || len(older.Entries) != 2 || older.Entries[0].Source != "sign" || older.Entries[0].Balance != 22 ||
-		older.Entries[1].Balance != 12 || older.Entries[1].Reason != "测试充值" {
+		older.Entries[1].Balance != 2 || older.Entries[1].Reason != "测试充值" {
 		t.Fatal(older)
 	}
 	if l := ledger("?filter=admin"); len(l.Entries) != 3 || l.Entries[0].OperatorID != f.AdminID || l.Entries[1].Balance != 0 {
 		t.Fatal(l)
 	}
-	if l := ledger("?filter=income"); len(l.Entries) != 3 || l.Entries[0].Balance != 12 {
+	if l := ledger("?filter=income"); len(l.Entries) != 3 || l.Entries[0].Balance != 2 {
 		t.Fatal(l)
 	}
 	if l := ledger("?filter=expense"); len(l.Entries) != 2 || l.Entries[1].Balance != 12 {
@@ -339,14 +339,14 @@ func TestTaskClaimsHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	requestJSON[map[string]any](t, c, "POST", path, body, f.AdminToken, 409)
-	for _, want := range []int{10, 0} {
+	for _, want := range []int{20, 0} {
 		got := requestJSON[result](t, c, "POST", path, body, f.MemberToken, 200)
-		if got.TaskReward != want || got.Wallet.Balance != 10 || got.Wallet.Signed || got.Wallet.Tasks.Pending != 0 || len(got.Wallet.History) != 1 || got.Wallet.History[0].Source != "task" {
+		if got.TaskReward != want || got.Wallet.Balance != 20 || got.Wallet.Signed || got.Wallet.Tasks.Pending != 0 || len(got.Wallet.History) != 1 || got.Wallet.History[0].Source != "task" {
 			t.Fatal(got)
 		}
 	}
 	vip := requestJSON[result](t, c, "GET", root, "", f.VIPToken, 200)
-	if vip.Wallet.Balance != 0 || vip.Wallet.Tasks.Pending != 10 {
+	if vip.Wallet.Balance != 0 || vip.Wallet.Tasks.Pending != 20 {
 		t.Fatal(vip)
 	}
 }

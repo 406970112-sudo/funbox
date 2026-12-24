@@ -1,0 +1,7 @@
+<view wx:if="{{matchBusted[item.id]}}" class="mp-bust {{reduced || motionClass ? 'mp-still' : ''}}" aria-label="{{item.name}}破产离场">
+  <fb-asset class="mp-gold" src="points/coin.png" fallback=""/>
+  <fb-asset class="mp-hammer" src="three-card/turn-hammer.png" fallback=""/>
+  <view class="mp-shock"></view>
+  <view class="mp-fragment" wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" wx:for-item="angle" style="transform:rotate({{angle}}deg)"><view/></view>
+  <view class="mp-stamp">破产</view>
+</view>

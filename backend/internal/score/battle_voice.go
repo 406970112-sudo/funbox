@@ -71,6 +71,8 @@ func activeBattleTable(ctx context.Context, db queryer, actor, code string, now 
 		return seat, err
 	}
 	var room struct {
+		Match        *PointsMatch
+		Members      []BattleSeat
 		Actors       []string
 		LobbyVersion int64
 		ChatVersion  int64
@@ -82,7 +84,7 @@ func activeBattleTable(ctx context.Context, db queryer, actor, code string, now 
 		return seat, err
 	}
 	i := slices.Index(room.Actors, actor)
-	if i < 0 || (!allowLobby && room.Hand == nil) || room.Final != nil || room.Closed || room.Rematch.expired(now) {
+	if i < 0 || room.Match != nil && (i >= len(room.Members) || room.Match.exited(room.Members[i].ID)) || (!allowLobby && room.Hand == nil) || room.Final != nil || room.Closed || room.Rematch.expired(now) {
 		return seat, ErrForbidden
 	}
 	return battleTable{BattleVoiceSeat{Index: i, Epoch: max(room.LobbyVersion, room.ChatVersion)}, room.Actors}, nil

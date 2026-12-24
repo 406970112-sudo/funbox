@@ -112,7 +112,7 @@ function collect(hand, fx) {
 function seatFrame(hand, events, end, finished, reveal) {
   const seats = hand.players.map((p) => {
     // 出局者先收牌，局末仅亮出服务端向当前玩家返回的手牌。
-    const hideHand = !!p.out && !(reveal && p.kind);
+    const hideHand = !!p.out && (hand.autoShow || !(reveal && p.kind));
     return {
       balance: p.balance - (hand.ended && !finished ? p.share + p.bonus : 0),
       paid: p.paid,
@@ -139,7 +139,9 @@ function boardEffect(hand, events, notice, reduced) {
   const total = notice?.pot ?? hand.pot;
   const kind = notice?.kind || "";
   const finished = hand.ended && (!notice || kind === "bonus" || (kind === "pot" && reduced));
-  const reveal = finished || kind === "pot";
+  const opening = kind === "autoShow";
+  const comparing = kind === "reveal";
+  const reveal = finished || comparing || kind === "pot";
   const seats = seatFrame(hand, events, end, finished, reveal);
   const actorCap = seats[notice?.seat]?.seen ? hand.seenMax : hand.blindMax;
   const hitCap = !reduced && kind === "raise" && !!notice?.amount && actorCap > 0 && notice.amount >= actorCap;
@@ -153,6 +155,8 @@ function boardEffect(hand, events, notice, reduced) {
     cards: [],
     flights: [],
     seats,
+    opening,
+    comparing,
     reveal,
     kind: reduced ? "" : kind,
     hitCap,
@@ -163,7 +167,7 @@ function boardEffect(hand, events, notice, reduced) {
     pace: notice?.pace || 1,
     hit: 0,
   };
-  if (!notice || reduced) return fx;
+  if (!notice || reduced || opening || comparing) return fx;
   const i = notice.foldSeat >= 0 ? notice.foldSeat : notice.seat;
   const mine = i === hand.mine.i;
   const point = position(hand, i);

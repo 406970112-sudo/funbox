@@ -29,6 +29,8 @@ page { background:var(--fb-canvas);color:var(--fb-ink);padding-bottom:env(safe-a
 .day-mark { gap:5rpx;font-size:23rpx;line-height:1.25;font-weight:550;color:#4166ad; }
 .today .day-mark { color:var(--fb-primary);font-weight:650; }
 .tile .medal { width:54rpx;height:54rpx;filter:drop-shadow(0 3rpx 3rpx rgba(38,99,212,.24)); }
+.day-gift { display:block;width:46rpx;height:46rpx; }
+.day-gift .task-gift-box { margin:12rpx 0 0 50%;transform-origin:top left;transform:scale(.46) translateX(-50%); }
 .today .reward-art { width:53rpx;height:53rpx;filter:drop-shadow(0 4rpx 6rpx rgba(237,161,23,.27)); }
 .tile .day-spark { position:absolute;right:6rpx;top:9rpx;width:20rpx;height:20rpx; }
 .tile .day-spark.small { left:5rpx;top:50rpx;width:13rpx;height:13rpx; }

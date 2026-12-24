@@ -12,16 +12,17 @@ import (
 
 // The claim IS the credit. Daily slots 1 and 2 are shared across the three
 // choices. Weekly slots use Monday as their period, even for a Sunday claim.
-const taskSchema = pointtasks.Schema + `
+const taskSchema = pointtasks.Schema + claimSchema
+const claimSchema = `
 CREATE TABLE IF NOT EXISTS mini_task_claims (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  period TEXT NOT NULL, task TEXT NOT NULL, slot INTEGER NOT NULL, amount INTEGER NOT NULL,
  created INTEGER NOT NULL, after_point_id INTEGER NOT NULL, after_topup_id INTEGER NOT NULL,
  after_guide INTEGER NOT NULL CHECK (after_guide IN (0,1)),
  UNIQUE(user_id,period,task), UNIQUE(user_id,period,slot),
- CHECK ((slot IN (1,2) AND task IN ('first','three','variety') AND amount=10)
-     OR (slot=3 AND task='week3' AND amount=20)
-     OR (slot=4 AND task='week5' AND amount=20))
+ CHECK ((slot IN (1,2) AND task IN ('first','three','variety') AND amount IN (10,20))
+     OR (slot=3 AND task='week3' AND amount IN (20,40))
+     OR (slot=4 AND task='week5' AND amount IN (20,40)))
 );`
 
 var (
@@ -43,8 +44,8 @@ type PointsTask struct {
 }
 
 const (
-	dailyTaskReward  = 10
-	weeklyTaskReward = 20
+	dailyTaskReward  = 20
+	weeklyTaskReward = 40
 	dailyTaskLimit   = 2 * dailyTaskReward
 	weekTaskLimit    = 7*dailyTaskLimit + 2*weeklyTaskReward
 )
@@ -75,6 +76,7 @@ type TaskProgress struct {
 	Week         string       `json:"week"`
 	Games        []string     `json:"games"`
 	Days         int          `json:"days"`
+	DailySlots   int          `json:"dailySlots"`
 	DailyClaimed int          `json:"dailyClaimed"`
 	WeekClaimed  int          `json:"weekClaimed"`
 	DailyLimit   int          `json:"dailyLimit"`
@@ -137,6 +139,7 @@ func taskProgress(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (T
 			if period != p.Day {
 				continue
 			}
+			p.DailySlots++
 			p.DailyClaimed += amount
 		}
 		claimed[id] = true
@@ -144,7 +147,8 @@ func taskProgress(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (T
 	if err = claims.Err(); err != nil {
 		return p, err
 	}
-	remaining := p.DailyLimit - p.DailyClaimed
+	// A claim made before the reward change still uses one of today's two slots.
+	remaining := (2 - p.DailySlots) * dailyTaskReward
 	for i := range p.Items {
 		t := &p.Items[i]
 		switch {
@@ -156,7 +160,7 @@ func taskProgress(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (T
 			t.Current = min(rounds, t.Target)
 		}
 		t.Claimed = claimed[t.ID]
-		t.Claimable = !t.Claimed && t.Current >= t.Target && (t.Weekly || p.DailyClaimed < p.DailyLimit)
+		t.Claimable = !t.Claimed && t.Current >= t.Target && (t.Weekly || p.DailySlots < 2)
 		if !t.Claimable {
 			continue
 		}
@@ -209,10 +213,11 @@ func (s *Store) ClaimTasks(ctx context.Context, uid, day string, ids []string, n
 		}
 		slot, period := t.slot, p.Week
 		if !t.Weekly {
-			if p.DailyClaimed+t.Reward > p.DailyLimit {
+			if p.DailySlots >= 2 {
 				return 0, ErrTaskLocked
 			}
-			slot, period = 1+p.DailyClaimed/t.Reward, p.Day
+			p.DailySlots++
+			slot, period = p.DailySlots, p.Day
 			p.DailyClaimed += t.Reward
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO mini_task_claims

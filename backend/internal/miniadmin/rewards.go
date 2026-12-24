@@ -33,15 +33,25 @@ var (
 	beijing         = pointtasks.Beijing
 )
 
-const rewardSchema = taskSchema + adSchema + shareSchema + `
+const pointsSchema = `
 CREATE TABLE IF NOT EXISTS mini_points (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  day TEXT, theme TEXT, delta INTEGER NOT NULL, created INTEGER NOT NULL,
- UNIQUE(user_id,day), UNIQUE(user_id,theme),
- CHECK ((day IS NOT NULL AND theme IS NULL AND delta IN (10,30)) OR
-        (day IS NULL AND theme IS NOT NULL AND delta IN (-10,-50)))
+ match_id TEXT, game TEXT,
+ UNIQUE(user_id,day), UNIQUE(user_id,theme), UNIQUE(user_id,match_id),
+ CHECK ((match_id IS NULL AND game IS NULL AND (
+        (day IS NOT NULL AND theme IS NULL AND delta IN (10,20,30,60)) OR
+        (day IS NULL AND theme IS NOT NULL AND delta IN (-10,-50)))) OR
+        (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem')))
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
+`
+const rewardSchema = taskSchema + adSchema + shareSchema + pointsSchema + `
+CREATE TABLE IF NOT EXISTS mini_match_holds (
+ user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ match_id TEXT NOT NULL, member_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>=10),
+ UNIQUE(match_id,member_id)
+);
 CREATE TABLE IF NOT EXISTS mini_points_topups (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  operator_id TEXT NOT NULL CHECK(operator_id <> user_id), request_id TEXT NOT NULL,
@@ -92,12 +102,32 @@ func migratePointsLedger(db *sql.DB) error {
 			return err
 		}
 	}
+	// SQLite CHECK constraints require a table rebuild. Preserve IDs (used
+	// by every other source) and the actual amounts of all historic rewards.
+	var upgraded bool
+	if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('mini_points') WHERE name='match_id')").Scan(&upgraded); err != nil {
+		return err
+	}
+	if !upgraded {
+		_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
+			ALTER TABLE mini_points RENAME TO mini_points_old;
+			DROP INDEX IF EXISTS mini_points_latest;` + pointsSchema + `
+			INSERT INTO mini_points(id,user_id,day,theme,delta,created)
+			SELECT id,user_id,day,theme,delta,created FROM mini_points_old;
+			DROP TABLE mini_points_old;
+			ALTER TABLE mini_task_claims RENAME TO mini_task_claims_old;` + claimSchema + `
+			INSERT INTO mini_task_claims SELECT * FROM mini_task_claims_old;
+			DROP TABLE mini_task_claims_old;`)
+		if err != nil {
+			return err
+		}
+	}
 	// Each new source anchors to all earlier sources for stable balances
 	// even when sign, redemption, adjustment and rewards share a timestamp.
 	_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
 		CREATE VIEW mini_points_ledger AS
 		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id,
-			0 AS guide_order, 0 AS task_id, '' AS task, '' AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id, 0 AS share_tx_id FROM mini_points
+			0 AS guide_order, 0 AS task_id, '' AS task, CASE WHEN match_id IS NOT NULL THEN 'match-'||game ELSE '' END AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id, 0 AS share_tx_id FROM mini_points
 		UNION ALL
 		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0,0,0 FROM mini_points_topups
 		UNION ALL
@@ -132,6 +162,7 @@ type PointsEntry struct {
 	Time      string `json:"time"`
 }
 type Wallet struct {
+	Held       int                 `json:"held,omitempty"`
 	RewardedAd *RewardedAdProgress `json:"rewardedAd,omitempty"`
 	OwnedProps []string            `json:"ownedProps"`
 	Tasks      TaskProgress        `json:"tasks"`
@@ -146,14 +177,16 @@ type Wallet struct {
 func summary(ctx context.Context, tx *sql.Tx, uid string, now time.Time) (Wallet, error) {
 	var w Wallet
 	var count int
-	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(delta),0),COUNT(day),COALESCE(MAX(day=?),0) FROM mini_points_ledger WHERE user_id=?`, now.In(beijing).Format(time.DateOnly), uid).Scan(&w.Balance, &count, &w.Signed)
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(delta),0),COUNT(day),COALESCE(MAX(day=?),0),
+		COALESCE((SELECT amount FROM mini_match_holds WHERE user_id=?2),0)
+		FROM mini_points_ledger WHERE user_id=?2`, now.In(beijing).Format(time.DateOnly), uid).Scan(&w.Balance, &count, &w.Signed, &w.Held)
 	w.Days = count % 7
 	if w.Signed && w.Days == 0 {
 		w.Days = 7
 	}
-	w.Reward = 10
+	w.Reward = 20
 	if w.Days == 6 {
-		w.Reward = 30
+		w.Reward = 60
 	}
 	return w, err
 }
@@ -196,6 +229,7 @@ func (s *Store) WalletForRole(ctx context.Context, uid string, role roles.Role, 
 	if err != nil {
 		return w, err
 	}
+	w.Balance -= w.Held // Only the public wallet reports spendable points.
 	w.Owned, err = owned(ctx, tx, uid)
 	if err != nil {
 		return w, err
@@ -237,7 +271,7 @@ func (s *Store) WalletForRole(ctx context.Context, uid string, role roles.Role, 
 func (s *Store) Sign(ctx context.Context, uid string, now time.Time) (int, error) {
 	var awarded int
 	err := s.db.QueryRowContext(ctx, `INSERT INTO mini_points(user_id,day,delta,created)
- SELECT ?,?,CASE WHEN COUNT(day)%7=6 THEN 30 ELSE 10 END,? FROM mini_points WHERE user_id=?
+ SELECT ?,?,CASE WHEN COUNT(day)%7=6 THEN 60 ELSE 20 END,? FROM mini_points WHERE user_id=?
  ON CONFLICT(user_id,day) DO NOTHING RETURNING delta`, uid, now.In(beijing).Format(time.DateOnly), now.Unix(), uid).Scan(&awarded)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
@@ -277,7 +311,7 @@ func (s *Store) Redeem(ctx context.Context, uid, id string, now time.Time) error
 	if err != nil {
 		return err
 	}
-	if w.Balance < price {
+	if w.Balance-w.Held < price {
 		return ErrInsufficient
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO mini_points(user_id,theme,delta,created) VALUES(?,?,?,?)", uid, id, -price, now.Unix()); err != nil {

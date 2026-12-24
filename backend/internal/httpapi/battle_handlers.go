@@ -180,7 +180,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	if view.Hand != nil && view.Viewer == nil {
 		voices = s.battleVoice.count(view.Code)
 	}
-	if action == "sync" && !view.Left && c.Version == view.Version {
+	if action == "sync" && !view.MatchPreview && !view.Left && c.Version == view.Version {
 		pulse := map[string]any{"code": view.Code, "version": view.Version, "now": view.Now, "voiceCount": voices}
 		if len(view.Messages) > 0 {
 			pulse["messages"] = view.Messages
