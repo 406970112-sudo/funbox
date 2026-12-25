@@ -112,7 +112,7 @@ const matchMethods = {
     const matchMine = match.players[room.matchId];
     const matchLeft = {};
     for (const p of room.hand?.players || []) {
-      matchLeft[p.id] = match.players[p.id].balance - (room.hand.turn >= 0 ? p.paid : 0);
+      matchLeft[p.id] = match.players[p.id].balance - (room.hand.turn >= 0 ? (p.reserved ?? p.paid) : 0);
     }
     const owner = room.members.find(m => !match.players[m.id]?.exit);
     const host = owner?.id === room.matchId;

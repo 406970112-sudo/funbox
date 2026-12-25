@@ -190,3 +190,85 @@ test("麻将速发和长按预览使用川麻语句，其他游戏仍显示本�
     ),
   );
 });
+
+test("牌桌给底部手势条和横屏刘海留空，尺寸变化后不复用旧方向的安全区", () => {
+  const p = page();
+  wx.getWindowInfo = () => ({
+    windowWidth: 390, windowHeight: 760, screenHeight: 844, screenWidth: 390,
+    safeArea: { width: 390, left: 0, bottom: 810 },
+  });
+  p.resizeDesk();
+  assert.equal(p.data.rotated, true);
+  assert.match(p.data.deskStyle, /left:195px;top:363px;.*width:726px;/);
+  p.onResize({ size: { windowWidth: 844, windowHeight: 348 } });
+  assert.equal(p.data.rotated, false);
+  assert.match(p.data.deskStyle, /left:422px;top:174px;/);
+  wx.getWindowInfo = () => ({
+    windowWidth: 844, windowHeight: 348, screenHeight: 390, screenWidth: 844,
+    safeArea: { width: 750, left: 47, bottom: 369 },
+  });
+  p.resizeDesk();
+  assert.match(p.data.deskStyle, /left:422px;top:163.5px;.*height:327px;/);
+});
+
+test("自定义底分封顶和布尔选项按保存结果回显，关闭弹窗放弃未保存的选项", () => {
+  const p = page();
+  p.setData({ error: "上次操作失败" });
+  p.openConfigEntry();
+  assert.equal(p.data.error, "");
+  p.rule({ ...evt({ key: "base" }), detail: { value: "99" } });
+  p.rule(evt({ key: "cap", value: 8 }));
+  p.rule(evt({ key: "pointFlower", value: true }));
+  p.saveRules();
+  assert.equal(p.data.sheet, "");
+  assert.deepEqual(p.data.rules, { ...initialRules, base: 99, cap: 8, pointFlower: true });
+  assert.match(p.data.ruleSummary, /点杠花算点炮/);
+  p.openConfigEntry();
+  p.rule(evt({ key: "pointFlower", value: false }));
+  assert.equal(p.data.options.pointFlower, false);
+  p.rule(evt({ key: "cap", value: 21 }));
+  p.saveRules();
+  assert.equal(p.data.sheet, "config");
+  p.dismiss();
+  p.openConfigEntry();
+  assert.deepEqual(p.data.options, p.data.rules);
+});
+
+test("加入房间逐项提示，扫码取消不报错，错误二维码可以切回手动输入", () => {
+  const p = page();
+  const sent = [];
+  p.send = (action, fields) => sent.push({ action, fields });
+  wx.scanCode = ({ fail }) => fail({ errMsg: "scanCode:fail cancel" });
+  p.scan();
+  assert.equal(p.data.error, "");
+  wx.scanCode = ({ fail }) => fail({ errMsg: "scanCode:fail auth deny" });
+  p.scan();
+  assert.match(p.data.error, /相机权限/);
+  wx.scanCode = ({ success }) => success({ result: "123456" });
+  p.scan();
+  assert.match(p.data.error, /四川麻将/);
+  p.open(evt({ sheet: "manual" }));
+  assert.equal(p.data.error, "");
+  p.manual();
+  assert.match(p.data.error, /房间码/);
+  p.data.draft.code = "012345";
+  p.manual();
+  assert.match(p.data.error, /密码/);
+  p.data.draft.joinPassword = "0123";
+  p.manual();
+  assert.match(p.data.error, /昵称/);
+  p.data.draft.name = "  阿明 ";
+  p.manual();
+  assert.deepEqual(sent, [{ action: "join", fields: { code: "012345", password: "0123", name: "阿明" } }]);
+});
+
+test("战绩展示同分并列，普通场按净分、积分场按剩余积分排名", () => {
+  const r = deal();
+  r.records = [{ players: people.map((p, i) => ({ ...p, net: [20, 20, -10, -30][i] })) }];
+  const normal = roomView(r).totals;
+  assert.deepEqual(normal.map((p) => p.rank), [1, 1, 3, 4]);
+  assert.equal(statement(r.title, normal, 1).match(/雀神/g).length, 2);
+  r.matchId = 2;
+  r.match = { players: Object.fromEntries(people.map((p, i) => [p.id, { balance: [120, 70, 120, 90][i] }])) };
+  assert.deepEqual(roomView(r).totals.map((p) => [p.id, p.rank]), [[1, 1], [3, 1], [4, 3], [2, 4]]);
+});

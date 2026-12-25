@@ -1,4 +1,6 @@
+@import "/templates/sichuan-icon.wxss";
 @import "../sign-effect.wxss";
+@import "/templates/sangong-icon.wxss";
 @import "/templates/video-coin.wxss";
 .mask{position:fixed;inset:0;z-index:1400;display:flex;align-items:flex-end;background:rgba(11,24,51,.48);font-size:28rpx;color:#172441;text-align:left}
 .panel{position:relative;box-sizing:border-box;background:white;border-radius:42rpx 42rpx 0 0;width:100%;max-height:94vh;padding:32rpx 34rpx calc(28rpx + env(safe-area-inset-bottom));display:flex;flex-direction:column;animation:slide-up .23s ease-out}
@@ -15,8 +17,8 @@
 .icon,.video-coin{display:block;width:56rpx;height:56rpx;flex:none;font-size:56rpx}
 .room .icon,.hint .icon{width:44rpx;height:44rpx}
 .large .icon{width:90rpx;height:90rpx}
-.mahjong-art{position:relative;overflow:hidden}
-.mahjong-atlas{position:absolute;left:-122.5%;top:-15%;width:345%;height:230%}
+.room .sg-mark, .room .sc-mark {font-size:44rpx}
+.large .sg-mark, .large .sc-mark {font-size:90rpx}
 .info{padding:24rpx 0;border-bottom:1rpx solid #ebeff5;font-weight:600}
 .info .grow{font-weight:400;color:#627089}
 .coin{display:block;width:38rpx;height:38rpx}

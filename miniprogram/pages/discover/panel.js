@@ -18,7 +18,7 @@ const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 const GROUPS = [
   { id: "life", title: "生活查询", tools: ["holidays"] },
   { id: "notes", title: "记录工具", tools: ["notebook", "giftLedger"] },
-  { id: "fun", title: "趣味娱乐", tools: ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan"] },
+  { id: "fun", title: "趣味娱乐", tools: ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan", "sangong"] },
 ];
 
 function sameValue(a, b) {
@@ -250,6 +250,7 @@ Component({
     openBattle() { this.openTool("threeCard"); },
     openHoldem() { this.openTool("holdem"); },
     openSichuan() { this.openTool("sichuan"); },
+    openSangong() { this.openTool("sangong"); },
     openMeetups() { this.openTool("meetups"); },
 
     openParty() { this.openTool("party"); },

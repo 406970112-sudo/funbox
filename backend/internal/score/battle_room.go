@@ -26,6 +26,9 @@ type BattleCommand struct {
 	Placement        string        `json:"-"`
 	GuestActor       string        `json:"-"` // Verified guest credential for a signed-in restore.
 	Sichuan          bool          `json:"-"`
+	SangongGame      bool          `json:"-"`
+	Sangong          *SangongRules `json:"sangong,omitempty"`
+	Wager            int           `json:"wager,omitempty"`
 	Rules            *SichuanRules `json:"rules,omitempty"`
 	ActionID         int           `json:"actionId,omitempty"`
 	Tiles            []int         `json:"tiles,omitempty"`
@@ -86,6 +89,7 @@ type BattleStatement struct {
 	Transfers []Transfer    `json:"transfers"`
 }
 type BattleState struct {
+	Sangong   *SangongRules    `json:"sangong,omitempty"`
 	Rules     *SichuanRules    `json:"rules,omitempty"`
 	Match     *PointsMatch     `json:"match,omitempty"`
 	Title     string           `json:"title"`
@@ -203,7 +207,7 @@ func (h *BattleHand) visibleCards(viewer int) []bool {
 func (r *battleRoom) exitView(id int, now int64) BattleView {
 	m := r.Exits.view(r.Match, id)
 	state := BattleState{
-		Code: r.Code, Title: r.Title, Version: r.Version, Match: m, Rules: r.Rules,
+		Code: r.Code, Title: r.Title, Version: r.Version, Match: m, Rules: r.Rules, Sangong: r.Sangong,
 		Cap: r.Cap, BetRule: r.BetRule, Limit: r.Limit,
 		Records: r.Records[:min(len(r.Records), m.Players[id].ExitHand)],
 	}
@@ -273,6 +277,19 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 	}
 	if r.Hand != nil {
 		h := *r.Hand
+		if r.Sangong != nil {
+			h.Players = slices.Clone(h.Players)
+			// A private peek is local to this seat. It must not mark the
+			// hand seen, reveal the rank, emit an event or advance a version.
+			dealt := h.Sangong.canReveal(now)
+			for j := range h.Players {
+				if !h.Players[j].Seen && !(dealt && i == j) {
+					h.Players[j].Cards = nil
+				}
+			}
+			v.Hand = &h
+			return v
+		}
 		if i < 0 {
 			h.Choosing = false
 			h.Vote = nil
@@ -669,6 +686,9 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 	if c.Sichuan {
 		r.Rules = c.Rules
 	}
+	if c.SangongGame {
+		r.Sangong = c.Sangong
+	}
 	if c.PointsMatch {
 		r.Match = newPointsMatch()
 	}
@@ -684,7 +704,33 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	if actor == "" || c.Action == "" || len(c.RequestID) > 96 || c.Action != "sync" && c.RequestID == "" {
 		return empty, nil, ErrInvalidInput
 	}
-	if c.Sichuan {
+	if c.SangongGame {
+		if c.Sichuan || c.Rules != nil || c.ActionID != 0 || len(c.Tiles) != 0 || c.BetRule != "" {
+			return empty, nil, ErrInvalidInput
+		}
+		if c.Action == "create" {
+			if c.Limit == 0 {
+				c.Limit = 6
+			}
+			if c.Cap == 0 {
+				c.Cap = 20
+			}
+			if c.Sangong == nil {
+				c.Sangong = &SangongRules{Bank: "nine"}
+			}
+		}
+		if c.Sangong != nil {
+			// Normalization must not mutate the caller's reusable settings.
+			rules := c.Sangong.snapshot()
+			if c.Action == "create" && c.PointsMatch {
+				rules.Timed = true
+			}
+			c.Sangong = &rules
+		}
+		c.Waitlist, c.AutoSeat = false, false
+	} else if c.Sangong != nil || c.Wager != 0 {
+		return empty, nil, ErrInvalidInput
+	} else if c.Sichuan {
 		if (c.Action == "create" || c.Action == "configure") && (c.Rules == nil || !c.Rules.valid()) {
 			return empty, nil, ErrInvalidInput
 		}
@@ -775,7 +821,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err = json.Unmarshal(raw, &r); err != nil {
 			return empty, nil, err
 		}
-		if (r.Rules != nil) != c.Sichuan {
+		if (r.Rules != nil) != c.Sichuan || (r.Sangong != nil) != c.SangongGame {
 			return empty, nil, ErrRoomNotFound
 		}
 		if r.BetRule == "" {
@@ -818,9 +864,11 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	}
 	if c.FinishOnly {
 		// No previews, spectators or automatic seats. An unstarted table may
-		// still release its players' points by leaving or closing.
+		// still release its players' points by leaving or closing. A private
+		// Sangong table without a timer can also close a stalled first hand.
+		canCloseHand := r.Sangong != nil && r.Match == nil
 		if i < 0 || (r.Hand == nil && len(r.Records) == 0 && c.Action != "leave" && c.Action != "close") ||
-			(c.Action == "close" && r.Hand != nil) {
+			(c.Action == "close" && r.Hand != nil && !canCloseHand) {
 			return empty, nil, ErrForbidden
 		}
 		c.AutoSeat = false
@@ -837,7 +885,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			v.Kicked = true
 			return v, nil, nil
 		}
-		if replay && c.Action == "leave" {
+		if replay && (c.Action == "leave" || c.SangongGame && c.Action == "respond" && !c.Yes) {
 			return r.view(i, now), nil, nil
 		}
 		return empty, nil, ErrForbidden
@@ -896,7 +944,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 					return empty, nil, ErrInvalidState
 				}
 				waitOnly = r.Hand != nil
-				if waitOnly && c.Sichuan {
+				if waitOnly && (c.Sichuan || c.SangongGame) {
 					return empty, nil, ErrRoomFull
 				}
 				if waitOnly {
@@ -922,6 +970,8 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			} else if watcher >= 0 {
 				waitOnly = c.Action == "queue" || c.Action == "unqueue" || c.Action == "readyNext"
 				commandErr = r.watchCommand(watcher, c, now)
+			} else if !creating && c.SangongGame {
+				commandErr = r.applySangong(i, c, now)
 			} else if !creating && c.Sichuan {
 				commandErr = r.applySichuan(i, c, now)
 			} else if !creating {
@@ -1050,6 +1100,10 @@ func (r *battleRoom) persist(ctx context.Context, tx *sql.Tx, now int64) error {
 	var matchPollDue any
 	if r.Match != nil && r.Continue != nil {
 		matchPollDue = r.Continue.Deadline
+	} else if h := r.Hand; r.Sangong != nil && h != nil && h.Turn >= 0 && h.Deadline > 0 {
+		// Reuse the indexed deadline sweep so a whole table going offline
+		// cannot stall a committed deal until room expiry.
+		matchPollDue = h.Deadline
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO battle_rooms(code,invitation,state,expires_at,idle_until_ms,match_poll_ms) VALUES(?,NULLIF(?,''),?,?,NULLIF(?,0),?)
     ON CONFLICT(code) DO UPDATE SET state=excluded.state,invitation=excluded.invitation,expires_at=excluded.expires_at, idle_until_ms=excluded.idle_until_ms,match_poll_ms=excluded.match_poll_ms`, r.Code, r.Secret, raw, now+battleLifetime.Milliseconds(), r.IdleUntil, matchPollDue)

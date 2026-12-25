@@ -1,24 +1,37 @@
-const { confirm, toast } = require("../utils/admin");
+const { confirm, toast, AUDIENCE_LABELS } = require("../utils/admin");
+const { placementLabel } = require("../utils/feature");
 const { CARDS, serverIds, makeEditor, updateEditor } = require("../../../utils/home-layout");
 
 const layoutData = {
   homeLayout: null, layoutMode: false, layoutEditor: null, layoutDirty: false, layoutConflict: false,
-  layoutFocus: null, focusSlot: -1, focusNote: "", layoutNotice: "", showHomeItems: false,
+  layoutFocus: null, focusSlot: -1, focusNote: "", layoutWarnings: [], showHomeItems: false,
 };
 
-function notice(items, features) {
-  const hidden = [], restricted = [];
+function getLayoutWarnings(items, features) {
+  const warnings = [];
   for (const item of items) {
     if (item.id === "party") continue;
     const feature = features.find(f => f.id === item.featureId);
     const placement = item.id === "giftLedger" ? "discover" : "home";
-    if (!feature?.enabled || !feature.visiblePlacements.includes(placement)) hidden.push(item.title);
-    else if (feature.audience !== "all" || feature.maintenance) restricted.push(item.title);
+    if (!feature) {
+      warnings.push({ id: item.featureId, message: "未获取到" + item.title + "的入口设置，卡片不会显示。", canEdit: false });
+      continue;
+    }
+    const selected = feature.visiblePlacements.includes(placement);
+    const label = placementLabel(feature, placement);
+    let message;
+    if (!feature.enabled) {
+      message = item.title + "入口已关闭，请开启入口" + (selected ? "。" : "并勾选「" + label + "」。");
+    } else if (!selected) {
+      message = item.title + "已开启，但未勾选「" + label + "」，卡片不会显示。";
+    } else if (feature.audience !== "all") {
+      message = item.title + "的开放对象为「" + AUDIENCE_LABELS[feature.audience] + "」" + (feature.maintenance ? "，当前维护中。" : "。");
+    } else if (feature.maintenance) {
+      message = item.title + "正在维护，首页会显示维护提示。";
+    } else continue;
+    warnings.push({ id: feature.id, message, canEdit: true });
   }
-  return [
-    hidden.length ? hidden.join("、") + "的入口已关闭，需先开放对应位置才会显示。" : "",
-    restricted.length ? restricted.join("、") + "仍按开放对象与维护设置展示。" : "",
-  ].filter(Boolean).join("\n");
+  return warnings;
 }
 
 function focusState(editor, focus, slot) {
@@ -44,7 +57,7 @@ const layoutMethods = {
     const layoutConflict = !!retain && (this.data.layoutConflict || old?.revision !== homeLayout?.revision);
     this.setData({
       layoutMode, homeLayout: homeLayout || null, layoutEditor: editor, layoutConflict,
-      layoutFocus: focused || null, layoutNotice: notice(focused ? [focused] : editor.items, features),
+      layoutFocus: focused || null, layoutWarnings: getLayoutWarnings(focused ? [focused] : editor.items, features),
       ...(focused && !previous ? focusState(editor, focused, editor.items.find(item => item.id === focused.id)?.slot ?? -1) : {}),
     });
   },
@@ -68,7 +81,7 @@ const layoutMethods = {
     this.setData({
       layoutEditor: editor, layoutFocus: null,
       layoutDirty: editor.ids.join() !== serverIds(this.data.homeLayout).join(),
-      layoutNotice: notice(editor.items, this.data.features),
+      layoutWarnings: getLayoutWarnings(editor.items, this.data.features),
     });
   },
 
@@ -89,11 +102,12 @@ const layoutMethods = {
   },
 
   saveHomeLayout() {
-    const { layoutEditor, layoutDirty, homeLayout, layoutNotice, layoutConflict, refreshing } = this.data;
+    const { layoutEditor, layoutDirty, homeLayout, layoutWarnings, layoutConflict, refreshing } = this.data;
     if (!homeLayout || !layoutDirty || layoutConflict || refreshing) return;
     const summary = layoutEditor.items.map(item => item.position + "　" + item.title).join("\n");
     return this.action(async ({ api, active }) => {
-      const message = [summary, layoutNotice, "未自定义首页的用户将使用此布局。"].filter(Boolean).join("\n\n");
+      const notice = layoutWarnings.map(item => item.message).join("\n");
+      const message = [summary, notice, "未自定义首页的用户将使用此布局。"].filter(Boolean).join("\n\n");
       if (!await confirm("保存默认布局", message, "确认保存") || !active()) return;
       const data = { ids: layoutEditor.items.map(item => item.featureId), revision: homeLayout.revision };
       try {

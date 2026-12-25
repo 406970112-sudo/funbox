@@ -20,6 +20,7 @@ const { inviteFrom } = require("../../../utils/sichuan-link");
 const toast = (title) => wx.showToast({ title, icon: "none" });
 const gate = (e) => ["mini_feature_restricted", "mini_feature_maintenance", "unauthorized"].includes(e.code);
 const password = () => String(Math.floor(Math.random() * 900000 + 100000));
+const turnProgress = (left) => Math.min(100, Math.round((left * 100) / 30));
 const initial = {
   mode: "entry",
   table: null,
@@ -50,6 +51,8 @@ const initial = {
   host: false,
   code: "",
   qrImage: "",
+  qrLocal: false,
+  qrFailed: false,
   password: "",
   resumeCode: "",
   error: "",
@@ -65,6 +68,7 @@ const initial = {
 const connection = {
   onLoad(options) {
     this.seq = 0;
+    this.initialDraft = { ...this.data.draft };
     this.chat = new TableVoice(this);
     this.link = inviteFrom(options.invite || options.scene);
     this.restore = !this.link && /^\d{6}$/.test(options.resume) ? options.resume : "";
@@ -82,6 +86,12 @@ const connection = {
     this.unbind = bindPageTheme(this);
     const api = session(this._tplPlacement, "sichuan");
     if (this.api && (!this.api.current() || api.token !== this.api.token)) {
+      // Only the guest who opened this confirmation may continue after login.
+      // The invitation/password stays in matchFields until explicit confirmation.
+      const guestLogin = !this.api.token && !!api.token && this.data.mode === "entry";
+      const matchIntent = guestLogin && this.matchFields ? this.data.matchIntent : null;
+      if (!matchIntent) this.matchFields = null;
+      if (!guestLogin) this.link = null;
       if (this.room && this.api.canResumeGuest?.()) this.restore = this.room.code;
       this.chat.leave();
       this.releaseCode();
@@ -89,9 +99,14 @@ const connection = {
       this.setData({
         ...initial,
         ...this.resetTableChat(),
-        "draft.name": "",
-        "draft.password": password(),
-        "draft.joinPassword": "",
+        matchIntent,
+        matchBalance: null,
+        matchHeld: 0,
+        editingField: "",
+        roomEditor: null,
+        inviteName: "",
+        retryInvite: false,
+        draft: matchIntent ? this.data.draft : { ...this.initialDraft, password: password() },
       });
     }
     this.api = api;
@@ -117,25 +132,29 @@ const connection = {
       accountInitial: initialOf(api.username || "游"),
       "draft.name": this.data.draft.name || api.username,
       resumeCode: this.restore || saved.code || "",
-      resumeFinal: !!saved.final,
+      resumeFinal: !this.restore && !!saved.final,
       busy: false,
     });
     this.clock = setInterval(() => this.tick(), 300);
+    const reconnect = this.room && !this.data.lastDeal && this.data.mode !== "final";
+    if (reconnect) {
+      this.music.start(this.room.code);
+      this.subscribe();
+    }
     if (this.pending) return this.send(this.pending.action, this.pending);
-    if (this.link && this.data.inviteStep !== "name") return this.beginInvite();
+    if (this.link && !["name", "retry"].includes(this.data.inviteStep)) return this.beginInvite();
     if (this.restore) {
       this.restore = "";
       return this.resume();
     }
-    if (this.room && !this.data.lastDeal && this.data.mode !== "final") {
-      this.subscribe();
-      this.sync();
-    }
-    if (!this.room && this.data.matchMode) this.loadMatchBalance();
+    if (reconnect) this.sync();
+    if (!this.room && this.data.matchMode && !this.data.matchIntent) this.loadMatchBalance();
   },
   onHide() {
     if (!this.active) return;
     this.active = false;
+    this.music.stop(true);
+    this.lobbySound.stop();
     this.seq++;
     this.resuming = true;
     this.stopMatchGuide();
@@ -164,6 +183,7 @@ const connection = {
   disconnect() {
     this.stopSocket?.();
     this.stopSocket = null;
+    this.socketOnline = false;
   },
   subscribe() {
     this.disconnect();
@@ -183,7 +203,8 @@ const connection = {
       },
       onStatus: (status) => {
         if (!this.live(seq)) return;
-        this.setData({ online: status === "online" });
+        this.socketOnline = status === "online";
+        this.setData({ online: this.socketOnline });
         if (status === "online") this.sync();
       },
     });
@@ -193,10 +214,10 @@ const connection = {
     this.updateProps();
     const now = Date.now(),
       deadline = (this.room.rematch || this.room.table)?.deadline;
-    if (this.data.mode === "table") this.chat.guideTick();
+    if (this.data.mode === "table" && !this.data.chatPulse.myTurn) this.chat.guideTick();
     const left = deadline ? Math.max(0, Math.ceil((deadline - now - this.offset) / 1000)) : 0;
     if (left !== this.data.left) {
-      this.setData({ left });
+      this.setData({ left, progress: turnProgress(left) });
       if (left === 5 && this.room.table?.actions.length && !this.room.auto) this.play("tick");
     }
     const trustee = this.room.trusteeAt;
@@ -227,15 +248,15 @@ const connection = {
         version: this.resuming ? 0 : this.room.version,
         chatAfter: this.resuming ? 0 : this.data.chatLast,
       });
-      if (this.live(seq) && code === this.room?.code) this.receive(data);
+      if (this.live(seq) && code === this.room?.code) {
+        if (this.socketOnline && !this.data.online) this.setData({ online: true });
+        this.receive(data);
+      }
     } catch (e) {
       if (!this.live(seq)) return;
       if (gate(e)) return this.retryTemplate(e);
-      if (["score_not_found", "score_action_forbidden"].includes(e.code)) {
-        const timeout = this.data.vote?.ask;
-        this.resetRoom(timeout);
-        toast(timeout ? "续局超时，已退出房间" : "房间已关闭或已离开");
-      } else this.setData({ online: false });
+      if (["score_not_found", "score_action_forbidden"].includes(e.code)) this.roomEnded();
+      else this.setData({ online: false });
     } finally {
       if (this.live(seq)) {
         this.syncing = false;
@@ -285,7 +306,7 @@ const connection = {
         return false;
       }
       if (data.left) {
-        this.resetRoom(true);
+        this.roomEnded(data, action);
         return true;
       }
       if (command.password && ["configure", "create"].includes(action))
@@ -314,11 +335,16 @@ const connection = {
         return true;
       }
       const message = errorText(e);
-      if (command.invite)
+      if (command.invite) {
+        // Opening the points confirmation clears link; retry needs the same invitation.
+        if (!this.link) this.link = { invite: command.invite, from: this._tplPlacement };
+        const editName = ["score_nickname_conflict", "score_invalid_input"].includes(e.code);
         this.setData({
-          inviteStep: e.code === "score_nickname_conflict" ? "name" : "retry",
-          retryInvite: true,
+          inviteStep: editName ? "name" : "retry",
+          inviteName: command.name || this.data.draft.name,
+          retryInvite: !editName,
         });
+      }
       this.setData({ error: message });
       toast(message);
       if (r) this.dirty = true;
@@ -334,7 +360,7 @@ const connection = {
     const old = this.room;
     if (old && data.version < old.version) return;
     if (data.left) {
-      this.resetRoom(true);
+      this.roomEnded(data);
       return;
     }
     this.offset = data.now - Date.now();
@@ -353,6 +379,7 @@ const connection = {
       prev = old?.table;
     this.room = r;
     const patch = roomView(r);
+    patch.progress = turnProgress(patch.left);
     const reveal = patch.mode === "final" ? lastDeal(r, prev) : null;
     if (r.match) {
       patch.matchMode = true;
@@ -374,6 +401,7 @@ const connection = {
     const changed = newDeal || prev?.actionId !== t?.actionId || t?.actions?.join() !== prev?.actions?.join();
     const newPoll = !!r.rematch && r.rematch.id !== old?.rematch?.id;
     const entering = !old || this.data.mode !== patch.mode;
+    if (entering && this.data.mode === "lobby") this.lobbySound.stop();
     if (entering || newPoll || cmd || !!r.rematch !== !!old?.rematch) {
       Object.assign(patch, {
         sheet: "",
@@ -386,9 +414,13 @@ const connection = {
       });
     }
     if (changed && this.data.sheet === "skip") patch.sheet = "";
-    if (changed && t?.actions.length && !r.auto && !this.resuming) {
-      if (["history", "scores", "more", "rules", "meld"].includes(this.data.sheet)) patch.sheet = "";
-      if (this.data.chatOpen && this.data.chatAutoClose) this.dismissTableChat();
+    if (newPoll || (changed && t?.actions.length && !r.auto)) {
+      if (["history", "scores", "more", "rules", "meld", "settings"].includes(this.data.sheet)) patch.sheet = "";
+      patch.voicePanel = false;
+      patch.chatRecipient = null;
+      this.chat.dismissGuide();
+      this.dismissChatQuickDock();
+      if (this.data.chatOpen && (newPoll || this.data.chatAutoClose)) this.dismissTableChat();
     }
     if (t) {
       if (changed || r.auto) this.pick = [];
@@ -404,8 +436,8 @@ const connection = {
         patch.summary = r.rematch ? "vote" : "scores";
       } else if (!t.done) patch.summary = "";
       r.pulse = {
-        myTurn: !!t.actions.length,
-        statusText: patch.head,
+        myTurn: patch.vote ? patch.vote.ask : !!t.actions.length && !r.auto,
+        statusText: patch.vote ? (patch.vote.ask ? "等待你确认续局" : "等待其他玩家回应") : patch.head,
         ended: t.done,
         lobby: false,
         unit: "局",
@@ -424,6 +456,8 @@ const connection = {
       };
     }
     if (patch.mode === "final") {
+      this.music.stop();
+      this.pending = null;
       this.disconnect();
       this.chat.leave();
       this.releaseCode();
@@ -443,6 +477,7 @@ const connection = {
       }
       clearRecentScoreRoom(r.code);
     } else {
+      if (entering) this.music.start(r.code);
       patch.password = patch.host ? getHostRoomPassword(r.code, r.passwordVersion) : "";
       this.chat.observe(r, r.voiceCount || 0);
       this.observeTableChat(r, r.messages, patch, this.resuming);
@@ -451,25 +486,45 @@ const connection = {
     if (lobbyInvite(old) !== lobbyInvite(r)) {
       this.releaseCode();
       Object.assign(patch, { qrImage: "", qrLocal: false, qrFailed: false });
+      if (this.data.sheet === "qr") patch.sheet = "";
     }
     wx.setStorageSync(this.api.storage, { code: r.code, final: !!patch.final });
     const silent = this.resuming || (!old && cmd?.action === "sync");
     this.resuming = false;
     this.setData(patch, () => {
       if (this.room !== r || !this.live()) return;
-      if (lobbyInvite(r) && !this.data.qrImage) this.loadInviteCode();
+      if (lobbyInvite(r) && !this.data.qrImage) {
+        // Seat changes must not replace a scannable fallback with a loading label.
+        if (!this.data.qrLocal || (silent && this.data.sheet !== "qr")) this.loadInviteCode();
+        else if (silent || patch.sheet === "") this.drawLocalCode();
+      }
       if (t || reveal) this.animateTurn(t || reveal.table, prev, newDeal, silent);
     });
     if (!old && !patch.final) this.subscribe();
   },
+  roomEnded(data = {}, action = this.pending?.action) {
+    if (!data.kicked && (action === "leave" || action === "close")) return this.resetRoom(true);
+    const timeout = this.data.vote?.ask;
+    this.resetRoom();
+    if (data.kicked) {
+      wx.showModal({
+        title: "你已被房主移出房间",
+        content: "已完成的战绩会保留。如需再次加入，请联系房主允许回房。",
+        showCancel: false,
+      });
+    } else toast(timeout ? "续局超时，已退出房间" : "房间已关闭或已离开");
+  },
   resetRoom(home = false) {
     const code = this.room?.code || this.data.resumeCode;
     this.seq++;
+    this.music.stop();
+    this.lobbySound.stop();
+    clearTimeout(this.drawTimer);
     this.disconnect();
     this.chat.leave();
     this.releaseCode();
     this.hideProps();
-    this.pending = this.link = this.room = null;
+    this.pending = this.link = this.room = this.matchFields = null;
     this.dirty = this.syncing = false;
     this.pick = [];
     this.resuming = false;

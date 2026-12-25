@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (/^(share-rewards|avatars|three-card|holdem|sichuan|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
+    if (/^(brand|share-rewards|avatars|three-card|sangong|holdem|sichuan|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -142,6 +142,43 @@ test("late downloads cannot overwrite a newer version or a detached component", 
   finish();
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(assets.cachedAsset(key).includes(next));
+});
+
+test("关于功能盒直接显示独立高清图标，首启断网时保留占位，联网后可离线复用", async t => {
+  const { assets, downloads } = setup(t);
+  const template = fs.readFileSync(path.join(__dirname, "../pages/profile/panel.wxml"), "utf8");
+  const logo = template.match(/<fb-asset\b[^>]*class="about-logo"[^>]*>([\s\S]*?)<\/fb-asset>/)?.[0];
+  assert.ok(logo, "弹窗应直接展示品牌图，避免放大分享图角标");
+  const key = logo.match(/src="([^"]+)"/)?.[1];
+  assert.equal(key, "brand/funbox-logo.png");
+  assert.match(logo, /fallback=""/);
+  assert.match(logo, />盒</);
+  const { width, height } = require("pngjs").PNG.sync.read(fs.readFileSync(miniAssetSource(key)));
+  assert.equal(width, height);
+  assert.ok(width >= 240, "120rpx 的图标须覆盖高像素密度屏幕");
+
+  let component;
+  global.Component = definition => { component = definition; };
+  delete require.cache[require.resolve("../components/fb-asset/index")];
+  require("../components/fb-asset/index");
+  const icon = {
+    ...component.methods, data: { src: key, path: "", fallback: "" },
+    setData(patch) { Object.assign(this.data, patch); },
+  };
+  const download = wx.downloadFile;
+  wx.downloadFile = options => options.fail({ errMsg: "offline" });
+  component.lifetimes.attached.call(icon);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(icon.data.path, assets.assetUrl(key));
+  icon.onError();
+  assert.equal(icon.data.path, "");
+  wx.downloadFile = download;
+  await assets.refreshAssets(true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(icon.data.path, /^wxfile:\/\/usr\//);
+  component.lifetimes.detached.call(icon);
+  assert.equal(await openClient().loadAsset(key), icon.data.path);
+  assert.equal(downloads.filter(url => url === assets.assetUrl(key)).length, 1);
 });
 
 test("首页分享图冷启动、断网占位、恢复联网和快速切换主题", async t => {
@@ -342,12 +379,32 @@ function buildMedia(t) {
   return path.join(dir, "miniprogram");
 }
 
+test("比三公首启清单包含配乐、12 个音效及各 63 条普通话男女声，素材仅在网站目录", () => {
+  const hands = ["nine", "mixed", "small", "big", "boom"];
+  const effects = ["tap", "ready", "deal", "bet", "flip", "collect", "win", ...hands];
+  const sequence = (prefix, first, last) =>
+    Array.from({ length: last - first + 1 }, (_, i) => prefix + (first + i));
+  const speech = [
+    "bank", "bet", "deal", "show", "hurry", "next", "finish", ...hands,
+    ...sequence("p", 0, 8), ...sequence("a", 0, 9), ...sequence("b", 0, 9),
+    "q1", ...sequence("q", 8, 25), "q32", "q33", "q34",
+  ];
+  const expected = [
+    "lounge", ...effects.map(name => "s-" + name),
+    ...["f-", "m-"].flatMap(prefix => speech.map(name => prefix + name)),
+  ].map(name => "sangong/" + name + ".mp3");
+  assert.deepEqual(Object.keys(seed).filter(key => key.startsWith("sangong/")).sort(), expected.sort());
+  for (const key of expected) {
+    assert.equal(miniAssetSource(key), path.resolve(__dirname, "../../frontend/assets", key));
+  }
+});
+
 test("网页构建产物与首启清单一致，包含添加引导、游戏图、配乐和共用预设头像", t => {
   const { createHash } = require("node:crypto");
   const root = buildMedia(t);
   const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   for (const [key, digest] of Object.entries(files)) {
-    if (!/^(share-rewards|three-card|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
+    if (!/^(share-rewards|three-card|sangong|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
     assert.ok(seed[key], key);
     if (key.endsWith(".mp3") || /^(share-rewards|three-card|sichuan|avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
@@ -355,7 +412,7 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
   }
   for (const key of Object.keys(seed)) {
-    if (/^(share-rewards|three-card|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.ok(files[key], key);
+    if (/^(share-rewards|three-card|sangong|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.ok(files[key], key);
   }
 });
 
@@ -366,11 +423,9 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   const { verifyMedia } = require("../../scripts/verify-mini-media.cjs");
   const root = buildMedia(t);
   const types = { ".png": "image/png", ".jpg": "image/jpeg", ".mp3": "audio/mpeg" };
-  const groups = ["gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card", "sichuan"];
+  const groups = ["brand", "gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card", "sangong", "sichuan"];
   const names = new Set(groups.flatMap(group =>
     fs.readdirSync(path.join(root, group)).map(name => group + "/" + name)));
-  const atlas = "illustrations/tabletop-atlas.png";
-  names.add(atlas.replace(".", "." + seed[atlas] + "."));
   const requests = new Set();
   let fault = "";
   const server = createServer((req, res) => {
@@ -397,7 +452,8 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   for (const group of groups) {
     requests.clear();
     const wanted = [...names].filter(name => name.startsWith(group + "/") ||
-      (group === "sichuan" && /^(illustrations\/tabletop-atlas|three-card\/(clock|chat-pop))\./.test(name)) ||
+      (group === "sichuan" && /^(points\/coin|three-card\/(clock|chat-pop))\./.test(name)) ||
+      (group === "sangong" && name.startsWith("three-card/chat-pop.")) ||
       (["gomoku", "xiangqi"].includes(group) && /^avatars\/(cat|girl-braids)\./.test(name)) ||
       (group === "xiangqi" && /^gomoku\/(maple\.|.+\.mp3$)/.test(name)));
     assert.equal((await verify(group)).count, wanted.length);

@@ -135,7 +135,7 @@ function resultData(r) {
   const idle = r.final.reason === "idle";
   const statement = [
     r.title + " · " + r.records.length + " 局 · 每分 " + rateText + (idle ? " · 自动结算" : ""),
-    ...rows.map((p) => p.name + "  净分 " + p.netText + "（含喜钱 " + p.bonusText + "） " + p.amountText),
+    ...rows.map((p) => p.name + "  净分 " + p.netText + (r.sangong ? " " : "（含喜钱 " + p.bonusText + "） ") + p.amountText),
     ...transfers.map((t) => t.fromName + " → " + t.toName + " " + t.amountText),
     "战绩和积分流向仅供核对",
   ].join("\n");
@@ -147,7 +147,7 @@ function resultData(r) {
     statement,
     personal: rows.find((p) => p.id === r.members[r.me].id) || null,
     posterRoom: {
-      gameType: "zhajinhua",
+      gameType: r.sangong ? "sangong" : "zhajinhua",
       battle: {
         frame: assetUrl("three-card/champion.png"),
         avatar: rows[0]?.image || "",
@@ -332,4 +332,4 @@ function countdown(deadline, now) {
     urgency: !left ? "expired" : left <= 3 ? "last" : left <= 6 ? "warn" : left <= 10 ? "steady" : "normal",
   };
 }
-module.exports = { project, preview, roundDetail, countdown, score, nextSeat };
+module.exports = { project, preview, roundDetail, countdown, score, nextSeat, seats, summarize, resultData };

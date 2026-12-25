@@ -151,9 +151,11 @@ adminPage({
   },
   stopPropagation() {},
   openFeature(event) {
-    if (this.data.changed || this.data.busy) return;
+    if (this.data.changed || this.data.busy || this.data.refreshing) return;
+    const id = event.currentTarget.dataset.id;
+    if (this.data.layoutMode) return openPage("feature", { id, fromLayout: "1" });
     this.setData(closed);
-    openPage("feature", event.currentTarget.dataset.id);
+    openPage("feature", id);
   },
   onFeaturePublished(feature) {
     const updated = entryView(feature);

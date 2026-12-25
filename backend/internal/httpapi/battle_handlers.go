@@ -20,6 +20,8 @@ func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("POST /api/v1/miniprogram/holdem/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 	mux.HandleFunc("POST /api/v1/miniprogram/sichuan", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/sichuan/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
+	mux.HandleFunc("POST /api/v1/miniprogram/sangong", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
+	mux.HandleFunc("POST /api/v1/miniprogram/sangong/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 }
@@ -80,6 +82,9 @@ func (s *Server) allowBattleCommand(w http.ResponseWriter, r *http.Request, feat
 }
 
 func canFinishBattle(feature, action string) bool {
+	if feature == "sangong" && action == "reveal" {
+		return true
+	}
 	switch action {
 	case "sync", "ticket", "chat", "chatSync", "prop", "props", "voice", "voiceGuide",
 		"leave", "close", "settle", "settleAfterHand", "cancelSettle", "leaveAfterHand", "undoLeave",
@@ -145,6 +150,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	game := "three-card"
 	if r.URL.Path == "/api/v1/miniprogram/sichuan" {
 		game = "sichuan"
+	} else if r.URL.Path == "/api/v1/miniprogram/sangong" {
+		game = "sangong"
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	var c score.BattleCommand
@@ -157,6 +164,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Placement = r.URL.Query().Get("placement")
 	c.Sichuan = game == "sichuan"
+	c.SangongGame = game == "sangong"
 	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL, &c.GuestActor)
 	if actor == "" {
 		return
@@ -255,6 +263,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		scene := query.Get("placement")[:1] + "_" + view.Invite
 		if c.Sichuan {
 			scene = "sc_" + scene
+		} else if c.SangongGame {
+			scene = "sg_" + scene
 		}
 		image, err := s.scoreService.BattleCode(r.Context(), scene, query.Get("envVersion"))
 		if err != nil {

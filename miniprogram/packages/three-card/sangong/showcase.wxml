@@ -1,0 +1,85 @@
+<import src="/templates/battle-avatar.wxml"/>
+<import src="../table/fragments.wxml"/>
+<import src="./chips.wxml"/>
+<view wx:if="{{showcase}}" catchtouchmove="noop" catchtap="skipReveal"
+  class="reveal-stage reveal-{{showcase.fx || 'base'}} {{showcase.quiet?'sg-static':''}} {{showcase.mine?'peer-focus':''}} {{showcase.peers.length>3?'extra-line':''}} {{showcase.amount>=1000?'sg-wide-win':''}}"
+  aria-role="dialog" aria-label="{{showcase.replay?'牌型回放':'全桌亮牌'}}">
+  <view class="bonus-show bonus-{{showcase.flare.tier}}" style="{{showcase.flare.style}}" aria-live="polite"
+    aria-label="{{showcase.owner}}，{{showcase.label}}{{showcase.score?'，本局净分'+showcase.score:''}}">
+    <view class="bonus-shade"/>
+    <view class="bonus-stage">
+      <block wx:if="{{showcase.flare.decorate}}">
+        <view wx:if="{{showcase.fx !== 'nine'}}" class="bonus-rays" aria-hidden="true"/>
+        <view class="bonus-impact" aria-hidden="true"/>
+        <view wx:if="{{showcase.flare.tier === 'run'}}" class="bonus-comet"/>
+        <block wx:elif="{{showcase.flare.tier === 'trips'}}">
+          <view wx:for="{{showcase.flare.strikes}}" wx:key="*this" class="bonus-claw" style="--i:{{item}}"/>
+        </block>
+        <block wx:else>
+          <view class="bonus-triangle">
+            <view wx:for="{{[0,120,240]}}" wx:key="*this" class="bonus-edge" style="transform:rotate({{item}}deg)"/>
+          </view>
+          <view wx:for="{{[0,1,2,3]}}" wx:key="*this" class="bonus-firework firework-{{item}}"/>
+        </block>
+        <view class="bonus-orbit"><view class="bonus-streak"/></view>
+        <view wx:if="{{showcase.flare.tier !== 'run'}}" class="bonus-orbit bonus-cross"><view class="bonus-streak"/></view>
+        <view wx:for="{{showcase.flare.sparks}}" wx:key="i" class="bonus-spark {{item.gold ? 'bonus-foil' : ''}}" style="{{item.style}}"/>
+      </block>
+      <view class="bonus-star reveal-author">
+        <block wx:if="{{showcase.flare.tier === 'aces'}}">
+          <view wx:for="{{[-1,1]}}" wx:key="*this" class="bonus-laurel" style="transform:scaleX({{item}})">
+            <view wx:for="{{[0,1,2,3,4,5]}}" wx:key="*this" class="bonus-leaf" style="--i:{{item}}"/>
+          </view>
+        </block>
+        <template is="battle-avatar" data="{{p:showcase.person,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'bonus-avatar'}}"/>
+        <template wx:if="{{showcase.flare.tier === 'aces' && art.dealer}}" is="dealer-crown" data="{{art}}"/>
+        <view class="bonus-player reveal-owner">{{showcase.owner}}</view>
+      </view>
+      <view class="bonus-fan">
+        <view wx:for="{{showcase.cards}}" wx:for-item="card" wx:key="i" class="bonus-card reveal-card card-{{card.i}}" style="--i:{{card.i}}"
+          aria-role="img" aria-label="{{card.rank+card.suit}}">
+          <view class="bonus-flip">
+            <view class="bonus-front face {{card.red ? 'red' : ''}}">
+              <view class="rank">{{card.rank}}<view>{{card.suit}}</view></view>
+              <text class="suit">{{card.suit}}</text>
+            </view>
+            <view class="bonus-back card-fallback reversible">
+              <image wx:if="{{art.card}}" class="bonus-back-art" src="{{art.card}}" mode="scaleToFill"/>
+            </view>
+          </view>
+          <view wx:if="{{!showcase.quiet}}" class="bonus-glint"/>
+        </view>
+      </view>
+      <view class="bonus-label reveal-verdict">{{showcase.label}}</view>
+      <view wx:if="{{showcase.detail && !showcase.score}}" class="bonus-receipt reveal-caption"><view class="bonus-each">{{showcase.detail}}</view></view>
+      <view wx:if="{{showcase.score}}" style="{{showcase.flare.receipt}}" class="bonus-receipt reveal-caption {{showcase.amount >= 1000 ? 'wide-score' : showcase.amount >= 100 ? 'medium-score' : ''}}">
+        <view class="bonus-amount reveal-score {{showcase.loss?'loss':''}}">
+          <view class="bonus-counter" aria-hidden="true"><view class="bonus-strip">
+            <view wx:for="{{showcase.flare.scores}}" wx:key="index" class="bonus-number {{index===10?'reveal-value':''}}">{{item}}</view>
+          </view></view>
+          <text>分</text>
+        </view>
+        <view class="bonus-each"><text wx:if="{{showcase.multiplier}}" class="sg-show-mult">{{showcase.multiplier}} · </text><text wx:elif="{{showcase.detail}}">{{showcase.detail}} · </text>{{showcase.netName}}</view>
+      </view>
+      <view wx:for="{{showcase.flare.flights}}" wx:key="seat" class="bonus-token" data-seat="{{item.seat}}" data-value="{{item.value}}" aria-hidden="true" style="{{item.style}}{{showcase.flare.receipt}}">
+        <template is="sg-chip-pile" data="{{group:item.group,art}}"/>
+      </view>
+      <view wx:if="{{showcase.peers.length}}" class="reveal-lower">
+        <view class="reveal-peers {{showcase.peers.length>6?'many-fx full-fx':showcase.peers.length>=3?'many-fx':''}}">
+          <view wx:for="{{showcase.peers}}" wx:key="i" class="reveal-peer" style="{{item.delay}}">
+            <view class="portrait-rim"><template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/></view>
+            <view class="peer-data"><view>{{item.shortName}}</view><text>{{item.kind}}</text></view>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{showcase.mine}}" class="reveal-mine">
+      <view class="own-faces">
+        <view wx:for="{{showcase.mine.cards}}" wx:key="i" class="own-card {{item.red?'reveal-red':''}}"><text>{{item.rank}}</text>{{item.suit}}</view>
+      </view>
+      <view class="own-name">我的手牌<text>{{showcase.mine.kind}}</text></view>
+      <view wx:if="{{showcase.mine.netText}}" class="own-net">我的净分<text>{{showcase.mine.netText}}</text></view>
+    </view>
+  </view>
+  <button class="reveal-skip" catchtap="skipReveal">{{showcase.replay?'返回本局明细':'跳过动画'}}<view class="skip-chevron"/></button>
+</view>

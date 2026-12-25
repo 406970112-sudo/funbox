@@ -179,7 +179,7 @@ const methods = {
     if (!s) return;
     const active = board ? mine : g?.table?.actions ? !!g.table.actions.length && !g.auto : g?.hand?.turn === g?.me && !!g?.hand;
     const status = priority(g, board, active, board ? this.now() : Date.now() + (this.offset || 0));
-    if (this.peekSession) status.peeking = true;
+    if (this.peekSession || this.data.liveReview) status.peeking = true;
     s.sync(this, g, board, status);
     if (this.peekSession?.pending) {
       s.events(this.peekSession.pending, Date.now() + (this.offset || 0));

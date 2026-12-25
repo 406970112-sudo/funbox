@@ -1,0 +1,28 @@
+<template name="board-review">
+  <view class="review card{{skin}}">
+    <view class="review-head row">
+      <text wx:if="{{chess}}" class="ellipsis">{{notation}}{{capturedGlyph ? ' · 吃' + capturedGlyph : ''}}</text>
+      <text wx:elif="{{step}}">第 {{step}} 手 · {{step % 2 ? '黑棋' : '白棋'}} {{cells[last].label}}</text>
+      <text wx:else>开局</text>
+      <button wx:if="{{chess && count && !liveReview}}" class="link notation-toggle {{notationOpen ? 'expanded' : ''}}" bindtap="toggleNotation" aria-expanded="{{notationOpen}}">{{notationOpen ? '收起棋谱' : '棋谱'}}<view class="arrow"></view></button>
+      <button wx:if="{{liveReview}}" class="link" bindtap="closeLiveReview">返回对局<view class="arrow"></view></button>
+      <button wx:elif="{{!chess && step < count}}" class="link" bindtap="backToEnd">回到终局<view class="arrow"></view></button>
+      <button wx:elif="{{historyEntry && historyEntry !== 'hidden'}}" class="link" bindtap="openHistory">{{historyLabel}}<view class="arrow"></view></button>
+      <text wx:elif="{{!chess && step === count}}" class="time">终局</text>
+    </view>
+    <view class="row transport">
+      <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift"><view class="arrow prev"></view></button>
+      <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay"><view class="play-circle"><view class="{{replaying ? 'pause' : 'play'}}"></view></view></button>
+      <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift"><view class="arrow"></view></button>
+      <slider min="0" max="{{count || 1}}" value="{{step}}" disabled="{{!count}}" bindchanging="previewStep" bindchange="seekStep" activeColor="{{roleTheme ? '#2d5bff' : accentColor}}" block-size="16" />
+      <text>{{step}} / {{count}}</text>
+    </view>
+    <scroll-view wx:if="{{chess && notationOpen}}" scroll-y class="notation-list" scroll-into-view="{{'ply-' + (step ? step - (step + 1) % 2 : 1)}}">
+      <view wx:for="{{notationRows}}" wx:key="move" id="ply-{{item.move}}" class="row notation-row">
+        <text>{{item.number}}.</text>
+        <button class="{{step === item.move ? 'chosen' : ''}}" data-step="{{item.move}}" bindtap="jumpMove">{{item.red}}</button>
+        <button wx:if="{{item.black}}" class="{{step === item.move + 1 ? 'chosen' : ''}}" data-step="{{item.move + 1}}" bindtap="jumpMove">{{item.black}}</button>
+      </view>
+    </scroll-view>
+  </view>
+</template>

@@ -8,6 +8,8 @@ const { matchMethods, matchData } = require("../shared/points-match");
 const { inviteMethods, mediaMethods, lobbyInvite } = require("../shared/table-tools");
 const { PAGE, inviteFrom, invitePath } = require("../../../utils/sichuan-link");
 const { connection, initial } = require("./connection");
+const { RoomMusic } = require("./music");
+const { TableAudio } = require("./audio");
 const { decision, statement, suits, flags, initialRules, ruleText, suggestedIndices } = require("./view");
 
 const audioKey = "funbox.sichuan.preferences.1";
@@ -16,10 +18,11 @@ const dataset = (e) => e.currentTarget.dataset;
 const validName = (s) => s && s.trim() && Array.from(s.trim()).length <= 32;
 const defaultSettings = {
   audioOn: true,
+  music: true,
+  musicVol: 20,
   speech: true,
   effects: true,
   speaker: "女声",
-  lang: "川麻用语",
   callVol: 88,
   clipVol: 72,
   back: "jade",
@@ -59,9 +62,10 @@ Page(
         { key: "gold", name: "琥珀金" },
       ],
       toggles: [
-        { key: "audioOn", name: "牌桌声音" },
+        { key: "audioOn", name: "游戏声音总开关" },
+        { key: "music", name: "背景音乐" },
         { key: "effects", name: "牌声和特效" },
-        { key: "speech", name: "操作播报" },
+        { key: "speech", name: "语音播报" },
         { key: "reduceMotion", name: "减少动态效果" },
       ],
       sheetTitles: {
@@ -88,34 +92,49 @@ Page(
       this.resizeDesk(e.size);
     },
     resizeDesk(size) {
-      const { windowWidth: w, windowHeight: h } = size || wx.getWindowInfo?.() || wx.getSystemInfoSync();
-      const rotate = w < h,
-        width = Math.min(Math.max(w, h), Math.min(w, h) * 2.02);
+      const info = wx.getWindowInfo?.() || wx.getSystemInfoSync();
+      const { windowWidth, windowHeight } = size || info;
+      // 窗口已扣除导航栏，另给底部手势条和横屏刘海留出空间。
+      const safe = info.windowWidth === windowWidth && info.safeArea;
+      const bottom = safe ? Math.max(0, info.screenHeight - safe.bottom) || 0 : 0;
+      const w = safe?.width && info.screenWidth === windowWidth ? safe.width : windowWidth;
+      const h = windowHeight - bottom;
+      const rotate = windowWidth < windowHeight;
+      const width = rotate ? Math.min(h, w * 2.02) : Math.min(w, h * 2.02);
+      const left = (w < windowWidth ? safe.left || 0 : 0) + w / 2;
       this.setData({
         rotated: rotate,
         deskStyle:
-          "--u:" +
-          width / 100 +
-          "px;width:" +
-          width +
-          "px;height:" +
-          width / 2.02 +
-          "px;font-size:" +
-          width / 100 +
-          "px;transform:translate(-50%,-50%) rotate(" +
-          (rotate ? 90 : 0) +
-          "deg)",
+          `left:${left}px;top:${h / 2}px;--u:${width / 100}px;` +
+          `width:${width}px;height:${width / 2.02}px;font-size:${width / 100}px;` +
+          `transform:translate(-50%,-50%) rotate(${rotate ? 90 : 0}deg)`,
       });
     },
     setupAudio() {
-      const settings = { ...defaultSettings, ...(wx.getStorageSync(audioKey) || {}) };
+      let saved;
+      try { saved = wx.getStorageSync(audioKey); } catch { /* 使用默认设置。 */ }
+      const settings = { ...defaultSettings };
+      for (const key of Object.keys(settings)) {
+        if (saved?.[key] != null) settings[key] = saved[key];
+      }
+      if (settings.speaker !== "男声") settings.speaker = "女声";
       this.setData({ settings });
+      this.music = new RoomMusic(settings);
+      this.lobbySound = new TableAudio();
       this.audio = {
-        setMicActive: (mic) => this.fx()?.configure({ mic }),
-        duck: (joined) => this.fx()?.configure({ joined }),
+        setMicActive: (mic, resume) => {
+          this.audio.mic = mic;
+          this.music.setMicActive(mic, resume);
+          if (mic) this.lobbySound.stop();
+          this.fx()?.configure({ mic });
+        },
+        duck: (joined, speaking) => {
+          this.music.duck(joined, speaking);
+          this.fx()?.configure({ joined: !!joined });
+        },
         tap: () => this.play("pick"),
-        chatMessage: (id) => {
-          if (id) this.play("chat", id);
+        chatMessage: (id, incoming) => {
+          if (id || incoming) this.play("chat", id);
         },
       };
     },
@@ -123,42 +142,67 @@ Page(
       return this.selectComponent?.("#fx");
     },
     play(kind, n = 0, pos = 0) {
-      if (this.active) this.fx()?.play(kind, n, pos);
+      if (!this.active) return;
+      // 候场没有牌桌组件，只按需播放快捷消息和设置试听。
+      if (this.data.mode === "lobby") {
+        if (this.room?.table || (kind !== "chat" && kind !== "voice")) return;
+        this.lobbySound.configure({ ...this.data.settings, mic: !!this.audio.mic }, false);
+        return this.lobbySound.play(kind, n, pos);
+      }
+      this.fx()?.play(kind, n, pos);
     },
     animateTurn(t, prev, newDeal, silent) {
       const fx = this.fx();
-      fx?.configure({ ...this.data.settings, mic: !!this.chat.mic, joined: !!this.chat.joined });
+      fx?.configure({ ...this.data.settings, mic: !!this.audio.mic, joined: !!this.chat.joined });
       if (silent) return;
       const e = t.event;
       const fresh = e && (!prev || newDeal || e.id !== prev.event?.id);
       if (fresh) {
         const seat = ["kong", "hu"].includes(e.kind) ? e.from : e.i;
-        const kind =
-          e.kind === "discard" ? "drop" : e.kind === "two" && e.winners?.length === 3 ? "three" : e.kind;
+        let kind = e.kind;
+        if (kind === "discard") kind = "drop";
+        if (kind === "two" && e.winners?.length === 3) kind = "three";
+        if (kind === "bloom" && t.players[e.i]?.won?.pat?.point) kind = "point";
         if (!["exchange", "lack"].includes(kind)) this.play(kind, e.n, (seat - this.room.me + 4) % 4);
       }
+      if (!newDeal && prev?.actionId === t.actionId && !fresh) return;
       clearTimeout(this.drawTimer);
       const called = fresh && ["kong", "add", "dark", "pung"].includes(e.kind);
-      if (newDeal || (prev?.phase !== t.phase && ["lack", "swap"].includes(t.phase))) {
+      if (t.done && !prev?.done) {
+        const wash = t.reason === "牌墙已空" && !t.players.some(p => p.won);
+        const code = this.room.code;
+        this.drawTimer = setTimeout(() => {
+          if (this.room?.code === code && this.data.table?.done && this.data.table.number === t.number)
+            this.play(wash ? "wash" : "end");
+        }, fresh ? 2100 : 300);
+      } else if ((newDeal && !fresh) || (prev?.phase !== t.phase && ["lack", "swap"].includes(t.phase))) {
         this.play(t.phase === "swap" ? "swap" : t.phase === "lack" ? "lack" : "start");
-      } else if (t.drawn && prev?.actionId !== t.actionId && !this.room.auto) {
-        const action = t.actionId;
-        this.drawTimer = setTimeout(
-          () => {
-            if (this.room?.table?.actionId === action) this.play("draw", t.drawn);
-          },
-          called ? 1600 : fresh ? 850 : 60,
-        );
+      } else if (fresh && e.kind === "lack") {
+        // 庄家最后一个定缺时，先让「缺万」等确认音播完。
+        if (this.room.auto || !t.actions.includes("discard")) return;
+        this.drawTimer = setTimeout(() => {
+          if (this.room?.table?.actionId === t.actionId && !this.room.auto) this.play("play");
+        }, prev?.actions.includes("lack") ? 1250 : 60);
+      } else if (t.drawn && !this.room.auto && (fresh || t.drawn !== prev?.drawn)) {
+        // 过自摸也会更新 actionId，但手里的摸牌没变。
+        this.drawTimer = setTimeout(() => {
+          if (this.room?.table?.actionId === t.actionId && !this.room.auto) this.play("draw", t.drawn);
+        }, called || (fresh && e.winners?.length) ? 1600 : fresh ? 850 : 60);
       }
     },
     preference(e) {
-      const { key, value } = dataset(e),
-        settings = { ...this.data.settings, [key]: value ?? e.detail.value };
-      wx.setStorageSync(audioKey, settings);
+      const { key, value } = dataset(e);
+      if (!Object.hasOwnProperty.call(defaultSettings, key)) return;
+      const settings = { ...this.data.settings, [key]: value ?? e.detail.value };
+      if (key === "speaker" && !["女声", "男声"].includes(settings.speaker)) return;
       this.setData({ settings });
-      const fx = this.fx();
-      fx?.configure(settings);
-      if (settings.audioOn && ["speaker", "lang"].includes(key)) this.play("voice", 21);
+      if (["audioOn", "music", "musicVol"].includes(key)) this.music.configure(settings);
+      if (key !== "music" && key !== "musicVol") {
+        if (this.data.mode === "lobby") this.lobbySound.configure(settings, false);
+        this.fx()?.configure(settings);
+      }
+      if (settings.audioOn && key === "speaker") this.play("voice", 21);
+      try { wx.setStorageSync(audioKey, settings); } catch { toast("音画设置仅本次有效"); }
     },
     setCreateField(k, v) {
       this.setData({ ["draft." + k]: v, error: "" });
@@ -178,7 +222,8 @@ Page(
       const options = { ...this.data.options, [key]: value ?? e.detail.value };
       this.setData({ options, error: "" });
     },
-    saveRules(e) {
+    saveRules() {
+      if (this.data.busy) return;
       const r = {
         ...this.data.options,
         base: Number(this.data.options.base),
@@ -191,7 +236,7 @@ Page(
       this.setData({ rules: r, ruleSummary: ruleText(r), sheet: "" });
     },
     openConfigEntry() {
-      this.setData({ options: { ...this.data.rules }, sheet: "config" });
+      if (!this.data.busy) this.setData({ options: { ...this.data.rules }, sheet: "config", error: "" });
     },
     create() {
       const { title, password, name } = this.data.draft;
@@ -208,8 +253,9 @@ Page(
     },
     manual() {
       const { code, joinPassword, name } = this.data.draft;
-      if (!/^\d{6}$/.test(code) || !/^\d{4,6}$/.test(joinPassword) || !validName(name))
-        return toast("请填写房间码、密码和昵称");
+      if (!/^\d{6}$/.test(code)) return this.setData({ error: "请输入 6 位房间码" });
+      if (!/^\d{4,6}$/.test(joinPassword)) return this.setData({ error: "密码为 4～6 位数字" });
+      if (!validName(name)) return this.setData({ error: "请输入 1～32 个字的昵称" });
       return this.send("join", { code, password: joinPassword, name: name.trim() });
     },
     scan() {
@@ -219,7 +265,11 @@ Page(
           if (!this.live()) return;
           this.link = inviteFrom(r.path || r.result);
           if (this.link) this.beginInvite();
-          else toast("请扫描四川麻将房间码");
+          else this.setData({ error: "请扫描四川麻将的邀请码，或输入房间码加入" });
+        },
+        fail: (e) => {
+          if (this.live() && !/cancel/i.test(e.errMsg || ""))
+            this.setData({ error: "无法扫码，请检查相机权限，或输入房间码加入" });
         },
       });
     },
@@ -261,8 +311,9 @@ Page(
         editable: true,
         placeholderText: "输入本局昵称",
         success: (res) => {
-          if (res.confirm && this.room?.code === r.code && validName(res.content))
-            this.send("rename", { name: res.content.trim() });
+          if (!res.confirm || this.room?.code !== r.code) return;
+          if (!validName(res.content)) return toast("请输入 1～32 个字的昵称");
+          this.send("rename", { name: res.content.trim() });
         },
       });
     },

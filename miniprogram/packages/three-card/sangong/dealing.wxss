@@ -1,0 +1,32 @@
+.sg-predeal .fan {visibility:hidden}
+.battle .board.fx-deal .table-fx.sg-air {overflow:visible;pointer-events:none;z-index:7}
+/* 像素坐标下不为每张飞牌单独合成一个全屏图层。 */
+.sg-air.measured .flight {width:0;height:0;overflow:visible}
+.sg-air .dealt-back,.sg-air .dealer-pack {
+  position:absolute;top:0;left:0;box-sizing:border-box;border-radius:12%;
+  background:linear-gradient(140deg,#5480fb,#224ec9);box-shadow:0 0 0 1rpx white,0 4rpx 9rpx #15337a55;
+}
+.sg-air .dealer-pack {
+  animation-delay:var(--zero);
+  box-shadow:0 3rpx #98b9f9,0 5rpx white,0 8rpx #7794cf,0 10rpx white,0 15rpx 13rpx #12347ba6;
+}
+.sg-air .dealt-back {
+  width:var(--end);height:calc(var(--end) * 1.36);
+  animation:land-card var(--time) var(--start) ease-out both;
+}
+.sg-air .dealer-pack image,.sg-air .dealt-back image {display:block;width:100%;height:100%;border-radius:inherit;animation:none}
+.sg-air.quiet .dealer-pack,.sg-air.quiet .pending {visibility:hidden}
+.sg-air.quiet .dealt {animation:none;transform:translate(var(--tx),var(--ty))}
+.sg-air.quiet .dealt-back {animation:none;transform:translate(-50%,-50%) rotate(var(--angle))}
+.battle .actions button.sg-handout[disabled]{display:flex;justify-content:center;align-items:center;gap:22rpx;opacity:1;color:#38558d;font-size:29rpx;font-weight:630;background:linear-gradient(165deg,#edf4ff,#d9e6fd);box-shadow:none}
+.sg-dealer-label{max-width:41%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.sg-dots{display:flex;align-items:center;gap:5rpx}
+.sg-dots view{border-radius:100%;width:8rpx;height:8rpx;background:var(--blue);animation:dot-signal .86s ease-in-out infinite alternate}
+.sg-dots view:nth-child(2){animation-delay:.16s}
+.sg-dots view:nth-child(3){animation-delay:.32s}
+.sg-circle{font-size:25rpx;color:#3f63ad;font-variant-numeric:tabular-nums}
+.battle .dock .rail.deal-rail{background:#eaf1fd}
+.battle .dock .rail.deal-rail>view{width:100%;height:100%;background:#5684fc;transform-origin:left;animation:track-cards linear both}
+@keyframes track-cards{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes dot-signal{from{opacity:.21;transform:translateY(2rpx)}to{opacity:1;transform:translateY(-3rpx)}}
+.battle.motion-reduced .sg-dots view,.battle.motion-reduced .dock .rail.deal-rail>view {animation:none}

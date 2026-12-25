@@ -16,7 +16,7 @@ const ids = cards => cards.map(item => item.id);
 
 test("首页候选与全部对战页面一致，积分与记分入口独立", () => {
   const games = require("../utils/template-catalog").filter(row => row.group === "好友对战");
-  assert.equal(games.length, 6);
+  assert.equal(games.length, 7);
   assert.deepEqual(CARDS.filter(item => item.battle).map(item => item.featureId).sort(), games.map(item => item.feature).sort());
   for (const item of CARDS.filter(item => item.battle)) {
     const page = games.find(row => row.feature === item.featureId);
@@ -101,8 +101,9 @@ test("所有对战从首页携带 home 来源进入，维护、未授权和旧�
     page.syncPinnedCards();
     page.openHomeCard(event({ id }));
   }
-  assert.equal(routes.length, 6);
-  assert.equal(notices.filter(s => /维护/.test(s)).length, 6);
+  const games = CARDS.filter(c => c.battle);
+  assert.equal(routes.length, games.length);
+  assert.equal(notices.filter(s => /维护/.test(s)).length, games.length);
 });
 
 test("个人布局只在完成后写本机，取消恢复无副作用，清除后跟随管理员更新", t => {
@@ -154,6 +155,79 @@ test("移出倒计时和好友组局时即停止刷新，清空卡片详情", t 
   assert.equal(page.data.nextMeetup, null);
 });
 
+test("比三公共用三张牌的入口，筹码加载失败时牌面仍保留，旋转后牌角不被裁切", () => {
+  const template = fs.readFileSync(require.resolve("../templates/sangong-icon.wxml"), "utf8");
+  const style = fs.readFileSync(require.resolve("../templates/sangong-icon.wxss"), "utf8");
+  assert.equal(template.split("<fb-asset")[0].match(/<text class="sg-mark-rank">3<\/text>/g).length, 3);
+  assert.match(template, /<fb-asset[^>]*src="three-card\/pot.png" mode="aspectFit" fallback=""\s*\/>/);
+  for (const file of ["templates/home-layout", "templates/discover-entry", "pages/discover/panel",
+    "packages/admin/features/entry-icon", "packages/points/match-wallet/index"]) {
+    const markup = fs.readFileSync(require.resolve("../" + file + ".wxml"), "utf8");
+    assert.match(markup, /<import src="\/templates\/sangong-icon.wxml"[\s\S]*is="sangong-icon"/, file);
+  }
+  const rule = name => Object.fromEntries(Array.from(style.split(name + " {")[1].split("}")[0]
+    .matchAll(/(width|height|left|top|rotate)[:(]\s*(-?[\d.]+)(%|em|deg)/g),
+  ([, key, value, unit]) => [key, unit === "%" ? value / 100 : +value]));
+  const box = rule(".sg-mark.sg-square"), paper = rule(".sg-mark .sg-paper");
+  for (const side of ["l", "m", "r"]) {
+    const { left, top, width, height, rotate } = { ...paper, ...rule(".sg-mark .sg-paper-" + side) };
+    const cos = Math.abs(Math.cos(rotate * Math.PI / 180)), sin = Math.abs(Math.sin(rotate * Math.PI / 180));
+    const cx = box.left + box.width * (left + width / 2), cy = box.top + box.height * (top + height / 2);
+    const w = width * box.width, h = height * box.height;
+    assert.ok(Math.min(cx, 1 - cx) > (w * cos + h * sin) / 2, side + " 水平留白");
+    assert.ok(Math.min(cy, 1 - cy) > (h * cos + w * sin) / 2, side + " 垂直留白");
+  }
+});
+
+const read = file => fs.readFileSync(require.resolve("../" + file), "utf8");
+const scStyle = read("templates/sichuan-icon.wxss");
+const scIcon = CARDS.find(c => c.id === "sichuan").icon;
+
+test("四川麻将各入口与房间共用围桌搓麻图，断网显示麻字，麻将记分沿用原图", () => {
+  const markup = read("templates/sichuan-icon.wxml");
+  assert.equal(scIcon, "sichuan/entry.png");
+  assert.ok(require("../config/asset-seed")[scIcon]);
+  assert.match(markup, /<fb-asset[^>]*src="sichuan\/entry.png" mode="aspectFit" fallback="">\s*<view class="sc-mark-shell">麻<\/view>/);
+  assert.match(read("components/fb-asset/index.wxml"), /<slot wx:else/);
+  assert.match(scStyle, /\.sc-mark\s*\{[^}]*width:\s*1em;\s*height:\s*1em;[^}]*pointer-events:\s*none/);
+  assert.match(read("pages/index/panel.wxml"), /openMahjong[\s\S]*art-mahjong/);
+  for (const file of ["templates/home-layout", "templates/discover-entry", "pages/discover/panel",
+    "packages/admin/features/entry-icon", "packages/points/match-wallet/index",
+    "packages/three-card/sichuan/index", "packages/three-card/table/lobby"]) {
+    const page = read(file + ".wxml");
+    assert.match(page, /<import src="\/templates\/sichuan-icon.wxml"[\s\S]*is="sichuan-icon"/, file);
+    assert.doesNotMatch(page, /art-sichuan/, file);
+    if (file.startsWith("packages/three-card/")) assert.equal(page.match(/is="sichuan-icon"/g).length, 2, file);
+  }
+  assert.match(read("pages/discover/panel.wxml"), /item.id === 'sichuan'.*recent-icon.*is="sichuan-icon"[\s\S]*is="discover-sichuan"/);
+  assert.match(read("templates/discover-entry.wxml"), /name="discover-sichuan"[\s\S]*bindtap="openSichuan"[\s\S]*is="sichuan-icon"/);
+  for (const file of ["templates/discover-entry", "packages/admin/features/index",
+    "packages/points/match-wallet/index", "packages/three-card/sichuan/index"]) {
+    assert.match(read(file + ".wxss"), /@import "\/templates\/sichuan-icon\.wxss"/, file);
+  }
+});
+
+test("围桌搓麻图标透明、等宽高且居中，保留袖口和桌脚的空间", () => {
+  const { width, height, data } = PNG.sync.read(fs.readFileSync(source(scIcon)));
+  assert.equal(width, height);
+  let left = width, top = height, right = 0, bottom = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 140) continue;
+    const x = i / 4 % width, y = Math.floor(i / 4 / width);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  for (const [start, end] of [[left, right], [top, bottom]]) {
+    assert.ok(start > 0 && end < width - 1);
+    assert.ok(end - start > width * .8);
+    assert.ok(Math.abs(start + end + 1 - width) < width * .08);
+  }
+});
+
+const rgb = color => color.startsWith("#") ? color.slice(1).match(/../g).map(v => parseInt(v, 16)) : color.match(/\d+/g).map(Number);
+
 test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，图片保持透明留白与等比显示", () => {
   const style = fs.readFileSync(require.resolve("../pages/index/panel.wxss"), "utf8");
   const template = fs.readFileSync(require.resolve("../templates/home-layout.wxml"), "utf8");
@@ -163,10 +237,19 @@ test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，
   const themes = [{}, { id: "winter" }, { id: "new-year" }, ...FESTIVALS, ...ROLE_THEMES];
   const backgrounds = new Set();
   const recent = new Set(["#f4f7fc", "#ffede2", "#e8f1fd"]);
+  const battle = new Set();
+  for (const file of ["../templates/discover-entry.wxss", "../pages/discover/panel.wxss"]) {
+    const css = fs.readFileSync(require.resolve(file), "utf8");
+    for (const [rule] of css.matchAll(/\.battle-entry\s*\{[^}]*linear-gradient[^}]*\}/g)) {
+      for (const color of rule.match(/#[a-f\d]{6}/gi) || []) battle.add(color);
+    }
+  }
   for (const theme of themes) {
     const group = theme.colors ? "festive" : theme.card ? "role-skin" : theme.id ? "theme-" + theme.id : "";
     const vars = Object.fromEntries((theme.style || "").split(";").map(v => v.split(":")));
     if (group === "festive" || group === "role-skin") recent.add(vars["--fest-tint"] || vars["--role-tint"]);
+    if (group === "festive") battle.add(vars["--fest-mist"]).add(vars["--fest-rose"]);
+    if (group === "role-skin") battle.add(vars["--role-card"]).add(vars["--role-tint"]);
     for (const selector of ["", ...(group ? ["." + group + " "] : [])]) {
       const rule = style.split("\n" + selector + ".home-layout {")[1].split("}")[0];
       for (const [, name, value] of rule.matchAll(/(--tile-[\w-]+):\s*([^;]+)/g)) vars[name] = value;
@@ -185,35 +268,28 @@ test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，
     const image = PNG.sync.read(fs.readFileSync(source(icon)));
     let { data, width, height } = image;
     if (id === "sichuan") {
-      assert.equal(icon, "illustrations/tabletop-atlas.png");
-      assert.match(template, /home-art art art-sichuan/);
-      const css = fs.readFileSync(require.resolve("../app.wxss"), "utf8").split(".art-sichuan .art-atlas {")[1].split("}")[0];
-      const size = Object.fromEntries(Array.from(css.matchAll(/([a-z]+):\s*(-?[\d.]+)%/g), m => [m[1], Number(m[2]) / 100]));
-      width = Math.round(image.width / size.width);
-      height = Math.round(image.height / size.height);
-      const frame = new PNG({ width, height });
-      PNG.bitblt(image, frame, Math.round(-size.left * width), Math.round(-size.top * height), width, height, 0, 0);
+      assert.match(template, /card.id === 'sichuan'.*home-art.*is="sichuan-icon"/);
+    }
+    if (id === "sangong") {
+      assert.equal(icon, "three-card/pot.png");
+      assert.match(template, /card.id === 'sangong'.*is="sangong-icon"/);
+      assert.ok(Math.abs(width / height - .56 / .41) < .1);
+      // 筹码为横图，aspectFit 在方形入口内保留上下透明区域。
+      const frame = new PNG({ width, height: width });
+      PNG.bitblt(image, frame, 0, 0, width, height, 0, Math.floor((width - height) / 2));
+      height = width;
       data = frame.data;
     }
     const solid = [];
-    let left = width, right = 0, top = height, bottom = 0;
     assert.equal(width, height);
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] < 140) continue;
       const x = i / 4 % width, y = Math.floor(i / 4 / width);
       assert.ok(Math.min(x, y, width - x - 1, height - y - 1) >= 2, icon);
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
       solid.push(i);
     }
-    if (id === "sichuan") {
-      assert.ok(Math.abs(left + right + 1 - width) <= .04 * width, "麻将图标水平居中");
-      assert.ok(Math.abs(top + bottom + 1 - height) <= .04 * height, "麻将图标垂直居中");
-    }
-    for (const bg of id === "sichuan" ? [...backgrounds, ...recent] : backgrounds) {
-      const [r, g, b] = bg.startsWith("#") ? bg.slice(1).match(/../g).map(v => parseInt(v, 16)) : bg.match(/\d+/g).map(Number);
+    for (const bg of id === "sangong" || id === "sichuan" ? [...backgrounds, ...recent, ...battle] : backgrounds) {
+      const [r, g, b] = rgb(bg);
       let distinct = 0;
       for (const i of solid) {
         if (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) > 115) distinct++;

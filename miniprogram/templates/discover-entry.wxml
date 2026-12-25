@@ -1,4 +1,6 @@
+<import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/note-art.wxml" />
+<import src="/templates/sangong-icon.wxml" />
 
 <template name="discover-copy">
   <view class="discover-copy">
@@ -105,13 +107,19 @@
   </view>
 </template>
 
+<template name="discover-sangong">
+  <view class="discover-card battle-entry" bindtap="openSangong" hover-class="discover-card-pressed" role="button" aria-label="比三公好友联机对战">
+    <text class="discover-title">{{compact ? '比三公' : '比三公 · 好友对战'}}</text>
+    <template is="discover-copy" data="{{compact, status, summary: '3～8 人联机', first: '3～8 人', second: '333 最大'}}" />
+    <view class="discover-entry-art" aria-hidden="true"><template is="sangong-icon" /></view>
+  </view>
+</template>
+
 <template name="discover-sichuan">
   <view class="discover-card battle-entry" bindtap="openSichuan" hover-class="discover-card-pressed" role="button" aria-label="四川麻将好友联机对战">
     <text class="discover-title">{{compact ? '四川麻将' : '四川麻将 · 好友对战'}}</text>
     <template is="discover-copy" data="{{compact, status, summary: '4 人血战到底', first: '4 人联机', second: '血战到底'}}" />
-    <view class="discover-entry-art art art-sichuan" aria-hidden="true">
-      <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" fallback="" />
-    </view>
+    <view class="discover-entry-art" aria-hidden="true"><template is="sichuan-icon" /></view>
   </view>
 </template>
 

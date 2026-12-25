@@ -20,6 +20,9 @@ const names = {
   two: "一炮双响",
   three: "一炮三响",
 };
+function actionName(kind, won) {
+  return kind === "bloom" && won?.pat?.point ? "点杠花" : names[kind] || kind;
+}
 const initialRules = {
   base: 1,
   cap: 3,
@@ -112,6 +115,30 @@ function lastDeal(r, previous) {
   };
 }
 
+// Leave the centre clear for the clock. The near and far rivers grow outwards,
+// and side rivers run along the table before starting a new column.
+function discardGrid(cards, pos, latest) {
+  const side = pos === 1 || pos === 3;
+  const lanes = cards.length <= 12 ? 2 : cards.length <= 24 ? 3 : cards.length <= 40 ? 4 : 5;
+  const length = Math.max(2 * lanes + 2, Math.ceil(cards.length / lanes));
+  const cols = side ? lanes : length;
+  const rows = side ? length : lanes;
+  const river = cards.map((n, k) => {
+    const lane = Math.floor(k / length),
+      offset = k % length;
+    const x = side ? lane : offset,
+      y = side ? offset : lane;
+    return {
+      n,
+      pose: ["down", "east", "up", "west"][pos],
+      latest: latest && k === cards.length - 1,
+      col: pos >= 2 ? cols - x : x + 1,
+      row: pos === 1 || pos === 2 ? rows - y : y + 1,
+    };
+  });
+  return { river, cols, rows };
+}
+
 function roomView(r) {
   const totals = results(r),
     members = (r.members || []).map(member);
@@ -184,7 +211,7 @@ function roomView(r) {
     const won = hand.won,
       group = ["meldB", "meldR", "meldT", "meldL"][pos];
     const result = won
-      ? (names[won.special] || (won.self ? "自摸" : "胡")) +
+      ? actionName(won.special || (won.self ? "self" : "hu"), won) +
         " " +
         tileName(won.n) +
         " · " +
@@ -199,11 +226,6 @@ function roomView(r) {
         pose: group,
       })),
     }));
-    const river = (hand.river || []).map((n, k, arr) => ({
-      n,
-      pose: ["down", "east", "up", "west"][pos],
-      latest: i === t.last?.i && k === arr.length - 1,
-    }));
     const side = pos === 1 || pos === 3;
     const backs = Array.from({ length: hand.count }, (_, k) => ({
       n: hand.hand?.[k] || 0,
@@ -215,7 +237,7 @@ function roomView(r) {
       side,
       backs,
       melds,
-      river,
+      ...discardGrid(hand.river || [], pos, i === t.last?.i),
       result,
       sideBack: melds.length ? "rightm" + melds.length : "right",
       turn: !t.done && t.turn === i,
@@ -231,7 +253,9 @@ function roomView(r) {
   out.mine = seats[r.me];
   out.last = t.last ? { n: t.last.n, name: members[t.last.i].name } : null;
   out.log = (t.log || []).map((x) => ({
-    label: (names[x.kind] || x.kind) + " " + tileName(x.n),
+    label: actionName(x.kind, t.players[x.to].won) + " " + tileName(x.n),
+    from: x.from,
+    to: x.to,
     players: members[x.from].name + " → " + members[x.to].name,
     score: x.amount,
   }));
@@ -255,7 +279,12 @@ function decision(r, selection) {
   const t = r.table,
     can = t.actions || [],
     me = t.players[r.me];
+  const canPlay = can.includes("discard"),
+    offer = can.includes("exchange");
   const missing = me.lack >= 0 && t.hand.some((n) => Math.floor(n / 10) === me.lack);
+  const requiredSuit = offer && selection.length
+    ? Math.floor(t.hand[selection[0]] / 10)
+    : canPlay && missing ? me.lack : -1;
   const gained = t.phase === "lack" ? suggestedIndices(t.hand, t.gained) : [];
   const rack = t.hand.map((n, i) => ({
     n,
@@ -263,11 +292,9 @@ function decision(r, selection) {
     label: tileName(n),
     held: selection.includes(i),
     gained: gained.includes(i),
-    unavailable: can.includes("discard") && missing && Math.floor(n / 10) !== me.lack,
+    unavailable: requiredSuit >= 0 && Math.floor(n / 10) !== requiredSuit,
     drawn: t.drawn > 0 && i === t.hand.length - 1,
   }));
-  const canPlay = can.includes("discard"),
-    offer = can.includes("exchange");
   let head = me.won ? "你已胡牌" : t.turn >= 0 ? r.members[t.turn].name + " 的回合" : "等待牌友";
   let hint = me.won ? "观战中 · 血战到底" : "请等待其他牌友";
   if (t.done) {
@@ -275,7 +302,7 @@ function decision(r, selection) {
     hint = "第 " + t.number + " 局 · " + t.reason;
   } else if (r.auto) {
     head = "自动托管中";
-    hint = "随时可恢复操作";
+    hint = r.match?.players?.[r.matchId]?.leaving ? "本局结束后自动退赛" : "随时可恢复操作";
   } else if (offer) {
     head = "选同花色三张";
     hint = "已选 " + selection.length + "/3";
@@ -283,10 +310,10 @@ function decision(r, selection) {
     head = "请选择缺门";
     hint = "建议缺" + suits[t.suggest[0]];
   } else if (can.includes("win")) {
-    head = (t.phase === "hu" ? "自摸 " : "可胡 ") + tileName(t.drawn || t.last?.n);
+    head = (t.win.point ? "点杠花 " : t.phase === "hu" ? "自摸 " : "可胡 ") + tileName(t.drawn || t.last?.n);
     hint = t.win.fan + " 番 · " + t.win.text;
   } else if (t.phase === "claim" && can.length) {
-    head = r.members[t.last.i].name + " · " + tileName(t.last.n);
+    head = tileName(t.last.n) + " · " + r.members[t.last.i].name;
     hint = can.includes("kong") ? "刮风 · 点杠方付分" : "可以碰牌";
   } else if (canPlay) {
     head = selection.length
@@ -300,18 +327,17 @@ function decision(r, selection) {
         ? (t.kongs[0].kind === "add" ? "补杠刮风" : "暗杠下雨") + " · 杠后补牌"
         : "再点或上滑出牌";
   } else if (t.phase === "swap" || t.phase === "lack") {
-    head = t.phase === "swap" ? "已换牌" : "已定缺";
+    head = t.phase === "swap" ? "已选好三张" : "已定缺";
   }
   const event = t.event;
-  const announcement =
-    event && ["pung", "kong", "dark", "add", "hu", "self", "bloom", "moon", "two"].includes(event.kind)
-      ? r.members[event.i]?.name +
-        " " +
-        (event.winners?.length === 3 ? "一炮三响" : names[event.kind]) +
-        " " +
-        tileName(event.n) +
-        (event.gain ? " " + sign(event.gain) : "")
-      : "";
+  let announcement = "";
+  if (event && ["pung", "kong", "dark", "add", "hu", "self", "bloom", "moon", "two"].includes(event.kind)) {
+    const multiple = event.winners?.length > 1;
+    const actor = multiple ? "" : Array.from(r.members[event.i]?.name || "").slice(0, 3).join("") + " ";
+    const action = event.winners?.length === 3 ? names.three : actionName(event.kind, t.players[event.i]?.won);
+    const gain = event.gain ? (multiple ? " 共" : " ") + sign(event.gain) : "";
+    announcement = actor + action + " " + tileName(event.n) + gain;
+  }
   return {
     rack,
     head,

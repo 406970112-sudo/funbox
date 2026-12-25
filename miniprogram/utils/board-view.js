@@ -80,25 +80,29 @@ function matchView(page, g, players, rules, board) {
 
 // Reserve the card heights and minimum gaps from board-ui.wxss before sizing
 // the touch surface. Keep the same replay size as invitations come and go.
-function boardHeight(info, g, chess, notationOpen = false, propTray = false, zoom = false) {
+function boardHeight(info, g, chess, notationOpen = false, propTray = false, zoom = false, liveReview = false) {
   const safe = info.safeArea && info.screenHeight ? info.screenHeight - info.safeArea.bottom : 0;
   const compact = info.windowHeight <= 700;
   const gomoku = !chess && g.phase === "playing";
   const short = gomoku && info.windowHeight <= 500;
+  const smallChess = chess && g.phase === "playing" && !propTray && info.windowHeight <= 640;
   const gap = short ? 4 : compact ? 6 : 8;
   const top = short ? 3 : gomoku && !zoom && info.windowHeight >= 690 ? 22 : gap;
   const reply = compact ? 132 : 142;
-  const controls = short ? 48 : compact ? (chess ? 66 : 56) : 74;
+  const controls = short ? 48 : smallChess ? 50 : compact ? 56 : 74;
   const tools = propTray ? (compact ? 146 : 164) : controls;
   let cards;
-  if (g.phase === "result") {
-    const summary = compact ? 56 : 76;
-    const replay = (compact ? 82 : 90) + (notationOpen ? 104 : 0);
-    const actions = g.code ? (compact ? 116 : 129) : 48;
-    cards = summary + replay + actions + gap * 3;
+  if (g.phase === "result" || liveReview) {
+    const summary = liveReview ? 54 : compact ? 56 : 76;
+    const list = info.windowHeight <= 525 ? 36 : info.windowHeight <= 640 ? 70 : 104;
+    const replay = (compact ? 82 : 90) + (notationOpen || liveReview ? list : 0);
+    const actions = liveReview ? 0 : g.code ? (compact ? 116 : 129) : 48;
+    cards = summary + replay + actions + gap * (liveReview ? 2 : 3);
+    if (liveReview && g.code && g.voiceEpoch != null) cards += gap + (compact ? 50 : 58);
   } else {
     const incoming = g.offer && g.offer.by !== g.me;
-    const players = chess ? 2 * (compact ? 56 : incoming ? 62 : 70) : compact ? 56 : 84;
+    const shortPlayers = smallChess && (!incoming || info.windowHeight <= 525);
+    const players = chess ? 2 * (shortPlayers ? 49 : compact ? 56 : incoming ? 62 : 70) : compact ? 56 : 84;
     cards = players + (incoming ? reply : tools) + gap * (chess ? 3 : 2);
     if (gomoku) {
       // The guide and confirmation buttons occupy the same slot. Opening the

@@ -1,0 +1,101 @@
+/* A finger down on a review board cannot complete a move after a room update. */
+.viewport.reading { pointer-events:none; }
+.retrace .xq-trace::before { opacity:1; top:-.09em; height:.18em; }
+.retrace .xq-last .xq-disk { box-shadow:0 0 0 2px #2558e8,0 0 0 4px #fffd; }
+/* Player, last move and current clock occupy the same two rows in either seat. */
+.match .player.active {
+  border-color:#4a74ff; background:linear-gradient(105deg,var(--paper) 50%,#f0f5ff);
+  box-shadow:0 3px 10px #2d5bff0d;
+}
+.match .player.in-check {
+  background:linear-gradient(110deg,var(--paper) 32%,var(--fb-danger-soft)); border-color:#e68875;
+}
+.match .camp { color:#4b5970; font-size:13px; }
+.match .camp::before {
+  content:""; display:inline-block; width:9px; height:9px; border-radius:50%;
+  background:#272d3b; margin-right:6px; vertical-align:1px; box-shadow:inset 0 1px 2px #fff5;
+}
+.match .camp.red::before { background:#d52e21; }
+.match .turn { flex-shrink:0; font-size:16px; line-height:1.35; }
+.match .time { font-size:13px; }
+.turn .time { white-space:nowrap; }
+.in-check .turn,.turn .why { color:#ae3929; }
+.turn .why { font-size:14px; }
+.check-title { justify-content:flex-end; gap:6px; }
+.help-check { position:relative; display:inline-block; color:var(--blue); padding:0 2px; font-weight:600; }
+.help-check::after { content:""; position:absolute; inset:-10px 0; }
+.step-time { color:var(--blue); font-weight:750; }
+.step-time.urgent { color:#be3223; font-size:16px; line-height:1; }
+.match .last-move {
+  flex-shrink:0; flex-direction:column; align-items:flex-end; padding-left:5px;
+  min-width:76px; border-radius:8px; font-size:15px; font-weight:700; line-height:1.5; white-space:nowrap;
+}
+.last-move .previous { color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
+.match .last-move[disabled] { opacity:.82; }
+.match .last-move.button-hover { color:var(--blue); }
+
+/* The log joins the bottom toolbar in friend matches and on short screens. */
+.match .move-info {
+  justify-content:space-between; padding:0 13px; height:39px; overflow:visible;
+  color:#465671; font-size:14px; font-weight:550; font-variant-numeric:tabular-nums; border-radius:13px;
+}
+.move-info > text,.move-info > view,.move-info > button { width:33.333%; }
+.move-info .row { gap:7px; justify-content:center; }
+.move-info button { min-height:44px; overflow:visible; justify-content:flex-end; gap:5px; border-radius:4px; }
+.move-info .arrow { margin:0 2px 0 3px; width:7px; height:7px; color:#52617b; }
+.log-icon { width:20px; height:20px; color:var(--blue); position:relative; font-size:20px; }
+.log-icon::before,.log-icon::after {
+  content:""; position:absolute; height:2px; top:calc(50% - 1px); background:currentColor;
+  border-radius:2px; box-shadow:0 -.3em currentColor,0 .3em currentColor;
+}
+.log-icon::before { left:2%; width:12%; }
+.log-icon::after { left:28%; width:70%; }
+.move-info .log-icon { width:16px; height:16px; font-size:16px; }
+.match .controls button { gap:5px; font-size:14px; }
+.controls .dots { margin:8px 0; }
+.controls .equal { margin:6px 0 5px; }
+.controls .bulb { margin:2px 0; }
+.controls .revert { margin:5px 0 3px; }
+.controls .speaker { margin:6px 12px 6px 0; }
+
+.match .log-title { height:54px; justify-content:space-between; padding:0 14px; font-weight:700; }
+.log-title > view { color:var(--muted); font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; }
+.match .review-head .link { flex:none; }
+.notation-toggle.expanded .arrow { transform:rotate(-45deg); }
+@media (min-height:701px) {
+  .receiving .player { min-height:62px; }
+}
+@media (max-height:700px) {
+  .match .move-info { height:34px; }
+  .match .controls button { gap:3px; font-size:13px; }
+  .match .turn { font-size:15px; }
+  .match .time { font-size:12px; }
+}
+@media (max-width:360px) {
+  .turn .why { font-size:12px; }
+  .match .turn,.match .last-move { font-size:14px; }
+  .match .time,.match .player .camp,.last-move .previous { font-size:11px; }
+  .match .player { gap:8px; }
+  .match .review { padding-left:9px; padding-right:9px; }
+  .match .review-head .link { font-size:12px; }
+}
+@media (max-height:640px) {
+  .match .notation-list { height:68px; }
+  .match .player { min-height:49px; padding-top:1px; padding-bottom:1px; }
+  .match.receiving .player,.match.prop-open .player { min-height:56px; }
+  .match .player .face { width:35px; height:35px; }
+  .match .player .time,.match .camp { margin-top:0; }
+  .match .controls { min-height:50px; }
+  .match .controls button { height:48px; }
+}
+@media (max-height:525px) {
+  .match.receiving .player { min-height:49px; }
+  .match.receiving .reply { padding-top:6px; padding-bottom:6px; }
+  .match.result .reply,.match.result .end-actions.card { padding-top:4px; padding-bottom:4px; }
+  .match.result .reply .actions,.match.result .end-actions.card .actions { margin-top:6px; }
+  .match.result .reply-space { height:102px; }
+  .match .notation-list { height:34px; }
+  .match .summary .outcome { font-size:16px; }
+  .match .review-head { min-height:27px; }
+  .match .player { gap:6px; }
+}

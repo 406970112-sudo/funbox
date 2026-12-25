@@ -1,33 +1,13 @@
+<import src="/templates/board-review.wxml" />
 <view wx:if="{{online && talkEnabled && phase === 'playing' && !disconnected}}" class="board-talk" hidden="{{propTray}}">
   <room-talk id="roomTalk" bind:talkready="talkReady" blocked="{{!!sheet || propTray || !!offer && !offer.mine}}" left="{{limit ? remaining : null}}" progress="{{progress}}" />
 </view>
-<block wx:if="{{phase === 'result'}}">
-  <view class="review card{{region.skin}}">
-    <view class="review-head row">
-      <text wx:if="{{chess}}">{{notation}}</text>
-      <text wx:elif="{{step}}">第 {{step}} 手 · {{step % 2 ? '黑棋' : '白棋'}} {{cells[last].label}}</text>
-      <text wx:else>开局</text>
-      <button wx:if="{{chess && count}}" class="link notation-toggle" bindtap="toggleNotation" aria-expanded="{{notationOpen}}">{{notationOpen ? '收起棋谱' : '棋谱'}}<view class="arrow"></view></button>
-      <button wx:if="{{!chess && step < count}}" class="link" bindtap="backToEnd">回到终局<view class="arrow"></view></button>
-      <button wx:elif="{{historyEntry && historyEntry !== 'hidden'}}" class="link" bindtap="openHistory">{{tpl.sections.entry.history}}<view class="arrow"></view></button>
-      <text wx:elif="{{!chess && step === count}}" class="time">终局</text>
-    </view>
-    <view class="row transport">
-      <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift"><view class="arrow prev"></view></button>
-      <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay"><view class="play-circle"><view class="{{replaying ? 'pause' : 'play'}}"></view></view></button>
-      <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift"><view class="arrow"></view></button>
-      <slider min="0" max="{{count || 1}}" value="{{step}}" disabled="{{!count}}" bindchanging="previewStep" bindchange="seekStep" activeColor="{{roleTheme ? '#2d5bff' : accentColor}}" block-size="16" />
-      <text>{{step}} / {{count}}</text>
-    </view>
-    <scroll-view wx:if="{{chess && notationOpen}}" scroll-y class="notation-list" scroll-into-view="{{'ply-' + (step ? step - (step + 1) % 2 : 1)}}">
-      <view wx:for="{{notationRows}}" wx:key="move" id="ply-{{item.move}}" class="row notation-row">
-        <text>{{item.number}}.</text>
-        <button class="{{step === item.move ? 'chosen' : ''}}" data-step="{{item.move}}" bindtap="jumpMove">{{item.red}}</button>
-        <button wx:if="{{item.black}}" class="{{step === item.move + 1 ? 'chosen' : ''}}" data-step="{{item.move + 1}}" bindtap="jumpMove">{{item.black}}</button>
-      </view>
-    </scroll-view>
-  </view>
-</block>
+<template wx:if="{{phase === 'result' || liveReview}}" is="board-review" data="{{
+  chess, skin:region.skin, liveReview, count, replaying, roleTheme, accentColor, historyEntry, historyLabel:tpl.sections.entry.history,
+  step:liveReview ? reviewFrame.step : step, notation:liveReview ? reviewFrame.notation : notation,
+  capturedGlyph:liveReview ? reviewFrame.capturedGlyph : capturedGlyph, notationOpen:liveReview || notationOpen,
+  notationRows:liveReview ? reviewRows : notationRows, last, cells
+}}" />
 <block wx:if="{{disconnected}}">
   <include src="/templates/board-offline.wxml" />
 </block>
@@ -42,7 +22,7 @@
     <button wx:if="{{!ended}}" class="primary" bindtap="rematch" disabled="{{busy}}" aria-label="{{region.again}}，{{nextFirst}}"><view>{{region.again}}<view class="again-note">{{nextFirst}}</view></view></button>
   </view>
 </view>
-<view wx:else class="row controls card{{region.skin}}">
+<view wx:elif="{{!liveReview}}" class="row controls card{{region.skin}}">
   <view wx:if="{{offer}}" class="sent">
     <view>等待回应 · {{offerSeconds}} 秒</view>
     <view class="time">继续走棋将结束本次申请</view>
@@ -52,7 +32,8 @@
     <button wx:if="{{online}}" disabled="{{busy}}" bindtap="draw"><view class="icon equal"></view>{{region.draw}}</button>
     <button wx:else disabled="{{!canPlay || analyzing}}" bindtap="hint"><view class="icon bulb"></view>{{analyzing ? '分析中…' : region.hint}}</button>
   </block>
-  <button wx:if="{{chess}}" bindtap="toggleSound" aria-pressed="{{sound}}"><view class="speaker {{sound ? '' : 'mute'}}"></view>{{sound ? region.sound : region.mute}}</button>
+  <button wx:if="{{chess && area.brief}}" bindtap="openLiveReview" disabled="{{busy || !!offer || pendingPoint >= 0}}"><view class="log-icon" aria-hidden="true"></view>棋谱</button>
+  <button wx:elif="{{chess}}" bindtap="toggleSound" aria-pressed="{{sound}}"><view class="speaker {{sound ? '' : 'mute'}}"></view>{{sound ? region.sound : region.mute}}</button>
   <button wx:else class="{{zoom ? 'chosen' : ''}}" bindtap="zoomBoard"><view class="icon lens {{zoom ? 'fit' : ''}}"></view>{{zoom ? region.fit : region.zoom}}</button>
   <button bindtap="openSheet" data-sheet="settings"><view class="dots"></view>{{region.more}}</button>
 </view>

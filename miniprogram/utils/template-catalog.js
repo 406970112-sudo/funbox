@@ -56,5 +56,6 @@ module.exports = [
   {"key":"game.xiangqi","route":"packages/xiangqi/table/index","title":"中国象棋","group":"好友对战","feature":"xiangqi","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.threeCard","route":"packages/three-card/table/index","title":"炸金花 · 好友对战","group":"好友对战","feature":"three-card","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.holdem","route":"packages/three-card/holdem/index","title":"德州扑克 · 好友对战","group":"好友对战","feature":"holdem","positions":["discover","home","recent"],"noCover":true},
-  {"key":"game.sichuan","route":"packages/three-card/sichuan/index","title":"四川麻将 · 好友对战","group":"好友对战","feature":"sichuan","positions":["discover","home","recent"],"noCover":true}
+  {"key":"game.sichuan","route":"packages/three-card/sichuan/index","title":"四川麻将 · 好友对战","group":"好友对战","feature":"sichuan","positions":["discover","home","recent"],"noCover":true},
+  {"key":"game.sangong","route":"packages/three-card/sangong/index","title":"比三公 · 好友对战","group":"好友对战","feature":"sangong","positions":["discover","home","recent"],"noCover":true}
 ];

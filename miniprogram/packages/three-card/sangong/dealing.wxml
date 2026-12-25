@@ -1,0 +1,10 @@
+<view wx:if="{{dealFx && dealFx.cards.length}}" class="table-fx sg-air {{dealFx.quiet ? 'quiet' : ''}} {{dealFx.measured ? 'measured' : ''}}" style="{{dealFx.style}}" aria-hidden="true">
+  <view class="dealer-pack" style="left:var(--sx);top:var(--sy);animation-duration:{{dealFx.duration}}ms">
+    <image wx:if="{{art.card}}" src="{{art.card}}" mode="scaleToFill"/>
+  </view>
+  <view wx:for="{{dealFx.cards}}" wx:key="j" class="flight dealt {{dealFx.quiet && item.slot >= dealFx.circle ? 'pending' : ''}}" style="{{item.style}}">
+    <view class="dealt-back">
+      <image wx:if="{{art.card}}" src="{{art.card}}" mode="scaleToFill"/>
+    </view>
+  </view>
+</view>

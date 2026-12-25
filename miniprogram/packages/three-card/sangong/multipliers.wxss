@@ -1,0 +1,36 @@
+.x-rates{border-top:1rpx solid #e9edf5;margin-top:20rpx;padding-top:20rpx;color:#192a46;text-align:left}
+.x-heading,.x-pair,.x-item,.x-step,.x-line{display:flex;align-items:center;justify-content:space-between}
+.x-heading{font-size:30rpx;font-weight:660;line-height:1.35}
+.x-legend,.x-help{color:#546c91;font-size:24rpx;line-height:1.52;font-weight:400}
+.x-options,.x-grid,.x-custom{display:grid;gap:12rpx;margin-top:20rpx;grid-template-columns:repeat(2,minmax(0,1fr))}
+.battle button.x-tab{display:flex;align-items:center;justify-content:center;color:#255ae9;border-radius:25rpx;line-height:1;height:78rpx;padding:0;margin:0;font-size:28rpx;font-weight:600;background:#e7efff;border:none;box-shadow:none;white-space:nowrap}
+.battle button.x-tab.x-on{background:#345bff;color:white;box-shadow:0 7rpx 19rpx #2355f428}
+.x-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20rpx 0;border-radius:17rpx;background:#f6f9ff;padding:22rpx 0}
+.x-pair{font-size:25rpx;line-height:1.18;padding:0 23rpx;color:#394a67;white-space:nowrap;border-left:1rpx solid #dbe4f5}
+.x-pair:nth-child(3n+1){border:0}
+.x-times{color:#245ce8;font-weight:700;font-variant-numeric:tabular-nums}
+.x-help{margin-top:14rpx}
+.x-custom{grid-template-columns:repeat(2,minmax(0,1fr));gap:12rpx 18rpx}
+.x-item{padding:10rpx 8rpx 10rpx 16rpx;font-size:25rpx;border-radius:17rpx;background:#f4f7fd;white-space:nowrap}
+.x-step{gap:4rpx}
+.battle button.x-op{height:64rpx;width:60rpx;line-height:62rpx;display:block;padding:0;margin:0;font-size:32rpx;box-shadow:0 2rpx 8rpx #223e8010;background:white;color:#2059ef;border-radius:14rpx}
+.battle button.x-op[disabled]{color:#bfcbdf}
+.x-val{min-width:60rpx;text-align:center;font-size:25rpx;font-weight:650;color:#1d3563}
+.x-cname{font-weight:600}
+.x-inline{font-size:24rpx;line-height:1.45;color:#526481;background:#f1f6ff;border-radius:16rpx;padding:18rpx 22rpx;margin:22rpx 0 3rpx}
+.x-inline .x-line{font-size:26rpx;font-weight:600;color:#254d99}
+.x-inline .x-grid{background:none;padding:0;margin:21rpx -14rpx 3rpx}
+.x-inline .x-pair{padding:0 17rpx}
+.x-inline .x-help{margin:14rpx 0 0;font-size:23rpx}
+.x-note{font-variant-numeric:tabular-nums}
+.x-rule{margin-bottom:27rpx}
+.x-result{font-size:23rpx;color:#4e6690;line-height:1.5;margin:12rpx 0 4rpx}
+.x-result text{color:#255ee6;font-weight:650}
+.battle .sg-math>text{font-size:25rpx;font-variant-numeric:tabular-nums;white-space:nowrap}
+.battle .sg-show-mult{font-weight:700;color:#ffed9e}
+.battle .x-rule .x-pair{font-size:24rpx}
+.battle .x-rates button:active{opacity:.68}
+.battle .x-rates button:after{border:none}
+
+.sg-person .x-betinfo{display:block;font-size:22rpx;line-height:1.12;font-weight:500;color:#5c7394;white-space:nowrap;margin-top:4rpx}
+.battle .x-rates .x-pair{font-weight:500}

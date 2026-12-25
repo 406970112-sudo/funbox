@@ -49,6 +49,7 @@ const POSTER_THEMES = {
 
 function gameBadgeText(gameType, battle) {
   if (gameType === "holdem") return "德州扑克 · 已结算";
+  if (gameType === "sangong") return "比三公 · 已结算";
   if (gameType === "sichuan") return "四川麻将 · 已结算";
   if (gameType === "mahjong") return "麻将记分 · 已结算";
   if (gameType === "zhajinhua") return battle ? "扑克计分 · 已结算" : "炸金花记分 · 已结算";
@@ -106,7 +107,7 @@ function buildPosterModel({
   const gameType = room?.gameType;
   const holdem = gameType === "holdem";
   const sichuan = gameType === "sichuan";
-  const poker = gameType === "zhajinhua" || holdem;
+  const poker = gameType === "zhajinhua" || gameType === "sangong" || holdem;
   const pointsMatch = (poker || sichuan) && !!room.pointsMatch;
   const scoreOnly = holdem || sichuan || pointsMatch;
   const anonymous = sichuan && room.anonymous;
@@ -174,7 +175,7 @@ function buildPosterModel({
     championTitle,
     width: POSTER_WIDTH,
     height: Math.max(760, h),
-    gameTag: pointsMatch ? (sichuan ? "四川麻将" : holdem ? "德州扑克" : "炸金花") + " · 积分赛" : gameBadgeText(gameType, battle),
+    gameTag: pointsMatch ? (sichuan ? "四川麻将" : holdem ? "德州扑克" : gameType === "sangong" ? "比三公" : "炸金花") + " · 积分赛" : gameBadgeText(gameType, battle),
     roomTitle: anonymous ? "四川麻将战报" : String((room && room.name) || "你的功能盒 · 牌局战报"),
     dateText: formatSettledTime(room),
     metaLine: metaParts.join(" · "),

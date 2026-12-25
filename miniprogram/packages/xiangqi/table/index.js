@@ -2,10 +2,10 @@ const { withTemplate } = require("../../../utils/template-host");
 const { boardPage } = require("../../../utils/board-page");
 const links = require("../../../utils/xiangqi-link");
 const rules = require("../match");
-const { play } = require("./play");
+const { play, initial } = require("./play");
 
 Page(withTemplate("game.xiangqi", boardPage({
-  gameId: "xiangqi", gameTitle: "象棋", links, rules, play,
+  gameId: "xiangqi", gameTitle: "象棋", links, rules, play, initial,
   chapters: [
     { title: "选子与走棋", body: "点自己的棋子查看落点，再点目标走棋。点另一枚己方棋子可改选。" },
     { title: "棋子走法", body: "车走直线，马走日，相走田，炮隔一子吃子。马腿、象眼被堵则不能走，相不能过河。兵卒过河可横走，不能后退。" },

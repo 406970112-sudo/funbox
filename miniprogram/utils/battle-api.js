@@ -22,7 +22,7 @@ const messages = {
 const errorText = (e) => messages[e.code] || "网络异常，请稍后重试";
 const guestKey = "funbox.three-card.guest.v1";
 const accountGuestKey = id => guestKey + "." + id;
-const endpoint = game => ["gomoku", "xiangqi", "holdem","sichuan"].includes(game) ? game : "three-card";
+const endpoint = game => ["gomoku", "xiangqi", "holdem", "sichuan", "sangong"].includes(game) ? game : "three-card";
 const battleStorage = (userId, game) => "funbox." + endpoint(game) + ".last." + (userId || "guest");
 const requestId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);

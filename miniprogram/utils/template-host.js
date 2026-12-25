@@ -9,7 +9,7 @@ function hasGameSession(page, key) {
   const { mode, phase, scene } = page.data;
   if (key === "game.zombie") return scene === "play" || scene === "result";
   if (key === "game.gomoku" || key === "game.xiangqi") return phase === "playing" || phase === "result";
-  if (!["game.threeCard", "game.holdem", "game.sichuan"].includes(key)) return false;
+  if (!["game.threeCard", "game.holdem", "game.sichuan", "game.sangong"].includes(key)) return false;
   const room = page.room;
   if (room?.viewer) return false;
   // Points matches detach the room before revealing the results. A table

@@ -11,6 +11,7 @@ const actions = {
   three: { title: "一炮三响", duration: 2040 },
   moon: { title: "海底捞月", subtitle: "最后一张 · 自摸", duration: 2890 },
   bloom: { title: "杠上开花", subtitle: "杠后补牌 · 自摸", duration: 2730 },
+  point: { title: "点杠花", subtitle: "杠后补牌 · 点杠方付分", duration: 2730 },
 };
 const kongs = ["kong", "dark", "add"];
 
@@ -584,7 +585,7 @@ function drawCelebration(g, kind, t, src) {
     }
     twinkles(69, 108);
   }
-  if (sea || kind === "bloom") {
+  if (sea || kind === "bloom" || kind === "point") {
     hold(500, 201, 0.81 + 0.19 * open, 0.81 + 0.19 * open, 0, fade);
     g.translate(-500, -201);
     g.lineCap = "round";

@@ -1,3 +1,4 @@
+<import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/battle-avatar.wxml" />
 <import src="/templates/lobby-host-actions.wxml" />
 <import src="/templates/room-create.wxml" />
@@ -15,8 +16,9 @@
       <view class="hero-top">
         <text class="entry-brand">你的功能盒 / 好友对战</text>
         <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn" aria-role="button">
-          <text class="account-mark">{{signedIn ? '已' : '游'}}</text>
-          <text>{{accountName}}</text>
+          <image wx:if="{{signedIn && avatarUrl}}" class="account-mark" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError"/>
+          <view wx:else class="account-mark sc-account" aria-hidden="true"></view>
+          <text>{{signedIn ? accountName : '游客 · 登录'}}</text>
         </view>
       </view>
       <view class="hero-content">
@@ -25,7 +27,7 @@
           <text class="hero-desc">{{region.subtitle}}</text>
         </view>
         <view class="mp-logo">
-          <view class="art art-sichuan entry-art"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" fallback=""/></view>
+          <template is="sichuan-icon"/>
           <view wx:if="{{matchMode && tab === 'create'}}" class="mp-badge"><fb-asset src="points/coin.png" fallback=""/><text>✦</text></view>
         </view>
       </view>
@@ -39,7 +41,7 @@
           <view class="heading">好友邀请你加入牌局</view>
           <block wx:if="{{inviteStep === 'name'}}">
             <view class="sub">填写本房间使用的昵称，无需输入房间码和密码。</view>
-            <label>我的昵称<input maxlength="32" focus="{{true}}" placeholder="请输入昵称" value="{{inviteName}}" bindinput="editInviteName" confirm-type="done" bindconfirm="joinInvite"/></label>
+            <label>我的昵称<input maxlength="32" focus="{{true}}" disabled="{{busy}}" placeholder="请输入昵称" value="{{inviteName}}" bindinput="editInviteName" confirm-type="done" bindconfirm="joinInvite"/></label>
             <button class="primary spaced" disabled="{{!inviteName || busy}}" loading="{{busy}}" bindtap="joinInvite">{{region.join}}</button>
           </block>
           <button wx:elif="{{retryInvite}}" class="soft" bindtap="retryJoin" disabled="{{busy}}">重新加入邀请房间</button>
@@ -50,9 +52,9 @@
       <view wx:elif="{{tab === 'create'}}" class="room-create">
         <include src="../shared/match-mode.wxml"/>
         <template is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
-        <button class="create-card create-options create-cap sc-config" bindtap="openConfigEntry" hover-class="fb-tap-card">
+        <button class="create-card create-options sc-config" disabled="{{busy}}" bindtap="openConfigEntry" hover-class="fb-tap-card">
           <view class="sc-row"><text class="create-heading">血战到底 · 4 人</text><text class="sc-blue">玩法设置 ›</text></view>
-          <view class="sc-row sc-values"><text>底分 {{rules.base}} 分</text><text>{{rules.cap}} 番封顶</text><text>{{rules.exchange ? '换三张 · ' : ''}}定缺</text></view>
+          <view class="sc-row sc-values"><text>底分 {{rules.base}} 分</text><text>{{rules.cap}} 番封顶</text><text>定缺</text></view>
           <view class="create-caption">{{ruleSummary}}</view>
         </button>
         <view class="create-rules">
@@ -66,29 +68,22 @@
       <block wx:else>
         <view class="join-stack">
           <view class="scan-card{{region.skin}}">
-            <text class="scan-recommend">推荐方式</text>
             <view class="scan-illustration" aria-hidden="true">
               <include src="/templates/score-scan.wxml" />
-              <view class="sc-scan">
-                <view><template is="sc-tile" data="{{pose:'heroL',n:5,back:'jade'}}"/></view>
-                <view><template is="sc-tile" data="{{pose:'heroR',n:12,back:'jade'}}"/></view>
-              </view>
+              <view class="sc-scan"><template is="sichuan-icon"/></view>
             </view>
             <text class="scan-title">扫一扫，加入好友牌局</text>
-            <text class="scan-desc">扫描房主出示的房间邀请码</text>
+            <text class="scan-desc">扫描房主的邀请码，无需输入密码</text>
             <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="scan" disabled="{{busy}}">
               {{region.scan}}
             </button>
-            <text class="scan-help">{{signedIn ? '扫码后使用账号昵称入座' : '首次扫码加入需填写昵称'}}</text>
+            <text class="scan-help">{{signedIn ? '使用账号昵称入座' : '普通场可用游客昵称，积分赛需登录'}}</text>
           </view>
           <view wx:if="{{error && !sheet}}" class="error-banner scan-error" role="alert">{{error}}</view>
           <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" data-sheet="manual" bindtap="open" disabled="{{busy}}">
             <text>{{region.manual}}</text><text class="manual-arrow" aria-hidden="true">›</text>
           </button>
-          <view class="join-bottom-note">
-            <text class="invite-tip">收到好友邀请？点击微信里的小程序卡片即可加入</text>
-            <text class="join-footer">普通场可使用游客昵称，积分赛需登录</text>
-          </view>
+          <text class="invite-tip">收到微信邀请时，直接点开好友发来的卡片即可加入</text>
         </view>
       </block>
     </block>
@@ -114,17 +109,22 @@
       </view>
     </block>
 
-    <view wx:elif="{{region.type === 'table' && mode === 'table'}}" class="sc-desk board-sc{{region.skin}}" style="{{deskStyle}}">
+    <block wx:elif="{{region.type === 'table' && mode === 'table'}}">
+    <view class="sc-desk board-sc{{region.skin}}" style="{{deskStyle}}">
       <view class="sc-felt"></view>
       <button class="sc-info sc-left" bindtap="open" data-sheet="rules">
         <text>四川麻将　{{table.number}} 局</text>
-        <text class="sc-meta">{{match ? '积分赛' : '普通场'}} · {{rules.base}} 底 · {{rules.cap}} 番</text>
+        <text class="sc-meta">{{match ? '积分赛' : '普通场'}} · {{rules.base}}分 · {{rules.cap}}番</text>
       </button>
       <view class="sc-info sc-right"><text>{{region.remaining}} {{table.remaining}} 张</text>
         <button bindtap="open" data-sheet="scores">{{region.records}}</button>
         <button bindtap="open" data-sheet="more">更多⌄</button>
       </view>
-      <view class="sc-dial"><text>{{table.done?"终":left}}</text><text>{{table.done?"本局结束":online ? '血战到底' : '同步中'}}</text></view>
+      <view class="sc-dial {{!table.done && left<=5?'sc-urgent':''}}">
+        <text>{{table.done?'终':left}}</text>
+        <text wx:if="{{announcement && online && !table.done && !last}}" class="sc-announcement-line">{{announcement}}</text>
+        <text wx:else>{{table.done?'本局结束':online ? '血战到底' : '同步中'}}</text>
+      </view>
       <block wx:for="{{seats}}" wx:for-item="p" wx:key="id">
         <view class="sc-user sc-seat{{p.pos}} {{p.turn ? 'sc-active' : ''}} {{voice.speaking[p.i] ? 'sc-speaking' : ''}}"
           data-prop-seat="{{p.i}}" data-i="{{p.i}}" mark:prop="1" catchtap="openChatReactions">
@@ -132,12 +132,12 @@
             <template is="battle-avatar" data="{{p:p,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'sc-photo'}}"/>
             <text wx:if="{{p.badge}}" class="sc-badge">{{p.badge}}</text><text wx:if="{{p.dealer}}" class="sc-dealer">庄</text>
           </view>
-          <view class="sc-credit"><text>{{p.name}}</text><text>{{p.score}}</text></view>
+          <view class="sc-credit"><text>{{p.name}}</text><text class="{{p.score.length > 7 ? 'sc-long-score' : ''}}">{{p.score}}</text></view>
           <view wx:if="{{chatBubbles[p.i]}}" class="sc-chat-bubble">
             <template is="chat-art" data="{{art,n:chatBubbles[p.i].sticker || chatBubbles[p.i].quickSticker}}"/>
           </view>
         </view>
-        <view wx:if="{{p.pos}}" class="sc-opponent sc-opp{{p.pos}} {{table.done?'sc-reveal':''}}">
+        <view wx:if="{{p.pos}}" class="sc-opponent sc-opp{{p.pos}} {{p.side && p.melds.length>2?'sc-short':''}} {{table.done?'sc-reveal':''}}">
           <block wx:if="{{p.side && !table.done}}">
             <view class="sc-concealed" style="height:{{[100,98,72,75,83][p.melds.length]}}%">
               <template is="sc-tile" data="{{pose:p.sideBack,back:settings.back}}"/>
@@ -147,8 +147,9 @@
             <template is="sc-tile" data="{{pose:item.pose,n:item.n,back:settings.back}}"/>
           </view></block>
         </view>
-        <view class="sc-pool sc-pool{{p.pos}} {{p.river.length>12?'sc-crowded':''}} {{p.river.length>24?'sc-many':''}}">
-          <view wx:for="{{p.river}}" wx:key="index" class="sc-discard {{item.latest?'sc-last':''}}">
+        <view class="sc-pool sc-pool{{p.pos}}" style="grid-template-columns:repeat({{p.cols}},1fr);grid-template-rows:repeat({{p.rows}},1fr)">
+          <view wx:for="{{p.river}}" wx:key="index" class="sc-discard {{item.latest?'sc-last':''}}"
+            style="grid-row:{{item.row}};grid-column:{{item.col}};z-index:{{item.row}};font-size:calc(var(--river-width) / {{p.cols}})">
             <template is="sc-tile" data="{{pose:item.pose,n:item.n,back:settings.back,cast:item.latest && !settings.reduceMotion && !motionClass}}"/>
           </view>
         </view>
@@ -169,18 +170,15 @@
         </view>
         <button wx:for="{{rack}}" wx:key="i" class="sc-card {{item.held?'sc-selected':''}} {{item.drawn?'sc-new':''}} {{item.unavailable?'sc-disabled':''}}"
           data-index="{{index}}" bindtap="tapTile" bindtouchstart="touchTile" bindtouchend="releaseTile"
-          aria-label="{{item.label}}{{item.held?' 已选':''}}" aria-pressed="{{item.held}}" hover-class="none">
+          aria-label="{{item.label}}{{item.held?' 已选':item.unavailable?' 不可选':''}}" aria-pressed="{{item.held}}" hover-class="none">
           <template is="sc-tile" data="{{n:item.n,pose:item.held?'lift':'rack',back:settings.back,marked:item.drawn||item.gained}}"/>
         </button>
       </view>
-      <view wx:if="{{announcement && !table.done && !last}}" class="sc-announcement-line">{{announcement}}</view>
       <view wx:if="{{last && table.phase==='claim' && !waiting}}" class="sc-claim">
         <view><template is="sc-tile" data="{{n:last.n,pose:'heroL',back:settings.back}}"/></view>
       </view>
       <view class="sc-fx"><sc-effects id="fx" back="{{settings.back}}" reduce-motion="{{settings.reduceMotion || !!motionClass}}"/></view>
       <button class="sc-sound" bindtap="open" data-sheet="settings">{{settings.audioOn?'声音':'静音'}}</button>
-      <block wx:if="{{voiceAvailable}}"><include src="../table/voice.wxml"/></block>
-      <block wx:if="{{chatReady}}"><include src="../table/chat.wxml"/></block>
       <view wx:if="{{table.done && summary}}" class="sc-report">
         <view class="sc-title"><text>{{summary==='vote' ? (vote.ask?'下一局邀请':'续局进度') : '第 '+table.number+' 局'+(summary==='log'?'明细':'结算')}}</text>
           <text wx:if="{{vote}}" class="sc-count">已同意 {{vote.count}}/4</text>
@@ -191,25 +189,35 @@
             <view wx:for="{{seats}}" wx:key="id" class="sc-voter">
               <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'sc-photo'}}"/>
               <text wx:if="{{item.i===0}}" class="sc-owner">房主</text>
-              <text>{{item.name}}{{me===item.i?'（我）':''}}</text>
+              <text>{{me===item.i?'我 · ':''}}{{item.name}}</text>
               <text class="sc-state {{item.yes?'sc-yes':''}}">{{item.yes?'✓ 已同意':'待回应'}}</text>
             </view>
           </view>
           <view class="sc-foot"><text>{{left}} 秒　</text>{{vote.ask ? (match?'超时将自动退赛并结算':'房主邀请续局，超时未回应将退出房间') : host?'等待其他玩家同意后发牌':'你已同意，等待其他玩家'}}</view>
         </block>
         <scroll-view wx:elif="{{summary==='log'}}" class="sc-log" scroll-y>
-          <view wx:for="{{log}}" wx:key="index"><text>{{item.label}}</text><text>{{item.players}}</text><text>{{item.score}} 分</text></view>
-          <view wx:if="{{!log.length}}">本局没有分数变动</view>
+          <view wx:for="{{log}}" wx:key="index" class="sc-log-row">
+            <text>{{item.label}}</text>
+            <view class="sc-payment"><text>{{seats[item.from].name}}</text> → <text>{{seats[item.to].name}}</text></view>
+            <text>{{item.score}} 分</text>
+          </view>
+          <view wx:if="{{!log.length}}" class="sc-log-row">本局没有分数变动</view>
         </scroll-view>
         <block wx:else>
           <view class="sc-score sc-th"><text>牌友</text><text>胡牌</text><text>本局</text><text>{{match?'剩余积分':'累计'}}</text></view>
           <view wx:for="{{seats}}" wx:key="id" class="sc-score {{item.i===me?'sc-mine':''}}">
             <view><template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'sc-mini'}}"/><text>{{item.name}}</text></view>
-            <text>{{item.result}}</text><text class="{{item.net>0?'sc-plus':item.net<0?'sc-minus':''}}">{{item.netText}}</text><text>{{item.score}}</text>
+            <text>{{item.result}}</text><text class="{{item.net>0?'sc-plus':item.net<0?'sc-minus':''}} {{item.netText.length>9?'sc-long-score':''}}">{{item.netText}}</text><text class="{{item.score.length>10?'sc-long-score':''}}">{{item.score}}</text>
           </view>
         </block>
       </view>
     </view>
+    <!-- 桌面快捷键随牌桌旋转，聊天和语音面板跟随系统键盘方向。 -->
+    <view wx:if="{{voiceAvailable || chatReady}}" class="{{chatOpen || voicePanel ? 'sc-dialogs' : 'sc-desk sc-talk'}}" style="{{chatOpen || voicePanel ? '' : deskStyle}}">
+      <block wx:if="{{voiceAvailable}}"><include src="../table/voice.wxml"/></block>
+      <block wx:if="{{chatReady}}"><include src="../table/chat.wxml"/></block>
+    </view>
+    </block>
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="sc-desk sc-input{{region.skin}}" style="{{deskStyle}}">
       <view class="sc-dock">
         <view class="sc-turn">
@@ -237,8 +245,8 @@
           </block>
           <button wx:elif="{{auto}}" bindtap="action" data-action="auto" class="sc-main" disabled="{{busy || matchMine.leaving}}">{{matchMine.leaving?'本局结束后退赛':'取消托管'}}</button>
           <block wx:elif="{{offer}}">
-            <button bindtap="chooseNone">重选</button>
-            <button bindtap="suggest">推荐</button>
+            <button bindtap="chooseNone" disabled="{{busy || !selected}}">重选</button>
+            <button bindtap="suggest" disabled="{{busy}}">推荐</button>
             <button class="sc-main" data-op="exchange" data-step="{{table.actionId}}" bindtap="operate" disabled="{{busy||selected!==3}}">{{region.exchange}}</button>
           </block>
           <block wx:elif="{{choosing}}">
@@ -251,21 +259,31 @@
           <block wx:else>
             <button wx:if="{{canPass}}" class="sc-neg" bindtap="operate" data-op="pass" data-step="{{table.actionId}}" disabled="{{busy}}">{{region.pass}}</button>
             <button wx:if="{{canPung}}" bindtap="operate" data-op="pung" data-step="{{table.actionId}}" disabled="{{busy}}">{{region.peng}}</button>
-            <button wx:if="{{canPlay && !kongs.length}}" bindtap="suggest">提示</button>
+            <button wx:if="{{canPlay && !kongs.length}}" bindtap="suggest" disabled="{{busy}}">提示</button>
             <button wx:if="{{canPlay}}" class="{{!kongs.length?'sc-main':''}}" bindtap="operate" data-op="discard" data-step="{{table.actionId}}" disabled="{{busy||!selected}}">{{region.discard}}</button>
-            <button wx:for="{{kongs}}" wx:key="n" class="sc-main" data-step="{{table.actionId}}" bindtap="operate" data-op="{{item.kind}}" data-n="{{item.n}}" disabled="{{busy}}">{{item.prefix}}{{region.gang}} {{kongs.length>1?item.tile:'+'+item.gain+' 分'}}</button>
-            <button wx:if="{{canWin}}" class="sc-main" bindtap="operate" data-op="win" data-step="{{table.actionId}}" disabled="{{busy}}">{{table.phase==='hu'?'自摸':region.hu}} +{{table.win.gain}} 分</button>
+            <button wx:for="{{kongs}}" wx:key="n" class="sc-main sc-payout" data-step="{{table.actionId}}" bindtap="operate" data-op="{{item.kind}}" data-n="{{item.n}}" disabled="{{busy}}">
+              <text>{{item.prefix}}{{region.gang}}</text><text>{{kongs.length>1?item.tile:'+'+item.gain+' 分'}}</text>
+            </button>
+            <button wx:if="{{canWin}}" class="sc-main sc-payout" bindtap="operate" data-op="win" data-step="{{table.actionId}}" disabled="{{busy}}">
+              <text>{{table.win.point?'点杠花':table.phase==='hu'?'自摸':region.hu}}</text><text class="{{table.win.gain>=1000000?'sc-long-gain':''}}">+{{table.win.gain}} 分</text>
+            </button>
           </block>
         </view>
       </view>
     </view>
     <block wx:elif="{{region.type === 'result' && mode === 'final'}}">
-      <view class="heading">{{final.reason === 'idle' ? '闲置 10 分钟自动结算' : region.title}} · {{rounds.length}} 局</view>
-      <view class="room-hero{{region.skin}}">
-        <view>{{title}}<view class="big">{{final.mine.netText || '未参局'}}</view>我的净分{{match ? ' · 剩余积分 '+final.mine.scoreText : ''}}</view>
-        <view class="sc-medal"><text>{{final.rows[0].name}}</text><view>雀神</view></view>
+      <view class="row sc-final-head">
+        <view class="heading">{{region.title}} · {{rounds.length}} 局</view>
+        <button class="link" bindtap="clearRoom">返回四川麻将 ›</button>
       </view>
+      <view wx:if="{{final.reason === 'idle'}}" class="sc-note">房间闲置 10 分钟，已自动结算。</view>
+      <view class="room-hero{{region.skin}}">
+        <view class="sc-personal">{{title}}<view class="big">{{final.mine.netText || '未参局'}}</view>我的净分{{match && final.mine ? ' · 剩余积分 '+final.mine.scoreText : ''}}</view>
+        <view wx:if="{{final.rows.length}}" class="sc-medal"><text>{{final.rows[1].rank === 1 ? '并列第一' : final.rows[0].name}}</text><view>雀神</view></view>
+      </view>
+      <view wx:if="{{matchMine.exit}}" class="sc-note">{{matchMine.exit === 'timeout' ? '续局确认超时，已自动退赛' : matchMine.exit === 'out' ? '积分已用完，已自动离场' : '已退出积分赛'}}，本场已结算。</view>
       <view class="box"><view class="heading">全桌结算</view>
+        <view class="sub">{{match ? '按剩余积分排名' : '按净分排名'}}，同分并列</view>
         <view class="row line sc-rank" wx:for="{{final.rows}}" wx:key="id">
           <text class="{{item.rank===1?'sc-gold':''}}">{{item.rank===1?'雀神':item.rank}}</text>
           <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'sc-face'}}"/>
@@ -277,7 +295,6 @@
       </view>
       <button class="box row" data-sheet="scores" bindtap="open">查看每局战绩<text>›</text></button>
       <button wx:if="{{matchMine}}" class="box row" bindtap="showMatchLedger">我的积分明细<text>›</text></button>
-      <button class="link" bindtap="clearRoom">返回四川麻将</button>
       <view class="bottom">
         <view class="hint">{{match?'积分赛 · 按实际对局结算':'普通场 · 本场分数仅供核对'}}</view>
         <view class="actions"><button class="soft" data-key="statement" bindtap="copy">复制战绩</button>

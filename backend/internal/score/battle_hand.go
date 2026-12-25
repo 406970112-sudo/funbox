@@ -25,6 +25,9 @@ type BattleSeat struct {
 }
 type BattlePlayer struct {
 	BattleSeat
+	MaxBet   int     `json:"maxBet,omitempty"`
+	Reserved int     `json:"reserved,omitempty"`
+	FX       string  `json:"fx,omitempty"`
 	Cards    []int   `json:"cards,omitempty"`
 	Kind     string  `json:"kind,omitempty"`
 	Seen     bool    `json:"seen"`
@@ -83,7 +86,8 @@ type BattleHand struct {
 	Winners  []int          `json:"winners,omitempty"`
 	Events   []BattleEvent  `json:"events"`
 
-	Result *SichuanHandView `json:"result,omitempty"`
+	Result  *SichuanHandView `json:"result,omitempty"`
+	Sangong *SangongHand     `json:"sangong,omitempty"`
 }
 
 func shuffleBattle(n int) ([][]int, error) {
@@ -156,6 +160,9 @@ func (r *battleRoom) deal(now int64) error {
 	cards, err := shuffleBattle(len(r.Members))
 	if err != nil {
 		return err
+	}
+	if r.Sangong != nil {
+		return r.beginSangong(now, cards)
 	}
 	r.beginHand(now, cards)
 	return nil
@@ -438,6 +445,9 @@ func (r *battleRoom) expire(now int64) bool {
 	}
 	if r.Rules != nil {
 		return r.advanceSichuan(now)
+	}
+	if r.Sangong != nil {
+		return r.advanceSangong(now)
 	}
 	h := r.Hand
 	// A live room persisted before the limit may already be past ten laps.

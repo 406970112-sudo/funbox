@@ -120,49 +120,50 @@ for (const signed of [false, true]) {
   });
 }
 
-test("四川麻将输码入房和继续牌局仅使用开放的对战入口，积分赛预览不算入房", async t => {
+const sharedBattles = [["sichuan", "四川麻将"], ["sangong", "比三公"]];
+for (const [id, title] of sharedBattles) test(title + "输码入房和继续牌局仅使用开放的对战入口，积分赛预览不算入房", async t => {
   storage.set(guestKey, "mahjong-guest");
   const page = form();
   t.after(() => page.onHide());
-  const game = { code: battle.code, hand: { number: 1 }, table: { phase: "lack" } };
-  page.data.featureEntries = { roomJoin: "visible", roomResume: "visible", mahjong: "visible", sichuan: "hidden" };
-  respond = ({ path }) => path.includes("/sichuan?") ? { body: { matchPreview: true } } : missing;
+  const game = { code: battle.code, hand: { number: 1 }, table: { phase: id === "sichuan" ? "lack" : "bet" } };
+  page.data.featureEntries = { roomJoin: "visible", roomResume: "visible", mahjong: "visible", [id]: "hidden" };
+  respond = ({ path }) => path.includes("/" + id + "?") ? { body: { matchPreview: true } } : missing;
   await page.joinByCode();
   assert.equal(calls.length, 1);
-  page.data.featureEntries.sichuan = "visible";
+  page.data.featureEntries[id] = "visible";
   await page.joinByCode();
-  assert.match(page.data.errorMessage, /四川麻将.*确认积分赛/);
+  assert.match(page.data.errorMessage, new RegExp(title + ".*确认积分赛"));
   assert.equal(rooms.getRecentScoreRoom(), null);
   assert.deepEqual(routes, []);
-  respond = ({ path }) => path === "/miniprogram/sichuan?placement=home" ? { body: game } : missing;
+  respond = ({ path }) => path === "/miniprogram/" + id + "?placement=home" ? { body: game } : missing;
   await page.joinByCode();
-  const url = "/packages/three-card/sichuan/index?from=home&resume=123456";
+  const url = "/packages/three-card/" + id + "/index?from=home&resume=123456";
   assert.deepEqual(routes, [url]);
-  assert.equal(rooms.getRecentScoreRoom().gameType, "sichuan");
-  assert.equal(rooms.getRecentScoreRoom().name, "四川麻将 · 好友对战");
+  assert.equal(rooms.getRecentScoreRoom().gameType, id);
+  assert.equal(rooms.getRecentScoreRoom().name, title + " · 好友对战");
   await page.validateRecentRoom();
   assert.equal(page.data.recentRoom.status, "active");
-  page.data.featureEntries.sichuan = "maintenance";
+  page.data.featureEntries[id] = "maintenance";
   await page.resumeRoom();
   assert.deepEqual(routes, [url]);
-  page.data.featureEntries.sichuan = "visible";
+  page.data.featureEntries[id] = "visible";
   await page.resumeRoom();
   assert.deepEqual(calls.at(-1).data, { action: "sync", code: game.code });
   assert.deepEqual(routes, [url, url]);
-  rooms.saveRecentBattleRoom({ code: game.code, final: {} }, "sichuan");
+  rooms.saveRecentBattleRoom({ code: game.code, final: {} }, id);
   assert.equal(rooms.getRecentScoreRoom(), null);
 });
 
-test("四川麻将积分赛结算或退赛后移除回桌入口，保留游戏内结算单", async t => {
+for (const [id, title] of sharedBattles) test(title + "积分赛结算或退赛后移除回桌入口，保留游戏内结算单", async t => {
   storage.set("accessToken", "alice-token");
   storage.set("funboxUser", { id: "alice" });
-  const key = "funbox.sichuan.last.alice";
+  const key = "funbox." + id + ".last.alice";
   const page = form();
   t.after(() => page.onHide());
-  page.data.featureEntries.sichuan = "visible";
+  page.data.featureEntries[id] = "visible";
   for (const result of [{ match: { done: true } }, { match: {}, me: -1, matchId: 1 }]) {
     storage.set(key, { code: battle.code });
-    rooms.saveRecentBattleRoom(battle, "sichuan");
+    rooms.saveRecentBattleRoom(battle, id);
     respond = () => ({ body: { code: battle.code, ...result } });
     await page.validateRecentRoom(true);
     assert.equal(page.data.recentRoom, null);

@@ -153,6 +153,9 @@ func (r *battleRoom) tryRematch(now int64) error {
 	if r.Rules != nil {
 		return r.dealSichuan(now)
 	}
+	if r.Sangong != nil {
+		return r.deal(now)
+	}
 	// Read readiness at deal time, including changes during the vote.
 	admit := slices.Clone(v.Accepted)
 	for _, w := range r.Watchers {

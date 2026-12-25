@@ -481,6 +481,49 @@ test("炸金花闲置结算可展开全桌净分和积分流向，手动结算�
   assert.equal(manual.statement.excluded, 4);
 });
 
+test("比三公在历史中展开换算和积分流向，积分赛按名次展示，均无炸金花喜钱", async t => {
+  accessToken = "sangong-history";
+  const page = createPage({ activeGame: "games", reduceMotion: true });
+  wx.navigateTo = () => assert.fail("结算单应在历史内展开");
+  t.after(() => { delete wx.navigateTo; });
+  const rows = [12, 8, -20].map((net, i) => ({
+    id: i + 1, net, name: "玩家" + i, count: 2, wins: 1, amount: net * 10, bonus: 0,
+  }));
+  const details = { memberId: 1, completed: 2, rows, cents: 10, transfers: [
+    { fromParticipantId: "3", toParticipantId: "1", amountCents: 120 },
+    { fromParticipantId: "3", toParticipantId: "2", amountCents: 80 },
+  ] };
+  const match = { id: 141, gameType: "sangong", outcome: "win", opponent: "周末局", reason: "idle",
+    details, durationMs: 90000, finishedAt: Date.now() };
+  const points = { ...details, pointsMatch: true, rows: [...rows].reverse().map((row, i) => ({ ...row, rank: i + 1 })) };
+  gameResponse = { total: 4, wins: 4, losses: 0, draws: 0, matches: [match,
+    { ...match, id: 142, reason: "points", details: points },
+    { ...match, id: 143, reason: "points", details: { ...points, exit: "leave" } },
+    { ...match, id: 144, details: null },
+  ] };
+  await page.loadPage(1);
+  const [normal, ranked, exited, noDetail] = page.data.matches;
+  assert.ok(page.data.matches.every(item => item.gameName === "比三公"));
+  assert.doesNotMatch(JSON.stringify(page.data.matches), /bonus|喜钱|炸金花/);
+  assert.equal(normal.reason, "+12 分");
+  assert.equal(normal.amountText, "+1.20 金币");
+  assert.equal(normal.statement.rateText, "0.10 金币");
+  assert.equal(normal.statement.rows[0].champion, true);
+  assert.deepEqual(normal.statement.transfers[1], { fromName: "玩家2", toName: "玩家1", amountText: "0.80 金币" });
+  assert.equal(ranked.amountText, "第 3 名");
+  assert.equal(ranked.statement.rows[0].champion, true);
+  assert.equal(exited.statement.exited, true);
+  assert.ok(!exited.statement.rows.some(p => p.champion));
+  assert.doesNotMatch(JSON.stringify([ranked, exited]), /金币|amountCents|rateText/);
+  page.toggleReplay(event({ id: normal.id }));
+  assert.equal(page.data.replay.id, normal.id);
+  page.toggleReplay(event({ id: ranked.id }));
+  assert.equal(page.data.replay.id, ranked.id);
+  page.toggleReplay(event({ id: ranked.id }));
+  page.toggleReplay(event({ id: noDetail.id }));
+  assert.equal(page.data.replay, null);
+});
+
 test("四川麻将普通场按净分并列，积分赛沿用服务端名次，战绩不展示金币或喜钱", async () => {
   accessToken = "sichuan-history";
   const page = createPage({ activeGame: "games", reduceMotion: true });

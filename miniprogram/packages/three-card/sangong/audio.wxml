@@ -1,0 +1,24 @@
+<view class="sg-av">
+  <view class="av-heading">
+    <text>牌桌声音</text>
+    <button class="av-test" bindtap="listen" aria-label="{{audioTesting ? '停止试听' : '试听音乐音效和播报'}}">{{audioTesting ? '停止试听' : '试听一局'}}</button>
+  </view>
+  <label class="pref-row">
+    <view>背景音乐<view class="av-note">蓝调小聚</view></view>
+    <switch checked="{{audioSettings.music}}" color="#305bff" data-key="music" bindchange="soundSwitch" aria-label="背景音乐"/>
+  </label>
+  <label class="pref-row">
+    <text>操作音效</text>
+    <switch checked="{{audioSettings.effects}}" color="#305bff" data-key="effects" bindchange="soundSwitch" aria-label="操作音效"/>
+  </label>
+  <label class="pref-row">
+    <text>语音播报</text>
+    <switch checked="{{audioSettings.speech}}" color="#305bff" data-key="speech" bindchange="soundSwitch" aria-label="语音播报"/>
+  </label>
+  <view class="av-voices" aria-role="group" aria-label="播报声线">
+    <button class="av-speaker {{audioSettings.speaker==='female' ? 'av-on' : ''}}" aria-pressed="{{audioSettings.speaker==='female'}}" bindtap="voicePick" data-voice="female">普通话女声</button>
+    <button class="av-speaker {{audioSettings.speaker==='male' ? 'av-on' : ''}}" aria-pressed="{{audioSettings.speaker==='male'}}" bindtap="voicePick" data-voice="male">普通话男声</button>
+  </view>
+  <view class="av-note">选择声线可试听。播报时音乐自动降低音量。</view>
+</view>
+<view class="pref-title">对局</view>

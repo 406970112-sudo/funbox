@@ -13,7 +13,7 @@ function call(token, suffix = "", data = {}) {
 }
 
 Component({
-  properties: { intent: Object, holdem: Boolean, sichuan: Boolean, sending: Boolean },
+  properties: { intent: Object, holdem: Boolean, sichuan: Boolean, sangong: Boolean, sending: Boolean },
   data: {
     panel: "loading", view: "tasks", busy: false, wallet: null, tasks: null, ad: null,
     weekly: false, taskDialog: "", signGain: 0, signBalance: 0, flight: null,

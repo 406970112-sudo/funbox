@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-58 条路由中，首页、发现和我的三个底部导航页保持原生。其余 55 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+59 条路由中，首页、发现和我的三个底部导航页保持原生。其余 56 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -99,3 +99,4 @@
 | `pages/game-history/index` | [`score.history`](../../backend/internal/miniadmin/pilots/score.history.json) | 最近战绩。页面标题、牌局统计与记录文案、分页 | 分类与时间筛选、牌局图表与详情、游戏胜负统计、棋局复盘与德州总账 |
 | `packages/three-card/holdem/index` | [`game.holdem`](../../backend/internal/miniadmin/pilots/game.holdem.json) | 德州扑克。介绍、建房、等待室、牌桌、操作与结算文案 | 入口权限、联机、发牌、下注、语音、聊天、续局与逐手记分 |
 | `packages/three-card/sichuan/index` | [`game.sichuan`](../../backend/internal/miniadmin/pilots/game.sichuan.json) | 四川麻将。介绍、建房、等待室、余牌与记录、换三张、定缺、出牌、碰杠胡、结算与分享文案 | 入口权限、联机、发牌、行牌与计分规则、续局及积分赛 |
+| `packages/three-card/sangong/index` | [`game.sangong`](../../backend/internal/miniadmin/pilots/game.sangong.json) | 比三公。介绍、建房和加入、等待、牌桌、押注和亮牌、结算分享文案 | 入口权限、发牌、押注封顶、牌型大小、坐庄方式、互动与续局 |

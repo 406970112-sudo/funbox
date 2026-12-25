@@ -60,7 +60,7 @@
     <template is="chat-art" data="{{art,n:chatPeek.sticker}}"/>
     <text>{{chatPeek.text}}</text>
     <text wx:if="{{chatPeek.detail}}" class="chat-meaning">{{chatPeek.detail}}</text>
-    <button wx:if="{{chatPeek.spoken && audioSettings.speech && !voice.mic}}" class="chat-listen" catchtap="previewChatVoice">▷ 试听</button>
+    <button wx:if="{{chatPeek.spoken && !voice.mic && (sichuan ? mode==='table' && settings.audioOn && settings.speech && settings.callVol : audioSettings.speech)}}" class="chat-listen" catchtap="previewChatVoice">▷ 试听</button>
     <button class="chat-set-pin" catchtap="toggleChatPin">{{chatPeek.pinned ? '取消固定' : chatPin ? '替换「' + chatPin + '」' : '固定到速发'}}</button>
   </view>
 </view>

@@ -1,0 +1,224 @@
+<import src="./multipliers.wxml"/>
+<import src="/templates/battle-avatar.wxml"/>
+<import src="/templates/prop-icon.wxml"/>
+<import src="/templates/room-create.wxml"/>
+<import src="../table/fragments.wxml"/>
+  <view class="room-create" wx:if="{{editingField && (mode === 'lobby' || tab === 'join')}}"><template is="room-create-editor" data="{{editor:roomEditor}}"/></view>
+  <view wx:if="{{sheet && sheet !== 'roomMembers'}}" class="mask" catchtouchmove="noop" bindtap="dismiss">
+    <view class="sheet info-sheet {{sheet === 'result' ? 'joined' : ''}} {{detail.wide?'sg-wide':''}} {{sheet==='bet'?'sg-bet-sheet':''}} {{sheet==='manual'?'sg-join-sheet':''}}" catchtap="noop" aria-role="dialog" aria-label="{{sheetTitle}}">
+      <view class="caption row"><view class="heading">{{poll && sheet==='result' ? '本局结果' : sheetTitle}}<text wx:if="{{sheet==='bet' && timed}}" class="sg-bet-time">{{left}} 秒</text><text wx:if="{{poll && sheet==='result'}}" class="rematch-count">下一局 · 已同意 {{pollYes}}/{{count}}</text></view><button class="x" aria-label="关闭" bindtap="dismiss">×</button></view>
+      <scroll-view class="body" scroll-y>
+        <view class="inside">
+          <block wx:if="{{sheet === 'bet'}}">
+            <view wx:if="{{match && maxBet < cap}}" class="sg-limit">按双方可用积分，本局最多押 {{maxBet}} 分</view>
+            <block wx:if="{{maxBet > 1}}">
+              <view class="sg-options {{maxBet>99?'long-number':''}}" aria-role="group" aria-label="快捷押注">
+                <button wx:for="{{betOptions}}" wx:key="*this" bindtap="chooseBet" data-n="{{item}}" aria-label="{{item}} 分" aria-pressed="{{validBet && item===betValue}}" class="sg-pick {{validBet && item===betValue?'sg-picked':''}}">{{item}}<text>分</text></button>
+              </view>
+              <label class="sg-bet-field {{betInput && !validBet ? 'sg-invalid':''}}">
+                <text>自定义</text>
+                <input type="number" value="{{customBet ? betInput : ''}}" placeholder="输入 1～{{maxBet}}" aria-label="押注分数" bindinput="betInput" bindconfirm="betDone" maxlength="7" confirm-type="done"/>
+                <text class="sg-unit">分</text>
+              </label>
+              <view wx:if="{{betInput && !validBet}}" class="sg-bet-error" role="alert">请输入 1 到 {{maxBet}} 之间的整数</view>
+            </block>
+          </block>
+          <block wx:elif="{{sheet === 'rate'}}">
+            <view class="sub">已完成 {{completed}} 局 · 仅房主可设置</view>
+            <label class="sg-rate-label">1 积分换算<input type="digit" aria-label="换算比例" maxlength="8" value="{{rateInput}}" bindinput="inputRate"/>金币</label>
+            <view class="raises sg-rates"><button wx:for="{{[0.1,0.5,1]}}" wx:key="*this" class="{{item===rateValue?'primary':'soft'}}" bindtap="presetRate" data-rate="{{item}}" aria-pressed="{{item===rateValue}}">{{item}} 金币</button></view>
+            <template wx:if="{{rateValue}}" is="amounts" data="{{art,rows:estimate,self,avatarUrl}}"/>
+            <view wx:else class="warning">每积分可设 0.01～10000 金币，最多两位小数</view>
+            <view class="warning">结算后房间结束，换算结果仅供核对。</view>
+          </block>
+          <block wx:elif="{{sheet === 'rules'}}">
+            <view wx:if="{{mode==='table' || mode==='lobby'}}" class="sg-summary">
+              <view>{{bankName}} · 封顶 {{cap}} 分<view class="sub">{{timed ? '押注限 30 秒，超时自动押 1 分。' : '押注不限时。'}}发完牌 5 秒后自动亮牌。</view></view>
+            </view>
+            <view wx:if="{{!legacyHand || mode!=='table'}}" class="x-inline x-rule">
+              <view class="x-line">翻倍规则<text>{{xTitle}}</text></view>
+              <template is="sg-rate-grid" data="{{xList}}"/>
+              <view class="x-help">每位闲家单独与庄家比牌，用押注分数乘以胜方牌型的倍率。普通牌 7 点及以下按 1 倍结算。</view>
+            </view>
+            <view wx:else class="x-inline">本局沿用原规则，按押注分数结算。</view>
+            <view class="sg-rule-head"><text>牌型从大到小</text><text>333 最大</text></view>
+            <view class="sg-type {{index===0 ? 'sg-toptype' : ''}}" wx:for="{{kinds}}" wx:key="kind">
+              <view><text class="sg-kind">{{item.kind}}</text><view class="tiny">{{item.note}}</view></view>
+              <view class="small-faces"><text wx:for="{{item.cards}}" wx:for-item="c" wx:key="i" class="{{c.red?'red':''}}">{{c.rank}}{{c.suit}}</text></view>
+            </view>
+            <view class="rule-group" wx:for="{{rules}}" wx:key="title">
+              <button class="rule-toggle {{expanded===index?'rule-open':''}}" data-index="{{index}}" bindtap="rule">{{item.title}}<view class="info-chevron"/></button>
+              <view class="rule-body" wx:if="{{expanded===index}}">{{item.body}}</view>
+            </view>
+          </block>
+          <block wx:elif="{{sheet === 'result' || sheet === 'record'}}">
+            <view class="sg-summary">
+              <view><view wx:if="{{!detail.personal}}" class="sg-big">第 {{detail.n}} 局 · 未参局</view><view wx:else class="sg-big">{{detail.personal.kind}} · {{detail.personal.net > 0 ? '我赢了' : detail.personal.net < 0 ? '我输了' : '打平'}}</view>
+                <view class="sub">{{detail.bank}}坐庄 · {{detail.xTitle || '封顶 '+detail.cap+' 分'}}</view>
+              </view>
+              <text wx:if="{{detail.personal}}" class="sg-net {{detail.personal.net<0?'minus':'plus'}}">{{detail.personal.netText}} 分</text>
+            </view>
+            <view class="x-result" wx:if="{{detail.xTitle && detail.personal && !detail.personal.banker}}">
+              {{detail.personal.net>0?'我':'庄家'}}以 {{detail.personal.winKind}} 胜出 · <text>{{detail.personal.calculation}}</text>
+            </view>
+            <view wx:if="{{detail.canNext}}" class="sg-next-bank">
+              <image wx:if="{{art.dealer}}" class="sg-next-crown" src="{{art.dealer}}" mode="aspectFit"/>
+              <view><view class="sg-next-title">下局{{detail.next.stayed ? '连庄' : '庄家'}} · {{detail.next.name}}</view>
+              <view class="sg-next-note">{{detail.next.note}}</view></view>
+            </view>
+            <view class="sg-line sg-columns"><text>牌友 / 押注</text><text>手牌</text><text>牌型</text><text>净分</text></view>
+            <view wx:for="{{detail.rows}}" wx:key="i" class="sg-line">
+              <view class="who"><template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>
+                <view class="sg-person"><view class="sg-username">{{item.mine ? '我' : item.name}}</view><text wx:if="{{item.banker}}" class="sg-bank">庄家</text><view wx:else class="x-betinfo">押 {{item.wager}}{{item.mult>1?' × '+item.mult:' 分'}}</view><template wx:if="{{poll && sheet==='result'}}" is="reply-state" data="{{status:replies[item.i]}}"/></view>
+              </view>
+              <view class="small-faces"><text wx:for="{{item.cards}}" wx:for-item="c" wx:key="i" class="{{c.red?'red':''}}">{{c.rank}}{{c.suit}}</text></view>
+              <button wx:if="{{item.fx && sheet==='result' && (!poll)}}" class="sg-outcome sg-review" aria-label="回看{{item.name}}的{{item.kind}}" bindtap="replayHand" data-i="{{item.i}}">{{item.kind}}<view class="replay-mark"/></button><text wx:else class="sg-outcome">{{item.kind}}</text><text class="sg-number {{item.net>0?'plus':item.net<0?'minus':''}}">{{item.netText}}</text>
+            </view>
+            <view class="row links"><button class="link" bindtap="breakdown">{{breakdown ? '收起明细' : '计分明细'}}</button><button class="link" data-sheet="scores" bindtap="open">总战绩 · {{completed}} 局 ›</button></view>
+            <view wx:if="{{breakdown}}" class="sg-bill">
+              <view wx:for="{{detail.lines}}" wx:key="i" class="sg-math">
+                <view><view>{{item.name}}</view><text class="tiny">{{item.reason}}</text></view>
+                <text>{{item.calculation}}</text>
+              </view>
+              <view class="sg-math"><text>庄家 · {{detail.rows[detail.dealer].reason}}</text><text>{{detail.rows[detail.dealer].netText}} 分</text></view>
+            </view>
+          </block>
+          <block wx:elif="{{sheet==='scores'}}">
+            <view class="sg-seg"><button class="{{scoreTab==='players'?'active':''}}" data-tab="players" bindtap="scoreTab">总排名</button><button class="{{scoreTab==='rounds'?'active':''}}" data-tab="rounds" bindtap="scoreTab">每局记录</button></view>
+            <block wx:if="{{scoreTab==='players'}}">
+              <view class="sg-rank sg-subhead"><text>牌友</text><text>胜局</text><text>净分</text></view>
+              <button wx:for="{{ranking}}" wx:key="i" bindtap="player" data-id="{{item.id}}" class="line sg-rank {{item.champion?'champion-row':''}}">
+                <view class="who"><text>{{item.rank}}</text><template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/><text class="sg-username">{{item.name}}</text><text wx:if="{{item.mine}}" class="sg-me">我</text></view>
+                <text>{{item.wins}}</text><text class="{{item.total>0?'plus':item.total<0?'minus':''}}">{{item.totalText}}</text>
+              </button>
+            </block>
+            <block wx:else>
+              <button class="row line" wx:for="{{rounds}}" wx:key="n" data-n="{{item.n}}" bindtap="detail">
+                <text>第 {{item.n}} 局 · {{item.bank}}坐庄</text><text>{{item.mine ? '我 '+item.mine.netText+' 分' : '未参局'}} ›</text>
+              </button>
+            </block>
+            <view class="hint">{{completed ? '仅统计已结束的牌局' : '本场还没有已结束的牌局'}}</view>
+          </block>
+          <block wx:elif="{{sheet==='player'}}">
+            <view class="row sg-profile"><view class="who"><template is="battle-avatar" data="{{p:person,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>{{person.name}}</view><text>总净分 {{person.totalText}}</text></view>
+            <view class="hint" wx:if="{{!completed}}">暂无已结算的牌局</view>
+            <button class="row line" wx:for="{{person.history}}" wx:key="n" data-n="{{item.n}}" bindtap="detail">
+              <text>第 {{item.n}} 局 · {{item.banker?'庄家':'闲家'}}</text><text>{{item.kind}}</text><text>{{item.netText}} 分 ›</text>
+            </button>
+            <button class="link" data-sheet="scores" bindtap="open">查看全场战绩 ›</button>
+          </block>
+          <block wx:elif="{{sheet==='qr'}}">
+            <image wx:if="{{qrImage}}" class="qr" src="{{qrImage}}" data-src="{{qrImage}}" binderror="useLocalCode" show-menu-by-longpress mode="aspectFit"/>
+          <canvas wx:elif="{{qrLocal}}" class="qr" canvas-id="battleCode"/>
+          <view wx:elif="{{qrFailed}}" class="hint">暂时无法生成邀请码，可转发邀请或使用房间码加入</view>
+          <view wx:else class="hint">正在生成邀请码…</view>
+          <view wx:if="{{qrImage}}" class="hint">使用微信扫一扫，免密加入「{{title}}」</view>
+          <view wx:if="{{qrLocal}}" class="hint">这是备用码，请在「比三公 → 加入房间」中扫码</view>
+          <button wx:if="{{qrLocal || qrFailed}}" class="link" bindtap="loadInviteCode">重新生成微信小程序码</button>
+          <button class="primary" open-type="share">分享给微信好友</button>
+          </block>
+          <block wx:elif="{{sheet==='manual'}}">
+            <view class="sg-manual">
+              <label>房间码<input type="number" maxlength="7" placeholder="输入 6 位房间码" value="{{joinCode}}" aria-label="房间码" bindinput="joinCode" bindconfirm="nextPassword" confirm-type="next"/></label>
+              <label>密码<input type="number" password="{{true}}" maxlength="6" placeholder="输入 4～6 位数字" focus="{{joinFocus==='password'}}" value="{{joinPassword}}" aria-label="密码" bindinput="joinPassword" bindconfirm="nextNickname" confirm-type="next"/></label>
+              <label>我的昵称<input maxlength="32" focus="{{joinFocus==='name'}}" placeholder="输入昵称" value="{{joinName}}" aria-label="我的昵称" bindinput="joinName" bindconfirm="join" confirm-type="done"/></label>
+              <view wx:if="{{joinError}}" class="sg-bet-error" role="alert">{{joinError}}</view>
+            </view>
+          </block>
+          <block wx:elif="{{sheet==='members'}}">
+            <view class="row line" wx:for="{{members}}" wx:key="id">
+              <view class="who"><template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'mini'}}"/>{{item.name}}</view>
+              <text>{{item.id === self.id && host || !match && item.i === 0 ? '房主 · ' : ''}}{{players[item.i].banker ? '庄家' : '闲家'}}</text>
+            </view>
+          </block>
+          <block wx:elif="{{sheet==='config' || sheet==='setup'}}">
+            <view wx:if="{{sheet==='setup'}}" class="sg-room-info">
+              <button class="pref-row" bindtap="beginInlineEdit" data-field="title">房间名称<view class="sg-read"><text>{{draft.title}}</text><view class="info-chevron"/></view></button>
+              <button class="pref-row" bindtap="beginInlineEdit" data-field="password">房间密码<view class="sg-read">{{draft.password}}<view class="info-chevron"/></view></button>
+            </view>
+            <view class="config-field-name">坐庄方式</view>
+            <view class="config-options sg-banks"><button wx:for="{{banks}}" wx:key="key" data-bank="{{item.key}}" bindtap="chooseBank" aria-pressed="{{draft.bank === item.key}}" class="config-option {{draft.bank===item.key?'sg-checked':''}}">{{item.name}}</button></view>
+            <view class="config-caption">{{bankHint}}</view>
+            <block wx:if="{{sheet==='config'}}">
+            <view class="config-field-name row">押注封顶<text>当前 <text>{{draft.cap}} 分</text></text></view>
+            <view class="config-options config-caps sg-caps" aria-role="group" aria-label="押注封顶">
+              <button wx:for="{{caps}}" wx:key="*this" class="config-option {{draft.cap === item ? 'sg-checked' : ''}}" data-n="{{item}}" bindtap="chooseCap" aria-pressed="{{draft.cap === item}}" hover-class="motion-pressed">{{item}} 分</button>
+              <button class="config-option {{isCustomCap ? 'sg-checked' : ''}}" bindtap="customCap" aria-pressed="{{isCustomCap}}" hover-class="motion-pressed">自定义</button>
+            </view>
+            </block>
+            <template is="sg-rate-picker" data="{{draft,xList,xModes,xExample,xMax,busy,matchMode}}"/>
+            <label class="pref-row sg-bet-clock">押注限时 30 秒<switch color="#305bff" checked="{{draft.timed || match || matchMode}}" disabled="{{!!match || matchMode}}" bindchange="setTimer"/></label>
+          </block>
+          <block wx:elif="{{sheet==='settings'}}">
+            <include src="./audio.wxml"/>
+            <label class="pref-row">亮牌动效<switch color="#305bff" checked="{{motion}}" data-key="motion" bindchange="pref"/></label>
+            <view class="pref-hint">发完牌可先看自己的牌，5 秒后全场自动亮牌。</view>
+            <view class="pref-title">互动</view>
+        <button class="pref-row" data-return-sheet="settings" bindtap="editSangongProps" hover-class="fb-tap-row">
+          <text>{{propDot != null ? '继续编辑' : '编辑常用互动'}}</text>
+          <view class="pref-preview" aria-hidden="true">
+            <template wx:for="{{propPreview}}" wx:key="id" is="prop-icon" data="{{p:item, small:true}}"/>
+            <view class="info-chevron"/>
+          </view>
+        </button>
+        <label class="pref-row">
+          <text>接收互动道具特效</text>
+          <switch checked="{{propPrefs.receive}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="receive" bindchange="propSetting" aria-label="接收互动道具特效"/>
+        </label>
+        <label class="pref-row">
+          <text>发送后保留面板 3 秒</text>
+          <switch checked="{{propPrefs.keep}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="keep" bindchange="propSetting" aria-label="发送后保留面板 3 秒"/>
+        </label>
+
+          </block>
+        </view>
+      </scroll-view>
+      <view wx:if="{{poll && sheet!=='result'}}" class="sg-invite-note"><button class="soft" bindtap="open" data-sheet="result">{{poll.answered?'查看续局进度':'房主邀请续局，点击回应'}} · {{poll.left}} 秒</button></view>
+      <view class="actions tray sg-confirm" wx:if="{{sheet==='bet'}}"><button class="primary" bindtap="placeBet" disabled="{{busy || !validBet || !needsBet}}" loading="{{busy}}">{{validBet ? '确认押注 '+betValue+' 分' : '确认押注'}}</button></view>
+      <block wx:elif="{{sheet==='result' && poll}}">
+        <view class="rematch-time {{poll.left<=5?'urgent':''}}">
+          <view class="clock-icon"></view><text>{{poll.left}} 秒</text>
+          {{!poll.answered?'超时未回应将退出房间':host?'等待其他玩家同意后开局':'你已同意，等待其他玩家'}}
+        </view>
+        <view class="actions tray">
+          <block wx:if="{{!poll.answered}}">
+            <button class="soft" bindtap="decline">不继续</button>
+            <button class="primary" disabled="{{busy || !poll.left}}" bindtap="accept">同意继续</button>
+          </block>
+          <block wx:else>
+            <button wx:if="{{host && !match}}" class="soft" bindtap="backLobby">返回房间</button>
+            <button class="primary" bindtap="dismiss">回到牌桌</button>
+          </block>
+        </view>
+      </block>
+      <block wx:elif="{{sheet==='result'}}">
+        <view wx:if="{{!host}}" class="wait-line sub">{{canNext?'等待房主发起下一局':'等待房主结算'}}</view>
+        <view class="actions tray">
+          <block wx:if="{{host}}">
+            <button class="{{canNext?'settle':'primary'}}" bindtap="finish">{{tpl.sections.result.title}}</button>
+            <button wx:if="{{canNext}}" class="primary" disabled="{{busy}}" bindtap="again">{{tpl.sections.result.again}}</button>
+          </block>
+          <button wx:else class="soft" bindtap="dismiss">回到牌桌</button>
+        </view>
+      </block>
+      <view class="actions tray" wx:elif="{{sheet==='rate'}}"><button class="soft" bindtap="cancelRate">取消</button><button class="primary" disabled="{{busy || !rateValue}}" bindtap="settleRoom">核对并结算</button></view>
+      <view class="actions tray" wx:elif="{{sheet==='manual'}}"><button class="primary" bindtap="join" loading="{{busy}}" disabled="{{busy || !joinValid}}">加入房间</button></view>
+      <view class="actions tray" wx:elif="{{sheet==='qr'}}"><button class="soft" data-key="code" bindtap="copy">复制房间码</button><button class="primary" bindtap="dismiss">知道了</button></view>
+      <view class="actions tray" wx:elif="{{sheet==='setup'}}"><button class="primary" disabled="{{busy}}" bindtap="saveSetup">完成</button></view>
+      <view class="actions tray" wx:elif="{{sheet==='config'}}"><button class="primary" disabled="{{busy}}" bindtap="saveConfig">保存配置</button></view>
+      <view class="actions tray" wx:elif="{{sheet!=='player'}}"><button class="primary" bindtap="dismiss">{{sheet==='rules'?'我知道了':sheet==='record'?'返回记录':'完成'}}</button></view>
+    </view>
+  </view>
+  <view wx:if="{{exitPoll}}" class="rematch-mask" catchtap="noop" catchtouchmove="noop">
+  <view class="rematch-dialog" aria-role="dialog" aria-label="确定不继续吗？">
+    <view class="exit-icon" aria-hidden="true"><view class="exit-arrow"/></view>
+    <view class="exit-title">确定不继续吗？</view>
+    <view wx:if="{{match}}" class="exit-note">将按已完成的牌局结算，退出后无法重新加入本场。</view>
+    <view wx:else class="exit-note">你将<text>退出当前房间</text>，返回小程序首页。</view>
+    <view wx:if="{{poll.deadline}}" class="exit-time">{{poll.left}} 秒后未回应将自动退出</view>
+    <view class="actions">
+      <button class="soft" disabled="{{busy}}" bindtap="cancelRematchExit" hover-class="table-pressed">返回邀请</button>
+      <button class="danger" disabled="{{busy || (poll.deadline && !poll.left)}}" loading="{{busy}}" bindtap="confirmRematchExit" hover-class="table-pressed">确认退出</button>
+    </view>
+  </view>
+</view>

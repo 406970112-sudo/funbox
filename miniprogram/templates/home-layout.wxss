@@ -22,7 +22,6 @@
   font-size: .48em;
   font-weight: 800;
 }
-.art-sichuan .home-art-mark { left: 36%; top: 8%; width: 28%; height: 42%; }
 .home-box-base, .home-box-lid { position: absolute; }
 .home-box-base { left: 26%; top: 45%; width: 48%; height: 36%; background: linear-gradient(90deg,#fff 50%,#b6cef7 50%); border-radius: 14%; }
 .home-box-lid { left: 23%; top: 29%; width: 54%; height: 30%; background: #eff7ff; transform: rotate(-8deg) skewX(23deg); border-radius: 20%; }

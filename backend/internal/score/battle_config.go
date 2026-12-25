@@ -13,10 +13,11 @@ import (
 // A notice is public to its recipients. No password, actor key, invite, or
 // authentication material belongs in either side of the comparison.
 type BattleConfig struct {
-	Title   string `json:"title"`
-	Limit   int    `json:"limit"`
-	Cap     int    `json:"cap"`
-	BetRule string `json:"betRule"`
+	Sangong *SangongRules `json:"sangong,omitempty"`
+	Title   string        `json:"title"`
+	Limit   int           `json:"limit"`
+	Cap     int           `json:"cap"`
+	BetRule string        `json:"betRule"`
 }
 
 type BattleConfigChange struct {
@@ -47,6 +48,10 @@ type BattleConfigNotice struct {
 }
 
 func validBattleConfig(c BattleCommand) bool {
+	if c.SangongGame {
+		return validBattleName(c.Title, 12) && c.Limit >= 3 && c.Limit <= 8 && c.Cap >= 1 && c.Cap <= 9999 &&
+			c.Sangong != nil && c.Sangong.valid()
+	}
 	return validBattleName(c.Title, 12) && c.Limit >= 3 && c.Limit <= 8 && c.Cap >= 2 && c.Cap <= 999 &&
 		(c.BetRule == "" || c.BetRule == betClassic || c.BetRule == betTiered)
 }
@@ -88,8 +93,11 @@ func (r *battleRoom) configure(c BattleCommand) error {
 	if !validBattleConfig(c) || c.Limit < len(r.Members) {
 		return ErrInvalidInput
 	}
-	before := BattleConfig{Title: r.Title, Limit: r.Limit, Cap: r.Cap, BetRule: r.BetRule}
-	after := BattleConfig{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule}
+	before := BattleConfig{Title: r.Title, Limit: r.Limit, Cap: r.Cap, BetRule: r.BetRule, Sangong: r.Sangong}
+	after := BattleConfig{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule, Sangong: c.Sangong}
+	if r.Sangong != nil && r.Sangong.equal(*c.Sangong) {
+		after.Sangong = before.Sangong
+	}
 	if after.BetRule == "" {
 		after.BetRule = before.BetRule
 	}
@@ -121,13 +129,14 @@ func (r *battleRoom) configure(c BattleCommand) error {
 		// if sync wins the race with its response or a later save is replayed.
 		r.PasswordVersion = c.RequestID
 	}
-	if before.Cap != after.Cap || before.BetRule != after.BetRule {
+	if before.Cap != after.Cap || before.BetRule != after.BetRule || before.Sangong != after.Sangong {
 		// Advance the ready barrier too: a delayed tap on the old rules cannot
 		// opt a seat into a hand played with different prices.
 		r.returnToLobby()
 	}
 	r.Title, r.Limit, r.Cap = after.Title, after.Limit, after.Cap
 	r.BetRule = after.BetRule
+	r.Sangong = after.Sangong
 	r.clearFullQueue()
 	return nil
 }

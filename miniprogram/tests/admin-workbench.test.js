@@ -155,8 +155,10 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
     "pages/index/panel": { mahjong: "tabletop-atlas", "room-resume": "tabletop-atlas", general: "general-score", poker: "poker-score",
       website: "funbox-logo" },
     "packages/gomoku/table/index": { "room-join": "scan-clay" },
-    "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem", sichuan: "tabletop-atlas",
+    "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem",
       "gift-ledger": "gift-ledger-entry", holidays: "holiday-entry", meetups: "meetup-entry", memes: "meme-entry" },
+    "templates/sichuan-icon": { sichuan: "entry" },
+    "templates/sangong-icon": { sangong: "pot" },
     "templates/note-art": { notebook: "notebook-entry" },
     "pages/game-history/index": { "game-history": "history-entry" },
     "pages/feedback/index": { feedback: "feedback-entry" },
@@ -179,13 +181,37 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
       let contrast = 0;
       for (let y = 0; y < rows; ++y) {
         for (let x = 0; x < cell; ++x) {
-          const i = 4 * (width * y + x + (id === "mahjong" || id === "sichuan" ? cell : 0));
+          const i = 4 * (width * y + x + (id === "mahjong" ? cell : 0));
           if (data[i + 3] >= 128 && Math.min(data[i], data[i + 1], data[i + 2]) < 184) contrast++;
         }
       }
       assert.ok(contrast > cell * rows * 0.04, id + " needs a contrasting background");
     }
   }
+});
+
+test("比三公可在好友对战分组搜索、单独开启和批量管理，炸金花入口保持原设置", async () => {
+  const game = entry("sangong", "比三公 · 好友对战", { enabled: false, revision: 0 });
+  const other = entry("three-card", "炸金花 · 好友对战", { audience: "vip" });
+  const { page, env } = await featureList([other, game], {
+    "PUT /mini-admin/features/sangong": ({ data }) => ({ feature: { ...game, ...data, revision: 1 } }),
+  });
+  page.chooseGroup(event({ id: "games" }));
+  assert.deepEqual(ids(page.data.items), ["three-card", "sangong"]);
+  for (const value of ["比三公", "333", "bsg", "九点坐庄"]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), ["sangong"], value);
+  }
+  assert.equal(page.data.items[0].label, "比三公对战");
+  const open = page.toggleFeature(event({ id: "sangong" }));
+  env.confirm();
+  await open;
+  assert.deepEqual(env.requests.at(-1).data, { enabled: true, visiblePlacements: game.placements,
+    maintenance: false, audience: "all", revision: 0 });
+  assert.equal(page.data.items[0].state, "shown");
+  assert.equal(page.data.features.find(item => item.id === "three-card").audience, "vip");
+  page.toggleBatch();
+  assert.deepEqual(page.data.batch.presets[0].ids, ["three-card", "sangong"]);
 });
 
 test("entry search distinguishes scorekeeping from battles and searches page titles across groups", async () => {
@@ -1046,7 +1072,7 @@ test("发放记录、详情、到账名单和个人流水按实际批次串联",
     "GET /mini-admin/users/u": { user: { id: "u", displayName: "小满", role: "vip" } },
     "GET /mini-admin/users/u/role-changes": { changes: [], total: 0 },
     "GET /mini-admin/users/u/points": { balance: 94 },
-    "GET /mini-admin/users/u/points/ledger": { balance: 94, entries: [{ id: 1, delta: 88, source: "admin" }, { id: 2, delta: 6, source: "match-sichuan" }] },
+    "GET /mini-admin/users/u/points/ledger": { balance: 94, entries: [{ id: 1, delta: 88, source: "admin" }, { id: 2, delta: 6, source: "match-sichuan" }, { id: 3, delta: 4, source: "match-sangong" }] },
   });
   const history = createPage("points-batch", { view: "records" });
   await history.onShow();
@@ -1070,6 +1096,7 @@ test("发放记录、详情、到账名单和个人流水按实际批次串联",
   assert.equal(user.data.pointsPanel, "ledger");
   assert.equal(user.data.ledger.entries[0].label, "管理员充值");
   assert.equal(user.data.ledger.entries[1].label, "四川麻将积分赛");
+  assert.equal(user.data.ledger.entries[2].label, "比三公积分赛");
 });
 
 function userDetail(session, post, ledger) {
@@ -1589,6 +1616,112 @@ test("workbench never restores a cache with more privileges than the new session
   assert.equal(page.data.ready, false);
   await refresh;
   assert.deepEqual(page.data.modules.map(item => item.id), ["feedback"]);
+});
+
+test("德州扑克只开了发现和最近使用时提示补选首页，发布入口后保留中右布局草稿", async () => {
+  const homeLayout = { ids: ["three-card", "gomoku", "xiangqi", "holidays"], revision: 4 };
+  const others = homeLayout.ids.map(id => entry(id, id));
+  let holdem = entry("holdem", "德州扑克 · 好友对战", { visiblePlacements: ["discover", "recent"], revision: 21 });
+  const env = harness({
+    "GET /mini-admin/session": { userId: accountId, permissions: ["features.manage"] },
+    "GET /mini-admin/features": () => ({ homeLayout, features: [...others, holdem] }),
+    "PUT /mini-admin/features/holdem": ({ data }) => {
+      holdem = { ...holdem, ...data, revision: 22 };
+      return { feature: holdem };
+    },
+    "PUT /mini-admin/home-layout": ({ data }) => ({ homeLayout: { ...data, revision: 5 } }),
+  });
+  const layout = createPage("features", { layout: "1" });
+  await layout.onShow();
+  layout.changeLayout(event({ action: "slot", value: 2 }));
+  layout.changeLayout(event({ action: "pick", value: "holdem" }));
+  let message;
+  const showModal = wx.showModal;
+  wx.showModal = options => { message = options.content; showModal(options); };
+  const cancel = layout.saveHomeLayout();
+  env.confirm(false);
+  await cancel;
+  assert.match(message, /德州扑克.*已开启.*未勾选「首页」/);
+  const [warning] = layout.data.layoutWarnings;
+  assert.ok(message.includes(warning.message));
+  assert.doesNotMatch(warning.message, /已关闭/);
+  assert.ok(warning.canEdit);
+  layout.openFeature(event({ id: warning.id }));
+  assert.deepEqual(env.navigation, ["/packages/admin/feature/index?id=holdem&fromLayout=1"]);
+  assert.ok(env.requests.every(r => r.method === "GET"));
+  layout.onHide();
+
+  const editor = createPage("feature", { id: "holdem", fromLayout: "1" });
+  await editor.onShow();
+  let returned = false;
+  wx.navigateBack = () => { returned = true; };
+  editor.togglePlacement(event({ id: "home" }));
+  const cancelled = editor.publish();
+  env.confirm(false);
+  await cancelled;
+  assert.equal(returned, false);
+  assert.ok(env.requests.every(r => r.method === "GET"));
+  const publish = editor.publish();
+  env.confirm();
+  await publish;
+  assert.deepEqual(holdem.visiblePlacements, ["home", "discover", "recent"]);
+  assert.ok(returned);
+  await layout.onShow();
+  assert.deepEqual(layout.data.layoutWarnings, []);
+  assert.equal(layout.data.layoutEditor.slots[2], "holdem");
+  assert.ok(layout.data.layoutDirty);
+  assert.deepEqual(env.requests.filter(r => r.method === "PUT").map(r => r.route), ["PUT /mini-admin/features/holdem"]);
+  const save = layout.saveHomeLayout();
+  env.confirm();
+  await save;
+  assert.deepEqual(env.requests.at(-1).data, { ids: ["three-card", "gomoku", "holdem", "holidays"], revision: 4 });
+});
+
+test("布局提示和保存确认区分关闭、缺少发现位置和受限入口，聚会决定器无需开关", async () => {
+  const homeLayout = { ids: ["holdem", "gift-ledger", "gomoku", "party"], revision: 1 };
+  const features = [
+    entry("holdem", "德州扑克", { enabled: false }),
+    entry("gift-ledger", "人情簿", { placements: ["discover", "recent"], visiblePlacements: ["recent"] }),
+    entry("gomoku", "五子棋", { audience: "signed_in", maintenance: true }),
+  ];
+  harness({
+    "GET /mini-admin/session": { permissions: ["features.manage"] },
+    "GET /mini-admin/features": { features, homeLayout },
+  });
+  const page = createPage("features", { layout: "1" });
+  await page.onShow();
+  page.changeLayout(event({ action: "pick", value: "party" }));
+  let message;
+  wx.showModal = options => { message = options.content; options.success({ confirm: false }); };
+  await page.saveHomeLayout();
+  assert.match(message, /德州扑克.*入口已关闭/);
+  assert.match(message, /人情簿.*未勾选「发现」/);
+  assert.match(message, /五子棋.*已登录.*维护/);
+  assert.deepEqual(ids(page.data.layoutWarnings), ["gift-ledger", "gomoku", "holdem"]);
+  page.changeLayout(event({ action: "pick", value: "sichuan" }));
+  const missing = page.data.layoutWarnings.find(item => item.id === "sichuan");
+  assert.doesNotMatch(missing.message, /入口已关闭/);
+  assert.equal(missing.canEdit, false);
+});
+
+test("单项调位返回时刷新开放对象提示，保留已选的目标位置", async () => {
+  const homeLayout = { ids: ["gomoku", "xiangqi"], revision: 3 };
+  const holdem = entry("holdem", "德州扑克", { audience: "svip" });
+  harness({
+    "GET /mini-admin/session": { permissions: ["features.manage"] },
+    "GET /mini-admin/features": { features: [holdem], homeLayout },
+  });
+  const page = createPage("features", { layout: "1", focus: "holdem" });
+  await page.onShow();
+  assert.deepEqual(ids(page.data.layoutWarnings), ["holdem"]);
+  assert.match(page.data.layoutWarnings[0].message, /仅 SVIP/);
+  assert.doesNotMatch(page.data.layoutWarnings[0].message, /仅向仅/);
+  page.changeLayout(event({ action: "slot", value: 2 }));
+  page.onHide();
+  holdem.audience = "all";
+  await page.onShow();
+  assert.deepEqual(page.data.layoutWarnings, []);
+  assert.equal(page.data.focusSlot, 2);
 });
 
 test("可从入口管理和单项设置编辑首页，换位需确认，保存与功能开关独立", async () => {

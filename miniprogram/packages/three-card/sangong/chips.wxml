@@ -1,0 +1,30 @@
+<!-- 桌面、亮牌和回放都按同一组真实面值绘制。 -->
+<template name="sg-chip-pile">
+  <view class="sg-chip-set" style="{{group.style}}">
+    <view wx:for="{{group.pieces}}" wx:for-item="disc" wx:key="index"
+      class="sg-disc denomination-{{disc.value}}" data-denom="{{disc.value}}" data-count="{{disc.count}}" style="{{disc.style}}">
+      <view class="sg-disc-art">
+        <view class="sg-core {{art.chips && disc.face ? 'sg-atlas-underlay' : ''}}">{{disc.value}}</view>
+        <image wx:if="{{art.chips && disc.face}}" class="chip-face" style="{{disc.face}}" mode="scaleToFill"
+          src="{{art.chips}}" data-src="{{art.chips}}" binderror="sgChipError" aria-hidden="true"/>
+      </view>
+      <text wx:if="{{disc.count > 1}}" class="sg-multiple">×{{disc.count}}</text>
+    </view>
+  </view>
+</template>
+
+<template name="sg-table-stakes">
+  <view wx:if="{{stakes.length}}" class="sg-wagers {{placing ? 'is-placing' : ''}}" aria-label="本局押注">
+    <view wx:for="{{stakes}}" wx:for-item="bet" wx:key="seat" data-seat="{{bet.seat}}" data-value="{{bet.amount}}"
+      class="sg-stake {{bet.mine ? 'mine-stake' : ''}} {{bet.fly && motion ? 'sg-flying' : ''}}" style="{{bet.style}}--delay:{{bet.delay}}ms;"
+      aria-label="{{bet.owner}}押注 {{bet.amount}} 分，{{bet.group.summary}}">
+      <view class="sg-stake-shadow"/>
+      <view class="sg-ripple"/>
+      <view class="sg-travel">
+        <view class="sg-pile">
+          <template is="sg-chip-pile" data="{{group:bet.group,art}}"/>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>

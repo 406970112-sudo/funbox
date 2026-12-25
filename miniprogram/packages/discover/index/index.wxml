@@ -29,8 +29,9 @@
         <block wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}"><template is="discover-battle" data="{{status: featureEntries.threeCard}}" /></block>
         <block wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}"><template is="discover-holdem" data="{{status: featureEntries.holdem}}" /></block>
         <block wx:if="{{featureEntries.sichuan && featureEntries.sichuan !== 'hidden'}}"><template is="discover-sichuan" data="{{status: featureEntries.sichuan}}" /></block>
+        <block wx:if="{{featureEntries.sangong && featureEntries.sangong !== 'hidden'}}"><template is="discover-sangong" data="{{status: featureEntries.sangong}}" /></block>
         <block wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}"><template is="discover-meetups" data="{{status: featureEntries.meetups}}" /></block>
-        <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.giftLedger === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden' && featureEntries.zombie === 'hidden' && featureEntries.gomoku === 'hidden' && featureEntries.xiangqi === 'hidden' && featureEntries.threeCard === 'hidden' && featureEntries.holdem === 'hidden' && featureEntries.sichuan === 'hidden'}}">{{region.emptyText}}</text>
+        <text wx:if="{{featureEntries.holidays === 'hidden' && featureEntries.giftLedger === 'hidden' && featureEntries.notebook === 'hidden' && featureEntries.memes === 'hidden' && featureEntries.meetups === 'hidden' && featureEntries.zombie === 'hidden' && featureEntries.gomoku === 'hidden' && featureEntries.xiangqi === 'hidden' && featureEntries.threeCard === 'hidden' && featureEntries.holdem === 'hidden' && featureEntries.sichuan === 'hidden' && featureEntries.sangong === 'hidden'}}">{{region.emptyText}}</text>
       </view>
     </block>
   </block>

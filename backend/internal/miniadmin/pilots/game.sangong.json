@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "game.sangong",
+  "blocks": [
+    {
+      "type": "intro",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "约上好友，来局比三公",
+      "subtitle": "3～8 人 · 分享邀请或扫码加入"
+    },
+    {
+      "type": "entry",
+      "density": "comfortable",
+      "tone": "plain",
+      "create": "创建房间",
+      "join": "加入房间",
+      "scan": "扫码加入",
+      "manual": "输入房间码加入"
+    },
+    {
+      "type": "seats",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "等待开局",
+      "invite": "分享邀请",
+      "start": "开始游戏"
+    },
+    {
+      "type": "table",
+      "density": "comfortable",
+      "tone": "plain",
+      "records": "战绩",
+      "more": "更多",
+      "cap": "封顶"
+    },
+    {
+      "type": "controls",
+      "density": "comfortable",
+      "tone": "plain",
+      "bet": "选择押注",
+      "reveal": "亮牌",
+      "detail": "本局明细"
+    },
+    {
+      "type": "result",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "总结算",
+      "poster": "分享战绩",
+      "again": "发起下一局"
+    }
+  ]
+}

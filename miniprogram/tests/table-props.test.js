@@ -355,10 +355,10 @@ test("棋类底栏替换控制区，为两种棋盘保留完整空间，自己�
   tap(0);assert.equal(c.data.mode,"login");
 });
 
-test("五子棋轮询断线立即收起道具面板，避免遮挡重试按钮",async t=>{
+for(const [id,title] of [["gomoku","五子棋"],["xiangqi","象棋"]]) test(title+"轮询断线立即收起道具面板，避免遮挡重试按钮",async t=>{
   const {c,page}=mount(t,true);
   const {boardOnline}=require("../utils/board-online");
-  Object.assign(page,boardOnline("gomoku"),{live:()=>true});
+  Object.assign(page,boardOnline(id),{live:()=>true});
   page.setData({phase:"playing",active:1});
   await c.refresh();
   c.open(1);

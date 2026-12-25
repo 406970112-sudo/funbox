@@ -49,7 +49,7 @@ Page(withTemplate("tools.directory", {
   openTool(id) {
     const status = this.data.featureEntries[id];
     if (!canOpenFeatureEntry(status)) return;
-    if (id === "zombie" || id === "sichuan") recordRecentTool(id);
+    if (id === "zombie" || id === "sichuan" || id === "sangong") recordRecentTool(id);
     navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken())) });
   },
 
@@ -65,6 +65,7 @@ Page(withTemplate("tools.directory", {
   openBattle() { this.openTool("threeCard"); },
   openHoldem() { this.openTool("holdem"); },
   openSichuan() { this.openTool("sichuan"); },
+  openSangong() { this.openTool("sangong"); },
   openMeetups() { this.openTool("meetups"); },
 
   openHolidays() { this.openTool("holidays"); },

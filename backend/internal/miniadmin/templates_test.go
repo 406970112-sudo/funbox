@@ -263,9 +263,60 @@ func TestSichuanEntryAndTemplateIndependentOfMahjongScore(t *testing.T) {
 	}
 }
 
+func TestSangongFeatureAndTemplateIndependentOfThreeCard(t *testing.T) {
+	s := rewardsStore(t)
+	ctx := context.Background()
+	const key = "game.sangong"
+	entry, ok := TemplateEntry(key)
+	if !ok || entry.Feature != "sangong" || !entry.NoCover || entry.Route != "packages/three-card/sangong/index" {
+		t.Fatal(entry)
+	}
+	game, err := s.GetFeature(ctx, entry.Feature)
+	if err != nil || game.Enabled || game.Audience != "all" || !slices.Equal(game.Placements, []string{"home", "discover", "recent"}) {
+		t.Fatal(game, err)
+	}
+	layout, err := s.HomeLayout(ctx)
+	if err != nil || slices.Contains(layout.IDs, game.ID) {
+		t.Fatal(layout, err)
+	}
+	layout.IDs = []string{"three-card", game.ID}
+	if _, err = s.UpdateHomeLayout(ctx, "owner", layout); err != nil {
+		t.Fatal(err)
+	}
+	published, _, err := s.PublishedTemplate(ctx, key, 3)
+	if err != nil || published.Contract != 3 || published.Spec.Blocks[4]["bet"] != "选择押注" {
+		t.Fatal(published, err)
+	}
+	published.Spec.Blocks[4]["reveal"] = "亮出手牌"
+	if _, err = s.SaveTemplate(ctx, key, "owner", TemplateDraft{Base: 1, Spec: published.Spec}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.PublishTemplate(ctx, key, "owner", 2, 1); err != nil {
+		t.Fatal(err)
+	}
+	game, err = s.GetFeature(ctx, game.ID)
+	if err != nil || game.Enabled || game.Revision != 0 {
+		t.Fatal("layout or template publication opened game", game, err)
+	}
+	game.Enabled = true
+	game.VisiblePlacements = []string{"discover"}
+	game.Audience = "signed_in"
+	if _, err = s.UpdateFeature(ctx, game.ID, "owner", 0, game.FeatureSettings); err != nil {
+		t.Fatal(err)
+	}
+	three, err := s.GetFeature(ctx, "three-card")
+	if err != nil || !three.Enabled || three.Revision != 0 || !slices.Equal(three.VisiblePlacements, three.Placements) {
+		t.Fatal(three, err)
+	}
+	original, _, err := s.PublishedTemplate(ctx, "game.threeCard", 3)
+	if err != nil || original.Spec.Blocks[4]["call"] != "跟注" || original.Spec.Blocks[4]["reveal"] != nil {
+		t.Fatal(original, err)
+	}
+}
+
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 57 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
-		t.Fatalf("want 55 non-tab pages and two embedded templates, have %d templates", len(templatePages))
+	if len(templatePages) != 58 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
+		t.Fatalf("want 56 non-tab pages and two embedded templates, have %d templates", len(templatePages))
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

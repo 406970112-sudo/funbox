@@ -59,10 +59,10 @@
         <view wx:if="{{item.statement.excluded}}" class="game-meta">第 {{item.statement.excluded}} 局未完成，未计入结算</view>
         <view wx:for="{{item.statement.rows}}" wx:for-item="player" wx:key="id" class="statement-player">
           <view class="game-row">
-            <text class="statement-name">{{player.name}}{{player.mine ? '（我）' : ''}}</text>
+            <text class="statement-name">{{player.name}}{{player.mine ? '（我）' : ''}}{{player.champion ? ' · 赌神' : ''}}</text>
             <text class="statement-value">{{player.amountText}}</text>
           </view>
-          <view class="game-meta">{{player.count}} 局 {{player.wins}} {{item.gameType === 'sichuan' ? '胡' : '胜'}} · 净分 {{player.netText}}<text wx:if="{{item.gameType !== 'sichuan'}}">（含喜钱 {{player.bonusText}}）</text></view>
+          <view class="game-meta">{{player.count}} 局 {{player.wins}} {{item.gameType === 'sichuan' ? '胡' : '胜'}} · 净分 {{player.netText}}<text wx:if="{{item.gameType === 'three-card'}}">（含喜钱 {{player.bonusText}}）</text></view>
         </view>
         <view wx:if="{{item.statement.transfers.length}}" class="statement-title">积分流向</view>
         <view wx:for="{{item.statement.transfers}}" wx:for-item="flow" wx:key="index" class="game-row statement-flow">

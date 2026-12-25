@@ -1,5 +1,5 @@
 <template name="xiangqi-board">
-  <view class="xq-board {{landing ? 'xq-live' : ''}} {{flash && flashEdge ? 'xq-warning' : ''}}">
+  <view class="xq-board {{landing ? 'xq-live' : ''}} {{showCoords ? 'xq-has-coords' : ''}} {{flash && flashEdge ? 'xq-warning' : ''}}">
     <fb-asset wx:if="{{wood}}" fallback="" class="xq-maple" src="{{wood}}" mode="aspectFill" aria-hidden="true" />
     <view class="xq-surface {{showCoords ? 'xq-numbered' : ''}}">
       <block wx:if="{{showCoords}}">
@@ -13,10 +13,19 @@
         <view wx:for="{{[0,1,2,3,4,5,6,7,8]}}" wx:key="*this" class="xq-file {{item === 0 || item === 8 ? 'xq-edge' : ''}}" style="left:{{item * 12.5}}%"></view>
         <view class="xq-palace"></view><view class="xq-palace xq-bottom"></view>
         <view class="xq-river"><text>楚 河</text><text>汉 界</text></view>
+        <block wx:if="{{selected != null}}">
+          <view wx:for="{{[19,25,27,29,31,33,35,54,56,58,60,62,64,70]}}" wx:key="*this" class="xq-post"
+            style="left:{{item % 9 * 12.5}}%;top:{{(item - item % 9) * 100 / 81}}%">
+            <view wx:if="{{item % 9 !== 0}}" class="xq-post-left"></view>
+            <view wx:if="{{item % 9 !== 8}}" class="xq-post-right"></view>
+          </view>
+          <view wx:if="{{selected >= 0 && hintTrace}}" class="xq-trace xq-guide" style="{{hintTrace}}"></view>
+          <view wx:elif="{{selected < 0 && lastTrace}}" class="xq-trace" style="{{lastTrace}}"></view>
+        </block>
       </view>
       <view class="xq-cells">
-        <view wx:for="{{cells}}" wx:key="id" class="xq-cell xq-{{item.mark}} {{item.danger ? 'xq-danger' : ''}} {{item.id === slideTo ? 'xq-slide' : ''}} {{item.id === slideTo && captured ? 'xq-take' : ''}} {{item.id === pendingFrom ? 'xq-sending' : ''}}" style="{{item.id === slideTo ? slideStyle : ''}}" data-point="{{item.id}}" bindtap="tapCell"
-          aria-label="{{item.side === 'red' ? '红' : item.side === 'black' ? '黑' : ''}}{{item.glyph || '空位'}}{{item.mark === 'target' ? '可走' : ''}}">
+        <view wx:for="{{cells}}" wx:key="id" class="xq-cell xq-{{item.mark}} {{item.danger ? 'xq-danger' : ''}} {{item.id === slideTo ? 'xq-slide' : ''}} {{item.id === slideTo && captured ? 'xq-take' : ''}} {{item.id === pendingFrom ? 'xq-sending' : ''}} {{rescuePoints && rescuePoints[item.id] ? 'xq-rescue' : ''}} {{item.id === invalidPoint ? 'xq-wrong' : ''}}" style="{{item.id === slideTo ? slideStyle : ''}}" data-point="{{item.id}}" bindtap="tapCell"
+          aria-label="{{item.side === 'red' ? '红' : item.side === 'black' ? '黑' : ''}}{{item.glyph || '空位'}}{{item.mark === 'target' ? (item.glyph ? '可吃' : '可走') : item.mark === 'picked' ? '已选中' : item.mark === 'hint' ? '建议落点' : ''}}{{rescuePoints && rescuePoints[item.id] ? '可应将' : ''}}">
           <view wx:if="{{item.mark === 'last' || item.danger}}" class="xq-corners" aria-hidden="true"></view>
           <view wx:if="{{item.mark === 'hint'}}" class="xq-tip" aria-hidden="true"></view>
           <view wx:if="{{item.id === pendingPoint}}" class="xq-disk xq-{{pendingSide}} pending"><text>{{pendingGlyph}}</text></view>

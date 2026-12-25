@@ -1,0 +1,21 @@
+.sg-av {margin-bottom:32rpx}
+.sg-av .av-heading {
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:31rpx;line-height:1.35;font-weight:650;color:#243858;margin-bottom:6rpx;
+}
+.battle .sg-av .av-test {
+  flex:none;margin:0;padding:0 24rpx;font-size:max(12px,25rpx);color:#1e55ef;
+  background:#ebf2ff;border:0;line-height:max(32px,62rpx);height:max(32px,62rpx);border-radius:40rpx;
+}
+.battle .sg-av .pref-row {
+  padding-top:13rpx;padding-bottom:13rpx;min-height:90rpx;box-sizing:border-box;
+}
+.sg-av .av-note {color:#546c91;font-size:max(12px,24rpx);line-height:1.52;font-weight:400;margin-top:4rpx}
+.sg-av .av-voices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15rpx;margin:14rpx 0}
+.battle .sg-av .av-speaker {
+  display:flex;align-items:center;justify-content:center;width:100%;min-width:0;
+  border-radius:25rpx;line-height:1;height:max(38px,78rpx);padding:0;margin:0;
+  font-size:max(13px,28rpx);font-weight:600;background:#e7efff;color:#255ae9;white-space:nowrap;
+}
+.battle .sg-av .av-speaker.av-on {background:#345bff;color:#fff;box-shadow:0 7rpx 19rpx #2355f428}
+.sg-av button:active {opacity:.68}

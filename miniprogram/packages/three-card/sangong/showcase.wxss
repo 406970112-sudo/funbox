@@ -1,0 +1,136 @@
+/* 共用 table/bonus.wxss 的喜钱舞台。比三公展示实际净分，不使用牌桌明细的行布局。 */
+.reveal-stage {
+  position:fixed;top:0;right:0;bottom:0;left:0;overflow:hidden;z-index:3500;color:white;
+}
+.reveal-stage .bonus-show {position:absolute;z-index:1;--b:min(1vw,.555vh)}
+.reveal-stage .bonus-stage {--sg-stage-y:44.2vh;top:var(--sg-stage-y)}
+.reveal-stage .bonus-shade {
+  -webkit-mask-image:linear-gradient(transparent 1%,#000 16%,#000 80%,transparent 99%);
+}
+.reveal-stage .bonus-shade::after {
+  background:radial-gradient(ellipse 64% 49% at 50% 46%,#1c6bdca1,#12337685 77%,transparent);
+}
+.reveal-stage .bonus-player {font-weight:650}
+.reveal-stage .bonus-counter .bonus-strip {display:block;font:inherit;line-height:inherit;margin:0;padding:0}
+.reveal-stage .bonus-number {
+  font-family:"Avenir Next",-apple-system,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em;
+  font-weight:700;font-variant-numeric:tabular-nums;line-height:1.13;
+}
+.reveal-stage .bonus-label {
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;letter-spacing:.05em;
+  padding:1.3% 6.1% 1.45% 6.6%;font-weight:800;-webkit-text-stroke:.022em currentColor;
+  font-size:calc(6.45 * var(--b));
+}
+.reveal-stage .bonus-each {font-size:calc(3.78 * var(--b));letter-spacing:0}
+.reveal-stage .wide-score {--score:8.2}
+.reveal-stage.sg-wide-win .bonus-token {--mx:calc(var(--side) * 39 * var(--b));--d:calc(var(--fxw) * var(--b) * .94)}
+.reveal-stage .loss .bonus-number {
+  background-image:linear-gradient(#fff,#ddf7ff 40%,#9ad2ff 72%,#e1fcff);-webkit-text-stroke-color:#d5ecff;
+}
+.reveal-stage .loss .bonus-counter {filter:drop-shadow(0 2px #254fc6) drop-shadow(0 3px 4px #051342ba)}
+.reveal-stage .loss text {color:#d5ecff}
+.reveal-stage .bonus-back {background-color:#16489f}
+.reveal-stage .bonus-front .rank {font-weight:750}
+.board.revealing .sg-center {opacity:0}
+
+/* 333 由牌背连续翻出，避免先露正面；大三公沿用三道金光。 */
+.reveal-stage .bonus-aces .bonus-flip {
+  animation:sg-crown-turn 510ms calc(150ms + var(--i) * 94ms) cubic-bezier(.29,.23,.22,1) both;
+}
+@keyframes sg-crown-turn {
+  0%,14% {transform:rotateY(-180deg)}
+  100% {transform:rotateY(0deg)}
+}
+.reveal-small .bonus-show {--light:#72eeff;--spread:21;--zoom:.99;--score:13.6;--star-time:248ms}
+.reveal-small .bonus-claw {
+  background:linear-gradient(90deg,#429dff,#fff,#9fffff);box-shadow:0 0 9px 2px #29bfff,0 0 2px white;
+  width:1.5%;animation-duration:1280ms;animation-delay:calc(195ms + var(--i) * 114ms);
+}
+.reveal-small .bonus-card {--land:calc(68ms + var(--i) * 107ms)}
+.reveal-small .bonus-cross {color:#aef4ff;transform:rotate(28deg) scaleY(.6)}
+.reveal-mixed .bonus-show {--light:#9bffed;--spread:21;--zoom:.968;--star-time:209ms;--score:13.5}
+.reveal-mixed .bonus-comet {
+  border-color:#f3fffb;box-shadow:0 -2px 6px #29fec9,inset 0 3px 6px #77ffdf;animation-duration:1140ms;
+}
+.reveal-mixed .bonus-comet::before {
+  content:"";position:absolute;inset:5% 0 0;border-top:1px solid #faffff;border-radius:50%;transform:rotate(4deg);
+}
+.reveal-mixed .bonus-flip,.reveal-nine .bonus-flip,.reveal-base .bonus-flip {
+  animation:bonus-turn-over 285ms calc(81ms + var(--i) * 89ms) ease-out both;
+}
+.reveal-mixed .bonus-streak {animation-duration:1.55s}
+.reveal-nine .bonus-show {--light:#a3dfff;--score:12.2}
+
+/* 下方列出同局其他已亮的大牌，最多七位。 */
+.reveal-lower {
+  position:absolute;z-index:6;left:1%;width:98%;top:104%;font-size:var(--b);
+  display:flex;flex-direction:column;align-items:center;animation:bonus-hide 190ms calc(var(--length) - 410ms) ease-in forwards;
+}
+.reveal-peers {display:flex;justify-content:center;align-items:center;column-gap:4.7em;row-gap:2em;flex-wrap:wrap}
+.reveal-peer {
+  display:flex;align-items:center;gap:1.7em;
+  animation:sg-enter .35s calc(var(--hit) + .34s + .06s * var(--order)) cubic-bezier(.22,.73,.25,1) both;
+}
+.reveal-peer .portrait-rim {flex:none;border-radius:50%;padding:.4em;background:#b4e2ff;box-shadow:0 1px 6px #04184366}
+.battle .reveal-peer .mini {display:block;box-sizing:border-box;width:8.2em;height:8.2em;border-radius:50%;font-size:var(--b)}
+.peer-data {
+  display:flex;flex-direction:column;gap:.52em;line-height:1.17;align-items:flex-start;
+  text-shadow:0 1px 4px #041442;white-space:nowrap;min-width:0;
+}
+.peer-data view {
+  font-size:max(3.3em,10px);color:#d0e3ff;max-width:min(4.15em,100%);text-overflow:ellipsis;overflow:hidden;
+}
+.peer-data text {font-size:max(3.75em,11px);color:#fff3b4;font-weight:650}
+.many-fx .reveal-peer {width:26.7em}
+.full-fx {column-gap:1.5em}
+.full-fx .reveal-peer {width:23em;gap:1em}
+.full-fx .peer-data text {font-size:3.65em}
+@keyframes sg-enter {
+  from {opacity:0;transform:translateY(2.5em)}
+  to {opacity:1;transform:none}
+}
+
+/* 牌友亮牌时，自己的牌面和净分占用底栏统计位置。 */
+.reveal-mine {
+  position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + max(44px,6.8vh) + 2.1vh);
+  width:min(85vw,48vh);font-size:min(1vw,.552vh);margin-left:max(-42.5vw,-24vh);z-index:8;box-sizing:border-box;
+  padding:1.85em 4em;display:flex;align-items:center;justify-content:space-between;gap:2em;border-radius:3.5em;
+  box-shadow:0 2px 8px #0b367840;background:#0e3778eb;border:1px solid #b5d9ff50;
+  animation:sg-enter .35s calc(var(--hit) + .37s) ease-out both;
+}
+.own-faces {display:flex;gap:1em}
+.own-card {
+  display:flex;align-items:center;justify-content:center;flex-direction:column;flex:none;width:1.87em;height:2.47em;
+  background:#fff;box-shadow:0 .08em 0 #c9d7f0;border-radius:.26em;font:4.05em/1 "Times New Roman",serif;color:#162b4e;
+}
+.own-card text {font:750 .94em/1.04 Arial,sans-serif}
+.own-card.reveal-red {color:#e23946}
+.own-name,.own-net {display:flex;flex-direction:column;gap:.36em;font-size:3.3em;color:#c8dcff;line-height:1.18;white-space:nowrap}
+.own-net {text-align:right}
+.own-name text,.own-net text {font-size:1.3em;font-weight:680;color:white}
+.extra-line .bonus-show {--b:min(1vw,.523vh)}
+.peer-focus .bonus-stage {--sg-stage-y:43vh}
+.peer-focus .bonus-show {--b:min(1vw,.533vh)}
+.peer-focus.extra-line .bonus-show {--b:min(1vw,.452vh)}
+@media(max-height:595px) {
+  .peer-focus .bonus-stage {--sg-stage-y:42.4vh}
+  .peer-focus .bonus-show {--b:min(1vw,.498vh)}
+  .peer-focus.extra-line .bonus-show {--b:min(1vw,.414vh)}
+}
+
+.sg-showing .dock .actions,.sg-showing>.mask,.sg-showing-peer .dock .stats {visibility:hidden}
+.battle .reveal-stage>.reveal-skip {
+  position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:24rpx;right:24rpx;width:auto;height:max(44px,6.8vh);
+  display:flex;align-items:center;justify-content:center;z-index:6;background:#f4f8ff;color:#25457a;border-radius:24rpx;
+  font-weight:590;font-size:15px;border:1px solid #b8d0f3;box-shadow:0 2px 10px #163b6e10;box-sizing:border-box;padding:0;margin:0;
+}
+.skip-chevron {
+  width:.5em;height:.5em;transform:rotate(45deg);border-top:1.7px solid currentColor;
+  border-right:1.7px solid currentColor;margin-left:.32em;
+}
+
+/* 关闭动效时直接保留终帧，十一格计数条对齐最后一格。 */
+.sg-static view,.sg-static image,.sg-static text {animation:none!important}
+.sg-static .bonus-label,.sg-static .bonus-receipt {transform:translateX(-50%)}
+.sg-static .bonus-card {transform:var(--rest)}
+.sg-static .bonus-strip {transform:translateY(-90.90909%)}

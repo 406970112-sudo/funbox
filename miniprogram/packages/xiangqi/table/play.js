@@ -2,12 +2,20 @@ const rules = require("../match");
 const board = require("../../../utils/xiangqi-board");
 const { boardPlay } = require("../../../utils/board-play");
 const { boardHeight } = require("../../../utils/board-view");
-const haptics = require("../../../utils/haptics");
+const { selection, emptySelection } = require("./selection");
+const { trace, tracePatch } = require("./trace");
 
-function area(game, notationOpen, propTray) {
+const closedReview = { liveReview: false, reviewFrame: null, reviewRows: [] };
+const initial = { ...emptySelection(), ...closedReview, slideTo: -1, lastTrace: "", retrace: false };
+
+function area(game, notationOpen, propTray, liveReview) {
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-  const width = Math.floor(Math.min(560, info.windowWidth - 16, boardHeight(info, game, true, notationOpen, propTray) / 1.065));
-  return { width, height: Math.round(width * 1.065) };
+  const brief = !!game.code || info.windowHeight <= 640;
+  let available = boardHeight(info, game, true, notationOpen, propTray, false, liveReview);
+  // The separate move-info strip and its gap only appear in tall AI games.
+  if (!brief && !liveReview && game.phase === "playing") available -= info.windowHeight <= 700 ? 34 + 6 : 39 + 8;
+  const width = Math.floor(Math.min(560, info.windowWidth - 16, available / 1.065));
+  return { width, height: Math.round(width * 1.065), brief };
 }
 
 // Leave 3 px of clearance on both sides of the 86 px check badge.
@@ -17,79 +25,139 @@ function riverClear(cells, width) {
     cell.glyph && (Math.abs(i % 9 - 4) - 0.5) * file < 46);
 }
 
+function slide(g, step) {
+  const point = g.moves[step - 1];
+  const from = Math.floor(point / 100), to = point % 100;
+  const sign = g.me === g.black ? -100 : 100;
+  const dx = (from % 9 - to % 9) * sign;
+  const dy = (Math.floor(from / 9) - Math.floor(to / 9)) * sign;
+  return { slideTo: to, slideStyle: "--dx:" + dx + "%;--dy:" + dy + "%" };
+}
+
+function rows(g) {
+  const moves = board.notations(g.moves);
+  const list = [];
+  for (let i = 0; i < moves.length; i += 2) {
+    list.push({ move: i + 1, number: i / 2 + 1, red: moves[i], black: moves[i + 1] || "" });
+  }
+  return list;
+}
+
+function frame(g, step, width) {
+  return { ...board.diagram(g, step), ...tracePatch(g, step, width) };
+}
+
+function canInspect(page) {
+  const { data, game } = page;
+  return page.live() && game?.phase === "playing" && !page.propInterrupted && !data.propTray &&
+    !data.liveReview && !data.busy && !data.disconnected && !data.sheet && !data.offer && data.pendingPoint < 0;
+}
+
 const play = {
   ...boardPlay(rules, board),
+  ...selection,
 
   updateBoard(g, patch, same, advanced) {
-    patch.area = area(g, same && this.data.notationOpen, this.data.propTray);
-    if (same && patch.step === this.data.step) return;
+    const { data } = this;
+    // A new snapshot can replace a move without changing the ply count.
+    const unchanged = same && !patch.cells;
+    if (data.liveReview && (!unchanged || g.offer)) {
+      this.stopReplay();
+      Object.assign(patch, closedReview);
+    }
+    patch.area = area(g, same && data.notationOpen, data.propTray, patch.liveReview ?? data.liveReview);
+    if (unchanged) return;
+    clearTimeout(this.invalidTimer);
     clearTimeout(this.effectTimer);
-    patch.flash = "";
-    patch.slideTo = -1;
+    Object.assign(patch, emptySelection(), tracePatch(g, patch.step, patch.area.width), {
+      flash: "", slideTo: -1, retrace: false,
+    });
     if (!advanced) return;
-    const move = g.moves[patch.step - 1];
-    const from = Math.floor(move / 100), to = move % 100;
-    if (patch.check && !this.data.motionClass.includes("motion-off")) {
+    if (patch.check && !data.motionClass.includes("motion-off")) {
       patch.flash = "将军";
       patch.flashEdge = !riverClear(patch.cells, patch.area.width);
     }
-    if (!this.data.motionClass && patch.step === this.data.step + 1) {
-      const sign = g.me === g.black ? -100 : 100;
-      const dx = (from % 9 - to % 9) * sign;
-      const dy = (Math.floor(from / 9) - Math.floor(to / 9)) * sign;
-      patch.slideTo = to;
-      patch.slideStyle = "--dx:" + dx + "%;--dy:" + dy + "%";
-    }
-    if (patch.flash || patch.slideTo >= 0) this.effectTimer = setTimeout(() => {
-      if (this.live()) this.setData({ flash: "", slideTo: -1 });
+    if (!data.motionClass && patch.step === data.step + 1) Object.assign(patch, slide(g, patch.step));
+    if (patch.flash || patch.slideTo >= 0) this.expireEffects();
+  },
+
+  expireEffects() {
+    clearTimeout(this.effectTimer);
+    this.effectTimer = setTimeout(() => {
+      if (this.live()) this.setData({ flash: "", slideTo: -1, retrace: false });
     }, 760);
   },
 
+  replayLast() {
+    const { game, data } = this;
+    if (!canInspect(this) || !data.step) return;
+    const step = data.step;
+    // Drop the animation class for a render before replaying the same move.
+    this.setData({ slideTo: -1, retrace: false }, () => {
+      if (!canInspect(this) || this.game !== game || data.step !== step) return;
+      const patch = { retrace: true };
+      if (!data.motionClass) Object.assign(patch, slide(game, step));
+      this.setData(patch);
+      this.expireEffects();
+    });
+  },
+
   layoutBoard() {
-    if (!this.game || this.game.phase === "waiting") return;
-    const patch = { area: area(this.game, this.data.notationOpen, this.data.propTray) };
-    if (this.data.flash) patch.flashEdge = !riverClear(this.data.cells, patch.area.width);
+    const { game, data } = this;
+    if (!game || game.phase === "waiting") return;
+    const size = area(game, data.notationOpen, data.propTray, data.liveReview);
+    const patch = { area: size, ...tracePatch(game, data.step, size.width) };
+    if (data.hint >= 0) patch.hintTrace = trace(data.selected, data.hint, game.me === game.black, size.width);
+    if (data.liveReview) patch["reviewFrame.lastTrace"] = tracePatch(game, data.reviewFrame.step, size.width).lastTrace;
+    if (data.flash) patch.flashEdge = !riverClear(data.cells, size.width);
     this.setData(patch);
   },
   onResize() { this.layoutBoard(); },
 
-  tapCell(e) {
-    if (this.propInterrupted) return;
-    const g = this.game;
-    if (!this.live() || !g || !rules.canPlay(g) || this.data.busy || this.data.disconnected || this.data.sheet ||
-        this.data.pendingPoint >= 0 || (g.seconds && !rules.clocks(g, this.now()).remaining)) return;
-    const id = Number(e.currentTarget.dataset.point);
-    if (!Number.isInteger(id) || id < 0 || id >= 90) return;
-    this.cancelAnalysis();
-    const selected = this.data.selected;
-    const position = board.position(g.moves);
-    const point = selected * 100 + id;
-    if (selected >= 0 && board.legalFrom(position, selected, g.moves.length).includes(point)) {
-      if (!position[id]) haptics.tapMedium();
-      if (g.code) return this.command("move", { point });
-      return this.local("move", point);
-    }
-    if (id !== selected && position[id]?.color === rules.color(g.moves.length)) {
-      this.setData(board.selection(g, this.data.cells, id));
-      this.playSound("pick");
-      haptics.tapLight();
-    } else if (selected >= 0) this.setData(board.selection(g, this.data.cells));
+  // Keep step, cells and the selection live. The clock, AI and room continue
+  // to use them while the board displays a separate read-only position.
+  openLiveReview() {
+    if (!canInspect(this)) return;
+    const { game, data } = this;
+    if (!data.count) return this.toast("走出第一步后，这里会记录每手棋");
+    if (data.analyzing) this.cancelAnalysis();
+    clearTimeout(this.effectTimer);
+    clearTimeout(this.invalidTimer);
+    const size = area(game, false, false, true);
+    this.setData({
+      liveReview: true, area: size, reviewFrame: frame(game, data.count, size.width), reviewRows: rows(game),
+      invalidReason: "", invalidPoint: -1, flash: "", slideTo: -1, retrace: false,
+    });
+    if (game.code) this.updateProps(game, data.active === 0, true);
   },
-  displayHint(hint) {
-    this.setData(board.selection(this.game, this.data.cells, Math.floor(hint / 100), hint % 100));
+  closeLiveReview() {
+    if (!this.data.liveReview) return;
+    this.stopReplay();
+    this.setData({ ...closedReview, area: area(this.game) });
+    if (this.game.code) this.updateProps(this.game, this.data.active === 0, true);
+  },
+  resetBoardView() {
+    clearTimeout(this.invalidTimer);
+    if (this._tplDisposed) return;
+    if (this.data.liveReview) this.setData(closedReview);
+    if (this.data.invalidReason || this.data.retrace) this.setData({ invalidReason: "", invalidPoint: -1, retrace: false });
+  },
+
+  seek(step) {
+    const { game, data } = this;
+    if (!game || (!data.liveReview && game.phase !== "result") || !Number.isInteger(step)) return;
+    step = Math.min(game.moves.length, Math.max(0, step));
+    if (step === this.replayCursor()) return;
+    const next = frame(game, step, data.area.width);
+    this.setData(data.liveReview ? { reviewFrame: next } : next);
   },
   toggleNotation() {
     const g = this.game;
     if (g?.phase !== "result") return;
     const notationOpen = !this.data.notationOpen;
-    const patch = { notationOpen, area: area(g, notationOpen) };
-    if (notationOpen && !this.data.notationRows.length) {
-      const moves = board.notations(g.moves);
-      patch.notationRows = [];
-      for (let i = 0; i < moves.length; i += 2) {
-        patch.notationRows.push({ move: i + 1, number: i / 2 + 1, red: moves[i], black: moves[i + 1] || "" });
-      }
-    }
+    const size = area(g, notationOpen);
+    const patch = { notationOpen, area: size, ...tracePatch(g, this.data.step, size.width) };
+    if (notationOpen && !this.data.notationRows.length) patch.notationRows = rows(g);
     this.setData(patch);
   },
   jumpMove(e) {
@@ -98,4 +166,4 @@ const play = {
   },
 };
 
-module.exports = { play };
+module.exports = { play, initial };

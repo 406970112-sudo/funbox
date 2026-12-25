@@ -52,7 +52,8 @@
               </view>
             </view>
 
-            <include src="../home-position.wxml" />
+            <text wx:if="{{fromLayout}}" class="admin-meta">发布后将返回布局编辑页。调整卡片位置后，仍需保存默认布局。</text>
+            <block wx:else><include src="../home-position.wxml" /></block>
 
             <view wx:if="{{!draft.rewardedAd}}" class="admin-field admin-split {{draft.enabled ? '' : 'admin-field--dimmed'}}">
               <view class="admin-grow">
@@ -92,7 +93,7 @@
 
     <view class="admin-sticky-bar">
       <button wx:if="{{changed}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="resetDraft">还原</button>
-      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? '发布设置' : '当前无变更'}}</button>
+      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? (fromLayout ? '发布并返回' : '发布设置') : '当前无变更'}}</button>
     </view>
   </block>
 </view>

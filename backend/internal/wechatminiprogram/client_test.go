@@ -44,6 +44,8 @@ func TestClientGeneratesCodeAndCachesAccessToken(t *testing.T) {
 				expectedPage = "packages/three-card/table/index"
 			} else if payload["scene"] == "th_r_0123456789012345678901" {
 				expectedPage, env, check = "packages/three-card/holdem/index", "trial", false
+			} else if payload["scene"] == "sg_d_0123456789012345678901" {
+				expectedPage, env, check = "packages/three-card/sangong/index", "trial", false
 			} else if payload["scene"] == "gmd_0123456789012345678901" {
 				expectedPage, env, check = "packages/gomoku/table/index", "trial", false
 			} else if payload["scene"] == "xqr_0123456789012345678901" {
@@ -99,13 +101,16 @@ func TestClientGeneratesCodeAndCachesAccessToken(t *testing.T) {
 	if _, _, _, err := client.GenerateBattle(context.Background(), "th_r_0123456789012345678901", "trial"); err != nil {
 		t.Fatal(err)
 	}
+	if _, _, _, err := client.GenerateBattle(context.Background(), "sg_d_0123456789012345678901", "trial"); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, _, err := client.GenerateBattle(context.Background(), "gmd_0123456789012345678901", "trial"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, err := client.Generate(context.Background(), "scene-1"); err != nil {
 		t.Fatal(err)
 	}
-	if tokenCalls.Load() != 1 || codeCalls.Load() != 11 {
+	if tokenCalls.Load() != 1 || codeCalls.Load() != 12 {
 		t.Fatalf("tokenCalls=%d codeCalls=%d", tokenCalls.Load(), codeCalls.Load())
 	}
 }

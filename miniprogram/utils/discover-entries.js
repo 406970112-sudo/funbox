@@ -1,4 +1,5 @@
 const { getHolidayCard, watchHolidayCalendar } = require("./holiday-calendar");
+const homeLayout = require("./home-layout");
 
 const RECENT_KEY = "funbox.discover.recent.v1";
 const QUICK_SEARCH_HINTS = ["随礼", "调休", "配字", "骰子", "清单", "组局"];
@@ -16,6 +17,7 @@ const paths = {
   xiangqi: "/packages/xiangqi/table/index",
   holdem: "/packages/three-card/holdem/index",
   sichuan: "/packages/three-card/sichuan/index",
+  sangong: "/packages/three-card/sangong/index",
   threeCard: "/packages/three-card/table/index",
 };
 
@@ -39,6 +41,10 @@ const TOOL_CATALOG = [
   {
     id: "sichuan", title: "四川麻将 · 好友对战", category: "fun", shortLabel: "四川麻将",
     desc: "4 人联机 · 血战到底", keywords: ["川麻", "血战麻将", "定缺", "碰杠胡", "牌局", "sichuan", "mahjong"],
+  },
+  {
+    id: "sangong", title: "比三公 · 好友对战", category: "fun", shortLabel: "比三公",
+    desc: "3～8 人联机 · 333 最大", keywords: ["三公", "三张牌", "九点坐庄", "轮流坐庄", "扑克", "牌局", "联机", "sangong", "bisangong"],
   },
   {
     id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",
@@ -158,7 +164,7 @@ module.exports = {
   recordRecentTool,
   getRecentTools,
   searchTools,
-  ...require("./home-layout"),
+  ...homeLayout,
   QUICK_SEARCH_HINTS,
   TOOL_CATALOG,
 };

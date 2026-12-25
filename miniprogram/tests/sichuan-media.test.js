@@ -69,7 +69,7 @@ test("27 张牌的四向牌河、副露、手牌、抛牌和暗杠牌背都指�
       requested.add(hidden.frames[0].body);
     }
   }
-  assert.deepEqual([...requested].sort(), keys.filter(k => k.endsWith(".png")).sort());
+  assert.deepEqual([...requested].sort(), keys.filter(k => k.endsWith(".png") && k !== "sichuan/entry.png").sort());
 });
 
 test("实际解码牌底和图集，逐格检查透明边缘和可见印记，翻面图与 16 帧动作对齐", () => {
@@ -129,30 +129,55 @@ test("画布有图和无图都能从四家座位播放整组动作，裁切不�
   }
 });
 
-test("明杠、暗杠、补杠分别配刮风、下雨、叠牌，默认川麻女声，保留普通话和男声", () => {
+test("明杠、暗杠、补杠保留各自音效，默认普通话女声，旧方言设置不影响报牌", () => {
   const plan = (kind, options) => cues(kind, 19, 0, { ...defaults, ...options })
     .map(x => [x.key.slice("sichuan/".length, -4), x.delay]);
-  assert.deepEqual(plan("kong"), [["s-gust", 0], ["s-kong", 148], ["f-scming", 83]]);
-  assert.deepEqual(plan("dark"), [["s-rain", 0], ["s-turn", 63], ["s-kong", 171], ["s-shower", 222], ["f-rain", 83]]);
-  assert.deepEqual(plan("add"), [["s-draw", 0], ["s-swirl", 18], ["s-drop", 222], ["s-gust", 280], ["f-scadd", 83]]);
+  assert.deepEqual(plan("kong"), [["s-gust", 0], ["s-kong", 148], ["f-ming", 83]]);
+  assert.deepEqual(plan("dark"), [["s-rain", 0], ["s-turn", 63], ["s-kong", 171], ["s-shower", 222], ["f-dark", 83]]);
+  assert.deepEqual(plan("add"), [["s-draw", 0], ["s-swirl", 18], ["s-drop", 222], ["s-gust", 280], ["f-add", 83]]);
   for (const [kind, line] of Object.entries({ kong: "ming", dark: "dark", add: "add" })) {
-    assert.deepEqual(plan(kind, { effects: false, lang: "标准用语", speaker: "男声" }), [["m-" + line, 83]]);
+    assert.deepEqual(plan(kind, { effects: false, lang: "川麻用语", speaker: "男声" }), [["m-" + line, 83]]);
   }
-  assert.deepEqual(plan("moon", { effects: false }), [["f-schu", 92], ["f-moon", 861]]);
-  assert.deepEqual(plan("bloom", { effects: false, speaker: "男声" }), [["m-schu", 92], ["m-bloom", 790]]);
+  assert.deepEqual(plan("moon", { effects: false }), [["f-moon", 92]]);
+  assert.deepEqual(plan("bloom", { effects: false, speaker: "男声" }), [["m-bloom", 92]]);
   assert.deepEqual(plan("hu", { mic: true }), []);
   assert.deepEqual(plan("pung", { audioOn: false }), []);
   assert.deepEqual(plan("self", { speech: false }), [["s-draw", 0], ["s-sparks", 164]]);
   assert.deepEqual(cues("draw", 23, 3).map(c => c.channel), ["draw"], "不报对家的暗牌");
+  assert.deepEqual(cues("sticker", 5, 0).map(c => c.key), ["three-card/chat-pop.mp3"]);
+  assert.equal(cues("tick")[0].key, "three-card/clock.mp3");
+});
+
+test("两种普通话声线覆盖 27 张牌、所有动作和真实快捷语编号，表情不串成快捷语", () => {
+  const { choicesFor, quickByTextAndSticker } = require("../packages/three-card/table/chat-choices");
+  const page = { data: { sichuan: true, chatPulse: { lobby: true } } };
+  const { quick, stickers } = choicesFor(page, "lobby");
+  const actions = ["pung", "kong", "dark", "add", "hu", "self", "moon", "bloom", "point", "two", "three",
+    "pass", "swap", "lack", "lack0", "lack1", "lack2", "play", "start", "tick", "end", "wash"];
+  assert.equal(quick.length, 24);
+  const requested = new Set();
   for (const speaker of ["男声", "女声"]) {
-    for (const lang of ["川麻用语", "标准用语"]) {
-      for (const n of numbers) {
-        const list = cues("drop", n, 2, { ...defaults, speaker, lang });
-        const prefix = speaker === "女声" ? "f-" : "m-";
-        const speech = lang === "川麻用语" && n % 10 === 1 ? "sc" : "";
-        assert.equal(list[1].key, "sichuan/" + prefix + speech + n + ".mp3");
-      }
+    const prefix = speaker === "女声" ? "sichuan/f-" : "sichuan/m-";
+    const check = (kind, n, line) => {
+      const list = cues(kind, n, 0, { ...defaults, speaker, lang: "川麻用语" });
+      const expected = line ? [prefix + line + ".mp3"] : [];
+      assert.deepEqual(list.filter(c => c.channel === "voice").map(c => c.key), expected, kind + " " + n);
+      if (line) requested.add(expected[0]);
+    };
+    for (const n of numbers) {
+      check("drop", n, n);
+      check("draw", n, n);
     }
+    for (const kind of actions) check(kind, 0, kind === "kong" ? "ming" : kind);
+    for (const { phraseId, text, sticker } of quick) {
+      assert.equal(quickByTextAndSticker.get(text + "#" + sticker), phraseId);
+      check("chat", phraseId, "q" + phraseId);
+    }
+    for (const { sticker } of stickers) check("sticker", sticker);
+  }
+  assert.deepEqual([...requested].sort(), keys.filter(k => /^sichuan\/[fm]-/.test(k)).sort());
+  for (const key of requested) {
+    if (key.startsWith("sichuan/f-")) assert.notEqual(seed[key], seed[key.replace("/f-", "/m-")], key);
   }
 });
 
@@ -167,6 +192,22 @@ test("所有录音为完整 MP3，音频头登记的长度和实际文件相符"
     assert.ok(header > 0 && header < 128, name);
     assert.equal(audio.readUInt32BE(header + 12), audio.length, name);
   }
+});
+
+test("快捷消息不打断正在下载或播放的报牌，仍有消息提示音", t => {
+  global.wx = { createInnerAudioContext() {} };
+  t.after(() => { delete global.wx; });
+  const audio = new (require(folder + "/audio").TableAudio)();
+  const prepared = [];
+  audio.prepare = cue => prepared.push(cue.key);
+  audio.pending.add({ channel: "voice" });
+  audio.play("chat", 8);
+  assert.equal(audio.pending.size, 1);
+  audio.pending.clear();
+  audio.active.set("voice", {});
+  audio.play("chat", 8);
+  assert.ok(audio.active.has("voice"));
+  assert.deepEqual(prepared, ["three-card/chat-pop.mp3", "three-card/chat-pop.mp3"]);
 });
 
 test("重复 canplay、后台切换、关闭音量与旧下载回调都不能重播牌声", async t => {
@@ -256,6 +297,8 @@ test("新动作、退到后台和离桌都会取消上一段动画，关闭动�
   component.data.reduceMotion = true;
   component.play("hu", 23, 3);
   assert.equal(component.data.label, "胡");
+  component.play("point", 23, 3);
+  assert.equal(component.data.label, "点杠花 · 杠后补牌 · 点杠方付分");
   component.stop();
   assert.equal(component.data.label, "");
   definition.lifetimes.detached.call(component);

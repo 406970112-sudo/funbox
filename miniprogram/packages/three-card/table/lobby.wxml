@@ -1,11 +1,13 @@
+<import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
+<import src="/templates/sangong-icon.wxml" />
 <import src="./chat-art.wxml" />
 <import src="../holdem/cards.wxml" />
 <view class="lobby-header">
   <view class="lobby-header-main">
     <view class="lobby-badge-row">
-      <text class="lobby-type-badge">{{sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{match ? '积分赛' : limit + '人局'}}</text>
+      <text class="lobby-type-badge">{{sangong ? '比三公' : sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{match ? '积分赛' : limit + '人局'}}</text>
       <view class="lobby-sync-pill {{online ? 'lobby-sync-online' : ''}}">
         <view class="lobby-sync-dot {{online ? 'fb-live-dot' : ''}}"></view>
         <text>{{online ? '实时同步' : '同步中'}}</text>
@@ -14,6 +16,11 @@
     <text class="lobby-room-title">{{title}}</text>
     <view wx:if="{{match}}" class="mp-caption" bindtap="openMatchRules">带入 {{matchMine.initial}} 积分{{matchMine.spent ? ' · 余 ' + matchMine.balance : ''}} · 最多 10 {{holdem ? '手' : '局'}} · 规则 ›</view>
   </view>
+  <button wx:if="{{sichuan}}" class="sc-music-entry {{settings.audioOn && settings.music && settings.musicVol > 0 ? 'sc-music-on' : ''}}"
+    bindtap="open" data-sheet="settings" aria-label="调整背景音乐和牌桌声音" hover-class="fb-tap-btn">
+    <view class="sc-levels" aria-hidden="true"><view/><view/><view/></view>
+    {{settings.audioOn && settings.music && settings.musicVol > 0 ? '音乐' : '音乐已关'}}
+  </button>
   <view class="lobby-count-pill">
     <text class="lobby-count-num">{{count}}</text><text class="lobby-count-cap">/{{limit}}</text><text class="lobby-count-unit">人</text>
   </view>
@@ -67,20 +74,21 @@
       <view class="lobby-guest-code"><text class="lobby-code-value">{{formattedCode}}</text><view class="lobby-icon lobby-icon-copy-blue"/></view>
     </view>
     <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
-    <view wx:elif="{{sichuan}}" class="art art-sichuan config-art"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" fallback=""/></view>
+    <view wx:elif="{{sichuan}}" class="config-art"><template is="sichuan-icon"/></view>
+    <template wx:elif="{{sangong}}" is="sangong-icon" data="{{size:'sg-config'}}"/>
     <fb-asset wx:else class="config-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
   </view>
   <button class="lobby-guest-rules" bindtap="open" data-sheet="rules" hover-class="fb-tap-row">
     <text>{{holdem ? '盲注 ' + (rules.bigBlind / 2) + ' / ' + rules.bigBlind : betRuleLabel}}</text>
     <view>封顶 <text>{{holdem ? rules.cap : cap}} {{sichuan ? '番' : '分'}}</text></view>
-    <text>{{holdem ? (rules.turnSeconds ? '每回合 ' + rules.turnSeconds + ' 秒' : '不限时') : '每回合 30 秒'}}</text>
+    <text>{{holdem ? (rules.turnSeconds ? '每回合 ' + rules.turnSeconds + ' 秒' : '不限时') : sangong ? bankLine : '每回合 30 秒'}}</text>
     <text class="config-more">规则 ›</text>
   </button>
 </view>
 
 <view wx:if="{{sichuan && host}}" class="room-config">
   <button class="config-entry" bindtap="openConfigEntry" hover-class="fb-tap-btn">
-    <view class="art art-sichuan config-art"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" fallback=""/></view>
+    <view class="config-art"><template is="sichuan-icon"/></view>
     <view class="config-summary">底分 <text>{{rules.base}} 分</text> · <text>{{rules.cap}} 番</text>封顶<view>{{ruleSummary}}</view></view>
     <view class="config-edit"><view class="config-pen"/>修改配置</view>
   </button>
@@ -94,8 +102,9 @@
 </view>
 <view wx:elif="{{!holdem && (host || configNotice)}}" class="room-config">
   <button wx:if="{{host}}" class="config-entry" bindtap="openConfigEntry" data-sheet="rules" hover-class="fb-tap-btn" aria-label="修改配置">
-    <fb-asset class="config-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
-    <view class="config-summary">{{betRuleLabel}} · 封顶 <text>{{cap}} 分</text><view>{{limit}} 人局 · 每回合 30 秒</view></view>
+    <template wx:if="{{sangong}}" is="sangong-icon" data="{{size:'sg-config'}}"/>
+    <fb-asset wx:else class="config-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
+    <view class="config-summary">{{betRuleLabel}} · 封顶 <text>{{cap}} 分</text><view>{{limit}} 人局 · {{sangong ? bankLine : '每回合 30 秒'}}</view></view>
     <view class="config-edit"><view class="config-pen" aria-hidden="true"/>修改配置</view>
   </button>
   <button wx:if="{{configNotice && (!host || configNotice.readers.length)}}" class="config-receipt" bindtap="viewRoomConfig" hover-class="fb-tap-row">
@@ -106,12 +115,14 @@
     <block wx:else><view>房主已更新配置</view><text>查看变更 ›</text></block>
   </button>
 </view>
+<view wx:if="{{sangong && matchShortfall}}" class="sg-bet-error">{{matchShortfall}}</view>
 <view class="lobby-section-head {{host ? 'lobby-member-head' : ''}}">
   <view class="lobby-section-title-group">
     <text class="lobby-section-title">围桌牌友</text>
     <text class="lobby-section-count">{{readyCount}}/{{count}} 已准备</text>
   </view>
   <view class="lobby-tool-pills">
+    <button wx:if="{{sangong}}" class="lobby-tool-pill" data-sheet="settings" bindtap="open" aria-label="牌桌声音设置">声音</button>
     <button wx:if="{{completed || rounds.length}}" class="lobby-tool-pill" data-sheet="scores" bindtap="open">总战绩 · {{holdem ? completed + ' 手' : rounds.length + ' 局'}}</button>
     <button wx:if="{{holdem ? !completed : canRename}}" class="lobby-tool-pill" bindtap="rename">修改昵称</button>
     <button wx:if="{{host && (!sichuan || !match)}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
@@ -127,12 +138,13 @@
     </view>
     <view class="lobby-seat-copy">
       <view class="lobby-seat-name-row">
-        <text class="lobby-seat-name">{{item.name}}{{match ? ' · ' + match.players[item.id].balance : ''}}</text>
+        <text class="lobby-seat-name">{{item.name}}{{match && !sichuan ? ' · ' + match.players[item.id].balance : ''}}</text>
         <text wx:if="{{item.i === me && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">登录 ›</text><text wx:elif="{{item.i === me}}" class="lobby-self-tag">我</text>
       </view>
       <view class="lobby-seat-status">
         <view class="lobby-seat-dot {{item.ready ? '' : 'unready'}}"/>
         <text>{{item.i === 0 ? '房主 · 就位' : item.ready ? '已准备' : '未准备'}}</text>
+        <text wx:if="{{sichuan && match}}" class="sc-balance">{{match.players[item.id].balance}} 分</text>
       </view>
     </view>
     <view wx:if="{{chatBubbles[item.i]}}" class="lobby-seat-stamp">

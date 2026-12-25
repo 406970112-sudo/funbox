@@ -56,7 +56,7 @@ function posterData(data, anonymous) {
   const { matchResult: result, holdem, art, failedAvatars, avatarUrl, avatarFallbackUrl } = data;
   const room = {
     name: anonymous ? result.game + "战报" : result.exited ? "离场战绩" : result.title,
-    gameType: holdem ? "holdem" : "zhajinhua", pointsMatch: true, anonymous,
+    gameType: data.sangong ? "sangong" : holdem ? "holdem" : "zhajinhua", pointsMatch: true, anonymous,
     handCount: result.completed, settledAt: result.settledAt,
   };
   const first = result.rows[0];

@@ -1,0 +1,105 @@
+/* --d 是整组宽度，--units 和 --rows 均以单枚筹码的直径为单位。 */
+.sg-chip-set {
+  --coin:calc(var(--d) / var(--units));
+  position:relative;width:var(--d);height:calc(var(--coin) * var(--rows));pointer-events:none;
+}
+.sg-disc {
+  position:absolute;width:var(--coin);height:calc(var(--coin) * .75);
+  color:white;--face:#215ee6;--rim:#5489ff;--edge:#193aa8;
+  filter:drop-shadow(0 1.5px 1.5px #08215477);
+}
+.sg-disc-art {position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden}
+.sg-disc .chip-face {max-width:none;max-height:none}
+.sg-disc.denomination-1 {color:#0d4169;--face:#86d2ff;--rim:#afe6ff;--edge:#4da2da}
+.sg-disc.denomination-2 {--face:#09a990;--rim:#31c6b3;--edge:#017165}
+.sg-disc.denomination-5 {--face:#e54632;--rim:#ff6d53;--edge:#b33322}
+.sg-disc.denomination-20 {color:#763704;--face:#ffbe48;--rim:#ffda76;--edge:#c97808}
+.sg-disc.denomination-50 {--face:#df3458;--rim:#ff6086;--edge:#983052}
+.sg-disc.denomination-100 {--face:#7252d3;--rim:#9e84f1;--edge:#4d33ab}
+.sg-core {
+  position:absolute;left:1%;top:4%;width:98%;height:69%;border-radius:50%;
+  display:flex;justify-content:center;align-items:center;
+  font:700 calc(var(--coin) * .365)/1 "Avenir Next",Arial,sans-serif;
+  letter-spacing:-.045em;text-shadow:0 1px 1px #27082824;color:inherit;
+  background:radial-gradient(ellipse closest-side,var(--face) 68%,transparent 70%),
+    repeating-conic-gradient(from 18deg,white 0deg 19deg,var(--rim) 20deg 60deg);
+  box-shadow:inset 0 1px 1px #ffffffc7,0 calc(var(--coin) * .13) var(--edge);
+}
+.denomination-100 .sg-core {font-size:calc(var(--coin) * .31)}
+/* 已校验的图集解码期间保留面值，底色收在不透明的圆心内。 */
+.sg-atlas-underlay {left:10%;width:80%;top:10%;height:55%;background:var(--face);box-shadow:none}
+/* 矮屏和亮牌同时展示多笔时，倍数随筹码一同缩小，留出面值区域。 */
+.sg-multiple {
+  position:absolute;left:50%;bottom:-14%;transform:translateX(-50%);
+  font:700 min(12px,calc(var(--coin) * .355))/1.1 -apple-system,Arial,sans-serif;
+  border-radius:1em;padding:0 .15em;background:#0b265a;color:#fff;box-shadow:0 0 0 .65px #a5cbff;white-space:nowrap;
+}
+/* 八人桌右侧庄家贴标收回头像内，避开相邻玩家的筹码。 */
+.board.count-8 .seat.sg-right .dealer {right:10%}
+
+/* 只有刚确认的座位飞入。后续玩家押注、图集就绪、同步更新均保留已落桌的位置。 */
+.sg-wagers {position:absolute;top:0;left:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.sg-wagers.is-placing {z-index:9}
+.sg-wagers .sg-stake {
+  position:absolute;top:var(--y);left:var(--x);width:var(--d);height:var(--tall);transform:translate(-50%,-50%);
+}
+.sg-pile,.sg-travel {position:absolute;top:0;left:0;width:100%;height:100%}
+.sg-stake-shadow,.sg-ripple {position:absolute;left:0;width:100%;height:80%;bottom:-3%;border-radius:50%}
+.sg-stake-shadow {background:#01276a46;box-shadow:0 2px 7px 2px #001f6044}
+.mine-stake .sg-stake-shadow {
+  box-shadow:0 0 0 1.2px #fff5bd,0 1px 7px 1px #ffdc6f99,0 3px 6px 2px #0a285b5e;
+  transform:scale(1.1,1.21);
+}
+.sg-ripple {opacity:0;border:1.5px solid #e3f6ff;box-sizing:border-box;box-shadow:0 0 4px #96deff70}
+.mine-stake .sg-ripple {border-color:#fff3ae}
+.sg-flying .sg-travel {animation:sg-throw 406ms var(--delay) cubic-bezier(.23,.45,.26,.98) both}
+.sg-flying .sg-pile {animation:sg-contact 496ms var(--delay) ease-in-out both;transform-origin:50% 85%}
+.sg-flying .sg-ripple {animation:sg-ring 250ms calc(var(--delay) + 325ms) ease-out both}
+.sg-flying .sg-stake-shadow {animation:sg-drop-shadow 260ms calc(var(--delay) + 142ms) ease-out both}
+@keyframes sg-throw {
+  0% {transform:translate(var(--ox),var(--oy));opacity:0}
+  15% {opacity:1}
+  100% {transform:translate(0,0);opacity:1}
+}
+@keyframes sg-contact {
+  0% {transform:translateY(0) scale(.52) rotate(calc(var(--tilt) * -33deg))}
+  37% {transform:translateY(calc(var(--d) * -.69)) scale(1.13) rotate(calc(var(--tilt) * 14deg))}
+  70% {transform:translateY(0) scale(1.04,.9) rotate(calc(var(--tilt) * -2deg))}
+  84% {transform:translateY(calc(var(--d) * -.09)) scale(.99,1.035)}
+  100% {transform:none}
+}
+@keyframes sg-ring {
+  0% {opacity:0;transform:scale(.87)}
+  16% {opacity:.69}
+  100% {opacity:0;transform:scale(1.72)}
+}
+@keyframes sg-drop-shadow {from{opacity:0}to{opacity:1}}
+.board.revealing .sg-wagers {opacity:0}
+.battle:not(.motion-reduced) .board.revealing .sg-wagers {animation:sg-lift-away .32s ease-out both}
+@keyframes sg-lift-away {from{opacity:1}to{opacity:0}}
+
+/* 复用喜钱的动画时序和收筹轨迹，按实际面值组定位。 */
+.reveal-stage .bonus-token {
+  --mx:calc(var(--fxx) * var(--b));--my:calc(var(--fxy) * var(--b));
+  --stack:translate(var(--mx),var(--my));--d:calc(var(--fxw) * var(--b));
+  animation-name:sg-pay,bonus-collect;
+}
+.reveal-stage .bonus-token .sg-chip-set {transform:translate(-50%,-50%);filter:drop-shadow(0 0 3px #ffdc6180)}
+@keyframes sg-pay {
+  0% {opacity:0;transform:translate(var(--sx),var(--sy)) rotate(calc(var(--side) * -16deg)) scale(.82)}
+  44% {opacity:1;transform:translate(calc(var(--side) * 35 * var(--b)),calc(var(--my) * .21)) rotate(calc(var(--side) * 18deg)) scale(1.13)}
+  87% {transform:translate(var(--mx),calc(var(--my) + var(--b) * .68)) scale(.97)}
+  100% {opacity:1;transform:var(--stack)}
+}
+
+.board .portrait .sg-bet-total {
+  bottom:-3rpx;font-size:21rpx;font-weight:650;line-height:1.28;padding:1rpx 9rpx;
+  color:#fff;background:#087662;border:1px solid #fff;box-shadow:0 2px 4px #06235233;
+}
+.board:not(.cap-opened) .sg-center {top:50%;text-shadow:0 1px 4px #0a388a69}
+.board:not(.cap-opened) .sg-center .sg-large {letter-spacing:.06em;font-size:min(4.72vw,2.65vh);font-weight:700;color:white}
+.board:not(.cap-opened) .sg-center .sg-small {font-size:min(3.15vw,1.83vh);color:#e2f3ff;letter-spacing:.03em;font-weight:500;margin-top:5rpx}
+.battle .actions button.sg-placing[disabled] {
+  background:#e4eeff;color:#305fb5;display:flex;align-items:center;justify-content:center;
+  gap:14rpx;font-size:29rpx;opacity:1;box-shadow:none;
+}

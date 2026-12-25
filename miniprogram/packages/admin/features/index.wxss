@@ -1,4 +1,6 @@
+@import "/templates/sichuan-icon.wxss";
 @import "/templates/home-layout.wxss";
+@import "/templates/sangong-icon.wxss";
 @import "../shared.wxss";
 @import "../rewarded-ad.wxss";
 @import "/components/add-guide/placeholder.wxss";
@@ -158,6 +160,11 @@
 }
 .pin-art .entry-icon, .entry-icon .art, .entry-picture { display: block; width: 100%; height: 100%; }
 .entry-icon--general .entry-picture { transform: scale(1.25); }
+.entry-icon--sangong, .entry-icon--sichuan { display: block; font-size: 80rpx; }
+.pin-art .entry-icon--sangong, .pin-art .entry-icon--sichuan { font-size: 88rpx; }
+.pin-option .entry-icon--sangong, .pin-option .entry-icon--sichuan { font-size: 54rpx; }
+.entries-batch .entry-row .entry-icon--sangong, .entries-batch .entry-row .entry-icon--sichuan { font-size: 66rpx; }
+.batch-line .entry-icon--sangong, .batch-line .entry-icon--sichuan { font-size: 58rpx; }
 .pin-art .entry-icon--share-rewards { display: flex; }
 .entry-icon--share-rewards .entry-picture { height: 80%; border-radius: 14rpx; }
 .entry-live {

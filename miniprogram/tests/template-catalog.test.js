@@ -16,7 +16,7 @@ function readView(file) {
 
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.filter(p => !p.embedded).length, 55);
+  assert.equal(pages.filter(p => !p.embedded).length, 56);
   assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide", "account.shareRewards"]);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
@@ -112,7 +112,7 @@ function mount(t, key, parent = {}, options = {}) {
 }
 
 test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前台重新开启", async t => {
-  for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.sichuan", "game.zombie"]) {
+  for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.sichuan", "game.sangong", "game.zombie"]) {
     await t.test(key, async t => {
       const { page, policy } = mount(t, key);
       const changes = [];
@@ -138,24 +138,27 @@ test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前�
   }
 });
 
-test("四川麻将扫码与邀请遵循原入口位置，权限收回后不使用旧模板", async t => {
-  const key = "game.sichuan";
+for (const [id, game, prefix, action, label] of [
+  ["sichuan", "四川麻将", "sc", "hu", "胡牌"],
+  ["sangong", "比三公", "sg", "reveal", "亮出手牌"],
+]) test(game + "扫码与邀请遵循原入口位置，权限收回后不使用旧模板", async t => {
+  const key = "game." + id;
   const invite = "aB-c_d" + "0".repeat(16);
-  const { page, requests, policy, events, redirects } = mount(t, key, {}, { from: "home", scene: "sc_r_" + invite });
+  const { page, requests, policy, events, redirects } = mount(t, key, {}, { from: "home", scene: prefix + "_r_" + invite });
   const pending = page.onShow();
-  assert.match(requests[0].url, /page-entry\/game\.sichuan\?placement=recent&contract=3/);
-  await policy({ id: "sichuan", visiblePlacements: ["home"] });
+  assert.ok(requests[0].url.includes("page-entry/" + key + "?placement=recent&contract=3"));
+  await policy({ id, visiblePlacements: ["home"] });
   await pending;
   assert.deepEqual(redirects, ["/pages/index/index"]);
   assert.deepEqual(events, []);
   const allowed = page.onShow();
   const spec = structuredClone(defaults[key]);
-  spec.blocks.find(b => b.type === "controls").hu = "胡牌";
-  await policy({ id: "sichuan", visiblePlacements: ["recent"] }, spec);
+  spec.blocks.find(b => b.type === "controls")[action] = label;
+  await policy({ id, visiblePlacements: ["recent"] }, spec);
   await allowed;
-  assert.equal(page.data.tpl.sections.controls.hu, "胡牌");
+  assert.equal(page.data.tpl.sections.controls[action], label);
   const close = page._tplRuntime.refresh();
-  await policy({ id: "sichuan", enabled: false });
+  await policy({ id, enabled: false });
   await close;
   assert.equal(page.data.tplReady, false);
   assert.equal(page.data.tpl, null);
@@ -216,7 +219,7 @@ test("续局请求先于入口通知被拒时留在结算页，身份失效则�
 });
 
 test("入口推送只阻止新局，原对局、补位等待和总结算保留至玩家离开", async t => {
-  for (const [key, id] of [["game.threeCard", "three-card"], ["game.holdem", "holdem"], ["game.sichuan", "sichuan"]]) {
+  for (const [key, id] of [["game.threeCard", "three-card"], ["game.holdem", "holdem"], ["game.sichuan", "sichuan"], ["game.sangong", "sangong"]]) {
     await t.test(key, async t => {
       const { page, policy, events, redirects } = mount(t, key);
       let push;

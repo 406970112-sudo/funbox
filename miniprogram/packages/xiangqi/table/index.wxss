@@ -2,17 +2,8 @@
 @import "../../../templates/xiangqi-board.wxss";
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/board-ui.wxss";
+@import "./match.wxss";
 
-@media (min-height:701px) {
-  .receiving .player { min-height:62px; }
-}
-.player.active .face { outline:2px solid var(--blue); outline-offset:2px; }
-.camp.red { color:#bc3929; }
-.clock { text-align:right; font-weight:650; font-variant-numeric:tabular-nums; }
-.clock .row,.check-title { justify-content:flex-end; gap:6px; }
-.clock .dial { color:var(--muted); }
-.in-check.card { background:linear-gradient(110deg,var(--paper) 32%,var(--fb-danger-soft)); border-color:#f9d6cf; }
-.in-check .turn { color:#ae3929; }
 .viewport { position:relative; }
 .xq-flash {
   position:absolute; z-index:3; top:50%; left:50%; transform:translate(-50%,-50%);
@@ -44,7 +35,8 @@
 .board-game .review-head .notation-toggle { margin-left:auto; }
 .notation-toggle .arrow { transform:rotate(135deg); }
 .xq-numbered { inset:3% 2%; }
-.xq-label { position:absolute; transform:translateX(-50%); color:#75461c; line-height:1; font-size:max(9px,.48em); }
+.xq-has-coords::after { inset:max(3.8%,9px) 2.6%; }
+.xq-label { position:absolute; z-index:1; transform:translateX(-50%); color:#75461c; line-height:1; font-family:"PingFang SC",sans-serif; font-size:max(8px,.48em); }
 .xq-north { top:-2.8%; }
 .xq-south { bottom:-2.8%; transform:translateX(50%); }
 .xq-sending .xq-disk { opacity:.35; }

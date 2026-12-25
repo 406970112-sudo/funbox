@@ -37,7 +37,8 @@ func (s *Server) claimVoiceGuide(w http.ResponseWriter, r *http.Request, actor, 
 
 func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor, code string, epoch int64, role roles.Role) {
 	seat, err := s.scoreService.BattleVoiceSeat(r.Context(), actor, code)
-	if err == nil && (seat.Epoch != epoch || seat.Sichuan != (r.URL.Path == "/api/v1/miniprogram/sichuan")) {
+	if err == nil && (seat.Epoch != epoch || seat.Sichuan != (r.URL.Path == "/api/v1/miniprogram/sichuan") ||
+		seat.Sangong != (r.URL.Path == "/api/v1/miniprogram/sangong")) {
 		err = score.ErrForbidden
 	}
 	if err != nil {
@@ -74,6 +75,9 @@ func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 	feature := "three-card"
 	if g.Seat.Sichuan {
 		feature = "sichuan"
+	}
+	if g.Seat.Sangong {
+		feature = "sangong"
 	}
 	if g.Game != "" {
 		feature = g.Game

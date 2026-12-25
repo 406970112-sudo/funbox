@@ -1,4 +1,6 @@
+@import "/templates/sichuan-icon.wxss";
 @import "./entry-state.wxss";
+@import "./sangong-icon.wxss";
 @import "./zombie-placeholder.wxss";
 
 .home-page, .discover-page {
@@ -132,6 +134,7 @@
 .role-skin .battle-entry .discover-desc,.role-skin .battle-entry .meetup-caption {color:var(--role-muted)}
 .battle-entry .discover-title { grid-column: 1 / -1; font-size: 29rpx; }
 .battle-entry .discover-entry-art { grid-row: 2; width: 72rpx; height: 72rpx; }
+.battle-entry .sg-mark, .battle-entry .sc-mark { font-size: 72rpx; }
 
 /* Gomoku and Xiangqi share the same card and illustration size. */
 .gomoku-entry {background:linear-gradient(130deg,#fff7e9,#ffe7c3)}

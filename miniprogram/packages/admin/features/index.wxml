@@ -23,7 +23,11 @@
       <text class="layout-meta layout-tip">{{focusNote}}</text>
     </view>
     <template wx:else is="layout-picker" data="{{editor: layoutEditor, personal: false}}" />
-    <text wx:if="{{layoutNotice}}" class="admin-meta layout-warning">{{layoutNotice}}</text>
+    <view wx:for="{{layoutWarnings}}" wx:key="id" class="admin-split">
+      <text class="admin-meta admin-grow layout-warning">{{item.message}}</text>
+      <view wx:if="{{item.canEdit && !layoutConflict}}" class="entry-action" hover-class="fb-tap-btn"
+        data-id="{{item.id}}" bindtap="openFeature" role="button" aria-label="{{item.message}}去设置">去设置 ›</view>
+    </view>
     <view class="admin-sticky-bar">
       <button class="admin-secondary" disabled="{{busy || refreshing}}" bindtap="resetHomeLayout">{{layoutConflict ? '载入最新' : layoutFocus ? '布局设置' : '还原'}}</button>
       <button wx:if="{{layoutFocus}}" class="admin-primary" disabled="{{focusDisabled || busy || refreshing || layoutConflict}}" bindtap="applyHomePosition">应用到布局</button>

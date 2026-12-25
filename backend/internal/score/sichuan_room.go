@@ -12,6 +12,9 @@ type sichuanDeal struct {
 }
 
 func (r *battleRoom) gameKey() string {
+	if r.Sangong != nil {
+		return "sangong"
+	}
 	if r.Rules != nil {
 		return "sichuan"
 	}
@@ -205,5 +208,8 @@ func (r *battleRoom) applySichuan(i int, c BattleCommand, now int64) error {
 }
 
 func (r *battleRoom) matchComplete() bool {
+	if r.Sangong != nil && !r.sangongCanContinue() {
+		return true
+	}
 	return r.Match.over() || r.Rules != nil && r.Match.active() < 4
 }

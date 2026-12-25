@@ -348,7 +348,7 @@ Component({
           if (!current()) return;
           if (battle ? battleFinished(room) : room.status !== "active" && room.status !== "waiting") {
             // Remove the active-room card, but keep the last statement accessible to guests.
-            if (battle && ["threeCard", "sichuan"].includes(recent.gameType) && hasBattleStatement(room) &&
+            if (battle && ["threeCard", "sichuan", "sangong"].includes(recent.gameType) && hasBattleStatement(room) &&
                 wx.getStorageSync(battle.storage)?.code === room.code) {
               wx.setStorageSync(battle.storage, { code: room.code, final: true, tracked: true });
             }
@@ -384,7 +384,7 @@ Component({
           if (!current()) return;
           const message = battle ? require("../../utils/battle-api").errorText(error) : getScoreErrorMessage(error);
           if (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404) {
-            return discard(message, ["gomoku", "xiangqi", "holdem", "sichuan"].includes(recent.gameType) && error.code === "mini_feature_restricted");
+            return discard(message, ["gomoku", "xiangqi", "holdem", "sichuan", "sangong"].includes(recent.gameType) && error.code === "mini_feature_restricted");
           }
           this.setData({ resumeState: "retry", resumeError: message });
         } finally {

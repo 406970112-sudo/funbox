@@ -1,3 +1,5 @@
+<import src="/templates/sichuan-icon.wxml" />
+<import src="/templates/sangong-icon.wxml" />
 <view class="mask" catchtouchmove="keepTaskDialog" bindtap="close">
   <view class="panel tasks {{flight ? 'collecting' : ''}}" style="{{flight.style}}" catchtap="keepTaskDialog" role="dialog">
     <view class="row head">
@@ -6,12 +8,11 @@
     </view>
     <scroll-view class="body" scroll-y="{{!signGain}}" enhanced show-scrollbar="{{false}}">
       <view wx:if="{{!intent.wallet}}" class="row room {{panel === 'join' || panel === 'login' ? 'large' : ''}}">
-        <view wx:if="{{sichuan}}" class="icon mahjong-art" aria-hidden="true">
-          <fb-asset class="mahjong-atlas" src="illustrations/tabletop-atlas.png" fallback="" mode="scaleToFill" />
-        </view>
+        <view wx:if="{{sichuan}}" class="icon" aria-hidden="true"><template is="sichuan-icon" /></view>
+        <view wx:elif="{{sangong}}" class="icon" aria-hidden="true"><template is="sangong-icon" /></view>
         <fb-asset wx:else class="icon" src="{{holdem ? 'points/holdem.png' : 'points/battle-cards.png'}}" fallback=""/>
         <view class="grow"><text class="room-title">{{intent.title}}</text>
-          <text>{{sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{sichuan ? 4 : intent.limit}} 人局{{intent.hostName ? ' · 房主 ' + intent.hostName : ''}}</text>
+          <text>{{sangong ? '比三公' : sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{sichuan ? 4 : intent.limit}} 人局{{intent.hostName ? ' · 房主 ' + intent.hostName : ''}}</text>
         </view>
       </view>
       <view wx:if="{{panel === 'loading' || panel === 'retry' || panel === 'held'}}" class="hint">

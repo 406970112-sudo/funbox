@@ -1,0 +1,32 @@
+<template name="sg-rate-grid">
+    <view class="x-grid" aria-label="各牌型倍率">
+      <view class="x-pair" wx:for="{{xList}}" wx:key="i"><text>{{item.label}}</text><text class="x-times">{{item.n}} 倍</text></view>
+    </view>
+</template>
+
+<template name="sg-rate-picker">
+<view class="x-rates">
+  <view class="x-heading"><text>翻倍规则</text><text class="x-legend">按胜方牌型结算</text></view>
+  <view class="x-options" role="group" aria-label="翻倍规则">
+    <button wx:for="{{xModes}}" wx:key="id" class="x-tab {{draft.xMode===item.id?'x-on':''}}" data-mode="{{item.id}}" bindtap="xChoose" disabled="{{busy}}" aria-pressed="{{draft.xMode===item.id}}">{{item.name}}</button>
+  </view>
+  <block wx:if="{{draft.xMode==='custom'}}">
+    <view class="x-custom">
+      <view wx:for="{{xList}}" wx:key="i" class="x-item">
+        <text class="x-cname">{{item.label}}</text>
+        <view class="x-step">
+          <button class="x-op" bindtap="xStep" data-i="{{item.i}}" data-n="-1" disabled="{{busy || item.n===2}}" aria-label="{{item.label}}减一倍">−</button>
+          <text class="x-val">{{item.n}}倍</text>
+          <button class="x-op" bindtap="xStep" data-i="{{item.i}}" data-n="1" disabled="{{busy || item.n===99}}" aria-label="{{item.label}}加一倍">＋</button>
+        </view>
+      </view>
+    </view>
+    <view class="x-help">每种牌型可设 2～99 倍，牌型大小不变。</view>
+  </block>
+  <block wx:else>
+    <template is="sg-rate-grid" data="{{xList}}"/>
+    <view class="x-help x-note">闲家以 9 点赢牌，{{xExample}}</view>
+  </block>
+  <view wx:if="{{matchMode}}" class="x-help x-note">积分赛按最高 {{xMax}} 倍预留积分，实际可押上限以开局时的余额为准。</view>
+</view>
+</template>

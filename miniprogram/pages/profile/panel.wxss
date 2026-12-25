@@ -305,15 +305,20 @@
 .sheet-about .sheet-head { min-height: 104rpx; }
 .about-id { display: flex; flex-direction: column; align-items: center; gap: 11rpx; padding: 12rpx 0 45rpx; }
 .about-logo {
-  position: relative;
-  overflow: hidden;
+  display: block;
   width: 120rpx;
   height: 120rpx;
   border-radius: 31rpx;
   box-shadow: 0 11rpx 30rpx rgba(45,91,255,.125);
 }
-/* The published 500 × 400 share cover carries the brand at (34,38), 31 × 31. */
-.about-cover { position: absolute; left: -109.68%; top: -122.58%; width: 1612.9%; height: 1290.32%; }
+.about-logo-fallback {
+  background: linear-gradient(145deg, #497aff, #2145cc);
+  color: #fff;
+  font-size: 60rpx;
+  font-weight: 700;
+  line-height: 120rpx;
+  text-align: center;
+}
 .about-name { font-weight: 700; font-size: 34.5rpx; margin-top: 7.5rpx; }
 .about-version { color: var(--fb-muted); font-size: 25rpx; }
 

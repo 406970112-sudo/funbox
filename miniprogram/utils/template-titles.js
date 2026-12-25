@@ -47,4 +47,5 @@ module.exports = {
   "game.threeCard": "炸金花 · 好友对战",
   "game.holdem": "德州扑克 · 好友对战",
   "game.sichuan": "四川麻将 · 好友对战",
+  "game.sangong": "比三公 · 好友对战",
 };

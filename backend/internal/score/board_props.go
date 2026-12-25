@@ -22,6 +22,7 @@ type BoardPropEvent struct {
 type PropRequest struct {
 	FinishOnly                     bool `json:"-"`
 	Sichuan                        bool `json:"-"`
+	Sangong                        bool `json:"-"`
 	ReplyTo                        int64
 	Game, Room, Actor, ID, Request string
 	Epoch                          int64
@@ -68,7 +69,7 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 			if e != nil {
 				return p, e
 			}
-			if t.Epoch != c.Epoch || t.Sichuan != c.Sichuan {
+			if t.Epoch != c.Epoch || t.Sichuan != c.Sichuan || t.Sangong != c.Sangong {
 				return p, ErrForbidden
 			}
 			p.actors = t.actors

@@ -166,7 +166,8 @@ test("calendar starts on the upcoming year, lets guests browse history and copie
 
 for (const [id, method, route, icon, queries] of [
   ["zombie", "openZombie", "/packages/zombie/game/index", "zombie/entry.png", ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]],
-  ["sichuan", "openSichuan", "/packages/three-card/sichuan/index", "illustrations/tabletop-atlas.png", ["四川麻将", "川麻", "血战", "定缺", "sichuan"]],
+  ["sangong", "openSangong", "/packages/three-card/sangong/index", "three-card/pot.png", ["比三公", "三公", "333", "九点坐庄", "sangong"]],
+  ["sichuan", "openSichuan", "/packages/three-card/sichuan/index", "sichuan/entry.png", ["四川麻将", "川麻", "血战", "定缺", "sichuan"]],
 ]) test(id + " 按入口策略开放首页、发现、搜索和最近使用", t => {
   const routes = [], toasts = [], storage = new Map();
   global.wx = {
@@ -270,7 +271,7 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
   const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
   assert.deepEqual(ids("life"), ["holidays"]);
   assert.deepEqual(ids("notes"), ["notebook", "giftLedger"]);
-  assert.deepEqual(ids("fun"), ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan"]);
+  assert.deepEqual(ids("fun"), ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan", "sangong"]);
   page.selectCategory({ currentTarget: { dataset: { category: "fun" } } });
   page.onSearchFocus();
   assert.equal(page.data.searchFocused, true);

@@ -828,5 +828,14 @@
     "feature": "sichuan",
     "positions": ["discover", "home", "recent"],
     "noCover": true
+  },
+  {
+    "key": "game.sangong",
+    "route": "packages/three-card/sangong/index",
+    "title": "比三公 · 好友对战",
+    "group": "好友对战",
+    "feature": "sangong",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
   }
 ]

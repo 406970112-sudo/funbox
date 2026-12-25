@@ -5,6 +5,7 @@ const links = {
   gomoku: require("./gomoku-link"),
   xiangqi: require("./xiangqi-link"),
   sichuan: require("./sichuan-link"),
+  sangong: require("./sangong-link"),
 };
 const games = Object.keys(links);
 const byPage = new Map(games.map(game => ["game." + game, links[game]]));

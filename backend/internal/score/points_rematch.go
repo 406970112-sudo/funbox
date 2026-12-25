@@ -176,6 +176,9 @@ func (r *battleRoom) tryMatchHand(at int64) error {
 			r.leaveSeat(k)
 		}
 	}
+	if r.Sangong != nil {
+		return r.beginSangong(at, cards)
+	}
 	r.beginHand(at, cards)
 	return nil
 }

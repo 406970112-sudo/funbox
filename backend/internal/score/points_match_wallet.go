@@ -68,6 +68,9 @@ func battleFunds(r *battleRoom, seat int) (*matchFunds, error) {
 				return nil, ErrBalancesNotZero
 			}
 			paid := h.Players[seat].Paid
+			if h.Sangong != nil {
+				paid = float64(h.Players[seat].Reserved)
+			}
 			if r.Mahjong != nil {
 				paid = max(0, -h.Players[seat].Net)
 			}
@@ -136,6 +139,20 @@ func (f *matchFunds) useProp(ctx context.Context, tx *sql.Tx, c PropRequest, out
 		// Reserve a point for the next ante or blind. Zero-stack players
 		// are eliminated at the end of a hand, never mid-invitation.
 		available--
+		if r := f.battle; r != nil && r.Sangong != nil {
+			// Keep a minimum wager at the highest multiplier for each
+			// active seat, including the dealer's share for open seats.
+			highest := r.Sangong.snapshot().maxFactor()
+			available = f.available() - highest
+			seats := r.sangongSeats()
+			if len(seats) != 0 && seats[r.sangongStarter(seats)].ID == f.player.ID {
+				n := len(seats)
+				if r.Hand == nil {
+					n = r.Limit
+				}
+				available = f.available() - (n-1)*highest
+			}
+		}
 	}
 	order := miniadmin.PropOrder{ID: c.ID, Request: c.Request, Room: c.Game + ":" + c.Room, Expected: c.Price}
 	name, err := miniadmin.ReserveMatchProp(ctx, tx, uid, f.key, order, available, now/1000)

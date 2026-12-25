@@ -188,8 +188,9 @@ function boardOnline(gameId, gameTitle, links) {
         if (reading && game) {
           this.selectComponent?.("#roomTalk")?.suspendTalk?.();
           this.setData({ disconnected: true, sheet: "", confirmation: null });
+          if (this.data.liveReview) this.closeLiveReview();
           // The clock stops updating props while offline. Release the retry area now.
-          if (gameId === "gomoku" && game.phase === "playing") {
+          if (game.phase === "playing") {
             this.updateProps?.(this.game, this.data.active === 0, true);
           }
         } else {

@@ -107,7 +107,7 @@ function boardPlay(rules, board) {
     },
     hint() {
       const g = this.game;
-      if (g?.mode !== "ai" || !rules.canPlay(g) || this.data.analyzing || !this.live()) return;
+      if (g?.mode !== "ai" || !rules.canPlay(g) || this.data.analyzing || this.data.liveReview || !this.live()) return;
       return this.analyze(g, true);
     },
 
@@ -132,11 +132,11 @@ function boardPlay(rules, board) {
       this.showGame(this.game);
     },
     undo() {
-      if (!this.game || !rules.canUndo(this.game)) return;
+      if (this.data.liveReview || !this.game || !rules.canUndo(this.game)) return;
       if (this.game.code) return this.command("undo");
       this.local("undo");
     },
-    draw() { if (this.game?.code) return this.command("draw"); },
+    draw() { if (this.game?.code && !this.data.liveReview) return this.command("draw"); },
 
     seek(step) {
       const g = this.game;
@@ -159,9 +159,12 @@ function boardPlay(rules, board) {
       this.previewTime = 0;
       this.seek(e.detail.value);
     },
+    replayCursor() {
+      return this.data.liveReview ? this.data.reviewFrame.step : this.data.step;
+    },
     shift(e) {
       this.stopReplay();
-      this.seek(this.data.step + Number(e.currentTarget.dataset.delta));
+      this.seek(this.replayCursor() + Number(e.currentTarget.dataset.delta));
     },
     stopReplay() {
       clearInterval(this.replay);
@@ -169,11 +172,12 @@ function boardPlay(rules, board) {
     },
     toggleReplay() {
       if (this.data.replaying) return this.stopReplay();
-      if (this.data.step >= this.data.count) this.seek(0);
+      if ((!this.data.liveReview && this.data.phase !== "result") || !this.data.count) return;
+      if (this.replayCursor() >= this.data.count) this.seek(0);
       this.setData({ replaying: true });
       this.replay = setInterval(() => {
-        this.seek(this.data.step + 1);
-        if (this.data.step >= this.data.count) this.stopReplay();
+        this.seek(this.replayCursor() + 1);
+        if (this.replayCursor() >= this.data.count) this.stopReplay();
       }, 650);
     },
   };

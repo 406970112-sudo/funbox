@@ -46,3 +46,61 @@
 .xq-tip { position:absolute; top:-9%; right:-9%; transform:rotate(45deg); border:5px solid transparent; border-top:8px solid var(--mark); filter:drop-shadow(0 0 1px white); z-index:2; }
 .xq-corners { position:absolute; inset:0; z-index:1; color:var(--mark); pointer-events:none; }
 .xq-danger .xq-corners { color:#cf3324; }
+
+/* Leave the compact history diagram on its original typography and marks. */
+.xiangqi .match .xq-disk text { -webkit-text-stroke:.023em currentColor; white-space:nowrap; }
+.xiangqi .match .xq-rank,.xiangqi .match .xq-file { color:#6e3716; }
+.xiangqi .match .xq-river { color:#693510; -webkit-text-stroke:.015em currentColor; }
+.xiangqi .match .xq-origin::before { display:none; }
+.xiangqi .match .xq-last .xq-corners { inset:-1px; color:#1f58f6; filter:drop-shadow(0 0 1px white); }
+.xiangqi .match .xq-picked .xq-disk {
+  transform:translateY(-2px); box-shadow:0 0 0 2.5px var(--mark),0 0 0 4px #fffc,0 5px 6px #71370080;
+}
+.xiangqi .match .xq-target::before { width:28%; height:29%; box-shadow:0 0 0 2px white,0 2px 4px #54311266; }
+.xiangqi .match .xq-hint::before { width:34%; height:35%; border:2px solid white; box-sizing:border-box; }
+.xiangqi .match .xq-hint::after { inset:3% 2%; border-width:2px; }
+.xiangqi .match .xq-hint .xq-tip { right:0; top:-2%; border-top-width:10px; }
+.xiangqi .match .xq-danger .xq-disk { box-shadow:0 0 0 2px #d32d20,0 0 10px 3px #ed4d318a; }
+.xiangqi .match .xq-rescue .xq-disk { box-shadow:0 0 0 2.5px var(--mark),0 0 0 4px #fffd; }
+
+/* Cannon and soldier stations. The outer files only have inward ticks. */
+.xq-post { position:absolute; color:#824821; font-size:.19em; pointer-events:none; }
+.xq-post-left,.xq-post-right { position:absolute; }
+.xq-post-right { transform:scaleX(-1); }
+.xq-post-left::before,.xq-post-left::after,.xq-post-right::before,.xq-post-right::after {
+  content:""; position:absolute; right:.6em; width:1em; height:1em;
+  box-sizing:content-box; border:solid currentColor; border-width:0 1px 1px 0;
+}
+.xq-post-left::before,.xq-post-right::before { bottom:.6em; }
+.xq-post-left::after,.xq-post-right::after { top:.6em; transform:scaleY(-1); }
+
+/* Trace length is measured in grid widths. Coordinates shrink the surface
+   to 96% by 94%, so correct the rotated line's vertical component by 94/96. */
+.xq-trace {
+  --xq-scale:1; position:absolute; height:0; color:#2768fa; pointer-events:none;
+  transform-origin:0 0; transform:scaleY(var(--xq-scale)) rotate(var(--xq-angle));
+  filter:drop-shadow(0 0 2px white);
+}
+.xq-numbered .xq-trace { --xq-scale:.97916667; }
+.xq-trace::before {
+  content:""; position:absolute; top:-.055em; left:0; width:100%; height:.11em;
+  background:currentColor; border-radius:.06em; opacity:.76;
+}
+.xq-guide::before {
+  background:repeating-linear-gradient(90deg,currentColor 0,currentColor .2em,transparent .2em,transparent .46em);
+  opacity:.95;
+}
+.xq-trace::after {
+  content:""; position:absolute; left:0; top:0; width:.37em; height:.37em; box-sizing:content-box;
+  border:.06em solid white; border-radius:50%; background:currentColor; transform:translate(-50%,-50%);
+}
+.xq-wrong::after {
+  content:""; position:absolute; z-index:3; height:42%; width:42%; border-radius:50%; border:2px solid #c32b18;
+  background:linear-gradient(135deg,transparent 44%,#c32b18 44%,#c32b18 56%,transparent 56%);
+  animation:xq-wrong .75s ease-out forwards; pointer-events:none;
+}
+@keyframes xq-wrong { 0%,68% { opacity:1; } 100% { opacity:0; } }
+.motion-reduced .xq-wrong::after { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  .xq-wrong::after { animation:none; }
+}

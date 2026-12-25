@@ -1,4 +1,5 @@
 <import src="../table/fragments.wxml"/>
+<import src="/templates/sangong-icon.wxml"/>
 <import src="../holdem/cards.wxml"/>
 <block wx:if="{{mode === 'matchResult' && matchResult}}">
   <view class="row mp-result-title">
@@ -7,14 +8,14 @@
   </view>
   <view wx:if="{{matchResult.mine.exit === 'timeout'}}" class="mp-exit-notice">
     <view>续局确认超时，已自动退赛</view>
-    已结算 {{matchResult.mine.count}} {{matchResult.unit}}，未扣下一{{matchResult.unit}}的{{holdem ? '盲注' : '底注'}}。{{matchResult.endedByCount ? '确认人数不足 2 人，本场结束。' : ''}}
+    已结算 {{matchResult.mine.count}} {{matchResult.unit}}，未扣下一{{matchResult.unit}}的{{holdem ? '盲注' : sangong ? '押注' : '底注'}}。{{matchResult.endedByCount ? '确认人数不足 ' + (sangong ? 3 : 2) + ' 人，本场结束。' : ''}}
   </view>
   <view wx:elif="{{matchResult.mine.exit === 'out'}}" class="mp-exit-notice">
     <view>积分已用完，已自动离场</view>
-    {{matchResult.endedByCount ? '剩余玩家不足 2 人，本场已自动结算。' : ''}}
+    {{matchResult.endedByCount ? '剩余玩家不足 ' + (sangong ? 3 : 2) + ' 人，本场已自动结算。' : ''}}
   </view>
   <view wx:elif="{{matchResult.endedByCount}}" class="mp-exit-notice">
-    <view>{{matchResult.timeoutThisHand ? '确认继续的玩家不足 2 人' : '剩余玩家不足 2 人'}}</view>
+    <view>{{matchResult.timeoutThisHand ? '确认继续的玩家不足 ' + (sangong ? 3 : 2) + ' 人' : '剩余玩家不足 ' + (sangong ? 3 : 2) + ' 人'}}</view>
     本场已自动结算，未开始下一{{matchResult.unit}}。
   </view>
   <view wx:elif="{{matchResult.idle}}" class="mp-exit-notice">
@@ -27,12 +28,13 @@
       <view class="mp-personal">{{matchResult.exited ? '离场时' : ''}}第 {{matchResult.mine.exitRank || matchResult.mine.rank}} 名 · 剩余 {{matchResult.mine.balance}} 积分</view>
     </view>
     <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot,size:'h-final-emblem'}}"/>
+    <template wx:elif="{{sangong}}" is="sangong-icon" data="{{size:'sg-final-mark'}}"/>
     <fb-asset wx:else class="result-art" fallback="" src="points/battle-cards.png" mode="aspectFit"/>
   </view>
   <view class="box">
     <view class="row">
       <view class="heading">{{matchResult.exited ? '离桌时排名' : '全桌结算'}}</view>
-      <button class="link" bindtap="showMatchRecords">{{holdem ? '逐手记录' : '战绩与喜钱明细'}} ›</button>
+      <button class="link" bindtap="showMatchRecords">{{holdem ? '逐手记录' : sangong ? '每局战绩' : '战绩与喜钱明细'}} ›</button>
     </view>
     <view class="amount line tiny"><text>玩家</text><text>净分</text><text>剩余积分</text></view>
     <view class="amount line {{item.champion ? 'champion-row' : ''}}" wx:for="{{matchResult.rows}}" wx:key="id">
@@ -79,7 +81,7 @@
       <view class="row line">入场带入<text>{{matchLedger.initial}} 分</text></view>
       <view wx:if="{{matchLedger.reward}}" class="row line">收藏奖励<text>+{{matchLedger.reward}} 分</text></view>
       <view class="row line">牌局净分<text>{{matchLedger.net}} 分</text></view>
-      <view wx:if="{{!holdem && !sichuan}}" class="row mp-sub">其中喜钱<text>{{matchLedger.bonusText}} 分</text></view>
+      <view wx:if="{{!holdem && !sichuan && !sangong}}" class="row mp-sub">其中喜钱<text>{{matchLedger.bonusText}} 分</text></view>
       <view class="row line">互动道具<text>{{matchLedger.spentText}} 分</text></view>
       <view wx:if="{{matchLedger.partial}}" class="mp-sub">以下为最近 {{matchLedger.charges.length}} 笔消费</view>
       <view class="row mp-sub" wx:for="{{matchLedger.charges}}" wx:key="index">
@@ -87,7 +89,7 @@
         <text>-{{item.cost}} 分</text>
       </view>
       <view class="row line">总变动<text>{{matchLedger.deltaText}} 分</text></view>
-      <view wx:if="{{matchLedger.paid}}" class="row line">{{sichuan ? '本局暂扣' : holdem ? '本手已投入' : '本局已投入'}}<text>{{matchLedger.paid}} 分</text></view>
+      <view wx:if="{{matchLedger.paid}}" class="row line">{{sangong ? '本局预留' : sichuan ? '本局暂扣' : holdem ? '本手已投入' : '本局已投入'}}<text>{{matchLedger.paid}} 分</text></view>
       <view class="row line mp-strong">{{matchResult ? '结算剩余' : '当前可用'}}<text>{{matchLedger.available}} 积分</text></view>
       <button wx:if="{{matchResult && matchResult.mine.lastPaid != null}}" class="link" bindtap="showLastMatchHand">最后一{{matchResult.unit}}详情 ›</button>
     </scroll-view>

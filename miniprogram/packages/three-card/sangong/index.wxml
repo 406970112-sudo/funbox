@@ -1,0 +1,287 @@
+<import src="./multipliers.wxml"/>
+<import src="./chips.wxml"/>
+<import src="/templates/sangong-icon.wxml"/>
+<import src="/templates/prop-icon.wxml"/><import src="/templates/battle-avatar.wxml" />
+<import src="/templates/lobby-host-actions.wxml" />
+<import src="/templates/room-create.wxml" />
+<import src="/templates/template-state.wxml" />
+<import src="/templates/room-mode-tabs.wxml" />
+<import src="../table/fragments.wxml" />
+<import src="../table/chat-art.wxml" />
+<template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}" />
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="battle mode-{{mode}} {{showcase ? 'sg-showing' : ''}} {{showcase.mine ? 'sg-showing-peer' : ''}} {{mode==='matchResult'?'mode-final':''}} {{mode === 'entry' ? 'mahjong-page entry-theme-general' : mode === 'lobby' ? 'room-waiting-page lobby-theme-mahjong' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{tplLinking ? 'display:none!important' : roleTheme ? roleTheme.style : festivalStyle}}">
+  <fb-confetti gold="{{true}}" trigger="{{confetti}}" />
+  <block wx:if="{{mode !== 'table'}}">
+    <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+    <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
+    <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+  </block>
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice' && mode === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'intro' && mode === 'entry'}}" class="hero{{region.skin}}">
+      <view class="hero-top">
+        <text class="entry-brand">你的功能盒 / 好友对战</text>
+        <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn" aria-role="button">
+          <text class="account-mark">{{signedIn ? '已' : '游'}}</text>
+          <text>{{accountName}}</text>
+        </view>
+      </view>
+      <view class="hero-content">
+        <view>
+          <text class="hero-title">{{region.title}}</text>
+          <text class="hero-desc">{{region.subtitle}}</text>
+        </view>
+        <view class="mp-logo">
+          <template is="sangong-icon" data="{{size:'sg-entry'}}"/>
+          <view wx:if="{{matchMode && tab === 'create'}}" class="mp-badge"><fb-asset src="points/coin.png" fallback=""/><text>✦</text></view>
+        </view>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
+      <button wx:if="{{resumeCode && !inviteStep}}" class="resume soft" bindtap="resume">{{resumeFinal ? '查看上次结算' : '返回上次房间'}} · {{resumeCode}}　›</button>
+      <template wx:if="{{!inviteStep}}" is="room-mode-tabs" data="{{mode:tab, createLabel:region.create, joinLabel:region.join, roomJoinEntry:'visible'}}" />
+      <block wx:if="{{inviteStep}}">
+        <view wx:if="{{error}}" class="warning" role="alert">{{error}}</view>
+        <view class="box invitation">
+          <view class="heading">好友邀请你加入牌局</view>
+          <block wx:if="{{inviteStep === 'name'}}">
+            <view class="sub">填写本房间使用的昵称，无需输入房间码和密码。</view>
+            <label>我的昵称<input maxlength="32" focus="{{true}}" placeholder="请输入昵称" value="{{inviteName}}" bindinput="editInviteName" confirm-type="done" bindconfirm="joinInvite"/></label>
+            <button class="primary spaced" disabled="{{!inviteName || busy}}" loading="{{busy}}" bindtap="joinInvite">{{region.join}}</button>
+          </block>
+          <button wx:elif="{{retryInvite}}" class="soft" bindtap="retryJoin" disabled="{{busy}}">重新加入邀请房间</button>
+          <view wx:else class="hint">正在进入房间…</view>
+        </view>
+        <button class="link" data-mode="join" bindtap="switchMode" disabled="{{busy}}">暂不加入</button>
+      </block>
+      <view wx:elif="{{tab === 'create'}}" class="room-create">
+        <include src="../shared/match-mode.wxml"/>
+        <view class="create-card create-options create-cap sg-setup">
+          <button class="create-row sg-nickname" data-field="name" disabled="{{busy}}" bindtap="beginInlineEdit" hover-class="motion-pressed">
+            <text>我的昵称</text>
+            <view class="create-value">
+              <view class="create-avatar" aria-hidden="true">
+                <view class="create-face account-initial">{{accountInitial || '游'}}</view>
+                <image wx:if="{{avatarUrl}}" class="create-face" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+              </view>
+              <text class="create-text {{draft.name ? '' : 'create-placeholder'}}">{{draft.name || '填写昵称'}}</text>
+              <view class="create-pen" aria-hidden="true"/>
+            </view>
+          </button>
+          <view class="create-heading">人数上限</view>
+          <view class="create-choices">
+            <button wx:for="{{sizes}}" wx:key="*this" class="create-choice {{draft.limit === item ? 'create-selected' : ''}}"
+              data-n="{{item}}" bindtap="chooseLimit" disabled="{{busy}}" aria-pressed="{{draft.limit === item}}" hover-class="motion-pressed">{{item}}人</button>
+          </view>
+          <view class="create-heading"><text>押注封顶</text></view>
+          <view class="create-choices sg-caps" role="group" aria-label="押注封顶">
+            <button wx:for="{{caps}}" wx:key="*this" class="create-choice {{draft.cap === item && !isCustomCap ? 'create-selected' : ''}}" data-n="{{item}}" bindtap="chooseCap" aria-pressed="{{draft.cap === item}}" hover-class="motion-pressed">{{item}} 分</button>
+            <button class="create-choice {{isCustomCap ? 'create-selected' : ''}}" bindtap="customCap" aria-pressed="{{isCustomCap}}" hover-class="motion-pressed">{{isCustomCap ? draft.cap + ' 分' : '自定义'}}</button>
+          </view>
+          <button class="create-row sg-advanced" bindtap="openSetup" disabled="{{busy}}" hover-class="motion-pressed">
+            <text>更多设置</text><view class="create-value"><text>{{draft.bank==='rotate'?'轮流坐庄':'九点坐庄'}} · {{xTitle}}</text><view class="info-chevron"/></view>
+          </button>
+        </view>
+        <view class="create-rules">
+          <view class="create-time"><view class="create-clock" aria-hidden="true" />满 3 人即可开局</view>
+          <button class="create-details" data-sheet="rules" bindtap="open" disabled="{{busy}}" hover-class="motion-pressed">玩法规则<view class="create-arrow" aria-hidden="true" /></button>
+        </view>
+        <view wx:if="{{error}}" class="error-banner" role="alert">{{error}}</view>
+        <button class="primary-button create-submit" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{busy}}" disabled="{{busy}}" bindtap="create">{{region.create}}</button>
+        <template wx:if="{{editingField}}" is="room-create-editor" data="{{editor:roomEditor}}" />
+      </view>
+      <block wx:else>
+        <view class="join-stack">
+          <view class="scan-card{{region.skin}}">
+            <text class="scan-recommend">推荐方式</text>
+            <view class="scan-illustration" aria-hidden="true">
+              <view class="scan-halo"></view>
+              <view class="scan-ray ray-left"></view>
+              <view class="scan-ray ray-right"></view>
+              <view class="scan-phone">
+                <view class="phone-speaker"></view>
+                <view class="phone-scan sg-scanmark"><view/><view/><view/><view/><text/></view>
+                <view class="scan-beam"></view>
+                <view class="phone-home"></view>
+              </view>
+              <view class="scan-hand">
+                <template is="cards" data="{{art, cards:[{i:0},{i:1},{i:2}]}}"/>
+              </view>
+              <image wx:if="{{art.pot}}" class="scan-pot" src="{{art.pot}}" mode="aspectFit"/>
+            </view>
+            <text class="scan-title">扫码加入房间</text>
+            <text class="scan-desc">对准房主出示的房间二维码</text>
+            <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="scan" disabled="{{busy}}">
+              <view class="button-scan-icon sg-scanmark" aria-hidden="true"><view/><view/><view/><view/><text/></view>{{region.scan}}
+            </button>
+            <text class="scan-help">{{signedIn ? '扫码后使用账号昵称入座' : '首次扫码加入需填写昵称'}}</text>
+          </view>
+          <view wx:if="{{error && !sheet}}" class="error-banner scan-error" role="alert">{{error}}</view>
+          <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" data-sheet="manual" bindtap="open" disabled="{{busy}}">
+            <view class="keyboard-icon sg-keyboard" aria-hidden="true"><view/><view/><view/></view>
+            <text>{{region.manual}}</text><text class="manual-arrow" aria-hidden="true">›</text>
+          </button>
+          <view class="join-bottom-note">
+            <text class="invite-tip">收到微信邀请？点击好友发来的卡片即可入座</text>
+            <text class="join-footer">普通场可使用游客昵称，积分赛需登录</text>
+          </view>
+        </view>
+      </block>
+    </block>
+    <block wx:elif="{{region.type === 'seats' && mode === 'lobby'}}">
+      <include src="../table/lobby.wxml" />
+      <view wx:if="{{!host && self.ready}}" class="sg-waiting">已准备，等待房主开局</view><view class="lobby-dock-clearance"/>
+      <view wx:if="{{!chatOpen}}" class="lobby-dock {{propTray ? 'prop-open' : ''}}">
+        <block wx:if="{{chatReady}}"><include src="../table/lobby-chat.wxml"/></block>
+        <template wx:if="{{host}}" is="lobby-host-actions" data="{{canStart, inviteToken:canInvite, busy, canCancelRoom:!rounds.length, settleLabel:rounds.length ? tpl.sections.result.title : '', shareLabel:region.invite, startLabel:region.start, waitingLabel:count < 3 ? '差 ' + (3 - count) + ' 人可开始' : '等 ' + (count - readyCount) + ' 人准备'}}"/>
+        <block wx:else>
+          <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 取消准备' : '准备好了'}}</button>
+          <view class="lobby-secondary-rail lobby-rail-split">
+            <button class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" bindtap="goHome">
+              <view class="lobby-icon lobby-icon-home" aria-hidden="true"/>返回首页
+            </button>
+            <view class="lobby-rail-sep" aria-hidden="true"/>
+            <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" disabled="{{busy}}" data-action="leave" bindtap="danger">
+              <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"/>离开房间
+            </button>
+          </view>
+        </block>
+      </view>
+    </block>
+    <block wx:elif="{{region.type === 'table' && mode === 'table'}}">
+      <view class="table-bar{{region.skin}}">
+        <view class="bar-info">
+          <view class="bar-values">
+            <view class="bar-rounds"><view wx:if="{{online}}" class="bar-online"/><text wx:else class="bar-sync">同步中</text><view>第 <text>{{round}}</text> 局</view></view>
+            <view class="bar-prices"><view>{{match ? "积分赛" : bankName}}</view><view>{{region.cap}}<text>{{cap}}</text></view></view>
+          </view>
+        </view>
+        <button class="bar-scores" data-sheet="scores" bindtap="open"><view><view class="chart-mark"/><text>{{region.records}}</text></view></button>
+        <button class="bar-more" bindtap="toggleMore">{{region.more}}<view class="bar-arrow {{moreOpen ? 'expanded' : ''}}"/></button>
+        <block wx:if="{{moreOpen}}">
+          <view class="bar-dismiss" catchtap="toggleMore"/>
+          <view class="bar-menu host-menu">
+            <button wx:for="{{menu}}" wx:key="key" data-sheet="{{item.key}}" bindtap="open" class="menu-link"><text>{{item.name}}</text><view class="info-chevron"/></button>
+            <label class="menu-sound"><text>本局互动静音</text><switch checked="{{propMuted}}" data-prop="muted" bindchange="propSetting" aria-label="本局互动静音"/></label>
+            <button wx:if="{{match}}" class="menu-link" bindtap="showMatchScore">积分排名</button>
+            <button wx:if="{{match}}" class="menu-link" bindtap="leaveMatch">退出积分赛</button>
+            <button wx:if="{{host && (!match || done) && completed && !poll && !showdown}}" class="menu-rate" bindtap="finish"><view class="menu-calculator"/>{{tpl.sections.result.title}}</button>
+            <button wx:if="{{host && !match && !completed && !showdown}}" class="menu-link" bindtap="cancelRoom">取消房间</button>
+            <button wx:if="{{host && !match && !showdown}}" class="menu-link" bindtap="backLobby">返回房间</button>
+            <button wx:if="{{!host && !match && done}}" class="menu-link" bindtap="danger" data-action="leave">离开房间</button>
+            <button class="menu-link" bindtap="goHome">返回首页</button>
+          </view>
+        </block>
+      </view>
+      <view class="board {{propSpacing ? 'prop-dense' : ''}} has-cap-lap count-{{count}} {{done ? 'cap-opened' : ''}} {{showcase?'revealing':''}} {{dealFx ? 'fx-deal' : (waitingBet || dealing) ? 'sg-predeal':''}}" style="--lag:0ms;--pace:1;--hit:0ms;{{propSpacing}}">
+        <image wx:if="{{art.felt}}" class="felt" src="{{art.felt}}" mode="aspectFit"/><text wx:else class="felt felt-fallback" aria-hidden="true"/>
+        <view wx:for="{{others}}" wx:key="i" data-seat="{{item.i}}" class="seat {{item.x > 75 ? 'sg-right' : ''}} {{done && item.net > 0 ? 'sg-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%">
+          <button mark:prop="1" class="portrait prop-anchor {{voice.speaking[item.i] ? 'voice-live' : ''}} {{propTarget===item.i?'prop-focus':''}} hit-{{propHits[item.i]}}" data-prop-seat="{{item.i}}" data-i="{{item.i}}" bindtap="openChatReactions" aria-label="与{{item.name}}互动">
+            <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'avatar'}}"/>
+            <view wx:if="{{item.banker}}" class="dealer"><template is="dealer-crown" data="{{art}}"/>庄家</view>
+            <text wx:if="{{poll || item.seen}}" class="seen table-kind sg-show">{{poll ? replies[item.i] : item.kind}}</text>
+            <text wx:elif="{{item.wager && !item.banker && !dealFx.placing && !showcase}}" class="seen sg-bet-total">押 {{item.wager}}</text>
+          </button>
+          <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art,message:chatBubbles[item.i],labels:chatStickers,dealer:item.banker}}"/>
+          <view class="nameplate {{!art.chip ? 'sg-no-chip' : ''}} {{item.totalText.length>5?'sg-long-total':''}}" data-i="{{item.i}}" bindtap="player" aria-label="查看{{item.name}}的战绩"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{item.totalText}}</view>
+          <view class="holding {{item.seen && item.fx ? 'sg-hit sg-hit-'+item.fx : ''}}">
+            <template is="cards" data="{{art, cards:item.cards,conceal:!item.seen}}"/>
+            <text wx:if="{{done}}" class="sg-delta {{item.net>0 ? 'sg-up' : item.net<0 ? 'sg-down' : ''}}">{{item.netText}}</text>
+          </view>
+        </view>
+        <template wx:if="{{!done}}" is="sg-table-stakes" data="{{stakes,art,placing:dealFx.placing,motion:motion && !motionClass}}"/>
+        <view wx:if="{{!dealFx && !dealing}}" class="sg-center {{done ? 'sg-complete' : ''}}" aria-live="polite">
+          <image wx:if="{{done && art.dealer}}" src="{{art.dealer}}" class="sg-crown" mode="aspectFit"/>
+          <view class="sg-large {{done ? 'sg-golden' : ''}}">{{showdown ? (left ? left + ' 秒' : '亮牌中') : centerText}}</view>
+          <view wx:if="{{done && count>=6 && mine.netText.length>=6}}" class="sg-small">{{mine.kind}}<view>{{mine.netText}} 分</view></view>
+          <view wx:elif="{{showdown}}" class="sg-small">全场自动亮牌</view>
+          <view wx:else class="sg-small">{{centerSub}}</view>
+        </view>
+        <view data-seat="{{me}}" class="my-hand {{mine.seen ? 'tier-'+mine.tier : ''}} {{motion && (peeked || mine.seen) ? 'flipping' : ''}}">
+          <template is="cards" data="{{art,cards:mine.cards,flip:true}}"/>
+          <text wx:if="{{mine.seen}}" class="look tier-{{mine.tier}} badge-pop">{{mine.kind}}</text>
+          <text wx:elif="{{peeked}}" class="look sg-private">仅自己可见</text>
+        </view>
+        <block wx:if="{{voiceAvailable}}"><include src="../table/voice.wxml"/></block>
+        <block wx:if="{{chatReady}}"><include src="../table/chat.wxml"/></block>
+        <include src="./dealing.wxml"/>
+      </view>
+    </block>
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{propTray ? 'prop-open' : ''}} {{!done ? 'is-my-turn' : ''}}">
+      <view class="row stats {{mine.totalText.length>5?'sg-wide-balance':''}}">
+        <view class="self {{needsBet || canReveal ? 'acting' : ''}}">
+          <button class="portrait prop-anchor {{voice.speaking[me] ? 'voice-live' : ''}} hit-{{propHits[me]}}" data-prop-seat="{{me}}" bindtap="player" data-i="{{me}}" aria-label="我的战绩">
+            <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'avatar'}}"/>
+            <view wx:if="{{mine.banker}}" class="dealer"><template is="dealer-crown" data="{{art}}"/></view>
+            <view wx:if="{{chatBubbles[me]}}" class="chat-self-anchor">
+              <template is="seat-message" data="{{art,message:chatBubbles[me],labels:chatStickers,dealer:mine.banker}}"/>
+            </view>
+          </button>
+          <view><text wx:if="{{propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><text wx:else>我 · {{mine.banker ? '庄家' : '闲家'}}</text><view class="balance"><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{mine.totalText}}</view></view>
+        </view>
+        <view class="current">{{dealFx.placing ? '押注确认' : showcase && !showcase.replay ? '亮牌中' : turnText}}
+          <view wx:if="{{needsBet}}" class="tiny">封顶 {{maxBet}} 分</view>
+          <view wx:elif="{{dealFx && !dealFx.placing}}" class="tiny">逆时针发牌</view>
+          <view wx:elif="{{showdown}}" class="tiny">{{shown}} / {{count}} 已亮牌</view>
+          <view wx:elif="{{!done && timed && !dealing}}" class="clock-pill"><view class="clock-icon"/><text class="seconds-value">{{left}}</text>秒</view>
+          <view wx:elif="{{done && canNext && (!showcase || showcase.replay)}}" class="tiny sg-next-name">{{nextDealer.name}}{{nextDealer.stayed ? '连庄' : ''}}</view>
+          <view wx:else class="tiny">第 {{round}} 局</view>
+        </view>
+        <view wx:if="{{done && (!showcase || showcase.replay)}}">本局净分<view class="{{mine.net>0?'plus':mine.net<0?'minus':''}}">{{mine.netText}}</view></view>
+        <view wx:elif="{{!mine.banker}}">{{needsBet ? '尚未押注' : '已押 '+mine.wager+' 分'}}<view class="tiny">{{needsBet ? '押注后发牌' : legacyHand ? '按原押注结算' : xTitle}}</view></view>
+        <view wx:else>{{placed}} / {{count-1}} 已押注<view class="tiny">庄家逐家比牌</view></view>
+      </view>
+      <view wx:if="{{dealFx && !dealFx.placing}}" class="rail deal-rail"><view style="animation-duration:{{dealFx.duration}}ms"/></view>
+      <view wx:else class="rail {{!done && (timed || showdown) && !dealing?'timed':''}}"><view wx:if="{{!done && (timed || showdown) && !needsBet && !dealing}}" style="width:{{progress}}%"/></view>
+      <view wx:if="{{poll}}" class="actions sg-turn">
+        <button class="primary" data-sheet="result" bindtap="open">{{poll.answered ? '续局进度' : '回应邀请'}} · {{poll.left}} 秒</button>
+      </view>
+      <view wx:elif="{{done}}" class="actions sg-turn">
+        <button class="{{host?'soft':'primary'}}" data-sheet="result" bindtap="open">{{region.detail}}</button>
+        <button wx:if="{{host}}" class="primary" bindtap="again">{{canNext ? tpl.sections.result.again : tpl.sections.result.title}}</button>
+      </view>
+      <view wx:else class="actions sg-turn">
+        <button wx:if="{{needsBet}}" class="primary" bindtap="bet">{{region.bet}}</button>
+        <button wx:elif="{{dealFx.placing}}" class="primary sg-placing" disabled="{{true}}" aria-live="polite">等待闲家押注<view class="sg-dots"><view/><view/><view/></view></button>
+        <button wx:elif="{{dealFx}}" class="primary sg-handout" disabled="{{true}}" aria-live="polite">
+          <text class="sg-dealer-label">{{dealFx.name}}发牌</text><view class="sg-dots"><view/><view/><view/></view>
+          <text class="sg-circle">第 {{dealFx.circle}} 圈 / 共 3 圈</text>
+        </button>
+        <block wx:elif="{{canReveal && left}}">
+          <button wx:if="{{!peeked}}" class="soft sg-peek" disabled="{{busy}}" loading="{{peekLoading}}" bindtap="peek">看牌</button>
+          <button class="primary sg-reveal" disabled="{{busy}}" loading="{{busy}}" bindtap="reveal">{{region.reveal}}</button>
+        </block>
+        <button wx:else class="primary" disabled="{{true}}">{{showdown && !left ? '全场亮牌中' : turnText}}</button>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'result' && mode === 'final'}}">
+      <view class="row sg-final-title"><view class="heading">{{region.title}} · {{completed}} 局</view><text class="sub">比三公 · {{count}} 人</text></view>
+      <view wx:if="{{final.idle}}" class="warning">房间已自动结算，以下是已完成牌局的战绩。</view>
+      <view class="room-hero{{region.skin}}">
+        <view><text>{{title}}</text><view class="big">{{final.personal ? final.personal.amountText : '未参局'}}</view><text>我的净分 {{final.personal.netText || '—'}} · 每分 {{final.rateText}}</text></view>
+        <template is="sangong-icon" data="{{size:'sg-final-mark'}}"/>
+      </view>
+      <view class="warning" wx:if="{{final.excluded}}">第 {{final.excluded}} 局未完成，不计入结算</view>
+      <view class="box">
+        <view class="row"><view class="heading">全桌结算</view><button class="link" data-sheet="scores" bindtap="open">查看明细 ›</button></view>
+        <template is="amounts" data="{{art,rows:final.rows,self,avatarUrl,avatarFallbackUrl,failedAvatars}}"/>
+      </view>
+      <view class="box">
+        <view class="heading">积分流向</view>
+        <view class="row line sg-flow" wx:for="{{final.transfers}}" wx:key="index"><text>{{item.fromName}} → {{item.toName}}</text><text>{{item.amountText}}</text></view>
+        <view wx:if="{{!final.transfers.length}}" class="hint">本场无积分流向</view>
+      </view>
+      <view class="actions"><button class="link" bindtap="backEntry">返回好友对战</button><button class="link" bindtap="newRoom">再开一桌 ›</button></view>
+      <view class="bottom">
+        <view class="hint">战绩和积分流向仅供核对</view>
+        <view class="actions"><button class="soft" data-key="statement" bindtap="copy">复制战绩</button><button class="primary" bindtap="poster">{{region.poster}}</button></view>
+      </view>
+      <score-poster-sheet visible="{{posterOpen}}" room="{{final.posterRoom}}" settlementRows="{{final.rows}}" settlementTransfers="{{final.transfers}}" settlementRateText="{{final.rateText}}" bindclose="closePoster"/>
+    </block>
+  </block>
+  <include src="./panels.wxml"/>
+  <include src="./showcase.wxml"/>
+  <include src="../shared/match-overlays.wxml"/>
+  <include src="/templates/room-members.wxml"/>
+</view>
+<view hidden="{{tplLinking}}"><fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage" bind:stageavailable="propStageReady"/></view>

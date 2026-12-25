@@ -1,0 +1,26 @@
+/* 牌面在在线筹码加载前即可辨认。方形入口为两侧的旋转牌角留出空隙。 */
+.sg-mark {
+  position:relative; display:block; flex:none; width:1.06em; height:1em;
+  line-height:1; letter-spacing:0; pointer-events:none; font-family:Arial,sans-serif;
+}
+.sg-mark.sg-square { width:.88em; height:.88em; left:6%; top:6%; }
+.sg-mark::before {
+  content:""; position:absolute; left:10%; bottom:1%; width:86%; height:15%;
+  background:radial-gradient(ellipse,rgba(52,69,120,.23),transparent 70%);
+}
+.sg-mark .sg-paper {
+  display:block; position:absolute; box-sizing:border-box; width:44%; height:66%; top:13%;
+  border-radius:.078em; color:#e7392e; background:linear-gradient(146deg,#fff 28%,#fff5ee 85%,#efe3dc);
+  box-shadow:inset 0 0 0 .013em #fff,0 .016em .015em #b9afaa,0 .055em .09em #6b3a2c42,0 .008em .025em #1a265035;
+}
+.sg-mark .sg-paper-l { left:5%; transform:rotate(-20deg); }
+.sg-mark .sg-paper-m { left:28%; top:5%; transform:rotate(-2deg); color:#182540; }
+.sg-mark .sg-paper-r { left:53%; top:12%; transform:rotate(17deg); }
+.sg-paper .sg-mark-rank, .sg-paper .sg-suit {
+  display:block; position:absolute; top:4%; left:11%; font-weight:900; font-size:.238em;
+  font-family:Arial,sans-serif; line-height:1; color:inherit; text-shadow:0 .019em .03em #60241926;
+}
+.sg-paper .sg-suit { left:0; top:32%; width:70%; text-align:center; font-size:.31em; font-family:"Times New Roman",serif; }
+.sg-paper-l .sg-suit { width:64%; }
+.sg-paper-r .sg-suit { top:29%; width:100%; font-size:.365em; }
+.sg-mark .sg-mark-pot { position:absolute; width:56%; height:41%; top:56%; left:12%; display:block; margin:0; filter:drop-shadow(0 .03em .025em #532c3840); }

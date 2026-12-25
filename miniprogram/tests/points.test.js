@@ -229,10 +229,10 @@ test("replacement, manual choice, background expiry and logout cannot leave a st
 
 test("points history distinguishes credits, deductions and daily rewards", async t => {
   const { page, wallet } = setup(t);
-  wallet.history = [{ delta: 10, source: "admin" }, { delta: -10, source: "admin" }, { delta: 10 }, { delta: -3, source: "match-sichuan" }];
+  wallet.history = [{ delta: 10, source: "admin" }, { delta: -10, source: "admin" }, { delta: 10 }, { delta: -3, source: "match-sichuan" }, { delta: 9, source: "match-sangong" }];
   page.onLoad({ view: "history" });
   await page.onShow();
-  assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "管理员扣除", "每日签到奖励", "四川麻将积分赛"]);
+  assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "管理员扣除", "每日签到奖励", "四川麻将积分赛", "比三公积分赛"]);
 });
 
 test("automatic add rewards refresh balance and recent history, including during another action", async t => {

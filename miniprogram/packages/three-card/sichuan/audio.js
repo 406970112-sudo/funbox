@@ -2,13 +2,7 @@ const { assetUrl, currentCachedAsset, loadAsset } = require("../../../utils/onli
 
 const defaults = {
   audioOn: true, effects: true, speech: true, clipVol: 72, callVol: 88,
-  speaker: "女声", lang: "川麻用语", joined: false, mic: false, silent: false,
-};
-const dialect = ["1", "11", "21", "hu", "self", "start", "end", "pass", "tick", "play"];
-const kongLines = {
-  kong: ["ming", "scming"],
-  add: ["add", "scadd"],
-  dark: ["dark", "rain"],
+  speaker: "女声", joined: false, mic: false, silent: false,
 };
 
 // Delays and gains follow the prototype. Each contact, wind and water layer
@@ -16,7 +10,6 @@ const kongLines = {
 function cues(kind, n, seat, settings = defaults) {
   const result = [];
   if (!settings.audioOn || settings.mic) return result;
-  const local = settings.lang === "川麻用语";
   const male = settings.speaker === "男声";
   function add(key, gain, delay, channel) {
     const speech = channel === "voice";
@@ -26,14 +19,12 @@ function cues(kind, n, seat, settings = defaults) {
   }
   function say(word, delay = 0, gain = .96) {
     if (!word) return;
-    const line = kongLines[word]?.[local ? 1 : 0] ||
-      (local && dialect.includes(String(word)) ? "sc" : "") + word;
-    add("sichuan/" + (male ? "m-" : "f-") + line + ".mp3", gain, delay, "voice");
+    add("sichuan/" + (male ? "m-" : "f-") + word + ".mp3", gain, delay, "voice");
   }
   function fx(id, gain, delay = 0) { add("sichuan/s-" + id + ".mp3", gain, delay, id); }
   switch (kind) {
     case "kong":
-      fx("gust", .56); fx("kong", .83, 148); say(kind, 83);
+      fx("gust", .56); fx("kong", .83, 148); say("ming", 83);
       break;
     case "dark":
       fx("rain", .45); fx("turn", .71, 63); fx("kong", .85, 171); fx("shower", .74, 222); say(kind, 83);
@@ -52,12 +43,13 @@ function cues(kind, n, seat, settings = defaults) {
       break;
     case "two":
     case "three":
-      fx("reveal", .82); fx("two", .52, 210); say(kind === "three" ? "hu" : "two", 89);
+      fx("reveal", .82); fx("two", .52, 210); say(kind, 89);
       break;
     case "moon":
     case "bloom":
-      fx("reveal", .82); fx(kind, .52, kind === "moon" ? 120 : 118);
-      say("hu", 92); say(kind, male ? 790 : 861);
+    case "point":
+      fx("reveal", .82); fx(kind === "point" ? "bloom" : kind, .52, kind === "moon" ? 120 : 118);
+      say(kind, 92);
       break;
     case "drop":
       fx("drop", .94, seat ? 0 : 249); say(n, seat ? 138 : 155, .94);
@@ -84,11 +76,7 @@ function cues(kind, n, seat, settings = defaults) {
     case "sticker":
       if (settings.silent) break;
       add("three-card/chat-pop.mp3", .24, 0, "chat");
-      if (kind === "sticker") {
-        if (n === 5) say("sc105", 60);
-      } else if (n >= 201 && n <= 209) {
-        say("sc" + ({ 201: 101, 202: 102, 207: 104 }[n] || n), 90);
-      } else if (n) say("q" + n, 92, .87);
+      if (kind === "chat" && n) say("q" + n, 92, .87);
       break;
   }
   return result;
@@ -101,11 +89,11 @@ class TableAudio {
     this.pending = new Set();
   }
 
-  configure(options) {
+  configure(options, preload = true) {
     if (!options || !Object.keys(defaults).some(k => k in options && this.settings[k] !== options[k])) return;
     this.stop();
     this.settings = { ...this.settings, ...options };
-    this.preload();
+    if (preload) this.preload();
   }
 
   // Leave download slots for tiles and avatars, especially on the first visit.
@@ -119,6 +107,9 @@ class TableAudio {
     for (let n = 1; n <= 29; n++) {
       if (n % 10 === 0) continue;
       for (const cue of cues("voice", n, 0, this.settings)) keys.add(cue.key);
+    }
+    for (const kind of ["two", "three", "moon", "bloom", "point", "pass", "tick", "end", "wash"]) {
+      for (const cue of cues(kind, 0, 0, this.settings)) keys.add(cue.key);
     }
     for (const key of keys) {
       if (batch !== this.batch || !await loadAsset(key)) return;
@@ -146,7 +137,11 @@ class TableAudio {
 
   play(kind, n, seat) {
     if (!wx.createInnerAudioContext) return;
-    const list = cues(kind, n, seat, this.settings);
+    let list = cues(kind, n, seat, this.settings);
+    // 快捷语不抢占报牌声道，仍保留新消息提示音。
+    if (kind === "chat" && (this.active.has("voice") || [...this.pending].some(job => job.channel === "voice"))) {
+      list = list.filter(cue => cue.channel !== "voice");
+    }
     if (!list.length) return;
     // Picking and drawing are often part of the preceding action.
     if (!["pick", "draw", "chat", "sticker"].includes(kind)) this.clearPlayback();
@@ -156,17 +151,17 @@ class TableAudio {
         this.pending.delete(job);
       }
     }
-    for (const cue of list) this.prepare(cue);
+    for (const cue of list) this.prepare(cue, kind === "chat" || kind === "voice" ? 1500 : 450);
   }
 
-  async prepare({ key, delay, channel, volume }) {
+  async prepare({ key, delay, channel, volume }, maxLag) {
     const job = { channel };
     const url = assetUrl(key);
     const target = Date.now() + delay;
     this.pending.add(job);
     const src = currentCachedAsset(key) || await loadAsset(key);
     const run = () => {
-      if (!this.pending.delete(job) || !src || assetUrl(key) !== url || Date.now() - target > 450) return;
+      if (!this.pending.delete(job) || !src || assetUrl(key) !== url || Date.now() - target > maxLag) return;
       this.release(channel);
       try {
         const player = wx.createInnerAudioContext({ useWebAudioImplement: true });
@@ -175,7 +170,7 @@ class TableAudio {
         let started = false;
         const start = () => {
           if (started || this.active.get(channel) !== player) return;
-          if (Date.now() - target > 450) return done();
+          if (Date.now() - target > maxLag) return done();
           started = true;
           try { player.play(); } catch { done(); }
         };

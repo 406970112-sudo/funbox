@@ -1,4 +1,6 @@
+<import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/discover-entry.wxml" />
+<import src="/templates/sangong-icon.wxml" />
 
 <view class="discover-page {{motionClass}} {{themeClass || 'theme-default'}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
@@ -64,9 +66,8 @@
         <fb-asset wx:elif="{{item.id === 'xiangqi'}}" class="recent-icon" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'threeCard'}}" class="recent-icon" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'holdem'}}" class="recent-icon" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
-        <view wx:elif="{{item.id === 'sichuan'}}" class="recent-icon art art-sichuan" aria-hidden="true">
-          <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" fallback="" />
-        </view>
+        <view wx:elif="{{item.id === 'sangong'}}" class="recent-icon" aria-hidden="true"><template is="sangong-icon" /></view>
+        <view wx:elif="{{item.id === 'sichuan'}}" class="recent-icon" aria-hidden="true"><template is="sichuan-icon" /></view>
         <fb-asset wx:elif="{{item.id === 'holidays'}}" class="recent-icon" fallback="" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'notebook'}}" class="recent-icon" fallback="" src="illustrations/notebook-entry.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'giftLedger'}}" class="recent-icon" fallback="" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
@@ -115,6 +116,7 @@
             <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{compact: true, status: featureEntries.threeCard}}" />
             <template wx:elif="{{item.id === 'holdem'}}" is="discover-holdem" data="{{compact: true, status: featureEntries.holdem}}" />
             <template wx:elif="{{item.id === 'sichuan'}}" is="discover-sichuan" data="{{compact: true, status: featureEntries.sichuan}}" />
+            <template wx:elif="{{item.id === 'sangong'}}" is="discover-sangong" data="{{compact: true, status: featureEntries.sangong}}" />
             <template wx:elif="{{item.id === 'meetups'}}" is="discover-meetups" data="{{compact: true, status: featureEntries.meetups}}" />
           </view>
         </view>

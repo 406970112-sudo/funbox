@@ -3,7 +3,8 @@
 <view class="scan-ray ray-right"></view>
 <view class="scan-phone">
   <view class="phone-speaker"></view>
-  <image class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" />
+  <view wx:if="{{sichuan}}" class="phone-scan sc-finder"><view></view><view></view><view></view><view></view></view>
+  <image wx:else class="phone-scan" src="/assets/icons/scan.png" mode="aspectFit" />
   <view class="scan-beam"></view>
   <view class="phone-home"></view>
 </view>

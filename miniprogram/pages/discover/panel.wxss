@@ -231,6 +231,7 @@
 }
 
 .recent-icon { width: 56rpx; height: 56rpx; }
+.recent-icon .sg-mark, .recent-icon .sc-mark { font-size: 56rpx; }
 .recent-status { color: var(--fb-muted); font-size: 20rpx; }
 
 .category-marker { height: 4rpx; margin-bottom: -4rpx; pointer-events: none; }
@@ -297,6 +298,8 @@
   filter: none;
 }
 .discover-grid-slot:only-child .discover-entry-art { width: 100rpx; height: 100rpx; }
+.discover-page .battle-entry .sg-mark, .discover-page .battle-entry .sc-mark { font-size: 96rpx; }
+.discover-grid-slot:only-child .battle-entry .sg-mark, .discover-grid-slot:only-child .battle-entry .sc-mark { font-size: 100rpx; }
 
 /* 日历在分类和混合搜索结果中都使用整行。 */
 .discover-page .holiday-ghost { min-height: var(--calendar-height); }

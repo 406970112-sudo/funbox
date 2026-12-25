@@ -1,0 +1,7 @@
+<button class="last-move" bindtap="replayLast" disabled="{{!count || busy || disconnected || !!offer || pendingPoint >= 0}}"
+  aria-label="{{count ? '重看上一步 ' + notation : notation}}">
+  <text wx:if="{{turnNotice}}" class="turn-notice" role="alert">{{turnNotice}}</text>
+  <text wx:elif="{{area.brief}}" class="previous">第 {{count + 1}} 手 · {{disconnected ? '待同步' : duration}}</text>
+  <text wx:elif="{{count}}" class="previous">上一步</text>
+  <text>{{notation}}{{capturedGlyph ? ' · 吃' + capturedGlyph : ''}}</text>
+</button>

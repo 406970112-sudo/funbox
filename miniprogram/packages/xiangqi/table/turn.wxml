@@ -1,0 +1,21 @@
+<include src="/templates/board-progress.wxml" />
+<view class="turn">
+  <view wx:if="{{disconnected}}">等待同步</view>
+  <view wx:elif="{{pendingPoint >= 0}}" role="status">{{busy ? '提交中…' : '同步中…'}}</view>
+  <view wx:elif="{{invalidReason}}" class="why" role="alert">{{invalidReason}}</view>
+  <view wx:elif="{{selected >= 0}}" class="ellipsis" role="status">{{limit && !check && hint < 0 && region.confirm !== '点击标记位置走棋' ? region.confirm : selectionTitle || region.confirm}}</view>
+  <view wx:elif="{{check}}" class="row check-title" role="alert">
+    <view wx:if="{{canPlay}}" class="info-sign" aria-hidden="true">!</view>
+    {{canPlay ? (region.check === '请应将' ? '被将军，请应将' : region.check) : '已将军'}}
+  </view>
+  <view wx:elif="{{canPlay}}" class="ellipsis">{{region.turn}}</view>
+  <view wx:elif="{{online}}" class="ellipsis">{{region.waiting}}</view>
+  <view wx:else class="ellipsis thinking">{{region.thinking || '小橘思考中'}}</view>
+  <view wx:if="{{disconnected}}" class="time">待同步</view>
+  <view wx:elif="{{check && canPlay && selected < 0}}" class="time">
+    <text class="help-check" role="button" bindtap="toggleRescue" aria-pressed="{{rescue}}">{{rescue ? '蓝圈内的棋子可应将' : '查看应将 ›'}}</text>
+    <text wx:if="{{limit}}"> · <text class="step-time {{remaining <= 5 ? 'urgent' : ''}}">{{remaining}} 秒</text></text>
+  </view>
+  <view wx:elif="{{limit}}" class="time">本手剩余 <text class="step-time {{remaining <= 5 ? 'urgent' : ''}}">{{remaining}} 秒</text></view>
+  <view wx:else class="time ellipsis">{{selected >= 0 && hint < 0 && region.confirm !== '点击标记位置走棋' ? region.confirm : selectionHelp || '不限时'}}</view>
+</view>

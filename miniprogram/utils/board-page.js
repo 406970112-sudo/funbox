@@ -15,7 +15,7 @@ const { options: gameOptions, saveProgress, readPractice, restorePractice } = re
 const { createBoardAudio } = require("./board-audio");
 
 const password = () => String(Math.floor(100000 + Math.random() * 900000));
-const empty = {
+const baseEmpty = {
   editingField: "", roomEditor: null, errorField: "", confirmation: null, closingSheet: "",
   resultNotice: "", retrying: false, flash: "", turnNotice: "", toastText: "", toastNonce: 0,
   phase: "entry", sheet: "", resumeCode: "", code: "", error: "", busy: false, offer: null,
@@ -25,7 +25,8 @@ const empty = {
   replaying: false, online: false, ended: false, localQr: false, qrPath: "",
 };
 
-function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [], cells = [] }) {
+function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [], cells = [], initial = {} }) {
+  const empty = { ...baseEmpty, ...initial };
   const SETTINGS = "funbox." + gameId + ".settings.v1";
   const chess = gameId === "xiangqi";
   return {
@@ -117,6 +118,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
     onHide() {
       this.stopHistoryEntry?.();
       this.hideProps();
+      this.resetBoardView?.();
       this.saveLocal();
       this.active = false;
       finishSheetClose(this);
@@ -326,6 +328,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       this.toEntry();
     },
     toEntry() {
+      this.resetBoardView?.();
       this.saveLocal();
       this.guardExit(null);
       this.stopReplay();

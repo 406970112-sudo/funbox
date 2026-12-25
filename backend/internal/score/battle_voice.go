@@ -12,6 +12,7 @@ import (
 // keeps the same epoch. Voice checks never advance a turn or extend idle time.
 type BattleVoiceSeat struct {
 	Sichuan bool `json:",omitempty"`
+	Sangong bool `json:",omitempty"`
 	Index   int
 	Epoch   int64
 	// Holdem can suspend a single seat while keeping the table epoch.
@@ -30,9 +31,9 @@ func (s *Service) ClaimVoiceGuide(ctx context.Context, actor, game, room string,
 	var seat BattleVoiceSeat
 	var err error
 	switch game {
-	case "three-card", "sichuan":
+	case "three-card", "sichuan", "sangong":
 		seat, err = s.BattleVoiceSeat(ctx, actor, room)
-		if err == nil && seat.Sichuan != (game == "sichuan") {
+		if err == nil && (seat.Sichuan != (game == "sichuan") || seat.Sangong != (game == "sangong")) {
 			return false, ErrForbidden
 		}
 	case "holdem":
@@ -76,6 +77,7 @@ func activeBattleTable(ctx context.Context, db queryer, actor, code string, now 
 	}
 	var room struct {
 		Rules        *SichuanRules
+		Sangong      *SangongRules
 		Match        *PointsMatch
 		Members      []BattleSeat
 		Actors       []string
@@ -92,5 +94,5 @@ func activeBattleTable(ctx context.Context, db queryer, actor, code string, now 
 	if i < 0 || room.Match != nil && (i >= len(room.Members) || room.Match.exited(room.Members[i].ID)) || (!allowLobby && room.Hand == nil) || room.Final != nil || room.Closed || room.Rematch.expired(now) {
 		return seat, ErrForbidden
 	}
-	return battleTable{BattleVoiceSeat{Index: i, Sichuan: room.Rules != nil, Epoch: max(room.LobbyVersion, room.ChatVersion)}, room.Actors}, nil
+	return battleTable{BattleVoiceSeat{Index: i, Sichuan: room.Rules != nil, Sangong: room.Sangong != nil, Epoch: max(room.LobbyVersion, room.ChatVersion)}, room.Actors}, nil
 }

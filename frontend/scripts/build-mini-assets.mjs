@@ -9,9 +9,11 @@ let bytes = 0;
 
 // Only these public media directories belong in the web release.
 const publicAssets = {
+  brand: ['png'],
   'share-rewards': ['png'],
   'table-props': ['png', 'mp3'], points: ['png'],
   illustrations: ['png'], avatars: ['jpg'], share: ['jpg'], 'three-card': ['png', 'mp3'],
+  sangong: ['mp3'],
   holdem: ['png', 'mp3'], sichuan: ['png', 'mp3'], zombie: ['png', 'jpg', 'mp3'], 'add-guide': ['png'],
   gomoku: ['png', 'jpg', 'mp3'], xiangqi: ['png', 'jpg', 'mp3'],
 };
