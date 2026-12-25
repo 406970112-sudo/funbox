@@ -78,7 +78,8 @@
     </view>
   </view>
 
-  <view wx:if="{{!searchQuery}}" class="pin-categories">
+  <view class="category-marker" aria-hidden="true"></view>
+  <view wx:if="{{!searchQuery}}" class="pin-categories {{categoriesPinned ? 'is-pinned' : ''}}">
     <view class="fb-spring-seg category-seg" role="tablist">
       <view class="fb-spring-thumb category-thumb" style="transform: translateX({{activeCategoryIndex * 100}}%);"></view>
       <view class="category-seg-item {{activeCategory === 'all' ? 'category-seg-active' : ''}}" data-category="all" aria-selected="{{activeCategory === 'all'}}" bindtap="selectCategory" role="tab">全部工具</view>
@@ -107,7 +108,7 @@
             <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{compact: true, status: featureEntries.notebook}}" />
             <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{compact: true, status: featureEntries.giftLedger}}" />
             <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{compact: true, status: featureEntries.memes}}" />
-            <template wx:elif="{{item.id === 'party'}}" is="discover-party" data="{{compact: true}}" />
+            <template wx:elif="{{item.id === 'party'}}" is="discover-party" data="{{compact: true, status: featureEntries.party}}" />
             <template wx:elif="{{item.id === 'zombie'}}" is="discover-zombie" data="{{compact: true, status: featureEntries.zombie}}" />
             <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{compact: true, status: featureEntries.gomoku}}" />
             <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{compact: true, status: featureEntries.xiangqi}}" />

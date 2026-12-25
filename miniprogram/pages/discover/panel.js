@@ -61,6 +61,7 @@ function buildInitialDiscoverData() {
     entryState: "loading",
     activeCategory: "all",
     activeCategoryIndex: 0,
+    categoriesPinned: false,
     searchQuery: "",
     searchFocused: false,
     searchResults: [],
@@ -75,6 +76,18 @@ function buildInitialDiscoverData() {
 Component({
   ...tabPanel,
   data: buildInitialDiscoverData(),
+
+  lifetimes: {
+    ...tabPanel.lifetimes,
+    ready() {
+      // 只在分类栏越过顶部时切换底色，避免逐帧监听滚动。
+      if (!this.createIntersectionObserver) return this.setData({ categoriesPinned: true });
+      this._categoryObserver = this.createIntersectionObserver({ initialRatio: 1 });
+      this._categoryObserver.relativeToViewport().observe(".category-marker", ({ intersectionRatio }) => {
+        if (this._attached) patchData(this, { categoriesPinned: intersectionRatio === 0 });
+      });
+    },
+  },
 
   methods: {
     onLoad() {
@@ -124,6 +137,10 @@ Component({
       this.dismissSearchFocus();
       this.stopHolidayCard();
       if (!tabSwitch) this.onPageHidden();
+    },
+
+    onUnload() {
+      this._categoryObserver?.disconnect();
     },
 
     onPageHidden() {

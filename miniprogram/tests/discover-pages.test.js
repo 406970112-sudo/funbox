@@ -14,9 +14,11 @@ function mount(relativePath, platform, stubs = {}, now = Date.now()) {
       if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       return Object.hasOwn(stubs, name) ? stubs[name] : require(path.resolve(path.dirname(filename), name));
     },
-    Component: ({ data, methods }) => { definition = { data, ...methods }; },
+    Component: ({ data, methods, lifetimes }) => { definition = { data, lifetimes, ...methods }; },
     Page: value => { definition = value; },
     wx: platform,
+    setTimeout,
+    clearTimeout,
     Date: class extends Date { static now() { return now; } },
   });
   return { ...definition, data: { ...definition.data }, setData(patch) { Object.assign(this.data, patch); } };
@@ -303,4 +305,55 @@ test("节假日卡片保留首页短日期，并为发现页提供完整跨月�
   assert.equal(card("2027-04-29").state, "tomorrow");
   assert.equal(card("2027-05-01").count, 2);
   assert.equal(card("2027-05-03").label, "放假安排待公布");
+});
+
+test("搜索框先失焦也能点中建议，清空后能继续输入，切走收起建议", () => {
+  const page = mount("pages/discover/panel", {});
+  page.data.searchHints = ["骰子"];
+  page.onSearchFocus();
+  page.onSearchBlur();
+  assert.equal(page.data.searchFocused, true);
+  page.applySearchHint({ currentTarget: { dataset: { hint: "骰子" } } });
+  assert.equal(page.data.searchResults[0].id, "party");
+  assert.equal(page.data.searchFocused, false);
+  page.clearSearch();
+  assert.equal(page.data.searchFocused, true);
+  assert.equal(page.data.searchQuery, "");
+  assert.equal(page.data.searchResults.length, 0);
+  page.onSearchBlur();
+  page.onHide({ tabSwitch: true });
+  assert.equal(page.data.searchFocused, false);
+  assert.equal(page._blurTimer, null);
+});
+
+test("发现分类吸顶只在越界时更新，换分类与查看全部可以连续回到顶部", () => {
+  const page = mount("pages/discover/panel", {});
+  let observe, disconnected = false;
+  page._attached = true;
+  page.createIntersectionObserver = () => ({
+    relativeToViewport() { return this; },
+    observe(selector, callback) { observe = callback; },
+    disconnect() { disconnected = true; },
+  });
+  const changes = [];
+  page.setData = patch => {
+    if ("categoriesPinned" in patch) changes.push(patch.categoriesPinned);
+    Object.assign(page.data, patch);
+  };
+  page.lifetimes.ready.call(page);
+  for (const intersectionRatio of [1, 0, 0, 1]) observe({ intersectionRatio });
+  assert.deepEqual(changes, [true, false]);
+
+  const root = require("../utils/tab-page").createTabPage(1);
+  const anchors = [];
+  root.setData = (patch, done) => { anchors.push(patch.discoverAnchor); done?.(); };
+  page.triggerEvent = name => {
+    assert.equal(name, "discovertop");
+    root.onDiscoverTop();
+  };
+  page.selectCategory({ currentTarget: { dataset: { category: "notes" } } });
+  page.showAllTools();
+  assert.deepEqual(anchors, ["discover-panel", "", "discover-panel", ""]);
+  page.lifetimes.detached.call(page);
+  assert.equal(disconnected, true);
 });

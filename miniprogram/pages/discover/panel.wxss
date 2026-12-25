@@ -110,6 +110,8 @@
 }
 
 .search-cancel {
+  flex-shrink: 0;
+  width: auto;
   margin: 0;
   padding: 0 6rpx;
   background: transparent;
@@ -231,13 +233,18 @@
 .recent-icon { width: 56rpx; height: 56rpx; }
 .recent-status { color: var(--fb-muted); font-size: 20rpx; }
 
+.category-marker { height: 4rpx; margin-bottom: -4rpx; pointer-events: none; }
 .pin-categories {
   position: sticky;
   top: 0;
   z-index: 15;
   margin: 4rpx -30rpx 0;
   padding: 20rpx 30rpx;
+  transition: box-shadow var(--fb-press) ease;
+}
+.pin-categories.is-pinned {
   background: var(--fb-canvas);
+  box-shadow: 0 6rpx 20rpx rgba(83,104,144,.045);
 }
 
 .category-thumb { width: calc((100% - 12rpx) / 4); }
@@ -256,7 +263,7 @@
   transition: color var(--fb-select) ease;
 }
 .theme-default .category-seg-item { color: #5a6a84; }
-.category-seg .category-seg-active { color: var(--fb-primary); font-weight: 750; }
+.discover-page .category-seg .category-seg-active { color: var(--fb-primary); font-weight: 750; }
 
 .tool-group { margin-top: 28rpx; }
 .pin-categories + .tool-group { margin-top: 4rpx; }
@@ -269,6 +276,7 @@
 }
 .group-title { color: var(--fb-ink); font-size: 32rpx; font-weight: 800; }
 .group-note { color: var(--fb-muted); font-size: 22rpx; }
+.theme-default .group-note, .theme-default .discover-search-clear { color: #5a6a84; }
 
 .discover-grid-slot { min-width: 0; }
 .discover-grid-slot:only-child, .holiday-slot { grid-column: 1 / -1; }
@@ -358,7 +366,7 @@
 .footer-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--fb-line); }
 
 .theme-default .footer-dot { background: #c5d4f5; }
-.theme-default .discover-card { border-color: rgba(255,255,255,.98); }
+.theme-default .discover-card { border-color: rgba(255,255,255,.984); }
 .theme-default .discover-desc, .theme-winter .discover-desc { color: #566682; }
 .theme-default .notebook-entry { background: linear-gradient(114deg,#eff5ff,#e0ebff); }
 .theme-default .gift-ledger-entry { background: linear-gradient(114deg,#ffefec,#ffe5dc); }
@@ -380,29 +388,44 @@
   box-shadow: inset 0 4rpx 2rpx rgba(255,255,255,.6), 0 10rpx 24rpx rgba(37,88,175,.05);
 }
 .discover-page.theme-winter .holiday-entry { background: linear-gradient(125deg,#e3f8f5,#e5f3ff); }
+.theme-winter .category-seg-item, .theme-winter .search-cancel, .theme-winter .group-note { color: #435e83; }
+.theme-winter .discover-footer { color: #526883; }
 .theme-default .calendar-label, .theme-winter .calendar-label { color: #347866; }
 .theme-default .calendar-days, .theme-winter .calendar-days { color: #087958; }
 .theme-default .calendar-range, .theme-winter .calendar-range { color: #4a716a; }
 
 /* 节庆互动仍在标题右侧，避开搜索框、浮层和工具点击区。 */
+.discover-page.theme-new-year {
+  background: var(--ny-lanterns) right top / 212rpx 192rpx no-repeat,
+    linear-gradient(#c62219, #d43420 156rpx, var(--fb-canvas) 200rpx);
+}
 .discover-page.theme-new-year .ny-ram { left: 70%; bottom: -23rpx; }
 .theme-new-year .discover-search, .theme-new-year .party-entry { border-color: #f5ddc5; }
 .theme-new-year .search-cancel { color: #fff9e9; }
+.theme-new-year .discover-card .discover-desc, .theme-new-year .category-seg-item,
+.theme-new-year .discover-footer { color: #745549; }
+.discover-page.festive {
+  background: linear-gradient(180deg,var(--fest-top),var(--fest-sky) 156rpx,var(--fest-base) 200rpx);
+}
+.discover-page.theme-lantern, .discover-page.theme-national-day {
+  background: linear-gradient(180deg,var(--fest-top),var(--fest-primary) 156rpx,var(--fest-base) 200rpx);
+}
 .discover-page.festive .festival-header {
   left: auto;
   right: -30rpx;
-  height: 94rpx;
-  width: 384rpx;
+  height: 66rpx;
+  width: 268rpx;
 }
 .discover-page.festive .festival-scene {
   left: auto;
-  right: 102rpx;
+  right: 56rpx;
   margin: 0;
-  bottom: -24rpx;
-  width: 208rpx;
-  height: 90rpx;
+  bottom: -16rpx;
+  width: 148rpx;
+  height: 80rpx;
 }
 .festive .search-cancel { color: var(--fest-title); }
+.festive .search-hint-chip { color: var(--fest-ink); }
 .festive .notebook-entry, .festive .meetup-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-ice)); }
 .festive .meme-entry, .festive .party-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-tint)); }
 .festive .gift-ledger-entry, .festive .zombie-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-rose)); }
@@ -420,12 +443,13 @@
 }
 .role-skin .discover-hero .role-mark { top: -10rpx; width: 68rpx; height: 68rpx; }
 .role-skin .hint-pop { background: var(--role-card); border: 1rpx solid var(--role-edge); }
+.role-skin .group-note, .role-skin .search-cancel { color: var(--role-ink); }
 .role-skin .category-seg .category-seg-active, .role-skin .discover-empty .search-empty-reset { color: var(--role-contrast); }
 .role-skin .recent-icon, .role-skin .discover-entry-art { filter: drop-shadow(0 2rpx 4rpx rgba(255,255,255,.58)); }
 .role-skin .holiday-entry::before {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0; right: 0; bottom: 0; left: 0;
   z-index: 1;
   pointer-events: none;
   background: linear-gradient(90deg,rgba(10,12,30,.85),rgba(10,12,30,.62) 54%,transparent 86%);
@@ -433,3 +457,4 @@
 .role-skin .calendar-main { z-index: 2; text-shadow: 0 1rpx 5rpx #0c0c1f; }
 .role-skin .calendar-count, .role-skin .calendar-range, .role-skin .calendar-label { color: #fffbf6; }
 .role-skin .calendar-days { color: var(--role-glow); }
+.theme-role-doma .calendar-days { color: #ffa8b2; }
