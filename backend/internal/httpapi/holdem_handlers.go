@@ -80,15 +80,17 @@ func (s *Server) monitorHoldem(ctx context.Context) {
 }
 
 func (s *Server) handleHoldem(w http.ResponseWriter, r *http.Request) {
-	if !s.allowBattleFeature(w, r, "holdem") {
-		return
-	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	var c score.HoldemCommand
 	if err := decodeJSONBody(r, &c); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
-	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL)
+	if !s.allowBattleCommand(w, r, "holdem", c.Action, &c.FinishOnly) {
+		return
+	}
+	c.Placement = r.URL.Query().Get("placement")
+	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL, &c.GuestActor)
 	if actor == "" {
 		return
 	}

@@ -136,7 +136,7 @@ func (s *Server) tableProp(w http.ResponseWriter, r *http.Request, game, room, a
 		s.writeScoreError(w, score.ErrInvalidInput)
 		return
 	}
-	s.propEvents(w, r, score.PropRequest{Game: game, Room: room, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Epoch: c.VoiceEpoch, Target: c.TargetSeat, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.ChatAfter}, false)
+	s.propEvents(w, r, score.PropRequest{FinishOnly: c.FinishOnly, Sichuan: c.Sichuan, Game: game, Room: room, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Epoch: c.VoiceEpoch, Target: c.TargetSeat, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.ChatAfter}, false)
 }
 func (s *Server) propEvents(w http.ResponseWriter, r *http.Request, c score.PropRequest, read bool) {
 	ctx := r.Context()

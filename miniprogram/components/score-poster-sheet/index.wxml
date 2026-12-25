@@ -97,7 +97,7 @@
           <view class="poster-switch {{room.anonymous ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>
         </view>
       </view>
-      <view wx:elif="{{room.gameType !== 'holdem'}}" class="poster-options">
+      <view wx:elif="{{room.gameType !== 'holdem' && room.gameType !== 'sichuan'}}" class="poster-options">
         <view class="poster-option-row" bindtap="toggleTransfers">
           <text class="poster-option-label">显示积分流向</text>
           <view class="poster-switch {{showTransfers ? 'poster-switch-on' : ''}}"><view class="poster-switch-knob"></view></view>

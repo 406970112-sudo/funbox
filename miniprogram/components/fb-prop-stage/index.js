@@ -9,7 +9,8 @@ function tableBalance(g, receipt) {
   if (receipt && receipt.version > g.version) return receipt.balance;
   const me = g.match.players[g.matchId];
   if (!me || me.exit || me.leaving) return 0;
-  const paid = g.hand?.turn >= 0 ? g.hand.players[g.me]?.paid || 0 : 0;
+  const paid = g.table?.net && !g.table.done ? Math.max(0,-g.table.net[g.me])
+    : g.hand?.turn >= 0 ? g.hand.players[g.me]?.paid || 0 : 0;
   return Math.max(0,me.balance - paid);
 }
 Component({

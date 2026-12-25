@@ -414,7 +414,7 @@ const chatMethods = {
   },
   measureHandChat() {
     if (this.data.talkGame) return;
-    if (this.data.holdem) return;
+    if (this.data.holdem || this.data.sichuan) return;
     const request = {};
     this.chatHandMeasure = request;
     wx.nextTick?.(() => {
@@ -673,7 +673,7 @@ const chatMethods = {
     haptics.tapLight();
     this.setData({ chatPeek: {
       key, sticker: id, text: item?.text || stickers[id - 1], detail: word ? "" : faceDetails[id - 1],
-      pinned: key === this.chatChoices?.pin?.key, phraseId: item?.phraseId || 0, spoken: chatLines.includes(item?.phraseId),
+      pinned: key === this.chatChoices?.pin?.key, phraseId: item?.phraseId || 0, spoken: this.data.sichuan ? !!item?.phraseId : chatLines.includes(item?.phraseId),
     } });
   },
   previewChatVoice() {

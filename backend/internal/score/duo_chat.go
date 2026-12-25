@@ -72,7 +72,7 @@ func duoChat(ctx context.Context, tx *sql.Tx, name, game string, now int64, seat
 }
 
 // Seat membership and the turn clock are read without advancing the game.
-func boardMedia(ctx context.Context, db queryer, game, actor, code string, now int64, voice bool) (battleTable, error) {
+func boardMedia(ctx context.Context, db queryer, game, actor, code string, now int64, requirePlaying bool) (battleTable, error) {
 	var raw []byte
 	var r gomokuRoom
 	if actor == "" || !battleCode.MatchString(code) || (game != "gomoku" && game != "xiangqi") {
@@ -93,7 +93,7 @@ func boardMedia(ctx context.Context, db queryer, game, actor, code string, now i
 	}
 	i := slices.Index(r.Actors, actor)
 	if game != r.GameType || i < 0 || r.IdleUntil <= now || (r.Phase != "waiting" && r.Phase != "playing") ||
-		voice && (r.Phase != "playing" || len(r.Actors) != 2) ||
+		requirePlaying && (r.Phase != "playing" || len(r.Actors) != 2) ||
 		r.Phase == "playing" && r.Seconds > 0 && now >= r.StartedAt+int64(r.Seconds)*1000 {
 		return battleTable{}, ErrForbidden
 	}
@@ -112,7 +112,7 @@ func (s *Service) BoardChat(ctx context.Context, game, actor string, c BattleCom
 	}
 	defer tx.Rollback()
 	now := s.now().UnixMilli()
-	t, e := boardMedia(ctx, tx, game, actor, c.Code, now, false)
+	t, e := boardMedia(ctx, tx, game, actor, c.Code, now, c.FinishOnly)
 	if e != nil {
 		return nil, nil, e
 	}

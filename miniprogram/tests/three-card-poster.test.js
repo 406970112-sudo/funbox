@@ -243,6 +243,35 @@ for (const [gameType, title, tag] of [
   });
 }
 
+test("四川麻将普通场和积分赛只晒净分与名次，按已给名次展示雀神，匿名海报不含身份信息", () => {
+  for (const pointsMatch of [false, true]) {
+    const input = fixture();
+    Object.assign(input.room, { gameType: "sichuan", pointsMatch, handCount: 3 });
+    input.settlementRows = [
+      { rank: 1, name: "阿明", totalPoints: pointsMatch ? 1879 : 6, net: pointsMatch ? -6 : 6, scoreText: "1879" },
+      { rank: 2, name: "小何", totalPoints: pointsMatch ? 1833 : -6, net: pointsMatch ? 6 : -6, scoreText: "1833" },
+    ];
+    const model = buildPosterModel(input);
+    assert.equal(model.gameTag, pointsMatch ? "四川麻将 · 积分赛" : "四川麻将 · 已结算");
+    assert.equal(model.mvp.name, "阿明");
+    assert.equal(model.mvp.primaryValue, pointsMatch ? "-6 分" : "+6 分");
+    assert.match(model.metaLine, /共 3 局/);
+    assert.equal(model.showTransfersBox, false);
+    assert.equal(model.totalTransferCount, 0);
+    assert.doesNotMatch(JSON.stringify(model), /金币|1879|1833|amountCents|amountText/);
+    for (const theme of ["blue", "gold", "dark"]) {
+      const ctx = drawing();
+      drawPosterOnCanvas(ctx, model, theme);
+      assert.ok(ctx.text.includes("雀神"));
+      assert.doesNotMatch(ctx.text.join(""), /赌神|金币|积分流向/);
+    }
+    input.room.anonymous = true;
+    const anonymous = buildPosterModel(input);
+    assert.doesNotMatch(JSON.stringify(anonymous), /阿明|小何|周末|avatars/);
+    assert.equal(anonymous.mvp.name, "玩家 1");
+  }
+});
+
 test("积分赛战报保留余额排名，切成匿名时立即撤下原图，转发和保存使用同一张新图", async t => {
   const sheet = mountPoster(t);
   const { canvas, shared, saved } = mockPosterCanvas(sheet);

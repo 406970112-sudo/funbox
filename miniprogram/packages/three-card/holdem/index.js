@@ -191,6 +191,7 @@ Page(withTemplate("game.holdem", {
     if (key !== "anonymous") wx.setStorageSync("funbox.holdem." + key, e.detail.value);
   },
   again() {
+    if (!this.canStartGame()) return;
     const { rules, limit, title } = this.data;
     this.resetRoom();
     this.setData({ tab: "create", draft: { ...newDraft(), ...rules, limit, title, name: this.api.username || this.data.draft.name },

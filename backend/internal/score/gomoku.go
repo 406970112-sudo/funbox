@@ -13,10 +13,15 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"my-first-expo-app/backend/internal/miniadmin"
 	"my-first-expo-app/backend/internal/social"
 )
 
+var ErrRematchRestricted = errors.New("rematch entry closed")
+
 type GomokuCommand struct {
+	FinishOnly       bool   `json:"-"`
+	Placement        string `json:"-"`
 	ChatAfter        *int64 `json:"chatAfter,omitempty"`
 	VoiceEpoch       int64  `json:"voiceEpoch,omitempty"`
 	Text             string `json:"text,omitempty"`
@@ -34,6 +39,7 @@ type GomokuCommand struct {
 	Title            string `json:"title"`
 	Name             string `json:"name"`
 	AvatarURL        string `json:"-"`
+	GuestActor       string `json:"-"`
 	First            string `json:"first"`
 	Seconds          int    `json:"seconds"`
 	RequestID        string `json:"requestId"`
@@ -80,7 +86,8 @@ type GomokuState struct {
 
 type gomokuRoom struct {
 	GomokuState
-	Actors []string
+	RematchFrom string `json:",omitempty"`
+	Actors      []string
 	// Only set by the transition to result, never restored on a later sync.
 	finishedAt int64
 }
@@ -267,6 +274,9 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 		if offer == nil || offer.By == i {
 			return ErrInvalidState
 		}
+		if c.FinishOnly && c.Yes && offer.Action == "rematch" {
+			return ErrRematchRestricted
+		}
 		if !c.Yes {
 			r.Offer = nil
 			return nil
@@ -331,10 +341,11 @@ func (s *Service) createBoardRoom(ctx context.Context, game, actor string, c Gom
 		!slices.Contains([]int{0, 30, 60}, c.Seconds) || len(c.RequestID) == 0 || len(c.RequestID) > 96 {
 		return empty, nil, ErrInvalidInput
 	}
-	creator := actor
+	prefix := ""
 	if game == "xiangqi" {
-		creator = "xiangqi:" + actor
+		prefix = "xiangqi:"
 	}
+	creator := prefix + actor
 	r := gomokuRoom{GomokuState: GomokuState{GameType: game, Title: c.Title, First: c.First, Seconds: c.Seconds, Phase: "waiting", Moves: []int{}, Winner: -1}}
 	if err := r.seat(actor, c); err != nil {
 		return empty, nil, err
@@ -358,8 +369,17 @@ func (s *Service) createBoardRoom(ctx context.Context, game, actor string, c Gom
 		return empty, nil, err
 	}
 	var prior []byte
-	err = tx.QueryRowContext(ctx, "SELECT state,invitation FROM gomoku_rooms WHERE creator=? AND request_id=?", creator, c.RequestID).Scan(&prior, &invitation)
+	// Keep the original creator receipt so delayed guest retries cannot open
+	// another room. The signed-in host may also retry their inherited request.
+	var matches int
+	err = tx.QueryRowContext(ctx, `SELECT state,invitation,count(*) OVER () FROM gomoku_rooms
+		WHERE request_id=? AND (creator=? OR
+			(creator GLOB ? AND json_extract(CAST(state AS TEXT),'$.Actors[0]')=?))`,
+		c.RequestID, creator, prefix+"g:*", actor).Scan(&prior, &invitation, &matches)
 	if err == nil {
+		if matches > 1 {
+			return empty, nil, ErrActionIDReused
+		}
 		var existing gomokuRoom
 		if err = json.Unmarshal(prior, &existing); err != nil {
 			return empty, nil, err
@@ -455,6 +475,9 @@ func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCom
 	if r.GameType != game {
 		return empty, nil, ErrRoomNotFound
 	}
+	if c.FinishOnly && r.Phase == "waiting" && c.Action != "leave" {
+		return empty, nil, ErrForbidden
+	}
 	i := slices.Index(r.Actors, actor)
 	if r.Phase == "closed" {
 		if i >= 0 && c.Action == "sync" {
@@ -464,6 +487,15 @@ func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCom
 	}
 	targets := slices.Clone(r.Actors)
 	changed := false
+	if i < 0 && canClaimGuest(c.Action, actor, c.GuestActor) {
+		i = slices.Index(r.Actors, c.GuestActor)
+		if i >= 0 {
+			// The position and clocks are unchanged. A login must not invalidate
+			// the opponent's pending move or extend the room's lifetime.
+			r.Actors[i] = actor
+			changed = true
+		}
+	}
 	if i < 0 {
 		if c.Action != "join" {
 			return empty, nil, ErrForbidden
@@ -480,8 +512,18 @@ func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCom
 	}
 	var commandErr error
 	if c.Action != "sync" && c.Action != "join" {
+		if c.Action == "respond" && c.Yes && !c.FinishOnly && r.Offer != nil && r.Offer.Action == "rematch" && r.RematchFrom != "" {
+			allowed, err := miniadmin.RematchAllowed(ctx, tx, game, r.RematchFrom)
+			if err != nil {
+				return empty, nil, err
+			}
+			c.FinishOnly = !allowed
+		}
 		commandErr = r.apply(i, c, now)
 		if commandErr == nil {
+			if c.Action == "rematch" {
+				r.RematchFrom = c.Placement
+			}
 			r.bump(now)
 			changed = true
 		}

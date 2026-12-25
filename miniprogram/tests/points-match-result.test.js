@@ -24,6 +24,7 @@ function pageFor(t, holdem) {
     setData(patch) { Object.assign(this.data, patch); },
     clearRoom() { this.room = null; },
     resetRoom() { this.room = null; },
+    finishGameSession() {},
     stopMatchGuide() { this.stopped = true; },
     loadMatchBalance() {},
   };
@@ -190,4 +191,24 @@ test("牌桌积分明细实时更新奖励和道具费用，已投入分仅从�
   apply();
   assert.equal(page.data.matchLedgerOpen, false);
   assert.equal(page.data.matchLedger, null);
+});
+
+test("四川麻将积分赛退赛提示说明四人结算和局中托管", t => {
+  const page = pageFor(t, false);
+  page.setData({ sichuan: true });
+  page.room = { code: "654321", match: {}, hand: { turn: 0, number: 1 } };
+  let modal, command;
+  wx.showModal = options => { modal = options; };
+  page.live = () => true;
+  page.send = action => { command = action; };
+  page.leaveMatch();
+  assert.match(modal.content, /托管至本局结束/);
+  assert.doesNotMatch(modal.content, /弃牌/);
+  modal.success({ confirm: false });
+  assert.equal(command, undefined);
+  page.room.hand.turn = -1;
+  page.leaveMatch();
+  assert.match(modal.content, /不足 4 人，全桌/);
+  modal.success({ confirm: true });
+  assert.equal(command, "leave");
 });

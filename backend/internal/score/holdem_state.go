@@ -1,9 +1,12 @@
 package score
 
 import (
+	"context"
+	"database/sql"
 	"slices"
 
 	"github.com/google/uuid"
+	"my-first-expo-app/backend/internal/miniadmin"
 )
 
 func (r *holdemRoom) terminal() bool { return r.Phase == "closed" || r.Phase == "settled" }
@@ -143,7 +146,17 @@ func (r *holdemRoom) nextDue() int64 {
 
 // Reconstruct overdue actions from their original deadlines. A late wakeup
 // never grants a new clock. At an exact tie the idle limit wins.
-func (r *holdemRoom) advance(now int64) error {
+func (r *holdemRoom) advance(ctx context.Context, tx *sql.Tx, now int64) error {
+	if r.Poll != nil {
+		allowed, err := miniadmin.RematchAllowed(ctx, tx, "holdem", r.RematchFrom)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			r.Poll, r.Phase = nil, "handEnd"
+			r.Version++
+		}
+	}
 	for !r.terminal() && r.nextDue() <= now {
 		at := r.nextDue()
 		switch {

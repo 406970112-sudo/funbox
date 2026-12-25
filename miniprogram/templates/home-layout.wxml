@@ -1,5 +1,10 @@
 <template name="home-art">
-  <fb-asset wx:if="{{card.icon}}" class="home-art home-art--{{card.id}}" src="{{card.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
+  <view wx:if="{{card.id === 'sichuan'}}" class="home-art art art-sichuan" aria-hidden="true">
+    <fb-asset class="art-atlas" src="{{card.icon}}" mode="scaleToFill" fallback="">
+      <view class="home-art-mark">{{card.mark}}</view>
+    </fb-asset>
+  </view>
+  <fb-asset wx:elif="{{card.icon}}" class="home-art home-art--{{card.id}}" src="{{card.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
     <view wx:if="{{card.id === 'zombie'}}" class="zombie-placeholder"></view>
     <view wx:else class="home-art-mark">{{card.mark}}</view>
   </fb-asset>

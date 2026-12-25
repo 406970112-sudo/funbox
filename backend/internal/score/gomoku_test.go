@@ -212,6 +212,110 @@ func TestBoardRematchAlternatesActualFirstSeat(t *testing.T) {
 	}
 }
 
+func TestBoardGuestLoginKeepsSeatAndTurn(t *testing.T) {
+	for _, game := range []string{"gomoku", "xiangqi"} {
+		t.Run(game, func(t *testing.T) {
+			s := newTestService(t)
+			now := time.Now()
+			s.now = func() time.Time { return now }
+			ctx := context.Background()
+			var room GomokuView
+			play := func(actor string, c GomokuCommand, want error) {
+				t.Helper()
+				c.Code, c.Version = room.Code, room.Version
+				next, _, err := s.boardGame(ctx, game, actor, c)
+				if !errors.Is(err, want) {
+					t.Fatalf("%s %s: %v, want %v", actor, c.Action, err, want)
+				}
+				if err == nil {
+					room = next
+				}
+			}
+			play("u:host", GomokuCommand{Action: "create", Title: "棋局", First: "host", Seconds: 30, Password: "1234", Name: "北", RequestID: "board"}, nil)
+			invite := room.Invite
+			play("g:guest", GomokuCommand{Action: "join", Invite: invite, Name: "A"}, nil)
+			play("u:host", GomokuCommand{Action: "start"}, nil)
+			play("u:host", GomokuCommand{Action: "resign"}, nil)
+			play("g:guest", GomokuCommand{Action: "rematch"}, nil)
+			play("u:host", GomokuCommand{Action: "respond", Yes: true}, nil)
+			before := room
+			now = now.Add(10 * time.Second)
+			play("u:host", GomokuCommand{Action: "sync", GuestActor: "g:guest"}, nil)
+			if room.Me != 0 {
+				t.Fatal("existing account seat changed")
+			}
+			play("u:player", GomokuCommand{Action: "join", Password: "4321", GuestActor: "g:guest"}, ErrPasswordInvalid)
+			play("u:player", GomokuCommand{Action: "sync", GuestActor: "g:other"}, ErrForbidden)
+			play("u:player", GomokuCommand{Action: "resign", GuestActor: "g:guest"}, ErrForbidden)
+			play("u:player", GomokuCommand{Action: "join", Invite: invite, Name: "B", GuestActor: "g:guest"}, nil)
+			if room.Me != 1 || room.Members[1].Name != "A" || room.Score != [2]int{0, 1} ||
+				room.IdleUntil != before.IdleUntil || room.StartedAt != before.StartedAt || room.Version != before.Version {
+				t.Fatalf("lost guest position: %+v", room)
+			}
+			play("g:guest", GomokuCommand{Action: "sync"}, ErrForbidden)
+			play("u:other", GomokuCommand{Action: "sync", GuestActor: "g:guest"}, ErrForbidden)
+			point := 112
+			if game == "xiangqi" {
+				point = 8263
+			}
+			play("u:player", GomokuCommand{Action: "move", Point: &point}, nil)
+			if len(room.Moves) != 1 || room.Elapsed[1] != 10000 {
+				t.Fatalf("turn restarted: %+v", room)
+			}
+			play("u:host", GomokuCommand{Action: "resign"}, nil)
+			h, err := s.ListGameHistory(ctx, "player", HistoryOptions{})
+			if err != nil || h.Wins != 1 || room.Score != [2]int{0, 2} {
+				t.Fatal(room.Score, h, err)
+			}
+		})
+	}
+}
+
+func TestBoardGuestHostLoginKeepsCreateReceipt(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	for _, game := range []string{"gomoku", "xiangqi"} {
+		create := GomokuCommand{Action: "create", RequestID: "same", Title: "棋局", First: "host", Password: "1234", Name: "A"}
+		host, _, err := s.boardGame(ctx, game, "g:original", create)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, _, err := s.boardGame(ctx, game, "u:owner", GomokuCommand{Action: "sync", Code: host.Code, GuestActor: "g:original"})
+		if err != nil || v.Me != 0 || v.Invite != host.Invite {
+			t.Fatal(game, v, err)
+		}
+		old, _, err := s.boardGame(ctx, game, "g:original", create)
+		if err != nil || !old.Left || old.Code != host.Code {
+			t.Fatal("old guest replay", game, old, err)
+		}
+		retry, _, err := s.boardGame(ctx, game, "u:owner", create)
+		if err != nil || retry.Left || retry.Code != host.Code || retry.Invite != host.Invite {
+			t.Fatal("signed replay", game, retry, err)
+		}
+	}
+}
+
+func TestBoardGuestHostLoginRejectsAmbiguousCreateReplay(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	create := GomokuCommand{Action: "create", RequestID: "same", Title: "棋局", First: "host", Password: "1234", Name: "A"}
+	guest, _, err := s.Gomoku(ctx, "g:original", create)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := s.Gomoku(ctx, "u:owner", create)
+	if err != nil || guest.Code == other.Code {
+		t.Fatal(other, err)
+	}
+	v, _, err := s.Gomoku(ctx, "u:owner", GomokuCommand{Action: "sync", Code: guest.Code, GuestActor: "g:original"})
+	if err != nil || v.Code != guest.Code {
+		t.Fatal(v, err)
+	}
+	if _, _, err := s.Gomoku(ctx, "u:owner", create); !errors.Is(err, ErrActionIDReused) {
+		t.Fatal("ambiguous replay", err)
+	}
+}
+
 func TestXiangqiThirdPositionDrawIncludesInitialAndAwardsNoPoint(t *testing.T) {
 	r := gomokuRoom{GomokuState: GomokuState{GameType: "xiangqi", First: "host"}}
 	if err := r.start(100); err != nil {

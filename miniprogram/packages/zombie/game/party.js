@@ -40,6 +40,7 @@ const partyMethods = {
   },
   connectParty(invite) {
     if (!this.visible || this.room || !this.art || this.run) return
+    if (!this.canStartGame()) return
     this.setData({ ...idle, scene: 'party', sheet: '', online: true, host: !invite, roomHint: '正在连接…' })
     const room = (this.room = new Room({
       from: this._tplPlacement,
@@ -104,6 +105,8 @@ const partyMethods = {
         const c = data.config
         if (data.id !== this.readyId || !Array.isArray(c.team) || !samePlayer(c.team[1], this.party.team[1]))
           return
+        // 只撤销尚未确认的开局，已连接的帧和终局回执照常处理。
+        if (!this.canStartGame()) return this.readyUp()
         this.newLink()
       }
       if (this.link && !this.link.receive(type, data) && !this.link.run) {
@@ -152,6 +155,7 @@ const partyMethods = {
   readyUp() {
     if (!this.room || !this.room.paired || this.role !== 1 || this.run || this.data.sheet) return
     const partnerReady = !this.data.partnerReady
+    if (partnerReady && !this.canStartGame()) return
     this.readyId = partnerReady ? ++nextReadyId >>> 0 : null
     this.setData({ partnerReady, roomHint: partnerReady ? '准备就绪' : '已加入队伍' })
     this.sendKit()
@@ -170,6 +174,7 @@ const partyMethods = {
   },
   startOnline() {
     if (this.role !== 0 || !this.room.paired || !this.data.partnerReady || this.run) return
+    if (!this.canStartGame()) return
     this.newLink()
     this.link.start(runConfig(this.party, this.seed(), true, true), this.readyId)
   },
@@ -181,6 +186,7 @@ const partyMethods = {
     this.lastAck = this.readyId = this.role = this.room = this.party = this.draft = null
     this.setData({ ...idle, scene: 'lobby', sheet: '' })
     this.refreshLobby()
+    this.finishGameSession()
   },
   onShareAppMessage(e) {
     const invite =

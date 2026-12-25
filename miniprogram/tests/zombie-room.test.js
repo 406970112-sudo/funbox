@@ -96,6 +96,7 @@ test("队员掉线只报告一次，自动重连原席位，旧帧和过期回�
   const { room, sockets, events, timers, listeners, tick } = harness(t);
   room.open(invite);
   const old = sockets[0];
+  assert.deepEqual(old.options.header, { Origin: new URL(API_BASE_URL).origin });
   old.open();
   assert.deepEqual(old.sent, [{ type: "join", invite }]);
   old.receive(guest);
@@ -109,6 +110,7 @@ test("队员掉线只报告一次，自动重连原席位，旧帧和过期回�
   assert.equal(old.closed, true);
   tick(1000);
   const current = sockets[1];
+  assert.deepEqual(current.options.header, { Origin: new URL(API_BASE_URL).origin, "X-Zombie-Resume": "1" });
   current.open();
   assert.deepEqual(current.sent, [{ type: "resume", invite, token: guest.token }]);
   current.receive(guest);

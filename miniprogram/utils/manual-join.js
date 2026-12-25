@@ -164,11 +164,7 @@ const manualJoinMethods = {
             !current() || this.entryVisible === false || joinStatus(this) !== "visible") throw error;
         const { session, requestId } = require("./battle-api");
         const entries = this.data.featureEntries;
-        const games = [];
-        if (entries.threeCard === "visible") games.push("threeCard");
-        if (entries.holdem === "visible") games.push("holdem");
-        if (entries.gomoku === "visible") games.push("gomoku");
-        if (entries.xiangqi === "visible") games.push("xiangqi");
+        const games = require("./battle-links").games.filter(id => entries[id] === "visible");
         if (!games.length) throw error;
         for (const id of games) {
           if (this.entryVisible === false || joinStatus(this) !== "visible" || this.data.featureEntries[id] !== "visible") throw error;
@@ -188,11 +184,14 @@ const manualJoinMethods = {
         return;
       }
       if (battle) {
+        const links = require("./battle-links");
+        if (joined.matchPreview) {
+          if (!this._entryUnloaded) this.joinError("", "请在「" + links.gameTitle(game) + "」中确认积分赛入场。");
+          return;
+        }
         saveRecentBattleRoom(joined, game);
         this._joinReturn = {
-          roomId: joined.code, game, name: joined.title || (game === "holdem" ? "德州扑克 · 好友对战" : game === "xiangqi" ? "中国象棋" : game === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"),
-          url: game === "holdem" ? require("./holdem-link").resumePath(joined.code, joined.roomId)
-            : (game === "xiangqi" ? require("./xiangqi-link") : game === "gomoku" ? require("./gomoku-link") : require("./battle-link")).resumePath(joined.code),
+          roomId: joined.code, game, name: joined.title || links.gameTitle(game), url: links.resumePath(game, joined),
         };
       } else {
         const { room, guestToken, actor } = joined;

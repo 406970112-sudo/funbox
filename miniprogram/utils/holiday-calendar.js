@@ -291,6 +291,7 @@ function getHolidayCard(calendar, now) {
     label,
     state,
     count: state === "holiday" ? (duration > 1 ? dayNumber : 0) : daysUntil,
+    periodLabel: upcoming.dateLabel,
     dateLabel: `${period} · ${duration} 天`,
     monthBadge,
     dayBadge,

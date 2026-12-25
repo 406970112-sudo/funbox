@@ -2,7 +2,7 @@ const { request } = require("./request");
 const { getAccessToken } = require("./auth");
 const { createTemplatePage, allowedAdmin } = require("./template-page");
 const { takeEntry, rememberRevision } = require("./page-entry");
-const { acceptPageFeatures, onFeatureSnapshot, validateConfirmedEntry } = require("./feature-entries");
+const { acceptPageFeatures, onFeatureSnapshot, validateConfirmedEntry, audienceDenied } = require("./feature-entries");
 const entryEvents = require("./entry-events");
 const titles = require("./template-titles");
 const { returnToTab } = require("./tab-navigation");
@@ -37,7 +37,7 @@ function decode(key, body, saved) {
   return { spec: valid.spec, contract: valid.contract, revision: body.revision, cover };
 }
 
-function createRuntime(host, key, placement, { reset, load, expired, onClear }) {
+function createRuntime(host, key, placement, { reset, load, expired, onClear, inGame, resume }) {
   const sections = usesSections(key);
   const entry = catalog[key];
   const base = "/miniprogram/templates/" + key;
@@ -49,8 +49,12 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
     activeTitle = value;
     wx.setNavigationBarTitle?.({ title: value, fail() {} });
   }
-  const live = () => !!current && current() && (sections ? host.data.tplReady : host.data.templateReady);
+  const admitted = () => !!visible && !!current && current() && (sections ? host.data.tplReady : host.data.templateReady);
+  const live = () => !linking && admitted();
+  const playing = () => inGame && live() && owner === getAccessToken() && inGame();
+  let blocked;
   function clear(status) {
+    blocked = null;
     current = null;
     linking = null;
     if (activeTitle) title("你的功能盒");
@@ -78,11 +82,18 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
   function denial(err) {
     if (err.statusCode === 401) return err.code === "login_required" ? "login" : "expired";
     if (err.code === "mini_feature_maintenance") return "maintenance";
-    if (err.statusCode === 403 || err.statusCode === 404) return "hidden";
+    if (err.code === "mini_feature_restricted" || err.statusCode === 403 || err.statusCode === 404) return "hidden";
     return "";
   }
   const gate = createTemplatePage({
     pageKey: key, placement, clear,
+    defer(status) {
+      if (!["failed", "hidden", "maintenance"].includes(status) || !playing() || audienceDenied(owner, entry.feature)) return false;
+      // The existing seat can finish and settle. Never grant another round
+      // or carry the exception to a new page, account or first admission.
+      blocked = status;
+      return true;
+    },
     openEntry: combined ? (gateEntry, token) => {
       const task = takeEntry(entry, placement, token);
       return {
@@ -148,12 +159,22 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
     if (linking) return linking;
     const check = gate.guestGameLogin();
     if (!check) return;
-    const task = check.then(() => {
+    const task = check.then(async () => {
       if (linking !== task) return;
+      if (!admitted()) { linking = null; return; }
+      let resumeSeat;
+      if (host.api?.canResumeGuest?.()) {
+        resumeSeat = await host.api.claimSeat(host).catch(() => null);
+        if (linking !== task || !admitted()) return;
+        // The table may have advanced, or the account may have its own seat.
+        // Reload through the normal full restore, including on a lost response.
+        if (!resumeSeat) return gate.show();
+      }
       linking = null;
-      if (!live()) return;
       owner = getAccessToken();
+      blocked = null;
       title(titles[key]);
+      resumeSeat?.();
       host.setData({ tplLinking: false });
     });
     linking = task;
@@ -172,6 +193,15 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
   }
   return {
     live,
+    canStartGame() {
+      if (!live()) return false;
+      if (!blocked) return true;
+      wx.showToast?.({ title: messages[blocked] + "，暂不能开新局", icon: "none" });
+      return false;
+    },
+    finishGameSession() {
+      if (blocked && live() && !playing()) gate.revoke(blocked);
+    },
     async items(extra = "") {
       if (!live()) return;
       const atStart = current;
@@ -186,15 +216,18 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
         gate.revoke(status);
       }
     },
-    show() {
+    show(error) {
+      const returning = !visible;
       visible = true;
       if (entry.feature || entry.permission) {
         if (!unsubscribe) unsubscribe = entryEvents.listen((id, disconnected, accountChanged) => {
           const affected = Array.isArray(id) ? id.includes(gate.entry?.id) : !id || id === gate.entry?.id;
           if (!visible || pendingHome || (!affected && current)) return;
           if (accountChanged && combined) {
-            // Guest players attach their wallet in place via guestGameLogin().
-            if (current && owner === "" && ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem"].includes(key)) {
+            // A second account change invalidates the first restore, even if
+            // its seat check is still pending and owner is still the guest.
+            if (linking) return gate.revoke("account-changed");
+            if (current && owner === "" && getAccessToken() && require("./battle-links").byPage.has(key)) {
               title("你的功能盒");
               host.setData({ tplLinking: true });
               return guestGameLogin;
@@ -203,6 +236,11 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
             if (!current && !getAccessToken()) return;
             if (owner) return gate.revoke("account-changed");
           }
+          if (!accountChanged && playing()) {
+            blocked = "failed";
+            if (!disconnected) return refresh;
+            return;
+          }
           gate.revoke(disconnected ? "failed" : "rechecking");
           if (!disconnected) return () => { if (visible && !pendingHome) open(); };
         }, refresh);
@@ -210,7 +248,18 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
           if (!visible || !current || !current()) return;
           const status = source === "expired" ? "expired" : validateConfirmedEntry(token, gate.entry);
           if (status !== "visible") gate.revoke(status);
+          else blocked = null;
         });
+      }
+      if (playing() && error?.statusCode !== 401 && error?.code !== "unauthorized") {
+        if (returning) {
+          blocked = "failed";
+          resume();
+        } else if (error?.code === "mini_feature_restricted" || error?.code === "mini_feature_maintenance") {
+          blocked = denial(error);
+          wx.showToast?.({ title: messages[blocked], icon: "none" });
+        }
+        return refresh();
       }
       return open();
     },
@@ -218,7 +267,7 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear }) 
       unsubscribe?.();
       stopSnapshot?.();
       unsubscribe = stopSnapshot = null;
-      gate.hide();
+      gate.hide(!host._tplDisposed && playing());
       visible = false;
     },
     refresh,

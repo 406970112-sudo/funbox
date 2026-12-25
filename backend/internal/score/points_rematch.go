@@ -1,6 +1,12 @@
 package score
 
-import "slices"
+import (
+	"context"
+	"database/sql"
+	"slices"
+
+	"my-first-expo-app/backend/internal/miniadmin"
+)
 
 // Keep the exit standings outside the public Match. A departed player can
 // recover their own statement without seeing later hands or anyone's charges.
@@ -150,12 +156,15 @@ func (r *battleRoom) tryMatchHand(at int64) error {
 			}
 		}
 	}
-	if m.over() {
+	if r.matchComplete() {
 		r.IdleUntil = 0
 		return r.settle(1, at, "points")
 	}
 	if len(v.Yes) != m.active() {
 		return nil
+	}
+	if r.Rules != nil {
+		return r.dealSichuan(at)
 	}
 	cards, err := shuffleBattle(len(v.Yes))
 	if err != nil {
@@ -173,7 +182,17 @@ func (r *battleRoom) tryMatchHand(at int64) error {
 
 // Consume a missed invitation at its exact deadline, then advance any turns
 // that also elapsed while the table was offline.
-func (r *battleRoom) advanceDeadlines(now int64) (bool, error) {
+func (r *battleRoom) advanceDeadlines(ctx context.Context, tx *sql.Tx, now int64) (bool, error) {
+	if r.Continue != nil {
+		allowed, err := miniadmin.RematchAllowed(ctx, tx, r.gameKey(), r.RematchFrom)
+		if err != nil {
+			return false, err
+		}
+		if !allowed {
+			r.Continue = nil
+			return true, nil
+		}
+	}
 	changed := r.Match != nil && r.Continue.expired(now)
 	if changed {
 		if err := r.tryMatchHand(r.Continue.Deadline); err != nil {

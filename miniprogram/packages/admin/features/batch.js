@@ -5,7 +5,7 @@ const { entryView, emptyFilter, pinGroups } = require("./catalog");
 const storageKey = userId => "funbox.admin.entry-batches.v1." + userId;
 const undoDuration = 6500;
 const defaults = [
-  { name: "对战与记分", ids: ["zombie", "gomoku", "xiangqi", "three-card", "holdem", "mahjong", "poker", "general", "room-join", "room-resume", "game-history"] },
+  { name: "对战与记分", ids: ["zombie", "gomoku", "xiangqi", "three-card", "holdem", "sichuan", "mahjong", "poker", "general", "room-join", "room-resume", "game-history"] },
   { name: "积分活动", ids: ["add-guide", "share-rewards", "rewarded-ad"] },
 ];
 const allEntries = { group: "", search: "", filter: emptyFilter };

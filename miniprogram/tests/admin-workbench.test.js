@@ -155,10 +155,11 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
     "pages/index/panel": { mahjong: "tabletop-atlas", "room-resume": "tabletop-atlas", general: "general-score", poker: "poker-score",
       website: "funbox-logo" },
     "packages/gomoku/table/index": { "room-join": "scan-clay" },
-    "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem",
+    "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem", sichuan: "tabletop-atlas",
       "gift-ledger": "gift-ledger-entry", holidays: "holiday-entry", meetups: "meetup-entry", memes: "meme-entry" },
     "templates/note-art": { notebook: "notebook-entry" },
-    "pages/profile/panel": { "game-history": "history-entry", feedback: "feedback-entry" },
+    "pages/game-history/index": { "game-history": "history-entry" },
+    "pages/feedback/index": { feedback: "feedback-entry" },
   };
   const root = path.resolve(__dirname, "..");
   const { page } = await featureList(Object.values(sources).flatMap(group => Object.keys(group).map(id => entry(id, id))));
@@ -178,7 +179,7 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
       let contrast = 0;
       for (let y = 0; y < rows; ++y) {
         for (let x = 0; x < cell; ++x) {
-          const i = 4 * (width * y + x + (id === "mahjong" ? cell : 0));
+          const i = 4 * (width * y + x + (id === "mahjong" || id === "sichuan" ? cell : 0));
           if (data[i + 3] >= 128 && Math.min(data[i], data[i + 1], data[i + 2]) < 184) contrast++;
         }
       }
@@ -1045,7 +1046,7 @@ test("发放记录、详情、到账名单和个人流水按实际批次串联",
     "GET /mini-admin/users/u": { user: { id: "u", displayName: "小满", role: "vip" } },
     "GET /mini-admin/users/u/role-changes": { changes: [], total: 0 },
     "GET /mini-admin/users/u/points": { balance: 94 },
-    "GET /mini-admin/users/u/points/ledger": { balance: 94, entries: [{ id: 1, delta: 88, source: "admin" }] },
+    "GET /mini-admin/users/u/points/ledger": { balance: 94, entries: [{ id: 1, delta: 88, source: "admin" }, { id: 2, delta: 6, source: "match-sichuan" }] },
   });
   const history = createPage("points-batch", { view: "records" });
   await history.onShow();
@@ -1068,6 +1069,7 @@ test("发放记录、详情、到账名单和个人流水按实际批次串联",
   await user.onShow();
   assert.equal(user.data.pointsPanel, "ledger");
   assert.equal(user.data.ledger.entries[0].label, "管理员充值");
+  assert.equal(user.data.ledger.entries[1].label, "四川麻将积分赛");
 });
 
 function userDetail(session, post, ledger) {

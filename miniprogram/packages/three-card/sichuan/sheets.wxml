@@ -1,0 +1,101 @@
+<import src="./tiles.wxml" />
+<view wx:if="{{sheet && sheet !== 'roomMembers'}}" class="mask sc-mask" catchtap="dismiss" catchtouchmove="noop">
+  <view class="sheet sc-sheet" catchtap="noop" aria-role="dialog">
+    <view class="caption row"><view class="heading">{{sheetTitles[sheet]}}</view><button class="x" bindtap="dismiss" aria-label="关闭">×</button></view>
+    <scroll-view class="body" scroll-y>
+      <view class="inside">
+        <block wx:if="{{sheet === 'manual'}}">
+          <label>房间码<input type="number" maxlength="6" placeholder="6 位房间码" value="{{draft.code}}" data-key="code" bindinput="edit" disabled="{{busy}}"/></label>
+          <label>密码<input type="number" maxlength="6" placeholder="4～6 位数字" value="{{draft.joinPassword}}" data-key="joinPassword" bindinput="edit" disabled="{{busy}}"/></label>
+          <label>我的昵称<input maxlength="32" placeholder="输入昵称" value="{{draft.name}}" data-key="name" bindinput="edit" disabled="{{busy}}"/></label>
+          <view class="warning" wx:if="{{error}}">{{error}}</view>
+          <button class="primary spaced" loading="{{busy}}" bindtap="manual">加入房间</button>
+        </block>
+        <block wx:elif="{{sheet === 'qr'}}">
+          <image wx:if="{{qrImage}}" class="qr" src="{{qrImage}}" data-src="{{qrImage}}" binderror="useLocalCode" show-menu-by-longpress mode="aspectFit"/>
+          <canvas wx:elif="{{qrLocal}}" class="qr" canvas-id="battleCode"/>
+          <view wx:elif="{{qrFailed}}" class="hint">暂时无法生成邀请码，可转发邀请或使用房间码加入</view>
+          <view wx:else class="hint">正在生成邀请码…</view>
+          <view wx:if="{{qrImage}}" class="hint">使用微信扫一扫，免密加入「{{title}}」</view>
+          <view wx:if="{{qrLocal}}" class="hint">这是备用码，请在「四川麻将 → 加入房间」中扫码</view>
+          <button wx:if="{{qrLocal || qrFailed}}" class="link" bindtap="loadInviteCode">重新生成微信小程序码</button>
+          <button class="primary" open-type="share">分享给微信好友</button>
+        </block>
+
+        <block wx:elif="{{sheet==='config'}}">
+          <label>底分<input type="number" placeholder="自定义 1～9999" maxlength="4" value="{{options.base}}" data-key="base" bindinput="rule"/>分</label>
+          <view class="sc-grid">
+            <button wx:for="{{bases}}" wx:key="*this" class="{{options.base==item?'sc-on':''}}" data-key="base" data-value="{{item}}" bindtap="rule">{{item}}</button>
+          </view>
+          <label>封顶<input type="number" placeholder="自定义 1～20" maxlength="2" value="{{options.cap}}" data-key="cap" bindinput="rule"/>番</label>
+          <view class="sc-grid sc-caps">
+            <button wx:for="{{caps}}" wx:key="*this" class="{{options.cap==item?'sc-on':''}}" data-key="cap" data-value="{{item}}" bindtap="rule">{{item}}</button>
+          </view>
+          <view class="sc-choice"><text>自摸</text><button wx:for="{{['加底','加番']}}" wx:key="*this" class="{{options.drawFan===!!index?'sc-on':''}}" data-key="drawFan" data-value="{{!!index}}" bindtap="rule">{{item}}</button></view>
+          <view class="sc-choice"><text>点杠花</text><button wx:for="{{['算自摸','算点炮']}}" wx:key="*this" class="{{options.pointFlower===!!index?'sc-on':''}}" data-key="pointFlower" data-value="{{!!index}}" bindtap="rule">{{item}}</button></view>
+          <view wx:for="{{flags}}" wx:key="key" class="row line">
+            <view>{{item.name}}<view class="sub">{{item.note}}</view></view>
+            <switch color="#2d5bff" checked="{{options[item.key]}}" data-key="{{item.key}}" bindchange="rule"/>
+          </view>
+          <view wx:if="{{count>1 && mode==='lobby'}}" class="hint">玩法变更后，牌友需要重新准备</view>
+        </block>
+        <block wx:elif="{{sheet==='rules'}}">
+          <view class="heading">血战到底 · 底分 {{rules.base}} 分 · {{rules.cap}} 番封顶</view>
+          <view class="sc-note">{{ruleSummary}}</view>
+          <view class="sc-p">{{rules.exchange?'先选同一花色的三张牌交换，再定缺。':'开局先定缺。'}}有缺门的牌须先打完。只用万、筒、条，可以碰、杠、胡，不能吃。</view>
+          <view class="sc-p">点一张选牌，再点一次或上滑出牌。点开亮牌可看大图。超时由系统代打，胡牌后可继续观战，三家胡牌或牌墙摸完即结束。</view>
+          <view class="heading">刮风下雨</view>
+          <view class="sc-p">明杠（直杠）用手中三张相同的牌杠别人刚打的一张，点杠人付 2 倍底分。补杠是碰后自己摸到第四张，其余未胡者各付 1 倍底分。两者叫刮风。</view>
+          <view class="sc-p">暗杠叫下雨，四张都由自己摸齐，其余未胡者各付 2 倍底分。每次杠后补摸一张。</view>
+          <view class="heading">计分</view>
+          <view class="sc-p">牌型按番翻倍，到封顶为止。{{rules.drawFan?'自摸多算一番。':'自摸另加一份底分。'}}{{rules.pointFlower?'直杠后补牌胡，由点杠者付分。':'直杠后补牌胡，按自摸结算。'}}牌墙摸完会查花猪、查大叫，未听牌者退回杠分。</view>
+          <view wx:if="{{match||matchMode}}" class="sc-note">积分赛最多 10 局。有人出局或退赛，本场提前结束。</view>
+        </block>
+        <block wx:elif="{{sheet==='settings'}}">
+          <view wx:for="{{toggles}}" wx:key="key" class="row line">{{item.name}}<switch color="#2d5bff" checked="{{settings[item.key]}}" data-key="{{item.key}}" bindchange="preference"/></view>
+          <view class="sc-choice"><text>声音</text><button wx:for="{{['女声','男声']}}" wx:key="*this" class="{{settings.speaker===item?'sc-on':''}}" bindtap="preference" data-key="speaker" data-value="{{item}}">{{item}}</button></view>
+          <view class="sc-choice"><text>报牌</text><button wx:for="{{['川麻用语','标准用语']}}" wx:key="*this" class="{{settings.lang===item?'sc-on':''}}" bindtap="preference" data-key="lang" data-value="{{item}}">{{item}}</button></view>
+          <view class="sc-choice"><text>牌背</text><button wx:for="{{backs}}" wx:key="key" class="{{settings.back===item.key?'sc-on':''}}" bindtap="preference" data-key="back" data-value="{{item.key}}">{{item.name}}</button></view>
+          <label>音效音量<slider value="{{settings.clipVol}}" data-key="clipVol" activeColor="#2d5bff" bindchange="preference" show-value/></label>
+          <label>播报音量<slider value="{{settings.callVol}}" data-key="callVol" activeColor="#2d5bff" bindchange="preference" show-value/></label>
+        </block>
+        <block wx:elif="{{sheet==='more'}}">
+          <button class="row line" wx:for="{{['rules','settings','history','scores']}}" wx:key="*this" data-sheet="{{item}}" bindtap="open">{{sheetTitles[item]}}<text>›</text></button>
+          <button class="row line" wx:if="{{!table.done && !matchMine.leaving}}" data-action="auto" bindtap="action">{{auto?'取消托管':'开启托管'}}<text>›</text></button>
+          <button wx:if="{{lastDeal}}" class="row line" bindtap="showTotal">查看总结算<text>›</text></button>
+          <button wx:else class="row line" bindtap="goHome">返回首页，保留座位<text>›</text></button>
+          <button class="link sc-minus" wx:if="{{match && !matchMine.leaving && !table.done}}" data-sheet="leave" bindtap="open">本局结束后退赛</button>
+        </block>
+        <block wx:elif="{{sheet==='history'}}">
+          <view class="row line" wx:for="{{log}}" wx:key="index"><view>{{item.label}}<view class="sub">{{item.players}}</view></view>{{item.score}} 分</view>
+          <view class="hint" wx:if="{{!log.length}}">本局还没有分数变动</view>
+        </block>
+        <block wx:elif="{{sheet==='scores'}}">
+          <view class="sc-note">{{title}} · 已完成 {{rounds.length}} 局</view>
+          <view wx:for="{{totals}}" wx:key="id" class="row line"><text>{{item.rank===1?'雀神':item.rank+' 名'}}　{{item.name}}</text><text>{{item.netText}} 分</text></view>
+          <view wx:for="{{rounds}}" wx:key="number" class="sc-p">
+            <view class="heading">第 {{item.number}} 局 · {{item.reason}}</view>
+            <view wx:for="{{item.players}}" wx:key="id" class="row sub">{{item.name}}{{item.won?' · 胡':''}}<text>{{item.net>0?'+':''}}{{item.net}}</text></view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet==='meld'}}">
+          <view class="hint">{{zoomName}} · {{zoom.label}}</view>
+          <view class="sc-zoom"><view wx:for="{{zoom.tiles}}" wx:key="index"><template is="sc-tile" data="{{n:item.n,pose:'rack',back:settings.back}}"/></view></view>
+        </block>
+        <block wx:else>
+          <view wx:if="{{sheet==='skip'}}" class="sc-note">{{head}}，{{hint}}。过牌后将放弃这次胡牌机会，还剩 {{left}} 秒。</view>
+          <view wx:elif="{{sheet==='exit'}}" class="sc-note">不继续会退出当前房间，已完成的对局照常结算。还剩 {{left}} 秒。</view>
+          <view wx:elif="{{sheet==='close'}}" class="sc-note">所有人都会离开房间。{{match?'已带入的积分将解锁。':''}}</view>
+          <view wx:elif="{{sheet==='rate'}}" class="sc-note">已完成 {{rounds.length}} 局。结束后将为全桌结算，不能再继续本场。</view>
+          <view wx:else class="sc-note">{{match && table && !table.done?'本局由系统托管至结束，输赢照常结算。':match?'按当前余额退出积分赛。':'离开后不再占用座位。'}}</view>
+          <view class="actions">
+            <button class="soft" bindtap="dismiss">{{sheet==='exit'?'返回邀请':'取消'}}</button>
+            <button wx:if="{{sheet==='skip'}}" class="danger" data-op="pass" data-step="{{table.actionId}}" disabled="{{!left||busy}}" bindtap="operate">确认过胡</button>
+            <button wx:else class="danger" data-action="{{sheet==='rate'?'settle':sheet}}" data-poll="{{vote.id}}" bindtap="action" disabled="{{busy||(sheet==='exit'&&!left)}}">{{sheet==='rate'?'确认结算':sheet==='close'?'确认解散':'确认退出'}}</button>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+    <view wx:if="{{sheet==='config'}}" class="tray"><button class="primary" bindtap="saveRules" loading="{{busy}}" disabled="{{busy}}">保存玩法</button></view>
+  </view>
+</view>

@@ -215,3 +215,122 @@ test("前台卡片和受控页的 30 秒轮询共用一次请求", async t => {
   t.mock.timers.tick(30000);
   assert.equal(a.requests.length, 2);
 });
+
+test("牌桌内登录通过入口复核后直接绑定原座位，再用账号操作和订阅", async t => {
+  const a = launch(t, "game.threeCard", "");
+  const game = { ...open, id: "three-card" };
+  const start = a.page.onShow();
+  a.reply(undefined, 200, { viewerRole: "", features: [game] });
+  await start;
+  const { guestKey } = require("../utils/battle-api");
+  wx.setStorageSync(guestKey, "guest-proof");
+  const room = { code:"123456", version:5, me:1, members:[{id:1}, {id:2, name:"A"}] };
+  a.page.room = room;
+  const api = a.page.api = require("../packages/three-card/table/api").session("discover");
+  const calls = [], original = wx.request;
+  wx.request = req => {
+    if (!req.url.includes("/miniprogram/three-card?")) return original(req);
+    calls.push(req);
+    if (req.data.action !== "sync") req.success({ statusCode:200, data:room });
+  };
+  let subscriptions = 0;
+  a.page.subscribe = () => { subscriptions++; };
+  saveSession({accessToken:"account", user:{id:"alice", displayName:"B"}});
+  api.pinWallet();
+  const check = a.page._tplRuntime.guestGameLogin();
+  assert.equal(calls.length, 0);
+  a.reply(undefined, 200, {features:[game]});
+  await tick();
+  assert.equal(a.page._tplRuntime.live(), false);
+  assert.equal(a.page.data.tplLinking, true);
+  calls[0].success({ statusCode:200, data:room });
+  await check;
+  assert.deepEqual(calls.map(req => req.data.action), ["sync"]);
+  assert.equal(calls[0].data.code, "123456");
+  assert.equal(calls[0].header.Authorization, "Bearer account");
+  assert.equal(calls[0].header["X-Battle-Key"], "guest-proof");
+  assert.equal(subscriptions, 1);
+  assert.equal(a.page.room.members[1].name, "A");
+  await api.send({action:"call", code:room.code});
+  assert.equal(calls.at(-1).header.Authorization, "Bearer account");
+  assert.equal(calls.at(-1).header["X-Battle-Key"], undefined);
+});
+
+let tableDefinition;
+async function guestTable(t) {
+  const a = launch(t, "game.threeCard", "");
+  if (!tableDefinition) {
+    global.Page = definition => { tableDefinition = definition; };
+    try { require("../packages/three-card/table/index"); } finally { delete global.Page; }
+  }
+  const { page } = a;
+  Object.assign(page, tableDefinition, { data: structuredClone(tableDefinition.data), subscribe() {} });
+  wx.setStorageSync(require("../utils/battle-api").guestKey, "guest-proof");
+  const calls = [], request = wx.request;
+  wx.request = req => req.url.includes("/miniprogram/three-card?") ? calls.push(req) : request(req);
+  const features = [{ ...open, id: "three-card" }];
+  page.onLoad({ from: "discover" });
+  const start = page.onShow();
+  a.reply(undefined, 200, { viewerRole: "", features });
+  await start;
+  const room = { code: "123456", version: 5, me: 1, members: [{ id: 1, name: "房主" }, { id: 2, name: "A" }],
+    now: Date.now(), records: [], title: "好友局", limit: 4, cap: 10 };
+  page.receive(room);
+  function login() {
+    saveSession({ accessToken: "alice-token", user: { id: "alice", displayName: "B" } });
+    page.api.pinWallet();
+    const check = page._tplRuntime.guestGameLogin();
+    a.reply(undefined, 200, { features });
+    return check;
+  }
+  return { ...a, room, calls, features, login };
+}
+
+test("游客轮询未完成时登录，重新加载后迟到的游客退房消息不能清掉账号座位", async t => {
+  const { page, room, calls, login, requests, reply, features } = await guestTable(t);
+  const old = page.sync();
+  const check = login();
+  await tick();
+  if (calls[1]) {
+    calls[1].success({ statusCode: 200, data: room });
+    await tick();
+  }
+  assert.match(requests.at(-1).url, /page-entry/);
+  reply(undefined, 200, { features });
+  await tick();
+  const restore = calls.at(-1);
+  assert.equal(restore.header.Authorization, "Bearer alice-token");
+  assert.equal(restore.data.action, "sync");
+  assert.ok(!restore.data.version);
+  restore.success({ statusCode: 200, data: room });
+  await check;
+  await tick();
+  assert.equal(page.data.self?.id, 2);
+  calls[0].success({ statusCode: 403, data: { error: "score_action_forbidden" } });
+  await old;
+  assert.equal(page.data.self?.name, "A");
+  const next = page.sync();
+  assert.equal(calls.at(-1).data.version, 5);
+  assert.equal(calls.at(-1).header.Authorization, "Bearer alice-token");
+  calls.at(-1).success({ statusCode: 200, data: room });
+  await next;
+});
+
+for (const logout of [false, true]) {
+  test("游客座位绑定中" + (logout ? "退出" : "换号") + "，迟到的绑定结果不能恢复旧牌桌或卡住页面", async t => {
+    const { page, room, calls, login, redirects } = await guestTable(t);
+    const check = login();
+    await tick();
+    assert.equal(calls[0].header.Authorization, "Bearer alice-token");
+    assert.equal(page.data.tplLinking, true);
+    if (logout) require("../utils/auth").clearSession();
+    else saveSession({ accessToken: "bob-token", user: { id: "bob" } });
+    calls[0].success({ statusCode: 200, data: room });
+    await check;
+    assert.equal(page.data.tplLinking, false);
+    assert.equal(page.data.tplReady, false);
+    assert.equal(page._tplRuntime.live(), false);
+    assert.deepEqual(redirects, ["/pages/index/index"]);
+    assert.equal(calls.length, 1);
+  });
+}

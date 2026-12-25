@@ -1,15 +1,16 @@
 <import src="/templates/note-art.wxml" />
 
+<template name="discover-copy">
+  <view class="discover-copy">
+    <text class="discover-desc">{{status === 'maintenance' ? '维护中' : compact ? summary : first}}</text>
+    <text wx:if="{{!compact && status !== 'maintenance'}}" class="discover-desc">{{second}}</text>
+  </view>
+</template>
+
 <template name="discover-notebook">
   <view class="discover-card notebook-entry" bindtap="openNotebook" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="笔记本，{{status === 'maintenance' ? '维护中' : '记录想法、清单和灵感'}}">
     <text class="discover-title">笔记本</text>
-    <view class="discover-copy">
-      <text wx:if="{{status === 'maintenance'}}" class="discover-desc">维护中</text>
-      <block wx:else>
-        <text class="discover-desc">想法、清单</text>
-        <text class="discover-desc">和灵感</text>
-      </block>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '灵感与清单', first: '想法、清单', second: '和灵感'}}" />
     <view class="discover-entry-art" aria-hidden="true"><template is="note-art" data="{{variant: 'sm'}}" /></view>
   </view>
 </template>
@@ -17,10 +18,7 @@
 <template name="discover-gift-ledger">
   <view class="discover-card gift-ledger-entry" bindtap="openGiftLedger" hover-class="discover-card-pressed" role="button" aria-label="人情簿，收礼送礼，往来可查">
     <text class="discover-title">人情簿</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '收礼送礼'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">往来可查</text>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '收礼与回礼', first: '收礼送礼', second: '往来可查'}}" />
     <fb-asset class="discover-entry-art" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
@@ -28,13 +26,7 @@
 <template name="discover-memes">
   <view class="discover-card meme-entry" bindtap="openMemes" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="表情包，{{status === 'maintenance' ? '维护中' : '分类搜图，热门排行'}}">
     <text class="discover-title">表情包</text>
-    <view class="discover-copy">
-      <text wx:if="{{status === 'maintenance'}}" class="discover-desc">维护中</text>
-      <block wx:else>
-        <text class="discover-desc">分类搜图 ·</text>
-        <text class="discover-desc">热门排行</text>
-      </block>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '搜图与配字', first: '分类搜图 ·', second: '热门排行'}}" />
     <fb-asset class="discover-entry-art" src="illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
@@ -46,15 +38,36 @@
       <fb-role-hd class="role-portrait" art="{{roleTheme.key}}" />
     </block>
     <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
-    <text class="discover-title">节假日倒计时</text>
-    <view class="holiday-entry-summary">
-      <text class="discover-desc holiday-entry-status">{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}</text>
-      <view wx:if="{{card.count}}" class="holiday-entry-count holiday-tone-{{card.state}}">
-        <text wx:if="{{card.state === 'holiday'}}">第</text><text class="holiday-entry-number">{{card.count}}</text><text>天</text>
+    <view wx:if="{{compact}}" class="calendar-main">
+      <text class="calendar-label">节假日倒计时</text>
+      <view class="calendar-count">
+        <text wx:if="{{status === 'maintenance'}}">维护中</text>
+        <text wx:elif="{{!card}}">查看放假与调休</text>
+        <block wx:else>
+          <text>{{card.state === 'near' || card.state === 'upcoming' ? '离' + card.name + '放假还有' : card.label}}</text>
+          <view wx:if="{{card.count && card.state !== 'tomorrow'}}" class="calendar-days">
+            <text wx:if="{{card.state === 'holiday'}}">第</text>
+            <text class="calendar-number">{{card.count}}</text><text>天</text>
+          </view>
+        </block>
+      </view>
+      <view wx:if="{{status !== 'maintenance' && card}}" class="calendar-range">
+        <text wx:if="{{card.isMakeupDay}}" class="calendar-workday">今天调休上班</text>
+        <text wx:if="{{card.periodLabel}}">{{card.periodLabel}} · {{card.duration > 1 ? '连休' : '放假'}} {{card.duration}} 天</text>
+        <text wx:else>查看全年放假与调休安排</text>
       </view>
     </view>
+    <block wx:else>
+      <text class="discover-title">节假日倒计时</text>
+      <view class="holiday-entry-summary">
+        <text class="discover-desc holiday-entry-status">{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}</text>
+        <view wx:if="{{card.count}}" class="holiday-entry-count holiday-tone-{{card.state}}">
+          <text wx:if="{{card.state === 'holiday'}}">第</text><text class="holiday-entry-number">{{card.count}}</text><text>天</text>
+        </view>
+      </view>
+    </block>
     <fb-asset wx:if="{{!roleTheme}}" class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
-    <view class="holiday-entry-footer">
+    <view wx:if="{{!compact}}" class="holiday-entry-footer">
       <text wx:if="{{card.dateLabel}}" class="discover-desc">{{card.dateLabel}}</text>
       <text wx:if="{{card.isMakeupDay}}" class="discover-desc holiday-workday">今天调休上班</text>
     </view>
@@ -64,10 +77,7 @@
 <template name="discover-party">
   <view class="discover-card party-entry" bindtap="openParty" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="聚会决定器，摇骰子、大转盘和抽签定庄">
     <text class="discover-title">聚会决定器</text>
-    <view class="discover-copy">
-      <text class="discover-desc">摇骰 · 转盘</text>
-      <text class="discover-desc">抽签定庄</text>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '摇骰与抽签', first: '摇骰 · 转盘', second: '抽签定庄'}}" />
     <fb-asset class="discover-entry-art" src="illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
@@ -75,42 +85,40 @@
 <template name="discover-meetups">
   <view class="discover-card meetup-entry" bindtap="openMeetups" hover-class="discover-card-pressed" role="button" aria-label="好友组局，发起邀约、报名候补">
     <text class="discover-title">好友组局</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '发起邀约'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">报名候补</text>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '邀约与报名', first: '发起邀约', second: '报名候补'}}" />
     <fb-asset class="discover-entry-art" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
 <template name="discover-battle">
   <view class="discover-card battle-entry" bindtap="openBattle" hover-class="discover-card-pressed" role="button" aria-label="炸金花好友联机对战">
-    <text class="discover-title">炸金花 · 好友对战</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '3～8 人'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">好友联机</text>
-    </view>
+    <text class="discover-title">{{compact ? '炸金花' : '炸金花 · 好友对战'}}</text>
+    <template is="discover-copy" data="{{compact, status, summary: '3～8 人联机', first: '3～8 人', second: '好友联机'}}" />
     <fb-asset class="discover-entry-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 <template name="discover-holdem">
   <view class="discover-card battle-entry" bindtap="openHoldem" hover-class="discover-card-pressed" role="button" aria-label="德州扑克好友联机对战">
-    <text class="discover-title">德州扑克 · 好友对战</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '2～6 人'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">好友联机</text>
-    </view>
+    <text class="discover-title">{{compact ? '德州扑克' : '德州扑克 · 好友对战'}}</text>
+    <template is="discover-copy" data="{{compact, status, summary: '2～6 人联机', first: '2～6 人', second: '好友联机'}}" />
     <fb-asset class="discover-entry-art" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
 
-<template name="discover-zombie">
-  <view class="discover-card gomoku-entry" bindtap="openZombie" hover-class="discover-card-pressed" role="button" aria-label="僵尸大作战，单人出击或好友组队">
-    <text class="discover-title">僵尸大作战</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友组队'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">单人出击</text>
+<template name="discover-sichuan">
+  <view class="discover-card battle-entry" bindtap="openSichuan" hover-class="discover-card-pressed" role="button" aria-label="四川麻将好友联机对战">
+    <text class="discover-title">{{compact ? '四川麻将' : '四川麻将 · 好友对战'}}</text>
+    <template is="discover-copy" data="{{compact, status, summary: '4 人血战到底', first: '4 人联机', second: '血战到底'}}" />
+    <view class="discover-entry-art art art-sichuan" aria-hidden="true">
+      <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" fallback="" />
     </view>
+  </view>
+</template>
+
+<template name="discover-zombie">
+  <view class="discover-card gomoku-entry zombie-entry" bindtap="openZombie" hover-class="discover-card-pressed" role="button" aria-label="僵尸大作战，单人出击或好友组队">
+    <text class="discover-title">僵尸大作战</text>
+    <template is="discover-copy" data="{{compact, status, summary: '单人或组队', first: '好友组队', second: '单人出击'}}" />
     <fb-asset class="discover-entry-art" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
       <view class="zombie-placeholder"></view>
     </fb-asset>
@@ -120,10 +128,7 @@
 <template name="discover-gomoku">
   <view class="discover-card gomoku-entry" bindtap="openGomoku" hover-class="discover-card-pressed" role="button" aria-label="五子棋对战，好友联机与人机练习">
     <text class="discover-title">五子棋对战</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机练习</text>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '人机或联机', first: '好友联机', second: '人机练习'}}" />
     <fb-asset class="discover-entry-art" fallback="" src="points/gomoku.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>
@@ -131,10 +136,7 @@
 <template name="discover-xiangqi">
   <view class="discover-card gomoku-entry xiangqi-entry" bindtap="openXiangqi" hover-class="discover-card-pressed" role="button" aria-label="中国象棋，好友联机与人机练习">
     <text class="discover-title">中国象棋</text>
-    <view class="discover-copy">
-      <text class="discover-desc">{{status === 'maintenance' ? '维护中' : '好友联机'}}</text>
-      <text wx:if="{{status !== 'maintenance'}}" class="discover-desc">人机练习</text>
-    </view>
+    <template is="discover-copy" data="{{compact, status, summary: '人机或联机', first: '好友联机', second: '人机练习'}}" />
     <fb-asset class="discover-entry-art" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
   </view>
 </template>

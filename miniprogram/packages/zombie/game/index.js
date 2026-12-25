@@ -282,6 +282,8 @@ Page(
       this.begin(runConfig(this.pref, this.seed(), eventIndex(e, 'duo') === 1))
     },
     begin(config) {
+      // 联机在队长发起和队员接收首帧时检查，后续同步不再重新准入。
+      if (!config.online && !this.canStartGame()) return
       this.run = new Expedition(
         {
           canvas: this.canvas,
@@ -362,6 +364,7 @@ Page(
       if (end === 'practice') {
         this.setData({ scene: 'lobby' })
         this.updateDraft()
+        this.finishGameSession()
       } else if (end === 'home') this.returnHome()
       else this.setData({ scene: 'result', result: end })
     },
@@ -377,6 +380,7 @@ Page(
       })
       this.refreshLobby()
       this.sendKit()
+      this.finishGameSession()
     },
     handleTouch(kind, e) {
       if (!this.run || !this.visible || this.data.networkError || this.run.end) return
@@ -406,7 +410,10 @@ Page(
           })
           return
         }
-        if (cmd === 'yes') v = this.seed()
+        if (cmd === 'yes') {
+          if (this.run.confirm === 'reset' && !this.canStartGame()) return
+          v = this.seed()
+        }
         if (this.link) this.link.input(cmd, v, y)
         else this.run.command(cmd, v, y)
       })

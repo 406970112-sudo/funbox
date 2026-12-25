@@ -819,5 +819,14 @@
       "recent"
     ],
     "noCover": true
+  },
+  {
+    "key": "game.sichuan",
+    "route": "packages/three-card/sichuan/index",
+    "title": "四川麻将 · 好友对战",
+    "group": "好友对战",
+    "feature": "sichuan",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
   }
 ]

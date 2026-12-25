@@ -10,7 +10,7 @@
   color: var(--fb-ink-secondary);
   font-size: 25rpx;
 }
-.entry-unavailable button {
+.entry-unavailable .entry-retry {
   flex-shrink: 0;
   margin: 0;
   padding: 0 22rpx;

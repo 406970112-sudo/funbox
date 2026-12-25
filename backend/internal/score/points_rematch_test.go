@@ -101,6 +101,57 @@ func TestPointsBattleRematchCancellationAndDecline(t *testing.T) {
 	h.count("mini_game_results", 3)
 }
 
+// The deadline worker can run before any player reconnects. Never count an
+// unconfirmed seat as a forfeit or deal another hand after the switch.
+func TestClosedEntryCancelsPendingRematchOnSweep(t *testing.T) {
+	settings := miniadmin.FeatureSettings{Audience: "all", VisiblePlacements: []string{"home"}}
+	t.Run("three-card", func(t *testing.T) {
+		g, h, admin := endedPointsBattle(t)
+		// Polls issued by a previous server have no originating placement.
+		p := g.send("u:A", BattleCommand{Action: "rematch", HandNo: 1}).Continue
+		g.send("u:B", BattleCommand{Action: "respond", HandNo: 1, Poll: p.ID, Yes: true})
+		if _, err := admin.UpdateFeature(h.ctx, "three-card", "owner", 0, settings); err != nil {
+			t.Fatal(err)
+		}
+		h.now = p.Deadline
+		if err := h.s.CloseIdleRooms(h.ctx); err != nil {
+			t.Fatal(err)
+		}
+		v := g.send("u:A", BattleCommand{Action: "sync", FinishOnly: true})
+		if v.Continue != nil || v.Hand == nil || v.Hand.Number != 1 || v.Match.active() != 3 {
+			t.Fatal("switch did not preserve the finished hand and all three players")
+		}
+		g.send("u:A", BattleCommand{Action: "settle", HandNo: 1, FinishOnly: true})
+		h.count("mini_match_holds", 0)
+	})
+	t.Run("holdem", func(t *testing.T) {
+		h, admin := endedPointsHoldem(t)
+		open := settings
+		open.Enabled = true
+		f, err := admin.UpdateFeature(h.ctx, "holdem", "owner", 0, open)
+		if err != nil {
+			t.Fatal(err)
+		}
+		invite := h.command("rematch")
+		invite.Placement = "home"
+		p := h.run("A", invite).Rematch
+		h.act("B", "respond")
+		if _, err = admin.UpdateFeature(h.ctx, "holdem", "owner", f.Revision, settings); err != nil {
+			t.Fatal(err)
+		}
+		h.now = p.Deadline
+		if _, err = h.s.SweepHoldem(h.ctx); err != nil {
+			t.Fatal(err)
+		}
+		v := h.act("A", "sync")
+		if v.Rematch != nil || v.Phase != "handEnd" || v.Completed != 1 || v.Match.active() != 3 {
+			t.Fatal("switch did not preserve the finished hand and all three players")
+		}
+		h.act("A", "settle")
+		h.count("mini_match_holds", 0)
+	})
+}
+
 func checkExit(t *testing.T, m *PointsMatch, id int, why string) {
 	t.Helper()
 	if m == nil || m.Players[id] == nil {

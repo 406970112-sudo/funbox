@@ -110,6 +110,7 @@ class Room {
       this._id = id
       const header = { Origin: origin }
       if (token) header.Authorization = 'Bearer ' + token
+      if (hello.type === 'resume') header['X-Zombie-Resume'] = '1'
       // Only the placement goes into URLs. The private seat token never leaves
       // this instance except in the first message sent over the resumed socket.
       const task = wx.connectSocket({ url: endpoint + '?from=' + this.from, header, timeout: 10000, fail })

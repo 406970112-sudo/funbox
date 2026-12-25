@@ -98,6 +98,8 @@ function boardOnline(gameId, gameTitle, links) {
     async command(action, extra = {}) {
       const { api, epoch, game } = this;
       if (!this.live(epoch) || !api.current() || this.data.busy) return;
+      if ((action === "rematch" || (action === "respond" && extra.yes && game?.offer?.action === "rematch")) &&
+          !this.canStartGame()) return;
       const reading = action === "sync";
       if (!reading && (this.data.disconnected || this.data.ended || this.data.pendingPoint >= 0)) return;
       if (game?.offer && ["undo", "draw", "rematch"].includes(action)) return;
@@ -169,8 +171,7 @@ function boardOnline(gameId, gameTitle, links) {
       } catch (error) {
         if (!active()) return;
         if (error.code === "mini_feature_restricted" || error.code === "mini_feature_maintenance" || error.statusCode === 401) {
-          this.stopNetwork();
-          return this.retryTemplate();
+          return this.retryTemplate(error);
         }
         if (reading && (error.statusCode === 404 || error.statusCode === 403)) {
           return this.roomClosed(code, true);
@@ -286,7 +287,7 @@ function boardOnline(gameId, gameTitle, links) {
         else removeQrImageFile(file);
       } catch (err) {
         if (!current()) return;
-        if (err.code === "mini_feature_restricted" || err.code === "mini_feature_maintenance") return this.retryTemplate();
+        if (err.code === "mini_feature_restricted" || err.code === "mini_feature_maintenance") return this.retryTemplate(err);
         this.setData({ localQr: true }, () => { if (current()) this.drawLocalQr(); });
       }
     },

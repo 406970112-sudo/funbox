@@ -6,6 +6,7 @@ const { getInteractionPreferences, motionClass } = require("../../utils/ui-motio
 const { request } = require("../../utils/request");
 const { watchFeatureEntries, canOpenFeatureEntry, refreshActiveEntries } = require("../../utils/feature-entries");
 const { discoverPath, recordRecentTool } = require("../../utils/discover-entries");
+const { LIMIT, recordOwner, readPinned, savePinned, recordLayout } = require("./records");
 
 const MOTION_LABELS = { full: "完整", light: "轻量", off: "已关闭" };
 const PERSONAL_REFRESH_MS = 15000;
@@ -45,13 +46,6 @@ function maskPhone(value) {
   return text;
 }
 
-function formatRegisteredAt(value) {
-  if (!value) return "注册时间未知";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "注册时间未知";
-  return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月加入`;
-}
-
 function currentVersion() {
   const info = safeCall(() => wx.getAccountInfoSync().miniProgram, null);
   if (!info) return "暂不可用";
@@ -78,21 +72,20 @@ function buildUserPatch(user) {
     initial: initialOf(displayName),
     ...profileAvatar(user),
     maskedUsername: maskPhone(user && user.username),
-    registeredAt: formatRegisteredAt(user && user.createdAt),
+    recordOwner: recordOwner(user),
   };
 }
 
-function computeRecordLayout(isLoggedIn, featureEntries = {}, discoverEntries = {}) {
-  const showHistory = Boolean(isLoggedIn && featureEntries.gameHistory && featureEntries.gameHistory !== "hidden");
-  const showMemes = Boolean(featureEntries.memes && featureEntries.memes !== "hidden");
-  const showMeetups = Boolean(discoverEntries.meetups && discoverEntries.meetups !== "hidden");
-  const showGiftLedger = Boolean(discoverEntries.giftLedger && discoverEntries.giftLedger !== "hidden");
-  const showNotebook = Boolean(featureEntries.notebook && featureEntries.notebook !== "hidden");
-  const total = (showHistory ? 1 : 0) + (showMemes ? 1 : 0) + (showMeetups ? 1 : 0) + (showGiftLedger ? 1 : 0) + (showNotebook ? 1 : 0);
-  return {
-    hasRecordEntries: total > 0,
-    notebookWide: showNotebook && total % 2 === 1,
-  };
+function patchRecords(page, patch) {
+  const next = { ...page.data, ...patch };
+  if (next.recordOwner !== page.data.recordOwner) {
+    next.pinnedIds = readPinned(next.recordOwner);
+    next.profileSheet = "";
+    next.draftIds = [];
+  }
+  const layout = recordLayout(next);
+  if (!layout.hasRecordEntries && next.profileSheet !== "about") next.profileSheet = "";
+  patchData(page, { ...patch, pinnedIds: next.pinnedIds, profileSheet: next.profileSheet, ...layout });
 }
 
 function buildInitialProfileData() {
@@ -109,7 +102,7 @@ function buildInitialProfileData() {
       initial: "游",
       ...profileAvatar(null),
       maskedUsername: "",
-      registeredAt: "",
+      recordOwner: "guest",
     };
   return {
     ...userState,
@@ -120,7 +113,13 @@ function buildInitialProfileData() {
     motionLabel: MOTION_LABELS[prefs.motion] || "完整",
     featureEntries,
     discoverEntries,
-    ...computeRecordLayout(userState.isLoggedIn, featureEntries, discoverEntries),
+    pinnedIds: readPinned(userState.recordOwner),
+    recordLimit: LIMIT,
+    hasRecordEntries: false,
+    recordEntries: [],
+    quickRecords: [],
+    draftIds: [],
+    profileSheet: "",
     entryState: "loading",
     showWorkbench: false,
     refreshing: false,
@@ -130,6 +129,11 @@ function buildInitialProfileData() {
 Component({
   ...tabPanel,
   data: buildInitialProfileData(),
+  observers: {
+    "active, profileSheet"(active, sheet) {
+      this.getTabBar?.()?.syncState({ hidden: Boolean(active && sheet) });
+    },
+  },
 
   methods: {
     onLoad() {
@@ -173,6 +177,7 @@ Component({
     onHide({ tabSwitch = false } = {}) {
       this._workbenchRead = null;
       this._refresh = null;
+      this.closeSheet();
       patchData(this, { refreshing: false, showWorkbench: false });
       if (!tabSwitch) this.onPageHidden();
     },
@@ -181,9 +186,9 @@ Component({
       this._personalUntil = 0;
       this.loadGeneration = (this.loadGeneration || 0) + 1;
       this.stopFeatureEntries();
-      patchData(this, {
+      patchRecords(this, {
         featureEntries: {}, discoverEntries: {}, entryState: "loading",
-        hasRecordEntries: false, notebookWide: false,
+        profileSheet: "", draftIds: [],
       });
     },
 
@@ -199,17 +204,10 @@ Component({
             this.resetLoggedOut();
             if (token && this._visible) this.retryLoad();
           }
-          patchData(this, {
-            featureEntries,
-            entryState,
-            ...computeRecordLayout(this.data.isLoggedIn, featureEntries, this.data.discoverEntries),
-          });
+          patchRecords(this, { featureEntries, entryState });
         }, { tab: true }),
         watchFeatureEntries("discover", discoverEntries => {
-          patchData(this, {
-            discoverEntries,
-            ...computeRecordLayout(this.data.isLoggedIn, this.data.featureEntries, discoverEntries),
-          });
+          patchRecords(this, { discoverEntries });
         }, { tab: true }),
       ];
     },
@@ -230,16 +228,15 @@ Component({
       this.pointsToken = "";
       patchData(this, { pointsInfo: null });
       this.workbenchToken = "";
-      patchData(this, {
+      patchRecords(this, {
         isLoggedIn: false,
         userError: "",
         displayName: "游客",
         initial: "游",
         ...profileAvatar(null),
         maskedUsername: "",
-        registeredAt: "",
+        recordOwner: "guest",
         showWorkbench: false,
-        ...computeRecordLayout(false, this.data.featureEntries, this.data.discoverEntries),
       });
     },
 
@@ -251,10 +248,7 @@ Component({
     },
 
     applyUser(user) {
-      patchData(this, {
-        ...buildUserPatch(user),
-        ...computeRecordLayout(true, this.data.featureEntries, this.data.discoverEntries),
-      });
+      patchRecords(this, buildUserPatch(user));
     },
 
     loadPoints() {
@@ -332,6 +326,65 @@ Component({
     },
 
     handleAvatarError,
+
+    noop() {},
+
+    openAbout() {
+      this.setData({ profileSheet: "about" });
+    },
+
+    openRecords() {
+      if (!this.data.hasRecordEntries) return;
+      patchRecords(this, { profileSheet: "all", draftIds: [] });
+    },
+
+    closeSheet() {
+      if (this.data.profileSheet) patchRecords(this, { profileSheet: "", draftIds: [] });
+    },
+
+    editRecords() {
+      if (this.data.profileSheet !== "all") return;
+      patchRecords(this, { profileSheet: "edit", draftIds: this.data.quickRecords.map(item => item.id) });
+    },
+
+    tapRecord(event) {
+      const { id } = event.currentTarget.dataset;
+      const { recordEntries, profileSheet, draftIds } = this.data;
+      if (!recordEntries.some(item => item.id === id)) return;
+      if (profileSheet === "edit") {
+        if (draftIds.includes(id)) {
+          patchRecords(this, { draftIds: draftIds.filter(key => key !== id) });
+        } else if (draftIds.length < LIMIT) {
+          patchRecords(this, { draftIds: [...draftIds, id] });
+        } else {
+          wx.showToast({ title: `已选 ${LIMIT} 项，请先取消一项`, icon: "none" });
+        }
+        return;
+      }
+      switch (id) {
+        case "gameHistory": return this.openHistory();
+        case "memes": return this.openMemeFavorites();
+        case "meetups": return this.openMeetups();
+        case "giftLedger": return this.openGiftLedger();
+        case "notebook": return this.openNotebook();
+      }
+    },
+
+    saveRecords() {
+      const { profileSheet, draftIds } = this.data;
+      if (profileSheet !== "edit" || !draftIds.length || draftIds.length > LIMIT) return;
+      const owner = safeCall(() => getAccessToken() ? recordOwner(getStoredUser()) : "guest", "");
+      if (!owner || owner !== this.data.recordOwner) {
+        this.closeSheet();
+        wx.showToast({ title: "账号信息已变化，请刷新后重试", icon: "none" });
+        return;
+      }
+      if (!savePinned(owner, draftIds)) {
+        wx.showToast({ title: "保存失败，请重试", icon: "none" });
+        return;
+      }
+      patchRecords(this, { pinnedIds: draftIds, draftIds: [], profileSheet: "" });
+    },
 
     openHistory() {
       if (!canOpenFeatureEntry(this.data.featureEntries.gameHistory)) return;

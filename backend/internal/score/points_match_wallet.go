@@ -68,6 +68,9 @@ func battleFunds(r *battleRoom, seat int) (*matchFunds, error) {
 				return nil, ErrBalancesNotZero
 			}
 			paid := h.Players[seat].Paid
+			if r.Mahjong != nil {
+				paid = max(0, -h.Players[seat].Net)
+			}
 			if paid != float64(int(paid)) || paid < 0 || paid > float64(p.Balance) {
 				return nil, ErrBalancesNotZero
 			}
@@ -104,6 +107,9 @@ func (f *matchFunds) available() int {
 
 func (f *matchFunds) save(ctx context.Context, tx *sql.Tx, now int64) (int64, error) {
 	if r := f.battle; r != nil {
+		if r.Mahjong != nil && !r.Mahjong.Hand.Done {
+			r.Mahjong.Hand.setBalance(f.seat, f.player.Balance)
+		}
 		r.Version++
 		return r.Version, r.persist(ctx, tx, now)
 	}
@@ -257,7 +263,7 @@ func (out *MatchGuideResult) prepareGuide(ctx context.Context, tx *sql.Tx, uid, 
 		}
 		out.Notify = slices.Clone(r.Actors)
 		before := len(r.Records)
-		changed, e := r.advanceDeadlines(now)
+		changed, e := r.advanceDeadlines(ctx, tx, now)
 		if e != nil {
 			return nil, e
 		}
@@ -289,7 +295,7 @@ func (out *MatchGuideResult) prepareGuide(ctx context.Context, tx *sql.Tx, uid, 
 		before := r.checkpoint()
 		out.Notify = before.targets
 		if r.nextDue() <= now {
-			if err = r.advance(now); err != nil {
+			if err = r.advance(ctx, tx, now); err != nil {
 				return nil, err
 			}
 			// Keep this transaction under the caller's control, including

@@ -5,7 +5,7 @@
 <view class="lobby-header">
   <view class="lobby-header-main">
     <view class="lobby-badge-row">
-      <text class="lobby-type-badge">{{holdem ? '德州扑克' : '炸金花'}} · {{match ? '积分赛' : limit + '人局'}}</text>
+      <text class="lobby-type-badge">{{sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{match ? '积分赛' : limit + '人局'}}</text>
       <view class="lobby-sync-pill {{online ? 'lobby-sync-online' : ''}}">
         <view class="lobby-sync-dot {{online ? 'fb-live-dot' : ''}}"></view>
         <text>{{online ? '实时同步' : '同步中'}}</text>
@@ -67,17 +67,25 @@
       <view class="lobby-guest-code"><text class="lobby-code-value">{{formattedCode}}</text><view class="lobby-icon lobby-icon-copy-blue"/></view>
     </view>
     <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
+    <view wx:elif="{{sichuan}}" class="art art-sichuan config-art"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" fallback=""/></view>
     <fb-asset wx:else class="config-art" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true"/>
   </view>
   <button class="lobby-guest-rules" bindtap="open" data-sheet="rules" hover-class="fb-tap-row">
     <text>{{holdem ? '盲注 ' + (rules.bigBlind / 2) + ' / ' + rules.bigBlind : betRuleLabel}}</text>
-    <view>封顶 <text>{{holdem ? rules.cap : cap}} 分</text></view>
+    <view>封顶 <text>{{holdem ? rules.cap : cap}} {{sichuan ? '番' : '分'}}</text></view>
     <text>{{holdem ? (rules.turnSeconds ? '每回合 ' + rules.turnSeconds + ' 秒' : '不限时') : '每回合 30 秒'}}</text>
     <text class="config-more">规则 ›</text>
   </button>
 </view>
 
-<view wx:if="{{holdem && host}}" class="room-config">
+<view wx:if="{{sichuan && host}}" class="room-config">
+  <button class="config-entry" bindtap="openConfigEntry" hover-class="fb-tap-btn">
+    <view class="art art-sichuan config-art"><fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" fallback=""/></view>
+    <view class="config-summary">底分 <text>{{rules.base}} 分</text> · <text>{{rules.cap}} 番</text>封顶<view>{{ruleSummary}}</view></view>
+    <view class="config-edit"><view class="config-pen"/>修改配置</view>
+  </button>
+</view>
+<view wx:elif="{{holdem && host}}" class="room-config">
   <button class="config-entry" bindtap="open" data-sheet="rules" hover-class="fb-tap-btn">
     <template is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
     <view class="config-summary">每人每轮封顶 <text>{{rules.cap}} 分</text><view>盲注 {{rules.bigBlind / 2}} / {{rules.bigBlind}} · {{rules.turnSeconds ? rules.turnSeconds + ' 秒' : '不限时'}}</view></view>
@@ -106,7 +114,7 @@
   <view class="lobby-tool-pills">
     <button wx:if="{{completed || rounds.length}}" class="lobby-tool-pill" data-sheet="scores" bindtap="open">总战绩 · {{holdem ? completed + ' 手' : rounds.length + ' 局'}}</button>
     <button wx:if="{{holdem ? !completed : canRename}}" class="lobby-tool-pill" bindtap="rename">修改昵称</button>
-    <button wx:if="{{host}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
+    <button wx:if="{{host && (!sichuan || !match)}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
       <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
     </button>
   </view>
@@ -150,11 +158,11 @@
     </view>
   </block>
 </view>
-<view class="lobby-footnote-row"><text>满 {{holdem ? 2 : 3}} 人且全员准备可开局</text>
+<view class="lobby-footnote-row"><text>满 {{sichuan ? 4 : holdem ? 2 : 3}} 人且全员准备可开局</text>
   <button wx:if="{{host}}" class="config-rule-link" data-sheet="rules" bindtap="open">玩法规则 ›</button>
   <text wx:elif="{{rounds.length}}">已完成 {{rounds.length}} 局</text>
 </view>
-<text class="lobby-footnote-center">{{match ? '开赛前离开将解锁剩余积分 · 连续 10 分钟无操作自动关闭' : holdem ? '全员连续 10 分钟无操作，房间将自动关闭' : '10 分钟无人操作将散房，已完成的牌局按 1 分 1 金币结算'}}</text>
+<text class="lobby-footnote-center">{{match ? '开赛前离开将解锁剩余积分 · 连续 10 分钟无操作自动关闭' : (holdem || sichuan) ? '全员连续 10 分钟无操作，房间将自动关闭' : '10 分钟无人操作将散房，已完成的牌局按 1 分 1 金币结算'}}</text>
 <block wx:if="{{chatReady}}">
   <view class="lobby-chat-space"/>
   <include src="./chat.wxml"/>

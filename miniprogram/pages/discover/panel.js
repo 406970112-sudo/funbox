@@ -15,6 +15,11 @@ const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/featur
 const haptics = require("../../utils/haptics");
 
 const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
+const GROUPS = [
+  { id: "life", title: "生活查询", tools: ["holidays"] },
+  { id: "notes", title: "记录工具", tools: ["notebook", "giftLedger"] },
+  { id: "fun", title: "趣味娱乐", tools: ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan"] },
+];
 
 function sameValue(a, b) {
   if (a === b) return true;
@@ -35,14 +40,18 @@ function patchData(page, next) {
   if (changed) page.setData(diff);
 }
 
-function buildToolGroups(featureEntries) {
-  return {
-    life: ["visible", "maintenance"].includes(featureEntries.holidays),
-    notes: [featureEntries.notebook, featureEntries.giftLedger].some(status => ["visible", "maintenance"].includes(status)),
-    fun: ["zombie", "xiangqi", "gomoku", "threeCard", "holdem", "meetups"]
-      .some(id => ["visible", "maintenance"].includes(featureEntries[id])) ||
-      featureEntries.memes !== "hidden" || featureEntries.party !== "hidden",
-  };
+function listed(id, entries) {
+  // 聚会决定器是独立工具，不依赖服务端下发入口。
+  return id === "party" ? entries[id] !== "hidden" : ["visible", "maintenance"].includes(entries[id]);
+}
+
+function buildToolGroups(entries) {
+  const groups = {};
+  for (const group of GROUPS) {
+    const items = group.tools.filter(id => listed(id, entries)).map(id => ({ id }));
+    groups[group.id] = items.length ? { title: group.title, items } : false;
+  }
+  return groups;
 }
 
 function buildInitialDiscoverData() {
@@ -53,6 +62,7 @@ function buildInitialDiscoverData() {
     activeCategory: "all",
     activeCategoryIndex: 0,
     searchQuery: "",
+    searchFocused: false,
     searchResults: [],
     searchHints: [],
     recentTools: [],
@@ -77,7 +87,15 @@ Component({
         this.retryEntries();
       } else {
         this.syncHolidayCard(this.data.featureEntries);
+        this.syncRecentTools(this.data.recentFeatureEntries);
       }
+    },
+
+    syncRecentTools(recentFeatureEntries) {
+      const recentTools = getRecentTools()
+        .filter(tool => listed(tool.id, recentFeatureEntries))
+        .map(({ id, shortLabel }) => ({ id, shortLabel: id === "threeCard" ? "炸金花" : shortLabel }));
+      patchData(this, { recentFeatureEntries, recentTools });
     },
 
     syncHolidayCard(entries) {
@@ -89,7 +107,6 @@ Component({
       this.stopFeatureEntries();
       if (typeof watchFeatureEntries !== "function") return;
       this._entryToken = getAccessToken();
-      const recent = getRecentTools();
       this._stopFeatureEntries = [
         watchFeatureEntries("discover", (featureEntries, source, entryState = "ready") => {
           this.syncHolidayCard(featureEntries);
@@ -99,14 +116,12 @@ Component({
           const searchHints = (QUICK_SEARCH_HINTS || []).filter(hint => searchTools(hint, featureEntries).length);
           patchData(this, { featureEntries, toolGroups: buildToolGroups(featureEntries), entryState, searchResults, searchHints });
         }, { tab: true }),
-        watchFeatureEntries("recent", recentFeatureEntries => {
-          const recentTools = recent.filter(tool => tool.id === "party" || ["visible", "maintenance"].includes(recentFeatureEntries[tool.id]));
-          patchData(this, { recentFeatureEntries, recentTools });
-        }, { tab: true }),
+        watchFeatureEntries("recent", entries => this.syncRecentTools(entries), { tab: true }),
       ];
     },
 
     onHide({ tabSwitch = false } = {}) {
+      this.dismissSearchFocus();
       this.stopHolidayCard();
       if (!tabSwitch) this.onPageHidden();
     },
@@ -132,11 +147,31 @@ Component({
 
     selectCategory(event) {
       const category = event.currentTarget.dataset.category || "all";
-      if (category !== this.data.activeCategory) {
+      const idx = CATEGORY_ORDER.indexOf(category);
+      if (idx >= 0 && category !== this.data.activeCategory) {
         if (haptics && haptics.tapLight) haptics.tapLight();
-        const idx = Math.max(0, CATEGORY_ORDER.indexOf(category));
         this.setData({ activeCategory: category, activeCategoryIndex: idx });
+        this.triggerEvent?.("discovertop");
       }
+    },
+
+    onSearchFocus() {
+      if (this._blurTimer) clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+      patchData(this, { searchFocused: true });
+    },
+
+    onSearchBlur() {
+      // 点击提示时，原生 input 的 blur 可能早于提示按钮的 tap。
+      if (this.data.searchQuery) return this.dismissSearchFocus();
+      if (this._blurTimer) clearTimeout(this._blurTimer);
+      this._blurTimer = setTimeout(() => this.dismissSearchFocus(), 160);
+    },
+
+    dismissSearchFocus() {
+      if (this._blurTimer) clearTimeout(this._blurTimer);
+      this._blurTimer = null;
+      patchData(this, { searchFocused: false });
     },
 
     onSearchInput(event) {
@@ -149,17 +184,26 @@ Component({
 
     applySearchHint(event) {
       const hint = (event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.hint) || "";
-      if (!hint) return;
+      if (!this.data.searchHints.includes(hint)) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
-      const searchResults = typeof searchTools === "function"
-        ? searchTools(hint, this.data.featureEntries)
-        : [];
-      this.setData({ searchQuery: hint, searchResults });
+      this.dismissSearchFocus();
+      this.setData({ searchQuery: hint, searchResults: searchTools(hint, this.data.featureEntries) });
     },
 
     clearSearch() {
-      if (!this.data.searchQuery) return;
+      this.onSearchFocus();
       this.setData({ searchQuery: "", searchResults: [] });
+    },
+
+    cancelSearch() {
+      this.dismissSearchFocus();
+      this.setData({ searchQuery: "", searchResults: [] });
+    },
+
+    showAllTools() {
+      this.dismissSearchFocus();
+      this.setData({ searchQuery: "", searchResults: [], activeCategory: "all", activeCategoryIndex: 0 });
+      this.triggerEvent?.("discovertop");
     },
 
     openRecentTool(event) {
@@ -167,10 +211,11 @@ Component({
     },
 
     openTool(id, entries = this.data.featureEntries) {
-      if (!TOOL_CATALOG.some(tool => tool.id === id) || (id !== "party" && !canOpenFeatureEntry(entries[id]))) return;
+      if (!TOOL_CATALOG.some(tool => tool.id === id) || !listed(id, entries)) return;
+      if (entries[id] && !canOpenFeatureEntry(entries[id])) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
-      const recent = entries === this.data.recentFeatureEntries && ["zombie", "gomoku", "xiangqi", "holdem", "threeCard", "meetups", "notebook", "giftLedger", "memes", "holidays"].includes(id);
+      const recent = entries === this.data.recentFeatureEntries && id !== "party";
       navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
     },
 
@@ -187,6 +232,7 @@ Component({
     openXiangqi() { this.openTool("xiangqi"); },
     openBattle() { this.openTool("threeCard"); },
     openHoldem() { this.openTool("holdem"); },
+    openSichuan() { this.openTool("sichuan"); },
     openMeetups() { this.openTool("meetups"); },
 
     openParty() { this.openTool("party"); },

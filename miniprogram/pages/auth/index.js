@@ -94,7 +94,7 @@ Page(withTemplate("account.login", {
     if (this.data.loading) return;
     const pages = getCurrentPages();
     const previous = pages[pages.length - 2];
-    if (previous && (/^pages\/score\//.test(previous.route || "") || previous.route === "packages/three-card/table/index" || previous.route === "packages/three-card/holdem/index")) wx.navigateBack();
+    if (previous && (/^pages\/score\//.test(previous.route || "") || /^packages\/three-card\/(table|holdem|sichuan)\/index$/.test(previous.route))) wx.navigateBack();
     else returnToTab("/pages/index/index");
   },
 

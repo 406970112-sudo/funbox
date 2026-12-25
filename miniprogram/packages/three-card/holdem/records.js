@@ -16,7 +16,7 @@ const recordMethods = {
       return response;
     } catch (e) {
       if (!this.live(seq) || token !== this.reading) return;
-      if (gated(e)) return this.retryTemplate();
+      if (gated(e)) return this.retryTemplate(e);
       const message = e.code === "score_not_found" ? "逐手明细已过期，仅保留汇总" : errorText(e);
       this.setData({ error: message });
       toast(message);

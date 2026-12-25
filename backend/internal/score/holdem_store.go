@@ -70,6 +70,30 @@ func (r *holdemRoom) checkpoint() holdemCheckpoint {
 	return holdemCheckpoint{r.Version, r.Epoch, r.Completed, r.targets(false)}
 }
 
+func (r *holdemRoom) saveGuestLogin(ctx context.Context, tx *sql.Tx, m *holdemMember, before holdemCheckpoint, now int64) error {
+	// Keep the independent ledger in step with the room snapshot, including
+	// hands played before login. Never replace missing or finalized results.
+	if m.Count > 0 {
+		res, err := tx.ExecContext(ctx, `UPDATE holdem_result_refs SET actor=?
+			WHERE room_id=? AND member_id=? AND actor=? AND hand_count=? AND total_net=? AND finalized_at IS NULL`,
+			m.Actor, r.ID, m.ID, m.PreviousGuest, m.Count, m.TotalNet)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n != 1 {
+			return ErrBalancesNotZero
+		}
+	}
+	// A join or avatar change already saved the roster. An identity-only
+	// change must not invalidate an outstanding move or extend its deadline.
+	if r.Version == before.version {
+		return r.save(ctx, tx, before, now)
+	}
+	return nil
+}
+
 func loadHoldem(ctx context.Context, tx *sql.Tx, c HoldemCommand, now int64) (*holdemRoom, error) {
 	query := `SELECT state,invitation,password_hash,
 		EXISTS(SELECT 1 FROM holdem_integrity_holds x WHERE x.room_id=holdem_rooms.room_id)
@@ -226,12 +250,15 @@ func (r *holdemRoom) updates(before holdemCheckpoint) HoldemUpdate {
 }
 
 func (r *holdemRoom) processDue(ctx context.Context, tx *sql.Tx, now int64) error {
-	if r.terminal() || r.nextDue() > now {
+	if r.terminal() || (r.nextDue() > now && r.Poll == nil) {
 		return nil
 	}
 	before := r.checkpoint()
-	if err := r.advance(now); err != nil {
+	if err := r.advance(ctx, tx, now); err != nil {
 		return err
+	}
+	if before.version == r.Version {
+		return nil
 	}
 	return r.save(ctx, tx, before, now)
 }

@@ -6,13 +6,23 @@
 <view wx:if="{{matchIntent && !walletMounted}}" class="mp-mask">
   <view class="mp-sheet">正在加载积分中心…<button class="mp-button" bindtap="dismissMatch">取消</button></view>
 </view>
-<match-wallet wx:if="{{matchIntent}}" bind:mounted="walletReady" intent="{{matchIntent}}" holdem="{{holdem}}" sending="{{busy}}"
+<match-wallet wx:if="{{matchIntent}}" bind:mounted="walletReady" intent="{{matchIntent}}" holdem="{{holdem}}" sichuan="{{sichuan}}" sending="{{busy}}"
   bind:enter="confirmMatch" bind:dismiss="dismissMatch" bind:login="matchLogin" bind:balance="syncMatchBalance"/>
 <view wx:if="{{matchRules}}" class="mp-mask">
   <view class="mp-sheet">
     <view class="mp-heading">{{matchMode ? '积分赛' : '普通场'}}规则</view>
     <scroll-view scroll-y class="mp-copy">
-      <block wx:if="{{matchMode}}">
+      <block wx:if="{{matchMode && sichuan}}">
+        <view>入场与结算</view>
+        登录后满 10 积分可入场，全部可用积分带入本场。每局按净分增减，支付上限为可用积分。结算时按剩余积分排名，同分并列，第一名为「雀神」。
+        <view>互动与收藏</view>
+        互动道具从桌上可用积分扣费，本局已输的积分不能再使用。开局前至少保留 1 分。符合条件的首次收藏奖励计入本场余额。
+        <view>四人开局</view>
+        4 人全部准备后开赛，最多打 10 局。低于 10 分仍能继续，局末积分为 0 的玩家自动离场。剩余人数不足 4 人时整桌结算。
+        <view>续局与退赛</view>
+        房主发起下一局，另外 3 人须在 30 秒内全部确认。超时未确认自动退赛，掉线不暂停倒计时。局中主动退赛将由系统托管至本局结束，结算后不能再加入本场。
+      </block>
+      <block wx:elif="{{matchMode}}">
         <view>入场与结算</view>
         登录后满 10 积分可入场，按 1∶1 锁定全部余额。离场结算时，剩余积分等于带入分加牌局净分和本场收藏奖励，再减去互动消费。
         <view>互动与收藏</view>

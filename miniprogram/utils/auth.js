@@ -64,10 +64,12 @@ function saveSession(session) {
   if (!session || !session.accessToken) {
     throw new Error("登录响应缺少访问令牌。");
   }
+  const wasGuest = !getAccessToken();
   sessionRevision += 1;
   wx.setStorageSync(ACCESS_TOKEN_STORAGE_KEY, session.accessToken);
   try {
     cacheUser(session.user || null);
+    if (wasGuest && session.user?.id) require("./score-session").claimBattleRooms(session.user.id);
   } finally {
     updateAccessToken(session.accessToken);
     resetThemeAccess();

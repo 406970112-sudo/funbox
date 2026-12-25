@@ -20,6 +20,8 @@ type BoardPropEvent struct {
 	At      int64  `json:"at"`
 }
 type PropRequest struct {
+	FinishOnly                     bool `json:"-"`
+	Sichuan                        bool `json:"-"`
 	ReplyTo                        int64
 	Game, Room, Actor, ID, Request string
 	Epoch                          int64
@@ -62,11 +64,11 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 		}
 		p.target = *c.Target
 		if c.Game == "battle" {
-			t, e := activeBattleTable(ctx, tx, c.Actor, c.Room, now, true)
+			t, e := activeBattleTable(ctx, tx, c.Actor, c.Room, now, !c.FinishOnly)
 			if e != nil {
 				return p, e
 			}
-			if t.Epoch != c.Epoch {
+			if t.Epoch != c.Epoch || t.Sichuan != c.Sichuan {
 				return p, ErrForbidden
 			}
 			p.actors = t.actors
@@ -104,7 +106,7 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 				return p, e
 			}
 			seat, e := r.chatSeat(c.Actor)
-			if e != nil || seat.Epoch != c.Epoch || r.IdleUntil <= now {
+			if e != nil || seat.Epoch != c.Epoch || r.IdleUntil <= now || c.FinishOnly && r.Phase == "waiting" {
 				return p, ErrForbidden
 			}
 			if p.target >= len(r.Seats) || p.target == seat.Index {
@@ -142,7 +144,7 @@ func (c PropRequest) check(ctx context.Context, tx *sql.Tx, now int64, read bool
 			r.GameType = "gomoku"
 		}
 		p.seat = slices.Index(r.Actors, c.Actor)
-		if r.GameType != c.Game || p.seat < 0 || len(r.Actors) != 2 || r.Phase == "closed" || r.IdleUntil <= now {
+		if r.GameType != c.Game || p.seat < 0 || len(r.Actors) != 2 || r.Phase == "closed" || r.IdleUntil <= now || c.FinishOnly && r.Phase == "waiting" {
 			return p, ErrForbidden
 		}
 		if !read && (r.Phase != "playing" || r.Seconds > 0 && now >= r.StartedAt+int64(r.Seconds)*1000) {

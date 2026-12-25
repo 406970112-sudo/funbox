@@ -2,6 +2,6 @@
 <include src="/templates/join-return.wxml" />
 <view wx:if="{{entryState === 'failed'}}" class="entry-unavailable" role="alert">
   <text>加入入口加载失败</text>
-  <button hover-class="fb-tap-btn" bindtap="retryEntries">重新加载</button>
+  <button class="entry-retry" hover-class="fb-tap-btn" bindtap="retryEntries">重新加载</button>
 </view>
 <template is="room-mode-tabs" data="{{mode, entryState, roomJoinEntry}}" />

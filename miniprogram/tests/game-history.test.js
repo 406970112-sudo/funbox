@@ -481,6 +481,31 @@ test("炸金花闲置结算可展开全桌净分和积分流向，手动结算�
   assert.equal(manual.statement.excluded, 4);
 });
 
+test("四川麻将普通场按净分并列，积分赛沿用服务端名次，战绩不展示金币或喜钱", async () => {
+  accessToken = "sichuan-history";
+  const page = createPage({ activeGame: "games", reduceMotion: true });
+  const rows = [6, 6, -4, -8].map((net, id) => ({ id, net, name: "玩家" + id, count: 3, wins: 1, amount: net * 10, bonus: 5 }));
+  const details = { memberId: 0, completed: 3, rows, cents: 10, transfers: [{ amountCents: 50 }] };
+  const match = { id: 101, gameType: "sichuan", outcome: "win", opponent: "周末", reason: "idle",
+    details, durationMs: 300000, finishedAt: Date.now() };
+  gameResponse = { total: 2, wins: 2, losses: 0, draws: 0, matches: [match, {
+    ...match, id: 102, reason: "points", finishedAt: match.finishedAt - 1000,
+    details: { ...details, pointsMatch: true, rows: rows.slice().reverse().map((row, i) => ({ ...row, rank: i + 1 })) },
+  }] };
+  await page.loadPage(1);
+  const [normal, points] = page.data.matches;
+  assert.equal(normal.gameName, "四川麻将");
+  assert.equal(normal.reason, "+6 分");
+  assert.equal(normal.amountText, "第 1 名 · 雀神");
+  assert.deepEqual(normal.statement.rows.map(row => row.rank), [1, 1, 3, 4]);
+  assert.equal(points.amountText, "第 4 名");
+  assert.match(points.ended, /积分赛/);
+  assert.equal(points.statement.rows[0].netText, "-8");
+  assert.doesNotMatch(JSON.stringify(page.data.matches), /金币|bonus|amountCents|rateText/);
+  page.toggleReplay(event({ id: 101 }));
+  assert.equal(page.data.replay.id, 101);
+});
+
 test("历史五子棋复盘有五颗星位和终局五连，拖动与切页会停止播放", async () => {
   accessToken = "review";
   const page = createPage();

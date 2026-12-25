@@ -79,7 +79,7 @@
       <view class="row line">入场带入<text>{{matchLedger.initial}} 分</text></view>
       <view wx:if="{{matchLedger.reward}}" class="row line">收藏奖励<text>+{{matchLedger.reward}} 分</text></view>
       <view class="row line">牌局净分<text>{{matchLedger.net}} 分</text></view>
-      <view wx:if="{{!holdem}}" class="row mp-sub">其中喜钱<text>{{matchLedger.bonusText}} 分</text></view>
+      <view wx:if="{{!holdem && !sichuan}}" class="row mp-sub">其中喜钱<text>{{matchLedger.bonusText}} 分</text></view>
       <view class="row line">互动道具<text>{{matchLedger.spentText}} 分</text></view>
       <view wx:if="{{matchLedger.partial}}" class="mp-sub">以下为最近 {{matchLedger.charges.length}} 笔消费</view>
       <view class="row mp-sub" wx:for="{{matchLedger.charges}}" wx:key="index">
@@ -87,7 +87,7 @@
         <text>-{{item.cost}} 分</text>
       </view>
       <view class="row line">总变动<text>{{matchLedger.deltaText}} 分</text></view>
-      <view wx:if="{{matchLedger.paid}}" class="row line">本{{holdem ? '手' : '局'}}已投入<text>{{matchLedger.paid}} 分</text></view>
+      <view wx:if="{{matchLedger.paid}}" class="row line">{{sichuan ? '本局暂扣' : holdem ? '本手已投入' : '本局已投入'}}<text>{{matchLedger.paid}} 分</text></view>
       <view class="row line mp-strong">{{matchResult ? '结算剩余' : '当前可用'}}<text>{{matchLedger.available}} 积分</text></view>
       <button wx:if="{{matchResult && matchResult.mine.lastPaid != null}}" class="link" bindtap="showLastMatchHand">最后一{{matchResult.unit}}详情 ›</button>
     </scroll-view>

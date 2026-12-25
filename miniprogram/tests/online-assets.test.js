@@ -46,7 +46,7 @@ test("only published names resolve, artwork stays out of the package and navigat
   const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
     const folder = "assets/" + name.split("/")[0];
-    if (/^(share-rewards|avatars|three-card|holdem|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
+    if (/^(share-rewards|avatars|three-card|holdem|sichuan|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
       assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
     } else {
       assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
@@ -347,15 +347,15 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
   const root = buildMedia(t);
   const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
   for (const [key, digest] of Object.entries(files)) {
-    if (!/^(share-rewards|three-card|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
+    if (!/^(share-rewards|three-card|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
     assert.ok(seed[key], key);
-    if (key.endsWith(".mp3") || /^(share-rewards|three-card|avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
+    if (key.endsWith(".mp3") || /^(share-rewards|three-card|sichuan|avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
     assert.equal(createHash("sha1").update(data).digest("hex"), digest);
     assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
   }
   for (const key of Object.keys(seed)) {
-    if (/^(share-rewards|three-card|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.ok(files[key], key);
+    if (/^(share-rewards|three-card|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.ok(files[key], key);
   }
 });
 
@@ -366,9 +366,11 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   const { verifyMedia } = require("../../scripts/verify-mini-media.cjs");
   const root = buildMedia(t);
   const types = { ".png": "image/png", ".jpg": "image/jpeg", ".mp3": "audio/mpeg" };
-  const groups = ["gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card"];
+  const groups = ["gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card", "sichuan"];
   const names = new Set(groups.flatMap(group =>
     fs.readdirSync(path.join(root, group)).map(name => group + "/" + name)));
+  const atlas = "illustrations/tabletop-atlas.png";
+  names.add(atlas.replace(".", "." + seed[atlas] + "."));
   const requests = new Set();
   let fault = "";
   const server = createServer((req, res) => {
@@ -395,6 +397,7 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   for (const group of groups) {
     requests.clear();
     const wanted = [...names].filter(name => name.startsWith(group + "/") ||
+      (group === "sichuan" && /^(illustrations\/tabletop-atlas|three-card\/(clock|chat-pop))\./.test(name)) ||
       (["gomoku", "xiangqi"].includes(group) && /^avatars\/(cat|girl-braids)\./.test(name)) ||
       (group === "xiangqi" && /^gomoku\/(maple\.|.+\.mp3$)/.test(name)));
     assert.equal((await verify(group)).count, wanted.length);

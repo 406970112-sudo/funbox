@@ -49,6 +49,7 @@ const POSTER_THEMES = {
 
 function gameBadgeText(gameType, battle) {
   if (gameType === "holdem") return "德州扑克 · 已结算";
+  if (gameType === "sichuan") return "四川麻将 · 已结算";
   if (gameType === "mahjong") return "麻将记分 · 已结算";
   if (gameType === "zhajinhua") return battle ? "扑克计分 · 已结算" : "炸金花记分 · 已结算";
   return "通用计分 · 已结算";
@@ -67,6 +68,7 @@ function formatSettledTime(room) {
 
 function countRounds(room) {
   if (!room) return 0;
+  if (room.gameType === "sichuan") return room.handCount || room.rounds?.length || 0;
   if (room.gameType === "holdem" || room.pointsMatch) return room.handCount || 0;
   if (Array.isArray(room.zhaJinHuaHands) && room.zhaJinHuaHands.length) {
     return room.zhaJinHuaHands.filter((h) => h && h.status !== "cancelled").length;
@@ -103,33 +105,34 @@ function buildPosterModel({
   // 线下记分也使用 zhajinhua，只有好友对战会传入分包头像和皇冠。
   const gameType = room?.gameType;
   const holdem = gameType === "holdem";
+  const sichuan = gameType === "sichuan";
   const poker = gameType === "zhajinhua" || holdem;
-  const pointsMatch = poker && !!room.pointsMatch;
-  const scoreOnly = holdem || pointsMatch;
+  const pointsMatch = (poker || sichuan) && !!room.pointsMatch;
+  const scoreOnly = holdem || sichuan || pointsMatch;
+  const anonymous = sichuan && room.anonymous;
   const showTransfers = options.showTransfers !== false;
   const showMoney = !scoreOnly && options.showMoney !== false;
-  const championTitle = gameType === "mahjong" ? "雀神" : poker ? "赌神" : "";
-  const battle = poker && room.battle;
+  const championTitle = gameType === "mahjong" || sichuan ? "雀神" : poker ? "赌神" : "";
+  const battle = (poker || sichuan) && !anonymous && room.battle;
   const balances = Array.isArray(settlementRows) ? settlementRows : [];
   // 积分赛按剩余积分排好名次，海报只接收净分，不能据此重新排名。
   const rowsSource = battle || scoreOnly ? balances : rankedSettlementRows(gameType, balances);
-  const maxAbsPoints = Math.max(
-    1,
-    ...rowsSource.map((r) => Math.abs(Number(r.totalPoints) || 0)),
-  );
+  // A Sichuan points table can include the current wallet balance as totalPoints.
+  const publicScore = row => Number(sichuan ? row.net ?? row.totalPoints : row.totalPoints) || 0;
+  const maxAbsPoints = Math.max(1, ...rowsSource.map(row => Math.abs(publicScore(row))));
 
   const rows = (gameType === "holdem" ? rowsSource : rowsSource.slice(0, 12)).map((row, idx) => {
-    const pts = Number(row.totalPoints) || 0;
-    const cents = pointsMatch ? 0 : Number(row.amountCents) || 0;
+    const pts = publicScore(row);
+    const cents = scoreOnly ? 0 : Number(row.amountCents) || 0;
     const barPct = pts === 0 ? 6 : Math.max(12, Math.round((Math.abs(pts) / maxAbsPoints) * 100));
-    const scoreText = row.scoreText != null ? String(row.scoreText) : (pts > 0 ? `+${pts}` : String(pts));
+    const scoreText = !sichuan && row.scoreText != null ? String(row.scoreText) : (pts > 0 ? `+${pts}` : String(pts));
     let amountText = row.amountText || (cents === 0 ? "0.00 金币" : `${cents > 0 ? "+" : "-"}${(Math.abs(cents) / 100).toFixed(2)} 金币`);
     if (championTitle && cents > 0 && !amountText.startsWith("+")) amountText = "+" + amountText;
     return {
       rank: scoreOnly ? row.rank || idx + 1 : idx + 1,
-      name: String(row.name || "玩家"),
+      name: anonymous ? "玩家 " + (idx + 1) : String(row.name || "玩家"),
       totalPoints: pts,
-      ...(pointsMatch ? {} : { amountCents: cents, amountText }),
+      ...(scoreOnly ? {} : { amountCents: cents, amountText }),
       scoreText: `${scoreText} 分`,
       valueText: showMoney ? amountText : `${scoreText} 分`,
       positive: pts > 0 || cents > 0,
@@ -151,7 +154,7 @@ function buildPosterModel({
 
   const roundCount = countRounds(room);
   const metaParts = [`${rowsSource.length || 0} 位玩家`];
-  if (roundCount > 0) metaParts.push(`共 ${roundCount} ${gameType === "holdem" ? "手" : gameType === "zhajinhua" ? "局" : "笔"}`);
+  if (roundCount > 0) metaParts.push(`共 ${roundCount} ${holdem ? "手" : poker || sichuan ? "局" : "笔"}`);
   if (showMoney && settlementRateText) metaParts.push(`1分 = ${settlementRateText}`);
 
   // Calculate dynamic canvas height (width = 750)
@@ -171,8 +174,8 @@ function buildPosterModel({
     championTitle,
     width: POSTER_WIDTH,
     height: Math.max(760, h),
-    gameTag: pointsMatch ? (holdem ? "德州扑克" : "炸金花") + " · 积分赛" : gameBadgeText(gameType, battle),
-    roomTitle: String((room && room.name) || "你的功能盒 · 牌局战报"),
+    gameTag: pointsMatch ? (sichuan ? "四川麻将" : holdem ? "德州扑克" : "炸金花") + " · 积分赛" : gameBadgeText(gameType, battle),
+    roomTitle: anonymous ? "四川麻将战报" : String((room && room.name) || "你的功能盒 · 牌局战报"),
     dateText: formatSettledTime(room),
     metaLine: metaParts.join(" · "),
     commentary,
@@ -180,7 +183,7 @@ function buildPosterModel({
       name: tied ? "并列第一" : mvpCandidate.name,
       primaryValue: tied ? rows.filter(row => row.rank === 1).length + " 人" : mvpCandidate.scoreText,
       secondaryValue: tied ? "并列榜首" : "本场净分",
-      initial: tied || room.anonymous ? "♠" : "",
+      initial: tied || room.anonymous ? (sichuan ? "麻" : "♠") : "",
     } : mvpCandidate
       ? {
         name: tied ? "并列第一" : mvpCandidate.name,
@@ -191,7 +194,7 @@ function buildPosterModel({
     rows,
     transfers,
     showTransfersBox: showTransfers && showMoney,
-    totalTransferCount: !pointsMatch && Array.isArray(settlementTransfers) ? settlementTransfers.length : 0,
+    totalTransferCount: !scoreOnly && Array.isArray(settlementTransfers) ? settlementTransfers.length : 0,
   };
 }
 

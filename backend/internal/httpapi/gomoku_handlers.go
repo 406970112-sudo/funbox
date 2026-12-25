@@ -20,15 +20,17 @@ func (s *Server) handleXiangqi(w http.ResponseWriter, r *http.Request) {
 type boardCommand func(context.Context, string, score.GomokuCommand) (score.GomokuView, []string, error)
 
 func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, prefix string, run boardCommand) {
-	if !s.allowBattleFeature(w, r, game) {
-		return
-	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	var c score.GomokuCommand
 	if err := decodeJSONBody(r, &c); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
-	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL)
+	if !s.allowBattleCommand(w, r, game, c.Action, &c.FinishOnly) {
+		return
+	}
+	c.Placement = r.URL.Query().Get("placement")
+	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL, &c.GuestActor)
 	if actor == "" {
 		return
 	}
@@ -52,7 +54,7 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 	}
 	if action == "chat" || action == "chatSync" {
 		rows, targets, err := s.scoreService.BoardChat(r.Context(), game, actor, score.BattleCommand{
-			Action: action, Code: c.Code, VoiceEpoch: c.VoiceEpoch, ChatAfter: c.ChatAfter,
+			Action: action, Code: c.Code, VoiceEpoch: c.VoiceEpoch, ChatAfter: c.ChatAfter, FinishOnly: c.FinishOnly,
 			RequestID: c.RequestID, Text: c.Text, PhraseID: c.PhraseID, Sticker: c.Sticker, ChatTarget: c.ChatTarget,
 		})
 		if errors.Is(err, score.ErrChatTooFast) {
@@ -72,7 +74,7 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 		return
 	}
 	if action == "prop" || action == "props" {
-		s.propEvents(w, r, score.PropRequest{Game: game, Room: c.Code, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.PropAfter}, action == "props")
+		s.propEvents(w, r, score.PropRequest{FinishOnly: c.FinishOnly, Game: game, Room: c.Code, Actor: actor, ID: c.PropID, ReplyTo: c.PropReplyTo, Request: c.RequestID, Price: c.ExpectedUsePrice, After: c.PropAfter}, action == "props")
 		return
 	}
 	if action == "qr" || action == "ticket" {
@@ -87,6 +89,10 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 	}
 	if errors.Is(err, score.ErrVersionConflict) {
 		writeJSON(w, 409, map[string]string{"error": "score_version_conflict"})
+		return
+	}
+	if errors.Is(err, score.ErrRematchRestricted) {
+		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
 		return
 	}
 	if err != nil {

@@ -1,6 +1,11 @@
 @import "../../templates/discover-entry.wxss";
 
+:host { display: block; }
+
 .discover-page {
+  --entry-card-height: 144rpx;
+  --entry-gap: 18rpx;
+  --calendar-height: 184rpx;
   min-height: 100vh;
   box-sizing: border-box;
   padding: 20rpx 30rpx calc(160rpx + env(safe-area-inset-bottom));
@@ -10,9 +15,7 @@
     var(--fb-canvas);
 }
 
-.discover-hero {
-  position: relative;
-}
+.discover-hero { position: relative; }
 
 .brand-group {
   display: flex;
@@ -30,47 +33,56 @@
   font-weight: 700;
 }
 
-.discover-headline {
-  display: block;
-  margin-top: 16rpx;
-  color: var(--fb-ink);
-  font-size: 44rpx;
-  font-weight: 900;
-  letter-spacing: -1.5rpx;
-  line-height: 1.32;
+.search-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 26rpx;
 }
 
-.discover-accent {
-  color: var(--fb-primary);
-}
-
-.discover-sub {
-  display: block;
-  margin-top: 8rpx;
-  color: var(--fb-muted);
-  font-size: 23rpx;
-}
-
-/* Tool Search Bar */
 .discover-search {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 14rpx;
-  margin-top: 22rpx;
   padding: 0 18rpx 0 24rpx;
-  height: 82rpx;
+  height: 86rpx;
   box-sizing: border-box;
   border: 1rpx solid rgba(255, 255, 255, .95);
   border-radius: 24rpx;
   background: #fff;
-  box-shadow: 0 8rpx 22rpx rgba(38, 76, 133, .04);
+  box-shadow: 0 6rpx 24rpx rgba(38, 76, 133, .03);
 }
 
+.discover-page .search-focused { border-color: var(--fb-primary); }
+.theme-default .search-focused { border-color: #b0c6ff; box-shadow: 0 0 0 4rpx rgba(45,91,255,.05); }
+
 .discover-search-icon {
+  position: relative;
   flex-shrink: 0;
   width: 34rpx;
   height: 34rpx;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2375849e%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18%2010.5a7.5%207.5%200%201%201-15%200%207.5%207.5%200%200%201%2015%200M16%2016l5%205%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  color: var(--fb-muted);
+}
+
+.discover-search-icon::before, .discover-search-icon::after { content: ""; position: absolute; }
+.discover-search-icon::before {
+  top: 5%;
+  left: 5%;
+  width: 59%;
+  height: 59%;
+  border: 3.4rpx solid currentColor;
+  border-radius: 50%;
+}
+.discover-search-icon::after {
+  right: 0;
+  bottom: 13%;
+  height: 3.4rpx;
+  width: 40%;
+  background: currentColor;
+  transform: rotate(45deg);
 }
 
 .discover-search-input {
@@ -78,9 +90,11 @@
   min-width: 0;
   height: 76rpx;
   color: var(--fb-ink);
-  font-size: 26rpx;
+  font-size: 27rpx;
 }
 
+.search-placeholder { color: var(--fb-muted); }
+.theme-default .search-placeholder { color: #75849e; }
 .discover-search-clear {
   flex-shrink: 0;
   width: 48rpx;
@@ -88,11 +102,34 @@
   margin: 0;
   padding: 0;
   border-radius: 50%;
-  background: #edf1f8;
+  background: var(--fb-primary-soft);
   color: var(--fb-muted);
   font-size: 30rpx;
   line-height: 48rpx;
   text-align: center;
+}
+
+.search-cancel {
+  margin: 0;
+  padding: 0 6rpx;
+  background: transparent;
+  color: var(--fb-primary);
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 80rpx;
+}
+
+.hint-pop {
+  position: absolute;
+  top: calc(100% + 12rpx);
+  left: 0;
+  right: 0;
+  z-index: 18;
+  padding: 28rpx 24rpx;
+  border-radius: 28rpx;
+  color: var(--fb-ink);
+  background: #fff;
+  box-shadow: 0 16rpx 64rpx rgba(26,49,100,.13), 0 2rpx 8rpx rgba(0,26,92,.04);
 }
 
 .search-empty-title {
@@ -100,6 +137,7 @@
   color: var(--fb-ink-secondary);
   font-size: 26rpx;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .search-hint-row {
@@ -114,7 +152,6 @@
   width: auto;
   margin: 0;
   padding: 0 22rpx;
-  height: 54rpx;
   line-height: 54rpx;
   border-radius: 99rpx;
   background: var(--fb-primary-soft);
@@ -123,12 +160,21 @@
   font-weight: 700;
 }
 
+.hint-pop .search-hint-row { margin-top: 20rpx; }
+.hint-pop .search-hint-chip {
+  flex: 1;
+  padding: 0;
+  border-radius: 24rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 64rpx;
+}
+
 .search-empty-reset {
   display: inline-block;
   width: auto;
   margin: 24rpx auto 0;
   padding: 0 32rpx;
-  height: 68rpx;
   line-height: 68rpx;
   border-radius: 99rpx;
   background: var(--fb-primary);
@@ -137,125 +183,160 @@
   font-weight: 700;
 }
 
-/* Recently Used Strip */
+/* 最近使用最多四项，只有一两项时也保持图标位置稳定。 */
 .recent-section {
   display: flex;
   align-items: center;
-  gap: 14rpx;
-  margin-top: 16rpx;
-  padding: 14rpx 18rpx;
+  margin-top: 20rpx;
+  padding: 16rpx 8rpx 16rpx 0;
   border: 1rpx solid rgba(255, 255, 255, .95);
-  border-radius: 24rpx;
+  border-radius: 28rpx;
   background: #fff;
-  box-shadow: 0 8rpx 22rpx rgba(38, 76, 133, .04);
+  box-shadow: 0 6rpx 24rpx rgba(38, 76, 133, .03);
 }
 
 .recent-label {
+  box-sizing: border-box;
+  width: 106rpx;
   flex-shrink: 0;
+  border-right: 1px solid var(--fb-line);
+  text-align: center;
   color: var(--fb-muted);
-  font-size: 22rpx;
-  font-weight: 700;
-}
-
-.recent-scroll {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
+  font-size: 23rpx;
+  font-weight: 550;
+  line-height: 1.4;
 }
 
 .recent-row {
-  display: inline-flex;
-  gap: 12rpx;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.recent-pill {
-  display: inline-flex;
+.recent-item {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8rpx;
-  padding: 8rpx 18rpx;
-  border-radius: 99rpx;
-  background: #f4f7fc;
+  gap: 4rpx;
+  min-height: 92rpx;
   color: var(--fb-ink-secondary);
   font-size: 23rpx;
-  font-weight: 700;
-  transition: transform .12s ease-out, opacity .12s ease-out;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  transition: transform var(--fb-press) ease-out, opacity var(--fb-press) ease-out;
 }
 
-.recent-meetup-icon { width: 36rpx; height: 36rpx; }
+.recent-icon { width: 56rpx; height: 56rpx; }
+.recent-status { color: var(--fb-muted); font-size: 20rpx; }
 
-.recent-dot {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 50%;
-  background: var(--fb-primary);
+.pin-categories {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 4rpx -30rpx 0;
+  padding: 20rpx 30rpx;
+  background: var(--fb-canvas);
 }
 
-.recent-dot-holidays { background: #12916a; }
-.recent-dot-memes { background: #7b61ff; }
-.recent-dot-party { background: #f59e0b; }
-
-/* Spring Sliding Category Segmented Bar */
-.category-seg {
-  margin-top: 24rpx;
-}
-
-.category-thumb {
-  width: calc((100% - 12rpx) / 4);
-}
-
+.category-thumb { width: calc((100% - 12rpx) / 4); }
 .category-seg-item {
   position: relative;
   z-index: 1;
   flex: 1;
-  height: 64rpx;
+  height: 66rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--fb-muted);
-  font-size: 24rpx;
-  font-weight: 700;
+  font-size: 25rpx;
+  font-weight: 600;
   line-height: 1;
-  transition: color .18s ease;
+  transition: color var(--fb-select) ease;
 }
+.theme-default .category-seg-item { color: #5a6a84; }
+.category-seg .category-seg-active { color: var(--fb-primary); font-weight: 750; }
 
-.category-seg-active {
-  color: var(--fb-ink);
-  font-weight: 800;
-}
-
-.category-thumb { transition-duration: .23s; }
-
-/* Tool Groups */
-.tool-group {
-  margin-top: 26rpx;
-}
-
+.tool-group { margin-top: 28rpx; }
+.pin-categories + .tool-group { margin-top: 4rpx; }
 .group-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12rpx;
-  margin: 0 4rpx 16rpx;
+  margin: 0 2rpx 16rpx;
 }
+.group-title { color: var(--fb-ink); font-size: 32rpx; font-weight: 800; }
+.group-note { color: var(--fb-muted); font-size: 22rpx; }
 
-.group-title {
+.discover-grid-slot { min-width: 0; }
+.discover-grid-slot:only-child, .holiday-slot { grid-column: 1 / -1; }
+.discover-page .discover-card {
+  padding: 22rpx 20rpx 22rpx 24rpx;
+  gap: 8rpx 6rpx;
+  border-radius: 28rpx;
+  box-shadow: 0 6rpx 18rpx rgba(43,79,148,.016);
+}
+.discover-grid-slot:only-child .discover-card { padding-left: 32rpx; padding-right: 32rpx; }
+.discover-page .discover-title { grid-column: 1; font-size: 31rpx; font-weight: 750; line-height: 1.35; }
+.discover-page .discover-desc { font-size: 23rpx; line-height: 1.4; color: var(--fb-muted); }
+.discover-page .discover-entry-art {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 96rpx;
+  height: 96rpx;
+  filter: none;
+}
+.discover-grid-slot:only-child .discover-entry-art { width: 100rpx; height: 100rpx; }
+
+/* 日历在分类和混合搜索结果中都使用整行。 */
+.discover-page .holiday-ghost { min-height: var(--calendar-height); }
+.discover-page .discover-card.holiday-entry {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--calendar-height);
+  padding: 18rpx 204rpx 20rpx 30rpx;
+}
+.calendar-main { position: relative; min-width: 0; line-height: 1.4; }
+.calendar-label { display: block; font-size: 23rpx; font-weight: 650; color: var(--fb-muted); }
+.calendar-count {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin: 4rpx 0;
   color: var(--fb-ink);
-  font-size: 31rpx;
-  font-weight: 900;
+  font-size: 34rpx;
+  font-weight: 750;
+  letter-spacing: -.6rpx;
 }
-
-.group-note {
+.calendar-days { display: flex; align-items: baseline; color: var(--fb-primary); font-size: 28rpx; }
+.calendar-number {
+  margin: 0 8rpx 0 10rpx;
+  font-size: 52rpx;
+  line-height: 1.2;
+  letter-spacing: -2rpx;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-range {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12rpx;
+  font-size: 24rpx;
   color: var(--fb-muted);
-  font-size: 22rpx;
+  font-variant-numeric: tabular-nums;
 }
-
-.discover-grid-slot {
-  min-width: 0;
-}
-
-.discover-grid > .discover-card:only-child,
-.discover-grid > .discover-grid-slot:only-child {
-  grid-column: 1 / -1;
+.calendar-workday { font-weight: 700; }
+.discover-page .holiday-entry .holiday-art-img {
+  position: absolute;
+  width: 156rpx;
+  height: 156rpx;
+  right: 40rpx;
+  top: 50%;
+  margin-top: -78rpx;
 }
 
 .discover-empty {
@@ -265,61 +346,90 @@
   color: var(--fb-muted);
   text-align: center;
 }
-
 .discover-footer {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  padding: 46rpx 0 8rpx;
+  padding: 40rpx 0 8rpx;
   color: var(--fb-subtle);
   font-size: 22rpx;
 }
+.footer-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--fb-line); }
 
-.footer-dot {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 50%;
-  background: #c5d4f5;
+.theme-default .footer-dot { background: #c5d4f5; }
+.theme-default .discover-card { border-color: rgba(255,255,255,.98); }
+.theme-default .discover-desc, .theme-winter .discover-desc { color: #566682; }
+.theme-default .notebook-entry { background: linear-gradient(114deg,#eff5ff,#e0ebff); }
+.theme-default .gift-ledger-entry { background: linear-gradient(114deg,#ffefec,#ffe5dc); }
+.theme-default .meme-entry { background: linear-gradient(114deg,#f3f0ff,#eae4ff); }
+.theme-default .party-entry { background: linear-gradient(114deg,#fff6e7,#ffedce); }
+.theme-default .meetup-entry { background: linear-gradient(114deg,#ebf7ff,#dceeff); }
+.theme-default .gomoku-entry { background: linear-gradient(114deg,#fff7e8,#ffebcd); }
+.theme-default .zombie-entry { background: linear-gradient(114deg,#eff9f0,#def3e2); }
+.theme-default .battle-entry { background: linear-gradient(114deg,#ebf2ff,#dfebff); }
+.theme-default .holiday-entry { background: linear-gradient(110deg,#e6f8f2,#d5f4e9); }
+
+.theme-winter .brand-tag, .theme-winter .discover-search, .theme-winter .recent-section {
+  background: rgba(255,255,255,.88);
+  border-color: rgba(255,255,255,.96);
 }
-
-.motion-reduced .discover-hero,
-.motion-reduced .tool-group {
-  animation: none;
+.discover-page.theme-winter .discover-card {
+  border-color: rgba(255,255,255,.94);
+  background: linear-gradient(125deg,#f5fbff,#d9ebff);
+  box-shadow: inset 0 4rpx 2rpx rgba(255,255,255,.6), 0 10rpx 24rpx rgba(37,88,175,.05);
 }
+.discover-page.theme-winter .holiday-entry { background: linear-gradient(125deg,#e3f8f5,#e5f3ff); }
+.theme-default .calendar-label, .theme-winter .calendar-label { color: #347866; }
+.theme-default .calendar-days, .theme-winter .calendar-days { color: #087958; }
+.theme-default .calendar-range, .theme-winter .calendar-range { color: #4a716a; }
 
-@media (prefers-reduced-motion: reduce) {
-  .discover-hero,
-  .tool-group {
-    animation: none;
-  }
+/* 节庆互动仍在标题右侧，避开搜索框、浮层和工具点击区。 */
+.discover-page.theme-new-year .ny-ram { left: 70%; bottom: -23rpx; }
+.theme-new-year .discover-search, .theme-new-year .party-entry { border-color: #f5ddc5; }
+.theme-new-year .search-cancel { color: #fff9e9; }
+.discover-page.festive .festival-header {
+  left: auto;
+  right: -30rpx;
+  height: 94rpx;
+  width: 384rpx;
 }
-
-/* Winter Theme overrides for Discover */
-.theme-winter .brand-tag,
-.theme-winter .discover-search,
-.theme-winter .recent-section {
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
+.discover-page.festive .festival-scene {
+  left: auto;
+  right: 102rpx;
+  margin: 0;
+  bottom: -24rpx;
+  width: 208rpx;
+  height: 90rpx;
 }
+.festive .search-cancel { color: var(--fest-title); }
+.festive .notebook-entry, .festive .meetup-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-ice)); }
+.festive .meme-entry, .festive .party-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-tint)); }
+.festive .gift-ledger-entry, .festive .zombie-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-rose)); }
+.festive .party-entry { border-color: rgba(255,255,255,.94); }
+.festive .calendar-count, .festive .calendar-days { color: var(--fest-ink); }
 
-.theme-new-year .discover-search {
-  border-color: #f5ddc5;
+.discover-page.role-skin {
+  --fb-ink: var(--role-ink);
+  --fb-ink-secondary: var(--role-ink);
+  --fb-muted: var(--role-muted);
+  --fb-canvas: var(--role-base);
+  --fb-line: var(--role-edge);
+  --fb-primary: var(--role-accent);
+  --fb-primary-soft: var(--role-tint);
 }
-
-.theme-winter .recent-pill {
-  background: rgba(214, 230, 252, 0.56);
+.role-skin .discover-hero .role-mark { top: -10rpx; width: 68rpx; height: 68rpx; }
+.role-skin .hint-pop { background: var(--role-card); border: 1rpx solid var(--role-edge); }
+.role-skin .category-seg .category-seg-active, .role-skin .discover-empty .search-empty-reset { color: var(--role-contrast); }
+.role-skin .recent-icon, .role-skin .discover-entry-art { filter: drop-shadow(0 2rpx 4rpx rgba(255,255,255,.58)); }
+.role-skin .holiday-entry::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg,rgba(10,12,30,.85),rgba(10,12,30,.62) 54%,transparent 86%);
 }
-
-.theme-winter .discover-card {
-  border-color: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 12rpx 30rpx rgba(37, 88, 175, 0.08);
-}
-
-.theme-winter .notebook-entry { background: rgba(221, 236, 255, 0.88); }
-.theme-winter .meme-entry { background: rgba(232, 228, 255, 0.88); }
-.theme-winter .holiday-entry { background: linear-gradient(135deg, rgba(222, 244, 240, 0.88) 0%, rgba(236, 248, 255, 0.9) 100%); }
-.theme-winter .party-entry { background: linear-gradient(155deg, rgba(255, 248, 236, 0.9) 0%, rgba(254, 240, 214, 0.88) 100%); }
-
-.recent-dot-giftLedger { background: #239581; }
+.role-skin .calendar-main { z-index: 2; text-shadow: 0 1rpx 5rpx #0c0c1f; }
+.role-skin .calendar-count, .role-skin .calendar-range, .role-skin .calendar-label { color: #fffbf6; }
+.role-skin .calendar-days { color: var(--role-glow); }

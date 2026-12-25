@@ -70,8 +70,10 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       });
       this.unbind = bindPageTheme(this);
       recordRecentTool(gameId);
-      const api = this.game?.code && this.api?.walletPinned?.() ? this.api : session(this._tplPlacement, gameId);
-      const changed = !this.api || !this.api.current();
+      const api = session(this._tplPlacement, gameId);
+      const restoring = this.api?.canResumeGuest?.();
+      const changed = !this.api || restoring || !this.api.current();
+      if (this.game?.code && restoring) this.openCode = this.game.code;
       this.api = api;
       if (changed) {
         this.game = null;
@@ -248,6 +250,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       return this.command("create", { name: name.trim(), title: title.trim(), password, seconds, first });
     },
     startLocal(previous) {
+      if (!this.canStartGame()) return;
       this.setData({ sheet: "", error: "" });
       const form = previous ? { ...this.data.draft, ...gameOptions(previous) } : this.data.draft;
       this.showGame(rules.localGame(form, Date.now(), previous, previous?.phase === "playing"));
@@ -333,6 +336,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       this.game = null;
       this.invite = "";
       this.setData({ ...empty, resumePractice: !!readPractice(this.api), resumeCode: savedRoom(this.api), "draft.password": password() });
+      this.finishGameSession();
     },
   };
 }

@@ -82,6 +82,8 @@ type BattleHand struct {
 	Reason   string         `json:"reason"`
 	Winners  []int          `json:"winners,omitempty"`
 	Events   []BattleEvent  `json:"events"`
+
+	Result *SichuanHandView `json:"result,omitempty"`
 }
 
 func shuffleBattle(n int) ([][]int, error) {
@@ -148,6 +150,9 @@ func nextBattleSeat(seat, count int) int {
 }
 
 func (r *battleRoom) deal(now int64) error {
+	if r.Rules != nil {
+		return r.dealSichuan(now)
+	}
 	cards, err := shuffleBattle(len(r.Members))
 	if err != nil {
 		return err
@@ -430,6 +435,9 @@ func (r *battleRoom) expire(now int64) bool {
 		}
 		r.returnToLobby()
 		return true
+	}
+	if r.Rules != nil {
+		return r.advanceSichuan(now)
 	}
 	h := r.Hand
 	// A live room persisted before the limit may already be past ten laps.

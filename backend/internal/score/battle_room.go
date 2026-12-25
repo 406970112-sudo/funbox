@@ -22,34 +22,41 @@ import (
 )
 
 type BattleCommand struct {
-	PointsMatch      bool    `json:"pointsMatch,omitempty"`
-	PropReplyTo      int64   `json:"propReplyTo,omitempty"`
-	PropID           string  `json:"propId,omitempty"`
-	ExpectedUsePrice *int    `json:"expectedUsePrice,omitempty"`
-	TargetSeat       *int    `json:"targetSeat,omitempty"`
-	Action           string  `json:"action"`
-	Code             string  `json:"code"`
-	Invite           string  `json:"invite"`
-	Password         string  `json:"password"`
-	Title            string  `json:"title"`
-	Name             string  `json:"name"`
-	AvatarURL        string  `json:"-"` // Supplied only by the authenticated account.
-	Limit            int     `json:"limit"`
-	Cap              int     `json:"cap"`
-	BetRule          string  `json:"betRule,omitempty"`
-	Version          int64   `json:"version"`
-	RequestID        string  `json:"requestId"`
-	Yes              bool    `json:"yes"`
-	Poll             int64   `json:"poll"`
-	Target           *int    `json:"target"`
-	MemberID         int     `json:"memberId"`
-	ChangeID         int64   `json:"changeId,omitempty"`
-	Waitlist         bool    `json:"waitlist,omitempty"`
-	AutoSeat         bool    `json:"autoSeat,omitempty"`
-	HandNo           int     `json:"handNo,omitempty"`
-	IDs              []int   `json:"ids,omitempty"`
-	Price            float64 `json:"price"`
-	Cents            int64   `json:"cents"`
+	FinishOnly       bool          `json:"-"` // Server-side entry restriction, never supplied by a client.
+	Placement        string        `json:"-"`
+	GuestActor       string        `json:"-"` // Verified guest credential for a signed-in restore.
+	Sichuan          bool          `json:"-"`
+	Rules            *SichuanRules `json:"rules,omitempty"`
+	ActionID         int           `json:"actionId,omitempty"`
+	Tiles            []int         `json:"tiles,omitempty"`
+	PointsMatch      bool          `json:"pointsMatch,omitempty"`
+	PropReplyTo      int64         `json:"propReplyTo,omitempty"`
+	PropID           string        `json:"propId,omitempty"`
+	ExpectedUsePrice *int          `json:"expectedUsePrice,omitempty"`
+	TargetSeat       *int          `json:"targetSeat,omitempty"`
+	Action           string        `json:"action"`
+	Code             string        `json:"code"`
+	Invite           string        `json:"invite"`
+	Password         string        `json:"password"`
+	Title            string        `json:"title"`
+	Name             string        `json:"name"`
+	AvatarURL        string        `json:"-"` // Supplied only by the authenticated account.
+	Limit            int           `json:"limit"`
+	Cap              int           `json:"cap"`
+	BetRule          string        `json:"betRule,omitempty"`
+	Version          int64         `json:"version"`
+	RequestID        string        `json:"requestId"`
+	Yes              bool          `json:"yes"`
+	Poll             int64         `json:"poll"`
+	Target           *int          `json:"target"`
+	MemberID         int           `json:"memberId"`
+	ChangeID         int64         `json:"changeId,omitempty"`
+	Waitlist         bool          `json:"waitlist,omitempty"`
+	AutoSeat         bool          `json:"autoSeat,omitempty"`
+	HandNo           int           `json:"handNo,omitempty"`
+	IDs              []int         `json:"ids,omitempty"`
+	Price            float64       `json:"price"`
+	Cents            int64         `json:"cents"`
 
 	VoiceEpoch         int64               `json:"voiceEpoch,omitempty"`
 	ChatAfter          *int64              `json:"chatAfter,omitempty"`
@@ -79,6 +86,7 @@ type BattleStatement struct {
 	Transfers []Transfer    `json:"transfers"`
 }
 type BattleState struct {
+	Rules     *SichuanRules    `json:"rules,omitempty"`
 	Match     *PointsMatch     `json:"match,omitempty"`
 	Title     string           `json:"title"`
 	Code      string           `json:"code"`
@@ -101,6 +109,8 @@ type BattleState struct {
 // Only BattleView may cross the network. Private identities and unsanitized cards
 // are persisted together in a single versioned SQLite row.
 type battleRoom struct {
+	RematchFrom string       `json:",omitempty"`
+	Mahjong     *sichuanDeal `json:",omitempty"`
 	BattleState
 	Exits    matchExits `json:",omitempty"`
 	Actors   []string
@@ -128,6 +138,9 @@ type BattleRemoval struct {
 	Allowed bool `json:"allowed"`
 }
 type BattleView struct {
+	Table        any    `json:"table,omitempty"`
+	Auto         bool   `json:"auto,omitempty"`
+	TrusteeAt    int64  `json:"trusteeAt,omitempty"`
 	MatchID      int    `json:"matchId,omitempty"`
 	MatchPreview bool   `json:"matchPreview,omitempty"`
 	HostName     string `json:"hostName,omitempty"`
@@ -190,7 +203,7 @@ func (h *BattleHand) visibleCards(viewer int) []bool {
 func (r *battleRoom) exitView(id int, now int64) BattleView {
 	m := r.Exits.view(r.Match, id)
 	state := BattleState{
-		Code: r.Code, Title: r.Title, Version: r.Version, Match: m,
+		Code: r.Code, Title: r.Title, Version: r.Version, Match: m, Rules: r.Rules,
 		Cap: r.Cap, BetRule: r.BetRule, Limit: r.Limit,
 		Records: r.Records[:min(len(r.Records), m.Players[id].ExitHand)],
 	}
@@ -242,6 +255,21 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		v.ChatEnabled = true
 		v.ChatID = r.ChatID
 		v.VoiceEpoch = max(r.LobbyVersion, r.ChatVersion)
+	}
+	if r.Rules != nil {
+		if r.Mahjong != nil && i >= 0 && i < 4 && r.Hand != nil {
+			v.Table = r.Mahjong.Hand.view(i)
+			v.Auto = r.Mahjong.Auto[i]
+			for j, enabled := range r.Mahjong.Auto {
+				if enabled {
+					if actions, _ := r.Mahjong.Hand.legal(j); len(actions) > 0 {
+						v.TrusteeAt = r.Mahjong.NextAuto
+						break
+					}
+				}
+			}
+		}
+		return v
 	}
 	if r.Hand != nil {
 		h := *r.Hand
@@ -432,6 +460,7 @@ func (r *battleRoom) canReplyToRematch(i int, poll int64) bool {
 }
 
 func (r *battleRoom) returnToLobby() {
+	r.Mahjong = nil
 	r.Hand = nil
 	r.Continue = nil
 	r.LobbyVersion = r.Version + 1
@@ -597,6 +626,21 @@ func (r *battleRoom) settle(cents, now int64, reason string) error {
 			final.Rows[i].Amount = 0
 		}
 	}
+	if r.Rules != nil {
+		final.Cents = 0
+		final.Transfers = nil
+		for i := range final.Rows {
+			final.Rows[i].Amount = 0
+		}
+		// An automatic match settlement clears the table in the same
+		// transaction. Preserve just the public reveal of the last hand,
+		// within the records already bounded by each player's exit hand.
+		if d := r.Mahjong; d != nil && d.Hand.Done && d.Hand.Number == len(r.Records) {
+			result := d.Hand.view(-1).(SichuanHandView)
+			r.Records[len(r.Records)-1].Result = &result
+		}
+		r.Mahjong = nil
+	}
 	final.Reason = reason
 	r.Final = final
 	r.Hand = nil
@@ -622,6 +666,9 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 		c.BetRule = betClassic
 	}
 	r := &battleRoom{ChatID: uuid.NewString(), BattleState: BattleState{Title: c.Title, Limit: c.Limit, Cap: c.Cap, BetRule: c.BetRule, Records: []BattleHand{}}, Hash: hash, Secret: base64.RawURLEncoding.EncodeToString(invitation[:])}
+	if c.Sichuan {
+		r.Rules = c.Rules
+	}
 	if c.PointsMatch {
 		r.Match = newPointsMatch()
 	}
@@ -635,6 +682,15 @@ const battleLifetime = 7 * 24 * time.Hour
 func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (BattleView, []string, error) {
 	var empty BattleView
 	if actor == "" || c.Action == "" || len(c.RequestID) > 96 || c.Action != "sync" && c.RequestID == "" {
+		return empty, nil, ErrInvalidInput
+	}
+	if c.Sichuan {
+		if (c.Action == "create" || c.Action == "configure") && (c.Rules == nil || !c.Rules.valid()) {
+			return empty, nil, ErrInvalidInput
+		}
+		c.Limit, c.Cap, c.BetRule = 4, 10, betClassic
+		c.Waitlist, c.AutoSeat = false, false
+	} else if c.Rules != nil || c.ActionID != 0 || len(c.Tiles) > 0 {
 		return empty, nil, ErrInvalidInput
 	}
 	c.Name = strings.TrimSpace(c.Name)
@@ -719,11 +775,21 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err = json.Unmarshal(raw, &r); err != nil {
 			return empty, nil, err
 		}
+		if (r.Rules != nil) != c.Sichuan {
+			return empty, nil, ErrRoomNotFound
+		}
 		if r.BetRule == "" {
 			r.BetRule = betClassic
 		}
 		r.IdleUntil = deadline.Int64
-		if deadline.Valid && deadline.Int64 <= now {
+		expired := deadline.Valid && deadline.Int64 <= now
+		// Already settled (or idle before login): read the guest statement
+		// with the original proof, without changing ownership or game history.
+		if (expired || r.Final != nil) && r.Match == nil && c.Action == "sync" && c.Invite == "" &&
+			c.canClaimGuest(actor) && !r.hasActor(actor) {
+			actor = c.GuestActor
+		}
+		if expired {
 			// Finalize before rejecting a late command. Only a seated player's
 			// code-based sync may read the statement through this expired room.
 			if err = r.closeIdle(ctx, tx); err != nil {
@@ -745,9 +811,19 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			return r.view(i, now), nil, nil
 		}
 	}
+	claimed := !replay && c.canClaimGuest(actor) && r.claimGuest(actor, c.GuestActor)
 	i, watcher := slices.Index(r.Actors, actor), r.watcher(actor)
 	if id := r.DepartedIDs[actor]; r.Match.exited(id) && (c.Action == "sync" || replay) {
 		return r.exitView(id, now), nil, nil
+	}
+	if c.FinishOnly {
+		// No previews, spectators or automatic seats. An unstarted table may
+		// still release its players' points by leaving or closing.
+		if i < 0 || (r.Hand == nil && len(r.Records) == 0 && c.Action != "leave" && c.Action != "close") ||
+			(c.Action == "close" && r.Hand != nil) {
+			return empty, nil, ErrForbidden
+		}
+		c.AutoSeat = false
 	}
 	if i < 0 && c.Action == "sync" && c.Invite != "" && r.Match != nil && len(r.Members) > 0 {
 		if r.Hand != nil || r.Closed || r.Final != nil {
@@ -771,7 +847,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		formerSeats = slices.Clone(r.Actors)
 	}
 	beforeHands := len(r.Records)
-	changed, err := r.advanceDeadlines(now)
+	changed, err := r.advanceDeadlines(ctx, tx, now)
 	if err != nil {
 		return empty, nil, err
 	}
@@ -793,6 +869,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	// A fresh join may itself trigger the rematch timeout. It still has to
 	// pass normal admission checks. Never replay a late move on a new seat.
 	rejoining := c.Action == "join" && r.DepartedIDs[actor] != 0 && r.Match == nil
+	if claimed && rejoining {
+		c.Name = r.guestName(actor, c.Name)
+	}
 	if (!removed || rejoining) && !replay && c.Action != "sync" {
 		if c.Action == "join" {
 			if r.Closed || r.Final != nil {
@@ -817,6 +896,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 					return empty, nil, ErrInvalidState
 				}
 				waitOnly = r.Hand != nil
+				if waitOnly && c.Sichuan {
+					return empty, nil, ErrRoomFull
+				}
 				if waitOnly {
 					commandErr = r.watch(actor, c)
 				} else if watcher >= 0 {
@@ -840,6 +922,8 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			} else if watcher >= 0 {
 				waitOnly = c.Action == "queue" || c.Action == "unqueue" || c.Action == "readyNext"
 				commandErr = r.watchCommand(watcher, c, now)
+			} else if !creating && c.Sichuan {
+				commandErr = r.applySichuan(i, c, now)
 			} else if !creating {
 				// A look by the acting player changes their price. Invalidate older
 				// commands from their other devices, even though the turn stays put.
@@ -847,6 +931,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 				commandErr = r.apply(i, c, now)
 			}
 			if commandErr == nil {
+				if c.Action == "rematch" {
+					r.RematchFrom = c.Placement
+				}
 				changed = true
 				r.Version++
 			}
@@ -885,6 +972,14 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		}
 	}
 	var recipients []string
+	if claimed {
+		// Preserve retries after a lost response without deleting the guest's
+		// original receipts or overwriting an existing account request.
+		if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO battle_receipts(actor,request_id,action,code)
+			SELECT ?,request_id,action,code FROM battle_receipts WHERE code=? AND actor=?`, actor, r.Code, c.GuestActor); err != nil {
+			return empty, nil, err
+		}
+	}
 	if changed {
 		// Automatic folds, sync and replay do not count as player activity.
 		if r.Final != nil || r.Closed {
@@ -896,6 +991,10 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		for _, w := range r.Watchers {
 			recipients = append(recipients, w.Actor)
 		}
+	}
+	// A private ownership change alone must not invalidate a pending move,
+	// notify the table, or extend the turn or idle deadline.
+	if changed || claimed {
 		if err = r.persist(ctx, tx, now); err != nil {
 			return empty, nil, err
 		}

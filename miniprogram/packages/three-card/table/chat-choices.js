@@ -74,7 +74,20 @@ const scenarios = {
   normal: [], urgent: [22, 9, 10], mine: [11, 12, 14, 13], folded: [19, 21, 16],
   ended: [1, 20, 18, 17], vote: [18, 17, 1, 20],
 };
-const quickByTextAndSticker = new Map(quick.map(p => [p.text + "#" + p.sticker, p.phraseId]));
+const sichuanLines = [
+  [201,"巴适得板！",6],
+  [202,"莫慌，慢慢打",7],
+  [203,"换三张咯",3],
+  [204,"定缺了哟",4],
+  [205,"想摸个杠",18],
+  [206,"自摸安逸",16],
+  [207,"再来一盘",1],
+  [208,"大胡一把",9],
+  [209,"人齐了，开整！",2],
+].map(([phraseId, text, sticker]) => ({phraseId, text, sticker, game:"sichuan"}));
+const sichuanWords = quick.filter(p => [1,8,9,10,11,12,14,15,16,17,18,22,32,33,34].includes(p.phraseId))
+  .concat(sichuanLines).map((p,index) => ({...p, index, key:"q"+p.phraseId}));
+const quickByTextAndSticker = new Map(quick.concat(sichuanLines).map(p => [p.text + "#" + p.sticker, p.phraseId]));
 const phrases = quick.map((p, index) => ({ ...p, index, key: "q" + p.phraseId }));
 const faces = stickerOrder.map((sticker, index) => ({
   sticker, index, key: "s" + sticker, text: stickers[sticker - 1], short: mini[sticker - 1],
@@ -129,11 +142,11 @@ const roomIds = {
 };
 const roomLabels = { lobby: "开局前", gomoku: "五子棋专属", xiangqi: "象棋专属", zombie: "小队配合" };
 const roomPhraseIds = new Map(roomWords.map(p => [p.text + "#" + p.sticker, p.phraseId]));
-const gameOf = page => page.data.talkGame || (page.data.holdem ? "holdem" : "three");
+const gameOf = page => page.data.sichuan ? "sichuan" : page.data.talkGame || (page.data.holdem ? "holdem" : "three");
 const wordSet = page => page.data.chatPulse.lobby ? "lobby" : gameOf(page);
 const validPhrase = (page, p) => !!p && (page.data.talkGame ? roomIds[wordSet(page)].includes(p.phraseId) :
   (!p.game || p.game === gameOf(page)) && (!p.lobby || page.data.chatPulse.lobby));
-const phraseAt = (page, index) => (page.data.talkGame ? roomWords : quick)[index];
+const phraseAt = (page, index) => (page.data.sichuan ? sichuanWords : page.data.talkGame ? roomWords : quick)[index];
 const recentLimit = 40;
 const unique = items => Array.from(new Set(items.filter(Boolean)));
 
@@ -142,11 +155,11 @@ function preferences(page) {
   const account = page.api?.userId || page.api?.storage || "guest";
   const key = "funbox.tableChat.usage.v2." + account;
   if (page.chatUnsavedUsage?.key === key) return page.chatUnsavedUsage;
-  const stats = { three: [], holdem: [], gomoku: [], xiangqi: [], zombie: [], faces: [], pins: {} };
+  const stats = { three: [], holdem: [], sichuan: [], gomoku: [], xiangqi: [], zombie: [], faces: [], pins: {} };
   try {
     const saved = wx.getStorageSync(key);
     if (saved) {
-      for (const k of ["three", "holdem", "gomoku", "xiangqi", "zombie", "faces"]) {
+      for (const k of ["three", "holdem", "sichuan", "gomoku", "xiangqi", "zombie", "faces"]) {
         if (Array.isArray(saved[k])) stats[k] = saved[k].filter(Number.isInteger).slice(-recentLimit);
       }
       if (saved.pins) stats.pins = { ...saved.pins };
@@ -209,11 +222,12 @@ function choicesFor(page, scene) {
   const { stats } = preferences(page), game = gameOf(page);
   const low = id => scene === "folded" && [11,12,13,15,23,24,25,26,27,28].includes(id);
   const room = page.data.talkGame && wordSet(page);
-  const source = room ? roomWords : phrases;
-  const hot = room ? roomIds[room] : [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11];
+  const mahjong = game === "sichuan";
+  const source = mahjong ? sichuanWords : room ? roomWords : phrases;
+  const hot = mahjong ? (scene === "lobby" ? [209,32,33,34,201] : [201,202,205,206,207,208,203,204]) : room ? roomIds[room] : [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11];
   const words = rank(source.filter(p => validPhrase(page, p)), stats[game], "phraseId", hot, low);
   const lobby = scene === "lobby";
-  const available = room ? faces.filter(p => p.sticker < 25 && ![3,5,15,18].includes(p.sticker)) : faces;
+  const available = mahjong ? faces.filter(p => p.sticker <= 24 && p.sticker !== 5) : room ? faces.filter(p => p.sticker < 25 && ![3,5,15,18].includes(p.sticker)) : faces;
   const icons = rank(available, stats.faces, "sticker", lobby ? [19,2,7,1,21,22,24,6,25,28] : [1,5,7,21,2,25,19,28,9,14]);
   const pinned = words.concat(icons).find(p => p.key === stats.pins[game]);
   const pin = pinned && { ...pinned, pinned: true };
@@ -237,8 +251,8 @@ function choicesFor(page, scene) {
 function picker(choices, tab, category) {
   if (!tab) return { chatTab: "", chatPeek: null, chatPage: 0 };
   const words = tab === "quick";
-  const cats = choices.room ? (words ? ["推荐", roomLabels[choices.room], "全部"] : [choices.faceCat, "情绪", "全部"]) : words ? ["推荐", choices.wordCat, choices.game === "three" ? "金花专属" : "德州专属", "全部"]
-    : [choices.faceCat, "偷鸡", "牌桌", "情绪", "全部"];
+  const cats = choices.room ? (words ? ["推荐", roomLabels[choices.room], "全部"] : [choices.faceCat, "情绪", "全部"]) : words ? ["推荐", choices.wordCat, choices.game === "sichuan" ? "川麻专属" : choices.game === "three" ? "金花专属" : "德州专属", "全部"]
+    : choices.game === "sichuan" ? [choices.faceCat, "牌桌", "情绪", "全部"] : [choices.faceCat, "偷鸡", "牌桌", "情绪", "全部"];
   const cat = cats.includes(category) ? category : cats[0];
   const size = words ? 6 : 10;
   let items = choices[tab];

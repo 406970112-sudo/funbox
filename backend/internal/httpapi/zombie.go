@@ -45,6 +45,7 @@ func newZombieHub() *zombieHub {
 
 type zombieRoom struct {
 	playing              bool
+	settled              bool
 	runID                uint32
 	revision             int64
 	invite, from, talkID string
@@ -96,7 +97,7 @@ func (s *zombieSeat) partner() *zombiePeer {
 	return nil
 }
 
-func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string, audience roles.Role) (*zombieSeat, string) {
+func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string, audience roles.Role, finishOnly bool) (*zombieSeat, string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -108,6 +109,7 @@ func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string
 	case "resume":
 		seat = h.tokens[hello.Token]
 		if seat == nil || seat.userID != userID || seat.room.from != from ||
+			(finishOnly && !seat.room.playing && !seat.room.settled) ||
 			(hello.Invite != "" && hello.Invite != seat.room.invite) || seat.room.expired(now) {
 			return nil, "小队已失效，请重新组队"
 		}
@@ -117,6 +119,9 @@ func (h *zombieHub) attach(p *zombiePeer, hello zombieHello, from, userID string
 			seat.peer.finish(zombieError("已在新连接中返回小队"))
 		}
 	case "create", "join":
+		if finishOnly {
+			return nil, "暂时无法从此入口组队"
+		}
 		token, err := zombieSecret()
 		if err != nil {
 			return nil, "组队失败，请稍后重试"
@@ -191,12 +196,33 @@ func (h *zombieHub) end(room *zombieRoom) {
 	}
 }
 
-func (h *zombieHub) relay(seat *zombieSeat, p *zombiePeer, msg zombieMessage) bool {
+func (r *zombieRoom) allowed(f miniadmin.Feature, continuing bool) bool {
+	return (continuing || f.Enabled && !f.Maintenance && slices.Contains(f.VisiblePlacements, r.from)) &&
+		f.Allows(r.seats[0].audience) && (r.seats[1] == nil || f.Allows(r.seats[1].audience))
+}
+
+func (s *Server) relayZombie(ctx context.Context, h *zombieHub, seat *zombieSeat, p *zombiePeer, msg zombieMessage) bool {
 	// Decode outside the hub lock, which is shared by every active game.
 	var frame zombieVoiceFrame
+	var start *miniadmin.Feature
 	if msg.Type == "frame" && seat.role == 0 {
 		if err := json.Unmarshal(msg.Data, &frame); err != nil {
 			frame.ID = nil
+		}
+		// Recheck admission only at a run boundary. The host repeats the
+		// initial configuration until the guest confirms the first frame.
+		if frame.ID != nil && frame.Config != nil && !frame.End {
+			h.mu.Lock()
+			newRun := !seat.room.playing || seat.room.runID != *frame.ID
+			h.mu.Unlock()
+			if newRun {
+				f, err := s.authService.MiniAdmin().GetFeature(ctx, "zombie")
+				if err != nil {
+					p.finish(zombieError("暂时无法确认入口状态，请稍后重试"))
+					return false
+				}
+				start = &f
+			}
 		}
 	}
 	h.mu.Lock()
@@ -209,6 +235,10 @@ func (h *zombieHub) relay(seat *zombieSeat, p *zombiePeer, msg zombieMessage) bo
 		return false
 	}
 	if other := seat.partner(); other != nil {
+		if start != nil && !seat.room.allowed(*start, false) {
+			p.finish(zombieError("暂时无法从此入口开始新对局"))
+			return false
+		}
 		if frame.ID != nil {
 			h.observeFrame(seat.room, frame)
 		}
@@ -218,12 +248,11 @@ func (h *zombieHub) relay(seat *zombieSeat, p *zombiePeer, msg zombieMessage) bo
 	return true
 }
 
-func (h *zombieHub) sweep(now time.Time, f miniadmin.Feature) {
+func (h *zombieHub) sweep(now time.Time, f *miniadmin.Feature) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, room := range h.rooms {
-		if room.expired(now) || !f.Enabled || f.Maintenance || !slices.Contains(f.VisiblePlacements, room.from) ||
-			!f.Allows(room.seats[0].audience) || room.seats[1] != nil && !f.Allows(room.seats[1].audience) {
+		if room.expired(now) || f != nil && !room.allowed(*f, room.playing || room.settled) {
 			h.end(room)
 		}
 	}
@@ -247,9 +276,13 @@ func (s *Server) monitorZombie(ctx context.Context, h *zombieHub) {
 			active := len(h.rooms) > 0
 			h.mu.Unlock()
 			if active {
-				// One feature lookup for all rooms. A failed lookup closes access.
-				feature, _ := s.authService.MiniAdmin().GetFeature(ctx, "zombie")
-				h.sweep(now, feature)
+				// A failed lookup must not evict existing seats. Expiry still applies.
+				feature, err := s.authService.MiniAdmin().GetFeature(ctx, "zombie")
+				if err != nil {
+					h.sweep(now, nil)
+				} else {
+					h.sweep(now, &feature)
+				}
 			}
 		}
 	}
@@ -352,7 +385,14 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 		}
 		gate := r.Clone(r.Context())
 		gate.URL.RawQuery = "placement=" + from
-		if !s.allowBattleFeature(w, gate, "zombie") {
+		finishOnly := false
+		if r.Header.Get("X-Zombie-Resume") == "1" {
+			// This hint cannot identify a seat. The first message must still
+			// prove possession of its private token under the original account.
+			if !s.allowBattleCommand(w, gate, "zombie", "resume", &finishOnly) {
+				return
+			}
+		} else if !s.allowBattleFeature(w, gate, "zombie") {
 			return
 		}
 		select {
@@ -378,7 +418,7 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 		}
 		p := &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}
 		account, _ := authenticatedUserFromContext(r.Context())
-		seat, failure := h.attach(p, hello, from, account.ID, account.Role)
+		seat, failure := h.attach(p, hello, from, account.ID, account.Role, finishOnly)
 		if failure != "" {
 			conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 			_ = conn.WriteJSON(zombieError(failure))
@@ -420,7 +460,7 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 				}
 				continue
 			}
-			if !h.relay(seat, p, msg) {
+			if !s.relayZombie(r.Context(), h, seat, p, msg) {
 				return
 			}
 		}

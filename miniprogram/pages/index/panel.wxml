@@ -28,12 +28,12 @@
   <include src="/templates/join-return.wxml" />
   <include src="/templates/entry-status.wxml" />
   <!-- Active Room Resume Banner -->
-  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.gameType !== 'xiangqi' || featureEntries.xiangqi === 'visible' || featureEntries.xiangqi === 'maintenance') && (recentRoom.gameType !== 'gomoku' || featureEntries.gomoku === 'visible' || featureEntries.gomoku === 'maintenance') && (recentRoom.gameType !== 'holdem' || featureEntries.holdem === 'visible' || featureEntries.holdem === 'maintenance') && (recentRoom.gameType !== 'threeCard' || featureEntries.threeCard !== 'hidden') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.credentialKind !== 'battle' || featureEntries[recentRoom.gameType] === 'visible') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
     <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
     <view class="resume-copy">
       <view class="resume-status-row">
         <view class="resume-live-dot fb-live-dot" aria-hidden="true"></view>
-        <text class="resume-status-text">{{recentRoom.gameType === 'holdem' ? '德州 · ' : recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'xiangqi' ? '中国象棋 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
+        <text class="resume-status-text">{{recentRoom.gameType === 'sichuan' ? '四川麻将 · ' : recentRoom.gameType === 'holdem' ? '德州 · ' : recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'xiangqi' ? '中国象棋 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
       </view>
       <text class="resume-title">{{recentRoom.name}}</text>
     </view>
@@ -111,7 +111,7 @@
     <view wx:for="{{homePinnedCards}}" wx:key="id" class="home-slot fb-snow-host {{item.wide ? 'layout-span' : ''}}">
       <view class="fb-snow-cap {{item.wide ? 'fb-snow-cap--wide-a' : item.slot === 1 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
       <view wx:if="{{!item.wide}}" class="home-tile home-half home-{{item.id}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
-        <text class="home-name">{{item.id === 'holdem' || item.id === 'threeCard' ? item.wideTitle : item.title}}</text>
+        <text class="home-name">{{item.id === 'holdem' || item.id === 'threeCard' || item.id === 'sichuan' ? item.wideTitle : item.title}}</text>
         <view class="home-lines">
           <text wx:if="{{item.status === 'maintenance'}}" class="home-caption">维护中</text>
           <block wx:elif="{{item.id === 'holidays' && holidayCard}}">

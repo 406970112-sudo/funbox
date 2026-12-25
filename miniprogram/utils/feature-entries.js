@@ -8,6 +8,7 @@ const PLACEMENTS = {
   mahjong: ["home"],
   poker: ["home"],
   holdem: DISCOVER_PLACEMENTS,
+  sichuan: DISCOVER_PLACEMENTS,
   "three-card": DISCOVER_PLACEMENTS,
   zombie: DISCOVER_PLACEMENTS,
   gomoku: DISCOVER_PLACEMENTS,
@@ -306,6 +307,13 @@ function invalidateFeatureEntries(featureId, refresh = true) {
   if (refresh) return refreshActiveEntries();
 }
 
+// Only an explicit audience denial can revoke a running game. A missing
+// snapshot during a reconnect says nothing about the player's role.
+function audienceDenied(token, id) {
+  const policy = confirmedToken === token && policies?.[id];
+  return !!policy && !allowsAudience(policy.audience, confirmedRole);
+}
+
 function validateConfirmedEntry(token, { id, placement, requiresLogin }) {
   if (token !== currentToken() || confirmedToken !== token) return "failed";
   const policy = policies[id];
@@ -333,5 +341,5 @@ function canOpenFeatureEntry(status) {
 module.exports = {
   getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry, resolveTemplateEntry,
   beginPageFeatures, acceptPageFeatures, hasActiveEntryWatchers, refreshActiveEntries, invalidateFeatureEntries,
-  onFeatureSnapshot, validateConfirmedEntry,
+  onFeatureSnapshot, validateConfirmedEntry, audienceDenied,
 };

@@ -1776,7 +1776,7 @@ function mountBattle(t) {
   Object.assign(page, {
     active: true,
     seq: 0,
-    _tplRuntime: { live: () => true },
+    _tplRuntime: { live: () => true, canStartGame: () => true, finishGameSession() {} },
     setData(update, done) {
       for (const [key, value] of Object.entries(update)) {
         if (key.startsWith("draft.")) this.data.draft[key.slice(6)] = value;
@@ -1796,6 +1796,53 @@ function configLobby(me = 0) {
   room.hand.players[1].net = 3;
   return { ...room, limit: 6, hand: null, records: [{ ...room.hand, turn: -1, winners: [1] }], version: 8, now: 1000 };
 }
+
+test("关入口后本桌可以结束本局、总结算和看榜，拒绝续局直到返回首页", async t => {
+  const page = mountBattle(t);
+  const feature = { id: "three-card", enabled: true, maintenance: false, visiblePlacements: ["home"], audience: "all" };
+  const routes = [], actions = [];
+  wx.showToast = () => {};
+  wx.switchTab = ({ url }) => routes.push(url);
+  wx.request = o => {
+    const snapshot = { viewerRole: "", features: [feature] };
+    if (o.url.includes("/page-entry/")) o.success({ statusCode: 200, data: {
+      ...snapshot, pageKey: key, access: "visible", revision: 2, ...validate(key, defaults[key]),
+    } });
+    else if (o.url.endsWith("/features")) o.success({ statusCode: 200, data: snapshot });
+    else o.fail({ errMsg: "offline" });
+  };
+  page.active = false;
+  page._tplRuntime = page.api = null;
+  page.onLoad({ from: "home" });
+  try {
+    await page.onShow();
+    assert.equal(page.live(), true);
+    const finished = configLobby();
+    finished.hand = finished.records[0];
+    const final = { ...finished, hand: null, version: 9, final: { rows: finished.hand.players, cents: 100 } };
+    page.api.send = async command => {
+      actions.push(command.action);
+      return command.action === "settle" ? final : finished;
+    };
+    page.receive({ ...game(4), version: 7, now: 1000 });
+    feature.enabled = false;
+    await page._tplRuntime.refresh();
+    await page.send("fold");
+    assert.equal(page.data.hand.ended, true);
+    await page.send("rematch");
+    await page.send("settle", { cents: 100 });
+    assert.deepEqual(actions, ["fold", "settle"]);
+    assert.equal(page.data.mode, "final");
+    await page._tplRuntime.refresh();
+    assert.equal(page.data.tplReady, true);
+    assert.equal(page.data.final.rows.length, 4);
+    assert.deepEqual(routes, []);
+    page.clearRoom();
+    assert.deepEqual(routes, ["/pages/index/index"]);
+  } finally {
+    page.onUnload();
+  }
+});
 
 test("每局返回等待页都能改名，已准备的玩家保留战绩和当局昵称", async t => {
   const page = mountBattle(t);

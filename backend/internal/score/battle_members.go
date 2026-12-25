@@ -12,22 +12,24 @@ func (r *battleRoom) leaveSeat(i int) {
 	r.dropSeat(i)
 }
 
+func (r *battleRoom) lastHandName(id int) string {
+	for n := len(r.Records) - 1; n >= 0; n-- {
+		players := r.Records[n].Players
+		if j := slices.IndexFunc(players, func(p BattlePlayer) bool { return p.ID == id }); j >= 0 {
+			return players[j].Name
+		}
+	}
+	return ""
+}
+
 func (r *battleRoom) dropSeat(i int) {
 	r.ChatVersion = r.Version + 1
 	seat := r.Members[i]
-	for n := len(r.Records) - 1; n >= 0; n-- {
-		players := r.Records[n].Players
-		j := slices.IndexFunc(players, func(p BattlePlayer) bool { return p.ID == seat.ID })
-		if j < 0 {
-			continue
+	if name := r.lastHandName(seat.ID); name != "" && name != seat.Name {
+		if r.DepartedNames == nil {
+			r.DepartedNames = make(map[int]string)
 		}
-		if players[j].Name != seat.Name {
-			if r.DepartedNames == nil {
-				r.DepartedNames = make(map[int]string)
-			}
-			r.DepartedNames[seat.ID] = seat.Name
-		}
-		break
+		r.DepartedNames[seat.ID] = seat.Name
 	}
 	r.Members = slices.Delete(r.Members, i, i+1)
 	r.Actors = slices.Delete(r.Actors, i, i+1)

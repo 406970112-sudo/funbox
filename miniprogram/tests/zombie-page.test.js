@@ -29,6 +29,7 @@ function fixture(t) {
   let next,
     broken = ''
   const wechat = {
+    showToast() {},
     getStorageSync: (key) => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, structuredClone(value)),
     request({ url, success }) {
@@ -269,7 +270,7 @@ test('大厅首个出击按钮使用单人配装，无需建房，重玩仍是�
   assert.equal(p.run.config.duo, false)
   assert.equal(f.sockets.length, 0)
 })
-test('地图和屋内触摸按画布缩放，搜查不重复，隐藏暂停，模板重新验证后再继续', async (t) => {
+test('地图和屋内触摸按画布缩放，搜查不重复，隐藏暂停，维护时可打完并查看战绩', async (t) => {
   const f = fixture(t)
   const p = await f.open()
   p.startLocal(event({ duo: 1 }))
@@ -301,8 +302,48 @@ test('地图和屋内触摸按画布缩放，搜查不重复，隐藏暂停，�
   assert.equal(p.run.screen, 'field')
   f.policy.maintenance = true
   await p._tplRuntime.refresh()
+  p.frameStep(2)
+  assert.equal(p.data.tplReady, true)
+  p.finish({ win: true })
+  p.again()
+  assert.equal(p.data.scene, 'result')
+  assert.equal(p.data.result.win, true)
+  assert.equal(p.data.tplReady, true)
+  p.leaveRoom()
   assert.equal(p.timers.size, 0)
   assert.equal(p.data.tplReady, false)
+})
+
+test('换一局确认期间关闭入口，仍能取消并继续原局，退出后按新状态显示', async (t) => {
+  const f = fixture(t)
+  const p = await f.open()
+  p.startLocal(event({ duo: 0 }))
+  const atlas = p.run.state.atlas
+  p.tap('confirm', 'reset')
+  p.frameStep(2)
+  f.policy.maintenance = true
+  await p._tplRuntime.refresh()
+  p.tap('yes')
+  p.frameStep(2)
+  assert.ok(p.run.state.atlas === atlas)
+  p.tap('cancel')
+  p.frameStep(2)
+  assert.equal(p.run.screen, 'atlas')
+  p.tap('confirm', 'quit')
+  p.frameStep()
+  assert.equal(p.data.scene, 'lobby')
+  assert.equal(p.data.tplReady, false)
+})
+
+test('失效后的延迟点击不能开启本地局、演练或组队', async (t) => {
+  const f = fixture(t)
+  const p = await f.open()
+  p.canStartGame = () => false
+  p.startLocal(event({ duo: 0 }))
+  p.practice(event({ duo: 1 }))
+  p.createRoom()
+  assert.equal(p.data.scene, 'lobby')
+  assert.equal(p.timers.size + f.sockets.length, 0)
 })
 function checkFieldControls(p) {
   const targets = p.display.paint.targets
@@ -461,6 +502,61 @@ async function pairedPages(t) {
   }
   return { host, partner, flush, advance, welcome, a, guestSocket }
 }
+test('队员准备和队长开局均需有效入口，首帧到达前失效时撤销开局', async (t) => {
+  const { host, partner, flush } = await pairedPages(t)
+  let open = false
+  partner.canStartGame = () => open
+  partner.readyUp()
+  assert.equal(partner.data.partnerReady, false)
+  open = true
+  partner.readyUp()
+  flush()
+  assert.equal(host.data.partnerReady, true)
+  let hostOpen = false
+  host.canStartGame = () => hostOpen
+  host.startOnline()
+  assert.equal(host.data.scene, 'party')
+  hostOpen = true
+  host.startOnline()
+  open = false
+  flush()
+  assert.equal(partner.data.scene, 'party')
+  assert.equal(partner.data.roomHint, '已加入队伍')
+  assert.equal(host.data.scene, 'party')
+  assert.equal(host.data.partnerReady, false)
+})
+
+test('关闭入口后双方继续同步到末帧，查看结果期间队友离开不遮住结果', async (t) => {
+  const { host, partner, flush, advance, guestSocket } = await pairedPages(t)
+  host.seed = () => 4
+  host.selectMap(event({ i: 2 }))
+  host.density(event({ i: 2 }))
+  partner.readyUp()
+  flush()
+  host.startOnline()
+  advance(8)
+  host.canStartGame = partner.canStartGame = () => false
+  host.tap('street')
+  advance(8)
+  host.tap('pause')
+  advance(6)
+  host.tap('incursion')
+  host.paint = partner.paint = () => {}
+  advance(3000)
+  assert.equal(host.data.scene, 'result')
+  assert.deepEqual(partner.data.result, host.data.result)
+  host.leaveRoom()
+  guestSocket().receive({ type: 'ended' })
+  assert.equal(partner.data.scene, 'result')
+  const markup = readFileSync(require.resolve('../packages/zombie/game/index.wxml'), 'utf8')
+  const [, condition] = markup.match(/<view wx:if="{{([^}]+)}}" class="overlay">/)
+  const overlay = () => !!require('node:vm').runInNewContext(condition, { ...partner.data })
+  assert.equal(overlay(), false)
+  partner.again()
+  assert.equal(partner.data.scene, 'party')
+  assert.equal(overlay(), true)
+})
+
 test('取消准备与开局交错，换装或原样重新准备只接受最新的一次开局', async (t) => {
   const { host, partner, flush } = await pairedPages(t)
   partner.readyUp()

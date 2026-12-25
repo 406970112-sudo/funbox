@@ -183,15 +183,10 @@ module.exports = {
       success: (result) => {
         if (!canOpenFeatureEntry(this.data.roomJoinEntry)) return;
         const scannedValue = result.path || result.result || "";
-        const xiangqiLinks = require("./xiangqi-link");
-        const xiangqi = xiangqiLinks.inviteFrom(scannedValue);
-        if (xiangqi) return navigateTo(wx, { url: xiangqiLinks.invitePath(xiangqi.invite, xiangqi.from) });
-        const chess = require("./gomoku-link");
-        const gomoku = chess.inviteFrom(scannedValue);
-        if (gomoku) return navigateTo(wx, { url: chess.invitePath(gomoku.invite, gomoku.from) });
-        const links = require("./battle-link");
-        const battle = links.inviteFrom(scannedValue);
-        if (battle) return navigateTo(wx, { url: links.invitePath(battle.invite, battle.from) });
+        for (const links of require("./battle-links").byPage.values()) {
+          const battle = links.inviteFrom(scannedValue);
+          if (battle) return navigateTo(wx, { url: links.invitePath(battle.invite, battle.from) });
+        }
         const inviteScene = extractInviteScene(scannedValue);
         if (inviteScene) {
           navigateTo(wx, { url: `/pages/score/room/index?scene=${encodeURIComponent(inviteScene)}` });

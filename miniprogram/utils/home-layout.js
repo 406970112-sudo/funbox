@@ -13,6 +13,7 @@ function card(id, title, icon, mark, lines, caption, action, wideTitle = title) 
 const battles = [
   card("threeCard", "炸金花对战", "points/battle-cards.png", "金", ["3～8 人", "好友联机"], "3～8 人联机 · 系统发牌", "去对战", "炸金花 · 在线对战"),
   card("holdem", "德州扑克", "points/holdem.png", "德", ["2～6 人", "好友联机"], "2～6 人联机 · 邀请微信好友", "开房", "德州扑克 · 好友对战"),
+  card("sichuan", "四川麻将", "illustrations/tabletop-atlas.png", "麻", ["4 人联机", "血战到底"], "4 人联机 · 血战到底", "开房", "四川麻将 · 好友对战"),
   card("gomoku", "五子棋对战", "points/gomoku.png", "五", ["好友联机", "人机练习"], "好友联机 · 人机练习", "去对战"),
   card("xiangqi", "中国象棋", "points/xiangqi.png", "帅", ["好友联机", "人机练习"], "好友联机 · 人机练习", "去对战"),
   card("zombie", "僵尸大作战", "zombie/entry.png", "战", ["好友组队", "单人出击"], "单人出击 · 和好友组队打僵尸", "出击"),

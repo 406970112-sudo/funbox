@@ -1,0 +1,2 @@
+<canvas type="2d" class="sc-animation" aria-hidden="true"></canvas>
+<view wx:if="{{label}}" class="sc-announcement">{{label}}</view>

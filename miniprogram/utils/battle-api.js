@@ -21,7 +21,8 @@ const messages = {
 };
 const errorText = (e) => messages[e.code] || "网络异常，请稍后重试";
 const guestKey = "funbox.three-card.guest.v1";
-const endpoint = game => ["gomoku", "xiangqi", "holdem"].includes(game) ? game : "three-card";
+const accountGuestKey = id => guestKey + "." + id;
+const endpoint = game => ["gomoku", "xiangqi", "holdem","sichuan"].includes(game) ? game : "three-card";
 const battleStorage = (userId, game) => "funbox." + endpoint(game) + ".last." + (userId || "guest");
 const requestId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
@@ -36,25 +37,69 @@ function codeEnvironment() {
   return "";
 }
 function session(placement, game) {
-  const token = getAccessToken();
-  const user = token && getStoredUser();
-  const storage = battleStorage(user?.id, game);
+  let token = getAccessToken();
+  let user = token && getStoredUser();
+  function profile() {
+    return { token, storage: battleStorage(user?.id, game), userId: user?.id || "guest",
+      username: (user?.displayName || "").trim() };
+  }
   let guest = token ? "" : wx.getStorageSync(guestKey);
   let wallet = "";
-  // A mid-game login pays for props only. Voice, gameplay and room history
-  // continue using the same bearer or guest key that originally took the seat.
+  // A live page keeps using its guest seat until the account gate has passed.
   function pinWallet() { if (!token && guest) wallet = getAccessToken(); }
+  function canResumeGuest() {
+    const id = guest && getAccessToken() && getStoredUser()?.id;
+    return !!id && guest === wx.getStorageSync(accountGuestKey(id));
+  }
   function current() {
-    return (token || wallet) === getAccessToken() && (token ? user?.id === getStoredUser()?.id : guest === wx.getStorageSync(guestKey));
+    return (token || wallet) === getAccessToken() && (token ? user?.id === getStoredUser()?.id :
+      guest === wx.getStorageSync(guestKey) || (!!wallet && canResumeGuest()));
+  }
+  // Keep the same API object for the prop tray and the game's send/watch
+  // wrappers. Change credentials only after a full, authenticated seat check.
+  async function claimSeat(page) {
+    const room = page.room || page.game;
+    // A guest operation may still finish after login. Use the page's normal
+    // hide/show sequence in that case to invalidate callbacks and clear locks.
+    if (!room?.code || page.syncing || page.reading || page.pending || page.data.busy) return;
+    const account = session(placement, game);
+    const state = await account.send({ action: "sync", code: room.code, ...(room.roomId ? { roomId: room.roomId } : {}) });
+    if (!account.current() || !canResumeGuest() || this !== page.api || room !== (page.room || page.game) ||
+        state.left || state.code !== room.code || state.roomId !== room.roomId ||
+        state.me !== room.me || state.members?.[state.me]?.id !== room.members?.[room.me]?.id ||
+        state.viewer?.id !== room.viewer?.id || state.version !== room.version) return;
+    return () => {
+      token = account.token;
+      user = getStoredUser();
+      guest = wallet = "";
+      Object.assign(this, profile());
+      const { initialOf, profileAvatar } = require("./profile-avatar");
+      page.setData({ signedIn: true, propGuest: false, accountName: this.username,
+        accountInitial: initialOf(this.username), ...profileAvatar(user) });
+      // Tickets are scoped to the old guest. Reconnect as the account.
+      if (page.room) {
+        page.disconnect?.();
+        page.subscribe();
+      } else {
+        page.stopNetwork();
+        page.watchRoom();
+        page.queueSync();
+        page.talkReady();
+      }
+    };
   }
   const path = "/miniprogram/" + endpoint(game) + "?placement=" + placement;
   async function send(data) {
     const header = {};
-    if (!token) {
+    if (token && user?.id && !data.pointsMatch && (data.action === "join" || (data.action === "sync" && !data.version))) {
+      const proof = wx.getStorageSync(accountGuestKey(user.id));
+      if (proof) header["X-Battle-Key"] = proof;
+    } else if (!token) {
       if (!guest) {
         if (!pendingKey)
           pendingKey = request({ path, method: "POST", data: { action: "guest" } })
             .then((res) => {
+              if (getAccessToken()) throw Error("session changed");
               wx.setStorageSync(guestKey, res.key);
               return res.key;
             })
@@ -75,6 +120,6 @@ function session(placement, game) {
     if (paidGuest) header["X-Battle-Seat"] = "guest";
     return request({ path: data.action === "qr" ? path + codeEnvironment() : path, method: "POST", bearerToken: paidGuest || token, header, data });
   }
-  return { pinWallet, walletPinned: () => !!wallet && current(), token, storage, userId: user?.id || "guest", send, current, username: ((user && user.displayName) || "").trim() };
+  return { ...profile(), pinWallet, canResumeGuest, claimSeat, walletPinned: () => !!wallet && current(), send, current };
 }
-module.exports = { session, errorText, requestId, guestKey, battleStorage };
+module.exports = { session, errorText, requestId, guestKey, accountGuestKey, battleStorage };

@@ -64,6 +64,7 @@ var featureCatalog = []struct {
 	{"gomoku", "五子棋对战", []string{"home", "discover", "recent"}},
 	{"xiangqi", "中国象棋", []string{"home", "discover", "recent"}},
 	{"holdem", "德州扑克 · 好友对战", []string{"home", "discover", "recent"}},
+	{"sichuan", "四川麻将 · 好友对战", []string{"home", "discover", "recent"}},
 	{"three-card", "炸金花 · 好友对战", []string{"home", "discover", "recent"}},
 	{"general", "通用计分", []string{"home"}},
 	{"room-join", "加入房间", []string{"home", "score"}},
@@ -125,6 +126,25 @@ func (s *Store) listFeatures(ctx context.Context, query string) ([]Feature, erro
 
 func (s *Store) GetFeature(ctx context.Context, id string) (Feature, error) {
 	return getFeature(ctx, s.db, id)
+}
+
+// A previously issued invitation can deal a new hand on timeout without
+// another HTTP request. Recheck its originating entry in the room transaction.
+func RematchAllowed(ctx context.Context, tx *sql.Tx, id, placement string) (bool, error) {
+	if placement == "" {
+		// Older tables have no originating placement. Respect any published
+		// global switch, keeping standalone score databases operational.
+		var managed bool
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='mini_feature_settings')").Scan(&managed)
+		if err != nil || !managed {
+			return !managed, err
+		}
+	}
+	f, err := getFeature(ctx, tx, id)
+	if placement == "" {
+		return f.Revision == 0 || (f.Enabled && !f.Maintenance && len(f.VisiblePlacements) > 0), err
+	}
+	return f.Enabled && !f.Maintenance && slices.Contains(f.VisiblePlacements, placement), err
 }
 
 func (s *Store) UpdateFeature(ctx context.Context, id, operatorID string, revision int, settings FeatureSettings) (Feature, error) {
@@ -217,7 +237,7 @@ func defaultFeature(id string) (Feature, error) {
 			f := Feature{
 				ID: id, Name: definition.name, Placements: slices.Clone(definition.placements),
 				FeatureSettings: FeatureSettings{
-					Enabled:           id != "website" && id != "holdem" && id != "add-guide",
+					Enabled:           id != "website" && id != "holdem" && id != "sichuan" && id != "add-guide",
 					Audience:          "all",
 					VisiblePlacements: slices.Clone(definition.placements),
 				},

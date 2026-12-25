@@ -86,11 +86,12 @@ func TestGomokuHTTPFeatureAndInvites(t *testing.T) {
 			}
 			settings := miniadmin.FeatureSettings{Enabled: true, Audience: "all", VisiblePlacements: []string{"discover"}}
 			set(settings)
-			post("home", a, sync, 403)
+			post("home", a, sync, 200)
 			post("recent", b, join, 403)
 			settings.Maintenance = true
 			set(settings)
-			post("discover", b, ticket, 503)
+			post("discover", b, ticket, 200)
+			post("discover", b, create, 503)
 			settings.Maintenance = false
 			settings.Audience = "vip"
 			set(settings)
@@ -99,6 +100,27 @@ func TestGomokuHTTPFeatureAndInvites(t *testing.T) {
 			settings.Audience = "all"
 			set(settings)
 			post("discover", b, join, 403)
+			post("home", a, score.GomokuCommand{Action: "draw", Code: code, Version: 3}, 200)
+			result := post("discover", b, score.GomokuCommand{Action: "respond", Code: code, Yes: true, Version: 4}, 200)
+			if result["phase"] != "result" || post("home", a, sync, 200)["phase"] != "result" {
+				t.Fatal("entry closure blocked a draw or the result")
+			}
+			again := score.GomokuCommand{Action: "rematch", Code: code, Version: 5}
+			post("home", a, again, 403)
+			settings.Enabled = true
+			set(settings)
+			post("discover", a, again, 200)
+			settings.Enabled = false
+			set(settings)
+			respond := score.GomokuCommand{Action: "respond", Code: code, Yes: true, Version: 6}
+			if got := post("discover", b, respond, 403); got["error"] != "mini_feature_restricted" {
+				t.Fatal("declined rematch reported a lost seat", got)
+			}
+			settings.Enabled = true
+			settings.VisiblePlacements = []string{"home"}
+			set(settings)
+			post("home", b, respond, 403)
+			post("discover", b, score.GomokuCommand{Action: "leave", Code: code, Version: 6}, 200)
 		})
 	}
 }

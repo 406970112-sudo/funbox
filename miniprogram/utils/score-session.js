@@ -1,5 +1,5 @@
 const { getAccessToken, getStoredUser } = require("./auth");
-const { guestKey, battleStorage } = require("./battle-api");
+const { guestKey, accountGuestKey, battleStorage } = require("./battle-api");
 
 const RECENT_ROOM_KEY = "funboxRecentScoreRoomV1";
 const SESSION_KEY = "funboxScoreSessionV1";
@@ -24,6 +24,57 @@ function writeRooms(key, rooms) {
 
 function accountId() {
   return (getAccessToken() && getStoredUser()?.id) || "";
+}
+
+function holdemSeats(saved) {
+  const seats = Array.isArray(saved?.rooms) ? saved.rooms : [saved];
+  return seats.filter(room => room?.roomId && room.code);
+}
+
+// Run before login listeners reopen the home card or an invitation. Only the
+// first account after guest play may present this key. The server still checks
+// ownership in each room, including invites that don't carry a room code.
+function claimBattleRooms(userId) {
+  const guest = wx.getStorageSync(guestKey);
+  if (!guest) return;
+  wx.setStorageSync(accountGuestKey(userId), guest);
+  wx.removeStorageSync(guestKey);
+  const rooms = readRooms(RECENT_ROOM_KEY);
+  const passwords = getHostPasswords();
+  let moved = false;
+  for (const game of require("./battle-links").games) {
+    const from = battleStorage("", game), to = battleStorage(userId, game);
+    const last = wx.getStorageSync(from);
+    if (game === "holdem") {
+      const seats = holdemSeats(last);
+      if (seats.length) {
+        const older = holdemSeats(wx.getStorageSync(to)).filter(t => !seats.some(r => r.roomId === t.roomId));
+        wx.setStorageSync(to, { rooms: [...seats, ...older].slice(0, 12) });
+      }
+    } else if (last?.code) {
+      wx.setStorageSync(to, last);
+    }
+    if (last) {
+      wx.removeStorageSync(from);
+    }
+    for (const key of Object.keys(passwords)) {
+      if (!key.startsWith(from + ".")) continue;
+      passwords[to + key.slice(from.length)] = passwords[key];
+      delete passwords[key];
+      moved = true;
+    }
+  }
+  if (moved) wx.setStorageSync(HOST_PASSWORD_KEY, passwords);
+  const seen = new Set();
+  const recent = rooms.filter(room => {
+    if (!room?.roomId) return false;
+    if (room.credentialKind !== "battle" || (room.userId && room.userId !== userId)) return true;
+    if (seen.has(room.roomId)) return false;
+    room.userId = userId;
+    seen.add(room.roomId);
+    return true;
+  });
+  if (seen.size) writeRooms(RECENT_ROOM_KEY, recent);
 }
 
 function getScoreSession(roomId) {
@@ -124,16 +175,25 @@ function saveRecentScoreRoom(room, credential) {
   });
 }
 
+function hasBattleStatement(room) {
+  // Settled points matches and early exit statements have no normal-game final.
+  return Boolean(room.final || room.match?.done || (room.me < 0 && room.matchId));
+}
+
+function battleFinished(room) {
+  return room.left || room.closed || room.phase === "result" || hasBattleStatement(room);
+}
+
 function saveRecentBattleRoom(room, gameType = "threeCard") {
   if (!room?.code) return;
-  if (room.left || room.closed || room.final || room.phase === "result") return clearRecentScoreRoom(room.code);
+  if (battleFinished(room)) return clearRecentScoreRoom(room.code);
   rememberRoom(battleCard(room, accountId(), gameType));
 }
 
 function battleCard(room, userId, gameType = "threeCard") {
   return {
     ...(gameType === "holdem" ? { tableId: room.roomId } : {}),
-    roomId: room.code, name: room.title || (gameType === "holdem" ? "德州扑克 · 好友对战" : gameType === "xiangqi" ? "中国象棋" : gameType === "gomoku" ? "五子棋对战" : "炸金花 · 好友对战"), gameType,
+    roomId: room.code, name: room.title || require("./battle-links").gameTitle(gameType), gameType,
     status: room.hand || room.phase === "playing" ? "active" : "waiting", credentialKind: "battle", userId,
   };
 }
@@ -201,6 +261,9 @@ function credentialForRoom(roomId, accessToken) {
 }
 
 module.exports = {
+  claimBattleRooms,
+  battleFinished,
+  hasBattleStatement,
   markScoreRemoved,
   previousScoreToken,
   saveRecentBattleRoom,

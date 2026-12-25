@@ -168,7 +168,8 @@ func TestBattleHTTP(t *testing.T) {
 		t.Fatal("private cards or shared clock incorrect")
 	}
 	post("home", "", sync, 401)
-	post("home", guest(), sync, 403)
+	outsider := guest()
+	post("home", outsider, sync, 403)
 	post("profile", host, sync, 403)
 	post("home", host, score.BattleCommand{Action: "call", Code: room.Code, Version: start.Version, RequestID: "late"}, 409)
 	peek := play(b, score.BattleCommand{Action: "look", Code: room.Code, Version: seen.Version, HandNo: 1, RequestID: "off-turn"})
@@ -182,13 +183,48 @@ func TestBattleHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post("home", host, sync, 503)
-	post("discover", host, sync, 403)
-	_, err = authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", f.Revision, miniadmin.FeatureSettings{Enabled: false, Audience: "all", VisiblePlacements: []string{"home"}})
+	post("home", host, sync, 200)
+	post("discover", host, sync, 200)
+	post("home", host, score.BattleCommand{Action: "start", Code: room.Code}, 503)
+	post("discover", outsider, score.BattleCommand{Action: "join", Invite: room.Invite}, 403)
+	f, err = authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", f.Revision, miniadmin.FeatureSettings{Enabled: false, Audience: "all", VisiblePlacements: []string{"home"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	post("home", host, sync, 403)
+	post("home", outsider, sync, 403)
+	post("profile", host, sync, 403)
+	post("home", "", sync, 401)
+	post("home", host, score.BattleCommand{Action: "create"}, 403)
+	if got := play(host, sync); got.Hand == nil || got.Version != called.Version {
+		t.Fatal("closing the entry changed a live hand")
+	}
+	fold := score.BattleCommand{Action: "fold", Code: room.Code, RequestID: "fold", Version: called.Version}
+	fold.Version = play(c, fold).Version
+	done := play(b, fold)
+	if len(done.Records) != 1 {
+		t.Fatal("players could not finish the current hand")
+	}
+	post("home", host, score.BattleCommand{Action: "rematch", Code: room.Code, RequestID: "again", Version: done.Version}, 403)
+	// A request sent before the switch may already be awaiting votes. The
+	// host must still be able to settle without anyone losing their seat.
+	f.Enabled = true
+	f, err = authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", f.Revision, f.FeatureSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	play(host, score.BattleCommand{Action: "rematch", Code: room.Code, RequestID: "vote", Version: done.Version})
+	f.VisiblePlacements = []string{"discover"}
+	if _, err = authService.MiniAdmin().UpdateFeature(context.Background(), "three-card", "operator", f.Revision, f.FeatureSettings); err != nil {
+		t.Fatal(err)
+	}
+	done = play(host, sync)
+	if done.Continue != nil || done.Hand == nil || done.Hand.Number != 1 || len(done.Members) != 3 {
+		t.Fatal("pending rematch did not return to the completed hand")
+	}
+	play(host, score.BattleCommand{Action: "settle", Code: room.Code, RequestID: "end", Cents: 100, Version: done.Version})
+	if got := play(b, sync); got.Final == nil || len(got.Final.Rows) != 3 {
+		t.Fatal("closing the entry hid the final statement")
+	}
 }
 
 func TestBattleSignedInRoom(t *testing.T) {
@@ -250,6 +286,47 @@ func TestBattleSignedInRoom(t *testing.T) {
 	seat := first.Members[first.Me]
 	if seat.AvatarURL != "" || seat.AvatarPreset == "" || again.Members[again.Me] != seat {
 		t.Fatalf("missing or unstable random avatar: %+v", seat)
+	}
+}
+
+func TestSichuanEntryClosureKeepsActiveSeats(t *testing.T) {
+	server, users := battleTestServer(t)
+	ctx := context.Background()
+	admin := users.MiniAdmin()
+	settings := miniadmin.FeatureSettings{Enabled: true, Audience: "all", VisiblePlacements: []string{"home"}}
+	f, err := admin.UpdateFeature(ctx, "sichuan", "operator", 0, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint := server.URL + "/api/v1/miniprogram/sichuan?placement=home"
+	play := func(token string, cmd score.BattleCommand) score.BattleView {
+		t.Helper()
+		return scoreRequestJSON[score.BattleView](t, server.Client(), "POST", endpoint, cmd, token, 200)
+	}
+	var room score.BattleView
+	var host, invite string
+	for i, phone := range []string{"13800138001", "13800138002", "13800138003", "13800138004"} {
+		user, err := users.Register(ctx, phone, "1", phone[len(phone)-2:], "问题", "答案")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			host = user.AccessToken
+			room = play(host, score.BattleCommand{Action: "create", Password: "1234", Title: "茶馆", Rules: &score.SichuanRules{Base: 1, Cap: 1}, RequestID: "create"})
+			invite = room.Invite
+			continue
+		}
+		room = play(user.AccessToken, score.BattleCommand{Action: "join", Invite: invite, RequestID: "join"})
+		room = play(user.AccessToken, score.BattleCommand{Action: "ready", Code: room.Code, Version: room.Version, RequestID: "ready", Yes: true})
+	}
+	room = play(host, score.BattleCommand{Action: "start", Code: room.Code, Version: room.Version, RequestID: "deal"})
+	settings.Enabled = false
+	if _, err := admin.UpdateFeature(ctx, "sichuan", "operator", f.Revision, settings); err != nil {
+		t.Fatal(err)
+	}
+	auto := play(host, score.BattleCommand{Action: "auto", Code: room.Code, Version: room.Version, RequestID: "auto", Yes: true, HandNo: 1})
+	if got := play(host, score.BattleCommand{Action: "sync", Code: room.Code}); got.Version != auto.Version || got.Table == nil {
+		t.Fatal("cannot continue the Mahjong hand")
 	}
 }
 

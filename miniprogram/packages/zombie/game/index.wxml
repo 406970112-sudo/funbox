@@ -81,7 +81,7 @@
   </scroll-view>
   <include src="./settings.wxml"/>
   <room-talk wx:if="{{scene === 'play' && online && paired && talkEnabled && !networkError}}" id="roomTalk" bind:talkready="talkReady" />
-  <view wx:if="{{networkError}}" class="overlay">
+  <view wx:if="{{networkError && scene !== 'result'}}" class="overlay">
     <view class="network sheet"><view class="section">好友小队</view><text>{{networkError}}</text>
       <view class="actions"><button class="blue" bindtap="leaveRoom">返回大厅</button><button wx:if="{{retryRoom}}" class="gold" bindtap="resumeRoom">重新连接</button></view>
     </view>

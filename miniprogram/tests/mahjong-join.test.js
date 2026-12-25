@@ -125,6 +125,8 @@ test("scan accepts share tokens and mini-program scenes without requesting manua
   for (const [result, expected] of [
     [{ result: "/pages/score/room/index?invite=abc.def.ghi" }, "/pages/score/room/index?invite=abc.def.ghi"],
     [{ path: "pages/score/room/index?scene=scene%2B123" }, "/pages/score/room/index?scene=scene%2B123"],
+    [{ path: "packages/three-card/sichuan/index?scene=sc_d_abcdefghijklmnopqrstuv" },
+      "/packages/three-card/sichuan/index?invite=sc_d_abcdefghijklmnopqrstuv&from=discover"],
   ]) {
     const page = createPage();
     page.scanToJoin();

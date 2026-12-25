@@ -16,7 +16,7 @@ const ids = cards => cards.map(item => item.id);
 
 test("首页候选与全部对战页面一致，积分与记分入口独立", () => {
   const games = require("../utils/template-catalog").filter(row => row.group === "好友对战");
-  assert.equal(games.length, 5);
+  assert.equal(games.length, 6);
   assert.deepEqual(CARDS.filter(item => item.battle).map(item => item.featureId).sort(), games.map(item => item.feature).sort());
   for (const item of CARDS.filter(item => item.battle)) {
     const page = games.find(row => row.feature === item.featureId);
@@ -101,8 +101,8 @@ test("所有对战从首页携带 home 来源进入，维护、未授权和旧�
     page.syncPinnedCards();
     page.openHomeCard(event({ id }));
   }
-  assert.equal(routes.length, 5);
-  assert.equal(notices.filter(s => /维护/.test(s)).length, 5);
+  assert.equal(routes.length, 6);
+  assert.equal(notices.filter(s => /维护/.test(s)).length, 6);
 });
 
 test("个人布局只在完成后写本机，取消恢复无副作用，清除后跟随管理员更新", t => {
@@ -162,9 +162,11 @@ test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，
   assert.match(style, /role-dark .home-tile .home-art[^}]+drop-shadow/);
   const themes = [{}, { id: "winter" }, { id: "new-year" }, ...FESTIVALS, ...ROLE_THEMES];
   const backgrounds = new Set();
+  const recent = new Set(["#f4f7fc", "#ffede2", "#e8f1fd"]);
   for (const theme of themes) {
     const group = theme.colors ? "festive" : theme.card ? "role-skin" : theme.id ? "theme-" + theme.id : "";
     const vars = Object.fromEntries((theme.style || "").split(";").map(v => v.split(":")));
+    if (group === "festive" || group === "role-skin") recent.add(vars["--fest-tint"] || vars["--role-tint"]);
     for (const selector of ["", ...(group ? ["." + group + " "] : [])]) {
       const rule = style.split("\n" + selector + ".home-layout {")[1].split("}")[0];
       for (const [, name, value] of rule.matchAll(/(--tile-[\w-]+):\s*([^;]+)/g)) vars[name] = value;
@@ -178,18 +180,39 @@ test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，
     }
   }
   assert.equal(themes.length, 37);
-  for (const { icon } of CARDS.filter(c => c.icon)) {
+  for (const { id, icon } of CARDS.filter(c => c.icon)) {
     assert.ok(assetUrl(icon).startsWith("https://xwhub.cn/miniprogram/"));
-    const { data, width, height } = PNG.sync.read(fs.readFileSync(source(icon)));
+    const image = PNG.sync.read(fs.readFileSync(source(icon)));
+    let { data, width, height } = image;
+    if (id === "sichuan") {
+      assert.equal(icon, "illustrations/tabletop-atlas.png");
+      assert.match(template, /home-art art art-sichuan/);
+      const css = fs.readFileSync(require.resolve("../app.wxss"), "utf8").split(".art-sichuan .art-atlas {")[1].split("}")[0];
+      const size = Object.fromEntries(Array.from(css.matchAll(/([a-z]+):\s*(-?[\d.]+)%/g), m => [m[1], Number(m[2]) / 100]));
+      width = Math.round(image.width / size.width);
+      height = Math.round(image.height / size.height);
+      const frame = new PNG({ width, height });
+      PNG.bitblt(image, frame, Math.round(-size.left * width), Math.round(-size.top * height), width, height, 0, 0);
+      data = frame.data;
+    }
     const solid = [];
+    let left = width, right = 0, top = height, bottom = 0;
     assert.equal(width, height);
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] < 140) continue;
       const x = i / 4 % width, y = Math.floor(i / 4 / width);
       assert.ok(Math.min(x, y, width - x - 1, height - y - 1) >= 2, icon);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
       solid.push(i);
     }
-    for (const bg of backgrounds) {
+    if (id === "sichuan") {
+      assert.ok(Math.abs(left + right + 1 - width) <= .04 * width, "麻将图标水平居中");
+      assert.ok(Math.abs(top + bottom + 1 - height) <= .04 * height, "麻将图标垂直居中");
+    }
+    for (const bg of id === "sichuan" ? [...backgrounds, ...recent] : backgrounds) {
       const [r, g, b] = bg.startsWith("#") ? bg.slice(1).match(/../g).map(v => parseInt(v, 16)) : bg.match(/\d+/g).map(Number);
       let distinct = 0;
       for (const i of solid) {

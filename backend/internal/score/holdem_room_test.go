@@ -60,14 +60,167 @@ func (h *holdemTestTable) command(action string) HoldemCommand {
 
 func (h *holdemTestTable) run(name string, c HoldemCommand) HoldemView {
 	h.t.Helper()
-	v, _, err := h.s.Holdem(h.ctx, "u:"+name, c)
+	return h.as("u:"+name, c)
+}
+
+func (h *holdemTestTable) as(actor string, c HoldemCommand) HoldemView {
+	h.t.Helper()
+	v, _, err := h.s.Holdem(h.ctx, actor, c)
 	if err != nil {
-		h.t.Fatalf("%s %s (v%d): %v", name, c.Action, c.Version, err)
+		h.t.Fatalf("%s %s (v%d): %v", actor, c.Action, c.Version, err)
 	}
 	if v.Phase != "" && (!holdemRead(c.Action) || c.Action == "sync") {
 		h.v = v
 	}
 	return v
+}
+
+func (h *holdemTestTable) playGuestHand() (HoldemView, HoldemCommand) {
+	h.t.Helper()
+	join := h.command("join")
+	join.Invite, join.Name = h.invite, "B"
+	guest := h.as("g:device", join)
+	ready := h.command("ready")
+	h.as("g:device", ready)
+	h.act("A", "start")
+	if h.turn() == "A" {
+		h.act("A", "fold")
+	} else {
+		h.as("g:device", h.command("fold"))
+	}
+	return guest, ready
+}
+
+func TestHoldemGuestLoginKeepsHandAndLedger(t *testing.T) {
+	h := newHoldemTestTable(t, 1, 3, 30)
+	_, ready := h.playGuestHand()
+	h.act("A", "rematch")
+	guest := h.as("g:device", h.command("respond"))
+	h.now += 2000
+	claim := h.command("join")
+	claim.GuestActor, claim.Name, claim.Invite, claim.Waitlist = "g:device", "账号昵称", h.invite, true
+	logged := h.run("B", claim)
+	if logged.Me != guest.Me || logged.MemberID != guest.MemberID || logged.Viewer != nil ||
+		logged.Members[logged.Me].Name != "B" || logged.Hand.TurnID != guest.Hand.TurnID ||
+		logged.Hand.Deadline != guest.Hand.Deadline || logged.IdleUntil != guest.IdleUntil ||
+		!slices.Equal(logged.Hand.Mine.Hole, guest.Hand.Mine.Hole) || !logged.ChatEnabled {
+		t.Fatal("login changed the player's seat, cards or deadline", logged)
+	}
+	if _, _, err := h.s.Holdem(h.ctx, "g:device", h.command("sync")); !errors.Is(err, ErrForbidden) {
+		t.Fatal("old guest still controls the seat", err)
+	}
+	if !h.run("B", claim).Replayed || !h.run("B", ready).Replayed {
+		t.Fatal("retry lost its receipt across login")
+	}
+	if rooms := h.act("B", "myRooms").Rooms; len(rooms) != 1 || rooms[0].MemberID != guest.MemberID || rooms[0].Count != 1 {
+		t.Fatal("account did not inherit the first hand", rooms)
+	}
+	h.act(h.turn(), "fold")
+	h.act("A", "settle")
+	if history, err := h.s.ListGameHistory(h.ctx, "B", HistoryOptions{}); err != nil || history.Total != 1 {
+		t.Fatal(err, history)
+	}
+	if rooms := h.act("B", "myRooms").Rooms; len(rooms) != 1 || rooms[0].Count != 2 || rooms[0].SettlementID == "" {
+		t.Fatal(rooms)
+	}
+}
+
+func TestHoldemGuestLoginKeepsQueueAndExistingAccount(t *testing.T) {
+	h := newHoldemTestTable(t, 2, 4, 30)
+	h.act("A", "start")
+	join := h.command("join")
+	join.Name, join.Invite, join.Waitlist = "旁观", h.invite, true
+	h.as("g:viewer", join)
+	guest := h.as("g:viewer", h.command("queue"))
+	sync := h.command("sync")
+	sync.GuestActor, sync.Invite, sync.Preview = "g:viewer", h.invite, true
+	if v := h.run("A", sync); v.Me != 0 || v.WatchCount != 1 {
+		t.Fatal("login replaced an existing account", v)
+	}
+	if v := h.run("C", sync); v.Viewer == nil || v.Viewer.ID != guest.MemberID || v.ChatEnabled || v.Hand.Mine != nil {
+		t.Fatal("viewer lost their position or gained access to private cards", v)
+	}
+	if v := h.act("C", "sync"); len(v.Waiting) != 1 || v.Waiting[0].ID != guest.MemberID {
+		t.Fatal(v)
+	}
+}
+
+func TestHoldemGuestLoginHonorsRemovalAndPassword(t *testing.T) {
+	h := newHoldemTestTable(t, 1, 3, 30)
+	join := h.command("join")
+	join.Name, join.Invite = "B", h.invite
+	guest := h.as("g:device", join)
+	remove := h.command("remove")
+	remove.MemberID = guest.MemberID
+	h.run("A", remove)
+	claim := h.command("join")
+	claim.Name, claim.Invite, claim.GuestActor = "账号昵称", h.invite, "g:device"
+	h.reject("B", claim, ErrRejoinApproval)
+	allow := h.command("allowRejoin")
+	allow.MemberID = guest.MemberID
+	h.run("A", allow)
+	claim.Invite, claim.Password = "", "1234"
+	h.reject("B", claim, ErrPasswordInvalid)
+	claim.Password = "0012"
+	if v := h.run("B", claim); v.MemberID != guest.MemberID || v.Me != guest.Me || v.Members[v.Me].Name != "B" {
+		t.Fatal(v)
+	}
+}
+
+func TestHoldemGuestLoginLimitsReceiptAccess(t *testing.T) {
+	h := &holdemTestTable{t: t, s: newTestService(t), ctx: context.Background()}
+	create := h.command("create")
+	create.Title, create.Name, create.Password, create.Limit, create.Cap, create.BigBlind = "好友局", "房主", "0012", 3, 20, 2
+	host := h.as("g:device", create)
+	restore := h.command("sync")
+	restore.GuestActor = "g:device"
+	if v := h.run("owner", restore); v.Me != 0 || v.Invite != host.Invite {
+		t.Fatal("lost host rights", v)
+	}
+	if v := h.as("g:device", create); !v.Replayed || !v.Left || v.Invite != "" {
+		t.Fatal("guest create retry created a second room or restored host access", v)
+	}
+	// If the device later enters as a new player, that player's request IDs
+	// must not collide with subsequent commands from the original member.
+	join := h.command("join")
+	join.Invite, join.Name = host.Invite, "新玩家"
+	h.as("g:device", join)
+	closeRoom := h.command("close")
+	closeRoom.RequestID = join.RequestID
+	h.run("owner", closeRoom)
+}
+
+func TestHoldemGuestLoginReadsSettlementWithoutClaimingIt(t *testing.T) {
+	for _, reason := range []string{"host", "idle"} {
+		t.Run(reason, func(t *testing.T) {
+			h := newHoldemTestTable(t, 1, 3, 30)
+			guest, _ := h.playGuestHand()
+			if reason == "host" {
+				h.act("A", "settle")
+			} else {
+				h.now = h.v.IdleUntil
+			}
+			restore := h.command("sync")
+			restore.GuestActor, restore.Version = "g:device", 0
+			v := h.run("B", restore)
+			if v.Final == nil || v.Final.Reason != reason || v.MemberID != guest.MemberID || v.Me != guest.Me || v.ChatEnabled {
+				t.Fatal("could not read the guest's final result", v)
+			}
+			if host := h.run("A", restore); host.Me != 0 || host.MemberID == guest.MemberID {
+				t.Fatal("guest proof replaced the signed-in player's own result", host)
+			}
+			if old := h.as("g:device", h.command("sync")); old.Final == nil || old.Final.SettlementID != v.Final.SettlementID {
+				t.Fatal("login changed the original guest settlement", old)
+			}
+			h.reject("B", h.command("sync"), ErrForbidden)
+			restore.GuestActor = "g:other"
+			h.reject("B", restore, ErrForbidden)
+			if rooms := h.act("B", "myRooms").Rooms; len(rooms) != 0 {
+				t.Fatal("settled guest room was reassigned to the account", rooms)
+			}
+			h.count("mini_game_results", 1)
+		})
+	}
 }
 
 func (h *holdemTestTable) act(name, action string) HoldemView {

@@ -18,6 +18,8 @@ func registerBattleRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("GET /api/v1/miniprogram/game-history", s.withAuth(s.withAPIPipeline(s.handleGameHistory)))
 	mux.HandleFunc("POST /api/v1/miniprogram/holdem", s.withOptionalAuth(s.withAPIPipeline(s.handleHoldem)))
 	mux.HandleFunc("POST /api/v1/miniprogram/holdem/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
+	mux.HandleFunc("POST /api/v1/miniprogram/sichuan", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
+	mux.HandleFunc("POST /api/v1/miniprogram/sichuan/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
 	mux.HandleFunc("POST /api/v1/miniprogram/three-card/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 }
@@ -41,6 +43,12 @@ func (s *Server) handleGameHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) allowBattleFeature(w http.ResponseWriter, r *http.Request, feature string) bool {
+	return s.allowBattleCommand(w, r, feature, "", nil)
+}
+
+// Closing an entry blocks admission and new deals. Only the room transaction
+// can prove that a caller already occupies a seat in an existing game.
+func (s *Server) allowBattleCommand(w http.ResponseWriter, r *http.Request, feature, action string, finishOnly *bool) bool {
 	w.Header().Set("Cache-Control", "private, no-store")
 	admin := s.authService.MiniAdmin()
 	if admin == nil {
@@ -53,18 +61,42 @@ func (s *Server) allowBattleFeature(w http.ResponseWriter, r *http.Request, feat
 		return false
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
-	if !f.Enabled || !slices.Contains(f.VisiblePlacements, r.URL.Query().Get("placement")) || !f.Allows(account.Role) {
+	placement := r.URL.Query().Get("placement")
+	eligible := f.Allows(account.Role) && slices.Contains(f.Placements, placement)
+	visible := eligible && f.Enabled && slices.Contains(f.VisiblePlacements, placement)
+	if visible && !f.Maintenance {
+		return true
+	}
+	if eligible && finishOnly != nil && canFinishBattle(feature, action) {
+		*finishOnly = true
+		return true
+	}
+	if !visible {
 		writeJSON(w, 403, map[string]string{"error": "mini_feature_restricted"})
-		return false
-	}
-	if f.Maintenance {
+	} else {
 		writeJSON(w, 503, map[string]string{"error": "mini_feature_maintenance"})
-		return false
 	}
-	return true
+	return false
 }
 
-func (s *Server) battleActor(w http.ResponseWriter, r *http.Request, action string, name, avatar *string) string {
+func canFinishBattle(feature, action string) bool {
+	switch action {
+	case "sync", "ticket", "chat", "chatSync", "prop", "props", "voice", "voiceGuide",
+		"leave", "close", "settle", "settleAfterHand", "cancelSettle", "leaveAfterHand", "undoLeave",
+		"records", "detail", "statement", "cancelRematch",
+		"look", "fold", "call", "compare", "raise", "propose", "vote", "startDuel", "cancelDuel", "check", "bet",
+		"auto", "exchange", "lack", "discard", "pass", "win", "pung", "kong", "dark", "add",
+		"move", "resign", "undo", "draw":
+		return true
+	case "respond": // Board games also use this for draws and undo requests.
+		return feature == "gomoku" || feature == "xiangqi"
+	case "resume":
+		return feature == "zombie"
+	}
+	return false
+}
+
+func (s *Server) battleActor(w http.ResponseWriter, r *http.Request, action string, name, avatar, guest *string) string {
 	switch action {
 	case "guest", "create", "join", "qr":
 		if !s.allowRateLimitedRequest(w, r, "battle-"+action) {
@@ -90,30 +122,42 @@ func (s *Server) battleActor(w http.ResponseWriter, r *http.Request, action stri
 			*avatar = "/avatars/" + account.AvatarFile
 		}
 	}
-	// An in-game login authorizes the wallet, while the original guest key
-	// still proves control of the seat for this hand.
-	if !signed || action == "prop" && r.Header.Get("X-Battle-Seat") == "guest" {
+	// Only a signed restore can replace a guest identity in the target room.
+	// Legacy prop requests use the account for payment and the key for the seat.
+	restore := signed && (action == "join" || action == "sync") && r.Header.Get("X-Battle-Key") != ""
+	if restore || !signed || action == "prop" && r.Header.Get("X-Battle-Seat") == "guest" {
 		key, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Battle-Key"))
 		if err != nil || len(key) != 32 {
 			s.writeScoreError(w, score.ErrUnauthorized)
 			return ""
 		}
 		hash := sha256.Sum256(key)
-		actor = "g:" + base64.RawURLEncoding.EncodeToString(hash[:])
+		proof := "g:" + base64.RawURLEncoding.EncodeToString(hash[:])
+		if !restore {
+			return proof
+		}
+		*guest = proof
 	}
 	return actor
 }
 
 func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
-	if !s.allowBattleFeature(w, r, "three-card") {
-		return
+	game := "three-card"
+	if r.URL.Path == "/api/v1/miniprogram/sichuan" {
+		game = "sichuan"
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	var c score.BattleCommand
 	if err := decodeJSONBody(r, &c); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
-	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL)
+	if !s.allowBattleCommand(w, r, game, c.Action, &c.FinishOnly) {
+		return
+	}
+	c.Placement = r.URL.Query().Get("placement")
+	c.Sichuan = game == "sichuan"
+	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL, &c.GuestActor)
 	if actor == "" {
 		return
 	}
@@ -147,7 +191,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "voiceGuide" {
-		s.claimVoiceGuide(w, r, actor, "three-card", c.Code, c.VoiceEpoch)
+		s.claimVoiceGuide(w, r, actor, game, c.Code, c.VoiceEpoch)
 		return
 	}
 	if action == "voice" {
@@ -208,7 +252,11 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		query := r.URL.Query()
-		image, err := s.scoreService.BattleCode(r.Context(), query.Get("placement")[:1]+"_"+view.Invite, query.Get("envVersion"))
+		scene := query.Get("placement")[:1] + "_" + view.Invite
+		if c.Sichuan {
+			scene = "sc_" + scene
+		}
+		image, err := s.scoreService.BattleCode(r.Context(), scene, query.Get("envVersion"))
 		if err != nil {
 			s.writeScoreError(w, err)
 			return

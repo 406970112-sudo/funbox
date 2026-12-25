@@ -105,6 +105,7 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h := &s.battleVoice
 	holdem := r.URL.Path == "/api/v1/miniprogram/holdem/voice"
+	sichuan := r.URL.Path == "/api/v1/miniprogram/sichuan/voice"
 	if c.Action == "open" {
 		principal, err := s.realtimeHub.ConsumeTicket(c.Ticket)
 		if err != nil || !strings.HasPrefix(principal, voicePrefix) {
@@ -115,7 +116,7 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		if (g.HoldemID != "") != holdem {
+		if (g.HoldemID != "") != holdem || g.Seat.Sichuan != sichuan {
 			s.writeScoreError(w, score.ErrForbidden)
 			return
 		}
@@ -133,7 +134,7 @@ func (s *Server) handleBattleVoiceHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	p := h.sessions[c.Session]
 	h.mu.Unlock()
-	if p == nil || (p.grant.HoldemID != "") != holdem {
+	if p == nil || (p.grant.HoldemID != "") != holdem || p.grant.Seat.Sichuan != sichuan {
 		h.closedVoiceHTTP(w, c.Session, holdem)
 		return
 	}

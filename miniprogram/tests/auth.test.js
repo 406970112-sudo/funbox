@@ -113,11 +113,12 @@ test("从记分或好友对战建房页进入登录后，继续以游客身份�
   let backs = 0;
   global.wx.navigateBack = () => { backs++; };
   t.after(() => { delete global.getCurrentPages; delete global.wx.navigateBack; });
-  for (const route of ["pages/score/mahjong/index", "pages/score/general/index", "packages/three-card/table/index"]) {
+  for (const route of ["pages/score/mahjong/index", "pages/score/general/index", "packages/three-card/table/index",
+    "packages/three-card/holdem/index", "packages/three-card/sichuan/index"]) {
     global.getCurrentPages = () => [{ route }, { route: "pages/auth/index" }];
     createAuthPage().continueAsGuest();
   }
-  assert.equal(backs, 3);
+  assert.equal(backs, 5);
 });
 
 test("mini program login password visibility toggles without changing the value", () => {

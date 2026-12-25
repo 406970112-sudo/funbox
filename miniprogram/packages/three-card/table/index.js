@@ -60,7 +60,7 @@ const clockDeadline = room =>
 const timeoutMessage = "续局回应超时，已被移出房间";
 const defaultBets = { limit: 6, betRule: "tiered", cap: 10 };
 const draftBets = ({ betRule, cap }) => ({ ...betLimits(betRule, Number(cap)), hint: ruleFor(betRule).hint });
-const { lobbyInvite, mediaMethods, inviteMethods } = require("../shared/table-tools");
+const { lobbyInvite, mediaMethods, inviteMethods, needsOpenEntry } = require("../shared/table-tools");
 const confirm = (title, content, label) =>
   new Promise((resolve) =>
     wx.showModal({
@@ -235,8 +235,11 @@ Page(
       this.unbind = bindPageTheme(this);
       this.unbindArt = watchTableArt(this, { chips: "chips" });
       recordRecentTool("threeCard");
-      const api = this.room && this.api?.walletPinned?.() ? this.api : session(this._tplPlacement);
+      const api = session(this._tplPlacement);
       if (this.api && (this.api.token !== api.token || !this.api.current())) {
+        // Restore by code with a full snapshot before subscribing or acting.
+        // Never replay an in-flight guest command as a different account.
+        if (this.room && this.api.canResumeGuest?.()) this.homeResume = this.room.code;
         this.chat?.leave();
         this.releaseCode();
         this.room = null;
@@ -431,7 +434,7 @@ Page(
         }
       } catch (e) {
         if (!this.live(seq)) return;
-        if (gateError(e)) return this.retryTemplate();
+        if (gateError(e)) return this.retryTemplate(e);
         if (["score_not_found", "score_action_forbidden"].includes(e.code)) {
           // The exit may have committed even if its response was lost.
           if (this.pending?.action === "leave" && e.code === "score_action_forbidden") {
@@ -462,6 +465,7 @@ Page(
     },
     async send(action, fields = {}) {
       if (!this.live() || this.data.busy) return;
+      if (needsOpenEntry(action, fields) && !this.canStartGame()) return;
       if (this.data.lookChecking && ["call", "raise", "compare", "look"].includes(action)) return;
       if (action === "ready" || action === "start" || this.data.mode === "table") {
         if (["raise", "compare", "fold"].includes(action)) haptics.tapMedium();
@@ -517,7 +521,7 @@ Page(
         return true;
       } catch (e) {
         if (!this.live(seq)) return;
-        if (gateError(e)) return this.retryTemplate();
+        if (gateError(e)) return this.retryTemplate(e);
         if (this.matchError(e,command)) return;
         if (rematchExit && e.code === "score_action_forbidden") return this.clearRoom(command.code, true);
         if (
@@ -838,7 +842,7 @@ Page(
       const current = this.data.banners[0];
       if (current?.flare && current.key === dataset(e).key) this.broadcasts?.skip();
     },
-    clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false) {
+    clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false, { showResult = false } = {}) {
       this.stopMatchGuide();
       cancelTurnReminder(this);
       this.resetPeek();
@@ -891,7 +895,11 @@ Page(
         "draft.joinPassword": "",
         "draft.code": "",
       });
-      if (!returnHome) return reset();
+      if (!returnHome) {
+        reset();
+        if (!showResult) this.finishGameSession();
+        return;
+      }
       // Keep the table covered until navigation, without flashing the game entry screen.
       const success = () => toast("已退出房间");
       const url = "/pages/index/index";
@@ -909,7 +917,7 @@ Page(
         }
       } catch (e) {
         if (!this.live(seq)) return;
-        if (gateError(e)) return this.retryTemplate();
+        if (gateError(e)) return this.retryTemplate(e);
         if (e.code === "score_action_forbidden" || e.code === "score_not_found") this.clearRoom();
         toast(errorText(e));
       } finally {

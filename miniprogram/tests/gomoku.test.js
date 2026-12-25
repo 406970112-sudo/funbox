@@ -117,6 +117,30 @@ test("五子棋走独立模板、实时策略和入口来源，旧服务、越�
   assert.equal(requests.some(o => o.url.includes("/miniprogram/gomoku?")), false);
 });
 
+test("进行中的棋局切到后台再回来能走完和复盘，入口关闭后不能重开", async t => {
+  const { page, feature, routes } = mount(t);
+  await page.onShow();
+  page.data.draft = { ...page.data.draft, mode: "ai", first: "host" };
+  page.start();
+  const game = page.game;
+  page.onHide();
+  assert.equal(page._tplRuntime.live(), false);
+  feature.enabled = false;
+  await page.onShow();
+  assert.equal(page._tplRuntime.live(), true);
+  page.startLocal(game);
+  assert.equal(page.game, game);
+  for (const cell of [112, 97, 113, 98, 114, 99, 115, 100, 116]) page.local("move", cell);
+  assert.equal(page.data.phase, "result");
+  await page._tplRuntime.refresh();
+  page.rematch();
+  assert.equal(page.data.phase, "result");
+  assert.deepEqual(routes, []);
+  page.back();
+  assert.equal(page.data.tplReady, false);
+  assert.deepEqual(routes, ["/pages/index/index"]);
+});
+
 test("建房沿用记分房编辑器，切换人机时保留草稿，分享带小程序名称", async t => {
   const { page } = mount(t, { from: "discover" });
   await page.onShow();

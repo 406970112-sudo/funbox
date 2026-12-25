@@ -2,8 +2,8 @@
   <scroll-view wx:if="{{visited[0]}}" class="tab-panel {{activeTab === 0 ? '' : 'tab-panel-hidden'}}" scroll-y aria-hidden="{{activeTab !== 0}}">
     <home-panel id="home-panel" active="{{activeTab === 0}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:selecttab="onPanelTab" />
   </scroll-view>
-  <scroll-view wx:if="{{visited[1]}}" class="tab-panel {{activeTab === 1 ? '' : 'tab-panel-hidden'}}" scroll-y aria-hidden="{{activeTab !== 1}}">
-    <discover-panel id="discover-panel" active="{{activeTab === 1}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" />
+  <scroll-view wx:if="{{visited[1]}}" class="tab-panel {{activeTab === 1 ? '' : 'tab-panel-hidden'}}" scroll-y scroll-into-view="{{discoverAnchor}}" aria-hidden="{{activeTab !== 1}}">
+    <discover-panel id="discover-panel" active="{{activeTab === 1}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:discovertop="onDiscoverTop" />
   </scroll-view>
   <view wx:if="{{visited[2]}}" class="tab-panel {{activeTab === 2 ? '' : 'tab-panel-hidden'}}" aria-hidden="{{activeTab !== 2}}">
     <profile-panel id="profile-panel" active="{{activeTab === 2}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" theme-summary-label="{{themeSummaryLabel}}" />

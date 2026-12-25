@@ -1,0 +1,60 @@
+// The transparent markings use nine columns (rank) and three rows (suit).
+var suits = ['万', '筒', '条']
+var concealed = { rack: 'cap', meldB: 'roof', meldT: 'roof', meldL: 'meldback', meldR: 'meldback' }
+// The side racks retain the transparent padding around each shorter row.
+// Keep that space for exposed groups even before the image arrives.
+var rackLayout = {
+  right: [13, 5.2, 5.6],
+  rightm1: [10, 17.5, 3.2],
+  rightm2: [7, 18.2, 3.0],
+  rightm3: [4, 15.5, 3.1],
+  rightm4: [1, 5.2, 0]
+}
+
+function sideBacks(key) {
+  var layout = rackLayout[key]
+  var cards = []
+  if (layout) {
+    for (var i = 0; i < layout[0]; i++) {
+      cards.push({ left: 10 + 4.3 * i, top: layout[1] + layout[2] * i })
+    }
+  }
+  return cards
+}
+
+function face(n, pose, back, marked, cast) {
+  n = n || 0
+  var row = Math.floor(n / 10)
+  var col = n % 10 - 1
+  var shown = row >= 0 && row < 3 && col >= 0 && col < 9
+  var key = pose || 'rack'
+  if (!shown) key = concealed[key] || key
+  key = key.toLowerCase()
+  var tint = marked || back === 'gold' ? 2 : back === 'ice' ? 1 : 0
+  var frames = [key]
+  if (shown && cast && key === 'down') {
+    frames = ['lift', 'cast0', 'cast1', 'cast2', 'cast3', 'cast4', 'cast5', 'cast6', 'cast7', key]
+  }
+  var items = []
+  for (var i = 0; i < frames.length; i++) {
+    var prefix = 'sichuan/' + frames[i]
+    items.push({
+      body: prefix + tint + '.png',
+      ink: shown ? prefix + '-ink.png' : '',
+      delay: i === 0 ? 0 : i === 9 ? 292 : 15 + 32 * (i - 1)
+    })
+  }
+  return {
+    pose: key,
+    tint: tint,
+    frames: items,
+    x: shown ? col * 100 : 0,
+    y: shown ? row * 100 : 0,
+    row: shown ? row : 0,
+    rank: shown ? col + 1 : '',
+    suit: shown ? suits[row] : '',
+    label: shown ? (col + 1) + suits[row] : '牌背',
+    sideRack: sideBacks(key)
+  }
+}
+module.exports = { face: face }

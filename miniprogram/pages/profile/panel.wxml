@@ -1,213 +1,174 @@
-<import src="/templates/note-art.wxml" />
-<scroll-view class="profile-scroll" scroll-y refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
-<view class="profile-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}} {{reduceMotion ? 'profile-motion-reduced' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
-  <!-- Compact Brand Topbar (aligned with Home) -->
-  <view class="profile-hero">
-    <include src="/templates/new-year-sky.wxml" />
-    <view wx:if="{{active && festivalId}}" class="festival-header">
-      <fb-festival theme="{{festivalId}}" kind="header" tab="{{2}}" motion="{{festivalMotion}}" />
-    </view>
-    <view class="topbar">
-      <view class="brand-group">
-        <view class="fb-brand-lockup">
-          <image class="fb-brand-icon" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
-          <text class="fb-brand">你的功能盒</text>
+<view class="profile-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+  <scroll-view class="profile-scroll" scroll-y="{{!profileSheet}}" refresher-enabled="{{!profileSheet}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+    <view class="profile-content" aria-hidden="{{!!profileSheet}}">
+      <view class="profile-hero">
+        <include src="/templates/new-year-sky.wxml" />
+        <view wx:if="{{active && festivalId}}" class="festival-header">
+          <fb-festival theme="{{festivalId}}" kind="header" tab="{{2}}" motion="{{festivalMotion}}" />
         </view>
-        <fb-festival wx:if="{{festivalId}}" kind="badge" theme="{{festivalId}}" />
-        <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
-        <text wx:else class="brand-tag">个人中心</text>
-      </view>
-      <view wx:if="{{isLoggedIn}}" class="settings-pill" bindtap="openSettings" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" role="button" aria-label="账号设置">
-        <text>账号设置</text>
-        <text class="settings-pill-arrow" aria-hidden="true">›</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- Elevated Identity Hero Card -->
-  <view wx:if="{{isLoggedIn}}" class="profile-card identity-card fb-card" bindtap="openSettings" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="编辑个人资料">
-    <block wx:if="{{roleTheme}}">
-      <image class="role-portrait role-portrait-placeholder" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
-      <fb-role-hd class="role-portrait" art="{{roleTheme.key}}-profile" />
-    </block>
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
-    <fb-asset wx:elif="{{avatarPresetKey}}" class="avatar" src="{{avatarPresetKey}}" fallback="" mode="aspectFill">
-      <view class="avatar-fallback preset-initial">{{initial}}</view>
-    </fb-asset>
-    <view wx:else class="avatar avatar-fallback">{{initial}}</view>
-    <view class="identity-copy">
-      <view class="identity-head">
-        <text class="identity-name">{{displayName}}</text>
-        <text class="identity-badge">已登录</text>
-      </view>
-      <text wx:if="{{maskedUsername}}" class="identity-meta">{{maskedUsername}}</text>
-      <text class="identity-date">{{registeredAt}}</text>
-    </view>
-    <view class="identity-edit-chip">编辑 ›</view>
-  </view>
-
-  <view wx:else class="profile-card guest-card fb-card" bindtap="openAuth" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="登录或注册你的功能盒">
-    <block wx:if="{{roleTheme}}">
-      <image class="role-portrait role-portrait-placeholder" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
-      <fb-role-hd class="role-portrait" art="{{roleTheme.key}}-profile" />
-    </block>
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <view class="guest-identity">
-      <view class="avatar avatar-fallback">游</view>
-      <view class="guest-copy">
-        <text class="guest-title">游客模式</text>
-        <text class="guest-desc">登录或注册，同步你的牌局战绩与笔记</text>
-      </view>
-    </view>
-    <view class="guest-cta">去登录 ›</view>
-  </view>
-
-  <view class="profile-card points-row fb-card" role="button" bindtap="openPoints" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
-    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <text class="points-star" aria-hidden="true">★</text>
-    <text>积分中心</text>
-    <text class="points-value" wx:if="{{isLoggedIn && pointsInfo}}">{{pointsInfo.balance}} 积分</text>
-    <text class="points-go">{{!isLoggedIn ? '登录签到' : !pointsInfo ? '签到领积分' : pointsInfo.signed ? '今日已签' : '签到 +' + pointsInfo.reward}} ›</text>
-  </view>
-
-  <view wx:if="{{userError}}" class="inline-error" bindtap="retryLoad" hover-class="fb-tap-card">
-    <text>{{userError}}</text>
-    <text class="inline-retry">重试</text>
-  </view>
-
-  <!-- My Content Bento Grid -->
-  <include src="/templates/entry-status.wxml" />
-  <view wx:if="{{hasRecordEntries}}" class="section-head entry-fade">
-    <text class="section-title">我的记录</text>
-    <include src="/templates/new-year-ram.wxml" />
-    <view wx:if="{{active && festivalId}}" class="festival-scene">
-      <fb-festival theme="{{festivalId}}" kind="scene" tab="{{2}}" motion="{{festivalMotion}}" />
-    </view>
-    <text class="section-note">战绩、组局、人情与笔记都在这里</text>
-  </view>
-
-  <view wx:if="{{hasRecordEntries}}" class="content-bento {{isLoggedIn ? 'content-bento-member' : ''}}">
-    <block wx:if="{{(featureEntries.gameHistory && featureEntries.gameHistory !== 'hidden')}}">
-      <view wx:if="{{isLoggedIn}}" class="profile-bento-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <view wx:if="{{isLoggedIn}}" class="profile-card history-entry-card fb-card" bindtap="openHistory" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="查看最近战绩，牌局与游戏">
-          <view class="bento-copy">
-            <text class="history-entry-title">最近战绩</text>
-            <text class="history-entry-desc">{{featureEntries.gameHistory === 'maintenance' ? '维护中，稍后再试' : '牌局与游戏'}}</text>
+        <view class="topbar brand-group">
+          <view class="fb-brand-lockup">
+            <image class="fb-brand-icon" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
+            <text class="fb-brand">你的功能盒</text>
           </view>
-          <fb-asset class="bento-art bento-art-img" src="illustrations/history-entry.png" mode="aspectFit" aria-hidden="true" />
+          <fb-festival wx:if="{{festivalId}}" kind="badge" theme="{{festivalId}}" />
+          <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
         </view>
       </view>
-    </block>
 
-    <view wx:if="{{(featureEntries.memes && featureEntries.memes !== 'hidden')}}" class="profile-bento-slot fb-snow-host">
-      <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-      <view class="profile-card meme-entry-card fb-card" bindtap="openMemeFavorites" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="查看我的藏图">
-        <view class="bento-copy">
-          <text class="history-entry-title">我的藏图</text>
-          <text class="history-entry-desc">{{featureEntries.memes === 'maintenance' ? '维护中，稍后再试' : '收藏的表情包合集'}}</text>
+      <view class="fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+        <view class="account-card fb-card">
+          <view class="identity-area">
+            <block wx:if="{{roleTheme}}">
+              <image class="role-portrait role-portrait-placeholder" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
+              <fb-role-hd class="role-portrait" art="{{roleTheme.key}}-profile" />
+            </block>
+            <view wx:if="{{isLoggedIn}}" class="identity-card" bindtap="openSettings" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="账号设置">
+              <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
+              <fb-asset wx:elif="{{avatarPresetKey}}" class="avatar" src="{{avatarPresetKey}}" fallback="" mode="aspectFill">
+                <view class="avatar-fallback preset-initial">{{initial}}</view>
+              </fb-asset>
+              <view wx:else class="avatar avatar-fallback">{{initial}}</view>
+              <view class="identity-copy">
+                <text class="identity-name">{{displayName}}</text>
+                <text wx:if="{{maskedUsername}}" class="identity-meta">{{maskedUsername}}</text>
+              </view>
+              <view class="identity-edit-chip">账号设置<view class="chevron"></view></view>
+            </view>
+            <view wx:else class="guest-card" bindtap="openAuth" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="登录或注册你的功能盒">
+              <view class="guest-identity">
+                <view class="avatar avatar-fallback">游</view>
+                <view class="guest-copy">
+                  <text class="guest-title">游客模式</text>
+                  <text class="guest-desc">登录后同步战绩与笔记</text>
+                </view>
+              </view>
+              <view class="guest-cta">去登录 ›</view>
+            </view>
+          </view>
+          <view class="points-row" role="button" bindtap="openPoints" hover-class="fb-tap-row">
+            <text class="points-star" aria-hidden="true">★</text>
+            <text>积分中心</text>
+            <text class="points-value" wx:if="{{isLoggedIn && pointsInfo}}">{{pointsInfo.balance}} 积分</text>
+            <view class="points-go">
+              <text>{{!isLoggedIn ? '登录签到' : !pointsInfo ? '签到领积分' : pointsInfo.signed ? '今日已签' : '去签到 +' + pointsInfo.reward}}</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
         </view>
-        <fb-asset class="bento-art bento-art-img" src="illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
+      </view>
+
+      <view wx:if="{{userError}}" class="inline-error" bindtap="retryLoad" hover-class="fb-tap-card">
+        <text>{{userError}}</text><text class="inline-retry">重试</text>
+      </view>
+      <view wx:if="{{entryState === 'loading'}}" class="entry-skeleton" role="status" aria-label="正在加载功能入口">
+        <view class="entry-ghost entry-group-ghost"></view>
+        <view class="entry-ghost record-ghost"></view>
+      </view>
+      <view wx:elif="{{entryState === 'failed'}}" class="entry-unavailable" role="alert">
+        <text>功能入口加载失败</text>
+        <button class="entry-retry" hover-class="fb-tap-btn" bindtap="retryEntries">重新加载</button>
+      </view>
+      <block wx:elif="{{hasRecordEntries}}">
+        <view class="section-head">
+          <text class="section-title">我的记录</text>
+          <include src="/templates/new-year-ram.wxml" />
+          <view wx:if="{{active && festivalId}}" class="festival-scene">
+            <fb-festival theme="{{festivalId}}" kind="scene" tab="{{2}}" motion="{{festivalMotion}}" />
+          </view>
+          <view class="view-all" bindtap="openRecords" hover-class="fb-tap-btn" role="button">全部记录<view class="chevron"></view></view>
+        </view>
+        <view wx:if="{{quickRecords.length}}" class="quick-records fb-card fb-snow-host">
+          <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
+          <view wx:for="{{quickRecords}}" wx:key="id" class="quick-item" data-id="{{item.id}}" bindtap="tapRecord" hover-class="fb-tap-card" role="button" aria-label="{{item.title + '，' + item.desc}}">
+            <fb-asset class="quick-img {{item.id === 'memes' ? 'meme-img' : ''}}" src="{{item.icon}}" fallback="" mode="aspectFit" aria-hidden="true">
+              <view class="record-fallback">{{item.fallback}}</view>
+            </fb-asset>
+            <text class="quick-title">{{item.title}}</text>
+            <text wx:if="{{item.status === 'maintenance'}}" class="maintenance">维护中</text>
+          </view>
+        </view>
+      </block>
+
+      <view class="section-head"><text class="section-title">服务与支持</text></view>
+      <view class="fb-snow-host">
+        <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+        <view class="service-list fb-card">
+          <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
+          <view class="service-row" bindtap="openInteractions" hover-class="fb-tap-row" role="button">
+            <text class="service-row-title">交互偏好</text>
+            <text class="service-value">{{themeSummaryLabel ? themeSummaryLabel + ' · ' : ''}}{{motionLabel === '已关闭' ? '动效已关闭' : motionLabel + '动效'}}</text>
+            <view class="chevron"></view>
+          </view>
+          <view wx:if="{{showWorkbench}}" class="service-row" bindtap="openWorkbench" hover-class="fb-tap-row" role="button">
+            <text class="service-row-title">管理工作台</text><view class="chevron"></view>
+          </view>
+          <view wx:if="{{featureEntries.feedback === 'visible' || featureEntries.feedback === 'maintenance'}}" class="service-row" bindtap="openFeedback" hover-class="fb-tap-row" role="button">
+            <text class="service-row-title">功能反馈</text>
+            <text wx:if="{{featureEntries.feedback === 'maintenance'}}" class="service-value">维护中，稍后再试</text>
+            <view class="chevron"></view>
+          </view>
+          <view class="service-row" bindtap="openAbout" hover-class="fb-tap-row" role="button">
+            <text class="service-row-title">关于功能盒</text><text class="service-value">协议与隐私</text>
+            <view class="chevron"></view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{!showWorkbench}}" class="profile-footer" aria-hidden="true">
+        <view class="footer-dot"></view><text>你的功能盒 · 相聚记分，日常顺手。</text>
       </view>
     </view>
+  </scroll-view>
 
-    <view wx:if="{{(discoverEntries.meetups && discoverEntries.meetups !== 'hidden')}}" class="profile-bento-slot fb-snow-host">
-      <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-      <view class="profile-card meetup-entry-card fb-card" bindtap="openMeetups" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="查看我的组局">
-        <view class="bento-copy">
-          <text class="history-entry-title">我的组局</text>
-          <text class="history-entry-desc">{{discoverEntries.meetups === 'maintenance' ? '维护中，稍后再试' : (isLoggedIn ? '发起与报名的聚会' : '登录后同步组局')}}</text>
-        </view>
-        <fb-asset class="bento-art bento-art-img" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+  <view wx:if="{{profileSheet}}" class="profile-overlay">
+    <view class="sheet-mask" catchtap="closeSheet" catchtouchmove="noop"></view>
+    <view class="profile-sheet sheet-{{profileSheet}}" role="dialog" aria-label="{{profileSheet === 'about' ? '关于功能盒' : profileSheet === 'edit' ? '编辑常用' : '全部记录'}}">
+      <view class="sheet-head">
+        <text class="sheet-title">{{profileSheet === 'about' ? '关于功能盒' : profileSheet === 'edit' ? '编辑常用' : '全部记录'}}</text>
+        <view wx:if="{{profileSheet === 'edit'}}" class="sheet-action" bindtap="openRecords" hover-class="fb-tap-btn" role="button">取消</view>
+        <block wx:else>
+          <view wx:if="{{profileSheet === 'all'}}" class="sheet-action" bindtap="editRecords" hover-class="fb-tap-btn" role="button">编辑常用</view>
+          <view class="sheet-close" bindtap="closeSheet" hover-class="fb-tap-btn" role="button" aria-label="关闭"><view class="close-mark"></view></view>
+        </block>
       </view>
+
+      <block wx:if="{{profileSheet === 'about'}}">
+        <view class="about-id">
+          <view class="about-logo" aria-hidden="true"><fb-asset class="about-cover" src="share/share-home.jpg" fallback="" /></view>
+          <text class="about-name">你的功能盒</text>
+          <text class="about-version">当前版本 · {{versionLabel}}</text>
+        </view>
+        <view class="service-list fb-card">
+          <view class="service-row" data-type="terms" bindtap="openLegal" hover-class="fb-tap-row" role="button">
+            <text class="service-row-title">用户协议</text><view class="chevron"></view>
+          </view>
+          <view class="service-row" data-type="privacy" bindtap="openLegal" hover-class="fb-tap-row" role="button">
+            <text class="service-row-title">隐私政策</text><view class="chevron"></view>
+          </view>
+        </view>
+      </block>
+      <block wx:else>
+        <view wx:if="{{profileSheet === 'edit'}}" class="sheet-hint">
+          <text>按选择顺序显示，最多 {{recordLimit}} 项</text>
+          <text>{{draftIds.length}} / {{recordLimit}}</text>
+        </view>
+        <scroll-view class="records-scroll fb-card" scroll-y enhanced show-scrollbar="{{false}}" style="height: {{recordEntries.length * (profileSheet === 'edit' ? 129 : 144) + 2}}rpx">
+          <view class="record-list">
+            <view wx:for="{{recordEntries}}" wx:key="id" class="record-row" data-id="{{item.id}}" bindtap="tapRecord" hover-class="fb-tap-row" role="button" aria-label="{{item.title + '，' + item.desc + (profileSheet === 'edit' ? (item.order ? '，已选第' + item.order + '项' : '，未选择') : '')}}">
+              <fb-asset class="record-img {{item.id === 'memes' ? 'meme-img' : ''}}" src="{{item.icon}}" fallback="" mode="aspectFit" aria-hidden="true">
+                <view class="record-fallback">{{item.fallback}}</view>
+              </fb-asset>
+              <view class="record-copy">
+                <text class="record-title">{{item.title}}</text><text class="record-desc">{{item.desc}}</text>
+              </view>
+              <view wx:if="{{profileSheet === 'edit'}}" class="record-pick {{item.order ? 'picked' : ''}}">{{item.order || ''}}</view>
+              <view wx:else class="chevron"></view>
+            </view>
+          </view>
+        </scroll-view>
+        <button wx:if="{{profileSheet === 'edit'}}" class="sheet-done {{draftIds.length ? '' : 'sheet-done-disabled'}}" disabled="{{!draftIds.length}}" bindtap="saveRecords" hover-class="fb-tap-btn">完成</button>
+      </block>
     </view>
-
-    <view wx:if="{{(discoverEntries.giftLedger && discoverEntries.giftLedger !== 'hidden')}}" class="profile-bento-slot fb-snow-host">
-      <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-      <view class="profile-card gift-ledger-entry-card fb-card" bindtap="openGiftLedger" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="打开我的人情簿">
-        <view class="bento-copy">
-          <text class="history-entry-title">人情簿</text>
-          <text class="history-entry-desc">{{discoverEntries.giftLedger === 'maintenance' ? '维护中，稍后再试' : (isLoggedIn ? '往来礼金与待回礼' : '登录后同步往来')}}</text>
-        </view>
-        <fb-asset class="bento-art bento-art-img" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
-      </view>
-    </view>
-
-    <view wx:if="{{(featureEntries.notebook && featureEntries.notebook !== 'hidden')}}" class="profile-bento-slot fb-snow-host {{notebookWide ? 'bento-wide-slot' : ''}}">
-      <view class="fb-snow-cap {{notebookWide ? 'fb-snow-cap--wide-b' : 'fb-snow-cap--half-l'}}" aria-hidden="true"></view>
-      <view class="profile-card notebook-entry-card fb-card {{notebookWide ? 'bento-wide' : ''}}" bindtap="openNotebook" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="打开我的笔记本">
-        <view class="bento-copy">
-          <text class="history-entry-title">我的笔记本</text>
-          <text class="history-entry-desc">{{featureEntries.notebook === 'maintenance' ? '维护中，稍后再试' : (isLoggedIn ? '想法、清单与私密加密笔记' : '登录后多端同步你的笔记')}}</text>
-        </view>
-        <view class="bento-note-art" aria-hidden="true">
-          <template is="note-art" data="{{variant: 'sm'}}" />
-        </view>
-        <text wx:if="{{notebookWide}}" class="fb-arrow">›</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- Service & Support -->
-  <view class="section-head">
-    <text class="section-title">服务与支持</text>
-    <text class="section-note">遇到问题随时告诉我们</text>
-  </view>
-
-  <view wx:if="{{(featureEntries.feedback && featureEntries.feedback !== 'hidden')}}" class="profile-card feedback-card fb-card" bindtap="openFeedback" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100" role="button" aria-label="提交功能反馈">
-    <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <view class="feedback-copy">
-      <text class="feedback-title">功能反馈</text>
-      <text class="feedback-desc">{{featureEntries.feedback === 'maintenance' ? '维护中，稍后再试' : '上传截图，帮助我们把体验打磨更好'}}</text>
-    </view>
-    <fb-asset class="feedback-art feedback-art-img" src="illustrations/feedback-entry.png" mode="aspectFit" aria-hidden="true" />
-    <text class="fb-arrow">›</text>
-  </view>
-
-  <view class="service-list-wrap fb-snow-host">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <view class="service-list fb-card">
-      <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
-      <view class="service-row" bindtap="openInteractions" hover-class="fb-tap-row" role="button">
-        <view class="service-row-copy">
-          <text class="service-row-title">交互偏好</text>
-          <text class="service-row-desc">主题{{themeSummaryLabel ? ' · ' + themeSummaryLabel : ''}}　动效{{motionLabel ? ' · ' + motionLabel : ''}}</text>
-        </view>
-        <text class="service-row-arrow" aria-hidden="true">›</text>
-      </view>
-      <view wx:if="{{showWorkbench}}" class="service-row" bindtap="openWorkbench" hover-class="fb-tap-row" role="button">
-        <view class="service-row-copy">
-          <text class="service-row-title">管理工作台</text>
-          <text class="service-row-desc">管理小程序功能、默认主题与用户反馈</text>
-        </view>
-        <text class="service-row-arrow" aria-hidden="true">›</text>
-      </view>
-      <view wx:if="{{isLoggedIn}}" class="service-row" bindtap="openSettings" hover-class="fb-tap-row" role="button">
-        <view class="service-row-copy">
-          <text class="service-row-title">个人资料与账号</text>
-          <text class="service-row-desc">更换头像、昵称或退出登录</text>
-        </view>
-        <text class="service-row-arrow" aria-hidden="true">›</text>
-      </view>
-      <view class="service-row" data-type="terms" bindtap="openLegal" hover-class="fb-tap-row" role="button">
-        <text class="service-row-title">用户协议</text>
-        <text class="service-row-arrow" aria-hidden="true">›</text>
-      </view>
-      <view class="service-row" data-type="privacy" bindtap="openLegal" hover-class="fb-tap-row" role="button">
-        <text class="service-row-title">隐私政策</text>
-        <text class="service-row-arrow" aria-hidden="true">›</text>
-      </view>
-      <view class="service-row">
-        <text class="service-row-title">当前版本</text>
-        <text class="service-version">{{versionLabel}}</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="profile-footer" aria-hidden="true">
-    <view class="footer-dot" />
-    <text>你的功能盒 · 相聚记分，日常顺手。</text>
   </view>
 </view>
-</scroll-view>

@@ -143,6 +143,14 @@ button {
   left: -100%;
 }
 
+/* Center the two tiles in the small game icons. Leave the larger score card unchanged. */
+.art-sichuan .art-atlas {
+  width: 345%;
+  height: 230%;
+  left: -122.5%;
+  top: -15%;
+}
+
 .art-poker .art-atlas {
   top: -100%;
 }

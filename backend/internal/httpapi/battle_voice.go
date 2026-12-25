@@ -37,7 +37,7 @@ func (s *Server) claimVoiceGuide(w http.ResponseWriter, r *http.Request, actor, 
 
 func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor, code string, epoch int64, role roles.Role) {
 	seat, err := s.scoreService.BattleVoiceSeat(r.Context(), actor, code)
-	if err == nil && seat.Epoch != epoch {
+	if err == nil && (seat.Epoch != epoch || seat.Sichuan != (r.URL.Path == "/api/v1/miniprogram/sichuan")) {
 		err = score.ErrForbidden
 	}
 	if err != nil {
@@ -72,6 +72,9 @@ func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	feature := "three-card"
+	if g.Seat.Sichuan {
+		feature = "sichuan"
+	}
 	if g.Game != "" {
 		feature = g.Game
 	}
@@ -82,7 +85,9 @@ func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 		feature = "holdem"
 	}
 	f, err := s.authService.MiniAdmin().GetFeature(ctx, feature)
-	if err != nil || !f.Enabled || f.Maintenance || !f.Allows(g.Role) || !slices.Contains(f.VisiblePlacements, g.Placement) {
+	// A grant is bound to a live seat and epoch below. Entry visibility only
+	// governs new games, while audience restrictions still apply to this one.
+	if err != nil || !f.Allows(g.Role) || !slices.Contains(f.Placements, g.Placement) {
 		return false
 	}
 	if g.HoldemID != "" {

@@ -149,6 +149,38 @@ func validChatText(body string) bool {
 	return visible
 }
 
+var sichuanPhrases = [...]struct {
+	text    string
+	sticker int
+}{
+	{"巴适得板！", 6},
+	{"莫慌，慢慢打", 7},
+	{"换三张咯", 3},
+	{"定缺了哟", 4},
+	{"想摸个杠", 18},
+	{"自摸安逸", 16},
+	{"再来一盘", 1},
+	{"大胡一把", 9},
+	{"人齐了，开整！", 2},
+}
+
+func battleChatContent(c BattleCommand) (string, int, error) {
+	text := strings.TrimSpace(c.Text)
+	if c.Sichuan && c.PhraseID != 0 {
+		switch c.PhraseID {
+		case 1, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 22, 32, 33, 34:
+		default:
+			index := c.PhraseID - 201
+			if index < 0 || index >= len(sichuanPhrases) || text != "" || c.Sticker != 0 {
+				return "", 0, ErrInvalidInput
+			}
+			line := sichuanPhrases[index]
+			return line.text, line.sticker, nil
+		}
+	}
+	return chatContent(c.PhraseID, text, c.Sticker, false, false)
+}
+
 // Seat check, deduplication and catch-up share a transaction. Chat never writes
 // the game snapshot or its version, receipts, idle timer or turn deadline.
 func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleCommand) ([]BattleMessage, []string, error) {
@@ -156,7 +188,7 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 		return nil, nil, ErrInvalidInput
 	}
 	var err error
-	c.Text, c.Sticker, err = chatContent(c.PhraseID, strings.TrimSpace(c.Text), c.Sticker, false, false)
+	c.Text, c.Sticker, err = battleChatContent(c)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -166,9 +198,12 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	}
 	defer tx.Rollback()
 	now := s.now().UnixMilli()
-	table, err := activeBattleTable(ctx, tx, actor, c.Code, now, true)
+	table, err := activeBattleTable(ctx, tx, actor, c.Code, now, !c.FinishOnly)
 	if err != nil {
 		return nil, nil, err
+	}
+	if table.Sichuan != c.Sichuan {
+		return nil, nil, ErrForbidden
 	}
 	rows, changed, err := writeRoomChat(ctx, tx, "battle_chat", now, table.BattleVoiceSeat, len(table.actors), c)
 	if changed {

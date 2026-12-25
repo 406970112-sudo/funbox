@@ -4,6 +4,20 @@ const { catalog, defaults } = require("./template-contract");
 const { withPlacement } = require("./template-share");
 const { placementFor } = require("./page-entry");
 
+function hasGameSession(page, key) {
+  if (page.api?.current && !page.api.current()) return false;
+  const { mode, phase, scene } = page.data;
+  if (key === "game.zombie") return scene === "play" || scene === "result";
+  if (key === "game.gomoku" || key === "game.xiangqi") return phase === "playing" || phase === "result";
+  if (!["game.threeCard", "game.holdem", "game.sichuan"].includes(key)) return false;
+  const room = page.room;
+  if (room?.viewer) return false;
+  // Points matches detach the room before revealing the results. A table
+  // waiting for a replacement after a hand can still have scores to settle.
+  return mode === "matchResult" || mode === "table" || (mode === "final" && !!room) ||
+    (mode === "lobby" && (room?.completed > 0 || room?.records?.length > 0));
+}
+
 function project({ spec, cover, revision = 0 }) {
   const sections = {};
   const layout = spec.blocks.map((block, index) => {
@@ -21,10 +35,11 @@ function project({ spec, cover, revision = 0 }) {
 // check. A rejected deep link must not start a page's API calls or subscriptions.
 function withTemplate(key, controller) {
   const entry = catalog[key];
+  const game = key.startsWith("game.");
   if (!entry) throw Error("未注册模板 " + key);
   function setRunning(page, running) {
     page._tplRunning = running;
-    if (!key.startsWith("game.")) return;
+    if (!game) return;
     try {
       wx.setKeepScreenOn?.({ keepScreenOn: running, fail() {} });
     } catch {
@@ -54,6 +69,12 @@ function withTemplate(key, controller) {
   }
   function runtime(page) {
     return createRuntime(page, key, page._tplPlacement, {
+      inGame: game ? () => hasGameSession(page, key) : null,
+      resume() {
+        setRunning(page, true);
+        controller.onShow?.call(page);
+        ready(page);
+      },
       onClear(status, tplMessage) {
         const inactive = status === "checking" || status === "inactive";
         const patch = {};
@@ -99,14 +120,14 @@ function withTemplate(key, controller) {
       if (!this._tplRuntime) this._tplRuntime = runtime(this);
       return this.retryTemplate();
     },
-    retryTemplate() {
+    retryTemplate(error) {
       if (!this._tplVisible) return;
       if (entry.login && !entry.feature && !getAccessToken()) {
         this._tplRuntime.hide();
         this.setData({ tpl: null, tplMessage: "请先登录" });
         return login(this);
       }
-      return this._tplRuntime.show();
+      return this._tplRuntime.show(error);
     },
     onReady() {
       this._tplReadyDue = true;
@@ -116,6 +137,7 @@ function withTemplate(key, controller) {
       if (!this._tplVisible) return;
       this._tplVisible = false;
       if (this._tplRuntime) this._tplRuntime.hide();
+      pause(this);
     },
     onUnload() {
       this._tplDisposed = true;
@@ -132,6 +154,10 @@ function withTemplate(key, controller) {
       return controller[local.onTap].call(this, event);
     },
   };
+  if (game) {
+    host.canStartGame = function () { return this._tplRuntime.canStartGame(); };
+    host.finishGameSession = function () { this._tplRuntime.finishGameSession(); };
+  }
   for (const name of ["onPageScroll", "onReachBottom", "onShareAppMessage", "onShareTimeline", "onResize"]) {
     if (controller[name]) host[name] = function (...args) {
       if (this._tplRuntime && this._tplRuntime.live()) return controller[name].apply(this, args);

@@ -86,6 +86,7 @@ func TestHoldemHTTPAndMedia(t *testing.T) {
 	post("/holdem?placement=recent", "", guest, 200)
 	host := field(post(path, "", guest, 200), "key")
 	other := field(post(path, "", guest, 200), "key")
+	outsider := field(post(path, "", guest, 200), "key")
 	create := body{"action": "create", "password": "0039", "limit": 2, "cap": 20, "bigBlind": 2, "turnSeconds": 30, "name": "小满", "title": "周末好友局", "requestId": "host"}
 	t.Setenv("HOLDEM_DISABLE_CREATE", "1")
 	post(path, host, create, 503)
@@ -123,6 +124,10 @@ func TestHoldemHTTPAndMedia(t *testing.T) {
 	if err = sub.ReadJSON(&ev); err != nil || ev.Type != "holdem.updated" || ev.Data["roomId"] != room || len(ev.Data) != 2 {
 		t.Fatal("notification", ev, err)
 	}
+	enable(false, false, "home")
+	post(path, host, body{"action": "sync", "roomId": room}, 403)
+	post(path, other, body{"action": "ready", "roomId": room, "lobbyId": state.LobbyID, "version": state.Version, "yes": true, "requestId": "prepare"}, 403)
+	enable(true, false, "home")
 	state = play(other, body{"action": "ready", "roomId": room, "lobbyId": state.LobbyID, "version": state.Version, "yes": true, "requestId": "prepare"})
 	v = play(host, body{"action": "start", "roomId": room, "lobbyId": state.LobbyID, "version": state.Version, "requestId": "deal"})
 	if len(v.Hand.Mine.Hole) != 2 || len(v.Hand.Players[1].Hole) != 0 || v.Hand.Mine.TotalNet != 0 || v.Hand.Pot != 3 {
@@ -134,6 +139,9 @@ func TestHoldemHTTPAndMedia(t *testing.T) {
 	}
 	post(path, host, body{"action": "call", "roomId": room, "to": 2000}, 400)
 	post(path, host, body{"action": "sync", "roomId": room, "deck": []string{"As", "Ah"}}, 400)
+	enable(false, false, "home")
+	post(path, outsider, invitation, 403)
+	post(path, outsider, body{"action": "sync", "roomId": room}, 403)
 	t.Setenv("HOLDEM_DISABLE_TEXT", "1")
 	msg := body{"action": "chat", "roomId": room, "voiceEpoch": v.VoiceEpoch, "requestId": "greeting", "chatAfter": 0, "phraseId": 1}
 	m := play(other, msg)
@@ -196,6 +204,14 @@ func TestHoldemHTTPAndMedia(t *testing.T) {
 	if out.Phase != "handEnd" || play(key, action).Completed != 1 {
 		t.Fatal("duplicate result")
 	}
+	post(path, host, body{"action": "rematch", "roomId": room, "version": out.Version, "requestId": "again"}, 403)
+	enable(true, false, "home")
+	play(host, body{"action": "rematch", "roomId": room, "version": out.Version, "requestId": "vote"})
+	enable(true, true, "home")
+	out = play(other, body{"action": "sync", "roomId": room})
+	if out.Rematch != nil || out.Phase != "handEnd" || out.Completed != 1 || len(out.Members) != 2 {
+		t.Fatal("maintenance during a pending rematch did not restore settlement")
+	}
 	settled := play(host, body{"action": "settle", "roomId": room, "version": out.Version, "requestId": "settle"})
 	if settled.Final == nil || len(settled.Final.Rows) != 2 || settled.Final.Rows[0].TotalNet+settled.Final.Rows[1].TotalNet != 0 {
 		t.Fatal("statement")
@@ -206,8 +222,12 @@ func TestHoldemHTTPAndMedia(t *testing.T) {
 	}
 	post(path, host, voice, 403)
 	enable(true, true, "home")
-	post(path, host, body{"action": "sync", "roomId": room}, 503)
+	post(path, host, body{"action": "sync", "roomId": room}, 200)
+	post(path, host, create, 503)
 	post("/three-card?placement=home", "", guest, 200)
 	enable(false, false, "home")
-	post(path, other, body{"action": "statement", "roomId": room}, 403)
+	if v := play(other, body{"action": "statement", "roomId": room}); v.Statement == nil || len(v.Statement.Rows) != 2 {
+		t.Fatal("entry closure hid the final statement")
+	}
+	post(path, outsider, body{"action": "statement", "roomId": room}, 403)
 }

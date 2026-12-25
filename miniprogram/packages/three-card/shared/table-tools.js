@@ -6,6 +6,11 @@ const gateError = e => ["mini_feature_maintenance", "mini_feature_restricted", "
 const lobbyInvite = (r) =>
   r && r.me === 0 && !r.hand && !r.final && r.members.length < r.limit ? r.invite || "" : "";
 
+function needsOpenEntry(action, fields) {
+  return ["create", "join", "start", "rematch"].includes(action) ||
+    (fields.yes && ["ready", "readyNext", "respond", "waitReply"].includes(action));
+}
+
 const mediaMethods = {
   handleSeatAvatarError(event) {
     const { id, src, temp } = dataset(event);
@@ -94,7 +99,7 @@ function inviteMethods(invitePath) {
         this.setData({ qrImage: file });
       } catch (e) {
         if (!current()) return;
-        if (gateError(e)) return this.retryTemplate();
+        if (gateError(e)) return this.retryTemplate(e);
         this.useLocalCode();
       } finally {
         if (this.qrRequest === request) this.qrRequest = null;
@@ -122,4 +127,4 @@ function inviteMethods(invitePath) {
   };
 }
 
-module.exports = { lobbyInvite, mediaMethods, inviteMethods };
+module.exports = { lobbyInvite, mediaMethods, inviteMethods, needsOpenEntry };

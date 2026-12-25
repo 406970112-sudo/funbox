@@ -11,11 +11,21 @@ function pointsStatus(exit, reason) {
   return "积分赛 · " + (status || (reason === "idle" ? "自动结算" : "已结算"));
 }
 
-function battleDetails(details, reason) {
+function battleDetails(details, reason, sichuan) {
   const signed = value => (value > 0 ? "+" : "") + value;
   const pointsMatch = !!details.pointsMatch;
   const names = {};
-  const rows = details.rows.map(p => {
+  let rank = 0;
+  const rows = details.rows.map((p, i) => {
+    if (sichuan) {
+      // Normal tables are sorted by net score. Points matches rank by final balance.
+      if (pointsMatch) rank = p.rank;
+      else if (!i || details.rows[i - 1].net !== p.net) rank = i + 1;
+      return {
+        id: p.id, name: p.name, mine: p.id === details.memberId, count: p.count, wins: p.wins,
+        rank, netText: signed(p.net), amountText: rank === 1 ? "第 1 名 · 雀神" : "第 " + rank + " 名",
+      };
+    }
     names[p.id] = p.name;
     return {
       ...p, mine: p.id === details.memberId, netText: signed(p.net), bonusText: signed(p.bonus),
@@ -23,9 +33,10 @@ function battleDetails(details, reason) {
     };
   });
   const me = rows.find(p => p.mine);
-  if (pointsMatch) {
+  if (sichuan || pointsMatch) {
     return {
-      gameName: "炸金花", moves: [], ended: pointsStatus(details.exit, reason),
+      gameName: sichuan ? "四川麻将" : "炸金花", moves: [],
+      ended: pointsMatch ? pointsStatus(details.exit, reason) : reason === "idle" ? "自动结算" : "房主结算",
       reason: me.netText + " 分", hands: me.count, amountText: me.amountText,
       statement: { pointsMatch, exited: !!details.exit, completed: details.completed, excluded: details.excluded || 0, rows, transfers: [] },
     };
@@ -41,9 +52,10 @@ function battleDetails(details, reason) {
 }
 
 function gameDetails({ gameType, outcome, reason, details }) {
-  if (gameType === "three-card" && details?.rows?.some(p => p.id === details.memberId)) {
-    return battleDetails(details, reason);
+  if ((gameType === "three-card" || gameType === "sichuan") && details?.rows?.some(p => p.id === details.memberId)) {
+    return battleDetails(details, reason, gameType === "sichuan");
   }
+  if (gameType === "sichuan") return { gameName: "四川麻将", moves: [], reason: "" };
   if (gameType === "holdem" && details) {
     const net = Number(details.totalNet) || 0;
     return { gameName: "德州扑克", moves: [], holdemID: details.roomId, opponent: details.title,

@@ -150,6 +150,7 @@ func TestZombiePolicies(t *testing.T) {
 		t.Fatal(err)
 	}
 	dialZombie(t, server.URL, "from=recent", nil, 403)
+	dialZombie(t, server.URL, "from=recent", http.Header{"X-Zombie-Resume": {"1"}}, 403)
 	account := scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
 		"username": "13800138001", "password": "password-123", "displayName": "Host", "securityQuestion": "Question?", "securityAnswer": "Answer",
 	}, "", 201)
@@ -171,6 +172,100 @@ func TestZombiePolicies(t *testing.T) {
 		t.Fatal(err)
 	}
 	dialZombie(t, server.URL, "from=recent", auth, 503)
+}
+
+func TestZombieClosingEntryAllowsOnlyCurrentRun(t *testing.T) {
+	server, svc := battleTestServer(t)
+	dial := func() zombieClient { return dialZombie(t, server.URL, "from=home", nil, 101) }
+	host := dial()
+	host.send(map[string]any{"type": "create"})
+	invite := host.receive("welcome")["invite"]
+	guest := dial()
+	guest.send(map[string]any{"type": "join", "invite": invite})
+	token := guest.receive("welcome")["token"]
+	host.receive("presence")
+	start := map[string]any{"type": "frame", "data": map[string]any{"id": 11, "config": map[string]any{}}}
+	host.send(start)
+	guest.receive("frame")
+	waiting := dial()
+	waiting.send(map[string]any{"type": "create"})
+	wait := waiting.receive("welcome")
+	settings := miniadmin.FeatureSettings{Enabled: true, Maintenance: true, Audience: "all", VisiblePlacements: []string{"home"}}
+	if _, err := svc.MiniAdmin().UpdateFeature(context.Background(), "zombie", "operator", 0, settings); err != nil {
+		t.Fatal(err)
+	}
+	dialZombie(t, server.URL, "from=home", nil, 503)
+	resume := func() zombieClient {
+		return dialZombie(t, server.URL, "from=home", http.Header{"X-Zombie-Resume": {"1"}}, 101)
+	}
+	for _, msg := range []map[string]any{
+		{"type": "create"}, {"type": "join", "invite": wait["invite"]},
+		{"type": "resume", "token": invite}, {"type": "resume", "token": wait["token"]},
+	} {
+		denied := resume()
+		denied.send(msg)
+		denied.receive("error")
+	}
+	rejoin := func() {
+		guest.Close()
+		if host.receive("presence")["paired"] != false {
+			t.Fatal("guest still paired")
+		}
+		guest = resume()
+		guest.send(map[string]any{"type": "resume", "token": token, "invite": invite})
+		guest.receive("welcome")
+		host.receive("presence")
+	}
+	rejoin()
+	// The initial configuration may be repeated until the peer acknowledges it.
+	host.send(start)
+	guest.receive("frame")
+	end := map[string]any{"type": "frame", "data": map[string]any{"id": 11, "end": true}}
+	host.send(end)
+	guest.receive("frame")
+	rejoin()
+	host.send(end)
+	guest.receive("frame")
+	guest.send(map[string]any{"type": "action", "data": map[string]int{"id": 11, "tick": 40}})
+	host.receive("action")
+	host.send(map[string]any{"type": "frame", "data": map[string]any{"id": 12, "config": map[string]any{}}})
+	host.receive("error")
+}
+
+func TestZombieSweepKeepsRunAndResultButEnforcesAudience(t *testing.T) {
+	h := newZombieHub()
+	host := &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}
+	seat, err := h.attach(host, zombieHello{Type: "create"}, "home", "", "", false)
+	if err != "" {
+		t.Fatal(err)
+	}
+	guest := &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}
+	if _, err := h.attach(guest, zombieHello{Type: "join", Invite: seat.room.invite}, "home", "", "", false); err != "" {
+		t.Fatal(err)
+	}
+	id := uint32(0)
+	h.observeFrame(seat.room, zombieVoiceFrame{ID: &id, Config: &struct{}{}})
+	h.sweep(time.Now(), nil)
+	if len(h.rooms) != 1 {
+		t.Fatal("feature lookup failure evicted an active room")
+	}
+	f := miniadmin.Feature{FeatureSettings: miniadmin.FeatureSettings{Audience: "all"}}
+	h.sweep(time.Now(), &f)
+	if len(h.rooms) != 1 {
+		t.Fatal("disabling the entry interrupted an active run")
+	}
+	h.observeFrame(seat.room, zombieVoiceFrame{ID: &id, End: true})
+	f.Enabled = true
+	f.VisiblePlacements = []string{"discover"}
+	h.sweep(time.Now(), &f)
+	if len(h.rooms) != 1 {
+		t.Fatal("hiding the entry interrupted the final acknowledgement")
+	}
+	f.Audience = "signed_in"
+	h.sweep(time.Now(), &f)
+	if len(h.tokens) != 0 {
+		t.Fatal("guest retained access after audience change")
+	}
 }
 
 func TestZombieMessageLimits(t *testing.T) {
@@ -210,7 +305,7 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 	h := newZombieHub()
 	peer := func() *zombiePeer { return &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)} }
 	create := func() *zombieSeat {
-		seat, err := h.attach(peer(), zombieHello{Type: "create"}, "home", "", "")
+		seat, err := h.attach(peer(), zombieHello{Type: "create"}, "home", "", "", false)
 		if err != "" {
 			t.Fatal(err)
 		}
@@ -223,7 +318,7 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			guest, _ := h.attach(peer(), zombieHello{Type: "join", Invite: host.room.invite}, "home", "", "")
+			guest, _ := h.attach(peer(), zombieHello{Type: "join", Invite: host.room.invite}, "home", "", "", false)
 			if guest != nil {
 				claimed <- guest
 			}
@@ -236,22 +331,22 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 	guest := <-claimed
 	h.detach(guest, guest.peer)
 	f := miniadmin.Feature{FeatureSettings: miniadmin.FeatureSettings{Enabled: true, Audience: "all", VisiblePlacements: []string{"home"}}}
-	h.sweep(guest.offline.Add(zombieGrace-time.Second), f)
+	h.sweep(guest.offline.Add(zombieGrace-time.Second), &f)
 	if len(h.rooms) != 1 {
 		t.Fatal("grace period ended too soon")
 	}
-	h.sweep(guest.offline.Add(zombieGrace), f)
+	h.sweep(guest.offline.Add(zombieGrace), &f)
 	if len(h.rooms) != 0 || len(h.tokens) != 0 {
 		t.Fatal("abandoned seat kept room alive")
 	}
 	idle := create()
-	h.sweep(idle.room.active.Add(zombieIdle), f)
+	h.sweep(idle.room.active.Add(zombieIdle), nil)
 	if len(h.rooms) != 0 {
 		t.Fatal("idle room retained")
 	}
 	create()
 	f.Maintenance = true
-	h.sweep(time.Now(), f)
+	h.sweep(time.Now(), &f)
 	if len(h.rooms) != 0 || len(h.tokens) != 0 {
 		t.Fatal("live access revocation failed")
 	}

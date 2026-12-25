@@ -33,9 +33,13 @@ func (h *zombieHub) observeFrame(r *zombieRoom, f zombieVoiceFrame) {
 	if f.End && r.playing && *f.ID == r.runID {
 		h.revokeVoice(r)
 		r.playing = false
+		// The final frame or its acknowledgement may need retransmission
+		// after reconnecting, even though voice is already closed.
+		r.settled = true
 	} else if !f.End && f.Config != nil && (!r.playing || r.runID != *f.ID) {
 		h.revokeVoice(r)
 		r.playing = true
+		r.settled = false
 		r.runID = *f.ID
 	}
 }

@@ -160,13 +160,14 @@ test("home custom pinned tools persist cleanly, respect max-4 cap, and filter hi
   assert.deepEqual(discoverEntries.getHomePinnedTools(), []);
 });
 
-test("profile integrates meetups and gift ledger entries and balances notebook wide parity", () => {
+test("profile keeps meetups and gift ledger in all records and shows different guest shortcuts", () => {
   const routes = [];
   let token = "";
   const file = path.resolve(__dirname, "../pages/profile/panel.js");
   let def;
   vm.runInNewContext(fs.readFileSync(file, "utf8"), {
     require(name) {
+      if (name === "./records") return require("../pages/profile/records");
       if (name.endsWith("/page-entry")) return require("../utils/page-entry");
       if (name.endsWith("/template-host")) return require("./helpers/native-controller.cjs");
       if (name.includes("tab-panel")) return {};
@@ -198,9 +199,9 @@ test("profile integrates meetups and gift ledger entries and balances notebook w
 
   const page = { ...def, data: { ...def.data }, setData(p) { Object.assign(this.data, p); } };
   page.retryEntries();
-  // Guest sees 4 cards (memes + meetups + giftLedger + notebook) -> even -> notebookWide is false.
   assert.equal(page.data.hasRecordEntries, true);
-  assert.equal(page.data.notebookWide, false);
+  assert.deepEqual(page.data.recordEntries.map(item => item.id), ["memes", "meetups", "giftLedger", "notebook"]);
+  assert.deepEqual(page.data.quickRecords.map(item => item.id), ["memes", "meetups", "notebook"]);
 
   page.openGiftLedger();
   page.openMeetups();
@@ -209,10 +210,10 @@ test("profile integrates meetups and gift ledger entries and balances notebook w
     "/packages/meetups/list/index",
   ]);
 
-  // Logged in sees 5 cards (history + memes + meetups + giftLedger + notebook) -> odd -> notebookWide is true.
   token = "acc-token";
   page.applyUser({ id: "u1", displayName: "测试" });
-  assert.equal(page.data.notebookWide, true);
+  assert.equal(page.data.recordEntries.length, 5);
+  assert.deepEqual(page.data.quickRecords.map(item => item.id), ["gameHistory", "memes", "notebook"]);
   page.openGiftLedger();
   assert.equal(routes.at(-1), "/packages/gift-ledger/index");
 });

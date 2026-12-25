@@ -1,0 +1,23 @@
+<wxs module="tiles" src="./tiles.wxs"/>
+<template name="sc-tile">
+  <template is="sc-piece" data="{{tile:tiles.face(n, pose, back, marked, cast), marked:marked, cast:cast}}"/>
+</template>
+<template name="sc-piece">
+  <view class="sc-tile sc-tile-{{tile.pose}} sc-tint-{{tile.tint}} {{marked ? 'sc-marked' : ''}} {{cast ? 'sc-cast' : ''}}" aria-role="img" aria-label="{{tile.label}}">
+    <view wx:for="{{tile.frames}}" wx:key="body" class="sc-layer" style="animation-delay:{{item.delay}}ms">
+      <fb-asset src="{{item.body}}" class="sc-body" mode="scaleToFill" fallback="">
+        <block wx:if="{{tile.sideRack.length}}">
+          <view wx:for="{{tile.sideRack}}" wx:for-item="card" wx:key="left" class="sc-side-back"
+            style="left:{{card.left}}%;top:{{card.top}}%"></view>
+        </block>
+        <view wx:else class="sc-shell {{item.ink ? '' : 'sc-back'}}"></view>
+      </fb-asset>
+      <fb-asset wx:if="{{item.ink}}" class="sc-ink" src="{{item.ink}}" fallback="" mode="scaleToFill"
+        style="left:-{{tile.x}}%;top:-{{tile.y}}%">
+        <view class="sc-type sc-suit-{{tile.row}}" style="left:{{tile.x / 9}}%;top:{{tile.y / 3}}%">
+          <text>{{tile.rank}}</text><text>{{tile.suit}}</text>
+        </view>
+      </fb-asset>
+    </view>
+  </view>
+</template>

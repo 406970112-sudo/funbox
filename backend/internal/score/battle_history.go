@@ -42,7 +42,7 @@ func expireBattleRooms(ctx context.Context, tx *sql.Tx, now int64) error {
 		}
 		r.IdleUntil = deadline
 		if deadline > now {
-			changed, err := r.advanceDeadlines(now)
+			changed, err := r.advanceDeadlines(ctx, tx, now)
 			if err != nil {
 				return err
 			}
@@ -67,9 +67,20 @@ func (r *battleRoom) closeIdle(ctx context.Context, tx *sql.Tx) error {
 	// Points invitations bind the confirmed players even across downtime.
 	// Ordinary rematches still stop at the last completed hand.
 	if r.Hand != nil && (r.Hand.Turn >= 0 || r.Match != nil && r.Continue.expired(at)) {
-		if _, err := r.advanceDeadlines(at); err != nil {
+		if _, err := r.advanceDeadlines(ctx, tx, at); err != nil {
 			return err
 		}
+	}
+	// After the room expires nobody can respond. Finish the committed deal
+	// with the same timeout choices as normal trustee play before settlement.
+	if d := r.Mahjong; d != nil && !d.Hand.Done {
+		for steps := 0; !d.Hand.Done && steps < 512; steps++ {
+			d.Hand.timeout(d.Hand.Deadline)
+		}
+		if !d.Hand.Done {
+			return ErrInvalidState
+		}
+		r.syncSichuan(at)
 	}
 	if len(r.Records) == 0 {
 		// Keep the expired deadline so code lookups still return not found.
@@ -191,7 +202,7 @@ func (r *battleRoom) saveHistory(ctx context.Context, tx *sql.Tx) error {
 		if err != nil {
 			return err
 		}
-		if err := saveGameResult(ctx, tx, user, GameResult{GameType: "three-card", Opponent: r.Title, Outcome: outcome,
+		if err := saveGameResult(ctx, tx, user, GameResult{GameType: r.gameKey(), Opponent: r.Title, Outcome: outcome,
 			Reason: f.Reason, FinishedAt: f.SettledAt, DurationMS: duration, Details: raw}); err != nil {
 			return err
 		}

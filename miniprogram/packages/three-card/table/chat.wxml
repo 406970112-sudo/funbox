@@ -72,7 +72,7 @@
       <view class="chat-typing-context" bindtap="chatHistoryTap">
         <view class="chat-typing-pulse">
           <include src="./chat-turn.wxml"/>
-          <text wx:if="{{!chatPulse.lobby && !chatPulse.myTurn}}" class="chat-typing-pot">{{talkGame ? (squad ? '' : '第 ' + chatPulse.handNumber + ' 手') : '底池 ' + chatPulse.pot}}</text>
+          <text wx:if="{{!chatPulse.lobby && !chatPulse.myTurn}}" class="chat-typing-pot">{{sichuan ? '余牌 ' + table.remaining + ' 张' : talkGame ? (squad ? '' : '第 ' + chatPulse.handNumber + ' 手') : '底池 ' + chatPulse.pot}}</text>
           <button wx:if="{{!talkGame && chatPulse.myTurn && left !== 0}}" class="chat-pulse-btn chat-pulse-go" catchtap="dismissTableChat">回牌桌 ›</button>
           <button wx:if="{{talkGame && chatPulse.myTurn && left !== 0}}" class="chat-pulse-btn chat-pulse-go" catchtap="dismissTableChat">回棋盘 ›</button>
           <button wx:if="{{!chatPulse.lobby}}" class="chat-pulse-btn chat-glance-btn" catchtap="noop" bindtouchstart="glanceTable"

@@ -15,6 +15,8 @@
 .icon,.video-coin{display:block;width:56rpx;height:56rpx;flex:none;font-size:56rpx}
 .room .icon,.hint .icon{width:44rpx;height:44rpx}
 .large .icon{width:90rpx;height:90rpx}
+.mahjong-art{position:relative;overflow:hidden}
+.mahjong-atlas{position:absolute;left:-122.5%;top:-15%;width:345%;height:230%}
 .info{padding:24rpx 0;border-bottom:1rpx solid #ebeff5;font-weight:600}
 .info .grow{font-weight:400;color:#627089}
 .coin{display:block;width:38rpx;height:38rpx}

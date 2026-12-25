@@ -202,7 +202,7 @@ func (r *battleRoom) saveMatch(ctx context.Context, tx *sql.Tx, now int64) error
 	if r.Match == nil {
 		return nil
 	}
-	if r.Final == nil && r.Match.Completed > 0 && r.Match.over() {
+	if r.Final == nil && r.Match.Completed > 0 && r.matchComplete() {
 		if err := r.settle(1, now, "points"); err != nil {
 			return err
 		}
@@ -219,7 +219,7 @@ func (r *battleRoom) saveMatch(ctx context.Context, tx *sql.Tx, now int64) error
 			seats[id] = matchSeat{actor, p.BattleSeat}
 		}
 	}
-	if err := r.Match.persist(ctx, tx, r.ChatID, "three-card", seats, r.Closed || r.Final != nil, now); err != nil {
+	if err := r.Match.persist(ctx, tx, r.ChatID, r.gameKey(), seats, r.Closed || r.Final != nil, now); err != nil {
 		return err
 	}
 	r.Exits.freeze(r.Match)

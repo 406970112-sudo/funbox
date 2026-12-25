@@ -24,20 +24,8 @@ function placementFor(entry, options, source) {
     }
     return ["score.mahjong", "score.general", "score.poker"].includes(origin) ? "score" : "home";
   }
-  if (entry.key === "game.xiangqi" && (options.invite || options.scene)) {
-    const link = require("./xiangqi-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  if (entry.key === "game.gomoku" && (options.invite || options.scene)) {
-    const link = require("./gomoku-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  if (entry.key === "game.holdem" && (options.invite || options.scene)) {
-    const link = require("./holdem-link").inviteFrom(options.invite || options.scene);
-    if (link) return link.from;
-  }
-  if (entry.key === "game.threeCard" && (options.invite || options.scene)) {
-    const link = require("./battle-link").inviteFrom(options.invite || options.scene);
+  if (options.invite || options.scene) {
+    const link = require("./battle-links").byPage.get(entry.key)?.inviteFrom(options.invite || options.scene);
     if (link) return link.from;
   }
   if (entry.feature && !entry.embedded && options.from !== undefined && !entry.positions.includes(options.from)) return "";

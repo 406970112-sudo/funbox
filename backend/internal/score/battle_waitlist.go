@@ -150,6 +150,9 @@ func (r *battleRoom) tryRematch(now int64) error {
 	if len(v.Yes) != len(r.Members) || (len(v.Accepted) != len(v.Invited) && !v.expired(now)) {
 		return nil
 	}
+	if r.Rules != nil {
+		return r.dealSichuan(now)
+	}
 	// Read readiness at deal time, including changes during the vote.
 	admit := slices.Clone(v.Accepted)
 	for _, w := range r.Watchers {

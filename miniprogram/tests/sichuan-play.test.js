@@ -1,0 +1,192 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("./helpers/native-controller.cjs");
+const {
+  decision,
+  roomView,
+  initialRules,
+  statement,
+  suggestedIndices,
+  lastDeal,
+} = require("../packages/three-card/sichuan/view");
+const { choicesFor, picker, phraseAt } = require("../packages/three-card/table/chat-choices");
+
+function page() {
+  const key = require.resolve("../packages/three-card/sichuan/index");
+  global.wx = {
+    getStorageSync() {
+      return "";
+    },
+    setStorageSync() {},
+    showToast() {},
+    getWindowInfo() {
+      return { windowWidth: 390, windowHeight: 760 };
+    },
+  };
+  let p;
+  global.Page = (def) => {
+    p = def;
+  };
+  delete require.cache[key];
+  require(key);
+  p.setData = function (patch, done) {
+    Object.assign(this.data, patch);
+    done?.();
+  };
+  p.onLoad({});
+  p.active = true;
+  p.live = () => true;
+  p.api = { storage: "test" };
+  return p;
+}
+
+const people = ["小满", "小林", "阿明", "花花"].map((name, i) => ({ id: i + 1, name, ready: true }));
+function deal() {
+  return {
+    me: 1,
+    members: people,
+    title: "川麻",
+    code: "123456",
+    version: 4,
+    now: 1000,
+    records: [],
+    rules: initialRules,
+    hand: { turn: 1, number: 1, players: people },
+    table: {
+      players: people.map(() => ({ count: 4, lack: 0 })),
+      hand: [2, 2, 13, 13],
+      turn: 1,
+      number: 1,
+      net: [0, 0, 0, 0],
+      phase: "discard",
+      actions: ["discard"],
+      actionId: 1010,
+      deadline: 31000,
+      drawn: 13,
+      suggest: [2],
+    },
+  };
+}
+const evt = (data) => ({ currentTarget: { dataset: data } });
+test("同花色换三张保留重复牌，定缺后先打缺门，过期动作不能串到下一轮", () => {
+  const p = page(),
+    r = (p.room = deal());
+  Object.assign(p.data, decision(r, []));
+  assert.deepEqual(suggestedIndices([1, 2, 2, 2, 9], [2, 2, 2]), [1, 2, 3]);
+  const moves = [];
+  p.pick = [];
+  p.move = (op, tiles) => moves.push([op, tiles]);
+  p.selectTile(3, true);
+  assert.deepEqual(moves, []);
+  p.selectTile(0, false);
+  p.operate(evt({ op: "discard", step: 1009 }));
+  assert.deepEqual(moves, []);
+  p.selectTile(0, false);
+  assert.deepEqual(moves, [["discard", [2]]]);
+  Object.assign(r.table, { phase: "swap", actions: ["exchange"], hand: [1, 2, 3, 11, 12, 13] });
+  p.choose([]);
+  [0, 1, 3, 2].forEach((i) => p.selectTile(i, false));
+  p.operate(evt({ op: "exchange", step: 1010 }));
+  assert.deepEqual(moves[1], ["exchange", [1, 2, 3]]);
+});
+
+test("可胡时过牌必须再确认一次，防止误触", () => {
+  const p = page(),
+    r = (p.room = deal());
+  Object.assign(r.table, { phase: "hu", actions: ["win", "pass"], win: { gain: 4, fan: 2, text: "门清" } });
+  p.choose([]);
+  let sent = false;
+  p.move = (op) => {
+    sent = op;
+  };
+  const e = evt({ op: "pass", step: 1010 });
+  p.operate(e);
+  assert.equal(sent, false);
+  assert.equal(p.data.sheet, "skip");
+  p.operate(e);
+  assert.equal(sent, "pass");
+});
+
+test("积分赛自动结束后仍能原桌亮牌、看明细，点总结算无需再发请求", () => {
+  const p = page(),
+    r = (p.room = deal());
+  const net = [6, -2, -2, -2];
+  const players = people.map((a, i) => ({ ...a, net: net[i], won: !i }));
+  const result = {
+    ...r.table,
+    hand: [],
+    phase: "done",
+    done: true,
+    net,
+    actions: [],
+    turn: -1,
+    reason: "牌墙已空",
+    players: r.table.players.map((a, i) => ({ ...a, hand: [i + 1, 13, 14, 15] })),
+    log: [{ kind: "hu", from: 1, to: 0, n: 3, amount: 2 }],
+  };
+  const match = {
+    done: true,
+    completed: 1,
+    players: Object.fromEntries(players.map((a) => [a.id, { ...a, balance: 10 + a.net }])),
+  };
+  const finished = {
+    ...r,
+    match,
+    matchId: 2,
+    version: 5,
+    members: null,
+    me: -1,
+    hand: null,
+    table: null,
+    records: [{ number: 1, players, result }],
+  };
+  assert.equal(lastDeal(finished, result), null);
+  assert.equal(roomView(finished).mode, "final");
+  p.receive(finished);
+  assert.equal(p.data.mode, "table");
+  assert.equal(p.data.summary, "scores");
+  assert.equal(p.data.lastDeal, true);
+  assert.deepEqual(
+    p.data.rack.map((a) => a.n),
+    [2, 13, 14, 15],
+  );
+  assert.equal(p.data.seats[1].score, "8");
+  assert.equal(p.data.log[0].score, 2);
+  p.showTotal();
+  assert.equal(p.data.mode, "final");
+  assert.equal(p.data.final.mine.netText, "-2");
+  assert.match(p.data.final.statement, /雀神　小满　\+6/);
+  const anonymous = statement("成都茶馆", p.data.final.rows, 1, true);
+  assert.doesNotMatch(anonymous, /成都茶馆|小满|小林/);
+  assert.match(anonymous, /牌友1　\+6/);
+});
+
+test("同意后等待名单随其他玩家的回应更新，自己的座位保持不变", () => {
+  const r = deal();
+  Object.assign(r.table, { done: true, actions: [], turn: -1, phase: "done" });
+  r.rematch = { id: 12, yes: [0], deadline: 31000 };
+  assert.equal(roomView(r).vote.ask, true);
+  r.rematch.yes.push(1, 3);
+  const v = roomView(r);
+  assert.equal(v.vote.ask, false);
+  assert.equal(v.vote.count, 3);
+  assert.equal(v.mine.pos, 0);
+  assert.equal(v.seats[2].yes, false);
+  assert.equal(v.seats[3].yes, true);
+});
+
+test("麻将速发和长按预览使用川麻语句，其他游戏仍显示本游戏专属内容", () => {
+  const p = page();
+  const choices = choicesFor(p, "normal");
+  const tab = picker(choices, "quick", "川麻专属");
+  const words = tab.chatPages.flatMap((g) => g.items);
+  assert.equal(words.length, 9);
+  assert.equal(phraseAt(p, words[0].index).phraseId, words[0].phraseId);
+  assert.ok(words.some((w) => w.text === "自摸安逸"));
+  assert.ok(choices.quick.every((w) => !w.game || w.game === "sichuan"));
+  assert.ok(
+    choicesFor({ data: { chatPulse: {}, holdem: true } }, "normal").quick.every(
+      (w) => !w.game || w.game === "holdem",
+    ),
+  );
+});

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -215,9 +216,56 @@ func TestHistoryUpdatesLegacyCopyAndKeepsCustomText(t *testing.T) {
 	}
 }
 
+func TestSichuanEntryAndTemplateIndependentOfMahjongScore(t *testing.T) {
+	s := rewardsStore(t)
+	ctx := context.Background()
+	const key = "game.sichuan"
+	entry, ok := TemplateEntry(key)
+	if !ok || entry.Feature != "sichuan" || !entry.NoCover || entry.Route != "packages/three-card/sichuan/index" {
+		t.Fatal(entry)
+	}
+	game, err := s.GetFeature(ctx, entry.Feature)
+	if err != nil || game.Enabled || game.Audience != "all" || !slices.Equal(game.Placements, []string{"home", "discover", "recent"}) {
+		t.Fatal(game, err)
+	}
+	layout, err := s.HomeLayout(ctx)
+	if err != nil || slices.Contains(layout.IDs, game.ID) {
+		t.Fatal(layout, err)
+	}
+	layout.IDs = []string{game.ID}
+	if _, err = s.UpdateHomeLayout(ctx, "owner", layout); err != nil {
+		t.Fatal(err)
+	}
+	published, _, err := s.PublishedTemplate(ctx, key, 3)
+	if err != nil || published.Contract != 3 || published.Spec.Blocks[4]["exchange"] != "换三张" {
+		t.Fatal(published, err)
+	}
+	published.Spec.Blocks[4]["hu"] = "胡牌"
+	if _, err = s.SaveTemplate(ctx, key, "owner", TemplateDraft{Base: 1, Spec: published.Spec}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.PublishTemplate(ctx, key, "owner", 2, 1); err != nil {
+		t.Fatal(err)
+	}
+	game, err = s.GetFeature(ctx, game.ID)
+	if err != nil || game.Enabled || game.Revision != 0 {
+		t.Fatal("layout or template publication opened game", game, err)
+	}
+	game.Enabled = true
+	game.VisiblePlacements = []string{"recent"}
+	game.Audience = "signed_in"
+	if _, err = s.UpdateFeature(ctx, game.ID, "owner", 0, game.FeatureSettings); err != nil {
+		t.Fatal(err)
+	}
+	score, err := s.GetFeature(ctx, "mahjong")
+	if err != nil || !score.Enabled || score.Revision != 0 || !slices.Equal(score.VisiblePlacements, []string{"home"}) {
+		t.Fatal(score, err)
+	}
+}
+
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 56 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
-		t.Fatalf("want 54 non-tab pages and two embedded templates, have %d templates", len(templatePages))
+	if len(templatePages) != 57 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
+		t.Fatalf("want 55 non-tab pages and two embedded templates, have %d templates", len(templatePages))
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

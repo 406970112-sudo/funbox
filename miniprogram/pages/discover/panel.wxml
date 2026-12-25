@@ -1,6 +1,6 @@
 <import src="/templates/discover-entry.wxml" />
 
-<view class="discover-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view class="discover-page {{motionClass}} {{themeClass || 'theme-default'}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
   <view class="discover-hero">
     <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
@@ -17,234 +17,123 @@
       <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
       <text wx:else class="brand-tag">工具箱</text>
     </view>
-    <text class="discover-headline">实用小工具，<text class="discover-accent">顺手用起来。</text></text>
-    <text class="discover-sub">生活查询、记录灵感与趣味互动，持续上新中</text>
+    <include src="/templates/new-year-ram.wxml" />
+    <view wx:if="{{active && festivalId}}" class="festival-scene">
+      <fb-festival theme="{{festivalId}}" kind="scene" tab="{{1}}" motion="{{festivalMotion}}" />
+    </view>
   </view>
 
-  <!-- Tool Search Bar -->
-  <view class="discover-search fb-snow-host">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <view class="discover-search-icon" aria-hidden="true"></view>
-    <input
-      class="discover-search-input"
-      value="{{searchQuery}}"
-      maxlength="30"
-      confirm-type="search"
-      placeholder="搜索工具名称或用途"
-      bindinput="onSearchInput"
-      aria-label="搜索实用工具"
-    />
-    <button wx:if="{{searchQuery}}" class="discover-search-clear" bindtap="clearSearch" aria-label="清空搜索">×</button>
+  <view class="search-line">
+    <view class="discover-search fb-snow-host {{searchFocused ? 'search-focused' : ''}}">
+      <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+      <view class="discover-search-icon" aria-hidden="true"></view>
+      <input
+        class="discover-search-input"
+        value="{{searchQuery}}"
+        focus="{{searchFocused}}"
+        maxlength="30"
+        confirm-type="search"
+        placeholder="搜索工具名称或用途"
+        placeholder-class="search-placeholder"
+        bindfocus="onSearchFocus"
+        bindblur="onSearchBlur"
+        bindinput="onSearchInput"
+        aria-label="搜索实用工具"
+      />
+      <button wx:if="{{searchQuery}}" class="discover-search-clear" bindtap="clearSearch" aria-label="清空搜索">×</button>
+    </view>
+    <button wx:if="{{searchQuery}}" class="search-cancel" bindtap="cancelSearch" hover-class="fb-tap-btn">取消</button>
+    <view wx:if="{{searchFocused && !searchQuery && searchHints.length && entryState !== 'loading'}}" class="hint-pop">
+      <text class="search-empty-title">按用途查找</text>
+      <view class="search-hint-row">
+        <button wx:for="{{searchHints}}" wx:key="*this" class="search-hint-chip" data-hint="{{item}}" bindtap="applySearchHint" hover-class="fb-tap-btn">{{item}}</button>
+      </view>
+    </view>
   </view>
 
-  <!-- Recently Used Strip -->
   <view wx:if="{{!searchQuery && recentTools.length}}" class="recent-section fb-snow-host">
     <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-    <text class="recent-label">最近使用</text>
-    <scroll-view class="recent-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-      <view class="recent-row">
-        <view
-          wx:for="{{recentTools}}"
-          wx:key="id"
-          class="recent-pill"
-          data-id="{{item.id}}"
-          bindtap="openRecentTool"
-          hover-class="fb-tap-btn"
-          role="button"
-        >
-          <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-meetup-icon" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
-          <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-meetup-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
-            <view class="zombie-placeholder"></view>
-          </fb-asset>
-          <fb-asset wx:elif="{{item.id === 'gomoku'}}" class="recent-meetup-icon" fallback="" src="points/gomoku.png" mode="aspectFit" aria-hidden="true" />
-          <fb-asset wx:elif="{{item.id === 'xiangqi'}}" class="recent-meetup-icon" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
-          <fb-asset wx:elif="{{item.id === 'threeCard'}}" class="recent-meetup-icon" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
-          <fb-asset wx:elif="{{item.id === 'holdem'}}" class="recent-meetup-icon" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
-          <view wx:else class="recent-dot recent-dot-{{item.id}}" aria-hidden="true"></view>
-          <text>{{item.shortLabel}}{{recentFeatureEntries[item.id] === 'maintenance' ? ' · 维护中' : ''}}</text>
+    <view class="recent-label" aria-label="最近使用"><view>最近</view><view>使用</view></view>
+    <view class="recent-row">
+      <view wx:for="{{recentTools}}" wx:key="id" class="recent-item" data-id="{{item.id}}" bindtap="openRecentTool" hover-class="fb-tap-btn" role="button">
+        <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-icon" fallback="" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+          <view class="zombie-placeholder"></view>
+        </fb-asset>
+        <fb-asset wx:elif="{{item.id === 'gomoku'}}" class="recent-icon" fallback="" src="points/gomoku.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'xiangqi'}}" class="recent-icon" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'threeCard'}}" class="recent-icon" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'holdem'}}" class="recent-icon" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
+        <view wx:elif="{{item.id === 'sichuan'}}" class="recent-icon art art-sichuan" aria-hidden="true">
+          <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" fallback="" />
         </view>
+        <fb-asset wx:elif="{{item.id === 'holidays'}}" class="recent-icon" fallback="" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'notebook'}}" class="recent-icon" fallback="" src="illustrations/notebook-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'giftLedger'}}" class="recent-icon" fallback="" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'memes'}}" class="recent-icon" fallback="" src="illustrations/meme-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'party'}}" class="recent-icon" fallback="" src="illustrations/party-entry.png" mode="aspectFit" aria-hidden="true" />
+        <text>{{item.shortLabel}}</text>
+        <text wx:if="{{recentFeatureEntries[item.id] === 'maintenance'}}" class="recent-status">维护中</text>
       </view>
-    </scroll-view>
+    </view>
   </view>
 
-  <!-- Spring Sliding Category Bar -->
-  <view wx:if="{{!searchQuery}}" class="fb-spring-seg category-seg" role="tablist">
-    <view class="fb-spring-thumb category-thumb" style="transform: translateX({{activeCategoryIndex * 100}}%);"></view>
-    <view class="category-seg-item {{activeCategory === 'all' ? 'category-seg-active' : ''}}" data-category="all" bindtap="selectCategory" role="tab">全部工具</view>
-    <view class="category-seg-item {{activeCategory === 'life' ? 'category-seg-active' : ''}}" data-category="life" bindtap="selectCategory" role="tab">生活查询</view>
-    <view class="category-seg-item {{activeCategory === 'notes' ? 'category-seg-active' : ''}}" data-category="notes" bindtap="selectCategory" role="tab">记录工具</view>
-    <view class="category-seg-item {{activeCategory === 'fun' ? 'category-seg-active' : ''}}" data-category="fun" bindtap="selectCategory" role="tab">趣味娱乐</view>
+  <view wx:if="{{!searchQuery}}" class="pin-categories">
+    <view class="fb-spring-seg category-seg" role="tablist">
+      <view class="fb-spring-thumb category-thumb" style="transform: translateX({{activeCategoryIndex * 100}}%);"></view>
+      <view class="category-seg-item {{activeCategory === 'all' ? 'category-seg-active' : ''}}" data-category="all" aria-selected="{{activeCategory === 'all'}}" bindtap="selectCategory" role="tab">全部工具</view>
+      <view class="category-seg-item {{activeCategory === 'life' ? 'category-seg-active' : ''}}" data-category="life" aria-selected="{{activeCategory === 'life'}}" bindtap="selectCategory" role="tab">生活查询</view>
+      <view class="category-seg-item {{activeCategory === 'notes' ? 'category-seg-active' : ''}}" data-category="notes" aria-selected="{{activeCategory === 'notes'}}" bindtap="selectCategory" role="tab">记录工具</view>
+      <view class="category-seg-item {{activeCategory === 'fun' ? 'category-seg-active' : ''}}" data-category="fun" aria-selected="{{activeCategory === 'fun'}}" bindtap="selectCategory" role="tab">趣味娱乐</view>
+    </view>
   </view>
 
   <include src="/templates/entry-status.wxml" />
 
-  <!-- Search Results Mode -->
-  <block wx:if="{{searchQuery && entryState !== 'loading'}}">
-    <view class="tool-group">
-      <view class="group-head">
-        <text class="group-title">搜索结果</text>
-        <text class="group-note">共 {{searchResults.length}} 个工具</text>
-      </view>
-      <view wx:if="{{searchResults.length}}" class="discover-grid">
-        <view wx:for="{{searchResults}}" wx:key="id" class="discover-grid-slot fb-snow-host">
-          <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
-          <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme}}" />
-          <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{status: featureEntries.notebook}}" />
-          <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
-          <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{status: featureEntries.memes}}" />
-          <template wx:elif="{{item.id === 'party'}}" is="discover-party" />
-          <template wx:elif="{{item.id === 'zombie'}}" is="discover-zombie" data="{{status: featureEntries.zombie}}" />
-          <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
-          <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
-          <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{status: featureEntries.threeCard}}" />
-          <template wx:elif="{{item.id === 'holdem'}}" is="discover-holdem" data="{{status: featureEntries.holdem}}" />
-          <template wx:elif="{{item.id === 'meetups'}}" is="discover-meetups" data="{{status: featureEntries.meetups}}" />
+  <block wx:if="{{entryState !== 'loading'}}">
+    <block wx:for="{{searchQuery ? ['search'] : ['life', 'notes', 'fun']}}" wx:for-item="group" wx:key="*this">
+      <view wx:if="{{group === 'search' || (toolGroups[group] && (activeCategory === 'all' || activeCategory === group))}}" class="tool-group">
+        <view wx:if="{{group === 'search'}}" class="group-head">
+          <text class="group-title">搜索结果</text>
+          <text class="group-note">共 {{searchResults.length}} 个工具</text>
+        </view>
+        <view wx:elif="{{activeCategory === 'all' && group !== 'life'}}" class="group-head">
+          <text class="group-title">{{toolGroups[group].title}}</text>
+        </view>
+        <view wx:if="{{group !== 'search' || searchResults.length}}" class="discover-grid">
+          <view wx:for="{{group === 'search' ? searchResults : toolGroups[group].items}}" wx:key="id" class="discover-grid-slot fb-snow-host {{item.id === 'holidays' ? 'holiday-slot' : ''}}">
+            <view class="fb-snow-cap {{item.id === 'holidays' ? 'fb-snow-cap--wide-a' : index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
+            <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{compact: true, card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme}}" />
+            <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{compact: true, status: featureEntries.notebook}}" />
+            <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{compact: true, status: featureEntries.giftLedger}}" />
+            <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{compact: true, status: featureEntries.memes}}" />
+            <template wx:elif="{{item.id === 'party'}}" is="discover-party" data="{{compact: true}}" />
+            <template wx:elif="{{item.id === 'zombie'}}" is="discover-zombie" data="{{compact: true, status: featureEntries.zombie}}" />
+            <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{compact: true, status: featureEntries.gomoku}}" />
+            <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{compact: true, status: featureEntries.xiangqi}}" />
+            <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{compact: true, status: featureEntries.threeCard}}" />
+            <template wx:elif="{{item.id === 'holdem'}}" is="discover-holdem" data="{{compact: true, status: featureEntries.holdem}}" />
+            <template wx:elif="{{item.id === 'sichuan'}}" is="discover-sichuan" data="{{compact: true, status: featureEntries.sichuan}}" />
+            <template wx:elif="{{item.id === 'meetups'}}" is="discover-meetups" data="{{compact: true, status: featureEntries.meetups}}" />
+          </view>
+        </view>
+        <view wx:else class="discover-empty fb-card fb-snow-host">
+          <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+          <text class="search-empty-title">没有找到“{{searchQuery}}”相关工具</text>
+          <view class="search-hint-row">
+            <button wx:for="{{searchHints}}" wx:key="*this" class="search-hint-chip" data-hint="{{item}}" bindtap="applySearchHint" hover-class="fb-tap-btn">{{item}}</button>
+          </view>
+          <button class="search-empty-reset" bindtap="showAllTools" hover-class="fb-tap-btn">查看全部工具</button>
         </view>
       </view>
-      <view wx:else class="discover-empty fb-card fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-        <text class="search-empty-title">没有找到“{{searchQuery}}”相关工具</text>
-        <view class="search-hint-row">
-          <button wx:for="{{searchHints}}" wx:key="*this" class="search-hint-chip" data-hint="{{item}}" bindtap="applySearchHint" hover-class="fb-tap-btn">{{item}}</button>
-        </view>
-        <button class="search-empty-reset" bindtap="clearSearch" hover-class="fb-tap-btn">查看全部工具</button>
-      </view>
+    </block>
+    <view wx:if="{{!searchQuery && entryState === 'ready' && (activeCategory === 'all' ? !toolGroups.life && !toolGroups.notes && !toolGroups.fun : !toolGroups[activeCategory])}}" class="discover-empty fb-card fb-snow-host">
+      <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+      <text>该分类暂无可用工具</text>
+    </view>
+    <view wx:if="{{!searchQuery && activeCategory === 'all'}}" class="discover-footer" aria-hidden="true">
+      <view class="footer-dot" />
+      <text>更多实用小工具持续上新中</text>
     </view>
   </block>
-
-  <!-- Group 1: Life Queries -->
-  <view wx:if="{{!searchQuery && toolGroups.life && (activeCategory === 'all' || activeCategory === 'life')}}" class="tool-group">
-    <view class="group-head">
-      <text class="group-title">生活查询</text>
-      <include src="/templates/new-year-ram.wxml" />
-      <view wx:if="{{active && festivalId}}" class="festival-scene">
-        <fb-festival theme="{{festivalId}}" kind="scene" tab="{{1}}" motion="{{festivalMotion}}" />
-      </view>
-      <text class="group-note">官方公告数据 · 随时可查</text>
-    </view>
-    <view class="discover-grid">
-      <view wx:if="{{(featureEntries.holidays && featureEntries.holidays !== 'hidden')}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-        <template is="discover-holidays" data="{{card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme}}" />
-      </view>
-    </view>
-  </view>
-
-  <!-- Group 2: Notes & Fun -->
-  <view wx:if="{{!searchQuery && entryState !== 'loading' && activeCategory === 'all' && (toolGroups.notes || toolGroups.fun)}}" class="tool-group">
-    <view class="group-head">
-      <text class="group-title">记录与趣味</text>
-      <text class="group-note">灵感留档 · 聚会解闷</text>
-    </view>
-    <view class="discover-grid">
-      <view wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
-      </view>
-      <view wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
-      </view>
-      <view wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-memes" data="{{status: featureEntries.memes}}" />
-      </view>
-      <view wx:if="{{featureEntries.party !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-party" />
-      </view>
-      <view wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-zombie" data="{{status: featureEntries.zombie}}" />
-      </view>
-      <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
-      </view>
-      <view wx:if="{{featureEntries.xiangqi && featureEntries.xiangqi !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
-      </view>
-      <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-battle" data="{{status: featureEntries.threeCard}}" />
-      </view>
-      <view wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-holdem" data="{{status: featureEntries.holdem}}" />
-      </view>
-      <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-meetups" data="{{status: featureEntries.meetups}}" />
-      </view>
-    </view>
-  </view>
-
-  <view wx:elif="{{!searchQuery && activeCategory === 'notes' && toolGroups.notes}}" class="tool-group">
-    <view class="group-head">
-      <text class="group-title">记录工具</text>
-      <text class="group-note">随手记录，方便查找</text>
-    </view>
-    <view class="discover-grid">
-      <view wx:if="{{featureEntries.notebook && featureEntries.notebook !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-notebook" data="{{status: featureEntries.notebook}}" />
-      </view>
-      <view wx:if="{{featureEntries.giftLedger && featureEntries.giftLedger !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-gift-ledger" data="{{status: featureEntries.giftLedger}}" />
-      </view>
-    </view>
-  </view>
-
-  <view wx:elif="{{!searchQuery && entryState !== 'loading' && activeCategory === 'fun' && toolGroups.fun}}" class="tool-group">
-    <view class="group-head">
-      <text class="group-title">趣味娱乐</text>
-      <text class="group-note">聚会摇骰定庄 · 热门表情包</text>
-    </view>
-    <view class="discover-grid">
-      <view wx:if="{{featureEntries.party !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-party" />
-      </view>
-      <view wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-zombie" data="{{status: featureEntries.zombie}}" />
-      </view>
-      <view wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" />
-      </view>
-      <view wx:if="{{featureEntries.xiangqi && featureEntries.xiangqi !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" />
-      </view>
-      <view wx:if="{{featureEntries.threeCard && featureEntries.threeCard !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-battle" data="{{status: featureEntries.threeCard}}" />
-      </view>
-      <view wx:if="{{featureEntries.holdem && featureEntries.holdem !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
-        <template is="discover-holdem" data="{{status: featureEntries.holdem}}" />
-      </view>
-      <view wx:if="{{featureEntries.meetups && featureEntries.meetups !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-meetups" data="{{status: featureEntries.meetups}}" />
-      </view>
-      <view wx:if="{{featureEntries.memes && featureEntries.memes !== 'hidden'}}" class="discover-grid-slot fb-snow-host">
-        <view class="fb-snow-cap fb-snow-cap--half-r" aria-hidden="true"></view>
-        <template is="discover-memes" data="{{status: featureEntries.memes}}" />
-      </view>
-    </view>
-  </view>
-
-  <view wx:if="{{!searchQuery && entryState === 'ready' && (activeCategory === 'all' ? !toolGroups.life && !toolGroups.notes && !toolGroups.fun : !toolGroups[activeCategory])}}" class="discover-empty fb-card fb-snow-host">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <text>该分类暂无可用工具</text>
-  </view>
-
-  <view wx:if="{{entryState !== 'loading'}}" class="discover-footer" aria-hidden="true">
-    <view class="footer-dot" />
-    <text>更多实用小工具持续上新中</text>
-  </view>
 </view>

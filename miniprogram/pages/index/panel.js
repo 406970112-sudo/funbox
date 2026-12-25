@@ -4,7 +4,10 @@ const { offerUpdate } = require("../../utils/app-update");
 const { ROOT: meetupRoot, watchNextMeetup } = require("../../utils/meetup-entry");
 const { request } = require("../../utils/request");
 const { getAccessToken, getStoredUser } = require("../../utils/auth");
-const { getRecentScoreRoom, saveRecentScoreRoom, saveRecentBattleRoom, clearRecentScoreRoom, getScoreSession } = require("../../utils/score-session");
+const {
+  battleFinished, hasBattleStatement, getRecentScoreRoom, saveRecentScoreRoom, saveRecentBattleRoom,
+  clearRecentScoreRoom, getScoreSession,
+} = require("../../utils/score-session");
 const { getScoreRoom, getScoreErrorMessage } = require("../../utils/score-api");
 const { manualJoinData, manualJoinMethods } = require("../../utils/manual-join");
 const { getInteractionPreferences, reduceMotionEnabled, motionClass } = require("../../utils/ui-motion");
@@ -343,9 +346,10 @@ Component({
             ? await battle.send({ action: "sync", code: recent.roomId, ...(recent.tableId ? { roomId: recent.tableId } : {}) })
             : await getScoreRoom(credential, recent.roomId);
           if (!current()) return;
-          if (battle ? room.left || room.closed || room.final || room.phase === "result" : room.status !== "active" && room.status !== "waiting") {
+          if (battle ? battleFinished(room) : room.status !== "active" && room.status !== "waiting") {
             // Remove the active-room card, but keep the last statement accessible to guests.
-            if (battle && recent.gameType === "threeCard" && room.final && wx.getStorageSync(battle.storage)?.code === room.code) {
+            if (battle && ["threeCard", "sichuan"].includes(recent.gameType) && hasBattleStatement(room) &&
+                wx.getStorageSync(battle.storage)?.code === room.code) {
               wx.setStorageSync(battle.storage, { code: room.code, final: true, tracked: true });
             }
             return discard("牌局已结束。");
@@ -366,8 +370,7 @@ Component({
             this._resumeNavigating = true;
             const route = room.gameType === "zhajinhua" ? "poker-room" : "room";
             const url = battle
-              ? recent.gameType === "holdem" ? require("../../utils/holdem-link").resumePath(room.code, room.roomId)
-              : (recent.gameType === "xiangqi" ? require("../../utils/xiangqi-link") : recent.gameType === "gomoku" ? require("../../utils/gomoku-link") : require("../../utils/battle-link")).resumePath(room.code)
+              ? require("../../utils/battle-links").resumePath(recent.gameType, room)
               : `/pages/score/${route}/index?roomId=${encodeURIComponent(room.id)}${credential.kind === "account" ? "&identity=account" : ""}&from=resume`;
             navigateTo(wx, { url,
               fail: () => {
@@ -381,7 +384,7 @@ Component({
           if (!current()) return;
           const message = battle ? require("../../utils/battle-api").errorText(error) : getScoreErrorMessage(error);
           if (error.statusCode === 401 || error.statusCode === 403 || error.statusCode === 404) {
-            return discard(message, ["gomoku", "xiangqi", "holdem"].includes(recent.gameType) && error.code === "mini_feature_restricted");
+            return discard(message, ["gomoku", "xiangqi", "holdem", "sichuan"].includes(recent.gameType) && error.code === "mini_feature_restricted");
           }
           this.setData({ resumeState: "retry", resumeError: message });
         } finally {

@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const names = {
-  zombie: "僵尸大作战", gomoku: "五子棋对战", xiangqi: "中国象棋", "three-card": "炸金花对战", holdem: "德州扑克对战",
+  zombie: "僵尸大作战", gomoku: "五子棋对战", xiangqi: "中国象棋", "three-card": "炸金花对战", holdem: "德州扑克对战", sichuan: "四川麻将对战",
   mahjong: "麻将记分", poker: "炸金花记分", general: "通用记分", "room-join": "加入房间", "room-resume": "继续牌局",
   "game-history": "最近战绩", notebook: "笔记本", "rewarded-ad": "看广告领积分", "share-rewards": "分享领积分", "add-guide": "添加引导",
 };
@@ -19,7 +19,7 @@ async function mount(t) {
   const features = Object.entries(names).map(([id, name]) => ({
     id, name, revision: 0, placements: ["home", "discover"], visiblePlacements: id === "gomoku" ? [] : ["home"],
     audience: id === "zombie" ? "vip" : "all", maintenance: id === "xiangqi",
-    enabled: !["holdem", "rewarded-ad", "add-guide"].includes(id),
+    enabled: !["holdem", "sichuan", "rewarded-ad", "add-guide"].includes(id),
   }));
   const env = { features, store, writes: [], notices: [], title: () => title };
   global.wx = {
@@ -60,20 +60,20 @@ async function mount(t) {
   return env;
 }
 
-test("对战与记分选 11 项只关闭 10 项，按实际成功名单恢复并支持撤销", async t => {
+test("对战与记分选 12 项只关闭 10 项，按实际成功名单恢复并支持撤销", async t => {
   const { page, writes, features, title, open } = await mount(t);
   page.toggleBatch();
   assert.equal(title(), "批量开关");
   page.useBatchGroup(index(0));
   assert.equal(page.data.batch.closeCount, 10);
-  assert.equal(page.data.batch.openCount, 1);
+  assert.equal(page.data.batch.openCount, 2);
   assert.ok(page.data.batch.partial);
   page.previewBatch(preview("close"));
   assert.equal(page.data.batchPlan.changes.length, 10);
-  assert.match(page.data.batchPlan.reason, /德州扑克对战已关闭/);
+  assert.match(page.data.batchPlan.reason, /德州扑克对战、四川麻将对战已关闭/);
   await page.closeSheet();
   assert.deepEqual(writes, []);
-  assert.equal(page.data.selectedIds.length, 11);
+  assert.equal(page.data.selectedIds.length, 12);
   page.previewBatch(preview("close"));
   await Promise.all([page.publishBatch(), page.publishBatch()]);
   assert.equal(writes.length, 1);
@@ -96,6 +96,7 @@ test("对战与记分选 11 项只关闭 10 项，按实际成功名单恢复并
   await again.publishBatch();
   assert.equal(again.data.pins[0].state, "shown");
   assert.equal(features.find(f => f.id === "holdem").revision, 0);
+  assert.equal(features.find(f => f.id === "sichuan").revision, 0);
   assert.equal(again.data.lastBatch.enabled, true);
   await again.undoBatch();
   assert.equal(writes.length, 3);
@@ -116,12 +117,12 @@ test("全选与取消全选仅影响当前结果，跨分类搜索与已选清�
   assert.equal(page.data.sheet, "");
   page.chooseGroup(event({id:"games"}));
   page.selectBatchScope();
-  assert.equal(page.data.selectedIds.length, 6);
+  assert.equal(page.data.selectedIds.length, 7);
   assert.ok(page.data.batch.all);
   page.openFilters();
   page.chooseFilter(event({key:"state",id:"closed"}));
   page.applyFilters();
-  assert.equal(page.data.items.length, 1);
+  assert.equal(page.data.items.length, 2);
   page.selectBatchScope();
   assert.equal(page.data.selectedIds.length, 5);
   page.removeFilter(event({key:"state"}));

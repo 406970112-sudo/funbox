@@ -6,9 +6,12 @@
     </view>
     <scroll-view class="body" scroll-y="{{!signGain}}" enhanced show-scrollbar="{{false}}">
       <view wx:if="{{!intent.wallet}}" class="row room {{panel === 'join' || panel === 'login' ? 'large' : ''}}">
-        <fb-asset class="icon" src="{{holdem ? 'points/holdem.png' : 'points/battle-cards.png'}}" fallback=""/>
+        <view wx:if="{{sichuan}}" class="icon mahjong-art" aria-hidden="true">
+          <fb-asset class="mahjong-atlas" src="illustrations/tabletop-atlas.png" fallback="" mode="scaleToFill" />
+        </view>
+        <fb-asset wx:else class="icon" src="{{holdem ? 'points/holdem.png' : 'points/battle-cards.png'}}" fallback=""/>
         <view class="grow"><text class="room-title">{{intent.title}}</text>
-          <text>{{holdem ? '德州扑克' : '炸金花'}} · {{intent.limit}} 人局{{intent.hostName ? ' · 房主 ' + intent.hostName : ''}}</text>
+          <text>{{sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{sichuan ? 4 : intent.limit}} 人局{{intent.hostName ? ' · 房主 ' + intent.hostName : ''}}</text>
         </view>
       </view>
       <view wx:if="{{panel === 'loading' || panel === 'retry' || panel === 'held'}}" class="hint">

@@ -121,6 +121,7 @@ Page(withTemplate("account.points", {
       ...h,
       label: h.propKind ? props.ledger(h) : h.source === "admin" ? (h.delta < 0 ? "管理员扣除" : "管理员充值")
         : h.source === "match-three-card" ? "炸金花积分赛" : h.source === "match-holdem" ? "德州扑克积分赛"
+        : h.source === "match-sichuan" ? "四川麻将积分赛"
         : h.source === "task" ? h.taskLabel || "积分任务"
         : h.source === "share-new" ? "邀请新用户"
         : h.source === "share-existing" ? "邀请老用户"

@@ -29,6 +29,9 @@ async function verifyMedia(group, base = ASSET_BASE_URL) {
   if (group === "xiangqi") {
     keys.push("gomoku/maple.jpg", ...Object.keys(seed).filter(key => /^gomoku\/.+\.mp3$/.test(key)));
   }
+  if (group === "sichuan") {
+    keys.push("illustrations/tabletop-atlas.png", "three-card/clock.mp3", "three-card/chat-pop.mp3");
+  }
   const url = base.replace(/\/+$/, "");
   const manifest = await download(url + "/manifest.json?t=" + Date.now(), "application/json");
   const { files } = JSON.parse(manifest);

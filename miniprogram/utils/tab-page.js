@@ -14,6 +14,7 @@ function createTabPage(initialTab) {
     data: {
       ...getInitialPageThemeData(),
       activeTab: initialTab,
+      discoverAnchor: "",
       visited: TAB_LIST.map((_, index) => index === initialTab),
       snowPaused: false,
     },
@@ -74,6 +75,10 @@ function createTabPage(initialTab) {
 
     onPanelTab(event) {
       this.selectTab(event.detail.index);
+    },
+
+    onDiscoverTop() {
+      this.setData({ discoverAnchor: "discover-panel" }, () => this.setData({ discoverAnchor: "" }));
     },
 
     openTrialDetail() {

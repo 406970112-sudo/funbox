@@ -16,7 +16,7 @@ function readView(file) {
 
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.filter(p => !p.embedded).length, 54);
+  assert.equal(pages.filter(p => !p.embedded).length, 55);
   assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide", "account.shareRewards"]);
   assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
@@ -112,7 +112,7 @@ function mount(t, key, parent = {}, options = {}) {
 }
 
 test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前台重新开启", async t => {
-  for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.zombie"]) {
+  for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.sichuan", "game.zombie"]) {
     await t.test(key, async t => {
       const { page, policy } = mount(t, key);
       const changes = [];
@@ -134,6 +134,144 @@ test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前�
       await show();
       page.onUnload();
       assert.deepEqual(changes, [true, false, true, false]);
+    });
+  }
+});
+
+test("四川麻将扫码与邀请遵循原入口位置，权限收回后不使用旧模板", async t => {
+  const key = "game.sichuan";
+  const invite = "aB-c_d" + "0".repeat(16);
+  const { page, requests, policy, events, redirects } = mount(t, key, {}, { from: "home", scene: "sc_r_" + invite });
+  const pending = page.onShow();
+  assert.match(requests[0].url, /page-entry\/game\.sichuan\?placement=recent&contract=3/);
+  await policy({ id: "sichuan", visiblePlacements: ["home"] });
+  await pending;
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+  assert.deepEqual(events, []);
+  const allowed = page.onShow();
+  const spec = structuredClone(defaults[key]);
+  spec.blocks.find(b => b.type === "controls").hu = "胡牌";
+  await policy({ id: "sichuan", visiblePlacements: ["recent"] }, spec);
+  await allowed;
+  assert.equal(page.data.tpl.sections.controls.hu, "胡牌");
+  const close = page._tplRuntime.refresh();
+  await policy({ id: "sichuan", enabled: false });
+  await close;
+  assert.equal(page.data.tplReady, false);
+  assert.equal(page.data.tpl, null);
+});
+
+test("前台定时复查超时、断网和重连不会拆掉在玩的牌桌，恢复后可以再开局", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const { page, policy, requests, events, redirects } = mount(t, "game.threeCard");
+  const entries = require("../utils/entry-events");
+  entries.show();
+  t.after(() => entries.hide());
+  const pending = page.onShow();
+  await policy({ id: "three-card" });
+  await pending;
+  page.room = { code: "123456", me: 0, hand: { number: 3 } };
+  page.setData({ mode: "table", sheet: "raise" });
+  const layout = page.data.tpl;
+  t.mock.timers.tick(30000);
+  const check = requests.shift();
+  assert.match(check.url, /\/miniprogram\/features$/);
+  check.fail({ errMsg: "request:fail timeout" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.tplMessage, "");
+  assert.equal(page._tplRuntime.live(), true);
+  assert.equal(page.canStartGame(), false);
+  entries.network(false);
+  assert.equal(page.data.tplReady, true);
+  entries.network(true);
+  await policy({ id: "three-card" });
+  assert.equal(page.canStartGame(), true);
+  assert.equal(page.data.tpl, layout);
+  assert.equal(page.data.sheet, "raise");
+  assert.deepEqual(events, [["load", {}], "show"]);
+  assert.deepEqual(redirects, []);
+});
+
+test("续局请求先于入口通知被拒时留在结算页，身份失效则重新验权", async t => {
+  const { page, policy, requests, redirects } = mount(t, "game.threeCard");
+  const notices = [];
+  wx.showToast = ({ title }) => notices.push(title);
+  const pending = page.onShow();
+  await policy({ id: "three-card" });
+  await pending;
+  page.setData({ mode: "matchResult" });
+  const denied = page.retryTemplate({ code: "mini_feature_restricted" });
+  assert.equal(page.data.tplReady, true);
+  assert.equal(page.canStartGame(), false);
+  assert.equal(notices[0], "该入口暂未开放");
+  assert.match(requests[0].url, /\/miniprogram\/features$/);
+  await policy({ id: "three-card", enabled: false });
+  await denied;
+  assert.deepEqual(redirects, []);
+  const expired = page.retryTemplate({ statusCode: 401, code: "unauthorized" });
+  assert.equal(page.data.tplReady, false);
+  await policy({ id: "three-card", enabled: false });
+  await expired;
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+});
+
+test("入口推送只阻止新局，原对局、补位等待和总结算保留至玩家离开", async t => {
+  for (const [key, id] of [["game.threeCard", "three-card"], ["game.holdem", "holdem"], ["game.sichuan", "sichuan"]]) {
+    await t.test(key, async t => {
+      const { page, policy, events, redirects } = mount(t, key);
+      let push;
+      wx.connectSocket = () => ({ onClose() {}, onError() {}, onMessage(fn) { push = fn; } });
+      const entries = require("../utils/entry-events");
+      entries.show();
+      t.after(() => entries.hide());
+      const pending = page.onShow();
+      await policy({ id });
+      await pending;
+      page.room = { code: "123456", me: 0, hand: { number: 1 } };
+      page.setData({ mode: "table" });
+      push({ data: JSON.stringify({ type: "features-changed", featureIds: [id] }) });
+      assert.equal(page.data.tplReady, true);
+      await policy({ id, enabled: false });
+      assert.equal(page.canStartGame(), false);
+      page.room = { code: "123456", me: 0, completed: 1, records: [{ number: 1 }] };
+      for (const mode of ["lobby", "final", "matchResult"]) {
+        if (mode === "matchResult") page.room = null;
+        page.setData({ mode });
+        const checking = page._tplRuntime.refresh();
+        await policy({ id, enabled: false });
+        await checking;
+        assert.equal(page._tplRuntime.live(), true);
+      }
+      assert.deepEqual(events, [["load", {}], "show"]);
+      assert.deepEqual(redirects, []);
+      page.setData({ mode: "entry" });
+      page.finishGameSession();
+      assert.equal(page.data.tplReady, false);
+      assert.deepEqual(redirects, ["/pages/index/index"]);
+    });
+  }
+});
+
+test("在局保护不适用于候补、未开局房间、撤销人群权限或切换账号", async t => {
+  for (const state of ["viewer", "waiting", "audience", "account"]) {
+    await t.test(state, async t => {
+      const { page, policy, user, redirects } = mount(t, "game.holdem");
+      const pending = page.onShow();
+      await policy({ id: "holdem" });
+      await pending;
+      page.room = { code: "123456", me: 0, viewer: state === "viewer" };
+      page.setData({ mode: state === "waiting" ? "lobby" : "table" });
+      if (state === "account") {
+        page.onHide();
+        user.token = "another";
+        await page.onShow();
+      } else {
+        const check = page._tplRuntime.refresh();
+        await policy({ id: "holdem", ...(state === "audience" ? { audience: "vip" } : { enabled: false }) });
+        await check;
+      }
+      assert.equal(page.data.tplReady, false);
+      assert.deepEqual(redirects, ["/pages/index/index"]);
     });
   }
 });

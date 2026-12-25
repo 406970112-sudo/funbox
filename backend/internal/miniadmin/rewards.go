@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS mini_points (
  CHECK ((match_id IS NULL AND game IS NULL AND (
         (day IS NOT NULL AND theme IS NULL AND delta IN (10,20,30,60)) OR
         (day IS NULL AND theme IS NOT NULL AND delta IN (-10,-50)))) OR
-        (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem')))
+        (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem','sichuan')))
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
 `
@@ -122,6 +122,21 @@ func migratePointsLedger(db *sql.DB) error {
 			INSERT INTO mini_task_claims SELECT * FROM mini_task_claims_old;
 			DROP TABLE mini_task_claims_old;`)
 		if err != nil {
+			return err
+		}
+	}
+	// Upgrade the original two-game CHECK without changing match receipts or IDs.
+	var supportsSichuan bool
+	if err = tx.QueryRow("SELECT instr(sql, 'sichuan')>0 FROM sqlite_master WHERE type='table' AND name='mini_points'").Scan(&supportsSichuan); err != nil {
+		return err
+	}
+	if !supportsSichuan {
+		if _, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
+            ALTER TABLE mini_points RENAME TO mini_points_previous;
+            DROP INDEX IF EXISTS mini_points_latest;` + pointsSchema + `
+            INSERT INTO mini_points(id,user_id,day,theme,delta,created,match_id,game)
+            SELECT id,user_id,day,theme,delta,created,match_id,game FROM mini_points_previous;
+            DROP TABLE mini_points_previous;`); err != nil {
 			return err
 		}
 	}

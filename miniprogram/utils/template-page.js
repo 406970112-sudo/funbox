@@ -46,7 +46,7 @@ async function access(entry, token) {
   }
 }
 
-function createTemplatePage({ pageKey, placement, openEntry, fetchTemplate, render, clear }) {
+function createTemplatePage({ pageKey, placement, openEntry, fetchTemplate, render, clear, defer }) {
   const entry = pageEntry(pageKey, placement);
   let session = null;
   let check = 0;
@@ -59,6 +59,7 @@ function createTemplatePage({ pageKey, placement, openEntry, fetchTemplate, rend
   });
 
   function revoke(status) {
+    if (loaded && !switching && defer?.(status)) return;
     check++;
     switching = false;
     const old = opening;
@@ -67,7 +68,12 @@ function createTemplatePage({ pageKey, placement, openEntry, fetchTemplate, rend
     old?.abort?.();
   }
 
-  function hide() {
+  function hide(preserve = false) {
+    if (preserve && loaded) {
+      // Ignore an outstanding recheck without detaching the current game's view.
+      check++;
+      return;
+    }
     session = null;
     revoke("inactive");
   }
@@ -109,8 +115,7 @@ function createTemplatePage({ pageKey, placement, openEntry, fetchTemplate, rend
   // Preserve the guest seat but suspend actions until the new identity is admitted.
   function guestGameLogin() {
     const token = getAccessToken();
-    if (session !== "" || !token || !loaded ||
-      !["game.gomoku","game.xiangqi","game.threeCard","game.holdem"].includes(pageKey)) return;
+    if (session !== "" || !token || !loaded || !require("./battle-links").byPage.has(pageKey)) return;
     switching = true;
     session = token;
     return refresh();

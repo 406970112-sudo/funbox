@@ -11,6 +11,8 @@ import (
 type holdemMember struct {
 	HoldemTotal
 	Actor           string
+	PreviousGuest   string `json:",omitempty"` // Only for retries of this member's earlier commands.
+	GuestVersion    int64  `json:",omitempty"`
 	JoinedAtVersion int64
 	MediaRevision   int64
 	ReadyVersion    int64
@@ -21,6 +23,7 @@ type holdemMember struct {
 }
 
 type holdemRoom struct {
+	RematchFrom string       `json:",omitempty"`
 	Match       *PointsMatch `json:"match,omitempty"`
 	Exits       matchExits   `json:",omitempty"`
 	ID          string

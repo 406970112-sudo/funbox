@@ -86,14 +86,17 @@ type holdemReceipt struct {
 }
 
 func (s *Service) holdemReceipt(ctx context.Context, tx queryer, actor string, c HoldemCommand) (holdemReceipt, error) {
-	var prev holdemReceipt
 	// Message cursors can change between retries. They are not part of an
 	// action; all identity and game parameters, including credentials, are.
 	key := c
 	key.ChatAfter = nil
-	fp := s.holdemDigest(key)
-	err := tx.QueryRowContext(ctx, `SELECT room_id,outcome,committed_version,fingerprint FROM holdem_receipts WHERE actor=? AND request_id=?`, actor, c.RequestID).
-		Scan(&prev.roomID, &prev.outcome, &prev.version, &prev.fingerprint)
+	row := tx.QueryRowContext(ctx, `SELECT room_id,outcome,committed_version,fingerprint FROM holdem_receipts WHERE actor=? AND request_id=?`, actor, c.RequestID)
+	return scanHoldemReceipt(row, s.holdemDigest(key))
+}
+
+func scanHoldemReceipt(row *sql.Row, fp []byte) (holdemReceipt, error) {
+	var prev holdemReceipt
+	err := row.Scan(&prev.roomID, &prev.outcome, &prev.version, &prev.fingerprint)
 	if errors.Is(err, sql.ErrNoRows) {
 		return holdemReceipt{fingerprint: fp}, nil
 	}
@@ -182,6 +185,18 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 		}
 	}
 	before := r.checkpoint()
+	// Look up only this member's pre-login actions. The same guest key can
+	// later rejoin as a different player or create unrelated rooms.
+	if !replay && write && c.Action != "chat" && c.Action != "create" {
+		if m := r.People[r.id(actor)]; m != nil && m.PreviousGuest != "" {
+			row := tx.QueryRowContext(ctx, `SELECT room_id,outcome,committed_version,fingerprint FROM holdem_receipts
+				WHERE actor=? AND request_id=? AND room_id=? AND committed_version<=?`, m.PreviousGuest, c.RequestID, r.ID, m.GuestVersion)
+			if rec, err = scanHoldemReceipt(row, rec.fingerprint); err != nil {
+				return empty, nil, err
+			}
+			replay = rec.version > 0
+		}
+	}
 	// Preserve already-due changes on a rejected request, never a partial
 	// command. No user-action writes have run when reject is called.
 	due := r.updates(initial)
@@ -196,6 +211,35 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 	}
 	var v HoldemView
 	var chatSent bool
+	// Stage the ownership change in memory. A returning player must still
+	// pass the usual removal, password and admission checks before saving.
+	var claimed *holdemMember
+	if !replay && c.canClaimGuest(actor) && r.Match == nil && r.id(actor) == 0 {
+		if r.Final != nil && c.Action == "sync" && c.Invite == "" {
+			// A finished game is immutable. Use the guest's existing view
+			// for this request only, including when this sync closed the room.
+			actor = c.GuestActor
+		} else if !r.terminal() {
+			claimed = r.People[r.id(c.GuestActor)]
+		}
+	}
+	if claimed != nil {
+		claimed.Actor, claimed.PreviousGuest, claimed.GuestVersion = actor, c.GuestActor, before.version
+		if c.Action == "join" && r.checkName(claimed.ID, claimed.Name) == nil {
+			c.Name = claimed.Name
+		}
+	}
+	if c.FinishOnly {
+		id := r.id(actor)
+		// Only participants can retrieve their own settlement after leaving.
+		// The history/view checks below still limit each player's results.
+		if !slices.Contains(r.Seats, id) && !r.Match.exited(id) && !(r.Final != nil && r.People[id] != nil && r.People[id].Count > 0) {
+			return reject(ErrForbidden)
+		}
+		if r.Phase == "waiting" && c.Action != "leave" && c.Action != "close" && (r.Completed == 0 || c.Action == "chat") {
+			return reject(ErrForbidden)
+		}
+	}
 	switch {
 	case replay:
 		v = r.view(actor, now)
@@ -239,6 +283,9 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 			}
 			err = r.apply(actor, c, now)
 			if err == nil {
+				if c.Action == "rematch" {
+					r.RematchFrom = c.Placement
+				}
 				r.Version++
 			}
 		}
@@ -311,6 +358,12 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 			c.Action == "voice" && (r.Phase == "waiting" || !v.ChatEnabled || v.VoiceEpoch != c.VoiceEpoch) {
 			return reject(ErrForbidden)
 		}
+	}
+	if claimed != nil {
+		if err = r.saveGuestLogin(ctx, tx, claimed, before, now); err != nil {
+			return empty, nil, err
+		}
+		v.MediaRemoved = []string{c.GuestActor}
 	}
 	v.QuickOnly = c.QuickOnly
 	if v.ChatEnabled {

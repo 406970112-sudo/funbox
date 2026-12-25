@@ -10,7 +10,7 @@ const { motionClass } = require("../../../utils/ui-motion");
 const { inviteFrom } = require("../../../utils/holdem-link");
 const { watchTableArt } = require("../table/art");
 const { HoldemVoice } = require("./voice");
-const { lobbyInvite } = require("../shared/table-tools");
+const { lobbyInvite, needsOpenEntry } = require("../shared/table-tools");
 const { emptyWaitNotice, syncWaitNotice, tickWaitNotice } = require("../shared/wait-notice");
 const { HoldemAudio } = require("./audio");
 const { project } = require("./view");
@@ -106,13 +106,18 @@ const lifecycle = {
   onShow() {
     if (this.active) return;
     this.active = true;
-    const changed = this.api && !this.api.current();
+    const api = bindAPI(this);
+    const restoring = this.api?.canResumeGuest?.();
+    const changed = this.api && (restoring || !this.api.current());
     if (changed) {
+      const target = this.room && restoring
+        ? { code: this.room.code, roomId: this.room.roomId } : null;
       this.resetRoom();
-      this.link = this.resumeTarget = this.recordTarget = null;
+      this.link = this.recordTarget = null;
+      this.resumeTarget = target;
       this.setData({ draft: newDraft(), inviteName: "", tab: "create" });
     }
-    const api = this.api = this.room && this.api?.walletPinned?.() ? this.api : bindAPI(this);
+    this.api = api;
     this.unbind = bindPageTheme(this);
     this.unbindArt = watchTableArt(this, { share: "holdem/share" });
     recordRecentTool("holdem");
@@ -171,9 +176,9 @@ const lifecycle = {
     this.releaseCode();
   },
   live(seq = this.seq) {
-    return this.active && seq === this.seq && this.api.current();
+    return this.active && seq === this.seq && this.api.current() && (!this._tplRuntime || this._tplRuntime.live());
   },
-  resetRoom(remove = false) {
+  resetRoom(remove = false, { showResult = false } = {}) {
     this.stopMatchGuide();
     cancelTurnReminder(this);
     this.resuming = false;
@@ -189,6 +194,7 @@ const lifecycle = {
     this.refreshDue = false;
     const saved = this.api?.current() ? lastSeats(this.api) : [];
     this.setData({ ...clean, ...emptyMatch, matchStanding:null, matchRules:false, matchBalance:null, matchHeld:0, ...this.resetTableChat(), recentSeats: saved, resumeCode: saved[0]?.code || "" });
+    if (!showResult) this.finishGameSession();
   },
   disconnect() {
     this.socket?.();
@@ -274,7 +280,7 @@ const lifecycle = {
       if (name) return this.joinInvite();
     } catch (e) {
       if (!this.live(seq)) return;
-      if (gated(e)) return this.retryTemplate();
+      if (gated(e)) return this.retryTemplate(e);
       this.setData({ busy: false, inviteStep: "retry", error: errorText(e) });
     }
   },
@@ -324,7 +330,7 @@ const lifecycle = {
       } else this.receive(state, null, full);
     } catch (e) {
       if (!this.live(seq) || request !== this.syncing) return;
-      if (gated(e)) return this.retryTemplate();
+      if (gated(e)) return this.retryTemplate(e);
       if (departed(e)) this.resetRoom(true);
       if (full || departed(e)) this.setData({ error: errorText(e) });
       if (this.room) this.setData({ online: false });
@@ -345,6 +351,7 @@ const lifecycle = {
   retry() { if (this.pending) return this.send(this.pending.action, {}, this.pending); },
   async send(action, fields = {}, retry) {
     if (!this.live() || this.data.busy || this.syncing && !this.room) return false;
+    if (!retry && needsOpenEntry(action, fields) && !this.canStartGame()) return false;
     if (this.pending && !retry) {
       if (action === this.pending.action && Object.keys(fields).every(key => fields[key] === this.pending[key])) {
         return this.retry();
@@ -388,7 +395,7 @@ const lifecycle = {
         return false;
       }
       this.pending = null;
-      if (gated(e)) return this.retryTemplate();
+      if (gated(e)) return this.retryTemplate(e);
       if (this.matchError(e,command)) return false;
       const message = e.code === "holdem_create_disabled" ? "暂不开放新房间" : errorText(e);
       if (r && departed(e)) this.refreshDue = true;

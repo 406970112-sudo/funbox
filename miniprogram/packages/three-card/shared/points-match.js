@@ -151,9 +151,11 @@ const matchMethods = {
     if (this.data.matchMine?.leaving) return toast("本轮结束后自动离场");
     const declining = !!(room.rematch && this.data.holdem && this.data.vote?.canReply);
     const cancel = !!(room.rematch && this.data.host);
+    const leaving = this.data.sichuan
+      ? (room.hand.turn >= 0 ? "系统将托管至本局结束，届时全桌" : "退赛后不足 4 人，全桌")
+      : (cancel ? "将取消本次续局邀请，由下一位玩家接任房主。" : "") + (room.hand.turn >= 0 ? "当前手牌将弃牌，本轮结束后" : "离场时");
     wx.showModal({title:declining?"确定不继续吗？":"确认退赛？",confirmText:"确认退出",confirmColor:"#d34444",
-      content:(cancel ? "将取消本次续局邀请，由下一位玩家接任房主。" : "") +
-        (room.hand.turn >= 0 ? "当前手牌将弃牌，本轮结束后" : "离场时") + "按实际剩余积分结算，无法重新加入本场。",
+      content:leaving + "按实际剩余积分结算，无法重新加入本场。",
       success:res => {
         if (res.confirm && this.live() && this.room?.code === room.code && this.room?.hand?.number === room.hand.number &&
             this.room.rematch?.id === room.rematch?.id) {
@@ -184,10 +186,10 @@ const matchMethods = {
     };
     if (this.data.holdem) {
       if (!fromHistory) this.room = r;
-      this.resetRoom(!fromHistory);
+      this.resetRoom(!fromHistory, { showResult: true });
       this.historyID = r.roomId;
     } else {
-      this.clearRoom(r.code);
+      this.clearRoom(r.code, false, { showResult: true });
       this.matchRecords = (r.records || old?.records || []).filter(h => h.number <= result.completed);
     }
     this.setData({...frozen, mode:animate ? "table" : "matchResult", matchIntent:null, matchMode:true,
@@ -203,10 +205,11 @@ const matchMethods = {
   closeMatchResult() {
     this.matchRecords = this.historyID = this.matchSettings = null;
     this.setData({...emptyMatch, mode:"entry", tab:"create", matchBalance:null, totals:[], rounds:[], history:[], detail:null});
+    this.finishGameSession();
     this.loadMatchBalance();
   },
   againMatch() {
-    if (!this.data.matchResult) return;
+    if (!this.data.matchResult || !this.canStartGame()) return;
     const settings = this.matchSettings;
     this.closeMatchResult();
     for (const [key, value] of Object.entries(settings)) {

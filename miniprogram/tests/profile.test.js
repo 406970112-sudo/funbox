@@ -75,7 +75,7 @@ test("profile page shows one tappable auth entry for a guest", async () => {
   assert.equal(navigations[0].url, "/pages/auth/index");
 
   const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
-  assert.match(template, /class="profile-card guest-card fb-card" bindtap="openAuth"/);
+  assert.match(template, /class="guest-card" bindtap="openAuth"/);
   assert.doesNotMatch(template, /login-button|register-button|bindtap="openLogin"|bindtap="openRegister"/);
 });
 
@@ -134,11 +134,10 @@ test("WeChat users do not render a missing-phone placeholder", async () => {
   assert.equal(page.data.isLoggedIn, true);
   assert.equal(page.data.displayName, "薄荷海獭307");
   assert.equal(page.data.maskedUsername, "");
-  assert.match(page.data.registeredAt, /2026 年 10 月加入/);
 
   const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   assert.match(template, /wx:if="\{\{maskedUsername\}\}" class="identity-meta"/);
-  assert.doesNotMatch(template, /未设置手机号/);
+  assert.doesNotMatch(template, /未设置手机号|registeredAt|已登录/);
   assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.js"), "utf8"), /未设置手机号/);
 });
 
@@ -247,38 +246,44 @@ test("identity card opens account settings only for signed-in users", () => {
   assert.equal(navigations[1].url, "/pages/auth/index");
 });
 
-test("profile entry cards are compact white surfaces below the identity card", () => {
+test("profile has one row of editable shortcuts, with feedback and legal links in the service list", () => {
   const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxss"), "utf8");
 
-  assert.match(template, /wx:if="\{\{isLoggedIn\}\}" class="profile-card history-entry-card fb-card" bindtap="openHistory"/);
-  assert.match(template, /aria-label="查看最近战绩，牌局与游戏"/);
-  assert.match(template, /class="history-entry-title">最近战绩</);
+  assert.match(template, /wx:for="{{quickRecords}}"[^>]+bindtap="tapRecord"/);
+  assert.match(template, /wx:for="{{recordEntries}}"[^>]+bindtap="tapRecord"/);
+  assert.equal((template.match(/<fb-asset [^>]+src="{{item.icon}}" fallback="" mode="aspectFit"/g) || []).length, 2);
+  assert.equal((template.match(/bindtap="openSettings"/g) || []).length, 1);
+  assert.match(template, /class="service-row" bindtap="openFeedback"/);
+  assert.match(template, /bindtap="openAbout"[\s\S]+当前版本[\s\S]+用户协议[\s\S]+隐私政策/);
+  assert.doesNotMatch(template, /content-bento|feedback-card|个人资料与账号|个人中心/);
+  assert.match(styles, /\.quick-records\s*\{[^}]*display: flex/);
   assert.equal(require("../pages/game-history/index.json").navigationBarTitleText, "你的功能盒");
   assert.equal(require("../utils/template-titles")["score.history"], "最近战绩");
   const art = "illustrations/history-entry.png";
   const page = fs.readFileSync(path.resolve(__dirname, "../pages/game-history/index.wxml"), "utf8");
-  for (const view of [template, page]) assert.ok(view.includes('src="' + art + '"'));
+  assert.ok(page.includes('src="' + art + '"'));
+  const records = require("../pages/profile/records").recordLayout({
+    isLoggedIn: true, featureEntries: { gameHistory: "visible" }, discoverEntries: {},
+    pinnedIds: ["gameHistory"], draftIds: [],
+  });
+  assert.equal(records.quickRecords[0].icon, art);
+  assert.equal(records.quickRecords[0].title, "最近战绩");
   const image = fs.readFileSync(path.resolve(__dirname, "../assets", art));
   assert.equal(require("node:crypto").createHash("sha1").update(image).digest("hex"), require("../config/asset-seed")[art]);
   const { data } = require("pngjs").PNG.sync.read(image);
   assert.ok(data.some((r, i) => i % 4 === 0 && r < 100 && data[i + 2] > 180 && data[i + 3] > 200));
-  assert.match(template, /class="profile-card feedback-card fb-card" bindtap="openFeedback"/);
-  assert.match(styles, /\.profile-card\s*\{[^}]*height:\s*200rpx;/s);
-  assert.match(styles, /\.history-entry-card,\s*\.feedback-card\s*\{[^}]*height:\s*168rpx;/s);
-  assert.doesNotMatch(styles, /\.history-entry-card\s*\{[^}]*background:\s*#2d5bff;/s);
-  assert.doesNotMatch(styles, /\.history-entry-card\s+\.fb-arrow\s*\{/);
 });
 
 test("the compact points entry shares profile card skins and theme colors", () => {
   const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxss"), "utf8");
-  assert.match(template, /class="profile-card points-row fb-card"[^>]*bindtap="openPoints"[^>]*>\s*<view class="fb-snow-cap /);
-  assert.match(styles, /\.points-row\s*\{[^}]*min-height:\s*0;[^}]*var\(--role-ink, var\(--fb-ink\)\)/);
-  assert.match(styles, /\.points-value\s*\{[^}]*var\(--role-muted, var\(--fb-ink-secondary\)\)/);
-  for (const element of ["star", "go"]) {
-    assert.match(styles, new RegExp(`\\.points-${element}\\s*\\{[^}]*var\\(--role-accent, var\\(--fb-primary\\)\\)`));
-  }
+  assert.match(template, /class="account-card fb-card"[\s\S]+class="identity-card"[\s\S]+class="points-row"[^>]*bindtap="openPoints"/);
+  assert.match(styles, /\.points-row\s*\{[^}]*min-height:\s*102rpx;/);
+  assert.match(styles, /\.points-value\s*\{[^}]*var\(--fb-muted\)/);
+  assert.match(styles, /\.points-star\s*\{[^}]*var\(--fb-primary\)/);
+  assert.match(styles, /\.points-go\s*\{[^}]*var\(--fb-primary\)/);
+  assert.match(styles, /\.profile-page\.role-skin\s*\{[^}]*--fb-primary: var\(--role-accent\)/);
 });
 
 test("guests can open device-wide interaction settings without signing in", () => {

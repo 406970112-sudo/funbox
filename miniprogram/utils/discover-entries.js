@@ -15,6 +15,7 @@ const paths = {
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
   holdem: "/packages/three-card/holdem/index",
+  sichuan: "/packages/three-card/sichuan/index",
   threeCard: "/packages/three-card/table/index",
 };
 
@@ -34,6 +35,10 @@ const TOOL_CATALOG = [
   {
     id: "holdem", title: "德州扑克 · 好友对战", category: "fun", shortLabel: "德州扑克",
     desc: "2～6 人联机对战", keywords: ["德州", "扑克", "好友对战", "牌局", "联机", "holdem"],
+  },
+  {
+    id: "sichuan", title: "四川麻将 · 好友对战", category: "fun", shortLabel: "四川麻将",
+    desc: "4 人联机 · 血战到底", keywords: ["川麻", "血战麻将", "定缺", "碰杠胡", "牌局", "sichuan", "mahjong"],
   },
   {
     id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",

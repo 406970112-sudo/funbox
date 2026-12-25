@@ -162,7 +162,10 @@ test("calendar starts on the upcoming year, lets guests browse history and copie
   assert.equal(stopped, true);
 });
 
-test("僵尸大作战按入口策略开放首页、发现、搜索和最近使用", t => {
+for (const [id, method, route, icon, queries] of [
+  ["zombie", "openZombie", "/packages/zombie/game/index", "zombie/entry.png", ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]],
+  ["sichuan", "openSichuan", "/packages/three-card/sichuan/index", "illustrations/tabletop-atlas.png", ["四川麻将", "川麻", "血战", "定缺", "sichuan"]],
+]) test(id + " 按入口策略开放首页、发现、搜索和最近使用", t => {
   const routes = [], toasts = [], storage = new Map();
   global.wx = {
     getStorageSync: key => storage.get(key),
@@ -172,47 +175,46 @@ test("僵尸大作战按入口策略开放首页、发现、搜索和最近使�
   };
   t.after(() => { delete global.wx; });
   const { getRecentTools, searchTools } = require("../utils/discover-entries");
-  const route = "/packages/zombie/game/index";
-  const entry = require("../utils/template-catalog").find(p => p.key === "game.zombie");
+  const entry = require("../utils/template-catalog").find(p => p.key === "game." + id);
   assert.equal("/" + entry.route, route);
-  assert.equal(entry.feature, "zombie");
+  assert.equal(entry.feature, id);
   assert.deepEqual(entry.positions, ["discover", "home", "recent"]);
   const home = mount("pages/index/panel", wx);
   const discover = mount("pages/discover/panel", wx);
   const directory = mount("packages/discover/index/index", wx);
   for (const page of [home, discover, directory]) {
     for (const status of [undefined, "hidden", "maintenance"]) {
-      page.data.featureEntries = { zombie: status };
+      page.data.featureEntries = { [id]: status };
       if (page === home) {
-        page.data.homePinnedCards = [{ id: "zombie", battle: true }];
-        page.openHomeCard({ currentTarget: { dataset: { id: "zombie" } } });
-      } else page.openZombie();
+        page.data.homePinnedCards = [{ id, battle: true }];
+        page.openHomeCard({ currentTarget: { dataset: { id } } });
+      } else page[method]();
     }
   }
   assert.deepEqual(routes, []);
   assert.equal(toasts.length, 3);
   assert.deepEqual(getRecentTools(), []);
   for (const page of [home, discover, directory]) {
-    page.data.featureEntries = { zombie: "visible" };
-    if (page === home) page.openHomeCard({ currentTarget: { dataset: { id: "zombie" } } });
-    else page.openZombie();
+    page.data.featureEntries = { [id]: "visible" };
+    if (page === home) page.openHomeCard({ currentTarget: { dataset: { id } } });
+    else page[method]();
   }
-  assert.deepEqual(getRecentTools().map(t => t.id), ["zombie"]);
-  const recent = { currentTarget: { dataset: { id: "zombie" } } };
-  discover.data.recentFeatureEntries = { zombie: "hidden" };
+  assert.deepEqual(getRecentTools().map(t => t.id), [id]);
+  const recent = { currentTarget: { dataset: { id } } };
+  discover.data.recentFeatureEntries = { [id]: "hidden" };
   discover.openRecentTool(recent);
-  discover.data.recentFeatureEntries = { zombie: "visible" };
+  discover.data.recentFeatureEntries = { [id]: "visible" };
   discover.openRecentTool(recent);
   assert.deepEqual(routes, [route + "?from=home", route, route, route + "?from=recent"]);
-  for (const query of ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]) {
-    assert.deepEqual(searchTools(query, { zombie: "hidden" }), []);
-    assert.deepEqual(searchTools(query, { zombie: "visible" }).map(t => t.id), ["zombie"]);
+  for (const query of queries) {
+    assert.deepEqual(searchTools(query, { [id]: "hidden" }), []);
+    assert.deepEqual(searchTools(query, { [id]: "visible" }).map(t => t.id), [id]);
   }
   const catalog = require("../packages/admin/features/catalog");
   const view = catalog.entryView({ id: entry.feature, name: entry.title, enabled: true,
     placements: entry.positions, visiblePlacements: entry.positions });
   assert.equal(view.group, "games");
-  assert.equal(view.icon, "zombie/entry.png");
+  assert.equal(view.icon, icon);
   assert.equal(view.local, false);
   assert.equal(view.visibleCount, 3);
 });
@@ -246,4 +248,59 @@ test("发现权限撤回会同步移除搜索结果、搜索提示、最近使�
   page.openNotebook();
   page.openParty();
   assert.deepEqual(routes, ["/packages/discover/party/index"]);
+});
+
+test("发现分组与筛选共用顺序，搜索建议按权限显示，取消与查看全部分别恢复分类和全部", () => {
+  const updates = {};
+  const entries = Object.fromEntries(require("../utils/discover-entries").TOOL_CATALOG.map(t => [t.id, "visible"]));
+  const page = mount("pages/discover/panel", {}, {
+    "../../utils/auth": { getAccessToken: () => "" },
+    "../../utils/discover-entries": { ...require("../utils/discover-entries"), watchHolidayCard: () => () => {} },
+    "../../utils/feature-entries": {
+      watchFeatureEntries(placement, update) {
+        updates[placement] = update;
+        update(entries, "live", "ready");
+        return () => {};
+      },
+    },
+  });
+  page.onShow();
+  const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
+  assert.deepEqual(ids("life"), ["holidays"]);
+  assert.deepEqual(ids("notes"), ["notebook", "giftLedger"]);
+  assert.deepEqual(ids("fun"), ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan"]);
+  page.selectCategory({ currentTarget: { dataset: { category: "fun" } } });
+  page.onSearchFocus();
+  assert.equal(page.data.searchFocused, true);
+  page.applySearchHint({ currentTarget: { dataset: { hint: "随礼" } } });
+  assert.equal(page.data.searchResults[0].id, "giftLedger");
+  page.cancelSearch();
+  assert.equal(page.data.searchFocused, false);
+  assert.equal(page.data.activeCategory, "fun");
+  assert.equal(page.data.activeCategoryIndex, 3);
+  page.onSearchInput({ detail: { value: "不存在的工具" } });
+  assert.equal(page.data.searchResults.length, 0);
+  page.showAllTools();
+  assert.equal(page.data.searchQuery, "");
+  assert.equal(page.data.activeCategory, "all");
+  assert.equal(page.data.activeCategoryIndex, 0);
+  updates.discover({ memes: "hidden", notebook: "maintenance", party: "hidden" });
+  assert.equal(page.data.toolGroups.fun, false);
+  assert.deepEqual(ids("notes"), ["notebook"]);
+  assert.deepEqual(page.data.searchHints, ["清单"]);
+  page.onHide();
+});
+
+test("节假日卡片保留首页短日期，并为发现页提供完整跨月日期", () => {
+  const { getHolidayCard } = require("../utils/holiday-calendar");
+  const sample = { years: [{ year: 2027, holidays: [{
+    id: "break", name: "假日", startDate: "2027-04-30", endDate: "2027-05-02", makeupDates: ["2027-04-25"],
+  }] }] };
+  const card = day => getHolidayCard(sample, Date.parse(day + "T12:00:00+08:00"));
+  assert.equal(card("2027-04-25").isMakeupDay, true);
+  assert.equal(card("2027-04-25").periodLabel, "4 月 30 日–5 月 2 日");
+  assert.equal(card("2027-04-25").dateLabel, "4.30–5.2 · 3 天");
+  assert.equal(card("2027-04-29").state, "tomorrow");
+  assert.equal(card("2027-05-01").count, 2);
+  assert.equal(card("2027-05-03").label, "放假安排待公布");
 });

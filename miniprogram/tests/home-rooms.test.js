@@ -120,6 +120,58 @@ for (const signed of [false, true]) {
   });
 }
 
+test("四川麻将输码入房和继续牌局仅使用开放的对战入口，积分赛预览不算入房", async t => {
+  storage.set(guestKey, "mahjong-guest");
+  const page = form();
+  t.after(() => page.onHide());
+  const game = { code: battle.code, hand: { number: 1 }, table: { phase: "lack" } };
+  page.data.featureEntries = { roomJoin: "visible", roomResume: "visible", mahjong: "visible", sichuan: "hidden" };
+  respond = ({ path }) => path.includes("/sichuan?") ? { body: { matchPreview: true } } : missing;
+  await page.joinByCode();
+  assert.equal(calls.length, 1);
+  page.data.featureEntries.sichuan = "visible";
+  await page.joinByCode();
+  assert.match(page.data.errorMessage, /四川麻将.*确认积分赛/);
+  assert.equal(rooms.getRecentScoreRoom(), null);
+  assert.deepEqual(routes, []);
+  respond = ({ path }) => path === "/miniprogram/sichuan?placement=home" ? { body: game } : missing;
+  await page.joinByCode();
+  const url = "/packages/three-card/sichuan/index?from=home&resume=123456";
+  assert.deepEqual(routes, [url]);
+  assert.equal(rooms.getRecentScoreRoom().gameType, "sichuan");
+  assert.equal(rooms.getRecentScoreRoom().name, "四川麻将 · 好友对战");
+  await page.validateRecentRoom();
+  assert.equal(page.data.recentRoom.status, "active");
+  page.data.featureEntries.sichuan = "maintenance";
+  await page.resumeRoom();
+  assert.deepEqual(routes, [url]);
+  page.data.featureEntries.sichuan = "visible";
+  await page.resumeRoom();
+  assert.deepEqual(calls.at(-1).data, { action: "sync", code: game.code });
+  assert.deepEqual(routes, [url, url]);
+  rooms.saveRecentBattleRoom({ code: game.code, final: {} }, "sichuan");
+  assert.equal(rooms.getRecentScoreRoom(), null);
+});
+
+test("四川麻将积分赛结算或退赛后移除回桌入口，保留游戏内结算单", async t => {
+  storage.set("accessToken", "alice-token");
+  storage.set("funboxUser", { id: "alice" });
+  const key = "funbox.sichuan.last.alice";
+  const page = form();
+  t.after(() => page.onHide());
+  page.data.featureEntries.sichuan = "visible";
+  for (const result of [{ match: { done: true } }, { match: {}, me: -1, matchId: 1 }]) {
+    storage.set(key, { code: battle.code });
+    rooms.saveRecentBattleRoom(battle, "sichuan");
+    respond = () => ({ body: { code: battle.code, ...result } });
+    await page.validateRecentRoom(true);
+    assert.equal(page.data.recentRoom, null);
+    assert.equal(rooms.getRecentScoreRoom(), null);
+    assert.equal(storage.get(key).final, true);
+    assert.deepEqual(routes, []);
+  }
+});
+
 test("记分密码错误、网络异常时不向对战重复提交，对战密码错误时保留输入", async () => {
   const wrong = { statusCode: 403, body: { error: "score_room_password_invalid" } };
   for (const scenario of ["offline", "score", "battle"]) {
@@ -294,3 +346,95 @@ test("首页移除已自动结算的牌桌后，游客仍能从炸金花查看�
   assert.match(game.data.final.statement, /自动结算/);
   assert.equal(calls.at(-1).data.action, "sync");
 });
+
+const { saveSession, clearSession } = require("../utils/auth");
+const invite = "aB_-123456789012345678";
+const login = () => saveSession({ accessToken: "alice-token", user: { id: "alice", displayName: "玩家B" } });
+
+function openTable(t, options) {
+  const game = mount(table);
+  game._tplPlacement = "home";
+  game._tplRuntime = { live: () => true };
+  game.subscribe = () => {};
+  game.onLoad(options);
+  t.after(() => { if (game.active) game.onHide(); game.onUnload(); });
+  return game;
+}
+
+test("炸金花游客对局中登录返回，同步原手牌与累计净分，首页仍能回桌", async t => {
+  storage.set(guestKey, "guest-proof");
+  const members = [battle.members[0], { id: 2, name: "玩家A" }, { id: 3, name: "小明" }];
+  const players = members.map(p => ({ ...p, paid: 1, net: -1, bonus: 0, won: false }));
+  const room = { ...battle, members, version: 10, now: Date.now(),
+    records: [{ number: 1, pot: 3, winners: [1], players: players.map(p => p.id === 2 ? { ...p, net: 2, won: true } : p) }],
+    hand: { number: 2, level: 1, round: 1, pot: 3, turn: 0, events: [], deadline: Date.now() + 30000,
+      players: players.map(p => p.id === 2 ? { ...p, seen: true, cards: [2, 3, 4] } : p) } };
+  respond = ({ data }) => data.action === "sync" && data.invite
+    ? { statusCode: 403, body: { error: "score_action_forbidden" } }
+    : { body: data.action === "join" ? { ...battle, members } : room };
+  const game = openTable(t, { invite: "h_" + invite });
+  await game.onShow();
+  game.setData({ inviteName: "玩家A" });
+  await game.joinInvite();
+  assert.equal(game.data.mode, "lobby");
+  await game.sync();
+  assert.equal(game.data.mode, "table");
+  game.onHide();
+  calls.length = 0;
+  login();
+  await game.onShow();
+  assert.deepEqual(calls.map(c => c.data.action), ["sync"]);
+  const { data, header } = calls[0];
+  assert.equal(data.code, "123456");
+  assert.ok(!data.version);
+  assert.equal(header.Authorization, "Bearer alice-token");
+  assert.equal(header["X-Battle-Key"], "guest-proof");
+  assert.equal(game.data.self.id, 2);
+  assert.equal(game.data.self.name, "玩家A");
+  assert.equal(game.data.hand.mine.balance, 1);
+  assert.deepEqual(game.data.hand.mine.cards.map(c => c.rank), ["4", "5", "6"]);
+  assert.equal(game.data.wait.viewer, false);
+  game.onHide();
+  const page = mount(home);
+  t.after(() => page.onHide());
+  await page.onShow();
+  assert.equal(page.data.recentRoom?.roomId, battle.code);
+  assert.doesNotMatch(JSON.stringify(page.data.recentRoom), /guest-proof|alice-token/);
+  await page.resumeRoom();
+  assert.deepEqual(routes, ["/packages/three-card/table/index?from=home&resume=123456"]);
+});
+
+test("游客回首页再登录，首页直接验证原座位，不发起新加入", async t => {
+  storage.set(guestKey, "guest-proof");
+  rooms.saveRecentBattleRoom(battle);
+  login();
+  respond = () => ({ body: battle });
+  const page = mount(home);
+  t.after(() => page.onHide());
+  await page.onShow();
+  assert.deepEqual(calls.map(c => c.data), [{ action: "sync", code: "123456" }]);
+  assert.equal(calls[0].header.Authorization, "Bearer alice-token");
+  assert.equal(calls[0].header["X-Battle-Key"], "guest-proof");
+  assert.equal(page.data.recentRoom?.roomId, battle.code);
+});
+
+for (const switchAccount of [false, true]) {
+  test("游客离开页面登录后重新扫码，" + (switchAccount ? "切换账号不能继承游客座位" : "原账号携带游客凭证恢复座位"), async t => {
+    storage.set(guestKey, "guest-proof");
+    rooms.saveRecentBattleRoom(battle);
+    login();
+    if (switchAccount) {
+      clearSession();
+      saveSession({ accessToken: "bob-token", user: { id: "bob" } });
+      assert.equal(rooms.getRecentScoreRoom(), null);
+    }
+    respond = () => switchAccount ? missing : { body: battle };
+    const game = openTable(t, { scene: "h_" + invite });
+    await game.onShow();
+    const { data, header } = calls[0];
+    assert.equal(data.invite, invite);
+    assert.equal(header.Authorization, switchAccount ? "Bearer bob-token" : "Bearer alice-token");
+    assert.equal(header["X-Battle-Key"], switchAccount ? undefined : "guest-proof");
+    assert.equal(game.data.self?.id, switchAccount ? undefined : 2);
+  });
+}
