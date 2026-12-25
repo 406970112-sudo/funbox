@@ -511,6 +511,137 @@ function friendGame(extra = {}) {
   };
 }
 
+test("按钮落子与同点确认共用预选，换点或取消后旧按钮不会下错位置", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  page.data.draft = { ...page.data.draft, mode: "ai", first: "host", seconds: 30 };
+  page.start();
+  const started = page.game.startedAt;
+  const area = page.data.area;
+  tap(page, 0);
+  assert.equal(page.data.selected, 0);
+  page.cancelSelection(event({ point: 0 }));
+  assert.equal(page.data.selected, -1);
+  page.confirmMove(event({ point: 0 }));
+  tap(page, 112);
+  tap(page, 115);
+  page.confirmMove(event({ point: 112 }));
+  page.cancelSelection(event({ point: 112 }));
+  assert.equal(page.data.selected, 115);
+  assert.equal(page.data.cells[page.data.selected].label, "K8");
+  assert.equal(page.game.startedAt, started);
+  assert.deepEqual(page.game.moves, []);
+  assert.deepEqual(page.data.area, area);
+  page.zoomBoard();
+  page.cancelTouch();
+  page.confirmMove(event({ point: 115 }));
+  page.confirmMove(event({ point: 115 }));
+  assert.deepEqual(page.game.moves, [115]);
+  assert.equal(page.data.selected, -1);
+  page.local("move", 129);
+  page.touchStart({ touches: [{ clientX: 12, clientY: 20 }] });
+  tap(page, 127);
+  tap(page, 115);
+  assert.equal(page.data.selected, 127);
+  assert.match(page.data.toastText, /已有棋子/);
+  page.setPreference({ ...event({key:"confirm"}), detail:{value:false} });
+  assert.equal(page.data.selected, -1);
+  page.confirmMove(event({ point: 127 }));
+  assert.equal(page.game.moves.length, 2);
+});
+
+test("联机确认按钮核对当前行棋权、限时和提交状态，失败重连后可重新确认", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const g = friendGame({me: 1, black: 0, moves: [112]});
+  page.showGame(g);
+  const sent = [];
+  page.api.send = async payload => {
+    if (payload.action === "sync") return { code:g.code, version:g.version, now:Date.now() };
+    sent.push(payload);
+    if (sent.length === 1) throw Error("timeout");
+    return { ...g, version:4, moves:[112,0], now:Date.now() };
+  };
+  const button = event({ point:0 });
+  tap(page, 0);
+  for (const key of ["sheet","busy","propTray","disconnected"]) {
+    page.setData({ [key]: true });
+    await page.confirmMove(button);
+    page.setData({ [key]: false });
+  }
+  page.clockOffset = 31000;
+  await page.confirmMove(button);
+  page.clockOffset = 0;
+  assert.equal(sent.length, 0);
+  const pending = page.confirmMove(button);
+  page.cancelSelection(button);
+  await page.confirmMove(button);
+  await pending;
+  assert.equal(page.data.pendingPoint, 0);
+  assert.equal(page.data.disconnected, true);
+  assert.equal(sent.length, 1);
+  await page.sync();
+  assert.equal(page.data.selected, 0);
+  await page.confirmMove(button);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1], {action:"move", code:g.code, version:3, point:0});
+  assert.equal(page.data.last, 0);
+  assert.equal(page.data.canPlay, false);
+  assert.equal(page.data.selected, -1);
+});
+
+test("逐手复盘后回到终局停止播放，恢复末手与五连，保留再战邀请", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const offer = { action: "rematch", by: 1, until: Date.now() + 20000 };
+  page.showGame(friendGame({ phase:"result", moves:[0,15,1,16,2,17,3,18,4], winner:0, reason:"五连", offer }));
+  page.toggleReplay();
+  assert.equal(page.data.last, -1);
+  page.seek(8);
+  assert.equal(page.data.cells[page.data.last].label, "D2");
+  assert.equal(page.data.stroke, "");
+  page.backToEnd();
+  assert.equal(page.data.replaying, false);
+  assert.equal(page.data.step, page.data.count);
+  assert.equal(page.data.cells[page.data.last].label, "E1");
+  assert.ok(page.data.stroke);
+  assert.equal(page.data.offer.action, "rematch");
+});
+
+test("上下信息行预留固定高度，限时、语音、申请、道具和小屏都能显示完整棋盘", () => {
+  const game = friendGame();
+  function height(windowHeight, extra = {}, zoom = true, props = false) {
+    const info = { windowHeight, windowWidth:390, screenHeight:windowHeight + 80, safeArea:{ bottom:windowHeight + 46 } };
+    return board.area(info, zoom, { ...game, ...extra }, false, props).height;
+  }
+  assert.equal(height(750, {}, false), 382);
+  assert.equal(height(750), 750 - 34 - 280);
+  assert.equal(height(667), 667 - 34 - 214);
+  assert.equal(height(476), 476 - 34 - 189);
+  assert.equal(height(476, { voiceEpoch:1, offer:{by:1} }), 476 - 34 - 189 - (132 - 48));
+  assert.equal(height(476, { voiceEpoch:1, offer:{by:0} }), height(476) - 54);
+  assert.equal(height(667, { voiceEpoch:0 }), height(667) - 56);
+  assert.ok(height(667, { voiceEpoch:1, offer:{by:1} }) <= 667 - 34 - 214 - 56 - (124 - 56));
+  assert.ok(height(667, { voiceEpoch:1 }, true, true) <= 667 - 34 - 56 - 28 - 146 - 24);
+});
+
+test("放大后在棋盘底边预选，好友申请消失时平移不越界", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  const offer = { action: "draw", by: 1, until: Date.now() + 20000 };
+  const g = friendGame({ offer });
+  page.showGame(g);
+  page.zoomBoard();
+  const { height, board: size } = page.data.area;
+  page.onPan({ detail: { x: 0, y: height - size, source: "touch" } });
+  tap(page, 210);
+  page.showGame({ ...g, version: 4, offer: null });
+  assert.equal(page.data.selected, 210);
+  assert.ok(page.data.area.height > height);
+  assert.equal(page.pan.y, page.data.area.height - size);
+  assert.doesNotMatch(page.data.panEdges, /south/);
+});
+
 test("复盘中收到再战邀请保留进度，过期、旧版本和重复回应不会提交", async t => {
   const { page } = mount(t);
   await page.onShow();

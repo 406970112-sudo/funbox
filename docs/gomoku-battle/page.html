@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>五子棋对战 · 你的功能盒</title>
+<style>/* frame */</style>
+</head>
+<body>
+<header>
+  <h1><i aria-hidden="true"></i>五子棋对战</h1>
+  <div class="variants" aria-label="切换版本">
+    <button data-mode="base">原版</button><button data-mode="plus">优化版</button>
+  </div>
+  <nav aria-label="演示场景">
+    <button data-scene="entry">大厅</button>
+    <button data-scene="play">对局</button>
+    <button data-scene="timer">限时</button>
+    <button data-scene="friend">好友</button>
+    <button data-scene="result">复盘</button>
+  </nav>
+  <label class="compact"><select aria-label="选择场景">
+    <option value="entry">大厅</option><option value="play">对局</option><option value="timer">限时</option>
+    <option value="friend">好友</option><option value="result">复盘</option>
+  </select></label>
+  <button id="reset" aria-label="重置当前演示" title="重置当前演示"><i></i><span>重置</span></button>
+</header>
+<main>
+  <section id="base" aria-label="小程序原版">
+    <div class="caption"><b>小程序原版</b><span></span></div>
+    <div class="device"></div>
+  </section>
+  <section id="plus" aria-label="优化版">
+    <div class="caption"><b>优化版</b><span></span></div>
+    <div class="device"></div>
+  </section>
+</main>
+<template id="phone">
+  <style>/* phone */</style>
+  <div class="navbar">
+    <button aria-label="返回" data-act="back" class="back"><i></i></button>
+    你的功能盒
+    <div class="capsule">
+      <button aria-label="预览菜单" data-act="menu"><i></i></button>
+      <button aria-label="退出到大厅" data-act="back"><i></i></button>
+    </div>
+  </div>
+  <div class="window"><div class="gomoku board-game"></div><div class="toast" role="status" hidden></div></div>
+</template>
+<script>
+'use strict';
+/* preview */
+</script>
+</body>
+</html>

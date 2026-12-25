@@ -68,6 +68,84 @@ function device() {
   return {storage, platform, open, alerts};
 }
 
+test('a new note focuses the title once, without writing a blank note', async () => {
+  const { page, timers } = load();
+  await page.onLoad();
+  assert.match(template, /id="note-title"[^>]*focus="{{focusTitle}}"/);
+  assert.equal(page.data.focusTitle, true);
+  assert.equal(page.data.checklist.length, 0);
+  page.onHide();
+  await page.onShow();
+  assert.equal(page.data.focusTitle, false);
+  assert.equal(timers.size, 0);
+  assert.equal(page._dirty, false);
+});
+
+test('quick checklist opens in the requested book with one focused, unsaved row and Enter adds the next', async () => {
+  const { page, timers } = load({
+    listNotebookBooks: async () => [{ id: 'work', name: '工作' }, { id: 'life', name: '生活' }],
+  });
+  await page.onLoad({ bookId: 'life', checklist: '1' });
+  assert.equal(page.data.selectedBookId, 'life');
+  assert.equal(page.data.checklist.length, 1);
+  assert.equal(page.data.focusChecklistId, page.data.checklist[0].id);
+  assert.equal(page.data.focusTitle, false);
+  assert.equal(page._dirty, false);
+  assert.equal(timers.size, 0);
+  const first = { currentTarget: { dataset: { index: 0 } } };
+  page.onChecklistConfirm(first);
+  assert.equal(page.data.checklist.length, 1);
+  page.onHide();
+  await page.onShow();
+  assert.equal(page.data.checklist.length, 1);
+  assert.equal(page.data.focusChecklistId, '');
+  page.onChecklistInput({ ...first, detail: { value: '买牛奶' } });
+  page.onChecklistConfirm(first);
+  assert.equal(page.data.checklist.length, 2);
+  assert.equal(page.data.focusChecklistId, page.data.checklist[1].id);
+  assert.equal(page.data.checklist[0].text, '买牛奶');
+  assert.equal(page._dirty, true);
+});
+
+test('quick entry does not append an item to an existing note or a recovered draft', async () => {
+  const { platform } = device();
+  const auth = { getStoredUser: () => ({ id: 'A' }) };
+  const existing = load({ getNotebookNote: async () => loadedNote() }, platform, auth).page;
+  await existing.onLoad({ id: 'n1', checklist: '1' });
+  assert.equal(existing.data.checklist.length, 0);
+  assert.equal(existing.data.focusTitle, false);
+  const { draftSlot } = require('../packages/notebook/utils/notebook-draft');
+  draftSlot(platform, 'A', '').write(loadedNote({ encrypted: false }), '');
+  const page = load({}, platform, auth).page;
+  await page.onLoad({ checklist: '1' });
+  assert.equal(page.data.showDraft, true);
+  assert.equal(page.data.checklist.length, 0);
+  assert.equal(page.data.focusChecklistId, '');
+  page.restoreDraft();
+  assert.equal(page.data.title, '周末');
+  assert.equal(page.data.checklist.length, 0);
+  assert.equal(page.data.focusTitle, false);
+  const next = load({}, platform, auth).page;
+  await next.onLoad({ checklist: '1' });
+  next.discardDraft();
+  assert.equal(next.data.checklist.length, 1);
+  assert.equal(next.data.focusChecklistId, next.data.checklist[0].id);
+  assert.equal(next._dirty, false);
+});
+
+test('revoked access cannot initialize a quick checklist after loading', async () => {
+  let resolveBooks;
+  const { page, timers } = load({ listNotebookBooks: () => new Promise(resolve => { resolveBooks = resolve; }) });
+  const loading = page.onLoad({ checklist: '1' });
+  page.onAccessRevoked('hidden');
+  resolveBooks([{ id: 'life', name: '生活' }]);
+  await loading;
+  assert.equal(page.data.checklist.length, 0);
+  assert.equal(page.data.focusChecklistId, '');
+  assert.equal(page.data.focusTitle, false);
+  assert.equal(timers.size, 0);
+});
+
 test('unsent drafts survive unloading only under the original account, until restored and saved', async () => {
   const {storage, open} = device();
   const first = await open('A', {updateNotebookNote: async () => {throw new Error('offline');}});

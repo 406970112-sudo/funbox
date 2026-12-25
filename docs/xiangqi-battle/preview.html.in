@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>象棋对战 · 你的功能盒</title>
+<link rel="icon" href="LOGO_URL">
+<style>/* style */</style>
+</head>
+<body>
+<header class="toolbar">
+  <h1><span class="logo"><img src="LOGO_URL" alt="" onerror="this.hidden=true;this.parentNode.textContent='帅'"></span>象棋对战</h1>
+  <nav class="scenes" aria-label="演示场景">
+    <button data-scene="play">对局中</button><button data-scene="pick">选子</button><button data-scene="check">应将</button><button data-scene="replay">复盘</button><button data-scene="entry">大厅</button>
+  </nav>
+  <div class="narrow">
+    <div class="versions"><button data-show="old">当前版本</button><button data-show="new">优化版</button></div>
+    <label class="picker"><select aria-label="切换演示场景"></select></label>
+  </div>
+  <div class="tools">
+    <button data-do="reset" aria-label="重置当前场景" title="重置当前场景"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.8 7M3 4v6h6"/></svg></button>
+    <button data-do="notes" aria-label="优化说明" title="优化说明"><svg viewBox="0 0 24 24"><path d="M9 18h6c0-4 4-4 4-9a7 7 0 1 0-14 0c0 5 4 5 4 9ZM10 22h4"/></svg><span>优化说明</span></button>
+  </div>
+</header>
+<main id="stage" data-show="new">
+  <section class="device old" aria-label="当前版本"><h2>当前版本</h2></section>
+  <section class="device new" aria-label="优化版"><h2>优化版</h2></section>
+</main>
+<template id="phone">
+  <div class="sizer">
+    <div class="frame">
+      <div class="screen">
+        <div class="status" aria-hidden="true">
+          <strong>9:41</strong><i></i>
+          <svg width="70" height="16" viewBox="0 0 70 16" fill="currentColor">
+            <rect x="0" y="9" width="3.1" height="5" rx=".85"/><rect x="4.5" y="7" width="3.1" height="7" rx=".85"/><rect x="9" y="4" width="3.1" height="10" rx=".85"/><rect x="13.5" y="1.5" width="3.1" height="12.5" rx=".85"/>
+            <path d="M22 5a12 12 0 0 1 17 0l-1.8 1.9a9.7 9.7 0 0 0-13.4 0ZM25 8.1a7.8 7.8 0 0 1 11 0l-2 2a5 5 0 0 0-7 0ZM28 11.1a3.5 3.5 0 0 1 5 0l-2.5 2.7Z"/>
+            <rect x="44.5" y="2" width="22" height="12" rx="3.5" stroke="currentColor" stroke-opacity=".42" fill="none"/><rect x="46.3" y="3.8" width="18.3" height="8.4" rx="2"/><path opacity=".5" d="M68 6q3 2 0 4Z"/>
+          </svg>
+        </div>
+        <div class="wechat">
+          <button data-do="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 3-9 9 9 9"/></svg></button>
+          <strong>中国象棋</strong>
+          <div class="capsule">
+            <button data-do="menu" aria-label="小程序菜单"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="4" cy="12" r="1.7"/><circle cx="12" cy="12" r="2.3"/><circle cx="20" cy="12" r="1.7"/></svg></button>
+            <button data-do="back" aria-label="退出预览"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2.6"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg></button>
+          </div>
+        </div>
+        <div class="board-game xiangqi">
+          <div class="lobby" hidden></div>
+          <div class="game-view"></div>
+          <div class="layer"></div>
+          <div class="toast" role="status" hidden></div>
+        </div>
+        <div class="home-bar"></div>
+      </div>
+    </div>
+  </div>
+</template>
+<dialog id="notes">
+  <div class="notes-head"><h2>优化说明</h2><button data-do="closeNotes" aria-label="关闭优化说明">×</button></div>
+  <p class="intro-text">两版共用一盘棋。试着点同一枚棋子，看看反馈有什么不同。</p>
+  <div class="ideas">
+    <button data-scene="play"><strong>看清上一步</strong><span>点优化版右上角的着法，重看起点、去向和落子。总用时移到棋谱旁，步时跟着行棋方。</span></button>
+    <button data-scene="pick"><strong>点错了，保留选择</strong><span>试着斜走选中的炮。优化版会解释原因，点原棋子才取消，点另一枚己方棋子可改选。</span></button>
+    <button data-scene="check"><strong>被将军时，知道怎么解</strong><span>点「查看应将」找出能救帅的棋子。点「提示」看推荐走法，再自己决定是否落子。</span></button>
+    <button data-scene="replay"><strong>随时查棋谱</strong><span>优化版可在对局中查看走过的每一步。终局后点棋谱跳转，也能自动回放这盘重炮杀。</span></button>
+  </div>
+  <p class="note-end">大厅可设置难度、先手和步时。好友、邀请和房间均为本地模拟，对手由小程序 AI 控制。</p>
+</dialog>
+<script>/* script */</script>
+</body>
+</html>

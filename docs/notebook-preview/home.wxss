@@ -1,0 +1,170 @@
+.notebook-page.improved {
+  --secondary: #6c7383;
+  --line: #e4e8ef;
+  --shadow: 0 4rpx 14rpx rgba(29, 48, 76, .055);
+  padding: 42rpx 20rpx calc(142rpx + env(safe-area-inset-bottom));
+  background: #f3f6fa;
+  color: #141a2d;
+}
+.improved .crop { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.utility, .sort, .pin-summary, .quick-task, .task-fold, .more-tasks, .pin-excerpt, .create-dock button {
+  display: flex;
+  align-items: center;
+}
+.improved button:active { opacity: .74; }
+
+.improved .nb-header { align-items: center; padding: 0 5rpx; gap: 14rpx; margin-bottom: 28rpx; }
+.improved .nb-title { font-size: 46rpx; color: inherit; }
+.amount { margin-right: auto; flex: none; color: var(--secondary); font-size: 26rpx; font-weight: 550; }
+.utility {
+  flex: none;
+  justify-content: center;
+  gap: 10rpx;
+  height: 58rpx;
+  padding: 0 19rpx;
+  font-size: 25rpx;
+  font-weight: 550;
+  color: #27304a;
+  border: 1.5rpx solid #c0c8d5;
+  border-radius: 19rpx;
+  background: rgba(255,255,255,.55);
+}
+.utility.unlocked { color: var(--fb-success); background: var(--fb-success-soft); border-color: #b6dfd3; }
+.improved .search-bar {
+  height: 76rpx;
+  margin-bottom: 26rpx;
+  color: var(--secondary);
+  border: 0;
+  border-radius: 20rpx;
+  box-shadow: none;
+}
+.improved .search-copy { color: inherit; font-size: 28rpx; }
+.improved .filter-scroll { display: block; margin: 0; overflow-x: auto; scrollbar-width: none; }
+.improved .filter-row { display: flex; width: max-content; min-width: 100%; padding: 0; gap: 14rpx; }
+.improved .filter-chip {
+  flex: 1 0 auto;
+  min-width: 165rpx;
+  max-width: 300rpx;
+  height: 68rpx;
+  padding: 0 14rpx;
+  border-radius: 20rpx;
+  font-size: 27rpx;
+  color: #1c263d;
+  font-weight: 550;
+  border-color: var(--line);
+}
+.improved .filter-active { color: white; border-color: transparent; box-shadow: none; }
+.improved .filter-dot { width: 15rpx; height: 15rpx; margin-right: 3rpx; }
+.improved .empty-card, .improved .state-card { margin-top: 32rpx; }
+.improved .empty-title { margin-top: 16rpx; }
+
+.improved .section-head { justify-content: flex-start; gap: 8rpx; min-height: 54rpx; margin: 38rpx 5rpx 18rpx; }
+.improved .section-title { font-size: 34rpx; color: inherit; }
+.pushpin { display: flex; transform: rotate(45deg); }
+.pushpin svg { fill: #f47458; }
+.sort {
+  margin-left: auto;
+  gap: 4rpx;
+  height: 54rpx;
+  color: var(--secondary);
+  font-weight: 500;
+  font-size: 25rpx;
+}
+.improved .pinned-card, .improved .note-list { box-shadow: var(--shadow); border: 0; border-radius: 22rpx; }
+.improved .pinned-card { padding: 20rpx 28rpx 6rpx 40rpx; }
+.improved .pinned-accent-bar { top: 0; bottom: 0; width: 10rpx; background: #ff6b53; border-radius: 0; }
+.pin-summary { width: 100%; gap: 12rpx; height: 48rpx; margin-bottom: 8rpx; }
+.improved .pinned-title { margin: 0; color: inherit; font-size: 33rpx; }
+.improved .note-book-label { flex: none; display: block; max-width: 150rpx; line-height: 40rpx; height: 40rpx; border-radius: 18rpx; font-size: 23rpx; }
+.progress {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  align-items: center;
+  gap: 14rpx;
+  font-size: 26rpx;
+  color: var(--fb-ink-secondary);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.ring {
+  width: 38rpx;
+  height: 38rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #fff 67%, transparent 71%),
+              conic-gradient(var(--fb-primary) var(--done), #dce5ff 0);
+}
+.progress.complete { --fb-primary: var(--fb-success); color: var(--fb-success); }
+.quick-task, .task-fold, .more-tasks, .pin-excerpt {
+  width: 100%;
+  min-height: 56rpx;
+  gap: 20rpx;
+  color: #20273a;
+  font-size: 28rpx;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 32rpx;
+  height: 32rpx;
+  border: 2.5rpx solid #8b92a1;
+  border-radius: 8rpx;
+}
+.quick-task:hover .tick { border-color: var(--fb-primary); }
+.quick-task.done { color: var(--secondary); text-decoration: line-through; }
+.quick-task.done .tick { background: var(--fb-primary); border-color: var(--fb-primary); }
+.more-tasks { font-size: 24rpx; color: var(--fb-primary); }
+.pin-excerpt { gap: 12rpx; padding-bottom: 14rpx; color: var(--secondary); font-size: 26rpx; }
+.task-fold {
+  margin-top: 8rpx;
+  min-height: 62rpx;
+  padding-top: 5rpx;
+  border-top: 1rpx solid var(--line);
+  color: var(--secondary);
+  font-size: 24rpx;
+  gap: 12rpx;
+}
+.task-fold.expanded > :first-child { transform: rotate(180deg); }
+
+.improved .note-list { padding: 0 20rpx; }
+.improved .note-row { width: 100%; gap: 24rpx; padding: 0; min-height: 130rpx; line-height: 1.4; text-align: left; }
+.improved .note-row + .note-row { border-color: var(--line); }
+.improved .note-icon { flex-basis: 84rpx; width: 84rpx; height: 84rpx; border-radius: 22rpx; }
+.improved .note-icon-locked { background: #eceef2 !important; color: #384159 !important; }
+.improved .note-row-title { flex: 0 1 auto; font-size: 30rpx; color: inherit; }
+.improved .note-time { flex: none; margin-left: auto; color: var(--secondary); font-size: 23rpx; }
+.improved .note-row-excerpt { font-weight: 400; color: var(--secondary); font-size: 24rpx; }
+
+.create-dock {
+  position: fixed;
+  z-index: 10;
+  inset: auto 0 0;
+  display: flex;
+  gap: 16rpx;
+  padding: 14rpx 20rpx calc(10rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--line);
+  background: #f3f6fa;
+  box-shadow: 0 -8rpx 24rpx rgba(29, 48, 76, .04);
+}
+.create-dock button {
+  height: 82rpx;
+  justify-content: center;
+  gap: 12rpx;
+  border-radius: 21rpx;
+  font-size: 30rpx;
+  font-weight: 650;
+  box-shadow: 0 3rpx 6rpx rgba(29, 48, 76, .07);
+}
+.add-list { flex: 7; background: #fff; color: var(--fb-primary); border: 1rpx solid #d8e0eb; }
+.add-note { flex: 10; background: var(--fb-primary); color: #fff; }
+
+/* Keep the third result in reach on compact phones and short desktop previews. */
+@media (max-height: 680px) {
+  .notebook-page.improved { padding-top: 22rpx; }
+  .improved .nb-header, .improved .search-bar { margin-bottom: 18rpx; }
+  .improved .section-head { margin-top: 22rpx; margin-bottom: 12rpx; }
+  .improved .note-row { min-height: 120rpx; }
+}

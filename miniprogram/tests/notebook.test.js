@@ -740,8 +740,19 @@ test("notebook home supports switching sort order and extended book colors", () 
     { id: "2", bookId: "work", pinned: false, displayTitle: "A 笔记" },
   ];
   page.toggleSortMode();
+  assert.equal(page.data.showSortSheet, true);
+  assert.equal(page.data.sortMode, "updated");
+  page.closeSortSheet();
+  assert.equal(page.data.showSortSheet, false);
+  assert.equal(page.data.sortMode, "updated");
+  page.toggleSortMode();
+  page.selectSortMode({ currentTarget: { dataset: { mode: "title" } } });
+  assert.equal(page.data.showSortSheet, false);
   assert.equal(page.data.sortMode, "title");
   assert.equal(page.data.recentNotes[0].id, "2");
+  page.toggleSortMode();
+  page.selectSortMode({ currentTarget: { dataset: { mode: "updated" } } });
+  assert.equal(page.data.recentNotes[0].id, "1");
 });
 
 test("denying a note invalidates queued checklist changes even when the first save finishes", async () => {

@@ -1,1 +1,8 @@
-<view class="nb-icon" style="width: {{displaySize}}rpx; height: {{displaySize}}rpx;" aria-hidden="true"><image class="nb-icon-image" src="{{source}}" mode="aspectFit" style="width: {{displaySize}}rpx; height: {{displaySize}}rpx;" /></view>
+<view class="nb-icon" style="width: {{displaySize}}rpx; height: {{displaySize}}rpx;" aria-hidden="true">
+  <image wx:if="{{!shape}}" class="nb-icon-image" src="{{source}}" mode="aspectFit" style="width: {{displaySize}}rpx; height: {{displaySize}}rpx;" />
+  <text wx:elif="{{shape === 'star'}}" class="nb-star" style="font-size: {{displaySize}}rpx;">★</text>
+  <view wx:else class="nb-shape nb-{{shape}}" style="font-size: {{displaySize}}rpx; color: {{ink}};">
+    <view class="nb-outline"></view>
+    <view wx:if="{{shape === 'document'}}" class="nb-fold"></view>
+  </view>
+</view>

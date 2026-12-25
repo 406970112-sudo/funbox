@@ -24,6 +24,74 @@ function page(kind, api = {}, wx = {}) {
 }
 const event = dataset => ({ currentTarget: { dataset } });
 
+test('search opens in the chosen notebook and does not reapply it after removal or return', async () => {
+  const calls = [];
+  const p = page('search', {
+    listNotebookBooks: async () => [{ id: 'life/1', name: '生活' }],
+    listNotebookNotes: async options => { calls.push(options); return { notes: [] }; },
+  });
+  p.onLoad({ bookId: 'life%2F1' });
+  assert.equal(p.data.searchFocused, true);
+  await p.onShow();
+  assert.equal(calls.at(-1).bookId, 'life/1');
+  assert.equal(p.data.activeBookName, '生活');
+  assert.equal(p.data.filterCount, 1);
+  p.onBlur();
+  await p.removeBook();
+  p.onHide();
+  await p.onShow();
+  assert.equal(p.data.searchFocused, false);
+  assert.equal(calls.at(-1).bookId, '');
+  assert.equal(p.data.filterCount, 0);
+});
+
+test('a quick search waits for the book list and drops invalid or deleted notebook filters', async () => {
+  let resolveBooks;
+  const books = new Promise(resolve => { resolveBooks = resolve; });
+  const calls = [];
+  const p = page('search', {
+    listNotebookBooks: () => books,
+    listNotebookNotes: async options => { if ('q' in options) calls.push(options); return { notes: [] }; },
+  });
+  p.onLoad({ bookId: 'life' });
+  const loading = p.onShow();
+  p.onInput({ detail: { value: '周末' } });
+  await p.onConfirm();
+  assert.equal(calls.length, 0);
+  const list = [{ id: 'life', name: '生活' }];
+  resolveBooks(list);
+  await loading;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].q, '周末');
+  assert.equal(calls[0].bookId, 'life');
+  list.length = 0;
+  await p.loadReference();
+  assert.equal(p.data.activeBookId, 'all');
+  assert.equal(p.data.activeBookName, '');
+  assert.equal(p.data.filterCount, 0);
+  assert.equal(calls.at(-1).bookId, '');
+  assert.equal(calls.at(-1).q, '周末');
+  p.onLoad({ bookId: '%' });
+  await p.onShow();
+  assert.equal(calls.at(-1).bookId, '');
+});
+
+test('revoking access before reference data arrives clears the inherited search and focus', async () => {
+  let resolveBooks;
+  const p = page('search', {
+    listNotebookBooks: () => new Promise(resolve => { resolveBooks = resolve; }),
+    listNotebookNotes: async options => { assert.equal('q' in options, false); return { notes: [] }; },
+  });
+  p.onLoad({ bookId: 'life' });
+  const loading = p.onShow();
+  p.onAccessRevoked('hidden');
+  resolveBooks([{ id: 'life', name: '生活' }]);
+  await loading;
+  assert.equal(p.data.activeBookId, 'all');
+  assert.equal(p.data.searchFocused, false);
+  assert.equal(p.data.books.length, 0);
+});
+
 test('sheets respect busy states, hidden pages and reduced motion', () => {
   const books = page('books');
   books.openCreate();

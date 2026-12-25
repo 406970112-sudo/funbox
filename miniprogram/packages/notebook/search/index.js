@@ -47,11 +47,16 @@ Page(withTemplate("notes.search", {
     hasEncryptedNotes: false,
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     this._active = true;
     this._searchTimer = null;
     this._accountToken = getAccessToken();
-    this.setData({ isLoggedIn: Boolean(this._accountToken) });
+    const loggedIn = Boolean(this._accountToken);
+    let activeBookId = "all";
+    if (loggedIn && options.bookId) {
+      try { activeBookId = decodeURIComponent(options.bookId) || "all"; } catch { /* malformed link */ }
+    }
+    this.setData({ isLoggedIn: loggedIn, searchFocused: loggedIn, activeBookId });
   },
 
   onShow() {
@@ -62,15 +67,17 @@ Page(withTemplate("notes.search", {
     if (changed) this.onAccessRevoked();
     this._accountToken = token;
     this.setData({ isLoggedIn: loggedIn, motionClass: motionClass?.() || "" });
-    if (loggedIn) this.loadReference(changed);
+    if (loggedIn) return this.loadReference();
   },
 
   onAccessRevoked() {
     clearTimeout(this._searchTimer);
+    this._loadingReference = false;
     this._generation = (this._generation || 0) + 1;
     finishSheetClose(this);
     this.setData({
-      loading: false, error: "", query: "", books: [], tags: [], results: [], referenceNotes: [],
+      isLoggedIn: false, loading: false, error: "", query: "", searchFocused: false,
+      books: [], tags: [], results: [], referenceNotes: [],
       activeBookId: "all", activeBookName: "", activeTag: "", favoriteOnly: false, filterCount: 0,
       draftBookId: "all", draftTag: "", draftFavoriteOnly: false, filterOpen: false,
       resultCount: 0, hasSearched: false, hasEncryptedNotes: false,
@@ -80,6 +87,8 @@ Page(withTemplate("notes.search", {
   onHide() {
     finishSheetClose(this);
     this._active = false;
+    this._loadingReference = false;
+    if (this.data.searchFocused) this.setData({ searchFocused: false });
     clearTimeout(this._searchTimer);
     this._generation = (this._generation || 0) + 1;
   },
@@ -90,16 +99,17 @@ Page(withTemplate("notes.search", {
 
   async onPullDownRefresh() {
     try {
-      if (this.data.isLoggedIn) await this.loadReference(true);
+      if (this.data.isLoggedIn) await this.loadReference();
     } finally {
       wx.stopPullDownRefresh();
     }
   },
 
-  async loadReference(refreshSearch = false) {
+  async loadReference() {
     if (!this.data.isLoggedIn) return;
     const generation = (this._generation || 0) + 1;
     this._generation = generation;
+    this._loadingReference = true;
     this.setData({ loading: true, error: "" });
     try {
       const [books, allNotes] = await Promise.all([
@@ -116,10 +126,13 @@ Page(withTemplate("notes.search", {
         hasEncryptedNotes: notes.some(note => Boolean(note.encrypted)),
         loading: false,
       });
+      this._loadingReference = false;
       this.syncFilters();
-      this.runSearch();
+      clearTimeout(this._searchTimer);
+      return this.runSearch();
     } catch (error) {
       if (!this._active || generation !== this._generation) return;
+      this._loadingReference = false;
       if (isNotebookUnauthorized(error)) {
         clearSession();
         this.setData({ isLoggedIn: false, loading: false, error: "" });
@@ -177,9 +190,11 @@ Page(withTemplate("notes.search", {
 
   syncFilters() {
     const book = this.data.books.find(item => item.id === this.data.activeBookId);
+    const activeBookId = book || this._loadingReference ? this.data.activeBookId : "all";
     this.setData({
+      activeBookId,
       activeBookName: book ? book.name : "",
-      filterCount: Number(this.data.activeBookId !== "all") + Number(Boolean(this.data.activeTag)) + Number(this.data.favoriteOnly),
+      filterCount: Number(activeBookId !== "all") + Number(Boolean(this.data.activeTag)) + Number(this.data.favoriteOnly),
     });
   },
 
@@ -212,7 +227,9 @@ Page(withTemplate("notes.search", {
   cancelSearch() { wx.navigateBack(); },
 
   async runSearch() {
-    if (!this.data.isLoggedIn) return;
+    // The first query can arrive before its inherited book has been validated.
+    // loadReference runs the latest query once the book list is ready.
+    if (!this._active || !this.data.isLoggedIn || this._loadingReference) return;
     const generation = (this._generation || 0) + 1;
     this._generation = generation;
     const query = this.data.query.trim();
@@ -272,6 +289,6 @@ Page(withTemplate("notes.search", {
   },
 
   retry() {
-    this.loadReference(true);
+    return this.loadReference();
   },
 }));

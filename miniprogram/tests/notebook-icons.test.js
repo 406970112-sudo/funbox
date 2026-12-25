@@ -44,6 +44,25 @@ test('nb-icon validates properties, preserves square size, and falls back to a s
   assert.equal(context.data.displaySize, 40);
 });
 
+test('home icon variants accept notebook colors without generating asset URLs', () => {
+  let component;
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'components/nb-icon/index.js'), 'utf8'), { Component: x => { component = x; } });
+  const context = { data: { ...component.data }, setData(x) { Object.assign(this.data, x); } };
+  const observe = component.observers['name, tone, size'];
+  for (const [name, tone] of [['lock','inherit'], ['unlock','inherit'], ['document','inherit'], ['checklist','inherit'], ['pin','solid'], ['star','gold']]) {
+    observe.call(context, name, tone, 48);
+    assert.equal(context.data.shape, name);
+    assert.equal(context.data.source, '');
+  }
+  component.observers.color.call(context, '#7B61FF');
+  assert.equal(context.data.ink, '#7B61FF');
+  component.observers.color.call(context, '#ffff00; display:none');
+  assert.equal(context.data.ink, component.data.ink);
+  observe.call(context, 'lock', 'default', 40);
+  assert.equal(context.data.shape, '');
+  assert.match(context.data.source, /lock-default\.png$/);
+});
+
 test('home exposes named create, management, and encryption controls using shared icons', () => {
   const markup = fs.readFileSync(path.join(root, 'index/index.wxml'), 'utf8');
   assert.match(markup, /class="encryption-management"[^>]*bindtap="openSecurity"/);

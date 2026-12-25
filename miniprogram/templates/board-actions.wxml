@@ -4,9 +4,12 @@
 <block wx:if="{{phase === 'result'}}">
   <view class="review card{{region.skin}}">
     <view class="review-head row">
-      <text>{{chess ? notation : '对局回放'}}</text>
+      <text wx:if="{{chess}}">{{notation}}</text>
+      <text wx:elif="{{step}}">第 {{step}} 手 · {{step % 2 ? '黑棋' : '白棋'}} {{cells[last].label}}</text>
+      <text wx:else>开局</text>
       <button wx:if="{{chess && count}}" class="link notation-toggle" bindtap="toggleNotation" aria-expanded="{{notationOpen}}">{{notationOpen ? '收起棋谱' : '棋谱'}}<view class="arrow"></view></button>
-      <button wx:if="{{historyEntry && historyEntry !== 'hidden'}}" class="link" bindtap="openHistory">{{tpl.sections.entry.history}}<view class="arrow"></view></button>
+      <button wx:if="{{!chess && step < count}}" class="link" bindtap="backToEnd">回到终局<view class="arrow"></view></button>
+      <button wx:elif="{{historyEntry && historyEntry !== 'hidden'}}" class="link" bindtap="openHistory">{{tpl.sections.entry.history}}<view class="arrow"></view></button>
       <text wx:elif="{{!chess && step === count}}" class="time">终局</text>
     </view>
     <view class="row transport">

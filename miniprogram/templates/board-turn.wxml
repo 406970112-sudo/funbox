@@ -1,14 +1,14 @@
 <view class="turn">
   <view wx:if="{{disconnected}}">等待同步</view>
   <view wx:elif="{{pendingPoint >= 0}}" role="status">{{busy ? '提交中…' : '同步中…'}}</view>
-  <view wx:elif="{{!chess && turnNotice}}" class="turn-notice" role="alert">{{turnNotice}}</view>
+  <view wx:elif="{{!chess && turnNotice}}" class="turn-notice" role="alert" aria-label="{{turnNotice}}">{{turnNotice === '好友拒绝了申请' ? '好友已拒绝' : turnNotice}}</view>
   <view wx:elif="{{chess && check}}" class="row check-title">
     <view wx:if="{{canPlay}}" class="info-sign" aria-hidden="true">!</view>
     {{canPlay ? (region.check === '请应将' ? '被将军，请应将' : region.check) : '已将军'}}
   </view>
-  <view wx:elif="{{selected >= 0}}" class="ellipsis">{{hint >= 0 ? '试试箭头处' : region.confirm === '再点蓝圈落子' ? '再点确认' : region.confirm}}</view>
+  <view wx:elif="{{chess && selected >= 0}}" class="ellipsis">{{hint >= 0 ? '试试箭头处' : region.confirm === '再点蓝圈落子' ? '再点确认' : region.confirm}}</view>
   <view wx:elif="{{canPlay}}" class="ellipsis">{{region.turn === '轮到你落子' ? '轮到你' : region.turn}}</view>
   <view wx:elif="{{online}}" class="ellipsis">{{region.waiting === '等待好友落子' ? '等好友' : region.waiting}}</view>
   <view wx:else class="ellipsis thinking">{{region.thinking || '小橘思考中'}}</view>
-  <view class="time">第 {{count + 1}} 手<text wx:if="{{disconnected}}"> · 待同步</text><text wx:elif="{{limit}}"> · <text class="{{remaining <= 5 ? 'urgent' : ''}}">{{remaining}} 秒</text></text></view>
+  <view class="time">第 {{count + 1}} 手<text wx:if="{{chess && disconnected}}"> · 待同步</text><text wx:elif="{{chess && limit}}"> · <text class="{{remaining <= 5 ? 'urgent' : ''}}">{{remaining}} 秒</text></text></view>
 </view>

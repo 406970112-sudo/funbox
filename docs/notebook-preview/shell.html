@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>笔记本 · 交互预览</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+  <header>
+    <h1><span class="logo" data-icon="book"></span>笔记本<span class="sub">交互预览</span><span class="mobile-pass">演示密码<strong>123456</strong></span></h1>
+    <nav aria-label="切换预览模式">
+      <button data-mode="current">现版</button>
+      <button data-mode="compare"><span class="split"></span>并排对比</button>
+      <button data-mode="improved">优化版</button>
+    </nav>
+    <div class="tools">
+      <button id="explain" aria-label="设计说明"><span class="info">i</span><b>设计说明</b></button>
+      <button id="reset" aria-label="重置演示"><span data-icon="refresh"></span><b>重置</b></button>
+    </div>
+  </header>
+  <main id="stage">
+    <section id="current" aria-label="现版">
+      <div class="caption">现版</div>
+    </section>
+    <section id="improved" aria-label="优化版">
+      <div class="caption">优化版</div>
+    </section>
+  </main>
+  <footer>初始演示密码 <strong>123456</strong><i></i> 两版独立操作，刷新后恢复示例数据</footer>
+  <template id="device">
+    <div class="space">
+      <div class="phone">
+        <div class="status" aria-hidden="true">
+          <span>9:41</span>
+          <svg viewBox="0 0 70 14" width="70" height="14" fill="currentColor">
+            <rect x="0" y="8" width="3.4" height="5" rx="1"/><rect x="4.7" y="6" width="3.4" height="7" rx="1"/><rect x="9.4" y="3.5" width="3.4" height="9.5" rx="1"/><rect x="14.1" y="1" width="3.4" height="12" rx="1"/>
+            <path d="M22 4a13 13 0 0 1 18 0l-2 2a10 10 0 0 0-14 0zM25 7a8.6 8.6 0 0 1 12 0l-2 2a5.7 5.7 0 0 0-8 0zm3.1 3.2a4.3 4.3 0 0 1 5.8 0l-2.9 3z"/>
+            <rect x="45" y="1.5" width="22" height="11" rx="3" stroke="currentColor" fill="none" opacity=".6"/><rect x="46.6" y="3.1" width="18.8" height="7.8" rx="1.6"/><path d="M68 5v4q3-2 0-4" opacity=".6"/>
+          </svg>
+        </div>
+        <div class="wx-nav">
+          <button class="back" data-icon="chevron" aria-label="返回"></button>
+          <span class="wx-title">笔记本</span>
+          <div class="capsule">
+            <button class="wx-menu" data-icon="more" aria-label="预览选项"></button>
+            <button class="wx-home" aria-label="回到笔记首页"><span></span></button>
+          </div>
+        </div>
+        <iframe title="笔记本小程序"></iframe>
+        <div class="indicator" aria-hidden="true"></div>
+      </div>
+    </div>
+  </template>
+  <dialog aria-labelledby="guideTitle" id="guide">
+    <button class="dismiss" aria-label="关闭" data-icon="close"></button>
+    <h2 id="guideTitle">设计说明</h2>
+    <p class="intro">试着完成一次记录，再回来找它。两版都可以编辑，改动互不影响。</p>
+    <div class="tip"><span data-icon="book"></span><div><h3>先看内容，再看分类</h3><p>现版连着显示导航标题、NOTEBOOK 和「笔记本」。优化版把这块留给当前分类和篇数，列表只保留标题、摘要和时间，用图标颜色区分笔记本。</p></div></div>
+    <div class="tip"><span data-icon="checklist"></span><div><h3>勾一项，少进一页</h3><p>直接点「给相机电池充电」，进度环随之更新。勾错了可以撤销。新建清单时直接输入第一项，回车继续添加。</p></div></div>
+    <div class="tip"><span data-icon="search"></span><div><h3>从哪本进来，就在哪本里找</h3><p>先选「生活」再搜索，优化版会保留这个范围。移除筛选即可搜全部。点排序箭头可以先看选项，再决定是否切换。</p></div></div>
+    <div class="tip"><span data-icon="lock"></span><div><h3>随时知道有没有上锁</h3><p>顶部明确显示「已锁定」或「已解锁」。解锁后仍隐藏列表中的私密标题和正文，点进详情才显示。可在顶部随时重新上锁。</p></div></div>
+    <p class="notice">仅供体验。初始演示密码为 123456。密码、加密和微信分享均为模拟，请勿输入真实隐私信息。刷新后清除改动。</p>
+    <button class="primary dismiss">继续体验</button>
+  </dialog>
+  <dialog aria-labelledby="optionsTitle" id="options">
+    <button class="dismiss" aria-label="关闭" data-icon="close"></button>
+    <h2 id="optionsTitle">预览选项</h2>
+    <p class="intro">演示密码为 123456。改密后请使用新密码。所有内容均为本地模拟，请勿填写真实信息。</p>
+    <button class="action" id="return"><span data-icon="book"></span>回到笔记首页</button>
+    <button class="action" id="toggle"><span class="split"></span><span>切换版本</span></button>
+    <button class="action" id="help"><span class="info">i</span>设计说明</button>
+    <button class="action" id="restore"><span data-icon="refresh"></span>重置演示</button>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">重置两版笔记？</h2>
+    <p class="intro">两版的临时修改都将清除，演示密码将恢复为 123456。</p>
+    <div class="confirm-buttons"><button class="dismiss">取消</button><button class="primary" id="yes">确认重置</button></div>
+  </dialog>
+  <script>/* PREVIEW */</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+/* Native browser controls standing in for WXML views. */
+.setup { display: block; overflow-y: auto; scrollbar-width: none; }
+.setup::-webkit-scrollbar { display: none; }
+.setup-body.mahjong-page { min-height: 100%; }
+.setup button.account-link { min-height: 0; font-weight: 400; line-height: 1.5; }
+.setup .mode-tab { min-height: 0; line-height: 1.5; }
+.setup .records, .setup .resume { width: 100%; }
+.setup .create-avatar .face { width: 100%; height: 100%; }
+.setup .room-code { overflow: visible; font-weight: 400; }
+.setup .qr-thumb { font-weight: 400; }
+.lobby-art:has(.loaded) .art-placeholder { display: none; }
+.lobby-art img { object-fit: contain; visibility: hidden; }
+.lobby-art img.loaded { visibility: visible; }
+.room-create .create-mask { position: absolute; }
+.room-create .create-sheet { bottom: 0; }
+.room-create .create-input { background: transparent; border: 0; }
+.room-create .create-input-wrap:focus-within { border-color: var(--blue); }
+.room-create .create-input:focus { outline: none; }
+.sheet-page label.field { display: block; }
+.invite-tip.row { display: flex; color: var(--ink); }
+.qr-box canvas, .ticket canvas { image-rendering: pixelated; }
+
+/* The two original clay icons have no online version. */
+.lobby-keyboard, .lobby-scan {
+  display: block; position: relative; flex: none; box-sizing: border-box;
+  width: 19px; height: 15px; margin-right: 6px; border-radius: 4px;
+  background: linear-gradient(160deg, #89caff, #3166ec);
+  box-shadow: inset 0 -1px 2px #2756dc, 0 2px 3px #3773fc30;
+}
+.lobby-keyboard::before, .lobby-keyboard::after, .lobby-scan::before {
+  content: ""; position: absolute; height: 2px; left: 3px; right: 3px;
+}
+.lobby-keyboard::before {
+  top: 3px; width: 2px; background: white;
+  box-shadow: 4px 0 white, 8px 0 white, 12px 0 white,
+    0 3.5px white, 4px 3.5px white, 8px 3.5px white, 12px 3.5px white;
+}
+.lobby-keyboard::after { top: 10px; background: white; border-radius: 2px; }
+.lobby-scan {
+  height: 19px; border: 2px solid #3878f9; box-shadow: none; background: transparent;
+  clip-path: polygon(0 0, 38% 0, 38% 20%, 62% 20%, 62% 0, 100% 0, 100% 38%, 80% 38%, 80% 62%, 100% 62%, 100% 100%, 62% 100%, 62% 80%, 38% 80%, 38% 100%, 0 100%, 0 62%, 20% 62%, 20% 38%, 0 38%);
+}
+.lobby-scan::before { top: 6px; background: #3878f9; border-radius: 2px; }

@@ -12,6 +12,20 @@ function edges(area, { x, y }) {
     y < -1 && "north", y + area.board > area.height + 1 && "south"].filter(Boolean).join(" ");
 }
 
+// Both confirmation gestures must see the same turn, network and clock guards.
+function canChoose(page) {
+  const { game, data } = page;
+  return page.live() && game && rules.canPlay(game) && !page.propInterrupted && !data.propTray &&
+    !data.sheet && !data.busy && !data.disconnected && data.pendingPoint < 0 &&
+    (!game.seconds || rules.clocks(game, page.now()).remaining > 0);
+}
+
+function submit(page, point) {
+  haptics.tapMedium();
+  if (page.game.code) return page.command("move", { point });
+  page.local("move", point);
+}
+
 const play = {
   ...boardPlay(rules, board),
 
@@ -76,12 +90,10 @@ const play = {
   },
   cancelTouch() { this.dragged = true; },
   tapCell(e) {
-    if (this.propInterrupted) return;
-    const g = this.game;
-    if (!this.live() || this.dragged || this.data.disconnected || this.data.busy || this.data.pendingPoint >= 0 ||
-        !g || !rules.canPlay(g) || this.data.sheet || (g.seconds && !rules.clocks(g, this.now()).remaining)) return;
+    if (this.dragged || !canChoose(this)) return;
     const point = Number(e.currentTarget.dataset.point);
-    if (!Number.isInteger(point) || point < 0 || point >= 225 || g.moves.includes(point)) return;
+    if (!board.cells[point]) return;
+    if (this.game.moves.includes(point)) return this.toast("这里已有棋子，请换一个交点");
     this.cancelAnalysis();
     if (this.data.confirm && point !== this.data.selected) {
       this.setData({ selected: point, hint: -1 });
@@ -89,9 +101,26 @@ const play = {
       haptics.tapLight();
       return;
     }
-    haptics.tapMedium();
-    if (g.code) return this.command("move", { point });
-    this.local("move", point);
+    return submit(this, point);
+  },
+  confirmMove(e) {
+    const { selected, confirm } = this.data;
+    // A queued tap on the old button must never commit a newer selection.
+    if (!confirm || selected < 0 || Number(e.currentTarget.dataset.point) !== selected ||
+        !canChoose(this) || this.game.moves.includes(selected)) return;
+    this.cancelAnalysis();
+    return submit(this, selected);
+  },
+  cancelSelection(e) {
+    if (!canChoose(this) || Number(e.currentTarget.dataset.point) !== this.data.selected) return;
+    this.cancelAnalysis();
+    this.setData({ selected: -1 });
+    haptics.tapLight();
+  },
+  backToEnd() {
+    if (!this.live() || this.game?.phase !== "result") return;
+    this.stopReplay();
+    this.seek(this.game.moves.length);
   },
   displayHint(hint) {
     const patch = { hint, selected: -1 };

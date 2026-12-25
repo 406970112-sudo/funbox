@@ -76,6 +76,7 @@ Page(withTemplate("notes.editor", {
     modalFocus: "",
     scrollTop: 0,
     checklistDone: 0,
+    focusTitle: false,
     focusChecklistId: "",
     wordCount: 0,
     checklistMotionItemId: "",
@@ -93,7 +94,8 @@ Page(withTemplate("notes.editor", {
     this._lastPersistedEncrypted = false;
     this._editorLoaded = false;
     this.noteId = options.id ? decodeURIComponent(options.id) : "";
-    this.initialBookId = options.bookId ? decodeURIComponent(options.bookId) : "";
+    this._initialFocus = this.noteId ? "" : options.checklist === "1" ? "checklist" : "title";
+    try { this.initialBookId = decodeURIComponent(options.bookId || ""); } catch { this.initialBookId = ""; }
     this._editorToken = getAccessToken();
     const loggedIn = Boolean(this._editorToken);
     this._owner = getStoredUser?.()?.id;
@@ -129,6 +131,7 @@ Page(withTemplate("notes.editor", {
     // Ordinary text uses the existing account-scoped, revision-checked slot.
     this.backupDraft({ endingSession: true });
     this.setData({
+      focusTitle: false, focusChecklistId: "",
       passwordBusy: false, passwordValue: "", passwordConfirm: "", passwordError: "",
       showPasswordModal: false, passwordAcknowledged: false, encryptionSetupFailed: !!this._encrypting,
     });
@@ -139,7 +142,7 @@ Page(withTemplate("notes.editor", {
     finishSheetClose(this);
     this._active = false;
     this._celebrateOnSave = false;
-    this.setData({ checklistMotionItemId: "", checklistCountMotion: 0, saveConfirmed: false });
+    this.setData({ focusTitle: false, focusChecklistId: "", checklistMotionItemId: "", checklistCountMotion: 0, saveConfirmed: false });
     if (this._loadInFlightGeneration) this._retryLoadOnShow = true;
     this._loadGeneration = (this._loadGeneration || 0) + 1;
     this._loadInFlightGeneration = null;
@@ -249,6 +252,7 @@ Page(withTemplate("notes.editor", {
     }
     this._recovery = null;
     this.setData({ showDraft: false, draftPreview: "" });
+    this.focusNewEntry();
   },
 
   restoreDraft() {
@@ -303,6 +307,10 @@ Page(withTemplate("notes.editor", {
   onEditorFocus(event) {
     this._focusedField = event.currentTarget.id;
     this.onKeyboardHeightChange({ detail: { height: event.detail.height || this.data.keyboardHeight } });
+  },
+
+  onTitleBlur() {
+    if (this.data.focusTitle) this.setData({ focusTitle: false });
   },
 
   onModalFocus(event) {
@@ -367,6 +375,7 @@ Page(withTemplate("notes.editor", {
           selectedBookInk: selected ? selected.ink : "#2d5bff",
         });
         this.offerDraft();
+        this.focusNewEntry();
       }
     } catch (error) {
       if (!this._active || generation !== this._loadGeneration || !this.sameEditorSession()) return;
@@ -378,6 +387,14 @@ Page(withTemplate("notes.editor", {
     } finally {
       if (this._loadInFlightGeneration === generation) this._loadInFlightGeneration = null;
     }
+  },
+
+  focusNewEntry() {
+    if (!this._initialFocus || this.data.showDraft || !this._active || !this.sameEditorSession()) return;
+    const focus = this._initialFocus;
+    this._initialFocus = "";
+    if (focus === "checklist") this.addChecklistItem();
+    else this.setData({ focusTitle: true });
   },
 
   async refreshBooks() {
@@ -410,6 +427,7 @@ Page(withTemplate("notes.editor", {
 
   applyLoadedNote(note, books) {
     this._editorLoaded = true;
+    this._initialFocus = "";
     const book = (books || []).find(item => item.id === note.bookId) || {
       id: note.bookId,
       name: note.bookName,
@@ -434,6 +452,7 @@ Page(withTemplate("notes.editor", {
       checklist: (note.checklist || []).map(item => ({ ...item, id: item.id || localID() })),
       tags: note.tags || [],
       checklistDone: (note.checklist || []).filter(item => item.done).length,
+      focusTitle: false,
       focusChecklistId: "",
       checklistMotionItemId: "",
       checklistCountMotion: 0,
@@ -475,7 +494,7 @@ Page(withTemplate("notes.editor", {
     });
     this._focusedField = `check-${this.data.checklist.length - 1}`;
     this.revealFocusedField();
-    this.scheduleSave();
+    if (this.hasContent()) this.scheduleSave();
   },
 
   onChecklistConfirm(event) {
@@ -1020,6 +1039,7 @@ Page(withTemplate("notes.editor", {
     if (this._active) wx.hideKeyboard?.();
     this.setData({
       isLoggedIn: false, loading: false, error: "", noteId: "",
+      focusTitle: false, focusChecklistId: "",
       title: "", body: "", checklist: [], tags: [], wordCount: 0, checklistDone: 0,
       showDraft: false, draftAsCopy: false, draftPreview: "",
       showBookSheet: false, books: [], bookNames: [], selectedBookName: "", selectedBookId: "",

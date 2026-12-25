@@ -1,0 +1,120 @@
+<view class="nb-header">
+  <block wx:for="{{filters}}" wx:key="id">
+    <block wx:if="{{item.id === activeBookId}}">
+      <text class="nb-title crop">{{item.id === 'all' ? '全部笔记' : item.name}}</text>
+      <text class="amount">{{item.count}} 篇</text>
+    </block>
+  </block>
+  <button class="utility {{securityUnlocked ? 'unlocked' : ''}}" bindtap="openSecurity" aria-label="加密管理">
+    <nb-icon name="{{securityUnlocked ? 'unlock' : 'lock'}}" tone="inherit" size="{{34}}" />
+    <text>{{!hasSecurityPassword ? '加密' : securityUnlocked ? '已解锁' : '已锁定'}}</text>
+  </button>
+  <button class="utility" bindtap="manageBooks" aria-label="管理笔记本">
+    <nb-icon name="book" tone="inherit" size="{{34}}" /><text>管理</text>
+  </button>
+</view>
+
+<button class="search-bar" bindtap="openSearch">
+  <nb-icon name="search" tone="inherit" size="{{36}}" />
+  <text class="search-copy">搜索笔记、标签或正文</text>
+</button>
+<scroll-view class="filter-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+  <view class="filter-row">
+    <button wx:for="{{filters}}" wx:key="id" class="filter-chip {{activeBookId === item.id ? 'filter-active' : ''}}"
+      data-id="{{item.id}}" bindtap="changeFilter" aria-pressed="{{activeBookId === item.id}}">
+      <view wx:if="{{item.ink && activeBookId !== item.id}}" class="filter-dot" style="background:{{item.ink}}"></view>
+      <text class="crop">{{item.name}}</text><text>{{item.count}}</text>
+    </button>
+  </view>
+</scroll-view>
+
+<view wx:if="{{loading}}" class="state-card">正在翻开笔记本…</view>
+<view wx:elif="{{error}}" class="state-card state-error" bindtap="retry">
+  <text class="state-msg">{{error}}</text><text class="state-action">点击重新加载</text>
+</view>
+<view wx:elif="{{!hasNotes}}" class="empty-card">
+  <nb-icon name="book" tone="primary" size="{{70}}" />
+  <text class="empty-title">{{activeBookId === 'all' ? '还没有笔记' : '这本笔记本还是空的'}}</text>
+  <text class="empty-desc">随手记下想法、待办清单或灵感，支持私密加密保存。</text>
+  <button class="empty-button" bindtap="createNote">新建第一页</button>
+</view>
+<block wx:else>
+  <block wx:if="{{pinnedNotes.length}}">
+    <view class="section-head">
+      <view class="pushpin"><nb-icon name="pin" tone="coral" size="{{42}}" /></view>
+      <text class="section-title">置顶笔记</text>
+      <button wx:if="{{!recentNotes.length && pinnedNotes.length > 1}}" class="sort" bindtap="toggleSortMode">
+        <text>{{sortMode === 'title' ? '按标题排序' : '按更新时间'}}</text><nb-icon name="chevron-down" tone="inherit" size="{{30}}" />
+      </button>
+    </view>
+    <view wx:for="{{pinnedNotes}}" wx:key="id" class="pinned-card">
+      <view class="pinned-accent-bar"></view>
+      <button class="pin-summary" data-id="{{item.id}}" bindtap="openNote">
+        <text class="pinned-title crop">{{item.displayTitle}}</text>
+        <nb-icon wx:if="{{item.favorite}}" class="gold" name="star" size="{{28}}" />
+        <text class="note-book-label crop" style="background:{{item.bookFill}};color:{{item.bookInk}}">{{item.bookName}}</text>
+        <view wx:if="{{!item.locked && item.checklistCount}}" class="progress {{item.checklistDone === item.checklistCount ? 'complete' : ''}}">
+          <view class="ring" style="--done:{{item.checklistDone * 100 / item.checklistCount}}%"></view>
+          <text>{{item.checklistDone}}/{{item.checklistCount}}</text>
+        </view>
+        <text wx:else class="note-time">{{item.timeLabel}}</text>
+      </button>
+      <block wx:if="{{!item.locked && item.checklistCount}}">
+        <button wx:for="{{item.pending}}" wx:for-item="task" wx:key="index" class="quick-task"
+          data-id="{{item.id}}" data-index="{{task.index}}" bindtap="toggleQuickTask" role="checkbox" aria-checked="false">
+          <view class="tick"></view><text class="crop">{{task.text}}</text>
+        </button>
+        <button wx:if="{{item.checklistCount - item.checklistDone > 3}}" class="more-tasks" data-id="{{item.id}}" bindtap="openNote">
+          查看其余 {{item.checklistCount - item.checklistDone - 3}} 项
+        </button>
+        <button wx:if="{{item.checklistDone}}" class="task-fold {{item.expanded ? 'expanded' : ''}}"
+          data-id="{{item.id}}" bindtap="toggleCompleted" aria-expanded="{{item.expanded}}">
+          <nb-icon name="chevron-down" tone="inherit" size="{{30}}" />
+          <text>已完成 {{item.checklistDone}} 项</text>
+        </button>
+        <block wx:if="{{item.expanded}}">
+          <block wx:for="{{item.checklist}}" wx:for-item="task" wx:for-index="taskIndex" wx:key="id">
+            <button wx:if="{{task.done}}" class="quick-task done" data-id="{{item.id}}" data-index="{{taskIndex}}"
+              bindtap="toggleQuickTask" role="checkbox" aria-checked="true">
+              <view class="tick"><nb-icon name="check" tone="white" size="{{26}}" /></view><text class="crop">{{task.text}}</text>
+            </button>
+          </block>
+        </block>
+      </block>
+      <button wx:else class="pin-excerpt" bindtap="openNote" data-id="{{item.id}}">
+        <nb-icon wx:if="{{item.locked}}" name="{{securityUnlocked ? 'unlock' : 'lock'}}" size="{{28}}" />
+        <text class="crop">{{item.locked ? (securityUnlocked ? '已解锁，点击查看内容' : '解锁后查看内容') : item.showExcerpt ? item.excerpt : '查看笔记'}}</text>
+      </button>
+    </view>
+  </block>
+
+  <block wx:if="{{recentNotes.length}}">
+    <view class="section-head">
+      <text class="section-title">最近笔记</text>
+      <button wx:if="{{recentNotes.length > 1 || pinnedNotes.length > 1}}" class="sort" bindtap="toggleSortMode">
+        <text>{{sortMode === 'title' ? '按标题排序' : '按更新时间'}}</text><nb-icon name="chevron-down" tone="inherit" size="{{30}}" />
+      </button>
+    </view>
+    <view class="note-list">
+      <button wx:for="{{recentNotes}}" wx:key="id" class="note-row" data-id="{{item.id}}" bindtap="openNote">
+        <view class="note-icon {{item.locked ? 'note-icon-locked' : ''}}" style="background:{{item.bookFill}};color:{{item.bookColor}}">
+          <nb-icon name="{{item.locked ? (securityUnlocked ? 'unlock' : 'lock') : item.checklistCount ? 'checklist' : 'document'}}" tone="inherit" size="{{48}}" />
+        </view>
+        <view class="note-row-copy">
+          <view class="note-row-top">
+            <text class="note-row-title">{{item.displayTitle}}</text>
+            <nb-icon wx:if="{{item.favorite}}" class="gold" name="star" size="{{30}}" />
+            <text class="note-time">{{item.timeLabel}}</text>
+          </view>
+          <text wx:if="{{item.locked}}" class="note-row-excerpt">{{securityUnlocked ? '已解锁，点击查看内容' : '解锁后查看内容'}}</text>
+          <text wx:else class="note-row-excerpt">{{item.checklistCount ? '清单 ' + item.checklistDone + '/' + item.checklistCount + ' · ' : ''}}{{item.showExcerpt ? item.excerpt : item.bookName}}</text>
+        </view>
+      </button>
+    </view>
+  </block>
+</block>
+
+<view class="create-dock">
+  <button class="add-list" bindtap="createChecklist"><nb-icon name="checklist" tone="primary" size="{{44}}" />新建清单</button>
+  <button class="add-note" bindtap="createNote"><nb-icon name="plus" tone="white" size="{{50}}" />新建笔记</button>
+</view>

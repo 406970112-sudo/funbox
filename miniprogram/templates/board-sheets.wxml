@@ -29,7 +29,8 @@
         <block wx:if="{{sheet === 'join'}}">
           <view class="field" id="joinCode">
             <view class="row">房间码<text>6 位数字</text></view>
-            <input type="number" maxlength="6" value="{{joinCode}}" data-field="joinCode" placeholder="请输入房间码" bindinput="edit" disabled="{{busy}}" cursor-spacing="48" class="{{errorField === 'joinCode' ? 'invalid' : ''}}" />
+            <input wx:if="{{chess}}" type="number" maxlength="6" value="{{joinCode}}" data-field="joinCode" placeholder="请输入房间码" bindinput="edit" disabled="{{busy}}" cursor-spacing="48" class="{{errorField === 'joinCode' ? 'invalid' : ''}}" />
+            <input wx:else type="text" maxlength="120" value="{{joinCode}}" data-field="joinCode" placeholder="可粘贴房间码和密码" bindinput="editRoomToken" disabled="{{busy}}" cursor-spacing="48" class="{{errorField === 'joinCode' ? 'invalid' : ''}}" />
             <view class="warning" wx:if="{{errorField === 'joinCode'}}" role="alert">{{error}}</view>
           </view>
           <view class="field" id="joinPassword">
@@ -58,7 +59,7 @@
       <view wx:elif="{{sheet === 'settings'}}" class="sheet-page">
         <view class="fields">
           <label wx:if="{{!chess}}"><view class="list-icon"></view>显示手数<switch checked="{{order}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="order" bindchange="setPreference" /></label>
-          <label wx:if="{{!chess}}"><view class="sample-pick"></view>二次点击确认落子<switch checked="{{confirm}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="confirm" bindchange="setPreference" /></label>
+          <label wx:if="{{!chess}}"><view class="sample-pick"></view>落子前先确认<switch checked="{{confirm}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="confirm" bindchange="setPreference" /></label>
           <label><view class="axis-icon"></view>显示坐标<switch checked="{{showCoords}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="showCoords" bindchange="setPreference" /></label>
           <block wx:if="{{online && phase === 'playing'}}"><label class="prop-setting">接收互动道具特效<switch checked="{{propPrefs.receive}}" color="#2d5bff" data-prop="receive" bindchange="propSetting"/></label>
             <label class="prop-setting">本局静音<switch checked="{{propMuted}}" color="#2d5bff" data-prop="muted" bindchange="propSetting"/></label>

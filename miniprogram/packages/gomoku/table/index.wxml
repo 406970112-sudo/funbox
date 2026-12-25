@@ -87,7 +87,7 @@
             </view>
             <view class="identity">
               <view class="ellipsis"><text wx:if="{{online && index === 0 && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">登录 ›</text><block wx:else>{{item.name}}</block><text wx:if="{{item.level}}" class="level"> · {{item.level}}</text></view>
-              <view class="time">{{disconnected ? '待同步' : times[index]}}</view>
+              <view class="time">{{disconnected ? '待同步' : '用时 ' + times[index]}}</view>
             </view>
           </view>
           <include src="/templates/board-turn.wxml" />
@@ -95,6 +95,12 @@
         </view>
         <block wx:else><include src="/templates/board-summary.wxml" /></block>
 
+        <view wx:if="{{phase === 'playing'}}" class="context row">
+          <view class="row"><view class="stone {{players[0].color}}" aria-hidden="true"></view>你执{{players[0].color === 'black' ? '黑' : '白'}}</view>
+          <view wx:if="{{limit && !disconnected}}" class="limit">本手剩 <text class="{{remaining <= 5 ? 'urgent' : ''}}">{{remaining}} 秒</text></view>
+          <view wx:if="{{step}}">上手 {{step % 2 ? '黑棋' : '白棋'}} {{cells[last].label}}</view>
+          <view wx:else>黑棋先行</view>
+        </view>
         <movable-area class="viewport {{zoom ? panEdges : ''}}" style="width:{{area.width}}px;height:{{area.height}}px;">
           <movable-view class="board" style="width:{{area.board}}px;height:{{area.board}}px;" direction="{{zoom ? 'all' : 'none'}}" x="{{x}}" y="{{y}}" animation="{{false}}" inertia="{{zoom}}" out-of-bounds="{{false}}" bindchange="onPan" bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchcancel="cancelTouch">
             <fb-asset class="maple" src="gomoku/maple.jpg" mode="aspectFill" fallback="" />
@@ -110,7 +116,7 @@
                 <view class="line horizontal" style="top:{{item}}%"></view>
               </block>
               <view class="cells">
-                <view wx:for="{{cells}}" wx:key="id" class="cell {{stones[index].winning ? 'winning' : ''}}" data-point="{{index}}" bindtap="tapCell" aria-label="{{item.label}} {{stones[index] ? (stones[index].color === 'black' ? '黑棋' : '白棋') : selected === index ? '已预选' : '空位'}}">
+                <view wx:for="{{cells}}" wx:key="id" class="cell {{stones[index].winning ? 'winning' : ''}}" data-point="{{index}}" bindtap="tapCell" aria-label="{{item.label}} {{stones[index] ? (stones[index].color === 'black' ? '黑棋' : '白棋') : pendingPoint === index ? '提交中' : selected === index ? '已预选' : hint === index ? '建议落点' : '空位'}}">
                   <view wx:if="{{last === index && order}}" class="last-corners" aria-hidden="true"></view>
                   <view wx:if="{{item.star}}" class="star"></view>
                   <view wx:if="{{stones[index]}}" class="stone {{stones[index].color}} {{last === index && phase === 'playing' ? 'last' : ''}}">
@@ -126,6 +132,19 @@
             </view>
           </movable-view>
         </movable-area>
+        <block wx:if="{{phase === 'playing' && !propTray && !disconnected}}">
+          <view wx:if="{{selected >= 0 && confirm && canPlay && pendingPoint < 0}}" class="decision row actions">
+            <button class="chosen" bindtap="cancelSelection" data-point="{{selected}}" disabled="{{busy || (limit && !remaining)}}">取消</button>
+            <button class="primary" bindtap="confirmMove" data-point="{{selected}}" disabled="{{busy || (limit && !remaining)}}" aria-label="确认落子 {{cells[selected].label}}">{{!region.confirm || region.confirm === '再点确认' || region.confirm === '再点蓝圈落子' ? '确认落子' : region.confirm}}<text>{{cells[selected].label}}</text></button>
+          </view>
+          <view wx:else class="decision guide" role="status">
+            <block wx:if="{{pendingPoint >= 0}}">{{busy ? '正在提交落子…' : '正在同步棋局…'}}</block>
+            <block wx:elif="{{!canPlay}}">{{online ? '等待好友落子' : '小橘正在思考…'}}</block>
+            <block wx:elif="{{analyzing}}">正在分析棋局…</block>
+            <block wx:elif="{{hint >= 0}}">建议落在 {{cells[hint].label}}，轻点虚线圈{{confirm ? '预选' : '落子'}}</block>
+            <block wx:else>{{!confirm ? '轻点空位直接落子' : zoom ? '拖动查看棋盘，轻点空位预选' : '轻点空位预选，确认后落子'}}</block>
+          </view>
+        </block>
       </block>
       <block wx:elif="{{(region.type === 'controls' && phase === 'playing') || (region.type === 'result' && phase === 'result')}}">
         <include src="/templates/board-actions.wxml" />

@@ -355,6 +355,21 @@ test("棋类底栏替换控制区，为两种棋盘保留完整空间，自己�
   tap(0);assert.equal(c.data.mode,"login");
 });
 
+test("五子棋轮询断线立即收起道具面板，避免遮挡重试按钮",async t=>{
+  const {c,page}=mount(t,true);
+  const {boardOnline}=require("../utils/board-online");
+  Object.assign(page,boardOnline("gomoku"),{live:()=>true});
+  page.setData({phase:"playing",active:1});
+  await c.refresh();
+  c.open(1);
+  assert.equal(page.data.propTray,true);
+  page.api.send=async()=>{throw Error("offline");};
+  await page.sync();
+  assert.equal(page.data.disconnected,true);
+  assert.equal(page.data.propTray,false);
+  assert.equal(c.data.mode,"");
+});
+
 test("五个入口只保留头像操作，不再渲染互动角标或草稿红点",()=>{
   for(const name of ["three-card/table/index","three-card/table/lobby","three-card/holdem/index","xiangqi/table/index","gomoku/table/index"]){
     const markup=fs.readFileSync(path.join(__dirname,"../packages",name+".wxml"),"utf8");

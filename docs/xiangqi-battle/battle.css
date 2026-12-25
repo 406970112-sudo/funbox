@@ -1,0 +1,182 @@
+/* Shared WeChat viewport. All board geometry and baseline components come from WXSS. */
+.board-game { container:game / size; flex:1; min-height:0; height:auto; --safe:34px }
+.game-view { height:100% }
+.match { padding-bottom:max(10px,var(--safe)); scrollbar-width:none }
+.xq-maple { background:var(--wood) center / cover }
+.xq-sprite { background:var(--disks) 0 0 / 100% 100% no-repeat }
+.xq-board,.match,.wechat,.status { -webkit-user-select:none; user-select:none }
+.xq-cell { touch-action:manipulation; outline-offset:-1px; cursor:default }
+.xq-cell[aria-disabled=false] { cursor:pointer }
+.xq-cell:focus-visible { outline:2px solid var(--mark); z-index:2 }
+.xq-cell * { pointer-events:none }
+.xq-disk span { white-space:nowrap }
+.xq-label { z-index:1 }
+.face,.result-art { position:relative; display:grid; place-items:center; color:var(--blue); flex:none }
+.match .face img,.result-art img { position:absolute; width:100%; height:100%; inset:0; object-fit:cover }
+.result-art img { object-fit:contain }
+.match .dial,.info-sign,.transport .pause { box-sizing:content-box }
+.match .dial::after { left:4.5px }
+.match .turn { flex-shrink:0 }
+.match .time { white-space:nowrap }
+.match .controls .dots { border-radius:50% }
+.match .speaker.mute::after { background:#51607b }
+.transport input { accent-color:var(--blue); cursor:pointer; height:26px; padding:0 }
+.transport span { white-space:nowrap }
+.match .notation-list { overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
+.review .notation-row span { flex:none }
+.board-game .notation-row button { padding:0 }
+.match .notation-toggle[aria-expanded=true] .arrow { transform:rotate(-45deg) }
+.notation-row button:hover { background:var(--light) }
+.sheet { max-height:97cqh; padding-bottom:max(16px,var(--safe)) }
+.sheet-body { overscroll-behavior:contain }
+.board-game .sheet .close div { text-align:center }
+.board-game .sheet .fields input {
+  appearance:none; width:50px; height:30px; background:#d4dbe5; border-radius:100px;
+  position:relative; cursor:pointer; transition:background .2s; border:0; flex:none }
+.fields input::after { position:absolute; content:""; top:2px; left:2px; width:26px; height:26px; background:white;
+  border-radius:50%; box-shadow:0 1px 4px #0002; transition:transform .18s ease }
+.board-game .sheet .fields input:checked { background:var(--blue) }
+.fields input:checked::after { transform:translateX(20px) }
+.history-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left;
+  min-height:64px; border-bottom:1px solid var(--fb-line) }
+.history-row .time { display:block }
+.history-row strong { margin-left:auto; color:var(--blue) }
+.history-row .arrow { color:var(--muted) }
+.toast { position:absolute; left:50%; top:48%; transform:translate(-50%,-50%); z-index:18; width:max-content; max-width:86%;
+  background:#101b32e6; border-radius:13px; color:white; padding:12px 20px; font-size:14px; text-align:center;
+  pointer-events:none; animation:board-fade .15s ease-out }
+/* Proposed version. Keep the existing board dimensions and type, separate the active turn and the last move. */
+.new .match .player.active:not(.in-check) { border-color:#4a74ff; background:linear-gradient(105deg,#fff 50%,#f0f5ff);
+  box-shadow:0 3px 10px #2d5bff0d }
+.new .match .active .face { outline:0 }
+.new .match .player .camp { color:#4b5970; font-size:13px }
+.new .match .camp::before { content:""; display:inline-block; width:9px; height:9px; background:#272d3b;
+  margin-right:6px; border-radius:50%; box-shadow:inset 0 1px 2px #fff5; vertical-align:1px }
+.new .match .camp.red::before { background:#d52e21 }
+.new .match .turn { font-size:16px; line-height:1.35 }
+.new .match .time { font-size:13px }
+.new .match .in-check { border-color:#e68875 }
+.new .match .last-move { flex-direction:column; align-items:flex-end; overflow:visible; border-radius:8px;
+  font-size:15px; line-height:1.5; white-space:nowrap }
+.last-move span { font-size:12px; font-weight:500; color:var(--muted) }
+.last-move:not(:disabled):hover strong,.last-move:not(:disabled):focus-visible strong { color:var(--blue) }
+.match .last-move:disabled { opacity:.8 }
+.step-time.urgent { color:#bc301d; font-weight:750 }
+.new .step-time { color:var(--blue); font-weight:750 }
+.new .step-time.urgent { color:#be3223; font-size:16px }
+.new .match .help-check { display:inline; min-height:0; height:23px; padding:0 3px; color:var(--blue); font-size:13px; border-radius:5px }
+.new .match .why { color:#ac3b25; font-size:14px; max-width:100% }
+.new .move-info { justify-content:space-between; padding:0 13px; height:39px; color:#465671; font-size:14px;
+  border-radius:13px; font-weight:550; font-variant-numeric:tabular-nums; overflow:visible }
+.move-info>* { width:33.333% }
+.move-info .row { gap:7px; justify-content:center }
+.new .move-info button { overflow:visible; min-height:44px; font-size:14px; justify-content:flex-end; gap:5px; border-radius:4px }
+.move-info svg { color:var(--blue); width:18px; height:18px; stroke-width:2.2 }
+.move-info .arrow { margin:0 2px 0 3px; width:8px; height:8px; color:#52617b }
+.new .match .controls button { gap:5px; font-size:14px }
+.new .controls svg { color:var(--blue); width:23px; height:23px; stroke-width:2 }
+.new .log-title { height:54px; justify-content:space-between; padding:0 14px }
+.log-title span { color:var(--muted); font-size:13px }
+.new .xq-rank,.new .xq-file { color:#6e3716 }
+.new .xq-river { color:#693510 }
+.new .xq-origin::before { display:none }
+.move-path { position:absolute; inset:0; width:100%; height:100%; overflow:visible; color:#2768fa;
+  filter:drop-shadow(0 0 2px #fff) }
+.move-path path { fill:none; stroke:currentColor; stroke-width:.8; stroke-linecap:round; opacity:.76 }
+.move-path circle { stroke:white; stroke-width:.45; fill:currentColor }
+.move-path.guide path { stroke-dasharray:1.5 1.9; opacity:.95 }
+.new .xq-hint::before { width:34%; height:35%; border:2px solid white; box-sizing:border-box }
+.new .xq-hint::after { inset:3% 2%; border-width:2px }
+.new .xq-hint .xq-tip { right:0; top:-2%; border-top-width:10px }
+.new .xq-target::before { width:28%; height:29%; box-shadow:0 0 0 2px #fff,0 2px 4px #54311266 }
+.new .xq-last .xq-corners { inset:-1px; color:#1f58f6; filter:drop-shadow(0 0 1px white) }
+.new .xq-picked .xq-disk { transform:translateY(-2px); box-shadow:0 0 0 2.5px var(--mark),0 0 0 4px #fffc,0 5px 6px #71370080 }
+.new .xq-danger .xq-disk { box-shadow:0 0 0 2px #d32d20,0 0 10px 3px #ed4d318a }
+.new .can-save .xq-disk { box-shadow:0 0 0 2.5px var(--mark),0 0 0 4px #fffd }
+.new .wrong::after { content:""; position:absolute; height:42%; width:42%; border-radius:50%; border:2px solid #c32b18;
+  background:linear-gradient(135deg,transparent 44%,#c32b18 44% 56%,transparent 56%); animation:wrong .75s ease-out forwards }
+@keyframes wrong { 0%,68% { opacity:1 } 100% { opacity:0 } }
+.points { position:absolute; color:#824821; font-size:.19em }
+.points>* { position:absolute; box-sizing:content-box; width:1em; height:1em; border:solid currentColor; border-width:0 1px 1px 0 }
+.points i { right:.6em; bottom:.6em }
+.points i+i { top:.6em; bottom:auto; transform:scaleY(-1) }
+.points b { left:.6em; bottom:.6em; transform:scaleX(-1) }
+.points b+b { top:.6em; bottom:auto; transform:scale(-1) }
+@container game (max-height:700px) {
+  .new .move-info { height:34px }
+  .new .match .controls button { gap:3px; font-size:13px }
+  .new .match .turn { font-size:15px }
+  .new .match .time { font-size:12px }
+}
+@container game (max-width:369px) {
+  .new .match .why { font-size:12px }
+  .new .match .turn { font-size:14px }
+  .new .match .time,.new .match .player .camp { font-size:11px }
+  .new .match .player { gap:8px }
+  .match .review { padding:3px 9px }
+  .transport button { width:39px }
+}
+@media (max-width:749px) {
+  .board-game { --safe:env(safe-area-inset-bottom,0px) }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::after,*::before { animation-duration:.01ms!important; transition-duration:0s!important }
+  .wrong::after { display:none }
+}
+.new .xq-disk span { -webkit-text-stroke:.023em currentColor }
+.new .xq-river { -webkit-text-stroke:.015em currentColor }
+.new .match .in-check .help-check { position:relative; padding-inline:2px }
+.new .match .in-check .help-check::after { content:""; position:absolute; inset:-9px 0 }
+@container game (max-height:640px) {
+  .match .notation-list { height:68px }
+  .new .match .player { min-height:49px; padding-block:1px }
+  .new .match .player .face { height:35px; width:35px }
+  .new .match .player .time,.new .match .camp { margin-top:0 }
+  .new .match.playing { gap:5px }
+  .new .match .controls { min-height:50px }
+  .new .match .controls button { height:48px }
+  .new .match .move-info { height:31px }
+  .new .move-info button { font-size:13px }
+}
+@container game (max-height:525px) {
+  .match .notation-list { height:34px }
+  .match .summary .outcome { font-size:16px }
+  .match .review-head { min-height:27px }
+  .match .review-head .link { font-size:12px }
+  .new .match .player { gap:6px }
+}
+.board-game .avatar-action { position:relative; flex:none; overflow:visible; border-radius:50% }
+.avatar-action:hover .face { outline:2px solid var(--blue); outline-offset:2px }
+.gift { display:block; height:32px; width:32px; background-size:400% 200%; flex:none }
+.avatar-action .gift { position:absolute; width:50px; height:50px; transform-origin:center;
+  z-index:2; animation:send-gift 1s both }
+@keyframes send-gift {
+  0% { transform:translate(80px,20px) scale(.65); opacity:0 }
+  30% { transform:scale(1.1); opacity:1 }
+  75% { transform:scale(1) }
+  100% { transform:scale(.7); opacity:0 }
+}
+.props { flex:none; width:100%; background:white; padding:0 12px 8px; box-shadow:0 -5px 22px #13327d14;
+  border-radius:22px 22px 0 0; color:#172743; height:164px; display:flex; flex-direction:column }
+.props .row { height:40px; gap:10px }
+.props .foot { margin-top:4px; border-top:1px solid #e2eaf7; justify-content:space-between }
+.props .row span { font-size:12px; color:#5a7197 }
+.props .row button:last-child { width:26px; font-size:23px; color:#7484a2 }
+.props .row .link { margin-left:auto }
+.props .picks { display:flex; flex:1; gap:5px; overflow-x:auto }
+.props .picks button { min-width:calc((100% - 25px) / 6); flex:1; font-size:12px; flex-direction:column; gap:5px; background:#f5f7fc }
+.props .picks button.chosen { background:#eaf0ff; box-shadow:inset 0 0 0 1.5px #3460ff }
+@container game (max-height:700px) {
+  .props { height:146px }
+  .props .row { height:35px }
+}
+/* Leave enough room for the board when chat occupies a row or the display is short. */
+.new .match .brief-time,.new .match .controls .short-log { display:none }
+.new .friend .move-info,.new .friend .previous,.new .friend .controls [data-do=sound] { display:none }
+.new .friend .controls .short-log { display:flex }
+.new .friend .last-move .brief-time { display:block; font-variant-numeric:tabular-nums }
+@container game (max-height:640px) {
+  .new .match .move-info,.new .match .previous,.new .match .controls [data-do=sound] { display:none }
+  .new .match .controls .short-log { display:flex }
+  .new .match .last-move .brief-time { display:block }
+}

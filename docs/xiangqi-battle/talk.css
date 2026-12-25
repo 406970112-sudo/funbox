@@ -1,0 +1,129 @@
+/* Scaled to each phone. The large icon buttons and ticker use room-talk's sizes. */
+.board-game :is(.tb-bar,.tb-mask) { --icon:24px; color:#172139; font-size:14px; font-weight:550; line-height:1.4; text-align:left; }
+.board-game :is(.tb-bar,.tb-mask) button {
+  display:flex; align-items:center; justify-content:center; border:0; min-width:0; min-height:0;
+  margin:0; padding:0; overflow:visible; color:inherit; background:transparent; border-radius:0;
+  font:inherit; white-space:nowrap;
+}
+.board-game :is(.tb-bar,.tb-mask) [hidden] { display:none }
+.tb-art { display:grid; place-items:center; flex:none; width:var(--icon); height:var(--icon);
+  position:relative; overflow:hidden; font-size:calc(var(--icon) * .7); line-height:1 }
+.tb-art img { position:absolute; max-width:none; max-height:none }
+.tb-bar.tb-table { --key:clamp(42px,min(12.5cqw,7cqh),50px); display:flex; align-items:center;
+  flex:none; gap:7px; height:58px; width:calc(100% - 28px); max-width:560px }
+.board-game .tb-table .tb-token { position:relative; align-items:flex-start; flex:none;
+  width:var(--key); height:calc(var(--key)*1.15); font-weight:700; font-size:clamp(11px,3.05cqw,12px); line-height:1.18 }
+.tb-token > span { --icon:calc(var(--key)*.84); display:grid; place-items:center; width:91%; height:79.13%;
+  position:relative; border-radius:50%; border:1.5px solid white;
+  background:linear-gradient(155deg,#fcfdff 4%,#dfecff 42%,#9dc0ff);
+  box-shadow:0 2px 3px #072f802b,0 4px 10px #082e8642,inset 0 1px 3px white,inset 0 -2px 3px #265fee33 }
+.tb-token .tb-art { filter:drop-shadow(0 2px 2px #14439229); margin-bottom:4% }
+.tb-token[data-talk=voice] .tb-art { width:109%; height:109%; position:absolute; top:-6%; left:-4.5% }
+.tb-token b { position:absolute; bottom:0; min-width:84%; text-align:center; padding:.19em .53em .21em;
+  font-size:clamp(11px,3.05cqw,12px); line-height:1.18; font-weight:720;
+  background:linear-gradient(#244782,#102c64); color:white; border-radius:20px;
+  box-shadow:0 0 0 1px #ffffffe6,0 2px 3px #1028643d,inset 0 .5px 0 #ffffff33 }
+.board-game .tb-bar .tb-ticker { --icon:21px; justify-content:flex-start; overflow:hidden; flex:1;
+  background:#ffffffeb; gap:4px; height:38px; padding:0 6px; border:1px solid #e6ecf5;
+  border-radius:19px; box-shadow:0 2px 9px #1b49860d; font-size:13px; color:#314b74 }
+.tb-ticker > span:last-child { overflow:hidden; text-overflow:ellipsis }
+.tb-ticker .tb-placeholder { color:#516b96; font-size:3.333cqw; margin-left:.8cqw }
+.tb-face { width:24px; height:24px; flex:none; border:1px solid white; border-radius:50%; background:#dbe7ff center/cover }
+.board-game .tb-bar [data-talk=quick] { height:44px; flex:none }
+.tb-bar [data-talk=quick] > span { display:flex; align-items:center; justify-content:center; gap:3px;
+  height:30px; width:55px; border:1.5px solid white; border-radius:16px; box-shadow:0 1px 4px #21427b35;
+  background:linear-gradient(#fff,#deecff); color:#2254db; font-size:12px; font-weight:720 }
+.tb-bar [data-talk=quick] i,.tb-tabs i { width:11px; height:13px; background:currentColor;
+  clip-path:polygon(54% 0,6% 56%,47% 56%,41% 100%,98% 39%,56% 39%,63% 0) }
+.tb-bar.tb-lobby { background:white; border:1px solid #e1eaf7; border-radius:17px; padding:8px 13px;
+  margin:15px 0; box-shadow:0 6px 20px #264c8509 }
+.tb-lobby > div { display:flex; align-items:center; height:44px; margin-top:-3px; gap:8px }
+.board-game .tb-lobby .tb-title { --icon:29px; flex:1; justify-content:flex-start; font-weight:800;
+  font-size:4cqw; gap:5px; line-height:1.3; height:100% }
+.tb-title i { width:6px; height:6px; margin-left:2px; border:solid #506485; border-width:1.5px 1.5px 0 0;
+  transform:translateY(1.5px) rotate(-45deg) }
+.board-game .tb-lobby [data-talk=compose] { height:100%; gap:5px; color:#46628b; font-size:13px; font-weight:650 }
+.tb-key { position:relative; flex:none; width:18px; height:13px; color:#627896; border:1.5px solid currentColor; border-radius:3px }
+.tb-key::before,.tb-key::after { content:""; position:absolute }
+.tb-key::before { left:2px; right:2px; top:2px; height:1.5px; filter:drop-shadow(0 3px currentColor);
+  background:repeating-linear-gradient(90deg,currentColor 0 1.6px,transparent 1.6px 3px) }
+.tb-key::after { left:4px; right:4px; bottom:1px; height:1px; background:currentColor }
+.tb-lobby [data-talk=quick] > span { height:7.733cqw; width:16cqw; font-size:3.333cqw; box-shadow:0 1.5px 6px #235bde24 }
+.board-game .tb-lobby .tb-ticker { width:100%; height:10.4cqw; padding:0 1.6cqw 0 2.4cqw; margin:2px 0 3px;
+  border-radius:3.2cqw; background:linear-gradient(105deg,#edf4ff,#f2f7ff); border:1px solid #e2ebfc; box-shadow:none }
+@container game (max-height:700px) {
+  .tb-bar.tb-table { --key:clamp(40px,min(12.5cqw,7cqh),43px); height:50px }
+}
+@container game (max-width:370px) {
+  .tb-lobby .tb-title i,.tb-table .tb-ticker .tb-face { display:none }
+  .tb-bar.tb-table { gap:3px }
+  .tb-bar.tb-lobby { padding:6px 8px }
+  .tb-lobby > div { gap:4px }
+  .board-game .tb-lobby [data-talk=compose] { font-size:12px }
+}
+/* Quick-send menu, anchored to the visible button rather than the browser window. */
+.tb-mask { position:absolute; inset:0; z-index:16; display:flex; align-items:flex-end; background:#10295518 }
+.tb-mask.tb-clear,.tb-mask.tb-glance { background:transparent }
+.tb-mask.tb-glance .tb-panel { opacity:.06 }
+.tb-dock { position:absolute; width:clamp(140px,39cqw,152px); border-radius:16px; background:white;
+  box-shadow:0 6px 18px #071c484d; transform-origin:90% 100%; animation:tb-in .16s ease-out }
+.tb-dock::after { content:""; position:absolute; left:calc(var(--tip) - 4px); bottom:-4px; width:9px;
+  height:9px; background:white; transform:rotate(45deg) }
+.tb-dock.tb-below::after { top:-4px; bottom:auto; background:#18376b }
+.tb-dock > div:first-child { background:linear-gradient(145deg,#1a417e,#102c5a); border-radius:16px 16px 0 0;
+  box-shadow:inset 0 0 0 1px #ffffff47; overflow:hidden }
+.board-game .tb-dock [data-phrase] { --icon:25px; width:100%; height:34px; padding:0 10px;
+  justify-content:flex-start; gap:8px; color:white; font-size:13px; font-weight:620 }
+.board-game .tb-dock [data-phrase] + button { border-top:1px solid #ffffff24 }
+.tb-dock .tb-faces { display:flex; padding:2px }
+.board-game .tb-mask [data-face] { --icon:28px; flex:1; height:43px; flex-direction:column;
+  color:#526687; font-size:10px; line-height:12px }
+.board-game .tb-dock [data-more] { width:100%; height:25px; border-top:1px solid #edf2fa; color:#345dc8; font-size:11px }
+.tb-voice { display:flex; align-items:center; justify-content:space-between; width:100%; background:white;
+  padding:18px 18px max(24px,var(--safe)); border-radius:20px 20px 0 0; font-size:14px }
+.board-game .tb-voice button { padding:10px 14px; background:#edf3ff; color:#2558e8; border-radius:16px }
+/* Full conversation drawer */
+.tb-panel { display:flex; flex-direction:column; width:100%; height:min(57%,395px); min-height:min(240px,100%);
+  overflow:hidden; border-radius:22px 22px 0 0; background:linear-gradient(115deg,#f1f6ff,#e4efff);
+  box-shadow:0 -5px 22px #15376e29; transition:opacity .15s; animation:tb-in .22s ease-out }
+.tb-panel :is(.tb-head,.tb-tabs,form,label,.tb-post,.tb-post div,b) { display:flex; align-items:center; gap:6px }
+.tb-panel .tb-head { --icon:18px; flex:none; height:46px; padding:0 5px 0 13px; border-bottom:1px solid #dce7f8; gap:5px }
+.tb-head > div { flex:1; min-width:0; white-space:nowrap; overflow:hidden; font-size:13.5px }
+.tb-head small { font-weight:500 }
+.tb-head .tb-turn { font-size:11.5px }
+.tb-head .tb-turn::before { content:""; display:inline-block; vertical-align:middle; width:6px; height:6px;
+  background:#269d72; border-radius:50%; margin-right:5px }
+.tb-head.tb-mine { color:white; background:linear-gradient(100deg,#d6650b,#c64907) }
+.tb-head.tb-mine .tb-turn::before { background:#ffefac }
+.board-game .tb-head button { height:29px; padding:0 9px; border-radius:16px; font-size:11.5px; font-weight:650 }
+.board-game .tb-head .tb-peek { border:1px solid #c5d4ed; user-select:none; touch-action:none }
+.board-game .tb-head .tb-back { background:white; color:#ba4800 }
+.board-game .tb-head .tb-close { width:36px; height:40px; font-size:23px; font-weight:500 }
+.tb-feed { flex:1; min-height:0; overflow-y:auto; padding:4px 3.5cqw; overscroll-behavior:contain }
+.tb-empty { --icon:32px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100%; gap:3px; color:#425e89 }
+.tb-empty small { color:#617492; font-size:11.5px }
+.tb-panel .tb-post { flex-direction:row-reverse; margin-bottom:5px }
+.tb-post .tb-face { width:30px; height:30px; border-width:1.5px }
+.tb-post div { --icon:22px; max-width:84%; color:white; padding:4px 10px; font-weight:500;
+  background:linear-gradient(145deg,#437dff,#2751ed); border-radius:14px 5px 14px 14px; overflow-wrap:anywhere }
+.tb-panel .tb-tabs { flex:none; background:white; padding:0 12px; gap:14px }
+.board-game .tb-tabs button { height:40px; gap:4px; font-size:13px; font-weight:650 }
+.board-game .tb-tabs button[aria-expanded=true] { color:#2d5bff }
+.board-game .tb-tabs [data-auto] { margin-left:auto; color:#576887; font-size:12px }
+.tb-tabs [data-auto]::before { content:""; width:13px; height:13px; border-radius:4px; border:1px solid #dbe4f2 }
+.tb-tabs [aria-checked=true]::before { content:"✓"; color:white; text-align:center; line-height:13px; background:#2d5bff }
+.tb-options { display:grid; grid-template-columns:repeat(3,1fr); padding:0 10px 4px; gap:4px;
+  flex:none; max-height:90px; overflow:auto; background:white }
+.tb-options.tb-faces { grid-template-columns:repeat(5,1fr) }
+.board-game .tb-options [data-phrase] { --icon:20px; height:36px; border-radius:10px; gap:3px;
+  font-size:clamp(11px,3.15cqw,13px); background:#f3f6fc }
+.tb-panel form { flex:none; padding:4px 12px max(12px,var(--safe)); background:white }
+.tb-panel label { flex:1; min-width:0; height:40px; background:#f1f5fb; border-radius:14px; box-shadow:inset 0 0 0 1px #dee7f5; padding-inline:11px }
+.tb-panel label:focus-within { box-shadow:inset 0 0 0 1px #2d5bff88 }
+.tb-panel input { flex:1; min-width:0; font:inherit; font-size:16px; height:100%; background:transparent; outline:none; border:0 }
+.board-game .tb-panel .tb-send { width:66px; height:40px; color:white; font-size:15px; font-weight:650; border-radius:14px; background:linear-gradient(145deg,#437dff,#2751ed) }
+.board-game .tb-panel .tb-send[disabled] { background:#89a8f5; opacity:1 }
+@keyframes tb-in { from { opacity:0; transform:translateY(5px) scale(.98) } }
+@media (prefers-reduced-motion:reduce) {
+  .tb-dock,.tb-panel { animation:none; transition:none }
+}

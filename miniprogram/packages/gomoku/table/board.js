@@ -39,11 +39,12 @@ function replayStep(game, before, step) {
 
 function area(info, zoom, game, coords, propTray) {
   const width = info.windowWidth - 8;
-  const available = boardHeight(info, game, false, false, propTray);
+  const available = boardHeight(info, game, false, false, propTray, zoom);
   const full = Math.min(width, available);
   const dims = zoom ? { width, height: available, board: Math.max(available, Math.round(width * 1.8)) }
     : { width: full, height: full, board: full };
-  return { ...dims, inset: coords ? Math.round(dims.board * 0.034) : 0 };
+  // Keep two-digit ranks outside the first column, even on a compact board.
+  return { ...dims, inset: coords ? Math.max(18, Math.round(dims.board * 0.034)) : 0 };
 }
 
 function focus(area, moves, selected, pan) {
@@ -53,7 +54,10 @@ function focus(area, moves, selected, pan) {
     const step = (area.board - pad * 2) / size;
     const values = cells.map(p => pad + at(p) * step);
     const last = values[values.length - 1];
-    if (previous != null && previous + last >= 0 && previous + last + step <= view) return previous;
+    if (previous != null && previous + last >= 0 && previous + last + step <= view) {
+      // An incoming request can disappear while the board is panned to the edge.
+      return Math.max(view - area.board, Math.min(0, previous));
+    }
     const start = Math.min(...values), end = Math.max(...values) + step;
     const center = !pan && end - start <= view ? (start + end) / 2 : last + step / 2;
     return Math.max(view - area.board, Math.min(0, Math.round(view / 2 - center)));

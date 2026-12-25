@@ -1,3 +1,136 @@
 :host { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; vertical-align: middle; line-height: 0; }
 .nb-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; line-height: 0; }
 .nb-icon-image { display: block; flex-shrink: 0; }
+
+/* Scalable shapes for the notebook's color and security state. */
+.nb-shape {
+  position: relative;
+  width: 1em;
+  height: 1em;
+}
+.nb-outline,
+.nb-fold,
+.nb-outline::before,
+.nb-outline::after,
+.nb-fold::before {
+  position: absolute;
+  box-sizing: border-box;
+  content: "";
+}
+.nb-outline {
+  border: .075em solid currentColor;
+  border-radius: .13em;
+}
+.nb-checklist .nb-outline {
+  top: 9%;
+  left: 9%;
+  width: 82%;
+  height: 82%;
+}
+.nb-checklist .nb-outline::before {
+  left: 20%;
+  top: 18%;
+  width: 60%;
+  height: 35%;
+  border: solid currentColor;
+  border-width: 0 0 .075em .075em;
+  transform: rotate(-45deg);
+}
+.nb-document .nb-outline {
+  left: 14%;
+  top: 7%;
+  width: 72%;
+  height: 86%;
+  clip-path: polygon(0 0, 61% 0, 100% 33%, 100% 100%, 0 100%);
+}
+.nb-document .nb-outline::before,
+.nb-document .nb-outline::after {
+  top: 50%;
+  left: 15%;
+  width: 70%;
+  height: .07em;
+  border-radius: .04em;
+  background: currentColor;
+}
+.nb-document .nb-outline::after { top: 71%; width: 50%; }
+.nb-fold {
+  top: 7%;
+  right: 14%;
+  width: 32%;
+  height: 32%;
+  border: solid currentColor;
+  border-width: 0 0 .075em .075em;
+  border-bottom-left-radius: .07em;
+}
+.nb-fold::before {
+  width: .38em;
+  height: .075em;
+  background: currentColor;
+  border-radius: .04em;
+  transform: translate(-.045em, .12em) rotate(45deg);
+}
+.nb-lock .nb-outline,
+.nb-unlock .nb-outline {
+  left: 13%;
+  top: 39%;
+  width: 74%;
+  height: 54%;
+}
+.nb-lock .nb-outline::before,
+.nb-unlock .nb-outline::before {
+  left: 15%;
+  bottom: 100%;
+  width: 70%;
+  height: .39em;
+  border: .075em solid currentColor;
+  border-bottom: 0;
+  border-radius: .22em .22em 0 0;
+}
+.nb-unlock .nb-outline::before {
+  transform-origin: bottom left;
+  transform: rotate(-26deg);
+}
+.nb-lock .nb-outline::after,
+.nb-unlock .nb-outline::after {
+  left: 43%;
+  top: 30%;
+  width: 14%;
+  height: 40%;
+  background: currentColor;
+  border-radius: .04em;
+}
+.nb-star { color: #ffb414; line-height: 1; }
+.nb-pin .nb-outline {
+  left: 29%;
+  top: 12%;
+  width: 42%;
+  height: 46%;
+  background: #ff7556;
+  border: 0;
+  border-radius: 0;
+}
+.nb-pin .nb-outline::before {
+  left: -22%;
+  width: 144%;
+  height: .1em;
+  border-radius: .05em;
+  background: #ff7556;
+}
+.nb-pin .nb-outline::after {
+  top: 75%;
+  left: -40%;
+  width: 180%;
+  height: .19em;
+  background: #ff7556;
+  border-radius: .2em .2em .03em .03em;
+}
+.nb-pin::after {
+  position: absolute;
+  content: "";
+  left: 46%;
+  top: 63%;
+  width: 8%;
+  height: 32%;
+  border-radius: .04em;
+  background: #ff7556;
+}

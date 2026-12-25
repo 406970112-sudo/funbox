@@ -1,0 +1,58 @@
+:host { display: flex; flex-direction: column; height: 100%; color: #172139; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+view, scroll-view { display: block; }
+.window { flex: 1; min-height: 0; position: relative; container-type: size; --safe-bottom: env(safe-area-inset-bottom, 0px); }
+button,input { font-family: inherit; }
+button, label { cursor: pointer; }
+button:disabled { cursor: default; }
+button:not(:disabled):active { transform: scale(.975); opacity: .78; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #4978fc; outline-offset: -3px; }
+.board-game { box-sizing: border-box; height: 100%; min-height: 0; user-select: none; -webkit-user-select: none; }
+.match, .sheet-body { scrollbar-width: none; overscroll-behavior: contain; }
+.navbar { height: 52px; flex: none; position: relative; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 620; }
+.navbar .back { position: absolute; width: 48px; left: 0; }
+.back i { width: 10px; height: 10px; border: 2px solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.capsule { position: absolute; right: 10px; display: flex; border: 1px solid #0b203421; background: #ffffffa6; border-radius: 25px; }
+.capsule button { width: 43px; min-height: 30px; color: #101526; position: relative; }
+.capsule button + button::before { content: ""; position: absolute; width: 1px; height: 17px; background: #0b203421; left: 0; }
+.capsule i { border-radius: 50%; height: 4px; width: 4px; background: currentColor; box-shadow: -6px 0 currentColor, 6px 0 currentColor; }
+.capsule button + button i { box-shadow: 0 0 0 3px #fff, 0 0 0 5px currentColor; height: 6px; width: 6px; }
+.face:not(.empty) { position: relative; color: var(--blue); text-align: center; align-content: center; font-weight: 650; }
+.face img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; }
+.art img { object-fit: contain; }
+.viewport { position: relative; touch-action: none; }
+.board { touch-action: none; }
+.cell { cursor: pointer; }
+.result .cell { cursor: default; }
+.zoom .board, .zoom .cell { cursor: grab; }
+.zoom .board:active, .zoom .board:active .cell { cursor: grabbing; }
+.maple { background-size: cover; background-position: center; }
+.board-game:not(.picking) .pick { animation: none; }
+.transport input { flex: 1; min-width: 0; margin: 0 16px 0 8px; height: 36px; cursor: pointer; accent-color: var(--blue); }
+.sheet-body { overflow-y: auto; }
+.fields label { cursor: pointer; }
+.fields input[type=checkbox] { appearance: none; margin: 0 0 0 auto; flex: none; width: 44px; height: 27px; padding: 2px; border-radius: 18px; background: #d5dae3; cursor: pointer; }
+.fields input:checked { background: var(--blue); }
+.fields input[type=checkbox]::after { content: ""; display: block; width: 23px; height: 23px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px #0002; }
+.fields input:checked::after { transform: translateX(17px); }
+.keep-sheet .shade,.keep-sheet .sheet,.keep-sheet .sheet-page { animation: none; }
+.toast { position: absolute; pointer-events: none; z-index: 50; bottom: 17%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; text-align: center; padding: 12px 18px; background: #152342ed; color: #fff; font-size: 14px; border-radius: 13px; }
+/* The optimized phone now uses the shipped WXSS. Keep the old phone for comparison. */
+.board-game:not(.plus) .top .turn { padding: 0; border: 0; font-size: 14px; }
+.board-game:not(.plus) .top .turn .time { font-size: 11px; }
+.board-game:not(.plus) .identity .time { white-space: normal; }
+.board-game:not(.plus) .controls { box-shadow: 0 6px 19px rgba(38,76,133,.04); }
+.board-game:not(.plus) .coord-x { top: -2.65%; }
+.board-game:not(.plus) .coord-y { left: -2.65%; width: auto; }
+.board-game:not(.plus) .match.playing { gap: 8px; padding-top: 8px; }
+@container (max-height: 700px) {
+  .board-game:not(.plus) .match.playing { gap: 6px; padding-top: 6px; }
+  .board-game:not(.plus) .playing .controls { min-height: 56px; }
+  .board-game:not(.plus) .playing .controls button { gap: 6px; height: 52px; }
+}
+@media (max-width: 790px) and (max-height: 700px) {
+  .navbar { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::after,*::before { animation: none !important; transition: none !important; }
+}
