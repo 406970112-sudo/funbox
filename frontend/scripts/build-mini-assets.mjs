@@ -9,7 +9,10 @@ let bytes = 0;
 
 // Only these public media directories belong in the web release.
 const publicAssets = {
-  brand: ['png'],
+  brand: ['png'], icons: ['png', 'jpg'], patterns: ['png'],
+  festivals: ['png'], 'festival-badge': ['png'], 'festival-header': ['png'], 'festival-weather': ['png'],
+  roles: ['png', 'jpg'], 'role-covers': ['jpg'], 'admin-roles': ['jpg'], 'theme-covers': ['jpg'],
+  'score-invites': ['jpg'], notebook: ['png'], meetups: ['png', 'jpg'], workbench: ['png'],
   'share-rewards': ['png'],
   'table-props': ['png', 'mp3'], points: ['png'],
   illustrations: ['png'], avatars: ['jpg'], share: ['jpg'], 'three-card': ['png', 'mp3'],
