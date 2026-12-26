@@ -22,7 +22,7 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	ctx := context.Background()
 	db := auth.MiniAdmin()
 	catalog := requestJSON[miniadmin.PropCatalog](t, client, "GET", root+"/miniprogram/props/catalog", "", "", 200)
-	if len(catalog.Props) != 49 {
+	if len(catalog.Props) != 76 {
 		t.Fatal(catalog)
 	}
 	admin := root + "/mini-admin/props"
@@ -113,4 +113,74 @@ func TestPropsHTTPGuestLoginKeepsSeat(t *testing.T) {
 	unlock := root + "/miniprogram/props/unlock"
 	requestJSON[map[string]any](t, client, "POST", unlock, `{"propId":"bomb","expectedUnlockPrice":20,"requestId":"b"}`, token, 409)
 	requestJSON[map[string]any](t, client, "POST", unlock, `{"propId":"bomb","expectedUnlockPrice":20,"requestId":"b"}`, "", 401)
+}
+
+func TestDirectedTeaReplyUsesManagedPrice(t *testing.T) {
+	s, auth := battleTestServer(t)
+	ctx := context.Background()
+	root := s.URL + "/api/v1"
+	client := s.Client()
+	db := auth.MiniAdmin()
+	register := func(phone, name string) sessionResponse {
+		t.Helper()
+		return scoreRequestJSON[sessionResponse](t, client, "POST", root+"/auth/register", map[string]any{
+			"username": phone, "password": "password-123", "displayName": name,
+			"securityQuestion": "Question?", "securityAnswer": "Answer",
+		}, "", 201)
+	}
+	a, b := register("13800138001", "Host"), register("13800138002", "Guest")
+	if _, err := db.Sign(ctx, b.User.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	path := root + "/miniprogram/three-card?placement=home"
+	room := scoreRequestJSON[score.BattleView](t, client, "POST", path, score.BattleCommand{
+		Action: "create", Title: "好友房", Name: "房主", Password: "3256", Cap: 10, Limit: 6, RequestID: "create",
+	}, a.AccessToken, 200)
+	guest := scoreRequestJSON[score.BattleView](t, client, "POST", path, score.BattleCommand{
+		Action: "join", Invite: room.Invite, Name: "牌友", RequestID: "join",
+	}, b.AccessToken, 200)
+	var after int64
+	zero, one := 0, 1
+	tea := scoreRequestJSON[score.PropResult](t, client, "POST", path, score.BattleCommand{
+		Action: "chat", Code: room.Code, RequestID: "tea", Sticker: 7, ChatTarget: &one, VoiceEpoch: guest.VoiceEpoch, ChatAfter: &after,
+	}, a.AccessToken, 200)
+	if len(tea.Messages) != 1 || tea.Messages[0].Sticker != 7 || tea.Messages[0].PropID != "" {
+		t.Fatal(tea.Messages)
+	}
+	after = tea.Messages[0].ID
+	reply := score.BattleCommand{Action: "prop", Code: room.Code, RequestID: "tap", PropID: "tap", TargetSeat: &zero,
+		VoiceEpoch: guest.VoiceEpoch, ChatAfter: &after, ExpectedUsePrice: &zero, PropReplyTo: after}
+	for _, want := range []string{"prop_disabled", "prop_price_changed"} {
+		cfg, err := db.PropConfig(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, p := range cfg.Items {
+			if p.ID == "tap" {
+				cfg.Items[i].Enabled, cfg.Items[i].Use = want != "prop_disabled", 1
+			}
+		}
+		if err := db.UpdateProps(ctx, a.User.ID, cfg); err != nil {
+			t.Fatal(err)
+		}
+		failure := scoreRequestJSON[map[string]any](t, client, "POST", path, reply, b.AccessToken, 409)
+		if failure["error"] != want {
+			t.Fatal(failure)
+		}
+	}
+	reply.ExpectedUsePrice = &one
+	for _, charge := range []int{1, 0} {
+		got := scoreRequestJSON[score.PropResult](t, client, "POST", path, reply, b.AccessToken, 200)
+		if got.Charged != charge || got.Balance != 19 || len(got.Messages) != 1 || got.Messages[0].ReplyFrom != "tea" ||
+			got.Messages[0].ReplyTo != after || got.Messages[0].PropID != "tap" {
+			t.Fatal(got)
+		}
+	}
+	reply.RequestID = "another"
+	if got := scoreRequestJSON[map[string]any](t, client, "POST", path, reply, b.AccessToken, 409); got["error"] != "prop_reply_expired" {
+		t.Fatal(got)
+	}
+	if w, err := db.Wallet(ctx, b.User.ID, time.Now()); err != nil || w.Balance != 19 || len(w.History) != 2 || w.History[0].PropID != "tap" {
+		t.Fatal(w, err)
+	}
 }

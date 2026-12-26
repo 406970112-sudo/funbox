@@ -3,6 +3,20 @@
   <template wx:if="{{p.icon}}" is="prop-icon" data="{{p:p.icon, small:true}}"/>
   <view wx:else class="prop-icon missing"><text>{{p.brief}}</text></view>
 </template>
+<template name="admin-combos">
+  <view class="sheet-hint">发起和回敬分别计费。任一道具下架，组合停用。</view>
+  <view class="option combo-row" wx:for="{{combos}}" wx:key="id" data-id="{{item.id}}" data-action="previewCombo"
+    bindtap="tap" role="button" aria-label="试看{{item.name}}，{{item.enabled ? '可用' : '已停用'}}">
+    <template is="prop-icon" data="{{p:item.first, small:true}}"/>
+    <template is="prop-icon" data="{{p:item.counter, small:true}}"/>
+    <view class="flex">
+      {{item.name}}<text class="combo-off" wx:if="{{!item.enabled}}">已停用</text>
+      <view class="hint">{{item.boardFirst ? '牌桌 · ' : ''}}{{item.first.name}} → {{item.counter.name}}</view>
+      <view wx:if="{{item.boardFirst}}" class="hint">棋局 · {{item.boardFirst}} → {{item.counter.name}}{{item.boardEnabled ? '' : '（已停用）'}}</view>
+    </view>
+    <view class="blue">试看</view>
+  </view>
+</template>
 <template name="price-options">
   <view class="preset-row">
     <view wx:for="{{presets}}" wx:key="*this" class="preset {{current !== '' && current == item ? 'chosen' : ''}}"

@@ -1,0 +1,134 @@
+<import src="./parts.wxml"/>
+<view wx:if="{{sheet}}" class="mask">
+  <view class="shade" data-action="close" bindtap="tap" catchtouchmove="hold"></view>
+  <view class="sheet" style="{{keyboard ? 'bottom:' + keyboard + 'px;max-height:calc(96vh - ' + keyboard + 'px)' : ''}}">
+    <view class="sheet-head">
+      <view class="flex">
+        <block wx:if="{{sheet === 'group'}}">选择分组</block>
+        <block wx:elif="{{sheet === 'fee'}}">筛选积分条件</block>
+        <block wx:elif="{{sheet === 'selected'}}">已选 {{selected.length}} 款主题</block>
+        <block wx:elif="{{sheet === 'edit'}}">{{editor.single ? '编辑主题' : '批量设置 ' + editor.ids.length + ' 款主题'}}</block>
+        <block wx:elif="{{sheet === 'sort'}}">商城排序</block>
+        <block wx:elif="{{sheet === 'review'}}">确认发布 {{changeCount}} 项变更</block>
+        <block wx:elif="{{sheet === 'discard'}}">放弃全部修改？</block>
+        <block wx:elif="{{sheet === 'history'}}">{{tpl.sections.help.title}}</block>
+        <block wx:elif="{{sheet === 'restore'}}">替换当前草稿？</block>
+      </view>
+      <view role="button" aria-label="关闭" class="close" data-action="close" bindtap="tap">×</view>
+    </view>
+    <scroll-view class="sheet-scroll" scroll-y scroll-into-view="{{formAnchor}}">
+      <view class="sheet-body {{sheet === 'group' || sheet === 'fee' || sheet === 'history' ? 'no-footer' : ''}}">
+        <block wx:if="{{sheet === 'group'}}">
+          <view class="choice {{!group ? 'blue' : ''}}" data-action="set-group" data-value="" bindtap="tap" role="button">
+            全部分组<view class="tick" wx:if="{{!group}}"></view>
+          </view>
+          <view wx:for="{{groups}}" wx:key="*this" class="choice {{group === item ? 'blue' : ''}}" data-action="set-group" data-value="{{item}}" bindtap="tap" role="button">
+            {{item}}<view class="tick" wx:if="{{group === item}}"></view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'fee'}}">
+          <view wx:for="{{fees}}" wx:key="*this" class="choice {{fee === index ? 'blue' : ''}}" data-action="set-fee" data-value="{{index}}" bindtap="tap" role="button">
+            {{item}}<view class="tick" wx:if="{{fee === index}}"></view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'selected'}}">
+          <view wx:for="{{chosen}}" wx:key="id" class="choice" data-action="remove" data-value="{{item.id}}" bindtap="tap" role="button" aria-label="移除{{item.title}}">
+            <template is="theme-art" data="{{row:item,size:'mini'}}"/>
+            <text class="flex">{{item.title}}</text><text class="small">{{item.price ? item.price + ' 积分' : '免费'}}</text>×
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'edit'}}">
+          <view wx:if="{{editor.single}}" class="edit-head">
+            <template is="theme-art" data="{{row:editor.single,size:'detail-cover'}}"/>
+            <view class="flex">{{editor.single.title}}<view class="small">{{editor.single.group}} · {{editor.single.caption}}</view></view>
+          </view>
+          <view wx:else class="info">{{editor.summary}}</view>
+          <view class="choice">
+            上架状态
+            <view wx:if="{{editor.single}}" class="switch" role="switch" aria-label="上架状态" aria-checked="{{editor.state === 1}}" bindtap="tap" data-action="editor-switch">
+              <view class="track {{editor.state === 1 ? 'on' : ''}}"></view>
+            </view>
+            <view wx:else class="segments">
+              <view wx:for="{{states}}" wx:key="*this" class="{{editor.state === index ? 'pressed' : ''}}" bindtap="tap" data-action="editor-state" data-value="{{index}}" role="button">{{item}}</view>
+            </view>
+          </view>
+          <view class="choice edit-price" id="price-field">
+            <view class="flex">兑换价格<view class="small">永久解锁，填 0 免费</view></view>
+            <view class="number-box {{editor.invalid ? 'invalid' : ''}}">
+              <input type="number" class="flex" value="{{editor.value}}" placeholder="不修改" placeholder-class="placeholder"
+                aria-label="兑换价格" aria-invalid="{{editor.invalid}}" bindinput="inputPrice" bindconfirm="applyEditor"
+                adjust-position="{{false}}" focus="{{editor.focus}}" selection-start="0" selection-end="6"
+                bindkeyboardheightchange="keyboardChange"/>积分
+            </view>
+          </view>
+          <view class="presets">
+            <view wx:for="{{presets}}" wx:key="*this" class="{{editor.value !== '' && editor.value == item ? 'pressed' : ''}}"
+              data-action="preset" data-value="{{item}}" bindtap="tap" role="button">{{item || '免费'}}</view>
+          </view>
+          <view class="advice {{editor.invalid ? 'invalid' : ''}}" aria-live="polite">{{editor.advice}}</view>
+        </block>
+        <block wx:elif="{{sheet === 'sort'}}">
+          <view class="segments sort-groups">
+            <view wx:for="{{groups}}" wx:key="*this" class="{{sortGroup === item ? 'pressed' : ''}}" data-action="sort-group" data-value="{{item}}" bindtap="tap" role="button">{{item}}</view>
+          </view>
+          <view wx:for="{{sortRows}}" wx:key="id" class="sort-row" id="sort-{{item.id}}">
+            <text class="position">{{index + 1}}</text>
+            <template is="theme-art" data="{{row:item,size:'mini'}}"/>
+            <view class="flex">{{item.title}}</view>
+            <view class="move {{!index ? 'dim' : ''}}" role="button" aria-disabled="{{!index}}" data-action="move-top" data-value="{{item.id}}" bindtap="tap">置顶</view>
+            <view class="move {{!index ? 'dim' : ''}}" role="button" aria-disabled="{{!index}}" aria-label="上移{{item.title}}" data-action="move-up" data-value="{{item.id}}" bindtap="tap"><view class="chev up"></view></view>
+            <view class="move {{index + 1 === sortRows.length ? 'dim' : ''}}" role="button" aria-disabled="{{index + 1 === sortRows.length}}" aria-label="下移{{item.title}}" data-action="move-down" data-value="{{item.id}}" bindtap="tap"><view class="chev"></view></view>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'review'}}">
+          <view class="info">已上架 {{beforeCount}} 款 → {{afterCount}} 款</view>
+          <template is="theme-differences" data="{{entries:review,allowRevert:true}}"/>
+          <view class="advice">发布后商城立即更新。下架或调价不影响已解锁的主题。</view>
+        </block>
+        <view wx:elif="{{sheet === 'discard'}}" class="advice">商城将保留当前已发布的配置。</view>
+        <view wx:elif="{{sheet === 'restore'}}" class="advice">将用版本 #{{restoreRevision}} 覆盖未发布的修改，发布后才对用户生效。</view>
+        <block wx:elif="{{sheet === 'history'}}">
+          <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+            <view wx:if="{{region.type === 'help' && region.showBlock}}" class="{{region.skin}}">
+              <view wx:for="{{versions}}" wx:key="revision" class="version">
+                <view class="version-head">
+                  版本 #{{item.revision}}{{item.revision === revision ? ' · 当前' : ''}}
+                  <view wx:if="{{item.revision !== revision}}" class="blue" data-action="restore" data-value="{{item.revision}}" bindtap="tap" role="button">恢复为草稿</view>
+                </view>
+                <view class="small">{{item.date}}　{{item.count}}/{{item.total}} 已上架</view>
+                <template is="theme-differences" data="{{entries:item.entries,allowRevert:false}}"/>
+              </view>
+            </view>
+          </block>
+        </block>
+      </view>
+    </scroll-view>
+    <view wx:if="{{sheet !== 'group' && sheet !== 'fee' && sheet !== 'history'}}" class="sheet-buttons" style="{{keyboard ? 'padding-bottom:16rpx' : ''}}">
+      <block wx:if="{{sheet === 'selected'}}">
+        <view class="secondary" bindtap="tap" data-action="clear-selected" role="button">清空选择</view>
+        <view class="primary" bindtap="tap" data-action="batch-set" role="button">批量设置</view>
+      </block>
+      <block wx:elif="{{sheet === 'review'}}">
+        <view class="secondary" bindtap="tap" data-action="discard" role="button">放弃修改</view>
+        <view class="primary {{busy || refreshing ? 'disabled' : ''}}" data-action="publish" bindtap="tap" role="button" aria-disabled="{{busy || refreshing}}">
+          {{stale ? '重新加载' : busy ? '发布中…' : '确认发布'}}
+        </view>
+      </block>
+      <block wx:elif="{{sheet === 'discard'}}">
+        <view class="secondary" bindtap="tap" data-action="review" role="button">继续核对</view>
+        <view class="primary" bindtap="tap" data-action="discard-now" role="button">放弃修改</view>
+      </block>
+      <block wx:elif="{{sheet === 'restore'}}">
+        <view class="secondary" bindtap="tap" data-action="history" role="button">取消</view>
+        <view class="primary" bindtap="tap" data-action="restore-now" role="button">替换草稿</view>
+      </block>
+      <block wx:else>
+        <view class="secondary" bindtap="tap" data-action="close" role="button">取消</view>
+        <view wx:if="{{sheet === 'edit'}}" class="primary {{!editor.canApply ? 'disabled' : ''}}" role="button"
+          aria-disabled="{{!editor.canApply}}" bindtap="tap" data-action="apply">{{editor.single ? '完成' : '应用到所选主题'}}</view>
+        <view wx:elif="{{sheet === 'sort'}}" class="primary {{!sortChanged ? 'disabled' : ''}}" role="button"
+          aria-disabled="{{!sortChanged}}" bindtap="tap" data-action="finish-sort">完成排序</view>
+      </block>
+    </view>
+  </view>
+</view>

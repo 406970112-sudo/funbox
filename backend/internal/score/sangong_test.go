@@ -137,7 +137,7 @@ func TestSangongNextDealer(t *testing.T) {
 }
 
 func TestSangongSeatOrderAndDealGuard(t *testing.T) {
-	durations := []int64{2100, 2535, 2592, 2946, 2880, 3171}
+	durations := []int64{2070, 2480, 2890, 3300, 3710, 4120}
 	for n := 3; n <= 8; n++ {
 		r := testBattle(t, n)
 		r.Sangong = &SangongRules{Bank: "rotate"}
@@ -284,7 +284,7 @@ func TestSangongParallelBetsRevealsAndPrivacy(t *testing.T) {
 	}
 	v := g.send("B", bets[0])
 	if v.Version != before+5 || v.Hand.Sangong.Phase != "reveal" || v.Hand.Sangong.DealAt != g.now ||
-		v.Hand.Deadline != v.Hand.Sangong.RevealAt+5000 {
+		v.Hand.Sangong.RevealAt != g.now+3300 || v.Hand.Deadline != v.Hand.Sangong.RevealAt+6000 {
 		t.Fatal("replay changed bets", v)
 	}
 	g.fail("B", g.cmd("bet"), ErrInvalidState)
@@ -393,14 +393,14 @@ func TestSangongParallelBetsRevealsAndPrivacy(t *testing.T) {
 	}
 }
 
-func TestSangongFiveSecondReveal(t *testing.T) {
+func TestSangongSixSecondReveal(t *testing.T) {
 	for _, points := range []bool{false, true} {
 		t.Run(fmt.Sprintf("points=%t", points), func(t *testing.T) {
 			g := newSangongFixture(t, 3, points)
 			g.bet("B", 2)
 			v := g.bet("C", 3)
 			at := v.Hand.Sangong.RevealAt
-			if v.Hand.Deadline != at+5000 || v.Hand.Sangong.Timed != points {
+			if v.Hand.Deadline != at+6000 || v.Hand.Sangong.Timed != points {
 				t.Fatal("reveal clock depended on betting timer", v.Hand)
 			}
 			g.now = at
@@ -411,14 +411,14 @@ func TestSangongFiveSecondReveal(t *testing.T) {
 					g.fail("A", c, ErrInvalidState)
 				}
 			}
-			g.now = at + 4999
+			g.now = at + 5999
 			v = g.send("B", g.cmd("reveal"))
-			if v.Hand.Deadline != at+5000 || !v.Hand.Players[1].Seen || v.Hand.Players[0].Seen || v.Hand.Players[2].Seen {
+			if v.Hand.Deadline != at+6000 || !v.Hand.Players[1].Seen || v.Hand.Players[0].Seen || v.Hand.Players[2].Seen {
 				t.Fatal("manual reveal delayed the deadline or revealed other seats", v.Hand)
 			}
 			// Six concurrent phones/devices at the exact cutoff must see a
 			// single settlement, including the one earlier manual reveal.
-			g.now = at + 5000
+			g.now = at + 6000
 			type result struct {
 				view BattleView
 				err  error
@@ -441,7 +441,7 @@ func TestSangongFiveSecondReveal(t *testing.T) {
 				for _, e := range r.Records[0].Events {
 					if e.Kind == "reveal" {
 						reveals++
-						if e.Seat == 1 && e.At != at+4999 || e.Seat != 1 && e.At != at+5000 {
+						if e.Seat == 1 && e.At != at+5999 || e.Seat != 1 && e.At != at+6000 {
 							t.Fatal("wrong reveal time", e)
 						}
 					}
@@ -486,13 +486,30 @@ func TestSangongOfflineAutoReveal(t *testing.T) {
 	}
 }
 
+func TestSangongKeepPublishedDeadlineAfterUpgrade(t *testing.T) {
+	g := newSangongFixture(t, 3, false)
+	g.bet("B", 15)
+	v := g.bet("C", 20)
+	// The previous version gave this table five seconds to reveal.
+	deadline := v.Hand.Sangong.RevealAt + 5000
+	g.exec(`UPDATE battle_rooms SET state=json_set(CAST(state AS TEXT),'$.hand.deadline',?) WHERE code=?`, deadline, v.Code)
+	g.now = deadline - 1
+	if view := g.send("B", g.cmd("sync")); view.Hand.Deadline != deadline || view.Version != v.Version {
+		t.Fatal("sync changed the published deadline")
+	}
+	g.now = deadline
+	if view := g.send("A", g.cmd("sync")); len(view.Records) != 1 || view.Hand.Sangong.Phase != "done" {
+		t.Fatal("an in-flight hand gained extra time")
+	}
+}
+
 func TestSangongLateRevealAfterUpgrade(t *testing.T) {
 	g := newSangongFixture(t, 3, false)
 	g.bet("B", 15)
 	v := g.bet("C", 20)
 	late := g.cmd("reveal")
 	// The old client had an untimed table. A restart cannot create a new
-	// five-second window based on the time a player comes back.
+	// six-second window based on the time a player comes back.
 	g.exec(`UPDATE battle_rooms SET state=json_set(CAST(state AS TEXT),'$.hand.deadline',0) WHERE code=?`, v.Code)
 	g.now = v.Hand.Sangong.RevealAt + 7000
 	g.fail("B", late, ErrVersionConflict)
@@ -501,7 +518,7 @@ func TestSangongLateRevealAfterUpgrade(t *testing.T) {
 		t.Fatal("late peek did not commit the timeout")
 	}
 	for _, e := range done.Hand.Events {
-		if e.Kind == "reveal" && e.At != v.Hand.Sangong.RevealAt+5000 {
+		if e.Kind == "reveal" && e.At != v.Hand.Sangong.RevealAt+6000 {
 			t.Fatal("deadline reset on restart", e)
 		}
 	}

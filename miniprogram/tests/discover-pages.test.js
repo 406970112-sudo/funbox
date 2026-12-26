@@ -164,7 +164,10 @@ test("calendar starts on the upcoming year, lets guests browse history and copie
   assert.equal(stopped, true);
 });
 
-for (const [id, method, route, icon, queries] of [
+for (const [id, method, route, icon, queries, group = "games"] of [
+  ["fishing", "openFishing", "/packages/fishing/index", "fishing/entry.png", ["悠闲钓鱼", "垂钓", "休闲游戏", "渔具", "图鉴", "fishing"], "tools"],
+  ["paws", "openPaws", "/packages/paws/index", "paws/entry.png", ["喵喵下楼", "猫咪", "下100层", "下一百层", "装扮", "paws"], "tools"],
+  ["panda", "openPanda", "/packages/panda/index", "panda/entry.png", ["熊猫咚咚", "竹子", "瓢虫", "虫子", "坐击", "小游戏", "Panda"], "tools"],
   ["zombie", "openZombie", "/packages/zombie/game/index", "zombie/entry.png", ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]],
   ["sangong", "openSangong", "/packages/three-card/sangong/index", "three-card/pot.png", ["比三公", "三公", "333", "九点坐庄", "sangong"]],
   ["sichuan", "openSichuan", "/packages/three-card/sichuan/index", "sichuan/entry.png", ["四川麻将", "川麻", "血战", "定缺", "sichuan"]],
@@ -177,19 +180,21 @@ for (const [id, method, route, icon, queries] of [
     showToast: ({ title }) => toasts.push(title),
   };
   t.after(() => { delete global.wx; });
-  const { getRecentTools, searchTools } = require("../utils/discover-entries");
+  const { CARDS, getRecentTools, searchTools } = require("../utils/discover-entries");
   const entry = require("../utils/template-catalog").find(p => p.key === "game." + id);
   assert.equal("/" + entry.route, route);
   assert.equal(entry.feature, id);
   assert.deepEqual(entry.positions, ["discover", "home", "recent"]);
   const home = mount("pages/index/panel", wx);
+  const card = CARDS.find(item => item.id === id);
+  assert.equal(card.icon, icon);
+  home.data.homePinnedCards = [card];
   const discover = mount("pages/discover/panel", wx);
   const directory = mount("packages/discover/index/index", wx);
   for (const page of [home, discover, directory]) {
     for (const status of [undefined, "hidden", "maintenance"]) {
       page.data.featureEntries = { [id]: status };
       if (page === home) {
-        page.data.homePinnedCards = [{ id, battle: true }];
         page.openHomeCard({ currentTarget: { dataset: { id } } });
       } else page[method]();
     }
@@ -216,9 +221,9 @@ for (const [id, method, route, icon, queries] of [
   const catalog = require("../packages/admin/features/catalog");
   const view = catalog.entryView({ id: entry.feature, name: entry.title, enabled: true,
     placements: entry.positions, visiblePlacements: entry.positions });
-  assert.equal(view.group, "games");
+  assert.equal(view.group, group);
   assert.equal(view.icon, icon);
-  assert.equal(view.local, false);
+  assert.ok(require("../config/asset-seed")[view.icon]);
   assert.equal(view.visibleCount, 3);
 });
 
@@ -271,7 +276,7 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
   const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
   assert.deepEqual(ids("life"), ["holidays"]);
   assert.deepEqual(ids("notes"), ["notebook", "giftLedger"]);
-  assert.deepEqual(ids("fun"), ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan", "sangong"]);
+  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "cinema", "shorts", "threeCard", "holdem", "sichuan", "sangong"]);
   page.selectCategory({ currentTarget: { dataset: { category: "fun" } } });
   page.onSearchFocus();
   assert.equal(page.data.searchFocused, true);

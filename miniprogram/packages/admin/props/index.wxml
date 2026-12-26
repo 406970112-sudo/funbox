@@ -20,7 +20,7 @@
         </view>
       </view>
       <view wx:if="{{mode === 'browse'}}" class="settings fb-card {{frequencyChanged ? 'marked' : ''}}" data-action="header"
-        bindtap="tap" role="button" aria-label="{{tpl.sections.current.title}}与变更记录"><view class="gear"></view></view>
+        bindtap="tap" role="button" aria-label="{{tpl.sections.current.title}}、组合技与变更记录"><view class="gear"></view></view>
     </view>
     <view wx:if="{{mode !== 'sort'}}" class="tabs">
       <view wx:for="{{tabs}}" wx:key="title" role="button" class="tab {{status === index ? 'active' : ''}}"

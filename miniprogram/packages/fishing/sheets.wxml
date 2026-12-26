@@ -1,0 +1,107 @@
+<import src="./art.wxml" />
+<view wx:if="{{sheet}}" class="shade" bindtap="dismiss" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop">
+    <view class="row sheet-top">
+      <text class="title grow">{{sheet==='settings'?'钓鱼设置':sheet==='rules'?'钓鱼小贴士':sheet==='wallet'?'我的鱼币':sheet==='lakePicker'?'选择试钓地点':sheet==='visit'?visit.name:sheet==='detail'?record.spotName+' · 鱼获图鉴':result.title}}</text>
+      <button class="close" bindtap="dismiss" aria-label="关闭">×</button>
+    </view>
+    <scroll-view class="sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="sheet-content">
+        <block wx:if="{{sheet === 'settings'}}">
+          <button class="line row" bindtap="act" data-go="radio">
+            <view class="grow"><view class="bold">{{tpl.sections.sound.title}}</view><view class="mini">试听六个钓场，单独调节三种音量</view></view><view class="chevron"/>
+          </button>
+          <button class="line row" bindtap="act" data-go="auto" aria-checked="{{auto}}" aria-role="switch">
+            <view class="grow"><view class="bold">轻松收线</view><view class="mini">咬钩不限时，提竿后自动收线和拉竿</view></view><view class="toggle {{auto?'enabled':''}}"/>
+          </button>
+          <button class="line row" bindtap="act" data-go="motion" aria-checked="{{motion}}" aria-role="switch">
+            <view class="grow"><view class="bold">水面动效</view><view class="mini">鱼影、波光和天气动效</view></view><view class="toggle {{motion?'enabled':''}}"/>
+          </button>
+          <button class="line row" bindtap="act" data-go="rules"><view class="grow bold">{{tpl.sections.intro.rules}}</view><view class="chevron"/></button>
+          <button class="action" bindtap="dismiss">完成</button>
+        </block>
+        <block wx:elif="{{sheet === 'rules'}}">
+          <view class="line"><view class="bold">瞄准鱼影</view><view class="mini">轻点抛竿投向标记处，也能点鱼影或按住抛竿，指针移到绿区再松手。</view></view>
+          <view class="line"><view class="bold">双铃响或出现「！」就提竿</view><view class="mini">小气泡和「？」表示鱼在试饵，先别急着提竿。</view></view>
+          <view class="line"><view class="bold">连点收线，按箭头拉竿</view><view class="mini">连续点击水面或收线按钮。鱼冲刺时，按箭头滑动或点亮起的方向键。</view></view>
+          <view class="line"><view class="bold">探索六个钓场</view><view class="mini">在图鉴选目标和鱼饵，自动配好钓场与落点。进度按账号保存在本机。</view></view>
+          <view class="buttons row"><button class="action secondary" bindtap="act" data-go="settings">钓鱼设置</button><button class="action" bindtap="dismiss">知道了</button></view>
+        </block>
+        <view wx:elif="{{sheet === 'wallet'}}" class="center">
+          <fb-asset class="art-xl" src="fishing/clay4.png">鱼币</fb-asset>
+          <view class="title">{{coins}} 鱼币</view>
+          <view class="mini note">卖出鱼获可换鱼币，全部渔具均可免费使用。</view>
+          <view class="buttons row"><button class="action secondary" bindtap="act" data-go="basket">{{tpl.sections.result.basket}}</button><button class="action" bindtap="act" data-go="kit">查看渔具</button></view>
+        </view>
+        <view wx:elif="{{sheet === 'lakePicker'}}" class="grid two">
+          <button wx:for="{{spots}}" wx:key="i" class="lake {{item.i===place?'selected':''}}" data-go="place" data-id="{{item.i}}" bindtap="act">
+            <view class="landscape"><fb-asset class="pano" src="{{item.art}}" mode="scaleToFill"/></view>
+            <view class="bold">{{item.name}} {{item.i===place?'✓':''}}</view>
+          </button>
+        </view>
+        <block wx:elif="{{sheet === 'visit'}}">
+          <view class="cover">
+            <fb-asset class="pano" src="{{visit.art}}" mode="scaleToFill"/><view class="pill"><template is="sky" data="{{spot:visit}}"/>{{visit.sky}}</view>
+          </view>
+          <view class="row heading"><text class="bold grow">特色鱼获</text><text class="mini">已收集 {{visit.seen}} / 12</text></view>
+          <view class="grid three">
+            <button class="species rank-{{item.tier}} {{visit.pick===index?'selected':''}}" wx:for="{{visit.options}}" wx:key="i" bindtap="act" data-go="pick" data-id="{{index}}">
+              <view class="display-art"><template is="sprite" data="{{art:item.art}}"/></view>{{item.name}}
+            </button>
+          </view>
+          <view class="row requirements">
+            <text class="tag rank-{{visit.current.tier}}">{{visit.current.rank}}</text>
+            <view class="art-xs"><template is="sprite" data="{{art:visit.lure.art}}"/></view>{{visit.lure.name}}
+            <text class="mini">{{visit.current.lane}}鱼影</text><text class="mini">{{visit.current.stops}}</text>
+          </view>
+          <view class="buttons row"><button class="action secondary" data-go="region" data-id="{{visit.i}}" bindtap="act">全部图鉴</button>
+            <button class="action" data-go="target" data-id="{{visit.current.i}}" bindtap="act">去钓{{visit.current.name}}</button></view>
+        </block>
+        <view wx:elif="{{sheet === 'detail'}}" class="center">
+          <view class="pool" bindtouchstart="swipeStart" bindtouchend="swipeEnd">
+            <fb-asset src="fishing/clay5.jpg" class="backdrop sea-{{record.spot}}" mode="aspectFill"/>
+            <view class="pill">No. {{record.no}}</view>
+            <button class="arrow" data-go="flip" data-id="-1" bindtap="act" aria-label="上一种">‹</button>
+            <view class="specimen"><template is="sprite" data="{{art:record.art}}"/></view>
+            <button class="arrow" data-go="flip" data-id="1" bindtap="act" aria-label="下一种">›</button>
+          </view>
+          <view class="title name">{{record.name}}<text class="tag rank-{{record.tier}}">{{record.rank}}</text></view>
+          <view class="mini">{{record.note}}</view>
+          <view class="heading row"><text class="bold grow">可用鱼饵</text><text class="mini">{{record.lane}}鱼影 · {{record.stops}}</text></view>
+          <view class="grid two">
+            <button wx:for="{{record.choices}}" wx:key="i" class="row bait-option {{item.i===record.chosen?'selected':''}}" bindtap="act" data-go="baitChoice" data-id="{{item.i}}">
+              <view class="art-sm"><template is="sprite" data="{{art:item.art}}"/></view>
+              <view><view class="bold">{{item.name}}</view><view class="tiny">{{item.effect}}</view></view>
+            </button>
+          </view>
+          <view class="row log mini"><text>{{record.count?'已钓获 '+record.count+' 次':'尚未钓获'}}</text><text>{{record.count?'最大 '+record.biggest:'钓到后点亮图鉴'}}</text></view>
+          <view class="buttons row"><button class="action secondary" bindtap="dismiss">返回</button>
+            <button class="action" data-go="target" data-id="{{record.i}}" bindtap="act">去钓{{record.name}}</button></view>
+        </view>
+        <block wx:if="{{sheet === 'result'}}" wx:for="{{tpl.layout}}" wx:key="slot" wx:for-item="region">
+          <view wx:if="{{region.type === 'result'}}" class="center {{region.skin}}">
+            <view class="art-xl"><template is="sprite" data="{{art:result.item.art}}"/></view>
+            <block wx:if="{{result.kind === 'miss'}}">
+              <view class="title">{{result.reason}}</view><view class="mini note">{{result.tip}}</view>
+              <view class="row buttons"><button class="action secondary" bindtap="dismiss">换个落点</button>
+                <button class="action" bindtap="act" data-go="again">再试一次</button></view>
+            </block>
+            <block wx:else>
+              <view class="title">{{result.item.name}}</view>
+              <view class="tag rank-{{result.item.tier}}">{{result.item.rank}} · {{result.place}}</view>
+              <view class="grid two facts">
+                <view><view class="mini">本次重量</view><view class="bold">{{result.weight}}</view></view>
+                <view><view class="mini">卖出可得</view><view class="bold">{{result.value}} 鱼币</view></view>
+              </view>
+              <view wx:for="{{result.effects}}" wx:key="*this" class="effect">{{item}}</view>
+              <view class="bonus" wx:if="{{result.bonus}}">{{result.bonus}}　+{{result.extra}} 鱼币</view>
+              <button class="blue browse" data-go="region" data-id="{{result.item.spot}}" bindtap="act">{{result.fresh?'已点亮':'已钓获'}} · 查看图鉴 ›</button>
+              <view class="buttons row"><button class="action secondary" data-go="basket" bindtap="act">{{region.basket}}</button>
+                <button class="action" data-go="again" bindtap="act">{{region.again}}</button></view>
+            </block>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+</view>

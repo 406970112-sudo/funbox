@@ -6,6 +6,8 @@
   background: linear-gradient(112deg, #fff 45%, #f0f6ff);
 }
 .batch-entry .admin-link { height: 56rpx; background: #e5eeff; }
+.batch-scope { color: var(--fb-ink-secondary); line-height: 1.52; }
+.batch-filter { color: #995110; }
 .gift-mini { position: relative; width: 82rpx; height: 72rpx; flex-shrink: 0; }
 .gift-mini .points-gift { top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.42); }
 

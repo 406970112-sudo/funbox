@@ -3,27 +3,30 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const seed = require("../config/asset-seed");
+const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const { chinaTime, meetupCard, watchNextMeetup } = require("../utils/meetup-entry");
 const { display, themedPage } = require("../packages/meetups/shared");
 const theme = require("../utils/theme");
 const { discoverPath } = require("../utils/discover-entries");
 
-test("shared artwork uses the asset cache, meetup-specific icons and covers stay packaged", () => {
+test("shared artwork, meetup icons and covers use the asset cache", () => {
   const read = file => fs.readFileSync(path.join(__dirname, "..", file));
   const entry = "illustrations/meetup-entry.png";
   for (const file of ["utils/home-layout.js", "templates/discover-entry.wxml"]) {
     assert.ok(read(file).toString().includes(entry), file);
   }
   const template = read("packages/meetups/shared.wxml").toString();
-  const assets = Array.from(template.matchAll(/<image[^>]* src="(\/[^"]+)"/g), match => match[1]);
+  const assets = Array.from(template.matchAll(/<fb-asset[^>]* src="(meetups\/[^"]+)"/g), match => match[1]);
   assert.equal(new Set(assets.filter(file => file.endsWith(".png"))).size, 3);
   assert.ok(template.includes('src="' + entry + '"'));
   assert.match(template, /<fb-asset[^>]*src="illustrations\/party-entry.png"/);
-  assert.equal(read("assets/" + entry).subarray(0, 4).toString("hex"), "89504e47");
-  for (const season of ["sunny", "winter"]) assert.ok(assets.includes("/packages/meetups/assets/" + season + ".jpg"));
+  assert.equal(fs.readFileSync(source(entry)).subarray(0, 4).toString("hex"), "89504e47");
+  for (const season of ["sunny", "winter"]) assert.ok(assets.includes("meetups/" + season + ".jpg"));
   for (const file of assets) {
     const signature = file.endsWith(".png") ? "89504e47" : "ffd8";
-    assert.equal(read(file).subarray(0, signature.length / 2).toString("hex"), signature, file);
+    assert.ok(seed[file], file);
+    assert.equal(fs.readFileSync(source(file)).subarray(0, signature.length / 2).toString("hex"), signature, file);
   }
 });
 

@@ -33,18 +33,29 @@ function clearPending(uid, id) {
   }
 }
 
+// 仅展示来源列表的匹配人数，不将筛选条件或人数用于预览、核对和发放。
+function listMatches(userId) {
+  const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+  const source = pages[pages.length - 2];
+  if (source?.route !== "packages/admin/users/index" || !userId || source.session?.userId !== userId) return "";
+  return source.data.canBatch && source.data.matchedCount || "";
+}
+
 adminPage({
   templateKey: "admin.pointsBatch",
   required: "users.points",
   data: {
-    view: "form", total: 0, count: "", byRole: [], expanded: false, filtered: false,
+    view: "form", total: 0, count: "", byRole: [], expanded: false, filtered: false, matchedCount: "",
     ...estimate("100", 0), presets: ["88", "100", "200", "500"], reason: "春节福利",
     notes: ["元旦福利", "春节福利", "中秋福利", "活动奖励"],
     review: null, sending: false, uncertain: false, record: null, items: [], offset: 0,
   },
   async load(context) {
     const { id, view, filtered } = this.pageOptions;
-    this.setData({ review: null, sending: false, filtered: filtered === "1" });
+    this.setData({
+      review: null, sending: false, filtered: filtered === "1",
+      matchedCount: filtered === "1" ? listMatches(context.session.userId) : "",
+    });
     if (view === "records") {
       wx.setNavigationBarTitle?.({ title: "发放记录" });
       return this.fetchRecords(context, true);

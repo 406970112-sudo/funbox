@@ -21,7 +21,7 @@ func TestPropPricingLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := s.PropConfig(ctx)
-	if err != nil || len(cfg.Items) != 49 || cfg.Settings.Cooldown != 800 {
+	if err != nil || len(cfg.Items) != 76 || cfg.Settings.Cooldown != 800 {
 		t.Fatal(cfg, err)
 	}
 	zero, one, two, ten := 0, 1, 2, 10
@@ -93,7 +93,7 @@ func TestPropPricingLedger(t *testing.T) {
 		t.Fatal(current, err)
 	}
 	cat, err := s.PropCatalog(ctx, "u")
-	if err != nil || len(cat.Props) != 48 || cat.Balance != 9 {
+	if err != nil || len(cat.Props) != 75 || cat.Balance != 9 {
 		t.Fatal(cat, err)
 	}
 	o.Expected = &zero
@@ -115,6 +115,88 @@ func TestPropPricingLedger(t *testing.T) {
 	current.Items[1] = current.Items[0]
 	if err = s.UpdateProps(ctx, "owner", current); !errors.Is(err, ErrPropConfig) {
 		t.Fatal(err)
+	}
+}
+
+func TestPropCatalogUpgrade(t *testing.T) {
+	s := rewardsStore(t)
+	ctx := context.Background()
+	// Simulate a 49-item installation with custom sorting, grouping, prices,
+	// a disabled item and a paid entitlement. All must survive a restart.
+	if _, err := s.db.Exec(`DELETE FROM mini_prop_configs WHERE sort_order>49;
+		UPDATE mini_prop_configs SET sort_order=900,enabled=0,use_price=11 WHERE prop_id='tomato';
+		INSERT INTO mini_prop_groups VALUES('tomato','自定义');
+		INSERT INTO mini_prop_ownership VALUES('u','pan',1);`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(s.db); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := s.PropConfig(ctx)
+	if err != nil || len(cfg.Items) != 76 {
+		t.Fatalf("catalog size after upgrade: %d, %v", len(cfg.Items), err)
+	}
+	if p := cfg.Items[48]; p.ID != "tomato" || p.Sort != 900 || p.Number != 1 || p.Enabled || p.Use != 11 || p.Group != "自定义" {
+		t.Fatal("existing settings changed", p)
+	}
+	groups := []struct{ group, ids string }{
+		{"牌桌", "director wash buoy extinguisher magnet shades counter bowl rod bricks"},
+		{"麻将", "clothes wind chili hotpot pig match flower mat basin"},
+		{"棋局", "apprentice wall ladder shoe guard bulb book"},
+		{"友好", "tap"},
+	}
+	i := 49
+	for _, g := range groups {
+		for _, id := range strings.Fields(g.ids) {
+			use := 1
+			switch id {
+			case "director", "bulb", "tap":
+				use = 0
+			case "magnet", "counter", "hotpot":
+				use = 2
+			}
+			p := cfg.Items[i]
+			if p.ID != id || p.Number != i+1 || p.Sort <= cfg.Items[i-1].Sort || p.Group != g.group || !p.Enabled || p.Unlock != 0 || p.Use != use {
+				t.Fatalf("wrong defaults for %s: %+v", id, p)
+			}
+			i++
+		}
+	}
+	cfg.Items[49].Enabled = false
+	cfg.Items[50].Sort, cfg.Items[50].Use, cfg.Items[50].Group = 0, 9, "新分组"
+	if err := s.UpdateProps(ctx, "owner", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(s.db); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.PropConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := current.Items[0]; p.ID != "wash" || p.Number != 51 || p.Group != "新分组" || p.Use != 9 {
+		t.Fatal("new settings lost", p)
+	}
+	legacy := PropConfig{Revision: current.Revision, Settings: current.Settings}
+	for _, p := range current.Items {
+		if p.Number <= 49 {
+			legacy.Items = append(legacy.Items, p)
+		}
+	}
+	old := legacy.Items[0]
+	legacy.Items[0] = current.Items[0]
+	if err := s.UpdateProps(ctx, "owner", legacy); !errors.Is(err, ErrPropConfig) {
+		t.Fatal("accepted mixed partial list", err)
+	}
+	legacy.Items[0] = old
+	legacy.Items[0].Use = 3
+	if err := s.UpdateProps(ctx, "owner", legacy); err != nil {
+		t.Fatal(err)
+	}
+	cat, err := s.PropCatalog(ctx, "u")
+	if err != nil || len(cat.Props) != 74 || len(cat.Owned) != 1 || cat.Owned[0] != "pan" ||
+		cat.Props[0].ID != "wash" || cat.Props[0].Use != 9 || cat.Props[1].ID != old.ID || cat.Props[1].Use != 3 {
+		t.Fatal("lost ownership or disabled items re-enabled", cat, err)
 	}
 }
 

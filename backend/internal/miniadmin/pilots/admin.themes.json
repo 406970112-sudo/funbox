@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "admin.themes",
+  "blocks": [
+    {
+      "type": "current",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "主题配置",
+      "pageTitle": "主题管理"
+    },
+    {
+      "type": "choices",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "主题列表"
+    },
+    {
+      "type": "help",
+      "showBlock": true,
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "发布记录"
+    }
+  ]
+}

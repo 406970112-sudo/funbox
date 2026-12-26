@@ -6,22 +6,52 @@
 }
 
 .tab-page-winter { background: #d7e7fb; }
+.tab-page-trial { --theme-trial-height: 99rpx; }
 
 .theme-trial {
-  position: absolute; bottom: calc(138rpx + env(safe-area-inset-bottom)); right: 24rpx;
-  z-index: 90; padding: 16rpx 24rpx; border-radius: 40rpx; background: #19233bef;
-  color: white; font-size: 25rpx; font-weight: 600; box-shadow: 0 6rpx 20rpx rgba(0,0,0,.14);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(104rpx + env(safe-area-inset-bottom));
+  z-index: 90;
+  box-sizing: border-box;
+  height: var(--theme-trial-height);
+  padding: 0 28rpx;
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
+  background: rgba(23, 33, 57, .96);
+  color: #fff;
+  font-size: 24rpx;
+  white-space: nowrap;
+  box-shadow: 0 10rpx 33rpx rgba(24, 34, 60, .2);
 }
+
+.trial-time { flex: 1; }
+.trial-seconds { font-weight: 700; font-variant-numeric: tabular-nums; }
+.trial-action {
+  margin: 0;
+  padding: 0 22rpx;
+  border-radius: 60rpx;
+  line-height: max(60rpx, 32px);
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, .14);
+}
+.trial-unlock { color: #162034; background: #fff; }
 
 .tab-panel {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--theme-trial-height, 0rpx));
 }
 
 .tab-panel-hidden {
   visibility: hidden;
   pointer-events: none;
 }
+
+.lulu-field { position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: 89; pointer-events: none; }

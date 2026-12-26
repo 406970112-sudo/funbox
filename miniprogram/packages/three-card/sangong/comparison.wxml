@@ -1,0 +1,46 @@
+<!-- 普通牌在原座位上比较。计分只读本局已公开的净分。 -->
+<view wx:if="{{!dealFx && !dealing}}" class="sg-center {{done ? 'sg-complete' : ''}}" aria-live="polite">
+  <block wx:if="{{compare && !compare.rolling}}">
+    <block wx:if="{{mine.banker}}">
+      <view class="sg-reason">庄家逐家比牌</view>
+      <view class="sg-progress">{{compare.judged}} / {{count - 1}}</view>
+    </block>
+    <block wx:else>
+      <view class="sg-reason {{compare.verdict ? 'sg-golden' : ''}}">{{compare.verdict ? summary.title : summary.topic}}</view>
+      <view class="sg-pair">
+        <view class="{{compare.verdict && mine.net < 0 ? 'sg-golden' : ''}}">{{banker.kind}}
+          <view class="sg-role">庄家{{summary.courts ? ' · ' + summary.bankCount + ' 公' : ''}}</view>
+        </view>
+        <view class="sg-divider"/>
+        <view class="{{compare.verdict && mine.net > 0 ? 'sg-golden' : ''}}">{{mine.kind}}
+          <view class="sg-role">我{{summary.courts ? ' · ' + summary.mineCount + ' 公' : ''}}</view>
+        </view>
+      </view>
+    </block>
+  </block>
+  <block wx:elif="{{done && summary}}">
+    <view class="sg-figure {{mine.net > 0 ? 'sg-gain' : ''}} {{mine.netText.length > 6 ? 'sg-extra-wide' : mine.netText.length > 4 ? 'sg-wide' : ''}}">
+      {{compare ? compare.net : mine.netText}}<text>分</text>
+    </view>
+    <view class="sg-reason">{{summary.title}}</view>
+    <view class="sg-progress">{{summary.note}}</view>
+    <view wx:if="{{summary.formula}}" class="sg-formula">{{summary.formula}}</view>
+  </block>
+  <block wx:elif="{{showdown}}">
+    <view wx:if="{{left > 0 && left <= 3}}" class="sg-seconds {{left <= 2 ? 'sg-amber' : ''}} {{left === 1 && motion && !motionClass ? 'sg-pulse' : ''}}">{{left}}<text>秒</text></view>
+    <view wx:else class="sg-large">{{left ? '等待亮牌' : '亮牌中'}}</view>
+    <view class="sg-progress">{{shown}} / {{count}} 已亮牌</view>
+  </block>
+  <block wx:elif="{{waitingBet}}">
+    <view class="sg-large">{{centerText}}</view>
+    <view class="sg-small">{{centerSub}}</view>
+  </block>
+</view>
+<block wx:if="{{compare.paying}}">
+  <view wx:for="{{compare.flights}}" wx:key="seat" class="sg-payout" style="{{item.style}}" aria-hidden="true">
+    <template is="sg-chip-pile" data="{{group:item.group,art}}"/>
+  </view>
+</block>
+<view wx:if="{{dealerFlight}}" class="sg-pass-crown" style="{{dealerFlight}}" aria-hidden="true">
+  <template is="dealer-crown" data="{{art}}"/>
+</view>

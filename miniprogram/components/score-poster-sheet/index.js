@@ -1,4 +1,5 @@
 const { buildPosterModel, drawPosterOnCanvas } = require("../../utils/score-poster");
+const { loadAsset } = require("../../utils/online-assets");
 const haptics = require("../../utils/haptics");
 const { motionClass } = require("../../utils/ui-motion");
 
@@ -144,7 +145,7 @@ Component({
     },
 
     async loadPosterAssets(canvas, model) {
-      const logo = this.loadCanvasImage(canvas, "/assets/icons/funbox-logo.png");
+      const logo = this.loadCanvasImage(canvas, loadAsset("brand/funbox-logo.png"));
       if (!model.battle || !model.mvp) return { logoImage: await logo };
       const { avatar, fallback, frame } = model.battle;
       const [logoImage, frameImage, avatarImage] = await Promise.all([
@@ -210,18 +211,18 @@ Component({
         const finish = (value) => {
           if (settled) return;
           settled = true;
+          clearTimeout(timer);
           resolve(value);
         };
+        // 下载和解码共用时限。网络慢时先用画布绘制“盒”字，后台下载仍可写入缓存。
         const timer = setTimeout(() => finish(null), 1500);
-        try {
+        Promise.resolve(src).then(path => {
+          if (settled || !path) return finish(null);
           const img = canvas.createImage();
-          img.onload = () => { clearTimeout(timer); finish(img); };
-          img.onerror = () => { clearTimeout(timer); finish(null); };
-          img.src = src;
-        } catch (error) {
-          clearTimeout(timer);
-          finish(null);
-        }
+          img.onload = () => finish(img);
+          img.onerror = () => finish(null);
+          img.src = path;
+        }).catch(() => finish(null));
       });
     },
 

@@ -1,9 +1,59 @@
+<import src="/templates/battle-avatar.wxml" />
 <import src="./tiles.wxml" />
-<view wx:if="{{sheet && sheet !== 'roomMembers'}}" class="mask sc-mask {{mode === 'table' && rotated ? 'sc-sideways' : ''}}" catchtap="dismiss" catchtouchmove="noop">
+<view wx:if="{{sheet==='river' || sheet==='ledger'}}" class="mask sc-mask sc-detail-mask" catchtap="dismiss" catchtouchmove="noop">
+  <view class="sc-desk sc-detail-wrap" style="{{deskStyle}}">
+    <view class="sc-detail" catchtap="noop" aria-role="dialog" aria-label="{{sheet==='river'?'牌河':ledger.title}}">
+      <view class="sc-detail-title">
+        <text>{{sheet==='river'?'牌河':ledger.title}}</text>
+        <button class="sc-detail-close" bindtap="dismiss" aria-label="关闭">×</button>
+      </view>
+      <block wx:if="{{sheet==='river'}}">
+        <view class="sc-river-tabs">
+          <button wx:for="{{seats}}" wx:key="id" class="sc-river-tab {{riverSeat===item.i?'sc-current':''}}" style="order:{{(4-item.pos)%4}}"
+            data-i="{{item.i}}" bindtap="showRiver" aria-pressed="{{riverSeat===item.i}}">
+            <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'sc-mini'}}"/>
+            <view><text>{{item.pos?item.name:'我'}}</text><text>{{item.pos?item.positionName+' · ':''}}{{item.river.length}} 张</text></view>
+          </button>
+        </view>
+        <view class="sc-detail-meta"><text>按出牌顺序排列</text>
+          <text wx:if="{{seats[riverSeat].lastDiscard}}" class="sc-recent">最近打出 · {{seats[riverSeat].lastDiscard}}</text>
+        </view>
+        <scroll-view wx:if="{{seats[riverSeat].river.length}}" scroll-y scroll-top="{{0}}"
+          class="sc-river-list {{seats[riverSeat].river.length>10?'sc-multiple-rows':''}}">
+          <view class="sc-river-grid">
+            <view wx:for="{{seats[riverSeat].river}}" wx:key="index"
+              class="sc-river-piece {{pickedTile && pickedTile.n===item.n?'sc-same':''}}">
+              <template is="sc-tile" data="{{n:item.n,pose:'rack',back:settings.back,marked:item.latest}}"/>
+              <text wx:if="{{item.latest}}">最新</text>
+            </view>
+          </view>
+        </scroll-view>
+        <view wx:else class="sc-detail-empty">还没有打出牌</view>
+      </block>
+      <scroll-view wx:else class="sc-ledger {{ledger.rows.length>3?'sc-many-payments':''}}" scroll-y>
+        <view class="sc-ledger-head">
+          <template is="battle-avatar" data="{{p:seats[ledgerSeat],self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'sc-mini'}}"/>
+          <view><text>{{ledger.subtitle}}</text><text>{{ledger.formula}}</text></view>
+          <text class="{{ledger.total>0?'sc-plus':ledger.total<0?'sc-minus':''}}">{{ledger.total>0?'+':''}}{{ledger.total}}</text>
+        </view>
+        <view class="sc-detail-meta"><text>本局收付</text><text>共 {{ledger.rows.length}} 笔</text></view>
+        <view wx:for="{{ledger.rows}}" wx:key="index" class="sc-ledger-row">
+          <text>{{item.label}}</text><text class="{{item.amount>0?'sc-plus':item.amount<0?'sc-minus':''}}">{{item.amount>0?'+':''}}{{item.amount}} 分</text>
+        </view>
+        <view wx:if="{{!ledger.rows.length}}" class="sc-detail-empty">本局没有分数变动</view>
+      </scroll-view>
+    </view>
+  </view>
+</view>
+<view wx:elif="{{sheet && sheet !== 'roomMembers'}}" class="mask sc-mask {{mode === 'table' && rotated ? 'sc-sideways' : ''}}" catchtap="dismiss" catchtouchmove="noop">
   <view class="sheet sc-sheet" catchtap="noop" aria-role="dialog" aria-label="{{sheetTitles[sheet]}}">
-    <view class="caption row"><view class="heading">{{sheetTitles[sheet]}}</view><button class="x" bindtap="dismiss" aria-label="关闭">×</button></view>
+    <view class="caption row"><view class="heading">{{mode==='table' && (sheet==='history' || sheet==='scores')?'牌局记录':sheetTitles[sheet]}}</view><button class="x" bindtap="dismiss" aria-label="关闭">×</button></view>
     <scroll-view class="body" scroll-y enhanced="{{mode !== 'table' || !rotated}}" show-scrollbar="{{true}}">
       <view class="inside {{sheet === 'more' ? 'sc-menu' : ''}}">
+        <view class="sc-record-tabs" wx:if="{{mode==='table' && (sheet==='history' || sheet==='scores')}}">
+          <button class="{{sheet==='scores'?'sc-current':''}}" data-sheet="scores" bindtap="open">本场战绩</button>
+          <button class="{{sheet==='history'?'sc-current':''}}" data-sheet="history" bindtap="open">本局明细</button>
+        </view>
         <block wx:if="{{sheet === 'manual'}}">
           <label>房间码<input type="number" maxlength="6" placeholder="6 位房间码" value="{{draft.code}}" data-key="code" bindinput="edit" disabled="{{busy}}"/></label>
           <label>密码<input type="number" maxlength="6" placeholder="4～6 位数字" value="{{draft.joinPassword}}" data-key="joinPassword" bindinput="edit" disabled="{{busy}}"/></label>

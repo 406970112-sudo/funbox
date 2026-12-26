@@ -1,5 +1,6 @@
 'use strict'
 const {pt,shift,mix,middle,clamp,progress,ease,smooth,tau,sin,cos,arc,palette} = require('./paint')
+const {extraSolo} = require('./extras-solo')
 function solo(pen,id,a,b,view){
   const {g,t,group,fade,oval,rectAt,path,textAt,sprite,halo,star,shine,hearts,spray,vapor,
     streak,flash,tread,bomb,explosion,cage,mugs,cloud,thunder,rain,parasol,freeze,stream,water}=pen
@@ -652,7 +653,7 @@ function solo(pen,id,a,b,view){
       if(id==='hurry'&&t>499)textAt('!!',shift(p,43,-32+4*sin(t/50)),22,'#ffe266','#7b3919')
       break
     }
-    default:throw new Error('未定义的道具动作 '+id)
+    default:return extraSolo(pen,id,a,b,view)
   }
 }
 

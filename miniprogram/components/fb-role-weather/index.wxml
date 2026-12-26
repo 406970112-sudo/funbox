@@ -4,7 +4,11 @@
       <view class="grain {{index % 4 === 0 ? 'large' : ''}}"></view>
     </view>
   </view>
-  <block wx:if="{{motion === 'full'}}">
+  <block wx:if="{{motion === 'full' && flow === 'spell'}}">
+    <view class="seal {{compact && charging ? 'charging' : ''}}"><view class="core" /></view>
+    <view wx:if="{{!compact}}" class="seal reflection"><view class="core" /></view>
+  </block>
+  <block wx:elif="{{motion === 'full' && flow !== 'tide'}}">
     <view class="accent"></view>
     <view class="accent echo"></view>
   </block>

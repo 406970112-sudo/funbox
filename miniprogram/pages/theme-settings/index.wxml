@@ -1,47 +1,64 @@
 <import src="/templates/template-state.wxml" />
 <import src="/templates/theme-art.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl && preview}}" hidden="{{!tplReady}}" class="picker {{motionClass}}">
+<block wx:if="{{fullPreview && tplReady}}">
+  <include src="./preview.wxml" />
+</block>
+<view wx:if="{{tpl && preview}}" hidden="{{!tplReady}}" class="picker {{motionClass}} {{preview.naruto ? 'ninja-skin' : ''}}">
+  <fb-ninja-effects wx:if="{{tplReady && preview.naruto && motion !== 'off'}}" class="ninja-air" kind="{{preview.key}}" motion="{{motion}}" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'preview'}}" class="showcase {{preview.isRole ? 'role-preview' : ''}} {{preview.light ? 'bright' : ''}} scene-{{preview.id}}{{region.skin}}"
       style="background:{{preview.background}};color:{{preview.light ? preview.ink : '#fffaf1'}}">
-      <view class="stars" aria-hidden="true"></view>
-      <block wx:if="{{preview.src && !preview.isRole}}">
-        <image class="sky" src="/assets/festivals/header/{{preview.id}}.png" mode="widthFix" aria-hidden="true" />
-        <image class="mote mote-one" src="/assets/festivals/weather/{{preview.id}}-0.png" mode="aspectFit" aria-hidden="true" />
-        <image class="mote mote-two" src="/assets/festivals/weather/{{preview.id}}-1.png" mode="aspectFit" aria-hidden="true" />
-        <image class="mote mote-three" src="/assets/festivals/weather/{{preview.id}}-0.png" mode="aspectFit" aria-hidden="true" />
+      <block wx:if="{{preview.luluTheme}}">
+        <fb-asset class="lulu-backdrop" src="{{preview.luluTheme.backdrop}}" mode="aspectFill" aria-hidden="true" fallback="" />
+        <view class="lulu-shade" style="background:linear-gradient(90deg, {{preview.background}}, transparent 70%)" aria-hidden="true"></view>
+        <fb-lulu-weather wx:if="{{motion !== 'off'}}" class="lulu-weather" theme="{{preview.luluTheme}}" motion="{{motion}}" active="{{true}}" compact="{{true}}" />
       </block>
-      <view class="hero-art">
-        <template is="theme-art" data="{{item:preview}}" />
-        <fb-role-hd wx:if="{{preview.isRole}}" class="theme-art role-thumb" art="{{preview.key}}" />
+      <view wx:else class="stars" aria-hidden="true"></view>
+      <block wx:if="{{preview.src && !preview.isRole && !preview.luluTheme}}">
+        <fb-asset class="sky" src="festival-header/{{preview.id}}.png" mode="widthFix" aria-hidden="true" fallback="" />
+        <fb-asset class="mote mote-one" src="festival-weather/{{preview.id}}-0.png" mode="aspectFit" aria-hidden="true" fallback="" />
+        <fb-asset class="mote mote-two" src="festival-weather/{{preview.id}}-1.png" mode="aspectFit" aria-hidden="true" fallback="" />
+        <fb-asset class="mote mote-three" src="festival-weather/{{preview.id}}-0.png" mode="aspectFit" aria-hidden="true" fallback="" />
+      </block>
+      <view class="hero-art {{preview.sea ? 'sea-hero' : ''}} {{preview.luluTheme ? 'lulu-hero' : ''}}">
+        <fb-lulu-scene wx:if="{{preview.luluTheme}}" class="lulu-showcase" theme="{{preview.luluTheme}}" panel="picker" motion="{{motion}}" active="{{tplReady}}" />
+        <template wx:else is="theme-art" data="{{item:preview}}" />
+        <fb-asset wx:if="{{preview.sea}}" class="theme-art" src="sea/{{preview.key}}-preview.jpg" mode="aspectFill" aria-hidden="true" fallback="" />
+        <fb-asset wx:elif="{{preview.isRole && !preview.naruto && !preview.jujutsu}}" class="theme-art role-thumb" src="admin-roles/{{preview.key}}.jpg" mode="aspectFill" aria-hidden="true" fallback="" />
+        <view wx:if="{{tplReady && preview.naruto && motion !== 'off'}}" class="theme-art role-thumb" aria-hidden="true">
+          <fb-ninja-effects kind="{{preview.key}}" mode="picker" motion="{{motion}}" />
+        </view>
       </view>
-      <fb-role-weather wx:if="{{preview.isRole && motion !== 'off'}}" kind="{{preview.key}}" motion="{{motion}}" compact="{{true}}" />
+      <fb-role-weather wx:if="{{preview.isRole && !preview.naruto && motion !== 'off'}}" kind="{{preview.key}}" motion="{{motion}}" compact="{{true}}" charging="{{charging}}" />
       <view class="preview-copy">
         <view class="caption">
-          <image wx:if="{{preview.isRole}}" src="{{preview.icon}}" mode="aspectFit" aria-hidden="true" />
-          <image wx:elif="{{preview.src}}" src="/assets/festivals/badge/{{preview.id}}.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:if="{{preview.isRole || preview.luluTheme}}" class="caption-icon" src="{{preview.icon}}" mode="aspectFit" aria-hidden="true" fallback="" />
+          <fb-asset wx:elif="{{preview.src}}" class="caption-icon" src="festival-badge/{{preview.id}}.png" mode="aspectFit" aria-hidden="true" fallback="" />
           <text>{{preview.id === 'auto' ? '当前为' + serverLabel : preview.caption}}</text>
         </view>
         <text class="theme-name">{{preview.title}}</text>
-        <view wx:if="{{applied === preview.id && !trialId}}" class="in-use" role="status">
-          <view class="check"></view>正在使用
+        <view class="preview-controls">
+          <button class="look" hover-class="fb-tap-btn" data-action="preview" data-id="{{preview.id}}"
+            data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
+            <view class="eye" aria-hidden="true"></view>预览效果
+          </button>
+          <button wx:if="{{preview.jujutsu && motion === 'full'}}" class="look spell-key {{charging ? 'charging' : ''}}"
+            aria-label="按住蓄力，松手释放术式" hover-class="none"
+            bindtouchstart="chargeSpell" bindtouchend="releaseSpell" bindtouchcancel="releaseSpell">
+            {{charging ? '松手释放' : '按住蓄力'}}
+          </button>
         </view>
-        <button wx:else class="apply" style="color:{{preview.ink}}" hover-class="fb-tap-btn"
-          data-id="{{preview.id}}" aria-label="{{(preview.locked ? '试用或解锁' : '使用') + preview.title}}"
-          data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
-          {{preview.locked ? (trialId === preview.id ? '去解锁' : '试用 / 解锁') : preview.id === 'auto' ? '跟随系统' : '使用主题'}}
-        </button>
       </view>
     </view>
     <block wx:elif="{{region.type === 'choices'}}">
-      <scroll-view wx:if="{{series.length > 1}}" class="tabs" scroll-into-view="series-{{activeSeries}}" scroll-x enhanced show-scrollbar="{{false}}">
-        <view wx:for="{{series}}" wx:key="id" id="series-{{item.id}}" role="tab" aria-selected="{{item.id === activeSeries}}"
-          class="series {{item.id === activeSeries ? 'active' : ''}}" data-id="{{item.id}}" bindtap="selectSeries">
-          {{item.name}}<text class="count">{{item.ids.length}}</text>
+      <scroll-view class="series-scroll" scroll-x scroll-into-view="series-{{activeSeries}}" enhanced show-scrollbar="{{false}}">
+        <view class="tabs" role="tablist">
+          <view wx:for="{{tabs}}" wx:key="id" id="series-{{item.id}}" role="tab" aria-selected="{{item.id === activeSeries}}"
+            class="series {{item.id === activeSeries ? 'active' : ''}}" data-id="{{item.id}}" bindtap="selectSeries">{{item.name}}</view>
         </view>
       </scroll-view>
-      <scroll-view class="gallery{{region.skin}}" scroll-y scroll-into-view="{{scrollTarget}}">
+      <scroll-view class="gallery{{region.skin}}" scroll-y scroll-into-view="{{scrollTarget}}" enhanced show-scrollbar="{{false}}">
         <view id="start-{{activeSeries}}"></view>
         <block wx:for="{{tpl.layout}}" wx:for-item="entry" wx:key="slot">
           <view wx:if="{{entry.type === 'notice'}}" class="ft-notice fb-card">{{entry.text}}</view>
@@ -52,23 +69,67 @@
             <view id="choice-{{item.id}}" data-id="{{item.id}}"
               class="choice {{preview.id === item.id ? 'selected' : ''}}" hover-class="fb-tap-card"
               role="radio" aria-checked="{{preview.id === item.id}}"
-              aria-label="{{item.name + '，' + item.sub + (item.id === trialId ? '，试用中' : item.locked ? '，可试用' : item.id === applied ? '，正在使用' : '')}}"
+              aria-label="{{item.title + '，' + item.caption + (item.tag ? '，' + item.tag : item.locked ? '，可试用' : '')}}"
               data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
               <view class="art-box" style="background:{{item.background}}">
+                <fb-asset wx:if="{{item.luluTheme}}" class="lulu-backdrop" src="{{item.luluTheme.backdrop}}" mode="aspectFill" aria-hidden="true" fallback="" />
                 <template is="theme-art" data="{{item}}" />
+                <fb-asset wx:if="{{!item.isRole && !item.luluTheme && (item.src || item.id === 'new-year')}}"
+                  class="poster cover-{{item.id}}" src="theme-covers/{{item.id}}.jpg" mode="aspectFill" aria-hidden="true" fallback="" />
+                <view wx:if="{{item.luluTheme && item.id === applied}}" class="ok lulu-current" aria-hidden="true"><view class="check"></view></view>
+                <text wx:elif="{{item.tag}}" class="tag">{{item.tag}}</text>
               </view>
-              <text class="choice-name">{{item.name}}</text>
-              <text class="choice-sub">{{item.sub}}</text>
-              <text wx:if="{{trialId === item.id || item.locked}}" class="trial-tag">{{trialId === item.id ? '试用中' : '可试用'}}</text>
-              <view wx:elif="{{applied === item.id}}" class="tick"><view class="check"></view></view>
+              <text class="choice-name">{{item.title}}</text>
+              <text class="choice-sub">{{item.caption}}</text>
             </view>
           </block>
         </view>
-        <view wx:if="{{activeSeries === 'classic'}}" class="hint">{{region.hint}}</view>
+        <block wx:if="{{activeSeries === 'classic' || preview.luluTheme}}">
+          <view class="sample" role="button" aria-label="首页效果，查看完整页面" hover-class="fb-tap-card"
+            data-action="preview" data-id="{{preview.id}}" data-ft-action="{{tpl.sections.preview.onTap}}" data-ft-type="preview" capture-catch:tap="handleTemplateTap">
+            <view class="sample-label">首页效果<text class="more">查看完整页面</text></view>
+            <view class="sample-body" aria-hidden="true">
+              <view wx:if="{{previewFailed}}" class="preview-error">首页暂时无法加载，点此重新预览</view>
+              <view wx:else class="sample-page">
+                <home-panel active="{{true}}" theme-preview="{{true}}" theme-class="{{sample.themeClass}}"
+                  lulu-theme="{{sample.luluTheme}}" festival-id="{{sample.festivalId}}" festival-style="{{sample.festivalStyle}}"
+                  festival-motion="off" />
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{activeSeries === 'classic'}}" class="hint">{{region.hint}}</view>
+        </block>
+        <view wx:elif="{{activeSeries === 'sea'}}" id="sea-credits" class="sea-credits">
+          <button class="credits-toggle" bindtap="toggleSeaCredits" aria-expanded="{{creditsOpen}}" hover-class="fb-tap-btn">
+            角色图 © Nickelodeon / NickRewind · CC BY 3.0 · 已裁切合成
+            <view class="credits-arrow {{creditsOpen ? 'expanded' : ''}}"></view>
+          </button>
+          <block wx:if="{{creditsOpen}}">
+            <view wx:for="{{seaCredits}}" wx:key="url" class="credits-link">
+              <view class="credits-title">{{item.title}}
+                <button class="credits-copy" data-index="{{index}}" bindtap="copySeaLink" hover-class="fb-tap-btn"
+                  aria-label="{{'复制' + item.title + '链接'}}">复制链接</button>
+              </view>
+              <text user-select>{{item.url}}</text>
+            </view>
+          </block>
+        </view>
+        <view wx:elif="{{activeSeries === 'owned'}}" class="hint">这里显示免费和已解锁的主题。</view>
+        <view wx:elif="{{!preview.locked && !preview.isRole}}" class="hint">{{region.festivalHint}}</view>
       </scroll-view>
-      <view wx:if="{{preview.locked}}" class="hint">免费试用 1 分钟，到期自动恢复原主题</view>
-      <view wx:elif="{{activeSeries === 'roles'}}" class="hint">已解锁的角色主题可随时切换</view>
-      <view wx:elif="{{activeSeries !== 'classic'}}" class="hint">{{region.festivalHint}}</view>
     </block>
   </block>
+  <view class="dock">
+    <view class="now" role="button" bindtap="locateCurrent">
+      <view class="ok" aria-hidden="true"><view class="check"></view></view>
+      <text class="current-label">{{trialId ? '试用中' : '正在使用'}} · {{currentLabel}}</text>
+      <text wx:if="{{trialId}}" class="remaining">{{trialSeconds > 9 ? '' : '0'}}{{trialSeconds}} 秒</text>
+      <text wx:if="{{preview.id !== applied}}" class="more">回到当前</text>
+    </view>
+    <view class="dock-actions">
+      <button wx:for="{{actions}}" wx:key="action" class="dock-btn {{index === actions.length - 1 ? 'affirm' : ''}}"
+        hover-class="fb-tap-btn" data-id="{{preview.id}}" data-action="{{item.action}}"
+        data-ft-action="{{tpl.sections.preview.onTap}}" data-ft-type="preview" bindtap="handleTemplateTap">{{item.label}}</button>
+    </view>
+  </view>
 </view>

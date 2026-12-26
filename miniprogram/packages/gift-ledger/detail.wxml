@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady && tpl}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view wx:if="{{tplReady && tpl}}" class="ledger">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
   <block wx:else>
@@ -9,24 +9,34 @@
       <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
         <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
         <block wx:elif="{{region.type === 'amount'}}">
-          <view class="detail{{region.skin}}">{{row.directionLabel}}<view class="number {{row.received?'income':'outgoing'}}">¥{{row.amount}}</view></view>
+          <view class="detail{{region.skin}}">
+            <text class="dir-text {{row.received ? 'dir-in' : 'dir-out'}}">{{row.directionLabel}}</text>
+            <view class="number {{row.received ? 'income' : 'outgoing'}}">¥{{row.amount}}</view>
+          </view>
         </block>
         <block wx:elif="{{region.type === 'contact'}}">
-          <view class="field flex{{region.skin}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button">{{region.label}}<view class="grow">{{contact.name}}<view class="sub">{{contact.subtitle}}</view></view><view class="arrow"></view></view>
+          <view class="field flex{{region.skin}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button" hover-class="fb-tap-row">
+            <view class="icon user" aria-hidden="true"></view>{{region.label}}
+            <view class="grow">{{contact.name}}<view class="sub">{{contact.subtitle}}</view></view><view class="arrow"></view>
+          </view>
         </block>
         <block wx:elif="{{region.type === 'reason'}}">
-          <view class="field flex{{region.skin}}">{{region.label}}<text class="grow">{{row.reason}}</text></view>
+          <view class="field flex{{region.skin}}"><view class="icon people" aria-hidden="true"></view>{{region.label}}<text class="grow">{{row.reason}}</text></view>
         </block>
         <block wx:elif="{{region.type === 'date'}}">
-          <view class="field flex{{region.skin}}">{{region.label}}<text class="grow">{{row.full}}</text></view>
+          <view class="field flex{{region.skin}}"><view class="icon calendar" aria-hidden="true"></view>{{region.label}}<text class="grow">{{row.full}}</text></view>
         </block>
         <block wx:elif="{{region.type === 'memo'}}">
-          <view class="field flex{{region.skin}}">{{region.label}}<text class="grow">{{note || '无'}}</text></view>
+          <view class="field flex{{region.skin}}"><view class="icon note" aria-hidden="true"></view>{{region.label}}<text class="grow">{{note || '无'}}</text></view>
         </block>
       </block>
     </view>
-    <button class="tip flex" bindtap="person"><view class="icon history"></view><text class="grow">查看与{{contact.name}}的往来</text><view class="arrow"></view></button>
+    <view class="card flex history-link" bindtap="person" hover-class="fb-tap-row" role="button">
+      <text class="grow strong">查看历年往来</text>
+      <text wx:if="{{!row.restrained && contact.markLabel}}" class="mark-tag mark-{{contact.mark}}">{{contact.markLabel}}</text>
+      <view class="arrow"></view>
+    </view>
     <button class="danger" loading="{{busy}}" disabled="{{busy}}" bindtap="remove">删除记录</button>
-    <view class="actions flex"><button class="primary" bindtap="edit" disabled="{{busy}}">编辑记录</button></view>
+    <view class="actions flex"><button class="primary" bindtap="edit" disabled="{{busy}}" hover-class="fb-tap-btn">编辑记录</button></view>
   </block>
 </view>

@@ -93,6 +93,16 @@
 
 /* Anchor each oar at its rower's hand, with a slight stagger on the stroke. */
 .theme-dragon-boat .hero { height: 69%; bottom: 18%; }
+/* Keep the paddles attached while the boat artwork is loading. */
+.boat-hull {
+  position: absolute;
+  top: 51%;
+  left: 12%;
+  width: 76%;
+  height: 25%;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  background: linear-gradient(#ffb349 22%, #d9541a 22% 70%, #80391f 70%);
+}
 .oar {
   position: absolute;
   left: 45%;

@@ -43,7 +43,7 @@ function buildWeather(themeId, tab = -1, motion = "full") {
     const peak = (variant ? 0.37 : 0.46) * (light ? 0.72 : 1) * (secondary ? 0.8 : 1);
     return {
       id: themeId + "-" + i,
-      src: "/assets/festivals/weather/" + themeId + "-" + variant + ".png",
+      src: "festival-weather/" + themeId + "-" + variant + ".png",
       style: [
         track === "across" ? "top:" + y + "%" : "left:" + x.toFixed(2) + "%",
         "--size:" + width + "rpx",

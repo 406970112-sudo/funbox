@@ -13,7 +13,7 @@ func (r *holdemRoom) messages(ctx context.Context, tx *sql.Tx, c HoldemCommand) 
 	if c.ChatAfter != nil && c.VoiceEpoch == r.Epoch {
 		after = *c.ChatAfter
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat,prop_id,prop_reply_to FROM holdem_chat WHERE room_id=? AND epoch=? AND seq>? ORDER BY seq`, r.ID, r.Epoch, after)
+	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat,prop_id,prop_reply_to,prop_reply_from FROM holdem_chat WHERE room_id=? AND epoch=? AND seq>? ORDER BY seq`, r.ID, r.Epoch, after)
 	if err != nil {
 		return nil, err
 	}

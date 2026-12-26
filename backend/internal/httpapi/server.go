@@ -901,6 +901,7 @@ func newServer(
 	registerBlogRoutes(mux, api)
 	registerHomeRecommendationRoutes(mux, api)
 	registerMemeRoutes(mux, api)
+	registerMediaLibrary(mux, api)
 	registerPlantIDRoutes(mux, api)
 	registerPriceRadarRoutes(mux, api)
 	registerNovelAgentRoutes(mux, api)

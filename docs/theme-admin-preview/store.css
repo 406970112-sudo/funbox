@@ -1,0 +1,118 @@
+/* packages/points/index.wxss 的 750rpx 画布按手机宽度换算。 */
+#store {
+  --fb-primary: #2459ed;
+  --fb-muted: #62718a;
+  --fb-ink: #16233d;
+  --fb-canvas: #f4f7fc;
+  position: relative;
+  color: var(--fb-ink);
+  background: var(--fb-canvas);
+  font-size: 3.7333cqw;
+  line-height: 1.5;
+  overflow-anchor: none;
+}
+#store .shop-content { padding: 2.6667cqw 4cqw 30px; }
+#store .shop-line { display: flex; align-items: center; gap: 1.8667cqw; }
+#store .shop-grow { flex: 1; min-width: 0; }
+#store .shop-muted { font-size: 3.4667cqw; color: var(--fb-muted); font-weight: 400; }
+#store .shop-coin { width: 6.9333cqw; height: 6.9333cqw; color: #e6a735; }
+#store .shop-wallet { padding: 1.6cqw 3.4667cqw; gap: 1.6cqw; }
+#store .shop-balance { font-size: 5.6cqw; font-weight: 800; }
+#store .shop-owned { min-height: 10.6667cqw; font-size: 3.6cqw; font-weight: 650; }
+#store .shop-arrow {
+  width: 1.7333cqw; height: 1.7333cqw;
+  border: solid var(--fb-subtle, #7b879c); border-width: 0 .4cqw .4cqw 0;
+  transform: rotate(-45deg);
+}
+#store .shop-tabs {
+  display: flex; margin: 3.2cqw 0; padding: .8cqw; border-radius: 2.9333cqw; background: #e9eff8;
+}
+#store .shop-tabs button {
+  flex: 1; line-height: max(9.8667cqw, 40px); text-align: center; border-radius: 2.1333cqw;
+  color: var(--fb-muted); font-size: 3.7333cqw; font-weight: 600;
+}
+#store .shop-tabs [aria-selected="true"] {
+  color: var(--fb-primary); font-weight: 700; background: #fff;
+  box-shadow: 0 .5333cqw 1.8667cqw rgba(23, 33, 57, .08);
+}
+#store .shop-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2.6667cqw 2.1333cqw; }
+#store .shop-product {
+  min-width: 0; padding: 1.3333cqw 1.3333cqw 2.1333cqw; text-align: center;
+  border-radius: 4cqw; display: block;
+}
+#store .shop-product:active { opacity: .92; transform: scale(.985); }
+#store .shop-name {
+  display: block; font-size: 3.6cqw; font-weight: 650; line-height: 5.0667cqw; margin: 1.6cqw 0 .5333cqw;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+#store .shop-price {
+  font-size: 3.0667cqw; line-height: 4.5333cqw; justify-content: center; gap: .6667cqw;
+  color: var(--fb-primary); font-weight: 600; white-space: nowrap;
+}
+#store .shop-price.shop-muted { color: var(--fb-muted); font-weight: 500; }
+#store .shop-price .shop-coin { width: 3.7333cqw; height: 3.7333cqw; }
+#store .shop-thumb, #store .shop-picture { display: block; position: relative; width: 100%; overflow: hidden; }
+#store .shop-thumb { height: 18.4cqw; border-radius: 2.9333cqw; }
+#store .shop-thumb .cover { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+#store .shop-thumb .festival-cover { top: -25%; height: 150%; }
+#store .shop-thumb :is(.cover-valentine,.cover-teachers-day) { top: -30%; height: 160%; }
+#store .shop-thumb :is(.cover-new-year,.cover-dragon-boat,.cover-national-day) { top: -8%; height: 116%; }
+#store .shop-empty { padding: 14.6667cqw 2.6667cqw; text-align: center; }
+#store .shop-heading { font-size: 4.2667cqw; font-weight: 750; }
+#store .shop-mine .shop-heading { margin: 1.6cqw 0 3.2cqw; }
+#store .shop-highlight { animation: shop-highlight 2s ease-out both; }
+@keyframes shop-highlight {
+  0%, 60% { outline: 2px solid #2459ed; outline-offset: 1px; }
+  100% { outline: 2px solid transparent; outline-offset: 1px; }
+}
+
+#store .shop-showcase { padding: 1.6cqw; }
+#store .shop-picture { border-radius: 3.2cqw; }
+#store .shop-picture .cover, #store .shop-zoom .cover {
+  display: block; width: 100%; height: auto; aspect-ratio: 1440/760; border-radius: 0;
+}
+#store :is(.shop-picture,.shop-zoom) .cover.role-cover { aspect-ratio: 16/9; }
+#store .shop-expand {
+  position: absolute; right: 2.1333cqw; bottom: 2.1333cqw; padding: 1.0667cqw 2.4cqw; border-radius: 4.2667cqw;
+  color: white; background: rgba(19,30,55,.65); font-size: 2.9333cqw; font-weight: 550;
+}
+#store .shop-description { padding: 2.9333cqw 2.1333cqw 1.8667cqw; }
+#store .shop-title { font-size: 4.9333cqw; line-height: 1.4; font-weight: 750; }
+#store .shop-description .shop-muted { margin-top: .8cqw; }
+#store .shop-tag {
+  color: var(--fb-primary); font-size: 3.0667cqw; font-weight: 600;
+  padding: 1.0667cqw 2.4cqw; border-radius: 3.2cqw; background: #edf3ff;
+}
+#store .shop-unlock { margin-top: 3.2cqw; padding: 3.7333cqw 4cqw 2.9333cqw; }
+#store .shop-option { min-height: 13.0667cqw; gap: 2.4cqw; font-size: 3.8667cqw; font-weight: 650; }
+#store .shop-option .shop-coin { width: 5.8667cqw; height: 5.8667cqw; }
+#store .shop-hint { border-top: 1px solid var(--fb-line, #eaf0f7); padding-top: 2.4cqw; font-size: 3.2cqw; line-height: 1.6; }
+#store .shop-actions { margin-top: 4cqw; gap: 2.4cqw; }
+#store .shop-actions button {
+  flex: 1; min-width: 0; padding: 0 1.3333cqw; color: white; font-weight: 650; border-radius: 3.2cqw;
+  font-size: 3.8667cqw; line-height: max(12cqw,46px); background: var(--fb-primary);
+}
+#store .shop-actions .shop-trial { background: #e5edff; color: var(--fb-primary); }
+#store .shop-actions button:disabled { background: #e9eef7; color: var(--fb-muted); cursor: default; }
+#store .shop-note { margin-top: 2.6667cqw; font-size: 3.2cqw; text-align: center; }
+
+#store:has(.shop-layer) { overflow: hidden; }
+#store .shop-layer {
+  position: absolute; z-index: 10; left: 0; width: 100%; height: 100%;
+  display: grid; place-items: center; background: rgba(0,0,0,.42);
+}
+#store .shop-zoom {
+  position: absolute; inset: 0; overflow: hidden; background: black;
+  display: flex; align-items: center; touch-action: none; cursor: zoom-out;
+}
+#store .shop-zoom .cover { pointer-events: none; }
+#store .shop-zoom-hint {
+  position: absolute; bottom: 7cqw; width: 100%; text-align: center; color: white; font-size: 3.4667cqw;
+  pointer-events: none; text-shadow: 0 0 4px #000;
+}
+#store .shop-dialog { width: 80cqw; background: white; color: #171717; text-align: center; border-radius: 3cqw; padding-top: 7cqw; }
+#store .shop-dialog strong { font-size: 4.5333cqw; font-weight: 600; }
+#store .shop-dialog p { margin: 3.2cqw 6cqw 6.4cqw; color: #666; font-size: 4cqw; }
+#store .shop-dialog div { display: flex; border-top: 1px solid #ededed; }
+#store .shop-dialog button { flex: 1; font-size: 4.4cqw; line-height: 13.3333cqw; font-weight: 550; }
+#store .shop-dialog button + button { border-left: 1px solid #ededed; color: #2d5bff; }

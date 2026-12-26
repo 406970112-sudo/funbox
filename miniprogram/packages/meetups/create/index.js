@@ -11,11 +11,15 @@ function initialTime() {
   return { today, date: day, time: "19:00" };
 }
 
+function initialDraft() {
+  return {
+    kind: "mahjong", title: "", place: "", note: "", waitlist: true,
+    capacity: 4, capacityText: null, max: 4, busy: false, error: "", ...initialTime(),
+  };
+}
+
 Page(withTemplate("meetups.create", themedPage({
-  data: {
-    kinds, kind: "mahjong", title: "", place: "", note: "", waitlist: true,
-    capacity: 4, max: 4, busy: false, error: "", ...initialTime(),
-  },
+  data: { kinds, ...initialDraft() },
   onLoad() { this.setData(initialTime()); },
   onShow() {
     const token = getAccessToken();
@@ -26,26 +30,52 @@ Page(withTemplate("meetups.create", themedPage({
   onAccessRevoked(status) {
     if (["rechecking", "failed", "load-failed", "maintenance"].includes(status) && this.owner === getAccessToken()) return;
     this.lastBody = this.requestId = null;
-    this.setData({ title: "", place: "", note: "", error: "", busy: false });
+    this.capacities = {};
+    this.setData(initialDraft());
   },
   onHide() {
     if (this.data.busy) this.setData({ busy: false });
   },
   choose(event) {
     const item = kinds.find(k => k.key === event.currentTarget.dataset.kind);
-    this.setData({ kind: item.key, capacity: item.capacity, max: item.key === "mahjong" ? 4 : 50 });
+    if (!item || item.key === this.data.kind) return;
+    this.finishCapacity();
+    if (!this.capacities) this.capacities = {};
+    this.capacities[this.data.kind] = this.data.capacity;
+    this.setData({ kind: item.key, capacity: this.capacities[item.key] || item.capacity, max: item.key === "mahjong" ? 4 : 50 });
   },
   change(event) { this.setData({ [event.currentTarget.dataset.field]: event.detail.value }); },
+  focusCapacity() {
+    this.setData({ capacityText: String(this.data.capacity) });
+  },
+  inputCapacity(event) {
+    // Keep a partially typed value such as "1" separate from the valid headcount.
+    const capacityText = String(event.detail.value).replace(/\D/g, "").slice(0, 2);
+    const capacity = Number(capacityText);
+    this.setData(capacity >= 2 && capacity <= this.data.max ? { capacityText, capacity } : { capacityText });
+    if (capacityText !== event.detail.value) return capacityText;
+  },
+  finishCapacity() {
+    const { capacityText, capacity, max } = this.data;
+    if (capacityText === null) return;
+    const value = capacityText === "" ? capacity : Number(capacityText);
+    const bounded = Math.max(2, Math.min(max, value));
+    this.setData({ capacity: bounded, capacityText: null });
+    if (value !== bounded) toast("人数范围为 2 至 " + max + " 人");
+  },
   step(event) {
+    this.finishCapacity();
     const capacity = this.data.capacity + Number(event.currentTarget.dataset.delta);
-    if (capacity >= 2 && capacity <= this.data.max) this.setData({ capacity });
+    if (Number.isInteger(capacity) && capacity >= 2 && capacity <= this.data.max) this.setData({ capacity });
   },
   async submit() {
     if (this.data.busy) return;
     if (!getAccessToken()) return navigateTo(wx, { url: "/pages/auth/index?mode=login" });
+    this.finishCapacity();
     const { title, place, date, time, capacity, kind, waitlist, note } = this.data;
     if (!title.trim()) return toast("请填写组局名称");
     if (!place.trim()) return toast("请填写集合地点");
+    if (!Number.isInteger(capacity) || capacity < 2 || capacity > this.data.max) return toast("人数范围为 2 至 " + this.data.max + " 人");
     const startsAt = date + "T" + time + ":00+08:00";
     if (!(Date.parse(startsAt) > Date.now())) return toast("请选择未来的时间");
     const body = { title: title.trim(), place: place.trim(), kind, capacity, startsAt, waitlist, note: note.trim() };

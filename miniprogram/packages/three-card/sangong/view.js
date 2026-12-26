@@ -36,7 +36,7 @@ const rules = [
   },
   {
     title: "怎么押注和亮牌？",
-    body: "闲家各押 1 分到封顶之间的整数，庄家不用押注。从庄家起逆时针发三圈。发完牌后，点「看牌」只有自己可见，点「亮牌」立即向全桌公开。九点及以上有亮牌特效。发完牌 5 秒后所有未亮的牌自动公开，全员提前亮牌则立即结算。",
+    body: "闲家各押 1 分到封顶之间的整数，庄家不用押注。从庄家起逆时针发三圈。点「看牌」后向右搓开、向左推回，轻点可逐张看。「全开」仅自己可见，「亮牌」向全桌公开。发完牌 6 秒后自动亮牌，全员提前亮牌则立即结算。",
   },
   {
     title: "每局怎么计分？",
@@ -110,8 +110,8 @@ function playersOf(h, selfId, totals = [], match) {
   return rows;
 }
 
-function detailFor(h, selfId, canNext = false) {
-  const rows = playersOf(h, selfId),
+function detailFor(h, selfId, canNext = false, match) {
+  const rows = playersOf(h, selfId, [], match),
     dealer = h.starter;
   const next = h.sangong.nextDealer,
     nines = rows.filter((p) => p.fx === "nine");
@@ -187,8 +187,9 @@ function profileFor(id, records, standings, members) {
 function timerFields(r, now) {
   const hand = r.hand;
   const reveal = !r.rematch && hand?.sangong.phase === "reveal";
-  const deadline = r.rematch?.deadline || hand?.deadline || (reveal && hand.sangong.revealAt + 5000);
-  const seconds = reveal ? 5 : 30;
+  const deadline = r.rematch?.deadline || hand?.deadline || (reveal && hand.sangong.revealAt + 6000);
+  // 老房间可能仍在 5 秒的窗口内。按原始截止时间算进度，重连也不重新起表。
+  const seconds = !reveal ? 30 : deadline - hand.sangong.revealAt === 5000 ? 5 : 6;
   const left = deadline ? Math.min(seconds, Math.max(0, Math.ceil((deadline - now) / 1000))) : 0;
   return { left, progress: (left / seconds) * 100 };
 }
@@ -210,8 +211,8 @@ function turnFields(phase, mine, dealing, done, canNext, leaving) {
           : dealing
             ? "发牌中"
             : canReveal
-              ? "请亮牌"
-              : "等待亮牌";
+              ? "请看牌"
+              : "已亮牌";
   return { waitingBet, needsBet, canReveal, turnText, dealing };
 }
 
@@ -294,32 +295,15 @@ function roomView(r, now, animating = false) {
     ? { id: rematch.id, deadline: rematch.deadline, left: data.left, answered: rematch.yes.includes(me) }
     : null;
   const detail = done ? detailFor(h, self.id, canNext) : null;
-  const centerText = done
-    ? mine.net > 0
-      ? "我赢了"
-      : mine.net < 0
-        ? "我输了"
-        : "打平"
-    : turn.needsBet
-      ? "请押注"
-      : turn.waitingBet
-        ? "等待押注"
-        : "等待亮牌";
-  const centerSub = done
-    ? mine.kind + " · " + mine.netText + " 分"
-    : shown
-      ? shown + " / " + count + " 已亮牌"
-      : turn.needsBet
-        ? maxBet === 1
-          ? "1 分"
-          : "1 ～ " + maxBet + " 分"
-        : turn.waitingBet
-          ? placed + " / " + (count - 1) + " 闲家已押注"
-          : placed + " 位闲家已押注";
+  const centerText = turn.needsBet ? "请押注" : "等待押注";
+  const centerSub = turn.needsBet
+    ? maxBet === 1 ? "1 分" : "1 ～ " + maxBet + " 分"
+    : placed + " / " + (count - 1) + " 闲家已押注";
   return {
     ...data,
     ...turn,
     players,
+    banker: players[h.starter],
     others,
     mine,
     placed,

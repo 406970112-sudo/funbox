@@ -1,0 +1,102 @@
+.sheet-layer, .scrim { position: fixed; inset: 0; }
+.sheet-layer { z-index: 80; }
+.scrim { background: rgba(16,30,55,.37); animation: party-fade 160ms ease-out; }
+.sheet {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 19rpx 35rpx calc(36rpx + env(safe-area-inset-bottom));
+  border-radius: 41rpx 41rpx 0 0;
+  background: #fff;
+  box-shadow: 0 -8rpx 42rpx rgba(16,27,51,.07);
+  animation: party-rise 280ms cubic-bezier(.18,.85,.29,1);
+}
+@keyframes party-fade { from { opacity: 0; } }
+@keyframes party-rise { from { opacity: .4; transform: translateY(25%); } }
+.handle { flex: none; width: 68rpx; height: 8rpx; background: #d5dce8; margin: 0 auto; border-radius: 38rpx; }
+.sheet-header, .field, .caption, .wheel-option, .sheet-actions {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18rpx;
+}
+.sheet-header { font-weight: 700; font-size: 36rpx; margin: 17rpx 0 24rpx; }
+.close, .field-number, .remove, .add-field, .choice, .sheet-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.close { position: relative; height: 62rpx; width: 62rpx; border-radius: 50%; color: #66758d; background: #f1f4f9; }
+.close::before { content: ""; position: absolute; inset: -11rpx; }
+.sheet-body { min-height: 0; flex: 0 1 auto; overflow-y: auto; }
+.sheet.typing { padding-bottom: 20rpx; }
+.typing .sheet-header { margin: 8rpx 0 12rpx; }
+.typing .sheet-actions { margin-top: 19rpx; }
+.sheet-actions { margin-top: 27rpx; }
+.sheet-actions button {
+  margin: 0;
+  flex: 1;
+  padding: 0;
+  min-height: 42px;
+  height: 88rpx;
+  gap: 14rpx;
+  line-height: 1;
+  font-size: 30rpx;
+  color: #34425b;
+  font-weight: 650;
+  background: #f0f3f9;
+  border-radius: 23rpx;
+}
+.sheet-actions .save { color: white; background: var(--action); flex: 1.7; }
+.sheet-actions .danger { color: #c74d38; background: #fff0ed; }
+.note { margin: 8rpx 0 22rpx; font-size: 26rpx; color: #66758d; }
+.caption, .field-label { font-size: 26rpx; color: #52627e; }
+.caption { margin-top: 15rpx; min-height: 60rpx; font-weight: 600; }
+.restore, .delete { padding: 14rpx 0; color: var(--blue); }
+.delete, .error { color: #c74d38; }
+.error { margin-top: 17rpx; font-size: 26rpx; flex: none; }
+.choices { display: flex; gap: 13rpx; margin-bottom: 27rpx; }
+.choice { flex: 1; background: #f0f4fa; border-radius: 18rpx; height: 84rpx; font-size: 30rpx; font-weight: 650; }
+.choice.selected { color: white; background: var(--blue); }
+.wheel-option { background: #f5f7fa; height: 98rpx; border-radius: 21rpx; padding: 0 27rpx; margin-top: 13rpx; }
+.wheel-option:first-child { margin-top: 0; }
+.wheel-option.current { color: var(--blue); background: var(--soft); box-shadow: inset 0 0 0 2rpx #a4c0fc; }
+.option-title { flex: 1; font-size: 30rpx; font-weight: 650; }
+.option-count { font-size: 25rpx; color: #66758d; }
+.field, .title-input, .copy-content {
+  display: flex;
+  align-items: center;
+  background: #f4f6fa;
+  min-height: 82rpx;
+  margin: 11rpx 0;
+  width: 100%;
+  border-radius: 18rpx;
+  font-size: 31rpx;
+}
+.field:focus-within, .title-input:focus { box-shadow: inset 0 0 0 2rpx #7c9ef9; background: #f9fbff; }
+.field-number { flex: none; width: 45rpx; height: 45rpx; color: #263d63; border-radius: 12rpx; font-size: 25rpx; font-weight: 650; margin-left: 18rpx; background: #dce9ff; }
+.field-input { flex: 1; min-width: 0; height: 78rpx; padding-right: 10rpx; line-height: 1.25; }
+.field-input, .title-input { font-size: 16px; color: #172139; }
+.remove { width: 78rpx; height: 80rpx; flex-shrink: 0; color: #6f7c96; }
+.remove.disabled { opacity: .32; }
+.omitted { color: #6b7382; font-size: 23rpx; }
+.title-input, .copy-content { padding: 19rpx 24rpx; }
+.copy-content { display: block; box-sizing: border-box; font-size: 28rpx; line-height: 1.8; white-space: pre-wrap; }
+.dense .field { min-height: 9.45vw; margin: 1vw 0; }
+.dense .field-input, .dense .remove { height: 9.45vw; }
+/* A native navigation bar occupies part of the height available in the mock. */
+@media (min-aspect-ratio: 20/37) {
+  .long-editor { padding: 2vw 4vw calc(3.8vw + env(safe-area-inset-bottom)); }
+  .long-editor .sheet-header { margin: 1.1vw 0 1.6vw; }
+  .long-editor .field { min-height: 9.1vw; margin: .77vw 0; }
+  .long-editor .field-input, .long-editor .remove { height: 9.1vw; }
+  .long-editor .sheet-actions { margin-top: 2.564vw; }
+}
+@media (pointer: coarse) {
+  .field-input, .remove { min-height: 42px; }
+  .remove { min-width: 42px; }
+}
+.add-field { margin-top: 15rpx; gap: 13rpx; border: 2rpx dashed #acc5ff; font-size: 27rpx; color: var(--blue); font-weight: 600; border-radius: 20rpx; min-height: 42px; height: 75rpx; }

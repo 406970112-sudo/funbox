@@ -1128,7 +1128,7 @@
   font-weight: 700;
 }
 
-/* ---------- 7. Crisp Inline Vector Icons (Data-URI SVG) ---------- */
+/* ---------- 7. Lobby icons ---------- */
 .lobby-icon {
   flex-shrink: 0;
   width: 28rpx;
@@ -1139,104 +1139,104 @@
 }
 
 .lobby-icon-send-white {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2L11 13'/%3E%3Cpath d='M22 2l-7 20-4-9-9-4 20-7z'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-white.62c373dde02ca81c452eded6e964974b1122c99c.png");
 }
 .lobby-icon-send-gold {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fde047' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2L11 13'/%3E%3Cpath d='M22 2l-7 20-4-9-9-4 20-7z'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-gold.34c989391f81aeb80b82fb95b66e5ef3db9ae1af.png");
 }
 .lobby-icon-send-blue {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232d5bff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2L11 13'/%3E%3Cpath d='M22 2l-7 20-4-9-9-4 20-7z'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-blue.daf0d0888a09ebf579a37355423302aa9d2886af.png");
 }
 .lobby-icon-send-amber {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b45309' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2L11 13'/%3E%3Cpath d='M22 2l-7 20-4-9-9-4 20-7z'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-amber.3b227a136c72a5ee23619061946a27c7474e1ad0.png");
 }
 
 .lobby-icon-play-white {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7.5 4.9a1.4 1.4 0 0 1 2.1-.1l10.2 6.1a1.4 1.4 0 0 1 0 2.4L9.6 19.4a1.4 1.4 0 0 1-2.1-1.2V4.9z'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-play-white.41bed0fb57480682a18f46d91f9feac9857244ec.png");
 }
 .lobby-icon-play-gold {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fde047'%3E%3Cpath d='M7.5 4.9a1.4 1.4 0 0 1 2.1-.1l10.2 6.1a1.4 1.4 0 0 1 0 2.4L9.6 19.4a1.4 1.4 0 0 1-2.1-1.2V4.9z'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-play-gold.5eaba65f3bb3a1cccf2c15288958532dbdd80ca1.png");
 }
 .lobby-icon-clock-muted {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237e8da8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolyline points='12 7 12 12 15.5 14'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-clock-muted.0611594cc41cb9f539ab2ac83bd81536ca09bddd.png");
 }
 
 .lobby-icon-home {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233d4c68' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5L12 3l9 7.5'/%3E%3Cpath d='M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-home.af14fbc5540ba7c5faedee4c8f9bd9544819e7b4.png");
 }
 .lobby-icon-cancel {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c74b36' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cline x1='15' y1='9' x2='9' y2='15'/%3E%3Cline x1='9' y1='9' x2='15' y2='15'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-cancel.3e67c18e4a410b573c4f5d6504355fa94945f766.png");
 }
 .lobby-icon-ledger {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a4d09' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cline x1='8' y1='8' x2='16' y2='8'/%3E%3Cline x1='8' y1='12.5' x2='16' y2='12.5'/%3E%3Cline x1='8' y1='17' x2='13' y2='17'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-ledger.bd162bce6ba8ae99fd7bf2a67a22a619831f4729.png");
 }
 
 .lobby-icon-copy-blue {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232653f5' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-copy-blue.14bf1d7b4d4c1195d08231482abc14192cb84a1d.png");
 }
 .lobby-icon-copy-amber {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b45309' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-copy-amber.e826f590af91df6bbe71356cea718fcdb447d58c.png");
 }
 .lobby-icon-copy-muted {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a98b2' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-copy-muted.294bdea7d9388ccf327dbe21b58e88637c4e91f5.png");
 }
 .lobby-icon-check {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f7b58' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-check.db05c0b0b56615a3603a40f95998492547e4fa0b.png");
 }
 .lobby-icon-lock {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a98b2' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-lock.55d23bdc446278966bad316bcf0c1e717e32482f.png");
 }
 
 .lobby-icon-expand-blue {
   width: 22rpx;
   height: 22rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232653f5' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='15 3 21 3 21 9'/%3E%3Cpolyline points='9 21 3 21 3 15'/%3E%3Cline x1='21' y1='3' x2='14' y2='10'/%3E%3Cline x1='3' y1='21' x2='10' y2='14'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-expand-blue.9b5f63a09122905e80d70e932211ed65cc80afb2.png");
 }
 .lobby-icon-expand-amber {
   width: 22rpx;
   height: 22rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b45309' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='15 3 21 3 21 9'/%3E%3Cpolyline points='9 21 3 21 3 15'/%3E%3Cline x1='21' y1='3' x2='14' y2='10'/%3E%3Cline x1='3' y1='21' x2='10' y2='14'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-expand-amber.7af8641fbe472e36b5e0286ed1c2f0a36c0267d0.png");
 }
 
 .lobby-icon-swap {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2334425b' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='17 1 21 5 17 9'/%3E%3Cpath d='M3 11V9a4 4 0 0 1 4-4h14'/%3E%3Cpolyline points='7 23 3 19 7 15'/%3E%3Cpath d='M21 13v2a4 4 0 0 1-4 4H3'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-swap.37991f534fbe566bb33e0c9c37af5d9e507ba3e3.png");
 }
 .lobby-icon-sliders {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2334425b' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='4' y1='6' x2='20' y2='6'/%3E%3Cline x1='4' y1='12' x2='20' y2='12'/%3E%3Cline x1='4' y1='18' x2='20' y2='18'/%3E%3Ccircle cx='9' cy='6' r='2' fill='%2334425b'/%3E%3Ccircle cx='15' cy='12' r='2' fill='%2334425b'/%3E%3Ccircle cx='11' cy='18' r='2' fill='%2334425b'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-sliders.8323cb0ca4b1143b5ca0408aad5a52646899834a.png");
 }
 .lobby-icon-users {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2334425b' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M23 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-users.f0a286cb0d71cf0af995217f3edf5c7bc3e77301.png");
 }
 .lobby-icon-bell {
   width: 24rpx;
   height: 24rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2334425b' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9'/%3E%3Cpath d='M13.73 21a2 2 0 0 1-3.46 0'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-bell.d5c711ec592a152b9cb88b9d4f6ac76438b466fc.png");
 }
 .lobby-icon-plus-blue {
   width: 26rpx;
   height: 26rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232653f5' stroke-width='2.5' stroke-linecap='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-plus-blue.eb4a7ebd7b28bd0eb1584f13e801f068a379ba00.png");
 }
 .lobby-icon-plus-amber {
   width: 26rpx;
   height: 26rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b45309' stroke-width='2.5' stroke-linecap='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-plus-amber.6777eeb361473f8b4fcd4fccb83572b044c8a222.png");
 }
 
 /* Narrow screens (< 345px) keep password & ticket zero-wrap */

@@ -1,0 +1,99 @@
+<import src="./icons.wxml" />
+<view wx:if="{{sheet}}" class="sheet-layer" role="dialog" aria-label="{{sheetTitle}}">
+  <view class="scrim" bindtap="closeSheet" catchtouchmove="stopScroll"></view>
+  <view class="sheet {{keyboardHeight ? 'typing' : ''}} {{sheet === 'wheel' && draftItems.length >= 8 ? 'long-editor' : ''}}"
+    style="bottom:{{keyboardHeight}}px;max-height:calc(98vh - {{keyboardHeight}}px);">
+    <view class="handle"></view>
+    <view class="sheet-header">
+      <text>{{sheetTitle}}</text>
+      <view class="close" role="button" aria-label="关闭" bindtap="closeSheet"><view class="edit-icon"><template is="party-icon" data="{{name:'close'}}" /></view></view>
+    </view>
+    <scroll-view class="sheet-body {{sheet === 'wheel' && (draftItems.length >= 10 || (omitCount && draftItems.length >= 8)) ? 'dense' : ''}}"
+      scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{scrollTarget}}">
+      <block wx:if="{{sheet === 'presets'}}">
+        <block wx:for="{{wheels}}" wx:key="name">
+          <view wx:if="{{index === 3}}" class="caption">我的转盘</view>
+          <view class="wheel-option {{wheelIndex === index ? 'current' : ''}}" role="button" data-index="{{index}}" bindtap="chooseWheel">
+            <text class="option-title">{{item.name}}</text>
+            <text class="option-count">{{item.count}} 项</text>
+            <view wx:if="{{wheelIndex === index}}" class="edit-icon"><template is="party-icon" data="{{name:'check'}}" /></view>
+          </view>
+        </block>
+      </block>
+
+      <block wx:elif="{{sheet === 'wheel'}}">
+        <text class="field-label">转盘名称</text>
+        <input class="title-input" id="field-title" value="{{draftTitle}}" maxlength="10" placeholder="例如，周末去哪儿" data-index="-1"
+          confirm-type="next" adjust-position="{{false}}" bindfocus="onFieldFocus" bindkeyboardheightchange="onKeyboardChange" bindinput="editWheelText" bindconfirm="onFieldConfirm" />
+        <view class="note" wx:if="{{!creating && omitCount}}">修改选项并保存后，已移除的选项将重新参与。</view>
+        <view class="caption">
+          <text>选项（{{draftItems.length}} / 12）</text>
+          <view wx:if="{{!creating && wheelIndex < 3}}" class="restore" role="button" bindtap="restorePreset">恢复预设</view>
+          <view wx:elif="{{!creating}}" class="delete" role="button" bindtap="confirmDeleteWheel">删除转盘</view>
+        </view>
+        <view class="field" wx:for="{{draftItems}}" wx:key="index" id="field-{{index}}">
+          <view class="field-number" style="background:{{item.color}};">{{index + 1}}</view>
+          <input class="field-input" value="{{item.value}}" maxlength="10" data-index="{{index}}" aria-label="选项 {{index + 1}}"
+            placeholder="{{tpl.sections.activities.placeholder === '输入自定义选项，如 喝奶茶' ? '选项' : tpl.sections.activities.placeholder}} {{index + 1}}"
+            focus="{{focusField === 'field-' + index}}" confirm-type="{{index === 11 ? 'done' : 'next'}}" adjust-position="{{false}}"
+            bindfocus="onFieldFocus" bindkeyboardheightchange="onKeyboardChange" bindinput="editWheelText" bindconfirm="onFieldConfirm" />
+          <text wx:if="{{item.excluded}}" class="omitted">本轮已移除</text>
+          <view class="remove {{draftItems.length === 2 ? 'disabled' : ''}}" data-index="{{index}}" role="button" aria-label="删除选项 {{index + 1}}" bindtap="removeField">
+            <view class="edit-icon"><template is="party-icon" data="{{name:'close'}}" /></view>
+          </view>
+        </view>
+        <view class="add-field" role="button" wx:if="{{draftItems.length < 12}}" bindtap="addField">
+          <view class="edit-icon"><template is="party-icon" data="{{name:'plus'}}" /></view>添加选项
+        </view>
+      </block>
+
+      <view wx:elif="{{sheet === 'deleteWheel'}}" class="note">确定删除「{{wheelTitle}}」及其选项吗？</view>
+
+      <block wx:elif="{{sheet === 'count'}}">
+        <view class="choices">
+          <view wx:for="{{[2,3,4,5,6]}}" wx:key="*this" role="button" data-count="{{item}}"
+            class="choice {{playerCount === item ? 'selected' : ''}}" bindtap="selectPlayerCount">{{item}} 人</view>
+        </view>
+        <view class="note">4 人局分东南西北，其他人数按号码决定顺位。</view>
+        <view class="note" wx:if="{{dealt}}">更换人数后需要重新抽签。</view>
+      </block>
+
+      <block wx:elif="{{sheet === 'names'}}">
+        <view class="note">{{dealt ? '更改名单后会收回本局签牌，需重新抽签。' : '每人一张签牌，留空将沿用默认昵称。'}}</view>
+        <view class="field" wx:for="{{nameDraft}}" wx:key="index" id="field-{{index}}">
+          <view class="field-number">{{index + 1}}</view>
+          <input class="field-input" value="{{item}}" maxlength="10" placeholder="玩家 {{index + 1}}" data-index="{{index}}" aria-label="玩家 {{index + 1}} 昵称"
+            focus="{{focusField === 'field-' + index}}" confirm-type="{{index === playerCount - 1 ? 'done' : 'next'}}" adjust-position="{{false}}"
+            bindfocus="onFieldFocus" bindkeyboardheightchange="onKeyboardChange" bindinput="onPlayerNameInput" bindconfirm="onFieldConfirm" />
+        </view>
+      </block>
+
+      <block wx:elif="{{sheet === 'copy'}}">
+        <view class="note">请长按复制分座结果。</view>
+        <text class="copy-content" user-select>{{copyText}}</text>
+      </block>
+    </scroll-view>
+    <view wx:if="{{sheetError}}" role="alert" class="error">{{sheetError}}</view>
+    <view wx:if="{{sheet !== 'count'}}" class="sheet-actions">
+      <block wx:if="{{sheet === 'presets'}}">
+        <button class="save" wx:if="{{canAddWheel}}" bindtap="editWheel" data-action="new">
+          <view class="edit-icon"><template is="party-icon" data="{{name:'plus'}}" /></view>新建转盘
+        </button>
+        <button wx:else bindtap="closeSheet">已存 6 个自定义转盘</button>
+      </block>
+      <block wx:elif="{{sheet === 'wheel'}}">
+        <button wx:if="{{!creating && canAddWheel}}" data-action="copy" bindtap="saveWheel">另存为</button>
+        <button class="save" bindtap="saveWheel">保存并使用</button>
+      </block>
+      <block wx:elif="{{sheet === 'deleteWheel'}}">
+        <button bindtap="closeSheet">取消</button>
+        <button class="danger" bindtap="deleteWheel">确认删除</button>
+      </block>
+      <block wx:elif="{{sheet === 'names'}}">
+        <button bindtap="closeSheet">取消</button>
+        <button class="save" bindtap="saveNames">确认名单</button>
+      </block>
+      <button wx:else class="save" bindtap="closeSheet">完成</button>
+    </view>
+  </view>
+</view>

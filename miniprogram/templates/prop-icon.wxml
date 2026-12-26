@@ -1,5 +1,5 @@
 <template name="prop-icon">
-  <view class="prop-icon">
+  <view class="prop-icon {{p.id === 'bricks' ? 'prop-bricks' : ''}}">
     <fb-asset class="prop-atlas" mode="scaleToFill" src="table-props/{{p.src}}.png" style="{{p.pos}}" fallback="">
       <view class="prop-fallback" style="{{p.fallback}}">{{small ? p.brief : p.name}}</view>
     </fb-asset>

@@ -3,15 +3,23 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { createHash } = require('node:crypto');
 const { PNG } = require('pngjs');
 const { icons, tones } = require('../../scripts/generate-notebook-icons.cjs');
+const miniAssetSource = require('../../frontend/scripts/mini-asset-source.cjs');
+const { assetUrl } = require('../utils/online-assets');
 const root = path.resolve(__dirname, '../packages/notebook');
 
-test('notebook outline icons have a uniform transparent canvas with unclipped centered artwork', () => {
+test('online notebook icons are available on first launch with unclipped centered artwork', () => {
+  assert.ok(!fs.existsSync(path.join(root, 'assets')));
   for (const name of Object.keys(icons)) {
     let expectedAlpha;
     for (const tone of Object.keys(tones)) {
-      const png = PNG.sync.read(fs.readFileSync(path.join(root, `assets/outline/${name}-${tone}.png`)));
+      const key = `notebook/${name}-${tone}.png`;
+      const data = fs.readFileSync(miniAssetSource(key));
+      const digest = createHash('sha1').update(data).digest('hex');
+      assert.equal(assetUrl(key), `https://xwhub.cn/miniprogram/notebook/${name}-${tone}.${digest}.png`);
+      const png = PNG.sync.read(data);
       assert.equal(png.width, 96, name);
       assert.equal(png.height, 96, name);
       const alpha = [];
@@ -36,11 +44,19 @@ test('nb-icon validates properties, preserves square size, and falls back to a s
   assert.equal(component.properties.size.value, 40);
   const context = { setData(x) { this.data = x; } };
   const observe = component.observers['name, tone, size'];
-  observe.call(context, 'lock', 'primary', 32);
-  assert.equal(context.data.source, '/packages/notebook/assets/outline/lock-primary.png');
-  assert.equal(context.data.displaySize, 32);
+  const markup = fs.readFileSync(path.join(root, 'components/nb-icon/index.wxml'), 'utf8');
+  assert.match(markup, /<fb-asset\b[^>]*src="{{source}}"[^>]*fallback=""[^>]*>[\s\S]*{{fallback}}[\s\S]*<\/fb-asset>/);
+  for (const name of Object.keys(icons)) {
+    for (const [tone, ink] of Object.entries(tones)) {
+      observe.call(context, name, tone, 32);
+      assert.equal(context.data.source, `notebook/${name}-${tone}.png`);
+      assert.equal(context.data.displaySize, 32);
+      assert.equal(context.data.fallbackInk, ink);
+      assert.ok(context.data.fallback);
+    }
+  }
   observe.call(context, '../unknown', 'unknown', -1);
-  assert.equal(context.data.source, '/packages/notebook/assets/outline/document-default.png');
+  assert.equal(context.data.source, 'notebook/document-default.png');
   assert.equal(context.data.displaySize, 40);
 });
 

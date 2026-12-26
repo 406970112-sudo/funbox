@@ -20,7 +20,7 @@
     <view class="champion-portrait">
       <template is="battle-avatar" data="{{p:item, self:score.mine, avatarUrl, avatarFallbackUrl, failedAvatars, size:'mini'}}"/>
       <image wx:if="{{item.champion && art.champion}}" class="champion-frame" src="{{art.champion}}" aria-hidden="true"/>
-      <image wx:elif="{{item.champion}}" class="h-crown" src="/assets/icons/dealer-crown.png" mode="aspectFit" aria-hidden="true"/>
+      <fb-asset wx:elif="{{item.champion}}" class="h-crown" src="three-card/dealer-crown.png" mode="aspectFit" aria-hidden="true"/>
     </view>
     <view class="h-grow">
       <view class="h-standing-name">

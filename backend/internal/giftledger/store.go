@@ -22,10 +22,12 @@ var (
 )
 
 type Contact struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Relation string `json:"relation"`
-	Memo     string `json:"memo"`
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Relation   string `json:"relation"`
+	Memo       string `json:"memo"`
+	Mark       string `json:"mark"`
+	MarkSource int64  `json:"markSource"`
 }
 
 type Record struct {
@@ -46,13 +48,16 @@ type Snapshot struct {
 }
 
 type Change struct {
-	Revision         int64    `json:"revision"`
-	Action           string   `json:"action"`
-	Contact          *Contact `json:"contact,omitempty"`
-	Record           *Record  `json:"record,omitempty"`
-	DeleteID         int64    `json:"deleteId,omitempty"`
-	Reason           string   `json:"reason,omitempty"`
-	ConfirmDuplicate bool     `json:"confirmDuplicate,omitempty"`
+	Revision         int64        `json:"revision"`
+	Action           string       `json:"action"`
+	Contact          *Contact     `json:"contact,omitempty"`
+	ContactID        int64        `json:"contactId,omitempty"`
+	Mark             string       `json:"mark,omitempty"`
+	Marks            []MarkUpdate `json:"marks,omitempty"`
+	Record           *Record      `json:"record,omitempty"`
+	DeleteID         int64        `json:"deleteId,omitempty"`
+	Reason           string       `json:"reason,omitempty"`
+	ConfirmDuplicate bool         `json:"confirmDuplicate,omitempty"`
 }
 
 type Store struct{ db *sql.DB }
@@ -81,6 +86,11 @@ func OpenStore(path string) (*Store, error) {
  contact_id INTEGER NOT NULL, direction TEXT NOT NULL, fen INTEGER NOT NULL,
  date TEXT NOT NULL, reason TEXT NOT NULL, note TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS gift_by_date ON gift_records(owner,date DESC,id DESC);
+ CREATE TABLE IF NOT EXISTS gift_marks(
+ owner TEXT NOT NULL, revision INTEGER NOT NULL, contact_id INTEGER NOT NULL,
+ record_id INTEGER, mark TEXT NOT NULL CHECK(mark IN ('pending','done')),
+ PRIMARY KEY(owner,revision), UNIQUE(owner,record_id));
+ CREATE INDEX IF NOT EXISTS gift_marks_by_contact ON gift_marks(owner,contact_id,revision DESC);
  `)
 	if err != nil {
 		db.Close()
@@ -119,8 +129,11 @@ func (s *Store) Read(ctx context.Context, owner string) (Snapshot, error) {
 	if err != nil {
 		return state, err
 	}
-	state.Contacts, err = collect(ctx, tx, owner, "SELECT id,name,relation,memo FROM gift_contacts WHERE owner=? ORDER BY id DESC", func(rows *sql.Rows, c *Contact) error {
-		return rows.Scan(&c.ID, &c.Name, &c.Relation, &c.Memo)
+	state.Contacts, err = collect(ctx, tx, owner, `SELECT c.id,c.name,c.relation,c.memo,COALESCE(m.mark,'none'),COALESCE(m.record_id,0)
+ FROM gift_contacts c LEFT JOIN gift_marks m ON m.owner=c.owner AND m.revision=(
+   SELECT MAX(revision) FROM gift_marks WHERE owner=c.owner AND contact_id=c.id)
+ WHERE c.owner=? ORDER BY c.id DESC`, func(rows *sql.Rows, c *Contact) error {
+		return rows.Scan(&c.ID, &c.Name, &c.Relation, &c.Memo, &c.Mark, &c.MarkSource)
 	})
 	if err != nil {
 		return state, err
@@ -199,7 +212,14 @@ func (s *Store) Apply(ctx context.Context, owner string, change Change) (Change,
 		} else {
 			err = affected(tx.ExecContext(ctx, "UPDATE gift_contacts SET name=?,relation=?,memo=? WHERE owner=? AND id=?", c.Name, c.Relation, c.Memo, owner, c.ID))
 		}
+		if err == nil {
+			var current MarkUpdate
+			current, err = currentMark(ctx, tx, owner, c.ID)
+			c.Mark, c.MarkSource = current.Mark, current.MarkSource
+		}
 		out.Contact = &c
+	case "mark":
+		out.Marks, err = setContactMark(ctx, tx, owner, change.ContactID, change.Mark, out.Revision)
 	case "reason":
 		if !clean(&change.Reason, 20, true) {
 			return out, ErrInvalid
@@ -212,9 +232,15 @@ func (s *Store) Apply(ctx context.Context, owner string, change Change) (Change,
 		}
 		r := *change.Record
 		err = saveRecord(ctx, tx, owner, &r, change.ConfirmDuplicate)
+		if err == nil {
+			out.Marks, err = updateRecordMark(ctx, tx, owner, r, change.Mark, out.Revision)
+		}
 		out.Record = &r
 	case "delete":
 		err = affected(tx.ExecContext(ctx, "DELETE FROM gift_records WHERE owner=? AND id=?", owner, change.DeleteID))
+		if err == nil {
+			out.Marks, err = unlinkRecordMark(ctx, tx, owner, change.DeleteID)
+		}
 		out.DeleteID = change.DeleteID
 	default:
 		return out, ErrInvalid
@@ -225,21 +251,26 @@ func (s *Store) Apply(ctx context.Context, owner string, change Change) (Change,
 	return out, tx.Commit()
 }
 
+func checkContact(ctx context.Context, tx *sql.Tx, owner string, id int64) error {
+	var exists bool
+	err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM gift_contacts WHERE owner=? AND id=?)", owner, id).Scan(&exists)
+	if err == nil && !exists {
+		return ErrNotFound
+	}
+	return err
+}
+
 func saveRecord(ctx context.Context, tx *sql.Tx, owner string, r *Record, confirmed bool) error {
 	date, err := time.Parse("2006-01-02", r.Date)
 	if err != nil || date.Year() < 1900 || date.Year() > 2199 || r.Fen <= 0 || r.Fen > 999999999 ||
 		(r.Direction != "in" && r.Direction != "out") || !clean(&r.Reason, 20, true) || !clean(&r.Note, 100, false) {
 		return ErrInvalid
 	}
-	var exists bool
-	err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM gift_contacts WHERE owner=? AND id=?)", owner, r.ContactID).Scan(&exists)
-	if err != nil {
+	if err = checkContact(ctx, tx, owner, r.ContactID); err != nil {
 		return err
 	}
-	if !exists {
-		return ErrNotFound
-	}
 	if !confirmed {
+		var exists bool
 		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM gift_records WHERE owner=? AND date=? AND contact_id=? AND direction=? AND reason=? AND fen=? AND id<>?)`, owner, r.Date, r.ContactID, r.Direction, r.Reason, r.Fen, r.ID).Scan(&exists)
 		if err != nil {
 			return err

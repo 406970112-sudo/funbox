@@ -6,7 +6,7 @@ const {
   dealOrder,
   revealPlan,
 } = require("../packages/three-card/sangong/effects");
-const { dealDuration, dealDelay } = require("../packages/three-card/table/effects");
+const { dealDuration, dealDelay, dealFlight } = require("../packages/three-card/sangong/dealing");
 const { chipsFor } = require("../packages/three-card/sangong/chips");
 
 function page() {
@@ -43,8 +43,11 @@ function player(i, fx, rank = "3") {
   };
 }
 
-test("比三公每圈从庄家开始逆时针发给每人一张，三圈不重叠，时长匹配炸金花", () => {
+test("比三公每圈从庄家开始逆时针发给每人一张，前两圈连发，末圈留出落牌时间", () => {
   for (let n = 3; n <= 8; n++) {
+    assert.equal(dealDuration(n), 840 + n * 410);
+    assert.equal(dealDelay(n, 0), 170);
+    assert.equal(dealDelay(n, 3 * n - 1) + dealFlight(2) + 120, dealDuration(n));
     for (let dealer = 0; dealer < n; dealer++) {
       const order = dealOrder(n, dealer);
       assert.equal(order.length, n * 3);
@@ -52,10 +55,44 @@ test("比三公每圈从庄家开始逆时针发给每人一张，三圈不重�
         assert.equal(index, j);
         assert.equal(slot, Math.floor(index / n));
         assert.equal(seat, (dealer + n - (index % n)) % n);
+        if (j % n) assert.equal(dealDelay(n, j) - dealDelay(n, j - 1), [111, 119, 180][slot]);
       });
-      assert.ok(dealDelay(n, order.length - 1) + 390 < dealDuration(n));
     }
   }
+});
+
+test("六人桌三圈按 170、940、1840 毫秒依次起手，第三圈飞牌稍慢，3.3 秒解锁", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const p = page();
+  p.playDeal({ count: 6, me: 1, dealer: 2, name: "阿南" });
+  const fx = p.data.dealFx;
+  assert.equal(fx.duration, 3300);
+  assert.match(fx.cards[0].style, /--wait:170ms;--flight:360ms/);
+  assert.match(fx.cards[6].style, /--wait:940ms;--flight:360ms/);
+  assert.match(fx.cards[12].style, /--wait:1840ms;--flight:440ms/);
+  assert.match(fx.cards[17].style, /--wait:2740ms;--flight:440ms/);
+  t.mock.timers.tick(939);
+  assert.equal(fx.circle, 1);
+  t.mock.timers.tick(1);
+  assert.equal(fx.circle, 2);
+  t.mock.timers.tick(900);
+  assert.equal(fx.circle, 3);
+  t.mock.timers.tick(1460);
+  assert.equal(p.data.dealFx, null);
+});
+
+test("旧局重连时压缩到服务器给定的发牌区间，进度条只显示剩余时间", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const p = page();
+  const timing = p.playDeal({ count: 6, me: 1, dealer: 2, name: "阿南", windowMs: 2946, lag: 900 });
+  assert.equal(timing.pace, 2946 / 3300);
+  assert.equal(p.data.dealFx.circle, 2);
+  assert.equal(p.data.dealFx.duration, 2046);
+  assert.equal(p.data.dealFx.deckDuration, 2946);
+  t.mock.timers.tick(2045);
+  assert.equal(p.data.dealFx.circle, 3);
+  t.mock.timers.tick(1);
+  assert.equal(p.data.dealFx, null);
 });
 
 test("屏幕上座位顺序不同仍以每张牌的实际中心定位，旋转、迟到的测量都不重新发牌", (t) => {

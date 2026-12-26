@@ -5,7 +5,7 @@
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
     <block wx:elif="{{region.type === 'brand' && region.showBlock}}">
       <view class="fb-brand-lockup{{region.skin}}">
-        <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset class="fb-brand-icon" src="brand/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
         <text class="fb-brand">{{region.brand}}</text>
       </view>
     </block>

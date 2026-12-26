@@ -1,0 +1,92 @@
+<import src="/templates/template-state.wxml" />
+<view wx:if="{{!tplReady}}" class="gate">
+  <button class="go-back" bindtap="back">‹ 返回</button>
+  <template is="template-state" data="{{message:tplMessage}}" />
+</view>
+<view wx:if="{{tplReady && tpl}}" class="paws" style="padding-top:{{box.top}}px;padding-bottom:{{box.inset}}px">
+  <view class="nav row" style="height:{{box.bar}}px">
+    <button class="round" bindtap="back" aria-label="返回"><view class="chevron left"/></button>
+    <button class="round" bindtap="act" data-go="sound" aria-label="{{tpl.sections.sound.title}}">
+      <fb-asset class="speaker" src="{{profile.mix.on ? icons.speaker : icons.muted}}">{{profile.mix.on?'♫':'静'}}</fb-asset>
+    </button>
+    <view class="nav-title">{{tpl.sections.intro.title}}</view>
+  </view>
+  <scroll-view wx:if="{{hasNotice}}" class="announcements" scroll-y>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice {{region.skin}}">{{region.text}}</view>
+    </block>
+  </scroll-view>
+  <view class="stage" style="width:{{box.width}}px;height:{{box.height}}px;font-size:{{box.width/23.4375}}px">
+    <canvas class="world" type="2d" id="paws" disable-scroll="{{true}}" aria-label="{{pawsActive ? tpl.sections.play.guide : tpl.sections.intro.title}}"/>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <block wx:if="{{region.type === 'intro' && !pawsActive && !endScreen}}">
+        <view class="hero" bindtouchstart="swipeStart" bindtouchend="swipeEnd" aria-label="轻触小猫，左右滑动切换场景"/>
+        <view class="browse row {{region.skin}}">
+          <button class="step" bindtap="act" data-go="prev" aria-label="上个场景"><view class="chevron left"/></button>
+          <button class="place" bindtap="act" data-go="atlas">{{scenes[scene].name}}</button>
+          <button class="step" bindtap="act" data-go="next" aria-label="下个场景"><view class="chevron"/></button>
+        </view>
+        <view class="account row {{region.skin}}">
+          <button class="row" bindtap="act" data-go="scores">
+            <fb-asset class="icon" src="{{icons.cup}}">冠</fb-asset>{{region.best}}<text class="value">{{profile.best}}</text>{{tpl.sections.play.floor}}
+          </button>
+          <view class="divider"/>
+          <button class="row" bindtap="act" data-go="closet" aria-label="金币 {{profile.wallet}}，打开装扮">
+            <fb-asset class="icon" src="{{icons.coin}}">币</fb-asset><text class="value">{{profile.wallet}}</text>
+          </button>
+        </view>
+        <button class="start primary row {{region.skin}}" hover-class="pressed" bindtap="act" data-go="start"><view class="triangle"/>{{region.start}}</button>
+      </block>
+      <view wx:elif="{{region.type === 'tabs' && !pawsActive && !endScreen}}" class="dock row {{region.skin}}">
+        <button wx:for="{{tabs}}" wx:key="id" bindtap="act" data-go="{{item.id}}" hover-class="pressed">
+          <fb-asset class="dock-icon" src="{{icons[item.icon || ('loot-' + profile.starter)]}}">{{region[item.id]}}</fb-asset>
+          <view>{{index === 0 ? region.rules : index === 1 ? region.gear : index === 2 ? region.atlas : index === 3 ? region.closet : region.scores}}</view>
+        </button>
+      </view>
+      <block wx:elif="{{region.type === 'play' && (pawsActive || endScreen)}}">
+        <view class="hud row {{region.skin}}">
+          <view class="row health">
+            <fb-asset wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="heart {{item > hud.hp ? 'lost' : ''}}" src="{{icons.hp}}">♥</fb-asset>
+          </view>
+          <view class="level"><text>{{hud.level}}</text>{{region.floor}}</view>
+          <view class="row funds"><fb-asset class="icon" src="{{icons.coin}}">币</fb-asset>{{hud.coins}}</view>
+          <button class="pause" bindtap="act" data-go="pause" aria-label="暂停"><view/><view/></button>
+        </view>
+        <view class="touch" bindtouchstart="press" catchtouchmove="move" bindtouchend="release" bindtouchcancel="clearInput">
+          <view class="buffs row">
+            <view wx:for="{{hud.active}}" wx:key="id" class="buff row"><fb-asset class="icon" src="{{icons[item.icon]}}">{{item.alt}}</fb-asset>{{item.seconds}}</view>
+          </view>
+          <view wx:if="{{hud.waiting || feedback}}" class="tip {{hud.waiting ? '' : 'reward'}}">{{hud.waiting ? (reward || region.guide) : feedback}}</view>
+          <view class="controls row">
+            <view class="direction {{dir === -1 ? 'held' : ''}}"><view class="arrow left"/></view>
+            <view class="combo">
+              <view>{{region.combo}} <text>{{hud.combo}}</text></view>
+              <view class="row"><view wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="meter {{item <= hud.chain ? 'lit' : ''}}"/></view>
+            </view>
+            <view class="direction {{dir === 1 ? 'held' : ''}}"><view class="arrow"/></view>
+          </view>
+        </view>
+      </block>
+    </block>
+    <button wx:if="{{canvasError}}" class="retry" bindtap="measureCanvas">重新打开画面</button>
+    <button wx:elif="{{artError && !pawsActive}}" class="art-retry" bindtap="reloadArt">重试加载图片</button>
+  </view>
+  <view wx:if="{{sheet}}" class="veil">
+    <view class="sheet" style="font-size:{{box.width/23.4375}}px">
+      <button wx:if="{{sheet !== 'chest' && sheet !== 'finish'}}" class="close" data-go="dismiss" bindtap="act" aria-label="关闭">×</button>
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="scroll">
+        <view class="paper">
+          <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+            <view wx:if="{{region.type === 'sound' && sheet === 'sound'}}" class="{{region.skin}}">
+              <include src="./sound.wxml" />
+            </view>
+            <view wx:elif="{{region.type === 'result' && (sheet === 'pause' || sheet === 'finish' || sheet === 'leave')}}" class="{{region.skin}}">
+              <include src="./result.wxml" />
+            </view>
+          </block>
+          <include src="./collection.wxml" />
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

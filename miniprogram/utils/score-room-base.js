@@ -30,7 +30,7 @@ const {
   saveScoreSession,
   saveRecentScoreRoom,
 } = require("./score-session");
-const { buildInviteContent, buildScoreShare } = require("./invite");
+const { buildInviteContent, buildScoreShare, preloadScoreCover } = require("./invite");
 const { formatCNY, formatScore, parseYuanToCents } = require("./score-format");
 const { connectScoreRealtime } = require("./score-realtime");
 const { drawScoreQRCode, formatRoomCode, writeQrImageFile, removeQrImageFile } = require("./score-qr");
@@ -556,6 +556,7 @@ module.exports = {
     }
     saveRecentScoreRoom(room, this.credential);
     const previousRoom = this.data.room;
+    if (previousRoom?.id !== room.id) preloadScoreCover(room.gameType);
     this.setRoomTheme(room);
     const isGeneral = room.gameType === "generic";
     const participantMap = {};

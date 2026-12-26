@@ -9,7 +9,7 @@
       <block wx:elif="{{region.type === 'selector'}}">
         <view class="fb-card admin-row template-toolbar{{region.skin}}">
           <view class="admin-grow template-picker" hover-class="fb-tap-btn" role="button" bindtap="openChooser" aria-label="切换页面，当前为{{pages[pageIndex].label}}">
-            <image class="template-icon" src="../workbench/icons/templates.png" mode="aspectFit" aria-hidden="true" />
+            <fb-asset class="template-icon" src="workbench/templates.png" mode="aspectFit" aria-hidden="true" fallback="" />
             <text class="admin-item-title">{{pages[pageIndex].label}}</text>
             <view class="admin-chevron admin-chevron--primary template-down" aria-hidden="true"></view>
           </view>

@@ -1,7 +1,7 @@
 const { loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 const { recipes } = require("../../../utils/table-props");
 const { pt, clamp, brush } = require("./paint");
-const { drawScene, stills, sceneTime } = require("./scene");
+const { drawScene, stills, pairStills, sceneTime } = require("./scene");
 const { interceptTime } = require("./combos");
 
 function layout(scene, width, height) {
@@ -19,11 +19,19 @@ Component({
   properties: {
     scenes: {type:Array, value:[], observer:"redraw"},
     preview: {type:Object, value:null, observer:"redraw"},
+    viewWidth: {type:Number, value:0},
+    viewHeight: {type:Number, value:0},
+  },
+  observers:{
+    "viewWidth, viewHeight"() {
+      if (this.node && this.ctx) this.resize();
+    },
   },
   lifetimes:{
     ready() {
       this.unsubscribe = subscribeAssets(()=>{
-        this.images?.clear();
+        // 资源清单刷新时，先前在途的解码回调不应写入新缓存。
+        this.images = new Map();
         this.redraw();
       });
       this.init();
@@ -40,21 +48,30 @@ Component({
     init() {
       this.createSelectorQuery().select("#surface").fields({node:true,size:true}).exec(([box])=>{
         if (this.disposed) return;
-        if (!box?.node || !box.width || !box.height) return this.fallback();
-        try {
-          this.node = box.node;
-          this.width = box.width;
-          this.height = box.height;
-          const dpr = clamp(wx.getWindowInfo?.().pixelRatio || 2, 1, 2);
-          this.node.width = Math.round(this.width * dpr);
-          this.node.height = Math.round(this.height * dpr);
-          this.ctx = this.node.getContext("2d");
-          this.ctx.scale(dpr,dpr);
-          this.ctx.lineCap = this.ctx.lineJoin = "round";
-          this.images = new Map();
-          this.redraw();
-        } catch (_) { this.fallback(); }
+        if (!box?.node) return this.fallback();
+        this.node = box.node;
+        this.measured = {width:box.width,height:box.height};
+        this.images = new Map();
+        this.resize();
       });
+    },
+    resize() {
+      // 麻将横屏使用旋转前的逻辑坐标，不能直接采用旋转后互换的包围盒宽高。
+      const width = this.data.viewWidth || this.measured.width;
+      const height = this.data.viewHeight || this.measured.height;
+      if (!(width > 0 && height > 0)) return this.fallback();
+      if (this.width === width && this.height === height) return;
+      try {
+        this.width = width;
+        this.height = height;
+        const dpr = clamp(wx.getWindowInfo?.().pixelRatio || 2, 1, 2);
+        this.node.width = Math.round(width * dpr);
+        this.node.height = Math.round(height * dpr);
+        this.ctx = this.node.getContext("2d");
+        this.ctx.scale(dpr,dpr);
+        this.ctx.lineCap = this.ctx.lineJoin = "round";
+        this.redraw();
+      } catch (_) { this.fallback(); }
     },
     cancelFrame() {
       if (this.frame != null && this.node) this.node.cancelAnimationFrame(this.frame);
@@ -66,19 +83,20 @@ Component({
       this.setData({failed:true});
     },
     picture(key) {
-      if (this.images.has(key)) return this.images.get(key);
-      const node = this.node;
-      this.images.set(key,null);
+      const {node,images} = this;
+      if (images.has(key)) return images.get(key);
+      images.set(key,null);
       // Canvas 需要已校验的本地缓存路径，不直接请求远程图片。
       loadAsset(key).then(path=>{
-        if (!path || !node || this.node !== node) return;
+        if (!path || !node || this.node !== node || this.images !== images) return;
         const img = node.createImage();
         img.onload = ()=>{
-          if (this.node !== node) return;
-          this.images.set(key,img);
+          if (this.node !== node || this.images !== images) return;
+          images.set(key,img);
           this.redraw();
         };
-        img.onerror = ()=>this.images.delete(key);
+        // 解码失败保留占位，避免逐帧重新下载。联网刷新或再次打开后重试。
+        img.onerror = ()=>{};
         img.src = path;
       }).catch(()=>{});
       return null;
@@ -97,12 +115,16 @@ Component({
       const scenes = this.data.preview?.p ? [this.data.preview] : this.data.scenes;
       let running = false;
       for (const scene of scenes) {
-        const pair = scene.pair != null ? recipes[scene.pair] : null;
+        let pair = scene.pair != null ? recipes[scene.pair] : null;
+        // “叩指谢茶”共用配方编号，棋局使用功夫茶，牌局沿用递茶贴纸。
+        if (pair?.to==="tap" && (scene.p.id==="gongfu" || (scene.p.id==="tap" && !scene.cards))) {
+          pair = {...pair,from:"gongfu"};
+        }
         const elapsed = sceneTime(scene, Math.max(0,now-scene.started));
         const limit = scene.hold ? interceptTime : pair ? 2670 : 2310;
-        const still = pair ? [1750,1840,1620,1010,1530,1810,1220,1480][pair.id] : stills[scene.p.id] || 1270;
+        const still = pair ? pairStills[pair.id] : stills[scene.p.id] || 1270;
         const time = scene.full ? Math.min(elapsed,limit) : scene.hold ? interceptTime : still;
-        const view = layout(scene,this.width,this.height);
+        const view = layout(scene,this.width,Math.min(this.height,scene.height || this.height));
         if (scene.full && elapsed < limit) running = true;
         g.save();
         g.scale(view.scale,view.scale);
@@ -111,7 +133,9 @@ Component({
         const {textAt} = brush(g,time);
         const {b,w,h} = view;
         if (scene.combo>1) textAt("×"+scene.combo,pt(clamp(b.x+32,26,w-28),b.y-25),22,"#ffdf74");
-        if (!scene.trial && !scene.cards && scene === scenes[scenes.length-1]) {
+        // 新台词由互动面板统一展示，画布只保留等待提示和旧棋局的播报。
+        const stageCaption = pair ? pair.id >= 8 : scene.p.art >= 60;
+        if (!scene.trial && !scene.cards && (scene.hold || !stageCaption) && scene === scenes[scenes.length-1]) {
           const label = scene.hold ? "等待回敬" : pair ? pair.name : scene.p.line;
           if (label && (scene.hold || time>720)) {
             // 组合会穿越桌心，提示放在路径以外。

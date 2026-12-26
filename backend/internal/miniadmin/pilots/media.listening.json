@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "media.listening",
+  "blocks": [
+    {
+      "type": "library",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "发现好书"
+    },
+    {
+      "type": "player",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "目录"
+    }
+  ]
+}

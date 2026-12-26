@@ -152,3 +152,76 @@
 .role-skin .role-portrait-placeholder { left: -9%; }
 .role-skin .identity-card, .role-skin .guest-card { background-color: #141522; }
 .role-skin .resume-copy { color: inherit; }
+
+/* All three panels and their previews use the same non-interactive backdrop.
+ * Only the light moves. Keep the dark base visible until the JPEG decodes. */
+.sea-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #082640;
+}
+.sea-art { width: 100%; height: 100%; }
+.sea-full::after, .sea-light::after {
+  content: "";
+  position: absolute;
+  inset: 0 -10% 0 24%;
+  background: linear-gradient(112deg, transparent 12%, rgba(174,246,255,.17) 18%, transparent 24%,
+    transparent 29%, rgba(255,255,232,.18) 32%, transparent 35%, transparent 73%, var(--role-glow) 85%, transparent 94%);
+  -webkit-mask-image: linear-gradient(#000, transparent 94%);
+  mask-image: linear-gradient(#000, transparent 94%);
+  animation: sea-light-pass 9s ease-in-out -3s infinite alternate;
+}
+.sea-light::after { animation-duration: 16s; }
+@keyframes sea-light-pass {
+  from { opacity: .1; transform: translateX(-8%); }
+  to { opacity: .35; transform: translateX(9%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sea-scene::after { display: none; animation: none; }
+}
+.sea-skin .section-title::before, .sea-skin .group-title::before {
+  content: "❀";
+  display: inline-block;
+  margin-right: 10rpx;
+  line-height: 1;
+  color: var(--role-accent);
+}
+.sea-skin .fb-brand-lockup, .sea-skin .brand-tag { flex: none; }
+.sea-skin .brand-group::after {
+  content: "";
+  flex: 0 1 84rpx;
+  min-width: 0;
+  overflow: hidden;
+  height: 48rpx;
+  margin-left: 30rpx;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 43% 24%, white 2rpx, transparent 5rpx),
+    radial-gradient(circle at 50% 48%, transparent 15rpx, #fff 17rpx, var(--role-glow) 19rpx, transparent 21rpx),
+    radial-gradient(circle at 17% 75%, transparent 7rpx, var(--role-edge) 8rpx, var(--role-accent) 9rpx, transparent 11rpx),
+    radial-gradient(circle at 84% 24%, transparent 4rpx, white 6rpx, var(--role-glow) 7rpx, transparent 9rpx);
+}
+.sea-skin.theme-role-sponge .brand-group::after {
+  --role-glow: #f0a3df;
+  --role-accent: #61c7f5;
+}
+.sea-skin.theme-role-squid .brand-group::after {
+  content: "♪ ♫";
+  background: none;
+  white-space: nowrap;
+  font-size: 35rpx;
+  line-height: 48rpx;
+  color: #bdb4ff;
+  text-shadow: 0 0 8rpx var(--role-glow);
+}
+.sea-skin .mahjong-card .scene-title, .sea-skin .mahjong-card .scene-desc,
+.sea-skin .calendar-main, .sea-skin .identity-name, .sea-skin .identity-meta {
+  text-shadow: 0 2rpx 6rpx rgba(8,38,76,.75);
+}
+.sea-skin.theme-role-sponge .brand-tag {
+  background: #ffef9d;
+  color: #744a02;
+  border-color: #ffdf65;
+}

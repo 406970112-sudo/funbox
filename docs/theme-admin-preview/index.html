@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>主题管理 · 你的功能盒小程序交互稿</title>
+  <link rel="preconnect" href="https://xwhub.cn">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="workbench.css">
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="store.css">
+</head>
+<body>
+  <main>
+    <header class="controls">
+      <h1><span id="logo"></span>主题管理 <small>交互稿</small></h1>
+      <div class="modes">
+        <button data-action="multi" aria-pressed="true">三屏联动</button>
+        <button data-action="single" aria-pressed="false">单屏体验</button>
+      </div>
+      <button data-action="reset" class="reset"><i></i>重置</button>
+    </header>
+    <div id="devices"></div>
+    <noscript>请在浏览器中开启 JavaScript 体验交互稿。</noscript>
+  </main>
+  <template id="phone">
+    <section class="device">
+      <div class="status" aria-hidden="true">
+        <b>9:41</b><span class="signal"></span><span class="wifi"></span><span class="battery"></span>
+      </div>
+      <nav class="nav">
+        <button class="back" data-action="back" aria-label="返回"><i></i></button>
+        <h2></h2>
+        <div class="capsule">
+          <button data-action="menu" aria-label="更多选项" title="演示菜单"><i></i></button>
+          <button data-action="home" aria-label="返回工作台"><i></i></button>
+        </div>
+      </nav>
+      <div class="draft-banner" hidden>草稿预览 · 尚未发布<button data-action="end-preview">退出预览</button></div>
+      <div class="page"></div>
+      <div class="mask" hidden>
+        <button class="shade" data-action="close" tabindex="-1" aria-label="关闭弹层"></button>
+        <div class="sheet" role="dialog" tabindex="-1"></div>
+      </div>
+      <div class="toast" role="status" hidden></div>
+      <div class="home-indicator"></div>
+    </section>
+  </template>
+  <script src="catalog.js"></script>
+  <script src="workbench.js"></script>
+  <script src="store.js"></script>
+  <script src="viewer.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

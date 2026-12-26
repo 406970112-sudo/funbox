@@ -1,0 +1,397 @@
+/* 源自 miniprogram/packages/admin/workbench/index.wxss，750rpx 等于手机内容宽度。 */
+
+.workbench {
+  --ink: #151f37;
+  --detail: #68758a;
+  --accent: #2855f5;
+  --gold: #b86808;
+  --hot: #d34637;
+  box-sizing: border-box;
+  color: var(--ink);
+  background: linear-gradient(175deg,#f5f7fa 0%,#f0f4fc 31%,#f4f6fa 60%,#f3f6fc 100%);
+  min-height: 100%;
+  padding: 0 3.7333cqw 3.2cqw;
+  padding-bottom: max(3.2cqw, env(safe-area-inset-bottom));
+  font-family: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.workbench-intro,
+.workbench-row,
+.workbench-content,
+.workbench-person,
+.workbench-main,
+.workbench-action,
+.workbench-hint,
+.workbench-key,
+.workbench-stats,
+.workbench-stat,
+.workbench-group { display: flex; align-items: center; }
+
+.workbench-intro {
+  min-height: 12.1333cqw;
+  justify-content: space-between;
+  padding: 0 0.8cqw 0 0.5333cqw;
+  box-sizing: border-box;
+}
+
+.workbench-title {
+  display: block;
+  font-weight: 720;
+  font-size: 5.0667cqw;
+  letter-spacing: -0.0733cqw;
+  line-height: 1.3;
+}
+
+.workbench-heading { min-width: 0; overflow-wrap: anywhere; }
+
+.workbench-person {
+  flex: none;
+  gap: 1.7333cqw;
+  min-height: 10.6667cqw;
+  justify-content: flex-end;
+  padding-left: 2.1333cqw;
+  font-size: 3.4667cqw;
+  font-weight: 550;
+  color: #273248;
+}
+
+.workbench-avatar {
+  display: block;
+  overflow: hidden;
+  flex: none;
+  width: 7.2cqw;
+  height: 7.2cqw;
+  line-height: 7.2cqw;
+  text-align: center;
+  border-radius: 50%;
+  background: #d8e7ff;
+  color: #1c4fd3;
+}
+
+.workbench-down,
+.workbench-chevron {
+  height: 1.6cqw;
+  width: 1.6cqw;
+  border: solid currentColor;
+  border-width: 0 0.4667cqw 0.4667cqw 0;
+  transform: rotate(45deg);
+  flex: none;
+  border-radius: 0.1333cqw;
+}
+
+.workbench-down { margin: -0.8cqw 0.4cqw 0 0.5333cqw; }
+
+.workbench-priority {
+  background: #fff;
+  border-radius: 4.6667cqw;
+  box-shadow: 0 1.6cqw 4.8cqw #214fbe14,0 0.2667cqw 0.9333cqw #214fbe05;
+  overflow: hidden;
+}
+
+.workbench-banner {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  height: 34.4cqw;
+  background: radial-gradient(ellipse 95% 90% at 38% 107%,#648dff 0%,transparent 88%),linear-gradient(116deg,#2c5bfa 0%,#2958fc 43%,#4875ff 100%);
+  color: white;
+}
+
+.workbench-banner + .workbench-stats { margin-top: -1.3333cqw; }
+
+.workbench-waves,
+.workbench-waves:after {
+  position: absolute;
+  width: 113.3333cqw;
+  height: 48.5333cqw;
+  border-radius: 50%;
+  background: linear-gradient(116deg,#ffffff25,#c0e1ff4d);
+  box-shadow: inset 0 0.2667cqw 0 #ffffff24;
+}
+
+.workbench-waves {
+  right: -41.3333cqw;
+  top: 16.8cqw;
+  transform: rotate(-24deg);
+  z-index: -1;
+}
+
+.workbench-waves:after {
+  content: "";
+  right: -1.2cqw;
+  top: 9.8667cqw;
+  transform: rotate(-6deg);
+  background: linear-gradient(165deg,#ffffff22,#b5d4ff05);
+}
+
+.workbench-headline {
+  position: relative;
+  padding-left: 5.3333cqw;
+  z-index: 2;
+}
+
+.workbench-main {
+  gap: 1.6cqw;
+  white-space: nowrap;
+  font-size: 4.6667cqw;
+  font-weight: 680;
+  letter-spacing: -0.0467cqw;
+  line-height: 1.2;
+  min-height: 10.9333cqw;
+}
+
+.workbench-number {
+  font-family: -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  font-weight: 750;
+  line-height: 1;
+  font-size: 10.9333cqw;
+  letter-spacing: -0.2667cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.workbench-action {
+  display: inline-flex;
+  justify-content: center;
+  gap: 1.4667cqw;
+  margin-top: 2.5333cqw;
+  padding: 0 4cqw;
+  min-height: 8.1333cqw;
+  font-size: 3.6cqw;
+  font-weight: 650;
+  line-height: 1;
+  background: white;
+  color: #2452eb;
+  box-shadow: 0 0.5333cqw 1.6cqw #1734a219;
+  border-radius: 13.3333cqw;
+  transition: transform .14s;
+}
+
+.workbench-banner:active .workbench-action { transform: translateX(0.5333cqw) scale(.97); }
+
+.workbench-arrow {
+  position: relative;
+  width: 3.7333cqw;
+  height: 0.5333cqw;
+  background: currentColor;
+  border-radius: 0.6667cqw;
+}
+
+.workbench-arrow:after {
+  content: "";
+  position: absolute;
+  width: 1.7333cqw;
+  height: 1.7333cqw;
+  right: 0;
+  top: 50%;
+  border: solid currentColor;
+  border-width: 0.5333cqw 0.5333cqw 0 0;
+  transform: translateY(-50%) rotate(45deg);
+  border-radius: 0.2667cqw;
+}
+
+.workbench-art {
+  position: absolute;
+  width: 34.9333cqw;
+  height: 34.9333cqw;
+  top: -0.2667cqw;
+  right: 6.5333cqw;
+  pointer-events: none;
+}
+
+.workbench-illustration {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1.8667cqw 1.7333cqw #113dba38);
+}
+
+.workbench-spark {
+  position: absolute;
+  right: 0.8cqw;
+  top: 3.4667cqw;
+  color: white;
+  font-family: "Apple Symbols","Arial Unicode MS",sans-serif;
+  font-size: 5.0667cqw;
+  line-height: 1;
+}
+
+.workbench-spark.workbench-spark--small {
+  right: 5.6cqw;
+  top: 8.1333cqw;
+  font-size: 2.9333cqw;
+}
+
+.workbench-stats {
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+  padding: 0 0.8cqw;
+  background: white;
+  border-radius: 2.8cqw 2.8cqw 0 0;
+}
+
+.workbench-stat {
+  height: 16.8cqw;
+  flex: 1;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.8cqw;
+  position: relative;
+}
+
+.workbench-stat + .workbench-stat:before {
+  content: "";
+  width: 1px;
+  height: 8.5333cqw;
+  position: absolute;
+  left: 0;
+  top: 4.1333cqw;
+  background: #e8ecf3;
+}
+
+.workbench-value {
+  font-weight: 705;
+  font-size: 5.8667cqw;
+  line-height: 1.02;
+  letter-spacing: -0.06cqw;
+}
+
+.workbench-key {
+  gap: 1.3333cqw;
+  color: #5e6b82;
+  font-size: max(11px,3.0667cqw);
+  font-weight: 490;
+  line-height: 1.28;
+}
+
+.workbench-chevron {
+  transform: rotate(-45deg);
+  width: 1.7333cqw;
+  height: 1.7333cqw;
+  margin-right: 0.5333cqw;
+  color: #95a1b5;
+}
+
+.workbench-key .workbench-chevron {
+  width: 1.3333cqw;
+  height: 1.3333cqw;
+  margin-right: 0;
+  color: #8491a7;
+}
+
+.workbench-group {
+  margin: 0;
+  height: 10.5333cqw;
+  font-size: 4.1333cqw;
+  font-weight: 670;
+  letter-spacing: -0.0267cqw;
+  padding: 1.2cqw 0 0 0.6667cqw;
+  box-sizing: border-box;
+  line-height: 1.25;
+}
+
+.workbench-rows {
+  overflow: hidden;
+  background: white;
+  border-radius: 4cqw;
+  box-shadow: 0 0.6667cqw 2.1333cqw #193e7e06;
+}
+
+.workbench-row { gap: 3.0667cqw; padding-left: 3.3333cqw; }
+
+.workbench-content {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 44px;
+  height: 12.8cqw;
+  padding-right: 3.4667cqw;
+  gap: 2.4cqw;
+  position: relative;
+}
+
+.workbench-row + .workbench-row .workbench-content:before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  background: #edf0f6;
+  left: 0;
+  right: 3.2cqw;
+  top: 0;
+}
+
+.workbench-row-title {
+  flex: 1;
+  font-size: max(13px,3.8667cqw);
+  font-weight: 575;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.workbench-hint {
+  font-size: max(11px,3.2cqw);
+  white-space: nowrap;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--detail);
+  font-weight: 450;
+  line-height: 1.3;
+}
+
+.workbench-icon {
+  display: block;
+  flex: none;
+  transform: scale(1.12);
+  height: 8.5333cqw;
+  width: 8.5333cqw;
+  text-align: center;
+  line-height: 8.5333cqw;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 4cqw;
+}
+
+.workbench-icon.workbench-wechat {
+  /* 透明底白色图案在白卡上需要独立的绿色底。 */
+  transform: none;
+  background: #10bd59;
+  color: white;
+  border-radius: 2.2667cqw;
+  box-sizing: border-box;
+  padding: 0.9333cqw;
+  line-height: 6.6667cqw;
+}
+
+.workbench-wechat .media-fallback { color: white; background: transparent; }
+
+.workbench-props, .workbench-bags { transform: none; }
+
+.workbench-hint.tone-danger { color: var(--hot); font-weight: 550; }
+
+.workbench .tone-pending { color: var(--gold); }
+
+.workbench-hint.tone-pending:before {
+  content: "";
+  width: 1.6cqw;
+  height: 1.6cqw;
+  flex: none;
+  border-radius: 50%;
+  background: #ffa825;
+  margin-right: 1.2cqw;
+}
+
+.workbench .tone-processing { color: var(--accent); }
+
+.workbench-row, .workbench-banner { width: 100%; text-align: left; }
+.workbench-row:active, .workbench-stat:active { background: #f2f6ff; }
+
+/* 三屏并排时收紧运营行间距。单屏、窄屏沿用原版工作台尺寸。 */
+@media (min-width:1024px) {
+  #devices:not(:has(.device[hidden])) .device[data-key=bench] { container-type:size; }
+  #devices:not(:has(.device[hidden])) .workbench-group { height:9.2cqw; padding-top:.5cqw; }
+  #devices:not(:has(.device[hidden])) .workbench-content { height:clamp(44px,calc((100cqh - 117cqw) / 8),12.8cqw); }
+}

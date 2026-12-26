@@ -70,7 +70,22 @@ function mockPosterCanvas(sheet) {
 test("三种主题用预览原图转发和保存，隐藏金币、积分流向后不复用上一张图", async t => {
   const sheet = mountPoster(t);
   const { files, shared, saved, canvas } = mockPosterCanvas(sheet);
+  const logo = assetUrl("brand/funbox-logo.png");
+  const downloads = [];
+  let cachedLogo;
+  wx.env = { USER_DATA_PATH: "wxfile://usr" };
+  wx.downloadFile = ({ url, success }) => {
+    downloads.push(url);
+    success({ statusCode: 200, tempFilePath: "wxfile://tmp/logo.png" });
+  };
+  wx.setStorageSync = () => {};
+  wx.getFileSystemManager = () => ({
+    getFileInfo({ success }) { success({ digest: logo.split(".").at(-2) }); },
+    copyFileSync(_, dest) { cachedLogo = dest; },
+    accessSync(file) { assert.equal(file, cachedLogo); },
+  });
   const markup = fs.readFileSync(require.resolve("../components/score-poster-sheet/index.wxml"), "utf8");
+  assert.match(markup, /<fb-asset\b[^>]*src="brand\/funbox-logo.png"[^>]*>[\s\S]*>盒<\/text>/);
   assert.match(markup, /class="poster-image" src="{{previewFile}}"/);
   assert.match(markup, /wx:if="{{model && model.championTitle}}"/);
   assert.match(markup, /aria-label="{{model.mvp \? model.championTitle/);
@@ -93,6 +108,8 @@ test("三种主题用预览原图转发和保存，隐藏金币、积分流向�
     assert.ok(!ctx.text.some(text => /[¥￥]/.test(text)));
     assert.ok(ctx.images.includes(assetUrl("avatars/tulip.jpg")));
     assert.ok(ctx.images.includes(assetUrl("three-card/champion.png")));
+    assert.deepEqual(downloads, [logo]);
+    assert.ok(cachedLogo && ctx.images.includes(cachedLogo));
     assert.equal(files[index].destWidth, 1500);
     assert.equal(files[index].destHeight, sheet.data.model.height * 2);
     const previewFile = sheet.data.previewFile;
@@ -167,6 +184,29 @@ test("通用记分保留本场榜首和原有版式", () => {
   assert.doesNotMatch(ctx.text.join(""), /雀神|赌神/);
 });
 
+test("通用记分首启时品牌图下载超时，仍能用文字标记导出战报", async t => {
+  const sheet = mountPoster(t);
+  const { canvas, files } = mockPosterCanvas(sheet);
+  sheet.properties.room = { gameType: "generic", name: "老友局" };
+  let pending;
+  wx.downloadFile = options => { pending = options; };
+  let expire;
+  const schedule = setTimeout;
+  t.mock.method(global, "setTimeout", (fn, delay, ...args) => {
+    if (delay !== 1500) return schedule(fn, delay, ...args);
+    expire = fn;
+  });
+  sheet.rebuildModel();
+  const file = sheet.posterFile();
+  assert.equal(pending.url, assetUrl("brand/funbox-logo.png"));
+  expire();
+  assert.equal(await file, "wxfile://poster-1.png");
+  assert.ok(canvas.ctx.text.includes("盒"));
+  pending.fail({ errMsg: "timeout" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(files.length, 1);
+});
+
 test("长昵称和大额金币同时出现时保留双方和积分流向", () => {
   const ctx = drawing();
   const amountText = "123456789012.00 金币";
@@ -192,7 +232,7 @@ for (const [gameType, title, tag] of [
     sheet.properties = { visible: true, room, settlementRows, settlementRateText: "1.00 金币" };
     const { canvas, files, shared, saved } = mockPosterCanvas(sheet);
     const loaded = [];
-    sheet.loadCanvasImage = async (_, src) => { loaded.push(src); return null; };
+    wx.downloadFile = ({ url, fail }) => { loaded.push(url); fail({ errMsg: "offline" }); };
     sheet.rebuildModel();
     for (const index of [0, 1, 2]) {
       sheet.selectTheme({ currentTarget: { dataset: { index } } });
@@ -217,7 +257,8 @@ for (const [gameType, title, tag] of [
     await sheet._drawing;
     assert.ok(canvas.ctx.text.includes(title) && canvas.ctx.text.includes("+20 分"));
     assert.doesNotMatch(canvas.ctx.text.join(""), /金币|积分流向/);
-    assert.deepEqual([...new Set(loaded)], ["/assets/icons/funbox-logo.png"]);
+    assert.deepEqual([...new Set(loaded)], [assetUrl("brand/funbox-logo.png")]);
+    assert.ok(canvas.ctx.text.includes("盒"), "冷启动断网时战报仍保留品牌标记");
     await sheet.sharePoster();
     await sheet.savePoster();
     assert.equal(files.length, 4);

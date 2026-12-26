@@ -1,0 +1,110 @@
+<import src="/templates/template-state.wxml" />
+<view wx:if="{{!tplReady}}" class="pending">
+  <template is="template-state" data="{{message:tplMessage}}" />
+  <button class="leave" bindtap="leave">返回</button>
+</view>
+<view wx:if="{{tplReady && tpl}}" class="panda {{quiet ? 'quiet' : ''}}" catchtouchmove="noop">
+  <view class="stage" style="left:{{geo.left}}px;width:{{geo.width}}px">
+    <canvas id="forest" type="2d" class="forest" style="height:{{geo.height}}px;top:{{geo.top}}px" />
+    <view wx:if="{{!loaded}}" class="loading">
+      <text>{{canvasError ? '竹林暂时没能打开' : '正在进入竹林…'}}</text>
+      <button wx:if="{{canvasError}}" class="primary" bindtap="mount">重新加载</button>
+      <button wx:if="{{canvasError}}" bindtap="leave">返回</button>
+    </view>
+    <block wx:if="{{loaded}}">
+      <view wx:if="{{pandaActive}}" class="field" data-area="field" catchtouchstart="touch" catchtouchmove="touch" catchtouchend="touch" catchtouchcancel="touch" />
+      <view wx:else class="field" bindtap="greet" aria-label="和熊猫打招呼" />
+      <view class="nav" style="top:{{geo.nav - 22}}px">
+        <button class="round" bindtap="back" aria-label="返回"><view class="back" /></button>
+        <button class="round" bindtap="showPanel" data-panel="sound" aria-label="{{tpl.sections.sound.title}}">
+          <view class="speaker"><view class="speaker-cone" /><view class="{{music || effects ? 'waves' : 'mute'}}" /></view>
+        </button>
+        <text wx:if="{{pandaActive}}" class="nav-title limit">{{tpl.sections.intro.title}}</text>
+      </view>
+      <scroll-view wx:if="{{!pandaActive && tpl.layout.length > 4}}" class="bulletins" scroll-y style="bottom:{{geo.bottom + 146 * geo.zoom}}px">
+        <block wx:for="{{tpl.layout}}" wx:for-item="item" wx:key="slot">
+          <view wx:if="{{item.type === 'notice'}}" class="ft-notice">{{item.text}}</view>
+        </block>
+      </scroll-view>
+      <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+        <view wx:if="{{region.type === 'intro' && !pandaActive}}" class="dock {{region.skin}}" style="padding-bottom:{{geo.bottom + 8}}px">
+          <view class="sub">
+            <view class="record"><canvas class="art prize" type="2d" id="prize" /><text class="limit">{{region.best}}</text><text class="best">{{best}}</text></view>
+            <button class="help" bindtap="showPanel" data-panel="help"><view class="question">?</view><text class="limit">{{region.rules}}</text></button>
+          </view>
+          <button class="primary start" bindtap="start" hover-class="fb-tap-btn"><view class="triangle" /><text class="limit">{{region.start}}</text></button>
+        </view>
+        <block wx:elif="{{region.type === 'play' && pandaActive}}">
+          <view class="hud {{region.skin}}" style="top:{{geo.hud}}px;transform:scale({{geo.zoom}})">
+            <view class="life {{life < 3 ? 'lost' : ''}}" aria-label="还剩 {{life}} 颗心">
+              <view wx:for="{{[0,1,2]}}" wx:key="*this" class="heart {{item >= life ? 'empty' : ''}}"><view /></view>
+            </view>
+            <view class="score">
+              <text class="star {{landed ? 'rise' : ''}}">★</text>
+              <text class="num {{score >= 1000 ? 'small' : ''}} {{landed ? 'bump' : ''}}">{{score}}</text>分
+            </view>
+            <view class="time {{seconds <= 10 ? 'urgent' : ''}}"><view class="watch"><view /></view><text class="num">{{seconds}}</text>秒</view>
+            <button class="pause" bindtap="showPanel" data-panel="pause" aria-label="{{region.pause}}"><view /></button>
+          </view>
+          <view wx:if="{{combo}}" class="combo" style="top:{{geo.hud + 56 * geo.zoom}}px">
+            <text class="streak">{{combo}}</text><text class="limit">{{region.combo}}</text>
+          </view>
+          <view class="controller {{region.skin}}" style="bottom:{{geo.bottom}}px;transform:scale({{geo.zoom}})">
+            <view class="pad" data-area="pad" catchtouchstart="touch" catchtouchmove="touch" catchtouchend="touch" catchtouchcancel="touch">
+              <button data-key="left" aria-label="向左换边或换竹子" hover-class="none" />
+              <button data-key="up" aria-label="向上爬" hover-class="none" />
+              <button data-key="down" aria-label="向下爬" hover-class="none" />
+              <button data-key="right" aria-label="向右换边或换竹子" hover-class="none" />
+            </view>
+            <button class="attack {{hit ? 'pressed' : ''}} {{!started ? 'guide' : ''}} {{landed ? 'landed' : ''}} {{fired ? 'fired' : ''}}"
+              aria-label="{{region.hit}}" data-area="hit" catchtouchstart="touch" catchtouchmove="touch" catchtouchend="touch" catchtouchcancel="touch" hover-class="none">
+              <view class="face">
+                <view class="paw"><view class="toe" /><view class="palm" /></view>
+                <text class="limit">{{region.hit}}</text>
+              </view>
+            </button>
+          </view>
+        </block>
+        <view wx:elif="{{region.type === 'sound' && sheet === 'sound'}}" class="veil" catchtap="closePanel">
+          <view class="sheet {{region.skin}}" catchtap="noop">
+            <view class="sheet-title"><text class="limit">{{region.title}}</text><button class="close" bindtap="closePanel" aria-label="关闭" /></view>
+            <label class="setting"><text>{{region.music}}</text><switch color="#2d5bff" data-option="music" checked="{{music}}" bindchange="soundChange" /></label>
+            <label class="setting"><text>{{region.effects}}</text><switch color="#2d5bff" data-option="effects" checked="{{effects}}" bindchange="soundChange" /></label>
+          </view>
+        </view>
+        <view wx:elif="{{region.type === 'result' && sheet && sheet !== 'sound'}}" class="veil" catchtap="closePanel">
+          <view class="sheet {{region.skin}}" catchtap="noop">
+            <view class="sheet-title">
+              <text class="limit">{{sheet === 'help' ? tpl.sections.intro.rules : sheet === 'quit' ? '退出本局？' : sheet === 'pause' ? tpl.sections.play.pause : sheet === 'time' ? '时间到' : '本局结束'}}</text>
+              <button wx:if="{{sheet === 'pause'}}" class="details limit" bindtap="showPanel" data-panel="help">{{tpl.sections.intro.rules}}</button>
+              <button wx:if="{{sheet !== 'time' && sheet !== 'loss'}}" class="close" bindtap="closePanel" aria-label="关闭" />
+            </view>
+            <scroll-view wx:if="{{sheet === 'help'}}" class="rules" scroll-y>
+              <view class="rule"><view class="symbol">↔</view><view><text>换边和攀爬</text>点上下键爬一步，按住连续爬。按住时横滑到左键或右键，熊猫会边爬边换竹。滑回中间可以再换一次。</view></view>
+              <view class="rule"><view class="symbol"><view class="dive" /></view><view><text>下滑{{tpl.sections.play.hit}}</text>到瓢虫正上方，向下滑或按「{{tpl.sections.play.hit}}」撞飞它。普通移动时碰到虫子会掉一颗心。</view></view>
+              <view class="rule"><view class="symbol"><canvas type="2d" class="art" id="bug" /></view><view><text>连续得分</text>红瓢虫起步 10 分，金瓢虫得分翻倍。按键外圈的金光消失前再命中，可获得连击加分。</view></view>
+              <view class="rule"><view class="symbol"><canvas type="2d" class="art" id="alarm" /></view><view><text>收集闹钟</text>每局 60 秒，接住一个闹钟加 5 秒。倒计时结束或爱心用完，本局结束。</view></view>
+            </scroll-view>
+            <view wx:else class="result">
+              <canvas class="art mascot" id="mascot" type="2d" />
+              <view><text class="total">{{score}} 分</text>撞飞 {{bounces}} 只瓢虫 · {{tpl.sections.intro.best}} {{score > best ? score : best}}</view>
+            </view>
+            <view class="actions">
+              <button wx:if="{{sheet === 'help'}}" class="primary" bindtap="closePanel">{{previous ? region.home : '我知道了'}}</button>
+              <block wx:elif="{{sheet === 'quit'}}">
+                <button class="danger" bindtap="home">退出本局</button><button class="primary" bindtap="closePanel">{{region.resume}}</button>
+              </block>
+              <block wx:elif="{{sheet === 'pause'}}">
+                <button class="danger" bindtap="showPanel" data-panel="quit">退出</button>
+                <button bindtap="start">重新开始</button><button class="primary" bindtap="closePanel">{{region.resume}}</button>
+              </block>
+              <block wx:else>
+                <button bindtap="home">{{region.home}}</button><button class="primary" bindtap="start">{{region.again}}</button>
+              </block>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+</view>

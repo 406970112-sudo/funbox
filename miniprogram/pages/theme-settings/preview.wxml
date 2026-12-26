@@ -1,0 +1,32 @@
+<view class="tab-page {{isWinter ? 'tab-page-winter' : ''}}" style="{{luluTheme ? 'background-color:' + luluTheme.paper : roleTheme ? 'background-color:' + roleTheme.base : ''}}">
+  <view wx:if="{{previewFailed}}" class="preview-error">
+    <text>页面暂时无法加载</text>
+    <button hover-class="fb-tap-btn" bindtap="watchPreviewEntries">重新加载</button>
+  </view>
+  <scroll-view wx:else class="tab-panel" scroll-y scroll-into-view="top-{{selected}}">
+    <view id="top-{{selected}}"></view>
+    <!-- The preview stays pointer-transparent except for the actors' own catchtap regions. -->
+    <view wx:if="{{luluTheme}}" class="preview-content" aria-hidden="true">
+      <home-panel wx:if="{{selected === 0}}" active="{{true}}" theme-preview="{{true}}" lulu-theme="{{luluTheme}}"
+        theme-class="{{themeClass}}" festival-motion="{{motion}}" />
+      <discover-panel wx:elif="{{selected === 1}}" active="{{true}}" theme-preview="{{true}}" lulu-theme="{{luluTheme}}"
+        theme-class="{{themeClass}}" festival-motion="{{motion}}" />
+      <profile-panel wx:else active="{{true}}" theme-preview="{{true}}" lulu-theme="{{luluTheme}}" theme-summary-label="{{summaryLabel}}"
+        theme-class="{{themeClass}}" festival-motion="{{motion}}" />
+    </view>
+    <view wx:else class="preview-content" capture-catch:tap="ignoreTap" aria-hidden="true">
+      <home-panel wx:if="{{selected === 0}}" active="{{true}}" theme-preview="{{true}}" role-theme="{{roleTheme}}"
+        theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{motion}}" />
+      <discover-panel wx:elif="{{selected === 1}}" active="{{true}}" theme-preview="{{true}}" role-theme="{{roleTheme}}"
+        theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{motion}}" />
+      <profile-panel wx:else active="{{true}}" theme-preview="{{true}}" role-theme="{{roleTheme}}" theme-summary-label="{{summaryLabel}}"
+        theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{motion}}" />
+    </view>
+  </scroll-view>
+  <fb-new-year wx:if="{{themeClass === 'theme-new-year' && motion !== 'off'}}" motion="{{motion}}" />
+  <fb-festival wx:if="{{festivalId && motion !== 'off'}}" theme="{{festivalId}}" motion="{{motion}}" tab="{{selected}}" />
+  <fb-role-weather wx:if="{{roleTheme && !roleTheme.naruto && motion !== 'off'}}" kind="{{roleTheme.key}}" motion="{{motion}}" />
+  <fb-lulu-weather wx:if="{{luluTheme && motion !== 'off'}}" class="lulu-field" theme="{{luluTheme}}" motion="{{motion}}" active="{{true}}" />
+  <fb-snow active="{{isWinter}}" motion="{{motion}}" />
+</view>
+<include src="/custom-tab-bar/index.wxml" />

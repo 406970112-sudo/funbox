@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "game.paws",
+  "blocks": [
+    {
+      "type": "intro",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "喵喵下楼",
+      "start": "开始挑战",
+      "best": "最高纪录"
+    },
+    {
+      "type": "tabs",
+      "density": "comfortable",
+      "tone": "plain",
+      "rules": "玩法",
+      "gear": "道具",
+      "atlas": "场景",
+      "closet": "装扮",
+      "scores": "记录"
+    },
+    {
+      "type": "play",
+      "density": "comfortable",
+      "tone": "plain",
+      "guide": "按住屏幕左侧或右侧移动",
+      "combo": "连击",
+      "floor": "层"
+    },
+    {
+      "type": "sound",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "声音设置",
+      "music": "背景音乐",
+      "ambient": "环境音",
+      "effects": "游戏音效"
+    },
+    {
+      "type": "result",
+      "density": "comfortable",
+      "tone": "plain",
+      "again": "再来一局",
+      "home": "返回首页",
+      "resume": "继续挑战"
+    }
+  ]
+}

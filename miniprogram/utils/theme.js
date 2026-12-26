@@ -2,12 +2,20 @@ const { request } = require("./request");
 const { getInteractionPreferences } = require("./ui-motion");
 const { ACCESS_TOKEN_STORAGE_KEY } = require("../config/index");
 const { FESTIVALS, getFestival } = require("./festivals");
-const { ROLE_THEMES, getRoleTheme } = require("./role-themes");
+const { ROLE_THEMES, NARUTO_THEMES, SEA_THEMES, JUJUTSU_THEMES, getRoleTheme } = require("./role-themes");
+const { LULU_THEMES, getLuluTheme } = require("./lulu-themes");
+const { normalizedThemeItems } = require("./theme-catalog");
 
 const USER_THEME_KEY = "funboxThemePreferenceV1";
 const SERVER_THEME_KEY = "funboxServerDefaultThemeV1";
 
 const USER_CHOICES = ["auto", "default", "winter"];
+const NARUTO_CHOICES = NARUTO_THEMES.map(item => item.id);
+const SEA_CHOICES = SEA_THEMES.map(item => item.id);
+const LULU_CHOICES = LULU_THEMES.map(item => item.id);
+const JUJUTSU_CHOICES = JUJUTSU_THEMES.map(item => item.id);
+const FREE_PERSONAL_CHOICES = [...NARUTO_CHOICES, ...SEA_CHOICES, ...LULU_CHOICES, ...JUJUTSU_CHOICES];
+const allRoles = [...JUJUTSU_THEMES, ...ROLE_THEMES, ...NARUTO_THEMES, ...SEA_THEMES];
 const THEMES = ["default", "winter", "new-year", ...FESTIVALS.map(item => item.id)];
 const ADMIN_CHOICES = ["auto", ...THEMES, ...ROLE_THEMES.map(item => item.id)];
 const THEME_LABELS = {
@@ -16,7 +24,8 @@ const THEME_LABELS = {
   "new-year": "喜羊迎春",
 };
 for (const item of FESTIVALS) THEME_LABELS[item.id] = item.title + " · " + item.name;
-for (const item of ROLE_THEMES) THEME_LABELS[item.id] = item.name + " · " + item.sub;
+for (const item of allRoles) THEME_LABELS[item.id] = item.name + " · " + item.sub;
+for (const item of LULU_THEMES) THEME_LABELS[item.id] = item.name;
 const CHOICE_LABELS = {
   auto: "跟随系统",
   ...THEME_LABELS,
@@ -30,10 +39,16 @@ const THEME_CHOICE_META = {
 
 function buildThemeChoices(ids) {
   return ids.map(id => {
+    const luluTheme = getLuluTheme(id);
+    if (luluTheme) return {
+      id, name: luluTheme.name, sub: luluTheme.sub, src: luluTheme.cover, background: luluTheme.base,
+      luluTheme, icon: luluTheme.icon, ariaLabel: "切换为" + luluTheme.name + "主题",
+    };
     const role = getRoleTheme(id);
     if (role) return {
       id, name: role.name, sub: role.sub, src: role.src, background: role.base,
-      isRole: true, heading: role.heading, icon: role.icon, ariaLabel: "切换为" + THEME_LABELS[id],
+      ...(role.naruto ? { naruto: true, category: role.category, profile: role.profile } : {}),
+      isRole: true, sea: !!role.sea, jujutsu: !!role.jujutsu, heading: role.heading, icon: role.icon, ariaLabel: "切换为" + THEME_LABELS[id],
     };
     const festival = getFestival(id);
     return festival ? {
@@ -54,11 +69,15 @@ for (const { id, colors, light } of FESTIVALS) {
   NAV_BAR_COLORS[id] = { frontColor: light ? "#000000" : "#ffffff", backgroundColor: colors[0], bottom: colors[5] };
 }
 
-for (const role of ROLE_THEMES) {
+for (const role of allRoles) {
   NAV_BAR_COLORS[role.id] = {
     frontColor: role.light ? "#000000" : "#ffffff",
     backgroundColor: role.base, bottom: role.base,
   };
+}
+
+for (const { id, light, base, paper } of LULU_THEMES) {
+  NAV_BAR_COLORS[id] = { frontColor: light ? "#000000" : "#ffffff", backgroundColor: base, bottom: paper };
 }
 
 let serverCache;
@@ -66,6 +85,8 @@ let sessionToken = "";
 let adminId = "";
 let ownerId = "";
 let owned = [];
+let catalogRevision = 0;
+let listings = new Map();
 let trial;
 const TRIAL_MS = 60 * 1000;
 
@@ -90,10 +111,33 @@ function checkThemeTrial() {
   if (sameSession && wx.showToast) wx.showToast({ title: "试用结束，已恢复原主题", icon: "none" });
 }
 
+function endThemeTrial() {
+  if (!trial) return false;
+  const active = trial.token === currentToken() && trial.until > Date.now();
+  clearTrial();
+  notifyListeners();
+  if (active && wx.showToast) wx.showToast({ title: "已恢复原主题", icon: "none" });
+  return active;
+}
+
+// Only visible pages tick. The trial itself still expires independently while hidden.
+function watchTrialSeconds(until, callback) {
+  let timer;
+  function tick() {
+    const remaining = Math.max(0, until - Date.now());
+    if (remaining) timer = setTimeout(tick, remaining % 1000 || 1000);
+    callback(Math.ceil(remaining / 1000));
+  }
+  tick();
+  return () => {
+    if (timer != null) clearTimeout(timer);
+  };
+}
+
 function startThemeTrial(id) {
   const token = currentToken();
   if (sessionToken !== token) resetThemeAccess();
-  if (!ADMIN_CHOICES.includes(id) || getThemeChoices().includes(id)) return false;
+  if (!ADMIN_CHOICES.includes(id) || getThemeChoices().includes(id) || listings.get(id)?.enabled === false) return false;
   if (trial && trial.id === id && trial.until > Date.now()) return false;
   clearTrial();
   trial = { id, token, until: Date.now() + TRIAL_MS };
@@ -108,7 +152,21 @@ function clearAccess() {
   owned = [];
 }
 function accessKey() {
-  return [adminId, ownerId, ...owned].join("|");
+  return [catalogRevision, adminId, ownerId, ...owned].join("|");
+}
+
+function getThemeListing(id) {
+  return listings.get(id);
+}
+
+// The store, appearance picker and admin publication can arrive in either
+// order. Never let an older response reinstate a stale offer or trial.
+function syncThemeCatalog(catalog, notify = true) {
+  if (!Number.isInteger(catalog?.revision) || catalog.revision <= catalogRevision || !Array.isArray(catalog.items)) return;
+  listings = new Map(normalizedThemeItems(catalog).map(item => [item.id, item]));
+  catalogRevision = catalog.revision;
+  if (trial && listings.get(trial.id)?.enabled === false) clearTrial();
+  if (notify) notifyListeners();
 }
 
 function currentToken() {
@@ -125,9 +183,13 @@ function canChooseFestivals() {
   return Boolean(adminId && sessionToken && currentToken() === sessionToken);
 }
 
+function getOwnedThemeIds() {
+  return ownerId && sessionToken && sessionToken === currentToken() ? owned.slice() : [];
+}
+
 function getThemeChoices() {
-  if (canChooseFestivals()) return ADMIN_CHOICES;
-  return ownerId && sessionToken && sessionToken === currentToken() ? [...USER_CHOICES, ...owned] : USER_CHOICES;
+  if (canChooseFestivals()) return [...ADMIN_CHOICES, ...FREE_PERSONAL_CHOICES];
+  return [...USER_CHOICES, ...FREE_PERSONAL_CHOICES, ...getOwnedThemeIds()];
 }
 
 function preferenceKey() {
@@ -144,9 +206,9 @@ function normalizeTheme(value) {
   return THEMES.includes(value) ? value : "default";
 }
 
-// Local role previews can style the native bar, but never become server defaults.
+// Local themes can style the native bar, but never become server defaults.
 function navigationTheme(value) {
-  return getRoleTheme(value) ? value : normalizeTheme(value);
+  return getRoleTheme(value) || getLuluTheme(value) ? value : normalizeTheme(value);
 }
 
 function normalizeUserChoice(value) {
@@ -276,6 +338,7 @@ function refreshServerTheme(options = {}) {
         ? ADMIN_CHOICES.filter(id => !USER_CHOICES.includes(id) && response.ownedThemeIds.includes(id)) : [];
       const before = getServerTheme();
       if (valid) {
+        syncThemeCatalog(response.themeCatalog, false);
         lastRefreshedAt = Date.now();
         if (incoming.revision >= before.revision || !before.revision) setServerThemeCache(incoming);
       }
@@ -304,12 +367,20 @@ function resolveTheme(userChoice = getUserThemeChoice(), serverTheme = getServer
   return describeTheme(normalizeUserChoice(userChoice), serverTheme);
 }
 
-function describeTheme(normalizedChoice, serverTheme, trialId = "") {
+// Build a local visual snapshot without granting access or starting a trial.
+function getThemePreview(id) {
+  const available = ADMIN_CHOICES.includes(id) || FREE_PERSONAL_CHOICES.includes(id);
+  return describeTheme(available ? id : "auto", getServerTheme());
+}
+
+function describeTheme(normalizedChoice, serverTheme, activeTrial) {
+  const trialId = activeTrial?.id || "";
   const normalizedServer = normalizeServerTheme(serverTheme);
   const serverDefault = normalizedServer.defaultTheme;
   const effectiveTheme = trialId || (normalizedChoice === "auto" ? serverDefault : normalizedChoice);
   const isWinter = effectiveTheme === "winter";
   const roleTheme = getRoleTheme(effectiveTheme) || null;
+  const luluTheme = getLuluTheme(effectiveTheme) || null;
   const festival = getFestival(effectiveTheme);
   const themeLabel = THEME_LABELS[effectiveTheme];
   const serverLabel = THEME_LABELS[serverDefault];
@@ -320,9 +391,11 @@ function describeTheme(normalizedChoice, serverTheme, trialId = "") {
   return {
     userChoice: normalizedChoice,
     trialId,
+    trialUntil: activeTrial?.until || 0,
     canChooseFestivals: canChooseFestivals(),
     roleTheme,
-    accentColor: roleTheme ? roleTheme.accent : festival ? festival.colors[2] : effectiveTheme === "new-year" ? "#cc3025" : "#2d5bff",
+    luluTheme,
+    accentColor: luluTheme ? luluTheme.accent : roleTheme ? roleTheme.accent : festival ? festival.colors[2] : effectiveTheme === "new-year" ? "#cc3025" : "#2d5bff",
     festivalId: festival ? festival.id : "",
     festivalStyle: festival ? festival.style : "",
     serverDefault,
@@ -338,8 +411,8 @@ function describeTheme(normalizedChoice, serverTheme, trialId = "") {
 }
 
 function getThemeState() {
-  const trialId = trial && trial.token === currentToken() && trial.until > Date.now() ? trial.id : "";
-  return describeTheme(getUserThemeChoice(), getServerTheme(), trialId);
+  const activeTrial = trial && trial.token === currentToken() && trial.until > Date.now() ? trial : null;
+  return describeTheme(getUserThemeChoice(), getServerTheme(), activeTrial);
 }
 
 function notifyListeners() {
@@ -425,6 +498,7 @@ function getInitialPageThemeData() {
     themeClass: state.themeClass,
     accentColor: state.accentColor,
     roleTheme: state.roleTheme,
+    luluTheme: state.luluTheme,
     festivalId: state.festivalId,
     festivalStyle: state.festivalStyle,
     isWinter: state.isWinter,
@@ -440,6 +514,7 @@ function applyThemeToPageData(page, state, prefs = getInteractionPreferences()) 
     themeClass: state.themeClass,
     accentColor: state.accentColor,
     roleTheme: state.roleTheme,
+    luluTheme: state.luluTheme,
     festivalId: state.festivalId,
     festivalStyle: state.festivalStyle,
     isWinter: state.isWinter,
@@ -488,6 +563,7 @@ function bindPageTheme(page, options = {}) {
       applyThemeToPageData(page, state, getInteractionPreferences());
       if (syncNav) syncPageNavTheme(page, state.effectiveTheme, { animate: false });
       if (typeof tabIndex === "number") syncPageTabBar(page, tabIndex, state);
+      if (typeof onChange === "function") onChange(state);
       if (refresh) refreshServerTheme({ minIntervalMs: THEME_REFRESH_TTL_MS });
     },
     hide() {
@@ -503,6 +579,8 @@ function bindPageTheme(page, options = {}) {
 function resetThemeMemoryForTest() {
   clearTrial();
   clearAccess();
+  listings = new Map();
+  catalogRevision = 0;
   sessionToken = "";
   serverCache = undefined;
   inflightRefresh = null;
@@ -515,12 +593,22 @@ module.exports = {
   SERVER_THEME_KEY,
   THEMES,
   USER_CHOICES,
+  NARUTO_CHOICES,
+  SEA_CHOICES,
+  LULU_CHOICES,
+  JUJUTSU_CHOICES,
+  FREE_PERSONAL_CHOICES,
+  getOwnedThemeIds,
+  getThemeListing,
+  syncThemeCatalog,
   getThemeChoices,
   buildThemeChoices,
   THEME_LABELS,
   CHOICE_LABELS,
   getUserThemeChoice,
   startThemeTrial,
+  endThemeTrial,
+  watchTrialSeconds,
   checkThemeTrial,
   setUserThemeChoice,
   getServerTheme,
@@ -528,6 +616,7 @@ module.exports = {
   refreshServerTheme,
   normalizeTheme,
   resolveTheme,
+  getThemePreview,
   getThemeState,
   getInitialPageThemeData,
   watchTheme,

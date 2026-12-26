@@ -18,7 +18,24 @@ for (const [id, name, tag] of extra) {
   brief.push(name.length > 4 ? name.slice(-3) : name);
   tags.push(tag);
 }
-const atlas = n => n < 48 ? "atlas-" + "abcd"[Math.floor(n/12)] : n < 56 ? "props-icons" : "friends";
+const atlas = n => n >= 60 ? "atlas-" + "efg"[Math.floor((n-60)/12)] :
+  n < 48 ? "atlas-" + "abcd"[Math.floor(n/12)] : n < 56 ? "props-icons" : "friends";
+const sceneDefaults = {
+  threeCard: ["heart","hurry","slipper","tomato","rose","egg"],
+  holdem: ["buoy","rod","director","shades","magnet","counter"],
+  sangong: ["wash","magnet","shades","bricks","counter","bowl"],
+  sichuan: ["clothes","wind","hotpot","pig","match","flower"],
+  gomoku: ["salute","fan","seal","scroll"],
+  xiangqi: ["apprentice","guard","shoe","bulb","book","tap"],
+};
+function gameKey(page, board) {
+  const route = page.route || "";
+  if (board) return route.includes("/xiangqi/") ? "xiangqi" : "gomoku";
+  if (route.includes("/sichuan/")) return "sichuan";
+  if (route.includes("/sangong/")) return "sangong";
+  return page.data.holdem || route.includes("/holdem/") ? "holdem" : "threeCard";
+}
+const sceneCategory = (game, board) => board ? "棋局" : game==="sichuan" ? "麻将" : "牌桌";
 const key = "funbox.tableProps.prefs.v1";
 const presets = [
   ["默认组合", 11, 10, 0, 2, 3, 6], ["友好互动", 11, 9, 2, 6, 1, 8],
@@ -40,35 +57,62 @@ function caption(id, name) {
 function item(id) {
   const n = ids.indexOf(id);
   if (n < 0) return { id, n };
-  const art = n < 12 ? 48+n : n-12;
+  // 旧图集尾部的七格用于动画，首批八款和四张聊天贴纸占用 48 到 59。
+  const art = n < 12 ? 48+n : n < 53 ? n-12 : 60+(n-53);
   const sticker = stickers[n-8] || 0;
   const cell = sticker ? (n-8)*4+(n===8?1:2) : n < 8 ? n : art%12;
   const x = cell%4, y = Math.floor(cell/4), rows = sticker ? 4 : n < 8 ? 2 : 3;
   return { id, name:names[n], brief:brief[n], line:responses[n]||extra[n-12]?.[3], tag:tags[n], n, art, sticker, label:"免费", src:atlas(art),
-    pos:"left:"+(-100*x)+"%;top:"+(-100*y)+"%;height:"+rows*100+"%;",
+    context:extra[n-12]?.[4] || "", pos:"left:"+(-100*x)+"%;top:"+(-100*y)+"%;height:"+rows*100+"%;",
     fallback:"left:"+x*25+"%;top:"+(100*y/rows)+"%;height:"+(100/rows)+"%;" };
 }
-function choices(cat, board) {
+function choices(cat, board, game) {
   const list = (cat?.props || []).filter(p => p.enabled !== false && ids.includes(p.id) && !stickers[ids.indexOf(p.id)-8]).map(p => {
     const owned = !!cat.ownedProps?.includes(p.id), locked = !!p.unlockPrice && !owned;
     return { ...item(p.id), ...p, owned, locked, label: locked ? p.unlockPrice + " 积分解锁" : p.usePrice ? p.usePrice + " 积分" : "免费" };
   });
-  return board ? list : list.concat(ids.slice(8,12).map(item));
+  if (!board) list.push(...ids.slice(8,12).map(item));
+  if (!game || game === "threeCard") return list;
+  if (game === "gomoku") {
+    // 保持棋局常用的七款插画在首屏，其余项仍按目录顺序排列。
+    const rank = p => (p.tag==="棋局" ? 1 : 0) + (p.art<60 ? 2 : 0);
+    return list.sort((a,b)=>rank(b)-rank(a));
+  }
+  // 同一优先级沿用后台排序，管理端和商城不传游戏，直接使用原顺序。
+  const category = sceneCategory(game, board);
+  const priority = p => (p.tag===category ? 4 : 0) + (p.art>=60 ? 2 : 0) + (p.id==="tap" ? 1 : 0);
+  return list.sort((a,b)=>priority(b)-priority(a));
 }
-function combinations(list, board) {
+function recipeFor(r,board) {
+  return board && r.from==="tea" ? {...r,from:"gongfu"} : r;
+}
+// 雨伞、碰杯分别能回敬两种首件。旧服务端只支持前八组，无首件字段时兼容其回执。
+function replyRecipe(m,board) {
+  if (!m.propReplyTo) return null;
+  const useGongfu = board || m.propReplyFrom==="gongfu";
+  for (const recipe of recipes) {
+    if (recipe.to !== m.propId) continue;
+    const r = recipeFor(recipe, useGongfu);
+    if (!m.propReplyFrom || r.from===m.propReplyFrom) return r;
+  }
+}
+function combinations(list, board, game) {
   const byID = new Map(list.map(p => [p.id, p]));
   // 棋局没有聊天贴纸，只在玫瑰回敬中允许免费比心。
   if (board) byID.set("heart",item("heart"));
-  return recipes.filter(r=>byID.has(r.from) && byID.has(r.to))
+  const order = game==="threeCard" || game==="gomoku" ? recipes : recipes.slice(8).concat(recipes.slice(0,8));
+  return order.map(r=>recipeFor(r,board))
+    .filter(r=>byID.has(r.from) && byID.has(r.to))
     .map(r=>({ ...r, first:byID.get(r.from), counter:byID.get(r.to) }));
 }
 function filter(list, tab, balance) {
+  if (tab === "新品") return list.filter(p=>p.art>=60);
   if (tab === "可用") return list.filter(p => !p.locked && (p.usePrice || 0) <= balance);
   if (tab === "免费") return list.filter(p => !p.locked && !p.usePrice);
   return tab === "全部" ? list : list.filter(p => p.tag === tab);
 }
 function tabs(list, board) {
-  const categories = ["全部","免费","友好","搞怪",...(board ? ["棋局","牌桌"] : ["牌桌","棋局"])];
+  const categories = ["全部","免费","友好","搞怪",...(board ? ["棋局","牌桌"] : ["牌桌","棋局"]),"新品","麻将"];
   return categories.filter(tab => tab === "全部" || filter(list, tab).length);
 }
 function price(p) { return p.locked ? p.unlockPrice : p.usePrice || 0; }
@@ -98,13 +142,21 @@ function pick(list, order) {
   const items = Array.isArray(order) ? [...new Set(order)].map(id => list.find(p => p.id === id)).filter(Boolean) : [];
   return items.slice(0,6);
 }
-function options(list, board) {
+function options(list, board, game, freeOnly = false) {
   if (list.some(p=>p.n>=12)) {
+    const classic = board ? sceneDefaults.gomoku : sceneDefaults.threeCard;
+    const scene = sceneDefaults[game] || [];
+    const free = filter(list,"免费");
+    const base = pick(list,scene).length ? scene : classic;
+    // 只调整未自定义的首次推荐。下架或尚未解锁时，用可直接发送的道具补位。
+    const available = freeOnly ? free : list.filter(p=>!p.locked);
+    const initial = freeOnly ? ["heart","hurry","clap","tea","handshake","salute"] : base;
+    const defaults = pick(available, initial.concat(available.map(p=>p.id))).slice(0,initial.length);
     const orders = [
-      board ? ["salute","fan","seal","scroll"] : ["heart","hurry","slipper","pan","award","egg"],
+      defaults.length ? defaults.map(p=>p.id) : base,
       ["clap","rose","boba","hug","koi","cheers"],
       ["slipper","pan","storm","egg","tomato","glove"],
-      filter(list,"免费").map(p=>p.id),
+      free.map(p=>p.id),
     ];
     return orders.map((order,i)=>({ name:presets[i][0], ids:pick(list,order).map(p=>p.id) })).filter(p=>p.ids.length);
   }
@@ -132,6 +184,12 @@ function errorText(e, balance) {
   })[e.code] || "互动未完成，请稍后重试";
 }
 
+function soundFor(p) {
+  if (p.sticker) return ["chicken","cappuccino","cheers","rose"][p.n-8];
+  if (p.art<60) return p.id;
+  if (p.id==="hotpot" || p.id==="tap") return "cheers";
+  return ["buoy","basin","wash","extinguisher"].includes(p.id) ? "splash" : "throw";
+}
 class PropAudio {
   async play(id, gain) {
     if (!wx.createInnerAudioContext || !gain()) return;
@@ -153,10 +211,10 @@ class PropAudio {
 function priority(g, board, mine, now) {
   const h = g?.hand;
   const blocked = board ? !g?.code || g.phase !== "playing" || !!g.offer :
-    !g || !!(g.viewer || g.final || g.rematch || h?.vote || h?.turn < 0 || g.me < 0);
-  const deadline = board ? (g?.seconds ? g.startedAt + g.seconds * 1000 : 0) : h?.deadline;
+    !g || !!(g.viewer || g.final || g.match?.done || g.table?.done || g.rematch || h?.vote || h?.turn < 0 || g.me < 0);
+  const deadline = board ? (g?.seconds ? g.startedAt + g.seconds * 1000 : 0) : g?.table?.deadline || h?.deadline;
   const urgent = !!(mine && deadline && deadline - now <= 5000);
-  return { blocked, mine: mine && (board || !g?.match || urgent), urgent };
+  return { blocked, mine:!!mine, urgent };
 }
 function stage(page) {
   const component = page.selectComponent?.("#propStage");
@@ -210,6 +268,7 @@ const methods = {
   },
   propSetting(e) {
     if (e.currentTarget.dataset.prop === "muted") return stage(this)?.mute(e.detail.value);
+    if (e.currentTarget.dataset.prop === "fast") return stage(this)?.speed(e);
     const patch = { [e.currentTarget.dataset.prop]: !!e.detail.value };
     const next = prefs(patch);
     this.setData({ propPrefs: next });
@@ -229,4 +288,4 @@ function ledger(e) {
   const text = { unlock:"解锁道具", use:"互动道具", refund:"道具积分退回" };
   return (text[e.propKind] || "道具") + " · " + (names[ids.indexOf(e.propId)] || e.propId);
 }
-module.exports = { atlas, recipes, combinations, ledger, ids, names, item, caption, stickers, options, pick, reorder, choices, filter, tabs, price, payment, prefs, catalog, unlock, toast, errorText, PropAudio, priority, methods, stage, getInteractionPreferences };
+module.exports = { atlas, recipes, combinations, recipeFor, replyRecipe, gameKey, ledger, ids, names, item, caption, stickers, options, pick, reorder, choices, filter, tabs, price, payment, prefs, catalog, unlock, toast, errorText, soundFor, PropAudio, priority, methods, stage, getInteractionPreferences };

@@ -1,1 +1,3 @@
 @import "./shared.wxss";
+
+.relation-list { max-height: 60vh; }

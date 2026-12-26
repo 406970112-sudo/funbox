@@ -1,5 +1,5 @@
-const { dealDelay, dealDuration, chipLanding } = require("../table/effects");
-const { nextSeat } = require("../table/view");
+const { chipLanding } = require("../table/effects");
+const { dealDelay, dealDuration, dealFlight, dealOrder } = require("./dealing");
 const { getInteractionPreferences } = require("../../../utils/ui-motion");
 const { revealPlan } = require("./light");
 const { stakeMarkers } = require("./chips");
@@ -7,17 +7,6 @@ const { stakeMarkers } = require("./chips");
 // 弱网时至少给三圈发牌留出这些时间，不足时直接恢复押注落点。
 const minDealMs = 1050;
 const effectData = { dealFx: null, showcase: null, stakes: [] };
-
-// 第 1 张发给庄家。座位是服务端编号，不随自己的屏幕位置改变。
-function dealOrder(count, dealer) {
-  const order = [];
-  let seat = dealer;
-  for (let j = 0; j < count * 3; j++) {
-    order.push({ j, seat, slot: Math.floor(j / count) });
-    seat = nextSeat(seat, count);
-  }
-  return order;
-}
 
 function measuredTargets({ count, dealer, me }, [board, seats, backs, own]) {
   if (
@@ -135,7 +124,7 @@ function layoutDeal(page, run, boxes) {
       j,
       slot,
       seat,
-      style: `--tx:${tx};--ty:${ty};--end:${end};--wait:${dealDelay(count, j)}ms;--flight:390ms;--angle:${(slot - 1) * 15}deg;z-index:${slot === 1 ? 3 : 2}`,
+      style: `--tx:${tx};--ty:${ty};--end:${end};--wait:${dealDelay(count, j)}ms;--flight:${dealFlight(slot)}ms;--angle:${(slot - 1) * 15}deg;z-index:${slot === 1 ? 3 : 2}`,
     };
   });
   // 仅初次布置抵消网络和布局耗时。旋转屏幕不重启发牌动画。
@@ -187,15 +176,18 @@ const effectMethods = {
   measureStakes() {
     if (this.data.mode === "table" && !this.data.done) measureTable(this);
   },
-  playDeal({ count, dealer, me, name, quiet = false, lag = 0, lead = 0 }, done) {
+  playDeal({ count, dealer, me, name, quiet = false, lag = 0, lead = 0, windowMs }, done) {
     clear(this);
-    const windowMs = dealDuration(count);
+    const timeline = dealDuration(count);
+    if (!(windowMs > 0)) windowMs = timeline;
     const elapsed = Math.min(windowMs, Math.max(0, lag));
     const reduced = quiet || getInteractionPreferences().motion !== "full";
     // 不改服务器亮牌时间。最后一批筹码落稳再出牌，音效、圈数和飞牌共同使用剩余时间。
     const wait = reduced ? 0 : Math.min(lead, Math.max(0, windowMs - elapsed - minDealMs));
+    // 旧局沿用已下发的起止时间。重连追帧，只有等筹码落稳时才压缩剩余三圈。
     const duration = windowMs - elapsed - wait;
-    const pace = wait ? duration / windowMs : 1;
+    const deckDuration = wait ? duration : windowMs;
+    const pace = deckDuration / timeline;
     const offset = wait ? -wait : elapsed;
     const run = (this._sgFx = {
       key: "dealFx",
@@ -228,7 +220,7 @@ const effectMethods = {
     this.setData(
       {
         showcase: null,
-        dealFx: { name, quiet: reduced, placing: !!wait, duration: windowMs * pace, circle, cards: [] },
+        dealFx: { name, quiet: reduced, placing: !!wait, duration, deckDuration, circle, cards: [] },
       },
       () => {
         if (this._sgFx !== run) return;

@@ -1,29 +1,31 @@
 <view wx:if="{{kind === 'weather' && items.length}}" class="weather {{paused ? 'paused' : ''}}" aria-hidden="true">
   <view wx:for="{{items}}" wx:key="id" class="flight" style="{{item.style}}">
-    <image class="mote" mode="aspectFit" src="{{item.src}}" />
+    <fb-asset class="mote" mode="aspectFit" src="{{item.src}}" fallback="" />
   </view>
 </view>
 <view wx:elif="{{kind === 'badge'}}" class="festival-badge {{tab === 1 ? 'festival-caption' : ''}}">
-  <image wx:if="{{tab !== 1}}" class="emblem" mode="aspectFit" src="/assets/festivals/badge/{{theme}}.png" aria-hidden="true" />
+  <fb-asset wx:if="{{tab !== 1}}" class="emblem" mode="aspectFit" src="festival-badge/{{theme}}.png" aria-hidden="true" fallback="" />
   <text>{{title}}</text>
 </view>
 <view wx:elif="{{kind === 'header'}}" class="sky theme-{{theme}} {{motion}} {{paused ? 'paused' : ''}}" aria-hidden="true">
   <view class="mark {{tab === 1 ? 'wide' : 'compact'}}">
-    <image class="banner" mode="scaleToFill" src="/assets/festivals/header/{{theme}}.png" />
+    <fb-asset class="banner" mode="scaleToFill" src="festival-header/{{theme}}.png" fallback="" />
   </view>
-  <image wx:if="{{theme === 'mid-autumn' && tab === 1}}" class="sky-lantern" mode="aspectFit" src="/assets/festivals/weather/mid-autumn-1.png" />
+  <fb-asset wx:if="{{theme === 'mid-autumn' && tab === 1}}" class="sky-lantern" mode="aspectFit" src="festival-weather/mid-autumn-1.png" fallback="" />
 </view>
 <view wx:elif="{{kind === 'scene'}}" class="stage theme-{{theme}} {{playing ? 'playing' : ''}} {{motion}} {{paused ? 'paused' : ''}}">
   <view wx:if="{{theme === 'mid-autumn'}}" class="moon" />
   <view class="hero">
-    <image class="portrait" mode="aspectFit" src="/assets/festivals/{{theme}}.png" aria-hidden="true" />
+    <fb-asset class="portrait" mode="aspectFit" src="festivals/{{theme}}.png" aria-hidden="true" fallback="">
+      <view wx:if="{{theme === 'dragon-boat'}}" class="boat-hull" />
+    </fb-asset>
     <block wx:if="{{theme === 'dragon-boat'}}">
       <view class="oar stern" />
       <view class="oar" />
       <view class="oar bow" />
     </block>
   </view>
-  <image class="detail" mode="aspectFit" src="/assets/festivals/weather/{{theme}}-0.png" aria-hidden="true" />
-  <image class="accent" mode="aspectFit" src="{{accent}}" aria-hidden="true" />
+  <fb-asset class="detail" mode="aspectFit" src="festival-weather/{{theme}}-0.png" aria-hidden="true" fallback="" />
+  <fb-asset class="accent" mode="aspectFit" src="{{accent}}" aria-hidden="true" fallback="" />
   <view wx:if="{{motion !== 'off'}}" class="play" bindtap="play" role="button" aria-label="{{action}}" />
 </view>

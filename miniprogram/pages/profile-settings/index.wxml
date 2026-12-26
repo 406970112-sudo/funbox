@@ -7,7 +7,7 @@
     <block wx:elif="{{region.type === 'identity'}}">
       <view class="settings-header{{region.skin}}">
         <view class="fb-brand-lockup">
-          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset class="fb-brand-icon" src="brand/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
           <text class="fb-brand">{{region.brand}}</text>
         </view>
         <text class="settings-title">{{region.title}}<text class="title-accent">{{region.accent}}</text></text>

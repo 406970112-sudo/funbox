@@ -1,0 +1,80 @@
+<block wx:if="{{sheet === 'rules'}}">
+  <view class="heading">怎么玩</view>
+  <view class="segments row">
+    <button wx:for="{{['操作与机关','道具与奖励']}}" wx:key="*this" class="{{index === rule ? 'current' : ''}}" bindtap="act" data-go="rule" data-id="{{index}}">{{item}}</button>
+  </view>
+  <block wx:if="{{!rule}}">
+    <view class="intro">按住屏幕左侧或右侧移动，走到边缘自动下落。抵达第 100 层通关。</view>
+    <view class="grid">
+      <view class="tile mechanism" wx:for="{{obstacles}}" wx:key="icon">
+        <fb-asset class="board" src="{{icons[item.icon]}}">{{item.name}}</fb-asset>
+        <view>{{item.name}}</view><view class="sub">{{item.hint}}</view>
+      </view>
+    </view>
+    <view class="note">碰到顶部尖刺扣 2 颗心。爱心耗尽或跌出画面，挑战结束。</view>
+  </block>
+  <block wx:else>
+    <view class="intro">开局可免费带一件道具。落到有道具的平台就能获得，重复拾取会刷新时长。</view>
+    <view wx:for="{{gear}}" wx:key="id" class="line row">
+      <fb-asset class="badge" src="{{icons[item.icon]}}">{{item.name[0]}}</fb-asset>
+      <text>{{item.name}}</text><text class="sub">{{item.hint}}</text>
+    </view>
+    <view class="line row"><fb-asset class="badge" src="{{icons.coin}}">币</fb-asset><text>无伤连击</text><text class="sub">每连下 5 层多得 3 金币</text></view>
+    <view class="line row"><fb-asset class="badge" src="{{icons.chest}}">奖</fb-asset><text>十层宝箱</text><text class="sub">落在宝箱层，三选一</text></view>
+  </block>
+  <button class="action primary" bindtap="act" data-go="{{pawsActive?'dismiss':rule?'gear':'start'}}">{{pawsActive?'知道了':rule?'选择开局道具':tpl.sections.intro.start}}</button>
+</block>
+<block wx:elif="{{sheet === 'gear' || sheet === 'chest'}}">
+  <view class="heading">{{sheet === 'chest'?hud.level+' 层宝箱':'开局道具'}}</view>
+  <view wx:if="{{sheet === 'chest'}}" class="postcard">
+    <fb-asset class="wall" src="{{icons['card'+nextScene]}}" mode="aspectFill"/>
+    <view class="caption">下一站 · {{scenes[nextScene].name}}</view>
+  </view>
+  <view class="hint">{{sheet === 'chest'?'选一件带走，倒计时已暂停':'免费携带一件，每局出发时生效'}}</view>
+  <button wx:for="{{sheet === 'gear' ? gear : picks}}" wx:key="id" class="choice tile row {{sheet === 'gear' && selection === item.id?'selected':''}}" data-go="{{sheet === 'gear'?'item':'claim'}}" data-id="{{item.id}}" bindtap="act">
+    <fb-asset class="badge" src="{{icons[item.icon]}}">{{item.name[0]}}</fb-asset>
+    <view class="grow"><view>{{item.name}}<text wx:if="{{item.refresh}}" class="tag">刷新时长</text></view><view class="sub">{{item.hint}}</view></view>
+    <view wx:if="{{sheet === 'gear'}}" class="pick">{{selection === item.id ? '✓' : ''}}</view>
+    <view wx:else class="chevron"/>
+  </button>
+  <button wx:if="{{sheet === 'gear'}}" class="action primary" data-go="pack" bindtap="act">带上出发</button>
+</block>
+<block wx:elif="{{sheet === 'atlas'}}">
+  <view class="heading">选择场景</view>
+  <view class="hint">{{pawsActive?'切换场景不会改变当前层数':'从喜欢的场景出发，每 10 层换一次景'}}</view>
+  <view class="grid">
+    <button class="tile place-card {{scene === index ? 'selected' : ''}}" wx:for="{{scenes}}" wx:key="id" bindtap="act" data-go="place" data-id="{{index}}">
+      <fb-asset class="card-art" src="{{icons['card'+index]}}" mode="aspectFill">{{index+1}}</fb-asset>
+      <view>{{item.name}}</view>
+      <view wx:if="{{scene === index}}" class="check">✓</view>
+    </button>
+  </view>
+</block>
+<block wx:elif="{{sheet === 'closet'}}">
+  <view class="heading">猫咪衣橱</view>
+  <view class="hint row">我的金币 <fb-asset class="icon" src="{{icons.coin}}">币</fb-asset>{{profile.wallet}}</view>
+  <view class="fitting" style="background:{{outfits[lookId].sky}}">
+    <fb-asset class="cloud cloud-a" src="{{icons.cloud}}"/><fb-asset class="cloud cloud-b" src="{{icons.cloud}}"/>
+    <fb-asset class="spark spark-a" src="{{icons.star}}"/><fb-asset class="spark spark-b" src="{{icons.star}}"/>
+    <fb-asset class="model" src="{{icons['mini'+lookId]}}">{{outfits[lookId].name}}</fb-asset>
+  </view>
+  <view class="row costumes">
+    <button wx:for="{{outfits}}" wx:key="id" class="tile outfit {{lookId === index?'selected':''}}" bindtap="act" data-go="look" data-id="{{index}}">
+      <fb-asset class="mini" src="{{icons['mini'+index]}}" style="background:{{item.sky}}">喵</fb-asset>
+      <view>{{item.name}}</view>
+      <view wx:if="{{profile.owned[index]}}" class="status">{{profile.look === index?'已穿戴':item.cost?'已拥有':'免费'}}</view>
+      <view wx:else class="row status"><fb-asset class="icon" src="{{icons.coin}}">币</fb-asset>{{item.cost}}</view>
+    </button>
+  </view>
+  <button class="action primary" disabled="{{locked}}" bindtap="act" data-go="wear">{{wearText}}</button>
+</block>
+<block wx:elif="{{sheet === 'scores'}}">
+  <view class="heading">挑战记录</view>
+  <view class="tally row"><fb-asset class="medal" src="{{icons.cup}}">冠</fb-asset><text>{{profile.best}}</text>{{tpl.sections.play.floor}}</view>
+  <view class="hint">{{records.length ? tpl.sections.intro.best : '完成一局后，就能看到挑战记录'}}</view>
+  <view wx:for="{{records}}" wx:key="id" class="line record row">
+    <view class="sub">{{index ? index+' 局前':'最近一局'}}</view><view>{{item.level}} {{tpl.sections.play.floor}}</view>
+    <view class="row"><fb-asset class="icon" src="{{icons.coin}}">币</fb-asset>{{item.coins}}</view><view class="sub">{{item.time}}</view>
+  </view>
+  <button class="action primary" data-go="start" bindtap="act">{{tpl.sections.intro.start}}</button>
+</block>

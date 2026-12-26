@@ -269,7 +269,7 @@ test("profile has one row of editable shortcuts, with feedback and legal links i
   });
   assert.equal(records.quickRecords[0].icon, art);
   assert.equal(records.quickRecords[0].title, "最近战绩");
-  const image = fs.readFileSync(path.resolve(__dirname, "../assets", art));
+  const image = fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")(art));
   assert.equal(require("node:crypto").createHash("sha1").update(image).digest("hex"), require("../config/asset-seed")[art]);
   const { data } = require("pngjs").PNG.sync.read(image);
   assert.ok(data.some((r, i) => i % 4 === 0 && r < 100 && data[i + 2] > 180 && data[i + 3] > 200));
@@ -284,6 +284,25 @@ test("the compact points entry shares profile card skins and theme colors", () =
   assert.match(styles, /\.points-star\s*\{[^}]*var\(--fb-primary\)/);
   assert.match(styles, /\.points-go\s*\{[^}]*var\(--fb-primary\)/);
   assert.match(styles, /\.profile-page\.role-skin\s*\{[^}]*--fb-primary: var\(--role-accent\)/);
+});
+
+test("profile lists appearance first, with the motion summary on its own interaction row", () => {
+  const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
+  const rows = template.split("服务与支持")[1].split('class="service-row"');
+  assert.match(rows[1], /bindtap="openThemeSettings"[\s\S]*外观主题[\s\S]*{{themeSummaryLabel}}/);
+  assert.doesNotMatch(rows[1], /motionLabel/);
+  assert.match(rows[2], /bindtap="openInteractions"[\s\S]*交互偏好[\s\S]*motionLabel/);
+  assert.doesNotMatch(rows[2], /themeSummaryLabel/);
+});
+
+test("guests and signed-in users can open the theme picker directly from profile", () => {
+  for (const token of ["", "account-token"]) {
+    accessToken = token;
+    navigations.length = 0;
+    const page = createPage();
+    page.openThemeSettings();
+    assert.deepEqual(navigations.map(item => item.url), ["/pages/theme-settings/index"]);
+  }
 });
 
 test("guests can open device-wide interaction settings without signing in", () => {

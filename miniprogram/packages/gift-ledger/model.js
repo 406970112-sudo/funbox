@@ -1,13 +1,11 @@
 const reasons = ["婚礼", "白事", "探望", "乔迁", "满月宴", "生日宴", "寿宴", "节日", "升学宴"];
 const relations = ["朋友", "亲戚", "同学", "同事", "邻居", "其他"];
-const giftReferences = [
-  { group: "普通同事 / 邻居", range: "200 - 500 元", note: "关系日常往来，心意到位即可" },
-  { group: "熟悉朋友 / 同学", range: "500 - 800 元", note: "常见选择 600 或 800 等双数金额" },
-  { group: "至交好友 / 伴郎伴娘", range: "1,000 - 2,000 元", note: "视交情与当地习俗适当上浮" },
-  { group: "亲戚长辈 / 直系亲属", range: "1,000 - 3,000+ 元", note: "优先参考自家以往回礼记录" },
-];
+const markLabels = { pending: "待回礼", done: "已回礼", none: "" };
+const markOf = c => c.mark === "pending" || c.mark === "done" ? c.mark : "none";
+// Also cover common custom reasons. Keep in sync with giftledger's record validation.
+const restrained = reason => /白事|丧事|奠仪|吊唁|吊孝|安葬|悼唁|丧仪|奠金|吊丧|追思|治丧|丧葬|葬礼|悼念|追悼|慰问|探望|探视|看望|看病|住院|探病|帛金|随奠|丧礼|出殡|丧宴/.test(reason || "");
 const emptyFilters = () => ({ direction: "", date: "", reason: "", relation: "" });
-const directionName = direction => direction === "in" ? "收礼" : "送礼";
+const directionName = direction => direction === "in" ? "收到" : "送出";
 const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const limit = 40;
 
@@ -52,149 +50,141 @@ function totals(list, hidden) {
     : "¥0";
   const netClass = netFen > 0 ? "income" : netFen < 0 ? "outgoing" : "";
   return { count: list.length, income: money(income, hidden), outgoing: money(outgoing, hidden),
-    incomeFen: income, outgoingFen: outgoing, netFen, netText, netClass,
+    ...(hidden ? {} : { incomeFen: income, outgoingFen: outgoing, netFen }), netText, netClass,
     hasIncome: income > 0, hasOutgoing: outgoing > 0 };
 }
 
-function balanceOf(inFen, outFen, count, hidden = false) {
-  const netFen = inFen - outFen;
-  if (!count) {
-    return { status: "none", netFen: 0, badge: "", detailText: "暂无往来记录", suggestedReturn: "" };
-  }
-  if (netFen > 0) {
-    const label = outFen === 0 ? "待回礼" : "收多";
-    return {
-      status: "owe",
-      netFen,
-      badge: hidden ? label : label + " ¥" + money(netFen),
-      detailText: hidden ? "累计收礼多于送礼" : (outFen === 0 ? "曾收礼 ¥" + money(netFen) + "，尚未回礼" : "收礼比送礼多 ¥" + money(netFen)),
-      suggestedReturn: fenToInput(netFen),
-    };
-  }
-  if (netFen < 0) {
-    return {
-      status: "over",
-      netFen,
-      badge: hidden ? "多送" : "多送 ¥" + money(-netFen),
-      detailText: hidden ? "累计送礼多于收礼" : "送礼比收礼多 ¥" + money(-netFen),
-      suggestedReturn: "",
-    };
-  }
-  return {
-    status: "even",
-    netFen: 0,
-    badge: "已平账",
-    detailText: "收送金额已持平",
-    suggestedReturn: "",
-  };
+function balanceOf(net, count, hidden) {
+  if (!count) return { status: "none", detailText: "暂无往来" };
+  if (!net) return { status: "even", detailText: "收送持平" };
+  return { status: net > 0 ? "income" : "outgoing",
+    detailText: (net > 0 ? "收多 ¥" : "送多 ¥") + money(Math.abs(net), hidden) };
 }
 
 function decorate(contact) {
-  return { ...contact, initial: Array.from(contact.name)[0], tone: (contact.id - 1) % 5,
+  const mark = markOf(contact);
+  return { ...contact, mark, markLabel: markLabels[mark], markSource: contact.markSource || 0,
+    initial: Array.from(contact.name)[0], tone: (contact.id - 1) % 5,
     subtitle: [contact.relation, contact.memo].filter(Boolean).join(" · ") };
 }
 
 function matches(query, ...fields) {
-  return !query || fields.some(value => value.toLowerCase().includes(query));
+  return !query || fields.some(value => value && value.toLowerCase().includes(query));
 }
 
-function summarizeContacts(state) {
+function contacts(state, text, max, hidden = false, contactFilter = "", netFilter = "") {
   const stats = new Map();
   for (const r of state.records) {
-    const item = stats.get(r.contactId) || { count: 0, inFen: 0, outFen: 0 };
-    item.count += 1;
-    if (r.direction === "in") item.inFen += r.fen;
-    else item.outFen += r.fen;
-    stats.set(r.contactId, item);
+    const stat = stats.get(r.contactId) || { count: 0, net: 0 };
+    stat.count++;
+    stat.net += r.direction === "in" ? r.fen : -r.fen;
+    stats.set(r.contactId, stat);
   }
-  let oweCount = 0;
-  for (const c of state.contacts) {
-    const item = stats.get(c.id);
-    if (item && item.inFen > item.outFen) oweCount += 1;
-  }
-  return { stats, oweCount };
-}
-
-function contacts(state, text, max, hidden = false, balanceFilter = "") {
-  const { stats } = summarizeContacts(state);
   const query = text.trim().toLowerCase();
-  const matched = state.contacts
-    .filter(c => matches(query, c.name, c.memo, c.relation))
-    .map(c => {
-      const item = stats.get(c.id) || { count: 0, inFen: 0, outFen: 0 };
-      const balance = balanceOf(item.inFen, item.outFen, item.count, hidden);
-      return { ...decorate(c), count: item.count, inFen: item.inFen, outFen: item.outFen,
-        netFen: balance.netFen, balanceStatus: balance.status, balanceBadge: balance.badge };
-    });
-  const balanceCounts = { all: matched.length, owe: 0, over: 0, even: 0 };
-  for (const c of matched) {
-    if (c.balanceStatus === "owe") balanceCounts.owe += 1;
-    else if (c.balanceStatus === "over") balanceCounts.over += 1;
-    else if (c.balanceStatus === "even") balanceCounts.even += 1;
+  const markCounts = { all: 0, pending: 0, done: 0, none: 0 };
+  const people = [];
+  let count = 0;
+  for (const c of state.contacts) {
+    if (!matches(query, c.name, c.memo, c.relation)) continue;
+    const mark = markOf(c);
+    markCounts.all++;
+    markCounts[mark]++;
+    if (contactFilter && mark !== contactFilter) continue;
+    const stat = stats.get(c.id) || { count: 0, net: 0 };
+    const balance = balanceOf(stat.net, stat.count, hidden);
+    if (netFilter && balance.status !== netFilter) continue;
+    if (++count <= max) people.push({ ...decorate(c), count: stat.count, balanceBadge: balance.detailText });
   }
-  const list = balanceFilter ? matched.filter(c => c.balanceStatus === balanceFilter) : matched;
-  return { people: list.slice(0, max), count: list.length, balanceCounts, hasMore: list.length > max };
+  return { people, count, markCounts, hasMore: count > max };
 }
 
 function recordView(r, hidden) {
-  const received = r.direction === "in";
-  return { id: r.id, received, directionLabel: directionName(r.direction), reason: r.reason,
-    day: dateLabel(r.date, false), full: dateLabel(r.date), amount: money(r.fen, hidden),
-    signed: (received ? "+" : "−") + "¥" + money(r.fen, hidden) };
+  return { id: r.id, received: r.direction === "in", directionLabel: directionName(r.direction),
+    reason: r.reason, restrained: restrained(r.reason), day: dateLabel(r.date, false),
+    full: dateLabel(r.date), amount: money(r.fen, hidden) };
 }
 
-function overview(state, options) {
-  const { year, query, filters, hidden, max, contactFilter = "" } = options;
-  const byYear = state.records.filter(r => !year || r.date.startsWith(year + "-"));
-  const { oweCount } = summarizeContacts(state);
-  const result = { totals: totals(byYear, hidden), oweCount,
-    years: ["全部年份", ...Array.from(new Set([today().slice(0, 4), ...state.records.map(r => r.date.slice(0, 4))])).sort().reverse().map(y => y + "年")] };
-  if (options.tab === "contacts") return { ...result, ...contacts(state, query, max, hidden, contactFilter) };
+function filterTags({ direction, reason, relation, date }) {
+  return [
+    { key: "direction", label: direction && directionName(direction) },
+    { key: "reason", label: reason }, { key: "relation", label: relation },
+    { key: "date", label: dateLabel(date) },
+  ].filter(tag => tag.label);
+}
 
-  const names = new Set(), duplicate = new Set(), people = new Map();
-  for (const c of state.contacts) {
-    if (names.has(c.name)) duplicate.add(c.name);
-    names.add(c.name);
-    people.set(c.id, c);
-  }
+// One selection for the list, draft count, export preview and final export.
+function selectRecords(state, { year, query = "", filters = emptyFilters() }) {
+  const people = new Map(state.contacts.map(c => [c.id, c]));
   const { direction, reason, date, relation } = filters;
   const text = query.trim().toLowerCase();
+  const byYear = year ? state.records.filter(r => r.date.startsWith(year + "-")) : state.records;
   const list = byYear.filter(r => {
     const c = people.get(r.contactId);
-    return (!direction || r.direction === direction) && (!reason || reason === r.reason) &&
+    return c && (!direction || direction === r.direction) && (!reason || reason === r.reason) &&
       (!date || date === r.date) && (!relation || relation === c.relation) &&
       matches(text, c.name, c.relation, c.memo, r.reason, r.note);
   });
-  const filterLabel = [direction && directionName(direction), reason, relation, dateLabel(date)].filter(Boolean).join(" · ");
-  const searching = !!(text || filterLabel);
-  const single = searching && list.length > 0 && list[0].date.slice(0, 7) === list[list.length - 1].date.slice(0, 7);
-  // Paginate the rendered rows only. Subtotals always cover every matching record.
-  const months = [];
-  for (let i = 0; i < list.length && i < max;) {
-    const start = i, key = list[i].date.slice(0, 7);
-    while (i < list.length && list[i].date.startsWith(key)) i++;
-    const rows = list.slice(start, Math.min(i, max)).map(r => {
-      const c = people.get(r.contactId);
-      const name = c.name + (duplicate.has(c.name) ? " · " + (c.memo || c.relation) : "");
-      return { ...recordView(r, hidden), ...decorate(c), id: r.id, name, subtitle: r.reason + " · " + dateLabel(r.date, single) };
-    });
-    months.push({ key, title: (year ? "" : key.slice(0, 4) + "年") + Number(key.slice(5)) + "月",
-      totals: totals(list.slice(start, i), hidden), rows });
+  const tags = filterTags(filters);
+  const scopeLabel = [year ? year + "年" : "全部年份", ...tags.map(tag => tag.label),
+    text && "搜索「" + query.trim() + "」"].filter(Boolean).join(" · ");
+  return { people, list, byYear, tags, scopeLabel };
+}
+
+function rowMapper(people, hidden, fullDate) {
+  const names = new Set(), duplicate = new Set();
+  for (const c of people.values()) {
+    if (names.has(c.name)) duplicate.add(c.name);
+    names.add(c.name);
   }
-  return { ...result, months, single, searching, filterLabel, subtotal: totals(list, hidden), hasMore: max < list.length };
+  return r => {
+    const c = decorate(people.get(r.contactId));
+    const name = c.name + (duplicate.has(c.name) ? " · " + (c.memo || c.relation) : "");
+    return { ...recordView(r, hidden), name, initial: c.initial, tone: c.tone,
+      subtitle: r.reason + " · " + dateLabel(r.date, fullDate) };
+  };
+}
+
+// Paginate the rendered rows only. Each subtotal includes the rest of that month or year.
+function groupRecords(list, size, max, hidden, mapRow) {
+  const groups = [];
+  for (let i = 0; i < list.length && i < max;) {
+    const start = i, key = list[i].date.slice(0, size);
+    while (i < list.length && list[i].date.startsWith(key)) i++;
+    groups.push({ key, totals: totals(list.slice(start, i), hidden),
+      rows: list.slice(start, Math.min(i, max)).map(mapRow) });
+  }
+  return groups;
+}
+
+function overview(state, options) {
+  const { year, query, hidden, max, contactFilter, netFilter } = options;
+  const pendingCount = state.contacts.filter(c => c.mark === "pending").length;
+  if (options.tab === "contacts") {
+    return { pendingCount, totals: totals(state.records, hidden), months: [], subtotal: null,
+      ...contacts(state, query, max, hidden, contactFilter, netFilter) };
+  }
+  const { byYear, list, people, tags } = selectRecords(state, options);
+  const years = Array.from(new Set([today().slice(0, 4), ...state.records.map(r => r.date.slice(0, 4))]));
+  const months = groupRecords(list, 7, max, hidden, rowMapper(people, hidden, false));
+  for (const m of months) m.title = (year ? "" : m.key.slice(0, 4) + "年") + Number(m.key.slice(5)) + "月";
+  return { pendingCount, totals: totals(byYear, hidden), people: [], tags, months,
+    years: ["全部年份", ...years.sort().reverse().map(y => y + "年")],
+    searching: !!(query.trim() || tags.length), subtotal: totals(list, hidden), hasMore: max < list.length };
 }
 
 function history(state, contactId, hidden, max) {
   const list = state.records.filter(r => r.contactId === contactId);
-  const groups = [];
-  for (const r of list.slice(0, max)) {
-    const year = r.date.slice(0, 4);
-    if (!groups.length || groups[groups.length - 1].year !== year) groups.push({ year, rows: [] });
-    groups[groups.length - 1].rows.push(recordView(r, hidden));
-  }
+  const groups = groupRecords(list, 4, max, hidden, r => recordView(r, hidden));
+  for (const group of groups) group.year = group.key;
   const sum = totals(list, hidden);
-  const balance = balanceOf(sum.incomeFen, sum.outgoingFen, sum.count, hidden);
-  return { groups, totals: sum, balance, hasMore: list.length > max };
+  const net = list.reduce((n, r) => n + (r.direction === "in" ? r.fen : -r.fen), 0);
+  return { groups, totals: sum, balance: balanceOf(net, sum.count, hidden), hasMore: list.length > max };
+}
+
+function exportPreview(state, options, max) {
+  const { people, list, scopeLabel } = selectRecords(state, options);
+  return { count: list.length, scopeLabel, totals: totals(list, options.hidden),
+    rows: list.slice(0, max).map(rowMapper(people, options.hidden, true)), hasMore: list.length > max };
 }
 
 function csvCell(value) {
@@ -203,24 +193,12 @@ function csvCell(value) {
 }
 
 function exportLedger(state, options = {}) {
-  const { year = "", query = "", filters = emptyFilters() } = options;
-  const people = new Map();
-  for (const c of state.contacts) people.set(c.id, c);
-  const { direction = "", reason = "", date = "", relation = "" } = filters || {};
-  const text = String(query || "").trim().toLowerCase();
-  const list = state.records.filter(r => {
-    if (year && !r.date.startsWith(year + "-")) return false;
-    const c = people.get(r.contactId);
-    if (!c) return false;
-    return (!direction || r.direction === direction) && (!reason || reason === r.reason) &&
-      (!date || date === r.date) && (!relation || relation === c.relation) &&
-      matches(text, c.name, c.relation, c.memo, r.reason, r.note);
-  });
+  const { year } = options;
+  const { people, list, scopeLabel } = selectRecords(state, options);
   const sum = totals(list, false);
-  const scopeLabel = [year ? year + "年" : "全部年份", direction && directionName(direction), reason, relation, dateLabel(date)].filter(Boolean).join(" · ");
   const headerLines = [
     `人情簿账单汇总（${scopeLabel}）`,
-    `共 ${sum.count} 笔 | 收礼 ¥${sum.income} | 送礼 ¥${sum.outgoing} | 净差额 ${sum.netText}`,
+    `共 ${sum.count} 笔 | 收到 ¥${sum.income} | 送出 ¥${sum.outgoing} | 净差额 ${sum.netText}`,
   ];
   const bodyLines = list.map(r => {
     const c = people.get(r.contactId);
@@ -231,11 +209,8 @@ function exportLedger(state, options = {}) {
   const summaryText = bodyLines.length
     ? [...headerLines, "--------------------", ...bodyLines].join("\n")
     : headerLines.join("\n") + "\n暂无往来记录";
-  const previewText = bodyLines.length > 6
-    ? [...headerLines, "--------------------", ...bodyLines.slice(0, 6), `… 共 ${bodyLines.length} 笔，复制或导出查看完整账单`].join("\n")
-    : summaryText;
   const csvRows = [
-    ["日期", "收送方向", "联系人", "关系", "联系人备注", "事由", "金额(元)", "礼金备注"].map(csvCell).join(","),
+    ["日期", "收送方向", "联系人", "关系", "联系人备注", "事由", "金额(元)", "记录备注"].map(csvCell).join(","),
     ...list.map(r => {
       const c = people.get(r.contactId);
       return [r.date, directionName(r.direction), c.name, c.relation, c.memo || "", r.reason, (r.fen / 100).toFixed(2), r.note || ""].map(csvCell).join(",");
@@ -246,7 +221,6 @@ function exportLedger(state, options = {}) {
     count: list.length,
     scopeLabel,
     summaryText,
-    previewText,
     csv: "\uFEFF" + csvRows.join("\r\n"),
     fileName: `人情簿-${fileSuffix}-${today()}.csv`,
   };
@@ -266,8 +240,16 @@ function applyChange(state, change) {
     next.records = [r, ...state.records.filter(item => item.id !== r.id)]
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   }
+  if (change.marks && change.marks.length) {
+    const marks = new Map(change.marks.map(m => [m.contactId, m]));
+    next.contacts = next.contacts.map(c => {
+      const update = marks.get(c.id);
+      return update ? { ...c, mark: markOf(update), markSource: update.markSource || 0 } : c;
+    });
+  }
   return next;
 }
 
-module.exports = { reasons, relations, giftReferences, limit, emptyFilters, directionName, today, dateLabel, parseFen,
-  fenToInput, money, balanceOf, decorate, contacts, recordView, overview, history, exportLedger, applyChange };
+module.exports = { reasons, relations, restrained, limit, emptyFilters, directionName, today, dateLabel, parseFen,
+  fenToInput, money, totals, matches, decorate, contacts, recordView, selectRecords, overview, history,
+  exportPreview, exportLedger, applyChange };

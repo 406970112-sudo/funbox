@@ -1,15 +1,21 @@
 <import src="/templates/theme-art.wxml" />
 <import src="/templates/template-state.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="preferences {{motionClass}} {{themeClass}} {{themeState.festivalId ? 'festive' : ''}}" style="{{themeState.festivalStyle}}">
+<view wx:if="{{tpl}}" hidden="{{!tplReady}}"
+  class="preferences {{motionClass}} {{themeClass || 'theme-default'}} {{themeState.festivalId ? 'festive' : ''}} {{themeState.roleTheme ? 'role-skin' : ''}}"
+  style="{{themeState.roleTheme ? themeState.roleTheme.style : themeState.festivalStyle}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
-  <fb-new-year wx:if="{{themeClass === 'theme-new-year' && prefs.motion !== 'off'}}" motion="{{prefs.motion}}" />
-  <fb-festival wx:if="{{themeState.festivalId && prefs.motion !== 'off'}}" theme="{{themeState.festivalId}}" motion="{{prefs.motion}}" />
-  <fb-snow active="{{isWinter}}" motion="{{prefs.motion}}" />
-  <fb-confetti wx:if="{{prefs.celebration && prefs.motion === 'full'}}" trigger="{{confetti}}" />
+  <view wx:if="{{themeClass && prefs.motion !== 'off'}}" class="pref-weather {{themeState.roleTheme.naruto ? 'ninja-pref' : ''}}" aria-hidden="true">
+    <fb-new-year wx:if="{{themeClass === 'theme-new-year'}}" motion="{{prefs.motion}}" />
+    <fb-festival wx:elif="{{themeState.festivalId}}" theme="{{themeState.festivalId}}" motion="{{prefs.motion}}" />
+    <fb-snow wx:elif="{{isWinter}}" active="{{isWinter}}" motion="{{prefs.motion}}" />
+    <block wx:elif="{{themeState.roleTheme.naruto}}">
+      <fb-ninja-effects wx:if="{{tplReady}}" kind="{{themeState.roleTheme.key}}" motion="{{prefs.motion}}" />
+    </block>
+    <fb-role-weather wx:elif="{{themeState.roleTheme}}" kind="{{themeState.roleTheme.key}}" motion="{{prefs.motion}}" />
+  </view>
 
-  <!-- Appearance Theme Panel -->
-  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
     <block wx:elif="{{region.type === 'appearance'}}">
       <button class="fb-card theme-link fb-snow-host{{region.skin}}" bindtap="openThemeSettings"
@@ -19,19 +25,36 @@
           <template is="theme-art" data="{{item:currentTheme}}" />
         </view>
         <text class="theme-link-title">{{region.title}}</text>
-        <text class="theme-link-value">{{currentTheme.title}}{{themeState.trialId ? '（试用中）' : ''}}</text>
+        <text class="theme-link-value">{{themeValue}}</text>
         <view class="theme-arrow" aria-hidden="true"></view>
       </button>
     </block>
     <block wx:elif="{{region.type === 'motion'}}">
-      <view class="fb-card level-panel motion-panel fb-snow-host{{region.skin}}">
+      <view class="fb-card level-panel fb-snow-host{{region.skin}}">
         <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
         <text class="pref-heading">{{region.title}}</text>
-        <view class="fb-spring-seg" role="radiogroup" aria-label="动效强度">
+        <view class="fb-spring-seg" role="radiogroup" aria-label="{{region.title}}">
           <view class="fb-spring-thumb" style="transform: translateX({{selected * 100}}%);" aria-hidden="true"></view>
           <button wx:for="{{levels}}" wx:key="id" class="level-option {{selected === index ? 'level-current' : ''}}" data-id="{{item.id}}" role="radio" aria-checked="{{selected === index}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{item.name}}</button>
         </view>
-        <text class="pref-hint" role="status">{{levels[selected].hint}}</text>
+        <text class="pref-hint level-info" role="status">{{levels[selected].hint}}</text>
+        <label class="pref-row celebration-row {{prefs.motion !== 'full' ? 'locked' : ''}}">
+          <view class="pref-copy">
+            <text class="pref-name">庆祝特效</text>
+            <text class="pref-hint" role="status">{{prefs.motion === 'full' ? '结算或完成清单时撒彩纸' : prefs.celebration ? '已暂停，切回完整动效后恢复' : '仅在完整动效下可开启'}}</text>
+          </view>
+          <switch checked="{{prefs.celebration}}" disabled="{{prefs.motion !== 'full'}}" color="{{themeState.accentColor}}"
+            data-id="celebration" bindchange="toggleOption" aria-label="庆祝特效" />
+        </label>
+        <button wx:if="{{tpl.sections.example.showBlock}}" class="preview{{tpl.sections.example.skin}}"
+          hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" bindtap="preview">
+          <view class="preview-dot {{sampleDone ? 'preview-complete' : ''}}" aria-hidden="true">
+            <view wx:if="{{sampleDone}}" class="preview-check"></view>
+            <fb-confetti wx:if="{{prefs.celebration && prefs.motion === 'full'}}" class="preview-burst"
+              anchored="{{true}}" trigger="{{sampleDone ? 1 : 0}}" />
+          </view>
+          <text>{{sampleDone ? '已完成 · 再看一次' : '预览清单完成效果'}}</text>
+        </button>
       </view>
     </block>
     <block wx:elif="{{region.type === 'options'}}">
@@ -47,10 +70,6 @@
       </view>
     </block>
     <block wx:elif="{{region.type === 'example' && region.showBlock}}">
-      <button class="preview{{region.skin}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100" bindtap="preview">
-        <view class="preview-dot {{sampleDone ? 'preview-complete' : ''}}" aria-hidden="true"><view wx:if="{{sampleDone}}" class="preview-check"></view></view>
-        {{sampleDone ? '已完成 · 点击重置预览' : '试试完成清单的效果'}}
-      </button>
       <text class="pref-footer">{{region.hint}}</text>
     </block>
   </block>

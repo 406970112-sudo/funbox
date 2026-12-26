@@ -38,6 +38,7 @@ module.exports = [
   {"key":"admin.feature","route":"packages/admin/feature/index","title":"功能设置","group":"管理工作台","positions":["admin"],"login":true,"permission":"features.manage","ownerOnly":true,"noCover":true},
   {"key":"admin.theme","route":"packages/admin/theme/index","title":"主题外观","group":"管理工作台","positions":["admin"],"login":true,"permission":"features.manage","ownerOnly":true,"movable":["current","choices"],"noCover":true},
   {"key":"admin.props","route":"packages/admin/props/index","title":"互动道具","group":"管理工作台","positions":["admin"],"login":true,"permission":"props.manage","ownerOnly":true,"movable":["current","choices"],"noCover":true},
+  {"key":"admin.themes","route":"packages/admin/themes/index","title":"主题管理","group":"管理工作台","positions":["admin"],"login":true,"permission":"themes.manage","ownerOnly":true,"noCover":true},
   {"key":"admin.xpay","route":"packages/admin/xpay/index","title":"微信虚拟支付","group":"管理工作台","positions":["admin"],"login":true,"permission":"payments.manage","ownerOnly":true,"noCover":true},
   {"key":"admin.grants","route":"packages/admin/grants/index","title":"管理员授权","group":"管理工作台","positions":["admin"],"login":true,"permission":"owner","ownerOnly":true,"noCover":true},
   {"key":"meme.library","route":"packages/meme/library/index","title":"表情包","group":"表情包","feature":"memes","positions":["discover","profile","home","recent"],"movable":["sources","recent"]},
@@ -57,5 +58,11 @@ module.exports = [
   {"key":"game.threeCard","route":"packages/three-card/table/index","title":"炸金花 · 好友对战","group":"好友对战","feature":"three-card","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.holdem","route":"packages/three-card/holdem/index","title":"德州扑克 · 好友对战","group":"好友对战","feature":"holdem","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.sichuan","route":"packages/three-card/sichuan/index","title":"四川麻将 · 好友对战","group":"好友对战","feature":"sichuan","positions":["discover","home","recent"],"noCover":true},
-  {"key":"game.sangong","route":"packages/three-card/sangong/index","title":"比三公 · 好友对战","group":"好友对战","feature":"sangong","positions":["discover","home","recent"],"noCover":true}
+  {"key":"game.sangong","route":"packages/three-card/sangong/index","title":"比三公 · 好友对战","group":"好友对战","feature":"sangong","positions":["discover","home","recent"],"noCover":true},
+  {"key":"game.fishing","route":"packages/fishing/index","title":"悠闲钓鱼","group":"趣味娱乐","feature":"fishing","positions":["discover","home","recent"],"noCover":true},
+  {"key":"game.paws","route":"packages/paws/index","title":"喵喵下楼","group":"趣味娱乐","feature":"paws","positions":["discover","home","recent"],"noCover":true},
+  {"key":"game.panda","route":"packages/panda/index","title":"熊猫咚咚","group":"趣味娱乐","feature":"panda","positions":["discover","home","recent"],"noCover":true},
+  {"key":"media.listening","route":"packages/listening/index","title":"听书","group":"趣味娱乐","feature":"listening","positions":["discover","home","recent"],"noCover":true},
+  {"key":"media.cinema","route":"packages/cinema/index","title":"影视","group":"趣味娱乐","feature":"cinema","positions":["discover","home","recent"],"noCover":true},
+  {"key":"media.shorts","route":"packages/shorts/index","title":"短剧","group":"趣味娱乐","feature":"shorts","positions":["discover","home","recent"],"noCover":true}
 ];

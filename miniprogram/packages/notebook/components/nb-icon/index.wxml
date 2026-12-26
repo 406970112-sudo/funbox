@@ -1,5 +1,7 @@
 <view class="nb-icon" style="width: {{displaySize}}rpx; height: {{displaySize}}rpx;" aria-hidden="true">
-  <image wx:if="{{!shape}}" class="nb-icon-image" src="{{source}}" mode="aspectFit" style="width: {{displaySize}}rpx; height: {{displaySize}}rpx;" />
+  <fb-asset wx:if="{{!shape}}" class="nb-icon-image" src="{{source}}" mode="aspectFit" fallback="">
+    <text class="nb-icon-fallback" style="font-size: {{displaySize * 0.8}}rpx; color: {{fallbackInk}};">{{fallback}}</text>
+  </fb-asset>
   <text wx:elif="{{shape === 'star'}}" class="nb-star" style="font-size: {{displaySize}}rpx;">★</text>
   <view wx:else class="nb-shape nb-{{shape}}" style="font-size: {{displaySize}}rpx; color: {{ink}};">
     <view class="nb-outline"></view>

@@ -8,7 +8,7 @@ require("../miniprogram/tests/helpers/native-controller.cjs");
 const { inviteFrom, invitePath } = require("../miniprogram/utils/sangong-link");
 const threeCard = require("../miniprogram/utils/battle-link");
 const { buildPosterModel } = require("../miniprogram/utils/score-poster");
-const { dealDuration } = require("../miniprogram/packages/three-card/table/effects");
+const { dealDuration } = require("../miniprogram/packages/three-card/sangong/dealing");
 
 const [server, mode] = process.argv.slice(2);
 assert.match(server, /^http:\/\/(127\.0\.0\.1|\[::1\]):\d+$/);
@@ -250,8 +250,20 @@ async function checkPeek(pages, who, shown = []) {
   assert.equal(who.data.showcase, null);
   assert.equal(who.data.canReveal, true);
   checkCards(who, { dealt: true, shown, peeked: true });
+  // Exercise the same touch handlers as the mini program, including a
+  // snapshot between the two strokes. Neither stroke publishes the cards.
+  const rub = () => {
+    const touch = (clientX) => ({ identifier: 1, clientX, clientY: 460 });
+    who.peekStart({ touches: [touch(80)] });
+    who.peekEnd({ type: "touchend", touches: [], changedTouches: [touch(200)] });
+  };
+  rub();
+  assert.equal(who.data.peek.hint, "再搓一张");
   // Request a full snapshot even if another seat received no push.
   await sync(pages, true);
+  rub();
+  assert.equal(who.data.peek.phase, "spread");
+  assert.equal(who.data.canReveal, true);
   for (const p of pages) {
     assert.equal(p.room.version, version);
     checkCards(p, { dealt: true, shown, peeked: p === who });
@@ -316,7 +328,7 @@ async function playHand(pages, number, dealer, automatic = false) {
   );
   await sync(pages);
   const { dealAt, revealAt, phase } = host.room.hand.sangong;
-  const deadline = revealAt + 5000;
+  const deadline = revealAt + 6000;
   assert.equal(phase, "reveal", host.data.error);
   assert.equal(revealAt - dealAt, dealDuration(pages.length));
   for (const p of pages) {
@@ -376,7 +388,7 @@ async function playHand(pages, number, dealer, automatic = false) {
   if (automatic) {
     await checkPeek(pages, banker);
     // No client calls reveal. A late sync must neither reveal early nor
-    // restart the five-second clock, even when betting was untimed.
+    // restart the six-second clock, even when betting was untimed.
     await delay(Math.max(0, deadline - Date.now() - 900));
     await sync(pages, true);
     for (const p of pages) {
@@ -432,9 +444,12 @@ async function playHand(pages, number, dealer, automatic = false) {
     else assert.equal(next, dealer);
     assert.equal(p.data.detail.next.name, pages[next].data.self.name);
   }
-  // The result tray should wait for the last public reveal, then open for everyone.
+  // Results stay on the table. A player can skip comparison or open the detail sheet.
   await delay(450);
-  assert.ok(pages.every((p) => p.data.sheet === "result"));
+  assert.ok(pages.every((p) => !p.data.sheet && p.data.summary));
+  for (const p of pages) p.skipCompare();
+  host.openSheet("result");
+  assert.equal(host.data.sheet, "result");
   const special = host.data.players.find((p) => p.fx);
   if (special) {
     host.replayHand(event({ i: special.i }));
@@ -498,7 +513,7 @@ async function play() {
       assert.deepEqual(guest.data.final.rows, rows);
     }
     console.log(
-      "sangong: six seats, private peek, manual and 5s auto reveal, chat, voice, rematch, exit and poster OK",
+      "sangong: six seats, private peek, manual and 6s auto reveal, chat, voice, rematch, exit and poster OK",
     );
   } finally {
     pages.forEach((p) => p.onUnload());
@@ -507,6 +522,11 @@ async function play() {
 
 async function verifyPointsResult(page, left) {
   page.skipReveal();
+  if (page.data.compare) {
+    assert.equal(page.data.canNext, false);
+    assert.ok(page.data.summary.title);
+    page.skipCompare();
+  }
   assert.equal(page.data.mode, "matchResult", page.data.error);
   const { matchResult: result } = page.data;
   assert.equal(result.game, "比三公");
@@ -629,7 +649,7 @@ async function playPoints() {
     assert.equal(host.data.matchLeft[host.data.self.id], 8);
     const { revealAt } = host.room.hand.sangong;
     assert.equal(revealAt - host.room.hand.sangong.dealAt, dealDuration(3));
-    const deadline = revealAt + 5000;
+    const deadline = revealAt + 6000;
     for (const p of pages) {
       assert.equal(p.room.hand.deadline, deadline);
       checkCards(p);

@@ -152,14 +152,14 @@ test("mini program login keeps WeChat primary and phone credentials as a fallbac
   const style = fs.readFileSync(path.resolve(__dirname, "../pages/auth/index.wxss"), "utf8");
 
   assert.match(template, /class="wechat-button"/);
-  assert.match(template, /src="\/assets\/icons\/wechat\.png"/);
+  assert.match(template, /<fb-asset [^>]*src="icons\/wechat\.png"/);
   assert.match(template, /class="wechat-button-sheen"/);
   assert.doesNotMatch(style, /\.wechat-button::before/);
   assert.match(template, /class="phone-fallback" data-mode="login" bindtap="switchMode"/);
   assert.match(template, /<checkbox-group class="agreement-row agreement-row-wechat" bindchange="handleAgreementChange">/);
   assert.match(template, /<checkbox class="agreement-checkbox" value="agree" checked="\{\{agreed\}\}" disabled="\{\{loading\}\}"/);
   assert.doesNotMatch(template, /wechat-bubble|phone-button|legacy-hint|class="agreement-toggle"|class="agreement-check"|无需填写手机号和密码/);
-  assert.ok(fs.existsSync(path.resolve(__dirname, "../assets/icons/wechat.png")));
+  assert.ok(require("../config/asset-seed")["icons/wechat.png"]);
 });
 
 test("微信登录和手机号登录、注册的协议提示在卡片内居中", () => {

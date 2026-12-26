@@ -232,6 +232,7 @@ sed \
 sed \
   -e "s|__APP_DOMAIN__|$APP_DOMAIN|g" \
   -e "s|__APP_NAME__|$APP_NAME|g" \
+  -e "s|__SERVER_PORT__|$SERVER_PORT|g" \
   "$APP_ROOT/deploy/alicloud/ubuntu-22.04/templates/app.example.com.conf" \
   >/etc/nginx/sites-available/$APP_DOMAIN.conf
 

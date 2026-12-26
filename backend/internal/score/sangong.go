@@ -77,7 +77,7 @@ type SangongHand struct {
 	StartVersion int64  `json:"startVersion"`
 }
 
-const sangongRevealMS int64 = 5000
+const sangongRevealMS int64 = 6000
 
 // Private viewing and public reveal share the same server-side deal barrier.
 func (s *SangongHand) canReveal(now int64) bool {
@@ -297,15 +297,9 @@ func (r *battleRoom) beginSangong(now int64, hands [][]int) error {
 	return nil
 }
 
-// Keep in sync with packages/three-card/table/effects.js dealDuration.
+// Keep in sync with packages/three-card/sangong/dealing.js dealDuration.
 func sangongDealDuration(n int) int64 {
-	step := 97
-	if n < 5 {
-		step = 145
-	} else if n <= 6 {
-		step = 118
-	}
-	return int64(940 + (3*n-1)*step)
+	return int64(840 + n*410)
 }
 
 func (h *BattleHand) sangongBet(seat, amount int, now int64) error {
@@ -418,9 +412,9 @@ func (r *battleRoom) advanceSangong(now int64) bool {
 	if h.Sangong.Phase != "reveal" {
 		return changed
 	}
-	// An in-flight room from an older server can have a 30 s or no deadline.
-	// Derive it from the original deal, never from the reconnect time.
-	if deadline := h.Sangong.RevealAt + sangongRevealMS; h.Deadline != deadline {
+	// Keep an in-flight hand's published five-second window. Repair older
+	// untimed or 30-second hands from the original deal, never from reconnect.
+	if deadline := h.Sangong.RevealAt + sangongRevealMS; h.Deadline <= h.Sangong.RevealAt || h.Deadline > deadline {
 		h.Deadline, changed = deadline, true
 	}
 	if !h.Sangong.canReveal(now) {
@@ -449,7 +443,7 @@ func (r *battleRoom) applySangong(i int, c BattleCommand, now int64) error {
 	if h != nil && h.Turn >= 0 {
 		if r.Match == nil {
 			// A host who can see their own hand must no longer be able to
-			// discard this deal. Finishing it takes at most five seconds.
+			// discard this deal. The reveal deadline finishes it automatically.
 			if h.Sangong.canReveal(now) && (c.Action == "return" || c.Action == "close" || c.Action == "settle") {
 				return ErrInvalidState
 			}

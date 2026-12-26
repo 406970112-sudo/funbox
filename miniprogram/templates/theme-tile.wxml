@@ -21,7 +21,7 @@
     <block wx:elif="{{item.id === 'new-year'}}">
       <view class="stage-ram"></view>
     </block>
-    <image wx:elif="{{item.src}}" src="{{item.src}}" mode="aspectFit" class="festival-thumb" />
+    <fb-asset wx:elif="{{item.src}}" src="{{item.src}}" mode="aspectFit" class="festival-thumb" fallback="" />
     <block wx:else>
       <view class="stage-top-row">
         <view class="stage-brand"></view>

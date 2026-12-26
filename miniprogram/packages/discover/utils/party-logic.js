@@ -13,7 +13,7 @@ const WHEEL_PRESETS = {
   food: {
     key: "food",
     label: "今天吃什么",
-    items: ["重庆火锅", "炭火烧烤", "日式拉面", "韩式烤肉", "麻辣烫", "轻食沙拉", "螺蛳粉", "手作披萨"],
+    items: ["火锅", "烧烤", "拉面", "烤肉", "麻辣烫", "沙拉", "螺蛳粉", "披萨"],
   },
   pay: {
     key: "pay",
@@ -23,23 +23,13 @@ const WHEEL_PRESETS = {
   punish: {
     key: "punish",
     label: "聚会惩罚",
-    items: ["唱两句歌", "夸右边的人", "喝一大口", "学表情包", "发个小红包", "免罚一次"],
+    items: ["唱两句歌", "夸右边的人", "做个鬼脸", "学表情包", "即兴跳舞", "免罚一次"],
   },
 };
 
 const WHEEL_COLORS = [
-  "#4f7cff",
-  "#ff7a6b",
-  "#fbbf24",
-  "#34d399",
-  "#a78bfa",
-  "#fb7185",
-  "#38bdf8",
-  "#fb923c",
-  "#2dd4bf",
-  "#f472b6",
-  "#818cf8",
-  "#facc15",
+  "#fff0bb", "#bef8d6", "#b6e0ff", "#ffbfe4", "#ffd8b7", "#c8f8bf",
+  "#ffc4cb", "#dcc7ff", "#ffebae", "#baedee", "#cad8ff", "#ffd0ca",
 ];
 
 const WINDS = ["东", "南", "西", "北"];
@@ -73,10 +63,10 @@ function analyzeDiceRoll(values) {
   let celebrate = false;
 
   if (list.length >= 3 && uniq.size === 1) {
-    pattern = `豹子！全 ${list[0]}`;
+    pattern = `豹子 · 全 ${list[0]}`;
     celebrate = true;
   } else if (list.length === 6 && uniq.size === 6) {
-    pattern = "满堂红顺子 1–6！";
+    pattern = "满堂红顺子";
     celebrate = true;
   } else if (list.length >= 4 && uniq.size === list.length) {
     const sorted = [...list].sort((a, b) => a - b);
@@ -88,11 +78,12 @@ function analyzeDiceRoll(values) {
       }
     }
     if (consecutive) {
-      pattern = `${list.length} 连顺子！`;
+      pattern = `${list.length} 连顺子`;
       celebrate = true;
     }
   } else if (list.length === 2 && uniq.size === 1) {
     pattern = `对子 · 双 ${list[0]}`;
+    celebrate = true;
   }
 
   return {
@@ -161,15 +152,16 @@ function attachDiceCoords(dice, mode = "rest", prevDice = [], rng = Math.random)
   });
 }
 
-function spinWheelTarget(items, currentAngle = 0, rng = Math.random) {
+function spinWheelTarget(items, currentAngle = 0, rng = Math.random, turns = 5) {
   const list = Array.isArray(items) ? items : [];
   if (list.length < 2) return null;
   const hitIndex = Math.floor(rng() * list.length);
   const sliceDeg = 360 / list.length;
-  const targetMod = (360 - (hitIndex * sliceDeg + sliceDeg / 2)) % 360;
+  // The first sector is centred on the pointer at 12 o'clock.
+  const targetMod = (360 - hitIndex * sliceDeg) % 360;
   const currentMod = ((currentAngle % 360) + 360) % 360;
   const delta = (targetMod - currentMod + 360) % 360;
-  const nextAngle = currentAngle + 360 * 5 + delta;
+  const nextAngle = currentAngle + 360 * turns + delta;
   return {
     hitIndex,
     hitLabel: list[hitIndex],
@@ -198,7 +190,7 @@ function drawSeats(names, count = 4, rng = Math.random) {
   return list.map((name, idx) => ({
     order: idx + 1,
     seatMark: useWinds ? WINDS[idx] : String(idx + 1),
-    seatLabel: useWinds ? `${WINDS[idx]}位` : `${idx + 1}号位`,
+    seatLabel: useWinds ? `${WINDS[idx]}位` : `${idx + 1} 号位`,
     name,
     isDealer: idx === 0,
   }));
@@ -226,17 +218,6 @@ function loadCustomWheelItems() {
   return null;
 }
 
-function saveCustomWheelItems(items) {
-  try {
-    if (typeof wx === "undefined" || typeof wx.setStorageSync !== "function") return;
-    if (Array.isArray(items) && items.length >= 2) {
-      wx.setStorageSync(WHEEL_CUSTOM_KEY, items.slice(0, 12));
-    }
-  } catch (error) {
-    // Ignore storage write errors.
-  }
-}
-
 module.exports = {
   WHEEL_PRESETS,
   WHEEL_COLORS,
@@ -249,5 +230,4 @@ module.exports = {
   drawSeats,
   formatSeatsCopyText,
   loadCustomWheelItems,
-  saveCustomWheelItems,
 };

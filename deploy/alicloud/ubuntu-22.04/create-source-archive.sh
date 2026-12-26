@@ -49,7 +49,6 @@ git archive --format=tar --output="$release" "$source_ref" \
   miniprogram/packages/admin/utils/template-studio.js miniprogram/packages/admin/utils/template-compiler.js \
   miniprogram/utils/template-catalog.js miniprogram/utils/template-contract.js miniprogram/utils/template-defaults.js \
   miniprogram/utils/avatar-presets.js \
-  miniprogram/assets/illustrations miniprogram/assets/share \
   ':(exclude,glob)**/.env' ':(exclude)frontend/dist' ':(exclude)backend/bin'
 
 if (( ${#artifacts[@]} )); then

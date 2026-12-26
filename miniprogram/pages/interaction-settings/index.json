@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "交互偏好"
+  "navigationBarTitleText": "交互偏好",
+  "usingComponents": {
+    "fb-ninja-effects": "/components/fb-ninja-effects/index"
+  }
 }

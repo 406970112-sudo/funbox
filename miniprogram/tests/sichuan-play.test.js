@@ -107,6 +107,75 @@ test("可胡时过牌必须再确认一次，防止误触", () => {
   assert.equal(sent, "pass");
 });
 
+test("未选牌点出牌只预选，切换牌河不清除选牌，确认后只提交原动作", (t) => {
+  const p = page(), r = deal();
+  t.after(() => p.onUnload());
+  const sent = [];
+  p.send = (...args) => sent.push(args);
+  r.table.players[1].lack = -1;
+  r.table.players[0].river = [2, 1];
+  r.table.players[2].river = [2];
+  r.table.last = { i: 2, n: 2 };
+  p.receive(r);
+  const before = JSON.stringify(r.table);
+  p.previewDiscard(evt({ step: 1009 }));
+  assert.equal(p.data.selected, 0);
+  const discard = evt({ step: 1010, op: "discard" });
+  p.previewDiscard(discard);
+  assert.deepEqual(p.pick, [0]);
+  assert.equal(p.data.pickedTile.n, 2);
+  assert.match(p.data.hint, /牌河已见 2 张/);
+  assert.equal(p.data.seats[p.data.last.i].positionName, "下家");
+  p.showRiver(evt({ i: 2 }));
+  assert.equal(p.data.sheet, "river");
+  p.showRiver(evt({ i: 0 }));
+  assert.equal(p.data.seats[p.data.riverSeat].lastDiscard, "一万");
+  p.dismiss();
+  assert.deepEqual(p.pick, [0]);
+  assert.equal(JSON.stringify(r.table), before);
+  assert.deepEqual(sent, []);
+  p.operate(discard);
+  assert.deepEqual(sent, [["discard", { actionId: 1010, tiles: [2] }]]);
+});
+
+test("牌河随其他人出牌刷新，轮到自己时收起，过期手势不能出牌", (t) => {
+  const p = page(), r = deal();
+  t.after(() => p.onUnload());
+  Object.assign(r.table, { actions: [], turn: 0 });
+  p.receive(r);
+  p.showRiver(evt({ i: 0 }));
+  assert.equal(p.data.turnPos, 3);
+  const next = structuredClone(r);
+  next.version++;
+  next.table.actionId++;
+  next.table.turn = 2;
+  next.table.players[0].river = [9];
+  p.receive(next);
+  assert.equal(p.data.sheet, "river");
+  assert.equal(p.data.seats[p.data.riverSeat].lastDiscard, "九万");
+  p.touchTile({ ...evt({ index: 0 }), touches: [{ clientX: 120, clientY: 90 }] });
+  const mine = structuredClone(next);
+  mine.version++;
+  Object.assign(mine.table, { actionId: 1012, turn: 1, actions: ["discard"] });
+  p.receive(mine);
+  assert.equal(p.data.sheet, "");
+  assert.equal(p.data.turnPos, 0);
+  p.move = () => assert.fail("过期手势不应触发出牌");
+  p.releaseTile({ changedTouches: [{ clientX: 210, clientY: 10 }] });
+  assert.equal(p.data.selected, 0);
+});
+
+test("定缺数量按当前手牌统计，不改变服务器的推荐或可用操作", () => {
+  const r = deal();
+  Object.assign(r.table, { turn: -1, actions: ["lack"], phase: "lack", suggest: [2], gained: [2, 2, 13] });
+  const before = JSON.stringify(r.table);
+  const d = decision(r, []);
+  assert.deepEqual(d.lackCounts, [2, 2, 0]);
+  assert.equal(d.rack.filter((tile) => tile.gained).length, 3);
+  assert.equal(d.turnPos, -1);
+  assert.equal(JSON.stringify(r.table), before);
+});
+
 test("积分赛自动结束后仍能原桌亮牌、看明细，点总结算无需再发请求", () => {
   const p = page(),
     r = (p.room = deal());
@@ -152,6 +221,11 @@ test("积分赛自动结束后仍能原桌亮牌、看明细，点总结算无�
   );
   assert.equal(p.data.seats[1].score, "8");
   assert.equal(p.data.log[0].score, 2);
+  p.showLedger(evt({ i: 1 }));
+  assert.equal(p.data.sheet, "ledger");
+  assert.equal(p.data.ledger.total, -2);
+  assert.equal(p.data.ledger.rows[0].amount, -2);
+  p.dismiss();
   p.showTotal();
   assert.equal(p.data.mode, "final");
   assert.equal(p.data.final.mine.netText, "-2");

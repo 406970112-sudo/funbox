@@ -1,0 +1,17 @@
+:host, .surface {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The content of a long list can extend past the fixed tab bar. */
+.tab-sky {
+  height: calc(100% - 104rpx - env(safe-area-inset-bottom));
+  max-height: calc(100vh - 104rpx - env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface { display: none; }
+}

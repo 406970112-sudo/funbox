@@ -21,6 +21,8 @@ type HolidayProduct struct {
 	Name   string `json:"name"`
 	ID     string `json:"id"`
 	Active bool   `json:"active"`
+	Listed bool   `json:"listed"`
+	Price  int    `json:"price"`
 }
 
 var holidayNames = [][2]string{
@@ -104,6 +106,10 @@ func (c *Client) PaymentStatus(ctx context.Context, db *miniadmin.Store) (Paymen
 	if status.OfferID == "" && c.cfg.AppID == "wx1c056466c78d8934" {
 		status.OfferID = "1450774799"
 	}
+	catalog, err := db.ThemeCatalog(ctx)
+	if err != nil {
+		return PaymentStatus{}, err
+	}
 	active := client.Products()
 	for _, pair := range holidayNames {
 		id := active[pair[0]]
@@ -111,7 +117,10 @@ func (c *Client) PaymentStatus(ctx context.Context, db *miniadmin.Store) (Paymen
 		if !on {
 			id = "fb_" + strings.ReplaceAll(pair[0], "-", "_")
 		}
-		status.Products = append(status.Products, HolidayProduct{pair[0], pair[1], id, on})
+		price, listingErr := catalog.ListedPrice(pair[0])
+		status.Products = append(status.Products, HolidayProduct{
+			Theme: pair[0], Name: pair[1], ID: id, Active: on, Listed: listingErr == nil, Price: price,
+		})
 	}
 	return status, nil
 }

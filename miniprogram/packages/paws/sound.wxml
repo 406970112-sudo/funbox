@@ -1,0 +1,37 @@
+<view class="heading">{{region.title}}</view>
+<button class="master row" data-go="all" bindtap="act" aria-label="{{profile.mix.on?'关闭全部声音':'打开全部声音'}}">
+  <fb-asset class="badge" src="{{profile.mix.on?icons.speaker:icons.muted}}">♫</fb-asset>
+  <view class="grow">全部声音</view><view class="toggle {{profile.mix.on?'on':''}}"><view/></view>
+</button>
+<view class="mix row" wx:for="{{buses}}" wx:key="*this">
+  <text>{{index === 0 ? region.music : index === 1 ? region.ambient : region.effects}}</text>
+  <slider class="gain" data-bus="{{item}}" min="0" max="100" step="1" block-size="19" value="{{profile.mix[item]}}" activeColor="#427fff" backgroundColor="#dee9fb" bindchanging="mixChange" bindchange="mixChange"/>
+  <text class="number">{{profile.mix[item]}}</text>
+</view>
+<view class="segments row">
+  <button class="{{soundTab===0?'current':''}}" bindtap="act" data-go="soundTab" data-id="0">场景配乐</button>
+  <button class="{{soundTab===1?'current':''}}" bindtap="act" data-go="soundTab" data-id="1">互动音效</button>
+</view>
+<block wx:if="{{!soundTab}}">
+  <view class="record-art row">
+    <button class="step" bindtap="act" data-go="prev" aria-label="上一首"><view class="chevron left"/></button>
+    <view class="postcard">
+      <fb-asset class="wall" src="{{icons['card'+audition]}}" mode="aspectFill"/>
+      <view class="caption">{{scenes[audition].name}} · {{audition+1}} / 10</view>
+    </view>
+    <button class="step" bindtap="act" data-go="next" aria-label="下一首"><view class="chevron"/></button>
+  </view>
+  <view class="track">{{scenes[audition].track}}</view>
+  <view class="sub">{{scenes[audition].bpm}} BPM　{{pure?'仅音乐':scenes[audition].sounds}}</view>
+  <view class="timeline row">{{elapsed}}<view class="rail"><view style="width:{{percent}}%"/></view>{{total}}</view>
+  <view class="pair row">
+    <button class="action secondary" bindtap="act" data-go="pure">{{pure?'开启环境音效':'仅听音乐'}}</button>
+    <button class="action primary" bindtap="act" data-go="play" disabled="{{!profile.mix.on}}">{{preview?'停止试听':'播放试听'}}</button>
+  </view>
+</block>
+<view wx:else class="grid samples">
+  <button wx:for="{{samples}}" wx:key="id" class="tile sample {{sample===item.id?'selected':''}}" data-go="demo" data-id="{{item.id}}" bindtap="act">
+    <fb-asset class="badge" src="{{icons[item.icon]}}">♪</fb-asset>{{item.name}}
+  </button>
+</view>
+<view wx:if="{{audioError || !profile.mix.on}}" class="note">{{profile.mix.on?audioError:'全部声音已关闭'}}</view>

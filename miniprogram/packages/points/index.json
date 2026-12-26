@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "积分中心",
   "enablePullDownRefresh": true,
-  "usingComponents": { "fb-prop-film": "/components/fb-prop-stage/film/index", "fb-add-guide": "/components/add-guide/index", "fb-role-cover": "/packages/role-covers/index" },
-  "componentPlaceholder": { "fb-prop-film": "view", "fb-role-cover": "view" }
+  "usingComponents": { "fb-prop-film": "/components/fb-prop-stage/film/index", "fb-add-guide": "/components/add-guide/index" },
+  "componentPlaceholder": { "fb-prop-film": "view" }
 }

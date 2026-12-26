@@ -1,16 +1,21 @@
-<view style="{{roleTheme ? 'background-color:' + roleTheme.base : ''}}" class="tab-page {{isWinter ? 'tab-page-winter' : ''}}">
+<view style="{{roleTheme ? 'background-color:' + roleTheme.base : luluTheme ? 'background-color:' + luluTheme.paper : ''}}" class="tab-page {{isWinter ? 'tab-page-winter' : ''}} {{trialId ? 'tab-page-trial' : ''}}">
   <scroll-view wx:if="{{visited[0]}}" class="tab-panel {{activeTab === 0 ? '' : 'tab-panel-hidden'}}" scroll-y aria-hidden="{{activeTab !== 0}}">
-    <home-panel id="home-panel" active="{{activeTab === 0}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:selecttab="onPanelTab" />
+    <home-panel id="home-panel" active="{{activeTab === 0}}" role-theme="{{roleTheme}}" lulu-theme="{{luluTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:selecttab="onPanelTab" />
   </scroll-view>
   <scroll-view wx:if="{{visited[1]}}" class="tab-panel {{activeTab === 1 ? '' : 'tab-panel-hidden'}}" scroll-y scroll-into-view="{{discoverAnchor}}" aria-hidden="{{activeTab !== 1}}">
-    <discover-panel id="discover-panel" active="{{activeTab === 1}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:discovertop="onDiscoverTop" />
+    <discover-panel id="discover-panel" active="{{activeTab === 1}}" role-theme="{{roleTheme}}" lulu-theme="{{luluTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" bind:discovertop="onDiscoverTop" />
   </scroll-view>
   <view wx:if="{{visited[2]}}" class="tab-panel {{activeTab === 2 ? '' : 'tab-panel-hidden'}}" aria-hidden="{{activeTab !== 2}}">
-    <profile-panel id="profile-panel" active="{{activeTab === 2}}" role-theme="{{roleTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" theme-summary-label="{{themeSummaryLabel}}" />
+    <profile-panel id="profile-panel" active="{{activeTab === 2}}" role-theme="{{roleTheme}}" lulu-theme="{{luluTheme}}" theme-class="{{themeClass}}" festival-id="{{festivalId}}" festival-style="{{festivalStyle}}" festival-motion="{{snowMotion}}" theme-summary-label="{{themeSummaryLabel}}" />
   </view>
   <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
   <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" tab="{{activeTab}}" />
-  <fb-role-weather wx:if="{{roleTheme && snowMotion !== 'off'}}" kind="{{roleTheme.key}}" motion="{{snowMotion}}" />
+  <fb-role-weather wx:if="{{roleTheme && !roleTheme.naruto && snowMotion !== 'off'}}" kind="{{roleTheme.key}}" motion="{{snowMotion}}" />
+  <fb-lulu-weather wx:if="{{luluTheme && snowMotion !== 'off'}}" class="lulu-field" theme="{{luluTheme}}" motion="{{snowMotion}}" active="{{true}}" />
   <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" paused="{{snowPaused}}" />
-  <view wx:if="{{trialId}}" class="theme-trial" role="button" bindtap="openTrialDetail">试用中 · 去解锁 ›</view>
+  <view wx:if="{{trialId}}" class="theme-trial">
+    <text class="trial-time">试用剩余 <text class="trial-seconds">{{trialSeconds > 9 ? '' : '0'}}{{trialSeconds}} 秒</text></text>
+    <button class="trial-action" bindtap="restoreTheme" hover-class="fb-tap-btn">恢复原主题</button>
+    <button class="trial-action trial-unlock" bindtap="openTrialDetail" hover-class="fb-tap-btn">去解锁</button>
+  </view>
 </view>

@@ -1,0 +1,202 @@
+/* Online artwork replaces these shapes on decode. */
+.hc-art {
+  --hc-gold: radial-gradient(ellipse at 30% 20%, #ffe983, #ffc446 50%, #b47c30);
+  --hc-white: radial-gradient(ellipse at 38% 25%, #fff, #f7f6f4 48%, #b7b5b7);
+  --hc-red: radial-gradient(ellipse at 30% 25%, #ff9380, #ff6048 46%, #ac392f);
+  position: relative;
+  width: 81rpx;
+  height: 81rpx;
+  pointer-events: none;
+}
+.hc-art view, .hc-art view::before, .hc-art view::after {
+  position: absolute;
+  box-sizing: border-box;
+}
+.hc-art view, .hc-cap::before, .hc-lantern::before, .hc-lantern::after, .hc-hat::before,
+.hc-tie::before, .hc-tie::after, .hc-face::after, .hc-moon::after,
+.hc-ears::before, .hc-ears::after, .hc-bunny::after, .hc-pole::before {
+  border-radius: 50%;
+}
+.hc-art view::before, .hc-art view::after { content: ""; }
+
+.hc-art .hc-sun {
+  right: 6rpx; top: 8rpx; width: 19rpx; height: 19rpx;
+  background: var(--hc-gold);
+}
+.hc-sun::before {
+  left: 8rpx; top: -5rpx; width: 3rpx; height: 4rpx;
+  background: #ffc945; border-radius: 50%;
+  box-shadow: -10rpx 4rpx #ffd86b, 10rpx 4rpx #ffd86b, 13rpx 14rpx #ffcc59;
+}
+.hc-art .hc-pad {
+  top: 21rpx; left: 17rpx; width: 51rpx; height: 48rpx;
+  border-radius: 5rpx; transform: rotate(-8deg) skewX(4deg);
+  background: var(--hc-white);
+  box-shadow: -3rpx 3rpx 1rpx #aaa8a7, -7rpx 5rpx #d5d3d3;
+  text-align: center; font: 900 34rpx/56rpx sans-serif;
+  color: #36c9a1; text-shadow: 0 2rpx 2rpx #247d6c;
+}
+.hc-pad::before {
+  left: 0; top: -1rpx; width: 100%; height: 14rpx;
+  border-radius: 4rpx; box-shadow: 0 2rpx 2rpx #0003;
+  background: linear-gradient(#6ae7c3, #39c89e 55%, #249678);
+}
+.hc-pad::after {
+  left: 9rpx; top: -7rpx; width: 5rpx; height: 13rpx;
+  border-radius: 5rpx; background: var(--hc-white);
+  box-shadow: 1rpx 2rpx 2rpx #0003, 25rpx 0 #eee, 26rpx 2rpx 2rpx #0003;
+}
+
+.hc-spring-festival { transform: rotate(9deg); }
+.hc-art .hc-cap {
+  left: 27rpx; top: 10rpx; width: 27rpx; height: 7rpx;
+  border-radius: 6rpx; background: var(--hc-gold);
+  box-shadow: 0 44rpx #da9f3c;
+}
+.hc-cap::before {
+  top: -6rpx; left: 6rpx; width: 15rpx; height: 14rpx;
+  border: 4rpx solid #ffce58;
+}
+.hc-cap::after {
+  left: 11rpx; top: 51rpx; width: 6rpx; height: 15rpx;
+  background: var(--hc-red); border-radius: 4rpx;
+  box-shadow: -4rpx -1rpx #ff684c, 4rpx -1rpx #d84932;
+}
+.hc-art .hc-lantern {
+  left: 9rpx; top: 14rpx; width: 63rpx; height: 44rpx;
+  background: var(--hc-red);
+}
+.hc-lantern::before, .hc-lantern::after {
+  inset: 0 15%; border: solid #ffbb5a; border-width: 0 2rpx;
+  box-shadow: inset 2rpx 0 3rpx #a33a242e;
+}
+.hc-lantern::after { inset: 0 48%; border-right: none; }
+
+.hc-art .hc-drop, .hc-drop::before, .hc-drop::after {
+  width: 9rpx; height: 13rpx; border-radius: 80% 25% 60% 60%;
+  background: radial-gradient(ellipse at 30% 30%, #96deff, #3d8ed2 80%);
+}
+.hc-art .hc-drop { left: 10rpx; bottom: 10rpx; }
+.hc-drop::before { left: 13rpx; top: 5rpx; transform: scale(.75); }
+.hc-drop::after { left: 57rpx; top: -53rpx; }
+.hc-art .hc-hook {
+  width: 22rpx; height: 23rpx; top: 44rpx; left: 41rpx;
+  border: 6rpx solid #dfac3b; border-top: none;
+  border-radius: 0 0 14rpx 14rpx; transform: rotate(-19deg);
+}
+.hc-art .hc-canopy {
+  left: 4rpx; top: 13rpx; width: 72rpx; height: 37rpx;
+  border-radius: 50% 50% 12% 12% / 95% 95% 9% 9%;
+  background: radial-gradient(ellipse at 30% 30%, #9cffdc, #37c9ab 60%, #299985);
+  transform: rotate(-19deg); box-shadow: 0 2rpx #2a9181;
+}
+.hc-canopy::before {
+  inset: 0 22% -4rpx;
+  border-radius: 52% 48% 20% 25% / 94% 94% 12% 15%;
+  background: linear-gradient(108deg, #3aba9b, #a1f9d9 48%, #52d4b5 50%, #299985);
+}
+.hc-canopy::after {
+  top: -3rpx; left: 32rpx; width: 8rpx; height: 5rpx;
+  background: var(--hc-gold); border-radius: 50%;
+}
+
+.hc-labour-day { transform: rotate(9deg); }
+.hc-art .hc-brim {
+  left: 6rpx; top: 40rpx; width: 71rpx; height: 24rpx;
+  background: linear-gradient(#efaa30 35%, #ffdf6f 67%, #c8892a);
+}
+.hc-art .hc-hat {
+  left: 7rpx; top: 16rpx; width: 60rpx; height: 39rpx;
+  border-radius: 50% 50% 33% 33% / 81% 81% 20% 20%;
+  background: var(--hc-gold); box-shadow: 0 3rpx 3rpx #996522;
+}
+.hc-hat::before {
+  inset: -1rpx 13rpx 4rpx 15rpx;
+  border-top: 3rpx solid #ffcc55; border-right: 6rpx solid #ffcf59;
+  box-shadow: 2rpx -2rpx 3rpx #bd741f;
+}
+.hc-hat::after {
+  left: 0; bottom: 0; width: 14rpx; height: 9rpx;
+  border-radius: 3rpx; background: linear-gradient(#8da8ff, #3456c8);
+}
+
+.hc-art .hc-leaf, .hc-leaf::before {
+  width: 28rpx; height: 26rpx; border-radius: 5% 100% 8% 100%;
+  background: linear-gradient(135deg, #a9e46e, #258953);
+}
+.hc-art .hc-leaf { left: 12rpx; top: 9rpx; }
+.hc-leaf::before { left: 24rpx; top: 3rpx; transform: scaleX(-1); }
+.hc-art .hc-wrap {
+  left: 9rpx; top: 12rpx; width: 64rpx; height: 59rpx;
+  transform: rotate(7deg);
+  border-radius: 48% 52% 45% 44% / 84% 84% 18% 17%;
+  background: linear-gradient(142deg, transparent 43%, #52d5a4 46%, #29ae7c 53%, #0c7256),
+    radial-gradient(ellipse at 42% 20%, #fff6de 31%, #6ecb61 33%);
+}
+.hc-art .hc-tie {
+  left: 7rpx; top: 33rpx; width: 68rpx; height: 29rpx;
+  border-bottom: 4rpx solid #ffcf58; transform: rotate(6deg);
+}
+.hc-tie::before, .hc-tie::after {
+  left: 13rpx; bottom: -4rpx; width: 13rpx; height: 10rpx;
+  border: 3rpx solid #ffce57; transform: rotate(36deg);
+}
+.hc-tie::after { left: 24rpx; transform: rotate(-36deg); }
+.hc-art .hc-face {
+  left: 29rpx; top: 25rpx; width: 5rpx; height: 5rpx;
+  background: #503934; box-shadow: 13rpx 0 #503934; transform: rotate(8deg);
+}
+.hc-face::after {
+  left: 5rpx; top: 2rpx; width: 8rpx; height: 6rpx; border-bottom: 3rpx solid #503934;
+}
+
+.hc-art .hc-moon {
+  left: 13rpx; top: 7rpx; width: 59rpx; height: 59rpx;
+  background: var(--hc-gold);
+}
+.hc-moon::after {
+  top: 50rpx; left: 3rpx; width: 56rpx; height: 16rpx;
+  background: var(--hc-white); transform: rotate(-8deg);
+}
+.hc-art .hc-ears { left: 0; top: 0; }
+.hc-ears::before, .hc-ears::after {
+  left: 15rpx; top: 21rpx; width: 12rpx; height: 32rpx;
+  background: radial-gradient(ellipse, #ffaf99 30%, #fff 44%, #cfc9c8);
+}
+.hc-ears::after { left: 32rpx; transform: rotate(22deg); }
+.hc-art .hc-bunny {
+  left: 9rpx; top: 41rpx; width: 37rpx; height: 31rpx;
+  background: var(--hc-white);
+}
+.hc-bunny::after {
+  left: 2rpx; top: 21rpx; width: 11rpx; height: 11rpx;
+  background: var(--hc-white); box-shadow: 18rpx 2rpx #efeeec;
+}
+.hc-mid-autumn .hc-face { left: 18rpx; top: 52rpx; }
+.hc-art .hc-star {
+  top: 44rpx; left: 51rpx; width: 21rpx; height: 20rpx;
+  background: var(--hc-gold); transform: rotate(11deg);
+  clip-path: polygon(50% 0, 66% 31%, 100% 37%, 75% 62%, 81% 100%, 50% 81%, 17% 100%, 23% 62%, 0 37%, 34% 31%);
+}
+
+.hc-national-day { transform: rotate(-13deg); }
+.hc-art .hc-pole {
+  left: 13rpx; top: 7rpx; width: 6rpx; height: 67rpx;
+  border-radius: 4rpx; background: linear-gradient(90deg, #ffdb61, #de9931);
+}
+.hc-pole::before {
+  left: -3rpx; top: -3rpx; width: 12rpx; height: 12rpx;
+  background: var(--hc-gold);
+}
+.hc-art .hc-flag {
+  left: 18rpx; top: 13rpx; width: 53rpx; height: 38rpx;
+  border-radius: 38% 8% 45% 6% / 15% 12% 14% 10%;
+  background: linear-gradient(102deg, #db4239, #ff6d5b 30%, #e0473e 70%, #ff6d57);
+  box-shadow: inset 0 -2rpx 3rpx #bb3938;
+}
+.hc-national-day .hc-star { top: 17rpx; left: 21rpx; width: 15rpx; height: 15rpx; transform: none; }
+.hc-art .hc-stars {
+  left: 35rpx; top: 14rpx; color: #ffdb65;
+  font: 7rpx/1 sans-serif;
+  text-shadow: 5rpx 5rpx #ffdb65, 5rpx 11rpx #ffdb65, 0 16rpx #ffdb65;
+}

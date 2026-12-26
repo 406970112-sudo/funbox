@@ -146,6 +146,14 @@
 .option switch { transform:scale(.85); transform-origin:right center; }
 .hint { font-size:23rpx; font-weight:400; margin-top:5rpx; }
 .sheet-hint { font-size:24rpx; margin:14rpx 0; }
+.combo-heading { margin-top:28rpx; font-size:28rpx; font-weight:650; }
+.combo-row .blue { font-size:25rpx; padding:18rpx; }
+.combo-off { font-size:22rpx; color:var(--fb-danger); margin-left:12rpx; }
+.combo-preview { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+.combo-dialog { position:relative; width:92%; max-height:94vh; overflow-y:auto; padding:28rpx; box-sizing:border-box; text-align:center; }
+.combo-dialog .title { justify-content:center; }
+.combo-film { display:block; width:100%; height:320rpx; margin:22rpx 0; border-radius:20rpx; overflow:hidden; }
+.combo-dialog .sheet-actions { padding:14rpx 0 0; }
 .group-symbol,.tick { display:flex; align-items:center; justify-content:center; }
 .group-symbol { width:64rpx; height:64rpx; border-radius:16rpx; background:var(--fb-primary-soft); color:var(--fb-primary); margin-right:12rpx; }
 .group-symbol .grid-symbol { margin:0; }

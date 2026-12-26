@@ -21,7 +21,7 @@ const {
   resolveHomePinnedCards,
   HOME_PINNABLE_IDS, resolveHomeToolStatus, serverIds, makeEditor, updateEditor,
 } = require("../../utils/discover-entries");
-const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry, getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
 function safeCall(fn, fallback) {
@@ -98,18 +98,41 @@ Component({
 
   observers: {
     "recentRoom, joining, manualJoinOpen, manualClosing, resumeBusy, customToolsOpen, showWebsiteDialog, showGuideReceipt, showShareRules"() {
-      offerUpdate();
+      if (!this.data?.themePreview) offerUpdate();
     },
     "active, manualJoinOpen, manualClosing, featureEntries.roomJoin, showWebsiteDialog, customToolsOpen, showGuideReceipt, showShareRules"(
       active, open, closing, entry, website, tools, receipt, rules
     ) {
+      if (this.data?.themePreview) return;
       const hidden = active && (website || tools || receipt || rules || ((open || closing) && entry === "visible"));
       this.getTabBar?.()?.syncState({ hidden: Boolean(hidden) });
     },
   },
 
   methods: {
+    openThemeSettings() {
+      if (!this.data.themePreview) navigateTo(wx, { url: "/pages/theme-settings/index" });
+    },
+
     ...manualJoinMethods,
+
+    renderThemePreview() {
+      const home = getFeatureEntriesSnapshot("home");
+      const token = getAccessToken();
+      const prefs = getInteractionPreferences();
+      patchData(this, {
+        isLoggedIn: Boolean(token),
+        userName: (token && getStoredUser()?.displayName) || "游客",
+        reduceMotion: prefs.motion !== "full",
+        motionClass: motionClass(prefs),
+        featureEntries: home.entries,
+        discoverEntries: getFeatureEntriesSnapshot("discover").entries,
+        entryState: home.entryState,
+        pinnedIds: getHomePinnedTools(),
+        defaultIds: serverIds(home.layout),
+      });
+      this.syncPinnedCards();
+    },
 
     onLoad() {
       patchData(this, buildInitialHomeData());
@@ -205,6 +228,7 @@ Component({
 
     // Watch only cards that are actually displayed, including after a local edit.
     syncCardDetails(cards) {
+      if (this.data.themePreview) return;
       const shown = id => cards.some(item => item.id === id && item.status === "visible");
       if (!shown("holidays")) {
         this.stopHolidayCard();
@@ -464,6 +488,10 @@ Component({
       if (id === "party") return this.openParty();
       if (id === "notebook") return this.openNotebook();
       if (id === "memes") return this.openMemes();
+      if (["fishing", "paws", "panda", "listening", "cinema", "shorts"].includes(id) && this.canOpenFeature(id)) {
+        recordRecentTool(id);
+        navigateTo(wx, { url: discoverPath(id) + "?from=home" });
+      }
     },
 
     openBattleGame(id) {

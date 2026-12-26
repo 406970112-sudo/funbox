@@ -124,3 +124,16 @@ test("fb-confetti bursts 20 particles when motion is enabled and stays silent wh
   assert.equal(reduced.instance.data.active, false);
   assert.equal(reduced.instance.data.pieces.length, 0);
 });
+
+test("resetting an anchored preview clears the old burst without cancelling full-screen celebrations", () => {
+  for (const anchored of [true, false]) {
+    const { instance, timers } = loadComponent("../components/fb-confetti/index.js");
+    instance.properties.anchored = anchored;
+    instance._observers.trigger.call(instance, 1);
+    instance._observers.trigger.call(instance, 0);
+    assert.equal(instance.data.active, !anchored);
+    assert.equal(timers[0].cleared, anchored);
+    instance._observers.trigger.call(instance, 1);
+    assert.equal(instance.data.pieces.length, 20);
+  }
+});

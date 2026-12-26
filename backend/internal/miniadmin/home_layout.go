@@ -24,8 +24,8 @@ func validHomeCards(ids []string) bool {
 	}
 	for i, id := range ids {
 		switch id {
-		case "three-card", "holdem", "sichuan", "sangong", "gomoku", "xiangqi", "zombie",
-			"notebook", "memes", "meetups", "gift-ledger", "holidays", "party", "website":
+		case "three-card", "holdem", "sichuan", "sangong", "gomoku", "xiangqi", "zombie", "fishing", "paws", "panda",
+			"listening", "cinema", "shorts", "notebook", "memes", "meetups", "gift-ledger", "holidays", "party", "website":
 		default:
 			return false
 		}

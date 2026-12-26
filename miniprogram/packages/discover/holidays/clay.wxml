@@ -1,0 +1,40 @@
+<template name="clay-placeholder">
+  <view class="hc-art hc-{{id}}" aria-hidden="true">
+    <block wx:if="{{id === 'spring-festival'}}">
+      <view class="hc-cap"></view>
+      <view class="hc-lantern"></view>
+    </block>
+    <block wx:elif="{{id === 'qingming'}}">
+      <view class="hc-drop"></view>
+      <view class="hc-hook"></view>
+      <view class="hc-canopy"></view>
+    </block>
+    <block wx:elif="{{id === 'labour-day'}}">
+      <view class="hc-brim"></view>
+      <view class="hc-hat"></view>
+    </block>
+    <block wx:elif="{{id === 'dragon-boat'}}">
+      <view class="hc-leaf"></view>
+      <view class="hc-wrap"></view>
+      <view class="hc-face"></view>
+      <view class="hc-tie"></view>
+    </block>
+    <block wx:elif="{{id === 'mid-autumn'}}">
+      <view class="hc-moon"></view>
+      <view class="hc-ears"></view>
+      <view class="hc-bunny"></view>
+      <view class="hc-face"></view>
+      <view class="hc-star"></view>
+    </block>
+    <block wx:elif="{{id === 'national-day'}}">
+      <view class="hc-pole"></view>
+      <view class="hc-flag"></view>
+      <view class="hc-star"></view>
+      <view class="hc-stars">★</view>
+    </block>
+    <block wx:else>
+      <view class="hc-sun"></view>
+      <view class="hc-pad">1</view>
+    </block>
+  </view>
+</template>

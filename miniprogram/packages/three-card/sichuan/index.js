@@ -10,6 +10,7 @@ const { PAGE, inviteFrom, invitePath } = require("../../../utils/sichuan-link");
 const { connection, initial } = require("./connection");
 const { RoomMusic } = require("./music");
 const { TableAudio } = require("./audio");
+const { ledgerInfo } = require("./ledger");
 const { decision, statement, suits, flags, initialRules, ruleText, suggestedIndices } = require("./view");
 
 const audioKey = "funbox.sichuan.preferences.1";
@@ -104,6 +105,7 @@ Page(
       const left = (w < windowWidth ? safe.left || 0 : 0) + w / 2;
       this.setData({
         rotated: rotate,
+        propDesk: { width, height: width / 2.02, x: left, y: h / 2, rotate },
         deskStyle:
           `left:${left}px;top:${h / 2}px;--u:${width / 100}px;` +
           `width:${width}px;height:${width / 2.02}px;font-size:${width / 100}px;` +
@@ -397,6 +399,16 @@ Page(
         meld = this.data.seats[seat]?.melds[group];
       if (meld) this.setData({ sheet: "meld", zoom: meld, zoomName: this.data.seats[seat].name });
     },
+    showRiver(e) {
+      const riverSeat = Number(dataset(e).i);
+      if (!this.data.table || !this.data.seats[riverSeat]) return;
+      this.setData({ sheet: "river", riverSeat, chatQuickOpen: false, voicePanel: false });
+    },
+    showLedger(e) {
+      const i = Number(dataset(e).i);
+      const ledger = ledgerInfo(this.data, i);
+      if (ledger) this.setData({ sheet: "ledger", ledgerSeat: i, ledger, chatQuickOpen: false });
+    },
     choose(indices) {
       this.pick = indices;
       this.setData(decision(this.room, indices));
@@ -408,6 +420,14 @@ Page(
       const t = this.room?.table;
       if (!t || t.done || this.data.busy) return;
       this.choose(suggestedIndices(t.hand, t.suggest).slice(0, t.phase === "swap" ? 3 : 1));
+    },
+    previewDiscard(e) {
+      // 未选牌时只预选，不提交动作。确认出牌仍走 operate 的回合校验。
+      const t = this.room?.table;
+      if (!t || t.actionId !== Number(dataset(e).step) || this.room.auto || this.data.busy ||
+          !this.data.canPlay || this.data.selected || this.data.left <= 0) return;
+      this.suggest();
+      toast(this.pick?.length ? "已选推荐牌，再点一次确认打出" : "请先选牌");
     },
     touchTile(e) {
       if (!this.room?.table) return;

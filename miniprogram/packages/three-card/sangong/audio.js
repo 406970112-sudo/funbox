@@ -1,5 +1,5 @@
 const { TableAudio } = require("../table/audio");
-const { dealDelay } = require("../table/effects");
+const { dealDelay, dealOrder } = require("./dealing");
 const assets = require("../../../utils/online-assets");
 
 const storageKey = "funbox.sangong.audio.v1";
@@ -242,9 +242,13 @@ class SangongAudio extends TableAudio {
     const { lag, pace } = timing;
     const n = hand.players.length;
     const quiet = this.page.data.dealFx?.quiet;
-    if (!quiet) this.say("deal", 45 - lag);
-    for (let i = 0; i < 3; i++) {
-      this.effect("deal", quiet ? i * 140 : dealDelay(n, i * n) * pace - lag, 0.45, "deal" + i);
+    if (!quiet) this.say("deal", 45 * pace - lag);
+    // 每三张及发给自己时响一次。减弱动画按圈落牌，只在换圈时响。
+    let channel = 0;
+    for (const { j, seat } of dealOrder(n, hand.starter)) {
+      if (quiet ? j % n !== 0 : j % 3 !== 0 && seat !== this.page.data.me) continue;
+      const at = quiet && j === 0 ? 0 : dealDelay(n, j);
+      this.effect("deal", at * pace - lag, 0.45, "deal" + (channel++ % 3));
     }
   }
 
@@ -256,7 +260,6 @@ class SangongAudio extends TableAudio {
   ordinary(row, peeked) {
     if (!peeked) this.effect("flip", 0, 0.4);
     this.say(announcement({ label: row.kind }), peeked ? 0 : 320);
-    if (row.net > 0) this.effect("win", 460, 0.38);
   }
 
   reveal(plan, elapsed = 0) {

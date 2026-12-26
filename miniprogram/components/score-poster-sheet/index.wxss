@@ -443,6 +443,16 @@
   box-shadow: 0 6rpx 14rpx rgba(0, 0, 0, 0.16);
 }
 
+.poster-logo-fallback {
+  display: block;
+  background: #2d5bff;
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 60rpx;
+  text-align: center;
+}
+
 .poster-brand-copy {
   min-width: 0;
 }

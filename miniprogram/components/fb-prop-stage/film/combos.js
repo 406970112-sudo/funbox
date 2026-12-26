@@ -1,8 +1,10 @@
 'use strict'
 const {pt,shift,middle,clamp,progress,ease,smooth,tau,sin,cos,arc,palette} = require('./paint')
+const {extraPaired} = require('./extras-combos')
 // 回敬时从同一帧接续，双方共用一个时钟。等待操作时不会提前命中。
 const interceptTime=440
 function paired(pen,recipe,a,b,view){
+  if(recipe.id>=8)return extraPaired(pen,recipe,a,b,view)
   const {g,t,group,fade,oval,rectAt,path,textAt,sprite,halo,star,shine,hearts,spray,vapor,
     streak,flash,tread,bomb,explosion,cage,mugs,cloud,thunder,parasol,water}=pen
   const f=(start,ms)=>progress(t,start,ms)

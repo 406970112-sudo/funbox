@@ -107,13 +107,13 @@
             <text class="scan-title">扫一扫，加入好友牌局</text>
             <text class="scan-desc">扫描房主出示的房间邀请码</text>
             <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="scan" disabled="{{busy}}">
-              <image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true"/>{{region.scan}}
+              <fb-asset class="button-scan-icon" src="icons/scan-white.png" mode="aspectFit" aria-hidden="true"/>{{region.scan}}
             </button>
             <text class="scan-help">{{signedIn ? '扫码后使用账号昵称入座' : '首次扫码加入需填写昵称'}}</text>
           </view>
           <view wx:if="{{error && !sheet}}" class="error-banner scan-error" role="alert">{{error}}</view>
           <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" data-sheet="manual" bindtap="open" disabled="{{busy}}">
-            <image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
+            <fb-asset class="keyboard-icon" src="icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
             <text>{{region.manual}}</text><text class="manual-arrow" aria-hidden="true">›</text>
           </button>
           <view class="join-bottom-note">
@@ -179,12 +179,16 @@
         <block wx:for="{{hand.players}}" wx:key="id">
           <view wx:if="{{item.i !== me}}" class="h-seat {{matchBusted[item.id] ? 'mp-eliminated' : ''}} {{item.acting ? 'h-active' : item.folded ? 'h-folded' : ''}} {{item.winner ? 'h-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-sheet="person" data-i="{{item.i}}" bindtap="open" role="button">
             <include src="../shared/match-bust.wxml"/>
-            <view catchtap="openChatReactions" data-i="{{item.i}}" aria-role="button" aria-label="与{{item.name}}互动" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} h-photo {{voice.speaking[item.i] && propTarget !== item.i ? 'h-speaking' : ''}}">
+            <view catchtap="openChatReactions" catchlongpress="openChatReactions" data-i="{{item.i}}" aria-role="button" aria-label="与{{item.name}}互动，长按查看全部道具" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} h-photo {{voice.speaking[item.i] && propTarget !== item.i ? 'h-speaking' : ''}}">
               <template is="battle-avatar" data="{{p:members[item.i], self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
               <view class="h-role" wx:if="{{item.tag}}">{{item.tag}}</view>
               <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
             </view>
-            <view class="h-name"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{match ? matchLeft[item.id] : item.total}}</view>
+            <view class="h-name {{propTarget === item.i ? 'prop-name-focus' : ''}}">
+              <text wx:if="{{chatReady && !propBlocked && !hand.legal}}" mark:prop="1" data-i="{{item.i}}" catchtap="openChatReactions" catchlongpress="openChatReactions" aria-role="button" aria-label="与{{item.name}}互动">{{item.name}}</text>
+              <text wx:else>{{item.name}}</text>
+              <image wx:if="{{art.chip}}" src="{{art.chip}}"/>{{match ? matchLeft[item.id] : item.total}}
+            </view>
             <view class="h-holding">
               <template wx:if="{{item.hole.length}}" is="holdem-cards" data="{{cards:item.hole, size:'h-tiny'}}"/>
               <view wx:elif="{{!item.folded}}" class="h-backs {{fx.deal ? 'h-deal' : ''}}">

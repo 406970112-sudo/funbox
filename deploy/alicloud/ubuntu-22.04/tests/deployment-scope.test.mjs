@@ -38,7 +38,7 @@ test('skips docs, prototypes, tests and client-only changes', t => {
   const { commit, check } = fixture(t);
   const base = commit();
   check(base, base);
-  check(base, commit('AGENTS.md', 'docs/原型/demo.js', 'miniprogram/packages/game/page.js',
+  check(base, commit('AGENTS.md', '.github/workflows/mini-media.yml', 'docs/原型/demo.js', 'miniprogram/packages/game/page.js',
     'miniprogram/app.json', 'miniprogram/tests/fixture.js', 'frontend/tests/view.test.mjs',
     'backend/internal/score/room_test.go', 'email-agent/README.md', 'scripts/e2e-holdem.cjs'));
 });
@@ -47,8 +47,8 @@ test('detects web runtime inputs including shared mini-program modules and media
   const { commit, check } = fixture(t);
   let base = commit();
   for (const name of [
-    'frontend/assets/zombie/sound.mp3', 'package-lock.json', 'miniprogram/assets/share/card.jpg',
-    'frontend/assets/avatars/a.jpg', 'miniprogram/assets/illustrations/a.png',
+    'frontend/assets/zombie/sound.mp3', 'package-lock.json', 'frontend/assets/share/card.jpg',
+    'frontend/assets/avatars/a.jpg', 'frontend/assets/illustrations/a.png',
     'miniprogram/packages/admin/utils/template-compiler.js', 'miniprogram/utils/template-defaults.js',
     'miniprogram/utils/avatar-presets.js',
   ]) {

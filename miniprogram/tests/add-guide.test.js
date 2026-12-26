@@ -117,7 +117,7 @@ test("首页星标和金币在每套主题的卡片底色上都有清晰轮廓�
   const { PNG } = require("pngjs");
   const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
   const entry = entryView(feature);
-  assert.equal(entry.local, false);
+  assert.ok(!entry.icon.startsWith("/"));
   assert.equal(entry.icon, "add-guide/entry.png");
   assert.ok(require("../config/asset-seed")[entry.icon]);
   const guide = read("components/add-guide/index.wxml");

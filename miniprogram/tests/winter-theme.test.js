@@ -125,7 +125,7 @@ test("preferences opens the picker, which previews without changing the saved th
   const first = mount("theme-settings");
   first.onShow();
   assert.deepEqual(first.data.cards.map(c => c.id), ["auto", "default", "winter"]);
-  assert.equal(first.data.series.length, 4);
+  assert.equal(first.data.series.length, 8);
   assert.ok(first.data.cards.every(card => !card.locked));
   assert.equal(first.data.preview.id, "auto");
   first.previewTheme(tap("winter"));
@@ -167,11 +167,28 @@ test("preferences opens the picker, which previews without changing the saved th
   page.onHide();
 
   picker.onShow();
+  picker.selectSeries(tap("lulu"));
+  picker.previewTheme(tap("lulu-dream"));
+  picker.applyTheme(tap("lulu-dream"));
+  picker.onHide();
+  page.onShow();
+  assert.equal(page.data.currentTheme.title, "星夜好梦");
+  assert.equal(page.data.currentTheme.src, "lulu/cover-dream.png");
+  assert.equal(page.data.themeClass, "theme-lulu-dream");
+  assert.equal(page.data.themeValue, "星夜好梦");
+  assert.equal(page.data.isWinter, false);
+  assert.equal(env.navCalls.at(-1).frontColor, "#ffffff");
+  assert.equal(env.navCalls.at(-1).backgroundColor, "#252946");
+  page.onHide();
+
+  picker.onShow();
+  picker.selectSeries(tap("classic"));
   picker.previewTheme(tap("auto"));
   picker.applyTheme(tap("auto"));
   picker.onUnload();
   page.onShow();
   assert.equal(page.data.currentTheme.title, "跟随系统");
+  assert.equal(page.data.themeState.luluTheme, null);
   assert.equal(page.data.themeClass, "theme-new-year");
   assert.equal(env.navCalls.at(-1).frontColor, "#ffffff");
   assert.equal(env.navCalls.at(-1).backgroundColor, "#c62219");

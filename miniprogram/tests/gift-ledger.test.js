@@ -45,7 +45,9 @@ test("default all years, exact filters, namesakes, totals independent of rendere
   assert.equal(paged.hasMore, true);
   const masked = model.overview(state, { ...options, hidden: true });
   assert.equal(masked.totals.income, "••••");
-  assert.equal(masked.months[0].rows[0].signed, "−¥••••");
+  assert.equal(masked.months[0].rows[0].amount, "••••");
+  assert.equal(masked.months[0].rows[0].directionLabel, "送出");
+  assert.equal(masked.totals.netFen, undefined);
 });
 
 function mount(t, seed = state) {
@@ -90,7 +92,7 @@ function mount(t, seed = state) {
     delete require.cache[file];
     require(file);
     const events = calls.pop()?.events;
-    const page = { ...def, data: structuredClone(def.data), setData(patch) { Object.assign(this.data, patch); },
+    const page = { ...def, route: "packages/gift-ledger/" + route, data: structuredClone(def.data), setData(patch) { Object.assign(this.data, patch); },
       getOpenerEventChannel() { return { emit: (key, value) => events[key](value) }; } };
     stack.at(-1)?.onHide();
     stack.push(page);
@@ -107,21 +109,21 @@ test("new contact inside a gift preserves the draft, save-and-continue resets on
   assert.equal(index.data.year, "");
   index.create();
   const editor = await app.push("editor");
-  editor.choose(tap({ key: "amount", value: "208.08" }));
+  editor.input({ currentTarget: { dataset: { key: "amount" } }, detail: { value: "208.08" } });
   editor.choose(tap({ key: "direction", value: "in" }));
   editor.setDate({ detail: { value: "2026-08-08" } });
   editor.setData({ custom: "慰问", note: "临时备注" });
   await editor.addReason();
   editor.selectContact();
-  const picker = await app.push("contacts");
-  picker.search({ detail: { value: "老周" } });
-  picker.add();
-  const add = await app.push("contact", { select: "1" });
+  editor.search({ detail: { value: "老周" } });
+  editor.addContact();
+  const add = await app.push("contact", { select: "inline" });
   assert.equal(add.data.name, "老周");
   await add.save();
   assert.equal(editor.data.contact.name, "老周");
   assert.equal(editor.data.amount, "208.08");
-  await editor.save(tap({ again: true }));
+  editor.toggleContinuous();
+  await editor.save();
   assert.equal(editor.data.direction, "in");
   assert.equal(editor.data.date, "2026-08-08");
   assert.equal(editor.data.reason, "慰问");
@@ -136,25 +138,26 @@ test("new contact inside a gift preserves the draft, save-and-continue resets on
   assert.equal(index.data.totals.income, "209.09");
 });
 
-test("all native pages follow local and system themes while preserving inputs", async t => {
+test("ledger content stays neutral and preserves inputs when the entry theme changes", async t => {
   const app = mount(t);
   const index = await app.push("index");
   for (const name of pages) {
     const page = name === "index" ? index : await app.push(name, { id: "1" });
     assert.equal(page.data.ready, true);
-    for (const [choice, cls, color] of [["winter", "theme-winter", "#d7e7fb"], ["new-year", "theme-new-year", "#c62219"], ["mid-autumn", "theme-mid-autumn", "#161e54"], ["default", "", "#f5f7fa"]]) {
+    for (const choice of ["winter", "new-year", "mid-autumn", "default"]) {
       if (theme.USER_CHOICES.includes(choice)) theme.setUserThemeChoice(choice);
       else {
         theme.setServerThemeCache({ defaultTheme: choice, revision: 2 });
         theme.setUserThemeChoice("auto");
       }
-      assert.equal(page.data.themeClass, cls);
-      assert.equal(app.nav.at(-1), color);
+      assert.ok(!page.data.themeClass && !page.data.festivalId);
+      assert.equal(require("../packages/gift-ledger/" + name + ".json").navigationBarBackgroundColor, "#f5f7fa");
+      assert.ok(!app.nav.length || app.nav.at(-1) === "#f5f7fa");
       if (name === "editor") assert.equal(page.data.amount, "1.01");
     }
     theme.setUserThemeChoice("auto");
     theme.setServerThemeCache({ defaultTheme: "winter", revision: 3 });
-    assert.equal(page.data.isWinter, true);
+    assert.ok(!page.data.isWinter);
     if (name !== "index") wx.navigateBack();
   }
 });
@@ -181,7 +184,7 @@ test("stale revision keeps the draft and refreshes the ledger on return", async 
   const editor = await app.push("editor", { id: "1" });
   const request = wx.request;
   wx.request = opts => opts.success({ statusCode: 409, data: { error: "ledger_changed" } });
-  editor.choose(tap({ key: "amount", value: "120" }));
+  editor.input({ currentTarget: { dataset: { key: "amount" } }, detail: { value: "120" } });
   await editor.save(tap({}));
   assert.equal(editor.data.amount, "120");
   assert.equal(index.ledger.state.revision, 3);
@@ -211,19 +214,25 @@ test("contacts compute net balances, pending-return filters and export CSV/text"
   };
 
   const contactView = model.overview(richState, { ...options, tab: "contacts" });
-  assert.equal(contactView.oweCount, 1);
-  assert.deepEqual(contactView.balanceCounts, { all: 3, owe: 1, over: 1, even: 1 });
-  assert.equal(contactView.people[0].balanceStatus, "owe");
-  assert.equal(contactView.people[0].balanceBadge, "待回礼 ¥500");
-  assert.equal(contactView.people[1].balanceBadge, "多送 ¥600");
-  assert.equal(contactView.people[2].balanceBadge, "已平账");
-
-  const oweOnly = model.overview(richState, { ...options, tab: "contacts", contactFilter: "owe" });
-  assert.deepEqual(oweOnly.people.map(p => p.name), ["林晓"]);
+  assert.equal(contactView.pendingCount, 0);
+  assert.deepEqual(contactView.markCounts, { all: 3, pending: 0, done: 0, none: 3 });
+  assert.equal(contactView.people[0].balanceBadge, "收多 ¥500");
+  assert.equal(contactView.people[1].balanceBadge, "送多 ¥600");
+  assert.equal(contactView.people[2].balanceBadge, "收送持平");
+  const updated = model.applyChange(richState, { revision: 6, action: "mark", marks: [
+    { contactId: 1, mark: "done", markSource: 0 }, { contactId: 2, mark: "pending", markSource: 0 },
+  ] });
+  const directory = { ...options, tab: "contacts", year: "2026", contactFilter: "pending" };
+  assert.deepEqual(model.overview(updated, directory).people.map(p => p.name), ["周明"]);
+  assert.equal(model.overview(updated, directory).totals.count, 4);
+  assert.equal(model.overview(updated, { ...options, year: "2025" }).pendingCount, 1);
+  assert.equal(model.overview(updated, { ...directory, netFilter: "income" }).count, 0);
+  assert.equal(model.overview(updated, { ...directory, contactFilter: "done", netFilter: "income" }).count, 1);
 
   const personHist = model.history(richState, 1, false, 40);
-  assert.equal(personHist.balance.status, "owe");
-  assert.equal(personHist.balance.suggestedReturn, "500");
+  assert.equal(personHist.balance.status, "income");
+  assert.equal(personHist.balance.detailText, "收多 ¥500");
+  assert.equal(personHist.groups[0].totals.income, "500");
 
   const exported = model.exportLedger(richState, { year: "2026" });
   assert.equal(exported.count, 3);
@@ -235,7 +244,7 @@ test("contacts compute net balances, pending-return filters and export CSV/text"
 test("overview keeps year totals when filtering and masks monthly subtotals", async t => {
   const app = mount(t);
   const index = await app.push("index");
-  index.chooseYear({ detail: { value: index.data.years.indexOf("2025年") } });
+  index.chooseYear(tap({ index: index.data.years.indexOf("2025年") }));
   index.filter();
   index.select(tap({ key: "direction", value: "out" }));
   index.apply();
@@ -249,21 +258,133 @@ test("overview keeps year totals when filtering and masks monthly subtotals", as
 });
 
 test("pending gifts opens a filtered directory and keeps amounts masked across tabs", async t => {
-  const app = mount(t, { ...state, records: [gift] });
+  const app = mount(t, { ...state, contacts: [{ ...contact, mark: "pending" }, state.contacts[1]], records: [gift] });
   const index = await app.push("index");
   index.toggleHidden();
   index.search({ detail: { value: "财务部" } });
-  index.showOweContacts();
+  index.showPending();
   assert.equal(index.data.tab, "contacts");
   assert.equal(index.data.query, "");
-  assert.equal(index.data.contactFilter, "owe");
-  assert.deepEqual(index.data.people.map(p => p.balanceBadge), ["待回礼"]);
+  assert.equal(index.data.contactFilter, "pending");
+  assert.deepEqual(index.data.people.map(p => p.markLabel), ["待回礼"]);
+  assert.equal(index.data.people[0].balanceBadge, "收多 ¥••••");
   index.toggleHidden();
-  assert.equal(index.data.people[0].balanceBadge, "待回礼 ¥1.01");
+  assert.equal(index.data.people[0].balanceBadge, "收多 ¥1.01");
   index.switchTab(tap({ tab: "records" }));
+  assert.equal(index.data.query, "财务部");
+  index.resetSearch();
   index.openExport();
   assert.equal(index.data.exportData.count, 1);
   assert.equal(index.data.sheet, "export");
+});
+
+test("a new contact remains visible after leaving the pending directory, preserving the record query", async t => {
+  const app = mount(t);
+  const home = await app.push("index");
+  home.search({ detail: { value: "设计部" } });
+  home.showPending();
+  home.search({ detail: { value: "财务部" } });
+  home.create();
+  const form = await app.push("contact", { directory: "1" });
+  form.input({ ...tap({ key: "name" }), detail: { value: "阿琴" } });
+  await form.save();
+  assert.equal(home.data.people[0].name, "阿琴");
+  assert.equal(home.data.people[0].mark, "none");
+  assert.equal(home.data.contactFilter, "");
+  home.switchTab(tap({ tab: "records" }));
+  assert.equal(home.data.query, "设计部");
+});
+
+test("draft counts, individual tags, annual scope and export use the same selection", async t => {
+  const app = mount(t);
+  const home = await app.push("index");
+  home.chooseYear(tap({ index: home.data.years.indexOf("2025年") }));
+  home.search({ detail: { value: "设计部" } });
+  home.filter();
+  home.select(tap({ key: "direction", value: "out" }));
+  assert.equal(home.data.draftCount, 0);
+  home.date({ detail: { value: "2026-12-01" } });
+  home.select(tap({ key: "reason", value: "白事" }));
+  assert.equal(home.data.draftCount, 1);
+  home.apply();
+  assert.equal(home.data.year, "2026");
+  assert.equal(home.data.tags.length, 3);
+  home.clearTag(tap({ key: "date" }));
+  home.filter();
+  home.resetDraft();
+  home.closeSheet();
+  assert.deepEqual(home.data.tags.map(tag => tag.label), ["送出", "白事"]);
+  home.switchTab(tap({ tab: "contacts" }));
+  assert.equal(home.data.totals.count, 2);
+  home.search({ detail: { value: "财务部" } });
+  home.switchTab(tap({ tab: "records" }));
+  assert.equal(home.data.query, "设计部");
+  assert.equal(home.data.subtotal.count, 1);
+  home.openExport();
+  assert.equal(home.data.exportData.scopeLabel, "2026年 · 送出 · 白事 · 搜索「设计部」");
+  assert.deepEqual(home.data.exportData.rows.map(r => r.id), [2]);
+  home.closeSheet();
+  assert.equal(home.data.exportData, null);
+});
+
+test("masked previews never hold raw CSV, amounts or notes, export requires a live confirmation", async t => {
+  const rows = Array.from({ length: 61 }, (_, i) => ({ ...gift, id: i + 1, fen: 123456, note: "私密备注" }));
+  const app = mount(t, { ...state, records: rows });
+  const home = await app.push("index");
+  const writes = [];
+  let modal;
+  wx.showModal = opts => { modal = opts; };
+  wx.setClipboardData = opts => { writes.push(opts.data); opts.success(); };
+  home.toggleHidden();
+  home.openExport();
+  assert.equal(home.data.exportData.rows.length, 40);
+  home.moreExport();
+  assert.equal(home.data.exportData.rows.length, 61);
+  assert.doesNotMatch(JSON.stringify(home.data), /1,234|123456|私密备注|summaryText|csv/);
+  const pending = home.confirmExport(tap({ action: "copy" }));
+  assert.match(modal.title, /确认复制完整金额/);
+  modal.success({ confirm: false });
+  await pending;
+  assert.deepEqual(writes, []);
+  const stale = home.confirmExport(tap({ action: "csv" }));
+  home.onHide();
+  modal.success({ confirm: true });
+  await stale;
+  assert.deepEqual(writes, []);
+  await home.onShow();
+  home.openExport();
+  const copy = home.confirmExport(tap({ action: "copy" }));
+  modal.success({ confirm: true });
+  await copy;
+  assert.match(writes[0], /收到 陈明.*探望.*1,234.56.*私密备注/);
+  assert.equal(home.data.hidden, true);
+  assert.equal(home.data.exportData, null);
+  home.openExport();
+  const fallback = home.confirmExport(tap({ action: "csv" }));
+  assert.match(modal.content, /剪贴板/);
+  modal.success({ confirm: true });
+  await fallback;
+  assert.equal(writes[1].split("\r\n").length, 62);
+  assert.match(writes[1], /收到,陈明,同事,设计部,探望,1234.56/);
+});
+
+test("confirmed CSV is removed from the user directory after the share dialogue closes", async t => {
+  const home = await mount(t).push("index");
+  home.openExport();
+  const files = new Map();
+  let shared;
+  wx.env = { USER_DATA_PATH: "/mock" };
+  wx.getFileSystemManager = () => ({
+    writeFileSync(path, csv) { files.set(path, csv); },
+    unlink({ filePath }) { files.delete(filePath); },
+  });
+  wx.shareFileMessage = opts => { shared = opts; };
+  wx.showModal = opts => opts.success({ confirm: true });
+  await home.confirmExport(tap({ action: "csv" }));
+  assert.match(files.get(shared.filePath), /送出,陈明,同事,设计部,白事,500.00/);
+  shared.complete();
+  assert.equal(files.size, 0);
+  assert.equal(home.data.exportData, null);
 });
 
 test("a closed ledger cancels a pending save and clears sensitive fields throughout the stack", async t => {

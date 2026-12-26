@@ -84,7 +84,7 @@ func TestSangongHTTPEntryAndIsolation(t *testing.T) {
 	for _, token := range tokens[1:] {
 		room = post(token, bet, 200)
 	}
-	if room.Hand.Sangong.Phase != "reveal" || room.Hand.Deadline != room.Hand.Sangong.RevealAt+5000 || len(room.Hand.Players[room.Me].Cards) != 0 {
+	if room.Hand.Sangong.Phase != "reveal" || room.Hand.Deadline != room.Hand.Sangong.RevealAt+6000 || len(room.Hand.Players[room.Me].Cards) != 0 {
 		t.Fatal("bet response exposed cards")
 	}
 	reveal := score.BattleCommand{Code: room.Code, Action: "reveal", Version: room.Version, HandNo: 1, RequestID: "sg-reveal"}

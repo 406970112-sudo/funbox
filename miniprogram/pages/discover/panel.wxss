@@ -378,6 +378,9 @@
 .theme-default .meetup-entry { background: linear-gradient(114deg,#ebf7ff,#dceeff); }
 .theme-default .gomoku-entry { background: linear-gradient(114deg,#fff7e8,#ffebcd); }
 .theme-default .zombie-entry { background: linear-gradient(114deg,#eff9f0,#def3e2); }
+.theme-default .fishing-entry { background: linear-gradient(114deg,#e7f8ff,#cfeff5); }
+.theme-default .paws-entry { background: linear-gradient(114deg,#fff0f6,#ffe0ee); }
+.theme-default .panda-entry { background: linear-gradient(114deg,#eafbf4,#cdf2e6); }
 .theme-default .battle-entry { background: linear-gradient(114deg,#ebf2ff,#dfebff); }
 .theme-default .holiday-entry { background: linear-gradient(110deg,#e6f8f2,#d5f4e9); }
 
@@ -460,4 +463,31 @@
 .role-skin .calendar-main { z-index: 2; text-shadow: 0 1rpx 5rpx #0c0c1f; }
 .role-skin .calendar-count, .role-skin .calendar-range, .role-skin .calendar-label { color: #fffbf6; }
 .role-skin .calendar-days { color: var(--role-glow); }
+/* The calendar is full-width even in mixed search results. Leave room for its count. */
+.jujutsu-calendar-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 93%;
+  height: 103%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 17%);
+  mask-image: linear-gradient(90deg, transparent, #000 17%);
+}
+.theme-role-yuji .jujutsu-calendar-art { width: 83%; }
+.theme-role-yuta .jujutsu-calendar-art, .theme-role-nobara .jujutsu-calendar-art { width: 87%; }
+.role-skin .jujutsu-calendar::before {
+  background: linear-gradient(90deg, rgba(6,7,18,.61), rgba(8,9,18,.55) 43%, transparent 65%);
+}
 .theme-role-doma .calendar-days { color: #ffa8b2; }
+.sea-skin .holiday-entry::before { background: linear-gradient(90deg,rgba(6,25,56,.27),rgba(14,24,52,.14) 44%,transparent 67%); }
+.sea-skin .calendar-tight, .jujutsu-calendar .calendar-tight { font-size: 29rpx; }
+.sea-skin .calendar-tight .calendar-number, .jujutsu-calendar .calendar-tight .calendar-number { font-size: 46rpx; margin: 0 5rpx; }
+.sea-skin .calendar-range, .jujutsu-calendar .calendar-range { max-width: 352rpx; font-size: 23rpx; }
+.sea-skin .calendar-workday, .jujutsu-calendar .calendar-workday { flex-basis: 100%; }
+.theme-role-sponge .calendar-days { text-shadow: 0 2rpx 6rpx #502700; }
+.theme-role-star .calendar-days { color: #ffcecd; }
+.theme-role-squid .calendar-days { color: #a9fff4; }
+.theme-role-gary .calendar-days { color: #e3ccff; }
+.theme-role-sandy .calendar-days { color: #ffde72; }
+.theme-role-krabs .calendar-days { color: #ffcc65; }

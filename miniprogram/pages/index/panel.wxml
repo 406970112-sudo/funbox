@@ -1,70 +1,83 @@
+<import src="/templates/naruto.wxml" />
+<import src="/templates/lulu-scene.wxml" />
 <import src="/templates/home-layout.wxml" />
-<view class="home-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
-  <!-- Compact Refined Brand Header -->
-  <view class="home-hero">
-    <include src="/templates/new-year-sky.wxml" />
-    <view wx:if="{{active && festivalId}}" class="festival-header">
-      <fb-festival theme="{{festivalId}}" kind="header" tab="{{0}}" motion="{{festivalMotion}}" />
-    </view>
-    <view class="topbar">
-      <view class="brand-group">
-        <view class="fb-brand-lockup">
-          <image class="fb-brand-icon fb-brand-icon--lg" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
-          <text class="fb-brand">你的功能盒</text>
+<view class="home-page {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{luluTheme ? 'lulu-skin' : ''}} {{roleTheme.sea ? 'sea-skin' : ''}} {{roleTheme.naruto ? 'ninja-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+  <fb-ninja-effects wx:if="{{roleTheme.naruto && active && festivalMotion !== 'off' && !customToolsOpen && !manualJoinOpen && !manualClosing && !showWebsiteDialog}}" class="ninja-air"
+    kind="{{roleTheme.key}}" motion="{{festivalMotion}}" panel="home" layout="{{entryState}}-{{homePinnedCards.length}}-{{!!recentRoom}}" />
+  <view class="home-cover">
+    <!-- Compact Refined Brand Header -->
+    <view class="home-hero">
+      <include src="/templates/new-year-sky.wxml" />
+      <view wx:if="{{active && festivalId}}" class="festival-header">
+        <fb-festival theme="{{festivalId}}" kind="header" tab="{{0}}" motion="{{festivalMotion}}" />
+      </view>
+      <view class="topbar">
+        <view class="brand-group">
+          <view class="fb-brand-lockup">
+            <fb-asset class="fb-brand-icon fb-brand-icon--lg" src="{{roleTheme ? roleTheme.icon : 'brand/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" fallback="" />
+            <text class="fb-brand">你的功能盒</text>
+          </view>
+          <fb-festival wx:if="{{festivalId}}" kind="badge" theme="{{festivalId}}" />
+          <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
+          <text wx:elif="{{luluTheme}}" class="brand-tag" bindtap="openThemeSettings" role="button" aria-label="外观主题，{{luluTheme.name}}">{{luluTheme.name}}</text>
+          <text wx:else class="brand-tag">相聚记分 · 日常顺手</text>
         </view>
-        <fb-festival wx:if="{{festivalId}}" kind="badge" theme="{{festivalId}}" />
-        <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
-        <text wx:else class="brand-tag">相聚记分 · 日常顺手</text>
-      </view>
-      <view class="account-pill" bindtap="openProfile" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100">
-        <text class="account-dot">{{isLoggedIn ? '已' : '游'}}</text>
-        <text class="account-name">{{userName}}</text>
-        <text class="account-arrow">›</text>
+        <view class="account-pill" bindtap="openProfile" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="100">
+          <text class="account-dot">{{isLoggedIn ? '已' : '游'}}</text>
+          <text class="account-name">{{userName}}</text>
+          <text class="account-arrow">›</text>
+        </view>
       </view>
     </view>
-  </view>
 
-  <fb-add-guide active="{{true}}" paused="{{!active}}" placement="home" reduce-motion="{{reduceMotion}}" bind:receiptchange="onGuideReceiptChange" />
-  <include src="/templates/join-return.wxml" />
-  <include src="/templates/entry-status.wxml" />
-  <!-- Active Room Resume Banner -->
-  <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.credentialKind !== 'battle' || featureEntries[recentRoom.gameType] === 'visible') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
-    <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
-    <view class="resume-copy">
-      <view class="resume-status-row">
-        <view class="resume-live-dot fb-live-dot" aria-hidden="true"></view>
-        <text class="resume-status-text">{{recentRoom.gameType === 'sangong' ? '比三公 · ' : recentRoom.gameType === 'sichuan' ? '四川麻将 · ' : recentRoom.gameType === 'holdem' ? '德州 · ' : recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'xiangqi' ? '中国象棋 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
+    <fb-add-guide wx:if="{{!themePreview}}" active="{{true}}" paused="{{!active}}" placement="home" reduce-motion="{{reduceMotion}}" bind:receiptchange="onGuideReceiptChange" />
+    <include src="/templates/join-return.wxml" />
+    <include src="/templates/entry-status.wxml" />
+    <!-- Active Room Resume Banner -->
+    <view wx:if="{{!joinedRoomName && recentRoom && (recentRoom.credentialKind !== 'battle' || featureEntries[recentRoom.gameType] === 'visible') && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-card fb-snow-host" bindtap="resumeRoom" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="100">
+      <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"></view>
+      <view class="resume-copy">
+        <view class="resume-status-row">
+          <view class="resume-live-dot fb-live-dot" aria-hidden="true"></view>
+          <text class="resume-status-text">{{recentRoom.gameType === 'sangong' ? '比三公 · ' : recentRoom.gameType === 'sichuan' ? '四川麻将 · ' : recentRoom.gameType === 'holdem' ? '德州 · ' : recentRoom.gameType === 'threeCard' ? '炸金花 · ' : recentRoom.gameType === 'xiangqi' ? '中国象棋 · ' : recentRoom.gameType === 'gomoku' ? '五子棋 · ' : ''}}{{featureEntries.roomResume === 'maintenance' ? '继续牌局维护中' : resumeState === 'checking' ? '正在确认牌局状态…' : resumeState === 'retry' ? '状态待确认，请重试' : recentRoom.status === 'active' ? '牌局进行中' : '等待开局'}}</text>
+        </view>
+        <text class="resume-title">{{recentRoom.name}}</text>
       </view>
-      <text class="resume-title">{{recentRoom.name}}</text>
+      <button class="resume-button" hover-class="fb-tap-btn" loading="{{resumeBusy}}" disabled="{{resumeBusy}}" catchtap="resumeRoom">{{resumeState === 'retry' ? '重试继续' : (recentRoom.gameType === 'xiangqi' || recentRoom.gameType === 'gomoku') ? '回到棋局 ›' : '回到牌桌 ›'}}</button>
     </view>
-    <button class="resume-button" hover-class="fb-tap-btn" loading="{{resumeBusy}}" disabled="{{resumeBusy}}" catchtap="resumeRoom">{{resumeState === 'retry' ? '重试继续' : (recentRoom.gameType === 'xiangqi' || recentRoom.gameType === 'gomoku') ? '回到棋局 ›' : '回到牌桌 ›'}}</button>
-  </view>
-  <view wx:if="{{resumeError && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-error" role="alert">{{resumeError}}</view>
+    <view wx:if="{{resumeError && featureEntries.roomResume && featureEntries.roomResume !== 'hidden'}}" class="resume-error" role="alert">{{resumeError}}</view>
 
-  <!-- 1+2 Bento Score Matrix -->
-  <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="section-head entry-fade">
-    <text class="section-title">记分工具</text>
-    <include src="/templates/new-year-ram.wxml" />
-    <view wx:if="{{active && festivalId}}" class="festival-scene">
-      <fb-festival theme="{{festivalId}}" kind="scene" tab="{{0}}" motion="{{festivalMotion}}" />
+    <!-- 1+2 Bento Score Matrix -->
+    <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="section-head score-heading entry-fade">
+      <fb-asset wx:if="{{luluTheme}}" class="lulu-token" src="{{luluTheme.icon}}" mode="aspectFit" fallback="" aria-hidden="true" />
+      <text class="section-title">记分工具</text>
+      <include src="/templates/new-year-ram.wxml" />
+      <view wx:if="{{active && festivalId}}" class="festival-scene">
+        <fb-festival theme="{{festivalId}}" kind="scene" tab="{{0}}" motion="{{festivalMotion}}" />
+      </view>
+      <text class="section-note">每局都算数，散场好结算</text>
     </view>
-    <text class="section-note">每局都算数，散场好结算</text>
   </view>
   <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden') || (featureEntries.poker && featureEntries.poker !== 'hidden') || (featureEntries.general && featureEntries.general !== 'hidden')}}" class="bento-grid entry-fade">
     <view wx:if="{{(featureEntries.mahjong && featureEntries.mahjong !== 'hidden')}}" class="scene-entrance fb-snow-host">
       <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"></view>
-      <view class="scene-card mahjong-card" bindtap="openMahjong" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
-        <block wx:if="{{roleTheme}}">
-          <image class="role-portrait" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
-          <fb-role-hd class="role-portrait" art="{{roleTheme.key}}" />
+      <view class="scene-card mahjong-card" bindtap="openMahjong" hover-class="{{luluTheme || roleTheme.sea || roleTheme.jujutsu ? 'none' : 'home-card-pressed'}}" hover-start-time="0" hover-stay-time="120">
+        <template wx:if="{{luluTheme}}" is="lulu-scene" data="{{luluTheme, active, festivalMotion, panel: 'home'}}" />
+        <view wx:if="{{roleTheme.sea}}" class="sea-scene sea-{{active ? festivalMotion : 'off'}}" aria-hidden="true">
+          <fb-asset class="sea-art" src="sea/{{roleTheme.key}}-home.jpg" mode="aspectFill" fallback="" />
+        </view>
+        <template wx:elif="{{roleTheme.naruto}}" is="ninja-card" data="{{roleTheme, active: active && !customToolsOpen && !manualJoinOpen && !manualClosing && !showWebsiteDialog, festivalMotion, panel: 'home'}}" />
+        <block wx:elif="{{roleTheme}}">
+          <fb-asset class="role-portrait {{roleTheme.jujutsu ? 'jujutsu-home' : ''}}" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" fallback="" />
+          <fb-asset wx:if="{{!roleTheme.jujutsu}}" class="role-portrait" src="admin-roles/{{roleTheme.key}}.jpg" mode="aspectFill" aria-hidden="true" fallback="" />
         </block>
-        <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
+        <fb-asset wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="festivals/{{festivalId}}-card.png" aria-hidden="true" fallback="" />
         <view class="scene-copy">
           <text class="scene-tag scene-tag-mint">{{featureEntries.mahjong === 'maintenance' ? '维护中' : '热门 · 4 人牌局'}}</text>
           <text class="scene-title">麻将记分</text>
           <text class="scene-desc">快捷给分 · 换人交接 · 自动算账</text>
         </view>
-        <view wx:if="{{!roleTheme}}" class="scene-art home-card-art art art-mahjong">
+        <view wx:if="{{!roleTheme && !luluTheme}}" class="scene-art home-card-art art art-mahjong">
           <fb-asset class="art-atlas" src="illustrations/tabletop-atlas.png" mode="scaleToFill" aria-hidden="true" />
         </view>
       </view>
@@ -74,13 +87,13 @@
       <view wx:if="{{(featureEntries.poker && featureEntries.poker !== 'hidden')}}" class="scene-entrance fb-snow-host">
         <view class="fb-snow-cap fb-snow-cap--half-l" aria-hidden="true"></view>
         <view class="scene-card poker-card" bindtap="openPoker" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120">
-          <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
+          <fb-asset wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" fallback="" />
           <view class="bento-top">
             <text class="scene-title bento-title">线下记分</text>
             <text class="scene-desc bento-desc">炸金花 · 自备扑克牌</text>
           </view>
           <text class="scene-tag scene-tag-coral">{{featureEntries.poker === 'maintenance' ? '维护中' : '仅记分，不发牌'}}</text>
-          <image class="bento-art home-card-art" src="/assets/icons/poker-score.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset class="bento-art home-card-art" src="icons/poker-score.png" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
 
@@ -100,6 +113,7 @@
 
   <!-- 发现更多 -->
   <view wx:if="{{entryState !== 'loading'}}" class="section-head discover-heading entry-fade">
+    <fb-asset wx:if="{{luluTheme}}" class="lulu-token" src="{{luluTheme.icon}}" mode="aspectFit" fallback="" aria-hidden="true" />
     <text class="section-title" bindtap="openDiscover">发现更多</text>
     <view class="discover-head-actions">
       <button wx:if="{{canCustomizeHome}}" class="discover-custom-btn" catchtap="openCustomTools" hover-class="fb-tap-btn" aria-label="自定义首页常用工具">自定义</button>
@@ -134,6 +148,7 @@
           <text class="holiday-mini-month">{{holidayCard.monthBadge || '假期'}}</text>
           <text class="holiday-mini-day">{{holidayCard.dayBadge || '休'}}</text>
         </view>
+        <fb-asset wx:if="{{luluTheme}}" class="lulu-strip" src="{{luluTheme.backdrop}}" mode="aspectFill" fallback="" aria-hidden="true" />
         <view class="holiday-banner-copy">
           <view class="holiday-banner-top">
             <text class="home-name">{{item.title}}</text>
@@ -175,7 +190,7 @@
       </view>
     </view>
   </view>
-  <fb-share-rewards class="home-share" active="{{true}}" paused="{{!active}}" theme-class="{{themeClass}}" motion="{{festivalMotion}}" bind:ruleschange="onShareRulesChange" />
+  <fb-share-rewards wx:if="{{!themePreview}}" class="home-share" active="{{true}}" paused="{{!active}}" theme-class="{{themeClass}}" motion="{{festivalMotion}}" bind:ruleschange="onShareRulesChange" />
 </view>
 
 <include src="/templates/manual-join.wxml" />

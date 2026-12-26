@@ -6,7 +6,7 @@ const { PNG } = require("pngjs");
 const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const { shareSkin } = require("../components/share-rewards/theme");
 const { FESTIVALS } = require("../utils/festivals");
-const { ROLE_THEMES } = require("../utils/role-themes");
+const { ROLE_THEMES, SEA_THEMES, JUJUTSU_THEMES } = require("../utils/role-themes");
 const invite = require("../utils/share-invite");
 const key = "account.shareRewards";
 const { defaults, validate } = require("../utils/template-contract");
@@ -310,9 +310,12 @@ test("全部主题共用动效，背景均有首启摘要，按钮和规则文�
     assert.ok(Math.max(luma(a) / luma(b), luma(b) / luma(a)) >= 4.5, label);
   }
   const ids = ["default", "winter", "new-year", ...FESTIVALS.map(t => t.id), ...ROLE_THEMES.map(t => t.id)];
-  for (const id of ids) {
+  const covers = new Map(ids.map(id => [id, "share-rewards/" + id + ".png"]));
+  for (const role of JUJUTSU_THEMES) covers.set(role.id, "share-rewards/default.png");
+  for (const role of SEA_THEMES) covers.set(role.id, "sea/" + role.key + "-share.png");
+  for (const [id, cover] of covers) {
     const skin = shareSkin("theme-" + id);
-    assert.equal(skin.art, "share-rewards/" + id + ".png");
+    assert.equal(skin.art, cover);
     assert.ok(seed[skin.art]);
     const { width, height } = PNG.sync.read(fs.readFileSync(source(skin.art)));
     assert.deepEqual([width, height], [750, 362]);

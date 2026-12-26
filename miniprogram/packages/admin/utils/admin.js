@@ -11,6 +11,7 @@ const { motionClass } = require("../../../utils/ui-motion");
 const PREFIX = "/mini-admin";
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
 const PERMISSIONS = [
+  { id: "themes.manage", label: "主题管理", hint: "管理权益商城的主题上下架、积分价格和展示顺序，查看发布记录" },
   { id: "props.manage", label: "管理互动道具", hint: "配置游戏互动道具的上下架状态、解锁与消耗积分及限频参数" },
   { id: "payments.manage", label: "支付管理", hint: "可更换支付凭据、验证消息推送并开放收款，仅授权给可信管理员" },
   { id: "templates.edit", label: "编辑模板", hint: "预览、保存草稿和恢复历史版本" },
@@ -47,6 +48,8 @@ const ERRORS = {
   feature_revision_conflict: "入口设置已变更，请刷新后重新编辑。",
   feature_changed: "入口设置已变更，请刷新后重新编辑。",
   theme_changed: "默认主题已变更，请刷新后重新保存。",
+  theme_config_changed: "其他管理员已发布新版本，请刷新后重新编辑。",
+  theme_config_invalid: "请检查主题目录、分组和积分价格。",
   points_topup_invalid: "请核对积分数量和备注，扣除时需填写原因。",
   points_topup_self: "不能管理自己的积分。",
   points_topup_conflict: "这笔调整的内容已变更，请核对积分流水。",

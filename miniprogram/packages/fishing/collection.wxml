@@ -1,0 +1,79 @@
+<import src="./art.wxml" />
+<view wx:if="{{tab === 'places'}}" class="card places">
+  <view class="row heading"><view class="art-xs"><template is="sprite" data="{{art:icons.float}}"/></view>
+    <text class="title grow">选择钓场</text><text class="mini">已收集 <text class="blue">{{count}}</text> / 72</text>
+  </view>
+  <view class="grid two map">
+    <button wx:for="{{places}}" wx:key="i" class="location" data-go="visit" data-id="{{item.i}}" bindtap="act">
+      <view class="landscape">
+        <fb-asset class="pano" src="{{item.art}}" mode="scaleToFill"/>
+        <text class="pill">{{item.seen === 12 ? '✓ ' : ''}}{{item.seen}} / 12</text>
+      </view>
+      <view class="place-label"><view class="bold">{{item.name}}</view><view class="mini">{{item.featured.name}}</view></view>
+      <view class="trophy"><template is="sprite" data="{{art:item.featured.art}}"/></view>
+    </button>
+  </view>
+</view>
+<view wx:elif="{{tab === 'kit'}}">
+  <view class="card gear" wx:for="{{groups}}" wx:for-item="group" wx:key="name">
+    <view class="heading row"><text class="title grow">{{group.name}}</text><text class="blue note">{{group.note}}</text></view>
+    <view class="grid four">
+      <button wx:for="{{group.items}}" wx:key="i" class="choice {{group.active===index?'selected':''}}" bindtap="act" data-go="{{item.key}}" data-id="{{index}}">
+        <view class="art-lg"><template is="sprite" data="{{art:item.art}}"/></view>
+        <view>{{item.name}}</view><view class="tick" wx:if="{{group.active===index}}">✓</view>
+      </button>
+    </view>
+  </view>
+  <view class="grid three targets">
+    <button wx:for="{{targets}}" wx:key="i" bindtap="act" data-go="lane" data-id="{{index}}" class="target {{index===lane?'selected':''}}">
+      <view class="art-sm"><template is="sprite" data="{{art:item.art}}"/></view>
+      <view><view>{{item.name}}</view><view class="tiny">{{item.lane}} · {{item.rank}}</view></view>
+    </button>
+  </view>
+  <view class="row buttons">
+    <text wx:if="{{fishingActive}}" class="mini">换装下竿生效</text>
+    <button wx:else class="action pick-lake" data-go="lakePicker" bindtap="act"><view class="thumb"><fb-asset src="{{spot.art}}" class="pano" mode="scaleToFill"/></view>{{spot.name}}<view class="chevron down"/></button>
+    <button class="action" bindtap="act" data-go="play">{{fishingActive?'继续垂钓':'试钓'+target.name}}</button>
+  </view>
+</view>
+<view wx:elif="{{tab === 'basket'}}">
+  <view class="card">
+    <view class="heading row"><view class="title grow">我的鱼篓</view><text class="mini">{{size}} 条{{size?' · '+creel.weight:''}}</text></view>
+    <block wx:if="{{size}}">
+      <view class="sale row"><text class="grow">全部卖出可得</text><text class="bold">{{creel.total}} 鱼币</text></view>
+      <button class="line row" wx:for="{{creel.rows}}" wx:key="i" data-go="detail" data-id="{{item.i}}" bindtap="act">
+        <view class="art-md"><template is="sprite" data="{{art:item.art}}"/></view>
+        <view class="grow"><view class="bold">{{item.name}} × {{item.n}}</view><view class="mini">最大 {{item.biggest}}</view></view>
+        <text>{{item.value}} 鱼币</text><view class="chevron" />
+      </button>
+    </block>
+    <view class="empty" wx:else>
+      <view class="art-xl"><template is="sprite" data="{{art:icons.basket}}"/></view>
+      <view class="title">还没有鱼获</view><text class="mini">钓到的鱼会放在这里，可以卖出换鱼币。</text>
+    </view>
+  </view>
+  <button class="action" bindtap="act" data-go="{{size?'sell':'play'}}">{{size?'卖出全部':'去钓鱼'}}</button>
+  <view wx:if="{{size}}" class="help">卖出后，图鉴和最高纪录都会保留</view>
+</view>
+<view wx:elif="{{tab === 'book'}}" class="card" bindtouchstart="swipeStart" bindtouchend="swipeEnd">
+  <view class="heading row">
+    <view class="art-xs"><template is="sprite" data="{{art:icons.book}}"/></view>
+    <text class="title grow">鱼获图鉴</text><text class="mini">已点亮 <text class="blue">{{count}}</text> / 72</text>
+  </view>
+  <view class="grid three regions">
+    <button wx:for="{{regions}}" wx:key="i" class="region {{index===viewed?'selected':''}}" data-go="region" data-id="{{index}}" bindtap="act">
+      <view class="thumb"><fb-asset src="{{item.art}}" class="pano" mode="scaleToFill"/></view>
+      <view><view>{{item.name}}</view><view class="tiny">{{item.seen}}/12</view></view>
+    </button>
+  </view>
+  <view class="grid three album">
+    <button wx:for="{{album}}" wx:key="i" class="species rank-{{item.tier}} {{item.found?'found':''}}" data-go="detail" data-id="{{item.i}}" bindtap="act" aria-label="{{item.name}}，{{item.rank}}，{{item.found?'已钓获':'查看线索'}}">
+      <text class="number">{{item.no}}</text><view class="{{item.found?'tick':'lock'}}">{{item.found?'✓':''}}</view>
+      <view class="display-art"><template is="sprite" data="{{art:item.art}}"/></view>
+      <view class="fish-name">{{item.name}}</view>
+    </button>
+  </view>
+  <view class="legend row">
+    <view wx:for="{{rare}}" wx:key="*this"><text class="dot rank-{{index}}">●</text>{{item}}</view>
+  </view>
+</view>

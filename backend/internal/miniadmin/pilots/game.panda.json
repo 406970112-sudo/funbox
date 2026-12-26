@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "game.panda",
+  "blocks": [
+    {
+      "type": "intro",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "熊猫咚咚",
+      "start": "开始游戏",
+      "best": "最高分",
+      "rules": "玩法说明"
+    },
+    {
+      "type": "play",
+      "density": "comfortable",
+      "tone": "plain",
+      "hit": "坐击",
+      "combo": "连击",
+      "pause": "游戏暂停"
+    },
+    {
+      "type": "sound",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "声音设置",
+      "music": "背景音乐",
+      "effects": "游戏音效"
+    },
+    {
+      "type": "result",
+      "density": "comfortable",
+      "tone": "plain",
+      "again": "再来一局",
+      "resume": "继续游戏",
+      "home": "返回"
+    }
+  ]
+}

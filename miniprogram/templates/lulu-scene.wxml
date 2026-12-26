@@ -1,0 +1,6 @@
+<template name="lulu-scene">
+  <fb-asset class="lulu-landscape" src="{{luluTheme.backdrop}}" mode="aspectFill" fallback="" aria-hidden="true" />
+  <view class="lulu-mist" aria-hidden="true"></view>
+  <fb-lulu-weather wx:if="{{festivalMotion !== 'off'}}" class="lulu-breeze" compact="{{true}}" theme="{{luluTheme}}" motion="{{festivalMotion}}" active="{{active}}" />
+  <fb-lulu-scene class="lulu-cast" theme="{{luluTheme}}" panel="{{panel}}" motion="{{festivalMotion}}" active="{{active}}" />
+</template>

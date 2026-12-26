@@ -1,3 +1,0 @@
-Component({
-  properties: { theme: String },
-});

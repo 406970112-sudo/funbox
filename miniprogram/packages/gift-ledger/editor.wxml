@@ -1,72 +1,98 @@
 <import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady && tpl}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view wx:if="{{tplReady && tpl}}" class="ledger ledger-entry">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
   <block wx:else>
-    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'direction'}}">
         <view class="segment flex{{region.skin}}">
-          <button class="{{direction==='in'?'active':''}}" data-key="direction" data-value="in" bindtap="choose">收礼</button>
-          <button class="{{direction==='out'?'active':''}}" data-key="direction" data-value="out" bindtap="choose">送礼</button>
+          <button class="{{direction==='in'?'active':''}}" aria-pressed="{{direction==='in'}}" data-key="direction" data-value="in" bindtap="choose">收到</button>
+          <button class="{{direction==='out'?'active':''}}" aria-pressed="{{direction==='out'}}" data-key="direction" data-value="out" bindtap="choose">送出</button>
+        </view>
+        <view class="card{{tpl.sections.fields.skin}}">
+          <view class="field flex" bindtap="selectContact" role="button" hover-class="fb-tap-row">
+            <view class="icon user"></view>联系人
+            <view wx:if="{{contact}}" class="grow strong">{{contact.name}}<text class="muted relation"> · {{contact.relation}}</text></view>
+            <text wx:else class="grow muted">选择或新建</text>
+            <view class="arrow"></view>
+          </view>
+          <view class="field flex" bindtap="showReasons" role="button" hover-class="fb-tap-row">
+            <view class="icon people"></view>{{tpl.sections.fields.reason}}
+            <text class="grow {{reason ? '' : 'muted relation'}}">{{reason || '更多事由'}}</text><view class="arrow"></view>
+          </view>
+          <view wx:if="{{!reason}}" class="flex presets quick-reasons">
+            <button wx:for="{{commonReasons}}" wx:key="*this" data-key="reason" data-value="{{item}}" bindtap="choose">{{item}}</button>
+          </view>
         </view>
       </block>
       <block wx:elif="{{region.type === 'amount'}}">
         <view class="card money{{region.skin}}">
-          <view class="money-head">
-            <text class="money-label">{{region.label}}</text>
-            <button class="ref-trigger" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.reference}}</button>
+          <view class="flex between money-head">
+            <text class="muted">{{region.label==='礼金金额'?'往来金额':region.label}}</text>
+            <button wx:if="{{hasHistory}}" class="history-link" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.reference==='礼金参考'?'查看往来记录':region.reference}}</button>
           </view>
-          <label class="flex">¥<input class="grow {{amount.length>8?'small':''}}" type="digit" maxlength="10" placeholder="0" value="{{amount}}" bindinput="input" data-key="amount" aria-label="礼金，元"/></label>
-          <view class="flex presets">
-            <button wx:for="{{presets}}" wx:key="*this" class="{{amount==item?'active':''}}" data-key="amount" data-value="{{item}}" bindtap="choose">{{item}}</button>
+          <view wx:if="{{locked}}" class="flex between amount">
+            <text>¥ ••••</text><button class="link" bindtap="revealAmount">显示并编辑</button>
           </view>
+          <block wx:else>
+            <label class="flex amount">¥<input class="grow {{amount.length>8?'small':''}}" type="digit" maxlength="10" placeholder="0.00" placeholder-class="amount-placeholder" value="{{amount}}" disabled="{{busy}}" bindinput="input" data-key="amount" aria-label="往来金额，元"/></label>
+            <view wx:if="{{!plain}}" class="flex presets">
+              <button wx:for="{{presets}}" wx:key="*this" class="{{amount==item?'on':''}}" data-key="amount" data-value="{{item}}" bindtap="choose">{{item}}</button>
+            </view>
+          </block>
         </view>
       </block>
       <block wx:elif="{{region.type === 'fields'}}">
         <view class="card{{region.skin}}">
-          <view class="field flex" bindtap="selectContact" role="button">
-            <view class="icon user"></view>联系人
-            <view class="grow">{{contact ? contact.name : '选择或新建'}}<view wx:if="{{contact}}" class="sub">{{contact.subtitle}}</view></view><view class="arrow"></view>
-          </view>
-          <view class="field flex" bindtap="showReasons" role="button">
-            <view class="icon people"></view>{{region.reason}}<text class="grow">{{reason || '选择或自定义'}}</text><view class="arrow"></view>
-          </view>
-          <picker mode="date" start="1900-01-01" end="2199-12-31" value="{{date}}" bindchange="setDate">
+          <picker mode="date" start="1900-01-01" end="2199-12-31" value="{{date}}" disabled="{{busy}}" bindchange="setDate">
             <view class="field flex"><view class="icon calendar"></view>{{region.date}}<view class="grow">{{dateLabel}}</view><view class="arrow"></view></view>
           </picker>
-          <label class="field flex"><view class="icon note"></view>{{region.memo}}<input class="grow" maxlength="100" placeholder="{{region.placeholder}}" value="{{note}}" data-key="note" bindinput="input"/></label>
+          <label class="field flex"><view class="icon note"></view>{{region.memo}}<input class="grow" maxlength="100" placeholder="{{region.placeholder}}" placeholder-class="muted" value="{{note}}" disabled="{{busy}}" data-key="note" bindinput="input"/></label>
+          <view wx:if="{{canMark}}" class="field flex return-choice" role="switch" aria-checked="{{marked}}" bindtap="toggleMark">
+            <view>{{direction==='out'?'这次算回礼':'加入待回礼'}}<view wx:if="{{direction==='out' && contact.mark==='pending'}}" class="sub">勾选后移出待回礼名单</view></view>
+            <view class="toggle {{marked?'checked':''}}" aria-hidden="true"></view>
+          </view>
         </view>
       </block>
       <block wx:elif="{{region.type === 'tip' && region.showBlock}}">
-        <view wx:if="{{hint}}" class="tip flex{{region.skin}}" bindtap="history" role="button">
-          <view class="icon history"></view>
-          <view class="grow">最近{{hint.directionLabel}} ¥{{hint.amount}}<view class="sub">{{hint.full}} · {{hint.reason}}</view></view><view class="arrow"></view>
+        <view wx:if="{{hint}}" class="recent-tip{{region.skin}}">
+          <view class="flex between" role="button" bindtap="history">
+            <text class="grow">最近{{hint.directionLabel}} ¥{{hint.amount}} · {{hint.reason}} · {{hint.full}}</text>
+            <view class="arrow"></view>
+          </view>
+          <view wx:if="{{lastAmount}}" class="flex quick-amounts">
+            <button data-key="amount" data-value="{{lastAmount}}" bindtap="choose">填入上次金额 ¥{{hint.amount}}</button>
+            <button wx:if="{{netAmount}}" data-key="amount" data-value="{{netAmount}}" bindtap="choose">填入差额 ¥{{netAmount}}</button>
+          </view>
         </view>
       </block>
       <block wx:elif="{{region.type === 'controls'}}">
+        <view wx:if="{{continuous}}" class="sub continue-note">下一笔保留收送类型、事由和日期。</view>
         <view class="actions flex{{region.skin}}">
-          <button class="{{id?'primary':'outline'}}" disabled="{{busy}}" loading="{{busy}}" bindtap="save">{{id?'保存修改':'保存'}}</button>
-          <button wx:if="{{!id}}" class="primary" disabled="{{busy}}" data-again="{{true}}" bindtap="save">{{region.continueLabel}}</button>
+          <view wx:if="{{!id}}" class="flex continuous" bindtap="toggleContinuous" role="checkbox" aria-checked="{{continuous}}">
+            <view class="check {{continuous?'checked':''}}" aria-hidden="true"></view>连续记录
+          </view>
+          <button class="primary" disabled="{{busy}}" loading="{{busy && !sheet}}" bindtap="save">{{id?'保存修改':continuous?region.continueLabel:'保存'}}</button>
         </view>
       </block>
     </block>
   </block>
-  <view wx:if="{{sheet}}" class="mask" bindtap="closeSheet">
+  <view wx:if="{{ready && sheet}}" class="mask" bindtap="closeSheet" catchtouchmove="noop">
     <view class="sheet" catchtap="noop">
-      <view class="flex between heading">{{sheet==='history' ? '往来记录' : sheet==='reference' ? '常见礼金参考' : '选择事由'}}<button class="icon close" bindtap="closeSheet" aria-label="关闭"></button></view>
-      <block wx:if="{{sheet==='reference'}}">
-        <scroll-view scroll-y class="ref-list">
-          <view wx:for="{{giftReferences}}" wx:key="group" class="ref-item">
-            <view class="ref-top">
-              <text class="ref-group">{{item.group}}</text>
-              <text class="ref-range">{{item.range}}</text>
-            </view>
-            <text class="ref-note">{{item.note}}</text>
+      <view class="flex between heading">{{sheet==='history' ? '历年往来' : sheet==='contacts' ? '选择联系人' : '选择事由'}}<button class="icon-btn" bindtap="closeSheet" aria-label="关闭"><fb-asset class="icon close" src="patterns/ledger-close.png" fallback="" aria-hidden="true">×</fb-asset></button></view>
+      <block wx:if="{{sheet==='contacts'}}">
+        <template is="search" data="{{query,people:true,searchHint:'搜索姓名、关系或备注'}}"/>
+        <button class="link new-contact" bindtap="addContact">＋ 新建联系人</button>
+        <scroll-view scroll-y class="picker-list" bindscrolltolower="loadContacts">
+          <view wx:for="{{people}}" wx:key="id" class="row flex" data-id="{{item.id}}" bindtap="choosePerson" role="button" hover-class="fb-tap-row">
+            <template is="name" data="{{c:item}}"/>
+            <text wx:if="{{!plain && item.markLabel}}" class="mark-tag mark-{{item.mark}}">{{item.markLabel}}</text>
+            <view class="arrow"></view>
           </view>
-          <view class="ref-tip">小提示：喜事多以 200、500、600、800、1000 等吉祥或双数为主，通常避开 400；具体标准建议结合当地习惯及双方以往回礼往来。</view>
+          <view wx:if="{{!people.length}}" class="sub">没有找到联系人，可以直接新建。</view>
         </scroll-view>
       </block>
       <block wx:elif="{{sheet==='reasons'}}">
@@ -81,12 +107,13 @@
             </view>
           </block>
         </scroll-view>
-        <view class="flex custom"><input class="grow" maxlength="20" placeholder="自定义事由" value="{{custom}}" bindinput="input" data-key="custom" bindconfirm="addReason" cursor-spacing="24"/><button class="primary" bindtap="addReason" loading="{{busy}}" disabled="{{busy}}">添加</button></view>
+        <view class="flex custom"><input class="grow" maxlength="20" placeholder="自定义事由" disabled="{{busy}}" value="{{custom}}" bindinput="input" data-key="custom" bindconfirm="addReason" cursor-spacing="24"/><button class="primary" bindtap="addReason" loading="{{busy}}" disabled="{{busy}}">添加</button></view>
       </block>
-      <scroll-view wx:else scroll-y class="options-scroll">
-        <view class="sub">{{contact.name}} · {{truncated?'最近 40 笔':'全部年份'}}</view>
+      <scroll-view wx:else scroll-y class="picker-list" bindscrolltolower="loadHistory">
+        <view class="sub">{{contact.name}} · 共 {{historyCount}} 笔</view>
         <view wx:for="{{recent}}" wx:key="id" class="row flex">
-          <view class="grow">{{item.reason}}<view class="sub">{{item.full}}</view></view>
+          <view class="avatar tone-{{contact.tone}}">{{contact.initial}}</view>
+          <view class="grow"><view class="strong">{{contact.name}}</view><view class="sub">{{item.reason}} · {{item.full}}</view></view>
           <template is="amount" data="{{r:item}}"/>
         </view>
       </scroll-view>

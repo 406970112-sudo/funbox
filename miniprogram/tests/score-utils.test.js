@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { assetUrl } = require("../utils/online-assets");
+const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 
 const {
   buildHistoryItems,
@@ -110,9 +112,14 @@ test("mini program registers scoring pages without requesting location access", 
   for (const extension of ["js", "json", "wxml", "wxss"]) {
     assert.equal(fs.existsSync(path.join(root, `custom-tab-bar/index.${extension}`)), true, `custom-tab-bar/index.${extension}`);
   }
-  for (const item of config.tabBar.list) {
-    assert.equal(fs.existsSync(path.join(root, item.iconPath)), true, item.iconPath);
-    assert.equal(fs.existsSync(path.join(root, item.selectedIconPath)), true, item.selectedIconPath);
+  const { TAB_LIST } = require("../utils/tab-navigation");
+  for (const [index, item] of config.tabBar.list.entries()) {
+    assert.ok(!item.iconPath && !item.selectedIconPath);
+    const tab = TAB_LIST[index];
+    assert.equal(tab.pagePath, "/" + item.pagePath);
+    for (const key of [tab.iconPath, tab.selectedIconPath]) {
+      assert.ok(assetUrl(key) && fs.existsSync(miniAssetSource(key)), key);
+    }
   }
   assert.equal((config.requiredPrivateInfos || []).includes("getLocation"), false);
   assert.equal(Object.hasOwn(config.permission || {}, "scope.userLocation"), false);
@@ -176,16 +183,17 @@ test("active rooms expose top-bar settlement for hosts, remove draft undo and tu
   assert.match(style, /\.score-dock\s*\{[^}]*position:\s*fixed;[^}]*env\(safe-area-inset-bottom\)/s);
 });
 
-test("the room nickname has a packaged avatar underneath the optional profile image", () => {
+test("the room nickname has an online default avatar underneath the optional profile image", () => {
   const root = path.resolve(__dirname, "..");
   const fields = fs.readFileSync(path.join(root, "templates/room-create.wxml"), "utf8");
-  const file = "assets/icons/room-avatar.jpg";
-  const local = fields.indexOf('src="/' + file + '"');
-  assert.ok(local >= 0 && local < fields.indexOf('src="{{avatarUrl}}"'));
+  const key = "icons/room-avatar.jpg";
+  const fallback = fields.indexOf('src="' + key + '"');
+  assert.ok(fallback >= 0 && fallback < fields.indexOf('src="{{avatarUrl}}"'));
+  assert.match(fields, /<fb-asset\b[^>]*src="icons\/room-avatar.jpg"/);
   assert.match(fields, /data-src="{{avatarUrl}}".*binderror="handleAvatarError"/);
-  const { packOptions } = require("../project.config.json");
-  assert.ok(!packOptions.ignore.some(({ value }) => file === value || file.startsWith(value + "/")));
-  const jpeg = fs.readFileSync(path.join(root, file));
+  assert.ok(!fs.existsSync(path.join(root, "assets", key)));
+  assert.ok(assetUrl(key));
+  const jpeg = fs.readFileSync(miniAssetSource(key));
   assert.equal(jpeg.readUInt16BE(0), 0xffd8);
   assert.equal(jpeg.readUInt16BE(jpeg.length - 2), 0xffd9);
 });

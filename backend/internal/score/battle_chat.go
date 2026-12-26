@@ -60,6 +60,7 @@ var ErrChatTooFast = errors.New("battle chat rate limited")
 
 type BattleMessage struct {
 	ReplyTo      int64  `json:"propReplyTo,omitempty"`
+	ReplyFrom    string `json:"propReplyFrom,omitempty"`
 	PropID       string `json:"propId,omitempty"`
 	ID           int64  `json:"id"`
 	Seat         int    `json:"seat"`
@@ -76,7 +77,11 @@ func battleMessages(ctx context.Context, tx *sql.Tx, code string, epoch, after i
 
 // The table is selected by the server, never by the request.
 func roomMessages(ctx context.Context, tx *sql.Tx, name, code string, epoch, after int64) ([]BattleMessage, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat,prop_id,prop_reply_to FROM `+name+`
+	source := "''" // Board and squad chats do not carry prop events.
+	if name == "battle_chat" {
+		source = "prop_reply_from"
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT seq,seat,sent_at,body,sticker,target_seat,prop_id,prop_reply_to,`+source+` FROM `+name+`
 		WHERE code=? AND epoch=? AND seq>? ORDER BY seq`, code, epoch, after)
 	if err != nil {
 		return nil, err
@@ -89,7 +94,7 @@ func readChatMessages(rows *sql.Rows) ([]BattleMessage, error) {
 	var messages []BattleMessage
 	for rows.Next() {
 		var m BattleMessage
-		if err := rows.Scan(&m.ID, &m.Seat, &m.At, &m.Text, &m.Sticker, &m.ChatTarget, &m.PropID, &m.ReplyTo); err != nil {
+		if err := rows.Scan(&m.ID, &m.Seat, &m.At, &m.Text, &m.Sticker, &m.ChatTarget, &m.PropID, &m.ReplyTo, &m.ReplyFrom); err != nil {
 			return nil, err
 		}
 		// Older clients render sticker instead of text. Keep their text visible.

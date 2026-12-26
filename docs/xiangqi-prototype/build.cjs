@@ -6,14 +6,14 @@ const { stripTypeScriptTypes } = require('node:module');
 const read = name => fs.readFileSync(path.resolve(__dirname, name));
 const mini = '../../miniprogram/';
 const assets = {
-  logo: mini + 'assets/icons/funbox-logo.png',
+  logo: '../../frontend/assets/brand/funbox-logo.png',
   host: '../../frontend/assets/avatars/boy-shirt.jpg',
   friend: '../../frontend/assets/avatars/girl-bow.jpg',
   cap: '../../frontend/assets/avatars/boy-cap.jpg',
-  cat: mini + 'packages/gomoku/art/cat.jpg',
-  keyboard: mini + 'assets/icons/keyboard-clay.png',
-  scan: mini + 'assets/icons/scan-clay.png',
-  wood: mini + 'packages/gomoku/art/maple.jpg',
+  cat: '../../frontend/assets/avatars/cat.jpg',
+  keyboard: '../../frontend/assets/icons/keyboard-clay.png',
+  scan: '../../frontend/assets/icons/scan-clay.png',
+  wood: '../../frontend/assets/gomoku/maple.jpg',
   art: 'art/atlas.png',
   disks: 'art/disks.png',
   mountains: 'art/mountains.jpg',

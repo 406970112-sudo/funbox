@@ -315,8 +315,15 @@ func TestSangongFeatureAndTemplateIndependentOfThreeCard(t *testing.T) {
 }
 
 func TestTemplateCatalog(t *testing.T) {
-	if len(templatePages) != 58 || !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
-		t.Fatalf("want 56 non-tab pages and two embedded templates, have %d templates", len(templatePages))
+	pilots, err := baseline.ReadDir("pilots")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(templatePages) != len(pilots) {
+		t.Fatalf("%d templates registered for %d embedded defaults", len(templatePages), len(pilots))
+	}
+	if !templatePages["account.addGuide"].Embedded || !templatePages["account.shareRewards"].Embedded {
+		t.Fatal("add guide and share rewards must remain embedded components")
 	}
 	for key, entry := range templatePages {
 		t.Run(key, func(t *testing.T) {

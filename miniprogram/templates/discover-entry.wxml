@@ -1,3 +1,5 @@
+<import src="/templates/naruto.wxml" />
+<import src="/templates/lulu-scene.wxml" />
 <import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/note-art.wxml" />
 <import src="/templates/sangong-icon.wxml" />
@@ -33,16 +35,32 @@
   </view>
 </template>
 
+<template name="discover-media">
+  <view class="discover-card {{item.id}}-entry" data-id="{{item.id}}" bindtap="openMedia" hover-class="discover-card-pressed" role="button" aria-label="{{item.title}}，{{status === 'maintenance' ? '维护中' : item.desc}}">
+    <text class="discover-title">{{item.title}}</text>
+    <template is="discover-copy" data="{{compact: true, status, summary: item.desc}}" />
+    <fb-asset class="discover-entry-art" src="{{item.icon}}" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>
+
 <template name="discover-holidays">
-  <view class="discover-card holiday-entry" bindtap="openHolidays" hover-class="discover-card-pressed" hover-start-time="0" hover-stay-time="120" role="button" aria-label="节假日倒计时，{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}">
-    <block wx:if="{{roleTheme}}">
-      <image class="role-portrait" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" />
-      <fb-role-hd class="role-portrait" art="{{roleTheme.key}}" />
+  <view class="discover-card holiday-entry {{roleTheme.jujutsu ? 'jujutsu-calendar' : ''}}" bindtap="openHolidays" hover-class="{{luluTheme || roleTheme.sea || roleTheme.jujutsu ? 'none' : 'discover-card-pressed'}}" hover-start-time="0" hover-stay-time="120" role="button" aria-label="节假日倒计时，{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}">
+    <template wx:if="{{luluTheme && compact}}" is="lulu-scene" data="{{luluTheme, active, festivalMotion, panel: 'discover'}}" />
+    <view wx:if="{{roleTheme.sea}}" class="sea-scene sea-{{active ? festivalMotion : 'off'}}" aria-hidden="true">
+      <fb-asset class="sea-art" src="sea/{{roleTheme.key}}-discover.jpg" mode="aspectFill" fallback="" />
+    </view>
+    <template wx:elif="{{roleTheme.naruto}}" is="ninja-card" data="{{roleTheme, active, festivalMotion, panel: 'discover', layout: card.label || status}}" />
+    <block wx:elif="{{roleTheme}}">
+      <fb-asset wx:if="{{roleTheme.jujutsu}}" class="jujutsu-calendar-art" src="{{roleTheme.discoverSrc}}" mode="aspectFill" aria-hidden="true" fallback="" />
+      <block wx:else>
+        <fb-asset class="role-portrait" src="{{roleTheme.src}}" mode="aspectFill" aria-hidden="true" fallback="" />
+        <fb-asset class="role-portrait" src="admin-roles/{{roleTheme.key}}.jpg" mode="aspectFill" aria-hidden="true" fallback="" />
+      </block>
     </block>
-    <image wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="/assets/festivals/{{festivalId}}-card.png" aria-hidden="true" />
+    <fb-asset wx:if="{{festivalId}}" class="festival-pattern" mode="scaleToFill" src="festivals/{{festivalId}}-card.png" aria-hidden="true" fallback="" />
     <view wx:if="{{compact}}" class="calendar-main">
       <text class="calendar-label">节假日倒计时</text>
-      <view class="calendar-count">
+      <view class="calendar-count {{(roleTheme.sea || roleTheme.jujutsu) && card && card.name && (card.count > 9 || card.name.length > 2) ? 'calendar-tight' : ''}}">
         <text wx:if="{{status === 'maintenance'}}">维护中</text>
         <text wx:elif="{{!card}}">查看放假与调休</text>
         <block wx:else>
@@ -68,7 +86,7 @@
         </view>
       </view>
     </block>
-    <fb-asset wx:if="{{!roleTheme}}" class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
+    <fb-asset wx:if="{{!roleTheme && !luluTheme}}" class="discover-entry-art holiday-art-img" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
     <view wx:if="{{!compact}}" class="holiday-entry-footer">
       <text wx:if="{{card.dateLabel}}" class="discover-desc">{{card.dateLabel}}</text>
       <text wx:if="{{card.isMakeupDay}}" class="discover-desc holiday-workday">今天调休上班</text>
@@ -120,6 +138,36 @@
     <text class="discover-title">{{compact ? '四川麻将' : '四川麻将 · 好友对战'}}</text>
     <template is="discover-copy" data="{{compact, status, summary: '4 人血战到底', first: '4 人联机', second: '血战到底'}}" />
     <view class="discover-entry-art" aria-hidden="true"><template is="sichuan-icon" /></view>
+  </view>
+</template>
+
+<template name="discover-paws">
+  <view class="discover-card gomoku-entry paws-entry" bindtap="openPaws" hover-class="discover-card-pressed" role="button" aria-label="喵喵下楼，{{status === 'maintenance' ? '维护中' : '陪小猫挑战一百层'}}">
+    <text class="discover-title">喵喵下楼</text>
+    <template is="discover-copy" data="{{compact, status, summary: '挑战一百层', first: '十个场景', second: '挑战百层'}}" />
+    <fb-asset class="discover-entry-art" src="paws/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+      <view class="paws-mark">喵</view>
+    </fb-asset>
+  </view>
+</template>
+
+<template name="discover-panda">
+  <view class="discover-card gomoku-entry panda-entry" bindtap="openPanda" hover-class="discover-card-pressed" role="button" aria-label="熊猫咚咚，{{status === 'maintenance' ? '维护中' : '滑下竹子，撞飞瓢虫'}}">
+    <text class="discover-title">熊猫咚咚</text>
+    <template is="discover-copy" data="{{compact, status, summary: '撞飞瓢虫', first: '滑下竹子', second: '撞飞瓢虫'}}" />
+    <fb-asset class="discover-entry-art" src="panda/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+      <view class="panda-mark">熊</view>
+    </fb-asset>
+  </view>
+</template>
+
+<template name="discover-fishing">
+  <view class="discover-card gomoku-entry fishing-entry" bindtap="openFishing" hover-class="discover-card-pressed" role="button" aria-label="悠闲钓鱼，{{status === 'maintenance' ? '维护中' : '探索六个钓场，收集鱼类图鉴'}}">
+    <text class="discover-title">悠闲钓鱼</text>
+    <template is="discover-copy" data="{{compact, status, summary: '垂钓与收集', first: '六个钓场', second: '收集图鉴'}}" />
+    <fb-asset class="discover-entry-art" src="fishing/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+      <view class="fishing-mark">钓</view>
+    </fb-asset>
   </view>
 </template>
 

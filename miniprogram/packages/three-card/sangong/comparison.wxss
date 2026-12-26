@@ -1,0 +1,93 @@
+/* 三公保留炸金花 peek.wxss 的收牌、翻面和跟手轨迹，仅调整桌内提示和遮挡。 */
+.battle .sg-peeking .my-hand{z-index:10}
+.sg-tap-cards{position:absolute;inset:0;z-index:1}
+.battle .sg-peeking .peek-hint{bottom:calc(100% + min(4.35vw,2.26vh));font-size:max(11px,23rpx);padding:6rpx 22rpx}
+.battle .sg-peeking .peek-open{bottom:-12rpx;min-width:164rpx;justify-content:center;line-height:1.24}
+.battle .sg-peeking .peek-open::after{content:"";position:absolute;inset:-12rpx}
+.battle .sg-peeking .sg-wagers,.battle .sg-peeking .voice-key,.battle .sg-peeking .chat-quick-trigger{
+  opacity:0;pointer-events:none
+}
+.battle .sg-peeking .seat:not(.sg-dealer){filter:saturate(.86) brightness(.9)}
+.battle .sg-dealer .portrait .avatar{
+  border-color:#fff8d6;box-shadow:0 0 0 3rpx #ffce5f,0 6rpx 19rpx #12326f55
+}
+.battle .seat.sg-dealer .sg-show{background:#fff1c5;color:#673900;border-color:#fff}
+.sg-dealer .holding .fan{transform:scale(1.15);transform-origin:center top}
+/* 结算时净分标签紧贴牌组，用实际牌宽留位，避免缩放后压住侧座分数。 */
+.cap-opened:not(.sg-duel) .seat.sg-dealer .fan{transform:none;--width:min(8.3vw,4.15vh)}
+.cap-opened.count-7 .seat.sg-dealer .fan,.cap-opened.count-8 .seat.sg-dealer .fan{--width:min(7vw,3.27vh)}
+.sg-bank-flip .fan{animation:sg-land .82s ease-out}
+@keyframes sg-land{30%{filter:drop-shadow(0 0 12rpx #ffdf66)}}
+.sg-wait{background:#173e83e8;font-weight:550}
+.sg-next-label{display:flex;align-items:center;justify-content:center;gap:5rpx;font-size:min(3.2vw,1.85vh);color:#415579}
+.battle .stats .sg-next-name{font-size:min(3.56vw,2vh);margin-top:3rpx}
+.sg-pass-crown{position:absolute;pointer-events:none;z-index:9;animation:sg-pass .72s ease-in-out both}
+.sg-pass-crown .dealer-crown{width:80rpx;height:54rpx;filter:drop-shadow(0 4rpx 6rpx #60400050)}
+@keyframes sg-pass{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+  15%,78%{opacity:1}
+  50%{transform:translate(calc(var(--dx) * .5 - 50%),calc(var(--dy) * .5 - 50% - 2vh)) rotate(-15deg)}
+  100%{opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) - 50%)) scale(.6)}
+}
+
+.battle .board .sg-center{display:flex;flex-direction:column;align-items:center;line-height:1.3}
+.battle .board:not(.cap-opened) .sg-center{top:49%}
+.sg-progress,.sg-formula{font-size:max(11px,min(3.4vw,1.92vh));font-weight:550;color:#eef6ff;margin-top:.45vh}
+.sg-seconds,.sg-figure{font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.sg-seconds{font-size:min(8.3vw,4.3vh)}
+.sg-seconds text,.sg-figure text{font-size:.43em;letter-spacing:0;margin-left:7rpx}
+.sg-amber{color:#ffdf89}
+.battle .dock .rail.sg-urgent view{background:#ff9945}
+.sg-pulse{animation:sg-pulse .52s ease-out}
+@keyframes sg-pulse{40%{transform:scale(1.16)}}
+.sg-figure{font-size:min(10vw,5.7vh);color:#e5f0ff;letter-spacing:-.035em;text-shadow:0 3rpx 8rpx #10307f55}
+.sg-figure.sg-wide{font-size:min(8vw,4.2vh)}
+.sg-figure.sg-extra-wide{font-size:min(6vw,3.3vh)}
+.sg-figure.sg-gain{color:#ffe491;text-shadow:0 2rpx 0 #7b4b1866,0 6rpx 16rpx #12358580}
+.sg-reason{font-size:min(4.25vw,2.36vh);font-weight:750;letter-spacing:.03em;margin-top:min(1.1vw,.65vh)}
+.sg-formula{
+  line-height:1.6;background:#174a99ac;border:2rpx solid #acd2ff78;letter-spacing:.025em;
+  padding:0 19rpx;border-radius:40rpx;margin-top:.91vh;color:#fff
+}
+.battle .my-hand.sg-behind .look{background:#ebf2ff;border-color:white;color:#364c76}
+.sg-pair{display:flex;align-items:flex-start;justify-content:center;width:41vw;margin-top:1vh;font-size:min(4vw,2.14vh)}
+.sg-pair>view:not(.sg-divider){width:48%}
+.sg-divider{width:1.5vw;height:1px;background:#e6f2ffe8;margin-top:.6em}
+.sg-role{margin-top:.5vh;font-size:min(3.12vw,1.85vh);font-weight:510;color:#deefff}
+
+/* 仅强调当局要比较的两手牌。庄家视角沿座位顺序逐家更新。 */
+.sg-duel .seat:not(.sg-dealer){opacity:.81;filter:saturate(.55) brightness(.72)}
+.sg-duel .sg-dealer .holding .fan{transform:scale(1.38)}
+.sg-duel.count-6 .seat.sg-dealer:not(:nth-of-type(3)) .holding .fan{transform:scale(1.18)}
+.sg-duel .sg-dealer .holding .card:nth-child(2){margin:0 calc(var(--mini)*-.155)}
+.sg-duel .sg-ahead .fan{filter:drop-shadow(0 0 12rpx #ffdf7c)}
+.sg-duel .sg-mark-1 .card:first-child,.sg-duel .sg-mark-2 .card:nth-child(2),.sg-duel .sg-mark-3 .card:last-child{
+  animation:sg-deciding .28s .11s ease-out both
+}
+@keyframes sg-deciding{to{box-shadow:0 0 0 3rpx #ffd465,0 6rpx 14rpx #11346875;background:#fffbee}}
+.sg-exam .seat:not(.sg-judged){opacity:.65}
+.sg-judged .holding .fan{animation:sg-check .42s ease-in-out}
+@keyframes sg-check{50%{transform:scale(1.13);filter:drop-shadow(0 0 9rpx #ffdf76)}}
+.sg-payout{
+  --d:min(11vw,6.2vh);position:absolute;pointer-events:none;z-index:8;
+  animation:sg-pay .46s cubic-bezier(.25,.65,.38,1) both
+}
+@keyframes sg-pay{
+  0%{left:var(--from-x);top:var(--from-y);transform:translate(-50%,-50%) rotate(-18deg) scale(.75);opacity:0}
+  12%{opacity:1}
+  48%{transform:translate(calc(-50% + var(--bend) * 19vw),-90%) rotate(12deg)}
+  88%{opacity:1}
+  100%{left:var(--to-x);top:var(--to-y);transform:translate(-50%,-50%) scale(.9);opacity:0}
+}
+@media(max-height:650px){
+  .cap-opened.count-8 .seat.sg-dealer .fan{--width:min(6.5vw,3.04vh)}
+  .battle .sg-peeking .peek-hint{bottom:calc(100% + 13px)}
+  .sg-formula{margin-top:.45vh;line-height:1.45}
+  .sg-progress{margin-top:2rpx}
+  .battle .sg-peeking .peek-open{bottom:-8rpx;padding:6rpx 24rpx;font-size:26rpx}
+}
+.battle .count-7 .sg-figure,.battle .count-8 .sg-figure{font-size:min(8vw,4.3vh)}
+.battle .count-7 .sg-extra-wide,.battle .count-8 .sg-extra-wide{font-size:min(5.6vw,3.1vh)}
+.battle .count-7 .sg-reason,.battle .count-8 .sg-reason{font-size:min(3.8vw,2.2vh)}
+.battle .count-7 .sg-formula,.battle .count-8 .sg-formula{padding:0 11rpx}
+.battle .count-7.sg-duel .sg-dealer .holding .fan,.battle .count-8.sg-duel .sg-dealer .holding .fan{transform:scale(1.21)}

@@ -41,26 +41,25 @@ function setup(t) {
   return { assets: openClient(), files, downloads, fileSystem };
 }
 
-test("only published names resolve, artwork stays out of the package and navigation stays local", t => {
+test("图片均从网站构建，原生导航只登记页面，自定义导航按首启清单加载", t => {
   const { assets } = setup(t);
-  const { packOptions } = require("../project.config.json");
   for (const name of Object.keys(seed)) {
-    const folder = "assets/" + name.split("/")[0];
-    if (/^(brand|share-rewards|avatars|three-card|sangong|holdem|sichuan|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(name)) {
-      assert.ok(!fs.existsSync(path.join(__dirname, "../assets", name)), name);
-    } else {
-      assert.ok(packOptions.ignore.some(rule => rule.type === "folder" && rule.value === folder));
-    }
-    assert.ok(!packOptions.include.some(rule => rule.value.startsWith(folder)));
+    assert.equal(miniAssetSource(name), path.resolve(__dirname, "../../frontend/assets", name));
     assert.ok(fs.existsSync(miniAssetSource(name)), name);
     assert.equal(assets.assetUrl(name), base + name.replace(".", "." + seed[name] + "."));
   }
-  for (const item of require("../app.json").tabBar.list) {
-    for (const icon of [item.iconPath, item.selectedIconPath]) {
-      assert.ok(icon.startsWith("assets/icons/"));
-      assert.ok(fs.existsSync(path.join(__dirname, "..", icon)));
-    }
+  const { tabBar } = require("../app.json");
+  const { TAB_LIST } = require("../utils/tab-navigation");
+  assert.ok(tabBar.custom);
+  assert.deepEqual(tabBar.list, TAB_LIST.map(({ pagePath, text }) => ({ pagePath: pagePath.slice(1), text })));
+  const markup = fs.readFileSync(path.resolve(__dirname, "../custom-tab-bar/index.wxml"), "utf8");
+  for (const field of ["iconPath", "selectedIconPath"]) {
+    assert.ok(markup.includes('src="{{item.' + field + '}}"'));
+    for (const tab of TAB_LIST) assert.ok(seed[tab[field]]);
   }
+  assert.equal((markup.match(/<fb-asset\b/g) || []).length, 2);
+  assert.match(markup, /bindtap="switchTab"/);
+  assert.match(markup, /{{item.text}}/);
   assert.equal(assets.assetUrl("avatars/../../private.jpg"), "");
   assert.equal(assets.assetUrl("https://other.invalid/image"), "");
 });
@@ -219,9 +218,35 @@ test("首页分享图冷启动、断网占位、恢复联网和快速切换主�
   component.lifetimes.detached.call(page);
 });
 
-test("发现更多的五种对战图可离线冷启占位，联网后加载并在换位和重启时复用缓存", async t => {
+test("切换海绵宝宝系列时不沿用旧横幅，首启清单覆盖三页、图库、图标和分享图", async t => {
   const { assets, downloads } = setup(t);
-  const battles = require("../utils/home-layout").CARDS.filter(item => item.battle);
+  const { SEA_THEMES } = require("../utils/role-themes");
+  const { shareSkin } = require("../components/share-rewards/theme");
+  const keys = SEA_THEMES.flatMap(role => [
+    role.src, role.icon, shareSkin("theme-" + role.id).art,
+    ...["home", "discover", "profile", "preview"].map(page => "sea/" + role.key + "-" + page + ".jpg"),
+  ]);
+  assert.deepEqual(keys.sort(), Object.keys(seed).filter(name => name.startsWith("sea/")).sort());
+  const download = wx.downloadFile;
+  wx.downloadFile = options => options.fail({ errMsg: "offline" });
+  const first = "sea/sponge-home.jpg";
+  assert.equal(await assets.loadAsset(first), "");
+  wx.downloadFile = download;
+  const paths = await Promise.all(keys.map(name => assets.loadAsset(name)));
+  assert.equal(new Set(paths).size, keys.length);
+  assert.ok(paths.every((file, i) => file.includes(seed[keys[i]])));
+  assert.equal(downloads.length, keys.length);
+  wx.downloadFile = () => assert.fail("重启后应复用已校验的图片");
+  const restarted = openClient();
+  assert.deepEqual(await Promise.all(keys.map(name => restarted.loadAsset(name))), paths);
+});
+
+test("发现更多的游戏图标可离线冷启占位，联网后加载并在换位和重启时复用缓存", async t => {
+  const { assets, downloads } = setup(t);
+  const pages = require("../utils/template-catalog");
+  const games = require("../utils/home-layout").CARDS.filter(item =>
+    pages.some(p => p.key.startsWith("game.") && p.feature === item.featureId));
+  assert.ok(games.some(item => item.id === "panda"));
   const settle = () => new Promise(resolve => setImmediate(resolve));
   let component;
   global.Component = definition => { component = definition; };
@@ -229,10 +254,10 @@ test("发现更多的五种对战图可离线冷启占位，联网后加载并�
   require("../components/fb-asset/index");
   const download = wx.downloadFile;
   wx.downloadFile = options => options.fail({ errMsg: "offline" });
-  const tiles = battles.map(({ icon }) => {
+  const tiles = games.map(({ icon }) => {
     assert.ok(seed[icon], icon);
     const tile = {
-      ...component.methods, data: { src: icon, path: "", fallback: "" },
+      ...component.methods, data: { ...component.data, src: icon, fallback: "" },
       setData(patch) { Object.assign(this.data, patch); },
     };
     component.lifetimes.attached.call(tile);
@@ -243,6 +268,7 @@ test("发现更多的五种对战图可离线冷启占位，联网后加载并�
     assert.equal(tile.data.path, assets.assetUrl(tile.data.src));
     tile.onError();
     assert.equal(tile.data.path, "");
+    assert.equal(tile.data.ready, false);
   }
   wx.downloadFile = download;
   await assets.refreshAssets(true);
@@ -250,10 +276,15 @@ test("发现更多的五种对战图可离线冷启占位，联网后加载并�
   const restarted = openClient();
   for (const [index, tile] of tiles.entries()) {
     assert.ok(tile.data.path.includes(seed[tile.data.src]));
-    const next = battles[(index + 1) % tiles.length].icon;
+    const previous = tile.data.path;
+    const next = games[(index + 1) % tiles.length].icon;
     tile.data.src = next;
     component.properties.src.observer.call(tile);
     assert.ok(tile.data.path.includes(seed[next]));
+    tile.onLoad({ currentTarget: { dataset: { path: previous } } });
+    assert.equal(tile.data.ready, false);
+    tile.onLoad({ currentTarget: { dataset: { path: tile.data.path } } });
+    assert.equal(tile.data.ready, true);
     assert.equal(await restarted.loadAsset(next), tile.data.path);
     assert.equal(downloads.filter(url => url === assets.assetUrl(next)).length, 1);
     component.lifetimes.detached.call(tile);
@@ -379,6 +410,32 @@ function buildMedia(t) {
   return path.join(dir, "miniprogram");
 }
 
+test("节假日倒计时为每个节日提供独立的透明粘土图标，首启即可定位到带版本的地址", () => {
+  const { PNG } = require("pngjs");
+  const { years } = require("../../backend/internal/httpapi/holiday_calendar.json");
+  const ids = new Set(years.flatMap(year => year.holidays.map(item => item.id)));
+  const assets = openClient();
+  const digests = new Set();
+  for (const id of ids) {
+    const key = `holiday-clay/${id}.png`;
+    assert.ok(seed[key], key);
+    assert.equal(assets.assetUrl(key), base + `holiday-clay/${id}.${seed[key]}.png`);
+    digests.add(seed[key]);
+    const { width, height, data } = PNG.sync.read(fs.readFileSync(miniAssetSource(key)));
+    assert.ok(width === height && width >= 138, key);
+    let opaque = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const alpha = data[(y * width + x) * 4 + 3];
+        if (!x || !y || x === width - 1 || y === height - 1) assert.equal(alpha, 0, key);
+        if (alpha === 255) opaque++;
+      }
+    }
+    assert.ok(opaque > width * height * 0.2, key);
+  }
+  assert.equal(digests.size, ids.size);
+});
+
 test("比三公首启清单包含配乐、12 个音效及各 63 条普通话男女声，素材仅在网站目录", () => {
   const hands = ["nine", "mixed", "small", "big", "boom"];
   const effects = ["tap", "ready", "deal", "bet", "flip", "collect", "win", ...hands];
@@ -403,16 +460,11 @@ test("网页构建产物与首启清单一致，包含添加引导、游戏图�
   const { createHash } = require("node:crypto");
   const root = buildMedia(t);
   const { files } = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  assert.deepEqual(files, seed, "构建清单与所有首启版本必须一致");
   for (const [key, digest] of Object.entries(files)) {
-    if (!/^(share-rewards|three-card|sangong|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) continue;
-    assert.ok(seed[key], key);
-    if (key.endsWith(".mp3") || /^(share-rewards|three-card|sichuan|avatars|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.equal(seed[key], digest, key);
     const data = fs.readFileSync(path.join(root, key.replace(".", "." + digest + ".")));
-    assert.equal(createHash("sha1").update(data).digest("hex"), digest);
-    assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)));
-  }
-  for (const key of Object.keys(seed)) {
-    if (/^(share-rewards|three-card|sangong|sichuan|avatars|zombie|add-guide|gomoku|xiangqi|points|table-props)\//.test(key)) assert.ok(files[key], key);
+    assert.equal(createHash("sha1").update(data).digest("hex"), digest, key);
+    assert.deepEqual(data, fs.readFileSync(miniAssetSource(key)), key);
   }
 });
 
@@ -423,9 +475,10 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
   const { verifyMedia } = require("../../scripts/verify-mini-media.cjs");
   const root = buildMedia(t);
   const types = { ".png": "image/png", ".jpg": "image/jpeg", ".mp3": "audio/mpeg" };
-  const groups = ["brand", "gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card", "sangong", "sichuan"];
-  const names = new Set(groups.flatMap(group =>
-    fs.readdirSync(path.join(root, group)).map(name => group + "/" + name)));
+  const groups = ["brand", "gomoku", "xiangqi", "zombie", "points", "avatars", "share-rewards", "three-card", "sangong", "sichuan", "holiday-clay"];
+  const names = new Set(fs.readdirSync(root, { recursive: true })
+    .filter(name => types[path.extname(name)])
+    .map(name => name.split(path.sep).join("/")));
   const requests = new Set();
   let fault = "";
   const server = createServer((req, res) => {
@@ -459,6 +512,9 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
     assert.equal((await verify(group)).count, wanted.length);
     assert.deepEqual(requests, new Set(wanted));
   }
+  requests.clear();
+  assert.equal((await verify("all")).count, names.size);
+  assert.deepEqual(requests, names);
   fault = "manifest";
   await assert.rejects(verify, /outdated entry/);
   fault = "html";
@@ -579,4 +635,122 @@ test("象棋快速连续反馈限制活跃实例，网络迟到的倒计时不�
   }
   assert.equal(calls.filter(([op]) => op === "play").length, 11);
   assert.equal(calls.at(-1)[1], assets.cachedAsset("xiangqi/capture.mp3"));
+});
+
+test("底栏和头像保留占位直到解码，换图忽略旧事件，重连不依赖清单请求成功", async t => {
+  const { assets } = setup(t);
+  const file = require.resolve("../components/fb-asset/index");
+  let component;
+  global.Component = spec => { component = spec; };
+  delete require.cache[file];
+  require(file);
+  t.after(() => { delete require.cache[file]; });
+  const icon = {
+    ...component.methods,
+    data: { ...component.data, src: "icons/tab-home.png", fallback: "" },
+    setData(update) { Object.assign(this.data, update); },
+  };
+  const event = path => ({ currentTarget: { dataset: { path } } });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const online = wx.downloadFile;
+  wx.downloadFile = options => options.fail({ errMsg: "offline" });
+  component.lifetimes.attached.call(icon);
+  await settle();
+  assert.equal(icon.data.ready, false);
+  icon.onError(event(icon.data.path));
+  assert.equal(icon.data.path, "");
+  wx.downloadFile = online;
+  wx.request = options => options.fail({ errMsg: "timeout" });
+  await assets.refreshAssets(true);
+  await settle();
+  const oldPath = icon.data.path;
+  assert.equal(oldPath, assets.cachedAsset(icon.data.src));
+  assert.ok(oldPath);
+  icon.onLoad(event(oldPath));
+  assert.equal(icon.data.ready, true);
+  icon.data.src = "avatars/cat.jpg";
+  icon.data.fallback = "icons/room-avatar.jpg";
+  component.properties.src.observer.call(icon);
+  assert.equal(icon.data.ready, false);
+  await settle();
+  icon.onLoad(event(oldPath));
+  icon.onError(event(oldPath));
+  assert.equal(icon.data.ready, false);
+  assert.equal(icon.data.path, assets.cachedAsset("avatars/cat.jpg"));
+  icon.onError(event(icon.data.path));
+  assert.equal(icon.data.path, assets.assetUrl("icons/room-avatar.jpg"));
+  icon.onError(event(icon.data.path));
+  assert.equal(icon.data.path, "");
+  component.lifetimes.detached.call(icon);
+});
+
+test("咒术回战首启仅加载所选卡片，离线重试、切页和角色切换使用独立缓存", async t => {
+  const { assets, downloads } = setup(t);
+  const { JUJUTSU_THEMES } = require("../utils/role-themes");
+  const keys = JUJUTSU_THEMES.flatMap(role => [role.src, role.discoverSrc, role.profileSrc, role.icon]);
+  assert.deepEqual([...keys].sort(), Object.keys(seed).filter(k => k.startsWith("jujutsu/")).sort());
+  assert.equal(new Set(keys.map(k => seed[k])).size, 24);
+  const download = wx.downloadFile;
+  wx.downloadFile = options => options.fail({ errMsg: "offline" });
+  assert.equal(await assets.loadAsset(keys[0]), "");
+  wx.downloadFile = download;
+  for (const [i, name] of keys.entries()) {
+    const digest = require("node:crypto").createHash("sha1").update(fs.readFileSync(miniAssetSource(name))).digest("hex");
+    assert.equal(seed[name], digest);
+    assert.equal(assets.cachedAsset(name), "");
+    const path = await assets.loadAsset(name);
+    assert.ok(path.includes(digest));
+    assert.equal(downloads.length, i + 1);
+    assert.equal(downloads[i], base + name.replace(".", "." + digest + "."));
+  }
+  const restarted = openClient();
+  for (const name of keys.reverse()) assert.equal(await restarted.loadAsset(name), assets.cachedAsset(name));
+  assert.equal(downloads.length, keys.length);
+});
+
+test("主题管理图标和封面在空缓存断网后可重试，滚动离屏再挂载直接复用", async t => {
+  const { assets, downloads } = setup(t);
+  const file = require.resolve("../components/fb-asset/index");
+  let spec;
+  global.Component = value => { spec = value; };
+  delete require.cache[file];
+  require(file);
+  t.after(() => { delete require.cache[file]; });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const attach = src => {
+    const icon = {
+      ...spec.methods, data: { ...spec.data, src, fallback: "" },
+      setData(patch) { Object.assign(this.data, patch); },
+    };
+    spec.lifetimes.attached.call(icon);
+    return icon;
+  };
+  const online = wx.downloadFile;
+  wx.downloadFile = o => o.fail({ errMsg:"offline" });
+  const keys = ["points/bags.png", "theme-covers/new-year.jpg", "theme-covers/role-tanjiro.jpg"];
+  const icons = keys.map(attach);
+  await settle();
+  const event = icon => ({ currentTarget:{ dataset:{ path:icon.data.path } } });
+  for (const icon of icons) {
+    assert.equal(icon.data.ready, false);
+    assert.equal(icon.data.path, assets.assetUrl(icon.data.src));
+    icon.onError(event(icon));
+    assert.equal(icon.data.path, "");
+  }
+  wx.downloadFile = online;
+  await assets.refreshAssets(true);
+  await settle();
+  for (const icon of icons) {
+    assert.ok(icon.data.path);
+    assert.equal(icon.data.path, assets.cachedAsset(icon.data.src));
+    icon.onLoad(event(icon));
+    assert.equal(icon.data.ready, true);
+    spec.lifetimes.detached.call(icon);
+    const again = attach(icon.data.src);
+    assert.equal(again.data.path, icon.data.path);
+    spec.lifetimes.detached.call(again);
+  }
+  for (const key of keys) {
+    assert.equal(downloads.filter(url => url === assets.assetUrl(key)).length, 1, key);
+  }
 });

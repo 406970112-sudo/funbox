@@ -1,5 +1,32 @@
 @import "../shared.wxss";
 
+.admin-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-tab-scroll {
+  overflow: visible;
+  margin-bottom: 13rpx;
+}
+
+.admin-tab-row {
+  gap: 8rpx;
+}
+
+.feedback-count {
+  margin-bottom: 14rpx;
+  color: #5c6c86;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-stack {
+  gap: 14rpx;
+}
+
 .feedback-card {
   display: flex;
   align-items: center;

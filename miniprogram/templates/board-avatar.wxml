@@ -1,6 +1,4 @@
 <template name="board-avatar">
-  <image wx:if="{{player.image || !player.fallback}}" class="face" src="{{player.image || '/assets/icons/room-avatar.jpg'}}" mode="aspectFill" data-index="{{i}}" binderror="avatarError" />
-  <fb-asset wx:else class="face" src="{{player.fallback}}" fallback="/assets/icons/room-avatar.jpg" mode="aspectFill">
-    <image class="face" src="/assets/icons/room-avatar.jpg" />
-  </fb-asset>
+  <image wx:if="{{player.image}}" class="face" src="{{player.image}}" mode="aspectFill" data-index="{{i}}" binderror="avatarError" />
+  <fb-asset wx:else class="face" src="{{player.fallback || 'icons/room-avatar.jpg'}}" fallback="icons/room-avatar.jpg" mode="aspectFill" />
 </template>

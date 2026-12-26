@@ -6,7 +6,7 @@
     <block wx:elif="{{region.type === 'welcome' && region.showBlock}}">
       <view class="auth-hero{{region.skin}}">
         <view class="fb-brand-lockup">
-          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset class="fb-brand-icon" src="brand/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
           <text class="fb-brand">{{region.brand}}</text>
         </view>
         <text class="brand-caption">{{region.subtitle}}</text>
@@ -29,7 +29,7 @@
           <text class="welcome-subtitle">首次登录将自动创建账号</text>
           <button class="wechat-button" hover-class="fb-tap-btn" loading="{{loading}}" disabled="{{loading}}" bindtap="handleWeChatLogin">
             <view class="wechat-button-sheen" aria-hidden="true"></view>
-            <image wx:if="{{!loading}}" class="wechat-icon" src="/assets/icons/wechat.png" mode="aspectFit" aria-hidden="true" />
+            <fb-asset wx:if="{{!loading}}" class="wechat-icon" src="icons/wechat.png" mode="aspectFit" aria-hidden="true" />
             <text>{{loading ? '正在登录' : '微信一键登录'}}</text>
           </button>
           <view wx:if="{{agreed && errorMessage}}" class="error-banner" role="alert">{{errorMessage}}</view>

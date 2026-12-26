@@ -16,9 +16,11 @@ function readView(file) {
 
 test("all non-tab routes have matching local controllers, views, editable JSON and Go defaults", t => {
   execFileSync(process.execPath, [path.resolve(__dirname, "../../scripts/sync-mini-templates.cjs"), "--check"]);
-  assert.equal(pages.filter(p => !p.embedded).length, 56);
+  const app = require("../app.json");
+  const routeCount = app.pages.length + app.subPackages.reduce((n, pkg) => n + pkg.pages.length, 0);
+  assert.equal(pages.filter(p => !p.embedded).length, routeCount - app.tabBar.list.length);
   assert.deepEqual(pages.filter(p => p.embedded).map(p => p.key), ["account.addGuide", "account.shareRewards"]);
-  assert.deepEqual(require("../app.json").tabBar.list.map(b => b.pagePath).sort(),
+  assert.deepEqual(app.tabBar.list.map(b => b.pagePath).sort(),
     ["pages/discover/index", "pages/index/index", "pages/profile/index"]);
   assert.equal(studio.pagesFor({ owner: true }).length, pages.length);
   assert.ok(studio.pagesFor({}).every(p => !p.ownerOnly));
@@ -112,12 +114,11 @@ function mount(t, key, parent = {}, options = {}) {
 }
 
 test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前台重新开启", async t => {
-  for (const key of ["game.gomoku", "game.xiangqi", "game.threeCard", "game.holdem", "game.sichuan", "game.sangong", "game.zombie"]) {
+  for (const { key, feature: id } of pages.filter(page => page.key.startsWith("game."))) {
     await t.test(key, async t => {
       const { page, policy } = mount(t, key);
       const changes = [];
       wx.setKeepScreenOn = ({ keepScreenOn }) => changes.push(keepScreenOn);
-      const id = pages.find(p => p.key === key).feature;
       const show = async () => {
         const pending = page.onShow();
         await policy({ id });
@@ -277,6 +278,44 @@ test("在局保护不适用于候补、未开局房间、撤销人群权限或�
       assert.deepEqual(redirects, ["/pages/index/index"]);
     });
   }
+});
+
+test("管理后台的游戏结算与表情包生成结果使用各自的标题", () => {
+  const preview = key => studio.sectionPreview(defaults[key].blocks.find(b => b.type === "result"));
+  assert.equal(preview("game.paws").label, "游戏结算");
+  assert.deepEqual(preview("game.paws").texts, ["再来一局", "返回首页", "继续挑战"]);
+  assert.equal(preview("game.panda").label, "游戏结算");
+  assert.deepEqual(preview("game.panda").texts, ["再来一局", "继续游戏", "返回"]);
+  assert.equal(preview("meme.caption").label, "生成结果");
+});
+
+for (const [id, fields] of [
+  ["fishing", { play: { cast: "开始抛竿" }, sound: { ambient: "自然声" } }],
+  ["paws", { play: { guide: "按住左右两侧控制小猫" }, sound: { ambient: "自然声" } }],
+  ["panda", { intro: { start: "开始挑战" }, play: { hit: "下滑" }, sound: { effects: "动作音效" }, result: { again: "再玩一局" } }],
+]) test(id + " 从最近使用打开，采用已发布的区块文案，收回入口后仅能完成本轮", async t => {
+  const key = "game." + id;
+  const { page, requests, policy, redirects } = mount(t, key, {}, { from: "recent" });
+  const pending = page.onShow();
+  assert.ok(requests[0].url.includes("page-entry/" + key + "?placement=recent&contract=3"));
+  const spec = structuredClone(defaults[key]);
+  for (const block of spec.blocks) Object.assign(block, fields[block.type]);
+  await policy({ id, visiblePlacements: ["recent"] }, spec);
+  await pending;
+  for (const [type, values] of Object.entries(fields)) {
+    for (const [field, label] of Object.entries(values)) assert.equal(page.data.tpl.sections[type][field], label);
+  }
+  assert.equal(page.canStartGame(), true);
+  page.setData({ [id + "Active"]: true });
+  const check = page._tplRuntime.refresh();
+  await policy({ id, enabled: false });
+  await check;
+  assert.equal(page.data.tplReady, true);
+  assert.equal(page.canStartGame(), false);
+  page.setData({ [id + "Active"]: false });
+  page.finishGameSession();
+  assert.equal(page.data.tplReady, false);
+  assert.deepEqual(redirects, ["/pages/index/index"]);
 });
 
 test("常亮接口异常不阻断游戏加载和退出", async t => {

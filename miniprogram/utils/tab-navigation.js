@@ -3,20 +3,20 @@ const TAB_LIST = [
     pagePath: "/pages/index/index",
     text: "首页",
     title: "你的功能盒",
-    iconPath: "/assets/icons/tab-home.png",
-    selectedIconPath: "/assets/icons/tab-home-active.png",
+    iconPath: "icons/tab-home.png",
+    selectedIconPath: "icons/tab-home-active.png",
   },
   {
     pagePath: "/pages/discover/index",
     text: "发现",
-    iconPath: "/assets/icons/tab-discover.png",
-    selectedIconPath: "/assets/icons/tab-discover-active.png",
+    iconPath: "icons/tab-discover.png",
+    selectedIconPath: "icons/tab-discover-active.png",
   },
   {
     pagePath: "/pages/profile/index",
     text: "我的",
-    iconPath: "/assets/icons/tab-profile.png",
-    selectedIconPath: "/assets/icons/tab-profile-active.png",
+    iconPath: "icons/tab-profile.png",
+    selectedIconPath: "icons/tab-profile-active.png",
   },
 ];
 

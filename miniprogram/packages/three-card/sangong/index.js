@@ -11,6 +11,8 @@ const { banks, caps, kinds, rules, bankFor } = require("./view");
 const { effectData, effectMethods } = require("./effects");
 const { empty, sessionMethods } = require("./session");
 const { playMethods } = require("./play");
+const { peekMethods } = require("./peek");
+const { comparisonMethods } = require("./comparison");
 const { roomMethods } = require("./room");
 const { actions } = require("./actions");
 const { xModes, initialRates, rateFields, rateMethods } = require("./multipliers");
@@ -65,6 +67,8 @@ Page(
     ...posterMethods,
     ...sessionMethods,
     ...effectMethods,
+    ...peekMethods,
+    ...comparisonMethods,
     ...playMethods,
     ...audioMethods,
     ...rateMethods,

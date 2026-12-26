@@ -3,7 +3,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 const { imageSize } = require("image-size");
+const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
+const { assetUrl } = require("../utils/online-assets");
 
 const { extractInviteScene, extractInviteToken } = require("../utils/invite");
 
@@ -147,8 +150,8 @@ function createPage(definition, data) {
   };
 }
 
-test("三种记分邀请使用对应的主包封面，标题包含小程序名、记分类型和房间名", () => {
-  const { include, ignore } = require("../project.config.json").packOptions;
+test("三种记分邀请首次分享时使用对应的线上封面，标题包含小程序名、记分类型和房间名", () => {
+  assert.ok(!fs.existsSync(path.join(__dirname, "../assets/score-invites")));
   const covers = new Set();
   for (const [definition, gameType, label, file] of [
     [roomPage, "mahjong", "麻将记分", "mahjong"],
@@ -160,21 +163,19 @@ test("三种记分邀请使用对应的主包封面，标题包含小程序名�
       inviteToken: "invite+token",
     });
     const share = page.onShareAppMessage();
+    const image = fs.readFileSync(miniAssetSource(`score-invites/${file}.jpg`));
+    const digest = createHash("sha1").update(image).digest("hex");
     assert.deepEqual(share, {
       title: `【你的功能盒】${label}\n邀请你加入「老友局」`,
       path: "/pages/score/room/index?invite=invite%2Btoken",
-      imageUrl: `/assets/score-invites/${file}.jpg`,
+      imageUrl: `https://xwhub.cn/miniprogram/score-invites/${file}.${digest}.jpg`,
     });
-    const src = share.imageUrl.slice(1);
-    assert.ok(include.some(rule => rule.type === "folder" && rule.value === path.posix.dirname(src)), src);
-    assert.ok(!ignore.some(rule => src === rule.value || src.startsWith(rule.value + "/")), src);
-    const image = fs.readFileSync(path.join(__dirname, "..", src));
     const { type, width, height } = imageSize(image);
     assert.equal(type, "jpg");
     assert.equal(image.readUInt16BE(image.length - 2), 0xffd9);
     assert.equal(width * 4, height * 5);
     assert.ok(width >= 500);
-    covers.add(image.toString("base64"));
+    covers.add(digest);
 
     page.data.inviteToken = "";
     assert.deepEqual(page.onShareAppMessage(), {
@@ -184,6 +185,37 @@ test("三种记分邀请使用对应的主包封面，标题包含小程序名�
     });
   }
   assert.equal(covers.size, 3);
+});
+
+test("进房只预热当前类型的邀请封面，下载期间能分享，校验完成后优先使用缓存", async t => {
+  const original = global.wx;
+  t.after(() => { global.wx = original; });
+  const downloads = [];
+  let saved;
+  global.wx = {
+    ...original,
+    downloadFile(options) { downloads.push(options); },
+    setStorageSync() {},
+    getFileSystemManager: () => ({
+      getFileInfo({ success }) { success({ digest: downloads[0].url.split(".").at(-2) }); },
+      copyFileSync(_, dest) { saved = dest; },
+      accessSync(file) { assert.equal(file, saved); },
+    }),
+  };
+  const page = createPage(roomPage, { inviteToken: "token" });
+  page.startPolling = page.startRealtime = () => {};
+  await page.applyRoom({
+    id: "room-1", gameType: "generic", status: "waiting", participants: [
+      { id: "p1", role: "guest", status: "active", displayName: "访客", totalPoints: 0 },
+    ],
+  });
+  assert.equal(downloads.length, 1);
+  assert.equal(downloads[0].url, assetUrl("score-invites/general.jpg"));
+  assert.equal(page.onShareAppMessage().imageUrl, downloads[0].url);
+  downloads[0].success({ statusCode: 200, tempFilePath: "/tmp/download.jpg" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(saved);
+  assert.equal(page.onShareAppMessage().imageUrl, saved);
 });
 
 test("麻将接手邀请保留风位和专用链接，过期后不转发接手凭证", () => {
@@ -198,7 +230,7 @@ test("麻将接手邀请保留风位和专用链接，过期后不转发接手�
   assert.deepEqual(page.onShareAppMessage(event), {
     title: "【你的功能盒】麻将记分\n邀请你接手「周五牌局」的西位",
     path: handoverCodePath,
-    imageUrl: "/assets/score-invites/mahjong.jpg",
+    imageUrl: assetUrl("score-invites/mahjong.jpg"),
   });
   page.data.handoverPending.expired = true;
   assert.equal(page.onShareAppMessage(event).path, "/pages/index/index");

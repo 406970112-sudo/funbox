@@ -17,6 +17,21 @@
   animation: fb-confetti-fly 980ms cubic-bezier(0.18, 0.88, 0.32, 1) forwards;
 }
 
+.fb-confetti-anchored { position: absolute; overflow: visible; }
+.fb-confetti-anchored .fb-confetti-piece {
+  top: 50%;
+  animation: fb-confetti-near 900ms cubic-bezier(.12,.78,.34,1) forwards;
+}
+
+@keyframes fb-confetti-near {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+  12%, 63% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx) * .66), calc(-50% + var(--dy) * .65 + 58rpx)) rotate(var(--rot));
+  }
+}
+
 @keyframes fb-confetti-fly {
   0% {
     opacity: 0;

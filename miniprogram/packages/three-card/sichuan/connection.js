@@ -414,8 +414,10 @@ const connection = {
       });
     }
     if (changed && this.data.sheet === "skip") patch.sheet = "";
+    // 牌河随牌局实时刷新，进入结算、下一局或轮到自己操作时让出牌桌。
+    if ((newDeal || (t?.done && !prev?.done)) && ["river", "ledger"].includes(this.data.sheet)) patch.sheet = "";
     if (newPoll || (changed && t?.actions.length && !r.auto)) {
-      if (["history", "scores", "more", "rules", "meld", "settings"].includes(this.data.sheet)) patch.sheet = "";
+      if (["history", "scores", "more", "rules", "meld", "settings", "river", "ledger"].includes(this.data.sheet)) patch.sheet = "";
       patch.voicePanel = false;
       patch.chatRecipient = null;
       this.chat.dismissGuide();

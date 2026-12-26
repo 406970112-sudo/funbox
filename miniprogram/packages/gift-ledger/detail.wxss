@@ -1,1 +1,8 @@
 @import "./shared.wxss";
+
+.detail { padding: 46rpx 0 34rpx; text-align: center; }
+.detail .dir-text { display: inline-block; padding: 8rpx 20rpx; font-size: 27rpx; }
+.detail .number { margin-top: 14rpx; font-weight: 650; }
+.detail + .field { border-top: none; }
+.field .sub { font-size: 24rpx; }
+.history-link { min-height: 100rpx; margin-bottom: 0; }

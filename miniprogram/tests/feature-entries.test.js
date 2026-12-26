@@ -31,6 +31,25 @@ const notebook = (changes = {}) => ({
 });
 const holidays = (changes = {}) => notebook({ id: "holidays", visiblePlacements: ["home", "discover", "recent"], ...changes });
 
+for (const id of ["fishing", "paws", "panda"]) test(id + " 按位置、开放对象和维护状态显示，缺少新策略时隐藏", t => {
+  const { acceptPageFeatures, getFeatureEntriesSnapshot } = setup(t);
+  const snapshot = () => ["home", "discover", "recent"].map(p => getFeatureEntriesSnapshot(p).entries[id]);
+  const publish = features => acceptPageFeatures("", { viewerRole: "", features });
+  const game = changes => holidays({ id, ...changes });
+  const hidden = ["hidden", "hidden", "hidden"];
+  assert.deepEqual(snapshot(), hidden);
+  publish([game({ visiblePlacements: ["home", "recent"] })]);
+  assert.deepEqual(snapshot(), ["visible", "hidden", "visible"]);
+  publish([game({ maintenance: true, visiblePlacements: ["discover"] })]);
+  assert.deepEqual(snapshot(), ["hidden", "maintenance", "hidden"]);
+  publish([game({ audience: "signed_in" })]);
+  assert.deepEqual(snapshot(), hidden);
+  publish([game({})]);
+  assert.deepEqual(snapshot(), ["visible", "visible", "visible"]);
+  publish([holidays()]);
+  assert.deepEqual(snapshot(), hidden);
+});
+
 test("the retired lottery entry has no page registration or discover tile", () => {
   assert.equal(require("../app.json").subPackages.some(({ root }) => root === "packages/lottery"), false);
   for (const page of ["pages/index", "pages/discover", "packages/discover/index"]) {

@@ -9,6 +9,7 @@ const listeners = new Set();
 const waiting = [];
 let active = 0;
 let refreshTask;
+let retryPending = false;
 let lastRefresh = 0;
 
 function readVersions(key) {
@@ -28,7 +29,14 @@ function validVersions(data) {
 const versions = { ...seed, ...readVersions(MANIFEST_KEY) };
 const saved = readVersions(CACHE_KEY);
 
+// The media gateway serves validated covers and short-lived playback tickets.
+// Large streams are read in ranges by native players, never cached as bundled assets.
+function libraryAsset(key) {
+  return typeof key === "string" && /^library\/(?:covers\/[A-Za-z0-9_-]{1,100}\.(?:webp|png|jpe?g|gif)\.jpg|streams\/[a-f0-9-]{36}\.(?:m4a|mp4))$/.test(key);
+}
+
 function assetUrl(key) {
+  if (libraryAsset(key)) return ASSET_BASE_URL + "/" + key;
   if (!Object.prototype.hasOwnProperty.call(seed, key)) return "";
   return ASSET_BASE_URL + "/" + key.replace(".", "." + versions[key] + ".");
 }
@@ -116,6 +124,7 @@ async function runDownload(key, digest, url) {
 }
 
 function loadAsset(key) {
+  if (libraryAsset(key)) return Promise.resolve(assetUrl(key));
   const url = assetUrl(key);
   if (!url) return Promise.resolve("");
   const path = currentCachedAsset(key);
@@ -130,6 +139,8 @@ function subscribeAssets(listener) {
 }
 
 function refreshAssets(force = false) {
+  // Reconnect may happen while the previous manifest request is still pending.
+  if (force) retryPending = true;
   if (refreshTask) return refreshTask;
   if (!wx.request || (!force && Date.now() - lastRefresh < REFRESH_MS)) return;
   refreshTask = fetchAsset("request", ASSET_BASE_URL + "/manifest.json?t=" + Date.now(), 5000)
@@ -140,10 +151,15 @@ function refreshAssets(force = false) {
       lastRefresh = Date.now();
       Object.assign(versions, updates);
       try { wx.setStorageSync(MANIFEST_KEY, versions); } catch { /* Memory still works. */ }
-      listeners.forEach(refresh => refresh());
-      // Score invitations use bundled covers, even before the first download.
-      ["share/share-home.jpg", "share/share-tools.jpg"].forEach(loadAsset);
-    }).catch(() => {}).finally(() => { refreshTask = null; });
+      return true;
+    }).catch(() => false).then(updated => {
+      // On reconnect the seed can restore failed pictures even if the manifest
+      // is unreachable. Notify media subscribers only once per request.
+      const retry = retryPending;
+      retryPending = false;
+      if (updated || retry) listeners.forEach(refresh => refresh());
+      if (updated) ["share/share-home.jpg", "share/share-tools.jpg"].forEach(loadAsset);
+    }).finally(() => { refreshTask = null; });
   return refreshTask;
 }
 

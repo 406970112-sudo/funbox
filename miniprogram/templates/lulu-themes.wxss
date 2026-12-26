@@ -1,0 +1,113 @@
+@import "./lulu-colors.wxss";
+
+.home-page.lulu-skin, .discover-page.lulu-skin, .profile-page.lulu-skin {
+  position: relative;
+  --fb-ink-secondary: var(--fb-ink);
+  --fb-subtle: var(--fb-muted);
+  --role-accent: var(--fb-muted);
+  --role-muted: var(--fb-muted);
+  background: linear-gradient(180deg, var(--ll-top), var(--fb-canvas) 272rpx);
+  color: var(--fb-ink);
+}
+.profile-page.lulu-skin { background: linear-gradient(180deg, var(--ll-top), var(--fb-canvas) 370rpx); }
+.lulu-skin .discover-hero, .lulu-skin .profile-hero, .lulu-skin .brand-group,
+.lulu-skin .profile-scroll, .lulu-skin .section-head, .lulu-skin .group-head { position: relative; }
+.lulu-skin .brand-group { flex-wrap: nowrap; gap: 10rpx; }
+.lulu-skin .fb-brand { white-space: nowrap; font-size: 36rpx; color: var(--fb-ink); }
+.lulu-skin .brand-tag, .lulu-skin .account-pill, .lulu-skin .discover-search, .lulu-skin .recent-section,
+.lulu-skin .fb-card, .lulu-skin .scene-card, .lulu-skin .hint-pop, .lulu-skin .discover-empty,
+.lulu-skin .home-tile, .discover-page.lulu-skin .discover-card {
+  background: var(--fb-surface);
+  border-color: var(--ll-edge);
+  box-shadow: 0 8rpx 24rpx -4rpx var(--ll-shadow), 0 2rpx 6rpx var(--ll-shadow);
+}
+.lulu-skin .brand-tag {
+  display: block; padding: 5rpx 14rpx; border-radius: 99rpx;
+  font-size: 21rpx; font-weight: 650; white-space: nowrap; color: var(--fb-muted);
+}
+.lulu-skin .lulu-token {
+  position: absolute; top: 50%; left: -6rpx; width: 50rpx; height: 50rpx;
+  margin-top: -25rpx; pointer-events: none;
+}
+.lulu-skin .section-title, .lulu-skin .group-title { padding-left: 48rpx; color: var(--fb-ink); }
+.lulu-skin .account-name, .lulu-skin .recent-item, .lulu-skin .discover-search-input,
+.lulu-skin .search-empty-title, .lulu-skin .search-cancel, .lulu-skin .discover-title { color: var(--fb-ink); }
+.lulu-skin .account-arrow, .lulu-skin .recent-label, .lulu-skin .category-seg-item,
+.lulu-skin .scene-card .bento-desc, .lulu-skin .discover-card .discover-desc { color: var(--fb-muted); }
+.lulu-skin .account-dot, .lulu-skin .guest-cta, .lulu-skin .meetup-date text { color: var(--role-contrast); }
+.lulu-skin .general-card, .lulu-skin .home-half.home-gomoku,
+.discover-page.lulu-skin .discover-grid-slot:nth-child(odd) .discover-card {
+  background: linear-gradient(125deg, var(--fb-surface) 5%, var(--ll-tint));
+}
+.lulu-skin .poker-card, .lulu-skin .home-battle,
+.discover-page.lulu-skin .discover-grid-slot:nth-child(even) .discover-card {
+  background: linear-gradient(125deg, var(--fb-surface), var(--fb-primary-soft));
+}
+.lulu-skin .scene-tag, .lulu-skin .identity-edit-chip { background: var(--fb-surface); color: var(--fb-primary); }
+.theme-lulu-citrus .scene-tag-blue { color: #3357ba; }
+.lulu-skin .home-layout {
+  --tile-ink: var(--fb-ink); --tile-caption: var(--fb-muted); --tile-link: var(--fb-primary);
+  --tile-soft: var(--fb-primary-soft); --tile-holiday: var(--fb-surface);
+}
+.lulu-skin .home-layout .holiday-banner { overflow: hidden; position: relative; }
+.lulu-skin .holiday-banner-copy, .lulu-skin .holiday-banner-right { position: relative; }
+.lulu-skin .holiday-mini-cal { position: relative; background: var(--fb-surface); }
+.lulu-skin .holiday-mini-month { color: var(--role-contrast); background: var(--fb-primary); }
+.lulu-skin .holiday-mini-day { color: var(--fb-ink); }
+.lulu-skin .holiday-banner-tag { background: var(--ll-hero); color: var(--ll-copy); }
+.lulu-skin .discover-custom-btn, .lulu-skin .search-empty-reset { background: var(--fb-primary-soft); color: var(--fb-primary); }
+.lulu-skin .search-hint-chip, .lulu-skin .category-seg { background: var(--fb-primary-soft); color: var(--fb-ink); }
+.lulu-skin .category-seg { box-shadow: inset 0 0 0 2rpx var(--ll-edge); }
+.lulu-skin .category-thumb { background: var(--fb-surface); box-shadow: 0 4rpx 12rpx var(--ll-shadow); }
+.lulu-skin .account-card { background: linear-gradient(115deg, var(--fb-surface) 30%, var(--ll-tint)); }
+.lulu-skin .points-row { border-color: var(--fb-line); }
+.lulu-skin .points-star { background: var(--ll-hot); }
+.lulu-skin .avatar, .lulu-skin .identity-edit-chip { border-color: var(--ll-edge); box-shadow: 0 4rpx 12rpx var(--ll-shadow); }
+.lulu-skin .avatar-fallback { color: var(--role-contrast); background: var(--fb-primary); }
+.lulu-skin .profile-footer { color: var(--fb-muted); text-shadow: 0 2rpx 6rpx var(--fb-canvas); }
+.lulu-skin .footer-dot { background: var(--fb-primary); opacity: .42; }
+.theme-lulu-dream .quick-img, .theme-lulu-dream .recent-icon, .theme-lulu-dream .bento-art,
+.theme-lulu-dream .home-tile .home-art, .theme-lulu-dream .discover-entry-art { filter: drop-shadow(0 0 5rpx #f2eeff4d); }
+
+/* Reuse one landscape per theme. The text and the portraits are independent. */
+.lulu-skin .lulu-horizon, .lulu-skin .lulu-foot, .lulu-skin .lulu-strip {
+  position: absolute; right: 0; pointer-events: none;
+}
+.lulu-skin .lulu-horizon {
+  top: -20rpx; right: -30rpx; width: 418rpx; height: 108rpx; opacity: .72;
+  -webkit-mask-image: linear-gradient(120deg, transparent 32%, #000 72%, transparent);
+}
+.lulu-skin .lulu-foot {
+  bottom: calc(104rpx + env(safe-area-inset-bottom)); width: 100%; height: 236rpx; opacity: .56;
+  -webkit-mask-image: linear-gradient(0deg, #000, transparent 92%);
+}
+.lulu-skin .lulu-strip {
+  top: 0; width: 70%; height: 100%; opacity: .76;
+  -webkit-mask-image: linear-gradient(90deg, transparent 14%, #000 61%, transparent 92%);
+}
+.lulu-skin .mahjong-card, .discover-page.lulu-skin .discover-grid .discover-card.holiday-entry,
+.lulu-skin .identity-area {
+  position: relative; overflow: hidden; background: var(--ll-hero);
+}
+.lulu-skin .mahjong-card::after { display: none; }
+.lulu-skin .lulu-landscape, .lulu-skin .lulu-mist, .lulu-skin .lulu-breeze, .lulu-skin .lulu-cast {
+  position: absolute; top: 0; bottom: 0; left: 0; right: 0;
+  width: 100%; height: 100%; pointer-events: none;
+}
+.lulu-skin .lulu-mist { background: linear-gradient(95deg, var(--ll-hero) 1%, var(--ll-hero) 37%, transparent 67%); opacity: .89; }
+.lulu-skin .lulu-breeze { z-index: 1; }
+.lulu-skin .lulu-cast { z-index: 4; }
+.lulu-skin .scene-copy, .lulu-skin .calendar-main { z-index: 2; text-shadow: 0 2rpx 6rpx var(--ll-hero); }
+.lulu-skin .mahjong-card .scene-tag, .lulu-skin .mahjong-card .scene-desc,
+.lulu-skin .calendar-label, .lulu-skin .calendar-range, .lulu-skin .calendar-days { color: var(--ll-copy); }
+.lulu-skin .mahjong-card .scene-copy { width: 52%; }
+.discover-page.lulu-skin .discover-card.holiday-entry { padding-right: 47%; }
+.lulu-skin .calendar-count { font-size: 31rpx; }
+.lulu-skin .calendar-number { font-size: 46rpx; }
+.lulu-skin .identity-area .lulu-mist { background: linear-gradient(90deg, var(--fb-surface) 12%, var(--fb-surface) 35%, transparent 66%); }
+.lulu-skin .identity-card, .lulu-skin .guest-card { padding-left: 26rpx; gap: 18rpx; }
+.lulu-skin .identity-area .identity-copy, .lulu-skin .guest-copy { max-width: 28%; }
+.lulu-skin .identity-area .identity-edit-chip, .lulu-skin .identity-area .guest-cta {
+  position: absolute; top: 10rpx; right: 14rpx; z-index: 5; padding: 8rpx 20rpx; line-height: 32rpx;
+}
+.lulu-skin .identity-meta { letter-spacing: 0; text-shadow: 0 2rpx 6rpx var(--fb-surface); }

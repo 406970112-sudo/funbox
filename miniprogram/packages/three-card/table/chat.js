@@ -112,7 +112,7 @@ function buildMentions(room) {
 function directedText(m, members) {
   if (m.chatTarget == null) return "";
   if (m.propId) {
-    const pair = m.propReplyTo && Props.recipes.find(r=>r.to===m.propId);
+    const pair = Props.replyRecipe(m,false);
     return Props.caption(m.propId, members?.[m.chatTarget]?.name) + (pair ? " · "+pair.name : "");
   }
   return reactionText(m.sticker, members?.[m.chatTarget]?.name || "牌友") || "";
@@ -502,6 +502,9 @@ const chatMethods = {
     const d = this.data;
     const seat = Number(e.currentTarget.dataset.i);
     const stage = Props.stage(this);
+    const full = e.type === "longpress";
+    // 长按只进道具库，不触发比牌、登录或个人资料。
+    if (full && (!stage || !d.chatReady || d.duel || d.propBlocked || seat === this.room?.me)) return;
     if (d.duel || (!stage && this.canChooseOpponent?.())) return this.selectOpponent(e);
     if (!d.chatReady) {
       if (d.holdem && d.mode !== "lobby") this.openSheet("person", seat);
@@ -513,7 +516,7 @@ const chatMethods = {
     if (stage) {
       if (stage.page !== this) this.updateProps();
       this.setData({ chatQuickOpen:false, chatPeek:null, voicePanel:false, moreOpen:false });
-      stage.open(seat);
+      stage.open(seat, full);
       return;
     }
     this.setData({ chatRecipient: { seat, id: member.id, name: member.name }, chatQuickOpen: false,

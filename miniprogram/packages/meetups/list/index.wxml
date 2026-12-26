@@ -8,13 +8,23 @@
   <image wx:if="{{cover}}" class="template-cover" mode="aspectFill" src="{{cover}}" />
   <block wx:for="{{layout}}" wx:for-item="part" wx:key="slot">
     <view wx:if="{{part.type === 'notice'}}" class="fb-card template-notice">{{part.text}}</view>
-    <view wx:elif="{{part.type === 'banner'}}" class="banner">
-      <template is="meetup-scenery" data="{{isWinter}}" />
-      <view class="banner-copy">
-        <view class="banner-title">{{part.title}}</view>
-        <view class="intro">{{part.subtitle}}</view>
+    <block wx:elif="{{part.type === 'banner'}}">
+      <button wx:if="{{overview}}" class="overview" data-action="{{overview.action}}" data-id="{{overview.id}}" bindtap="detail" hover-class="fb-tap-card">
+        <view class="ov-copy">
+          <view wx:if="{{upcomingCount}}" class="ov-title">接下来有<text class="ov-count">{{upcomingCount}}</text>场</view>
+          <view wx:else class="ov-title">最近的组局</view>
+          <text class="ov-next truncate">{{overview.subtitle}}</text>
+        </view>
+        <fb-asset class="ov-people" src="illustrations/meetup-entry.png" mode="aspectFit" fallback="" aria-hidden="true" />
+      </button>
+      <view wx:else class="banner">
+        <template is="meetup-scenery" data="{{isWinter}}" />
+        <view class="banner-copy">
+          <view class="banner-title">{{part.title}}</view>
+          <view class="intro">{{part.subtitle}}</view>
+        </view>
       </view>
-    </view>
+    </block>
     <view wx:elif="{{part.type === 'tabs'}}" class="between tabs">
       <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === index ? 'selected' : ''}}" data-tab="{{index}}" data-action="{{part.onChange}}" bindtap="selectTab">{{item}}</button>
     </view>
@@ -29,24 +39,31 @@
         <view class="title">{{tab === 2 ? part.joinedEmptyTitle : part.emptyTitle}}</view>
         {{tab === 2 ? part.joinedEmptyText : part.emptyText}}
       </view>
-      <view wx:for="{{items}}" wx:key="id" class="fb-card tile event {{part.density}}" data-action="{{part.onSelect}}" data-id="{{item.id}}" bindtap="detail" hover-class="fb-tap-card" role="button">
-        <view class="between">
-          <view class="row grow">
-            <template is="kind" data="{{kind: item.kind}}" />
-            <text class="title truncate">{{item.title}}</text>
+      <block wx:for="{{items}}" wx:key="id">
+        <view wx:if="{{upcomingCount && index === upcomingCount}}" class="history-heading">历史组局</view>
+        <view class="fb-card tile event {{part.density}}" data-action="{{part.onSelect}}" data-id="{{item.id}}" bindtap="detail" hover-class="fb-tap-card" role="button">
+          <view class="between">
+            <view class="row grow">
+              <template is="kind" data="{{kind: item.kind}}" />
+              <text class="title truncate">{{item.title}}</text>
+            </view>
+            <text class="role-tag {{item.role}}">{{item.relation}}</text>
           </view>
-          <text class="state {{item.open && item.vacancy ? 'vacancy' : ''}} {{!item.open ? 'closed' : ''}}">{{item.statusLabel}}</text>
-        </view>
-        <view class="row meta"><view class="cal"></view>{{item.date.label}}</view>
-        <view wx:if="{{part.showPlace}}" class="row meta"><view class="pin"></view><text class="truncate">{{item.place}}</text></view>
-        <view class="between bottom">
-          <view wx:if="{{part.showMembers}}" class="row">
-            <view class="line stack"><block wx:for="{{item.preview}}" wx:for-item="person" wx:key="id"><template is="face" data="{{person: person}}" /></block></view>
-            {{item.count}}/{{item.capacity}} 人
+          <view class="row meta datetime">
+            <view class="cal" aria-hidden="true"></view>
+            <text class="when">{{item.date.when}}</text>
+            <text class="day">{{item.date.dayLabel}}</text>
           </view>
-          <text class="link">{{item.position && item.open ? item.relation : '查看详情'}} ›</text>
+          <view wx:if="{{part.showPlace}}" class="row meta"><view class="pin" aria-hidden="true"></view><text class="truncate">{{item.place}}</text></view>
+          <view class="between bottom">
+            <view wx:if="{{part.showMembers}}" class="row">
+              <view class="line stack"><block wx:for="{{item.preview}}" wx:for-item="person" wx:key="id"><template is="face" data="{{person: person}}" /></block></view>
+              {{item.count}}/{{item.capacity}} 人
+            </view>
+            <text class="availability {{item.open ? '' : item.status === 'started' ? 'live' : 'past'}} {{item.vacancy ? '' : 'full'}}">{{item.availability}}</text>
+          </view>
         </view>
-      </view>
+      </block>
     </view>
     <view wx:elif="{{part.type === 'primary'}}" class="actions"><button class="primary" hover-class="fb-tap-btn" data-action="{{part.onTap}}" bindtap="create">{{part.label}}</button></view>
   </block>

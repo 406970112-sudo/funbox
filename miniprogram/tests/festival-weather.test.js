@@ -2,13 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const seed = require("../config/asset-seed");
+const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const { FESTIVALS } = require("../utils/festivals");
 const { buildWeather } = require("../components/fb-festival/weather");
 
 const css = fs.readFileSync(path.join(__dirname, "../components/fb-festival/weather.wxss"), "utf8");
 const styles = item => Object.fromEntries(item.style.split(";").map(rule => rule.split(":")));
 
-test("each festival pairs two local sprites with its own combination of animations", () => {
+test("each festival pairs two online sprites with its own combination of animations", () => {
   const motions = new Set();
   for (const { id } of FESTIVALS) {
     const items = buildWeather(id, 0, "full");
@@ -24,9 +26,9 @@ test("each festival pairs two local sprites with its own combination of animatio
     motions.add([...names].join(","));
     const sources = new Set(items.map(item => item.src));
     for (const variant of [0, 1]) {
-      const src = "/assets/festivals/weather/" + id + "-" + variant + ".png";
+      const src = "festival-weather/" + id + "-" + variant + ".png";
       assert.ok(sources.has(src), src);
-      assert.ok(fs.existsSync(path.join(__dirname, "..", src)), src);
+      assert.ok(seed[src] && fs.existsSync(source(src)), src);
     }
   }
   assert.equal(motions.size, FESTIVALS.length);

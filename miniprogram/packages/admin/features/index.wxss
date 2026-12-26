@@ -159,6 +159,13 @@
   justify-content: center;
 }
 .pin-art .entry-icon, .entry-icon .art, .entry-picture { display: block; width: 100%; height: 100%; }
+.entry-initial {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%; border-radius: 25%;
+  color: var(--fb-primary); background: var(--fb-primary-soft); font-size: 28rpx; font-weight: 700;
+}
+.art-atlas .entry-initial { width: 33.333%; height: 50%; }
+.art-mahjong .entry-initial { margin-left: 33.333%; }
 .entry-icon--general .entry-picture { transform: scale(1.25); }
 .entry-icon--sangong, .entry-icon--sichuan { display: block; font-size: 80rpx; }
 .pin-art .entry-icon--sangong, .pin-art .entry-icon--sichuan { font-size: 88rpx; }

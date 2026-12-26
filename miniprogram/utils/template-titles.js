@@ -1,5 +1,8 @@
 // Protected routes use the app title until the server allows this visit.
 module.exports = {
+  "media.listening": "听书",
+  "media.cinema": "影视",
+  "media.shorts": "短剧",
   "feedback.history": "我的反馈",
   "meetups.list": "好友组局",
   "score.history": "最近战绩",
@@ -30,6 +33,7 @@ module.exports = {
   "admin.feature": "功能设置",
   "admin.theme": "主题外观",
   "admin.props": "互动道具",
+  "admin.themes": "主题管理",
   "admin.xpay": "微信虚拟支付",
   "admin.grants": "管理员授权",
   "meme.library": "表情包",
@@ -42,6 +46,9 @@ module.exports = {
   "notes.books": "管理笔记本",
   "tools.holidays": "节假日倒计时",
   "game.zombie": "僵尸大作战",
+  "game.fishing": "悠闲钓鱼",
+  "game.paws": "喵喵下楼",
+  "game.panda": "熊猫咚咚",
   "game.gomoku": "五子棋",
   "game.xiangqi": "中国象棋",
   "game.threeCard": "炸金花 · 好友对战",

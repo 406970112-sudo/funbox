@@ -100,13 +100,13 @@
             <text class="scan-title">扫一扫，加入好友牌局</text>
             <text class="scan-desc">扫描房主出示的房间邀请码</text>
             <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="scan" disabled="{{busy}}">
-              <image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true"/>{{region.scan}}
+              <fb-asset class="button-scan-icon" src="icons/scan-white.png" mode="aspectFit" aria-hidden="true"/>{{region.scan}}
             </button>
             <text class="scan-help">{{signedIn ? '扫码后使用账号昵称入座' : '首次扫码加入需填写昵称'}}</text>
           </view>
           <view wx:if="{{error && !sheet}}" class="error-banner scan-error" role="alert">{{error}}</view>
           <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" data-sheet="manual" bindtap="open" disabled="{{busy}}">
-            <image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
+            <fb-asset class="keyboard-icon" src="icons/keyboard.png" mode="aspectFit" aria-hidden="true"/>
             <text>{{region.manual}}</text><text class="manual-arrow" aria-hidden="true">›</text>
           </button>
           <view class="join-bottom-note">
@@ -200,14 +200,14 @@
           </view>
         </block>
       </view>
-      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{propSpacing ? 'prop-dense' : ''}} {{hand.capRound ? 'has-cap-lap' : ''}} {{fx.opening ? 'cap-opening' : ''}} {{hand.autoShow && fx.reveal ? 'cap-opened' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms;{{propSpacing}}">
+      <view class="board count-{{count}} fx-{{fx.kind}} {{hand.mine.acting ? 'my-turn' : ''}} {{fx.hitCap ? 'hit-cap' : ''}} {{propSpacing ? 'prop-dense' : ''}} {{propTray && !propExpanded ? 'prop-raised' : ''}} {{hand.capRound ? 'has-cap-lap' : ''}} {{fx.opening ? 'cap-opening' : ''}} {{hand.autoShow && fx.reveal ? 'cap-opened' : ''}}" style="--lag:{{fx.lag}}ms;--pace:{{fx.pace}};--hit:{{fx.hit}}ms;{{propSpacing}}">
         <image wx:if="{{art.felt}}" class="felt" mode="aspectFit" src="{{art.felt}}"/>
         <view wx:else class="felt felt-fallback"/>
         <view wx:for="{{hand.others}}" wx:key="id" data-n="{{item.i}}" bindtap="selectOpponent"
           aria-role="{{hand.canCompare && !item.out ? 'button' : ''}}" aria-pressed="{{!!duel && duel.target === item.i}}"
           class="seat {{duel && !item.out ? (duel.target === item.i ? 'compare-selected' : 'compare-available') : ''}} {{matchBusted[item.id] ? 'mp-eliminated' : ''}} {{lookFlash.highlight[item.i] ? 'notifying' : ''}} {{chatBubbles[item.i] ? 'chat-speaker' : ''}} {{item.acting ? 'acting' : ''}} {{fx.seats[item.i].hideHand && !pendingDuels[item.i] ? 'out' : ''}} {{fx.foldSeat === item.i ? 'folding' : ''}} {{banners[0].seat === item.i ? 'actor' : ''}} {{fx.winnerSeats[item.i] ? 'win-bounce' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%;">
           <include src="../shared/match-bust.wxml"/>
-            <view catchtap="openChatReactions" data-i="{{item.i}}" data-n="{{item.i}}" aria-role="button" aria-label="{{duel ? item.name + (item.out ? '，不可比牌' : '，选择比牌对象') : '与' + item.name + '互动'}}" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} portrait {{voice.speaking[item.i] && propTarget !== item.i ? 'voice-live' : ''}}">
+            <view catchtap="openChatReactions" catchlongpress="openChatReactions" data-i="{{item.i}}" data-n="{{item.i}}" aria-role="button" aria-label="{{duel ? item.name + (item.out ? '，不可比牌' : '，选择比牌对象') : '与' + item.name + '互动'}}" mark:prop="1" data-prop-seat="{{item.i}}" class="prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}} portrait {{voice.speaking[item.i] && propTarget !== item.i ? 'voice-live' : ''}}">
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-halo" aria-hidden="true"/>
             <view wx:if="{{fx.winnerSeats[item.i] && !motionClass}}" class="winner-sparks" aria-hidden="true">
               <view wx:for="{{[0,45,90,135,180,225,270,315]}}" wx:key="*this" wx:for-item="deg" class="win-spark" style="transform:rotate({{deg}}deg)"><view/></view>
@@ -225,7 +225,12 @@
             <template wx:if="{{chatBubbles[item.i]}}"
               is="seat-message" data="{{art, message:chatBubbles[item.i], labels:chatStickers}}"/>
           </view>
-          <view class="nameplate"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{match ? matchLeft[item.id] : fx.seats[item.i].balance}}</view>
+          <view wx:if="{{chatReady && !propBlocked && !duel && !hand.mine.acting}}" class="nameplate {{propTarget === item.i ? 'prop-name-focus' : ''}}"
+            mark:prop="1" data-i="{{item.i}}" data-n="{{item.i}}" catchtap="openChatReactions" catchlongpress="openChatReactions"
+            aria-role="button" aria-label="与{{item.name}}互动，长按查看全部道具">
+            <text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{match ? matchLeft[item.id] : fx.seats[item.i].balance}}
+          </view>
+          <view wx:else class="nameplate"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{match ? matchLeft[item.id] : fx.seats[item.i].balance}}</view>
           <view class="holding" style="--in-x:{{item.x < 50 ? 1 : item.x > 50 ? -1 : 0}};--in-y:{{item.y < 10 ? 1 : item.y > 45 ? -1 : 0}}">
             <template is="cards" data="{{art, cards:item.cards,conceal:!fx.reveal}}"/>
             <view wx:if="{{item.acting}}" class="tag turns {{left <= 5 ? 'segmented' : ''}} {{urgency}}">

@@ -1,0 +1,1 @@
+<canvas id="effects" type="2d" class="surface {{mode === 'sky' && panel ? 'tab-sky' : ''}}" aria-hidden="true"></canvas>

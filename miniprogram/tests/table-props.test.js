@@ -61,8 +61,8 @@ test("六格默认四款按次付费与两款免费，移除下架项并分开�
   c.open(1);c.edit();c.add(event("bomb"));c.slot(event(2));
   assert.equal(c.data.slots[2].id,"bomb");
   c.slot(event(2));c.move(event(-1));c.remove(event(0));c.finish(event("save"));
-  assert.deepEqual(P.prefs().cards,["bomb","hurry","rose","egg","cheers"]);
-  assert.equal(P.prefs().board,undefined);
+  assert.deepEqual(P.prefs().threeCard,["bomb","hurry","rose","egg","cheers"]);
+  assert.equal(P.prefs().gomoku,undefined);
   c.cat.props=c.cat.props.filter(p=>p.id!=="bomb");c.render();
   assert.equal(c.data.quick.length,4);
   assert.equal(c.data.mode,"quick");
@@ -214,7 +214,7 @@ test("游客免费贴纸兼容旧协议，永久解锁不会自动发送",async 
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,0);
 });
 
-test("棋局只显示联机道具，回敬 5 秒，过期、重复和关闭特效的事件只入记录",async t=>{
+test("棋局只显示联机道具，回敬倒计时 10 秒，过期、重复和关闭特效的事件只入记录",async t=>{
   const {c,page,g}=mount(t,true);await c.refresh();
   assert.equal(c.data.quick.length,4);
   assert.ok(c.data.list.every(p=>!p.sticker));
@@ -223,7 +223,10 @@ test("棋局只显示联机道具，回敬 5 秒，过期、重复和关闭特�
   c.events([{...m,id:2,at:Date.now()},{...m,id:3,at:Date.now()+800}],Date.now());
   assert.equal(c.data.reply.id,"tomato");assert.equal(c.data.effects[0].combo,2);
   assert.equal(c.data.effects.length,1);
-  t.mock.timers.tick(4999);assert.equal(c.data.reply.id,"tomato");
+  assert.equal(c.data.seconds,10);
+  t.mock.timers.tick(5000);assert.equal(c.data.seconds,5);
+  c.press();c.release();
+  t.mock.timers.tick(4999);assert.equal(c.data.reply.id,"tomato");assert.equal(c.data.seconds,1);
   t.mock.timers.tick(1);assert.equal(c.data.reply,null);assert.equal(page.data.propTray,false);
   P.prefs({receive:false});
   c.events([{...m,id:4,at:Date.now()},{...m,id:4,at:Date.now()}],Date.now());
@@ -235,7 +238,7 @@ test("在线图集、八帧命中与音效首发摘要，入口图在浅深底�
   const seed=require("../config/asset-seed");
   const source=require("../../frontend/scripts/mini-asset-source.cjs");
   const keys=Object.keys(seed).filter(k=>k.startsWith("table-props/"));
-  assert.equal(keys.length,24);
+  assert.equal(keys.length,27);
   for(const key of keys){
     const bytes=fs.readFileSync(source(key));
     assert.equal(createHash("sha1").update(bytes).digest("hex"),seed[key]);
@@ -302,7 +305,7 @@ test("原操作区保留占位，展开避开倒计时，切换玩家保留分�
   g.members.push({id:3,name:"小兔"});
   c.open(1);
   assert.equal(page.data.propTray,true);
-  assert.match(c.data.trayStyle,/--dock:119px;--full:253px/);
+  assert.match(c.data.sizes,/--mini:120px;--total:252px/);
   c.all();assert.equal(page.data.propTray,true);
   c.category(event("友好"));c.scroll({...event("友好"),detail:{scrollTop:20}});
   c.open(2);
@@ -325,7 +328,7 @@ test("德州六人桌按牌桌底边排布聊天入口，展开时隐藏速发�
   c.open(1);
   const px=name=>Number(page.data.propSpacing.match(new RegExp("--prop-"+name+":([0-9.]+)px"))[1]);
   assert.ok(479-px("trigger")-px("size")>=396);
-  assert.match(c.data.trayStyle,/--dock:116px;--full:197px/);
+  assert.match(c.data.sizes,/--mini:120px;--total:196px/);
   c.all();assert.equal(page.data.propExpanded,true);
   c.back();assert.equal(page.data.propExpanded,false);
   c.close();assert.equal(page.data.propSpacing,"");
@@ -427,7 +430,7 @@ test("长按加入常用可取消、去重，松手不发送也不解锁",async 
   c.pin({...event("bomb"),type:"longpress"});c.replace(event(1));
   assert.equal(c.data.tab,"搞怪");assert.equal(c.data.mode,"all");
   assert.equal(c.data.chosen.locked,true);
-  assert.equal(P.prefs().cards[1],"bomb");
+  assert.equal(P.prefs().threeCard[1],"bomb");
   assert.equal(c.data.saved,true);
   c.choose(event("bomb"));
   c.pin();assert.equal(c.data.mode,"all");
@@ -441,7 +444,7 @@ test("棋局空位直接加入，余额不足只列可用动作，和牌局偏�
   await c.refresh();signedIn(c,storage,1);
   c.open(1);c.all();assert.deepEqual(c.data.tabs,["全部","友好","搞怪"]);
   c.pin({...event("bomb"),type:"longpress"});
-  assert.equal(P.prefs().board.length,5);assert.equal(P.prefs().cards,undefined);
+  assert.equal(P.prefs().gomoku.length,5);assert.equal(P.prefs().threeCard,undefined);
   assert.equal(c.data.pay.button,"换个道具");
   assert.match(c.data.pay.detail,/还差 19 积分/);
   c.confirm();assert.equal(c.data.tab,"可用");
@@ -473,12 +476,114 @@ test("常用收费道具点击即发，防双击与冷却，成功连发后重�
   assert.equal(c.data.mode,"");assert.equal(calls.at(-1).data.sticker,2);
 });
 
+test("长按头像直达全部，上下滑动拉手展开和收起，滚动时只移动指示条",async t=>{
+  const {c,g,page,storage,calls}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  g.members.push({id:3,name:"阿远"});
+  c.open(1,true);
+  assert.equal(c.data.mode,"all");
+  assert.ok(c.data.rail.height>=20);
+  c.scroll({...event("全部"),detail:{scrollTop:120}});
+  assert.ok(c.data.railTop>0);
+  c.open(2,true);
+  assert.equal(c.data.scrollTop,120);assert.equal(c.data.name,"阿远");
+  const swipe=dy=>{
+    c.dragGrip({touches:[{clientY:200}]});
+    c.dropGrip({changedTouches:[{clientY:200+dy}]});
+    c.shrink(); // 滑动结束后紧跟的 tap 不能再次收起。
+    t.mock.timers.tick(310);
+  };
+  swipe(32);assert.equal(c.data.mode,"quick");
+  swipe(-32);assert.equal(c.data.mode,"all");
+  c.category(event("免费"));assert.equal(c.data.rail,null);
+  swipe(32);swipe(32);
+  assert.equal(c.data.mode,"");assert.equal(page.data.propTarget,null);
+  assert.ok(!calls.some(o=>o.data?.action));
+});
+
+test("牌桌常用和全部均可长按本机试看，松手不发单，试看后能正常收到回敬",async t=>{
+  const {c,storage,calls}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  c.open(1);c.holdQuick(event("slipper"));
+  assert.equal(c.data.previewFx.p.id,"slipper");
+  c.choose(event("slipper"));
+  assert.equal(c.data.mode,"quick");
+  t.mock.timers.tick(2310);
+  assert.equal(c.data.previewFx,null);assert.equal(c.data.chosen,null);
+  c.events([incomingProp(1)],Date.now());
+  assert.equal(c.data.mode,"reply");
+  c.reply(event("quick"));c.all();
+  c.holdItem(event("cappuccino"));c.choose(event("cappuccino"));
+  assert.equal(c.data.previewFx.p.id,"cappuccino");assert.equal(c.data.mode,"all");
+  c.stopReview();
+  assert.ok(!calls.some(o=>o.data?.action||o.url.endsWith("/props/unlock")));
+});
+
+test("从全部点按非常用道具直接发出，快捷栏可单击再发同款，切人后清除",async t=>{
+  const {c,g,calls,storage}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  c.open(1,true);await c.choose(event("boba"));
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.repeatable,true);
+  assert.equal(c.data.receipt.id,"boba");
+  t.mock.timers.tick(800);await c.choose(event("boba"));
+  const orders=calls.filter(o=>o.data?.action==="prop");
+  assert.deepEqual(orders.map(o=>[o.data.propId,o.data.targetSeat,o.data.expectedUsePrice]),[["boba",1,1],["boba",1,1]]);
+  assert.notEqual(orders[0].data.requestId,orders[1].data.requestId);
+  g.members.push({id:3,name:"阿远"});
+  c.open(2);assert.equal(c.data.repeatable,false);
+  t.mock.timers.tick(1000);await c.choose(event("boba"));
+  assert.equal(calls.at(-1),orders[1]);
+});
+
+test("自定义常用中的锁定道具取消、解锁都回到原位，解锁不代发",async t=>{
+  const {c,calls,storage}=mount(t);
+  await c.refresh();expanded(c);
+  assert.equal(c.data.quick.length,6);assert.ok(c.data.quick.every(p=>!P.price(p)));
+  signedIn(c,storage,0);assert.ok(c.data.quick.every(p=>!P.price(p)));
+  P.prefs({threeCard:["cappuccino","heart"]});signedIn(c,storage);
+  c.open(1);c.choose(event("cappuccino"));
+  assert.equal(c.data.mode,"unlock");c.cancelUnlock();
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.chosen,null);
+  c.choose(event("cappuccino"));await c.confirm();
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.quick[0].locked,false);
+  assert.equal(calls.filter(o=>o.url.endsWith("/props/unlock")).length,1);
+  assert.ok(!calls.some(o=>o.data?.action));
+});
+
+test("棋局点按免费道具直接发送，收费默认试看，明确开启快捷发送才直发",async t=>{
+  const {c,page,storage,calls}=mount(t,true);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  const orders=()=>calls.filter(o=>o.data?.action==="prop");
+  c.open(1);await c.choose(event("salute"));
+  assert.equal(orders()[0].data.expectedUsePrice,0);
+  t.mock.timers.tick(900);c.choose(event("fan"));
+  assert.equal(c.data.mode,"all");assert.equal(c.data.previewFx.p.id,"fan");
+  assert.equal(orders().length,1);
+  await c.confirm();assert.equal(orders().length,2);
+  t.mock.timers.tick(900);c.all();
+  const speed=value=>page.propSetting({currentTarget:{dataset:{prop:"fast"}},detail:{value}});
+  let modal;
+  wx.showModal=o=>{modal=o;};
+  speed(true);modal.success({confirm:false});
+  assert.equal(c.data.fast,false);assert.ok(!P.prefs().fast);
+  speed(true);modal.success({confirm:true});
+  assert.equal(c.data.fast,true);assert.equal(page.data.propPrefs.fast,true);
+  await c.choose(event("seal"));
+  assert.equal(orders().length,3);assert.equal(orders()[2].data.propId,"seal");
+  assert.equal(c.data.mode,"quick");
+  c.all();c.choose(event("bomb"));assert.equal(c.data.chosen.locked,true);
+  assert.equal(orders().length,3);assert.ok(!calls.some(o=>o.url.endsWith("/props/unlock")));
+  speed(false);assert.equal(P.prefs().fast,false);
+});
+
 test("回敬时积分不足不消费，换道具保留发件人，免费贴纸直接发送",async t=>{
   const {c,calls,storage}=mount(t);
   await c.refresh();signedIn(c,storage,0);
   const m={id:1,seat:1,chatTarget:0,propId:"tomato",at:Date.now()};
   c.events([m],Date.now());c.reply();
-  assert.equal(c.data.mode,"reply");assert.equal(c.target.seat,1);
+  assert.equal(c.data.mode,"all");assert.equal(c.data.tab,"免费");assert.equal(c.target.seat,1);
+  assert.ok(c.data.library.every(p=>!P.price(p)));
+  c.close();c.events([{...m,id:2}],Date.now());
   c.reply(event("quick"));assert.equal(c.data.mode,"quick");
   c.all();c.category(event("免费"));assert.ok(!calls.some(o=>o.data?.action));
   await c.choose(event("heart"));assert.equal(calls.at(-1).data.action,"chat");assert.equal(calls.at(-1).data.chatTarget,1);
@@ -560,26 +665,36 @@ test("首次加载没有目录仍可发牌局免费贴纸，迟到的面板测�
 function expanded(c) {
   const seed = require("../config/asset-seed");
   c.cat.props.push(...P.ids.slice(12).map(id=>({id, name:P.item(id).name, unlockPrice:0,
-    usePrice:["clap","handshake","salute"].includes(id)?0:1})));
+    usePrice:["clap","handshake","salute","director","bulb","tap"].includes(id)?0:1})));
   c.render();
   for (const p of c.data.list) assert.ok(seed["table-props/"+p.src+".png"],p.id);
 }
-test("全部互动含 49 款道具和 4 张贴纸，点道具或组合技直接发送第一件",async t=>{
+test("全部互动含 76 款道具和 4 张贴纸，点发起只发送组合的第一件",async t=>{
   const {c,calls,storage}=mount(t);
   await c.refresh();expanded(c);signedIn(c,storage);
   c.open(1);c.all();
-  assert.deepEqual(c.data.quick.map(p=>p.id),["heart","hurry","slipper","pan","award","egg"]);
-  assert.deepEqual(c.data.tabs,["全部","免费","友好","搞怪","牌桌","棋局"]);
-  assert.equal(c.data.library.length,53);
-  assert.equal(new Set(c.data.library.map(p=>p.src+p.pos)).size,53);
-  assert.equal(c.data.pairs.length,8);
+  assert.deepEqual(c.data.quick.map(p=>p.id),["heart","hurry","slipper","tomato","rose","egg"]);
+  assert.deepEqual(c.data.tabs,["全部","免费","友好","搞怪","牌桌","棋局","新品","麻将"]);
+  assert.equal(c.data.tab,"全部");
+  assert.equal(c.data.library.length,80);
+  c.category(event("新品"));
+  assert.equal(c.data.library.length,27);
+  assert.equal(c.data.library[0].id,"director");
+  c.category(event("全部"));
+  assert.equal(c.data.library.length,80);
+  assert.equal(new Set(c.data.library.map(p=>p.src+p.pos)).size,80);
+  assert.equal(c.data.pairs.length,18);
   assert.equal(P.item("gongfu").art,40);
   await c.choose(event("rose"));
   assert.equal(calls.at(-1).data.propId,"rose");
   assert.equal(calls.at(-1).data.expectedUsePrice,1);
   assert.equal(c.data.mode,"quick");assert.ok(!c.data.previewFx);
   t.mock.timers.tick(800);c.all();c.combos();
-  c.watch(event("all"));c.rehearse(event("0"));assert.ok(!c.data.previewFx);
+  c.watch(event("all"));assert.equal(c.data.previewFx.pair,0);
+  c.rehearse(event("0"));assert.ok(c.data.previewFx.hold);
+  await c.reply();assert.equal(c.data.previewFx.pair,0);
+  assert.equal(calls.filter(o=>o.data?.action==="prop").length,1);
+  c.combos();
   await c.startPair(event("0"));
   assert.equal(calls.at(-1).data.propId,"egg");assert.equal(calls.at(-1).data.propReplyTo,undefined);
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,2);
@@ -589,11 +704,17 @@ test("棋局保留逐项试看与组合排练，不发起真实订单",async t=>
   const {c,calls}=mount(t,true);
   await c.refresh();expanded(c);
   c.open(1);c.all();
-  assert.equal(c.data.library.length,49);
+  assert.equal(c.data.tab,"全部");
+  assert.deepEqual(c.data.library.slice(0,4).map(p=>p.id),["fan","seal","scroll","salute"]);
+  c.category(event("新品"));
+  assert.equal(c.data.library.length,27);
+  assert.equal(c.data.library[0].id,"apprentice");
+  c.category(event("全部"));
+  assert.equal(c.data.library.length,76);
   c.review(event("0"));
   c.review(event("1"));assert.equal(c.data.review.i,1);
   c.review(event("-1"));
-  for (let i=0;i<49;i++) {
+  for (let i=0;i<76;i++) {
     assert.equal(c.data.previewFx.p.id,c.data.library[i].id);
     c.confirm();
     t.mock.timers.tick(2310);
@@ -601,7 +722,7 @@ test("棋局保留逐项试看与组合排练，不发起真实订单",async t=>
   assert.equal(c.data.previewFx,null);
   assert.equal(c.data.review,null);
   c.combos();c.watch(event("all"));
-  for (const pair of P.recipes) {
+  for (const pair of c.data.pairs) {
     assert.equal(c.data.previewFx.pair,pair.id);
     t.mock.timers.tick(2670);
   }
@@ -709,8 +830,8 @@ test("回敬途中登录不自动扣费，重试时保留原消息和同一请�
 test("棋盘自己的回合优先，落子后可以比心回敬玫瑰，不误走牌桌聊天协议",async t=>{
   const {c,g,page,calls}=mount(t,true);
   await c.refresh();expanded(c);
-  assert.equal(c.data.list.length,49);
-  assert.equal(c.data.pairs.length,8);
+  assert.equal(c.data.list.length,76);
+  assert.equal(c.data.pairs.length,18);
   assert.deepEqual(c.data.quick.map(p=>p.id),["salute","fan","seal","scroll"]);
   page.updateProps(g,true,true);
   c.events([{id:10,seat:1,target:0,propId:"rose",at:Date.now()}],Date.now());
@@ -719,9 +840,9 @@ test("棋盘自己的回合优先，落子后可以比心回敬玫瑰，不误�
   page.updateProps(g,false,true);
   assert.equal(c.data.reply.pair.to,"heart");
   assert.equal(page.data.propHistory.length,1);
-  c.counterPick();
-  assert.equal(c.data.chosen.id,"heart");
-  await c.confirm();
+  assert.equal(c.data.replyItem.id,"heart");
+  await c.reply();
+  assert.equal(calls.filter(o=>o.data?.action==="prop").length,1);
   const req=calls.at(-1).data;
   assert.equal(req.action,"prop");assert.equal(req.propReplyTo,10);
   assert.equal(req.propId,"heart");assert.equal(req.expectedUsePrice,0);
@@ -866,7 +987,7 @@ test("全部动作和组合在 Canvas 2D 逐帧执行，覆盖图片未下载、
     });
     drawScene(context,{...view,trial:false},action,1260,true,()=>null);
   }
-  assert.equal(pics.size,6);
+  assert.equal(pics.size,9);
 });
 
 test("积分赛互动按桌上可用分支付，扣除已下注，收藏到账和道具回执刷新余额",async t=>{
@@ -901,6 +1022,10 @@ test("积分赛互动按桌上可用分支付，扣除已下注，收藏到账�
   page.updateProps();
   assert.equal(c.data.balance,0);
   assert.ok(c.data.quick.some(p=>!P.price(p)));
+  c.all();assert.equal(c.data.mode,"all");
+  g.hand.turn=g.me;page.updateProps();
+  assert.equal(c.data.mode,"");assert.equal(page.data.propBlocked,true);
+  assert.equal(page.data.propTray,false);
 });
 
 test("同号新积分房不应用上桌迟到的道具扣款，永久解锁仍校验账户余额",async t=>{
@@ -924,4 +1049,149 @@ test("同号新积分房不应用上桌迟到的道具扣款，永久解锁仍�
   await sending;
   assert.equal(c.data.balance,95);
   assert.equal(syncs,0);
+});
+
+test("六种游戏按场景展示常用道具，继承旧排序，修改时只覆盖当前游戏",async t=>{
+  const {c,page,g,storage}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  const scenes=[
+    ["three-card/table","牌桌","heart hurry slipper tomato rose egg"],
+    ["three-card/holdem","牌桌","buoy rod director shades magnet counter"],
+    ["three-card/sangong","牌桌","wash magnet shades bricks counter bowl"],
+    ["three-card/sichuan","麻将","clothes wind hotpot pig match flower"],
+    ["gomoku/table","棋局","salute fan seal scroll"],
+    ["xiangqi/table","棋局","apprentice guard shoe bulb book tap"],
+  ];
+  for (const [route,category,expected] of scenes) {
+    page.route="packages/"+route+"/index";
+    const board=category==="棋局", game=P.gameKey(page,board);
+    const list=P.choices(c.cat,board,game);
+    assert.equal(P.options(list,board,game)[0].ids.join(" "),expected);
+    assert.ok(P.tabs(list,board).includes(category));
+    const fresh=P.filter(list,"新品");
+    assert.equal(fresh.length,27);
+    assert.equal(fresh[0].tag,category);
+    assert.ok(fresh.every(p=>p.context && p.line && !p.sticker));
+    assert.equal(P.filter(list,"麻将").length,9);
+    const order=game==="threeCard"||game==="gomoku" ? P.recipes.map(r=>r.id) : [8,9,10,11,12,13,14,15,16,17,0,1,2,3,4,5,6,7];
+    assert.deepEqual(P.combinations(list,board,game).map(p=>p.id),order);
+  }
+  P.prefs({cards:["egg","rose"],cardsTab:"友好",board:["salute"]});
+  page.route="packages/three-card/holdem/index";page.updateProps(g);c.render();
+  assert.deepEqual(c.data.quick.map(p=>p.id),["egg","rose"]);
+  assert.equal(c.data.tab,"友好");
+  c.open(1);c.edit();c.preset(event(0));c.finish(event("save"));
+  assert.deepEqual(P.prefs().holdem,scenes[1][2].split(" "));
+  assert.deepEqual(P.prefs().cards,["egg","rose"]);
+  assert.deepEqual(P.prefs().board,["salute"]);
+  c.cat.props=c.cat.props.filter(p=>P.item(p.id).art<60);
+  c.render();
+  assert.ok(!c.data.tabs.includes("新品") && !c.data.tabs.includes("麻将"));
+  assert.equal(c.data.pairs.length,8);
+  assert.deepEqual(c.data.quick.map(p=>p.id),["heart","hurry","slipper","tomato","rose","egg"]);
+});
+
+test("新组合技在牌桌逐组排练不发消息，发起递茶只用定向贴纸，回敬核对价格",async t=>{
+  const {c,calls,storage}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  c.open(1);c.combos();
+  for (const r of P.recipes.slice(8)) {
+    c.rehearse(event(r.id));
+    assert.equal(c.data.reply.trial,true);
+    assert.equal(c.data.previewFx.p.id,r.from);
+    assert.ok(c.data.previewFx.hold);
+    await c.reply();
+    assert.equal(c.data.previewFx.pair,r.id);
+    assert.equal(c.data.previewFx.offset,440);
+    t.mock.timers.tick(2670);
+    assert.equal(c.data.playing,false);
+    c.combos();
+  }
+  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
+  c.watch(event(15));
+  await c.startPair(event(15)); // 试看中不能触发真实发送
+  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
+  t.mock.timers.tick(2670);
+  await c.startPair(event(15));
+  const tea=calls.at(-1).data;
+  assert.equal(tea.action,"chat");assert.equal(tea.chatTarget,1);assert.equal(tea.sticker,7);
+  assert.equal(tea.propId,undefined);
+  c.close();
+  for (const r of P.recipes.slice(8)) {
+    t.mock.timers.tick(3100);
+    const m={id:100+r.id,at:Date.now(),seat:1,chatTarget:0,...(r.from==="tea"?{sticker:7}:{propId:r.from})};
+    c.events([m],Date.now());
+    assert.equal(c.data.reply.pair.id,r.id);
+    const fee=c.data.replyItem.usePrice;
+    await c.reply();
+    const req=calls.at(-1).data;
+    assert.deepEqual([req.action,req.propId,req.expectedUsePrice,req.propReplyTo],["prop",r.to,fee,m.id]);
+    c.events([{id:m.id+50,at:Date.now(),seat:0,chatTarget:1,propId:r.to,propReplyFrom:r.from,propReplyTo:m.id}],Date.now());
+    const fx=c.data.effects.at(-1);
+    assert.equal(fx.pair,r.id);assert.equal(fx.p.id,r.from);
+    t.mock.timers.tick(550);
+    assert.equal(c.data.caption.text,r.name+" · "+r.line);
+    c.close();
+  }
+  assert.equal(calls.filter(o=>o.data?.action==="prop").length,10);
+});
+
+test("以服务端的首件区分风雨伞、碰杯和茶，旧回执继续兼容，下架一件即隐藏相关组合",async t=>{
+  const {c,page}=mount(t,true);
+  await c.refresh();expanded(c);
+  const pair=(propId,propReplyFrom,board=false)=>P.replyRecipe({propId,propReplyFrom,propReplyTo:93},board);
+  assert.equal(pair("umbrella").id,6);
+  assert.equal(pair("umbrella","wind").id,11);
+  assert.equal(pair("cheers").id,3);
+  assert.equal(pair("cheers","hotpot").id,16);
+  assert.equal(pair("tap","gongfu").from,"gongfu");
+  assert.equal(pair("tap",undefined,true).from,"gongfu");
+  assert.equal(pair("tap","tea",true),undefined);
+  assert.equal(pair("umbrella","wall"),undefined);
+  assert.equal(P.replyRecipe({propId:"umbrella",propReplyFrom:"wind"}),null);
+  c.events([{id:100,at:Date.now(),seat:1,target:0,propId:"gongfu"}],Date.now());
+  assert.equal(c.data.reply.pair.first.id,"gongfu");
+  assert.equal(c.data.reply.pair.to,"tap");
+  c.sampleReply();
+  assert.equal(c.data.previewFx.p.id,"gongfu");
+  c.close();
+  c.events([{id:101,at:Date.now(),seat:0,target:1,propId:"tap",propReplyTo:100,propReplyFrom:"gongfu"}],Date.now());
+  assert.equal(c.data.effects.at(-1).p.id,"gongfu");
+  assert.match(page.data.propHistory[0],/叩指谢茶/);
+  c.cat.props.find(p=>p.id==="umbrella").enabled=false;
+  c.render();
+  assert.equal(c.data.pairs.length,16);
+  assert.ok(!c.data.pairs.some(r=>r.counter.id==="umbrella"));
+});
+
+test("四川麻将竖屏和原生横屏的落点一致，回钓命中发起方，换局清除旧特效",async t=>{
+  const {c,page,g}=mount(t);
+  await c.refresh();expanded(c);
+  page.route="packages/three-card/sichuan/index";
+  page.data.mode="table";g.table={number:1,actions:[]};
+  page.updateProps(g);c.render();
+  let rotated=true;
+  page.createSelectorQuery=()=>({
+    selectAll(){return this},select(){return this},boundingClientRect(){return this},
+    exec(cb){cb([[{dataset:{propSeat:0},left:12,top:14,width:40,height:40},
+      {dataset:{propSeat:1},left:rotated?220:636,top:rotated?626:150,width:40,height:40}],
+      {left:12,top:25,width:308,height:90}]);},
+  });
+  for (rotated of [true,false]) {
+    c.data.desk={width:720,height:360,x:rotated?200:400,y:rotated?390:210,rotate:rotated};
+    c.open(1);
+    assert.match(c.data.trayStyle,/--header:37px/);
+    c.events([{id:10,seat:0,chatTarget:1,propId:"clothes",at:Date.now()}],Date.now());
+    const fx=c.data.effects.at(-1);
+    assert.deepEqual([fx.to.x,fx.to.y],[616,140]);
+    assert.equal(fx.from.x,42);assert.ok(fx.from.own);
+    assert.ok(fx.from.y<fx.height && fx.height<360);
+    c.close();c.clearFx();
+  }
+  c.events([{id:11,seat:0,chatTarget:1,propId:"fish",propReplyTo:9,propReplyFrom:"rod",at:Date.now()}],Date.now());
+  t.mock.timers.tick(1690-440-1);assert.notEqual(page.data["propHits.1"],"fish");
+  t.mock.timers.tick(1);assert.equal(page.data["propHits.1"],"fish");
+  g.table.number=2;page.updateProps(g);
+  assert.deepEqual(c.data.effects,[]);assert.equal(c.data.caption,null);
+  g.table.done=true;page.updateProps(g);assert.equal(c.available(),false);
 });

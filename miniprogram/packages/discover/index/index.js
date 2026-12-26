@@ -2,12 +2,14 @@ const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
 const { getAccessToken } = require("../../../utils/auth");
-const { discoverPath, recordRecentTool, watchHolidayCard } = require("../../../utils/discover-entries");
+const { discoverPath, recordRecentTool, watchHolidayCard, TOOL_CATALOG } = require("../../../utils/discover-entries");
 const { getInteractionPreferences, motionClass } = require("../../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/feature-entries");
 
 Page(withTemplate("tools.directory", {
-  data: { ...getInitialPageThemeData(), holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
+  data: {
+    mediaTools: TOOL_CATALOG.filter(item => item.icon),
+    ...getInitialPageThemeData(), holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
 
   onShow() {
     if (this.themeBinding) this.themeBinding.show();
@@ -49,7 +51,7 @@ Page(withTemplate("tools.directory", {
   openTool(id) {
     const status = this.data.featureEntries[id];
     if (!canOpenFeatureEntry(status)) return;
-    if (id === "zombie" || id === "sichuan" || id === "sangong") recordRecentTool(id);
+    if (["fishing", "paws", "panda", "zombie", "sichuan", "sangong"].includes(id)) recordRecentTool(id);
     navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken())) });
   },
 
@@ -57,8 +59,17 @@ Page(withTemplate("tools.directory", {
 
   openNotebook() { this.openTool("notebook"); },
 
+  openMedia(event) {
+    const { id } = event.currentTarget.dataset;
+    if (this.data.featureEntries[id] === "visible") recordRecentTool(id);
+    this.openTool(id);
+  },
+
   openMemes() { this.openTool("memes"); },
 
+  openFishing() { this.openTool("fishing"); },
+  openPaws() { this.openTool("paws"); },
+  openPanda() { this.openTool("panda"); },
   openZombie() { this.openTool("zombie"); },
   openGomoku() { this.openTool("gomoku"); },
   openXiangqi() { this.openTool("xiangqi"); },

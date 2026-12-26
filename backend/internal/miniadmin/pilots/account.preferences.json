@@ -25,7 +25,7 @@
       "showBlock": true,
       "density": "comfortable",
       "tone": "plain",
-      "hint": "主题与交互偏好保存在本机。"
+      "hint": "设置自动保存在本机，游客和登录用户共用。"
     }
   ]
 }

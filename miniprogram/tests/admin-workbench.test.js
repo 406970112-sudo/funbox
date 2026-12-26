@@ -145,12 +145,12 @@ test("广告入口独有字段支持搜索、模拟、校验、单独调价和�
   assert.ok(!env.requests.some(r=>r.route.includes("/points/ad/")));
 });
 
-test("feature rows reuse the packaged entry icons and seeded artwork on light card backgrounds", async () => {
+test("feature rows reuse seeded entry artwork on light card backgrounds", async () => {
   const fs = require("node:fs");
   const path = require("node:path");
   const { PNG } = require("pngjs");
   const seed = require("../config/asset-seed");
-  const { ignore } = require("../project.config.json").packOptions;
+  const source = require("../../frontend/scripts/mini-asset-source.cjs");
   const sources = {
     "pages/index/panel": { mahjong: "tabletop-atlas", "room-resume": "tabletop-atlas", general: "general-score", poker: "poker-score",
       website: "funbox-logo" },
@@ -171,10 +171,8 @@ test("feature rows reuse the packaged entry icons and seeded artwork on light ca
       const item = page.data.items.find(item => item.id === id);
       const src = item.icon;
       assert.ok(src && src.endsWith("/" + name + ".png") && markup.includes(src), id);
-      const local = src.startsWith("/");
-      if (local) assert.ok(!ignore.some(rule => src.startsWith("/" + rule.value + "/") || src === "/" + rule.value));
-      else assert.ok(seed[src], src);
-      const { width, height, data } = PNG.sync.read(fs.readFileSync(local ? path.join(root, src) : require("../../frontend/scripts/mini-asset-source.cjs")(src)));
+      assert.ok(seed[src], src);
+      const { width, height, data } = PNG.sync.read(fs.readFileSync(source(src)));
       const atlas = name === "tabletop-atlas";
       const cell = atlas ? width / 3 : width;
       const rows = atlas ? height / 2 : height;
@@ -212,6 +210,34 @@ test("比三公可在好友对战分组搜索、单独开启和批量管理，�
   assert.equal(page.data.features.find(item => item.id === "three-card").audience, "vip");
   page.toggleBatch();
   assert.deepEqual(page.data.batch.presets[0].ids, ["three-card", "sangong"]);
+});
+
+test("喵喵下楼支持按别名搜索和单独调位，替换首页卡片保留钓鱼入口权限", async () => {
+  const homeLayout = { ids: ["fishing"], revision: 3 };
+  const features = [entry("paws", "喵喵下楼"), entry("fishing", "悠闲钓鱼")];
+  const { page, env } = await featureList(features, {
+    "GET /mini-admin/features": { features, homeLayout },
+    "PUT /mini-admin/home-layout": ({ data }) => ({ homeLayout: { ...data, revision: 4 } }),
+  });
+  page.chooseGroup(event({ id: "tools" }));
+  assert.deepEqual(ids(page.data.items), ["fishing", "paws"]);
+  for (const value of ["喵喵下楼", "mmxl", "下一百层", "paws"]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), ["paws"], value);
+  }
+  page.openHomeLayout(event({ id: "paws" }));
+  assert.deepEqual(env.navigation, ["/packages/admin/features/index?layout=1&focus=paws"]);
+  const layout = createPage("features", { layout: "1", focus: "paws" });
+  await layout.onShow();
+  assert.equal(layout.data.layoutFocus.icon, "paws/entry.png");
+  layout.changeLayout(event({ action: "slot", value: 3 }));
+  layout.applyHomePosition();
+  assert.deepEqual(layout.data.layoutWarnings, []);
+  const save = layout.saveHomeLayout();
+  env.confirm();
+  await save;
+  assert.deepEqual(env.requests.filter(r => r.method === "PUT").map(r => [r.route, r.data]),
+    [["PUT /mini-admin/home-layout", { ids: ["paws"], revision: 3 }]]);
 });
 
 test("entry search distinguishes scorekeeping from battles and searches page titles across groups", async () => {
@@ -622,7 +648,7 @@ test("only owners can reach grants from user management, including after permiss
   });
   const work = createPage("workbench");
   await work.onShow();
-  assert.deepEqual(work.data.modules.map(m => m.id), ["features", "theme", "templates", "feedback", "users", "props", "xpay"]);
+  assert.deepEqual(work.data.modules.map(m => m.id), ["features", "theme", "templates", "feedback", "users", "props", "themes", "xpay"]);
   work.openModule(event({ id: "grants" }));
   work.openModule(event({ id: "users" }));
   const users = createPage("users");
@@ -693,7 +719,12 @@ test("workbench surfaces summary KPIs and badges and preserves view on silent re
   const page = createPage("workbench");
   await page.onShow();
   assert.equal(page.data.userId, accountId);
-  assert.equal(page.data.quickStats.length, 3);
+  assert.deepEqual(page.data.groups, ["日常运营", "界面配置", "交易设置"]);
+  assert.deepEqual(page.data.task, { state: "pending", amount: 3, label: "条反馈待处理", action: "去处理" });
+  assert.deepEqual(page.data.quickStats.map(({ state, value }) => [state, value]), [
+    ["processing", 1], ["maintenance", 1], ["closed", 1],
+  ]);
+  assert.equal(page.data.modules.find(item => item.id === "features").badge, "10 个入口");
   const feedbackMod = page.data.modules.find((m) => m.id === "feedback");
   assert.equal(feedbackMod.badge, "3 条待处理");
   // Second onShow performs silent refresh without clearing ready state.
@@ -706,6 +737,77 @@ test("workbench surfaces summary KPIs and badges and preserves view on silent re
   await page.onShow();
   assert.equal(clearedReady, false);
   assert.equal(env.requests.filter((r) => r.route === "GET /mini-admin/summary").length, 2);
+});
+
+test("工作台按权限展示待办，点击提醒只跳转已授权的状态列表", async () => {
+  const summary = { pendingFeedback: 3, processingFeedback: 2, featuresTotal: 12, featuresDisabled: 1, featuresMaintenance: 0, usersTotal: 1286 };
+  const session = { permissions: ["feedback.manage", "features.manage"], userId: accountId };
+  const env = harness({
+    "GET /mini-admin/session": session, "GET /mini-admin/summary": { summary },
+  });
+  const page = createPage("workbench");
+  await page.onShow();
+  assert.deepEqual(page.data.groups, ["日常运营", "界面配置"]);
+  page.openModule(event({ id: "feedback", state: page.data.task.state }));
+  for (const stat of page.data.quickStats) page.openModule(event(stat));
+  assert.deepEqual(env.navigation, [
+    "/packages/admin/feedback/index?status=pending", "/packages/admin/feedback/index?status=processing",
+    "/packages/admin/features/index?state=maintenance", "/packages/admin/features/index?state=closed",
+  ]);
+  summary.pendingFeedback = 0;
+  await page.onShow();
+  assert.equal(page.data.task.action, "继续跟进");
+  assert.equal(page.data.task.state, "processing");
+  summary.processingFeedback = 0;
+  await page.onShow();
+  assert.equal(page.data.task.action, "查看记录");
+  page.openModule(event({ id: "feedback", state: page.data.task.state }));
+  assert.equal(env.navigation.at(-1), "/packages/admin/feedback/index?status=all");
+  delete summary.processingFeedback;
+  await page.onShow();
+  assert.equal(page.data.task, null, "缺少统计时不能显示已全部处理");
+  assert.equal(page.data.quickStats.length, 2);
+  session.permissions = ["users.read"];
+  await page.onShow();
+  assert.deepEqual(page.data.groups, ["日常运营"]);
+  assert.equal(page.data.modules[0].badge, "1,286 人");
+  assert.deepEqual(page.data.quickStats, []);
+  page.openModule(event({ id: "features", state: "closed" }));
+  assert.equal(env.navigation.length, 5);
+});
+
+test("账号弹层只读取当前账号的头像，可复制 ID，离开或失去权限时关闭", async () => {
+  const session = { permissions: ["feedback.manage"], userId: accountId, displayName: "小盒" };
+  const env = harness({ "GET /mini-admin/session": session, "GET /mini-admin/summary": { summary: {} } });
+  const read = wx.getStorageSync;
+  const user = { id: "another", avatarPreset: "boy-shirt" };
+  wx.getStorageSync = key => key === "funboxUser" ? user : read();
+  let copied = "";
+  wx.setClipboardData = ({ data }) => { copied = data; };
+  const page = createPage("workbench");
+  await page.onShow();
+  assert.equal(page.data.avatarPresetKey, "");
+  assert.equal(page.data.initial, "小");
+  user.id = accountId;
+  await page.onShow();
+  assert.equal(page.data.avatarPresetKey, "avatars/boy-shirt.jpg");
+  assert.equal(page.data.roleName, "运营人员");
+  page.showIdentity();
+  assert.equal(page.data.identityOpen, true);
+  page.copyMyId();
+  assert.equal(copied, accountId);
+  assert.equal(page.data.identityOpen, false);
+  page.showIdentity();
+  page.onHide();
+  assert.equal(page.data.identityOpen, false);
+  session.userId = "";
+  await page.onShow();
+  page.copyMyId();
+  assert.equal(env.navigation.pop(), "/pages/profile-settings/index");
+  page.showIdentity();
+  page.onAccessRevoked();
+  assert.equal(page.data.identityOpen, false);
+  assert.equal(page.data.avatarPresetKey, "");
 });
 
 test("reopening workbench restores the same account's view while rechecking permissions", async () => {
@@ -722,7 +824,7 @@ test("reopening workbench restores the same account's view while rechecking perm
   const refresh = reopened.onShow();
   assert.equal(reopened.data.ready, true);
   assert.equal(reopened.data.loading, false);
-  assert.equal(reopened.data.quickStats[0].value, 3);
+  assert.equal(reopened.data.task.amount, 3);
   await refresh;
   assert.equal(env.requests.filter(({ route }) => route === "GET /mini-admin/session").length, 2);
 
@@ -732,6 +834,7 @@ test("reopening workbench restores the same account's view while rechecking perm
   const denied = reopened.remount();
   assert.equal(denied.data.ready, false);
   assert.deepEqual(denied.data.quickStats, []);
+  assert.equal(denied.data.task, null);
   await denied.onShow();
 
   hasAccess = true;
@@ -740,6 +843,7 @@ test("reopening workbench restores the same account's view while rechecking perm
   const different = reopened.remount();
   assert.equal(different.data.ready, false);
   assert.deepEqual(different.data.quickStats, []);
+  assert.equal(different.data.task, null);
 });
 
 test("a transient summary failure keeps KPIs but removes modules with revoked grants", async () => {
@@ -749,7 +853,7 @@ test("a transient summary failure keeps KPIs but removes modules with revoked gr
     "GET /mini-admin/session": () => ({ owner: false, permissions }),
     "GET /mini-admin/summary": () => {
       if (!summaryAvailable) throw new Error("network down");
-      return { summary: { pendingFeedback: 3, featuresTotal: 10 } };
+      return { summary: { pendingFeedback: 3, processingFeedback: 1, featuresTotal: 10, featuresDisabled: 2 } };
     },
   });
   const page = createPage("workbench");
@@ -758,7 +862,9 @@ test("a transient summary failure keeps KPIs but removes modules with revoked gr
   summaryAvailable = false;
   await page.onShow();
   assert.deepEqual(page.data.modules.map(({ id, badge }) => [id, badge]), [["feedback", "3 条待处理"]]);
-  assert.deepEqual(page.data.quickStats.map(({ id, value }) => [id, value]), [["feedback", 3]]);
+  assert.equal(page.data.task.amount, 3);
+  assert.deepEqual(page.data.quickStats.map(({ id, value }) => [id, value]), [["feedback", 1]]);
+  assert.deepEqual(page.data.groups, ["日常运营"]);
 });
 
 test("feedback list defaults to pending and switches filters without re-fetching session", async () => {
@@ -1336,12 +1442,12 @@ test("互动道具权限、上架计数、差异确认和价格提交", async ()
   assert.equal(page.data.changed,false);assert.equal(page.data.revision,3);
 });
 
-async function propDirectory() {
+async function propDirectory(items) {
   const real = ["tomato", "cappuccino", "rose", "egg", "splash", "bomb", "cheers", "chicken"];
   const { item } = require("../utils/table-props");
   const config = {
     revision: 7, settings: { cooldownMs: 800, burstWindowSec: 5, burstLimit: 3 },
-    items: Array.from({ length: 48 }, (_, i) => ({
+    items: items || Array.from({ length: 48 }, (_, i) => ({
       id: real[i] || "test-" + i, name: real[i] ? item(real[i]).name : "样例" + (i + 1),
       number: i + 1, groupName: i < 8 ? "经典互动" : "组" + Math.floor(i / 8),
       sortOrder: i + 1, enabled: i % 4 !== 3, unlockPrice: i % 2 ? 10 : 0, usePrice: i % 3,
@@ -1363,6 +1469,78 @@ async function propDirectory() {
     search: value => page.editSearch(event({}, { value })),
     input: (key, value) => page.editorInput(event({ key }, { value })) };
 }
+
+function fullPropCatalog() {
+  const props = require("../utils/table-props");
+  return props.ids.map(props.item).filter(p => !p.sticker).map((p, i) => ({
+    id: p.id, name: p.name, number: i + 1, groupName: i < 8 ? "经典互动" : p.tag,
+    sortOrder: i + 1, enabled: true, unlockPrice: 0, usePrice: p.id === "tap" ? 0 : 1,
+  }));
+}
+
+test("互动道具完整目录保留固定编号，麻将组批量改价不影响牌桌和棋局", async () => {
+  const items = fullPropCatalog();
+  const { data, tap, search, input, env } = await propDirectory(items);
+  assert.equal(data.count, 76);
+  assert.ok(data.sections.every(s => s.rows.every(p => p.icon && !p.icon.sticker)));
+  for (const [number, id, atlas] of [[50, "director", "atlas-e"], [59, "bricks", "atlas-e"],
+    [63, "hotpot", "atlas-f"], [74, "bulb", "atlas-g"], [76, "tap", "atlas-g"]]) {
+    search("#" + number);
+    assert.equal(data.count, 1);
+    const [row] = data.sections[0].rows;
+    assert.deepEqual([row.id, row.icon.src, row.code], [id, atlas, String(number)]);
+  }
+  search("麻将");
+  assert.equal(data.count, 9);
+  tap("whole", { name: "麻将" });
+  input("usePrice", "3");
+  tap("apply");
+  assert.equal(data.changeCount, 9);
+  tap("review");
+  await tap("publish");
+  const sent = env.requests.find(r => r.method === "PUT").data.items;
+  assert.deepEqual(ids(sent), ids(items));
+  assert.deepEqual(ids(sent.filter(p => p.usePrice === 3)),
+    ["clothes", "wind", "chili", "hotpot", "pig", "match", "flower", "mat", "basin"]);
+  assert.equal(sent.find(p => p.id === "tap").usePrice, 0);
+});
+
+test("管理端能试看 18 组组合技，开关跟随草稿，棋局的叩指谢茶用功夫茶发起", async () => {
+  const { data, tap, page, env } = await propDirectory(fullPropCatalog());
+  tap("header");
+  tap("combos");
+  assert.equal(data.combos.length, 18);
+  const tea = data.combos.find(pair => pair.first.id === "tea");
+  assert.equal(tea.counter.id, "tap");
+  assert.equal(tea.boardFirst, "功夫茶");
+  for (const pair of data.combos) {
+    tap("previewCombo", { id: pair.id });
+    assert.equal(data.comboPreview.pair, pair.id);
+    assert.equal(data.comboPreview.p.id, pair.first.id);
+    assert.equal(data.comboPreview.trial, true);
+    tap("stopCombo");
+    assert.equal(data.comboPreview, null);
+  }
+  tap("close");
+  tap("prop", { id: "gongfu" });
+  assert.deepEqual(data.combos.map(pair => pair.first.id), ["gongfu"]);
+  tap("previewCombo", { id: data.combos[0].id });
+  assert.equal(data.comboPreview.p.id, "gongfu");
+  page.onHide();
+  assert.equal(data.comboPreview, null);
+  await page.onShow();
+  assert.equal(data.editor.single.id, "gongfu");
+  tap("close");
+  tap("prop", { id: "cheers" });
+  assert.deepEqual(data.combos.map(pair => pair.first.id), ["cheers", "hotpot"]);
+  page.switchState(event({}, { value: false }));
+  assert.ok(data.combos.every(pair => !pair.enabled));
+  tap("apply");
+  tap("header");
+  tap("combos");
+  assert.equal(data.combos.filter(pair => pair.enabled).length, 16);
+  assert.ok(env.requests.every(r => r.method === "GET"));
+});
 
 test("互动道具按分组展示，筛选后的整组设置只修改命中的道具", async () => {
   const { page, data, tap, input, search, config } = await propDirectory();
@@ -1774,4 +1952,30 @@ test("可从入口管理和单项设置编辑首页，换位需确认，保存�
   await last.onShow();
   last.changeLayout(event({ action: "slot", value: -1 }));
   assert.equal(last.data.focusDisabled, true);
+});
+
+test("主题管理与默认主题、微信收款独立授权，返回工作台刷新上架数量", async () => {
+  const session = { userId: accountId, permissions: ["themes.manage"] };
+  const summary = { themesEnabledCount: 35, themesTotalCount: 35 };
+  const env = harness({
+    "GET /mini-admin/session": session,
+    "GET /mini-admin/summary": { summary },
+  });
+  const work = createPage("workbench");
+  await work.onShow();
+  assert.deepEqual(work.data.modules.map(m => [m.id, m.title, m.badge]), [["themes", "主题管理", "35/35 已上架"]]);
+  work.openModule(event({ id: "theme" }));
+  work.openModule(event({ id: "xpay" }));
+  work.openModule(event({ id: "themes" }));
+  assert.deepEqual(env.navigation, ["/packages/admin/themes/index"]);
+  work.onHide();
+  summary.themesEnabledCount = 0;
+  await work.onShow();
+  assert.equal(work.data.modules[0].badge, "0/35 已上架");
+  work.onHide();
+  session.permissions = ["features.manage"];
+  await work.onShow();
+  work.openModule(event({ id: "themes" }));
+  assert.equal(env.navigation.length, 1);
+  assert.equal(work.data.modules.some(m => m.id === "themes"), false);
 });

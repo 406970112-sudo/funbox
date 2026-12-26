@@ -173,34 +173,43 @@
           </view>
         </block>
       </view>
-      <view class="board {{propSpacing ? 'prop-dense' : ''}} has-cap-lap count-{{count}} {{done ? 'cap-opened' : ''}} {{showcase?'revealing':''}} {{dealFx ? 'fx-deal' : (waitingBet || dealing) ? 'sg-predeal':''}}" style="--lag:0ms;--pace:1;--hit:0ms;{{propSpacing}}">
+      <view class="board {{propSpacing ? 'prop-dense' : ''}} has-cap-lap count-{{count}} {{done ? 'cap-opened' : ''}} {{showcase?'revealing':''}} {{dealFx ? 'fx-deal' : (waitingBet || dealing) ? 'sg-predeal':''}} {{peek ? 'sg-peeking' : ''}} {{compare ? (mine.banker ? 'sg-exam' : 'sg-duel') : ''}}" style="--lag:0ms;--pace:1;--hit:0ms;{{propSpacing}}">
         <image wx:if="{{art.felt}}" class="felt" src="{{art.felt}}" mode="aspectFit"/><text wx:else class="felt felt-fallback" aria-hidden="true"/>
-        <view wx:for="{{others}}" wx:key="i" data-seat="{{item.i}}" class="seat {{item.x > 75 ? 'sg-right' : ''}} {{done && item.net > 0 ? 'sg-win' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%">
-          <button mark:prop="1" class="portrait prop-anchor {{voice.speaking[item.i] ? 'voice-live' : ''}} {{propTarget===item.i?'prop-focus':''}} hit-{{propHits[item.i]}}" data-prop-seat="{{item.i}}" data-i="{{item.i}}" bindtap="openChatReactions" aria-label="与{{item.name}}互动">
+        <view wx:for="{{others}}" wx:key="i" data-seat="{{item.i}}" class="seat {{item.x > 75 ? 'sg-right' : ''}} {{item.banker ? 'sg-dealer' : ''}} {{done && item.net > 0 && (!compare || compare.rolling) ? 'sg-win' : ''}} {{compare && index < compare.judged ? 'sg-judged' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%">
+          <button mark:prop="1" class="portrait prop-anchor {{voice.speaking[item.i] && propTarget !== item.i ? 'voice-live' : ''}} {{propTarget===item.i?'prop-focus':''}} hit-{{propHits[item.i]}}" data-prop-seat="{{item.i}}" data-i="{{item.i}}" bindtap="openChatReactions" catchlongpress="openChatReactions" aria-label="与{{item.name}}互动，长按查看全部道具">
             <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'avatar'}}"/>
             <view wx:if="{{item.banker}}" class="dealer"><template is="dealer-crown" data="{{art}}"/>庄家</view>
             <text wx:if="{{poll || item.seen}}" class="seen table-kind sg-show">{{poll ? replies[item.i] : item.kind}}</text>
+            <text wx:elif="{{showdown}}" class="seen sg-wait">看牌中</text>
             <text wx:elif="{{item.wager && !item.banker && !dealFx.placing && !showcase}}" class="seen sg-bet-total">押 {{item.wager}}</text>
           </button>
           <template wx:if="{{chatBubbles[item.i]}}" is="seat-message" data="{{art,message:chatBubbles[item.i],labels:chatStickers,dealer:item.banker}}"/>
-          <view class="nameplate {{!art.chip ? 'sg-no-chip' : ''}} {{item.totalText.length>5?'sg-long-total':''}}" data-i="{{item.i}}" bindtap="player" aria-label="查看{{item.name}}的战绩"><text>{{item.name}}</text><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{item.totalText}}</view>
-          <view class="holding {{item.seen && item.fx ? 'sg-hit sg-hit-'+item.fx : ''}}">
+          <view class="nameplate {{propTarget === item.i ? 'prop-name-focus' : ''}} {{!art.chip ? 'sg-no-chip' : ''}} {{item.totalText.length>5?'sg-long-total':''}}" data-i="{{item.i}}" bindtap="player" aria-label="查看{{item.name}}的战绩">
+            <text wx:if="{{chatReady && !propBlocked}}" mark:prop="1" data-i="{{item.i}}" catchtap="openChatReactions" catchlongpress="openChatReactions" aria-role="button" aria-label="与{{item.name}}互动">{{item.name}}</text>
+            <text wx:else>{{item.name}}</text>
+            <image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{compare ? compare.totals[item.i] : item.totalText}}
+          </view>
+          <view class="holding {{item.seen && item.fx ? 'sg-hit sg-hit-'+item.fx : ''}} {{item.banker && item.seen && !done && motion && !motionClass ? 'sg-bank-flip' : ''}} {{compare && item.banker ? summary.bankMark : ''}} {{compare.verdict && item.banker && mine.net < 0 ? 'sg-ahead' : ''}}">
             <template is="cards" data="{{art, cards:item.cards,conceal:!item.seen}}"/>
-            <text wx:if="{{done}}" class="sg-delta {{item.net>0 ? 'sg-up' : item.net<0 ? 'sg-down' : ''}}">{{item.netText}}</text>
+            <text wx:if="{{done && (!compare || index < compare.judged)}}" class="sg-delta {{item.net>0 ? 'sg-up' : item.net<0 ? 'sg-down' : ''}}">{{item.banker && count <= 6 ? '合计 ' : ''}}{{item.netText}}</text>
           </view>
         </view>
         <template wx:if="{{!done}}" is="sg-table-stakes" data="{{stakes,art,placing:dealFx.placing,motion:motion && !motionClass}}"/>
-        <view wx:if="{{!dealFx && !dealing}}" class="sg-center {{done ? 'sg-complete' : ''}}" aria-live="polite">
-          <image wx:if="{{done && art.dealer}}" src="{{art.dealer}}" class="sg-crown" mode="aspectFit"/>
-          <view class="sg-large {{done ? 'sg-golden' : ''}}">{{showdown ? (left ? left + ' 秒' : '亮牌中') : centerText}}</view>
-          <view wx:if="{{done && count>=6 && mine.netText.length>=6}}" class="sg-small">{{mine.kind}}<view>{{mine.netText}} 分</view></view>
-          <view wx:elif="{{showdown}}" class="sg-small">全场自动亮牌</view>
-          <view wx:else class="sg-small">{{centerSub}}</view>
-        </view>
-        <view data-seat="{{me}}" class="my-hand {{mine.seen ? 'tier-'+mine.tier : ''}} {{motion && (peeked || mine.seen) ? 'flipping' : ''}}">
-          <template is="cards" data="{{art,cards:mine.cards,flip:true}}"/>
-          <text wx:if="{{mine.seen}}" class="look tier-{{mine.tier}} badge-pop">{{mine.kind}}</text>
-          <text wx:elif="{{peeked}}" class="look sg-private">仅自己可见</text>
+        <include src="./comparison.wxml"/>
+        <view data-seat="{{me}}" style="{{peek.style}}" bindanimationend="onHandMotionEnd" bindtransitionend="onHandMotionEnd"
+          class="my-hand {{mine.seen ? 'tier-'+mine.tier : ''}} {{motion && !motionClass && revealFlip ? 'flipping' : ''}} {{peek ? 'peeking peek-'+peek.phase : ''}} {{compare ? summary.mineMark : ''}} {{compare.verdict && mine.net > 0 ? 'sg-ahead' : ''}} {{done && mine.net < 0 ? 'sg-behind' : ''}}">
+          <template is="cards" data="{{art,cards:mine.cards,flip:true,peeking:!!peek}}"/>
+          <block wx:if="{{peek}}">
+            <view class="peek-touch" catchtouchstart="peekStart" catchtouchmove="peekMove" catchtouchend="peekEnd" catchtouchcancel="peekEnd" catchtap="noop" aria-label="向右搓开，向左推回，也可轻点看下一张">
+              <view wx:if="{{peek.phase === 'hold'}}" class="look-bonus-tip peek-hint">{{peek.hint}}<block wx:if="{{peek.hint !== '松手展开'}}"><view/><view/></block></view>
+            </view>
+            <button class="look peek-open" catchtap="openPeek" hover-class="table-pressed" aria-label="只向自己展开全部手牌">
+              <image wx:if="{{art.look}}" class="look-eye" src="{{art.look}}" mode="aspectFit" aria-hidden="true"/><view wx:else class="eye-mark" aria-hidden="true"/>全开
+            </button>
+          </block>
+          <text wx:elif="{{mine.seen}}" class="look tier-{{mine.tier}} {{revealFlip ? 'badge-pop' : ''}}">{{mine.kind}}</text>
+          <text wx:elif="{{peeked}}" class="look sg-private">{{privateKind}} · 仅自己可见</text>
+          <view wx:elif="{{canReveal && left}}" class="sg-tap-cards" catchtap="peek" role="button" aria-label="看牌，仅自己可见"/>
         </view>
         <block wx:if="{{voiceAvailable}}"><include src="../table/voice.wxml"/></block>
         <block wx:if="{{chatReady}}"><include src="../table/chat.wxml"/></block>
@@ -209,7 +218,7 @@
     </block>
     <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock{{region.skin}} {{propTray ? 'prop-open' : ''}} {{!done ? 'is-my-turn' : ''}}">
       <view class="row stats {{mine.totalText.length>5?'sg-wide-balance':''}}">
-        <view class="self {{needsBet || canReveal ? 'acting' : ''}}">
+        <view class="self {{mine.banker ? 'sg-dealer' : ''}} {{needsBet ? 'acting' : ''}}">
           <button class="portrait prop-anchor {{voice.speaking[me] ? 'voice-live' : ''}} hit-{{propHits[me]}}" data-prop-seat="{{me}}" bindtap="player" data-i="{{me}}" aria-label="我的战绩">
             <template is="battle-avatar" data="{{p:self,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'avatar'}}"/>
             <view wx:if="{{mine.banker}}" class="dealer"><template is="dealer-crown" data="{{art}}"/></view>
@@ -217,25 +226,29 @@
               <template is="seat-message" data="{{art,message:chatBubbles[me],labels:chatStickers,dealer:mine.banker}}"/>
             </view>
           </button>
-          <view><text wx:if="{{propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><text wx:else>我 · {{mine.banker ? '庄家' : '闲家'}}</text><view class="balance"><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{mine.totalText}}</view></view>
+          <view><text wx:if="{{propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><text wx:else>我 · {{mine.banker ? '庄家' : '闲家'}}</text><view class="balance"><image wx:if="{{art.chip}}" src="{{art.chip}}" mode="aspectFit"/>{{compare ? compare.totals[me] : mine.totalText}}</view></view>
         </view>
-        <view class="current">{{dealFx.placing ? '押注确认' : showcase && !showcase.replay ? '亮牌中' : turnText}}
+        <view class="current">
+          <view wx:if="{{done && canNext && nextDealer && !compare && !showcase}}" class="sg-next-label"><template is="dealer-crown" data="{{art}}"/>下局庄家</view>
+          <block wx:else>{{dealFx.placing ? '押注确认' : showcase && !showcase.replay ? '亮牌中' : compare ? '比牌中' : peek ? '搓牌中' : peeked ? '待亮牌' : turnText}}</block>
           <view wx:if="{{needsBet}}" class="tiny">封顶 {{maxBet}} 分</view>
           <view wx:elif="{{dealFx && !dealFx.placing}}" class="tiny">逆时针发牌</view>
-          <view wx:elif="{{showdown}}" class="tiny">{{shown}} / {{count}} 已亮牌</view>
+          <view wx:elif="{{peek}}" class="tiny">仅自己可见</view>
+          <view wx:elif="{{showdown || compare}}" class="tiny">{{mine.banker ? (compare ? '逐家比牌' : shown + ' / ' + count + ' 已亮牌') : banker.seen ? '庄家 · ' + banker.kind : '到时自动亮牌'}}</view>
           <view wx:elif="{{!done && timed && !dealing}}" class="clock-pill"><view class="clock-icon"/><text class="seconds-value">{{left}}</text>秒</view>
-          <view wx:elif="{{done && canNext && (!showcase || showcase.replay)}}" class="tiny sg-next-name">{{nextDealer.name}}{{nextDealer.stayed ? '连庄' : ''}}</view>
+          <view wx:elif="{{done && canNext && nextDealer && (!showcase || showcase.replay)}}" class="tiny sg-next-name">{{nextDealer.name}}{{nextDealer.stayed ? '连庄' : '接庄'}}</view>
           <view wx:else class="tiny">第 {{round}} 局</view>
         </view>
-        <view wx:if="{{done && (!showcase || showcase.replay)}}">本局净分<view class="{{mine.net>0?'plus':mine.net<0?'minus':''}}">{{mine.netText}}</view></view>
+        <view wx:if="{{done && !compare && (!showcase || showcase.replay)}}">{{mine.banker ? '本局坐庄' : '已押 ' + mine.wager + ' 分'}}<view class="tiny">{{mine.banker ? summary.note : legacyHand ? '按原押注结算' : '胜方 ' + mine.mult + ' 倍'}}</view></view>
         <view wx:elif="{{!mine.banker}}">{{needsBet ? '尚未押注' : '已押 '+mine.wager+' 分'}}<view class="tiny">{{needsBet ? '押注后发牌' : legacyHand ? '按原押注结算' : xTitle}}</view></view>
         <view wx:else>{{placed}} / {{count-1}} 已押注<view class="tiny">庄家逐家比牌</view></view>
       </view>
       <view wx:if="{{dealFx && !dealFx.placing}}" class="rail deal-rail"><view style="animation-duration:{{dealFx.duration}}ms"/></view>
-      <view wx:else class="rail {{!done && (timed || showdown) && !dealing?'timed':''}}"><view wx:if="{{!done && (timed || showdown) && !needsBet && !dealing}}" style="width:{{progress}}%"/></view>
+      <view wx:else class="rail {{!done && (timed || showdown) && !dealing?'timed':''}} {{showdown && left <= 2 ? 'sg-urgent' : ''}}"><view wx:if="{{!done && (timed || showdown) && !needsBet && !dealing}}" style="width:{{progress}}%"/></view>
       <view wx:if="{{poll}}" class="actions sg-turn">
         <button class="primary" data-sheet="result" bindtap="open">{{poll.answered ? '续局进度' : '回应邀请'}} · {{poll.left}} 秒</button>
       </view>
+      <view wx:elif="{{compare}}" class="actions sg-turn"><button class="soft" bindtap="skipCompare">跳过动画</button></view>
       <view wx:elif="{{done}}" class="actions sg-turn">
         <button class="{{host?'soft':'primary'}}" data-sheet="result" bindtap="open">{{region.detail}}</button>
         <button wx:if="{{host}}" class="primary" bindtap="again">{{canNext ? tpl.sections.result.again : tpl.sections.result.title}}</button>
@@ -248,10 +261,10 @@
           <text class="sg-circle">第 {{dealFx.circle}} 圈 / 共 3 圈</text>
         </button>
         <block wx:elif="{{canReveal && left}}">
-          <button wx:if="{{!peeked}}" class="soft sg-peek" disabled="{{busy}}" loading="{{peekLoading}}" bindtap="peek">看牌</button>
+          <button class="soft sg-peek {{peeked && !peek ? 'sg-read-all' : ''}}" disabled="{{busy || peekLoading || (peeked && !peek) || peek.phase === 'gather' || peek.phase === 'spread' || peek.phase === 'return'}}" loading="{{peekLoading}}" bindtap="peek">{{peek ? (peek.phase === 'gather' ? '看牌中' : peek.phase === 'spread' || peek.phase === 'return' ? '展开中' : '下一张') : peeked ? '已看牌' : '看牌'}}</button>
           <button class="primary sg-reveal" disabled="{{busy}}" loading="{{busy}}" bindtap="reveal">{{region.reveal}}</button>
         </block>
-        <button wx:else class="primary" disabled="{{true}}">{{showdown && !left ? '全场亮牌中' : turnText}}</button>
+        <button wx:else class="primary" disabled="{{true}}">{{showdown ? (left ? '等待亮牌' : '全场亮牌中') : turnText}}</button>
       </view>
     </view>
     <block wx:elif="{{region.type === 'result' && mode === 'final'}}">

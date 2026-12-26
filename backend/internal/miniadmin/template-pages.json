@@ -586,6 +586,17 @@
     "noCover": true
   },
   {
+    "key": "admin.themes",
+    "route": "packages/admin/themes/index",
+    "title": "主题管理",
+    "group": "管理工作台",
+    "positions": ["admin"],
+    "login": true,
+    "permission": "themes.manage",
+    "ownerOnly": true,
+    "noCover": true
+  },
+  {
     "key": "admin.xpay",
     "route": "packages/admin/xpay/index",
     "title": "微信虚拟支付",
@@ -835,6 +846,60 @@
     "title": "比三公 · 好友对战",
     "group": "好友对战",
     "feature": "sangong",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "game.fishing",
+    "route": "packages/fishing/index",
+    "title": "悠闲钓鱼",
+    "group": "趣味娱乐",
+    "feature": "fishing",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "game.paws",
+    "route": "packages/paws/index",
+    "title": "喵喵下楼",
+    "group": "趣味娱乐",
+    "feature": "paws",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "game.panda",
+    "route": "packages/panda/index",
+    "title": "熊猫咚咚",
+    "group": "趣味娱乐",
+    "feature": "panda",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "media.listening",
+    "route": "packages/listening/index",
+    "title": "听书",
+    "group": "趣味娱乐",
+    "feature": "listening",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "media.cinema",
+    "route": "packages/cinema/index",
+    "title": "影视",
+    "group": "趣味娱乐",
+    "feature": "cinema",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "media.shorts",
+    "route": "packages/shorts/index",
+    "title": "短剧",
+    "group": "趣味娱乐",
+    "feature": "shorts",
     "positions": ["discover", "home", "recent"],
     "noCover": true
   }

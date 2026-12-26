@@ -34,6 +34,9 @@
 .notebook-entry { background: #eaf2ff; }
 .gift-ledger-entry { background: linear-gradient(120deg,#f5fffc,#d9f5ed); }
 .meme-entry { background: #eeeaff; }
+.listening-entry { background: linear-gradient(114deg,#eff5ff,#e0ebff); }
+.cinema-entry { background: linear-gradient(114deg,#f3f0ff,#eae4ff); }
+.shorts-entry { background: linear-gradient(114deg,#fff2ee,#ffe7de); }
 .holiday-entry { background: #e8f7f1; }
 
 .discover-title {
@@ -139,6 +142,27 @@
 /* Gomoku and Xiangqi share the same card and illustration size. */
 .gomoku-entry {background:linear-gradient(130deg,#fff7e9,#ffe7c3)}
 .gomoku-entry .discover-desc {color:#79532d}
+.fishing-entry { background: linear-gradient(114deg,#e7f8ff,#cfeff5); }
+.fishing-entry .discover-desc { color: #345f78; }
+.paws-entry { background: linear-gradient(114deg,#fff0f6,#ffe0ee); }
+.paws-entry .discover-desc { color: #86445f; }
+.panda-entry { background: linear-gradient(114deg,#eafbf4,#cdf2e6); }
+.panda-entry .discover-desc { color: #28635b; }
+.fishing-mark, .paws-mark, .panda-mark {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 26%;
+  background: linear-gradient(145deg,#2868d0,#12549e);
+  color: #fff;
+  font-size: 46rpx;
+  font-weight: 800;
+}
+.paws-mark { background: linear-gradient(145deg,#ae4675,#903660); }
+.panda-mark { background: linear-gradient(145deg,#167466,#155056); }
+.recent-icon .fishing-mark, .recent-icon .paws-mark, .recent-icon .panda-mark { font-size: 28rpx; }
 .theme-winter .gomoku-entry {background:linear-gradient(130deg,#f5fbff,#d6eaff)}
 .theme-winter .gomoku-entry .discover-desc {color:var(--fb-muted)}
 .theme-new-year .gomoku-entry {background:var(--ny-waves) right bottom / 326rpx 100rpx no-repeat,linear-gradient(130deg,#fff6e2,#ffdbc3)}

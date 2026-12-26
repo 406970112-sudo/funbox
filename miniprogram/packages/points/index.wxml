@@ -3,132 +3,195 @@
 <import src="/templates/theme-art.wxml" />
 <template name="store-cover">
   <template is="theme-art" data="{{item:item}}" />
-  <image class="cover-image {{item.isRole ? '' : 'festival-cover'}} cover-{{item.id}}" src="{{item.coverSrc}}" mode="aspectFill" />
-  <fb-role-cover wx:if="{{!card && item.isRole}}" class="cover-image" theme="{{item.id}}" />
+  <fb-asset class="cover-image {{item.isRole ? '' : 'festival-cover'}} cover-{{item.id}}" src="{{item.coverSrc}}" mode="aspectFill" fallback="" />
+  <fb-asset wx:if="{{!card && item.isRole}}" class="cover-image" src="role-covers/{{item.id}}.jpg" mode="aspectFill" fallback="" />
 </template>
 <template name="records">
   <view wx:for="{{rows}}" wx:key="index" class="line record">
-    <image wx:if="{{item.delta > 0}}" src="/packages/points/art/coin.png" mode="aspectFit" />
-    <image wx:else src="/packages/points/art/bags.png" mode="aspectFit" />
+    <block wx:if="{{!ledger}}">
+      <fb-asset wx:if="{{item.delta > 0}}" class="points-icon" src="points/coin.png" mode="aspectFit" fallback=""><view class="task-star">★</view></fb-asset>
+      <fb-asset wx:else class="points-icon" src="points/bags.png" mode="aspectFit" fallback="" />
+    </block>
     <view class="grow">{{item.label}}<view class="muted">{{item.time}}</view></view>
     <text class="{{item.delta > 0 ? 'blue' : ''}}">{{item.delta > 0 ? '+' : ''}}{{item.delta}}</text>
   </view>
   <view class="empty" wx:if="{{!rows.length}}">暂无记录，签到后可在这里查看</view>
 </template>
+<template name="prop-use-fee">
+  <view class="use-fee {{p.usePrice ? '' : 'no-fee'}}">{{p.usePrice ? p.usePrice + ' 积分/次' : '免费'}}</view>
+</template>
 <template name="sign-burst">
   <view class="sign-ring"></view>
   <view wx:for="{{[-120,-90,-58,45,75,102,126,165,202]}}" wx:key="*this"
     class="sign-ray" style="transform:rotate({{item}}deg)">
-    <image src="/packages/points/art/spark.png" />
+    <fb-asset class="points-icon" src="points/spark.png" mode="scaleToFill" fallback="" />
   </view>
 </template>
+<view wx:if="{{tplReady && themePreview && !previewExpired}}" class="draft-banner line">
+  草稿预览 · 尚未发布<text role="button" bindtap="exitPreview" hover-class="fb-tap-btn">退出预览</text>
+</view>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:elif="{{previewExpired}}" class="empty" bindtap="exitPreview">草稿预览已失效，点此返回</view>
 <view wx:elif="{{!wallet}}" class="empty" bindtap="reload">{{error || '正在加载积分…'}}</view>
 <view wx:elif="{{view === 'center'}}" class="center {{flight ? 'collecting' : ''}}" style="{{flight.style}}">
   <view class="hero">
-    <image class="box" src="/packages/points/art/box.png" mode="aspectFit" />
-    <view bindtap="showRules">可用积分  ⓘ<text wx:if="{{wallet.held}}"> · 积分赛锁定 {{wallet.held}}</text></view>
-    <view class="line total">
+    <fb-asset class="box" src="points/box.png" mode="aspectFit" fallback="" />
+    <view class="line bal-label">可用积分<view class="ledger-link" bindtap="openHistory" role="button">积分明细 ›</view></view>
+    <view class="line total {{wallet.balance >= 100000000 ? 'long' : wallet.balance >= 100000 ? 'large' : ''}}">
       <view class="balance-amount">
         <text wx:if="{{signGain}}" class="balance-count">{{signBalance}}</text>
         <text class="{{signGain ? 'balance-space' : ''}}" aria-hidden="{{!!signGain}}">{{wallet.balance}}</text>
       </view>
       <view class="balance-slot">
-        <image class="balance-coin" src="/packages/points/art/coin.png" />
+        <fb-asset class="balance-coin" src="points/coin.png" mode="scaleToFill" fallback=""><view class="task-star">★</view></fb-asset>
         <block wx:if="{{flight}}">
           <view class="sign-burst arrival" aria-hidden="true"><template is="sign-burst" /></view>
           <text class="sign-plus">+{{signGain}}</text>
         </block>
       </view>
     </view>
-    <view class="blue" bindtap="openHistory">积分明细 ›</view>
+    <view wx:if="{{wallet.held}}" class="locked" bindtap="showHeld" role="button">积分赛锁定 {{wallet.held}} 分 ⓘ</view>
   </view>
   <fb-add-guide active="{{true}}" placement="points" bind:awarded="onGuideAwarded" />
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
-    <view wx:if="{{region.type === 'daily'}}" class="paper daily{{region.skin}}">
-      <view class="line">
-        <text class="title grow">{{region.title}}</text>本轮已签
-        <text class="blue {{stamped ? 'stamp-count' : ''}}">{{signGain && !stamped ? wallet.days - 1 : wallet.days}}</text> 天
+    <view wx:if="{{region.type === 'daily'}}" class="paper daily{{region.skin}} {{wallet.signed && !signGain && !expanded ? 'fold' : ''}}">
+      <view wx:if="{{wallet.signed && !signGain}}" class="line daily-line" bindtap="toggleDays" role="button" aria-expanded="{{expanded}}">
+        <fb-asset class="verified" src="points/signed.png" mode="aspectFit" fallback="" aria-hidden="true"><view class="task-star task-signed">✓</view></fb-asset>
+        <view class="grow">
+          <view class="title">今日已签到</view>
+          <view class="muted">{{wallet.days === 7 ? '本轮已完成，明天开启新一轮' : '本轮已签 ' + wallet.days + ' 天，明天可领 ' + wallet.reward + ' 分'}}</view>
+        </view>
+        <view class="link">{{expanded ? '收起' : '展开'}}<view class="arr {{expanded ? 'up' : 'down'}}"></view></view>
       </view>
-      <view class="line days">
+      <view wx:else class="line">
+        <view class="title">{{region.title}}</view>
+        <view class="grow progress-text">已签 <text class="{{stamped ? 'stamp-count' : ''}}">{{signGain && !stamped ? wallet.days - 1 : wallet.days}}</text> / 7 天</view>
+        <view class="link" bindtap="showRules" role="button">签到规则<view class="arr"></view></view>
+      </view>
+      <!-- Keep today's tile mounted until the sign-in flight and stamp finish. -->
+      <view wx:if="{{!wallet.signed || signGain || expanded}}" class="line days">
         <view wx:for="{{days}}" wx:key="index" class="day {{item.today ? 'today' : ''}}">
           <view class="tile {{item.done ? 'done' : ''}}">
             <view wx:if="{{!item.done || (item.today && signGain && !stamped)}}" class="day-reward">
               <fb-asset wx:if="{{index === 6}}" class="reward-art day-gift" src="points/gift.png" mode="aspectFit" fallback="" aria-hidden="true">
                 <view class="task-gift-box"><view/></view>
               </fb-asset>
-              <image wx:else class="reward-art" src="/packages/points/art/coin.png" mode="aspectFit" />
+              <fb-asset wx:else class="reward-art" src="points/coin.png" mode="aspectFit" fallback=""><view class="task-star">★</view></fb-asset>
               +{{item.value}}
             </view>
             <view wx:else class="day-mark">
-              <image class="medal" src="/packages/points/art/signed.png" mode="aspectFit" aria-hidden="true" />
+              <fb-asset class="medal" src="points/signed.png" mode="aspectFit" aria-hidden="true" fallback=""><view class="task-star task-signed">✓</view></fb-asset>
               已签
             </view>
             <block wx:if="{{item.today}}">
-              <image class="day-spark" src="/packages/points/art/spark.png" aria-hidden="true" />
-              <image class="day-spark small" src="/packages/points/art/spark.png" aria-hidden="true" />
+              <fb-asset class="day-spark" src="points/spark.png" aria-hidden="true" mode="scaleToFill" fallback="" />
+              <fb-asset class="day-spark small" src="points/spark.png" aria-hidden="true" mode="scaleToFill" fallback="" />
             </block>
           </view>{{item.today ? '今天' : '第' + (index+1) + '天'}}
         </view>
       </view>
-      <button class="cta {{signGain ? 'sign-success' : ''}}" disabled="{{busy || wallet.signed}}" loading="{{busy && !wallet.signed}}" hover-class="fb-tap-btn"
+      <button wx:if="{{!wallet.signed || signGain}}" class="cta {{signGain ? 'sign-success' : ''}}" disabled="{{busy || wallet.signed}}" loading="{{busy && !claiming}}" hover-class="fb-tap-btn"
         data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">
         <block wx:if="{{signGain}}">{{signBalance === wallet.balance ? '+' + signGain + ' 积分已到账' : '签到成功'}}</block>
-        <block wx:elif="{{wallet.signed}}">{{wallet.days === 7 ? '本轮已完成 · 明天开启新一轮' : '今日已签到 · 明天再来'}}</block>
         <block wx:else>立即签到 +{{wallet.reward}} 积分</block>
       </button>
+      <view wx:elif="{{expanded}}" class="muted after" bindtap="showRules" role="button">漏签保留进度 · 签到规则 ›</view>
     </view>
-    <view wx:elif="{{region.type === 'store'}}" class="line shop{{region.skin}}" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" role="button">
-      <image src="/packages/points/art/bags.png" mode="aspectFit" /><view class="grow title">{{region.title}}<view class="muted">{{region.subtitle}}</view></view>›
+    <view wx:elif="{{region.type === 'store'}}" class="paper shortcuts{{region.skin}}">
+      <view wx:if="{{tasks}}" class="line row-entry" bindtap="openTasks" role="button">
+        <fb-asset class="entry-image gift-entry" src="points/gift.png" mode="aspectFit" fallback="" aria-hidden="true">
+          <view class="task-gift-box"><view></view></view>
+        </fb-asset>
+        <view class="grow">
+          <view class="title">积分任务<view class="arr"></view></view>
+          <view class="muted">{{tasks.canClaimAll ? tasks.parts : tasks.subtitle}}</view>
+        </view>
+        <button wx:if="{{tasks.canClaimAll}}" class="quick {{wallet.signed ? 'solid' : ''}}" catchtap="quickClaim"
+          disabled="{{busy || signGain}}" loading="{{claiming}}" hover-class="fb-tap-btn">领取 {{wallet.tasks.pending}} 分</button>
+        <view wx:else class="side-link">查看任务</view>
+      </view>
+      <view class="line row-entry" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" role="button">
+        <fb-asset class="entry-image" src="points/bags.png" mode="aspectFit" fallback="" aria-hidden="true" />
+        <view class="grow">
+          <view class="title">{{region.title}}<view class="arr"></view></view>
+          <view class="muted">{{region.subtitle === '兑换主题和高级功能' ? '兑换主题和互动道具' : region.subtitle}}</view>
+        </view>
+        <view class="side-link" catchtap="openOwned" role="button" hover-class="fb-tap-btn">我的权益</view>
+      </view>
     </view>
-    <view wx:elif="{{region.type === 'recent'}}" class="paper{{region.skin}}" bindtap="openHistory">
-      <view class="title">{{region.title}}</view>
+    <view wx:elif="{{region.type === 'recent'}}" class="paper recents{{region.skin}}" bindtap="openHistory" role="button">
+      <view class="line"><view class="title grow">{{region.title}}</view><view class="link">查看全部<view class="arr"></view></view></view>
       <template is="records" data="{{rows:recent}}" />
     </view>
     <view wx:elif="{{region.type === 'notice'}}" class="ft-notice">{{region.text}}</view>
-    <view wx:if="{{region.type === 'daily' && tasks}}" class="line shop task-entry" bindtap="openTasks" role="button" hover-class="fb-tap-card">
-      <view class="task-gift">
-        <fb-asset class="task-gift-art" src="points/gift.png" mode="aspectFit" fallback="" aria-hidden="true">
-          <view class="task-gift-box"><view></view></view>
-        </fb-asset>
-      </view>
-      <view class="grow title">积分任务<view class="muted">{{tasks.subtitle}}</view></view>
-      <text wx:if="{{wallet.tasks.pending}}" class="blue task-pending">{{wallet.tasks.pending}} 积分待领</text>›
-    </view>
   </block>
   <view wx:if="{{flight}}" class="coin-flight" style="{{flight.origin}}" aria-hidden="true">
     <view class="sign-burst"><template is="sign-burst" /></view>
     <view wx:for="{{flight.coins}}" wx:key="index" class="flying-coin" style="{{item}}">
-      <view class="coin-tail"><image src="/packages/points/art/spark.png" /></view>
-      <image class="coin-face" src="/packages/points/art/coin.png" />
+      <view class="coin-tail"><fb-asset class="points-icon" src="points/spark.png" mode="scaleToFill" fallback="" /></view>
+      <fb-asset class="coin-face" src="points/coin.png" mode="scaleToFill" fallback=""><view class="task-star">★</view></fb-asset>
     </view>
   </view>
 </view>
 <block wx:elif="{{view === 'tasks'}}">
   <include src="./tasks.wxml" />
 </block>
-<view wx:elif="{{view === 'history'}}" class="paper">
-  <view class="title">可用积分 {{wallet.balance}}</view><view class="muted">最近 100 条记录 · 北京时间</view>
-  <template is="records" data="{{rows:history}}" />
+<view wx:elif="{{view === 'history'}}" class="paper ledger">
+  <view class="line">
+    <fb-asset class="points-icon" src="points/coin.png" mode="aspectFit" fallback=""><view class="task-star">★</view></fb-asset>
+    <text class="balance">{{wallet.balance}}</text><text class="grow muted">可用积分</text>
+  </view>
+  <view class="muted ledger-caption">最近 100 条记录 · 北京时间</view>
+  <view wx:if="{{wallet.history.length}}" class="line hist-tabs" role="tablist">
+    <text wx:for="{{['all','income','expense']}}" wx:key="*this" class="{{historyFilter === item ? 'selected' : ''}}"
+      role="tab" aria-selected="{{historyFilter === item}}" data-id="{{item}}" bindtap="filterHistory">{{index === 0 ? '全部' : index === 1 ? '收入' : '支出'}}</text>
+  </view>
+  <template wx:if="{{history.length}}" is="records" data="{{rows:history,ledger:true}}" />
+  <view wx:else class="empty">暂无{{historyFilter === 'income' ? '收入' : historyFilter === 'expense' ? '支出' : '积分'}}记录</view>
 </view>
-<view wx:elif="{{view === 'prop-detail'}}" class="paper prop-detail">
+<view wx:elif="{{view === 'prop-detail'}}" class="prop-detail">
   <view wx:if="{{!prop}}" class="empty" bindtap="loadProps">{{propError || '正在加载道具…'}}</view>
   <block wx:else>
-    <view class="prop-demo">
-      <fb-prop-film wx:if="{{showingProp}}" class="prop-film" preview="{{showingProp}}"/>
-      <template wx:else is="prop-icon" data="{{p:prop}}"/>
+    <view class="detail-hero">
+      <view class="prop-demo">
+        <fb-prop-film wx:if="{{showingProp}}" class="prop-film" preview="{{showingProp}}"/>
+        <template wx:else is="prop-icon" data="{{p:prop}}"/>
+      </view>
+      <view class="prop-title">{{prop.name}}</view>
+      <view class="prop-line">{{prop.line || prop.context}}</view>
+      <button class="cta trial" bindtap="previewProp" disabled="{{!!showingProp}}" aria-label="试看道具效果" hover-class="fb-tap-btn">
+        <view wx:if="{{!showingProp}}" class="play-mark" aria-hidden="true"></view>
+        {{showingProp ? '正在试看…' : '试看效果 · 不扣积分'}}
+      </button>
     </view>
-    <view class="section-title">{{prop.name}}</view>
-    <view class="muted">{{prop.labelText}} · 好友联机时点击对手头像发送</view>
-    <view class="games">炸金花 · 德州扑克 · 五子棋 · 中国象棋</view>
-    <button class="cta trial secondary" bindtap="previewProp">试看道具效果</button>
-    <view class="muted">仅本机预览，不消耗积分</view>
-    <view class="prop-detail-price">永久解锁 {{prop.unlockPrice}} 积分 · 每次使用 {{prop.usePrice}} 积分</view>
-    <view class="muted">当前可用 {{wallet.balance}} 积分</view>
-    <button class="cta" disabled="{{busy || !prop.locked}}" loading="{{busy}}" bindtap="unlockProp">{{prop.owned ? '已永久解锁' : !prop.locked ? '免费解锁' : wallet.balance >= prop.unlockPrice ? '确认解锁（'+prop.unlockPrice+' 积分）' : wallet.signed ? '积分不足，查看获取方式' : '立即签到 +'+wallet.reward+' 积分'}}</button>
+    <view class="detail-prices">
+      <view class="price-line">
+        <text>发送费用</text>
+        <template is="prop-use-fee" data="{{p:prop}}"/>
+      </view>
+      <view class="price-line">
+        <text>永久解锁</text>
+        <text class="price-value {{prop.locked ? '' : 'available'}}">{{prop.owned ? '已解锁' : prop.locked ? prop.unlockPrice + ' 积分' : '无需解锁'}}</text>
+      </view>
+      <view class="balance-line" wx:if="{{prop.locked}}">
+        <text>可用 {{wallet.balance}} 积分</text>
+        <text wx:if="{{wallet.balance >= prop.unlockPrice}}">解锁后剩 {{wallet.balance - prop.unlockPrice}} 积分</text>
+        <text wx:else class="balance-short">还差 {{prop.unlockPrice - wallet.balance}} 积分</text>
+      </view>
+    </view>
+    <view class="use-guide">
+      <view>在好友对局中，点对手头像选择道具</view>
+      <view class="games">炸金花 · 德州扑克 · 比三公 · 四川麻将 · 五子棋 · 中国象棋</view>
+    </view>
+    <view class="detail-dock" wx:if="{{prop.locked}}">
+      <button wx:if="{{wallet.balance < prop.unlockPrice}}" class="cta" disabled="{{busy}}" loading="{{busy}}" bindtap="earnPoints" hover-class="fb-tap-btn">{{earnLabel}}</button>
+      <button wx:else class="cta" disabled="{{busy}}" loading="{{busy}}" bindtap="unlockProp" hover-class="fb-tap-btn">永久解锁 · {{prop.unlockPrice}} 积分</button>
+      <view class="dock-note">解锁不会自动发送</view>
+    </view>
   </block>
 </view>
-<view wx:elif="{{view === 'detail' && item}}" class="detail">
+<view wx:elif="{{view === 'detail' && !item}}" class="empty">该主题已下架</view>
+<view wx:elif="{{view === 'detail'}}" class="detail">
   <view class="fb-card showcase">
     <view class="art-box cover {{item.isRole ? 'role-cover' : ''}}" style="background:{{item.background}}" bindtap="preview" role="button" aria-label="查看主题大图">
       <template is="store-cover" data="{{item:item,card:false}}" />
@@ -148,7 +211,7 @@
         <template is="store-cover" data="{{item:item,card:false}}" />
       </view>
     </movable-view>
-    <text class="zoom-hint">双指缩放 · 轻触关闭</text>
+    <text class="zoom-hint">{{previewSeconds ? '试用中 · 剩余 ' + previewSeconds + ' 秒 · 轻触结束' : '双指缩放 · 轻触关闭'}}</text>
   </movable-area>
   <view wx:if="{{!item.owned}}" class="fb-card unlock">
     <view class="line">
@@ -156,33 +219,37 @@
       <text class="muted">可用 {{wallet.balance}} 积分</text>
     </view>
     <view class="line option" data-id="points" bindtap="selectMethod" role="radio" aria-checked="{{method === 'points'}}">
-      <image src="/packages/points/art/coin.png" mode="aspectFit" />
-      <text class="grow">积分兑换</text><text>{{item.price}} 积分</text>
+      <fb-asset class="points-icon" src="points/coin.png" mode="aspectFit" fallback=""><view class="task-star">★</view></fb-asset>
+      <text class="grow">积分兑换</text><text>{{item.price ? item.price + ' 积分' : '免费'}}</text>
       <view wx:if="{{item.cash}}" class="radio {{method === 'points' ? 'checked' : ''}}"></view>
     </view>
     <view wx:if="{{item.cash}}" class="line option" data-id="cash" bindtap="selectMethod" role="radio" aria-checked="{{method === 'cash'}}">
-      <image class="wechat" src="/assets/icons/wechat.png" mode="aspectFit" />
+      <fb-asset class="wechat" src="icons/wechat.png" mode="aspectFit" fallback=""><text>微</text></fb-asset>
       <text class="grow">微信支付</text><text>¥0.10</text>
       <view class="radio {{method === 'cash' ? 'checked' : ''}}"></view>
     </view>
     <view class="hint" wx:if="{{method === 'cash'}}">一次性支付，不扣积分</view>
+    <view class="hint" wx:elif="{{!item.price}}">免费解锁，不扣积分</view>
     <view class="hint" wx:elif="{{wallet.balance >= item.price}}">兑换后剩余 {{wallet.balance-item.price}} 积分</view>
     <view class="line hint" wx:else>
-      <text class="grow">还差 {{item.price-wallet.balance}} 积分，{{wallet.signed ? '今日已签到' : '今日可领 ' + wallet.reward + ' 积分'}}</text>
+      <text class="grow">还差 {{item.price-wallet.balance}} 积分，{{wallet.tasks.pending ? '有 ' + wallet.tasks.pending + ' 分待领' : wallet.signed ? '今日已签到' : '签到可领 ' + wallet.reward + ' 分'}}</text>
       <text class="blue" bindtap="showRules" role="button">签到规则</text>
     </view>
   </view>
   <view class="line actions">
-    <button wx:if="{{!item.owned}}" class="cta trial {{method === 'points' && wallet.balance < item.price && wallet.signed ? '' : 'secondary'}}" disabled="{{busy || (admin ? active : trying)}}" bindtap="tryTheme" hover-class="fb-tap-btn">{{admin ? (active ? '正在使用' : '使用主题') : trying ? '试用中' : '免费试用 1 分钟'}}</button>
-    <button wx:if="{{item.owned || method === 'cash' || wallet.balance >= item.price || !wallet.signed}}" class="cta" disabled="{{busy || (item.owned && active)}}" loading="{{busy}}" bindtap="purchase" hover-class="fb-tap-btn">{{item.owned ? (active ? '正在使用' : '使用主题') : method === 'cash' ? '微信支付 ¥0.10' : wallet.balance >= item.price ? '确认兑换' : '立即签到 +' + wallet.reward + ' 积分'}}</button>
+    <button wx:if="{{!item.owned}}" class="cta trial secondary" disabled="{{busy || (admin ? active : trying)}}" bindtap="tryTheme" hover-class="fb-tap-btn">{{admin ? (active ? '正在使用' : '使用主题') : trying ? '试用中' : '免费试用 1 分钟'}}</button>
+    <button wx:if="{{themePreview}}" class="cta" disabled>草稿预览</button>
+    <button wx:elif="{{!item.owned && method === 'points' && wallet.balance < item.price}}" class="cta" disabled="{{busy}}" loading="{{busy}}" bindtap="earnPoints" hover-class="fb-tap-btn">{{earnLabel}}</button>
+    <button wx:else class="cta" disabled="{{busy || (item.owned && active)}}" loading="{{busy}}" bindtap="purchase" hover-class="fb-tap-btn">{{item.owned ? (active ? '正在使用' : '使用主题') : method === 'cash' ? '微信支付 ¥0.10' : item.price ? '确认兑换' : '免费领取'}}</button>
   </view>
-  <view wx:if="{{!item.owned && !admin}}" class="trial-note">试用不扣积分，1 分钟后自动恢复原主题</view>
-  <view wx:elif="{{item.owned}}" class="trial-note">可在「交互偏好 → 外观主题」随时切换</view>
+  <view wx:if="{{themePreview}}" class="trial-note">草稿仅供预览，发布后可在商城兑换</view>
+  <view wx:elif="{{!item.owned && !admin}}" class="trial-note">试用不扣积分，1 分钟后自动恢复原主题</view>
+  <view wx:elif="{{item.owned}}" class="trial-note">{{item.enabled ? '可在「交互偏好 → 外观主题」随时切换' : '主题已下架，已解锁的用户仍可使用'}}</view>
 </view>
-<view wx:else class="store">
-  <block wx:if="{{view === 'store'}}">
+<view wx:else class="store {{!themePreview && (category === 'props' || view === 'owned') ? 'prop-store' : ''}}">
+  <view wx:if="{{view === 'store'}}" class="store-bar">
     <view class="fb-card line wallet">
-      <image src="/packages/points/art/coin.png" mode="aspectFit" />
+      <fb-asset class="points-icon" src="points/coin.png" mode="aspectFit" fallback=""><view class="task-star">★</view></fb-asset>
       <text class="balance">{{wallet.balance}}</text><text class="grow muted">可用积分</text>
       <view class="line owned-link" bindtap="openOwned" role="button" hover-class="fb-tap-btn">
         我的权益<view class="arrow"></view>
@@ -194,33 +261,48 @@
       <text class="{{category === 'roles' ? 'on' : ''}}" data-id="roles" bindtap="filter" role="tab" aria-selected="{{category === 'roles'}}">鬼灭之刃</text>
       <text class="{{category === 'props' ? 'on' : ''}}" data-id="props" bindtap="filter" role="tab" aria-selected="{{category === 'props'}}">互动道具</text>
     </view>
-  </block>
+  </view>
   <view wx:elif="{{list.length}}" class="owned-heading section-title">已解锁主题 <text class="muted">{{list.length}} 款</text></view>
+  <view wx:if="{{!list.length && view === 'store' && category !== 'props'}}" class="empty">暂时没有上架的主题</view>
+  <view wx:elif="{{themePreview && view === 'owned' && !list.length}}" class="empty">还没有解锁主题</view>
   <view class="grid">
-    <view wx:for="{{list}}" wx:key="id" class="fb-card product" bindtap="openItem" data-id="{{item.id}}" role="button" hover-class="fb-tap-card">
+    <view wx:for="{{list}}" wx:key="id" id="theme-{{item.id}}" class="fb-card product {{focusId === item.id ? 'shop-highlight' : ''}}" bindtap="openItem" data-id="{{item.id}}" role="button" hover-class="fb-tap-card">
       <view class="art-box tile-art" style="background:{{item.background}}">
         <template is="store-cover" data="{{item:item,card:true}}" />
       </view>
       <view class="product-name">{{item.title}}</view>
       <view wx:if="{{item.owned}}" class="price {{item.active ? 'blue' : ''}}">{{item.active ? '使用中' : '已拥有'}}</view>
-      <view wx:else class="line price blue">
-        <image src="/packages/points/art/coin.png" mode="aspectFit" />{{item.price}} 积分
+      <view wx:elif="{{!item.price}}" class="price blue">免费</view>
+      <view wx:else class="line price blue {{item.cash && item.price > 99 ? 'long-price' : ''}}">
+        <fb-asset class="points-icon" src="points/coin.png" mode="aspectFit" fallback=""><view class="task-star">★</view></fb-asset>{{item.price}} 积分
         <text wx:if="{{item.cash}}">或 ¥0.10</text>
       </view>
     </view>
   </view>
-  <view wx:if="{{!list.length && category !== 'props'}}" class="empty">
-    <image src="/packages/points/art/bags.png" mode="aspectFit" />暂未解锁主题
-  </view>
-  <block wx:if="{{category === 'props' || view === 'owned'}}">
-    <view wx:if="{{view === 'owned'}}" class="owned-heading section-title">已解锁互动道具</view>
-    <view wx:if="{{!propList.length}}" class="empty" bindtap="loadProps">{{propError || (view === 'owned' ? '暂未解锁道具' : propLoaded ? '暂时没有上架的道具' : '正在加载道具…')}}</view>
-    <view class="grid">
-      <view class="fb-card product prop-card" wx:for="{{propList}}" wx:key="id" data-id="{{item.id}}" data-disabled="{{item.disabled}}" bindtap="openProp" hover-class="fb-tap-card">
+  <block wx:if="{{!themePreview && (category === 'props' || view === 'owned')}}">
+    <view wx:if="{{view === 'owned'}}" class="owned-heading line">
+      <view class="section-title">已解锁互动道具</view>
+      <text class="muted" wx:if="{{propLoaded}}">{{propList.length}} 款</text>
+    </view>
+    <view wx:if="{{!propList.length && (propError || !propLoaded)}}" class="empty" bindtap="loadProps">{{propError || '正在加载道具…'}}</view>
+    <view wx:elif="{{view === 'owned' && !propList.length}}" class="owned-empty">
+      <fb-asset class="points-icon" src="points/bags.png" mode="aspectFit" fallback="" />
+      <view>还没有解锁道具</view>
+      <button bindtap="openPropStore" hover-class="fb-tap-btn">去商城看看</button>
+    </view>
+    <view wx:elif="{{!propList.length}}" class="empty" bindtap="loadProps">暂时没有上架的道具</view>
+    <view wx:else class="grid prop-grid">
+      <view class="fb-card product prop-card" wx:for="{{propList}}" wx:key="id" data-id="{{item.id}}" data-disabled="{{item.disabled}}" bindtap="openProp" hover-class="prop-pressed" role="button" aria-disabled="{{!!item.disabled}}">
         <template is="prop-icon" data="{{p:item}}"/>
         <view class="product-name">{{item.name}}</view>
-        <view class="price blue">{{item.owned?'已拥有':item.locked?item.unlockPrice+' 积分':'免费解锁'}}</view>
-        <view class="price">{{item.disabled?'已下架':item.usePrice?item.usePrice+'分/次':'使用免费'}}</view>
+        <view wx:if="{{item.disabled}}" class="status-line unavailable">已下架</view>
+        <block wx:else>
+          <template is="prop-use-fee" data="{{p:item}}"/>
+          <view class="status-line {{item.locked ? 'requires-unlock' : ''}}" wx:if="{{view !== 'owned'}}">
+            <view class="cost-lock" wx:if="{{item.locked}}" aria-hidden="true"></view>
+            {{item.owned ? '已解锁' : item.locked ? item.unlockPrice + ' 积分解锁' : '可直接用'}}
+          </view>
+        </block>
       </view>
     </view>
   </block>

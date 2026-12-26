@@ -10,9 +10,23 @@
   animation-delay:var(--zero);
   box-shadow:0 3rpx #98b9f9,0 5rpx white,0 8rpx #7794cf,0 10rpx white,0 15rpx 13rpx #12347ba6;
 }
+.sg-air .dealt {
+  animation:sg-deal-flight var(--time) var(--start) cubic-bezier(.25,.65,.38,1) both;
+}
+@keyframes sg-deal-flight {
+  0% {transform:translate(var(--sx),var(--sy))}
+  47% {transform:translate(calc((var(--sx) + var(--tx)) / 2),calc((var(--sy) + var(--ty)) / 2 - 42rpx))}
+  100% {transform:translate(var(--tx),var(--ty))}
+}
 .sg-air .dealt-back {
   width:var(--end);height:calc(var(--end) * 1.36);
-  animation:land-card var(--time) var(--start) ease-out both;
+  animation:sg-deal-tilt var(--time) var(--start) cubic-bezier(.25,.65,.38,1) both;
+}
+@keyframes sg-deal-tilt {
+  0% {opacity:0;transform:translate(-50%,-50%) rotate(-25deg) scale(.75)}
+  6% {opacity:1}
+  47% {transform:translate(-50%,-50%) rotate(32deg)}
+  100% {transform:translate(-50%,-50%) rotate(var(--angle))}
 }
 .sg-air .dealer-pack image,.sg-air .dealt-back image {display:block;width:100%;height:100%;border-radius:inherit;animation:none}
 .sg-air.quiet .dealer-pack,.sg-air.quiet .pending {visibility:hidden}

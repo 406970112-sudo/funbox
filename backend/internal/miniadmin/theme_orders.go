@@ -15,11 +15,20 @@ func (s *Store) CreateThemeOrder(ctx context.Context, appID string, o ThemeOrder
 	if fen == 0 || o.Fen != fen || o.Product == "" || o.OpenID == "" {
 		return ErrPayment
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginThemeWrite(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	// Availability applies to new orders only. Delivery and refunds must
+	// continue to use the original order even if the catalog has changed.
+	price, err := listedThemePrice(ctx, tx, o.Theme)
+	if err != nil {
+		return err
+	}
+	if price == 0 {
+		return ErrThemePrice
+	}
 	var bound bool
 	if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM wechat_identities WHERE user_id=? AND appid=? AND openid=?)", o.User, appID, o.OpenID).Scan(&bound); err != nil {
 		return err
@@ -53,7 +62,7 @@ func (s *Store) Deliver(ctx context.Context, id, wxid, openid, product string, f
 	if wxid == "" {
 		return ErrPayment
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginThemeWrite(ctx)
 	if err != nil {
 		return err
 	}
@@ -83,7 +92,12 @@ func (s *Store) Deliver(ctx context.Context, id, wxid, openid, product string, f
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO mini_theme_ownership(user_id,theme,order_id,created) VALUES(?,?,?,?)`, o.User, o.Theme, id, time.Now().Unix())
+	// A late payment may arrive after the pending window and an independent
+	// points/free claim. Its refund must not revoke that permanent grant.
+	_, err = tx.ExecContext(ctx, `INSERT INTO mini_theme_ownership(user_id,theme,order_id,created)
+		SELECT ?1,?2,?3,?4 WHERE NOT EXISTS (
+			SELECT 1 FROM mini_theme_ownership WHERE user_id=?1 AND theme=?2 AND order_id IS NULL
+		)`, o.User, o.Theme, id, time.Now().Unix())
 	if err != nil {
 		return err
 	}

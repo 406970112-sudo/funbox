@@ -340,6 +340,9 @@ func (s *Store) migrate() error {
 		if err := s.ensureRoomColumn(table, "prop_reply_to", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 			return err
 		}
+		if err := s.ensureRoomColumn(table, "prop_reply_from", "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
 	}
 	for _, table := range []string{"battle_chat", "holdem_chat"} {
 		if err := s.ensureRoomColumn(table, "prop_id", "TEXT NOT NULL DEFAULT ''"); err != nil {

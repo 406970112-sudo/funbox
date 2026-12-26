@@ -1,6 +1,6 @@
 const { getAccessToken } = require("./auth");
 const { rewardSharePath } = require("./share-invite");
-const { bindPageTheme, getInitialPageThemeData } = require("./theme");
+const { bindPageTheme, getInitialPageThemeData, watchTrialSeconds, endThemeTrial } = require("./theme");
 const { shareCover, assetUrl } = require("./online-assets");
 const { TAB_LIST } = require("./tab-navigation");
 const { openThemeDetail } = require("./theme-store");
@@ -17,19 +17,22 @@ function createTabPage(initialTab) {
       discoverAnchor: "",
       visited: TAB_LIST.map((_, index) => index === initialTab),
       snowPaused: false,
+      trialId: "",
+      trialSeconds: 0,
     },
 
     onLoad() {
       this._themeBinding = bindPageTheme(this, {
         persistent: true,
-        onChange: ({ trialId }) => {
-          if ((this.data.trialId || "") !== trialId) this.setData({ trialId });
+        onChange: state => {
+          if (this._shown) this.syncTrialClock(state);
         },
       });
       this.syncShareMenu();
     },
 
     onShow() {
+      this._shown = true;
       this._themeBinding.show();
       if (this.pendingTab !== undefined) {
         this.selectTab(this.pendingTab);
@@ -45,12 +48,15 @@ function createTabPage(initialTab) {
     },
 
     onHide() {
+      this._shown = false;
+      this._stopTrialClock?.();
       updates.hideTab(this);
       this._themeBinding.hide();
       if (this.data.isWinter) this.setData({ snowPaused: true });
     },
 
     onUnload() {
+      this._stopTrialClock?.();
       updates.hideTab(this);
       this._themeBinding.stop();
     },
@@ -79,6 +85,18 @@ function createTabPage(initialTab) {
 
     onDiscoverTop() {
       this.setData({ discoverAnchor: "discover-panel" }, () => this.setData({ discoverAnchor: "" }));
+    },
+
+    syncTrialClock({ trialId, trialUntil }) {
+      this._stopTrialClock?.();
+      this._stopTrialClock = watchTrialSeconds(trialUntil, trialSeconds => {
+        if (this.data.trialId !== trialId) this.setData({ trialId, trialSeconds });
+        else if (this.data.trialSeconds !== trialSeconds) this.setData({ trialSeconds });
+      });
+    },
+
+    restoreTheme() {
+      if (this.data.trialId) endThemeTrial();
     },
 
     openTrialDetail() {

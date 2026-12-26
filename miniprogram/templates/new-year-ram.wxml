@@ -1,5 +1,10 @@
 <view wx:if="{{themeClass === 'theme-new-year' && active}}" class="ny-ram" aria-hidden="true">
-  <view class="ny-face"><view class="ny-eyes"></view></view>
+  <view class="ny-face">
+    <fb-asset class="ny-portrait" src="patterns/year-ram.png" fallback="">
+      <view class="ny-silhouette"></view>
+    </fb-asset>
+    <view class="ny-eyes"></view>
+  </view>
   <view class="ny-hoof"></view>
   <view class="ny-hoof ny-wave"></view>
 </view>

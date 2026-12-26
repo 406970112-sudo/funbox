@@ -1,0 +1,107 @@
+<import src="/templates/template-state.wxml"/>
+<import src="../state.wxml"/>
+<import src="./parts.wxml"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
+<view wx:if="{{tplReady && tpl}}" class="admin-page theme-page {{motionClass}}">
+  <template is="admin-state" data="{{loading,ready,denied,error}}"/>
+  <block wx:if="{{ready}}">
+    <view wx:if="{{stale}}" class="conflict" role="button" data-action="reload" bindtap="tap">有新版本，当前修改已保留<text>重新加载</text></view>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="notice fb-card{{region.skin}}">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'current'}}">
+        <view class="search-line{{region.skin}}" aria-label="{{region.pageTitle}}，{{region.title}}">
+          <view class="search-box fb-card">
+            <view class="magnify"></view>
+            <input class="flex" value="{{search}}" bindinput="editSearch" confirm-type="search" disabled="{{busy}}"
+              placeholder="搜索主题名称或节日" placeholder-class="placeholder" aria-label="搜索主题名称或节日"/>
+            <view wx:if="{{search}}" class="clear" data-action="clear" bindtap="tap" role="button" aria-label="清空搜索">×</view>
+          </view>
+          <view class="fb-card filter {{fee ? 'blue' : ''}}" data-action="fee" bindtap="tap" role="button">
+            <view class="funnel"></view>{{fee ? fees[fee] : '筛选'}}
+          </view>
+          <view wx:if="{{tpl.sections.help.showBlock}}" class="fb-card history" data-action="history" bindtap="tap" role="button"
+            aria-label="{{tpl.sections.help.title}}"><view class="clock"></view></view>
+        </view>
+        <view class="tabs" role="tablist" aria-label="上架状态">
+          <view wx:for="{{tabs}}" wx:key="title" class="tab {{status === index ? 'active' : ''}}" role="tab"
+            aria-selected="{{status === index}}" bindtap="tap" data-action="status" data-value="{{index}}">
+            {{item.title}}<text>{{item.count}}</text>
+          </view>
+        </view>
+        <view class="toolbar">
+          <view class="group-trigger" bindtap="tap" data-action="group" role="button">{{group || '全部分组'}}<view class="chev"></view></view>
+          <view class="commands">
+            <block wx:if="{{batch}}">
+              <view class="blue" bindtap="tap" data-action="all" role="button" aria-disabled="{{!rows.length}}">{{allSelected ? '取消全选' : '全选'}} ({{rows.length}})</view>
+              <view class="blue" bindtap="tap" data-action="cancel-batch" role="button">取消</view>
+            </block>
+            <block wx:else>
+              <view bindtap="tap" data-action="grid" role="button"><view class="{{grid ? 'list-icon' : 'grid-icon'}}"></view>{{grid ? '列表' : '宫格'}}</view>
+              <view bindtap="tap" data-action="sort" role="button"><text class="sort-icon">⇅</text>排序</view>
+              <view bindtap="tap" data-action="batch" role="button" class="batch"><view class="pen"></view>批量编辑</view>
+            </block>
+          </view>
+        </view>
+      </block>
+      <scroll-view wx:elif="{{region.type === 'choices'}}" class="directory" scroll-y scroll-into-view="{{anchor}}" aria-label="{{region.title}}">
+        <view id="catalog-top"></view>
+        <view wx:if="{{!rows.length}}" class="empty fb-card{{region.skin}}">
+          {{status === 3 && !changeCount ? '还没有修改过的主题' : '没有符合条件的主题'}}
+          <view class="blue" role="button" data-action="clear-all" bindtap="tap">查看全部主题</view>
+        </view>
+        <view wx:elif="{{grid}}" class="tiles{{region.skin}}">
+          <view wx:for="{{rows}}" wx:key="id" class="tile {{item.marked ? 'marked' : ''}} {{item.picked ? 'picked' : ''}}"
+            role="{{batch ? 'checkbox' : 'button'}}" aria-checked="{{item.picked}}" data-action="item" data-value="{{item.id}}" bindtap="tap">
+            <template is="theme-art" data="{{row:item,size:'thumb'}}"/>
+            <view class="name">{{item.title}}</view>
+            <view wx:if="{{batch}}" class="check {{item.picked ? 'checked' : ''}}"></view>
+            <view class="grid-price">{{item.cost}}{{item.enabled ? '' : ' · 已下架'}}</view>
+          </view>
+        </view>
+        <view wx:else class="fb-card table {{batch ? 'selectable' : ''}}{{region.skin}}">
+          <view class="list-row thead">
+            <text>主题 ({{rows.length}})</text><text>价格 (积分)</text><text>{{batch ? '状态' : '上架'}}</text>
+          </view>
+          <view wx:for="{{rows}}" wx:key="id" class="list-row {{item.marked ? 'marked' : ''}} {{item.picked ? 'picked' : ''}}"
+            role="{{batch ? 'checkbox' : 'button'}}" aria-checked="{{item.picked}}" data-action="item" data-value="{{item.id}}" bindtap="tap">
+            <view class="identity">
+              <view wx:if="{{batch}}" class="check {{item.picked ? 'checked' : ''}}"></view>
+              <template is="theme-art" data="{{row:item,size:'thumb'}}"/>
+              <view class="flex">
+                <view class="name">{{item.title}}</view>
+                <view class="caption">{{item.caption}}</view>
+              </view>
+            </view>
+            <block wx:if="{{batch}}">
+              <text>{{item.price || '免费'}}</text><text class="{{item.enabled ? 'blue' : 'muted'}}">{{item.enabled ? '上架' : '下架'}}</text>
+            </block>
+            <block wx:else>
+              <view class="price-cell" role="button" aria-label="{{item.title}}价格，{{item.cost}}" data-action="price" data-value="{{item.id}}" catchtap="tap">
+                <view class="value {{item.dirty ? 'dirty' : ''}}">{{item.price || '免费'}}</view>
+              </view>
+              <view class="switch" role="switch" aria-checked="{{item.enabled}}" data-action="toggle" data-value="{{item.id}}"
+                aria-label="{{item.title}}上架" catchtap="tap"><view class="track {{item.enabled ? 'on' : ''}}"></view></view>
+            </block>
+          </view>
+        </view>
+        <view wx:if="{{rows.length}}" class="note">{{batch ? '跨分组保留选择' : '填 0 表示免费 · 版本 #' + revision}}</view>
+      </scroll-view>
+    </block>
+    <view wx:if="{{undoText}}" class="undo-bar">{{undoText}}<view role="button" data-action="undo" bindtap="tap">撤销</view></view>
+    <view class="actions">
+      <block wx:if="{{batch}}">
+        <view class="selected-count" data-action="selected" bindtap="tap" role="button" aria-disabled="{{!selected.length}}">
+          已选<text class="blue">{{selected.length}}</text>款<view class="chev up"></view>
+        </view>
+        <view class="primary {{!selected.length ? 'disabled' : ''}}" data-action="batch-set" bindtap="tap" role="button" aria-disabled="{{!selected.length}}">批量设置</view>
+      </block>
+      <block wx:else>
+        <view class="secondary" data-action="preview" bindtap="tap" role="button">商城预览</view>
+        <view class="primary {{!changeCount ? 'disabled' : ''}}" data-action="review" bindtap="tap" role="button" aria-disabled="{{!changeCount}}">
+          保存并发布{{changeCount ? '（' + changeCount + '）' : ''}}
+        </view>
+      </block>
+    </view>
+    <include src="./sheets.wxml"/>
+  </block>
+</view>

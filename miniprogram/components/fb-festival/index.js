@@ -46,8 +46,8 @@ Component({
       } else if (kind === "scene") {
         clearTimeout(this._playTimer);
         const festival = getFestival(theme);
-        const accent = theme === "christmas" ? "/assets/festivals/present.png"
-          : "/assets/festivals/weather/" + theme + (theme === "qixi" ? "-0.png" : "-1.png");
+        const accent = theme === "christmas" ? "festivals/present.png"
+          : "festival-weather/" + theme + (theme === "qixi" ? "-0.png" : "-1.png");
         this.setData({ playing: false, action: festival ? festival.action : "", accent });
       }
     },

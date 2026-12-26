@@ -48,7 +48,7 @@
   border-radius:50%;transform-origin:50% 0;
   animation:trail-follow var(--travel) var(--wait) ease-in-out both;
 }
-.coin-tail image { position:absolute;width:15rpx;height:15rpx;top:70%;left:-9rpx; }
+.coin-tail .points-icon { position:absolute;width:15rpx;height:15rpx;top:70%;left:-9rpx; }
 @keyframes trail-follow {
   0% { transform:rotate(var(--start-angle)) scaleY(0); }
   24% { transform:rotate(var(--start-angle)) scaleY(1); }
@@ -83,11 +83,11 @@
   18% { opacity:.95; }
   100% { transform:translate(-50%,-50%) scale(1.28);opacity:0; }
 }
-.sign-ray image {
+.sign-ray .points-icon {
   position:absolute;left:-11rpx;top:-11rpx;width:22rpx;height:22rpx;
   animation:sign-spark 510ms var(--burst) ease-out both;
 }
-.sign-ray:nth-child(even) image { width:14rpx;height:14rpx;animation-duration:390ms; }
+.sign-ray:nth-child(even) .points-icon { width:14rpx;height:14rpx;animation-duration:390ms; }
 .arrival .sign-ray:nth-last-child(-n+2) { display:none; }
 @keyframes sign-spark {
   0% { transform:translateX(16rpx) scale(.35);opacity:0; }

@@ -3,8 +3,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const seed = require("../config/asset-seed");
+const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const theme = require("../utils/theme");
-const { ROLE_THEMES } = require("../utils/role-themes");
+const { ROLE_THEMES, SEA_THEMES, NARUTO_THEMES } = require("../utils/role-themes");
 const { FESTIVALS } = require("../utils/festivals");
 
 function setup(t, seed = {}) {
@@ -36,7 +38,7 @@ test("ordinary accounts follow published festivals but cannot force any holiday 
   assert.equal(requests[0].header.Authorization, undefined);
   respond(requests[0], "ignored-without-token");
   await first;
-  assert.deepEqual(theme.getThemeChoices(), ["auto", "default", "winter"]);
+  assert.deepEqual(theme.getThemeChoices(), ["auto", "default", "winter", ...theme.NARUTO_CHOICES, ...SEA_THEMES.map(item => item.id), ...theme.LULU_CHOICES, ...theme.JUJUTSU_CHOICES]);
   assert.equal(theme.getThemeState().festivalId, "qixi");
   theme.setUserThemeChoice("winter");
   for (const id of ["new-year", ...FESTIVALS.map(f => f.id)]) {
@@ -95,7 +97,7 @@ test("logout immediately clears a mounted panel and cancels a pending grant", as
   assert.equal(page.data.festivalId, "qixi");
   respond(requests[1], "owner");
   await pending;
-  assert.equal(theme.getThemeChoices().length, 3);
+  assert.deepEqual(theme.getThemeChoices(), ["auto", "default", "winter", ...theme.NARUTO_CHOICES, ...SEA_THEMES.map(item => item.id), ...theme.LULU_CHOICES, ...theme.JUJUTSU_CHOICES]);
   assert.equal(page.data.festivalId, "qixi");
   binding.stop();
 });
@@ -125,14 +127,14 @@ test("all series are visible but permanent choices follow the verified grant", a
   const page = { ...def, data: { ...def.data }, setData(patch) { Object.assign(this.data, patch); } };
   const tap = id => ({ currentTarget: { dataset: { id } } });
   page.onShow();
-  assert.deepEqual(page.data.series.map(s => s.id), ["classic", "roles", "traditional", "festive"]);
+  assert.deepEqual(page.data.series.map(s => s.id), ["classic", "naruto", "lulu", "sea", "jujutsu", "roles", "traditional", "festive"]);
   page.selectSeries(tap("roles"));
   assert.ok(page.data.cards.every(c => c.locked));
   respond(requests[0], "admin-a");
   await theme.refreshServerTheme();
   assert.ok(page.data.cards.every(c => !c.locked));
   const groupSize = id => page.data.series.find(s => s.id === id).ids.length;
-  assert.deepEqual(["classic", "traditional", "festive"].map(groupSize), [3, 7, 11]);
+  assert.deepEqual(["classic", "naruto", "lulu", "sea", "jujutsu", "roles", "traditional", "festive"].map(groupSize), [3, 12, 5, 6, 6, 17, 7, 11]);
   const ids = page.data.series.flatMap(s => s.ids);
   assert.deepEqual(ids.sort(), [...theme.getThemeChoices()].sort());
   for (const group of page.data.series) {
@@ -158,31 +160,35 @@ test("all series are visible but permanent choices follow the verified grant", a
   assert.equal(page.data.preview.id, "dragon-boat");
   page.previewTheme(tap("new-year"));
   const revoke = theme.refreshServerTheme();
-  respond(requests[1], "");
+  respond(requests.at(-1), "");
   await revoke;
-  assert.equal(page.data.series.length, 4);
+  assert.equal(page.data.series.length, 8);
   assert.equal(page.data.activeSeries, "classic");
   assert.equal(page.data.preview.id, "auto");
   assert.equal(page.data.serverLabel, "七夕节 · 星河鹊梦");
   assert.equal(theme.getThemeState().festivalId, "qixi");
-  let menu, url;
-  wx.showActionSheet = options => { menu = options; };
+  let url;
+  const act = action => page.applyTheme({ currentTarget: { dataset: { id: page.data.preview.id, action } } });
   wx.navigateTo = options => { url = options.url; };
   page.selectSeries(tap("traditional"));
   page.previewTheme(tap("new-year"));
   assert.equal(page.data.preview.locked, true);
-  page.applyTheme(tap("new-year"));
-  menu.success({ tapIndex: 1 });
+  assert.deepEqual(page.data.actions.map(a => a.label), ["10 积分解锁", "免费试用 1 分钟"]);
+  act("unlock");
   assert.equal(url, "/packages/points/index?view=detail&id=new-year");
   assert.equal(theme.getThemeState().userChoice, "auto");
   page.selectSeries(tap("roles"));
-  page.applyTheme(tap("role-tanjiro"));
-  assert.deepEqual(menu.itemList, ["免费试用 1 分钟", "去积分兑换"]);
+  assert.deepEqual(page.data.actions.map(a => a.label), ["50 积分解锁", "免费试用 1 分钟"]);
   wx.switchTab = options => { url = options.url; };
-  menu.success({ tapIndex: 0 });
+  act("trial");
   assert.equal(url, "/pages/index/index");
   assert.equal(theme.getThemeState().roleTheme.key, "tanjiro");
   assert.equal(theme.getUserThemeChoice(), "auto");
+  assert.deepEqual(page.data.actions.map(a => a.label), ["结束试用", "50 积分解锁"]);
+  assert.equal(page.data.trialSeconds, 60);
+  act("end");
+  assert.equal(page.data.applied, "auto");
+  assert.equal(page.data.trialId, "");
   page.onHide();
 });
 
@@ -224,9 +230,9 @@ test("all 17 themes identify the festival and share one touch-through viewport l
     assert.equal(badge.view.data.title, f.title + " · " + f.name);
     for (const src of [
       f.src, f.src.replace(".png", "-card.png"), view.data.accent,
-      "/assets/festivals/header/" + f.id + ".png", "/assets/festivals/badge/" + f.id + ".png",
+      "festival-header/" + f.id + ".png", "festival-badge/" + f.id + ".png",
     ]) {
-      assert.ok(fs.existsSync(path.join(__dirname, "..", src)), src);
+      assert.ok(seed[src] && fs.existsSync(source(src)), src);
     }
   }
 
@@ -329,7 +335,7 @@ test("role themes stay local to a verified account and clear on logout", async t
     assert.equal(page.data.isWinter, false);
     assert.equal(storage[theme.USER_THEME_KEY + ":owner"], item.id);
     for (const src of [item.src, item.icon]) {
-      assert.ok(fs.statSync(path.join(__dirname, "..", src)).size > 0);
+      assert.ok(seed[src] && fs.statSync(source(src)).size > 0, src);
     }
   }
   assert.equal(theme.getServerTheme().defaultTheme, "qixi");
@@ -341,4 +347,42 @@ test("role themes stay local to a verified account and clear on logout", async t
   assert.equal(page.data.roleTheme, null);
   assert.equal(page.data.festivalId, "qixi");
   binding.stop();
+});
+
+test("dynamic festival templates resolve all first-launch keys across the gallery, tabs and cards", t => {
+  const { view, change } = mountFestival(t, "scene");
+  const read = file => fs.readFileSync(path.join(__dirname, "..", file + ".wxml"), "utf8");
+  const used = new Set();
+  const templates = ["components/fb-festival/index", "pages/theme-settings/index", "pages/index/panel", "templates/discover-entry"]
+    .map(read).join("\n");
+  for (const { id } of FESTIVALS) {
+    change({ theme: id });
+    used.add(view.data.accent);
+    for (const [, src] of templates.matchAll(/<fb-asset\b[^>]*src="(festival[^"]+)"/g)) {
+      used.add(src.replace(/{{(?:theme|preview\.id|festivalId)}}/g, id));
+    }
+    for (const item of require("../components/fb-festival/weather").buildWeather(id)) used.add(item.src);
+  }
+  assert.deepEqual(used, new Set(Object.keys(seed).filter(key => /^festival(?:s|-badge|-header|-weather)\//.test(key))));
+  assert.match(templates, /src="festivals\/\{\{theme\}\}\.png"[^>]*>\s*<view [^>]*class="boat-hull"/);
+});
+
+test("role logos remain distinct on each header gradient and festival badges on their white backing", () => {
+  const { PNG } = require("pngjs");
+  function assertContrast(key, backgrounds) {
+    const { width, height, data } = PNG.sync.read(fs.readFileSync(source(key)));
+    assert.equal(width, height, key);
+    for (const color of backgrounds) {
+      let visible = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] >= 128 && color.some((c, j) => Math.abs(c - data[i + j]) > 70)) visible++;
+      }
+      assert.ok(visible > width * height * .08, key);
+    }
+  }
+  for (const role of [...ROLE_THEMES, ...SEA_THEMES, ...NARUTO_THEMES]) {
+    const top = role.style.match(/--role-top:rgb\((\d+),(\d+),(\d+)\)/).slice(1).map(Number);
+    assertContrast(role.icon, [Buffer.from(role.base.slice(1), "hex"), top]);
+  }
+  for (const { id } of FESTIVALS) assertContrast("festival-badge/" + id + ".png", [[255, 255, 255]]);
 });

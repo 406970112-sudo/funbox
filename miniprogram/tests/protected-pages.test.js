@@ -94,3 +94,15 @@ test("caption editor reconnects the native canvas after a denied visit without l
   assert.equal(page._canvas.new, true);
   assert.equal(page.data.topText, "周末");
 });
+
+for (const [id, label] of [["fishing", "去湖边钓鱼"], ["paws", "一起挑战一百层"], ["panda", "一起滑竹子"]]) test(id + " 分享沿用当前模板标题和授权位置，不携带本机进度", t => {
+  const key = "game." + id;
+  const page = mount(t, key);
+  page.data.tpl = { sections: { intro: { title: label } } };
+  for (const placement of catalog[key].positions) {
+    page._tplPlacement = placement;
+    const { title, path } = page.onShareAppMessage();
+    assert.equal(title, label);
+    assert.equal(path, "/packages/" + id + "/index?from=" + placement);
+  }
+});

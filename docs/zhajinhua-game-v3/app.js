@@ -65,7 +65,7 @@
       back?btn('back',icon('back'),'',false, 'aria-label="返回"'):'<span></span>';
     $('header').innerHTML=left+'<h1>'+title+'</h1>'+(settle?
       btn('rate',icon('receipt')+'总结算','quick-settle'+(state.records.length?'':' muted')):
-      btn('info','<img src="../../miniprogram/assets/icons/wechat.png" alt="">','wechat',false,'aria-label="原型说明"'));
+      btn('info','<img src="../../frontend/assets/icons/wechat.png" alt="">','wechat',false,'aria-label="原型说明"'));
   }
 
   function entry() {
@@ -83,10 +83,10 @@
         '<div class="box cap-row"><label>单次封顶<input name="cap" type="number" min="2" max="999" value="'+draft.cap+'"> 分</label>'+
         '<span id="caps">闷牌 ≤ '+draft.cap/2+' · 看牌 ≤ '+draft.cap+'</span></div>'+rules()+
         foot((live?'':act('ruleDemo','规则演示',''))+act('create','创建房间')):
-        '<div class="box scan-entry"><img class="scanner-art" src="../../miniprogram/assets/icons/scan-clay.png" alt="">'+
+        '<div class="box scan-entry"><img class="scanner-art" src="../../frontend/assets/icons/scan-clay.png" alt="">'+
         '<h3>扫一扫，加入好友牌局</h3><p>扫描房主出示的房间邀请码</p>'+
         act('scan',icon('scan')+'扫码加入')+'<small>扫码后确认昵称即可入桌</small></div>'+
-        btn('manual','<img src="../../miniprogram/assets/icons/keyboard-clay.png" alt="">输入房间码加入'+icon('next'),'box join-method secondary')+
+        btn('manual','<img src="../../frontend/assets/icons/keyboard-clay.png" alt="">输入房间码加入'+icon('next'),'box join-method secondary')+
         '<div class="join-note">收到好友邀请？点击微信里的小程序卡片即可加入<small>游客也可加入，无需注册</small></div>'
       )+'</div>';
   }
@@ -227,7 +227,7 @@
   const tint=num=>num>0?'gain-text':num<0?'loss-text':'flat-text';
   const points=num=>'<b class="'+tint(num)+'">'+signed(num)+'</b>';
   const money=cents=>(cents>0?'+':'')+formatCNY(cents);
-  const historyArt='<img src="../../miniprogram/assets/illustrations/history-entry.png" alt="">';
+  const historyArt='<img src="../../frontend/assets/illustrations/history-entry.png" alt="">';
   const selectRow=(action,id,html,style)=>btn(action,html,style,false,'data-n="'+id+'"');
   function person(p) {
     const left=!state.members.some(m=>m.pid===p.pid);
@@ -320,7 +320,7 @@
   }
   let reportData,reportOptions;
   const brand=new Image();
-  brand.src="../../miniprogram/assets/icons/funbox-logo.png";
+  brand.src="../../frontend/assets/brand/funbox-logo.png";
   function drawPoster() {
     const logo=brand.complete && brand.naturalWidth && (brand.src.startsWith('data:') || location.protocol!=='file:');
     FriendPoster.draw($('#posterCanvas'),reportData,reportOptions,logo?brand:null);
@@ -500,7 +500,7 @@
         '<label>你的昵称'+input('guest',6,'输入本局昵称')+'</label></div>'+
         (!live?btn('fillExample','填入演示房间信息','link'):'')+row(cancel(),act('manualJoin','立即加入'))];
       case 'scan':return ['扫码加入','<div class="scan-box"><video id="camera" autoplay playsinline muted hidden></video>'+
-        (live?'<img src="../../miniprogram/assets/icons/scan-clay.png" alt="">':'<canvas id="qr" aria-label="演示邀请二维码"></canvas>')+
+        (live?'<img src="../../frontend/assets/icons/scan-clay.png" alt="">':'<canvas id="qr" aria-label="演示邀请二维码"></canvas>')+
         '<p id="scanHint">'+(live?'对准好友的邀请二维码，或从相册选择图片':'可识别上方演示房间的二维码')+'</p></div>'+
         '<input hidden type="file" accept="image/*" id="qrFile">'+
         '<div class="stack">'+act('camera','打开相机')+act('album','从相册选二维码','outline')+'</div>'+

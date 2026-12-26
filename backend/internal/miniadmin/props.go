@@ -97,6 +97,33 @@ var propSeeds = []Prop{
 	{ID: "candle", Name: "点蜡烛", Group: "棋局", Unlock: 0, Use: 1, Sort: 47, Number: 47},
 	{ID: "horse", Name: "送木马", Group: "棋局", Unlock: 0, Use: 1, Sort: 48, Number: 48},
 	{ID: "gongfu", Name: "功夫茶", Group: "棋局", Unlock: 0, Use: 1, Sort: 49, Number: 49},
+	{ID: "director", Name: "导演板", Group: "牌桌", Use: 0, Sort: 50, Number: 50},
+	{ID: "wash", Name: "搓衣板", Group: "牌桌", Use: 1, Sort: 51, Number: 51},
+	{ID: "buoy", Name: "救生圈", Group: "牌桌", Use: 1, Sort: 52, Number: 52},
+	{ID: "extinguisher", Name: "灭火器", Group: "牌桌", Use: 1, Sort: 53, Number: 53},
+	{ID: "magnet", Name: "吸金磁铁", Group: "牌桌", Use: 2, Sort: 54, Number: 54},
+	{ID: "shades", Name: "墨镜", Group: "牌桌", Use: 1, Sort: 55, Number: 55},
+	{ID: "counter", Name: "验钞机", Group: "牌桌", Use: 2, Sort: 56, Number: 56},
+	{ID: "bowl", Name: "讨饭碗", Group: "牌桌", Use: 1, Sort: 57, Number: 57},
+	{ID: "rod", Name: "钓鱼竿", Group: "牌桌", Use: 1, Sort: 58, Number: 58},
+	{ID: "bricks", Name: "搬砖", Group: "牌桌", Use: 1, Sort: 59, Number: 59},
+	{ID: "clothes", Name: "收衣服", Group: "麻将", Use: 1, Sort: 60, Number: 60},
+	{ID: "wind", Name: "电风扇", Group: "麻将", Use: 1, Sort: 61, Number: 61},
+	{ID: "chili", Name: "送辣椒", Group: "麻将", Use: 1, Sort: 62, Number: 62},
+	{ID: "hotpot", Name: "请吃火锅", Group: "麻将", Use: 2, Sort: 63, Number: 63},
+	{ID: "pig", Name: "戴猪鼻", Group: "麻将", Use: 1, Sort: 64, Number: 64},
+	{ID: "match", Name: "点火柴", Group: "麻将", Use: 1, Sort: 65, Number: 65},
+	{ID: "flower", Name: "送盆栽", Group: "麻将", Use: 1, Sort: 66, Number: 66},
+	{ID: "mat", Name: "送凉席", Group: "麻将", Use: 1, Sort: 67, Number: 67},
+	{ID: "basin", Name: "洗手盆", Group: "麻将", Use: 1, Sort: 68, Number: 68},
+	{ID: "apprentice", Name: "拜师帖", Group: "棋局", Use: 1, Sort: 69, Number: 69},
+	{ID: "wall", Name: "砌堵墙", Group: "棋局", Use: 1, Sort: 70, Number: 70},
+	{ID: "ladder", Name: "送梯子", Group: "棋局", Use: 1, Sort: 71, Number: 71},
+	{ID: "shoe", Name: "马蹄铁", Group: "棋局", Use: 1, Sort: 72, Number: 72},
+	{ID: "guard", Name: "护驾", Group: "棋局", Use: 1, Sort: 73, Number: 73},
+	{ID: "bulb", Name: "开窍灯", Group: "棋局", Use: 0, Sort: 74, Number: 74},
+	{ID: "book", Name: "送棋谱", Group: "棋局", Use: 1, Sort: 75, Number: 75},
+	{ID: "tap", Name: "叩指礼", Group: "友好", Use: 0, Sort: 76, Number: 76},
 }
 
 var propGroupName = regexp.MustCompile(`^[a-zA-Z0-9一-龥]{1,6}$`)
@@ -149,9 +176,23 @@ func migrateProps(db *sql.DB) error {
 	if err != nil {
 		return err
 	}
+	// Preserve the operator's order, even if it has gaps beyond the seed
+	// numbers. At the sort limit readProps keeps equal keys in seed order.
+	var last int
+	if err := tx.QueryRow("SELECT COALESCE(MAX(sort_order),0) FROM mini_prop_configs").Scan(&last); err != nil {
+		return err
+	}
+	now := time.Now().UnixMilli()
 	for _, p := range propSeeds {
-		if _, err = tx.Exec("INSERT OR IGNORE INTO mini_prop_configs VALUES(?,1,?,?,?,?)", p.ID, p.Unlock, p.Use, p.Sort, time.Now().UnixMilli()); err != nil {
+		order := min(100000, max(p.Sort, last+1))
+		res, err := tx.Exec("INSERT OR IGNORE INTO mini_prop_configs VALUES(?,1,?,?,?,?)", p.ID, p.Unlock, p.Use, order, now)
+		if err != nil {
 			return err
+		}
+		if added, err := res.RowsAffected(); err != nil {
+			return err
+		} else if added > 0 {
+			last = order
 		}
 	}
 	return tx.Commit()
@@ -267,7 +308,11 @@ func (s *Store) PropConfig(ctx context.Context) (cfg PropConfig, err error) {
 }
 func (s *Store) UpdateProps(ctx context.Context, op string, in PropConfig) error {
 	l := in.Settings
-	if len(in.Items) != len(propSeeds) || l.Cooldown < 500 || l.Cooldown > 10000 || l.Burst < 1 || l.Burst > 10 || l.Window < 3 || l.Window > 60 {
+	// An editor opened before the upgrade may submit the complete original
+	// catalog. Only accept that exact set, never an arbitrary partial list.
+	const previousCount = 49
+	legacy := len(in.Items) == previousCount
+	if (!legacy && len(in.Items) != len(propSeeds)) || l.Cooldown < 500 || l.Cooldown > 10000 || l.Burst < 1 || l.Burst > 10 || l.Window < 3 || l.Window > 60 {
 		return ErrPropConfig
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -296,7 +341,7 @@ func (s *Store) UpdateProps(ctx context.Context, op string, in PropConfig) error
 	}
 	for _, p := range in.Items {
 		prev, ok := remaining[p.ID]
-		if !ok || p.Unlock < 0 || p.Unlock > 100000 || p.Use < 0 || p.Use > 10000 || p.Sort < 0 || p.Sort > 100000 {
+		if !ok || (legacy && prev.Number > previousCount) || p.Unlock < 0 || p.Unlock > 100000 || p.Use < 0 || p.Use > 10000 || p.Sort < 0 || p.Sort > 100000 {
 			return ErrPropConfig
 		}
 		delete(remaining, p.ID)

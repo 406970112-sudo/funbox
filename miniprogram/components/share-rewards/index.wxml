@@ -1,5 +1,6 @@
 <template name="reward-art">
-  <fb-asset class="scene" src="{{skin.art}}" mode="scaleToFill" fallback="" aria-hidden="true">
+  <fb-asset wx:if="{{skin.landscape}}" class="reward-landscape" src="{{skin.art}}" mode="aspectFill" fallback="" aria-hidden="true" />
+  <fb-asset wx:else class="scene" src="{{skin.art}}" mode="scaleToFill" fallback="" aria-hidden="true">
     <view class="box card-box" /><view class="box sheet-box" />
   </fb-asset>
   <view class="toys" aria-hidden="true">

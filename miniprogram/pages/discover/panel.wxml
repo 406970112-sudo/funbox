@@ -2,21 +2,25 @@
 <import src="/templates/discover-entry.wxml" />
 <import src="/templates/sangong-icon.wxml" />
 
-<view class="discover-page {{motionClass}} {{themeClass || 'theme-default'}} {{roleTheme ? 'role-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+<view class="discover-page {{motionClass}} {{themeClass || 'theme-default'}} {{roleTheme ? 'role-skin' : ''}} {{luluTheme ? 'lulu-skin' : ''}} {{roleTheme.sea ? 'sea-skin' : ''}} {{roleTheme.naruto ? 'ninja-skin' : ''}} {{festivalId ? 'festive' : ''}}" style="{{roleTheme ? roleTheme.style : festivalStyle}}">
+  <fb-ninja-effects wx:if="{{roleTheme.naruto && active && festivalMotion !== 'off'}}" class="ninja-air"
+    kind="{{roleTheme.key}}" motion="{{festivalMotion}}" panel="discover" layout="{{activeCategory}}-{{!!searchQuery}}-{{searchResults.length}}-{{entryState}}-{{recentTools.length}}" />
   <!-- Compact FunBox Header (aligned with Home & Profile) -->
   <view class="discover-hero">
-    <image wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" />
+    <fb-asset wx:if="{{luluTheme}}" class="lulu-horizon" src="{{luluTheme.backdrop}}" mode="aspectFill" fallback="" aria-hidden="true" />
+    <fb-asset wx:if="{{roleTheme}}" class="role-mark" src="{{roleTheme.icon}}" mode="aspectFit" aria-hidden="true" fallback="" />
     <include src="/templates/new-year-sky.wxml" />
     <view wx:if="{{active && festivalId}}" class="festival-header">
       <fb-festival theme="{{festivalId}}" kind="header" tab="{{1}}" motion="{{festivalMotion}}" />
     </view>
     <view class="brand-group">
       <view class="fb-brand-lockup">
-        <image class="fb-brand-icon" src="{{roleTheme ? roleTheme.icon : '/assets/icons/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" />
+        <fb-asset class="fb-brand-icon" src="{{roleTheme ? roleTheme.icon : 'brand/funbox-logo.png'}}" mode="aspectFit" aria-hidden="true" fallback="" />
         <text class="fb-brand">你的功能盒</text>
       </view>
       <fb-festival wx:if="{{festivalId}}" kind="badge" tab="{{1}}" theme="{{festivalId}}" />
       <text wx:elif="{{roleTheme}}" class="brand-tag">{{roleTheme.name}}</text>
+      <text wx:elif="{{luluTheme}}" class="brand-tag" bindtap="openThemeSettings" role="button" aria-label="外观主题，{{luluTheme.name}}">{{luluTheme.name}}</text>
       <text wx:else class="brand-tag">工具箱</text>
     </view>
     <include src="/templates/new-year-ram.wxml" />
@@ -31,6 +35,7 @@
       <view class="discover-search-icon" aria-hidden="true"></view>
       <input
         class="discover-search-input"
+        disabled="{{themePreview}}"
         value="{{searchQuery}}"
         focus="{{searchFocused}}"
         maxlength="30"
@@ -59,10 +64,20 @@
     <view class="recent-row">
       <view wx:for="{{recentTools}}" wx:key="id" class="recent-item" data-id="{{item.id}}" bindtap="openRecentTool" hover-class="fb-tap-btn" role="button">
         <fb-asset wx:if="{{item.id === 'meetups'}}" class="recent-icon" fallback="" src="illustrations/meetup-entry.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.id === 'fishing'}}" class="recent-icon" src="fishing/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+          <view class="fishing-mark">钓</view>
+        </fb-asset>
+        <fb-asset wx:elif="{{item.id === 'paws'}}" class="recent-icon" src="paws/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+          <view class="paws-mark">喵</view>
+        </fb-asset>
+        <fb-asset wx:elif="{{item.id === 'panda'}}" class="recent-icon" src="panda/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+          <view class="panda-mark">熊</view>
+        </fb-asset>
         <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
           <view class="zombie-placeholder"></view>
         </fb-asset>
         <fb-asset wx:elif="{{item.id === 'gomoku'}}" class="recent-icon" fallback="" src="points/gomoku.png" mode="aspectFit" aria-hidden="true" />
+        <fb-asset wx:elif="{{item.icon}}" class="recent-icon" src="{{item.icon}}" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'xiangqi'}}" class="recent-icon" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'threeCard'}}" class="recent-icon" fallback="" src="points/battle-cards.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'holdem'}}" class="recent-icon" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
@@ -96,23 +111,29 @@
     <block wx:for="{{searchQuery ? ['search'] : ['life', 'notes', 'fun']}}" wx:for-item="group" wx:key="*this">
       <view wx:if="{{group === 'search' || (toolGroups[group] && (activeCategory === 'all' || activeCategory === group))}}" class="tool-group">
         <view wx:if="{{group === 'search'}}" class="group-head">
+          <fb-asset wx:if="{{luluTheme}}" class="lulu-token" src="{{luluTheme.icon}}" mode="aspectFit" fallback="" aria-hidden="true" />
           <text class="group-title">搜索结果</text>
           <text class="group-note">共 {{searchResults.length}} 个工具</text>
         </view>
         <view wx:elif="{{activeCategory === 'all' && group !== 'life'}}" class="group-head">
+          <fb-asset wx:if="{{luluTheme}}" class="lulu-token" src="{{luluTheme.icon}}" mode="aspectFit" fallback="" aria-hidden="true" />
           <text class="group-title">{{toolGroups[group].title}}</text>
         </view>
         <view wx:if="{{group !== 'search' || searchResults.length}}" class="discover-grid">
           <view wx:for="{{group === 'search' ? searchResults : toolGroups[group].items}}" wx:key="id" class="discover-grid-slot fb-snow-host {{item.id === 'holidays' ? 'holiday-slot' : ''}}">
             <view class="fb-snow-cap {{item.id === 'holidays' ? 'fb-snow-cap--wide-a' : index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
-            <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{compact: true, card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme}}" />
+            <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{compact: true, card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme, luluTheme, active, festivalMotion}}" />
             <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{compact: true, status: featureEntries.notebook}}" />
             <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{compact: true, status: featureEntries.giftLedger}}" />
             <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{compact: true, status: featureEntries.memes}}" />
             <template wx:elif="{{item.id === 'party'}}" is="discover-party" data="{{compact: true, status: featureEntries.party}}" />
+            <template wx:elif="{{item.id === 'fishing'}}" is="discover-fishing" data="{{compact: true, status: featureEntries.fishing}}" />
+            <template wx:elif="{{item.id === 'paws'}}" is="discover-paws" data="{{compact: true, status: featureEntries.paws}}" />
+            <template wx:elif="{{item.id === 'panda'}}" is="discover-panda" data="{{compact: true, status: featureEntries.panda}}" />
             <template wx:elif="{{item.id === 'zombie'}}" is="discover-zombie" data="{{compact: true, status: featureEntries.zombie}}" />
             <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{compact: true, status: featureEntries.gomoku}}" />
             <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{compact: true, status: featureEntries.xiangqi}}" />
+            <template wx:elif="{{item.icon}}" is="discover-media" data="{{item, status: featureEntries[item.id]}}" />
             <template wx:elif="{{item.id === 'threeCard'}}" is="discover-battle" data="{{compact: true, status: featureEntries.threeCard}}" />
             <template wx:elif="{{item.id === 'holdem'}}" is="discover-holdem" data="{{compact: true, status: featureEntries.holdem}}" />
             <template wx:elif="{{item.id === 'sichuan'}}" is="discover-sichuan" data="{{compact: true, status: featureEntries.sichuan}}" />

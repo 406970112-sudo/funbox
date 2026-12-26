@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady && tpl}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view wx:if="{{tplReady && tpl}}" class="ledger">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
   <block wx:else>
@@ -9,35 +9,55 @@
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'identity'}}">
         <view class="card profile{{region.skin}}">
-          <view class="flex identity"><template is="name" data="{{c:contact}}"/><button class="link" bindtap="edit">{{region.edit}}</button></view>
+          <view class="flex identity"><template is="name" data="{{c:contact}}"/><button class="link" bindtap="edit" hover-class="fb-tap-btn">{{region.edit}}</button></view>
           <template is="totals" data="{{sum:totals,cover:false}}"/>
-          <view wx:if="{{balance && totals.count}}" class="balance-strip">
-            <text class="balance-strip-text">{{balance.detailText}}</text>
-            <button wx:if="{{balance.status==='owe'}}" class="return-gift-btn" data-direction="out" data-amount="{{balance.suggestedReturn}}" bindtap="create" hover-class="fb-tap-btn">记回礼</button>
+          <view class="balance-strip flex between">
+            <text class="grow">{{balance.detailText}}</text>
+            <text>共 {{totals.count}} 笔</text>
+          </view>
+        </view>
+        <view class="card mark-row flex" bindtap="showMarks" hover-class="fb-tap-row" role="button">
+          <text class="grow strong">回礼标记</text>
+          <text wx:if="{{contact.markLabel}}" class="mark-tag mark-{{contact.mark}}">{{contact.markLabel}}</text>
+          <text wx:else class="sub">未标记</text>
+          <view class="arrow"></view>
+        </view>
+        <view class="sub mark-note">回礼由你标记，收送差额仅供参考。</view>
+      </block>
+      <block wx:elif="{{region.type === 'timeline'}}">
+        <view wx:if="{{!groups.length}}" class="fb-card list-empty">{{region.emptyText}}</view>
+        <view wx:for="{{groups}}" wx:key="year">
+          <view class="flex year-head">
+            <view class="flex"><text class="strong year">{{item.year}}年</text>{{item.totals.count}} 笔</view>
+            <view class="flex year-sums"><template is="subtotal" data="{{sum:item.totals}}"/></view>
+          </view>
+          <view class="fb-card ledger-list{{region.skin}}">
+            <view wx:for="{{item.rows}}" wx:key="id" wx:for-item="r" class="row flex" data-id="{{r.id}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-row" role="button" aria-label="{{r.reason + '，' + r.day + '，' + r.directionLabel + ' ' + r.amount}}">
+              <view class="direction {{r.received ? 'dir-in' : 'dir-out'}}" aria-hidden="true">{{r.received ? '↙' : '↗'}}</view>
+              <view class="grow"><view class="strong">{{r.reason}}</view><view class="sub">{{r.day}}</view></view>
+              <template is="amount" data="{{r}}"/><view class="arrow"></view>
+            </view>
           </view>
         </view>
       </block>
-      <block wx:elif="{{region.type === 'timeline'}}">
-        <view wx:if="{{groups.length}}" class="card timeline{{region.skin}}">
-          <block wx:for="{{groups}}" wx:key="year">
-            <text class="year">{{item.year}}年</text>
-            <view class="line">
-              <view wx:for="{{item.rows}}" wx:key="id" wx:for-item="r" class="row flex" data-id="{{r.id}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-row" role="button">
-                <view class="mark {{r.received?'':'sent'}}">{{r.received?'收':'送'}}</view>
-                <view class="grow"><view class="strong">{{r.reason}}</view><view class="sub">{{r.day}}</view></view>
-                <text class="value {{r.received?'income':'outgoing'}}">{{r.signed}}</text><view class="arrow"></view>
-              </view>
-            </view>
-          </block>
-        </view>
-        <view wx:else class="empty">{{region.emptyText}}</view>
-      </block>
       <block wx:elif="{{region.type === 'controls'}}">
         <view class="flex actions{{region.skin}}">
-          <button class="outline" data-direction="in" bindtap="create">{{region.received}}</button>
-          <button class="primary" data-direction="out" bindtap="create">{{region.sent}}</button>
+          <button class="outline" data-direction="in" bindtap="create" hover-class="fb-tap-btn">{{region.received === '记收礼' ? '收到一笔' : region.received}}</button>
+          <button class="primary" data-direction="out" bindtap="create" hover-class="fb-tap-btn">{{contact.mark === 'pending' ? '记回礼' : region.sent === '记送礼' ? '送出一笔' : region.sent}}</button>
         </view>
       </block>
     </block>
+    <view wx:if="{{sheet === 'mark'}}" class="mask" bindtap="closeSheet" catchtouchmove="noop">
+      <view class="sheet" catchtap="noop">
+        <view class="flex between heading">
+          回礼标记
+          <button class="icon-btn" bindtap="closeSheet" aria-label="关闭"><fb-asset class="icon close" src="patterns/ledger-close.png" fallback="" aria-hidden="true">×</fb-asset></button>
+        </view>
+        <view class="sub mark-help">只改变联系人标记，不会增减账目。</view>
+        <button wx:for="{{marks}}" wx:key="id" class="option-row mark-option {{contact.mark === item.id ? 'on' : ''}}" bindtap="setMark" data-mark="{{item.id}}" disabled="{{busy}}" hover-class="fb-tap-row" aria-label="{{item.label + '，' + item.hint + (contact.mark === item.id ? '，已选中' : '')}}">
+          <view class="grow">{{item.label}}<view class="sub">{{item.hint}}</view></view>
+        </button>
+      </view>
+    </view>
   </block>
 </view>

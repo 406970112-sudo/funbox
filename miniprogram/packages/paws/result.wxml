@@ -1,0 +1,37 @@
+<block wx:if="{{sheet === 'leave'}}">
+  <view class="heading">退出本局？</view>
+  <view class="hint">当前挑战的金币和层数将不会保存。</view>
+  <button class="action primary" bindtap="act" data-go="resume">{{region.resume}}</button>
+  <button class="action secondary" bindtap="act" data-go="leave">确认退出</button>
+</block>
+<block wx:else>
+  <view wx:if="{{sheet === 'finish' && (high || stats.level === 100)}}" class="confetti">
+    <view wx:for="{{[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]}}" wx:key="*this" style="left:{{item*37%100}}%;animation-delay:{{item%5/9}}s"/>
+  </view>
+  <view class="heading">{{sheet === 'pause'?'已暂停':stats.level === 100?'百层通关！':high?'刷新纪录！':'挑战结束'}}</view>
+  <view class="tally row">
+    <fb-asset class="medal" src="{{icons.cup}}">冠</fb-asset><text>{{stats.level}}</text>{{tpl.sections.play.floor}}
+  </view>
+  <view class="hint" wx:if="{{stats.reason}}">{{stats.reason}}</view>
+  <view class="row stats">
+    <view class="row"><fb-asset class="icon" src="{{icons.coin}}">币</fb-asset>{{stats.coins}}</view><view class="divider"/><view>用时 {{stats.time}}</view>
+  </view>
+  <view class="sub">最高{{tpl.sections.play.combo}} {{stats.maxCombo}}　正中 {{stats.perfect}}　{{sheet === 'pause'?'结算后入账':'余额 '+profile.wallet}}</view>
+  <button class="choice row tile" wx:if="{{sheet === 'pause'}}" bindtap="act" data-go="atlas">
+    <fb-asset class="thumbnail" src="{{icons['card'+scene]}}" mode="aspectFill"/><view class="grow">{{scenes[scene].name}}</view>换场景 <view class="chevron"/>
+  </button>
+  <button class="choice row tile" wx:elif="{{nextLook}}" style="background:{{nextLook.sky}}" bindtap="act" data-go="closet" data-id="{{nextLook.id}}">
+    <fb-asset class="badge" src="{{icons['mini'+nextLook.id]}}">喵</fb-asset>
+    <view class="grow">{{nextLook.name}}<view class="sub">{{nextLook.cost>profile.wallet?'还差 '+(nextLook.cost-profile.wallet)+' 枚金币':'可解锁'}}</view></view>
+    试穿 <view class="chevron"/>
+  </button>
+  <block wx:if="{{sheet === 'pause'}}">
+    <button class="action primary" bindtap="act" data-go="resume">{{region.resume}}</button>
+    <view class="pair row">
+      <button class="action secondary" bindtap="act" data-go="start">重新开始</button>
+      <button class="action secondary" bindtap="act" data-go="rules">查看玩法</button>
+    </view>
+  </block>
+  <button wx:else class="action primary" bindtap="act" data-go="start">{{region.again}}</button>
+  <button class="action secondary" bindtap="act" data-go="menu">{{region.home}}</button>
+</block>

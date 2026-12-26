@@ -36,12 +36,12 @@
     </view>
     <view wx:elif="{{region.type === 'products'}}" class="fb-card pane{{region.skin}}">
       <view class="heading">3　{{region.title}}</view>
-      <text>每款 10 积分或 ¥0.10</text>
-      <text class="admin-meta">仅勾选微信线上版本已发布的道具。鬼灭之刃仅限 50 积分兑换。</text>
+      <text>节日主题每款 ¥0.10</text>
+      <text class="admin-meta">仅勾选微信线上版本已发布的道具。下架或免费时暂停收款，恢复上架并设置积分价后自动恢复。</text>
       <block wx:if="{{verified && !editing}}">
         <view class="admin-split"><text>已选 {{count}} / {{items.length}}</text><button class="sub" bindtap="toggle" data-id="all">{{count ? '清空选择' : '选择全部'}}</button></view>
         <view class="admin-split product" wx:for="{{items}}" wx:key="theme" bindtap="toggle" data-id="{{item.theme}}" role="checkbox" aria-checked="{{item.selected}}">
-          <view>{{item.name}}<text class="admin-meta">{{item.id}}</text></view><text class="{{item.selected ? 'ok' : 'admin-muted'}}">{{item.selected ? '✓ 已选' : '未选'}}</text>
+          <view>{{item.name}}<text wx:if="{{item.listed === false}}" class="admin-meta"> · 已下架</text><text wx:elif="{{item.price === 0}}" class="admin-meta"> · 免费</text><text class="admin-meta">{{item.id}}</text></view><text class="{{item.selected ? 'ok' : 'admin-muted'}}">{{item.selected ? '✓ 已选' : '未选'}}</text>
         </view>
         <button class="main" disabled="{{busy || !dirty}}" bindtap="save">{{count ? '保存收款范围' : '暂停全部收款'}}</button>
       </block>

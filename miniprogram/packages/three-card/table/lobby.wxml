@@ -133,7 +133,7 @@
 <view class="lobby-seat-grid">
   <view wx:for="{{members}}" wx:key="id" class="lobby-seat-card {{item.i === me ? 'lobby-seat-self' : ''}}"
     aria-label="{{item.name}}{{chatReady && item.i !== me ? '，点击互动' : ''}}">
-    <view mark:prop="1" data-i="{{item.i}}" catchtap="openChatReactions" data-prop-seat="{{item.i}}" class="member-face prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}}">
+    <view mark:prop="1" data-i="{{item.i}}" catchtap="openChatReactions" catchlongpress="openChatReactions" data-prop-seat="{{item.i}}" class="member-face prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}}">
       <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
     </view>
     <view class="lobby-seat-copy">

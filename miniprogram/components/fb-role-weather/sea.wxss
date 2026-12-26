@@ -1,0 +1,78 @@
+/* Keep the six currents in the margins, even when the page scrolls. */
+.tide .lane { font-size: var(--size); margin-left: -.5em; animation-direction: reverse; }
+.grove .lane, .coin .lane { animation-direction: normal; }
+.tide .lane .drift { animation-name: bob; opacity: var(--alpha); }
+.tide .lane:nth-child(odd) .drift { animation-duration: 3.2s; }
+.tide .lane .grain {
+  position: relative; box-sizing: border-box; width: 1em; height: 1em;
+  border-radius: 50%; animation-name: shimmer; animation-duration: calc(var(--time) * .26);
+}
+.tide .grain::before, .tide .grain::after { content: ""; position: absolute; box-sizing: border-box; }
+@keyframes bob {
+  from { transform: translateX(-.19em) rotate(-12deg); }
+  to { transform: translateX(.19em) rotate(12deg); }
+}
+
+.bubble .grain, .bubble .grain::after {
+  border-radius: 50%; border: 1px solid #3ebde9; border-color: #46cbea #9084fb #fc91c2 #40bfe5;
+  background: radial-gradient(circle at 33% 21%, white 8%, transparent 14%),
+    radial-gradient(circle, #fff1 35%, #6ae7ff66 64%, white 72%);
+}
+.bubble .grain::after { width: 56%; height: 56%; left: 63%; top: 119%; }
+
+.jelly .lane .grain {
+  height: .65em; border-radius: 50% 50% 35% 35% / 80% 80% 22% 22%;
+  background: radial-gradient(circle at 30% 34%, white 6%, transparent 14%), linear-gradient(#ffb9dc, #fb418c);
+  border: 1px solid #ec519d; animation-name: pulse-bell;
+}
+.jelly .grain::after {
+  left: 44%; top: 100%; width: .1em; height: .45em; border-radius: 50%; background: #db4eaa;
+  box-shadow: -.26em -.08em #fc70a8, .26em -.08em #fc70a8; transform: skew(-10deg);
+}
+@keyframes pulse-bell {
+  0%, 50%, 100% { transform: scale(.94,1.08); }
+  25%, 75% { transform: scale(1.07,.91); }
+}
+
+.note .grain::after {
+  content: "♫"; line-height: 1; color: #62ffe3; font-weight: bold;
+  text-shadow: 0 0 .35em #76ccff;
+}
+.note .lane:nth-child(odd) .grain::after { content: "♪"; color: #d6c9ff; }
+.note .grain::before, .curl .grain::before {
+  top: .85em; left: .4em; width: .2em; height: 2em;
+  background: linear-gradient(90deg,#38cbd6, #9180fc, #ff85c7);
+  border-radius: 50%; opacity: .54; transform: rotate(6deg);
+}
+.curl .lane .grain {
+  border: .13em solid; border-color: #5cd4da #906bee #fc79b7 #ffbf68;
+  box-shadow: 0 0 .26em #d39afc; transform: rotate(-12deg);
+}
+.curl .grain::after {
+  inset: .1em; border-radius: 50%; border: .12em solid #ac72f6;
+  border-right-color: transparent; border-bottom-color: #fc79b7;
+}
+
+.grove .lane .grain {
+  border-radius: 95% 8%; background: linear-gradient(45deg, #67bb42 43%, #effb88 48%, #8aba31 55%, #dced5f);
+  animation-name: tumble;
+}
+.grove .lane:nth-child(even) .grain {
+  width: .82em; border-radius: 50% 50% 80% 80%;
+  background: linear-gradient(90deg,#ca6720, #ffd266, #d47526);
+}
+.grove .lane:nth-child(even) .grain::after {
+  width: 110%; left: -5%; height: 40%; border-radius: 55% 55% 24% 24%;
+  background: linear-gradient(#d38740, #874222);
+}
+
+.coin .lane .grain {
+  border: 1px solid #fff396; box-shadow: 0 0 .25em #ff9d30, inset 0 0 0 .1em #ed8c18;
+  background: linear-gradient(135deg,#fffbc3, #ffdf48, #ff9618); animation-name: coin-turn;
+}
+.coin .grain::after {
+  content: "$"; inset: 0; font-size: .66em; color: #c46a07; text-align: center;
+  font-weight: bold; line-height: 1.34; text-shadow: 0 1px #fff8bd;
+}
+@keyframes coin-turn { 50% { transform: scaleX(.16); } }
+@media (prefers-reduced-motion: reduce) { .tide { display: none; } }

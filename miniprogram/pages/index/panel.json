@@ -1,11 +1,10 @@
 {
   "component": true,
   "usingComponents": {
+    "fb-ninja-effects": "/components/fb-ninja-effects/index",
     "fb-share-rewards": "/components/share-rewards/index",
     "fb-add-guide": "/components/add-guide/index",
-    "fb-role-hd": "/packages/admin/role-art/index"
-  },
-  "componentPlaceholder": {
-    "fb-role-hd": "view"
+    "fb-lulu-weather": "/components/fb-lulu-weather/index",
+    "fb-lulu-scene": "/components/fb-lulu-scene/index"
   }
 }

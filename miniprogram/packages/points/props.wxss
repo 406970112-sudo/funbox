@@ -1,0 +1,130 @@
+/* 互动道具及其积分明细。主题商品和积分任务保留原有样式。 */
+.store.prop-store,.prop-detail,.paper.ledger {
+  --store-bg:#f1f6ff;--store-ink:#122747;--store-blue:#214cae;--store-label:#486287;
+  --store-card:0 1px 2px #17458308,0 4px 12px #1e5dad0a;
+  --store-button:linear-gradient(165deg,#478cff 0%,#255ff6 66%,#2454ec 100%);
+  --store-gutter:clamp(10px,3.65vw,16px);
+  color:var(--store-ink);font-variant-numeric:tabular-nums;box-sizing:border-box;
+}
+.store.prop-store,.prop-detail {
+  min-height:calc(100vh - env(safe-area-inset-bottom));
+  background:var(--store-bg);padding:0 var(--store-gutter) 18px;
+}
+.prop-store .store-bar {
+  position:sticky;top:0;z-index:3;margin:0 calc(-1 * var(--store-gutter));
+  padding:8px var(--store-gutter) 10px;background:var(--store-bg);
+}
+.prop-store .wallet {
+  height:60px;padding:0 clamp(12px,4vw,18px);border:0;border-radius:17px;gap:7px;
+  background:linear-gradient(112deg,#fff,#e7f1ff);
+  box-shadow:0 3px 10px #1f4c9810,inset 0 0 0 1px #d8e7ff;
+}
+.prop-store .wallet .points-icon { flex:none;width:25px;height:25px; }
+.prop-store .wallet .balance { color:#794905;font-size:25px;font-weight:730; }
+.prop-store .wallet .muted { font-size:13px;font-weight:500;color:#435f88; }
+.prop-store .owned-link { height:44px;min-height:0;color:#1d55dc;font-size:14px;font-weight:600;gap:6px; }
+.prop-store .owned-link .arrow { border-color:#215ee0;width:6px;height:6px;border-width:0 1.65px 1.65px 0; }
+.prop-store .filters { margin:10px 0 0;background:#dfebff;border-radius:13px;padding:3px; }
+.prop-store .filters text { line-height:36px;font-size:14px;font-weight:550;color:#50617e; }
+.prop-store .filters .on { font-weight:720;color:#2155c6; }
+.prop-store .filters .fb-spring-thumb {
+  width:calc((100% - 6px) / 3);top:3px;bottom:3px;left:3px;border-radius:10px;box-shadow:0 1px 5px #10234a1a;
+}
+.prop-store .prop-grid { gap:10px 9px; }
+.prop-store .prop-card {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;
+  padding:10px 4px;border:0;background:#fff;border-radius:16px;box-shadow:var(--store-card);
+  transition:transform .12s,background-color .12s;
+}
+.prop-store .prop-pressed { transform:scale(.975);background:#e8eef8; }
+.prop-card .prop-icon { display:block;font-size:clamp(56px,17.95vw,78px); }
+.prop-card .product-name { max-width:100%;font-size:14px;font-weight:680;line-height:20px;margin:6px 0 2px; }
+.prop-card .use-fee,.prop-detail .use-fee { font-weight:620;color:var(--store-blue);font-size:13.5px;line-height:19px;white-space:nowrap; }
+.prop-card .no-fee,.prop-detail .no-fee { color:#00735c; }
+.prop-card .status-line {
+  display:flex;gap:5px;align-items:center;justify-content:center;font-size:11.5px;line-height:20px;
+  margin-top:4px;padding:0 7px;border-radius:7px;color:#146752;background:#e6f7f1;font-weight:550;white-space:nowrap;
+}
+.prop-card .requires-unlock { color:#81500b;background:#fff3d7; }
+.prop-card .unavailable { color:var(--store-label);background:#eff2f6; }
+.prop-card .cost-lock { position:relative;width:8px;height:6px;border:1.1px solid currentColor;border-radius:2px;margin-top:3px; }
+.prop-card .cost-lock::before {
+  content:"";position:absolute;width:4px;height:4px;top:-5px;left:1px;
+  border:1.1px solid currentColor;border-radius:5px 5px 0 0;border-bottom:none;
+}
+.prop-store .owned-heading { margin:0;padding:19px 2px 15px;gap:10px; }
+.prop-store .owned-heading .section-title { font-size:17px;font-weight:680; }
+.prop-store .owned-heading .muted { font-size:13px;margin:0; }
+.prop-store .owned-empty {
+  display:flex;align-items:center;flex-direction:column;gap:16px;padding:15vh 0;font-size:15px;color:var(--store-label);
+}
+.owned-empty .points-icon { width:86px;height:86px; }
+.owned-empty button { font-size:14px;color:white;line-height:44px;background:var(--store-button);padding:0 21px;border-radius:13px;font-weight:630; }
+
+/* 详情的静态图与现有试看画布使用同一块区域。 */
+.prop-detail { display:flex;flex-direction:column;text-align:center;padding-top:10px;padding-bottom:0; }
+.prop-detail .detail-hero,.prop-detail .detail-prices,.paper.ledger {
+  background:#fff;box-shadow:var(--store-card);border-radius:19px;
+}
+.prop-detail .detail-hero { padding-bottom:16px;position:relative;overflow:hidden; }
+.prop-detail .prop-demo {
+  height:clamp(146px,25vh,205px);display:flex;align-items:center;justify-content:center;
+  font-size:clamp(110px,20vh,164px);line-height:1;margin-bottom:12px;
+  background:radial-gradient(ellipse at 50% 55%,#fff 8%,#edf5ff 62%,#daeaff);
+}
+.prop-detail .prop-film { display:block;overflow:hidden;width:100%;height:100%; }
+.prop-detail .prop-title { font-size:21px;font-weight:710;line-height:30px; }
+.prop-detail .prop-line { margin:4px 0 14px;padding:0 12px;color:var(--store-label);font-size:14px;line-height:20px; }
+.prop-detail .cta.trial {
+  margin:0 auto;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:620;
+  background:#e7f0ff;color:#2354c9;font-size:14px;line-height:44px;
+  border-radius:22px;width:fit-content;min-width:166px;padding:0 17px;
+}
+.prop-detail .cta.trial[disabled] { background:#e0f6f0;color:#126050;opacity:1; }
+.prop-detail .play-mark { width:0;height:0;border:solid transparent;border-width:6.5px 0 6.5px 11px;border-left-color:currentColor; }
+.prop-detail .detail-prices { margin-top:12px;padding:7px 18px; }
+.prop-detail .price-line,.prop-detail .balance-line { display:flex;justify-content:space-between;align-items:center;gap:6px; }
+.prop-detail .price-line { line-height:38px;font-size:14px;color:#344968; }
+.prop-detail .price-value { font-size:16px;font-weight:680;color:#865106; }
+.prop-detail .available { color:#146752;font-size:14px; }
+.prop-detail .use-fee { font-size:17px;font-weight:660; }
+.prop-detail .balance-line { line-height:38px;margin-top:5px;border-top:1px solid #e1e7f0;color:var(--store-label);font-size:13px; }
+.prop-detail .balance-line text:last-child { font-weight:600; }
+.prop-detail .balance-short { color:#a2451b; }
+.prop-detail .use-guide { margin:15px auto 19px;color:#40516d;font-size:13px;line-height:21px; }
+.prop-detail .games { margin:2px 0 0;font-size:12px;color:var(--store-label); }
+.prop-detail .detail-dock { margin-top:auto;padding:8px 0; }
+.detail-dock .cta {
+  width:100%;margin:0;background:var(--store-button);border-radius:15px;color:#fff;
+  box-shadow:0 3px 7px #235df22c;font-size:16px;font-weight:640;line-height:50px;
+}
+.prop-detail .dock-note { font-size:12px;line-height:18px;margin-top:8px;color:var(--store-label); }
+.paper.ledger { margin:12px 14px;padding:18px; }
+.ledger .balance { font-size:23px;font-weight:730;letter-spacing:-.35px; }
+.paper.ledger .muted { color:var(--store-label); }
+.ledger .ledger-caption { font-size:13px;margin:5px 0 12px; }
+.ledger .record { font-size:15px;padding:14px 0;border-color:#e1e7f0; }
+.ledger .record .muted { font-size:12px;margin-top:5px; }
+@media (max-width:359px) {
+  .prop-store .wallet { height:54px;gap:5px; }
+  .prop-store .wallet .balance { font-size:22px; }
+  .prop-store .filters text { font-size:13px; }
+  .prop-store .prop-grid { gap:7px; }
+  .prop-store .prop-card { padding:8px 2px;border-radius:14px; }
+  .prop-card .product-name { font-size:13px; }
+  .prop-card .use-fee { font-size:13px; }
+  .prop-card .status-line { font-size:11px;padding:0 4px;gap:4px; }
+  .prop-detail .detail-prices { padding:6px 13px; }
+  .prop-detail .balance-line { font-size:12px; }
+  .prop-detail .games { font-size:11px;letter-spacing:-.2px; }
+}
+@media (max-height:635px) {
+  .prop-detail .prop-demo { height:128px;font-size:108px;margin-bottom:6px; }
+  .prop-detail .prop-title { line-height:24px;font-size:19px; }
+  .prop-detail .prop-line { margin:3px 0 8px; }
+  .prop-detail .detail-hero { padding-bottom:12px; }
+  .prop-detail .price-line,.prop-detail .balance-line { line-height:32px; }
+  .prop-detail .use-guide { margin:10px auto 6px; }
+  .prop-detail .detail-dock { padding:5px 0 8px; }
+  .detail-dock .cta { line-height:46px; }
+}

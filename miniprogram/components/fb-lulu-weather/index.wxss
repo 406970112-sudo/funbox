@@ -1,0 +1,130 @@
+:host, .field, .lane, .mote, .accent { pointer-events: none; }
+.field {
+  position: absolute; top: 0; left: 0; right: 0; bottom: calc(108rpx + env(safe-area-inset-bottom));
+  overflow: hidden; --rim: #ffac58; --shine: #ffe3a6;
+}
+.compact {
+  bottom: 0; left: 41%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%);
+}
+.surf { --rim: #17b9d7; --shine: #8ef7ff; }
+.dream { --shine: #ffde79; }
+.sweet { --shine: #ffbdbe; }
+.lane {
+  position: absolute; top: 0; width: var(--size); height: 100%;
+  animation: ll-rise var(--time) linear var(--offset) infinite;
+}
+.mote {
+  display: block; position: relative; box-sizing: border-box;
+  width: var(--size); height: var(--size); opacity: var(--alpha);
+  animation: ll-drift 3.2s ease-in-out var(--offset) infinite alternate;
+}
+.lane:nth-child(odd) .mote { animation-direction: alternate-reverse; animation-duration: 2.3s; }
+.sakura .lane { animation-direction: reverse; }
+.dream .lane {
+  top: var(--alt); height: var(--size); animation-name: ll-twinkle;
+  animation-duration: calc(var(--time) * .45);
+}
+.bubble {
+  border: 1px solid var(--rim); border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, white 8%, transparent 14%),
+    radial-gradient(circle at 68% 72%, white 5%, transparent 11%),
+    radial-gradient(circle, transparent 42%, var(--shine) 65%, white 70%);
+}
+.leaf, .petal, .drop { border-radius: 90% 8% 90% 28%; }
+.leaf { background: linear-gradient(45deg,#79af58 43%,#deed76 50%,#7cb349 60%); }
+.petal {
+  background: radial-gradient(ellipse at 30% 25%,#fff6dc,#ffb2c6 46%,#fa6793);
+  border-radius: 74% 42% 78% 8%; animation-name: ll-petal;
+}
+.drop {
+  border-radius: 60% 7% 60% 60%;
+  background: radial-gradient(circle at 32% 42%,#fff 6%,#77ecff 12%,#03aace 65%);
+}
+.shell {
+  background: repeating-conic-gradient(from 0deg at 50% 91%,#ff9263,#fff5de 8deg,#ff9263 16deg);
+  border-radius: 48% 48% 70% 70% / 44% 44% 76% 76%;
+}
+.starfish {
+  clip-path: polygon(50% 0,63% 34%,100% 38%,69% 60%,80% 96%,50% 74%,20% 96%,31% 60%,0 38%,37% 34%);
+  background: radial-gradient(circle,#ffda92,#ff7620);
+}
+.glint, .violet {
+  border-radius: 50%;
+  background: radial-gradient(circle,white 12%,var(--shine) 26%,transparent 67%);
+}
+.violet { --shine: #d397ff; }
+.fallback { width: 100%; height: 100%; }
+.heart::before, .heart::after {
+  content: ""; position: absolute; top: 14%; width: 50%; height: 80%;
+  border-radius: 90% 90% 0 0;
+  background: linear-gradient(#ff9aab, #ff426b);
+}
+.heart::before { left: 50%; transform-origin: 0 100%; transform: rotate(-45deg); }
+.heart::after { left: 0; transform-origin: 100% 100%; transform: rotate(45deg); }
+.berry {
+  border-radius: 48% 48% 68% 68% / 36% 36% 85% 85%;
+  background: radial-gradient(circle,#ffe4b1 16%,transparent 19%) 0 0 / 33% 33%, linear-gradient(#ff8999,#e82a50);
+}
+.berry::before {
+  content: ""; position: absolute; top: -6%; left: 14%; width: 72%; height: 25%;
+  background: #8bb341; border-radius: 50% 20%;
+}
+.sugar, .candy { width: 38%; border-radius: 20rpx; background: linear-gradient(#ffe696,#ff8860); }
+.candy { background: linear-gradient(#fff1af,#78cbe6); }
+.accent { position: absolute; }
+.comet {
+  width: 100%; height: 100%; opacity: 0;
+  animation: ll-comet 4.7s linear -1s infinite;
+}
+.comet::before {
+  content: ""; position: absolute; width: 24%; height: 4rpx;
+  transform-origin: left; transform: rotate(-26deg); border-radius: 50%;
+  background: linear-gradient(90deg,#fffcdd,#fdd7a277,transparent);
+}
+.citrus .water {
+  left: 17%; top: 76%; width: 31%; height: 10%; border: 2rpx solid white;
+  border-radius: 50%; animation: ll-ripple 3.4s ease-out -1s infinite;
+}
+.citrus .echo { left: 63%; }
+.surf .water {
+  width: 135%; height: 38%; left: -12%; top: 78%; border-radius: 50%;
+  border-top: 3rpx solid #ffffffcf; background: #94f4ff66;
+  animation: ll-wave 3s ease-in-out infinite alternate;
+}
+.surf .echo { top: 88%; background: #eaffff88; }
+.field .echo { animation-delay: -2.7s; }
+.paused .lane, .paused .mote, .paused .accent { animation-play-state: paused; }
+@keyframes ll-rise {
+  0% { transform: translate3d(-50%,100%,0); opacity: 0; }
+  15%, 82% { opacity: 1; }
+  100% { transform: translate3d(-50%,-12%,0); opacity: 0; }
+}
+@keyframes ll-drift {
+  from { transform: translateX(-27%) rotate(-22deg); }
+  to { transform: translateX(27%) rotate(17deg); }
+}
+@keyframes ll-petal {
+  from { transform: translateX(-43%) rotate(0deg); }
+  50% { transform: translateX(4%) rotate(97deg) scaleX(.4); }
+  to { transform: translateX(52%) rotate(230deg); }
+}
+@keyframes ll-twinkle {
+  0%,100% { transform: translate(-50%,0) scale(.5); opacity: .18; }
+  50% { transform: translate(-50%,-28%) scale(1.04); opacity: 1; }
+}
+@keyframes ll-comet {
+  0% { transform: translate(102%,8%); opacity: 0; }
+  10% { opacity: .78; }
+  30%,100% { transform: translate(9%,51%); opacity: 0; }
+}
+@keyframes ll-ripple {
+  0% { transform: scale(.16); opacity: 0; }
+  38% { opacity: .84; }
+  100% { transform: scale(1.42) translateY(-36%); opacity: 0; }
+}
+@keyframes ll-wave {
+  from { transform: translateX(-5%) rotate(-3deg); }
+  to { transform: translateX(5%) rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) { .field { display: none; } }

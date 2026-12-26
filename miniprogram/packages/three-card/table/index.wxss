@@ -136,7 +136,7 @@ label + label {border-top:1rpx solid var(--line)}
   .battle:not(.motion-reduced) .invitation {animation:join-rise .3s ease-out}
   .battle:not(.motion-reduced) .wait-flash {animation:wait-appear .18s ease-out}
   .battle:not(.motion-reduced) .member-face {animation:seat-in .5s ease-out}
-  .battle:not(.motion-reduced) .member-face::after {content:"";position:absolute;inset:0;border-radius:50%;border:4rpx solid #6093ff;opacity:0;animation:join-wave .62s .2s ease-out}
+  .battle:not(.motion-reduced) .member-face::before {content:"";position:absolute;inset:0;border-radius:50%;border:4rpx solid #6093ff;opacity:0;animation:join-wave .62s .2s ease-out;pointer-events:none}
 }
 @keyframes join-rise {from {opacity:0;transform:translateY(24rpx)}}
 @keyframes wait-appear {from {opacity:0}}
@@ -294,6 +294,10 @@ label + label {border-top:1rpx solid var(--line)}
 .nameplate {gap:6rpx;position:relative}
 .nameplate text {overflow:hidden;max-width:92rpx;text-overflow:ellipsis}
 .nameplate image {width:24rpx;height:24rpx}
+.board .prop-name-focus {
+  color:#133b8d;background:#eaf4ff;
+  box-shadow:0 0 0 1px #fff,0 2px 6px #05205842;
+}
 .holding {position:relative;margin-top:6rpx}
 .fan {display:flex;justify-content:center}
 .card {width:var(--mini);height:calc(var(--mini) * 1.36);border-radius:12%;box-shadow:0 0 0 1rpx #fff,0 6rpx 16rpx #15337a33}
@@ -335,6 +339,16 @@ label + label {border-top:1rpx solid var(--line)}
 .board.prop-dense {--voice-bottom:var(--prop-y)}
 .board.prop-dense .chat-quick-trigger {bottom:var(--prop-trigger);height:var(--prop-size)}
 .board.prop-dense .chat-quick-label {height:var(--prop-size);width:51px}
+/* 常用和回敬在原操作栏上方，手牌只调整底边，保留翻牌/搓牌变换。 */
+.board.prop-raised .my-hand {bottom:calc(3% + 6px)}
+@media(max-height:625px){
+  .board.prop-raised .my-hand {bottom:calc(3% + 20px)}
+  .board.prop-raised:not(.prop-dense) {--voice-bottom:17px}
+}
+@media(max-height:530px){
+  .board.prop-raised .my-hand {bottom:calc(3% + 32px)}
+  .board.prop-raised:not(.prop-dense) {--voice-bottom:27px}
+}
 .dock {background:#fff;border-radius:42rpx 42rpx 0 0;padding:0 24rpx calc(18rpx + env(safe-area-inset-bottom));box-shadow:0 -8rpx 25rpx #21447712}
 .stats {height:10vh;font-size:min(3.5vw,2vh);text-align:center;font-weight:700}
 .stats>view {flex:1;min-width:0}

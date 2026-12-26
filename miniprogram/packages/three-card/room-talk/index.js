@@ -14,7 +14,7 @@ function project(state) {
     const identity = { name: p.name, id: seat + 1, seat, i: seat };
     if (squad) return { ...identity, sprite: p.src, spriteStyle: p.css };
     const image = resolveAvatarUrl(p.avatarUrl);
-    return { ...identity, photo: !!image, image, presetKey: seat ? "avatars/girl-braids.jpg" : "" };
+    return { ...identity, photo: !!image, image, presetKey: seat ? "avatars/girl-braids.jpg" : "icons/room-avatar.jpg" };
   });
   const myTurn = playing && !squad && turn === me;
   const statusText = !playing ? members.length < 2 ? "等待好友加入" :

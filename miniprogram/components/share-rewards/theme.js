@@ -1,3 +1,4 @@
+const { getLuluTheme } = require("../../utils/lulu-themes");
 const { getRoleTheme } = require("../../utils/role-themes");
 const { getFestival } = require("../../utils/festivals");
 
@@ -38,13 +39,16 @@ function contrast(source, surfaces, target, minimum) {
 function shareSkin(themeClass) {
   let id = (themeClass || "").replace(/^theme-/, "") || "default";
   if (cache.has(id)) return cache.get(id);
+  const lulu = getLuluTheme(id);
   const role = getRoleTheme(id);
   const colors = getFestival(id)?.colors;
-  if (!role && !colors && !Object.prototype.hasOwnProperty.call(baseThemes, id)) id = "default";
-  const [base, accent, glow, ink, card = white] = role
+  if (!lulu && !role && !colors && !Object.prototype.hasOwnProperty.call(baseThemes, id)) id = "default";
+  const [base, accent, glow, ink, card = white] = lulu
+    ? [lulu.paper, lulu.accent, lulu.base, lulu.ink, lulu.light ? white : "#303956"]
+    : role
     ? [role.base, role.accent, role.glow, role.ink, role.card]
     : colors ? [colors[5], colors[2], colors[3], colors[6]] : baseThemes[id];
-  const dark = role && !role.light;
+  const dark = lulu ? !lulu.light : role && !role.light;
   const target = dark ? white : "#050816";
   const cloud = colors ? colors[8] : mix(base, glow, dark ? .2 : .21);
   const start = mix(base, cloud, dark ? .28 : .4);
@@ -64,7 +68,12 @@ function shareSkin(themeClass) {
     shadow: dark ? "#00000035" : action + "29",
   };
   const style = Object.keys(vars).map(k => "--" + k + ":" + vars[k]).join(";");
-  const skin = { art: "share-rewards/" + id + ".png", style };
+  let art = "share-rewards/" + id + ".png";
+  if (role?.sea) art = "sea/" + role.key + "-share.png";
+  if (role?.jujutsu || role?.naruto) {
+    art = role.naruto && dark ? "share-rewards/role-rengoku.png" : "share-rewards/default.png";
+  }
+  const skin = lulu ? { art: lulu.backdrop, landscape: true, style } : { art, style };
   cache.set(id, skin);
   return skin;
 }

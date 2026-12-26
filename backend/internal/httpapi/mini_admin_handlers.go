@@ -22,6 +22,8 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	registerRewards(mux, api)
 	register("GET /api/v1/mini-admin/props", miniadmin.PropsManage, api.adminProps)
 	register("PUT /api/v1/mini-admin/props", miniadmin.PropsManage, api.adminProps)
+	register("GET /api/v1/mini-admin/themes", miniadmin.ThemesManage, api.adminThemes)
+	register("PUT /api/v1/mini-admin/themes", miniadmin.ThemesManage, api.adminThemes)
 	mux.HandleFunc("GET /api/v1/miniprogram/props/catalog", api.withOptionalAuth(api.withAPIPipeline(api.propCatalog)))
 	mux.HandleFunc("POST /api/v1/miniprogram/props/unlock", api.withAuth(api.withRateLimitedAPIPipeline("mini-points", api.unlockProp)))
 	register("POST /api/v1/mini-admin/xpay/generate", miniadmin.PaymentsManage, api.generatePushSettings)
@@ -182,6 +184,8 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 	type summaryPayload struct {
 		PropsEnabledCount   *int   `json:"propsEnabledCount,omitempty"`
 		PropsTotalCount     *int   `json:"propsTotalCount,omitempty"`
+		ThemesEnabledCount  *int   `json:"themesEnabledCount,omitempty"`
+		ThemesTotalCount    *int   `json:"themesTotalCount,omitempty"`
 		PaymentState        string `json:"paymentState,omitempty"`
 		ActiveProducts      *int   `json:"activeProducts,omitempty"`
 		PendingFeedback     *int   `json:"pendingFeedback,omitempty"`
@@ -194,6 +198,18 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 		GrantsTotal         *int   `json:"grantsTotal,omitempty"`
 	}
 	var summary summaryPayload
+	if has(miniadmin.ThemesManage) {
+		if cfg, err := s.authService.MiniAdmin().ThemeCatalog(r.Context()); err == nil {
+			count := 0
+			for _, item := range cfg.Items {
+				if item.Enabled {
+					count++
+				}
+			}
+			summary.ThemesEnabledCount = intPtr(count)
+			summary.ThemesTotalCount = intPtr(len(cfg.Items))
+		}
+	}
 	if has(miniadmin.PropsManage) {
 		if cfg, e := s.authService.MiniAdmin().PropConfig(r.Context()); e == nil {
 			count := 0
@@ -239,7 +255,7 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 		if err == nil {
 			count := 0
 			for _, product := range status.Products {
-				if product.Active {
+				if product.Active && product.Listed && product.Price > 0 {
 					count++
 				}
 			}
@@ -505,8 +521,14 @@ func (s *Server) handleMiniPublicTheme(w http.ResponseWriter, r *http.Request) {
 		writeMiniAdminError(w, err)
 		return
 	}
+	catalog, err := s.authService.MiniAdmin().ThemeCatalog(r.Context())
+	if err != nil {
+		writeMiniAdminError(w, err)
+		return
+	}
 	payload := map[string]any{
-		"theme": map[string]any{"defaultTheme": theme.DefaultTheme, "revision": theme.Revision},
+		"theme":        map[string]any{"defaultTheme": theme.DefaultTheme, "revision": theme.Revision},
+		"themeCatalog": catalog,
 	}
 	// Any member of the mini-program workbench can try themes locally.
 	// Publishing still requires features.manage. Never expose the publisher here.
@@ -606,6 +628,10 @@ func writeMiniAdminError(w http.ResponseWriter, err error) {
 		status, code = http.StatusConflict, "feature_changed"
 	case errors.Is(err, miniadmin.ErrThemeChanged):
 		status, code = http.StatusConflict, "theme_changed"
+	case errors.Is(err, miniadmin.ErrThemeConfig):
+		status, code = http.StatusBadRequest, "theme_config_invalid"
+	case errors.Is(err, miniadmin.ErrThemeConflict):
+		status, code = http.StatusConflict, "theme_config_changed"
 	}
 	writeJSON(w, status, map[string]any{"error": code})
 }

@@ -87,8 +87,20 @@ func TestBoardProps(t *testing.T) {
 			c.ReplyTo = first.Sequence
 			c.After = &next.Sequence
 			response, err := s.PropEvents(ctx, c, false, charge)
-			if err != nil || len(response.Props) != 1 || response.Props[0].ReplyTo != first.Sequence || response.Props[0].Target != 0 {
+			if err != nil || len(response.Props) != 1 || response.Props[0].ReplyTo != first.Sequence || response.Props[0].Target != 0 || response.Props[0].ReplyFrom != "rose" {
 				t.Fatal(response, err)
+			}
+			now = now.Add(5 * time.Second)
+			tea := testPropRequest(game, v.Code, "u:A")
+			tea.ID, tea.Request, tea.After = "gongfu", "tea", &response.Sequence
+			poured, err := s.PropEvents(ctx, tea, false, charge)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.ID, c.Request, c.ReplyTo, c.After = "tap", "thanks", poured.Sequence, &poured.Sequence
+			tap, err := s.PropEvents(ctx, c, false, charge)
+			if err != nil || len(tap.Props) != 1 || tap.Props[0].ReplyFrom != "gongfu" || tap.Props[0].Target != 0 {
+				t.Fatal(tap, err)
 			}
 			after, _, err := run(ctx, "u:A", GomokuCommand{Action: "sync", Code: v.Code})
 			if err != nil || v.IdleUntil != after.IdleUntil || v.StartedAt != after.StartedAt || v.Version != after.Version {
@@ -153,6 +165,9 @@ func TestPropResponsePairs(t *testing.T) {
 	for from, to := range map[string]string{
 		"egg": "tomato", "bomb": "shield", "rose": "heart", "cheers": "cheers",
 		"chicken": "cage", "slipper": "pan", "storm": "umbrella", "splash": "ice",
+		"award": "director", "bowl": "leg", "wash": "clothes", "wind": "umbrella",
+		"wall": "ladder", "apprentice": "seal", "match": "extinguisher",
+		"hotpot": "cheers", "rod": "fish", "gongfu": "tap",
 	} {
 		t.Run(from, func(t *testing.T) {
 			ctx := context.Background()
@@ -174,7 +189,7 @@ func TestPropResponsePairs(t *testing.T) {
 			r.ReplyTo = sent.Sequence
 			r.Actor = "B"
 			r.ID = to
-			if to == "heart" {
+			if to == "heart" || to == "director" || to == "tap" {
 				r.Price = &zero
 			}
 			reject := func(c PropRequest) {
@@ -196,7 +211,7 @@ func TestPropResponsePairs(t *testing.T) {
 				t.Fatal("charged on rejection", count)
 			}
 			out, err := g.s.PropEvents(ctx, r, false, pay)
-			if err != nil || len(out.Messages) != 1 || out.Messages[0].ReplyTo != sent.Sequence || out.Messages[0].PropID != to {
+			if err != nil || len(out.Messages) != 1 || out.Messages[0].ReplyTo != sent.Sequence || out.Messages[0].PropID != to || out.Messages[0].ReplyFrom != from {
 				t.Fatal(out, err)
 			}
 			replay, err := g.s.PropEvents(ctx, r, false, pay)
@@ -215,4 +230,71 @@ func TestPropResponsePairs(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHoldemTeaStickerReply(t *testing.T) {
+	h, _ := walletTable(t, 2)
+	v := h.act("A", "start")
+	zero, one := 0, 1
+	var after int64
+	reply := testPropRequest("holdem", v.RoomID, "u:B")
+	reply.ID, reply.Epoch, reply.Target, reply.Price, reply.After = "tap", v.VoiceEpoch, &zero, &zero, &after
+	for _, msg := range []struct {
+		sticker int
+		target  *int
+	}{
+		{7, nil}, // a public sticker is not a directed gift
+		{19, &one},
+		{7, &one},
+	} {
+		h.now += 800
+		chat := h.command("chat")
+		chat.Sticker, chat.ChatTarget, chat.ChatAfter = msg.sticker, msg.target, &after
+		messages := h.run("A", chat).Messages
+		if len(messages) != 1 {
+			t.Fatal(messages)
+		}
+		after = messages[0].ID
+		reply.ReplyTo = after
+		out, err := h.sendMatchProp(reply)
+		if msg.target == nil || msg.sticker != 7 {
+			if !errors.Is(err, ErrPropReply) {
+				t.Fatal(msg, out, err)
+			}
+			continue
+		}
+		if err != nil || out.Charged != 0 || out.RoomVersion != v.Version || len(out.Messages) != 1 || out.Messages[0].ReplyFrom != "tea" || out.Messages[0].ReplyTo != after {
+			t.Fatal(out, err)
+		}
+	}
+	h.count("mini_match_prop_uses", 0)
+}
+
+func TestNewMatchPropPairs(t *testing.T) {
+	sendPair := func(h *holdemTestTable, v BattleView, from, to string, sichuan bool) {
+		t.Helper()
+		c := testPropRequest("battle", v.Code, "u:A")
+		c.Epoch, c.ID, c.Sichuan, c.Sangong = v.VoiceEpoch, from, sichuan, !sichuan
+		sent, err := h.sendMatchProp(c)
+		if err != nil || sent.Charged != 1 || sent.RoomVersion != v.Version+1 {
+			t.Fatal(sent, err)
+		}
+		zero := 0
+		c.Actor, c.ID, c.Request, c.Target = "u:B", to, "counter", &zero
+		c.After, c.ReplyTo = &sent.Sequence, sent.Sequence
+		reply, err := h.sendMatchProp(c)
+		if err != nil || reply.Charged != 1 || len(reply.Messages) != 1 || reply.Messages[0].ReplyFrom != from || reply.RoomVersion != v.Version+2 {
+			t.Fatal(reply, err)
+		}
+		replay, err := h.sendMatchProp(c)
+		if err != nil || !replay.Replay || replay.Charged != 0 || replay.Balance != reply.Balance {
+			t.Fatal(replay, err)
+		}
+		h.count("mini_match_prop_uses", 2)
+	}
+	sg := newSangongFixture(t, 3, true)
+	sg.bet("B", 9) // Free some of the dealer's reserved points.
+	sendPair(sg.holdemTestTable, sg.v, "wash", "clothes", false)
+	sc := startSichuanRoom(t, true)
+	sendPair(sc.holdemTestTable, sc.view, "match", "extinguisher", true)
 }

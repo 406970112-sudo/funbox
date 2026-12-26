@@ -16,7 +16,7 @@ const { TableVoice } = require("../table/voice");
 const { SangongAudio } = require("./audio");
 const { emptyMatch } = require("../shared/points-match");
 const { lobbyInvite, needsOpenEntry } = require("../shared/table-tools");
-const { timerFields } = require("./view");
+const { faceCards, timerFields } = require("./view");
 const { initialRates } = require("./multipliers");
 
 const password = () => String(100000 + Math.floor(Math.random() * 900000));
@@ -74,6 +74,11 @@ const empty = {
   stakes: [],
   dealFx: null,
   showcase: null,
+  compare: null,
+  dealerFlight: "",
+  summary: null,
+  peek: null,
+  privateKind: "",
   needsBet: false,
   canReveal: false,
   dealing: false,
@@ -121,6 +126,7 @@ const sessionMethods = {
       "tools",
       "icons",
       "dealer",
+      "look",
       "champion",
       "chat",
       "chatShock",
@@ -190,7 +196,12 @@ const sessionMethods = {
     this.unbind?.();
     this.unbindArt?.();
     clearInterval(this.clock);
-    this.setData({ online: false, busy: false, moreOpen: false, voicePanel: false });
+    // 牌扇和私牌同时收起，避免切回前台、同步完成前闪出整手牌。
+    const cover = this.data.peeked && !this.data.mine?.seen ? { "mine.cards": faceCards(null) } : {};
+    this.setData({
+      online: false, busy: false, moreOpen: false, voicePanel: false,
+      peek: null, peeked: false, peekLoading: false, privateKind: "", ...cover,
+    });
   },
   onUnload() {
     this.onHide();
@@ -237,7 +248,7 @@ const sessionMethods = {
     }
     if (this.data.dealing && !this.playingDeal && now >= r.hand?.sangong.revealAt) this.finishDeal();
     if (r.hand && !this.data.dealing && !this.data.showcase) {
-      if (this.revealIds?.size || this.resultDue) this.flushReveals();
+      if (this.revealIds?.size) this.flushReveals();
       if (!this.data.needsBet && !this.data.canReveal) this.chat.guideTick();
     }
     this.updateProps();
@@ -383,7 +394,6 @@ const sessionMethods = {
     this.releaseCode();
     this.room = this.link = this.pending = this.matchFields = this.editingConfig = null;
     this.matchSettings = this.matchRecords = null;
-    this.resultDue = false;
     this.resuming = this.syncing = this.dirty = this.forceRefresh = false;
     this.setData({ ...empty, ...this.resetTableChat() });
   },

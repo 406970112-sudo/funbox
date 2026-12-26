@@ -1,7 +1,7 @@
 @import "../../templates/entry-state.wxss";
 
 .profile-page {
-  height: 100vh;
+  height: calc(100vh - var(--theme-trial-height, 0rpx));
   color: var(--fb-ink);
   background:
     linear-gradient(180deg, #f5f7fa 32rpx, rgba(245,247,250,0) 192rpx),
@@ -9,6 +9,8 @@
     var(--fb-canvas);
 }
 .profile-scroll { height: 100%; }
+.profile-page.profile-preview { height: auto; min-height: 100vh; }
+.profile-preview .profile-scroll { height: auto; }
 .profile-content { box-sizing: border-box; padding: 20rpx 30rpx calc(134rpx + env(safe-area-inset-bottom)); }
 .profile-hero { margin-bottom: 27rpx; }
 .brand-group { display: flex; align-items: center; gap: 12rpx; }
@@ -349,10 +351,33 @@
 }
 .role-skin .identity-area { background: #141522; }
 .role-skin .identity-area .identity-card, .role-skin .identity-area .guest-card { background: transparent; }
+/* Keep the face between account copy and the right-side action in both states. */
+.jujutsu-profile .role-portrait {
+  left: -6.4%;
+  width: 97%;
+  height: 104%;
+  -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, #000 80%, transparent);
+}
+.theme-role-megumi .jujutsu-profile .role-portrait { left: -7.5%; }
+.theme-role-nobara .jujutsu-profile .role-portrait { left: -4.2%; }
+.role-skin .jujutsu-profile .identity-card, .role-skin .jujutsu-profile .guest-card {
+  background: linear-gradient(90deg, rgba(7,8,21,.75) 2%, rgba(9,9,24,.51) 43%, transparent 66%);
+}
+.jujutsu-profile .guest-desc { text-shadow: 0 2rpx 4rpx #090a10, 0 0 10rpx #090a10; }
+.jujutsu-profile .identity-copy { max-width: 32%; }
+.jujutsu-profile .identity-edit-chip { padding: 12rpx 14rpx; }
 .role-skin .points-row { border-color: var(--role-edge); }
 .role-skin .fb-tap-row { background: var(--role-tint) !important; }
 .role-skin .service-list .role-mark { right: 32%; bottom: -18rpx; opacity: .075; }
 .role-skin .entry-ghost { background: var(--role-card); }
+.sea-skin .identity-card, .sea-skin .guest-card { padding-left: 29rpx; padding-right: 24rpx; gap: 17rpx; }
+.sea-skin .identity-area .identity-copy { max-width: 30%; }
+.sea-skin .identity-meta { font-size: 23rpx; letter-spacing: 0; }
+.sea-skin .identity-edit-chip { padding: 12rpx 16rpx; background: rgba(5,24,52,.72); }
+.sea-skin .guest-identity { gap: 14rpx; max-width: 50%; }
+.sea-skin .guest-identity .avatar { border-radius: 50%; }
+.sea-skin .guest-desc { width: 5.5em; max-width: 100%; line-height: 1.35; }
 @media (max-width: 350px) {
   .profile-content { padding-left: 22rpx; padding-right: 22rpx; }
   .avatar { width: 102rpx; height: 102rpx; }

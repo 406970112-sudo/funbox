@@ -7,14 +7,14 @@
 </template>
 <template name="kind">
   <view class="kind-icon">
-    <image wx:if="{{kind === 'mahjong'}}" class="kind-single" src="/packages/meetups/assets/mahjong.png" mode="aspectFit" />
-    <image wx:elif="{{kind === 'meal'}}" class="kind-single" src="/packages/meetups/assets/meal.png" mode="aspectFit" />
-    <image wx:elif="{{kind === 'sport'}}" class="kind-single" src="/packages/meetups/assets/sport.png" mode="aspectFit" />
-    <fb-asset wx:elif="{{kind === 'board'}}" class="kind-single" src="illustrations/party-entry.png" mode="aspectFit" />
-    <fb-asset wx:else class="kind-single" src="illustrations/meetup-entry.png" mode="aspectFit" />
+    <fb-asset wx:if="{{kind === 'mahjong'}}" class="kind-single" src="meetups/mahjong.png" mode="aspectFit" fallback=""><text class="kind-label">麻</text></fb-asset>
+    <fb-asset wx:elif="{{kind === 'meal'}}" class="kind-single" src="meetups/meal.png" mode="aspectFit" fallback=""><text class="kind-label">餐</text></fb-asset>
+    <fb-asset wx:elif="{{kind === 'sport'}}" class="kind-single" src="meetups/sport.png" mode="aspectFit" fallback=""><text class="kind-label">动</text></fb-asset>
+    <fb-asset wx:elif="{{kind === 'board'}}" class="kind-single" src="illustrations/party-entry.png" mode="aspectFit" fallback=""><text class="kind-label">玩</text></fb-asset>
+    <fb-asset wx:else class="kind-single" src="illustrations/meetup-entry.png" mode="aspectFit" fallback=""><text class="kind-label">聚</text></fb-asset>
   </view>
 </template>
 <template name="meetup-scenery">
-  <image wx:if="{{isWinter}}" class="scenery" src="/packages/meetups/assets/winter.jpg" mode="aspectFill" />
-  <image wx:else class="scenery" src="/packages/meetups/assets/sunny.jpg" mode="aspectFill" />
+  <fb-asset wx:if="{{isWinter}}" class="scenery" src="meetups/winter.jpg" mode="aspectFill" fallback="" />
+  <fb-asset wx:else class="scenery" src="meetups/sunny.jpg" mode="aspectFill" fallback="" />
 </template>

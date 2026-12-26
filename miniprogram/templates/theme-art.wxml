@@ -1,6 +1,7 @@
 <template name="theme-art">
-  <image wx:if="{{item.isRole}}" class="theme-art role-thumb" src="{{item.src}}" mode="aspectFill" aria-hidden="true" />
-  <image wx:elif="{{item.src}}" class="theme-art portrait" src="{{item.src}}" mode="aspectFit" aria-hidden="true" />
+  <fb-asset wx:if="{{item.sea}}" class="theme-art sea-thumb" src="{{item.src}}" mode="aspectFill" aria-hidden="true" fallback="" />
+  <fb-asset wx:elif="{{item.isRole}}" class="theme-art role-thumb" src="{{item.src}}" mode="aspectFill" aria-hidden="true" fallback="" />
+  <fb-asset wx:elif="{{item.src}}" class="theme-art portrait" src="{{item.src}}" mode="aspectFit" aria-hidden="true" fallback="" />
   <view wx:elif="{{item.id === 'new-year'}}" class="theme-art tile-stage--new-year" aria-hidden="true">
     <view class="stage-ram"></view>
   </view>

@@ -13,7 +13,33 @@ const {sin,cos}=Math
 const arc=(a,b,u,h)=>shift(middle(a,b,u),0,-4*h*u*(1-u))
 const palette={spark:['#fffdd5','#ffbc24','#ff7334'],party:['#ff6688','#ffcf3e','#52def5','#d49bff','#fff'],water:['#dafaff','#59cbff','#38a9ff'],red:['#fc4420','#e9201c','#fe7547']}
 
-const { item, atlas } = require("../../../utils/table-props");
+const { ids, item, atlas } = require("../../../utils/table-props");
+// 移动、裁切、重绘同一件道具时只取图集元数据，避免每帧反复生成入口样式。
+const art = new Map(ids.map(id=>{
+  const {name,art:n}=item(id)
+  return [id,{name,n}]
+}))
+const sheet = n=>'table-props/'+atlas(n)+'.png'
+const auxiliary = ['安全帽','金币','火苗','花衫','小鱼','砖块','海绵','钞票','衣夹']
+
+// 开场就并行请求这一幕要用的主图及晚些才出现的部件，不等待下载、不预热无关图集。
+const parts = {
+  wash:[93], extinguisher:[89], magnet:[88], counter:[94], rod:[91], bricks:[87], clothes:[90], chili:[89],
+  match:[art.get('crackers').n]
+}
+const pairParts = { wash:[90], wall:[87,art.get('bow').n], match:[89] }
+function pendingLabel(action,picture){
+  const combo=typeof action!=='string'
+  const id=combo?action.from:action
+  const first=art.get(id)
+  if(combo?action.id<8:first.n<60)return ''
+  const units=combo?pairParts[id]:parts[id]
+  let ready=!!picture(sheet(first.n))
+  if(combo&&!picture(sheet(art.get(action.to).n)))ready=false
+  if(units)for(const n of units)if(!picture(sheet(n)))ready=false
+  if(ready)return ''
+  return combo?action.name:first.name
+}
 function brush(g,t,picture,people){
   function group(p,angle,fn,scale=1,sy=scale){
     g.save()
@@ -74,18 +100,19 @@ function brush(g,t,picture,people){
   function sprite(id,p,size,angle=0,options={}){
     if(size<.1)return
     const {flip=false,crop,pose=2}=options
-    const n=typeof id==='number'?id:item(id).art
-    const i=n<48?n%12:n<56?n-48:4*(n-56)+pose
-    const img=picture('table-props/'+atlas(n)+'.png')
+    const n=typeof id==='number'?id:art.get(id).n
+    const grid=n<48||n>=60
+    const i=grid?n%12:n<56?n-48:4*(n-56)+pose
+    const img=picture(sheet(n))
     group(p,angle,()=>{
       if(!img){
         rectAt(pt(0,0),size*.85,size*.51,8,'#f4faff','#689bef')
-        textAt(item(id).name||['炒蛋','爱心','鸡笼','狐狸','牛角','爆炸','小鸡'][n-41]||'互动',pt(0,0),size*.16,'#2755ae',null)
+        textAt(art.get(id)?.name||auxiliary[n-87]||['炒蛋','爱心','鸡笼','狐狸','牛角','爆炸','小鸡'][n-41]||'互动',pt(0,0),size*.16,'#2755ae',null)
         return
       }
       if(flip)g.scale(-1,1)
-      const w=img.width/4,h=img.height/(n<48?3:n<56?2:4)
-      const [x,y,dx,dy]=crop||(n===21||n===30?[.035,.02,.93,.96]:[0,0,1,1])
+      const w=img.width/4,h=img.height/(grid?3:n<56?2:4)
+      const [x,y,dx,dy]=crop||(n===21||n===30?[.035,.02,.93,.96]:n===69?[0,0,.96,1]:[0,0,1,1])
       g.drawImage(img,(i%4+x)*w,(Math.floor(i/4)+y)*h,w*dx,h*dy,(x-.5)*size,(y-.5)*size,dx*size,dy*size)
     })
   }
@@ -168,4 +195,4 @@ function brush(g,t,picture,people){
   return {g,t,group,fade,oval,rectAt,path,textAt,sprite,halo,star,shine,hearts,spray,vapor,avatar}
 }
 
-module.exports = {brush,pt,shift,mix,middle,clamp,progress,ease,smooth,tau,sin,cos,arc,palette}
+module.exports = {brush,pt,shift,mix,middle,clamp,progress,ease,smooth,tau,sin,cos,arc,palette,pendingLabel}

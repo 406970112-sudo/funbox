@@ -6,8 +6,8 @@
 </template>
 <template name="totals">
   <view class="totals {{sum.income.length > 10 || sum.outgoing.length > 10 ? 'totals-long' : sum.income.length > 6 || sum.outgoing.length > 6 ? 'totals-medium' : ''}}">
-    <view class="total-column">收礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'income'}}">{{cover ? '' : '¥'}}{{sum.income}}</text></view>
-    <view class="total-column">送礼{{cover ? ' (元)' : ''}}<text class="number {{cover ? '' : 'outgoing'}}">{{cover ? '' : '¥'}}{{sum.outgoing}}</text></view>
+    <view class="total-column">{{cover ? '收到 (元)' : '历年收到'}}<text class="number {{cover ? '' : 'income'}}">{{cover ? '' : '¥'}}{{sum.income}}</text></view>
+    <view class="total-column">{{cover ? '送出 (元)' : '历年送出'}}<text class="number {{cover ? '' : 'outgoing'}}">{{cover ? '' : '¥'}}{{sum.outgoing}}</text></view>
   </view>
 </template>
 <template name="subtotal">
@@ -17,8 +17,8 @@
 <template name="search">
   <view class="search flex">
     <view class="icon search-icon"></view>
-    <input class="grow" value="{{query}}" placeholder="{{searchHint || (people ? '搜索姓名、关系、备注' : '搜索联系人、事由或备注')}}" placeholder-class="search-placeholder" bindinput="search" confirm-type="search" maxlength="100" />
-    <button wx:if="{{query}}" class="icon close" aria-label="清空搜索" bindtap="resetSearch"></button>
+    <input class="grow" value="{{query}}" placeholder="{{searchHint || (people ? '搜索姓名、关系或备注' : '搜索姓名、事由或备注')}}" placeholder-class="search-placeholder" bindinput="search" confirm-type="search" maxlength="100" />
+    <button wx:if="{{query}}" class="icon-btn" aria-label="清空搜索" bindtap="resetSearch"><fb-asset class="icon close" src="patterns/ledger-close.png" fallback="" aria-hidden="true">×</fb-asset></button>
   </view>
 </template>
 <template name="name">
@@ -26,15 +26,18 @@
   <view class="grow"><view class="strong">{{c.name}}</view><view class="sub">{{c.subtitle}}</view></view>
 </template>
 <template name="amount">
-  <text class="value {{r.received ? 'income' : 'outgoing'}} {{r.signed.length > 9 ? 'compact' : ''}}">{{brief ? '' : r.received ? '收 ' : '送 '}}{{r.signed}}</text>
+  <view class="amount-pair flex">
+    <text class="dir-text {{r.received ? 'dir-in' : 'dir-out'}}">{{r.received ? '收' : '送'}}</text>
+    <text class="value {{r.amount.length > 8 ? 'compact' : ''}}">¥{{r.amount}}</text>
+  </view>
 </template>
 <template name="directory">
   <view wx:if="{{people.length}}" class="fb-card ledger-list">
     <view wx:for="{{people}}" wx:key="id" class="row flex" data-id="{{item.id}}" bindtap="choosePerson" hover-class="fb-tap-row" role="button">
       <template is="name" data="{{c:item}}" />
       <view wx:if="{{!select}}" class="person-meta-col">
-        <text wx:if="{{item.balanceBadge}}" class="balance-badge balance-badge--{{item.balanceStatus}}">{{item.balanceBadge}}</text>
-        <text class="person-count">{{item.count ? item.count + ' 笔' : '暂无往来'}}</text>
+        <text wx:if="{{item.markLabel}}" class="mark-tag mark-{{item.mark}}">{{item.markLabel}}</text>
+        <text class="person-count">{{item.balanceBadge}}</text>
       </view>
       <view class="arrow"></view>
     </view>
@@ -42,5 +45,6 @@
   <view wx:else class="fb-card list-empty">
     <view class="icon people" aria-hidden="true"></view>
     {{query || contactFilter ? (emptyText || '没有符合条件的联系人') : (emptyTitle || '还没有联系人，可以先新建一位')}}
+    <button wx:if="{{!select && (query || contactFilter)}}" class="link" bindtap="clearAll">查看全部联系人</button>
   </view>
 </template>

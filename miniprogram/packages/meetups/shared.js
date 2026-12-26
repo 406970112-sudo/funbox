@@ -56,7 +56,25 @@ function member(p, used) {
   return { ...p, initial: Array.from(p.name)[0], image, preset: fallbackAvatars[slot] };
 }
 
+// Compare Beijing calendar days, including on devices set to another timezone.
+// Keep date.label absolute for the clipboard and WeChat invitations.
+function displayTime(startsAt, now) {
+  const date = chinaTime(startsAt);
+  const today = chinaTime(now).date;
+  const days = (Date.parse(date.date) - Date.parse(today)) / 86400000;
+  const relative = { "-1": "昨天", 0: "今天", 1: "明天", 2: "后天" }[days];
+  const monthDay = date.label.split(" ")[0];
+  const year = date.date.slice(0, 4);
+  const absolute = (year === today.slice(0, 4) ? "" : year + "年") + monthDay;
+  return {
+    ...date,
+    when: (relative || absolute) + " " + date.time,
+    dayLabel: (relative ? monthDay + " " : "") + date.week,
+  };
+}
+
 function display(m) {
+  const now = Date.now();
   const used = new Set();
   const members = m.members.map(p => member(p, used));
   const queue = m.queue.map(p => member(p, used));
@@ -76,8 +94,12 @@ function display(m) {
     finish: "结束活动", leave: position ? "取消候补" : "退出报名", join: "我要报名", wait: "加入候补",
   }[action] || (open ? "已满员" : status);
   const relation = isHost ? "我发起的" : position ? "候补第 " + position + " 位" : "已报名";
+  const availability = !open ? status : vacancy ? "余 " + vacancy + " 位" : "已满员";
+  // Only the order and emphasis of the host's buttons depend on the time.
+  const checkFirst = !vacancy || Date.parse(m.startsAt) - now <= 30 * 60000;
   return { ...m, members, queue, position, host, isHost, registered, vacancy, open, score, statusLabel: status,
-    action, label, relation, date: chinaTime(m.startsAt), preview: members.slice(0, 5) };
+    action, label, relation, availability, checkFirst, progress: Math.round(members.length * 100 / m.capacity),
+    date: displayTime(m.startsAt, now), preview: members.slice(0, 5) };
 }
 
 function loginTo(path) {

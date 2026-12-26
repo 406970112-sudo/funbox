@@ -143,6 +143,26 @@ func TestMiniPageEntry(t *testing.T) {
 	set("mahjong", 1, false, false, "home", "all")
 	get(cached, f.VIPToken, 403)
 	get("score.mahjong?contract=1&placement=home", "", 403)
+	for _, id := range []string{"fishing", "paws", "panda"} {
+		key := "game." + id
+		url := key + "?contract=3&placement="
+		for _, position := range []string{"home", "discover", "recent"} {
+			entry := get(url+position, "", 200)
+			if entry["access"] != "visible" || entry["pageKey"] != key || entry["spec"] == nil {
+				t.Fatal(entry)
+			}
+		}
+		get(url+"profile", "", 403)
+		set(id, 0, true, false, "recent", "vip")
+		get(url+"home", f.VIPToken, 403)
+		get(url+"discover", f.VIPToken, 403)
+		get(url+"recent", f.MemberToken, 403)
+		get(url+"recent", f.VIPToken, 200)
+		set(id, 1, true, true, "recent", "all")
+		get(url+"recent&knownRevision=1", "", 503)
+		set(id, 2, false, false, "recent", "all")
+		get(url+"recent&knownRevision=1", "", 403)
+	}
 	const private = "ledger.overview?placement=discover&contract=3&knownRevision=1"
 	if get(private, "", 401)["error"] != "login_required" {
 		t.Fatal("open private entry should allow sign in")

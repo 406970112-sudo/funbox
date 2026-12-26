@@ -33,7 +33,7 @@
           </block>
           <block wx:elif="{{sheet === 'rules'}}">
             <view wx:if="{{mode==='table' || mode==='lobby'}}" class="sg-summary">
-              <view>{{bankName}} · 封顶 {{cap}} 分<view class="sub">{{timed ? '押注限 30 秒，超时自动押 1 分。' : '押注不限时。'}}发完牌 5 秒后自动亮牌。</view></view>
+              <view>{{bankName}} · 封顶 {{cap}} 分<view class="sub">{{timed ? '押注限 30 秒，超时自动押 1 分。' : '押注不限时。'}}发完牌 6 秒后自动亮牌。</view></view>
             </view>
             <view wx:if="{{!legacyHand || mode!=='table'}}" class="x-inline x-rule">
               <view class="x-line">翻倍规则<text>{{xTitle}}</text></view>
@@ -152,7 +152,7 @@
           <block wx:elif="{{sheet==='settings'}}">
             <include src="./audio.wxml"/>
             <label class="pref-row">亮牌动效<switch color="#305bff" checked="{{motion}}" data-key="motion" bindchange="pref"/></label>
-            <view class="pref-hint">发完牌可先看自己的牌，5 秒后全场自动亮牌。</view>
+            <view class="pref-hint">开启动效后，向右搓开、向左推回。「全开」仅自己可见。发完牌 6 秒后全场自动亮牌。</view>
             <view class="pref-title">互动</view>
         <button class="pref-row" data-return-sheet="settings" bindtap="editSangongProps" hover-class="fb-tap-row">
           <text>{{propDot != null ? '继续编辑' : '编辑常用互动'}}</text>

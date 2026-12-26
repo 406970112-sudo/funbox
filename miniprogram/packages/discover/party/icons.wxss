@@ -1,0 +1,179 @@
+.party-icon {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.party-icon view,
+.party-icon::before,
+.party-icon::after,
+.party-icon view::before,
+.party-icon view::after {
+  position: absolute;
+  box-sizing: border-box;
+}
+.party-icon::before,
+.party-icon::after,
+.party-pips::before,
+.party-pips::after,
+.party-arrow::before,
+.party-arrow::after,
+.party-cup-rim::before,
+.party-cup-rim::after {
+  content: "";
+}
+
+/* 骰子外轮廓与三条棱线共用同一百分比坐标。 */
+.party-icon-die::before,
+.party-icon-die::after,
+.party-pips {
+  inset: 0;
+}
+.party-icon-die::before {
+  background: currentColor;
+  clip-path: polygon(50% 2%, 95% 27%, 95% 74%, 50% 99%, 5% 74%, 5% 27%, 50% 2%,
+    50% 11%, 13% 32%, 13% 69%, 50% 90%, 87% 69%, 87% 32%, 50% 11%);
+}
+.party-icon-die::after {
+  background: currentColor;
+  clip-path: polygon(9% 25%, 50% 47%, 91% 25%, 91% 34%, 54% 54%, 54% 94%, 46% 94%, 46% 54%, 9% 34%);
+}
+.party-pip,
+.party-pips::before,
+.party-pips::after {
+  left: 44%;
+  width: 12%;
+  height: 7%;
+  background: currentColor;
+  border-radius: 50%;
+}
+.party-pips::before { top: 17%; }
+.party-pips::after { top: 34%; }
+.party-pips-across::before { left: 29%; top: 25%; }
+.party-pips-across::after { left: 59%; top: 25%; }
+.party-pips-side::before,
+.party-pips-side::after,
+.party-icon-die .party-pip { width: 8%; height: 12%; }
+.party-pips-side::before { left: 19%; top: 45%; }
+.party-pips-side::after { left: 32%; top: 64%; }
+.party-icon-die .party-pip { left: 66%; top: 55%; }
+
+.party-icon-cup::before,
+.party-icon-cup::after {
+  width: 8%;
+  height: 61%;
+  top: 20%;
+  border-radius: 6rpx;
+  background: currentColor;
+}
+.party-icon-cup::before { left: 17%; transform: rotate(8deg); }
+.party-icon-cup::after { right: 17%; transform: rotate(-8deg); }
+.party-cup-top {
+  left: 21%;
+  top: 6%;
+  width: 58%;
+  height: 28%;
+  border: 4rpx solid currentColor;
+  border-radius: 50%;
+}
+.party-cup-rim { inset: 0; }
+.party-cup-rim::before,
+.party-cup-rim::after {
+  left: 13%;
+  width: 74%;
+  height: 25%;
+  bottom: 7%;
+  border: 4rpx solid currentColor;
+  border-radius: 50%;
+  clip-path: polygon(0 42%, 100% 42%, 100% 100%, 0 100%);
+}
+.party-cup-rim::before { left: 15%; width: 70%; bottom: 21%; }
+
+.party-icon-deck::before,
+.party-icon-deck::after,
+.party-icon-copy::before,
+.party-icon-copy::after {
+  width: 58%;
+  height: 80%;
+  border: 3rpx solid currentColor;
+  border-radius: 9rpx;
+}
+.party-icon-deck::before { left: 10%; top: 14%; transform: rotate(-12deg); }
+.party-icon-deck::after {
+  left: 38%;
+  top: 4%;
+  transform: rotate(12deg);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 100%, 75% 14%, 0 14%);
+}
+.party-icon-deck .party-pip { left: 21%; top: 28%; height: 12%; }
+.party-icon-copy::before,
+.party-icon-copy::after { width: 66%; height: 66%; }
+.party-icon-copy::before { left: 7%; top: 7%; border-right: 0; border-bottom: 0; }
+.party-icon-copy::after { right: 7%; bottom: 7%; }
+
+.party-arrow { inset: 0; }
+.party-arrow-return { transform: rotate(180deg); }
+.party-arrow::before {
+  inset: 7%;
+  border: 5rpx solid currentColor;
+  border-radius: 50%;
+  clip-path: polygon(0 0, 100% 0, 100% 41%, 0 41%);
+}
+.party-arrow::after {
+  right: 6%;
+  top: 10%;
+  width: 29%;
+  height: 29%;
+  border: solid currentColor;
+  border-width: 0 5rpx 5rpx 0;
+  border-radius: 3rpx;
+}
+
+.party-icon-edit::before {
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(6% 94%, 14% 58%, 65% 7%, 76% 7%, 93% 24%, 93% 35%, 42% 86%, 6% 94%,
+    17% 83%, 38% 78%, 84% 32%, 84% 27%, 73% 16%, 68% 16%, 22% 62%, 17% 83%);
+}
+.party-icon-edit::after,
+.party-icon-crown::after {
+  left: 52%;
+  top: 84%;
+  width: 41%;
+  height: 9%;
+  background: currentColor;
+  border-radius: 6rpx;
+}
+.party-icon-crown::before {
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(8% 22%, 32% 40%, 50% 10%, 68% 40%, 92% 22%, 82% 75%, 18% 75%);
+}
+.party-icon-crown::after { left: 20%; width: 60%; }
+
+.party-icon-close::before,
+.party-icon-close::after,
+.party-icon-plus::before,
+.party-icon-plus::after {
+  top: 45%;
+  left: 12%;
+  width: 76%;
+  height: 10%;
+  border-radius: 6rpx;
+  background: currentColor;
+}
+.party-icon-close { transform: rotate(45deg); }
+.party-icon-close::after,
+.party-icon-plus::after { transform: rotate(90deg); }
+.party-icon-down::before,
+.party-icon-check::before {
+  left: 25%;
+  top: 14%;
+  width: 50%;
+  height: 50%;
+  border: solid currentColor;
+  border-width: 0 4rpx 4rpx 0;
+  border-radius: 2rpx;
+  transform: rotate(45deg);
+}
+.party-icon-check::before { left: 34%; top: 8%; width: 36%; height: 75%; }

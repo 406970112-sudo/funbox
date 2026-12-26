@@ -1,0 +1,248 @@
+<import src="/templates/template-state.wxml" />
+
+<template name="book-list">
+  <view wx:if="{{items.length}}" class="card book-list">
+    <view wx:for="{{items}}" wx:key="key" class="book-row">
+      <view class="book-main" role="button" hover-class="fb-tap-row" bindtap="openBook" data-id="{{item.id}}" data-episode="{{item.episodeId}}">
+        <fb-asset class="thumbnail" src="{{item.cover}}" mode="aspectFill" aria-hidden="true">
+          <view class="placeholder">{{item.title}}</view>
+        </fb-asset>
+        <view class="copy">
+          <view class="book-title line">{{item.title}}</view>
+          <view wx:if="{{item.byline}}" class="byline line">{{item.byline}}</view>
+          <view class="extent line"><text wx:if="{{item.category}}" class="tag">{{item.category}}</text>{{item.extent}}</view>
+        </view>
+      </view>
+      <button class="small-play" data-id="{{item.id}}" data-episode="{{item.episodeId}}" data-play="{{true}}" bindtap="openBook"
+        aria-label="{{(playing === item.id && (!item.episodeId || item.episodeId === episodeId) ? '暂停' : '播放') + item.title}}">
+        <view class="{{playing === item.id && (!item.episodeId || item.episodeId === episodeId) ? 'pause' : 'play'}}"></view>
+      </button>
+    </view>
+  </view>
+</template>
+
+<template name="chapters">
+  <view class="card chapters">
+    <view class="chapter" wx:for="{{rows}}" wx:key="id">
+      <view class="book-main {{current === item.id ? 'blue' : ''}}" role="button" hover-class="fb-tap-row"
+        data-index="{{item.index}}" bindtap="chooseEpisode">
+        <view class="disc"><view class="{{current === item.id && playing ? 'sound' : 'play'}}"></view></view>
+        <view class="copy">
+          <view class="chapter-title">{{item.title}}</view>
+          <view wx:if="{{item.length || current === item.id}}" class="hint">{{current === item.id ? '当前集  ' : ''}}{{item.length}}</view>
+        </view>
+      </view>
+      <button class="heart {{item.liked ? 'liked' : ''}}" data-index="{{item.index}}" bindtap="toggleFavorite"
+        aria-label="{{item.liked ? '取消收藏' : '收藏本集'}}">{{item.liked ? '♥' : '♡'}}</button>
+    </view>
+  </view>
+</template>
+
+<view class="page" style="padding-top: {{status}}px;">
+  <view class="navbar" style="height: {{bar}}px;">
+    <button class="back" aria-label="返回" bindtap="back"><view class="arrow"></view></button>{{tplReady ? title : '你的功能盒'}}
+  </view>
+  <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+  <block wx:if="{{tplReady && tpl}}">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice' && view === 'home'}}" class="ft-notice fb-card">{{region.text}}</view>
+      <block wx:elif="{{region.type === 'library'}}">
+        <block wx:if="{{view === 'home'}}">
+          <view class="search-row">
+            <view class="search">
+              <view class="magnifier" aria-hidden="true"></view>
+              <input value="{{keyword}}" placeholder="搜索书名、作者或主播" aria-label="搜索书名、作者或主播" maxlength="50"
+                placeholder-class="placeholder-text" bindinput="changeSearch" bindconfirm="search" confirm-type="search"/>
+              <button wx:if="{{keyword}}" class="clear" bindtap="resetSearch" aria-label="清空搜索">×</button>
+            </view>
+            <button class="bookshelf" bindtap="openShelf"><view class="book-icon"></view>我的书架</button>
+          </view>
+          <scroll-view class="scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{listTop}}" bindscroll="rememberList" lower-threshold="160" bindscrolltolower="more">
+            <view class="inset">
+              <view class="continue" wx:if="{{latest && !now && !keyword && !category}}">
+                <view class="spine tilted" bindtap="openBook" data-id="{{latest.id}}" role="button" aria-label="{{latest.title}}">
+                  <fb-asset class="art" src="{{latest.cover}}" mode="aspectFill"><view class="placeholder">{{latest.title}}</view></fb-asset>
+                </view>
+                <view class="copy">
+                  <view class="spread">
+                    <view class="album-link line" role="button" data-id="{{latest.id}}" bindtap="openBook">{{latest.title}}</view>
+                    <button class="history-link" data-tab="history" bindtap="openShelf">收听历史 ›</button>
+                  </view>
+                  <view class="byline line">{{latest.label}}</view>
+                  <view class="progress"><view style="width: {{latest.percent}}%"></view></view>
+                  <view class="spread">
+                    <button class="primary" data-play="{{true}}" data-id="{{latest.id}}" bindtap="openBook"><view class="play"></view>继续听</button>
+                    <text class="hint">{{latest.remaining ? '剩余 ' + latest.remaining : '已听 ' + latest.elapsed}}</text>
+                  </view>
+                </view>
+              </view>
+              <view class="section{{region.skin}}">
+                <text>{{keyword ? '搜索结果' : region.title}}</text>
+                <button wx:if="{{categories.length}}" class="link" data-sheet="filter" bindtap="openSheet"><view class="filter-icon"></view>筛选</button>
+              </view>
+              <scroll-view wx:if="{{categories.length}}" class="categories" scroll-x enhanced show-scrollbar="{{false}}">
+                <view class="segments fb-spring-seg">
+                  <button class="{{!category ? 'selected' : ''}}" data-category="" bindtap="setCategory">{{keyword ? '全部' : '推荐'}}</button>
+                  <button wx:for="{{categories}}" wx:key="*this" class="{{category === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="setCategory">{{item}}</button>
+                </view>
+              </scroll-view>
+              <template is="book-list" data="{{items:books,playing:state === 'playing' ? now.id : '',episodeId:episodeId}}"/>
+              <view class="state" wx:if="{{loading}}">正在加载书库…</view>
+              <view class="state" wx:elif="{{listError}}">{{listError}}<button class="soft" bindtap="retryList">重新加载</button></view>
+              <view class="state" wx:elif="{{!books.length}}">
+                {{keyword || category ? '没有找到匹配的书' : '暂时没有可收听的专辑'}}
+                <button class="soft" wx:if="{{keyword || category}}" bindtap="resetSearch">查看全部</button>
+                <button class="soft" wx:else bindtap="retryList">刷新</button>
+              </view>
+              <button wx:elif="{{hasMore}}" bindtap="more" class="load-more">加载更多</button>
+            </view>
+          </scroll-view>
+        </block>
+
+        <block wx:if="{{view === 'shelf'}}">
+          <view class="shelf-tabs fb-spring-seg">
+            <button wx:for="{{tabs}}" wx:key="id" class="{{shelfTab === item.id ? 'selected' : ''}}" data-tab="{{item.id}}" bindtap="openShelf">{{item.title}}</button>
+          </view>
+          <scroll-view class="scroll" scroll-y enhanced show-scrollbar="{{false}}">
+            <view class="inset">
+              <template is="book-list" data="{{items:shelfBooks,playing:state === 'playing' ? now.id : '',episodeId:episodeId}}"/>
+              <view class="state" wx:if="{{!shelfBooks.length}}">
+                {{shelfTab === 'shelf' ? '加入书架的专辑会出现在这里' : shelfTab === 'history' ? '还没有收听记录' : '在章节旁点爱心即可收藏'}}
+                <button class="soft" bindtap="back">去找书</button>
+              </view>
+            </view>
+          </scroll-view>
+        </block>
+      </block>
+
+      <block wx:elif="{{region.type === 'player'}}">
+        <scroll-view class="scroll" wx:if="{{view === 'detail'}}" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{directoryAnchor}}">
+          <view class="state" wx:if="{{detailError}}">{{detailError}}<button class="soft" bindtap="retryDetail">重新加载</button></view>
+          <view class="state" wx:elif="{{!album}}">正在读取专辑…</view>
+          <view wx:else class="inset">
+            <view class="card album">
+              <view class="intro">
+                <view class="spine">
+                  <fb-asset class="art" src="{{album.cover}}" mode="aspectFill"><view class="placeholder">{{album.title}}</view></fb-asset>
+                </view>
+                <view class="copy">
+                  <view class="album-title">{{album.title}}</view>
+                  <view class="byline" wx:if="{{album.byline}}">{{album.byline}}</view>
+                  <view class="extent">{{album.category}} {{album.extent}}</view>
+                </view>
+              </view>
+              <view class="album-actions">
+                <button class="primary" disabled="{{!album.count}}" bindtap="resume"><view class="play"></view>{{resumeText}}</button>
+                <button class="soft" bindtap="toggleShelf">{{saved ? '已加入书架' : '加入书架'}}</button>
+                <button class="soft" open-type="share" aria-label="分享专辑">分享</button>
+              </view>
+              <view wx:if="{{album.description}}" class="description" bindtap="expand" role="button">
+                <view class="copy {{descriptionOpen ? '' : 'line'}}">{{album.description}}</view>
+                <view class="arrow {{descriptionOpen ? 'up' : 'down'}}"></view>
+              </view>
+            </view>
+            <view id="directory-{{reverse ? 'r' : 'f'}}{{group}}" class="section directory{{region.skin}}">
+              <text>{{tpl.sections.player.title}}</text>
+              <button class="link" wx:if="{{rows.length}}" bindtap="reverse">{{reverse ? '↓ 倒序' : '↑ 正序'}}</button>
+              <button class="range" wx:if="{{rows.length}}" data-sheet="range" bindtap="openSheet">选集 {{groups[group]}}<view class="arrow down"></view></button>
+            </view>
+            <template wx:if="{{rows.length}}" is="chapters" data="{{rows:rows,current:now && now.id === album.id ? episodeId : '',playing:state === 'playing'}}"/>
+            <view wx:else class="state">暂时没有可播放的章节</view>
+          </view>
+        </scroll-view>
+
+        <scroll-view wx:if="{{view === 'player' && now}}" class="scroll player" scroll-y enhanced show-scrollbar="{{false}}">
+          <view class="player-body">
+            <view class="spine big">
+              <fb-asset class="art" src="{{now.cover}}" mode="aspectFill"><view class="placeholder">{{now.title}}</view></fb-asset>
+            </view>
+            <view class="playing-title">{{now.title}}</view>
+            <view class="caption">{{nowLabel}}</view>
+            <view class="player-actions card">
+              <button class="{{playerSaved ? 'blue' : ''}}" bindtap="toggleShelf"><view class="book-icon"></view>{{playerSaved ? '已加入书架' : '加入书架'}}</button>
+              <button class="{{favorite ? 'liked' : ''}}" bindtap="toggleFavorite"><text class="heart">{{favorite ? '♥' : '♡'}}</text>{{favorite ? '已收藏' : '收藏'}}</button>
+              <button open-type="share">分享</button>
+            </view>
+            <view wx:if="{{audioError}}" class="audio-error">{{audioError}}<button class="soft" bindtap="togglePlay">重试</button></view>
+            <slider class="seek" min="0" max="{{duration || 1}}" value="{{position}}" disabled="{{!duration || state === 'loading' || state === 'error'}}"
+              activeColor="#2d5bff" backgroundColor="#dce4f1" block-size="18" bindchange="seek" aria-label="收听进度"/>
+            <view class="spread times"><text>{{elapsed}}</text>
+              <text>{{state === 'loading' ? '正在加载音频…' : state === 'buffering' ? '缓冲中…' : state === 'ended' ? '本集已结束' : ''}}</text>
+              <text>{{remaining}}</text>
+            </view>
+            <view class="controls">
+              <button aria-label="上一集" data-step="-1" bindtap="adjacent"><view class="step prev"><view class="play"></view></view></button>
+              <button aria-label="后退15秒" data-step="-15" bindtap="rewind"><text class="turn">↶</text>15</button>
+              <button class="main-play" bindtap="togglePlay" disabled="{{state === 'loading'}}" aria-label="{{state === 'playing' ? '暂停' : '播放'}}">
+                <view class="{{state === 'playing' || state === 'buffering' ? 'pause' : 'play'}}"></view>
+              </button>
+              <button aria-label="前进15秒" data-step="15" bindtap="rewind"><text class="turn">↷</text>15</button>
+              <button aria-label="下一集" data-step="1" bindtap="adjacent"><view class="step"><view class="play"></view></view></button>
+            </view>
+            <view class="options">
+              <button bindtap="cycleMode"><view class="mode">{{mode === '单集循环' ? '↻' : mode === '随机播放' ? '⇆' : '⇥'}}</view>{{mode}}</button>
+              <button bindtap="openSheet" data-sheet="timer"><view class="timer"></view>{{timerLabel || '定时'}}</button>
+              <button bindtap="openSheet" data-sheet="rate"><view class="rate">{{rate}}×</view>倍速</button>
+              <button bindtap="openSheet" data-sheet="skip"><view class="step"><view class="play"></view></view>跳过</button>
+              <button bindtap="openSheet" data-sheet="queue"><view class="queue-icon"></view>选集</button>
+            </view>
+          </view>
+        </scroll-view>
+      </block>
+    </block>
+
+    <view wx:if="{{now && view !== 'player'}}" class="mini">
+      <view class="book-main" bindtap="openMini" role="button" aria-label="{{audioError ? '重新播放' : '打开播放器'}}">
+        <fb-asset class="small-art" src="{{now.cover}}" mode="aspectFill"><view class="placeholder">听</view></fb-asset>
+        <view class="copy"><view class="line">{{now.title}}</view><view class="hint line">{{audioError ? '播放失败，点击重试' : nowLabel}}</view></view>
+      </view>
+      <button class="heart {{favorite ? 'liked' : ''}}" data-mini="{{true}}" bindtap="toggleFavorite" aria-label="收藏本集">{{favorite ? '♥' : '♡'}}</button>
+      <button class="blue" bindtap="togglePlay" disabled="{{state === 'loading'}}" aria-label="{{state === 'playing' ? '暂停' : '播放'}}">
+        <view class="{{state === 'playing' || state === 'buffering' ? 'pause' : 'play'}}"></view>
+      </button>
+      <button aria-label="播放列表" data-sheet="queue" bindtap="openSheet"><view class="queue-icon"></view></button>
+      <button class="close" aria-label="关闭播放器" bindtap="stop">×</button>
+    </view>
+
+    <view class="mask" wx:if="{{sheet}}" bindtap="closeSheet" catchtouchmove="noop"></view>
+    <view class="sheet" wx:if="{{sheet}}" role="dialog" aria-label="{{sheetTitle}}">
+      <view class="spread"><view class="sheet-title">{{sheetTitle}}</view><button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+      <view wx:if="{{sheet === 'range' || sheet === 'queue'}}" class="jump">
+        <input type="number" maxlength="6" confirm-type="go" bindconfirm="jump" value="{{jump}}" bindinput="setJump"
+          placeholder="输入集数，1–{{sheet === 'queue' ? now.count : album.count}}" aria-label="输入集数"/>
+        <button class="primary" bindtap="jump"><view class="play"></view>立即听</button>
+      </view>
+      <picker wx:if="{{sheet === 'queue'}}" mode="selector" range="{{queueGroups}}" value="{{queueGroup}}" bindchange="chooseQueue">
+        <view class="queue-range">第 {{queueGroups[queueGroup]}} 集<view class="arrow down"></view></view>
+      </picker>
+      <scroll-view class="sheet-scroll {{sheet === 'queue' || sheet === 'range' && groups.length > 12 ? 'tall' : ''}}" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="choices" wx:if="{{sheet === 'filter'}}">
+          <button class="{{!category ? 'active' : ''}}" bindtap="setCategory" data-category="">全部分类</button>
+          <button wx:for="{{categories}}" wx:key="*this" class="{{category === item ? 'active' : ''}}" data-category="{{item}}" bindtap="setCategory">{{item}}</button>
+        </view>
+        <view class="choices" wx:elif="{{sheet === 'range'}}">
+          <button wx:for="{{groups}}" wx:key="*this" class="{{group === index ? 'active' : ''}}" data-group="{{index}}" bindtap="chooseGroup">{{item}}</button>
+        </view>
+        <template wx:elif="{{sheet === 'queue'}}" is="chapters" data="{{rows:queue,current:episodeId,playing:state === 'playing'}}"/>
+        <view class="choices" wx:elif="{{sheet === 'rate'}}">
+          <button wx:for="{{rates}}" wx:key="*this" class="{{item === rate ? 'active' : ''}}" data-rate="{{item}}" bindtap="setRate">{{item}}×</button>
+        </view>
+        <block wx:elif="{{sheet === 'timer'}}">
+          <view class="spread" wx:if="{{timerLabel}}"><text>{{timerLabel}}</text><button class="soft" bindtap="setTimer">关闭定时</button></view>
+          <view class="subheading">按时间</view>
+          <view class="choices"><button wx:for="{{minutes}}" wx:key="*this" data-minutes="{{item}}" bindtap="setTimer">{{item}} 分钟</button></view>
+          <view class="subheading">按集数</view>
+          <view class="choices"><button wx:for="{{counts}}" wx:key="*this" data-count="{{item}}" bindtap="setTimer">播完 {{item}} 集</button></view>
+        </block>
+        <view wx:elif="{{sheet === 'skip'}}" class="skip-options">
+          <view>片头 {{head}} 秒</view>
+          <slider min="0" max="30" block-size="18" activeColor="#2d5bff" value="{{head}}" data-part="head" bindchange="changeSkip" aria-label="跳过片头"/>
+          <view>片尾 {{tail}} 秒</view>
+          <slider min="0" max="30" block-size="18" activeColor="#2d5bff" value="{{tail}}" data-part="tail" bindchange="changeSkip" aria-label="跳过片尾"/>
+          <view class="hint">设置仅用于本专辑，下一集起生效。</view>
+          <button class="primary" bindtap="saveSkip">保存设置</button>
+        </view>
+      </scroll-view>
+    </view>
+  </block>
+</view>

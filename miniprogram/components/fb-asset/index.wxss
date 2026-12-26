@@ -1,2 +1,4 @@
 :host { display: block; overflow: hidden; }
 .picture { display: block; width: 100%; height: 100%; border-radius: inherit; }
+/* Reserve the slot for the placeholder until the image actually decodes. */
+.pending { position: absolute; visibility: hidden; pointer-events: none; }

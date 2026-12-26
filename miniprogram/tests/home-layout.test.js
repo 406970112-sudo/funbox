@@ -188,7 +188,7 @@ test("四川麻将各入口与房间共用围桌搓麻图，断网显示麻字�
   assert.equal(scIcon, "sichuan/entry.png");
   assert.ok(require("../config/asset-seed")[scIcon]);
   assert.match(markup, /<fb-asset[^>]*src="sichuan\/entry.png" mode="aspectFit" fallback="">\s*<view class="sc-mark-shell">麻<\/view>/);
-  assert.match(read("components/fb-asset/index.wxml"), /<slot wx:else/);
+  assert.match(read("components/fb-asset/index.wxml"), /<slot wx:if="{{!ready}}"/);
   assert.match(scStyle, /\.sc-mark\s*\{[^}]*width:\s*1em;\s*height:\s*1em;[^}]*pointer-events:\s*none/);
   assert.match(read("pages/index/panel.wxml"), /openMahjong[\s\S]*art-mahjong/);
   for (const file of ["templates/home-layout", "templates/discover-entry", "pages/discover/panel",

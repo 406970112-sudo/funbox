@@ -1,6 +1,20 @@
 .prop-anchor{position:relative;flex:none}
-.prop-anchor.prop-focus{border-radius:50%;outline:2px solid #2d5bff;outline-offset:2px;box-shadow:0 0 0 2px #fff,0 0 0 5px #2d5bff40}
-.prop-anchor.prop-focus::after{content:"✓";position:absolute;right:-4px;top:-5px;z-index:9;width:17px;height:17px;border-radius:50%;border:1px solid #fff;color:#fff;background:#2d5bff;font-size:12px;font-weight:bold;text-align:center;line-height:17px;pointer-events:none}
+.prop-anchor.prop-focus{
+  border-radius:50%;outline:2.5px solid #75bbff;outline-offset:1px;
+  box-shadow:0 0 0 1.3px #fff,0 0 0 4.4px #f5fbff,0 0 11px 5px #c1e5ff83;
+}
+.prop-anchor.prop-focus::after{
+  content:"✓";position:absolute;right:-5px;top:-5px;left:auto;bottom:auto;z-index:12;
+  display:flex;align-items:center;justify-content:center;width:19px;height:19px;box-sizing:content-box;
+  border-radius:50%;border:1.5px solid #fff;color:white;background:linear-gradient(165deg,#4491ff,#2156ed 85%);
+  box-shadow:0 2px 5px #09275a38,0 0 0 1px #3978f4;
+  font-size:14px;font-weight:850;line-height:1;transform:none;pointer-events:none;
+}
+/* 与命中动画同级，选中时仍可播放本次道具的命中效果。 */
+@media (prefers-reduced-motion:no-preference){
+  .prop-focus{animation:prop-focus-ring .28s ease-out}
+}
+@keyframes prop-focus-ring{from{outline-offset:7px}to{outline-offset:1px}}
 .match.prop-open .controls{visibility:hidden;pointer-events:none;height:164px}
 @media (max-height:700px){.match.prop-open .controls{height:146px}}
 .prop-login{color:#2456dd;font-size:23rpx;line-height:1.5;font-weight:600;white-space:nowrap}
@@ -15,3 +29,28 @@
 .hit-pan{animation:prop-knock .42s}
 @keyframes prop-punch{30%{transform:scale(.68,1.1)}65%{transform:scale(1.1,.96)}}
 @keyframes prop-knock{28%{transform:translateY(8px) scale(1.1,.76)}67%{transform:translateY(-3px)}}
+/* 与画布里的试看片段同步，命中完成后恢复座位本身的变换。 */
+.hit-shades,.hit-pig,.hit-bricks{animation:prop-tap .328s ease-in-out}
+@keyframes prop-tap{21%{transform:translateY(5.4px) scale(1.054,.91)}50%{transform:none}69%{transform:translateY(-2px) scale(.98,1.035)}}
+.hit-buoy{animation:prop-dip 1.76s ease-in-out}
+@keyframes prop-dip{
+  32%,36%{transform:translateY(18px) scale(.92)}
+  45%{transform:translateY(2px) scale(.97)}
+  58%{transform:translateY(3.5px)}
+  74%{transform:translateY(-2.5px)}
+  90%{transform:translateY(1px)}
+}
+.hit-wind,.hit-wind-left{--push:4px;animation:prop-wind 1.59s ease-in-out}
+.hit-wind-left{--push:-4px}
+@keyframes prop-wind{
+  25%,36%,47%,58%,69%{transform:translate(calc(var(--push) - 2px),-1.7px) scale(.95,1.035)}
+  30%,41%,52%,63%,74%{transform:translate(calc(var(--push) + 2px),1.7px) scale(.95,1.035)}
+}
+.hit-chili{animation:prop-hot 1.15s ease-in-out}
+@keyframes prop-hot{
+  10%,90%{transform:translate(1px,-1.6px) scale(1.02)}
+  18%,82%{transform:translate(-1.6px,-2.6px) scale(1.03)}
+  26%,74%{transform:translate(2px,-3.6px) scale(1.04)}
+  34%,50%,66%{transform:translate(-3px,-4.5px) scale(1.06)}
+  42%,58%{transform:translate(3px,-5px) scale(1.06)}
+}

@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady && tpl}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view wx:if="{{tplReady && tpl}}" class="ledger">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready}}" is="status" data="{{error}}"/>
   <block wx:else>
@@ -11,7 +11,7 @@
         <template is="search" data="{{query,people:true,searchHint:region.placeholder}}"/>
       </block>
       <block wx:elif="{{region.type === 'create'}}">
-        <button class="primary banner{{region.skin}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.label}}</button>
+        <button class="link add-person{{region.skin}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.label}}</button>
       </block>
       <block wx:elif="{{region.type === 'directory'}}">
         <template is="directory" data="{{people,query,select:true,emptyTitle:region.emptyTitle,emptyText:region.emptyText}}"/>

@@ -1,0 +1,135 @@
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="shorts">
+  <video wx:for="{{streams}}" wx:for-item="clip" wx:key="version"
+    id="short-{{clip.version}}" class="video" data-version="{{clip.version}}" src="{{clip.url}}"
+    initial-time="{{clip.time}}" controls="{{false}}" show-center-play-btn="{{false}}"
+    enable-progress-gesture="{{false}}" object-fit="contain"
+    bindplay="onVideoPlay" bindpause="onVideoPause" bindtimeupdate="onVideoTime"
+    bindwaiting="onVideoWaiting" bindended="onVideoEnd" binderror="onVideoError" />
+  <fb-asset wx:if="{{item.cover && !streams.length}}" class="poster" src="{{item.cover}}" mode="aspectFill" />
+  <view class="hit" aria-role="button" aria-label="{{playing ? '暂停' : '播放'}}"
+    bindtap="toggle" bindtouchstart="startTouch" bindtouchend="endTouch">
+    <view wx:if="{{error}}" class="message">
+      <text>{{error}}</text>
+      <button catchtap="retry" hover-class="fb-tap-btn">重新加载</button>
+    </view>
+    <view wx:elif="{{loading}}" class="message" role="status"><text>加载中…</text></view>
+    <view wx:elif="{{!playing}}" class="play-mark"><view /></view>
+  </view>
+
+  <view class="bar">
+    <button class="theater" data-sheet="library" bindtap="openSheet" hover-class="fb-tap-btn">
+      <view class="tiles" />{{tpl.sections.library.title}}
+    </button>
+    <view class="modes" wx:if="{{item}}">
+      <button class="{{!series ? 'active' : ''}}" bindtap="changeMode" data-mode="feed">刷剧</button>
+      <button class="{{series ? 'active' : ''}}" bindtap="changeMode" data-mode="series">连播</button>
+    </view>
+  </view>
+
+  <view wx:if="{{item.title}}" class="foot">
+    <view class="info">
+      <button class="title" data-sheet="detail" bindtap="openSheet" hover-class="fb-tap-btn">
+        <text>{{item.title}}</text><view class="chevron" />
+      </button>
+      <view class="meta">
+        <text wx:if="{{episode}}">第 {{episode.index}} 集</text>
+        <text class="category" wx:if="{{item.category}}">{{item.category}}</text>
+        <text class="hint">{{!series ? '↑ 上滑换剧' : position + 1 === episodes.length ? '↓ 下滑换集' : '↑ 上滑换集'}}</text>
+      </view>
+      <view class="rail">
+        <button bindtap="favorite" hover-class="fb-tap-btn">
+          <text class="star {{starred ? 'saved' : ''}}">{{starred ? '★' : '☆'}}</text>{{starred ? '已收藏' : '收藏'}}
+        </button>
+        <button wx:if="{{episode}}" open-type="share" hover-class="fb-tap-btn"><view class="share-mark" />分享</button>
+      </view>
+    </view>
+    <block wx:if="{{episode}}">
+      <view class="time">
+        <text>{{elapsed}}</text>
+        <slider min="0" max="{{duration || 1}}" value="{{time}}" disabled="{{!duration || !streams.length}}"
+          activeColor="#ffffff" backgroundColor="rgba(255,255,255,.34)" block-color="#ffffff" block-size="12"
+          bindchanging="seekPreview" bindchange="seek" />
+        <text>{{total}}</text>
+      </view>
+      <view class="actions">
+        <button class="episodes" data-sheet="episodes" bindtap="openSheet" hover-class="fb-tap-btn">
+          <view class="stack" />{{tpl.sections.player.title}}<text>全 {{episodes.length}} 集</text>
+        </button>
+        <button class="next" bindtap="nextEpisode" hover-class="fb-tap-btn">
+          {{position + 1 === episodes.length ? '从头看' : series ? '下一集' : '连看下集'}}<view class="skip" />
+        </button>
+      </view>
+    </block>
+  </view>
+
+  <page-container show="{{sheet !== ''}}" position="bottom" round="{{true}}" duration="{{220}}"
+    bindbeforeleave="closeSheet" bindclickoverlay="closeSheet">
+    <view class="sheet">
+      <view class="head">
+        <text>{{sheet === 'library' ? '短剧剧场' : item.title}}</text>
+        <button aria-label="关闭" bindtap="closeSheet">×</button>
+      </view>
+      <block wx:if="{{sheet === 'library'}}">
+        <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+          <scroll-view wx:if="{{region.type === 'notice'}}" scroll-y class="notice">{{region.text}}</scroll-view>
+          <block wx:elif="{{region.type === 'library'}}">
+            <view class="search">
+              <view class="lens" />
+              <input placeholder="搜剧名或类型" maxlength="40" value="{{query}}" confirm-type="search"
+                bindinput="inputSearch" bindconfirm="confirmSearch" />
+              <button wx:if="{{query}}" aria-label="清除搜索" bindtap="clearQuery">×</button>
+            </view>
+            <view class="tabs">
+              <button data-tab="all" class="{{tab === 'all' ? 'selected' : ''}}" bindtap="changeTab">全部短剧</button>
+              <button data-tab="recent" class="{{tab === 'recent' ? 'selected' : ''}}" bindtap="changeTab">最近看过</button>
+              <button data-tab="favorites" class="{{tab === 'favorites' ? 'selected' : ''}}" bindtap="changeTab">我的收藏</button>
+            </view>
+          </block>
+          <view wx:elif="{{region.type === 'player' && episode}}" class="now">
+            <text>{{item.title}} · 第 {{episode.index}} 集</text>
+            <button data-sheet="episodes" bindtap="openSheet">{{tpl.sections.player.title}} ›</button>
+          </view>
+        </block>
+        <scroll-view scroll-y class="list" lower-threshold="80" bindscrolltolower="loadMore">
+          <button wx:for="{{rows}}" wx:key="id" class="row" data-id="{{item.id}}" bindtap="chooseDrama" hover-class="fb-tap-row">
+            <fb-asset wx:if="{{item.cover}}" class="thumb" src="{{item.cover}}" mode="aspectFill">
+              <view class="placeholder">短剧</view>
+            </fb-asset>
+            <view wx:else class="thumb placeholder">短剧</view>
+            <view class="copy">
+              <text class="row-title">{{item.title}}</text>
+              <text wx:if="{{item.category || item.count}}">{{item.category}}{{item.category && item.count ? ' · ' : ''}}{{item.count ? '全 ' + item.count + ' 集' : ''}}</text>
+              <text class="progress">{{item.progress}}</text>
+              <view wx:if="{{tab === 'recent' && item.percent >= 0}}" class="meter"><view style="width:{{item.percent}}%" /></view>
+            </view>
+            <view class="chevron" />
+          </button>
+          <view wx:if="{{listError}}" class="empty">{{listError}}<button bindtap="loadMore">重新加载</button></view>
+          <view wx:elif="{{searching}}" class="empty">加载中…</view>
+          <view wx:elif="{{!rows.length}}" class="empty">
+            {{query ? '没有匹配的短剧' : tab === 'favorites' ? '还没有收藏的短剧' : tab === 'recent' ? '还没有观看记录' : '暂时没有可看的短剧'}}
+            <button wx:if="{{query}}" bindtap="clearQuery">清除搜索</button>
+          </view>
+          <button wx:elif="{{more}}" class="more" bindtap="loadMore">加载更多</button>
+        </scroll-view>
+      </block>
+      <block wx:elif="{{sheet === 'episodes'}}">
+        <view class="caption">正在看第 {{episode.index}} 集 · 选集后将自动连播</view>
+        <scroll-view scroll-y class="grid-scroll" scroll-into-view="ep-{{position}}">
+          <view class="grid">
+            <view wx:for="{{episodes}}" wx:key="id" class="cell" id="ep-{{index}}">
+              <button class="{{position === index ? 'current' : ''}}" data-id="{{item.id}}" aria-label="第 {{item.index}} 集" bindtap="chooseEpisode">{{item.index}}</button>
+            </view>
+          </view>
+        </scroll-view>
+      </block>
+      <block wx:elif="{{sheet === 'detail'}}">
+        <view class="caption">{{item.category}} {{item.count ? '全 ' + item.count + ' 集' : ''}}</view>
+        <scroll-view scroll-y class="description">{{item.description || '暂无剧情简介'}}</scroll-view>
+        <button wx:if="{{episodes.length}}" class="detail-action" data-sheet="episodes" bindtap="openSheet">{{tpl.sections.player.title}}</button>
+      </block>
+    </view>
+  </page-container>
+</view>

@@ -9,12 +9,20 @@ const games = [
   { id: "holdem", name: "德州扑克", icon: "holdem" },
 ];
 
+function canClaimAll(progress) {
+  return progress?.pending > 0 && progress.batch?.length > 0;
+}
+
 function taskView(progress) {
   if (!progress) return null;
-  const { dailyClaimed, dailyLimit, weekClaimed, weekLimit, pending } = progress;
-  const full = progress.dailySlots >= 2 || dailyClaimed >= dailyLimit;
+  const { dailyClaimed, dailyLimit, weekClaimed, weekLimit, pending, items } = progress;
+  const batch = progress.batch || [];
+  // Older rewards may be worth fewer points but still consume a full slot.
+  const used = progress.dailySlots ?? items.filter(t => !t.weekly && t.claimed).length;
+  const full = used >= 2 || dailyClaimed >= dailyLimit;
+  const remaining = full ? 0 : 2 - used;
   const weekFull = weekClaimed >= weekLimit;
-  const rows = progress.items.map(task => {
+  const rows = items.map(task => {
     const { id, weekly, claimed, claimable, current, target } = task;
     const locked = !weekly && full;
     const detail = weekly ? (current >= target ? "已累计对战 " + current + " 天" : "再对战 " + (target - current) + " 天可领")
@@ -26,8 +34,15 @@ function taskView(progress) {
       action: claimed ? "已领取" : locked ? "已达上限" : claimable ? "领取" : weekly ? "未完成" : id === "variety" ? "去体验" : "去对战",
     };
   });
+  const daily = rows.filter(row => !row.weekly);
+  const weekly = rows.filter(row => row.weekly);
+  // All three choices can be eligible. Only the server's batch counts towards pending.
+  const subtotal = group => group.reduce((sum, row) => sum + (batch.includes(row.id) ? row.reward : 0), 0);
+  const dayPoints = subtotal(daily), weekPoints = subtotal(weekly);
   return {
-    daily: rows.filter(row => !row.weekly), weekly: rows.filter(row => row.weekly),
+    daily, weekly, remaining, allDone: daily.filter(row => row.claimable).length > remaining,
+    canClaimAll: canClaimAll(progress),
+    parts: [dayPoints && "每日 +" + dayPoints, weekPoints && "每周 +" + weekPoints].filter(Boolean).join(" · "),
     subtitle: weekFull ? "本周奖励已领满" : pending ? "完成好友对战领积分" : full ? "今日已领满 · 明天再来" : "完成好友对战领积分",
     action: pending ? "一键领取 +" + pending + " 积分" : weekFull ? "本周已领满 · 下周再来" : full ? "今日已领满 · 明天再来" : "暂无可领奖励",
   };
@@ -75,4 +90,4 @@ const taskActions = {
   },
 };
 
-module.exports = { taskView, taskActions, gameChoices };
+module.exports = { taskView, taskActions, gameChoices, canClaimAll };

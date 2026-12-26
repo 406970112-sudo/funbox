@@ -489,10 +489,10 @@ test("首页可配置棋局卡片，发现和最近使用兼容主题，棋盘�
   assert.equal(board.cells[224].label, "O15");
   const { packOptions } = require("../project.config.json");
   for (const name of ["keyboard-clay.png", "scan-clay.png"]) {
-    const icon = "assets/icons/" + name;
-    assert.ok(file("packages/gomoku/table/index.wxml").includes('src="/' + icon + '"'));
-    assert.ok(!packOptions.ignore.some(rule => icon === rule.value || icon.startsWith(rule.value + "/")));
-    const { data } = PNG.sync.read(fs.readFileSync(path.join(root, icon)));
+    const icon = "icons/" + name;
+    assert.ok(file("packages/gomoku/table/index.wxml").includes('src="' + icon + '"'));
+    assert.ok(require("../config/asset-seed")[icon]);
+    const { data } = PNG.sync.read(fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")(icon)));
     assert.ok(data.some((v,i) => i % 4 === 0 && v < 110 && data[i+3] > 200));
   }
   assert.ok(!packOptions.include.some(o => o.value === "packages/gomoku/art"));

@@ -42,11 +42,11 @@
           </view>
           <text class="scan-title">{{region.scan}}</text>
           <text class="scan-desc">{{region.scanHint}}</text>
-          <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin"><image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true" /><text>扫码加入</text></button>
+          <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin"><fb-asset class="button-scan-icon" src="icons/scan-white.png" mode="aspectFit" aria-hidden="true" /><text>扫码加入</text></button>
           <text class="scan-help">扫码后确认昵称即可入桌</text>
         </view>
         <view wx:if="{{errorMessage && !manualJoinOpen}}" class="error-banner scan-error" role="alert">{{errorMessage}}</view>
-        <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openManualJoin"><image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true" /><text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text></button>
+        <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openManualJoin"><fb-asset class="keyboard-icon" src="icons/keyboard.png" mode="aspectFit" aria-hidden="true" /><text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text></button>
         <view class="join-bottom-note">
           <text class="invite-tip">收到好友邀请？点击邀请链接即可加入</text>
           <text class="join-footer">游客也可加入，无需注册</text>

@@ -1,0 +1,43 @@
+/* 牌河和个人明细与牌桌共享安全区、朝向和缩放。 */
+.sc-detail-mask { background:#081e3590; }
+.sc-detail-wrap { display:flex;justify-content:center;align-items:center; }
+.sc-detail { box-sizing:border-box;width:67em;max-height:44em;padding:0 2.7em 2.4em;
+  background:#fff;color:#1b2b44;border-radius:1.65em;box-shadow:0 1em 3em #052b415e; }
+.sc-detail-title,.sc-detail-meta,.sc-ledger-row { display:flex;align-items:center;justify-content:space-between;gap:1em; }
+.sc-detail-title { height:6.6em;border-bottom:1px solid #e4eaf4;margin-bottom:1.7em; }
+.sc-detail-title text { font-size:2.12em;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.sc-detail-close { flex:none;font-size:3em;font-weight:500;width:1.65em;height:1.65em;margin-right:-.35em;color:#526684;line-height:1.55; }
+.sc-detail-meta { margin:1.3em 0 .8em;color:#5b7190;font-size:1.55em;font-weight:500; }
+.sc-recent { color:#2453d5; }
+.sc-detail-empty { color:#5b7190;font-size:1.8em;text-align:center;padding:2em 0; }
+.sc-river-tabs,.sc-river-tab,.sc-ledger-head { display:flex;align-items:center; }
+.sc-river-tabs { gap:1em; }
+.sc-river-tabs .sc-river-tab { flex:1;min-width:0;height:6.6em;gap:.75em;padding:0 .8em;color:#324967;background:#f2f6fb;
+  border:.11em solid transparent;border-radius:1.1em;line-height:1.28; }
+.sc-river-tabs .sc-current { border-color:#87afff;background:#e1edff;color:#164dd1;box-shadow:inset 0 0 0 .07em #578fff; }
+.sc-detail .sc-mini { width:4.25em;height:4.25em;box-shadow:0 0 0 .13em white; }
+.sc-river-tab>view:last-child,.sc-ledger-head>view:nth-child(2) { flex:1;min-width:0;text-align:left; }
+.sc-river-tab text { display:block;font-size:1.78em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.sc-river-tab text+text { margin-top:.18em;font-size:1.32em;font-weight:500;opacity:.87; }
+.sc-river-list { height:10.2em; }
+.sc-river-list.sc-multiple-rows { height:20.4em; }
+.sc-river-grid { display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:1em .25em;padding:.8em .16em .6em; }
+.sc-river-piece { font-size:5.75em;min-width:0;height:1.49em;position:relative; }
+.sc-river-piece .sc-tile { filter:drop-shadow(0 .025em .024em #253c6e66); }
+.sc-river-piece .sc-marked { filter:drop-shadow(0 0 .055em #ffac22); }
+.sc-river-piece.sc-same { filter:drop-shadow(0 0 .095em #3f98ff); }
+.sc-river-piece text { position:absolute;top:-.35em;right:0;color:#6c3c00;background:#ffdb76;font-size:.225em;
+  line-height:1.5;padding:0 .6em;border-radius:.6em;box-shadow:0 .14em .3em #72330036; }
+.sc-ledger { max-height:32em; }
+.sc-ledger.sc-many-payments { height:32em; }
+.sc-ledger-head { gap:1.6em;padding:1.65em;border-radius:1em;background:#eef5ff; }
+.sc-ledger-head .sc-mini { width:5.4em;height:5.4em; }
+.sc-ledger-head>view text { display:block;color:#2453d5;font-size:2em;line-height:1.32;overflow-wrap:anywhere; }
+.sc-ledger-head>view text+text { font-size:1.58em;color:#324967;font-weight:500;margin-top:.2em; }
+.sc-ledger-head>text { font-size:3.04em;font-weight:750; }
+.sc-ledger-row { padding:.75em .15em;font-size:1.72em;border-top:1px solid #e7edf6; }
+.sc-ledger-row text:first-child { min-width:0;overflow-wrap:anywhere; }
+.sc-ledger-row text:last-child,.sc-ledger-head>text { flex:none;white-space:nowrap;font-variant-numeric:tabular-nums; }
+.sc-record-tabs { display:flex;align-items:center;gap:4px;padding:3px;margin-bottom:10px;background:#eff4fc;border-radius:10px; }
+.sc-record-tabs button { flex:1;color:#637894;border-radius:8px;font-size:14px;font-weight:660;padding:8px 10px; }
+.sc-record-tabs .sc-current { background:white;box-shadow:0 1px 5px #2d477623;color:#2356e4; }

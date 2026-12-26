@@ -1,1 +1,9 @@
 @import "./shared.wxss";
+
+.ledger .add-person {
+  width: 100%;
+  text-align: left;
+  padding: 24rpx 8rpx;
+  font-size: 29rpx;
+  font-weight: 550;
+}

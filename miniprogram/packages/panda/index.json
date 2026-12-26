@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "你的功能盒",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "disableScroll": true,
+  "pageOrientation": "portrait"
+}

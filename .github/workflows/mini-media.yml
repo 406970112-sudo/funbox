@@ -1,0 +1,43 @@
+name: Mini program media
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'miniprogram/**'
+      - 'frontend/assets/**'
+      - 'frontend/scripts/*mini-asset*'
+      - 'scripts/sync-mini-assets.cjs'
+      - '.github/workflows/mini-media.yml'
+  pull_request:
+    paths:
+      - 'miniprogram/**'
+      - 'frontend/assets/**'
+      - 'frontend/scripts/*mini-asset*'
+      - 'scripts/sync-mini-assets.cjs'
+      - '.github/workflows/mini-media.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            miniprogram
+            frontend/assets
+            frontend/scripts
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check client files, references and package sizes
+        run: node --test miniprogram/tests/local-images.test.js miniprogram/tests/package-size.test.js
+      - name: Check first-launch digests and background URLs against the web build
+        run: |
+          node scripts/sync-mini-assets.cjs
+          git diff --exit-code -- miniprogram

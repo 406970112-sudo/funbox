@@ -75,18 +75,17 @@ test("home keeps three score entries without availability pills or arrow decorat
 
 test("首页用不同的标题和图标区分炸金花记分和好友对战", () => {
   const { PNG } = require("pngjs");
-  const { ignore } = require("../project.config.json").packOptions;
+  const source = require("../../frontend/scripts/mini-asset-source.cjs");
   const markup = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
   const home = markup("pages/index/panel.wxml");
 
   function iconPixels(action, title, page, background) {
     const entry = home.split(`bindtap="${action}"`)[1]?.split("bindtap=")[0];
     assert.ok(entry?.includes(`>${title}</text>`), action);
-    const src = entry.match(/<image\b[^>]*src="\/(assets\/icons\/[\w-]+\.png)"/)?.[1];
-    assert.ok(src, "入口需要直接引用主包 PNG");
-    assert.ok(markup(page).includes(`src="/${src}"`), page);
-    assert.ok(!ignore.some(({ value }) => src === value || src.startsWith(value + "/")), src);
-    const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "..", src)));
+    const src = entry.match(/<fb-asset\b[^>]*src="(icons\/[\w-]+\.png)"/)?.[1];
+    assert.ok(require("../config/asset-seed")[src], "入口图应收录在首启清单中");
+    assert.ok(markup(page).includes(`src="${src}"`), page);
+    const { data, width, height } = PNG.sync.read(fs.readFileSync(source(src)));
     let visible = 0;
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] >= 128 && background.some((c, j) => Math.abs(c - data[i + j]) > 64)) visible++;
@@ -99,7 +98,7 @@ test("首页用不同的标题和图标区分炸金花记分和好友对战", ()
   const entry = require("../utils/home-layout").CARDS.find(item => item.id === "threeCard");
   assert.equal(entry.wideTitle, "炸金花 · 在线对战");
   assert.ok(markup("packages/three-card/table/index.wxml").includes('src="' + entry.icon + '"'));
-  const { data: battle } = PNG.sync.read(fs.readFileSync(require("../../frontend/scripts/mini-asset-source.cjs")(entry.icon)));
+  const { data: battle } = PNG.sync.read(fs.readFileSync(source(entry.icon)));
   assert.ok(!score.equals(battle), "记分和对战不能使用相同图案");
 });
 

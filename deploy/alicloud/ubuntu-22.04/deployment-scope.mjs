@@ -29,13 +29,13 @@ function scope(paths) {
   const targets = { web: false, backend: false, email: false };
   for (const path of paths) {
     if (path.startsWith('docs/') || path.endsWith('.md') || path.startsWith('.vscode/') ||
-        path === '.gitignore' || path.startsWith('email-agent-backend/') ||
+        path === '.gitignore' || path === '.github/workflows/mini-media.yml' || path.startsWith('email-agent-backend/') ||
         /^(frontend|deploy\/alicloud\/ubuntu-22\.04|email-agent\/(frontend|backend))\/tests\//.test(path) ||
         /^scripts\/(e2e-|render-|sync-mini-|generate-|verify-mini-media\.|build-party-memory-card-design\.|serve-static-spa\.)/.test(path)) {
       continue;
     }
     if (path.startsWith('miniprogram/')) {
-      if (miniWebInputs.has(path) || /^miniprogram\/assets\/(illustrations|share)\//.test(path)) {
+      if (miniWebInputs.has(path)) {
         targets.web = true;
       }
     } else if (path.startsWith('frontend/') || path === 'package.json' || path === 'package-lock.json') {

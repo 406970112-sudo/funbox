@@ -32,7 +32,7 @@
           </view>
         </block>
         <template is="battle-avatar" data="{{p:showcase.person,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'bonus-avatar'}}"/>
-        <template wx:if="{{showcase.flare.tier === 'aces' && art.dealer}}" is="dealer-crown" data="{{art}}"/>
+        <template wx:if="{{showcase.flare.tier === 'aces' && players[showcase.person.i].banker && art.dealer}}" is="dealer-crown" data="{{art}}"/>
         <view class="bonus-player reveal-owner">{{showcase.owner}}</view>
       </view>
       <view class="bonus-fan">

@@ -1,0 +1,10 @@
+<!-- Static artwork stays visible when motion is disabled or Canvas is unavailable. -->
+<template name="ninja-card">
+  <view class="role-portrait ninja-card ninja-{{panel}} ninja-{{roleTheme.key}}" aria-hidden="true">
+    <view class="ninja-frame">
+      <fb-asset class="ninja-portrait" src="{{panel === 'profile' ? roleTheme.profile : roleTheme.src}}" mode="aspectFill" fallback="" />
+    </view>
+    <fb-ninja-effects wx:if="{{active && festivalMotion !== 'off'}}" kind="{{roleTheme.key}}" motion="{{festivalMotion}}"
+      mode="{{panel === 'profile' ? 'profile' : 'hero'}}" panel="{{panel}}" layout="{{layout || ''}}" />
+  </view>
+</template>

@@ -1,0 +1,19 @@
+<template name="party-icon">
+  <view class="party-icon party-icon-{{name}}" aria-hidden="true">
+    <block wx:if="{{name === 'die'}}">
+      <view class="party-pips"></view>
+      <view class="party-pips party-pips-across"></view>
+      <view class="party-pips party-pips-side"></view>
+      <view class="party-pip"></view>
+    </block>
+    <block wx:elif="{{name === 'cup'}}">
+      <view class="party-cup-top"></view>
+      <view class="party-cup-rim"></view>
+    </block>
+    <block wx:elif="{{name === 'spin'}}">
+      <view class="party-arrow"></view>
+      <view class="party-arrow party-arrow-return"></view>
+    </block>
+    <view wx:elif="{{name === 'deck'}}" class="party-pip"></view>
+  </view>
+</template>

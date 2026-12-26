@@ -19,7 +19,7 @@ adminPage({
     this.setData({
       status, offerId: status.offerId, editing: !status.configured, generated: false,
       items: status.products.map(p => ({ ...p, selected: p.active })),
-      count, activeCount: count, dirty: false,
+      count, activeCount: status.products.filter(p => p.active && p.listed !== false && p.price !== 0).length, dirty: false,
       verified: status.verifiedAt ? formatDate(status.verifiedAt * 1000) : "",
     });
   },
@@ -71,7 +71,7 @@ adminPage({
         toast("请填完凭据和推送参数"); return;
       }
       const text = editing ? "请先将推送参数复制到微信表单。保存后密钥不可查看，所有新收款将关闭。"
-        : enabled.length ? "确认所选 " + enabled.length + " 款道具已在微信线上版本发布，每款 ¥0.10？保存后立即生效。"
+        : enabled.length ? "确认所选 " + enabled.length + " 款道具已在微信线上版本发布，每款 ¥0.10？仅上架且非免费的主题可收款。"
         : "暂停全部新收款？积分兑换和已有订单不受影响。";
       if (!await confirm("确认保存", text) || !active()) return;
       const updated = await api("/xpay", { method:"PUT", data:{

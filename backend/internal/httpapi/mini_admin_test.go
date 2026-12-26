@@ -182,11 +182,18 @@ func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 	} {
 		response := requestJSON[struct{ Features []miniadmin.Feature }](t, fixture.Server.Client(), http.MethodGet,
 			fixture.Server.URL+endpoint.path, "", endpoint.token, http.StatusOK)
-		foundHolidays, foundMeetups := false, false
+		foundHolidays, foundMeetups, foundPanda := false, false, false
 		for _, feature := range response.Features {
 			switch feature.ID {
 			case "lottery":
 				t.Fatalf("retired lottery entry is still listed at %s", endpoint.path)
+			case "panda":
+				foundPanda = true
+				if feature.Name != "熊猫咚咚" || !feature.Enabled || feature.Maintenance || feature.Audience != "all" ||
+					!slices.Equal(feature.Placements, []string{"home", "discover", "recent"}) ||
+					!slices.Equal(feature.VisiblePlacements, feature.Placements) {
+					t.Fatalf("unexpected panda settings: %+v", feature)
+				}
 			case "meetups":
 				foundMeetups = true
 				if !feature.Enabled || feature.Maintenance || feature.Audience != "all" ||
@@ -206,6 +213,9 @@ func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 		}
 		if !foundMeetups {
 			t.Fatalf("meetups not found at %s", endpoint.path)
+		}
+		if !foundPanda {
+			t.Fatalf("panda not found at %s", endpoint.path)
 		}
 	}
 }
@@ -406,7 +416,7 @@ func TestMiniHomeLayout(t *testing.T) {
 			}
 		}
 	}
-	for i, ids := range [][]string{{"xiangqi", "party", "gift-ledger"}, {"meetups", "notebook"}, {"memes"}, {"website", "holidays"}} {
+	for i, ids := range [][]string{{"xiangqi", "party", "gift-ledger"}, {"meetups", "notebook"}, {"memes"}, {"website", "holidays"}, {"fishing"}, {"paws"}, {"panda"}} {
 		input, _ := json.Marshal(miniadmin.HomeLayout{Revision: i + 1, IDs: ids})
 		if got := put(string(input), f.MemberToken, 200); got.Revision != i+2 || !slices.Equal(ids, got.IDs) {
 			t.Fatal(got)

@@ -15,17 +15,17 @@
       "type": "activities",
       "density": "comfortable",
       "tone": "plain",
-      "waiting": "等待开盅",
-      "rolling": "骰子翻滚中…",
+      "waiting": "已扣盅",
+      "rolling": "掷骰中",
       "hint": "摇一摇手机或点击下方按钮即可出骰",
-      "mode": "扣盅摇骰模式",
-      "explain": "摇完先盖住点数，点击开盅揭晓（适合大话骰）",
+      "mode": "扣盅模式",
+      "explain": "摇好后手动开盅",
       "meal": "今天吃什么",
       "bill": "谁来买单",
       "game": "聚会惩罚",
-      "spinning": "命运旋转中…",
+      "spinning": "转动中…",
       "spinHint": "点击中心 GO 开始旋转",
-      "placeholder": "输入自定义选项，如 喝奶茶"
+      "placeholder": "选项"
     }
   ]
 }

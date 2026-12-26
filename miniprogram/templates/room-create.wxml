@@ -12,7 +12,7 @@
       <view class="create-value">
         <view class="create-avatar" aria-hidden="true">
           <view wx:if="{{accountInitial}}" class="create-face account-initial">{{accountInitial}}</view>
-          <image wx:else class="create-face" src="/assets/icons/room-avatar.jpg" mode="aspectFill" />
+          <fb-asset wx:else class="create-face" src="icons/room-avatar.jpg" mode="aspectFill" />
           <image wx:if="{{avatarUrl}}" class="create-face" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
         </view>
         <text class="create-text {{nickname ? '' : 'create-placeholder'}}">{{nickname || nameHint || '输入本局使用的昵称'}}</text>

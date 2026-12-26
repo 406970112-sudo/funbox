@@ -27,7 +27,7 @@ const icons = {
   refresh: '<path d="M20 4v6h-6M4 20v-6h6M20 10a8 8 0 0 0-14-5M4 14a8 8 0 0 0 14 5"/>',
 };
 const tones = { default: '#52657f', primary: '#2458ff', white: '#ffffff', coral: '#f47458' };
-const output = path.resolve(__dirname, '../miniprogram/packages/notebook/assets/outline');
+const output = path.resolve(__dirname, '../frontend/assets/notebook');
 async function generate() {
   const sharp = require('sharp');
   fs.mkdirSync(output, { recursive: true });

@@ -5,20 +5,14 @@ const { clearRecentScoreRoom } = require("../../../utils/score-session");
 const Props = require("../../../utils/table-props");
 const { toast } = require("./session");
 const { rateDraft, sameRates } = require("./multipliers");
+const { describe, summaryFor } = require("./comparison");
 const strength = ["", "nine", "mixed", "small", "big", "boom"];
-const cardRanks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 // 仅为已公开的大牌选择特效主角。与服务端同档比较一致，输赢仍只读结算结果。
 function rank(row) {
   const tier = strength.indexOf(row.fx);
   if (tier <= 0) return 0;
-  let courts = 0,
-    high = 0;
-  for (const { rank, suit } of row.cards) {
-    const value = cardRanks.indexOf(rank) + 1;
-    if (value > 10) courts++;
-    high = Math.max(high, value * 4 + "♦♣♥♠".indexOf(suit));
-  }
-  return tier * 1000 + courts * 100 + high;
+  const { courts, highWithSuit } = describe(row.cards);
+  return tier * 1000 + courts * 100 + highWithSuit;
 }
 const strongestFirst = (a, b) => rank(b) - rank(a);
 const sameHand = (a, b) =>
@@ -56,6 +50,7 @@ const playMethods = {
         r.rematch ||
         this.playingDeal ||
         d.showcase ||
+        d.compare ||
         d.dealing ||
         d.matchLedgerOpen ||
         d.matchStanding ||
@@ -64,11 +59,19 @@ const playMethods = {
         d.voicePanel ||
         (h && h.sangong.phase === "bet" && h.starter !== r.me && !h.players[r.me]?.paid)
       );
-    const urgent = !!(h?.deadline && h.deadline - this.now() <= 5000 && !h.players[r.me].seen);
-    stage.sync(this, r, false, { blocked, urgent, mine: false });
+    const urgent = !!(
+      h?.deadline && h.deadline - this.now() <= (d.showdown ? 3000 : 5000) && !h.players[r.me].seen
+    );
+    stage.sync(this, r, false, { blocked, urgent, mine: false, peeking: !!this.peekSession });
+    if (this.peekSession?.pending) {
+      stage.events(this.peekSession.pending, this.now());
+      this.peekSession.pending = null;
+    }
   },
   cancelAnimations() {
-    clearTimeout(this.resultTimer);
+    this.resetPeek();
+    this.clearCompare();
+    if (this.data.dealerFlight) this.setData({ dealerFlight: "" });
     clearTimeout(this.revealTimer);
     this.stopEffects();
     this.audio?.cancelCues();
@@ -109,11 +112,19 @@ const playMethods = {
     const keepPrivate = !entering && patch.canReveal;
     patch.peeked = keepPrivate && this.data.peeked;
     patch.peekLoading = keepPrivate && this.data.peekLoading;
+    patch.revealFlip =
+      !!patch.mine?.seen && !patch.done && !entering &&
+      (this.data.mine?.seen ? !!this.data.revealFlip : !this.data.peeked);
     if (patch.peeked) patch.mine = { ...patch.mine, cards: this.data.mine.cards };
+    else {
+      this.resetPeek();
+      patch.peek = null;
+      patch.privateKind = "";
+    }
     const newDeal = patch.dealing && !this.playingDeal;
     const ended = patch.done && (!same || old.sangong.phase !== "done");
     const newBet = patch.needsBet && (entering || !this.data.needsBet);
-    const showResult = patch.done && (ended || entering || cmd?.action === "respond");
+    patch.summary = patch.done ? summaryFor(patch) : null;
     if (entering || newDeal || ended || (cmd && !["bet", "reveal"].includes(cmd.action))) {
       Object.assign(patch, entryPatch);
       if (this.data.chatOpen) this.dismissTableChat();
@@ -165,7 +176,7 @@ const playMethods = {
         customBet: false,
       });
     if (!patch.needsBet && this.data.sheet === "bet") patch.sheet = "";
-    if ((r.rematch && (entering || cmd?.action === "respond")) || (showResult && (resume || !old)))
+    if (r.rematch && (entering || cmd?.action === "respond"))
       patch.sheet = "result";
     if (patch.sheet) patch.sheetTitle = this.titleFor(patch.sheet, patch.round);
     this.syncStakes(patch, entering, newDeal ? h.sangong.revealAt - r.now : 0);
@@ -198,8 +209,10 @@ const playMethods = {
       this.observeTableChat(r, r.messages, patch, resume);
     }
     if (!resume && same && !r.rematch) this.queueReveals(old, patch, cmd);
-    if (showResult && patch.sheet !== "result") this.resultDue = true;
-    else if (entering) this.resultDue = false;
+    if (ended && !entering && !r.rematch && !this.data.showcase && !this.revealIds.size) {
+      this.compareHands(patch);
+      if (!patch.compare && patch.mine.net > 0) this.audio?.effect?.("win", 0, 0.38);
+    }
     this.audio?.observe?.(r, prev, patch, resume);
     this.setData(patch, () => {
       if (!this.live() || this.room?.code !== r.code) return;
@@ -211,6 +224,7 @@ const playMethods = {
         const timing = this.playDeal(
           {
             count: patch.count,
+            windowMs: h.sangong.revealAt - h.sangong.dealAt,
             dealer: h.starter,
             me: r.me,
             quiet: !this.data.motion,
@@ -240,9 +254,16 @@ const playMethods = {
   },
   showPrivate() {
     const cards = this.room?.hand?.players[this.room.me].cards;
-    if (!this.data.canReveal || this.data.peeked || cards?.length !== 3) return;
+    if (!this.canShowHand() || this.data.peeked || cards?.length !== 3) return;
+    const faces = faceCards(cards);
     this.audio?.effect?.("flip", 0, 0.36);
-    this.setData({ peeked: true, peekLoading: false, mine: { ...this.data.mine, cards: faceCards(cards) } });
+    this.setData({
+      ...this.beginPeek(),
+      peeked: true,
+      peekLoading: false,
+      privateKind: describe(faces).kind,
+      mine: { ...this.data.mine, cards: faces },
+    }, () => this.updateProps());
   },
   scheduleShowdown() {
     clearTimeout(this.revealTimer);
@@ -289,8 +310,6 @@ const playMethods = {
     // 还没亮牌的人只看对方座位上的光效，不用先跳过全屏再操作。
     if (patch.canReveal) return;
     if (own && !own.fx && !this.data.showcase) this.audio?.ordinary?.(own, this.data.peeked);
-    if (!own && patch.done && live == null && patch.mine.net > 0 && !fresh.some((p) => p.fx))
-      this.audio?.effect?.("win", 0, 0.38);
     if (patch.done && live != null) {
       // 全场结算恰好赶上正在播放的特效，直接补上其净分和同桌大牌。
       this.revealIds.add(live);
@@ -339,24 +358,13 @@ const playMethods = {
           me: this.data.me,
           quiet: !this.data.motion,
         },
-        () => this.flushReveals(),
+        () => {
+          if (this.data.done) this.handoffDealer();
+          this.flushReveals();
+        },
       );
       this.updateProps();
       return;
-    }
-    if (this.resultDue && this.data.done && !this.data.sheet && !this.data.chatOpen) {
-      this.resultDue = false;
-      this.resultTimer = setTimeout(() => {
-        if (
-          this.live() &&
-          this.data.done &&
-          !this.data.sheet &&
-          !this.data.showcase &&
-          this.room &&
-          !this.room.rematch
-        )
-          this.openSheet("result");
-      }, 380);
     }
   },
   replayHand(e) {
@@ -390,7 +398,6 @@ const playMethods = {
     result.endedByCount = !!r.match.done && result.rows.filter((p) => !p.exit).length < 3;
     if (showing) {
       clearTimeout(this.revealTimer);
-      clearTimeout(this.resultTimer);
     } else this.cancelAnimations();
     this.disconnect();
     this.hideProps();
@@ -424,7 +431,7 @@ const playMethods = {
       this.loadMatchBalance();
     };
     if (lastDeal) {
-      const detail = detailFor(last, r.matchId);
+      const detail = detailFor(last, r.matchId, false, r.match);
       const peers = detail.rows.filter((p) => p.fx && !old.players[p.i].seen).sort(strongestFirst);
       const manual = cmd?.action === "reveal" || this.pending?.action === "reveal";
       const leader = showing
@@ -432,18 +439,33 @@ const playMethods = {
         : manual && detail.personal?.fx
           ? detail.personal
           : peers[0];
-      if (!leader) return finish();
-      this.setData({
+      if (!detail.personal) return finish();
+      const patch = {
         ...entryPatch,
         chatOpen: false,
         done: true,
+        canNext: false,
+        peek: null,
+        privateKind: "",
         peeked: false,
         peekLoading: false,
         canReveal: false,
         showdown: false,
+        revealFlip: false,
+        legacyHand: !last.sangong.xs?.length,
+        players: detail.rows,
+        banker: detail.rows[last.starter],
         others: this.data.others.map((p) => ({ ...p, ...detail.rows[p.i] })),
         mine: detail.personal,
-      });
+      };
+      patch.summary = summaryFor(patch);
+      // 积分赛最后一局也先看完本手输赢，再进入总榜。恢复页面时直接回到总榜。
+      if (!leader) {
+        this.compareHands(patch, finish);
+        if (!patch.compare) return finish();
+        return this.setData(patch);
+      }
+      this.setData(patch);
       this.playReveal(
         {
           leader,

@@ -1,4 +1,6 @@
 @import "./motifs.wxss";
+@import "./sea.wxss";
+@import "./jujutsu.wxss";
 
 /* Each lane spans the viewport or the preview. Only transforms and opacity
    change during playback. No timers or repeated setData calls are needed. */

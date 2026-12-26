@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("./helpers/native-controller.cjs");
 const assets = require("../utils/online-assets");
-const { dealDuration } = require("../packages/three-card/table/effects");
+const { dealDuration } = require("../packages/three-card/sangong/dealing");
 const { quick } = require("../packages/three-card/table/chat-choices");
 const storageKey = "funbox.sangong.audio.v1";
 const track = "sangong/lounge.mp3";
@@ -233,6 +233,35 @@ test("等候页切换男声后可试听整局，收起立即停，三项声音�
   assert.equal(played.at(-1), "s-bet");
 });
 
+test("六人桌每三张及发给自己时播放发牌声，首两圈紧凑、末圈渐缓", (t) => {
+  const { audio, page, tick, played } = mount(t);
+  page.data.me = 2;
+  audio.notice({ kind: "deal" }, { starter: 3, players: Array(6) }, { pace: 1, lag: 0 });
+  const beeps = () => played.filter((s) => s === "s-deal").length;
+  let previous = 0;
+  for (const [i, at] of [170, 281, 503, 940, 1059, 1297, 1840, 2020, 2380].entries()) {
+    tick(at - previous - 1);
+    assert.equal(beeps(), i);
+    tick(1);
+    assert.equal(beeps(), i + 1);
+    previous = at;
+  }
+  tick(1000);
+  assert.equal(beeps(), 9);
+});
+
+test("减弱动画重连只播剩余圈的发牌声，与静态牌面出现时间一致", (t) => {
+  const { audio, page, tick, played } = mount(t);
+  page.data.dealFx = { quiet: true };
+  audio.notice({ kind: "deal" }, { starter: 3, players: Array(6) }, { pace: 1, lag: 1300 });
+  tick(539);
+  assert.deepEqual(played, []);
+  tick(1);
+  assert.deepEqual(played, ["s-deal"]);
+  tick(2000);
+  assert.deepEqual(played, ["s-deal"]);
+});
+
 test("押注落桌后从庄家发三圈，重收不重播，按亮牌、结算补帧与收筹时间触发", (t) => {
   const { page, played, tick } = mount(t, { saved: { speaker: "male" } });
   page.receive(table("bet", 0));
@@ -324,7 +353,7 @@ test("断网重连重试音乐，迟到的提示和离房后的异步下载不�
   assert.deepEqual(events, {});
 });
 
-test("押注剩五秒提醒与续局邀请只报一次，普通牌提前亮牌后补结算只加赢分声", (t) => {
+test("押注剩五秒提醒与续局邀请只报一次，普通牌提前亮牌后结算有赢分和收筹声", (t) => {
   const { page, played, tick } = mount(t);
   const bet = table();
   bet.hand.deadline = Date.now() + 5500;
@@ -355,7 +384,9 @@ test("押注剩五秒提醒与续局邀请只报一次，普通牌提前亮牌�
   Object.assign(end.hand.players[2], { seen: true, cards: [12, 25, 2], kind: "6点", net: -15 });
   page.receive(end);
   tick(650);
-  assert.deepEqual(played.slice(-3), ["s-flip", "f-p8", "s-win"]);
+  assert.deepEqual(played.slice(-3), ["s-flip", "f-p8", "s-collect"]);
+  tick(350);
+  assert.equal(played.at(-1), "s-win");
   const invite = { ...end, rematch: { id: 7, deadline: Date.now() + 30000, yes: [0] } };
   page.receive(invite);
   page.receive(structuredClone(invite));

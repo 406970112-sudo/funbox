@@ -13,8 +13,14 @@ const paths = {
   party: "/packages/discover/party/index",
   meetups: "/packages/meetups/list/index",
   zombie: "/packages/zombie/game/index",
+  fishing: "/packages/fishing/index",
+  paws: "/packages/paws/index",
+  panda: "/packages/panda/index",
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
+  listening: "/packages/listening/index",
+  cinema: "/packages/cinema/index",
+  shorts: "/packages/shorts/index",
   holdem: "/packages/three-card/holdem/index",
   sichuan: "/packages/three-card/sichuan/index",
   sangong: "/packages/three-card/sangong/index",
@@ -22,6 +28,21 @@ const paths = {
 };
 
 const TOOL_CATALOG = [
+  {
+    id: "fishing", title: "悠闲钓鱼", category: "fun", shortLabel: "悠闲钓鱼",
+    desc: "探索六个钓场，收集鱼类图鉴",
+    keywords: ["垂钓与收集", "小猫", "钓鱼", "捕鱼", "湖", "河", "钓场", "鱼竿", "鱼饵", "渔具", "图鉴", "休闲游戏", "小游戏", "fishing"],
+  },
+  {
+    id: "paws", title: "喵喵下楼", category: "fun", shortLabel: "喵喵下楼",
+    desc: "陪小猫穿过十个场景，一路跳到第 100 层",
+    keywords: ["猫咪", "小猫", "下楼", "下100层", "下一百层", "下楼梯", "跳跃", "平台", "连击", "道具", "装扮", "休闲游戏", "小游戏", "paws"],
+  },
+  {
+    id: "panda", title: "熊猫咚咚", category: "fun", shortLabel: "熊猫咚咚",
+    desc: "带熊猫滑下竹子，撞飞瓢虫",
+    keywords: ["大熊猫", "爬竹子", "滑竹子", "竹林", "换竹", "瓢虫", "撞飞虫子", "下滑", "坐击", "连击", "休闲游戏", "小游戏", "panda", "xiongmaodongdong", "xmdd"],
+  },
   {
     id: "zombie", title: "僵尸大作战", category: "fun", shortLabel: "打僵尸",
     desc: "单人出击、AI 陪练或好友组队", keywords: ["丧尸", "打僵尸", "肉鸽", "生存", "双人", "联机", "组队", "探索小镇", "击退尸潮", "AI陪练", "zombie", "roguelike"],
@@ -33,6 +54,18 @@ const TOOL_CATALOG = [
   {
     id: "xiangqi", title: "中国象棋", category: "fun", shortLabel: "象棋",
     desc: "好友联机与人机练习", keywords: ["下棋", "对弈", "象棋对战", "楚河汉界", "xiangqi"],
+  },
+  {
+    id: "listening", title: "听书", category: "fun", shortLabel: "听书",
+    desc: "小说与评书", keywords: ["听小说", "有声书", "有声小说", "主播", "书架", "相声", "评书"], icon: "illustrations/listening-entry.png",
+  },
+  {
+    id: "cinema", title: "影视", category: "fun", shortLabel: "影视",
+    desc: "电影与剧集", keywords: ["电影", "电视剧", "追剧", "影片", "看剧"], icon: "illustrations/cinema-entry.png",
+  },
+  {
+    id: "shorts", title: "短剧", category: "fun", shortLabel: "短剧",
+    desc: "选集与连播", keywords: ["微短剧", "刷剧", "竖屏", "连播"], icon: "illustrations/shorts-entry.png",
   },
   {
     id: "holdem", title: "德州扑克 · 好友对战", category: "fun", shortLabel: "德州扑克",

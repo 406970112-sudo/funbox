@@ -131,6 +131,36 @@ func TestManagedPaymentLifecycle(t *testing.T) {
 	if len(wallet.Cash) != 1 || wallet.Cash[0] != "qixi" {
 		t.Fatal("live catalog")
 	}
+	// Listing changes only pause collection. They must not erase the owner's
+	// product mapping, or activate unconfigured products after relisting.
+	for _, step := range []struct {
+		listed        bool
+		price, active int
+	}{{false, 10, 0}, {true, 0, 0}, {true, 17, 1}} {
+		catalog, err := db.ThemeCatalog(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, item := range catalog.Items {
+			if item.ID == "qixi" {
+				catalog.Items[i].Enabled, catalog.Items[i].Price = step.listed, step.price
+			}
+		}
+		if err := db.UpdateThemes(ctx, owner.User.ID, catalog); err != nil {
+			t.Fatal(err)
+		}
+		status := requestJSON[wx.PaymentStatus](t, ts.Client(), "GET", url, "", token, 200)
+		for _, item := range status.Products {
+			if item.Theme == "qixi" && (!item.Active || item.Listed != step.listed || (step.listed && item.Price != step.price)) {
+				t.Fatal(item)
+			}
+		}
+		updated := requestJSON[struct{ Summary struct{ ActiveProducts int } }](t, ts.Client(), "GET", ts.URL+"/api/v1/mini-admin/summary", "", token, 200)
+		live := requestJSON[struct{ CashThemes []string }](t, ts.Client(), "GET", ts.URL+rewardsPath, "", token, 200)
+		if updated.Summary.ActiveProducts != step.active || len(live.CashThemes) != step.active {
+			t.Fatal(step, updated, live)
+		}
+	}
 	snap, _, err = restored.PaymentSnapshot(ctx, db)
 	if err != nil || snap.Products()["qixi"] != "fb_qixi" {
 		t.Fatal("wrong product")

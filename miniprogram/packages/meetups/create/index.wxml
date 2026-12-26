@@ -12,49 +12,71 @@
       <view class="fb-card tile{{region.skin}}">
         <view class="title">{{region.title}}</view>
         <view class="types">
-          <button wx:for="{{kinds}}" wx:key="key" class="type {{item.key === kind ? 'chosen' : ''}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" data-kind="{{item.key}}" hover-class="fb-tap-btn">
+          <button wx:for="{{kinds}}" wx:key="key" class="type {{item.key === kind ? 'chosen' : ''}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" data-kind="{{item.key}}" hover-class="fb-tap-btn" aria-label="{{item.title}}" aria-pressed="{{item.key === kind}}">
             <template is="kind" data="{{kind: item.key}}" />
             {{item.title}}
+            <view wx:if="{{item.key === kind}}" class="selection-mark" aria-hidden="true"></view>
           </button>
         </view>
       </view>
     </block>
     <block wx:elif="{{region.type === 'fields'}}">
       <view class="fb-card tile fields{{region.skin}}">
-        <label class="field"><text>{{region.nameLabel}}</text><input class="grow" value="{{title}}" data-field="title" bindinput="change" placeholder="{{region.placeholder}}" maxlength="20" /></label>
+        <label class="field">
+          <text>{{region.nameLabel === '组局名称' ? '名称' : region.nameLabel}}</text>
+          <input class="grow" value="{{title}}" data-field="title" bindinput="change" placeholder="{{region.placeholder}}" placeholder-class="field-placeholder" maxlength="20" aria-label="{{region.nameLabel}}" />
+        </label>
         <view class="field">
-          <text>{{region.time}}</text>
-          <picker class="grow" mode="date" start="{{today}}" value="{{date}}" data-field="date" bindchange="change">
+          <text>{{region.time === '活动时间' ? '时间' : region.time}}</text>
+          <picker class="grow" mode="date" start="{{today}}" value="{{date}}" data-field="date" bindchange="change" aria-label="选择日期">
             <view class="picker-value"><text>{{date}}</text><view class="picker-chevron" aria-hidden="true"></view></view>
           </picker>
-          <picker mode="time" value="{{time}}" data-field="time" bindchange="change">
+          <picker class="time-picker" mode="time" value="{{time}}" data-field="time" bindchange="change" aria-label="选择时间">
             <view class="picker-value"><text>{{time}}</text><view class="picker-chevron" aria-hidden="true"></view></view>
           </picker>
         </view>
-        <label class="field"><text>{{region.place}}</text><input class="grow" value="{{place}}" data-field="place" bindinput="change" placeholder="{{region.placeHint}}" maxlength="60" /></label>
+        <label class="field">
+          <text>{{region.place === '活动地点' ? '地点' : region.place}}</text>
+          <input class="grow" value="{{place}}" data-field="place" bindinput="change" placeholder="{{region.placeHint}}" placeholder-class="field-placeholder" maxlength="60" aria-label="{{region.place}}" />
+        </label>
+      </view>
+      <view class="fb-card tile fields choices{{region.skin}}">
         <view class="field">
-          <text class="grow">{{region.capacity}}</text>
+          <view class="grow rule">
+            <view>{{region.capacity}}</view>
+            <view class="rule-hint">含发起人，{{kind === 'mahjong' ? '麻将最多 4 人' : '最多 50 人'}}</view>
+          </view>
           <view class="row counter">
             <button disabled="{{capacity === 2}}" data-delta="-1" bindtap="step" aria-label="减少人数">−</button>
-            <text>{{capacity}}</text>
+            <input class="size-number {{capacityText !== null ? 'editing' : ''}}" type="number" maxlength="2" data-field="capacity"
+              value="{{capacityText === null ? capacity : capacityText}}" aria-label="{{region.capacity}}" confirm-type="done"
+              selection-start="0" selection-end="2" bindfocus="focusCapacity" bindinput="inputCapacity" bindblur="finishCapacity" bindconfirm="finishCapacity" />
             <button disabled="{{capacity === max}}" data-delta="1" bindtap="step" aria-label="增加人数">＋</button>
           </view>
         </view>
-        <view class="field"><text class="grow">{{region.waitlist}}</text><switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="{{accentColor}}" /></view>
+        <view class="field">
+          <view class="grow rule">
+            <view>{{region.waitlist}}</view>
+            <view class="rule-hint">{{waitlist ? '有人退出时，按顺序自动递补' : '满员后停止报名'}}</view>
+          </view>
+          <switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="{{accentColor}}" aria-label="{{region.waitlist}}" />
+        </view>
       </view>
     </block>
     <block wx:elif="{{region.type === 'message' && region.showBlock}}">
       <view class="fb-card tile{{region.skin}}">
-        <view class="title">{{region.title}}</view>
+        <view class="title">{{region.title}}<text wx:if="{{region.title === '组局留言'}}" class="optional">（选填）</text></view>
         <view class="note">
-          <textarea placeholder="{{region.placeholder}}" value="{{note}}" maxlength="200" data-field="note" bindinput="change" />
+          <textarea placeholder="{{region.placeholder === '给好友留句话（选填）' ? '给好友留句话，一起玩得开心～' : region.placeholder}}" placeholder-class="field-placeholder" value="{{note}}" maxlength="200" data-field="note" bindinput="change" aria-label="{{region.title}}" />
           <view class="muted count">{{note.length}}/200</view>
         </view>
       </view>
     </block>
     <block wx:elif="{{region.type === 'help'}}">
-      <view class="muted help{{region.skin}}">北京时间，人数含发起人。{{waitlist ? '退出后按序递补。' : ''}}
-持邀请链接的好友可查看活动和报名名单。</view>
+      <view class="muted help{{region.skin}}">
+        <view class="lock" aria-hidden="true"></view>
+        <text>时间为北京时间，持邀请链接的好友可查看活动和名单。</text>
+      </view>
       <view wx:if="{{error}}" class="error">{{error}}</view>
     </block>
     <block wx:elif="{{region.type === 'controls'}}">

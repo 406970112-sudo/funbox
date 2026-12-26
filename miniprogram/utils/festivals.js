@@ -31,7 +31,7 @@ const festivals = artwork.map(([id, title, name, effect, action, palette, hue, l
   };
   return {
     id, title, name, effect, action, colors, index, light,
-    src: "/assets/festivals/" + id + ".png",
+    src: "festivals/" + id + ".png",
     style: Object.keys(vars).map(key => "--fest-" + key + ":" + vars[key]).join(";"),
   };
 });

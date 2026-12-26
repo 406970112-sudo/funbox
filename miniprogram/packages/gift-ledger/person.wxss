@@ -1,1 +1,45 @@
 @import "./shared.wxss";
+
+.profile { padding: 34rpx; margin-bottom: 24rpx; }
+.identity { padding-bottom: 34rpx; border-bottom: 1rpx solid var(--fb-line); gap: 24rpx; }
+.identity .avatar { width: 96rpx; height: 96rpx; font-size: 42rpx; }
+.identity .strong { font-size: 40rpx; }
+.identity .link { width: auto; flex: none; }
+.profile .totals { text-align: left; margin: 30rpx 0 26rpx; }
+.profile .total-column { font-size: 25rpx; color: var(--fb-muted); }
+.profile .total-column + .total-column { padding-left: 36rpx; }
+.profile .number { margin-top: 4rpx; font-weight: 650; font-size: 44rpx; }
+.profile .totals-medium .number { font-size: 35rpx; }
+.profile .totals-long .number { font-size: 29rpx; }
+.balance-strip {
+  padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  background: var(--paper);
+  color: var(--fb-ink-secondary);
+  font-size: 25rpx;
+}
+.mark-row { padding: 0 32rpx; margin-bottom: 14rpx; min-height: 106rpx; }
+.mark-row .sub { font-size: 27rpx; }
+.mark-note { margin: 0 8rpx 30rpx; font-size: 24rpx; }
+.mark-help { margin-bottom: 20rpx; }
+.ledger .mark-option { padding: 18rpx 0; }
+.mark-option .sub { font-size: 24rpx; font-weight: 400; margin-top: 4rpx; }
+.year-head {
+  margin: 30rpx 4rpx 16rpx;
+  flex-wrap: wrap;
+  gap: 4rpx 18rpx;
+  font-size: 24rpx;
+  color: var(--fb-muted);
+  font-variant-numeric: tabular-nums;
+}
+.year { font-size: 32rpx; color: var(--fb-ink); }
+.year-sums { margin-left: auto; flex-wrap: wrap; }
+.direction {
+  width: 78rpx;
+  flex: none;
+  line-height: 78rpx;
+  text-align: center;
+  font-size: 42rpx;
+  font-weight: 600;
+  border-radius: 20rpx;
+}

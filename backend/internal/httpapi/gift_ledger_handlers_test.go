@@ -88,6 +88,35 @@ func TestGiftLedgerHTTP(t *testing.T) {
 	if s := read(owner); len(s.Records) != 1 || s.Records[0].Fen != 10501 {
 		t.Fatal(s)
 	}
+	mark := func(rev int) string {
+		return fmt.Sprintf(`{"action":"mark","revision":%d,"contactId":%d,"mark":"pending"}`, rev, c.ID)
+	}
+	post(other, mark(0), 404)
+	post(owner, mark(6), 409)
+	change := post(owner, mark(7), 200)
+	if len(change.Marks) != 1 || change.Marks[0] != (giftledger.MarkUpdate{ContactID: c.ID, Mark: "pending"}) {
+		t.Fatal(change)
+	}
+	// Contact edits cannot overwrite a mark by supplying snapshot fields.
+	rename := fmt.Sprintf(`{"action":"contact","revision":8,"contact":{"id":%d,"name":"陈明","relation":"同学","mark":"done","markSource":123}}`, c.ID)
+	if edited := post(owner, rename, 200).Contact; edited.Mark != "pending" || edited.MarkSource != 0 {
+		t.Fatal(edited)
+	}
+	gift := fmt.Sprintf(`{"action":"record","revision":9,"mark":"done","record":{"contactId":%d,"fen":5000,"direction":"out","reason":"婚礼","date":"2026-12-22"}}`, c.ID)
+	change = post(owner, gift, 200)
+	if len(change.Marks) != 1 || change.Marks[0] != (giftledger.MarkUpdate{ContactID: c.ID, Mark: "done", MarkSource: change.Record.ID}) {
+		t.Fatal(change)
+	}
+	if s := read(owner); s.Contacts[1].Mark != "done" || s.Contacts[1].MarkSource != change.Record.ID || s.Contacts[0].Mark != "none" {
+		t.Fatal(s)
+	}
+	change = post(owner, fmt.Sprintf(`{"action":"delete","revision":10,"deleteId":%d}`, change.Record.ID), 200)
+	if len(change.Marks) != 1 || change.Marks[0].Mark != "pending" || change.Marks[0].MarkSource != 0 {
+		t.Fatal(change)
+	}
+	if s := read(other); s.Revision != 0 || len(s.Contacts) != 0 {
+		t.Fatal(s)
+	}
 	_, err = users.MiniAdmin().UpdateFeature(context.Background(), "gift-ledger", "operator", 0, miniadmin.FeatureSettings{Audience: "all", Maintenance: true, Enabled: true, VisiblePlacements: []string{"discover"}})
 	if err != nil {
 		t.Fatal(err)

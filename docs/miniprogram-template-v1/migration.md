@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-59 条路由中，首页、发现和我的三个底部导航页保持原生。其余 56 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+66 条路由中，首页、发现和我的三个底部导航页保持原生。其余 63 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -73,6 +73,7 @@
 | `packages/admin/features/index` | [`admin.features`](../../backend/internal/miniadmin/pilots/admin.features.json) | 入口管理。列表、分类与摘要 | 开关确认、权限、版本冲突和保存 |
 | `packages/admin/feature/index` | [`admin.feature`](../../backend/internal/miniadmin/pilots/admin.feature.json) | 入口配置。复用设置行 | 可见位置、人群、维护、草稿和发布，保留独立恢复入口 |
 | `packages/admin/theme/index` | [`admin.theme`](../../backend/internal/miniadmin/pilots/admin.theme.json) | 主题管理。复用主题样例 | 本地主题兼容、预览、版本和发布确认 |
+| `packages/admin/themes/index` | [`admin.themes`](../../backend/internal/miniadmin/pilots/admin.themes.json) | 主题管理。配置、主题列表和发布记录标题 | 主题配置与发布权限 |
 | `packages/admin/grants/index` | [`admin.grants`](../../backend/internal/miniadmin/pilots/admin.grants.json) | 管理员授权。复用审计记录行 | 所有者校验、授权、撤销、权限变更与审计 |
 
 管理页的模板只能由小程序负责人编辑、发布与恢复。每次访问由服务端校验工作台权限后返回会话和模板。无法确认时隐藏管理内容，允许重试。
@@ -92,6 +93,12 @@
 | `packages/discover/index/index` | [`tools.directory`](../../backend/internal/miniadmin/pilots/tools.directory.json) | 分包工具目录。标题、工具卡、分组和顺序 | 主题订阅、入口策略、节假日数据和登录路由。先核实实际入口流量 |
 | `packages/discover/holidays/index` | [`tools.holidays`](../../backend/internal/miniadmin/pilots/tools.holidays.json) | 节假日。年份摘要、假日卡、来源与说明 | 日历计算、调休筛选、跨日刷新、倒计时动效、复制与分享 |
 | `packages/discover/party/index` | [`tools.party`](../../backend/internal/miniadmin/pilots/tools.party.json) | 聚会决定器。模式和活动区块 | 加速度监听、转盘测量、随机结果、动画与资源释放 |
+| `packages/fishing/index` | [`game.fishing`](../../backend/internal/miniadmin/pilots/game.fishing.json) | 悠闲钓鱼。玩法提示、标签栏、抛竿和收线、音量与钓获文案 | 钓场和鱼种、渔具效果、手势判定、图鉴进度与声音播放 |
+| `packages/paws/index` | [`game.paws`](../../backend/internal/miniadmin/pilots/game.paws.json) | 喵喵下楼。开始页、标签栏、移动提示、声音与结算按钮 | 十个场景、百层挑战、道具与装扮、成绩记录、配乐与音效播放 |
+| `packages/panda/index` | [`game.panda`](../../backend/internal/miniadmin/pilots/game.panda.json) | 熊猫咚咚。开始页、坐击与连击提示、暂停、声音设置和结算按钮 | 连续攀爬、换竹与下滑、碰撞判定、计分、最高分保存与音频播放 |
+| `packages/listening/index` | [`media.listening`](../../backend/internal/miniadmin/pilots/media.listening.json) | 听书。发现和目录标题 | 书架、播放与进度 |
+| `packages/cinema/index` | [`media.cinema`](../../backend/internal/miniadmin/pilots/media.cinema.json) | 影视。收藏和选集标题 | 内容检索、选集和播放 |
+| `packages/shorts/index` | [`media.shorts`](../../backend/internal/miniadmin/pilots/media.shorts.json) | 短剧。剧场和选集标题 | 刷剧、选集和连播 |
 | `packages/zombie/game/index` | [`game.zombie`](../../backend/internal/miniadmin/pilots/game.zombie.json) | 僵尸大作战。大厅、组队、出击和结算文案 | 角色配装、地图探索、战斗、好友邀请、双人同步和重连 |
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |
 | `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、房间同步、计时、分享、扫码、战绩与复盘 |

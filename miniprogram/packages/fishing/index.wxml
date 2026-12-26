@@ -1,0 +1,110 @@
+<import src="/templates/template-state.wxml" />
+<import src="./art.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="fishing">
+  <scroll-view scroll-y="{{true}}" enhanced show-scrollbar="{{false}}" class="scroll">
+    <view class="content">
+      <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+        <view wx:if="{{region.type === 'notice'}}" class="ft-notice card">{{region.text}}</view>
+        <view wx:elif="{{region.type === 'intro' && tab === 'radio'}}" class="row radio-header {{region.skin}}">
+          <button class="return" bindtap="act" data-go="back" aria-label="返回{{region.title}}">‹ 返回</button>
+          <text class="title">{{tpl.sections.sound.title}}</text><view class="spacer"/>
+        </view>
+        <view wx:elif="{{region.type === 'tabs' && tab !== 'radio'}}" class="tabs {{region.skin}}">
+          <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === item ? 'on' : ''}}" bindtap="act" data-go="{{item}}" aria-selected="{{tab === item}}">
+            {{index === 0 ? region.places : index === 1 ? region.play : index === 2 ? region.kit : index === 3 ? region.basket : region.book}}
+            <text wx:if="{{item === 'basket' && size}}" class="count">{{size}}</text>
+          </button>
+        </view>
+        <block wx:elif="{{region.type === 'play'}}">
+          <view wx:if="{{tab === 'play'}}" class="play {{region.skin}}">
+            <view class="card">
+              <view class="row tools">
+                <button data-go="places" bindtap="act" class="row spot" aria-label="切换钓场，当前为{{spot.name}}">
+                  <text class="bold">{{spot.name}}</text><view class="chevron down" />
+                  <template is="sky" data="{{spot:spot}}" /><text class="mini">{{spot.sky}}</text>
+                </button>
+                <button class="row wallet" bindtap="act" data-go="wallet" aria-label="鱼币 {{coins}}">
+                  <fb-asset src="fishing/clay4.png" class="coin">币</fb-asset>{{coins}}
+                </button>
+                <button bindtap="act" class="symbol {{playing?'blue':''}}" data-go="radio" aria-label="{{tpl.sections.sound.title}}">{{playing?'♫':'♩'}}</button>
+                <button bindtap="act" class="symbol" data-go="settings" aria-label="钓鱼设置">⚙︎</button>
+              </view>
+              <view class="water">
+                <fb-asset src="{{spot.art}}" class="backdrop" mode="aspectFill"><view class="loading">{{spot.name}} · 水面</view></fb-asset>
+                <fb-asset wx:if="{{fishingActive}}" src="fishing/clay5.jpg" class="backdrop deep sea-{{place}} {{hud.deep?'under':''}}" mode="aspectFill"><view class="depth"/></fb-asset>
+                <canvas type="2d" id="lake" class="backdrop" disable-scroll="{{true}}" aria-label="点鱼影抛竿，拖动瞄准"
+                  bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelInput"/>
+                <view class="aim row" wx:if="{{hud.phase === 'rest'}}">
+                  <view class="art-xs"><template is="sprite" data="{{art:target.art}}"/></view>{{target.name}}<text>{{target.lane}}</text>
+                </view>
+                <view wx:if="{{hud.message}}" class="call {{hud.accent}}">{{hud.message}}</view>
+                <view wx:if="{{hud.combo}}" class="combo">{{hud.combo}}</view>
+                <view wx:if="{{hud.phase === 'rush'}}" class="pull">{{hud.dir === 1 ? '向右拉  →' : '←  向左拉'}}</view>
+                <button wx:if="{{canvasError}}" class="reload" bindtap="measureCanvas">重新打开水面</button>
+              </view>
+              <view wx:if="{{hud.phase === 'rest'}}" class="kit-row row">
+                <button class="row equipped" wx:for="{{[rodInfo,baitInfo]}}" wx:key="key" data-go="kit" bindtap="act">
+                  <view class="art-sm"><template is="sprite" data="{{art:item.art}}"/></view>
+                  <view class="grow"><view class="mini">{{index ? '鱼饵' : '鱼竿'}}</view><view class="bold">{{item.name}}</view></view>
+                  <view class="chevron" />
+                </button>
+              </view>
+              <view wx:else class="gauge {{hud.phase}}">
+                <view class="row"><text class="grow {{hud.phase === 'charge' && hud.precise ? 'hit':''}}">{{hud.step}}</text><text>{{hud.stat}}</text></view>
+                <view wx:if="{{hud.track}}" class="track">
+                  <view class="progress" style="width:{{hud.progress}}%"/>
+                  <block wx:if="{{hud.phase === 'charge'}}">
+                    <view wx:for="{{[17,51,85]}}" wx:key="*this" class="zone {{rod === 3?'wide':''}}" style="left:{{item}}%"/>
+                    <view class="needle" style="left:{{hud.progress}}%"/>
+                  </block>
+                </view>
+              </view>
+            </view>
+            <view wx:if="{{hud.phase === 'rush'}}" class="row buttons">
+              <button wx:for="{{[-1,1]}}" wx:key="*this" data-dir="{{item}}" class="action {{item === hud.dir?'':'secondary'}}"
+                bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelInput">{{item === 1?'向右拉 →':'← 向左拉'}}</button>
+            </view>
+            <button wx:else class="action cast {{hud.phase}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelInput">
+              <view wx:if="{{hud.phase === 'rest'}}" class="rod-mark"><view/></view>
+              {{hud.phase === 'rest' ? region.cast : hud.phase === 'charge' ? '松手抛竿' : hud.phase === 'fly' ? '抛竿中…' : hud.phase === 'wait' ? '提竿' : hud.phase === 'bite' ? (hud.moon ? '自动提竿中' : region.hook) : hud.phase === 'reel' ? (auto ? '自动收线中' : region.reel) : '钓到了！'}}
+            </button>
+            <view class="help"><text>{{hud.hint || tpl.sections.intro.guide}}</text><button class="blue" bindtap="act" data-go="rules">{{tpl.sections.intro.rules}}</button></view>
+          </view>
+          <include src="collection.wxml" />
+        </block>
+        <view wx:elif="{{region.type === 'sound' && tab === 'radio'}}" class="radio {{region.skin}}">
+          <view class="card sound-card">
+            <view class="cover">
+              <fb-asset class="pano" mode="scaleToFill" src="{{song.art}}"/>
+              <view class="pill"><template is="sky" data="{{spot:song}}" />{{song.name}}</view>
+            </view>
+            <view class="mix-head row">
+              <view class="grow"><view class="title">{{song.title}}<text class="blue" wx:if="{{playing}}"> ♫</text></view><view class="mini">{{song.instruments}} · {{song.ambient}}</view></view>
+              <button class="power" data-go="power" bindtap="act" aria-label="{{playing?'静音':'播放音乐和环境声'}}">{{playing?'Ⅱ':'▶'}}</button>
+            </view>
+            <view class="grid three stations">
+              <button wx:for="{{spots}}" wx:key="i" data-go="room" data-id="{{index}}" bindtap="act" class="station {{song.i===index?'selected':''}}">
+                <template is="sky" data="{{spot:item}}"/>{{item.name}}
+              </button>
+            </view>
+          </view>
+          <view class="card mixer">
+            <view class="row volume" wx:for="{{[region.music,region.ambient,region.effects]}}" wx:key="*this">
+              <button class="{{mix[index]?'':'muted'}}" bindtap="act" data-go="mute" data-id="{{index}}" aria-label="{{item}}{{mix[index]?'静音':'恢复'}}">
+                <text class="wave">{{mix[index]?(index===0?'♫':index===1?'≈':'≋'):'×'}}</text>{{item}}
+              </button>
+              <slider class="grow" min="0" max="100" value="{{mix[index]}}" data-id="{{index}}" block-size="18" activeColor="#2d5bff" backgroundColor="#e7eef7" bindchanging="volume" bindchange="volume" aria-label="{{item}}音量"/>
+              <text class="mini">{{mix[index]}}%</text>
+            </view>
+            <view class="grid four samples">
+              <button wx:for="{{sounds}}" wx:key="key" data-go="sample" data-id="{{item.key}}" bindtap="act" class="{{sample===item.key?'active':''}}" aria-label="试听{{item.label}}">{{item.icon}} {{item.label}}</button>
+            </view>
+          </view>
+          <button class="action" bindtap="act" data-go="play">{{fishingActive?'继续垂钓':'去'+song.name+'钓鱼'}}</button>
+        </view>
+      </block>
+    </view>
+  </scroll-view>
+  <include src="sheets.wxml" />
+</view>

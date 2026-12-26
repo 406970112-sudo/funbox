@@ -37,7 +37,7 @@
           <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
             <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
             <view wx:else class="create-card create-options ai-level{{region.skin}}">
-              <view class="create-heading">{{region.level}}<fb-asset class="face" src="avatars/cat.jpg" fallback="/assets/icons/room-avatar.jpg" aria-hidden="true" /></view>
+              <view class="create-heading">{{region.level}}<fb-asset class="face" src="avatars/cat.jpg" fallback="icons/room-avatar.jpg" aria-hidden="true" /></view>
               <view class="create-choices">
                 <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
               </view>
@@ -63,8 +63,8 @@
             <view wx:if="{{error && !sheet}}" class="error-banner" role="alert">{{error}}</view>
             <button class="primary-button create-submit" loading="{{busy}}" disabled="{{busy}}" bindtap="start" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120">{{draft.mode === 'friend' ? region.create : region.start}}</button>
             <view wx:if="{{draft.mode === 'friend'}}" class="row secondary">
-              <button class="link" data-sheet="join" bindtap="openSheet" disabled="{{busy}}" hover-class="motion-pressed"><image src="/assets/icons/keyboard-clay.png" mode="aspectFit" aria-hidden="true" />{{region.join}}</button>
-              <button class="link" bindtap="scan" disabled="{{busy}}" hover-class="motion-pressed"><image src="/assets/icons/scan-clay.png" mode="aspectFit" aria-hidden="true" />{{region.scan}}</button>
+              <button class="link" data-sheet="join" bindtap="openSheet" disabled="{{busy}}" hover-class="motion-pressed"><fb-asset class="link-icon" src="icons/keyboard-clay.png" mode="aspectFit" aria-hidden="true" />{{region.join}}</button>
+              <button class="link" bindtap="scan" disabled="{{busy}}" hover-class="motion-pressed"><fb-asset class="link-icon" src="icons/scan-clay.png" mode="aspectFit" aria-hidden="true" />{{region.scan}}</button>
             </view>
             <button wx:if="{{historyEntry && historyEntry !== 'hidden'}}" class="link records" bindtap="openHistory">{{tpl.sections.entry.history}} ›</button>
           </view>

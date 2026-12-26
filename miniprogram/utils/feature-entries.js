@@ -12,8 +12,14 @@ const PLACEMENTS = {
   sangong: DISCOVER_PLACEMENTS,
   "three-card": DISCOVER_PLACEMENTS,
   zombie: DISCOVER_PLACEMENTS,
+  fishing: DISCOVER_PLACEMENTS,
+  paws: DISCOVER_PLACEMENTS,
+  panda: DISCOVER_PLACEMENTS,
   gomoku: DISCOVER_PLACEMENTS,
   xiangqi: DISCOVER_PLACEMENTS,
+  listening: DISCOVER_PLACEMENTS,
+  cinema: DISCOVER_PLACEMENTS,
+  shorts: DISCOVER_PLACEMENTS,
   general: ["home"],
   "room-join": ["home", "score"],
   "room-resume": ["home"],
@@ -223,6 +229,7 @@ function getFeatureEntriesSnapshot(placement) {
   return {
     entries: computeEntries(placement, policies, confirmedRole, confirmed),
     entryState: confirmed ? "ready" : "loading",
+    ...(confirmed && placement === "home" && homeLayout ? { layout: homeLayout } : {}),
   };
 }
 

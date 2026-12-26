@@ -13,6 +13,7 @@
         <block wx:elif="{{sheet === 'filter'}}">筛选积分条件</block>
         <block wx:elif="{{sheet === 'selected'}}">已选 {{selected.length}} 个道具</block>
         <block wx:elif="{{sheet === 'header'}}">{{tpl.sections.current.pageTitle}}设置</block>
+        <block wx:elif="{{sheet === 'combos'}}">组合技 · {{combos.length}} 组</block>
         <block wx:elif="{{sheet === 'history'}}">{{tpl.sections.help.title}}</block>
         <block wx:elif="{{sheet === 'move'}}"><template is="admin-prop-icon" data="{{p:moving}}"/>移动{{moving.name}}</block>
         <block wx:elif="{{sheet === 'review'}}">确认发布 {{changeCount}} 项变更</block>
@@ -34,7 +35,11 @@
               <text class="flex">{{region.title}}</text><text class="admin-count-pill">版本 #{{revision}}</text><view class="chevron right"></view>
             </view>
           </block>
+          <view class="option" wx:if="{{combos.length}}" data-action="combos" bindtap="tap" role="button">
+            <text class="flex">组合技</text><text class="muted">共 {{combos.length}} 组，可试看</text><view class="chevron right"></view>
+          </view>
         </block>
+        <template wx:elif="{{sheet === 'combos'}}" is="admin-combos" data="{{combos}}"/>
         <block wx:elif="{{sheet === 'groups'}}">
           <view class="option {{!group ? 'blue' : ''}}" bindtap="tap" data-action="group">
             <view class="group-symbol"><view class="grid-symbol"></view></view><text class="flex">全部分组</text>
@@ -97,6 +102,10 @@
                 focus="{{true}}" bindinput="editorInput" bindfocus="editorFocus" adjust-position="{{false}}" bindkeyboardheightchange="keyboardChange"/></view>
             </view>
             <view class="sheet-hint">{{editor.type === 'batch' ? '留空保留原值，' : '积分'}}填 0 表示免费。</view>
+            <block wx:if="{{combos.length}}">
+              <view class="combo-heading">关联组合技</view>
+              <template is="admin-combos" data="{{combos}}"/>
+            </block>
           </block>
           <view wx:else class="summary">间隔 {{editor.values.cooldownMs || '—'}} 毫秒 · {{editor.values.burstWindowSec || '—'}} 秒内最多 {{editor.values.burstLimit || '—'}} 次</view>
         </block>
@@ -140,6 +149,18 @@
         <button wx:else class="primary flex" bindtap="tap" data-action="apply" disabled="{{!editor.pending}}">{{editor.type === 'batch' ? '应用到 ' + editor.ids.length + ' 个道具' : '完成'}}</button>
       </block>
       <button wx:else class="primary flex" data-action="close" bindtap="tap">完成</button>
+    </view>
+  </view>
+  <view class="combo-preview" wx:if="{{comboPreview}}" catchtouchmove="hold">
+    <view class="shade" bindtap="tap" data-action="stopCombo"></view>
+    <view class="fb-card combo-dialog">
+      <view class="title">{{comboPreview.title}}</view>
+      <fb-prop-film class="combo-film" preview="{{comboPreview}}"/>
+      <view class="sheet-hint">{{comboPreview.line}}</view>
+      <view class="sheet-actions">
+        <button class="secondary flex" data-action="stopCombo" bindtap="tap">关闭</button>
+        <button class="primary flex" data-action="previewCombo" data-id="{{comboPreview.pair}}" bindtap="tap">再看一次</button>
+      </view>
     </view>
   </view>
 </view>

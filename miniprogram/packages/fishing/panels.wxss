@@ -1,0 +1,109 @@
+/* Shared selection states for fishing locations, tackle and the album. */
+.fishing .selected { background:#edf4ff; color:#2456da; box-shadow:inset 0 0 0 3rpx #2d5bff; }
+.fishing .rank-0 { background:#f2f6f9; --rarity:#728399; }
+.fishing .rank-1 { background:#eaf4ff; --rarity:#4a79bb; }
+.fishing .rank-2 { background:#f3efff; --rarity:#8a66bd; }
+.fishing .rank-3 { background:#fff4db; --rarity:#b67b1f; }
+.fishing .species,.fishing .choice,.fishing .location,.fishing .lake {
+  display:flex; flex-direction:column; position:relative; overflow:hidden;
+}
+.fishing .species { font-size:26rpx; min-height:192rpx; padding:15rpx 4rpx 10rpx; }
+.fishing .rank-3.species { color:#885215; }
+.fishing .found { box-shadow:inset 0 0 0 3rpx #88afff; }
+.number,.tick,.lock { position:absolute; top:10rpx; color:var(--rarity); font-size:21rpx; }
+.number { left:12rpx; }
+.tick { right:10rpx; color:#2459d9; }
+.lock { right:13rpx; border-radius:4rpx; height:16rpx; width:20rpx; top:20rpx; background:var(--rarity); }
+.lock::before { content:""; position:absolute; bottom:8rpx; left:3rpx; width:8rpx; height:14rpx; border:3rpx solid var(--rarity); border-radius:10rpx; }
+.display-art { width:135rpx; height:135rpx; }
+.legend { justify-content:center; gap:32rpx; font-size:23rpx; color:#62728b; margin-top:21rpx; }
+.legend .dot { margin-right:8rpx; background:transparent; color:var(--rarity); }
+.regions { margin-bottom:18rpx; }
+.fishing .region,.fishing .target,.fishing .bait-option { gap:12rpx; font-size:25rpx; text-align:left; padding:12rpx 4rpx; }
+.region:not(.selected),.choice:not(.selected),.station:not(.selected),.bait-option:not(.selected) { background:#f4f6fa; }
+.thumb,.landscape,.cover,.pool { position:relative; overflow:hidden; background:#c4eafa; }
+.thumb { width:56rpx; height:56rpx; border-radius:14rpx; }
+.pano { display:block; position:absolute; top:0; right:0; width:160%; height:315%; }
+.thumb .pano { width:245%; height:245%; }
+.map { gap:20rpx; }
+.fishing .location,.fishing .lake { border-radius:24rpx; background:#f4f7fc; }
+.landscape { width:100%; height:200rpx; }
+.pill { position:absolute; left:16rpx; top:16rpx; font-size:22rpx; padding:5rpx 14rpx; background:rgba(255,255,255,.94); color:#34425c; font-weight:700; border-radius:40rpx; }
+.place-label { width:100%; padding:14rpx 20rpx; text-align:left; }
+.trophy { position:absolute; bottom:12rpx; right:10rpx; width:132rpx; height:132rpx; }
+.lake .landscape { height:142rpx; }
+.lake .bold { padding:12rpx; }
+.fishing .lake.selected { box-shadow:0 0 0 3rpx #2d5bff; }
+.cover { height:242rpx; border-radius:22rpx; }
+.cover .pano { width:100%; height:312%; }
+.cover+.heading,.center .heading { margin-top:26rpx; }
+.requirements { justify-content:space-between; gap:6rpx; margin:24rpx 0; font-weight:650; font-size:26rpx; }
+.requirements .mini { margin-left:12rpx; }
+.requirements .art-xs { margin-left:auto; }
+.pool { height:298rpx; padding:20rpx; border-radius:22rpx; display:flex; align-items:center; justify-content:space-between; }
+.specimen { position:relative; width:252rpx; height:252rpx; }
+.pool .arrow { position:relative; border-radius:50%; background:rgba(255,255,255,.89); height:68rpx; width:68rpx; font-size:46rpx; padding-bottom:6rpx; }
+.name { margin:18rpx 0 10rpx; }
+.tag { display:inline-block; margin-top:10rpx; color:var(--rarity); font-size:23rpx; padding:4rpx 16rpx; border-radius:30rpx; font-weight:700; vertical-align:middle; }
+.name .tag { margin:-6rpx 0 0 16rpx; }
+.requirements .tag { margin:0; }
+.log { justify-content:space-between; background:#f5f7fa; border-radius:16rpx; padding:18rpx 22rpx; margin-top:18rpx; }
+.gear+.gear { margin-top:18rpx; }
+.gear .heading { margin:0 0 14rpx; }
+.gear .note { margin:0; font-size:24rpx; font-weight:600; }
+.fishing .choice { padding:6rpx 0 12rpx; font-size:25rpx; }
+.choice .tick { right:8rpx; top:5rpx; }
+.targets { margin-top:18rpx; gap:10rpx; }
+.fishing .target { flex-direction:column; font-size:25rpx; gap:0; text-align:center; }
+.fishing .target:not(.selected) { background:#fff; }
+.fishing .buttons button.pick-lake { background:white; color:#172139; gap:12rpx; font-size:28rpx; flex:.78; }
+.sale { padding:22rpx; background:#edf4ff; border-radius:16rpx; color:#2552b5; }
+.fishing .line { width:100%; padding:20rpx 4rpx; text-align:left; gap:18rpx; border-radius:0; }
+.line+.line { border-top:1rpx solid #eaf0f7; }
+.empty { padding:92rpx 0 128rpx; text-align:center; }
+.empty .title { margin:10rpx 0; }
+
+/* Sound mixer */
+.radio-header { justify-content:space-between; margin:0 0 18rpx; }
+.radio-header .return,.radio-header .spacer { width:112rpx; }
+.radio-header .return { font-size:28rpx; justify-content:flex-start; min-height:58rpx; color:#3462d3; }
+.radio .sound-card { padding:0 0 24rpx; overflow:hidden; }
+.sound-card .cover { height:362rpx; border-radius:0; }
+.sound-card .pano { width:114%; height:303%; }
+.mix-head { padding:20rpx 24rpx; }
+.mix-head .mini { margin-top:4rpx; }
+.fishing .power { width:86rpx; height:86rpx; color:white; background:#2d5bff; font-size:32rpx; border-radius:50%; }
+.stations { margin:0 24rpx; }
+.fishing .station { min-height:72rpx; font-size:25rpx; }
+.radio .mixer { margin-top:20rpx; }
+.volume { min-height:80rpx; }
+.fishing .volume button { width:182rpx; justify-content:flex-start; min-height:74rpx; font-size:26rpx; }
+.volume slider { margin:0 24rpx; }
+.volume .mini { width:74rpx; text-align:right; }
+.volume .wave { font-size:34rpx; width:42rpx; margin-right:8rpx; color:#3365f7; }
+.volume .muted,.muted .wave { color:#8190a8; }
+.samples { margin-top:14rpx; }
+.fishing .samples button { min-height:74rpx; background:#eef4ff; color:#325cc2; font-size:26rpx; }
+.fishing .samples .active { color:white; background:#2d5bff; }
+
+/* Bottom sheets */
+.shade { position:fixed; z-index:10; top:0; left:0; width:100%; height:100%; display:flex; align-items:flex-end; background:rgba(15,31,61,.35); }
+.sheet { width:100%; border-radius:40rpx 40rpx 0 0; padding:16rpx 0 calc(30rpx + env(safe-area-inset-bottom)); background:#fff; }
+.sheet::before { content:""; display:block; margin:0 auto; width:72rpx; height:8rpx; border-radius:10rpx; background:#e5ebf3; }
+.sheet-top { margin:12rpx 32rpx; min-height:82rpx; }
+.sheet-top .close { border-radius:50%; width:60rpx; height:60rpx; background:#f4f6fa; color:#62718a; font-size:35rpx; }
+.sheet-scroll { max-height:calc(85vh - 148rpx - env(safe-area-inset-bottom)); }
+.sheet-content { padding:0 32rpx 6rpx; }
+.toggle { width:86rpx; padding:5rpx; border-radius:40rpx; background:#e2e9f4; }
+.toggle::before { display:block; content:""; width:38rpx; height:38rpx; background:white; border-radius:50%; transition:transform .18s; }
+.toggle.enabled { background:#2d5bff; }
+.toggle.enabled::before { transform:translateX(38rpx); }
+.center { text-align:center; }
+.note { margin:20rpx auto; }
+.facts { margin:26rpx 0 16rpx; }
+.facts view { border-radius:18rpx; background:#f4f7fb; }
+.facts>view { padding:20rpx; }
+.facts .bold { margin-top:6rpx; }
+.effect,.bonus { padding:6rpx 20rpx; color:#2a5eb8; font-size:24rpx; font-weight:600; }
+.bonus { color:#ae6411; }
+.center .browse { margin:10rpx auto 0; min-height:62rpx; }

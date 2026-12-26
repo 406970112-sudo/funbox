@@ -1,0 +1,16 @@
+<view wx:if="{{drops.length}}" aria-hidden="true"
+  class="field {{theme.scene}} {{compact ? 'compact' : ''}} {{paused || !active ? 'paused' : ''}}">
+  <view wx:for="{{drops}}" wx:key="id" class="lane" style="{{item.style}}">
+    <fb-asset wx:if="{{item.src}}" src="{{item.src}}" class="mote" mode="aspectFit" fallback="">
+      <view class="glint fallback" />
+    </fb-asset>
+    <view wx:else class="mote {{item.kind}}" />
+  </view>
+  <block wx:if="{{motion === 'full'}}">
+    <view wx:if="{{theme.scene === 'dream'}}" class="accent comet" />
+    <block wx:elif="{{compact && (theme.scene === 'citrus' || theme.scene === 'surf')}}">
+      <view class="accent water" />
+      <view class="accent water echo" />
+    </block>
+  </block>
+</view>

@@ -19,13 +19,19 @@ const entries = {
   sichuan: { group: "games", label: "四川麻将对战", icon: "sichuan/entry.png", terms: "scmj sichuanmajiangduizhan" },
   sangong: { group: "games", label: "比三公对战", icon: "three-card/pot.png", terms: "三公 333 bsg sangong bisangongduizhan" },
   mahjong: { group: "score", label: "麻将记分", icon: "illustrations/tabletop-atlas.png", terms: "mjjf majiangjifen" },
-  poker: { group: "score", label: "炸金花记分", icon: "/assets/icons/poker-score.png", terms: "炸金花计分 zjhjf zhajinhuajifen" },
+  poker: { group: "score", label: "炸金花记分", icon: "icons/poker-score.png", terms: "炸金花计分 zjhjf zhajinhuajifen" },
   general: { group: "score", label: "通用记分", icon: "illustrations/general-score.png", terms: "tyjf tongyongjifen" },
-  "room-join": { group: "score", icon: "/assets/icons/scan-clay.png", terms: "扫码加入 输入房间码 输码加入 进房 jrfj jiarufangjian" },
+  "room-join": { group: "score", icon: "icons/scan-clay.png", terms: "扫码加入 输入房间码 输码加入 进房 jrfj jiarufangjian" },
   "room-resume": { group: "score", icon: "illustrations/tabletop-atlas.png", terms: "回桌 回到牌桌 回到棋局 继续对局 jxpj jixupaiju" },
   "game-history": { group: "score", icon: "illustrations/history-entry.png", terms: "牌局历史 zjzj zuijinzhanji" },
   meetups: { group: "tools", icon: "illustrations/meetup-entry.png", terms: "好友组队 hyzj hyzd haoyouzuju" },
   notebook: { group: "tools", icon: "illustrations/notebook-entry.png", terms: "bjb bijiben" },
+  fishing: { group: "tools", icon: "fishing/entry.png", terms: "yxdy youxiandiaoyu diaoyu" },
+  paws: { group: "tools", icon: "paws/entry.png", terms: "mmxl miaomiaoxialou xialou" },
+  panda: { group: "tools", icon: "panda/entry.png", terms: "zhuzi piaochong" },
+  listening: { group: "tools", icon: "illustrations/listening-entry.png", terms: "tingshu" },
+  cinema: { group: "tools", icon: "illustrations/cinema-entry.png", terms: "yingshi" },
+  shorts: { group: "tools", icon: "illustrations/shorts-entry.png", terms: "duanju" },
   memes: { group: "tools", icon: "illustrations/meme-entry.png", terms: "bqb biaoqingbao" },
   "gift-ledger": { group: "tools", icon: "illustrations/gift-ledger-entry.png", terms: "rqb renqingbu" },
   holidays: { group: "tools", icon: "illustrations/holiday-entry.png", terms: "jjrdjs jiejiaridaojishi" },
@@ -33,7 +39,7 @@ const entries = {
   "add-guide": { group: "other", icon: "add-guide/entry.png", terms: "收藏 添加 500积分 积分 tjxcx wdxcx tianjia wodexiaochengxu" },
   "share-rewards": { group: "other", icon: "share-rewards/cover.png", terms: "邀请好友 分享奖励 积分规则 2100 fxljf fenxianglingjifen" },
   "rewarded-ad": { group: "other", icon: "points/coin.png", terms: "广告位 激励视频 流量主 积分任务 积分中心 adunit guanggao kggljf" },
-  website: { group: "other", icon: "/assets/icons/funbox-logo.png", terms: "官网 网站 funbox gdwybgn gengduowangyebangongneng" },
+  website: { group: "other", icon: "brand/funbox-logo.png", terms: "官网 网站 funbox gdwybgn gengduowangyebangongneng" },
 };
 const order = new Map(Object.keys(entries).map((id, index) => [id, index]));
 const states = { shown: "已展示", maintenance: "维护中", unset: "未展示", closed: "已关闭" };
@@ -49,10 +55,10 @@ const filterOptions = [
 function entryView(feature) {
   const view = featureView(feature);
   const info = Object.prototype.hasOwnProperty.call(entries, feature.id) ? entries[feature.id] : {};
-  const icon = info.icon || "/assets/icons/funbox-logo.png";
+  const icon = info.icon || "brand/funbox-logo.png";
   const state = !view.enabled ? "closed" : view.maintenance ? "maintenance" : view.visibleCount ? "shown" : "unset";
   return {
-    ...view, label: info.label || view.name, group: info.group || "other", icon, local: icon.startsWith("/"),
+    ...view, label: info.label || view.name, group: info.group || "other", icon,
     state, statusLabel: states[state], badge: view.audience === "signed_in" ? "需登录" : view.audienceLabel,
     meta: view.enabled ? view.visibleLabel : "已隐藏所有位置",
   };
@@ -142,7 +148,7 @@ function readPins(userId, features) {
 function pinGroups(features, draft) {
   return categories.map(({ id, name }) => ({
     id, name, items: features.filter(t => t.group === id).map(t => ({
-      id: t.id, label: t.label, icon: t.icon, local: t.local, group: t.group, position: draft.indexOf(t.id) + 1,
+      id: t.id, label: t.label, icon: t.icon, group: t.group, position: draft.indexOf(t.id) + 1,
     })),
   })).filter(group => group.items.length);
 }

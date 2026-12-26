@@ -11,14 +11,14 @@ const {
   TOOL_CATALOG,
 } = require("../../utils/discover-entries");
 const { motionClass } = require("../../utils/ui-motion");
-const { watchFeatureEntries, canOpenFeatureEntry } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry, getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
 const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 const GROUPS = [
   { id: "life", title: "生活查询", tools: ["holidays"] },
   { id: "notes", title: "记录工具", tools: ["notebook", "giftLedger"] },
-  { id: "fun", title: "趣味娱乐", tools: ["memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "threeCard", "holdem", "sichuan", "sangong"] },
+  { id: "fun", title: "趣味娱乐", tools: ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "cinema", "shorts", "threeCard", "holdem", "sichuan", "sangong"] },
 ];
 
 function sameValue(a, b) {
@@ -48,7 +48,10 @@ function listed(id, entries) {
 function buildToolGroups(entries) {
   const groups = {};
   for (const group of GROUPS) {
-    const items = group.tools.filter(id => listed(id, entries)).map(id => ({ id }));
+    const items = group.tools.filter(id => listed(id, entries)).map(id => {
+      const tool = TOOL_CATALOG.find(item => item.id === id);
+      return tool && tool.icon ? tool : { id };
+    });
     groups[group.id] = items.length ? { title: group.title, items } : false;
   }
   return groups;
@@ -80,6 +83,7 @@ Component({
   lifetimes: {
     ...tabPanel.lifetimes,
     ready() {
+      if (this.data.themePreview) return;
       // 只在分类栏越过顶部时切换底色，避免逐帧监听滚动。
       if (!this.createIntersectionObserver) return this.setData({ categoriesPinned: true });
       this._categoryObserver = this.createIntersectionObserver({ initialRatio: 1 });
@@ -90,6 +94,16 @@ Component({
   },
 
   methods: {
+    openThemeSettings() {
+      if (!this.data.themePreview) navigateTo(wx, { url: "/pages/theme-settings/index" });
+    },
+
+    renderThemePreview() {
+      const { entries, entryState } = getFeatureEntriesSnapshot("discover");
+      patchData(this, { featureEntries: entries, toolGroups: buildToolGroups(entries), entryState, motionClass: motionClass() });
+      this.syncRecentTools(getFeatureEntriesSnapshot("recent").entries);
+    },
+
     onLoad() {
       patchData(this, buildInitialDiscoverData());
     },
@@ -107,7 +121,7 @@ Component({
     syncRecentTools(recentFeatureEntries) {
       const recentTools = getRecentTools()
         .filter(tool => listed(tool.id, recentFeatureEntries))
-        .map(({ id, shortLabel }) => ({ id, shortLabel: id === "threeCard" ? "炸金花" : shortLabel }));
+        .map(({ id, shortLabel, icon }) => ({ id, shortLabel: id === "threeCard" ? "炸金花" : shortLabel, ...(icon ? { icon } : {}) }));
       patchData(this, { recentFeatureEntries, recentTools });
     },
 
@@ -236,6 +250,8 @@ Component({
       navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
     },
 
+    openMedia(event) { this.openTool(event.currentTarget.dataset.id); },
+
     openHolidays() { this.openTool("holidays"); },
 
     openGiftLedger() { this.openTool("giftLedger"); },
@@ -244,6 +260,9 @@ Component({
 
     openMemes() { this.openTool("memes"); },
 
+    openFishing() { this.openTool("fishing"); },
+    openPaws() { this.openTool("paws"); },
+    openPanda() { this.openTool("panda"); },
     openZombie() { this.openTool("zombie"); },
     openGomoku() { this.openTool("gomoku"); },
     openXiangqi() { this.openTool("xiangqi"); },

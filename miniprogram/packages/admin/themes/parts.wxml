@@ -1,0 +1,20 @@
+<template name="theme-art">
+  <view class="cover {{size}}">
+    <fb-asset class="art {{size === 'thumb' && row.zoom ? 'zoom' : ''}}" src="{{row.cover}}" mode="aspectFill" aria-hidden="true">
+      <view class="fallback">{{row.title[0]}}</view>
+    </fb-asset>
+  </view>
+</template>
+
+<template name="theme-differences">
+  <view wx:for="{{entries}}" wx:key="key" class="diff-row">
+    <template wx:if="{{item.cover}}" is="theme-art" data="{{row:item,size:'mini'}}"/>
+    <view class="flex">
+      {{item.title}}
+      <view wx:for="{{item.lines}}" wx:key="from" wx:for-item="line" class="small">
+        {{line.from}} → <text class="blue">{{line.to}}</text>
+      </view>
+    </view>
+    <view wx:if="{{allowRevert}}" class="blue" role="button" data-action="revert" data-value="{{item.key}}" bindtap="tap">撤销</view>
+  </view>
+</template>

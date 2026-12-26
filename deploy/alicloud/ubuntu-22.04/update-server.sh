@@ -480,6 +480,7 @@ configure_nginx_api_proxies() {
   local has_zombie
   local has_feature_events
   local has_api
+  local has_library
   local has_voice
   local has_avatars
   local has_payment_qr
@@ -537,6 +538,11 @@ configure_nginx_api_proxies() {
     else
       has_api=0
     fi
+    if grep -Eq '^[[:space:]]*location[[:space:]]+(\^~[[:space:]]+)?/miniprogram/library/[[:space:]]*\{' "$stripped"; then
+      has_library=1
+    else
+      has_library=0
+    fi
     if grep -Eq '^[[:space:]]*location[[:space:]]+/voice/[[:space:]]*\{' "$stripped"; then
       has_voice=1
     else
@@ -568,6 +574,7 @@ configure_nginx_api_proxies() {
       -v has_zombie="$has_zombie" \
       -v has_feature_events="$has_feature_events" \
       -v has_api="$has_api" \
+      -v has_library="$has_library" \
       -v has_voice="$has_voice" \
       -v has_avatars="$has_avatars" \
       -v has_payment_qr="$has_payment_qr" \
@@ -661,6 +668,27 @@ configure_nginx_api_proxies() {
                   "    proxy_send_timeout 300s;\n" \
                   "  }\n\n"
         }
+        if (has_library != 1) {
+          block = block \
+                  "  location ^~ /miniprogram/library/ {\n" \
+                  "    access_log off;\n" \
+                  "    proxy_pass http://127.0.0.1:" backend_port "/miniprogram/library/;\n" \
+                  "    proxy_http_version 1.1;\n" \
+                  "    proxy_set_header Host $host;\n" \
+                  "    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n" \
+                  "    proxy_set_header X-Forwarded-Proto $scheme;\n" \
+                  "    proxy_set_header Range $http_range;\n" \
+                  "    proxy_set_header If-Range $http_if_range;\n" \
+                  "    proxy_set_header Accept-Encoding \"\";\n" \
+                  "    gzip off;\n" \
+                  "    proxy_read_timeout 300s;\n" \
+                  "    proxy_send_timeout 300s;\n" \
+                  "    proxy_buffering off;\n" \
+                  "    proxy_request_buffering off;\n" \
+                  "    proxy_max_temp_file_size 0;\n" \
+                  "    proxy_cache off;\n" \
+                  "  }\n\n"
+        }
         if (has_voice != 1) {
           block = block \
                   "  location /voice/ {\n" \
@@ -706,13 +734,13 @@ configure_nginx_api_proxies() {
         }
       }
       /^[[:space:]]*location \/ \{/ && !inserted && block != "" {
-        print block
+        printf "%s", block
         inserted = 1
       }
       { print }
       END {
         if (!inserted && block != "") {
-          print block
+          printf "%s", block
         }
       }
     ' "$stripped" >"$tmp"

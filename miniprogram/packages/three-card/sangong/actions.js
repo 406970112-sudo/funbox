@@ -34,7 +34,9 @@ const actions = {
     return this.openSheet(dataset(e).sheet);
   },
   openSheet(sheet, fields = {}) {
+    if (this.finishing) return;
     const d = this.data;
+    if (d.compare) this.skipCompare();
     if (d.sheet === "settings" && sheet !== d.sheet) this.audio?.closePreview?.();
     if (sheet === "members" && d.host && d.memberList) return this.openMemberPanel();
     if (sheet === "manual") this.updateJoin({ joinName: d.joinName || d.draft.name, joinFocus: "" });
@@ -86,6 +88,10 @@ const actions = {
   },
   pref(e) {
     const motion = e.detail.value;
+    if (!motion) {
+      if (this.data.peek) this.clearPeek();
+      this.skipCompare();
+    }
     wx.setStorageSync("funbox.sangong.motion", motion);
     this.setData({ motion });
   },
@@ -143,7 +149,8 @@ const actions = {
     return this.send("bet", { wager: betValue });
   },
   peek() {
-    if (!this.canShowHand() || this.data.peeked || this.data.peekLoading) return;
+    if (!this.canShowHand() || this.data.peekLoading) return;
+    if (this.data.peeked) return this.nextPeek();
     if (this.room.hand.players[this.room.me].cards?.length === 3) return this.showPrivate();
     this.setData({ peekLoading: true });
     return this.sync(true);
@@ -152,6 +159,8 @@ const actions = {
     const hand = this.room?.hand;
     return !!(
       hand &&
+      this.active &&
+      !this.resuming &&
       !this.data.busy &&
       this.data.canReveal &&
       this.now() >= hand.sangong.revealAt &&
@@ -160,6 +169,7 @@ const actions = {
   },
   reveal() {
     if (!this.canShowHand()) return;
+    if (this.data.peek) this.clearPeek();
     return this.send("reveal");
   },
   again() {

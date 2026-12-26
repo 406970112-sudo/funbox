@@ -1,22 +1,37 @@
 const { navigateTo } = require("../../../utils/page-entry");
+const { getStoredUser } = require("../../../utils/auth");
+const { profileAvatar, handleAvatarError, initialOf } = require("../../../utils/profile-avatar");
+const { THEME_LABELS, normalizeTheme } = require("../../../utils/theme");
 const { adminPage, hasPermission, openPage, copy } = require("../utils/admin");
 
-const { THEME_LABELS, normalizeTheme } = require("../../../utils/theme");
-
+const OPERATIONS = "日常运营";
+const SETTINGS = "界面配置";
+const PAYMENTS = "交易设置";
 const MODULES = [
-  { id: "features", title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
-  { id: "theme", title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
-  { id: "templates", title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
-  { id: "feedback", title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
-  { id: "users", title: "用户管理", description: "查找账号", permission: "users.read" },
-  { id: "props", title: "互动道具", description: "配置道具上下架、解锁与消耗积分", permission: "props.manage" },
-  { id: "xpay", title: "微信虚拟支付", description: "配置支付凭据、消息推送和主题收款", permission: "payments.manage" },
+  { id: "features", group: SETTINGS, title: "入口管理", description: "控制功能展示、人群与维护状态", permission: "features.manage" },
+  { id: "theme", group: SETTINGS, title: "主题外观", description: "设置小程序面向用户的默认主题", permission: "features.manage" },
+  { id: "templates", group: SETTINGS, title: "页面模板", description: "编辑、预览、发布和恢复历史版本", permission: ["templates.edit", "templates.publish"] },
+  { id: "feedback", group: OPERATIONS, title: "反馈处理", description: "查看用户反馈、截图并回复", permission: "feedback.manage" },
+  { id: "users", group: OPERATIONS, title: "用户管理", description: "查找账号", permission: "users.read" },
+  { id: "props", group: OPERATIONS, title: "互动道具", description: "配置道具上下架、解锁与消耗积分", permission: "props.manage" },
+  { id: "themes", group: OPERATIONS, title: "主题管理", description: "配置权益商城主题上下架、积分价格和展示顺序", permission: "themes.manage" },
+  { id: "xpay", group: PAYMENTS, title: "微信虚拟支付", description: "配置支付凭据、消息推送和主题收款", permission: "payments.manage" },
 ];
 
-function buildModuleBadge(id, summary) {
-  if (!summary) return { badge: "", badgeTone: "" };
-  if (id === "props" && typeof summary.propsEnabledCount === "number") {
+// The summary service reads each count independently. An omitted count is unknown.
+function feedbackTask({ pendingFeedback: pending, processingFeedback: processing }) {
+  if (pending > 0) return { state: "pending", amount: pending, label: "条反馈待处理", action: "去处理" };
+  if (processing > 0) return { state: "processing", amount: processing, label: "条反馈处理中", action: "继续跟进" };
+  if (pending === 0 && processing === 0) return { state: "all", amount: "", label: "反馈已全部处理", action: "查看记录" };
+  return null;
+}
+
+function buildModuleBadge(id, summary, task) {
+  if (id === "props" && typeof summary.propsEnabledCount === "number" && typeof summary.propsTotalCount === "number") {
     return { badge: summary.propsEnabledCount + "/" + summary.propsTotalCount + " 已上架", badgeTone: "muted" };
+  }
+  if (id === "themes" && typeof summary.themesEnabledCount === "number" && typeof summary.themesTotalCount === "number") {
+    return { badge: summary.themesEnabledCount + "/" + summary.themesTotalCount + " 已上架", badgeTone: "muted" };
   }
   if (id === "xpay" && summary.paymentState) {
     if (summary.paymentState === "active") {
@@ -25,78 +40,59 @@ function buildModuleBadge(id, summary) {
     const labels = { setup: "待配置", verify: "待验证", paused: "未开放", unavailable: "暂不可用" };
     return { badge: labels[summary.paymentState] || "", badgeTone: summary.paymentState === "paused" ? "muted" : "pending" };
   }
-  if (id === "feedback") {
-    if (typeof summary.pendingFeedback === "number") {
-      if (summary.pendingFeedback > 0) return { badge: `${summary.pendingFeedback} 条待处理`, badgeTone: "danger" };
-      if (summary.processingFeedback > 0) return { badge: `${summary.processingFeedback} 条处理中`, badgeTone: "processing" };
-      return { badge: "暂无待办", badgeTone: "success" };
-    }
+  if (id === "feedback" && task) {
+    if (task.state === "pending") return { badge: task.amount + " 条待处理", badgeTone: "danger" };
+    if (task.state === "processing") return { badge: task.amount + " 条处理中", badgeTone: "processing" };
+    return { badge: "暂无待办", badgeTone: "muted" };
   }
   if (id === "features" && typeof summary.featuresTotal === "number") {
-    const parts = [];
-    if (summary.featuresMaintenance > 0) parts.push(`${summary.featuresMaintenance} 维护`);
-    if (summary.featuresDisabled > 0) parts.push(`${summary.featuresDisabled} 关闭`);
-    if (parts.length) return { badge: parts.join(" · "), badgeTone: "maintenance" };
-    return { badge: `${summary.featuresTotal} 项正常`, badgeTone: "success" };
+    return { badge: summary.featuresTotal + " 个入口", badgeTone: "muted" };
   }
-  if (id === "theme" && typeof summary.defaultTheme === "string" && summary.defaultTheme) {
-    const theme = normalizeTheme(summary.defaultTheme);
-    return { badge: THEME_LABELS[theme], badgeTone: theme === "default" ? "muted" : "primary" };
+  if (id === "theme" && summary.defaultTheme) {
+    return { badge: THEME_LABELS[normalizeTheme(summary.defaultTheme)], badgeTone: "muted" };
   }
   if (id === "users" && typeof summary.usersTotal === "number") {
-    return { badge: `${summary.usersTotal} 人`, badgeTone: "muted" };
+    return { badge: String(summary.usersTotal).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " 人", badgeTone: "muted" };
   }
   return { badge: "", badgeTone: "" };
 }
 
-function buildQuickStats(modules, summary) {
-  if (!summary) return [];
-  const ids = new Set(modules.map(({ id }) => id));
+function buildQuickStats(allowed, summary) {
   const stats = [];
-  if (ids.has("feedback") && typeof summary.pendingFeedback === "number") {
-    stats.push({
-      id: "feedback",
-      label: "待处理反馈",
-      value: summary.pendingFeedback,
-      accent: summary.pendingFeedback > 0 ? "danger" : "normal",
-    });
+  function add(id, state, label, value, accent) {
+    if (allowed.has(id) && typeof value === "number") {
+      stats.push({ id, state, label, value, accent: value ? accent : "zero" });
+    }
   }
-  if (ids.has("features") && typeof summary.featuresTotal === "number") {
-    const abnormal = (summary.featuresDisabled || 0) + (summary.featuresMaintenance || 0);
-    stats.push({
-      id: "features",
-      label: abnormal > 0 ? "维护/关闭入口" : "在线功能入口",
-      value: abnormal > 0 ? abnormal : summary.featuresTotal,
-      accent: abnormal > 0 ? "warn" : "normal",
-    });
-  }
-  if (ids.has("users") && typeof summary.usersTotal === "number") {
-    stats.push({
-      id: "users",
-      label: "注册用户",
-      value: summary.usersTotal,
-      accent: "normal",
-    });
-  }
+  add("feedback", "processing", "反馈处理中", summary.processingFeedback, "processing");
+  add("features", "maintenance", "入口维护中", summary.featuresMaintenance, "pending");
+  add("features", "closed", "已关闭入口", summary.featuresDisabled, "normal");
   return stats;
 }
 
 adminPage({
   templateKey: "admin.workbench",
   rememberView: true,
-  data: { modules: [], quickStats: [], owner: false, userId: "", displayName: "" },
+  data: {
+    modules: [], groups: [], task: null, quickStats: [],
+    owner: false, userId: "", displayName: "", initial: "", roleName: "",
+    avatarUrl: "", avatarFallbackUrl: "", avatarPresetKey: "", identityOpen: false,
+  },
   async load({ api, active, session }) {
     const allowed = MODULES.filter(module => hasPermission(session, module.permission));
+    const ids = new Set(allowed.map(module => module.id));
     const summaryResponse = await api("/summary").catch(error => {
       if (error.statusCode === 401 || error.statusCode === 403) throw error;
       return null;
     });
     if (!active()) return;
     const summary = summaryResponse?.summary;
-    const previousModules = this.data.modules;
+    // A failed refresh may reuse only this account's still-authorized data.
+    const previous = this.data.userId === session.userId ? this.data : null;
+    const task = ids.has("feedback") ? (summary ? feedbackTask(summary) : previous?.task || null) : null;
     const modules = allowed.map((module) => ({
       ...module,
-      ...(summary ? buildModuleBadge(module.id, summary) : previousModules.find(item => item.id === module.id)),
+      ...(summary ? buildModuleBadge(module.id, summary, task) : previous?.modules.find(item => item.id === module.id)),
     }));
     const users = modules.find(module => module.id === "users");
     if (users) {
@@ -104,23 +100,48 @@ adminPage({
         : ["查找账号", hasPermission(session, "users.role") && "调整会员身份",
           hasPermission(session, "users.points") && "积分管理"].filter(Boolean).join("、");
     }
+    const stored = getStoredUser();
+    const user = session.userId && stored?.id === session.userId ? stored : null;
+    const roleName = session.owner ? "负责人" : "运营人员";
+    const displayName = session.displayName || user?.displayName || roleName;
     const view = {
       modules,
-      quickStats: summary ? buildQuickStats(modules, summary)
-        : this.data.quickStats.filter(({ id }) => allowed.some(module => module.id === id)),
+      groups: [OPERATIONS, SETTINGS, PAYMENTS].filter(group => modules.some(item => item.group === group)),
+      task,
+      quickStats: summary ? buildQuickStats(ids, summary)
+        : (previous?.quickStats || []).filter(({ id }) => ids.has(id)),
       owner: session.owner,
-      userId: session.userId || "",
-      displayName: session.displayName || "",
+      userId: session.userId,
+      roleName, displayName, initial: initialOf(displayName),
+      ...profileAvatar(user),
+      identityOpen: false,
     };
     if (Object.keys(view).some(key => JSON.stringify(this.data[key]) !== JSON.stringify(view[key]))) this.setData(view);
   },
-  openModule(event) {
-    if (!this.data.ready) return;
-    const module = this.data.modules.find(({ id }) => id === event.currentTarget.dataset.id);
-    if (!module) return;
-    openPage(module.id);
+  openModule({ currentTarget: { dataset: { id, state } } }) {
+    if (!this.data.ready || !this.data.modules.some(item => item.id === id)) return;
+    if (id === "feedback" && ["pending", "processing", "all"].includes(state)) {
+      return openPage(id, { status: state });
+    }
+    if (id === "features" && ["maintenance", "closed"].includes(state)) {
+      return openPage(id, { state });
+    }
+    openPage(id);
   },
+  handleAvatarError,
+  showIdentity() {
+    if (this.data.ready) this.setData({ identityOpen: true });
+  },
+  closeIdentity() {
+    if (this.data.identityOpen) this.setData({ identityOpen: false });
+  },
+  onHide() {
+    this.closeIdentity();
+  },
+  stopPropagation() {},
   copyMyId() {
+    if (!this.data.ready) return;
+    this.closeIdentity();
     if (this.data.userId) copy(this.data.userId, "已复制我的账号 ID");
     else this.openProfileSettings();
   },

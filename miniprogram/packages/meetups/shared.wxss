@@ -1,41 +1,87 @@
-.meet-page { min-height: 100vh; padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); background: var(--fb-canvas); color: var(--fb-ink); box-sizing: border-box; }
+.meet-page {
+  --blue: #225af7;
+  --soft: #e9f0ff;
+  --edge: #e4ebf7;
+  --aux: #596982;
+  --main: #142342;
+  --jade: #10734e;
+  --pale: #def5e9;
+  --amber: #a4500c;
+  --sand: #fff1df;
+  min-height: 100vh;
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+  background: var(--fb-canvas);
+  color: var(--main);
+  box-sizing: border-box;
+}
+.meet-page.theme-winter {
+  --fb-canvas: #e8f0fc;
+  --blue: #1a55f6;
+  --soft: #e5eeff;
+  --edge: #dfe8f8;
+  --aux: #4c617f;
+  background: linear-gradient(180deg, #d7e7fb, #e8f1ff 74%, #e5effc) !important;
+}
+.meet-page .fb-card {
+  background: rgba(255,255,255,.96);
+  border-color: rgba(255,255,255,.85);
+  border-radius: 34rpx;
+  box-shadow: 0 6rpx 22rpx rgba(49,78,119,.047);
+}
 .pad { padding: 0 24rpx; }
-.tile { padding: 26rpx 30rpx; margin-bottom: 22rpx; }
+.tile { padding: 23rpx 31rpx; margin-bottom: 20rpx; }
 .line, .between, .row, .actions, .face, .primary, .secondary { display: flex; align-items: center; }
 .row { gap: 16rpx; min-width: 0; }
 .between { justify-content: space-between; gap: 16rpx; }
 .grow { flex: 1; min-width: 0; }
 .truncate { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.title { font-size: 34rpx; font-weight: 800; }
+.title { font-size: 34rpx; font-weight: 700; }
 .muted { font-size: 26rpx; color: var(--fb-muted); }
-.link { color: var(--fb-primary); font-weight: 650; }
-.state { font-size: 28rpx; font-weight: 650; color: var(--fb-success); flex-shrink: 0; }
-.vacancy { color: #c75717; }
-.closed { color: var(--fb-muted); }
+.link { color: var(--blue); font-weight: 650; }
 .kind-icon, .face { flex-shrink: 0; position: relative; overflow: hidden; width: 74rpx; height: 74rpx; border-radius: 50%; background: var(--fb-primary-soft); }
+.kind-label { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--blue); font-weight: 700; }
 .kind-single { display: block; width: 100%; height: 100%; }
-.face { color: var(--fb-primary); justify-content: center; font-weight: 700; font-size: 30rpx; }
+.face { color: var(--blue); justify-content: center; font-weight: 700; font-size: 30rpx; }
 .face-pic { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
 .banner { position: relative; overflow: hidden; background: var(--fb-primary-soft); height: 400rpx; }
-.scenery { position: absolute; width: 100%; height: 100%; }
-.banner-copy { position: relative; color: var(--fb-ink); padding: 68rpx 0 0 48rpx; }
-.banner-title { font-size: 62rpx; font-weight: 900; line-height: 1.25; }
-.actions { position: fixed; z-index: 16; bottom: 0; left: 0; right: 0; gap: 18rpx; padding: 20rpx 24rpx calc(30rpx + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fb-canvas) 20%); }
+.scenery { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.banner-copy { position: relative; color: var(--fb-ink); }
+.banner-title { font-weight: 900; line-height: 1.25; }
+.actions {
+  position: fixed;
+  z-index: 16;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  gap: 18rpx;
+  padding: 16rpx 24rpx calc(30rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--fb-canvas) 17%);
+}
 button { margin: 0; padding: 0; color: inherit; background: transparent; font-size: inherit; line-height: 1.5; }
-.primary, .secondary { flex: 1; justify-content: center; border-radius: 28rpx; height: 98rpx; background: var(--fb-primary); color: white; font-weight: 700; font-size: 34rpx; }
-.secondary { background: #fff; color: var(--fb-primary); border: 2rpx solid #bed3fc; font-size: 31rpx; }
-.primary[disabled] { background: #cbd7e9; color: #50617c; }
-.theme-winter .primary:not([disabled]) { background: linear-gradient(120deg,#326eff,#1756ee); }
-.theme-winter .secondary { background: #f6faff; }
+.primary, .secondary {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  border-radius: 26rpx;
+  height: 98rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+.primary { background: linear-gradient(112deg, #2864ff, #174ce9); box-shadow: 0 6rpx 15rpx rgba(38,82,252,.1); color: white; }
+.secondary { background: #fafdff; color: var(--blue); border: 2rpx solid #bbd1fd; font-size: 32rpx; }
+.primary[disabled] { background: #cbd7e9; color: #50617c; box-shadow: none; }
 .message { padding: 66rpx 26rpx; text-align: center; color: var(--fb-muted); }
 .message .title { color: var(--fb-ink); margin-bottom: 12rpx; }
 .message .link { padding: 26rpx; }
-.cal, .pin { position: relative; box-sizing: border-box; width: 32rpx; height: 32rpx; flex-shrink: 0; border: 3rpx solid var(--fb-primary); border-radius: 7rpx; }
-.cal::before, .cal::after, .pin::before { content: ""; position: absolute; background: var(--fb-primary); }
-.cal::before { height: 3rpx; width: 100%; top: 6rpx; }
-.cal::after { width: 5rpx; height: 5rpx; top: 14rpx; left: 5rpx; box-shadow: 10rpx 0 var(--fb-primary); }
-.pin { border-radius: 50% 50% 50% 0; transform: translateY(-4rpx) rotate(-45deg); }
-.pin::before { border-radius: 50%; width: 10rpx; height: 10rpx; left: 8rpx; top: 8rpx; }
+.datetime { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16rpx; font-variant-numeric: tabular-nums; line-height: 1.45; }
+.datetime .when { font-size: 32rpx; color: var(--main); font-weight: 700; }
+.datetime .day { font-size: 26rpx; color: #475872; }
+.cal, .pin { position: relative; box-sizing: border-box; width: 30rpx; height: 30rpx; flex-shrink: 0; border: 3rpx solid var(--blue); border-radius: 7rpx; }
+.cal::before, .cal::after, .pin::before { content: ""; position: absolute; background: var(--blue); }
+.cal::before { left: 0; height: 3rpx; width: 100%; top: 6rpx; }
+.cal::after { width: 5rpx; height: 5rpx; top: 14rpx; left: 5rpx; box-shadow: 10rpx 0 var(--blue); }
+.pin { width: 28rpx; height: 28rpx; margin: 0 1rpx; border-radius: 50% 50% 50% 0; transform: translateY(-3rpx) rotate(-45deg); }
+.pin::before { border-radius: 50%; width: 8rpx; height: 8rpx; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 
 .meet-page.theme-new-year .banner {
   background: var(--ny-lanterns) right top / 270rpx 246rpx no-repeat,

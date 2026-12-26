@@ -11,7 +11,8 @@ const {
 } = require("../packages/three-card/sangong/view");
 const link = require("../utils/sangong-link");
 const other = require("../utils/battle-link");
-const { dealDuration } = require("../packages/three-card/table/effects");
+const { dealDuration } = require("../packages/three-card/sangong/dealing");
+const { summaryFor } = require("../packages/three-card/sangong/comparison");
 
 let definition;
 global.Page = (def) => {
@@ -284,6 +285,8 @@ test("私看只翻自己的手牌，不发亮牌请求，别人的大牌不会�
   const actions = [];
   p.send = (action) => actions.push(action);
   p.peek();
+  const stack = p.data.peek;
+  assert.equal(stack.phase, "gather");
   assert.ok(p.data.peeked && p.data.canReveal && !p.data.mine.seen);
   assert.ok(p.data.mine.cards.every((c) => c.face));
   assert.equal(p.data.mine.kind, "");
@@ -297,8 +300,10 @@ test("私看只翻自己的手牌，不发亮牌请求，别人的大牌不会�
   assert.equal(p.data.showcase, null);
   assert.equal(p.data.others.find((x) => x.i === 0).fx, "boom");
   assert.ok(p.data.peeked && p.data.mine.cards.every((c) => c.face));
+  assert.equal(p.data.peek, stack);
   assert.equal(p.data.left, 4);
   p.reveal();
+  assert.equal(p.data.peek, null);
   assert.deepEqual(actions, ["reveal"]);
   const own = structuredClone(peer);
   own.hand.players[1].seen = true;
@@ -311,6 +316,138 @@ test("私看只翻自己的手牌，不发亮牌请求，别人的大牌不会�
   const done = table("done");
   p.receive(done);
   assert.equal(p.data.showcase.person.i, 2);
+});
+
+test("半搓时切到后台立即盖住私牌，恢复同步后可以重新看，截止时间不变", (t) => {
+  const p = liveTable(t);
+  const r = table("reveal");
+  r.now = 2100;
+  r.hand.deadline = 8000;
+  p.receive(r);
+  p.peek();
+  assert.ok(p.data.privateKind);
+  p.onHide();
+  t.mock.timers.tick(1000);
+  assert.equal(p.data.peek, null);
+  assert.equal(p.data.privateKind, "");
+  assert.ok(!p.data.peeked && !p.data.peekLoading && p.data.mine.cards.every((c) => !c.face));
+  p.active = true;
+  p.peek();
+  assert.equal(p.data.peeked, false);
+  p.receive({ ...r, now: 3100 });
+  p.peek();
+  assert.equal(p.data.peek.phase, "gather");
+  assert.equal(p.room.hand.deadline, 8000);
+});
+
+function ordinary(phase, me = 1) {
+  const r = table(phase, me);
+  const h = r.hand;
+  r.now = 2100;
+  h.deadline = phase === "done" ? 0 : 8000;
+  h.sangong.xs = [2, 3, 4, 5, 5, 6];
+  h.sangong.nextDealer = phase === "done" ? 0 : -1;
+  h.players.forEach((p, i) => Object.assign(p, {
+    fx: "",
+    kind: ["单公八", "双公八", "7点"][i],
+    cards: [[35, 14, 3], [11, 23, 45], [0, 28, 38]][i],
+    net: phase === "done" ? [0, 12, -12][i] : 0,
+    won: phase === "done" && i === 1,
+  }));
+  return r;
+}
+
+test("同点闲家只与庄家比牌，标出公牌，重复同步不重播，桌内净分落定后保留明细入口", (t) => {
+  const p = liveTable(t);
+  p.receive(ordinary("reveal"));
+  const done = ordinary("done");
+  p.receive(done);
+  const { summary, compare } = p.data;
+  assert.equal(summary.topic, "同点比公牌");
+  assert.equal(summary.bankMark, "sg-mark-1");
+  assert.equal(summary.mineMark, "sg-mark-1 sg-mark-2");
+  assert.equal(summary.formula, "6 分 × 2 倍");
+  assert.deepEqual(compare.flights.map((f) => f.seat), [0]);
+  assert.deepEqual(compare.totals, ["0", "0", "0"]);
+  t.mock.timers.tick(625);
+  assert.ok(compare.verdict && !compare.paying);
+  p.receive(done);
+  assert.equal(p.data.compare, compare);
+  t.mock.timers.tick(380);
+  assert.ok(compare.paying);
+  t.mock.timers.tick(700);
+  assert.equal(compare.net, "+12");
+  assert.deepEqual(compare.totals, ["0", "+12", "-12"]);
+  t.mock.timers.tick(95);
+  assert.equal(p.data.compare, null);
+  assert.equal(p.data.sheet, "");
+  p.openSheet("result");
+  assert.equal(p.data.detail.personal.net, 12);
+});
+
+test("点数不同时 1.2 秒完成比牌，换庄皇冠按实际座位落位，重连不重播", (t) => {
+  const p = liveTable(t);
+  p.receive(ordinary("reveal", 2));
+  const done = ordinary("done", 2);
+  done.hand.sangong.bank = "rotate";
+  done.hand.sangong.nextDealer = 1;
+  const box = (left, top) => ({ left, top, width: 60, height: 60 });
+  p._sgBoxes = [
+    box(0, 30), [{ dataset: { seat: 0 } }, { dataset: { seat: 1 } }],
+    [], [], [box(20, 50), box(240, 50)], box(10, 530),
+  ];
+  p.receive(done);
+  t.mock.timers.tick(444);
+  assert.ok(p.data.compare.paying && !p.data.dealerFlight);
+  t.mock.timers.tick(756);
+  assert.equal(p.data.compare, null);
+  assert.match(p.data.dealerFlight, /left:50px;top:35px;--dx:220px;--dy:0px/);
+  p.onHide();
+  p.active = true;
+  p.receive(done);
+  assert.ok(!p.data.compare && !p.data.dealerFlight);
+});
+
+test("庄家逐家比牌，按每家真实输赢结算，跳过后没有残留定时器", (t) => {
+  const p = liveTable(t);
+  p.receive(ordinary("reveal", 0));
+  p.receive(ordinary("done", 0));
+  assert.equal(p.data.summary.note, "赢 1 家 · 输 1 家");
+  assert.equal(p.data.summary.formula, undefined);
+  assert.equal(p.data.compare.flights.length, 2);
+  t.mock.timers.tick(110);
+  assert.equal(p.data.compare.judged, 1);
+  t.mock.timers.tick(500);
+  assert.equal(p.data.compare.judged, 2);
+  p.skipCompare();
+  t.mock.timers.tick(2500);
+  assert.equal(p.data.compare, null);
+  assert.equal(p.data.mine.netText, "0");
+});
+
+test("关闭动画直接展示净分，普通点数、同点九点、特殊牌型和最大牌花色按结算规则说明", (t) => {
+  const p = liveTable(t);
+  p.data.motion = false;
+  p.receive(ordinary("reveal", 2));
+  p.receive(ordinary("done", 2));
+  assert.equal(p.data.compare, null);
+  assert.equal(p.data.summary.topic, "比点数");
+  assert.equal(p.data.mine.netText, "-12");
+  const done = ordinary("done");
+  const [banker, mine] = done.hand.players;
+  const result = () => summaryFor(roomView(done, done.now));
+  banker.cards = [24, 36, 45];
+  banker.kind = "双公八";
+  mine.cards = [50, 11, 19];
+  assert.equal(result().topic, "同点比花色");
+  assert.equal(result().mineMark, "sg-mark-2");
+  Object.assign(banker, { cards: [9, 10, 20], kind: "双公九", fx: "nine" });
+  Object.assign(mine, { cards: [50, 11, 46], kind: "双公九", fx: "nine" });
+  assert.equal(result().topic, "同点比最大牌");
+  Object.assign(mine, { cards: [50, 11, 22], kind: "混三公", fx: "mixed" });
+  assert.equal(result().topic, "比牌型");
+  Object.assign(banker, { cards: [9, 10, 24], kind: "混三公", fx: "mixed" });
+  assert.equal(result().topic, "比花色");
 });
 
 test("五种大牌都在自己亮牌时播放，私看和同版本同步不触发全屏", (t) => {
@@ -353,18 +490,18 @@ test("不看牌也能直接亮牌，最后一个主动亮牌者立即看到自�
   assert.equal(p.data.showcase.score, "-6");
 });
 
-test("发牌结束后 5 秒到点主动同步，重复同步不重置时限，截止后不能再手动操作", (t) => {
+test("发牌结束后 6 秒到点主动同步，重复同步不重置时限，截止后不能再手动操作", (t) => {
   const p = liveTable(t);
   const r = table("reveal");
   r.now = r.hand.sangong.revealAt;
-  r.hand.deadline = r.now + 5000;
+  r.hand.deadline = r.now + 6000;
   const syncs = [];
   p.sync = (force) => syncs.push(force);
   p.receive(r);
   t.mock.timers.tick(3100);
   p.receive({ ...r, now: r.now + 3100 });
-  assert.equal(p.data.left, 2);
-  t.mock.timers.tick(1899);
+  assert.equal(p.data.left, 3);
+  t.mock.timers.tick(2899);
   assert.deepEqual(syncs, []);
   t.mock.timers.tick(1);
   assert.deepEqual(syncs, [true]);
@@ -406,6 +543,8 @@ test("已亮牌后观看同桌大牌，同一舞台补齐净分与同桌大牌�
   p.skipReveal();
   assert.equal(p.data.showcase, null);
   t.mock.timers.tick(400);
+  assert.equal(p.data.sheet, "");
+  p.openSheet("result");
   assert.equal(p.data.sheet, "result");
   p.replayHand(event({ i: 0 }));
   assert.deepEqual(
@@ -439,6 +578,37 @@ test("积分赛按预留额显示可用积分和可押上限，提前收官无�
   assert.equal(detail.next, null);
   assert.equal(detail.personal.net, -6);
   assert.equal(detail.canNext, false);
+});
+
+test("积分赛收官先比完最后一手，使用实际余额滚分，完成后只进入一次总榜", (t) => {
+  const p = liveTable(t);
+  let loaded = 0;
+  p.loadMatchBalance = () => loaded++;
+  const snapshot = (phase) => {
+    const r = ordinary(phase);
+    const done = phase === "done";
+    r.matchId = 11;
+    r.match = {
+      done,
+      completed: done ? 10 : 9,
+      players: Object.fromEntries(r.hand.players.map(({ id, name, net }) => [
+        id, { id, name, initial: 100, balance: 100 + net, count: done ? 10 : 9 },
+      ])),
+    };
+    r.hand.players[1].reserved = done ? 0 : 36;
+    return r;
+  };
+  p.receive(snapshot("reveal"));
+  p.receive(snapshot("done"));
+  assert.equal(p.data.compare.totals[1], "64");
+  assert.equal(p.data.canNext, false);
+  t.mock.timers.tick(1700);
+  assert.equal(p.data.compare.totals[1], "112");
+  t.mock.timers.tick(100);
+  assert.equal(p.data.mode, "matchResult");
+  assert.equal(p.data.matchResult.mine.totalNet, 12);
+  p.skipCompare();
+  assert.equal(loaded, 1);
 });
 
 test("总战绩按玩家身份跨座位统计，保留离桌人和当局庄家", () => {
@@ -538,6 +708,13 @@ test("互动道具沿用牌桌组件，点击头像选实际座位，优先完�
   p.updateProps();
   assert.ok(stage.status.blocked);
   p.playingDeal = false;
+  const pending = [{ id: 123 }];
+  p.peekSession = { pending };
+  stage.events = (events) => assert.equal(events, pending);
+  p.updateProps();
+  assert.ok(stage.status.peeking && !stage.status.blocked);
+  assert.equal(p.peekSession.pending, null);
+  p.peekSession = null;
   p.now = () => 29000;
   r.hand.sangong.phase = "reveal";
   p.updateProps();

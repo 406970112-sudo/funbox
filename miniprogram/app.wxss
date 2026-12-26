@@ -1,6 +1,8 @@
 @import "templates/new-year.wxss";
 @import "templates/festivals.wxss";
 @import "templates/role-themes.wxss";
+@import "templates/naruto.wxss";
+@import "templates/lulu-themes.wxss";
 @import "templates/template-state.wxss";
 
 page {
@@ -432,35 +434,20 @@ view.fb-sheet-leaving { animation: fb-mask-out 250ms ease-in both !important; }
   background-size: 100% 100%;
 }
 
-.theme-winter .fb-snow-cap--btn {
-  top: -8rpx;
-  left: 12rpx;
-  right: 12rpx;
-  height: 22rpx;
-}
-
 .theme-winter .fb-snow-cap--wide-a {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 16' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='62%25' stop-color='%23f4f9ff'/%3E%3Cstop offset='100%25' stop-color='%23cce1fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2,11.2 C18,5.2 44,4 78,5.8 C112,7.6 138,3.4 178,4.8 C214,6 242,8 272,5.6 C294,4 308,7.7 318,11 L318,13.2 C300,14.8 282,11.8 256,13.8 C228,15.8 204,12.2 172,13.6 C140,15 114,11.6 82,13.4 C50,15.2 24,12.4 2,13 Z' fill='%232d5bb4' fill-opacity='0.14'/%3E%3Cpath d='M2,10 C18,4 44,2.8 78,4.6 C112,6.4 138,2.2 178,3.6 C214,4.8 242,6.8 272,4.4 C294,2.8 308,6.5 318,9.8 L318,11.6 C300,13.2 282,10.2 256,12.2 C228,14.2 204,10.6 172,12 C140,13.4 114,10 82,11.8 C50,13.6 24,10.8 2,11.4 Z' fill='url(%23g)'/%3E%3Cpath d='M22,6.2 C52,4 78,4.5 106,6 M154,4.8 C184,3.8 210,5 236,6.4' stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round' fill='none' opacity='0.94'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/snow-wide-a.d6509a2bd6d52c98ba652c5366a1ab8bdc4ee6e4.png");
 }
 
 .theme-winter .fb-snow-cap--wide-b {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 16' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='62%25' stop-color='%23f4f9ff'/%3E%3Cstop offset='100%25' stop-color='%23cce1fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2,10.8 C24,4.8 58,7.3 92,5.5 C126,3.7 156,7.1 194,5.5 C232,3.9 266,4.7 292,7.1 C306,8.3 314,9.8 318,11.3 L318,13.3 C294,14.5 272,11.9 242,13.9 C212,15.9 184,12.3 152,13.9 C118,15.5 90,11.9 58,13.5 C32,14.9 14,12.7 2,12.7 Z' fill='%232d5bb4' fill-opacity='0.14'/%3E%3Cpath d='M2,9.5 C24,3.5 58,6 92,4.2 C126,2.4 156,5.8 194,4.2 C232,2.6 266,3.4 292,5.8 C306,7 314,8.5 318,10 L318,11.8 C294,13 272,10.4 242,12.4 C212,14.4 184,10.8 152,12.4 C118,14 90,10.4 58,12 C32,13.4 14,11.2 2,11.2 Z' fill='url(%23g)'/%3E%3Cpath d='M36,6.4 C68,5.2 98,4 128,4.8 M208,4.8 C238,3.8 268,4.5 292,6.8' stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round' fill='none' opacity='0.94'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/snow-wide-b.197b104479ef41c786cecec122dbfbe4987d9679.png");
 }
 
 .theme-winter .fb-snow-cap--half-l {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 15' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='65%25' stop-color='%23f4f9ff'/%3E%3Cstop offset='100%25' stop-color='%23cce1fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2,11 C18,4.8 44,4.2 72,6.4 C100,8.4 126,4.6 158,10.7 L158,12.6 C138,14.4 116,11.6 92,13.4 C68,15 46,12 22,13.6 C10,14.4 4,13 2,12.6 Z' fill='%232d5bb4' fill-opacity='0.14'/%3E%3Cpath d='M2,9.8 C18,3.6 44,3 72,5.2 C100,7.2 126,3.4 158,9.5 L158,11.2 C138,13 116,10.2 92,12 C68,13.6 46,10.6 22,12.2 C10,13 4,11.6 2,11.2 Z' fill='url(%23g)'/%3E%3Cpath d='M18,6.2 C38,4.4 58,4.6 78,6.2' stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round' fill='none' opacity='0.92'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/snow-half-l.6590d2fb7b7995e5130c727c15ccfc748165eefe.png");
 }
 
 .theme-winter .fb-snow-cap--half-r {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 15' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='65%25' stop-color='%23f4f9ff'/%3E%3Cstop offset='100%25' stop-color='%23cce1fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2,10.6 C26,5.4 52,7.6 82,5.2 C112,3 138,5.6 158,11 L158,12.8 C134,14.2 112,11.8 86,13.6 C60,15.4 38,12 18,13.4 C8,14 4,12.8 2,12.4 Z' fill='%232d5bb4' fill-opacity='0.14'/%3E%3Cpath d='M2,9.4 C26,4.2 52,6.4 82,4 C112,1.8 138,4.4 158,9.8 L158,11.4 C134,12.8 112,10.4 86,12.2 C60,14 38,10.6 18,12 C8,12.6 4,11.4 2,11 Z' fill='url(%23g)'/%3E%3Cpath d='M78,5 C102,3.4 124,4.2 142,6.8' stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round' fill='none' opacity='0.92'/%3E%3C/svg%3E");
-}
-
-.theme-winter .fb-snow-cap--btn-l {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 13' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='100%25' stop-color='%23cce1fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4,9.6 C24,4.9 54,4.5 88,6.1 C120,7.5 148,4.7 176,9.3 L176,11.1 C150,12.3 122,10.3 92,11.5 C62,12.7 34,10.5 4,11.3 Z' fill='%232d5bb4' fill-opacity='0.14'/%3E%3Cpath d='M4,8.5 C24,3.8 54,3.4 88,5 C120,6.4 148,3.6 176,8.2 L176,9.8 C150,11 122,9 92,10.2 C62,11.4 34,9.2 4,10 Z' fill='url(%23g)'/%3E%3C/svg%3E");
-}
-
-.theme-winter .fb-snow-cap--btn-r {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 13' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='100%25' stop-color='%23cce1fd'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4,9.7 C24,5.3 56,6.9 84,5.1 C104,3.9 118,6.1 126,9.5 L126,11.1 C104,12.5 80,10.3 54,11.7 C32,12.7 16,10.9 4,11.3 Z' fill='%232d5bb4' fill-opacity='0.14'/%3E%3Cpath d='M4,8.6 C24,4.2 56,5.8 84,4 C104,2.8 118,5 126,8.4 L126,9.8 C104,11.2 80,9 54,10.4 C32,11.4 16,9.6 4,10 Z' fill='url(%23g)'/%3E%3C/svg%3E");
+  background-image: url("https://xwhub.cn/miniprogram/patterns/snow-half-r.53701620430aea969c2370d3ce918304ffe797fb.png");
 }
 
 @keyframes fb-snow-cap-settle {

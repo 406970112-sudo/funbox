@@ -1,0 +1,8 @@
+<view class="stage {{panel}} {{theme.solo ? 'solo' : 'pair'}}">
+  <fb-asset wx:if="{{theme && !painted}}" class="still" src="{{theme.cover}}" mode="aspectFit" fallback="" aria-hidden="true" />
+  <canvas wx:if="{{active && motion !== 'off'}}" type="2d" id="actors" class="surface {{painted ? '' : 'pending'}}" aria-hidden="true"></canvas>
+  <block wx:if="{{painted && active && motion !== 'off'}}">
+    <view wx:if="{{theme.scene !== 'sweet'}}" class="hit left" catchtap="perform" data-actor="lulu" role="button" aria-label="噜噜"></view>
+    <view wx:if="{{theme.scene !== 'surf'}}" class="hit right" catchtap="perform" data-actor="lumei" role="button" aria-label="噜妹"></view>
+  </block>
+</view>

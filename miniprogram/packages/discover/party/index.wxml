@@ -1,187 +1,163 @@
 <import src="/templates/template-state.wxml" />
+<import src="./icons.wxml" />
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tpl}}" hidden="{{!tplReady}}" class="party-page {{motionClass}}">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
-  <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
-  <fb-confetti trigger="{{confettiTrigger}}" />
-
-  <!-- 3-Way Spring Segmented Tabs -->
-  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
-    <block wx:elif="{{region.type === 'modes'}}">
-      <view class="fb-spring-seg party-seg{{region.skin}}" role="tablist">
-        <view class="fb-spring-thumb party-seg-thumb" style="transform: translateX({{activeTab * 100}}%);" aria-hidden="true"></view>
-        <view class="party-seg-item {{activeTab === 0 ? 'party-seg-active' : ''}}" data-index="0" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="tab">{{region.dice}}</view>
-        <view class="party-seg-item {{activeTab === 1 ? 'party-seg-active' : ''}}" data-index="1" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="tab">{{region.wheel}}</view>
-        <view class="party-seg-item {{activeTab === 2 ? 'party-seg-active' : ''}}" data-index="2" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="tab">{{region.draw}}</view>
-      </view>
-    </block>
+    <view wx:elif="{{region.type === 'modes'}}" class="fb-spring-seg party-seg{{region.skin}}" role="tablist">
+      <view class="fb-spring-thumb party-seg-thumb" style="transform:translateX({{activeTab * 100}}%);" aria-hidden="true"></view>
+      <view wx:for="{{[region.dice,region.wheel,region.draw]}}" wx:key="*this"
+        class="party-seg-item {{activeTab === index ? 'party-seg-active' : ''}}" role="tab" aria-selected="{{activeTab === index}}"
+        data-index="{{index}}" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{item}}</view>
+    </view>
+
     <block wx:elif="{{region.type === 'activities'}}">
       <block wx:if="{{activeTab === 0}}">
-        <view class="count-row{{region.skin}}">
-          <view
-            wx:for="{{[1, 2, 3, 4, 5, 6]}}"
-            wx:key="*this"
-            class="count-pill {{diceCount === item ? 'count-pill-active' : ''}}"
-            data-count="{{item}}"
-            bindtap="selectDiceCount"
-          >{{item}}颗</view>
-        </view>
-
-        <view class="dice-stage {{trayShaking ? 'dice-stage-shaking' : ''}}">
-          <view class="cup-cover {{cupClosed ? '' : 'cup-cover-hidden'}} {{cupShaking ? 'cup-shaking' : ''}}" bindtap="openCup" aria-hidden="{{!cupClosed}}" role="button">
-            <view class="cup-icon">盅</view>
-            <text class="cup-title">{{cupShaking ? '正在摇盅…' : '已扣盅摇好'}}</text>
-            <text class="cup-sub">{{cupShaking ? '骰子在盅内撞击翻滚中' : '点击开盅揭晓点数'}}</text>
-          </view>
-
-          <view class="dice-arena">
-            <view class="dice-arena-rim" aria-hidden="true"></view>
-            <view
-              wx:for="{{cupClosed ? [] : diceList}}"
-              wx:key="index"
-              class="die-cube {{diceRolling ? 'die-in-flight' : 'die-settled'}}"
-              style="left: {{item.x}}%; top: {{item.y}}%; transform: translate(-50%, -50%) rotate({{item.rot}}deg) scale({{item.scale}});"
-            >
-              <view wx:for="{{item.pips}}" wx:for-item="pip" wx:key="index" class="die-pip {{pip.on ? (pip.red ? 'die-pip-red' : 'die-pip-dark') : 'die-pip-empty'}}"></view>
+        <view class="play-card{{region.skin}}">
+          <view class="tools">
+            <text class="setting-title">骰子数量</text>
+            <view class="count-row {{diceRolling || cupClosed ? 'locked' : ''}}">
+              <view wx:for="{{[1,2,3,4,5,6]}}" wx:key="*this" class="count {{diceCount === item ? 'selected' : ''}}"
+                data-count="{{item}}" bindtap="selectDiceCount" role="button" aria-label="{{item}} 颗"
+                aria-disabled="{{diceRolling || cupClosed}}" aria-pressed="{{item === diceCount}}">{{item}}</view>
             </view>
           </view>
-
-          <view class="dice-summary-pill">
-            <text wx:if="{{cupClosed}}">{{region.waiting}}</text>
-            <text wx:elif="{{diceRolling}}">{{region.rolling}}</text>
-            <block wx:else>
-              <text>总计 {{diceTotal}} 点</text>
-              <text wx:if="{{dicePattern}}" class="dice-pattern-tag"> · {{dicePattern}}</text>
-            </block>
-          </view>
-          <text class="dice-shake-hint" aria-hidden="{{cupClosed}}">{{region.hint}}</text>
-        </view>
-
-        <view class="party-card party-option-row" bindtap="toggleCupMode">
-          <view>
-            <text class="option-title">{{region.mode}}</text>
-            <text class="option-desc">{{region.explain}}</text>
-          </view>
-          <view class="party-switch {{cupMode ? 'party-switch-on' : ''}}"><view class="party-switch-knob"></view></view>
-        </view>
-
-        <button class="party-cta-gold" disabled="{{diceRolling || cupShaking}}" hover-class="fb-tap-btn" bindtap="rollDice">{{diceRolling || cupShaking ? '骰子翻滚中…' : '摇一摇骰子'}}</button>
-      </block>
-
-      <!-- ==================== TAB 1: SPIN WHEEL ==================== -->
-      <block wx:elif="{{activeTab === 1}}">
-        <view class="preset-row">
-          <view class="preset-chip {{presetKey === 'food' ? 'preset-chip-active' : ''}}" data-key="food" bindtap="selectPreset">{{region.meal}}</view>
-          <view class="preset-chip {{presetKey === 'pay' ? 'preset-chip-active' : ''}}" data-key="pay" bindtap="selectPreset">{{region.bill}}</view>
-          <view class="preset-chip {{presetKey === 'punish' ? 'preset-chip-active' : ''}}" data-key="punish" bindtap="selectPreset">{{region.game}}</view>
-        </view>
-
-        <view class="party-card wheel-card">
-          <view class="wheel-pointer" aria-hidden="true"></view>
-          <view class="wheel-wrap">
-            <view class="wheel-rotator {{wheelSpinning ? 'wheel-spinning' : ''}}" style="transform: rotate({{wheelAngle}}deg);">
-              <canvas type="2d" id="partyWheelCanvas" class="wheel-canvas"></canvas>
-            </view>
-            <view class="wheel-go-btn" hover-class="fb-tap-btn" bindtap="spinWheel" role="button" aria-label="开始旋转">GO</view>
-          </view>
-
-          <view class="wheel-result-box">
-            <text wx:if="{{wheelSpinning}}" class="wheel-result-muted">{{region.spinning}}</text>
-            <text wx:elif="{{wheelResult}}" class="wheel-result-hit">决定就是：{{wheelResult}}</text>
-            <text wx:else class="wheel-result-muted">{{region.spinHint}}</text>
-          </view>
-
-          <view class="wheel-sub-actions">
-            <view class="wheel-sub-btn wheel-sub-soft" hover-class="fb-tap-btn" bindtap="removeLastHit">移出中选项再转</view>
-            <view class="wheel-sub-btn wheel-sub-ghost" hover-class="fb-tap-btn" bindtap="resetWheel">重置选项</view>
-          </view>
-        </view>
-
-        <!-- Custom Options Editor -->
-        <view class="party-card wheel-editor">
-          <text class="editor-title">当前选项（{{wheelItems.length}} / 12）</text>
-          <view class="custom-input-row">
-            <input class="custom-input" value="{{customInput}}" maxlength="10" placeholder="{{region.placeholder}}" bindinput="onCustomInput" confirm-type="done" bindconfirm="addCustomOption" />
-            <view class="custom-add-btn" hover-class="fb-tap-btn" bindtap="addCustomOption">添加</view>
-          </view>
-          <view class="option-chips">
-            <view wx:for="{{wheelItems}}" wx:key="index" class="option-chip">
-              <text>{{item}}</text>
-              <view class="option-chip-del" data-index="{{index}}" bindtap="deleteWheelItem">×</view>
-            </view>
-          </view>
-        </view>
-      </block>
-
-      <!-- ==================== TAB 2: DEALER DRAW ==================== -->
-      <block wx:else>
-        <view class="count-row">
-          <view
-            wx:for="{{[2, 3, 4, 5, 6]}}"
-            wx:key="*this"
-            class="count-pill {{playerCount === item ? 'count-pill-active' : ''}}"
-            data-count="{{item}}"
-            bindtap="selectPlayerCount"
-          >{{item}}人</view>
-        </view>
-
-        <view class="party-card">
-          <view class="seat-head">
-            <text class="editor-title">本局分座与庄家</text>
-            <text class="seat-meta {{seatPhase !== 'idle' ? 'seat-meta-live' : ''}}">{{seatStatusText}}</text>
-          </view>
-
-          <view class="seat-grid">
-            <view
-              wx:for="{{seats}}"
-              wx:key="order"
-              class="seat-slot {{seatPhase === 'shuffling' ? (index % 2 === 0 ? 'seat-slot-shuffle-l' : 'seat-slot-shuffle-r') : ''}} {{seatPhase === 'revealing' && index === 0 && !item.revealed && dealerSuspense ? 'seat-slot-suspense' : ''}}"
-              data-index="{{index}}"
-              bindtap="tapSeatCard"
-            >
-              <view class="seat-flipper {{item.revealed ? '' : 'seat-flipper-facedown'}}">
-                <!-- Revealed Front Face -->
-                <view class="seat-face seat-face-front {{item.isDealer ? 'seat-card-dealer fb-winner-glow' : ''}}">
-                  <view class="seat-card-top">
-                    <view class="seat-dir {{item.isDealer ? 'seat-dir-dealer' : ''}}">{{item.seatMark}}</view>
-                    <view wx:if="{{item.isDealer}}" class="dealer-badge">本局庄家</view>
-                  </view>
-                  <text class="seat-name">{{item.name}}</text>
-                  <text class="seat-order">第 {{item.order}} 顺位 · {{item.seatLabel}}</text>
+          <view class="tray stage" bindtap="diceAction" role="button" aria-disabled="{{diceRolling}}"
+            aria-label="{{diceRolling ? '摇骰中' : (cupClosed ? '开盅揭晓' : (diceReady ? '已选 ' + diceCount + ' 颗，点击掷骰' : diceLabel + region.hint))}}">
+            <view class="felt"></view>
+            <canvas id="partyFeltCanvas" type="2d" aria-hidden="true" class="grain"></canvas>
+            <view class="stitch"></view>
+            <canvas id="partyDiceCanvas" type="2d" aria-hidden="true"
+              class="dice-canvas {{stageReady ? '' : 'invisible'}} {{cupShaking ? 'rattle' : (diceRolling ? 'bounce' : (diceOpened ? 'uncover' : ''))}}"></canvas>
+            <block wx:if="{{!stageReady}}">
+              <view wx:if="{{cupClosed}}" class="cup-fallback"><template is="party-icon" data="{{name:'cup'}}" /></view>
+              <view wx:else class="dice-fallback">
+                <view wx:for="{{diceList}}" wx:key="index" class="die" style="left:{{item.x}}%;top:{{item.y}}%;transform:translate(-50%,-50%) rotate({{item.rot}}deg);">
+                  <view wx:for="{{item.pips}}" wx:for-item="pip" wx:key="index" class="pip {{pip.on ? (pip.red ? 'red' : 'black') : ''}}"></view>
                 </view>
+              </view>
+            </block>
+            <view class="summary {{!diceRolling && !cupClosed && dicePattern ? 'special' : ''}} {{popResult || diceOpened ? 'pop' : ''}}" aria-live="polite">
+              <view class="rule"></view>
+              <text wx:if="{{cupShaking}}">摇盅中</text>
+              <text wx:elif="{{diceRolling}}">{{region.rolling === '骰子翻滚中…' ? '掷骰中' : region.rolling}}</text>
+              <text wx:elif="{{cupClosed}}">{{region.waiting === '等待开盅' ? '已扣盅' : region.waiting}}</text>
+              <text wx:elif="{{diceReady}}">轻点开摇</text>
+              <block wx:else><text class="sum">{{diceTotal}}</text><text class="unit">点</text></block>
+              <view class="rule rule-right"></view>
+            </view>
+            <text wx:if="{{!diceRolling && !cupClosed && dicePattern}}" class="pattern">{{dicePattern}}</text>
+          </view>
+          <view class="setting" bindtap="toggleCupMode" role="switch" aria-checked="{{cupMode}}" aria-disabled="{{cupClosed || diceRolling}}">
+            <view class="cup-icon"><view><template is="party-icon" data="{{name:'cup'}}" /></view></view>
+            <view class="setting-label">
+              <text class="setting-title">{{region.mode === '扣盅摇骰模式' ? '扣盅模式' : region.mode}}</text>
+              <text class="setting-help">{{cupClosed ? '开盅后可调整模式和数量' : (region.explain === '摇完先盖住点数，点击开盅揭晓（适合大话骰）' ? '摇好后手动开盅' : region.explain)}}</text>
+            </view>
+            <view class="toggle {{cupMode ? 'on' : ''}}"><view></view></view>
+          </view>
+        </view>
+        <button class="party-cta" disabled="{{diceRolling}}" hover-class="fb-tap-btn" bindtap="diceAction">
+          <view class="cta-icon"><template is="party-icon" data="{{name:cupMode ? 'cup' : 'die'}}" /></view>
+          {{cupShaking ? '正在摇盅…' : (diceRolling ? '正在掷骰…' : (cupClosed ? '开盅揭晓' : '摇一摇'))}}
+        </button>
+      </block>
 
-                <!-- Mystery Back Face -->
-                <view class="seat-face seat-face-back {{index === 0 && dealerSuspense ? 'seat-back-gold' : ''}}">
-                  <view class="seat-back-seal">{{seatPhase === 'shuffling' ? '洗' : '签'}}</view>
-                  <text class="seat-back-label">{{seatPhase === 'shuffling' ? '正在洗签…' : (index === 0 && dealerSuspense ? '即将揭晓庄家' : '点击或等待翻签')}}</text>
+      <block wx:elif="{{activeTab === 1}}">
+        <view class="play-card{{region.skin}}">
+          <view class="tools">
+            <view class="choose" role="button" bindtap="showPresets" aria-disabled="{{wheelSpinning}}">
+              <text>{{wheelTitle || (wheelIndex === 1 ? region.bill : (wheelIndex === 2 ? region.game : region.meal))}}</text>
+              <view class="down-icon"><template is="party-icon" data="{{name:'down'}}" /></view>
+            </view>
+            <view class="edit" role="button" bindtap="editWheel" aria-disabled="{{wheelSpinning}}">
+              <view class="edit-icon"><template is="party-icon" data="{{name:'edit'}}" /></view>编辑选项
+            </view>
+          </view>
+          <view class="stage spin-stage">
+            <canvas id="partyWheelCanvas" type="2d" class="disc {{stageReady ? '' : 'invisible'}}" aria-label="转盘有 {{wheelItems.length}} 项，{{wheelItems}}"></canvas>
+            <view wx:if="{{!stageReady}}" class="wheel-fallback">
+              <text wx:for="{{wheelItems}}" wx:key="*this" class="wheel-fallback-item">{{item}}</text>
+            </view>
+            <view wx:if="{{stageReady}}" class="pin" aria-hidden="true"><view></view></view>
+            <view wx:if="{{stageReady}}" class="hub {{wheelSpinning ? 'spinning' : ''}}" bindtap="spinWheel"
+              role="button" aria-label="{{region.spinHint}}" aria-disabled="{{wheelSpinning}}">GO</view>
+          </view>
+          <view class="result {{popResult ? 'pop' : ''}}" aria-live="polite">
+            <text wx:if="{{wheelSpinning}}">{{region.spinning === '命运旋转中…' ? '转动中…' : region.spinning}}</text>
+            <text wx:elif="{{wheelResult}}" class="hit {{wheelResult.length > 7 ? 'long' : ''}}">{{wheelResult}}</text>
+            <text wx:else>{{wheelItems.length}} 个选项 · 等概率</text>
+          </view>
+        </view>
+        <button class="party-cta" bindtap="spinWheel" disabled="{{wheelSpinning}}" hover-class="fb-tap-btn">
+          <view class="cta-icon"><template is="party-icon" data="{{name:'spin'}}" /></view>
+          {{wheelSpinning ? '旋转中…' : (wheelResult ? '再转一次' : '开始旋转')}}
+        </button>
+        <view class="sub" wx:if="{{!wheelSpinning}}">
+          <view wx:if="{{wheelResult && wheelItems.length > 2}}" bindtap="removeLastHit" role="button">移除并再转</view>
+          <view wx:if="{{omitCount}}" class="reset" bindtap="resetWheel" role="button">恢复全部</view>
+        </view>
+      </block>
+
+      <block wx:else>
+        <view class="play-card{{region.skin}}">
+          <view class="tools">
+            <view class="choose" role="button" bindtap="pickPlayers">
+              {{playerCount}} 人局<view class="down-icon"><template is="party-icon" data="{{name:'down'}}" /></view>
+            </view>
+            <view class="edit" role="button" bindtap="editNames">
+              <view class="edit-icon"><template is="party-icon" data="{{name:'edit'}}" /></view>编辑名单
+            </view>
+          </view>
+          <view class="stage hand hand-{{playerCount}} {{seatPhase === 'shuffling' ? 'shuffling' : ''}}">
+            <view wx:for="{{seats}}" wx:key="name" class="ticket" data-index="{{index}}" role="button" bindtap="tapSeatCard"
+              aria-label="{{item.name}}，{{item.revealed ? item.seatLabel + (item.isDealer ? '，本局庄家' : '') : (dealt ? '翻签' : '编辑昵称')}}"
+              aria-disabled="{{item.revealed || seatPhase !== 'idle'}}"
+              style="{{item.shuffle}}animation-delay:{{(reshuffling ? 300 : 0) + index * 30}}ms;">
+              <view class="flipper {{item.revealed ? 'turned' : ''}}">
+                <view class="card-back" aria-hidden="{{item.revealed}}">
+                  <view class="diamond"><view class="dot"></view><view class="dot"></view></view>
+                  <view class="question" aria-hidden="true"></view>
+                  <text class="player {{item.name.length > 5 ? 'long' : ''}}">{{item.name}}</text>
+                </view>
+                <view wx:if="{{item.revealed || (seatPhase === 'shuffling' && reshuffling)}}" class="card-face {{item.isDealer ? 'dealer' : ''}}" aria-hidden="{{!item.revealed}}">
+                  <view class="medal" wx:if="{{item.isDealer}}">
+                    <view class="crown-icon"><template is="party-icon" data="{{name:'crown'}}" /></view>本局庄家
+                  </view>
+                  <text class="medal" wx:elif="{{playerCount === 4}}">第 {{item.order}} 顺位</text>
+                  <text class="medal" wx:else>座位号</text>
+                  <text class="mark">{{item.seatMark}}</text>
+                  <text class="player {{item.name.length > 5 ? 'long' : ''}}">{{item.name}}</text>
                 </view>
               </view>
             </view>
           </view>
-
-          <view class="seat-actions">
-            <button class="party-cta-primary" disabled="{{seatPhase !== 'idle'}}" hover-class="fb-tap-btn" bindtap="shuffleSeats">{{seatPhase === 'shuffling' ? '洗牌抽签中…' : (seatPhase === 'revealing' ? '翻签揭晓中…' : '洗牌抽签定庄')}}</button>
-            <view wx:if="{{seatPhase === 'idle'}}" class="seat-copy-btn" hover-class="fb-tap-btn" bindtap="copySeats">复制结果</view>
+          <view class="result {{popResult ? 'pop' : ''}}" aria-live="polite">
+            <block wx:if="{{seatDone}}">
+              <text class="dealer-name">{{dealerName}} 坐庄</text>
+              <text class="seat-hint">{{playerCount === 4 ? '东位先手 · 按东南西北入座' : '1 号位先手 · 按号码入座'}}</text>
+            </block>
+            <text wx:elif="{{seatPhase === 'shuffling'}}">正在洗签…</text>
+            <text wx:elif="{{seatPhase === 'revealing'}}">依次揭晓中…</text>
+            <text wx:elif="{{revealedCount}}">还剩 {{playerCount - revealedCount}} 张待揭晓</text>
+            <text wx:elif="{{dealt}}">点自己的签牌，看看坐哪儿</text>
+            <text wx:else>{{playerCount === 4 ? '按东南西北入座，东位坐庄' : '按号码入座，1 号位坐庄'}}</text>
           </view>
         </view>
-
-        <view class="party-card names-card">
-          <text class="editor-title">自定义参与人昵称（选填）</text>
-          <view class="names-grid">
-            <input
-              wx:for="{{playerNames}}"
-              wx:key="index"
-              class="name-input"
-              value="{{item}}"
-              maxlength="10"
-              data-index="{{index}}"
-              placeholder="玩家 {{index + 1}}"
-              bindinput="onPlayerNameInput"
-            />
-          </view>
+        <button class="party-cta" disabled="{{seatPhase !== 'idle'}}" bindtap="seatAction" hover-class="fb-tap-btn">
+          <view class="cta-icon"><template is="party-icon" data="{{name:seatDone ? 'spin' : 'deck'}}" /></view>
+          {{seatPhase === 'shuffling' ? '洗签中…' : (seatPhase === 'revealing' ? '翻签中…' : (seatDone ? '再抽一次' : (dealt ? '依次揭晓' : '洗牌抽签')))}}
+        </button>
+        <view class="sub" wx:if="{{seatDone}}">
+          <view role="button" bindtap="copySeats"><view class="copy-icon"><template is="party-icon" data="{{name:'copy'}}" /></view>复制结果</view>
         </view>
       </block>
     </block>
   </block>
+  <include src="./sheet.wxml" />
+  <view wx:if="{{particles.length}}" class="particles" aria-hidden="true">
+    <view wx:for="{{particles}}" wx:key="key" class="particle" style="--dx:{{item.x}}rpx;--dy:{{item.y}}rpx;--rot:{{item.rot}}deg;animation-delay:{{item.delay}}ms;background:{{item.color}};"></view>
+  </view>
+  <view wx:if="{{toastText}}" class="party-toast" role="status">{{toastText}}</view>
 </view>

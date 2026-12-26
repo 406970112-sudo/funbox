@@ -1,7 +1,7 @@
 <import src="/templates/template-state.wxml" />
 <import src="./shared.wxml"/>
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
-<view wx:if="{{tplReady && tpl}}" class="ledger {{themeClass}} {{festivalId ? 'festive' : ''}}" style="{{festivalStyle}}">
+<view wx:if="{{tplReady && tpl}}" class="ledger">
   <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <template wx:if="{{!ready || missing}}" is="status" data="{{error,missing}}"/>
   <block wx:else>
@@ -9,19 +9,36 @@
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'fields'}}">
         <view class="card{{region.skin}}">
-          <label class="field flex">{{region.nameLabel}}<input class="grow" placeholder="{{region.placeholder}}" value="{{name}}" data-key="name" maxlength="20" bindinput="input"/></label>
-          <picker range="{{relations}}" value="{{relationIndex}}" bindchange="relation">
-            <view class="field flex">{{region.relation}}<text class="grow">{{relation}}</text><view class="arrow"></view></view>
-          </picker>
-          <label class="field flex">{{region.memo}}<input class="grow" placeholder="{{region.memoHint}}" value="{{memo}}" data-key="memo" maxlength="35" bindinput="input"/></label>
+          <label class="field flex">
+            <view class="icon user" aria-hidden="true"></view>{{region.nameLabel}}
+            <input class="grow" placeholder="{{region.placeholder}}" value="{{name}}" data-key="name" maxlength="20" disabled="{{busy}}" bindinput="input"/>
+          </label>
+          <view class="field flex" bindtap="showRelations" role="button" hover-class="fb-tap-row">
+            <view class="icon people" aria-hidden="true"></view>{{region.relation}}<text class="grow">{{relation}}</text><view class="arrow"></view>
+          </view>
+          <label class="field flex">
+            <view class="icon note" aria-hidden="true"></view>{{region.memo}}
+            <input class="grow" placeholder="{{region.memoHint}}" value="{{memo}}" data-key="memo" maxlength="35" disabled="{{busy}}" bindinput="input"/>
+          </label>
         </view>
       </block>
       <block wx:elif="{{region.type === 'tip' && region.showBlock}}">
         <view class="sub caption{{region.skin}}">{{region.hint}}</view>
       </block>
       <block wx:elif="{{region.type === 'controls'}}">
-        <view class="actions flex{{region.skin}}"><button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="save">{{select?'保存并选用':'保存'}}</button></view>
+        <view class="actions flex{{region.skin}}"><button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="save" hover-class="fb-tap-btn">{{select?'保存并选用':'保存'}}</button></view>
       </block>
     </block>
+    <view wx:if="{{sheet === 'relation'}}" class="mask" bindtap="closeSheet">
+      <view class="sheet" catchtap="noop">
+        <view class="flex between heading">
+          选择关系
+          <button class="icon-btn" bindtap="closeSheet" aria-label="关闭"><fb-asset class="icon close" src="patterns/ledger-close.png" fallback="" aria-hidden="true">×</fb-asset></button>
+        </view>
+        <scroll-view class="relation-list" scroll-y>
+          <button wx:for="{{relations}}" wx:key="*this" class="option-row {{relation === item ? 'on' : ''}}" data-relation="{{item}}" bindtap="chooseRelation" hover-class="fb-tap-row" aria-label="{{item + (relation === item ? '，已选中' : '')}}">{{item}}</button>
+        </scroll-view>
+      </view>
+    </view>
   </block>
 </view>

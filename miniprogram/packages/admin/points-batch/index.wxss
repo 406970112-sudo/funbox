@@ -1,6 +1,7 @@
 @import "../shared.wxss";
 @import "./gift.wxss";
 
+.admin-page-head > .history, .admin-page-head > .admin-pill { margin-left: auto; }
 .history {
   height: 64rpx;
   background: #fff;
@@ -38,6 +39,8 @@
 .long .points-gift { transform: translateY(-50%) scale(.85); transform-origin: right center; }
 .totals .admin-muted { font-size: 23rpx; }
 .scope { padding: 22rpx 32rpx; border-top: 1rpx solid var(--fb-line); }
+.scope .admin-meta { color: var(--fb-ink-secondary); font-size: 23rpx; }
+.scope-count { color: var(--fb-primary); }
 .scope > text, .blue { color: var(--fb-primary); font-weight: 750; font-size: 26rpx; }
 .scope .admin-chevron { transform: rotate(135deg); margin-top: -6rpx; }
 .scope .up { transform: rotate(-45deg); margin-top: 6rpx; }
@@ -74,7 +77,8 @@
 .body .foot { margin-top: 22rpx; }
 .answers { display: flex; border-top: 1rpx solid #ededed; }
 .answers button { flex: 1; padding: 0; background: #fff; font-size: 32rpx; font-weight: 600; border-radius: 0; line-height: 102rpx; }
-.answers button + button { border-left: 1rpx solid #ededed; color: var(--fb-primary); }
+.answers button:first-child { flex: 0 0 35%; }
+.answers button + button { border-left: 1rpx solid #ededed; color: var(--fb-primary); font-size: 29rpx; white-space: nowrap; }
 .record { padding: 28rpx; }
 .subtotal { margin-top: 22rpx; padding-top: 20rpx; border-top: 1rpx solid var(--fb-line); font-size: 24rpx; }
 .subtotal .blue { font-size: 30rpx; }

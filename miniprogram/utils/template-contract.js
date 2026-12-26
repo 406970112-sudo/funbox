@@ -46,6 +46,12 @@ function validate(key, spec, cover = false) {
     // Published templates from before both board games had a history link.
     if ((key === "game.gomoku" || key === "game.xiangqi") && b.type === "entry" &&
         (!owns(b, "history") || b.history === "最近牌局")) b = { ...b, history: shape.history };
+    // Old published defaults predate the active theme shown in the appearance row.
+    if (key === "account.preferences" && b.type === "example" &&
+        (b.hint === "主题与交互偏好保存在本机。" ||
+         b.hint === "主题与交互偏好自动保存在本机，游客和登录用户共用；选择「跟随系统」时将自动同步系统默认主题。")) {
+      b = { ...b, hint: shape.hint };
+    }
     const output = {};
     for (const field of Object.keys(shape)) {
       const value = b[field];

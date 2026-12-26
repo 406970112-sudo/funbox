@@ -1,0 +1,12 @@
+<template name="sprite">
+  <view class="sprite">
+    <view class="crop" style="{{art.box}}">
+      <fb-asset class="atlas" src="{{art.key}}" mode="scaleToFill" style="{{art.image}}">
+        <view class="initial" style="{{art.fallback}}">{{art.alt}}</view>
+      </fb-asset>
+    </view>
+  </view>
+</template>
+<template name="sky">
+  <text class="weather sky-{{spot.i}}">{{spot.symbol}}</text>
+</template>

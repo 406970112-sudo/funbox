@@ -4,7 +4,6 @@ const { request } = require("../../utils/request");
 const { trackTask, cancelTasks, resetView } = require("../../utils/page-access");
 const { withPlacement } = require("../../utils/template-share");
 const { recordRecentTool } = require("../../utils/discover-entries");
-const { getInitialPageThemeData, bindPageTheme } = require("../../utils/theme");
 const { applyChange } = require("./model");
 
 const root = "/packages/gift-ledger/";
@@ -32,8 +31,9 @@ function login(placement) {
 // The ledger is shared only by native pages in this navigation stack.
 // No names, notes or amounts are written to wx storage.
 function ledgerPage(definition) {
-  const initial = { ...getInitialPageThemeData(), paused: false, ready: false, busy: false, error: "", ...definition.data };
+  const initial = { paused: false, ready: false, busy: false, error: "", ...definition.data };
   return {
+    closeSheet() { if (!this.data.busy) this.setData({ sheet: "" }); },
     ...definition,
     data: initial,
     onLoad(options) {
@@ -47,8 +47,6 @@ function ledgerPage(definition) {
     onShow() {
       this._ledgerPaused = false;
       if (this.changed) this.guardDraft();
-      if (this.binding) this.binding.show();
-      else this.binding = bindPageTheme(this, { persistent: true });
       this.setData({ paused: false });
       if (!this.checkAccount()) return;
       if (!this.ledger.state || (definition.home && this.ledger.stale)) return this.refresh();
@@ -60,6 +58,8 @@ function ledgerPage(definition) {
         this.ledger.token === getAccessToken();
       this.ledger.state = this.ledger.defaults = null;
       this.ledger.prefill = "";
+      this.ledger.savedRecordId = 0;
+      this.ledger.saveMessage = "";
       this.ledger.stale = true;
       // Other ledger pages on the stack share this session, including hidden editors.
       const stack = temporary ? [this] : getCurrentPages().filter(page => page.ledger === this.ledger);
@@ -92,14 +92,12 @@ function ledgerPage(definition) {
         this.ledger.stale = true;
         this.setData({ busy: false, ready: false });
       }
-      if (this.binding) this.binding.hide();
       this.setData({ paused: true });
     },
     onUnload() {
       if (this.data.busy) this.ledger.stale = true;
       this.disposed = true;
       cancelTasks(this);
-      if (this.binding) this.binding.stop();
     },
     checkAccount() {
       if (this.disposed || this._ledgerPaused) return false;
@@ -155,7 +153,7 @@ function ledgerPage(definition) {
           result = await send(false);
         } catch (error) {
           if (error.code !== "duplicate_record") throw error;
-          if (!current() || !await confirm("可能重复记礼", "当天已有相同联系人、事由、方向和金额的记录。", "仍然保存")) return;
+          if (!current() || !await confirm("可能重复记录", "当天已有相同联系人、事由、方向和金额的记录。", "仍然保存")) return;
           if (!current()) return;
           result = await send(true);
         }
@@ -187,7 +185,6 @@ function ledgerPage(definition) {
     resetSearch() { this.search({ detail: { value: "" } }); },
     showRecord(e) { open("detail?id=" + e.currentTarget.dataset.id); },
     showPerson(e) { open("person?id=" + e.currentTarget.dataset.id); },
-    closeSheet() { if (!this.data.busy) this.setData({ sheet: "" }); },
     noop() {},
   };
 }

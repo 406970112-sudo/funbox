@@ -19,8 +19,8 @@
       "type": "controls",
       "density": "comfortable",
       "tone": "plain",
-      "received": "记收礼",
-      "sent": "记送礼"
+      "received": "收到一笔",
+      "sent": "送出一笔"
     }
   ]
 }

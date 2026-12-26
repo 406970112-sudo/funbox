@@ -1,3 +1,5 @@
+const { assetUrl, cachedAsset, loadAsset } = require("./online-assets");
+
 function extractInviteToken(value) {
   const text = String(value == null ? "" : value).trim();
   if (!text) return "";
@@ -34,13 +36,18 @@ function buildInviteContent(inviteToken) {
 }
 
 const SCORE_CARDS = {
-  mahjong: { label: "麻将记分", imageUrl: "/assets/score-invites/mahjong.jpg" },
-  zhajinhua: { label: "炸金花记分", imageUrl: "/assets/score-invites/poker.jpg" },
-  generic: { label: "通用记分", imageUrl: "/assets/score-invites/general.jpg" },
+  mahjong: { label: "麻将记分", cover: "score-invites/mahjong.jpg" },
+  zhajinhua: { label: "炸金花记分", cover: "score-invites/poker.jpg" },
+  generic: { label: "通用记分", cover: "score-invites/general.jpg" },
 };
 
+function preloadScoreCover(gameType) {
+  return loadAsset((SCORE_CARDS[gameType] || SCORE_CARDS.mahjong).cover);
+}
+
 function buildScoreShare(gameType, { roomName, inviteToken, handover }) {
-  const { label, imageUrl } = SCORE_CARDS[gameType] || SCORE_CARDS.mahjong;
+  const { label, cover } = SCORE_CARDS[gameType] || SCORE_CARDS.mahjong;
+  const imageUrl = cachedAsset(cover) || assetUrl(cover);
   const title = `【你的功能盒】${label}`;
   if (handover) {
     return { title: `${title}\n邀请你接手「${roomName}」的${handover.wind}位`, path: handover.path, imageUrl };
@@ -61,6 +68,7 @@ function isMahjongHandoverScene(scene) {
 module.exports = {
   buildInviteContent,
   buildScoreShare,
+  preloadScoreCover,
   extractInviteScene,
   extractInviteToken,
   isMahjongHandoverScene,

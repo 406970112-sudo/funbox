@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "media.shorts",
+  "blocks": [
+    {
+      "type": "library",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "剧场"
+    },
+    {
+      "type": "player",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "选集"
+    }
+  ]
+}

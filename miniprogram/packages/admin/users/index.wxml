@@ -5,11 +5,11 @@
 <view wx:if="{{tplReady && tpl}}" class="admin-page {{motionClass}}">
   <view class="admin-page-head">
     <view class="admin-split">
-      <text class="admin-heading">{{record ? '到账用户' : tpl.sections.search.pageTitle}}</text>
+      <text wx:if="{{!record && tpl.sections.search.pageTitle !== '用户管理'}}" class="admin-heading">{{tpl.sections.search.pageTitle}}</text>
       <view wx:if="{{ready}}" class="admin-count-pill">共 {{total}} 人</view>
     </view>
     <view wx:if="{{ready && canManageGrants}}" class="admin-link users-grants" hover-class="fb-tap-btn" bindtap="openGrants" role="button">
-      <image class="users-grants-icon" src="../workbench/icons/grants.png" mode="aspectFit" aria-hidden="true" />
+      <fb-asset class="users-grants-icon" src="workbench/grants.png" mode="aspectFit" aria-hidden="true" fallback="" />
       管理员授权
       <view class="admin-chevron admin-chevron--primary" aria-hidden="true"></view>
     </view>
@@ -19,11 +19,14 @@
     <view wx:if="{{canBatch || record}}" class="fb-card admin-row batch-entry" hover-class="fb-tap-row" bindtap="openBatch" role="{{record ? 'group' : 'button'}}">
       <view class="gift-mini" aria-hidden="true"><template is="points-gift" /></view>
       <view class="admin-grow">
-        <text class="admin-item-title">{{record && record.reason || '批量给分'}}</text>
+        <text class="admin-item-title">{{record ? record.reason || '批量给分' : '给全体用户发积分'}}</text>
         <text wx:if="{{record}}" class="admin-meta">{{record.date}} · 每人 +{{record.amount}} 积分</text>
-        <text wx:else class="admin-meta">给全部用户发放相同积分</text>
+        <view wx:else class="admin-meta batch-scope">
+          <view>{{batchCount ? '发给 ' + batchCount + ' 人，不含自己' : '不含自己，进入后核对人数'}}</view>
+          <view wx:if="{{submitted || role}}" class="batch-filter">{{matchedCount ? '列表匹配 ' + matchedCount + ' 人，不影响发放范围' : '列表筛选不影响发放范围'}}</view>
+        </view>
       </view>
-      <view wx:if="{{canBatch}}" class="admin-link">去发放<view class="admin-chevron admin-chevron--primary"></view></view>
+      <view wx:if="{{canBatch}}" class="admin-link">去设置<view class="admin-chevron admin-chevron--primary"></view></view>
     </view>
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>

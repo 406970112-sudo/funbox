@@ -1,346 +1,277 @@
+<page-meta page-style="{{sheet ? 'overflow:hidden;' : ''}}" />
 <import src="/templates/template-state.wxml" />
+<import src="./clay.wxml" />
+
+<template name="desk-calendar">
+  <view class="dayoff-art" aria-hidden="true">
+    <view class="fly-trail"></view>
+    <view class="sun-orb"></view>
+    <view class="fluff fluff-back"></view>
+    <view class="flip">
+      <view class="calendar-stand"></view>
+      <view class="calendar-sheets"></view>
+      <view class="art-paper">
+        <text class="art-month">{{item ? item.monthBadge : '假期'}}</text>
+        <view class="ring ring-one"></view>
+        <view class="ring ring-two"></view>
+        <text class="art-number">{{item ? item.dayBadge : '休'}}</text>
+      </view>
+    </view>
+    <view class="fluff fluff-front"></view>
+    <view class="shine s-one"></view><view class="shine s-two"></view><view class="shine s-three"></view>
+  </view>
+</template>
+
+<template name="plan-actions">
+  <button class="copy-plan {{done ? 'done' : ''}}" hover-class="fb-tap-btn" data-area="{{area}}" data-key="{{item.key}}" bindtap="copyPlan">
+    <view class="ico {{done ? 'ico-check' : 'ico-copy'}}" aria-hidden="true"></view>{{done ? '已复制' : '复制安排'}}
+  </button>
+  <button class="primary" hover-class="fb-tap-btn" data-key="{{item.key}}" bindtap="previewShare">
+    <view class="ico ico-share" aria-hidden="true"></view>转发给好友
+  </button>
+</template>
+
+<template name="pass">
+  <view wx:if="{{item}}" class="pass {{item.inProgress ? 'live' : item.daysUntil === 1 ? 'tomorrow' : ''}}">
+    <view class="pass-banner">
+      <template is="desk-calendar" data="{{item:item}}" />
+      <text class="pass-kicker">{{item.heading}}</text>
+      <view class="pass-time">
+        <text wx:if="{{item.inProgress && !item.words}}" class="day-unit">第</text>
+        <text class="day-figure {{item.words ? 'words' : item.daysUntil > 99 ? 'three-fig' : ''}}">{{item.countText}}</text>
+        <text wx:if="{{!item.words}}" class="day-unit">天</text>
+        <text wx:if="{{item.gapText}}" class="pass-duration">{{item.gapText}}</text>
+      </view>
+      <text class="pass-dates">{{item.fullSpan}}</text>
+    </view>
+    <view wx:if="{{item.inProgress && !item.words}}" class="pass-timeline" aria-label="{{region.progress}} 第{{item.dayNumber}}天，共{{item.duration}}天">
+      <view class="timeline-track">
+        <view wx:for="{{progress}}" wx:for-item="day" wx:key="*this" class="timeline-step {{day <= item.dayNumber ? 'reached' : ''}}"></view>
+      </view>
+      <text>共休 {{item.duration}} 天</text>
+    </view>
+    <button class="pass-notes" data-key="{{item.key}}" bindtap="openDetails" hover-class="fb-tap-btn">
+      <view wx:if="{{item.hasMakeup}}" class="plan-text work-text">
+        <view class="needed"><view class="ico ico-work"></view>补班</view>
+        <view class="work-days">
+          <block wx:for="{{item.makeupDays}}" wx:for-item="day" wx:key="date">
+            <view wx:if="{{index}}" class="split"></view>
+            <text class="{{day.past ? 'behind' : day.today ? 'is-date' : ''}}">{{day.text}}</text>
+          </block>
+        </view>
+      </view>
+      <view wx:else class="plan-text">
+        <view class="none"><view class="ico ico-seen"></view>无需调休</view>
+        <text class="return-mark">{{item.returnLabel}}</text>
+      </view>
+      <view class="look">看日历<view class="ico ico-right"></view></view>
+    </button>
+    <view class="pass-actions">
+      <template is="plan-actions" data="{{item:item,area:'hero',done:copied === 'hero' + item.key}}" />
+    </view>
+  </view>
+  <view wx:else class="pass empty-pass">
+    <view class="no-plan">
+      <template is="desk-calendar" data="{{item:null}}" />
+      <text class="strong">{{region.waiting === '等待新安排' ? '下一次放假安排待公布' : region.waiting}}</text>
+      <view class="paragraph">本年度的假期已结束，新安排将在正式通知发布后更新。</view>
+      <button class="small-link" hover-class="fb-tap-btn" bindtap="browseYear">{{region.past === '历史年度回顾' ? '回顾全年假期' : region.past}}<view class="ico ico-right"></view></button>
+    </view>
+  </view>
+</template>
+
+<template name="plan-detail">
+  <view class="plan-detail">
+    <view class="mini-calendar">
+      <view class="month-title">
+        <text class="figure">{{item.year}}年{{item.monthBadge}}</text>
+        <view class="legend"><view class="dot"></view>放假<view class="dot dot-work"></view>补班</view>
+      </view>
+      <view class="month-grid">
+        <text class="wk" wx:for="{{weekdays}}" wx:key="*this">{{item}}</text>
+        <view wx:for="{{plan.cells}}" wx:for-item="day" wx:key="date" aria-label="{{day.ariaLabel}}"
+          class="cal-cell {{day.other ? 'other' : ''}} {{day.today ? 'now' : ''}} {{day.adjacent ? 'adjacent' : ''}} {{day.mark === '休' ? 'off' : day.mark ? 'on' : ''}}">
+          {{day.label}}<text wx:if="{{day.mark}}" class="mark">{{day.mark}}</text>
+        </view>
+      </view>
+      <button wx:for="{{plan.related}}" wx:for-item="link" wx:key="title" class="also-day" data-key="{{link.key}}" bindtap="openDetails" hover-class="fb-tap-btn">
+        <text>{{link.title}}</text><view class="also-date">{{link.label}}<view class="ico ico-right"></view></view>
+      </button>
+    </view>
+    <view class="md-table">
+      <view class="md-row"><text class="field">放假</text><text class="strong">{{item.compactSpan}}，{{item.durationLabel}}</text></view>
+      <view class="md-row {{item.hasMakeup ? 'duty' : 'none'}}"><text class="field">补班</text><text class="strong">{{plan.makeupText}}</text></view>
+      <view class="md-row"><text class="field">返工</text><text class="strong">{{plan.firstWorkText}}</text></view>
+    </view>
+    <view class="detail-ops">
+      <template is="plan-actions" data="{{item:item,area:area,done:copied === area + item.key}}" />
+    </view>
+  </view>
+</template>
+
+<template name="holiday-row">
+  <view class="row {{expanded ? 'expanded' : ''}} {{item.past ? 'past' : item.inProgress ? 'in-holiday' : item.current ? 'soon' : ''}}">
+    <button class="row-head" aria-expanded="{{expanded}}" data-key="{{item.key}}" bindtap="toggleHoliday" hover-class="fb-tap-row">
+      <view class="fest-icon fest-{{item.id}}" aria-hidden="true">
+        <fb-asset wx:if="{{item.art}}" class="clay" src="{{item.art}}" mode="aspectFit">
+          <template is="clay-placeholder" data="{{id:item.id}}" />
+        </fb-asset>
+        <template wx:else is="clay-placeholder" data="{{id:item.id}}" />
+      </view>
+      <view class="row-info">
+        <view class="row-main"><text class="strong">{{item.name}}</text><text class="duration">{{item.durationLabel}}</text></view>
+        <view class="row-sub">
+          <text>{{item.compactSpan}}</text><view class="dot"></view>
+          <text class="{{item.hasMakeup ? 'extra' : ''}}">{{item.adjustment}}</text>
+        </view>
+      </view>
+      <view class="row-count" aria-label="{{item.current ? (item.inProgress ? region.ongoing : region.next + '，' + item.daysUntil + '天后') : ''}}">
+        <text wx:if="{{item.past}}">已结束</text>
+        <text wx:elif="{{item.inProgress}}">{{region.ongoing === '进行中' ? '放假中' : region.ongoing}}</text>
+        <text wx:elif="{{item.daysUntil === 1}}">明天</text>
+        <block wx:else><text class="figure">{{item.daysUntil}}</text> 天后</block>
+      </view>
+      <view class="ico ico-down"></view>
+    </button>
+    <template wx:if="{{expanded}}" is="plan-detail" data="{{plan:plan,item:plan.item,weekdays:weekdays,area:'row',copied:copied}}" />
+  </view>
+</template>
+
+<template name="year-heading">
+  <view class="year-head{{region.skin}}">
+    <button class="year-title" hover-class="fb-tap-btn" bindtap="openYears">
+      {{year}} 年{{region.title === '全年放假安排' ? '放假安排' : region.title}}<view class="ico ico-down"></view>
+    </button>
+    <button class="bulletin" hover-class="fb-tap-btn" bindtap="openSource">
+      <view class="ico ico-doc"></view>{{sourceTitle}}
+    </button>
+  </view>
+</template>
+
+<template name="filter-tab">
+  <button class="filter {{selected === value ? 'chosen' : ''}}" hover-class="fb-tap-btn" aria-pressed="{{selected === value}}"
+    data-filter="{{value}}" data-ft-type="{{region.type}}" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap">
+    {{label}}<text>{{count}}</text>
+  </button>
+</template>
+
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
 <view wx:if="{{tplReady && tpl}}" class="holiday-page {{motionClass}}">
-  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <fb-toast text="{{toastText}}" tone="{{toastTone}}" nonce="{{toastNonce}}" />
-  <!-- FunBox Editorial Hero -->
-  <view class="holiday-hero">
-    <view class="topbar">
-      <view>
-        <view class="fb-brand-lockup">
-          <image class="fb-brand-icon" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
-          <text class="fb-brand">你的功能盒</text>
-        </view>
-        <text class="brand-caption">节假日倒计时</text>
-      </view>
-      <view wx:if="{{todayLabel}}" class="today-pill {{isMakeupDay ? 'today-pill-makeup' : highlight && highlight.state === 'holiday' ? 'today-pill-holiday' : ''}}">
-        <view class="today-dot" aria-hidden="true"></view>
-        <text>{{todayLabel}}</text>
-      </view>
-    </view>
-
-    <view class="hero-editorial">
-      <view class="hero-copy">
-        <block wx:if="{{status === 'ready' && highlight && highlight.state === 'holiday'}}">
-          <text class="headline">正在放假，</text>
-          <text class="headline">好好<text class="headline-accent headline-accent-mint">放松一下。</text></text>
-        </block>
-        <block wx:elif="{{status === 'ready' && highlight && highlight.state === 'tomorrow'}}">
-          <text class="headline">明天放假，</text>
-          <text class="headline">准备<text class="headline-accent headline-accent-warm">出发吧。</text></text>
-        </block>
-        <block wx:elif="{{status === 'ready' && isMakeupDay}}">
-          <text class="headline">今日补班，</text>
-          <text class="headline">下个假期<text class="headline-accent">不远了。</text></text>
-        </block>
-        <block wx:else>
-          <text class="headline">算好假期，</text>
-          <text class="headline">每次相聚<text class="headline-accent">都从容。</text></text>
-        </block>
-        <view wx:if="{{weekend}}" class="weekend-chip weekend-{{weekend.tone}}">
-          <view class="weekend-dot" aria-hidden="true"></view>
-          <text>{{weekend.label}}</text>
-        </view>
-      </view>
-
-      <!-- Handcrafted layered 3D calendar artwork matching FunBox note-art DNA -->
-      <view class="cal-art cal-art-{{highlight ? highlight.state : 'upcoming'}}" aria-hidden="true">
-        <view class="cal-art-back"></view>
-        <view class="cal-art-front">
-          <view class="cal-art-rings"><view></view><view></view></view>
-          <view class="cal-art-head">{{highlight ? highlight.monthBadge : '假期'}}</view>
-          <view class="cal-art-day">{{highlight ? highlight.dayBadge : '休'}}</view>
-          <view class="cal-art-dots"></view>
-        </view>
-        <view class="cal-art-badge">{{highlight && highlight.state === 'holiday' ? '✓' : '休'}}</view>
-      </view>
-    </view>
-  </view>
-
+  <image wx:if="{{tpl.cover}}" class="ft-cover" mode="aspectFill" src="{{tpl.cover}}" />
   <block wx:if="{{status === 'ready'}}">
-    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
-      <block wx:elif="{{region.type === 'adjustments'}}">
-        <view wx:if="{{isMakeupDay}}" class="makeup-today-banner{{region.skin}}" role="status">
-          <view class="makeup-today-badge">班</view>
-          <view class="makeup-today-copy">
-            <text class="makeup-today-title">{{region.title}}</text>
-            <text class="makeup-today-desc">{{region.hint}}</text>
-          </view>
+      <view wx:elif="{{region.type === 'adjustments'}}" class="date-strip{{region.skin}}">
+        <view class="day-label"><view class="ico ico-date"></view>{{todayLabel}}</view>
+        <button wx:if="{{notice.kind === 'work'}}" class="notice" aria-label="{{notice.text + (isMakeupDay ? '，' + region.title + '，' + region.hint : '')}}"
+          data-key="{{notice.key}}" bindtap="openDetails" hover-class="fb-tap-btn">
+          <view class="ico ico-bell"></view>{{notice.text}}<view class="ico ico-right"></view>
+        </button>
+        <view wx:else class="sky-hint"><view class="ico ico-sun"></view>{{notice.text}}</view>
+      </view>
+      <view wx:elif="{{region.type === 'spotlight'}}" class="pass-frame{{region.skin}}">
+        <template is="pass" data="{{item:focus,region:region,progress:progress,copied:copied}}" />
+      </view>
+      <view wx:elif="{{region.type === 'summary' && region.showBlock}}" id="annual" class="annual{{region.skin}}">
+        <template is="year-heading" data="{{region:tpl.sections.calendar,year:selectedYear,sourceTitle:tpl.sections.sources.title}}" />
+        <view class="year-stats">
+          <view>{{region.total === '全年休假(天)' ? '全年放假' : region.total}} <text class="figure">{{yearStats.totalDays}}</text> 天</view>
+          <view class="split"></view>
+          <view>剩余 <text class="figure">{{yearStats.remainingDays}}</text> 天</view>
+          <view class="split"></view>
+          <view>{{region.workdays === '调休补班(天)' ? '补班' : region.workdays}} <text class="figure">{{yearStats.makeupCount}}</text> 天</view>
         </view>
-      </block>
-      <block wx:elif="{{region.type === 'spotlight'}}">
-        <view wx:if="{{highlight}}" class="spotlight-card spotlight-{{highlight.state}}{{region.skin}}">
-          <view class="spotlight-upper">
-            <view class="spotlight-tags">
-              <view class="spotlight-state-pill">
-                <view class="spotlight-state-dot" aria-hidden="true"></view>
-                <text>{{highlight.state === 'holiday' ? '假期进行中' : highlight.state === 'tomorrow' ? '明天放假' : highlight.state === 'near' ? '不足一周' : '下一次放假'}}</text>
-              </view>
-              <text class="spotlight-duration-pill">{{highlight.duration > 1 ? '连休 ' + highlight.duration + ' 天' : '放假 1 天'}}</text>
-            </view>
-
-            <view class="spotlight-main">
-              <view class="spotlight-info">
-                <text class="spotlight-name">{{highlight.name}}</text>
-                <text class="spotlight-date">{{highlight.year}} 年 {{highlight.dateLabel}}</text>
-                <text class="spotlight-weekdays">{{highlight.weekdayRange}}</text>
-              </view>
-              <view wx:if="{{highlight.state !== 'holiday' || highlight.duration > 1}}" class="spotlight-count">
-                <text class="spotlight-count-label">{{highlight.state === 'holiday' ? '假期第' : '还有'}}</text>
-                <view class="spotlight-count-figure">
-                  <text class="spotlight-count-number">{{displayCount || (highlight.state === 'holiday' ? highlight.dayNumber : highlight.daysUntil)}}</text>
-                  <text class="spotlight-count-unit">天</text>
-                </view>
-              </view>
-              <view wx:else class="spotlight-count">
-                <text class="spotlight-count-single">今天</text>
-                <text class="spotlight-count-label">放假中</text>
-              </view>
-            </view>
-
-            <view wx:if="{{highlight.state === 'holiday' && highlight.duration > 1}}" class="spotlight-progress">
-              <view class="spotlight-progress-head">
-                <text>{{region.progress}}</text>
-                <text>第 {{highlight.dayNumber}} / {{highlight.duration}} 天</text>
-              </view>
-              <view class="spotlight-progress-track">
-                <view class="spotlight-progress-fill" style="width: {{highlight.progressPercent}}%;"></view>
-              </view>
-            </view>
-          </view>
-
-          <!-- Ticket tear-line divider -->
-          <view class="ticket-divider" aria-hidden="true">
-            <view class="ticket-notch ticket-notch-left"></view>
-            <view class="ticket-dash"></view>
-            <view class="ticket-notch ticket-notch-right"></view>
-          </view>
-
-          <view class="spotlight-lower">
-            <scroll-view class="day-strip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-              <view class="day-strip">
-                <view
-                  wx:for="{{highlight.days}}"
-                  wx:key="date"
-                  class="day-chip day-chip-{{item.kind}} {{item.isToday ? 'day-chip-today' : ''}}"
-                >
-                  <text class="day-chip-week">周{{item.weekday}}</text>
-                  <text class="day-chip-date">{{item.monthDay}}</text>
-                  <text class="day-chip-badge">{{item.badge}}</text>
-                </view>
-              </view>
-            </scroll-view>
-
-            <view class="spotlight-footer">
-              <view class="spotlight-makeup-status">
-                <text wx:if="{{highlight.hasMakeup}}" class="status-pill-makeup">调休 {{highlight.makeupCount}} 天</text>
-                <text wx:else class="status-pill-clean">✓ 无需调休</text>
-              </view>
-              <view class="spotlight-actions">
-                <button class="spotlight-action-btn {{copiedHighlight ? 'spotlight-action-done' : ''}}" hover-class="fb-tap-btn" bindtap="copyHighlight">{{copiedHighlight ? '✓ 已复制' : '复制安排'}}</button>
-                <button class="spotlight-action-btn spotlight-action-primary" hover-class="fb-tap-btn" open-type="share">转发给好友</button>
-              </view>
-            </view>
-          </view>
+      </view>
+      <view wx:elif="{{region.type === 'calendar' && !tpl.sections.summary.showBlock}}" id="annual" class="annual heading-only">
+        <template is="year-heading" data="{{region:region,year:selectedYear,sourceTitle:tpl.sections.sources.title}}" />
+      </view>
+      <view wx:elif="{{region.type === 'filters'}}" class="filter-surface{{region.skin}}">
+        <view class="filters">
+          <template is="filter-tab" data="{{region:region,selected:activeFilter,value:'all',label:region.all,count:yearStats.totalCount}}" />
+          <template wx:if="{{showUpcoming}}" is="filter-tab" data="{{region:region,selected:activeFilter,value:'upcoming',label:region.upcoming === '即将到来' ? '未结束' : region.upcoming,count:yearStats.remainingCount}}" />
+          <template is="filter-tab" data="{{region:region,selected:activeFilter,value:'clean',label:region.normal,count:yearStats.cleanCount}}" />
+          <template is="filter-tab" data="{{region:region,selected:activeFilter,value:'makeup',label:region.adjusted,count:yearStats.withMakeupCount}}" />
         </view>
-
-        <view wx:elif="{{awaitingNotice}}" class="spotlight-card spotlight-awaiting">
-          <view class="spotlight-upper">
-            <view class="spotlight-tags">
-              <view class="spotlight-state-pill">
-                <view class="spotlight-state-dot" aria-hidden="true"></view>
-                <text>{{region.waiting}}</text>
-              </view>
-            </view>
-            <text class="spotlight-name awaiting-name">下一次放假安排待公布</text>
-            <text class="spotlight-weekdays">国务院办公厅发布新一年度放假通知后会及时更新，你也可以切到往年查看历史记录。</text>
-          </view>
+      </view>
+      <view wx:elif="{{region.type === 'holidays'}}" class="rows{{region.skin}}">
+        <template wx:for="{{rows}}" wx:key="key" is="holiday-row" data="{{item:item,region:region,expanded:expandedId === item.key,plan:inlinePlan,weekdays:weekdays,copied:copied}}" />
+        <button wx:if="{{pastRows.length}}" class="past-toggle {{pastOpen ? 'expanded' : ''}}" bindtap="togglePast" aria-expanded="{{pastOpen}}" hover-class="fb-tap-row">
+          已结束的假期（{{pastRows.length}}）<view class="ico ico-down"></view>
+        </button>
+        <block wx:if="{{pastOpen}}">
+          <template wx:for="{{pastRows}}" wx:key="key" is="holiday-row" data="{{item:item,region:region,expanded:expandedId === item.key,plan:inlinePlan,weekdays:weekdays,copied:copied}}" />
+        </block>
+        <view wx:if="{{!rows.length}}" class="empty-filter">
+          <text>{{region.emptyText}}</text>
+          <button class="small-link" bindtap="resetFilter" hover-class="fb-tap-btn">{{region.reset}}</button>
         </view>
-
-        <view wx:else class="spotlight-card spotlight-history">
-          <view class="spotlight-upper">
-            <view class="spotlight-tags">
-              <view class="spotlight-state-pill">
-                <view class="spotlight-state-dot" aria-hidden="true"></view>
-                <text>{{region.past}}</text>
-              </view>
-            </view>
-            <text class="spotlight-name awaiting-name">{{selectedYear}} 年假期已全部结束</text>
-            <text class="spotlight-weekdays">全年共 {{yearStats.totalCount}} 个法定节假日，累计休假 {{yearStats.totalDays}} 天。</text>
-          </view>
-        </view>
-      </block>
-      <block wx:elif="{{region.type === 'summary' && region.showBlock}}">
-        <view wx:if="{{yearStats}}" class="overview-strip fb-card{{region.skin}}">
-          <view class="overview-cell">
-            <text class="overview-num overview-num-primary">{{yearStats.totalDays}}</text>
-            <text class="overview-label">{{region.total}}</text>
-          </view>
-          <view class="overview-divider" aria-hidden="true"></view>
-          <view class="overview-cell">
-            <text class="overview-num {{yearStats.remainingDays > 0 ? 'overview-num-mint' : ''}}">{{yearStats.remainingDays}}</text>
-            <text class="overview-label">{{yearStats.remainingCount > 0 ? '今年余假(天)' : '本年已休完'}}</text>
-          </view>
-          <view class="overview-divider" aria-hidden="true"></view>
-          <view class="overview-cell">
-            <text class="overview-num {{yearStats.makeupCount > 0 ? 'overview-num-warm' : ''}}">{{yearStats.makeupCount}}</text>
-            <text class="overview-label">{{region.workdays}}</text>
-          </view>
-        </view>
-      </block>
-      <block wx:elif="{{region.type === 'calendar'}}">
-        <view class="section-head{{region.skin}}">
-          <view class="section-head-left">
-            <text class="section-title">{{region.title}}</text>
-            <text class="section-note">{{selectedYear}} 年 · 共 {{holidays.length}} 个假期</text>
-          </view>
-          <view wx:if="{{years.length > 1 && years.length <= 3}}" class="year-tabs" role="tablist" aria-label="切换年份">
-            <view
-              wx:for="{{years}}"
-              wx:key="*this"
-              class="year-tab {{selectedYear === item ? 'year-tab-active' : ''}}"
-              data-year="{{item}}"
-              bindtap="selectYear"
-              hover-class="fb-tap-btn"
-              role="tab"
-              aria-selected="{{selectedYear === item}}"
-            >{{item}}</view>
-          </view>
-          <picker wx:elif="{{years.length > 3}}" range="{{yearLabels}}" value="{{yearIndex}}" bindchange="onYearChange" aria-label="查看年份">
-            <view class="year-picker" hover-class="fb-tap-btn"><text>{{selectedYear}} 年</text><view class="year-picker-arrow" aria-hidden="true" /></view>
-          </picker>
-          <text wx:else class="year-picker">{{selectedYear}} 年</text>
-        </view>
-      </block>
-      <block wx:elif="{{region.type === 'filters'}}">
-        <scroll-view wx:if="{{yearStats}}" class="filter-scroll{{region.skin}}" scroll-x enhanced show-scrollbar="{{false}}">
-          <view class="filter-row">
-            <view class="filter-chip {{activeFilter === 'all' ? 'filter-active' : ''}}" data-filter="all" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.all}}<text class="filter-count">{{yearStats.totalCount}}</text></view>
-            <view wx:if="{{yearStats.remainingCount > 0 && yearStats.remainingCount < yearStats.totalCount}}" class="filter-chip {{activeFilter === 'upcoming' ? 'filter-active' : ''}}" data-filter="upcoming" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.upcoming}}<text class="filter-count">{{yearStats.remainingCount}}</text></view>
-            <view class="filter-chip {{activeFilter === 'clean' ? 'filter-active' : ''}}" data-filter="clean" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.normal}}<text class="filter-count">{{yearStats.cleanCount}}</text></view>
-            <view class="filter-chip {{activeFilter === 'makeup' ? 'filter-active' : ''}}" data-filter="makeup" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{region.adjusted}}<text class="filter-count">{{yearStats.withMakeupCount}}</text></view>
-          </view>
-        </scroll-view>
-      </block>
-      <block wx:elif="{{region.type === 'holidays'}}">
-        <view wx:if="{{filteredHolidays.length}}" class="holiday-cards{{region.skin}}">
-          <view
-            wx:for="{{filteredHolidays}}"
-            wx:key="id"
-            class="holiday-card fb-card card-theme-{{item.theme}} {{item.past ? 'holiday-card-past' : ''}} {{item.current ? 'holiday-card-current' : ''}} {{item.inProgress ? 'holiday-card-live' : ''}} {{expandedId === item.id ? 'holiday-card-expanded' : ''}}"
-            data-id="{{item.id}}"
-            bindtap="toggleHoliday"
-            hover-class="fb-tap-card"
-            hover-start-time="0"
-            hover-stay-time="100"
-            role="button"
-            aria-expanded="{{expandedId === item.id}}"
-          >
-            <view class="holiday-card-head">
-              <view class="date-tile" aria-hidden="true">
-                <text class="date-tile-month">{{item.monthBadge}}</text>
-                <text class="date-tile-day">{{item.dayBadge}}</text>
-              </view>
-
-              <view class="holiday-card-copy">
-                <view class="holiday-card-title-row">
-                  <text class="holiday-card-name">{{item.name}}</text>
-                  <text class="duration-pill">{{item.duration > 1 ? '连休 ' + item.duration + ' 天' : '1 天'}}</text>
-                  <text wx:if="{{item.inProgress}}" class="badge-live">{{region.ongoing}}</text>
-                  <text wx:elif="{{item.current}}" class="badge-next">{{region.next}}</text>
-                </view>
-                <text class="holiday-card-date">{{item.dateLabel}} · {{item.weekdayRange}}</text>
-                <view class="holiday-card-meta">
-                  <text wx:if="{{item.hasMakeup}}" class="meta-makeup">调休 {{item.makeupCount}} 天</text>
-                  <text wx:elif="{{!item.past}}" class="meta-clean">无需调休</text>
-                  <text wx:else class="meta-past-note">已过假期</text>
-                  <text class="expand-hint">{{expandedId === item.id ? '收起日历' : '展开日历'}}</text>
-                </view>
-              </view>
-
-              <view class="holiday-card-right">
-                <text wx:if="{{item.past}}" class="countdown-past">已结束</text>
-                <text wx:elif="{{item.inProgress}}" class="countdown-live">{{item.statusText}}</text>
-                <text wx:elif="{{item.daysUntil === 1}}" class="countdown-tomorrow">明天</text>
-                <view wx:else class="countdown-days">
-                  <text class="countdown-days-num">{{item.daysUntil}}</text>
-                  <text class="countdown-days-unit">天后</text>
-                </view>
-                <view class="chevron {{expandedId === item.id ? 'chevron-up' : ''}}" aria-hidden="true"></view>
-              </view>
-            </view>
-
-            <!-- Expandable Calendar & Detail Drawer -->
-            <view wx:if="{{expandedId === item.id}}" class="holiday-drawer" catchtap="noop">
-              <scroll-view class="day-strip-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-                <view class="day-strip">
-                  <view
-                    wx:for="{{item.days}}"
-                    wx:for-item="day"
-                    wx:key="date"
-                    class="day-chip day-chip-{{day.kind}} {{day.isToday ? 'day-chip-today' : ''}}"
-                  >
-                    <text class="day-chip-week">周{{day.weekday}}</text>
-                    <text class="day-chip-date">{{day.monthDay}}</text>
-                    <text class="day-chip-badge">{{day.badge}}</text>
-                  </view>
-                </view>
-              </scroll-view>
-
-              <view class="drawer-footer">
-                <view class="drawer-makeup-copy">
-                  <text wx:if="{{item.hasMakeup}}" class="drawer-makeup-text">调休上班：{{item.makeupDetailLabel}}</text>
-                  <text wx:else class="drawer-clean-text">本假期无需调休补班</text>
-                </view>
-                <button
-                  class="drawer-copy-btn {{copiedHolidayId === item.id ? 'drawer-copy-done' : ''}}"
-                  hover-class="fb-tap-btn"
-                  data-id="{{item.id}}"
-                  catchtap="copyHolidayItem"
-                >{{copiedHolidayId === item.id ? '✓ 已复制' : '复制'}}</button>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <view wx:else class="empty-filter fb-card">
-          <text class="empty-filter-title">{{region.emptyText}}</text>
-          <button class="empty-filter-btn" hover-class="fb-tap-btn" bindtap="resetFilter">{{region.reset}}</button>
-        </view>
-      </block>
-      <block wx:elif="{{region.type === 'sources'}}">
-        <view wx:if="{{source}}" class="source-card fb-card{{region.skin}}">
-          <view class="source-card-top">
-            <view class="source-badge">{{region.title}}</view>
-            <text class="source-date">{{source.publishedAt}} 发布</text>
-          </view>
-          <text class="source-title">{{source.title}}</text>
-          <view class="source-actions">
-            <text class="source-note">放假与调休日期以国务院办公厅正式通知为准</text>
-            <button class="holiday-source-button {{copiedSource ? 'source-copied' : ''}}" hover-class="fb-tap-btn" bindtap="copySource">{{copiedSource ? '✓ 已复制' : '复制链接'}}</button>
-          </view>
-        </view>
-      </block>
+      </view>
+      <button wx:elif="{{region.type === 'sources'}}" class="bottom-source{{region.skin}}" bindtap="openSource" hover-class="fb-tap-btn">
+        放假安排以国务院办公厅通知为准<view class="ico ico-right"></view>
+      </button>
     </block>
   </block>
-
-  <view wx:elif="{{status === 'loading'}}" class="holiday-skeleton" aria-label="正在加载假期日历">
-    <view class="skeleton-hero"></view>
-    <view class="skeleton-stats"></view>
-    <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="fb-card skeleton-card">
-      <view class="skeleton-tile"></view>
-      <view class="skeleton-lines">
-        <view class="skeleton-line skeleton-line-lg"></view>
-        <view class="skeleton-line skeleton-line-sm"></view>
-      </view>
-    </view>
+  <view wx:elif="{{status === 'loading'}}" class="loading" aria-label="正在加载假期日历">
+    <view></view><view></view><view></view>
+  </view>
+  <view wx:else class="bad-load">
+    <view class="ico ico-warn" aria-hidden="true">!</view>
+    <text class="strong">暂时无法加载假期日历</text>
+    <text class="paragraph">请检查网络连接后重试。</text>
+    <button class="hd-primary" bindtap="refreshCalendar" hover-class="fb-tap-btn">重新加载</button>
   </view>
 
-  <view wx:else class="fb-card holiday-feedback">
-    <view class="feedback-mark" aria-hidden="true">!</view>
-    <text class="section-title">暂时无法加载假期日历</text>
-    <text class="holiday-hint">请检查网络连接后重新获取最新放假安排。</text>
-    <button class="retry-primary-button" hover-class="fb-tap-btn" bindtap="refreshCalendar">重新加载</button>
+  <view wx:if="{{sheet}}" class="sheet-mask" catchtap="closeSheet">
+    <view class="sheet-backdrop" catchtouchmove="noop"></view>
+    <view class="day-sheet" catchtap="noop" aria-role="dialog">
+      <view class="sheet-head">
+        <text class="strong">{{sheet === 'years' ? '选择年份' : sheet === 'plan' ? sheetPlan.item.name + '放假安排' : sheet === 'source' ? tpl.sections.sources.title : '转发预览'}}</text>
+        <button class="x-close" aria-label="关闭" bindtap="closeSheet" hover-class="fb-tap-btn"><view class="ico ico-close"></view></button>
+      </view>
+      <scroll-view class="sheet-scroll" scroll-y="{{true}}" show-scrollbar="{{false}}">
+        <view class="sheet-body">
+          <template wx:if="{{sheet === 'plan'}}" is="plan-detail" data="{{plan:sheetPlan,item:sheetPlan.item,weekdays:weekdays,area:'sheet',copied:copied}}" />
+          <block wx:elif="{{sheet === 'years'}}">
+            <button wx:for="{{yearOptions}}" wx:key="year" class="year-option {{item.year === selectedYear ? 'current' : ''}}"
+              data-year="{{item.year}}" bindtap="selectYear" hover-class="fb-tap-btn">
+              <text class="option-name">{{item.year}} 年</text>
+              <text class="option-stats">{{item.totalCount}} 个假期，放假 {{item.totalDays}} 天，补班 {{item.makeupCount}} 天</text>
+              <view wx:if="{{item.year === selectedYear}}" class="ico ico-check"></view>
+            </button>
+          </block>
+          <block wx:elif="{{sheet === 'source'}}">
+            <view class="source-data">
+              <text class="strong">{{source.title}}</text>
+              <view class="paragraph">国务院办公厅　{{source.published}} 发布</view>
+              <view class="source-url"><text user-select="{{true}}">{{source.url}}</text></view>
+            </view>
+            <view class="dialog-actions">
+              <button class="primary {{copied === 'source' ? 'done' : ''}}" bindtap="copySource" hover-class="fb-tap-btn">
+                <view class="ico {{copied === 'source' ? 'ico-check' : 'ico-copy'}}"></view>{{copied === 'source' ? '已复制' : '复制公告链接'}}
+              </button>
+            </view>
+          </block>
+          <block wx:elif="{{sheet === 'share'}}">
+            <view class="share-card">
+              <view class="app-id"><fb-asset class="share-logo" src="brand/funbox-logo.png" mode="aspectFit" />你的功能盒</view>
+              <view class="share-text">
+                <template is="desk-calendar" data="{{item:shareItem}}" />
+                <text class="strong">{{shareItem.shareTitle}}</text>
+                <text class="strong">{{shareItem.durationLabel}}</text>
+                <view class="paragraph">{{shareItem.fullSpan}}</view>
+                <view class="paragraph">{{shareItem.shareNote}}</view>
+              </view>
+              <view class="share-bottom"><view class="ico ico-date"></view>节假日倒计时</view>
+            </view>
+            <view class="dialog-actions">
+              <button class="primary" open-type="share" data-key="{{shareItem.key}}" hover-class="fb-tap-btn">
+                <view class="ico ico-share"></view>转发给好友
+              </button>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+    </view>
   </view>
 </view>

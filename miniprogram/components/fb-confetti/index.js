@@ -24,6 +24,7 @@ Component({
   properties: {
     trigger: { type: Number, value: 0 },
     gold: { type: Boolean, value: false },
+    anchored: { type: Boolean, value: false },
   },
 
   data: {
@@ -33,8 +34,12 @@ Component({
 
   observers: {
     "trigger": function (val) {
-      if (!val) return;
-      this.burst();
+      if (val) return this.burst();
+      if (this.properties.anchored && this.data.active) {
+        clearTimeout(this._timer);
+        this._timer = null;
+        this.setData({ active: false, pieces: [] });
+      }
     },
   },
 

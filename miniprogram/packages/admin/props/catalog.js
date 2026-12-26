@@ -1,4 +1,4 @@
-const { item } = require("../../../utils/table-props");
+const { item, recipes, recipeFor } = require("../../../utils/table-props");
 
 const DEFAULT_GROUP = "经典互动";
 const limits = [
@@ -32,7 +32,7 @@ function prepare(config) {
     settings: { ...config.settings },
     items: config.items.map((p, index) => {
       const icon = item(p.id);
-      const num = p.number || (icon.n >= 0 ? icon.n + 1 : index + 1);
+      const num = p.number || (icon.n >= 12 ? icon.n - 3 : icon.n >= 0 ? icon.n + 1 : index + 1);
       const name = p.name || icon.name || p.id;
       return {
         ...p, name, groupName: p.groupName || DEFAULT_GROUP, number: num, code: String(num).padStart(2, "0"),
@@ -40,6 +40,23 @@ function prepare(config) {
       };
     }),
   };
+}
+
+// 组合技沿用对战配方。未上架的道具仍可试看，免费贴纸没有独立配置项。
+function combos(items, editingId, enabled) {
+  const states = new Map(items.map(p => [p.id, p.enabled]));
+  if (editingId) states.set(editingId, enabled);
+  return recipes.flatMap(r => {
+    const board = recipeFor(r, true);
+    if (editingId && ![r.from, board.from, r.to].includes(editingId)) return [];
+    // 叩指谢茶在棋局里由功夫茶发起。编辑功夫茶时只显示对应的棋局效果。
+    const first = item(editingId === board.from ? board.from : r.from), counter = item(r.to);
+    if (![first, counter].every(p => p.sticker || states.has(p.id))) return [];
+    const active = id => states.get(id) !== false && states.get(r.to) !== false;
+    const boardFirst = first.id !== board.from && states.has(board.from) ? item(board.from).name : "";
+    return [{ id: r.id, name: r.name, line: r.line, first, counter, enabled: active(first.id),
+      boardFirst, boardEnabled: active(board.from) }];
+  });
 }
 
 function payload(base, draft) {
@@ -185,5 +202,5 @@ function editPatch(editor, groupNames) {
   return { patch };
 }
 
-module.exports = { limits, prices, order, feeFilters, filters, dialogFields, numberValue, prepare, payload, diff,
+module.exports = { limits, prices, order, feeFilters, filters, dialogFields, numberValue, prepare, combos, payload, diff,
   review, catalog, move, editPatch };

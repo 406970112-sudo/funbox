@@ -4,15 +4,39 @@ const { recordRecentTool } = require("../../../utils/discover-entries");
 const { ROOT, themedPage, display, loginTo, errorText } = require("../shared");
 const { getAccessToken, clearSession } = require("../../../utils/auth");
 const { createRuntime, initial } = require("../../../utils/template-runtime");
+const { defaults } = require("../../../utils/template-contract");
+
+const defaultBanner = defaults["meetups.list"].blocks.find(b => b.type === "banner");
+const emptyList = { items: [], overview: null, upcomingCount: 0 };
+
+function listItem(raw) {
+  const m = display(raw);
+  const waiting = m.open && m.position > 0;
+  return {
+    id: m.id, kind: m.kind, title: m.title, status: m.status, open: m.open, vacancy: m.vacancy,
+    date: m.date, place: m.place, availability: m.availability, count: m.members.length, capacity: m.capacity,
+    preview: m.preview.map(({ id, image, preset, initial }) => ({ id, image, preset, initial })),
+    isHost: m.isHost, role: m.isHost ? "owner" : waiting ? "waiting" : "joined",
+    relation: m.isHost || m.open ? m.relation : "我参加的",
+  };
+}
+
+function overviewFor(layout, first) {
+  const banner = layout.find(b => b.type === "banner");
+  if (!first || banner.title !== defaultBanner.title || banner.subtitle !== defaultBanner.subtitle) return null;
+  const subtitle = first.open ? "最近一场 · " + first.date.when :
+    first.status === "started" ? "进行中 · " + first.title : first.title + " · " + first.availability;
+  return { id: first.id, action: layout.find(b => b.type === "meetupList").onSelect, subtitle };
+}
 
 Page(themedPage({
-  data: { ...initial, tabs: [], tab: 0, items: [], loading: true },
+  data: { ...initial, ...emptyList, tabs: [], tab: 0, loading: true },
   onLoad(options) { this.placement = options.from || "discover"; },
   onShow() {
     if (!this.runtime) this.runtime = createRuntime(this, "meetups.list", this.placement || "discover", {
       reset: () => {
         this.items = [];
-        return { items: [], tabs: [], loggedIn: false, error: "", loading: true };
+        return { ...emptyList, tabs: [], loggedIn: false, error: "", loading: true };
       },
       load: () => this.load(),
       expired: () => { clearSession(); this.retryTemplate(); },
@@ -29,16 +53,13 @@ Page(themedPage({
     const token = getAccessToken();
     if (this.owner !== token) this.setData({ tab: 0 });
     this.owner = token;
-    this.setData({ tabs: [tabs.all, tabs.hosted, tabs.joined], loggedIn: !!token, loading: !!token, error: "" });
+    this.items = [];
+    this.setData({ ...emptyList, tabs: [tabs.all, tabs.hosted, tabs.joined], loggedIn: !!token, loading: !!token, error: "" });
     if (!token) return;
     try {
       const result = await this.runtime.items();
       if (!result || !this.runtime.live()) return;
-      this.items = (result.meetups || []).map(display).map(m => ({
-        id: m.id, kind: m.kind, title: m.title, open: m.open, vacancy: m.vacancy, statusLabel: m.statusLabel,
-        date: m.date, place: m.place, preview: m.preview.map(({ id, image, preset, initial }) => ({ id, image, preset, initial })), count: m.members.length, capacity: m.capacity,
-        position: m.position, relation: m.relation, isHost: m.isHost,
-      }));
+      this.items = (result.meetups || []).map(listItem);
       this.filter(this.data.tab);
       this.setData({ loading: false });
     } catch (err) {
@@ -50,7 +71,14 @@ Page(themedPage({
     if (this.runtime.live() && action === "meetups.filter" && [0, 1, 2].includes(Number(tab))) this.filter(Number(tab));
   },
   filter(tab) {
-    this.setData({ tab, items: this.items.filter(m => !tab || (tab === 1 ? m.isHost : !m.isHost)) });
+    const upcoming = [], history = [];
+    for (const item of this.items) {
+      if ((tab === 1 && !item.isHost) || (tab === 2 && item.isHost)) continue;
+      if (item.open || item.status === "started") upcoming.push(item);
+      else history.push(item);
+    }
+    const items = upcoming.concat(history);
+    this.setData({ tab, items, upcomingCount: upcoming.length, overview: overviewFor(this.data.layout, items[0]) });
   },
   login() { if (this.runtime?.live()) navigateTo(wx, { url: "/pages/auth/index?mode=login" }); },
   create(event) {

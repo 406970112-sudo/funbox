@@ -26,6 +26,7 @@ const labels = {
   toolbar: "工具栏", warning: "提醒", content: "内容", format: "格式", context: "摘要", article: "正文", scope: "范围",
   browse: "浏览", privacy: "隐私", books: "笔记本", tools: "工具", adjustments: "调休", spotlight: "推荐",
   calendar: "日历", holidays: "节假日", modes: "模式", activities: "活动",
+  tabs: "标签栏", sound: "音乐与音效",
 };
 
 // Never invoke live controls or load personal records from the editor.
@@ -49,7 +50,8 @@ function sectionPreview(block) {
     if (typeof value === "boolean") flags.push(key + (value ? " ✓" : " ×"));
     else texts.push(value);
   }
-  return { label: labels[block.type] || block.type, texts, flags: flags.join(" · ") };
+  const label = block.type === "result" && block.again ? "游戏结算" : labels[block.type] || block.type;
+  return { label, texts, flags: flags.join(" · ") };
 }
 
 async function open(api, key, revision, history) {

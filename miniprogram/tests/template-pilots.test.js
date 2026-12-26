@@ -153,7 +153,7 @@ test("policy changes between check and download clear the screen, then recover o
 test("cover integrity is checked before attaching a template and no private data is cached", async t => {
   const { controller, data, reply, policy, envelope } = runtime(t, "feedback.history", "profile");
   const digest = createHash("sha256").update("abc").digest("hex");
-  const image = "data:image/png;base64,YWJj";
+  const image = "data:image/png;base64," + Buffer.from("abc").toString("base64");
   for (const hash of [digest, "bad"]) {
     const visit = controller.show();
     await reply("feedback.history?", { ...envelope, contract: 2, cover: { digest: hash, data: image } });

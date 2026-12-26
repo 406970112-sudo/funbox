@@ -3,35 +3,34 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const seed = require("../config/asset-seed");
+const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const { PNG } = require("pngjs");
 const theme = require("../utils/theme");
+const { previewThemeStore } = require("../utils/theme-catalog");
 let controller;
 global.Page = value => { controller = value; };
 require("../packages/points/index");
 delete global.Page;
 
-test("第七天礼物复用在线积分资源和离线占位，其他现有素材仍用静态路径", () => {
-  const root = path.join(__dirname, "..");
-  const template = fs.readFileSync(path.join(root, "packages/points/index.wxml"), "utf8");
-  const folder = "packages/points/art";
-  const { packOptions } = require("../project.config.json");
-  assert.ok(packOptions.include.some(rule => rule.type === "folder" && rule.value === folder));
-  assert.doesNotMatch(template, /\.webp|src="[^"]*art\/\{\{/);
+test("积分中心的签到、金币和商城插画复用已登记的在线图，奖励和签到状态有离线占位", () => {
+  const template = fs.readFileSync(path.join(__dirname, "../packages/points/index.wxml"), "utf8");
+  assert.doesNotMatch(template, /<image\b|\.webp|src="[^"]*art\//);
   assert.match(template, /class="reward-art day-gift" src="points\/gift.png" mode="aspectFit" fallback=""[\s\S]*?task-gift-box/);
-  assert.ok(require("../config/asset-seed")["points/gift.png"]);
-  assert.equal(fs.existsSync(path.join(root, folder, "gift.png")), false);
-  for (const name of ["box", "coin", "bags", "signed", "spark"]) {
-    const file = folder + "/" + name + ".png";
-    assert.ok(template.includes('src="/' + file + '"'), file);
-    assert.ok(!packOptions.ignore.some(rule => rule.value === file || file.startsWith(rule.value + "/")));
-    const bytes = fs.readFileSync(path.join(root, file));
+  assert.match(template, /class="reward-art" src="points\/coin.png"[^>]*><view class="task-star">★/);
+  assert.match(template, /class="medal" src="points\/signed.png"[^>]*><view class="task-star task-signed">✓/);
+  for (const name of ["box", "coin", "bags", "signed", "spark", "gift"]) {
+    const file = "points/" + name + ".png";
+    assert.ok(template.includes('src="' + file + '"'), file);
+    assert.ok(seed[file], file);
+    const bytes = fs.readFileSync(source(file));
     assert.equal(bytes.toString("hex", 0, 8), "89504e470d0a1a0a", file);
   }
 });
 
 test("signed tiles have a blue medal, visible white check and golden highlights on the pale background", () => {
   function pixels(name, matches) {
-    const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(__dirname, "../packages/points/art", name + ".png")));
+    const { data, width, height } = PNG.sync.read(fs.readFileSync(source("points/" + name + ".png")));
     let count = 0;
     for (let i = 0; i < data.length; i += 4) {
       if (matches(data[i], data[i+1], data[i+2], data[i+3])) count++;
@@ -48,11 +47,12 @@ function setup(t, platform = "android") {
   const storage = {accessToken:"A"};
   const wallet = {balance:10, signed:false, days:1, reward:10, history:[], owned:[]};
   const calls = [];
+  const store = { revision: 2, redemptions: [], toasts: [] };
   global.wx = {
     getStorageSync: key => storage[key],
     setStorageSync: (key,value) => { storage[key] = value; },
     getDeviceInfo: () => ({ platform }),
-    setNavigationBarTitle() {}, showToast() {},
+    setNavigationBarTitle() {}, showToast: o => store.toasts.push(o.title),
     showModal: o => o.success?.({confirm:true}),
     login: o => o.success({code:"new"}),
     requestVirtualPayment(o) { calls.push("cash");o.success(); },
@@ -60,6 +60,7 @@ function setup(t, platform = "android") {
       const route = o.url.split("/miniprogram/")[1];
       calls.push(route);
       let data = {wallet, cashThemes:["qixi","role-giyu"]};
+      if (store.items) data.themeCatalog = { revision: store.revision, items: store.items };
       if (route === "theme") data = {theme:{defaultTheme:"default", revision:1}, themeUserId:"u", ownedThemeIds:wallet.owned};
       if (route === "points/sign") {
         data.signReward = wallet.signed ? 0 : wallet.reward;
@@ -70,19 +71,285 @@ function setup(t, platform = "android") {
       if (route === "points/pay/order") data = {outTradeNo:"unique", payData:{signData:"original"}};
       if (route === "points/pay/query") data = {status:"closed"};
       if (route === "points/redeem") {
+        store.redemptions.push(o.data);
+        const current = store.items?.find(x => x.id === o.data.theme);
+        if (store.items && (!current?.enabled || current.price !== o.data.expectedPrice)) {
+          return o.success({statusCode:409, data:{error:current?.enabled ? "theme_price_changed" : "theme_disabled"}});
+        }
         wallet.owned.push(o.data.theme);
-        wallet.balance -= 10;
+        wallet.balance -= current?.price ?? 10;
       }
       o.success({statusCode:200, data});
     },
   };
   theme.resetThemeMemoryForTest();
   t.after(()=>{ delete global.wx;theme.resetThemeMemoryForTest(); });
-  const page = { ...controller, data:{...controller.data}, setData(update) { Object.assign(this.data,update); } };
-  return {page,storage,calls,wallet};
+  const page = { ...controller, data:{...controller.data}, setData(update, done) { Object.assign(this.data,update); done?.(); } };
+  return {page,storage,calls,wallet,store};
 }
 const tap = id => ({currentTarget:{dataset:{id}}});
-test("iOS can display all store and owned cards with just the points package and main package", async t => {
+test("商城以服务器顺序分组，回到页面重取价格和上下架状态，支持定位角色", async t => {
+  const { page, store } = setup(t);
+  const scrolls = [];
+  wx.getWindowInfo = () => ({ windowHeight:600 });
+  wx.pageScrollTo = o => scrolls.push(o.scrollTop);
+  wx.createSelectorQuery = () => ({
+    in() { return this; },
+    select(selector) { this.selector = selector; return this; },
+    boundingClientRect(done) { this.done = done; return this; },
+    exec() { this.done(this.selector === "#theme-role-giyu" ? {top:620,bottom:740,height:120} : null); },
+  });
+  store.items = [
+    { id: "qixi", enabled: true, price: 45 }, { id: "new-year", enabled: true, price: 8 },
+    { id: "lantern", enabled: false, price: 2 }, { id: "role-giyu", enabled: true, price: 7 },
+  ];
+  page.onLoad({ view: "store", category: "roles", focusId: "role-giyu" });
+  await page.onShow();
+  assert.equal(page.data.focusId, "role-giyu");
+  assert.deepEqual(scrolls, [380]);
+  assert.deepEqual(page.data.list.map(x => [x.id, x.price, x.cash]), [["role-giyu", 7, false]]);
+  page.filter(tap("festival"));
+  assert.deepEqual(page.data.list.map(x => [x.id, x.price, x.cash]), [["qixi", 45, true], ["new-year", 8, false]]);
+  page.onHide();
+  store.revision++;
+  store.items = [{ id: "qixi", enabled: true, price: 0 }];
+  await page.onShow();
+  assert.deepEqual(page.data.list.map(x => [x.id, x.price, x.cash]), [["qixi", 0, false]]);
+  page.filter(tap("roles"));
+  assert.deepEqual(page.data.list, []);
+  page.onLoad({view:"store", focusId:"lantern"});
+  await page.onShow();
+  assert.match(store.toasts.at(-1), /已下架/);
+});
+
+test("商城重新上架能立即试用，试用中下架时刷新终止试用", async t => {
+  const { page, store } = setup(t);
+  const offer = { id:"qixi", enabled:false, price:9 };
+  store.items = [offer];
+  let destination;
+  wx.switchTab = ({ url }) => { destination = url; };
+  page.onLoad({ view:"detail", id:"qixi" });
+  await page.onShow();
+  assert.equal(theme.getThemeListing("qixi").enabled, false);
+  assert.equal(theme.startThemeTrial("qixi"), false);
+  offer.enabled = true;
+  store.revision++;
+  await page.reload();
+  page.tryTheme();
+  assert.equal(destination, "/pages/index/index");
+  assert.equal(theme.getThemeState().trialId, "qixi");
+  offer.enabled = false;
+  store.revision++;
+  await page.reload();
+  assert.equal(theme.getThemeState().trialId, "");
+  assert.equal(page.data.item, null);
+  page.onHide();
+});
+
+test("下架或目录缺项仍保留已购权益，允许在我的权益使用，未购的旧链接不可试用或下单", async t => {
+  const { page, store, wallet, calls } = setup(t);
+  store.items = [{ id: "qixi", enabled: false, price: 5 }];
+  wallet.owned = ["qixi", "role-giyu"];
+  page.onLoad({ view:"store" });
+  await page.onShow();
+  assert.deepEqual(page.data.list, []);
+  page.onLoad({ view:"detail", id:"lantern" });
+  await page.onShow();
+  assert.equal(page.data.item, null);
+  page.tryTheme();
+  await page.purchase();
+  page.onLoad({ view:"owned" });
+  await page.onShow();
+  assert.deepEqual(page.data.list.map(x => [x.id, x.enabled]), [["qixi", false], ["role-giyu", false]]);
+  page.onLoad({ view:"detail", id:"qixi" });
+  await page.onShow();
+  await page.purchase();
+  assert.equal(theme.getUserThemeChoice(), "qixi");
+  assert.ok(!calls.some(route => route.startsWith("points/")));
+});
+
+test("零积分主题免费领取，明确提交 0 价，不调微信支付或签到", async t => {
+  const { page, store, wallet, calls } = setup(t);
+  store.items = [{ id: "qixi", enabled: true, price: 0 }];
+  wallet.balance = 0;
+  const prompts = [];
+  wx.showModal = o => { prompts.push(o); o.success({ confirm: prompts.length === 1 }); };
+  page.onLoad({ view:"detail", id:"qixi" });
+  await page.onShow();
+  page.selectMethod(tap("cash"));
+  assert.equal(page.data.method, "points");
+  await page.purchase();
+  assert.equal(prompts[0].title, "免费领取");
+  assert.match(prompts[0].content, /不扣积分/);
+  assert.deepEqual(store.redemptions, [{ theme:"qixi", expectedPrice:0 }]);
+  assert.equal(wallet.balance, 0);
+  assert.equal(page.data.item.owned, true);
+  assert.deepEqual(calls, ["points", "points/redeem", "theme"]);
+});
+
+test("确认后遇变价或下架，不静默按新价扣款，刷新失效详情", async t => {
+  const { page, store, wallet } = setup(t);
+  const offer = { id: "qixi", enabled: true, price: 3 };
+  store.items = [offer];
+  page.onLoad({ view:"detail", id:"qixi" });
+  await page.onShow();
+  offer.price = 8;
+  store.revision++;
+  await page.purchase();
+  assert.match(store.toasts.at(-1), /价格.*重新确认/);
+  assert.deepEqual(store.redemptions, [{ theme:"qixi", expectedPrice:3 }]);
+  assert.equal(page.data.item.price, 8);
+  assert.equal(wallet.balance, 10);
+  offer.enabled = false;
+  store.revision++;
+  await page.purchase();
+  assert.match(store.toasts.at(-1), /已下架/);
+  assert.equal(page.data.item, null);
+  await page.purchase();
+  assert.equal(store.redemptions.length, 2);
+  assert.equal(wallet.balance, 10);
+  assert.deepEqual(wallet.owned, []);
+});
+
+test("签到后继续按服务器新价格兑换，购物确认和扣分一致", async t => {
+  const { page, store, wallet } = setup(t);
+  store.items = [{ id:"role-giyu", enabled:true, price:16 }];
+  page.onLoad({ view:"detail", id:"role-giyu" });
+  await page.onShow();
+  store.items[0].price = 12;
+  store.revision++;
+  await page.purchase();
+  assert.equal(page.data.item.price, 12);
+  assert.equal(wallet.balance, 20);
+  assert.deepEqual(store.redemptions, []);
+  const modals = [];
+  wx.showModal = o => { modals.push(o); o.success({ confirm: modals.length === 1 }); };
+  await page.purchase();
+  assert.match(modals[0].content, /使用 12 积分，剩余 8 积分/);
+  assert.deepEqual(store.redemptions, [{ theme:"role-giyu", expectedPrice:12 }]);
+  assert.equal(wallet.balance, 8);
+  assert.equal(page.data.item.owned, true);
+});
+
+test("草稿预览在商城、我的权益和详情间保留排序和价格，仅本页试看，禁止兑换支付或切换主题", async t => {
+  const { page, store, calls, wallet } = setup(t);
+  t.mock.timers.enable({ apis:["Date", "setTimeout"], now:1000 });
+  store.items = [{ id:"qixi", enabled:true, price:9 }];
+  wallet.owned = ["lantern"];
+  const urls = [];
+  wx.navigateTo = ({ url }) => urls.push(url);
+  const visit = async () => {
+    const options = Object.fromEntries(new URLSearchParams(urls.at(-1).split("?")[1]));
+    assert.ok(options.themePreview);
+    page.onLoad(options);
+    await page.onShow();
+    assert.equal(page.data.themePreview, true);
+  };
+  previewThemeStore([
+    { id:"qixi", enabled:true, price:2 }, { id:"lantern", enabled:false, price:3 },
+    { id:"new-year", enabled:true, price:0 },
+  ], "qixi");
+  await visit();
+  assert.equal(page.data.focusId, "qixi");
+  assert.deepEqual(page.data.list.map(x => [x.id, x.price]), [["qixi",2], ["new-year",0]]);
+  page.filter(tap("props"));
+  assert.equal(page.data.category, "festival");
+  page.openItem(tap("qixi"));
+  page.onHide();
+  await visit();
+  assert.equal(page.data.view, "detail");
+  assert.equal(page.data.item.price, 2);
+  page.selectMethod(tap("cash"));
+  await page.purchase();
+  await page.earnPoints();
+  await page.sign();
+  page.tryTheme();
+  assert.equal(page.data.previewSeconds, 60);
+  assert.equal(page.data.zoomed, true);
+  t.mock.timers.tick(60000);
+  assert.equal(page.data.zoomed, false);
+  assert.equal(theme.getThemeState().trialId, "");
+  page.openOwned();
+  page.onHide();
+  await visit();
+  assert.equal(page.data.view, "owned");
+  assert.deepEqual(page.data.list.map(x => x.id), ["lantern"]);
+  page.openItem(tap("lantern"));
+  page.onHide();
+  await visit();
+  assert.equal(page.data.item.owned, true);
+  await page.purchase();
+  assert.equal(theme.getUserThemeChoice(), "auto");
+  assert.equal(theme.getThemeListing("qixi"), undefined);
+  assert.deepEqual(calls, ["points", "points", "points", "points"]);
+  assert.equal(new Set(urls).size, 4);
+  page.onHide();
+});
+
+test("更换账号或重复打开已用的草稿链接立即退出，不回落到真实交易", async t => {
+  const { page, storage, calls, store } = setup(t);
+  let url;
+  wx.navigateTo = o => { url = o.url; };
+  previewThemeStore([{ id:"qixi", enabled:true, price:2 }], "qixi", "detail");
+  const options = Object.fromEntries(new URLSearchParams(url.split("?")[1]));
+  const deltas = [];
+  wx.navigateBack = o => deltas.push(o.delta);
+  const getPages = global.getCurrentPages;
+  global.getCurrentPages = () => [{}, {data:{themePreview:true}}, page];
+  t.after(() => { if (getPages) global.getCurrentPages = getPages; else delete global.getCurrentPages; });
+  page.onLoad(options);
+  await page.onShow();
+  assert.equal(page.data.item.price, 2);
+  page.onHide();
+  storage.accessToken = "B";
+  await page.onShow();
+  assert.equal(page.data.previewExpired, true);
+  assert.equal(page.data.item, null);
+  await page.purchase();
+  storage.accessToken = "A";
+  page.onLoad(options);
+  await page.onShow();
+  await page.purchase();
+  assert.deepEqual(calls, ["points"]);
+  assert.deepEqual(deltas, [2, 2]);
+  assert.match(store.toasts.at(-1), /预览已失效/);
+});
+
+const wcc = path.join(process.env.WCC_DIR ||
+  "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
+  process.platform === "win32" ? "wcc.exe" : "wcc");
+test("商城模板展示真实免费领取、下架空态，草稿详情不挂载购买或领分按钮", {
+  skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
+}, async t => {
+  const { page, store } = setup(t);
+  store.items = [{ id:"qixi", enabled:true, price:0 }];
+  page.onLoad({ view:"detail", id:"qixi" });
+  await page.onShow();
+  const vm = require("node:vm");
+  const files = ["./packages/points/index.wxml", "./packages/points/tasks.wxml",
+    "./templates/template-state.wxml", "./templates/theme-art.wxml", "./templates/prop-icon.wxml"];
+  const runtime = {window:{}, console};
+  vm.runInNewContext(require("node:child_process").execFileSync(wcc, files, {
+    cwd:path.join(__dirname, ".."), encoding:"utf8",
+  }), runtime);
+  const render = runtime.$gwx(files[0]);
+  const clone = vm.runInContext("JSON.parse", runtime);
+  const flatten = node => node?.tag ? [node, ...(node.children || []).flatMap(flatten)] : [];
+  const draw = patch => flatten(render(clone(JSON.stringify({ ...page.data, tplReady:true, ...patch })), {}, {}));
+  assert.ok(draw().some(n => n.attr?.bindtap === "purchase" && n.children.includes("免费领取")));
+  assert.ok(draw({item:null}).some(n => n.children?.includes("该主题已下架")));
+  const cards = draw({view:"store", focusId:"qixi"});
+  assert.ok(cards.some(n => n.attr?.id === "theme-qixi" && n.attr.class.includes("shop-highlight")));
+  assert.ok(cards.some(n => n.children?.includes("免费")));
+  for (const item of [page.data.item, {...page.data.item, price:100000}, {...page.data.item, owned:true}]) {
+    const preview = draw({themePreview:true, item});
+    assert.ok(preview.some(n => n.attr?.bindtap === "exitPreview"));
+    assert.ok(preview.some(n => n.attr?.disabled && n.children.includes("草稿预览")));
+    assert.ok(!preview.some(n => ["purchase","earnPoints"].includes(n.attr?.bindtap)));
+  }
+});
+
+test("the iOS store and owned cards resolve all covers and previews from the first-launch manifest", async t => {
   const { page, wallet } = setup(t, "ios");
   page.onLoad({ view: "store" });
   await page.onShow();
@@ -91,11 +358,11 @@ test("iOS can display all store and owned cards with just the points package and
   const cards = [...festivals, ...page.data.list];
   assert.equal(new Set(cards.map(c => c.coverSrc)).size, 35);
   for (const card of cards) {
-    assert.equal(card.coverSrc, "/packages/points/art/themes/" + card.id + ".jpg");
-    assert.ok(fs.existsSync(path.join(__dirname, "..", card.coverSrc)));
+    assert.equal(card.coverSrc, "theme-covers/" + card.id + ".jpg");
+    assert.ok(seed[card.coverSrc] && fs.existsSync(source(card.coverSrc)), card.coverSrc);
     if (card.id !== "new-year") {
-      assert.match(card.src, /^\/assets\/(roles|festivals)\//);
-      assert.ok(fs.existsSync(path.join(__dirname, "..", card.src)));
+      assert.match(card.src, /^(roles|festivals)\//);
+      assert.ok(seed[card.src] && fs.existsSync(source(card.src)), card.src);
     }
     assert.equal(card.cash, false);
   }
@@ -119,12 +386,13 @@ test("holiday purchase is optional; role prices never include money; the props t
   assert.deepEqual(page.data.list,[]);
 });
 test("no 10-fen Apple checkout; points acquired by an account cannot transfer to the next login", async t=>{
-  const {page,storage,calls} = setup(t,"ios");
+  const {page,storage,calls,store} = setup(t,"ios");
   page.onLoad({view:"detail",id:"qixi"});
   await page.onShow();
   page.selectMethod(tap("cash"));
   assert.equal(page.data.method,"points");
   await page.purchase();
+  assert.deepEqual(store.redemptions, [{theme:"qixi"}]);
   assert.equal(page.data.wallet.balance,0);
   assert.equal(theme.getUserThemeChoice(),"qixi");
   assert.equal(theme.setUserThemeChoice("role-giyu"),"qixi");
@@ -233,6 +501,17 @@ test("points history distinguishes credits, deductions and daily rewards", async
   page.onLoad({ view: "history" });
   await page.onShow();
   assert.deepEqual(page.data.history.map(h => h.label), ["管理员充值", "管理员扣除", "每日签到奖励", "四川麻将积分赛", "比三公积分赛"]);
+  page.filterHistory(tap("expense"));
+  assert.deepEqual(page.data.history.map(h => h.delta), [-10, -3]);
+  page.filterHistory(tap("income"));
+  assert.deepEqual(page.data.history.map(h => h.delta), [10, 10, 9]);
+  wallet.history = [{ delta: -20, source: "admin" }];
+  await page.reload();
+  assert.equal(page.data.historyFilter, "income");
+  assert.deepEqual(page.data.history, []);
+  page.filterHistory(tap("all"));
+  assert.deepEqual(page.data.history.map(h => h.delta), [-20]);
+  assert.equal(page.data.recent[0].label, "管理员扣除");
 });
 
 test("automatic add rewards refresh balance and recent history, including during another action", async t => {
@@ -432,6 +711,150 @@ function taskProgress(claimed = false) {
     })),
   };
 }
+
+test("签到飞币完成后才可展开本轮进度，展开收起不会重复签到，零点恢复未签", async t => {
+  const { page, wallet, calls } = mockFlight(t, 6);
+  Object.assign(wallet, { reward: 20, tasks: taskProgress() });
+  page.onLoad({});
+  await page.onShow();
+  await page.sign();
+  page.toggleDays();
+  await page.quickClaim();
+  assert.equal(page.data.expanded, false);
+  assert.equal(page.data.flight.coins.length, 5);
+  assert.deepEqual(calls, ["points", "points/sign"]);
+  t.mock.timers.tick(2500);
+  assert.equal(page.data.signGain, 0);
+  assert.equal(page.data.expanded, false);
+  page.toggleDays();
+  assert.equal(page.data.expanded, true);
+  page.toggleDays();
+  assert.equal(page.data.expanded, false);
+  page.toggleDays();
+  Object.assign(wallet, { signed: false, reward: 60 });
+  await page.reload();
+  assert.equal(page.data.expanded, false);
+  assert.equal(page.data.days[6].today, true);
+  assert.deepEqual(calls, ["points", "points/sign", "points"]);
+});
+
+test("中心快领按服务端批次拆分每日和每周，三项达标只计两项，不会盖章或重复领取", async t => {
+  const { page, wallet, messages } = mockFlight(t);
+  const progress = wallet.tasks = {
+    ...taskProgress(), pending: 80, dailySlots: 0, dailyLimit: 40, batch: ["first", "three", "week3"],
+  };
+  for (const task of progress.items) {
+    task.reward = task.weekly ? 40 : 20;
+    if (!task.weekly) Object.assign(task, { claimable: true, current: task.target });
+  }
+  page.onLoad({});
+  await page.onShow();
+  assert.equal(page.data.tasks.parts, "每日 +40 · 每周 +40");
+  assert.equal(page.data.tasks.allDone, true);
+  assert.equal(page.data.tasks.remaining, 2);
+  const requests = [];
+  wx.request = o => requests.push(o);
+  const result = page.quickClaim();
+  page.quickClaim();
+  assert.equal(page.data.claiming, true);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].url.endsWith("/points/tasks/claim"));
+  assert.deepEqual(requests[0].data, { day: progress.day, ids: progress.batch });
+  requests[0].success({ statusCode: 200, data: {
+    wallet: { ...wallet, balance: 135, tasks: { ...taskProgress(true), dailySlots: 2 },
+      history: [{ source: "task", delta: 20, taskLabel: "每日任务 · 首局热身" }] },
+    taskReward: 80, cashThemes: [],
+  } });
+  await result;
+  assert.equal(page.data.claiming, false);
+  assert.equal(page.data.tasks.remaining, 0);
+  assert.equal(page.data.recent[0].label, "每日任务 · 首局热身");
+  assert.equal(page.data.wallet.balance, 135);
+  assert.equal(page.data.wallet.signed, false);
+  assert.equal(page.data.flight, null);
+  assert.deepEqual(messages, ["领取成功，+80 积分"]);
+  await page.quickClaim();
+  assert.equal(requests.length, 1);
+});
+
+test("积分不足时领分留在原主题，取消兑换不扣分，无任务时仍能签到或查看规则", async t => {
+  const { page, wallet, calls } = setup(t, "ios");
+  Object.assign(wallet, { balance: 20, signed: true, tasks: taskProgress() });
+  page.onLoad({ view: "detail", id: "role-giyu" });
+  await page.onShow();
+  const request = wx.request, prompts = [];
+  wx.showModal = o => { prompts.push(o.title); o.success?.({ confirm: false }); };
+  wx.request = o => {
+    if (!o.url.endsWith("/tasks/claim")) return request(o);
+    assert.deepEqual(o.data, { day: wallet.tasks.day, ids: ["first", "week3"] });
+    Object.assign(wallet, { balance: 50, tasks: taskProgress(true) });
+    o.success({ statusCode: 200, data: { wallet, taskReward: 30, cashThemes: [] } });
+  };
+  assert.equal(page.data.earnLabel, "领取 30 积分");
+  await page.earnPoints();
+  assert.equal(page.data.item.id, "role-giyu");
+  assert.equal(page.data.wallet.balance, 50);
+  assert.equal(page.data.item.owned, false);
+  assert.deepEqual(prompts, []);
+  await page.purchase();
+  assert.deepEqual(prompts, ["确认兑换"]);
+  assert.deepEqual(calls, ["points"]);
+  let url;
+  wx.navigateTo = o => { url = o.url; };
+  wallet.balance = 0;
+  await page.reload();
+  assert.equal(page.data.earnLabel, "去做任务");
+  page.earnPoints();
+  assert.equal(url, "/packages/points/index?view=tasks");
+  delete wallet.tasks;
+  wallet.signed = false;
+  await page.reload();
+  assert.equal(page.data.earnLabel, "立即签到 +10 积分");
+  await page.earnPoints();
+  assert.equal(page.data.earnLabel, "查看签到规则");
+  page.earnPoints();
+  assert.equal(prompts.at(-1), "签到规则");
+  assert.ok(!calls.includes("points/redeem"));
+  page.onUnload();
+});
+
+test("道具可先领分再确认解锁，目录无法刷新时以最新钱包权益为准", async t => {
+  const { page, wallet } = setup(t);
+  const product = { id: "bomb", unlockPrice: 30, usePrice: 2 };
+  Object.assign(wallet, { signed: true, tasks: taskProgress(), balance: 0, ownedProps: [] });
+  const original = wx.request, operations = [];
+  wx.request = o => {
+    if (o.url.endsWith("/props/catalog")) {
+      if (wallet.ownedProps.length) return o.fail({ errMsg: "timeout" });
+      return o.success({ statusCode: 200, data: { props: [product], ownedProps: [] } });
+    }
+    if (o.url.endsWith("/tasks/claim")) {
+      operations.push("claim");
+      Object.assign(wallet, { tasks: taskProgress(true), balance: 30 });
+      return o.success({ statusCode: 200, data: { wallet, taskReward: 30, cashThemes: [] } });
+    }
+    if (o.url.endsWith("/props/unlock")) {
+      operations.push("unlock");
+      Object.assign(wallet, { ownedProps: ["bomb"], balance: 0 });
+      return o.success({ statusCode: 200, data: { wallet } });
+    }
+    original(o);
+  };
+  page.onLoad({ view: "prop-detail", id: product.id });
+  await page.onShow();
+  await page.loadProps();
+  await page.earnPoints();
+  assert.equal(page.data.prop.locked, true);
+  assert.deepEqual(operations, ["claim"]);
+  await page.unlockProp();
+  await page.loadProps();
+  assert.equal(page.data.prop.owned, true);
+  assert.equal(page.data.prop.locked, false);
+  assert.equal(page.data.wallet.balance, 0);
+  await page.unlockProp();
+  assert.deepEqual(operations, ["claim", "unlock"]);
+  page.onUnload();
+});
 
 function adHarness(t) {
   const result = setup(t, "ios");
@@ -724,6 +1147,8 @@ test("积分任务只提交服务端给出的日期和任务，连点不重复�
   assert.equal(page.data.wallet.balance,65);
   assert.equal(page.data.signBalance,35);
   assert.equal(page.data.flight.coins.length,7);
+  assert.equal(page.data.taskGainId, "all");
+  assert.equal(page.data.tasks.remaining, 1);
   assert.equal(page.data.tasks.action,"暂无可领奖励");
   assert.deepEqual(page.data.recent.map(h => h.label), history.map(h => h.taskLabel));
   assert.equal(page.data.tasks.daily[0].action,"已领取");
@@ -795,20 +1220,22 @@ test("积分任务入口在全部主题和自动模式下保留固定浅底、�
   const {page,wallet} = setup(t);
   const art = require("../../frontend/scripts/mini-asset-source.cjs");
   const entry = fs.readFileSync(path.join(__dirname,"../packages/points/index.wxml"),"utf8");
-  const css = fs.readFileSync(path.join(__dirname,"../packages/points/tasks.wxss"),"utf8");
+  const css = fs.readFileSync(path.join(__dirname,"../packages/points/index.wxss"),"utf8");
   const tasks = fs.readFileSync(path.join(__dirname,"../packages/points/tasks.wxml"),"utf8");
-  assert.match(entry, /shop task-entry" bindtap="openTasks"/);
-  assert.match(entry, /src="points\/gift.png" mode="aspectFit" fallback=""[\s\S]*?task-gift-box/);
-  assert.match(css, /\.shop\.task-entry .*#fff,#edf3ff/);
-  assert.match(css, /\.task-entry \.task-gift .*width:118rpx;height:110rpx/);
-  assert.match(css, /\.task-gift-art .*width:96rpx;height:92rpx/);
+  assert.match(entry, /paper shortcuts[\s\S]*?bindtap="openTasks"[\s\S]*?class="entry-image gift-entry" src="points\/gift.png" mode="aspectFit" fallback=""[\s\S]*?task-gift-box/);
+  assert.match(entry, /catchtap="quickClaim"/);
+  assert.match(entry, /catchtap="openOwned"/);
+  assert.match(css, /\.paper \{[^}]*background:white/);
+  assert.match(css, /\.entry-image \{[^}]*flex:none;width:92rpx;height:86rpx/);
+  assert.match(css, /\.gift-entry \{[^}]*box-sizing:border-box;padding:5rpx 7rpx/);
+  assert.match(tasks, /signGain && taskGainId !== 'ad'[\s\S]*?id="task-all"[\s\S]*?每日任务/);
   assert.doesNotMatch(tasks, /<image|data:image|\/art\//);
   const {data,width,height} = PNG.sync.read(fs.readFileSync(art("points/gift.png")));
   let visible = 0;
   for (let i=0; i<data.length; i+=4) {
     if (data[i+3]>210 && data[i]-data[i+1]>70 && data[i+2]<170) visible++;
   }
-  assert.ok(visible > width*height*.22, "pink gift should stand out on the light gradient");
+  assert.ok(visible > width*height*.22, "pink gift should stand out on the white card");
   wallet.tasks = taskProgress();
   wallet.owned = Object.keys(theme.THEME_LABELS);
   await theme.refreshServerTheme(true);
@@ -840,6 +1267,99 @@ test("任务页按服务端剩余时间过零点刷新，离开后取消计时",
   page.onHide();
   t.mock.timers.tick(86400000);
   assert.equal(calls.length, 2);
+});
+
+test("我的权益为空时能直接进入互动道具，已从道具页进入则原路返回", async t => {
+  const { page } = setup(t);
+  const stack = [], paths = [];
+  const getPages = global.getCurrentPages;
+  global.getCurrentPages = () => stack;
+  t.after(() => {
+    if (getPages) global.getCurrentPages = getPages;
+    else delete global.getCurrentPages;
+  });
+  wx.navigateTo = ({ url }) => paths.push(url);
+  wx.navigateBack = () => paths.push("back");
+  page.onLoad({ view: "owned" });
+  await page.onShow();
+  assert.equal(page.data.propLoaded, true);
+  assert.deepEqual(page.data.propList, []);
+  page.openPropStore();
+  assert.equal(paths[0], "/packages/points/index?view=store&category=props");
+  stack.push({ route:"packages/points/index", data:{ view:"store", category:"props" } }, page);
+  page.openPropStore();
+  assert.deepEqual(paths, ["/packages/points/index?view=store&category=props", "back"]);
+  page.onHide();
+});
+
+test("道具商城直达页沿用目录顺序和发送费，已取得的权益不再提示解锁", async t => {
+  const { page, wallet } = setup(t);
+  const request = wx.request;
+  wallet.ownedProps = ["cappuccino", "pan"];
+  wx.request = o => o.url.endsWith("/props/catalog") ? o.success({ statusCode:200, data:{
+    props:[
+      { id:"cappuccino", unlockPrice:10, usePrice:2 },
+      { id:"bomb", unlockPrice:20, usePrice:3 },
+      { id:"tomato", unlockPrice:0, usePrice:1 },
+    ], ownedProps:[],
+  } }) : request(o);
+  page.onLoad({ view:"store", category:"props" });
+  await page.onShow();
+  await page.loadProps();
+  assert.equal(page.data.category, "props");
+  assert.deepEqual(page.data.list, []);
+  assert.deepEqual(page.data.propList.map(p => [p.id,p.locked,p.owned,p.usePrice]), [
+    ["cappuccino", false, true, 2], ["bomb", true, false, 3], ["tomato", false, false, 1],
+  ]);
+  const scrolls = [];
+  wx.pageScrollTo = opts => scrolls.push(opts);
+  page.filter(tap("roles"));
+  assert.deepEqual(scrolls, [{ scrollTop:0, duration:0 }]);
+  page.onLoad({ view:"owned" });
+  await page.onShow();
+  await page.loadProps();
+  assert.deepEqual(page.data.propList.map(p => p.id), ["cappuccino", "pan"]);
+  assert.equal(page.data.propList[1].disabled, true);
+  wx.navigateTo = () => assert.fail("下架道具不能进入解锁详情");
+  page.openProp({ currentTarget:{ dataset:page.data.propList[1] } });
+  page.onHide();
+});
+
+test("商城新增 27 款互动道具按图集格号展示，详情可独立试看且不扣分", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 10000 });
+  const { page, wallet } = setup(t, "ios");
+  const products = ("director wash buoy extinguisher magnet shades counter bowl rod bricks clothes wind " +
+    "chili hotpot pig match flower mat basin apprentice wall ladder shoe guard bulb book tap")
+    .split(" ").map(id => ({ id, enabled: true, unlockPrice: 0, usePrice: id === "tap" ? 0 : 1 }));
+  const request = wx.request, actions = [];
+  wx.request = options => {
+    if (!options.url.includes("/props/")) return request(options);
+    actions.push(options.url);
+    options.success({ statusCode: 200, data: { props: products, ownedProps: [] } });
+  };
+  page.onLoad({ view: "store" });
+  await page.onShow();
+  page.filter(tap("props"));
+  await page.loadProps();
+  assert.deepEqual(page.data.propList.map(p => p.id), products.map(p => p.id));
+  for (const [i, p] of page.data.propList.entries()) {
+    assert.equal(p.src, "atlas-" + "efg"[Math.floor(i / 12)]);
+    assert.ok(seed["table-props/" + p.src + ".png"]);
+    assert.equal(p.art, 60 + i);
+    assert.equal(p.pos, `left:${-100 * (i % 4)}%;top:${-100 * Math.floor(i % 12 / 4)}%;height:300%;`);
+    assert.ok(p.name && p.brief && p.context && p.fallback);
+    page.onLoad({ view: "prop-detail", id: p.id });
+    await page.loadProps();
+    assert.equal(page.data.prop.name, p.name);
+    page.previewProp();
+    assert.equal(page.data.showingProp.p.id, p.id);
+    assert.equal(page.data.showingProp.trial, true);
+    t.mock.timers.tick(2310);
+    assert.equal(page.data.showingProp, false);
+  }
+  assert.equal(wallet.balance, 10);
+  assert.ok(actions.every(url => url.endsWith("/props/catalog")));
+  page.onHide();
 });
 
 test("互动道具可预览，确认才解锁，明细独立于主题",async t=>{

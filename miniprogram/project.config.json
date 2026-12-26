@@ -13,39 +13,9 @@
       {
         "value": "tests",
         "type": "folder"
-      },
-      {
-        "value": "assets/share",
-        "type": "folder"
-      },
-      {
-        "value": "assets/illustrations",
-        "type": "folder"
       }
     ],
-    "include": [
-      { "value": "assets/score-invites", "type": "folder" },
-      {
-        "value": "packages/role-covers/images",
-        "type": "folder"
-      },
-      {
-        "value": "packages/points/art",
-        "type": "folder"
-      },
-      {
-        "value": "packages/admin/role-art/images",
-        "type": "folder"
-      },
-      {
-        "value": "packages/meetups/assets",
-        "type": "folder"
-      },
-      {
-        "value": "packages/admin/workbench/icons",
-        "type": "folder"
-      }
-    ]
+    "include": []
   },
   "projectname": "funbox-miniprogram",
   "setting": {

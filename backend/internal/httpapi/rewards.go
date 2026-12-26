@@ -96,6 +96,12 @@ func (s *Server) observeAddGuide(w http.ResponseWriter, r *http.Request) {
 func rewardError(w http.ResponseWriter, err error) {
 	status, detail := http.StatusServiceUnavailable, "暂时无法处理，请稍后再试"
 	switch {
+	case errors.Is(err, miniadmin.ErrThemeDisabled):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "theme_disabled", "detail": "该主题已下架"})
+		return
+	case errors.Is(err, miniadmin.ErrThemePrice):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "theme_price_changed", "detail": "主题价格已更新，请重新确认"})
+		return
 	case errors.Is(err, miniadmin.ErrAdUnavailable), errors.Is(err, miniadmin.ErrAdLimit), errors.Is(err, miniadmin.ErrAdTicket):
 		status, detail = http.StatusConflict, err.Error()
 	case errors.Is(err, miniadmin.ErrInvalidTask):
@@ -122,9 +128,10 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 	uid, ctx, now := user.ID, r.Context(), time.Now()
 	client, _, _ := s.authService.WeChatPayments().PaymentSnapshot(ctx, db) // Points remain available if payment settings cannot be read.
 	var in struct {
-		Theme string `json:"theme"`
-		Code  string `json:"code"`
-		ID    string `json:"outTradeNo"`
+		Theme         string `json:"theme"`
+		ExpectedPrice *int   `json:"expectedPrice"`
+		Code          string `json:"code"`
+		ID            string `json:"outTradeNo"`
 	}
 	var err error
 	var taskReward, adReward int
@@ -177,8 +184,26 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 	case rewardsPath + "/sign":
 		signReward, err = db.Sign(ctx, uid, now)
 	case rewardsPath + "/redeem":
-		err = db.Redeem(ctx, uid, in.Theme, now)
+		err = db.RedeemTheme(ctx, uid, in.Theme, in.ExpectedPrice, now)
 	case rewardsPath + "/pay/order":
+		// Skip WeChat code exchange for a stale storefront. CreateThemeOrder
+		// checks the listing again inside its write transaction.
+		if _, fen := miniadmin.ThemePrice(in.Theme); fen > 0 {
+			cfg, err := db.ThemeCatalog(ctx)
+			if err != nil {
+				rewardError(w, err)
+				return
+			}
+			price, err := cfg.ListedPrice(in.Theme)
+			if err != nil {
+				rewardError(w, err)
+				return
+			}
+			if price == 0 {
+				rewardError(w, miniadmin.ErrThemePrice)
+				return
+			}
+		}
 		id, pay, err := client.NewPayment(ctx, db, uid, in.Theme, in.Code)
 		if err != nil {
 			rewardError(w, err)
@@ -215,11 +240,19 @@ func (s *Server) rewards(w http.ResponseWriter, r *http.Request) {
 		rewardError(w, err)
 		return
 	}
-	cash := []string{}
-	for id := range client.Products() {
-		cash = append(cash, id)
+	catalog, err := db.ThemeCatalog(ctx)
+	if err != nil {
+		rewardError(w, err)
+		return
 	}
-	response := map[string]any{"wallet": wallet, "cashThemes": cash}
+	cash := []string{}
+	products := client.Products()
+	for _, item := range catalog.Items {
+		if item.Enabled && item.Price > 0 && products[item.ID] != "" {
+			cash = append(cash, item.ID)
+		}
+	}
+	response := map[string]any{"wallet": wallet, "cashThemes": cash, "themeCatalog": catalog}
 	if r.URL.Path == rewardsPath+"/sign" {
 		response["signReward"] = signReward
 	} else if r.URL.Path == rewardsPath+"/tasks/claim" {

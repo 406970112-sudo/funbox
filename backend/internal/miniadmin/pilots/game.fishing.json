@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "game.fishing",
+  "blocks": [
+    {
+      "type": "intro",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "悠闲钓鱼",
+      "rules": "操作说明",
+      "guide": "点鱼影抛竿，长按按钮瞄准"
+    },
+    {
+      "type": "tabs",
+      "density": "comfortable",
+      "tone": "plain",
+      "places": "钓场",
+      "play": "垂钓",
+      "kit": "渔具",
+      "basket": "鱼篓",
+      "book": "图鉴"
+    },
+    {
+      "type": "play",
+      "density": "comfortable",
+      "tone": "plain",
+      "cast": "抛竿",
+      "hook": "立即提竿",
+      "reel": "连点收线"
+    },
+    {
+      "type": "sound",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "音乐与音效",
+      "music": "背景音乐",
+      "ambient": "环境声",
+      "effects": "游戏音效"
+    },
+    {
+      "type": "result",
+      "density": "comfortable",
+      "tone": "plain",
+      "again": "再来一竿",
+      "basket": "查看鱼篓"
+    }
+  ]
+}

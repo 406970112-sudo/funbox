@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "你的功能盒",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": { "fb-prop-film": "/components/fb-prop-stage/film/index" },
+  "componentPlaceholder": { "fb-prop-film": "view" }
 }

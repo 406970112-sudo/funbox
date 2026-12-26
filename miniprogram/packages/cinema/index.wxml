@@ -1,0 +1,178 @@
+<import src="/templates/template-state.wxml" />
+<template name="poster">
+  <fb-asset wx:if="{{film.cover}}" class="artwork" mode="aspectFill" src="{{film.cover}}">
+    <view class="placeholder">{{film.title}}</view>
+  </fb-asset>
+  <view wx:else class="placeholder">{{film.title}}</view>
+</template>
+
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="cinema">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <block wx:elif="{{region.type === 'library'}}">
+      <view wx:if="{{view === 'home'}}" class="search-bar">
+        <button class="search" bindtap="openSearch"><view class="lens"/>搜索片名、演员</button>
+        <button class="shelf" bindtap="openFavorites">
+          <text class="heart">♡</text>{{region.title}}
+        </button>
+      </view>
+      <view wx:if="{{view === 'search'}}">
+        <view class="search-bar">
+          <view class="search">
+            <view class="lens"/>
+            <input focus value="{{draft}}" placeholder="搜索片名、演员" maxlength="60" confirm-type="search" bindinput="onInput" bindconfirm="search"/>
+            <button wx:if="{{draft}}" class="clear" aria-label="清空搜索框" data-keyword="" bindtap="search">×</button>
+          </view>
+          <button class="submit" bindtap="search">搜索</button>
+        </view>
+        <view wx:if="{{queries.length && !keyword}}" class="recent">
+          <view class="section-title">搜索历史<button bindtap="clearQueries">清空</button></view>
+          <view class="tags">
+            <button wx:for="{{queries}}" wx:key="*this" data-keyword="{{item}}" bindtap="search">{{item}}</button>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{view === 'home' && (recent || featured)}}" class="hero">
+        <fb-asset wx:if="{{recent.cover || (!recent && featured.cover)}}" class="backdrop" mode="aspectFill" src="{{recent ? recent.cover : featured.cover}}"/>
+        <view class="shade"/>
+        <view class="hero-info">
+          <button class="hero-title cut" data-id="{{recent ? recent.id : featured.id}}" bindtap="openFilm">{{recent ? recent.title : featured.title}}</button>
+          <text class="hero-sub cut">{{recent ? recent.label : featured.subtitle}}</text>
+          <view wx:if="{{recent && (recent.duration || recent.ended)}}" class="meter"><view style="width:{{recent.progress}}%"/></view>
+          <view class="quick">
+            <button class="play" data-id="{{recent ? recent.id : featured.id}}" bindtap="resumeFilm">
+              <view class="triangle"/>{{recent ? (recent.ended ? '重播' : '继续看') : '立即播放'}}
+            </button>
+            <button class="history" bindtap="openHistory">观看历史<view class="arrow"/></button>
+          </view>
+        </view>
+        <button class="hero-cover" data-id="{{recent ? recent.id : featured.id}}" bindtap="openFilm" aria-label="查看影片详情">
+          <template is="poster" data="{{film:recent || featured}}"/>
+        </button>
+      </view>
+
+      <view wx:if="{{view === 'history' && history.length}}" class="records fb-card">
+        <button wx:for="{{history}}" wx:key="id" class="record" bindtap="resumeFilm" data-id="{{item.id}}">
+          <view class="record-art"><template is="poster" data="{{film:item}}"/></view>
+          <view class="record-info">
+            <text class="record-title cut">{{item.title}}</text>
+            <text class="caption cut">{{item.label}}</text>
+            <view wx:if="{{item.duration || item.ended}}" class="meter"><view style="width:{{item.progress}}%"/></view>
+          </view>
+          <view class="record-play"><view class="triangle"/>{{item.ended ? '重播' : '继续看'}}</view>
+        </button>
+      </view>
+      <view wx:elif="{{view === 'history'}}" class="state">还没有观看记录</view>
+
+      <view wx:if="{{(view === 'home' || view === 'search') && categories.length}}" class="categories">
+        <scroll-view class="category-list" scroll-into-view="category-{{categoryIndex}}" scroll-x enhanced show-scrollbar="{{false}}">
+          <button id="category-0" class="category {{!category ? 'active' : ''}}" data-category="" bindtap="selectCategory">{{view === 'home' ? '推荐' : '全部'}}</button>
+          <button wx:for="{{categories}}" wx:key="*this" id="category-{{index+1}}" class="category {{category === item ? 'active' : ''}}" data-category="{{item}}" bindtap="selectCategory">{{item}}</button>
+        </scroll-view>
+        <button class="filter" aria-label="全部分类" bindtap="showCategories"><view class="filter-icon"/></button>
+      </view>
+      <view wx:if="{{view === 'home' || view === 'search' || view === 'favorites'}}" class="posters">
+        <button wx:for="{{view === 'favorites' ? favorites : items}}" wx:key="id" class="tile" data-id="{{item.id}}" bindtap="openFilm" hover-class="fb-tap-card">
+          <view class="poster"><template is="poster" data="{{film:item}}"/></view>
+          <text class="title cut">{{item.title}}</text><text class="caption cut">{{item.subtitle}}</text>
+        </button>
+      </view>
+      <view wx:if="{{view === 'favorites' && !favorites.length}}" class="state">在影片详情里点收藏，就可以在这里找到它</view>
+      <view wx:if="{{loading}}" class="state">正在加载…</view>
+      <view wx:elif="{{error}}" class="state">{{error}}<button class="retry" bindtap="retry">重新加载</button></view>
+      <view wx:elif="{{(view === 'home' || view === 'search') && !items.length}}" class="state">
+        {{keyword || category ? '没有匹配的影片，试试其他关键词或分类' : '暂无可用影片'}}
+        <button class="retry" bindtap="retry">刷新</button>
+      </view>
+      <button wx:elif="{{hasMore}}" class="more" bindtap="onReachBottom">加载更多</button>
+    </block>
+
+    <block wx:elif="{{region.type === 'player' && film}}">
+      <view wx:if="{{view === 'detail'}}" class="detail fb-card">
+        <view class="feature">
+          <view class="detail-cover"><template is="poster" data="{{film:film}}"/></view>
+          <view class="feature-text">
+            <text class="name">{{film.title}}</text>
+            <text wx:if="{{film.meta}}">{{film.meta}}</text>
+            <text wx:if="{{film.author}}" class="cut">{{film.author}}</text>
+          </view>
+        </view>
+        <button class="primary" bindtap="playCurrent" disabled="{{!episode}}">
+          <view wx:if="{{episode}}" class="triangle"/>
+          <text class="cut">{{!episode ? '暂无可播放剧集' : resumeLabel ? '继续看 · ' + resumeLabel : '立即播放'}}</text>
+        </button>
+        <view class="actions">
+          <button class="{{favorite ? 'selected' : ''}}" bindtap="toggleFavorite">
+            <text class="heart">{{favorite ? '♥' : '♡'}}</text>{{favorite ? '已收藏' : '收藏'}}
+          </button>
+          <button open-type="share"><view class="send"/>分享</button>
+        </view>
+      </view>
+
+      <block wx:if="{{view === 'player'}}">
+        <view class="screen">
+          <video wx:for="{{streams}}" wx:key="serial" id="cinema-{{item.serial}}" data-serial="{{item.serial}}"
+            src="{{item.url}}" initial-time="{{item.time}}" autoplay controls object-fit="contain"
+            show-fullscreen-btn show-play-btn enable-progress-gesture
+            bindplay="onVideoPlay" bindpause="onVideoPause" bindtimeupdate="onVideoTime" bindended="onVideoEnd" binderror="onVideoError"/>
+          <view wx:if="{{!streams.length}}" class="screen-message">
+            <text>{{!episode ? '暂无可播放剧集' : preparing ? '正在加载影片…' : playError || film.title}}</text>
+            <button wx:if="{{episode && !preparing}}" class="play" bindtap="playCurrent">
+              <view class="triangle"/>{{playError ? '重试播放' : '继续播放'}}
+            </button>
+          </view>
+        </view>
+        <view wx:if="{{episode}}" class="controls">
+          <text class="episode-title cut">{{episode.title || film.title}}</text>
+          <picker mode="selector" range="{{rateLabels}}" value="{{rateIndex}}" bindchange="changeRate" disabled="{{!streams.length}}">
+            <view class="speed">{{rate}}× 倍速</view>
+          </picker>
+          <button wx:if="{{next}}" class="next" bindtap="nextEpisode">下一集</button>
+        </view>
+      </block>
+
+      <view wx:if="{{film.count > 1}}" class="series">
+        <view class="section-title">{{tpl.sections.player.title}}
+          <button bindtap="showEpisodes">全部 {{film.count}} 集<view class="arrow"/></button>
+        </view>
+        <scroll-view class="nearby" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="ep-{{episode.index}}">
+          <button wx:for="{{nearby}}" wx:key="id" id="ep-{{item.index}}" class="option {{episode.id === item.id ? 'current' : ''}}" bindtap="tapEpisode" data-id="{{item.id}}" aria-label="{{item.title || '第' + item.index + '集'}}">{{item.index}}</button>
+        </scroll-view>
+      </view>
+      <view wx:if="{{film.description}}" class="summary">
+        <view class="section-title">剧情简介</view>
+        <text>{{film.description}}</text>
+      </view>
+    </block>
+  </block>
+
+  <view wx:if="{{sheet}}" class="mask" bindtap="closeSheet"/>
+  <view wx:if="{{sheet}}" class="sheet">
+    <view class="section-title">
+      {{sheet === 'categories' ? '全部分类' : tpl.sections.player.title}}
+      <button class="close" aria-label="关闭" bindtap="closeSheet">×</button>
+    </view>
+    <scroll-view wx:if="{{sheet === 'categories'}}" scroll-y class="options">
+      <view class="tags">
+        <button class="{{!category ? 'current' : ''}}" data-category="" bindtap="selectCategory">全部</button>
+        <button wx:for="{{categories}}" wx:key="*this" class="{{category === item ? 'current' : ''}}" bindtap="selectCategory" data-category="{{item}}">{{item}}</button>
+      </view>
+    </scroll-view>
+    <block wx:else>
+      <view class="sort">
+        <button bindtap="showEpisodes">定位第 {{episode.index}} 集</button>
+        <button bindtap="sortEpisodes">{{reverse ? '倒序 ↓' : '正序 ↑'}}</button>
+      </view>
+      <scroll-view wx:if="{{groups.length > 1}}" scroll-x enhanced show-scrollbar="{{false}}" class="ranges" scroll-into-view="range-{{group}}">
+        <button wx:for="{{groups}}" wx:key="id" class="{{group === item.id ? 'selected' : ''}}" id="range-{{item.id}}" data-group="{{item.id}}" bindtap="pickGroup">{{item.title}}</button>
+      </scroll-view>
+      <scroll-view class="options" scroll-y>
+        <view class="numbers">
+          <button wx:for="{{choices}}" wx:key="id" class="option {{episode.id === item.id ? 'current' : ''}}" bindtap="tapEpisode" data-id="{{item.id}}" aria-label="{{item.title}}">{{item.index}}</button>
+        </view>
+      </scroll-view>
+    </block>
+  </view>
+</view>

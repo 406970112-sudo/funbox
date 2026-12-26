@@ -10,20 +10,6 @@ import (
 	"my-first-expo-app/backend/internal/roles"
 )
 
-// Theme inventory is separate from the publishable defaults. Only holidays have a cash price.
-func ThemePrice(id string) (points, fen int) {
-	if IsValidTheme(id) && id != ThemeDefault && id != ThemeWinter {
-		return 10, 10
-	}
-	switch id {
-	case "role-tanjiro", "role-zenitsu", "role-inosuke", "role-giyu", "role-rengoku", "role-shinobu",
-		"role-uzui", "role-mitsuri", "role-muichiro", "role-himejima", "role-sanemi", "role-iguro",
-		"role-kokushibo", "role-doma", "role-akaza", "role-nakime", "role-kaigaku":
-		return 50, 0
-	}
-	return 0, 0
-}
-
 var (
 	ErrInsufficient = errors.New("积分不足")
 	ErrOwned        = errors.New("已拥有该主题")
@@ -41,12 +27,12 @@ CREATE TABLE IF NOT EXISTS mini_points (
  UNIQUE(user_id,day), UNIQUE(user_id,theme), UNIQUE(user_id,match_id),
  CHECK ((match_id IS NULL AND game IS NULL AND (
         (day IS NOT NULL AND theme IS NULL AND delta IN (10,20,30,60)) OR
-        (day IS NULL AND theme IS NOT NULL AND delta IN (-10,-50)))) OR
+        (day IS NULL AND theme IS NOT NULL AND typeof(delta)='integer' AND delta BETWEEN -100000 AND -1))) OR
         (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem','sichuan','sangong')))
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
 `
-const rewardSchema = taskSchema + adSchema + shareSchema + pointsSchema + pointsBatchSchema + `
+const rewardSchema = taskSchema + adSchema + shareSchema + pointsSchema + pointsBatchSchema + themeCatalogSchema + `
 CREATE TABLE IF NOT EXISTS mini_match_holds (
  user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  match_id TEXT NOT NULL, member_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>=10),
@@ -125,12 +111,14 @@ func migratePointsLedger(db *sql.DB) error {
 			return err
 		}
 	}
-	// Extend the game CHECK without changing match receipts or IDs.
-	var supportsAllGames bool
-	if err = tx.QueryRow("SELECT instr(sql, 'sichuan')>0 AND instr(sql, 'sangong')>0 FROM sqlite_master WHERE type='table' AND name='mini_points'").Scan(&supportsAllGames); err != nil {
+	// Rebuild the CHECK once for new games and configurable theme prices.
+	var currentSchema bool
+	if err = tx.QueryRow(`SELECT instr(sql, 'sichuan')>0 AND instr(sql, 'sangong')>0
+        AND instr(sql, 'delta BETWEEN -100000 AND -1')>0
+        FROM sqlite_master WHERE type='table' AND name='mini_points'`).Scan(&currentSchema); err != nil {
 		return err
 	}
-	if !supportsAllGames {
+	if !currentSchema {
 		if _, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
             ALTER TABLE mini_points RENAME TO mini_points_previous;
             DROP INDEX IF EXISTS mini_points_latest;` + pointsSchema + `
@@ -139,6 +127,9 @@ func migratePointsLedger(db *sql.DB) error {
             DROP TABLE mini_points_previous;`); err != nil {
 			return err
 		}
+	}
+	if err = seedThemeCatalog(tx); err != nil {
+		return err
 	}
 	// Each new source anchors to all earlier sources for stable balances
 	// even when sign, redemption, adjustment and rewards share a timestamp.
@@ -313,27 +304,42 @@ func checkAvailable(ctx context.Context, tx *sql.Tx, uid, id string, now time.Ti
 	return nil
 }
 func (s *Store) Redeem(ctx context.Context, uid, id string, now time.Time) error {
-	price, _ := ThemePrice(id)
-	if price == 0 {
-		return ErrThemeInvalid
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	return s.RedeemTheme(ctx, uid, id, nil, now)
+}
+
+// Older clients omit expected and can only have shown the original price.
+func (s *Store) RedeemTheme(ctx context.Context, uid, id string, expected *int, now time.Time) error {
+	tx, err := s.beginThemeWrite(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err = checkAvailable(ctx, tx, uid, id, now); err != nil {
-		return err
-	}
-	w, err := summary(ctx, tx, uid, now)
+	price, err := listedThemePrice(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	if w.Balance-w.Held < price {
-		return ErrInsufficient
+	displayed, _ := ThemePrice(id)
+	if expected != nil {
+		displayed = *expected
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO mini_points(user_id,theme,delta,created) VALUES(?,?,?,?)", uid, id, -price, now.Unix()); err != nil {
+	if displayed != price {
+		return ErrThemePrice
+	}
+	if err = checkAvailable(ctx, tx, uid, id, now); err != nil {
 		return err
+	}
+	// A free claim grants the same permanent ownership without a ledger debit.
+	if price > 0 {
+		w, err := summary(ctx, tx, uid, now)
+		if err != nil {
+			return err
+		}
+		if w.Balance-w.Held < price {
+			return ErrInsufficient
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO mini_points(user_id,theme,delta,created) VALUES(?,?,?,?)", uid, id, -price, now.Unix()); err != nil {
+			return err
+		}
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO mini_theme_ownership(user_id,theme,created) VALUES(?,?,?)", uid, id, now.Unix()); err != nil {
 		return err

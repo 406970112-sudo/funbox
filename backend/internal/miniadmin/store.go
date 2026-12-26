@@ -12,6 +12,7 @@ import (
 
 const (
 	PropsManage      = "props.manage"
+	ThemesManage     = "themes.manage"
 	UsersRead        = "users.read"
 	UsersRole        = "users.role"
 	UsersPoints      = "users.points"
@@ -28,7 +29,7 @@ var (
 	ErrOwnerProtected    = errors.New("mini-program owner protected")
 	ErrOwnerExists       = errors.New("mini-program owner already exists")
 	ErrUserNotFound      = errors.New("user not found")
-	allPermissions       = []string{UsersRead, UsersRole, UsersPoints, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage, PropsManage}
+	allPermissions       = []string{UsersRead, UsersRole, UsersPoints, FeedbackManage, FeaturesManage, TemplatesEdit, TemplatesPublish, PaymentsManage, PropsManage, ThemesManage}
 )
 
 type Store struct {

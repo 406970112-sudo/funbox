@@ -1,6 +1,6 @@
 <view wx:if="{{!tasks}}" class="empty" bindtap="reload">积分任务暂未开放，点此刷新</view>
 <view wx:else class="tasks {{flight ? 'collecting' : ''}}" style="{{flight.style}}">
-  <view class="fb-card line wallet">
+  <view class="fb-card line wallet {{tasks.canClaimAll || (signGain && taskGainId !== 'ad') ? 'with-claim' : ''}}">
     <view class="balance-slot">
       <fb-asset class="balance-coin" src="points/coin.png" fallback="" aria-hidden="true"><view class="task-star">★</view></fb-asset>
     </view>
@@ -10,6 +10,19 @@
     </view>
     <text class="grow muted">可用积分</text>
     <view class="line owned-link" bindtap="openHistory" role="button" hover-class="fb-tap-btn">积分明细<view class="arrow"></view></view>
+  </view>
+  <!-- Keep both the batch button and individual rows in place until the coins arrive. -->
+  <view wx:if="{{tasks.canClaimAll || (signGain && taskGainId !== 'ad')}}" class="line claim-now">
+    <view wx:if="{{tasks.canClaimAll}}" class="grow">
+      <view class="title">待领 {{wallet.tasks.pending}} 积分</view>
+      <view class="muted">{{tasks.allDone ? '每日限领 2 项，任选即可' : tasks.parts}}</view>
+    </view>
+    <view wx:else class="grow">
+      <view class="title">本次 +{{signGain}} 积分</view>
+      <view class="muted">可在积分明细中查看</view>
+    </view>
+    <button id="task-all" class="quick solid" disabled="{{busy || !tasks.canClaimAll}}" data-id="all"
+      bindtap="taskTap" hover-class="fb-tap-btn">{{tasks.canClaimAll ? '一键领取' : '已领取'}}</button>
   </view>
   <view wx:if="{{ad}}" class="paper task-section">
     <view class="line">
@@ -32,10 +45,10 @@
   <view wx:for="{{['daily','weekly']}}" wx:for-item="section" wx:key="*this" class="paper task-section task-{{section}}">
     <view class="line">
       <text class="title grow">{{section === 'daily' ? '每日任务' : '每周挑战'}}</text>
-      <view wx:if="{{section === 'daily'}}" class="task-summary">今日已领 <text class="blue">{{wallet.tasks.dailyClaimed}}</text> / {{wallet.tasks.dailyLimit}} 积分</view>
+      <view wx:if="{{section === 'daily'}}" class="task-summary">已领 <text class="blue">{{2 - tasks.remaining}}</text> / 2 项</view>
       <view wx:else class="task-summary">本周已对战 <text class="blue">{{wallet.tasks.days}}</text> 天</view>
     </view>
-    <view class="muted task-caption">{{section === 'daily' ? '任选 2 项，每天零点刷新' : '无需连续，每周一零点刷新'}}</view>
+    <view class="muted task-caption">{{section === 'daily' ? (tasks.remaining ? '三选二，今日还可领 ' + tasks.remaining + ' 项 · 零点刷新' : '今日已领满，明天零点刷新') : '无需连续，每周一零点刷新'}}</view>
     <view wx:for="{{tasks[section]}}" wx:key="id" class="line record task-row">
       <fb-asset class="task-art" src="points/{{item.icon}}.png" fallback="" aria-hidden="true">
         <view class="task-star task-{{item.icon}}">{{item.claimed ? '✓' : item.weekly ? '礼' : '★'}}</view>
@@ -53,8 +66,6 @@
     <view class="grow task-summary">{{ad ? '本周对战已领' : '本周任务已领'}} <text class="blue">{{wallet.tasks.weekClaimed}}</text> / {{wallet.tasks.weekLimit}} 积分</view>
     <view class="blue" bindtap="showTaskRules" role="button" hover-class="fb-tap-btn">任务规则 ›</view>
   </view>
-  <button id="task-all" class="cta task-all" disabled="{{busy || !wallet.tasks.pending}}" data-id="all"
-    bindtap="taskTap" hover-class="fb-tap-btn">{{tasks.action}}</button>
   <view wx:if="{{flight}}" class="coin-flight" style="{{flight.origin}}" aria-hidden="true">
     <view wx:for="{{flight.coins}}" wx:key="index" class="flying-coin" style="{{item}}">
       <fb-asset class="coin-face" src="points/coin.png" fallback=""><view class="task-star">★</view></fb-asset>

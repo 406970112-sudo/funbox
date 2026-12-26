@@ -11,14 +11,10 @@
   background: linear-gradient(115deg, #fcfffe, #dbf8f1);
   margin-bottom: 22rpx;
 }
-.theme-winter .cover { background: linear-gradient(115deg, #f9fdff, #d3edf9); }
-.theme-new-year .cover {
-  background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat, linear-gradient(115deg, #fff8ec, #ffe2d0);
-}
 .cover-main { min-height: 216rpx; gap: 8rpx; padding-bottom: 22rpx; }
 .cover-art { flex: none; width: 214rpx; height: 216rpx; margin-right: -14rpx; }
 .cover-tools { gap: 12rpx; }
-.year-select { min-height: 70rpx; gap: 12rpx; font-size: 32rpx; font-weight: 750; }
+.cover .year-select { min-height: 74rpx; gap: 12rpx; font-size: 32rpx; font-weight: 650; }
 .down {
   border: solid transparent;
   border-width: 12rpx 8rpx 0;
@@ -40,12 +36,11 @@
   border-radius: 50%;
   background: var(--fb-primary);
 }
-.cover .total-column + .total-column::before { background: var(--fb-coral); }
-.theme-new-year .cover .total-column + .total-column::before { background: var(--outgoing); }
+.cover .total-column + .total-column::before { background: #46a899; }
 .cover .number {
   margin-top: 6rpx;
   color: var(--fb-ink);
-  font-weight: 800;
+  font-weight: 650;
   font-size: 58rpx;
   letter-spacing: -.5rpx;
 }
@@ -59,20 +54,20 @@
   font-weight: 550;
 }
 .cover-balance { flex-wrap: wrap; gap: 0 18rpx; }
-.cover-net { font-size: 38rpx; font-weight: 750; }
+.cover-net { font-size: 35rpx; font-weight: 630; color: var(--fb-primary); }
 .cover-net.compact { font-size: 29rpx; }
-.ledger .cover-owe-link {
+.ledger .cover-pending-link {
   display: flex;
   align-items: center;
-  gap: 14rpx;
+  gap: 9rpx;
   flex: none;
   width: auto;
   min-height: 80rpx;
   color: var(--fb-ink);
-  font-size: 28rpx;
-  font-weight: 650;
+  font-size: 27rpx;
+  font-weight: 550;
 }
-.cover-owe-link .arrow { border-color: var(--fb-ink-secondary); border-width: 3rpx 3rpx 0 0; }
+.cover-pending-link .arrow { border-color: var(--fb-ink-secondary); border-width: 3rpx 3rpx 0 0; }
 
 .ledger-tools { margin-bottom: 32rpx; }
 .tabs { gap: 42rpx; padding: 0 6rpx; margin-bottom: 22rpx; }
@@ -80,7 +75,7 @@
   position: relative;
   min-width: 0;
   width: auto;
-  padding: 12rpx 0 20rpx;
+  padding: 12rpx 0 18rpx;
   color: var(--fb-muted);
   font-size: 38rpx;
   font-weight: 600;
@@ -88,7 +83,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.tabs .selected { color: var(--fb-ink); font-weight: 800; }
+.tabs .selected { color: var(--fb-ink); font-weight: 650; }
 .tabs .selected::before {
   content: "";
   position: absolute;
@@ -100,6 +95,7 @@
   background: var(--fb-primary);
   border-radius: 8rpx;
 }
+.all-years { margin-left: auto; }
 .tabs .export-link {
   width: auto;
   margin-left: auto;
@@ -129,13 +125,23 @@
   word-break: break-all;
 }
 .ledger .filter.on { background: var(--fb-primary-soft); border-color: var(--fb-primary); color: var(--fb-primary); }
-.criteria {
-  margin-bottom: 18rpx;
-  padding: 12rpx 20rpx;
-  border-radius: 18rpx;
-  background: var(--fb-primary-soft);
+.criteria { flex-wrap: wrap; gap: 12rpx; margin: -8rpx 0 20rpx; }
+.criteria button {
+  max-width: 100%;
+  gap: 10rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 16rpx;
+  background: #e7edfb;
   color: var(--fb-primary);
-  font-size: 26rpx;
+  font-size: 24rpx;
+  word-break: break-all;
+}
+.ledger .filtered-result {
+  padding: 20rpx 24rpx;
+  border-radius: 24rpx;
+  background: #e8effb;
+  margin: 0 0 20rpx;
+  color: var(--fb-ink-secondary);
 }
 
 .month {
@@ -147,28 +153,50 @@
   font-weight: 500;
 }
 .month .grow { min-width: 240rpx; color: var(--fb-ink); font-size: 28rpx; font-weight: 700; }
-.month .month-heading { min-width: max-content; font-size: 34rpx; font-weight: 800; }
+.month .month-heading { min-width: max-content; font-size: 32rpx; font-weight: 650; }
 .month-count { font-size: 24rpx; font-weight: 500; color: var(--fb-muted); }
 .record-group + .record-group { margin-top: 32rpx; }
 
-.contact-filter-scroll { margin-bottom: 18rpx; white-space: nowrap; }
-.contact-filter-row { display: inline-flex; gap: 12rpx; padding: 2rpx; }
+.contact-filter-row { gap: 10rpx; flex-wrap: wrap; }
 .ledger .contact-filter-chip {
-  width: auto;
-  flex: none;
-  padding: 12rpx 20rpx;
-  border-radius: 999rpx;
-  background: var(--fb-surface);
-  border: 1rpx solid var(--fb-line);
+  min-width: 140rpx;
+  flex: 1 0 auto;
+  padding: 16rpx 12rpx;
+  border-radius: 22rpx;
+  background: #e9eff7;
   color: var(--fb-ink-secondary);
-  font-size: 24rpx;
-  font-weight: 600;
+  font-size: 25rpx;
+  font-weight: 500;
 }
-.ledger .contact-filter-chip.on {
-  background: var(--fb-primary);
-  border-color: var(--fb-primary);
-  color: #fff;
+.ledger .contact-filter-chip.on { background: var(--fb-primary); color: #fff; }
+.directory-meta { margin: 10rpx 4rpx 6rpx; }
+.directory-meta .net-filter { gap: 12rpx; min-height: 70rpx; }
+
+.year-scroll { max-height: 56vh; }
+.year-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.year-grid button { min-height: 88rpx; font-size: 29rpx; }
+.options-scroll { height: 55vh; }
+.choices.four { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.date-select { margin: 12rpx 0; }
+.date-select picker { padding: 18rpx 0; }
+.date-select .sub { font-size: 28rpx; }
+.sheet-actions { padding-top: 22rpx; border-top: 1rpx solid var(--fb-line); }
+.sheet-actions .outline { background: var(--fb-primary-soft); border: none; flex: .64; }
+.export-meta { font-size: 25rpx; color: var(--fb-muted); max-height: 10vh; overflow-y: auto; word-break: break-all; }
+.export-totals { flex-wrap: wrap; gap: 8rpx; font-size: 27rpx; margin: 18rpx 0; }
+.export-preview {
+  max-height: 40vh;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: var(--paper);
+  padding: 10rpx 26rpx;
 }
+.export-preview .row { gap: 18rpx; }
+.export-preview .strong, .export-preview .value { font-size: 27rpx; }
+.export-preview .value.compact { font-size: 23rpx; }
+.export-preview .avatar { width: 62rpx; height: 62rpx; font-size: 29rpx; }
+.export-preview .sub, .export-note { font-size: 23rpx; color: var(--fb-muted); }
+.export-note { margin: 22rpx 0; }
 
 .entry-dock {
   position: fixed;
@@ -192,10 +220,6 @@
   color: #fff;
   font-weight: 700;
   font-size: 30rpx;
-}
-.theme-new-year .new-entry {
-  background: linear-gradient(140deg, #f94c2c, var(--fb-primary));
-  box-shadow: 0 12rpx 26rpx rgba(174,41,20,.2);
 }
 .plus-icon { position: relative; width: 34rpx; height: 34rpx; }
 .plus-icon::before, .plus-icon::after {

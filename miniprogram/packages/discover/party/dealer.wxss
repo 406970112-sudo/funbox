@@ -1,0 +1,131 @@
+.hand {
+  display: flex;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3.25vw;
+}
+.ticket {
+  display: block;
+  perspective: 1612rpx;
+  position: relative;
+  width: 34.65vw;
+  height: 42.125vw;
+  border-radius: 24rpx;
+  text-align: center;
+  color: white;
+}
+.hand-2 .ticket { width: 39vw; height: 54vw; }
+.hand-5, .hand-6 { gap: 4vw 2.6vw; }
+.hand-5 .ticket, .hand-6 .ticket { width: 26.55vw; height: 37.5vw; }
+.shuffling .ticket { animation: party-shuffle 750ms ease-in-out both; }
+@keyframes party-shuffle {
+  0%, 100% { transform: none; }
+  39% { transform: translate(var(--x),var(--y)) rotate(var(--tilt)) scale(.86); }
+  63% { transform: translate(var(--split),var(--y)) rotate(var(--fan)) scale(.84); }
+}
+.flipper {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  transition: transform 500ms cubic-bezier(.18,.85,.26,1.1);
+}
+.flipper.turned { transform: rotateY(180deg); }
+.card-back, .card-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: inherit;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 8rpx 15rpx rgba(16,73,197,.13), 0 2rpx 4rpx rgba(8,40,109,.1),
+    inset 0 2rpx 4rpx #92bbff, inset 0 -4rpx 6rpx #0a44c3;
+  background: linear-gradient(155deg,#468bff,#2e74fa 28%,#1759e5 80%,#0e50db);
+}
+.card-back::before, .card-face::before {
+  content: "";
+  position: absolute;
+  inset: 10rpx;
+  border-radius: 16rpx;
+  border: 2.4rpx solid rgba(255,255,255,.92);
+}
+.card-back::before {
+  background: conic-gradient(from 30deg,rgba(255,255,255,.07) 0 120deg,rgba(4,41,191,.035) 120deg 180deg,rgba(255,255,255,.07) 180deg 300deg,rgba(4,41,191,.035) 300deg 360deg) center/29rpx 51rpx;
+}
+.card-back::after {
+  content: "";
+  position: absolute;
+  inset: 15rpx;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center,rgba(17,69,211,.56),transparent 69%);
+}
+.diamond, .question { position: absolute; top: 41%; left: 50%; z-index: 1; }
+.diamond {
+  width: 40%;
+  padding-top: 40%;
+  transform: translate(-50%,-50%) rotate(45deg);
+  background: rgba(17,75,213,.24);
+  border: 2rpx solid white;
+}
+.dot::before, .dot::after { content: ""; position: absolute; width: 9%; height: 9%; background: white; }
+.dot::before { left: -4.5%; }
+.dot::after { right: -4.5%; }
+.dot:first-child::before, .dot:first-child::after { top: -4.5%; }
+.dot:last-child::before, .dot:last-child::after { bottom: -4.5%; }
+.question {
+  width: 17.08%;
+  padding-top: 25.62%;
+  transform: translate(-50%,-50%);
+  filter: drop-shadow(0 2px 4px rgba(11,58,155,.25));
+}
+.question::before, .question::after { content: ""; position: absolute; background: white; }
+.question::before {
+  inset: 0 0 31%;
+  clip-path: polygon(0% 43%, 2% 30%, 8% 19%, 17% 11%, 26% 5%, 38% 1%, 50% 0, 62% 1%, 74% 5%,
+    84% 11%, 92% 19%, 98% 30%, 100% 42%, 98% 51%, 93% 60%, 85% 68%, 71% 78%, 64% 85%,
+    61% 93%, 61% 100%, 37% 100%, 38% 89%, 41% 79%, 46% 72%, 55% 64%, 67% 55%, 71% 50%,
+    72% 44%, 71% 38%, 67% 32%, 60% 28%, 50% 26%, 40% 28%, 32% 32%, 28% 38%, 27% 45%);
+}
+.question::after { left: 33%; bottom: 0; width: 31.43%; height: 20.95%; border-radius: 50%; }
+.player {
+  position: absolute;
+  z-index: 1;
+  bottom: 11.2%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16.5%;
+  width: 84%;
+  font-size: max(14px, 4.15vw);
+  font-weight: 700;
+  line-height: 1.1;
+  word-break: break-all;
+}
+.player.long { font-size: 3.4vw; height: 20%; bottom: 10%; }
+.hand-5 .player, .hand-6 .player { font-size: 3.65vw; }
+.hand-5 .player.long, .hand-6 .player.long { font-size: max(10px, 3.05vw); }
+.card-face {
+  transform: rotateY(180deg);
+  color: #172139;
+  background: linear-gradient(150deg,white 30%,#e6efff);
+  box-shadow: 0 8rpx 15rpx rgba(23,55,120,.055),inset 0 0 0 2rpx #aac5fa;
+}
+.card-face::before { border-color: #c2d8ff; }
+.mark { font-size: 77rpx; font-weight: 800; line-height: 1; margin-top: -4%; color: #2053d3; }
+.medal { position: absolute; top: 12%; font-size: 24rpx; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 5rpx; color: #536995; }
+.crown-icon { height: 30rpx; width: 30rpx; }
+.card-face.dealer {
+  color: #884200;
+  background: linear-gradient(145deg,#fff9dc,#ffedb0 52%,#ffd378);
+  box-shadow: 0 8rpx 15rpx rgba(213,134,13,.15),inset 0 0 0 2.4rpx #f4bb48;
+}
+.dealer::before { border-color: #e9ae3e; }
+.dealer .mark { color: #884200; }
+.dealer .medal { color: #a65400; font-weight: 700; }
+.dealer-name { font-size: 34rpx; color: #244fae; line-height: 1.17; font-weight: 750; }
+.seat-hint { font-size: max(11px, 3.05vw); margin-top: .2vw; color: #51678a; }

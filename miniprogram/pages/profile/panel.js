@@ -4,7 +4,7 @@ const { clearSession, getAccessToken, getCurrentUser, getStoredUser } = require(
 const { profileAvatar, handleAvatarError, initialOf } = require("../../utils/profile-avatar");
 const { getInteractionPreferences, motionClass } = require("../../utils/ui-motion");
 const { request } = require("../../utils/request");
-const { watchFeatureEntries, canOpenFeatureEntry, refreshActiveEntries } = require("../../utils/feature-entries");
+const { watchFeatureEntries, canOpenFeatureEntry, refreshActiveEntries, getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
 const { discoverPath, recordRecentTool } = require("../../utils/discover-entries");
 const { LIMIT, recordOwner, readPinned, savePinned, recordLayout } = require("./records");
 
@@ -131,11 +131,22 @@ Component({
   data: buildInitialProfileData(),
   observers: {
     "active, profileSheet"(active, sheet) {
+      if (this.data?.themePreview) return;
       this.getTabBar?.()?.syncState({ hidden: Boolean(active && sheet) });
     },
   },
 
   methods: {
+    renderThemePreview() {
+      const { entries, entryState } = getFeatureEntriesSnapshot("profile");
+      patchRecords(this, {
+        ...buildInitialProfileData(),
+        featureEntries: entries,
+        discoverEntries: getFeatureEntriesSnapshot("discover").entries,
+        entryState,
+      });
+    },
+
     onLoad() {
       patchData(this, buildInitialProfileData());
     },
@@ -161,7 +172,7 @@ Component({
     },
 
     onPullDownRefresh() {
-      if (this.data.refreshing) return;
+      if (this.data.themePreview || this.data.refreshing) return;
       this.setData({ refreshing: true });
       if (this._stopFeatureEntries) refreshActiveEntries();
       else this.retryEntries();
@@ -404,6 +415,11 @@ Component({
 
     openAuth() {
       navigateTo(wx, { url: "/pages/auth/index" });
+    },
+
+    openThemeSettings() {
+      if (this.data.themePreview) return;
+      navigateTo(wx, { url: "/pages/theme-settings/index" });
     },
 
     openInteractions() {

@@ -11,7 +11,7 @@
       "type": "amount",
       "density": "comfortable",
       "tone": "plain",
-      "label": "礼金金额",
+      "label": "往来金额",
       "reference": "礼金参考",
       "onTap": "showReference"
     },

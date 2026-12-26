@@ -33,7 +33,11 @@ adminPage({
       return;
     }
     const pinIds = readPins(session.userId, features);
-    this.updateItems({ features, pinIds, ...readBatches(session.userId, features) });
+    const state = this.pageOptions?.state;
+    const initialFilter = !this.data.ready && ["maintenance", "closed"].includes(state);
+    const patch = { features, pinIds, ...readBatches(session.userId, features) };
+    if (initialFilter) patch.filter = { ...this.data.filter, state };
+    this.updateItems(patch, initialFilter);
     const { sheet, feature, changed } = this.data;
     if (sheet === "settings") {
       const current = features.find(item => item.id === feature.id);

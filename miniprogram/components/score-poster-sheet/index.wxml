@@ -77,7 +77,9 @@
         <!-- Brand Footer -->
         <view class="poster-footer">
           <view class="poster-brand-left">
-            <image class="poster-brand-logo" src="/assets/icons/funbox-logo.png" mode="aspectFit" aria-hidden="true" />
+            <fb-asset class="poster-brand-logo" src="brand/funbox-logo.png" mode="aspectFit" fallback="" aria-hidden="true">
+              <text class="poster-logo-fallback">盒</text>
+            </fb-asset>
             <view class="poster-brand-copy">
               <text class="poster-brand-main">你的功能盒 · 相聚记分</text>
               <text class="poster-brand-sub">微信搜一搜「你的功能盒」扫码开局</text>

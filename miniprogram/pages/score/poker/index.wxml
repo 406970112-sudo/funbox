@@ -20,7 +20,7 @@
             <text class="hero-title">{{region.title === '好友围桌，轻松记分' ? defaultIntro.title : region.title}}</text>
             <text class="hero-desc">{{region.subtitle === '2 人起牌局 · 人数不限 · 每一场，账都清楚' ? defaultIntro.subtitle : region.subtitle}}</text>
           </view>
-          <image class="entry-art" src="/assets/icons/poker-score.png" mode="aspectFit" aria-hidden="true" />
+          <fb-asset class="entry-art" src="icons/poker-score.png" mode="aspectFit" aria-hidden="true" />
         </view>
       </view>
       <button wx:if="{{showBattleEntry}}" class="battle-link" bindtap="openBattle" hover-class="fb-tap-btn" disabled="{{creating || joining || scanning}}">
@@ -69,11 +69,11 @@
           </view>
           <text class="scan-title">扫一扫，加入好友牌局</text>
           <text class="scan-desc">扫描房主出示的房间邀请码</text>
-          <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin"><image class="button-scan-icon" src="/assets/icons/scan-white.png" mode="aspectFit" aria-hidden="true" /><text>扫码加入</text></button>
+          <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" loading="{{scanning}}" disabled="{{scanning}}" bindtap="scanToJoin"><fb-asset class="button-scan-icon" src="icons/scan-white.png" mode="aspectFit" aria-hidden="true" /><text>扫码加入</text></button>
           <text class="scan-help">扫码后确认昵称即可入桌</text>
         </view>
         <view wx:if="{{errorMessage && !manualJoinOpen}}" class="error-banner scan-error" role="alert">{{errorMessage}}</view>
-        <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openManualJoin"><image class="keyboard-icon" src="/assets/icons/keyboard.png" mode="aspectFit" aria-hidden="true" /><text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text></button>
+        <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="openManualJoin"><fb-asset class="keyboard-icon" src="icons/keyboard.png" mode="aspectFit" aria-hidden="true" /><text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text></button>
         <view class="join-bottom-note">
           <text class="invite-tip">收到好友邀请？点击邀请链接即可加入</text>
           <text class="join-footer">游客也可加入，无需注册</text>

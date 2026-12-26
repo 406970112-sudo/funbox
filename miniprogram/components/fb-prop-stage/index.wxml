@@ -1,16 +1,5 @@
 <import src="/templates/prop-icon.wxml"/>
-<template name="choice">
-  <template is="prop-icon" data="{{p}}"/>
-  <view class="name">{{p.name}}</view>
-  <view class="cost {{p.locked ? 'locked' : p.usePrice ? '' : 'green'}}">{{p.label}}</view>
-  <view wx:if="{{p.locked}}" class="cost locked">{{p.usePrice}} 积分/次</view>
-</template>
-<template name="categories">
-  <view class="row categories">
-    <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab === item ? 'on' : ''}}" aria-role="button" aria-label="{{item}}" data-id="{{item}}" catchtap="category">{{item}}</view>
-    <view wx:if="{{combosAvailable}}" class="tab {{tab==='组合技'?'on':''}}" catchtap="combos">组合技</view>
-  </view>
-</template>
+
 <template name="recipient-face">
   <view class="face">
     <text>{{initial}}</text>
@@ -18,178 +7,204 @@
     <fb-asset wx:elif="{{presetKey}}" src="{{presetKey}}" class="photo" mode="aspectFill" fallback=""/>
   </view>
 </template>
-<template name="address">
-  <view class="row recipient">
-    <template is="recipient-face" data="{{initial, photo, presetKey}}"/>
-    <text class="cut who" catchtap="profile">发给 {{name}}{{holdem ? ' ›' : ''}}</text>
-    <text wx:if="{{offline}}" class="link" catchtap="refresh">重新加载</text>
-    <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">游客登录 ›</text>
-    <text wx:else>可用 {{balance}} 积分</text>
-    <view class="grow"/>
-    <block wx:if="{{mode === 'quick'}}">
-      <view class="tool link" aria-role="button" catchtap="all">全部 ›</view>
-      <view class="x" aria-role="button" aria-label="收起互动" catchtap="close">×</view>
-    </block>
-    <text wx:elif="{{review}}">{{review.i+1}} / {{review.total}}</text>
-    <text wx:elif="{{tab==='组合技'}}">共 {{total}} 组</text>
-    <text wx:elif="{{counter || !total}}">共 {{total}} 个</text>
-    <view wx:else class="tool link" catchtap="review" aria-role="button">连播 {{total}} 个</view>
+
+<template name="coin">
+  <fb-asset class="coin" src="points/coin.png" mode="aspectFit" fallback=""><text class="coin-fallback">分</text></fb-asset>
+</template>
+
+<template name="choice">
+  <view class="drawing {{p.locked?'sealed':''}}">
+    <template is="prop-icon" data="{{p, small:compact}}"/>
+    <text wx:if="{{p.saved && !compact && !p.locked}}" class="favor" aria-label="已加入常用">★</text>
+    <view wx:if="{{hit}}" class="done-mark" aria-label="已发送"/>
+  </view>
+  <view class="tile-label {{p.locked?'muted':''}}">{{compact && p.name.length>4 ? p.brief : p.name}}</view>
+  <view wx:if="{{p.locked}}" class="tile-rate sealed-cost"><view class="glyph lock"/>{{p.unlockPrice}}分解锁</view>
+  <view wx:elif="{{p.usePrice}}" class="tile-rate"><template is="coin"/>{{p.usePrice}}</view>
+  <view wx:else class="tile-rate gratis">免费</view>
+</template>
+
+<template name="categories">
+  <view class="categories {{tabs.length>6?'dense':''}}">
+    <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===item?'on':''}}" aria-role="button"
+      aria-pressed="{{tab===item}}" data-id="{{item}}" catchtap="category">{{item}}</view>
+    <view wx:if="{{combosAvailable}}" class="tab combos-tab {{tab==='组合技'?'on':''}}" aria-role="button"
+      aria-pressed="{{tab==='组合技'}}" catchtap="combos">组合技</view>
   </view>
 </template>
 
-<template name="card-choice">
-  <template is="prop-icon" data="{{p, small:true}}"/>
-  <view class="name">{{compact && p.name.length > 4 ? p.brief : p.name}}</view>
-  <view class="cost {{p.locked ? 'locked' : p.usePrice ? '' : 'green'}}">{{p.locked ? '需解锁' : p.label}}</view>
-</template>
+<view class="{{desk ? 'wide' : ''}} {{desk.width<700?'narrow':''}} {{desk.width<580?'tiny':''}}"
+  style="{{desk ? 'width:'+desk.width+'px;height:'+desk.height+'px;left:'+desk.x+'px;top:'+desk.y+'px;transform:translate(-50%,-50%) rotate('+(desk.rotate?90:0)+'deg)' : ''}}">
+<view wx:if="{{mode==='all' && board}}" class="veil" catchtap="backdrop" catchtouchmove="noop"/>
+<view wx:if="{{mode==='quick' || mode==='all'}}" class="picker {{mode==='quick'?'mini':'large'}} {{board?'chess':'cards'}} {{short?'compact':''}} {{tiny?'tiny':''}}"
+  style="{{trayStyle}};{{sizes}}" catchtap="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <view class="grip" catchtap="shrink" bindtouchstart="dragGrip" bindtouchend="dropGrip" bindtouchcancel="cancelGrip" catchtouchmove="noop" aria-role="button" aria-label="收起面板"/>
+  <view class="topline {{repeatable?'has-repeat':''}}" catchtouchmove="noop">
+    <view class="peer">
+      <view class="target" catchtap="profile">
+        <template is="recipient-face" data="{{initial, photo, presetKey}}"/>
+        <view class="target-who"><text>发给</text><text class="recipient-name cut">{{name}}{{holdem?' ›':''}}</text></view>
+      </view>
+      <text wx:if="{{offline}}" class="link" catchtap="refresh">重新加载</text>
+      <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">登录</text>
+      <view wx:else class="credit" aria-label="{{(tablePoints?'桌上':'账户')+'剩余 '+balance+' 积分'}}">
+        <text wx:if="{{tablePoints}}" class="source">桌上</text>
+        <template is="coin"/>{{balance}}<text class="unit">积分</text>
+        <text wx:if="{{sent && receipt}}" class="balance-tick">{{walletChange}}</text>
+      </view>
+    </view>
+    <button wx:if="{{repeatable}}" class="btn again" data-id="{{receipt.id}}" catchtap="choose" disabled="{{busy}}" aria-label="{{'再发'+chosen.name+'，'+chosen.label}}">
+      <template is="prop-icon" data="{{p:chosen,small:true}}"/>再发{{chosen.usePrice?' · '+chosen.usePrice+'分':''}}
+    </button>
+    <button wx:elif="{{!board && mode==='all' && previewFx && !saved}}" class="btn edit-key" catchtap="pin" data-id="{{previewFx.p.id}}"><text class="glyph">☆</text>加常用</button>
+    <button wx:else class="btn edit-key" catchtap="edit" aria-label="编辑常用"><view class="glyph pen"/>{{draft?'继续':'编辑'}}</button>
+    <button wx:if="{{mode==='quick'}}" class="btn more-key" catchtap="all" aria-label="全部互动"><view class="glyph squares"/>全部</button>
+    <button wx:else class="btn icon-key" catchtap="back" aria-label="收起到常用"><view class="glyph down"/></button>
+    <button class="btn icon-key" catchtap="close" aria-label="关闭互动"><view class="glyph cross"/></button>
+  </view>
 
-<view wx:if="{{!board && (mode==='quick' || mode==='all' || mode==='reply')}}" class="tray card-tray {{mode==='all'?'expanded':''}}"
-  style="{{trayStyle}}" catchtap="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
-  <view class="row recipient" catchtouchmove="noop">
-    <view class="row target" catchtap="profile">
-      <template is="recipient-face" data="{{initial, photo, presetKey}}"/>
-      <text class="cut who">{{mode==='reply' ? reply.line : '发给 '+name+(holdem ? ' ›' : '')}}</text>
+  <view wx:if="{{mode==='quick'}}" class="shortcut" catchtouchmove="noop">
+    <view wx:for="{{quick}}" wx:key="id" class="tile {{sent && receipt.id===item.id?'delivered':''}}" data-id="{{item.id}}"
+      catchtap="choose" catchlongpress="holdQuick" hover-class="active" hover-start-time="0" aria-role="button"
+      aria-label="{{item.name+'，'+item.label+(item.locked?'，解锁后每次 '+item.usePrice+' 积分':'')}}">
+      <template is="choice" data="{{p:item,compact:true,hit:sent && receipt.id===item.id}}"/>
     </view>
-    <text wx:if="{{busy}}" class="link">发送中…</text>
-    <text wx:elif="{{offline}}" class="link" catchtap="refresh">重新加载</text>
-    <text wx:elif="{{guest}}" class="link" catchtap="promptLogin">游客登录 ›</text>
-    <text wx:elif="{{sent && receipt}}" class="green">{{receipt.reply ? '已回敬' : '已发'}} · {{tablePoints ? '桌上余' : '余'}} {{balance}}</text>
-    <text wx:else>{{tablePoints ? '桌上余' : '余'}} {{balance}} 积分</text>
-    <view class="grow"/>
-    <view wx:if="{{mode==='quick'}}" class="row link next" catchtap="all" aria-role="button"><view class="squares"/>全部互动</view>
-    <view wx:elif="{{mode==='all'}}" class="row link next" catchtap="back" aria-role="button">收起<view class="down"/></view>
-    <view class="x" aria-role="button" aria-label="关闭互动" catchtap="close">×</view>
+    <view wx:if="{{!quick.length}}" class="empty" catchtap="refresh">{{offline?'暂时无法加载，点此重试':'暂无互动'}}</view>
   </view>
-  <view wx:if="{{mode==='quick'}}" class="picks" catchtouchmove="noop">
-    <view wx:for="{{quick}}" wx:key="id" class="pick {{!item.locked && !item.usePrice ? 'free' : ''}}"
-      data-id="{{item.id}}" hover-class="active" hover-start-time="0" catchtap="choose" catchlongpress="edit"
-      aria-role="button" aria-label="{{item.name}}，{{item.label}}">
-      <template is="card-choice" data="{{p:item,compact:true}}"/>
-      <text wx:if="{{sent && receipt.id===item.id}}" class="sent">已发送</text>
-    </view>
-  </view>
-  <block wx:elif="{{mode==='all'}}">
+  <block wx:else>
     <template is="categories" data="{{tab, tabs, combosAvailable:pairs.length>0}}"/>
-    <scroll-view scroll-y class="card-library" bindscroll="scroll" data-id="{{tab}}" scroll-top="{{scrollTop}}">
-      <block wx:if="{{tab==='组合技'}}">
-        <view class="row recipe" wx:for="{{pairs}}" wx:key="id" data-id="{{item.id}}" hover-class="active" catchtap="startPair" aria-role="button">
-          <view class="row pair grow">
-            <template is="prop-icon" data="{{p:item.first}}"/><template is="prop-icon" data="{{p:item.counter}}"/>
-            <view class="grow"><view class="strong">{{item.name}}</view><view class="cut ingredients">发{{item.first.name}}，对方回{{item.counter.name}}</view></view>
+    <scroll-view scroll-y class="collection" bindscroll="scroll" data-id="{{tab}}" scroll-top="{{scrollTop}}" scroll-into-view="{{anchor}}">
+      <view wx:if="{{tab==='组合技'}}" class="recipes">
+        <view wx:for="{{pairs}}" wx:key="id" class="mix-row">
+          <view class="recipe-hit" data-id="{{item.id}}" catchtap="pairTap" aria-role="button" aria-label="{{(board?'试看':'发起')+item.name}}">
+            <view class="ingred"><template is="prop-icon" data="{{p:item.first}}"/><template is="prop-icon" data="{{p:item.counter}}"/></view>
+            <view class="grow">
+              <view class="recipe-name">{{item.name}}<view wx:if="{{board}}" class="glyph play"/></view>
+              <view class="recipe-detail cut">{{item.first.name}} → {{item.counter.name}}</view>
+            </view>
           </view>
-          <text class="cost {{item.first.locked ? 'locked' : item.first.usePrice ? '' : 'green'}}">{{item.first.locked ? '需解锁' : '发起 · '+item.first.label}}</text>
+          <button wx:if="{{board}}" class="btn mix-practice" data-id="{{item.id}}" catchtap="rehearse">练回敬</button>
+          <button wx:else class="btn mix-practice" data-id="{{item.id}}" catchtap="watch">试看</button>
+          <button class="btn mix-launch {{item.first.locked?'locked':''}}" data-id="{{item.id}}" catchtap="startPair">
+            <view wx:if="{{item.first.locked}}" class="glyph lock"/>{{item.first.locked?'解锁':item.first.usePrice?'发起 · '+item.first.usePrice+' 分':'免费发起'}}
+          </button>
         </view>
-      </block>
-      <view wx:else class="grid">
-        <view wx:for="{{library}}" wx:key="id" class="cell" data-id="{{item.id}}" catchtap="choose" catchlongpress="pin"
-          hover-class="active" hover-start-time="0" aria-role="button" aria-label="{{item.name}}，{{item.label}}">
-          <template is="card-choice" data="{{p:item}}"/>
+      </view>
+      <view wx:else class="shelf">
+        <view wx:for="{{library}}" wx:key="id" id="prop-{{item.id}}" class="tile {{(board||previewFx) && chosen.id===item.id?'picked':''}}"
+          data-id="{{item.id}}" catchtap="choose" catchlongpress="holdItem" hover-class="active" hover-start-time="0" aria-role="button"
+          aria-label="{{item.name+'，'+item.label+(item.locked?'，解锁后每次 '+item.usePrice+' 积分':'')}}">
+          <template is="choice" data="{{p:item}}"/>
         </view>
+        <view wx:if="{{!library.length}}" class="empty" catchtap="refresh">{{offline?'暂时无法加载，点此重试':'暂无互动'}}</view>
       </view>
     </scroll-view>
+    <view wx:if="{{rail}}" class="rail" style="height:{{rail.height}}px;transform:translateY({{railTop}}px)" aria-hidden="true"/>
+    <view wx:if="{{board || tab==='组合技'}}" class="bottomline">
+      <block wx:if="{{tab==='组合技'}}">
+        <view class="tip"><text class="glyph info">i</text>{{board?'点组合名称可试看':'点组合直接发起'}}</view>
+        <button class="btn show-all" catchtap="watch" data-id="all"><view class="glyph play"/>连播 {{pairs.length}} 组</button>
+      </block>
+      <block wx:elif="{{review}}">
+        <button class="btn minor" catchtap="review" data-id="-1" disabled="{{review.i===0}}">上一个</button>
+        <button class="btn major" catchtap="stopReview">停止 · {{review.i+1}}/{{review.total}}</button>
+        <button class="btn minor" catchtap="review" data-id="1" disabled="{{review.i+1>=review.total}}">下一个</button>
+      </block>
+      <block wx:elif="{{chosen}}">
+        <button class="btn minor" catchtap="preview" disabled="{{busy}}"><view class="glyph play"/>试看</button>
+        <button class="btn minor" catchtap="pin" disabled="{{busy || saved}}"><text class="glyph {{saved?'saved':''}}">{{saved?'★':'☆'}}</text>{{saved?'已常用':'加常用'}}</button>
+        <button class="btn major" catchtap="confirm" disabled="{{busy || cooling && !chosen.locked}}"><text class="cut">{{busy?'处理中…':primaryText}}</text></button>
+      </block>
+      <block wx:else>
+        <button class="btn show-all" catchtap="review" disabled="{{!library.length}}"><view class="glyph play"/>连播 {{library.length}} 个</button>
+        <label class="speed">快捷发送<switch class="speed-toggle" color="#245ffe" checked="{{fast}}" data-key="fast" bindchange="speed" aria-label="快捷发送"/></label>
+      </block>
+    </view>
   </block>
-  <view wx:else class="row reply-actions">
-    <button class="soft" data-id="quick" catchtap="reply" disabled="{{busy}}">换个道具</button>
-    <button class="primary" catchtap="reply" disabled="{{busy || !replyItem}}">
-      <template wx:if="{{replyItem}}" is="prop-icon" data="{{p:replyItem}}"/>
-      {{!replyItem ? '已下架' : replyItem.locked ? '查看解锁详情' : '回敬 · '+replyItem.label}}
-    </button>
+</view>
+
+<view wx:elif="{{mode==='reply' && !reply.trial}}" class="reply-panel {{seconds<=3?'last-call':''}}" style="{{trayStyle}};{{sizes}}"
+  catchtap="noop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <view class="reply-headline">
+    <template is="recipient-face" data="{{initial,photo,presetKey}}"/>
+    <text class="giver cut">{{name}}</text><text class="incoming cut">{{reactionLine}}</text>
+    <view class="time-ring" style="--left:{{seconds*10}}%">{{seconds}} 秒</view>
+    <button class="btn icon-key" catchtap="close" aria-label="关闭互动"><view class="glyph cross"/></button>
+  </view>
+  <view class="reply-lower">
+    <view class="recipe-demo">
+      <view class="pair-art" wx:if="{{reply.pair}}"><template is="prop-icon" data="{{p:reply.pair.first}}"/><text class="plus">＋</text><template is="prop-icon" data="{{p:reply.pair.counter}}"/></view>
+      <view wx:elif="{{replyItem}}" class="pair-art"><template is="prop-icon" data="{{p:replyItem}}"/></view>
+      <button wx:if="{{board && reply.pair}}" class="btn recipe-caption" catchtap="sampleReply"><view class="glyph play"/>{{reply.pair.name}}</button>
+      <view wx:else class="recipe-caption">{{reply.pair?reply.pair.name:replyItem.name}}</view>
+    </view>
+    <view class="reply-ctas">
+      <button class="btn major" catchtap="reply" disabled="{{busy || !replyItem}}">{{busy?'处理中…':replyItem?replyText:'已下架'}}</button>
+      <button class="btn minor" data-id="quick" catchtap="reply">换个道具<view class="glyph caret"/></button>
+    </view>
+  </view>
+  <view class="count-track"><view class="count-bar" style="transform:scaleX({{seconds/10}})"/></view>
+</view>
+
+<view wx:elif="{{mode==='unlock'}}" class="shade" catchtap="cancelUnlock" catchtouchmove="noop">
+  <view class="price-sheet" catchtap="noop">
+    <button class="btn icon-key exit" catchtap="cancelUnlock" aria-label="关闭解锁"><view class="glyph cross"/></button>
+    <view class="unlock-art"><template is="prop-icon" data="{{p:chosen}}"/></view>
+    <view class="unlock-title">永久解锁「{{chosen.name}}」</view>
+    <view class="unlock-desc">仅解锁，不会自动发送</view>
+    <view class="cost-lines">
+      <view class="cost-line"><text>一次性解锁</text><text class="amount">{{chosen.unlockPrice}} 积分</text></view>
+      <view class="cost-line"><text>每次发送</text><text class="amount">{{tablePoints?'桌上 ':''}}{{chosen.usePrice}} 积分/次</text></view>
+      <view class="cost-line check"><text>{{tablePoints?'账户可用':'可用'}} {{walletBalance}} 积分</text><text class="amount">{{walletBalance>=chosen.unlockPrice?'解锁后剩 '+(walletBalance-chosen.unlockPrice)+' 积分':'还差 '+(chosen.unlockPrice-walletBalance)+' 积分'}}</text></view>
+    </view>
+    <view class="reply-ctas">
+      <button class="btn minor" catchtap="cancelUnlock">取消</button>
+      <button class="btn major" disabled="{{busy}}" catchtap="confirm">{{busy?'处理中…':guest?'登录后解锁':chosen.unlockPrice>walletBalance?(pay.action==='close'?'继续对局':'换免费道具'):'确认解锁 · '+chosen.unlockPrice+' 积分'}}</button>
+    </view>
   </view>
 </view>
-<view wx:elif="{{mode === 'quick' || mode === 'reply' || mode === 'result'}}" class="tray" catchtap="noop" catchtouchmove="noop"
+
+<view wx:elif="{{mode==='result' || mode==='reply'}}" class="tray" catchtap="noop" catchtouchmove="noop"
   bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
-  <block wx:if="{{mode === 'quick'}}">
-    <template is="address" data="{{name, initial, photo, presetKey, holdem, mode, offline, guest, balance}}"/>
-    <view class="picks">
-      <view wx:for="{{quick}}" wx:key="id" class="pick {{!item.locked && !item.usePrice ? 'free' : ''}} {{chosen.id===item.id ? 'selected' : ''}}"
-        data-id="{{item.id}}" hover-class="active" catchtap="choose" catchlongpress="edit" aria-role="button" aria-label="{{item.name}}，{{item.label}}">
-        <template is="prop-icon" data="{{p:item, small:true}}"/>
-        <view class="name">{{item.name.length > 4 ? item.brief : item.name}}</view>
-        <view class="cost {{item.locked ? 'locked' : item.usePrice ? '' : 'green'}}">{{item.locked ? '需解锁' : item.label}}</view>
-      </view>
-      <view wx:if="{{!quick.length}}" class="empty" catchtap="refresh">{{offline ? '暂时无法加载，点此重试' : '暂无互动'}}</view>
-    </view>
-    <view class="row foot">
-      <block wx:if="{{chosen}}">
-        <view class="grow">
-          <block wx:if="{{receipt}}">
-            <view class="green cut">已发给{{name}}{{receipt.combo > 1 ? ' ×' + receipt.combo : ''}}</view>
-            <view class="cut">{{chosen.name}} · {{receipt.price ? '扣 '+receipt.price+'，余 '+balance+' 积分' : '免费'}}</view>
-          </block>
-          <block wx:else>
-            <view class="cut strong">{{chosen.name}}</view>
-            <view class="cut {{pay.short ? 'locked' : ''}}">{{pay.detail}}</view>
-          </block>
-        </view>
-        <button class="primary" loading="{{busy}}" disabled="{{busy || pay.disabled}}" catchtap="confirm">
-          <block wx:if="{{pay.to}}"><text class="cut">发给{{name}}</text><text class="amount"> · {{chosen.label}}</text></block>
-          <block wx:else>{{pay.button}}</block>
-        </button>
-      </block>
-      <block wx:else>
-        <text class="grow cut">免费直接发，花积分需确认</text>
-        <view wx:if="{{pairs.length}}" class="tool link" catchtap="combos" aria-role="button">组合技 ›</view>
-        <view class="tool link" catchtap="edit" aria-role="button">{{draft ? '继续编辑' : '编辑常用'}} ›</view>
-      </block>
-    </view>
-  </block>
-  <block wx:elif="{{mode==='result'}}">
-    <view class="row reply-head">
-      <text class="strong grow cut">{{playing?'组合中':'组合技'}} · {{result.name}}</text>
-      <view class="tool link" catchtap="combos">全部组合 ›</view>
-      <view class="x" catchtap="close">×</view>
-    </view>
-    <view class="row combo-row">
-      <template is="prop-icon" data="{{p:result.first}}"/>＋<template is="prop-icon" data="{{p:result.counter}}"/>
-      <text class="grow">{{playing ? position+result.first.name+' ＋ '+result.counter.name : result.line}}</text>
-    </view>
-    <view class="row reply-actions">
-      <button wx:if="{{playing}}" class="soft" catchtap="combos">结束试看</button>
-      <block wx:else>
-        <button class="soft" data-id="{{result.id}}" catchtap="watch">再看一次</button>
-        <button class="primary" data-id="{{result.id}}" catchtap="rehearse">我来回敬</button>
-      </block>
-    </view>
-  </block>
-  <block wx:elif="{{reply.pair}}">
-    <view class="row reply-head">
-      <text class="cut grow strong">{{reply.line}}</text>
-      <view wx:if="{{!reply.trial}}" class="tool" catchtap="mute">本局静音</view>
-      <view class="x" catchtap="close">×</view>
-    </view>
+  <view class="row reply-head">
+    <text class="strong grow cut">{{reply.trial ? reply.line : (playing?'组合中':'组合技')+' · '+result.name}}</text>
+    <view wx:if="{{!reply.trial}}" class="tool link" catchtap="combos">全部组合 ›</view>
+    <button class="btn icon-key" aria-label="关闭互动" catchtap="close"><view class="glyph cross"/></button>
+  </view>
+  <block wx:if="{{reply.trial}}">
     <view class="row combo-row">
       <template is="prop-icon" data="{{p:reply.pair.counter}}"/>
       <text class="grow">用{{reply.pair.counter.name}}回敬，触发「{{reply.pair.name}}」</text>
     </view>
     <view class="row reply-actions">
-      <button wx:if="{{reply.trial}}" class="soft" catchtap="combos">结束试看</button>
-      <button wx:else class="soft" data-id="all" catchtap="reply">换个道具</button>
-      <button class="primary" disabled="{{busy}}" catchtap="counterPick">{{reply.trial?'回敬试看 · 免费':'回敬 · '+reply.pair.counter.label+' ›'}}</button>
+      <button class="btn soft" catchtap="combos">结束试看</button>
+      <button class="btn primary" disabled="{{busy}}" catchtap="counterPick">回敬试看 · 免费</button>
     </view>
   </block>
   <block wx:else>
-    <view class="row reply-head">
-      <text class="cut grow strong">{{reply.line}}</text>
-      <view class="tool" catchtap="mute">本局静音</view>
-      <view class="x" aria-label="收起互动" catchtap="close">×</view>
+    <view class="row combo-row">
+      <template is="prop-icon" data="{{p:result.first}}"/>＋<template is="prop-icon" data="{{p:result.counter}}"/>
+      <text class="grow">{{playing ? position+result.first.name+' ＋ '+result.counter.name : result.line}}</text>
     </view>
     <view class="row reply-actions">
-      <button wx:if="{{board}}" class="soft" data-id="all" catchtap="reply">换个道具</button>
-      <button wx:else class="soft" data-id="heart" catchtap="reply" disabled="{{busy}}">回个比心 · 免费</button>
-      <button class="primary" catchtap="reply" disabled="{{busy}}">{{reply.locked ? '查看解锁详情' : '回敬 · '+reply.label}} ›</button>
+      <button wx:if="{{playing}}" class="btn soft" catchtap="combos">结束试看</button>
+      <block wx:else>
+        <button class="btn soft" data-id="{{result.id}}" catchtap="watch">再看一次</button>
+        <button class="btn primary" data-id="{{result.id}}" catchtap="rehearse">我来回敬</button>
+        <button wx:if="{{!board}}" class="btn soft launch" data-id="{{result.id}}" catchtap="startPair">{{result.first.locked?'查看解锁':'发起 · '+result.first.label}}</button>
+      </block>
     </view>
   </block>
-  <view wx:if="{{delay}}" class="timer {{tick ? 'tick' : ''}}" style="animation-duration:{{delay}}ms"/>
 </view>
 <view wx:elif="{{mode}}" class="shade" catchtap="backdrop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
-  <view class="sheet {{mode==='all'?'library-sheet':mode==='edit'?'edit-sheet':''}}" catchtap="noop">
+  <view class="sheet {{mode==='edit'?'edit-sheet':''}}" catchtap="noop">
     <block wx:if="{{mode === 'edit'}}">
       <view class="row heading">
         <text class="heading-side" aria-role="button" catchtap="finish">取消</text>
         <text>{{resumed ? '继续编辑' : '编辑常用互动'}}</text>
         <text class="link heading-side" aria-role="button" data-id="save" catchtap="finish">保存</text>
       </view>
-      <view class="hint">{{board ? '五子棋与象棋' : '炸金花与德州'}}共用 · 编辑不扣积分，轮到你时自动暂存</view>
+      <view class="hint">仅用于当前游戏 · 编辑不扣积分，轮到你时自动暂存</view>
       <view class="row presets">
         <text wx:for="{{presets}}" wx:key="name" class="preset-option {{index===activePreset?'preset-active':''}}"
           aria-role="button" aria-pressed="{{index===activePreset}}" data-id="{{index}}" catchtap="preset">{{item.name}}</text>
@@ -227,53 +242,6 @@
         <view wx:if="{{!shelf.length}}" class="empty">这类道具都已加入常用</view>
       </scroll-view>
     </block>
-    <block wx:elif="{{mode === 'all'}}">
-      <view class="row heading"><text class="heading-side" catchtap="back">返回</text><text>{{counter?'回敬道具':tab==='可用'?'可用道具':'全部互动'}}</text><text class="link heading-side" catchtap="edit" hidden="{{counter}}">{{draft?'继续编辑':'编辑常用'}}</text></view>
-      <template is="address" data="{{name, initial, photo, presetKey, holdem, mode, offline, guest, balance, tab, review, counter, total:tab==='组合技'?pairs.length:library.length}}"/>
-      <view wx:if="{{counter}}" class="hint">收到「{{counter.first.name}}」，回敬「{{counter.counter.name}}」触发{{counter.name}}</view>
-      <view wx:if="{{tab === '可用'}}" class="hint">仅显示已解锁且积分够用的道具</view>
-      <template wx:else is="categories" data="{{tab, tabs, combosAvailable:pairs.length > 0 && !counter}}"/>
-      <block wx:if="{{tab==='组合技'}}">
-        <scroll-view scroll-y class="catalog combo-list" bindscroll="scroll" data-id="组合技" scroll-top="{{scrollTop}}">
-          <view class="recipe row" wx:for="{{pairs}}" wx:key="id">
-            <view class="pair grow row" data-id="{{item.id}}" catchtap="watch" aria-role="button" aria-label="试看{{item.name}}">
-              <template is="prop-icon" data="{{p:item.first}}"/>＋<template is="prop-icon" data="{{p:item.counter}}"/>
-              <view class="grow"><view class="strong">{{item.name}}</view><view class="cut ingredients">{{item.first.name}} + {{item.counter.name}}</view></view>
-            </view>
-            <button class="soft" data-id="{{item.id}}" catchtap="rehearse">我来回敬</button>
-            <button class="soft" data-id="{{item.id}}" catchtap="startPair">发起</button>
-          </view>
-        </scroll-view>
-        <view class="summary hint">点名称或「我来回敬」可试看，发起需确认发送</view>
-        <view class="row send"><button class="primary" data-id="all" catchtap="watch">试看全部 {{pairs.length}} 组</button></view>
-      </block>
-      <block wx:else>
-      <scroll-view scroll-y class="catalog {{library.length<=8 ? 'short' : ''}}" scroll-into-view="{{anchor}}" scroll-top="{{scrollTop}}" bindscroll="scroll" data-id="{{tab}}">
-        <view class="grid">
-          <view wx:for="{{library}}" id="prop-{{item.id}}" wx:key="id" class="cell {{chosen.id===item.id?'selected':''}} {{!item.locked && !item.usePrice ? 'free' : ''}}"
-            data-id="{{item.id}}" catchtap="choose" catchlongpress="pin" hover-class="active" aria-role="button" aria-label="{{item.name}}，{{item.label}}">
-            <text wx:if="{{item.saved && chosen.id!==item.id}}" class="star" aria-label="已加入常用">★</text>
-            <template is="choice" data="{{p:item}}"/>
-          </view>
-        </view>
-        <view wx:if="{{!library.length}}" class="empty" catchtap="refresh">{{offline ? '暂时无法加载，点此重试' : '暂无互动'}}</view>
-      </scroll-view>
-      <view class="row summary">
-        <block wx:if="{{chosen}}"><text class="strong">{{chosen.name}}</text><text class="detail {{pay.short ? 'locked' : ''}}">{{previewFx ? '仅自己可见 · 试看不扣积分' : pay.detail}}</text></block>
-        <text wx:else>点选试看 · 长按加入常用</text>
-      </view>
-      <view wx:if="{{review}}" class="row send review-nav">
-        <button class="soft" data-id="-1" catchtap="review" disabled="{{review.i===0}}">上一个</button>
-        <button class="primary" catchtap="stopReview">停止连播</button>
-        <button class="soft" data-id="1" catchtap="review" disabled="{{review.i+1>=review.total}}">下一个</button>
-      </view>
-      <view wx:else class="row send">
-        <button class="soft tool-button" catchtap="preview" disabled="{{!chosen || busy}}"><view class="play"></view>试看</button>
-        <button wx:if="{{!counter}}" class="soft tool-button {{saved ? 'saved' : ''}}" catchtap="pin" disabled="{{!chosen || busy || saved}}"><text class="save-icon">{{saved ? '★' : '☆'}}</text>{{saved ? '已常用' : '加常用'}}</button>
-        <button class="primary" loading="{{busy}}" disabled="{{busy || pay.disabled}}" catchtap="confirm">{{pay.button}}</button>
-      </view>
-      </block>
-    </block>
     <block wx:elif="{{mode === 'replace'}}">
       <view class="row heading"><text class="heading-side" catchtap="cancelPin">取消</text><text>替换常用</text><text class="heading-side"/></view>
       <view class="row swap"><template is="prop-icon" data="{{p:toPin}}"/><text class="swap-title">把「{{toPin.name}}」加入常用</text></view>
@@ -284,20 +252,17 @@
         </view>
       </view>
     </block>
-    <block wx:elif="{{mode === 'unlock'}}">
-      <view class="row swap"><template is="prop-icon" data="{{p:chosen}}"/><text class="swap-title">永久解锁「{{chosen.name}}」</text></view>
-      <view class="desc">{{pay.detail}}。解锁后不会自动发送。</view>
-      <button class="primary" loading="{{busy}}" disabled="{{busy || pay.disabled}}" catchtap="confirm">{{pay.button}}</button>
-      <view class="cancel" catchtap="all">返回全部互动</view>
-    </block>
     <block wx:elif="{{mode === 'login'}}">
       <view class="headline">登录后使用积分</view>
       <view class="desc">保留当前座位和对局进度，登录后不会自动消费。首次微信登录会创建账号。</view>
-      <button class="primary wx" catchtap="login" loading="{{busy}}">微信一键登录</button>
+      <button class="btn primary wx" catchtap="login" loading="{{busy}}">微信一键登录</button>
       <view class="cancel" catchtap="skipLogin">{{board || !chosen ? '先不登录，继续游戏' : '先用免费贴纸'}}</view>
     </block>
   </view>
 </view>
 
-<fb-prop-film wx:if="{{effects.length}}" class="motion-layer" scenes="{{effects}}"/>
-<fb-prop-film wx:if="{{previewFx}}" class="motion-layer trial" style="height:{{sampleHeight}}px" preview="{{previewFx}}"/>
+<fb-prop-film wx:if="{{effects.length}}" class="motion-layer" view-width="{{desk.width || 0}}" view-height="{{desk.height || 0}}" scenes="{{effects}}"/>
+<view wx:if="{{caption && !previewFx}}" class="motion-caption {{board?'board-caption':holdem?'holdem-caption':''}} {{mode?'above-tray':''}}" style="{{trayStyle}}">{{caption.text}}</view>
+<fb-prop-film wx:if="{{previewFx}}" class="motion-layer trial" style="height:{{sampleHeight}}px" view-width="{{desk.width || 0}}" view-height="{{sampleHeight}}" preview="{{previewFx}}"/>
+<view wx:if="{{previewFx && mode!=='result' && !reply.trial}}" class="trial-note" style="top:{{sampleHeight-32}}px" catchtap="stopReview">仅自己可见 · 试看不扣积分<view class="glyph cross"/></view>
+</view>

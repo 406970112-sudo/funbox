@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -25,15 +26,14 @@ type ThemeSettings struct {
 	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
 }
 
+var festivalThemeIDs = []string{
+	ThemeNewYear, "new-years-day", "valentine", "lantern", "womens-day", "arbor", "qingming",
+	"labour", "mothers-day", "children", "dragon-boat", "qixi", "teachers-day",
+	"mid-autumn", "national-day", "double-ninth", "halloween", "christmas",
+}
+
 func IsValidTheme(id string) bool {
-	switch id {
-	case ThemeDefault, ThemeWinter, ThemeNewYear,
-		"new-years-day", "valentine", "lantern", "womens-day", "arbor", "qingming",
-		"labour", "mothers-day", "children", "dragon-boat", "qixi", "teachers-day",
-		"mid-autumn", "national-day", "double-ninth", "halloween", "christmas":
-		return true
-	}
-	return false
+	return id == ThemeDefault || id == ThemeWinter || slices.Contains(festivalThemeIDs, id)
 }
 
 func (s *Store) GetTheme(ctx context.Context) (ThemeSettings, error) {

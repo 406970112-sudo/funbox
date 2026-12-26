@@ -21,21 +21,15 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
-        "iconPath": "assets/icons/tab-home.png",
-        "selectedIconPath": "assets/icons/tab-home-active.png"
+        "text": "首页"
       },
       {
         "pagePath": "pages/discover/index",
-        "text": "发现",
-        "iconPath": "assets/icons/tab-discover.png",
-        "selectedIconPath": "assets/icons/tab-discover-active.png"
+        "text": "发现"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的",
-        "iconPath": "assets/icons/tab-profile.png",
-        "selectedIconPath": "assets/icons/tab-profile-active.png"
+        "text": "我的"
       }
     ]
   },
@@ -78,9 +72,15 @@
       ]
     },
     { "root": "packages/zombie", "pages": ["game/index"] },
+    { "root": "packages/fishing", "pages": ["index"] },
+    { "root": "packages/paws", "pages": ["index"] },
+    { "root": "packages/panda", "pages": ["index"] },
     { "root": "components/fb-prop-stage", "pages": [] },
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },
+    { "root": "packages/listening", "pages": ["index"] },
+    { "root": "packages/cinema", "pages": ["index"] },
+    { "root": "packages/shorts", "pages": ["index"] },
     {
       "root": "packages/three-card",
       "pages": ["table/index", "holdem/index", "sichuan/index", "sangong/index"],
@@ -91,10 +91,6 @@
     {
       "root": "packages/points",
       "pages": ["index"]
-    },
-    {
-      "root": "packages/role-covers",
-      "pages": []
     },
     {
       "root": "packages/gift-ledger",
@@ -109,6 +105,7 @@
       "pages": [
         "workbench/index",
         "props/index",
+        "themes/index",
         "templates/index",
         "users/index",
         "points-batch/index",

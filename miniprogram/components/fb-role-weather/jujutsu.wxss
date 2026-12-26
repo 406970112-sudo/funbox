@@ -1,0 +1,182 @@
+/* Particles stay subtle over labels. The two stronger bursts alternate at the edges. */
+.spell .lane .drift { animation-name: jj-drift; opacity: calc(var(--alpha) * .65); }
+.spell .lane .grain {
+  position: relative; font-size: var(--size); width: .78em; height: .78em;
+  box-sizing: border-box; border-radius: 50%; color: var(--glint);
+}
+.spell .grain::before, .spell .grain::after, .seal::before, .seal::after,
+.core, .core::before, .core::after {
+  content: ""; position: absolute; box-sizing: border-box; inset: 0;
+}
+.spell .lane:nth-child(3n) .grain {
+  background: radial-gradient(circle, white, var(--glint) 14%, transparent 62%);
+  transform: scale(.72); border: none; animation-name: shimmer;
+}
+.spell .lane:nth-child(3n) .grain::before, .spell .lane:nth-child(3n) .grain::after { display: none; }
+.spell.compact .lane .drift { opacity: calc(var(--alpha) * .38); }
+.seal {
+  position: absolute; width: 1em; height: 1em; font-size: 116rpx; color: var(--glint);
+  top: 46%; left: 7%; margin: -.5em; pointer-events: none; opacity: 0;
+  animation: jj-cast 6.5s ease-out -.92s infinite;
+}
+.seal.reflection { left: 93%; top: 68%; animation-delay: -4.32s; }
+.compact .seal { font-size: 86rpx; top: 43%; left: 44%; }
+.flash.compact .seal, .shrine.compact .seal, .vow.compact .seal { left: 42%; top: 45%; }
+/* On release each motif resumes its own burst at the first visible keyframe. */
+.spell.compact .seal.charging { animation: jj-gather .83s ease-out forwards; }
+@keyframes jj-gather {
+  from { opacity: .35; transform: scale(.45); }
+  to { opacity: 1; transform: scale(1.32); }
+}
+@keyframes jj-drift {
+  from { transform: translateX(-19rpx) rotate(-12deg); }
+  to { transform: translateX(21rpx) rotate(17deg); }
+}
+@keyframes jj-cast {
+  0%, 45%, 100% { transform: scale(.48); opacity: 0; }
+  8% { transform: scale(.65); opacity: .34; }
+  15% { transform: scale(1.13); opacity: .62; }
+  32% { transform: translateY(-14%) scale(1); opacity: .27; }
+}
+@keyframes jj-orbit { to { transform: rotate(360deg); } }
+
+/* Two luminous bodies orbit on independent axes. */
+.orbit { --glint: #69e9ff; }
+.orbit .lane, .wake .lane, .vow .lane:nth-child(even) { animation-direction: reverse; }
+.orbit .grain, .vow .grain { border: 1px solid; box-shadow: 0 0 .36em currentColor; }
+.orbit .grain::before, .vow .grain::before {
+  inset: 29% -27%; border: 1px solid; border-radius: 50%; transform: rotate(-40deg);
+}
+.orbit .grain::after, .vow .grain::after {
+  inset: -5% auto auto 62%; width: 32%; height: 32%; background: #fff; border-radius: 50%;
+}
+.orbit .seal {
+  background: radial-gradient(circle, #090821 14%, white 15%, #01baff 18%, #4e3cffa3 24%, transparent 57%);
+}
+.orbit .core, .orbit .seal::before {
+  inset: 9%; border-radius: 50%; border: 2rpx solid;
+  border-color: currentColor transparent #bf70ff transparent; animation: jj-orbit 2.8s linear infinite;
+}
+.orbit .seal::before { inset: -3%; animation-direction: reverse; animation-duration: 1.9s; }
+.orbit .core::before, .orbit .core::after {
+  inset: 32% -31%; border-radius: 50%; border: 2rpx solid; box-shadow: 0 0 .12em #298bff;
+}
+.orbit .core::after { transform: rotate(49deg); color: #ec9dff; }
+.orbit .seal::after {
+  inset: 45%; background: white; border-radius: 50%; animation: jj-orbit 1.7s linear infinite;
+  box-shadow: -.4em 0 #c6fdff, -.4em 0 .14em .05em #09a8ff, .4em 0 #ffe6ff, .4em 0 .13em .06em #ff2568;
+}
+
+/* Ink stroke, recoil and a second, softer compression. */
+.flash { --glint: #ff5546; }
+.flash .lane { width: 100%; height: var(--size); top: var(--lane); left: 0; animation-name: breeze; }
+.flash .lane .drift { animation-name: glint; }
+.flash .lane .grain { width: 1.26em; animation-name: shimmer; }
+.flash .grain::before, .flash .seal::before, .flash .core::before, .flash .core::after {
+  background: linear-gradient(175deg, #ff3a2c 37%, #240518 45%, #060212 56%, #ff3427 66%);
+  clip-path: polygon(0 79%,22% 43%,31% 48%,53% 11%,50% 43%,67% 22%,73% 30%,100% 0,71% 58%,65% 53%,42% 92%,45% 58%,26% 71%,21% 63%);
+}
+.flash .seal { animation-name: jj-impact; background: radial-gradient(ellipse, #fff891, #ff1527 9%, #ed091e49 31%, transparent 62%); }
+.flash .seal::before { inset: 19% -42%; }
+.flash .core::before { transform: rotate(62deg); }
+.flash .core::after { transform: rotate(-49deg) scale(.8); }
+.flash .seal::after { inset: 49% -6%; background: white; box-shadow: 0 0 .16em .055em #ff2837; transform: rotate(-19deg); }
+@keyframes jj-impact {
+  0%, 35%, 100% { opacity: 0; transform: scale(.6); }
+  7% { opacity: .23; transform: translateX(-20%) scale(.55); }
+  11%, 14% { opacity: .64; transform: translateX(7%) scale(1.14); }
+  18% { opacity: .24; transform: scale(.69); }
+  21% { opacity: .46; transform: rotate(-12deg) scale(1.05); }
+}
+
+/* The two splashes rise independently of the expanding ripple. */
+.wake { --glint: #68ffdb; }
+.wake .lane .grain {
+  border-radius: 12% 75% 65% 75%; background: radial-gradient(circle at 65% 66%, white, #008f9d 27%, #80ffe3 68%);
+}
+.wake .seal::before, .wake .seal::after {
+  inset: 59% -15% 8%; border: 3rpx solid; border-radius: 50%;
+  box-shadow: 0 0 .12em #00ffe1, inset 0 0 .13em #36ffda; animation: jj-ripple 1.3s ease-out infinite;
+}
+.wake .seal::after { animation-delay: -.65s; }
+.wake .core::before, .wake .core::after {
+  inset: 5% 34% 20% -4%; border-radius: 7% 98% 10% 90%;
+  background: linear-gradient(45deg, #006673, #3dffe3 32%, transparent 33%);
+  border-left: .044em solid; box-shadow: -.14em .09em 0 -.08em #70fff2, -.25em .15em 0 -.15em #16d0bf;
+}
+.wake .core::after { transform: translate(60%,13%) scale(-.82,.78); }
+@keyframes jj-ripple {
+  from { opacity: .94; transform: scale(.31); }
+  to { opacity: 0; transform: scale(1.35); }
+}
+
+/* Rose petals open around a falling nail. */
+.rose { --glint: #ff7296; }
+.rose .lane .grain, .rose .core, .rose .core::before, .rose .core::after {
+  border-radius: 72% 46% 71% 12%; background: radial-gradient(ellipse at 68% 23%, #ffadc3, #ff336f 46%, #8e0037);
+}
+.rose .lane .grain { width: .62em; }
+.rose .core, .rose .core::before, .rose .core::after {
+  border: 2rpx solid #ffadc3; border-radius: 70% 32% 58% 22%;
+  background: radial-gradient(ellipse at 18% 75%, #630524, #f52867 57%, #ff9bab 90%);
+}
+.rose .core {
+  inset: 28%; border-radius: 50%; box-shadow: 0 0 .2em #ef2a5a;
+  animation: jj-orbit 5.6s linear reverse infinite;
+}
+.rose .core::before { transform: rotate(45deg) translate(53%,-53%); box-shadow: -.47em .47em 0 -.02em #af0c49; }
+.rose .core::after { transform: rotate(-45deg) translate(53%,-53%); box-shadow: -.47em .47em 0 -.02em #fe497a; }
+.rose .seal::before { inset: -3%; border-radius: 50%; border: 2rpx solid; animation: jj-ripple 1.3s ease-out -.3s infinite; }
+.rose .seal::after {
+  inset: -16% 42% 7%; transform: rotate(38deg);
+  background: linear-gradient(90deg,#9f3268,#fff7f8 43%,#25132a 54%,#ff86c6);
+  clip-path: polygon(0 0,100% 0,100% 9%,68% 9%,65% 71%,50% 100%,32% 73%,32% 9%,0 9%);
+}
+
+/* A purple ring turns edge-on as the sword trails cross. */
+.vow { --glint: #c99cff; }
+.vow .seal::before {
+  inset: 9%; border: .065em solid; border-radius: 50%; border-color: #fff4ca #9272ff #f7ceff #a08deb;
+  box-shadow: 0 0 .23em #ab42ff, inset 0 0 .22em #9951ff;
+  animation: jj-turn 1.7s ease-in-out infinite;
+}
+@keyframes jj-turn {
+  0%,100% { transform: rotate(21deg) scaleX(.81); }
+  50% { transform: rotate(-29deg) scaleX(.22); }
+}
+.vow .core::before, .vow .core::after, .shrine .core::before, .shrine .core::after {
+  inset: 47% -41%; border-radius: 50%;
+  background: linear-gradient(90deg, transparent, white 30%, currentColor 70%, transparent);
+  box-shadow: 0 0 .09em currentColor; animation: jj-slash 3.25s ease-out -.61s infinite;
+}
+.vow .core::after, .shrine .core::after { animation-delay: -.39s; --tilt: 37deg; }
+@keyframes jj-slash {
+  0%, 64%, 100% { opacity: 0; transform: rotate(var(--tilt,-27deg)) scaleX(.1); }
+  19% { opacity: 1; transform: rotate(var(--tilt,-27deg)) scaleX(1); }
+  45% { opacity: .61; transform: rotate(var(--tilt,-27deg)) scaleX(.86); }
+}
+
+/* Scarlet moon and receding rows of cuts. */
+.shrine { --glint: #ff504c; }
+.shrine .lane .drift { animation-name: jj-slant; }
+@keyframes jj-slant { to { transform: translateX(-78rpx); } }
+.shrine .lane .grain { animation-name: shimmer; }
+.shrine .grain::before, .shrine .grain::after {
+  background: #ffac87; transform: rotate(56deg); inset: 44% 0; box-shadow: 0 0 .14em #ff1848;
+}
+.shrine .grain::after { inset: 45% -48%; transform: rotate(-24deg); background: currentColor; }
+.shrine .seal::before {
+  inset: 0 14% 28%; border-radius: 50%; background: linear-gradient(#ffd084,#ff2332 36%,#800119);
+  box-shadow: 0 0 .32em #fa1313;
+}
+.shrine .seal::after {
+  inset: 23% 11% 7%; background: #18020a;
+  clip-path: polygon(0 0,50% 6%,100% 0,92% 14%,82% 15%,83% 28%,94% 28%,94% 36%,84% 36%,89% 100%,76% 100%,70% 36%,30% 36%,24% 100%,11% 100%,16% 36%,6% 36%,6% 28%,17% 28%,18% 15%,8% 14%);
+}
+.shrine .core { z-index: 1; }
+.shrine .core::before, .shrine .core::after {
+  inset: 49% -48%; box-shadow: 0 .21em currentColor, 0 -.21em currentColor, 0 0 .09em .03em #ff052a;
+}
+.spell.compact.paused .seal.charging, .paused .seal, .paused .core, .paused .seal::before, .paused .seal::after,
+.paused .core::before, .paused .core::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .spell { display: none; } }

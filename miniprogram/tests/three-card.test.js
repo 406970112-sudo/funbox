@@ -1349,7 +1349,7 @@ test("对战和记分房共用扫码手机，加入页保留扫码和手动输�
   const join = markup.slice(markup.indexOf('class="join-stack"'), markup.indexOf("region.type === 'seats'"));
   for (const page of [join, read("pages/score/poker/index.wxml")])
     assert.match(page, /<include src="\/templates\/score-scan\.wxml"/);
-  assert.match(read("templates/score-scan.wxml"), /src="\/assets\/icons\/scan\.png"/);
+  assert.match(read("templates/score-scan.wxml"), /<fb-asset [^>]*src="icons\/scan\.png"/);
   assert.match(join, /<template is="cards"/);
   assert.match(join, /src="{{art\.pot}}"/);
   assert.doesNotMatch(markup, /(?:scan|keyboard)-clay\.png/);
@@ -1357,7 +1357,7 @@ test("对战和记分房共用扫码手机，加入页保留扫码和手动输�
   assert.match(join, /data-sheet="manual" bindtap="open"/);
 });
 
-test("牌桌结算、比牌和底池播报共用发牌皇冠，首次打开无缓存也有同款图", () => {
+test("牌桌结算、比牌和底池播报共用发牌皇冠，首启清单提供同款图", () => {
   const markup = read(table + "index.wxml");
   const fragments = read(table + "fragments.wxml");
   assert.doesNotMatch(markup + fragments, /[\u265b\u{1f451}]/u);
@@ -1365,9 +1365,9 @@ test("牌桌结算、比牌和底池播报共用发牌皇冠，首次打开无�
   assert.match(markup, /class="b-face b-left">[\s\S]*?notice.kind === 'duel'}}" is="dealer-crown"/);
   assert.match(fragments, /class="victory">\s*<template is="dealer-crown"/);
   assert.match(fragments, /class="action-flag gold-flag win-flag">\s*<template is="dealer-crown"/);
-  assert.match(fragments, /<template name="dealer-crown">\s*<image [^>]*src="{{art\.dealer}}"[^>]*>\s*<image wx:else [^>]*src="\/assets\/icons\/dealer-crown\.png"/);
-  assert.deepEqual(fs.readFileSync(path.join(root, "assets/icons/dealer-crown.png")),
-    fs.readFileSync(miniAssetSource("three-card/dealer-crown.png")));
+  assert.match(fragments, /<template name="dealer-crown">\s*<image [^>]*src="{{art\.dealer}}"[^>]*>\s*<fb-asset wx:else [^>]*src="three-card\/dealer-crown\.png"/);
+  assert.ok(assetUrl("three-card/dealer-crown.png"));
+  assert.match(read("packages/three-card/holdem/cards.wxml"), /src="three-card\/dealer-crown\.png"/);
 });
 
 test("不同屏幕上完整等比显示牌桌，加载前后的桌面比例一致", () => {
@@ -1403,11 +1403,9 @@ test("炸金花入口共用在线图标，模板和分享卡使用可解码的�
   };
   for (const file of [table + "index.wxml", table + "lobby.wxml", table + "config.wxml", table + "sheets.wxml", table + "fragments.wxml", "templates/battle-avatar.wxml", "templates/score-scan.wxml"]) {
     const markup = read(file);
+    for (const [, src] of markup.matchAll(/<fb-asset\b[^>]*?\bsrc="(icons\/[^"]+)"/g)) files.add(src);
     for (const [, src] of markup.matchAll(/<image\b[^>]*?\bsrc="([^"]+)"/g)) {
-      if (!src.startsWith("{{")) {
-        assert.ok(src.startsWith("/assets/icons/"), "静态图片应使用主包图标 " + src);
-        files.add(src);
-      }
+      assert.ok(src.startsWith("{{"), "静态图片应使用 fb-asset " + src);
       const slot = /^{{art\.(\w+)}}$/.exec(src)?.[1];
       if (slot && slot !== "icons") files.add(art + expected[slot] + ".png");
     }
@@ -1430,10 +1428,8 @@ test("炸金花入口共用在线图标，模板和分享卡使用可解码的�
     }
   }
   for (const src of files) {
-    const local = src.startsWith("/assets/icons/");
-    if (local) assert.ok(!cfg.ignore.some(x => src === "/" + x.value || src.startsWith("/" + x.value + "/")), src);
-    else assert.ok(assetUrl(src), src);
-    const bytes = fs.readFileSync(local ? path.join(root, src) : miniAssetSource(src));
+    assert.ok(assetUrl(src), src);
+    const bytes = fs.readFileSync(miniAssetSource(src));
     if (src.endsWith(".jpg")) {
       assert.equal(bytes.readUInt16BE(), 0xffd8, src);
       assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9, src);

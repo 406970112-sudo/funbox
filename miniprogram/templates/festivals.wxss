@@ -12,7 +12,12 @@
   color: var(--fest-ink);
 }
 
-.home-page.festive,
+.home-page.festive {
+  background: var(--fest-base);
+  --home-cover-bg: linear-gradient(0deg, var(--fest-base), var(--fest-sky) 44rpx, var(--fest-top) 110rpx);
+}
+.home-page.festive .score-heading .section-title,
+.home-page.festive .score-heading .section-note { color: var(--fest-title); }
 .profile-page.festive {
   background: linear-gradient(180deg, var(--fest-top) 0, var(--fest-sky) 164rpx, var(--fest-base) 274rpx);
 }

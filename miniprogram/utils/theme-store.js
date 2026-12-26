@@ -1,4 +1,5 @@
 const { navigateTo } = require("./page-entry");
+const { getAccessToken } = require("./auth");
 const { startThemeTrial } = require("./theme");
 const { returnToTab } = require("./tab-navigation");
 
@@ -17,7 +18,8 @@ function tryOnHome(id) {
 }
 
 function openThemeDetail(id) {
-  navigateTo(wx, { url: "/packages/points/index?view=detail&id=" + encodeURIComponent(id) });
+  const detail = "/packages/points/index?view=detail&id=" + encodeURIComponent(id);
+  navigateTo(wx, { url: getAccessToken() ? detail : "/pages/auth/index?returnTo=" + encodeURIComponent(detail) });
 }
 
 module.exports = { supportsPay, tryOnHome, openThemeDetail };

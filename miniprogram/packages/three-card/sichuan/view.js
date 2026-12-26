@@ -3,6 +3,7 @@ const { battleRoster } = require("../../../utils/room-members");
 const { formatRoomCode } = require("../../../utils/score-qr");
 
 const suits = ["万", "筒", "条"];
+const positions = ["我", "下家", "对家", "上家"];
 const tileName = (n) => (n ? "一二三四五六七八九"[(n % 10) - 1] + suits[Math.floor(n / 10)] : "");
 const sign = (n) => (n > 0 ? "+" + n : String(n || 0));
 const names = {
@@ -136,7 +137,7 @@ function discardGrid(cards, pos, latest) {
       row: pos === 1 || pos === 2 ? rows - y : y + 1,
     };
   });
-  return { river, cols, rows };
+  return { river, cols, rows, lastDiscard: tileName(cards[cards.length - 1]) };
 }
 
 function roomView(r) {
@@ -234,6 +235,8 @@ function roomView(r) {
     return {
       ...p,
       pos,
+      positionName: positions[pos],
+      badgeTone: won ? "won" : hand.lack >= 0 ? ["wan", "dot", "bamboo"][hand.lack] : "ready",
       side,
       backs,
       melds,
@@ -251,7 +254,13 @@ function roomView(r) {
   });
   out.seats = seats;
   out.mine = seats[r.me];
-  out.last = t.last ? { n: t.last.n, name: members[t.last.i].name } : null;
+  out.last = t.last ? {
+    ...t.last,
+    name: members[t.last.i].name,
+    label: tileName(t.last.n),
+    // 下家的碰杠牌会占用右侧空位，把放大的弃牌移到头像下方。
+    nearSeat: seats[(r.me + 1) % 4].melds.length > 0,
+  } : null;
   out.log = (t.log || []).map((x) => ({
     label: actionName(x.kind, t.players[x.to].won) + " " + tileName(x.n),
     from: x.from,
@@ -295,6 +304,21 @@ function decision(r, selection) {
     unavailable: requiredSuit >= 0 && Math.floor(n / 10) !== requiredSuit,
     drawn: t.drawn > 0 && i === t.hand.length - 1,
   }));
+  const pickedTile = canPlay && selection.length === 1 ? rack[selection[0]] : null;
+  const lackCounts = can.includes("lack")
+    ? suits.map((_, i) => t.hand.filter((n) => Math.floor(n / 10) === i).length)
+    : [];
+  // 只统计四家当前公开的牌河，已被碰杠移走的牌不再计入。
+  const seen = pickedTile
+    ? t.players.reduce((sum, p) => sum + (p.river || []).filter((n) => n === pickedTile.n).length, 0)
+    : 0;
+  const reacting = t.phase === "claim" && can.length > 0;
+  const turnPos = t.done || t.phase === "swap" || t.phase === "lack" ? -1
+    : reacting ? 0 : t.turn >= 0 ? (t.turn - r.me + 4) % 4 : -1;
+  const dialLabel = t.done ? "本局结束" : r.auto ? "托管中" : offer ? "换三张"
+    : can.includes("lack") ? "定缺" : can.includes("win") ? "可胡牌"
+    : reacting ? "待响应" : turnPos === 0 ? "我的回合"
+    : turnPos > 0 ? positions[turnPos] + "回合" : "等待中";
   let head = me.won ? "你已胡牌" : t.turn >= 0 ? r.members[t.turn].name + " 的回合" : "等待牌友";
   let hint = me.won ? "观战中 · 血战到底" : "请等待其他牌友";
   if (t.done) {
@@ -304,28 +328,24 @@ function decision(r, selection) {
     head = "自动托管中";
     hint = r.match?.players?.[r.matchId]?.leaving ? "本局结束后自动退赛" : "随时可恢复操作";
   } else if (offer) {
-    head = "选同花色三张";
-    hint = "已选 " + selection.length + "/3";
+    head = "换三张";
+    hint = "选择同花色的牌 · 已选 " + selection.length + "/3";
   } else if (can.includes("lack")) {
-    head = "请选择缺门";
-    hint = "建议缺" + suits[t.suggest[0]];
+    head = "选择缺门";
+    hint = gained.length ? "金边是新换入的牌" : "缺门的牌须优先打完";
   } else if (can.includes("win")) {
     head = (t.win.point ? "点杠花 " : t.phase === "hu" ? "自摸 " : "可胡 ") + tileName(t.drawn || t.last?.n);
     hint = t.win.fan + " 番 · " + t.win.text;
   } else if (t.phase === "claim" && can.length) {
-    head = tileName(t.last.n) + " · " + r.members[t.last.i].name;
-    hint = can.includes("kong") ? "刮风 · 点杠方付分" : "可以碰牌";
+    head = tileName(t.last.n) + " · " + positions[(t.last.i - r.me + 4) % 4] + "打出";
+    hint = can.includes("kong") ? "明杠由点杠方付分" : "可选择碰牌或过";
   } else if (canPlay) {
-    head = selection.length
-      ? "已选 " + rack[selection[0]].label
-      : t.drawn
-        ? "摸到 " + tileName(t.drawn)
-        : "轮到你出牌";
+    head = pickedTile ? "已选" + pickedTile.label : "轮到你出牌";
     hint = missing
       ? "先打完缺" + suits[me.lack] + "的牌"
       : t.kongs?.length
         ? (t.kongs[0].kind === "add" ? "补杠刮风" : "暗杠下雨") + " · 杠后补牌"
-        : "再点或上滑出牌";
+        : pickedTile ? "牌河已见 " + seen + " 张 · 再点或上滑打出" : "点选手牌，再点或上滑打出";
   } else if (t.phase === "swap" || t.phase === "lack") {
     head = t.phase === "swap" ? "已选好三张" : "已定缺";
   }
@@ -340,6 +360,10 @@ function decision(r, selection) {
   }
   return {
     rack,
+    pickedTile,
+    lackCounts,
+    dialLabel,
+    turnPos,
     head,
     hint,
     announcement,

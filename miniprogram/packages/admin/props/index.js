@@ -1,9 +1,10 @@
 const { adminPage, confirm, toast, formatDate } = require("../utils/admin");
 const model = require("./catalog");
 const sorting = require("./sorting");
+const { getInteractionPreferences } = require("../../../utils/ui-motion");
 
 const closed = { sheet: "", editor: null, warning: "", quickField: "", keyboard: 0, formAnchor: "",
-  moving: null, target: "", expanded: [], review: [], chosen: [], history: [] };
+  moving: null, target: "", expanded: [], review: [], chosen: [], history: [], combos: [], comboPreview: null };
 const idle = { mode: "browse", sortItems: [], selected: [], drag: null, edit: null, anchor: "" };
 const initial = {
   ...closed, ...idle, ...model.filters, items: [], settings: {}, view: "grid", collapsed: [],
@@ -16,6 +17,10 @@ const toggle = (list, value) => list.includes(value) ? list.filter(v => v !== va
 adminPage({
   templateKey: "admin.props", required: "props.manage", data: initial,
   ...sorting,
+  onHide() {
+    sorting.onHide.call(this);
+    if (this.data.comboPreview) this.setData({ comboPreview: null });
+  },
   async load({ api, active }) {
     const cfg = await api("/props");
     if (!active()) return;
@@ -145,9 +150,22 @@ adminPage({
       }
       case "batchSet": return this.openEditor("batch", selected);
       case "frequency": return this.openEditor("frequency");
-      case "header": case "groups": case "filter":
+      case "header":
+        this.clearUndo();
+        return this.setData({ sheet: action, combos: model.combos(items) });
+      case "combos": case "groups": case "filter":
         this.clearUndo();
         return this.setData({ sheet: action });
+      case "previewCombo": {
+        const pair = this.data.combos.find(r => r.id === Number(id));
+        if (!pair) return;
+        return this.setData({ comboPreview: {
+          p: pair.first, pair: pair.id, title: pair.name, line: pair.line,
+          started: Date.now(), trial: true, full: getInteractionPreferences().motion === "full",
+          people: [{ name: "发起", presetKey: "avatars/boy-glasses.jpg" }, { name: "回敬", presetKey: "avatars/girl-beret.jpg" }],
+        } });
+      }
+      case "stopCombo": return this.setData({ comboPreview: null });
       case "history":
         return this.setData({ sheet: "history", history: this.audit.map(c => ({
           operator: c.operatorId, at: formatDate(c.at), revision: c.after.revision,
@@ -195,7 +213,7 @@ adminPage({
     const groups = [...(bulk ? ["不修改"] : []), ...groupNames, "新建分组…"];
     const groupChoice = single ? single.groupName : groups[0];
     const summary = groupNames.map(name => ({ name, count: rows.filter(p => p.groupName === name).length })).filter(s => s.count);
-    this.setData({ ...closed, sheet: "edit", editor: {
+    this.setData({ ...closed, sheet: "edit", combos: single ? model.combos(items, single.id, single.enabled) : [], editor: {
       type, ids, single, fields, values, summary, groups, groupChoice, groupIndex: groups.indexOf(groupChoice),
       state: single ? (single.enabled ? 1 : 2) : 0, newName: "", pending: !bulk,
     } });
@@ -205,7 +223,11 @@ adminPage({
     const editor = { ...this.data.editor, ...patch };
     editor.pending = editor.type !== "batch" || editor.state !== 0 || editor.groupIndex > 0 ||
       editor.fields.some(f => editor.values[f.key] !== "");
-    this.setData({ editor, warning: "" });
+    const update = { editor, warning: "" };
+    if (editor.single && patch.state !== undefined) {
+      update.combos = model.combos(this.data.items, editor.single.id, editor.state === 1);
+    }
+    this.setData(update);
   },
 
   chooseGroup({ detail }) {
