@@ -13,6 +13,7 @@ const publicAssets = {
   festivals: ['png'], 'festival-badge': ['png'], 'festival-header': ['png'], 'festival-weather': ['png'],
   roles: ['png', 'jpg'], 'role-covers': ['jpg'], 'admin-roles': ['jpg'], 'theme-covers': ['jpg'],
   'score-invites': ['jpg'], notebook: ['png'], meetups: ['png', 'jpg'], workbench: ['png'],
+  sea: ['jpg', 'png'],
   'share-rewards': ['png'],
   'table-props': ['png', 'mp3'], points: ['png'],
   illustrations: ['png'], avatars: ['jpg'], share: ['jpg'], 'three-card': ['png', 'mp3'],
