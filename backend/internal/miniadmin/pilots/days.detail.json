@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "days.detail",
+  "blocks": [
+    {
+      "type": "featured",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "fields",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "history",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "处理记录"
+    },
+    {
+      "type": "actions",
+      "density": "comfortable",
+      "tone": "plain",
+      "edit": "编辑"
+    }
+  ]
+}

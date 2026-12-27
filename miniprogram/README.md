@@ -2,7 +2,11 @@
 
 这是 FunBox 原生微信小程序，代码位于 `miniprogram/`。已接入麻将和炸金花记分场景。
 
-**开发前必读** [小程序 AI 开发必读规范](../docs/miniprogram-development-guide.md) 和 [iOS 真机图片与图标排查清单](../docs/miniprogram-ios-images.md)。图片、音频等非代码资源统一由 `xwhub.cn` 在线提供。仅新功能的入口图片必须兼容全部现有主题，进入功能页后无需适配主题。新增或替换素材时按[在线图片与缓存](#在线图片与缓存)接入。
+**开发或制作 UI 交互稿前必读** [小程序 AI 开发必读规范](../docs/miniprogram-development-guide.md) 和 [iOS 真机图片与图标排查清单](../docs/miniprogram-ios-images.md)。
+
+所有新功能页面必须接入[页面模板](../docs/miniprogram-template-v1/pilot.md#新增页面与验收)，默认沿用现有小程序风格。新功能默认加入「管理工作台 → 入口管理」。用户要求先不改代码、先出 UI 交互稿时，只交付 1:1 复刻小程序界面和操作的可交互原型，保持项目代码和配置不变。
+
+图片、音频等非代码资源统一由 `xwhub.cn` 在线提供。仅新功能的入口图片必须兼容全部现有主题，进入功能页后无需适配主题。新增或替换素材时按[在线图片与缓存](#在线图片与缓存)接入。
 
 ## 「我的」常用记录
 
@@ -854,3 +858,12 @@ go run ./cmd/set-mini-admin -database /srv/my-first-expo-app-shared/data/app.db 
 - 隐藏金额时，列表、详情、历史往来、编辑和导出预览都遮住金额。编辑时确认显示后才能改金额。复制汇总或导出 CSV 前会确认范围和完整金额，分享结束清理临时文件。
 - 分包位于 `packages/gift-ledger`。鉴权接口 `/api/v1/miniprogram/gift-ledger` 通过 GET 读取账号数据，POST 携带当前 revision 执行 contact、reason、record、delete 或 mark 操作。金额使用整数分。版本冲突时保留表单，返回首页后刷新核对。
 - 先部署 Go 后端，启动时自动增建 `gift_marks` 表，再发布小程序。复用线上通讯簿插画和图标。真机检查首次加载、弱网占位、键盘避让、返回未保存提醒和微信文件转发。
+
+## 还有几天
+
+- 从「发现 → 生活查询」进入，默认与节假日倒计时并排。登录后，小卡显示首个置顶日子或最近将到的日子。发现页只请求当前账号的一条摘要，切换账号后清除。生日、纪念日、倒数日、正数日、周期续费、固定到期和开封有效期都在同一个列表管理。
+- 在「管理工作台 → 入口管理 → 还有几天」调整发现、最近使用、开放对象和维护状态。功能标识为 `days-left`。四页使用同一入口权限，直达页面和接口也校验来源。两个位置都关闭后暂停生成提醒。
+- 在「管理工作台 → 页面模板 → 还有几天」管理 `days.index`、`days.editor`、`days.detail` 和 `days.calendar`。四页位于 `packages/days-left` 分包。新功能的日历图、生日蛋糕等用 WXML 和 WXSS 绘制，祝福贺卡在用户设备上临时生成。
+- 生日默认按农历每年重复，当天北京时间 09:00 站内提醒。可选公历、修改时间或选择多次提醒。两种历法分别保留选过的日期，只有当前历法会触发提醒。出生年份可选，未填写时不显示年龄。详情页点击「重复」可以核对未来三次日期。
+- 先更新 Go 后端并保留数据库文件，启动时自动建表并启动定时任务，再发布小程序。接口前缀为 `/api/v1/miniprogram/days-left`，与网站同名工具的数据独立。登录后按账号同步，编辑时使用 `revision` 检测并发修改。微信订阅配置、补发窗口、额度说明和实机验证见[年度提醒与微信订阅](../docs/miniprogram-days-left-reminders.md)。
+- 在仓库根目录运行 `node --test miniprogram/tests/days-left-*.test.js`。在 `backend` 运行 `go test ./internal/minidays ./internal/wechatminiprogram ./internal/httpapi ./internal/miniadmin`。发布前检查代码依赖分析、iPhone 冷启动和主题切换，验证仅保留最近使用时的消息跳转、授权用尽后的站内提醒和关闭权限后的页面回收。

@@ -9,7 +9,10 @@
   </block>
   <block wx:elif="{{activeCategory === 'all' || activeCategory === 'life'}}">
     <view class="entry-ghost entry-group-ghost" />
-    <view class="entry-ghost holiday-ghost" />
+    <view class="entry-tools-ghost">
+      <view class="entry-ghost holiday-ghost" />
+      <view class="entry-ghost" />
+    </view>
   </block>
   <block wx:if="{{activeCategory !== 'life'}}">
     <view class="entry-ghost entry-group-ghost" />

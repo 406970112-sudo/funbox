@@ -31,6 +31,18 @@ const notebook = (changes = {}) => ({
 });
 const holidays = (changes = {}) => notebook({ id: "holidays", visiblePlacements: ["home", "discover", "recent"], ...changes });
 
+test("还有几天按发现和最近使用分别生效，不开放首页和我的", t => {
+  const { acceptPageFeatures, getFeatureEntriesSnapshot } = setup(t);
+  const publish = changes => acceptPageFeatures("", { viewerRole: "", features: [notebook({ id: "days-left", ...changes })] });
+  const status = () => ["home", "discover", "recent", "profile"].map(key => getFeatureEntriesSnapshot(key).entries.daysLeft);
+  publish({});
+  assert.deepEqual(status(), [undefined, "visible", "visible", undefined]);
+  publish({ visiblePlacements: ["recent"], maintenance: true });
+  assert.deepEqual(status(), [undefined, "hidden", "maintenance", undefined]);
+  publish({ audience: "signed_in" });
+  assert.deepEqual(status(), [undefined, "hidden", "hidden", undefined]);
+});
+
 for (const id of ["fishing", "paws", "panda"]) test(id + " 按位置、开放对象和维护状态显示，缺少新策略时隐藏", t => {
   const { acceptPageFeatures, getFeatureEntriesSnapshot } = setup(t);
   const snapshot = () => ["home", "discover", "recent"].map(p => getFeatureEntriesSnapshot(p).entries[id]);

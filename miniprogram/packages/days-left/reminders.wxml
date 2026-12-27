@@ -1,0 +1,35 @@
+<import src="./art.wxml"/>
+<template name="reminders">
+  <view class="shade" bindtap="closeSheet" catchtouchmove="noop"/>
+  <view class="sheet">
+    <view class="sheet-title">{{reminderTitle}}<button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+    <scroll-view scroll-y class="sheet-scroll">
+      <view class="sheet-body">
+        <view class="reminder-top flex">
+          <template is="art" data="{{type:reminderItem.type}}"/>
+          <view class="grow"><view class="cut row-title">{{reminderItem.title}}</view><view class="sub">{{reminderItem.rule}}</view></view>
+          <switch wx:if="{{!isMile}}" checked="{{enabled}}" color="#2d5bff" class="field-switch" bindchange="switchReminder" aria-label="启用提醒"/>
+        </view>
+        <block wx:if="{{enabled}}">
+          <view class="flex"><text>{{isMile?'选择要提醒的天数':'提醒日期'}} <text class="sub">可多选</text></text><text wx:if="{{!isMile}}" class="link sub">{{count ? '共 '+count+' 次提醒' : '至少选一天'}}</text></view>
+          <view class="choices"><button wx:for="{{options}}" wx:key="value" data-value="{{item.value}}" class="{{item.selected?'on':''}}" aria-pressed="{{item.selected}}" bindtap="selectOffset">{{item.selected?'✓ ':''}}{{item.label}}</button></view>
+          <view class="line" wx:if="{{isMile}}"><input class="grow" placeholder="自定义天数" type="number" maxlength="5" value="{{customDays}}" bindinput="inputDays" bindconfirm="addDays"/>天<button class="link" bindtap="addDays">添加</button></view>
+          <picker mode="time" value="{{reminderItem.time}}" bindchange="chooseTime"><view class="line">提醒时间<text class="grow">{{reminderItem.time}}</text><view class="chevron"/></view></picker>
+          <view class="plan-list">
+            <text class="sub">{{plans.length ? '接下来的提醒' : '暂无待发送的提醒'}}</text>
+            <view class="plan-line flex" wx:for="{{plans}}" wx:key="date">
+              <view class="grow"><view>{{item.display}}</view><view wx:if="{{item.label}}" class="sub">{{item.label}}</view><view class="sub">{{item.summary}}</view></view>
+              <button class="link" bindtap="previewPlan" data-index="{{index}}">预览</button>
+            </view>
+            <view class="sub">{{ruleHint}}</view>
+          </view>
+        </block>
+        <view class="explain">{{!enabled ? '关闭后不再提醒，日期仍按原规则计算。' : (isMile?'开始当天按第 0 天计算。':'')+'按北京时间生成站内提醒，已过时间自动跳过。'}}</view>
+        <block wx:if="{{enabled}}"><view class="line">微信提醒<text class="grow">{{channel.label}}</text>
+          <button class="link" disabled="{{busy}}" wx:if="{{channel.available && (!channel.long || !channel.enabled)}}" bindtap="subscribe">{{channel.long?'订阅':'订阅一次'}}</button>
+        </view><view class="explain">{{channel.hint}}</view></block>
+      </view>
+    </scroll-view>
+    <view class="sheet-foot"><button class="primary" bindtap="applyReminder" disabled="{{busy || (enabled && !isMile && !count)}}">确定</button></view>
+  </view>
+</template>

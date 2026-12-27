@@ -33,6 +33,7 @@ const entries = {
   cinema: { group: "tools", icon: "illustrations/cinema-entry.png", terms: "yingshi" },
   shorts: { group: "tools", icon: "illustrations/shorts-entry.png", terms: "duanju" },
   memes: { group: "tools", icon: "illustrations/meme-entry.png", terms: "bqb biaoqingbao" },
+  "days-left": { group: "tools", icon: "patterns/ledger-calendar.png", terms: "hyjt haiyoujitian 农历生日 纪念日 倒计时 到期提醒" },
   "gift-ledger": { group: "tools", icon: "illustrations/gift-ledger-entry.png", terms: "rqb renqingbu" },
   holidays: { group: "tools", icon: "illustrations/holiday-entry.png", terms: "jjrdjs jiejiaridaojishi" },
   feedback: { group: "other", icon: "illustrations/feedback-entry.png", terms: "意见建议 客服 gnfk gongnengfankui" },

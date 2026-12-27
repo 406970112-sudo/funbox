@@ -1,6 +1,7 @@
 const { navigateTo } = require("../../../utils/page-entry");
 const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
+const { syncDaysPreview } = require("../../../utils/days-left-preview");
 const { getAccessToken } = require("../../../utils/auth");
 const { discoverPath, recordRecentTool, watchHolidayCard, TOOL_CATALOG } = require("../../../utils/discover-entries");
 const { getInteractionPreferences, motionClass } = require("../../../utils/ui-motion");
@@ -9,7 +10,7 @@ const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/fea
 Page(withTemplate("tools.directory", {
   data: {
     mediaTools: TOOL_CATALOG.filter(item => item.icon),
-    ...getInitialPageThemeData(), holidayCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
+    ...getInitialPageThemeData(), holidayCard: null, daysCard: null, reduceMotion: false, featureEntries: {}, entryState: "loading", activeCategory: "all" },
 
   onShow() {
     if (this.themeBinding) this.themeBinding.show();
@@ -23,6 +24,7 @@ Page(withTemplate("tools.directory", {
   retryEntries() {
     if (this._stopFeatureEntries) this._stopFeatureEntries();
     this._stopFeatureEntries = watchFeatureEntries("discover", (featureEntries, source, entryState) => {
+      syncDaysPreview(this, entryState === "ready" && featureEntries.daysLeft === "visible" && getAccessToken());
       if (featureEntries.holidays === "visible") {
         if (!this._stopHolidayCard) this._stopHolidayCard = watchHolidayCard(this);
       } else if (this._stopHolidayCard) {
@@ -42,6 +44,7 @@ Page(withTemplate("tools.directory", {
   onUnload() { if (this.themeBinding) this.themeBinding.stop(); this.stopWatching(); },
 
   stopWatching() {
+    syncDaysPreview(this, null);
     if (this._stopHolidayCard) this._stopHolidayCard();
     if (this._stopFeatureEntries) this._stopFeatureEntries();
     this._stopHolidayCard = null;
@@ -51,7 +54,7 @@ Page(withTemplate("tools.directory", {
   openTool(id) {
     const status = this.data.featureEntries[id];
     if (!canOpenFeatureEntry(status)) return;
-    if (["fishing", "paws", "panda", "zombie", "sichuan", "sangong"].includes(id)) recordRecentTool(id);
+    if (["daysLeft", "fishing", "paws", "panda", "zombie", "sichuan", "sangong"].includes(id)) recordRecentTool(id);
     navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken())) });
   },
 
@@ -80,4 +83,5 @@ Page(withTemplate("tools.directory", {
   openMeetups() { this.openTool("meetups"); },
 
   openHolidays() { this.openTool("holidays"); },
+  openDaysLeft() { this.openTool("daysLeft"); },
 }));

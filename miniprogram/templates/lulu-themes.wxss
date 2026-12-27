@@ -51,9 +51,6 @@
 }
 .lulu-skin .home-layout .holiday-banner { overflow: hidden; position: relative; }
 .lulu-skin .holiday-banner-copy, .lulu-skin .holiday-banner-right { position: relative; }
-.lulu-skin .holiday-mini-cal { position: relative; background: var(--fb-surface); }
-.lulu-skin .holiday-mini-month { color: var(--role-contrast); background: var(--fb-primary); }
-.lulu-skin .holiday-mini-day { color: var(--fb-ink); }
 .lulu-skin .holiday-banner-tag { background: var(--ll-hero); color: var(--ll-copy); }
 .lulu-skin .discover-custom-btn, .lulu-skin .search-empty-reset { background: var(--fb-primary-soft); color: var(--fb-primary); }
 .lulu-skin .search-hint-chip, .lulu-skin .category-seg { background: var(--fb-primary-soft); color: var(--fb-ink); }

@@ -631,6 +631,7 @@ module.exports = {
   "illustrations/general-score.png": "3cc05fd631be698adf03a0c134fe2a3f79fecb5e",
   "illustrations/gift-ledger-entry.png": "d61e0a608caa7d720a9835b70bc3dafdefb45e2e",
   "illustrations/history-entry.png": "fb5dda50d333a1932eb60f8f3defc0db65f1e74a",
+  "illustrations/holiday-calendar.png": "20f58ad2df24aaf7c49446e9abd894056012a48c",
   "illustrations/holiday-entry.png": "6ef3932a908ea227f66c1ee6c08e10d6bf569408",
   "illustrations/listening-entry.png": "94c9a3f11594c20ec2a6ea73929c248309a2ce5b",
   "illustrations/mahjong-winds-atlas.png": "f3bfca6bf671e1e2b42d3978c8885330d5575e00",

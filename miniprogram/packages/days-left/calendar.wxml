@@ -1,0 +1,37 @@
+<import src="/templates/template-state.wxml"/>
+<import src="./shared.wxml"/>
+<import src="./art.wxml"/>
+<import src="./reminders.wxml"/>
+<page-meta page-style="{{sheet?'overflow:hidden':''}}"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
+<view wx:if="{{tplReady && tpl}}" class="days sky">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" src="{{tpl.cover}}" mode="aspectFill"/>
+  <template wx:if="{{!ready || missing}}" is="status" data="{{missing,error}}"/>
+  <block wx:else>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card{{region.skin}}">{{region.text}}</view>
+      <view wx:if="{{region.type === 'calendar'}}" class="days-card month{{region.skin}}">
+        <view class="flex controls">
+          <button bindtap="move" class="prev" data-by="-1" aria-label="上个月"><view class="chevron"/></button>
+          <picker mode="date" fields="month" value="{{selected}}" start="1901-01" end="2100-12" bindchange="month">{{heading}}</picker>
+          <button bindtap="move" data-by="1" aria-label="下个月"><view class="chevron"/></button>
+          <button class="link" bindtap="now">{{region.today}}</button>
+        </view>
+        <view class="grid" bindtouchstart="start" bindtouchend="end">
+          <view wx:for="{{week}}" wx:key="*this" class="weekday">{{item}}</view>
+          <button wx:for="{{grid}}" wx:key="date" class="day {{item.outside?'outside':''}} {{item.date===today?'now':''}} {{item.date===selected?'selected':''}}" data-date="{{item.date}}" bindtap="pick">
+            <view>{{item.day}}</view><view class="lunar">{{item.lunar}}</view><view wx:if="{{item.marked}}" class="dot"/>
+          </button>
+        </view>
+      </view>
+      <view wx:if="{{region.type === 'records'}}" class="month-records{{region.skin}}">
+        <view class="line">{{label}} · {{rows.length}}<button wx:if="{{single}}" class="link" bindtap="all">查看整月</button></view>
+        <template wx:if="{{rows.length}}" is="rows" data="{{rows}}"/>
+        <view wx:else class="days-empty">{{single?'当天':'本月'}}还没有记录</view>
+      </view>
+      <template wx:if="{{region.type === 'actions'}}" is="add" data="{{region,add:region.add}}"/>
+    </block>
+    <template is="reminders" wx:if="{{sheet==='reminder'}}" data="{{reminderTitle,reminderItem,isMile,isYear,enabled,options,count,plans,ruleHint,customDays,busy,channel}}"/>
+    <template wx:if="{{sheet==='channel'}}" is="channel" data="{{channel,busy}}"/>
+  </block>
+</view>

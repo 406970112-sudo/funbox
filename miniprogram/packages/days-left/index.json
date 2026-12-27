@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "你的功能盒",
+  "navigationBarTextStyle": "black",
+  "navigationBarBackgroundColor": "#f5f7fa",
+  "backgroundColor": "#f5f7fa",
+  "enablePullDownRefresh": true
+}

@@ -207,13 +207,46 @@ test("推送连接中断时切换触发静默复查，重连后重新确认，�
   assert.equal(a.panels[1].data.featureEntries.notebook, "hidden");
   t.mock.timers.tick(1000);
   a.sockets[1].send({ type: "ready" });
+  assert.equal(a.panels[0].data.featureEntries.mahjong, "visible");
+  await a.reply([notebook]);
   assert.equal(a.panels[0].data.featureEntries.mahjong, "hidden");
-  await a.reply();
   assert.equal(a.panels[0].data.featureEntries.notebook, "visible");
   events.network(false);
   a.select(2);
   assert.equal(a.panels[2].data.hasRecordEntries, false);
   assert.equal(a.checks().length, 3);
+});
+
+test("还有几天只在登录并获准的发现页加载摘要，单独关闭发现后清除卡片和搜索但保留最近使用", async t => {
+  const a = mount(t);
+  const days = { ...notebook, id: "days-left", visiblePlacements: ["discover", "recent"] };
+  const previews = () => a.requests.filter(r => r.url.endsWith("/days-left?preview=1"));
+  await a.reply([days]);
+  a.select(1);
+  const panel = a.panels[1];
+  assert.equal(previews().length, 0);
+  saveSession({ accessToken: "days", user: { id: "days" } });
+  assert.equal(previews().length, 0);
+  await a.reply([days]);
+  require("../utils/discover-entries").recordRecentTool("daysLeft");
+  assert.equal(previews().length, 1);
+  previews()[0].success({ statusCode: 200, data: { records: [{ date: "2027-06-18", title: "妈妈生日" }] } });
+  await tick();
+  assert.equal(panel.data.daysCard.title, "妈妈生日");
+  a.select(0);
+  assert.equal(panel.data.daysCard, null);
+  a.select(1);
+  assert.equal(previews().length, 1);
+  panel.onSearchInput({ detail: { value: "农历" } });
+  assert.equal(panel.data.searchResults[0].id, "daysLeft");
+  a.change("days-left");
+  assert.equal(panel.data.daysCard, null);
+  assert.equal(panel.data.searchResults.length, 0);
+  await a.reply([{ ...days, visiblePlacements: ["recent"] }]);
+  assert.equal(panel.data.recentTools[0].id, "daysLeft");
+  assert.equal(panel.data.toolGroups.life, false);
+  assert.equal(previews().length, 1);
+  clearSession();
 });
 
 test("首页和发现连续切换共用刚更新的公共日历，不延迟后台关闭节假日入口", async t => {

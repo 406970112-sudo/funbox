@@ -10,13 +10,14 @@ const {
   QUICK_SEARCH_HINTS,
   TOOL_CATALOG,
 } = require("../../utils/discover-entries");
+const { syncDaysPreview } = require("../../utils/days-left-preview");
 const { motionClass } = require("../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry, getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
 const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 const GROUPS = [
-  { id: "life", title: "生活查询", tools: ["holidays"] },
+  { id: "life", title: "生活查询", tools: ["holidays", "daysLeft"] },
   { id: "notes", title: "记录工具", tools: ["notebook", "giftLedger"] },
   { id: "fun", title: "趣味娱乐", tools: ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "cinema", "shorts", "threeCard", "holdem", "sichuan", "sangong"] },
 ];
@@ -60,6 +61,8 @@ function buildToolGroups(entries) {
 function buildInitialDiscoverData() {
   return {
     holidayCard: null,
+    daysCard: null,
+    pairedDates: false,
     motionClass: "",
     entryState: "loading",
     activeCategory: "all",
@@ -100,7 +103,7 @@ Component({
 
     renderThemePreview() {
       const { entries, entryState } = getFeatureEntriesSnapshot("discover");
-      patchData(this, { featureEntries: entries, toolGroups: buildToolGroups(entries), entryState, motionClass: motionClass() });
+      patchData(this, { featureEntries: entries, pairedDates: listed("daysLeft", entries), toolGroups: buildToolGroups(entries), entryState, motionClass: motionClass() });
       this.syncRecentTools(getFeatureEntriesSnapshot("recent").entries);
     },
 
@@ -114,6 +117,7 @@ Component({
         this.retryEntries();
       } else {
         this.syncHolidayCard(this.data.featureEntries);
+        syncDaysPreview(this, this.data.featureEntries.daysLeft === "visible" && this._entryToken);
         this.syncRecentTools(this.data.recentFeatureEntries);
       }
     },
@@ -137,11 +141,12 @@ Component({
       this._stopFeatureEntries = [
         watchFeatureEntries("discover", (featureEntries, source, entryState = "ready") => {
           this.syncHolidayCard(featureEntries);
+          syncDaysPreview(this, entryState === "ready" && featureEntries.daysLeft === "visible" && getAccessToken());
           const searchResults = this.data.searchQuery
             ? (typeof searchTools === "function" ? searchTools(this.data.searchQuery, featureEntries) : [])
             : [];
           const searchHints = (QUICK_SEARCH_HINTS || []).filter(hint => searchTools(hint, featureEntries).length);
-          patchData(this, { featureEntries, toolGroups: buildToolGroups(featureEntries), entryState, searchResults, searchHints });
+          patchData(this, { featureEntries, pairedDates: listed("daysLeft", featureEntries), toolGroups: buildToolGroups(featureEntries), entryState, searchResults, searchHints });
         }, { tab: true }),
         watchFeatureEntries("recent", entries => this.syncRecentTools(entries), { tab: true }),
       ];
@@ -150,6 +155,7 @@ Component({
     onHide({ tabSwitch = false } = {}) {
       this.dismissSearchFocus();
       this.stopHolidayCard();
+      syncDaysPreview(this, null);
       if (!tabSwitch) this.onPageHidden();
     },
 
@@ -171,6 +177,7 @@ Component({
     },
 
     stopFeatureEntries() {
+      syncDaysPreview(this, null);
       for (const stop of this._stopFeatureEntries || []) stop();
       this._stopFeatureEntries = null;
       this._entryToken = null;
@@ -253,6 +260,7 @@ Component({
     openMedia(event) { this.openTool(event.currentTarget.dataset.id); },
 
     openHolidays() { this.openTool("holidays"); },
+    openDaysLeft() { this.openTool("daysLeft"); },
 
     openGiftLedger() { this.openTool("giftLedger"); },
 

@@ -37,7 +37,7 @@ function decode(key, body, saved) {
   return { spec: valid.spec, contract: valid.contract, revision: body.revision, cover };
 }
 
-function createRuntime(host, key, placement, { reset, load, expired, onClear, inGame, resume }) {
+function createRuntime(host, key, placement, { reset, load, expired, onClear, sessionState, resume }) {
   const sections = usesSections(key);
   const entry = catalog[key];
   const base = "/miniprogram/templates/" + key;
@@ -51,7 +51,7 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, in
   }
   const admitted = () => !!visible && !!current && current() && (sections ? host.data.tplReady : host.data.templateReady);
   const live = () => !linking && admitted();
-  const playing = () => inGame && live() && owner === getAccessToken() && inGame();
+  const session = () => live() && owner === getAccessToken() && sessionState?.();
   let blocked;
   function clear(status) {
     blocked = null;
@@ -88,7 +88,10 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, in
   const gate = createTemplatePage({
     pageKey: key, placement, clear,
     defer(status) {
-      if (!["failed", "hidden", "maintenance"].includes(status) || !playing() || audienceDenied(owner, entry.feature)) return false;
+      const state = session();
+      if (!state || !["failed", "hidden", "maintenance"].includes(status)) return false;
+      if (state === "waiting" && status !== "failed") return false;
+      if (audienceDenied(owner, gate.entry.id)) return false;
       // The existing seat can finish and settle. Never grant another round
       // or carry the exception to a new page, account or first admission.
       blocked = status;
@@ -151,9 +154,15 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, in
       return load();
     },
   });
-  function refresh() {
+  function refresh({ reconnected = false } = {}) {
+    if (!visible || pendingHome || entryEvents.isOffline()) return;
+    if (reconnected) {
+      // An unfinished admission must start over with the new connection.
+      if (!live()) return open();
+      if (session()) blocked = "rechecking";
+    }
     if (linking) return linking;
-    if (visible && !pendingHome && !entryEvents.isOffline()) return gate.refresh();
+    return gate.refresh();
   }
   function guestGameLogin() {
     if (linking) return linking;
@@ -193,14 +202,16 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, in
   }
   return {
     live,
+    entryBlocked: () => !!blocked,
     canStartGame() {
       if (!live()) return false;
       if (!blocked) return true;
-      wx.showToast?.({ title: messages[blocked] + "，暂不能开新局", icon: "none" });
+      const title = blocked === "rechecking" ? "正在同步，请稍候" : messages[blocked] + "，暂不能开新局";
+      wx.showToast?.({ title, icon: "none" });
       return false;
     },
     finishGameSession() {
-      if (blocked && live() && !playing()) gate.revoke(blocked);
+      if (blocked && blocked !== "rechecking" && live() && session() !== "playing") gate.revoke(blocked);
     },
     async items(extra = "") {
       if (!live()) return;
@@ -236,26 +247,34 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, in
             if (!current && !getAccessToken()) return;
             if (owner) return gate.revoke("account-changed");
           }
-          if (!accountChanged && playing()) {
-            blocked = "failed";
+          if (!accountChanged && session()) {
+            blocked = disconnected ? "failed" : "rechecking";
             if (!disconnected) return refresh;
             return;
           }
           gate.revoke(disconnected ? "failed" : "rechecking");
           if (!disconnected) return () => { if (visible && !pendingHome) open(); };
         }, refresh);
-        if (!stopSnapshot && gate.entry?.id) stopSnapshot = onFeatureSnapshot((token, source) => {
+        if (!stopSnapshot && gate.entry?.id) stopSnapshot = onFeatureSnapshot((token, source, error) => {
           if (!visible || !current || !current()) return;
+          // The invalidation removed the old policy locally. Wait for the
+          // server's decision before treating a missing entry as a closure.
+          if (source === "invalidated" && session()) return;
+          if (source === "failed" && !error?.isNetworkError && session() === "waiting") {
+            return gate.revoke(denial(error || {}) || "load-failed");
+          }
           const status = source === "expired" ? "expired" : validateConfirmedEntry(token, gate.entry);
           if (status !== "visible") gate.revoke(status);
           else blocked = null;
         });
       }
-      if (playing() && error?.statusCode !== 401 && error?.code !== "unauthorized") {
+      const state = session();
+      if (state && error?.statusCode !== 401 && error?.code !== "unauthorized") {
         if (returning) {
-          blocked = "failed";
+          blocked = entryEvents.isOffline() ? "failed" : "rechecking";
           resume();
         } else if (error?.code === "mini_feature_restricted" || error?.code === "mini_feature_maintenance") {
+          if (state === "waiting") return gate.revoke(denial(error));
           blocked = denial(error);
           wx.showToast?.({ title: messages[blocked], icon: "none" });
         }
@@ -267,7 +286,7 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, in
       unsubscribe?.();
       stopSnapshot?.();
       unsubscribe = stopSnapshot = null;
-      gate.hide(!host._tplDisposed && playing());
+      gate.hide(!host._tplDisposed && !!session());
       visible = false;
     },
     refresh,

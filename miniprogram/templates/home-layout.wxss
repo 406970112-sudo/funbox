@@ -5,6 +5,55 @@
   height: 1em;
   filter: drop-shadow(0 3rpx 3rpx rgba(40,60,100,.2));
 }
+/* 日期始终在插画上层，加载中和解码失败时只替换台历底图。 */
+.home-art--holidays {
+  position: relative;
+  pointer-events: none;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.home-calendar-face { display: block; width: 100%; height: 100%; }
+.home-calendar-placeholder {
+  position: relative;
+  left: 7%;
+  top: 12%;
+  width: 86%;
+  height: 79%;
+  border-radius: 18%;
+  background: linear-gradient(#ff6b44, #d93415 29%, #fff3dc 30%, #fffdfa 88%, #efdbc0);
+  box-shadow: 0 .055em 0 .014em #1850d2;
+}
+.home-calendar-placeholder::before, .home-calendar-placeholder::after {
+  content: "";
+  position: absolute;
+  top: -11%;
+  left: 15%;
+  width: 10%;
+  height: 26%;
+  border-radius: 1em;
+  background: linear-gradient(90deg, #ffae00, #ffdf62, #f79a00);
+  box-shadow: 0 .02em .035em rgba(96, 32, 0, .55);
+}
+.home-calendar-placeholder::after { left: 75%; }
+.home-calendar-month, .home-calendar-day {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform: translateY(-50%);
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.home-calendar-month { top: 24%; font-size: .192em; color: #fff; text-shadow: 0 .05em .09em rgba(131,35,19,.34); }
+.home-calendar-long { transform: translateY(-50%) scaleX(.85); }
+.home-calendar-day {
+  top: 59%;
+  font-size: .397em;
+  font-weight: 900;
+  letter-spacing: -.04em;
+  color: #1844bc;
+  text-shadow: 0 .036em #102c87, 0 .055em .054em rgba(71,50,22,.25);
+}
 .home-art-mark, .home-box {
   position: relative;
   width: 1em;

@@ -1,7 +1,7 @@
 // A socket carries invalidations only. It never grants access or supplies a layout.
 const { API_BASE_URL } = require("../config/index");
 const { onSessionChange } = require("./auth");
-const { invalidateFeatureEntries, refreshActiveEntries } = require("./feature-entries");
+const { discardPendingChecks, hasActiveEntryWatchers, invalidateFeatureEntries, refreshActiveEntries } = require("./feature-entries");
 const { cancelPending } = require("./page-entry");
 const listeners = new Map();
 let foreground = false, socket, retry, poll, backoff, connectedBefore, offline, stopSession;
@@ -9,15 +9,24 @@ let socketReady = false;
 
 function listen(listener, refresh) {
   listeners.set(listener, refresh);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    // The next page may already have prefetched its own admission. Release
+    // only the shared /features request when its last consumer leaves.
+    if (!listeners.size && !hasActiveEntryWatchers()) discardPendingChecks({ keepNavigation: true });
+  };
 }
 
 // Start all live checks in the same turn, so cards, the add-guide panel and
 // the active feature can share one /features request.
-function refreshVisible() {
+function refreshVisible({ reconnected = false } = {}) {
   if (!foreground || offline) return;
+  if (reconnected) {
+    cancelPending();
+    discardPendingChecks();
+  }
   refreshActiveEntries();
-  for (const refresh of listeners.values()) refresh();
+  for (const refresh of listeners.values()) refresh({ reconnected });
 }
 
 // While push delivery is unavailable, a tab switch still checks for changes
@@ -72,8 +81,8 @@ function connect() {
       if (message?.type === "ready") {
         socketReady = true;
         backoff = 1000;
-        // Reconcile any invalidation lost while the socket was disconnected.
-        if (connectedBefore) invalidate();
+        // Reconnecting may have missed a change, but does not itself revoke access.
+        if (connectedBefore) refreshVisible({ reconnected: true });
         connectedBefore = true;
       } else if (message?.type === "features-changed") {
         if (message.featureId === "home-layout") refreshActiveEntries({ layoutChanged: true });
@@ -100,13 +109,17 @@ function hide() {
   clearInterval(poll);
   disconnect();
   cancelPending();
+  // Never let a request from the last foreground visit unlock a returning room.
+  discardPendingChecks();
 }
 
 function network(online) {
   if (!foreground) return;
+  const wasOffline = offline;
   offline = !online;
   disconnect();
-  invalidate();
+  if (online && !wasOffline) refreshVisible({ reconnected: true });
+  else invalidate();
   if (online) { connectedBefore = false; connect(); }
 }
 

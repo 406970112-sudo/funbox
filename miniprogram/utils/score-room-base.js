@@ -504,7 +504,8 @@ module.exports = {
   },
 
   writesPaused() {
-    return this.data.offline || this.data.networkSyncing || this.pageActive === false || this.pageVisible === false;
+    return this.data.offline || this.data.networkSyncing || this.pageActive === false || this.pageVisible === false ||
+      this._tplRuntime?.entryBlocked?.() === true;
   },
 
   retryNetworkSync() {

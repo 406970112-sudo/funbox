@@ -1,0 +1,15 @@
+@import "./shared.wxss";
+@import "./hero.wxss";
+.detail-hero { margin:25rpx 0 23rpx; }
+.days .next { margin:0 0 21rpx; padding:26rpx; gap:16rpx; background:#e1edff; color:#285ccf; font-size:27rpx; border-radius:25rpx; width:100%; }
+.detail-fields .dl-art { transform:scale(.78); margin:-8rpx 3rpx -8rpx 0; }
+.history>.sub { padding:5rpx 4rpx 16rpx; }
+.days .actions button.centered { height:77rpx; width:100%; font-size:27rpx; margin:0 auto; }
+.days .secondary { color:var(--muted); }
+.days .actions .primary { flex:1.55; }
+.days .relations { grid-template-columns:repeat(5,1fr); }
+.wish { position:relative; padding:40rpx; background:linear-gradient(135deg,#fff6ed,#ffe1e8); border-radius:26rpx; color:#93465b; font-size:26rpx; }
+.wish .festive-art { transform:scale(.46); top:-76rpx; right:-60rpx; }
+.recipient { font-weight:650; font-size:39rpx; max-width:430rpx; overflow-wrap:anywhere; line-height:1.55; color:#793346; }
+.wish .letter { width:100%; color:#563844; line-height:1.75; margin:40rpx 0; min-height:170rpx; }
+.poster { position:fixed; left:-1600px; top:0; width:320px; height:320px; pointer-events:none; }

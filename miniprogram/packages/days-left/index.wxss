@@ -1,0 +1,21 @@
+@import "./shared.wxss";
+@import "./hero.wxss";
+.topline { height:93rpx; font-size:26rpx; color:#526782; gap:29rpx; }
+.topline button { gap:10rpx; min-height:78rpx; }
+.badge { border-radius:20rpx; color:white; background:#e94566; padding:0 9rpx; font-size:21rpx; }
+.feature swiper { height:410rpx; border-radius:34rpx; }
+.feature { margin-bottom:24rpx; }
+.dots { display:flex; gap:9rpx; align-items:center; justify-content:center; height:43rpx; margin-bottom:-18rpx; color:var(--muted); font-size:23rpx; }
+.dots view { width:10rpx; height:10rpx; background:#c9d4e9; border-radius:12rpx; }
+.dots .active { background:var(--blue); width:30rpx; }
+.section-title { font-weight:650; font-size:36rpx; height:81rpx; }
+.days .filter { color:#61728d; font-size:27rpx; gap:15rpx; font-weight:450; min-height:78rpx; }
+.days .filter.link { color:var(--blue); }
+.filter-icon { width:28rpx; height:21rpx; border-top:3rpx solid; position:relative; }
+.filter-icon::before,.filter-icon::after { content:""; position:absolute; width:20rpx; height:3rpx; background:currentColor; left:4rpx; top:6rpx; }
+.filter-icon::after { width:10rpx; top:15rpx; left:9rpx; }
+.group { color:var(--muted); font-weight:550; font-size:26rpx; padding:6rpx 0 15rpx 3rpx; }
+.days .search { height:82rpx; border-radius:18rpx; margin-bottom:30rpx; background:#f3f6fb; padding:0 20rpx; }
+.welcome { width:300rpx; height:300rpx; margin:-40rpx auto 18rpx; position:relative; }
+.days-empty .row-title { color:var(--ink); }
+.days .line .notice { text-align:left; }

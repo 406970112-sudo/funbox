@@ -1,0 +1,92 @@
+<import src="/templates/template-state.wxml"/>
+<import src="./shared.wxml"/>
+<import src="./art.wxml"/>
+<import src="./reminders.wxml"/>
+<page-meta page-style="{{sheet?'overflow:hidden':''}}"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
+<view wx:if="{{tplReady && tpl}}" class="days">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" src="{{tpl.cover}}" mode="aspectFill"/>
+  <template wx:if="{{!ready || missing}}" is="status" data="{{missing,error}}"/>
+  <block wx:else>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card{{region.skin}}">{{region.text}}</view>
+      <view wx:if="{{region.type === 'types'}}" class="days-card type-grid{{region.skin}}">
+        <button wx:for="{{strip}}" wx:key="*this" bindtap="category" data-type="{{item}}" class="{{item===f.type?'active':''}}">
+          <template is="art" data="{{type:item}}"/><view>{{types[item]}}</view>
+        </button>
+        <button bindtap="more"><view class="more">•••</view>更多</button>
+      </view>
+      <view wx:if="{{region.type === 'fields'}}" class="days-card{{region.skin}}">
+        <label class="line">{{birth?'姓名':'名称'}}<input class="grow" maxlength="46" placeholder="{{birth?region.placeholder:placeholder}}" value="{{f.title}}" data-field="title" bindinput="input"/></label>
+        <view class="line" wx:if="{{personal}}">历法
+          <view class="segment flex">
+            <button bindtap="basis" data-lunar="{{true}}" class="{{f.lunar?'active':''}}">农历</button>
+            <button bindtap="basis" data-lunar="{{false}}" class="{{f.lunar?'':'active'}}">公历</button>
+          </view>
+        </view>
+        <button wx:if="{{personal}}" class="line" bindtap="dateSheet">{{label}}<text class="grow">{{baseText}}</text><view class="chevron"/></button>
+        <picker wx:else mode="date" value="{{shown}}" start="1901-01-01" end="{{up?today:'2100-12-31'}}" bindchange="simpleDate"><view class="line">{{label}}<text class="grow">{{baseText}}</text><view class="chevron"/></view></picker>
+        <button wx:if="{{birth}}" class="line" bindtap="dateSheet" data-year="{{true}}">出生年份<text class="grow {{!f.known?'muted':''}}">{{f.known?year+'年':'选填'}}</text><view class="chevron"/></button>
+        <view wx:if="{{f.type==='life'}}" class="line">使用期限
+          <input class="grow" value="{{f.period}}" type="number" maxlength="4" data-field="period" bindinput="input"/>
+          <picker range="{{units}}" value="{{f.unit==='month'?1:0}}" bindchange="durationUnit"><view class="flex link">{{units[f.unit==='month'?1:0]}}<view class="chevron"/></view></picker>
+        </view>
+        <picker wx:if="{{!birth && !up && f.type!=='life'}}" range="{{repeatLabels}}" value="{{repeatIndex}}" bindchange="repeat"><view class="line">重复<text class="grow">{{repeatTitle}}</text><view class="chevron"/></view></picker>
+        <view class="estimate">
+          <view class="flex">{{estimate.title}}<text class="link">{{estimate.counter}}</text></view>
+          <view wx:if="{{estimate.date}}" class="sub flex">{{estimate.date}}<button class="flex link" wx:if="{{yearly}}" bindtap="dates">查看历年日期<view class="chevron"/></button></view>
+          <view class="sub" wx:if="{{estimate.hint}}">{{estimate.hint}}</view>
+        </view>
+      </view>
+      <view wx:if="{{region.type === 'reminders' && !f.done}}" class="days-card{{region.skin}}">
+        <view class="line" wx:if="{{yearly}}">每年提醒<switch class="field-switch" color="#2d5bff" checked="{{!!f.offsets.length}}" bindchange="enable"/></view>
+        <button wx:if="{{!yearly || f.offsets.length}}" bindtap="openReminder" class="line">{{up?'纪念日提醒':yearly?'提醒日期':'提醒'}}<text class="grow">{{summary}}</text><view class="chevron"/></button>
+        <picker wx:if="{{yearly && f.offsets.length}}" mode="time" value="{{f.time}}" bindchange="time"><view class="line">提醒时间<text class="grow">{{f.time}}</text><view class="chevron"/></view></picker>
+        <button wx:if="{{f.offsets.length || f.milestones.length}}" bindtap="channelSettings" class="line">微信提醒<text class="grow">{{channel.enabled?channel.label:'仅站内提醒'}}</text><view class="chevron"/></button>
+      </view>
+      <view wx:if="{{region.type === 'extra'}}" class="days-card{{region.skin}}">
+        <picker wx:if="{{birth}}" range="{{relations}}" value="{{relationIndex}}" bindchange="relation"><view class="line">关系<text class="grow {{!f.relation?'muted':''}}">{{f.relation || '选填'}}</text><view class="chevron"/></view></picker>
+        <picker wx:if="{{birth}}" range="{{repeatLabels}}" value="{{repeatIndex}}" bindchange="repeat"><view class="line">重复<text class="grow">{{repeatTitle}}</text><view class="chevron"/></view></picker>
+        <view class="line" wx:if="{{!f.done}}">首页置顶<switch color="#2d5bff" class="field-switch" checked="{{f.pinned}}" bindchange="pin"/></view>
+        <label class="line">备注<input class="grow" maxlength="300" placeholder="选填" value="{{f.note}}" data-field="note" bindinput="input"/></label>
+      </view>
+      <view wx:if="{{region.type === 'actions'}}" class="dock{{region.skin}}">
+        <button class="primary" hover-class="fb-tap-btn" loading="{{busy}}" disabled="{{busy || !canSave}}" bindtap="save">{{editing?region.editSave:region.save+(birth?'生日':up?'正数日':'')}}</button>
+      </view>
+    </block>
+    <block wx:if="{{sheet==='types' || sheet==='date'}}">
+      <view class="shade" bindtap="closeSheet" catchtouchmove="noop"/>
+      <view class="sheet">
+        <view class="sheet-title">{{sheet==='types'?'选择日子类型':(f.lunar?'农历':'公历')+label}}<button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+        <view wx:if="{{sheet==='types'}}" class="type-grid all">
+          <button wx:for="{{types}}" wx:key="*this" bindtap="category" data-type="{{index}}" class="{{index===f.type?'active':''}}">
+            <template is="art" data="{{type:index}}"/><view>{{item}}</view>
+          </button>
+        </view>
+        <block wx:else>
+          <view class="sheet-body">
+            <view class="flex picker-head" wx:if="{{full}}">
+              <button bindtap="changeYear" data-shift="-10">前十年</button>
+              <button wx:if="{{birth}}" class="link" bindtap="changeYear">只记月日</button>
+              <button bindtap="changeYear" data-shift="10">后十年</button>
+            </view>
+            <picker-view class="wheels" indicator-style="height:48px" value="{{values}}" bindchange="scrollDate">
+              <picker-view-column wx:if="{{full}}"><view wx:for="{{years}}" wx:key="*this">{{item}}年</view></picker-view-column>
+              <picker-view-column><view wx:for="{{months}}" wx:key="*this">{{item}}</view></picker-view-column>
+              <picker-view-column><view wx:for="{{days}}" wx:key="*this">{{item}}</view></picker-view-column>
+            </picker-view>
+            <view wx:if="{{!full}}" class="flex picker-head">
+              <button class="{{leap?'link':''}}" bindtap="toggleLeap" wx:if="{{f.lunar}}">{{leap?'☑':'☐'}} 闰月</button>
+              <button class="link" bindtap="changeYear">填写出生年份</button>
+            </view>
+            <view class="comparison {{invalid?'danger':''}}">{{comparison}}</view>
+          </view>
+          <view class="sheet-foot"><button class="primary" bindtap="applyDate" disabled="{{invalid}}">确定</button></view>
+        </block>
+      </view>
+    </block>
+    <template wx:if="{{sheet==='dates'}}" is="dates" data="{{yearsPreview,annualTitle,ruleHint}}"/>
+    <template is="reminders" wx:if="{{sheet==='reminder'}}" data="{{reminderTitle,reminderItem,isMile,isYear,enabled,options,count,plans,ruleHint,customDays,busy,channel}}"/>
+    <template wx:if="{{sheet==='channel'}}" is="channel" data="{{channel,busy}}"/>
+  </block>
+</view>

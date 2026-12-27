@@ -298,6 +298,56 @@ test("德州重进同桌只标记离线新增的他人消息，换桌次后重�
   assert.equal(next.data.chatUnread, 1);
   assert.deepEqual(next.data.chatRows.map(m => m.text), ["新桌"]);
 });
+test("候场复核期间不重发准备，允许后沿用原请求编号", async t => {
+  const { page } = mount(t);
+  const lobby = { ...room(2, 1), phase: "waiting", hand: null, lobbyId: 21 };
+  lobby.members[1].ready = false;
+  page.receive(lobby);
+  const sent = [];
+  page.api.send = async cmd => {
+    sent.push(cmd);
+    if (sent.length === 1) throw { isNetworkError: true };
+    return { ...lobby, version: 13 };
+  };
+  await page.send("ready", { yes: true });
+  let blocked = true;
+  page._tplRuntime = { live: () => true, entryBlocked: () => blocked };
+  page.canStartGame = () => !blocked;
+  page.retryAt = Date.now() - 1;
+  await page.tick();
+  await page.retry();
+  assert.equal(sent.length, 1);
+  assert.equal(page.data.retryWrite, true);
+  blocked = false;
+  await page.retry();
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1], sent[0]);
+});
+
+test("德州候场返回前台先同步，已生效的准备不再重发", async t => {
+  const { page } = mount(t);
+  const lobby = { ...room(2, 1), phase: "waiting", hand: null, lobbyId: 21 };
+  const ready = { ...lobby, version: 13, members: structuredClone(lobby.members) };
+  lobby.members[1].ready = false;
+  page.receive(lobby);
+  page.pending = { action: "ready", yes: true, roomId: lobby.roomId, version: 12, lobbyId: 21, requestId: "ready-1" };
+  page.onHide();
+  let blocked = true;
+  page._tplRuntime = { live: () => true, entryBlocked: () => blocked };
+  page.canStartGame = () => !blocked;
+  const sent = [];
+  wx.request = req => {
+    if (req.url.includes("/holdem?")) sent.push(req.data.action);
+    req.success({ statusCode: 200, data: ready });
+  };
+  await page.onShow();
+  blocked = false;
+  await page.tick();
+  assert.deepEqual(sent, ["sync"]);
+  assert.equal(page.pending, null);
+  assert.equal(page.room.members[1].ready, true);
+});
+
 test("本手结果发起下一手断网，原按钮可用同一请求重试，重复点击只发一次", async t => {
   const { page } = mount(t);
   const r = handEnd();

@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-66 条路由中，首页、发现和我的三个底部导航页保持原生。其余 63 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+70 条路由中，首页、发现和我的三个底部导航页保持原生。其余 67 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -35,6 +35,15 @@
 | `pages/score/mahjong-handover/index` | [`score.handover`](../../backend/internal/miniadmin/pilots/score.handover.json) | 接手邀请。只复用提示样式 | 邀请凭证、参与者切换、过期处理与重定向 |
 | `pages/score/poker/index` | [`score.poker`](../../backend/internal/miniadmin/pilots/score.poker.json) | 炸金花创建。说明、预设卡和字段组 | 规则值、参数构造、扫码、校验和建房 |
 | `pages/score/poker-room/index` | [`score.pokerRoom`](../../backend/internal/miniadmin/pilots/score.pokerRoom.json) | 炸金花房间。复用结果展示组件 | 动态座位、轮次、同步、撤销和结算状态 |
+
+## 还有几天分包
+
+| 完整路由 | 模板标识 | 页面与区块 | 继续由本地代码或服务端负责 |
+|---|---|---|---|
+| `packages/days-left/index` | [`days.index`](../../backend/internal/miniadmin/pilots/days.index.json) | 概览。置顶日子、列表和筛选 | 记录同步、排序、日期换算和订阅消息跳转 |
+| `packages/days-left/editor` | [`days.editor`](../../backend/internal/miniadmin/pilots/days.editor.json) | 新建与编辑。类型、日期、提醒和更多设置 | 农历与公历校验、年度重复、授权和保存 |
+| `packages/days-left/detail` | [`days.detail`](../../backend/internal/miniadmin/pilots/days.detail.json) | 详情。天数、字段、处理记录和操作 | 查找记录、订阅提醒与状态更新 |
+| `packages/days-left/calendar` | [`days.calendar`](../../backend/internal/miniadmin/pilots/days.calendar.json) | 日历。月份、每日记录与操作 | 月份切换、日期计算与筛选 |
 
 ## 人情簿分包
 

@@ -99,7 +99,6 @@
 .theme-new-year .category-seg-active,
 .theme-new-year .holiday-banner-num,
 .theme-new-year .holiday-banner-unit { color: #ce261d; }
-.theme-new-year .holiday-mini-month,
 .theme-new-year .footer-dot { background: #d63220; }
 .theme-new-year .section-title::after,
 .theme-new-year .group-title::after {

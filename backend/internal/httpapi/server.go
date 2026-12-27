@@ -39,6 +39,7 @@ import (
 	"my-first-expo-app/backend/internal/marketradar"
 	"my-first-expo-app/backend/internal/membership"
 	"my-first-expo-app/backend/internal/meme"
+	"my-first-expo-app/backend/internal/minidays"
 	"my-first-expo-app/backend/internal/moments"
 	"my-first-expo-app/backend/internal/news"
 	"my-first-expo-app/backend/internal/notebook"
@@ -67,6 +68,8 @@ import (
 
 type Server struct {
 	giftLedger                *giftledger.Store
+	miniDays                  *minidays.Store
+	daysTemplate              *daysLeftTemplate
 	memeService               *meme.Service
 	memeContext               context.Context
 	memeMediaRateLimiter      *RateLimiter
@@ -768,6 +771,10 @@ func newServer(
 	if giftErr != nil && cfg.Database.Path != "" {
 		log.Printf("open gift ledger: %v", giftErr)
 	}
+	miniDays, miniDaysErr := minidays.OpenStore(cfg.Database.Path)
+	if miniDaysErr != nil && cfg.Database.Path != "" {
+		log.Printf("open mini days: %v", miniDaysErr)
+	}
 	var notebookService *notebook.Service
 	notebookStore, notebookErr := notebook.OpenStore(cfg.Database.Path)
 	if notebookErr != nil {
@@ -785,6 +792,7 @@ func newServer(
 	}
 	api := &Server{
 		giftLedger:                giftStore,
+		miniDays:                  miniDays,
 		memeService:               memeService,
 		memeMediaRateLimiter:      NewRateLimiter(time.Minute, 360),
 		accessStore:               accessStore,
@@ -884,6 +892,7 @@ func newServer(
 	registerDiaryRoutes(mux, api)
 	registerNotebookRoutes(mux, api)
 	registerGiftLedgerRoutes(mux, api)
+	registerMiniDaysRoutes(mux, api)
 	registerCoolingRoutes(mux, api)
 	registerHomeConsumablesRoutes(mux, api)
 	registerDaysLeftRoutes(mux, api)
@@ -1002,6 +1011,18 @@ func newServer(
 	}
 	if giftStore != nil {
 		server.RegisterOnShutdown(func() { _ = giftStore.Close() })
+	}
+	if miniDays != nil {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			miniDays.Run(monitorContext, api.allowDaysLeftReminder, api.sendDaysLeftNotice)
+		}()
+		server.RegisterOnShutdown(func() {
+			monitorCancel()
+			<-done
+			_ = miniDays.Close()
+		})
 	}
 	if notebookService != nil {
 		server.RegisterOnShutdown(func() {

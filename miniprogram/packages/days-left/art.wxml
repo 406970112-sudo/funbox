@@ -1,0 +1,19 @@
+<template name="art">
+  <view aria-hidden="true" class="dl-art art-{{type}}"><view/><view/><view/><view/><view/><view/></view>
+</template>
+<template name="cake">
+<view class="festive-art" aria-hidden="true">
+  <view class="fbf-balloon fbf-side"></view><view class="fbf-balloon fbf-high"></view>
+  <view class="fbf-shadow"></view><view class="fbf-saucer"></view>
+  <view class="fbf-sponge"></view>
+  <view class="fbf-pearl" style="left:54rpx;top:200rpx;transform:rotate(-8deg) scale(0.8)"></view><view class="fbf-pearl" style="left:66rpx;top:212rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:83rpx;top:218rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:102rpx;top:223rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:121rpx;top:225rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:140rpx;top:226rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:159rpx;top:225rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:178rpx;top:223rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:197rpx;top:218rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:214rpx;top:212rpx;transform:rotate(0deg) scale(1)"></view><view class="fbf-pearl" style="left:226rpx;top:200rpx;transform:rotate(8deg) scale(0.8)"></view>
+  <view class="fbf-icing">
+    <view style="left:1rpx;top:25rpx;height:22rpx"></view><view style="left:23rpx;top:42rpx;height:35rpx"></view><view style="left:51rpx;top:48rpx;height:24rpx"></view><view style="left:79rpx;top:48rpx;height:42rpx"></view><view style="left:107rpx;top:47rpx;height:28rpx"></view><view style="left:135rpx;top:46rpx;height:35rpx"></view><view style="left:163rpx;top:40rpx;height:25rpx"></view><view style="left:185rpx;top:22rpx;height:31rpx"></view>
+  </view>
+  <view class="fbf-wax fbf-left"></view><view class="fbf-wax fbf-right"></view><view class="fbf-wax fbf-mid"></view>
+  <view class="fbf-puff" style="left:60rpx;top:113rpx;transform:rotate(-10deg) scale(0.76)"></view><view class="fbf-puff" style="left:100rpx;top:124rpx;transform:rotate(-8deg) scale(0.94)"></view><view class="fbf-puff" style="left:167rpx;top:124rpx;transform:rotate(10deg) scale(0.94)"></view><view class="fbf-puff" style="left:207rpx;top:113rpx;transform:rotate(12deg) scale(0.76)"></view>
+  <view class="fbf-fruit" style="left:76rpx;top:91rpx;transform:rotate(-16deg) scale(0.92)"></view><view class="fbf-fruit" style="left:181rpx;top:92rpx;transform:rotate(15deg) scale(0.92)"></view><view class="fbf-fruit" style="left:128rpx;top:107rpx;transform:rotate(7deg) scale(1.12)"></view>
+  <view class="fbf-star" style="left:12rpx;top:132rpx;transform:rotate(-9deg) scale(0.9)"></view><view class="fbf-star" style="left:76rpx;top:16rpx;transform:rotate(12deg) scale(0.61)"></view><view class="fbf-star" style="left:190rpx;top:26rpx;transform:rotate(8deg) scale(0.54)"></view><view class="fbf-star" style="left:263rpx;top:145rpx;transform:rotate(12deg) scale(1)"></view><view class="fbf-star" style="left:241rpx;top:232rpx;transform:rotate(6deg) scale(0.68)"></view>
+  <view class="fbf-chip" style="left:8rpx;top:84rpx;transform:rotate(-34deg) scale(0.78)"></view><view class="fbf-chip" style="left:92rpx;top:72rpx;transform:rotate(42deg) scale(0.7)"></view><view class="fbf-chip" style="left:277rpx;top:100rpx;transform:rotate(35deg) scale(0.9)"></view><view class="fbf-chip" style="left:31rpx;top:176rpx;transform:rotate(30deg) scale(0.76)"></view><view class="fbf-chip" style="left:263rpx;top:207rpx;transform:rotate(-22deg) scale(0.62)"></view><view class="fbf-chip" style="left:59rpx;top:254rpx;transform:rotate(-40deg) scale(0.65)"></view>
+ </view>
+</template>

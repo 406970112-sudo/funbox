@@ -1,0 +1,71 @@
+<import src="/templates/template-state.wxml"/>
+<import src="./shared.wxml"/>
+<import src="./art.wxml"/>
+<import src="./reminders.wxml"/>
+<page-meta page-style="{{sheet?'overflow:hidden':''}}"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
+<view wx:if="{{tplReady && tpl}}" class="days sky">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" src="{{tpl.cover}}" mode="aspectFill"/>
+  <template wx:if="{{!ready || missing}}" is="status" data="{{missing,error}}"/>
+  <block wx:else>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card{{region.skin}}">{{region.text}}</view>
+      <view wx:if="{{region.type === 'header'}}" class="topline flex{{region.skin}}">
+        <text class="grow">{{today}}</text>
+        <button class="flex" bindtap="inbox"><view class="bell"/>提醒<text class="badge" wx:if="{{unread}}">{{unread}}</text></button>
+        <button class="link flex" bindtap="calendar">{{region.calendar}}<view class="chevron"/></button>
+      </view>
+      <view wx:if="{{region.type === 'featured' && cards.length}}" class="feature{{region.skin}}">
+        <swiper current="{{current}}" bindchange="slide" circular="{{cards.length>1}}" disable-touch="{{cards.length<2}}" duration="280">
+          <swiper-item wx:for="{{cards}}" wx:key="id"><template is="hero" data="{{card:item}}"/></swiper-item>
+        </swiper>
+        <view class="dots" wx:if="{{cards.length>1}}">
+          <block wx:if="{{cards.length<9}}"><view wx:for="{{cards}}" wx:key="id" class="{{index===current?'active':''}}"/></block>
+          <text wx:else>{{current+1}} / {{cards.length}}</text>
+        </view>
+      </view>
+      <view wx:if="{{region.type === 'records'}}" class="records{{region.skin}}">
+        <view class="flex section-title">{{region.title}}<button wx:if="{{!empty}}" class="filter flex {{filtered?'link':''}}" bindtap="filter"><view class="filter-icon"/>{{filtered?'已筛选':region.filter}}</button></view>
+        <view class="days-empty" wx:if="{{empty}}">
+          <view class="welcome"><template is="cake"/></view>
+          <view class="row-title">记下第一个重要的日子</view>
+          <view class="sub">生日可以选农历，每年自动换算并提醒</view>
+          <button class="link" bindtap="add">＋ 添加生日</button>
+        </view>
+        <view class="days-empty" wx:elif="{{!groups.length}}">没有符合条件的日子<button class="link" bindtap="filter">调整筛选</button></view>
+        <view wx:for="{{groups}}" wx:key="title">
+          <view class="group">{{item.title}} · {{item.rows.length}}</view>
+          <template is="rows" data="{{rows:item.rows}}"/>
+        </view>
+      </view>
+      <template wx:if="{{region.type === 'actions'}}" is="add" data="{{region,add:region.add}}"/>
+    </block>
+    <block wx:if="{{sheet==='filters' || sheet==='inbox'}}">
+      <view class="shade" bindtap="closeSheet" catchtouchmove="noop"/>
+      <view class="sheet">
+        <view class="sheet-title">{{sheet==='filters'?'筛选日子':'我的提醒'}}<button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+        <block wx:if="{{sheet==='filters'}}">
+          <scroll-view scroll-y class="sheet-scroll"><view class="sheet-body">
+            <input class="search" value="{{pending.query}}" bindinput="search" confirm-type="search" bindconfirm="apply" placeholder="搜索名称、关系或备注" maxlength="48"/>
+            <block wx:for="{{filters}}" wx:key="key" wx:for-item="group">
+              <view>{{group.title}}</view>
+              <view class="choices"><button wx:for="{{group.options}}" wx:key="*this" class="{{pending[group.key]===index?'on':''}}" data-key="{{group.key}}" data-value="{{index}}" bindtap="choose">{{item}}</button></view>
+            </block>
+          </view></scroll-view>
+          <view class="sheet-foot"><button class="outline" bindtap="reset">重置</button><button class="primary" bindtap="apply">确定</button></view>
+        </block>
+        <block wx:else>
+          <scroll-view scroll-y class="sheet-scroll"><view class="sheet-body">
+            <view class="days-empty" wx:if="{{!notices.length}}">还没有收到提醒<view class="sub">开启日子提醒后，到时间会显示在这里</view></view>
+            <button wx:for="{{notices}}" class="line" wx:key="id" bindtap="showRecord" data-id="{{item.recordId}}">
+              <view class="grow notice"><view class="cut">{{item.title}}</view><view class="sub">{{item.text}}</view><view class="sub">{{item.at}} 提醒</view></view><view class="chevron"/>
+            </button>
+          </view></scroll-view>
+          <view class="sheet-foot"><button class="outline" bindtap="channelSettings">微信提醒 · {{channel.label}}</button></view>
+        </block>
+      </view>
+    </block>
+    <template is="reminders" wx:if="{{sheet==='reminder'}}" data="{{reminderTitle,reminderItem,isMile,isYear,enabled,options,count,plans,ruleHint,customDays,busy,channel}}"/>
+    <template wx:if="{{sheet==='channel'}}" is="channel" data="{{channel,busy}}"/>
+  </block>
+</view>

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "days.editor",
+  "blocks": [
+    {
+      "type": "types",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "fields",
+      "density": "comfortable",
+      "tone": "plain",
+      "placeholder": "例如，妈妈"
+    },
+    {
+      "type": "reminders",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "extra",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "actions",
+      "density": "comfortable",
+      "tone": "plain",
+      "save": "保存",
+      "editSave": "保存修改"
+    }
+  ]
+}

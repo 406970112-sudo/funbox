@@ -10,6 +10,7 @@ const paths = {
   notebook: "/packages/notebook/index/index",
   memes: "/packages/meme/library/index",
   holidays: "/packages/discover/holidays/index",
+  daysLeft: "/packages/days-left/index",
   party: "/packages/discover/party/index",
   meetups: "/packages/meetups/list/index",
   zombie: "/packages/zombie/game/index",
@@ -92,6 +93,14 @@ const TOOL_CATALOG = [
     keywords: ["节假日", "放假", "调休", "假期", "倒计时", "春节", "国庆", "五一", "元旦", "日历"],
   },
   {
+    id: "daysLeft",
+    title: "还有几天",
+    category: "life",
+    shortLabel: "还有几天",
+    desc: "生日、纪念日与到期提醒",
+    keywords: ["农历", "公历", "阳历", "阴历", "生日", "纪念日", "到期", "倒计时", "正数日", "提醒", "日历", "证件", "续费", "开封", "旅行"],
+  },
+  {
     id: "notebook",
     title: "笔记本",
     category: "notes",
@@ -135,7 +144,7 @@ const TOOL_CATALOG = [
 
 function discoverPath(entry, loggedIn = false, from = "") {
   const path = from === "recent" ? paths[entry] + "?from=recent" : paths[entry];
-  return (entry === "notebook" || entry === "giftLedger") && !loggedIn
+  return (entry === "notebook" || entry === "giftLedger" || entry === "daysLeft") && !loggedIn
     ? `/pages/auth/index?mode=login&returnTo=${encodeURIComponent(path)}`
     : path;
 }

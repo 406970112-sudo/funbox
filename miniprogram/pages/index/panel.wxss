@@ -416,47 +416,6 @@
 
 
 /* Full-Width Live Holiday Countdown Banner */
-.holiday-mini-cal {
-  flex-shrink: 0;
-  width: 78rpx;
-  overflow: hidden;
-  border: 2rpx solid #cdece0;
-  border-radius: 18rpx;
-  background: #fff;
-  text-align: center;
-  box-shadow: 0 4rpx 12rpx rgba(16, 136, 98, .08);
-}
-
-.holiday-banner-near .holiday-mini-cal,
-.holiday-banner-tomorrow .holiday-mini-cal {
-  border-color: #ffd8be;
-}
-
-.holiday-mini-month {
-  display: block;
-  padding: 3rpx 0;
-  background: #12916a;
-  color: #fff;
-  font-size: 19rpx;
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.holiday-banner-near .holiday-mini-month,
-.holiday-banner-tomorrow .holiday-mini-month {
-  background: #d86024;
-}
-
-.holiday-mini-day {
-  display: block;
-  padding: 5rpx 0 6rpx;
-  color: #172139;
-  font-size: 30rpx;
-  font-weight: 900;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-}
-
 .holiday-banner-copy {
   flex: 1;
   min-width: 0;
@@ -876,10 +835,6 @@
   box-shadow: inset 0 0 0 1rpx currentColor;
 }
 .theme-role-gary .mahjong-card .scene-tag { color: #efdeff; }
-.sea-skin .holiday-mini-cal { border-color: var(--role-edge); }
-.sea-skin .holiday-mini-month { background: var(--role-accent); color: var(--role-contrast); }
-.theme-role-sponge .holiday-mini-month { background: #ffcc39; color: #533904; }
-.theme-role-sponge .holiday-mini-cal { border-color: #ffdf78; }
 .theme-role-sponge .holiday-banner-tag { background: #ffefaa; color: #76500a; }
 .theme-role-sponge .scene-tag-coral, .theme-role-sponge .scene-tag-blue, .theme-role-sponge .discover-custom-btn {
   background: #fff1ad;

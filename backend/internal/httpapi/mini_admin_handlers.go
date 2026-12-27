@@ -590,6 +590,10 @@ func (s *Server) handleMiniAdminFeedback(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) allowMiniFeature(w http.ResponseWriter, r *http.Request, id string) bool {
+	return s.allowMiniFeatureAt(w, r, id, "")
+}
+
+func (s *Server) allowMiniFeatureAt(w http.ResponseWriter, r *http.Request, id, placement string) bool {
 	if s.authService.MiniAdmin() == nil {
 		writeMiniAdminError(w, nil)
 		return false
@@ -604,7 +608,7 @@ func (s *Server) allowMiniFeature(w http.ResponseWriter, r *http.Request, id str
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "mini_feature_maintenance"})
 		return false
 	}
-	if !feature.Enabled || !feature.Allows(account.Role) {
+	if !feature.Enabled || !feature.Allows(account.Role) || (placement != "" && !slices.Contains(feature.VisiblePlacements, placement)) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "mini_feature_restricted"})
 		return false
 	}

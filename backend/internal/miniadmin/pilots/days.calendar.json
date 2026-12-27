@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "days.calendar",
+  "blocks": [
+    {
+      "type": "calendar",
+      "density": "comfortable",
+      "tone": "plain",
+      "today": "今天"
+    },
+    {
+      "type": "records",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "actions",
+      "density": "comfortable",
+      "tone": "plain",
+      "add": "添加日子"
+    }
+  ]
+}

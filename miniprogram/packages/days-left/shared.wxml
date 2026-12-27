@@ -1,0 +1,63 @@
+<import src="./art.wxml" />
+<template name="status">
+  <view class="days-empty"><text>{{missing ? '日子已删除或不存在' : error || '加载中…'}}</text>
+    <button wx:if="{{error}}" bindtap="refresh" class="link">重新加载</button>
+  </view>
+</template>
+<template name="hero">
+  <view class="ticket theme-{{card.type}}">
+    <view class="banner" bindtap="showRecord" data-id="{{card.id}}" hover-class="{{detail ? 'none' : 'fb-tap-row'}}">
+      <template wx:if="{{card.type==='birthday'}}" is="cake"/>
+      <view wx:else class="large-art"><template is="art" data="{{type:card.type}}"/><view class="spark"/><view class="spark two"/></view>
+      <view wx:if="{{detail && card.party && motion}}" class="confetti" aria-hidden="true">
+        <view wx:for="{{ribbons}}" wx:key="*this" style="{{item}}"/>
+      </view>
+      <view class="kicker">{{card.title}}</view>
+      <view class="count"><text class="big {{card.word?'words':card.number>999?'long':card.number>99?'three':''}}">{{card.word || card.number}}</text><text wx:if="{{!card.word}}">天</text><text wx:if="{{card.age}}" class="age">{{card.age}}</text></view>
+      <view class="caption">{{card.caption}}</view>
+    </view>
+    <view wx:if="{{!detail}}" class="ticket-end flex">
+      <button bindtap="openReminder" data-id="{{card.id}}" hover-class="fb-tap-btn"><view class="bell"/>{{card.action}}</button>
+      <button bindtap="showRecord" data-id="{{card.id}}" class="link" hover-class="fb-tap-btn">查看详情<view class="chevron"/></button>
+    </view>
+  </view>
+</template>
+<template name="rows">
+  <view class="days-card rows">
+    <button wx:for="{{rows}}" wx:key="key" class="row flex" data-id="{{item.id}}" data-date="{{item.date}}" bindtap="showRecord" hover-class="fb-tap-row">
+      <template is="art" data="{{type:item.type}}"/>
+      <view class="grow"><view class="row-title cut">{{item.title}}</view><view class="sub cut">{{item.subtitle}}</view></view>
+      <text class="number {{item.tone}}">{{item.count}}</text><view class="chevron"/>
+    </button>
+  </view>
+</template>
+<template name="add">
+  <view class="floating{{region.skin}}"><button class="primary" bindtap="add" hover-class="fb-tap-btn"><view class="plus"/>{{add}}</button></view>
+</template>
+<template name="channel">
+  <view class="shade" bindtap="closeSheet" catchtouchmove="noop"/>
+  <view class="sheet">
+    <view class="sheet-title">微信提醒<button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+    <view class="sheet-body">
+      <view class="line">微信服务通知<text class="grow">{{channel.label}}</text></view>
+      <view class="explain">{{channel.hint}}</view>
+      <button wx:if="{{channel.available && (!channel.enabled || !channel.long)}}" class="primary" bindtap="subscribe" disabled="{{busy}}">{{channel.long?'订阅微信提醒':'订阅一次提醒'}}</button>
+      <button wx:if="{{channel.enabled}}" class="link centered" data-cancel="{{true}}" bindtap="subscribe" disabled="{{busy}}">关闭微信提醒</button>
+    </view>
+  </view>
+</template>
+
+<template name="dates">
+  <view class="shade" bindtap="closeSheet" catchtouchmove="noop"/>
+  <view class="sheet">
+    <view class="sheet-title">未来三次日期<button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+    <view class="sheet-body">
+      <view class="link">{{annualTitle}}</view>
+      <view wx:for="{{yearsPreview}}" wx:key="date" class="line">
+        <view>{{item.date}}<view class="sub">{{item.other}}</view></view><text class="grow">{{item.age}}</text>
+      </view>
+      <view class="explain">{{ruleHint}}</view>
+    </view>
+    <view class="sheet-foot"><button bindtap="closeSheet" class="primary">知道了</button></view>
+  </view>
+</template>

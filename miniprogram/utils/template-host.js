@@ -4,21 +4,36 @@ const { catalog, defaults } = require("./template-contract");
 const { withPlacement } = require("./template-share");
 const { placementFor } = require("./page-entry");
 
-function hasGameSession(page, key) {
-  if (page.api?.current && !page.api.current()) return false;
+// A waiting room can stay mounted during a check. Only an ongoing game
+// (including its settlement) can survive a confirmed closure.
+function sessionState(page, key) {
+  if (key === "score.room" || key === "score.pokerRoom") {
+    if (page.credential && page.data.room?.id && page.data.room.status === "waiting") return "waiting";
+    return;
+  }
+  if (!key.startsWith("game.") || (page.api?.current && !page.api.current())) return;
   const { mode, phase, scene } = page.data;
-  if (key === "game.zombie") return scene === "play" || scene === "result";
-  if (key === "game.fishing") return page.data.fishingActive === true;
-  if (key === "game.paws") return page.data.pawsActive === true;
-  if (key === "game.panda") return page.data.pandaActive === true;
-  if (key === "game.gomoku" || key === "game.xiangqi") return phase === "playing" || phase === "result";
-  if (!["game.threeCard", "game.holdem", "game.sichuan", "game.sangong"].includes(key)) return false;
+  if (key === "game.zombie") {
+    if (scene === "play" || scene === "result") return "playing";
+    if (scene === "party" && page.room) return "waiting";
+    return;
+  }
+  if (key === "game.fishing" && page.data.fishingActive === true) return "playing";
+  if (key === "game.paws" && page.data.pawsActive === true) return "playing";
+  if (key === "game.panda" && page.data.pandaActive === true) return "playing";
+  if (key === "game.gomoku" || key === "game.xiangqi") {
+    if (phase === "playing" || phase === "result") return "playing";
+    if (phase === "waiting" && page.game?.code) return "waiting";
+    return;
+  }
+  if (!["game.threeCard", "game.holdem", "game.sichuan", "game.sangong"].includes(key)) return;
   const room = page.room;
-  if (room?.viewer) return false;
+  if (room?.viewer) return;
   // Points matches detach the room before revealing the results. A table
   // waiting for a replacement after a hand can still have scores to settle.
-  return mode === "matchResult" || mode === "table" || (mode === "final" && !!room) ||
-    (mode === "lobby" && (room?.completed > 0 || room?.records?.length > 0));
+  if (mode === "matchResult" || mode === "table" || (mode === "final" && room) ||
+      (mode === "lobby" && (room?.completed > 0 || room?.records?.length > 0))) return "playing";
+  if (mode === "lobby" && room?.code) return "waiting";
 }
 
 function project({ spec, cover, revision = 0 }) {
@@ -72,7 +87,7 @@ function withTemplate(key, controller) {
   }
   function runtime(page) {
     return createRuntime(page, key, page._tplPlacement, {
-      inGame: game ? () => hasGameSession(page, key) : null,
+      sessionState: () => sessionState(page, key),
       resume() {
         setRunning(page, true);
         controller.onShow?.call(page);

@@ -17,6 +17,10 @@ var (
 )
 
 func (s *Service) WeChatPayments() *wechatminiprogram.Client {
+	return s.WeChatClient()
+}
+
+func (s *Service) WeChatClient() *wechatminiprogram.Client {
 	if s == nil {
 		return nil
 	}

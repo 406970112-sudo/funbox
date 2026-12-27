@@ -32,8 +32,7 @@
 .role-skin .account-name, .role-skin .account-arrow, .role-skin .settings-pill-arrow,
 .role-skin .discover-accent, .role-skin .discover-more, .role-skin .holiday-banner-right,
 .role-skin .service-row-arrow, .role-skin .search-empty-reset { color: var(--role-accent); }
-.role-skin .account-dot, .role-skin .holiday-mini-month,
-.role-skin .category-thumb {
+.role-skin .account-dot, .role-skin .category-thumb {
   background: var(--role-accent);
   color: var(--role-contrast);
   box-shadow: none;

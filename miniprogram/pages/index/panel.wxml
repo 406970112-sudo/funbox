@@ -141,13 +141,10 @@
             <text class="home-caption">{{item.lines[1]}}</text>
           </block>
         </view>
-        <template is="home-art" data="{{card: item}}" />
+        <template is="home-art" data="{{card: item, holidayCard}}" />
       </view>
-      <view wx:elif="{{item.id === 'holidays'}}" class="holiday-banner home-tile holiday-banner-{{holidayCard ? holidayCard.state : 'upcoming'}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
-        <view class="holiday-mini-cal" aria-hidden="true">
-          <text class="holiday-mini-month">{{holidayCard.monthBadge || '假期'}}</text>
-          <text class="holiday-mini-day">{{holidayCard.dayBadge || '休'}}</text>
-        </view>
+      <view wx:elif="{{item.id === 'holidays'}}" class="holiday-banner home-tile" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
+        <template is="home-art" data="{{card: item, holidayCard}}" />
         <fb-asset wx:if="{{luluTheme}}" class="lulu-strip" src="{{luluTheme.backdrop}}" mode="aspectFill" fallback="" aria-hidden="true" />
         <view class="holiday-banner-copy">
           <view class="holiday-banner-top">

@@ -24,7 +24,7 @@ const tools = [
   card("memes", "表情包", "illustrations/meme-entry.png", "笑", ["分类搜图 ·", "热门排行"], "分类搜图 · 热门排行", "去看看"),
   card("meetups", "好友组局", "illustrations/meetup-entry.png", "约", ["发起邀约", "报名候补"], "约时间、定地点，发群里报名", "＋ 发起"),
   card("giftLedger", "人情簿", "illustrations/gift-ledger-entry.png", "礼", ["收礼送礼", "往来可查"], "收礼送礼 · 往来可查", "记一笔"),
-  card("holidays", "节假日倒计时", "illustrations/holiday-entry.png", "休", ["放假安排", "调休提醒"], "查看全年放假与调休安排", "查看"),
+  card("holidays", "节假日倒计时", "illustrations/holiday-calendar.png", "休", ["放假安排", "调休提醒"], "查看全年放假与调休安排", "查看"),
   card("party", "聚会决定器", "illustrations/party-entry.png", "骰", ["摇骰 · 转盘", "抽签定庄"], "摇骰子 · 大转盘 · 抽签定庄", "试一试"),
   card("fishing", "悠闲钓鱼", "fishing/entry.png", "钓", ["六个钓场", "收集图鉴"], "探索六个钓场 · 收集鱼类图鉴", "去钓鱼"),
   card("paws", "喵喵下楼", "paws/entry.png", "喵", ["十个场景", "挑战百层"], "陪小猫下楼 · 挑战第 100 层", "去挑战"),

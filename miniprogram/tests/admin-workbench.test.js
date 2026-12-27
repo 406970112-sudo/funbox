@@ -188,6 +188,39 @@ test("feature rows reuse seeded entry artwork on light card backgrounds", async 
   }
 });
 
+test("还有几天支持单独关闭发现、保留最近使用和关闭整个功能，节假日入口不受影响", async () => {
+  const positions = ["discover", "recent"];
+  const days = entry("days-left", "还有几天", { placements: positions, visiblePlacements: positions });
+  const { page, env } = await featureList([days, entry("holidays", "节假日倒计时")], {
+    "PUT /mini-admin/features/days-left": ({ data }) => ({ feature: { ...days, ...data, revision: data.revision + 1 } }),
+  });
+  page.chooseGroup(event({ id: "tools" }));
+  assert.deepEqual(ids(page.data.items), ["days-left", "holidays"]);
+  for (const value of ["还有几天", "hyjt", "农历生日", "日子详情"]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), ["days-left"], value);
+  }
+  page.openSettings(event({ id: days.id }));
+  assert.equal(page.data.homePosition, "");
+  assert.deepEqual(page.data.placements, [
+    { id: "discover", name: "发现", checked: true },
+    { id: "recent", name: "最近使用", checked: true },
+  ]);
+  page.togglePlacement(event({ id: "discover" }));
+  const publishing = page.publish();
+  env.confirm();
+  await publishing;
+  assert.deepEqual(env.requests.at(-1).data, {
+    enabled: true, visiblePlacements: ["recent"], maintenance: false, audience: "all", revision: 3,
+  });
+  assert.equal(page.data.items[0].visibleLabel, "最近使用");
+  const closing = page.toggleFeature(event({ id: days.id }));
+  env.confirm();
+  await closing;
+  assert.equal(page.data.items[0].state, "closed");
+  assert.equal(page.data.features.find(item => item.id === "holidays").state, "shown");
+});
+
 test("比三公可在好友对战分组搜索、单独开启和批量管理，炸金花入口保持原设置", async () => {
   const game = entry("sangong", "比三公 · 好友对战", { enabled: false, revision: 0 });
   const other = entry("three-card", "炸金花 · 好友对战", { audience: "vip" });

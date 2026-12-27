@@ -196,6 +196,155 @@ test("前台定时复查超时、断网和重连不会拆掉在玩的牌桌，�
   assert.deepEqual(redirects, []);
 });
 
+test("首局候场在断网、切网和分享返回时保留房间，复核通过前不能开局，关闭入口后退出", async t => {
+  for (const [key, id] of [
+    ["game.threeCard", "three-card"], ["game.holdem", "holdem"], ["game.sichuan", "sichuan"],
+    ["game.sangong", "sangong"], ["game.gomoku", "gomoku"], ["game.xiangqi", "xiangqi"],
+    ["game.zombie", "zombie"], ["score.room", "room-join"], ["score.pokerRoom", "room-join"],
+  ]) await t.test(key, async t => {
+    const score = key.startsWith("score.");
+    const { page, policy, events, requests, redirects } = mount(t, key);
+    const entries = require("../utils/entry-events");
+    const titles = [];
+    wx.setNavigationBarTitle = ({ title }) => titles.push(title);
+    let push;
+    wx.connectSocket = () => ({ onClose() {}, onError() {}, onMessage(fn) { push = fn; } });
+    entries.show();
+    t.after(() => entries.hide());
+    const open = { id, visiblePlacements: [score ? "home" : "discover"] };
+    const start = page.onShow();
+    await policy(open);
+    await start;
+    const room = { id: "r1", code: "123456", me: 0, completed: 0, records: [] };
+    if (score) {
+      page.credential = { kind: "account", token: "member" };
+      page.setData({ room: { ...room, status: "waiting" } });
+    } else if (id === "gomoku" || id === "xiangqi") {
+      page.game = { ...room, phase: "waiting" };
+      page.setData({ phase: "waiting" });
+    } else {
+      page.room = room;
+      page.setData(id === "zombie" ? { scene: "party" } : { mode: "lobby" });
+    }
+    const canStart = score ? () => !require("../utils/score-room-base").writesPaused.call(page) : () => page.canStartGame();
+    const layout = page.data.tpl;
+    function checkWaiting() {
+      assert.equal(page.data.tplMessage, "");
+      assert.equal(page.data.tplReady, true);
+      assert.equal(page.data.tpl, layout);
+      assert.equal(titles.length, 1);
+      assert.equal(canStart(), false);
+      assert.deepEqual(redirects, []);
+    }
+    assert.equal(canStart(), true);
+    entries.network(true);
+    checkWaiting();
+    await policy(open);
+    assert.equal(canStart(), true);
+    entries.network(false);
+    checkWaiting();
+    assert.equal(requests.length, 0);
+    entries.network(true);
+    checkWaiting();
+    assert.match(requests[0].url, /\/features$/);
+    await policy(open);
+    assert.equal(canStart(), true);
+    assert.deepEqual(events, [["load", {}], "show"]);
+    page.onHide();
+    assert.equal(page._tplRuntime.live(), false);
+    const returning = page.onShow();
+    checkWaiting();
+    await policy(open);
+    await returning;
+    assert.equal(canStart(), true);
+    assert.deepEqual(events, [["load", {}], "show", "hide", "show"]);
+    push({ data: JSON.stringify({ type: "features-changed", featureId: id }) });
+    checkWaiting();
+    await policy({ ...open, enabled: false });
+    assert.equal(page.data.tplReady, false);
+    assert.deepEqual(redirects, ["/pages/index/index"]);
+  });
+});
+
+async function waitingSichuan(t) {
+  const a = mount(t, "game.sichuan");
+  const start = a.page.onShow();
+  await a.policy({ id: "sichuan" });
+  await start;
+  a.page.room = { code: "123456", me: 0 };
+  a.page.setData({ mode: "lobby" });
+  return a;
+}
+
+test("候场时业务接口明确关闭入口，立即收回房间", async t => {
+  const { page, redirects } = await waitingSichuan(t);
+  page.retryTemplate({ code: "mini_feature_restricted", statusCode: 403 });
+  assert.equal(page.data.tplReady, false);
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+});
+
+test("候场时入口复核返回拒绝访问或无效数据，不能按断网保留页面", async t => {
+  for (const code of [403, 200]) await t.test(String(code), async t => {
+    const { page, reply } = await waitingSichuan(t);
+    const check = page._tplRuntime.refresh();
+    await reply("/features", {}, code);
+    await check;
+    assert.equal(page.data.tplReady, false);
+    assert.equal(page._tplRuntime.live(), false);
+  });
+});
+
+test("候场复核超时保留座位并暂停开局，维护时收起房间", async t => {
+  const { page, policy, requests, events } = await waitingSichuan(t);
+  const check = page._tplRuntime.refresh();
+  requests.shift().fail({ errMsg: "request:fail timeout" });
+  await check;
+  assert.equal(page.data.tplReady, true);
+  assert.equal(page.canStartGame(), false);
+  assert.deepEqual(events, [["load", {}], "show"]);
+  const next = page._tplRuntime.refresh();
+  await policy({ id: "sichuan", maintenance: true });
+  await next;
+  assert.equal(page.data.tplReady, false);
+  assert.match(page.data.tplMessage, /维护/);
+});
+
+for (const background of [true, false]) test("候场" + (background ? "切后台" : "跳转子页") + "前的授权响应不能解锁返回后的开局", async t => {
+  const { page, policy, requests, redirects } = await waitingSichuan(t);
+  const entries = require("../utils/entry-events");
+  entries.show();
+  t.after(() => entries.hide());
+  const old = page._tplRuntime.refresh();
+  page.onHide();
+  if (background) {
+    entries.hide();
+    entries.show();
+  }
+  const returning = page.onShow();
+  await policy({ id: "sichuan" });
+  await old;
+  assert.equal(page.canStartGame(), false);
+  assert.equal(requests.length, 1);
+  await policy({ id: "sichuan", enabled: false });
+  await returning;
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+});
+
+test("网络切换期间房间过期，回到大厅仍能等到本次复核结果", async t => {
+  const { page, policy } = await waitingSichuan(t);
+  const entries = require("../utils/entry-events");
+  entries.show();
+  t.after(() => entries.hide());
+  entries.network(true);
+  page.room = null;
+  page.setData({ mode: "entry" });
+  page.finishGameSession();
+  assert.equal(page.data.tplReady, true);
+  assert.equal(page.canStartGame(), false);
+  await policy({ id: "sichuan" });
+  assert.equal(page.canStartGame(), true);
+});
+
 test("续局请求先于入口通知被拒时留在结算页，身份失效则重新验权", async t => {
   const { page, policy, requests, redirects } = mount(t, "game.threeCard");
   const notices = [];

@@ -67,16 +67,23 @@ test("discover tab filters categories and routes to the remaining tools", () => 
   });
   page.selectCategory({ currentTarget: { dataset: { category: "life" } } });
   assert.equal(page.data.activeCategory, "life");
-  page.data.featureEntries = { holidays: "visible", notebook: "visible", memes: "visible" };
+  page.data.featureEntries = { holidays: "visible", daysLeft: "visible", notebook: "visible", memes: "visible" };
   page.openHolidays();
+  page.openDaysLeft();
   page.openNotebook();
   token = "account-token";
+  page.openDaysLeft();
+  page.data.recentFeatureEntries = { daysLeft: "visible" };
+  page.openRecentTool({ currentTarget: { dataset: { id: "daysLeft" } } });
   page.openNotebook();
   page.openMemes();
   page.openParty();
   assert.deepEqual(routes.map(decodeURIComponent), [
     "/packages/discover/holidays/index",
+    "/pages/auth/index?mode=login&returnTo=/packages/days-left/index",
     "/pages/auth/index?mode=login&returnTo=/packages/notebook/index/index",
+    "/packages/days-left/index",
+    "/packages/days-left/index?from=recent",
     "/packages/notebook/index/index",
     "/packages/meme/library/index",
     "/packages/discover/party/index",
@@ -274,7 +281,7 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
   });
   page.onShow();
   const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
-  assert.deepEqual(ids("life"), ["holidays"]);
+  assert.deepEqual(ids("life"), ["holidays", "daysLeft"]);
   assert.deepEqual(ids("notes"), ["notebook", "giftLedger"]);
   assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "cinema", "shorts", "threeCard", "holdem", "sichuan", "sangong"]);
   page.selectCategory({ currentTarget: { dataset: { category: "fun" } } });

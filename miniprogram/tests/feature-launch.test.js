@@ -154,7 +154,7 @@ test("前台会话读取不反复访问本地存储，账号更换同步清空�
   assert.equal(a.requests.at(-1).header.Authorization,"Bearer B");
 });
 
-test("WebSocket 重连复核漏掉的变更，30 秒复查在无推送时同样收回权限", async t => {
+test("入口推送重连时静默复核，30 秒复查仍能收回权限", async t => {
   t.mock.timers.enable({apis:["setTimeout","setInterval"]});
   const a = launch(t);
   const start = a.page.onShow();
@@ -162,17 +162,57 @@ test("WebSocket 重连复核漏掉的变更，30 秒复查在无推送时同样�
   a.sockets[0].send({type:"ready"});
   a.sockets[0].error();
   t.mock.timers.tick(1000);
+  a.patches.length = 0;
   a.sockets[1].send({type:"ready"});
-  assert.equal(a.page.data.tplReady,false);
+  assert.equal(a.page.data.tplMessage, "");
+  assert.equal(a.page.data.tplReady, true);
+  assert.match(a.requests[1].url, /\/features$/);
   a.reply(); await tick();
-  assert.equal(a.page.data.tplReady,true);
+  assert.deepEqual(a.patches, []);
   t.mock.timers.tick(30000);
   assert.match(a.requests.at(-1).url,/features$/);
   a.reply(undefined,200,{features:[{...open,enabled:false}]});
   await tick();
   assert.equal(a.page.data.tplReady,false);
-  assert.equal(a.shows(),2);
+  assert.equal(a.shows(),1);
   assert.deepEqual(a.redirects,["/pages/index/index"]);
+});
+
+test("在线切网时保留已打开的笔记，切网前的在途请求不能替代新复核", async t => {
+  const a = launch(t, "notes.editor");
+  const features = [{ ...open, id: "notebook" }];
+  const start = a.page.onShow();
+  a.reply(undefined, 200, { features });
+  await start;
+  const old = a.page._tplRuntime.refresh();
+  a.network(true);
+  assert.equal(a.page._tplRuntime.live(), true);
+  assert.equal(a.requests.length, 3);
+  assert.match(a.requests[2].url, /\/features$/);
+  a.reply(a.requests[1], 200, { features });
+  await old;
+  assert.equal(a.page.data.tplReady, true);
+  a.reply(undefined, 200, { features: [{ ...features[0], enabled: false }] });
+  await tick();
+  assert.equal(a.page.data.tplReady, false);
+  assert.deepEqual(a.redirects, ["/pages/index/index"]);
+});
+
+test("入口推送重连时还在首次准入，旧响应不能提前展示房间", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const a = launch(t, "game.sichuan");
+  const first = a.page.onShow();
+  a.sockets[0].error();
+  t.mock.timers.tick(1000);
+  a.sockets[1].send({ type: "ready" });
+  assert.equal(a.requests[0].aborted, true);
+  a.reply(a.requests[0], 200, { features: [{ ...open, id: "sichuan" }] });
+  await first;
+  assert.equal(a.page.data.tplReady, false);
+  a.reply(undefined, 503, { error: "mini_feature_maintenance" });
+  await tick();
+  assert.match(a.page.data.tplMessage, /维护/);
+  assert.equal(a.shows(), 0);
 });
 
 for (const allowed of [true, false]) {

@@ -70,9 +70,9 @@
   border-color: transparent;
 }
 .festive .account-name, .festive .account-arrow, .festive .settings-pill-arrow,
-.festive .category-active, .festive .holiday-count, .festive .holiday-mini-day,
+.festive .category-active, .festive .holiday-count,
 .festive .theme-tile--active .tile-sub { color: var(--fest-primary); }
-.festive .account-dot, .festive .holiday-mini-month, .festive .avatar-fallback {
+.festive .account-dot, .festive .avatar-fallback {
   background: linear-gradient(120deg, var(--fest-shine), var(--fest-primary));
   color: white;
 }

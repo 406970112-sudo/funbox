@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "days.index",
+  "blocks": [
+    {
+      "type": "header",
+      "density": "comfortable",
+      "tone": "plain",
+      "calendar": "看日历"
+    },
+    {
+      "type": "featured",
+      "density": "comfortable",
+      "tone": "plain"
+    },
+    {
+      "type": "records",
+      "density": "comfortable",
+      "tone": "plain",
+      "title": "我的日子",
+      "filter": "筛选"
+    },
+    {
+      "type": "actions",
+      "density": "comfortable",
+      "tone": "plain",
+      "add": "添加日子"
+    }
+  ]
+}

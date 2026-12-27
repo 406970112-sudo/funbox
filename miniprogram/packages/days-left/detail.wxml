@@ -1,0 +1,73 @@
+<import src="/templates/template-state.wxml"/>
+<import src="./shared.wxml"/>
+<import src="./art.wxml"/>
+<import src="./reminders.wxml"/>
+<page-meta page-style="{{sheet?'overflow:hidden':''}}"/>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}"/>
+<view wx:if="{{tplReady && tpl}}" class="days sky">
+  <image wx:if="{{tpl.cover}}" class="ft-cover" src="{{tpl.cover}}" mode="aspectFill"/>
+  <template wx:if="{{!ready || missing}}" is="status" data="{{missing,error}}"/>
+  <block wx:else>
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card{{region.skin}}">{{region.text}}</view>
+      <view wx:if="{{region.type === 'featured'}}" class="detail-hero{{region.skin}}">
+        <template is="hero" data="{{card,detail:true,motion,ribbons}}"/>
+      </view>
+      <view wx:if="{{region.type === 'fields'}}" class="detail-fields{{region.skin}}">
+        <button class="next flex" wx:if="{{next}}" bindtap="openReminder"><view class="bell"/><text class="grow">{{next}}</text><view class="chevron"/></button>
+        <view class="days-card">
+          <view class="line" wx:for="{{fields}}" wx:key="title">{{item.title}}
+            <view class="grow"><template wx:if="{{item.icon}}" is="art" data="{{type:item.icon}}"/>{{item.text}}</view>
+          </view>
+          <button wx:if="{{yearly}}" class="line" bindtap="dates">重复<text class="grow">{{repeat}}</text><view class="chevron"/></button>
+          <view wx:elif="{{e.repeat!=='once'}}" class="line">重复<text class="grow">{{repeat}}</text></view>
+          <block wx:if="{{!e.done}}">
+            <button class="line" bindtap="openReminder">{{yearly?'每年提醒':e.type==='up'?'纪念日提醒':'提醒'}}<text class="grow">{{reminder}}</text><view class="chevron"/></button>
+            <button class="line" wx:if="{{e.offsets.length || e.milestones.length}}" bindtap="channelSettings">微信提醒<text class="grow">{{channel.enabled?channel.label:'仅站内提醒'}}</text><view class="chevron"/></button>
+            <view class="line">首页置顶<switch color="#2d5bff" class="field-switch" checked="{{e.pinned}}" bindchange="pin" disabled="{{busy}}"/></view>
+          </block>
+          <view class="line" wx:if="{{e.note}}">备注<text class="grow">{{e.note}}</text></view>
+        </view>
+      </view>
+      <view wx:if="{{region.type === 'history' && e.history.length}}" class="history{{region.skin}}">
+        <view class="sub">{{region.title}}</view>
+        <view class="days-card">
+          <view wx:for="{{e.history}}" wx:key="index" class="line">
+            <view>{{item.label}}<view class="sub">{{item.at}}{{item.to?' · 下次 '+item.to:''}}</view></view>
+            <button wx:if="{{index===0 && canUndo}}" class="link" disabled="{{busy}}" bindtap="undo">撤销</button>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{region.type === 'actions'}}" class="actions{{region.skin}}">
+        <button wx:if="{{auto || wish}}" class="centered secondary" disabled="{{busy}}" bindtap="finish">{{auto?'标记本次已完成':'标记完成'}}</button>
+        <button class="centered danger" disabled="{{busy}}" bindtap="remove">删除日子</button>
+        <view class="dock">
+          <button class="outline" bindtap="edit" disabled="{{busy}}" hover-class="fb-tap-btn">{{region.edit}}</button>
+          <button class="primary" bindtap="action" disabled="{{busy}}" hover-class="fb-tap-btn">{{action}}</button>
+        </view>
+      </view>
+    </block>
+    <template wx:if="{{sheet==='dates'}}" is="dates" data="{{yearsPreview,annualTitle,ruleHint}}"/>
+    <block wx:if="{{sheet==='wish'}}">
+      <view class="shade" bindtap="closeSheet" catchtouchmove="noop"/>
+      <view class="sheet">
+        <view class="sheet-title">生日祝福<button class="close" bindtap="closeSheet" aria-label="关闭">×</button></view>
+        <scroll-view scroll-y class="sheet-scroll"><view class="sheet-body">
+          <view class="choices relations"><button wx:for="{{relations}}" wx:key="*this" data-relation="{{item}}" class="{{item===relation?'on':''}}" bindtap="switchWish">{{item}}</button></view>
+          <view class="wish">
+            <template is="cake"/>
+            <view class="recipient">给{{name}}</view>
+            <textarea class="letter" value="{{message}}" maxlength="100" bindinput="write" placeholder="写下你的祝福" auto-height/>
+            <view class="flex">{{date}}<text wx:if="{{showAge}}">{{age}}</text></view>
+          </view>
+          <view class="line"><button class="link" bindtap="switchWish">换一句</button><view class="flex" wx:if="{{age}}">贺卡显示年龄<switch class="field-switch" color="#2d5bff" checked="{{showAge}}" bindchange="toggleAge"/></view></view>
+          <view class="explain">点文字可以修改祝福。生成贺卡后，长按图片即可保存或转发。</view>
+          <canvas type="2d" id="daysPoster" class="poster"/>
+        </view></scroll-view>
+        <view class="sheet-foot"><button class="outline" bindtap="copy">复制祝福</button><button class="primary" bindtap="poster" disabled="{{busy}}" loading="{{busy}}">生成贺卡</button></view>
+      </view>
+    </block>
+    <template is="reminders" wx:if="{{sheet==='reminder'}}" data="{{reminderTitle,reminderItem,isMile,isYear,enabled,options,count,plans,ruleHint,customDays,busy,channel}}"/>
+    <template wx:if="{{sheet==='channel'}}" is="channel" data="{{channel,busy}}"/>
+  </block>
+</view>

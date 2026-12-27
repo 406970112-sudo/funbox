@@ -1,0 +1,27 @@
+.ticket { border-radius:34rpx; overflow:hidden; background:white; --tone:#2758db; --start:#f2faff; --mid:#dbefff; --end:#b1daff; }
+.theme-birthday { --tone:#e94566; --start:#fff5f2; --mid:#ffe2e3; --end:#ffcad7; }
+.theme-love { --tone:#d83a75; --start:#fff4f8; --mid:#ffdaed; --end:#ffbcd4; }
+.theme-up { --tone:#6156d4; --start:#f5f3ff; --mid:#e4dcff; --end:#b7b5ff; }
+.theme-id { --tone:#be621c; --start:#fffaeb; --mid:#ffe5c9; --end:#ffc893; }
+.theme-bill { --tone:#834eca; --start:#fcf5ff; --mid:#f0deff; --end:#e3c0ff; }
+.theme-life { --tone:#0e866a; --start:#eefffb; --mid:#d0f4e4; --end:#9adec4; }
+.banner { height:316rpx; position:relative; padding:33rpx 32rpx 25rpx; overflow:hidden; background:linear-gradient(112deg,var(--start),var(--mid) 63%,var(--end)); }
+.banner .festive-art { right:10rpx; top:0; transform:scale(.94); }
+.large-art { position:absolute; right:110rpx; top:115rpx; transform:rotate(9deg) scale(2.75); }
+.spark { position:absolute; top:1rpx; left:-11rpx; height:15rpx; width:15rpx; border-radius:4rpx; transform:rotate(36deg); background:#ffbc38; box-shadow:82rpx -43rpx white; }
+.spark.two { transform:scale(.52) rotate(29deg); left:79rpx; top:47rpx; }
+.kicker { position:relative; font-size:36rpx; line-height:1.4; font-weight:650; width:355rpx; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.theme-birthday .kicker { color:#542b3a; }
+.count { display:flex; align-items:baseline; color:var(--tone); font-size:35rpx; font-weight:600; height:166rpx; line-height:1.2; position:relative; gap:7rpx; }
+.big { font-size:134rpx; font-weight:720; letter-spacing:-5rpx; margin-right:6rpx; }
+.big.three { font-size:114rpx; line-height:1.42; }
+.big.long { font-size:94rpx; line-height:1.7; }
+.big.words { font-size:76rpx; line-height:2.15; letter-spacing:-2rpx; }
+.age { font-size:24rpx; border:1rpx solid currentColor; border-radius:13rpx; padding:6rpx 10rpx; margin-left:6rpx; }
+.theme-birthday .age { color:#9d4a5e; border-color:#e4b8c0; }
+.caption { font-size:25rpx; color:#53617a; position:relative; }
+.ticket-end { height:94rpx; border-top:2rpx dashed #e2e6f0; gap:14rpx; padding:0 31rpx; }
+.days .ticket-end button { height:100%; display:flex; align-items:center; gap:13rpx; font-size:26rpx; }
+.confetti { position:absolute; inset:0; pointer-events:none; }
+.confetti view { position:absolute; height:20rpx; width:10rpx; border-radius:3rpx; top:-18rpx; animation:dlFall 2.4s ease-in 1 both; }
+@keyframes dlFall { to { transform:translate(-25rpx,340rpx) rotate(510deg); } }

@@ -19,6 +19,7 @@ const { turnClock, isMyTurn, updateTurnReminder, cancelTurnReminder } = require(
 const toast = title => wx.showToast({ title, icon: "none" });
 const gated = e => ["mini_feature_maintenance", "mini_feature_restricted", "unauthorized"].includes(e.code);
 const departed = e => ["score_action_forbidden", "score_not_found", "score_rejoin_approval"].includes(e.code);
+const retryBlocked = page => needsOpenEntry(page.pending.action, page.pending) && page._tplRuntime?.entryBlocked?.();
 const randomPassword = () => String(100000 + Math.floor(Math.random() * 900000));
 const turnKey = r => r?.hand && [r.roomId, r.hand.number, r.hand.turnId].join("/");
 const tableClock = (room, now) => turnClock(room.rematch?.deadline || room.hand?.deadline, now, room.rules?.turnSeconds || 30);
@@ -134,7 +135,13 @@ const lifecycle = {
     });
     this.timer = setInterval(() => this.tick(), 250);
     if (this.data.matchMode && !this.room && !this.data.matchIntent) this.loadMatchBalance();
-    if (this.pending) return this.retry();
+    if (this.pending) {
+      if (!retryBlocked(this)) return this.retry();
+      // The previous request may already have committed. Reconcile the seat
+      // while entry is being checked, then retry only if it is still needed.
+      this.retryAt = Date.now();
+      return this.sync(true);
+    }
     if (this.link) {
       if (!this.link.from || this.link.from !== this._tplPlacement) return this.switchMode({currentTarget:{dataset:{mode:"join"}}});
       if (this.data.inviteStep === "name") return;
@@ -236,7 +243,7 @@ const lifecycle = {
       }
       if (this.data.sheet && !["raise", "fold"].includes(this.data.sheet)) this.dismiss();
     }
-    if (this.pending && this.retryAt && Date.now() >= this.retryAt && !this.data.busy && !this.syncing) return this.retry();
+    if (this.pending && this.retryAt && Date.now() >= this.retryAt && !this.data.busy && !this.syncing && !retryBlocked(this)) return this.retry();
     const gap = Date.now() - this.lastPull;
     if (!this.syncing && !this.data.busy && (gap > (this.data.online ? 5000 : 2000) || (left === 0 && gap > 600))) this.sync();
   },
@@ -351,7 +358,7 @@ const lifecycle = {
   retry() { if (this.pending) return this.send(this.pending.action, {}, this.pending); },
   async send(action, fields = {}, retry) {
     if (!this.live() || this.data.busy || this.syncing && !this.room) return false;
-    if (!retry && needsOpenEntry(action, fields) && !this.canStartGame()) return false;
+    if (needsOpenEntry(action, retry || fields) && !this.canStartGame()) return false;
     if (this.pending && !retry) {
       if (action === this.pending.action && Object.keys(fields).every(key => fields[key] === this.pending[key])) {
         return this.retry();
@@ -429,8 +436,9 @@ const lifecycle = {
     this.resumeTarget = null;
     const patch = { ...project(r), ...tableClock(r, r.now) };
     this.applyMatch(r,patch);
-    if (this.data.retryWrite && superseded(this.pending, r)) {
+    if ((this.data.retryWrite || this.retryAt) && superseded(this.pending, r)) {
       this.pending = null;
+      this.retryAt = 0;
       patch.retryWrite = false;
     }
     const qrChanged = lobbyInvite(r) !== lobbyInvite(old);

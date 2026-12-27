@@ -241,12 +241,13 @@ test("切换海绵宝宝系列时不沿用旧横幅，首启清单覆盖三页�
   assert.deepEqual(await Promise.all(keys.map(name => restarted.loadAsset(name))), paths);
 });
 
-test("发现更多的游戏图标可离线冷启占位，联网后加载并在换位和重启时复用缓存", async t => {
+test("发现更多的台历和游戏图标可离线冷启占位，联网后加载并在换位和重启时复用缓存", async t => {
   const { assets, downloads } = setup(t);
   const pages = require("../utils/template-catalog");
-  const games = require("../utils/home-layout").CARDS.filter(item =>
-    pages.some(p => p.key.startsWith("game.") && p.feature === item.featureId));
-  assert.ok(games.some(item => item.id === "panda"));
+  const entries = require("../utils/home-layout").CARDS.filter(item =>
+    item.id === "holidays" || pages.some(p => p.key.startsWith("game.") && p.feature === item.featureId));
+  assert.ok(entries.some(item => item.id === "panda"));
+  assert.equal(entries.find(item => item.id === "holidays").icon, "illustrations/holiday-calendar.png");
   const settle = () => new Promise(resolve => setImmediate(resolve));
   let component;
   global.Component = definition => { component = definition; };
@@ -254,7 +255,7 @@ test("发现更多的游戏图标可离线冷启占位，联网后加载并在�
   require("../components/fb-asset/index");
   const download = wx.downloadFile;
   wx.downloadFile = options => options.fail({ errMsg: "offline" });
-  const tiles = games.map(({ icon }) => {
+  const tiles = entries.map(({ icon }) => {
     assert.ok(seed[icon], icon);
     const tile = {
       ...component.methods, data: { ...component.data, src: icon, fallback: "" },
@@ -277,7 +278,7 @@ test("发现更多的游戏图标可离线冷启占位，联网后加载并在�
   for (const [index, tile] of tiles.entries()) {
     assert.ok(tile.data.path.includes(seed[tile.data.src]));
     const previous = tile.data.path;
-    const next = games[(index + 1) % tiles.length].icon;
+    const next = entries[(index + 1) % tiles.length].icon;
     tile.data.src = next;
     component.properties.src.observer.call(tile);
     assert.ok(tile.data.path.includes(seed[next]));

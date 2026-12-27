@@ -163,6 +163,30 @@ func TestMiniPageEntry(t *testing.T) {
 		set(id, 2, false, false, "recent", "all")
 		get(url+"recent&knownRevision=1", "", 403)
 	}
+	for _, key := range []string{"days.index", "days.calendar", "days.editor", "days.detail"} {
+		url := key + "?contract=3&placement="
+		get(url+"discover", "", 401)
+		get(url+"recent", "", 401)
+		get(url+"home", f.MemberToken, 403)
+		get(url+"profile", f.MemberToken, 403)
+		get(url+"discover", f.MemberToken, 200)
+		get(url+"recent", f.MemberToken, 200)
+	}
+	set("days-left", 0, true, false, "recent", "all")
+	for _, key := range []string{"days.index", "days.calendar", "days.editor", "days.detail"} {
+		url := key + "?contract=3&knownRevision=1&placement="
+		get(url+"discover", f.MemberToken, 403)
+		get(url+"recent", f.MemberToken, 200)
+	}
+	set("days-left", 1, true, false, "recent", "vip")
+	get("days.index?contract=3&placement=discover", f.VIPToken, 403)
+	get("days.detail?contract=3&placement=recent", f.MemberToken, 403)
+	get("days.editor?contract=3&placement=recent", f.VIPToken, 200)
+	set("days-left", 2, true, true, "recent", "all")
+	get("days.calendar?contract=3&placement=recent&knownRevision=1", f.MemberToken, 503)
+	set("days-left", 3, false, false, "recent", "all")
+	get("days.detail?contract=3&placement=recent&knownRevision=1", f.MemberToken, 403)
+
 	const private = "ledger.overview?placement=discover&contract=3&knownRevision=1"
 	if get(private, "", 401)["error"] != "login_required" {
 		t.Fatal("open private entry should allow sign in")

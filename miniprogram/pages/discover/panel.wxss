@@ -301,8 +301,7 @@
 .discover-page .battle-entry .sg-mark, .discover-page .battle-entry .sc-mark { font-size: 96rpx; }
 .discover-grid-slot:only-child .battle-entry .sg-mark, .discover-grid-slot:only-child .battle-entry .sc-mark { font-size: 100rpx; }
 
-/* 日历在分类和混合搜索结果中都使用整行。 */
-.discover-page .holiday-ghost { min-height: var(--calendar-height); }
+/* 未开放「还有几天」时沿用原有节假日整行卡片。 */
 .discover-page .discover-card.holiday-entry {
   display: flex;
   position: relative;
@@ -463,7 +462,6 @@
 .role-skin .calendar-main { z-index: 2; text-shadow: 0 1rpx 5rpx #0c0c1f; }
 .role-skin .calendar-count, .role-skin .calendar-range, .role-skin .calendar-label { color: #fffbf6; }
 .role-skin .calendar-days { color: var(--role-glow); }
-/* The calendar is full-width even in mixed search results. Leave room for its count. */
 .jujutsu-calendar-art {
   position: absolute;
   top: 0;

@@ -43,6 +43,46 @@
   </view>
 </template>
 
+<template name="days-calendar-art">
+  <view class="days-art" aria-hidden="true">
+    <view class="days-sun" />
+    <view class="days-cloud days-cloud-back" />
+    <view class="days-page">
+      <text class="days-month">{{card.month ? card.month + '月' : ''}}</text>
+      <text class="days-number">{{card.day || '+'}}</text>
+    </view>
+    <view class="days-cloud days-cloud-front" />
+  </view>
+</template>
+
+<template name="discover-date-line">
+  <view class="discover-desc date-line">
+    <text class="date-subject">{{status === 'maintenance' ? '维护中' : title}}</text>
+    <block wx:if="{{status !== 'maintenance' && tail}}">
+      <view class="date-dot" aria-hidden="true" />
+      <text class="date-tail">{{tail}}</text>
+    </block>
+  </view>
+</template>
+
+<template name="discover-days-left">
+  <view class="discover-card date-entry days-entry" bindtap="openDaysLeft" hover-class="discover-card-pressed" role="button" aria-label="还有几天，{{status === 'maintenance' ? '维护中' : card.title ? card.title + '，' + card.tail : '记下重要日子'}}">
+    <text class="discover-title">还有几天</text>
+    <template is="discover-date-line" data="{{status, title: card.title || '记下重要日子', tail: card.tail}}" />
+    <view class="discover-entry-art"><template is="days-calendar-art" data="{{card}}" /></view>
+  </view>
+</template>
+
+<template name="discover-holiday-summary">
+  <view class="discover-card date-entry holiday-summary" bindtap="openHolidays" hover-class="discover-card-pressed" role="button" aria-label="节假日倒计时，{{status === 'maintenance' ? '维护中' : card.label || '查看放假安排'}}">
+    <text class="discover-title">节假日倒计时</text>
+    <template is="discover-date-line" data="{{status, title: card.name || card.label || '查看放假安排', tail: !card.name ? '' : card.state === 'tomorrow' ? '明天' : card.state !== 'holiday' ? card.count + '天后' : card.count > 1 ? '第' + card.count + '天' : '今天放假'}}" />
+    <fb-asset class="discover-entry-art" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" fallback="">
+      <view class="holiday-mark">休</view>
+    </fb-asset>
+  </view>
+</template>
+
 <template name="discover-holidays">
   <view class="discover-card holiday-entry {{roleTheme.jujutsu ? 'jujutsu-calendar' : ''}}" bindtap="openHolidays" hover-class="{{luluTheme || roleTheme.sea || roleTheme.jujutsu ? 'none' : 'discover-card-pressed'}}" hover-start-time="0" hover-stay-time="120" role="button" aria-label="节假日倒计时，{{status === 'maintenance' ? '维护中' : card ? card.label : '查看放假与调休'}}">
     <template wx:if="{{luluTheme && compact}}" is="lulu-scene" data="{{luluTheme, active, festivalMotion, panel: 'discover'}}" />

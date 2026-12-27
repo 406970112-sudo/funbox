@@ -83,6 +83,7 @@
         <fb-asset wx:elif="{{item.id === 'holdem'}}" class="recent-icon" fallback="" src="points/holdem.png" mode="aspectFit" aria-hidden="true" />
         <view wx:elif="{{item.id === 'sangong'}}" class="recent-icon" aria-hidden="true"><template is="sangong-icon" /></view>
         <view wx:elif="{{item.id === 'sichuan'}}" class="recent-icon" aria-hidden="true"><template is="sichuan-icon" /></view>
+        <view wx:elif="{{item.id === 'daysLeft'}}" class="recent-icon recent-days"><template is="days-calendar-art" data="{{card: daysCard}}" /></view>
         <fb-asset wx:elif="{{item.id === 'holidays'}}" class="recent-icon" fallback="" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'notebook'}}" class="recent-icon" fallback="" src="illustrations/notebook-entry.png" mode="aspectFit" aria-hidden="true" />
         <fb-asset wx:elif="{{item.id === 'giftLedger'}}" class="recent-icon" fallback="" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true" />
@@ -120,9 +121,11 @@
           <text class="group-title">{{toolGroups[group].title}}</text>
         </view>
         <view wx:if="{{group !== 'search' || searchResults.length}}" class="discover-grid">
-          <view wx:for="{{group === 'search' ? searchResults : toolGroups[group].items}}" wx:key="id" class="discover-grid-slot fb-snow-host {{item.id === 'holidays' ? 'holiday-slot' : ''}}">
-            <view class="fb-snow-cap {{item.id === 'holidays' ? 'fb-snow-cap--wide-a' : index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
-            <template wx:if="{{item.id === 'holidays'}}" is="discover-holidays" data="{{compact: true, card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme, luluTheme, active, festivalMotion}}" />
+          <view wx:for="{{group === 'search' ? searchResults : toolGroups[group].items}}" wx:key="id" class="discover-grid-slot fb-snow-host {{item.id === 'holidays' && !pairedDates ? 'holiday-slot' : ''}}">
+            <view class="fb-snow-cap {{item.id === 'holidays' && !pairedDates ? 'fb-snow-cap--wide-a' : index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
+            <template wx:if="{{item.id === 'daysLeft'}}" is="discover-days-left" data="{{card: daysCard, status: featureEntries.daysLeft}}" />
+            <template wx:elif="{{item.id === 'holidays' && pairedDates}}" is="discover-holiday-summary" data="{{card: holidayCard, status: featureEntries.holidays}}" />
+            <template wx:elif="{{item.id === 'holidays'}}" is="discover-holidays" data="{{compact: true, card: holidayCard, status: featureEntries.holidays, festivalId, roleTheme, luluTheme, active, festivalMotion}}" />
             <template wx:elif="{{item.id === 'notebook'}}" is="discover-notebook" data="{{compact: true, status: featureEntries.notebook}}" />
             <template wx:elif="{{item.id === 'giftLedger'}}" is="discover-gift-ledger" data="{{compact: true, status: featureEntries.giftLedger}}" />
             <template wx:elif="{{item.id === 'memes'}}" is="discover-memes" data="{{compact: true, status: featureEntries.memes}}" />

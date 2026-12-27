@@ -243,6 +243,7 @@ type VolcConfig struct {
 }
 
 type WeChatMiniProgramConfig struct {
+	DaysLeft       DaysLeftTemplate
 	OfferID        string
 	PaymentKey     string
 	PushToken      string
@@ -255,6 +256,12 @@ type WeChatMiniProgramConfig struct {
 	CodeWidth      int
 	CheckPath      bool
 	RequestTimeout time.Duration
+}
+
+type DaysLeftTemplate struct {
+	ID     string
+	Mode   string
+	Fields string
 }
 
 func Load() (Config, error) {
@@ -463,6 +470,11 @@ func Load() (Config, error) {
 			ResourceID: envFirst("VOLC_RESOURCE_ID", ""),
 		},
 		WeChatMiniProgram: WeChatMiniProgramConfig{
+			DaysLeft: DaysLeftTemplate{
+				ID:     envFirst("WECHAT_DAYS_LEFT_TEMPLATE_ID", ""),
+				Mode:   envFirst("WECHAT_DAYS_LEFT_TEMPLATE_MODE", "once"),
+				Fields: envFirst("WECHAT_DAYS_LEFT_TEMPLATE_FIELDS", ""),
+			},
 			OfferID:        os.Getenv("WECHAT_XPAY_OFFER_ID"),
 			PaymentKey:     os.Getenv("WECHAT_XPAY_APP_KEY"),
 			PushToken:      os.Getenv("WECHAT_XPAY_TOKEN"),

@@ -180,3 +180,88 @@
 
 .role-skin .battle-entry .discover-entry-art, .role-skin .gomoku-entry .discover-entry-art,
 .role-skin .recent-meetup-icon { filter: drop-shadow(0 2rpx 4rpx rgba(255,255,255,.58)); }
+
+/* 同一行的两个日期入口沿用普通工具卡尺寸，长名称优先为天数让位。 */
+.discover-page .discover-card.date-entry {
+  grid-template-columns: minmax(0,1fr) 96rpx;
+  align-items: center;
+}
+.discover-page .date-entry .discover-entry-art { width: 96rpx; height: 96rpx; }
+.date-entry .discover-title { white-space: nowrap; letter-spacing: -.45rpx; }
+.date-entry .date-line {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6rpx;
+  white-space: nowrap;
+  font-size: 23rpx;
+  line-height: 1.4;
+}
+.date-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.date-tail { flex: none; color: #087958; font-weight: 620; font-variant-numeric: tabular-nums; }
+.date-dot { flex: none; align-self: center; width: 4rpx; height: 4rpx; border-radius: 50%; background: currentColor; opacity: .65; }
+.days-entry .date-tail { color: #2554d7; }
+.holiday-summary { background: linear-gradient(110deg,#e6f8f2,#d5f4e9); }
+.days-entry { background: linear-gradient(110deg,#ecf4ff,#dceaff); }
+.holiday-mark {
+  display: flex; align-items: center; justify-content: center;
+  width: 84rpx; height: 84rpx; margin: 6rpx; border-radius: 22rpx;
+  color: #087958; background: #fff; font-size: 44rpx; font-weight: 750;
+}
+.discover-page.theme-winter .discover-card.holiday-summary { background: linear-gradient(125deg,#e3f8f5,#e5f3ff); }
+.theme-new-year .date-entry { background: linear-gradient(115deg,#fff7ed,#ffe8df); }
+.theme-new-year .date-entry .date-tail { color: #933626; }
+.festive .date-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-ice)); }
+.festive .date-entry .date-tail { color: var(--fest-ink); }
+.lulu-skin .date-entry .date-tail { color: var(--ll-copy); }
+.discover-page.role-skin .discover-grid .discover-card.date-entry {
+  background: linear-gradient(90deg,rgba(10,12,30,.88),rgba(10,12,30,.74) 61%,transparent 98%),var(--role-card);
+}
+.role-skin .date-entry .discover-title, .role-skin .discover-card.date-entry .date-line {
+  color: #fffbf6;
+  text-shadow: 0 1rpx 5rpx #0c0c1f;
+}
+.role-skin .date-entry .date-tail { color: #ffdc99; }
+
+/* 日期是实时文字。用原生布局绘制桌历，首次打开和弱网也能显示。 */
+.recent-days { position: relative; }
+.days-art { position: absolute; width: 96rpx; height: 96rpx; left: 50%; top: 50%; transform: translate(-50%,-50%); }
+.recent-days .days-art { transform: translate(-50%,-50%) scale(.6); }
+.days-sun {
+  position: absolute; right: 5rpx; top: 13rpx; width: 27rpx; height: 27rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 26%,#fff8b0,#ffdb54 36%,#ffaf25 72%,#ff8431);
+  box-shadow: 0 2rpx 7rpx rgba(255,201,110,.49);
+}
+.days-page {
+  position: absolute; left: 21rpx; top: 21rpx;
+  width: 54rpx; height: 54rpx;
+  border-radius: 8rpx;
+  transform: rotate(10deg) skewY(-2deg);
+  background: linear-gradient(132deg,#eef5ff,#fff 40%,#fbfdff 73%,#ceddf9);
+  box-shadow: 1rpx 2rpx 0 #d4e5ff,2rpx 4rpx 1rpx #91afe7,5rpx 3rpx 0 #4865c7,4rpx 7rpx 8rpx rgba(45,88,161,.25);
+  text-align: center;
+  font-weight: 770;
+}
+.days-month {
+  display: block; height: 20rpx; line-height: 20rpx; border-radius: 8rpx 8rpx 1rpx 1rpx;
+  font-size: 11rpx; color: #fff; background: linear-gradient(158deg,#ffa075,#ff7056 33%,#ef412d);
+}
+.days-number { display: block; line-height: 33rpx; font-size: 25rpx; color: #213968; }
+.days-page::before, .days-page::after {
+  content: ""; position: absolute; top: -4rpx; width: 5rpx; height: 11rpx; border-radius: 4rpx;
+  background: linear-gradient(105deg,#b9c8df,#fff 32%,#f4f8ff 53%,#8095bb);
+  box-shadow: 1rpx 1rpx 1rpx rgba(85,38,28,.45);
+}
+.days-page::before { left: 9rpx; }
+.days-page::after { right: 9rpx; }
+.days-cloud {
+  position: absolute; width: 30rpx; height: 11rpx; transform: rotate(-5deg);
+  border-radius: 10rpx; background: linear-gradient(#fff,#f4faff 66%,#d6e5ff);
+  box-shadow: 0 3rpx 3rpx rgba(84,121,206,.19);
+}
+.days-cloud::before, .days-cloud::after { content: ""; position: absolute; border-radius: 50%; background: #fff; }
+.days-cloud::before { left: 4rpx; bottom: 4rpx; width: 15rpx; height: 14rpx; }
+.days-cloud::after { right: 4rpx; bottom: 5rpx; width: 10rpx; height: 10rpx; }
+.days-cloud-back { left: 3rpx; top: 48rpx; }
+.days-cloud-front { right: 2rpx; bottom: 19rpx; }

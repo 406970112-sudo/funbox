@@ -180,6 +180,41 @@ test("比三公共用三张牌的入口，筹码加载失败时牌面仍保留�
 });
 
 const read = file => fs.readFileSync(require.resolve("../" + file), "utf8");
+const wcc = require("node:path").join(process.env.WCC_DIR ||
+  "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
+  process.platform === "win32" ? "wcc.exe" : "wcc");
+
+test("首页四个卡位的台历都叠加假期首日，缺少日历数据时显示假期和休", {
+  skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
+}, () => {
+  const cwd = require("node:path").resolve(__dirname, "..");
+  const file = "./pages/index/panel.wxml";
+  const templates = fs.readdirSync(cwd + "/templates").filter(f => f.endsWith(".wxml")).map(f => "./templates/" + f);
+  const runtime = { window: {}, console };
+  const compiled = require("node:child_process").execFileSync(wcc, [file, ...templates], { cwd, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+  require("node:vm").runInNewContext(compiled, runtime);
+  const render = runtime.$gwx(file);
+  const flatten = node => node?.tag ? [node, ...node.children.flatMap(flatten)] : [];
+  for (const slot of slots[4]) {
+    const ids = [...DEFAULT_HOME_PINNED];
+    [ids[slot], ids[3]] = [ids[3], ids[slot]];
+    const homePinnedCards = resolveHomePinnedCards(ids, visible, {});
+    for (const holidayCard of [null, { monthBadge: "1月", dayBadge: "01" }, { monthBadge: "10月", dayBadge: "03" }]) {
+      const tree = render({ entryState: "ready", featureEntries: visible, homePinnedCards, holidayCard });
+      const tile = flatten(tree).find(n => n.attr?.["data-id"] === "holidays" && n.attr.bindtap === "openHomeCard");
+      const icon = flatten(tile).find(n => n.attr?.class?.includes("home-art--holidays"));
+      const [face, month, day] = icon.children;
+      assert.equal(face.tag, "wx-fb-asset");
+      assert.equal(face.attr.src, "illustrations/holiday-calendar.png");
+      assert.equal(face.attr.mode, "aspectFit");
+      assert.equal(face.children[0].attr.class, "home-calendar-placeholder");
+      assert.equal(month.children[0], holidayCard?.monthBadge || "假期");
+      assert.equal(month.attr.class.includes("home-calendar-long"), holidayCard?.monthBadge === "10月");
+      assert.equal(day.children[0], holidayCard?.dayBadge || "休");
+    }
+  }
+});
+
 const scStyle = read("templates/sichuan-icon.wxss");
 const scIcon = CARDS.find(c => c.id === "sichuan").icon;
 

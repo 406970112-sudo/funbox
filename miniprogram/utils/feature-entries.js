@@ -28,6 +28,7 @@ const PLACEMENTS = {
   "share-rewards": ["home"],
   "game-history": ["profile"],
   feedback: ["profile"],
+  "days-left": ["discover", "recent"],
   "gift-ledger": ["discover", "recent"],
   notebook: PERSONAL_DISCOVER_PLACEMENTS,
   memes: PERSONAL_DISCOVER_PLACEMENTS,
@@ -107,10 +108,10 @@ function getPolicies() {
 
 // Feature lists come from both /features and the combined template response.
 // Only a response started in the current generation can change the snapshot.
-function publishSnapshot(token, sequence, source) {
+function publishSnapshot(token, sequence, source, error) {
   for (const callback of [...snapshotListeners]) {
     if (sequence !== applied || sequence <= invalidThrough) return;
-    callback(token, source);
+    callback(token, source, error);
   }
   for (const watch of watchers) {
     if (sequence !== applied || sequence <= invalidThrough) return;
@@ -118,11 +119,11 @@ function publishSnapshot(token, sequence, source) {
   }
 }
 
-function failSnapshot(token, sequence, source = "failed") {
+function failSnapshot(token, sequence, source = "failed", error) {
   if (sequence <= invalidThrough || sequence <= applied || token !== currentToken()) return;
   applied = sequence;
   confirmedToken = confirmedRole = undefined;
-  publishSnapshot(token, sequence, source);
+  publishSnapshot(token, sequence, source, error);
 }
 
 function acceptPageFeatures(token, payload, sequence = beginPageFeatures(), entry) {
@@ -173,7 +174,7 @@ function refreshPolicies(token, forCards = false) {
       failSnapshot(token, active.sequence, "expired");
       return "expired";
     }
-    failSnapshot(token, active.sequence);
+    failSnapshot(token, active.sequence, "failed", error);
     return "failed";
   }).finally(() => {
     if (pending === active) pending = null;
@@ -273,6 +274,11 @@ function hasActiveEntryWatchers() {
   return watchers.size > 0;
 }
 
+function discardPendingChecks({ keepNavigation = false } = {}) {
+  if (!keepNavigation) invalidThrough = issued;
+  pending = null;
+}
+
 function refreshActiveEntries({ layoutChanged = false } = {}) {
   if (!watchers.size) return;
   const token = currentToken();
@@ -291,8 +297,7 @@ function refreshActiveEntries({ layoutChanged = false } = {}) {
 }
 
 function invalidateFeatureEntries(featureId, refresh = true) {
-  invalidThrough = issued;
-  pending = null;
+  discardPendingChecks();
   const token = currentToken();
   const ids = Array.isArray(featureId) ? featureId : [featureId];
   const partial = ids.length && ids.every(id => Object.prototype.hasOwnProperty.call(PLACEMENTS, id) || id === "rewarded-ad")
@@ -304,7 +309,7 @@ function invalidateFeatureEntries(featureId, refresh = true) {
   }
   // Recompute cross-links (for example, the history link inside a game)
   // before waiting for the replacement snapshot.
-  for (const callback of [...snapshotListeners]) callback(token);
+  for (const callback of [...snapshotListeners]) callback(token, "invalidated");
   for (const watch of watchers) {
     const keepOthers = partial && watch.confirmed && watch.token === token;
     if (watch.token !== token) watch.last = undefined;
@@ -348,6 +353,6 @@ function canOpenFeatureEntry(status) {
 
 module.exports = {
   getFeatureEntriesSnapshot, watchFeatureEntries, watchFeatureAccess, canOpenFeatureEntry, resolveTemplateEntry,
-  beginPageFeatures, acceptPageFeatures, hasActiveEntryWatchers, refreshActiveEntries, invalidateFeatureEntries,
+  beginPageFeatures, acceptPageFeatures, hasActiveEntryWatchers, refreshActiveEntries, invalidateFeatureEntries, discardPendingChecks,
   onFeatureSnapshot, validateConfirmedEntry, audienceDenied,
 };
