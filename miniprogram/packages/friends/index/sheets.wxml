@@ -1,0 +1,134 @@
+<import src="../shared.wxml"/>
+<view wx:if="{{panel}}" class="mask" bindtap="close" catchtouchmove="noop"></view>
+<view wx:if="{{panel}}" class="sheet">
+  <view class="line sheet-title">
+    <text class="grow">{{panel === 'requests' ? '新的朋友' : panel === 'invitations' ? '我的邀请' : panel === 'filter' ? '好友分组' : panel === 'preview' ? '别人能看到什么' : panel === 'status' ? '好友状态' : panel === 'card' ? '我的好友码' : panel === 'settings' ? '好友设置' : panel === 'add' ? '添加好友' : '更多操作'}}</text>
+    <button class="clear" aria-label="关闭" bindtap="close">×</button>
+  </view>
+  <scroll-view scroll-y class="sheet-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="sheet-content">
+      <block wx:if="{{panel === 'more'}}">
+        <view class="box">
+          <button class="option" data-name="add" bindtap="panel">添加好友</button>
+          <button class="option" data-name="newGroup" bindtap="panel">发起群聊</button>
+          <button class="option" data-name="scan" bindtap="panel">扫一扫</button>
+          <button class="option" data-name="card" bindtap="panel">我的好友码</button>
+          <button class="option" data-name="settings" bindtap="panel">好友设置</button>
+        </view>
+      </block>
+      <block wx:elif="{{panel === 'add'}}">
+        <view class="line lookup">
+          <input type="number" class="grow input" placeholder="输入 6 位好友码" value="{{code}}" maxlength="6" data-field="code" bindinput="input" bindconfirm="lookup" confirm-type="search" />
+          <button class="small primary" bindtap="lookup">查找</button>
+        </view>
+        <view class="box">
+          <button class="option" data-name="scan" bindtap="panel">扫一扫<text class="hint">好友码或群二维码</text></button>
+          <button class="option" data-name="card" bindtap="panel">我的好友码<text class="hint">{{settings.searchable ? me.code : '已关闭'}}</text></button>
+        </view>
+      </block>
+      <view wx:elif="{{panel === 'card' && settings.searchable}}" class="code-card">
+        <view class="title">{{me.name}}</view>
+        <canvas class="qr" canvas-id="friend-qr" style="width:{{codeSize}}px;height:{{codeSize}}px"></canvas>
+        <button class="code" bindtap="copy">{{me.code}}<text class="link">复制</text></button>
+        <view class="hint">在好友与消息中扫码添加，或输入上方好友码</view>
+        <button class="primary" open-type="share">分享好友名片</button>
+      </view>
+      <block wx:elif="{{panel === 'requests'}}">
+        <button wx:if="{{connected}}" class="primary" bindtap="chat" data-id="{{connected}}">已添加，发消息</button>
+        <view class="section">收到的申请 {{incoming.length}}</view>
+        <view class="box">
+          <view class="line cell" wx:for="{{incoming}}" wx:key="requestId" bindtap="inspect" data-id="{{item.id}}">
+            <template is="portrait" data="{{p:item}}"/>
+            <view class="grow"><view class="title cut">{{item.title}}</view><view class="hint cut">{{item.greeting || '希望添加你为好友'}}</view></view>
+            <button class="link" disabled="{{busy}}" data-action="reject" data-rid="{{item.requestId}}" catchtap="respond">忽略</button>
+            <button class="small" disabled="{{busy}}" data-action="accept" data-rid="{{item.requestId}}" data-id="{{item.id}}" catchtap="respond">同意</button>
+          </view>
+          <view wx:if="{{!incoming.length}}" class="empty">暂无待处理申请</view>
+        </view>
+        <view wx:if="{{outgoing.length}}" class="section">我发出的申请</view>
+        <view class="box">
+          <view class="line cell" wx:for="{{outgoing}}" wx:key="requestId" bindtap="inspect" data-id="{{item.id}}">
+            <template is="portrait" data="{{p:item}}"/>
+            <view class="grow"><view class="title cut">{{item.title}}</view><view class="hint">等待对方通过</view></view>
+            <button class="link" disabled="{{busy}}" data-action="cancel" data-rid="{{item.requestId}}" catchtap="respond">撤回</button>
+          </view>
+        </view>
+        <button class="primary" data-name="add" bindtap="panel">添加好友</button>
+      </block>
+      <block wx:elif="{{panel === 'invitations'}}">
+        <block wx:if="{{meetups}}">
+          <view class="section">组局邀请 {{appointments.length}}</view>
+          <button class="error" wx:if="{{inviteError}}" bindtap="loadInvites">邀请加载失败，点击重试</button>
+          <view class="box" wx:elif="{{appointments.length}}">
+            <view class="line cell" wx:for="{{appointments}}" wx:key="id" data-id="{{item.id}}" bindtap="viewInvite">
+              <view class="grow"><view class="title cut">{{item.title}}</view><view class="hint cut">{{item.from}} 邀请 · {{item.when}}</view></view>
+              <button class="link" catchtap="decline" data-id="{{item.id}}">忽略</button>
+              <view class="small">{{item.full ? '去候补' : '去报名'}}</view>
+            </view>
+          </view>
+          <view wx:else class="box empty">暂无待报名的组局</view>
+        </block>
+        <view class="section">群聊邀请 {{invitations.length}}</view>
+        <view class="box">
+          <view class="line cell" wx:for="{{invitations}}" wx:key="id" bindtap="panel" data-name="group" data-id="{{item.id}}">
+            <template is="montage" data="{{group:item}}"/><view class="grow"><view class="title cut">{{item.title}}</view><view class="hint">{{item.count}} 人 · 邀请你入群</view></view>
+            <text class="link">查看邀请</text>
+          </view>
+          <view class="empty" wx:if="{{!invitations.length}}">暂无群聊邀请</view>
+        </view>
+        <button wx:if="{{meetups}}" class="option box" data-name="meetups" bindtap="panel">我的组局<text class="hint">查看报名与候补</text></button>
+      </block>
+      <block wx:elif="{{panel === 'filter'}}">
+        <view class="box">
+          <button class="option" data-name="" bindtap="filter">全部好友<text wx:if="{{!category}}" class="link">当前</text></button>
+          <view class="option" wx:for="{{categories}}" wx:key="*this" data-name="{{item}}" bindtap="filter">
+            <text class="grow cut">{{item}}</text><text class="link" wx:if="{{item === category}}">当前</text>
+            <button class="link" data-name="{{item}}" catchtap="arrange">管理</button>
+          </view>
+        </view>
+        <view class="hint">在好友资料的「备注与分组」里新建或更改分组。</view>
+      </block>
+      <block wx:elif="{{panel === 'status'}}">
+        <input class="input" placeholder="写下此刻的想法" maxlength="32" value="{{status}}" data-field="status" bindinput="input"/>
+        <view class="tags"><button class="small" wx:for="{{statuses}}" wx:key="*this" data-value="{{item}}" bindtap="chooseStatus">{{item}}</button><button class="small" data-value="" bindtap="chooseStatus">清空</button></view>
+        <view class="section">谁可以看</view>
+        <view class="tags"><button class="small {{index === audience ? 'selected-scope' : ''}}" wx:for="{{audiences}}" wx:key="*this" data-i="{{index}}" bindtap="setAudience">{{item}}</button></view>
+        <view class="hint">状态在 24 小时后自动结束。单独设为不可见的好友始终看不到。</view>
+        <button class="primary" bindtap="saveStatus" loading="{{busy}}" disabled="{{busy || (!status && !settings.status)}}">{{status ? '发布状态' : settings.status ? '结束状态' : '发布状态'}}</button>
+        <view class="section">好友的近况</view>
+        <view wx:if="{{moods.length}}" class="box"><template is="contact-list" data="{{list:moods}}"/></view>
+        <view wx:else class="hint">暂时没有好友发布状态</view>
+      </block>
+      <block wx:elif="{{panel === 'preview'}}">
+        <view class="box">
+          <view class="line cell"><template is="portrait" data="{{p:me}}"/><view class="grow"><view class="title cut">{{me.name}}</view><view class="hint cut">{{settings.showStatus && settings.status ? settings.status : '暂未展示状态'}}</view></view></view>
+          <view class="option">状态可见范围<text class="hint">{{audiences[audience]}}</text></view>
+          <view class="option">共同好友<text class="hint">{{settings.showMutual ? '双方允许时展示' : '已隐藏'}}</text></view>
+          <view class="option">接收好友申请<text class="hint">{{settings.requests ? '已开启' : '已关闭'}}</text></view>
+        </view>
+        <view class="hint">陌生人只能看到昵称和头像。对方看不到你设置的备注、分组和未共同参与的战绩。</view>
+        <button class="primary" data-name="settings" bindtap="panel">返回好友设置</button>
+      </block>
+      <block wx:else>
+        <view class="box">
+          <button class="option" data-name="status" bindtap="panel">我的状态<text class="hint cut">{{settings.status || '去设置'}}</text></button>
+          <button class="option" data-name="preview" bindtap="panel">别人能看到什么<text class="hint">预览我的资料 ›</text></button>
+          <button class="option" data-name="filter" bindtap="panel">好友分组<text class="hint">{{categories.length}} 个 ›</text></button>
+          <block wx:for="{{privacy}}" wx:key="key">
+            <view class="option">{{item.title}}<switch color="#2d5bff" checked="{{settings[item.key]}}" data-key="{{item.key}}" disabled="{{busy}}" bindchange="toggle"/></view>
+            <view wx:if="{{item.key === 'requests' && settings.requests}}" class="option">自动通过小程序新申请<switch color="#2d5bff" checked="{{settings.autoAccept}}" data-key="autoAccept" disabled="{{busy}}" bindchange="toggle"/></view>
+          </block>
+        </view>
+        <view class="hint">免打扰仅关闭「我的」入口红点和未读数。仍可在这里查看消息和邀请。</view>
+        <view class="section">黑名单 {{blocked.length}}</view>
+        <view class="box">
+          <view class="line cell" wx:for="{{blocked}}" wx:key="id">
+            <template is="portrait" data="{{p:item}}"/><text class="grow cut">{{item.title}}</text>
+            <button class="link" bindtap="unblock" data-id="{{item.id}}">移出</button>
+          </view>
+          <view wx:if="{{!blocked.length}}" class="empty">暂无已拉黑的用户</view>
+        </view>
+      </block>
+    </view>
+  </scroll-view>
+</view>

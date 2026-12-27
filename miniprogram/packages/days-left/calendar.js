@@ -1,3 +1,4 @@
+const appointments = require("./appointments");
 const { withTemplate } = require("../../utils/template-host");
 const D = require("./dates");
 const M = require("./model");
@@ -23,14 +24,23 @@ function inMonth(records, first, end) {
 
 Page(withTemplate("days.calendar", daysPage("calendar", {
   ...reminderActions,
-  data: { week: Array.from("一二三四五六日") },
-  init() { this.selected = D.today(); },
+  ...appointments,
+  data: { week: Array.from("一二三四五六日"), appointments: [], meetingError: false },
+  init(params) {
+    const date = params?.date || "";
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= "1901-01-01" && date <= "2100-12-31" &&
+      Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+    this.selected = valid ? date : D.today();
+    this.single = valid;
+  },
   paint() {
     const [y,m] = D.parts(this.selected);
     const first = D.iso(y,m,1);
     const end = D.advance(first, 1);
     const events = inMonth(this.days.state.records, first, end);
-    const days = new Set(events.map(e => e.date));
+    const month = (this.meetings || []).filter(m => m.saved && m.date >= first && m.date < end);
+    const appointments = month.filter(m => !this.single || this.selected === m.date);
+    const days = new Set([...events, ...month].map(e => e.date));
     const offset = D.weekday(first);
     const grid = Array.from({ length: Math.ceil((offset + D.diff(end, first)) / 7) * 7 }, (_,i) => {
       const date = D.shift(first, i - offset);
@@ -40,7 +50,7 @@ Page(withTemplate("days.calendar", daysPage("calendar", {
     });
     const rows = events.filter(e => !this.single || this.selected === e.date).map(M.row);
     this.setData({
-      heading: y + "年" + m + "月", selected: this.selected, today: D.today(), grid, rows,
+      heading: y + "年" + m + "月", selected: this.selected, today: D.today(), grid, rows, appointments,
       single: !!this.single, label: this.single ? D.md(this.selected) + " " + D.week(this.selected) : "本月日子",
     });
   },

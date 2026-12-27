@@ -63,3 +63,8 @@ page { background:#f5f7fa; }
 .plan-line { padding:14rpx 0; font-size:27rpx; gap:12rpx; }
 .plan-line+.plan-line { border-top:1rpx solid #dae2f0; }
 .plan-line button.link { background:#e3edff; border-radius:16rpx; font-size:25rpx; padding:12rpx 19rpx; }
+.appointment > button.flex { width:100%; gap:16rpx; padding:24rpx 0; font-weight:600; }
+.appointment > view.flex { border-top:1rpx solid var(--edge); }
+.appointment > view.flex button { padding:20rpx 0; }
+.appointment .link,.appointment button.muted { font-size:26rpx; }
+.appointment .sub { font-weight:400; }

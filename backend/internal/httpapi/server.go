@@ -925,6 +925,8 @@ func newServer(
 	mux.HandleFunc("PATCH /api/v1/users/me", api.withAuth(api.withAPIPipeline(api.handleUpdateProfile)))
 	mux.HandleFunc("PATCH /api/v1/users/me/password", api.withAuth(api.withAPIPipeline(api.handleChangePassword)))
 	mux.HandleFunc("POST /api/v1/users/me/avatar", api.withAuth(api.withAvatarPipeline(api.handleUploadAvatar)))
+	registerMiniFriendRoutes(mux, api)
+	registerMiniChatRoutes(mux, api)
 	mux.HandleFunc("GET /api/v1/users/search", api.withAuth(api.withAPIPipeline(api.handleSearchUsers)))
 	mux.HandleFunc("POST /api/v1/friend-requests", api.withAuth(api.withRateLimitedAPIPipeline("friend-request", api.handleCreateFriendRequest)))
 	mux.HandleFunc("GET /api/v1/friend-requests", api.withAuth(api.withAPIPipeline(api.handleListFriendRequests)))

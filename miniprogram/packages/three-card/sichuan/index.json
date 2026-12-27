@@ -6,7 +6,7 @@
     "match-wallet": "view",
     "fb-prop-stage": "view"
   },
-  "usingComponents": {
+  "usingComponents": { "fb-friend-send": "/components/fb-friend-send/index",
     "match-wallet": "/packages/points/match-wallet/index",
     "fb-prop-stage": "/components/fb-prop-stage/index",
     "score-poster-sheet": "/components/score-poster-sheet/index",

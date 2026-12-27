@@ -76,3 +76,12 @@
 .hint { margin-top: 16rpx; }
 .absent { opacity: .45; }
 .roster { max-height: 48vh; margin-bottom: 34rpx; }
+.companion:empty { display:none; }
+.companion { padding-top:8rpx; padding-bottom:8rpx; }
+.companion button { width:100%; padding:18rpx 0; text-align:left; border-radius:0; font-size:29rpx; }
+.companion button + button { border-top:1rpx solid var(--edge); }
+.companion .link { font-size:26rpx; flex:none; }
+.companion > .muted { padding:16rpx 0; }
+.companion .muted { color:var(--aux); font-size:24rpx; }
+.sheet .secondary { margin-top:14rpx; }
+.sheet .issue { margin:0 0 16rpx; color:var(--amber); }

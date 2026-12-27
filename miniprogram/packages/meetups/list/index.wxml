@@ -52,7 +52,7 @@
           <view class="row meta datetime">
             <view class="cal" aria-hidden="true"></view>
             <text class="when">{{item.date.when}}</text>
-            <text class="day">{{item.date.dayLabel}}</text>
+            <text class="day">{{item.due ? '组局提醒' : item.date.dayLabel}}</text>
           </view>
           <view wx:if="{{part.showPlace}}" class="row meta"><view class="pin" aria-hidden="true"></view><text class="truncate">{{item.place}}</text></view>
           <view class="between bottom">

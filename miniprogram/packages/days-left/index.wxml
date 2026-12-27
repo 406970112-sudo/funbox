@@ -12,7 +12,7 @@
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card{{region.skin}}">{{region.text}}</view>
       <view wx:if="{{region.type === 'header'}}" class="topline flex{{region.skin}}">
         <text class="grow">{{today}}</text>
-        <button class="flex" bindtap="inbox"><view class="bell"/>提醒<text class="badge" wx:if="{{unread}}">{{unread}}</text></button>
+        <button class="flex" bindtap="inbox"><view class="bell"/>提醒<text class="badge" wx:if="{{unread || meetingUnread}}">{{unread + meetingUnread}}</text></button>
         <button class="link flex" bindtap="calendar">{{region.calendar}}<view class="chevron"/></button>
       </view>
       <view wx:if="{{region.type === 'featured' && cards.length}}" class="feature{{region.skin}}">
@@ -26,13 +26,14 @@
       </view>
       <view wx:if="{{region.type === 'records'}}" class="records{{region.skin}}">
         <view class="flex section-title">{{region.title}}<button wx:if="{{!empty}}" class="filter flex {{filtered?'link':''}}" bindtap="filter"><view class="filter-icon"/>{{filtered?'已筛选':region.filter}}</button></view>
-        <view class="days-empty" wx:if="{{empty}}">
+        <template wx:if="{{!filtered}}" is="appointments" data="{{appointments,meetingError}}"/>
+        <view class="days-empty" wx:if="{{empty && !appointments.length && !meetingError}}">
           <view class="welcome"><template is="cake"/></view>
           <view class="row-title">记下第一个重要的日子</view>
           <view class="sub">生日可以选农历，每年自动换算并提醒</view>
           <button class="link" bindtap="add">＋ 添加生日</button>
         </view>
-        <view class="days-empty" wx:elif="{{!groups.length}}">没有符合条件的日子<button class="link" bindtap="filter">调整筛选</button></view>
+        <view class="days-empty" wx:elif="{{filtered && !groups.length}}">没有符合条件的日子<button class="link" bindtap="filter">调整筛选</button></view>
         <view wx:for="{{groups}}" wx:key="title">
           <view class="group">{{item.title}} · {{item.rows.length}}</view>
           <template is="rows" data="{{rows:item.rows}}"/>
@@ -56,12 +57,17 @@
         </block>
         <block wx:else>
           <scroll-view scroll-y class="sheet-scroll"><view class="sheet-body">
-            <view class="days-empty" wx:if="{{!notices.length}}">还没有收到提醒<view class="sub">开启日子提醒后，到时间会显示在这里</view></view>
+            <view wx:if="{{meetingNotices.length}}" class="group">组局提醒 · 仅本机站内</view>
+            <button wx:for="{{meetingNotices}}" class="line" wx:key="id" bindtap="openMeetup" data-id="{{item.id}}">
+              <view class="grow notice"><view class="cut">{{item.title}}</view><view class="sub">{{item.label}} · {{item.reminder}}</view></view><view class="chevron"/>
+            </button>
+            <view wx:if="{{meetingNotices.length && notices.length}}" class="group">日子提醒</view>
+            <view class="days-empty" wx:if="{{!notices.length && !meetingNotices.length}}">还没有收到提醒<view class="sub">开启日子提醒后，到时间会显示在这里</view></view>
             <button wx:for="{{notices}}" class="line" wx:key="id" bindtap="showRecord" data-id="{{item.recordId}}">
               <view class="grow notice"><view class="cut">{{item.title}}</view><view class="sub">{{item.text}}</view><view class="sub">{{item.at}} 提醒</view></view><view class="chevron"/>
             </button>
           </view></scroll-view>
-          <view class="sheet-foot"><button class="outline" bindtap="channelSettings">微信提醒 · {{channel.label}}</button></view>
+          <view class="sheet-foot"><button class="outline" bindtap="channelSettings">日子微信提醒 · {{channel.label}}</button></view>
         </block>
       </view>
     </block>

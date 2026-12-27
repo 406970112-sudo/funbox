@@ -83,6 +83,7 @@ var featureCatalog = []struct {
 	{"meetups", "好友组局", []string{"home", "discover", "recent"}},
 	{"holidays", "节假日倒计时", []string{"home", "discover", "recent"}},
 	{"game-history", "最近战绩", []string{"profile"}},
+	{"friends", "好友与消息", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
 	{"add-guide", "「我的小程序」添加引导", []string{"home", "points"}},
 	{ShareRewardsID, "分享领积分", []string{"home"}},
@@ -253,6 +254,9 @@ func defaultFeature(id string) (Feature, error) {
 			// Keep the video entries off until Tingyou has supplied its integration.
 			if id == "cinema" || id == "shorts" {
 				f.Enabled = false
+			}
+			if id == "friends" {
+				f.Audience = "signed_in"
 			}
 			if id == RewardedAdID {
 				f.Enabled = false

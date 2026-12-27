@@ -1,0 +1,41 @@
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="share">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card{{region.skin}}">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'heading'}}" class="heading{{region.skin}}">
+      <view class="title">{{region.title}}{{recipient ? '　' + recipient : ''}}</view>
+      <view wx:if="{{preview}}" class="fb-card row preview">
+        <fb-asset wx:if="{{preview.image}}" class="art" src="{{preview.image}}" fallback="" />
+        <image wx:elif="{{preview.memeUrl}}" class="art" src="{{preview.memeUrl}}" mode="aspectFit"/>
+        <view class="grow"><view class="cut">{{preview.title}}</view><view class="sub">{{preview.subtitle}}</view></view>
+      </view>
+      <view wx:elif="{{flow === 'game'}}" class="sub">选择游戏并创建房间，在候场页选择站内邀请并确认发送。</view>
+      <view wx:elif="{{flow === 'meetup'}}" class="sub">可邀请好友报名或候补。加入组局群由对方自行选择。</view>
+    </view>
+    <view wx:elif="{{region.type === 'content'}}" class="content{{region.skin}}">
+      <view wx:if="{{loading}}" class="empty">正在加载…</view>
+      <view wx:elif="{{error}}" class="empty">{{error}}<button class="link" bindtap="refresh">重新加载</button></view>
+      <block wx:else>
+        <view class="row label">
+          <text class="grow">{{cardMode ? region.title : flow === 'meetup' ? '选择组局' : flow === 'game' ? '选择游戏' : '挑选表情'}}</text>
+          <button wx:if="{{flow === 'meetup'}}" class="link" bindtap="create">发起新组局 ›</button>
+        </view>
+        <input wx:if="{{cardMode}}" class="search" value="{{query}}" placeholder="搜索好友、备注或群聊" bindinput="search" maxlength="40"/>
+        <view class="fb-card list">
+          <button class="row item" wx:for="{{rows}}" wx:key="key" bindtap="pick" data-key="{{item.key}}" hover-class="fb-tap-btn" disabled="{{busy}}">
+            <fb-asset wx:if="{{item.image}}" class="art" src="{{item.image}}" fallback="" />
+            <view wx:else class="avatar {{item.group ? 'group' : ''}}">{{item.initial}}<image wx:if="{{item.avatar}}" src="{{item.avatar}}" mode="aspectFill" /></view>
+            <view class="grow"><view class="cut">{{item.name}}</view><view class="sub cut">{{item.desc}}</view></view>
+            <view wx:if="{{cardMode || flow === 'meetup'}}" class="tick {{selected === item.key ? 'chosen' : ''}}">{{selected === item.key ? '✓' : ''}}</view>
+            <view wx:else class="next"></view>
+          </button>
+        </view>
+        <view wx:if="{{!rows.length}}" class="empty">{{query ? '没有符合条件的会话' : flow === 'meetup' ? '暂无可邀请的组局' : cardMode ? '暂无可发送的好友或群聊' : '当前暂无可用入口'}}</view>
+        <view wx:if="{{cardMode || flow === 'meetup'}}" class="bottom">
+          <button bindtap="send" loading="{{busy}}" disabled="{{!selected || busy}}" hover-class="fb-tap-btn">{{selected ? '确认发送' : cardMode ? '请选择会话' : '请选择一个组局'}}</button>
+        </view>
+      </block>
+    </view>
+  </block>
+</view>

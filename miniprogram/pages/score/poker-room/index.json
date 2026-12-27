@@ -2,6 +2,8 @@
   "navigationBarTitleText": "你的功能盒",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "score-poster-sheet": "/components/score-poster-sheet/index"
+    "fb-friend-send": "/components/fb-friend-send/index",
+    "score-poster-sheet": "/components/score-poster-sheet/index",
+    "fb-coplayers": "/components/fb-coplayers/index"
   }
 }

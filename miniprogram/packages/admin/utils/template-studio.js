@@ -6,6 +6,7 @@ function pagesFor(session) {
 }
 
 const labels = {
+  heading: "顶部标题",
   shareCard: "首页分享卡片", rulesHeader: "规则弹窗标题", inviteSuccess: "邀请成功条件",
   rewardRates: "积分奖励表", rewardNotes: "计分说明", shareAction: "分享按钮",
   member: "已登录", steps: "添加步骤", daily: "每日签到", store: "权益商城",

@@ -185,3 +185,4 @@
 .lulu-skin .tabbar-item--active { color: var(--fb-primary); }
 .lulu-skin .tabbar-icon { filter: var(--ll-off); }
 .lulu-skin .tabbar-icon--overlay { filter: var(--ll-on); }
+.friend-dot { position: absolute; z-index: 3; top: -3rpx; right: 8rpx; width: 14rpx; height: 14rpx; border: 3rpx solid white; border-radius: 50%; background: #f6564a; }

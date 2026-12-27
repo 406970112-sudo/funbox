@@ -71,6 +71,12 @@ func (s *Store) migrate() error {
 			outcome TEXT NOT NULL CHECK(outcome IN ('win','loss','draw')), opponent TEXT NOT NULL,
 			game_type TEXT NOT NULL, reason TEXT NOT NULL, duration_ms INTEGER NOT NULL, details BLOB NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS mini_game_user_results ON mini_game_results(user_id, finished_at DESC, id DESC)`,
+		`CREATE TABLE IF NOT EXISTS mini_game_peers(
+            result_id INTEGER NOT NULL REFERENCES mini_game_results(id) ON DELETE CASCADE,
+            peer_result_id INTEGER NOT NULL REFERENCES mini_game_results(id) ON DELETE CASCADE,
+            PRIMARY KEY(result_id,peer_result_id),CHECK(result_id<>peer_result_id)) WITHOUT ROWID`,
+		`CREATE INDEX IF NOT EXISTS mini_game_peer_reverse ON mini_game_peers(peer_result_id)`,
+		`CREATE INDEX IF NOT EXISTS holdem_shared_hand ON holdem_hand_members(room_id,hand_no,member_id)`,
 		`CREATE TABLE IF NOT EXISTS battle_rooms(code TEXT PRIMARY KEY, invitation TEXT UNIQUE, state BLOB NOT NULL, expires_at INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS battle_room_expiry ON battle_rooms(expires_at)`,
 		`CREATE TABLE IF NOT EXISTS battle_receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, action TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(actor,request_id))`,

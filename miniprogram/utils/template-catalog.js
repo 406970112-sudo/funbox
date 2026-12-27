@@ -68,5 +68,10 @@ module.exports = [
   {"key":"game.panda","route":"packages/panda/index","title":"熊猫咚咚","group":"趣味娱乐","feature":"panda","positions":["discover","home","recent"],"noCover":true},
   {"key":"media.listening","route":"packages/listening/index","title":"听书","group":"趣味娱乐","feature":"listening","positions":["discover","home","recent"],"noCover":true},
   {"key":"media.cinema","route":"packages/cinema/index","title":"影视","group":"趣味娱乐","feature":"cinema","positions":["discover","home","recent"],"noCover":true},
-  {"key":"media.shorts","route":"packages/shorts/index","title":"短剧","group":"趣味娱乐","feature":"shorts","positions":["discover","home","recent"],"noCover":true}
+  {"key":"media.shorts","route":"packages/shorts/index","title":"短剧","group":"趣味娱乐","feature":"shorts","positions":["discover","home","recent"],"noCover":true},
+  {"key":"friends.index","route":"packages/friends/index/index","title":"好友与消息","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
+  {"key":"friends.person","route":"packages/friends/person/index","title":"好友资料","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
+  {"key":"friends.chat","route":"packages/friends/chat/index","title":"聊天","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
+  {"key":"friends.group","route":"packages/friends/group/index","title":"群聊设置","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
+  {"key":"friends.share","route":"packages/friends/share/index","title":"发送给","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true}
 ];

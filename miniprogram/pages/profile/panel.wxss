@@ -391,3 +391,9 @@
   .avatar { width: 102rpx; height: 102rpx; }
   .identity-name, .guest-title { font-size: 31rpx; }
 }
+
+.friends-row .friend-icon { background: #f3f7ff; border-radius: 13rpx; box-shadow: 0 0 0 3rpx rgba(255,255,255,.76); color: #2252b7; }
+.friends-row .points-value { overflow: hidden; text-overflow: ellipsis; }
+.friend-badge { min-width: 33rpx; line-height: 33rpx; padding: 0 7rpx; box-sizing: border-box; border-radius: 18rpx; text-align: center; color: white; background: #ef564a; font-size: 21rpx; }
+
+.friend-icon .icon-fallback { display:block; text-align:center; line-height:40rpx; font-size:24rpx; }

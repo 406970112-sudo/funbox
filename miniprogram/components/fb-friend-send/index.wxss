@@ -1,0 +1,5 @@
+:host { display:block; }
+.send { display:flex; align-items:center; justify-content:center; width:100%; margin:8rpx auto; padding:0 12rpx; min-height:72rpx; line-height:1.4; color:#2655d6; background:transparent; font-size:26rpx; font-weight:600; }
+.send::after { border:none; }
+.send.compact { min-height:66rpx; margin:0; font-size:24rpx; white-space:nowrap; }
+.send[disabled], .active { opacity:.55; }

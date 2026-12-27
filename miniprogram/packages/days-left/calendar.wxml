@@ -25,9 +25,10 @@
         </view>
       </view>
       <view wx:if="{{region.type === 'records'}}" class="month-records{{region.skin}}">
-        <view class="line">{{label}} · {{rows.length}}<button wx:if="{{single}}" class="link" bindtap="all">查看整月</button></view>
+        <view class="line">{{label}} · {{rows.length + appointments.length}}<button wx:if="{{single}}" class="link" bindtap="all">查看整月</button></view>
+        <template is="appointments" data="{{appointments,meetingError}}"/>
         <template wx:if="{{rows.length}}" is="rows" data="{{rows}}"/>
-        <view wx:else class="days-empty">{{single?'当天':'本月'}}还没有记录</view>
+        <view wx:elif="{{!appointments.length && !meetingError}}" class="days-empty">{{single?'当天':'本月'}}还没有记录</view>
       </view>
       <template wx:if="{{region.type === 'actions'}}" is="add" data="{{region,add:region.add}}"/>
     </block>

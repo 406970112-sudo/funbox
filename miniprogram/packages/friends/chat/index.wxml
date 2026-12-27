@@ -1,0 +1,125 @@
+<import src="/templates/template-state.wxml" />
+<import src="../chat-shared.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="friends chat-page">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'heading'}}" class="head row{{region.skin}}">
+      <button class="link" bindtap="search" disabled="{{!loaded}}">查找</button>
+      <button class="grow cut title" bindtap="settings" disabled="{{!loaded}}">{{title || region.title}}</button>
+      <button class="link" bindtap="settings" disabled="{{!loaded}}">{{region.title}}设置</button>
+    </view>
+    <block wx:elif="{{region.type === 'content'}}">
+      <button wx:if="{{error}}" class="error" bindtap="load">{{error}} · 点击重试</button>
+      <view wx:if="{{!loaded}}" class="empty">{{error ? '当前无法查看聊天记录' : '正在加载消息…'}}</view>
+      <block wx:else>
+        <view wx:if="{{find}}" class="row strip">
+          <text class="grow">{{find.pos + 1}} / {{find.count}}</text>
+          <button class="link" disabled="{{!find.pos}}" data-step="-1" bindtap="step">上一条</button>
+          <button class="link" disabled="{{find.pos + 1 >= find.count}}" data-step="1" bindtap="step">下一条</button>
+          <button class="link" bindtap="endSearch">完成</button>
+        </view>
+        <view wx:elif="{{group && (group.notice || canMeet && group.meetupId)}}" class="row strip">
+          <button wx:if="{{canMeet && group.meetupId}}" class="link" bindtap="meetup">查看组局</button>
+          <button wx:if="{{group.notice}}" class="grow cut left" bindtap="announcement">群公告　{{compact || drawer ? '' : group.notice}}</button>
+          <button wx:if="{{group.notice}}" class="link" bindtap="toggleInfo">{{compact?'展开':'收起'}}</button>
+        </view>
+        <view class="canvas {{wall.src?'photo-wall':''}}" style="background-color:{{wall.color}}">
+          <fb-asset wx:if="{{wall.src}}" src="{{wall.src}}" mode="aspectFill" class="backdrop"/>
+        <scroll-view scroll-y id="feed" class="feed" scroll-into-view="{{anchor}}" bindscroll="scroll" bindscrolltolower="nearBottom" bindtap="hideDrawer">
+          <button wx:if="{{more}}" class="link center" bindtap="previous" loading="{{busy && !panel}}">加载更早的消息</button>
+          <view wx:if="{{!rows.length}}" class="empty">发个表情，打个招呼吧</view>
+          <block wx:for="{{rows}}" wx:key="key" wx:for-item="m">
+            <view wx:if="{{m.time}}" class="stamp">{{m.time}}</view>
+            <view wx:if="{{m.revoked}}" id="m{{m.id}}" class="stamp">{{m.mine?'你':m.sender.title}}撤回了一条消息
+              <text wx:if="{{m.restore}}" class="link" bindtap="restore" data-id="{{m.id}}"> 重新编辑</text>
+            </view>
+            <view wx:else id="m{{m.key}}" class="post {{m.mine?'mine':''}} {{highlight === m.id || m.selected?'hit':''}}">
+              <view class="by" data-id="{{m.senderId}}" bindtap="person" bindlongpress="mention"><template is="face" data="{{p:m.sender}}" /></view>
+              <view class="payload">
+                <text class="byline" wx:if="{{isGroup}}">{{m.mine?'我':m.sender.title}}{{m.sender.role==='owner'?' · 群主':m.sender.role==='admin'?' · 管理员':''}}</text>
+                <view class="row line">
+                  <view class="body" data-id="{{m.id}}" data-key="{{m.key}}" catchtap="tapMessage" catchlongpress="menu">
+                    <view wx:if="{{m.kind==='sticker'}}" class="sticker-wrap cap-{{m.captionStyle}}" style="font-size:{{m.captionSize}}rpx">
+                      <text wx:if="{{m.captionTop}}" class="caption">{{m.captionTop}}</text>
+                      <template is="sticker" data="{{art:m.art}}" />
+                      <text wx:if="{{m.captionBottom}}" class="caption">{{m.captionBottom}}</text>
+                    </view>
+                    <view wx:elif="{{m.kind==='image'}}" class="photo">
+                      <image wx:if="{{m.media}}" src="{{m.media}}" mode="aspectFill" lazy-load />
+                      <text wx:else>图片 · 点击查看</text>
+                    </view>
+                    <view wx:elif="{{m.kind==='voice'}}" class="words voice">{{playing===m.id?'暂停':'播放'}}　{{m.duration}}″</view>
+                    <view wx:elif="{{m.kind==='file'}}" class="bubble">
+                      <text class="sub">文档 · {{m.size}} B</text><view class="name">{{m.filename}}</view><text class="link">打开文档</text>
+                    </view>
+                    <view wx:elif="{{m.kind==='contact'}}" class="bubble"><text class="sub">好友名片</text><view class="name">{{m.text}}</view><text class="link">查看资料</text></view>
+                    <view wx:elif="{{m.kind==='poll' || m.kind==='chain'}}" class="bubble">
+                      <text class="link">{{m.kind==='chain'?'群接龙':m.multiple?'群投票 · 多选':'群投票 · 单选'}}</text>
+                      <view class="name">{{m.text}}</view>
+                      <block wx:for="{{m.rows}}" wx:for-item="option" wx:key="index">
+                        <view wx:if="{{index < 3}}" class="stat row"><view class="bar" style="width:{{option.percent || 0}}%"></view><text class="grow cut">{{option.text}}</text><text>{{m.kind==='poll'?option.count + ' 票':option.who}}</text></view>
+                      </block>
+                      <view class="between sub"><text>{{m.count}} 人参与</text><text class="link">{{m.closed?'已结束':m.voted||m.joined?'查看详情':'参与'}}</text></view>
+                    </view>
+                    <view wx:elif="{{m.card}}" class="bubble">
+                      <view class="row"><image wx:if="{{m.card.memeUrl}}" class="thumb" mode="aspectFit" src="{{m.card.memeUrl}}" /><fb-asset wx:elif="{{m.card.image}}" class="thumb" src="{{m.card.image}}"></fb-asset>
+                        <text class="grow name">{{m.card.title}}</text></view><view class="sub">{{m.card.subtitle}}</view><text class="link">{{m.card.action}}</text>
+                    </view>
+                    <view wx:else class="words">{{m.text}}</view>
+                  </view>
+                  <button wx:if="{{m.failed}}" class="retry" bindtap="resend" data-key="{{m.key}}">重发</button>
+                  <text wx:elif="{{m.pending}}" class="sub">发送中</text>
+                  <button wx:elif="{{!selecting && !archive && m.kind==='sticker' && !m.mine}}" class="echo" data-id="{{m.id}}" bindtap="sendSticker">+1</button>
+                </view>
+                <button wx:if="{{m.quoted}}" class="sub quote cut" data-id="{{m.replyId}}" bindtap="locate">{{m.quoted}}</button>
+                <text wx:if="{{m.failed}}" class="sub danger">{{m.failed}}</text>
+                <text wx:elif="{{index===rows.length-1 && m.mine && !m.pending}}" class="sub">{{m.read?'已读':'已发送'}}</text>
+              </view>
+            </view>
+          </block>
+          <view id="feedEnd"></view>
+        </scroll-view>
+        </view>
+        <view class="write{{region.skin}}">
+          <button class="new" wx:if="{{newCount}}" bindtap="bottom">{{newCount}} 条新消息</button>
+          <view wx:if="{{selecting}}" class="row"><button class="link" bindtap="cancelSelect">取消</button><text class="grow">已选 {{selected.length}} 条</text><button class="primary" disabled="{{!selected.length}}" bindtap="forwardSelected">逐条转发</button></view>
+          <view wx:elif="{{archive}}" class="sub center">{{group.cancelled?'组局已取消，仅可查看历史记录':isGroup?'群聊已归档，仅可查看历史记录':'已不是好友，仅可查看历史记录'}}</view>
+          <block wx:else>
+            <view wx:if="{{reply}}" class="row"><text class="grow sub cut">{{reply.sender.title}}：{{reply.summary}}</text><button class="link" bindtap="unquote">取消引用</button></view>
+            <view class="compose row">
+              <button class="round" bindtap="toggleVoice" aria-label="{{voice?'输入文字':'按住说话'}}"><text wx:if="{{voice}}">字</text><view wx:else class="mic"></view></button>
+              <button wx:if="{{voice}}" class="grow hold" bindtouchstart="beginVoice" catchtouchmove="moveVoice" bindtouchend="endVoice" bindtouchcancel="cancelVoice">{{recording?'松开发送':'按住说话'}}</button>
+              <textarea wx:else class="grow" auto-height maxlength="500" cursor-spacing="22" value="{{draft}}" bindinput="type" bindfocus="hideDrawer" placeholder="{{region.title}}" confirm-type="send" bindconfirm="send" />
+              <button class="round smile" data-key="stick" bindtap="toggleDrawer" aria-label="表情"><view></view></button>
+              <button wx:if="{{draft && !voice}}" class="send" bindtap="send">发送</button>
+              <button wx:else class="round plus" data-key="more" bindtap="toggleDrawer" aria-label="更多功能">＋</button>
+            </view>
+            <view wx:if="{{drawer==='more'}}" class="dock">
+              <button wx:for="{{tools}}" wx:key="key" data-key="{{item.key}}" bindtap="tool"><view class="tool-tile">
+                  <view wx:if="{{item.art}}" class="tool tool-art art-{{item.art}}" aria-hidden="true">
+                    <view class="piece"></view><view class="piece"></view><view class="piece"></view><view class="piece"></view>
+                  </view>
+                  <fb-asset wx:else class="tool" src="{{item.icon}}" mode="aspectFit" fallback="" />
+                </view>
+                {{item.title}}
+              </button>
+            </view>
+            <block wx:elif="{{drawer}}">
+              <view class="between tabs"><button class="{{drawer==='stick'?'link':''}}" data-key="stick" bindtap="toggleDrawer">表情</button><button class="{{drawer==='saved'?'link':''}}" data-key="saved" bindtap="toggleDrawer">收藏</button><button class="{{drawer==='recent'?'link':''}}" data-key="recent" bindtap="toggleDrawer">最近</button><button wx:if="{{canMeme}}" class="link" data-key="meme" bindtap="tool">表情图库</button></view>
+              <scroll-view class="library" scroll-y>
+                <view class="dock">
+                  <button wx:for="{{drawer==='stick'?stickers:drawer==='recent'?recent:saved}}" wx:key="index" data-id="{{item.art?item.art.id:item.id}}" data-caption="{{item.caption}}" data-style="{{item.captionStyle}}" data-size="{{item.captionSize}}" bindtap="pickSticker">
+                    <template is="sticker" data="{{art:item.art || item}}" /><view class="cut">{{item.caption || item.name || item.art.name}}</view>
+                  </button>
+                </view><view wx:if="{{drawer==='recent' && !recent.length || drawer==='saved' && !saved.length}}" class="empty">发送或收藏的表情会出现在这里</view>
+              </scroll-view>
+            </block>
+          </block>
+        </view>
+      </block>
+    </block>
+  </block>
+  <view wx:if="{{recording}}" class="record {{cancelling?'cancel':''}}">{{cancelling?'松开取消':'录音中 · 上滑取消'}}</view>
+  <include src="../chat-panels.wxml" />
+</view>

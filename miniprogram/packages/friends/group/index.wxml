@@ -1,0 +1,159 @@
+<import src="/templates/template-state.wxml" />
+<import src="../chat-shared.wxml" />
+<template name="picker">
+  <input placeholder="搜索好友或备注" bindinput="filterFriends" value="{{search}}" />
+  <view class="card">
+    <view wx:if="{{!list.length}}" class="sub">暂无可以邀请的好友</view>
+    <block wx:for="{{list}}" wx:key="id">
+      <button wx:if="{{item.matches}}" class="item row" data-id="{{item.id}}" bindtap="toggle">
+        <template is="face" data="{{p:item}}"/><text class="grow cut">{{item.title}}</text><view class="check {{item.checked?'on':''}}"></view>
+      </button>
+    </block>
+  </view>
+  <button class="primary" disabled="{{!picked || busy}}" loading="{{busy}}" bindtap="create">{{create?'创建并邀请':'发出邀请'}}（{{picked}}）</button>
+</template>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="friends group-page pad">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'heading'}}" class="heading{{region.skin}}">
+      <text class="title">{{creating?'邀请好友建群':direct?'聊天设置':activeMember?region.title:'群聊邀请'}}</text>
+      <button wx:if="{{error}}" class="error" bindtap="load">{{error}} · 重试</button>
+      <view wx:if="{{!loaded && !error}}" class="empty">正在加载…</view>
+      <block wx:elif="{{creating && loaded}}">
+        <input value="{{name}}" data-field="name" bindinput="input" placeholder="群聊名称（选填）" maxlength="32" />
+        <text class="sub">好友确认后加入，入群前的消息不会对新成员显示。</text>
+      </block>
+      <button wx:elif="{{peer}}" class="card row" bindtap="person" data-id="{{peer.id}}"><template is="face" data="{{p:peer}}" /><text class="grow name cut">{{peer.title}}</text><view class="arrow"></view></button>
+      <view wx:elif="{{group}}" class="card">
+        <button class="row group-title" data-key="name" bindtap="show" disabled="{{!activeMember}}">
+          <fb-asset src="workbench/users.png" class="thumb">群</fb-asset>
+          <view class="grow left"><view class="name cut">{{group.name}}</view><view class="sub">{{isMeetup?'组局群':'群聊'}} · {{group.memberCount}} 人{{group.cancelled?' · 组局已取消':group.archived?' · 已归档':''}}</view></view>
+          <text wx:if="{{admin && !group.archived}}" class="link">修改</text>
+        </button>
+      </view>
+    </view>
+    <view wx:elif="{{region.type === 'content' && loaded}}" class="content{{region.skin}}">
+      <block wx:if="{{creating}}">
+        <view class="section">{{region.title}}</view>
+        <template is="picker" data="{{list:people,search:search,picked:picked,create:true,busy:busy}}" />
+      </block>
+      <block wx:elif="{{group && !activeMember}}">
+        <view class="card">
+          <text class="name">{{group.role==='pending'?'等待管理员同意':group.role==='invited'?'你收到一份群聊邀请':'通过群二维码或邀请链接加入'}}</text>
+          <view class="sub">群成员可以看到你的昵称与头像。你只能查看加入后的消息。{{isMeetup?'本群仅对已报名成员开放。':''}}</view>
+        </view>
+        <button wx:if="{{group.role!=='pending'}}" class="primary" data-key="join" disabled="{{busy || group.archived || group.ended}}" bindtap="command">{{group.cancelled?'组局已取消':group.archived?'群聊已归档':group.ended?'组局已结束':group.approval?'申请加入群聊':'确认加入群聊'}}</button>
+        <button wx:if="{{group.role==='pending'||group.role==='invited'}}" class="secondary" data-key="decline" bindtap="command">{{group.role==='pending'?'撤回申请':'婉拒'}}</button>
+      </block>
+      <block wx:else>
+        <block wx:if="{{group}}">
+          <view class="card">
+            <view class="section">{{region.title}}</view>
+            <view class="grid">
+              <button wx:for="{{people}}" wx:key="id" data-key="member" data-id="{{item.id}}" bindtap="show">
+                <template is="face" data="{{p:item}}" /><text class="cut">{{item.id===me.id?'我':item.title}}</text>
+                <text wx:if="{{item.role!=='member'}}" class="tag">{{item.role==='owner'?'群主':'管理员'}}</text>
+              </button>
+              <button wx:if="{{canInvite}}" bindtap="invite"><view class="face add">＋</view>邀请</button>
+            </view>
+          </view>
+          <view class="card">
+            <button wx:if="{{group.meetupId}}" class="item between" bindtap="meetup">查看组局<view class="arrow"></view></button>
+            <button class="item row" data-key="notice" bindtap="show">群公告<text class="grow cut right sub">{{group.notice || '未设置'}}</text><view class="arrow"></view></button>
+            <button wx:if="{{admin && !group.archived}}" class="item between" data-key="requests" bindtap="show">邀请与申请<text class="sub">{{pending.length}} 人待审批</text></button>
+            <button class="item between" data-key="roles" bindtap="show">{{owner?'群管理':'群权限'}}<view class="arrow"></view></button>
+            <button wx:if="{{canShare}}" class="item between" bindtap="qr">群二维码与邀请链接<view class="arrow"></view></button>
+            <button class="item row" data-key="nickname" bindtap="show">我在群里的昵称<text class="grow cut right sub">{{nickname || me.name}}</text><view class="arrow"></view></button>
+          </view>
+          <view class="card">
+            <button class="item between" data-kind="activity" bindtap="search">群投票与接龙<view class="arrow"></view></button>
+            <button class="item between" data-kind="featured" bindtap="search">群精华<view class="arrow"></view></button>
+            <button class="item between" data-kind="files" bindtap="search">文件与图片<view class="arrow"></view></button>
+          </view>
+        </block>
+        <view class="card">
+          <button wx:if="{{direct && thread.writable}}" class="item between" bindtap="newGroup">邀请好友建群<view class="arrow"></view></button>
+          <button class="item between" bindtap="search">查找聊天记录<view class="arrow"></view></button>
+          <button class="item row" data-key="wall" bindtap="show">聊天背景<text class="grow right sub">{{wall.name}}</text><view class="arrow"></view></button>
+          <view class="item between">置顶聊天<switch color="#2d5bff" checked="{{thread.pinned}}" data-key="pin" disabled="{{busy}}" bindchange="threadSetting"/></view>
+          <view class="item between">消息免打扰<switch color="#2d5bff" checked="{{thread.muted}}" data-key="mute" disabled="{{busy}}" bindchange="threadSetting"/></view>
+          <button class="item between" bindtap="clear">清空聊天记录<view class="arrow"></view></button>
+          <button wx:if="{{canReport}}" class="item between" bindtap="reportChat">举报<view class="arrow"></view></button>
+        </view>
+        <button class="primary" bindtap="enter">进入聊天</button>
+        <button wx:if="{{group && !owner}}" class="secondary danger" data-key="leave" bindtap="command">退出群聊</button>
+        <block wx:if="{{owner}}">
+          <view class="sub center">{{group.cancelled?'组局已取消，群聊仅供查看。':isMeetup?'组局结束后可转为长期群，再转让群主退出。':'退出前请先点选成员转让群主。'}}</view>
+          <button class="secondary danger" data-key="dissolve" bindtap="command">解散群聊</button>
+        </block>
+      </block>
+    </view>
+  </block>
+  <view wx:if="{{panel}}" class="shade" bindtap="close" catchtouchmove="noop">
+    <scroll-view class="sheet" scroll-y catchtap="noop">
+      <view class="pad">
+        <view class="between"><text class="title">{{labels[panel]}}</text><button class="x" bindtap="close">×</button></view>
+        <template wx:if="{{panel==='invite'}}" is="picker" data="{{list:candidates,search:search,picked:picked,busy:busy}}" />
+        <block wx:elif="{{panel==='wall'}}">
+          <view class="demo" style="background-color:{{preview.color}}">
+            <fb-asset wx:if="{{preview.src}}" class="demo-photo" src="{{preview.src}}" mode="aspectFill" />
+            <view class="row">
+              <template wx:if="{{peer}}" is="face" data="{{p:peer}}"/>
+              <fb-asset wx:else src="workbench/users.png" class="thumb">群</fb-asset>
+              <view class="words">一起去玩吧！</view>
+            </view>
+            <view class="row mine"><template is="face" data="{{p:me}}"/><view class="words">好啊，周末见～</view></view>
+          </view>
+          <view class="between"><text class="name">选择背景</text><button class="link" data-id="default" bindtap="previewWall">恢复默认</button></view>
+          <view class="walls">
+            <button wx:for="{{walls}}" wx:key="id" class="{{item.id===preview.id?'chosen':''}}" aria-pressed="{{item.id===preview.id}}" data-id="{{item.id}}" bindtap="previewWall">
+              <view class="swatch" style="background-color:{{item.color}}">
+                <fb-asset wx:if="{{item.src}}" class="swatch-photo" src="{{item.src}}" mode="aspectFill"/>
+              </view>{{item.name}}
+            </button>
+          </view>
+          <view class="sub center">仅在本机生效，对方看不到你的背景。</view>
+          <button class="primary" bindtap="applyWall">应用到当前聊天</button>
+        </block>
+        <block wx:elif="{{panel==='member'}}">
+          <view class="card">
+            <button class="item row" bindtap="person" data-id="{{member.id}}"><template is="face" data="{{p:member}}"/><text class="grow cut">{{member.title}}</text><text class="link">查看资料</text></button>
+            <button wx:if="{{owner && !group.archived}}" class="item" data-key="admin" data-id="{{member.id}}" data-enabled="{{member.role!=='admin'}}" bindtap="command">{{member.role==='admin'?'取消管理员':'设为管理员'}}</button>
+            <button wx:if="{{owner && !isMeetup}}" class="item" data-key="transfer" data-id="{{member.id}}" bindtap="command">转让群主</button>
+            <button wx:if="{{!group.archived && (owner || admin && member.role==='member')}}" class="item danger" data-key="remove" data-id="{{member.id}}" bindtap="command">移出群聊</button>
+          </view>
+        </block>
+        <view wx:elif="{{panel==='requests'}}" class="card">
+          <text class="section">待审批 · {{pending.length}}</text>
+          <view wx:for="{{pending}}" wx:key="id" class="item row"><text class="grow cut">{{item.title}}</text><button class="danger" data-key="reject" data-id="{{item.id}}" bindtap="command">拒绝</button><button class="link" data-key="approve" data-id="{{item.id}}" bindtap="command">同意</button></view>
+          <view class="section">等待确认 · {{invited.length}}</view>
+          <view wx:for="{{invited}}" wx:key="id" class="item row"><text class="grow cut">{{item.title}}</text><button class="link" data-key="cancelInvite" data-id="{{item.id}}" bindtap="command">撤回邀请</button></view>
+          <view class="section">限制入群 · {{removed.length}}</view>
+          <view wx:for="{{removed}}" wx:key="id" class="item row"><text class="grow cut">{{item.title}}</text><button class="link" data-key="unban" data-id="{{item.id}}" bindtap="command">解除限制</button></view>
+        </view>
+        <block wx:elif="{{panel==='roles'}}">
+          <view class="card">
+            <view wx:if="{{isMeetup}}" class="sub">仅限正式报名成员加入。退出群聊不影响已报名的名额。</view>
+            <view wx:else class="item between">仅群主和管理员可邀请<switch checked="{{group.onlyAdminInvite}}" color="#2d5bff" data-key="onlyAdminInvite" disabled="{{!owner || busy || group.archived}}" bindchange="permission"/></view>
+            <view class="item between">入群需审批<switch checked="{{group.approval}}" color="#2d5bff" data-key="approval" disabled="{{!owner || busy || group.archived}}" bindchange="permission"/></view>
+            <view class="item between">允许扫码或链接加入<switch checked="{{group.qrEnabled}}" color="#2d5bff" data-key="qrEnabled" disabled="{{!owner || busy || group.archived}}" bindchange="permission"/></view>
+            <view class="sub">群主和管理员可管理公告、群精华及成员申请。</view>
+          </view>
+          <button wx:if="{{owner && isMeetup && group.ended && !group.archived}}" class="secondary" data-key="permanent" bindtap="command">转为长期群</button>
+          <button wx:if="{{owner && !group.cancelled}}" class="secondary" data-key="archive" data-enabled="{{!group.archived}}" bindtap="command">{{group.archived?'恢复群聊':'归档群聊'}}</button>
+        </block>
+        <block wx:elif="{{panel==='qr'}}">
+          <view class="card center"><view class="name">{{group.name}}</view><canvas wx:if="{{!expired}}" canvas-id="groupQR" style="width:226px;height:226px;margin:12px auto"/><text class="sub">{{expired?'邀请已过期，请联系管理员重置':'在好友与消息内扫码 · 有效至 ' + until}}</text></view>
+          <view wx:if="{{!expired}}" class="row"><button class="secondary" bindtap="copy">复制链接</button><button class="primary" open-type="share">微信邀请</button></view>
+          <view wx:if="{{admin && !group.archived && !group.ended}}" class="row"><text class="grow sub">重置并设有效期</text><button wx:for="{{days}}" wx:key="*this" data-key="reset" data-days="{{item}}" class="link" bindtap="command">{{item}} 天</button></view>
+        </block>
+        <block wx:else>
+          <textarea wx:if="{{panel==='notice'}}" value="{{value}}" data-field="value" bindinput="input" maxlength="500" placeholder="发布群公告，留空可撤下"/>
+          <input wx:else value="{{value}}" data-field="value" bindinput="input" maxlength="{{panel==='name'?32:24}}" placeholder="{{labels[panel]}}"/>
+          <button class="primary" loading="{{busy}}" bindtap="save">保存</button>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+</view>

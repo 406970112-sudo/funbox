@@ -124,6 +124,7 @@
         <button wx:if="{{permissionDenied}}" class="perm-btn" bindtap="openSettings">打开权限设置</button>
       </view>
 
+      <fb-friend-send wx:if="{{!loading && !loadError}}" label="发送到站内" disabled="{{exporting}}" />
       <view wx:if="{{!loading && !loadError}}" class="caption-bar">
         <button class="bar-ghost" hover-class="fb-tap-btn" disabled="{{exporting}}" bindtap="resetText">{{region.reset}}</button>
         <button class="bar-secondary" hover-class="fb-tap-btn" disabled="{{exporting}}" bindtap="saveEdited">存相册</button>

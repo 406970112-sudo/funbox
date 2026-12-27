@@ -59,6 +59,7 @@ function daysPage(key, definition) {
     onShow() {
       this.paused = false;
       if (!this.authorized()) return;
+      definition.onShow?.call(this);
       if (!this.days.state || this.days.at !== D.stamp()) return this.refresh();
       this.present();
     },
@@ -66,6 +67,7 @@ function daysPage(key, definition) {
     onUnload() { this.pauseDays(); this.disposed = true; },
     pauseDays() {
       this.paused = true;
+      definition.onHide?.call(this);
       this.serial = (this.serial || 0) + 1;
       if (this.data.busy || this.fetching) this.days.at = "";
       this.fetching = false;
@@ -142,6 +144,7 @@ function daysPage(key, definition) {
       if (key === "editor") return;
       this.timer = setTimeout(() => {
         if (!this.authorized()) return;
+        if (!this.data.sheet || this.data.sheet === "inbox") this.fetchMeetups?.();
         if (this.data.sheet || this.data.busy || this.fetching) return this.watchMinute();
         this.refresh(true);
       }, 63000 - Date.now() % 60000);

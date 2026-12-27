@@ -179,6 +179,7 @@ func (r *battleRoom) saveHistory(ctx context.Context, tx *sql.Tx) error {
 	if events := r.Records[0].Events; len(events) != 0 && events[0].At > 0 {
 		duration = max(0, f.SettledAt-events[0].At)
 	}
+	results := make(map[int]int64)
 	for _, p := range f.Rows {
 		user, signed := strings.CutPrefix(actors[p.ID], "u:")
 		if !signed || user == "" {
@@ -202,9 +203,27 @@ func (r *battleRoom) saveHistory(ctx context.Context, tx *sql.Tx) error {
 		if err != nil {
 			return err
 		}
-		if err := saveGameResult(ctx, tx, user, GameResult{GameType: r.gameKey(), Opponent: r.Title, Outcome: outcome,
+		if results[p.ID], err = saveGameResult(ctx, tx, user, GameResult{GameType: r.gameKey(), Opponent: r.Title, Outcome: outcome,
 			Reason: f.Reason, FinishedAt: f.SettledAt, DurationMS: duration, Details: raw}); err != nil {
 			return err
+		}
+	}
+	// Seats can change between hands. The final standings alone do not
+	// establish which two accounts actually played together.
+	paired := map[[2]int64]bool{}
+	for _, hand := range r.Records {
+		for i, player := range hand.Players {
+			for _, other := range hand.Players[:i] {
+				a, b := results[player.ID], results[other.ID]
+				key := [2]int64{min(a, b), max(a, b)}
+				if paired[key] {
+					continue
+				}
+				if err := linkGameResults(ctx, tx, a, b); err != nil {
+					return err
+				}
+				paired[key] = true
+			}
 		}
 	}
 	return nil

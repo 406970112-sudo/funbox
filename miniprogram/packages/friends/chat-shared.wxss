@@ -1,0 +1,38 @@
+.friends { --blue:#2d5bff; --soft:#edf3ff; --muted:#66758d; --line:#eaf0f7; --paper:#f5f7fa; background:var(--paper); color:#172139; font-size:28rpx; line-height:1.5; min-height:100vh; box-sizing:border-box }
+.friends view,.friends button,.friends input,.friends textarea { box-sizing:border-box }
+.friends button { margin:0; min-width:0; min-height:0; padding:0; border-radius:0; background:transparent; color:inherit; font:inherit; line-height:inherit; text-align:inherit; overflow:visible }
+.friends button[disabled] { opacity:.55 }
+.friends .row,.friends .between,.friends .item { display:flex; align-items:center; gap:18rpx; min-width:0 }
+.friends .between { justify-content:space-between }
+.friends .grow { flex:1; min-width:0 }
+.friends .cut { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+.friends .center { text-align:center; margin:18rpx auto }
+.friends .left { text-align:left }
+.friends .right { text-align:right }
+.pad { padding:24rpx 26rpx calc(42rpx + env(safe-area-inset-bottom)) }
+.friends .card { background:#fff; border-radius:32rpx; padding:24rpx 28rpx; margin:18rpx 0; width:100%; box-shadow:0 6rpx 22rpx rgba(49,78,119,.045); overflow-wrap:anywhere }
+.friends .item { width:100%; text-align:left; padding:18rpx 0; min-height:97rpx; font-size:29rpx }
+.item + .item { border-top:1rpx solid var(--line) }
+.friends .title { font-size:35rpx; font-weight:730; letter-spacing:-.6rpx }
+.friends .name { font-size:30rpx; font-weight:670; margin:7rpx 0 }
+.friends .section { font-size:26rpx; font-weight:650; color:var(--muted); margin:18rpx 0 12rpx }
+.friends .sub { font-size:25rpx; line-height:1.5; color:var(--muted) }
+.friends .link { color:var(--blue); font-weight:620; padding:14rpx 0; font-size:27rpx }
+.friends .primary,.friends .secondary { display:flex; align-items:center; justify-content:center; text-align:center; width:100%; min-height:96rpx; margin:22rpx 0; padding:12rpx; border-radius:26rpx; font-size:31rpx; font-weight:650; color:#fff; background:linear-gradient(110deg,#3266ff,#174ce9) }
+.friends .secondary { color:var(--blue); background:#fff; border:2rpx solid #cddcff }
+.row>.primary,.row>.secondary { flex:1 }
+.friends .danger { color:#be402b }
+.friends .error { color:#ad392d; background:#fff0ed; font-size:26rpx; text-align:center; padding:18rpx; width:100% }
+.friends .empty { padding:120rpx 20rpx; text-align:center; color:var(--muted) }
+.face,.thumb { width:82rpx; height:82rpx; border-radius:27rpx; overflow:hidden; flex:none; position:relative; background:var(--soft); color:#2750b5; display:flex; align-items:center; justify-content:center; font-size:32rpx; font-weight:660 }
+.face image { position:absolute; inset:0; width:100%; height:100% }
+.arrow { width:13rpx; height:13rpx; border:solid #91a0b6; border-width:3rpx 3rpx 0 0; transform:rotate(45deg); margin-right:5rpx; flex:none }
+.friends input,.friends textarea { border:2rpx solid #e7edf6; width:100%; padding:20rpx 23rpx; background:white; font-size:29rpx; margin:14rpx 0; border-radius:23rpx; height:92rpx; color:#172139 }
+.friends textarea { height:170rpx; line-height:1.5 }
+.shade { position:fixed; z-index:30; top:0; right:0; left:0; bottom:0; display:flex; align-items:flex-end; background:rgba(17,29,51,.33) }
+.sheet { width:100%; max-height:86vh; background:var(--paper); border-radius:42rpx 42rpx 0 0; overflow:hidden }
+.sheet .pad { padding:18rpx 30rpx calc(28rpx + env(safe-area-inset-bottom)) }
+.friends .x { width:78rpx; height:78rpx; border-radius:50%; text-align:center; color:var(--muted); font-size:43rpx; line-height:76rpx }
+.check,.friends button.check { width:43rpx; height:43rpx; border-radius:50%; border:3rpx solid #c0cfe3; display:flex; align-items:center; justify-content:center; background:#fff; flex:none }
+.check.on,.friends button.check.on { border-color:var(--blue); background:var(--blue); color:white }
+.check.on:before { content:""; width:11rpx; height:21rpx; border:solid white; border-width:0 4rpx 4rpx 0; transform:translateY(-2rpx) rotate(45deg) }

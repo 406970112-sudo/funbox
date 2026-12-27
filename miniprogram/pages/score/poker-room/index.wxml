@@ -93,6 +93,8 @@
         <view wx:if="{{feedback}}" class="feedback-banner">{{feedback}}</view>
       </block>
       <block wx:elif="{{region.type === 'account'}}">
+        <fb-coplayers wx:if="{{isLoggedIn && accountBound && (room.status === 'active' || room.status === 'settled')}}" type="room"
+          roster="{{room.participants}}" self-id="{{self.id}}" phase="{{room.status}}" scope-id="{{room.id}}" disabled="{{busy || offline || networkSyncing || giftPending}}" />
         <view wx:if="{{showAccountBinding && !accountBound && poker.betweenHands && !poker.ended}}" class="lobby-bind-bar{{region.skin}}">
           <text class="lobby-bind-text">{{region.hint}}</text>
           <button class="lobby-bind-btn" bindtap="openAccountLogin">登录并绑定</button>
@@ -377,6 +379,7 @@
                 <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
                 <text>{{region.home}}</text>
               </button>
+              <fb-friend-send wx:if="{{inviteToken}}" label="站内邀请" compact disabled="{{busy || offline || networkSyncing}}" />
               <block wx:if="{{room.status === 'waiting' && canCancelRoom}}">
                 <view class="lobby-rail-sep" aria-hidden="true"></view>
                 <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" hover-start-time="0" hover-stay-time="90" disabled="{{busy || offline || networkSyncing}}" bindtap="cancelRoom">

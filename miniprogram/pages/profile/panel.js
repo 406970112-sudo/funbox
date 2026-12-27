@@ -152,6 +152,10 @@ Component({
     },
 
     onShow() {
+      this._unwatchFriends?.();
+      this._unwatchFriends = require("../../utils/friends").watchSummary(stats => {
+        patchData(this, { friendCount: stats ? stats.count : null, friendUnread: stats ? stats.unread + stats.pending : 0 });
+      });
       const token = getAccessToken();
       if (!this._stopFeatureEntries || this._entryToken !== token || this.data.entryState === "failed") {
         const prefs = getInteractionPreferences();
@@ -186,6 +190,9 @@ Component({
     },
 
     onHide({ tabSwitch = false } = {}) {
+      this._unwatchFriends?.();
+      this._unwatchFriends = null;
+      patchData(this, { friendCount: null, friendUnread: 0 });
       this._workbenchRead = null;
       this._refresh = null;
       this.closeSheet();
@@ -406,6 +413,12 @@ Component({
         return;
       }
       navigateTo(wx, { url: "/pages/game-history/index" });
+    },
+
+    openFriends() {
+      if (canOpenFeatureEntry(this.data.featureEntries.friends)) {
+        navigateTo(wx, { url: "/packages/friends/index/index?from=profile" });
+      }
     },
 
     openPoints() {

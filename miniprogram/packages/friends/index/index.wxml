@@ -1,0 +1,105 @@
+<import src="/templates/template-state.wxml" />
+<import src="../shared.wxml" />
+<template name="conversation">
+  <template wx:if="{{row.group}}" is="montage" data="{{group:row.group}}" />
+  <template wx:else is="portrait" data="{{p:row.peer}}" />
+  <view class="grow">
+    <view class="line thread-head">
+      <text class="title cut">{{row.title}}</text>
+      <text class="tag" wx:if="{{row.group}}">{{row.group.tag || '群聊'}}</text>
+      <view wx:if="{{row.pinned}}" class="pin" aria-label="已置顶"></view>
+      <text class="stamp">{{row.stamp}}</text>
+    </view>
+    <view class="line thread-preview">
+      <view class="grow cut hint"><text wx:if="{{row.draft || row.mention}}" class="alert">{{row.draft ? '[草稿] ' : '[有人 @ 我] '}}</text>{{row.summary}}</view>
+      <text class="quiet" wx:if="{{row.muted}}">免打扰</text>
+      <text wx:if="{{row.unread}}" class="badge {{row.muted ? 'muted' : ''}}">{{row.unread}}</text>
+    </view>
+  </view>
+</template>
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady && tpl}}" class="friends-page">
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice'}}" class="ft-notice box">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'heading'}}" class="head{{region.skin}}">
+      <view class="line tabs" role="tablist">
+        <button data-tab="messages" class="{{tab === 'messages' ? 'sel' : ''}}" bindtap="tab">{{region.title}}<text class="badge" wx:if="{{unread && tab !== 'messages'}}">{{unread}}</text></button>
+        <button data-tab="friends" class="{{tab === 'friends' ? 'sel' : ''}}" bindtap="tab">好友 {{loaded ? friends.length : ''}}<text class="badge" wx:if="{{incoming.length && tab !== 'friends'}}">{{incoming.length}}</text></button>
+        <button data-tab="groups" class="{{tab === 'groups' ? 'sel' : ''}}" bindtap="tab">群聊 {{loaded ? groupCount : ''}}</button>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'content'}}">
+      <view class="line lookup{{region.skin}}">
+        <view class="line box grow search">
+          <view class="glass"></view>
+          <input class="grow" value="{{search}}" placeholder="{{tab === 'messages' ? region.title : tab === 'friends' ? '搜索昵称、备注或分组' : '搜索群聊'}}" placeholder-class="placeholder" maxlength="60" confirm-type="search" bindinput="search" bindconfirm="findMessages"/>
+          <button wx:if="{{search}}" class="clear" bindtap="resetSearch" aria-label="清除">×</button>
+        </view>
+        <button class="plus" aria-label="添加好友或发起群聊" data-name="more" bindtap="panel"></button>
+      </view>
+      <button class="error" wx:if="{{error}}" bindtap="retry">{{error}}　重新加载</button>
+      <view wx:if="{{!loaded && !error}}" class="empty">正在同步…</view>
+      <block wx:if="{{loaded}}">
+        <block wx:if="{{tab === 'messages'}}">
+          <view class="line box shortcuts" wx:if="{{!search}}">
+            <button bindtap="panel" data-name="requests"><view class="add-person"><view></view></view>新的朋友<text wx:if="{{incoming.length}}" class="badge">{{incoming.length}}</text></button>
+            <button bindtap="panel" data-name="invitations"><fb-asset class="tiny" src="workbench/users.png" mode="aspectFit" fallback=""><text class="icon-fallback">群</text></fb-asset>{{meetups && !invitations.length ? '组局邀请' : meetups && appointments.length ? '我的邀请' : '群聊邀请'}}<text wx:if="{{invitations.length + appointments.length}}" class="badge">{{invitations.length + appointments.length}}</text></button>
+          </view>
+          <block wx:if="{{search && matches.length}}">
+            <view class="section">好友</view><template is="contact-list" data="{{list:matches}}"/>
+          </block>
+          <view wx:if="{{rows.length && search}}" class="section">会话</view>
+          <view wx:if="{{rows.length}}" class="box">
+            <view wx:for="{{rows}}" wx:key="key" class="line cell thread {{item.pinned ? 'pinned' : ''}}" data-i="{{index}}" data-peer="{{item.peerId}}" data-group="{{item.groupId}}" bindtap="open" bindlongpress="threadMenu" hover-class="fb-tap-row" role="button">
+              <template is="conversation" data="{{row:item}}" />
+            </view>
+          </view>
+          <view wx:if="{{!search && !rows.length}}" class="box empty">
+            <fb-asset class="empty-art" src="workbench/users.png" fallback="" mode="aspectFit"><text class="icon-fallback">友</text></fb-asset>
+            <view class="title">还没有消息</view>
+            <view class="hint">{{friends.length ? '选一位好友，聊聊下一局玩什么' : '通过好友码或名片，找到一起玩的朋友'}}</view>
+            <button wx:if="{{friends.length}}" class="small" data-tab="friends" bindtap="tab">去找好友</button>
+            <button wx:else class="small" data-name="add" bindtap="panel">添加好友</button>
+          </view>
+          <view wx:if="{{searching}}" class="section hint">正在查找聊天记录…</view>
+          <button wx:elif="{{searchError}}" class="error" bindtap="findMessages">{{searchError}}　重试</button>
+          <block wx:elif="{{found.length}}">
+            <view class="section">聊天记录</view>
+            <view class="box"><view wx:for="{{found}}" wx:key="key" class="line cell thread" bindtap="open" data-mid="{{item.messageId}}" data-peer="{{item.peerId}}" data-group="{{item.groupId}}"><template is="conversation" data="{{row:item}}"/></view></view>
+          </block>
+          <view wx:elif="{{search && !matches.length && !rows.length}}" class="empty">没有匹配的好友、群聊或消息</view>
+        </block>
+        <block wx:elif="{{tab === 'friends'}}">
+          <view class="line box shortcuts triple" wx:if="{{!search}}">
+            <button bindtap="panel" data-name="requests"><view class="add-person"><view></view></view>新的朋友<text wx:if="{{incoming.length}}" class="badge">{{incoming.length}}</text></button>
+            <button bindtap="panel" data-name="filter"><view class="folder"></view><text class="cut">{{category || '好友分组'}}</text></button>
+            <button bindtap="panel" data-name="status"><fb-asset class="tiny" src="illustrations/party-entry.png" fallback="" mode="aspectFit"><text class="icon-fallback">态</text></fb-asset>好友状态</button>
+          </view>
+          <block wx:if="{{regular.length}}">
+            <view class="line section"><text class="grow">常约好友 {{regular.length}}</text><button class="link" data-name="newGroup" bindtap="panel">发起群聊</button></view>
+            <template is="contact-list" data="{{list:regular}}" />
+          </block>
+          <view class="line section"><text class="grow">{{regular.length ? '其他好友' : '我的好友'}} {{others.length}}</text><button class="link" data-name="settings" bindtap="panel">好友设置</button></view>
+          <template wx:if="{{others.length}}" is="contact-list" data="{{list:others}}" />
+          <view wx:if="{{!others.length && !regular.length}}" class="box empty">{{search ? '没有找到好友' : '还没有好友，先交换一下好友码吧'}}<button class="small" data-name="add" bindtap="panel">添加好友</button></view>
+        </block>
+        <block wx:else>
+          <view class="line box shortcuts">
+            <button bindtap="panel" data-name="newGroup"><view class="add-person"><view></view></view>发起群聊</button>
+            <button bindtap="panel" data-name="invitations"><fb-asset class="tiny" src="workbench/users.png" fallback="" mode="aspectFit"><text class="icon-fallback">群</text></fb-asset>群聊邀请<text class="badge" wx:if="{{invitations.length}}">{{invitations.length}}</text></button>
+          </view>
+          <view class="line section"><text class="grow">我的群聊 {{groups.length}}</text><button wx:if="{{meetups}}" class="link" data-name="meetups" bindtap="panel">我的组局</button></view>
+          <view class="box" wx:if="{{groups.length}}">
+            <view wx:for="{{groups}}" wx:key="id" class="line cell" hover-class="fb-tap-row" data-group="{{item.id}}" bindtap="open">
+              <template is="montage" data="{{group:item}}"/>
+              <view class="grow"><view class="title cut">{{item.title}}</view><view class="hint">{{item.count}} 人{{item.owner ? ' · 我创建的' : ''}}{{item.tag ? ' · ' + item.tag : ''}}</view></view>
+              <button class="link" data-name="group" data-id="{{item.id}}" catchtap="panel">设置</button>
+            </view>
+          </view>
+          <view wx:else class="box empty">{{search ? '没有匹配的群聊' : '选几位常约的好友，一起聊聊吧'}}<button class="small" data-name="newGroup" bindtap="panel">发起群聊</button></view>
+        </block>
+      </block>
+    </block>
+  </block>
+  <include src="./sheets.wxml" />
+</view>

@@ -61,3 +61,16 @@
     <view class="sheet-foot"><button bindtap="closeSheet" class="primary">知道了</button></view>
   </view>
 </template>
+<template name="appointments">
+  <button wx:if="{{meetingError}}" class="link" bindtap="fetchMeetups">组局日程未加载，点此重试</button>
+  <view wx:for="{{appointments}}" wx:key="id" class="days-card appointment">
+    <button class="flex" data-id="{{item.id}}" bindtap="openMeetup">
+      <view class="grow"><view class="cut">{{item.title}}</view><view class="sub cut">{{item.label}} · {{item.place}}</view></view>
+      <text class="link">{{item.status}} ›</text>
+    </button>
+    <view class="flex">
+      <button wx:if="{{item.upcoming}}" class="link" data-id="{{item.id}}" data-action="remind" bindtap="editMeetup">{{item.reminder}}</button>
+      <button class="muted" data-id="{{item.id}}" data-action="remove" bindtap="editMeetup">移出日历</button>
+    </view>
+  </view>
+</template>

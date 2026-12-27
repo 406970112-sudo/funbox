@@ -1,3 +1,4 @@
+const schedule = require("../../../utils/meetup-calendar");
 const { navigateTo } = require("../../../utils/page-entry");
 const { withPlacement } = require("../../../utils/template-share");
 const { recordRecentTool } = require("../../../utils/discover-entries");
@@ -35,6 +36,7 @@ Page(themedPage({
   onShow() {
     if (!this.runtime) this.runtime = createRuntime(this, "meetups.list", this.placement || "discover", {
       reset: () => {
+        clearTimeout(this.reminderTimer);
         this.items = [];
         return { ...emptyList, tabs: [], loggedIn: false, error: "", loading: true };
       },
@@ -43,7 +45,7 @@ Page(themedPage({
     });
     return this.retryTemplate();
   },
-  onHide() { if (this.runtime) this.runtime.hide(); },
+  onHide() { clearTimeout(this.reminderTimer); if (this.runtime) this.runtime.hide(); },
   retryTemplate() { return this.runtime.show(); },
   onPullDownRefresh() { return this.retryTemplate().finally(() => wx.stopPullDownRefresh()); },
   async load() {
@@ -59,7 +61,15 @@ Page(themedPage({
     try {
       const result = await this.runtime.items();
       if (!result || !this.runtime.live()) return;
-      this.items = (result.meetups || []).map(listItem);
+      if (!Array.isArray(result.meetups)) throw new Error("Missing meetup list");
+      const entries = schedule.sync(token, result.meetups, true);
+      const next = Math.min(...entries.filter(e => e.minutes).map(e => e.due ? e.start : e.dueAt));
+      clearTimeout(this.reminderTimer);
+      if (next - Date.now() < 2147483647) this.reminderTimer = setTimeout(() => {
+        if (this.runtime.live() && token === getAccessToken()) this.load();
+      }, Math.max(0, next - Date.now()));
+      const due = new Set(entries.filter(e => e.due).map(e => e.id));
+      this.items = result.meetups.map(m => ({ ...listItem(m), due: due.has(m.id) }));
       this.filter(this.data.tab);
       this.setData({ loading: false });
     } catch (err) {

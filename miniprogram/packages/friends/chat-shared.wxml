@@ -1,0 +1,6 @@
+<template name="face">
+  <view class="face"><text>{{p.initial}}</text><image wx:if="{{p.image}}" src="{{p.image}}" mode="aspectFill" /></view>
+</template>
+<template name="sticker">
+  <view class="sticker"><fb-asset class="sprite" style="{{art.style}}" mode="scaleToFill" src="{{art.src}}"><view class="fallback" style="{{art.fallback}}">{{art.name}}</view></fb-asset></view>
+</template>

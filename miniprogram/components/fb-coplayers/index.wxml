@@ -1,0 +1,7 @@
+<view wx:if="{{players.length}}" class="coplayers">
+  <view class="title">同场伙伴<text>点昵称查看资料或添加好友</text></view>
+  <scroll-view class="strip" scroll-x enhanced show-scrollbar="{{false}}">
+    <button wx:for="{{players}}" wx:key="id" bindtap="open" hover-class="active" data-id="{{item.id}}"
+      aria-label="查看{{item.name}}的资料" disabled="{{disabled || !!opening}}" loading="{{opening === item.id}}">{{item.name}} ›</button>
+  </scroll-view>
+</view>

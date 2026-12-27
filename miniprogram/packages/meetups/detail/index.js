@@ -1,3 +1,4 @@
+const { followAccess, companionActions } = require("../companions");
 const { navigateTo } = require("../../../utils/page-entry");
 const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
@@ -6,23 +7,29 @@ const { ROOT, themedPage, display, api, errorText, toast } = require("../shared"
 const { getAccessToken } = require("../../../utils/auth");
 
 Page(withTemplate("meetups.detail", themedPage({
-  data: { m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
+  ...companionActions,
+  data: { group: null, groupError: "", groupBusy: false, m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
   onLoad(options) {
     this.id = /^[a-f\d-]{36}$/i.test(options.id || "") ? options.id : "";
     this.created = options.created === "1";
+    this.setData({ groupFailed: options.groupFailed === "1" });
   },
   onShow() {
     if (this.owner !== getAccessToken()) {
       this.owner = getAccessToken();
       this.onAccessRevoked();
     }
+    followAccess(this);
     this.load();
   },
   onAccessRevoked() {
     this.sequence = (this.sequence || 0) + 1;
-    this.setData({ m: null, panel: "", error: "", count: 0, selected: [], busy: false });
+    this.groupClient = null;
+    this.setData({ appointment: null, m: null, group: null, groupError: "", groupBusy: false, panel: "", error: "", count: 0, selected: [], busy: false });
   },
   onHide() {
+    this.stopAccess?.();
+    if (this.data.groupBusy) this.setData({ groupBusy: false });
     if (this.data.busy) this.setData({ busy: false });
   },
   schedule() {
@@ -49,6 +56,8 @@ Page(withTemplate("meetups.detail", themedPage({
       }
       if (old && old.position && m.registered) toast("已递补成功，你已在报名名单中");
       this.setData(patch);
+      this.refreshSchedule();
+      this.refreshGroup();
     } catch (err) {
       if (this.sequence !== sequence) return;
       if (err.statusCode === 401 && this.owner) {
@@ -148,7 +157,9 @@ Page(withTemplate("meetups.detail", themedPage({
       const m = display(await api("/" + this.id, body));
       if (!current() || token !== getAccessToken()) return;
       this.setData({ m, panel: "" });
+      this.refreshSchedule();
       if (body.action === "start" && m.roomId) return this.room(m);
+      this.refreshGroup();
       toast({ join: "报名成功", wait: "已加入候补", leave: "已退出", cancel: "组局已取消", start: "活动已开始", finish: "活动已结束" }[body.action]);
     } catch (err) {
       if (!current() || (token !== getAccessToken() && (err.statusCode !== 401 || getAccessToken()))) return;

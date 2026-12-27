@@ -257,7 +257,7 @@ function setup() {
   const manager = wx.getRecorderManager();
   manager.onStart(() => {
     // 插件也可能触发全局录音事件，不能停止别人的录音。
-    if (!owner && dictation) return;
+    if (!owner && (dictation || (typeof getApp === "function" && getApp()?.friendVoiceRecording))) return;
     if (!owner || owner.stopping) {
       try { manager.stop(); } catch { /* cancelled while starting */ }
       return;

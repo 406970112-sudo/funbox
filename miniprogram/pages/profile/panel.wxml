@@ -73,6 +73,17 @@
               <view class="chevron"></view>
             </view>
           </view>
+          <view wx:if="{{featureEntries.friends === 'visible' || featureEntries.friends === 'maintenance'}}"
+            class="points-row friends-row" role="button" bindtap="openFriends" hover-class="fb-tap-row">
+            <fb-asset class="points-coin friend-icon" src="workbench/users.png" mode="aspectFit" fallback="" aria-hidden="true"><text class="icon-fallback">友</text></fb-asset>
+            <text>好友与消息</text>
+            <text class="points-value" wx:if="{{isLoggedIn && friendCount != null}}">{{friendCount}} 位好友</text>
+            <view class="points-go">
+              <text>{{featureEntries.friends === 'maintenance' ? '维护中' : !isLoggedIn ? '登录查看' : friendUnread ? '未读' : '查看'}}</text>
+              <text class="friend-badge" wx:if="{{friendUnread && isLoggedIn && featureEntries.friends === 'visible'}}">{{friendUnread > 99 ? '99+' : friendUnread}}</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
         </view>
       </view>
 

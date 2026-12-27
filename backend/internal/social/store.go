@@ -158,6 +158,8 @@ func (s *Store) migrate() error {
 		)`,
 	}
 	statements = append(statements, gameSocialMigrationStatements()...)
+	statements = append(statements, miniContactSchema()...)
+	statements = append(statements, miniChatSchema()...)
 
 	for _, statement := range statements {
 		if _, err := s.db.Exec(statement); err != nil {
@@ -218,6 +220,10 @@ func (s *Store) CreateFriendRequest(
 	senderID string,
 	recipientID string,
 ) (FriendRequest, error) {
+	return s.createFriendRequest(ctx, senderID, recipientID, "", false)
+}
+
+func (s *Store) createFriendRequest(ctx context.Context, senderID, recipientID, greeting string, mini bool) (FriendRequest, error) {
 	if senderID == recipientID {
 		return FriendRequest{}, ErrSelfRequest
 	}
@@ -237,6 +243,20 @@ func (s *Store) CreateFriendRequest(
 		return FriendRequest{}, ErrNotFound
 	}
 
+	if blocked, err := miniBlocked(ctx, tx, senderID, recipientID); err != nil {
+		return FriendRequest{}, err
+	} else if blocked {
+		return FriendRequest{}, ErrForbidden
+	}
+	var disabled, autoAccept bool
+	if err := tx.QueryRowContext(ctx, `SELECT
+ EXISTS(SELECT 1 FROM mini_friend_profiles WHERE user_id=?1 AND requests=0),
+ EXISTS(SELECT 1 FROM mini_friend_profiles WHERE user_id=?1 AND auto_accept=1)`, recipientID).Scan(&disabled, &autoAccept); err != nil {
+		return FriendRequest{}, err
+	}
+	if disabled {
+		return FriendRequest{}, ErrForbidden
+	}
 	var friendshipExists int
 	if err := tx.QueryRowContext(
 		ctx,
@@ -306,6 +326,19 @@ func (s *Store) CreateFriendRequest(
 	if err != nil {
 		return FriendRequest{}, fmt.Errorf("write friend request: %w", err)
 	}
+	if _, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO mini_friend_notes(request_id,greeting) VALUES(?,?)", requestID, greeting); err != nil {
+		return FriendRequest{}, err
+	}
+	// Only a new mini-program request can use the recipient's opt-in.
+	// Existing applications and requests from other clients still need approval.
+	if mini && autoAccept {
+		if _, err = tx.ExecContext(ctx, "UPDATE friend_requests SET status='accepted' WHERE id=?", requestID); err != nil {
+			return FriendRequest{}, err
+		}
+		if _, err = establishFriendship(ctx, tx, senderID, recipientID, nowMillis); err != nil {
+			return FriendRequest{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return FriendRequest{}, fmt.Errorf("commit friend request: %w", err)
 	}
@@ -322,6 +355,44 @@ func (s *Store) ListFriendRequests(ctx context.Context, userID string) (FriendRe
 		return FriendRequests{}, err
 	}
 	return FriendRequests{Incoming: incoming, Outgoing: outgoing}, nil
+}
+
+func establishFriendship(ctx context.Context, tx *sql.Tx, senderID, recipientID string, nowMillis int64) (string, error) {
+	one, two := orderedUsers(senderID, recipientID)
+	if _, err := tx.ExecContext(
+		ctx,
+		`INSERT OR IGNORE INTO friendships (user_one_id, user_two_id, created_at)
+			 VALUES (?, ?, ?)`,
+		one,
+		two,
+		nowMillis,
+	); err != nil {
+		return "", fmt.Errorf("create friendship: %w", err)
+	}
+
+	conversationID := uuid.NewString()
+	if _, err := tx.ExecContext(
+		ctx,
+		`INSERT OR IGNORE INTO conversations
+			 (id, user_one_id, user_two_id, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?)`,
+		conversationID,
+		one,
+		two,
+		nowMillis,
+		nowMillis,
+	); err != nil {
+		return "", fmt.Errorf("create conversation: %w", err)
+	}
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT id FROM conversations WHERE user_one_id = ? AND user_two_id = ?`,
+		one,
+		two,
+	).Scan(&conversationID); err != nil {
+		return "", fmt.Errorf("read conversation: %w", err)
+	}
+	return conversationID, nil
 }
 
 func (s *Store) RespondToFriendRequest(
@@ -375,39 +446,9 @@ func (s *Store) RespondToFriendRequest(
 
 	var conversationID string
 	if accept {
-		one, two := orderedUsers(senderID, recipientID)
-		if _, err := tx.ExecContext(
-			ctx,
-			`INSERT OR IGNORE INTO friendships (user_one_id, user_two_id, created_at)
-			 VALUES (?, ?, ?)`,
-			one,
-			two,
-			nowMillis,
-		); err != nil {
-			return FriendRequest{}, nil, fmt.Errorf("create friendship: %w", err)
-		}
-
-		conversationID = uuid.NewString()
-		if _, err := tx.ExecContext(
-			ctx,
-			`INSERT OR IGNORE INTO conversations
-			 (id, user_one_id, user_two_id, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?)`,
-			conversationID,
-			one,
-			two,
-			nowMillis,
-			nowMillis,
-		); err != nil {
-			return FriendRequest{}, nil, fmt.Errorf("create conversation: %w", err)
-		}
-		if err := tx.QueryRowContext(
-			ctx,
-			`SELECT id FROM conversations WHERE user_one_id = ? AND user_two_id = ?`,
-			one,
-			two,
-		).Scan(&conversationID); err != nil {
-			return FriendRequest{}, nil, fmt.Errorf("read conversation: %w", err)
+		conversationID, err = establishFriendship(ctx, tx, senderID, recipientID, nowMillis)
+		if err != nil {
+			return FriendRequest{}, nil, err
 		}
 	}
 
@@ -624,6 +665,11 @@ func (s *Store) SendMessage(
 		return Message{}, "", err
 	}
 
+	if ok, err := miniAreFriends(ctx, tx, senderID, peerID); err != nil {
+		return Message{}, "", err
+	} else if !ok {
+		return Message{}, "", ErrForbidden
+	}
 	var existing Message
 	var existingCreatedAt int64
 	err = tx.QueryRowContext(

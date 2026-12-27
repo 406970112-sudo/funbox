@@ -30,6 +30,7 @@
           mode="aspectFit"
           aria-hidden="true"
         />
+        <view wx:if="{{index === 2 && friendDot}}" class="friend-dot" aria-label="有新消息"></view>
       </view>
       <text class="tabbar-label">{{item.text}}</text>
     </view>

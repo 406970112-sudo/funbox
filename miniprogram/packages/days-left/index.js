@@ -1,6 +1,7 @@
 const { withTemplate } = require("../../utils/template-host");
 const D = require("./dates");
 const M = require("./model");
+const appointments = require("./appointments");
 const reminderActions = require("./reminders");
 const { daysPage, open, toast } = require("./page");
 
@@ -13,13 +14,15 @@ const filters = [
 
 Page(withTemplate("days.index", daysPage("index", {
   ...reminderActions,
-  data: { filters, selected: defaults, current: 0 },
+  ...appointments,
+  data: { appointments: [], meetingNotices: [], meetingUnread: 0, filters, selected: defaults, current: 0 },
   paint() {
     const { records, notices } = this.days.state;
     const { selected, current } = this.data;
     const { cards, groups } = M.listView(records, selected);
     const filtered = Object.keys(defaults).some(key => defaults[key] !== selected[key]);
     this.setData({
+      appointments: (this.meetings || []).filter(m => m.saved),
       cards, groups, filtered, empty: !records.length,
       notices: (notices || []).map(n => {
         const days = D.diff(n.date,n.at.slice(0,10));
@@ -53,6 +56,7 @@ Page(withTemplate("days.index", daysPage("index", {
   async inbox() {
     const notices = this.days.state.notices || [];
     this.setData({ sheet: "inbox" });
+    this.readMeetups();
     const ids = notices.filter(n => !n.read).map(n => n.id);
     if (!ids.length) return;
     const valid = this.currentAction();

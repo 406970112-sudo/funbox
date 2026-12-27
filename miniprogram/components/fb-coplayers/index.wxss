@@ -1,0 +1,8 @@
+:host { display:block; }
+.coplayers { margin-bottom:20rpx; padding:22rpx 26rpx; background:#fff; border-radius:28rpx; box-shadow:0 6rpx 22rpx rgba(49,78,119,.05); }
+.title { display:flex; align-items:center; justify-content:space-between; font-size:28rpx; font-weight:650; color:#192746; }
+.title text { font-size:22rpx; color:#6b7b96; font-weight:400; }
+.strip { margin-top:16rpx; width:100%; white-space:nowrap; }
+button { display:inline-block; background:#edf3ff; color:#2655d6; font-size:26rpx; font-weight:600; border-radius:18rpx; padding:0 22rpx; line-height:66rpx; margin:0 14rpx 0 0; max-width:290rpx; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+button::after { border:0; }
+.active, button[disabled] { opacity:.55; }

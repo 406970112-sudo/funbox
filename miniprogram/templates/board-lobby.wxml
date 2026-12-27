@@ -34,6 +34,7 @@
     <block wx:if="{{seats === 1}}">
       <view class="sub waiting">{{localQr ? '分享邀请链接，或让好友用小程序内的「扫码加入」' : region.scanTip || '分享邀请链接，或让好友扫码加入'}}</view>
       <button class="primary" open-type="share">{{region.invite}}</button>
+      <fb-friend-send disabled="{{busy}}" />
     </block>
     <button wx:elif="{{seats === 2}}" class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="startRoom">{{region.start}}</button>
   </block>

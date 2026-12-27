@@ -61,6 +61,10 @@
           </view>
           <switch checked="{{waitlist}}" data-field="waitlist" bindchange="change" color="{{accentColor}}" aria-label="{{region.waitlist}}" />
         </view>
+        <view class="field" wx:if="{{social}}">
+          <view class="grow rule"><view>创建组局群</view><view class="rule-hint">报名后自愿入群，候补递补后可加入</view></view>
+          <switch checked="{{createChat}}" data-field="createChat" bindchange="change" color="{{accentColor}}" aria-label="创建组局群" />
+        </view>
       </view>
     </block>
     <block wx:elif="{{region.type === 'message' && region.showBlock}}">
