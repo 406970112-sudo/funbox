@@ -11,6 +11,12 @@ const admin = require("../packages/admin/features/catalog");
 const entry = "panda/entry.png";
 const read = file => fs.readFileSync(require.resolve("../" + file), "utf8");
 
+test("熊猫弹窗的继续游戏沿用开局按键的高光和下缘，退出维持警示配色", () => {
+  const css = read("packages/panda/index.wxss");
+  assert.match(css, /\.panda \.primary\s*\{[^}]*box-shadow:inset/);
+  assert.match(css, /\.actions button\.danger\s*\{[^}]*color:#c74d38/);
+});
+
 test("熊猫咚咚共用在线入口图，首页四个位置、搜索、最近和入口管理均保留熊字占位", () => {
   const page = require("../utils/template-catalog").find(p => p.key === "game.panda");
   assert.equal(page.title, "熊猫咚咚");

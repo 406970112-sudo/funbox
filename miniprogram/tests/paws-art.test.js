@@ -66,7 +66,29 @@ test("首页四个位置、发现、搜索、最近使用与入口管理使用�
   assert.match(code("pages/discover/panel.wxss"), /\.recent-icon\s*\{\s*width:\s*56rpx;\s*height:\s*56rpx/);
 });
 
+test("断网时声音开关区分开关状态，关闭键不依赖字体符号", () => {
+  for (const file of ["index", "sound"]) {
+    const view = code("packages/paws/" + file + ".wxml");
+    assert.doesNotMatch(view, /[♫♪]|>×<\/button>/);
+    assert.match(view, /profile\.mix\.on\s*\?\s*'音'\s*:\s*'静'/);
+  }
+});
+
 const images = [...new Set([...Object.values(icons), ...Object.values(frames).map(([key]) => key)])].sort();
+
+test("图片未就绪时弹层占位居中，玩法卡片只展示一次名称，结算时不遮挡爱心", () => {
+  const css = code("packages/paws/sheets.wxss");
+  for (const cls of ["badge", "mini", "medal", "model", "board"]) {
+    const rule = css.split("}").find(value => value.includes(".paper ." + cls));
+    assert.match(rule, /display:\s*flex/);
+    assert.match(rule, /align-items:\s*center/);
+    assert.match(rule, /justify-content:\s*center/);
+  }
+  const collection = code("packages/paws/collection.wxml");
+  const card = collection.match(/class="tile mechanism"[\s\S]+?class="sub"/)[0];
+  assert.equal(card.match(/{{item\.name}}/g).length, 1);
+  assert.match(code("packages/paws/index.wxml"), /artError && !pawsActive && !endScreen/);
+});
 
 test("首启清单覆盖全部视觉素材，入口和子页面图片均有独立的在线地址", () => {
   assert.equal(icons.entry, entry);

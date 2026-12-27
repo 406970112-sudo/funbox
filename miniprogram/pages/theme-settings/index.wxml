@@ -41,7 +41,8 @@
         <view class="preview-controls">
           <button class="look" hover-class="fb-tap-btn" data-action="preview" data-id="{{preview.id}}"
             data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
-            <view class="eye" aria-hidden="true"></view>预览效果
+            <view class="preview-play" aria-hidden="true"></view>
+            <text>预览效果</text>
           </button>
           <button wx:if="{{preview.jujutsu && motion === 'full'}}" class="look spell-key {{charging ? 'charging' : ''}}"
             aria-label="按住蓄力，松手释放术式" hover-class="none"

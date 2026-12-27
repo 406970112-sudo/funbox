@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-26",
+  "tool": "微信开发者工具 Stable 2.02.2608060",
+  "source": "代码依赖分析导出摘要",
+  "routes": [
+    "packages/panda/index",
+    "packages/paws/index",
+    "packages/fishing/index",
+    "packages/listening/index",
+    "packages/cinema/index",
+    "packages/shorts/index",
+    "packages/admin/themes/index"
+  ],
+  "allFiles": 819,
+  "codeFiles": 819,
+  "resourcesFiles": [],
+  "statis": {
+    "allSize": 5699739,
+    "codeSize": 5699739,
+    "resourceSize": 0,
+    "unusedCodeFilesSize": 569
+  },
+  "matchingSourceFiles": 819,
+  "packages": {
+    "main": {
+      "count": 266,
+      "bytes": 1333199
+    },
+    "packages/panda/": {
+      "count": 13,
+      "bytes": 161201
+    },
+    "packages/paws/": {
+      "count": 16,
+      "bytes": 121532
+    },
+    "packages/fishing/": {
+      "count": 15,
+      "bytes": 139024
+    },
+    "packages/listening/": {
+      "count": 6,
+      "bytes": 68606
+    },
+    "packages/cinema/": {
+      "count": 5,
+      "bytes": 37820
+    },
+    "packages/shorts/": {
+      "count": 6,
+      "bytes": 36237
+    },
+    "packages/admin/": {
+      "count": 81,
+      "bytes": 430069
+    }
+  }
+}

@@ -2,7 +2,13 @@ const { clayPainter } = require('./paint-tools')
 
 // 画布与原生点击区域共用这组尺寸。微信胶囊和底部安全区按实际窗口计算。
 function layout(info, capsule) {
-  const { windowWidth: w, windowHeight: h, statusBarHeight = 20, safeArea, screenHeight } = info
+  const { windowWidth: w, windowHeight, statusBarHeight = 20, safeArea, screenHeight } = info
+  // 从普通导航页切入时，窗口高度偶尔仍扣除了上一页的状态栏和 44px 导航栏。
+  const staleHeight =
+    (!info.screenWidth || info.screenWidth === w) &&
+    safeArea?.bottom > windowHeight &&
+    Math.abs(screenHeight - windowHeight - info.statusBarHeight - 44) <= 1
+  const h = staleHeight ? screenHeight : windowHeight
   const width = Math.min(w, Math.round(h * 0.61), 520)
   const zoom = width / 390
   const left = (w - width) / 2

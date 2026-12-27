@@ -186,7 +186,7 @@ Page(withTemplate("media.listening", {
     if (!this.data.loading && this.data.hasMore && !this.data.listError) return this.loadList(true);
   },
 
-  retryList() { return this.loadList(!!this.page); },
+  retryList() { return this.loadList(this.data.books.length > 0); },
 
   changeSearch(event) {
     clearTimeout(this.searchTimer);
@@ -328,6 +328,7 @@ Page(withTemplate("media.listening", {
     } else list.splice(index, 1);
     this.persist();
     this.refreshFlags();
+    if (this.data.view === "shelf" && this.data.shelfTab === "favorites") this.refreshShelf();
     if (this.data.sheet === "queue") this.updateQueue(this.data.queueGroup);
     toast(index < 0 ? "已收藏本集" : "已取消收藏");
   },

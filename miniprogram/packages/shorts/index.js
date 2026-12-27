@@ -109,6 +109,7 @@ Page(withTemplate("media.shorts", {
     const series = event.currentTarget.dataset.mode === "series";
     if (series === this.data.series) return;
     this.setMode(series);
+    if (series && this.data.episodes.length === 1) return toast("本剧仅 1 集");
     toast(series ? "上下滑换集，自动连播本剧" : "上下滑动，切换短剧");
   },
 
@@ -321,6 +322,7 @@ Page(withTemplate("media.shorts", {
   },
 
   step(delta) {
+    if (this.data.episodes.length === 1) return toast("本剧仅 1 集");
     const episode = this.data.episodes[this.data.position + delta];
     if (!episode) { toast(delta > 0 ? "已经是最后一集" : "已经是第一集"); return; }
     return this.openDrama(this.data.item, episode.id);
@@ -329,7 +331,7 @@ Page(withTemplate("media.shorts", {
   nextEpisode() {
     if (!this.data.series) {
       this.setMode(true);
-      toast("已开启本剧连播，上滑换集");
+      if (this.data.episodes.length > 1) toast("已开启本剧连播，上滑换集");
     }
     if (this.data.position === this.data.episodes.length - 1) return this.openDrama(this.data.item, this.data.episodes[0].id, true);
     return this.step(1);

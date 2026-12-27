@@ -13,8 +13,9 @@ const stage = {
   measureCanvas() {
     if (!this.playingView()) return
     const version = ++this.measurement
-    wx.createSelectorQuery()
-      .in(this)
+    // 全局查询再绑定页面时，开发者工具可能忽略整次查询，导致抛竿一直无响应。
+    const query = this.createSelectorQuery?.() || wx.createSelectorQuery().in(this)
+    query
       .select('#lake')
       .fields({ node: true, size: true, rect: true })
       .exec((results) => {

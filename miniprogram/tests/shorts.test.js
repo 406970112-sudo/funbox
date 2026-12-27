@@ -88,6 +88,24 @@ test("刷剧切作品、连播切分集，滑动边界和最后一集不会意�
   assert.equal(page.data.item.id, "c");
 });
 
+test("只有一集时连播不引导上下滑换集，仍可以从头看", async t => {
+  const { page, swipe, notices } = mount(t, {
+    async detail() {
+      return { ...dramas[0], episodes: [{ id: "only", index: 1, duration: 90 }] };
+    },
+  });
+  await page.onShow();
+  page.changeMode(tap({ mode: "series" }));
+  assert.match(notices.at(-1), /仅 1 集/);
+  await swipe(-90);
+  assert.match(notices.at(-1), /仅 1 集/);
+  const view = require("node:fs").readFileSync(require.resolve("../packages/shorts/index.wxml"), "utf8");
+  assert.match(view, /wx:if="{{!series \|\| episodes.length > 1}}" class="hint"/);
+  await page.nextEpisode();
+  assert.equal(page.data.episode.id, "only");
+  assert.equal(page.data.time, 0);
+});
+
 test("原生播放事件保存进度，重新进入可续播，收藏与历史按游客和账号分开", async t => {
   const { page, storage, video, calls } = mount(t);
   await page.onShow();

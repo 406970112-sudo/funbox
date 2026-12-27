@@ -20,8 +20,11 @@ function clock(seconds) {
 }
 
 function chapter(ep) {
-  const title = (ep.title || "").trim();
-  if (/^(第\s*\d+\s*[集回章]|\d+\b)/.test(title)) return title;
+  let title = (ep.title || "").trim();
+  // Extras can offset the publisher's numbering from the player's jump index.
+  const prefix = title.match(/^(?:第\s*(\d+)\s*([集回章])|(\d+)\b)/);
+  if (prefix && Number(prefix[1] || prefix[3]) === ep.index) return title;
+  if (prefix?.[2] === "集") title = title.slice(prefix[0].length).replace(/^[\s·：:、-]+/, "");
   return "第 " + ep.index + " 集" + (title ? " · " + title : "");
 }
 

@@ -1,9 +1,9 @@
 <import src="/templates/template-state.wxml" />
 <template name="poster">
   <fb-asset wx:if="{{film.cover}}" class="artwork" mode="aspectFill" src="{{film.cover}}">
-    <view class="placeholder">{{film.title}}</view>
+    <view class="placeholder"><view class="cover-title">{{film.title}}</view></view>
   </fb-asset>
-  <view wx:else class="placeholder">{{film.title}}</view>
+  <view wx:else class="placeholder"><view class="cover-title">{{film.title}}</view></view>
 </template>
 
 <template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
@@ -14,7 +14,9 @@
       <view wx:if="{{view === 'home'}}" class="search-bar">
         <button class="search" bindtap="openSearch"><view class="lens"/>搜索片名、演员</button>
         <button class="shelf" bindtap="openFavorites">
-          <text class="heart">♡</text>{{region.title}}
+          <fb-asset class="shelf-art" src="illustrations/cinema-entry.png" mode="aspectFit" aria-hidden="true">
+            <view class="media-heart" aria-hidden="true"/>
+          </fb-asset>{{region.title}}
         </button>
       </view>
       <view wx:if="{{view === 'search'}}">
@@ -22,7 +24,7 @@
           <view class="search">
             <view class="lens"/>
             <input focus value="{{draft}}" placeholder="搜索片名、演员" maxlength="60" confirm-type="search" bindinput="onInput" bindconfirm="search"/>
-            <button wx:if="{{draft}}" class="clear" aria-label="清空搜索框" data-keyword="" bindtap="search">×</button>
+            <button wx:if="{{draft}}" class="clear" aria-label="清空搜索框" data-keyword="" bindtap="search"><view class="media-close" aria-hidden="true"/></button>
           </view>
           <button class="submit" bindtap="search">搜索</button>
         </view>
@@ -64,14 +66,17 @@
           <view class="record-play"><view class="triangle"/>{{item.ended ? '重播' : '继续看'}}</view>
         </button>
       </view>
-      <view wx:elif="{{view === 'history'}}" class="state">还没有观看记录</view>
+      <view wx:elif="{{view === 'history'}}" class="state">
+        <fb-asset class="empty-art" src="illustrations/cinema-entry.png" mode="aspectFit" aria-hidden="true" />
+        还没有观看记录
+      </view>
 
       <view wx:if="{{(view === 'home' || view === 'search') && categories.length}}" class="categories">
         <scroll-view class="category-list" scroll-into-view="category-{{categoryIndex}}" scroll-x enhanced show-scrollbar="{{false}}">
           <button id="category-0" class="category {{!category ? 'active' : ''}}" data-category="" bindtap="selectCategory">{{view === 'home' ? '推荐' : '全部'}}</button>
           <button wx:for="{{categories}}" wx:key="*this" id="category-{{index+1}}" class="category {{category === item ? 'active' : ''}}" data-category="{{item}}" bindtap="selectCategory">{{item}}</button>
         </scroll-view>
-        <button class="filter" aria-label="全部分类" bindtap="showCategories"><view class="filter-icon"/></button>
+        <button class="filter" aria-label="全部分类" bindtap="showCategories"><view class="media-filter"/></button>
       </view>
       <view wx:if="{{view === 'home' || view === 'search' || view === 'favorites'}}" class="posters">
         <button wx:for="{{view === 'favorites' ? favorites : items}}" wx:key="id" class="tile" data-id="{{item.id}}" bindtap="openFilm" hover-class="fb-tap-card">
@@ -79,10 +84,14 @@
           <text class="title cut">{{item.title}}</text><text class="caption cut">{{item.subtitle}}</text>
         </button>
       </view>
-      <view wx:if="{{view === 'favorites' && !favorites.length}}" class="state">在影片详情里点收藏，就可以在这里找到它</view>
+      <view wx:if="{{view === 'favorites' && !favorites.length}}" class="state">
+        <fb-asset class="empty-art" src="illustrations/cinema-entry.png" mode="aspectFit" aria-hidden="true" />
+        在影片详情里点收藏，就可以在这里找到它
+      </view>
       <view wx:if="{{loading}}" class="state">正在加载…</view>
       <view wx:elif="{{error}}" class="state">{{error}}<button class="retry" bindtap="retry">重新加载</button></view>
       <view wx:elif="{{(view === 'home' || view === 'search') && !items.length}}" class="state">
+        <fb-asset class="empty-art" src="illustrations/cinema-entry.png" mode="aspectFit" aria-hidden="true" />
         {{keyword || category ? '没有匹配的影片，试试其他关键词或分类' : '暂无可用影片'}}
         <button class="retry" bindtap="retry">刷新</button>
       </view>
@@ -105,9 +114,9 @@
         </button>
         <view class="actions">
           <button class="{{favorite ? 'selected' : ''}}" bindtap="toggleFavorite">
-            <text class="heart">{{favorite ? '♥' : '♡'}}</text>{{favorite ? '已收藏' : '收藏'}}
+            <view class="media-heart {{favorite ? 'is-liked' : ''}}" aria-hidden="true"/>{{favorite ? '已收藏' : '收藏'}}
           </button>
-          <button open-type="share"><view class="send"/>分享</button>
+          <button open-type="share"><view class="media-share" aria-hidden="true"/>分享</button>
         </view>
       </view>
 
@@ -152,7 +161,7 @@
   <view wx:if="{{sheet}}" class="sheet">
     <view class="section-title">
       {{sheet === 'categories' ? '全部分类' : tpl.sections.player.title}}
-      <button class="close" aria-label="关闭" bindtap="closeSheet">×</button>
+      <button class="close" aria-label="关闭" bindtap="closeSheet"><view class="media-close" aria-hidden="true"/></button>
     </view>
     <scroll-view wx:if="{{sheet === 'categories'}}" scroll-y class="options">
       <view class="tags">
@@ -163,7 +172,7 @@
     <block wx:else>
       <view class="sort">
         <button bindtap="showEpisodes">定位第 {{episode.index}} 集</button>
-        <button bindtap="sortEpisodes">{{reverse ? '倒序 ↓' : '正序 ↑'}}</button>
+        <button bindtap="sortEpisodes"><view class="media-sort {{reverse ? 'descending' : ''}}" aria-hidden="true"/>{{reverse ? '倒序' : '正序'}}</button>
       </view>
       <scroll-view wx:if="{{groups.length > 1}}" scroll-x enhanced show-scrollbar="{{false}}" class="ranges" scroll-into-view="range-{{group}}">
         <button wx:for="{{groups}}" wx:key="id" class="{{group === item.id ? 'selected' : ''}}" id="range-{{item.id}}" data-group="{{item.id}}" bindtap="pickGroup">{{item.title}}</button>

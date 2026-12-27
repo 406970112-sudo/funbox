@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const { defaults, validate } = require("../utils/template-contract");
 const theme = require("../utils/theme");
 const { NARUTO_THEMES, SEA_THEMES, ROLE_THEMES, getRoleTheme } = require("../utils/role-themes");
@@ -64,6 +65,19 @@ function setup(t, token = "") {
   }
   return { mount, storage, urls, titles, requests, payload, disconnect(value) { offline = value; } };
 }
+
+test("预览与蓄力保留特效避让和各自的触控事件，浅色预览键在深浅主题中都不透底", () => {
+  const read = ext => readFileSync(require.resolve("../pages/theme-settings/index." + ext), "utf8");
+  const controls = read("wxml");
+  assert.match(controls, /class="look"[^>]*data-action="preview"[^>]*bindtap="handleTemplateTap"/);
+  assert.match(controls, /class="preview-play" aria-hidden="true"/);
+  assert.match(controls, /class="look spell-key [^>]*bindtouchstart="chargeSpell"[^>]*bindtouchend="releaseSpell"[^>]*bindtouchcancel="releaseSpell"/);
+  const style = read("wxss");
+  const look = style.match(/\.look \{([^}]+)\}/)[1];
+  assert.match(look, /white-space: nowrap/);
+  assert.match(look, /background: linear-gradient\(#[\da-f]+, #[\da-f]+\)/i);
+  assert.doesNotMatch(style, /\.bright \.look|\.eye\b/);
+});
 
 test("预览效果沿用主题页入口，切换三个标签和返回均不改变当前主题", async t => {
   const { mount, storage, urls, titles, requests } = setup(t);

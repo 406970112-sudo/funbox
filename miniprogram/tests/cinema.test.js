@@ -88,6 +88,8 @@ test("影视使用模板保护、动态远程图片键和原生视频控件", ()
   assert.match(view, /tpl\.sections\.player\.title/);
   assert.match(view, /<video [^>]+initial-time=[^>]+controls/);
   assert.match(view, /<fb-asset [^>]+src="{{film\.cover}}"/);
+  assert.match(view, /class="cover-title">{{film.title}}/);
+  assert.match(read("index.wxss"), /\.cover-title\s*\{[^}]*overflow:\s*hidden[^}]*-webkit-line-clamp:\s*3\b/);
   assert.doesNotMatch(view, /<web-view|<image|https?:\/\//);
   const handlers = [...view.matchAll(/bind\w+="(\w+)"/g)].map(match => match[1]);
   const { page } = mount();
@@ -137,6 +139,22 @@ test("接口未开通、暂无影片、缺少剧集时不补演示内容", async
   await empty.page.onShow();
   assert.equal(empty.page.data.episode, null);
   assert.equal(empty.captures.streams.length, 0);
+});
+
+test("空列表刷新回到首屏，保留搜索条件", async () => {
+  const requests = [];
+  const { page } = mount({ view: "search" }, {
+    async list({ keyword, page }) {
+      if (!keyword) return { items: [] };
+      requests.push([keyword, page]);
+      return { items: requests.length > 1 && page === 1 ? [item("new")] : [] };
+    },
+  });
+  await page.onShow();
+  await page.search(event({}, { value: "新片" }));
+  await page.retry();
+  assert.deepEqual(requests, [["新片", 1], ["新片", 1]]);
+  assert.equal(page.data.items[0].id, "new");
 });
 
 test("搜索历史与收藏随账号隔离，站内导航和分享保留入口且正确编码 ID", async () => {
@@ -250,4 +268,10 @@ test("播放地址不可用和原生播放器错误可重试，后台及销毁�
   await pending;
   assert.equal(captures.calls.length, count);
   assert.equal(page.data.streams.length, 0);
+});
+
+test("分类下划线避开微信原生 button 的边框伪元素", () => {
+  const css = read("index.wxss");
+  assert.doesNotMatch(css, /\.category\.active::after\s*\{/);
+  assert.match(css, /\.category\.active::before\s*\{[^}]*bottom:\s*\d+rpx/);
 });

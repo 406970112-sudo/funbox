@@ -1,6 +1,6 @@
 <view class="heading">{{region.title}}</view>
 <button class="master row" data-go="all" bindtap="act" aria-label="{{profile.mix.on?'关闭全部声音':'打开全部声音'}}">
-  <fb-asset class="badge" src="{{profile.mix.on?icons.speaker:icons.muted}}">♫</fb-asset>
+  <fb-asset class="badge" src="{{profile.mix.on?icons.speaker:icons.muted}}">{{profile.mix.on?'音':'静'}}</fb-asset>
   <view class="grow">全部声音</view><view class="toggle {{profile.mix.on?'on':''}}"><view/></view>
 </button>
 <view class="mix row" wx:for="{{buses}}" wx:key="*this">
@@ -31,7 +31,7 @@
 </block>
 <view wx:else class="grid samples">
   <button wx:for="{{samples}}" wx:key="id" class="tile sample {{sample===item.id?'selected':''}}" data-go="demo" data-id="{{item.id}}" bindtap="act">
-    <fb-asset class="badge" src="{{icons[item.icon]}}">♪</fb-asset>{{item.name}}
+    <fb-asset class="badge" src="{{icons[item.icon]}}"><view class="ordinal">{{index + 1}}</view></fb-asset>{{item.name}}
   </button>
 </view>
 <view wx:if="{{audioError || !profile.mix.on}}" class="note">{{profile.mix.on?audioError:'全部声音已关闭'}}</view>

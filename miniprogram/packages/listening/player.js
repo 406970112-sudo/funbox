@@ -34,8 +34,10 @@ class Player {
     });
   }
 
-  checkpoint() {
-    if (!this.played) return;
+  checkpoint({ fromSeek = false } = {}) {
+    // Only an explicit seek may update history after releasing the audio
+    // context, and only if this chapter actually started playing.
+    if (!this.played && !(fromSeek && this.chapterPlayed)) return;
     this.savedAt = Date.now();
     this.save({
       book: summary(this.album), episode: this.episode,
@@ -101,6 +103,7 @@ class Player {
     this.capture();
     this.checkpoint();
     this.release();
+    if (album !== this.album || index !== this.index) this.chapterPlayed = false;
     this.album = album;
     this.index = index;
     this.retried = retried;
@@ -129,6 +132,7 @@ class Player {
         if (this.played && this.state !== "loading") return;
         this.watch();
         this.played = true;
+        this.chapterPlayed = true;
         this.status("playing");
         this.checkpoint();
       });
@@ -227,8 +231,18 @@ class Player {
   }
 
   seek(position) {
-    if (!this.audio || !this.played || !this.duration || !Number.isFinite(position)) return;
+    if (!this.duration || !Number.isFinite(position)) return;
     const time = Math.min(this.duration, Math.max(0, position));
+    // Hiding the page and finishing a chapter release the native context.
+    // Keep the chosen start time without fetching a stream or playing audio.
+    if (!this.audio && (this.state === "paused" || this.state === "ended")) {
+      this.position = time;
+      if (this.state === "ended" && time < this.duration) this.status("paused");
+      this.tick();
+      this.checkpoint({ fromSeek: true });
+      return;
+    }
+    if (!this.audio || !this.played) return;
     try {
       this.seekUntil = time < this.position ? Date.now() + 2000 : 0;
       this.position = time;

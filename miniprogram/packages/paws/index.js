@@ -1,4 +1,5 @@
 const { withTemplate } = require('../../utils/template-host')
+const { separateCanvas } = require('../../utils/canvas-layer')
 const { withPlacement } = require('../../utils/template-share')
 const { getAccessToken, getStoredUser } = require('../../utils/auth')
 const { subscribeAssets } = require('../../utils/online-assets')
@@ -62,6 +63,7 @@ Page(
   withTemplate('game.paws', {
     ...stage,
     data: {
+      separateCanvas: separateCanvas(wx),
       box: { top: 44, bar: 32, width: 375, height: 700, inset: 0 },
       icons,
       scenes,
@@ -256,6 +258,8 @@ Page(
       this.clearPreview()
       if (sheet) this.cancelFrames()
       if (sheet === 'pause') patch.stats = snapshot(this.game)
+      if (sheet === 'finish')
+        patch.nextLook = outfits.find((o) => !this.profile.owned[o.id]) || null
       if (sheet === 'rules') patch.rule = 0
       if (sheet === 'gear') patch.selection = this.profile.starter
       if (sheet === 'scores')
@@ -340,8 +344,7 @@ Page(
       const high = g.level > this.profile.best && this.profile.best > 0
       record(this.profile, g)
       this.save()
-      const nextLook = outfits.find((o) => !this.profile.owned[o.id]) || null
-      this.panel('finish', { pawsActive: false, stats: snapshot(g), nextLook, high, endScreen: true })
+      this.panel('finish', { pawsActive: false, stats: snapshot(g), high, endScreen: true })
       this.finishGameSession()
       if (this.visible && this.data.tplReady) this.audio.cue(g.level === 100 ? 'win' : 'lose')
     },

@@ -78,25 +78,30 @@
 .caption { display: flex; align-items: center; font-weight: 550; font-size: 25rpx; gap: 9rpx; white-space: nowrap; }
 .caption-icon { width: 37rpx; height: 37rpx; }
 .theme-name { margin: 10rpx 0 29rpx; font-size: 50rpx; line-height: 1.38; letter-spacing: 1rpx; font-weight: 700; white-space: nowrap; }
-.look {
-  display: flex; align-items: center; justify-content: center; gap: 11rpx;
-  margin: 0; height: 65rpx; padding: 0 25rpx; box-sizing: border-box;
-  color: white; font-size: 25rpx; font-weight: 580; line-height: 1.1;
-  border-radius: 40rpx; border: 1px solid rgba(255,255,255,.38);
-  background: rgba(255,255,255,.15); backdrop-filter: blur(7px);
-}
-.bright .look { color: inherit; background: rgba(255,255,255,.68); border-color: rgba(255,255,255,.61); }
 .preview-controls { display: flex; gap: 12rpx; }
-.preview-controls .look { flex: none; white-space: nowrap; }
-.spell-key { padding: 0 19rpx; background: rgba(7,12,24,.55); }
+.look {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 10rpx;
+  box-sizing: border-box; margin: 0; height: 72rpx; padding: 0 20rpx; border-radius: 20rpx;
+  color: #234ccf; font-size: 25rpx; font-weight: 650; line-height: 1.25; white-space: nowrap;
+  background: linear-gradient(#fff, #e5eeff);
+  box-shadow: inset 0 -3rpx 2rpx #d4e2ff, 0 6rpx 14rpx rgba(27,58,139,.16);
+}
+.preview-play {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 32rpx; height: 32rpx; border-radius: 50%;
+  background: linear-gradient(#639dff, #2856f5);
+  box-shadow: inset 0 -2rpx 2rpx #214bd4, 0 2rpx 4rpx rgba(39,82,209,.22);
+}
+.preview-play::after {
+  content: ""; width: 0; height: 0; margin-left: 4rpx;
+  border: solid transparent; border-width: 8rpx 0 8rpx 12rpx; border-left-color: white;
+}
+.spell-key {
+  padding: 0 14rpx; color: white; background: rgba(7,12,24,.55);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.38);
+}
 .spell-key.charging { color: #111826; background: #fff; }
 @media (prefers-reduced-motion: reduce) { .spell-key { display: none; } }
-.eye {
-  box-sizing: border-box; width: 24rpx; height: 24rpx;
-  display: flex; align-items: center; justify-content: center;
-  border: 3rpx solid currentColor; border-radius: 80% 10%; transform: rotate(45deg) scaleX(1.08);
-}
-.eye::after { content: ""; width: 8rpx; height: 8rpx; background: currentColor; border-radius: 50%; }
 .role-preview .hero-art { right: 0; bottom: 0; width: 100%; height: 100%; }
 .role-preview .hero-art .role-thumb { left: auto; right: -7%; width: 152%; }
 .role-preview .hero-art::after {

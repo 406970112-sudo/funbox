@@ -107,9 +107,8 @@ function editRows(items, editor) {
     changed.push(updated);
     return updated;
   });
-  const advice = invalid ? "请输入 0 至 100000 之间的整数" :
-    state === 2 ? "下架后商城不再展示，已解锁的用户仍可使用。" :
-    !keep && !Number(value) ? "发布后可免费领取，不扣积分。" :
+  const advice = state === 2 ? "下架后商城不再展示，已解锁的用户仍可使用。" :
+    !invalid && !keep && !Number(value) ? "发布后可免费领取，不扣积分。" :
     single ? "发布后新价格生效，已解锁的用户无需再次兑换。" : "价格留空时保留原价。仅更新所选主题。";
   return { next, changed, advice, invalid };
 }

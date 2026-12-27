@@ -5,7 +5,7 @@
 </view>
 <view wx:if="{{tplReady && tpl}}" class="panda {{quiet ? 'quiet' : ''}}" catchtouchmove="noop">
   <view class="stage" style="left:{{geo.left}}px;width:{{geo.width}}px">
-    <canvas id="forest" type="2d" class="forest" style="height:{{geo.height}}px;top:{{geo.top}}px" />
+    <canvas id="forest" type="2d" class="forest" style="height:{{geo.height}}px;top:{{geo.top}}px;left:{{separateCanvas && sheet ? -200 : 0}}vw" />
     <view wx:if="{{!loaded}}" class="loading">
       <text>{{canvasError ? '竹林暂时没能打开' : '正在进入竹林…'}}</text>
       <button wx:if="{{canvasError}}" class="primary" bindtap="mount">重新加载</button>
@@ -29,7 +29,7 @@
       <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
         <view wx:if="{{region.type === 'intro' && !pandaActive}}" class="dock {{region.skin}}" style="padding-bottom:{{geo.bottom + 8}}px">
           <view class="sub">
-            <view class="record"><canvas class="art prize" type="2d" id="prize" /><text class="limit">{{region.best}}</text><text class="best">{{best}}</text></view>
+            <view class="record"><canvas wx:if="{{!separateCanvas || !sheet}}" class="art prize" type="2d" id="prize" /><text class="limit">{{region.best}}</text><text class="best">{{best}}</text></view>
             <button class="help" bindtap="showPanel" data-panel="help"><view class="question">?</view><text class="limit">{{region.rules}}</text></button>
           </view>
           <button class="primary start" bindtap="start" hover-class="fb-tap-btn"><view class="triangle" /><text class="limit">{{region.start}}</text></button>
@@ -46,7 +46,7 @@
             <view class="time {{seconds <= 10 ? 'urgent' : ''}}"><view class="watch"><view /></view><text class="num">{{seconds}}</text>秒</view>
             <button class="pause" bindtap="showPanel" data-panel="pause" aria-label="{{region.pause}}"><view /></button>
           </view>
-          <view wx:if="{{combo}}" class="combo" style="top:{{geo.hud + 56 * geo.zoom}}px">
+          <view wx:if="{{combo}}" class="combo {{separateCanvas ? 'steady' : ''}}" style="top:{{geo.hud + 56 * geo.zoom}}px">
             <text class="streak">{{combo}}</text><text class="limit">{{region.combo}}</text>
           </view>
           <view class="controller {{region.skin}}" style="bottom:{{geo.bottom}}px;transform:scale({{geo.zoom}})">

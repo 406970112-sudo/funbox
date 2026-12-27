@@ -16,7 +16,7 @@ const {
   fittingBait,
   mass,
 } = require('./catalog')
-const { equipment, fish } = require('./sprites')
+const { equipment, fish, icons } = require('./sprites')
 
 const spots = lakes.map((name, i) => ({
   i,
@@ -29,11 +29,12 @@ const gear = rods
   .concat(baitN)
   .map((name, k) => ({ name, i: k % 8, key: k < 8 ? 'rod' : 'bait', art: equipment[k] }))
 const options = [gear.slice(0, 8), gear.slice(8)]
-const sounds = ['抛竿', '咬钩', '收线', '上鱼'].map((label, i) => ({
-  label,
-  key: ['cast', 'bite', 'reel', 'land'][i],
-  icon: ['⤴', '♬', '↻', '✦'][i],
-}))
+const sounds = [
+  ['抛竿', 'cast', icons.float],
+  ['咬钩', 'bite', fish(1).art],
+  ['收线', 'reel', equipment[0]],
+  ['上鱼', 'land', icons.basket],
+].map(([label, key, art], i) => ({ label, key, art: { ...art, alt: String(i + 1) } }))
 function summary(d) {
   const regions = spots.map((s) => ({ ...s, seen: library[s.i].filter((i) => d.counts[i] > 0).length }))
   return {

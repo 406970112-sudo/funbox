@@ -14,6 +14,30 @@ const read = key => fs.readFileSync(source(key));
 const code = file => fs.readFileSync(require.resolve("../" + file), "utf8");
 const entry = "fishing/entry.png";
 
+test("钓鱼的声音、设置、抛竿和试听按钮不用字体符号，扬声器在断网时保留可读状态", () => {
+  const view = code("packages/fishing/index.wxml");
+  assert.doesNotMatch(view, /[♫♩⚙Ⅱ▶≈≋]/);
+  assert.match(view, /data-go="radio"[^>]*aria-label=[^>]+>\s*<fb-asset[^>]*paws\/speaker.png[^>]*paws\/muted.png[^>]*>[^<]*静/);
+  assert.match(view, /data-go="power"[^>]*aria-label=/);
+  assert.match(view, /art:icons\.float/);
+  const { sounds } = require("../packages/fishing/screens");
+  assert.deepEqual(sounds.map(s => s.key), ["cast", "bite", "reel", "land"]);
+  assert.ok(sounds.every(s => seed[s.art.key]));
+  assert.deepEqual(sounds.map(s => s.art.alt), ["1", "2", "3", "4"]);
+});
+
+test("抛竿与播放键共用立体主按钮，咬钩提示、次按钮和渔具选中态仍可区分", () => {
+  const css = code("packages/fishing/index.wxss") + code("packages/fishing/panels.wxss");
+  const rules = css.split("}").map(rule => rule.split("{"));
+  const primary = rules.find(([selector]) => selector.includes("button.action") && selector.includes(".power"));
+  assert.ok(primary);
+  assert.match(primary[1], /linear-gradient\(/);
+  assert.match(primary[1], /box-shadow:[^;]*inset[^;]*inset/);
+  assert.match(css, /\.cast\.bite\s*\{[^}]*linear-gradient\([^)]*#ff/i);
+  assert.match(css, /button\.secondary[^{}]*\{[^}]*text-shadow:\s*none/);
+  assert.match(css, /\.fishing \.selected\s*\{[^}]*inset 0 0 0 3rpx #2d5bff/i);
+});
+
 test("悠闲钓鱼首启清单与网站素材逐个匹配，六处钓场和水下场景是完整 JPEG", () => {
   const keys = fs.readdirSync(source("fishing")).filter(f => /\.(png|jpg)$/.test(f)).map(f => "fishing/" + f);
   assert.deepEqual(keys.sort(), Object.keys(seed).filter(k => /^fishing\/.*\.(png|jpg)$/.test(k)).sort());

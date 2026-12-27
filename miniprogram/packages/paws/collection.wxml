@@ -7,7 +7,7 @@
     <view class="intro">按住屏幕左侧或右侧移动，走到边缘自动下落。抵达第 100 层通关。</view>
     <view class="grid">
       <view class="tile mechanism" wx:for="{{obstacles}}" wx:key="icon">
-        <fb-asset class="board" src="{{icons[item.icon]}}">{{item.name}}</fb-asset>
+        <fb-asset class="board" src="{{icons[item.icon]}}"><view class="ordinal">{{index + 1}}</view></fb-asset>
         <view>{{item.name}}</view><view class="sub">{{item.hint}}</view>
       </view>
     </view>

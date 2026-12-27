@@ -220,9 +220,10 @@ function adminPage({ templateKey, required, ownerOnly, load, data, rememberView,
     onAccessRevoked(status) {
       this.revision = (this.revision || 0) + 1;
       cancelTasks(this);
-      // Preserve an unsaved template draft only while the same account is
-      // being checked. Changed grants and failed/denied checks reset it.
+      // A failed check always clears the visible data. A controller may keep
+      // its own edits in memory until the same session is authorized again.
       if (status === "rechecking" && this.token && this.token === getAccessToken()) return;
+      page.beforeAccessReset?.call(this, status, getAccessToken());
       previousView = undefined;
       this.token = "";
       this.session = this._imageCache = this.pendingAdjustment = this.history = null;

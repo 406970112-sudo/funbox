@@ -191,7 +191,7 @@ Page(withTemplate("media.cinema", {
   },
   retry() {
     if (this.id) return this.loadDetail();
-    return this.fetchList(this.data.page + 1);
+    return this.fetchList(this.data.items.length ? this.data.page + 1 : 1);
   },
 
   async loadDetail() {

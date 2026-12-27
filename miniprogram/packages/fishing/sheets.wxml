@@ -3,7 +3,7 @@
   <view class="sheet" catchtap="noop">
     <view class="row sheet-top">
       <text class="title grow">{{sheet==='settings'?'钓鱼设置':sheet==='rules'?'钓鱼小贴士':sheet==='wallet'?'我的鱼币':sheet==='lakePicker'?'选择试钓地点':sheet==='visit'?visit.name:sheet==='detail'?record.spotName+' · 鱼获图鉴':result.title}}</text>
-      <button class="close" bindtap="dismiss" aria-label="关闭">×</button>
+      <button class="close" bindtap="dismiss" aria-label="关闭"><view class="cross"/></button>
     </view>
     <scroll-view class="sheet-scroll" scroll-y enhanced show-scrollbar="{{false}}">
       <view class="sheet-content">
@@ -61,9 +61,9 @@
           <view class="pool" bindtouchstart="swipeStart" bindtouchend="swipeEnd">
             <fb-asset src="fishing/clay5.jpg" class="backdrop sea-{{record.spot}}" mode="aspectFill"/>
             <view class="pill">No. {{record.no}}</view>
-            <button class="arrow" data-go="flip" data-id="-1" bindtap="act" aria-label="上一种">‹</button>
+            <button class="arrow" data-go="flip" data-id="-1" bindtap="act" aria-label="上一种"><view class="chevron prev"/></button>
             <view class="specimen"><template is="sprite" data="{{art:record.art}}"/></view>
-            <button class="arrow" data-go="flip" data-id="1" bindtap="act" aria-label="下一种">›</button>
+            <button class="arrow" data-go="flip" data-id="1" bindtap="act" aria-label="下一种"><view class="chevron"/></button>
           </view>
           <view class="title name">{{record.name}}<text class="tag rank-{{record.tier}}">{{record.rank}}</text></view>
           <view class="mini">{{record.note}}</view>

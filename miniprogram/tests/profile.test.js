@@ -275,15 +275,34 @@ test("profile has one row of editable shortcuts, with feedback and legal links i
   assert.ok(data.some((r, i) => i % 4 === 0 && r < 100 && data[i + 2] > 180 && data[i + 3] > 200));
 });
 
-test("the compact points entry shares profile card skins and theme colors", () => {
+test("我的积分入口复用积分中心的在线金币，加载时保留等大金色占位和主题文字", () => {
   const template = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxml"), "utf8");
   const styles = fs.readFileSync(path.resolve(__dirname, "../pages/profile/panel.wxss"), "utf8");
   assert.match(template, /class="account-card fb-card"[\s\S]+class="identity-card"[\s\S]+class="points-row"[^>]*bindtap="openPoints"/);
+  const key = "points/coin.png";
+  const center = fs.readFileSync(path.resolve(__dirname, "../packages/points/index.wxml"), "utf8");
+  assert.ok(center.includes('class="balance-coin" src="' + key + '"'));
+  assert.ok(require("../config/asset-seed")[key]);
+  const row = template.split('class="points-row"')[1].split("<text>积分中心")[0];
+  assert.ok(row.includes('src="' + key + '"'));
+  assert.match(row, /<fb-asset class="points-coin"[^>]*mode="aspectFit"[^>]*fallback=""[^>]*>\s*<view class="points-coin-fallback">★<\/view>\s*<\/fb-asset>/);
+  assert.match(styles, /\.points-coin\s*\{[^}]*flex-shrink:\s*0;[^}]*width:\s*40rpx;[^}]*height:\s*40rpx;/);
+  assert.match(styles, /\.points-coin-fallback\s*\{[^}]*height:\s*100%;[^}]*background:\s*linear-gradient\(#ffda4c,\s*#ef9300\)/);
   assert.match(styles, /\.points-row\s*\{[^}]*min-height:\s*102rpx;/);
   assert.match(styles, /\.points-value\s*\{[^}]*var\(--fb-muted\)/);
-  assert.match(styles, /\.points-star\s*\{[^}]*var\(--fb-primary\)/);
   assert.match(styles, /\.points-go\s*\{[^}]*var\(--fb-primary\)/);
   assert.match(styles, /\.profile-page\.role-skin\s*\{[^}]*--fb-primary: var\(--role-accent\)/);
+});
+
+test("积分入口整行点击，登录后直达积分中心，游客先登录再返回", () => {
+  navigations.length = 0;
+  const page = createPage();
+  const center = "/packages/points/index";
+  accessToken = "account-token";
+  page.openPoints();
+  accessToken = "";
+  page.openPoints();
+  assert.deepEqual(navigations.map(item => item.url), [center, "/pages/auth/index?returnTo=" + encodeURIComponent(center)]);
 });
 
 test("profile lists appearance first, with the motion summary on its own interaction row", () => {

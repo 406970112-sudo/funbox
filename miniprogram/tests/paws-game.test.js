@@ -86,6 +86,8 @@ function mount(t) {
   }
   const modulePath = require.resolve('../packages/paws/index')
   delete require.cache[modulePath]
+  // stage 解构保存了本次用例的画笔，下一次挂载要使用新的测试画笔。
+  delete require.cache[require.resolve('../packages/paws/stage')]
   t.mock.method(require('../utils/template-host'), 'withTemplate', (key, definition) => {
     assert.equal(key, 'game.paws')
     return definition
@@ -154,6 +156,23 @@ function mount(t) {
     counts: () => ({ completion, draws, discarded }),
   }
 }
+
+test('普通导航页切入后不重复扣导航栏高度，分屏和公告仍保留可用空间', (t) => {
+  const info = {
+    windowWidth: 390, windowHeight: 753, screenWidth: 390, screenHeight: 844,
+    statusBarHeight: 47, safeArea: { bottom: 810 },
+  }
+  mount(t)
+  const { layout } = require('../packages/paws/stage')
+  wx.getWindowInfo = () => info
+  assert.equal(layout(false).height, 719)
+  assert.equal(layout(true).height, 687)
+  info.screenWidth = 768
+  assert.equal(layout(false).height, 628)
+  info.screenWidth = 390
+  info.windowHeight = 560
+  assert.equal(layout(false).height, 435)
+})
 
 test('开局等待画布就绪，只保留有效查询和单个动画循环，隐藏及卸载清理资源', (t) => {
   const { page, frames, tap, answer, node, context, queries, counts, events } = mount(t)
@@ -289,6 +308,7 @@ test('结算只发一次金币，试穿和买断，重开和退出受模板权�
   assert.equal(page.data.sheet, 'finish')
   assert.equal(page.profile.look, 2)
   assert.equal(page.profile.wallet, 12)
+  assert.equal(page.data.nextLook.id, 3)
   tap('menu')
   tap('scores')
   assert.deepEqual(page.data.records, [{ id: 0, coins: 32, level: 23, time: '00:34' }])
@@ -305,6 +325,24 @@ test('结算只发一次金币，试穿和买断，重开和退出受模板权�
   assert.equal(page.game, null)
   assert.equal(storage['paws.v1.guest'].wallet, 12)
   assert.equal(frames.size, 1)
+})
+
+test('结算后买下推荐装扮即更新下一套，全部拥有后隐藏推荐，不重复结算', (t) => {
+  const { page, tap, show, counts } = mount(t)
+  show()
+  tap('start')
+  Object.assign(page.game, { coins: 80, level: 52, done: true })
+  page.finish()
+  for (const id of [2, 3]) {
+    assert.equal(page.data.nextLook.id, id)
+    tap('closet', id)
+    tap('wear')
+    assert.equal(page.data.sheet, 'finish')
+    assert.equal(page.profile.look, id)
+  }
+  assert.equal(page.data.nextLook, null)
+  assert.equal(page.profile.wallet, 0)
+  assert.equal(counts().completion, 1)
 })
 
 test('音量、试听场景、纯音乐与示例音效独立，离开后恢复当前关卡并按账号隔离', (t) => {

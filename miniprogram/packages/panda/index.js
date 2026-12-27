@@ -7,6 +7,7 @@ const { createEngine } = require('./engine')
 const { createAudio } = require('./audio')
 const { createPainter, drawPanda, drawBug, drawClock, drawPrize } = require('./paint')
 const { layout, drawControls } = require('./controls')
+const { separateCanvas, revealControls } = require('../../utils/canvas-layer')
 
 const settingsKey = 'panda.sound.v1'
 function bestKey() {
@@ -47,6 +48,7 @@ const miniatures = {
 Page(
   withTemplate('game.panda', {
     data: {
+      separateCanvas: separateCanvas(wx),
       pandaActive: false,
       loaded: false,
       canvasError: false,
@@ -159,6 +161,7 @@ Page(
       this.stopFrame()
       this.painter?.destroy()
       this.painter = null
+      this.controlMask = null
       this.canvas = null
     },
     canvasFailed() {
@@ -189,6 +192,10 @@ Page(
     },
     paint() {
       this.painter.paint()
+      if (this.data.separateCanvas && this.data.loaded && !this.data.sheet) {
+        revealControls(this, '#forest', '.round,.nav-title,.dock,.hud,.attack,.combo,.bulletins',
+          [this.data.pandaActive, this.data.combo])
+      }
       if (this.engine.mode !== 'ready') drawControls(this.canvas, this.data.geo, this.engine)
     },
     stopFrame() {

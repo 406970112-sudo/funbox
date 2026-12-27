@@ -7,6 +7,16 @@ const { specimen } = require('../packages/fishing/catalog')
 const assets = require('../utils/online-assets')
 require('./helpers/native-controller.cjs')
 
+test('375 × 667 短屏扣除导航栏后使用缩小的水面，为抛竿按钮和操作说明留出空间', () => {
+  const css = readFileSync(require.resolve('../packages/fishing/index.wxss'), 'utf8')
+  const [, w, h, side] = css.match(
+    /@media\s*\(min-aspect-ratio:\s*(\d+)\s*\/\s*(\d+)\)\s*\{\s*\.water\s*\{\s*width:\s*(\d+)rpx/
+  )
+  assert.ok(w / h <= 375 / (667 - 64))
+  assert.ok(w / h > 390 / (844 - 91))
+  assert.ok(Number(side) <= 560)
+})
+
 test('各子视图自行导入共用图集，手势和弹窗事件均能到达页面控制器', (t) => {
   const { page } = mount(t)
   for (const file of ['index', 'collection', 'sheets']) {
@@ -103,6 +113,26 @@ function mount(t, stored = {}) {
   }
   return { page, storage, titles, frames, replaceCanvas, act, down, up, tick, until }
 }
+
+test('页面重新挂载水面时直接查询当前页画布，跨页查询被忽略也能抛竿', (t) => {
+  const { page, act, down, up, frames, replaceCanvas } = mount(t)
+  const first = page.canvas
+  act('kit')
+  replaceCanvas()
+  page.createSelectorQuery = wx.createSelectorQuery
+  wx.createSelectorQuery = () => ({
+    in() { return this },
+    select() { return this },
+    fields() { return this },
+    exec() {}, // 开发者工具未能定位页面时会直接忽略查询，不回调。
+  })
+  act('play')
+  assert.notEqual(page.canvas, first)
+  assert.equal(frames.size, 1)
+  down()
+  up()
+  assert.equal(page.data.hud.phase, 'fly')
+})
 
 test('选择特色鱼、滑动图鉴、切换可用饵和试钓都指向同一鱼影', (t) => {
   const { page, act, titles, frames } = mount(t)

@@ -1,4 +1,5 @@
 const { withTemplate } = require('../../utils/template-host')
+const { separateCanvas } = require('../../utils/canvas-layer')
 const { withPlacement } = require('../../utils/template-share')
 const { getAccessToken, getStoredUser } = require('../../utils/auth')
 const { subscribeAssets } = require('../../utils/online-assets')
@@ -31,6 +32,7 @@ Page(
   withTemplate('game.fishing', {
     ...stage,
     data: {
+      separateCanvas: separateCanvas(wx),
       tab: 'play',
       tabs,
       icons,

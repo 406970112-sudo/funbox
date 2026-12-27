@@ -53,9 +53,11 @@
             </view>
           </view>
           <view class="choice edit-price" id="price-field">
-            <view class="flex">兑换价格<view class="small">永久解锁，填 0 免费</view></view>
+            <view class="flex">兑换价格
+              <view class="small {{editor.invalid ? 'invalid' : ''}}" aria-live="polite">{{editor.invalid ? '请输入 0 至 100000 的整数' : '永久解锁，填 0 免费'}}</view>
+            </view>
             <view class="number-box {{editor.invalid ? 'invalid' : ''}}">
-              <input type="number" class="flex" value="{{editor.value}}" placeholder="不修改" placeholder-class="placeholder"
+              <input type="number" class="flex" value="{{editor.value}}" placeholder="{{editor.single ? '必填' : '不修改'}}" placeholder-class="placeholder"
                 aria-label="兑换价格" aria-invalid="{{editor.invalid}}" bindinput="inputPrice" bindconfirm="applyEditor"
                 adjust-position="{{false}}" focus="{{editor.focus}}" selection-start="0" selection-end="6"
                 bindkeyboardheightchange="keyboardChange"/>积分
@@ -65,7 +67,7 @@
             <view wx:for="{{presets}}" wx:key="*this" class="{{editor.value !== '' && editor.value == item ? 'pressed' : ''}}"
               data-action="preset" data-value="{{item}}" bindtap="tap" role="button">{{item || '免费'}}</view>
           </view>
-          <view class="advice {{editor.invalid ? 'invalid' : ''}}" aria-live="polite">{{editor.advice}}</view>
+          <view class="advice" aria-live="polite">{{editor.advice}}</view>
         </block>
         <block wx:elif="{{sheet === 'sort'}}">
           <view class="segments sort-groups">

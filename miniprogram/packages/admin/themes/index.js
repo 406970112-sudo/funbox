@@ -19,7 +19,29 @@ adminPage({
     presets: [0, 10, 20, 30, 50, 100],
   },
 
-  async load({ api, active, session }) {
+  beforeAccessReset(status, token) {
+    // A network failure also closes the template gate. Keep edits off the
+    // view bridge and out of storage while the admin is being reauthorized.
+    if (token && (status === "failed" || status === "rechecking")) {
+      if (this.pendingDraft?.token === token) return;
+      const { changeCount, editor, batch, selected } = this.data;
+      if (this.token === token && this.base?.userId && (changeCount || editor)) {
+        const { items, focusId } = this.draft;
+        // An open price editor is separate from the changes ready for review.
+        const form = editor ? { sheet: "edit", editor: { ...editor, focus: false }, batch, selected } : null;
+        this.pendingDraft = { token, base: this.base, draft: { items, focusId }, form };
+        return;
+      }
+    }
+    if (this.pendingDraft || this.data.changeCount) wx.disableAlertBeforeUnload?.();
+    this.pendingDraft = null;
+  },
+
+  async load({ api, active, session, token }) {
+    const pending = this.pendingDraft;
+    if (pending && (pending.token !== token || pending.base.userId !== session.userId)) {
+      this.beforeAccessReset();
+    }
     const cfg = await api("/themes");
     if (!active()) return;
     // Returning from the shop or pulling down to refresh must never silently
@@ -40,10 +62,12 @@ adminPage({
     }
     syncThemeCatalog(cfg);
     this.clearUndo();
-    this.base = { ...snapshot, userId: this.session.userId, focusId };
+    const pending = this.pendingDraft;
+    this.pendingDraft = null;
+    this.base = pending?.base || { ...snapshot, userId: this.session.userId, focusId };
     this.audit = cfg.changes || [];
-    this.draft = { items: this.base.items, focusId: "" };
-    this.draw({ ...closed, ...browse, revision: this.base.revision, stale: false,
+    this.draft = pending?.draft || { items: this.base.items, focusId: "" };
+    this.draw({ ...closed, ...browse, ...pending?.form, revision: this.base.revision, stale: this.base.revision !== snapshot.revision,
       status: this.data.status === 3 ? 0 : this.data.status });
   },
 
@@ -88,7 +112,7 @@ adminPage({
     const affected = items.filter(row => changed.has(row.id));
     const target = affected.find(row => row.id === focusId) || affected.find(row => row.enabled) || affected[0];
     this.draft = { items, focusId: target?.id || "" };
-    this.draw({ ...closed, ...patch, undoText: message }, top);
+    this.draw({ ...closed, ...patch, undoText: message && !changed.size ? "已还原全部修改" : message }, top);
   },
 
   hold() {},
@@ -125,10 +149,13 @@ adminPage({
       case "item": case "price":
         if (row) return batch ? this.select([row]) : this.openEditor(row, action === "price");
         break;
-      case "toggle":
-        if (row && !batch) return this.apply(items.map(item => item === row ? { ...row, enabled: !row.enabled } : item),
-          row.title + (row.enabled ? " · 待下架" : " · 待上架"), row.id);
-        break;
+      case "toggle": {
+        if (!row || batch) break;
+        const enabled = !row.enabled;
+        const restored = this.base.items.find(item => item.id === row.id).enabled === enabled;
+        const label = restored ? "已还原上架状态" : enabled ? "待上架" : "待下架";
+        return this.apply(items.map(item => item === row ? { ...row, enabled } : item), row.title + " · " + label, row.id);
+      }
       case "undo":
         if (this.undo) this.apply(this.undo.items, "", this.undo.focusId);
         break;

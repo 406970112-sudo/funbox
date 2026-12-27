@@ -22,6 +22,38 @@ const read = file => fs.readFileSync(require.resolve("../" + file), "utf8");
 const tap = dataset => ({ currentTarget: { dataset } });
 const ids = rows => rows.map(row => row.id);
 
+test("书架、影视收藏、剧场和空态复用在线立体图，加载失败时保留图形和按钮文案", () => {
+  for (const [id, action, caption] of [
+    ["listening", "openShelf", "我的书架"],
+    ["cinema", "openFavorites", "{{region.title}}"],
+    ["shorts", "openSheet", "{{tpl.sections.library.title}}"],
+  ]) {
+    const view = read("packages/" + id + "/index.wxml");
+    const button = view.split('bindtap="' + action + '"')[1].split("</button>")[0];
+    assert.ok(button.includes('src="' + icon(id) + '" mode="aspectFit"'));
+    assert.match(button, /<fb-asset[^>]*>\s*<(view|text) class="(book-icon|media-heart|tiles)"/);
+    assert.ok(button.split("</fb-asset>")[1].includes(caption));
+    assert.ok(view.includes('class="empty-art" src="' + icon(id) + '" mode="aspectFit"'));
+  }
+});
+
+test("听书、影视、短剧的收藏和分享使用统一图形，播放控件不依赖系统符号字体", () => {
+  for (const [key] of cases) {
+    const view = read("packages/" + key + "/index.wxml");
+    assert.doesNotMatch(view, /[♡♥☆★⇥↻⇆]/);
+    assert.match(view, /media-heart .*is-liked/);
+    assert.match(view, /open-type="share"[^>]*>\s*<view class="media-share"/);
+    assert.match(read("packages/" + key + "/index.wxss"), /@import "\/templates\/media-controls.wxss"/);
+  }
+  const view = read("packages/listening/index.wxml");
+  for (const key of ["paws/book.png", "paws/loot-clock.png"]) {
+    assert.ok(seed[key]);
+    assert.ok(view.includes('src="' + key + '" mode="aspectFit"'));
+  }
+  assert.equal((view.match(/取消收藏/g) || []).length, 2);
+  for (const step of [-15, 15]) assert.ok(view.includes('data-step="' + step + '" bindtap="rewind"'));
+});
+
 function component(t, path) {
   let spec;
   global.Component = value => { spec = value; };

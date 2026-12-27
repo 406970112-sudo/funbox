@@ -7,7 +7,7 @@
       <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
         <view wx:if="{{region.type === 'notice'}}" class="ft-notice card">{{region.text}}</view>
         <view wx:elif="{{region.type === 'intro' && tab === 'radio'}}" class="row radio-header {{region.skin}}">
-          <button class="return" bindtap="act" data-go="back" aria-label="返回{{region.title}}">‹ 返回</button>
+          <button class="return" bindtap="act" data-go="back" aria-label="返回{{region.title}}"><view class="chevron prev"/>返回</button>
           <text class="title">{{tpl.sections.sound.title}}</text><view class="spacer"/>
         </view>
         <view wx:elif="{{region.type === 'tabs' && tab !== 'radio'}}" class="tabs {{region.skin}}">
@@ -27,13 +27,17 @@
                 <button class="row wallet" bindtap="act" data-go="wallet" aria-label="鱼币 {{coins}}">
                   <fb-asset src="fishing/clay4.png" class="coin">币</fb-asset>{{coins}}
                 </button>
-                <button bindtap="act" class="symbol {{playing?'blue':''}}" data-go="radio" aria-label="{{tpl.sections.sound.title}}">{{playing?'♫':'♩'}}</button>
-                <button bindtap="act" class="symbol" data-go="settings" aria-label="钓鱼设置">⚙︎</button>
+                <button bindtap="act" class="symbol" data-go="radio" aria-label="{{tpl.sections.sound.title}}">
+                  <fb-asset class="speaker" src="{{playing?'paws/speaker.png':'paws/muted.png'}}">{{playing?'音':'静'}}</fb-asset>
+                </button>
+                <button bindtap="act" class="symbol" data-go="settings" aria-label="钓鱼设置">
+                  <view class="tune" aria-hidden="true"><view/><view/></view>
+                </button>
               </view>
               <view class="water">
                 <fb-asset src="{{spot.art}}" class="backdrop" mode="aspectFill"><view class="loading">{{spot.name}} · 水面</view></fb-asset>
                 <fb-asset wx:if="{{fishingActive}}" src="fishing/clay5.jpg" class="backdrop deep sea-{{place}} {{hud.deep?'under':''}}" mode="aspectFill"><view class="depth"/></fb-asset>
-                <canvas type="2d" id="lake" class="backdrop" disable-scroll="{{true}}" aria-label="点鱼影抛竿，拖动瞄准"
+                <canvas type="2d" id="lake" class="backdrop" hidden="{{separateCanvas && !!sheet}}" disable-scroll="{{true}}" aria-label="点鱼影抛竿，拖动瞄准"
                   bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelInput"/>
                 <view class="aim row" wx:if="{{hud.phase === 'rest'}}">
                   <view class="art-xs"><template is="sprite" data="{{art:target.art}}"/></view>{{target.name}}<text>{{target.lane}}</text>
@@ -66,7 +70,7 @@
                 bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelInput">{{item === 1?'向右拉 →':'← 向左拉'}}</button>
             </view>
             <button wx:else class="action cast {{hud.phase}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelInput">
-              <view wx:if="{{hud.phase === 'rest'}}" class="rod-mark"><view/></view>
+              <view wx:if="{{hud.phase === 'rest'}}" class="art-xs float-mark"><template is="sprite" data="{{art:icons.float}}"/></view>
               {{hud.phase === 'rest' ? region.cast : hud.phase === 'charge' ? '松手抛竿' : hud.phase === 'fly' ? '抛竿中…' : hud.phase === 'wait' ? '提竿' : hud.phase === 'bite' ? (hud.moon ? '自动提竿中' : region.hook) : hud.phase === 'reel' ? (auto ? '自动收线中' : region.reel) : '钓到了！'}}
             </button>
             <view class="help"><text>{{hud.hint || tpl.sections.intro.guide}}</text><button class="blue" bindtap="act" data-go="rules">{{tpl.sections.intro.rules}}</button></view>
@@ -80,8 +84,10 @@
               <view class="pill"><template is="sky" data="{{spot:song}}" />{{song.name}}</view>
             </view>
             <view class="mix-head row">
-              <view class="grow"><view class="title">{{song.title}}<text class="blue" wx:if="{{playing}}"> ♫</text></view><view class="mini">{{song.instruments}} · {{song.ambient}}</view></view>
-              <button class="power" data-go="power" bindtap="act" aria-label="{{playing?'静音':'播放音乐和环境声'}}">{{playing?'Ⅱ':'▶'}}</button>
+              <view class="grow"><view class="title">{{song.title}}</view><view class="mini">{{song.instruments}} · {{song.ambient}}</view></view>
+              <button class="power" data-go="power" bindtap="act" aria-label="{{playing?'静音':'播放音乐和环境声'}}">
+                <view class="{{playing?'pause-bars':'play-mark'}}" aria-hidden="true"/>
+              </button>
             </view>
             <view class="grid three stations">
               <button wx:for="{{spots}}" wx:key="i" data-go="room" data-id="{{index}}" bindtap="act" class="station {{song.i===index?'selected':''}}">
@@ -92,13 +98,15 @@
           <view class="card mixer">
             <view class="row volume" wx:for="{{[region.music,region.ambient,region.effects]}}" wx:key="*this">
               <button class="{{mix[index]?'':'muted'}}" bindtap="act" data-go="mute" data-id="{{index}}" aria-label="{{item}}{{mix[index]?'静音':'恢复'}}">
-                <text class="wave">{{mix[index]?(index===0?'♫':index===1?'≈':'≋'):'×'}}</text>{{item}}
+                <fb-asset class="speaker" src="{{mix[index]?'paws/speaker.png':'paws/muted.png'}}">{{mix[index]?'音':'静'}}</fb-asset>{{item}}
               </button>
               <slider class="grow" min="0" max="100" value="{{mix[index]}}" data-id="{{index}}" block-size="18" activeColor="#2d5bff" backgroundColor="#e7eef7" bindchanging="volume" bindchange="volume" aria-label="{{item}}音量"/>
               <text class="mini">{{mix[index]}}%</text>
             </view>
             <view class="grid four samples">
-              <button wx:for="{{sounds}}" wx:key="key" data-go="sample" data-id="{{item.key}}" bindtap="act" class="{{sample===item.key?'active':''}}" aria-label="试听{{item.label}}">{{item.icon}} {{item.label}}</button>
+              <button wx:for="{{sounds}}" wx:key="key" data-go="sample" data-id="{{item.key}}" bindtap="act" class="{{sample===item.key?'active':''}}" aria-label="试听{{item.label}}">
+                <view class="art-xs"><template is="sprite" data="{{art:item.art}}"/></view>{{item.label}}
+              </button>
             </view>
           </view>
           <button class="action" bindtap="act" data-go="play">{{fishingActive?'继续垂钓':'去'+song.name+'钓鱼'}}</button>

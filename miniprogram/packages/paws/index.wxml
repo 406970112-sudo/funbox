@@ -7,7 +7,7 @@
   <view class="nav row" style="height:{{box.bar}}px">
     <button class="round" bindtap="back" aria-label="返回"><view class="chevron left"/></button>
     <button class="round" bindtap="act" data-go="sound" aria-label="{{tpl.sections.sound.title}}">
-      <fb-asset class="speaker" src="{{profile.mix.on ? icons.speaker : icons.muted}}">{{profile.mix.on?'♫':'静'}}</fb-asset>
+      <fb-asset class="speaker" src="{{profile.mix.on ? icons.speaker : icons.muted}}">{{profile.mix.on?'音':'静'}}</fb-asset>
     </button>
     <view class="nav-title">{{tpl.sections.intro.title}}</view>
   </view>
@@ -17,7 +17,7 @@
     </block>
   </scroll-view>
   <view class="stage" style="width:{{box.width}}px;height:{{box.height}}px;font-size:{{box.width/23.4375}}px">
-    <canvas class="world" type="2d" id="paws" disable-scroll="{{true}}" aria-label="{{pawsActive ? tpl.sections.play.guide : tpl.sections.intro.title}}"/>
+    <canvas class="world" type="2d" id="paws" disable-scroll="{{true}}" style="top:{{separateCanvas && sheet ? -200 : 0}}vh" aria-label="{{pawsActive ? tpl.sections.play.guide : tpl.sections.intro.title}}"/>
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <block wx:if="{{region.type === 'intro' && !pawsActive && !endScreen}}">
         <view class="hero" bindtouchstart="swipeStart" bindtouchend="swipeEnd" aria-label="轻触小猫，左右滑动切换场景"/>
@@ -69,11 +69,11 @@
       </block>
     </block>
     <button wx:if="{{canvasError}}" class="retry" bindtap="measureCanvas">重新打开画面</button>
-    <button wx:elif="{{artError && !pawsActive}}" class="art-retry" bindtap="reloadArt">重试加载图片</button>
+    <button wx:elif="{{artError && !pawsActive && !endScreen}}" class="art-retry" bindtap="reloadArt">重试加载图片</button>
   </view>
   <view wx:if="{{sheet}}" class="veil">
     <view class="sheet" style="font-size:{{box.width/23.4375}}px">
-      <button wx:if="{{sheet !== 'chest' && sheet !== 'finish'}}" class="close" data-go="dismiss" bindtap="act" aria-label="关闭">×</button>
+      <button wx:if="{{sheet !== 'chest' && sheet !== 'finish'}}" class="close" data-go="dismiss" bindtap="act" aria-label="关闭"><view class="cross"/></button>
       <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="scroll">
         <view class="paper">
           <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">

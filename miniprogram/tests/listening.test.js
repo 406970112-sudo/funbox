@@ -5,6 +5,17 @@ const { ASSET_BASE_URL } = require("../config");
 const { withPlacement } = require("../utils/template-share");
 const { createLibrary } = require("../utils/media-library");
 
+test("插播后用播放器的跳转集数显示目录和续听，保留章节名与原书回目", () => {
+  const { chapter, progress } = require("../packages/listening/records");
+  const episode = { index: 1651, title: "第1640集 送你的礼物" };
+  assert.equal(chapter(episode), "第 1651 集 · 送你的礼物");
+  assert.equal(progress({ episode, time: 30 }).label, chapter(episode));
+  assert.equal(chapter({ index: 12, title: "第012集 旧友" }), "第012集 旧友");
+  assert.equal(chapter({ index: 18, title: "第六卷" }), "第 18 集 · 第六卷");
+  assert.equal(chapter({ index: 19, title: "第7章 重逢" }), "第 19 集 · 第7章 重逢");
+  assert.equal(chapter({ index: 26, title: "第25集" }), "第 26 集");
+});
+
 test("听书发布检查核对入口权限、书单、图片摘要和无效音频票据，能识别网站回退页", async t => {
   const { verifyListening } = require("../../scripts/verify-mini-media.cjs");
   const source = require("../../frontend/scripts/mini-asset-source.cjs");
@@ -153,6 +164,9 @@ test("听书展示使用真实列表数据，搜索切换丢弃旧结果，分�
   await page.resetSearch();
   assert.deepEqual(page.data.books, []);
   assert.equal(page.data.loading, false);
+  library.list = async ({ page }) => ({ items: page === 1 ? [album("returned")] : [] });
+  await page.retryList();
+  assert.equal(page.data.books[0]?.id, "returned");
 });
 
 test("目录分组只下发当前 50 集，直接跳转使用源章节 ID，分享参数保留来源", async t => {
@@ -347,6 +361,73 @@ test("重取期间退后台不会自动播放，回到前台手动续播时保�
   assert.equal(page.data.state, "playing");
 });
 
+test("回到前台和定时播完后仍可调整进度，手动播放从新位置开始", async t => {
+  const { page, audio } = mount(t);
+  await page.onShow();
+  await page.loadAlbum("A", true);
+  page.seek(event({}, 50));
+  page.onHide();
+  await page.onShow();
+  page.rewind(event({ step: -15 }));
+  assert.equal(page.data.position, 35);
+  page.seek(event({}, 70));
+  assert.equal(page.data.elapsed, "01:10");
+  assert.equal(audio.length, 1);
+  await page.togglePlay();
+  assert.equal(audio[1].startTime, 70);
+  page.setTimer(event({ count: 1 }));
+  audio[1].Ended();
+  assert.equal(page.data.state, "ended");
+  page.rewind(event({ step: -15 }));
+  assert.equal(page.data.state, "paused");
+  assert.equal(page.data.position, 165);
+  assert.equal(audio.length, 2);
+  await page.togglePlay();
+  assert.equal(audio[2].startTime, 165);
+});
+
+test("回前台或播完后拖动进度，关闭迷你条再打开仍从选定位置播放", async t => {
+  const { page, audio } = mount(t);
+  await page.onShow();
+  await page.loadAlbum("A", true);
+  page.seek(event({}, 50));
+  page.onHide();
+  await page.onShow();
+  for (const seconds of [70, 40]) {
+    if (seconds === 40) {
+      page.setTimer(event({ count: 1 }));
+      audio.at(-1).Ended();
+      assert.equal(page.data.state, "ended");
+    }
+    page.seek(event({}, seconds));
+    page.back();
+    page.stop();
+    assert.equal(page.data.latest.elapsed, seconds === 70 ? "01:10" : "00:40");
+    await page.resume();
+    assert.equal(audio.at(-1).startTime, seconds);
+  }
+});
+
+test("新章节还在加载就切后台，拖动进度不会覆盖已听章节", async t => {
+  const { page, library, audio } = mount(t);
+  await page.onShow();
+  await page.loadAlbum("A", true);
+  page.seek(event({}, 50));
+  const pending = deferred();
+  library.play = () => pending.promise;
+  const next = page.adjacent(event({ step: 1 }));
+  page.onHide();
+  pending.resolve({ url: ASSET_BASE_URL + "/library/streams/2" });
+  await next;
+  await page.onShow();
+  page.seek(event({}, 70));
+  page.back();
+  page.stop();
+  assert.equal(audio.length, 1);
+  assert.equal(page.data.latest.episodeId, "1");
+  assert.equal(page.data.latest.elapsed, "00:50");
+});
+
 test("重取音源、过期回调和重复结束事件不消耗按集定时次数", async t => {
   const { page, audio } = mount(t);
   await page.onShow();
@@ -416,6 +497,24 @@ test("加入书架、收藏章节、倍速与进度按账号隔离，不保存�
   assert.doesNotMatch(JSON.stringify([...storage.values()]), /library\/streams/);
 });
 
+test("在收藏章节里用迷你条或播放列表改收藏，当前书架同步更新", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  await page.loadAlbum("A", true);
+  page.toggleFavorite(event());
+  page.back();
+  page.back();
+  page.openShelf(event({ tab: "favorites" }));
+  assert.equal(page.data.shelfBooks.length, 1);
+  page.toggleFavorite(event({ mini: true }));
+  assert.equal(page.data.favorite, false);
+  assert.deepEqual(page.data.shelfBooks, []);
+  page.openSheet(event({ sheet: "queue" }));
+  page.toggleFavorite(event({ index: 1 }));
+  page.closeSheet();
+  assert.equal(page.data.shelfBooks[0].episodeId, "2");
+});
+
 test("定时、自动换集、单集循环、跳片头片尾与手动停止", async t => {
   const { page, audio } = mount(t);
   await page.onShow();
@@ -477,7 +576,11 @@ test("听书分包不内嵌网页、音频素材或静态书单，封面有可�
   const view = fs.readFileSync(require.resolve("../packages/listening/index.wxml"), "utf8");
   assert.doesNotMatch(view, /<web-view|<image\b|<audio\b/);
   assert.match(view, /<fb-asset[^>]+src="{{item.cover}}"/);
-  assert.match(view, /class="placeholder">{{item.title}}/);
+  const css = fs.readFileSync(require.resolve("../packages/listening/index.wxss"), "utf8");
+  for (const key of ["item", "latest", "album", "now"]) {
+    assert.ok(view.includes('class="cover-title">{{' + key + '.title}}'));
+  }
+  assert.match(css, /\.cover-title\s*\{[^}]*overflow:\s*hidden[^}]*-webkit-line-clamp:\s*3\b/);
   assert.match(view, /wx:if="{{tplReady && tpl}}"/);
 });
 

@@ -1,4 +1,8 @@
 /* Shared selection states for fishing locations, tackle and the album. */
+.fishing .choice, .fishing .species, .fishing .region, .fishing .target, .fishing .bait-option,
+.fishing .location, .fishing .lake, .fishing .station, .fishing .samples button {
+  box-shadow:inset 0 3rpx 4rpx rgba(255,255,255,.85),inset 0 -4rpx 5rpx rgba(43,75,127,.08),0 3rpx 5rpx rgba(40,70,120,.06);
+}
 .fishing .selected { background:#edf4ff; color:#2456da; box-shadow:inset 0 0 0 3rpx #2d5bff; }
 .fishing .rank-0 { background:#f2f6f9; --rarity:#728399; }
 .fishing .rank-1 { background:#eaf4ff; --rarity:#4a79bb; }
@@ -42,7 +46,9 @@
 .requirements .art-xs { margin-left:auto; }
 .pool { height:298rpx; padding:20rpx; border-radius:22rpx; display:flex; align-items:center; justify-content:space-between; }
 .specimen { position:relative; width:252rpx; height:252rpx; }
-.pool .arrow { position:relative; border-radius:50%; background:rgba(255,255,255,.89); height:68rpx; width:68rpx; font-size:46rpx; padding-bottom:6rpx; }
+.pool .arrow { position:relative; border-radius:50%; height:68rpx; width:68rpx; }
+.arrow .chevron,.return .chevron { width:20rpx; height:20rpx; border-width:5rpx 5rpx 0 0; border-color:currentColor; border-radius:3rpx; }
+.arrow .prev,.return .prev { transform:rotate(225deg); margin:0 0 0 6rpx; }
 .name { margin:18rpx 0 10rpx; }
 .tag { display:inline-block; margin-top:10rpx; color:var(--rarity); font-size:23rpx; padding:4rpx 16rpx; border-radius:30rpx; font-weight:700; vertical-align:middle; }
 .name .tag { margin:-6rpx 0 0 16rpx; }
@@ -56,7 +62,7 @@
 .targets { margin-top:18rpx; gap:10rpx; }
 .fishing .target { flex-direction:column; font-size:25rpx; gap:0; text-align:center; }
 .fishing .target:not(.selected) { background:#fff; }
-.fishing .buttons button.pick-lake { background:white; color:#172139; gap:12rpx; font-size:28rpx; flex:.78; }
+.fishing .buttons button.pick-lake { gap:12rpx; font-size:28rpx; flex:.78; }
 .sale { padding:22rpx; background:#edf4ff; border-radius:16rpx; color:#2552b5; }
 .fishing .line { width:100%; padding:20rpx 4rpx; text-align:left; gap:18rpx; border-radius:0; }
 .line+.line { border-top:1rpx solid #eaf0f7; }
@@ -66,13 +72,16 @@
 /* Sound mixer */
 .radio-header { justify-content:space-between; margin:0 0 18rpx; }
 .radio-header .return,.radio-header .spacer { width:112rpx; }
-.radio-header .return { font-size:28rpx; justify-content:flex-start; min-height:58rpx; color:#3462d3; }
+.radio-header .return { font-size:28rpx; justify-content:flex-start; gap:6rpx; min-height:58rpx; color:#3462d3; }
 .radio .sound-card { padding:0 0 24rpx; overflow:hidden; }
 .sound-card .cover { height:362rpx; border-radius:0; }
 .sound-card .pano { width:114%; height:303%; }
 .mix-head { padding:20rpx 24rpx; }
 .mix-head .mini { margin-top:4rpx; }
-.fishing .power { width:86rpx; height:86rpx; color:white; background:#2d5bff; font-size:32rpx; border-radius:50%; }
+.fishing .power { width:86rpx; height:86rpx; font-size:32rpx; border-radius:50%; }
+.pause-bars { display:flex; gap:8rpx; }
+.pause-bars::before,.pause-bars::after { content:""; width:9rpx; height:30rpx; border-radius:4rpx; background:white; }
+.play-mark { border:solid transparent; border-width:17rpx 0 17rpx 26rpx; border-left-color:white; margin-left:8rpx; }
 .stations { margin:0 24rpx; }
 .fishing .station { min-height:72rpx; font-size:25rpx; }
 .radio .mixer { margin-top:20rpx; }
@@ -80,22 +89,25 @@
 .fishing .volume button { width:182rpx; justify-content:flex-start; min-height:74rpx; font-size:26rpx; }
 .volume slider { margin:0 24rpx; }
 .volume .mini { width:74rpx; text-align:right; }
-.volume .wave { font-size:34rpx; width:42rpx; margin-right:8rpx; color:#3365f7; }
-.volume .muted,.muted .wave { color:#8190a8; }
+.volume .speaker { margin-right:8rpx; }
+.volume .muted { color:#62728b; }
 .samples { margin-top:14rpx; }
-.fishing .samples button { min-height:74rpx; background:#eef4ff; color:#325cc2; font-size:26rpx; }
-.fishing .samples .active { color:white; background:#2d5bff; }
+.fishing .samples button { min-height:74rpx; background:#eef4ff; color:#325cc2; font-size:26rpx; gap:6rpx; }
 
 /* Bottom sheets */
 .shade { position:fixed; z-index:10; top:0; left:0; width:100%; height:100%; display:flex; align-items:flex-end; background:rgba(15,31,61,.35); }
-.sheet { width:100%; border-radius:40rpx 40rpx 0 0; padding:16rpx 0 calc(30rpx + env(safe-area-inset-bottom)); background:#fff; }
+.sheet { width:100%; border-radius:40rpx 40rpx 0 0; padding:16rpx 0 calc(12rpx + env(safe-area-inset-bottom)); background:#fff; }
 .sheet::before { content:""; display:block; margin:0 auto; width:72rpx; height:8rpx; border-radius:10rpx; background:#e5ebf3; }
 .sheet-top { margin:12rpx 32rpx; min-height:82rpx; }
-.sheet-top .close { border-radius:50%; width:60rpx; height:60rpx; background:#f4f6fa; color:#62718a; font-size:35rpx; }
-.sheet-scroll { max-height:calc(85vh - 148rpx - env(safe-area-inset-bottom)); }
-.sheet-content { padding:0 32rpx 6rpx; }
-.toggle { width:86rpx; padding:5rpx; border-radius:40rpx; background:#e2e9f4; }
-.toggle::before { display:block; content:""; width:38rpx; height:38rpx; background:white; border-radius:50%; transition:transform .18s; }
+.sheet-top .close { border-radius:50%; width:60rpx; height:60rpx; color:#62718a; font-size:35rpx; }
+.cross { display:flex; align-items:center; justify-content:center; }
+.cross::before,.cross::after { content:""; position:absolute; width:28rpx; height:5rpx; border-radius:4rpx; background:currentColor; transform:rotate(45deg); }
+.cross::after { transform:rotate(-45deg); }
+/* 把底部留白放在滚动区域内，避免截断按钮阴影。 */
+.sheet-scroll { max-height:calc(85vh - 130rpx - env(safe-area-inset-bottom)); }
+.sheet-content { padding:0 32rpx 24rpx; }
+.toggle { width:86rpx; padding:5rpx; border-radius:40rpx; background:#e2e9f4; box-shadow:inset 0 3rpx 5rpx rgba(33,65,132,.19); }
+.toggle::before { display:block; content:""; width:38rpx; height:38rpx; background:linear-gradient(#fff,#f2f6ff); box-shadow:0 2rpx 5rpx rgba(25,52,104,.24); border-radius:50%; transition:transform .18s; }
 .toggle.enabled { background:#2d5bff; }
 .toggle.enabled::before { transform:translateX(38rpx); }
 .center { text-align:center; }

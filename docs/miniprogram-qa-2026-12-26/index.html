@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>小程序修改前后对比 · 你的功能盒 · 2026.12.26</title>
+<link rel="icon" href="../../frontend/assets/brand/funbox-logo.png">
+<style>
+:root {
+  --ink:#172139; --body:#3f506c; --muted:#61718c; --blue:#2956ed; --line:#dfe6f1;
+  --paper:#f5f7fb; --top:70px; --offset:var(--top); --gap:clamp(18px,3.4vw,48px);
+  --picture:clamp(248px,calc((100svh - 312px)*.462),342px);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--ink);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,dl,dd{margin:0}
+body{background:var(--paper)}
+button,a,input{font:inherit;-webkit-tap-highlight-color:transparent}
+button,a{color:inherit;cursor:pointer}
+button{border:0;background:none;padding:0}
+a{text-decoration:none}
+:focus-visible{outline:3px solid #437bff;outline-offset:3px}
+.icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1200px;margin:auto;padding-inline:clamp(20px,4vw,56px)}
+header{position:sticky;top:0;z-index:8;background:#fff;border-bottom:1px solid var(--line)}
+.tools,.modes,.tools button,.pager,nav a,.paging,.heading,h2,.source,.extra,.dialog-head,.switches,.switches a,.summary-links,.summary-links a{display:flex;align-items:center}
+.tools{height:calc(var(--top) - 1px);gap:17px}
+.tools>img{width:36px;height:36px;object-fit:contain;margin-right:-7px}
+h1{font-size:20px;font-weight:730;letter-spacing:-.3px;white-space:nowrap}
+time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:17px;border-left:1px solid var(--line);line-height:1.2}
+.modes{margin-left:auto;padding:4px;border-radius:12px;background:#edf1f8}
+.tools button{justify-content:center;gap:7px;color:#4d5c75;font-size:14px;font-weight:600;border-radius:9px;padding:6px 14px}
+.modes button span{margin-left:-7px}
+.tools button:hover,.paging a:hover,.switches button:hover{color:var(--blue);background:#eef3ff}
+.modes button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 5px #253f7820}
+.tools .print{border:1px solid var(--line);padding:8px 14px}
+.layout{display:grid;grid-template-columns:214px minmax(0,1fr);column-gap:clamp(35px,5.5vw,76px);align-items:start}
+aside{position:sticky;top:var(--top);padding-block:34px 22px;max-height:calc(100svh - var(--top));overflow-y:auto;scrollbar-width:thin}
+aside h3{font-size:13px;font-weight:560;color:var(--muted);padding:0 12px 12px;display:flex;justify-content:space-between}
+nav{display:grid;gap:5px}
+nav a{width:100%;height:50px;gap:12px;padding:0 13px 0 10px;font-weight:570;border-radius:12px;font-size:15px;color:#394965}
+nav img{width:33px;height:33px;object-fit:contain;flex:none}
+nav small{margin-left:auto;font-size:13px;color:#687896;font-variant-numeric:tabular-nums;font-weight:500}
+nav a:hover{background:#eaf0fa}
+nav a[aria-current]{color:var(--blue);font-weight:680;background:#e4ecff}
+nav a[aria-current] small{color:var(--blue);font-weight:650}
+nav a:last-child{margin-top:8px}
+nav a:last-child .icon{width:21px;height:21px;margin:0 6px}
+nav a:last-child .arrow{width:15px;margin:0 1px 0 auto}
+.meta{margin:18px 12px 0;padding-top:20px;font-size:13px;line-height:2;color:var(--muted);border-top:1px solid var(--line)}
+.meta strong{font-size:14px;color:var(--body);display:block;font-weight:610}
+main{min-width:0}
+article,#checks{scroll-margin-top:var(--offset)}
+article{padding:30px 0 33px;position:relative}
+article+article,#checks{border-top:1px solid var(--line)}
+.heading{justify-content:space-between;gap:14px;margin-bottom:23px}
+h2{font-size:24px;line-height:1.4;font-weight:710;letter-spacing:-.4px;flex-wrap:wrap}
+h2 i{font-size:.83em;margin:0 13px;color:#adb9ce;font-style:normal;font-weight:400}
+h2 span{color:var(--blue)}
+.paging{gap:7px;flex:none;font-size:14px;font-variant-numeric:tabular-nums;font-weight:650}
+.paging span:first-child{margin-right:5px}
+.paging em{font-style:normal;font-weight:500;color:var(--muted)}
+.paging a,.disabled,.switches a{display:grid;place-items:center;border:1px solid var(--line);background:white;width:33px;height:33px;border-radius:10px;color:var(--body)}
+.disabled{opacity:.4}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--gap);margin-inline:auto;max-width:800px}
+figure{display:grid;grid-row:span 2;grid-template-rows:subgrid;justify-items:center;min-width:0}
+figcaption{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:14px;line-height:1.55;text-align:center;color:var(--body);padding-bottom:15px;align-content:start}
+figcaption b{display:inline-flex;align-items:center;gap:6px;color:#a2432a;font-size:13px;font-weight:680;white-space:nowrap}
+figcaption b:before{content:'';width:7px;height:7px;border-radius:50%;background:#f58360}
+.after b{color:#137458}
+.after b:before{background:#28b389}
+.shot,.overlay{display:block;width:min(100%,var(--picture));align-self:start;position:relative;isolation:isolate;border-radius:20px;box-shadow:0 0 0 1px #25386214,0 3px 5px #2a3e6507,0 13px 30px -12px #2b437c32;background:white;overflow:hidden}
+.shot{cursor:zoom-in}
+.shot img,.overlay img{width:100%;height:auto;display:block}
+.shot>span{position:absolute;bottom:12px;right:12px;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#192741d9;color:white;opacity:0;transition:opacity .12s}
+.shot:hover span,.shot:focus-visible span{opacity:1}
+.note{max-width:790px;margin:24px auto 0;color:var(--body);font-size:14px;line-height:1.85}
+.source{color:var(--muted);font-size:12.5px;gap:6px;margin-top:7px;flex-wrap:wrap}
+.source .icon{width:15px;height:15px}
+.extra{gap:5px;color:var(--blue);font-weight:560;margin-left:12px}
+.extra:hover,.summary-links a:hover{text-decoration:underline}
+#checks{padding:38px 0 65px;font-size:15px;line-height:1.8}
+#checks h2{margin-bottom:16px}
+#checks p{color:var(--body)}
+#checks dl{margin:20px 0 24px}
+#checks dl div{display:grid;grid-template-columns:122px 1fr;gap:14px;padding:18px 0;border-bottom:1px solid var(--line)}
+dt{font-weight:640}dd{color:var(--body)}
+.summary-links{gap:23px;flex-wrap:wrap;font-size:14px;color:var(--blue)}
+.summary-links a{gap:3px}
+.overlay{display:none}
+.wipe .overlay{display:block;grid-column:1/-1;grid-row:2;justify-self:center;overflow:visible;isolation:auto}
+.wipe figure{grid-row:1;display:block}
+.wipe .shot{display:none}
+.overlay img{border-radius:inherit;pointer-events:none}
+.overlay img+img{position:absolute;top:0;left:0;clip-path:inset(0 0 0 var(--split))}
+.overlay input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.overlay input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+.overlay input::-moz-range-thumb{width:1px;height:1px;border:0}
+.overlay:focus-within{outline:3px solid var(--blue);outline-offset:5px}
+.handle{pointer-events:none;position:absolute;inset-block:0;left:var(--split);transform:translateX(-50%);width:2px;background:white;box-shadow:0 0 3px #122145aa;display:flex;align-items:center;justify-content:center}
+.handle .icon{background:#fff;color:var(--blue);width:37px;height:37px;border-radius:50%;padding:7px;box-shadow:0 2px 10px #151f3950}
+.openpair{position:absolute;right:10px;bottom:12px;display:grid;place-items:center;background:#192741d9;border-radius:50%;color:white;width:34px;height:34px}
+dialog{border:0;padding:0;background:#141d2d;color:white;border-radius:18px;max-height:calc(100dvh - 26px);width:min(1040px,96vw);max-width:none;overflow:hidden}
+dialog::backdrop{background:#091428b8;backdrop-filter:blur(4px)}
+body:has(dialog[open]){overflow:hidden}
+.dialog-head h3{overflow-wrap:anywhere}
+@media (max-width:590px){dialog footer{font-size:11px}}
+.dialog-head{min-height:58px;justify-content:space-between;padding:10px 18px;gap:9px}
+.dialog-head h3{font-size:15px;font-weight:600}
+.switches{gap:10px;flex:none}
+.switches a{border:none;background:#ffffff1c;color:#fff}
+
+.switches button{color:#fff;padding:6px;border-radius:6px;display:grid;place-items:center}
+.photo{height:calc(100dvh - 112px);max-height:1436px;overflow:auto;overscroll-behavior:contain;background:#0d1421;text-align:center}
+.photo img{display:block;object-fit:contain;margin:auto;max-width:100%;height:100%;cursor:zoom-in}
+.photo.large img{width:auto;height:auto;min-width:min(100%,510px);max-width:none;cursor:zoom-out}
+dialog footer{height:28px;font-size:12px;color:#c5d0de;text-align:center;line-height:28px}
+@media(max-width:1060px){
+  .layout{grid-template-columns:185px minmax(0,1fr);gap:28px}
+  figcaption{flex-direction:column;gap:3px;justify-content:start;align-content:center}
+  .tools{gap:11px}.tools>img{margin:0}time{padding-left:11px}
+  .tools button{padding-inline:10px}
+  h2{font-size:22px}
+}
+@media(max-width:860px){
+  :root{--top:60px;--offset:114px;--gap:22px;--picture:clamp(224px,calc((100svh - 345px)*.462),326px)}
+  .layout{display:block}aside{padding:0 0 7px;z-index:5;margin-inline:calc(-1 * clamp(20px,4vw,56px));overflow:visible;background:#fff;border-bottom:1px solid var(--line)}
+  aside h3,.meta,time{display:none}
+  nav{display:flex;overflow:auto;scrollbar-width:none;white-space:nowrap;padding:6px 12px 0;gap:4px}
+  nav::-webkit-scrollbar{display:none}
+  nav a,nav a:last-child{width:auto;flex:none;height:40px;margin:0;font-size:14px;padding:0 12px;gap:6px}
+  nav small,nav .arrow{display:none}nav img{width:26px;height:26px}
+  article{padding:22px 0 26px}.heading{margin-bottom:16px}
+  .tools .print{display:none}
+  .note{margin:18px auto 0}
+}
+@media(max-width:590px){
+  :root{--gap:12px;--top:56px;--offset:110px}
+  .wrap{padding-inline:14px}
+  aside{margin-inline:-14px}
+  .tools{gap:7px}.tools>img{width:28px;height:28px}
+  h1{font-size:16px}.tools button{font-size:13px;padding:5px 8px;gap:4px}
+  .modes{padding:3px}.modes .icon{width:15px;height:15px}
+  .modes button span{display:none}
+  h2{font-size:18px}h2 i{margin:0 7px}
+  .heading{gap:5px;margin-bottom:14px}.paging{font-size:12px;gap:4px}
+  .paging a,.disabled{width:28px;height:28px;border-radius:8px}
+  .paging .icon{width:15px;height:15px}.paging span:first-child{margin-right:1px}
+  article{padding:19px 0 23px}
+  figcaption{font-size:12px;line-height:1.5;padding-bottom:12px;text-wrap:balance}
+  figcaption b{font-size:12px}
+  .shot,.overlay{border-radius:12px}.overlay{width:min(88%,310px,max(174px,calc((100svh - 264px)*.462)))}
+  .note{font-size:13.5px;line-height:1.75;margin-top:16px}
+  .source{font-size:12px}
+  #checks{font-size:14px;padding-block:22px 40px}
+  #checks dl div{display:block;padding:13px 0}dt{margin-bottom:4px}
+  .extra{margin-left:4px}
+  .summary-links{gap:9px 18px}
+  .dialog-head{padding-inline:12px}
+  .dialog-head h3{font-size:13px}
+  .switches{gap:6px}
+}
+@media(max-width:360px){.modes .icon,.paging em{display:none}.tools h1{font-size:15px}h2{font-size:16px}}
+@media print{
+  @page{size:A4 portrait;margin:14mm 14mm}
+  :root{--picture:80mm;--gap:10mm}
+  body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wrap{padding:0;max-width:none}.layout{display:block}
+  aside,header,dialog,.paging,.overlay,.wipe .overlay,.summary-links,.shot span{display:none!important}
+  article,#checks{padding:0;border:0!important;break-inside:avoid}
+  article{break-after:page}
+  .wipe figure{display:grid;grid-row:span 2}
+  .wipe .shot{display:block}
+  h2{font-size:22px}figcaption{font-size:13px}
+  .note{font-size:14px}.source{font-size:12px}
+  .shot{border:1px solid #d5dfef;box-shadow:none}
+}
+</style>
+<noscript><style>.modes,.print{display:none!important}time{margin-left:auto}</style></noscript>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7.5 10.5h6m-3-3v6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="8" y="2" width="8" height="4" rx="1.5" fill="white"/><path d="m8.5 13 2.5 2.5 4.8-5"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M12 17v4m-4 0h8"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 2.5 2.5 5-5L21 15"/></symbol>
+  <symbol id="i-pair" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1.6"/><rect x="14" y="4" width="8" height="16" rx="1.6"/></symbol>
+  <symbol id="i-slide" viewBox="0 0 24 24"><path d="M9 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h5m6 0h5a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-5M12 2v20"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5m0 9h2a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h2m11-6h1"/><rect x="6" y="14" width="12" height="7" rx="1"/></symbol>
+</svg>
+<header>
+  <div class="wrap tools">
+    <img src="../../frontend/assets/brand/funbox-logo.png" alt="你的功能盒">
+    <h1>小程序修改前后对比</h1>
+    <time datetime="2026-12-26">2026.12.26</time>
+    <div class="modes" role="group" aria-label="图片比较方式">
+      <button aria-pressed="true" id="pair"><svg class="icon" aria-hidden="true"><use href="#i-pair"/></svg>并排<span>对比</span></button>
+      <button aria-pressed="false" id="slide"><svg class="icon" aria-hidden="true"><use href="#i-slide"/></svg>滑动<span>对比</span></button>
+    </div>
+    <button class="print" id="print"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg>打印</button>
+  </div>
+</header>
+<div class="wrap layout">
+  <aside>
+    <h3>页面目录 <span>9 页</span></h3>
+    <nav aria-label="页面目录">
+        <a href="#player" data-page="0" aria-current="location"><img src="../../frontend/assets/illustrations/listening-entry.png" alt=""><span>听书</span><small>5</small></a>
+        <a href="#theme-preview" data-page="1"><img src="../../frontend/assets/workbench/theme.png" alt=""><span>外观主题</span><small>1</small></a>
+        <a href="#coin" data-page="2"><img src="../../frontend/assets/points/coin.png" alt=""><span>我的</span><small>1</small></a>
+        <a href="#fishing" data-page="3"><img src="../../frontend/assets/fishing/entry.png" alt=""><span>悠闲钓鱼</span><small>5</small></a>
+        <a href="#panda" data-page="4"><img src="../../frontend/assets/panda/entry.png" alt=""><span>熊猫咚咚</span><small>4</small></a>
+        <a href="#paws-home" data-page="5"><img src="../../frontend/assets/paws/entry.png" alt=""><span>喵喵下楼</span><small>5</small></a>
+        <a href="#cinema" data-page="6"><img src="../../frontend/assets/illustrations/cinema-entry.png" alt=""><span>影视</span><small>2</small></a>
+        <a href="#shorts" data-page="7"><img src="../../frontend/assets/illustrations/shorts-entry.png" alt=""><span>短剧</span><small>3</small></a>
+        <a href="#admin" data-page="8"><img src="../../frontend/assets/points/bags.png" alt=""><span>主题管理</span><small>6</small></a>
+        <a href="#checks" data-page="9"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>验证记录<svg class="icon arrow" aria-hidden="true"><use href="#i-right"/></svg></a>
+    </nav>
+    <div class="meta"><strong>32 组对比 · 74 张截图</strong>点击截图可放大查看<br>iOS 真机尚未验证</div>
+  </aside>
+  <main>
+      <article id="player" data-page="0" aria-labelledby="heading-player">
+        <div class="heading">
+          <h2 id="heading-player"><span>听书</span><i>/</i>播放器按钮</h2>
+          <div class="paging"><span>01 <em>/ 32</em></span><span class="disabled"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></span><a href="#album" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>书架、爱心、快进和底排工具都是细线或字符。</span></figcaption>
+            <a class="shot" href="images/player-before.png" aria-label="放大听书 · 播放器按钮 · 修改前"><img src="images/player-before.png" width="664" height="1436" alt="听书 · 修改前，书架、爱心、快进和底排工具都是细线或字符。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>换成立体图标，前后 15 秒与切集键分开。</span></figcaption>
+            <a class="shot" href="images/player-after.png" aria-label="放大听书 · 播放器按钮 · 修改后"><img src="images/player-after.png" width="664" height="1436" alt="听书 · 修改后，换成立体图标，前后 15 秒与切集键分开。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>同一专辑、同一播放位置。已检查暂停、前进和后退 15 秒、切换播放模式、定时、倍速和跳过设置。播放时长与进度为测试值。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 模拟音频<a class="extra" href="images/audio-selected.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>已收藏、定时与倍速</a></div>
+        </div>
+      </article>
+      <article id="album" data-page="0" aria-labelledby="heading-album">
+        <div class="heading">
+          <h2 id="heading-album"><span>听书</span><i>/</i>专辑目录与迷你栏</h2>
+          <div class="paging"><span>02 <em>/ 32</em></span><a href="#player" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#chapter" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>收藏靠空心字符，列表、关闭图标偏细。</span></figcaption>
+            <a class="shot" href="images/album-before.png" aria-label="放大听书 · 专辑目录与迷你栏 · 修改前"><img src="images/album-before.png" width="664" height="1436" alt="听书 · 修改前，收藏靠空心字符，列表、关闭图标偏细。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>目录和底栏共用立体爱心、播放与选集图标。</span></figcaption>
+            <a class="shot" href="images/album-after.png" aria-label="放大听书 · 专辑目录与迷你栏 · 修改后"><img src="images/album-after.png" width="664" height="1436" alt="听书 · 修改后，目录和底栏共用立体爱心、播放与选集图标。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>点第一集的爱心，底栏同步亮起。再从底栏取消，目录同步恢复。打开播放列表后能返回，关闭迷你栏后播放状态归零。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 模拟音频<a class="extra" href="images/album-liked.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>加入书架与收藏后</a></div>
+        </div>
+      </article>
+      <article id="chapter" data-page="0" aria-labelledby="heading-chapter">
+        <div class="heading">
+          <h2 id="heading-chapter"><span>听书</span><i>/</i>选集序号</h2>
+          <div class="paging"><span>03 <em>/ 32</em></span><a href="#album" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#audio-size" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>1651–1694 的首行却写着第 1640 集。</span></figcaption>
+            <a class="shot" href="images/chapter-before.png" aria-label="放大听书 · 选集序号 · 修改前"><img src="images/chapter-before.png" width="664" height="1436" alt="听书 · 修改前，1651–1694 的首行却写着第 1640 集。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>首行显示第 1651 集，保留原章节名。</span></figcaption>
+            <a class="shot" href="images/chapter-after.png" aria-label="放大听书 · 选集序号 · 修改后"><img src="images/chapter-after.png" width="664" height="1436" alt="听书 · 修改后，首行显示第 1651 集，保留原章节名。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>这本书有插播内容。校对全书 1,694 集后，目录、跳转和续听的集数一致。跳至最后一集再倒序，首条显示第 1694 集。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 书库样例<a class="extra" href="images/audio-queue.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>播放列表的收藏状态</a></div>
+        </div>
+      </article>
+      <article id="audio-size" data-page="0" aria-labelledby="heading-audio-size">
+        <div class="heading">
+          <h2 id="heading-audio-size"><span>听书</span><i>/</i>短屏播放区</h2>
+          <div class="paging"><span>04 <em>/ 32</em></span><a href="#chapter" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#listening" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>长标题把底排操作挤出首屏。</span></figcaption>
+            <a class="shot" href="images/audio-size-before.png" aria-label="放大听书 · 短屏播放区 · 修改前"><img src="images/audio-size-before.png" width="414" height="736" alt="听书 · 修改前，长标题把底排操作挤出首屏。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>缩小封面与留白，首屏能看到五个入口。</span></figcaption>
+            <a class="shot" href="images/audio-size-after.png" aria-label="放大听书 · 短屏播放区 · 修改后"><img src="images/audio-size-after.png" width="414" height="736" alt="听书 · 修改后，缩小封面与留白，首屏能看到五个入口。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>在 8 种屏幕与安全区组合中复测。414 × 736 下，定时按钮底部原来超出 90 px，调整后余 43 px。页面仍能纵向滚动。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>414 × 736 · 浏览器模拟</div>
+        </div>
+      </article>
+      <article id="listening" data-page="0" aria-labelledby="heading-listening">
+        <div class="heading">
+          <h2 id="heading-listening"><span>听书</span><i>/</i>长书名与封面</h2>
+          <div class="paging"><span>05 <em>/ 32</em></span><a href="#audio-size" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#theme-preview" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>缺图时，书名上下两端被裁掉。</span></figcaption>
+            <a class="shot" href="images/listening-before.png" aria-label="放大听书 · 长书名与封面 · 修改前"><img src="images/listening-before.png" width="390" height="844" alt="听书 · 修改前，缺图时，书名上下两端被裁掉。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>从书名开头显示，限行并居中。</span></figcaption>
+            <a class="shot" href="images/listening-after.png" aria-label="放大听书 · 长书名与封面 · 修改后"><img src="images/listening-after.png" width="390" height="844" alt="听书 · 修改后，从书名开头显示，限行并居中。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>普通封面最多三行，书脊最多四行。联网后书架入口显示耳机书插画，加载失败时仍保留图形和文字。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地断图模拟<a class="extra" href="images/listening-live.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>线上书单与封面</a></div>
+        </div>
+      </article>
+      <article id="theme-preview" data-page="1" aria-labelledby="heading-theme-preview">
+        <div class="heading">
+          <h2 id="heading-theme-preview"><span>外观主题</span><i>/</i>预览效果</h2>
+          <div class="paging"><span>06 <em>/ 32</em></span><a href="#listening" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#coin" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>半透明胶囊和线框眼睛与其他按钮风格不一致。</span></figcaption>
+            <a class="shot" href="images/theme-preview-before.png" aria-label="放大外观主题 · 预览效果 · 修改前"><img src="images/theme-preview-before.png" width="664" height="1436" alt="外观主题 · 修改前，半透明胶囊和线框眼睛与其他按钮风格不一致。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>浅蓝圆角按钮搭配实心播放图标。</span></figcaption>
+            <a class="shot" href="images/theme-preview-after.png" aria-label="放大外观主题 · 预览效果 · 修改后"><img src="images/theme-preview-after.png" width="664" height="1436" alt="外观主题 · 修改后，浅蓝圆角按钮搭配实心播放图标。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>点击后进入预览，再返回，当前应用的主题没有变化。另检查浅色、深色和插画背景，并验证全动效下两个按钮并排。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具<a class="extra" href="images/spell.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>与蓄力按钮并排</a></div>
+        </div>
+      </article>
+      <article id="coin" data-page="2" aria-labelledby="heading-coin">
+        <div class="heading">
+          <h2 id="heading-coin"><span>我的</span><i>/</i>积分中心入口</h2>
+          <div class="paging"><span>07 <em>/ 32</em></span><a href="#theme-preview" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#fishing" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>蓝色星标与积分中心的金币不一致。</span></figcaption>
+            <a class="shot" href="images/coin-before.png" aria-label="放大我的 · 积分中心入口 · 修改前"><img src="images/coin-before.png" width="664" height="1436" alt="我的 · 修改前，蓝色星标与积分中心的金币不一致。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>入口和余额复用同一枚金色积分币。</span></figcaption>
+            <a class="shot" href="images/coin-after.png" aria-label="放大我的 · 积分中心入口 · 修改后"><img src="images/coin-after.png" width="664" height="1436" alt="我的 · 修改后，入口和余额复用同一枚金色积分币。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>使用同一组模拟昵称和余额。入口保留原来的整行点击区域，在线图片未加载时显示等大的金色占位。另检查主题切换和离屏返回。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 模拟账号状态</div>
+        </div>
+      </article>
+      <article id="fishing" data-page="3" aria-labelledby="heading-fishing">
+        <div class="heading">
+          <h2 id="heading-fishing"><span>悠闲钓鱼</span><i>/</i>抛竿响应</h2>
+          <div class="paging"><span>08 <em>/ 32</em></span><a href="#coin" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#fish-settings" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>按住松开后，湖面仍没有竿线。</span></figcaption>
+            <a class="shot" href="images/fishing-before.png" aria-label="放大悠闲钓鱼 · 抛竿响应 · 修改前"><img src="images/fishing-before.png" width="664" height="1436" alt="悠闲钓鱼 · 修改前，按住松开后，湖面仍没有竿线。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>鱼竿和鱼影可见，进入「抛竿中」。</span></figcaption>
+            <a class="shot" href="images/fishing-after.png" aria-label="放大悠闲钓鱼 · 抛竿响应 · 修改后"><img src="images/fishing-after.png" width="664" height="1436" alt="悠闲钓鱼 · 修改后，鱼竿和鱼影可见，进入「抛竿中」。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>在五个标签间切换，打开并关闭设置和音乐面板，再抛竿。状态依次变为抛出、等待，提前收竿后回到待机。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="fish-settings" data-page="3" aria-labelledby="heading-fish-settings">
+        <div class="heading">
+          <h2 id="heading-fish-settings"><span>悠闲钓鱼</span><i>/</i>设置面板</h2>
+          <div class="paging"><span>09 <em>/ 32</em></span><a href="#fishing" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#compact" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>鱼影和瞄准圈盖住面板顶边。</span></figcaption>
+            <a class="shot" href="images/fish-settings-before.png" aria-label="放大悠闲钓鱼 · 设置面板 · 修改前"><img src="images/fish-settings-before.png" width="664" height="1436" alt="悠闲钓鱼 · 修改前，鱼影和瞄准圈盖住面板顶边。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>弹窗完整盖住水面，关闭后恢复。</span></figcaption>
+            <a class="shot" href="images/fish-settings-after.png" aria-label="放大悠闲钓鱼 · 设置面板 · 修改后"><img src="images/fish-settings-after.png" width="664" height="1436" alt="悠闲钓鱼 · 修改后，弹窗完整盖住水面，关闭后恢复。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>在有鱼影时打开设置，检查面板上沿。音乐、设置和关闭图标都加了圆形底托，底部按钮也保留了完整的阴影。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="compact" data-page="3" aria-labelledby="heading-compact">
+        <div class="heading">
+          <h2 id="heading-compact"><span>悠闲钓鱼</span><i>/</i>短屏布局</h2>
+          <div class="paging"><span>10 <em>/ 32</em></span><a href="#fish-settings" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#tools" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>「操作说明」下沿超出首屏约 7 px。</span></figcaption>
+            <a class="shot" href="images/compact-before.png" aria-label="放大悠闲钓鱼 · 短屏布局 · 修改前"><img src="images/compact-before.png" width="375" height="603" alt="悠闲钓鱼 · 修改前，「操作说明」下沿超出首屏约 7 px。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>水面缩小，底部说明完整可见。</span></figcaption>
+            <a class="shot" href="images/compact-after.png" aria-label="放大悠闲钓鱼 · 短屏布局 · 修改后"><img src="images/compact-after.png" width="375" height="603" alt="悠闲钓鱼 · 修改后，水面缩小，底部说明完整可见。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>375 × 667 屏幕扣除 64 px 原生导航后，可用高度为 603 px。这组图记录布局调整，拍摄时间早于主按钮的立体样式调整。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地短屏模拟</div>
+        </div>
+      </article>
+      <article id="tools" data-page="3" aria-labelledby="heading-tools">
+        <div class="heading">
+          <h2 id="heading-tools"><span>悠闲钓鱼</span><i>/</i>垂钓操作</h2>
+          <div class="paging"><span>11 <em>/ 32</em></span><a href="#compact" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#radio" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>音乐和设置图标较细，抛竿使用简笔符号。</span></figcaption>
+            <a class="shot" href="images/tools-before.png" aria-label="放大悠闲钓鱼 · 垂钓操作 · 修改前"><img src="images/tools-before.png" width="664" height="1436" alt="悠闲钓鱼 · 修改前，音乐和设置图标较细，抛竿使用简笔符号。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>以立体扬声器、调节钮和鱼漂区分操作。</span></figcaption>
+            <a class="shot" href="images/tools-after.png" aria-label="放大悠闲钓鱼 · 垂钓操作 · 修改后"><img src="images/tools-after.png" width="664" height="1436" alt="悠闲钓鱼 · 修改后，以立体扬声器、调节钮和鱼漂区分操作。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>切换五个标签后回到垂钓页，打开设置和声音页。再次按住并松开抛竿，依次进入抛出、等待和收竿状态。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="radio" data-page="3" aria-labelledby="heading-radio">
+        <div class="heading">
+          <h2 id="heading-radio"><span>悠闲钓鱼</span><i>/</i>声音与试听</h2>
+          <div class="paging"><span>12 <em>/ 32</em></span><a href="#tools" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#panda" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>不同音效用音符、波浪线和字符箭头标识。</span></figcaption>
+            <a class="shot" href="images/radio-before.png" aria-label="放大悠闲钓鱼 · 声音与试听 · 修改前"><img src="images/radio-before.png" width="664" height="1436" alt="悠闲钓鱼 · 修改前，不同音效用音符、波浪线和字符箭头标识。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>音量使用扬声器，试听按钮按动作显示图案。</span></figcaption>
+            <a class="shot" href="images/radio-after.png" aria-label="放大悠闲钓鱼 · 声音与试听 · 修改后"><img src="images/radio-after.png" width="664" height="1436" alt="悠闲钓鱼 · 修改后，音量使用扬声器，试听按钮按动作显示图案。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>关闭声音时显示静音图标。另在无图模拟中检查开关、音效名称和序号。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="panda" data-page="4" aria-labelledby="heading-panda">
+        <div class="heading">
+          <h2 id="heading-panda"><span>熊猫咚咚</span><i>/</i>方向键与触控区</h2>
+          <div class="paging"><span>13 <em>/ 32</em></span><a href="#radio" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#panda-home" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>左侧方向键比实际触控区高 91 px。</span></figcaption>
+            <a class="shot" href="images/panda-before.png" aria-label="放大熊猫咚咚 · 方向键与触控区 · 修改前"><img src="images/panda-before.png" width="390" height="844" alt="熊猫咚咚 · 修改前，左侧方向键比实际触控区高 91 px。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>方向键顶边和触控区都在 710 px。</span></figcaption>
+            <a class="shot" href="images/panda-after.png" aria-label="放大熊猫咚咚 · 方向键与触控区 · 修改后"><img src="images/panda-after.png" width="390" height="844" alt="熊猫咚咚 · 修改后，方向键顶边和触控区都在 710 px。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>从普通导航切到全屏时，390 × 844 屏幕曾读到 753 px 的窗口高度。修正后在微信模拟器点「向上爬」，计时从 60 秒开始递减，随后可以暂停。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>实测尺寸重放<a class="extra" href="images/panda-live.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>模拟器操作画面</a></div>
+        </div>
+      </article>
+      <article id="panda-home" data-page="4" aria-labelledby="heading-panda-home">
+        <div class="heading">
+          <h2 id="heading-panda-home"><span>熊猫咚咚</span><i>/</i>首页操作栏</h2>
+          <div class="paging"><span>14 <em>/ 32</em></span><a href="#panda" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#panda-pause" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>画布遮住最高分、玩法和开始按钮。</span></figcaption>
+            <a class="shot" href="images/panda-home-before.png" aria-label="放大熊猫咚咚 · 首页操作栏 · 修改前"><img src="images/panda-home-before.png" width="664" height="1436" alt="熊猫咚咚 · 修改前，画布遮住最高分、玩法和开始按钮。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>导航和底部操作栏完整显示。</span></figcaption>
+            <a class="shot" href="images/panda-home-after.png" aria-label="放大熊猫咚咚 · 首页操作栏 · 修改后"><img src="images/panda-home-after.png" width="664" height="1436" alt="熊猫咚咚 · 修改后，导航和底部操作栏完整显示。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>点开玩法说明，最高分旁的奖杯不再穿过弹层。关闭图标的两条斜线围绕同一个中心旋转，返回首页后奖杯恢复。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具<a class="extra" href="images/panda-help.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>玩法说明弹窗</a></div>
+        </div>
+      </article>
+      <article id="panda-pause" data-page="4" aria-labelledby="heading-panda-pause">
+        <div class="heading">
+          <h2 id="heading-panda-pause"><span>熊猫咚咚</span><i>/</i>暂停与继续</h2>
+          <div class="paging"><span>15 <em>/ 32</em></span><a href="#panda-home" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#bamboo" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>已进入暂停状态，界面仍显示竹林。</span></figcaption>
+            <a class="shot" href="images/panda-pause-before.png" aria-label="放大熊猫咚咚 · 暂停与继续 · 修改前"><img src="images/panda-pause-before.png" width="664" height="1436" alt="熊猫咚咚 · 修改前，已进入暂停状态，界面仍显示竹林。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>暂停卡片和三个操作按钮清晰可见。</span></figcaption>
+            <a class="shot" href="images/panda-pause-after.png" aria-label="放大熊猫咚咚 · 暂停与继续 · 修改后"><img src="images/panda-pause-after.png" width="664" height="1436" alt="熊猫咚咚 · 修改后，暂停卡片和三个操作按钮清晰可见。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>开始后点暂停，再点继续游戏，竹林和按键恢复。暂停时的简化背景仅用于开发者工具。手机保留原画布绘制方式。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="bamboo" data-page="4" aria-labelledby="heading-bamboo">
+        <div class="heading">
+          <h2 id="heading-bamboo"><span>熊猫咚咚</span><i>/</i>暂停操作区</h2>
+          <div class="paging"><span>16 <em>/ 32</em></span><a href="#panda-pause" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#paws-home" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>暂停面板按钮缺少层次。</span></figcaption>
+            <a class="shot" href="images/bamboo-before.png" aria-label="放大熊猫咚咚 · 暂停操作区 · 修改前"><img src="images/bamboo-before.png" width="664" height="1436" alt="熊猫咚咚 · 修改前，暂停面板按钮缺少层次。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>继续游戏沿用首页的立体主按钮。</span></figcaption>
+            <a class="shot" href="images/bamboo-after.png" aria-label="放大熊猫咚咚 · 暂停操作区 · 修改后"><img src="images/bamboo-after.png" width="664" height="1436" alt="熊猫咚咚 · 修改后，继续游戏沿用首页的立体主按钮。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>已从首页开局，暂停后关闭面板并继续。背景为开发者工具的简化画布。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="paws-home" data-page="5" aria-labelledby="heading-paws-home">
+        <div class="heading">
+          <h2 id="heading-paws-home"><span>喵喵下楼</span><i>/</i>场景与底栏</h2>
+          <div class="paging"><span>17 <em>/ 32</em></span><a href="#bamboo" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#paws-pause" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>画面下方空白，无法看见开局入口。</span></figcaption>
+            <a class="shot" href="images/paws-home-before.png" aria-label="放大喵喵下楼 · 场景与底栏 · 修改前"><img src="images/paws-home-before.png" width="664" height="1436" alt="喵喵下楼 · 修改前，画面下方空白，无法看见开局入口。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>场景切换、开始挑战和底栏都可见。</span></figcaption>
+            <a class="shot" href="images/paws-home-after.png" aria-label="放大喵喵下楼 · 场景与底栏 · 修改后"><img src="images/paws-home-after.png" width="664" height="1436" alt="喵喵下楼 · 修改后，场景切换、开始挑战和底栏都可见。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>全屏下游戏区域从 628 px 恢复至 719 px。进入场景列表再返回，可以从首页开始挑战。两张截图的在线素材加载进度不同，重点看底部操作区。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="paws-pause" data-page="5" aria-labelledby="heading-paws-pause">
+        <div class="heading">
+          <h2 id="heading-paws-pause"><span>喵喵下楼</span><i>/</i>暂停面板</h2>
+          <div class="paging"><span>18 <em>/ 32</em></span><a href="#paws-home" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#paws" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>场景遮住暂停卡片和继续按钮。</span></figcaption>
+            <a class="shot" href="images/paws-pause-before.png" aria-label="放大喵喵下楼 · 暂停面板 · 修改前"><img src="images/paws-pause-before.png" width="664" height="1436" alt="喵喵下楼 · 修改前，场景遮住暂停卡片和继续按钮。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>当前层数、换场景与继续挑战可见。</span></figcaption>
+            <a class="shot" href="images/paws-pause-after.png" aria-label="放大喵喵下楼 · 暂停面板 · 修改后"><img src="images/paws-pause-after.png" width="664" height="1436" alt="喵喵下楼 · 修改后，当前层数、换场景与继续挑战可见。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>点暂停，查看成绩与场景，再点「继续挑战」。画面恢复后再次暂停，面板仍可操作。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="paws" data-page="5" aria-labelledby="heading-paws">
+        <div class="heading">
+          <h2 id="heading-paws"><span>喵喵下楼</span><i>/</i>购买后的推荐</h2>
+          <div class="paging"><span>19 <em>/ 32</em></span><a href="#paws-pause" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#rules" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>已购买「樱花喵」，仍提示差 8 枚。</span></figcaption>
+            <a class="shot" href="images/paws-before.png" aria-label="放大喵喵下楼 · 购买后的推荐 · 修改前"><img src="images/paws-before.png" width="390" height="844" alt="喵喵下楼 · 修改前，已购买「樱花喵」，仍提示差 8 枚。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>改推「星空王」，还差 48 枚。</span></figcaption>
+            <a class="shot" href="images/paws-after.png" aria-label="放大喵喵下楼 · 购买后的推荐 · 修改后"><img src="images/paws-after.png" width="390" height="844" alt="喵喵下楼 · 修改后，改推「星空王」，还差 48 枚。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>用 32 枚金币中的 20 枚购买「樱花喵」，返回结算后余额为 12 枚。推荐随持有清单更新，全部买齐后隐藏。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地存档模拟</div>
+        </div>
+      </article>
+      <article id="rules" data-page="5" aria-labelledby="heading-rules">
+        <div class="heading">
+          <h2 id="heading-rules"><span>喵喵下楼</span><i>/</i>图片加载失败</h2>
+          <div class="paging"><span>20 <em>/ 32</em></span><a href="#paws" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#kitty" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>玩法卡片重复显示名称，文字偏移。</span></figcaption>
+            <a class="shot" href="images/rules-before.png" aria-label="放大喵喵下楼 · 图片加载失败 · 修改前"><img src="images/rules-before.png" width="390" height="844" alt="喵喵下楼 · 修改前，玩法卡片重复显示名称，文字偏移。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>用居中序号占位，保留下方名称。</span></figcaption>
+            <a class="shot" href="images/rules-after.png" aria-label="放大喵喵下楼 · 图片加载失败 · 修改后"><img src="images/rules-after.png" width="390" height="844" alt="喵喵下楼 · 修改后，用居中序号占位，保留下方名称。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>检查玩法、奖章、装扮和道具的缺图状态。占位文字水平、垂直居中，结算时也不再出现遮住爱心的重试按钮。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地断图模拟</div>
+        </div>
+      </article>
+      <article id="kitty" data-page="5" aria-labelledby="heading-kitty">
+        <div class="heading">
+          <h2 id="heading-kitty"><span>喵喵下楼</span><i>/</i>暂停面板按钮</h2>
+          <div class="paging"><span>21 <em>/ 32</em></span><a href="#rules" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#cinema" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>次按钮和关闭键缺少层次。</span></figcaption>
+            <a class="shot" href="images/kitty-before.png" aria-label="放大喵喵下楼 · 暂停面板按钮 · 修改前"><img src="images/kitty-before.png" width="664" height="1436" alt="喵喵下楼 · 修改前，次按钮和关闭键缺少层次。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>统一按钮边缘，保留主次层级。</span></figcaption>
+            <a class="shot" href="images/kitty-after.png" aria-label="放大喵喵下楼 · 暂停面板按钮 · 修改后"><img src="images/kitty-after.png" width="664" height="1436" alt="喵喵下楼 · 修改后，统一按钮边缘，保留主次层级。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>检查场景选择、开局、暂停、继续和声音开关。另在无图模拟中核对声音开关文字。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具</div>
+        </div>
+      </article>
+      <article id="cinema" data-page="6" aria-labelledby="heading-cinema">
+        <div class="heading">
+          <h2 id="heading-cinema"><span>影视</span><i>/</i>分类下划线</h2>
+          <div class="paging"><span>22 <em>/ 32</em></span><a href="#kitty" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#cine-actions" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>蓝线缩在「推荐」文字的左上方。</span></figcaption>
+            <a class="shot" href="images/cinema-before.png" aria-label="放大影视 · 分类下划线 · 修改前"><img src="images/cinema-before.png" width="664" height="1436" alt="影视 · 修改前，蓝线缩在「推荐」文字的左上方。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>蓝线在选中文字的正下方居中。</span></figcaption>
+            <a class="shot" href="images/cinema-after.png" aria-label="放大影视 · 分类下划线 · 修改后"><img src="images/cinema-after.png" width="664" height="1436" alt="影视 · 修改后，蓝线在选中文字的正下方居中。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>打开分类面板再进入详情，检查选集和收藏入口。海报长标题最多三行。空搜索结果连续重试，三次都请求第一页。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 测试片单</div>
+        </div>
+      </article>
+      <article id="cine-actions" data-page="6" aria-labelledby="heading-cine-actions">
+        <div class="heading">
+          <h2 id="heading-cine-actions"><span>影视</span><i>/</i>收藏与分享</h2>
+          <div class="paging"><span>23 <em>/ 32</em></span><a href="#cinema" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#shorts" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>详情卡片下方是细线爱心与上传符号。</span></figcaption>
+            <a class="shot" href="images/cine-actions-before.png" aria-label="放大影视 · 收藏与分享 · 修改前"><img src="images/cine-actions-before.png" width="664" height="1436" alt="影视 · 修改前，详情卡片下方是细线爱心与上传符号。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>与听书共用立体爱心和绿色分享箭头。</span></figcaption>
+            <a class="shot" href="images/cine-actions-after.png" aria-label="放大影视 · 收藏与分享 · 修改后"><img src="images/cine-actions-after.png" width="664" height="1436" alt="影视 · 修改后，与听书共用立体爱心和绿色分享箭头。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>已切换收藏和取消收藏，并打开选集切换倒序。使用本地片单模拟海报未就绪，未发送分享。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 测试片单</div>
+        </div>
+      </article>
+      <article id="shorts" data-page="7" aria-labelledby="heading-shorts">
+        <div class="heading">
+          <h2 id="heading-shorts"><span>短剧</span><i>/</i>单集连播</h2>
+          <div class="paging"><span>24 <em>/ 32</em></span><a href="#cine-actions" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#drama" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>只有一集，仍然提示「下滑换集」。</span></figcaption>
+            <a class="shot" href="images/shorts-before.png" aria-label="放大短剧 · 单集连播 · 修改前"><img src="images/shorts-before.png" width="390" height="756" alt="短剧 · 修改前，只有一集，仍然提示「下滑换集」。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>保留「全 1 集」和「从头看」。</span></figcaption>
+            <a class="shot" href="images/shorts-after.png" aria-label="放大短剧 · 单集连播 · 修改后"><img src="images/shorts-after.png" width="390" height="756" alt="短剧 · 修改后，保留「全 1 集」和「从头看」。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>切到连播或尝试换集时提示「本剧仅 1 集」，选集面板也去掉了自动连播提示。多集剧目的换集与连播保持不变。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地单集样例</div>
+        </div>
+      </article>
+      <article id="drama" data-page="7" aria-labelledby="heading-drama">
+        <div class="heading">
+          <h2 id="heading-drama"><span>短剧</span><i>/</i>暂停播放键</h2>
+          <div class="paging"><span>25 <em>/ 32</em></span><a href="#shorts" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#short-actions" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>深色小按钮在播放器里不易辨认。</span></figcaption>
+            <a class="shot" href="images/drama-before.png" aria-label="放大短剧 · 暂停播放键 · 修改前"><img src="images/drama-before.png" width="390" height="756" alt="短剧 · 修改前，深色小按钮在播放器里不易辨认。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>珊瑚色立体播放键与暗底区分清晰。</span></figcaption>
+            <a class="shot" href="images/drama-after.png" aria-label="放大短剧 · 暂停播放键 · 修改后"><img src="images/drama-after.png" width="390" height="756" alt="短剧 · 修改后，珊瑚色立体播放键与暗底区分清晰。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>检查暂停时的播放键和左上角的剧场入口。立体播放键只在暂停时显示，播放区保持简洁。此处以深色背景模拟视频。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地多集样例</div>
+        </div>
+      </article>
+      <article id="short-actions" data-page="7" aria-labelledby="heading-short-actions">
+        <div class="heading">
+          <h2 id="heading-short-actions"><span>短剧</span><i>/</i>侧栏与选集</h2>
+          <div class="paging"><span>26 <em>/ 32</em></span><a href="#drama" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#admin" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>空心星号和分享图标靠细线显示。</span></figcaption>
+            <a class="shot" href="images/short-actions-before.png" aria-label="放大短剧 · 侧栏与选集 · 修改前"><img src="images/short-actions-before.png" width="664" height="1436" alt="短剧 · 修改前，空心星号和分享图标靠细线显示。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>深色画面用亮色爱心、分享箭头和立体选集图标。</span></figcaption>
+            <a class="shot" href="images/short-actions-after.png" aria-label="放大短剧 · 侧栏与选集 · 修改后"><img src="images/short-actions-after.png" width="664" height="1436" alt="短剧 · 修改后，深色画面用亮色爱心、分享箭头和立体选集图标。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>两图均模拟加载失败，便于比较同一背景。点击收藏变为红心，再次点按可取消。另检查剧场、选集及重试操作。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>微信开发者工具 · 测试剧目<a class="extra" href="images/short-liked.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>收藏后的侧栏</a></div>
+        </div>
+      </article>
+      <article id="admin" data-page="8" aria-labelledby="heading-admin">
+        <div class="heading">
+          <h2 id="heading-admin"><span>主题管理</span><i>/</i>断网后恢复草稿</h2>
+          <div class="paging"><span>27 <em>/ 32</em></span><a href="#short-actions" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#notices" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>重连后价格回到 100，已修改变为 0。</span></figcaption>
+            <a class="shot" href="images/admin-before.png" aria-label="放大主题管理 · 断网后恢复草稿 · 修改前"><img src="images/admin-before.png" width="390" height="753" alt="主题管理 · 修改前，重连后价格回到 100，已修改变为 0。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>保留 777 积分和 1 项未发布修改。</span></figcaption>
+            <a class="shot" href="images/admin-after.png" aria-label="放大主题管理 · 断网后恢复草稿 · 修改后"><img src="images/admin-after.png" width="390" height="753" alt="主题管理 · 修改后，保留 777 积分和 1 项未发布修改。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>看「喜羊迎春」一行。编辑后点完成，模拟断网再联网。同一会话重新验权后恢复草稿，换号、重新登录或撤权会清除。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地账号与网络模拟<a class="extra" href="images/admin-editor.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>编辑前的价格弹窗</a></div>
+        </div>
+      </article>
+      <article id="notices" data-page="8" aria-labelledby="heading-notices">
+        <div class="heading">
+          <h2 id="heading-notices"><span>主题管理</span><i>/</i>长公告与底栏</h2>
+          <div class="paging"><span>28 <em>/ 32</em></span><a href="#admin" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#theme-icons" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>三条长公告挤掉目录和底部操作。</span></figcaption>
+            <a class="shot" href="images/notices-before.png" aria-label="放大主题管理 · 长公告与底栏 · 修改前"><img src="images/notices-before.png" width="390" height="753" alt="主题管理 · 修改前，三条长公告挤掉目录和底部操作。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>公告随列表滚动，底栏始终可见。</span></figcaption>
+            <a class="shot" href="images/notices-after.png" aria-label="放大主题管理 · 长公告与底栏 · 修改后"><img src="images/notices-after.png" width="390" height="753" alt="主题管理 · 修改后，公告随列表滚动，底栏始终可见。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>每条公告 240 字。在 390 px 宽度下，列表滚动区从 0 恢复到约 511 px，向下滚动可继续查看主题。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地长文本模拟<a class="extra" href="images/notices-scrolled.png"><svg aria-hidden="true" class="icon"><use href="#i-image"/></svg>滚动后的主题目录</a></div>
+        </div>
+      </article>
+      <article id="theme-icons" data-page="8" aria-labelledby="heading-theme-icons">
+        <div class="heading">
+          <h2 id="heading-theme-icons"><span>主题管理</span><i>/</i>缺图首字对齐</h2>
+          <div class="paging"><span>29 <em>/ 32</em></span><a href="#notices" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#price-input" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>部分首字被放大到原来的 1.35 倍。</span></figcaption>
+            <a class="shot" href="images/theme-icons-before.png" aria-label="放大主题管理 · 缺图首字对齐 · 修改前"><img src="images/theme-icons-before.png" width="390" height="753" alt="主题管理 · 修改前，部分首字被放大到原来的 1.35 倍。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>统一首字大小，居中显示在浅色底托上。</span></figcaption>
+            <a class="shot" href="images/theme-icons-after.png" aria-label="放大主题管理 · 缺图首字对齐 · 修改后"><img src="images/theme-icons-after.png" width="390" height="753" alt="主题管理 · 修改后，统一首字大小，居中显示在浅色底托上。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>缩放只作用于已加载的封面。占位首字保持相同字号，主操作按钮增加轻微高光，价格与开关保留紧凑排布。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地断图模拟</div>
+        </div>
+      </article>
+      <article id="price-input" data-page="8" aria-labelledby="heading-price-input">
+        <div class="heading">
+          <h2 id="heading-price-input"><span>主题管理</span><i>/</i>单项价格校验</h2>
+          <div class="paging"><span>30 <em>/ 32</em></span><a href="#theme-icons" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#restore-state" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>清空价格时提示「不修改」，却不能完成。</span></figcaption>
+            <a class="shot" href="images/price-input-before.png" aria-label="放大主题管理 · 单项价格校验 · 修改前"><img src="images/price-input-before.png" width="320" height="504" alt="主题管理 · 修改前，清空价格时提示「不修改」，却不能完成。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>单项价格标为必填，范围提示靠近输入框。</span></figcaption>
+            <a class="shot" href="images/price-input-after.png" aria-label="放大主题管理 · 单项价格校验 · 修改后"><img src="images/price-input-after.png" width="320" height="504" alt="主题管理 · 修改后，单项价格标为必填，范围提示靠近输入框。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>模拟 320 px 宽度和 298 px 高的软键盘。批量编辑留空仍可保留原价。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>短屏键盘模拟</div>
+        </div>
+      </article>
+      <article id="restore-state" data-page="8" aria-labelledby="heading-restore-state">
+        <div class="heading">
+          <h2 id="heading-restore-state"><span>主题管理</span><i>/</i>开关还原</h2>
+          <div class="paging"><span>31 <em>/ 32</em></span><a href="#price-input" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><a href="#edit-recover" aria-label="下一组" title="下一组"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></a></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>修改数已清零，底部仍提示待上架。</span></figcaption>
+            <a class="shot" href="images/restore-state-before.png" aria-label="放大主题管理 · 开关还原 · 修改前"><img src="images/restore-state-before.png" width="320" height="504" alt="主题管理 · 修改前，修改数已清零，底部仍提示待上架。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>切回原值后明确提示已还原。</span></figcaption>
+            <a class="shot" href="images/restore-state-after.png" aria-label="放大主题管理 · 开关还原 · 修改后"><img src="images/restore-state-after.png" width="320" height="504" alt="主题管理 · 修改后，切回原值后明确提示已还原。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>另有其他修改时只提示上架状态已还原，保留其他草稿。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地管理数据</div>
+        </div>
+      </article>
+      <article id="edit-recover" data-page="8" aria-labelledby="heading-edit-recover">
+        <div class="heading">
+          <h2 id="heading-edit-recover"><span>主题管理</span><i>/</i>断网时正在输入的价格</h2>
+          <div class="paging"><span>32 <em>/ 32</em></span><a href="#restore-state" aria-label="上一组" title="上一组"><svg aria-hidden="true" class="icon"><use href="#i-up"/></svg></a><span class="disabled"><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></span></div>
+        </div>
+        <div class="compare">
+          <figure class="before">
+            <figcaption><b>修改前</b><span>重连后编辑器关闭，输入值消失。</span></figcaption>
+            <a class="shot" href="images/edit-recover-before.png" aria-label="放大主题管理 · 断网时正在输入的价格 · 修改前"><img src="images/edit-recover-before.png" width="390" height="753" alt="主题管理 · 修改前，重连后编辑器关闭，输入值消失。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+          <figure class="after">
+            <figcaption><b>修改后</b><span>同一会话重新验权后保留输入的 888。</span></figcaption>
+            <a class="shot" href="images/edit-recover-after.png" aria-label="放大主题管理 · 断网时正在输入的价格 · 修改后"><img src="images/edit-recover-after.png" width="390" height="753" alt="主题管理 · 修改后，同一会话重新验权后保留输入的 888。" decoding="sync" draggable="false"><span><svg aria-hidden="true" class="icon"><use href="#i-zoom"/></svg></span></a>
+          </figure>
+        </div>
+        <div class="note">
+          <p>只恢复当前有权限的用户正在编辑的内容，未自动应用或发布。撤权、换账号或重新登录时清空。</p>
+          <div class="source"><svg aria-hidden="true" class="icon"><use href="#i-screen"/></svg>本地账号与网络模拟</div>
+        </div>
+      </article>
+    <section id="checks" data-page="9" aria-labelledby="summary">
+      <h2 id="summary">验证记录</h2>
+      <p>2026 年 12 月 26 日，核对小程序从 164e3eaf 到 9b33619d 新增的 7 个页面。另复查「外观主题」和「我的」两个已有页面。共 32 组同尺寸前后对比和 10 张补充图。各组聚焦对应改动，早期截图保留了当时的界面。</p>
+      <dl>
+        <div><dt>测试结果</dt><dd>小程序自动化测试 1,999 项全部通过。微信开发者工具导出 819 个代码文件，资源文件 0 个。主域名和镜像各 1,440 个在线素材通过校验。</dd></div>
+        <div><dt>屏幕与主题</dt><dd>微信开发者工具使用 390 × 844 模拟屏。另以 320、375、390、430 px 宽度检查游戏和管理页，内容页检查 320、390、430 px。入口图按主题底色自动核对对比度、居中和裁切。</dd></div>
+        <div><dt>3D 粘土风</dt><dd>保留游戏角色及场景的立体明暗。书架、收藏和剧场复用线上入口插画，主要操作增加高光与底缘阴影。图片加载失败时用文字或图形保留操作提示。</dd></div>
+        <div><dt>交互复测</dt><dd>听书跳转、续听和目录按同一集数显示。播放页、迷你栏和列表的收藏状态同步。听书和影视在空列表重试时都从第一页开始。主题草稿遇到服务器新版本时保留修改并提示冲突。</dd></div>
+        <div><dt>验证边界</dt><dd>尚未做 iOS 真机验收。模拟器中的游戏画布遮挡单独处理，手机保留原绘制方式。影视、短剧及主题管理使用隔离的测试数据，听书进度使用模拟音频对象。书库封面曾超时，重试后加载成功。未验收真实音视频播放，未发布线上配置。</dd></div>
+      </dl>
+      <div class="summary-links">
+        <a href="before.md">修改前记录</a><a href="after.md">复测报告</a><a href="package-check.json">代码包摘要</a>
+        <a href="#fishing">回到开头<svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></a>
+      </div>
+    </section>
+  </main>
+</div>
+<template id="overlay">
+  <div class="overlay" style="--split:50%">
+    <input type="range" min="0" max="100" value="50">
+    <span class="handle"><svg class="icon" aria-hidden="true"><use href="#i-drag"/></svg></span>
+    <button class="openpair" aria-label="放大查看本组原图"><svg class="icon" aria-hidden="true"><use href="#i-zoom"/></svg></button>
+  </div>
+</template>
+<dialog aria-labelledby="caption">
+  <div class="dialog-head">
+    <h3 id="caption"></h3>
+    <div class="switches">
+      <button id="prev" aria-label="上一张" title="上一张"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+      <button id="next" aria-label="下一张" title="下一张"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+      <button id="close" aria-label="关闭大图" title="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+  <div class="photo"><img alt="" tabindex="0" role="button" aria-label="切换原图大小"></div>
+  <footer>点击图片切换大小 · 左右键切换图片 · Esc 关闭</footer>
+</dialog>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const sections = [...document.querySelectorAll('main > [data-page]')];
+const nav = [...document.querySelectorAll('nav a')];
+const gallery = [...document.querySelectorAll('a.shot, a.extra')];
+const modal = $('dialog'), large = $('.photo img');
+let current = 0;
+function showImage(index) {
+  current = (index + gallery.length) % gallery.length;
+  const link = gallery[current];
+  const caption = link.querySelector('img')?.alt || link.textContent.trim();
+  $('#caption').textContent = link.closest('article').querySelector('h2').textContent.replace('/', ' / ') +
+    ' · ' + (link.closest('figure')?.querySelector('b').textContent || caption);
+  large.src = link.href;
+  large.alt = caption;
+  $('.photo').classList.remove('large');
+  $('.photo').scrollTo(0,0);
+  if (!modal.open) modal.showModal();
+}
+gallery.forEach((link,index) => link.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || !modal.showModal) return;
+  event.preventDefault();
+  showImage(index);
+}));
+$('#prev').onclick = () => showImage(current - 1);
+$('#next').onclick = () => showImage(current + 1);
+$('#close').onclick = () => modal.close();
+modal.addEventListener('click', event => { if (event.target === modal) modal.close() });
+modal.onkeydown = event => {
+  if (event.key === 'ArrowLeft') showImage(current-1);
+  if (event.key === 'ArrowRight') showImage(current+1);
+};
+large.onclick = () => {
+  const zoom = $('.photo').classList.toggle('large');
+  if (!zoom) $('.photo').scrollTo(0,0);
+};
+large.onkeydown = event => {
+  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); large.click() }
+};
+function makeOverlay(group) {
+  const box = $('#overlay').content.firstElementChild.cloneNode(true);
+  const range = box.querySelector('input');
+  const pictures = group.querySelectorAll('figure img');
+  box.prepend(...Array.from(pictures, image => image.cloneNode()));
+  range.setAttribute('aria-label',group.closest('article').querySelector('h2').textContent + '，左侧修改前，右侧修改后');
+  range.oninput = () => {
+    box.style.setProperty('--split',range.value+'%');
+    range.setAttribute('aria-valuetext','修改前显示 '+range.value+'%，修改后显示 '+(100-range.value)+'%');
+  };
+  range.oninput();
+  box.querySelector('button').onclick = () => group.querySelector('.shot').click();
+  group.append(box);
+}
+function activeSection() {
+  const marker = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--top')) +
+    (innerWidth <= 860 ? 54 : 0) + Math.min(130,innerHeight*.2);
+  return sections.filter(section => section.getBoundingClientRect().top <= marker).pop() || sections[0];
+}
+function setMode(slide) {
+  const article = activeSection();
+  if (slide && !$('.overlay')) document.querySelectorAll('.compare').forEach(makeOverlay);
+  document.body.classList.toggle('wipe',slide);
+  $('#pair').setAttribute('aria-pressed',String(!slide));
+  $('#slide').setAttribute('aria-pressed',String(slide));
+  article.scrollIntoView({block:'start'});
+}
+$('#pair').onclick = () => setMode(false);
+$('#slide').onclick = () => setMode(true);
+$('#print').onclick = () => window.print();
+function highlight() {
+  const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const page = end ? nav.length-1 : Number(activeSection().dataset.page);
+  if (nav[page].hasAttribute('aria-current')) return;
+  nav.forEach(link => link.removeAttribute('aria-current'));
+  const link = nav[page];
+  link.setAttribute('aria-current','location');
+  if (innerWidth > 860) { const side = $('aside'); if(link.offsetTop < side.scrollTop || link.offsetTop+link.offsetHeight > side.scrollTop+side.clientHeight) side.scrollTop=link.offsetTop-side.clientHeight/2; }
+  if (innerWidth <= 860) $('nav').scrollLeft = link.offsetLeft - (innerWidth-link.offsetWidth)/2;
+}
+addEventListener('scroll',highlight,{passive:true});
+addEventListener('resize',highlight);
+addEventListener('load',highlight);
+</script>
+</body>
+</html>

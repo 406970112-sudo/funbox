@@ -11,7 +11,7 @@ page{overflow:hidden}
 .loading button{padding:14px 26px;border-radius:12px}
 .nav{position:absolute;left:7px;right:7px;height:44px;display:flex;align-items:center}
 .nav-title{position:absolute;left:25%;right:25%;text-align:center;font-size:17px;font-weight:650}
-.nav .round{width:44px;height:44px}
+.nav .round{width:44px;height:44px;border-radius:50%}
 .round::before{position:absolute;content:"";width:33px;height:33px;background:rgba(255,255,255,.73);border-radius:50%;box-shadow:inset 0 0 0 1px rgba(23,33,57,.09)}
 .back{width:10px;height:10px;border:solid #1b273b;border-width:0 0 2px 2px;transform:translateX(2px) rotate(45deg);border-radius:1px}
 .speaker{position:relative;width:18px;height:18px}
@@ -21,7 +21,7 @@ page{overflow:hidden}
 .waves::before{content:"";right:-5px;top:-5px;width:14px;height:17px}
 .mute::after,.mute::before,.close::after,.close::before,.dive::after,.dive::before{position:absolute;content:"";transform:rotate(45deg)}
 .mute::before,.mute::after,.panda .close::before,.panda .close::after{height:2px;width:8px;background:currentColor;left:11px;top:9px;border-radius:2px}
-.panda .close::before,.panda .close::after{width:18px;left:13px;top:21px;right:auto;bottom:auto}
+.panda .close::before,.panda .close::after{width:18px;left:13px;top:21px;right:auto;bottom:auto;transform-origin:center}
 .mute::after,.panda .close::after{transform:rotate(-45deg)}
 .dock{position:absolute;bottom:0;left:0;right:0;background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -7px 25px rgba(18,69,119,.08);padding:10px 5.15% 0}
 .sub,.record,.hud,.hud>view,.face,.combo,.result,.sheet-title,.setting,.actions{display:flex;align-items:center;justify-content:center}
@@ -32,8 +32,8 @@ page{overflow:hidden}
 .best{font:700 18px "Avenir Next",sans-serif;color:#172139}
 .sub .help{color:#2d5bff;height:46px;max-width:47%}
 .question{width:16px;height:16px;border-radius:50%;border:1.7px solid currentColor;flex:none;text-align:center;font-size:12px;line-height:12px}
-.panda .primary{background:linear-gradient(145deg,#4282ff,#2d5bff 65%,#315ef8);color:white}
-.dock .start{height:56px;font-weight:700;font-size:18px;border-radius:15px;gap:9px;overflow:hidden;margin-top:4px;box-shadow:inset 0 2px 1px #6b9bff,inset 0 -3px #2052df,0 6px 13px -3px rgba(45,91,255,.31)}
+.panda .primary{background:linear-gradient(145deg,#4282ff,#2d5bff 65%,#315ef8);color:white;box-shadow:inset 0 2px 1px #6b9bff,inset 0 -3px #2052df,0 6px 13px -3px rgba(45,91,255,.31)}
+.dock .start{height:56px;font-weight:700;font-size:18px;border-radius:15px;gap:9px;overflow:hidden;margin-top:4px}
 .triangle{border:solid transparent;border-width:9px 0 9px 15px;border-left-color:white;border-radius:4px}
 .start::before{content:"";position:absolute;top:-80%;left:-65%;width:40%;height:260%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.21),transparent);transform:skew(-19deg);animation:glint 5.6s ease-in-out infinite}
 @keyframes glint{0%,63%{left:-72%}91%,100%{left:129%}}
@@ -63,6 +63,7 @@ page{overflow:hidden}
 .pause view{display:flex;justify-content:center;gap:3px;align-items:center;border-radius:50%;width:32px;height:32px;background:#e9f1ff}
 .pause view::before,.pause view::after{content:"";width:4px;height:13px;border-radius:2px;background:#405677}
 .combo{position:absolute;left:50%;max-width:50%;transform:translateX(-50%) rotate(-4deg);color:#9b400c;font-size:14px;font-weight:800;line-height:1.1;padding:4px 14px;gap:4px;border-radius:22px;background:linear-gradient(175deg,#fff7b3,#ffe05b 55%,#ffb532);border:2px solid white;box-shadow:0 4px 8px rgba(103,98,38,.21);animation:streak .38s ease-out;pointer-events:none}
+.combo.steady{animation:none;transform:translateX(-50%)}
 .streak{font:italic 900 22px/1 "Avenir Next",sans-serif}
 .controller{position:absolute;left:0;transform-origin:bottom left;width:390px;height:96px;pointer-events:none}
 .pad,.controller .attack{position:absolute;pointer-events:auto}
@@ -118,7 +119,8 @@ page{overflow:hidden}
 .mascot{width:68px;height:68px;flex:none;background:#e5f6ff;border-radius:20px}
 .actions{gap:9px}
 .actions button{height:48px;line-height:48px;flex:1;padding:0 6px;border-radius:14px;background:#edf3ff;color:#2d5bff;font-size:15px;font-weight:650;text-align:center}
-.actions .danger{color:#c74d38;background:#fff0ed}
+.actions button:not(.primary){background:linear-gradient(#f5f9ff,#e7efff);box-shadow:inset 0 -2px 1px rgba(36,72,157,.08),0 3px 6px rgba(36,72,157,.08)}
+.actions button.danger{color:#c74d38;background:linear-gradient(#fff8f6,#ffeae6)}
 .actions .primary{flex:1.3}
 .dock.ft-compact .sub{height:48px}
 .sheet.ft-compact .result{padding:8px 0 14px}

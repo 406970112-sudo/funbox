@@ -271,3 +271,20 @@ test('长短屏的方向盘位于安全区内，最高抓点不碰计分栏', ()
     assert.ok(geo.hud + 50 * geo.zoom <= geo.top + 0.244 * geo.height - 45 * geo.zoom)
   }
 })
+
+test('从普通导航页转入时画布方向盘和触控区对齐，分屏时仍按当前窗口布局', () => {
+  const info = {
+    windowWidth: 390, windowHeight: 753, screenWidth: 390, screenHeight: 844,
+    statusBarHeight: 47, safeArea: { bottom: 810 },
+  }
+  const capsule = { top: 51, height: 32 }
+  const geo = layout(info, capsule)
+  assert.equal(geo.padY, 710)
+  assert.equal(geo.top + geo.height - geo.bottom - 96 * geo.zoom, geo.padY)
+  assert.deepEqual(geo, layout({ ...info, windowHeight: 844 }, capsule))
+  for (const patch of [{ windowHeight: 560 }, { screenWidth: 768 }, { safeArea: { bottom: 730 } }]) {
+    const window = { ...info, ...patch }
+    const g = layout(window, capsule)
+    assert.equal(g.top + g.height, window.windowHeight)
+  }
+})

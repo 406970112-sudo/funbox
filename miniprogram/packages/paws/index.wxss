@@ -20,7 +20,7 @@ page { overflow:hidden; background:#f5f7fa; }
   display:flex; justify-content:center; align-items:center; width:34px; height:34px; margin-right:8px;
   border-radius:50%; background:white; box-shadow:0 2px 7px rgba(38,58,107,.08); color:#27334c;
 }
-.speaker { width:24px; height:24px; }
+.speaker { display:flex; align-items:center; justify-content:center; width:24px; height:24px; }
 .chevron { width:.48em; height:.48em; border-top:.155em solid currentColor; border-right:.155em solid currentColor; transform:rotate(45deg); }
 .left { transform:rotate(225deg); margin-left:.15em; }
 .nav-title {

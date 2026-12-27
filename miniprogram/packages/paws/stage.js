@@ -1,4 +1,5 @@
 const { createPainter } = require('./paint')
+const { revealControls } = require('../../utils/canvas-layer')
 const { tick, step, sceneAt } = require('./engine')
 const { scenes, gear } = require('./catalog')
 
@@ -11,7 +12,13 @@ function layout(hasNotice) {
     0,
     (info.screenHeight || info.windowHeight) - (info.safeArea?.bottom || info.windowHeight),
   )
-  const h = info.windowHeight - top - bar - 8 - inset - (hasNotice ? 32 : 0)
+  // 仅在全宽且高度差吻合上一页的原生导航栏时恢复全屏高度，分屏仍用窗口高度。
+  const staleHeight =
+    (!info.screenWidth || info.screenWidth === info.windowWidth) &&
+    info.safeArea?.bottom > info.windowHeight &&
+    Math.abs(info.screenHeight - info.windowHeight - info.statusBarHeight - 44) <= 1
+  const height = staleHeight ? info.screenHeight : info.windowHeight
+  const h = height - top - bar - 8 - inset - (hasNotice ? 32 : 0)
   const width = Math.min(info.windowWidth, Math.max(260, Math.round(h / 1.62)), 520)
   return {
     top,
@@ -64,6 +71,7 @@ const stage = {
           return
         }
         this.cancelFrames()
+        this.controlMask = null
         const canvas = rect.node
         this.bounds = rect
         if (this.canvas !== canvas) {
@@ -140,6 +148,11 @@ const stage = {
       dir: this.dir,
       greet: this.time - this.greetAt,
     })
+    if (this.data.separateCanvas && !this.data.sheet) {
+      const { pawsActive, hud, feedback, artError } = this.data
+      revealControls(this, '#paws', '.browse,.account,.start,.dock,.hud,.controls,.tip,.buff,.art-retry',
+        [pawsActive, hud.waiting, hud.active?.length, feedback, artError])
+    }
   },
   advance(dt) {
     const g = this.game

@@ -63,7 +63,9 @@
             </view>
           </view>
           <view class="points-row" role="button" bindtap="openPoints" hover-class="fb-tap-row">
-            <text class="points-star" aria-hidden="true">★</text>
+            <fb-asset class="points-coin" src="points/coin.png" mode="aspectFit" fallback="" aria-hidden="true">
+              <view class="points-coin-fallback">★</view>
+            </fb-asset>
             <text>积分中心</text>
             <text class="points-value" wx:if="{{isLoggedIn && pointsInfo}}">{{pointsInfo.balance}} 积分</text>
             <view class="points-go">
