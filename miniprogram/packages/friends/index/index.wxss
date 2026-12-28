@@ -11,9 +11,10 @@
 .search input { height:100%; font-size:27rpx; }
 .glass { position:relative; width:18rpx; height:18rpx; border:3rpx solid #8c9cb7; border-radius:50%; }
 .glass::after { content:""; position:absolute; width:12rpx; height:3rpx; background:#8c9cb7; transform:rotate(45deg); right:-10rpx; bottom:-4rpx; }
-.plus { width:78rpx; height:78rpx; position:relative; flex-shrink:0; border-radius:50%; background:linear-gradient(135deg,#5286ff,#1c48fe); box-shadow:0 8rpx 20rpx #2d5bff25; }
-.plus::before,.plus::after { content:""; background:white; position:absolute; width:38rpx; height:6rpx; top:36rpx; left:20rpx; border-radius:8rpx; }
-.plus::after { transform:rotate(90deg); bottom:auto; right:auto; }
+.plus { width:78rpx; height:78rpx; display:flex; align-items:center; justify-content:center; flex-shrink:0; border-radius:50%; background:linear-gradient(135deg,#5286ff,#1c48fe); box-shadow:0 8rpx 20rpx #2d5bff25; }
+/* 微信原生 button::after 绕左上角缩放边框，加号在独立的 view 内绘制。 */
+.plus-mark,.plus-mark::after { width:38rpx; height:6rpx; background:white; border-radius:8rpx; }
+.plus-mark::after { content:""; display:block; transform:rotate(90deg); }
 .shortcuts { padding:0 13rpx; min-height:103rpx; margin-bottom:20rpx; }
 .shortcuts button { display:flex; align-items:center; justify-content:center; flex:1; min-width:0; gap:11rpx; font-size:27rpx; font-weight:620; color:#253753; min-height:89rpx; white-space:nowrap; position:relative; }
 .shortcuts button+button::before { content:""; position:absolute; left:0; width:1rpx; height:38rpx; background:#e4ebf8; }

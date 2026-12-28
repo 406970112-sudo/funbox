@@ -8,6 +8,8 @@
 @import "./comparison.wxss";
 /* 只补齐三公桌面状态 */
 .battle .portrait{overflow:visible}
+/* 三公头像是原生按钮，清除其边框层定位和缩放，沿用牌桌声波的宽高比。 */
+.battle button.portrait.voice-live::after{left:auto;bottom:auto;height:auto;transform:none}
 .battle .dock .portrait{min-height:0}
 .battle .seat .sg-no-chip text{margin-right:7rpx}
 .battle .self .balance{max-width:17vw;white-space:nowrap;font-variant-numeric:tabular-nums}

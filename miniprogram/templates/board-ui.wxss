@@ -116,7 +116,7 @@ button {
 .score { text-align:center; font-size:23px; color:var(--blue); font-weight:750; line-height:1.25; font-variant-numeric:tabular-nums; }
 .review { padding:6px 14px; }
 .review-head { justify-content:space-between; font-weight:650; min-height:30px; font-size:14px; }
-.board-game .review-head .link { gap:5px; font-size:13px; margin:-6px 0 -6px 6px; }
+.board-game .review-head .link { gap:5px; font-size:13px; margin:-6px 0 -6px 6px; padding-right:3px; }
 .transport { font-variant-numeric:tabular-nums; font-size:13px; margin-left:-10px; }
 .transport button { width:44px; flex:none; color:var(--blue); }
 .arrow { width:6px; height:6px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); }
@@ -196,7 +196,7 @@ button {
 .theme-winter .fields { background:var(--light); }
 .fields label,.fields button {
   width:100%; box-sizing:border-box; display:flex; align-items:center; justify-content:flex-start;
-  gap:12px; min-height:54px; font-size:15px; font-weight:600; border-radius:0;
+  gap:12px; min-height:54px; font-size:15px; font-weight:600; border-radius:0; overflow:visible;
 }
 .fields label + label,.fields label + button,.fields button + button { border-top:1px solid var(--edge); }
 .fields .arrow,.fields switch { margin-left:auto; color:var(--muted); }

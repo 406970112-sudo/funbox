@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>小程序图标复查与修复对比 · 你的功能盒</title>
+<style>
+:root{--ink:#162542;--muted:#51637e;--line:#dde6f0;--blue:#214eec;--green:#007758;--light:#f3f6fb}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--light);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,summary,select{cursor:pointer}
+button{border:0;background:none;padding:0}
+a,.textlink{color:var(--blue);font-weight:550;text-decoration:none}
+a:hover,.textlink:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #f49318;outline-offset:3px}
+[hidden]{display:none!important}
+.wrap{max-width:1104px;width:calc(100% - 80px);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.top,nav,.heading,.controls,footer,.dialogbar,.stats,.group,.screens,.options,.check-links{display:flex;align-items:center}
+.top,footer,.dialogbar,.heading{justify-content:space-between;gap:14px}
+.top{height:64px;border-bottom:1px solid #edf1f7;font-size:14px;color:var(--muted)}
+.brand{font-weight:700;display:flex;align-items:center;gap:10px;color:var(--ink);letter-spacing:.03em}
+.brand:before{content:"";width:13px;height:13px;background:var(--blue);border-radius:4px;box-shadow:5px 5px 0 #bed2ff;margin:0 4px 4px 0}
+.heading{padding:36px 0 30px}
+h1{font-size:clamp(28px,3.25vw,42px);line-height:1.25;font-weight:760;letter-spacing:-.035em}
+.intro{margin-top:12px;color:var(--muted);max-width:580px}
+.stats{gap:24px;flex:none}
+.stats div{padding-left:24px;border-left:1px solid var(--line)}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats dd{font-size:32px;font-weight:680;line-height:1.3;font-variant-numeric:tabular-nums}
+.stats div:nth-child(2) dd{color:var(--blue)}
+nav{overflow:auto;gap:26px;white-space:nowrap;padding:0 0 15px;font-size:14px;scrollbar-width:thin}
+nav a{color:#384e6f}
+nav a:last-child{margin-left:auto;color:var(--blue)}
+main{padding:30px 0 0}
+h2{font-size:23px;line-height:1.35;font-weight:700;letter-spacing:-.02em}
+.tip{color:var(--muted);font-size:13px}
+.controls{justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.group,.sheet{background:white;border:1px solid var(--line);border-radius:18px;margin-bottom:18px;scroll-margin-top:16px}
+.group{display:grid;grid-template-columns:32fr 60fr;gap:36px;padding:28px 30px;align-items:center}
+.eyebrow{font-size:14px;font-weight:620;letter-spacing:.015em;color:var(--blue);margin-bottom:7px}
+.eyebrow b{font-variant-numeric:tabular-nums;font-size:13px;padding-right:10px;margin-right:9px;border-right:1px solid #bacbff}
+.copy h3{font-size:22px;line-height:1.4;margin-bottom:11px;letter-spacing:-.02em}
+.copy p{font-size:14px;color:var(--muted);margin:8px 0}
+.copy p.fix{color:var(--ink)}
+.copy .textlink{margin-top:5px;font-size:13px}
+.viewer{min-width:0}
+.options{gap:4px;flex-wrap:wrap;margin-bottom:14px}
+.options button,.dialogbar button,.dialogbar a,.check-links button{font-size:13px;font-weight:550;padding:6px 12px;border-radius:8px;line-height:1.6;color:#425576}
+.options button:hover,.dialogbar button:hover,.dialogbar a:hover,.check-links button:hover{background:#eff3fa;text-decoration:none}
+.options [aria-pressed=true],.options [aria-pressed=true]:hover{background:#eaf0ff;color:var(--blue);font-weight:650}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure a{display:block;cursor:zoom-in}
+figure a:hover{text-decoration:none}
+.image-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;color:#586781;font-weight:600;font-size:13px}
+.after .image-label{color:var(--green)}
+.image-label span{display:flex;align-items:center;gap:7px}
+.image-label span:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+.image-label small{font-size:12px;color:#65758c;font-weight:450}
+.crop{display:block;overflow:hidden;position:relative;background:#f3f5f9}
+.crop img{display:block;position:absolute;height:auto;max-width:none}
+.frame{overflow:hidden;display:block;border:1px solid #dde6f0;border-radius:12px}
+figure a:hover .frame{border-color:#849ef4}
+.crop+.crop{border-top:1px solid #e3eaf2}
+.guide:after{content:"";position:absolute;left:0;right:52%;top:50%;border-top:1px dashed #82a0c5}
+.note{margin-top:13px;font-size:13px;color:var(--muted);line-height:1.65}
+#ledger .crop:first-child{margin:auto;width:78%;background:white}
+#board .options{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#board .options button{padding:6px 2px}
+
+.sheet{padding:26px 30px}
+.sheet h2{margin-bottom:12px}
+.sheet p{font-size:14px;color:var(--muted);margin:8px 0}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:16px 36px;margin:18px 0}
+.metrics div{padding-top:14px;border-top:1px solid var(--line)}
+.metrics dt{font-size:15px;font-weight:640}
+.metrics dd{font-size:14px;color:var(--muted);margin-top:5px}
+#coverage{scroll-margin-top:16px}
+summary{font-size:19px;font-weight:650;line-height:1.5}
+.check-links{gap:6px;flex-wrap:wrap}
+.check-links button{font-size:13px;background:var(--light);color:var(--blue)}
+.search{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 8px}
+input,select{border:1px solid #cdd8e8;border-radius:8px;padding:8px 12px;background:#fff;font-size:14px;line-height:1.5;min-width:0}
+input{flex:1}
+output{color:var(--muted);font-size:13px;white-space:nowrap}
+table{width:100%;text-align:left;font-size:14px;border-collapse:collapse;table-layout:fixed}
+td,th{padding:12px 8px;border-bottom:1px solid #edf1f6;overflow-wrap:anywhere}
+th{color:#516685;font-weight:500}
+th:first-child{width:28%}
+th:last-child{width:26%}
+code{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#596b84;overflow-wrap:anywhere}
+footer{padding:6px 0 36px;font-size:13px;color:var(--muted)}
+dialog{width:min(860px,96vw);background:white;border:0;border-radius:17px;max-height:95vh;max-height:95dvh;padding:16px 20px;color:inherit}
+dialog::backdrop{background:rgba(7,22,49,.78)}
+.dialogbar{margin-bottom:10px}
+.dialogbar h3{font-size:16px}
+.dialogbar button{background:#eef2fa;white-space:nowrap}
+.screens{gap:14px;justify-content:center;align-items:flex-start}
+.screens a{color:var(--muted);font-weight:500;font-size:13px;text-align:center;max-width:48%}
+.screens a:only-child{max-width:100%}
+.screens img{display:block;max-width:100%;max-height:73vh;max-height:73dvh;width:auto;height:auto;margin:auto auto 6px;border-radius:12px}
+dialog p{text-align:center}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:960px){
+ .wrap{width:calc(100% - 48px)}
+ .group{padding:23px;gap:24px}
+ .stats{gap:18px}.stats div{padding-left:16px}
+ .heading{gap:22px}.intro{font-size:14px}
+}
+@media(max-width:790px){
+ .wrap{width:calc(100% - 32px)}
+ .top{height:50px;font-size:13px}.heading{display:block;padding:24px 0 18px}
+ .stats{gap:0;margin-top:18px}.stats div{flex:1;padding-left:18px}.stats div:first-child{padding-left:0;border:0}
+ .stats dd{font-size:25px}.stats dt{font-size:12px}
+ nav{gap:9px 16px;font-size:13px;padding-bottom:12px;flex-wrap:wrap}nav a:last-child{margin-left:0}
+ main{padding-top:21px}.group{display:block}.sheet,.group{padding:20px;border-radius:15px}
+ .options{margin:15px 0 9px}.options button{padding:6px 10px}
+ h2,.copy h3{font-size:20px}
+ .metrics{gap:12px;grid-template-columns:1fr}
+ .pair{gap:9px}
+ .frame{border-radius:9px}
+ .screens{gap:7px}.dialogbar h3{font-size:14px}
+ dialog{padding:14px 11px}
+ .search input{flex:1 0 100%;width:100%}.search select{flex:1}
+ th:nth-child(2){width:0;padding:0;font-size:0}
+ th:first-child{width:auto}th:last-child{width:35%}
+ td,th{padding:9px 3px}
+ tbody tr{display:grid;grid-template-columns:65% 35%;padding:8px 0;border-bottom:1px solid #edf1f6}
+ td{border:0;padding:2px 3px}
+ td:nth-child(2){grid-area:2/1/3/3}
+ td:last-child{grid-area:1/2;font-size:13px}
+ table,thead,tbody{display:block}thead tr{display:grid;grid-template-columns:65% 0 35%}thead th:last-child{width:auto}
+ code{font-size:12px}
+}
+@media(max-width:410px){
+ .wrap{width:calc(100% - 22px)}h1{font-size:clamp(23px,7.7vw,28px)}.group,.sheet{padding:16px 13px}
+ .options button{font-size:12px}.options{gap:3px}.image-label small{font-size:11px}#board .options button{padding:7px 0;font-size:11px}
+ .controls{display:block}.controls .tip{margin-top:6px}
+}
+@media print{
+ body{background:white}.wrap{width:100%}.sheet,.group{break-inside:avoid;border:1px solid #ddd}
+ .group{display:grid;grid-template-columns:33fr 60fr;padding:18px;gap:16px}
+ nav,dialog,.check-links,.search,.textlink,.tip,footer,.image-label small,.options button[aria-pressed=false]{display:none}
+ #coverage{break-inside:auto}
+}
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap">
+  <div class="top"><span class="brand">你的功能盒</span><time datetime="2026-12-27">2026 年 12 月 27 日</time></div>
+  <div class="heading">
+    <div><h1>小程序图标复查与修复对比</h1>
+    <p class="intro">「好友与消息」的加号已恢复居中，另修复了发言标记、箭头和勾选标记的错位或裁切。</p></div>
+    <dl class="stats"><div><dt>检查页面</dt><dd>75</dd></div><div><dt>修复页面</dt><dd>8</dd></div><div><dt>测试通过</dt><dd>2,104</dd></div></dl>
+  </div>
+  <nav aria-label="快速定位"><a href="#friends">好友加号</a><a href="#voice">发言标记</a><a href="#share">分享列表</a><a href="#board">棋局箭头</a><a href="#ledger">人情簿</a><a href="#verification">验证记录</a><a href="#coverage">全部 75 页 ↓</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="controls"><h2>5 类图标的修复对比</h2><p class="tip">切换场景查看细节，点击图片对照整页截图。</p></div>
+  <noscript>请启用浏览器的 JavaScript 来切换截图和检索页面清单。</noscript>
+  <div id="cases"></div>
+  <section class="sheet" id="verification">
+   <h2>验证记录</h2>
+   <dl class="metrics">
+    <div><dt>全量检查 · 75 个页面和 25 个组件</dt><dd>从 app.json 展开 4 个主包页面和 71 个分包页面。沿模板引用和样式导入检查按钮、伪元素、变换原点及边界。微信编译器已通过 198 个 WXML 和 187 个 WXSS 文件的编译检查。</dd></div>
+    <div><dt>微信模拟器 · 75 页逐页打开</dt><dd>在本地副本逐页核对首屏，并测量可见按钮和图标的位置。重点复查 15 页的 24 个状态，保留 8 个修改页的 13 组同尺寸对比。截图使用 iPhone 12/13 (Pro) 模拟屏，逻辑尺寸为 390 × 844。</dd></div>
+    <div><dt>自动化测试 · 2,104 项通过</dt><dd>新增 5 项图标回归测试，旧版均能触发失败，修复后全部通过。小程序全量测试中没有失败或跳过的用例。</dd></div>
+    <div><dt>微信代码依赖分析 · 0 字节非代码资源</dt><dd>开发者工具导出清单共 895 个文件，主包和分包的资源列表为空。本次图标由 WXML 和 WXSS 绘制，无需等待图片下载。</dd></div>
+   </dl>
+   <p>截图来自同一微信模拟器中的两个独立项目副本，分别使用修改前的版本 <code>2037e2d3</code> 和修复后的页面模板、样式。用本地模板和样例数据测试，部分页面只显示未登录、空列表或加载提示。复查范围不包含所有账号权限、在线数据和隐藏弹层。未使用真实账号发送邀请，也未接入真人语音。</p>
+   <p><strong>iOS 真机尚未验收。</strong> 仍需在 iPhone 清缓存后首次打开，确认加号居中且可点击，并复查发言标记、列表箭头和勾选位置。</p>
+   <p>其他复查截图</p><div class="check-links" id="samples"></div>
+  </section>
+  <details class="sheet" id="coverage">
+   <summary>全部 75 页检查清单</summary>
+   <p id="method">所有页面均已检查源码、编译并在微信模拟器打开。可筛选已修复的 8 个页面和补充复查的 7 个页面，点击对应结果查看截图。</p>
+   <div class="search">
+    <input type="search" aria-label="搜索页面名称或路径" placeholder="搜索页面名称或路径">
+    <select aria-label="按复查结果筛选"><option value="">全部页面</option><option value="changed">已修复</option><option value="sample">补充复查</option><option value="rest">其他页面</option></select>
+    <output aria-live="polite"></output>
+   </div>
+   <table><thead><tr><th scope="col">页面</th><th scope="col">页面路径</th><th scope="col">结果</th></tr></thead><tbody></tbody></table>
+   <p id="empty" hidden>没有匹配的页面，请换一个关键词。</p>
+  </details>
+</main>
+<footer class="wrap"><span>你的功能盒 · 微信小程序</span><a href="#top">返回顶部 ↑</a></footer>
+<dialog aria-labelledby="dialogTitle"><div class="dialogbar"><h3 id="dialogTitle"></h3><button type="button" autofocus>关闭</button></div>
+<div class="screens"></div><p class="tip">点击整页截图可在新窗口查看原图。</p></dialog>
+<script>
+const sections = [
+ {
+  "id": "friends",
+  "label": "好友与消息",
+  "title": "搜索框右侧的加号",
+  "pages": [
+   4
+  ],
+  "issue": "微信按钮的边框层以左上角为变换原点。竖线旋转后落在横线左端，加号变成了直角。",
+  "fix": "把两笔放进按钮内的独立图层，横线和竖线在圆心相交。按钮大小和点击范围保持不变。",
+  "check": "在消息、好友、群聊三个标签下，点击加号都能打开「更多操作」，也能正常关闭菜单。",
+  "extra": [
+   "more",
+   "查看点击后的菜单"
+  ],
+  "cases": [
+   [
+    "消息",
+    "index",
+    [
+     476,
+     250,
+     188,
+     100
+    ],
+    [
+     0,
+     156,
+     664,
+     192
+    ]
+   ],
+   [
+    "好友",
+    "friends",
+    [
+     476,
+     250,
+     188,
+     100
+    ],
+    [
+     0,
+     156,
+     664,
+     192
+    ]
+   ],
+   [
+    "群聊",
+    "groups",
+    [
+     476,
+     250,
+     188,
+     100
+    ],
+    [
+     0,
+     156,
+     664,
+     192
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "voice",
+  "label": "比三公 · 好友对战",
+  "title": "头像右上角的发言标记",
+  "pages": [
+   35
+  ],
+  "issue": "微信按钮的默认缩放和定位把声波拉成了竖条，遮住头像左侧。",
+  "fix": "清除按钮边框层的默认高度、缩放和左侧定位，声波气泡回到头像右上角。",
+  "check": "用样例数据模拟发言。自己和其他玩家的标记均能显示，停止发言后消失。",
+  "cases": [
+   [
+    "其他玩家",
+    "sangong",
+    [
+     28,
+     265,
+     290,
+     204
+    ]
+   ],
+   [
+    "庄家",
+    "sangong",
+    [
+     370,
+     265,
+     290,
+     204
+    ]
+   ],
+   [
+    "自己",
+    "sangong",
+    [
+     4,
+     1144,
+     214,
+     123
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "share",
+  "label": "发送给",
+  "title": "游戏和表情列表的箭头",
+  "pages": [
+   8
+  ],
+  "issue": "箭头旋转后超过按钮右边界约 1.66 像素，尖端被切平。",
+  "fix": "为箭头右侧留出 6 rpx，防止列表压缩图标。当前模拟屏上，箭头尖端距按钮边界约 1.34 像素。",
+  "check": "游戏和表情两种列表都能显示完整箭头。选联系人时仍显示圆形勾选框。",
+  "extra": [
+   "recipient",
+   "查看选择联系人"
+  ],
+  "cases": [
+   [
+    "选择游戏",
+    "share",
+    [
+     558,
+     384,
+     96,
+     54
+    ],
+    [
+     0,
+     342,
+     664,
+     138
+    ]
+   ],
+   [
+    "挑选表情",
+    "meme",
+    [
+     558,
+     349,
+     96,
+     54
+    ],
+    [
+     0,
+     307,
+     664,
+     138
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "board",
+  "label": "五子棋对战 · 中国象棋",
+  "title": "对局设置和复盘的箭头",
+  "pages": [
+   27,
+   28
+  ],
+  "issue": "设置行右侧箭头的尖端、重新开局左侧的弯箭头都被按钮边缘截断。复盘区也有同样的裁切。",
+  "fix": "让设置按钮完整显示伸出边缘的笔画，在复盘链接右侧增加 3 像素留白。",
+  "check": "两种棋局共用这组控件。可切换查看设置、重新开局和复盘图标。",
+  "cases": [
+   [
+    "五子棋 · 设置",
+    "gomoku",
+    [
+     550,
+     1077,
+     96,
+     56
+    ],
+    [
+     0,
+     1050,
+     664,
+     110
+    ]
+   ],
+   [
+    "象棋 · 设置",
+    "xiangqi",
+    [
+     550,
+     1077,
+     96,
+     56
+    ],
+    [
+     0,
+     1050,
+     664,
+     110
+    ]
+   ],
+   [
+    "五子棋 · 重开",
+    "gomoku",
+    [
+     22,
+     1080,
+     82,
+     48
+    ],
+    [
+     0,
+     1050,
+     664,
+     110
+    ]
+   ],
+   [
+    "象棋 · 重开",
+    "xiangqi",
+    [
+     22,
+     1080,
+     82,
+     48
+    ],
+    [
+     0,
+     1050,
+     664,
+     110
+    ]
+   ],
+   [
+    "五子棋 · 复盘",
+    "gomoku-review",
+    [
+     594,
+     1078,
+     59,
+     34
+    ],
+    [
+     0,
+     1050,
+     664,
+     153
+    ]
+   ],
+   [
+    "象棋 · 复盘",
+    "xiangqi-review",
+    [
+     594,
+     1095,
+     59,
+     34
+    ],
+    [
+     0,
+     1066,
+     664,
+     169
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "ledger",
+  "label": "人情簿 · 3 个页面",
+  "title": "选项右侧的勾选标记",
+  "pages": [
+   41,
+   46,
+   43
+  ],
+  "issue": "勾选标记绕左上角旋转，勾的中心高于所选行的文字。",
+  "fix": "把旋转中心移到标记自身中央，微调高度，使蓝色勾与选项上下对齐。",
+  "check": "虚线标示选项行的中线。已复查总览的历年收送差额、联系人编辑的关系、个人往来的回礼标记。",
+  "cases": [
+   [
+    "历年收送差额",
+    "ledger-index",
+    [
+     543,
+     1097,
+     121,
+     100
+    ],
+    [
+     0,
+     1091,
+     664,
+     110
+    ]
+   ],
+   [
+    "选择关系",
+    "ledger-contact",
+    [
+     543,
+     1011,
+     121,
+     100
+    ],
+    [
+     0,
+     1006,
+     664,
+     110
+    ]
+   ],
+   [
+    "回礼标记",
+    "ledger-person",
+    [
+     543,
+     1038,
+     121,
+     120
+    ],
+    [
+     0,
+     1043,
+     664,
+     112
+    ]
+   ]
+  ]
+ }
+];
+const pages = [
+["首页","pages/index/index","",""],
+["发现","pages/discover/index","",""],
+["我的","pages/profile/index","",""],
+["登录与注册","pages/auth/index","",""],
+["好友与消息","packages/friends/index/index","friends",""],
+["好友资料","packages/friends/person/index","","person"],
+["聊天","packages/friends/chat/index","","chat"],
+["群聊设置","packages/friends/group/index","","group"],
+["发送给","packages/friends/share/index","share",""],
+["功能反馈","pages/feedback/index","",""],
+["我的反馈","pages/feedback/history/index","",""],
+["反馈详情","pages/feedback/detail/index","",""],
+["用户协议与隐私政策","pages/legal/index","",""],
+["外观主题","pages/theme-settings/index","",""],
+["交互偏好","pages/interaction-settings/index","",""],
+["最近战绩","pages/game-history/index","",""],
+["个人资料","pages/profile-settings/index","",""],
+["麻将创建与加入","pages/score/mahjong/index","",""],
+["通用创建与加入","pages/score/general/index","",""],
+["麻将与通用房间","pages/score/room/index","",""],
+["接手邀请","pages/score/mahjong-handover/index","",""],
+["炸金花创建与加入","pages/score/poker/index","",""],
+["炸金花房间","pages/score/poker-room/index","",""],
+["僵尸大作战","packages/zombie/game/index","",""],
+["悠闲钓鱼","packages/fishing/index","",""],
+["喵喵下楼","packages/paws/index","",""],
+["熊猫咚咚","packages/panda/index","",""],
+["五子棋对战","packages/gomoku/table/index","board",""],
+["中国象棋","packages/xiangqi/table/index","board",""],
+["听书","packages/listening/index","",""],
+["影视","packages/cinema/index","",""],
+["短剧","packages/shorts/index","",""],
+["炸金花 · 好友对战","packages/three-card/table/index","",""],
+["德州扑克 · 好友对战","packages/three-card/holdem/index","",""],
+["四川麻将 · 好友对战","packages/three-card/sichuan/index","",""],
+["比三公 · 好友对战","packages/three-card/sangong/index","voice",""],
+["积分中心","packages/points/index","",""],
+["还有几天","packages/days-left/index","","days-index"],
+["添加日子","packages/days-left/editor","","days-editor"],
+["日子详情","packages/days-left/detail","","days-detail"],
+["日历","packages/days-left/calendar","","days-calendar"],
+["人情簿总览","packages/gift-ledger/index","ledger",""],
+["记一笔","packages/gift-ledger/editor","",""],
+["个人往来","packages/gift-ledger/person","ledger",""],
+["单笔详情","packages/gift-ledger/detail","",""],
+["选择联系人","packages/gift-ledger/contacts","",""],
+["联系人编辑","packages/gift-ledger/contact","ledger",""],
+["好友组局","packages/meetups/list/index","",""],
+["组局详情","packages/meetups/detail/index","",""],
+["发起组局","packages/meetups/create/index","",""],
+["管理工作台","packages/admin/workbench/index","",""],
+["互动道具","packages/admin/props/index","",""],
+["主题管理","packages/admin/themes/index","",""],
+["模板编辑器","packages/admin/templates/index","",""],
+["用户管理","packages/admin/users/index","",""],
+["批量给分","packages/admin/points-batch/index","",""],
+["用户详情","packages/admin/user/index","",""],
+["反馈处理","packages/admin/feedback/index","",""],
+["后台反馈详情","packages/admin/feedback-detail/index","",""],
+["入口管理","packages/admin/features/index","",""],
+["功能设置","packages/admin/feature/index","",""],
+["主题外观","packages/admin/theme/index","",""],
+["微信虚拟支付","packages/admin/xpay/index","",""],
+["管理员授权","packages/admin/grants/index","",""],
+["表情包","packages/meme/library/index","",""],
+["表情详情","packages/meme/detail/index","",""],
+["表情包配字","packages/meme/caption/index","",""],
+["笔记本","packages/notebook/index/index","",""],
+["编辑笔记","packages/notebook/editor/index","",""],
+["笔记详情","packages/notebook/detail/index","",""],
+["搜索笔记","packages/notebook/search/index","",""],
+["管理笔记本","packages/notebook/books/index","",""],
+["发现更多（工具目录）","packages/discover/index/index","",""],
+["节假日倒计时","packages/discover/holidays/index","",""],
+["聚会决定器","packages/discover/party/index","",""]
+];
+const $ = selector => document.querySelector(selector);
+const dialog = $('dialog');
+const imagePath = (key, version) => 'images/' + key + '-' + version + '.png';
+const versions = [['before','修改前'], ['after','修改后']];
+
+function showImages(title, key, both = false) {
+  $('#dialogTitle').textContent = title;
+  $('.screens').innerHTML = (both ? versions : [['after','补充截图']]).map(([version,label]) =>
+    '<a href="' + imagePath(key,version) + '" target="_blank" rel="noopener"><img src="' +
+    imagePath(key,version) + '" alt="' + title + ' · ' + label + '">' + label + ' ↗</a>'
+  ).join('');
+  dialog.showModal();
+}
+$('.dialogbar button').onclick = () => dialog.close();
+dialog.onclick = event => {
+  const rect = dialog.getBoundingClientRect();
+  if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+};
+
+function crop(file, [x,y,w,h], guide) {
+  const position = 'width:' + (66400/w) + '%;left:' + (-100*x/w) + '%;top:' + (-100*y/h) + '%';
+  return '<span class="crop' + (guide ? ' guide' : '') + '" style="aspect-ratio:' + w + '/' + h +
+    '"><img src="' + file + '" alt="" style="' + position + '"></span>';
+}
+
+const viewers = {};
+sections.forEach((entry,index) => {
+  const article = document.createElement('article');
+  article.className = 'group';
+  article.id = entry.id;
+  article.innerHTML = '<div class="copy"><div class="eyebrow"><b>0' + (index+1) + '</b>' + entry.label +
+    '</div><h3>' + entry.title + '</h3><p>' + entry.issue + '</p><p class="fix">' + entry.fix + '</p></div>' +
+    '<div class="viewer"><div class="options" role="group" aria-label="' + entry.label +
+    '的场景"></div><div class="pair" aria-live="polite"></div><p class="note">' + entry.check + '</p></div>';
+  if (entry.extra) {
+    const [key,label] = entry.extra;
+    const btn = document.createElement('button');
+    btn.textContent = label + ' ↗';
+    btn.className = 'textlink';
+    btn.onclick = () => showImages(label.replace('查看',''),key);
+    article.querySelector('.copy').append(btn);
+  }
+  const options = article.querySelector('.options');
+  const pair = article.querySelector('.pair');
+  function select(i) {
+    Array.from(options.children).forEach((b,n) => b.setAttribute('aria-pressed', n === i));
+    const [scene,key,focus,context] = entry.cases[i];
+    const caption = entry.label + ' · ' + scene;
+    pair.innerHTML = versions.map(([version,label]) => {
+      const url = imagePath(key,version);
+      return '<figure class="' + version + '"><a href="' + url + '" aria-label="' +
+        caption + '，' + label + '，查看整页对比"><span class="image-label"><span>' + label +
+        '</span><small>整页 ↗</small></span><span class="frame">' +
+        crop(url,focus,entry.id === 'ledger') + (context ? crop(url,context) : '') +
+        '</span></a></figure>';
+    }).join('');
+    pair.querySelectorAll('a').forEach(a => {
+      a.onclick = event => {
+        if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        showImages(caption,key,true);
+      };
+    });
+  }
+  entry.cases.forEach(([scene],i) => {
+    const b = document.createElement('button');
+    b.textContent = scene;
+    b.onclick = () => select(i);
+    options.append(b);
+  });
+  viewers[entry.id] = select;
+  select(0);
+  $('#cases').append(article);
+});
+
+function sampleButton(name, key) {
+  const b = document.createElement('button');
+  b.textContent = name + ' ↗';
+  b.className = 'textlink';
+  b.onclick = () => showImages(name,key);
+  return b;
+}
+pages.forEach(([name,path,fix,sample],index) => {
+  const row = document.createElement('tr');
+  row.dataset.type = fix ? 'changed' : sample ? 'sample' : 'rest';
+  row.dataset.text = (name + ' ' + path).toLowerCase();
+  row.innerHTML = '<td>' + name + '</td><td><code>' + path + '</code></td><td></td>';
+  const last = row.lastElementChild;
+  if (fix) {
+    const link = document.createElement('a');
+    link.href = '#' + fix;
+    link.textContent = '已修复 · 对比 ↑';
+    link.onclick = () => viewers[fix](({28:1,43:2,46:1})[index] || 0);
+    last.append(link);
+  } else if(sample) {
+    last.append(sampleButton('补充复查',sample));
+    $('#samples').append(sampleButton(name,sample));
+  } else {
+    last.textContent = '未发现同类问题';
+  }
+  $('tbody').append(row);
+});
+$('#samples').append(sampleButton('日子筛选','filter'), sampleButton('日子类型','types'));
+function filter() {
+  let count = 0;
+  const query = $('input').value.trim().toLowerCase();
+  const type = $('select').value;
+  document.querySelectorAll('tbody tr').forEach(row => {
+    row.hidden = (type && type !== row.dataset.type) || !row.dataset.text.includes(query);
+    if (!row.hidden) count++;
+  });
+  $('output').textContent = count + ' / ' + pages.length + ' 页';
+  $('#empty').hidden = count > 0;
+}
+$('input').oninput = $('select').onchange = filter;
+filter();
+function revealList() {
+  $('#coverage').open = true;
+  $('#coverage').scrollIntoView();
+}
+$('nav a[href="#coverage"]').onclick = revealList;
+window.addEventListener('hashchange', () => {if (location.hash === '#coverage') revealList();});
+if (location.hash === '#coverage') revealList();
+
+</script>
+</body></html>

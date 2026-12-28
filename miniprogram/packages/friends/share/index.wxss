@@ -21,7 +21,7 @@ button::after { border:0; }
 .item + .item { border-top:1rpx solid #edf1f7; }
 .tick { width:40rpx; height:40rpx; line-height:40rpx; text-align:center; border-radius:50%; border:2rpx solid #c7d0dd; color:white; }
 .tick.chosen { background:#2d5bff; border-color:#2d5bff; }
-.next { width:14rpx; height:14rpx; border-top:3rpx solid #aec0d4; border-right:3rpx solid #aec0d4; transform:rotate(45deg); }
+.next { width:14rpx; height:14rpx; flex:none; margin-right:6rpx; border-top:3rpx solid #aec0d4; border-right:3rpx solid #aec0d4; transform:rotate(45deg); }
 .empty { text-align:center; margin:84rpx 0; color:#64738e; font-size:28rpx; }
 .bottom { position:fixed; bottom:0; left:0; right:0; padding:18rpx 30rpx calc(18rpx + env(safe-area-inset-bottom)); background:#fff; border-top:1rpx solid #e9edf5; }
 .bottom button { background:linear-gradient(130deg,#3064ff,#1749e4); color:#fff; font-size:31rpx; font-weight:620; border-radius:26rpx; line-height:98rpx; }

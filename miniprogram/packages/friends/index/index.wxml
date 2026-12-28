@@ -35,7 +35,9 @@
           <input class="grow" value="{{search}}" placeholder="{{tab === 'messages' ? region.title : tab === 'friends' ? '搜索昵称、备注或分组' : '搜索群聊'}}" placeholder-class="placeholder" maxlength="60" confirm-type="search" bindinput="search" bindconfirm="findMessages"/>
           <button wx:if="{{search}}" class="clear" bindtap="resetSearch" aria-label="清除">×</button>
         </view>
-        <button class="plus" aria-label="添加好友或发起群聊" data-name="more" bindtap="panel"></button>
+        <button class="plus" aria-label="添加好友或发起群聊" data-name="more" bindtap="panel">
+          <view class="plus-mark" aria-hidden="true"></view>
+        </button>
       </view>
       <button class="error" wx:if="{{error}}" bindtap="retry">{{error}}　重新加载</button>
       <view wx:if="{{!loaded && !error}}" class="empty">正在同步…</view>

@@ -146,10 +146,12 @@
 .ledger .option-row.on::after {
   content: "";
   position: static;
+  flex: none;
   width: 22rpx; height: 12rpx;
   border: solid currentColor; border-width: 0 0 4rpx 4rpx;
   border-radius: 0;
-  transform: rotate(-45deg);
+  transform-origin: center;
+  transform: translateY(-2rpx) rotate(-45deg);
   margin-right: 8rpx;
 }
 .reasons { max-height: 50vh; }
