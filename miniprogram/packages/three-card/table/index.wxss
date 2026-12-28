@@ -582,7 +582,7 @@ label + label {border-top:1rpx solid var(--line)}
   border:none;box-sizing:border-box;font-size:20rpx;flex:none
 }
 .reply-state.rematch-yes .rematch-badge::before {border-width:0 0 1.5px 1.5px}
-.bonus-strip {
+.result-award {
   display:flex;flex-wrap:wrap;gap:4rpx 12rpx;align-items:center;
   margin:16rpx 0 0;padding:16rpx 20rpx;font-size:25rpx;line-height:1.5
 }

@@ -188,7 +188,7 @@
     <text wx:else class="tiny">{{item.out || '未亮牌'}}</text>
     <text class="{{item.net > 0 ? 'plus' : item.net < 0 ? 'minus' : ''}}">{{item.netText}}</text>
   </view>
-  <view class="reward bonus-strip" wx:for="{{hand.result.awards}}" wx:key="index">
+  <view class="reward result-award" wx:for="{{hand.result.awards}}" wx:key="index">
     <text class="bonus-kind">{{item.kind}}喜钱</text>
     <text class="bonus-summary">{{item.name}} +{{item.amount}}{{item.varied ? '，按实际余额支付' : '，其余每人 −' + item.each}}</text>
     <text class="bonus-included">已计入净分</text>

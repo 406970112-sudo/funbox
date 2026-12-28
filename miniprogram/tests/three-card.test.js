@@ -1115,7 +1115,7 @@ test("结果与续局共用同一滚动区，只有主动切换明细才改变�
   assert.match(sheets, /scroll-into-view="[^"]*'result-' \+ resultPanel/);
   assert.match(result, /class="row links" id="result-{{resultPanel}}"/);
   assert.match(result, /<text class="result-name">[\s\S]*?is="reply-state" data="{{status:item.status}}"/);
-  assert.match(result, /class="reward bonus-strip" wx:for="{{hand.result.awards}}"/);
+  assert.match(result, /class="reward result-award" wx:for="{{hand.result.awards}}"/);
   assert.match(result, /wx:if="{{hand.result.awards.length}}">　喜钱/);
   assert.doesNotMatch(result, /本局无人满足喜钱条件|is="bonuses"/);
   const footer = sheets.split("</scroll-view>").pop();
@@ -2576,6 +2576,13 @@ test("多条联机事件按顺序播报，重复快照不重播，喜钱先于�
   ]);
   page.broadcasts.stop();
   assert.equal(timers.size, 0);
+});
+
+test("结算喜钱明细的换行和字号不影响全屏喜钱的滚动分数", () => {
+  const styles = read(table + "index.wxss");
+  assert.match(read(table + "bonus.wxml"), /class="bonus-counter">\s*<view class="bonus-strip">/);
+  assert.doesNotMatch(styles, /^\.bonus-strip\s*\{/m, "滚动分数不能套用结算明细的布局");
+  assert.match(styles, /\.result-award\s*\{[^}]*flex-wrap:\s*wrap/);
 });
 
 test("三档喜钱使用单笔流水和有权查看的牌，半分、非标准筹码和八人桌都按开局人数展示", () => {
