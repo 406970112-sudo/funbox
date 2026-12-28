@@ -4,6 +4,8 @@ const { editorData, editorMethods } = require("../utils/feature-editor");
 const { getAccessToken } = require("../../../utils/auth");
 const { groups, prepare, entryView, filterOptions, emptyFilter, filteredView, pinKey, readPins, pinGroups } = require("./catalog");
 
+const { rememberVersion, selectedVersion, versionFields, versionOptions, configRequest, publishNotice } = require("../utils/feature-version");
+const { configDiffs } = require("./compare");
 const { layoutData, layoutMethods } = require("./layout");
 const { batchData, batchMethods, batchView, readBatches, closeBatchSheet, setEntryTitle } = require("./batch");
 
@@ -13,6 +15,7 @@ adminPage({
   templateKey: "admin.features",
   required: "features.manage",
   data: {
+    configVersion: "", isTrial: false, versionLabel: "", scopeText: "", comparing: false, diffs: [],
     ...closed, ...layoutData, ...batchData, features: [], items: [], groups, group: "", search: "", searching: false,
     filterOptions, filter: emptyFilter, tags: [], pins: [], pinIds: [], audienceOptions: AUDIENCES,
   },
@@ -22,20 +25,36 @@ adminPage({
   onHide() {
     this.dismissBatchUndo();
   },
+  beforeAccessReset() {
+    this.otherConfig = null;
+    if (this.session && !this.pageOptions?.layout) this.pageOptions = {};
+    this.dismissBatchUndo();
+  },
   async load({ api, active, session }) {
-    const response = await api("/features");
-    if (!active()) return;
+    const version = this.data.configVersion || this.pageOptions?.configVersion
+      || (this.pageOptions?.layout ? "release" : selectedVersion(session.userId));
+    const response = await configRequest(api, version, "/features");
+    if (active()) this.applyConfig(response, version);
+  },
+  applyConfig(response, version, switching = false) {
+    const { userId } = this.session;
+    const fields = versionFields(version);
     const features = prepare(response.features);
     this.loadHomeLayout(response.homeLayout, features);
     if (this.data.layoutMode) {
-      this.setData({ features });
+      this.setData({ ...fields, features });
       wx.setNavigationBarTitle?.({ title: "首页 · 发现更多" });
       return;
     }
-    const pinIds = readPins(session.userId, features);
+    rememberVersion(userId, version);
+    const other = response.otherConfig;
+    this.otherConfig = other?.configVersion === (fields.isTrial ? "release" : "trial") && Array.isArray(other.features) ? other : null;
+    const pinIds = readPins(userId, features, version);
     const state = this.pageOptions?.state;
     const initialFilter = !this.data.ready && ["maintenance", "closed"].includes(state);
-    const patch = { features, pinIds, ...readBatches(session.userId, features) };
+    const patch = { ...fields, features, pinIds, ...readBatches(userId, features, version) };
+    if (!this.otherConfig) patch.comparing = false;
+    if (switching) patch.selectedIds = [];
     if (initialFilter) patch.filter = { ...this.data.filter, state };
     this.updateItems(patch, initialFilter);
     const { sheet, feature, changed } = this.data;
@@ -54,8 +73,40 @@ adminPage({
     } else if (sheet === "batchReview" && !this.data.selectedIds.length) this.setData(closeBatchSheet);
     setEntryTitle(this);
   },
+  switchVersion({ currentTarget }) {
+    const version = currentTarget.dataset.version;
+    const { configVersion, busy, sheet, refreshing, layoutMode, selectedIds } = this.data;
+    if (!["release", "trial"].includes(version) || version === configVersion || busy || sheet || refreshing || layoutMode) return;
+    this.closeDiff();
+    return this.action(async ({ api, active }) => {
+      if (selectedIds.length && !await confirm("切换到" + versionFields(version).versionLabel + "？",
+        "切换后将清空已勾选的 " + selectedIds.length + " 个入口，已发布的配置保持不变。", "切换")) return;
+      if (!active()) return;
+      const response = await configRequest(api, version, "/features");
+      if (!active()) return;
+      // Do not relabel the previous data while the new settings are in flight.
+      this.dismissBatchUndo();
+      this.applyConfig(response, version, true);
+    });
+  },
+  openDiff() {
+    if (this.data.busy || this.data.sheet || this.data.refreshing) return;
+    if (!this.otherConfig) return toast("暂时无法对比版本，请刷新后重试");
+    this.dismissBatchUndo();
+    this.setData({ comparing: true });
+  },
+  closeDiff() {
+    this.setData({ comparing: false });
+  },
+  diffEdit({ currentTarget }) {
+    if (this.data.batchMode || !this.data.comparing) return;
+    this.closeDiff();
+    if (currentTarget.dataset.id === "_layout") return this.openHomeLayout({ currentTarget: { dataset: {} } });
+    this.openSettings({ currentTarget });
+  },
   updateItems(patch, top = false) {
     const next = { ...this.data, ...patch };
+    if (patch.features) patch.diffs = configDiffs(next, this.otherConfig);
     const { items, tags, searching, recovery } = filteredView(next, next.filter);
     const pins = next.pinIds.map(id => next.features.find(item => item.id === id)).filter(Boolean);
     const view = next.batchMode ? batchView(next, items) : { items };
@@ -129,7 +180,7 @@ adminPage({
     if (!this.data.ready || this.data.sheet !== "pins" || this.token !== getAccessToken()) return;
     const pinIds = this.data.pinDraft;
     try {
-      if (this.session.userId) wx.setStorageSync(pinKey(this.session.userId), pinIds);
+      if (this.session.userId) wx.setStorageSync(pinKey(this.session.userId) + "." + this.data.configVersion, pinIds);
     } catch {
       toast("常用入口保存失败，请重试");
       return;
@@ -157,9 +208,9 @@ adminPage({
   openFeature(event) {
     if (this.data.changed || this.data.busy || this.data.refreshing) return;
     const id = event.currentTarget.dataset.id;
-    if (this.data.layoutMode) return openPage("feature", { id, fromLayout: "1" });
-    this.setData(closed);
-    openPage("feature", id);
+    const params = this.data.layoutMode ? { id, fromLayout: "1" } : { id };
+    if (!this.data.layoutMode) this.setData(closed);
+    openPage("feature", versionOptions(this.data.configVersion, params));
   },
   onFeaturePublished(feature) {
     const updated = entryView(feature);
@@ -179,11 +230,11 @@ adminPage({
         : enabled ? "将按已配置的位置和开放对象展示" + feature.label + "。"
         : feature.id === "share-rewards" ? "将隐藏首页分享卡片和规则弹窗，旧分享链接也会暂停发放积分。已得积分保留。"
         : "将在小程序各位置隐藏" + feature.label + "的入口，业务数据会保留。";
-      if (!await confirm(title, content, "发布") || !active()) return;
-      const response = await api(resource("/features", feature.id), { method: "PUT", data: featurePayload(feature, { enabled }) });
+      if (!await confirm(title, publishNotice(this.data, content), "发布") || !active()) return;
+      const response = await configRequest(api, this.data.configVersion, resource("/features", feature.id), featurePayload(feature, { enabled }));
       if (!active()) return;
       this.onFeaturePublished(response.feature);
-      toast("入口设置已发布");
+      toast(this.data.versionLabel + " · 入口设置已发布");
     });
   },
 });

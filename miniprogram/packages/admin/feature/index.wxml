@@ -5,6 +5,7 @@
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <block wx:if="{{ready}}">
     <view class="admin-stack">
+      <view class="scope-band">{{scopeText}}</view>
       <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
         <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
         <block wx:elif="{{region.type === 'summary'}}">
@@ -93,7 +94,7 @@
 
     <view class="admin-sticky-bar">
       <button wx:if="{{changed}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="resetDraft">还原</button>
-      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? (fromLayout ? '发布并返回' : '发布设置') : '当前无变更'}}</button>
+      <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed}}" loading="{{busy}}" bindtap="publish">{{changed ? (fromLayout ? '发布并返回' : '发布到' + versionLabel) : '当前无变更'}}</button>
     </view>
   </block>
 </view>

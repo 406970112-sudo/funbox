@@ -61,14 +61,14 @@
               <view wx:if="{{item.group === group}}" class="workbench-row" hover-class="fb-tap-row" role="button"
                 data-id="{{item.id}}" data-state="{{item.id === 'feedback' && task ? task.state : ''}}"
                 data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap"
-                aria-label="{{item.title}}{{region.showBadges && item.badge ? '，' + item.badge : ''}}{{region.showDescriptions ? '，' + item.description : ''}}">
+                aria-label="{{item.title}}{{item.id === 'features' ? '，' + versionLabel : ''}}{{region.showBadges && item.badge ? '，' + item.badge : ''}}{{region.showDescriptions ? '，' + item.description : ''}}">
                 <fb-asset wx:if="{{item.id === 'props'}}" class="workbench-icon workbench-props" src="table-props/admin-icon.png" mode="aspectFit">互</fb-asset>
                 <fb-asset wx:elif="{{item.id === 'themes'}}" class="workbench-icon workbench-bags" src="points/bags.png" mode="aspectFit">主</fb-asset>
                 <fb-asset wx:elif="{{item.id === 'xpay'}}" class="workbench-icon workbench-wechat" src="icons/wechat.png" mode="aspectFit">微</fb-asset>
                 <fb-asset wx:else class="workbench-icon" src="workbench/{{item.id}}.png" mode="aspectFit">{{item.title[0]}}</fb-asset>
                 <view class="workbench-content">
                   <text class="workbench-row-title">{{item.title}}</text>
-                  <view wx:if="{{region.showBadges && item.badge}}" class="workbench-hint tone-{{item.badgeTone}}">{{item.badge}}</view>
+                  <view wx:if="{{region.showBadges && item.badge}}" class="workbench-hint tone-{{item.badgeTone}}">{{item.id === 'features' ? versionLabel + ' · ' : ''}}{{item.badge}}</view>
                   <view class="workbench-chevron" aria-hidden="true"></view>
                 </view>
               </view>

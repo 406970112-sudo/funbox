@@ -1,7 +1,7 @@
 <import src="./entry-icon.wxml" />
 
 <view wx:if="{{batchUndo && !sheet}}" class="batch-result" role="status">
-  <text>{{batchUndo.message}}</text>
+  <text>{{versionLabel}} · {{batchUndo.message}}</text>
   <view bindtap="undoBatch" role="button" aria-disabled="{{busy || refreshing}}" hover-class="fb-tap-btn">{{busy ? '撤销中' : '撤销'}}</view>
 </view>
 <block wx:if="{{batchMode}}">
@@ -45,6 +45,7 @@
       <scroll-view class="batch-scroll batch-scroll--{{sheet}}" scroll-y enhanced show-scrollbar="{{false}}">
         <view class="sheet-content">
           <block wx:if="{{sheet === 'batchConfirm'}}">
+            <view class="scope-band">{{scopeText}}</view>
             <view class="batch-info">
               {{batchPlan.enabled ? '沿用原有展示位置、开放对象和维护设置。' : '所有位置都会隐藏入口，保留原有设置和业务数据。'}}
               <text wx:if="{{batchPlan.reason}}">{{batchPlan.reason}}</text>

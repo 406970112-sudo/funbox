@@ -1,6 +1,7 @@
 const { openPage, resource, confirm, toast, AUDIENCES, AUDIENCE_LABELS } = require("./admin");
 const { featureView, featurePayload, placementLabel } = require("./feature");
 
+const { versionOptions, configRequest, publishNotice } = require("./feature-version");
 const { CARDS, positioned, serverIds } = require("../../../utils/home-layout");
 
 const SIGNED_IN_AUDIENCES = AUDIENCES.filter(({ id }) => id !== "all");
@@ -51,7 +52,7 @@ const editorMethods = {
     if (this.data.busy || !this.data.ready) return;
     if (this.data.changed) return toast("请先发布或还原入口设置");
     const focus = currentTarget.dataset.id;
-    openPage("features", focus ? { layout: "1", focus } : { layout: "1" });
+    openPage("features", versionOptions(this.data.configVersion, { layout: "1", focus }));
   },
   applyFeature(feature) {
     const prepared = featureView(feature);
@@ -141,11 +142,11 @@ const editorMethods = {
     const error = validateAd(draft.rewardedAd, draft.enabled);
     if (error) return toast(error);
     return this.action(async ({ api, active }) => {
-      if (!await confirm("发布入口设置", changes(feature, draft), "发布") || !active()) return;
-      const response = await api(resource("/features", feature.id), { method: "PUT", data: draft });
+      if (!await confirm("发布入口设置", publishNotice(this.data, changes(feature, draft)), "发布") || !active()) return;
+      const response = await configRequest(api, this.data.configVersion, resource("/features", feature.id), draft);
       if (!active()) return;
       this.onFeaturePublished(response.feature);
-      toast("入口设置已发布");
+      toast(this.data.versionLabel + " · 入口设置已发布");
     });
   },
 };

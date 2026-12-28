@@ -124,6 +124,7 @@
   color: #fff;
   background: rgba(23,33,57,.95);
   box-shadow: 0 8rpx 28rpx rgba(23,33,57,.12);
-  white-space: nowrap;
+  max-width: calc(100% - 48rpx);
+  box-sizing: border-box;
 }
-.batch-result view { color: #afc9ff; padding: 24rpx 0; font-weight: 700; }
+.batch-result view { flex: none; color: #afc9ff; padding: 24rpx 0; font-weight: 700; }

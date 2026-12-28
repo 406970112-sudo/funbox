@@ -1,4 +1,5 @@
 const { API_BASE_URL } = require('../../config/index')
+const { featureHeaders } = require('../../utils/feature-version')
 const { getAccessToken, getStoredUser } = require('../../utils/auth')
 
 const origin = API_BASE_URL.split('/').slice(0, 3).join('/')
@@ -108,7 +109,7 @@ class Room {
       const { id, token } = identity()
       if (this._id && id !== this._id) return this._lost('登录身份已变化，请重新组队')
       this._id = id
-      const header = { Origin: origin }
+      const header = { Origin: origin, ...featureHeaders() }
       if (token) header.Authorization = 'Bearer ' + token
       if (hello.type === 'resume') header['X-Zombie-Resume'] = '1'
       // Only the placement goes into URLs. The private seat token never leaves

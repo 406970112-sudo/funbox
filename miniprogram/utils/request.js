@@ -3,6 +3,7 @@ const {
   REQUEST_TIMEOUT,
   ACCESS_TOKEN_STORAGE_KEY,
 } = require("../config/index");
+const { featureHeaders } = require("./feature-version");
 
 function buildUrl(path) {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
@@ -49,6 +50,7 @@ function request({ path, method = "GET", data, auth = false, bearerToken = "", h
     const requestHeader = {
       "content-type": "application/json",
       ...header,
+      ...featureHeaders(),
     };
 
     if (token) {
@@ -91,7 +93,7 @@ function uploadFile({
 }) {
   return new Promise((resolve, reject) => {
     const token = bearerToken || (auth ? wx.getStorageSync(ACCESS_TOKEN_STORAGE_KEY) : "");
-    const requestHeader = { ...header };
+    const requestHeader = { ...header, ...featureHeaders() };
     if (token) requestHeader.Authorization = `Bearer ${token}`;
 
     wx.uploadFile({

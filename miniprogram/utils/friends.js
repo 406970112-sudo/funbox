@@ -1,4 +1,5 @@
 const { request, uploadFile } = require("./request");
+const { featureHeaders } = require("./feature-version");
 const { API_BASE_URL } = require("../config/index");
 const { getAccessToken, onSessionChange } = require("./auth");
 const { validateConfirmedEntry, onFeatureSnapshot } = require("./feature-entries");
@@ -28,7 +29,7 @@ function downloadMedia(id) {
   return authenticated(token => new Promise((resolve, reject) => {
     wx.downloadFile({
       url: API_BASE_URL + ROOT + "/media/" + encodeURIComponent(id),
-      header: { Authorization: "Bearer " + token },
+      header: { Authorization: "Bearer " + token, ...featureHeaders() },
       success: res => res.statusCode === 200 && res.tempFilePath ? resolve(res.tempFilePath) : reject(Error("文件已失效或无法访问")),
       fail: () => reject(Error("下载失败，请重试")),
     });

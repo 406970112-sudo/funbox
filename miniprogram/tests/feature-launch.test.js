@@ -12,11 +12,12 @@ global.App = definition => { app = definition; };
 require("../app");
 delete global.App;
 
-function launch(t, pageKey = key, token = "A") {
+function launch(t, pageKey = key, token = "A", envVersion = "release") {
   const storage = new Map([["accessToken",token]]);
   const sockets = [], requests = [], redirects = [], patches = [];
   let network, reads = 0, shows = 0;
   global.wx = {
+    getAccountInfoSync: () => ({ miniProgram: { envVersion } }),
     getStorageSync(k) { if (k === "accessToken") reads++; return storage.get(k); },
     setStorageSync(k,v) { storage.set(k,v); },
     removeStorageSync(k) { storage.delete(k); },
@@ -27,9 +28,10 @@ function launch(t, pageKey = key, token = "A") {
       else o.fail({errMsg:"unavailable"});
       return { abort() { o.aborted = true; } };
     },
-    connectSocket({url}) {
+    connectSocket({url, header}) {
       assert.equal(url, "wss://www.xwhub.cn/api/v1/miniprogram/feature-events");
       const task = {
+        header,
         onClose(cb) { this.end = cb; }, onError(cb) { this.error = cb; },
         onMessage(cb) { this.send = data => cb({data: JSON.stringify(data)}); },
         close() { this.closed = true; this.end(); },
@@ -51,6 +53,23 @@ function launch(t, pageKey = key, token = "A") {
   t.after(() => { page.onUnload(); app.onHide(); delete global.wx; delete global.getCurrentPages; });
   return { sockets, requests, redirects, patches, page, network, reply, reads:()=>reads, shows:()=>shows };
 }
+
+test("体验版首开和入口事件重查携带运行版本，遇正式版快照不渲染", async t => {
+  const a = launch(t, key, "A", "trial");
+  const start = a.page.onShow();
+  assert.equal(a.sockets[0].header["X-Mini-Env-Version"], "trial");
+  assert.equal(a.requests[0].header["X-Mini-Env-Version"], "trial");
+  a.reply(undefined, 200, { configVersion: "release" });
+  await start;
+  assert.equal(a.shows(), 0);
+  assert.equal(a.page.data.tplReady, false);
+  a.sockets[0].send({ type: "features-changed", featureId: "memes" });
+  assert.equal(a.requests[1].header["X-Mini-Env-Version"], "trial");
+  a.reply(undefined, 200, { configVersion: "trial" });
+  await tick();
+  assert.equal(a.shows(), 1);
+  assert.equal(a.page.data.tplReady, true);
+});
 
 test("分享直达只有页面发起准入检查，维护时不渲染，恢复后重新验权", async t => {
   const a = launch(t);

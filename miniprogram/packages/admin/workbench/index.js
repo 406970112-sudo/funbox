@@ -2,6 +2,7 @@ const { navigateTo } = require("../../../utils/page-entry");
 const { getStoredUser } = require("../../../utils/auth");
 const { profileAvatar, handleAvatarError, initialOf } = require("../../../utils/profile-avatar");
 const { THEME_LABELS, normalizeTheme } = require("../../../utils/theme");
+const { configRequest, selectedVersion, versionOptions, versionFields } = require("../utils/feature-version");
 const { adminPage, hasPermission, openPage, copy } = require("../utils/admin");
 
 const OPERATIONS = "日常运营";
@@ -57,7 +58,7 @@ function buildModuleBadge(id, summary, task) {
   return { badge: "", badgeTone: "" };
 }
 
-function buildQuickStats(allowed, summary) {
+function buildQuickStats(allowed, summary, versionLabel) {
   const stats = [];
   function add(id, state, label, value, accent) {
     if (allowed.has(id) && typeof value === "number") {
@@ -65,8 +66,8 @@ function buildQuickStats(allowed, summary) {
     }
   }
   add("feedback", "processing", "反馈处理中", summary.processingFeedback, "processing");
-  add("features", "maintenance", "入口维护中", summary.featuresMaintenance, "pending");
-  add("features", "closed", "已关闭入口", summary.featuresDisabled, "normal");
+  add("features", "maintenance", versionLabel + "维护中", summary.featuresMaintenance, "pending");
+  add("features", "closed", versionLabel + "已关闭", summary.featuresDisabled, "normal");
   return stats;
 }
 
@@ -74,14 +75,23 @@ adminPage({
   templateKey: "admin.workbench",
   rememberView: true,
   data: {
-    modules: [], groups: [], task: null, quickStats: [],
+    modules: [], groups: [], task: null, quickStats: [], configVersion: "", versionLabel: "",
     owner: false, userId: "", displayName: "", initial: "", roleName: "",
     avatarUrl: "", avatarFallbackUrl: "", avatarPresetKey: "", identityOpen: false,
   },
   async load({ api, active, session }) {
     const allowed = MODULES.filter(module => hasPermission(session, module.permission));
     const ids = new Set(allowed.map(module => module.id));
-    const summaryResponse = await api("/summary").catch(error => {
+    const configVersion = ids.has("features") ? selectedVersion(session.userId) : "release";
+    const { versionLabel } = versionFields(configVersion);
+    if (this.data.configVersion !== configVersion) {
+      this.setData({
+        configVersion, versionLabel,
+        modules: this.data.modules.map(item => item.id === "features" ? { ...item, badge: "" } : item),
+        quickStats: this.data.quickStats.filter(item => item.id !== "features"),
+      });
+    }
+    const summaryResponse = await configRequest(api, configVersion, "/summary").catch(error => {
       if (error.statusCode === 401 || error.statusCode === 403) throw error;
       return null;
     });
@@ -108,7 +118,7 @@ adminPage({
       modules,
       groups: [OPERATIONS, SETTINGS, PAYMENTS].filter(group => modules.some(item => item.group === group)),
       task,
-      quickStats: summary ? buildQuickStats(ids, summary)
+      quickStats: summary ? buildQuickStats(ids, summary, versionLabel)
         : (previous?.quickStats || []).filter(({ id }) => ids.has(id)),
       owner: session.owner,
       userId: session.userId,
@@ -123,8 +133,9 @@ adminPage({
     if (id === "feedback" && ["pending", "processing", "all"].includes(state)) {
       return openPage(id, { status: state });
     }
-    if (id === "features" && ["maintenance", "closed"].includes(state)) {
-      return openPage(id, { state });
+    if (id === "features") {
+      const params = ["maintenance", "closed"].includes(state) ? { state } : {};
+      return openPage(id, versionOptions(this.data.configVersion, params));
     }
     openPage(id);
   },

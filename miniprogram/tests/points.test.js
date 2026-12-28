@@ -884,6 +884,23 @@ function adHarness(t) {
   return { ...result, ads, starts, claims };
 }
 
+test("体验版断网待领取的广告凭证不覆盖原正式版凭证", async t => {
+  const { page, storage, ads, claims } = adHarness(t);
+  const key = "funbox.ad.pending.u";
+  storage[key] = { ticket: "old-release", expires: Date.now() + 60000 };
+  wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: "trial" } });
+  await page.onShow();
+  const watch = page.watchRewardedAd();
+  await Promise.resolve();
+  ads[0].close({ isEnded: true });
+  await Promise.resolve();
+  assert.equal(claims[0].header["X-Mini-Env-Version"], "trial");
+  claims[0].fail({ errMsg: "timeout" });
+  await watch;
+  assert.equal(storage[key].ticket, "old-release");
+  assert.equal(storage[key + ".trial"].ticket, "view-1");
+});
+
 test("未开放、旧后端或不支持微信广告时隐藏，广告不参与任务一键领取", async t => {
   const { page, wallet, ads } = adHarness(t);
   const sdk = wx.createRewardedVideoAd;

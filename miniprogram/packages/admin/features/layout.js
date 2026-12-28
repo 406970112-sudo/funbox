@@ -1,4 +1,5 @@
 const { confirm, toast, AUDIENCE_LABELS } = require("../utils/admin");
+const { configRequest, publishNotice } = require("../utils/feature-version");
 const { placementLabel } = require("../utils/feature");
 const { CARDS, serverIds, makeEditor, updateEditor } = require("../../../utils/home-layout");
 
@@ -108,16 +109,16 @@ const layoutMethods = {
     return this.action(async ({ api, active }) => {
       const notice = layoutWarnings.map(item => item.message).join("\n");
       const message = [summary, notice, "未自定义首页的用户将使用此布局。"].filter(Boolean).join("\n\n");
-      if (!await confirm("保存默认布局", message, "确认保存") || !active()) return;
+      if (!await confirm("保存默认布局", publishNotice(this.data, message), "确认保存") || !active()) return;
       const data = { ids: layoutEditor.items.map(item => item.featureId), revision: homeLayout.revision };
       try {
-        const response = await api("/home-layout", { method: "PUT", data });
+        const response = await configRequest(api, this.data.configVersion, "/home-layout", data);
         if (!active()) return;
         this.setData({ homeLayout: response.homeLayout, layoutDirty: false });
-        toast("默认布局已保存");
+        toast(this.data.versionLabel + " · 默认布局已保存");
       } catch (error) {
         if (error.statusCode !== 409 || !active()) throw error;
-        const latest = await api("/features");
+        const latest = await configRequest(api, this.data.configVersion, "/features");
         if (active()) this.setData({ homeLayout: latest.homeLayout, features: latest.features, layoutConflict: true });
       }
     });

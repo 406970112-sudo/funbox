@@ -1,4 +1,5 @@
 const { getAccessToken } = require("./auth");
+const { featureHeaders } = require("./feature-version");
 const { request, uploadFile } = require("./request");
 const { API_BASE_URL, REQUEST_TIMEOUT } = require("../config/index");
 
@@ -61,7 +62,7 @@ function downloadFeedbackImage(feedbackId, imageId, token = getAccessToken()) {
   return new Promise((resolve, reject) => {
     wx.downloadFile({
       url: `${API_BASE_URL}${path}`,
-      header: { Authorization: `Bearer ${token}` },
+      header: { Authorization: `Bearer ${token}`, ...featureHeaders() },
       timeout: REQUEST_TIMEOUT,
       success(result) {
         if (result.statusCode === 200 && result.tempFilePath) {

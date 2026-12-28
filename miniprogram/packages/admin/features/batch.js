@@ -1,4 +1,5 @@
 const { getAccessToken } = require("../../../utils/auth");
+const { readPreference, configRequest } = require("../utils/feature-version");
 const { confirm, toast } = require("../utils/admin");
 const { entryView, emptyFilter, pinGroups } = require("./catalog");
 
@@ -21,9 +22,8 @@ function validIds(ids, features) {
   return [...new Set(Array.isArray(ids) ? ids : [])].filter(id => available.has(id));
 }
 
-function readBatches(userId, features) {
-  let saved;
-  try { if (userId) saved = wx.getStorageSync(storageKey(userId)); } catch { /* use presets */ }
+function readBatches(userId, features, version = "release") {
+  const saved = userId && readPreference(storageKey(userId), version);
   const groups = Array.isArray(saved?.groups) ? saved.groups : defaults;
   const savedGroups = groups.filter(g => typeof g?.name === "string" && g.name.trim())
     .map(g => ({ name: g.name, ids: validIds(g.ids, features) })).filter(g => g.ids.length);
@@ -35,7 +35,7 @@ function readBatches(userId, features) {
 function persist(page, groups, last) {
   if (!page.session?.userId || page.token !== getAccessToken()) return false;
   try {
-    wx.setStorageSync(storageKey(page.session.userId), { groups, last });
+    wx.setStorageSync(storageKey(page.session.userId) + "." + page.data.configVersion, { groups, last });
     return true;
   } catch { return false; }
 }
@@ -216,7 +216,7 @@ const batchMethods = {
       const enabled = plan.enabled;
       let response;
       try {
-        response = await api("/features/batch", { method: "PUT", data: { enabled, items, undo } });
+        response = await configRequest(api, this.data.configVersion, "/features/batch", { enabled, items, undo });
       } catch (error) {
         if (!active()) return;
         if (error.statusCode === 409 || error.isNetworkError) {

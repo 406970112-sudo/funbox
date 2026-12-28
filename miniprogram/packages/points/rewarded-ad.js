@@ -1,4 +1,5 @@
 const { getStoredUser } = require("../../utils/auth");
+const { featureStorageKey } = require("../../utils/feature-version");
 
 const toast = title => wx.showToast({ title, icon: "none" });
 
@@ -7,7 +8,7 @@ const toast = title => wx.showToast({ title, icon: "none" });
 function pendingKey() {
   try {
     const id = getStoredUser()?.id;
-    return id ? "funbox.ad.pending." + id : "";
+    return id ? featureStorageKey("funbox.ad.pending." + id) : "";
   } catch { return ""; }
 }
 

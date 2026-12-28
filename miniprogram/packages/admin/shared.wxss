@@ -1,2 +1,11 @@
 /* Keep the common styles in the main package so the admin subpackage fits its size budget. */
 @import "/templates/admin-shared.wxss";
+
+.scope-band {
+  padding: 16rpx 22rpx;
+  border-radius: 18rpx;
+  background: var(--fb-primary-soft);
+  color: #2450db;
+  font-size: 25rpx;
+  font-weight: 600;
+}

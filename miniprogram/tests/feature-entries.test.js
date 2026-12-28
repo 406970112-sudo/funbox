@@ -31,6 +31,43 @@ const notebook = (changes = {}) => ({
 });
 const holidays = (changes = {}) => notebook({ id: "holidays", visiblePlacements: ["home", "discover", "recent"], ...changes });
 
+test("正式版和开发版沿用原入口缓存，体验版独立缓存并拒绝其他版本的首页布局", async t => {
+  const { freshUtility, requests, storage } = setup(t);
+  const key = "funbox.feature-entries.v1";
+  storage[key] = [notebook({ maintenance: true })];
+  function load(envVersion) {
+    wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
+    const api = freshUtility();
+    const cached = [];
+    api.watchFeatureAccess("notebook", (state, source) => cached.push([state, source]));
+    return { ...api, initial: cached[0] };
+  }
+  const trial = load("trial");
+  assert.deepEqual(trial.initial, ["available", "defaults"]);
+  assert.equal(requests[0].header["X-Mini-Env-Version"], "trial");
+  const data = { features: [notebook()], viewerRole: "", homeLayout: { ids: ["notebook"] } };
+  requests[0].success({ statusCode: 200, data: { ...data, configVersion: "trial" } });
+  await nextTick();
+  assert.equal(trial.getFeatureEntriesSnapshot("home").entries.notebook, "visible");
+  assert.deepEqual(trial.getFeatureEntriesSnapshot("home").layout, data.homeLayout);
+  assert.deepEqual(storage[key], [notebook({ maintenance: true })]);
+  for (const configVersion of ["release", undefined]) {
+    assert.equal(trial.acceptPageFeatures("", { ...data, configVersion }), false);
+    assert.equal(trial.getFeatureEntriesSnapshot("home").entries.notebook, "hidden");
+    assert.equal(trial.getFeatureEntriesSnapshot("home").layout, undefined);
+  }
+  for (const env of ["release", "develop"]) {
+    const api = load(env);
+    assert.deepEqual(api.initial, ["maintenance", "cached"]);
+    assert.equal(requests.at(-1).header["X-Mini-Env-Version"], undefined);
+    assert.equal(api.acceptPageFeatures("", { ...data, configVersion: "trial" }), false);
+    assert.equal(api.acceptPageFeatures("", {
+      ...data, features: storage[key], configVersion: "release",
+    }), true);
+  }
+  assert.deepEqual(load("trial").initial, ["available", "cached"]);
+});
+
 test("还有几天按发现和最近使用分别生效，不开放首页和我的", t => {
   const { acceptPageFeatures, getFeatureEntriesSnapshot } = setup(t);
   const publish = changes => acceptPageFeatures("", { viewerRole: "", features: [notebook({ id: "days-left", ...changes })] });

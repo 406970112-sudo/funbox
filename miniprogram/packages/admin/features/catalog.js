@@ -1,6 +1,7 @@
 const { TOOL_CATALOG } = require("../../../utils/discover-entries");
 const pages = require("../../../utils/template-catalog");
 const { AUDIENCE_LABELS, PLACEMENT_LABELS } = require("../utils/admin");
+const { readPreference } = require("../utils/feature-version");
 const { featureView } = require("../utils/feature");
 
 const categories = [
@@ -141,9 +142,8 @@ function filteredView({ features, search, group }, filter) {
 
 const defaultPins = ["mahjong", "meetups", "notebook", "memes"];
 const pinKey = userId => "funbox.admin.entry-pins.v1." + userId;
-function readPins(userId, features) {
-  let ids;
-  try { if (userId) ids = wx.getStorageSync(pinKey(userId)); } catch { /* use defaults */ }
+function readPins(userId, features, version = "release") {
+  const ids = userId && readPreference(pinKey(userId), version);
   return [...new Set(Array.isArray(ids) ? ids : defaultPins)].filter(id => features.some(t => t.id === id)).slice(0, 4);
 }
 

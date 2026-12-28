@@ -1,5 +1,6 @@
 const { getAccessToken, getStoredUser } = require("./auth");
 const { request } = require("./request");
+const { featureVersion, featureStorageKey } = require("./feature-version");
 
 const STORAGE_KEY = "funbox.feature-entries.v1";
 const DISCOVER_PLACEMENTS = ["home", "discover", "recent"];
@@ -100,7 +101,7 @@ function getPolicies() {
   if (policies) return policies;
   if (typeof wx === "undefined" || typeof wx.getStorageSync !== "function") return {};
   try {
-    policies = normalizePolicies(wx.getStorageSync(STORAGE_KEY));
+    policies = normalizePolicies(wx.getStorageSync(featureStorageKey(STORAGE_KEY)));
   } catch (error) {
     policies = {};
   }
@@ -129,6 +130,12 @@ function failSnapshot(token, sequence, source = "failed", error) {
 
 function acceptPageFeatures(token, payload, sequence = beginPageFeatures(), entry) {
   if (sequence <= invalidThrough || token !== currentToken()) return false;
+  // 未升级的服务端只会返回原有正式版配置。
+  const version = payload?.configVersion === undefined ? "release" : payload.configVersion;
+  if (version !== featureVersion()) {
+    failSnapshot(token, sequence);
+    return false;
+  }
   if (sequence > applied) {
     const next = normalizePolicies(payload && payload.features);
     const role = payload && payload.viewerRole;
@@ -145,8 +152,9 @@ function acceptPageFeatures(token, payload, sequence = beginPageFeatures(), entr
     viewer = { token, role };
     if (changed) {
       try {
-        if (wx.setStorage) wx.setStorage({ key: STORAGE_KEY, data: Object.values(next) });
-        else wx.setStorageSync(STORAGE_KEY, Object.values(next));
+        const key = featureStorageKey(STORAGE_KEY, version);
+        if (wx.setStorage) wx.setStorage({ key, data: Object.values(next) });
+        else wx.setStorageSync(key, Object.values(next));
       } catch {
         // In-memory updates still work when storage is unavailable.
       }

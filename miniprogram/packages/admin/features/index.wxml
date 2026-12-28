@@ -7,6 +7,7 @@
 <view wx:if="{{tplReady && tpl}}" class="admin-page entries {{batchMode ? 'entries-batch' : ''}} {{motionClass}}">
   <template is="admin-state" data="{{loading, ready, denied, error}}" />
   <view wx:if="{{ready && layoutMode}}" class="layout-page admin-page--with-bar">
+    <view class="scope-band">{{scopeText}}</view>
     <text wx:if="{{!homeLayout}}" class="admin-error">当前服务暂不支持保存首页布局</text>
     <text wx:if="{{layoutConflict}}" class="admin-error">其他管理员已更新布局，点「载入最新」后再编辑。</text>
     <view wx:if="{{layoutFocus}}" class="layout-block">
@@ -31,7 +32,7 @@
     <view class="admin-sticky-bar">
       <button class="admin-secondary" disabled="{{busy || refreshing}}" bindtap="resetHomeLayout">{{layoutConflict ? '载入最新' : layoutFocus ? '布局设置' : '还原'}}</button>
       <button wx:if="{{layoutFocus}}" class="admin-primary" disabled="{{focusDisabled || busy || refreshing || layoutConflict}}" bindtap="applyHomePosition">应用到布局</button>
-      <button wx:else class="admin-primary" loading="{{busy}}" disabled="{{busy || refreshing || layoutConflict || !layoutDirty || !homeLayout}}" bindtap="saveHomeLayout">保存默认布局</button>
+      <button wx:else class="admin-primary" loading="{{busy}}" disabled="{{busy || refreshing || layoutConflict || !layoutDirty || !homeLayout}}" bindtap="saveHomeLayout">保存{{versionLabel}}布局</button>
     </view>
   </view>
   <block wx:elif="{{ready}}">
@@ -39,6 +40,17 @@
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'search'}}">
         <view class="entry-search" role="search" aria-label="{{region.pageTitle}}">
+          <view class="version-row">
+            <view class="fb-spring-seg admin-seg version-seg" role="tablist" aria-label="配置版本">
+              <view class="fb-spring-thumb {{isTrial ? 'to-trial' : ''}}"></view>
+              <view class="admin-seg-item {{!isTrial ? 'admin-seg-item--active' : ''}}" role="tab" aria-selected="{{!isTrial}}" data-version="release" bindtap="switchVersion" aria-disabled="{{busy || refreshing}}">正式版</view>
+              <view class="admin-seg-item {{isTrial ? 'admin-seg-item--active' : ''}}" role="tab" aria-selected="{{isTrial}}" data-version="trial" bindtap="switchVersion" aria-disabled="{{busy || refreshing}}">体验版</view>
+            </view>
+            <view class="version-link" role="button" aria-label="查看版本对比" bindtap="openDiff" hover-class="fb-tap-btn">
+              <view class="version-tip">{{isTrial ? '仅修改体验版' : '开发版跟随正式版'}}<view wx:if="{{!diffs.length}}" class="scope-info" aria-hidden="true">i</view></view>
+              <view wx:if="{{diffs.length}}" class="link-diff">{{diffs.length}} 项差异<view class="admin-chevron admin-chevron--primary"></view></view>
+            </view>
+          </view>
           <view class="admin-search-row{{region.skin}}">
             <view class="admin-search-box">
               <view class="search-mark" aria-hidden="true"></view>
@@ -177,6 +189,7 @@
       </block>
     </block>
     <include src="./batch.wxml" />
+    <include src="./compare.wxml" />
     <view wx:if="{{sheet && (!batchMode || sheet === 'filters')}}" class="entry-mask" bindtap="closeSheet" catchtouchmove="stopPropagation">
       <view class="entry-sheet" catchtap="stopPropagation" role="dialog" aria-modal="true">
         <view class="sheet-handle"></view>
@@ -185,7 +198,7 @@
             <template is="entry-icon" data="{{item:feature}}" />
             <view class="admin-grow">
               <text class="sheet-title">{{feature.label}}</text>
-              <text class="admin-meta">{{feature.id}} · 版本 #{{feature.revision}}</text>
+              <text class="admin-meta">{{versionLabel}} · {{feature.id}} · #{{feature.revision}}</text>
             </view>
             <view wx:if="{{!changed}}" class="entry-action" data-id="{{feature.id}}" bindtap="openFeature" role="button">完整设置</view>
           </block>
@@ -288,7 +301,7 @@
           <block wx:else>
             <button wx:if="{{changed}}" class="admin-secondary" hover-class="fb-tap-btn" disabled="{{busy}}" bindtap="resetDraft">还原</button>
             <button wx:else class="admin-secondary" hover-class="fb-tap-btn" bindtap="closeSheet">返回列表</button>
-            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed || feature.revision !== draft.revision}}" loading="{{busy}}" bindtap="publish">{{feature.revision !== draft.revision ? '设置已更新' : changed ? '发布设置' : '当前无变更'}}</button>
+            <button class="admin-primary" hover-class="fb-tap-btn" disabled="{{busy || !changed || feature.revision !== draft.revision}}" loading="{{busy}}" bindtap="publish">{{feature.revision !== draft.revision ? '设置已更新' : changed ? '发布到' + versionLabel : '当前无变更'}}</button>
           </block>
         </view>
       </view>

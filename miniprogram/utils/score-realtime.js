@@ -1,4 +1,5 @@
 const { API_BASE_URL } = require("../config/index");
+const { featureHeaders } = require("./feature-version");
 const { createRealtimeTicket } = require("./score-api");
 
 function realtimeURL(ticket) {
@@ -10,7 +11,7 @@ function openRealtimeSocket(ticket, fail) {
   return wx.connectSocket({
     url: realtimeURL(ticket),
     // Normalize the native client's Origin to the API's allowed web origin.
-    header: { Origin: API_BASE_URL.split("/").slice(0, 3).join("/") },
+    header: { Origin: API_BASE_URL.split("/").slice(0, 3).join("/"), ...featureHeaders() },
     fail,
   });
 }

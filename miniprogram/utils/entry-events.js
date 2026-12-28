@@ -1,5 +1,6 @@
 // A socket carries invalidations only. It never grants access or supplies a layout.
 const { API_BASE_URL } = require("../config/index");
+const { featureHeaders } = require("./feature-version");
 const { onSessionChange } = require("./auth");
 const { discardPendingChecks, hasActiveEntryWatchers, invalidateFeatureEntries, refreshActiveEntries } = require("./feature-entries");
 const { cancelPending } = require("./page-entry");
@@ -67,6 +68,7 @@ function connect() {
   };
   try {
     task = wx.connectSocket({
+      header: featureHeaders(),
       url: API_BASE_URL.replace(/^https:/, "wss:").replace(/^http:/, "ws:") + "/miniprogram/feature-events",
       timeout: 10000, fail() { Promise.resolve().then(lost); },
     });
