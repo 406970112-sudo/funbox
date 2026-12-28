@@ -1,8 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { request } = require("../utils/request");
-const { uploadMedia, downloadMedia } = require("../utils/friends");
-const { downloadFeedbackImage } = require("../utils/feedback-api");
+const { submitFeedback, downloadFeedbackImage } = require("../utils/feedback-api");
 const { openRealtimeSocket } = require("../utils/score-realtime");
 const { Room } = require("../packages/zombie/room");
 
@@ -45,14 +44,13 @@ for (const envVersion of ["trial", "develop"]) test(envVersion + " 普通请求�
   const calls = setup(t);
   wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
   await request({ path: "/miniprogram/features", auth: true, header: { "X-Test": "ok" } });
-  await uploadMedia("temp", "image", {});
-  await downloadMedia("image");
+  await submitFeedback({ description: "反馈问题并上传截图", image: { tempFilePath: "temp" } });
   await downloadFeedbackImage("id", "image");
   openRealtimeSocket("ticket");
   const room = new Room({});
   t.after(() => room.leave());
   assert.ok(room.open());
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 5);
   for (const o of calls) {
     assert.equal(o.header[header], envVersion);
     assert.doesNotMatch(o.url, /envVersion|configVersion/);

@@ -12,6 +12,16 @@ global.App = definition => { app = definition; };
 require("../app");
 delete global.App;
 
+test("旧名片或群邀请打开已移除的页面时返回首页", t => {
+  const redirects = [];
+  global.wx = { switchTab: ({ url }) => redirects.push(url) };
+  t.after(() => { delete global.wx; });
+  for (const name of ["person", "group"]) {
+    app.onPageNotFound({ path: "packages/friends/" + name + "/index", query: { token: "expired" } });
+  }
+  assert.deepEqual(redirects, ["/pages/index/index", "/pages/index/index"]);
+});
+
 function launch(t, pageKey = key, token = "A", envVersion = "release") {
   const storage = new Map([["accessToken",token]]);
   const sockets = [], requests = [], redirects = [], patches = [];

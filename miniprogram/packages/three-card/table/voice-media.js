@@ -245,8 +245,6 @@ function failed(error) {
 function setup() {
   const manager = wx.getRecorderManager();
   manager.onStart(() => {
-    // 好友语音消息也使用全局录音器，不能在这里停止它的录音。
-    if (!owner && typeof getApp === "function" && getApp()?.friendVoiceRecording) return;
     if (!owner || owner.stopping) {
       try { manager.stop(); } catch { /* cancelled while starting */ }
       return;

@@ -65,7 +65,6 @@
           <button wx:elif="{{host}}" class="gold" bindtap="startOnline" disabled="{{!paired || !partnerReady || !loaded}}" aria-label="{{region.start}}"><text class="caption">{{region.start}}</text></button>
           <button wx:else class="gold" bindtap="readyUp" disabled="{{!paired || !loaded}}">{{partnerReady ? '取消准备' : '准备好了'}}</button>
         </view>
-        <fb-friend-send wx:if="{{host && !paired && invite}}" disabled="{{!!networkError}}" />
         <view class="footnote">{{host ? '队长选择路线和强化，好友操作 2P 并协同探索。' : '你控制 2P。准备后由队长开始行动。'}}</view>
       </view>
       <view wx:elif="{{region.type === 'result' && scene === 'result'}}" class="menu result {{region.skin}}">

@@ -109,6 +109,18 @@ test("mini program refreshes the current account and preserves the requested aut
   assert.equal(page.data.returnTo, "/pages/feedback/index");
 });
 
+test("登录回跳忽略下线的邀请页面，保留有效组局链接和底栏路径", () => {
+  const page = createAuthPage();
+  for (const path of ["/packages/friends/group/index?token=expired", "/packages/friends/person/index?code=123456", "/pages/auth/index"]) {
+    page.onLoad({ returnTo: encodeURIComponent(path) });
+    assert.equal(page.data.returnTo, "");
+  }
+  for (const path of ["/packages/meetups/detail/index?id=123&from=discover", "/pages/profile/index"]) {
+    page.onLoad({ returnTo: encodeURIComponent(path) });
+    assert.equal(page.data.returnTo, path);
+  }
+});
+
 test("从记分或好友对战建房页进入登录后，继续以游客身份操作返回原页", t => {
   let backs = 0;
   global.wx.navigateBack = () => { backs++; };

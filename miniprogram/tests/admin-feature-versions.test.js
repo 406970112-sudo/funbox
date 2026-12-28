@@ -81,6 +81,27 @@ function harness(t, userId) {
   return env;
 }
 
+test("旧服务返回的好友入口不再出现在入口管理、常用入口和版本差异中", async t => {
+  const env = harness(t, "legacy");
+  env.storage.set("funbox.admin.entry-pins.v1.legacy", ["friends", "notebook"]);
+  env.storage.set("funbox.admin.entry-batches.v1.legacy", { groups: [{ name: "旧分组", ids: ["friends", "memes"] }] });
+  for (const config of Object.values(env.db)) {
+    config.features.push({ ...config.features[0], id: "friends", enabled: config === env.db.release });
+  }
+  const page = await env.open();
+  for (const version of [release, trial, develop]) {
+    await page.switchVersion(version);
+    assert.deepEqual(page.data.features.map(f => f.id), ["notebook", "memes"]);
+    assert.deepEqual(page.data.pinIds, ["notebook"]);
+    assert.deepEqual(page.data.savedGroups[0].ids, ["memes"]);
+    assert.equal(page.data.diffTargets.length, 2);
+    assert.deepEqual(page.data.diffs, []);
+  }
+  const detail = await env.open("feature", { id: "friends" });
+  assert.equal(detail.data.feature, null);
+  assert.equal(detail.data.ready, false);
+});
+
 test("入口对比按版本和入口 ID 匹配，单项与快捷发布只更新选中版本", async t => {
   const env = harness(t, "single");
   const page = await env.open();

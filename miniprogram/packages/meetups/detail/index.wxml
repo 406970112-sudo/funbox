@@ -64,25 +64,7 @@
               <view class="muted"><text wx:for="{{m.queue}}" wx:key="id" class="{{item.id === m.selfId ? 'mine' : ''}}">{{index + 1}}. {{item.id === m.selfId ? '我' : item.name}}　</text></view>
             </view>
           </view>
-          <fb-coplayers wx:if="{{social && m.registered && !m.open}}" type="meetup"
-            roster="{{m.members}}" self-id="{{m.selfId}}" phase="{{m.status}}" scope-id="{{m.id}}" disabled="{{busy}}" />
-          <view wx:if="{{(social && (m.registered || m.position)) || (appointment && (appointment.upcoming || appointment.saved))}}" class="fb-card tile companion">
-            <button class="between" wx:if="{{social && m.registered && m.open && (m.vacancy || m.waitlist)}}" bindtap="shareMeetup" disabled="{{busy}}">
-              <text>邀请站内好友或群聊</text><text class="link">{{m.vacancy ? '邀请报名' : '邀请候补'}} ›</text>
-            </button>
-            <button class="between" wx:if="{{social && m.registered && m.status === 'ended'}}" bindtap="shareMeetup">
-              <text>组局回顾</text><text class="link">分享给好友 ›</text>
-            </button>
-            <button class="between" wx:if="{{social && m.registered && groupError}}" bindtap="refreshGroup">
-              <text>组局群</text><text class="muted">{{groupError}}</text>
-            </button>
-            <button class="between" wx:elif="{{social && m.registered && (group.active || ((m.open || m.status === 'started') && !group.archived && (group || m.isHost)))}}"
-              bindtap="openGroup" disabled="{{groupBusy || busy || group.pending}}" loading="{{groupBusy}}">
-              <view class="grow"><view class="truncate">{{group.name || '组局群'}}</view>
-                <view class="muted">{{group.active ? group.count + ' 位群成员' : '仅正式报名成员可自愿加入'}}</view></view>
-              <text class="link">{{group.active ? (group.archived ? '查看记录' : '进入群聊') : group.pending ? '等待审核' : group ? '加入群聊' : '建组局群'}} ›</text>
-            </button>
-            <view wx:elif="{{social && m.open && m.position}}" class="muted">递补成功后可加入组局群</view>
+          <view wx:if="{{appointment && (appointment.upcoming || appointment.saved)}}" class="fb-card tile appointment">
             <button class="between" wx:if="{{appointment.upcoming}}" bindtap="editSchedule" data-action="remind" disabled="{{busy || error}}">
               <view>组局提醒<view class="muted">本机打开组局或「还有几天」时显示</view></view>
               <text class="link">{{appointment.reminder}} ›</text>
@@ -138,10 +120,7 @@
         <view class="between"><text class="title">{{panel === 'share' ? '创建成功，邀请好友' : '确认到场成员'}}</text><button class="muted" bindtap="close">关闭</button></view>
         <block wx:if="{{panel === 'share'}}">
           <view class="summary"><view class="title">{{m.title}}</view><template is="meetup-time" data="{{date: m.date}}" /><view>{{m.place}}</view></view>
-          <view wx:if="{{groupFailed && !group}}" class="muted issue">组局已创建，组局群未能建立，可在详情页重试。</view>
-          <button wx:if="{{social}}" class="primary" bindtap="shareMeetup">邀请站内好友或群聊</button>
-          <button class="{{social ? 'secondary' : 'primary'}}" open-type="share" bindtap="close">分享给微信好友或群聊</button>
-          <button wx:if="{{social && group.active}}" class="link" bindtap="openGroup">进入组局群 ›</button>
+          <button class="primary" open-type="share" bindtap="close">分享给微信好友或群聊</button>
           <button class="link" bindtap="copy">复制活动信息</button>
         </block>
         <block wx:else>

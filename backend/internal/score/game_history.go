@@ -90,39 +90,3 @@ func (s *Service) ListGameHistory(ctx context.Context, userID string, options Hi
 	}
 	return h, tx.Commit()
 }
-
-// Never infer an opponent from a room code, display name or timestamp. A
-// missing result denotes a guest; no identifying information is retained.
-func linkGameResults(ctx context.Context, tx *sql.Tx, a, b int64) error {
-	if a == 0 || b == 0 {
-		return nil
-	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO mini_game_peers(result_id,peer_result_id) VALUES (?1,?2),(?2,?1)`, a, b)
-	return err
-}
-
-// SharedGames returns the actor's own snapshots only. The caller verifies the
-// current friendship and feature access before asking for a pair's history.
-func (s *Service) SharedGames(ctx context.Context, actor, peer string) ([]GameResult, error) {
-	if actor == "" || peer == "" || actor == peer {
-		return nil, ErrInvalidInput
-	}
-	rows, err := s.store.db.QueryContext(ctx, `SELECT g.id,g.finished_at,g.outcome,g.opponent,g.game_type,g.reason,g.duration_ms,g.details
- FROM mini_game_results g WHERE g.user_id=? AND EXISTS (
-  SELECT 1 FROM mini_game_peers m JOIN mini_game_results p ON p.id=m.peer_result_id
-  WHERE m.result_id=g.id AND p.user_id=?
- ) ORDER BY g.finished_at DESC,g.id DESC LIMIT 20`, actor, peer)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []GameResult{}
-	for rows.Next() {
-		var m GameResult
-		if err = rows.Scan(&m.ID, &m.FinishedAt, &m.Outcome, &m.Opponent, &m.GameType, &m.Reason, &m.DurationMS, &m.Details); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
-}

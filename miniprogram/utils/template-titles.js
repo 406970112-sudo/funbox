@@ -1,10 +1,5 @@
 // Protected routes use the app title until the server allows this visit.
 module.exports = {
-  "friends.index": "好友与消息",
-  "friends.person": "好友资料",
-  "friends.chat": "聊天",
-  "friends.group": "群聊设置",
-  "friends.share": "发送给",
   "media.listening": "听书",
   "feedback.history": "我的反馈",
   "meetups.list": "好友组局",

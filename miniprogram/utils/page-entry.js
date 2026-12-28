@@ -111,5 +111,6 @@ function navigateTo(platform, options) {
 }
 
 module.exports = { placementFor, navigateTo, takeEntry, cancelPending,
+  isTemplatePage(path) { return routes.has(path); },
   rememberRevision(key, revision) { revisions.set(key, revision); },
 };

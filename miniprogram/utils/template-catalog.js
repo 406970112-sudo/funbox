@@ -66,10 +66,5 @@ module.exports = [
   {"key":"game.fishing","route":"packages/fishing/index","title":"悠闲钓鱼","group":"趣味娱乐","feature":"fishing","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.paws","route":"packages/paws/index","title":"喵喵下楼","group":"趣味娱乐","feature":"paws","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.panda","route":"packages/panda/index","title":"熊猫咚咚","group":"趣味娱乐","feature":"panda","positions":["discover","home","recent"],"noCover":true},
-  {"key":"media.listening","route":"packages/listening/index","title":"听书","group":"趣味娱乐","feature":"listening","positions":["discover","home","recent"],"noCover":true},
-  {"key":"friends.index","route":"packages/friends/index/index","title":"好友与消息","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
-  {"key":"friends.person","route":"packages/friends/person/index","title":"好友资料","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
-  {"key":"friends.chat","route":"packages/friends/chat/index","title":"聊天","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
-  {"key":"friends.group","route":"packages/friends/group/index","title":"群聊设置","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true},
-  {"key":"friends.share","route":"packages/friends/share/index","title":"发送给","group":"好友与消息","feature":"friends","positions":["profile"],"login":true,"noCover":true}
+  {"key":"media.listening","route":"packages/listening/index","title":"听书","group":"趣味娱乐","feature":"listening","positions":["discover","home","recent"],"noCover":true}
 ];

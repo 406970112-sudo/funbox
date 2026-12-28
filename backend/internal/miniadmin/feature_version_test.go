@@ -34,6 +34,7 @@ func TestFeatureVersionMigration(t *testing.T) {
 		INSERT INTO mini_ad_tickets VALUES('u',zeroblob(32),'ticket',3,1234);
 		INSERT INTO mini_share_codes VALUES('u','old-share-code-123456789');
 		INSERT INTO mini_feature_settings VALUES('notebook','{"enabled":true,"visiblePlacements":["discover"],"maintenance":true,"audience":"vip"}',7);
+		INSERT INTO mini_feature_settings VALUES('friends','{"enabled":true,"visiblePlacements":["profile"],"audience":"signed_in"}',2);
 		INSERT INTO mini_feature_changes VALUES(8,'notebook','owner','{}','{}',1234);
 		INSERT INTO mini_home_layout_changes VALUES(1,'["gomoku"]','owner',100),(2,'["party","notebook"]','owner',200);`)
 	if err != nil {
@@ -50,6 +51,9 @@ func TestFeatureVersionMigration(t *testing.T) {
 		t.Fatal("version selection or fallback failed")
 	}
 	for _, ctx := range []context.Context{release, trial, dev} {
+		if _, err := s.GetFeature(ctx, "friends"); !errors.Is(err, ErrFeatureNotFound) {
+			t.Fatalf("%s: retired feature is still accessible: %v", FeatureVersion(ctx), err)
+		}
 		f, err := s.GetFeature(ctx, "notebook")
 		if err != nil || f.Revision != 7 || !f.Enabled || f.Audience != "vip" || !f.Maintenance || !slices.Equal(f.VisiblePlacements, []string{"discover"}) {
 			t.Fatal(f, err)
@@ -113,6 +117,10 @@ func TestFeatureVersionMigration(t *testing.T) {
 		public, err := s.ListFeatures(tc.ctx)
 		if err != nil || public[i].Enabled != tc.enabled || public[i].Revision != tc.rev || public[i].LastChangeID != 0 {
 			t.Fatal(public, err)
+		}
+		retired := func(f Feature) bool { return f.ID == "friends" }
+		if slices.ContainsFunc(all, retired) || slices.ContainsFunc(public, retired) {
+			t.Fatalf("%s: migrated settings restored a retired feature", FeatureVersion(tc.ctx))
 		}
 		layout, err := s.HomeLayout(tc.ctx)
 		if err != nil || layout.Revision != 3 || !slices.Equal(layout.IDs, []string{tc.card}) {

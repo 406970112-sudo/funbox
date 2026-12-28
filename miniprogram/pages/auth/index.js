@@ -1,6 +1,6 @@
-const { navigateTo } = require("../../utils/page-entry");
+const { navigateTo, isTemplatePage } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
-const { returnToTab } = require("../../utils/tab-navigation");
+const { returnToTab, TAB_LIST } = require("../../utils/tab-navigation");
 const { getAuthErrorMessage, login, register, loginWithWeChat } = require("../../utils/auth");
 const { motionClass } = require("../../utils/ui-motion");
 
@@ -25,7 +25,8 @@ Page(withTemplate("account.login", {
     this.unloaded = false;
     let returnTo = "";
     try { returnTo = options && options.returnTo ? decodeURIComponent(options.returnTo) : ""; } catch (error) { /* Ignore malformed return destinations. */ }
-    if (!/^\/(?:pages|packages)\/[a-z0-9/_-]+(?:\?.*)?$/i.test(returnTo) || returnTo.split("?")[0] === "/pages/auth/index") returnTo = "";
+    const path = returnTo.split("?")[0];
+    if (path === "/pages/auth/index" || (!isTemplatePage(path) && !TAB_LIST.some(tab => tab.pagePath === path))) returnTo = "";
     this.setData({ mode: options && options.mode === "register" ? "register" : "wechat", returnTo });
   },
 
@@ -164,7 +165,7 @@ Page(withTemplate("account.login", {
   finishAuth() {
     if (this.data.returnTo) {
       const path = this.data.returnTo.split("?")[0];
-      if (["/pages/index/index", "/pages/profile/index"].includes(path)) returnToTab(path);
+      if (TAB_LIST.some(tab => tab.pagePath === path)) returnToTab(path);
       else wx.redirectTo({ url: this.data.returnTo });
       return;
     }

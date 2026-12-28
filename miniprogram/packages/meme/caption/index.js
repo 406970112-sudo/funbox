@@ -52,14 +52,7 @@ Page(withTemplate("meme.caption", {
     this._sourceUrl = mediaUrl(rawUrl);
     this._imageSize = { width: 640, height: 640 };
     const title = safeDecode(options.title) || "表情包配字";
-    const [topText, bottomText] = safeDecode(options.caption).split("\n").map(t => Array.from(t).slice(0, 24).join(""));
-    const fontSize = Number(options.size);
-    const position = topText ? bottomText ? "both" : "top" : "bottom";
     this.setData({
-      topText: topText || "", bottomText: bottomText || "", position,
-      positionIndex: CAPTION_POSITIONS.findIndex(item => item.id === position),
-      style: CAPTION_STYLES.some(item => item.id === options.style) ? options.style : "banner",
-      fontSize: Number.isInteger(fontSize) && fontSize >= 26 && fontSize <= 54 ? fontSize : 38,
       title,
       animated: options.animated === "1",
       motionClass: motionClass?.() || "",

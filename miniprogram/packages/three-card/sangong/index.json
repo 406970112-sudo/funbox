@@ -2,5 +2,5 @@
   "navigationBarTitleText": "你的功能盒",
   "navigationBarBackgroundColor": "#f5f7fa",
   "componentPlaceholder": { "match-wallet": "view", "fb-prop-stage": "view" },
-  "usingComponents": { "fb-friend-send": "/components/fb-friend-send/index", "match-wallet": "/packages/points/match-wallet/index", "fb-prop-stage": "/components/fb-prop-stage/index", "score-poster-sheet": "/components/score-poster-sheet/index" }
+  "usingComponents": { "match-wallet": "/packages/points/match-wallet/index", "fb-prop-stage": "/components/fb-prop-stage/index", "score-poster-sheet": "/components/score-poster-sheet/index" }
 }

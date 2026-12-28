@@ -3,8 +3,6 @@
   "navigationBarBackgroundColor": "#f5f7fa",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "fb-friend-send": "/components/fb-friend-send/index",
-    "score-poster-sheet": "/components/score-poster-sheet/index",
-    "fb-coplayers": "/components/fb-coplayers/index"
+    "score-poster-sheet": "/components/score-poster-sheet/index"
   }
 }

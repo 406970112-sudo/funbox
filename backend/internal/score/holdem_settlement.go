@@ -216,13 +216,5 @@ func (r *holdemRoom) finalize(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
-	// Hold'em rooms and hand ledgers expire. Retain only links between the
-	// signed-in results for seats sharing at least one completed hand.
-	_, err := tx.ExecContext(ctx, `INSERT INTO mini_game_peers(result_id,peer_result_id)
- SELECT DISTINCT x.game_result_id,y.game_result_id FROM holdem_hand_members a
- JOIN holdem_hand_members b ON b.room_id=a.room_id AND b.hand_no=a.hand_no AND b.member_id<>a.member_id
- JOIN holdem_result_refs x ON x.room_id=a.room_id AND x.member_id=a.member_id
- JOIN holdem_result_refs y ON y.room_id=b.room_id AND y.member_id=b.member_id
- WHERE a.room_id=? AND x.game_result_id IS NOT NULL AND y.game_result_id IS NOT NULL`, r.ID)
-	return err
+	return nil
 }

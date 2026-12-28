@@ -27,7 +27,6 @@ const PLACEMENTS = {
   "share-rewards": ["home"],
   "game-history": ["profile"],
   feedback: ["profile"],
-  friends: ["profile"],
   "days-left": ["discover", "recent"],
   "gift-ledger": ["discover", "recent"],
   notebook: PERSONAL_DISCOVER_PLACEMENTS,

@@ -1,5 +1,3 @@
-const { followAccess, createGroup } = require("../companions");
-const { available } = require("../../../utils/friends");
 const { navigateTo } = require("../../../utils/page-entry");
 const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
@@ -15,7 +13,7 @@ function initialTime() {
 
 function initialDraft() {
   return {
-    kind: "mahjong", createChat: true, title: "", place: "", note: "", waitlist: true,
+    kind: "mahjong", title: "", place: "", note: "", waitlist: true,
     capacity: 4, capacityText: null, max: 4, busy: false, error: "", ...initialTime(),
   };
 }
@@ -27,7 +25,6 @@ Page(withTemplate("meetups.create", themedPage({
     const token = getAccessToken();
     if (this.owner && this.owner !== token) this.onAccessRevoked();
     this.owner = token;
-    followAccess(this);
     this.setData({ loggedIn: !!token, today: chinaTime(Date.now()).date });
   },
   onAccessRevoked(status) {
@@ -37,7 +34,6 @@ Page(withTemplate("meetups.create", themedPage({
     this.setData(initialDraft());
   },
   onHide() {
-    this.stopAccess?.();
     if (this.data.busy) this.setData({ busy: false });
   },
   choose(event) {
@@ -94,12 +90,7 @@ Page(withTemplate("meetups.create", themedPage({
     const current = () => this.visible && this.visit === visit && getAccessToken() === token;
     try {
       const m = await api("", { ...body, requestId: this.requestId });
-      let warning = "";
-      if (current() && this.data.social && this.data.createChat && available()) {
-        try { await createGroup(m.id, "meet-" + this.requestId); }
-        catch (_) { warning = "&groupFailed=1"; }
-      }
-      if (current()) wx.redirectTo({ url: withPlacement(ROOT + "/detail/index?id=" + m.id + "&created=1" + warning, this._tplPlacement),
+      if (current()) wx.redirectTo({ url: withPlacement(ROOT + "/detail/index?id=" + m.id + "&created=1", this._tplPlacement),
         fail: () => toast("已创建，请返回列表查看") });
     } catch (err) {
       if (current()) this.setData({ error: errorText(err), loggedIn: !!getAccessToken() });

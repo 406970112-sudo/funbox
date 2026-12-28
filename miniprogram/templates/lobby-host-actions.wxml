@@ -18,7 +18,6 @@
       <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
       <text>返回首页</text>
     </button>
-    <fb-friend-send wx:if="{{inviteToken}}" label="站内邀请" compact disabled="{{busy || offline || networkSyncing}}" />
     <view wx:if="{{canCancelRoom || settleLabel}}" class="lobby-rail-sep" aria-hidden="true"></view>
     <button wx:if="{{settleLabel}}" class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" data-sheet="rate" bindtap="open">
       <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"/>{{settleLabel}}

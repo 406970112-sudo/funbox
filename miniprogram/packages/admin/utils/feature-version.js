@@ -40,7 +40,15 @@ async function configRequest(api, configVersion, path, data) {
   if ((response.configVersion ?? "release") !== configVersion) {
     throw { displayMessage: "服务端未确认配置版本，请更新后重试。" };
   }
-  return response;
+  if (path !== "/features") return response;
+  // 旧服务仍可能返回已下线的入口。保留其他未识别的新功能。
+  const withoutRetired = config => Array.isArray(config?.features)
+    ? { ...config, features: config.features.filter(item => item.id !== "friends") } : config;
+  return {
+    ...withoutRetired(response),
+    otherConfig: withoutRetired(response.otherConfig),
+    otherConfigs: Array.isArray(response.otherConfigs) ? response.otherConfigs.map(withoutRetired) : response.otherConfigs,
+  };
 }
 
 // Read the original unscoped value until this version saves its own preference.

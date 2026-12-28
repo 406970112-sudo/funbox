@@ -2,21 +2,11 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-73 条路由中，首页、发现和我的三个底部导航页保持原生。其余 70 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+68 条路由中，首页、发现和我的三个底部导航页保持原生。其余 65 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
 首页的分享卡片和规则弹窗由 [`account.shareRewards`](../../backend/internal/miniadmin/pilots/account.shareRewards.json) 内嵌模板统一发布。组件 `components/share-rewards/index` 校验 `share-rewards` 的 `home` 权限。卡片与弹窗共用分享动作，模板可调整短文案、奖励表与成功条件的顺序以及提示。微信分享、主题动效、邀请归属和[积分发放](../../miniprogram/README.md#首页分享领积分)由本地及服务端负责。
-
-## 好友与消息
-
-| 完整路由 | 模板标识 | 页面与区块 | 继续由本地代码或服务端负责 |
-|---|---|---|---|
-| `packages/friends/index/index` | [`friends.index`](../../backend/internal/miniadmin/pilots/friends.index.json) | 消息、通讯录与群聊 | 会话同步、好友申请、搜索和隐私设置 |
-| `packages/friends/person/index` | [`friends.person`](../../backend/internal/miniadmin/pilots/friends.person.json) | 资料与共同记录 | 备注、分组、好友关系和对战邀请 |
-| `packages/friends/chat/index` | [`friends.chat`](../../backend/internal/miniadmin/pilots/friends.chat.json) | 会话信息与输入区 | 收发、撤回、表情与群互动 |
-| `packages/friends/group/index` | [`friends.group`](../../backend/internal/miniadmin/pilots/friends.group.json) | 群资料与成员 | 建群、邀请、入群校验和管理权限 |
-| `packages/friends/share/index` | [`friends.share`](../../backend/internal/miniadmin/pilots/friends.share.json) | 邀请与选择会话 | 关联业务校验及逐个发送结果 |
 
 ## 主包 · 基础与反馈
 

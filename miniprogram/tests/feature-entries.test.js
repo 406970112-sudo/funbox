@@ -103,6 +103,20 @@ for (const id of ["fishing", "paws", "panda"]) test(id + " 按位置、开放对
   assert.deepEqual(snapshot(), hidden);
 });
 
+test("旧版缓存与实时策略都不能恢复已移除的好友入口", async t => {
+  const { watchFeatureEntries, requests, storage } = setup(t);
+  const legacy = notebook({ id: "friends", audience: "signed_in", visiblePlacements: ["profile"] });
+  storage[ACCESS_TOKEN_STORAGE_KEY] = "account-token";
+  storage["funbox.feature-entries.v1"] = [legacy];
+  const updates = [];
+  watchFeatureEntries("profile", entries => updates.push(entries));
+  respond(requests[0], [legacy, notebook()], "normal");
+  await nextTick();
+  assert.deepEqual(updates.map(entries => entries.notebook), ["hidden", "visible"]);
+  assert.ok(updates.every(entries => !Object.hasOwn(entries, "friends")));
+  assert.deepEqual(storage["funbox.feature-entries.v1"].map(({ id }) => id), ["notebook"]);
+});
+
 test("the retired lottery entry has no page registration or discover tile", () => {
   assert.equal(require("../app.json").subPackages.some(({ root }) => root === "packages/lottery"), false);
   for (const page of ["pages/index", "pages/discover", "packages/discover/index"]) {

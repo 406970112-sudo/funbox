@@ -72,7 +72,9 @@ type Conversation struct {
 }
 
 type Store struct {
-	db *sql.DB
+	db                   *sql.DB
+	hasLegacyBlocks      bool
+	hasLegacyPreferences bool
 }
 
 func OpenStore(databasePath string) (*Store, error) {
@@ -158,8 +160,6 @@ func (s *Store) migrate() error {
 		)`,
 	}
 	statements = append(statements, gameSocialMigrationStatements()...)
-	statements = append(statements, miniContactSchema()...)
-	statements = append(statements, miniChatSchema()...)
 
 	for _, statement := range statements {
 		if _, err := s.db.Exec(statement); err != nil {
@@ -169,7 +169,12 @@ func (s *Store) migrate() error {
 	if err := s.ensureGameMoveColumns(); err != nil {
 		return err
 	}
-	return nil
+	// Upgraded accounts keep their existing blocks and request opt-outs in
+	// the native app. Do not create or populate these tables on new installs.
+	return s.db.QueryRow(`SELECT
+		EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='mini_friend_links'),
+		EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='mini_friend_profiles')`).
+		Scan(&s.hasLegacyBlocks, &s.hasLegacyPreferences)
 }
 
 func (s *Store) SearchUsers(ctx context.Context, currentUserID string, query string) ([]UserSummary, error) {
@@ -215,15 +220,27 @@ func (s *Store) SearchUsers(ctx context.Context, currentUserID string, query str
 	return result, rows.Err()
 }
 
+func (s *Store) checkBlock(ctx context.Context, tx *sql.Tx, a, b string) error {
+	if !s.hasLegacyBlocks {
+		return nil
+	}
+	var blocked bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM mini_friend_links WHERE blocked=1 AND
+		((owner_id=?1 AND peer_id=?2) OR (owner_id=?2 AND peer_id=?1)))`, a, b).Scan(&blocked); err != nil {
+		return err
+	}
+	if blocked {
+		return ErrForbidden
+	}
+	return nil
+}
+
 func (s *Store) CreateFriendRequest(
 	ctx context.Context,
 	senderID string,
 	recipientID string,
 ) (FriendRequest, error) {
-	return s.createFriendRequest(ctx, senderID, recipientID, "", false)
-}
-
-func (s *Store) createFriendRequest(ctx context.Context, senderID, recipientID, greeting string, mini bool) (FriendRequest, error) {
 	if senderID == recipientID {
 		return FriendRequest{}, ErrSelfRequest
 	}
@@ -243,19 +260,18 @@ func (s *Store) createFriendRequest(ctx context.Context, senderID, recipientID, 
 		return FriendRequest{}, ErrNotFound
 	}
 
-	if blocked, err := miniBlocked(ctx, tx, senderID, recipientID); err != nil {
-		return FriendRequest{}, err
-	} else if blocked {
-		return FriendRequest{}, ErrForbidden
-	}
-	var disabled, autoAccept bool
-	if err := tx.QueryRowContext(ctx, `SELECT
- EXISTS(SELECT 1 FROM mini_friend_profiles WHERE user_id=?1 AND requests=0),
- EXISTS(SELECT 1 FROM mini_friend_profiles WHERE user_id=?1 AND auto_accept=1)`, recipientID).Scan(&disabled, &autoAccept); err != nil {
+	if err := s.checkBlock(ctx, tx, senderID, recipientID); err != nil {
 		return FriendRequest{}, err
 	}
-	if disabled {
-		return FriendRequest{}, ErrForbidden
+	if s.hasLegacyPreferences {
+		var disabled bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+			SELECT 1 FROM mini_friend_profiles WHERE user_id=? AND requests=0)`, recipientID).Scan(&disabled); err != nil {
+			return FriendRequest{}, err
+		}
+		if disabled {
+			return FriendRequest{}, ErrForbidden
+		}
 	}
 	var friendshipExists int
 	if err := tx.QueryRowContext(
@@ -325,19 +341,6 @@ func (s *Store) createFriendRequest(ctx context.Context, senderID, recipientID, 
 	}
 	if err != nil {
 		return FriendRequest{}, fmt.Errorf("write friend request: %w", err)
-	}
-	if _, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO mini_friend_notes(request_id,greeting) VALUES(?,?)", requestID, greeting); err != nil {
-		return FriendRequest{}, err
-	}
-	// Only a new mini-program request can use the recipient's opt-in.
-	// Existing applications and requests from other clients still need approval.
-	if mini && autoAccept {
-		if _, err = tx.ExecContext(ctx, "UPDATE friend_requests SET status='accepted' WHERE id=?", requestID); err != nil {
-			return FriendRequest{}, err
-		}
-		if _, err = establishFriendship(ctx, tx, senderID, recipientID, nowMillis); err != nil {
-			return FriendRequest{}, err
-		}
 	}
 	if err := tx.Commit(); err != nil {
 		return FriendRequest{}, fmt.Errorf("commit friend request: %w", err)
@@ -665,9 +668,17 @@ func (s *Store) SendMessage(
 		return Message{}, "", err
 	}
 
-	if ok, err := miniAreFriends(ctx, tx, senderID, peerID); err != nil {
+	if err := s.checkBlock(ctx, tx, senderID, peerID); err != nil {
 		return Message{}, "", err
-	} else if !ok {
+	}
+	// A conversation can outlive a removed friendship.
+	one, two := orderedUsers(senderID, peerID)
+	var friends bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM friendships WHERE user_one_id=? AND user_two_id=?)`, one, two).Scan(&friends); err != nil {
+		return Message{}, "", err
+	}
+	if !friends {
 		return Message{}, "", ErrForbidden
 	}
 	var existing Message

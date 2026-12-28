@@ -37,7 +37,6 @@ Component({
 
   lifetimes: {
     attached() {
-      this.observeFriends();
       const routeIndex = resolveCurrentTabIndex();
       let initialSync = true;
       this._stopTheme = watchTheme((state) => {
@@ -57,7 +56,6 @@ Component({
     },
 
     detached() {
-      this._stopFriends?.();
       if (this._stopTheme) this._stopTheme();
       this._stopTheme = null;
     },
@@ -65,7 +63,6 @@ Component({
 
   pageLifetimes: {
     show() {
-      this.observeFriends();
       const next = {};
       const routeIndex = resolveCurrentTabIndex();
       if (routeIndex >= 0 && routeIndex !== this.data.selected) next.selected = routeIndex;
@@ -74,9 +71,6 @@ Component({
     },
 
     hide() {
-      this._stopFriends?.();
-      this._stopFriends = null;
-      if (this.data.friendDot) this.setData({ friendDot: false });
       if (this.data.isWinter && !this.data.paused) {
         this.setData({ paused: true });
       }
@@ -84,13 +78,6 @@ Component({
   },
 
   methods: {
-    observeFriends() {
-      if (this._stopFriends) return;
-      this._stopFriends = require("../utils/friends").watchSummary(stats => {
-        const friendDot = !!(stats && (stats.unread || stats.pending));
-        if (friendDot !== !!this.data.friendDot) this.setData({ friendDot });
-      });
-    },
     syncRoute() {
       const routeIndex = resolveCurrentTabIndex();
       if (routeIndex >= 0 && routeIndex !== this.data.selected) {

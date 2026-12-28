@@ -54,7 +54,6 @@
     "pages/profile/index": { "network": "wifi", "packages": ["pages/game-history", "pages/profile-settings"] }
   },
   "subPackages": [
-    { "root": "packages/friends", "pages": ["index/index", "person/index", "chat/index", "group/index", "share/index"] },
     { "root": "pages/feedback", "pages": ["index", "history/index", "detail/index"] },
     { "root": "pages/legal", "pages": ["index"] },
     { "root": "pages/theme-settings", "pages": ["index"] },

@@ -350,6 +350,10 @@ func TestHoldemRoomVisibilityAndLedger(t *testing.T) {
 	if err != nil || history.Total != 1 || history.Matches[0].GameType != "holdem" {
 		t.Fatal(err, history)
 	}
+	var resultID int64
+	if err := h.s.store.db.QueryRow("SELECT game_result_id FROM holdem_result_refs WHERE actor='u:A'").Scan(&resultID); err != nil || resultID != history.Matches[0].ID {
+		t.Fatalf("settlement points to result %d, want %d: %v", resultID, history.Matches[0].ID, err)
+	}
 	var summary holdemHistoryDetails
 	if err = json.Unmarshal(history.Matches[0].Details, &summary); err != nil || summary.RoomID != h.v.RoomID || summary.Count != 2 || summary.SettlementID != rooms.Rooms[0].SettlementID {
 		t.Fatal(err, summary)

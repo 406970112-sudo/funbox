@@ -1,6 +1,3 @@
 {
-  "navigationBarTitleText": "你的功能盒",
-  "usingComponents": {
-    "fb-friend-send": "/components/fb-friend-send/index"
-  }
+  "navigationBarTitleText": "你的功能盒"
 }

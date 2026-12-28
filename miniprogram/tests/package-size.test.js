@@ -7,6 +7,17 @@ const { packOptions } = require("../project.config.json");
 
 const root = path.resolve(__dirname, "..");
 
+test("代码包不再包含好友分包、站内发送和同场资料组件或未读轮询", () => {
+  assert.ok(!subPackages.some(pkg => pkg.root === "packages/friends"));
+  const retired = /packages\/friends\/|fb-friend-send|fb-coplayers|utils\/(?:friends|friend-cards)\b|\/miniprogram\/friends\b|friendDot|friendUnread|openFriends/;
+  for (const file of fs.readdirSync(root, { recursive: true })) {
+    const name = file.split(path.sep).join("/");
+    if (name.startsWith("tests/") || !/\.(js|json|wxml|wxss)$/.test(name)) continue;
+    assert.doesNotMatch(name, retired);
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), "utf8"), retired, name);
+  }
+});
+
 test("在线牌桌素材不能放回小程序目录，即使配置了忽略规则", () => {
   assert.ok(!fs.existsSync(path.join(root, "assets/three-card")));
 });

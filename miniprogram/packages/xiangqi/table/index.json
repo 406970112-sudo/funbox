@@ -3,5 +3,5 @@
   "navigationBarBackgroundColor": "#f5f7fa",
   "disableScroll": true,
   "componentPlaceholder": { "room-talk": "view", "fb-prop-stage": "view" },
-  "usingComponents": { "fb-friend-send": "/components/fb-friend-send/index", "room-talk": "/packages/three-card/room-talk/index", "fb-prop-stage": "/components/fb-prop-stage/index" }
+  "usingComponents": { "room-talk": "/packages/three-card/room-talk/index", "fb-prop-stage": "/components/fb-prop-stage/index" }
 }

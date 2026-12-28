@@ -1,4 +1,5 @@
-const { followAccess, companionActions } = require("../companions");
+const { onFeatureSnapshot } = require("../../../utils/feature-entries");
+const schedule = require("../../../utils/meetup-calendar");
 const { navigateTo } = require("../../../utils/page-entry");
 const { withPlacement } = require("../../../utils/template-share");
 const { withTemplate } = require("../../../utils/template-host");
@@ -7,30 +8,53 @@ const { ROOT, themedPage, display, api, errorText, toast } = require("../shared"
 const { getAccessToken } = require("../../../utils/auth");
 
 Page(withTemplate("meetups.detail", themedPage({
-  ...companionActions,
-  data: { group: null, groupError: "", groupBusy: false, m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
+  data: { appointment: null, m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
   onLoad(options) {
     this.id = /^[a-f\d-]{36}$/i.test(options.id || "") ? options.id : "";
     this.created = options.created === "1";
-    this.setData({ groupFailed: options.groupFailed === "1" });
   },
   onShow() {
     if (this.owner !== getAccessToken()) {
       this.owner = getAccessToken();
       this.onAccessRevoked();
     }
-    followAccess(this);
+    this.stopAccess?.();
+    const updateCalendar = () => {
+      if (!this.visible) return;
+      const enabled = schedule.enabled(this.owner);
+      if (this.calendarEnabled === enabled) return;
+      this.calendarEnabled = enabled;
+      if (!enabled) this.setData({ appointment: null });
+      else if (this.data.m) this.refreshSchedule();
+    };
+    this.stopAccess = onFeatureSnapshot(updateCalendar);
+    updateCalendar();
     this.load();
   },
   onAccessRevoked() {
     this.sequence = (this.sequence || 0) + 1;
-    this.groupClient = null;
-    this.setData({ appointment: null, m: null, group: null, groupError: "", groupBusy: false, panel: "", error: "", count: 0, selected: [], busy: false });
+    this.setData({ appointment: null, m: null, panel: "", error: "", count: 0, selected: [], busy: false });
   },
   onHide() {
     this.stopAccess?.();
-    if (this.data.groupBusy) this.setData({ groupBusy: false });
     if (this.data.busy) this.setData({ busy: false });
+  },
+  refreshSchedule() {
+    const { m } = this.data;
+    const appointment = m && schedule.sync(this.owner, [m])[0];
+    this.setData({ appointment: appointment || null });
+  },
+  editSchedule({ currentTarget }) {
+    const visit = this.visit;
+    const row = this.data.appointment;
+    const live = () => this.visible && visit === this.visit && this.owner === getAccessToken() &&
+      !this.data.busy && !this.data.error && this.data.appointment?.selfId === row.selfId;
+    schedule.edit(row, currentTarget.dataset.action, live, saved => saved ? this.refreshSchedule() : this.load());
+  },
+  viewCalendar() {
+    const { m, appointment } = this.data;
+    if (!m || !appointment?.saved || !schedule.enabled(this.owner)) return;
+    navigateTo(wx, { url: "/packages/days-left/calendar?from=discover&date=" + m.date.date });
   },
   schedule() {
     clearTimeout(this.timer);
@@ -57,7 +81,6 @@ Page(withTemplate("meetups.detail", themedPage({
       if (old && old.position && m.registered) toast("已递补成功，你已在报名名单中");
       this.setData(patch);
       this.refreshSchedule();
-      this.refreshGroup();
     } catch (err) {
       if (this.sequence !== sequence) return;
       if (err.statusCode === 401 && this.owner) {
@@ -159,7 +182,6 @@ Page(withTemplate("meetups.detail", themedPage({
       this.setData({ m, panel: "" });
       this.refreshSchedule();
       if (body.action === "start" && m.roomId) return this.room(m);
-      this.refreshGroup();
       toast({ join: "报名成功", wait: "已加入候补", leave: "已退出", cancel: "组局已取消", start: "活动已开始", finish: "活动已结束" }[body.action]);
     } catch (err) {
       if (!current() || (token !== getAccessToken() && (err.statusCode !== 401 || getAccessToken()))) return;

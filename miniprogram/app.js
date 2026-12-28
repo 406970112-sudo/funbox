@@ -43,6 +43,11 @@ App({
     entryEvents.hide();
   },
 
+  onPageNotFound() {
+    // Shared links can outlive the subpackage that handled them.
+    wx.switchTab({ url: "/pages/index/index" });
+  },
+
   syncAuthState() {
     this.globalData.accessToken = getAccessToken();
     this.globalData.user = getStoredUser();
