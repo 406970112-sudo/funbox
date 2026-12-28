@@ -2,7 +2,7 @@ const { request } = require("./request");
 const { assetUrl } = require("./online-assets");
 
 function createLibrary(kind) {
-  if (!["books", "movies", "shorts"].includes(kind)) throw new Error("未知内容类型");
+  if (kind !== "books") throw new Error("未知内容类型");
   const base = "/miniprogram/media/" + kind;
   async function get(path, data, method = "GET") {
     try {

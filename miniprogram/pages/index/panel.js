@@ -488,7 +488,7 @@ Component({
       if (id === "party") return this.openParty();
       if (id === "notebook") return this.openNotebook();
       if (id === "memes") return this.openMemes();
-      if (["fishing", "paws", "panda", "listening", "cinema", "shorts"].includes(id) && this.canOpenFeature(id)) {
+      if (["fishing", "paws", "panda", "listening"].includes(id) && this.canOpenFeature(id)) {
         recordRecentTool(id);
         navigateTo(wx, { url: discoverPath(id) + "?from=home" });
       }

@@ -19,7 +19,7 @@ const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 const GROUPS = [
   { id: "life", title: "生活查询", tools: ["holidays", "daysLeft"] },
   { id: "notes", title: "记录工具", tools: ["notebook", "giftLedger"] },
-  { id: "fun", title: "趣味娱乐", tools: ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "cinema", "shorts", "threeCard", "holdem", "sichuan", "sangong"] },
+  { id: "fun", title: "趣味娱乐", tools: ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "threeCard", "holdem", "sichuan", "sangong"] },
 ];
 
 function sameValue(a, b) {

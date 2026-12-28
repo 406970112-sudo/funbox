@@ -6,8 +6,6 @@ module.exports = {
   "friends.group": "群聊设置",
   "friends.share": "发送给",
   "media.listening": "听书",
-  "media.cinema": "影视",
-  "media.shorts": "短剧",
   "feedback.history": "我的反馈",
   "meetups.list": "好友组局",
   "score.history": "最近战绩",

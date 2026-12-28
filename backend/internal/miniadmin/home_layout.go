@@ -18,18 +18,22 @@ type HomeLayout struct {
 
 // Layout membership never grants feature access. Party is a direct tool and
 // the ledger inherits its discover policy, just like the existing local pins.
+func validHomeCard(id string) bool {
+	switch id {
+	case "three-card", "holdem", "sichuan", "sangong", "gomoku", "xiangqi", "zombie", "fishing", "paws", "panda",
+		"listening", "notebook", "memes", "meetups", "gift-ledger", "holidays", "party", "website":
+		return true
+	default:
+		return false
+	}
+}
+
 func validHomeCards(ids []string) bool {
 	if len(ids) < 1 || len(ids) > 4 {
 		return false
 	}
 	for i, id := range ids {
-		switch id {
-		case "three-card", "holdem", "sichuan", "sangong", "gomoku", "xiangqi", "zombie", "fishing", "paws", "panda",
-			"listening", "cinema", "shorts", "notebook", "memes", "meetups", "gift-ledger", "holidays", "party", "website":
-		default:
-			return false
-		}
-		if slices.Contains(ids[:i], id) {
+		if !validHomeCard(id) || slices.Contains(ids[:i], id) {
 			return false
 		}
 	}
@@ -40,14 +44,17 @@ func (s *Store) HomeLayout(ctx context.Context) (HomeLayout, error) {
 	var layout HomeLayout
 	var raw string
 	err := s.db.QueryRowContext(ctx, `SELECT revision, cards FROM mini_home_layout_changes WHERE version=? ORDER BY revision DESC LIMIT 1`, FeatureVersion(ctx)).Scan(&layout.Revision, &raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return HomeLayout{IDs: []string{"three-card", "gomoku", "xiangqi", "holidays"}}, nil
-	}
-	if err != nil {
+	if err == nil {
+		if err := json.Unmarshal([]byte(raw), &layout.IDs); err != nil {
+			return HomeLayout{}, err
+		}
+		// Omit retired cards without changing the published revision or audit trail.
+		layout.IDs = slices.DeleteFunc(layout.IDs, func(id string) bool { return !validHomeCard(id) })
+	} else if !errors.Is(err, sql.ErrNoRows) {
 		return HomeLayout{}, err
 	}
-	if err = json.Unmarshal([]byte(raw), &layout.IDs); err != nil {
-		return HomeLayout{}, err
+	if len(layout.IDs) == 0 {
+		layout.IDs = []string{"three-card", "gomoku", "xiangqi", "holidays"}
 	}
 	return layout, nil
 }

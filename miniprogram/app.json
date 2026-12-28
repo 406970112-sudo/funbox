@@ -80,8 +80,6 @@
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },
     { "root": "packages/listening", "pages": ["index"] },
-    { "root": "packages/cinema", "pages": ["index"] },
-    { "root": "packages/shorts", "pages": ["index"] },
     {
       "root": "packages/three-card",
       "pages": ["table/index", "holdem/index", "sichuan/index", "sangong/index"],

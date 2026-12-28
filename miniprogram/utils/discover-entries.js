@@ -20,8 +20,6 @@ const paths = {
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
   listening: "/packages/listening/index",
-  cinema: "/packages/cinema/index",
-  shorts: "/packages/shorts/index",
   holdem: "/packages/three-card/holdem/index",
   sichuan: "/packages/three-card/sichuan/index",
   sangong: "/packages/three-card/sangong/index",
@@ -59,14 +57,6 @@ const TOOL_CATALOG = [
   {
     id: "listening", title: "听书", category: "fun", shortLabel: "听书",
     desc: "小说与评书", keywords: ["听小说", "有声书", "有声小说", "主播", "书架", "相声", "评书"], icon: "illustrations/listening-entry.png",
-  },
-  {
-    id: "cinema", title: "影视", category: "fun", shortLabel: "影视",
-    desc: "电影与剧集", keywords: ["电影", "电视剧", "追剧", "影片", "看剧"], icon: "illustrations/cinema-entry.png",
-  },
-  {
-    id: "shorts", title: "短剧", category: "fun", shortLabel: "短剧",
-    desc: "选集与连播", keywords: ["微短剧", "刷剧", "竖屏", "连播"], icon: "illustrations/shorts-entry.png",
   },
   {
     id: "holdem", title: "德州扑克 · 好友对战", category: "fun", shortLabel: "德州扑克",

@@ -67,8 +67,6 @@ var featureCatalog = []struct {
 	{"gomoku", "五子棋对战", []string{"home", "discover", "recent"}},
 	{"xiangqi", "中国象棋", []string{"home", "discover", "recent"}},
 	{"listening", "听书", []string{"home", "discover", "recent"}},
-	{"cinema", "影视", []string{"home", "discover", "recent"}},
-	{"shorts", "短剧", []string{"home", "discover", "recent"}},
 	{"holdem", "德州扑克 · 好友对战", []string{"home", "discover", "recent"}},
 	{"sichuan", "四川麻将 · 好友对战", []string{"home", "discover", "recent"}},
 	{"sangong", "比三公 · 好友对战", []string{"home", "discover", "recent"}},
@@ -250,10 +248,6 @@ func defaultFeature(id string) (Feature, error) {
 					Audience:          "all",
 					VisiblePlacements: slices.Clone(definition.placements),
 				},
-			}
-			// Keep the video entries off until Tingyou has supplied its integration.
-			if id == "cinema" || id == "shorts" {
-				f.Enabled = false
 			}
 			if id == "friends" {
 				f.Audience = "signed_in"

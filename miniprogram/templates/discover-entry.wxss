@@ -35,8 +35,6 @@
 .gift-ledger-entry { background: linear-gradient(120deg,#f5fffc,#d9f5ed); }
 .meme-entry { background: #eeeaff; }
 .listening-entry { background: linear-gradient(114deg,#eff5ff,#e0ebff); }
-.cinema-entry { background: linear-gradient(114deg,#f3f0ff,#eae4ff); }
-.shorts-entry { background: linear-gradient(114deg,#fff2ee,#ffe7de); }
 .holiday-entry { background: #e8f7f1; }
 
 .discover-title {

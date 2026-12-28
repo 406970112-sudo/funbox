@@ -118,6 +118,26 @@ func TestFeatureVersionMigration(t *testing.T) {
 	}
 }
 
+func TestHomeLayoutOmitsRetiredCards(t *testing.T) {
+	s, ctx := rewardsStore(t), context.Background()
+	defaults, err := s.HomeLayout(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO mini_home_layout_changes(version,revision,cards,operator_id,created_at)
+		VALUES ('release',4,'["party","retired","listening"]','owner',100), ('trial',2,'["retired"]','owner',200)`); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := s.HomeLayout(ctx)
+	if err != nil || layout.Revision != 4 || !slices.Equal(layout.IDs, []string{"party", "listening"}) {
+		t.Fatal(layout, err)
+	}
+	trial, err := s.HomeLayout(WithFeatureVersion(ctx, "trial"))
+	if err != nil || trial.Revision != 2 || !slices.Equal(trial.IDs, defaults.IDs) {
+		t.Fatal(trial, err)
+	}
+}
+
 func TestFeatureVersionMigrationRollsBack(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

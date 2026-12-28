@@ -34,19 +34,15 @@ func newMediaLibrary() *mediaLibrary {
 func registerMediaLibrary(mux *http.ServeMux, s *Server) {
 	library := newMediaLibrary()
 	gate := func(w http.ResponseWriter, r *http.Request) {
-		feature := map[string]string{"books": "listening", "movies": "cinema", "shorts": "shorts"}[r.PathValue("kind")]
-		if feature == "" {
-			http.NotFound(w, r)
-			return
-		}
-		if !s.allowMiniFeature(w, r, feature) {
+		if !s.allowMiniFeature(w, r, "listening") {
 			return
 		}
 		library.catalog(w, r)
 	}
-	for _, route := range []string{"GET /api/v1/miniprogram/media/{kind}", "GET /api/v1/miniprogram/media/{kind}/{id}", "POST /api/v1/miniprogram/media/{kind}/{id}/play/{episode}"} {
-		mux.HandleFunc(route, s.withOptionalAuth(s.withRateLimitedAPIPipeline("media-library", gate)))
-	}
+	books := s.withOptionalAuth(s.withRateLimitedAPIPipeline("media-library", gate))
+	mux.HandleFunc("GET /api/v1/miniprogram/media/books", books)
+	mux.HandleFunc("GET /api/v1/miniprogram/media/books/{id}", books)
+	mux.HandleFunc("POST /api/v1/miniprogram/media/books/{id}/play/{episode}", books)
 	// The native player cannot attach Authorization. A short-lived opaque ticket
 	// is issued by the gated play endpoint. Never redirect to a provider URL.
 	limit := NewRateLimiter(time.Minute, 360)
@@ -67,12 +63,6 @@ func mediaError(w http.ResponseWriter, err error) {
 
 func (m *mediaLibrary) catalog(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if r.PathValue("kind") != "books" {
-		// No third-party substitute or fabricated episode is returned while
-		// Tingyou's video integration is pending, even if enabled in the console.
-		writeJSON(w, 503, map[string]string{"error": "tingyou_video_pending", "detail": "听友视频服务暂未开放"})
-		return
-	}
 	id, episode := r.PathValue("id"), r.PathValue("episode")
 	var result any
 	var err error

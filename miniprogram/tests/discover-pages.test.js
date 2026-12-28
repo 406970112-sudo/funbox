@@ -283,7 +283,7 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
   const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
   assert.deepEqual(ids("life"), ["holidays", "daysLeft"]);
   assert.deepEqual(ids("notes"), ["notebook", "giftLedger"]);
-  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "cinema", "shorts", "threeCard", "holdem", "sichuan", "sangong"]);
+  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "threeCard", "holdem", "sichuan", "sangong"]);
   page.selectCategory({ currentTarget: { dataset: { category: "fun" } } });
   page.onSearchFocus();
   assert.equal(page.data.searchFocused, true);

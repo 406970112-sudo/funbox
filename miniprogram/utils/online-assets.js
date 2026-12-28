@@ -32,7 +32,7 @@ const saved = readVersions(CACHE_KEY);
 // The media gateway serves validated covers and short-lived playback tickets.
 // Large streams are read in ranges by native players, never cached as bundled assets.
 function libraryAsset(key) {
-  return typeof key === "string" && /^library\/(?:covers\/[A-Za-z0-9_-]{1,100}\.(?:webp|png|jpe?g|gif)\.jpg|streams\/[a-f0-9-]{36}\.(?:m4a|mp4))$/.test(key);
+  return typeof key === "string" && /^library\/(?:covers\/[A-Za-z0-9_-]{1,100}\.(?:webp|png|jpe?g|gif)\.jpg|streams\/[a-f0-9-]{36}\.m4a)$/.test(key);
 }
 
 function assetUrl(key) {

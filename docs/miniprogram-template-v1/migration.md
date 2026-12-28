@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-75 条路由中，首页、发现和我的三个底部导航页保持原生。其余 72 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+73 条路由中，首页、发现和我的三个底部导航页保持原生。其余 70 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -116,8 +116,6 @@
 | `packages/paws/index` | [`game.paws`](../../backend/internal/miniadmin/pilots/game.paws.json) | 喵喵下楼。开始页、标签栏、移动提示、声音与结算按钮 | 十个场景、百层挑战、道具与装扮、成绩记录、配乐与音效播放 |
 | `packages/panda/index` | [`game.panda`](../../backend/internal/miniadmin/pilots/game.panda.json) | 熊猫咚咚。开始页、坐击与连击提示、暂停、声音设置和结算按钮 | 连续攀爬、换竹与下滑、碰撞判定、计分、最高分保存与音频播放 |
 | `packages/listening/index` | [`media.listening`](../../backend/internal/miniadmin/pilots/media.listening.json) | 听书。发现和目录标题 | 书架、播放与进度 |
-| `packages/cinema/index` | [`media.cinema`](../../backend/internal/miniadmin/pilots/media.cinema.json) | 影视。收藏和选集标题 | 内容检索、选集和播放 |
-| `packages/shorts/index` | [`media.shorts`](../../backend/internal/miniadmin/pilots/media.shorts.json) | 短剧。剧场和选集标题 | 刷剧、选集和连播 |
 | `packages/zombie/game/index` | [`game.zombie`](../../backend/internal/miniadmin/pilots/game.zombie.json) | 僵尸大作战。大厅、组队、出击和结算文案 | 角色配装、地图探索、战斗、好友邀请、双人同步和重连 |
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |
 | `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、房间同步、计时、分享、扫码、战绩与复盘 |

@@ -25,21 +25,24 @@ func TestMediaLibraryGates(t *testing.T) {
 		}
 	}
 	requestJSON[map[string]any](t, c, "GET", entry+"profile", "", "", 403)
-	for _, kind := range []string{"movies", "shorts"} {
-		requestJSON[map[string]any](t, c, "GET", root+kind, "", "", 403)
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest("GET", root+kind, nil)
-		r.SetPathValue("kind", kind)
-		newMediaLibrary().catalog(w, r)
-		if w.Code != 503 || !strings.Contains(w.Body.String(), "tingyou_video_pending") {
-			t.Fatal("pending source must never substitute demo content")
-		}
-	}
 	requestJSON[map[string]any](t, c, "GET", root+"books?page=0", "", "", 400)
 	requestJSON[map[string]any](t, c, "GET", root+"books?page=1&category=unsupported", "", "", 400)
 	requestJSON[map[string]any](t, c, "GET", root+"books/bad", "", "", 400)
 	requestJSON[map[string]any](t, c, "POST", root+"books/10/play/0", "{}", f.MemberToken, 400)
 	requestJSON[map[string]any](t, c, "GET", f.Server.URL+"/miniprogram/library/covers/not-an-image.jpg", "", "", 400)
+}
+
+func TestMediaLibraryOnlyRoutesBooks(t *testing.T) {
+	mux := http.NewServeMux()
+	registerMediaLibrary(mux, &Server{})
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "other"}, {"GET", "other/1"}, {"POST", "other/1/play/1"},
+	} {
+		r := httptest.NewRequest(tc.method, "/api/v1/miniprogram/media/"+tc.path, nil)
+		if _, pattern := mux.Handler(r); pattern != "" {
+			t.Fatalf("unexpected media route: %s", pattern)
+		}
+	}
 }
 
 func TestMediaTicketExpiry(t *testing.T) {

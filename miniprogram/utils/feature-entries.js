@@ -19,8 +19,6 @@ const PLACEMENTS = {
   gomoku: DISCOVER_PLACEMENTS,
   xiangqi: DISCOVER_PLACEMENTS,
   listening: DISCOVER_PLACEMENTS,
-  cinema: DISCOVER_PLACEMENTS,
-  shorts: DISCOVER_PLACEMENTS,
   general: ["home"],
   "room-join": ["home", "score"],
   "room-resume": ["home"],

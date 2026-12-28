@@ -30,8 +30,6 @@ const tools = [
   card("paws", "喵喵下楼", "paws/entry.png", "喵", ["十个场景", "挑战百层"], "陪小猫下楼 · 挑战第 100 层", "去挑战"),
   card("panda", "熊猫咚咚", "panda/entry.png", "熊", ["滑下竹子", "撞飞瓢虫"], "滑下竹子 · 撞飞瓢虫", "去挑战"),
   card("listening", "听书", "illustrations/listening-entry.png", "听", ["小说", "评书"], "小说与评书", "去听书"),
-  card("cinema", "影视", "illustrations/cinema-entry.png", "影", ["电影", "剧集"], "电影与剧集", "去看看"),
-  card("shorts", "短剧", "illustrations/shorts-entry.png", "剧", ["选集", "连播"], "选集与连播", "去刷剧"),
   card("website", "更多功能", "", "盒", ["访问", "xwhub.cn"], "访问 xwhub.cn", "复制网址"),
 ];
 const CARDS = [...battles, ...tools];
