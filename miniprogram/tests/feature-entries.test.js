@@ -31,7 +31,7 @@ const notebook = (changes = {}) => ({
 });
 const holidays = (changes = {}) => notebook({ id: "holidays", visiblePlacements: ["home", "discover", "recent"], ...changes });
 
-test("正式版和开发版沿用原入口缓存，体验版独立缓存并拒绝其他版本的首页布局", async t => {
+test("三个版本各自缓存入口，拒绝其他版本的首页布局，旧服务端仅兼容正式版", async t => {
   const { freshUtility, requests, storage } = setup(t);
   const key = "funbox.feature-entries.v1";
   storage[key] = [notebook({ maintenance: true })];
@@ -42,30 +42,34 @@ test("正式版和开发版沿用原入口缓存，体验版独立缓存并拒�
     api.watchFeatureAccess("notebook", (state, source) => cached.push([state, source]));
     return { ...api, initial: cached[0] };
   }
-  const trial = load("trial");
-  assert.deepEqual(trial.initial, ["available", "defaults"]);
-  assert.equal(requests[0].header["X-Mini-Env-Version"], "trial");
   const data = { features: [notebook()], viewerRole: "", homeLayout: { ids: ["notebook"] } };
-  requests[0].success({ statusCode: 200, data: { ...data, configVersion: "trial" } });
-  await nextTick();
-  assert.equal(trial.getFeatureEntriesSnapshot("home").entries.notebook, "visible");
-  assert.deepEqual(trial.getFeatureEntriesSnapshot("home").layout, data.homeLayout);
+  for (const configVersion of ["trial", "develop"]) {
+    const api = load(configVersion);
+    assert.deepEqual(api.initial, ["available", "defaults"]);
+    const states = [];
+    api.watchFeatureEntries("home", (_, source, state) => states.push(state));
+    assert.equal(requests.at(-1).header["X-Mini-Env-Version"], configVersion);
+    const features = configVersion === "trial" ? [notebook()] : [notebook({ audience: "vip" })];
+    requests.at(-1).success({ statusCode: 200, data: { ...data, features, configVersion } });
+    await nextTick();
+    assert.equal(api.getFeatureEntriesSnapshot("home").entries.notebook, configVersion === "trial" ? "visible" : "hidden");
+    assert.deepEqual(api.getFeatureEntriesSnapshot("home").layout, data.homeLayout);
+    for (const other of ["release", undefined, configVersion === "trial" ? "develop" : "trial"]) {
+      assert.equal(api.acceptPageFeatures("", { ...data, configVersion: other }), false);
+      assert.equal(api.getFeatureEntriesSnapshot("home").entries.notebook, "hidden");
+      assert.equal(api.getFeatureEntriesSnapshot("home").layout, undefined);
+    }
+    assert.deepEqual(states, ["loading", "ready", "failed"]);
+  }
   assert.deepEqual(storage[key], [notebook({ maintenance: true })]);
-  for (const configVersion of ["release", undefined]) {
-    assert.equal(trial.acceptPageFeatures("", { ...data, configVersion }), false);
-    assert.equal(trial.getFeatureEntriesSnapshot("home").entries.notebook, "hidden");
-    assert.equal(trial.getFeatureEntriesSnapshot("home").layout, undefined);
-  }
-  for (const env of ["release", "develop"]) {
-    const api = load(env);
-    assert.deepEqual(api.initial, ["maintenance", "cached"]);
-    assert.equal(requests.at(-1).header["X-Mini-Env-Version"], undefined);
-    assert.equal(api.acceptPageFeatures("", { ...data, configVersion: "trial" }), false);
-    assert.equal(api.acceptPageFeatures("", {
-      ...data, features: storage[key], configVersion: "release",
-    }), true);
-  }
+  const release = load("release");
+  assert.deepEqual(release.initial, ["maintenance", "cached"]);
+  assert.equal(requests.at(-1).header["X-Mini-Env-Version"], undefined);
+  assert.equal(release.acceptPageFeatures("", { ...data, configVersion: "develop" }), false);
+  assert.equal(release.acceptPageFeatures("", { ...data, configVersion: "trial" }), false);
+  assert.equal(release.acceptPageFeatures("", data), true);
   assert.deepEqual(load("trial").initial, ["available", "cached"]);
+  assert.deepEqual(load("develop").initial, ["restricted", "cached"]);
 });
 
 test("还有几天按发现和最近使用分别生效，不开放首页和我的", t => {

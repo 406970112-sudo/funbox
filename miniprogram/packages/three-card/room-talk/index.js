@@ -61,7 +61,6 @@ Component({
   observers: {
     blocked(value) {
       if (!value || !this.active) return;
-      this.cancelChatDictation();
       this.setData({ ...closed, voicePanel: false });
     },
     "voice.speaking"(speaking) {

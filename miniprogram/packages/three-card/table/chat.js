@@ -3,7 +3,6 @@ const { requestId, errorText } = require("./api");
 const { chatLines } = require("./audio");
 const haptics = require("../../../utils/haptics");
 const { isMyTurn } = require("../shared/turn-reminder");
-const { dictationMethods, idleMic } = require("./chat-dictation");
 
 const {
   quick, phraseAt, roomPhraseIds, stickers, stickerOrder, quickByTextAndSticker, faceDetails, choicesFor, picker, recordUsage,
@@ -20,7 +19,6 @@ const readMarksKey = "funbox.tableChat.read.v1";
 const prefsKey = "funbox.tableChat.prefs.v1";
 const toast = title => wx.showToast({ title, icon: "none" });
 const closed = {
-  ...idleMic,
   chatOpen: false, chatQuickOpen: false, chatKeyboard: 0, chatDivider: 0, chatAnchor: "",
   chatPeek: null, chatRecipient: null, chatDetail: 0, chatGlance: false, chatAway: false, chatFocus: false,
 };
@@ -244,9 +242,7 @@ const dockItems = choices => ({
 });
 const chatMethods = {
   ...Props.methods,
-  ...dictationMethods,
   resetTableChat() {
-    this.cancelChatDictation();
     clearTimeout(this.bubbleTimer);
     this.chatOpenedAfter = null;
     this.messageKey = "";
@@ -260,7 +256,6 @@ const chatMethods = {
     return { ...empty };
   },
   pauseTableChat() {
-    this.cancelChatDictation();
     this.chatHandMeasure = null;
     this.chatChains?.clear();
     clearTimeout(this.bubbleTimer);
@@ -309,7 +304,6 @@ const chatMethods = {
       if (!changed) patch.chatUnread = unreadCount(this.data.chatRows, room.me, this.chatReadThrough);
     }
     const closing = this.data.chatOpen && patch.chatOpen === false;
-    if (closing || patch.quickOnly || patch.sheet) this.cancelChatDictation();
     if (!messages?.length && !closing) return;
     const d = { ...this.data, ...patch };
     const silent = changed || resuming || this.chatHistoryPending;
@@ -588,7 +582,6 @@ const chatMethods = {
     this.sync();
   },
   dismissTableChat() {
-    this.cancelChatDictation();
     const patch = { ...closed };
     this.flushChatBubbles(this.room, this.data, patch);
     this.setData(patch);
@@ -728,13 +721,10 @@ const chatMethods = {
     this.setChatKeyboardHeight(0);
   },
   toggleChatKeyboard() {
-    this.cancelChatDictation(true);
     if (this.data.chatKeyboard) this.hideChatKeyboard();
     else if (!this.data.quickOnly) this.setData({ chatTab: "", chatFocus: true }, () => this.measureChatFeed());
   },
   chatKeyboardChange(e) {
-    if (e.type === "focus" && this.chatDictation) this.cancelChatDictation(true);
-    if (e.type === "blur") this.chatCaret = -1;
     if (e.type === "focus" && !e.detail?.height) return;
     this.setChatKeyboardHeight(e.type === "blur" ? 0 : Math.max(0, e.detail?.height || 0));
   },
@@ -746,33 +736,28 @@ const chatMethods = {
       if (!this.data.chatAway) this.chatLatest();
     });
   },
-  setChatDraft(chatDraft, patch) {
-    this.setData({ chatDraft, chatCanSend: textAllowed(chatDraft), chatLength: Array.from(chatDraft).length, ...patch });
+  setChatDraft(chatDraft) {
+    this.setData({ chatDraft, chatCanSend: textAllowed(chatDraft), chatLength: Array.from(chatDraft).length });
   },
   editChat(e) {
-    this.cancelChatDictation(true);
-    this.chatCaret = e.detail.cursor ?? -1;
-    this.setChatDraft(e.detail.value, { chatCursor: -1 });
+    this.setChatDraft(e.detail.value);
   },
   clearChatDraft() {
-    if (this.data.chatMic) return this.cancelChatDictation();
-    this.cancelChatDictation();
-    this.setChatDraft("", { chatCursor: -1 });
+    this.setChatDraft("");
   },
   insertChatChip(e) {
     const snippet = e.currentTarget.dataset.text;
     if (!snippet) return;
-    this.cancelChatDictation(true);
     const current = this.data.chatDraft || "";
     if (Array.from(current).length > 80) return toast("请先删减到 80 字以内");
     const joined = (current ? current + " " : "") + snippet;
     const chatDraft = Array.from(joined).slice(0, 80).join("");
     haptics.tapLight();
-    this.setChatDraft(chatDraft, { chatCursor: -1 });
+    this.setChatDraft(chatDraft);
   },
   sendChatText(e) {
-    if (this.data.quickOnly || (this.data.chatMic && !this.data.chatMicText)) return;
-    const text = this.chatDictation ? this.data.chatDraft : e?.detail?.value ?? this.data.chatDraft;
+    if (this.data.quickOnly) return;
+    const text = e?.detail?.value ?? this.data.chatDraft;
     if (!textAllowed(text)) return toast("请输入 1～80 个字符");
     return this.sendTableMessage({ text: text.trim() }, { typed: true });
   },
@@ -841,7 +826,6 @@ const chatMethods = {
     const { typed = false, fromDock = false, fromPicker = false, allowClosed = false, preview = null } = opts;
     const d = this.data;
     if (!this.live() || !this.messageKey || (!d.chatOpen && !d.chatQuickOpen && !allowClosed) || d.chatSending) return;
-    this.cancelChatDictation(typed);
     const key = this.messageKey, seq = this.seq, draft = d.chatDraft, chatSession = this.chatSession;
     const prev = this.retryChat;
     const request = prev && prev.phraseId === body.phraseId && prev.text === body.text && prev.sticker === body.sticker && prev.chatTarget === body.chatTarget ? prev : {
@@ -883,7 +867,7 @@ const chatMethods = {
           if (this.data.chatCategory === "热门") patch.chatCategory = "常用";
         }
       }
-      if (typed && this.data.chatDraft === draft) Object.assign(patch, { chatDraft: "", chatCanSend: false, chatLength: 0, chatCursor: -1 });
+      if (typed && this.data.chatDraft === draft) Object.assign(patch, { chatDraft: "", chatCanSend: false, chatLength: 0 });
       // 旧回执不能收起后来重新打开的面板，也不能打断下一条草稿。
       const samePanel = this.data.chatOpen && this.chatSession === chatSession && this.data.chatDraft === draft;
       const shouldAutoClose = samePanel && this.data.chatAutoClose && !fromDock &&

@@ -1,3 +1,9 @@
+const versions = [
+  { id: "release", label: "正式版" },
+  { id: "trial", label: "体验版" },
+  { id: "develop", label: "开发版" },
+];
+
 // The administrator's editing target is independent of the running client.
 // Keep it for the current account while navigating back to the workbench.
 let selection;
@@ -11,28 +17,25 @@ function selectedVersion(userId) {
 }
 
 function versionFields(configVersion) {
-  const isTrial = configVersion === "trial";
-  return {
-    configVersion, isTrial, versionLabel: isTrial ? "体验版" : "正式版",
-    scopeText: isTrial ? "体验版 · 独立配置" : "正式版 · 开发版跟随",
-  };
+  const versionLabel = versions.find(item => item.id === configVersion).label;
+  return { configVersion, versionLabel, scopeText: versionLabel + " · 独立配置" };
 }
 
 function versionOptions(configVersion, params = {}) {
-  return configVersion === "trial" ? { ...params, configVersion } : params;
+  return configVersion === "release" ? params : { ...params, configVersion };
 }
 
-function publishNotice({ isTrial }, message) {
-  return (isTrial ? "仅体验版生效" : "正式版和开发版同步生效") + "\n\n" + message;
+function publishNotice({ versionLabel }, message) {
+  return "仅" + versionLabel + "生效\n\n" + message;
 }
 
-// The body guard prevents old servers that ignore the query from publishing a
-// trial edit to release. Never display a release response as editable trial data.
+// Repeat non-release targets in the body. Lost query parameters or older
+// servers must never redirect a trial/development edit to release.
 async function configRequest(api, configVersion, path, data) {
-  if (configVersion !== "release" && configVersion !== "trial") {
+  if (!versions.some(item => item.id === configVersion)) {
     throw { displayMessage: "配置版本无效，请重新进入入口管理。" };
   }
-  const url = configVersion === "trial" ? path + "?configVersion=trial" : path;
+  const url = configVersion === "release" ? path : path + "?configVersion=" + configVersion;
   const response = await api(url, data ? { method: "PUT", data: versionOptions(configVersion, data) } : {});
   if ((response.configVersion ?? "release") !== configVersion) {
     throw { displayMessage: "服务端未确认配置版本，请更新后重试。" };
@@ -48,4 +51,4 @@ function readPreference(key, version) {
   } catch { return undefined; }
 }
 
-module.exports = { rememberVersion, selectedVersion, versionFields, versionOptions, publishNotice, configRequest, readPreference };
+module.exports = { versions, rememberVersion, selectedVersion, versionFields, versionOptions, publishNotice, configRequest, readPreference };

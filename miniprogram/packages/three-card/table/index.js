@@ -831,7 +831,6 @@ Page(
         this.deferredResult = "";
       }
       // The first frame must land in the same setData as the new snapshot.
-      if (update.chatOpen === false) this.cancelChatDictation();
       if (initial) Object.assign(initial, update);
       else this.renderTable(update);
     },

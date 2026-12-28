@@ -4,8 +4,8 @@ const { editorData, editorMethods } = require("../utils/feature-editor");
 const { getAccessToken } = require("../../../utils/auth");
 const { groups, prepare, entryView, filterOptions, emptyFilter, filteredView, pinKey, readPins, pinGroups } = require("./catalog");
 
-const { rememberVersion, selectedVersion, versionFields, versionOptions, configRequest, publishNotice } = require("../utils/feature-version");
-const { configDiffs } = require("./compare");
+const { versions, rememberVersion, selectedVersion, versionFields, versionOptions, configRequest, publishNotice } = require("../utils/feature-version");
+const { comparisonConfigs, configDiffs } = require("./compare");
 const { layoutData, layoutMethods } = require("./layout");
 const { batchData, batchMethods, batchView, readBatches, closeBatchSheet, setEntryTitle } = require("./batch");
 
@@ -15,7 +15,8 @@ adminPage({
   templateKey: "admin.features",
   required: "features.manage",
   data: {
-    configVersion: "", isTrial: false, versionLabel: "", scopeText: "", comparing: false, diffs: [],
+    versions, configVersion: "", versionLabel: "", scopeText: "",
+    comparing: false, diffTargets: [], diffs: [],
     ...closed, ...layoutData, ...batchData, features: [], items: [], groups, group: "", search: "", searching: false,
     filterOptions, filter: emptyFilter, tags: [], pins: [], pinIds: [], audienceOptions: AUDIENCES,
   },
@@ -26,7 +27,7 @@ adminPage({
     this.dismissBatchUndo();
   },
   beforeAccessReset() {
-    this.otherConfig = null;
+    this.otherConfigs = [];
     if (this.session && !this.pageOptions?.layout) this.pageOptions = {};
     this.dismissBatchUndo();
   },
@@ -47,13 +48,13 @@ adminPage({
       return;
     }
     rememberVersion(userId, version);
-    const other = response.otherConfig;
-    this.otherConfig = other?.configVersion === (fields.isTrial ? "release" : "trial") && Array.isArray(other.features) ? other : null;
+    this.otherConfigs = comparisonConfigs(response, version);
+    const diffTargets = this.otherConfigs.map(({ id, label }) => ({ id, label }));
     const pinIds = readPins(userId, features, version);
     const state = this.pageOptions?.state;
     const initialFilter = !this.data.ready && ["maintenance", "closed"].includes(state);
-    const patch = { ...fields, features, pinIds, ...readBatches(userId, features, version) };
-    if (!this.otherConfig) patch.comparing = false;
+    const patch = { ...fields, diffTargets, features, pinIds, ...readBatches(userId, features, version) };
+    if (!diffTargets.length) patch.comparing = false;
     if (switching) patch.selectedIds = [];
     if (initialFilter) patch.filter = { ...this.data.filter, state };
     this.updateItems(patch, initialFilter);
@@ -76,7 +77,7 @@ adminPage({
   switchVersion({ currentTarget }) {
     const version = currentTarget.dataset.version;
     const { configVersion, busy, sheet, refreshing, layoutMode, selectedIds } = this.data;
-    if (!["release", "trial"].includes(version) || version === configVersion || busy || sheet || refreshing || layoutMode) return;
+    if (!versions.some(item => item.id === version) || version === configVersion || busy || sheet || refreshing || layoutMode) return;
     this.closeDiff();
     return this.action(async ({ api, active }) => {
       if (selectedIds.length && !await confirm("切换到" + versionFields(version).versionLabel + "？",
@@ -91,7 +92,7 @@ adminPage({
   },
   openDiff() {
     if (this.data.busy || this.data.sheet || this.data.refreshing) return;
-    if (!this.otherConfig) return toast("暂时无法对比版本，请刷新后重试");
+    if (!this.data.diffTargets.length) return toast("暂时无法对比版本，请刷新后重试");
     this.dismissBatchUndo();
     this.setData({ comparing: true });
   },
@@ -106,7 +107,7 @@ adminPage({
   },
   updateItems(patch, top = false) {
     const next = { ...this.data, ...patch };
-    if (patch.features) patch.diffs = configDiffs(next, this.otherConfig);
+    if (patch.features) patch.diffs = configDiffs(next, this.otherConfigs);
     const { items, tags, searching, recovery } = filteredView(next, next.filter);
     const pins = next.pinIds.map(id => next.features.find(item => item.id === id)).filter(Boolean);
     const view = next.batchMode ? batchView(next, items) : { items };

@@ -359,6 +359,31 @@ test("失败与重复回执不累计，重试成功、速发和跟发各计一�
   assert.deepEqual(d.chatDockPhrases.map(p => p.phraseId), [8, 23, 19]);
 });
 
+test("文字聊天最多发送 80 字，仅快捷语模式下键盘确认也不能发送", async t => {
+  const { page, calls } = setup(t);
+  page.openTableChat();
+  await flush();
+  const text = "好".repeat(80);
+  page.editChat(input(text + "了"));
+  assert.equal(page.data.chatCanSend, false);
+  await page.sendChatText();
+  page.editChat(input(text));
+  assert.equal(page.data.chatLength, 80);
+  assert.equal(page.data.chatCanSend, true);
+  page.setData({ quickOnly: true });
+  await page.sendChatText(input(text));
+  assert.equal(calls.some(cmd => cmd.action === "chat"), false);
+  assert.equal(page.data.chatDraft, text);
+
+  page.setData({ quickOnly: false });
+  await page.sendChatText(input(text));
+  assert.equal(calls.at(-1).action, "chat");
+  assert.equal(calls.at(-1).text, text);
+  assert.equal(page.data.chatDraft, "");
+  assert.equal(page.data.chatLength, 0);
+  assert.equal(page.data.chatCanSend, false);
+});
+
 test("金花 19 条快捷语、29 个表情与输入草稿互不影响，网络重试复用发送编号", async t => {
   const { page, room, calls, notices } = setup(t);
   const d = page.data;
@@ -733,6 +758,8 @@ test("所有聊天图集使用在线资源，快捷语和独立表情在消息�
   assert.match(css, /--chat-head:44px/);
   assert.match(chat, /chat-echo-btn/);
   assert.match(chat, /adjust-position="{{false}}"/);
+  assert.match(chat, /wx:if="{{!quickOnly}}" class="chat-footer /);
+  assert.match(chat, /<input value="{{chatDraft}}"[^>]*maxlength="80"[^>]*bindconfirm="sendChatText"/);
   assert.match(chat, /<swiper .*chat-pages/);
   assert.doesNotMatch(chat, /<picker /);
   assert.match(chat, /bindtap="changeChatCategory"/);

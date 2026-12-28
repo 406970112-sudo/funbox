@@ -1,13 +1,14 @@
-.version-row, .version-link, .version-tip, .link-diff, .diff-name, .diff-equal, .equal-sign, .scope-info {
+.version-row, .version-link, .version-tip, .link-diff, .diff-name, .diff-equal, .equal-sign {
   display: flex;
   align-items: center;
 }
 .version-row { height: 76rpx; justify-content: space-between; gap: 18rpx; }
-.version-seg { width: 57.5%; background: #e3ebf8; }
+.version-seg { width: 72%; background: #e3ebf8; }
 .version-seg .admin-seg-item { height: 64rpx; font-size: 27rpx; }
 .version-seg .admin-seg-item--active { color: var(--fb-primary); }
-.version-seg .fb-spring-thumb { width: calc(50% - 6rpx); }
+.version-seg .fb-spring-thumb { width: calc(33.333333% - 4rpx); }
 .version-seg .to-trial { transform: translateX(100%); }
+.version-seg .to-develop { transform: translateX(200%); }
 .version-link {
   flex: 1;
   flex-direction: column;
@@ -18,18 +19,7 @@
   line-height: 1.42;
   font-size: 23rpx;
 }
-.version-tip { gap: 10rpx; color: var(--fb-muted); font-weight: 500; white-space: nowrap; }
-.scope-info {
-  justify-content: center;
-  box-sizing: border-box;
-  height: 27rpx;
-  width: 27rpx;
-  border: 2rpx solid #8191ab;
-  border-radius: 50%;
-  font-family: Arial, sans-serif;
-  font-size: 20rpx;
-  font-weight: 600;
-}
+.version-tip { color: var(--fb-muted); font-weight: 500; white-space: nowrap; }
 .link-diff { color: var(--fb-primary); font-weight: 600; gap: 4rpx; }
 .link-diff .admin-chevron { width: 10rpx; height: 10rpx; }
 .layout-page > .scope-band, .sheet-content > .scope-band { margin-bottom: 20rpx; background: #e3edff; }
@@ -45,7 +35,7 @@
   margin-bottom: 16rpx;
 }
 .equal-sign .admin-tick { width: 28rpx; height: 14rpx; border-width: 5rpx; }
-.diff-name { gap: 15rpx; }
+.diff-name { min-width: 0; gap: 15rpx; }
 .diff-name .entry-icon, .diff-name .layout-fig { height: 58rpx; width: 58rpx; font-size: 58rpx; flex-shrink: 0; }
 .diff-name .layout-symbol { transform: scale(.8); }
 .diff-name .entry-icon .video-coin { font-size: 50rpx; }
@@ -54,13 +44,28 @@
 .diff-row .entry-action { flex: none; }
 .diff-values {
   margin-top: 10rpx;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 8rpx 44rpx;
   border-radius: 16rpx;
-  padding: 16rpx 18rpx;
-  background: linear-gradient(to right, var(--fb-canvas) calc(50% - 1rpx), var(--fb-line) calc(50% - 1rpx),
-    var(--fb-line) calc(50% + 1rpx), var(--fb-canvas) calc(50% + 1rpx));
+  overflow: hidden;
+  background: var(--fb-canvas);
 }
-.diff-label { font-size: 22rpx; color: var(--fb-muted); }
-.diff-value { font-size: 25rpx; white-space: pre-line; overflow-wrap: anywhere; font-weight: 600; line-height: 1.5; }
+.diff-line {
+  display: flex;
+  align-items: baseline;
+  gap: 24rpx;
+  padding: 14rpx 20rpx;
+}
+.diff-line + .diff-line { border-top: 1rpx solid var(--fb-line); }
+.diff-label { flex: none; font-size: 23rpx; color: var(--fb-muted); }
+.diff-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 25rpx;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.diff-current { background: var(--fb-primary-soft); }
+.diff-current .diff-label { font-weight: 700; color: var(--fb-primary); }
+.diff-actions .admin-secondary { flex: 1; }

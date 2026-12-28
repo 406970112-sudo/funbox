@@ -28,22 +28,22 @@ function setup(t) {
   return calls;
 }
 
-test("只认微信运行环境的 trial，开发版和无法读取版本时走正式配置", async t => {
+test("正式版、未知环境和无法读取版本时沿用正式配置", async t => {
   const calls = setup(t);
   const path = "/miniprogram/features";
   await request({ path });
   wx.getAccountInfoSync = () => { throw new Error("unavailable"); };
   await request({ path });
-  for (const envVersion of ["release", "develop", "unknown", "TRIAL", "", undefined]) {
+  for (const envVersion of ["release", "unknown", "TRIAL", "DEVELOP", "develop ", "", undefined]) {
     wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
     await request({ path });
   }
   assert.ok(calls.every(o => !Object.hasOwn(o.header, header)));
 });
 
-test("体验版普通请求、上传、鉴权下载和游戏连接携带同一版本，保留原有凭据与来源", async t => {
+for (const envVersion of ["trial", "develop"]) test(envVersion + " 普通请求、上传、鉴权下载和游戏连接携带同一版本，保留原有凭据与来源", async t => {
   const calls = setup(t);
-  wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: "trial" } });
+  wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
   await request({ path: "/miniprogram/features", auth: true, header: { "X-Test": "ok" } });
   await uploadMedia("temp", "image", {});
   await downloadMedia("image");
@@ -54,7 +54,7 @@ test("体验版普通请求、上传、鉴权下载和游戏连接携带同一�
   assert.ok(room.open());
   assert.equal(calls.length, 6);
   for (const o of calls) {
-    assert.equal(o.header[header], "trial");
+    assert.equal(o.header[header], envVersion);
     assert.doesNotMatch(o.url, /envVersion|configVersion/);
     if (!o.url.includes("/realtime/ws")) assert.equal(o.header.Authorization, "Bearer user");
     if (o.url.startsWith("wss:")) assert.equal(o.header.Origin, "https://www.xwhub.cn");

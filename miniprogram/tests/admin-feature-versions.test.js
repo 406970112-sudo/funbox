@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 
 const event = (dataset = {}, value) => ({ currentTarget: { dataset }, detail: { value } });
 const trial = event({ version: "trial" });
+const develop = event({ version: "develop" });
 const release = event({ version: "release" });
 const note = event({ id: "notebook" });
 
@@ -16,7 +17,7 @@ function harness(t, userId) {
       enabled: true, audience: "all", maintenance: false,
     })),
   };
-  const db = { release: structuredClone(initial), trial: structuredClone(initial) };
+  const db = { release: structuredClone(initial), trial: structuredClone(initial), develop: structuredClone(initial) };
   const storage = new Map([["accessToken", userId]]);
   const env = { db, storage, prompts: [], writes: [], navigation: [], reads: [], accept: true };
   global.wx = {
@@ -42,11 +43,10 @@ function harness(t, userId) {
           },
         });
         assert.equal(path, "/features");
-        const other = configVersion === "trial" ? "release" : "trial";
-        return send({
-          ...config, configVersion,
-          otherConfig: { ...db[other], features: db[other].features.slice().reverse(), configVersion: other },
-        });
+        // Reverse both arrays to test that columns and entries are matched by ID.
+        const otherConfigs = Object.keys(db).reverse().filter(id => id !== configVersion).map(id =>
+          ({ ...db[id], features: db[id].features.slice().reverse(), configVersion: id }));
+        return send({ ...config, configVersion, otherConfigs, otherConfig: otherConfigs.at(-1) });
       }
       const { configVersion: bodyVersion, ...body } = options.data;
       env.writes.push({ path, configVersion, bodyVersion, body });
@@ -81,7 +81,7 @@ function harness(t, userId) {
   return env;
 }
 
-test("入口对比按 ID 匹配，单项与快捷发布只更新目标版本，正式版注明开发版同步", async t => {
+test("入口对比按版本和入口 ID 匹配，单项与快捷发布只更新选中版本", async t => {
   const env = harness(t, "single");
   const page = await env.open();
   page.openDiff();
@@ -100,7 +100,9 @@ test("入口对比按 ID 匹配，单项与快捷发布只更新目标版本，�
   assert.equal(env.writes[0].bodyVersion, "trial");
   assert.deepEqual(page.data.diffs.map(f => f.id), ["notebook"]);
   const lines = page.data.diffs[0].lines;
-  assert.deepEqual(lines.map(row => row.right), ["发现", "VIP 与 SVIP", "维护中"]);
+  assert.deepEqual(lines.map(row => row.id), ["release", "trial", "develop"]);
+  assert.equal(lines[1].value, "发现\nVIP 与 SVIP\n维护中");
+  assert.equal(lines[2].value, lines[0].value);
   await page.switchVersion(release);
   assert.equal(page.data.search, "笔记本");
   assert.deepEqual(page.data.diffs[0].lines, lines);
@@ -110,52 +112,70 @@ test("入口对比按 ID 匹配，单项与快捷发布只更新目标版本，�
   assert.equal(page.data.draft.audience, "all");
   await page.closeSheet();
   await page.toggleFeature(note);
-  assert.match(env.prompts.at(-1), /正式版和开发版同步生效/);
+  assert.match(env.prompts.at(-1), /仅正式版生效/);
   assert.equal(env.db.release.features[0].enabled, false);
   assert.equal(env.db.trial.features[0].enabled, true);
   assert.equal(env.writes[1].bodyVersion, undefined);
-  assert.equal(page.data.diffs[0].lines[0].left, "入口已关闭");
+  assert.match(page.data.diffs[0].lines[0].value, /^入口已关闭/);
+  assert.equal(env.db.develop.features[0].enabled, true);
+  await page.switchVersion(develop);
+  assert.equal(page.data.configVersion, "develop");
+  assert.equal(page.data.versionLabel, "开发版");
+  assert.match(page.data.scopeText, /开发版/);
+  page.openDiff();
+  page.diffEdit(note);
+  page.changeAudience(event({ audience: "svip" }));
+  await page.publish();
+  assert.match(env.prompts.at(-1), /仅开发版生效/);
+  assert.equal(env.writes[2].bodyVersion, "develop");
+  assert.equal(env.writes[2].configVersion, "develop");
+  assert.equal(env.db.release.features[0].audience, "all");
+  assert.equal(env.db.trial.features[0].audience, "vip");
+  assert.equal(env.db.develop.features[0].audience, "svip");
+  assert.match(page.data.diffs[0].lines[2].value, /仅 SVIP/);
 });
 
-test("工作台统计和子页面保持上次的目标版本，账号切换后不沿用另一人的数据", async t => {
-  const env = harness(t, "workbench");
-  const bench = await env.open("workbench");
-  const list = await env.open();
-  await list.switchVersion(trial);
-  await list.toggleFeature(note);
-  list.openFeature(note);
-  list.openHomeLayout(event());
-  assert.deepEqual(env.navigation, [
-    "/packages/admin/feature/index?id=notebook&configVersion=trial",
-    "/packages/admin/features/index?layout=1&configVersion=trial",
-  ]);
-  env.intercept = options => options.fail({ errMsg: "offline" });
-  await bench.onShow();
-  assert.equal(bench.data.versionLabel, "体验版");
-  assert.deepEqual(bench.data.quickStats, []);
-  assert.equal(bench.data.modules[0].badge, "");
-  env.intercept = null;
-  await bench.onShow();
-  assert.equal(bench.data.versionLabel, "体验版");
-  assert.equal(bench.data.quickStats.at(-1).label, "体验版已关闭");
-  assert.equal(bench.data.quickStats.at(-1).value, 1);
-  bench.openModule(event({ id: "features", state: "closed" }));
-  assert.match(env.navigation.at(-1), /state=closed&configVersion=trial$/);
-  assert.deepEqual(env.reads.at(-1), ["/summary", "trial"]);
-  const filtered = await env.open("features", { state: "closed", configVersion: "trial" });
-  assert.equal(filtered.data.items.length, 1);
-  env.storage.set("accessToken", "other-account");
-  await bench.onShow();
-  assert.equal(bench.data.versionLabel, "正式版");
-  assert.equal(bench.data.quickStats.at(-1).value, 0);
-  assert.deepEqual(env.reads.at(-1), ["/summary", "release"]);
-  await list.onShow();
-  assert.equal(list.data.configVersion, "release");
-  assert.equal(list.data.features[0].enabled, true);
-  await filtered.onShow();
-  assert.equal(filtered.data.configVersion, "release");
-  assert.equal(filtered.data.items.length, 2);
-});
+for (const [version, label] of [["trial", "体验版"], ["develop", "开发版"]]) {
+  test(label + "工作台统计和子页面保持目标版本，账号切换后不沿用另一人的数据", async t => {
+    const env = harness(t, "workbench-" + version);
+    const bench = await env.open("workbench");
+    const list = await env.open();
+    await list.switchVersion(event({ version }));
+    await list.toggleFeature(note);
+    list.openFeature(note);
+    list.openHomeLayout(event());
+    assert.deepEqual(env.navigation, [
+      "/packages/admin/feature/index?id=notebook&configVersion=" + version,
+      "/packages/admin/features/index?layout=1&configVersion=" + version,
+    ]);
+    env.intercept = options => options.fail({ errMsg: "offline" });
+    await bench.onShow();
+    assert.equal(bench.data.versionLabel, label);
+    assert.deepEqual(bench.data.quickStats, []);
+    assert.equal(bench.data.modules[0].badge, "");
+    env.intercept = null;
+    await bench.onShow();
+    assert.equal(bench.data.versionLabel, label);
+    assert.equal(bench.data.quickStats.at(-1).label, label + "已关闭");
+    assert.equal(bench.data.quickStats.at(-1).value, 1);
+    bench.openModule(event({ id: "features", state: "closed" }));
+    assert.match(env.navigation.at(-1), new RegExp("state=closed&configVersion=" + version + "$"));
+    assert.deepEqual(env.reads.at(-1), ["/summary", version]);
+    const filtered = await env.open("features", { state: "closed", configVersion: version });
+    assert.equal(filtered.data.items.length, 1);
+    env.storage.set("accessToken", "other-account");
+    await bench.onShow();
+    assert.equal(bench.data.versionLabel, "正式版");
+    assert.equal(bench.data.quickStats.at(-1).value, 0);
+    assert.deepEqual(env.reads.at(-1), ["/summary", "release"]);
+    await list.onShow();
+    assert.equal(list.data.configVersion, "release");
+    assert.equal(list.data.features[0].enabled, true);
+    await filtered.onShow();
+    assert.equal(filtered.data.configVersion, "release");
+    assert.equal(filtered.data.items.length, 2);
+  });
+}
 
 test("版本对比按实际广告设置逐字段显示，忽略修订号和变更时间", async t => {
   const env = harness(t, "reward");
@@ -166,6 +186,7 @@ test("版本对比按实际广告设置逐字段显示，忽略修订号和变�
   };
   env.db.release.features.push({ ...ad, revision: 1, lastChangeId: 5 });
   env.db.trial.features.push({ ...ad, revision: 2, lastChangeId: 8 });
+  env.db.develop.features.push({ ...ad, revision: 1, lastChangeId: 12 });
   const page = await env.open();
   assert.deepEqual(page.data.diffs, []);
   await page.switchVersion(trial);
@@ -173,9 +194,8 @@ test("版本对比按实际广告设置逐字段显示，忽略修订号和变�
   page.editAd(event({ key: "reward" }, "20"));
   page.editAd(event({ key: "cooldownSeconds" }, "0"));
   await page.publish();
-  assert.deepEqual(page.data.diffs[0].lines, [
-    { left: "每次 30 积分", right: "每次 20 积分" },
-    { left: "观看间隔 15 秒", right: "观看间隔 0 秒" },
+  assert.deepEqual(page.data.diffs[0].lines.map(row => row.value), [
+    "每次 30 积分\n观看间隔 15 秒", "每次 20 积分\n观看间隔 0 秒", "每次 30 积分\n观看间隔 15 秒",
   ]);
   assert.equal(env.db.release.features.at(-1).rewardedAd.reward, 30);
 });
@@ -271,4 +291,80 @@ test("切换失败或旧服务端不确认版本时保留原配置，已离开�
   await pending;
   assert.equal(page.data.configVersion, "release");
   assert.equal(page.data.busy, false);
+});
+
+test("开发版布局和批量撤销互不影响另外两版，分组和常用入口独立保存", async t => {
+  const env = harness(t, "three");
+  const before = structuredClone(env.db.release);
+  const page = await env.open("features", { configVersion: "develop" });
+  const oldPins = page.data.pinIds;
+  page.editPins();
+  page.pickPin(note);
+  page.savePins();
+  assert.notDeepEqual(page.data.pinIds, oldPins);
+  page.toggleBatch();
+  page.selectBatchScope();
+  page.previewBatch(event({ action: "close" }));
+  await page.publishBatch();
+  assert.equal(page.data.diffs.length, 2);
+  await page.undoBatch();
+  assert.equal(page.data.diffs.length, 0);
+  assert.ok(env.storage.has("funbox.admin.entry-batches.v1.three.develop"));
+  await page.switchVersion(trial);
+  assert.deepEqual(page.data.pinIds, oldPins);
+  assert.equal(page.data.lastBatch, null);
+  const layout = await env.open("features", { layout: "1", configVersion: "develop" });
+  layout.changeLayout(event({ action: "count", value: 1 }));
+  await layout.saveHomeLayout();
+  assert.match(env.prompts.at(-1), /仅开发版生效/);
+  await page.onShow();
+  assert.deepEqual(page.data.diffs.map(item => item.id), ["_layout"]);
+  const [online, testing, dev] = page.data.diffs[0].lines;
+  assert.equal(online.value, testing.value);
+  assert.notEqual(online.value, dev.value);
+  assert.ok(env.writes.every(w => w.configVersion === "develop" && w.bodyVersion === "develop"));
+  assert.deepEqual(env.db.release, before);
+  assert.deepEqual(env.db.trial, before);
+});
+
+test("两版本服务端仍能进行两版对比，开发版未获确认时不可编辑或误写正式版", async t => {
+  const env = harness(t, "compat");
+  env.db.trial.features[0].enabled = false;
+  env.intercept = (o, send) => send({
+    ...env.db.release, configVersion: "release",
+    otherConfig: { ...env.db.trial, configVersion: "trial" },
+  });
+  const page = await env.open();
+  page.openDiff();
+  assert.equal(page.data.comparing, true);
+  assert.deepEqual(page.data.diffs[0].lines.map(row => row.id), ["release", "trial"]);
+  await page.switchVersion(develop);
+  assert.equal(page.data.configVersion, "release");
+  assert.match(page.data.error, /未确认配置版本/);
+  const jump = await env.open("feature", { id: "notebook", configVersion: "develop" });
+  assert.equal(jump.data.ready, false);
+  assert.equal(jump.data.feature, null);
+  assert.equal(env.writes.length, 0);
+});
+
+test("三版对比缺少快照时不显示配置一致，错误目标不能读取正式版", async t => {
+  const env = harness(t, "incomplete");
+  const page = await env.open();
+  assert.deepEqual(page.data.versions.map(item => item.label), ["正式版", "体验版", "开发版"]);
+  assert.deepEqual(page.data.diffTargets.map(item => item.id), ["trial", "develop"]);
+  page.openDiff();
+  env.intercept = (o, send) => send({
+    ...env.db.release, configVersion: "release",
+    otherConfigs: [{ ...env.db.trial, configVersion: "trial" }],
+  });
+  await page.onShow();
+  page.openDiff();
+  assert.equal(page.data.comparing, false);
+  assert.deepEqual(page.data.diffTargets, []);
+  const reads = env.reads.length;
+  const bad = await env.open("feature", { id: "notebook", configVersion: "development" });
+  assert.equal(bad.data.ready, false);
+  assert.match(bad.data.error, /配置版本无效/);
+  assert.equal(env.reads.length, reads);
+  assert.equal(env.writes.length, 0);
 });

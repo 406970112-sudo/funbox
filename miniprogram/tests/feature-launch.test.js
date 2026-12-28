@@ -54,18 +54,18 @@ function launch(t, pageKey = key, token = "A", envVersion = "release") {
   return { sockets, requests, redirects, patches, page, network, reply, reads:()=>reads, shows:()=>shows };
 }
 
-test("体验版首开和入口事件重查携带运行版本，遇正式版快照不渲染", async t => {
-  const a = launch(t, key, "A", "trial");
+for (const envVersion of ["trial", "develop"]) test(envVersion + " 首开和入口事件重查携带运行版本，遇正式版快照不渲染", async t => {
+  const a = launch(t, key, "A", envVersion);
   const start = a.page.onShow();
-  assert.equal(a.sockets[0].header["X-Mini-Env-Version"], "trial");
-  assert.equal(a.requests[0].header["X-Mini-Env-Version"], "trial");
+  assert.equal(a.sockets[0].header["X-Mini-Env-Version"], envVersion);
+  assert.equal(a.requests[0].header["X-Mini-Env-Version"], envVersion);
   a.reply(undefined, 200, { configVersion: "release" });
   await start;
   assert.equal(a.shows(), 0);
   assert.equal(a.page.data.tplReady, false);
   a.sockets[0].send({ type: "features-changed", featureId: "memes" });
-  assert.equal(a.requests[1].header["X-Mini-Env-Version"], "trial");
-  a.reply(undefined, 200, { configVersion: "trial" });
+  assert.equal(a.requests[1].header["X-Mini-Env-Version"], envVersion);
+  a.reply(undefined, 200, { configVersion: envVersion });
   await tick();
   assert.equal(a.shows(), 1);
   assert.equal(a.page.data.tplReady, true);

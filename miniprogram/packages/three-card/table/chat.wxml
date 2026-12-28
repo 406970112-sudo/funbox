@@ -226,29 +226,19 @@
     </block>
 
     <view wx:if="{{!quickOnly}}" class="chat-footer {{chatKeyboard ? 'chat-footer-typing' : ''}}">
-      <view class="chat-input {{chatKeyboard ? 'chat-input-active' : ''}} {{chatMic ? 'chat-mic-' + chatMic : ''}}">
-        <button bindtap="toggleChatKeyboard" aria-label="{{chatMic ? '切换为打字' : chatKeyboard ? '收起键盘' : '打开键盘'}}">
-          <view wx:if="{{chatMic === 'listen'}}" class="chat-wave" aria-hidden="true"><view/><view/><view/><view/><view/></view>
-          <view wx:elif="{{chatMic === 'starting' || chatMic === 'ending'}}" class="chat-mic-spinner" aria-hidden="true"/>
-          <view wx:else class="chat-keyboard-icon" aria-hidden="true"/>
+      <view class="chat-input {{chatKeyboard ? 'chat-input-active' : ''}}">
+        <button bindtap="toggleChatKeyboard" aria-label="{{chatKeyboard ? '收起键盘' : '打开键盘'}}">
+          <view class="chat-keyboard-icon" aria-hidden="true"/>
         </button>
-        <input value="{{chatDraft}}" focus="{{chatFocus}}" cursor="{{chatCursor}}" maxlength="{{chatDraft.length > 80 ? -1 : 80}}"
-          placeholder="{{chatMicHint || (chatMic === 'mute' ? '房间已开麦' : chatMic === 'starting' ? '正在准备…' : chatMic === 'listen' ? '正在听…' : chatMic === 'ending' ? '正在转文字…' : '和' + (partner || '牌友') + '聊两句…')}}" placeholder-class="chat-placeholder"
+        <input value="{{chatDraft}}" focus="{{chatFocus}}" maxlength="80"
+          placeholder="和{{partner || '牌友'}}聊两句…" placeholder-class="chat-placeholder"
           bindinput="editChat" confirm-type="send" confirm-hold="{{!chatPulse.lobby && !chatAutoClose}}" bindconfirm="sendChatText" bindkeyboardheightchange="chatKeyboardChange"
           bindfocus="chatKeyboardChange" bindblur="chatKeyboardChange" fixed="{{true}}" adjust-position="{{false}}" hold-keyboard="{{true}}"/>
-        <text wx:if="{{chatMicHint && chatDraft}}" class="chat-mic-error" aria-live="polite">{{chatMicHint}}</text>
-        <button wx:elif="{{(!chatMic && chatDraft) || chatMic === 'mute'}}" class="chat-clear-btn" bindtap="clearChatDraft" aria-label="{{chatMic ? '取消闭麦' : '清空输入'}}">×</button>
-        <text wx:if="{{chatLength >= 50 && !chatMicHint && chatMic !== 'mute'}}" class="chat-limit {{chatLength >= 65 ? 'chat-limit-warn' : ''}}">{{chatLength}}/80</text>
-        <button class="chat-mic" hover-class="none" disabled="{{chatSending}}"
-          bindtouchstart="captureChatSelection" catchtap="tapChatMic"
-          aria-label="{{chatMic === 'mute' ? '闭麦转写' : chatMic ? '取消语音输入，恢复原草稿' : '语音转文字'}}">
-          <text wx:if="{{chatMic === 'mute'}}">闭麦转写</text>
-          <text wx:elif="{{chatMic}}">取消</text>
-          <view wx:else class="chat-mic-icon"/>
-        </button>
+        <button wx:if="{{chatDraft}}" class="chat-clear-btn" bindtap="clearChatDraft" aria-label="清空输入">×</button>
+        <text wx:if="{{chatLength >= 50}}" class="chat-limit {{chatLength >= 65 ? 'chat-limit-warn' : ''}}">{{chatLength}}/80</text>
       </view>
       <button class="primary chat-send" bindtap="sendChatText" hover-class="fb-tap-btn"
-        disabled="{{!chatCanSend || chatSending || (chatMic && !chatMicText)}}">发送</button>
+        disabled="{{!chatCanSend || chatSending}}">发送</button>
     </view>
   </view>
 </view>

@@ -10,10 +10,10 @@
     </view>
     <scroll-view class="batch-scroll" scroll-y enhanced show-scrollbar="{{false}}">
       <view class="sheet-content">
-        <view class="sheet-tip">正式版和开发版共用配置，体验版独立保存。</view>
+        <view class="sheet-tip">{{diffTargets.length === 2 ? '三个版本独立保存' : '当前服务仅支持对比正式版和体验版'}}，当前编辑{{versionLabel}}。</view>
         <view wx:if="{{!diffs.length}}" class="diff-equal">
           <view class="equal-sign"><view class="admin-tick"></view></view>
-          <text class="admin-item-title">两个版本的配置一致</text>
+          <text class="admin-item-title">{{diffTargets.length === 2 ? '三个' : '两个'}}版本的配置一致</text>
           <text class="admin-meta">{{features.length}} 个入口和首页默认布局均相同</text>
         </view>
         <view wx:for="{{diffs}}" wx:key="id" class="diff-row">
@@ -26,19 +26,18 @@
             <view wx:if="{{!batchMode}}" class="entry-action" role="button" data-id="{{item.id}}" bindtap="diffEdit">编辑{{versionLabel}} ›</view>
           </view>
           <view class="diff-values">
-            <text class="diff-label">正式版 · 含开发版</text>
-            <text class="diff-label">体验版</text>
-            <block wx:for="{{item.lines}}" wx:for-item="line" wx:key="left">
-              <text class="diff-value">{{line.left}}</text>
-              <text class="diff-value">{{line.right}}</text>
-            </block>
+            <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="id"
+              class="diff-line {{line.id === configVersion ? 'diff-current' : ''}}">
+              <text class="diff-label">{{line.label}}</text>
+              <text class="diff-value">{{line.value}}</text>
+            </view>
           </view>
         </view>
       </view>
     </scroll-view>
-    <view class="sheet-actions">
-      <button class="admin-secondary" bindtap="closeDiff">关闭</button>
-      <button class="admin-primary" disabled="{{busy || refreshing}}" data-version="{{isTrial ? 'release' : 'trial'}}" bindtap="switchVersion">切换到{{isTrial ? '正式版' : '体验版'}}</button>
+    <view class="sheet-actions diff-actions">
+      <button wx:for="{{diffTargets}}" wx:key="id" class="admin-secondary" disabled="{{busy || refreshing}}"
+        data-version="{{item.id}}" bindtap="switchVersion">切换到{{item.label}}</button>
     </view>
   </view>
 </view>

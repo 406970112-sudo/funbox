@@ -884,21 +884,25 @@ function adHarness(t) {
   return { ...result, ads, starts, claims };
 }
 
-test("体验版断网待领取的广告凭证不覆盖原正式版凭证", async t => {
+for (const envVersion of ["trial", "develop"]) test(envVersion + " 断网待领取的广告凭证不覆盖其他版本凭证", async t => {
   const { page, storage, ads, claims } = adHarness(t);
   const key = "funbox.ad.pending.u";
+  const otherKey = key + (envVersion === "trial" ? ".develop" : ".trial");
   storage[key] = { ticket: "old-release", expires: Date.now() + 60000 };
-  wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: "trial" } });
+  storage[otherKey] = { ticket: "other", expires: Date.now() + 60000 };
+  wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
   await page.onShow();
+  assert.equal(page.data.ad.retry, false);
   const watch = page.watchRewardedAd();
   await Promise.resolve();
   ads[0].close({ isEnded: true });
   await Promise.resolve();
-  assert.equal(claims[0].header["X-Mini-Env-Version"], "trial");
+  assert.equal(claims[0].header["X-Mini-Env-Version"], envVersion);
   claims[0].fail({ errMsg: "timeout" });
   await watch;
   assert.equal(storage[key].ticket, "old-release");
-  assert.equal(storage[key + ".trial"].ticket, "view-1");
+  assert.equal(storage[otherKey].ticket, "other");
+  assert.equal(storage[key + "." + envVersion].ticket, "view-1");
 });
 
 test("未开放、旧后端或不支持微信广告时隐藏，广告不参与任务一键领取", async t => {

@@ -491,36 +491,14 @@ button.chat-suggest-at {background:#e6efff;color:#1b47c9}
 .chat-keyboard-icon::after {left:4px;right:4px;bottom:1px;height:1px;background:currentColor}
 .chat-input input {height:40px;min-width:0;flex:1;font-size:15px;text-align:left;font-weight:450;color:#182c52}
 button.chat-clear-btn {
-  width:20px;height:20px;border-radius:50%;background:#c7d3e6;color:white;font-size:13px;margin-right:4px
+  width:20px;height:20px;border-radius:50%;background:#c7d3e6;color:white;font-size:13px;margin-right:8px
 }
 .chat-placeholder {font-size:13.5px;color:#637596}
-.chat-limit {font-size:11px;color:#637596;flex:none;font-variant-numeric:tabular-nums}
+.chat-limit {margin-right:8px;font-size:11px;color:#637596;flex:none;font-variant-numeric:tabular-nums}
 .chat-limit-warn {color:#d97706;font-weight:700}
 .chat-footer .chat-send {width:66px;height:40px;min-height:40px;font-weight:650;font-size:15px;border-radius:14px;background:linear-gradient(145deg,#437dff,#2751ed)}
 .chat-footer .chat-send[disabled] {background:#89a8f5;color:white}
 
-/* 在原输入框内反馈录音状态。图标随聊天栏绘制，不依赖图片加载。 */
-.chat-input button.chat-mic {
-  width:44px;height:44px;position:relative;color:#2859ef;font-size:12px;font-weight:600;white-space:nowrap
-}
-.chat-mic::before {content:"";position:absolute;left:0;top:13px;width:1px;height:18px;background:#cad7ec}
-.chat-mic-mute button.chat-mic {width:70px}
-.chat-input .chat-limit,.chat-input button.chat-clear-btn,.chat-mic-error {margin-right:6px}
-.chat-mic-error {flex:none;font-size:11px;color:#a74627;white-space:nowrap}
-.chat-mic-icon {width:20px;height:22px;position:relative;background:linear-gradient(currentColor,currentColor) center bottom/2px 5px no-repeat}
-.chat-mic-icon::before,.chat-mic-icon::after {content:"";position:absolute;box-sizing:border-box;border:2px solid currentColor}
-.chat-mic-icon::before {width:10px;height:14px;top:0;left:5px;border-radius:6px}
-.chat-mic-icon::after {width:18px;height:9px;left:1px;top:9px;border-top:none;border-radius:0 0 10px 10px}
-.chat-mic-listen {box-shadow:inset 0 0 0 1.5px #648eff;background:#f3f7ff;color:#2d5bff}
-.chat-mic-spinner {width:16px;height:16px;border:2px solid #ccdcff;border-top-color:currentColor;border-radius:50%;animation:chat-mic-spin .85s linear infinite}
-@keyframes chat-mic-spin {to {transform:rotate(360deg)}}
-.chat-wave {display:flex;align-items:center;gap:2px;color:#2d5bff}
-.chat-wave view {width:2px;height:9px;border-radius:4px;background:currentColor;animation:chat-level .48s ease-in-out infinite alternate}
-.chat-wave view:nth-child(2) {height:15px;animation-delay:-.35s}
-.chat-wave view:nth-child(3) {height:21px;animation-delay:-.65s}
-.chat-wave view:nth-child(4) {height:14px;animation-delay:-.8s}
-@keyframes chat-level {from {transform:scaleY(.35)}to {transform:scaleY(1)}}
-.motion-reduced .chat-wave view {animation:none}
 @media(max-width:356px) {
   .chat-footer {gap:6px;padding-left:8px;padding-right:8px}
   .chat-footer .chat-send {width:57px;padding:0}

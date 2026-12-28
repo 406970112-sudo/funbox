@@ -139,7 +139,6 @@ class Phone {
   }
   init(kind) {
     clearTimeout(this.fadeTimer)
-    clearTimeout(this.micTimer)
     clearTimeout(this.closeTimer)
     clearTimeout(this.holdTimer)
     this.kind=kind
@@ -158,7 +157,6 @@ class Phone {
     this.detail=0
     this.quickOpen=false
     this.typing=false
-    this.listening=false
     this.closing=this.open=false
     this.peek=null
     this.hold=null
@@ -205,7 +203,7 @@ class Phone {
       chatPreview:this.preview,chatStickers:stickers,chatStickerDetails:faceDetails,chatDetail:this.detail,
       chatDanmaku:this.kind==='before'?[]:this.recent, chatAway:this.away,chatPeek:this.peek,
       chatOpen:this.open,chatQuickOpen:this.quickOpen,chatAutoClose:this.auto,chatLength:[...this.draft].length,
-      chatDraft:this.draft,chatCanSend:clean(this.draft),chatMic:this.listening?'listen':'',
+      chatDraft:this.draft,chatCanSend:clean(this.draft),
       chatDockPhrases:this.choices.dock,chatDockStickers:this.choices.stickers.slice(0,4),
       chatKeyboard:this.typing?1:0,chatReplyChips:['等我一下','这把稳了','哈哈哈哈'],
       chatMentions:this.members.filter(p=>p.i!==this.me),
@@ -305,7 +303,6 @@ class Phone {
   }
   close() {
     if(!this.open||this.closing)return
-    this.stopMic()
     this.doc.activeElement?.blur()
     this.closing=true
     this.find('.chat-panel')?.classList.add('exiting')
@@ -395,7 +392,6 @@ class Phone {
       this.typing=false
     }
     if(source==='dock')this.quickOpen=false
-    this.stopMic()
     chatChoices.recordUsage(this.profile,payload)
     this.add(this.me,payload)
     this.paired?.add(this.me,payload)
@@ -421,22 +417,9 @@ class Phone {
     const length=[...value].length
     let limit=this.find('.chat-limit')
     if(length<50)return limit?.remove()
-    if(!limit){limit=this.node('text','chat-limit');this.find('.chat-mic').before(limit)}
+    if(!limit){limit=this.node('text','chat-limit');this.find('.chat-input').append(limit)}
     limit.classList.toggle('chat-limit-warn',length>=65)
     limit.textContent=length+'/80'
-  }
-  stopMic(){clearTimeout(this.micTimer);this.listening=false}
-  voice() {
-    if(this.listening){this.stopMic();this.render();return}
-    this.listening=true
-    this.typing=false
-    this.render()
-    this.toast('模拟语音转文字，不会录音')
-    this.micTimer=setTimeout(()=>{
-      this.listening=false
-      this.draft=(this.draft+'我准备好了').slice(0,80)
-      this.render()
-    },1550)
   }
   choose(el,peek=false) {
     const {type,index,fromDock}=el.dataset
@@ -565,7 +548,6 @@ class Phone {
       case 'chatLatest':this.away=false;break
       case 'chatHistoryTap':if(this.typing)this.back();return
       case 'clearChatDraft':this.edit('');return this.focus()
-      case 'tapChatMic':return this.voice()
       case 'insertChatChip':{
         const input=this.find('.chat-input input')
         const value=this.draft.slice(0,input.selectionStart)+text+(text.startsWith('@')?' ':'')+this.draft.slice(input.selectionEnd)
@@ -573,7 +555,6 @@ class Phone {
         return this.focus()
       }
       case 'toggleChatKeyboard':
-        this.stopMic()
         this.typing=!this.typing
         this.render()
         if(this.typing)this.focus()

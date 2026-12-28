@@ -71,21 +71,18 @@ test("只有首页奖励按钮带邀请码，预取复用且账号切换不会�
   assert.equal(page.onShareAppMessage(button).path, "/pages/index/index");
 });
 
-test("体验版不复用正式版分享码或待登录邀请，开发版与正式版共用", async t => {
+test("正式版、体验版和开发版各自保留分享码和待登录邀请", async t => {
   const { calls } = setup(t);
-  let envVersion = "release";
-  wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
-  await invite.prepareShare("alice");
-  await invite.acceptShare(card, "");
-  envVersion = "develop";
-  assert.ok(invite.rewardSharePath(button, "alice"));
-  assert.equal(invite.loginInvite().header["X-Funbox-Share"], code);
-  envVersion = "trial";
-  assert.equal(invite.rewardSharePath(button, "alice"), "");
-  assert.deepEqual(invite.loginInvite(), {});
-  await invite.prepareShare("alice");
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1].header["X-Mini-Env-Version"], "trial");
+  for (const envVersion of ["release", "develop", "trial", "release"]) {
+    wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } });
+    assert.equal(invite.rewardSharePath(button, "alice"), "");
+    assert.deepEqual(invite.loginInvite(), {});
+    await invite.prepareShare("alice");
+    await invite.acceptShare(card, "");
+    assert.ok(invite.rewardSharePath(button, "alice"));
+    assert.equal(invite.loginInvite().header["X-Funbox-Share"], code);
+  }
+  assert.deepEqual(calls.map(o => o.header["X-Mini-Env-Version"]), [undefined, "develop", "trial", undefined]);
 });
 
 test("已登录访客只上报卡片访问，不提交奖励或新老用户身份", async t => {

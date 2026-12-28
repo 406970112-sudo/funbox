@@ -42,13 +42,16 @@
         <view class="entry-search" role="search" aria-label="{{region.pageTitle}}">
           <view class="version-row">
             <view class="fb-spring-seg admin-seg version-seg" role="tablist" aria-label="配置版本">
-              <view class="fb-spring-thumb {{isTrial ? 'to-trial' : ''}}"></view>
-              <view class="admin-seg-item {{!isTrial ? 'admin-seg-item--active' : ''}}" role="tab" aria-selected="{{!isTrial}}" data-version="release" bindtap="switchVersion" aria-disabled="{{busy || refreshing}}">正式版</view>
-              <view class="admin-seg-item {{isTrial ? 'admin-seg-item--active' : ''}}" role="tab" aria-selected="{{isTrial}}" data-version="trial" bindtap="switchVersion" aria-disabled="{{busy || refreshing}}">体验版</view>
+              <view class="fb-spring-thumb to-{{configVersion}}"></view>
+              <view wx:for="{{versions}}" wx:for-item="version" wx:key="id"
+                class="admin-seg-item {{configVersion === version.id ? 'admin-seg-item--active' : ''}}"
+                role="tab" aria-selected="{{configVersion === version.id}}" aria-disabled="{{busy || refreshing}}"
+                data-version="{{version.id}}" bindtap="switchVersion">{{version.label}}</view>
             </view>
-            <view class="version-link" role="button" aria-label="查看版本对比" bindtap="openDiff" hover-class="fb-tap-btn">
-              <view class="version-tip">{{isTrial ? '仅修改体验版' : '开发版跟随正式版'}}<view wx:if="{{!diffs.length}}" class="scope-info" aria-hidden="true">i</view></view>
-              <view wx:if="{{diffs.length}}" class="link-diff">{{diffs.length}} 项差异<view class="admin-chevron admin-chevron--primary"></view></view>
+            <view class="version-link" role="button" aria-label="查看版本对比{{diffs.length ? '，' + diffs.length + ' 项差异' : ''}}"
+              bindtap="openDiff" hover-class="fb-tap-btn">
+              <view class="version-tip">仅修改{{versionLabel}}</view>
+              <view class="link-diff">{{diffs.length ? diffs.length + ' 项差异' : '版本对比'}}<view class="admin-chevron admin-chevron--primary"></view></view>
             </view>
           </view>
           <view class="admin-search-row{{region.skin}}">

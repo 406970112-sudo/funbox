@@ -5,7 +5,7 @@ const { editorData, editorMethods } = require("../utils/feature-editor");
 adminPage({
   templateKey: "admin.feature",
   required: "features.manage",
-  data: { ...editorData, configVersion: "", isTrial: false, versionLabel: "", scopeText: "" },
+  data: { ...editorData, configVersion: "", versionLabel: "", scopeText: "" },
   ...editorMethods,
   async load({ api, active }) {
     const version = this.pageOptions.configVersion || "release";

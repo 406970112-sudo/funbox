@@ -82,10 +82,7 @@
     { "root": "packages/listening", "pages": ["index"] },
     {
       "root": "packages/three-card",
-      "pages": ["table/index", "holdem/index", "sichuan/index", "sangong/index"],
-      "plugins": {
-        "WechatSI": { "version": "0.3.10", "provider": "wx069ba97219f66d99" }
-      }
+      "pages": ["table/index", "holdem/index", "sichuan/index", "sangong/index"]
     },
     {
       "root": "packages/points",
