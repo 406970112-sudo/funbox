@@ -1,4 +1,4 @@
-"""Back up the live SQLite file before the first versioned entry deployment."""
+"""Back up the live SQLite file before migrating entry settings to three versions."""
 
 import hashlib
 import os
@@ -19,7 +19,10 @@ def reader(path, *, live=False):
 
 def legacy(db):
     columns = {row[1] for row in db.execute("PRAGMA table_info(mini_feature_settings)")}
-    return "feature_id" in columns and "version" not in columns
+    if "feature_id" not in columns:
+        return False
+    marked = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mini_feature_migrations'").fetchone()
+    return not marked or not db.execute("SELECT 1 FROM mini_feature_migrations WHERE name='develop'").fetchone()
 
 
 def settings(db, version=None):
@@ -30,6 +33,15 @@ def settings(db, version=None):
     rows = db.execute(query + where + " ORDER BY feature_id", args).fetchall()
     latest = db.execute(layout + where + " ORDER BY revision DESC LIMIT 1", args).fetchone()
     return rows, latest
+
+
+def expected_settings(db):
+    # An unversioned database starts all three versions from one snapshot.
+    # Preserve a previously independent trial configuration, even when empty.
+    split = any(row[1] == "version" for row in db.execute("PRAGMA table_info(mini_feature_settings)"))
+    release = settings(db, "release" if split else None)
+    trial = settings(db, "trial") if split else release
+    return {"release": release, "trial": trial, "develop": release}
 
 
 def backup(db, target):
@@ -45,9 +57,9 @@ def backup(db, target):
     with closing(reader(target)) as saved:
         if saved.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise SystemExit("Entry migration backup failed SQLite integrity check")
-        snapshot = settings(saved)
+        snapshot = expected_settings(saved)
         db.execute("BEGIN")
-        if snapshot != settings(db):
+        if snapshot != expected_settings(db):
             raise SystemExit("Entry settings changed during backup. Retry deployment.")
         db.rollback()
     digest = hashlib.sha256()
@@ -55,17 +67,19 @@ def backup(db, target):
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     target.with_suffix(".db.sha256").write_text(f"{digest.hexdigest()}  {target.name}\n")
-    print(f"Verified SQLite backup {target} ({target.stat().st_size} bytes, {len(snapshot[0])} saved entry settings)")
+    print(f"Verified SQLite backup {target} ({target.stat().st_size} bytes)")
 
 
 def verify(db, target):
     with closing(reader(target)) as saved:
-        expected = settings(saved)
+        expected = expected_settings(saved)
     db.execute("BEGIN")
-    for version in ("release", "trial"):
-        if settings(db, version) != expected:
+    if legacy(db):
+        raise SystemExit("Entry migration has not completed")
+    for version, original in expected.items():
+        if settings(db, version) != original:
             raise SystemExit(f"Entry migration mismatch for {version}. Keep snapshot and investigate.")
-        print(f"Verified {version}: {len(expected[0])} saved settings with revisions and latest home layout match backup")
+        print(f"Verified {version}: {len(original[0])} saved settings with revisions and latest home layout match backup")
 
 
 if __name__ == "__main__":

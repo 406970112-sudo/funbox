@@ -33,14 +33,17 @@ func TestRematchUsesInvitingFeatureVersion(t *testing.T) {
 			t.Fatal("trial closed, yet the sweep advanced the match or removed a player")
 		}
 	})
-	t.Run("holdem sweep respects trial opening", func(t *testing.T) {
+	t.Run("holdem sweep respects develop opening", func(t *testing.T) {
 		h, admin := endedPointsHoldem(t)
 		release := h.ctx
-		h.ctx = miniadmin.WithFeatureVersion(release, "trial")
+		h.ctx = miniadmin.WithFeatureVersion(release, "develop")
 		open := closed
 		open.Enabled = true
 		if _, err := admin.UpdateFeature(h.ctx, "holdem", "owner", 0, open); err != nil {
 			t.Fatal(err)
+		}
+		if f, err := admin.GetFeature(release, "holdem"); err != nil || f.Enabled {
+			t.Fatal("develop affected release", f, err)
 		}
 		invite := h.command("rematch")
 		invite.Placement = "home"
@@ -53,7 +56,7 @@ func TestRematchUsesInvitingFeatureVersion(t *testing.T) {
 		}
 		v := h.act("A", "sync")
 		if v.Hand == nil || v.Hand.Number != 2 || v.Match.active() != 2 {
-			t.Fatal("release settings cancelled a trial rematch")
+			t.Fatal("release settings cancelled a development rematch")
 		}
 	})
 	t.Run("gomoku response respects trial closure", func(t *testing.T) {

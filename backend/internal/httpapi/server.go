@@ -1269,8 +1269,8 @@ func (s *Server) withGlobalMiddleware(next http.Handler) http.Handler {
 
 		// The runtime only selects an entry configuration. It never supplies
 		// an identity, a role, or the target of a management operation.
-		if !isMiniAdminRequest(r) && r.Header.Get("X-Mini-Env-Version") == "trial" {
-			r = r.WithContext(miniadmin.WithFeatureVersion(r.Context(), "trial"))
+		if env := r.Header.Get("X-Mini-Env-Version"); env != "" && !isMiniAdminRequest(r) {
+			r = r.WithContext(miniadmin.WithFeatureVersion(r.Context(), env))
 		}
 		next.ServeHTTP(w, r)
 	})

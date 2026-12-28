@@ -69,7 +69,7 @@ func withFeatureTarget(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		values, supplied := query["configVersion"]
-		if err != nil || supplied && (len(values) != 1 || values[0] != "release" && values[0] != "trial") {
+		if err != nil || supplied && (len(values) != 1 || !slices.Contains(miniadmin.FeatureVersions(), values[0])) {
 			writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
 			return
 		}
@@ -78,7 +78,7 @@ func withFeatureTarget(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// A trial write repeats the target in the JSON body. Losing the URL query
+// Non-release writes repeat the target in the JSON body. Losing the URL query
 // must not redirect it to release. Old editors omit both and edit release.
 func validFeatureTarget(r *http.Request, bodyVersion string) bool {
 	target := miniadmin.FeatureVersion(r.Context())
@@ -445,16 +445,24 @@ func (s *Server) handleMiniFeatures(w http.ResponseWriter, r *http.Request) {
 	account, _ := authenticatedUserFromContext(r.Context())
 	result := map[string]any{"features": current.Features, "viewerRole": account.Role, "homeLayout": current.HomeLayout, "configVersion": current.ConfigVersion}
 	if admin {
-		other := "trial"
-		if current.ConfigVersion == "trial" {
-			other = "release"
+		versions := miniadmin.FeatureVersions()
+		others := make([]featureSnapshot, 0, len(versions)-1)
+		for _, version := range versions {
+			if version == current.ConfigVersion {
+				continue
+			}
+			comparison, err := loadFeatureSnapshot(miniadmin.WithFeatureVersion(r.Context(), version), store, true)
+			if err != nil {
+				writeMiniAdminError(w, err)
+				return
+			}
+			others = append(others, comparison)
+			// Older workbenches compare release and trial using one sibling snapshot.
+			if current.ConfigVersion != "develop" && version != "develop" {
+				result["otherConfig"] = comparison
+			}
 		}
-		comparison, err := loadFeatureSnapshot(miniadmin.WithFeatureVersion(r.Context(), other), store, true)
-		if err != nil {
-			writeMiniAdminError(w, err)
-			return
-		}
-		result["otherConfig"] = comparison
+		result["otherConfigs"] = others
 	}
 	writeJSON(w, http.StatusOK, result)
 }

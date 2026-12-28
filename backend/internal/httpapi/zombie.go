@@ -198,13 +198,14 @@ func (h *zombieHub) end(room *zombieRoom) {
 	}
 }
 
-// Players may join the same room from different versions. Read both policies
+// Players may join the same room from different versions. Read all policies
 // outside the hub lock and use each seat's runtime, including while reconnecting.
 type zombiePolicies map[string]miniadmin.Feature
 
 func (s *Server) zombiePolicies(ctx context.Context) (zombiePolicies, error) {
-	policies := make(zombiePolicies, 2)
-	for _, v := range []string{"release", "trial"} {
+	versions := miniadmin.FeatureVersions()
+	policies := make(zombiePolicies, len(versions))
+	for _, v := range versions {
 		f, err := s.authService.MiniAdmin().GetFeature(miniadmin.WithFeatureVersion(ctx, v), "zombie")
 		if err != nil {
 			return nil, err

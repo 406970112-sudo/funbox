@@ -96,6 +96,8 @@ func TestBattleLoginKeepsActiveSeatAndLedger(t *testing.T) {
 	post(key(2), token, join, 200)
 	post("", token, score.BattleCommand{Action: "look", HandNo: 2, RequestID: "seen"}, 200)
 	play(1, score.BattleCommand{Action: "fold"})
+	// A blind call can award a random straight-flush or trips bonus and change A's balance.
+	play(3, score.BattleCommand{Action: "look", HandNo: 2})
 	play(3, score.BattleCommand{Action: "call"})
 	post("", token, score.BattleCommand{Action: "fold"}, 200)
 	final := play(1, score.BattleCommand{Action: "settle", Cents: 100}).Final

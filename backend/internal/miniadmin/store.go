@@ -71,14 +71,6 @@ func Open(db *sql.DB) (*Store, error) {
 			permissions TEXT NOT NULL,
 			created_at INTEGER NOT NULL
 		)`,
-		`CREATE TABLE IF NOT EXISTS mini_feature_changes (
-			id INTEGER PRIMARY KEY,
-			feature_id TEXT NOT NULL,
-			operator_id TEXT NOT NULL,
-			previous_settings TEXT NOT NULL,
-			settings TEXT NOT NULL,
-			created_at INTEGER NOT NULL
-		)`,
 		`CREATE TABLE IF NOT EXISTS mini_theme_settings (
 			singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
 			default_theme TEXT NOT NULL,
