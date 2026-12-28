@@ -13,7 +13,6 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"my-first-expo-app/backend/internal/miniadmin"
 	"my-first-expo-app/backend/internal/social"
 )
 
@@ -86,8 +85,8 @@ type GomokuState struct {
 
 type gomokuRoom struct {
 	GomokuState
-	RematchFrom string `json:",omitempty"`
-	Actors      []string
+	rematchOrigin
+	Actors []string
 	// Only set by the transition to result, never restored on a later sync.
 	finishedAt int64
 }
@@ -513,7 +512,7 @@ func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCom
 	var commandErr error
 	if c.Action != "sync" && c.Action != "join" {
 		if c.Action == "respond" && c.Yes && !c.FinishOnly && r.Offer != nil && r.Offer.Action == "rematch" && r.RematchFrom != "" {
-			allowed, err := miniadmin.RematchAllowed(ctx, tx, game, r.RematchFrom)
+			allowed, err := r.rematchAllowed(ctx, tx, game)
 			if err != nil {
 				return empty, nil, err
 			}
@@ -522,7 +521,7 @@ func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCom
 		commandErr = r.apply(i, c, now)
 		if commandErr == nil {
 			if c.Action == "rematch" {
-				r.RematchFrom = c.Placement
+				r.recordRematchOrigin(ctx, c.Placement)
 			}
 			r.bump(now)
 			changed = true

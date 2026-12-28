@@ -8,6 +8,24 @@ import (
 	"my-first-expo-app/backend/internal/miniadmin"
 )
 
+// Persist the host's entry with the invitation. A deadline worker has no
+// client version and a later response may come from a different version.
+type rematchOrigin struct {
+	RematchFrom    string `json:",omitempty"`
+	RematchVersion string `json:",omitempty"`
+}
+
+func (o *rematchOrigin) recordRematchOrigin(ctx context.Context, placement string) {
+	o.RematchFrom = placement
+	o.RematchVersion = miniadmin.FeatureVersion(ctx)
+}
+
+func (o rematchOrigin) rematchAllowed(ctx context.Context, tx *sql.Tx, game string) (bool, error) {
+	// Invitations persisted before versioning use release.
+	ctx = miniadmin.WithFeatureVersion(ctx, o.RematchVersion)
+	return miniadmin.RematchAllowed(ctx, tx, game, o.RematchFrom)
+}
+
 // Keep the exit standings outside the public Match. A departed player can
 // recover their own statement without seeing later hands or anyone's charges.
 type matchExits map[int]*PointsMatch
@@ -187,7 +205,7 @@ func (r *battleRoom) tryMatchHand(at int64) error {
 // that also elapsed while the table was offline.
 func (r *battleRoom) advanceDeadlines(ctx context.Context, tx *sql.Tx, now int64) (bool, error) {
 	if r.Continue != nil {
-		allowed, err := miniadmin.RematchAllowed(ctx, tx, r.gameKey(), r.RematchFrom)
+		allowed, err := r.rematchAllowed(ctx, tx, r.gameKey())
 		if err != nil {
 			return false, err
 		}

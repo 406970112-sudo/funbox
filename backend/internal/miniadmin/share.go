@@ -43,10 +43,6 @@ func checkShareAccess(ctx context.Context, tx *sql.Tx, sender string) error {
 }
 
 const shareSchema = `
-CREATE TABLE IF NOT EXISTS mini_share_codes (
- user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
- code TEXT NOT NULL UNIQUE
-);
 CREATE TABLE IF NOT EXISTS mini_share_rewards (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  invitee_id TEXT NOT NULL CHECK(invitee_id <> user_id), day TEXT NOT NULL,
@@ -70,8 +66,8 @@ func (s *Store) ShareCode(ctx context.Context, uid string) (string, error) {
 		return "", err
 	}
 	var code string
-	const lookup = "SELECT code FROM mini_share_codes WHERE user_id=?"
-	err = tx.QueryRowContext(ctx, lookup, uid).Scan(&code)
+	const lookup = "SELECT code FROM mini_share_codes WHERE user_id=? AND version=?"
+	err = tx.QueryRowContext(ctx, lookup, uid, FeatureVersion(ctx)).Scan(&code)
 	if !errors.Is(err, sql.ErrNoRows) {
 		return code, err
 	}
@@ -79,12 +75,12 @@ func (s *Store) ShareCode(ctx context.Context, uid string) (string, error) {
 	if _, err = rand.Read(raw[:]); err != nil {
 		return "", err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO mini_share_codes(user_id,code) VALUES(?,?)
-        ON CONFLICT(user_id) DO NOTHING`, uid, base64.RawURLEncoding.EncodeToString(raw[:]))
+	_, err = tx.ExecContext(ctx, `INSERT INTO mini_share_codes(user_id,version,code) VALUES(?,?,?)
+        ON CONFLICT(user_id,version) DO NOTHING`, uid, FeatureVersion(ctx), base64.RawURLEncoding.EncodeToString(raw[:]))
 	if err != nil {
 		return "", err
 	}
-	if err = tx.QueryRowContext(ctx, lookup, uid).Scan(&code); err != nil {
+	if err = tx.QueryRowContext(ctx, lookup, uid, FeatureVersion(ctx)).Scan(&code); err != nil {
 		return "", err
 	}
 	return code, tx.Commit()
@@ -107,7 +103,7 @@ func (s *Store) CreditShare(ctx context.Context, code, invitee string, registere
 	}
 	defer tx.Rollback()
 	var sender string
-	err = tx.QueryRowContext(ctx, "SELECT user_id FROM mini_share_codes WHERE code=? AND user_id<>?", code, invitee).Scan(&sender)
+	err = tx.QueryRowContext(ctx, "SELECT user_id FROM mini_share_codes WHERE code=? AND user_id<>? AND version=?", code, invitee, FeatureVersion(ctx)).Scan(&sender)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

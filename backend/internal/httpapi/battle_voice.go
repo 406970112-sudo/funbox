@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"my-first-expo-app/backend/internal/miniadmin"
 	"my-first-expo-app/backend/internal/roles"
 	"my-first-expo-app/backend/internal/score"
 )
@@ -20,6 +21,7 @@ const voicePrefix = "battle-voice:"
 
 type voiceGrant struct {
 	Game, Room             string
+	ConfigVersion          string
 	Code, Actor, Placement string
 	HoldemID               string
 	Role                   roles.Role
@@ -52,7 +54,7 @@ func (s *Server) issueVoiceTicket(w http.ResponseWriter, r *http.Request, grant 
 	if !s.allowRateLimitedRequest(w, r, "battle-voice:"+grant.Actor) {
 		return
 	}
-	key, err := s.voiceTicket(grant)
+	key, err := s.voiceTicket(r.Context(), grant)
 	if err != nil {
 		s.writeScoreError(w, err)
 		return
@@ -60,7 +62,8 @@ func (s *Server) issueVoiceTicket(w http.ResponseWriter, r *http.Request, grant 
 	writeJSON(w, 200, map[string]string{"ticket": key})
 }
 
-func (s *Server) voiceTicket(grant voiceGrant) (string, error) {
+func (s *Server) voiceTicket(ctx context.Context, grant voiceGrant) (string, error) {
+	grant.ConfigVersion = miniadmin.FeatureVersion(ctx)
 	raw, err := json.Marshal(grant)
 	if err != nil {
 		return "", err
@@ -88,7 +91,7 @@ func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 		}
 		feature = "holdem"
 	}
-	f, err := s.authService.MiniAdmin().GetFeature(ctx, feature)
+	f, err := s.authService.MiniAdmin().GetFeature(miniadmin.WithFeatureVersion(ctx, g.ConfigVersion), feature)
 	// A grant is bound to a live seat and epoch below. Entry visibility only
 	// governs new games, while audience restrictions still apply to this one.
 	if err != nil || !f.Allows(g.Role) || !slices.Contains(f.Placements, g.Placement) {

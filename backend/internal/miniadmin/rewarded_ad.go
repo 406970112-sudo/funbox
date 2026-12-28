@@ -12,12 +12,6 @@ import (
 )
 
 const adSchema = `
-CREATE TABLE IF NOT EXISTS mini_ad_tickets (
- user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, session_key BLOB NOT NULL,
- ticket TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL, started_ms INTEGER NOT NULL,
- PRIMARY KEY(user_id,session_key)
-);
-CREATE INDEX IF NOT EXISTS mini_ad_expiry ON mini_ad_tickets(started_ms);
 CREATE TABLE IF NOT EXISTS mini_ad_rewards (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  ticket TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL, reward_day TEXT NOT NULL,
@@ -108,9 +102,9 @@ func (s *Store) StartAd(ctx context.Context, uid string, role roles.Role, sessio
 		return "", err
 	}
 	ticket := uuid.NewString()
-	_, err = tx.ExecContext(ctx, `INSERT INTO mini_ad_tickets(user_id,session_key,ticket,revision,started_ms)
-		VALUES(?,?,?,?,?) ON CONFLICT(user_id,session_key) DO UPDATE SET
-		ticket=excluded.ticket,revision=excluded.revision,started_ms=excluded.started_ms`, uid, session[:], ticket, revision, now.UnixMilli())
+	_, err = tx.ExecContext(ctx, `INSERT INTO mini_ad_tickets(user_id,session_key,version,ticket,revision,started_ms)
+		VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,session_key,version) DO UPDATE SET
+		ticket=excluded.ticket,revision=excluded.revision,started_ms=excluded.started_ms`, uid, session[:], FeatureVersion(ctx), ticket, revision, now.UnixMilli())
 	if err != nil {
 		return "", err
 	}
@@ -128,7 +122,7 @@ func (s *Store) ClaimAd(ctx context.Context, uid string, role roles.Role, sessio
 	var revision int
 	var started int64
 	err = tx.QueryRowContext(ctx, `SELECT revision,started_ms FROM mini_ad_tickets
-		WHERE user_id=? AND session_key=? AND ticket=?`, uid, session[:], ticket).Scan(&revision, &started)
+		WHERE user_id=? AND session_key=? AND version=? AND ticket=?`, uid, session[:], FeatureVersion(ctx), ticket).Scan(&revision, &started)
 	if errors.Is(err, sql.ErrNoRows) {
 		var paid bool
 		err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM mini_ad_rewards WHERE user_id=? AND ticket=?)", uid, ticket).Scan(&paid)
@@ -157,7 +151,7 @@ func (s *Store) ClaimAd(ctx context.Context, uid string, role roles.Role, sessio
 	if err != nil {
 		return 0, err
 	}
-	if _, err = tx.ExecContext(ctx, "DELETE FROM mini_ad_tickets WHERE user_id=?", uid); err != nil {
+	if _, err = tx.ExecContext(ctx, "DELETE FROM mini_ad_tickets WHERE user_id=? AND version=?", uid, FeatureVersion(ctx)); err != nil {
 		return 0, err
 	}
 	if err = tx.Commit(); err != nil {

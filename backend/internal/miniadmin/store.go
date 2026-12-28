@@ -71,24 +71,12 @@ func Open(db *sql.DB) (*Store, error) {
 			permissions TEXT NOT NULL,
 			created_at INTEGER NOT NULL
 		)`,
-		`CREATE TABLE IF NOT EXISTS mini_feature_settings (
-			feature_id TEXT PRIMARY KEY,
-			settings TEXT NOT NULL,
-			revision INTEGER NOT NULL
-		)`,
 		`CREATE TABLE IF NOT EXISTS mini_feature_changes (
 			id INTEGER PRIMARY KEY,
 			feature_id TEXT NOT NULL,
 			operator_id TEXT NOT NULL,
 			previous_settings TEXT NOT NULL,
 			settings TEXT NOT NULL,
-			created_at INTEGER NOT NULL
-		)`,
-		`CREATE INDEX IF NOT EXISTS mini_feature_changes_by_feature ON mini_feature_changes(feature_id, id)`,
-		`CREATE TABLE IF NOT EXISTS mini_home_layout_changes (
-			revision INTEGER PRIMARY KEY,
-			cards TEXT NOT NULL,
-			operator_id TEXT NOT NULL,
 			created_at INTEGER NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS mini_theme_settings (
@@ -110,6 +98,9 @@ func Open(db *sql.DB) (*Store, error) {
 		if _, err := db.Exec(statement); err != nil {
 			return nil, fmt.Errorf("migrate mini-program administration: %w", err)
 		}
+	}
+	if err := migrateFeatureVersions(db); err != nil {
+		return nil, fmt.Errorf("migrate mini-program entry versions: %w", err)
 	}
 	if err := migrateProps(db); err != nil {
 		return nil, err

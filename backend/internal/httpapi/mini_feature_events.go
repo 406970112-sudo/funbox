@@ -6,13 +6,15 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"my-first-expo-app/backend/internal/miniadmin"
 )
 
 // A feature event invalidates a decision. Only the authenticated entry
 // endpoint can make a new decision for a specific account and placement.
 type featureEvents struct {
 	mu      sync.Mutex
-	clients map[chan featureChange]struct{}
+	clients map[chan featureChange]string
 	closed  bool
 }
 
@@ -22,17 +24,17 @@ type featureChange struct {
 	FeatureIDs []string `json:"featureIds,omitempty"`
 }
 
-func (h *featureEvents) subscribe() chan featureChange {
+func (h *featureEvents) subscribe(version string) chan featureChange {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed || len(h.clients) >= 4096 {
 		return nil
 	}
 	if h.clients == nil {
-		h.clients = make(map[chan featureChange]struct{})
+		h.clients = make(map[chan featureChange]string)
 	}
 	ch := make(chan featureChange, 8)
-	h.clients[ch] = struct{}{}
+	h.clients[ch] = version
 	return ch
 }
 
@@ -42,7 +44,7 @@ func (h *featureEvents) unsubscribe(ch chan featureChange) {
 	delete(h.clients, ch)
 }
 
-func (h *featureEvents) notify(ids ...string) {
+func (h *featureEvents) notify(version string, ids ...string) {
 	// One event per commit, even when a batch exceeds the socket queue.
 	// Older clients refresh the whole snapshot when featureId is absent.
 	change := featureChange{Type: "features-changed"}
@@ -53,7 +55,10 @@ func (h *featureEvents) notify(ids ...string) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for ch := range h.clients {
+	for ch, subscribed := range h.clients {
+		if version != "" && version != subscribed {
+			continue
+		}
 		select {
 		case ch <- change:
 		default:
@@ -76,7 +81,7 @@ func (h *featureEvents) shutdown() {
 }
 
 func (s *Server) handleFeatureEvents(w http.ResponseWriter, r *http.Request) {
-	changes := s.featureEvents.subscribe()
+	changes := s.featureEvents.subscribe(miniadmin.FeatureVersion(r.Context()))
 	if changes == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "feature_events_busy"})
 		return

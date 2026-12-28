@@ -113,8 +113,8 @@ type BattleState struct {
 // Only BattleView may cross the network. Private identities and unsanitized cards
 // are persisted together in a single versioned SQLite row.
 type battleRoom struct {
-	RematchFrom string       `json:",omitempty"`
-	Mahjong     *sichuanDeal `json:",omitempty"`
+	rematchOrigin
+	Mahjong *sichuanDeal `json:",omitempty"`
 	BattleState
 	Exits    matchExits `json:",omitempty"`
 	Actors   []string
@@ -982,7 +982,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			}
 			if commandErr == nil {
 				if c.Action == "rematch" {
-					r.RematchFrom = c.Placement
+					r.recordRematchOrigin(ctx, c.Placement)
 				}
 				changed = true
 				r.Version++

@@ -92,14 +92,14 @@ var featureCatalog = []struct {
 }
 
 func (s *Store) ListFeatures(ctx context.Context) ([]Feature, error) {
-	return s.listFeatures(ctx, `SELECT feature_id, settings, revision, 0 FROM mini_feature_settings`)
+	return s.listFeatures(ctx, `SELECT feature_id, settings, revision, 0 FROM mini_feature_settings WHERE version = ?`)
 }
 
 func (s *Store) ListAdminFeatures(ctx context.Context) ([]Feature, error) {
 	// Change IDs order publications across entries, even within the same millisecond.
 	return s.listFeatures(ctx, `SELECT s.feature_id, s.settings, s.revision,
-		(SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE feature_id = s.feature_id)
-		FROM mini_feature_settings s`)
+		(SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE version = s.version AND feature_id = s.feature_id)
+		FROM mini_feature_settings s WHERE s.version = ?`)
 }
 
 func (s *Store) listFeatures(ctx context.Context, query string) ([]Feature, error) {
@@ -110,7 +110,7 @@ func (s *Store) listFeatures(ctx context.Context, query string) ([]Feature, erro
 		feature, _ := defaultFeature(definition.id)
 		features = append(features, feature)
 	}
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := s.db.QueryContext(ctx, query, FeatureVersion(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +201,7 @@ func saveFeature(ctx context.Context, tx *sql.Tx, current Feature, operatorID st
 	if current.Enabled == settings.Enabled && current.Audience == settings.Audience &&
 		(id != RewardedAdID || *current.RewardedAd == *settings.RewardedAd) &&
 		current.Maintenance == settings.Maintenance && slices.Equal(current.VisiblePlacements, settings.VisiblePlacements) {
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE feature_id = ?`, id).
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM mini_feature_changes WHERE version = ? AND feature_id = ?`, FeatureVersion(ctx), id).
 			Scan(&current.LastChangeID)
 		return current, err
 	}
@@ -209,15 +209,15 @@ func saveFeature(ctx context.Context, tx *sql.Tx, current Feature, operatorID st
 	previous, _ := json.Marshal(current.FeatureSettings)
 	next, _ := json.Marshal(settings)
 	current.Revision++
-	_, err := tx.ExecContext(ctx, `INSERT INTO mini_feature_settings(feature_id, settings, revision)
-		VALUES (?, ?, ?) ON CONFLICT(feature_id) DO UPDATE SET settings = excluded.settings, revision = excluded.revision`,
-		id, string(next), current.Revision)
+	_, err := tx.ExecContext(ctx, `INSERT INTO mini_feature_settings(version, feature_id, settings, revision)
+		VALUES (?, ?, ?, ?) ON CONFLICT(version, feature_id) DO UPDATE SET settings = excluded.settings, revision = excluded.revision`,
+		FeatureVersion(ctx), id, string(next), current.Revision)
 	if err != nil {
 		return Feature{}, err
 	}
 	err = tx.QueryRowContext(ctx, `INSERT INTO mini_feature_changes
-		(feature_id, operator_id, previous_settings, settings, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-		id, operatorID, string(previous), string(next), time.Now().UnixMilli()).Scan(&current.LastChangeID)
+		(version, feature_id, operator_id, previous_settings, settings, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		FeatureVersion(ctx), id, operatorID, string(previous), string(next), time.Now().UnixMilli()).Scan(&current.LastChangeID)
 	if err != nil {
 		return Feature{}, err
 	}
@@ -276,7 +276,7 @@ func getFeature(ctx context.Context, db rowQueryer, id string) (Feature, error) 
 	}
 	var settings string
 	var revision int
-	err = db.QueryRowContext(ctx, `SELECT settings, revision FROM mini_feature_settings WHERE feature_id = ?`, id).
+	err = db.QueryRowContext(ctx, `SELECT settings, revision FROM mini_feature_settings WHERE version = ? AND feature_id = ?`, FeatureVersion(ctx), id).
 		Scan(&settings, &revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return feature, nil

@@ -59,9 +59,9 @@ func TestMiniFeatureEvents(t *testing.T) {
 
 func TestMiniFeatureEventsReleaseBackloggedClients(t *testing.T) {
 	var h featureEvents
-	slow, fast := h.subscribe(), h.subscribe()
+	slow, fast := h.subscribe("release"), h.subscribe("release")
 	for i := 0; i <= cap(slow); i++ {
-		h.notify("mahjong")
+		h.notify("release", "mahjong")
 		if (<-fast).FeatureID != "mahjong" {
 			t.Fatal("slow client delayed an active one")
 		}
@@ -71,7 +71,7 @@ func TestMiniFeatureEventsReleaseBackloggedClients(t *testing.T) {
 	}
 	h.unsubscribe(slow)
 	h.shutdown()
-	if _, ok := <-fast; ok || h.subscribe() != nil {
+	if _, ok := <-fast; ok || h.subscribe("release") != nil {
 		t.Fatal("subscription survived shutdown")
 	}
 }

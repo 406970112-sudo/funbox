@@ -91,7 +91,7 @@ func (s *Server) squadMedia(ctx context.Context, h *zombieHub, seat *zombieSeat,
 			Placement: room.from, Seat: score.BattleVoiceSeat{Index: seat.role, Revision: room.revision},
 		}
 		h.mu.Unlock()
-		ticket, err := s.voiceTicket(grant)
+		ticket, err := s.voiceTicket(ctx, grant)
 		if err != nil {
 			out["error"] = "media_failed"
 		} else {

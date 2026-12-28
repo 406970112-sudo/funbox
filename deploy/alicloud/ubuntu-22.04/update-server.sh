@@ -38,6 +38,8 @@ BUILD_API="/tmp/$APP_NAME-api"
 BUILD_AUTH_STORAGE_MIGRATOR="/tmp/$APP_NAME-auth-storage-migrator"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$BACKUP_ROOT/$TIMESTAMP"
+ENTRY_SNAPSHOT="$BACKUP_DIR/pre-entry-versions.db"
+ENTRY_CHECK="$APP_ROOT/deploy/alicloud/ubuntu-22.04/entry-version-backup.py"
 DEPLOY_STARTED=false
 AUDIO_STORAGE_DIR=""
 AVATAR_STORAGE_DIR=""
@@ -905,6 +907,12 @@ rollback() {
   local exit_code=$?
 
   if [[ "$DEPLOY_STARTED" == true ]]; then
+    # A previous API cannot read the new composite keys. Do not downgrade
+    # it or overwrite user writes made after the migration with a stale DB.
+    if [[ -f "$ENTRY_SNAPSHOT" ]] && ! python3 "$ENTRY_CHECK" legacy "$DATABASE_FILE" "$ENTRY_SNAPSHOT"; then
+      log "Entry database upgraded or unreachable. Automatic downgrade blocked. Preserve $ENTRY_SNAPSHOT and recover with a compatible backend."
+      exit "$exit_code"
+    fi
     log "Deployment failed. Restoring backup from $BACKUP_DIR"
 
     if [[ -f "$BACKUP_DIR/api" ]]; then
@@ -1057,8 +1065,14 @@ if [[ "${PREBUILT_GO:-0}" == 1 ]]; then previous_api="$PREVIOUS_BACKEND_ROOT/bin
 [[ -f "/etc/systemd/system/$BACKEND_SERVICE.service" ]] && cp -a "/etc/systemd/system/$BACKEND_SERVICE.service" "$BACKUP_DIR/$BACKEND_SERVICE.service"
 [[ -f "/etc/systemd/system/$EMAIL_AGENT_SERVICE.service" ]] && cp -a "/etc/systemd/system/$EMAIL_AGENT_SERVICE.service" "$BACKUP_DIR/$EMAIL_AGENT_SERVICE.service"
 
-# Snapshot the existing database before the one-time WeChat nickname migration.
+# An established deployment must not inadvertently start with a new database.
+if [[ -s "$PREVIOUS_BACKEND_ROOT/bin/api" && ! -s "$DATABASE_FILE" ]]; then
+  log "Missing production database. Refusing to publish."
+  exit 1
+fi
 if [[ -f "$DATABASE_FILE" ]]; then
+  python3 "$ENTRY_CHECK" backup "$DATABASE_FILE" "$ENTRY_SNAPSHOT"
+  # Snapshot the existing database before the one-time WeChat nickname migration.
   python3 - "$DATABASE_FILE" "$BACKUP_DIR/pre-wechat-names.db" <<'PYDB'
 import os, sqlite3, sys
 from pathlib import Path
@@ -1122,6 +1136,9 @@ runuser -u "$APP_USER" -- test -w "$MEME_MEDIA_STORAGE_DIR"
 runuser -u "$APP_USER" -- test -w "$(dirname "$DATABASE_FILE")"
 runuser -u "$APP_USER" -- test -w "$(dirname "$JWT_SECRET_FILE")"
 bash "$APP_ROOT/deploy/alicloud/ubuntu-22.04/wait-for-service.sh" "$BACKEND_SERVICE" "http://127.0.0.1:${BACKEND_PORT}/healthz"
+if [[ -f "$ENTRY_SNAPSHOT" ]]; then
+  python3 "$ENTRY_CHECK" verify "$DATABASE_FILE" "$ENTRY_SNAPSHOT"
+fi
 bash "$APP_ROOT/deploy/alicloud/ubuntu-22.04/wait-for-service.sh" "$EMAIL_AGENT_SERVICE" "http://127.0.0.1:${EMAIL_AGENT_PORT}/api/"
 systemctl is-active --quiet "$BACKEND_SERVICE"
 systemctl is-active --quiet "$EMAIL_AGENT_SERVICE"

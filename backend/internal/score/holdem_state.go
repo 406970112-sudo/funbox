@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"my-first-expo-app/backend/internal/miniadmin"
 )
 
 func (r *holdemRoom) terminal() bool { return r.Phase == "closed" || r.Phase == "settled" }
@@ -148,7 +147,7 @@ func (r *holdemRoom) nextDue() int64 {
 // never grants a new clock. At an exact tie the idle limit wins.
 func (r *holdemRoom) advance(ctx context.Context, tx *sql.Tx, now int64) error {
 	if r.Poll != nil {
-		allowed, err := miniadmin.RematchAllowed(ctx, tx, "holdem", r.RematchFrom)
+		allowed, err := r.rematchAllowed(ctx, tx, "holdem")
 		if err != nil {
 			return err
 		}

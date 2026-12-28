@@ -23,7 +23,7 @@ type holdemMember struct {
 }
 
 type holdemRoom struct {
-	RematchFrom string       `json:",omitempty"`
+	rematchOrigin
 	Match       *PointsMatch `json:"match,omitempty"`
 	Exits       matchExits   `json:",omitempty"`
 	ID          string

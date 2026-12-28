@@ -235,12 +235,12 @@ func TestZombieClosingEntryAllowsOnlyCurrentRun(t *testing.T) {
 func TestZombieSweepKeepsRunAndResultButEnforcesAudience(t *testing.T) {
 	h := newZombieHub()
 	host := &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}
-	seat, err := h.attach(host, zombieHello{Type: "create"}, "home", "", "", false)
+	seat, err := h.attach(context.Background(), host, zombieHello{Type: "create"}, "home", "", "", false)
 	if err != "" {
 		t.Fatal(err)
 	}
 	guest := &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}
-	if _, err := h.attach(guest, zombieHello{Type: "join", Invite: seat.room.invite}, "home", "", "", false); err != "" {
+	if _, err := h.attach(context.Background(), guest, zombieHello{Type: "join", Invite: seat.room.invite}, "home", "", "", false); err != "" {
 		t.Fatal(err)
 	}
 	id := uint32(0)
@@ -250,21 +250,53 @@ func TestZombieSweepKeepsRunAndResultButEnforcesAudience(t *testing.T) {
 		t.Fatal("feature lookup failure evicted an active room")
 	}
 	f := miniadmin.Feature{FeatureSettings: miniadmin.FeatureSettings{Audience: "all"}}
-	h.sweep(time.Now(), &f)
+	h.sweep(time.Now(), zombiePolicies{"release": f})
 	if len(h.rooms) != 1 {
 		t.Fatal("disabling the entry interrupted an active run")
 	}
 	h.observeFrame(seat.room, zombieVoiceFrame{ID: &id, End: true})
 	f.Enabled = true
 	f.VisiblePlacements = []string{"discover"}
-	h.sweep(time.Now(), &f)
+	h.sweep(time.Now(), zombiePolicies{"release": f})
 	if len(h.rooms) != 1 {
 		t.Fatal("hiding the entry interrupted the final acknowledgement")
 	}
 	f.Audience = "signed_in"
-	h.sweep(time.Now(), &f)
+	h.sweep(time.Now(), zombiePolicies{"release": f})
 	if len(h.tokens) != 0 {
 		t.Fatal("guest retained access after audience change")
+	}
+}
+
+func TestZombieRoomUsesEachSeatsVersion(t *testing.T) {
+	ctx := context.Background()
+	h := newZombieHub()
+	host, problem := h.attach(ctx, &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}, zombieHello{Type: "create"}, "home", "", "", false)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	open := miniadmin.Feature{FeatureSettings: miniadmin.FeatureSettings{Enabled: true, Audience: "all", VisiblePlacements: []string{"home"}}}
+	closed := open
+	closed.Enabled = false
+	policies := zombiePolicies{"release": open, "trial": closed}
+	if !host.room.allowed(policies, false) {
+		t.Fatal("trial affected a release-only room")
+	}
+	_, problem = h.attach(miniadmin.WithFeatureVersion(ctx, "trial"), &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)}, zombieHello{Type: "join", Invite: host.room.invite}, "home", "", "", false)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	if host.room.allowed(policies, false) || !host.room.allowed(policies, true) {
+		t.Fatal("trial must prevent a new game but allow finishing the current one")
+	}
+	policies["trial"] = open
+	if !host.room.allowed(policies, false) {
+		t.Fatal("both versions are open")
+	}
+	policies["release"] = closed
+	h.sweep(time.Now(), policies)
+	if len(h.rooms) != 0 {
+		t.Fatal("release host retained access after closure")
 	}
 }
 
@@ -305,7 +337,7 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 	h := newZombieHub()
 	peer := func() *zombiePeer { return &zombiePeer{out: make(chan any, 8), stop: make(chan any, 1)} }
 	create := func() *zombieSeat {
-		seat, err := h.attach(peer(), zombieHello{Type: "create"}, "home", "", "", false)
+		seat, err := h.attach(context.Background(), peer(), zombieHello{Type: "create"}, "home", "", "", false)
 		if err != "" {
 			t.Fatal(err)
 		}
@@ -318,7 +350,7 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			guest, _ := h.attach(peer(), zombieHello{Type: "join", Invite: host.room.invite}, "home", "", "", false)
+			guest, _ := h.attach(context.Background(), peer(), zombieHello{Type: "join", Invite: host.room.invite}, "home", "", "", false)
 			if guest != nil {
 				claimed <- guest
 			}
@@ -331,11 +363,11 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 	guest := <-claimed
 	h.detach(guest, guest.peer)
 	f := miniadmin.Feature{FeatureSettings: miniadmin.FeatureSettings{Enabled: true, Audience: "all", VisiblePlacements: []string{"home"}}}
-	h.sweep(guest.offline.Add(zombieGrace-time.Second), &f)
+	h.sweep(guest.offline.Add(zombieGrace-time.Second), zombiePolicies{"release": f})
 	if len(h.rooms) != 1 {
 		t.Fatal("grace period ended too soon")
 	}
-	h.sweep(guest.offline.Add(zombieGrace), &f)
+	h.sweep(guest.offline.Add(zombieGrace), zombiePolicies{"release": f})
 	if len(h.rooms) != 0 || len(h.tokens) != 0 {
 		t.Fatal("abandoned seat kept room alive")
 	}
@@ -346,7 +378,7 @@ func TestZombieConcurrentSeatsAndCleanup(t *testing.T) {
 	}
 	create()
 	f.Maintenance = true
-	h.sweep(time.Now(), &f)
+	h.sweep(time.Now(), zombiePolicies{"release": f})
 	if len(h.rooms) != 0 || len(h.tokens) != 0 {
 		t.Fatal("live access revocation failed")
 	}

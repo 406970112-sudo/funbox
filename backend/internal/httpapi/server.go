@@ -39,6 +39,7 @@ import (
 	"my-first-expo-app/backend/internal/marketradar"
 	"my-first-expo-app/backend/internal/membership"
 	"my-first-expo-app/backend/internal/meme"
+	"my-first-expo-app/backend/internal/miniadmin"
 	"my-first-expo-app/backend/internal/minidays"
 	"my-first-expo-app/backend/internal/moments"
 	"my-first-expo-app/backend/internal/news"
@@ -1018,7 +1019,9 @@ func newServer(
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			miniDays.Run(monitorContext, api.allowDaysLeftReminder, api.sendDaysLeftNotice)
+			// Gate scheduled reminders using the destination of the WeChat subscription.
+			env := strings.ToLower(strings.TrimSpace(cfg.WeChatMiniProgram.EnvVersion))
+			miniDays.Run(miniadmin.WithFeatureVersion(monitorContext, env), api.allowDaysLeftReminder, api.sendDaysLeftNotice)
 		}()
 		server.RegisterOnShutdown(func() {
 			monitorCancel()
@@ -1264,6 +1267,11 @@ func (s *Server) withGlobalMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
+		// The runtime only selects an entry configuration. It never supplies
+		// an identity, a role, or the target of a management operation.
+		if !isMiniAdminRequest(r) && r.Header.Get("X-Mini-Env-Version") == "trial" {
+			r = r.WithContext(miniadmin.WithFeatureVersion(r.Context(), "trial"))
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -1428,7 +1436,7 @@ func (s *Server) applyCORS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Diary-Unlock-Token,X-Home-Manual-Unlock-Token,X-Notebook-Unlock-Token")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Mini-Env-Version,X-Diary-Unlock-Token,X-Home-Manual-Unlock-Token,X-Notebook-Unlock-Token")
 	w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition,Content-Length,Retry-After,X-Original-Size,X-Compressed-Size,X-Compression-Ratio")
 }
 

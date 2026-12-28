@@ -128,7 +128,7 @@ func (s *Server) templatePublish(w http.ResponseWriter, r *http.Request) {
 	release, err := s.authService.MiniAdmin().PublishTemplate(r.Context(), body.Page, account.ID, body.Revision, body.Base)
 	if err == nil {
 		if entry, ok := miniadmin.TemplateEntry(body.Page); ok && entry.Feature == miniadmin.ShareRewardsID {
-			s.featureEvents.notify(entry.Feature)
+			s.featureEvents.notify("", entry.Feature) // Published templates are shared.
 		}
 	}
 	templateResult(w, release, err)
@@ -218,23 +218,19 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request, page map[
 		var err error
 		if page != nil {
 			// The check and the public entry cards must see the same settings.
-			features, listErr := publicFeatures(r.Context(), store)
+			snapshot, listErr := loadFeatureSnapshot(r.Context(), store, false)
 			if listErr != nil {
 				writeMiniAdminError(w, listErr)
 				return false
 			}
-			for _, item := range features {
+			for _, item := range snapshot.Features {
 				if item.ID == entry.Feature {
 					feature = item
 					break
 				}
 			}
-			layout, layoutErr := store.HomeLayout(r.Context())
-			if layoutErr != nil {
-				writeMiniAdminError(w, layoutErr)
-				return false
-			}
-			page["features"], page["viewerRole"], page["homeLayout"] = features, account.Role, layout
+			page["features"], page["viewerRole"], page["homeLayout"] = snapshot.Features, account.Role, snapshot.HomeLayout
+			page["configVersion"] = snapshot.ConfigVersion
 		} else {
 			feature, err = store.GetFeature(r.Context(), entry.Feature)
 			if err != nil {

@@ -50,8 +50,8 @@ func ObserveAddGuideTx(ctx context.Context, tx *sql.Tx, uid string, role roles.R
 	var prepared bool
 	err = tx.QueryRowContext(ctx, `SELECT
 		EXISTS(SELECT 1 FROM mini_add_guide WHERE user_id=?),
-		EXISTS(SELECT 1 FROM mini_add_guide_pending WHERE user_id=? AND session_key=?)`,
-		uid, uid, session[:]).Scan(&result.Claimed, &prepared)
+		EXISTS(SELECT 1 FROM mini_add_guide_pending WHERE user_id=? AND session_key=? AND version=?)`,
+		uid, uid, session[:], FeatureVersion(ctx)).Scan(&result.Claimed, &prepared)
 	if err != nil || result.Claimed {
 		return result, err
 	}
@@ -59,7 +59,7 @@ func ObserveAddGuideTx(ctx context.Context, tx *sql.Tx, uid string, role roles.R
 		if prepared {
 			return result, nil
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO mini_add_guide_pending(user_id,session_key) VALUES(?,?)`, uid, session[:])
+		_, err = tx.ExecContext(ctx, `INSERT INTO mini_add_guide_pending(user_id,session_key,version) VALUES(?,?,?)`, uid, session[:], FeatureVersion(ctx))
 		if err != nil {
 			return result, err
 		}

@@ -69,7 +69,7 @@ func (s *Store) SetFeatureSwitches(ctx context.Context, operatorID string, items
 func checkPreviousSwitch(ctx context.Context, tx *sql.Tx, id, operatorID string, target FeatureSettings) error {
 	var previous, operator string
 	err := tx.QueryRowContext(ctx, `SELECT previous_settings, operator_id FROM mini_feature_changes
-		WHERE feature_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&previous, &operator)
+		WHERE version = ? AND feature_id = ? ORDER BY id DESC LIMIT 1`, FeatureVersion(ctx), id).Scan(&previous, &operator)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrFeatureChanged
 	}

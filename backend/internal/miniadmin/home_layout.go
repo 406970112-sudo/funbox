@@ -39,7 +39,7 @@ func validHomeCards(ids []string) bool {
 func (s *Store) HomeLayout(ctx context.Context) (HomeLayout, error) {
 	var layout HomeLayout
 	var raw string
-	err := s.db.QueryRowContext(ctx, `SELECT revision, cards FROM mini_home_layout_changes ORDER BY revision DESC LIMIT 1`).Scan(&layout.Revision, &raw)
+	err := s.db.QueryRowContext(ctx, `SELECT revision, cards FROM mini_home_layout_changes WHERE version=? ORDER BY revision DESC LIMIT 1`, FeatureVersion(ctx)).Scan(&layout.Revision, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return HomeLayout{IDs: []string{"three-card", "gomoku", "xiangqi", "holidays"}}, nil
 	}
@@ -70,8 +70,8 @@ func (s *Store) UpdateHomeLayout(ctx context.Context, operatorID string, layout 
 	// compare-and-swap, including two editors publishing revision 1.
 	layout.Revision++
 	raw, _ := json.Marshal(layout.IDs)
-	result, err := s.db.ExecContext(ctx, `INSERT INTO mini_home_layout_changes(revision,cards,operator_id,created_at)
-		VALUES(?,?,?,?) ON CONFLICT(revision) DO NOTHING`, layout.Revision, string(raw), operatorID, time.Now().UnixMilli())
+	result, err := s.db.ExecContext(ctx, `INSERT INTO mini_home_layout_changes(version,revision,cards,operator_id,created_at)
+		VALUES(?,?,?,?,?) ON CONFLICT(version,revision) DO NOTHING`, FeatureVersion(ctx), layout.Revision, string(raw), operatorID, time.Now().UnixMilli())
 	if err != nil {
 		return HomeLayout{}, err
 	}

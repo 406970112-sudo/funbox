@@ -284,7 +284,7 @@ func (s *Service) Holdem(ctx context.Context, actor string, c HoldemCommand) (vi
 			err = r.apply(actor, c, now)
 			if err == nil {
 				if c.Action == "rematch" {
-					r.RematchFrom = c.Placement
+					r.recordRematchOrigin(ctx, c.Placement)
 				}
 				r.Version++
 			}

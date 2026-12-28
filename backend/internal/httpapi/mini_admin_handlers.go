@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -30,7 +31,7 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/xpay", miniadmin.PaymentsManage, api.handleMiniPayment)
 	register("PUT /api/v1/mini-admin/xpay", miniadmin.PaymentsManage, api.handleMiniPayment)
 	register("GET /api/v1/mini-admin/session", "", api.handleMiniAdminSession)
-	register("GET /api/v1/mini-admin/summary", "", api.handleMiniAdminSummary)
+	register("GET /api/v1/mini-admin/summary", "", withFeatureTarget(api.handleMiniAdminSummary))
 	register("GET /api/v1/mini-admin/users", miniadmin.UsersRead, api.handleAdminUsers)
 	register("GET /api/v1/mini-admin/points-batches/preview", miniadmin.UsersPoints, api.previewPointsBatch)
 	register("POST /api/v1/mini-admin/points-batches", miniadmin.UsersPoints, api.creditPointsBatch)
@@ -47,10 +48,10 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	register("GET /api/v1/mini-admin/feedback/{feedbackID}", miniadmin.FeedbackManage, api.handleMiniAdminFeedback)
 	register("POST /api/v1/mini-admin/feedback/{feedbackID}/resolve", miniadmin.FeedbackManage, api.handleResolveFeedback)
 	register("GET /api/v1/mini-admin/feedback/{feedbackID}/images/{imageID}", miniadmin.FeedbackManage, api.handleFeedbackImage)
-	register("PUT /api/v1/mini-admin/home-layout", miniadmin.FeaturesManage, api.handleUpdateHomeLayout)
-	register("GET /api/v1/mini-admin/features", miniadmin.FeaturesManage, api.handleMiniFeatures)
-	register("PUT /api/v1/mini-admin/features/batch", miniadmin.FeaturesManage, api.handleBatchFeatureSwitches)
-	register("PUT /api/v1/mini-admin/features/{featureID}", miniadmin.FeaturesManage, api.handleUpdateMiniFeature)
+	register("PUT /api/v1/mini-admin/home-layout", miniadmin.FeaturesManage, withFeatureTarget(api.handleUpdateHomeLayout))
+	register("GET /api/v1/mini-admin/features", miniadmin.FeaturesManage, withFeatureTarget(api.handleMiniFeatures))
+	register("PUT /api/v1/mini-admin/features/batch", miniadmin.FeaturesManage, withFeatureTarget(api.handleBatchFeatureSwitches))
+	register("PUT /api/v1/mini-admin/features/{featureID}", miniadmin.FeaturesManage, withFeatureTarget(api.handleUpdateMiniFeature))
 	register("GET /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleMiniAdminTheme)
 	register("PUT /api/v1/mini-admin/theme", miniadmin.FeaturesManage, api.handleUpdateMiniTheme)
 	register("GET /api/v1/mini-admin/grants", "owner", api.handleListMiniAdminGrants)
@@ -60,6 +61,28 @@ func registerMiniAdminRoutes(mux *http.ServeMux, api *Server) {
 	mux.HandleFunc("GET /api/v1/miniprogram/features", api.withOptionalAuth(api.withAPIPipeline(api.handleMiniFeatures)))
 	mux.HandleFunc("GET /api/v1/miniprogram/feature-events", api.withRateLimitedAPIPipeline("feature-events", api.handleFeatureEvents))
 	mux.HandleFunc("GET /api/v1/miniprogram/theme", api.withOptionalAuth(api.withAPIPipeline(api.handleMiniPublicTheme)))
+}
+
+// Management targets are explicit. The client running the workbench can
+// manage either version regardless of the environment it was opened in.
+func withFeatureTarget(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		values, supplied := query["configVersion"]
+		if err != nil || supplied && (len(values) != 1 || values[0] != "release" && values[0] != "trial") {
+			writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
+			return
+		}
+		ctx := miniadmin.WithFeatureVersion(r.Context(), query.Get("configVersion"))
+		next(w, r.WithContext(ctx))
+	}
+}
+
+// A trial write repeats the target in the JSON body. Losing the URL query
+// must not redirect it to release. Old editors omit both and edit release.
+func validFeatureTarget(r *http.Request, bodyVersion string) bool {
+	target := miniadmin.FeatureVersion(r.Context())
+	return bodyVersion == target || (bodyVersion == "" && target == "release")
 }
 
 func isMiniAdminRequest(r *http.Request) bool {
@@ -283,7 +306,7 @@ func (s *Server) handleMiniAdminSummary(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"summary": summary})
+	writeJSON(w, http.StatusOK, map[string]any{"summary": summary, "configVersion": miniadmin.FeatureVersion(r.Context())})
 }
 
 func (s *Server) handleListMiniAdminGrants(w http.ResponseWriter, r *http.Request) {
@@ -385,43 +408,68 @@ func (s *Server) handleMiniAdminGrantChanges(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, map[string]any{"changes": enriched, "total": total, "limit": limit, "offset": offset})
 }
 
+type featureSnapshot struct {
+	ConfigVersion string               `json:"configVersion"`
+	Features      []miniadmin.Feature  `json:"features"`
+	HomeLayout    miniadmin.HomeLayout `json:"homeLayout"`
+}
+
+func loadFeatureSnapshot(ctx context.Context, store *miniadmin.Store, admin bool) (featureSnapshot, error) {
+	var features []miniadmin.Feature
+	var err error
+	if admin {
+		features, err = store.ListAdminFeatures(ctx)
+	} else {
+		features, err = publicFeatures(ctx, store)
+	}
+	if err != nil {
+		return featureSnapshot{}, err
+	}
+	layout, err := store.HomeLayout(ctx)
+	return featureSnapshot{ConfigVersion: miniadmin.FeatureVersion(ctx), Features: features, HomeLayout: layout}, err
+}
+
 func (s *Server) handleMiniFeatures(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if s.authService.MiniAdmin() == nil {
+	store := s.authService.MiniAdmin()
+	if store == nil {
 		writeMiniAdminError(w, nil)
 		return
 	}
-	store := s.authService.MiniAdmin()
-	var features []miniadmin.Feature
-	var err error
-	if isMiniAdminRequest(r) {
-		features, err = store.ListAdminFeatures(r.Context())
-	} else {
-		features, err = publicFeatures(r.Context(), store)
-	}
-	if err != nil {
-		writeMiniAdminError(w, err)
-		return
-	}
-	layout, err := store.HomeLayout(r.Context())
+	admin := isMiniAdminRequest(r)
+	current, err := loadFeatureSnapshot(r.Context(), store, admin)
 	if err != nil {
 		writeMiniAdminError(w, err)
 		return
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
-	writeJSON(w, http.StatusOK, map[string]any{"features": features, "viewerRole": account.Role, "homeLayout": layout})
+	result := map[string]any{"features": current.Features, "viewerRole": account.Role, "homeLayout": current.HomeLayout, "configVersion": current.ConfigVersion}
+	if admin {
+		other := "trial"
+		if current.ConfigVersion == "trial" {
+			other = "release"
+		}
+		comparison, err := loadFeatureSnapshot(miniadmin.WithFeatureVersion(r.Context(), other), store, true)
+		if err != nil {
+			writeMiniAdminError(w, err)
+			return
+		}
+		result["otherConfig"] = comparison
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) handleUpdateHomeLayout(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		IDs      []string `json:"ids"`
-		Revision *int     `json:"revision"`
+		ConfigVersion string   `json:"configVersion"`
+		IDs           []string `json:"ids"`
+		Revision      *int     `json:"revision"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
-	if body.Revision == nil {
+	if !validFeatureTarget(r, body.ConfigVersion) || body.Revision == nil {
 		writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
 		return
 	}
@@ -434,9 +482,9 @@ func (s *Server) handleUpdateHomeLayout(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if layout.Revision != *body.Revision {
-		s.featureEvents.notify("home-layout")
+		s.featureEvents.notify(miniadmin.FeatureVersion(r.Context()), "home-layout")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"homeLayout": layout})
+	writeJSON(w, http.StatusOK, map[string]any{"configVersion": miniadmin.FeatureVersion(r.Context()), "homeLayout": layout})
 }
 
 func publicFeatures(ctx context.Context, store *miniadmin.Store) ([]miniadmin.Feature, error) {
@@ -450,15 +498,16 @@ func publicFeatures(ctx context.Context, store *miniadmin.Store) ([]miniadmin.Fe
 
 func (s *Server) handleBatchFeatureSwitches(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Enabled *bool                           `json:"enabled"`
-		Items   []miniadmin.FeatureSwitchTarget `json:"items"`
-		Undo    bool                            `json:"undo"`
+		ConfigVersion string                          `json:"configVersion"`
+		Enabled       *bool                           `json:"enabled"`
+		Items         []miniadmin.FeatureSwitchTarget `json:"items"`
+		Undo          bool                            `json:"undo"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
 		writeRequestBodyError(w, err)
 		return
 	}
-	if body.Enabled == nil {
+	if !validFeatureTarget(r, body.ConfigVersion) || body.Enabled == nil {
 		writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
 		return
 	}
@@ -473,13 +522,14 @@ func (s *Server) handleBatchFeatureSwitches(w http.ResponseWriter, r *http.Reque
 		for i, feature := range changed {
 			ids[i] = feature.ID
 		}
-		s.featureEvents.notify(ids...)
+		s.featureEvents.notify(miniadmin.FeatureVersion(r.Context()), ids...)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"features": changed})
+	writeJSON(w, http.StatusOK, map[string]any{"configVersion": miniadmin.FeatureVersion(r.Context()), "features": changed})
 }
 
 func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request) {
 	var request struct {
+		ConfigVersion     string                        `json:"configVersion"`
 		RewardedAd        *miniadmin.RewardedAdSettings `json:"rewardedAd"`
 		Enabled           *bool                         `json:"enabled"`
 		VisiblePlacements []string                      `json:"visiblePlacements"`
@@ -491,7 +541,7 @@ func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request)
 		writeRequestBodyError(w, err)
 		return
 	}
-	if request.Enabled == nil || request.Maintenance == nil || request.Revision == nil || *request.Revision < 0 {
+	if !validFeatureTarget(r, request.ConfigVersion) || request.Enabled == nil || request.Maintenance == nil || request.Revision == nil || *request.Revision < 0 {
 		writeMiniAdminError(w, miniadmin.ErrFeatureInvalid)
 		return
 	}
@@ -504,8 +554,8 @@ func (s *Server) handleUpdateMiniFeature(w http.ResponseWriter, r *http.Request)
 		writeMiniAdminError(w, err)
 		return
 	}
-	s.featureEvents.notify(feature.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"feature": feature})
+	s.featureEvents.notify(miniadmin.FeatureVersion(r.Context()), feature.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"configVersion": miniadmin.FeatureVersion(r.Context()), "feature": feature})
 }
 
 func (s *Server) handleMiniPublicTheme(w http.ResponseWriter, r *http.Request) {

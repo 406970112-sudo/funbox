@@ -46,10 +46,6 @@ CREATE TABLE IF NOT EXISTS mini_points_topups (
  UNIQUE(operator_id,request_id)
 );
 CREATE INDEX IF NOT EXISTS mini_topups_latest ON mini_points_topups(user_id,id);
-CREATE TABLE IF NOT EXISTS mini_add_guide_pending (
- user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, session_key BLOB NOT NULL,
- PRIMARY KEY(user_id,session_key)
-);
 CREATE TABLE IF NOT EXISTS mini_add_guide (
  user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  created INTEGER NOT NULL, after_point_id INTEGER NOT NULL, after_topup_id INTEGER NOT NULL,
