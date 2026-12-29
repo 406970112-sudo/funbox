@@ -13,7 +13,7 @@ const cues = {
 };
 const volumes = {
   "chat-pop": 0.16,
-  teahouse: 0.31, tap: 0.36, turn: 0.49, clock: 0.52, deal: 0.32, look: 0.27,
+  music: 0.31, tap: 0.36, turn: 0.49, clock: 0.52, deal: 0.32, look: 0.27,
   fold: 0.26, call: 0.5, raise: 0.5, challenge: 0.31, win: 0.48,
 };
 
@@ -36,7 +36,8 @@ class TableAudio {
   constructor(options = {}) {
     this.options = options;
     this.settings = preferences(options.storageKey || storageKey);
-    this.musicVolume = volumes.teahouse;
+    this.musicTrack = options.musicTrack || "lucky-streak";
+    this.musicVolume = volumes.music;
     this.cueGain = 1;
     this.cueVolumes = {};
     this.micActive = false;
@@ -88,7 +89,7 @@ class TableAudio {
       });
     }
     const names = new Set();
-    if (this.settings.music) names.add("teahouse");
+    if (this.settings.music) names.add(this.musicTrack);
     if (this.settings.effects) {
       for (const name of ["deal", "turn", "tap", "clock", "win", ...(this.options.effects || Object.values(cues))]) names.add(name);
     }
@@ -196,7 +197,7 @@ class TableAudio {
   keepMusicPlaying() {
     if (this.micActive || !this.hand || !this.settings.music || this.interrupted || this.musicFailed || this.pending.music) return;
     const music = this.channels.music;
-    if (!music) return this.play("music", "teahouse");
+    if (!music) return this.play("music", this.musicTrack);
     try {
       if (music.paused) music.play();
     } catch {
@@ -238,7 +239,7 @@ class TableAudio {
 
   duck(joined, speaking) {
     // 只听和说话间隙也保持低音量，避免配乐盖住下一句的开头。
-    const volume = !joined ? volumes.teahouse : speaking ? 0.015 : 0.05;
+    const volume = !joined ? volumes.music : speaking ? 0.015 : 0.05;
     if (this.musicVolume === volume) return;
     this.musicVolume = volume;
     this.cueGain = !joined ? 1 : speaking ? 0.15 : 0.4;

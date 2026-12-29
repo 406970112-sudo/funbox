@@ -706,6 +706,7 @@ module.exports = {
   "three-card/fold.mp3": "9c88c7db9454cd062a2e23cc31d6aa89ca4f9104",
   "three-card/look-eye.png": "8a4ae84b8a943937082b7d91273cdb5fd193f63a",
   "three-card/look.mp3": "d8cc775f69d5bc98926697c8925205d76a638e13",
+  "three-card/lucky-streak.mp3": "7f8a3e089b7546027f7d96adf25993ee1e9034a8",
   "three-card/pot.mp3": "7a7b2a2b037f2cd8e30ebcc1afa92a51a892897e",
   "three-card/pot.png": "4a840973b81511503bde3bd00ec862304a6cf06e",
   "three-card/raise.mp3": "a409aae897053cfe99366030d71ae0d1a4c14f47",

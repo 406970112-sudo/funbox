@@ -373,7 +373,7 @@ test("封顶开牌橘猫首启可加载透明 PNG，下载成功后离线复用"
 
 test("老用户更新清单后直接进桌，首局配乐和播报使用新版，下载失败才复用旧缓存", async t => {
   const { assets } = setup(t);
-  const music = "three-card/teahouse.mp3", speech = "three-card/say-call.mp3";
+  const music = "three-card/lucky-streak.mp3", speech = "three-card/say-call.mp3";
   const oldMusic = await assets.loadAsset(music);
   await assets.loadAsset(speech);
   wx.request = ({ success }) => success({ statusCode: 200, data: { files: { [music]: next, [speech]: next } } });

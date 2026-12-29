@@ -9,6 +9,8 @@ const { TableAudio } = require("../packages/three-card/table/audio");
 const { HoldemAudio } = require("../packages/three-card/holdem/audio");
 const { BroadcastQueue, spokenActions } = require("../packages/three-card/table/broadcast");
 
+const tableTrack = "lucky-streak";
+
 function mount(t, storage = {}) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 10000 });
   const sounds = [], players = [], vibrations = [];
@@ -69,21 +71,22 @@ test("背景音乐只在牌桌循环，三圈发牌各响一次，重复推送�
   room.hand.events.push({ kind: "deal", at: room.now });
   page.receive(room);
   page.receive(room);
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
   assert.equal(players[0].loop, true);
+  assert.equal(players[0].volume, 0.31);
   tick(209);
   assert.equal(sounds.length, 1);
   tick(1);
   assert.equal(sounds.at(-1), "deal");
   assert.ok(players[0].volume < players[1].volume);
   tick(870);
-  assert.deepEqual(sounds, ["teahouse", "deal", "deal", "deal"]);
+  assert.deepEqual(sounds, [tableTrack, "deal", "deal", "deal"]);
   players[0].currentTime = 12.25;
   page.onHide();
   assert.ok(players.every(p => p.destroyed));
   page.active = true;
   page.receive({ ...room, now: Date.now() });
-  assert.equal(sounds.at(-1), "teahouse");
+  assert.equal(sounds.at(-1), tableTrack);
   assert.equal(players.at(-1).startTime, 12.25);
   page.receive({ ...room, version: 2, hand: null });
   tick(4000);
@@ -101,7 +104,7 @@ test("轮到我轻震一次，五秒提示音配两次短震，后续不逐秒�
   next.hand.events.push({ kind: "call", seat: 0, amount: 1, pot: 4, at: room.now - 100 });
   page.receive(next);
   page.receive(next);
-  assert.deepEqual(sounds, ["teahouse", "turn", "say-call"]);
+  assert.deepEqual(sounds, [tableTrack, "turn", "say-call"]);
   assert.deepEqual(vibrations, ["light"]);
   page.open({ currentTarget: { dataset: { sheet: "raise" } } });
   tick(479);
@@ -229,10 +232,10 @@ test("音乐、音效和播报分别记忆，关闭音效或切后台取消待�
   toggle("speech", false);
   assert.deepEqual(new TableAudio().settings, { music: false, effects: false, speech: false, speaker: "female" });
   tick(1000);
-  assert.deepEqual(sounds, ["teahouse", "say-raise"]);
+  assert.deepEqual(sounds, [tableTrack, "say-raise"]);
   toggle("music", true);
   toggle("effects", true);
-  assert.deepEqual(sounds, ["teahouse", "say-raise", "teahouse", "tap"]);
+  assert.deepEqual(sounds, [tableTrack, "say-raise", tableTrack, "tap"]);
   tick(500);
   page.receive({ ...next, version: 3, hand: { ...next.hand, events: [...next.hand.events, ...next.hand.events] } });
   page.onHide();
@@ -251,7 +254,7 @@ test("开麦立即停掉所有游戏声，闭麦只续播本局配乐，不能�
   audio.tap();
   audio.alert("clock");
   audio.notice({ kind: "raise", paid: true }, room.hand, { kind: "chips", pace: 1, lag: 0 });
-  assert.deepEqual(sounds, ["teahouse", "say-look", "look", "tap", "clock", "say-raise"]);
+  assert.deepEqual(sounds, [tableTrack, "say-look", "look", "tap", "clock", "say-raise"]);
   sounds.length = 0;
   audio.setMicActive(true);
   assert.ok(players.every(player => player.destroyed));
@@ -265,7 +268,7 @@ test("开麦立即停掉所有游戏声，闭麦只续播本局配乐，不能�
   assert.deepEqual(sounds, []);
   audio.setMicActive(false);
   tick(2000);
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
   assert.equal(audio.channels.music.startTime, 17);
   assert.equal(audio.channels.music.volume, 0.05);
 });
@@ -281,15 +284,15 @@ test("开麦期间修改偏好、换局或隐藏页面时不会意外重启音�
   toggle("music", false);
   selectSpeaker("male");
   audio.setMicActive(false);
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
   audio.setMicActive(true);
   audio.startMusic("123456:2");
   toggle("music", true);
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
   audio.setMicActive(false);
   assert.equal(audio.channels.music.startTime, undefined);
   audio.notice({ kind: "look" }, room.hand, {});
-  assert.deepEqual(sounds, ["teahouse", "teahouse", "say-male-look", "look"]);
+  assert.deepEqual(sounds, [tableTrack, tableTrack, "say-male-look", "look"]);
   assert.deepEqual(new TableAudio().settings, { music: true, effects: true, speech: true, speaker: "male" });
   audio.setMicActive(true);
   audio.setMicActive(false, false);
@@ -395,7 +398,7 @@ test("从更多进入对局设置切换播报音色，默认女声，切换只�
   speak();
   assert.equal(sounds.at(-2), "say-look");
   assert.equal(new TableAudio().settings.speaker, "female");
-  assert.equal(sounds.filter(name => name === "teahouse").length, 1);
+  assert.equal(sounds.filter(name => name === tableTrack).length, 1);
 });
 
 test("本人弃牌仍持续播放，同局中断后续播，回到房间后不再唤醒播放器", t => {
@@ -413,7 +416,7 @@ test("本人弃牌仍持续播放，同局中断后续播，回到房间后不�
   next.hand.events.push({ kind: "fold", seat: 1 });
   page.receive(next);
   page.receive({ version: next.version, code: room.code, now: room.now });
-  assert.deepEqual(sounds, ["teahouse", "say-fold", "fold"]);
+  assert.deepEqual(sounds, [tableTrack, "say-fold", "fold"]);
   assert.equal(begin.size, 1);
   assert.equal(end.size, 1);
   const resume = [...end][0];
@@ -433,7 +436,7 @@ test("本人弃牌仍持续播放，同局中断后续播，回到房间后不�
   assert.ok(music.destroyed);
   assert.equal(begin.size + end.size, 0);
   resume();
-  assert.equal(sounds.filter(s => s === "teahouse").length, 3);
+  assert.equal(sounds.filter(s => s === tableTrack).length, 3);
 });
 
 test("旧版关闭音效的用户可单开播报，连续操作只读一次，扣分和胜负不重复报比牌", t => {
@@ -450,7 +453,7 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   seen.hand.events.push({ kind: "look", at: room.now, seat: 0 });
   page.receive(seen);
   page.receive(seen);
-  assert.deepEqual(sounds, ["teahouse", "say-look"]);
+  assert.deepEqual(sounds, [tableTrack, "say-look"]);
   assert.deepEqual(page.data.banners, []);
   const next = structuredClone(seen);
   next.version++;
@@ -467,7 +470,7 @@ test("旧版关闭音效的用户可单开播报，连续操作只读一次，�
   tick(spokenActions.fold.ms);
   tick(420);
   tick(525);
-  assert.deepEqual(sounds, ["teahouse", "say-look", "say-call", "say-raise", "say-fold", "say-compare"]);
+  assert.deepEqual(sounds, [tableTrack, "say-look", "say-call", "say-raise", "say-fold", "say-compare"]);
   toggle("speech", false);
   assert.ok(!page.audio.channels.speech);
   assert.equal(page.audio.channels.music.paused, false);
@@ -523,9 +526,9 @@ test("喜钱音效对齐亮牌，切后台取消待播音效，返回后只看�
   const end = { ...room, hand, records: [hand], version: 2 };
   page.receive(end);
   tick(579);
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
   tick(1);
-  assert.deepEqual(sounds, ["teahouse", "bonus"]);
+  assert.deepEqual(sounds, [tableTrack, "bonus"]);
   tick(1820);
   const target = { dataset: { key: page.data.banners[0].key } };
   page.onBonusEnd({ target, currentTarget: target, detail: { animationName: "bonus-show" } });
@@ -536,7 +539,7 @@ test("喜钱音效对齐亮牌，切后台取消待播音效，返回后只看�
   tick(4000);
   assert.equal(page.data.sheet, "result");
   assert.deepEqual(page.data.banners, []);
-  assert.deepEqual(sounds, ["teahouse", "bonus"]);
+  assert.deepEqual(sounds, [tableTrack, "bonus"]);
 });
 
 test("关闭庆祝特效时，喜钱只显示原有的简短播报", t => {
@@ -571,7 +574,7 @@ test("减少动效仍按比牌、分池、喜钱顺序响，平分底池也为�
     { kind: "bonus", seat: 1, bonus: "AAA", amount: 40 },
   ];
   page.receive(end);
-  assert.deepEqual(sounds, ["teahouse", "tap", "say-compare", "challenge"]);
+  assert.deepEqual(sounds, [tableTrack, "tap", "say-compare", "challenge"]);
   for (const ms of [1500, 2000, 1870]) tick(ms);
   assert.deepEqual(sounds.slice(-3), ["duel", "win", "bonus"]);
   assert.equal(page.data.banners[0].flare, null);
@@ -638,7 +641,7 @@ test("开麦取消所有待下载游戏声，闭麦后即便旧短音仍在有�
   reply(3);
   reply(4);
   await flush();
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
 });
 
 test("配乐校验后才播放，同局请求合并，回到牌桌复用缓存，忽略旧播放器错误", async t => {
@@ -648,12 +651,12 @@ test("配乐校验后才播放，同局请求合并，回到牌桌复用缓存�
   audio.startMusic("test:1");
   audio.keepMusicPlaying();
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, assetUrl("three-card/teahouse.mp3"));
+  assert.equal(requests[0].url, assetUrl("three-card/lucky-streak.mp3"));
   assert.deepEqual(sounds, []);
   reply(0);
   await flush();
   const music = players[0];
-  assert.equal(music.src, cachedAsset("three-card/teahouse.mp3"));
+  assert.equal(music.src, cachedAsset("three-card/lucky-streak.mp3"));
   assert.match(music.src, /^wxfile:\/\/usr\/.+\.mp3$/);
   assert.ok(files.has(music.src));
   page.onHide();
@@ -663,7 +666,7 @@ test("配乐校验后才播放，同局请求合并，回到牌桌复用缓存�
   assert.equal(requests.length, 1);
   assert.equal(players[1].src, music.src);
   assert.equal(audio.channels.music, players[1]);
-  assert.deepEqual(sounds, ["teahouse", "teahouse"]);
+  assert.deepEqual(sounds, [tableTrack, tableTrack]);
 });
 
 test("离桌、关闭声音、短音迟到或返回错误内容时不会补播", async t => {
@@ -687,12 +690,29 @@ test("离桌、关闭声音、短音迟到或返回错误内容时不会补播",
   await flush();
   assert.deepEqual(sounds, []);
   audio.startMusic("test:2");
-  assert.deepEqual(sounds, ["teahouse"]);
+  assert.deepEqual(sounds, [tableTrack]);
   audio.setOption("music", false);
   assert.ok(!audio.channels.music);
   page.onHide();
   for (let i = 4; i < requests.length; i++) reply(i);
   await flush();
+});
+
+test("炸金花和德州等待页分别预取本桌配乐，开局复用同一份下载", async t => {
+  const { page, sounds } = mount(t, { "funbox.three-card.audio.v1": { effects: false, speech: false } });
+  const { requests, reply } = downloads();
+  for (const [audio, track] of [[page.audio, tableTrack], [new HoldemAudio(), "teahouse"]]) {
+    const index = requests.length;
+    const loading = audio.preload();
+    audio.startMusic("room:1");
+    assert.equal(requests.length, index + 1);
+    assert.equal(requests[index].url, assetUrl("three-card/" + track + ".mp3"));
+    reply(index);
+    await loading;
+    assert.equal(sounds.at(-1), track);
+    assert.equal(requests.length, index + 1);
+    audio.stop();
+  }
 });
 
 test("等待页只预取开启的声音，音频最多占两个下载位置，隐藏后停止排队", async t => {
@@ -704,7 +724,7 @@ test("等待页只预取开启的声音，音频最多占两个下载位置，�
   reply(0);
   await flush();
   assert.equal(requests.length, 3);
-  assert.ok(requests.every(r => !/say-|teahouse/.test(r.url)));
+  assert.ok(requests.every(r => !/say-|teahouse|lucky-streak/.test(r.url)));
   page.onHide();
   reply(1);
   reply(2);
@@ -760,7 +780,11 @@ test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒
     audio.notice({ kind }, {}, {});
   }
   const files = fs.readdirSync(dir).filter(file => file.endsWith(".mp3"));
-  assert.equal(files.length, 55);
+  const holdem = new HoldemAudio();
+  holdem.startMusic("holdem:1");
+  assert.equal(sounds.at(-1), "teahouse");
+  holdem.stop();
+  assert.equal(files.length, 56);
   assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
   for (const file of files) {
     assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);

@@ -9,6 +9,7 @@ class HoldemAudio extends TableAudio {
   constructor() {
     super({
       storageKey: "funbox.holdem.audio.v1",
+      musicTrack: "teahouse",
       effects: [...Object.values(cues), "pot", "holdem/reveal"],
       lines: [...lines, "call", "raise", "fold", "timeout"],
     });
