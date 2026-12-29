@@ -37,7 +37,7 @@
           <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
             <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
             <view wx:else class="create-card create-options ai-level{{region.skin}}">
-              <view class="create-heading">{{region.level}}<fb-asset class="face" src="avatars/cat.jpg" fallback="icons/room-avatar.jpg" aria-hidden="true" /></view>
+              <view class="create-heading">{{region.level}}<fb-asset class="face" src="{{practiceFace.presetKey}}" fallback="{{practiceFace.backupKey}}" aria-hidden="true" /></view>
               <view class="create-choices">
                 <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
               </view>
@@ -105,7 +105,7 @@
             rescuePoints:liveReview ? null : rescuePoints, invalidPoint
           }}" />
         </view>
-        <view wx:if="{{phase === 'playing' && !liveReview}}" class="row player card {{active === 0 ? 'active' : ''}} {{check && canPlay ? 'in-check' : ''}}">
+        <view wx:if="{{phase === 'playing' && !liveReview}}" class="row player card {{active === 0 ? 'active' : ''}} {{check && canPlay ? 'in-check' : ''}} {{propTray && propTurn ? 'turn-in-tray' : ''}}">
           <view data-prop-seat="{{players[0].seat}}" class="prop-anchor hit-{{propHits[players[0].seat]}}" bindtap="openBoardProps"><template is="board-avatar" data="{{player:players[0], i:0}}" /><view wx:if="{{talkSpeaking[players[0].seat]}}" class="talk-wave"><view/><view/><view/><view/><view/></view></view>
           <view class="identity">
             <view class="ellipsis"><text wx:if="{{online && propGuest && !propBlocked}}" class="prop-login" catchtap="loginProps">游客登录 ›</text><block wx:else>{{players[0].name}}（我）</block></view>

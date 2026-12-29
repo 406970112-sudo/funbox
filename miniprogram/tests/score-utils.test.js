@@ -186,10 +186,10 @@ test("active rooms expose top-bar settlement for hosts, remove draft undo and tu
 test("the room nickname has an online default avatar underneath the optional profile image", () => {
   const root = path.resolve(__dirname, "..");
   const fields = fs.readFileSync(path.join(root, "templates/room-create.wxml"), "utf8");
-  const key = "icons/room-avatar.jpg";
+  const key = "avatars/cat.jpg";
   const fallback = fields.indexOf('src="' + key + '"');
   assert.ok(fallback >= 0 && fallback < fields.indexOf('src="{{avatarUrl}}"'));
-  assert.match(fields, /<fb-asset\b[^>]*src="icons\/room-avatar.jpg"/);
+  assert.match(fields, /<fb-asset\b[^>]*src="avatars\/cat\.jpg" fallback="avatars\/panda\.jpg"/);
   assert.match(fields, /data-src="{{avatarUrl}}".*binderror="handleAvatarError"/);
   assert.ok(!fs.existsSync(path.join(root, "assets", key)));
   assert.ok(assetUrl(key));

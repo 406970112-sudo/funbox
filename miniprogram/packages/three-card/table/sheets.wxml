@@ -44,10 +44,6 @@
           <text>接收互动道具特效</text>
           <switch checked="{{propPrefs.receive}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="receive" bindchange="propSetting" aria-label="接收互动道具特效"/>
         </label>
-        <label class="pref-row">
-          <text>发送后保留面板 3 秒</text>
-          <switch checked="{{propPrefs.keep}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="keep" bindchange="propSetting" aria-label="发送后保留面板 3 秒"/>
-        </label>
       </block>
       <view class="pref-title">声音</view>
       <label class="pref-row">

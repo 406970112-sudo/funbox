@@ -36,7 +36,7 @@
           <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
             <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
             <view wx:else class="create-card create-options ai-level{{region.skin}}">
-              <view class="create-heading">{{region.level}}<fb-asset class="face" src="avatars/cat.jpg" fallback="icons/room-avatar.jpg" aria-hidden="true" /></view>
+              <view class="create-heading">{{region.level}}<fb-asset class="face" src="{{practiceFace.presetKey}}" fallback="{{practiceFace.backupKey}}" aria-hidden="true" /></view>
               <view class="create-choices">
                 <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
               </view>
@@ -132,7 +132,7 @@
             </view>
           </movable-view>
         </movable-area>
-        <block wx:if="{{phase === 'playing' && !propTray && !disconnected}}">
+        <block wx:if="{{phase === 'playing' && !disconnected}}">
           <view wx:if="{{selected >= 0 && confirm && canPlay && pendingPoint < 0}}" class="decision row actions">
             <button class="chosen" bindtap="cancelSelection" data-point="{{selected}}" disabled="{{busy || (limit && !remaining)}}">取消</button>
             <button class="primary" bindtap="confirmMove" data-point="{{selected}}" disabled="{{busy || (limit && !remaining)}}" aria-label="确认落子 {{cells[selected].label}}">{{!region.confirm || region.confirm === '再点确认' || region.confirm === '再点蓝圈落子' ? '确认落子' : region.confirm}}<text>{{cells[selected].label}}</text></button>

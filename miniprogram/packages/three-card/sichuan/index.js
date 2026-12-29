@@ -402,6 +402,8 @@ Page(
     showRiver(e) {
       const riverSeat = Number(dataset(e).i);
       if (!this.data.table || !this.data.seats[riverSeat]) return;
+      // 长按头像和点击头像共用入口，打开牌河时主动让出道具栏。
+      if (this.data.propTray) this.tapOutsideProps();
       this.setData({ sheet: "river", riverSeat, chatQuickOpen: false, voicePanel: false });
     },
     showLedger(e) {
@@ -430,6 +432,10 @@ Page(
       toast(this.pick?.length ? "已选推荐牌，再点一次确认打出" : "请先选牌");
     },
     touchTile(e) {
+      if (this.propInterrupted) {
+        this.gesture = null;
+        return;
+      }
       if (!this.room?.table) return;
       const touch = e.touches[0];
       this.gesture = {
@@ -455,7 +461,7 @@ Page(
       }
     },
     tapTile(e) {
-      if (Date.now() - (this.swiped || 0) < 300) return;
+      if (this.propInterrupted || Date.now() - (this.swiped || 0) < 300) return;
       this.selectTile(Number(dataset(e).index), false);
     },
     selectTile(i, swipe) {

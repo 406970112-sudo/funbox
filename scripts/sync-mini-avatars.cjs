@@ -2,11 +2,10 @@
 const fs = require("node:fs");
 const { createHash } = require("node:crypto");
 const path = require("node:path");
-const { avatarGroups } = require("../miniprogram/utils/avatar-presets");
-const { battleAvatarIds } = require("../miniprogram/packages/three-card/table/avatars");
+const { avatarGroups, systemAvatarIds } = require("../miniprogram/utils/avatar-presets");
 const root = path.resolve(__dirname, "..");
 const all = avatarGroups.flatMap(group => group.items.map(item => item.id));
-const pool = battleAvatarIds(avatarGroups);
+const pool = systemAvatarIds();
 if (new Set(all).size !== all.length || all.some(id => !/^[a-z0-9-]+$/.test(id))) throw Error("Invalid or duplicate avatar ID");
 if (pool.length < 8) throw Error("Eight different battle avatars are required for a full table");
 

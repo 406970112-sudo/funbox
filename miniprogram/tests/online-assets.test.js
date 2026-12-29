@@ -508,7 +508,7 @@ test("发布验收逐个下载游戏资源和共享依赖，拒绝过期清单�
     const wanted = [...names].filter(name => name.startsWith(group + "/") ||
       (group === "sichuan" && /^(points\/coin|three-card\/(clock|chat-pop))\./.test(name)) ||
       (group === "sangong" && name.startsWith("three-card/chat-pop.")) ||
-      (["gomoku", "xiangqi"].includes(group) && /^avatars\/(cat|girl-braids)\./.test(name)) ||
+      (["gomoku", "xiangqi"].includes(group) && /^avatars\/(?!boy-|girl-)/.test(name)) ||
       (group === "xiangqi" && /^gomoku\/(maple\.|.+\.mp3$)/.test(name)));
     assert.equal((await verify(group)).count, wanted.length);
     assert.deepEqual(requests, new Set(wanted));
@@ -670,7 +670,7 @@ test("底栏和头像保留占位直到解码，换图忽略旧事件，重连�
   icon.onLoad(event(oldPath));
   assert.equal(icon.data.ready, true);
   icon.data.src = "avatars/cat.jpg";
-  icon.data.fallback = "icons/room-avatar.jpg";
+  icon.data.fallback = "avatars/panda.jpg";
   component.properties.src.observer.call(icon);
   assert.equal(icon.data.ready, false);
   await settle();
@@ -679,7 +679,7 @@ test("底栏和头像保留占位直到解码，换图忽略旧事件，重连�
   assert.equal(icon.data.ready, false);
   assert.equal(icon.data.path, assets.cachedAsset("avatars/cat.jpg"));
   icon.onError(event(icon.data.path));
-  assert.equal(icon.data.path, assets.assetUrl("icons/room-avatar.jpg"));
+  assert.equal(icon.data.path, assets.assetUrl("avatars/panda.jpg"));
   icon.onError(event(icon.data.path));
   assert.equal(icon.data.path, "");
   component.lifetimes.detached.call(icon);

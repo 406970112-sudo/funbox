@@ -80,17 +80,16 @@ function matchView(page, g, players, rules, board) {
 
 // Reserve the card heights and minimum gaps from board-ui.wxss before sizing
 // the touch surface. Keep the same replay size as invitations come and go.
-function boardHeight(info, g, chess, notationOpen = false, propTray = false, zoom = false, liveReview = false) {
+function boardHeight(info, g, chess, { notationOpen, zoom, liveReview } = {}) {
   const safe = info.safeArea && info.screenHeight ? info.screenHeight - info.safeArea.bottom : 0;
   const compact = info.windowHeight <= 700;
   const gomoku = !chess && g.phase === "playing";
   const short = gomoku && info.windowHeight <= 500;
-  const smallChess = chess && g.phase === "playing" && !propTray && info.windowHeight <= 640;
+  const smallChess = chess && g.phase === "playing" && info.windowHeight <= 640;
   const gap = short ? 4 : compact ? 6 : 8;
   const top = short ? 3 : gomoku && !zoom && info.windowHeight >= 690 ? 22 : gap;
   const reply = compact ? 132 : 142;
   const controls = short ? 48 : smallChess ? 50 : compact ? 56 : 74;
-  const tools = propTray ? (compact ? 146 : 164) : controls;
   let cards;
   if (g.phase === "result" || liveReview) {
     const summary = liveReview ? 54 : compact ? 56 : 76;
@@ -103,15 +102,14 @@ function boardHeight(info, g, chess, notationOpen = false, propTray = false, zoo
     const incoming = g.offer && g.offer.by !== g.me;
     const shortPlayers = smallChess && (!incoming || info.windowHeight <= 525);
     const players = chess ? 2 * (shortPlayers ? 49 : compact ? 56 : incoming ? 62 : 70) : compact ? 56 : 84;
-    cards = players + (incoming ? reply : tools) + gap * (chess ? 3 : 2);
+    cards = players + (incoming ? reply : controls) + gap * (chess ? 3 : 2);
     if (gomoku) {
-      // The guide and confirmation buttons occupy the same slot. Opening the
-      // prop tray replaces it, without discarding the selected intersection.
+      // The guide and confirmation buttons occupy the same slot.
       cards += gap + (short ? 22 : compact ? 28 : 34);
-      if (!propTray) cards += gap + (compact ? 44 : 48);
+      cards += gap + (compact ? 44 : 48);
     }
     // On short screens the already blocked chat bar yields to the incoming request.
-    const hideTalk = propTray || (gomoku && incoming && info.windowHeight <= 540);
+    const hideTalk = gomoku && incoming && info.windowHeight <= 540;
     if (g.code && g.voiceEpoch != null && !hideTalk) cards += gap + (compact ? 50 : 58);
   }
   return Math.max(160, info.windowHeight - Math.max(10, safe) - top - cards);

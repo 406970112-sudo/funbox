@@ -184,19 +184,31 @@ function profileFor(id, records, standings, members) {
   return { ...who, totalText: who.totalText || "0", history: history.reverse() };
 }
 
-function timerFields(r, now) {
+function turnClock(r) {
   const hand = r.hand;
   const reveal = !r.rematch && hand?.sangong.phase === "reveal";
-  const deadline = r.rematch?.deadline || hand?.deadline || (reveal && hand.sangong.revealAt + 6000);
+  const deadline = r.rematch?.deadline || hand?.deadline || (reveal ? hand.sangong.revealAt + 6000 : 0);
   // 老房间可能仍在 5 秒的窗口内。按原始截止时间算进度，重连也不重新起表。
   const seconds = !reveal ? 30 : deadline - hand.sangong.revealAt === 5000 ? 5 : 6;
+  return { deadline, seconds };
+}
+
+function timerFields(r, now) {
+  const { deadline, seconds } = turnClock(r);
   const left = deadline ? Math.min(seconds, Math.max(0, Math.ceil((deadline - now) / 1000))) : 0;
   return { left, progress: (left / seconds) * 100 };
 }
 
-function turnFields(phase, mine, dealing, done, canNext, leaving) {
+function turnFields(r, now, animating) {
+  const { hand, me, match } = r;
+  const { phase, revealAt } = hand.sangong;
+  const mine = hand.players[me];
+  const leaving = match?.players[r.matchId]?.leaving;
+  const dealing = phase === "reveal" && (animating || now < revealAt);
+  const done = phase === "done";
+  const canNext = !match || (!match.done && match.completed < 10);
   const waitingBet = phase === "bet";
-  const needsBet = waitingBet && !mine.banker && !mine.paid && !leaving;
+  const needsBet = waitingBet && hand.starter !== me && !mine.paid && !leaving;
   const canReveal = phase === "reveal" && !dealing && !mine.seen && !leaving;
   const turnText = done
     ? canNext
@@ -213,7 +225,7 @@ function turnFields(phase, mine, dealing, done, canNext, leaving) {
             : canReveal
               ? "请看牌"
               : "已亮牌";
-  return { waitingBet, needsBet, canReveal, turnText, dealing };
+  return { waitingBet, needsBet, canReveal, turnText, dealing, done, canNext };
 }
 
 function pointsHint(r) {
@@ -283,11 +295,9 @@ function roomView(r, now, animating = false) {
     phase = h.sangong.phase;
   const placed = players.filter((p) => !p.banker && p.paid).length;
   const shown = players.filter((p) => p.seen).length;
-  const done = phase === "done",
-    canNext = !match || (!match.done && match.completed < 10);
+  const turn = turnFields(r, now, animating);
+  const { done, canNext, dealing } = turn;
   const maxBet = h.players[me].maxBet || cap;
-  const dealing = phase === "reveal" && (animating || now < h.sangong.revealAt);
-  const turn = turnFields(phase, mine, dealing, done, canNext, match?.players[r.matchId]?.leaving);
   const replies = players.map((p) =>
     match?.players[p.id]?.exit ? "已离开" : rematch?.yes.includes(p.i) ? "已同意" : "待回应",
   );
@@ -309,8 +319,6 @@ function roomView(r, now, animating = false) {
     placed,
     showdown: phase === "reveal" && !dealing,
     shown,
-    done,
-    canNext,
     maxBet,
     betOptions: quickStakes(maxBet),
     centerText,
@@ -346,5 +354,7 @@ module.exports = {
   historyView,
   profileFor,
   detailFor,
+  turnFields,
+  turnClock,
   timerFields,
 };

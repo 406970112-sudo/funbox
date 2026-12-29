@@ -211,6 +211,22 @@ function waitingView(room, totals) {
     returning: !!viewer && totals.some(p => p.id === viewer.id),
   };
 }
+// 发道具的扣分回执可能先于房间快照到达，两条路径必须使用相同的下注限制。
+function betControls(room, mine, targets, available) {
+  const h = room.hand;
+  const bets = betView(room.betRule, room.cap, h.level, mine.seen, available);
+  const restricted = bets.shortBy > 0 || bets.exact;
+  const canLook = !restricted && mine.i >= 0 && h.turn >= 0 && !mine.out && !mine.seen && !h.vote && !(mine.acting && h.choosing);
+  const canCompare = !restricted && mine.acting && !mine.out && h.round > 1 && targets.length > 0;
+  return {
+    ...bets,
+    canLook,
+    warnLook: canLook && h.round === 1 && !mine.eligible,
+    lookLow: canLook && available !== null && available < bets.seenCost,
+    canCompare,
+    canVote: canCompare && !h.choosing && bets.capped && !h.proposed && (h.capRound || 0) < 10,
+  };
+}
 function project(room) {
   const { me, members, hand: h, rematch } = room;
   const rule = ruleFor(room.betRule);
@@ -262,14 +278,10 @@ function project(room) {
   const active = players.filter((p) => !p.out);
   const capRound = h.capRound || 0;
   const available = room.match ? room.match.players[mine.id].balance - (ended ? 0 : mine.paid) : null;
-  const bets = betView(rule.id, room.cap, h.level, mine.seen, available);
-  const restricted = bets.shortBy > 0 || bets.exact;
   const positions = seats[members.length + (wait.viewer ? 1 : 0)];
   const others = positions.map(([x, y], i) => ({ ...players[(i + me + 1) % players.length], x, y }));
   // 可比名单只用于选人和提交校验，所有玩家始终沿用本局座位。
   const targets = wait.viewer ? [] : others.filter((p) => !p.out);
-  const canLook = !restricted && !wait.viewer && !ended && !mine.out && !mine.seen && !h.vote && !(mine.acting && h.choosing);
-  const canCompare = !restricted && mine.acting && !mine.out && h.round > 1 && targets.length > 0;
   // Seat indices can change in the lobby. Match the first pot winner by member ID.
   const previous = room.records.find((record) => record.number === h.number - 1);
   const dealerId = previous?.players[previous.winners[0]]?.id;
@@ -294,12 +306,7 @@ function project(room) {
     others,
     mine,
     players,
-    ...bets,
-    canLook,
-    warnLook: canLook && h.round === 1 && !mine.eligible,
-    lookLow: canLook && available !== null && available < bets.seenCost,
-    canCompare,
-    canVote: canCompare && !h.choosing && bets.capped && !h.proposed && capRound < 10,
+    ...betControls(room, mine, targets, available),
     proposed: h.proposed,
     targets,
     status: ended ? "本局结束" : h.vote ? "全场表决" : h.turn === me ? "轮到你了" : players[h.turn].name + "行动中",
@@ -332,4 +339,4 @@ function countdown(deadline, now) {
     urgency: !left ? "expired" : left <= 3 ? "last" : left <= 6 ? "warn" : left <= 10 ? "steady" : "normal",
   };
 }
-module.exports = { project, preview, roundDetail, countdown, score, nextSeat, seats, summarize, resultData };
+module.exports = { project, preview, roundDetail, countdown, score, nextSeat, seats, summarize, resultData, betControls };

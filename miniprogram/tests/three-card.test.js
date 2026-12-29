@@ -6,9 +6,9 @@ const path = require("node:path");
 const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { inviteFrom, invitePath } = require("../utils/battle-link");
 const { project, preview, countdown } = require("../packages/three-card/table/view");
-const { battleAvatarIds, seatAvatar } = require("../packages/three-card/table/avatars");
+const { seatAvatar } = require("../packages/three-card/table/avatars");
 const { assetUrl } = require("../utils/online-assets");
-const { avatarGroups } = require("../utils/avatar-presets");
+const { avatarGroups, systemAvatarIds } = require("../utils/avatar-presets");
 const { announcements, BroadcastQueue } = require("../packages/three-card/table/broadcast");
 const { boardEffect } = require("../packages/three-card/table/effects");
 const { buildPosterModel } = require("../utils/score-poster");
@@ -145,6 +145,45 @@ test("局末亮出服务端允许查看的出局手牌，播报比牌时仍收�
   assert.equal(hand.players[0].out, "比牌出局");
 });
 
+test("金花开局收起互动栏，本人行动保留原面板并同步时钟，表决和切后台收起", t => {
+  t.mock.timers.enable({apis: ["Date", "setTimeout"], now: 100000});
+  const page = mountBattle(t);
+  const stage = require("./helpers/three-card-props.cjs")(t, page);
+  const r = { ...game(4), chatEnabled: true, version: 2, now: Date.now() + 800 };
+  Object.assign(r.hand, { turn: 1, deadline: r.now + 30000 });
+  page.receive({ ...r, hand: null, version: 1 });
+  stage.open(1);
+  assert.equal(stage.data.mode, "quick");
+  page.receive(r);
+  assert.equal(stage.data.mode, "");
+  stage.open(1, true);
+  const mine = { ...r, version: 3, hand: { ...r.hand, turn: 0 } };
+  page.receive(mine);
+  assert.equal(stage.data.mode, "all");
+  assert.equal(stage.data.turn.left, 30);
+  t.mock.timers.tick(25000);
+  page.tick();
+  assert.equal(stage.data.turn.left, page.data.left);
+  assert.equal(stage.data.turn.left, 5);
+  assert.equal(stage.data.turn.danger, "超时自动弃牌");
+  assert.equal(page.data.propTurn, true);
+  stage.returnTable();
+  assert.equal(page.data.propTray, false);
+  page.openChatReactions({ currentTarget: { dataset: { i: 1 } } });
+  assert.equal(stage.data.mode, "quick");
+  page.receive({ ...mine, version: 4, now: mine.now + 25000,
+    hand: { ...mine.hand, vote: { id: 1, yes: [0], no: -1, deadline: mine.now + 55000 } } });
+  assert.equal(page.data.sheet, "poll");
+  assert.equal(stage.data.mode, "");
+  page.receive({ ...mine, version: 5, now: mine.now + 25000 });
+  stage.open(1);
+  assert.equal(stage.data.mode, "quick");
+  page._tplVisible = page._tplRunning = true;
+  page._tplRuntime.hide = () => {};
+  page.onHide();
+  assert.equal(stage.data.mode, "");
+});
+
 test("3～8 人每个视角都只有一个行动标记，倒计时按截止时间变色", () => {
   for (let n = 3; n <= 8; n++)
     for (let i = 0; i < n; i++) {
@@ -253,7 +292,8 @@ test("对局设置首项是独立于互动的搓牌开关，行动时仍能从�
   assert.match(beforeChat, /看牌方式[\s\S]*搓牌[\s\S]*<switch[^>]*checked="{{peekEnabled}}"[^>]*bindchange="togglePeek"/);
   assert.doesNotMatch(read(table + "index.wxml"), /togglePeek|搓牌|重新发牌/);
   assert.match(settings, /bindtap="editProps"[\s\S]*编辑常用互动[\s\S]*propPreview[\s\S]*is="prop-icon"[\s\S]*info-chevron/);
-  assert.deepEqual([...settings.matchAll(/data-prop="(\w+)"/g)].map(m => m[1]), ["receive", "keep"]);
+  assert.deepEqual([...settings.matchAll(/data-prop="(\w+)"/g)].map(m => m[1]), ["receive"]);
+  assert.doesNotMatch(settings, /发送后保留面板/);
   assert.deepEqual([...settings.matchAll(/data-key="(\w+)"/g)].map(m => m[1]), ["music", "effects", "speech", "speaker"]);
   assert.match(settings, /wx:if="{{audioSettings.speech}}"/);
   const scores = sheets.split("sheet === 'scores'")[1].split("sheet === 'person'")[0];
@@ -1228,18 +1268,26 @@ test("桌面加注提示使用分包内样式绘制的圆形箭头，保留加�
   assert.match(effects, /\.raise-icon\s*\{[^}]*border-radius:\s*50%[^}]*linear-gradient/);
 });
 
-test("随机头像只排除男生、女生两个分类，新分类和重新排序的预设按 ID 处理", () => {
+test("系统头像仅限动物、植物、风景，旧房间和未审核分类不能引入人物头像", () => {
   const groups = [
-    { label: "新分类", items: [{ id: "first" }, { id: "second" }] },
+    { label: "新分类", items: [{ id: "unknown" }] },
+    { label: "植物", items: [{ id: "first" }, { id: "girl-braids" }] },
     { label: "男生", items: [{ id: "x" }] },
-    { label: "另一个分类", items: [{ id: "third" }] },
+    { label: "风景", items: [{ id: "second" }] },
+    { label: "动物", items: [{ id: "boy-cap" }, { id: "third" }] },
     { label: "女生", items: [{ id: "y" }] },
   ];
-  assert.deepEqual(battleAvatarIds(groups), ["first", "second", "third"]);
-  const legacy = seatAvatar({ avatar: 2 });
-  for (const avatarPreset of ["removed", "boy-cap", "girl-braids"]) {
-    assert.deepEqual(seatAvatar({ avatar: 2, avatarPreset }), legacy);
+  assert.deepEqual(systemAvatarIds(groups), ["first", "second", "third"]);
+  const pool = systemAvatarIds();
+  for (const avatar of [undefined, -1, ...pool.keys(), pool.length]) {
+    const legacy = seatAvatar({ avatar });
+    assert.equal(legacy.presetKey, "avatars/" + (pool[avatar] || pool[0]) + ".jpg");
+    for (const { items, label } of avatarGroups) {
+      if (!["男生", "女生"].includes(label)) continue;
+      for (const { id } of items) assert.deepEqual(seatAvatar({ avatar, avatarPreset: id }), legacy);
+    }
   }
+  assert.deepEqual(seatAvatar({ avatar: 2, avatarPreset: "removed" }), seatAvatar({ avatar: 2 }));
   const chosen = "https://www.xwhub.cn/avatars/girl-braids.jpg";
   assert.equal(seatAvatar({ avatar: 2, avatarUrl: chosen }).image, chosen);
 });
@@ -1418,8 +1466,8 @@ test("炸金花入口共用在线图标，模板和分享卡使用可解码的�
   const avatars = project(room).hand.players.map(p => p.image);
   assert.deepEqual(project({ ...room, hand: null }).members.map(m => m.image), avatars);
   assert.equal(new Set(avatars).size, 8);
-  const pool = avatarGroups.filter(group => !["男生", "女生"].includes(group.label)).flatMap(group => group.items.map(item => item.id));
-  assert.deepEqual(battleAvatarIds(avatarGroups), pool);
+  const pool = avatarGroups.filter(group => ["动物", "植物", "风景"].includes(group.label)).flatMap(group => group.items.map(item => item.id));
+  assert.deepEqual(systemAvatarIds(), pool);
   for (const src of avatars) assert.ok(pool.some(id => assetUrl("avatars/" + id + ".jpg") === src), src);
   for (const group of avatarGroups) {
     for (const { id } of group.items) {
@@ -3905,6 +3953,49 @@ test("积分赛预览不占座，游客登录后确认仍带原邀请，服务�
   assert.equal(page.data.matchMine.balance,68);
   assert.equal(page.data.matchIntent,null);
   assert.equal(page.data.mode,"lobby");
+});
+
+test("金花道具扣分回执先收紧下注、看牌和比牌权限，保留原快照和服务器校时", async t => {
+  t.mock.timers.enable({apis: ["Date", "setTimeout"], now: 100000});
+  const page = mountBattle(t);
+  const stage = require("./helpers/three-card-props.cjs")(t, page);
+  page.api.token = "signed-in";
+  wx.getStorageSync = key => key === "accessToken" ? page.api.token : "";
+  const r = { ...game(3), version: 1, matchId: 1, now: 1000, chatEnabled: true,
+    match: {players: {1: {id:1, balance:5}, 2: {id:2, balance:10}, 3: {id:3, balance:20}}} };
+  Object.assign(r.hand, { level: 3, round: 2 });
+  page.receive(r);
+  const offset = page.offset;
+  assert.equal(page.data.hand.canCompare, true);
+  await stage.refresh();
+  stage.open(1);
+  page.sync = () => {};
+  let count = 0;
+  page.api.send = async () => ({ balance: 4 - ++count, roomVersion: 1 + count, messages: [] });
+  const send = () => stage.choose({currentTarget: {dataset: {id: "tomato"}}});
+  await send();
+  assert.equal(page.data.hand.exact, true);
+  assert.equal(page.data.hand.canLook, false);
+  assert.equal(page.data.hand.canCompare, false);
+  assert.deepEqual(page.data.hand.raises, []);
+  let dialog;
+  wx.showModal = opts => { dialog = opts; };
+  t.mock.timers.tick(1000);
+  send();
+  assert.match(dialog.title, /跟注/);
+  dialog.success({confirm: false});
+  assert.equal(count, 1);
+  send();
+  dialog.success({confirm: true});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(stage.data.mode, "quick");
+  stage.returnTable();
+  assert.equal(page.data.hand.shortBy, 1);
+  assert.equal(page.data.matchLeft[1], 2);
+  page.send = () => assert.fail("积分不足仍提交跟注");
+  page.action({currentTarget: {dataset: {action: "call"}}});
+  assert.equal(r.match.players[1].balance, 5);
+  assert.equal(page.offset, offset);
 });
 
 test("积分赛跟注刚好、差一分和普通场的可操作范围独立", () => {

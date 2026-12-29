@@ -1,4 +1,4 @@
-const { roomView, detailFor, historyView, betFields, faceCards, timerFields } = require("./view");
+const { roomView, detailFor, historyView, betFields, faceCards, timerFields, turnClock, turnFields } = require("./view");
 const { matchResult } = require("../shared/match-result");
 const { lobbyInvite } = require("../shared/table-tools");
 const { clearRecentScoreRoom } = require("../../../utils/score-session");
@@ -40,29 +40,31 @@ const playMethods = {
     const stage = Props.stage(this);
     this.pendingProps = !stage && r ? { g: r } : null;
     if (!stage || !this.active) return;
-    const h = r?.hand,
-      d = this.data;
+    const d = this.data;
+    const turn = r?.hand?.players[r.me] && turnFields(r, this.now(), this.playingDeal);
     const blocked =
       !r ||
       !!(
         r.final ||
+        r.me < 0 ||
         r.match?.done ||
         r.rematch ||
-        this.playingDeal ||
+        turn?.done ||
         d.showcase ||
         d.compare ||
-        d.dealing ||
         d.matchLedgerOpen ||
         d.matchStanding ||
         d.matchRules ||
         this.finishing ||
-        d.voicePanel ||
-        (h && h.sangong.phase === "bet" && h.starter !== r.me && !h.players[r.me]?.paid)
+        d.voicePanel
       );
-    const urgent = !!(
-      h?.deadline && h.deadline - this.now() <= (d.showdown ? 3000 : 5000) && !h.players[r.me].seen
-    );
-    stage.sync(this, r, false, { blocked, urgent, mine: false, peeking: !!this.peekSession });
+    // 同一局从押注进入发牌时保留互动面板，发完牌才开始亮牌提醒。
+    const mine = !blocked && !!(turn?.needsBet || turn?.canReveal);
+    stage.sync(this, r, false, {
+      blocked, mine, peeking: !!this.peekSession,
+      ...(mine && turnClock(r)),
+      danger: turn?.needsBet ? "超时自动押 1 分" : "超时自动亮牌",
+    });
     if (this.peekSession?.pending) {
       stage.events(this.peekSession.pending, this.now());
       this.peekSession.pending = null;
@@ -295,7 +297,10 @@ const playMethods = {
         "hand.mine.acting": fields.canReveal,
         chatPulse: { ...this.data.chatPulse, ...r.pulse },
       },
-      () => this.flushReveals(),
+      () => {
+        this.updateProps();
+        this.flushReveals();
+      },
     );
     // 发牌结束本身不推进房间版本。强制拉取只发给本机的三张牌。
     if (fields.canReveal && h.players[r.me].cards?.length !== 3) this.sync(true);
@@ -326,6 +331,8 @@ const playMethods = {
       !this.live() ||
       this.data.mode !== "table" ||
       this.data.dealing ||
+      // 同局中的大牌特效在玩家收起面板后再播，结算仍按原流程立即展示。
+      (!this.data.done && Props.stage(this)?.data?.mode) ||
       (this.data.showcase && !this.data.done) ||
       this.room?.rematch ||
       this.finishing

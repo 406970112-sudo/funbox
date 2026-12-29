@@ -678,7 +678,7 @@ test("游客登录恢复积分赛邀请的确认页，换号后不保留上一�
   assert.equal(p.matchFields, null);
 });
 
-test("互动道具沿用牌桌组件，点击头像选实际座位，优先完成押注和发牌", () => {
+test("三公互动跟随本人的押注和亮牌阶段，发牌不收起，结束和续局让位", () => {
   const p = controller();
   const r = (p.room = table("bet"));
   p.setData({ ...roomView(r, r.now), chatReady: true });
@@ -698,16 +698,33 @@ test("互动道具沿用牌桌组件，点击头像选实际座位，优先完�
   };
   p.selectComponent = (id) => (id === "#propStage" ? stage : null);
   p.propStageReady();
-  assert.ok(stage.status.blocked);
+  assert.equal(stage.status.blocked, false);
+  assert.equal(stage.status.mine, true);
+  assert.equal(stage.status.deadline, 32000);
+  assert.equal(stage.status.danger, "超时自动押 1 分");
+  r.hand.deadline = 0;
+  p.updateProps();
+  assert.equal(stage.status.mine, true);
+  assert.equal(stage.status.deadline, 0);
   r.hand.players[1].paid = 4;
   p.updateProps();
-  assert.ok(!stage.status.blocked);
+  assert.equal(stage.status.mine, false);
   p.openChatReactions(event({ i: 2 }));
   assert.equal(stage.target, 2);
+  r.hand.sangong.phase = "reveal";
+  r.hand.deadline = 8000;
   p.playingDeal = true;
   p.updateProps();
-  assert.ok(stage.status.blocked);
+  assert.equal(stage.status.blocked, false);
+  assert.equal(stage.status.mine, false);
   p.playingDeal = false;
+  p.now = () => 2000;
+  p.updateProps();
+  assert.equal(stage.status.blocked, false);
+  assert.equal(stage.status.mine, true);
+  assert.equal(stage.status.deadline, 8000);
+  assert.equal(stage.status.seconds, 6);
+  assert.equal(stage.status.danger, "超时自动亮牌");
   const pending = [{ id: 123 }];
   p.peekSession = { pending };
   stage.events = (events) => assert.equal(events, pending);
@@ -715,8 +732,50 @@ test("互动道具沿用牌桌组件，点击头像选实际座位，优先完�
   assert.ok(stage.status.peeking && !stage.status.blocked);
   assert.equal(p.peekSession.pending, null);
   p.peekSession = null;
-  p.now = () => 29000;
-  r.hand.sangong.phase = "reveal";
+  r.hand.deadline = 7000;
   p.updateProps();
-  assert.ok(stage.status.urgent);
+  assert.equal(stage.status.seconds, 5);
+  r.hand.players[1].seen = true;
+  p.updateProps();
+  assert.equal(stage.status.mine, false);
+  assert.equal(stage.status.blocked, false);
+  r.hand.sangong.phase = "done";
+  p.updateProps();
+  assert.equal(stage.status.blocked, true);
+  r.rematch = { id: 12, yes: [0], deadline: 37000 };
+  p.updateProps();
+  assert.equal(stage.status.blocked, true);
+});
+
+test("三公发牌动画完成即提醒，编辑期间暂缓全屏大牌，退出编辑后补播", (t) => {
+  const p = liveTable(t);
+  const stage = {
+    data: { mode: "edit" },
+    sync(owner, game, board, status) { this.status = status; },
+    tickTurn() { this.ticked = true; },
+  };
+  p.selectComponent = id => id === "#propStage" ? stage : null;
+  const deal = table("reveal");
+  deal.hand.deadline = deal.hand.sangong.revealAt + 6000;
+  p.receive(deal);
+  assert.equal(stage.status.mine, false);
+  assert.equal(stage.status.blocked, false);
+  t.mock.timers.tick(deal.hand.sangong.revealAt - deal.now);
+  assert.equal(p.data.canReveal, true);
+  assert.equal(stage.status.mine, true);
+  assert.equal(stage.status.deadline, deal.hand.deadline);
+  p.data.propTurn = true;
+  t.mock.timers.tick(1000);
+  p.tick();
+  assert.equal(stage.ticked, true);
+  assert.equal(p.data.left, 5);
+  const shown = structuredClone(deal);
+  shown.now = p.now();
+  shown.hand.players[1].seen = true;
+  p.receive(shown);
+  assert.equal(p.data.showcase, null);
+  assert.equal(stage.status.mine, false);
+  stage.data.mode = "";
+  p.tick();
+  assert.equal(p.data.showcase.person.i, 1);
 });

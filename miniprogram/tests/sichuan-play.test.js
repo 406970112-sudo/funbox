@@ -68,6 +68,25 @@ function deal() {
   };
 }
 const evt = (data) => ({ currentTarget: { dataset: data } });
+test("选中的麻将牌上首次点按或滑动只收起互动栏，下一次点击才出牌", () => {
+  const p = page(), r = (p.room = deal());
+  p.pick = [0];
+  Object.assign(p.data, decision(r, p.pick), { propTray: true });
+  p.selectComponent = () => ({ sync() {}, outside() { p.data.propTray = false; } });
+  const moves = [];
+  p.move = (...args) => moves.push(args);
+  const tile = { ...evt({ index: 0 }), touches: [{ clientX: 0, clientY: 100 }] };
+  p.tapOutsideProps(tile);
+  assert.equal(p.data.propTray, false);
+  p.touchTile(tile);
+  p.releaseTile({ changedTouches: [{ clientX: 0, clientY: 5 }] });
+  p.tapTile(tile);
+  assert.deepEqual(moves, []);
+  p.tapOutsideProps(tile);
+  p.tapTile(tile);
+  assert.deepEqual(moves, [["discard", [2]]]);
+});
+
 test("同花色换三张保留重复牌，定缺后先打缺门，过期动作不能串到下一轮", () => {
   const p = page(),
     r = (p.room = deal());

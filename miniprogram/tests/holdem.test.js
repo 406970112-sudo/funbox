@@ -227,6 +227,38 @@ test("德州换人不关聊天，推送与时钟共用一次单震、一次双�
   assert.equal(buzz.length, 3);
 });
 
+test("德州互动栏保留本人回合，按实际过牌条件、60 秒和不限时显示提醒，结手收起", t => {
+  t.mock.timers.enable({apis: ["Date", "setTimeout"], now: 100000});
+  const { page } = mount(t);
+  page.sync = () => {};
+  const stage = require("./helpers/three-card-props.cjs")(t, page);
+  const mine = room(3);
+  mine.rules.turnSeconds = 60;
+  mine.hand.deadline = mine.now + 60000;
+  mine.hand.events = [{kind: "call", seat: 1}];
+  page.receive({ ...mine, version: 11, hand: { ...mine.hand, turn: 1, turnId: 4, legal: null } });
+  stage.open(1);
+  page.receive(mine);
+  assert.equal(stage.data.turn.left, 60);
+  assert.equal(stage.data.turn.danger, "超时自动弃牌");
+  t.mock.timers.tick(55000);
+  page.tick();
+  assert.equal(stage.data.mode, "quick");
+  assert.equal(stage.data.turn.left, 5);
+  assert.equal(stage.data.turn.progress, page.data.progress);
+  const check = { ...mine, version: 13, now: Date.now(), hand: { ...mine.hand, legal: { check: true } } };
+  page.receive(check);
+  assert.equal(stage.data.turn.danger, "超时自动过牌");
+  const untimed = { ...check, version: 14, rules: { ...mine.rules, turnSeconds: 0 },
+    hand: { ...check.hand, deadline: 0 } };
+  page.receive(untimed);
+  assert.equal(stage.data.turn.left, null);
+  assert.equal(stage.data.turn.urgent, false);
+  page.receive({ ...handEnd(), version: 15 });
+  assert.equal(stage.data.mode, "");
+  assert.equal(page.data.propTurn, false);
+});
+
 test("德州切回前台时，首次同步完成前不会用后台旧倒计时补震", t => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
   const { page } = mount(t);
@@ -1053,6 +1085,27 @@ test("积分赛按不可变成员编号显示可用积分，破产玩家离席�
   assert.equal(page.data.matchResult.rows[2].exit,"out");
   page.closeMatchResult();
   assert.equal(page.data.mode,"entry");
+});
+
+test("德州道具扣分回执立即收紧加注和跟注，不改服务端合法操作快照", t => {
+  const { page } = mount(t);
+  const r = room(3);
+  r.matchId = 1;
+  r.match = {players: {1:{id:1,balance:32},2:{id:2,balance:20},3:{id:3,balance:21}}};
+  page.receive(r);
+  page.applyPropBalance(13);
+  assert.equal(page.data.hand.legal.maxRaiseTo, 15);
+  page.applyPropBalance(6);
+  assert.equal(page.data.hand.legal.maxRaiseTo, 0);
+  assert.equal(page.data.hand.legal.callBy, 6);
+  page.applyPropBalance(5);
+  assert.equal(page.data.hand.legal.shortBy, 1);
+  assert.equal(page.data.matchLeft[1], 5);
+  assert.match(page.data.hand.extra, /仅可弃牌/);
+  page.send = () => assert.fail("积分不足仍提交跟注");
+  page.action(event({action: "call"}));
+  assert.equal(r.hand.legal.maxRaiseTo, 20);
+  assert.equal(r.hand.legal.callBy, 6);
 });
 
 test("积分赛待补积分不足时德州不显示可过牌", () => {

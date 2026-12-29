@@ -1,16 +1,17 @@
 const { timing, matchView } = require("./board-view");
 const { savePractice } = require("./gomoku-practice");
-const { resolveAvatarUrl } = require("./profile-avatar");
+const { boardAvatars } = require("./board-avatars");
 const haptics = require("./haptics");
 
 const levels = { easy: "轻松", medium: "进阶", hard: "高手" };
 
 function players(g, chess) {
+  const avatars = boardAvatars(g.members, g.code || g.avatarSeed);
   return [g.me, 1 - g.me].map(i => {
     const p = g.members[i];
+    const { image, presetKey, backupKey } = avatars[i];
     return {
-      seat: i, name: p ? p.name : "等待好友", image: resolveAvatarUrl(p?.avatarUrl),
-      fallback: i === 0 ? "" : g.mode === "ai" ? "avatars/cat.jpg" : "avatars/girl-braids.jpg",
+      seat: i, name: p ? p.name : "等待好友", image, fallback: presetKey, backupKey,
       level: i === 1 && g.mode === "ai" ? levels[g.level] : "",
       color: i === g.black ? "black" : chess ? "red" : "white",
     };
@@ -37,7 +38,6 @@ function boardPlay(rules, board) {
       const joined = g.phase === "waiting" && g.me === 0 && g.code === this.game?.code &&
         data.phase === "waiting" && data.seats === 1 && g.members.length === 2;
       this.game = g;
-      this.updateProps?.(g, playing && rules.turn(g) === g.me, true);
       this.guardExit(g);
       this.cancelAnalysis();
       if (!same) {
@@ -73,6 +73,8 @@ function boardPlay(rules, board) {
         if (g.phase === "waiting" && g === this.game) this.previewQr();
         if (g.code && g === this.game) this.talkReady?.();
       });
+      // 道具栏与棋盘共用本手的计时、将军及回看状态。
+      this.updateProps?.(g, playing && patch.active === 0, true);
       this.scheduleAI();
     },
 
@@ -114,14 +116,15 @@ function boardPlay(rules, board) {
     tick() {
       const g = this.game;
       if (!this.live() || !g || this.data.disconnected) return;
-      if (g.code) this.updateProps?.(g, g.phase === "playing" && rules.turn(g) === g.me, true);
       if (g.phase === "playing") {
         if (!g.code && rules.expire(g, this.now())) return this.showGame(g);
         const data = timing(g, this.now(), rules);
-        if (g.seconds && data.remaining && data.remaining <= 5 && data.remaining !== this.data.remaining &&
+        const changed = data.remaining !== this.data.remaining;
+        if (g.seconds && data.remaining && data.remaining <= 5 && changed &&
             rules.canPlay(g) && this.data.pendingPoint < 0) this.playSound("tick");
-        if (data.duration !== this.data.duration || data.remaining !== this.data.remaining ||
+        if (data.duration !== this.data.duration || changed ||
             data.offerSeconds !== this.data.offerSeconds) this.setData(data);
+        if (g.code && changed) this.tickProps?.();
       } else if (g.offer) {
         const { offerSeconds } = timing(g, this.now(), rules);
         if (offerSeconds !== this.data.offerSeconds) this.setData({ offerSeconds });

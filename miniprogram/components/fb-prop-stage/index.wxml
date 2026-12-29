@@ -24,6 +24,20 @@
   <view wx:else class="tile-rate gratis">免费</view>
 </template>
 
+<template name="turn-reminder">
+  <view class="turn-notice {{turn.urgent?'turn-urgent':''}}" catchtap="returnTable" aria-role="button" aria-label="{{turn.label + (turn.left ? '，剩余' + turn.left + '秒' : '') + (turn.urgent ? '，' + turn.danger : '') + '，' + turn.back}}">
+    <view class="turn-dial" aria-hidden="true"/>
+    <text class="turn-label">{{turn.urgent?'剩余':turn.label}}</text>
+    <block wx:if="{{turn.left}}">
+      <text wx:if="{{!turn.urgent}}" class="turn-caption">· 剩余</text>
+      <text class="turn-number">{{turn.left}}</text><text>秒</text>
+      <text wx:if="{{turn.urgent}}" class="turn-danger">· {{turn.danger}}</text>
+      <view class="turn-line"><view style="width:{{turn.progress}}%"/></view>
+    </block>
+    <button class="btn turn-return" catchtap="returnTable" hover-class="active">{{turn.back}}<view class="turn-chevron"/></button>
+  </view>
+</template>
+
 <template name="categories">
   <view class="categories {{tabs.length>6?'dense':''}}">
     <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===item?'on':''}}" aria-role="button"
@@ -33,14 +47,16 @@
   </view>
 </template>
 
-<view class="{{desk ? 'wide' : ''}} {{desk.width<700?'narrow':''}} {{desk.width<580?'tiny':''}}"
+<view class="{{desk ? 'wide' : ''}} {{desk.width<700?'narrow':''}} {{desk.width<580?'tiny':''}} {{xiangqi || (board && turn) ? 'compact-board':''}} {{smallDock?'small-dock':''}}"
   style="{{desk ? 'width:'+desk.width+'px;height:'+desk.height+'px;left:'+desk.x+'px;top:'+desk.y+'px;transform:translate(-50%,-50%) rotate('+(desk.rotate?90:0)+'deg)' : ''}}">
 <view wx:if="{{mode==='all' && board}}" class="veil" catchtap="backdrop" catchtouchmove="noop"/>
 <view wx:if="{{mode==='quick' || mode==='all'}}" class="picker {{mode==='quick'?'mini':'large'}} {{board?'chess':'cards'}} {{short?'compact':''}} {{tiny?'tiny':''}}"
   style="{{trayStyle}};{{sizes}}" catchtap="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <template wx:if="{{turn}}" is="turn-reminder" data="{{turn}}"/>
   <view class="grip" catchtap="shrink" bindtouchstart="dragGrip" bindtouchend="dropGrip" bindtouchcancel="cancelGrip" catchtouchmove="noop" aria-role="button" aria-label="收起面板"/>
   <view class="topline {{repeatable?'has-repeat':''}}" catchtouchmove="noop">
-    <view class="peer">
+    <view wx:if="{{lostTarget}}" class="peer lost-peer" catchtap="pickAnother">玩家已离开<text>重新选择 ›</text></view>
+    <view wx:else class="peer">
       <view class="target" catchtap="profile">
         <template is="recipient-face" data="{{initial, photo, presetKey}}"/>
         <view class="target-who"><text>发给</text><text class="recipient-name cut">{{name}}{{holdem?' ›':''}}</text></view>
@@ -57,8 +73,12 @@
       <template is="prop-icon" data="{{p:chosen,small:true}}"/>再发{{chosen.usePrice?' · '+chosen.usePrice+'分':''}}
     </button>
     <button wx:elif="{{!board && mode==='all' && previewFx && !saved}}" class="btn edit-key" catchtap="pin" data-id="{{previewFx.p.id}}"><text class="glyph">☆</text>加常用</button>
-    <button wx:else class="btn edit-key" catchtap="edit" aria-label="编辑常用"><view class="glyph pen"/>{{draft?'继续':'编辑'}}</button>
-    <button wx:if="{{mode==='quick'}}" class="btn more-key" catchtap="all" aria-label="全部互动"><view class="glyph squares"/>全部</button>
+    <button wx:else class="btn edit-key" catchtap="edit" aria-label="{{draft?'继续编辑常用':'编辑常用'}}">
+      <view class="glyph pen" aria-hidden="true"><view class="barrel"/></view>{{draft?'继续':'编辑'}}
+    </button>
+    <button wx:if="{{mode==='quick'}}" class="btn more-key" catchtap="all" aria-label="全部互动">
+      <view class="glyph squares" aria-hidden="true"><view/><view class="gold"/><view/><view/></view>全部
+    </button>
     <button wx:else class="btn icon-key" catchtap="back" aria-label="收起到常用"><view class="glyph down"/></button>
     <button class="btn icon-key" catchtap="close" aria-label="关闭互动"><view class="glyph cross"/></button>
   </view>
@@ -94,7 +114,7 @@
         <view wx:for="{{library}}" wx:key="id" id="prop-{{item.id}}" class="tile {{(board||previewFx) && chosen.id===item.id?'picked':''}}"
           data-id="{{item.id}}" catchtap="choose" catchlongpress="holdItem" hover-class="active" hover-start-time="0" aria-role="button"
           aria-label="{{item.name+'，'+item.label+(item.locked?'，解锁后每次 '+item.usePrice+' 积分':'')}}">
-          <template is="choice" data="{{p:item}}"/>
+          <template is="choice" data="{{p:item,hit:sent && receipt.id===item.id}}"/>
         </view>
         <view wx:if="{{!library.length}}" class="empty" catchtap="refresh">{{offline?'暂时无法加载，点此重试':'暂无互动'}}</view>
       </view>
@@ -125,10 +145,11 @@
 
 <view wx:elif="{{mode==='reply' && !reply.trial}}" class="reply-panel {{seconds<=3?'last-call':''}}" style="{{trayStyle}};{{sizes}}"
   catchtap="noop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <template wx:if="{{turn}}" is="turn-reminder" data="{{turn}}"/>
   <view class="reply-headline">
     <template is="recipient-face" data="{{initial,photo,presetKey}}"/>
     <text class="giver cut">{{name}}</text><text class="incoming cut">{{reactionLine}}</text>
-    <view class="time-ring" style="--left:{{seconds*10}}%">{{seconds}} 秒</view>
+    <view class="time-ring" style="--left:{{seconds*10}}%">回敬 {{seconds}} 秒</view>
     <button class="btn icon-key" catchtap="close" aria-label="关闭互动"><view class="glyph cross"/></button>
   </view>
   <view class="reply-lower">
@@ -146,7 +167,8 @@
   <view class="count-track"><view class="count-bar" style="transform:scaleX({{seconds/10}})"/></view>
 </view>
 
-<view wx:elif="{{mode==='unlock'}}" class="shade" catchtap="cancelUnlock" catchtouchmove="noop">
+<view wx:elif="{{mode==='unlock'}}" class="shade {{turn?'shade-turn':''}}" catchtap="cancelUnlock" catchtouchmove="noop">
+  <template wx:if="{{turn}}" is="turn-reminder" data="{{turn}}"/>
   <view class="price-sheet" catchtap="noop">
     <button class="btn icon-key exit" catchtap="cancelUnlock" aria-label="关闭解锁"><view class="glyph cross"/></button>
     <view class="unlock-art"><template is="prop-icon" data="{{p:chosen}}"/></view>
@@ -164,8 +186,9 @@
   </view>
 </view>
 
-<view wx:elif="{{mode==='result' || mode==='reply'}}" class="tray" catchtap="noop" catchtouchmove="noop"
+<view wx:elif="{{mode==='result' || mode==='reply'}}" class="tray" style="{{smallDock ? sizes : ''}}" catchtap="noop" catchtouchmove="noop"
   bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <template wx:if="{{turn}}" is="turn-reminder" data="{{turn}}"/>
   <view class="row reply-head">
     <text class="strong grow cut">{{reply.trial ? reply.line : (playing?'组合中':'组合技')+' · '+result.name}}</text>
     <view wx:if="{{!reply.trial}}" class="tool link" catchtap="combos">全部组合 ›</view>
@@ -196,15 +219,20 @@
     </view>
   </block>
 </view>
-<view wx:elif="{{mode}}" class="shade" catchtap="backdrop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+<view wx:elif="{{mode}}" class="shade {{turn?'shade-turn':''}}" catchtap="backdrop" catchtouchmove="noop" bindtouchstart="press" bindtouchend="release" bindtouchcancel="release">
+  <template wx:if="{{turn}}" is="turn-reminder" data="{{turn}}"/>
   <view class="sheet {{mode==='edit'?'edit-sheet':''}}" catchtap="noop">
     <block wx:if="{{mode === 'edit'}}">
       <view class="row heading">
         <text class="heading-side" aria-role="button" catchtap="finish">取消</text>
         <text>{{resumed ? '继续编辑' : '编辑常用互动'}}</text>
-        <text class="link heading-side" aria-role="button" data-id="save" catchtap="finish">保存</text>
+        <text wx:if="{{offline}}" class="link heading-side" aria-role="button" catchtap="refresh">重试</text>
+        <text wx:else class="link heading-side" aria-role="button" data-id="save" catchtap="finish">保存</text>
       </view>
-      <view class="hint">仅用于当前游戏 · 编辑不扣积分，轮到你时自动暂存</view>
+      <view wx:if="{{offline}}" class="empty">道具列表尚未加载，已保存的常用会保留</view>
+    </block>
+    <block wx:if="{{mode === 'edit' && !offline}}">
+      <view class="hint">仅用于当前游戏 · 点「{{board?'回棋盘':'回牌桌'}}」会暂存编辑进度</view>
       <view class="row presets">
         <text wx:for="{{presets}}" wx:key="name" class="preset-option {{index===activePreset?'preset-active':''}}"
           aria-role="button" aria-pressed="{{index===activePreset}}" data-id="{{index}}" catchtap="preset">{{item.name}}</text>
@@ -216,27 +244,37 @@
         </view>
       </view>
       <view class="slots">
-        <view class="slot {{index===hover || index===indexPicked ? 'selected':''}} {{index===moving?'moving':''}}" wx:for="{{slots}}" wx:key="id" data-id="{{index}}"
-          style="{{index===moving?'transform:translate('+dx+'px,'+dy+'px)':''}}" catchtap="slot" catchtouchstart="startDrag" catchtouchmove="dragOver" catchtouchend="drop" catchtouchcancel="drop">
-          <template is="prop-icon" data="{{p:item}}"/><view class="name">{{item.name}}</view>
-          <view class="remove" data-id="{{index}}" catchtouchstart="noop" catchtap="remove" aria-role="button" aria-label="移除{{item.name}}"/>
+        <view class="slot {{index===hover || index===indexPicked ? 'selected':''}} {{index===moving?'moving':''}}" wx:for="{{slots}}" wx:key="id"
+          style="{{index===moving?'transform:translate('+dx+'px,'+dy+'px)':''}}">
+          <view class="slot-body" data-id="{{index}}" catchtap="slot" bindtouchstart="startDrag" catchtouchmove="dragOver" bindtouchend="drop" bindtouchcancel="drop"
+            aria-role="button" aria-pressed="{{index===indexPicked}}" aria-label="{{(pending?'替换':'选择')+item.name}}" hover-class="active" hover-start-time="0">
+            <template is="prop-icon" data="{{p:item}}"/><view class="name">{{item.name}}</view>
+            <text wx:if="{{pending}}" class="swap-mark">换</text>
+          </view>
+          <view wx:if="{{!pending}}" class="remove" data-id="{{index}}" catchtap="remove" aria-role="button" aria-label="移除{{item.name}}" hover-class="active" hover-start-time="0"/>
         </view>
-        <view wx:for="{{blanks}}" wx:key="*this" class="vacant" catchtap="candidate">＋ 添加</view>
+        <view wx:for="{{blanks}}" wx:key="*this" class="vacant" catchtap="candidate" aria-role="button" hover-class="active" hover-start-time="0">＋ 添加</view>
       </view>
-      <view class="row arrange">
-        <view class="picked-label">
-          <text wx:if="{{pending}}">点上方要替换的动作</text>
-          <text wx:elif="{{indexPicked<0}}">拖动排序，或点选后替换</text>
-          <text wx:else>已选 {{slots[indexPicked].name}}</text>
-        </view>
+      <view wx:if="{{pending}}" class="row arrange choosing">
+        <text>点上方道具，换成「{{pending.name}}」</text>
+        <text class="link" data-id="{{pending.id}}" catchtap="add" aria-role="button">取消替换</text>
+      </view>
+      <view wx:elif="{{indexPicked>=0}}" class="row arrange">
+        <text class="link">点下方替换「{{slots[indexPicked].name}}」</text>
         <text class="{{indexPicked>0?'link':'dim'}}" data-id="-1" catchtap="move">← 前移</text>
-        <text class="{{indexPicked>=0 && indexPicked<slots.length-1?'link':'dim'}}" data-id="1" catchtap="move">后移 →</text>
+        <text class="{{indexPicked<slots.length-1?'link':'dim'}}" data-id="1" catchtap="move">后移 →</text>
+      </view>
+      <view wx:else class="row arrange">
+        <text>点减号移除，拖动排序</text>
+        <text>{{blanks.length?'点下方道具添加':'已满，点下方道具替换'}}</text>
       </view>
       <template is="categories" data="{{tab:editTab, tabs}}"/>
       <scroll-view scroll-y class="edit-list" scroll-into-view="{{shelfAnchor}}">
         <view id="candidates" class="grid">
-          <view wx:for="{{shelf}}" wx:key="id" class="cell {{pending===item.id?'selected':''}}" data-id="{{item.id}}" catchtap="add">
+          <view wx:for="{{shelf}}" wx:key="id" class="cell {{pending.id===item.id?'selected':''}}" data-id="{{item.id}}" catchtap="add"
+            aria-role="button" aria-pressed="{{pending.id===item.id}}" aria-label="{{(pending.id===item.id?'取消选择':'加入常用')+item.name}}" hover-class="active" hover-start-time="0">
             <template is="choice" data="{{p:item}}"/>
+            <text class="add-mark" aria-hidden="true">{{pending.id===item.id?'✓':'＋'}}</text>
           </view>
         </view>
         <view wx:if="{{!shelf.length}}" class="empty">这类道具都已加入常用</view>

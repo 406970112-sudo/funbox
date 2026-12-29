@@ -72,6 +72,64 @@ test("六格默认四款按次付费与两款免费，移除下架项并分开�
   assert.equal(page.data.propDot,null);
 });
 
+test("常用格和减号不拦截触摸开始，点减号后可从空位添加并保存", async t=>{
+  const {c,calls}=mount(t);
+  await c.refresh();
+  c.open(1);c.edit();
+  const wxml=fs.readFileSync(path.join(__dirname,"../components/fb-prop-stage/index.wxml"),"utf8");
+  const start=wxml.indexOf('<view class="slots">');
+  const slots=wxml.slice(start,wxml.indexOf('<template is="categories"',start));
+  // 微信模拟器实测 catchtouchstart 会让后续 tap 消失，直接调用组件方法测不出来。
+  assert.doesNotMatch(slots,/catch:?touchstart=/);
+  assert.match(slots,/bind:?touchstart="startDrag"/);
+  assert.match(slots,/catchtap="slot"/);
+  assert.match(slots,/catchtap="remove"/);
+  c.remove(event(0));
+  assert.equal(c.data.slots.length,5);
+  assert.ok(c.data.shelf.some(p=>p.id==="heart"));
+  c.candidate();c.add(event("bomb"));
+  assert.deepEqual(c.data.slots.map(p=>p.id),["hurry","tomato","rose","egg","cheers","bomb"]);
+  assert.equal(P.prefs().threeCard,undefined);
+  c.finish(event("save"));c.edit();
+  assert.deepEqual(c.data.slots.map(p=>p.id),["hurry","tomato","rose","egg","cheers","bomb"]);
+  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
+});
+
+test("常用已满时，选了新道具但未指定替换位置不能直接保存，选好后可以替换和撤销",async t=>{
+  const {c}=mount(t);
+  const notices=[];
+  wx.showToast=o=>notices.push(o.title);
+  await c.refresh();
+  c.open(1);c.edit();c.add(event("bomb"));c.finish(event("save"));
+  assert.equal(c.data.mode,"edit");
+  assert.equal(P.prefs().threeCard,undefined);
+  assert.match(notices.at(-1),/替换/);
+  c.slot(event(0));
+  assert.equal(c.data.slots[0].id,"bomb");
+  assert.equal(c.data.slots.length,6);
+  c.undo();
+  assert.equal(c.data.slots[0].id,"heart");
+  c.add(event("bomb"));c.add(event("bomb"));
+  c.slot(event(1));c.add(event("tea"));c.finish(event("save"));
+  assert.deepEqual(P.prefs().threeCard,["heart","tea","tomato","rose","egg","cheers"]);
+});
+
+test("目录返回前打开编辑，免费贴纸不会覆盖原常用，加载后仍可增删",async t=>{
+  const {c,page}=mount(t);
+  P.prefs({threeCard:["rose","egg","bomb"]});
+  c.render();
+  page.editProps();
+  assert.equal(c.data.offline,true);
+  c.finish(event("save"));
+  assert.deepEqual(P.prefs().threeCard,["rose","egg","bomb"]);
+  await c.refresh();
+  assert.equal(c.data.mode,"edit");
+  assert.deepEqual(c.data.slots.map(p=>p.id),["rose","egg","bomb"]);
+  c.remove(event(1));c.add(event("tea"));
+  c.finish(event("save"));
+  assert.deepEqual(P.prefs().threeCard,["rose","bomb","tea"]);
+});
+
 test("从对局设置编辑，保存更新前三项预览，取消保留原顺序，轮到自己时不弹回设置", async t=>{
   const {c,page,g}=mount(t);
   page.data.propPreview=[];
@@ -100,11 +158,48 @@ test("从对局设置编辑，保存更新前三项预览，取消保留原顺�
   c.remove(event(0));
   g.hand.turn=0;page.updateProps();
   assert.equal(page.data.sheet,"");
+  assert.equal(c.data.mode,"edit");
+  assert.equal(c.data.turn.left,30);
+  c.returnTable();
   assert.equal(c.data.mode,"");
   assert.equal(page.data.propDot,1);
   g.hand.turn=1;page.updateProps();c.open(1);c.edit();c.finish(event("cancel"));
   assert.equal(page.data.sheet,"");
   assert.equal(c.data.mode,"quick");
+});
+
+test("比三公亮牌倒计时可以编辑并提示超时后果，搓牌时仍保护手牌",async t=>{
+  const {c,g,page}=mount(t);
+  await c.refresh();
+  page.route="packages/three-card/sangong/index";
+  page.active=true;
+  page.updateProps=require("../packages/three-card/sangong/play").playMethods.updateProps;
+  const {editSangongProps}=require("../packages/three-card/sangong/actions").actions;
+  const notices=[];
+  wx.showToast=o=>notices.push(o.title);
+  page.setData({sheet:"settings",showdown:true});
+  g.hand={sangong:{phase:"reveal",revealAt:Date.now()-4500},players:[{seen:false},{}],deadline:Date.now()+1500};
+  const edit=()=>editSangongProps.call(page,{currentTarget:{dataset:{returnSheet:"settings"}}});
+  page.updateProps();edit();
+  assert.equal(c.data.mode,"edit");
+  assert.equal(c.data.turn.left,2);
+  assert.equal(c.data.turn.danger,"超时自动亮牌");
+  c.finish(event("cancel"));
+  assert.equal(page.data.sheet,"");
+  assert.equal(c.data.mode,"");
+  assert.equal(notices.length,0);
+  page.setData({sheet:"settings"});
+  g.hand.deadline=Date.now()+6000;
+  page.peekSession={};
+  page.updateProps();edit();
+  assert.equal(page.data.sheet,"settings");
+  assert.equal(notices.length,1);
+  page.peekSession=null;
+  g.hand.players[0].seen=true;
+  page.updateProps();edit();
+  assert.equal(c.data.mode,"edit");
+  c.finish(event("cancel"));
+  assert.equal(page.data.sheet,"settings");
 });
 
 test("设置入口和常用格居中，移除按钮不占用图标与名称的布局空间", ()=>{
@@ -118,36 +213,161 @@ test("设置入口和常用格居中，移除按钮不占用图标与名称的�
   assert.match(css,/\.remove\s*\{[^}]*position:absolute/);
 });
 
-test("回合抢占编辑和未完成拖动，保存撤销栈，结算跨局恢复，最后五秒不影响加注",async t=>{
+test("常用快速拖动先松手后测量也能排序，退出编辑后迟到的测量不改变草稿",async t=>{
+  const {c}=mount(t);
+  await c.refresh();
+  c.open(1);c.edit();
+  let measured;
+  c.createSelectorQuery=()=>({
+    selectAll(){return this;},boundingClientRect(cb){measured=cb;return this;},exec(){},
+  });
+  const rects=[{left:0,right:100,top:0,bottom:60},{left:110,right:210,top:0,bottom:60}];
+  const swipe=()=>{
+    c.startDrag({...event(0),touches:[{clientX:40,clientY:30}]});
+    c.dragOver({touches:[{clientX:150,clientY:30}]});
+    c.drop({type:"touchend",changedTouches:[{clientX:150,clientY:30}]});
+  };
+  swipe();measured(rects);
+  assert.deepEqual(c.data.slots.slice(0,2).map(p=>p.id),["hurry","heart"]);
+  assert.equal(c.data.moving,-1);
+  c.undo();
+  swipe();c.close(true);measured(rects);
+  c.open(1);c.edit();
+  assert.deepEqual(c.data.slots.slice(0,2).map(p=>p.id),["heart","hurry"]);
+});
+
+test("本人回合不打断编辑与拖动，回牌桌暂存，结算跨局恢复，最后五秒不影响加注",async t=>{
   const {c,g,page,calls}=mount(t);
   await c.refresh();
   c.open(1);c.edit();c.slot(event(1));c.move(event(-1));
   t.mock.timers.tick(6000);
   assert.equal(c.data.mode,"edit");
   const order=c.draft.order.slice();
-  c.press();c.drag={from:1,to:3,moved:true};
+  c.press();c.drag={from:1,point:{clientX:180,clientY:90},order:c.draft.order};
   g.hand.turn=0;page.updateProps();
-  assert.equal(c.data.mode,"");
-  assert.equal(page.propInterrupted,true);
-  c.drop({type:"touchend"});
+  assert.equal(c.data.mode,"edit");assert.equal(c.drag.from,1);
+  assert.ok(!page.propInterrupted);
+  c.drop({type:"touchcancel"});c.release();
   assert.deepEqual(c.draft.order,order);
-  page.tapOutsideProps();
-  assert.equal(page.propInterrupted,false);
-  c.open(1);c.edit();assert.equal(c.data.mode,"");
   g.hand.deadline=Date.now()+5000;page.updateProps();
+  assert.equal(c.data.mode,"edit");assert.equal(c.data.turn.urgent,true);
+  c.returnTable();
   assert.equal(c.data.mode,"");
+  assert.equal(page.data.propTurn,false);
+  c.open(1);c.edit();assert.equal(c.data.resumed,true);
+  assert.deepEqual(c.draft.order,order);c.returnTable();
   page.data.sheet="raise";page.data.price=7;c.open(1);page.updateProps();
   assert.equal(c.data.mode,"");
   assert.equal(page.data.price,7);assert.equal(page.data.sheet,"raise");
   page.data.sheet="";g.hand.turn=1;page.updateProps();
   assert.equal(page.data.propDot,1);
   assert.equal(c.data.mode,"");
-  c.open(1);c.edit();g.hand.turn=-1;page.updateProps();
+  c.open(1);c.edit();c.press();g.hand.turn=-1;page.updateProps();
   assert.equal(c.data.mode,"");
+  assert.equal(page.propInterrupted,true);
+  page.tapOutsideProps();assert.equal(page.propInterrupted,false);
   g.hand.turn=1;page.updateProps();c.open(1);c.edit();c.undo();
   assert.equal(c.draft.order[0],"heart");
   c.finish(event("cancel"));assert.equal(c.draft,null);
   assert.ok(calls.every(o=>!o.data?.action));
+});
+
+test("本人回合跨过最后五秒仍保留分类、滚动位置和接收人，不重置对局截止时间",async t=>{
+  const {c,g,page,calls,storage}=mount(t);
+  await c.refresh();expanded(c);signedIn(c,storage);
+  c.open(1,true);c.category(event("新品"));
+  c.scroll({...event("新品"),detail:{scrollTop:125}});
+  const deadline=g.hand.deadline;
+  g.hand.turn=0;page.updateProps();
+  assert.equal(c.data.mode,"all");assert.equal(c.data.turn.left,30);
+  t.mock.timers.tick(25000);page.tickProps();
+  assert.equal(c.data.turn.left,5);assert.equal(c.data.turn.urgent,true);
+  assert.equal(c.data.turn.danger,"超时自动弃牌");
+  const id=c.data.library.find(p=>!p.locked).id;
+  await c.choose(event(id));
+  assert.equal(c.data.mode,"all");assert.equal(c.data.tab,"新品");
+  assert.equal(c.data.scrollTop,125);assert.equal(page.data.propTarget,1);
+  assert.equal(calls.filter(o=>o.data?.action==="prop").length,1);
+  t.mock.timers.tick(5000);page.tickProps();
+  assert.equal(g.hand.deadline,deadline);assert.equal(c.data.turn,null);
+  g.hand.turn=1;page.updateProps();
+  assert.equal(c.data.mode,"all");assert.equal(page.data.propTurn,false);
+  assert.equal(c.data.tab,"新品");
+});
+
+test("试看跨回合时给提醒条让位，原动画按时结束且不会发送",async t=>{
+  const {c,g,page,calls}=mount(t);
+  await c.refresh();expanded(c);
+  c.open(1);c.holdQuick(event("heart"));
+  const fx=c.data.previewFx, h=c.data.sampleHeight;
+  t.mock.timers.tick(900);
+  g.hand.turn=0;page.updateProps();
+  assert.equal(c.data.sampleHeight,h-56);assert.equal(c.data.previewFx,fx);
+  t.mock.timers.tick(1410);
+  assert.equal(c.data.previewFx,null);assert.equal(c.data.mode,"quick");
+  assert.equal(calls.filter(o=>o.data?.action).length,0);
+});
+
+test("道具解锁确认不被自己的回合打断，点回牌桌后不会自动解锁或发送",async t=>{
+  const {c,g,page,calls,storage}=mount(t);
+  await c.refresh();signedIn(c,storage);
+  c.open(1,true);c.choose(event("cappuccino"));
+  assert.equal(c.data.mode,"unlock");
+  g.hand.turn=0;page.updateProps();
+  assert.equal(c.data.mode,"unlock");assert.equal(c.data.turn.left,30);
+  c.returnTable();await c.confirm();
+  assert.equal(page.data.propTurn,false);assert.equal(c.data.mode,"");
+  assert.ok(calls.every(o=>o.url.endsWith("/props/catalog")));
+});
+
+test("大厅人员变化保留同一接收人的面板，开局和表决清掉旧选择，恢复对局不重开",async t=>{
+  const {c,g,page}=mount(t);
+  page.data.mode="lobby";delete g.hand;page.updateProps();
+  await c.refresh();c.open(1,true);c.category(event("免费"));
+  g.members.push({id:3,name:"牌友"});g.voiceEpoch++;page.data.count=3;page.updateProps();
+  assert.equal(c.data.mode,"all");assert.equal(c.data.tab,"免费");assert.ok(c.validTarget());
+  g.hand={number:1,turn:0,deadline:Date.now()+30000};page.updateProps();
+  assert.equal(c.data.mode,"");assert.equal(page.data.propTarget,null);
+  page.data.mode="table";page.updateProps();c.open(1);assert.equal(c.data.turn.left,30);
+  g.hand.vote={yes:[1]};page.updateProps();
+  assert.equal(c.data.mode,"");assert.equal(page.data.propTurn,false);assert.equal(page.data.propBlocked,true);
+  delete g.hand.vote;page.updateProps();
+  assert.equal(c.data.mode,"");assert.equal(page.data.propBlocked,false);
+  c.open(1);g.hand.number++;page.updateProps();assert.equal(c.data.mode,"");
+});
+
+test("离座后只允许重新选择，八人以上分批列出，迟到的选人结果不能唤起已经关闭的面板",async t=>{
+  const {c,g,page,calls,storage}=mount(t);
+  await c.refresh();signedIn(c,storage);
+  c.open(1);
+  g.members.push(...Array.from({length:7},(_,i)=>({id:3+i,name:"玩家"+(3+i)})));
+  g.scheduled=[2];g.hand.turn=0;page.updateProps();
+  assert.equal(c.data.lostTarget,true);assert.equal(page.data.propTarget,null);
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.turn.left,30);
+  let menu;wx.showActionSheet=options=>{menu=options;};
+  c.choose(event("tomato"));
+  assert.equal(menu.itemList.length,6);assert.equal(menu.itemList[5],"更多牌友");
+  menu.success({tapIndex:5});assert.deepEqual(menu.itemList,["玩家8","玩家9"]);
+  menu.success({tapIndex:1});
+  assert.equal(page.data.propTarget,8);assert.equal(c.data.lostTarget,false);
+  assert.ok(calls.every(o=>!o.data?.action));
+  await c.choose(event("tomato"));assert.equal(calls.at(-1).data.targetSeat,8);
+  g.scheduled.push(9);page.updateProps();c.pickAnother();
+  c.returnTable();menu.success({tapIndex:0});
+  assert.equal(c.data.mode,"");assert.equal(page.data.propTarget,null);
+});
+
+test("回敬跨到本人的回合按原时限恢复常用栏，回牌桌后迟到的发送回执不再弹出",async t=>{
+  const {c,g,page}=mount(t);await c.refresh();
+  c.events([incomingProp(9)],Date.now());
+  t.mock.timers.tick(7000);g.hand.turn=0;page.updateProps();
+  assert.equal(c.data.mode,"reply");assert.equal(c.data.seconds,3);assert.equal(c.data.turn.left,23);
+  t.mock.timers.tick(3000);page.tickProps();
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.turn.left,20);assert.equal(c.data.reply,null);
+  let resolve;page.api.send=()=>new Promise(done=>{resolve=done;});
+  const sent=c.choose(event("heart"));
+  c.returnTable();resolve({messages:[]});await sent;
+  assert.equal(c.data.mode,"");assert.equal(page.data.propTurn,false);
 });
 
 test("游客登录保持原座位，重新点击才消费，普通对局命令仍用原凭证",async t=>{
@@ -227,12 +447,15 @@ test("棋局只显示联机道具，回敬倒计时 10 秒，过期、重复和�
   t.mock.timers.tick(5000);assert.equal(c.data.seconds,5);
   c.press();c.release();
   t.mock.timers.tick(4999);assert.equal(c.data.reply.id,"tomato");assert.equal(c.data.seconds,1);
-  t.mock.timers.tick(1);assert.equal(c.data.reply,null);assert.equal(page.data.propTray,false);
+  t.mock.timers.tick(1);assert.equal(c.data.reply,null);assert.equal(page.data.propTray,true);
+  assert.equal(c.data.mode,"quick");
   P.prefs({receive:false});
   c.events([{...m,id:4,at:Date.now()},{...m,id:4,at:Date.now()}],Date.now());
   assert.equal(c.data.effects.length,0);assert.equal(page.data.propHistory.length,4);
-  g.startedAt=Date.now()-25000;page.updateProps(g,true,true);c.open(1);
-  assert.equal(c.data.mode,"");assert.ok(page.data.propBlocked);
+  g.startedAt=Date.now()-25000;page.updateProps(g,true,true);
+  assert.equal(c.data.mode,"quick");assert.equal(page.data.propBlocked,false);
+  assert.equal(c.data.turn.danger,"超时判负");assert.equal(c.data.turn.left,5);
+  assert.equal(c.data.turn.back,"回棋盘");
 });
 test("在线图集、八帧命中与音效首发摘要，入口图在浅深底色可辨",()=>{
   const seed=require("../config/asset-seed");
@@ -320,6 +543,135 @@ test("原操作区保留占位，展开避开倒计时，切换玩家保留分�
   assert.doesNotMatch(css,/\.dock\.prop-open[^{]*\{[^}]*(?:height|flex|transform)\s*:/);
 });
 
+test("炸金花只有本人操作提醒显示时才抬高手牌，普通开合保持操作栏位置",()=>{
+  const dir=path.join(__dirname,"../packages/three-card/table");
+  const wxml=fs.readFileSync(path.join(dir,"index.wxml"),"utf8");
+  const css=fs.readFileSync(path.join(dir,"index.wxss"),"utf8");
+  const board=wxml.match(/<view class="board count-[^>]+>/)[0];
+  assert.match(board,/propTurn.*prop-turn/);
+  assert.match(css,/\.prop-turn \.my-hand/);
+  assert.doesNotMatch(css,/\.prop-(?:open|dense)\s+\.(my-hand|look)\b/);
+  assert.match(css,/\.dock\.prop-open[^{]*\{visibility:hidden;pointer-events:none/);
+});
+
+for (const [id,count,h,safe,dock,edge] of [
+  ["table",3,520,0,104,418], ["table",8,568,34,144,425],
+  ["sangong",6,600,0,124,476], ["sangong",7,626,34,151,476], ["sangong",8,568,34,139,430],
+]) {
+  test(id+" "+count+" 人桌 "+h+"px 常用和回敬避开牌角、看牌键与安全区",async t=>{
+    const {c,page}=mount(t);
+    page.route="packages/three-card/"+id+"/index";
+    Object.assign(page.data,{mode:"table",count});
+    wx.getWindowInfo=()=>({windowWidth:375,windowHeight:h,screenHeight:h+64,safeArea:{bottom:h+64-safe}});
+    page.updateProps();await c.refresh();
+    const query=page.createSelectorQuery;
+    page.createSelectorQuery=()=>{
+      const q=query(),exec=q.exec,rects=[];
+      q.select=q.selectAll=key=>{rects.push(key);q.key=key;return q;};
+      q.exec=cb=>{
+        if(rects[0]!==".dock") return exec.call(q,cb);
+        cb(rects.map(key=>key===".dock"?{top:h-dock,bottom:h,height:dock}
+          :key===".board"?{bottom:h-dock}:key.includes(".card") && key.includes(".look")?
+            [{bottom:edge-8},{bottom:edge}]:[{bottom:h-dock-94}]));
+      };
+      return q;
+    };
+    const px=k=>Number(c.data.sizes.match(new RegExp("--"+k+":([0-9.]+)px"))[1]);
+    c.open(1);
+    const mini=px("mini");
+    assert.ok(h-safe-mini>=Math.max(edge,h-dock)+3,"面板边框不能压到手牌或看牌");
+    assert.ok(px("head")>=28 && px("art")>=22);
+    assert.ok(px("head")+px("grip")+px("art")+31<=mini,"留出名称和价格两行");
+    c.all();assert.equal(page.data.propExpanded,true);
+    c.back();assert.equal(px("mini"),mini);
+    c.close();
+    c.events([{id:1,seat:1,target:0,propId:"tomato",at:Date.now()}],Date.now());
+    assert.equal(c.data.mode,"reply");assert.equal(px("mini"),mini);
+    c.close();assert.equal(page.data.propSpacing,"");
+  });
+}
+
+test("金花和三公的常用栏在紧凑与常规高度之间始终留足道具名称、价格和安全区",t=>{
+  mount(t);
+  const {panelSize}=require("../components/fb-prop-stage/panel");
+  for (const w of [320,375,390,430]) {
+    wx.getWindowInfo=()=>({windowWidth:w,windowHeight:753,screenHeight:844,safeArea:{bottom:810}});
+    for (let handSpace=90;handSpace<=165;handSpace++) {
+      const {smallDock,sizes}=panelSize({mode:"quick",quick:Array(6)}, {handSpace});
+      const px=k=>Number(sizes.match(new RegExp("--"+k+":([0-9.]+)px"))[1]);
+      assert.equal(px("safe"),34);
+      assert.ok(px("mini")<=handSpace);
+      assert.ok(px("art")>=22 && px("head")>=28);
+      assert.ok(px("grip")+px("head")+px("art")+(smallDock?34:49)<=px("mini"),w+"px "+sizes);
+    }
+  }
+});
+
+test("牌桌组合技试看和回敬演练按实际面板高度避开牌角，全部道具不受限",t=>{
+  mount(t);
+  const {panelSize}=require("../components/fb-prop-stage/panel");
+  for (const h of [705,706,812]) {
+    wx.getWindowInfo=()=>({windowWidth:390,windowHeight:h});
+    const normal=h<=705?146:164;
+    for (const handSpace of [90,110,133,normal-1,normal,normal+1]) {
+      const size=mode=>panelSize({mode,quick:[],library:[],pairs:[],reply:{trial:true}}, {handSpace});
+      for (const mode of ["result","reply"]) {
+        const {smallDock,sizes}=size(mode);
+        assert.equal(smallDock,handSpace<normal);
+        assert.ok((smallDock?Number(sizes.match(/--mini:(\d+)px/)[1]):normal)<=handSpace);
+      }
+      assert.equal(size("all").smallDock,false);
+      const reply=panelSize({mode:"reply",quick:[],reply:{}},{handSpace});
+      assert.equal(reply.smallDock,handSpace<134);
+    }
+  }
+});
+
+test("测量牌角期间关面板，旧回调不会覆盖重开的常用栏，退回候场恢复默认布局",async t=>{
+  const {c,page}=mount(t);
+  Object.assign(page.data,{mode:"table",count:3});
+  page.updateProps();await c.refresh();
+  const pending=[];
+  page.createSelectorQuery=()=>({select(){return this},selectAll(){return this},boundingClientRect(){return this},
+    exec(cb){pending.push(cb);}});
+  c.open(1);assert.equal(c.data.trayStyle,"visibility:hidden");
+  c.close();assert.equal(c.data.trayStyle,"");
+  c.open(1);
+  pending[1]([{height:110,bottom:600},[],{bottom:490},[{bottom:492}]]);
+  assert.equal(c.data.trayStyle,"");assert.match(c.data.sizes,/--mini:104px/);
+  pending[0]([{height:122,bottom:600},[],{bottom:478},[]]);
+  assert.match(c.data.sizes,/--mini:104px/);
+  page.data.mode="lobby";page.updateProps();c.open(1);
+  assert.equal(c.data.smallDock,false);
+  pending[2]([{height:128,bottom:600},[]]);
+  assert.match(c.data.sizes,/--mini:128px/);
+});
+
+test("比三公短屏多人桌按聊天按钮实际高度排布速发，开合道具保持短屏按键尺寸",async t=>{
+  const {c,page}=mount(t);
+  page.route="packages/three-card/sangong/index";
+  Object.assign(page.data,{mode:"table",count:8});
+  page.updateProps();await c.refresh();c.open(1);
+  assert.doesNotMatch(page.data.propSpacing,/--voice-key:/);
+  const styles=game=>fs.readFileSync(path.join(__dirname,"../packages/three-card/"+game+"/index.wxss"),"utf8");
+  assert.match(styles("table"),/\.board\.prop-dense\s*\{[^}]*--voice-key:var\(--prop-key\)/);
+  const short=styles("sangong").split("@media(max-height:626px)")[1];
+  for (const n of [6,7,8]) {
+    assert.match(short,new RegExp("count-"+n+" \\.chat-quick-trigger[^{]*\\{[^}]*bottom:calc\\(var\\(--chat-key-top\\) \\+ [1-9]px\\)"));
+    assert.match(short,new RegExp("has-cap-lap\\.count-"+n+"[^{]*\\{[^}]*--voice-key:35px"));
+  }
+  // 320×476 实测从右下玩家的旋转牌角到桌底，七人桌剩 69.50px，八人桌剩 66.08px。
+  const tiny=short.split("@media(max-height:560px)")[1] || "";
+  for (const [n,space] of [[7,69.50],[8,66.08]]) {
+    const key=Number(tiny.match(new RegExp("count-"+n+"[^{]*\\{[^}]*--voice-key:(\\d+)px"))?.[1] || 35);
+    const trigger=Number(tiny.match(new RegExp("count-"+n+" \\.chat-quick-trigger[^{]*\\{[^}]*height:(\\d+)px"))?.[1] || 27);
+    assert.ok(key>=32 && trigger>=23);
+    assert.ok(1+key*1.15+2+trigger<=space-2,n+" 人桌的速发热区须避开上方牌角");
+    assert.ok(tiny.includes(".count-"+n+":not(.sg-duel) .seat.sg-dealer:nth-of-type("+(n-1)+") .holding .fan"),
+      "最右下庄家的牌角也要避开速发，保留比牌动画");
+  }
+});
+
 test("德州六人桌按牌桌底边排布聊天入口，展开时隐藏速发，关闭后恢复",async t=>{
   const {c,page}=mount(t);
   await c.refresh();
@@ -334,28 +686,69 @@ test("德州六人桌按牌桌底边排布聊天入口，展开时隐藏速发�
   c.close();assert.equal(page.data.propSpacing,"");
 });
 
-test("棋类底栏替换控制区，为两种棋盘保留完整空间，自己的头像仍可登录",async t=>{
-  const {c,page}=mount(t,true);
-  await c.refresh();
-  const tap=propSeat=>page.openBoardProps({currentTarget:{dataset:{propSeat}}});
-  const { boardHeight }=require("../utils/board-view");
-  let resized=0;
-  page.layoutBoard=()=>resized++;
-  for(const chess of [true,false]){
-    page.data.chess=chess;
-    tap(1);
-    assert.equal(page.data.propTray,true);assert.equal(c.data.quick.length,4);
-    for(const h of [568,680,740,820]){
-      const info={windowHeight:h,screenHeight:h+80,safeArea:{bottom:h+46}};
-      const compact=h<=700, tray=compact?146:164;
-      const cards=chess?(compact?112:140):(compact?56:84);
-      const height=boardHeight(info,page.game,chess,false,page.data.propTray);
-      assert.ok(height+34+tray+cards+(compact?6:8)*(chess?4:3)<=h);
+for (const [id, title, zoom] of [["xiangqi","象棋",false],["gomoku","五子棋",false],["gomoku","放大拖动后的五子棋",true]]) {
+  test(title+"开合道具、收发互动和同步棋局时保持棋盘尺寸与位置", async t=>{
+    const {c,page,g}=mount(t,true);
+    Object.assign(page,require("../packages/"+id+"/table/play").play,{live:()=>true});
+    Object.assign(g,{moves:[],black:id==="gomoku"?1:0});
+    page.route="packages/"+id+"/table/index";
+    page.setData({chess:id==="xiangqi",step:0,selected:-1,hint:-1,showCoords:true});
+    page.updateProps(g,false,true);
+    await c.refresh();
+    const tap=propSeat=>page.openBoardProps({currentTarget:{dataset:{propSeat}}});
+    for (const h of [568,667,750,820]) {
+      wx.getWindowInfo=()=>({windowWidth:390,windowHeight:h,screenHeight:h+80,safeArea:{bottom:h+46}});
+      page.layoutBoard(zoom);
+      if (zoom) page.onPan({detail:{x:-25,y:-36,source:"touch"}});
+      const {area,panEdges}=page.data, pan=page.pan;
+      function stable(mode) {
+        assert.equal(c.data.mode,mode);
+        assert.deepEqual(page.pan,pan);
+        assert.deepEqual(page.data.area,area);
+        assert.equal(page.data.panEdges,panEdges);
+        const snapshot={step:0};
+        page.updateBoard(g,snapshot,true);
+        assert.deepEqual(snapshot.area,area);
+      }
+      tap(1);
+      assert.equal(page.data.propTray,true);assert.equal(c.data.quick.length,4);
+      stable("quick");
+      c.all();stable("all");
+      c.back();stable("quick");
+      c.events([{id:h*2,seat:0,target:1,propId:"egg",at:Date.now()}],Date.now());
+      stable("quick");
+      tap(1);stable("");
+      assert.equal(page.data.propTray,false);assert.equal(page.data.propTarget,null);
+      c.events([{id:h*2+1,seat:1,target:0,propId:"tomato",at:Date.now()}],Date.now());
+      stable("reply");
+      t.mock.timers.tick(10000);
+      stable("quick");
+      c.close();
+      stable("");
     }
-    tap(1);assert.equal(page.data.propTray,false);assert.equal(page.data.propTarget,null);
+    tap(0);assert.equal(c.data.mode,"login");
+  });
+}
+
+test("象棋常用栏、回敬面板和道具动画避开下方玩家卡片",async t=>{
+  const {c,page,g}=mount(t,true);
+  page.route="packages/xiangqi/table/index";
+  page.updateProps(g,false,true);
+  await c.refresh();expanded(c);
+  // 玩家卡片下方只有语音、操作栏和两处间距，另有底部安全区。
+  for(const [h,space] of [[568,112],[667,118],[750,148]]) {
+    wx.getWindowInfo=()=>({windowWidth:390,windowHeight:h,screenHeight:h+80,safeArea:{bottom:h+46}});
+    c.open(1);
+    assert.equal(c.data.mode,"quick");
+    const px=name=>Number(c.data.sizes.match(new RegExp("--"+name+":(\\d+)px"))[1]);
+    assert.ok(px("mini")<=space);
+    // 图标之外还要留出名称、价格和间距，避免价格落入底部安全区。
+    assert.ok(px("grip")+px("head")+px("art")+(h<=700?46:49)<=px("mini"));
+    c.events([{id:h,seat:1,target:0,propId:"bulb",at:Date.now()}],Date.now());
+    assert.equal(c.data.mode,"reply");
+    assert.ok(c.data.effects.at(-1).height>=h-34-space);
+    c.close();
   }
-  assert.equal(resized,4);
-  tap(0);assert.equal(c.data.mode,"login");
 });
 
 for(const [id,title] of [["gomoku","五子棋"],["xiangqi","象棋"]]) test(title+"轮询断线立即收起道具面板，避免遮挡重试按钮",async t=>{
@@ -455,7 +848,7 @@ test("棋局空位直接加入，余额不足只列可用动作，和牌局偏�
   assert.ok(!calls.some(o=>o.url.endsWith("/props/unlock")||o.data?.action==="prop"));
 });
 
-test("常用收费道具点击即发，防双击与冷却，成功连发后重新计时 3 秒",async t=>{
+test("常用收费道具防双击与冷却，成功连发或旧设置关闭保留时均不自动收起",async t=>{
   const {c,calls,storage,page}=mount(t);
   await c.refresh();signedIn(c,storage);
   c.open(1);c.press();t.mock.timers.tick(5100);assert.equal(c.data.mode,"quick");
@@ -466,14 +859,14 @@ test("常用收费道具点击即发，防双击与冷却，成功连发后重�
   const first=tap();
   assert.equal(sends().length,1);
   await Promise.all([first,tap()]);assert.equal(sends().length,1);
-  assert.equal(c.data.delay,3000);assert.equal(c.data.receipt.price,1);assert.equal(c.data.balance,21);
+  assert.equal(c.data.receipt.price,1);assert.equal(c.data.balance,21);
   await tap();assert.equal(sends().length,1);assert.equal(c.data.pay.disabled,true);
   t.mock.timers.tick(2500);assert.equal(c.data.sent,false);await tap();
   assert.equal(sends().length,2);assert.equal(c.data.receipt.combo,2);
   t.mock.timers.tick(2999);assert.equal(c.data.mode,"quick");
-  t.mock.timers.tick(1);assert.equal(c.data.mode,"");assert.equal(page.data.propTarget,null);
-  P.prefs({keep:false});c.open(1);await c.choose(event("heart"));
-  assert.equal(c.data.mode,"");assert.equal(calls.at(-1).data.sticker,2);
+  t.mock.timers.tick(10000);assert.equal(c.data.mode,"quick");assert.equal(page.data.propTarget,1);
+  P.prefs({keep:false});await c.choose(event("heart"));
+  assert.equal(c.data.mode,"quick");assert.equal(calls.at(-1).data.sticker,2);
 });
 
 test("长按头像直达全部，上下滑动拉手展开和收起，滚动时只移动指示条",async t=>{
@@ -519,10 +912,11 @@ test("牌桌常用和全部均可长按本机试看，松手不发单，试看�
   assert.ok(!calls.some(o=>o.data?.action||o.url.endsWith("/props/unlock")));
 });
 
-test("从全部点按非常用道具直接发出，快捷栏可单击再发同款，切人后清除",async t=>{
+test("从全部发出非常用道具保留列表，手动收回快捷栏可再发同款，切人后清除",async t=>{
   const {c,g,calls,storage}=mount(t);
   await c.refresh();expanded(c);signedIn(c,storage);
   c.open(1,true);await c.choose(event("boba"));
+  assert.equal(c.data.mode,"all");c.back();
   assert.equal(c.data.mode,"quick");assert.equal(c.data.repeatable,true);
   assert.equal(c.data.receipt.id,"boba");
   t.mock.timers.tick(800);await c.choose(event("boba"));
@@ -570,7 +964,7 @@ test("棋局点按免费道具直接发送，收费默认试看，明确开启�
   assert.equal(c.data.fast,true);assert.equal(page.data.propPrefs.fast,true);
   await c.choose(event("seal"));
   assert.equal(orders().length,3);assert.equal(orders()[2].data.propId,"seal");
-  assert.equal(c.data.mode,"quick");
+  assert.equal(c.data.mode,"all");
   c.all();c.choose(event("bomb"));assert.equal(c.data.chosen.locked,true);
   assert.equal(orders().length,3);assert.ok(!calls.some(o=>o.url.endsWith("/props/unlock")));
   speed(false);assert.equal(P.prefs().fast,false);
@@ -602,10 +996,11 @@ test("本局静音不改长期偏好，保留文字记录，可手动恢复且�
   receive(3);assert.equal(c.data.mode,"reply");
   c.mute();g.round=2;page.updateProps(g,false,true);
   receive(4);assert.equal(page.data.propMuted,false);assert.equal(c.data.mode,"reply");
-  g.members[1].id=3;page.updateProps(g,false,true);assert.equal(c.data.mode,"");
+  g.members[1].id=3;page.updateProps(g,false,true);
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.lostTarget,true);assert.equal(c.target,null);
 });
 
-test("调价后重新点击，网络结果未明重用请求，回合切换后不弹回",async t=>{
+test("调价后重新点击，网络结果未明重用请求，回合切换后保持面板并显示提醒",async t=>{
   const {c,g,page,storage}=mount(t);
   await c.refresh();signedIn(c,storage);
   const requests=[];
@@ -623,7 +1018,7 @@ test("调价后重新点击，网络结果未明重用请求，回合切换后�
   await c.choose(event("tomato"));assert.equal(requests.length,2);assert.equal(requests[1].expectedUsePrice,3);
   assert.match(c.data.pay.detail,/待确认/);
   await c.choose(event("tomato"));assert.equal(requests[2].requestId,requests[1].requestId);
-  assert.equal(c.data.mode,"");assert.equal(c.data.balance,19);assert.equal(page.data.propTray,false);
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.balance,19);assert.equal(page.data.propTurn,true);
 });
 
 test("解锁后双击不会误发，直接发送遵守服务端连发上限，不占免费贴纸冷却",async t=>{
@@ -656,9 +1051,9 @@ test("首次加载没有目录仍可发牌局免费贴纸，迟到的面板测�
   let callback;
   page.createSelectorQuery=()=>({select(){return this},selectAll(){return this},boundingClientRect(){return this},exec(cb){callback=cb;}});
   c.open(1);c.all();
-  const initial=c.data.trayStyle;
-  g.hand.turn=0;page.updateProps();callback([{height:202,bottom:600},[]]);
-  assert.equal(c.data.mode,"");assert.equal(c.data.trayStyle,initial);
+  g.hand.turn=0;page.updateProps();assert.equal(c.data.mode,"all");
+  c.returnTable();callback([{height:202,bottom:600},[]]);
+  assert.equal(c.data.mode,"");assert.equal(c.data.trayStyle,"");
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,0);
 });
 
@@ -688,7 +1083,7 @@ test("全部互动含 76 款道具和 4 张贴纸，点发起只发送组合的�
   await c.choose(event("rose"));
   assert.equal(calls.at(-1).data.propId,"rose");
   assert.equal(calls.at(-1).data.expectedUsePrice,1);
-  assert.equal(c.data.mode,"quick");assert.ok(!c.data.previewFx);
+  assert.equal(c.data.mode,"all");assert.ok(!c.data.previewFx);
   t.mock.timers.tick(800);c.all();c.combos();
   c.watch(event("all"));assert.equal(c.data.previewFx.pair,0);
   c.rehearse(event("0"));assert.ok(c.data.previewFx.hold);
@@ -698,7 +1093,7 @@ test("全部互动含 76 款道具和 4 张贴纸，点发起只发送组合的�
   await c.startPair(event("0"));
   assert.equal(calls.at(-1).data.propId,"egg");assert.equal(calls.at(-1).data.propReplyTo,undefined);
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,2);
-  assert.equal(c.data.mode,"quick");
+  assert.equal(c.data.mode,"all");assert.equal(c.data.tab,"组合技");
 });
 test("棋局保留逐项试看与组合排练，不发起真实订单",async t=>{
   const {c,calls}=mount(t,true);
@@ -804,7 +1199,7 @@ test("组合回敬绑定具体消息，单发不停留，点击回敬即发，�
   t.mock.timers.tick(1);
   await c.reply();
   assert.equal(calls.filter(o=>o.data?.action==="prop").length,1);
-  assert.equal(c.data.mode,"");
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.reply,null);
 });
 test("回敬途中登录不自动扣费，重试时保留原消息和同一请求编号",async t=>{
   const {c,page,calls}=mount(t);
@@ -1024,8 +1419,8 @@ test("积分赛互动按桌上可用分支付，扣除已下注，收藏到账�
   assert.ok(c.data.quick.some(p=>!P.price(p)));
   c.all();assert.equal(c.data.mode,"all");
   g.hand.turn=g.me;page.updateProps();
-  assert.equal(c.data.mode,"");assert.equal(page.data.propBlocked,true);
-  assert.equal(page.data.propTray,false);
+  assert.equal(c.data.mode,"all");assert.equal(page.data.propBlocked,false);
+  assert.equal(page.data.propTray,true);assert.equal(page.data.propTurn,true);
 });
 
 test("同号新积分房不应用上桌迟到的道具扣款，永久解锁仍校验账户余额",async t=>{

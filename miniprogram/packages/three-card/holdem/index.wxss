@@ -93,6 +93,12 @@
 .h-tiny {--face:min(5.6vw,3.1vh)}
 .h-medium {--face:min(13vw,7vh);margin:18rpx auto 6rpx}
 .h-mine {top:81%;overflow:visible;padding-bottom:14rpx}
+/* 保留两张底牌的旋转和居中，牌型标签也要在互动回合提醒上方。 */
+.h-board.prop-turn {--hole-width:min(20vw,11vh,max(38px,calc(20vh - 70px)))}
+.h-board.prop-turn .h-mine {top:min(81%,calc(100% - 72px - var(--hole-width) * .695))}
+@media(max-height:550px) {
+  .h-board.prop-turn .h-action-tip {visibility:hidden}
+}
 .h-own {--face:var(--hole-width);gap:0}
 .h-own .h-card:first-child {transform:rotate(-8deg);transform-origin:right bottom}
 .h-own .h-card+.h-card {transform:rotate(8deg);transform-origin:left bottom;margin-left:calc(var(--face)*-.09)}

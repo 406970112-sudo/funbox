@@ -511,6 +511,26 @@ function friendGame(extra = {}) {
   };
 }
 
+test("好友房按座位显示服务端随机头像，保留自选头像，加载失败后避开对方", async t => {
+  const { page } = mount(t);
+  await page.onShow();
+  for (const me of [0, 1]) {
+    const game = friendGame({ me, members: [{name:"北", avatarPreset:"island"}, {name:"南", avatarPreset:"fox"}] });
+    page.showGame(game);
+    const expected = ["avatars/island.jpg", "avatars/fox.jpg"];
+    for (const player of page.data.players) assert.equal(player.fallback, expected[player.seat]);
+    game.members[1].avatarUrl = "/avatars/girl-braids.jpg";
+    game.members[1].avatarPreset = "girl-braids";
+    page.showGame(game);
+    const index = 1 - me;
+    assert.match(page.data.players[index].image, /girl-braids\.jpg$/);
+    page.avatarError(event({ index }));
+    assert.equal(page.data.players[index].image, "");
+    assert.notEqual(page.data.players[index].fallback, expected[0]);
+    assert.doesNotMatch(page.data.players[index].fallback, /girl-|boy-/);
+  }
+});
+
 test("按钮落子与同点确认共用预选，换点或取消后旧按钮不会下错位置", async t => {
   const { page } = mount(t);
   await page.onShow();
@@ -608,11 +628,11 @@ test("逐手复盘后回到终局停止播放，恢复末手与五连，保留�
   assert.equal(page.data.offer.action, "rematch");
 });
 
-test("上下信息行预留固定高度，限时、语音、申请、道具和小屏都能显示完整棋盘", () => {
+test("上下信息行预留固定高度，限时、语音、申请和小屏都能显示完整棋盘", () => {
   const game = friendGame();
-  function height(windowHeight, extra = {}, zoom = true, props = false) {
+  function height(windowHeight, extra = {}, zoom = true) {
     const info = { windowHeight, windowWidth:390, screenHeight:windowHeight + 80, safeArea:{ bottom:windowHeight + 46 } };
-    return board.area(info, zoom, { ...game, ...extra }, false, props).height;
+    return board.area(info, zoom, { ...game, ...extra }, false).height;
   }
   assert.equal(height(750, {}, false), 382);
   assert.equal(height(750), 750 - 34 - 280);
@@ -622,7 +642,6 @@ test("上下信息行预留固定高度，限时、语音、申请、道具和�
   assert.equal(height(476, { voiceEpoch:1, offer:{by:0} }), height(476) - 54);
   assert.equal(height(667, { voiceEpoch:0 }), height(667) - 56);
   assert.ok(height(667, { voiceEpoch:1, offer:{by:1} }) <= 667 - 34 - 214 - 56 - (124 - 56));
-  assert.ok(height(667, { voiceEpoch:1 }, true, true) <= 667 - 34 - 56 - 28 - 146 - 24);
 });
 
 test("放大后在棋盘底边预选，好友申请消失时平移不越界", async t => {
@@ -858,6 +877,8 @@ test("单点练习存档保留用时和选项，离开、覆盖和重开不会�
   assert.equal(settings.password, undefined);
   page.start();
   assert.ok(alert);
+  const faces = page.data.players.map(p => p.fallback);
+  assert.equal(new Set(faces).size, 2);
   tap(page, 112);
   assert.deepEqual(page.game.moves, [112]);
   page.local("move", 97);
@@ -870,6 +891,7 @@ test("单点练习存档保留用时和选项，离开、覆盖和重开不会�
   assert.equal(page.data.confirmation.action, "overwrite");
   page.setData({ sheet:"", confirmation:null });
   page.resumeLocal();
+  assert.deepEqual(page.data.players.map(p => p.fallback), faces);
   assert.deepEqual(page.game.moves,[112,97]);
   assert.ok(page.data.remaining <= 21 && page.data.remaining >= 20);
   page.showConfirmation("restart");

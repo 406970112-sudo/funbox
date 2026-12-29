@@ -290,14 +290,28 @@
 .battle .count-6.cap-opened .sg-center{top:50%}
 .battle .count-8 .seat .sg-delta,.battle .count-7 .seat .sg-delta{letter-spacing:-.035em;padding-left:5rpx;padding-right:5rpx}
 @media(max-height:626px) {
-  .battle .board.count-8 .chat-quick-trigger,.battle .board.count-7 .chat-quick-trigger,.battle .board.count-6 .chat-quick-trigger{height:27px;bottom:41px}
+  .battle .board.count-8 .chat-quick-trigger,.battle .board.count-7 .chat-quick-trigger,.battle .board.count-6 .chat-quick-trigger{height:27px;bottom:calc(var(--chat-key-top) + 2px)}
   .battle .board.count-8 .chat-quick-label,.battle .board.count-7 .chat-quick-label,.battle .board.count-6 .chat-quick-label{height:23px;width:51px}
   .battle .board.has-cap-lap.count-8,.battle .board.has-cap-lap.count-7,.battle .board.has-cap-lap.count-6{--voice-bottom:1px;--voice-key:35px}
+  /* 矮屏满桌保留小号语音键，提醒出现时跟随道具栏实测位置。 */
+  .battle .board.has-cap-lap.prop-turn.prop-dense{--voice-bottom:var(--prop-y)}
+  .battle .board.prop-turn.prop-dense .chat-quick-trigger{bottom:var(--prop-trigger);height:var(--prop-size)}
+  .battle .board.prop-turn.prop-dense .chat-quick-label{height:var(--prop-size)}
   .battle .board.count-8 .seat,.battle .board.count-6 .seat{gap:2rpx}
   .battle .board.count-8 .seat .holding{margin-top:0}
   .battle .board.count-8 .seat .dealer{top:3px}
   .battle .count-5 .seat:nth-of-type(1) .sg-delta,.battle .count-5 .seat:nth-of-type(4) .sg-delta{top:40%;left:calc(100% + 7rpx);transform:none;font-size:3vw;padding:2rpx 7rpx}
   .battle .count-5 .seat:nth-of-type(4) .sg-delta{right:calc(100% + 7rpx);left:auto}
+}
+/* 最矮的满桌还要避开右下玩家扇形牌角，开合道具时保持同一组点击区域。 */
+@media(max-height:560px) {
+  /* 手牌抬高后中间放不下第二个亮牌倒计时，保留提醒条内的秒数。 */
+  .battle .board.prop-turn:not(.sg-predeal) .sg-center{visibility:hidden}
+  .battle .board.count-7 .chat-quick-trigger,.battle .board.count-8 .chat-quick-trigger{height:24px}
+  .battle .board.has-cap-lap.count-8{--voice-key:32px}
+  /* 右下庄家常态牌扇放大会占用速发区。保留庄家标识及比牌阶段的放大动效。 */
+  .count-7:not(.sg-duel) .seat.sg-dealer:nth-of-type(6) .holding .fan,
+  .count-8:not(.sg-duel) .seat.sg-dealer:nth-of-type(7) .holding .fan{transform:none}
 }
 
 .battle .room-create .sg-setup{padding-top:4rpx;padding-bottom:4rpx}

@@ -15,8 +15,6 @@
   .prop-focus{animation:prop-focus-ring .28s ease-out}
 }
 @keyframes prop-focus-ring{from{outline-offset:7px}to{outline-offset:1px}}
-.match.prop-open .controls{visibility:hidden;pointer-events:none;height:164px}
-@media (max-height:700px){.match.prop-open .controls{height:146px}}
 .prop-login{color:#2456dd;font-size:23rpx;line-height:1.5;font-weight:600;white-space:nowrap}
 .prop-history{font-size:23rpx;color:#62728a;max-height:180rpx;overflow-y:auto}
 .prop-setting{padding:12rpx 0}

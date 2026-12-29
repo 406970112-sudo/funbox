@@ -336,18 +336,24 @@ label + label {border-top:1rpx solid var(--line)}
 .eye-mark::after {content:"";display:block;width:10rpx;height:10rpx;border-radius:50%;background:currentColor}
 /* 只隐藏操作区，保留它在当前机型和回合下的实际占位，牌桌不参与面板伸缩。 */
 .battle .dock.prop-open,.battle .lobby-dock.prop-open {visibility:hidden;pointer-events:none}
-.board.prop-dense {--voice-bottom:var(--prop-y)}
-.board.prop-dense .chat-quick-trigger {bottom:var(--prop-trigger);height:var(--prop-size)}
+/* 由桌面样式选用测量值，三公短屏保留自己的按键尺寸和间距。 */
+.board.prop-dense {--voice-key:var(--prop-key);--voice-bottom:var(--prop-y)}
+.board.prop-dense.prop-turn .voice-key {visibility:var(--prop-voice-visibility,visible)}
+.board.prop-dense .chat-quick-trigger {display:var(--prop-quick-display,flex);bottom:var(--prop-trigger);height:var(--prop-size)}
 .board.prop-dense .chat-quick-label {height:var(--prop-size);width:51px}
-/* 常用和回敬在原操作栏上方，手牌只调整底边，保留翻牌/搓牌变换。 */
-.board.prop-raised .my-hand {bottom:calc(3% + 6px)}
-@media(max-height:625px){
-  .board.prop-raised .my-hand {bottom:calc(3% + 20px)}
-  .board.prop-raised:not(.prop-dense) {--voice-bottom:17px}
+/* 回合提醒高 46px，另留 10px 间距。多人桌的语音、聊天和速发已在测量时避让。 */
+.board.prop-turn:not(.prop-dense) {--voice-bottom:66px}
+.board.prop-turn .my-hand {bottom:calc(3% + 62px)}
+.board.prop-turn .turn-alarm {width:min(7vh,13.4vw);height:min(7vh,13.4vw);bottom:calc(var(--card-top) + 65px)}
+@media(max-height:680px) {
+  .board.prop-turn:not(.prop-dense) {--voice-bottom:74px;--voice-key:42px}
+  .board.prop-turn .my-hand {bottom:calc(3% + 76px);--mini:min(var(--hero),7.6vh)}
+  .board.prop-turn .turn-alarm {visibility:hidden}
 }
-@media(max-height:530px){
-  .board.prop-raised .my-hand {bottom:calc(3% + 32px)}
-  .board.prop-raised:not(.prop-dense) {--voice-bottom:27px}
+@media(max-height:550px) {
+  .board.prop-turn:not(.prop-dense) {--voice-bottom:82px;--voice-key:37px}
+  .board.prop-turn .my-hand {bottom:calc(3% + 86px)}
+  .board.prop-turn .chat-quick-trigger {display:none}
 }
 .dock {background:#fff;border-radius:42rpx 42rpx 0 0;padding:0 24rpx calc(18rpx + env(safe-area-inset-bottom));box-shadow:0 -8rpx 25rpx #21447712}
 .stats {height:10vh;font-size:min(3.5vw,2vh);text-align:center;font-weight:700}

@@ -45,11 +45,14 @@ type GomokuCommand struct {
 	Version          int64  `json:"version"`
 	Point            *int   `json:"point"`
 	Yes              bool   `json:"yes"`
+
+	LookupAvatar func(string) (preset, digest string) `json:"-"`
 }
 
 type GomokuPlayer struct {
-	Name      string `json:"name"`
-	AvatarURL string `json:"avatarUrl,omitempty"`
+	Name         string `json:"name"`
+	AvatarURL    string `json:"avatarUrl,omitempty"`
+	AvatarPreset string `json:"avatarPreset,omitempty"`
 }
 type GomokuOffer struct {
 	Action string `json:"action"`
@@ -320,9 +323,49 @@ func (r *gomokuRoom) seat(actor string, c GomokuCommand) error {
 	if !validBattleName(c.Name, battleNameLimit) {
 		return ErrInvalidInput
 	}
+	player := GomokuPlayer{Name: c.Name, AvatarURL: c.AvatarURL}
+	var digest, exclude string
+	if player.AvatarURL != "" && c.LookupAvatar != nil {
+		player.AvatarPreset, digest = c.LookupAvatar(player.AvatarURL)
+	}
+	if len(r.Members) != 0 {
+		host := &r.Members[0]
+		// Only compare file contents at entry. Never publish or persist photo digests.
+		if host.AvatarURL != "" {
+			var hostDigest string
+			if c.LookupAvatar != nil && host.AvatarPreset == "" {
+				host.AvatarPreset, hostDigest = c.LookupAvatar(host.AvatarURL)
+			}
+			if host.AvatarURL == player.AvatarURL || (digest != "" && digest == hostDigest) ||
+				(player.AvatarPreset != "" && player.AvatarPreset == host.AvatarPreset) {
+				// An identical account picture yields to the existing seat in this room only.
+				player.AvatarURL, player.AvatarPreset = "", ""
+			}
+		} else if !slices.Contains(battleAvatarPresets, host.AvatarPreset) || host.AvatarPreset == player.AvatarPreset {
+			// Repair legacy seats and let a joining player's own picture take precedence.
+			preset, err := drawBoardAvatar(player.AvatarPreset)
+			if err != nil {
+				return err
+			}
+			host.AvatarPreset = preset
+		}
+		exclude = host.AvatarPreset
+	}
+	if player.AvatarURL == "" {
+		preset, err := drawBoardAvatar(exclude)
+		if err != nil {
+			return err
+		}
+		player.AvatarPreset = preset
+	}
 	r.Actors = append(r.Actors, actor)
-	r.Members = append(r.Members, GomokuPlayer{Name: c.Name, AvatarURL: c.AvatarURL})
+	r.Members = append(r.Members, player)
 	return nil
+}
+
+func drawBoardAvatar(exclude string) (string, error) {
+	available := slices.DeleteFunc(slices.Clone(battleAvatarPresets), func(id string) bool { return id == exclude })
+	return pickBattleAvatar(available)
 }
 
 func (r *gomokuRoom) bump(now int64) {

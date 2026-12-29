@@ -188,3 +188,48 @@ test("轮到自己时收起遮挡，聊天计时条及续局邀请同步", (t) =
   assert.equal(page.data.chatOpen, false);
   assert.equal(page.data.chatDraft, "等一下");
 });
+
+test("四川麻将道具栏按本人可用操作提示，托管不提醒，续局和切后台收起", (t) => {
+  const { page } = setup(t);
+  const stage = {
+    ticks: 0,
+    sync(owner, game, board, status) {
+      assert.equal(owner, page);
+      assert.equal(board, false);
+      this.status = status;
+    },
+    tickTurn() { this.ticks++; },
+    pause() { this.paused = true; },
+  };
+  page.selectComponent = id => id === "#propStage" ? stage : null;
+  const r = room();
+  const table = {
+    number: 1, turn: -1, phase: "swap", actions: ["exchange"], deadline: r.now + 30000,
+    players: r.members.map(() => ({ count: 4, lack: -1 })), hand: [1, 2, 3, 4],
+    actionId: 1000, net: [0, 0, 0, 0],
+  };
+  page.receive({ ...r, chatEnabled: true, table, hand: { number: 1, turn: 0, players: r.members } });
+  assert.equal(stage.status.blocked, false);
+  assert.equal(stage.status.mine, true);
+  assert.equal(stage.status.deadline, table.deadline);
+  assert.equal(stage.status.danger, "超时自动换牌");
+  page.data.propTurn = true;
+  page.lastSync = Date.now();
+  page.tick();
+  assert.equal(stage.ticks, 1);
+  for (const [action, verb] of [["lack", "定缺"], ["discard", "出牌"], ["pung", "过牌"], ["win", "胡牌"]]) {
+    table.actions = [action];
+    page.updateProps();
+    assert.equal(stage.status.mine, true);
+    assert.equal(stage.status.danger, "超时自动" + verb);
+  }
+  page.room.auto = true;
+  page.updateProps();
+  assert.equal(stage.status.mine, false);
+  assert.equal(stage.status.blocked, false);
+  page.room.rematch = { id: 5, yes: [0], deadline: r.now + 30000 };
+  page.updateProps();
+  assert.equal(stage.status.blocked, true);
+  page.onHide();
+  assert.equal(stage.paused, true);
+});

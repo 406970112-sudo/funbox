@@ -5,6 +5,7 @@ const { readFileSync } = require("node:fs");
 const source = require("../frontend/scripts/mini-asset-source.cjs");
 const { ASSET_BASE_URL, API_BASE_URL } = require("../miniprogram/config");
 const seed = require("../miniprogram/config/asset-seed");
+const { systemAvatarIds } = require("../miniprogram/utils/avatar-presets");
 const { assetUrl } = require("../miniprogram/utils/online-assets");
 
 const contentTypes = { png: "image/png", jpg: "image/jpeg", mp3: "audio/mpeg" };
@@ -38,7 +39,7 @@ async function verifyMedia(group, base = ASSET_BASE_URL) {
     : Object.keys(seed).filter(key => group === "all" || key.split("/")[0] === group);
   if (!keys.length) throw new Error("Unknown media group: " + group);
   if (group === "gomoku" || group === "xiangqi") {
-    keys.push("avatars/cat.jpg", "avatars/girl-braids.jpg");
+    keys.push(...systemAvatarIds().map(id => "avatars/" + id + ".jpg"));
   }
   if (group === "xiangqi") {
     keys.push("gomoku/maple.jpg", ...Object.keys(seed).filter(key => /^gomoku\/.+\.mp3$/.test(key)));

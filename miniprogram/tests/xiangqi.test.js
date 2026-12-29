@@ -268,6 +268,8 @@ test("三个难度都能应手，执黑翻转、超时判负", async t => {
   page.switchMode(event({mode:"join"}));
   page.choose(event({field:"first",value:"guest"}));
   page.start();
+  assert.equal(page.data.players[1].fallback, page.data.practiceFace.presetKey);
+  assert.notEqual(page.data.players[0].fallback, page.data.players[1].fallback);
   assert.equal(page.data.cells[0].id,89);
   assert.equal(page.data.canPlay,false);
   for (const level of ["easy","medium","hard"]) {

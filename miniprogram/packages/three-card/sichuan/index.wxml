@@ -175,7 +175,7 @@
           </view>
         </view>
       </block>
-      <view class="sc-hand my-hand">
+      <view class="sc-hand my-hand {{propTurn && propTray && !propExpanded ? 'sc-hand-lift' : ''}}">
         <view wx:for="{{mine.melds}}" wx:key="index" wx:for-item="m" class="sc-own-meld" data-seat="{{me}}" data-group="{{index}}" bindtap="inspect" aria-label="查看我的{{m.label}}">
           <view wx:for="{{m.tiles}}" wx:key="index" class="sc-open-tile {{mine.melds.length>2&&index===3?'sc-stack':''}}">
             <template is="sc-tile" data="{{n:item.n,pose:item.pose,back:settings.back}}"/>

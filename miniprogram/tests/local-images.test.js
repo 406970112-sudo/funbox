@@ -56,6 +56,22 @@ test("禁止内联媒体、包内素材路径和未登记的图片键或背景�
   }
 });
 
+test("系统默认图和失败替代图不能写死人物头像，也不能通过旧图标引用同一图片", () => {
+  const { avatarGroups, systemAvatarIds } = require("../utils/avatar-presets");
+  const portraits = new Set(avatarGroups.filter(g => ["男生", "女生"].includes(g.label))
+    .flatMap(g => g.items.map(item => seed["avatars/" + item.id + ".jpg"])));
+  const keys = new Set(systemAvatarIds().map(id => "avatars/" + id + ".jpg"));
+  for (const key of keys) assert.ok(seed[key] && !portraits.has(seed[key]), key);
+  for (const file of files) {
+    if (file.startsWith("tests/") || file === "config/asset-seed.js" || !/\.(?:js|wxs|wxml|wxss)$/.test(file)) continue;
+    const code = fs.readFileSync(path.join(root, file), "utf8");
+    for (const [key] of code.matchAll(/[\w-]+\/[\w-]+\.jpg/g)) {
+      assert.ok(!portraits.has(seed[key]), file + " " + key);
+      if (key.startsWith("avatars/")) assert.ok(keys.has(key), file + " " + key);
+    }
+  }
+});
+
 test("拦截不同编码的内联素材，允许处理运行时用户上传", () => {
   for (const kind of ["image/svg+xml,", "audio/mpeg;base64,", "image/png;base64,", "font/woff2;base64,"]) {
     assert.ok(embeddedMedia("data:" + kind + "payload"));

@@ -2,7 +2,7 @@ const { chatMethods, chatData, closed } = require("../table/chat");
 const { TableVoice } = require("../table/voice");
 const { mediaMethods } = require("../shared/table-tools");
 const { watchTableArt } = require("../table/art");
-const { resolveAvatarUrl } = require("../../../utils/profile-avatar");
+const { boardAvatars } = require("../../../utils/board-avatars");
 
 const names = {
   gomoku: "棋友", xiangqi: "棋友", zombie: "队友",
@@ -10,11 +10,11 @@ const names = {
 function project(state) {
   const { game, code, epoch, me, playing, turn, step } = state;
   const squad = game === "zombie";
+  const avatars = !squad && boardAvatars(state.members, code);
   const members = state.members.map((p, seat) => {
     const identity = { name: p.name, id: seat + 1, seat, i: seat };
     if (squad) return { ...identity, sprite: p.src, spriteStyle: p.css };
-    const image = resolveAvatarUrl(p.avatarUrl);
-    return { ...identity, photo: !!image, image, presetKey: seat ? "avatars/girl-braids.jpg" : "icons/room-avatar.jpg" };
+    return { ...identity, ...avatars[seat], photo: !!avatars[seat].image };
   });
   const myTurn = playing && !squad && turn === me;
   const statusText = !playing ? members.length < 2 ? "等待好友加入" :

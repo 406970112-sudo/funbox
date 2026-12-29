@@ -211,7 +211,7 @@ const connection = {
   },
   tick() {
     if (!this.room || this.data.lastDeal || this.data.mode === "final" || !this.live()) return;
-    this.updateProps();
+    this.tickProps?.();
     const now = Date.now(),
       deadline = (this.room.rematch || this.room.table)?.deadline;
     if (this.data.mode === "table" && !this.data.chatPulse.myTurn) this.chat.guideTick();
@@ -458,6 +458,7 @@ const connection = {
       };
     }
     if (patch.mode === "final") {
+      this.hideProps();
       this.music.stop();
       this.pending = null;
       this.disconnect();
@@ -495,6 +496,7 @@ const connection = {
     this.resuming = false;
     this.setData(patch, () => {
       if (this.room !== r || !this.live()) return;
+      if (!patch.final && (entering || old?.members?.length !== r.members.length)) this.updateProps();
       if (lobbyInvite(r) && !this.data.qrImage) {
         // Seat changes must not replace a scannable fallback with a loading label.
         if (!this.data.qrLocal || (silent && this.data.sheet !== "qr")) this.loadInviteCode();

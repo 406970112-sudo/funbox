@@ -342,6 +342,10 @@ func (r *battleRoom) drawAvatar(preferred string) (string, error) {
 	if slices.Contains(available, preferred) {
 		return preferred, nil
 	}
+	return pickBattleAvatar(available)
+}
+
+func pickBattleAvatar(available []string) (string, error) {
 	pick, err := rand.Int(rand.Reader, big.NewInt(int64(len(available))))
 	if err != nil {
 		return "", err

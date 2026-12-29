@@ -251,7 +251,9 @@ const sessionMethods = {
       if (this.revealIds?.size) this.flushReveals();
       if (!this.data.needsBet && !this.data.canReveal) this.chat.guideTick();
     }
-    this.updateProps();
+    // 全屏亮牌、语音和积分浮层可能在不更新房间版本时退出。
+    if (this.data.propBlocked && !this.data.done) this.updateProps();
+    else this.tickProps?.();
     this.tickMatch();
     const due = r.rematch?.deadline || r.hand?.deadline;
     const interval = due && now >= due ? 700 : this.data.online ? 4300 : 1250;

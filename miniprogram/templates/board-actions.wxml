@@ -1,5 +1,5 @@
 <import src="/templates/board-review.wxml" />
-<view wx:if="{{online && talkEnabled && phase === 'playing' && !disconnected}}" class="board-talk" hidden="{{propTray}}">
+<view wx:if="{{online && talkEnabled && phase === 'playing' && !disconnected}}" class="board-talk">
   <room-talk id="roomTalk" bind:talkready="talkReady" blocked="{{!!sheet || propTray || !!offer && !offer.mine}}" left="{{limit ? remaining : null}}" progress="{{progress}}" />
 </view>
 <template wx:if="{{phase === 'result' || liveReview}}" is="board-review" data="{{

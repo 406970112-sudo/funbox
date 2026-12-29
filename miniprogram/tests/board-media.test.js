@@ -6,6 +6,30 @@ const { imageSize } = require("image-size");
 const { PNG } = require("pngjs");
 const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const seed = require("../config/asset-seed");
+const { systemAvatarIds } = require("../utils/avatar-presets");
+const { boardAvatars } = require("../utils/board-avatars");
+
+test("新旧房间与人机练习的两张头像和两张备用图都不重复，重进后保持一致", () => {
+  const pool = new Set(systemAvatarIds().map(id => "avatars/" + id + ".jpg"));
+  const rooms = new Set();
+  for (let code = 123400; code < 123500; code++) {
+    for (const members of [
+      [{}, {}],
+      [{ avatarPreset: "girl-braids" }, { avatarPreset: "boy-cap" }],
+      [{ avatarPreset: "tulip" }, { avatarPreset: "tulip" }],
+      [{ avatarPreset: "tulip" }, { avatarUrl: "/avatars/a.jpg", avatarPreset: "tulip" }],
+    ]) {
+      const faces = boardAvatars(members, String(code));
+      assert.deepEqual(faces, boardAvatars(members, code));
+      const keys = faces.flatMap(face => [face.presetKey, face.backupKey]);
+      assert.equal(new Set(keys).size, 4);
+      for (const key of keys) assert.ok(pool.has(key) && seed[key], key);
+      if (members[1].avatarUrl) assert.ok(!keys.includes("avatars/tulip.jpg"));
+      if (!members[0].avatarPreset) rooms.add(faces[0].presetKey);
+    }
+  }
+  assert.equal(rooms.size, pool.size);
+});
 
 for (const game of ["gomoku", "xiangqi"]) {
   test(game + " 分包不再打包图片与音效，清除旧素材目录的强制包含规则", () => {
@@ -39,7 +63,8 @@ for (const game of ["gomoku", "xiangqi"]) {
         assert.ok(Math.min(clear, visible) > width * height * 0.2, key);
       }
     }
-    assert.ok(seed["gomoku/maple.jpg"] && seed["avatars/cat.jpg"] && seed["avatars/girl-braids.jpg"]);
+    assert.ok(seed["gomoku/maple.jpg"]);
+    for (const id of systemAvatarIds()) assert.ok(seed["avatars/" + id + ".jpg"]);
     if (game === "xiangqi") {
       assert.ok(seed["xiangqi/disks.png"]);
       const { width, height } = PNG.sync.read(fs.readFileSync(source("xiangqi/disks.png")));

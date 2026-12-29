@@ -1,3 +1,4 @@
+const { defaultAvatarKey } = require("../../../utils/avatar-presets");
 const { adminPage, confirm, toast, formatDate } = require("../utils/admin");
 const model = require("./catalog");
 const sorting = require("./sorting");
@@ -162,7 +163,7 @@ adminPage({
         return this.setData({ comboPreview: {
           p: pair.first, pair: pair.id, title: pair.name, line: pair.line,
           started: Date.now(), trial: true, full: getInteractionPreferences().motion === "full",
-          people: [{ name: "发起", presetKey: "avatars/boy-glasses.jpg" }, { name: "回敬", presetKey: "avatars/girl-beret.jpg" }],
+          people: [{ name: "发起", presetKey: defaultAvatarKey(0) }, { name: "回敬", presetKey: defaultAvatarKey(1) }],
         } });
       }
       case "stopCombo": return this.setData({ comboPreview: null });

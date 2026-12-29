@@ -1,14 +1,8 @@
-const { avatarGroups } = require("../../../utils/avatar-presets");
+const { avatarGroups, systemAvatarIds } = require("../../../utils/avatar-presets");
 const { resolveAvatarUrl } = require("../../../utils/profile-avatar");
 const { assetUrl } = require("../../../utils/online-assets");
 
-function battleAvatarIds(groups) {
-  return groups
-    .filter(group => group.label !== "男生" && group.label !== "女生")
-    .flatMap(group => group.items.map(item => item.id));
-}
-
-const presets = battleAvatarIds(avatarGroups);
+const presets = systemAvatarIds();
 const profilePresets = new Set(avatarGroups.flatMap(group => group.items.map(item => item.id)));
 
 function seatAvatar(player) {
@@ -22,4 +16,4 @@ function seatAvatar(player) {
   return { presetKey, photo, image: photo ? url : preset, fallbackImage: photo ? preset : url };
 }
 
-module.exports = { battleAvatarIds, seatAvatar };
+module.exports = { seatAvatar };

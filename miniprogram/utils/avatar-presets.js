@@ -56,4 +56,16 @@ const avatarGroups = [
   ] },
 ];
 
-module.exports = { avatarGroups };
+// 新分类默认只供用户自选，确认适合自动分配后再加入名单。
+function systemAvatarIds(groups = avatarGroups) {
+  return groups
+    .filter(group => ["动物", "植物", "风景"].includes(group.label))
+    .flatMap(group => group.items.map(item => item.id))
+    .filter(id => !/^(boy|girl)-/.test(id));
+}
+
+function defaultAvatarKey(seat) {
+  return seat === 1 ? "avatars/bunny.jpg" : "avatars/cat.jpg";
+}
+
+module.exports = { avatarGroups, systemAvatarIds, defaultAvatarKey };

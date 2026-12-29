@@ -1,4 +1,5 @@
 const P = require("../../utils/table-props");
+const { noticeInset } = require("./panel");
 const { impacts } = require("./film/scene");
 const { interceptTime } = require("./film/combos");
 const dataID = e => e.currentTarget.dataset.id;
@@ -57,16 +58,24 @@ module.exports = {
   },
   showSample(p,pair,next,hold=false,resume=false) {
     const task = this.previewTask = {};
+    this.measureSample(task, sampleHeight=>{
+      const people = this.people(this.game.me,this.target.seat);
+      const previewFx = {p:pair?.first || p, hold, offset:resume?interceptTime:0, people:pair?people.reverse():people, started:Date.now(),
+        title:pair?.name || p.name, pair:pair?.id ?? null, trial:true, full:fullMotion()};
+      this.setData({previewFx, sampleHeight});
+      if (!hold) this.previewTimer = setTimeout(next || (()=>this.stopPreview()),pair?pairMs-previewFx.offset:trialMs);
+    });
+  },
+  // 回合提醒出现或消失时只调整试看区域，不重新播放或延长计时。
+  measureSample(task, ready) {
     const start = rects=>{
       if (task!==this.previewTask || !this.validTarget() || !this.available()) return;
       const rect = rects?.[0], desk = this.data.desk;
       const top = desk ? desk.height - ((desk.rotate ? rect?.width : rect?.height) || 124) :
         rect?.top || wx.getWindowInfo().windowHeight*.3;
-      const people = this.people(this.game.me,this.target.seat);
-      const previewFx = {p:pair?.first || p, hold, offset:resume?interceptTime:0, people:pair?people.reverse():people, started:Date.now(),
-        title:pair?.name || p.name, pair:pair?.id ?? null, trial:true, full:fullMotion()};
-      this.setData({previewFx, sampleHeight:Math.max(1,top)});
-      if (!hold) this.previewTimer = setTimeout(next || (()=>this.stopPreview()),pair?pairMs-previewFx.offset:trialMs);
+      const sampleHeight = Math.max(1,top-noticeInset(this.data));
+      if (ready) ready(sampleHeight);
+      else this.setData({sampleHeight});
     };
     if (!this.createSelectorQuery) return start();
     const q = this.createSelectorQuery();
@@ -126,9 +135,8 @@ module.exports = {
     const r = this.data.pairs.find(r=>r.id===+dataID(e));
     if (!r || !this.validTarget() || !this.available() || this.data.busy) return;
     this.display("reply",{reply:{trial:true,pair:r,line:(this.data.desk?"":"试看 · ")+this.data.name+" 发来"+r.first.name}});
-    clearTimeout(this.idle);
     const task = this.previewTask = {};
-    this.setData({delay:0},()=>{
+    this.setData({chosen:null},()=>{
       if (this.previewTask!==task) return;
       this.showSample(r.first,r,null,true);
     });
@@ -203,8 +211,8 @@ module.exports = {
       if (seat===g.me || paired) this.queuePeek(m,Date.now()-age);
       return;
     }
-    if (this.status.mine || this.status.urgent) {
-      // 双人对局里，对手发来时通常正轮到我。操作结束再展示，不能抢占走棋。
+    if (this.status.mine && !this.data.mode) {
+      // 本人正在操作牌桌或棋盘时不主动弹出回敬；已打开的道具栏仍可互动。
       if (!delayed && (seat===g.me || paired)) this.deferred = {m,at:Date.now()-age,member:g.members[m.seat].id};
       return;
     }
@@ -219,10 +227,10 @@ module.exports = {
     // 补播不延长回敬时限。只允许最后一条仍在有效期内的互动弹出面板。
     if (!paired && seat===g.me && !this.peekQueue?.length && age<9500 && this.available() && !busy && canReply) {
       const action = this.data.list.find(p=>p.id===id);
-      if (action && !g.members[m.seat].leaving && !g.scheduled?.includes(g.members[m.seat].id)) {
+      if (action && this.canReceive(m.seat)) {
         this.target = {seat:m.seat,id:g.members[m.seat].id,name,epoch:this.epoch};
         this.page.setData({propTarget:m.seat});
-        this.display("reply",{...this.recipient(m.seat),chosen:null,receipt:null,reply:{id,line:name+" "+P.caption(id,"你"),
+        this.display("reply",{...this.recipient(m.seat),lostTarget:false,chosen:null,receipt:null,reply:{id,line:name+" "+P.caption(id,"你"),
           label:action.label,locked:!!action.locked,pair:offer||null,reference:m.id,until:Date.now()+10000-age}});
       }
     }
@@ -234,7 +242,7 @@ module.exports = {
     const sender = paired?seat:m.seat, target = paired?m.seat:seat;
     this.measure(points=>{
       if (stamp!==this.fxEpoch) return;
-      if (!points[sender] || !points[target] || this.status.mine || this.status.urgent || this.status.peeking) {
+      if (!points[sender] || !points[target] || (this.status.mine && !this.data.mode) || this.status.peeking) {
         this.incoming?.delete(m.id);
         return;
       }
@@ -262,8 +270,8 @@ module.exports = {
       const desk = this.data.desk;
       const {windowHeight,screenHeight,safeArea} = wx.getWindowInfo();
       const safe = screenHeight && safeArea ? Math.max(0,screenHeight-safeArea.bottom) : 0;
-      const dock = this.board ? (windowHeight<=700 ? 146 : 164) + safe : this.dockHeight || 124+safe;
-      fx.height = Math.max(100,(desk?.height || windowHeight) - dock);
+      const dock = this.board ? this.data.boardDock : this.dockHeight || 124+safe;
+      fx.height = Math.max(100,(desk?.height || windowHeight) - dock - noticeInset(this.data));
       if (fx.cards && (sender===this.game.me || seat===this.game.me)) {
         const key = sender===this.game.me ? "from" : "to", point = fx[key];
         fx[key] = desk ? {x:42,y:fx.height-49,w:54,h:54,own:true} :

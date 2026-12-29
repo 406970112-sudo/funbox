@@ -47,7 +47,7 @@ function prefs(patch) {
     saved = { ...wx.getStorageSync(key), ...patch };
     if (patch) wx.setStorageSync(key, saved);
   } catch (_) { if (patch) toast("未能保存到本机"); }
-  return { ...saved, receive: saved.receive !== false, keep: saved.keep !== false };
+  return { ...saved, receive: saved.receive !== false };
 }
 const toast = title => wx.showToast({ title, icon: "none" });
 function caption(id, name) {
@@ -208,13 +208,17 @@ class PropAudio {
   stop() { this.seq = (this.seq || 0) + 1; this.player?.stop(); }
   destroy() { this.stop(); this.player?.destroy(); this.player = null; }
 }
-function priority(g, board, mine, now) {
+const mahjongTimeout = { discard:"出牌", exchange:"换牌", lack:"定缺", win:"胡牌", pung:"过牌" };
+function priority(g, board, mine, now, holdem = false) {
   const h = g?.hand;
   const blocked = board ? !g?.code || g.phase !== "playing" || !!g.offer :
     !g || !!(g.viewer || g.final || g.match?.done || g.table?.done || g.rematch || h?.vote || h?.turn < 0 || g.me < 0);
-  const deadline = board ? (g?.seconds ? g.startedAt + g.seconds * 1000 : 0) : g?.table?.deadline || h?.deadline;
+  const seconds = board ? g?.seconds : holdem ? g?.rules?.turnSeconds ?? 30 : 30;
+  const deadline = !seconds ? 0 : board ? g.startedAt + seconds * 1000 : g?.table?.deadline || h?.deadline;
   const urgent = !!(mine && deadline && deadline - now <= 5000);
-  return { blocked, mine:!!mine, urgent };
+  const danger = board ? "超时判负" : g?.table ? "超时自动" + (mahjongTimeout[g.table.actions?.[0]] || "代打") :
+    holdem && h?.legal?.check ? "超时自动过牌" : "超时自动弃牌";
+  return { blocked, mine:!!mine, urgent, deadline, seconds, danger };
 }
 function stage(page) {
   const component = page.selectComponent?.("#propStage");
@@ -235,8 +239,11 @@ const methods = {
     // 分包可能稍后才到，按最后一份房间状态初始化。
     this.pendingProps = !s && g ? {g, mine, board} : null;
     if (!s) return;
-    const active = board ? mine : g?.table?.actions ? !!g.table.actions.length && !g.auto : g?.hand?.turn === g?.me && !!g?.hand;
-    const status = priority(g, board, active, board ? this.now() : Date.now() + (this.offset || 0));
+    const holdem = !board && gameKey(this, false) === "holdem";
+    const h = g?.hand, player = h?.players?.[g.me];
+    const active = board ? mine : g?.table ? !!g.table.actions?.length && !g.auto :
+      !!h && h.turn === g.me && !player?.out && !player?.folded && (!holdem || !!h.legal);
+    const status = priority(g, board, active, board ? this.now() : Date.now() + (this.offset || 0), holdem);
     if (this.peekSession || this.data.liveReview) status.peeking = true;
     s.sync(this, g, board, status);
     if (this.peekSession?.pending) {
@@ -244,8 +251,13 @@ const methods = {
       this.peekSession.pending = null;
     }
   },
+  tickProps() {
+    // 复用各游戏的时钟，仅在面板显示提醒时推送剩余秒数。
+    if (this.active !== false && this.data.propTurn) stage(this)?.tickTurn?.();
+  },
   tapOutsideProps(e) {
-    this.propInterrupted = false;
+    // 首次点棋盘或麻将手牌只关道具栏，避免同一次触摸落子或出牌。
+    this.propInterrupted = !!((this.game?.code || this.data.sichuan) && this.data.propTray && !e?.mark?.prop);
     // Keep the current target until the avatar tap can toggle or switch it.
     if (!e?.mark?.prop) stage(this)?.outside();
   },

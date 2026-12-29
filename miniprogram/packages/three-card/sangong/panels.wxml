@@ -133,8 +133,8 @@
           </block>
           <block wx:elif="{{sheet==='config' || sheet==='setup'}}">
             <view wx:if="{{sheet==='setup'}}" class="sg-room-info">
-              <button class="pref-row" bindtap="beginInlineEdit" data-field="title">房间名称<view class="sg-read"><text>{{draft.title}}</text><view class="info-chevron"/></view></button>
-              <button class="pref-row" bindtap="beginInlineEdit" data-field="password">房间密码<view class="sg-read">{{draft.password}}<view class="info-chevron"/></view></button>
+              <button class="pref-row" bindtap="beginInlineEdit" data-field="title">房间名称<view class="sg-read"><text>{{draft.title}}</text><view class="create-pen" aria-hidden="true"/></view></button>
+              <button class="pref-row" bindtap="beginInlineEdit" data-field="password">房间密码<view class="sg-read">{{draft.password}}<view class="create-pen" aria-hidden="true"/></view></button>
             </view>
             <view class="config-field-name">坐庄方式</view>
             <view class="config-options sg-banks"><button wx:for="{{banks}}" wx:key="key" data-bank="{{item.key}}" bindtap="chooseBank" aria-pressed="{{draft.bank === item.key}}" class="config-option {{draft.bank===item.key?'sg-checked':''}}">{{item.name}}</button></view>
@@ -165,11 +165,6 @@
           <text>接收互动道具特效</text>
           <switch checked="{{propPrefs.receive}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="receive" bindchange="propSetting" aria-label="接收互动道具特效"/>
         </label>
-        <label class="pref-row">
-          <text>发送后保留面板 3 秒</text>
-          <switch checked="{{propPrefs.keep}}" disabled="{{!propPrefs}}" color="#2d5bff" data-prop="keep" bindchange="propSetting" aria-label="发送后保留面板 3 秒"/>
-        </label>
-
           </block>
         </view>
       </scroll-view>

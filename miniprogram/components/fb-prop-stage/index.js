@@ -2,10 +2,12 @@ const P = require("../../utils/table-props");
 const { getAccessToken, getAuthErrorMessage, loginWithWeChat } = require("../../utils/auth");
 const { requestId } = require("../../utils/battle-api");
 const interactions = require("./interactions");
-const { panelData, panelSize, railOffset } = require("./panel");
+const { panelData, panelSize, railOffset, noticeInset } = require("./panel");
 const { toast, pick, prefs } = P;
 const dataId = e => e.currentTarget.dataset.id;
+const slotAt = (rects, {clientX:x, clientY:y}) => rects.findIndex(r=>x>=r.left && x<=r.right && y>=r.top && y<=r.bottom);
 const roomRef = g => g && (g.roomId || (g.match && g.chatId) || g.code);
+const turnLocked = status => !!(status.blocked || status.peeking);
 // 麻将的竖屏布局将整张桌面顺时针转过 90°。测得的是窗口坐标，画布使用桌面坐标。
 function anchor(r,desk) {
   const x = r.left+r.width/2, y = r.top+r.height/2;
@@ -23,14 +25,20 @@ function tableBalance(g, receipt) {
 }
 Component({
   properties: { desk:{type:Object,value:null} },
-  data: { mode: "", tab:"全部", editTab:"全部", scrollTop:0, list: [], quick: [], effects: [], pairs: [], reply: null, chosen: null, slots: [], indexPicked: -1, moving:-1, hover:-1, presets: [], balance: 0 },
+  data: { mode: "", turn:null, lostTarget:false, tab:"全部", editTab:"全部", scrollTop:0, list: [], quick: [], effects: [], pairs: [], reply: null, chosen: null, slots: [], indexPicked: -1, moving:-1, hover:-1, presets: [], balance: 0 },
   lifetimes: {
     attached() { this.audio = new P.PropAudio(); this.timers = new Set(); this.scrolls = {}; this.serial = 0; this.generation = 0; },
     ready() { this.triggerEvent("stageavailable"); },
     detached() { this.pause(); this.page = null; },
   },
   pageLifetimes: {
-    resize() { this.bounds = null; this.close(true); this.clearFx(); },
+    resize() {
+      this.bounds = null;
+      if (!this.data.mode) return;
+      this.stopPreview();
+      this.render();
+      if (!this.board && this.page.data.propTray) this.measureTray();
+    },
   },
   methods: {
     ...interactions,
@@ -57,8 +65,20 @@ Component({
       this.group = P.gameKey(page, board);
       const d = page.data;
       const round = board ? g.round : g.table?.number ?? g.hand?.number;
-      if (!changed && (round !== this.round || this.epoch!==g.voiceEpoch)) {
-        if (this.counter || this.data.reply) this.close(true);
+      // 用房间快照识别开局，避免页面 setData 晚一帧，或重连直接跨到下一局。
+      const playing = board ? g.phase==="playing" : !!(g.hand || g.table);
+      const newHand = !changed && (playing !== this.playing || round !== this.round);
+      this.playing = playing;
+      if (newHand) {
+        this.close(true);
+        this.clearFx();
+      } else if (!changed && this.epoch!==g.voiceEpoch) {
+        // 同桌增减席位会换互动批次。原座位仍是同一人时可继续浏览，不沿用旧回敬凭据。
+        const target = this.target;
+        if (target && g.members[target.seat]?.id===target.id) {
+          this.target = {...target,epoch:g.voiceEpoch};
+          if (this.counter || this.data.reply) this.expireReply();
+        } else if (target) this.loseTarget();
         this.clearFx();
       }
       if (changed || round !== this.round) {
@@ -88,20 +108,28 @@ Component({
       } else if (g.match && tableBalance(g,this.tableReceipt) !== this.data.balance) {
         this.render();
       }
-      const locked = status.mine || status.urgent || status.blocked || !!status.peeking || !!d.duel || !!d.disconnected;
+      // 棋局离线时重试按钮在底部，必须让出操作区。
+      const locked = turnLocked(status) || !!d.duel || !!(board && d.disconnected);
       const layoutChanged = !board && (this.scene !== d.mode || this.count !== d.count);
+      const sceneChanged = this.scene && this.scene !== d.mode;
+      if (layoutChanged) this.bounds = null;
       this.scene = d.mode;
       this.count = d.count;
-      const interrupt = locked || (rejoin && !changed) || layoutChanged;
-      if (interrupt || (this.target && !this.validTarget()) || d.sheet || d.chatOpen || d.moreOpen) {
+      if (locked || sceneChanged || d.sheet || d.chatOpen || d.moreOpen) {
         if (this.data.mode || this.data.reply || this.target) this.close(true);
+      } else if (this.target && !this.validTarget()) {
+        this.loseTarget();
+      } else if (this.data.mode) {
+        this.tickTurn();
+        if (layoutChanged && d.propTray) this.measureTray();
       }
       if (locked !== d.propBlocked) page.setData({ propBlocked: locked });
-      if (enteringPeek || (locked && this.peekQueue && this.incoming?.size)) {
+      const waiting = status.mine && !this.data.mode;
+      if (enteringPeek || ((locked || waiting) && this.peekQueue && this.incoming?.size)) {
         // 已发出的测量回调、音效和命中定时器也要让位给手牌。
         this.holdIncoming();
         this.clearFx(true);
-      } else if (locked && (this.data.effects.length || this.data.reply)) {
+      } else if ((locked || waiting) && (this.data.effects.length || this.data.reply)) {
         this.clearFx(!status.blocked && !d.disconnected);
       }
       if (status.blocked || d.disconnected) this.peekQueue = null;
@@ -110,25 +138,100 @@ Component({
         if (!gain) this.audio.stop();
         else if (this.audio.player.volume !== gain) this.audio.player.volume = gain;
       }
-      if (!locked && this.deferred && this.available()) {
+      if (!locked && !status.mine && this.deferred && this.available()) {
         const {m,at,member} = this.deferred;
         this.deferred = null;
         if (g.members[m.seat]?.id===member) this.handleEvent(m,m.at+Date.now()-at,true);
       }
-      if (!locked && this.peekQueue?.length && !this.incoming?.size && this.available() && !this.data.busy &&
+      if (!locked && !status.mine && this.peekQueue?.length && !this.incoming?.size && this.available() && !this.data.busy &&
           !this.data.mode && !this.data.effects.length && !d.voicePanel && !d.chatQuickOpen) this.replayPeek();
       if (board && rejoin && g.phase === "playing") this.pull();
     },
+    // 沿用对局的校时时间及截止时间，打开面板、切换分类都不重新计时。
+    turnNotice(mode) {
+      const s = this.status;
+      if (!mode || !s?.mine || turnLocked(s) || this.paused) return null;
+      const now = this.page.now?.() ?? Date.now() + (this.page.offset || 0);
+      const seconds = s.seconds || 30;
+      const left = s.deadline ? Math.max(0,Math.min(seconds,Math.ceil((s.deadline-now)/1000))) : null;
+      if (left === 0) return null;
+      return {
+        left, urgent:left !== null && left <= 5, danger:s.danger,
+        label:this.board && this.page.data.chess && this.page.data.check ? "请应将" : "轮到你了",
+        back:this.board ? "回棋盘" : "回牌桌",
+        progress:left >= seconds ? 100 : Math.max(0,left-1)*100/seconds
+      };
+    },
+    tickTurn() {
+      const d = this.data, turn = this.turnNotice(d.mode);
+      if (!d.turn && !turn) return;
+      const patch = {turn};
+      const changed = !!d.turn !== !!turn;
+      if (changed) {
+        this.page.setData({propTurn:!!turn});
+        Object.assign(patch,panelSize({...d,turn,scrollTop:this.scrolls[d.tab] || 0},this.bounds));
+      } else if (turn.left === d.turn.left && turn.danger === d.turn.danger &&
+          turn.label === d.turn.label && turn.progress === d.turn.progress) return;
+      this.setData(patch);
+      if (changed && this.page.data.propTray && !this.board) this.measureTray();
+      if (changed && this.data.previewFx) this.measureSample(this.previewTask);
+    },
+    returnTable() {
+      if (!this.data.turn) return;
+      const edited = this.data.mode === "edit";
+      this.close();
+      if (edited) toast("已暂存，可继续编辑");
+    },
+    loseTarget() {
+      const mode = this.data.mode;
+      this.generation++;
+      this.counter = this.target = this.beforeLock = this.retry = null;
+      clearTimeout(this.sentTimer);
+      this.page.setData({propTarget:null});
+      this.display(mode==="all" || mode==="edit" ? mode : "quick", {
+        chosen:null, receipt:null, sent:false, lostTarget:true,
+        feedback:"", name:"", presetKey:"", initial:"", photo:""
+      });
+      toast("该玩家已离开，请重新选择");
+    },
+    pickAnother() {
+      const generation = this.generation;
+      const rows = this.game.members.map((m,i)=>({m,i})).filter(({i})=>this.canReceive(i));
+      if (!rows.length) return toast("暂无可互动的牌友");
+      // 微信菜单最多显示六项，八人以上的对局也要能选到末位。
+      const show = start => {
+        const more = rows.length-start>6;
+        const choices = rows.slice(start,start+(more ? 5 : 6));
+        const itemList = choices.map(({m})=>m.name);
+        if (more) itemList.push("更多牌友");
+        wx.showActionSheet({itemList,success:({tapIndex})=>{
+          if (!this.data.lostTarget || this.generation!==generation) return;
+          if (more && tapIndex===choices.length) return show(start+choices.length);
+          const row = choices[tapIndex];
+          if (row && this.game.members[row.i]?.id===row.m.id) this.open(row.i);
+        }});
+      };
+      show(0);
+    },
+    expireReply(){
+      this.counter=null;
+      this.beforeLock=null;
+      this.display("quick",{chosen:null,receipt:null,feedback:""});
+    },
+    canReceive(seat) {
+      const g = this.game, p = g?.members[seat];
+      if (!p || seat===g.me || p.leaving || g.scheduled?.includes(p.id)) return false;
+      const account = g.match?.players?.[p.id];
+      return !account?.leaving && !account?.exit;
+    },
     validTarget() {
-      const t = this.target, g = this.game;
-      const p = t && g?.members[t.seat];
-      return p && p.id === t.id && t.seat !== g.me && t.epoch === g.voiceEpoch && !g.scheduled?.includes(p.id) && !p.leaving;
+      const t = this.target;
+      return t && this.canReceive(t.seat) && this.game.members[t.seat].id === t.id && t.epoch === this.game.voiceEpoch;
     },
     available() {
       const d = this.page?.data;
-      if (!d || !this.status || this.paused || d.duel || d.chatOpen || d.sheet || d.moreOpen || d.disconnected || this.status.mine || this.status.blocked) return false;
-      if (this.page._tplRuntime && !this.page._tplRuntime.live()) return false;
-      return !this.status.urgent && !this.status.peeking;
+      if (!d || !this.status || this.paused || d.duel || d.chatOpen || d.sheet || d.moreOpen || d.disconnected || turnLocked(this.status)) return false;
+      return !this.page._tplRuntime || this.page._tplRuntime.live();
     },
     resume() {
       if (!this.page || (this.page._tplRuntime && !this.page._tplRuntime.live())) return;
@@ -160,6 +263,7 @@ Component({
     // 牌桌底栏在原操作区上方浮动，展开时给最下方的玩家和倒计时留出空间。
     measureTray() {
       const page = this.page, gen = this.generation;
+      const measure = this.measureRequest = {};
       const desk = this.data.desk;
       if (desk) {
         this.bounds = null;
@@ -177,25 +281,40 @@ Component({
       query.select(this.scene === "lobby" ? ".lobby-dock" : ".dock").boundingClientRect();
       query.selectAll(this.data.holdem ? ".h-holding" : ".holding, .turns").boundingClientRect();
       const dense = this.count >= (this.data.holdem ? 5 : 6);
-      if (dense) query.select(".board").boundingClientRect();
-      query.exec(([dock, seats, board]) => {
-        if (gen !== this.generation || this.page !== page || !page.data.propTray) return;
+      const fitHand = this.scene==="table" && (this.group==="threeCard" || this.group==="sangong");
+      if (dense || fitHand) query.select(".board").boundingClientRect();
+      if (fitHand) {
+        // 旋转的牌角和看牌键都可能伸出手牌容器。首次测完再显示，避免默认高度先盖住它们。
+        query.selectAll(".my-hand .card, .my-hand .look").boundingClientRect();
+        if (!this.bounds?.handSpace) this.setData({trayStyle:"visibility:hidden"});
+      }
+      query.exec(([dock, seats, board, hand]) => {
+        if (measure !== this.measureRequest || gen !== this.generation || this.page !== page || !page.data.propTray) return;
         const {windowHeight:h, windowWidth:w, screenHeight, safeArea} = wx.getWindowInfo();
         const safe = safeArea && screenHeight ? Math.max(0,screenHeight-safeArea.bottom) : 0;
         const height = this.scene==="lobby" ? Math.max(dock?.height || 0,124+safe) : dock?.height || 124+safe;
         this.dockHeight = height;
         const bottom = Math.max(0,...(seats || []).map(r=>r.bottom));
         this.bounds = { height, bottom:dock?.bottom || h, seat:bottom };
+        if (fitHand) {
+          const edge = Math.max(board?.bottom || 0,...(hand || []).map(r=>r.bottom));
+          this.bounds.handSpace = Math.floor(Math.min(height,this.bounds.bottom-edge)-safe-4);
+        }
         this.setData({trayStyle:"", ...panelSize(this.data,this.bounds)});
-        if (board && bottom) {
+        if (dense && board && bottom) {
           // 多人桌下排座位靠近语音和聊天入口，给这两个入口及速发键分配剩余空间。
-          const gap = board.bottom-bottom;
+          const lift = noticeInset({turn:page.data.propTurn && !page.data.propExpanded});
+          const gap = board.bottom-bottom-lift;
           const width = Math.max(35,Math.min(50,w*.13,(gap-29)/1.15));
           const quick = Math.max(18,Math.min(28,gap-width*1.15-9));
           const rest = gap-width*1.15-quick;
           const y = Math.max(2,Math.min(31,rest*.53));
           const trigger = y+width*1.15+Math.max(2,Math.min(10,rest*.23));
-          page.setData({ propSpacing:`--voice-key:${width}px;--prop-y:${y}px;--prop-trigger:${trigger}px;--prop-size:${quick}px` });
+          const hideQuick = lift && trigger+quick>gap ? ";--prop-quick-display:none" : "";
+          const hideVoice = lift && y+width*1.15>gap ? ";--prop-voice-visibility:hidden" : "";
+          page.setData({ propSpacing:`--prop-key:${width}px;--prop-y:${y+lift}px;--prop-trigger:${trigger+lift}px;--prop-size:${quick}px${hideQuick}${hideVoice}` });
+        } else if (page.data.propSpacing) {
+          page.setData({propSpacing:""});
         }
       });
     },
@@ -203,22 +322,22 @@ Component({
       const tray = ["quick","reply","result"].includes(mode) || (!this.board && mode === "all");
       const expanded = !this.board && mode==="all";
       const page = this.page;
-      if (page && (!!page.data.propTray !== tray || !!page.data.propExpanded !== expanded)) {
+      const turn = this.turnNotice(mode);
+      if (page && (!!page.data.propTray !== tray || !!page.data.propExpanded !== expanded || !!page.data.propTurn !== !!turn)) {
         const opening = tray && !page.data.propTray;
-        const layout = { propTray:tray };
+        const layout = { propTray:tray, propTurn:!!turn };
         if (!this.board) {
           layout.propExpanded = expanded;
           if (!tray) layout.propSpacing = "";
         }
         page.setData(layout);
-        if (this.board && !this.paused) page.layoutBoard?.(page.data.zoom);
-        if (!this.board && opening) this.measureTray();
+        if (!this.board && tray && (opening || turn)) this.measureTray();
       }
       this.stopPreview();
       const preserveReply = mode==="login" || mode==="unlock";
-      this.setData({ mode, reply:preserveReply ? this.data.reply : null, ...patch });
+      this.setData({ mode, turn, reply:preserveReply ? this.data.reply : null, ...(!tray && !this.data.desk && {trayStyle:""}), ...patch });
       if (mode) this.render();
-      this.keepAlive();
+      this.tickReply();
     },
     render() {
       const list = P.choices(this.cat, this.board, this.group);
@@ -238,7 +357,10 @@ Component({
       if (preview && (preview.length !== Math.min(3,quick.length) || preview.some((p,i)=>p.id !== quick[i].id))) {
         this.page.setData({ propPreview:quick.slice(0,3) });
       }
-      const d = this.draft, slots = pick(list, d?.order);
+      const d = this.draft;
+      // 目录未到时快捷栏只显示兜底贴纸，不能拿来初始化常用草稿。
+      if (d && !d.order && this.cat) d.order = quick.map(p=>p.id);
+      const slots = pick(list, d?.order);
       const tabs = P.tabs(list,this.board);
       const active = !this.data.mode || this.data.mode==="quick" ? this.preferredTab() : this.data.tab;
       const tab = active === "可用" || (pairs.length && active==="组合技") || tabs.includes(active) ? active : "全部";
@@ -256,6 +378,7 @@ Component({
       clearTimeout(this.coolTimer);
       if (wait > 0 && this.data.mode) this.coolTimer = setTimeout(() => this.render(), wait);
       const fields = { list, quick, pairs, counter:this.counter||null, presets, slots, shelf, tabs, tab, editTab, library, chosen, balance, walletBalance, tablePoints, replyItem,
+        xiangqi:this.group==="xiangqi",
         saved:quick.some(q => q.id === chosen?.id), scrollTop:this.scrolls[tab] || 0,
         blanks:[1,2,3,4,5,6].slice(slots.length), indexPicked:d ? d.index : -1, canUndo:!!d?.undo.length,
         draft:!!d, guest, offline:!this.cat, cooling:wait > 0, fast:this.board && preferences.fast===true };
@@ -294,17 +417,16 @@ Component({
         photo:this.board || player?.photo ? player?.image || "" : "", presetKey:player?.presetKey || player?.fallback || "" };
     },
     open(seat, full = false) {
-      if (this.status?.mine) return toast("请先完成本轮操作");
-      if (!this.available() || this.data.busy) return;
+      if (!this.canEdit() || !this.available()) return;
       if (seat === this.target?.seat && !full) return this.close();
       if (seat === -1) { this.close(); return this.promptLogin(); }
       const p = this.game.members[seat];
-      if (!p || seat === this.game.me || p.leaving || this.game.scheduled?.includes(p.id)) return;
+      if (!this.canReceive(seat)) return toast("该玩家已离开");
       const expanded = !this.board && (full || this.data.mode==="all");
       if (!expanded || this.data.mode!=="all") this.close();
       this.target = { seat, name:p.name, id:p.id, epoch:this.epoch };
       this.page.setData({ propTarget:seat });
-      this.display(expanded ? "all" : "quick", { ...this.recipient(seat), chosen:null, receipt:null, feedback:"" });
+      this.display(expanded ? "all" : "quick", { ...this.recipient(seat), lostTarget:false, chosen:null, receipt:null, feedback:"" });
       if (!this.cat) this.refresh();
     },
     back() {
@@ -316,34 +438,27 @@ Component({
         this.fallbackTab = null;
         return this.display("all", { tab, chosen:null, feedback:"" });
       }
-      this.display("quick", { chosen:null, feedback:"", tab:this.preferredTab() });
+      const receipt = !this.board && this.data.receipt;
+      const chosen = receipt ? this.data.list.find(p=>p.id===receipt.id) : null;
+      this.display("quick", { chosen:chosen || null, feedback:"", tab:this.preferredTab() });
     },
-    keepAlive() {
-      clearTimeout(this.idle);
-      const { mode, busy, chosen, receipt, reply } = this.data;
+    tickReply() {
+      clearTimeout(this.replyTimer);
+      const { mode, busy, reply } = this.data;
       // 回敬使用消息的剩余时间。触摸、试看、解锁返回都不重置这十秒。
-      if (mode==="reply" && reply && !reply.trial) {
-        const left = reply.until-Date.now();
-        if (left<=0) {
-          if (!busy) this.close(true);
-          return;
-        }
-        const seconds = Math.ceil(left/1000);
-        if (seconds!==this.data.seconds) this.setData({seconds});
-        this.idle = setTimeout(()=>this.keepAlive(),left-(seconds-1)*1000);
-        return;
-      }
-      const delay = mode!=="quick" || busy || this.pressed ? 0 :
-        receipt ? 3000 : this.board && !chosen ? 5000 : 0;
-      if (delay!==this.data.delay) this.setData({ delay });
-      if (delay) this.idle = setTimeout(() => this.close(true), delay);
+      if (mode!=="reply" || busy || !reply || reply.trial) return;
+      const left = reply.until-Date.now();
+      if (left<=0) return this.expireReply();
+      const seconds = Math.ceil(left/1000);
+      if (seconds!==this.data.seconds) this.setData({seconds});
+      this.replyTimer = setTimeout(()=>this.tickReply(),left-(seconds-1)*1000);
     },
     outside() {
       if (["quick","reply"].includes(this.data.mode) || (!this.board && this.data.mode==="all")) this.close();
     },
     close(forced = false) {
       this.generation++;
-      clearTimeout(this.idle);
+      clearTimeout(this.replyTimer);
       clearTimeout(this.coolTimer);
       clearTimeout(this.sentTimer);
       this.drag = null;
@@ -352,11 +467,11 @@ Component({
       if (this.page) this.page.setData({ propTarget:null, propDot:this.draft?.seat ?? null });
       this.counter = null;
       this.target = this.returnTo = this.fallbackTab = this.beforeLock = this.grab = null;
-      this.display("", { chosen:null, receipt:null, sent:false, feedback:"", hover:-1, moving:-1, pending:"", toPin:null,
+      this.display("", { lostTarget:false, chosen:null, receipt:null, sent:false, feedback:"", hover:-1, moving:-1, pending:null, toPin:null,
         tab:this.preferredTab() });
     },
-    press() { this.pressed = true; this.keepAlive(); },
-    release() { this.pressed = false; this.keepAlive(); },
+    press() { this.pressed = true; },
+    release() { this.pressed = false; },
     shrink() {
       if (this.data.busy || Date.now()<this.gripUntil) return;
       if (this.data.mode==="all") this.back();
@@ -381,7 +496,7 @@ Component({
       this.page.openSheet("person", seat);
     },
     canEdit() {
-      if (this.status?.mine || this.status?.blocked) { toast("请先完成本轮操作"); return false; }
+      if (this.status && turnLocked(this.status)) { toast("请先完成本轮操作"); return false; }
       return !!this.page && !this.paused && !this.data.busy;
     },
     all(chosen) {
@@ -398,7 +513,7 @@ Component({
       if (!["all","edit"].includes(this.data.mode) || this.data.busy || !this.data.tabs.includes(tab)) return;
       if (this.data.mode === "edit") {
         this.draft.tab = tab;
-        this.setData({ pending:"", shelfAnchor:"" }, () => this.setData({ shelfAnchor:"candidates" }));
+        this.setData({ pending:null, shelfAnchor:"" }, () => this.setData({ shelfAnchor:"candidates" }));
         return this.render();
       }
       this.fallbackTab = null;
@@ -431,6 +546,7 @@ Component({
     pin(e) {
       if (this.data.mode !== "all" || !this.canEdit() || !this.validTarget()) return;
       if (this.counter || this.data.review) return;
+      if (!this.cat) return toast("请先重新加载道具列表");
       const id = e?.currentTarget?.dataset?.id || this.data.chosen?.id;
       const p = this.data.library.find(q => q.id === id);
       if (!p) return;
@@ -451,7 +567,7 @@ Component({
       order[i] = p.id;
       prefs({ [this.group]:order });
       const d = this.draft;
-      if (d && !d.order.includes(p.id)) {
+      if (d?.order && !d.order.includes(p.id)) {
         const slot = d.order.indexOf(old);
         d.order[slot >= 0 ? slot : d.order.length < 6 ? d.order.length : i] = p.id;
       }
@@ -464,8 +580,8 @@ Component({
       if (!this.canEdit() || !this.available() || this.counter) return;
       const resumed = !!this.draft;
       if (!this.draft) {
-        const order = this.data.quick.map(p=>p.id);
-        this.draft = { order, undo:[], index:e?.type === "longpress" ? order.indexOf(dataId(e)) : -1,
+        const order = this.cat ? this.data.quick.map(p=>p.id) : null;
+        this.draft = { order, undo:[], index:order && e?.type === "longpress" ? order.indexOf(dataId(e)) : -1,
           seat:this.target?.seat ?? (this.game.me ? 0 : 1) };
       }
       this.page.setData({ propDot:null });
@@ -475,28 +591,28 @@ Component({
     },
     change(order, index = -1) {
       const d = this.draft;
-      if (!d || this.data.mode !== "edit" || !this.canEdit()) return;
+      if (!d?.order || this.data.mode !== "edit" || !this.canEdit()) return;
       if (order.join() !== d.order.join()) {
         d.undo.push({ order:d.order, index:d.index });
         if (d.undo.length > 32) d.undo.shift();
       }
       d.order = order;
       d.index = index;
-      this.setData({ pending:"" });
+      this.setData({ pending:null });
       this.render();
     },
     undo() {
       const d = this.draft;
       if (!d?.undo.length) return;
       Object.assign(d, d.undo.pop());
-      this.setData({ pending:"" });
+      this.setData({ pending:null });
       this.render();
     },
     preset(e) { this.change(this.data.presets[dataId(e)].ids.slice()); },
     slot(e) {
       if (!this.draft || this.suppress) return;
       const i = +dataId(e), order = this.data.slots.map(p=>p.id);
-      if (this.data.pending) { order[i] = this.data.pending; this.change(order); return; }
+      if (this.data.pending) { order[i] = this.data.pending.id; this.change(order); return; }
       this.draft.index = this.draft.index === i ? -1 : i;
       this.render();
     },
@@ -506,14 +622,20 @@ Component({
       this.change(order);
     },
     candidate() {
-      this.setData({ indexPicked:-1, shelfAnchor:"" }, () => this.setData({shelfAnchor:"candidates"}));
-      if (this.draft) { this.draft.index = -1; this.draft.tab = "全部"; this.render(); }
+      if (!this.draft) return;
+      this.draft.index = -1;
+      this.draft.tab = "全部";
+      this.setData({ shelfAnchor:"" }, () => this.setData({shelfAnchor:"candidates"}));
+      this.render();
+      toast("点下方道具加入常用");
     },
     add(e) {
       const id = dataId(e), order = this.data.slots.map(p=>p.id);
+      const item = this.data.shelf.find(p=>p.id === id);
+      if (!this.draft || !item) return;
       if (this.data.indexPicked >= 0) order[this.data.indexPicked] = id;
       else if (order.length < 6) order.push(id);
-      else { this.setData({ pending: this.data.pending === id ? "" : id }); return; }
+      else return this.setData({ pending:this.data.pending?.id === id ? null : item });
       this.change(order);
     },
     move(e) {
@@ -522,32 +644,40 @@ Component({
       if (from >= 0 && to >= 0 && to < order.length) this.change(P.reorder(order,from,to),to);
     },
     startDrag(e) {
-      this.press();
-      const drag = this.drag = { from:+dataId(e), start:e.touches[0] };
+      this.suppress = false;
+      if (this.data.pending || !this.draft) return;
+      const drag = this.drag = { from:+dataId(e), start:e.touches[0], order:this.draft.order };
       this.createSelectorQuery().selectAll(".slot").boundingClientRect(rects => {
-        if (this.drag === drag) drag.rects = rects;
+        if (this.drag !== drag) return;
+        drag.rects = rects || [];
+        if (drag.end) this.finishDrag(drag);
       }).exec();
     },
     dragOver(e) {
       const drag = this.drag, t = e.touches[0];
-      if (!drag?.rects || !t || !this.draft) return;
-      if (Math.hypot(t.clientX-drag.start.clientX,t.clientY-drag.start.clientY)<7 && !drag.moved) return;
-      drag.moved = true;
-      drag.to = drag.rects.findIndex(r=>t.clientX>=r.left && t.clientX<=r.right && t.clientY>=r.top && t.clientY<=r.bottom);
+      if (!drag || !t || !this.draft) return;
       const dx=t.clientX-drag.start.clientX, dy=t.clientY-drag.start.clientY;
-      this.setData({ moving:drag.from, hover:drag.to, ...(this.data.desk?.rotate ? {dx:dy,dy:-dx} : {dx,dy}) });
+      if (!drag.point && Math.hypot(dx,dy)<7) return;
+      drag.point = t;
+      if (!drag.rects) return;
+      this.setData({ moving:drag.from, hover:slotAt(drag.rects,t), ...(this.data.desk?.rotate ? {dx:dy,dy:-dx} : {dx,dy}) });
     },
     drop(e) {
       const drag = this.drag;
-      this.drag = null;
-      this.release();
-      if (!drag?.moved) return;
+      if (!drag?.point) { this.drag = null; return; }
       this.suppress = true;
       setTimeout(() => { this.suppress = false; }, 250);
       this.setData({ moving:-1, hover:-1 });
-      if (e.type !== "touchcancel" && drag.to >= 0) {
-        this.change(P.reorder(this.data.slots.map(p=>p.id), drag.from, drag.to), drag.to);
-      }
+      if (e.type === "touchcancel") { this.drag = null; return; }
+      // 快速拖动可能先松手，再收到格子的测量结果。只处理仍在编辑的这次拖动。
+      drag.end = e.changedTouches?.[0] || drag.point;
+      if (drag.rects) this.finishDrag(drag);
+    },
+    finishDrag(drag) {
+      this.drag = null;
+      if (this.draft?.order !== drag.order) return;
+      const to = slotAt(drag.rects,drag.end);
+      if (to >= 0) this.change(P.reorder(this.data.slots.map(p=>p.id), drag.from, to), to);
     },
     backdrop(e) {
       if (this.data.busy) return;
@@ -566,31 +696,33 @@ Component({
       });
     },
     finish(e) {
-      if (this.data.mode !== "edit" || !this.draft || this.status.mine) return;
+      if (this.data.mode !== "edit" || !this.draft || !this.canEdit()) return;
       if (dataId(e) === "save") {
+        if (!this.cat) return toast("请先重新加载道具列表");
+        if (this.data.pending) return toast("请先点上方要替换的道具");
         if (!this.data.slots.length) return toast("至少保留一个常用动作");
         prefs({ [this.group]:this.data.slots.map(p=>p.id) });
       }
       this.draft = this.page.propDraft = null;
       this.page.setData({ propDot:null });
-      // 只有主动保存或取消才回到设置。回合抢占会直接 close，保留草稿。
+      // 从设置进入后若已轮到自己，结束编辑直接回到对局。
       if (this.returnTo?.sheet) {
         const sheet = this.returnTo.sheet;
         this.close();
         if (dataId(e) === "save") this.render();
-        this.page.setData({ sheet });
+        if (!this.status.mine) this.page.setData({ sheet });
         return;
       }
       if (dataId(e) !== "save" && this.returnTo && this.validTarget()) {
         const chosen = this.data.list.find(p=>p.id===this.returnTo.id) || null;
         this.returnTo = null;
-        this.display("all", { chosen, pending:"" });
+        this.display("all", { chosen, pending:null });
         return;
       }
       const seat = this.target?.seat;
       if (seat == null) return this.close();
       this.fallbackTab = null;
-      this.display("quick", { chosen:null, pending:"", tab:this.preferredTab() });
+      this.display("quick", { chosen:null, pending:null, tab:this.preferredTab() });
     },
     promptLogin() {
       if (!this.available() || !this.canEdit() || getAccessToken()) return;
@@ -632,7 +764,7 @@ Component({
       } finally {
         if (this.page === page) {
           this.setData({busy:false});
-          this.keepAlive();
+          this.tickReply();
         }
       }
     },
@@ -662,6 +794,7 @@ Component({
     choose(e) {
       const {mode, busy, receipt, repeatable, chosen} = this.data;
       if (!["quick","all"].includes(mode) || busy || Date.now()<this.ignoreTap) return;
+      if (this.data.lostTarget) return this.pickAnother();
       const id = dataId(e);
       const items = mode==="quick" ? this.data.quick : this.data.library;
       const p = repeatable && receipt?.id===id ? chosen : items.find(item=>item.id===id);
@@ -685,16 +818,35 @@ Component({
       if (tab!==next) this.fallbackTab = tab;
       this.display("all", {tab:next, chosen:null, receipt:null, feedback:""});
     },
+    callCost() {
+      if (this.group==="holdem") return this.game.hand?.legal?.callBy;
+      if (this.group==="threeCard") return this.page.data.hand?.cost;
+    },
     sendCard(p, reply) {
       if (this.board || !p || this.data.busy || !this.validTarget() || !this.available()) return;
       if (this.data.tablePoints && !this.game.hand && !p.locked && P.price(p) && P.price(p)===this.data.balance) {
         return toast("请为开局保留 1 积分");
       }
+      const cost=this.callCost(), price=P.price(p), balance=this.data.balance;
+      if (this.data.tablePoints && !p.locked && price>0 && cost>0 && this.game.hand?.turn>=0 &&
+          !this.page.data.hand?.mine?.out && balance>=cost && balance-price<cost && balance>=price) {
+        const generation=this.generation, target=this.target;
+        return wx.showModal({
+          title:"发送后将不足以跟注",
+          content:"桌上可用 "+balance+" 分，发送后剩 "+(balance-price)+" 分，当前跟注需要 "+cost+" 分。",
+          confirmText:"仍要发送", cancelText:"暂不发送", confirmColor:"#c43a31",
+          success:res=>{
+            if (!res.confirm || generation!==this.generation || !this.available() || !this.validTarget() ||
+              target!==this.target || balance!==this.data.balance || this.data.busy || this.callCost()!==cost) return;
+            this.direct(p,reply);
+          }
+        });
+      }
       return this.direct(p, reply);
     },
     direct(p, reply) {
       if (reply && Date.now()>=reply.until) {
-        this.close();
+        this.expireReply();
         return toast("回敬已过期，未扣积分");
       }
       this.counter = null;
@@ -739,7 +891,7 @@ Component({
     resumeReply() {
       const reply = this.data.reply;
       this.counter = null;
-      if (!reply || reply.until<=Date.now()) return this.close();
+      if (!reply || reply.until<=Date.now()) return this.expireReply();
       this.display("reply", {reply, chosen:null, receipt:null});
     },
     reply(e) {
@@ -792,14 +944,14 @@ Component({
       const gen = this.generation;
       const key = [this.ref,this.epoch,seat,t.id,p.id,!!p.locked,price,counter?.reference||0].join("/");
       if (counter && Date.now()>counter.until && this.retry?.key!==key) {
-        this.close();
+        this.expireReply();
         return toast("回敬已过期，未扣积分");
       }
       const id = this.retry?.key === key ? this.retry.id : requestId();
       this.retry = { key,id };
       this.stopPreview();
       this.setData({ busy:true, sent:false, feedback:"" });
-      clearTimeout(this.idle);
+      clearTimeout(this.replyTimer);
       try {
         if (p.locked) {
           const res = await P.unlock(p,id);
@@ -831,6 +983,7 @@ Component({
           if (res.roomVersion > this.game.version && typeof res.balance === "number") {
             this.tableReceipt = {version:res.roomVersion,balance:res.balance};
             this.render();
+            page.applyPropBalance?.(res.balance);
           }
           page.sync();
         } else if (!g.match && typeof res.balance === "number" && this.cat) {
@@ -846,13 +999,14 @@ Component({
         }
         if (gen !== this.generation) return;
         this.counter = null;
-        if (!prefs().keep || !this.available() || !this.validTarget()) return this.close();
+        if (!this.available() || !this.validTarget()) return;
         const last = this.data.receipt, at = Date.now();
         const combo = last?.id === p.id && at-last.at < 3000 ? last.combo+1 : 1;
         this.fallbackTab = null;
         const receipt = { id:p.id, price, combo, at, reply:!!counter || this.data.mode==="reply" };
-        this.display("quick", { chosen:p, receipt, sent:true, name:t.name,
-          tab:this.preferredTab() });
+        const full=this.data.mode==="all";
+        this.display(full ? "all" : "quick", { chosen:full && !this.board ? null : p, receipt, sent:true, name:t.name,
+          tab:full ? this.data.tab : this.preferredTab() });
         clearTimeout(this.sentTimer);
         this.sentTimer = setTimeout(()=>this.setData({ sent:false }),1100);
       } catch(e) {
@@ -868,15 +1022,16 @@ Component({
         const message = tableShort ? "桌上积分不足，可以换个免费道具" :
           rejected ? P.errorText(e,p.locked ? this.data.walletBalance : this.data.balance) : "结果待确认，请重试或查看积分记录";
         toast(message);
-        if (e.code === "prop_reply_expired" || e.code === "prop_disabled" || e.code === "score_action_forbidden") return this.close();
+        if (e.code === "prop_reply_expired") return this.expireReply();
+        if (e.code === "score_action_forbidden") return this.loseTarget();
         const chosen = this.data.list.find(q => q.id === p.id);
-        if (!chosen) return this.close();
+        if (!chosen) return this.expireReply();
         if (this.data.reply) return this.resumeReply();
         this.display(chosen.locked || this.data.mode === "all" ? "all" : "quick", {
           chosen, receipt:null, feedback:rejected ? "" : "结果待确认，重试沿用原请求",
         });
       } finally {
-        if (this.page) { this.setData({ busy:false }); this.keepAlive(); }
+        if (this.page) { this.setData({ busy:false }); this.tickReply(); }
       }
     },
     async pull(seq) {

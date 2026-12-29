@@ -29,18 +29,26 @@ func (s *Server) lookupAvatarPreset(name string) string {
 	if filepath.Ext(name) != ".jpg" {
 		return ""
 	}
+	return avatarPresetBySHA256[s.avatarDigest(name, maxPresetBytes)]
+}
+
+func (s *Server) boardAvatar(name string) (string, string) {
+	digest := s.avatarDigest(name, s.cfg.Storage.MaxAvatarBytes)
+	return avatarPresetBySHA256[digest], digest
+}
+
+func (s *Server) avatarDigest(name string, limit int64) string {
 	f, err := os.Open(filepath.Join(s.cfg.Storage.AvatarDir, filepath.Base(name)))
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
-	if info, err := f.Stat(); err != nil || info.Size() > maxPresetBytes {
+	if info, err := f.Stat(); err != nil || info.Size() > limit {
 		return ""
 	}
-	data, err := io.ReadAll(io.LimitReader(f, maxPresetBytes+1))
-	if err != nil || len(data) > maxPresetBytes {
+	hash := sha256.New()
+	if n, err := io.Copy(hash, io.LimitReader(f, limit+1)); err != nil || n > limit {
 		return ""
 	}
-	sum := sha256.Sum256(data)
-	return avatarPresetBySHA256[hex.EncodeToString(sum[:])]
+	return hex.EncodeToString(hash.Sum(nil))
 }

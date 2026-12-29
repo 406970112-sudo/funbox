@@ -3,6 +3,7 @@ package score
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -331,5 +332,64 @@ func TestXiangqiThirdPositionDrawIncludesInitialAndAwardsNoPoint(t *testing.T) {
 	}
 	if r.Phase != "result" || r.Reason != "三次重复局面" || r.Winner != -1 || r.Score != [2]int{} {
 		t.Fatalf("incorrect draw %+v", r)
+	}
+}
+
+func TestBoardRoomAvatars(t *testing.T) {
+	for _, game := range []string{"gomoku", "xiangqi"} {
+		t.Run(game, func(t *testing.T) {
+			s := newTestService(t)
+			var room GomokuView
+			send := func(actor string, c GomokuCommand) {
+				t.Helper()
+				c.Code, c.Version = room.Code, room.Version
+				v, _, err := s.boardGame(context.Background(), game, actor, c)
+				if err != nil {
+					t.Fatal(c.Action, err)
+				}
+				room = v
+			}
+			send("g:h", GomokuCommand{Action: "create", Name: "北", Title: "开局", First: "host", Password: "4321", RequestID: "create"})
+			host := room.Members[0]
+			join := GomokuCommand{Action: "join", Invite: room.Invite, Name: "南"}
+			send("g:g", join)
+			initial := slices.Clone(room.Members)
+			if initial[0] != host || host.AvatarPreset == initial[1].AvatarPreset {
+				t.Fatal(initial)
+			}
+			for _, p := range initial {
+				if p.AvatarURL != "" || !slices.Contains(battleAvatarPresets, p.AvatarPreset) {
+					t.Fatal(p)
+				}
+			}
+			send("g:g", join)
+			send("g:h", GomokuCommand{Action: "sync"})
+			send("g:h", GomokuCommand{Action: "start"})
+			send("g:g", GomokuCommand{Action: "resign"})
+			send("g:g", GomokuCommand{Action: "rematch"})
+			send("g:h", GomokuCommand{Action: "respond", Yes: true})
+			if !slices.Equal(initial, room.Members) {
+				t.Fatal("changed on restore or rematch", room.Members)
+			}
+		})
+	}
+}
+
+func TestBoardSelectedAvatarTakesPriority(t *testing.T) {
+	for _, preset := range battleAvatarPresets {
+		r := gomokuRoom{}
+		if err := r.seat("host", GomokuCommand{Name: "甲"}); err != nil {
+			t.Fatal(err)
+		}
+		r.Members[0].AvatarPreset = preset
+		err := r.seat("guest", GomokuCommand{Name: "乙", AvatarURL: "/avatars/upload.jpg",
+			LookupAvatar: func(string) (string, string) { return preset, "photo" }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Members[1].AvatarPreset != preset || r.Members[1].AvatarURL == "" ||
+			r.Members[0].AvatarPreset == preset || !slices.Contains(battleAvatarPresets, r.Members[0].AvatarPreset) {
+			t.Fatal(r.Members)
+		}
 	}
 }

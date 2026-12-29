@@ -103,6 +103,26 @@ Page(withTemplate("game.holdem", {
   startRoom() { if (this.data.canStart) return this.send("start"); },
   cancelRoom() { this.setData({ sheet: "close" }); },
   changeRoomMember(action, memberId) { return this.send(action, { memberId }); },
+  applyPropBalance(balance) {
+    const { hand, matchLeft } = this.data;
+    const room = this.room;
+    if (!room?.match || !hand || hand.ended || balance >= matchLeft[room.matchId]) return;
+    const patch = { matchLeft: { ...matchLeft, [room.matchId]: balance } };
+    if (hand.legal) {
+      // 扣分回执只收紧本手可用金额，始终以上次服务端给出的合法操作为上限。
+      const legal = { ...hand.legal };
+      legal.shortBy = Math.max(0, hand.highest - hand.mine.streetPaid - balance);
+      if (legal.shortBy) legal.callBy = 0;
+      legal.maxRaiseTo = Math.min(legal.maxRaiseTo || 0, hand.mine.streetPaid + balance);
+      if (legal.maxRaiseTo < legal.minRaiseTo) legal.maxRaiseTo = legal.minRaiseTo = 0;
+      patch.hand = { ...hand, legal, extra: legal.shortBy ? "积分不足，仅可弃牌" : hand.extra };
+      if (this.data.sheet === "raise") {
+        if (legal.maxRaiseTo) patch.raise = raiseOptions(patch.hand, this.data.raise.value);
+        else patch.sheet = "";
+      }
+    }
+    this.setData(patch);
+  },
   action(e) {
     if (this.propInterrupted) return;
     const { action } = dataOf(e);
@@ -119,6 +139,7 @@ Page(withTemplate("game.holdem", {
       if (this.data.waiting.length) return this.openSheet("wait");
     }
     if (["call", "check", "fold"].includes(action) && (!this.data.hand?.legal || this.data.left === 0)) return;
+    if ((action === "call" || action === "check") && this.data.hand.legal.shortBy) return;
     return this.send(action);
   },
   respond(e) {

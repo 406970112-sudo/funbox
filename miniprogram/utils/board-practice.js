@@ -33,14 +33,15 @@ function saveProgress(api, game, now) {
   const { black, round, moves, elapsed, score } = game;
   wx.setStorageSync(key(api), {
     ...options(game), black, round, moves: moves.slice(), elapsed: [...elapsed], score: [...score],
-    used: Math.max(0, now - game.startedAt),
+    used: Math.max(0, now - game.startedAt), avatarSeed: game.avatarSeed,
   });
 }
 
-function restorePractice(api, rules, name, now) {
+function restorePractice(api, rules, name, now, defaultSeed) {
   const saved = readPractice(api);
   if (!saved) return null;
   const game = rules.localGame({ ...options(saved), name }, now);
+  game.avatarSeed = validNumber(saved.avatarSeed) ? saved.avatarSeed : defaultSeed;
   game.black = saved.black;
   // Replay only on explicit resume. Never trust a position or winner from storage.
   for (const point of saved.moves) {

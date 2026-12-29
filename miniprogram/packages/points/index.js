@@ -1,3 +1,4 @@
+const { defaultAvatarKey } = require("../../utils/avatar-presets");
 const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { getAccessToken, getWeChatCode, clearSession } = require("../../utils/auth");
@@ -260,7 +261,7 @@ Page(withTemplate("account.points", {
     const sound = this.propAudio || (this.propAudio = new props.PropAudio());
     this.setData({ showingProp:{
       started:Date.now(),trial:true,full:props.getInteractionPreferences().motion==="full",
-      people:[{name:"我",presetKey:"avatars/boy-glasses.jpg"},{name:"好友",presetKey:"avatars/girl-beret.jpg"}],
+      people:[{name:"我",presetKey:defaultAvatarKey(0)},{name:"好友",presetKey:defaultAvatarKey(1)}],
       p:this.data.prop,
     } });
     const p = this.data.prop;

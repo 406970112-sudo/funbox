@@ -186,6 +186,7 @@ const lifecycle = {
     return this.active && seq === this.seq && this.api.current() && (!this._tplRuntime || this._tplRuntime.live());
   },
   resetRoom(remove = false, { showResult = false } = {}) {
+    this.hideProps();
     this.stopMatchGuide();
     cancelTurnReminder(this);
     this.resuming = false;
@@ -223,7 +224,6 @@ const lifecycle = {
   tick() {
     const room = this.room;
     if (!room || room.final || !this.live()) return;
-    this.updateProps();
     tickWaitNotice(this);
     this.tickMatch();
     this.chat.guideTick();
@@ -235,7 +235,10 @@ const lifecycle = {
       const patch = { left, progress, idle };
       if (secondChanged) this.refreshChatScene(patch);
       this.setData(patch);
-      if (secondChanged) updateTurnReminder(this, left);
+      if (secondChanged) {
+        this.tickProps();
+        updateTurnReminder(this, left);
+      }
     }
     if (left && left <= 5 && isMyTurn(room, true)) {
       if (this.data.voicePanel || this.data.moreOpen) {
@@ -502,9 +505,11 @@ const lifecycle = {
     } else if (!h || replay) patch.fx = null;
     if (!old || old.voiceEpoch !== r.voiceEpoch) patch.failedAvatars = {};
     syncWaitNotice(this, patch, old, replay);
+    const layoutChanged = patch.mode !== this.data.mode || patch.count !== this.data.count;
     this.setData(patch, () => {
       if (lobbyInvite(r) && !this.data.qrImage && this.room === r) this.loadInviteCode();
     });
+    if (layoutChanged) this.updateProps();
     if (r.final) this.disconnect();
     else this.subscribe();
     this.tick();

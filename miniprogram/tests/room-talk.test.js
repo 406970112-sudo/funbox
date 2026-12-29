@@ -40,6 +40,20 @@ function setup(t, game, send) {
   return { ui, connect };
 }
 
+for (const game of ["gomoku", "xiangqi"]) {
+  test(game + " 聊天跟随棋桌随机头像，自选照片优先", async t => {
+    const { ui, connect } = setup(t, game, async () => ({ messages: [] }));
+    const members = [{ name: "甲", avatarPreset: "island" }, { name: "乙", avatarPreset: "fox" }];
+    await connect({ me: 1, members });
+    assert.deepEqual(ui.data.members.map(p => p.presetKey), ["avatars/island.jpg", "avatars/fox.jpg"]);
+    await connect({ me: 1, playing: true, members: [members[0], { name: "乙", avatarUrl: "/avatars/boy-cap.jpg", avatarPreset: "boy-cap" }] });
+    assert.equal(ui.data.self.photo, true);
+    assert.match(ui.data.self.image, /boy-cap\.jpg$/);
+    assert.equal(new Set(ui.data.members.flatMap(p => [p.presetKey, p.backupKey])).size, 4);
+    assert.doesNotMatch(ui.data.self.presetKey, /boy-|girl-/);
+  });
+}
+
 for (const [game, special] of [["gomoku", "小心双三"], ["xiangqi", "将军！"], ["zombie", "跟紧我"]]) {
   test(game + " uses the poker picker, preview, unread state and voice controls", async t => {
     const calls = [];
@@ -158,7 +172,6 @@ test("compact board layout reserves a row only during online play with room chat
       const full = boardHeight(info, local, chess);
       assert.equal(boardHeight(info, old, chess), full);
       assert.equal(full - boardHeight(info, online, chess), windowHeight <= 700 ? 56 : 66);
-      assert.equal(boardHeight(info, online, chess, false, true), boardHeight(info, old, chess, false, true));
       assert.equal(boardHeight(info, { ...online, phase: "result" }, chess),
         boardHeight(info, { ...old, phase: "result" }, chess));
     }

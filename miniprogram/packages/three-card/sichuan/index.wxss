@@ -261,6 +261,11 @@
 .sc-group3 .sc-stack { left:-15%;top:22%; }
 .sc-group2 .sc-stack { top:-12%; }
 .sc-hand.my-hand { bottom:9.53em;top:auto;z-index:6;flex-direction:row;width:96.6em;height:9.95em;align-items:flex-end;justify-content:center;gap:.112em; }
+/* 横屏常用栏与回敬栏上方留出 40px 提醒和 5px 间隙，保留手牌的选中状态。 */
+.sc-hand.sc-hand-lift {
+  bottom:calc(clamp(54px,8.7em,78px) + 45px);
+  transform:translateX(-50%) scale(.7);transform-origin:center bottom;
+}
 button.sc-card { overflow:visible;font-size:6.6em;width:1em;height:1.5em;min-width:0;flex:0 1 auto;border-radius:.12em;transition:transform .11s ease-out; }
 .sc-card.sc-new { margin-left:.1em; }
 .sc-card.sc-selected { transform:translateY(-.255em);z-index:2; }

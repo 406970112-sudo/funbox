@@ -145,6 +145,8 @@ function boardOnline(gameId, gameTitle, links) {
         // A polling response can arrive between the two taps or while a sheet is open.
         if (unchanged) {
           game.voiceCount = room.voiceCount || 0;
+          // 回前台或断线恢复时，版本未变也需要重新启用道具。
+          if (game.phase === "playing") this.updateProps?.(game, this.data.active === 0, true);
           this.talkReady(true);
           return;
         }
@@ -178,14 +180,9 @@ function boardOnline(gameId, gameTitle, links) {
         }
         // Leave the real board and selection untouched until we know whether the server committed.
         const rejected = error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408;
-        if (action === "move" && !rejected && !error.code?.startsWith("score_")) {
-          this.selectComponent?.("#roomTalk")?.suspendTalk?.();
-          this.setData({ disconnected: true, sheet: "", confirmation: null });
-          this.needSync = true;
-          return;
-        }
-        if (action === "move") this.setData({ pendingPoint: -1, pendingFrom: -1 });
-        if (reading && game) {
+        const uncertainMove = action === "move" && !rejected && !error.code?.startsWith("score_");
+        if (action === "move" && !uncertainMove) this.setData({ pendingPoint: -1, pendingFrom: -1 });
+        if (game && (reading || uncertainMove)) {
           this.selectComponent?.("#roomTalk")?.suspendTalk?.();
           this.setData({ disconnected: true, sheet: "", confirmation: null });
           if (this.data.liveReview) this.closeLiveReview();

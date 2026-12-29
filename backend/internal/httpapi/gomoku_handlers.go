@@ -34,6 +34,7 @@ func (s *Server) handleBoardGame(w http.ResponseWriter, r *http.Request, game, p
 	if actor == "" {
 		return
 	}
+	c.LookupAvatar = s.boardAvatar
 	action := c.Action
 	if action == "voice" {
 		seat, err := s.scoreService.BoardVoiceSeat(r.Context(), game, actor, c.Code)

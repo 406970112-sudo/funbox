@@ -27,7 +27,7 @@ const { TableVoice } = require("./voice");
 const { chatData, chatMethods, closed: chatClosed } = require("./chat");
 const { configMethods, emptyConfig } = require("./config");
 const { betRules, ruleFor, betLimits, validRaise, raiseSelection } = require("./betting");
-const { project, preview, roundDetail, countdown, score } = require("./view");
+const { project, preview, roundDetail, countdown, score, betControls } = require("./view");
 const { memberMethods, battleRoster } = require("../../../utils/room-members");
 const { emptyWaitNotice, readWaitNotice, syncWaitNotice, tickWaitNotice } = require("../shared/wait-notice");
 const { updateTurnReminder, cancelTurnReminder } = require("../shared/turn-reminder");
@@ -384,7 +384,6 @@ Page(
     tick(silent = false) {
       const deadline = clockDeadline(this.room);
       if (!this.live() || !this.room || this.room.final) return;
-      this.updateProps();
       tickWaitNotice(this);
       this.tickMatch();
       const flash = this.data.lookFlash;
@@ -398,6 +397,7 @@ Page(
         if (!this.room.rematch) this.audio?.keepMusicPlaying();
         this.refreshChatScene(clock);
         this.setData(clock);
+        this.tickProps();
         updateTurnReminder(this, clock.left, false, silent);
       }
       if (!clock.left && Date.now() > (this.nextTimeout || 0)) {
@@ -797,7 +797,9 @@ Page(
       }
       syncWaitNotice(this, patch, old, resuming);
       const restorePreview = this.data.qrLocal && this.data.sheet && !sheet && !inviteChanged;
+      const layoutChanged = patch.mode !== this.data.mode || patch.count !== this.data.count || !!patch.duel !== !!this.data.duel;
       this.renderTable(patch, restorePreview);
+      if (layoutChanged) this.updateProps();
       if (inviteChanged && lobbyInvite(room)) this.loadInviteCode();
     },
     renderTable(patch, restorePreview) {
@@ -843,6 +845,7 @@ Page(
       if (current?.flare && current.key === dataset(e).key) this.broadcasts?.skip();
     },
     clearRoom(code = this.room?.code || this.data.resumeCode, returnHome = false, { showResult = false } = {}) {
+      this.hideProps();
       this.stopMatchGuide();
       cancelTurnReminder(this);
       this.resetPeek();
@@ -1179,6 +1182,16 @@ Page(
     confirmLook(e) {
       return this.requestLook(e, true);
     },
+    applyPropBalance(balance) {
+      const { hand, matchLeft } = this.data;
+      const room = this.room;
+      if (!room?.match || !hand || hand.ended || balance >= matchLeft[room.matchId]) return;
+      const controls = betControls(room, hand.mine, hand.targets, balance);
+      const patch = { hand: { ...hand, ...controls }, matchLeft: { ...matchLeft, [room.matchId]: balance } };
+      if (!controls.canCompare) patch.duel = null;
+      if (this.data.sheet === "raise" && !validRaise(patch.hand, this.data.price)) patch.sheet = "";
+      this.setData(patch);
+    },
     action(e) {
       if (this.propInterrupted) return;
       const { action } = dataset(e);
@@ -1190,7 +1203,7 @@ Page(
         return this.send(action, { yes: !this.data.self.ready });
       }
       if (action === "propose" && (this.data.sheet !== "propose" || !this.data.hand?.canVote || !this.canChooseOpponent())) return;
-      if (action === "call" && !canBet(this.data.hand)) return;
+      if (action === "call" && (!canBet(this.data.hand) || this.data.hand.shortBy)) return;
       return this.send(action);
     },
     danger(e) {
@@ -1254,12 +1267,14 @@ Page(
       if (n !== undefined && !player) return;
       this.tapTable();
       this.setData({ duel: duelChoice(hand, player?.id), chatQuickOpen: false });
+      this.updateProps();
     },
     cancelCompare() {
       if (!this.data.duel || !this.canChooseOpponent()) return;
       if (this.data.hand.choosing) return this.confirmExit("cancelDuel");
       this.tapTable();
       this.setData({ duel: null });
+      this.updateProps();
     },
     compare() {
       if (this.propInterrupted) return;

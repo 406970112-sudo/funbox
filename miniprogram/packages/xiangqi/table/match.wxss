@@ -10,6 +10,8 @@
 .match .player.in-check {
   background:linear-gradient(110deg,var(--paper) 32%,var(--fb-danger-soft)); border-color:#e68875;
 }
+/* 底栏提醒临时占用己方卡片区域，保留原位置以免移动棋盘和动画落点。 */
+.match .turn-in-tray { visibility:hidden; pointer-events:none; }
 .match .camp { color:#4b5970; font-size:13px; }
 .match .camp::before {
   content:""; display:inline-block; width:9px; height:9px; border-radius:50%;
@@ -82,7 +84,7 @@
 @media (max-height:640px) {
   .match .notation-list { height:68px; }
   .match .player { min-height:49px; padding-top:1px; padding-bottom:1px; }
-  .match.receiving .player,.match.prop-open .player { min-height:56px; }
+  .match.receiving .player { min-height:56px; }
   .match .player .face { width:35px; height:35px; }
   .match .player .time,.match .camp { margin-top:0; }
   .match .controls { min-height:50px; }

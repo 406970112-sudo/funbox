@@ -31,7 +31,7 @@ const play = {
 
   updateBoard(g, patch, same) {
     patch.next = rules.color(g.moves.length);
-    patch.area = board.area(windowInfo(), same && this.data.zoom, g, this.data.showCoords, this.data.propTray);
+    patch.area = board.area(windowInfo(), same && this.data.zoom, g, this.data.showCoords);
     if (!same || !this.data.area) {
       patch.zoom = false;
       patch.x = patch.y = 0;
@@ -62,7 +62,7 @@ const play = {
 
   layoutBoard(zoom) {
     if (!this.game || this.game.phase === "waiting") return;
-    const area = board.area(windowInfo(), zoom, this.game, this.data.showCoords, this.data.propTray);
+    const area = board.area(windowInfo(), zoom, this.game, this.data.showCoords);
     const patch = { area, zoom };
     this.position(patch, area, Math.max(this.data.selected, this.data.hint), null);
     this.setData(patch);

@@ -173,7 +173,7 @@
           </view>
         </block>
       </view>
-      <view class="board {{propSpacing ? 'prop-dense' : ''}} has-cap-lap count-{{count}} {{done ? 'cap-opened' : ''}} {{showcase?'revealing':''}} {{dealFx ? 'fx-deal' : (waitingBet || dealing) ? 'sg-predeal':''}} {{peek ? 'sg-peeking' : ''}} {{compare ? (mine.banker ? 'sg-exam' : 'sg-duel') : ''}}" style="--lag:0ms;--pace:1;--hit:0ms;{{propSpacing}}">
+      <view class="board {{propSpacing ? 'prop-dense' : ''}} {{propTurn && propTray && !propExpanded ? 'prop-turn' : ''}} has-cap-lap count-{{count}} {{done ? 'cap-opened' : ''}} {{showcase?'revealing':''}} {{dealFx ? 'fx-deal' : (waitingBet || dealing) ? 'sg-predeal':''}} {{peek ? 'sg-peeking' : ''}} {{compare ? (mine.banker ? 'sg-exam' : 'sg-duel') : ''}}" style="--lag:0ms;--pace:1;--hit:0ms;{{propSpacing}}">
         <image wx:if="{{art.felt}}" class="felt" src="{{art.felt}}" mode="aspectFit"/><text wx:else class="felt felt-fallback" aria-hidden="true"/>
         <view wx:for="{{others}}" wx:key="i" data-seat="{{item.i}}" class="seat {{item.x > 75 ? 'sg-right' : ''}} {{item.banker ? 'sg-dealer' : ''}} {{done && item.net > 0 && (!compare || compare.rolling) ? 'sg-win' : ''}} {{compare && index < compare.judged ? 'sg-judged' : ''}}" style="left:{{item.x}}%;top:{{item.y}}%">
           <button mark:prop="1" class="portrait prop-anchor {{voice.speaking[item.i] && propTarget !== item.i ? 'voice-live' : ''}} {{propTarget===item.i?'prop-focus':''}} hit-{{propHits[item.i]}}" data-prop-seat="{{item.i}}" data-i="{{item.i}}" bindtap="openChatReactions" catchlongpress="openChatReactions" aria-label="与{{item.name}}互动，长按查看全部道具">

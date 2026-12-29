@@ -10,6 +10,7 @@ const { profileAvatar, initialOf } = require("./profile-avatar");
 const haptics = require("./haptics");
 const { session } = require("./battle-api");
 const { boardOnline, savedRoom } = require("./board-online");
+const { practicePreview } = require("./board-avatars");
 
 const { options: gameOptions, saveProgress, readPractice, restorePractice } = require("./board-practice");
 const { createBoardAudio } = require("./board-audio");
@@ -80,7 +81,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
         this.game = null;
         this.guardExit(null);
         this.creation = null;
-        this.setData({ ...empty, draft: { ...this.data.draft, name: api.username, password: password() } });
+        this.setData({ ...empty, practiceFace: practicePreview(), draft: { ...this.data.draft, name: api.username, password: password() } });
       }
       this.setData({
         historyEntry: getFeatureEntriesSnapshot("profile").entries.gameHistory,
@@ -156,7 +157,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
     },
     resumeLocal() {
       if (!this.live() || this.game || this.data.busy || !this.api.current()) return;
-      const g = restorePractice(this.api, rules, this.data.draft.name, Date.now());
+      const g = restorePractice(this.api, rules, this.data.draft.name, Date.now(), this.data.practiceFace.seed);
       if (!g) {
         this.setData({ resumePractice: false });
         return this.toast("上次练习无法恢复，请重新开局");
@@ -255,7 +256,9 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       if (!this.canStartGame()) return;
       this.setData({ sheet: "", error: "" });
       const form = previous ? { ...this.data.draft, ...gameOptions(previous) } : this.data.draft;
-      this.showGame(rules.localGame(form, Date.now(), previous, previous?.phase === "playing"));
+      const game = rules.localGame(form, Date.now(), previous, previous?.phase === "playing");
+      game.avatarSeed = previous?.avatarSeed ?? this.data.practiceFace.seed;
+      this.showGame(game);
     },
     startRoom() { return this.command("start"); },
     join() {
@@ -338,7 +341,8 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       clearTimeout(this.effectTimer);
       this.game = null;
       this.invite = "";
-      this.setData({ ...empty, resumePractice: !!readPractice(this.api), resumeCode: savedRoom(this.api), "draft.password": password() });
+      this.setData({ ...empty, practiceFace: practicePreview(), resumePractice: !!readPractice(this.api),
+        resumeCode: savedRoom(this.api), "draft.password": password() });
       this.finishGameSession();
     },
   };

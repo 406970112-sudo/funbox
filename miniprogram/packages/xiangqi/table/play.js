@@ -8,10 +8,10 @@ const { trace, tracePatch } = require("./trace");
 const closedReview = { liveReview: false, reviewFrame: null, reviewRows: [] };
 const initial = { ...emptySelection(), ...closedReview, slideTo: -1, lastTrace: "", retrace: false };
 
-function area(game, notationOpen, propTray, liveReview) {
+function area(game, notationOpen, liveReview) {
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
   const brief = !!game.code || info.windowHeight <= 640;
-  let available = boardHeight(info, game, true, notationOpen, propTray, false, liveReview);
+  let available = boardHeight(info, game, true, { notationOpen, liveReview });
   // The separate move-info strip and its gap only appear in tall AI games.
   if (!brief && !liveReview && game.phase === "playing") available -= info.windowHeight <= 700 ? 34 + 6 : 39 + 8;
   const width = Math.floor(Math.min(560, info.windowWidth - 16, available / 1.065));
@@ -65,7 +65,7 @@ const play = {
       this.stopReplay();
       Object.assign(patch, closedReview);
     }
-    patch.area = area(g, same && data.notationOpen, data.propTray, patch.liveReview ?? data.liveReview);
+    patch.area = area(g, same && data.notationOpen, patch.liveReview ?? data.liveReview);
     if (unchanged) return;
     clearTimeout(this.invalidTimer);
     clearTimeout(this.effectTimer);
@@ -105,7 +105,7 @@ const play = {
   layoutBoard() {
     const { game, data } = this;
     if (!game || game.phase === "waiting") return;
-    const size = area(game, data.notationOpen, data.propTray, data.liveReview);
+    const size = area(game, data.notationOpen, data.liveReview);
     const patch = { area: size, ...tracePatch(game, data.step, size.width) };
     if (data.hint >= 0) patch.hintTrace = trace(data.selected, data.hint, game.me === game.black, size.width);
     if (data.liveReview) patch["reviewFrame.lastTrace"] = tracePatch(game, data.reviewFrame.step, size.width).lastTrace;
@@ -123,7 +123,7 @@ const play = {
     if (data.analyzing) this.cancelAnalysis();
     clearTimeout(this.effectTimer);
     clearTimeout(this.invalidTimer);
-    const size = area(game, false, false, true);
+    const size = area(game, false, true);
     this.setData({
       liveReview: true, area: size, reviewFrame: frame(game, data.count, size.width), reviewRows: rows(game),
       invalidReason: "", invalidPoint: -1, flash: "", slideTo: -1, retrace: false,

@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -232,4 +235,51 @@ func TestGomokuHistoryHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	get(a, profile, 503)
+}
+
+func TestBoardDuplicateAccountPhotos(t *testing.T) {
+	server, _ := battleTestServer(t)
+	register := func(phone string) string {
+		return scoreRequestJSON[sessionResponse](t, server.Client(), "POST", server.URL+"/api/v1/auth/register", map[string]any{
+			"username": phone, "password": "password-123", "displayName": "棋手", "securityQuestion": "Question?", "securityAnswer": "Answer",
+		}, "", 201).AccessToken
+	}
+	a, b := register("13800138001"), register("13800138002")
+	for _, game := range []string{"gomoku", "xiangqi"} {
+		post := func(token string, c score.GomokuCommand) score.GomokuView {
+			t.Helper()
+			return scoreRequestJSON[score.GomokuView](t, server.Client(), "POST", server.URL+"/api/v1/miniprogram/"+game+"?placement=home", c, token, 200)
+		}
+		for _, id := range []string{"girl-beret", "panda", "upload"} {
+			upload := func(token string) string {
+				if id == "upload" {
+					return uploadTestAvatar(t, server, token)
+				}
+				data, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "assets", "avatars", id+".jpg"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return uploadAvatarBytes(t, server, token, data)
+			}
+			first, second := upload(a), upload(b)
+			if first == second {
+				t.Fatal("expected unique filenames")
+			}
+			create := score.GomokuCommand{Action: "create", Title: "棋局", Name: "甲", Password: "1234", First: "host", RequestID: id}
+			room := post(a, create)
+			joined := post(b, score.GomokuCommand{Action: "join", Invite: room.Invite, Name: "乙"})
+			host, guest := joined.Members[0], joined.Members[1]
+			if host.AvatarURL != first || (id != "upload" && host.AvatarPreset != id) ||
+				guest.AvatarURL != "" || guest.AvatarPreset == "" || guest.AvatarPreset == id ||
+				strings.HasPrefix(guest.AvatarPreset, "girl-") || strings.HasPrefix(guest.AvatarPreset, "boy-") {
+				t.Fatalf("%s %s: %+v", game, id, joined.Members)
+			}
+			if !slices.Equal(post(a, score.GomokuCommand{Action: "sync", Code: room.Code}).Members, joined.Members) {
+				t.Fatal("different seat views")
+			}
+			if post(b, create).Members[0].AvatarURL != second {
+				t.Fatal("account avatar changed")
+			}
+		}
+	}
 }
