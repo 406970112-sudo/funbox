@@ -3,6 +3,8 @@
 <import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/note-art.wxml" />
 <import src="/templates/sangong-icon.wxml" />
+<import src="/templates/joker.wxml" />
+<import src="/templates/junqi-mark.wxml" />
 
 <template name="discover-copy">
   <view class="discover-copy">
@@ -173,6 +175,14 @@
   </view>
 </template>
 
+<template name="discover-joker">
+  <view class="discover-card battle-entry" bindtap="openJoker" hover-class="discover-card-pressed" role="button" aria-label="小丑牌，{{status === 'maintenance' ? '维护中' : '单人闯关与好友同牌挑战'}}">
+    <text class="discover-title">小丑牌</text>
+    <template is="discover-copy" data="{{compact, status, summary: '单人或同牌赛', first: '单人闯关', second: '好友同牌'}}" />
+    <view class="discover-entry-art" aria-hidden="true"><template is="joker-emblem" /></view>
+  </view>
+</template>
+
 <template name="discover-sichuan">
   <view class="discover-card battle-entry" bindtap="openSichuan" hover-class="discover-card-pressed" role="button" aria-label="四川麻将好友联机对战">
     <text class="discover-title">{{compact ? '四川麻将' : '四川麻将 · 好友对战'}}</text>
@@ -234,5 +244,13 @@
     <text class="discover-title">中国象棋</text>
     <template is="discover-copy" data="{{compact, status, summary: '人机或联机', first: '好友联机', second: '人机练习'}}" />
     <fb-asset class="discover-entry-art" fallback="" src="points/xiangqi.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+</template>
+
+<template name="discover-junqi">
+  <view class="discover-card gomoku-entry junqi-entry" bindtap="openJunqi" hover-class="discover-card-pressed" role="button" aria-label="军棋对战，{{status === 'maintenance' ? '维护中' : '好友联机与人机练习'}}">
+    <text class="discover-title">军棋对战</text>
+    <template is="discover-copy" data="{{compact, status, summary: '人机或联机', first: '好友联机', second: '人机练习'}}" />
+    <view class="discover-entry-art" aria-hidden="true"><template is="junqi-mark" /></view>
   </view>
 </template>

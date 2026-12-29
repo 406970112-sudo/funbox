@@ -1,0 +1,104 @@
+<import src="./fragments.wxml"/>
+<view wx:if="{{sheet && sheet !== 'more' && sheet !== 'roomMembers' && sheet !== 'qr'}}" class="mask jk-mask" catchtap="close" catchtouchmove="stop">
+  <view class="sheet pref-sheet" catchtap="stop" role="dialog" aria-modal="true">
+    <view class="pref-header">{{title}}<button class="link" bindtap="close">完成</button></view>
+    <scroll-view scroll-y class="pref-body jk-scroll" enhanced show-scrollbar="{{false}}">
+      <block wx:if="{{sheet === 'settings'}}">
+        <view class="pref-title">本机偏好</view>
+        <button class="pref-row jk-pref" data-sheet="account" bindtap="open"><text>默认昵称</text><text class="tiny">{{nickname}} ›</text></button>
+        <view wx:for="{{buttons}}" wx:key="key" class="pref-row jk-pref">
+          <view><view>{{item.title}}</view><text class="tiny">{{item.desc}}</text></view>
+          <switch checked="{{prefs[item.key]}}" color="#2d5bff" bindchange="preference" data-key="{{item.key}}"/>
+        </view>
+      </block>
+      <view wx:else class="jk-sheetbody">
+        <block wx:if="{{sheet === 'rules'}}">
+          <view class="jk-note"><view>每幕从 7 张手牌里选 1～5 张。达到目标分就能过关，连续通过三幕即获胜。</view>
+            <view>左右滑动可连续选牌，从已选牌开始滑动可以取消。点「提示」自动选出当前最高分组合，点已选牌可取消。</view></view>
+          <view class="heading">点亮四盏花色灯</view>
+          <view class="sub">打出的所有花色都能点灯。每幕首次集齐 ♠ ♥ ♣ ♦，额外加 80 分。换牌不计分，也不点灯。</view>
+          <view class="heading">每手如何计分</view>
+          <view class="sub">牌型基础分加上成型牌点数，小丑从左向右生效，每次乘法向下取整，最后加上点灯奖励。A 算 11 点，J、Q、K 算 10 点。多选的散牌不加点数。</view>
+          <view class="line row" wx:for="{{hands}}" wx:key="name"><text class="jk-label">{{item.name}}</text><text class="tiny h-grow">{{item.desc}}</text><text>{{item.base}} 分</text></view>
+          <view class="heading">幕间与好友场</view>
+          <view class="sub">前两幕过关各获得 4 星币，每剩一次出牌再得 1 星币。最多带 3 位伙伴，点伙伴可调整顺序。</view>
+          <view class="sub">好友场 2～4 人，同一副牌，按标准难度各自出牌，比三幕累计分。全员结束或房间连续 10 分钟无人操作后结算，未完成者按退赛计 0 分。</view>
+          <view class="sub">积分赛每人预留 10 积分。第一名独占时，从其余每人处获得 10 积分。首位并列或无人完赛，积分原路退回。</view>
+        </block>
+        <block wx:elif="{{sheet === 'album'}}">
+          <view class="jk-note">每局带着鼓点与叠影开场，幕间可招募新伙伴。最多三位，从左到右依次结算。</view>
+          <view class="row line jk-offer" wx:for="{{roster}}" wx:key="id">
+            <template is="partner-card" data="{{j:item}}"/>
+            <view class="h-grow"><view>{{item.name}}</view><text class="sub">{{item.desc}}</text></view>
+            <text class="tiny">{{item.cost}} 星币</text>
+          </view>
+        </block>
+        <block wx:elif="{{sheet === 'partner'}}">
+          <view class="jk-inspect"><template is="partner-card" data="{{j:partner}}"/><view class="heading">{{partner.desc}}</view><view class="sub">第 {{pos+1}} 位 · 伙伴从左到右依次生效</view></view>
+          <view class="actions"><button class="soft" bindtap="move" data-to="{{pos-1}}" disabled="{{submitting || !pos}}">向左移</button><button class="soft" bindtap="move" data-to="{{pos+1}}" disabled="{{submitting || pos === team.length-1}}">向右移</button></view>
+        </block>
+        <block wx:elif="{{sheet === 'replace'}}">
+          <view class="jk-note">花 {{purchase.cost}} 星币招募「{{purchase.name}}」，选择一位伙伴离队。离队后无法撤销。</view>
+          <button class="row line jk-offer" wx:for="{{team}}" wx:key="id" bindtap="replace" disabled="{{submitting}}" data-i="{{index}}">
+            <template is="partner-card" data="{{j:item}}"/>
+            <view class="h-grow">{{item.name}}<view class="sub">{{item.desc}}</view></view><text class="jk-exit">替换</text>
+          </button>
+        </block>
+        <block wx:elif="{{sheet === 'history'}}">
+          <view wx:if="{{!history.length}}" class="jk-empty">还没有战绩，完成一局后可在这里回看</view>
+          <button class="line row jk-history" wx:for="{{history}}" wx:key="id" bindtap="showRecord" data-i="{{index}}">
+            <view>{{item.mode}} · {{item.won ? '三幕通关' : '第 ' + item.act + ' 幕'}}<view class="tiny">{{item.date}}</view></view>
+            <text class="jk-total">{{item.total}} 分 ›</text>
+          </button>
+        </block>
+        <block wx:elif="{{sheet === 'record'}}">
+          <view class="row"><button class="jk-inline" bindtap="open" data-sheet="history">‹ 我的对局</button><button class="jk-inline" bindtap="poster">战报海报 ›</button></view>
+          <template is="jk-metrics" data="{{record}}"/>
+          <template wx:if="{{record.standings.length}}" is="jk-ranks" data="{{list:record.standings,points:record.points}}"/>
+          <template is="jk-log" data="{{log:record.log}}"/>
+        </block>
+        <block wx:elif="{{sheet === 'standings'}}">
+          <template is="jk-metrics" data="{{record:s}}"/>
+          <view class="jk-note">第 {{s.act}} 幕还差 {{s.target - s.score}} 分，剩余 {{s.plays}} 次出牌、{{s.swaps}} 次换牌。</view>
+          <block wx:if="{{match}}">
+            <view class="row"><text class="heading">同牌排名</text><text class="tiny">{{match.points ? '积分赛' : '好友场'}} · 实时总分</text></view>
+            <template is="jk-ranks" data="{{list:standings}}"/>
+          </block>
+          <button class="soft spaced" bindtap="open" data-sheet="log">查看出牌记录</button>
+        </block>
+        <block wx:elif="{{sheet === 'detail'}}">
+          <view class="jk-mini-cards"><view wx:for="{{peek.cards}}" wx:key="id" class="{{item.red ? 'jk-red' : ''}}">{{item.rank}}{{item.suit}}</view></view>
+          <template is="jk-breakdown" data="{{p:peek}}"/>
+          <view class="hint">金边牌计点数，所有选中牌都能点灯</view>
+        </block>
+        <template wx:elif="{{sheet === 'log'}}" is="jk-log" data="{{log}}"/>
+        <block wx:elif="{{sheet === 'deck'}}">
+          <view class="jk-note">还剩 {{s.deck.length}} 张，按花色和点数排列，不代表抽取顺序。</view>
+          <view wx:for="{{deck}}" wx:key="suit" class="line jk-deck-row {{index%2 === 1 ? 'jk-red' : ''}}"><text>{{item.suit}}</text>{{item.ranks || '已抽完'}}</view>
+        </block>
+        <block wx:elif="{{sheet === 'account'}}">
+          <input class="jk-input" value="{{editName}}" placeholder="填写昵称" maxlength="12" bindinput="editNickname" bindconfirm="confirmName" confirm-type="done"/>
+          <button class="primary spaced" bindtap="confirmName">保存昵称</button>
+        </block>
+        <block wx:elif="{{sheet === 'challenge'}}">
+          <view class="heading">好友在{{level.label}}巡演拿了 {{challengeScore}} 分</view>
+          <view class="sub">使用相同牌序，看看你能拿到多少分。</view>
+          <button class="primary spaced" bindtap="acceptChallenge" disabled="{{roomBusy}}">接受挑战</button>
+        </block>
+        <block wx:elif="{{sheet === 'quit'}}">
+          <view class="sub">{{match ? '暂离会保留席位，大厅可继续本局。房间连续 10 分钟无人操作，未完成者按退赛处理。' : '已自动保存到本机，返回大厅后可继续本局。'}}</view>
+          <button class="primary spaced jk-leave" bindtap="exitTable" disabled="{{roomBusy}}">{{match ? '暂离并返回大厅' : '保存并返回大厅'}}</button>
+          <button class="link jk-exit" bindtap="open" data-sheet="abandon">{{match ? '退出比赛' : '放弃本局'}}</button>
+        </block>
+        <block wx:elif="{{sheet === 'reset' || sheet === 'abandon'}}">
+          <view wx:if="{{match}}" class="sub">退赛后本局记为 0 分，无法重新参赛。{{match.points ? '若其他玩家独获第一，你将扣除 10 积分。' : ''}}</view>
+          <view wx:else class="sub">{{sheet === 'reset' ? '新一局会覆盖' : '将清除'}}第 {{sheet === 'reset' ? saved.act : s.act}} 幕的进度，无法恢复。</view>
+          <view class="actions spaced"><button class="soft" bindtap="close">取消</button>
+            <button wx:if="{{sheet === 'reset'}}" class="danger jk-confirm" bindtap="confirmStart" disabled="{{roomBusy}}">新开一局</button>
+            <button wx:else class="danger" bindtap="abandon" disabled="{{roomBusy}}">{{match ? '确认退赛' : '确认放弃'}}</button>
+          </view>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+</view>

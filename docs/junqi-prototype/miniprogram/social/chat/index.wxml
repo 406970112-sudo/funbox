@@ -1,0 +1,5 @@
+<view class="battle talk mode-{{mode}} board-talk {{motion}} {{blocked ? 'blocked' : ''}}">
+  <block wx:if="{{!lobby}}"><include src="./voice.wxml"/></block>
+  <include src="./lobby-chat.wxml"/>
+  <include src="./chat.wxml"/>
+</view>

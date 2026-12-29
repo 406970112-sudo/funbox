@@ -1128,115 +1128,15 @@
   font-weight: 700;
 }
 
-/* ---------- 7. Lobby icons ---------- */
-.lobby-icon {
+/* 复制成功后的短暂反馈 */
+.lobby-icon-check {
   flex-shrink: 0;
-  width: 28rpx;
-  height: 28rpx;
+  width: 24rpx;
+  height: 24rpx;
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
-}
-
-.lobby-icon-send-white {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-white.62c373dde02ca81c452eded6e964974b1122c99c.png");
-}
-.lobby-icon-send-gold {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-gold.34c989391f81aeb80b82fb95b66e5ef3db9ae1af.png");
-}
-.lobby-icon-send-blue {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-blue.daf0d0888a09ebf579a37355423302aa9d2886af.png");
-}
-.lobby-icon-send-amber {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-send-amber.3b227a136c72a5ee23619061946a27c7474e1ad0.png");
-}
-
-.lobby-icon-play-white {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-play-white.41bed0fb57480682a18f46d91f9feac9857244ec.png");
-}
-.lobby-icon-play-gold {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-play-gold.5eaba65f3bb3a1cccf2c15288958532dbdd80ca1.png");
-}
-.lobby-icon-clock-muted {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-clock-muted.0611594cc41cb9f539ab2ac83bd81536ca09bddd.png");
-}
-
-.lobby-icon-home {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-home.af14fbc5540ba7c5faedee4c8f9bd9544819e7b4.png");
-}
-.lobby-icon-cancel {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-cancel.3e67c18e4a410b573c4f5d6504355fa94945f766.png");
-}
-.lobby-icon-ledger {
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-ledger.bd162bce6ba8ae99fd7bf2a67a22a619831f4729.png");
-}
-
-.lobby-icon-copy-blue {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-copy-blue.14bf1d7b4d4c1195d08231482abc14192cb84a1d.png");
-}
-.lobby-icon-copy-amber {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-copy-amber.e826f590af91df6bbe71356cea718fcdb447d58c.png");
-}
-.lobby-icon-copy-muted {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-copy-muted.294bdea7d9388ccf327dbe21b58e88637c4e91f5.png");
-}
-.lobby-icon-check {
-  width: 24rpx;
-  height: 24rpx;
   background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-check.db05c0b0b56615a3603a40f95998492547e4fa0b.png");
-}
-.lobby-icon-lock {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-lock.55d23bdc446278966bad316bcf0c1e717e32482f.png");
-}
-
-.lobby-icon-expand-blue {
-  width: 22rpx;
-  height: 22rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-expand-blue.9b5f63a09122905e80d70e932211ed65cc80afb2.png");
-}
-.lobby-icon-expand-amber {
-  width: 22rpx;
-  height: 22rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-expand-amber.7af8641fbe472e36b5e0286ed1c2f0a36c0267d0.png");
-}
-
-.lobby-icon-swap {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-swap.37991f534fbe566bb33e0c9c37af5d9e507ba3e3.png");
-}
-.lobby-icon-sliders {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-sliders.8323cb0ca4b1143b5ca0408aad5a52646899834a.png");
-}
-.lobby-icon-users {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-users.f0a286cb0d71cf0af995217f3edf5c7bc3e77301.png");
-}
-.lobby-icon-bell {
-  width: 24rpx;
-  height: 24rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-bell.d5c711ec592a152b9cb88b9d4f6ac76438b466fc.png");
-}
-.lobby-icon-plus-blue {
-  width: 26rpx;
-  height: 26rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-plus-blue.eb4a7ebd7b28bd0eb1584f13e801f068a379ba00.png");
-}
-.lobby-icon-plus-amber {
-  width: 26rpx;
-  height: 26rpx;
-  background-image: url("https://xwhub.cn/miniprogram/patterns/lobby-plus-amber.6777eeb361473f8b4fcd4fccb83572b044c8a222.png");
 }
 
 /* Narrow screens (< 345px) keep password & ticket zero-wrap */

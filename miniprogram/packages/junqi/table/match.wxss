@@ -1,0 +1,82 @@
+/* A finger down on a review board cannot complete a move after a room update. */
+.viewport.reading { pointer-events:none; }
+/* Player, last move and current clock occupy the same two rows in either seat. */
+.match .player.active {
+  border-color:#4a74ff; background:linear-gradient(105deg,var(--paper) 50%,#f0f5ff);
+  box-shadow:0 3px 10px #2d5bff0d;
+}
+/* 底栏提醒临时占用己方卡片区域，保留原位置以免移动棋盘和动画落点。 */
+.match .turn-in-tray { visibility:hidden; pointer-events:none; }
+.match .camp { color:#4b5970; font-size:13px; }
+.match .camp::before {
+  content:""; display:inline-block; width:9px; height:9px; border-radius:50%;
+  background:#272d3b; margin-right:6px; vertical-align:1px; box-shadow:inset 0 1px 2px #fff5;
+}
+.match .camp.red::before { background:#d52e21; }
+.match .turn { flex-shrink:0; font-size:16px; line-height:1.35; }
+.match .time { font-size:13px; }
+.turn .time { white-space:nowrap; }
+.turn .why { color:#ae3929; }
+.turn .why { font-size:14px; }
+.step-time { color:var(--blue); font-weight:750; }
+.step-time.urgent { color:#be3223; font-size:16px; line-height:1; }
+.match .last-move {
+  flex-shrink:0; flex-direction:column; align-items:flex-end; padding-left:5px;
+  min-width:76px; border-radius:8px; font-size:15px; font-weight:700; line-height:1.5; white-space:nowrap;
+}
+.last-move .previous { color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
+.match .last-move[disabled] { opacity:.82; }
+.match .last-move.button-hover { color:var(--blue); }
+
+/* The log joins the bottom toolbar in friend matches and on short screens. */
+.match .move-info {
+  justify-content:space-between; padding:0 13px; height:39px; overflow:visible;
+  color:#465671; font-size:14px; font-weight:550; font-variant-numeric:tabular-nums; border-radius:13px;
+}
+.move-info > text,.move-info > view,.move-info > button { width:33.333%; }
+.move-info .row { gap:7px; justify-content:center; }
+.move-info button { min-height:44px; overflow:visible; justify-content:flex-end; gap:5px; border-radius:4px; }
+.move-info .arrow { margin:0 2px 0 3px; width:7px; height:7px; color:#52617b; }
+.move-info .board-icon { width:18px; height:18px; }
+.move-info .board-icon-list { transform:scale(.173) rotate(-8deg); }
+
+.match .log-title { height:54px; justify-content:space-between; padding:0 14px; font-weight:700; }
+.log-title > view { color:var(--muted); font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; }
+.match .review-head .link { flex:none; }
+.notation-toggle.expanded .arrow { transform:rotate(-45deg); }
+@media (min-height:701px) {
+  .receiving .player { min-height:62px; }
+  .match .controls button { gap:4px; font-size:14px; }
+}
+@media (max-height:700px) {
+  .match .move-info { height:34px; }
+  .match .turn { font-size:15px; }
+  .match .time { font-size:12px; }
+}
+@media (max-width:360px) {
+  .turn .why { font-size:12px; }
+  .match .turn,.match .last-move { font-size:14px; }
+  .match .time,.match .player .camp,.last-move .previous { font-size:11px; }
+  .match .player { gap:8px; }
+  .match .review { padding-left:9px; padding-right:9px; }
+  .match .review-head .link { font-size:12px; }
+}
+@media (max-height:640px) {
+  .match .notation-list { height:68px; }
+  .match .player { min-height:49px; padding-top:1px; padding-bottom:1px; }
+  .match .player .face { width:35px; height:35px; }
+  .match .player .time,.match .camp { margin-top:0; }
+  .match .controls { min-height:50px; }
+  .match .controls button { height:48px; }
+}
+@media (max-height:525px) {
+  .match.receiving .player { min-height:49px; }
+  .match.receiving .reply { padding-top:6px; padding-bottom:6px; }
+  .match.result .reply,.match.result .end-actions.card { padding-top:4px; padding-bottom:4px; }
+  .match.result .reply .actions,.match.result .end-actions.card .actions { margin-top:6px; }
+  .match.result .reply-space { height:102px; }
+  .match .notation-list { height:34px; }
+  .match .summary .outcome { font-size:16px; }
+  .match .review-head { min-height:27px; }
+  .match .player { gap:6px; }
+}

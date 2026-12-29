@@ -10,16 +10,16 @@
       <block wx:if="{{region.type === 'current'}}">
         <view class="search-line{{region.skin}}" aria-label="{{region.pageTitle}}，{{region.title}}">
           <view class="search-box fb-card">
-            <view class="magnify"></view>
+            <fb-icon name="search" size="34rpx" aria-hidden="true" />
             <input class="flex" value="{{search}}" bindinput="editSearch" confirm-type="search" disabled="{{busy}}"
               placeholder="搜索主题名称或节日" placeholder-class="placeholder" aria-label="搜索主题名称或节日"/>
             <view wx:if="{{search}}" class="clear" data-action="clear" bindtap="tap" role="button" aria-label="清空搜索">×</view>
           </view>
           <view class="fb-card filter {{fee ? 'blue' : ''}}" data-action="fee" bindtap="tap" role="button">
-            <view class="funnel"></view>{{fee ? fees[fee] : '筛选'}}
+            <fb-icon name="filter" size="32rpx" aria-hidden="true" />{{fee ? fees[fee] : '筛选'}}
           </view>
           <view wx:if="{{tpl.sections.help.showBlock}}" class="fb-card history" data-action="history" bindtap="tap" role="button"
-            aria-label="{{tpl.sections.help.title}}"><view class="clock"></view></view>
+            aria-label="{{tpl.sections.help.title}}"><fb-icon name="clock" size="40rpx" aria-hidden="true" /></view>
         </view>
         <view class="tabs" role="tablist" aria-label="上架状态">
           <view wx:for="{{tabs}}" wx:key="title" class="tab {{status === index ? 'active' : ''}}" role="tab"
@@ -35,9 +35,9 @@
               <view class="blue" bindtap="tap" data-action="cancel-batch" role="button">取消</view>
             </block>
             <block wx:else>
-              <view bindtap="tap" data-action="grid" role="button"><view class="{{grid ? 'list-icon' : 'grid-icon'}}"></view>{{grid ? '列表' : '宫格'}}</view>
-              <view bindtap="tap" data-action="sort" role="button"><text class="sort-icon">⇅</text>排序</view>
-              <view bindtap="tap" data-action="batch" role="button" class="batch"><view class="pen"></view>批量编辑</view>
+              <view bindtap="tap" data-action="grid" role="button"><fb-icon name="{{grid ? 'list' : 'tiles'}}" size="30rpx" aria-hidden="true" />{{grid ? '列表' : '宫格'}}</view>
+              <view bindtap="tap" data-action="sort" role="button"><fb-icon name="sort" size="30rpx" aria-hidden="true" />排序</view>
+              <view bindtap="tap" data-action="batch" role="button" class="batch"><fb-icon name="edit-white" size="30rpx" aria-hidden="true" />批量编辑</view>
             </block>
           </view>
         </view>

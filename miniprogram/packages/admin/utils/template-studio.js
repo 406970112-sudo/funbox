@@ -28,7 +28,7 @@ const labels = {
   browse: "浏览", privacy: "隐私", books: "笔记本", tools: "工具", adjustments: "调休", spotlight: "推荐",
   featured: "置顶日子", types: "日子类型", reminders: "提醒设置", extra: "其他设置", actions: "页面操作",
   calendar: "日历", holidays: "节假日", modes: "模式", activities: "活动",
-  tabs: "标签栏", sound: "音乐与音效",
+  tabs: "标签栏", sound: "音乐与音效", market: "幕间商店",
 };
 
 // Never invoke live controls or load personal records from the editor.
@@ -52,7 +52,8 @@ function sectionPreview(block) {
     if (typeof value === "boolean") flags.push(key + (value ? " ✓" : " ×"));
     else texts.push(value);
   }
-  const label = block.type === "result" && block.again ? "游戏结算" : labels[block.type] || block.type;
+  const label = block.type === "table" && block.turn ? "棋局"
+    : block.type === "result" && block.again ? "游戏结算" : labels[block.type] || block.type;
   return { label, texts, flags: flags.join(" · ") };
 }
 

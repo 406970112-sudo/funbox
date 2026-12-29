@@ -1,0 +1,5 @@
+<view wx:if="{{chatReady || voiceAvailable}}" class="jk-social {{room.waiting ? 'jk-chat-lobby' : ''}}">
+  <block wx:if="{{voiceAvailable}}"><include src="../../table/voice.wxml"/></block>
+  <block wx:if="{{chatReady}}"><include src="../../table/chat.wxml"/></block>
+</view>
+<view hidden="{{tplLinking}}"><fb-prop-stage wx:if="{{tplReady && chatReady}}" id="propStage" bind:stageavailable="propStageReady"/></view>

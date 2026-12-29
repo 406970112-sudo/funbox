@@ -1,0 +1,4 @@
+[{
+  "key": "game.joker", "route": "packages/joker/index", "title": "小丑牌",
+  "group": "好友对战", "feature": "joker", "positions": ["discover", "home", "recent"], "noCover": true
+}]

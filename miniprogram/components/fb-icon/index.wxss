@@ -1,0 +1,103 @@
+@import "/templates/board-icon.wxss";
+@import "./symbols.wxss";
+
+/* 图标不参与点击。布局始终由 size 决定，给阴影和旋转留出少量余量。 */
+:host {
+  display:inline-flex; position:relative; flex:none; align-items:center; justify-content:center;
+  vertical-align:middle; line-height:0; pointer-events:none;
+}
+.icon {
+  flex:none; position:relative; width:1.4em; height:1.4em; margin:-.2em;
+  overflow:hidden; pointer-events:none;
+}
+
+/* 对局图标原始字号 10px，普通、复盘、计时图的显示宽度分别是 26、36、17.68px。 */
+.icon .board-icon-art { font-size:38.46154%; }
+.icon .board-icon-play,.icon .board-icon-pause { font-size:27.77778%; }
+.icon .board-icon-timer { font-size:56.56109%; }
+.tone-timer .board-icon-timer::before {
+  content:""; position:absolute; left:3.9em; top:-.4em; width:2.6em; height:1.2em;
+  border-radius:.5em; background:var(--glaze);
+}
+.tone-clock-muted .board-icon-art { filter:grayscale(.85) opacity(.68); }
+.tone-restart-white .board-icon-restart { filter:drop-shadow(0 .3em .1em #1f40a7); }
+.tone-restart-white .board-icon-base { background:linear-gradient(#fff,#d7e7ff); }
+.tone-search .board-icon-detail { display:none; }
+.tone-edit-white .board-icon-base {
+  background:linear-gradient(#ffd7b1,#ff9567 19%,#f0faff 23%,#adc5ff 33%,#fff 34%,#d0e1ff);
+}
+
+/* 线上图只在实际使用时加载。未解码或断网时保留相同大小的键盘和双人像。 */
+.asset { position:absolute; width:1em; height:1em; top:.2em; left:.2em; }
+.keypad,.keypad::before,.keypad::after,.people,.people::before,.people::after {
+  position:absolute; content:""; box-sizing:border-box;
+}
+.keypad {
+  inset:13% 2%; border-radius:20%; background:linear-gradient(#779fff,#345be3);
+}
+.keypad::before {
+  top:22%; left:19%; width:13%; height:16%; border-radius:40%; background:white;
+  box-shadow:.235em 0 white,.47em 0 #ffdf8c;
+}
+.keypad::after { inset:58% 21% 24%; background:white; border-radius:.06em; }
+.people { inset:0; }
+.people::before {
+  top:8%; left:48%; width:36%; height:36%; border-radius:50%;
+  background:#abbcdc; box-shadow:-.32em .06em #24b599;
+}
+.people::after {
+  top:49%; left:40%; width:57%; height:37%; border-radius:65% 65% 25% 25%;
+  background:#abbcdc; box-shadow:-.36em .06em #24b599;
+}
+
+/* 6.4em 画布等比收至 1em。所有颜色和几何尺寸均在组件内定义。 */
+.canvas {
+  position:absolute; width:6.4em; height:6.4em; left:50%; top:50%; margin:-3.2em;
+  transform:scale(.15625);
+  --blue:radial-gradient(ellipse at 29% 14%,#96c5ff,#588bff 35%,#3965f7 64%,#2645ca);
+  --red:radial-gradient(ellipse at 25% 18%,#ffad90,#ff7056 34%,#ef4831 72%,#bc3828);
+  --gold:radial-gradient(ellipse at 30% 16%,#fff4ac,#ffd048 36%,#ff9a15 76%,#f87a12);
+  --green:linear-gradient(145deg,#71eed9,#23c8a4 43%,#00997d);
+  --ice:radial-gradient(ellipse at 34% 21%,#fff 23%,#f8faff 47%,#d3def2 79%,#a8b5d3);
+  --shade:inset .2em .25em .3em #fff7,inset -.1em -.3em .3em #15277340,0 .2em .2em #0f24752b;
+  --puff:inset .2em .3em .3em #fff8,inset -.1em -.3em .3em #651e1845,0 .2em .2em #6d263525;
+  --glow:inset .2em .2em .3em #ffffff76,inset -.2em -.3em .4em #24338a3d;
+  --shadow:drop-shadow(0 .2em .16em #26366c34);
+}
+.shape { position:absolute; inset:0; }
+.base,.detail,.accent,.edge,
+.shape::before,.shape::after,.base::before,.base::after,.detail::before,.detail::after,
+.accent::before,.accent::after,.edge::before,.edge::after {
+  content:""; display:block; position:absolute; box-sizing:border-box;
+}
+.tone-sort .icon-swap { transform:rotate(90deg); }
+.tone-copy-amber .icon-copy,.tone-expand-amber .icon-expand,.tone-plus-amber .icon-plus {
+  --blue:linear-gradient(135deg,#ffdd84,#ff9b25,#c06412);
+  filter:drop-shadow(0 .2em .1em #994908);
+}
+.tone-copy-amber .base { box-shadow:var(--glow),0 .2em #c87014; }
+.tone-copy-amber .detail {
+  border-color:#ffbd61; background:linear-gradient(#fff,#fff1cd); box-shadow:0 .2em #b4640c;
+}
+.tone-copy-amber .detail::before,.tone-copy-amber .detail::after {
+  background:linear-gradient(#ffbc51,#c76612);
+}
+.tone-copy-white .base { background:var(--ice); }
+.tone-plus-white .icon-plus { --blue:var(--ice); }
+.tone-play-gold .icon-play-white { --ice:var(--gold); filter:drop-shadow(0 .2em .1em #844b0e); }
+.tone-send-white .icon-send { --paper:var(--ice); --fold:#93baff; }
+.tone-send-amber .icon-send,.tone-send-gold .icon-send {
+  --paper:var(--gold); --fold:#d08119; filter:drop-shadow(0 .2em .1em #9c5f14);
+}
+.tone-send-white .base,.tone-send-white .base::after,
+.tone-send-amber .base,.tone-send-amber .base::after,
+.tone-send-gold .base,.tone-send-gold .base::after { background:var(--paper); }
+.tone-send-white .base::before,.tone-send-amber .base::before,.tone-send-gold .base::before {
+  background:var(--fold);
+}
+.tone-export-red .icon-export { --green:var(--red); --blue:var(--red); }
+.icon .board-icon-prev,.icon .board-icon-next { font-size:27.77778%; }
+.tone-next-white .board-icon-art { filter:drop-shadow(0 .2em .2em #077d6c); }
+.tone-next-white .board-icon-base,.tone-next-white .board-icon-detail {
+  background:linear-gradient(145deg,#fff,#e1fffa); box-shadow:none;
+}

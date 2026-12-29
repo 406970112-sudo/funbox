@@ -1,0 +1,5 @@
+<template name="battle-avatar">
+  <fb-asset class="{{size}}" src="{{p.presetKey}}" fallback="{{p.backupKey || 'avatars/panda.jpg'}}" mode="aspectFill">
+    <view class="face-letter">{{p.name[0] || '友'}}</view>
+  </fb-asset>
+</template>

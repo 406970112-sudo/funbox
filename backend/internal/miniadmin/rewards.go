@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS mini_points (
  CHECK ((match_id IS NULL AND game IS NULL AND (
         (day IS NOT NULL AND theme IS NULL AND delta IN (10,20,30,60)) OR
         (day IS NULL AND theme IS NOT NULL AND typeof(delta)='integer' AND delta BETWEEN -100000 AND -1))) OR
-        (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem','sichuan','sangong')))
+        (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem','sichuan','sangong','joker')))
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
 `
@@ -109,7 +109,7 @@ func migratePointsLedger(db *sql.DB) error {
 	}
 	// Rebuild the CHECK once for new games and configurable theme prices.
 	var currentSchema bool
-	if err = tx.QueryRow(`SELECT instr(sql, 'sichuan')>0 AND instr(sql, 'sangong')>0
+	if err = tx.QueryRow(`SELECT instr(sql, 'sichuan')>0 AND instr(sql, 'sangong')>0 AND instr(sql, 'joker')>0
         AND instr(sql, 'delta BETWEEN -100000 AND -1')>0
         FROM sqlite_master WHERE type='table' AND name='mini_points'`).Scan(&currentSchema); err != nil {
 		return err

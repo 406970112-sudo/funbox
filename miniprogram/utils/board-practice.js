@@ -2,6 +2,7 @@
 const key = api => api.storage + ".practice";
 const choices = {
   mode: ["friend", "ai"], level: ["easy", "medium", "hard"],
+  variant: ["dark","open","flip"],
   first: ["host", "guest", "random"], seconds: [0, 30, 60],
 };
 
@@ -19,20 +20,23 @@ const pair = a => Array.isArray(a) && a.length === 2 && a.every(validNumber);
 function readPractice(api) {
   try {
     const saved = wx.getStorageSync(key(api));
-    if (saved?.mode !== "ai" || Object.keys(options(saved)).length !== 4 ||
+    if (saved?.mode !== "ai" || Object.keys(options(saved)).length !== (saved.variant ? 5 : 4) ||
         ![0, 1].includes(saved.black) || !validNumber(saved.round) || !saved.round ||
         !validNumber(saved.used) || !pair(saved.elapsed) || !pair(saved.score) ||
-        !Array.isArray(saved.moves) || saved.moves.length > 3720 || !saved.moves.every(validNumber)) return null;
+        !Array.isArray(saved.moves) || saved.moves.length > (saved.variant ? 6000 : 3720) || !saved.moves.every(validNumber)) return null;
     return saved;
   } catch { return null; }
 }
 
 function saveProgress(api, game, now) {
   if (game?.mode !== "ai" || game.code || !api?.current()) return;
+  if (game.phase === "deploy") return;
   if (game.phase !== "playing") return wx.removeStorageSync(key(api));
   const { black, round, moves, elapsed, score } = game;
   wx.setStorageSync(key(api), {
-    ...options(game), black, round, moves: moves.slice(), elapsed: [...elapsed], score: [...score],
+    ...options(game),
+    ...(game.gameType === "junqi" ? { initial: game.frames[0].board.map(p => p && ({ side: p.side, name: p.name })) } : {}),
+    black, round, moves: moves.slice(), elapsed: [...elapsed], score: [...score],
     used: Math.max(0, now - game.startedAt), avatarSeed: game.avatarSeed,
   });
 }
@@ -43,6 +47,7 @@ function restorePractice(api, rules, name, now, defaultSeed) {
   const game = rules.localGame({ ...options(saved), name }, now);
   game.avatarSeed = validNumber(saved.avatarSeed) ? saved.avatarSeed : defaultSeed;
   game.black = saved.black;
+  if (rules.restoreStart && !rules.restoreStart(game, saved)) return null;
   // Replay only on explicit resume. Never trust a position or winner from storage.
   for (const point of saved.moves) {
     const count = game.moves.length;

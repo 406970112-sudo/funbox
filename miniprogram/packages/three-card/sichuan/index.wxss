@@ -53,11 +53,6 @@
   padding:0 18rpx;border-radius:40rpx;background:#fff;color:#5c6b82;font-size:24rpx;font-weight:650;
 }
 .sc-page .sc-music-on { color:#2455df; }
-.sc-levels { display:flex;align-items:center;gap:4rpx;height:30rpx; }
-.sc-levels>view { width:5rpx;border-radius:4rpx;height:5rpx;background:currentColor; }
-.sc-music-on .sc-levels>view { height:16rpx; }
-.sc-music-on .sc-levels>view:nth-child(2) { height:28rpx; }
-.sc-music-on .sc-levels>view:last-child { height:21rpx; }
 .sc-page .lobby-guest-rules { flex-wrap:wrap;min-height:44px;height:auto;padding:12rpx 0;gap:6rpx; }
 .sc-page .config-rule-link { min-height:38px; }
 

@@ -19,10 +19,12 @@ const paths = {
   panda: "/packages/panda/index",
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
+  junqi: "/packages/junqi/table/index",
   listening: "/packages/listening/index",
   holdem: "/packages/three-card/holdem/index",
   sichuan: "/packages/three-card/sichuan/index",
   sangong: "/packages/three-card/sangong/index",
+  joker: "/packages/three-card/joker/index",
   threeCard: "/packages/three-card/table/index",
 };
 
@@ -47,32 +49,36 @@ const TOOL_CATALOG = [
     desc: "单人出击、AI 陪练或好友组队", keywords: ["丧尸", "打僵尸", "肉鸽", "生存", "双人", "联机", "组队", "探索小镇", "击退尸潮", "AI陪练", "zombie", "roguelike"],
   },
   {
-    id: "gomoku", title: "五子棋对战", category: "fun", shortLabel: "五子棋",
+    id: "gomoku", title: "五子棋对战", category: "board", shortLabel: "五子棋",
     desc: "好友联机与人机练习", keywords: ["下棋", "棋盘", "黑白棋子", "对弈", "连五", "gomoku"],
   },
   {
-    id: "xiangqi", title: "中国象棋", category: "fun", shortLabel: "象棋",
+    id: "xiangqi", title: "中国象棋", category: "board", shortLabel: "象棋",
     desc: "好友联机与人机练习", keywords: ["下棋", "对弈", "象棋对战", "楚河汉界", "xiangqi"],
   },
   {
-    id: "listening", title: "听书", category: "fun", shortLabel: "听书",
-    desc: "小说与评书", keywords: ["听小说", "有声书", "有声小说", "主播", "书架", "相声", "评书"], icon: "illustrations/listening-entry.png",
+    id: "junqi", title: "军棋对战", category: "board", shortLabel: "军棋",
+    desc: "好友联机与人机练习", keywords: ["军旗", "陆战棋", "暗棋", "明棋", "翻棋", "下棋", "对弈", "好友对战", "排兵布阵", "junqi"],
   },
   {
-    id: "holdem", title: "德州扑克 · 好友对战", category: "fun", shortLabel: "德州扑克",
-    desc: "2～6 人联机对战", keywords: ["德州", "扑克", "好友对战", "牌局", "联机", "holdem"],
-  },
-  {
-    id: "sichuan", title: "四川麻将 · 好友对战", category: "fun", shortLabel: "四川麻将",
+    id: "sichuan", title: "四川麻将 · 好友对战", category: "board", shortLabel: "四川麻将",
     desc: "4 人联机 · 血战到底", keywords: ["川麻", "血战麻将", "定缺", "碰杠胡", "牌局", "sichuan", "mahjong"],
   },
   {
-    id: "sangong", title: "比三公 · 好友对战", category: "fun", shortLabel: "比三公",
+    id: "threeCard", title: "炸金花 · 好友对战", category: "board", shortLabel: "好友对战",
+    desc: "3～8 人联机对战", keywords: ["炸金花", "好友对战", "牌局", "联机", "扑克", "纸牌", "三张牌"],
+  },
+  {
+    id: "holdem", title: "德州扑克 · 好友对战", category: "board", shortLabel: "德州扑克",
+    desc: "2～6 人联机对战", keywords: ["德州", "扑克", "好友对战", "牌局", "联机", "holdem"],
+  },
+  {
+    id: "sangong", title: "比三公 · 好友对战", category: "board", shortLabel: "比三公",
     desc: "3～8 人联机 · 333 最大", keywords: ["三公", "三张牌", "九点坐庄", "轮流坐庄", "扑克", "牌局", "联机", "sangong", "bisangong"],
   },
   {
-    id: "threeCard", title: "炸金花 · 好友对战", category: "fun", shortLabel: "好友对战",
-    desc: "3～8 人联机对战", keywords: ["炸金花", "好友对战", "牌局", "联机", "扑克", "纸牌", "三张牌"],
+    id: "joker", title: "小丑牌", category: "board", shortLabel: "小丑牌",
+    desc: "单人闯关 · 好友同牌挑战", keywords: ["小丑", "扑克", "纸牌", "牌型", "构筑", "三幕巡演", "联机", "joker", "xiaochoupai", "xcp"],
   },
   {
     id: "holidays",
@@ -93,7 +99,7 @@ const TOOL_CATALOG = [
   {
     id: "notebook",
     title: "笔记本",
-    category: "notes",
+    category: "life",
     shortLabel: "笔记本",
     desc: "想法、清单与加密笔记",
     keywords: ["笔记", "备忘", "清单", "灵感", "加密", "记录", "待办"],
@@ -101,7 +107,7 @@ const TOOL_CATALOG = [
   {
     id: "giftLedger",
     title: "人情簿",
-    category: "notes",
+    category: "life",
     shortLabel: "人情簿",
     desc: "收礼送礼与待回礼提醒",
     keywords: ["人情", "人情往来", "随礼", "礼金", "份子钱", "红包", "婚礼", "账本", "回礼", "导出"],
@@ -115,12 +121,8 @@ const TOOL_CATALOG = [
     keywords: ["表情包", "斗图", "动图", "搜图", "配字", "改图", "加字", "藏图"],
   },
   {
-    id: "meetups",
-    title: "好友组局",
-    category: "fun",
-    shortLabel: "好友组局",
-    desc: "发起邀约、报名与候补",
-    keywords: ["组局", "约局", "报名", "候补", "聚餐", "麻将", "运动", "桌游", "活动"],
+    id: "listening", title: "听书", category: "fun", shortLabel: "听书",
+    desc: "小说与评书", keywords: ["听小说", "有声书", "有声小说", "主播", "书架", "相声", "评书"], icon: "illustrations/listening-entry.png",
   },
   {
     id: "party",
@@ -129,6 +131,14 @@ const TOOL_CATALOG = [
     shortLabel: "聚会决定器",
     desc: "摇骰子、大转盘与定庄",
     keywords: ["聚会", "骰子", "摇骰", "大转盘", "转盘", "抽签", "定庄", "买单", "吃什么", "决定"],
+  },
+  {
+    id: "meetups",
+    title: "好友组局",
+    category: "fun",
+    shortLabel: "好友组局",
+    desc: "发起邀约、报名与候补",
+    keywords: ["组局", "约局", "报名", "候补", "聚餐", "麻将", "运动", "桌游", "活动"],
   },
 ];
 

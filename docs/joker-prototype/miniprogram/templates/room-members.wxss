@@ -1,0 +1,66 @@
+/* Keep the lobby's existing tools and player count visible on narrow screens. */
+.lobby-member-head .lobby-section-title-group { flex-direction: column; gap: 2rpx; }
+.lobby-member-head .lobby-tool-pill { padding: 12rpx 14rpx; gap: 6rpx; }
+.lobby-member-head .lobby-tool-pills { gap: 8rpx; }
+.lobby-step-values { max-width: 290rpx; overflow: hidden; text-overflow: ellipsis; }
+.rm-mask {
+  position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; left: 0;
+  display: flex; align-items: flex-end; background: rgba(23,33,57,.42);
+}
+.rm-sheet {
+  box-sizing: border-box; width: 100%; max-height: 92vh; overflow-y: auto;
+  padding: 20rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: 40rpx 40rpx 0 0; background: #fff; color: var(--fb-ink);
+  text-align: left; font-size: 28rpx; font-weight: 500; line-height: 1.45;
+}
+.rm-handle { width: 72rpx; height: 8rpx; margin: 0 auto 24rpx; border-radius: 8rpx; background: #d8dfeb; }
+.rm-head, .rm-row, .rm-actions { display: flex; align-items: center; gap: 18rpx; }
+.rm-head { margin-bottom: 12rpx; }
+.rm-title { font-size: 36rpx; line-height: 1.4; font-weight: 850; color: var(--fb-ink); }
+.rm-count, .rm-host {
+  padding: 5rpx 16rpx; border-radius: 99rpx; font-size: 23rpx; font-weight: 700;
+  background: var(--fb-primary-soft); color: var(--fb-primary);
+}
+.rm-host { background: #fff2d9; color: #995308; }
+.rm-sheet button {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  margin: 0; padding: 0; line-height: 1.3; font-weight: 700; border: 0;
+}
+.rm-sheet button[disabled] { opacity: .55; }
+.rm-sheet .rm-close {
+  width: 64rpx; height: 64rpx; margin-left: auto; font-size: 39rpx; border-radius: 50%;
+  background: var(--fb-canvas); color: var(--fb-muted); font-weight: 500;
+}
+.rm-list { max-height: 56vh; }
+.rm-table-tools { display: flex; gap: 18rpx; padding: 10rpx 0; }
+.rm-table-tools button { flex: 1; }
+.rm-label { margin-top: 24rpx; font-size: 26rpx; color: var(--fb-muted); font-weight: 700; }
+.rm-row { min-height: 124rpx; border-bottom: 1rpx solid var(--fb-line); }
+.rm-row:last-child { border: 0; }
+.rm-avatar { display: block; flex: none; width: 80rpx; height: 80rpx; border-radius: 50%; overflow: hidden; }
+.rm-former { color: var(--fb-muted); background: var(--fb-canvas); box-shadow: none; }
+.rm-copy { flex: 1; min-width: 0; }
+.rm-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 29rpx; font-weight: 750; }
+.rm-sub { margin-top: 4rpx; font-size: 24rpx; color: var(--fb-muted); word-break: break-all; }
+.rm-dot { display: inline-block; width: 12rpx; height: 12rpx; border-radius: 50%; margin: 0 10rpx 3rpx 0; background: var(--fb-success); }
+.rm-wait { background: #b1bdd1; }
+.rm-sheet .rm-action, .rm-sheet .rm-transfer {
+  min-height: 66rpx; font-size: 25rpx; color: var(--fb-primary); background: transparent;
+}
+.rm-sheet .rm-action { min-width: 116rpx; padding: 0 22rpx; border-radius: 99rpx; background: var(--fb-primary-soft); }
+.rm-sheet .rm-remove, .rm-alert { background: var(--fb-danger-soft); color: var(--fb-danger); }
+.rm-warn { color: var(--fb-danger); }
+.rm-hint, .rm-alert, .rm-turn { padding: 18rpx 20rpx; font-size: 25rpx; border-radius: 18rpx; text-align: center; }
+.rm-hint { margin-top: 16rpx; background: var(--fb-canvas); color: var(--fb-muted); }
+.rm-turn { background: var(--fb-primary-soft); color: var(--fb-primary); font-weight: 700; }
+.rm-confirm { display: flex; flex-direction: column; align-items: center; padding: 26rpx 0 42rpx; color: var(--fb-muted); line-height: 1.65; text-align: center; }
+.rm-confirm .rm-title { margin: 26rpx 0 14rpx; word-break: break-all; }
+.rm-confirm .rm-avatar, .rm-confirm .lobby-gen-avatar, .rm-confirm .lobby-poker-chip, .rm-confirm .lobby-mj-tile { width: 106rpx; height: 106rpx; font-size: 42rpx; }
+.rm-actions button { flex: 1; min-height: 94rpx; font-size: 31rpx; border-radius: 24rpx; }
+.rm-cancel { background: var(--fb-canvas); color: var(--fb-ink-secondary); }
+.rm-actions .rm-submit { flex: 1.4; background: var(--fb-danger); color: #fff; }
+.rm-actions .rm-allow { background: var(--fb-primary); }
+@keyframes rm-enter { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.rm-sheet { animation: rm-enter var(--fb-sheet) ease-out; }
+.motion-reduced .rm-sheet { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rm-sheet { animation: none; } }

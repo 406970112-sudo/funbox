@@ -1,0 +1,179 @@
+<import src="/templates/joker.wxml" />
+<import src="/templates/sangong-icon.wxml" />
+<import src="/templates/sichuan-icon.wxml" />
+<template name="entry-art">
+  <view wx:if="{{item.id === 'joker'}}" class="{{size}}"><template is="joker-emblem" data="{{size:'joker-mark'}}" /></view>
+  <view wx:elif="{{item.id === 'sichuan'}}" class="{{size}}"><template is="sichuan-icon" /></view>
+  <view wx:elif="{{item.id === 'sangong'}}" class="{{size}}"><template is="sangong-icon" /></view>
+  <fb-asset wx:else class="{{size}}" src="{{item.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
+    <view class="other-mark">{{item.board ? '棋' : '♠'}}</view>
+  </fb-asset>
+</template>
+<template name="hints">
+  <view class="search-hint-row">
+    <button wx:for="{{hints}}" wx:key="*this" class="search-hint-chip" data-hint="{{item}}" bindtap="clearSearch" hover-class="fb-tap-btn">{{item}}</button>
+  </view>
+</template>
+<view class="discover-page {{selected === 0 ? 'home-page' : selected === 2 ? 'profile-page' : ''}} {{motionClass}} {{themeClass}} {{roleTheme ? 'role-skin' : ''}} {{isLulu ? 'lulu-skin' : ''}} {{roleTheme.sea ? 'sea-skin' : ''}} {{roleTheme.naruto ? 'ninja-skin' : ''}} {{festivalStyle ? 'festive' : ''}}" style="{{roleStyle || festivalStyle}}">
+  <view class="discover-hero">
+    <view class="brand-group">
+      <view class="fb-brand-lockup">
+        <fb-asset class="fb-brand-icon {{selected === 0 ? 'fb-brand-icon--lg' : ''}}" src="brand/funbox-logo.png" mode="aspectFit" fallback="" aria-hidden="true"/>
+        <text class="fb-brand">你的功能盒</text>
+      </view>
+      <picker mode="selector" range="{{themes}}" range-key="name" value="{{themeIndex}}" bindchange="theme" aria-label="切换入口主题">
+        <text class="brand-tag">{{brand || (selected === 0 ? '相聚记分 · 日常顺手' : selected === 1 ? '工具箱' : '外观主题')}}</text>
+      </picker>
+    </view>
+  </view>
+  <view wx:if="{{retryPlace}}" class="entry-unavailable" role="alert">
+    <text>小丑牌加载失败</text><button class="entry-retry" hover-class="fb-tap-btn" bindtap="retry">重新加载</button>
+  </view>
+
+  <block wx:if="{{selected === 1}}">
+    <view class="search-line">
+      <view class="discover-search fb-snow-host {{focused ? 'search-focused' : ''}}">
+        <view class="fb-snow-cap fb-snow-cap--wide-a" aria-hidden="true"/>
+        <view class="discover-search-icon" aria-hidden="true"/>
+        <input class="discover-search-input" value="{{query}}" focus="{{focused}}" maxlength="30" confirm-type="search"
+          placeholder="搜索工具名称或用途" placeholder-class="search-placeholder" bindfocus="focus" bindblur="blur" bindinput="search" aria-label="搜索实用工具"/>
+        <button wx:if="{{query}}" class="discover-search-clear" data-focus="{{true}}" bindtap="clearSearch" aria-label="清空搜索">×</button>
+      </view>
+      <button wx:if="{{query}}" class="search-cancel" bindtap="clearSearch" hover-class="fb-tap-btn">取消</button>
+      <view wx:if="{{focused && !query}}" class="hint-pop">
+        <text class="search-empty-title">按用途查找</text>
+        <template is="hints" data="{{hints}}"/>
+      </view>
+    </view>
+    <view wx:if="{{!query}}" class="recent-section fb-snow-host">
+      <view class="fb-snow-cap fb-snow-cap--wide-b" aria-hidden="true"/>
+      <view class="recent-label"><view>最近</view><view>使用</view></view>
+      <view class="recent-row">
+        <view wx:for="{{recent}}" wx:key="id" class="recent-item" data-id="{{item.id}}" data-place="recent" bindtap="openTool" hover-class="fb-tap-btn" role="button">
+          <template is="entry-art" data="{{item, size:'recent-icon'}}" />
+          <text>{{item.title}}</text>
+          <text wx:if="{{item.maintenance}}" class="recent-status">维护中</text>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{!query}}" class="pin-categories">
+      <view class="fb-spring-seg category-seg" role="tablist">
+        <view class="fb-spring-thumb category-thumb" style="transform:translateX({{category * 100}}%)"/>
+        <view wx:for="{{categories}}" wx:key="*this" class="category-seg-item {{category === index ? 'category-seg-active' : ''}}" data-index="{{index}}" aria-selected="{{category === index}}" bindtap="selectCategory" role="tab">{{item}}</view>
+      </view>
+    </view>
+    <view class="tool-group">
+      <view wx:if="{{query || category === 0}}" class="group-head">
+        <text class="group-title">{{query ? '搜索结果' : '趣味娱乐'}}</text>
+        <text wx:if="{{query}}" class="group-note">共 {{results.length}} 个工具</text>
+      </view>
+      <view wx:if="{{results.length}}" class="discover-grid">
+        <view wx:for="{{results}}" wx:key="id" class="discover-grid-slot fb-snow-host">
+          <view class="fb-snow-cap {{index % 2 === 0 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"/>
+          <view class="discover-card {{item.board ? 'gomoku-entry' : 'battle-entry'}}" data-id="{{item.id}}" data-place="discover" bindtap="openTool" hover-class="discover-card-pressed" role="button">
+            <text class="discover-title">{{item.title}}</text>
+            <view class="discover-copy"><text class="discover-desc">{{item.maintenance ? '维护中' : item.desc}}</text></view>
+            <template is="entry-art" data="{{item, size:'discover-entry-art'}}"/>
+          </view>
+        </view>
+      </view>
+      <view wx:elif="{{query}}" class="discover-empty fb-card">
+        <text class="search-empty-title">没有找到“{{query}}”相关工具</text>
+        <template is="hints" data="{{hints}}"/>
+        <button class="search-empty-reset" bindtap="clearSearch" hover-class="fb-tap-btn">返回工具列表</button>
+      </view>
+      <view wx:else class="discover-empty fb-card">该分类暂无可用工具</view>
+    </view>
+  </block>
+
+  <block wx:elif="{{selected === 0}}">
+    <view class="section-head">
+      <text class="section-title">发现更多</text>
+      <picker wx:if="{{flags.enabled && flags.guests && flags.home}}" range="{{positions}}" value="{{slot}}" bindchange="customize" aria-label="自定义小丑牌的卡片位置">
+        <view class="discover-custom-btn">自定义</view>
+      </picker>
+      <view class="discover-more" data-index="1" bindtap="switchTab" role="button">全部工具<view class="chevron"/></view>
+    </view>
+    <view class="home-layout discover-pair {{roleTheme && !roleTheme.light ? 'role-dark' : ''}}">
+      <view wx:for="{{home}}" wx:key="id" class="home-slot fb-snow-host {{index === 0 || index === 3 ? 'layout-span' : ''}}">
+        <view class="fb-snow-cap {{index === 0 || index === 3 ? 'fb-snow-cap--wide-a' : index === 1 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"/>
+        <view class="home-tile {{index === 0 || index === 3 ? 'home-strip home-battle' : 'home-half'}}" data-id="{{item.id}}" data-place="home" bindtap="openTool" hover-class="fb-tap-card" role="button">
+          <template is="entry-art" data="{{item, size:'home-art'}}"/>
+          <text wx:if="{{index === 1 || index === 2}}" class="home-name">{{item.title}} · 好友对战</text>
+          <view class="home-lines">
+            <block wx:if="{{index === 0 || index === 3}}">
+              <text class="home-name">{{item.title}} · 好友对战</text>
+              <text class="home-caption">{{item.maintenance ? '维护中' : item.desc}}</text>
+            </block>
+            <text wx:elif="{{item.maintenance}}" class="home-caption">维护中</text>
+            <block wx:else>
+              <text wx:for="{{item.lines}}" wx:for-item="line" wx:key="*this" class="home-caption">{{line}}</text>
+            </block>
+          </view>
+          <text wx:if="{{index === 0 || index === 3}}" class="home-action">进入 ›</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="account-card fb-card">
+      <view class="guest-card">
+        <view class="avatar avatar-fallback">游</view>
+        <view><text class="guest-title">游客模式</text><text class="guest-desc">本机演示 · 不同步账号数据</text></view>
+      </view>
+    </view>
+    <view class="section-head"><text class="section-title">服务与支持</text></view>
+    <view class="service-list fb-card">
+      <picker range="{{themes}}" range-key="name" value="{{themeIndex}}" bindchange="theme">
+        <view class="service-row" hover-class="fb-tap-row" role="button">
+          <text class="service-row-title">外观主题</text><text class="service-value">{{themeName}}</text><view class="chevron"/>
+        </view>
+      </picker>
+      <view class="service-row" bindtap="workbench" hover-class="fb-tap-row" role="button">
+        <text class="service-row-title">管理工作台</text><view class="chevron"/>
+      </view>
+    </view>
+  </block>
+  <view class="discover-footer"><view class="footer-dot"/><text>本地样稿 · 仅开放小丑牌</text></view>
+</view>
+<include src="/custom-tab-bar/index.wxml"/>
+<view wx:if="{{sheet}}" class="sheet-mask" catchtap="close" catchtouchmove="noop"/>
+<view wx:if="{{sheet}}" class="sheet" role="dialog">
+  <view class="sheet-head"><text>{{sheet === 'workbench' ? '管理工作台' : '入口管理'}}</text>
+    <button class="sheet-close" bindtap="close" aria-label="关闭">×</button>
+  </view>
+  <scroll-view scroll-y class="sheet-content">
+    <view class="scope-band">仅在本机生效，不会修改线上配置</view>
+    <view wx:if="{{sheet === 'workbench'}}" class="admin-panel service-row" role="button" bindtap="manage" hover-class="fb-tap-row">
+      <text class="service-row-title">入口管理</text><text class="service-value">小丑牌</text><view class="chevron"/>
+    </view>
+    <block wx:else>
+      <view class="admin-panel">
+        <view class="service-row">
+          <template is="joker-emblem" data="{{size:'admin-art'}}"/>
+          <text class="service-row-title">小丑牌</text><text class="service-value">好友对战</text>
+        </view>
+        <view class="service-row">
+          <text class="service-row-title">展示功能入口</text>
+          <switch checked="{{draft.enabled}}" data-id="enabled" bindchange="toggle" color="#2d5bff" aria-label="展示功能入口"/>
+        </view>
+        <view class="service-row"><text class="service-row-title">展示位置</text><text class="service-value">可多选</text></view>
+        <view class="admin-choices">
+          <view wx:for="{{placements}}" wx:key="id" class="admin-pill {{draft[item.id] ? 'checked' : ''}}" data-id="{{item.id}}" bindtap="toggle" role="checkbox" aria-checked="{{draft[item.id]}}">
+            <view wx:if="{{draft[item.id]}}" class="admin-tick" aria-hidden="true"/>{{item.name}}
+          </view>
+        </view>
+        <view class="service-row">
+          <text class="service-row-title">仅登录后展示</text>
+          <switch checked="{{!draft.guests}}" data-id="guests" bindchange="toggle" color="#2d5bff" aria-label="仅登录后展示"/>
+        </view>
+        <view class="service-row">
+          <text class="service-row-title">维护中</text>
+          <switch checked="{{draft.maintenance}}" data-id="maintenance" bindchange="toggle" color="#2d5bff" aria-label="维护中"/>
+        </view>
+      </view>
+      <button class="admin-save" bindtap="apply" hover-class="fb-tap-btn">保存到本机</button>
+    </block>
+  </scroll-view>
+</view>

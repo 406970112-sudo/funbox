@@ -133,19 +133,23 @@ const roomWords = [
   [148, "都到齐了", 2],
   [149, "等你开局", 24],
   [150, "没问题", 4],
+  [151, "小心地雷", 9], [152, "军旗在哪？", 8], [153, "工兵立功了", 16],
+  [154, "大胆进攻！", 4], [155, "护好司令", 22],
 ].map(([phraseId, text, sticker], index) => ({ phraseId, text, sticker, index, key: "q" + phraseId }));
 const roomIds = {
   lobby: [141,111,142,143,144,145,146,147,148,149,150],
   gomoku: [101,102,103,104,105,106,107,108,109,110,111,112],
+  junqi: [101,102,151,152,153,106,107,108,154,110,111,155],
   xiangqi: [101,102,113,114,115,106,107,108,116,110,111,117],
   zombie: [121,122,123,124,125,126,127,128,129,130,111,131],
 };
-const roomLabels = { lobby: "开局前", gomoku: "五子棋专属", xiangqi: "象棋专属", zombie: "小队配合" };
+const roomLabels = { lobby: "开局前", gomoku: "五子棋专属", xiangqi: "象棋专属", junqi: "军棋专属", zombie: "小队配合" };
 const roomPhraseIds = new Map(roomWords.map(p => [p.text + "#" + p.sticker, p.phraseId]));
-const gameOf = page => page.data.sichuan ? "sichuan" : page.data.talkGame || (page.data.holdem ? "holdem" : "three");
+const gameOf = page => page.room?.joker ? "joker" : page.data.sichuan ? "sichuan" : page.data.talkGame || (page.data.holdem ? "holdem" : "three");
 const wordSet = page => page.data.chatPulse.lobby ? "lobby" : gameOf(page);
 const validPhrase = (page, p) => !!p && (page.data.talkGame ? roomIds[wordSet(page)].includes(p.phraseId) :
-  (!p.game || p.game === gameOf(page)) && (!p.lobby || page.data.chatPulse.lobby));
+  (!p.game || p.game === gameOf(page)) && (!p.lobby || page.data.chatPulse.lobby) &&
+  !(page.room?.joker && [13,19,20,21].includes(p.phraseId)));
 const phraseAt = (page, index) => (page.data.sichuan ? sichuanWords : page.data.talkGame ? roomWords : quick)[index];
 const recentLimit = 40;
 const unique = items => Array.from(new Set(items.filter(Boolean)));
@@ -155,11 +159,11 @@ function preferences(page) {
   const account = page.api?.userId || page.api?.storage || "guest";
   const key = "funbox.tableChat.usage.v2." + account;
   if (page.chatUnsavedUsage?.key === key) return page.chatUnsavedUsage;
-  const stats = { three: [], holdem: [], sichuan: [], gomoku: [], xiangqi: [], zombie: [], faces: [], pins: {} };
+  const stats = { three: [], holdem: [], sichuan: [], joker: [], gomoku: [], xiangqi: [], junqi: [], zombie: [], faces: [], pins: {} };
   try {
     const saved = wx.getStorageSync(key);
     if (saved) {
-      for (const k of ["three", "holdem", "sichuan", "gomoku", "xiangqi", "zombie", "faces"]) {
+      for (const k of ["three", "holdem", "sichuan", "joker", "gomoku", "xiangqi", "junqi", "zombie", "faces"]) {
         if (Array.isArray(saved[k])) stats[k] = saved[k].filter(Number.isInteger).slice(-recentLimit);
       }
       if (saved.pins) stats.pins = { ...saved.pins };
@@ -227,7 +231,7 @@ function choicesFor(page, scene) {
   const hot = mahjong ? (scene === "lobby" ? [209,32,33,34,201] : [201,202,205,206,207,208,203,204]) : room ? roomIds[room] : [8, game === "three" ? 23 : 28, 19, 10, 17, 16, 1, 21, 22, 9, 12, 11];
   const words = rank(source.filter(p => validPhrase(page, p)), stats[game], "phraseId", hot, low);
   const lobby = scene === "lobby";
-  const available = mahjong ? faces.filter(p => p.sticker <= 24 && p.sticker !== 5) : room ? faces.filter(p => p.sticker < 25 && ![3,5,15,18].includes(p.sticker)) : faces;
+  const available = mahjong || game === "joker" ? faces.filter(p => p.sticker <= 24 && p.sticker !== 5) : room ? faces.filter(p => p.sticker < 25 && ![3,5,15,18].includes(p.sticker)) : faces;
   const icons = rank(available, stats.faces, "sticker", lobby ? [19,2,7,1,21,22,24,6,25,28] : [1,5,7,21,2,25,19,28,9,14]);
   const pinned = words.concat(icons).find(p => p.key === stats.pins[game]);
   const pin = pinned && { ...pinned, pinned: true };
@@ -251,7 +255,8 @@ function choicesFor(page, scene) {
 function picker(choices, tab, category) {
   if (!tab) return { chatTab: "", chatPeek: null, chatPage: 0 };
   const words = tab === "quick";
-  const cats = choices.room ? (words ? ["推荐", roomLabels[choices.room], "全部"] : [choices.faceCat, "情绪", "全部"]) : words ? ["推荐", choices.wordCat, choices.game === "sichuan" ? "川麻专属" : choices.game === "three" ? "金花专属" : "德州专属", "全部"]
+  const cats = choices.game === "joker" ? (words ? ["推荐", choices.wordCat, "全部"] : [choices.faceCat, "牌桌", "情绪", "全部"])
+    : choices.room ? (words ? ["推荐", roomLabels[choices.room], "全部"] : [choices.faceCat, "情绪", "全部"]) : words ? ["推荐", choices.wordCat, choices.game === "sichuan" ? "川麻专属" : choices.game === "three" ? "金花专属" : "德州专属", "全部"]
     : choices.game === "sichuan" ? [choices.faceCat, "牌桌", "情绪", "全部"] : [choices.faceCat, "偷鸡", "牌桌", "情绪", "全部"];
   const cat = cats.includes(category) ? category : cats[0];
   const size = words ? 6 : 10;

@@ -102,12 +102,16 @@ func (c *Client) GenerateBattle(ctx context.Context, scene, env string) ([]byte,
 		cfg.Page = "packages/three-card/sichuan/index"
 	} else if strings.HasPrefix(scene, "sg_") {
 		cfg.Page = "packages/three-card/sangong/index"
+	} else if strings.HasPrefix(scene, "jk_") {
+		cfg.Page = "packages/three-card/joker/index"
 	} else if strings.HasPrefix(scene, "th_") {
 		cfg.Page = "packages/three-card/holdem/index"
 	} else if strings.HasPrefix(scene, "gm") {
 		cfg.Page = "packages/gomoku/table/index"
 	} else if strings.HasPrefix(scene, "xq") {
 		cfg.Page = "packages/xiangqi/table/index"
+	} else if strings.HasPrefix(scene, "jq") {
+		cfg.Page = "packages/junqi/table/index"
 	}
 	switch env {
 	case "trial", "develop", "release":

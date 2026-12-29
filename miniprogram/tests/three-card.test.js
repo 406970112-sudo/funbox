@@ -1162,6 +1162,21 @@ test("结果与续局共用同一滚动区，只有主动切换明细才改变�
   assert.match(footer, /sheet === 'result' && hand.rematch[\s\S]*?data-reply="yes" data-poll="{{hand.poll.id}}"/);
 });
 
+test("退出候补和拒绝续局共用退出提示图，分别保留原来的取消与确认操作", () => {
+  const sheets = read(table + "sheets.wxml");
+  const panels = read("packages/three-card/sangong/panels.wxml");
+  for (const [source, state, cancel, confirm] of [
+    [sheets, "waitExit", "cancelWaitExit", "leaveWait"],
+    [sheets, "exitPoll", "cancelRematchExit", "confirmRematchExit"],
+    [panels, "exitPoll", "cancelRematchExit", "confirmRematchExit"],
+  ]) {
+    const dialog = source.split(`wx:if="{{${state}}}" class="rematch-mask"`)[1].split('class="rematch-mask"')[0];
+    assert.match(dialog, /<fb-icon name="leave" size="56px"/);
+    assert.ok(dialog.includes(`bindtap="${cancel}"`));
+    assert.ok(dialog.includes(`bindtap="${confirm}"`));
+  }
+});
+
 test("总结算的分享战绩栏吸底时沿用主题底色，保留底部安全区", () => {
   const styles = read(table + "index.wxss");
   const bottom = styles.match(/\.bottom\s*\{([^}]+)\}/)[1];

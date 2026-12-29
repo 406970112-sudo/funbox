@@ -72,7 +72,7 @@ test("咒术回战切换后只渲染当前立绘，保留登录、游客与混�
           const nodes = flatten(render({
             roleTheme, themePreview, isLoggedIn, active: true, entryState: "ready",
             featureEntries: { mahjong: "visible", holidays: "visible" },
-            homePinnedCards: [], quickRecords: [], recentTools: [], activeCategory: "all",
+            homePinnedCards: [], quickRecords: [], recentTools: [], activeCategory: "life",
             toolGroups: { life: { items: [{ id: "holidays" }] } },
             searchQuery: themePreview ? "" : "假",
             searchResults: [{ id: "holidays" }, { id: "notebook" }],

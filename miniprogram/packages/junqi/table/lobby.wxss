@@ -1,0 +1,47 @@
+/* The two enamel pieces are drawn entirely in WXSS and scale with the square art slot. */
+.jq-art { position:relative; width:100%; height:100%; font-size:inherit; pointer-events:none; }
+.jq-shadow {
+  position:absolute; bottom:0; left:2%; width:89%; height:24%;
+  background:radial-gradient(ellipse closest-side,rgba(50,78,152,.27),transparent); transform:rotate(-7deg);
+}
+.jq-tile {
+  position:absolute; display:flex; align-items:center; justify-content:center;
+  width:63%; height:39%; box-sizing:border-box; border-radius:.42em;
+  box-shadow:inset 0 .11em .08em #ffffff80,inset 0 -.07em .09em #0002,
+    0 .08em 0 var(--jq-rim),0 .17em 0 var(--jq-edge),0 .26em 0 var(--jq-edge),0 .38em .26em #17213942;
+}
+.jq-tile view {
+  display:flex; align-items:center; justify-content:center;
+  width:87%; height:79%; box-sizing:border-box;
+  border:.05em solid currentColor; border-radius:.26em;
+  font-weight:900; font-size:.98em; letter-spacing:.07em; padding-left:.07em;
+  text-shadow:0 .04em .02em #fff7,0 -.055em .03em var(--jq-edge);
+  box-shadow:inset 0 .05em .04em #0002;
+}
+.jq-tile-blue {
+  --jq-rim:#5883ed; --jq-edge:#284eaa;
+  left:33%; top:10%; color:#ecf7ff;
+  background:linear-gradient(153deg,#8ecbff 0%,#4e89f8 32%,#325ddf 80%,#689bff);
+  transform:rotate(14deg);
+}
+.jq-tile-red {
+  --jq-rim:#ff8463; --jq-edge:#b33728;
+  left:8%; top:43%; color:#fff3bf;
+  background:linear-gradient(153deg,#ffac80 0%,#ff6a4a 34%,#ef3e33 80%,#ff8160);
+  transform:rotate(-14deg);
+}
+.jq-star { position:absolute; color:#ffc44f; line-height:1; text-shadow:0 .08em .04em #db8b21,0 .16em .17em #e8962944; }
+.jq-star-top { top:18%; left:8%; font-size:1em; transform:rotate(-20deg); }
+.jq-star-low { bottom:12%; right:9%; font-size:.9em; transform:rotate(12deg); }
+.entry-art .jq-art { font-size:29rpx; animation:jq-deal .48s cubic-bezier(.19,.83,.33,1.31) both; }
+.entry-art .jq-star { animation:jq-gleam .64s .22s ease-out both; }
+.entry-art .jq-star-low { animation-delay:.35s; }
+@keyframes jq-deal { from { transform:translateY(10%) scale(.85); opacity:0; } to { transform:none; opacity:1; } }
+@keyframes jq-gleam { 0% { opacity:0; } 60% { transform:scale(1.22); opacity:1; } }
+.motion-reduced .jq-art,.motion-reduced .jq-star { animation:none; }
+@media (prefers-reduced-motion:reduce) { .entry-art .jq-art,.entry-art .jq-star { animation:none; } }
+
+.room-create .first-dot { background:#bc3929; }
+.jq-variant { padding-bottom:0; }
+.jq-caption { padding:10rpx 0 18rpx; color:var(--create-muted); font-size:23rpx; }
+.jq-caption + .option-row { border-top:2rpx solid var(--create-line); }

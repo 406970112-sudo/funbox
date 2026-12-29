@@ -106,7 +106,8 @@
   font-size: 27rpx;
   font-weight: 650;
 }
-.export-link .icon { width: 36rpx; height: 36rpx; }
+.export-standard, .theme-new-year .export-new-year { display: flex; }
+.export-new-year, .theme-new-year .export-standard { display: none; }
 .search-row { gap: 14rpx; }
 .search-row .search { flex: 1; min-width: 0; }
 .ledger .filter {

@@ -22,7 +22,7 @@
           <text class="accent">重新加载</text>
         </view>
         <view wx:elif="{{!books.length}}" class="state-card">
-          <nb-icon name="book" tone="primary" size="76" />
+          <fb-icon name="book" size="76rpx" />
           <text class="empty-title">{{region.emptyTitle}}</text>
           <text class="muted">{{region.emptyText}}</text>
         </view>
@@ -46,7 +46,7 @@
               <text class="book-meta">{{item.noteCount}} 篇笔记</text>
             </view>
             <view class="icon-button more-button">
-              <nb-icon name="more" size="36" />
+              <fb-icon name="more" size="36rpx" />
             </view>
           </view>
         </view>
@@ -54,7 +54,7 @@
       <block wx:elif="{{region.type === 'controls'}}">
         <view class="create-footer{{region.skin}}">
           <button class="primary new-book-button" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">
-            <nb-icon name="plus" tone="white" size="36" />
+            <fb-icon name="plus-white" size="36rpx" />
             <text>{{region.create}}</text>
           </button>
           <text class="footer-help">仅空笔记本支持删除，已有笔记可随时重命名</text>
@@ -64,7 +64,7 @@
   </block>
 
   <view wx:else class="login-card">
-    <nb-icon name="book" tone="primary" size="96" />
+    <fb-icon name="book" size="96rpx" />
     <text class="login-title">登录后管理笔记本</text>
     <text class="muted">工作、生活、灵感分开记录，找起来更轻松。</text>
     <button class="primary" hover-class="nb-tap-btn" bindtap="openLogin">微信快捷登录</button>
@@ -134,11 +134,11 @@
       <text class="menu-meta">{{selectedBook.noteCount}} 篇笔记</text>
       <view class="menu-options">
         <view class="menu-item" hover-class="nb-tap-row" bindtap="renameBook" role="button">
-          <nb-icon name="edit" size="36" />
+          <fb-icon name="edit" size="36rpx" />
           <text>重命名</text>
         </view>
         <view class="menu-item danger-text {{selectedBook.noteCount ? 'unavailable' : ''}}" hover-class="nb-tap-row" bindtap="deleteBook" role="button">
-          <nb-icon name="trash" tone="coral" size="36" />
+          <fb-icon name="trash" size="36rpx" />
           <text>{{selectedBook.noteCount ? '清空笔记后可删除' : '删除空笔记本'}}</text>
         </view>
       </view>

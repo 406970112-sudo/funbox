@@ -1,0 +1,15 @@
+<import src="./avatar.wxml" />
+<import src="./chat-art.wxml" />
+<template name="voice-icon">
+  <view class="voice-icon" aria-hidden="true">
+    <!-- 图集每格 84px，图案整体右偏 3px。听筒延伸到 x=87，第一枚喇叭从 x=89 开始裁切。 -->
+    <view wx:if="{{n === 11}}" class="voice-spinner"/>
+    <view wx:elif="{{n === 9}}" class="voice-headset"/>
+    <view wx:elif="{{n === 0}}" class="voice-hangup"/>
+    <block wx:else>
+      <view wx:if="{{n === 3 || n === 4 || n === 7 || n === 8}}" class="voice-capsule"/>
+      <view wx:else class="voice-cone"/>
+      <view wx:if="{{n === 2 || n === 4 || n === 6 || n === 8 || n === 10}}" class="voice-cut"/>
+    </block>
+  </view>
+</template>

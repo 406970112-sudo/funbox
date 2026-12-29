@@ -13,8 +13,11 @@ import (
 )
 
 func registerBattleRoutes(mux *http.ServeMux, s *Server) {
+	mux.HandleFunc("POST /api/v1/miniprogram/joker", s.withOptionalAuth(s.withAPIPipeline(s.handleBattle)))
+	mux.HandleFunc("POST /api/v1/miniprogram/joker/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
 	mux.HandleFunc("POST /api/v1/miniprogram/gomoku", s.withOptionalAuth(s.withAPIPipeline(s.handleGomoku)))
 	mux.HandleFunc("POST /api/v1/miniprogram/xiangqi", s.withOptionalAuth(s.withAPIPipeline(s.handleXiangqi)))
+	mux.HandleFunc("POST /api/v1/miniprogram/junqi", s.withOptionalAuth(s.withAPIPipeline(s.handleJunqi)))
 	mux.HandleFunc("GET /api/v1/miniprogram/game-history", s.withAuth(s.withAPIPipeline(s.handleGameHistory)))
 	mux.HandleFunc("POST /api/v1/miniprogram/holdem", s.withOptionalAuth(s.withAPIPipeline(s.handleHoldem)))
 	mux.HandleFunc("POST /api/v1/miniprogram/holdem/voice", s.withAPIPipeline(s.handleBattleVoiceHTTP))
@@ -94,7 +97,9 @@ func canFinishBattle(feature, action string) bool {
 		"move", "resign", "undo", "draw":
 		return true
 	case "respond": // Board games also use this for draws and undo requests.
-		return feature == "gomoku" || feature == "xiangqi"
+		return feature == "gomoku" || feature == "xiangqi" || feature == "junqi"
+	case "deploy":
+		return feature == "junqi"
 	case "resume":
 		return feature == "zombie"
 	}
@@ -152,6 +157,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 		game = "sichuan"
 	} else if r.URL.Path == "/api/v1/miniprogram/sangong" {
 		game = "sangong"
+	} else if r.URL.Path == "/api/v1/miniprogram/joker" {
+		game = "joker"
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	var c score.BattleCommand
@@ -165,6 +172,7 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	c.Placement = r.URL.Query().Get("placement")
 	c.Sichuan = game == "sichuan"
 	c.SangongGame = game == "sangong"
+	c.JokerGame = game == "joker"
 	actor := s.battleActor(w, r, c.Action, &c.Name, &c.AvatarURL, &c.GuestActor)
 	if actor == "" {
 		return
@@ -214,6 +222,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	// A heartbeat may also end the table when a rematch deadline passes.
 	if len(targets) > 0 && view.Hand == nil {
 		s.battleVoice.closeRoom(view.Code)
+	} else if err == nil && c.JokerGame && action == "leave" && view.Hand != nil {
+		s.battleVoice.revokeJokerSeat(view.Code, view.Me)
 	}
 	for _, target := range targets {
 		s.realtimeHub.Publish("battle:"+target, realtime.Event{Type: "battle.updated", Data: map[string]any{"roomId": view.Code, "roomVersion": view.Version}})
@@ -265,6 +275,8 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 			scene = "sc_" + scene
 		} else if c.SangongGame {
 			scene = "sg_" + scene
+		} else if c.JokerGame {
+			scene = "jk_" + scene
 		}
 		image, err := s.scoreService.BattleCode(r.Context(), scene, query.Get("envVersion"))
 		if err != nil {

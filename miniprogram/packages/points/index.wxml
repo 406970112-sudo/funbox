@@ -160,7 +160,7 @@
       <view class="prop-title">{{prop.name}}</view>
       <view class="prop-line">{{prop.line || prop.context}}</view>
       <button class="cta trial" bindtap="previewProp" disabled="{{!!showingProp}}" aria-label="试看道具效果" hover-class="fb-tap-btn">
-        <view wx:if="{{!showingProp}}" class="play-mark" aria-hidden="true"></view>
+        <fb-icon wx:if="{{!showingProp}}" name="play" size="18px" aria-hidden="true" />
         {{showingProp ? '正在试看…' : '试看效果 · 不扣积分'}}
       </button>
     </view>
@@ -181,7 +181,7 @@
     </view>
     <view class="use-guide">
       <view>在好友对局中，点对手头像选择道具</view>
-      <view class="games">炸金花 · 德州扑克 · 比三公 · 四川麻将 · 五子棋 · 中国象棋</view>
+      <view class="games">炸金花 · 德州扑克 · 比三公 · 四川麻将 · 小丑牌 · 五子棋 · 中国象棋 · 军棋</view>
     </view>
     <view class="detail-dock" wx:if="{{prop.locked}}">
       <button wx:if="{{wallet.balance < prop.unlockPrice}}" class="cta" disabled="{{busy}}" loading="{{busy}}" bindtap="earnPoints" hover-class="fb-tap-btn">{{earnLabel}}</button>

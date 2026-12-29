@@ -401,6 +401,71 @@ test("从象棋大厅直接打开游戏战绩，好友、人机和五子棋一�
   assert.equal(page.data.replay.cells[69].glyph,"炮");
 });
 
+test("军棋好友战绩按蓝方视角回放，回退时恢复暗子，未交战的棋子始终不公开", async () => {
+  accessToken = "junqi-history";
+  const page = createPage({ activeGame: "games" });
+  const start = Array(60).fill("");
+  start[25] = "b军长";
+  start[30] = start[31] = "r";
+  gameResponse = {
+    total: 1, wins: 0, losses: 1, draws: 0,
+    matches: [{ ...chess, gameType: "junqi", outcome: "loss", reason: "认输",
+      details: { variant: "dark", black: true, moves: [3025],
+        junqi: { start, reveals: [{ attacker: "r司令", defender: "b军长" }] } } }],
+  };
+  await page.loadPage(1);
+  const [match] = page.data.matches;
+  assert.deepEqual([match.gameName, match.mode, match.variantLabel, match.reason], ["军棋", "好友", "暗棋", "我方认输"]);
+  page.toggleReplay(event({ id: match.id }));
+  const area = page.data.junqiArea;
+  assert.equal(area.points.length, 60);
+  assert.equal(page.data.replay.lastFrom, 29);
+  assert.equal(page.data.replay.lastTo, 34);
+  assert.deepEqual(page.data.replay.cells[34], { side: "red", glyph: "司令", hidden: false });
+  assert.deepEqual(page.data.replay.cells[28], { side: "red", glyph: "", hidden: true });
+  page.seekReplay(event({ delta: "-1" }));
+  assert.equal(page.data.junqiArea, area);
+  assert.equal(page.data.replay.notation, "开局");
+  assert.deepEqual(page.data.replay.cells[29], { side: "red", glyph: "", hidden: true });
+  assert.deepEqual(page.data.replay.cells[34], { side: "blue", glyph: "军长", hidden: false });
+  assert.ok(!JSON.stringify(page.data.replay).includes("司令"));
+  page.seekReplay(event({ delta: "1" }));
+  assert.equal(page.data.replay.notation, "红方 · 司令吃掉军长");
+  page.toggleReplay(event({ id: match.id }));
+  assert.equal(page.data.junqiArea, null);
+});
+
+test("军棋人机翻棋战绩只按手数展示当时已翻开的棋子，缺少初盘的记录仅展示摘要", async () => {
+  const { savePractice } = require("../utils/gomoku-practice");
+  const { create, play } = require("../utils/junqi-rules");
+  accessToken = "junqi-flip";
+  const page = createPage({ activeGame: "games" });
+  const start = create("flip");
+  const first = play(start, { from: -1, to: 0 });
+  savePractice("junqi-flip-id", {
+    gameType: "junqi", variant: "flip", mode: "ai", level: "medium", phase: "result", me: 0, black: 1,
+    winner: 1, reason: "认输", members: [{ name: "我" }, { name: "小橘" }], elapsed: [1000, 1500],
+    moves: [6000, 6001], frames: [start, first, play(first, { from: -1, to: 1 })],
+  }, chess.finishedAt + 1);
+  gameResponse = {
+    total: 1, wins: 1, losses: 0, draws: 0,
+    matches: [{ ...chess, gameType: "junqi", reason: "超时", details: { variant: "open", black: false, moves: [3025] } }],
+  };
+  await page.loadPage(1);
+  const [practice, incomplete] = page.data.matches;
+  assert.deepEqual([practice.mode, practice.variantLabel, incomplete.variantLabel], ["人机 · 进阶", "翻棋", "明棋"]);
+  assert.equal(incomplete.moves.length, 0);
+  page.toggleReplay(event({ id: incomplete.id }));
+  assert.equal(page.data.replay, null);
+  page.toggleReplay(event({ id: practice.id }));
+  assert.equal(page.data.replay.cells[1].glyph, start.board[1].name);
+  page.seekReplay({ ...event({}), detail: { value: 1 } });
+  assert.equal(page.data.replay.cells[0].glyph, start.board[0].name);
+  assert.deepEqual(page.data.replay.cells[1], { side: "neutral", glyph: "", hidden: true });
+  page.seekReplay({ ...event({}), detail: { value: 0 } });
+  assert.equal(page.data.replay.cells.filter(p => p && p.hidden && p.side === "neutral").length, 50);
+});
+
 test("未登录时从象棋页查看最近牌局，模板拦截后仍保留游戏分类", () => {
   const page = createPage();
   page._tplOptions = { game: "games" };
@@ -603,4 +668,32 @@ test("积分赛归档沿用离场时剩余积分名次，隐藏金币换算和�
   assert.equal(item.statement.rows[1].amountText, "第 2 名");
   assert.equal(item.statement.rows[1].bonusText, "+2");
   assert.doesNotMatch(JSON.stringify(item), /金币/);
+});
+
+test("小丑牌从本机读取当前账号单人场，好友场使用服务端排名和积分，不重复计入", async () => {
+  accessToken = "joker-player";
+  const report = { id:"solo", finishedAt:Date.now(), mode:"标准", total:1300, best:330, won:true, act:3,
+    team:[{name:"鼓点"}], log:[], standings:[] };
+  storage.set("funbox.joker.v1.account.joker-player-id.history", [report, {...report,id:"friends",standings:[{mine:true}]}]);
+  storage.set("funbox.joker.v1.guest.history", [report]);
+  gameResponse = {total:1,wins:0,losses:1,draws:0,matches:[
+    {id:13,gameType:"joker",outcome:"loss",finishedAt:Date.now()-1000,reason:"finished",opponent:"双人巡演",durationMs:45600,
+      details:{memberId:2,pointsMatch:true,rows:[
+        {id:1,rank:1,total:1200,name:"小南",net:10},{id:2,rank:2,total:980,name:"小北",net:-10},
+      ]}},
+  ]};
+  const page = createPage({ reduceMotion:true });
+  await page.changeGame(event({game:"games"}));
+  assert.equal(page.data.total,2);
+  assert.equal(page.data.stats.rate,"50%");
+  const [solo,friend] = page.data.matches;
+  assert.equal(solo.statement.best,330);
+  assert.equal(solo.statement.team,"鼓点");
+  assert.equal(friend.amountText,"第 2 名");
+  assert.equal(friend.statement.rows.find(r=>r.mine).netText,"-10");
+  page.toggleReplay(event({id:solo.id}));
+  assert.equal(page.data.replay.id,solo.id);
+  accessToken = "joker-other";
+  await page.loadPage(1);
+  assert.equal(page.data.total,1);
 });

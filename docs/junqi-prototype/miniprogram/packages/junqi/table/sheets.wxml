@@ -1,0 +1,110 @@
+<import src="/templates/board-icon.wxml" />
+<view wx:if="{{sheet}}" class="shade {{closingSheet ? 'fb-sheet-leaving' : ''}}" catchtap="closeSheet" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop" role="dialog">
+    <view class="grip"></view>
+    <view class="sheet-head row">
+      <view wx:if="{{sheet === 'confirm'}}" class="risk-icon"><template is="board-icon" data="{{kind:'flag'}}" /></view>
+      <view class="sheet-title">{{sheet === 'confirm' ? confirmation.title : sheet === 'rules' ? tpl.sections.entry.rules : sheet === 'formation' ? '我的阵型' : sheet === 'history' ? tpl.sections.entry.history : '对局设置'}}</view>
+      <button class="close" bindtap="closeSheet" aria-label="关闭"><view>×</view></button>
+    </view>
+    <view wx:if="{{sheet === 'settings' || sheet === 'rules'}}" class="description">军棋 · {{sheet === 'rules' ? '双人陆战棋 · 红方先行' : online ? '好友对战 · 本地演示' : '人机练习'}}</view>
+    <view wx:if="{{sheet === 'history'}}" class="description">仅保存在本机，点开一局即可回放。</view>
+    <scroll-view scroll-y class="sheet-body">
+      <view wx:if="{{sheet === 'rules'}}" class="sheet-page rules">
+        <view class="legend row"><view class="dot"></view>可走<view class="ring"></view>可吃<view class="dash"></view>建议</view>
+        <view class="chapter">怎样获胜</view>
+        夺取对方军旗，或让对方无棋可走。连续 60 手没有交战或翻棋，判为和棋。
+        <view class="chapter">军衔从大到小</view>
+        <view class="rule-scale"><view>司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长</view><view>＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵</view></view>
+        <view class="chapter">交战与排雷</view>
+        大吃小，同级同归于尽。工兵可以排雷，其他军官碰雷阵亡。炸弹与对方棋子同毁，炸到军旗仍算夺旗。司令阵亡，己方军旗亮出。
+        <view class="chapter">布阵</view>
+        军旗放在底线两个大本营之一，地雷限最后两排，炸弹不能放第一排。点两枚己方棋子互换位置。行营开局留空，进入大本营后不能再移动。
+        <view class="chapter">暗棋、明棋与翻棋</view>
+        暗棋看不到对方身份，交战后存活的棋子会亮明。明棋在确认布阵后全部亮出。翻棋双方颜色预先分配，所有棋子混排，轮到你时可翻开任意一枚，或移动已翻开的己方棋子。翻棋的大本营视作普通站点。
+        <view class="chapter">公路、铁路与行营</view>
+        军旗和地雷不能动。细线公路每次走一格。黑白相间的铁路可直行多格，不能越子，工兵还可以在铁路上转弯。行营里的棋子不会被攻击。跨越山界只能走左、中、右三条铁路。
+        <view class="chapter">计时、悔棋与复盘</view>
+        每手单独计时，超时判负。人机局可用提示，好友局申请悔棋、求和及再来一局需对方同意。再来一局轮换先手，随机先手则重新抽取。棋谱可拖动、逐手查看或自动播放。
+      </view>
+      <view wx:elif="{{sheet === 'history'}}" class="sheet-page history-list">
+        <button wx:for="{{records}}" wx:key="end" class="history-line row" data-index="{{index}}" bindtap="readRecord">
+          <fb-asset class="face" src="{{item.photo}}" mode="aspectFill"><view class="face-initial">棋</view></fb-asset>
+          <view class="identity"><view>{{item.title}}</view><view class="time">{{item.date}} · {{item.ply}} 手 · {{item.duration}}</view></view>
+          <text class="outcome-small">{{item.result}}</text><view class="arrow"></view>
+        </button>
+        <view wx:if="{{!records.length}}" class="history-empty">暂无棋局，完成一局后可以在这里复盘</view>
+      </view>
+      <view wx:elif="{{sheet === 'formation'}}" class="sheet-page formation">
+        <view class="description">暗棋和明棋共用一套本机阵型，载入后还能继续调整。</view>
+        <view class="fields">
+          <button bindtap="useFormation" disabled="{{!hasFormation}}"><template is="board-icon" data="{{kind:'formation'}}" />载入阵型{{hasFormation ? '' : '（还没有保存）'}}<view class="arrow"></view></button>
+          <button bindtap="saveFormation"><template is="board-icon" data="{{kind:'edit'}}" />{{hasFormation ? '用当前布阵替换旧阵型' : '保存当前布阵'}}<view class="arrow"></view></button>
+        </view>
+      </view>
+      <view wx:elif="{{sheet === 'settings'}}" class="sheet-page settings-list">
+        <view class="fields">
+          <label>
+            <template is="board-icon" data="{{kind:'confirm'}}" />落子前先确认
+            <switch checked="{{confirm}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="confirm" bindchange="setPreference" />
+          </label>
+          <label>
+            <template is="board-icon" data="{{kind:'grid'}}" />显示坐标
+            <switch checked="{{showCoords}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="showCoords" bindchange="setPreference" />
+          </label>
+          <block wx:if="{{online && phase === 'playing'}}">
+            <label class="prop-setting">
+              <template is="board-icon" data="{{kind:'gift'}}" />接收互动道具特效
+              <switch checked="{{propPrefs.receive}}" color="#2d5bff" data-prop="receive" bindchange="propSetting" />
+            </label>
+            <label class="prop-setting">
+              <template is="board-icon" data="{{kind:'mute'}}" />本局静音
+              <switch checked="{{propMuted}}" color="#2d5bff" data-prop="muted" bindchange="propSetting" />
+            </label>
+            <label class="prop-setting">
+              <template is="board-icon" data="{{kind:'fast'}}" /><text>快捷发送（演示免积分）</text>
+              <switch checked="{{propPrefs.fast}}" color="#2d5bff" data-prop="fast" bindchange="propSetting" />
+            </label>
+            <button class="prop-setting" bindtap="editProps">
+              <template is="board-icon" data="{{kind:'edit'}}" />{{propDot != null ? '继续编辑' : '编辑常用互动'}}<view class="arrow"></view>
+            </button>
+            <view wx:if="{{propHistory.length}}" class="prop-history">本房互动<view wx:for="{{propHistory}}" wx:key="index">{{item}}</view></view>
+          </block>
+          <label>
+            <template is="board-icon" data="{{kind:'volume'}}" />落子音效
+            <switch checked="{{sound}}" color="{{roleTheme ? '#2d5bff' : accentColor}}" data-key="sound" bindchange="setPreference" />
+          </label>
+          <label>
+            <template is="board-icon" data="{{kind:'effects'}}" />交战动效
+            <switch checked="{{effects}}" color="{{accentColor}}" data-key="effects" bindchange="setPreference" />
+          </label>
+          <label>
+            <template is="board-icon" data="{{kind:'vibration'}}" />走棋振动
+            <switch checked="{{vibration}}" color="{{accentColor}}" data-key="vibration" bindchange="setPreference" />
+          </label>
+          <button data-sheet="rules" bindtap="openSheet">
+            <template is="board-icon" data="{{kind:'book'}}" />{{tpl.sections.entry.rules}}<view class="arrow"></view>
+          </button>
+        </view>
+        <view class="fields">
+          <button wx:if="{{!online}}" data-action="restart" bindtap="confirmAction">
+            <template is="board-icon" data="{{kind:'restart'}}" />重新开局<view class="arrow"></view>
+          </button>
+          <button data-action="quit" bindtap="confirmAction">
+            <template is="board-icon" data="{{kind:'home'}}" />返回大厅<view class="arrow"></view>
+          </button>
+        </view>
+      </view>
+      <view wx:elif="{{sheet === 'confirm'}}" class="sheet-page confirm-copy">
+        <block wx:if="{{confirmation.action === 'resign'}}">认输后，本局由 <text>{{players[1].name}}</text> 获胜。</block>
+        <block wx:else>{{confirmation.content}}</block>
+      </view>
+    </scroll-view>
+    <button wx:if="{{sheet === 'settings'}}" class="full risk" data-action="resign" disabled="{{busy}}" bindtap="confirmAction"><template is="board-icon" data="{{kind:'flag'}}" />认输</button>
+    <block wx:elif="{{sheet === 'confirm'}}">
+      <button class="full danger" disabled="{{busy}}" bindtap="commitAction">{{confirmation.confirmText}}</button>
+      <button class="full cancel" bindtap="closeSheet">{{phase === 'playing' ? '继续对局' : '取消'}}</button>
+    </block>
+    <button wx:else class="primary full" bindtap="closeSheet">{{sheet === 'rules' && fromSettings ? '返回设置' : '知道了'}}</button>
+  </view>
+</view>

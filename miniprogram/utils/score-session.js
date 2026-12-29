@@ -191,10 +191,13 @@ function saveRecentBattleRoom(room, gameType = "threeCard") {
 }
 
 function battleCard(room, userId, gameType = "threeCard") {
+  const deploying = gameType === "junqi" && room.phase === "deploy";
   return {
     ...(gameType === "holdem" ? { tableId: room.roomId } : {}),
+    ...(deploying ? { deploying: true } : {}),
     roomId: room.code, name: room.title || require("./battle-links").gameTitle(gameType), gameType,
-    status: room.hand || room.phase === "playing" ? "active" : "waiting", credentialKind: "battle", userId,
+    status: deploying || room.hand || room.phase === "playing" || room.joker?.phase === "playing" ? "active" : "waiting",
+    credentialKind: "battle", userId,
   };
 }
 

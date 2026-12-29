@@ -1,0 +1,7 @@
+<template name="sichuan-icon">
+  <view class="sc-mark" aria-hidden="true">
+    <fb-asset class="sc-mark-body" src="sichuan/entry.png" mode="aspectFit" fallback="">
+      <view class="sc-mark-shell">麻</view>
+    </fb-asset>
+  </view>
+</template>

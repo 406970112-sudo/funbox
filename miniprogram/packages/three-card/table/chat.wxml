@@ -16,7 +16,7 @@
     hover-class="fb-tap-btn" aria-label="{{chatQuickOpen ? '收起速发' : '速发快捷语和表情'}}" aria-expanded="{{chatQuickOpen}}">
     <view class="chat-quick-label">
       <view wx:if="{{chatQuickOpen}}" class="bar-arrow" aria-hidden="true"/>
-      <view wx:else class="chat-flash" aria-hidden="true"/>
+      <fb-icon wx:else name="fast" size="14px" aria-hidden="true" />
       <text>{{chatQuickOpen ? '收起' : '速发'}}</text>
     </view>
   </button>
@@ -72,7 +72,7 @@
       <view class="chat-typing-context" bindtap="chatHistoryTap">
         <view class="chat-typing-pulse">
           <include src="./chat-turn.wxml"/>
-          <text wx:if="{{!chatPulse.lobby && !chatPulse.myTurn}}" class="chat-typing-pot">{{sichuan ? '余牌 ' + table.remaining + ' 张' : talkGame ? (squad ? '' : '第 ' + chatPulse.handNumber + ' 手') : '底池 ' + chatPulse.pot}}</text>
+          <text wx:if="{{!chatPulse.lobby && !chatPulse.myTurn}}" class="chat-typing-pot">{{chatPulse.unit === '幕' ? '第 ' + chatPulse.handNumber + ' 幕' : sichuan ? '余牌 ' + table.remaining + ' 张' : talkGame ? (squad ? '' : '第 ' + chatPulse.handNumber + ' 手') : '底池 ' + chatPulse.pot}}</text>
           <button wx:if="{{!talkGame && chatPulse.myTurn && left !== 0}}" class="chat-pulse-btn chat-pulse-go" catchtap="dismissTableChat">回牌桌 ›</button>
           <button wx:if="{{talkGame && chatPulse.myTurn && left !== 0}}" class="chat-pulse-btn chat-pulse-go" catchtap="dismissTableChat">回棋盘 ›</button>
           <button wx:if="{{!chatPulse.lobby}}" class="chat-pulse-btn chat-glance-btn" catchtap="noop" bindtouchstart="glanceTable"
@@ -178,10 +178,10 @@
       <view class="chat-picker {{chatTab ? 'chat-expanded' : ''}}">
         <view class="chat-tabs">
           <button class="chat-tab {{chatTab === 'quick' ? 'chat-selected' : ''}}" data-tab="quick" bindtap="changeChatTab">
-            <view class="chat-flash" aria-hidden="true"/>快捷语
+            <fb-icon name="fast" size="16px" aria-hidden="true" />快捷语
           </button>
           <button class="chat-tab {{chatTab === 'stickers' ? 'chat-selected' : ''}}" data-tab="stickers" bindtap="changeChatTab">
-            <view class="chat-smile" aria-hidden="true"/>表情
+            <fb-icon name="smile" size="16px" aria-hidden="true" />表情
           </button>
           <button class="chat-autoclose" bindtap="toggleChatAutoClose" aria-role="checkbox" aria-checked="{{chatAutoClose}}">
             <view class="chat-check {{chatAutoClose ? 'chat-checked' : ''}}"><view wx:if="{{chatAutoClose}}" class="chat-tick"/></view>{{chatPulse.lobby || talkGame ? '发后收起' : '发后回桌'}}
@@ -228,7 +228,7 @@
     <view wx:if="{{!quickOnly}}" class="chat-footer {{chatKeyboard ? 'chat-footer-typing' : ''}}">
       <view class="chat-input {{chatKeyboard ? 'chat-input-active' : ''}}">
         <button bindtap="toggleChatKeyboard" aria-label="{{chatKeyboard ? '收起键盘' : '打开键盘'}}">
-          <view class="chat-keyboard-icon" aria-hidden="true"/>
+          <fb-icon name="keyboard" size="18px" aria-hidden="true" />
         </button>
         <input value="{{chatDraft}}" focus="{{chatFocus}}" maxlength="80"
           placeholder="和{{partner || '牌友'}}聊两句…" placeholder-class="chat-placeholder"

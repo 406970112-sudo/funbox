@@ -9,7 +9,7 @@ function keyFor(cue) {
 }
 
 function createBoardAudio(gameId) {
-  const chess = gameId === "xiangqi";
+  const chess = gameId === "xiangqi" || gameId === "junqi";
   const pool = new Map();
   let disposed = false;
   let request = 0;

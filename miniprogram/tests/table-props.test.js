@@ -1590,3 +1590,23 @@ test("四川麻将竖屏和原生横屏的落点一致，回钓命中发起方�
   assert.deepEqual(c.data.effects,[]);assert.equal(c.data.caption,null);
   g.table.done=true;page.updateProps(g);assert.equal(c.available(),false);
 });
+
+test("小丑牌无轮次也能互动，积分赛扣除预留 10 分，不向退赛席发送道具",async t=>{
+  const {c,page,storage,g}=mount(t);
+  await c.refresh();signedIn(c,storage,0);
+  page.route="packages/three-card/joker/index";
+  g.hand.turn=-1;
+  g.joker={phase:"playing",players:[{phase:"play"},{phase:"shop"}]};
+  g.version=1;
+  g.matchId=1;
+  g.match={players:{1:{balance:16}}};
+  page.updateProps();
+  c.open(1);
+  assert.equal(c.data.mode,"quick");
+  assert.equal(c.data.balance,6);
+  g.joker.players[1].phase="left";
+  assert.equal(c.canReceive(1),false);
+  g.joker.phase="finished";
+  page.updateProps();
+  assert.equal(c.available(),false);
+});

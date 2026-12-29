@@ -15,7 +15,7 @@
                 <button wx:if="{{tab==='records'}}" class="flex year-select" bindtap="showYears">{{year ? year + '年' : '全部年份'}}<view class="down"></view></button>
                 <view wx:else class="flex year-select">全部年份</view>
                 <button class="icon-btn" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden" hover-class="fb-tap-btn">
-                  <fb-asset class="icon privacy" src="{{hidden ? 'patterns/ledger-hide.png' : 'patterns/ledger-eye.png'}}" fallback="" aria-hidden="true">{{hidden ? '显示' : '隐藏'}}</fb-asset>
+                  <fb-icon name="{{hidden ? 'hide' : 'eye'}}" size="40rpx" />
                 </button>
               </view>
               <template is="totals" data="{{sum:totals,cover:true}}"/>
@@ -36,13 +36,16 @@
           <view class="tabs flex">
             <button class="tab {{tab==='records'?'selected':''}}" data-tab="records" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.records}}</button>
             <button class="tab {{tab==='contacts'?'selected':''}}" data-tab="contacts" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap">{{region.contacts}}</button>
-            <button wx:if="{{tab==='records'}}" class="export-link flex" aria-label="导出与备份账单" bindtap="openExport" hover-class="fb-tap-btn"><view class="icon export-icon"></view>导出</button>
+            <button wx:if="{{tab==='records'}}" class="export-link flex" aria-label="导出与备份账单" bindtap="openExport" hover-class="fb-tap-btn">
+              <view class="export-standard"><fb-icon name="export" size="36rpx" /></view>
+              <view class="export-new-year"><fb-icon name="export-red" size="36rpx" /></view>导出
+            </button>
             <text wx:else class="all-years sub">历年往来</text>
           </view>
           <view class="flex search-row">
             <template is="search" data="{{query,people:tab==='contacts'}}"/>
             <button wx:if="{{tab==='records'}}" class="filter flex {{tags.length?'on':''}}" bindtap="filter" hover-class="fb-tap-btn">
-              <view class="icon filter-icon"></view>{{region.filter}}
+              <fb-icon name="filter" size="40rpx" />{{region.filter}}
             </button>
           </view>
         </view>
@@ -81,7 +84,7 @@
             </view>
           </view>
           <view wx:if="{{!subtotal.count}}" class="fb-card list-empty{{region.skin}}">
-            <view class="icon history" aria-hidden="true"></view>
+            <view class="empty-mark" aria-hidden="true"><fb-icon name="clock" size="46rpx" /></view>
             <block wx:if="{{searching || year}}">{{region.emptyTitle}}<button class="link" bindtap="clearAll">{{region.clear}}</button></block>
             <block wx:else>{{region.emptyText}}</block>
           </view>

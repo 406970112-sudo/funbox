@@ -1,9 +1,0 @@
-.ledger .icon.search-icon { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-search.0999479537e8e2300a38ee39a9a99393ca1c6965.png"); }
-.ledger .icon.calendar { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-calendar.49fd4a4556400c58b7dfbfebfc12b52ae6c4892a.png"); }
-.ledger .icon.user { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-user.9e03fbe17f8ac2860f9c7c46be610ca1bb56ff0b.png"); }
-.ledger .icon.filter-icon { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-filter.24b1711082f667391444ea6e568add4b6dab33f9.png"); }
-.ledger .icon.note { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-note.43b08d3db4b590f42f545973adc15f87e0d47502.png"); }
-.ledger .icon.people { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-people.825f1f09a73f7077ee2095c8e3cde7ecbac708b1.png"); }
-.ledger .icon.history { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-history.d05faafc69bee8f03233a9d269adadcfdbabd0bb.png"); }
-.ledger .icon.export-icon { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-export.1659c796cc2bd8ad7094d460292f2f02bb604c8e.png"); }
-.theme-new-year .icon.export-icon { background-image: url("https://xwhub.cn/miniprogram/patterns/ledger-export-new-year.fc1bea42c4786a34f5f573a89e167ea864f61c05.png"); }

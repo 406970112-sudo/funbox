@@ -5,7 +5,7 @@ const { watchTableArt } = require("../table/art");
 const { boardAvatars } = require("../../../utils/board-avatars");
 
 const names = {
-  gomoku: "棋友", xiangqi: "棋友", zombie: "队友",
+  gomoku: "棋友", xiangqi: "棋友", junqi: "棋友", zombie: "队友",
 };
 function project(state) {
   const { game, code, epoch, me, playing, turn, step } = state;

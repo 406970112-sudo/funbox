@@ -17,7 +17,7 @@
       <view class="nav" style="top:{{geo.nav - 22}}px">
         <button class="round" bindtap="back" aria-label="返回"><view class="back" /></button>
         <button class="round" bindtap="showPanel" data-panel="sound" aria-label="{{tpl.sections.sound.title}}">
-          <view class="speaker"><view class="speaker-cone" /><view class="{{music || effects ? 'waves' : 'mute'}}" /></view>
+          <fb-icon name="{{music || effects ? 'volume' : 'mute'}}" size="22px" />
         </button>
         <text wx:if="{{pandaActive}}" class="nav-title limit">{{tpl.sections.intro.title}}</text>
       </view>
@@ -30,7 +30,7 @@
         <view wx:if="{{region.type === 'intro' && !pandaActive}}" class="dock {{region.skin}}" style="padding-bottom:{{geo.bottom + 8}}px">
           <view class="sub">
             <view class="record"><canvas wx:if="{{!separateCanvas || !sheet}}" class="art prize" type="2d" id="prize" /><text class="limit">{{region.best}}</text><text class="best">{{best}}</text></view>
-            <button class="help" bindtap="showPanel" data-panel="help"><view class="question">?</view><text class="limit">{{region.rules}}</text></button>
+            <button class="help" bindtap="showPanel" data-panel="help"><fb-icon name="book" size="18px" /><text class="limit">{{region.rules}}</text></button>
           </view>
           <button class="primary start" bindtap="start" hover-class="fb-tap-btn"><view class="triangle" /><text class="limit">{{region.start}}</text></button>
         </view>
@@ -40,11 +40,11 @@
               <view wx:for="{{[0,1,2]}}" wx:key="*this" class="heart {{item >= life ? 'empty' : ''}}"><view /></view>
             </view>
             <view class="score">
-              <text class="star {{landed ? 'rise' : ''}}">★</text>
+              <view class="star {{landed ? 'rise' : ''}}"><fb-icon name="star-gold" size="25px" /></view>
               <text class="num {{score >= 1000 ? 'small' : ''}} {{landed ? 'bump' : ''}}">{{score}}</text>分
             </view>
-            <view class="time {{seconds <= 10 ? 'urgent' : ''}}"><view class="watch"><view /></view><text class="num">{{seconds}}</text>秒</view>
-            <button class="pause" bindtap="showPanel" data-panel="pause" aria-label="{{region.pause}}"><view /></button>
+            <view class="time {{seconds <= 10 ? 'urgent' : ''}}"><fb-icon name="timer" size="20px" /><text class="num">{{seconds}}</text>秒</view>
+            <button class="pause" bindtap="showPanel" data-panel="pause" aria-label="{{region.pause}}"><fb-icon name="pause" size="32px" /></button>
           </view>
           <view wx:if="{{combo}}" class="combo {{separateCanvas ? 'steady' : ''}}" style="top:{{geo.hud + 56 * geo.zoom}}px">
             <text class="streak">{{combo}}</text><text class="limit">{{region.combo}}</text>

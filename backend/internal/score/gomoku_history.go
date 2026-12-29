@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"strings"
+
+	"my-first-expo-app/backend/internal/social"
 )
 
 // The expression index also covers timed games already in progress on upgrade.
@@ -72,7 +74,9 @@ func (r *gomokuRoom) persist(ctx context.Context, tx *sql.Tx) error {
 		} else if r.Winner == i {
 			outcome = "win"
 		}
-		details, err := json.Marshal(gomokuDetails{Black: r.Black == i, Moves: r.Moves})
+		details, err := json.Marshal(gomokuDetails{
+			Black: r.Black == i, Moves: r.Moves, Variant: r.Variant, Junqi: r.junqiView(i),
+		})
 		if err != nil {
 			return err
 		}
@@ -87,6 +91,8 @@ func (r *gomokuRoom) persist(ctx context.Context, tx *sql.Tx) error {
 }
 
 type gomokuDetails struct {
-	Black bool  `json:"black"`
-	Moves []int `json:"moves"`
+	Black   bool              `json:"black"`
+	Moves   []int             `json:"moves"`
+	Variant string            `json:"variant,omitempty"`
+	Junqi   *social.JunqiView `json:"junqi,omitempty"`
 }

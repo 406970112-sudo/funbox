@@ -15,10 +15,12 @@ const entries = {
   zombie: { group: "games", icon: "zombie/entry.png", terms: "jsdzz jiangshidazuozhan" },
   gomoku: { group: "games", icon: "points/gomoku.png", terms: "wzqdz wuziqiduizhan" },
   xiangqi: { group: "games", icon: "points/xiangqi.png", terms: "zgxq xq zhongguoxiangqi" },
+  junqi: { group: "games", icon: "", terms: "jq jqdz junqiduizhan luzhanqi" },
   "three-card": { group: "games", label: "炸金花对战", icon: "points/battle-cards.png", terms: "zjhdz zhajinhuaduizhan" },
   holdem: { group: "games", label: "德州扑克对战", icon: "points/holdem.png", terms: "德扑 dp dzpkdz dezhoupukeduizhan" },
   sichuan: { group: "games", label: "四川麻将对战", icon: "sichuan/entry.png", terms: "scmj sichuanmajiangduizhan" },
   sangong: { group: "games", label: "比三公对战", icon: "three-card/pot.png", terms: "三公 333 bsg sangong bisangongduizhan" },
+  joker: { group: "games", icon: "", terms: "小丑牌 同牌挑战 三幕巡演 xcp joker xiaochoupai" },
   mahjong: { group: "score", label: "麻将记分", icon: "illustrations/tabletop-atlas.png", terms: "mjjf majiangjifen" },
   poker: { group: "score", label: "炸金花记分", icon: "icons/poker-score.png", terms: "炸金花计分 zjhjf zhajinhuajifen" },
   general: { group: "score", label: "通用记分", icon: "illustrations/general-score.png", terms: "tyjf tongyongjifen" },
@@ -32,7 +34,7 @@ const entries = {
   panda: { group: "tools", icon: "panda/entry.png", terms: "zhuzi piaochong" },
   listening: { group: "tools", icon: "illustrations/listening-entry.png", terms: "tingshu" },
   memes: { group: "tools", icon: "illustrations/meme-entry.png", terms: "bqb biaoqingbao" },
-  "days-left": { group: "tools", icon: "patterns/ledger-calendar.png", terms: "hyjt haiyoujitian 农历生日 纪念日 倒计时 到期提醒" },
+  "days-left": { group: "tools", icon: "", terms: "hyjt haiyoujitian 农历生日 纪念日 倒计时 到期提醒" },
   "gift-ledger": { group: "tools", icon: "illustrations/gift-ledger-entry.png", terms: "rqb renqingbu" },
   holidays: { group: "tools", icon: "illustrations/holiday-entry.png", terms: "jjrdjs jiejiaridaojishi" },
   feedback: { group: "other", icon: "illustrations/feedback-entry.png", terms: "意见建议 客服 gnfk gongnengfankui" },
@@ -55,7 +57,7 @@ const filterOptions = [
 function entryView(feature) {
   const view = featureView(feature);
   const info = Object.prototype.hasOwnProperty.call(entries, feature.id) ? entries[feature.id] : {};
-  const icon = info.icon || "brand/funbox-logo.png";
+  const icon = info.icon ?? "brand/funbox-logo.png";
   const state = !view.enabled ? "closed" : view.maintenance ? "maintenance" : view.visibleCount ? "shown" : "unset";
   return {
     ...view, label: info.label || view.name, group: info.group || "other", icon,

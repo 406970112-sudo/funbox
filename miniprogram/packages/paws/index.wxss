@@ -67,8 +67,7 @@ page { overflow:hidden; background:#f5f7fa; }
 .level { width:24%; font-size:.89em; white-space:nowrap; color:#34527a; }
 .level text { color:#255feb; font-size:1.88em; margin-right:.1em; font-weight:950; }
 .funds { width:23%; font-weight:850; }
-.hud .pause { display:flex; align-items:center; justify-content:center; border-radius:50%; width:2.2em; height:2.2em; background:white; box-shadow:0 .15em .4em #dce4f4; }
-.pause view { width:.26em; height:.89em; border-radius:.13em; margin:0 .1em; background:#3057a0; }
+.hud .pause { display:flex; align-items:center; justify-content:center; border-radius:50%; width:2.2em; height:2.2em; overflow:visible; }
 .touch { position:absolute; left:0; right:0; top:8.5%; bottom:0; }
 .buffs { position:absolute; left:3%; top:4.3%; }
 .buff { height:2.18em; background:rgba(255,255,255,.94); border-radius:1.3em; box-shadow:0 .12em .4em rgba(53,73,142,.14); padding:0 .39em; margin-right:.28em; font-size:.75em; }

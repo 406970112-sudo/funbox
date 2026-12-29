@@ -1,0 +1,19 @@
+/* Built on the same entry, match, room and chat styles as Hold'em. */
+.jr-back {display:flex;align-items:center;gap:10rpx;min-height:64rpx;padding:0 14rpx 0 4rpx}
+.jr-back .create-arrow {transform:rotate(-135deg)}
+.scan-hand .jr-scan-emblem {font-size:126rpx}
+.join-stack .jr-sample {font-size:26rpx;min-height:74rpx}
+.battle .jr-face {
+  display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;
+  background:#ebf2ff;color:#2d5bff;font-size:26rpx;font-weight:700;flex:none
+}
+.jr-face text {line-height:72rpx}
+.jr-stub {width:152rpx;height:152rpx;pointer-events:none}
+.jr-ticket {width:min(460rpx,44vh);height:min(460rpx,44vh);margin:0 auto}
+.rm-sheet .jr-ticket-code {margin:0 auto;gap:18rpx;color:#2653f5;letter-spacing:3rpx;font-size:37rpx;min-height:84rpx}
+.jr-share {margin-top:24rpx}
+.mode-lobby .lobby-seat-card {animation:fb-reveal .21s ease-out both}
+.motion-reduced.mode-lobby .lobby-seat-card {animation:none}
+@media (prefers-reduced-motion:reduce) {
+  .mode-lobby .lobby-seat-card {animation:none}
+}

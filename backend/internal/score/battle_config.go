@@ -48,6 +48,9 @@ type BattleConfigNotice struct {
 }
 
 func validBattleConfig(c BattleCommand) bool {
+	if c.JokerGame {
+		return validBattleName(c.Title, 32) && c.Limit >= 2 && c.Limit <= 4
+	}
 	if c.SangongGame {
 		return validBattleName(c.Title, 12) && c.Limit >= 3 && c.Limit <= 8 && c.Cap >= 1 && c.Cap <= 9999 &&
 			c.Sangong != nil && c.Sangong.valid()

@@ -16,7 +16,7 @@ const ids = cards => cards.map(item => item.id);
 
 test("首页候选与全部对战页面一致，积分与记分入口独立", () => {
   const games = require("../utils/template-catalog").filter(row => row.group === "好友对战");
-  assert.equal(games.length, 7);
+  assert.equal(games.length, 9);
   assert.deepEqual(CARDS.filter(item => item.battle).map(item => item.featureId).sort(), games.map(item => item.feature).sort());
   for (const item of CARDS.filter(item => item.battle)) {
     const page = games.find(row => row.feature === item.featureId);
@@ -184,17 +184,45 @@ const wcc = require("node:path").join(process.env.WCC_DIR ||
   "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
   process.platform === "win32" ? "wcc.exe" : "wcc");
 
-test("首页四个卡位的台历都叠加假期首日，缺少日历数据时显示假期和休", {
-  skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
-}, () => {
+const requiresWcc = { skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc" };
+const flatten = node => node?.tag ? [node, ...node.children.flatMap(flatten)] : [];
+function compileHome() {
   const cwd = require("node:path").resolve(__dirname, "..");
   const file = "./pages/index/panel.wxml";
   const templates = fs.readdirSync(cwd + "/templates").filter(f => f.endsWith(".wxml")).map(f => "./templates/" + f);
   const runtime = { window: {}, console };
   const compiled = require("node:child_process").execFileSync(wcc, [file, ...templates], { cwd, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
   require("node:vm").runInNewContext(compiled, runtime);
-  const render = runtime.$gwx(file);
-  const flatten = node => node?.tag ? [node, ...node.children.flatMap(flatten)] : [];
+  return runtime.$gwx(file);
+}
+
+test("更多功能在横卡和半宽卡都显示品牌图和盒子兜底，编辑铅笔只在未选卡位出现", requiresWcc, () => {
+  const render = compileHome();
+  for (const slot of slots[4]) {
+    const ids = [...DEFAULT_HOME_PINNED];
+    ids[slot] = "website";
+    const homePinnedCards = resolveHomePinnedCards(ids, visible, {});
+    const layoutEditor = updateEditor(makeEditor(ids), "slot", slot);
+    const nodes = flatten(render({ entryState: "ready", featureEntries: visible, homePinnedCards, layoutEditor, customToolsOpen: true }));
+    const tile = nodes.find(n => n.attr?.["data-id"] === "website" && n.attr.bindtap === "openHomeCard");
+    const logo = flatten(tile).find(n => n.attr?.class?.includes("home-art--website"));
+    assert.equal(logo.tag, "wx-fb-asset");
+    assert.equal(logo.attr.src, "brand/funbox-logo.png");
+    assert.equal(logo.attr.mode, "aspectFit");
+    assert.equal(logo.children[0].attr.class, "home-box");
+    const cells = nodes.filter(n => n.attr?.["data-action"] === "slot");
+    assert.equal(cells.length, 4);
+    for (const cell of cells) {
+      const selected = cell.attr["data-value"] === slot;
+      const children = flatten(cell);
+      assert.equal(children.some(n => n.attr?.class === "layout-tick"), selected);
+      assert.equal(children.some(n => n.tag === "wx-fb-icon" && n.attr.name === "edit"), !selected);
+    }
+  }
+});
+
+test("首页四个卡位的台历都叠加假期首日，缺少日历数据时显示假期和休", requiresWcc, () => {
+  const render = compileHome();
   for (const slot of slots[4]) {
     const ids = [...DEFAULT_HOME_PINNED];
     [ids[slot], ids[3]] = [ids[3], ids[slot]];
@@ -263,6 +291,44 @@ test("围桌搓麻图标透明、等宽高且居中，保留袖口和桌脚的�
 
 const rgb = color => color.startsWith("#") ? color.slice(1).match(/../g).map(v => parseInt(v, 16)) : color.match(/\d+/g).map(Number);
 
+test("军棋入口、最近使用与管理页共用原生图标，每种主题的卡片底色都能区分棋子边缘", () => {
+  const { THEME_LABELS, getThemePreview } = require("../utils/theme");
+  const read = file => fs.readFileSync(require.resolve("../" + file), "utf8");
+  const style = read("templates/junqi-mark.wxss");
+  const markup = read("templates/junqi-mark.wxml");
+  assert.doesNotMatch(markup + style, /fb-asset|<image|url\(|data:/);
+  assert.match(markup, /军旗/);
+  assert.match(style, /width: 1em; height: 1em/);
+  for (const path of ["templates/home-layout", "templates/discover-entry", "pages/discover/panel", "packages/admin/features/entry-icon"]) {
+    assert.match(read(path + ".wxml"), /<import src="\/templates\/junqi-mark.wxml"[^>]*>[\s\S]*is="junqi-mark"/, path);
+  }
+  const light = style.match(/border: [\d.]+em solid (#[\da-f]{6})/)[1];
+  const dark = style.match(/--jq-bevel: (#[\da-f]{6})/)[1];
+  const luminance = color => {
+    const [r, g, b] = rgb(color).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  const lulu = read("templates/lulu-colors.wxss");
+  const gradients = ["templates/discover-entry.wxss", "pages/discover/panel.wxss", "pages/index/panel.wxss"]
+    .flatMap(file => [...read(file).matchAll(/(?:\.gomoku-entry|\.home-layout|\.home-battle|\.home-half)\s*\{([^}]+)\}/g)])
+    .flatMap(([_, css]) => css.match(/#[\da-f]{6}/gi) || []);
+  for (const id of Object.keys(THEME_LABELS)) {
+    const { effectiveTheme, themeClass, roleTheme, festivalStyle, luluTheme } = getThemePreview(id);
+    assert.equal(effectiveTheme, id);
+    const css = luluTheme ? lulu.split("." + themeClass + " {")[1].split("}")[0] : roleTheme?.style || festivalStyle;
+    const vars = Object.fromEntries([...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, key, value]) => [key, value]));
+    const colors = roleTheme ? [vars["role-card"], vars["role-tint"]]
+      : festivalStyle ? [vars["fest-mist"], vars["fest-tint"], vars["fest-rose"]]
+      : luluTheme ? [vars["fb-surface"], vars["fb-primary-soft"], vars["ll-tint"]] : gradients;
+    assert.ok(colors.length, id);
+    for (const bg of colors) {
+      const y = luminance(bg);
+      const contrast = Math.max((luminance(light) + .05) / (y + .05), (y + .05) / (luminance(dark) + .05));
+      assert.ok(contrast >= 3, id + " on " + bg);
+    }
+  }
+});
+
 test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，图片保持透明留白与等比显示", () => {
   const style = fs.readFileSync(require.resolve("../pages/index/panel.wxss"), "utf8");
   const template = fs.readFileSync(require.resolve("../templates/home-layout.wxml"), "utf8");
@@ -304,6 +370,15 @@ test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，
     let { data, width, height } = image;
     if (id === "sichuan") {
       assert.match(template, /card.id === 'sichuan'.*home-art.*is="sichuan-icon"/);
+    }
+    if (id === "website") {
+      // 品牌图本身铺满画布，以实际样式给图标四边留空。
+      const css = read("templates/home-layout.wxss");
+      const inset = Number(css.match(/\.home-art--website\s*\{[^}]*padding:\s*([.\d]+)em/)[1]);
+      const gap = Math.round(width * inset / (1 - 2 * inset));
+      const frame = new PNG({ width: width + 2 * gap, height: height + 2 * gap });
+      PNG.bitblt(image, frame, 0, 0, width, height, gap, gap);
+      ({ width, height, data } = frame);
     }
     if (id === "sangong") {
       assert.equal(icon, "three-card/pot.png");

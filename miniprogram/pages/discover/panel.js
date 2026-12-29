@@ -15,12 +15,13 @@ const { motionClass } = require("../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry, getFeatureEntriesSnapshot } = require("../../utils/feature-entries");
 const haptics = require("../../utils/haptics");
 
-const CATEGORY_ORDER = ["all", "life", "notes", "fun"];
 const GROUPS = [
-  { id: "life", title: "生活查询", tools: ["holidays", "daysLeft"] },
-  { id: "notes", title: "记录工具", tools: ["notebook", "giftLedger"] },
-  { id: "fun", title: "趣味娱乐", tools: ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "threeCard", "holdem", "sichuan", "sangong"] },
+  { id: "life", title: "生活记录" },
+  { id: "fun", title: "休闲娱乐" },
+  { id: "board", title: "棋牌对战" },
 ];
+const CATEGORY_ORDER = ["all", ...GROUPS.map(group => group.id)];
+const OVERVIEW_LABELS = { zombie: "僵尸大作战", xiangqi: "中国象棋", threeCard: "炸金花" };
 
 function sameValue(a, b) {
   if (a === b) return true;
@@ -46,16 +47,23 @@ function listed(id, entries) {
   return id === "party" ? entries[id] !== "hidden" : ["visible", "maintenance"].includes(entries[id]);
 }
 
-function buildToolGroups(entries) {
-  const groups = {};
-  for (const group of GROUPS) {
-    const items = group.tools.filter(id => listed(id, entries)).map(id => {
-      const tool = TOOL_CATALOG.find(item => item.id === id);
-      return tool && tool.icon ? tool : { id };
-    });
-    groups[group.id] = items.length ? { title: group.title, items } : false;
+// 概览和分类共用目录顺序。按实际可见入口计行，权限变化后不保留空位。
+function directoryData(entries) {
+  const toolGroups = {};
+  let overviewRows = 0;
+  let overviewGroups = 0;
+  for (const { id } of GROUPS) {
+    const items = TOOL_CATALOG.filter(tool => tool.category === id && listed(tool.id, entries))
+      .map(({ id, shortLabel, title, icon, desc }) => ({
+        id, shortLabel: OVERVIEW_LABELS[id] || shortLabel, ...(icon ? { icon, title, desc } : {}),
+      }));
+    toolGroups[id] = items.length ? { items } : false;
+    if (items.length) {
+      overviewGroups++;
+      overviewRows += Math.ceil(items.length / 4);
+    }
   }
-  return groups;
+  return { toolGroups, overviewRows, overviewGroups, pairedDates: listed("daysLeft", entries) };
 }
 
 function buildInitialDiscoverData() {
@@ -75,7 +83,10 @@ function buildInitialDiscoverData() {
     recentTools: [],
     featureEntries: {},
     recentFeatureEntries: {},
-    toolGroups: { life: false, notes: false, fun: false },
+    groups: GROUPS,
+    toolGroups: {},
+    overviewRows: 0,
+    overviewGroups: 0,
   };
 }
 
@@ -103,7 +114,7 @@ Component({
 
     renderThemePreview() {
       const { entries, entryState } = getFeatureEntriesSnapshot("discover");
-      patchData(this, { featureEntries: entries, pairedDates: listed("daysLeft", entries), toolGroups: buildToolGroups(entries), entryState, motionClass: motionClass() });
+      patchData(this, { featureEntries: entries, ...directoryData(entries), entryState, motionClass: motionClass() });
       this.syncRecentTools(getFeatureEntriesSnapshot("recent").entries);
     },
 
@@ -146,7 +157,7 @@ Component({
             ? (typeof searchTools === "function" ? searchTools(this.data.searchQuery, featureEntries) : [])
             : [];
           const searchHints = (QUICK_SEARCH_HINTS || []).filter(hint => searchTools(hint, featureEntries).length);
-          patchData(this, { featureEntries, pairedDates: listed("daysLeft", featureEntries), toolGroups: buildToolGroups(featureEntries), entryState, searchResults, searchHints });
+          patchData(this, { featureEntries, ...directoryData(featureEntries), entryState, searchResults, searchHints });
         }, { tab: true }),
         watchFeatureEntries("recent", entries => this.syncRecentTools(entries), { tab: true }),
       ];
@@ -167,7 +178,7 @@ Component({
       this.stopFeatureEntries();
       patchData(this, {
         featureEntries: {}, recentFeatureEntries: {}, recentTools: [], searchResults: [], searchHints: [],
-        toolGroups: { life: false, notes: false, fun: false }, entryState: "loading",
+        toolGroups: {}, overviewRows: 0, overviewGroups: 0, pairedDates: false, entryState: "loading",
       });
     },
 
@@ -274,10 +285,12 @@ Component({
     openZombie() { this.openTool("zombie"); },
     openGomoku() { this.openTool("gomoku"); },
     openXiangqi() { this.openTool("xiangqi"); },
+    openJunqi() { this.openTool("junqi"); },
     openBattle() { this.openTool("threeCard"); },
     openHoldem() { this.openTool("holdem"); },
     openSichuan() { this.openTool("sichuan"); },
     openSangong() { this.openTool("sangong"); },
+    openJoker() { this.openTool("joker"); },
     openMeetups() { this.openTool("meetups"); },
 
     openParty() { this.openTool("party"); },

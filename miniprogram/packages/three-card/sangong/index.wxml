@@ -65,7 +65,7 @@
                 <image wx:if="{{avatarUrl}}" class="create-face" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
               </view>
               <text class="create-text {{draft.name ? '' : 'create-placeholder'}}">{{draft.name || '填写昵称'}}</text>
-              <view class="create-pen" aria-hidden="true"/>
+              <fb-icon name="edit" size="28rpx" aria-hidden="true" />
             </view>
           </button>
           <view class="create-heading">人数上限</view>
@@ -112,13 +112,13 @@
             <text class="scan-title">扫码加入房间</text>
             <text class="scan-desc">对准房主出示的房间二维码</text>
             <button class="primary-button scan-button" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" bindtap="scan" disabled="{{busy}}">
-              <view class="button-scan-icon sg-scanmark" aria-hidden="true"><view/><view/><view/><view/><text/></view>{{region.scan}}
+              <fb-icon class="button-scan-icon" name="scan" size="44rpx" aria-hidden="true" />{{region.scan}}
             </button>
             <text class="scan-help">{{signedIn ? '扫码后使用账号昵称入座' : '首次扫码加入需填写昵称'}}</text>
           </view>
           <view wx:if="{{error && !sheet}}" class="error-banner scan-error" role="alert">{{error}}</view>
           <button class="manual-entry" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120" data-sheet="manual" bindtap="open" disabled="{{busy}}">
-            <view class="keyboard-icon sg-keyboard" aria-hidden="true"><view/><view/><view/></view>
+            <fb-icon class="keyboard-icon" name="keyboard" size="44rpx" aria-hidden="true" />
             <text>{{region.manual}}</text><text class="manual-arrow" aria-hidden="true">›</text>
           </button>
           <view class="join-bottom-note">
@@ -138,11 +138,11 @@
           <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 取消准备' : '准备好了'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">
             <button class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" bindtap="goHome">
-              <view class="lobby-icon lobby-icon-home" aria-hidden="true"/>返回首页
+              <fb-icon name="home" size="28rpx" aria-hidden="true" />返回首页
             </button>
             <view class="lobby-rail-sep" aria-hidden="true"/>
             <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" disabled="{{busy}}" data-action="leave" bindtap="danger">
-              <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"/>离开房间
+              <fb-icon name="cancel" size="28rpx" aria-hidden="true" />离开房间
             </button>
           </view>
         </block>
@@ -156,7 +156,7 @@
             <view class="bar-prices"><view>{{match ? "积分赛" : bankName}}</view><view>{{region.cap}}<text>{{cap}}</text></view></view>
           </view>
         </view>
-        <button class="bar-scores" data-sheet="scores" bindtap="open"><view><view class="chart-mark"/><text>{{region.records}}</text></view></button>
+        <button class="bar-scores" data-sheet="scores" bindtap="open"><view><view class="chart-mark" aria-hidden="true"><fb-icon name="chart" size="26rpx" /></view><text>{{region.records}}</text></view></button>
         <button class="bar-more" bindtap="toggleMore">{{region.more}}<view class="bar-arrow {{moreOpen ? 'expanded' : ''}}"/></button>
         <block wx:if="{{moreOpen}}">
           <view class="bar-dismiss" catchtap="toggleMore"/>

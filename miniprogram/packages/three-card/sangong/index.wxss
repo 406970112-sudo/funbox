@@ -177,10 +177,6 @@
 .sg-scanmark>view:nth-child(4){bottom:6%;left:6%;transform:rotate(270deg)}
 .sg-scanmark>text{position:absolute;left:20%;top:45%;width:60%;height:10%;background:currentColor;border-radius:1em}
 .battle .manual-entry{color:#233352;display:flex;align-items:center;justify-content:flex-start;gap:20rpx;min-height:106rpx;border:1rpx solid #e7edf6;padding:22rpx 28rpx;box-shadow:0 6rpx 20rpx #27497806}
-.battle .sg-keyboard{position:relative;box-sizing:border-box;border:.082em solid currentColor;width:1em;height:.78em;display:block;font-size:44rpx;border-radius:.17em;flex:none;color:#6b7d9c}
-.sg-keyboard>view{position:absolute;width:.1em;height:.1em;top:12%;left:calc(50% - .05em);border-radius:50%;background:currentColor;box-shadow:-.225em 0 currentColor,.225em 0 currentColor}
-.sg-keyboard>view:nth-child(2){top:40%}
-.sg-keyboard>view:last-child{width:48%;left:26%;height:.068em;border-radius:.08em;top:72%;box-shadow:none}
 .battle .join-bottom-note{margin-top:0;padding:12rpx 16rpx 28rpx}
 .battle .join-bottom-note .invite-tip{font-size:23rpx;line-height:1.5;color:#74849d}
 .battle .join-bottom-note .join-footer{margin:0}

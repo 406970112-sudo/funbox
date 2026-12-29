@@ -40,7 +40,7 @@ func (s *Server) claimVoiceGuide(w http.ResponseWriter, r *http.Request, actor, 
 func (s *Server) issueBattleVoice(w http.ResponseWriter, r *http.Request, actor, code string, epoch int64, role roles.Role) {
 	seat, err := s.scoreService.BattleVoiceSeat(r.Context(), actor, code)
 	if err == nil && (seat.Epoch != epoch || seat.Sichuan != (r.URL.Path == "/api/v1/miniprogram/sichuan") ||
-		seat.Sangong != (r.URL.Path == "/api/v1/miniprogram/sangong")) {
+		seat.Sangong != (r.URL.Path == "/api/v1/miniprogram/sangong") || seat.Joker != (r.URL.Path == "/api/v1/miniprogram/joker")) {
 		err = score.ErrForbidden
 	}
 	if err != nil {
@@ -81,6 +81,9 @@ func (s *Server) voiceAllowed(ctx context.Context, g voiceGrant) bool {
 	}
 	if g.Seat.Sangong {
 		feature = "sangong"
+	}
+	if g.Seat.Joker {
+		feature = "joker"
 	}
 	if g.Game != "" {
 		feature = g.Game
@@ -194,12 +197,26 @@ func (h *battleVoiceHub) detach(p *voicePeer, code int) {
 func (h *battleVoiceHub) leave(p *voicePeer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.removeLocked(p, websocket.CloseNormalClosure)
+}
+
+// A forfeiting player stays in the score table for settlement. Revoke just
+// their live transport without interrupting the other players' conversation.
+func (h *battleVoiceHub) revokeJokerSeat(code string, seat int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if p := h.rooms[code][seat]; p != nil && p.grant.Seat.Joker {
+		h.removeLocked(p, 4002)
+	}
+}
+
+func (h *battleVoiceHub) removeLocked(p *voicePeer, reason int) {
 	room := h.rooms[p.grant.Code]
 	if room[p.Seat] != p {
 		return
 	}
 	delete(room, p.Seat)
-	h.detach(p, websocket.CloseNormalClosure)
+	h.detach(p, reason)
 	if len(room) == 0 {
 		delete(h.rooms, p.grant.Code)
 	} else {

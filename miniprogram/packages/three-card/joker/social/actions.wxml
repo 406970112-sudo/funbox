@@ -1,0 +1,18 @@
+<import src="../../table/chat-art.wxml"/>
+<import src="../../table/fragments.wxml"/>
+<button wx:if="{{voiceAvailable}}" class="jk-voice-btn {{voice.joined ? 'voice-joined' : ''}} {{voice.mic ? 'voice-on' : ''}}"
+  bindtap="voiceMain" bindlongpress="voiceManage" hover-class="fb-tap-btn"
+  aria-label="{{voice.connecting ? '取消连接' : voice.joined ? voice.micButton.label + '，点击' + voice.micButton.action + '，长按管理语音' : '加入语音，默认只听'}}">
+  <view wx:if="{{art.tools && !voice.connecting}}" class="voice-art">
+    <image mode="scaleToFill" src="{{art.tools}}" data-src="{{art.tools}}" binderror="voiceArtError"/>
+  </view>
+  <template wx:else is="voice-icon" data="{{art,n:voice.connecting ? 11 : voice.joined ? 7 : 9}}"/>
+  <view wx:if="{{voice.joined && !voice.mic}}" class="voice-mic-slash" aria-hidden="true"/>
+  <text wx:if="{{voice.count}}" class="voice-count">{{voice.count}}</text>
+</button>
+<button wx:if="{{chatReady}}" class="jk-chat-btn" bindtap="openTableChat" bindlongpress="openChatQuickDock" hover-class="fb-tap-btn"
+  aria-label="牌桌聊天，{{chatUnread}} 条未读{{chatCanSend ? '，有草稿' : ''}}，长按速发">
+  <template is="chat-art" data="{{art}}"/><text>聊天</text>
+  <text wx:if="{{chatUnread}}" class="chat-badge">{{chatUnread}}</text>
+  <text wx:elif="{{chatCanSend}}" class="chat-badge chat-saved">草稿</text>
+</button>

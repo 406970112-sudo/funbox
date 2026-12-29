@@ -57,7 +57,7 @@
               <view class="image-remove" bindtap="removeImage">×</view>
             </view>
             <view wx:else class="image-picker" hover-class="fb-tap-card" bindtap="chooseImage">
-              <text class="image-plus">＋</text>
+              <fb-icon name="photo" size="46rpx" aria-hidden="true" />
               <text class="image-picker-title">{{region.choose}}</text>
               <text class="image-picker-note">JPG、PNG 或 WebP，最大 5 MB</text>
             </view>

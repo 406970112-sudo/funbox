@@ -1,0 +1,47 @@
+/* All proportions follow the owning slot so the same mark works at 28 and 96 px. */
+.jk-emblem,.jk-art {position:relative;width:1em;height:1em;line-height:1;flex:none;pointer-events:none;font-family:Arial,sans-serif}
+.jk-art {--a:#ff514c;--b:#3260f1;--hi:#ffbd33;--dark:#192d59;--hair:#ff8d2e}
+.jk-echo {--a:#8853f7;--b:#1ec7c6;--hi:#ffdd6d;--hair:#6938bb}
+.jk-lantern {--a:#f3443d;--b:#fe9c26;--hair:#a32b48}
+.jk-magpie {--a:#1e6edc;--b:#142956;--hair:#415378}
+.jk-rocket {--a:#ff743d;--b:#0995cd;--hair:#de433c}
+.jk-flower {--a:#ff5795;--b:#14ad83;--hi:#ffdd71;--hair:#dd437b}
+.jk-moon {--a:#3747b4;--b:#904fde;--hair:#383381}
+.jk-crown {--a:#f7a522;--b:#f0364b;--hair:#854826}
+.jk-wing,.jk-badge,.jk-emblem .jk-art,.jk-bow,.jk-ribbon,.jk-lock,.jk-face,.jk-eye,.jk-cheek,
+.jk-smile,.jk-nose,.jk-cap,.jk-flap,.jk-spire,.jk-brim,.jk-bell {position:absolute;box-sizing:border-box}
+.jk-art .jk-lock {width:26%;height:27%;border-radius:46% 50%;top:47%;background:var(--hair);box-shadow:inset 0 -.046em #62203125}
+.jk-lock-a {left:9%;transform:rotate(-24deg)}
+.jk-lock-b {right:9%;transform:rotate(24deg)}
+.jk-face {width:62%;height:55%;top:33%;left:19%;border-radius:44% 44% 50% 50%;background:radial-gradient(ellipse at 47% 42%,white 20%,#fff8e2 62%,#ffcd98);box-shadow:0 .026em .035em #37172d38,inset 0 -.03em #ffc391}
+.jk-eye {width:10%;height:20%;top:33%;border-radius:80%;background:var(--dark)}
+.jk-eye-l {left:23%}
+.jk-eye-r {right:23%}
+.jk-echo .jk-eye-r,.jk-moon .jk-eye,.jk-flower .jk-eye,.jk-crown .jk-eye-l {height:15%;top:37%;border-top:.038em solid var(--dark);background:none}
+.jk-cheek {width:15%;height:10%;top:53%;border-radius:60%;background:#ffa196}
+.jk-left {left:10%}
+.jk-right {right:10%}
+.jk-nose {width:24%;height:27%;top:43%;left:38%;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff9 4%,#ff6655 21%,#e22b3a 72%);box-shadow:0 .012em .02em #99292c44}
+.jk-smile {left:31%;top:56%;width:38%;height:26%;border-radius:0 0 .14em .14em;background:radial-gradient(ellipse at 54% 110%,#ff777f 35%,transparent 38%),var(--dark)}
+.jk-bow {left:27%;width:46%;top:78%;height:21%}
+.jk-ribbon {width:48%;height:94%;background:var(--a);border-radius:50% 80% 50% 70%;transform:rotate(-19deg);box-shadow:inset 0 -.036em #1c155526}
+.jk-ribbon+.jk-ribbon {right:0;background:var(--b);transform:scaleX(-1) rotate(-19deg)}
+.jk-bow .jk-ribbon:last-child {width:34%;height:72%;background:var(--hi);left:33%;top:22%;border-radius:50%}
+.jk-cap {width:100%;height:100%;transform:rotate(-5deg);transform-origin:50% 40%}
+.jk-flap {width:39%;height:29%;top:15%;border-radius:90% 70% 5% 10%;background:linear-gradient(155deg,#ffffff8c,transparent 43%),var(--a);clip-path:polygon(0 100%,0 0,100% 0,100% 100%,58% 100%,35% 71%,20% 71%)}
+.jk-flap-l {left:5%;transform:rotate(-9deg)}
+.jk-flap-r {right:5%;transform:scaleX(-1) rotate(-9deg);background-color:var(--b)}
+.jk-spire {left:32%;top:6%;height:36%;width:36%;background:linear-gradient(120deg,#fff6,transparent 50%),linear-gradient(95deg,var(--b) 49%,var(--a) 51%);border-radius:78% 16% 10% 10%;transform:skew(10deg) rotate(-5deg)}
+.jk-brim {top:36%;width:67%;left:16.5%;height:11%;background:repeating-linear-gradient(120deg,#fff1a3 0 10%,var(--hi) 10% 20%);border-radius:50% 50% 28% 28%;box-shadow:0 .018em .02em #89301d35}
+.jk-bell {width:14%;height:14%;border-radius:50%;background:radial-gradient(circle at 35% 25%,#fffbe3,#ffdc4a 33%,#ff951c 80%);box-shadow:0 .014em .016em #92460f42}
+.jk-bell-l {left:0;top:38%}
+.jk-bell-r {right:0;top:38%}
+.jk-bell-t {top:0;left:55%}
+.jk-token {position:absolute;left:34%;top:15%;width:32%;font-size:.21em;color:#fff6c4;text-shadow:0 1px 1px #472b6238;text-align:center;font-weight:bold}
+.jk-wing {top:8%;width:47%;height:69%;padding:6%;border-radius:14%;background:linear-gradient(145deg,#fff,#fff6ea);box-shadow:0 .14em .3em #1e326845,inset 0 0 0 1px #c8d7ff;font-size:.21em;font-weight:900}
+.jk-suit {display:block}
+.jk-wing-a {left:10%;transform:rotate(-19deg);color:#e34248}
+.jk-wing-b {right:10%;transform:rotate(19deg);color:#17305c;text-align:right}
+.jk-badge {top:18%;left:10%;font-size:.8em;filter:drop-shadow(0 .035em .03em #15367e4d)}
+.jk-glint {position:absolute;right:0;top:68%;font-size:.24em;color:#ffb32f}
+.jk-glint-2 {left:4%;top:4%;right:auto;font-size:.17em}

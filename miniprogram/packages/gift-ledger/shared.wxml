@@ -16,7 +16,7 @@
 </template>
 <template name="search">
   <view class="search flex">
-    <view class="icon search-icon"></view>
+    <fb-icon name="search" size="40rpx" />
     <input class="grow" value="{{query}}" placeholder="{{searchHint || (people ? '搜索姓名、关系或备注' : '搜索姓名、事由或备注')}}" placeholder-class="search-placeholder" bindinput="search" confirm-type="search" maxlength="100" />
     <button wx:if="{{query}}" class="icon-btn" aria-label="清空搜索" bindtap="resetSearch"><fb-asset class="icon close" src="patterns/ledger-close.png" fallback="" aria-hidden="true">×</fb-asset></button>
   </view>
@@ -43,7 +43,7 @@
     </view>
   </view>
   <view wx:else class="fb-card list-empty">
-    <view class="icon people" aria-hidden="true"></view>
+    <view class="empty-mark" aria-hidden="true"><fb-icon name="users" size="46rpx" /></view>
     {{query || contactFilter ? (emptyText || '没有符合条件的联系人') : (emptyTitle || '还没有联系人，可以先新建一位')}}
     <button wx:if="{{!select && (query || contactFilter)}}" class="link" bindtap="clearAll">查看全部联系人</button>
   </view>

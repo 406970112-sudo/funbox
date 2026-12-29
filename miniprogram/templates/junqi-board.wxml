@@ -1,0 +1,38 @@
+<template name="junqi-board">
+<view class="viewport jq-board {{liveReview || phase === 'result' ? 'reading' : ''}}" style="{{area.style}}">
+  <view class="maple">
+    <fb-asset class="wood" src="gomoku/maple.jpg" mode="aspectFill" fallback="" aria-hidden="true" />
+    <view class="inlay"></view>
+    <view class="land">
+      <view wx:for="{{area.paths}}" wx:key="index" class="road {{item.rail ? 'rail' : ''}}" style="{{item.style}}"></view>
+      <view wx:for="{{[1,3]}}" wx:key="*this" class="pass" style="left:{{item * 20 + 10}}%">
+        <view class="cloud mist-a"></view><view class="cloud mist-b"></view>
+        <view class="peak far"></view><view class="peak near"></view><view class="peak front"></view>
+        <view class="ground"></view>
+      </view>
+      <view wx:for="{{area.points}}" wx:key="i" wx:for-item="spot"
+        id="place-{{spot.i}}" data-point="{{spot.i}}" bindtap="tapCell" hover-class="pressed-cell" hover-start-time="0" hover-stay-time="70"
+        class="square {{animTo === spot.i ? 'moving' : ''}} {{selected === spot.i ? 'picked' : ''}} {{marks[spot.i] || ''}} {{lastTo === spot.i ? 'arrived' : ''}} {{lastFrom === spot.i ? 'departed' : ''}} {{hintTo === spot.i ? 'recommended' : ''}} {{spot.hq && variant !== 'flip' ? 'base' : ''}} {{invalidPoint === spot.i ? 'wrong' : ''}}"
+        style="{{spot.style}}" role="{{phase === 'result' || liveReview ? 'img' : 'button'}}" aria-label="{{spot.label}} {{cells[spot.i] ? (cells[spot.i].hidden ? '暗子' : (cells[spot.i].side === 'red' ? '红方' : '蓝方') + cells[spot.i].glyph) : spot.camp ? '行营' : '空位'}}{{marks[spot.i] ? '，可选' : ''}}">
+        <text wx:if="{{showCoords && spot.col}}" class="coordinate file">{{spot.col}}</text>
+        <text wx:if="{{showCoords && spot.row}}" class="coordinate rank">{{spot.row}}</text>
+        <view wx:if="{{spot.camp}}" class="camp-ring"><text>营</text></view>
+        <view wx:else class="station"><text wx:if="{{spot.hq && variant !== 'flip'}}">本营</text></view>
+        <view wx:if="{{cells[spot.i]}}" class="tile {{cells[spot.i].side}} {{cells[spot.i].hidden ? 'reverse' : ''}} {{animTo === spot.i ? effect : ''}} {{cells[spot.i].glyph === '军旗' ? 'banner' : ''}}"
+          style="{{animTo === spot.i ? slideStyle : ''}}">
+          <view class="bead"></view>
+          <view wx:if="{{cells[spot.i].hidden}}" class="insignia"><view></view><text>★</text><view></view></view>
+          <text wx:else class="glyph">{{cells[spot.i].glyph}}</text>
+        </view>
+        <view wx:if="{{lastTo === spot.i || marks[spot.i] === 'attack' || hintTo === spot.i}}" class="sight"></view>
+        <view wx:if="{{marks[spot.i] === 'walk' || lastFrom === spot.i}}" class="point"></view>
+        <view wx:if="{{impact === spot.i}}" class="impact">
+          <view class="wave"></view>
+          <view wx:for="{{sparks}}" wx:key="*this" class="ember" style="{{item}}"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{flash}}" class="combat" role="alert"><view class="medal">★</view>{{flash}}</view>
+</view>
+</template>

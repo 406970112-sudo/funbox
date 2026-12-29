@@ -13,6 +13,12 @@ function sessionState(page, key) {
   }
   if (!key.startsWith("game.") || (page.api?.current && !page.api.current())) return;
   const { mode, phase, scene } = page.data;
+  if (key === "game.joker") {
+    // Single-player and room games both stay active between acts and through settlement.
+    if (mode === "table" || mode === "shop" || mode === "final") return "playing";
+    if (mode === "room" && page.data.room?.waiting) return "waiting";
+    return;
+  }
   if (key === "game.zombie") {
     if (scene === "play" || scene === "result") return "playing";
     if (scene === "party" && page.room) return "waiting";
@@ -21,8 +27,8 @@ function sessionState(page, key) {
   if (key === "game.fishing" && page.data.fishingActive === true) return "playing";
   if (key === "game.paws" && page.data.pawsActive === true) return "playing";
   if (key === "game.panda" && page.data.pandaActive === true) return "playing";
-  if (key === "game.gomoku" || key === "game.xiangqi") {
-    if (phase === "playing" || phase === "result") return "playing";
+  if (key === "game.gomoku" || key === "game.xiangqi" || key === "game.junqi") {
+    if (phase === "playing" || phase === "result" || (key === "game.junqi" && phase === "deploy")) return "playing";
     if (phase === "waiting" && page.game?.code) return "waiting";
     return;
   }

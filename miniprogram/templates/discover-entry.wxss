@@ -1,6 +1,8 @@
 @import "/templates/sichuan-icon.wxss";
 @import "./entry-state.wxss";
 @import "./sangong-icon.wxss";
+@import "./joker.wxss";
+@import "./junqi-mark.wxss";
 @import "./zombie-placeholder.wxss";
 
 .home-page, .discover-page {
@@ -135,9 +137,10 @@
 .role-skin .battle-entry .discover-desc,.role-skin .battle-entry .meetup-caption {color:var(--role-muted)}
 .battle-entry .discover-title { grid-column: 1 / -1; font-size: 29rpx; }
 .battle-entry .discover-entry-art { grid-row: 2; width: 72rpx; height: 72rpx; }
-.battle-entry .sg-mark, .battle-entry .sc-mark { font-size: 72rpx; }
+.battle-entry .sg-mark, .battle-entry .sc-mark, .battle-entry .jk-emblem { font-size: 72rpx; }
 
-/* Gomoku and Xiangqi share the same card and illustration size. */
+/* 棋类入口沿用相同卡片和插图尺寸。 */
+.junqi-entry .jq-mark { font-size:104rpx; }
 .gomoku-entry {background:linear-gradient(130deg,#fff7e9,#ffe7c3)}
 .gomoku-entry .discover-desc {color:#79532d}
 .fishing-entry { background: linear-gradient(114deg,#e7f8ff,#cfeff5); }

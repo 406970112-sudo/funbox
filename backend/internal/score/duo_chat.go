@@ -36,6 +36,8 @@ var duoPhrases = map[int]struct {
 	141: {"all", "可以开啦", 6}, 142: {"all", "开局后开麦", 9}, 143: {"all", "我准备好了", 4},
 	144: {"all", "收到", 6}, 145: {"all", "马上回来", 22}, 146: {"all", "来啦", 1},
 	147: {"all", "欢迎加入", 7}, 148: {"all", "都到齐了", 2}, 149: {"all", "等你开局", 24}, 150: {"all", "没问题", 4},
+	151: {"junqi", "小心地雷", 9}, 152: {"junqi", "军旗在哪？", 8}, 153: {"junqi", "工兵立功了", 16},
+	154: {"junqi", "大胆进攻！", 4}, 155: {"junqi", "护好司令", 22},
 }
 
 func duoChat(ctx context.Context, tx *sql.Tx, name, game string, now int64, seat BattleVoiceSeat, seats int, c BattleCommand) ([]BattleMessage, bool, error) {
@@ -75,7 +77,7 @@ func duoChat(ctx context.Context, tx *sql.Tx, name, game string, now int64, seat
 func boardMedia(ctx context.Context, db queryer, game, actor, code string, now int64, requirePlaying bool) (battleTable, error) {
 	var raw []byte
 	var r gomokuRoom
-	if actor == "" || !battleCode.MatchString(code) || (game != "gomoku" && game != "xiangqi") {
+	if actor == "" || !battleCode.MatchString(code) || (game != "gomoku" && game != "xiangqi" && game != "junqi") {
 		return battleTable{}, ErrInvalidInput
 	}
 	err := db.QueryRowContext(ctx, "SELECT state FROM gomoku_rooms WHERE code=? AND expires_at>?", code, now).Scan(&raw)

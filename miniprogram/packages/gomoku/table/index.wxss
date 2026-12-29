@@ -82,12 +82,9 @@
   .match.playing { gap:4px; padding-top:3px; }
   .context { height:22px; border:0; padding-bottom:0; }
   .playing .controls { min-height:48px; }
-  .playing .controls button { gap:4px; height:44px; }
+  .playing .controls button { height:44px; }
+  .playing .controls .board-icon { height:21px; --control-scale:.8; }
 }
-.lens { margin-right:3px; top:-1px; }
-.lens::after { width:7px; height:2px; background:currentColor; transform:rotate(45deg); bottom:-3px; right:-6px; }
-.lens::before { width:8px; height:2px; background:currentColor; left:2px; top:5px; }
-.lens:not(.fit) { background:linear-gradient(currentColor,currentColor) center / 2px 8px no-repeat; }
 @media (prefers-reduced-motion:reduce) {
   .cell .last,.win-line::before,.pick { animation:none; }
 }

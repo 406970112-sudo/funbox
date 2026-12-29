@@ -36,7 +36,6 @@ button.chat-quick-trigger {
   background:linear-gradient(#fff,#deecff);box-shadow:0 2px 6px #0f2c683d;
   color:#2254db;font-size:12px;font-weight:720
 }
-.chat-quick-label .chat-flash {width:11px;height:13px}
 .chat-quick-label .bar-arrow {margin-right:2px}
 button.chat-entry.chat-raised,button.chat-quick-trigger.chat-raised {z-index:23}
 .chat-raised .chat-quick-label {color:white;background:linear-gradient(#437dff,#2751ed)}
@@ -395,11 +394,6 @@ button.chat-autoclose {
 .chat-check.chat-checked {background:var(--blue,#2d5bff);border-color:transparent}
 .chat-tick {width:12px;height:12px;background:white;clip-path:polygon(2% 48%,15% 35%,40% 60%,85% 15%,98% 28%,40% 86%)}
 button.chat-fold {width:36px;margin-right:-4px}
-.chat-flash {width:13px;height:15px;background:currentColor;clip-path:polygon(54% 0,6% 56%,47% 56%,41% 100%,98% 39%,56% 39%,63% 0)}
-.chat-smile {border:1.5px solid;border-radius:50%;width:13px;height:13px;position:relative}
-.chat-smile::before,.chat-smile::after {content:"";position:absolute}
-.chat-smile::before {top:3.5px;left:2.5px;width:2px;height:2px;border-radius:50%;background:currentColor;box-shadow:6px 0 currentColor}
-.chat-smile::after {left:2.5px;top:5.5px;width:8px;height:3.5px;border-bottom:1.5px solid;border-radius:50%}
 
 .chat-inline-hint {margin-left:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#647794;font-size:10px}
 .chat-categories,.chat-choice,.chat-dots,button.chat-dot,.chat-hint {
@@ -479,16 +473,6 @@ button.chat-suggest-at {background:#e6efff;color:#1b47c9}
 .chat-input {flex:1;min-width:0;background:#f1f5fb;border-radius:14px;box-shadow:inset 0 0 0 1px #dee7f5;height:40px}
 .chat-input-active {box-shadow:inset 0 0 0 1.5px rgba(45,91,255,.45)}
 .chat-input button {width:36px;height:40px;justify-content:center;flex:none}
-.chat-keyboard-icon {
-  position:relative;flex:none;box-sizing:border-box;width:18px;height:13px;
-  color:#627896;border:1.5px solid currentColor;border-radius:3px
-}
-.chat-keyboard-icon::before,.chat-keyboard-icon::after {position:absolute;content:""}
-.chat-keyboard-icon::before {
-  left:2px;right:2px;top:2px;height:1.5px;filter:drop-shadow(0 3px currentColor);
-  background:repeating-linear-gradient(90deg,currentColor 0 1.6px,transparent 1.6px 3px)
-}
-.chat-keyboard-icon::after {left:4px;right:4px;bottom:1px;height:1px;background:currentColor}
 .chat-input input {height:40px;min-width:0;flex:1;font-size:15px;text-align:left;font-weight:450;color:#182c52}
 button.chat-clear-btn {
   width:20px;height:20px;border-radius:50%;background:#c7d3e6;color:white;font-size:13px;margin-right:8px

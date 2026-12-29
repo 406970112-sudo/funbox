@@ -765,7 +765,6 @@
 .home-layout .holiday-banner { background: var(--tile-holiday); }
 .home-layout .holiday-banner-right { color: var(--tile-link); }
 .home-tile .home-art { font-size: 88rpx; }
-.home-tile .home-box { font-size: 76rpx; }
 .home-name, .home-caption { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.35; }
 .home-name { font-size: 30rpx; font-weight: 850; }
 .home-caption { color: var(--tile-caption); font-size: 22rpx; margin-top: 6rpx; }
@@ -783,11 +782,11 @@
 }
 .home-half .home-name, .home-half .home-lines { grid-column: 1; }
 .home-half .home-art { grid-column: 2; grid-row: 1 / 3; }
-.home-half.home-gomoku .home-art, .home-half.home-xiangqi .home-art, .home-half.home-zombie .home-art,
+.home-half.home-gomoku .home-art, .home-half.home-xiangqi .home-art, .home-half.home-junqi .home-art, .home-half.home-zombie .home-art,
 .home-half.home-fishing .home-art, .home-half.home-paws .home-art, .home-half.home-panda .home-art { font-size: 100rpx; }
 .home-half.home-holidays .home-art { font-size: 80rpx; }
-.home-half.home-threeCard .home-name, .home-half.home-holdem .home-name, .home-half.home-sichuan .home-name, .home-half.home-sangong .home-name { grid-column: 1 / -1; font-size: 28rpx; }
-.home-half.home-threeCard .home-art, .home-half.home-holdem .home-art, .home-half.home-sichuan .home-art, .home-half.home-sangong .home-art { grid-row: 2; font-size: 72rpx; }
+.home-half.home-threeCard .home-name, .home-half.home-holdem .home-name, .home-half.home-sichuan .home-name, .home-half.home-sangong .home-name, .home-half.home-joker .home-name { grid-column: 1 / -1; font-size: 28rpx; }
+.home-half.home-threeCard .home-art, .home-half.home-holdem .home-art, .home-half.home-sichuan .home-art, .home-half.home-sangong .home-art, .home-half.home-joker .home-art { grid-row: 2; font-size: 72rpx; }
 .home-tile .home-art--holidays, .home-tile .home-art--party { filter: drop-shadow(0 3rpx 3rpx rgba(26,45,79,.38)); }
 
 .theme-winter .home-layout {

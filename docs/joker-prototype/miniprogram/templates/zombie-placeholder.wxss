@@ -1,0 +1,8 @@
+/* 下载中或离线时保留准星和原有的入口尺寸。 */
+.zombie-placeholder {
+  width: 76%;
+  height: 76%;
+  margin: 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #ff5751 0%, #ff5751 23%, #ecffff 25%, #ecffff 49%, #138d70 51%, #138d70 70%, #ceffe9 72%, #ceffe9 82%, #148472 84%);
+}

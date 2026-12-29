@@ -140,12 +140,14 @@ test("游戏通过入口检查后常亮，隐藏或退出时释放，回到前�
 });
 
 for (const [id, game, prefix, action, label] of [
-  ["sichuan", "四川麻将", "sc", "hu", "胡牌"],
-  ["sangong", "比三公", "sg", "reveal", "亮出手牌"],
+  ["junqi", "军棋", "jqr_", "hint", "看提示"],
+  ["sichuan", "四川麻将", "sc_r_", "hu", "胡牌"],
+  ["sangong", "比三公", "sg_r_", "reveal", "亮出手牌"],
+  ["joker", "小丑牌", "jk_r_", "play", "打出手牌"],
 ]) test(game + "扫码与邀请遵循原入口位置，权限收回后不使用旧模板", async t => {
   const key = "game." + id;
   const invite = "aB-c_d" + "0".repeat(16);
-  const { page, requests, policy, events, redirects } = mount(t, key, {}, { from: "home", scene: prefix + "_r_" + invite });
+  const { page, requests, policy, events, redirects } = mount(t, key, {}, { from: "home", scene: prefix + invite });
   const pending = page.onShow();
   assert.ok(requests[0].url.includes("page-entry/" + key + "?placement=recent&contract=3"));
   await policy({ id, visiblePlacements: ["home"] });
@@ -199,7 +201,7 @@ test("前台定时复查超时、断网和重连不会拆掉在玩的牌桌，�
 test("首局候场在断网、切网和分享返回时保留房间，复核通过前不能开局，关闭入口后退出", async t => {
   for (const [key, id] of [
     ["game.threeCard", "three-card"], ["game.holdem", "holdem"], ["game.sichuan", "sichuan"],
-    ["game.sangong", "sangong"], ["game.gomoku", "gomoku"], ["game.xiangqi", "xiangqi"],
+    ["game.sangong", "sangong"], ["game.joker", "joker"], ["game.gomoku", "gomoku"], ["game.xiangqi", "xiangqi"], ["game.junqi", "junqi"],
     ["game.zombie", "zombie"], ["score.room", "room-join"], ["score.pokerRoom", "room-join"],
   ]) await t.test(key, async t => {
     const score = key.startsWith("score.");
@@ -219,7 +221,9 @@ test("首局候场在断网、切网和分享返回时保留房间，复核通�
     if (score) {
       page.credential = { kind: "account", token: "member" };
       page.setData({ room: { ...room, status: "waiting" } });
-    } else if (id === "gomoku" || id === "xiangqi") {
+    } else if (id === "joker") {
+      page.setData({ mode: "room", room: { ...room, waiting: true } });
+    } else if (id === "gomoku" || id === "xiangqi" || id === "junqi") {
       page.game = { ...room, phase: "waiting" };
       page.setData({ phase: "waiting" });
     } else {
@@ -368,6 +372,50 @@ test("续局请求先于入口通知被拒时留在结算页，身份失效则�
   assert.deepEqual(redirects, ["/pages/index/index"]);
 });
 
+test("军棋布阵、行棋和结算阶段关闭入口时保留原局并禁止再来一局", async t => {
+  const { page, policy, redirects } = mount(t, "game.junqi");
+  const pending = page.onShow();
+  await policy({ id: "junqi" });
+  await pending;
+  for (const phase of ["deploy", "playing", "result"]) {
+    page.setData({ phase });
+    const checking = page._tplRuntime.refresh();
+    await policy({ id: "junqi", enabled: false });
+    await checking;
+    assert.equal(page.canStartGame(), false);
+    assert.equal(page._tplRuntime.live(), true);
+    assert.deepEqual(redirects, []);
+  }
+  page.setData({ phase: "lobby" });
+  page.finishGameSession();
+  assert.equal(page.data.tplReady, false);
+  assert.deepEqual(redirects, ["/pages/index/index"]);
+});
+
+test("小丑牌单人和同牌对战在幕间与结算保留原桌，收回权限后禁止新开", async t => {
+  for (const match of [false, true]) await t.test(match ? "同牌挑战" : "单人闯关", async t => {
+    const { page, policy, redirects } = mount(t, "game.joker");
+    const id = "joker";
+    const pending = page.onShow();
+    await policy({ id });
+    await pending;
+    if (match) page.api = { current: () => true };
+    for (const mode of ["table", "shop", "table", "final"]) {
+      page.setData({ mode, match });
+      const checking = page._tplRuntime.refresh();
+      await policy({ id, enabled: false });
+      await checking;
+      assert.equal(page.canStartGame(), false);
+      assert.equal(page._tplRuntime.live(), true);
+      assert.deepEqual(redirects, []);
+    }
+    page.setData({ mode: "entry" });
+    page.finishGameSession();
+    assert.equal(page.data.tplReady, false);
+    assert.deepEqual(redirects, ["/pages/index/index"]);
+  });
+});
+
 test("入口推送只阻止新局，原对局、补位等待和总结算保留至玩家离开", async t => {
   for (const [key, id] of [["game.threeCard", "three-card"], ["game.holdem", "holdem"], ["game.sichuan", "sichuan"], ["game.sangong", "sangong"]]) {
     await t.test(key, async t => {
@@ -431,6 +479,10 @@ test("在局保护不适用于候补、未开局房间、撤销人群权限或�
 
 test("管理后台的游戏结算与表情包生成结果使用各自的标题", () => {
   const preview = key => studio.sectionPreview(defaults[key].blocks.find(b => b.type === "result"));
+  for (const key of ["game.junqi", "game.xiangqi", "game.gomoku"]) {
+    assert.equal(studio.sectionPreview(defaults[key].blocks.find(b => b.type === "table")).label, "棋局");
+    assert.equal(preview(key).label, "游戏结算");
+  }
   assert.equal(preview("game.paws").label, "游戏结算");
   assert.deepEqual(preview("game.paws").texts, ["再来一局", "返回首页", "继续挑战"]);
   assert.equal(preview("game.panda").label, "游戏结算");

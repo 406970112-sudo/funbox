@@ -8,23 +8,6 @@
   gap: 9rpx;
   font-size: 24rpx;
 }
-.clock {
-  width: 30rpx;
-  height: 30rpx;
-  border: 3rpx solid;
-  border-radius: 50%;
-  box-sizing: border-box;
-}
-.clock::before {
-  content: "";
-  display: block;
-  width: 8rpx;
-  height: 10rpx;
-  border: solid;
-  border-width: 0 0 3rpx 3rpx;
-  margin: 4rpx 0 0 10rpx;
-  transform: skewY(24deg);
-}
 .estimate { overflow: hidden; }
 .totals {
   position: relative;

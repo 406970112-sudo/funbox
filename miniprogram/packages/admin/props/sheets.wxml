@@ -42,7 +42,7 @@
         <template wx:elif="{{sheet === 'combos'}}" is="admin-combos" data="{{combos}}"/>
         <block wx:elif="{{sheet === 'groups'}}">
           <view class="option {{!group ? 'blue' : ''}}" bindtap="tap" data-action="group">
-            <view class="group-symbol"><view class="grid-symbol"></view></view><text class="flex">全部分组</text>
+            <view class="group-symbol"><fb-icon name="tiles" size="38rpx" aria-hidden="true" /></view><text class="flex">全部分组</text>
             <text class="muted">{{items.length}} 个</text><view class="tick {{!group ? 'yes' : ''}}"></view>
           </view>
           <view class="option {{group === item.name ? 'blue' : ''}}" wx:for="{{options}}" wx:key="name" bindtap="tap" data-action="group" data-name="{{item.name}}">

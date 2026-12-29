@@ -46,6 +46,11 @@ type GomokuCommand struct {
 	Point            *int   `json:"point"`
 	Yes              bool   `json:"yes"`
 
+	// Junqi alone accepts a variant at creation and an army at deployment.
+	// Each player sends their bottom 30 cells in their own orientation.
+	Variant   string   `json:"variant,omitempty"`
+	Formation []string `json:"formation,omitempty"`
+
 	LookupAvatar func(string) (preset, digest string) `json:"-"`
 }
 
@@ -60,13 +65,14 @@ type GomokuOffer struct {
 	Until  int64  `json:"until"`
 }
 
-// Both games use the original two-seat room table. Missing gameType means
-// a pre-existing Gomoku room. Black is always the seat playing black.
-// Gomoku stores intersections, Xiangqi stores 100*from+to.
+// A missing gameType denotes a legacy Gomoku room. Black is the black
+// (Junqi: blue) seat. Xiangqi and Junqi encode moves as 100*from+to;
+// Junqi uses the virtual source 60 for flips, with red at the bottom.
 // All clocks are server milliseconds. Elapsed excludes the current turn.
 type GomokuState struct {
 	VoiceEpoch int64          `json:"voiceEpoch"`
 	GameType   string         `json:"gameType,omitempty"`
+	Variant    string         `json:"variant,omitempty"`
 	Code       string         `json:"code"`
 	Title      string         `json:"title"`
 	Version    int64          `json:"version"`
@@ -90,13 +96,17 @@ type gomokuRoom struct {
 	GomokuState
 	rematchOrigin
 	Actors []string
+	// Persist both armies privately. Never embed this in GomokuState or send
+	// it to either seat, even after settlement.
+	Armies *social.JunqiGame `json:"armies,omitempty"`
 	// Only set by the transition to result, never restored on a later sync.
 	finishedAt int64
 }
 type GomokuView struct {
-	VoiceCount int              `json:"voiceCount,omitempty"`
-	PropSeq    int64            `json:"propSeq,omitempty"`
-	Props      []BoardPropEvent `json:"props,omitempty"`
+	Junqi      *social.JunqiView `json:"junqi,omitempty"`
+	VoiceCount int               `json:"voiceCount,omitempty"`
+	PropSeq    int64             `json:"propSeq,omitempty"`
+	Props      []BoardPropEvent  `json:"props,omitempty"`
 	GomokuState
 	Me     int    `json:"me"`
 	Now    int64  `json:"now"`
@@ -104,15 +114,32 @@ type GomokuView struct {
 	Left   bool   `json:"left,omitempty"`
 }
 
+func (r *gomokuRoom) redFirst() bool { return r.GameType == "xiangqi" || r.GameType == "junqi" }
 func (r *gomokuRoom) firstSeat() int {
-	if r.GameType == "xiangqi" {
+	if r.redFirst() {
 		return 1 - r.Black
 	}
 	return r.Black
 }
 func (r *gomokuRoom) turn() int { return (r.firstSeat() + len(r.Moves)) % 2 }
 
+// The rules engine indexes armies by colour, independently of seat order.
+func (r *gomokuRoom) junqiSide(seat int) int {
+	if seat == r.Black {
+		return 1
+	}
+	return 0
+}
+
 func (r *gomokuRoom) start(now int64) error {
+	var armies *social.JunqiGame
+	if r.GameType == "junqi" {
+		var err error
+		armies, err = social.NewJunqiGame(r.Variant)
+		if err != nil {
+			return err
+		}
+	}
 	switch {
 	case r.First == "random":
 		var b [1]byte
@@ -124,13 +151,18 @@ func (r *gomokuRoom) start(now int64) error {
 		r.Black = 1 - r.Black
 	default:
 		r.Black = 0
-		if (r.First == "guest") != (r.GameType == "xiangqi") {
+		if (r.First == "guest") != r.redFirst() {
 			r.Black = 1
 		}
 	}
 	r.Round++
 	r.Phase = "playing"
 	r.StartedAt = now
+	r.Armies = armies
+	if armies != nil && r.Variant != "flip" {
+		r.Phase = "deploy"
+		r.StartedAt = 0
+	}
 	r.Elapsed = [2]int64{}
 	r.Moves = []int{}
 	r.Offer = nil
@@ -196,7 +228,12 @@ func gomokuWin(moves []int) bool {
 
 func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 	if c.Version != r.Version {
-		return ErrVersionConflict
+		// The two secret deployments are independent. The only intervening
+		// revision allowed here is the other seat locking its own formation.
+		if c.Action != "deploy" || r.Phase != "deploy" || r.Armies == nil || c.Version != r.Version-1 ||
+			!r.Armies.Ready[1-r.junqiSide(i)] {
+			return ErrVersionConflict
+		}
 	}
 	switch c.Action {
 	case "leave":
@@ -219,6 +256,17 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 			return ErrInvalidState
 		}
 		return r.start(now)
+	case "deploy":
+		if r.Phase != "deploy" || r.Armies == nil {
+			return ErrInvalidState
+		}
+		if !r.Armies.Deploy(r.junqiSide(i), c.Formation) {
+			return ErrInvalidInput
+		}
+		if r.Armies.Ready[0] && r.Armies.Ready[1] {
+			r.Phase = "playing"
+			r.StartedAt = now
+		}
 	case "resign":
 		if r.Phase != "playing" {
 			return ErrInvalidState
@@ -235,15 +283,19 @@ func (r *gomokuRoom) apply(i int, c GomokuCommand, now int64) error {
 		if c.Point == nil {
 			return ErrInvalidInput
 		}
-		if r.GameType == "xiangqi" {
-			reason, ok := social.XiangqiTurn(r.Moves, *c.Point)
+		if r.redFirst() {
+			turn, draw := social.XiangqiTurn, social.XiangqiDraw
+			if r.GameType == "junqi" {
+				turn, draw = r.Armies.Turn, social.JunqiDraw
+			}
+			reason, ok := turn(r.Moves, *c.Point)
 			if !ok {
 				return ErrInvalidInput
 			}
 			r.charge(now)
 			r.Offer = nil
 			r.Moves = append(r.Moves, *c.Point)
-			if social.XiangqiDraw(reason) {
+			if draw(reason) {
 				r.finish(-1, reason, now)
 			} else if reason != "" {
 				r.finish(i, reason, now)
@@ -309,11 +361,18 @@ func (r *gomokuRoom) view(actor, invite string, now int64) GomokuView {
 	if i < 0 || r.Phase == "closed" {
 		return GomokuView{GomokuState: GomokuState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
 	}
-	v := GomokuView{GomokuState: r.GomokuState, Me: i, Now: now}
+	v := GomokuView{GomokuState: r.GomokuState, Me: i, Now: now, Junqi: r.junqiView(i)}
 	if i == 0 && r.Phase == "waiting" && len(r.Members) == 1 {
 		v.Invite = invite
 	}
 	return v
+}
+
+func (r *gomokuRoom) junqiView(seat int) *social.JunqiView {
+	if r.Armies == nil {
+		return nil
+	}
+	return r.Armies.View(r.junqiSide(seat), r.Moves)
 }
 
 func (r *gomokuRoom) seat(actor string, c GomokuCommand) error {
@@ -371,7 +430,7 @@ func drawBoardAvatar(exclude string) (string, error) {
 func (r *gomokuRoom) bump(now int64) {
 	r.Version++
 	ttl := roomIdleTimeout
-	if r.Phase == "playing" || r.Phase == "result" {
+	if r.Phase == "deploy" || r.Phase == "playing" || r.Phase == "result" {
 		ttl = 24 * time.Hour
 	}
 	r.IdleUntil = now + ttl.Milliseconds()
@@ -384,11 +443,17 @@ func (s *Service) createBoardRoom(ctx context.Context, game, actor string, c Gom
 		return empty, nil, ErrInvalidInput
 	}
 	prefix := ""
-	if game == "xiangqi" {
-		prefix = "xiangqi:"
+	if game != "gomoku" {
+		prefix = game + ":"
 	}
 	creator := prefix + actor
 	r := gomokuRoom{GomokuState: GomokuState{GameType: game, Title: c.Title, First: c.First, Seconds: c.Seconds, Phase: "waiting", Moves: []int{}, Winner: -1}}
+	if game == "junqi" {
+		if c.Variant != "dark" && c.Variant != "open" && c.Variant != "flip" {
+			return empty, nil, ErrInvalidInput
+		}
+		r.Variant = c.Variant
+	}
 	if err := r.seat(actor, c); err != nil {
 		return empty, nil, err
 	}
@@ -459,6 +524,9 @@ func (s *Service) Gomoku(ctx context.Context, actor string, c GomokuCommand) (Go
 }
 func (s *Service) Xiangqi(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
 	return s.boardGame(ctx, "xiangqi", actor, c)
+}
+func (s *Service) Junqi(ctx context.Context, actor string, c GomokuCommand) (GomokuView, []string, error) {
+	return s.boardGame(ctx, "junqi", actor, c)
 }
 func (s *Service) boardGame(ctx context.Context, game, actor string, c GomokuCommand) (GomokuView, []string, error) {
 	var empty GomokuView

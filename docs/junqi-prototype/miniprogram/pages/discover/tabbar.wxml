@@ -1,0 +1,37 @@
+<view style="{{roleStyle || festivalStyle}}" class="tabbar-shell {{themeClass}} {{isLulu ? 'lulu-skin' : ''}} {{roleStyle ? 'tabbar-shell--role' : ''}} {{festivalStyle ? 'tabbar-shell--festival' : ''}} {{themeClass === 'theme-new-year' ? 'tabbar-shell--new-year' : ''}} {{isWinter ? 'tabbar-shell--winter' : ''}} {{hidden ? 'tabbar-shell--hidden' : ''}} {{paused ? 'tabbar-shell--paused' : ''}}">
+  <!-- Continuous thin undulating snow ledge resting on top of the TabBar -->
+  <view wx:if="{{isWinter}}" class="tabbar-snow-ledge" aria-hidden="true">
+    <view class="tabbar-snow-glint tabbar-snow-glint--1"></view>
+    <view class="tabbar-snow-glint tabbar-snow-glint--2"></view>
+    <view class="tabbar-snow-glint tabbar-snow-glint--3"></view>
+  </view>
+  <view class="tabbar-bar" role="tablist">
+    <view
+      wx:for="{{list}}"
+      wx:key="pagePath"
+      class="tabbar-item {{selected === index ? 'tabbar-item--active' : ''}}"
+      data-index="{{index}}"
+      data-path="{{item.pagePath}}"
+      bindtap="switchTab"
+      role="tab"
+      aria-selected="{{selected === index}}"
+      aria-label="{{item.text}}"
+    >
+      <view class="tabbar-icon-pill">
+        <fb-asset
+          class="tabbar-icon {{selected === index ? 'tabbar-icon--hidden' : ''}}"
+          src="{{item.iconPath}}"
+          mode="aspectFit"
+          aria-hidden="true"
+        />
+        <fb-asset
+          class="tabbar-icon tabbar-icon--overlay {{selected === index ? '' : 'tabbar-icon--hidden'}}"
+          src="{{item.selectedIconPath}}"
+          mode="aspectFit"
+          aria-hidden="true"
+        />
+      </view>
+      <text class="tabbar-label">{{item.text}}</text>
+    </view>
+  </view>
+</view>

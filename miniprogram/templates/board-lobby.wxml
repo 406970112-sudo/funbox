@@ -1,3 +1,4 @@
+<import src="/templates/junqi-art.wxml" />
 <import src="/templates/board-avatar.wxml" />
 <view class="intro ticket card{{region.skin}}">
   <view>
@@ -11,7 +12,7 @@
     <view wx:else class="qr-small">生成中…</view>
     <text>{{region.enlarge || '放大邀请码'}}</text>
   </view>
-  <view wx:else class="art"><fb-asset class="board-art" src="{{pieces}}" fallback="" aria-hidden="true"><view class="art-placeholder">{{gameTitle}}</view></fb-asset></view>
+  <view wx:else class="art"><template wx:if="{{junqi}}" is="junqi-art" /><fb-asset wx:else class="board-art" src="{{pieces}}" fallback="" aria-hidden="true"><view class="art-placeholder">{{gameTitle}}</view></fb-asset></view>
 </view>
 <block wx:if="{{disconnected}}"><include src="/templates/board-offline.wxml" /></block>
 <view class="card members">
@@ -26,7 +27,7 @@
       <text class="sub">{{item.seat === 0 ? '房主' : seats === 2 ? '已准备' : '待加入'}}</text>
     </view>
   </view>
-  <view class="sub">{{roomFirst}} · {{roomLimit}} · {{chess ? '红方先行' : '黑棋先行'}}</view>
+  <view class="sub">{{junqi ? variantLabel + ' · ' : ''}}{{roomFirst}} · {{roomLimit}} · {{chess ? '红方先行' : '黑棋先行'}}</view>
 </view>
 <block wx:if="{{!disconnected}}">
   <room-talk wx:if="{{online && talkEnabled}}" id="roomTalk" bind:talkready="talkReady" blocked="{{!!sheet}}" />

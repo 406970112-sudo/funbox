@@ -1,0 +1,74 @@
+/* 军棋的四个独有动作沿用 board-icon 的 104px 画布与材质。 */
+.board-icon-dice { transform:scale(.265) rotate(-13deg); }
+.board-icon-dice .board-icon-base {
+  inset:8px 10px 13px; border-radius:23px;
+  background:radial-gradient(ellipse at 26% 14%,#fff3aa,#ffd05b 40%,#ff9c24 95%);
+  box-shadow:inset 3px 4px 5px #fff6bc,inset -3px -5px 5px #f28b26b5,0 6px 0 #db711d,0 9px 3px #b05b1640;
+}
+.board-icon-dice .board-icon-detail,
+.board-icon-dice .board-icon-detail::before,.board-icon-dice .board-icon-detail::after {
+  left:42px; top:39px; width:20px; height:20px; border-radius:50%;
+  background:linear-gradient(150deg,#2344b3,#406df2 80%);
+  box-shadow:inset 1px 3px 3px #182b8a77,0 2px 1px #fff2ac;
+}
+.board-icon-dice .board-icon-detail::before { left:-21px; top:-21px; }
+.board-icon-dice .board-icon-detail::after { left:21px; top:21px; }
+
+/* 两枚交叠的红蓝军棋，与大厅的入口标志呼应。 */
+.board-icon-formation .board-icon-base,.board-icon-formation .board-icon-detail {
+  left:17px; top:8px; width:83px; height:56px; border-radius:12px;
+  transform:rotate(12deg); background:var(--glaze);
+  box-shadow:var(--raised),0 5px 1px #2946ae;
+}
+.board-icon-formation .board-icon-detail {
+  left:4px; top:37px; transform:rotate(-10deg); background:var(--coral);
+  box-shadow:inset 3px 4px 4px #fff7,inset -2px -4px 5px #bd2e1e80,0 5px 1px #b33821,0 -3px 6px #4c326855;
+}
+.board-icon-formation .board-icon-base::before,.board-icon-formation .board-icon-detail::before {
+  inset:6px; border:3px solid #fffc; border-radius:8px;
+}
+.board-icon-formation .board-icon-detail::after {
+  width:39px; height:37px; top:9px; left:22px;
+  background:linear-gradient(155deg,#fffbdc,#ffdf56 66%,#ffb72a);
+  clip-path:polygon(50% 0,65% 33%,100% 36%,73% 62%,80% 100%,50% 81%,18% 100%,27% 62%,0 36%,35% 33%);
+}
+
+/* 交战的主闪光和两颗小星。 */
+.board-icon-effects {
+  --spark:polygon(46% 3%,52% 2%,56% 8%,64% 31%,70% 37%,97% 47%,99% 52%,92% 56%,70% 64%,64% 70%,54% 97%,48% 99%,44% 92%,36% 70%,30% 64%,3% 54%,1% 48%,8% 44%,30% 36%,36% 30%);
+  filter:drop-shadow(0 4px 1px #d07919) drop-shadow(0 4px 3px #ab642a40);
+}
+.board-icon-effects .board-icon-base {
+  inset:14px 20px 1px 0; clip-path:var(--spark);
+  background:radial-gradient(ellipse at 30% 24%,#fffab4,#ffcc38 43%,#ff8b0f 86%);
+}
+.board-icon-effects .board-icon-base::after {
+  inset:15% 21% 28% 18%; clip-path:var(--spark); background:linear-gradient(130deg,#fff8bb,#fff6ba12);
+}
+.board-icon-effects .board-icon-detail { inset:0; }
+.board-icon-effects .board-icon-detail::before,.board-icon-effects .board-icon-detail::after {
+  width:42px; height:43px; right:1px; top:1px; clip-path:var(--spark);
+  background:linear-gradient(130deg,#fff395,#ffac19 64%,#ef7912);
+}
+.board-icon-effects .board-icon-detail::after { width:27px; height:28px; right:2px; top:68px; }
+
+/* 振动反馈使用手机两侧的脉冲纹，区别于扬声器。 */
+.board-icon-vibration { transform:scale(.245) rotate(-9deg); }
+.board-icon-vibration .board-icon-base {
+  inset:6px 23px 9px; border-radius:14px; background:var(--glaze); box-shadow:var(--raised),0 4px 1px #223ca6;
+}
+.board-icon-vibration .board-icon-base::before {
+  inset:7px 6px 16px; border-radius:8px;
+  background:linear-gradient(125deg,#fff,#cee7ff 49%,#a4d3ff 50%,#79b7ff);
+  box-shadow:inset 1px 3px 3px #253ebe60;
+}
+.board-icon-vibration .board-icon-base::after {
+  width:18px; height:6px; left:20px; bottom:6px; border-radius:5px; background:white;
+}
+.board-icon-vibration .board-icon-detail { inset:0; }
+.board-icon-vibration .board-icon-detail::before,.board-icon-vibration .board-icon-detail::after {
+  width:18px; height:56px; left:0; top:23px; border-radius:9px;
+  background:linear-gradient(#ffd35b,#ff9014);
+  clip-path:polygon(55% 0,94% 0,97% 10%,58% 34%,99% 52%,94% 61%,40% 100%,4% 98%,1% 88%,43% 61%,0 43%,0 33%);
+}
+.board-icon-vibration .board-icon-detail::after { left:auto; right:0; transform:scaleX(-1); }

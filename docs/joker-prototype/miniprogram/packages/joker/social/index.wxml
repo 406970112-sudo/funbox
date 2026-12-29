@@ -1,0 +1,179 @@
+<import src="./art.wxml"/>
+<import src="/templates/prop-icon.wxml"/>
+<view wx:if="{{social.quick || social.open || social.pop || social.effect}}" class="js-talk {{!motion ? 'motion-reduced' : ''}}">
+  <button wx:if="{{social.pop && !social.open && !social.quick && !sheet}}" class="js-pop" bindtap="socialOpen" aria-live="polite">
+    <template wx:if="{{social.pop.n}}" is="joker-chat-art" data="{{n:social.pop.n}}"/>
+    <text class="js-sender">{{social.pop.name}}</text><text class="js-body">{{social.pop.text}}</text>
+  </button>
+
+  <block wx:if="{{social.quick}}">
+    <view class="chat-quick-mask" catchtap="socialClose" catchtouchmove="socialStop"/>
+    <view class="chat-quick-dock" catchtap="socialStop" aria-label="速发">
+      <view class="chat-dock-phrases">
+        <button wx:for="{{social.quickWords}}" wx:key="key" class="chat-dock-phrase" hover-class="chat-dock-pressed"
+          data-index="{{index}}" data-source="quickWords" bindtap="socialPick" bindlongpress="socialPick">
+          <template is="joker-chat-art" data="{{n:item.n}}"/><text>{{item.text}}</text>
+          <text wx:if="{{item.key === social.pin.key}}" class="chat-mark chat-pin">◆</text>
+        </button>
+      </view>
+      <view class="chat-dock-stickers">
+        <button wx:for="{{social.quickFaces}}" wx:key="key" class="chat-dock-face" hover-class="chat-pressed"
+          data-index="{{index}}" data-source="quickFaces" bindtap="socialPick" bindlongpress="socialPick">
+          <template is="joker-chat-art" data="{{n:item.n}}"/><text>{{item.text}}</text>
+          <text wx:if="{{item.key === social.pin.key}}" class="chat-mark chat-pin">◆</text>
+        </button>
+      </view>
+      <button class="chat-dock-more" bindtap="socialOpen">打开聊天 ›</button>
+    </view>
+  </block>
+
+  <view wx:if="{{social.open}}" class="mask chat-mask {{social.keyboard ? 'chat-mask-typing' : ''}}" catchtap="socialClose" catchtouchmove="socialStop">
+    <view wx:if="{{social.glance}}" class="chat-glance-hint">松开返回聊天</view>
+    <view class="chat-panel {{social.glance ? 'chat-glance' : ''}} {{social.keyboard ? 'js-typing' : ''}}" catchtap="socialStop"
+      style="bottom:{{social.keyboard}}px;{{social.keyboard ? 'max-height:calc(100% - ' + social.keyboard + 'px)' : ''}}">
+      <view class="chat-header">
+        <view class="chat-info">
+          <view class="chat-heading">
+            <template is="joker-chat-art"/><text>{{mode === 'room' ? '房间聊天' : '牌桌聊天'}}</text>
+            <text class="chat-count">{{players.length}}人</text>
+          </view>
+          <view class="chat-pulse"><view class="chat-pulse-dot"/>本机演示 · 模拟牌友回复</view>
+        </view>
+        <button class="chat-pulse-btn chat-glance-btn" bindtouchstart="socialGlance" bindtouchend="socialGlance" bindtouchcancel="socialGlance">
+          <view class="chat-eye" aria-hidden="true"/>{{mode === 'room' ? '按住看座位' : '按住看桌'}}
+        </button>
+        <button class="chat-close" bindtap="socialClose" aria-label="收起聊天">×</button>
+      </view>
+
+      <view class="chat-history">
+        <scroll-view class="chat-feed" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" scroll-into-view="{{social.last ? 'tail-' + social.last.id : ''}}">
+          <view wx:if="{{!social.rows.length}}" class="chat-empty">
+            <template is="joker-chat-art"/>
+            <view>和同桌牌友打个招呼吧</view>
+            <text>仅在本机显示 · 长按聊天按钮可速发</text>
+          </view>
+          <view wx:for="{{social.rows}}" wx:key="id" class="chat-line">
+            <view class="chat-post {{!item.seat ? 'chat-mine' : ''}}">
+              <view class="chat-face js-avatar">
+                <fb-asset wx:if="{{item.avatar}}" class="js-photo" src="{{item.avatar}}" mode="aspectFill">{{item.initial}}</fb-asset>
+                <text wx:else>{{item.initial}}</text>
+              </view>
+              <view class="chat-copy">
+                <view wx:if="{{item.seat}}" class="chat-sender"><text class="chat-name">{{item.name}}</text></view>
+                <view class="chat-bubble-row">
+                  <view class="{{item.sticker ? 'chat-sticker' : 'chat-words'}} {{item.n || item.gift || item.voice ? 'chat-phrase' : ''}}">
+                    <template wx:if="{{item.n}}" is="joker-chat-art" data="{{n:item.n}}"/>
+                    <view wx:elif="{{item.gift}}" class="js-gift-small"><template is="prop-icon" data="{{p:item.gift,small:true}}"/></view>
+                    <view wx:elif="{{item.voice}}" class="js-wave"><view/><view/><view/><view/><view/></view>
+                    <text>{{item.text}}</text>
+                  </view>
+                  <button wx:if="{{item.seat}}" class="chat-echo-btn" data-id="{{item.id}}" bindtap="socialEcho" aria-label="跟发同款">+1</button>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{social.last}}" id="tail-{{social.last.id}}" class="chat-tail"/>
+        </scroll-view>
+      </view>
+
+      <view wx:if="{{!social.keyboard}}" class="chat-picker">
+        <view class="chat-tabs">
+          <button class="chat-tab {{social.tab === 'words' ? 'chat-selected' : ''}}" data-tab="words" bindtap="socialTab"><view class="chat-flash"/>快捷语</button>
+          <button class="chat-tab js-tab-faces {{social.tab === 'faces' ? 'chat-selected' : ''}}" data-tab="faces" bindtap="socialTab"><view class="chat-smile"/>表情</button>
+          <button class="chat-tab js-tab-props {{social.tab === 'props' ? 'chat-selected' : ''}}" data-tab="props" bindtap="socialTab"><view class="js-present"/>道具</button>
+          <text wx:if="{{social.tab === 'props'}}" class="chat-inline-hint">点道具直接送出</text>
+          <button wx:else class="chat-autoclose" bindtap="socialAuto" aria-role="checkbox" aria-checked="{{social.autoClose}}">
+            <view class="chat-check {{social.autoClose ? 'chat-checked' : ''}}"><view wx:if="{{social.autoClose}}" class="chat-tick"/></view>发后收起
+          </button>
+        </view>
+        <view wx:if="{{social.tab === 'props'}}">
+          <block wx:if="{{players.length > 1}}">
+            <view class="chat-categories js-targets">
+              <text>发给</text>
+              <block wx:for="{{players}}" wx:key="id">
+                <button wx:if="{{index}}" class="chat-category {{social.target === index ? 'chat-cat-active' : ''}}" data-target="{{index}}" bindtap="socialTarget"
+                  aria-pressed="{{social.target === index}}">{{item.name}}</button>
+              </block>
+              <text class="chat-inline-hint">不扣积分</text>
+            </view>
+            <view class="chat-page">
+              <button wx:for="{{social.props}}" wx:key="id" class="chat-sticker-key" data-id="{{item.id}}" bindtap="socialGift" hover-class="chat-pressed" aria-label="赠送{{item.name}}">
+                <view class="chat-choice"><view class="js-gift-icon"><template is="prop-icon" data="{{p:item,small:true}}"/></view><text>{{item.name}}</text></view>
+              </button>
+            </view>
+          </block>
+          <view wx:else class="js-nobody">等牌友入座后，就能互送道具啦</view>
+        </view>
+        <block wx:elif="{{social.tab}}">
+          <view class="chat-categories">
+            <button wx:for="{{social.labels}}" wx:key="*this" class="chat-category {{social.group === index ? 'chat-cat-active' : ''}}"
+              data-group="{{index}}" bindtap="socialTab" aria-pressed="{{social.group === index}}">{{item}}</button>
+            <text class="chat-inline-hint">长按预览或固定到速发</text>
+          </view>
+          <view class="chat-page">
+            <button wx:for="{{social.items}}" wx:key="key" class="{{item.sticker ? 'chat-sticker-key' : 'chat-quick-pill'}}" data-index="{{index}}" data-source="items"
+              bindtap="socialPick" bindlongpress="socialPick" hover-class="chat-pressed" aria-label="发送{{item.text}}">
+              <view class="chat-choice">
+                <template is="joker-chat-art" data="{{n:item.n}}"/>
+                <text class="{{item.sticker ? '' : 'chat-pill-text'}}">{{item.text}}</text>
+                <text wx:if="{{item.key === social.pin.key}}" class="chat-mark chat-pin">◆</text>
+              </view>
+            </button>
+          </view>
+        </block>
+      </view>
+
+      <view class="chat-footer {{social.keyboard ? 'chat-footer-typing' : ''}}">
+        <button class="js-swap" bindtap="socialVoice" hover-class="fb-tap-btn" aria-label="{{social.voice ? '切换到文字' : '切换到按住说话'}}">
+          <view wx:if="{{social.voice}}" class="chat-keyboard-icon"/>
+          <view wx:else class="js-mic" aria-hidden="true">
+            <fb-asset class="js-atlas" mode="scaleToFill" src="three-card/voice-tools.png"
+              style="width:200%;height:100%;left:-100%;top:0">
+              <view class="js-mic-slot"><view class="voice-icon"><view class="voice-capsule"/></view></view>
+            </fb-asset>
+          </view>
+        </button>
+        <button wx:if="{{social.voice}}" class="js-voice {{social.hold ? 'js-held' : ''}}" catchtouchstart="socialStart"
+          catchtouchmove="socialMove" catchtouchend="socialEnd" catchtouchcancel="socialEnd">
+          {{social.hold ? social.cancel ? '松开取消' : '松开发送 · 上滑取消' : '按住说话 · 演示不录音'}}
+        </button>
+        <block wx:else>
+          <view class="chat-input {{social.keyboard ? 'chat-input-active' : ''}}">
+            <input value="{{social.draft}}" maxlength="80" placeholder="和牌友聊两句…" placeholder-class="chat-placeholder" bindinput="socialInput"
+              confirm-type="send" bindconfirm="socialSend" bindkeyboardheightchange="socialKeyboard" bindfocus="socialKeyboard" bindblur="socialKeyboard"
+              fixed="{{true}}" adjust-position="{{false}}"/>
+            <text wx:if="{{social.draft.length >= 50}}" class="chat-limit">{{social.draft.length}}/80</text>
+          </view>
+          <button class="primary chat-send" bindtap="socialSend" disabled="{{!social.ready}}" hover-class="fb-tap-btn">发送</button>
+        </block>
+      </view>
+    </view>
+    <view wx:if="{{social.hold}}" class="js-record {{social.cancel ? 'js-cancel' : ''}}">
+      <view class="js-wave"><view/><view/><view/><view/><view/></view>
+      <text>{{social.cancel ? '松开取消' : '模拟语音 · ' + social.seconds + ' 秒'}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{social.peek}}" class="chat-float-mask" catchtap="socialDismiss" catchtouchmove="socialStop">
+    <view class="chat-peek" catchtap="socialStop">
+      <button class="chat-close" catchtap="socialDismiss" aria-label="关闭预览">×</button>
+      <template is="joker-chat-art" data="{{n:social.peek.n}}"/>
+      <text>{{social.peek.text}}</text>
+      <button class="chat-set-pin" catchtap="socialPin">{{social.pin.key === social.peek.key ? '取消固定' : '固定到速发'}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{social.effect}}" class="js-effect js-fx-{{social.effect.gift.id}}" aria-live="polite">
+    <view wx:if="{{motion}}" class="js-halo"/>
+    <block wx:if="{{motion}}">
+      <view wx:for="{{[0,1,2,3,4,5,6,7,8,9]}}" wx:key="*this" class="js-ray" style="transform:rotate({{item*36}}deg)">
+        <view class="js-spark {{item%2 ? 'js-spark-alt' : ''}}"/>
+      </view>
+    </block>
+    <view class="js-flying"><template is="prop-icon" data="{{p:social.effect.gift,small:true}}"/></view>
+    <view wx:if="{{motion && (social.effect.gift.id === 'tea' || social.effect.gift.id === 'cappuccino')}}" class="js-steam">
+      <view/><view/><view/>
+    </view>
+    <view class="js-caption">{{social.effect.gift.line}}{{social.effect.name}}</view>
+  </view>
+</view>

@@ -1,0 +1,66 @@
+<scroll-view scroll-y class="tab-panel">
+  <view class="entry-admin">
+    <block wx:if="{{panel === 'workbench'}}">
+      <view class="section-head"><text class="section-title">功能管理</text></view>
+      <view class="service-list fb-card">
+        <view class="service-row" data-panel="settings" bindtap="openPanel" hover-class="fb-tap-row" role="button">
+          <fb-asset class="recent-icon" src="workbench/features.png" mode="aspectFit">入</fb-asset>
+          <text class="service-row-title">入口管理</text>
+          <text class="service-value">军棋{{!entry.enabled ? '已关闭' : entry.maintenance ? '维护中' : '已开启'}}</text>
+          <view class="chevron"></view>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="entry-heading">
+        <view class="recent-icon"><template is="junqi-mark" /></view>
+        <text class="section-title">军棋对战</text>
+        <text class="service-value">好友对战 · 本机演示</text>
+      </view>
+      <view class="entry-settings fb-card">
+        <view class="entry-section admin-split">
+          <view>
+            <text class="admin-title">开启入口</text>
+            <text class="admin-meta">{{draft.enabled ? '关闭后所有位置均隐藏，保留业务数据' : '重新开启后，下方设置才会生效'}}</text>
+          </view>
+          <switch aria-label="开启入口" color="#2d5bff" checked="{{draft.enabled}}" bindchange="editEntry" data-key="enabled" />
+        </view>
+        <view class="entry-section">
+          <text class="admin-title">展示位置</text>
+          <view class="option-grid">
+            <view wx:for="{{placements}}" wx:key="*this" class="option {{draft[item] ? 'selected' : ''}}" data-key="{{item}}"
+              bindtap="editEntry" role="checkbox" aria-checked="{{draft[item]}}">
+              <view wx:if="{{draft[item]}}" class="admin-tick"></view>{{placementLabels[index]}}
+            </view>
+          </view>
+          <text wx:if="{{!draft.home && !draft.recent && !draft.discover}}" class="admin-meta">未选择位置，开启后也不会展示入口</text>
+          <block wx:if="{{draft.home}}">
+            <text class="admin-meta home-position">首页 · 发现更多</text>
+            <view class="option-grid two">
+              <view wx:for="{{positions}}" wx:key="*this" class="option {{index === 0 || index === 3 ? 'layout-span' : ''}} {{index === draft.position ? 'selected' : ''}}"
+                data-key="position" data-value="{{index}}" bindtap="editEntry" role="radio" aria-checked="{{index === draft.position}}">
+                {{item}}<text wx:if="{{index === draft.position}}"> · 军棋</text>
+              </view>
+            </view>
+          </block>
+        </view>
+        <view class="entry-section">
+          <text class="admin-title">开放对象</text>
+          <view class="option-grid two">
+            <view wx:for="{{audiences}}" wx:key="*this" class="option {{draft.audience === index ? 'selected' : ''}}"
+              data-key="audience" data-value="{{index}}" bindtap="editEntry" role="radio" aria-checked="{{draft.audience === index}}">{{item}}</view>
+          </view>
+          <text class="admin-meta">当前为{{identities[identity]}}，可在「我的」切换身份</text>
+        </view>
+        <view class="entry-section admin-split">
+          <view><text class="admin-title">维护停用</text><text class="admin-meta">保留入口，点击后提示维护中</text></view>
+          <switch aria-label="维护停用" color="#2d5bff" checked="{{draft.maintenance}}" bindchange="editEntry" data-key="maintenance" />
+        </view>
+      </view>
+    </block>
+  </view>
+</scroll-view>
+<view wx:if="{{panel === 'settings'}}" class="entry-actions">
+  <button class="admin-secondary" hover-class="fb-tap-btn" bindtap="resetEntry">恢复默认</button>
+  <button class="admin-primary" hover-class="fb-tap-btn" bindtap="saveEntry">保存设置</button>
+</view>

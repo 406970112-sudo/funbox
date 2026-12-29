@@ -1,0 +1,4 @@
+<junqi-social wx:if="{{phase === 'playing' && online && !liveReview}}" id="socialPanel" class="junqi-social"
+  players="{{players}}" mine="{{canPlay}}" left="{{limit ? remaining : null}}" progress="{{progress}}"
+  step="{{count + 1}}" blocked="{{!!sheet || !!offer}}" sound="{{sound && !propMuted}}" motion="{{motionClass}}"
+  receive="{{propPrefs.receive}}" fast="{{propPrefs.fast}}" bind:social="onSocial" />

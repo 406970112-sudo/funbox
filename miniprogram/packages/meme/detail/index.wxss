@@ -286,6 +286,10 @@ button {
 }
 
 .action-row button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
   flex: 1;
   background: white;
   color: #25334c;
@@ -298,20 +302,11 @@ button {
 }
 
 .favorite-mark {
-  display: inline-block;
   position: relative;
-  margin-right: 8rpx;
-  font-size: 32rpx;
-  line-height: 1;
-  vertical-align: -2rpx;
-}
-
-.favorite-mark-selected {
-  color: #a56904;
 }
 
 .favorite-star {
-  display: block;
+  display: flex;
 }
 
 .favorite-mark-confirmed .favorite-star {

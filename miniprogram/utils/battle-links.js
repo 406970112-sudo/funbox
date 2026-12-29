@@ -4,8 +4,10 @@ const links = {
   holdem: require("./holdem-link"),
   gomoku: require("./gomoku-link"),
   xiangqi: require("./xiangqi-link"),
+  junqi: require("./junqi-link"),
   sichuan: require("./sichuan-link"),
   sangong: require("./sangong-link"),
+  joker: require("./joker-link"),
 };
 const games = Object.keys(links);
 const byPage = new Map(games.map(game => ["game." + game, links[game]]));

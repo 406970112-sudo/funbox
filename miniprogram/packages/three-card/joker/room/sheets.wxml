@@ -1,0 +1,109 @@
+<view wx:if="{{room.panel === 'editor'}}" class="create-mask room-create" bindtap="roomClose" catchtouchmove="noop">
+  <view class="create-sheet" style="bottom:{{room.keyboard}}px" catchtap="noop" role="dialog" aria-label="{{room.editor.label}}">
+    <view class="create-handle"/>
+    <view class="create-heading">
+      <text>{{room.editor.label}}</text>
+      <button class="create-close" bindtap="roomClose" aria-label="取消编辑" hover-class="motion-pressed">×</button>
+    </view>
+    <view class="create-input-wrap">
+      <input class="create-input" type="{{room.editor.type}}" maxlength="{{room.editor.length}}" value="{{room.editor.value}}"
+        placeholder="{{room.editor.hint}}" aria-label="{{room.editor.label}}" focus="{{true}}" adjust-position="{{false}}"
+        data-field="editor.value" bindkeyboardheightchange="roomKeyboard" bindinput="roomInput" bindconfirm="roomSave" confirm-type="done"/>
+    </view>
+    <view class="create-caption {{room.error ? 'create-invalid' : ''}}">{{room.error || room.editor.hint}}</view>
+    <button class="primary-button create-submit" bindtap="roomSave" disabled="{{roomBusy}}" hover-class="motion-pressed">确定</button>
+  </view>
+</view>
+<view wx:elif="{{room.panel === 'manual'}}" class="manual-mask" bindtap="roomClose" catchtouchmove="noop">
+  <view class="manual-sheet" style="bottom:{{room.keyboard}}px" catchtap="noop" role="dialog" aria-label="输入房间码加入">
+    <view class="sheet-handle" aria-hidden="true"/>
+    <view class="sheet-heading">
+      <text class="sheet-title">输入房间码加入</text>
+      <button class="sheet-close" bindtap="roomClose" aria-label="关闭">×</button>
+    </view>
+    <text class="sheet-desc">向房主获取房间码和密码</text>
+    <scroll-view class="manual-fields" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{'jr-' + room.focus}}" style="max-height:calc(100vh - {{room.keyboard}}px - 230rpx)">
+      <view class="sheet-content">
+        <view class="field" id="jr-code">
+          <view class="field-label-row"><text class="field-label">房间码</text><text class="field-hint">6 位数字</text></view>
+          <input class="field-input {{room.focus === 'code' ? 'join-field-focused' : ''}}" data-field="code"
+            value="{{room.code}}" maxlength="6" type="number" placeholder="输入 6 位房间码"
+            focus="{{room.focus === 'code'}}" bindfocus="roomFocus" bindinput="roomInput" confirm-type="next"
+            bindconfirm="roomNext" adjust-position="{{false}}" bindkeyboardheightchange="roomKeyboard"/>
+          <text wx:if="{{room.error && room.focus === 'code'}}" class="join-field-error-text" role="alert">{{room.error}}</text>
+        </view>
+        <view class="field" id="jr-joinPassword">
+          <text class="field-label">房间密码</text>
+          <input class="field-input {{room.focus === 'joinPassword' ? 'join-field-focused' : ''}}" data-field="joinPassword"
+            value="{{room.joinPassword}}" maxlength="6" type="number" password="{{true}}" placeholder="输入 4～6 位数字密码"
+            focus="{{room.focus === 'joinPassword'}}" bindfocus="roomFocus" bindinput="roomInput" confirm-type="next"
+            bindconfirm="roomNext" adjust-position="{{false}}" bindkeyboardheightchange="roomKeyboard"/>
+          <text wx:if="{{room.error && room.focus === 'joinPassword'}}" class="join-field-error-text" role="alert">{{room.error}}</text>
+        </view>
+        <view class="field" id="jr-name">
+          <view class="field-label-row"><text class="field-label">你的昵称</text><text class="field-hint">仅在本局内显示</text></view>
+          <input class="field-input {{room.focus === 'name' ? 'join-field-focused' : ''}}" data-field="name"
+            value="{{room.name}}" maxlength="32" placeholder="房间内显示的名字"
+            focus="{{room.focus === 'name'}}" bindfocus="roomFocus" bindinput="roomInput" confirm-type="done"
+            bindconfirm="roomJoin" adjust-position="{{false}}" bindkeyboardheightchange="roomKeyboard"/>
+          <text wx:if="{{room.error && room.focus === 'name'}}" class="join-field-error-text" role="alert">{{room.error}}</text>
+        </view>
+        <button class="primary-button" hover-class="fb-tap-btn" bindtap="roomJoin" loading="{{roomBusy}}" disabled="{{roomBusy}}">立即加入</button>
+      </view>
+    </scroll-view>
+  </view>
+</view>
+<view wx:elif="{{room.panel === 'match'}}" class="mp-mask" bindtap="roomClose" catchtouchmove="noop">
+  <view class="mp-sheet" catchtap="noop" role="dialog" aria-label="对战规则">
+    <view class="mp-heading">同牌挑战</view>
+    <scroll-view scroll-y class="mp-copy">
+      <view>普通场</view>
+      大家从相同的牌序出发，各自决定如何换牌、出牌和招募伙伴。三幕累计分数越高，排名越靠前。
+      <view>积分赛</view>
+      登录且可用积分满 10 分才可入场，全部余额带入本场，每人预留 10 分。第一名获得其他玩家各 10 分，并列第一时输赢积分不变。付费道具从可用积分扣除。
+      <view>退出与重连</view>
+      暂离可通过「继续房间」返回，开局后主动退赛按 0 分结算。候场 10 分钟无操作关闭房间，开局后全员 10 分钟无操作，未完赛玩家按弃赛处理。
+    </scroll-view>
+    <button class="mp-button" bindtap="roomClose">知道了</button>
+  </view>
+</view>
+<view wx:elif="{{sheet === 'qr' && canInvite}}" class="rm-mask" bindtap="dismiss" catchtouchmove="noop">
+  <view class="rm-sheet" catchtap="noop" role="dialog" aria-label="房间邀请码">
+    <view class="rm-handle"/>
+    <view class="rm-head">
+      <text class="rm-title">房间邀请码</text>
+      <button class="rm-close" bindtap="dismiss" aria-label="关闭">×</button>
+    </view>
+    <image wx:if="{{qrImage}}" class="jr-ticket" src="{{qrImage}}" data-src="{{qrImage}}" binderror="useLocalCode" show-menu-by-longpress mode="aspectFit"/>
+    <canvas wx:elif="{{qrLocal}}" class="jr-ticket" canvas-id="battleCode"/>
+    <view wx:elif="{{qrFailed}}" class="rm-alert">邀请码生成失败，请使用分享邀请</view>
+    <view wx:else class="rm-hint">正在生成邀请码…</view>
+    <button class="jr-ticket-code" bindtap="roomCopy" data-key="code">{{room.pretty}}<fb-icon name="copy" size="24rpx" aria-hidden="true" /></button>
+    <view class="rm-hint">{{qrLocal ? '备用码请在「小丑牌 → 好友对战 → 加入房间」中扫码' : '使用微信扫一扫，免密加入房间'}}</view>
+    <button wx:if="{{qrLocal || qrFailed}}" class="link" bindtap="loadInviteCode">重新生成微信小程序码</button>
+    <view class="rm-actions jr-share">
+      <button class="rm-submit rm-allow" open-type="share" data-code="{{room.code}}">{{region.invite}}</button>
+    </view>
+  </view>
+</view>
+<view wx:elif="{{room.panel === 'cancel'}}" class="rm-mask" bindtap="roomClose" catchtouchmove="noop">
+  <view class="rm-sheet" catchtap="noop" role="dialog" aria-label="房间管理">
+    <view class="rm-handle"/>
+    <block wx:if="{{room.panel === 'cancel'}}">
+      <view class="rm-confirm">
+        <view class="rm-title">{{room.host ? '要取消这个房间吗？' : '要离开这个房间吗？'}}</view>
+        <view>{{room.host ? '房间将关闭，已入座的牌友会一起离开。' : '离开后需重新加入才能参与本局。'}}</view>
+      </view>
+      <view class="rm-actions">
+        <button class="rm-cancel" bindtap="roomClose">继续等待</button>
+        <button class="rm-submit" bindtap="roomCancel">{{room.host ? '取消房间' : '离开房间'}}</button>
+      </view>
+    </block>
+  </view>
+</view>
+<include src="/templates/room-members.wxml"/>
+<view wx:if="{{matchIntent && !walletMounted}}" class="mp-mask">
+  <view class="mp-sheet">正在加载积分中心…<button class="mp-button" bindtap="dismissMatch">取消</button></view>
+</view>
+<match-wallet wx:if="{{matchIntent}}" bind:mounted="walletReady" intent="{{matchIntent}}" joker="{{true}}" sending="{{roomBusy}}"
+  bind:enter="confirmMatch" bind:dismiss="dismissMatch" bind:login="matchLogin" bind:balance="syncMatchBalance"/>

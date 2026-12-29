@@ -207,7 +207,7 @@ func (s *Service) SendBattleChat(ctx context.Context, actor string, c BattleComm
 	if err != nil {
 		return nil, nil, err
 	}
-	if table.Sichuan != c.Sichuan || table.Sangong != c.SangongGame {
+	if table.Sichuan != c.Sichuan || table.Sangong != c.SangongGame || table.Joker != c.JokerGame {
 		return nil, nil, ErrForbidden
 	}
 	rows, changed, err := writeRoomChat(ctx, tx, "battle_chat", now, table.BattleVoiceSeat, len(table.actors), c)

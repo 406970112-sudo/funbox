@@ -15,7 +15,7 @@
 <template name="choice">
   <view class="drawing {{p.locked?'sealed':''}}">
     <template is="prop-icon" data="{{p, small:compact}}"/>
-    <text wx:if="{{p.saved && !compact && !p.locked}}" class="favor" aria-label="已加入常用">★</text>
+    <view wx:if="{{p.saved && !compact && !p.locked}}" class="favor" aria-label="已加入常用"><fb-icon name="star-gold" size="12px" /></view>
     <view wx:if="{{hit}}" class="done-mark" aria-label="已发送"/>
   </view>
   <view class="tile-label {{p.locked?'muted':''}}">{{compact && p.name.length>4 ? p.brief : p.name}}</view>
@@ -72,7 +72,7 @@
     <button wx:if="{{repeatable}}" class="btn again" data-id="{{receipt.id}}" catchtap="choose" disabled="{{busy}}" aria-label="{{'再发'+chosen.name+'，'+chosen.label}}">
       <template is="prop-icon" data="{{p:chosen,small:true}}"/>再发{{chosen.usePrice?' · '+chosen.usePrice+'分':''}}
     </button>
-    <button wx:elif="{{!board && mode==='all' && previewFx && !saved}}" class="btn edit-key" catchtap="pin" data-id="{{previewFx.p.id}}"><text class="glyph">☆</text>加常用</button>
+    <button wx:elif="{{!board && mode==='all' && previewFx && !saved}}" class="btn edit-key" catchtap="pin" data-id="{{previewFx.p.id}}"><fb-icon name="star" size="16px" />加常用</button>
     <button wx:else class="btn edit-key" catchtap="edit" aria-label="{{draft?'继续编辑常用':'编辑常用'}}">
       <view class="glyph pen" aria-hidden="true"><view class="barrel"/></view>{{draft?'继续':'编辑'}}
     </button>
@@ -99,7 +99,7 @@
           <view class="recipe-hit" data-id="{{item.id}}" catchtap="pairTap" aria-role="button" aria-label="{{(board?'试看':'发起')+item.name}}">
             <view class="ingred"><template is="prop-icon" data="{{p:item.first}}"/><template is="prop-icon" data="{{p:item.counter}}"/></view>
             <view class="grow">
-              <view class="recipe-name">{{item.name}}<view wx:if="{{board}}" class="glyph play"/></view>
+              <view class="recipe-name">{{item.name}}<fb-icon wx:if="{{board}}" name="play" size="13px" /></view>
               <view class="recipe-detail cut">{{item.first.name}} → {{item.counter.name}}</view>
             </view>
           </view>
@@ -123,7 +123,7 @@
     <view wx:if="{{board || tab==='组合技'}}" class="bottomline">
       <block wx:if="{{tab==='组合技'}}">
         <view class="tip"><text class="glyph info">i</text>{{board?'点组合名称可试看':'点组合直接发起'}}</view>
-        <button class="btn show-all" catchtap="watch" data-id="all"><view class="glyph play"/>连播 {{pairs.length}} 组</button>
+        <button class="btn show-all" catchtap="watch" data-id="all"><view class="glyph"><fb-icon name="play" size="1em" /></view>连播 {{pairs.length}} 组</button>
       </block>
       <block wx:elif="{{review}}">
         <button class="btn minor" catchtap="review" data-id="-1" disabled="{{review.i===0}}">上一个</button>
@@ -131,12 +131,12 @@
         <button class="btn minor" catchtap="review" data-id="1" disabled="{{review.i+1>=review.total}}">下一个</button>
       </block>
       <block wx:elif="{{chosen}}">
-        <button class="btn minor" catchtap="preview" disabled="{{busy}}"><view class="glyph play"/>试看</button>
-        <button class="btn minor" catchtap="pin" disabled="{{busy || saved}}"><text class="glyph {{saved?'saved':''}}">{{saved?'★':'☆'}}</text>{{saved?'已常用':'加常用'}}</button>
+        <button class="btn minor" catchtap="preview" disabled="{{busy}}"><view class="glyph"><fb-icon name="play" size="1em" /></view>试看</button>
+        <button class="btn minor" catchtap="pin" disabled="{{busy || saved}}"><view class="glyph"><fb-icon name="{{saved ? 'star-gold' : 'star'}}" size="1em" /></view>{{saved?'已常用':'加常用'}}</button>
         <button class="btn major" catchtap="confirm" disabled="{{busy || cooling && !chosen.locked}}"><text class="cut">{{busy?'处理中…':primaryText}}</text></button>
       </block>
       <block wx:else>
-        <button class="btn show-all" catchtap="review" disabled="{{!library.length}}"><view class="glyph play"/>连播 {{library.length}} 个</button>
+        <button class="btn show-all" catchtap="review" disabled="{{!library.length}}"><view class="glyph"><fb-icon name="play" size="1em" /></view>连播 {{library.length}} 个</button>
         <label class="speed">快捷发送<switch class="speed-toggle" color="#245ffe" checked="{{fast}}" data-key="fast" bindchange="speed" aria-label="快捷发送"/></label>
       </block>
     </view>
@@ -156,7 +156,7 @@
     <view class="recipe-demo">
       <view class="pair-art" wx:if="{{reply.pair}}"><template is="prop-icon" data="{{p:reply.pair.first}}"/><text class="plus">＋</text><template is="prop-icon" data="{{p:reply.pair.counter}}"/></view>
       <view wx:elif="{{replyItem}}" class="pair-art"><template is="prop-icon" data="{{p:replyItem}}"/></view>
-      <button wx:if="{{board && reply.pair}}" class="btn recipe-caption" catchtap="sampleReply"><view class="glyph play"/>{{reply.pair.name}}</button>
+      <button wx:if="{{board && reply.pair}}" class="btn recipe-caption" catchtap="sampleReply"><fb-icon name="play" size="13px" />{{reply.pair.name}}</button>
       <view wx:else class="recipe-caption">{{reply.pair?reply.pair.name:replyItem.name}}</view>
     </view>
     <view class="reply-ctas">

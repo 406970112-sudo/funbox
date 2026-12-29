@@ -11,8 +11,8 @@
         <view class="sunset"></view>
         <view class="topbar">
           <button class="chip" bindtap="guide" data-tab="0">生存手册</button>
-          <button class="chip" bindtap="toggleMusic">{{music ? '♫ 音乐开' : '音乐关'}}</button>
-          <button class="chip" bindtap="toggleSound">{{sound ? '♪ 音效开' : '音效关'}}</button>
+          <button class="chip" bindtap="toggleMusic"><fb-icon name="{{music ? 'note' : 'note-off'}}" size="32rpx" />{{music ? '音乐开' : '音乐关'}}</button>
+          <button class="chip" bindtap="toggleSound"><fb-icon name="{{sound ? 'volume' : 'mute'}}" size="32rpx" />{{sound ? '音效开' : '音效关'}}</button>
         </view>
         <image wx:if="{{region.title === '僵尸大作战' && image.logo}}" class="logo" mode="aspectFit" src="{{image.logo}}" aria-label="{{region.title}}"/>
         <view wx:else class="title" aria-label="{{region.title}}"><text class="caption">{{region.title}}</text></view>

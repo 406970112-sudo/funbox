@@ -8,7 +8,7 @@
       <block wx:elif="{{region.type === 'search'}}">
         <view class="search-row{{region.skin}}">
           <view class="search-field">
-            <nb-icon name="search" size="34" />
+            <fb-icon name="search" size="34rpx" />
             <input
               class="search-input"
               value="{{query}}"
@@ -42,11 +42,11 @@
       <block wx:elif="{{region.type === 'filters'}}">
         <view class="filter-row{{region.skin}}">
           <view class="filter-button {{favoriteOnly ? 'filter-active' : ''}}" hover-class="nb-tap-btn" bindtap="toggleFavoriteOnly" role="button">
-            <nb-icon name="star" tone="{{favoriteOnly ? 'primary' : 'default'}}" size="32" />
+            <fb-icon name="{{favoriteOnly ? 'star-gold' : 'star'}}" size="32rpx" />
             <text>{{region.favorites}}</text>
           </view>
           <view class="filter-button {{filterCount ? 'filter-active' : ''}}" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" role="button" aria-label="筛选笔记">
-            <nb-icon name="filter" tone="{{filterCount ? 'primary' : 'default'}}" size="32" />
+            <fb-icon name="filter" size="32rpx" />
             <text>{{region.filter}}</text>
             <text wx:if="{{filterCount}}" class="count-badge">{{filterCount}}</text>
           </view>
@@ -79,7 +79,7 @@
               bindtap="changeBook"
             >
               <view class="book-badge-icon" style="background: {{item.fill}};">
-                <nb-icon name="book" tone="primary" size="38" />
+                <fb-icon name="book" size="38rpx" />
               </view>
               <text class="book-name">{{item.name}}</text>
               <text class="book-count">{{item.noteCount}} 篇</text>
@@ -189,7 +189,7 @@
           <view wx:for="{{tags}}" wx:key="tag" class="chip {{draftTag === item.tag ? 'selected' : ''}}" hover-class="nb-tap-btn" data-tag="{{item.tag}}" bindtap="draftTag"># {{item.tag}}</view>
         </view>
         <view class="favorite-setting" bindtap="draftFavorite">
-          <nb-icon name="star" tone="{{draftFavoriteOnly ? 'primary' : 'default'}}" size="36" />
+          <fb-icon name="{{draftFavoriteOnly ? 'star-gold' : 'star'}}" size="36rpx" />
           <text>只看收藏</text>
           <switch color="#2d5bff" checked="{{draftFavoriteOnly}}" catchtap="stopPropagation" bindchange="draftFavorite" />
         </view>

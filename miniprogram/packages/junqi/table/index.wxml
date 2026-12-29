@@ -1,0 +1,143 @@
+<import src="/templates/junqi-art.wxml" />
+<import src="/templates/board-avatar.wxml" />
+<import src="/templates/board-icon.wxml" />
+<import src="/templates/junqi-board.wxml" />
+<import src="/templates/template-state.wxml" />
+<import src="/templates/room-mode-tabs.wxml" />
+<import src="/templates/room-create.wxml" />
+<template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}" />
+<view wx:if="{{tplReady}}" capture-bind:touchstart="tapOutsideProps" class="junqi board-game {{motionClass}} {{roleTheme ? '' : themeClass}} {{festivalId ? 'festive' : ''}}" style="{{tplLinking ? 'display:none!important' : festivalStyle}}">
+  <block wx:if="{{phase === 'entry' || phase === 'waiting'}}">
+    <fb-new-year wx:if="{{themeClass === 'theme-new-year' && snowMotion !== 'off'}}" motion="{{snowMotion}}" />
+    <fb-festival wx:if="{{festivalId && snowMotion !== 'off'}}" theme="{{festivalId}}" motion="{{snowMotion}}" />
+    <fb-snow active="{{isWinter}}" motion="{{snowMotion}}" />
+    <scroll-view scroll-y class="setup">
+      <view class="setup-body {{phase === 'entry' ? 'mahjong-page entry-theme-general' : ''}}">
+        <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+          <view wx:if="{{region.type === 'notice' && phase === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
+          <view wx:elif="{{region.type === 'intro' && phase === 'entry'}}" class="hero{{region.skin}}">
+            <view class="hero-top">
+              <text class="entry-brand">你的功能盒 / {{tpl.sections.modes[draft.mode]}}</text>
+              <view class="account-link" bindtap="openAuth" hover-class="fb-tap-btn" role="button">
+                <text class="account-mark">{{signedIn ? '已' : '游'}}</text>
+                <text>{{accountName}}</text>
+              </view>
+            </view>
+            <view class="hero-content">
+              <view>
+                <text class="hero-title">{{draft.mode === 'friend' ? region.title : region.aiTitle}}</text>
+                <text class="hero-desc">{{draft.mode === 'friend' ? region.subtitle : region.aiSubtitle}}</text>
+              </view>
+              <view class="art entry-art" aria-hidden="true"><template is="junqi-art" /></view>
+            </view>
+          </view>
+          <view wx:elif="{{region.type === 'modes' && phase === 'entry'}}" class="tabs-wrap{{region.skin}}">
+            <button wx:if="{{resumeCode}}" class="soft resume" bindtap="resume" disabled="{{busy}}">继续上次棋局 · {{resumeCode}}　›</button>
+            <button wx:elif="{{resumePractice}}" class="soft resume" bindtap="resumeLocal" disabled="{{busy}}">继续上次练习　›</button>
+            <template is="room-mode-tabs" data="{{mode:draft.mode === 'friend' ? 'create' : 'join', createLabel:region.friend, joinLabel:region.ai, roomJoinEntry:'visible'}}" />
+          </view>
+          <view wx:elif="{{region.type === 'entry' && phase === 'entry'}}" class="room-create">
+            <template wx:if="{{draft.mode === 'friend'}}" is="room-create-info" data="{{battle:true, name:draft.title, nickname:draft.name, password:draft.password, avatarUrl, accountInitial, disabled:busy, skin:region.skin}}" />
+            <view wx:else class="create-card create-options ai-level{{region.skin}}">
+              <view class="create-heading">{{region.level}}<fb-asset class="face" src="{{practiceFace.presetKey}}" fallback="{{practiceFace.backupKey}}" aria-hidden="true" /></view>
+              <view class="create-choices">
+                <button wx:for="{{levels}}" wx:key="id" class="create-choice {{draft.level === item.id ? 'create-selected' : ''}}" data-field="level" data-value="{{item.id}}" bindtap="choose" aria-pressed="{{draft.level === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
+              </view>
+            </view>
+            <view class="create-card match-options">
+              <view class="option-row jq-variant">
+                <text>对局玩法</text>
+                <view class="create-choices">
+                  <button wx:for="{{variants}}" wx:key="id" class="create-choice {{draft.variant === item.id ? 'create-selected' : ''}}" data-field="variant" data-value="{{item.id}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.variant === item.id}}" hover-class="motion-pressed">{{item.label}}</button>
+                </view>
+              </view>
+              <view class="jq-caption">{{variantTips[draft.variant]}}</view>
+              <view class="option-row">
+                <view class="first-side">{{region.first}}<view class="first-color"><view class="first-dot"></view>红方先行</view></view>
+                <view class="create-choices">
+                  <button wx:for="{{['host','guest','random']}}" wx:key="*this" class="create-choice {{draft.first === item ? 'create-selected' : ''}}" data-field="first" data-value="{{item}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.first === item}}" hover-class="motion-pressed">{{item === 'host' ? '我先手' : item === 'random' ? '随机' : draft.mode === 'ai' ? '小橘先手' : '好友先手'}}</button>
+                </view>
+              </view>
+              <view class="option-row">
+                <text>{{region.limit}}</text>
+                <view class="create-choices">
+                  <button wx:for="{{limits}}" wx:key="*this" class="create-choice {{draft.seconds === item ? 'create-selected' : ''}}" data-field="seconds" data-value="{{item}}" bindtap="choose" disabled="{{busy}}" aria-pressed="{{draft.seconds === item}}" hover-class="motion-pressed">{{item ? item + ' 秒' : '不限时'}}</button>
+                </view>
+              </view>
+            </view>
+            <view class="chess-rules row">
+              <text>{{region.board}}</text>
+              <button class="details" bindtap="openSheet" data-sheet="rules" hover-class="motion-pressed">{{region.rules}}<view class="arrow" aria-hidden="true" /></button>
+            </view>
+            <view wx:if="{{error && !sheet}}" class="error-banner" role="alert">{{error}}</view>
+            <button class="primary-button create-submit" loading="{{busy}}" disabled="{{busy}}" bindtap="start" hover-class="motion-pressed" hover-start-time="0" hover-stay-time="120">{{draft.mode === 'friend' ? region.create : region.start}}</button>
+            <view wx:if="{{draft.mode === 'friend'}}" class="row secondary">
+              <button class="link" data-sheet="join" bindtap="openSheet" disabled="{{busy}}" hover-class="motion-pressed"><fb-asset class="link-icon" src="icons/keyboard-clay.png" mode="aspectFit" aria-hidden="true" />{{region.join}}</button>
+              <button class="link" bindtap="scan" disabled="{{busy}}" hover-class="motion-pressed"><fb-asset class="link-icon" src="icons/scan-clay.png" mode="aspectFit" aria-hidden="true" />{{region.scan}}</button>
+            </view>
+            <button wx:if="{{historyEntry && historyEntry !== 'hidden'}}" class="link records" bindtap="openHistory">{{tpl.sections.entry.history}} ›</button>
+          </view>
+          <block wx:elif="{{region.type === 'seats' && phase === 'waiting'}}">
+            <include src="/templates/board-lobby.wxml" />
+          </block>
+        </block>
+      </view>
+    </scroll-view>
+    <view wx:if="{{editingField}}" class="room-create"><template is="room-create-editor" data="{{editor:roomEditor}}" /></view>
+  </block>
+
+  <view wx:else class="match {{!effects ? 'quiet-combat' : ''}} {{phase}} {{propTray ? 'prop-open' : ''}} {{offer && !offer.mine ? 'receiving' : ''}}">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <block wx:if="{{region.type === 'table'}}">
+        <view wx:if="{{liveReview}}" class="row card log-title">
+          <text>对局棋谱</text><view>{{limit ? '本手剩余 ' + remaining + ' 秒' : variantLabel + ' · 共 ' + count + ' 手'}}</view>
+        </view>
+        <block wx:elif="{{phase === 'result'}}"><include src="/templates/board-summary.wxml" /></block>
+        <view wx:elif="{{phase === 'deploy'}}" class="row card player deployment">
+          <view class="identity">
+            <view>{{variantLabel}}布阵 · 我执{{players[0].label}}</view>
+            <view class="time">{{deployed ? '布阵已确认，等待好友' : selected >= 0 ? '点另一枚己方棋子交换位置' : otherReady ? '好友已就绪，请确认布阵' : '点选两枚棋子换位，也可直接开局'}}</view>
+          </view>
+          <button class="link" bindtap="openSheet" data-sheet="rules">玩法规则<view class="arrow"></view></button>
+        </view>
+        <block wx:else>
+          <block wx:for="{{[1]}}" wx:for-item="seat" wx:key="*this"><include src="./seat.wxml" /></block>
+        </block>
+        <template is="junqi-board" data="{{
+          area, variant, phase, liveReview, cells:liveReview ? reviewFrame.cells : cells,
+          lastTo:liveReview ? reviewFrame.lastTo : lastTo, lastFrom:liveReview ? reviewFrame.lastFrom : lastFrom,
+          marks:liveReview ? emptyMarks : marks, selected:liveReview ? -1 : selected, hintTo:liveReview ? -1 : hintTo, showCoords,
+          animTo, impact, flash, sparks, invalidPoint, effect, slideStyle
+        }}" />
+        <block wx:if="{{phase === 'playing' && !liveReview}}">
+          <block wx:for="{{[0]}}" wx:for-item="seat" wx:key="*this"><include src="./seat.wxml" /></block>
+          <view wx:if="{{!area.brief}}" class="row card move-info">
+            <text>第 {{count + 1}} 手</text>
+            <view class="row"><template is="board-icon" data="{{kind:'timer'}}" />{{duration}}</view>
+            <button bindtap="openLiveReview"><template is="board-icon" data="{{kind:'list'}}" />棋谱<view class="arrow"></view></button>
+          </view>
+        </block>
+      </block>
+      <block wx:elif="{{region.type === 'controls' && phase === 'deploy'}}">
+        <view class="row controls card deploy-tools">
+          <button bindtap="undoDeploy" disabled="{{!changed || deployed || busy}}"><template is="board-icon" data="{{kind:'undo'}}" />撤销</button>
+          <button bindtap="shuffle" disabled="{{deployed || busy}}"><template is="board-icon" data="{{kind:'dice'}}" />换一阵</button>
+          <button bindtap="openSheet" data-sheet="formation" disabled="{{deployed || busy}}"><template is="board-icon" data="{{kind:'formation'}}" />我的阵型</button>
+          <button bindtap="confirmAction" data-action="cancelSetup" disabled="{{disconnected || busy}}"><template is="board-icon" data="{{kind:'home'}}" />返回</button>
+        </view>
+        <block wx:if="{{disconnected}}"><include src="/templates/board-offline.wxml" /></block>
+        <view wx:else class="row end-actions actions">
+          <button class="primary" bindtap="deploy" disabled="{{deployed || busy}}" loading="{{busy}}">{{deployed ? '等待好友确认布阵…' : '确认布阵，开始对战'}}</button>
+        </view>
+      </block>
+      <block wx:elif="{{(region.type === 'controls' && phase === 'playing') || (region.type === 'result' && phase === 'result')}}">
+        <include src="/templates/board-actions.wxml" />
+      </block>
+    </block>
+  </view>
+  <include src="/templates/board-sheets.wxml" />
+  <fb-confetti trigger="{{celebrateNonce}}" gold="{{true}}" />
+  <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{2000}}" />
+</view>
+
+<view hidden="{{tplLinking}}"><fb-prop-stage wx:if="{{tplReady && online}}" id="propStage" bind:stageavailable="propStageReady"/></view>

@@ -1,0 +1,265 @@
+@import "/templates/sichuan-icon.wxss";
+@import "./entry-state.wxss";
+@import "./sangong-icon.wxss";
+@import "./zombie-placeholder.wxss";
+
+.home-page, .discover-page {
+  --entry-card-height: 160rpx;
+  --entry-gap: 14rpx;
+}
+
+.discover-grid, .discover-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--entry-gap);
+}
+
+.discover-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 6rpx 8rpx;
+  align-content: center;
+  min-height: var(--entry-card-height);
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 18rpx 20rpx;
+  overflow: hidden;
+  border: 2rpx solid #fff;
+  border-radius: 26rpx;
+  transition: transform 125ms ease-out, filter 125ms ease-out;
+}
+
+.notebook-entry { background: #eaf2ff; }
+.gift-ledger-entry { background: linear-gradient(120deg,#f5fffc,#d9f5ed); }
+.meme-entry { background: #eeeaff; }
+.listening-entry { background: linear-gradient(114deg,#eff5ff,#e0ebff); }
+.holiday-entry { background: #e8f7f1; }
+
+.discover-title {
+  grid-column: 1;
+  display: block;
+  color: var(--fb-ink);
+  font-size: 31rpx;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.discover-copy { min-width: 0; }
+.discover-desc { display: block; color: #5c6b82; font-size: 22rpx; line-height: 1.35; }
+.discover-copy .discover-desc + .discover-desc { margin-top: 6rpx; }
+.meme-entry .discover-desc { color: #615e7c; }
+
+.discover-entry-art {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 88rpx;
+  height: 88rpx;
+  transition: transform 240ms cubic-bezier(.18,.84,.29,1.2);
+}
+
+.discover-entry-art .note-art--sm {
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+}
+
+.discover-card-pressed { transform: translateY(3rpx) scale(.972); filter: brightness(.97); }
+.discover-card-pressed .discover-entry-art { transform: translateY(6rpx) rotate(-7deg) scale(.96); }
+.meme-entry.discover-card-pressed .discover-entry-art { transform: translateY(6rpx) rotate(7deg) scale(.96); }
+
+.holiday-entry {
+  grid-template-rows: auto auto auto;
+  row-gap: 2rpx;
+}
+
+.holiday-entry-summary, .holiday-entry-footer {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8rpx;
+}
+.holiday-entry-count {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+  color: var(--fb-primary);
+  font-size: 22rpx;
+  font-weight: 800;
+}
+.holiday-entry-number { font-size: 36rpx; line-height: 1; font-variant-numeric: tabular-nums; }
+.holiday-tone-near, .holiday-tone-tomorrow, .holiday-workday { color: #b54a18; }
+.holiday-tone-holiday { color: #0a7a59; }
+
+.holiday-art-img {
+  grid-row: 1 / 4;
+  width: 62rpx;
+  height: 62rpx;
+}
+.discover-grid-slot:only-child .holiday-art-img { width: 108rpx; height: 108rpx; }
+
+.party-entry {
+  background: linear-gradient(155deg, #fffaf0 0%, #fef3dc 100%);
+  border-color: rgba(245, 158, 11, 0.16);
+}
+.party-entry .discover-desc { color: #7c582b; }
+
+.motion-reduced .discover-card, .motion-reduced .discover-entry-art { transition: none; }
+.motion-reduced .discover-card-pressed, .motion-reduced .discover-card-pressed .discover-entry-art { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .discover-card, .discover-entry-art { transition: none; }
+  .discover-card-pressed, .discover-card-pressed .discover-entry-art { transform: none; }
+}
+
+.meetup-entry { background: #e6f2ff; }
+.meetup-entry .discover-desc { color: #405f87; }
+.meetup-entry .discover-entry-art { width: 96rpx; height: 96rpx; }
+.theme-winter .meetup-entry { background: linear-gradient(140deg, #ecf8ff, #cbdeff); }
+
+.theme-winter .gift-ledger-entry { background: linear-gradient(130deg,#edfaff,#d3edf9); }
+.theme-new-year .gift-ledger-entry { background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat, linear-gradient(140deg,#ffe2d0,#fff5e7); }
+.theme-new-year .gift-ledger-entry .discover-desc { color: var(--fb-muted); }
+/* 入口使用在线插画。主题只改变卡片底色，文字与动效沿用面板。 */
+.discover-card.battle-entry,.home-page .battle-entry {background:linear-gradient(125deg,#eef5ff,#d3e5ff)}
+.theme-winter .battle-entry {background:linear-gradient(125deg,#faffff,#c9e8ff)}
+.theme-new-year .battle-entry {background:linear-gradient(120deg,#fff6df,#ffd5b8)}
+.festive .battle-entry {background:linear-gradient(120deg,var(--fest-mist),var(--fest-rose))}
+.role-skin .battle-entry {background:linear-gradient(120deg,var(--role-card),var(--role-tint))}
+.role-skin .battle-entry .meetup-state {color:var(--role-accent)}
+.role-skin .battle-entry .discover-title,.role-skin .battle-entry .meetup-title {color:var(--role-ink)}
+.role-skin .battle-entry .discover-desc,.role-skin .battle-entry .meetup-caption {color:var(--role-muted)}
+.battle-entry .discover-title { grid-column: 1 / -1; font-size: 29rpx; }
+.battle-entry .discover-entry-art { grid-row: 2; width: 72rpx; height: 72rpx; }
+.battle-entry .sg-mark, .battle-entry .sc-mark { font-size: 72rpx; }
+
+/* Gomoku and Xiangqi share the same card and illustration size. */
+.gomoku-entry {background:linear-gradient(130deg,#fff7e9,#ffe7c3)}
+.gomoku-entry .discover-desc {color:#79532d}
+.fishing-entry { background: linear-gradient(114deg,#e7f8ff,#cfeff5); }
+.fishing-entry .discover-desc { color: #345f78; }
+.paws-entry { background: linear-gradient(114deg,#fff0f6,#ffe0ee); }
+.paws-entry .discover-desc { color: #86445f; }
+.panda-entry { background: linear-gradient(114deg,#eafbf4,#cdf2e6); }
+.panda-entry .discover-desc { color: #28635b; }
+.fishing-mark, .paws-mark, .panda-mark {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 26%;
+  background: linear-gradient(145deg,#2868d0,#12549e);
+  color: #fff;
+  font-size: 46rpx;
+  font-weight: 800;
+}
+.paws-mark { background: linear-gradient(145deg,#ae4675,#903660); }
+.panda-mark { background: linear-gradient(145deg,#167466,#155056); }
+.recent-icon .fishing-mark, .recent-icon .paws-mark, .recent-icon .panda-mark { font-size: 28rpx; }
+.theme-winter .gomoku-entry {background:linear-gradient(130deg,#f5fbff,#d6eaff)}
+.theme-winter .gomoku-entry .discover-desc {color:var(--fb-muted)}
+.theme-new-year .gomoku-entry {background:var(--ny-waves) right bottom / 326rpx 100rpx no-repeat,linear-gradient(130deg,#fff6e2,#ffdbc3)}
+.theme-new-year .gomoku-entry .discover-desc {color:var(--fb-muted)}
+.festive .gomoku-entry {background:linear-gradient(130deg,var(--fest-mist),var(--fest-tint))}
+.festive .gomoku-entry .discover-desc {color:var(--fest-muted)}
+.role-skin .gomoku-entry {background:linear-gradient(120deg,var(--role-card),var(--role-tint));border-color:var(--role-edge)}
+.role-skin .gomoku-entry .discover-desc {color:var(--role-muted)}
+
+.gomoku-entry .discover-entry-art {
+  width: 104rpx;
+  height: 104rpx;
+  filter: drop-shadow(0 5rpx 4rpx rgba(113, 63, 23, .17));
+}
+
+.role-skin .battle-entry .discover-entry-art, .role-skin .gomoku-entry .discover-entry-art,
+.role-skin .recent-meetup-icon { filter: drop-shadow(0 2rpx 4rpx rgba(255,255,255,.58)); }
+
+/* 同一行的两个日期入口沿用普通工具卡尺寸，长名称优先为天数让位。 */
+.discover-page .discover-card.date-entry {
+  grid-template-columns: minmax(0,1fr) 96rpx;
+  align-items: center;
+}
+.discover-page .date-entry .discover-entry-art { width: 96rpx; height: 96rpx; }
+.date-entry .discover-title { white-space: nowrap; letter-spacing: -.45rpx; }
+.date-entry .date-line {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6rpx;
+  white-space: nowrap;
+  font-size: 23rpx;
+  line-height: 1.4;
+}
+.date-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.date-tail { flex: none; color: #087958; font-weight: 620; font-variant-numeric: tabular-nums; }
+.date-dot { flex: none; align-self: center; width: 4rpx; height: 4rpx; border-radius: 50%; background: currentColor; opacity: .65; }
+.days-entry .date-tail { color: #2554d7; }
+.holiday-summary { background: linear-gradient(110deg,#e6f8f2,#d5f4e9); }
+.days-entry { background: linear-gradient(110deg,#ecf4ff,#dceaff); }
+.holiday-mark {
+  display: flex; align-items: center; justify-content: center;
+  width: 84rpx; height: 84rpx; margin: 6rpx; border-radius: 22rpx;
+  color: #087958; background: #fff; font-size: 44rpx; font-weight: 750;
+}
+.discover-page.theme-winter .discover-card.holiday-summary { background: linear-gradient(125deg,#e3f8f5,#e5f3ff); }
+.theme-new-year .date-entry { background: linear-gradient(115deg,#fff7ed,#ffe8df); }
+.theme-new-year .date-entry .date-tail { color: #933626; }
+.festive .date-entry { background: linear-gradient(114deg,var(--fest-mist),var(--fest-ice)); }
+.festive .date-entry .date-tail { color: var(--fest-ink); }
+.lulu-skin .date-entry .date-tail { color: var(--ll-copy); }
+.discover-page.role-skin .discover-grid .discover-card.date-entry {
+  background: linear-gradient(90deg,rgba(10,12,30,.88),rgba(10,12,30,.74) 61%,transparent 98%),var(--role-card);
+}
+.role-skin .date-entry .discover-title, .role-skin .discover-card.date-entry .date-line {
+  color: #fffbf6;
+  text-shadow: 0 1rpx 5rpx #0c0c1f;
+}
+.role-skin .date-entry .date-tail { color: #ffdc99; }
+
+/* 日期是实时文字。用原生布局绘制桌历，首次打开和弱网也能显示。 */
+.recent-days { position: relative; }
+.days-art { position: absolute; width: 96rpx; height: 96rpx; left: 50%; top: 50%; transform: translate(-50%,-50%); }
+.recent-days .days-art { transform: translate(-50%,-50%) scale(.6); }
+.days-sun {
+  position: absolute; right: 5rpx; top: 13rpx; width: 27rpx; height: 27rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 26%,#fff8b0,#ffdb54 36%,#ffaf25 72%,#ff8431);
+  box-shadow: 0 2rpx 7rpx rgba(255,201,110,.49);
+}
+.days-page {
+  position: absolute; left: 21rpx; top: 21rpx;
+  width: 54rpx; height: 54rpx;
+  border-radius: 8rpx;
+  transform: rotate(10deg) skewY(-2deg);
+  background: linear-gradient(132deg,#eef5ff,#fff 40%,#fbfdff 73%,#ceddf9);
+  box-shadow: 1rpx 2rpx 0 #d4e5ff,2rpx 4rpx 1rpx #91afe7,5rpx 3rpx 0 #4865c7,4rpx 7rpx 8rpx rgba(45,88,161,.25);
+  text-align: center;
+  font-weight: 770;
+}
+.days-month {
+  display: block; height: 20rpx; line-height: 20rpx; border-radius: 8rpx 8rpx 1rpx 1rpx;
+  font-size: 11rpx; color: #fff; background: linear-gradient(158deg,#ffa075,#ff7056 33%,#ef412d);
+}
+.days-number { display: block; line-height: 33rpx; font-size: 25rpx; color: #213968; }
+.days-page::before, .days-page::after {
+  content: ""; position: absolute; top: -4rpx; width: 5rpx; height: 11rpx; border-radius: 4rpx;
+  background: linear-gradient(105deg,#b9c8df,#fff 32%,#f4f8ff 53%,#8095bb);
+  box-shadow: 1rpx 1rpx 1rpx rgba(85,38,28,.45);
+}
+.days-page::before { left: 9rpx; }
+.days-page::after { right: 9rpx; }
+.days-cloud {
+  position: absolute; width: 30rpx; height: 11rpx; transform: rotate(-5deg);
+  border-radius: 10rpx; background: linear-gradient(#fff,#f4faff 66%,#d6e5ff);
+  box-shadow: 0 3rpx 3rpx rgba(84,121,206,.19);
+}
+.days-cloud::before, .days-cloud::after { content: ""; position: absolute; border-radius: 50%; background: #fff; }
+.days-cloud::before { left: 4rpx; bottom: 4rpx; width: 15rpx; height: 14rpx; }
+.days-cloud::after { right: 4rpx; bottom: 5rpx; width: 10rpx; height: 10rpx; }
+.days-cloud-back { left: 3rpx; top: 48rpx; }
+.days-cloud-front { right: 2rpx; bottom: 19rpx; }

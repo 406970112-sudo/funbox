@@ -20,7 +20,7 @@ type HomeLayout struct {
 // the ledger inherits its discover policy, just like the existing local pins.
 func validHomeCard(id string) bool {
 	switch id {
-	case "three-card", "holdem", "sichuan", "sangong", "gomoku", "xiangqi", "zombie", "fishing", "paws", "panda",
+	case "three-card", "holdem", "sichuan", "sangong", "joker", "gomoku", "xiangqi", "junqi", "zombie", "fishing", "paws", "panda",
 		"listening", "notebook", "memes", "meetups", "gift-ledger", "holidays", "party", "website":
 		return true
 	default:

@@ -19,7 +19,7 @@ function tableBalance(g, receipt) {
   if (receipt && receipt.version > g.version) return receipt.balance;
   const me = g.match.players[g.matchId];
   if (!me || me.exit || me.leaving) return 0;
-  const paid = g.table?.net && !g.table.done ? Math.max(0,-g.table.net[g.me])
+  const paid = g.joker ? 10 : g.table?.net && !g.table.done ? Math.max(0,-g.table.net[g.me])
     : g.hand?.turn >= 0 ? (g.hand.players[g.me]?.reserved ?? g.hand.players[g.me]?.paid) || 0 : 0;
   return Math.max(0,me.balance - paid);
 }
@@ -110,10 +110,11 @@ Component({
       }
       // 棋局离线时重试按钮在底部，必须让出操作区。
       const locked = turnLocked(status) || !!d.duel || !!(board && d.disconnected);
-      const layoutChanged = !board && (this.scene !== d.mode || this.count !== d.count);
-      const sceneChanged = this.scene && this.scene !== d.mode;
+      const scene = g.joker?.phase === "waiting" ? "lobby" : d.mode;
+      const layoutChanged = !board && (this.scene !== scene || this.count !== d.count);
+      const sceneChanged = this.scene && this.scene !== scene;
       if (layoutChanged) this.bounds = null;
-      this.scene = d.mode;
+      this.scene = scene;
       this.count = d.count;
       if (locked || sceneChanged || d.sheet || d.chatOpen || d.moreOpen) {
         if (this.data.mode || this.data.reply || this.target) this.close(true);
@@ -220,7 +221,7 @@ Component({
     },
     canReceive(seat) {
       const g = this.game, p = g?.members[seat];
-      if (!p || seat===g.me || p.leaving || g.scheduled?.includes(p.id)) return false;
+      if (!p || seat===g.me || p.leaving || g.scheduled?.includes(p.id) || g.joker?.players[seat]?.phase === "left") return false;
       const account = g.match?.players?.[p.id];
       return !account?.leaving && !account?.exit;
     },
@@ -378,7 +379,7 @@ Component({
       clearTimeout(this.coolTimer);
       if (wait > 0 && this.data.mode) this.coolTimer = setTimeout(() => this.render(), wait);
       const fields = { list, quick, pairs, counter:this.counter||null, presets, slots, shelf, tabs, tab, editTab, library, chosen, balance, walletBalance, tablePoints, replyItem,
-        xiangqi:this.group==="xiangqi",
+        xiangqi:this.group==="xiangqi" || this.group==="junqi",
         saved:quick.some(q => q.id === chosen?.id), scrollTop:this.scrolls[tab] || 0,
         blanks:[1,2,3,4,5,6].slice(slots.length), indexPicked:d ? d.index : -1, canUndo:!!d?.undo.length,
         draft:!!d, guest, offline:!this.cat, cooling:wait > 0, fast:this.board && preferences.fast===true };

@@ -1,0 +1,7 @@
+<view class="chat-pulse-dot" aria-hidden="true"/>
+<text class="chat-pulse-copy">{{chatPulse.myTurn && left === 0 ? '本回合已结束' : chatPulse.statusText || ('第 ' + chatPulse.handNumber + ' ' + chatPulse.unit)}}</text>
+<view wx:if="{{chatPulse.myTurn && left > 0}}" class="chat-turn-time">
+  · <text class="chat-time-label">剩余</text><text class="chat-time-number">{{left}}</text>秒
+</view>
+<text wx:elif="{{chatPulse.myTurn && left === null}}">· 不限时</text>
+<text wx:elif="{{!chatPulse.myTurn && !chatPulse.lobby && !chatPulse.ended && left !== null && left !== undefined}}" class="chat-pulse-sec">{{left}}s</text>

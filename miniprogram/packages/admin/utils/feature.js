@@ -2,7 +2,7 @@ const { PLACEMENT_LABELS, AUDIENCE_LABELS } = require("./admin");
 
 function placementLabel(feature, id) {
   if (feature.id === "rewarded-ad" && id === "points") return "积分任务";
-  if (["gomoku", "xiangqi"].includes(feature.id) && id === "home") return "首页卡片与回桌";
+  if (["gomoku", "xiangqi", "junqi"].includes(feature.id) && id === "home") return "首页卡片与回桌";
   return PLACEMENT_LABELS[id] || id;
 }
 
@@ -29,6 +29,7 @@ function featureView(feature) {
     maintenanceHint: feature.id === "rewarded-ad" ? "隐藏广告任务并暂停发放积分"
       : feature.id === "share-rewards" ? "显示维护提示，暂停分享领积分和旧链接发分"
       : feature.id === "add-guide" ? "显示维护提示，暂停发放积分"
+      : feature.id === "joker" ? "暂停开新局，进行中的单人和好友对局可继续至结算"
       : ["mahjong", "poker", "general"].includes(feature.id) ? "暂停创建新牌局，进行中的牌局可继续" : "打开此功能时提示维护中",
     statusLabel: !feature.enabled ? "入口已关闭"
       : feature.maintenance ? "维护中" : visiblePlacements.length ? "已展示" : "未展示",

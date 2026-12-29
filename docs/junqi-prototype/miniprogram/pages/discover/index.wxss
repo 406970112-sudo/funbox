@@ -1,0 +1,94 @@
+@import "./discover.wxss";
+@import "./panels.wxss";
+@import "./tabbar.wxss";
+
+.tab-panel { height: 100vh; }
+.launch-state { animation: fb-reveal 150ms ease 180ms backwards; }
+@media (prefers-reduced-motion: reduce) { .launch-state { animation: none; } }
+.layout-span { grid-column: 1 / -1; }
+.home-page { --entry-card-height: 160rpx; --entry-gap: 14rpx; }
+.home-half.home-junqi .home-art { font-size: 100rpx; }
+.home-page .resume-button { color: #2d5bff; }
+.profile-page .account-card { margin-top: 27rpx; }
+.profile-page .service-row { border-top: 1rpx solid var(--fb-line); }
+.profile-page .service-list > .service-row:first-child,
+.profile-page picker .service-row { border-top: 0; }
+.profile-page .section-head { margin: 42rpx 4rpx 19rpx; }
+.profile-page .section-title { font-size: 34rpx; font-weight: 750; line-height: 50rpx; }
+.profile-page .identity-edit-chip { color: #2d5bff; }
+.role-skin .resume-button, .role-skin .identity-edit-chip { color: #223776; }
+.role-skin .account-card { background: var(--role-card); border-color: var(--role-edge); }
+.role-skin .identity-name { color: var(--role-ink); }
+.role-skin .identity-meta { color: var(--role-muted); }
+.role-skin .identity-card .identity-copy { max-width: none; }
+.entry-fallback {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  font-size: 26rpx; font-weight: 800; color: #fff;
+  border-radius: 24%; background: linear-gradient(145deg, #4d83ff, #204ac8);
+}
+
+/* 长宽以同一图标框为基准。两枚立体棋子的高光、刻字、阴影均由 WXSS 绘制。 */
+.discover-entry-art { font-size: 96rpx; }
+.discover-grid-slot:only-child .discover-entry-art { font-size: 100rpx; }
+.recent-icon { font-size: 56rpx; flex-shrink: 0; }
+.jq-mark { position: relative; width: 1em; height: 1em; pointer-events: none; }
+.jq-tile {
+  position: absolute;
+  display: flex; align-items: center; justify-content: center;
+  width: .76em; height: .45em;
+  box-sizing: border-box; border: .018em solid #fff0c2; border-radius: .088em;
+  box-shadow: inset .018em .032em .018em rgba(255,255,255,.46),
+    inset -.018em -.03em .014em rgba(45,17,17,.19),
+    0 .049em 0 var(--jq-edge), 0 .07em 0 var(--jq-bevel),
+    .012em .09em .06em rgba(49,23,22,.26);
+}
+.jq-tile::after {
+  content: ""; position: absolute; left: 5%; top: 10%; width: 90%; height: 80%;
+  border: .012em solid rgba(255,244,203,.6); box-sizing: border-box; border-radius: .045em;
+}
+.jq-blue {
+  left: .065em; top: .085em; transform: rotate(-10deg);
+  --jq-edge: #2b598a; --jq-bevel: #173259;
+  background: linear-gradient(145deg, #74b7f6 2%, #327aca 44%, #1f4e9c 100%);
+}
+.jq-red {
+  left: .165em; top: .395em; transform: rotate(9deg);
+  --jq-edge: #ce5d28; --jq-bevel: #8b2918;
+  background: linear-gradient(145deg, #ff8f62 2%, #eb4d39 40%, #bc241c 100%);
+}
+.jq-print, .jq-star {
+  display: block; line-height: 1; color: #fff3bc; font-size: .27em; font-weight: 900;
+  letter-spacing: .04em; text-shadow: 0 .055em .02em #791916;
+}
+.jq-star { color: #ffe08c; font-size: .31em; text-shadow: 0 .055em .02em #14336d; }
+.recent-icon .jq-print { font-size: .286em; }
+
+/* 本机入口管理 */
+.entry-admin { padding: 10rpx 30rpx calc(178rpx + env(safe-area-inset-bottom)); }
+.entry-heading { display: flex; align-items: center; gap: 14rpx; padding: 24rpx 0; }
+.entry-heading .service-value { margin-left: auto; }
+.entry-settings { padding: 0 30rpx; }
+.entry-section { padding: 28rpx 0; }
+.entry-section + .entry-section { border-top: 1rpx solid #edf1f7; }
+.admin-split { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.admin-title, .admin-meta { display: block; }
+.admin-title { font-weight: 700; font-size: 29rpx; }
+.admin-meta { color: #66758d; font-size: 23rpx; margin-top: 8rpx; }
+.home-position { margin: 24rpx 0 8rpx; }
+.option-grid { display: grid; gap: 12rpx; grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 15rpx; }
+.option-grid.two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.option {
+  display: flex; align-items: center; justify-content: center; gap: 10rpx;
+  background: #f5f7fa; border: 2rpx solid transparent; color: #52617a;
+  font-size: 25rpx; line-height: 68rpx; border-radius: 18rpx; font-weight: 600;
+}
+.option.selected { background: #edf3ff; border-color: #c3d3ff; color: #2654de; }
+.admin-tick { width: 8rpx; height: 18rpx; border: solid currentColor; border-width: 0 3rpx 3rpx 0; transform: translateY(-2rpx) rotate(45deg); }
+.entry-actions {
+  display: flex; gap: 18rpx; position: fixed; left: 0; right: 0; bottom: 0;
+  background: white; box-shadow: 0 -6rpx 24rpx rgba(38,76,133,.05);
+  padding: 20rpx 30rpx calc(20rpx + env(safe-area-inset-bottom));
+}
+.entry-actions button { font-size: 28rpx; line-height: 88rpx; border-radius: 24rpx; font-weight: 700; }
+.admin-secondary { flex: 1; color: #234cba; background: #edf3ff; }
+.admin-primary { flex: 2; color: #fff; background: #2d5bff; }

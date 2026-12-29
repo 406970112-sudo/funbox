@@ -1,0 +1,12 @@
+<template name="board-icon">
+  <view class="board-icon" aria-hidden="true">
+    <view class="board-icon-art board-icon-{{kind}}">
+      <view class="board-icon-base"></view>
+      <view class="board-icon-detail"></view>
+      <block wx:if="{{kind === 'bulb'}}">
+        <view class="board-icon-rays"></view>
+        <view class="board-icon-rays lower"></view>
+      </block>
+    </view>
+  </view>
+</template>

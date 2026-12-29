@@ -11,16 +11,16 @@
     <view wx:if="{{stale}}" class="conflict" data-action="reload" bindtap="tap">有新版本，当前修改已保留<text>重新加载</text></view>
     <view class="search-line">
       <view class="search-box fb-card">
-        <view class="magnify"></view>
+        <fb-icon name="search" size="34rpx" aria-hidden="true" />
         <input class="flex" placeholder="搜索道具名称或编号" placeholder-class="placeholder" value="{{search}}"
           confirm-type="search" bindinput="editSearch" disabled="{{busy || (edit && edit.invalid)}}" aria-label="搜索道具名称或编号"/>
         <view class="clear" wx:if="{{search}}" bindtap="tap" data-action="clear" aria-label="清空搜索">×</view>
         <view wx:if="{{mode !== 'sort'}}" class="filter {{fee ? 'blue' : ''}}" data-action="filter" bindtap="tap" role="button">
-          <view class="funnel"></view>{{fee ? feeFilters[fee] : '筛选'}}
+          <fb-icon name="filter" size="32rpx" aria-hidden="true" />{{fee ? feeFilters[fee] : '筛选'}}
         </view>
       </view>
       <view wx:if="{{mode === 'browse'}}" class="settings fb-card {{frequencyChanged ? 'marked' : ''}}" data-action="header"
-        bindtap="tap" role="button" aria-label="{{tpl.sections.current.title}}、组合技与变更记录"><view class="gear"></view></view>
+        bindtap="tap" role="button" aria-label="{{tpl.sections.current.title}}、组合技与变更记录"><fb-icon name="gear" size="40rpx" aria-hidden="true" /></view>
     </view>
     <view wx:if="{{mode !== 'sort'}}" class="tabs">
       <view wx:for="{{tabs}}" wx:key="title" role="button" class="tab {{status === index ? 'active' : ''}}"
@@ -31,9 +31,9 @@
       <view wx:else class="group-trigger {{group ? 'blue' : ''}}" bindtap="tap" data-action="groups" role="button">{{group || '全部分组'}}<view class="chevron"></view></view>
       <view class="commands">
         <block wx:if="{{mode === 'browse'}}">
-          <view bindtap="tap" data-action="view" role="button"><view class="{{grid ? 'list-symbol' : 'grid-symbol'}}"></view>{{grid ? '列表' : '宫格'}}</view>
-          <view bindtap="tap" data-action="sort" role="button"><text class="sort-symbol">⇅</text>排序</view>
-          <view class="blue separated" bindtap="tap" data-action="batch" role="button"><view class="pen"></view>批量编辑</view>
+          <view bindtap="tap" data-action="view" role="button"><fb-icon name="{{grid ? 'list' : 'tiles'}}" size="30rpx" aria-hidden="true" />{{grid ? '列表' : '宫格'}}</view>
+          <view bindtap="tap" data-action="sort" role="button"><fb-icon name="sort" size="30rpx" aria-hidden="true" />排序</view>
+          <view class="blue separated" bindtap="tap" data-action="batch" role="button"><fb-icon name="edit" size="30rpx" aria-hidden="true" />批量编辑</view>
         </block>
         <block wx:else>
           <view wx:if="{{mode === 'batch' && count}}" class="blue" bindtap="tap" data-action="all" role="button">{{allSelected ? '取消全选' : '全选'}} ({{count}})</view>

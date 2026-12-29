@@ -1,0 +1,32 @@
+<import src="/templates/joker.wxml"/>
+<import src="./fragments.wxml"/>
+<view class="room-hero h-final-hero{{region.skin}}">
+  <template is="joker-emblem" data="{{size:'h-final-emblem'}}"/>
+  <view class="h-grow">
+    <view class="h-personal">{{report.mode}} · {{region.title}}</view>
+    <view class="heading">{{report.won ? '三幕全通关！' : '第 ' + report.act + ' 幕谢幕'}}</view>
+    <view class="h-final-net"><text>{{report.total}}</text>分</view>
+  </view>
+</view>
+<view class="box">
+  <template is="jk-metrics" data="{{record:report}}"/>
+  <view class="line row"><text>本幕得分</text><text>{{s.score}} / {{s.target}}</text></view>
+  <view class="line row"><text>{{report.won ? '本机最高' : '距离过关'}}</text><text>{{report.won ? best : s.target - s.score}} 分</text></view>
+  <button class="jk-inline jk-review" data-sheet="log" bindtap="open">查看每手出牌和得分 ›</button>
+</view>
+<view wx:if="{{match}}" class="box">
+  <view class="row"><text class="heading">同牌排名</text><text class="tiny">本地模拟</text></view>
+  <template is="jk-ranks" data="{{list:standings,points:match.points}}"/>
+  <view class="hint" wx:if="{{match.points}}">积分仅演示，首位并列不增减</view>
+</view>
+<view wx:else class="box">
+  <view class="heading">本局伙伴</view>
+  <view class="jk-squad"><view wx:for="{{team}}" wx:key="id"><template is="partner-card" data="{{j:item}}"/></view></view>
+</view>
+<view class="bottom">
+  <view class="actions jk-replay"><button class="link" bindtap="backEntry">返回大厅</button><button class="link" bindtap="sameDeal">重玩同一副牌</button><button class="link" open-type="share">邀请挑战</button></view>
+  <view class="actions">
+    <button class="soft jk-poster" bindtap="poster">{{region.poster}}</button>
+    <button class="primary jk-again" bindtap="handleTemplateTap" data-ft-type="result" data-ft-action="{{region.onTap}}" hover-class="fb-tap-btn">{{region.again}}</button>
+  </view>
+</view>

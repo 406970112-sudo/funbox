@@ -14,7 +14,7 @@
         <view
           wx:if="{{mode === 'online' || !(tab === 'favorites' && favoriteMode === 'favorites' && loggedIn)}}"
           class="search-box"
-        ><view class="search-icon" aria-hidden="true" /><input
+        ><fb-icon name="search" size="30rpx" /><input
             value="{{q}}"
             bindinput="onInput"
             bindconfirm="search"
@@ -42,7 +42,7 @@
         role="button"
         aria-label="复制 ChineseBQB 来源网址"
         hover-class="source-pressed"
-      ><text class="source-label">ChineseBQB · {{tab === 'categories' ? categoryTotal + ' 个分类' : '按已有标签与分类搜索'}}</text><view class="copy-icon" aria-hidden="true" /></view>
+      ><text class="source-label">ChineseBQB · {{tab === 'categories' ? categoryTotal + ' 个分类' : '按已有标签与分类搜索'}}</text><fb-icon name="copy" size="26rpx" /></view>
       <view wx:if="{{mode === 'online'}}" class="online-panel">
         <button class="online-toggle" bindtap="toggleOnlineDetails" aria-expanded="{{onlineDetailsExpanded}}" aria-label="{{onlineDetailsExpanded ? '收起多站搜索信息' : '展开多站搜索信息'}}">
           <text class="online-toggle-title">{{region.title}}</text>
@@ -288,7 +288,7 @@
                 >{{item.unavailable ? '内容已下架' : '图片暂不可用'}}<text>{{item.unavailable ? '可移除此收藏' : '点按详情可重试'}}</text></view><text
                   wx:if="{{item.animated}}"
                   class="gif-badge"
-                >动图</text><button wx:if="{{!item.unavailable}}" class="tile-favorite-fab {{item.favorite ? 'is-favorite' : ''}}" hover-class="fb-tap-btn" data-id="{{item.id}}" catchtap="toggleFavorite" disabled="{{favoriteBusy[item.id]}}" aria-label="{{item.favorite ? '取消收藏' : '收藏图片'}}">{{item.favorite ? '★' : '☆'}}</button>
+                >动图</text><button wx:if="{{!item.unavailable}}" class="tile-favorite-fab {{item.favorite ? 'is-favorite' : ''}}" hover-class="fb-tap-btn" data-id="{{item.id}}" catchtap="toggleFavorite" disabled="{{favoriteBusy[item.id]}}" aria-label="{{item.favorite ? '取消收藏' : '收藏图片'}}"><fb-icon name="{{item.favorite ? 'star-gold' : 'star'}}" size="28rpx" /></button>
               </view><text class="tile-title">{{item.title}}</text><text wx:if="{{mode === 'online' && item.sourceName}}" class="tile-source">{{item.sourceName}}</text><text
                 wx:if="{{mode === 'library' && (item.unavailable || broken[item.id]) && tab === 'favorites' && favoriteMode === 'favorites'}}"
                 class="remove-link"
@@ -326,7 +326,7 @@
       <view
         wx:if="{{!loading && !error && (mode === 'library' && tab === 'categories' ? !categories.length : !items.length)}}"
         class="empty-state"
-      ><view class="empty-icon" aria-hidden="true"><view class="search-icon" /></view><text>{{mode === 'online' ? (onlineSearched ? '本页没有图片，请查看各来源状态' : '输入关键词，选择来源后点击搜索') : (tab === 'favorites' ? '这里还没有图片' : '没有找到，换个词试试')}}</text><text wx:if="{{mode === 'library'}}" class="muted">{{region.emptyText}}</text><button wx:if="{{mode === 'library' && q && tab !== 'favorites'}}" bindtap="searchOnline">用这个词联网搜图</button><button
+      ><view class="empty-icon" aria-hidden="true"><fb-icon name="search" size="60rpx" /></view><text>{{mode === 'online' ? (onlineSearched ? '本页没有图片，请查看各来源状态' : '输入关键词，选择来源后点击搜索') : (tab === 'favorites' ? '这里还没有图片' : '没有找到，换个词试试')}}</text><text wx:if="{{mode === 'library'}}" class="muted">{{region.emptyText}}</text><button wx:if="{{mode === 'library' && q && tab !== 'favorites'}}" bindtap="searchOnline">用这个词联网搜图</button><button
           wx:if="{{mode === 'library'}}"
           data-tab="categories"
           bindtap="changeTab"

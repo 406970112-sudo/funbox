@@ -1,0 +1,123 @@
+/* 复用三个棋牌分包的聊天面板、消息流及速发条。聊天浮层在牌桌布局之外。 */
+.js-talk {position:absolute;left:0;top:0;width:0;height:0;--ink:#172139;--blue:#2d5bff;color:var(--ink);line-height:1.4;font-weight:550}
+.js-talk .chat-mask,.js-talk .chat-quick-mask {z-index:120}
+.js-talk .chat-quick-dock {position:fixed;right:18rpx;bottom:calc(20vh + env(safe-area-inset-bottom));z-index:121}
+.mode-lobby .js-talk .chat-quick-dock {right:28rpx;bottom:calc(var(--lobby-actions) + var(--lobby-entry) + 4rpx)}
+.js-talk .chat-float-mask {z-index:122}
+.js-talk .chat-panel {max-height:66%;height:calc(310px + var(--chat-safe) + var(--chat-cell)*2)}
+.js-talk .chat-history {padding:5px 0}
+.js-talk .js-typing {height:210px}
+.js-talk .chat-input {padding-left:12px}
+.js-talk .chat-phrase text {min-width:0}
+.js-talk .chat-quick-pill .chat-pill-text {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.js-talk .chat-line,.js-talk .chat-post {box-sizing:border-box}
+.js-talk .chat-header .chat-glance-btn {white-space:nowrap}
+.js-talk .chat-sticker-key .chat-choice {gap:1px}
+.js-talk .chat-picker {padding-bottom:4px}
+.js-talk .chat-quick-dock .chat-dock-face {font-size:10px}
+.js-talk .chat-autoclose {white-space:nowrap}
+.js-talk .js-avatar {font-size:14px;font-weight:680;color:#2453bc;text-align:center;line-height:27px;overflow:hidden}
+.js-photo {display:block;width:100%;height:100%}
+.js-sheet,.js-mic {position:relative;display:block;overflow:hidden;flex:none;width:var(--chat-icon);height:var(--chat-icon);pointer-events:none}
+.js-mic {--chat-icon:30px;color:#2453db}
+.js-sheet .js-atlas,.js-mic .js-atlas {position:absolute;display:block;max-width:none;max-height:none;border-radius:0}
+.js-mic-slot,.js-chat-slot {position:absolute;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
+.js-chat-slot {width:33.333333%;height:33.333333%}
+.js-mic-slot {width:50%;height:100%}
+.chat-header .js-sheet,.js-mic {filter:drop-shadow(0 2px 2px #14439229)}
+.js-art-fallback {position:absolute}
+.js-targets {font-size:12px;color:#526687}
+.js-targets .chat-category {max-width:23%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.js-gift-icon,.js-gift-small {font-size:calc(var(--chat-icon) - 2px);line-height:1;display:flex}
+.js-nobody {padding:28px 0;color:#526687;text-align:center;font-size:13px}
+.js-present {position:relative;width:13px;height:10px;border:1.5px solid currentColor;border-radius:2px;margin-top:2px}
+.js-present::before,.js-present::after {content:"";position:absolute;background:currentColor}
+.js-present::before {width:1.5px;top:-3px;bottom:0;left:5.5px}
+.js-present::after {height:1.5px;left:-2px;right:-2px;top:2px}
+.js-swap,.js-voice,.js-wave,.js-record,.js-pop {display:flex;align-items:center;justify-content:center}
+button.js-swap {width:36px;height:40px;color:#355389;font-size:18px}
+button.js-voice {height:40px;flex:1;border-radius:14px;background:#e7efff;color:#2453bc;font-size:14px;font-weight:680}
+button.js-voice.js-held {color:white;background:#315eff}
+.js-wave {gap:.12em;height:1.15em}
+.js-wave view {width:.115em;height:.4em;background:currentColor;border-radius:2em}
+.js-wave view:nth-child(2),.js-wave view:nth-child(4) {height:.77em}
+.js-wave view:nth-child(3) {height:1.1em}
+.js-record {position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);flex-direction:column;gap:14px;width:156px;height:110px;color:white;background:#142743ef;border-radius:22px;font-size:14px;pointer-events:none}
+.js-record.js-cancel {background:#c24544}
+.js-record .js-wave {font-size:30px}
+.js-talk:not(.motion-reduced) .js-record .js-wave view {animation:joker-speak .36s ease-in-out infinite alternate}
+.js-record .js-wave view:nth-child(2n) {animation-delay:-.27s}
+.js-record .js-wave view:nth-child(3) {animation-delay:-.1s}
+@keyframes joker-speak {from {transform:scaleY(.45)} to {transform:scaleY(1.25)}}
+
+button.js-pop {
+  --chat-icon:22px;position:fixed;left:50%;top:88rpx;transform:translateX(-50%);z-index:102;
+  min-height:34px;max-width:82vw;gap:6px;white-space:nowrap;padding:4px 14px;border-radius:24px;
+  font-size:13px;background:#102d5df0;color:white;box-shadow:0 4px 12px #07265a36
+}
+.js-pop .js-sender,.js-pop .js-body {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.js-pop .js-sender {font-weight:550;color:#c0dbff;max-width:6em;flex:none}
+.js-talk:not(.motion-reduced) .js-pop {animation:joker-pop .19s ease-out}
+@keyframes joker-pop {from {opacity:0;margin-top:8px}}
+
+.js-effect {position:fixed;left:50%;top:30%;z-index:128;pointer-events:none;font-size:112rpx}
+.js-flying,.js-halo,.js-ray,.js-caption {position:absolute}
+.js-flying {width:1em;height:1em;left:-.5em;top:-.5em;display:flex;filter:drop-shadow(0 6rpx 7rpx #13367354)}
+.js-halo {width:1.5em;height:1.5em;top:-.75em;left:-.75em;border-radius:50%;background:radial-gradient(circle,#fffef8 10%,#fff4bf84 62%,transparent 75%)}
+.js-ray {left:0;top:0}
+.js-spark {position:absolute;left:-.045em;top:-.045em;width:.09em;height:.09em;background:#ffbe3d;border-radius:50%}
+.js-spark-alt {background:#fff9d1;border-radius:1px}
+.js-fx-rose .js-spark,.js-fx-heart .js-spark {background:#ff789e;border-radius:2rpx}
+.js-fx-rose .js-spark-alt,.js-fx-heart .js-spark-alt {background:#ffb8ce}
+.js-fx-rose .js-spark::before,.js-fx-rose .js-spark::after,.js-fx-heart .js-spark::before,.js-fx-heart .js-spark::after {
+  content:"";position:absolute;width:100%;height:100%;background:inherit;border-radius:50%
+}
+.js-fx-rose .js-spark::before,.js-fx-heart .js-spark::before {top:-50%;left:0}
+.js-fx-rose .js-spark::after,.js-fx-heart .js-spark::after {top:0;left:-50%}
+.js-fx-splash .js-spark {background:#72d2ff;box-shadow:inset 1px 1px 0 white;border-radius:0 50% 50% 50%}
+.js-fx-bomb .js-spark,.js-fx-tomato .js-spark {background:#ff613a;border-radius:50%;box-shadow:0 0 8rpx #ffd971}
+.js-fx-bomb .js-spark-alt,.js-fx-tomato .js-spark-alt {background:#ffffff}
+.js-steam {position:absolute;left:-.19em;top:-.65em;display:flex;gap:.06em}
+.js-steam view {
+  width:.07em;height:.2em;border-radius:55%;border-left:4rpx solid white;box-shadow:-3rpx 0 4rpx #ffecbe4d;
+  animation:joker-steam .63s .41s ease-out both
+}
+.js-steam view:nth-child(2) {animation-delay:.64s}
+.js-steam view:nth-child(3) {animation-delay:.78s}
+@keyframes joker-steam {from {opacity:0} 34% {opacity:1;transform:translate(-4rpx,-10rpx)} to {opacity:0;transform:translate(6rpx,-32rpx) scale(.8,1.35)}}
+.js-caption {
+  top:78rpx;left:0;transform:translateX(-50%);background:#143468ed;color:white;padding:14rpx 24rpx;border-radius:60rpx;
+  white-space:nowrap;font-size:26rpx;max-width:78vw;text-overflow:ellipsis;overflow:hidden;box-shadow:0 3rpx 14rpx #10387f20
+}
+.js-talk:not(.motion-reduced) .js-flying {animation:joker-throw 1.48s cubic-bezier(.19,.79,.43,1) both}
+.js-talk:not(.motion-reduced) .js-halo {animation:joker-flash .72s .29s ease-out both}
+.js-talk:not(.motion-reduced) .js-caption {animation:joker-caption 1.05s .38s ease both}
+.js-talk:not(.motion-reduced) .js-spark {animation:joker-spark .62s .34s ease-out both}
+.js-talk:not(.motion-reduced) .js-spark-alt {animation-delay:.42s}
+.js-talk:not(.motion-reduced) .js-fx-bomb .js-spark {animation-duration:.4s}
+@keyframes joker-throw {
+  0% {transform:translate(24vw,42vh) scale(.32) rotate(30deg);opacity:0}
+  12% {opacity:1}
+  26% {transform:translateY(-12rpx) scale(1.18) rotate(-12deg)}
+  39% {transform:scale(.95) rotate(6deg)}
+  55%,84% {transform:none;opacity:1}
+  100% {transform:translateY(-10rpx) scale(.9);opacity:0}
+}
+@keyframes joker-flash {from {transform:scale(.45);opacity:0} 23% {opacity:1} to {transform:scale(1.55);opacity:0}}
+@keyframes joker-caption {from {margin-top:10rpx;opacity:0} 16%,84% {margin-top:0;opacity:1} to {margin-top:-6rpx;opacity:0}}
+@keyframes joker-spark {
+  from {transform:translateY(-.25em) scale(.15);opacity:0}
+  20% {opacity:1}
+  to {transform:translateY(-1.24em) scale(.55) rotate(135deg);opacity:0}
+}
+@media (max-height:570px) {
+  .js-talk .chat-panel {max-height:80%}
+  .js-talk .chat-header {--chat-head:40px}
+}
+@media (max-width:354px) {
+  .js-talk .chat-picker {padding-left:6px;padding-right:6px}
+  .js-talk .chat-tab {font-size:12px;gap:3px}
+  .js-talk .chat-autoclose {font-size:11px}
+  .js-talk .chat-quick-pill {font-size:11.5px}
+  .js-talk .chat-flash,.js-talk .chat-smile,.js-talk .js-present {display:none}
+}

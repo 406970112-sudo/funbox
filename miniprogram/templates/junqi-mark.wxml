@@ -1,0 +1,6 @@
+<template name="junqi-mark">
+  <view class="jq-mark" aria-hidden="true">
+    <view class="jq-mark-tile jq-mark-blue"><view class="jq-mark-star">★</view></view>
+    <view class="jq-mark-tile jq-mark-red"><view class="jq-mark-print">军旗</view></view>
+  </view>
+</template>

@@ -221,6 +221,61 @@ test("还有几天支持单独关闭发现、保留最近使用和关闭整个�
   assert.equal(page.data.features.find(item => item.id === "holidays").state, "shown");
 });
 
+test("军棋按名称、别名和拼音搜索，单独开放不影响象棋，两者均可批量管理", async () => {
+  const game = entry("junqi", "军棋对战", { enabled: false, revision: 0 });
+  const other = entry("xiangqi", "中国象棋", { enabled: false });
+  const { page, env } = await featureList([game, other], {
+    "PUT /mini-admin/features/junqi": ({ data }) => ({ feature: { ...game, ...data, revision: 1 } }),
+  });
+  page.chooseGroup(event({ id: "games" }));
+  assert.deepEqual(ids(page.data.items), ["xiangqi", "junqi"]);
+  for (const value of ["军棋", "军旗", "陆战棋", "junqi", "jq"]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), ["junqi"], value);
+  }
+  const open = page.toggleFeature(event({ id: "junqi" }));
+  env.confirm();
+  await open;
+  assert.equal(page.data.items[0].state, "shown");
+  assert.equal(page.data.features.find(item => item.id === "xiangqi").enabled, false);
+  page.toggleBatch();
+  assert.deepEqual(page.data.batch.presets[0].ids, ["xiangqi", "junqi"]);
+});
+
+test("小丑牌独立出现在好友对战、入口搜索与批量管理", async () => {
+  const game = entry("joker", "小丑牌", { enabled: false, revision: 0 });
+  const other = entry("sangong", "比三公 · 好友对战", { enabled: false });
+  const { page, env } = await featureList([other, game], {
+    "PUT /mini-admin/features/joker": ({ data }) => ({ feature: { ...game, ...data, revision: data.revision + 1 } }),
+  });
+  page.chooseGroup(event({ id: "games" }));
+  assert.deepEqual(ids(page.data.items), ["sangong", "joker"]);
+  for (const value of ["小丑牌", "同牌挑战", "joker", "xcp", "巡演"]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), ["joker"], value);
+  }
+  const open = page.toggleFeature(event({ id: "joker" }));
+  env.confirm();
+  await open;
+  assert.equal(page.data.items[0].state, "shown");
+  page.openSettings(event({ id: "joker" }));
+  assert.equal(page.data.homePosition, "未放置");
+  assert.deepEqual(ids(page.data.placements), ["home", "discover", "recent"]);
+  assert.match(page.data.feature.maintenanceHint, /继续至结算/);
+  page.togglePlacement(event({ id: "home" }));
+  page.changeRequireLogin(event({}, { value: true }));
+  page.changeMaintenance(event({}, { value: true }));
+  const publish = page.publish();
+  env.confirm();
+  await publish;
+  assert.deepEqual(env.requests.at(-1).data, { enabled: true, visiblePlacements: ["discover", "recent"],
+    audience: "signed_in", maintenance: true, revision: 1 });
+  assert.equal(page.data.items[0].state, "maintenance");
+  assert.equal(page.data.features.find(item => item.id === "sangong").enabled, false);
+  page.toggleBatch();
+  assert.deepEqual(page.data.batch.presets[0].ids, ["sangong", "joker"]);
+});
+
 test("比三公可在好友对战分组搜索、单独开启和批量管理，炸金花入口保持原设置", async () => {
   const game = entry("sangong", "比三公 · 好友对战", { enabled: false, revision: 0 });
   const other = entry("three-card", "炸金花 · 好友对战", { audience: "vip" });

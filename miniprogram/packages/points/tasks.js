@@ -4,6 +4,7 @@ const { discoverPath } = require("../../utils/discover-entries");
 
 const games = [
   { id: "gomoku", name: "五子棋", icon: "gomoku" },
+  { id: "junqi", name: "军棋", icon: "junqi" },
   { id: "xiangqi", name: "中国象棋", icon: "xiangqi" },
   { id: "threeCard", name: "炸金花", icon: "battle-cards", game: "three-card" },
   { id: "holdem", name: "德州扑克", icon: "holdem" },

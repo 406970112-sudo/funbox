@@ -21,7 +21,7 @@
 
 <template name="mahjong-handover-rows">
   <view wx:for="{{handoverHistory}}" wx:key="id" class="history-row">
-    <view class="history-number handover-history-icon" aria-hidden="true">⇄</view>
+    <view class="history-number handover-history-icon" aria-hidden="true"><fb-icon name="swap" size="26rpx" /></view>
     <view class="history-copy">
       <text class="handover-history-meta">{{item.time ? item.time + ' · ' : ''}}换人</text>
       <text class="history-line">{{item.fromName}} 离桌，{{item.toName}} 接手{{item.wind}}位 {{item.pointsText}} 分</text>
@@ -55,7 +55,7 @@
 
   <view wx:elif="{{joinNeeded && previewRoom}}" class="join-preview">
     <view class="preview-welcome">
-      <view class="preview-invite-icon" aria-hidden="true"><view></view><view></view></view>
+      <view class="preview-invite-icon" aria-hidden="true"><fb-icon name="users" size="110rpx" /></view>
       <text class="preview-kicker">{{isGeneral ? '好友邀请你加入房间' : '好友邀请你加入牌局'}}</text>
       <text class="preview-headline">{{isGeneral ? '好友都在，等你加入' : '牌友都在，等你入座'}}</text>
     </view>
@@ -186,7 +186,8 @@
                   <view class="lobby-code-head">
                     <text class="lobby-code-label">房间码</text>
                     <view class="lobby-copy-tag {{roomCodeCopied ? 'lobby-copy-tag-done' : ''}}">
-                      <view class="lobby-icon {{roomCodeCopied ? 'lobby-icon-check' : 'lobby-icon-copy-blue'}}" aria-hidden="true"></view>
+                      <view wx:if="{{roomCodeCopied}}" class="lobby-icon-check" aria-hidden="true" />
+                      <fb-icon wx:else name="copy" size="24rpx" aria-hidden="true" />
                       <text>{{roomCodeCopied ? '已复制' : '复制'}}</text>
                     </view>
                   </view>
@@ -194,12 +195,13 @@
                 </view>
                 <view wx:if="{{hostRoomPassword}}" class="lobby-pwd-bar" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90" bindtap="copyRoomPassword" aria-role="button" aria-label="复制房间密码">
                   <view class="lobby-pwd-left">
-                    <view class="lobby-icon lobby-icon-lock" aria-hidden="true"></view>
+                    <fb-icon name="lock" size="24rpx" aria-hidden="true" />
                     <text class="lobby-pwd-label">房间密码</text>
                   </view>
                   <view class="lobby-pwd-right">
                     <text class="lobby-pwd-value">{{hostRoomPassword}}</text>
-                    <view class="lobby-icon {{roomPasswordCopied ? 'lobby-icon-check' : 'lobby-icon-copy-muted'}}" aria-hidden="true"></view>
+                    <view wx:if="{{roomPasswordCopied}}" class="lobby-icon-check" aria-hidden="true" />
+                    <fb-icon wx:else name="copy" size="24rpx" aria-hidden="true" />
                   </view>
                 </view>
               </view>
@@ -216,7 +218,7 @@
                   <text wx:else class="lobby-qr-placeholder">{{inviteToken || qrCodeLoading ? '生成中…' : '准备中…'}}</text>
                 </view>
                 <view class="lobby-qr-hint">
-                  <view class="lobby-icon lobby-icon-expand-blue" aria-hidden="true"></view>
+                  <fb-icon name="expand" size="22rpx" aria-hidden="true" />
                   <text>{{region.expand}}</text>
                 </view>
               </view>
@@ -237,15 +239,15 @@
             </view>
             <view wx:if="{{isHost}}" class="lobby-tool-pills">
               <button wx:if="{{!isGeneral && activePlayers >= 2}}" class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-panel="seats" bindtap="openPanel">
-                <view class="lobby-icon lobby-icon-swap" aria-hidden="true"></view>
+                <fb-icon name="swap" size="24rpx" aria-hidden="true" />
                 <text>调座位</text>
               </button>
               <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-panel="steps" bindtap="openPanel">
-                <view class="lobby-icon lobby-icon-sliders" aria-hidden="true"></view>
+                <fb-icon name="filter" size="24rpx" aria-hidden="true" />
                 <text class="lobby-step-values">{{isGeneral ? '常用分值 ' + quickSteps[0] + '/' + quickSteps[1] + '/' + quickSteps[2] + '/' + quickSteps[3] : '分值'}}</text>
               </button>
               <button class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
-                <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
+                <fb-icon name="users" size="24rpx" aria-hidden="true" />成员管理
               </button>
             </view>
           </view>
@@ -284,7 +286,7 @@
             </block>
 
             <button wx:if="{{isGeneral && isHost && inviteToken}}" class="lobby-invite-tile" open-type="share" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90">
-              <view class="lobby-icon lobby-icon-plus-blue" aria-hidden="true"></view>
+              <fb-icon name="plus" size="26rpx" aria-hidden="true" />
               <text>{{region.invite}}</text>
             </button>
           </view>
@@ -310,7 +312,7 @@
               </view>
               <view class="lobby-secondary-rail">
                 <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
-                  <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
+                  <fb-icon name="home" size="28rpx" aria-hidden="true" />
                   <text>返回首页（房间仍在后台保留）</text>
                 </button>
               </view>

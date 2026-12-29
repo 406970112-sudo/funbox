@@ -1,0 +1,52 @@
+<import src="/templates/joker.wxml"/>
+<template name="jk-star-coin">
+  <fb-asset class="jk-coin" src="points/coin.png" mode="aspectFit" aria-hidden="true"><view class="jk-coin-fallback"/></fb-asset>
+</template>
+<template name="partner-card">
+  <view class="jk-facecard jk-f-{{j.id}}">
+    <view class="jk-print-frame"/><view class="jk-bokeh"/>
+    <text class="jk-corner">✦</text><text class="jk-corner jk-lower">✦</text>
+    <template is="jester" data="{{kind:j.id}}"/>
+    <text class="jk-caption">{{j.name}}</text>
+  </view>
+</template>
+<template name="jk-ranks">
+  <view wx:for="{{list}}" wx:key="seat" class="line row jk-standing {{item.mine ? 'jk-own' : ''}}">
+    <text class="h-rank">{{item.rank || index + 1}}</text>
+    <fb-asset class="mini" src="{{item.presetKey || 'avatars/panda.jpg'}}" mode="aspectFill"><text>{{item.name[0]}}</text></fb-asset>
+    <view class="h-grow"><view class="jk-clip">{{item.name}}{{item.mine ? '（我）' : ''}}</view><text class="tiny">{{item.note}}</text></view>
+    <view class="jk-right-score"><view>{{item.total}} 分</view><text wx:if="{{points}}" class="tiny">积分 {{item.delta}}</text></view>
+  </view>
+</template>
+<template name="jk-metrics">
+  <view class="jk-metrics">
+    <view><text class="tiny">累计得分</text>{{record.total}}</view>
+    <view><text class="tiny">最高单手</text>{{record.best}}</view>
+    <view><text class="tiny">巡演进度</text>{{record.act}} / 3</view>
+  </view>
+  <view wx:if="{{record.versus}}" class="row line"><text>同牌挑战 · 好友 {{record.versus}} 分</text><text class="jk-total">{{record.total === record.versus ? '打成平手' : record.total > record.versus ? '领先 ' + (record.total - record.versus) + ' 分' : '落后 ' + (record.versus - record.total) + ' 分'}}</text></view>
+</template>
+<template name="jk-breakdown">
+  <view class="line row"><text>{{p.name}} · 牌型基础分</text><text>{{p.base}}</text></view>
+  <view class="line row"><text>计分牌点数</text><text>+{{p.pips}}</text></view>
+  <view class="line row" wx:for="{{p.steps}}" wx:key="id"><text>{{item.name}}　{{item.text}}</text><text>{{item.score}}</text></view>
+  <view wx:if="{{p.bonus}}" class="line row"><text>四灯齐亮</text><text>+{{p.bonus}}</text></view>
+  <view class="line row jk-total"><text>本手得分</text><text>+{{p.gain}}</text></view>
+</template>
+<template name="jk-log">
+  <view wx:if="{{!log.length}}" class="jk-empty">还没出牌，第一手从这里开始</view>
+  <view wx:for="{{log}}" wx:key="n" class="line jk-line">
+    <view class="row"><view>第 {{item.act}} 幕 · {{item.name}}</view><text class="jk-total">{{item.gain ? '+' + item.gain : '不计分'}}</text></view>
+    <view class="row">
+      <view class="jk-mini-cards">
+        <view wx:for="{{item.cards}}" wx:for-item="c" wx:key="id" class="{{c.red ? 'jk-red' : ''}}">{{c.rank}}{{c.suit}}</view>
+      </view>
+      <text class="tiny">累计 {{item.total}}</text>
+    </view>
+    <view wx:if="{{item.detail}}" class="tiny jk-arithmetic">
+      {{item.detail.base}} + {{item.detail.pips}}
+      <text wx:for="{{item.detail.steps}}" wx:for-item="effect" wx:key="id">　{{effect.name}}{{effect.text}}</text>
+      <text wx:if="{{item.detail.bonus}}">　四灯 +80</text>
+    </view>
+  </view>
+</template>

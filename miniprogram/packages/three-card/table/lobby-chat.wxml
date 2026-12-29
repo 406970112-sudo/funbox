@@ -12,13 +12,13 @@
       <view class="bar-arrow expanded" aria-hidden="true"/>
     </button>
     <button wx:if="{{!quickOnly}}" class="lobby-chat-type" bindtap="openTableChat" data-compose="1" hover-class="fb-tap-btn">
-      <view class="chat-keyboard-icon" aria-hidden="true"/>{{chatDraft ? '续写' : '聊两句'}}
+      <fb-icon name="keyboard" size="18px" aria-hidden="true" />{{chatDraft ? '续写' : '聊两句'}}
     </button>
     <button class="lobby-chat-speed {{chatQuickOpen ? 'chat-raised' : ''}}" bindtap="openChatQuickDock"
       hover-class="fb-tap-btn" aria-expanded="{{chatQuickOpen}}">
       <view class="chat-quick-label">
         <view wx:if="{{chatQuickOpen}}" class="bar-arrow" aria-hidden="true"/>
-        <view wx:else class="chat-flash" aria-hidden="true"/>
+        <fb-icon wx:else name="fast" size="28rpx" aria-hidden="true" />
         <text>{{chatQuickOpen ? '收起' : '速发'}}</text>
       </view>
     </button>

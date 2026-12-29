@@ -31,6 +31,7 @@ function boardPlay(rules, board) {
 
     showGame(g) {
       const { data } = this;
+      board.prepare?.(this, g);
       const { step, same, patch } = matchView(this, g, players(g, data.chess), rules, board);
       const playing = g.phase === "playing";
       const advanced = same && playing && step > data.step;
@@ -53,7 +54,7 @@ function boardPlay(rules, board) {
         }
       }
       if (joined) {
-        haptics.remindTurn();
+        if (data.vibration !== false) haptics.remindTurn();
         this.playSound("on");
       }
       if (g.phase !== "waiting") {
@@ -61,8 +62,8 @@ function boardPlay(rules, board) {
         if (ended) this.playSound(g.winner < 0 ? "draw" : patch.won ? "win" : "loss");
         else if (advanced) {
           this.playSound(patch.check ? "check" : patch.captured ? "capture" : "move");
-          if (patch.captured) haptics.tapMedium();
-          else if (g.code && patch.canPlay) haptics.remindTurn();
+          if (patch.captured && data.vibration !== false) haptics.tapMedium();
+          else if (g.code && patch.canPlay && data.vibration !== false) haptics.remindTurn();
         } else if (playing && !same) {
           if (data.sound) this.audio?.preload();
           if (!step) this.playSound("start");
@@ -105,7 +106,7 @@ function boardPlay(rules, board) {
       clearTimeout(this.thinking);
       this.thinking = setTimeout(() => {
         if (this.live() && this.game === g && !rules.canPlay(g)) this.analyze(g, false);
-      }, 300);
+      }, rules.thinkDelay?.(g) || 300);
     },
     hint() {
       const g = this.game;

@@ -63,7 +63,7 @@
 .batch-check.partial::after { content: ""; width: 18rpx; height: 4rpx; border-radius: 4rpx; background: #fff; }
 .entries-batch .entry-list { border-top: 0; border-radius: 0 0 32rpx 32rpx; }
 .entries-batch .entry-row { gap: 18rpx; }
-.entries-batch .entry-row .entry-icon { width: 66rpx; height: 66rpx; }
+.entries-batch .entry-row .entry-icon { width: 66rpx; height: 66rpx; font-size: 66rpx; }
 .entries-batch .entry-row .entry-info { min-height: 116rpx; padding: 14rpx 0; }
 .entries-batch .entry-name { font-size: 28rpx; }
 .entries-batch .entry-meta { font-size: 22rpx; margin-top: 4rpx; }
@@ -99,7 +99,7 @@
 .batch-line { min-height: 72rpx; gap: 16rpx; box-sizing: border-box; padding: 4rpx 0; font-size: 26rpx; font-weight: 600; overflow-wrap: anywhere; }
 .batch-line + .batch-line { border-top: 1rpx solid var(--fb-line); }
 .batch-line .entry-status { min-height: 56rpx; }
-.batch-line .entry-icon { width: 58rpx; height: 58rpx; }
+.batch-line .entry-icon { width: 58rpx; height: 58rpx; font-size: 58rpx; }
 .batch-line .entry-icon .video-coin { font-size: 50rpx; }
 .batch-line .admin-meta { font-weight: 400; }
 .batch-arrow { color: #9aa8c1; font-size: 30rpx; font-weight: 400; }

@@ -191,9 +191,9 @@ function createRuntime(host, key, placement, { reset, load, expired, onClear, se
   }
   function open() {
     if (combined && owner && owner !== getAccessToken()) {
-      // The two board games partition local practice by account. Admin
+      // Board games partition local practice by account. Admin
       // controllers can also start clean, after dropping every saved field.
-      if (!entry.permission && !["game.gomoku", "game.xiangqi"].includes(key)) return gate.revoke("account-changed");
+      if (!entry.permission && !["game.gomoku", "game.xiangqi", "game.junqi"].includes(key)) return gate.revoke("account-changed");
       gate.revoke("reset");
       owner = undefined;
     }

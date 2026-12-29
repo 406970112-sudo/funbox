@@ -10,14 +10,14 @@
       <block wx:elif="{{region.type === 'fields'}}">
         <view class="card{{region.skin}}">
           <label class="field flex">
-            <view class="icon user" aria-hidden="true"></view>{{region.nameLabel}}
+            <fb-icon name="user" size="40rpx" class="field-icon" />{{region.nameLabel}}
             <input class="grow" placeholder="{{region.placeholder}}" value="{{name}}" data-key="name" maxlength="20" disabled="{{busy}}" bindinput="input"/>
           </label>
           <view class="field flex" bindtap="showRelations" role="button" hover-class="fb-tap-row">
-            <view class="icon people" aria-hidden="true"></view>{{region.relation}}<text class="grow">{{relation}}</text><view class="arrow"></view>
+            <fb-icon name="users" size="40rpx" class="field-icon" />{{region.relation}}<text class="grow">{{relation}}</text><view class="arrow"></view>
           </view>
           <label class="field flex">
-            <view class="icon note" aria-hidden="true"></view>{{region.memo}}
+            <fb-icon name="list" size="40rpx" class="field-icon" />{{region.memo}}
             <input class="grow" placeholder="{{region.memoHint}}" value="{{memo}}" data-key="memo" maxlength="35" disabled="{{busy}}" bindinput="input"/>
           </label>
         </view>

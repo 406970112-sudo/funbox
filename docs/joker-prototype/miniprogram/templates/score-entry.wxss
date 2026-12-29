@@ -1,0 +1,360 @@
+@import "./room-create.wxss";
+@import "./score-scan.wxss";
+@import "./manual-join.wxss";
+@import "./entry-state.wxss";
+
+.mahjong-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28rpx 30rpx calc(52rpx + env(safe-area-inset-bottom));
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 92% 26%, #e2f8ee 0%, rgba(226, 248, 238, 0) 64%),
+    var(--fb-canvas);
+}
+
+.entry-theme-poker {
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 92% 26%, #fef1d6 0%, rgba(254, 241, 214, 0) 64%),
+    var(--fb-canvas);
+}
+
+.entry-theme-general {
+  background:
+    linear-gradient(180deg, #f5f7fa 0%, #f5f7fa 32rpx, rgba(245, 247, 250, 0) 192rpx),
+    radial-gradient(ellipse 74% 32% at 92% 26%, #e5efff 0%, rgba(229, 239, 255, 0) 64%),
+    var(--fb-canvas);
+}
+
+.mahjong-page .join-return { margin-bottom: 18rpx; }
+
+.mahjong-join-page {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.mahjong-join-page > .hero,.mahjong-join-page > .mode-tabs {
+  flex-shrink: 0;
+}
+
+.hero {
+  position: relative;
+  padding: 6rpx 2rpx 18rpx;
+  animation: fb-reveal .3s ease-out both;
+}
+
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.entry-brand {
+  color: #2d5bff;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.account-link {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  max-width: 220rpx;
+  padding: 6rpx 14rpx 6rpx 6rpx;
+  border-radius: 99rpx;
+  background: #fff;
+  color: #66758d;
+  font-size: 21rpx;
+}
+
+.account-link > text:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  background: #e7efff;
+  color: #2d5bff;
+  font-weight: 700;
+}
+
+.hero-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 166rpx;
+}
+
+.hero-content > view:first-child {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-title {
+  display: block;
+  font-size: 37rpx;
+  font-weight: 900;
+  letter-spacing: -1rpx;
+}
+
+.hero-desc {
+  display: block;
+  margin-top: 12rpx;
+  color: #7b879c;
+  font-size: 21rpx;
+}
+
+.entry-art {
+  width: 160rpx;
+  height: 160rpx;
+  margin-right: -8rpx;
+}
+
+.mode-tabs {
+  position: relative;
+  display: flex;
+  margin: 8rpx 0 28rpx;
+  padding: 7rpx;
+  border-radius: 25rpx;
+  background: #e9eef6;
+}
+
+.mode-tabs-thumb {
+  position: absolute;
+  top: 7rpx;
+  bottom: 7rpx;
+  left: 7rpx;
+  width: calc(50% - 7rpx);
+  border-radius: 20rpx;
+  background: #2d5bff;
+  box-shadow: 0 6rpx 18rpx rgba(45, 91, 255, .22);
+  transition: transform 0.23s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 1;
+}
+
+.mode-tab {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  padding: 18rpx 8rpx;
+  border-radius: 20rpx;
+  color: #7b879c;
+  font-size: 27rpx;
+  font-weight: 700;
+  text-align: center;
+  transition: color 0.2s ease;
+}
+
+.mode-tab.active {
+  color: #fff;
+}
+
+.mode-tab.active-solo {
+  background: #2d5bff;
+  color: #fff;
+}
+
+.field {
+  margin-top: 27rpx;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 12rpx;
+  color: #34425b;
+  font-size: 25rpx;
+  font-weight: 700;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-bottom: 12rpx;
+}
+
+.field-label-row .field-label {
+  margin-bottom: 0;
+}
+
+.field-hint {
+  flex-shrink: 0;
+  color: var(--fb-subtle);
+  font-size: 22rpx;
+}
+
+.field-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 88rpx;
+  min-height: 44px;
+  padding: 0 22rpx;
+  border: 2rpx solid #e2e9f4;
+  border-radius: 17rpx;
+  background: #fff;
+  color: #172139;
+  font-size: 28rpx;
+}
+
+.code-input {
+  font-size: 36rpx;
+  font-weight: 800;
+  letter-spacing: 12rpx;
+}
+
+.primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin: 28rpx 0 0;
+  padding: 22rpx 14rpx;
+  border-radius: 22rpx;
+  background: #2d5bff;
+  color: #fff;
+  font-size: 29rpx;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.primary-button[disabled] {
+  background: #c3d1f4;
+  color: #fff;
+}
+
+.error-banner {
+  margin-top: 22rpx;
+  padding: 20rpx;
+  border-radius: 17rpx;
+  background: #fff0ed;
+  color: #c95744;
+  font-size: 23rpx;
+}
+
+.join-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 22rpx;
+}
+
+.join-stack > view,.join-stack > button {
+  flex-shrink: 0;
+}
+
+.join-footer,.sheet-title,.sheet-desc {
+  display: block;
+}
+
+.join-bottom-note {
+  margin-top: auto;
+  padding: 64rpx 10rpx 0;
+  text-align: center;
+}
+.invite-tip {
+  display: block;
+  color: #7b879c;
+  font-size: 22rpx;
+  line-height: 1.7;
+}
+.join-footer { margin-top: 18rpx; color: #97a2b4; font-size: 21rpx; text-align: center; }
+.scan-error { margin-top: 0; }
+
+.manual-mask {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: rgba(23,33,57,.4);
+}
+.manual-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  padding-top: 18rpx;
+  border-radius: 36rpx 36rpx 0 0;
+  background: #fff;
+}
+.sheet-handle {
+  width: 88rpx;
+  height: 9rpx;
+  margin: 0 auto 24rpx;
+  border-radius: 99rpx;
+  background: #e2e8f1;
+}
+.sheet-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 36rpx; }
+.sheet-title { font-size: 37rpx; font-weight: 800; }
+.sheet-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 76rpx;
+  height: 76rpx;
+  margin: -12rpx -12rpx -12rpx 12rpx;
+  padding: 0;
+  border-radius: 50%;
+  background: #f5f7fa;
+  color: #66758d;
+  font-size: 40rpx;
+  font-weight: 400;
+  line-height: 1;
+}
+.sheet-desc { margin: 12rpx 36rpx 0; color: #7b879c; font-size: 24rpx; }
+.manual-fields { box-sizing: border-box; height: 710rpx; }
+.sheet-content { padding: 0 36rpx calc(32rpx + env(safe-area-inset-bottom)); }
+.sheet-content .primary-button { margin-top: 34rpx; }
+
+@media (max-width:350px) {
+  .entry-art {
+    width: 130rpx;
+    height: 130rpx;
+  }
+
+  .hero-title {
+    font-size: 35rpx;
+  }
+
+  .hero-desc {
+    font-size: 20rpx;
+  }
+
+}
+
+/* Join entry: one scan on arrival, with no perpetual idle animation. */
+.join-stack { animation: join-reveal .3s ease-out both; }
+.mode-tab { transition: color .16s, background .16s, box-shadow .16s; }
+.primary-button,.manual-entry { transition: transform .12s ease-out, opacity .12s ease-out; }
+.motion-pressed { transform: scale(.975); opacity: .88; }
+.field-input { transition: border-color .16s, box-shadow .16s, background .16s; }
+.join-field-focused { border-color: #2d5bff; box-shadow: 0 0 0 5rpx #edf3ff; background: #fcfdff; }
+.join-field-error { border-color: #df826e; background: #fffaf8; }
+.join-field-error-text { display: block; margin-top: 10rpx; font-size: 22rpx; color: #c95744; }
+@keyframes join-reveal { from { opacity: 0; transform: translateY(16rpx); } to { opacity: 1; transform: none; } }
+@keyframes join-tile-arrive { from { opacity: 0; margin-top: 18rpx; } to { opacity: 1; margin-top: 0; } }
+.motion-reduced .hero,.motion-reduced .join-stack,.motion-reduced .scan-mahjong-art { animation: none; }
+.motion-reduced .manual-sheet,.motion-reduced .primary-button,.motion-reduced .manual-entry { transition: none; }
+.motion-reduced .motion-pressed { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mahjong-page view,.mahjong-page button,.manual-mask,.manual-mask view { animation: none !important; transition: none !important; }
+}
+
+/* Reuse the original raster art so porcelain, glyphs and lighting stay identical. */
+.scan-mahjong-art { position: absolute; top: 104rpx; left: 138rpx; width: 174rpx; height: 174rpx; animation: join-tile-arrive .45s .1s ease-out both; }

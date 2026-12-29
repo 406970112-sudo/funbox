@@ -2,7 +2,7 @@ const { navigateTo } = require("../../utils/page-entry");
 const { withTemplate } = require("../../utils/template-host");
 const { clearSession, getAccessToken, getStoredUser } = require("../../utils/auth");
 const { getScoreErrorMessage, listScoreHistory } = require("../../utils/score-api");
-const { loadGames, replayBoard } = require("./games");
+const { loadGames, replayBoard, junqiArea } = require("./games");
 const { bindPageTheme, getInitialPageThemeData } = require("../../utils/theme");
 const { buildHistoryItems, formatCNY } = require("../../utils/score-format");
 const { buildHistorySparkline } = require("../../utils/score-visuals");
@@ -37,7 +37,7 @@ Page(withTemplate("score.history", {
     rooms: [],
     matches: [],
     stats: null,
-    replay: null, autoplay: false,
+    replay: null, junqiArea: null, autoplay: false,
     loading: false,
     errorMessage: "",
     page: 1,
@@ -84,6 +84,10 @@ Page(withTemplate("score.history", {
     this.onHide();
   },
 
+  onResize() {
+    if (this.data.junqiArea) this.setData({ junqiArea: junqiArea() });
+  },
+
   stopChart() {
     if (this._sparkTimer) clearTimeout(this._sparkTimer);
     this._sparkTimer = null;
@@ -126,7 +130,7 @@ Page(withTemplate("score.history", {
     this.requestID = requestID;
     this.setData({
       loading: true, errorMessage: "", selectedRoom: null, summary: null,
-      rooms: [], matches: [], stats: null, replay: null, total: 0, partial: false, hasPrev: false, hasNext: false,
+      rooms: [], matches: [], stats: null, replay: null, junqiArea: null, total: 0, partial: false, hasPrev: false, hasNext: false,
     });
     try {
       const options = { limit: PAGE_SIZE, offset: (safePage - 1) * PAGE_SIZE, from: this.currentFrom() };
@@ -197,11 +201,11 @@ Page(withTemplate("score.history", {
       if (!from) return this.setData({ holdemPlacement: "" });
       return navigateTo(wx, { url: require("../../utils/holdem-link").PAGE + "?from=" + from + "&statement=" + encodeURIComponent(match.holdemID) });
     }
-    const hasBoard = ["gomoku", "xiangqi"].includes(match?.gameType) && match.moves.length;
+    const hasBoard = ["gomoku", "xiangqi", "junqi"].includes(match?.gameType) && match.moves.length;
     if (!match?.statement && !hasBoard) return;
     let replay = null;
     if (this.data.replay?.id !== match.id) replay = hasBoard ? replayBoard(match) : { id: match.id };
-    this.setData({ replay }, () => {
+    this.setData({ replay, junqiArea: replay && match.gameType === "junqi" ? junqiArea() : null }, () => {
       if (replay && !this.data.reduceMotion) wx.pageScrollTo?.({ selector: "#match-" + replay.id, duration: 180 });
     });
   },
@@ -242,7 +246,7 @@ Page(withTemplate("score.history", {
     if (!replay || this._historyToken !== getAccessToken() || step === replay.step) return;
     const match = this.data.matches.find(m => m.id === replay.id);
     if (match && Number.isInteger(step) && step >= 0 && step <= match.moves.length) {
-      if (match.gameType === "xiangqi") this.setData({ replay: replayBoard(match, step) });
+      if (match.gameType === "xiangqi" || match.gameType === "junqi") this.setData({ replay: replayBoard(match, step) });
       else this.setData({ "replay.step": step });
     }
   },

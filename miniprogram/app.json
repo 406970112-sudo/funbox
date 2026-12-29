@@ -40,6 +40,7 @@
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {
+    "fb-icon": "/components/fb-icon/index",
     "fb-asset": "/components/fb-asset/index",
     "fb-toast": "/components/fb-toast/index",
     "fb-confetti": "/components/fb-confetti/index",
@@ -78,10 +79,11 @@
     { "root": "components/fb-prop-stage", "pages": [] },
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },
+    { "root": "packages/junqi", "pages": ["table/index"] },
     { "root": "packages/listening", "pages": ["index"] },
     {
       "root": "packages/three-card",
-      "pages": ["table/index", "holdem/index", "sichuan/index", "sangong/index"]
+      "pages": ["table/index", "holdem/index", "sichuan/index", "sangong/index", "joker/index"]
     },
     {
       "root": "packages/points",

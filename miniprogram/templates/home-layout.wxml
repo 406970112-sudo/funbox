@@ -1,7 +1,11 @@
 <import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/sangong-icon.wxml" />
+<import src="/templates/joker.wxml" />
+<import src="/templates/junqi-mark.wxml" />
 <template name="home-art">
   <view wx:if="{{card.id === 'sangong'}}" class="home-art" aria-hidden="true"><template is="sangong-icon" /></view>
+  <view wx:elif="{{card.id === 'joker'}}" class="home-art" aria-hidden="true"><template is="joker-emblem" /></view>
+  <view wx:elif="{{card.id === 'junqi'}}" class="home-art" aria-hidden="true"><template is="junqi-mark" /></view>
   <view wx:elif="{{card.id === 'sichuan'}}" class="home-art" aria-hidden="true"><template is="sichuan-icon" /></view>
   <view wx:elif="{{card.id === 'holidays'}}" class="home-art home-art--holidays" aria-hidden="true">
     <fb-asset class="home-calendar-face" src="{{card.icon}}" mode="aspectFit" fallback="">
@@ -10,11 +14,11 @@
     <text class="home-calendar-month {{holidayCard.monthBadge.length > 2 ? 'home-calendar-long' : ''}}">{{holidayCard.monthBadge || '假期'}}</text>
     <text class="home-calendar-day">{{holidayCard.dayBadge || card.mark}}</text>
   </view>
-  <fb-asset wx:elif="{{card.icon}}" class="home-art home-art--{{card.id}}" src="{{card.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
+  <fb-asset wx:else class="home-art home-art--{{card.id}}" src="{{card.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
     <view wx:if="{{card.id === 'zombie'}}" class="zombie-placeholder"></view>
+    <view wx:elif="{{card.id === 'website'}}" class="home-box"><view class="home-box-base"></view><view class="home-box-lid"></view></view>
     <view wx:else class="home-art-mark">{{card.mark}}</view>
   </fb-asset>
-  <view wx:else class="home-art home-box" aria-hidden="true"><view class="home-box-base"></view><view class="home-box-lid"></view></view>
 </template>
 
 <template name="layout-symbol">
@@ -33,7 +37,8 @@
         <text wx:if="{{!item.wide}}" class="layout-meta">{{item.position}}</text>
         <text>{{item.title}}</text>
       </view>
-      <view class="{{selected === item.slot ? 'layout-tick' : 'layout-edit'}}" aria-hidden="true"></view>
+      <view wx:if="{{selected === item.slot}}" class="layout-tick" aria-hidden="true"></view>
+      <view wx:else class="layout-edit" aria-hidden="true"><fb-icon name="edit" size="32rpx" /></view>
     </view>
   </view>
 </template>

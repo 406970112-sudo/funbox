@@ -1,0 +1,84 @@
+<import src="/templates/board-icon.wxml" />
+<import src="/lobby/art.wxml" />
+<view wx:if="{{lobbySheet}}" class="shade jq-sheet {{closingSheet === 'lobbySheet' ? 'fb-sheet-leaving' : ''}}" catchtap="closeLobbySheet" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop" role="dialog" aria-label="{{lobbyTitles[lobbySheet]}}">
+    <view class="grip" aria-hidden="true" />
+    <view class="sheet-head row">
+      <view wx:if="{{lobbySheet === 'exit' || lobbySheet === 'leave' || lobbySheet === 'overwrite'}}" class="risk-icon"><template is="board-icon" data="{{kind:'flag'}}" /></view>
+      <view class="sheet-title">{{lobbyTitles[lobbySheet]}}</view>
+      <button class="close" bindtap="closeLobbySheet" disabled="{{lobbyBusy}}" aria-label="关闭"><view>×</view></button>
+    </view>
+    <scroll-view scroll-y class="sheet-body" scroll-into-view="{{lobbyField}}">
+      <view wx:if="{{lobbySheet === 'join' || lobbySheet === 'invite'}}" class="sheet-page">
+        <block wx:if="{{lobbySheet === 'join'}}">
+          <view class="row"><text class="description">仅开放样稿房间</text><button class="link jq-example" bindtap="fillLobbyExample">填入示例口令</button></view>
+          <view class="field" id="lobbyJoinCode">
+            <view class="row">房间码<text>6 位数字</text></view>
+            <input type="number" maxlength="6" value="{{lobbyJoinCode}}" data-field="lobbyJoinCode" placeholder="示例房间码 385612" bindinput="lobbyEdit" cursor-spacing="48" class="{{lobbyField === 'lobbyJoinCode' ? 'invalid' : ''}}" />
+            <view class="warning" wx:if="{{lobbyField === 'lobbyJoinCode'}}" role="alert">{{lobbyError}}</view>
+          </view>
+          <view class="field" id="lobbyPassword">
+            <view class="row">房间密码<text>4～6 位数字</text></view>
+            <input type="number" password="{{true}}" maxlength="6" value="{{lobbyPassword}}" data-field="lobbyPassword" placeholder="示例密码 2026" bindinput="lobbyEdit" cursor-spacing="48" class="{{lobbyField === 'lobbyPassword' ? 'invalid' : ''}}" />
+            <view class="warning" wx:if="{{lobbyField === 'lobbyPassword'}}" role="alert">{{lobbyError}}</view>
+          </view>
+        </block>
+        <view wx:else class="invite-tip row">
+          <view class="art"><template is="junqi-art" /></view>
+          <view>样稿房间 · {{lobbyJoinCode}}<view class="sub">通过邀请加入，确认昵称即可。</view></view>
+        </view>
+        <view class="field" id="lobbyNickname">
+          <view class="row">我的昵称<text>仅在本局内显示</text></view>
+          <input maxlength="32" value="{{lobbyNickname}}" data-field="lobbyNickname" placeholder="填写昵称" bindinput="lobbyEdit" bindconfirm="joinLobby" cursor-spacing="48" class="{{lobbyField === 'lobbyNickname' ? 'invalid' : ''}}" />
+          <view class="warning" wx:if="{{lobbyField === 'lobbyNickname'}}" role="alert">{{lobbyError}}</view>
+        </view>
+      </view>
+      <view wx:elif="{{lobbySheet === 'scan'}}" class="sheet-page">
+        <view class="scan-illustration" aria-hidden="true">
+          <view class="scan-halo" />
+          <view class="scan-phone">
+            <view class="phone-speaker" />
+            <fb-asset class="phone-scan" src="icons/scan-clay.png" />
+            <view class="scan-beam" /><view class="phone-home" />
+          </view>
+          <view class="scan-ray ray-left" /><view class="scan-ray ray-right" />
+        </view>
+        <view class="jq-explain">扫描另一台设备上的军棋样稿邀请码，体验入座流程。也可以直接使用示例邀请，无需相机。</view>
+        <view class="warning" wx:if="{{lobbyError}}" role="alert">{{lobbyError}}</view>
+      </view>
+      <view wx:elif="{{lobbySheet === 'qr'}}" class="qr-box">
+        <view>请用样稿大厅内的「扫码加入」</view>
+        <view class="qr jq-qr"><view wx:for="{{lobbyQr}}" wx:key="index" style="{{item}}" /></view>
+        <view class="sub">房间码 <text>{{lobbyRoom.code}}</text>　密码 <text>{{lobbyRoom.password}}</text></view>
+        <view class="sub">仅演示入座，不连接两台设备</view>
+      </view>
+      <view wx:elif="{{lobbySheet === 'share'}}" class="sheet-page">
+        <view class="invite-tip row">
+          <view class="art"><template is="junqi-art" /></view>
+          <view>来下一局军棋吧<view class="sub">{{lobbyRoom.variant}} · {{lobbyRoom.limit}} · 房间 {{lobbyRoom.code}}</view></view>
+        </view>
+        <view class="jq-explain">样稿不发送微信消息。模拟好友入座后，阿远会由电脑代走。</view>
+      </view>
+      <view wx:elif="{{lobbySheet === 'account'}}" class="sheet-page">
+        <view class="row jq-guest"><fb-asset class="face jq-avatar" src="avatars/panda.jpg"><view class="jq-ai-fallback">游</view></fb-asset>{{draft.name}}</view>
+        <view class="confirm-copy">当前以「{{lobbyRoles[lobbyIdentity]}}」身份体验军棋。样稿无需登录，棋局只保存在本机。</view>
+      </view>
+      <view wx:elif="{{lobbySheet === 'overwrite'}}" class="sheet-page confirm-copy">上次棋局还没结束，开始新局会覆盖原进度。</view>
+      <view wx:else class="sheet-page confirm-copy">{{lobbySheet === 'leave' ? '解散后，本次房间邀请将失效。' : '确认退出本次房间并返回大厅？'}}</view>
+    </scroll-view>
+    <button wx:if="{{lobbySheet === 'join' || lobbySheet === 'invite'}}" class="primary full" bindtap="joinLobby">加入房间</button>
+    <block wx:elif="{{lobbySheet === 'scan'}}">
+      <button class="primary full" bindtap="lobbyScan" loading="{{lobbyBusy}}" disabled="{{lobbyBusy}}">打开扫一扫</button>
+      <button class="link jq-action" bindtap="lobbyScan" data-example="{{true}}" disabled="{{lobbyBusy}}">使用示例邀请</button>
+    </block>
+    <block wx:elif="{{lobbySheet === 'share'}}">
+      <button class="primary full" bindtap="lobbyInviteGuest">模拟好友入座</button>
+      <button class="link jq-action" data-lobby="qr" bindtap="openLobbySheet">查看邀请码</button>
+    </block>
+    <block wx:elif="{{lobbySheet === 'leave' || lobbySheet === 'exit' || lobbySheet === 'overwrite'}}">
+      <button class="full danger" bindtap="confirmLobbyAction">{{lobbySheet === 'overwrite' ? '开始新练习' : lobbySheet === 'leave' ? '解散房间' : '退出房间'}}</button>
+      <button class="full cancel" bindtap="closeLobbySheet">取消</button>
+    </block>
+    <button wx:else class="primary full" bindtap="closeLobbySheet">知道了</button>
+  </view>
+</view>

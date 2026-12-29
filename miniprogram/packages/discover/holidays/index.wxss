@@ -139,36 +139,7 @@ button::after { display: none; }
 .ico-seen::after { width: 19%; height: 39%; top: 25%; left: 41%; color: white; border-width: 3rpx; }
 .ico-close::before, .ico-close::after { top: 46%; left: 15%; width: 70%; height: 3rpx; border-radius: 3rpx; background: currentColor; transform: rotate(45deg); }
 .ico-close::after { transform: rotate(-45deg); }
-.ico-copy::before, .ico-copy::after {
-  width: 62%;
-  height: 65%;
-  border: 2.6rpx solid currentColor;
-  border-radius: 5rpx;
-  top: 9%;
-  left: 8%;
-}
-.ico-copy::before { clip-path: polygon(0 0,100% 0,100% 24%,25% 24%,25% 100%,0 100%); }
-.ico-copy::after { left: 32%; top: 32%; }
-.ico-share::before {
-  left: 7%;
-  top: 30%;
-  width: 64%;
-  height: 58%;
-  border-radius: 100% 0 0;
-  border: 3rpx solid currentColor;
-  border-width: 3rpx 0 0 3rpx;
-  transform: skewX(-9deg);
-}
-.ico-share::after {
-  width: 40%;
-  height: 40%;
-  right: 12%;
-  top: 15%;
-  border-top: 3rpx solid currentColor;
-  border-right: 3rpx solid currentColor;
-  transform: rotate(45deg);
-}
-.ico-date::before, .ico-work::before {
+.ico-work::before {
   width: 86%;
   height: 74%;
   left: 7%;
@@ -177,21 +148,9 @@ button::after { display: none; }
   border-radius: 5rpx;
   background: linear-gradient(currentColor,currentColor) center 29% / 100% 2rpx no-repeat;
 }
-.ico-date::after { top: 8%; left: 29%; width: 2.8rpx; height: 24%; border-radius: 4rpx; background: currentColor; box-shadow: 11rpx 0, 0 15rpx, 7rpx 15rpx; }
 .ico-work::after { top: 5%; left: 31%; width: 38%; height: 21%; border: 2.5rpx solid currentColor; border-bottom: 0; border-radius: 4rpx 4rpx 0 0; }
-.ico-doc::before {
-  width: 69%;
-  height: 89%;
-  left: 15%;
-  top: 5%;
-  border: 2.4rpx solid currentColor;
-  border-radius: 4rpx;
-}
-.ico-doc::after { width: 35%; height: 2rpx; left: 32%; top: 39%; background: currentColor; box-shadow: 0 6rpx; }
 .ico-sun::before { width: 56%; height: 56%; top: 22%; left: 22%; border-radius: 50%; background: #ffbd37; border: 2rpx solid #f6a41d; }
 .ico-sun::after { left: 44%; top: 44%; width: 12%; height: 12%; color: #f6a41d; border-radius: 50%; box-shadow: 0 14rpx, 0 -14rpx, 14rpx 0, -14rpx 0, 10rpx 10rpx, 10rpx -10rpx, -10rpx 10rpx, -10rpx -10rpx; }
-.ico-bell::before { width: 65%; height: 70%; top: 10%; left: 17%; border: 3rpx solid currentColor; border-radius: 48% 48% 10% 10%; }
-.ico-bell::after { left: 40%; bottom: 3%; width: 20%; height: 10%; background: currentColor; border-radius: 0 0 10rpx 10rpx; }
 .ico-warn { border-radius: 50%; border: 4rpx solid; font-weight: 700; font-size: 44rpx; text-align: center; }
 
 
@@ -209,11 +168,9 @@ button::after { display: none; }
   font-weight: 500;
 }
 .date-strip button, .date-strip .day-label, .sky-hint { display: flex; align-items: center; gap: 12rpx; }
-.date-strip .day-label .ico { width: 31rpx; height: 31rpx; color: #5474a1; }
 .date-strip .sky-hint { color: #4d6384; }
 .date-strip .notice { color: var(--orange); padding: 15rpx 0; font-size: 24rpx; gap: 8rpx; font-weight: 650; }
 .date-strip .notice .ico-right { width: 21rpx; height: 25rpx; }
-.date-strip .notice .ico-bell { color: #e7872b; width: 31rpx; }
 
 /* 倒计时票面 */
 .pass-frame {
@@ -379,7 +336,6 @@ button::after { display: none; }
   color: white;
   box-shadow: 0 8rpx 17rpx rgba(34,81,218,0.102),inset 0 1px 0 rgba(255,255,255,0.145);
 }
-.pass-actions .ico, .detail-ops .ico { height: 33rpx; width: 33rpx; }
 .live .pass-timeline {
   display: flex;
   margin: 0 38rpx 25rpx;
@@ -581,7 +537,6 @@ button::after { display: none; }
   font-size: 24rpx;
   font-weight: 500;
 }
-.bulletin .ico { width: 29rpx; height: 29rpx; }
 .year-stats { justify-content: flex-start; gap: 25rpx; font-size: 25rpx; color: #63738a; padding: 6rpx 0 27rpx; }
 .year-stats .split { width: 1px; display: block; height: 21rpx; background: #d1dbe8; }
 .year-stats .figure { color: #2a4061; font-size: 27rpx; font-weight: 640; font-variant-numeric: tabular-nums; }

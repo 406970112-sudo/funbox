@@ -1,0 +1,32 @@
+<import src="/templates/board-avatar.wxml" />
+<view class="row player card {{active === seat ? 'active' : ''}}{{region.skin}}">
+  <view id="player{{seat}}" data-prop-seat="{{seat}}" class="prop-anchor {{propTarget === seat ? 'prop-focus' : ''}} hit-{{propHits[seat]}}" bindtap="openBoardProps">
+    <template is="board-avatar" data="{{player:players[seat], i:seat}}" />
+    <view wx:if="{{talkSpeaking[seat]}}" class="talk-wave"><view/><view/><view/><view/><view/></view>
+  </view>
+  <view class="identity">
+    <view class="ellipsis">{{players[seat].name}}{{seat === 0 ? '（我）' : ''}}<text wx:if="{{players[seat].level}}" class="level"> · {{players[seat].level}}</text></view>
+    <view class="camp ellipsis {{players[seat].color}}">{{players[seat].label}} · {{lost[seat] ? '余 ' + (25 - lost[seat]) + ' 枚' : variantLabel}}</view>
+  </view>
+  <block wx:if="{{active === seat}}">
+    <view wx:if="{{limit}}" class="turn-track {{remaining <= 5 ? 'ending' : ''}}"><view style="width:{{progress}}%"></view></view>
+    <view class="turn">
+      <view wx:if="{{invalidReason}}" class="why ellipsis">{{invalidReason}}</view>
+      <view wx:elif="{{!canPlay}}" class="ellipsis thinking">{{online ? region.waiting : region.thinking}}</view>
+      <view wx:elif="{{pending}}" class="ellipsis">再点 {{pendingLabel}} 确认</view>
+      <view wx:elif="{{hintTo >= 0}}" class="ellipsis">{{suggestion}}</view>
+      <view wx:elif="{{selected >= 0}}" class="ellipsis">{{region.confirm}}</view>
+      <view wx:else class="ellipsis">{{variant === 'flip' ? '翻一枚或走一步' : region.turn}}</view>
+      <view class="time">
+        <block wx:if="{{limit}}">本手剩余 <text class="step-time {{remaining <= 5 ? 'urgent' : ''}}">{{remaining}} 秒</text></block>
+        <block wx:elif="{{pending}}">点其他位置取消</block>
+        <block wx:elif="{{selected >= 0}}">{{selectionHelp}}</block>
+        <block wx:else>{{area.brief ? '第 ' + (count + 1) + ' 手 · ' + duration : '不限时'}}</block>
+      </view>
+    </view>
+  </block>
+  <button wx:elif="{{count}}" class="last-move" bindtap="retrace" aria-label="回看上一步">
+    <text class="previous">上一步</text><text class="ellipsis">{{lastNote}}</text>
+  </button>
+  <view wx:else class="turn"><view class="time">{{online ? '点头像互动' : players[active].label + '先行'}}</view></view>
+</view>

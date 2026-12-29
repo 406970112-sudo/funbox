@@ -66,10 +66,12 @@ var featureCatalog = []struct {
 	{"panda", "熊猫咚咚", []string{"home", "discover", "recent"}},
 	{"gomoku", "五子棋对战", []string{"home", "discover", "recent"}},
 	{"xiangqi", "中国象棋", []string{"home", "discover", "recent"}},
+	{"junqi", "军棋对战", []string{"home", "discover", "recent"}},
 	{"listening", "听书", []string{"home", "discover", "recent"}},
 	{"holdem", "德州扑克 · 好友对战", []string{"home", "discover", "recent"}},
 	{"sichuan", "四川麻将 · 好友对战", []string{"home", "discover", "recent"}},
 	{"sangong", "比三公 · 好友对战", []string{"home", "discover", "recent"}},
+	{"joker", "小丑牌", []string{"home", "discover", "recent"}},
 	{"three-card", "炸金花 · 好友对战", []string{"home", "discover", "recent"}},
 	{"general", "通用计分", []string{"home"}},
 	{"room-join", "加入房间", []string{"home", "score"}},
@@ -243,7 +245,7 @@ func defaultFeature(id string) (Feature, error) {
 			f := Feature{
 				ID: id, Name: definition.name, Placements: slices.Clone(definition.placements),
 				FeatureSettings: FeatureSettings{
-					Enabled:           id != "website" && id != "holdem" && id != "sichuan" && id != "sangong" && id != "add-guide",
+					Enabled:           id != "website" && id != "holdem" && id != "sichuan" && id != "sangong" && id != "junqi" && id != "joker" && id != "add-guide",
 					Audience:          "all",
 					VisiblePlacements: slices.Clone(definition.placements),
 				},

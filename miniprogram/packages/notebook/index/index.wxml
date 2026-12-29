@@ -4,7 +4,7 @@
   <view class="encryption-management" bindtap="openSecurity" hover-class="nb-tap-btn" role="button"
     aria-label="加密管理，{{!hasSecurityPassword ? '未设置密码' : securityUnlocked ? '已解锁' : '已锁定'}}">
     <view class="header-action {{securityUnlocked ? 'unlocked' : ''}}">
-      <nb-icon name="{{securityUnlocked ? 'unlock' : 'lock'}}" tone="inherit" color="{{securityUnlocked ? '#227d5b' : '#27304a'}}" size="{{34}}" />
+      <fb-icon name="{{securityUnlocked ? 'unlock' : 'lock'}}" size="34rpx" />
       <text>{{!hasSecurityPassword ? '加密' : securityUnlocked ? '已解锁' : '已锁定'}}</text>
     </view>
   </view>
@@ -28,7 +28,7 @@
           <template is="encryption-control" data="{{hasSecurityPassword, securityUnlocked}}" />
           <view class="nb-manage-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="nb-tap-btn" role="button" aria-label="{{region.manage}}">
             <view class="header-action">
-              <nb-icon name="book" size="{{34}}" />
+              <fb-icon name="book" size="34rpx" />
               <text class="crop">{{region.manage === '管理笔记本' ? '管理' : region.manage}}</text>
             </view>
           </view>
@@ -39,7 +39,7 @@
       <block wx:if="{{isLoggedIn}}">
         <view class="home-search-row{{region.skin}}">
           <button class="search-bar" hover-class="nb-tap-card" bindtap="openSearch" aria-label="{{region.search}}">
-            <nb-icon name="search" size="{{36}}" />
+            <fb-icon name="search" size="36rpx" />
             <text class="search-copy crop">{{region.search}}</text>
           </button>
           <template wx:if="{{tpl.sections.header.showBlock === false}}" is="encryption-control" data="{{hasSecurityPassword, securityUnlocked}}" />
@@ -161,10 +161,10 @@
         </view>
         <view class="create-dock">
           <button class="add-list" bindtap="createChecklist" hover-class="nb-tap-btn">
-            <nb-icon name="checklist" tone="primary" size="{{44}}" /><text>新建清单</text>
+            <fb-icon name="checklist" size="44rpx" /><text>新建清单</text>
           </button>
           <button class="add-note" bindtap="createNote" hover-class="nb-tap-btn">
-            <nb-icon name="plus" tone="white" size="{{50}}" /><text>{{region.newNote}}</text>
+            <fb-icon name="plus-white" size="50rpx" /><text>{{region.newNote}}</text>
           </button>
         </view>
       </block>

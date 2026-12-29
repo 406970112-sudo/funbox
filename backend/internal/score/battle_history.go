@@ -64,6 +64,13 @@ func expireBattleRooms(ctx context.Context, tx *sql.Tx, now int64) error {
 
 func (r *battleRoom) closeIdle(ctx context.Context, tx *sql.Tx) error {
 	at := r.IdleUntil
+	if r.Joker != nil && r.Hand != nil {
+		if err := r.finishJoker(at, "idle"); err != nil {
+			return err
+		}
+		r.Version++
+		return r.persist(ctx, tx, at)
+	}
 	// Points invitations bind the confirmed players even across downtime.
 	// Ordinary rematches still stop at the last completed hand.
 	if r.Hand != nil && (r.Hand.Turn >= 0 || r.Match != nil && r.Continue.expired(at)) {

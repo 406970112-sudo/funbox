@@ -48,8 +48,9 @@ func joinDuoVoice(t *testing.T, base, first, second string) *websocket.Conn {
 }
 
 func TestBoardRoomTalk(t *testing.T) {
-	server, _ := battleTestServer(t)
-	for _, game := range []string{"gomoku", "xiangqi"} {
+	server, users := battleTestServer(t)
+	enableTestJunqi(t, users.MiniAdmin())
+	for _, game := range []string{"gomoku", "xiangqi", "junqi"} {
 		t.Run(game, func(t *testing.T) {
 			post := func(key string, cmd map[string]any, want int) map[string]any {
 				t.Helper()
@@ -70,7 +71,11 @@ func TestBoardRoomTalk(t *testing.T) {
 			}
 			guest := func() string { return post("", map[string]any{"action": "guest"}, 200)["key"].(string) }
 			a, b, c := guest(), guest(), guest()
-			r := post(a, map[string]any{"action": "create", "password": "5218", "name": "小明", "title": "好友棋局", "first": "host", "requestId": game}, 200)
+			create := map[string]any{"action": "create", "password": "5218", "name": "小明", "title": "好友棋局", "first": "host", "requestId": game}
+			if game == "junqi" {
+				create["variant"] = "flip"
+			}
+			r := post(a, create, 200)
 			code, epoch := r["code"], r["voiceEpoch"]
 			join := map[string]any{"action": "join", "name": "小白", "invite": r["invite"]}
 			post(b, join, 200)
@@ -99,9 +104,16 @@ func TestBoardRoomTalk(t *testing.T) {
 			delete(send, "text")
 			send["phraseId"] = 121
 			post(c, send, 400)
-			send["phraseId"] = 101
+			text, sticker := "好棋！", float64(6)
+			send["phraseId"] = 151
+			if game == "junqi" {
+				text, sticker = "小心地雷", 9
+			} else {
+				post(c, send, 400)
+				send["phraseId"] = 101
+			}
 			post(c, send, 200)
-			if got := post(a, read, 200)["messages"].([]any)[0].(map[string]any); got["text"] != "好棋！" || got["quickSticker"] != float64(6) {
+			if got := post(a, read, 200)["messages"].([]any)[0].(map[string]any); got["text"] != text || got["quickSticker"] != sticker {
 				t.Fatal(got)
 			}
 			post(a, map[string]any{"action": "resign", "code": code, "version": 5}, 200)

@@ -1,0 +1,432 @@
+/* 以 4 倍尺寸绘制，外层占位由设置列表、操作栏和复盘等使用场景控制。 */
+.board-icon {
+  position:relative; flex:none; width:17px; height:26px; pointer-events:none;
+}
+/* 共用图形按 10px 基准换算为 em，fb-icon 可按实际使用位置缩放。 */
+.board-icon-art {
+  font-size:10px;
+  position:absolute; top:50%; left:50%; width:10.4em; height:10.4em; margin:-5.2em 0 0 -5.2em;
+  text-align:left; transform:scale(.25); filter:drop-shadow(0 .5em .4em rgba(38,54,108,.19));
+  --glaze:radial-gradient(ellipse at 29% 14%,#96c5ff,#588bff 35%,#3965f7 64%,#2645ca);
+  --coral:radial-gradient(ellipse at 25% 18%,#ffad90,#ff7056 34%,#ef4831 72%,#bc3828);
+  --raised:inset .3em .4em .4em #ffffff63,inset -.2em -.5em .5em #23369a43;
+  --round:inset .3em .4em .6em #ffffff50,inset -.2em -.4em .5em #121c5138,0 .3em .4em #0d237d52;
+}
+.board-icon-base,.board-icon-detail,.board-icon-base::before,.board-icon-base::after,.board-icon-detail::before,.board-icon-detail::after {
+  position:absolute; box-sizing:border-box;
+}
+.board-icon-base::before,.board-icon-base::after,.board-icon-detail::before,.board-icon-detail::after { content:""; }
+
+/* 五子棋的手数和预选确认 */
+.board-icon-order,.board-icon-confirm { transform:scale(.242); }
+.board-icon-order .board-icon-base {
+  left:1px; top:7px; width:67px; height:65px; border-radius:50%; transform:rotate(-11deg);
+  color:#314a82; background:radial-gradient(ellipse at 34% 21%,#fff 19%,#f8faff 49%,#d3def2 82%,#a8b5d3);
+  box-shadow:var(--round);
+}
+.board-icon-order .board-icon-detail {
+  left:34px; top:30px; width:69px; height:68px; border-radius:50%; transform:rotate(8deg);
+  color:white; background:var(--glaze); box-shadow:var(--round),-3px -2px 6px #202e6647;
+}
+.board-icon-order .board-icon-base::before,.board-icon-order .board-icon-detail::before {
+  content:"1"; inset:0 4px 5px 0; display:flex; align-items:center; justify-content:center;
+  font:900 44px/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif; text-shadow:0 1px 1px #fff;
+}
+.board-icon-order .board-icon-detail::before { content:"2"; inset:0 0 4px; text-shadow:0 3px 2px #143cc790; }
+.board-icon-confirm .board-icon-base {
+  left:4px; top:8px; width:82px; height:81px; border-radius:50%;
+  background:radial-gradient(circle at 30% 20%,#78829b,#404963 30%,#21263c 60%,#0b0e1a 95%);
+  box-shadow:inset 2px 2px 5px #c4cde23d,0 4px 3px #0c0e1e40;
+}
+.board-icon-confirm .board-icon-detail {
+  bottom:6px; right:1px; width:60px; height:60px; border-radius:50%;
+  background:radial-gradient(circle at 25% 18%,#65eccf,#23d0a7 39%,#16b893 65%,#058b7c);
+  box-shadow:var(--round),-2px -2px 4px #00193866;
+}
+.board-icon-confirm .board-icon-detail::before,.board-icon-confirm .board-icon-detail::after {
+  top:29px; left:10px; width:22px; height:10px; transform:rotate(46deg);
+  background:white; border-radius:10px; box-shadow:0 2px 2px #128d815e;
+}
+.board-icon-confirm .board-icon-detail::after { top:25px; left:20px; width:33px; transform:rotate(-48deg); }
+
+/* 坐标棋盘 */
+.board-icon-grid { transform:scale(.25) rotate(10deg); }
+.board-icon-grid .board-icon-base {
+  left:6px; top:9px; width:92px; height:76px; border-radius:17px; transform:skewX(-5deg);
+  background:linear-gradient(145deg,#ffe889,#ffc44e 65%,#ffb138);
+  box-shadow:inset 2px 3px 4px #fff6b8,inset -2px -4px 5px #ec8e0e9c,0 6px 1px #e38a1c,0 12px 1px #325df8,0 14px 2px #2140af;
+}
+.board-icon-grid .board-icon-base::before {
+  inset:11px 12px 12px; border-radius:4px; border:3px solid #d47c20; box-shadow:1px 1px 0 #fff39c;
+  --grid-lines:transparent 30%,#db8625 30%,#db8625 35%,transparent 35%,transparent 65%,#db8625 65%,#db8625 70%,transparent 70%;
+  background:linear-gradient(90deg,var(--grid-lines)),linear-gradient(var(--grid-lines));
+}
+.board-icon-grid .board-icon-base::after {
+  top:29px; left:43px; width:30px; height:30px; border-radius:50%; background:var(--coral);
+  box-shadow:inset 1px 2px 3px #ffdfb595,0 4px 4px #9231137a;
+}
+
+/* 落子音效和好友互动静音 */
+.board-icon-volume,.board-icon-mute { transform:scale(.25) rotate(-7deg); }
+.board-icon-volume .board-icon-base,.board-icon-mute .board-icon-base {
+  left:.2em; top:3.3em; width:3.5em; height:4.1em; border-radius:1.1em;
+  background:linear-gradient(#afccff,#689bff 15%,#497df8 54%,#274cc4); box-shadow:var(--raised);
+}
+.board-icon-volume .board-icon-base::before,.board-icon-mute .board-icon-base::before {
+  width:5em; height:8.8em; top:-2.3em; left:1.4em;
+  background:linear-gradient(125deg,#b0d8ff,#70acff 30%,#477eff 48%,#3150e0 80%);
+  clip-path:polygon(0 31%,66% 4%,81% 1%,92% 7%,100% 50%,95% 92%,83% 98%,69% 96%,0 70%);
+}
+.board-icon-volume .board-icon-base::after,.board-icon-mute .board-icon-base::after {
+  left:4.1em; top:-2.2em; width:2.3em; height:8.5em; border-radius:50%;
+  background:linear-gradient(92deg,#4264d0,#2a43b7); border:.5em solid #709aff;
+  box-shadow:inset .1em .3em .5em #091b6ba6,0 .1em .4em #243b8e40;
+}
+.board-icon-volume .board-icon-detail { inset:0; filter:drop-shadow(0 .2em .1em #c56713); }
+.board-icon-volume .board-icon-detail::before,.board-icon-volume .board-icon-detail::after {
+  inset:0; background:linear-gradient(127deg,#fff0ac,#ffbb33 61%,#ec820f);
+  clip-path:polygon(69% 33%,74% 32%,78% 36%,82% 44%,82% 55%,78% 64%,73% 68%,68% 65%,68% 60%,71% 54%,71% 45%,67% 38%);
+}
+.board-icon-volume .board-icon-detail::after {
+  clip-path:polygon(81% 23%,86% 22%,91% 28%,96% 38%,98% 49%,96% 61%,91% 71%,86% 77%,81% 76%,80% 70%,85% 61%,88% 50%,85% 38%,80% 30%);
+}
+.board-icon-mute .board-icon-detail { inset:0; }
+.board-icon-mute .board-icon-detail::before,.board-icon-mute .board-icon-detail::after {
+  left:6.4em; top:4.7em; width:4.4em; height:1.2em; border-radius:.8em; background:var(--coral);
+  transform:rotate(45deg); box-shadow:0 .2em .2em #b9413866;
+}
+.board-icon-mute .board-icon-detail::after { transform:rotate(-45deg); }
+
+/* 蓝色手册和书签 */
+.board-icon-book { transform:scale(.256) rotate(-9deg); }
+.board-icon-book .board-icon-base {
+  top:1.1em; left:1.3em; width:7.9em; height:8.5em; border-radius:1.4em .9em .9em 1.4em;
+  background:linear-gradient(125deg,#4160da,#213eae); box-shadow:0 .2em .2em #1e359846;
+}
+.board-icon-book .board-icon-base::before {
+  left:.8em; top:6.1em; width:6.9em; height:1.8em; border-radius:1.2em .3em .4em 1.2em;
+  background:linear-gradient(#9db7ea,#f9fbff 53%,#e5edff); box-shadow:inset -.2em -.1em .2em #94b4f4;
+}
+.board-icon-book .board-icon-base::after {
+  left:.1em; top:-.4em; width:8em; height:7em; border-radius:1.3em .9em .7em .5em;
+  background:linear-gradient(90deg,#365de573,transparent 10%,transparent 16%,#2752d54d 18%,#ffffff1c 19%,transparent 22%),
+    linear-gradient(152deg,#81aeff,#5184ff 40%,#345ff1 92%);
+  box-shadow:var(--raised),0 .3em .3em #082b955e;
+}
+.board-icon-book .board-icon-detail {
+  left:4.1em; top:2.6em; width:3.8em; height:.7em; border-radius:.5em; background:white; box-shadow:0 .2em .2em #193eb169;
+}
+.board-icon-book .board-icon-detail::before {
+  width:2.5em; height:.6em; top:1.4em; left:0; border-radius:.5em; background:#e9f2ff; box-shadow:0 .2em .2em #193eb169;
+}
+.board-icon-book .board-icon-detail::after {
+  top:4.9em; left:1.9em; width:1.7em; height:2.5em; border-radius:.2em;
+  background:linear-gradient(#bc3a32,#ff7256 26%,#fe5a40 78%); clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%);
+}
+
+/* 重新开局、返回大厅、认输 */
+.board-icon-restart {
+  transform:scale(.24) rotate(9deg); filter:drop-shadow(0 0.3em 0 #2748bf) drop-shadow(0 0.5em 0.4em #2f48a938);
+}
+.board-icon-restart .board-icon-base {
+  inset:0; background:linear-gradient(135deg,#a5d4ff,#699fff 23%,#3979ff 50%,#3457e2 82%,#2943cb);
+  clip-path:polygon(14% 28%,21% 19%,30% 12%,41% 8%,52% 7%,65% 9%,76% 15%,85% 24%,91% 36%,93% 48%,
+    91% 61%,85% 72%,76% 82%,65% 88%,52% 90%,40% 88%,30% 84%,21% 76%,20% 71%,22% 65%,27% 63%,
+    32% 63%,41% 70%,52% 72%,62% 70%,69% 65%,74% 58%,76% 48%,74% 39%,69% 31%,61% 26%,52% 24%,
+    43% 26%,36% 30%,30% 37%,40% 42%,42% 46%,38% 49%,10% 56%,5% 54%,2% 23%,4% 20%,8% 22%);
+}
+.board-icon-restart .board-icon-base::before {
+  width:8.4em; height:8.4em; left:1.1em; top:0.7em; border-radius:50%; box-shadow:inset 0.1em 0.4em 0.4em #e4f3ff77;
+}
+.board-icon-restart .board-icon-base::after {
+  width:5em; height:5em; left:2.9em; top:2.5em; border-radius:50%; box-shadow:0.1em 0.3em 0.5em #bee1ff66,0 -0.2em 0.3em #1a36b377;
+}
+.board-icon-home { transform:scale(.25) rotate(-5deg); }
+.board-icon-home .board-icon-base {
+  width:7.5em; height:6em; left:1.5em; top:3.4em; border-radius:1.4em;
+  background:linear-gradient(111deg,#d1ddf5,#fff 49%,#e6ecfc);
+  box-shadow:inset .4em 0 .4em #adbcde88,inset -.3em -.5em .6em #788cc55e,0 .2em .2em #3654a446;
+}
+.board-icon-home .board-icon-base::before {
+  height:4.3em; width:3em; border-radius:1.5em 1.5em .4em .4em; bottom:0; left:2.4em;
+  background:linear-gradient(135deg,#5a8aff,#3f70ff 48%,#2b4bc8); box-shadow:inset .1em .3em .4em #233baf77,.2em .1em .2em #fff;
+}
+.board-icon-home .board-icon-base::after {
+  width:.6em; height:.6em; background:#ffdb83; border-radius:50%; top:3.8em; left:4.2em; box-shadow:0 .1em .2em #142e86;
+}
+.board-icon-home .board-icon-detail { inset:0; filter:drop-shadow(0 .4em .1em #be4831) drop-shadow(0 .4em .4em #8f433338); }
+.board-icon-home .board-icon-detail::before {
+  inset:0; background:linear-gradient(160deg,#ffb098 14%,#ff8265 32%,#fa5e45 50%,#ca3a2d 69%);
+  clip-path:polygon(5% 38%,40% 9%,46% 5%,54% 5%,60% 9%,95% 38%,98% 44%,96% 50%,90% 54%,85% 54%,
+    81% 51%,53% 29%,47% 29%,19% 51%,15% 54%,10% 54%,4% 50%,2% 44%);
+}
+.board-icon-home .board-icon-detail::after {
+  top:2em; left:.6em; width:4.7em; height:.5em; border-radius:50%; transform:rotate(-39deg);
+  background:linear-gradient(90deg,#ffdfbf26,#ffecc994,#ffdfbe20);
+}
+.board-icon-flag { transform:scale(.2) rotate(-8deg); filter:drop-shadow(0 4px 3px #b4584429); }
+.risk-icon .board-icon-flag { transform:scale(.23) rotate(-8deg); }
+.board-icon-flag .board-icon-base {
+  width:10px; height:90px; top:9px; left:14px; border-radius:6px;
+  background:linear-gradient(90deg,#da7661,#a33222); box-shadow:inset 2px 1px 2px #ffffff70;
+}
+.board-icon-flag .board-icon-base::before { width:15px; height:15px; left:-2px; top:-4px; border-radius:50%; background:var(--coral); }
+.board-icon-flag .board-icon-detail {
+  inset:0; background:linear-gradient(104deg,#d02f23 8%,#ff7358 34%,#ff9273 43%,#d5422d 68%,#ff6749 82%,#f95239);
+  clip-path:polygon(20% 16%,32% 12%,42% 13%,64% 21%,74% 22%,88% 18%,92% 21%,92% 61%,
+    89% 67%,78% 70%,66% 70%,46% 62%,34% 60%,20% 65%);
+}
+
+/* 好友局的互动道具、快捷发送与编辑 */
+.board-icon-gift { transform:scale(.24) rotate(-7deg); }
+.board-icon-gift .board-icon-base {
+  inset:35px 12px 8px; border-radius:10px; background:var(--coral); box-shadow:var(--raised);
+}
+.board-icon-gift .board-icon-base::before,.board-icon-gift .board-icon-base::after {
+  left:5px; top:-26px; width:36px; height:29px; border:9px solid #ffad31;
+  border-radius:50% 50% 8px 50%; transform:rotate(20deg);
+}
+.board-icon-gift .board-icon-base::after { left:39px; transform:scaleX(-1) rotate(20deg); }
+.board-icon-gift .board-icon-detail {
+  top:32px; left:6px; width:92px; height:24px; border-radius:8px;
+  background:linear-gradient(#ffab94,#ff634e); box-shadow:0 5px 5px #992d3459;
+}
+.board-icon-gift .board-icon-detail::after {
+  left:36px; width:20px; height:64px; border-radius:4px;
+  background:linear-gradient(#ffed91,#ffc037 36%,#ef941f 41%,#ffcf48 55%,#ffb42e);
+}
+.board-icon-fast { filter:drop-shadow(0 .4em .1em #e08718) drop-shadow(0 .5em .4em #a5682738); }
+.board-icon-fast .board-icon-base {
+  inset:.5em 1.2em 1em; background:linear-gradient(125deg,#fff3a4 12%,#ffcf42 46%,#ff9518);
+  clip-path:polygon(64% 1%,75% 0,78% 5%,64% 37%,94% 37%,96% 43%,35% 99%,26% 100%,24% 95%,38% 60%,6% 60%,4% 54%);
+}
+.board-icon-edit { transform:scale(.25) rotate(40deg); }
+.board-icon-edit .board-icon-base {
+  inset:.4em 3.3em 2.6em; border-radius:.9em .9em .2em .2em; box-shadow:var(--raised);
+  background:linear-gradient(#ff9185,#fa6551 21%,#e7ecff 22%,#c7cfeb 33%,transparent 34%),var(--glaze);
+}
+.board-icon-edit .board-icon-detail {
+  inset:7.8em 3.3em .2em; background:linear-gradient(#ffdd90 56%,#333e5b 56%);
+  clip-path:polygon(0 0,100% 0,56% 97%,44% 97%);
+}
+
+/* 底栏的悔棋和提示 */
+.board-icon-undo {
+  transform:scale(.27) rotate(-5deg);
+  filter:drop-shadow(0 4px 0 #2444b9) drop-shadow(0 5px 4px #3559b746);
+}
+.board-icon-undo .board-icon-base {
+  inset:0;
+  background:linear-gradient(146deg,#b3d9ff 7%,#71afff 25%,#4d85ff 45%,#315cf3 70%,#233dc3 93%);
+  clip-path:polygon(5px 34px,34px 8px,38px 6px,41px 7px,43px 10px,43px 26px,64px 26px,76px 28px,86px 32px,
+    94px 40px,99px 50px,101px 60px,100px 70px,95px 80px,88px 88px,78px 93px,65px 95px,33px 95px,28px 94px,
+    24px 90px,23px 85px,24px 80px,28px 76px,33px 75px,65px 75px,72px 74px,77px 71px,80px 66px,81px 60px,
+    80px 55px,77px 50px,71px 47px,64px 46px,43px 46px,43px 60px,42px 65px,39px 67px,34px 65px,5px 42px,
+    3px 38px);
+}
+.board-icon-undo .board-icon-base::before {
+  width:62px; height:65px; border-radius:40px; left:36px; top:27px;
+  box-shadow:inset -1px 4px 4px #b7e2ff85;
+}
+.board-icon-undo .board-icon-base::after {
+  width:39px; left:7px; top:21px; height:5px; transform:rotate(-43deg); border-radius:80%;
+  background:linear-gradient(90deg,#cbe7ff40,#fff9,#e5f6ff48);
+}
+.board-icon-undo .board-icon-detail {
+  height:3px; width:37px; left:28px; top:76px; background:linear-gradient(90deg,#ddecffab,transparent);
+  border-radius:3px;
+}
+.board-icon-bulb { transform:scale(.27) rotate(7deg); filter:drop-shadow(0 5px 4px #94622538); }
+.board-icon-bulb .board-icon-base {
+  width:70px; height:69px; border-radius:50%; left:17px; top:6px;
+  background:radial-gradient(circle at 33% 22%,#fffbbb 1%,#ffe572 24%,#ffc332 51%,#ff950d 80%,#e77908 100%);
+  box-shadow:inset 1px 3px 5px #fff7bc99,inset -3px -1px 5px #e3891550;
+}
+.board-icon-bulb .board-icon-base::before {
+  top:44px; left:8px; width:54px; height:26px;
+  background:linear-gradient(90deg,#ffa817,#ffd545 47%,#ffaf19 77%,#ef8314);
+  clip-path:polygon(0 45%,100% 45%,83% 81%,80% 100%,20% 100%,17% 81%);
+}
+.board-icon-bulb .board-icon-base::after {
+  inset:0; background:linear-gradient(150deg,#fff,#fffdeb 72%,#ffe9a2);
+  clip-path:polygon(31px 65px,27px 44px,20px 37px,19px 33px,20px 30px,23px 29px,26px 30px,29px 34px,35px 39px,
+    42px 32px,46px 29px,49px 29px,51px 30px,52px 34px,49px 38px,43px 44px,39px 65px);
+  filter:drop-shadow(0 2px 1px #e2821440);
+}
+.board-icon-bulb .board-icon-detail {
+  width:41px; height:24px; left:32px; top:71px; border-radius:9px 9px 15px 15px;
+  background:linear-gradient(90deg,#3754ad,#89bbff 33%,#5277ed 67%,#2c46aa);
+  box-shadow:inset 0 4px 5px #0d237754,0 3px 2px #172d8761;
+}
+.board-icon-bulb .board-icon-detail::before {
+  width:40px; height:5px; border-radius:8px; left:0; top:6px;
+  background:linear-gradient(90deg,#6787f5,#bbddff 33%,#3b5ed7);
+  box-shadow:0 3px 2px #14297365,0 8px 1px #b0d7ff8f;
+}
+.board-icon-bulb .board-icon-detail::after {
+  width:19px; height:7px; bottom:-5px; left:11px; border-radius:0 0 14px 14px; background:#344ea4;
+}
+
+.board-icon-rays { position:absolute; left:-4px; right:-3px; top:20px; }
+.board-icon-rays.lower { top:50px; }
+.board-icon-rays::before,.board-icon-rays::after {
+  content:""; position:absolute; width:15px; height:9px; border-radius:9px;
+  background:linear-gradient(#ffe476,#ffae1c);
+}
+.board-icon-rays::before { left:0; transform:rotate(28deg); }
+.board-icon-rays::after { right:0; transform:rotate(-28deg); }
+.board-icon-rays.lower::before { transform:rotate(-18deg); }
+.board-icon-rays.lower::after { transform:rotate(18deg); }
+
+/* 放大与全盘共用镜框 */
+.board-icon-zoom,.board-icon-fit { transform:scale(.265); }
+.board-icon-zoom .board-icon-base,.board-icon-fit .board-icon-base {
+  top:.4em; left:.4em; width:7.7em; height:7.7em; border-radius:50%;
+  background:radial-gradient(ellipse at 32% 23%,#89ccff,#508eff 46%,#235bdc 74%,#1b3eb2);
+  box-shadow:inset .2em .4em .3em #b1d6ffb0,0 .4em .1em #173ab7,0 .5em .4em #2643b240;
+}
+.board-icon-zoom .board-icon-base::before,.board-icon-fit .board-icon-base::before {
+  inset:1em; background:linear-gradient(128deg,#efffff,#abebff 52%,#6acbff 82%); border-radius:50%;
+  box-shadow:inset -.1em .3em .4em #0562a87a,0 .1em .2em #fffe;
+}
+.board-icon-zoom .board-icon-base::after,.board-icon-fit .board-icon-base::after {
+  width:2.2em; height:4.2em; left:6.7em; top:5.7em; transform:rotate(-45deg);
+  border-radius:.6em .6em 1.2em 1.2em;
+  background:linear-gradient(90deg,#1d42c4,#3059f5 35%,#699cff 80%,#4265ec);
+  box-shadow:inset 0 -.3em .2em #1536997a,inset 0 .5em .3em #224aacc0,0 .2em .2em #1f3d8899;
+}
+.board-icon-zoom .board-icon-detail,.board-icon-fit .board-icon-detail {
+  left:2.3em; top:3.8em; width:3.9em; height:1em; border-radius:.6em; background:#2760cd;
+  box-shadow:0 .2em .2em #ebfcffcc;
+}
+.board-icon-zoom .board-icon-detail::after {
+  top:-1.4em; left:1.4em; width:1.1em; height:3.8em; border-radius:.6em; background:#2760cd;
+}
+
+/* 底栏的音效、更多和求和 */
+.controls .board-icon-volume,.controls .board-icon-mute { transform:scale(.265) rotate(-7deg); }
+.board-icon-more { transform:scale(.27) rotate(-6deg); }
+.board-icon-more .board-icon-base,.board-icon-draw .board-icon-base {
+  left:.3em; right:.3em; top:1.6em; bottom:1.8em; border-radius:2.5em;
+  background:linear-gradient(145deg,#86bbff,#578aff 41%,#365ff7 80%);
+  box-shadow:var(--raised),-.1em .5em 0 #2546bd,0 .7em .4em #25349045;
+}
+.board-icon-more .board-icon-detail,.board-icon-more .board-icon-detail::before,.board-icon-more .board-icon-detail::after {
+  height:1.7em; width:1.7em; top:4.2em; left:4.4em; border-radius:50%;
+  background:radial-gradient(circle at 36% 19%,#fff 23%,#f8fbff 48%,#dee7ff 71%,#c4d6fb 94%);
+  box-shadow:0 .4em .4em #142f9a83;
+}
+.board-icon-more .board-icon-detail::before { top:0; left:-2.6em; }
+.board-icon-more .board-icon-detail::after { top:0; left:2.6em; }
+
+.board-icon-draw { transform:scale(.265); }
+.board-icon-draw .board-icon-base {
+  background:radial-gradient(ellipse at 25% 20%,#79efd4,#24cfa3 55%,#0eac9d);
+  box-shadow:var(--raised),0 5px 1px #168a79;
+}
+.board-icon-draw .board-icon-detail {
+  width:50px; height:12px; border-radius:10px; left:27px; top:32px; background:white;
+  box-shadow:0 3px 2px #11857482,0 24px white,0 27px 2px #11857482;
+}
+
+/* 象棋底栏和信息栏的棋谱、用时 */
+.board-icon-list { transform:scale(.245) rotate(-8deg); }
+.board-icon-list .board-icon-base {
+  inset:.9em 1.1em .8em; border-radius:1.6em; background:var(--glaze);
+  box-shadow:var(--raised),0 .4em 0 #2345be;
+}
+.board-icon-list .board-icon-base::before {
+  inset:1em .8em 1em 1.2em; border-radius:.9em; background:linear-gradient(115deg,#fff,#e2f0ff);
+  box-shadow:0 .2em .3em #1f3fa85c;
+}
+.board-icon-list .board-icon-base::after {
+  width:3.3em; height:.8em; left:3.4em; top:2.4em; background:#698bf9; border-radius:.5em;
+  box-shadow:0 1.6em #698bf9,0 3.2em #698bf9;
+}
+.board-icon-list .board-icon-detail {
+  width:2.5em; height:1em; background:linear-gradient(#ffb098,#fa6850); border-radius:.7em; top:3.1em;
+  left:.6em;
+  box-shadow:0 .3em .3em #25276577,0 1.7em #ff815d,0 2em .2em #25276577,0 3.4em #ff815d,0 3.7em .2em #25276577;
+}
+.board-icon-timer { transform:scale(.17) rotate(-5deg); }
+.board-icon-timer .board-icon-base {
+  inset:.5em; border-radius:50%; background:var(--glaze); box-shadow:var(--raised),0 .4em .1em #213eae;
+}
+.board-icon-timer .board-icon-base::before {
+  inset:1em; border-radius:50%; background:linear-gradient(130deg,#fff,#f3f6ff);
+  box-shadow:inset .1em .3em .4em #28469e77;
+}
+.board-icon-timer .board-icon-detail {
+  left:4.7em; top:2.3em; width:1em; height:3.5em; background:#34436b; border-radius:.6em;
+  transform-origin:50% 85%; transform:rotate(5deg);
+}
+.board-icon-timer .board-icon-detail::before {
+  left:.1em; top:2.5em; background:var(--coral); width:3em; height:1em; transform-origin:.5em 50%;
+  transform:rotate(26deg); border-radius:.6em;
+}
+.board-icon-timer .board-icon-detail::after {
+  left:-.2em; top:2.2em; background:#34436b; width:1.4em; height:1.4em; border-radius:50%;
+}
+
+/* 复盘用 36px 画布。单步和播放共用圆角三角形。 */
+.board-icon-prev,.board-icon-next,.board-icon-play,.board-icon-pause {
+  width:14.4em; height:14.4em; margin:-7.2em 0 0 -7.2em;
+}
+.board-icon-prev .board-icon-base,.board-icon-next .board-icon-base,.board-icon-play .board-icon-detail::before {
+  width:8.1em; height:9.6em; top:2.4em;
+  clip-path:polygon(.9em .6em,1.3em .5em,1.7em .45em,2.1em .55em,2.4em .7em,7.2em 3.8em,
+    7.8em 4.3em,8em 4.8em,7.8em 5.3em,7.2em 5.8em,2.4em 8.9em,1.9em 9.2em,1.4em 9.3em,
+    1em 9.2em,.7em 8.9em,.55em 8.5em,.5em 7.9em,.5em 1.7em,.6em 1.1em);
+}
+.board-icon-prev,.board-icon-next {
+  filter:drop-shadow(0 0.4em 0 #254abe) drop-shadow(0 0.6em 0.5em #2f4b984d);
+}
+.board-icon-next .board-icon-base {
+  left:2.3em; transform:scaleX(.92);
+  background:linear-gradient(142deg,#b0ddff 3%,#74b5ff 22%,#538cff 41%,#315df5 72%,#2040ba 92%);
+}
+.board-icon-prev .board-icon-base {
+  left:4em; transform:scaleX(-.92);
+  background:linear-gradient(214deg,#c5e8ff 7%,#75b6ff 28%,#4980ff 50%,#345cf2 74%,#2142bf 94%);
+}
+.board-icon-prev .board-icon-base::before,.board-icon-next .board-icon-base::before {
+  top:0.4em; left:0.5em; height:8.6em; width:1.3em; border-radius:1.4em;
+  background:linear-gradient(90deg,#dcefff9e,transparent 66%);
+}
+.board-icon-prev .board-icon-base::before { background:linear-gradient(90deg,#173eaf4a,transparent 78%); }
+.board-icon-prev .board-icon-base::after,.board-icon-next .board-icon-base::after {
+  left:1.2em; top:2em; width:6.1em; height:0.6em; transform:rotate(33deg); border-radius:60%;
+  background:linear-gradient(90deg,#d3eaff15,#e8f7ff94,#c7e8ff10);
+}
+.board-icon-prev .board-icon-detail,.board-icon-next .board-icon-detail {
+  top:3em; left:10.4em; width:2.1em; height:8.4em; border-radius:1.5em;
+  background:linear-gradient(122deg,#90c7ff,#508dff 42%,#315af1 77%,#2548d7);
+  box-shadow:inset 0.3em 0.3em 0.4em #d7efff9e,inset -0.3em -0.3em 0.4em #243fb64a;
+}
+.board-icon-prev .board-icon-detail { left:1.9em; }
+
+/* 播放与暂停只切换白色符号，圆形底座保持不动。 */
+.board-icon-play,.board-icon-pause { filter:none; }
+.board-icon-play .board-icon-base,.board-icon-pause .board-icon-base {
+  inset:0; border-radius:50%;
+  background:radial-gradient(ellipse at 31% 13%,#94caff,#609bff 26%,#4276ff 47%,#3059f4 73%,#2446cb 91%);
+  box-shadow:inset .2em .4em .5em #d6f2ffa6,inset -.2em -.6em .7em #173ab98f,0 .5em 0 #2546bb,0 1.1em 1.1em #26469844;
+}
+.board-icon-play .board-icon-base::before,.board-icon-pause .board-icon-base::before {
+  left:1.9em; top:.6em; width:9.4em; height:5.5em; transform:rotate(-14deg); border-radius:50%;
+  background:linear-gradient(177deg,#ddf3ff4a,#e0f4ff00 83%);
+}
+.board-icon-play .board-icon-base::after,.board-icon-pause .board-icon-base::after {
+  left:2.4em; top:1.5em; width:3.6em; height:1.2em; border-radius:50%; transform:rotate(-26deg);
+  background:radial-gradient(ellipse,#fff7,transparent 71%);
+}
+.board-icon-play .board-icon-detail,.board-icon-pause .board-icon-detail {
+  inset:0; filter:drop-shadow(0 .4em 0 #2037b079) drop-shadow(0 .5em .5em #143b9e88);
+  --pearl:linear-gradient(150deg,#fff 34%,#edf4ff 67%,#c3d6ff);
+}
+.board-icon-play .board-icon-detail::before { left:3.9em; transform:scale(.84); background:var(--pearl); }
+.board-icon-pause .board-icon-detail::before,.board-icon-pause .board-icon-detail::after {
+  height:6.6em; width:2.2em; border-radius:1em; top:3.9em; left:4.2em; background:var(--pearl);
+  box-shadow:inset .2em .3em .4em #fff,inset -.1em -.2em .3em #b6c8ff70;
+}
+.board-icon-pause .board-icon-detail::after { left:8em; }

@@ -29,6 +29,7 @@ function ledgerEntry(entry) {
     : entry.source === "match-three-card" ? "炸金花积分赛" : entry.source === "match-holdem" ? "德州扑克积分赛"
     : entry.source === "match-sichuan" ? "四川麻将积分赛"
     : entry.source === "match-sangong" ? "比三公积分赛"
+    : entry.source === "match-joker" ? "小丑牌积分赛"
     : entry.source === "task" ? entry.taskLabel || "积分任务"
     : entry.source === "share-new" ? "邀请新用户"
     : entry.source === "share-existing" ? "邀请老用户"

@@ -45,20 +45,8 @@
 .move-info .row { gap:7px; justify-content:center; }
 .move-info button { min-height:44px; overflow:visible; justify-content:flex-end; gap:5px; border-radius:4px; }
 .move-info .arrow { margin:0 2px 0 3px; width:7px; height:7px; color:#52617b; }
-.log-icon { width:20px; height:20px; color:var(--blue); position:relative; font-size:20px; }
-.log-icon::before,.log-icon::after {
-  content:""; position:absolute; height:2px; top:calc(50% - 1px); background:currentColor;
-  border-radius:2px; box-shadow:0 -.3em currentColor,0 .3em currentColor;
-}
-.log-icon::before { left:2%; width:12%; }
-.log-icon::after { left:28%; width:70%; }
-.move-info .log-icon { width:16px; height:16px; font-size:16px; }
-.match .controls button { gap:5px; font-size:14px; }
-.controls .dots { margin:8px 0; }
-.controls .equal { margin:6px 0 5px; }
-.controls .bulb { margin:2px 0; }
-.controls .revert { margin:5px 0 3px; }
-.controls .speaker { margin:6px 12px 6px 0; }
+.move-info .board-icon { width:18px; height:18px; }
+.move-info .board-icon-list { transform:scale(.173) rotate(-8deg); }
 
 .match .log-title { height:54px; justify-content:space-between; padding:0 14px; font-weight:700; }
 .log-title > view { color:var(--muted); font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; }
@@ -66,10 +54,10 @@
 .notation-toggle.expanded .arrow { transform:rotate(-45deg); }
 @media (min-height:701px) {
   .receiving .player { min-height:62px; }
+  .match .controls button { gap:4px; font-size:14px; }
 }
 @media (max-height:700px) {
   .match .move-info { height:34px; }
-  .match .controls button { gap:3px; font-size:13px; }
   .match .turn { font-size:15px; }
   .match .time { font-size:12px; }
 }

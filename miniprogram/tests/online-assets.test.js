@@ -244,8 +244,15 @@ test("切换海绵宝宝系列时不沿用旧横幅，首启清单覆盖三页�
 test("发现更多的台历和游戏图标可离线冷启占位，联网后加载并在换位和重启时复用缓存", async t => {
   const { assets, downloads } = setup(t);
   const pages = require("../utils/template-catalog");
-  const entries = require("../utils/home-layout").CARDS.filter(item =>
+  const all = require("../utils/home-layout").CARDS.filter(item =>
     item.id === "holidays" || pages.some(p => p.key.startsWith("game.") && p.feature === item.featureId));
+  // 纯 WXML/WXSS 图标冷启动时直接渲染，不进入 fb-asset 下载与换位缓存流程。
+  const markup = fs.readFileSync(require.resolve("../templates/home-layout.wxml"), "utf8");
+  for (const [id, template] of [["junqi", "junqi-mark"], ["joker", "joker-emblem"]]) {
+    assert.equal(all.find(item => item.id === id).icon, "");
+    assert.match(markup, new RegExp("card.id === '" + id + "'.*is=\"" + template + "\""));
+  }
+  const entries = all.filter(item => item.id !== "junqi" && item.id !== "joker");
   assert.ok(entries.some(item => item.id === "panda"));
   assert.equal(entries.find(item => item.id === "holidays").icon, "illustrations/holiday-calendar.png");
   const settle = () => new Promise(resolve => setImmediate(resolve));

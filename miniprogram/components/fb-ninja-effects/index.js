@@ -4,7 +4,7 @@ const { drawEffects, palettes } = require("./draw");
 // text and entry artwork in the same scrolling coordinate system as the layer.
 const panelZones = {
   home: ".account-pill,.resume-card,.resume-error,.mahjong-card,.bento-top,.scene-tag,.bento-art,.discover-head-actions,.home-name,.home-lines,.home-caption,.home-action,.home-art,.holiday-banner-right,.home-share",
-  discover: ".search-line,.category-seg,.hint-pop,.recent-section,.group-title,.group-note,.discover-title,.discover-copy,.discover-desc,.discover-entry-art,.holiday-entry,.discover-empty,.discover-footer",
+  discover: ".search-line,.category-seg,.hint-pop,.recent-section,.overview-group,.group-title,.group-note,.discover-title,.discover-copy,.discover-desc,.discover-entry-art,.holiday-entry,.discover-empty",
   profile: ".account-card,.quick-item,.view-all,.service-row-title,.service-value,.chevron,.profile-footer",
 };
 const clearOf = {

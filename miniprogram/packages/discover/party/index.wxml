@@ -50,7 +50,7 @@
             <text wx:if="{{!diceRolling && !cupClosed && dicePattern}}" class="pattern">{{dicePattern}}</text>
           </view>
           <view class="setting" bindtap="toggleCupMode" role="switch" aria-checked="{{cupMode}}" aria-disabled="{{cupClosed || diceRolling}}">
-            <view class="cup-icon"><view><template is="party-icon" data="{{name:'cup'}}" /></view></view>
+            <view class="cup-icon"><fb-icon name="cup" size="54rpx" /></view>
             <view class="setting-label">
               <text class="setting-title">{{region.mode === '扣盅摇骰模式' ? '扣盅模式' : region.mode}}</text>
               <text class="setting-help">{{cupClosed ? '开盅后可调整模式和数量' : (region.explain === '摇完先盖住点数，点击开盅揭晓（适合大话骰）' ? '摇好后手动开盅' : region.explain)}}</text>
@@ -59,7 +59,7 @@
           </view>
         </view>
         <button class="party-cta" disabled="{{diceRolling}}" hover-class="fb-tap-btn" bindtap="diceAction">
-          <view class="cta-icon"><template is="party-icon" data="{{name:cupMode ? 'cup' : 'die'}}" /></view>
+          <fb-icon name="{{cupMode ? 'cup' : 'dice'}}" size="45rpx" />
           {{cupShaking ? '正在摇盅…' : (diceRolling ? '正在掷骰…' : (cupClosed ? '开盅揭晓' : '摇一摇'))}}
         </button>
       </block>
@@ -72,7 +72,7 @@
               <view class="down-icon"><template is="party-icon" data="{{name:'down'}}" /></view>
             </view>
             <view class="edit" role="button" bindtap="editWheel" aria-disabled="{{wheelSpinning}}">
-              <view class="edit-icon"><template is="party-icon" data="{{name:'edit'}}" /></view>编辑选项
+              <fb-icon name="edit" size="36rpx" />编辑选项
             </view>
           </view>
           <view class="stage spin-stage">
@@ -91,7 +91,7 @@
           </view>
         </view>
         <button class="party-cta" bindtap="spinWheel" disabled="{{wheelSpinning}}" hover-class="fb-tap-btn">
-          <view class="cta-icon"><template is="party-icon" data="{{name:'spin'}}" /></view>
+          <fb-icon name="wheel" size="45rpx" />
           {{wheelSpinning ? '旋转中…' : (wheelResult ? '再转一次' : '开始旋转')}}
         </button>
         <view class="sub" wx:if="{{!wheelSpinning}}">
@@ -107,7 +107,7 @@
               {{playerCount}} 人局<view class="down-icon"><template is="party-icon" data="{{name:'down'}}" /></view>
             </view>
             <view class="edit" role="button" bindtap="editNames">
-              <view class="edit-icon"><template is="party-icon" data="{{name:'edit'}}" /></view>编辑名单
+              <fb-icon name="edit" size="36rpx" />编辑名单
             </view>
           </view>
           <view class="stage hand hand-{{playerCount}} {{seatPhase === 'shuffling' ? 'shuffling' : ''}}">
@@ -146,11 +146,11 @@
           </view>
         </view>
         <button class="party-cta" disabled="{{seatPhase !== 'idle'}}" bindtap="seatAction" hover-class="fb-tap-btn">
-          <view class="cta-icon"><template is="party-icon" data="{{name:seatDone ? 'spin' : 'deck'}}" /></view>
+          <fb-icon name="{{seatDone ? 'restart-white' : 'deck'}}" size="45rpx" />
           {{seatPhase === 'shuffling' ? '洗签中…' : (seatPhase === 'revealing' ? '翻签中…' : (seatDone ? '再抽一次' : (dealt ? '依次揭晓' : '洗牌抽签')))}}
         </button>
         <view class="sub" wx:if="{{seatDone}}">
-          <view role="button" bindtap="copySeats"><view class="copy-icon"><template is="party-icon" data="{{name:'copy'}}" /></view>复制结果</view>
+          <view role="button" bindtap="copySeats"><fb-icon name="copy" size="32rpx" />复制结果</view>
         </view>
       </block>
     </block>

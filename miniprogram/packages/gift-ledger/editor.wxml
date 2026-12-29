@@ -14,13 +14,13 @@
         </view>
         <view class="card{{tpl.sections.fields.skin}}">
           <view class="field flex" bindtap="selectContact" role="button" hover-class="fb-tap-row">
-            <view class="icon user"></view>联系人
+            <fb-icon name="user" size="36rpx" class="field-icon" />联系人
             <view wx:if="{{contact}}" class="grow strong">{{contact.name}}<text class="muted relation"> · {{contact.relation}}</text></view>
             <text wx:else class="grow muted">选择或新建</text>
             <view class="arrow"></view>
           </view>
           <view class="field flex" bindtap="showReasons" role="button" hover-class="fb-tap-row">
-            <view class="icon people"></view>{{tpl.sections.fields.reason}}
+            <fb-icon name="users" size="36rpx" class="field-icon" />{{tpl.sections.fields.reason}}
             <text class="grow {{reason ? '' : 'muted relation'}}">{{reason || '更多事由'}}</text><view class="arrow"></view>
           </view>
           <view wx:if="{{!reason}}" class="flex presets quick-reasons">
@@ -48,9 +48,9 @@
       <block wx:elif="{{region.type === 'fields'}}">
         <view class="card{{region.skin}}">
           <picker mode="date" start="1900-01-01" end="2199-12-31" value="{{date}}" disabled="{{busy}}" bindchange="setDate">
-            <view class="field flex"><view class="icon calendar"></view>{{region.date}}<view class="grow">{{dateLabel}}</view><view class="arrow"></view></view>
+            <view class="field flex"><fb-icon name="calendar" size="36rpx" class="field-icon" />{{region.date}}<view class="grow">{{dateLabel}}</view><view class="arrow"></view></view>
           </picker>
-          <label class="field flex"><view class="icon note"></view>{{region.memo}}<input class="grow" maxlength="100" placeholder="{{region.placeholder}}" placeholder-class="muted" value="{{note}}" disabled="{{busy}}" data-key="note" bindinput="input"/></label>
+          <label class="field flex"><fb-icon name="list" size="36rpx" class="field-icon" />{{region.memo}}<input class="grow" maxlength="100" placeholder="{{region.placeholder}}" placeholder-class="muted" value="{{note}}" disabled="{{busy}}" data-key="note" bindinput="input"/></label>
           <view wx:if="{{canMark}}" class="field flex return-choice" role="switch" aria-checked="{{marked}}" bindtap="toggleMark">
             <view>{{direction==='out'?'这次算回礼':'加入待回礼'}}<view wx:if="{{direction==='out' && contact.mark==='pending'}}" class="sub">勾选后移出待回礼名单</view></view>
             <view class="toggle {{marked?'checked':''}}" aria-hidden="true"></view>

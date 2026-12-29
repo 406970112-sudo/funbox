@@ -1,0 +1,11 @@
+/* 入口大小由卡片的字号决定，加载前后使用同一个正方形。 */
+.sc-mark {
+  display:block; flex:none; width:1em; height:1em;
+  line-height:1; letter-spacing:0; pointer-events:none;
+}
+.sc-mark .sc-mark-body { display:block; width:100%; height:100%; }
+.sc-mark-shell {
+  display:flex; align-items:center; justify-content:center;
+  width:100%; height:100%; border-radius:25%;
+  background:#126047; color:#fff9e9; font-size:.52em; font-weight:800;
+}

@@ -1,0 +1,115 @@
+<import src="/templates/joker.wxml"/>
+<block wx:if="{{room.waiting}}">
+  <include src="./lobby.wxml"/>
+</block>
+<block wx:else>
+  <view class="hero">
+    <view class="hero-top">
+      <button class="entry-brand jr-back" bindtap="roomBack" hover-class="fb-tap-btn" aria-label="返回小丑牌">
+        <view class="create-arrow"/>小丑牌 / 好友对战
+      </button>
+      <button class="account-link" bindtap="roomEdit" data-field="name" hover-class="fb-tap-btn">
+        <text class="account-mark">游</text><text>{{room.name || '填写昵称'}}</text>
+      </button>
+    </view>
+    <view class="hero-content">
+      <view><text class="hero-title">同牌挑战</text><text class="hero-desc">相同的起手牌，三幕之后比总分</text></view>
+      <view class="mp-logo">
+        <template is="joker-emblem" data="{{size:'h-entry-emblem'}}"/>
+        <view wx:if="{{room.points && room.tab === 'create'}}" class="mp-badge">
+          <fb-asset src="points/coin.png"/><text>✦</text>
+        </view>
+      </view>
+    </view>
+  </view>
+  <button wx:if="{{room.resume && !room.invite}}" class="resume soft" bindtap="roomResume">返回上次房间 · {{room.resume}}　›</button>
+  <view wx:if="{{!room.invite}}" class="mode-tabs">
+    <view class="mode-tabs-thumb" style="transform:translateX({{room.tab === 'join' ? '100%' : '0%'}})" aria-hidden="true"></view>
+    <view class="mode-tab {{room.tab === 'create' ? 'active' : ''}}" data-mode="create" bindtap="roomTab" aria-role="button">创建房间</view>
+    <view class="mode-tab {{room.tab === 'join' ? 'active' : ''}}" data-mode="join" bindtap="roomTab" aria-role="button">加入房间</view>
+  </view>
+  <block wx:if="{{room.invite}}">
+    <view class="box invitation">
+      <view class="heading">好友邀请你加入「{{room.invite.title}}」</view>
+      <view class="sub">房间 {{room.invite.code}} · 本地演示，牌友由电脑模拟</view>
+      <label>我的昵称<input data-field="name" maxlength="12" placeholder="请输入昵称" value="{{room.name}}" bindinput="roomInput" confirm-type="done" bindconfirm="roomJoin"/></label>
+      <view wx:if="{{room.error}}" class="error-banner" role="alert">{{room.error}}</view>
+      <button class="primary spaced" disabled="{{!room.name}}" bindtap="roomJoin">加入房间</button>
+    </view>
+    <button class="link" data-mode="join" bindtap="roomTab">暂不加入</button>
+  </block>
+  <view wx:elif="{{room.tab === 'create'}}" class="room-create">
+    <view class="create-card match-mode">
+      <view class="mp-line">
+        <text class="mp-grow">对战模式</text>
+        <view class="mp-tabs">
+          <view class="{{!room.points ? 'mp-selected' : ''}}" data-mode="normal" bindtap="roomMode" aria-role="button">普通场</view>
+          <view class="{{room.points ? 'mp-selected' : ''}}" data-mode="points" bindtap="roomMode" aria-role="button">积分赛</view>
+        </view>
+      </view>
+      <view class="mp-line mp-caption">
+        <view wx:if="{{room.points}}" class="mp-line mp-wallet" data-panel="match" bindtap="roomPanel" aria-role="button">
+          <fb-asset class="mp-mini" src="points/coin.png"/><text>模拟 10 积分</text>
+        </view>
+        <text wx:else class="mp-wallet">初始 0 分</text>
+        <view class="mp-divider"/>
+        <text class="mp-grow">{{room.points ? '不扣账户积分' : '仅记录本场分数'}}</text>
+        <text class="mp-link" bindtap="roomPanel" data-panel="match" aria-role="button">规则 ›</text>
+      </view>
+    </view>
+    <view class="create-card create-info">
+      <button class="create-row" data-field="title" bindtap="roomEdit" hover-class="motion-pressed">
+        <text>房间名称</text>
+        <view class="create-value"><text class="create-text">{{room.title}}</text><view class="create-pen"/></view>
+      </button>
+      <button class="create-row" data-field="name" bindtap="roomEdit" hover-class="motion-pressed">
+        <text>我的昵称</text>
+        <view class="create-value">
+          <view class="create-avatar" aria-hidden="true">
+            <fb-asset class="create-face" src="avatars/cat.jpg" mode="aspectFill"><view class="create-face account-initial">我</view></fb-asset>
+          </view>
+          <text class="create-text">{{room.name || '填写昵称'}}</text><view class="create-pen"/>
+        </view>
+      </button>
+      <button class="create-row" data-field="password" bindtap="roomEdit" hover-class="motion-pressed">
+        <text>房间密码</text>
+        <view class="create-value"><text class="create-password">{{room.password}}</text><view class="create-pen"/></view>
+      </button>
+    </view>
+    <view class="create-card create-options">
+      <view class="create-heading">人数上限</view>
+      <view class="create-choices">
+        <button wx:for="{{[2,3,4]}}" wx:key="*this" class="create-choice {{room.limit === item ? 'create-selected' : ''}}"
+          data-n="{{item}}" bindtap="roomLimit" aria-pressed="{{room.limit === item}}" hover-class="motion-pressed">{{item}}人</button>
+      </view>
+      <view class="create-caption">满 2 人且全员准备后可开局，牌友由电脑模拟</view>
+    </view>
+    <view class="create-rules">
+      <view class="create-time"><view class="create-clock" aria-hidden="true"/>三幕 · 不限时 · 本地演示</view>
+      <button class="create-details" bindtap="showRules" hover-class="motion-pressed">玩法规则<view class="create-arrow" aria-hidden="true"/></button>
+    </view>
+    <button class="primary-button create-submit" hover-class="motion-pressed" bindtap="roomCreate">创建房间</button>
+  </view>
+  <view wx:else class="join-stack">
+    <view class="scan-card">
+      <text class="scan-recommend">推荐方式</text>
+      <view class="scan-illustration" aria-hidden="true">
+        <include src="/templates/score-scan.wxml"/>
+        <view class="scan-hand"><template is="joker-emblem" data="{{size:'jr-scan-emblem'}}"/></view>
+      </view>
+      <text class="scan-title">扫一扫，加入好友牌局</text>
+      <text class="scan-desc">对准小丑牌样稿内的房间邀请码</text>
+      <button class="primary-button scan-button" bindtap="roomScan" loading="{{room.scanning}}" disabled="{{room.scanning}}" hover-class="motion-pressed">
+        <fb-asset class="button-scan-icon" src="icons/scan-white.png" aria-hidden="true"/>{{room.error ? '重新扫码' : '扫码加入'}}
+      </button>
+      <text class="scan-help">本地演示 · 扫码体验相同牌序，无需输入密码</text>
+    </view>
+    <view wx:if="{{room.error && !room.panel}}" class="error-banner scan-error" role="alert">{{room.error}}</view>
+    <button class="manual-entry" bindtap="roomPanel" data-panel="manual" hover-class="motion-pressed">
+      <fb-asset class="keyboard-icon" src="icons/keyboard.png" aria-hidden="true"/>
+      <text>输入房间码加入</text><text class="manual-arrow" aria-hidden="true">›</text>
+    </button>
+    <button class="link jr-sample" bindtap="roomSample" hover-class="fb-tap-btn">没有邀请码？体验示例房间 ›</button>
+  </view>
+</block>
+<include src="./sheets.wxml"/>

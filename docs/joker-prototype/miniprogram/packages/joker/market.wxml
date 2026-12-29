@@ -1,0 +1,33 @@
+<import src="./fragments.wxml"/>
+<view class="jk-shop-head{{region.skin}}">
+  <view class="row"><text class="jk-pass">✦　第 {{s.act}} 幕过关</text><text>{{s.score}} / {{s.target}} 分</text></view>
+  <view class="row jk-shop-title"><text>{{region.title}}</text><view class="jk-balance"><template is="jk-star-coin"/>{{s.coins}} 星币</view></view>
+  <view class="jk-light">过关 +4 星币 · 剩余 {{s.plays}} 次出牌 +{{s.plays}} 星币</view>
+</view>
+<view class="box jk-shop">
+  <view class="row">
+    <text class="heading">招募伙伴</text>
+    <button class="jk-inline" disabled="{{!s.coins}}" bindtap="refreshShop">换一批 · 1 星币</button>
+  </view>
+  <view wx:for="{{s.offers}}" wx:key="id" class="row line jk-offer">
+    <template is="partner-card" data="{{j:item}}"/>
+    <view class="h-grow"><view>{{item.name}}</view><view class="tiny">{{item.desc}}</view></view>
+    <button class="soft jk-buy" data-id="{{item.id}}" bindtap="buy" disabled="{{s.coins < item.cost}}" hover-class="fb-tap-btn"
+      aria-label="花 {{item.cost}} 星币{{team.length === 3 ? '替换为' : '招募'}}{{item.name}}"><template is="jk-star-coin"/>{{item.cost}} {{team.length === 3 ? '替换' : '招募'}}</button>
+  </view>
+  <view wx:if="{{!s.offers.length}}" class="jk-empty">本批已招募完</view>
+</view>
+<view class="box">
+  <view class="row"><text class="heading">我的伙伴 · {{team.length}}/3</text><text class="tiny">点按调整顺序</text></view>
+  <view class="jk-squad">
+    <button wx:for="{{team}}" wx:key="id" bindtap="inspect" data-i="{{index}}" hover-class="fb-tap-card">
+      <template is="partner-card" data="{{j:item}}"/>
+    </button>
+    <button wx:if="{{team.length < 3}}" class="jk-add" bindtap="open" data-sheet="album">小丑图鉴 ›</button>
+  </view>
+</view>
+<view class="bottom">
+  <view class="actions"><button class="soft" data-sheet="quit" bindtap="open">暂离</button>
+    <button class="primary jk-next" bindtap="handleTemplateTap" data-ft-type="market" data-ft-action="{{region.onTap}}" hover-class="fb-tap-btn">{{region.next}} · 目标 {{nextTarget}} 分</button>
+  </view>
+</view>

@@ -1,0 +1,75 @@
+<import src="/templates/board-icon.wxml" />
+<import src="/templates/template-state.wxml" />
+<import src="/templates/board-avatar.wxml" />
+<import src="/templates/board-review.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<view wx:if="{{tplReady}}" class="junqi board-game {{motionClass}}">
+  <include src="/lobby/index.wxml" />
+  <view wx:if="{{phase === 'playing' || phase === 'deploy' || phase === 'result'}}" class="match {{phase}}">
+    <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+      <block wx:if="{{region.type === 'table'}}">
+        <view wx:if="{{liveReview}}" class="row card log-title">
+          <text>对局棋谱</text><view>{{variantLabel}} · 共 {{count}} 手</view>
+        </view>
+        <block wx:elif="{{phase === 'result'}}"><include src="/templates/board-summary.wxml" /></block>
+        <view wx:elif="{{phase === 'deploy'}}" class="row card player deployment">
+          <view class="identity">
+            <view>{{variantLabel}}布阵 · 我执{{players[0].label}}</view>
+            <view class="time">{{selected >= 0 ? '点另一枚己方棋子交换位置' : '点选两枚棋子换位，也可直接开局'}}</view>
+          </view>
+          <button class="link" bindtap="openSheet" data-sheet="rules">玩法规则<view class="arrow"></view></button>
+        </view>
+        <block wx:else>
+          <block wx:for="{{[1]}}" wx:for-item="seat" wx:key="*this"><include src="./seat.wxml" /></block>
+        </block>
+        <include src="./board.wxml" />
+        <block wx:if="{{phase === 'playing' && !liveReview}}">
+          <block wx:for="{{[0]}}" wx:for-item="seat" wx:key="*this"><include src="./seat.wxml" /></block>
+          <view wx:if="{{!area.brief}}" class="row card move-info">
+            <text>第 {{count + 1}} 手</text>
+            <view class="row"><template is="board-icon" data="{{kind:'timer'}}" />{{duration}}</view>
+            <button bindtap="openLiveReview"><template is="board-icon" data="{{kind:'list'}}" />棋谱<view class="arrow"></view></button>
+          </view>
+        </block>
+      </block>
+      <block wx:elif="{{region.type === 'controls' && phase === 'deploy'}}">
+        <view class="row controls card deploy-tools">
+          <button bindtap="undoDeploy" disabled="{{!changed}}"><template is="board-icon" data="{{kind:'undo'}}" />撤销</button>
+          <button bindtap="shuffle"><template is="board-icon" data="{{kind:'dice'}}" />换一阵</button>
+          <button bindtap="openSheet" data-sheet="formation"><template is="board-icon" data="{{kind:'formation'}}" />我的阵型</button>
+          <button bindtap="confirmAction" data-action="cancelSetup"><template is="board-icon" data="{{kind:'home'}}" />返回</button>
+        </view>
+        <view class="row end-actions actions">
+          <button class="primary" bindtap="deploy">确认布阵，开始对战</button>
+        </view>
+      </block>
+      <block wx:elif="{{(region.type === 'controls' && phase === 'playing') || (region.type === 'result' && phase === 'result')}}">
+        <include src="/social/index.wxml" />
+        <template wx:if="{{phase === 'result' || liveReview}}" is="board-review" data="{{chess:true,skin:region.skin,liveReview,count,replaying,accentColor,historyEntry:'visible',historyLabel:tpl.sections.entry.history,step,notation,notationOpen:liveReview || notationOpen,notationRows}}" />
+        <view wx:if="{{phase === 'result'}}" class="end-actions">
+          <view class="row actions">
+            <button class="neutral" bindtap="back">{{region.back}}</button>
+            <button class="primary" bindtap="rematch" disabled="{{!!offer}}"><view>{{offer ? '等待好友回应' : region.again}}<view class="again-note">{{nextFirst}}</view></view></button>
+          </view>
+        </view>
+        <view wx:elif="{{!liveReview}}" class="row controls card{{region.skin}}">
+          <view wx:if="{{offer}}" class="sent">
+            <view>{{offer}} · 等待回应</view>
+            <view class="time">申请期间计时继续</view>
+          </view>
+          <block wx:else>
+            <button disabled="{{!canUndo}}" bindtap="undo"><template is="board-icon" data="{{kind:'undo'}}" />{{region.undo}}</button>
+            <button wx:if="{{online}}" bindtap="draw"><template is="board-icon" data="{{kind:'draw'}}" />{{region.draw}}</button>
+            <button wx:else disabled="{{!canPlay}}" bindtap="hint"><template is="board-icon" data="{{kind:'bulb'}}" />{{region.hint}}</button>
+          </block>
+          <button wx:if="{{area.brief}}" bindtap="openLiveReview" disabled="{{!!offer}}"><template is="board-icon" data="{{kind:'list'}}" />棋谱</button>
+          <button wx:else bindtap="toggleSound" aria-pressed="{{sound}}"><template is="board-icon" data="{{kind:sound ? 'volume' : 'mute'}}" />{{sound ? region.sound : region.mute}}</button>
+          <button bindtap="openSheet" data-sheet="settings"><template is="board-icon" data="{{kind:'more'}}" />{{region.more}}</button>
+        </view>
+      </block>
+    </block>
+  </view>
+  <include src="./sheets.wxml" />
+  <fb-confetti trigger="{{celebrateNonce}}" gold="{{true}}" />
+  <fb-toast text="{{toastText}}" tone="info" nonce="{{toastNonce}}" duration="{{1700}}" />
+</view>

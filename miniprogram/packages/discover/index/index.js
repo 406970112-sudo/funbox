@@ -54,7 +54,7 @@ Page(withTemplate("tools.directory", {
   openTool(id) {
     const status = this.data.featureEntries[id];
     if (!canOpenFeatureEntry(status)) return;
-    if (["daysLeft", "fishing", "paws", "panda", "zombie", "sichuan", "sangong"].includes(id)) recordRecentTool(id);
+    if (["daysLeft", "fishing", "paws", "panda", "zombie", "junqi", "sichuan", "sangong", "joker"].includes(id)) recordRecentTool(id);
     navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken())) });
   },
 
@@ -76,10 +76,12 @@ Page(withTemplate("tools.directory", {
   openZombie() { this.openTool("zombie"); },
   openGomoku() { this.openTool("gomoku"); },
   openXiangqi() { this.openTool("xiangqi"); },
+  openJunqi() { this.openTool("junqi"); },
   openBattle() { this.openTool("threeCard"); },
   openHoldem() { this.openTool("holdem"); },
   openSichuan() { this.openTool("sichuan"); },
   openSangong() { this.openTool("sangong"); },
+  openJoker() { this.openTool("joker"); },
   openMeetups() { this.openTool("meetups"); },
 
   openHolidays() { this.openTool("holidays"); },

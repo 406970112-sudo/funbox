@@ -1,4 +1,5 @@
 <import src="/templates/xiangqi-board.wxml" />
+<import src="/templates/junqi-board.wxml" />
 <view wx:if="{{partial}}" class="partial-note" bindtap="retryLoad" role="button">网络异常，仅显示本机战绩 · 点击重试</view>
 <view wx:if="{{!matches.length}}" class="state-card fb-card">
   <text class="empty-title">暂无游戏战绩</text>
@@ -29,7 +30,7 @@
         <view class="game-info">
           <view class="game-row">
             <view class="match-title">
-              <text class="record-type">{{item.gameName}}</text>
+              <text class="record-type">{{item.gameName}}{{item.variantLabel ? ' · ' + item.variantLabel : ''}}</text>
               <text class="opponent">{{item.opponent}}</text>
             </view>
             <text class="game-reason">{{item.reason}}</text>
@@ -40,6 +41,7 @@
               <text>我执{{item.black ? '黑' : '白'}} · {{item.moves.length}} 手 ·</text>
             </block>
             <text wx:if="{{item.gameType === 'xiangqi'}}">{{item.mode}} · 我执{{item.black ? '黑' : '红'}} · {{item.moves.length}} 手 ·</text>
+            <text wx:if="{{item.gameType === 'junqi' && item.mode}}">{{item.mode}} · 我执{{item.black ? '蓝' : '红'}} · {{item.moves.length}} 手 ·</text>
             <text wx:if="{{item.holdemID}}">{{item.ended}} · 参与 {{item.hands}} 手{{holdemPlacement ? ' · 查看总账 ›' : ' · 仅显示汇总'}}</text>
             <text wx:elif="{{item.statement}}">{{item.ended}} · 参与 {{item.hands}} 局 · {{item.amountText}}</text>
             <text wx:else>{{item.duration}}</text>
@@ -51,7 +53,11 @@
           </view>
         </view>
       </view>
-      <view wx:if="{{item.statement && replay && replay.id === item.id}}" class="replay battle-statement">
+      <view wx:if="{{item.statement.solo && replay && replay.id === item.id}}" class="replay battle-statement">
+        <view class="game-row statement-title"><text>巡演进度 {{item.statement.act}} / 3</text><text>最高单手 {{item.statement.best}} 分</text></view>
+        <view class="game-meta">伙伴 · {{item.statement.team}}</view>
+      </view>
+      <view wx:elif="{{item.statement && replay && replay.id === item.id}}" class="replay battle-statement">
         <view class="game-row statement-title">
           <text>{{item.statement.exited ? '离桌时排名' : '全桌结算'}} · {{item.statement.completed}} 局</text>
           <text wx:if="{{item.statement.rateText}}">每分 {{item.statement.rateText}}</text>
@@ -62,18 +68,28 @@
             <text class="statement-name">{{player.name}}{{player.mine ? '（我）' : ''}}{{player.champion ? ' · 赌神' : ''}}</text>
             <text class="statement-value">{{player.amountText}}</text>
           </view>
-          <view class="game-meta">{{player.count}} 局 {{player.wins}} {{item.gameType === 'sichuan' ? '胡' : '胜'}} · 净分 {{player.netText}}<text wx:if="{{item.gameType === 'three-card'}}">（含喜钱 {{player.bonusText}}）</text></view>
+          <view wx:if="{{item.gameType === 'joker'}}" class="game-meta">{{player.total}} 分 · 最高单手 {{player.best || 0}} 分<text wx:if="{{item.statement.pointsMatch}}"> · 积分 {{player.netText}}</text></view>
+          <view wx:else class="game-meta">{{player.count}} 局 {{player.wins}} {{item.gameType === 'sichuan' ? '胡' : '胜'}} · 净分 {{player.netText}}<text wx:if="{{item.gameType === 'three-card'}}">（含喜钱 {{player.bonusText}}）</text></view>
         </view>
         <view wx:if="{{item.statement.transfers.length}}" class="statement-title">积分流向</view>
         <view wx:for="{{item.statement.transfers}}" wx:for-item="flow" wx:key="index" class="game-row statement-flow">
           <text class="statement-name">{{flow.fromName}} → {{flow.toName}}</text><text class="statement-value">{{flow.amountText}}</text>
         </view>
-        <view class="game-time">{{item.statement.pointsMatch ? '按剩余积分排名，同分并列' : item.gameType === 'sichuan' ? '按净分排名，同分并列' : '金币换算仅供核对'}}</view>
+        <view class="game-time">{{item.gameType === 'joker' ? '按三幕累计分排名，同分并列' : item.statement.pointsMatch ? '按剩余积分排名，同分并列' : item.gameType === 'sichuan' ? '按净分排名，同分并列' : '金币换算仅供核对'}}</view>
       </view>
       <view wx:elif="{{replay && replay.id === item.id}}" class="replay">
         <block wx:if="{{item.gameType === 'xiangqi'}}">
           <view class="replay-chess" aria-label="象棋复盘，第 {{replay.step}} 手">
             <view><template is="xiangqi-board" data="{{cells:replay.cells, wood:'gomoku/maple.jpg', disks:'xiangqi/disks.png'}}" /></view>
+          </view>
+          <view class="replay-notation">{{replay.notation}}</view>
+        </block>
+        <block wx:elif="{{item.gameType === 'junqi'}}">
+          <view class="replay-junqi" aria-label="军棋复盘，第 {{replay.step}} 手">
+            <template is="junqi-board" data="{{
+              area:junqiArea, variant:item.variant, phase:'result', cells:replay.cells, showCoords:true,
+              lastFrom:replay.lastFrom, lastTo:replay.lastTo, marks:[], selected:-1, hintTo:-1, animTo:-1, impact:-1, invalidPoint:-1
+            }}" />
           </view>
           <view class="replay-notation">{{replay.notation}}</view>
         </block>

@@ -1,0 +1,65 @@
+<import src="/templates/template-state.wxml"/>
+<import src="/templates/joker.wxml"/>
+<import src="./fragments.wxml"/>
+<template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}"/>
+<view wx:if="{{tplReady}}" style="{{tplLinking ? 'display:none!important' : ''}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem joker {{motion ? '' : 'motion-reduced'}} {{mode === 'room' && room.waiting ? 'mode-lobby room-waiting-page lobby-theme-mahjong' : mode === 'room' || mode === 'entry' ? 'mode-entry mahjong-page entry-theme-general' : mode === 'table' ? 'mode-table' : 'mode-final'}}">
+  <fb-confetti wx:if="{{motion}}" gold="{{true}}" trigger="{{confetti}}"/>
+  <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
+    <view wx:if="{{region.type === 'notice' && mode === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'intro' && mode === 'entry'}}" class="hero{{region.skin}}">
+      <view class="hero-top">
+        <text class="entry-brand">你的功能盒 / 趣味娱乐</text>
+        <button class="account-link" bindtap="openAuth" disabled="{{roomBusy}}" hover-class="fb-tap-btn">
+          <text class="account-mark">{{accountInitial}}</text><text>{{signedIn ? accountName : '登录'}}</text>
+        </button>
+      </view>
+      <view class="hero-content">
+        <view><text class="hero-title">{{region.title}}</text><text class="hero-desc">{{region.subtitle}}</text></view>
+        <template is="joker-emblem" data="{{size:'h-entry-emblem'}}"/>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
+      <include src="./entry.wxml"/>
+    </block>
+    <block wx:elif="{{region.type === 'seats' && mode === 'room'}}">
+      <include src="./room/index.wxml"/>
+    </block>
+    <block wx:elif="{{region.type === 'table' && mode === 'table'}}">
+      <include src="./stage.wxml"/>
+    </block>
+    <view wx:elif="{{region.type === 'controls' && mode === 'table'}}" class="dock jk-dock{{region.skin}} {{propTray ? 'prop-open' : ''}}">
+      <view class="jk-tools">
+        <button class="jk-sort" bindtap="sortCards" hover-class="fb-tap-btn"
+          aria-label="{{sort === 'rank' ? '当前按点数排序，点按改为按花色' : '当前按花色排序，点按改为按点数'}}">
+          <view class="media-sort descending" aria-hidden="true"/>按{{sort === 'rank' ? '点数' : '花色'}}
+        </button>
+        <button wx:if="{{ids.length}}" class="jk-undo" bindtap="cancelCards" hover-class="fb-tap-btn">取消选择 · {{ids.length}}</button>
+        <text wx:else class="tiny">点选或滑选 1～5 张</text>
+        <button class="jk-deck" data-sheet="deck" bindtap="open" hover-class="fb-tap-btn" aria-label="查看牌堆，剩余 {{s.deck.length}} 张">
+          <view class="jk-stack" aria-hidden="true">
+            <fb-asset class="jk-card-back" src="three-card/card.png" mode="aspectFit"><view class="jk-blue-back"/></fb-asset>
+          </view>
+          牌堆 {{s.deck.length}}
+        </button>
+      </view>
+      <view class="actions">
+        <button class="soft jk-hint" disabled="{{busy || submitting || syncError}}" bindtap="hint" hover-class="fb-tap-btn">{{region.hint}}</button>
+        <button class="settle jk-swap" bindtap="swap" disabled="{{busy || submitting || syncError || !ids.length || !s.swaps}}" hover-class="fb-tap-btn">{{region.swap}}<text>×{{s.swaps}}</text></button>
+        <button class="primary jk-play" data-ft-type="controls" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" disabled="{{busy || submitting || syncError || !ids.length}}" hover-class="fb-tap-btn">
+          {{submitting ? '同步中…' : busy ? '请稍候' : region.play}}<text wx:if="{{peek && !busy && !submitting}}">+{{peek.gain}}</text>
+        </button>
+      </view>
+    </view>
+    <block wx:elif="{{region.type === 'market' && mode === 'shop'}}"><include src="./market.wxml"/></block>
+    <block wx:elif="{{region.type === 'result' && mode === 'final'}}"><include src="./result.wxml"/></block>
+  </block>
+  <view wx:if="{{syncError || roomOffline}}" class="jk-network">
+    <text>{{syncError ? '本局进度未同步' : '连接中断，正在重连'}}</text>
+    <button bindtap="retrySync">重新同步</button>
+    <button wx:if="{{syncError}}" bindtap="roomExit" disabled="{{roomBusy}}">返回大厅</button>
+  </view>
+  <include src="./sheets.wxml"/>
+  <include src="./social/index.wxml"/>
+  <score-poster-sheet wx:if="{{posterOpen}}" feedback="{{prefs.haptics}}" animate="{{motion}}" visible="{{posterOpen}}" room="{{posterRoom}}" settlementRows="{{posterRows}}" bindclose="closePoster"/>
+  <fb-toast text="{{message}}" tone="{{tone}}" nonce="{{notify}}" duration="{{1600}}"/>
+</view>

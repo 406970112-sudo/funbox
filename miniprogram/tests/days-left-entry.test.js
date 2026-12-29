@@ -26,7 +26,8 @@ test("还有几天只在发现和最近使用注册，四页继承权限，订�
   const admin = entryView({ id: "days-left", name: "还有几天", enabled: true, audience: "all",
     placements: ["discover", "recent"], visiblePlacements: ["discover", "recent"] });
   assert.equal(admin.group, "tools");
-  assert.ok(require("../config/asset-seed")[admin.icon]);
+  assert.equal(admin.icon, "");
+  assert.match(read("packages/admin/features/entry-icon.wxml"), /<fb-icon[^>]+item.id === 'days-left'[^>]+name="calendar"/);
   for (const query of ["农历", "公历", "生日", "到期", "正数日"]) {
     assert.equal(searchTools(query, { daysLeft: "visible" })[0].id, "daysLeft");
     assert.deepEqual(searchTools(query, { daysLeft: "hidden" }), []);
@@ -197,6 +198,31 @@ test("摘要按置顶、未到期、其余未完成排序，北京时间跨日�
 const wcc = path.join(process.env.WCC_DIR ||
   "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
   process.platform === "win32" ? "wcc.exe" : "wcc");
+
+test("入口管理在常用和列表中为还有几天单独渲染日历，节假日仍用原插画", {
+  skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
+}, () => {
+  const file = "./packages/admin/features/index.wxml";
+  const files = ["templates", "packages/admin", "packages/admin/features"].flatMap(dir =>
+    fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith(".wxml")).map(f => "./" + dir + "/" + f));
+  const ctx = { console, window: {} };
+  vm.runInNewContext(execFileSync(wcc, files, { cwd: root, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }), ctx);
+  const items = ["days-left", "holidays"].map(id => entryView({ id, name: id, enabled: true, audience: "all",
+    placements: ["discover"], visiblePlacements: ["discover"] }));
+  const flat = node => node?.tag ? [node, ...node.children.flatMap(flat)] : [];
+  const nodes = flat(ctx.$gwx(file)({ ready: true, tplReady: true, tpl: { layout: [{ type: "filters" }, { type: "results" }] },
+    tags: [], items, pins: items }));
+  for (const item of items) {
+    const links = nodes.filter(n => n.attr?.["data-id"] === item.id && n.attr.bindtap === "openSettings");
+    assert.equal(links.length, 2, item.id);
+    for (const link of links) {
+      const icon = flat(link).find(n => n.tag === "wx-fb-icon" || n.tag === "wx-fb-asset");
+      if (item.id === "days-left") assert.equal(icon.attr.name, "calendar");
+      else assert.equal(icon.attr.src, "illustrations/holiday-entry.png");
+    }
+  }
+});
+
 test("各主题切换保留日期双卡、搜索、最近图标与动态日期，关闭入口不留日子名称", {
   skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
 }, () => {
@@ -207,7 +233,7 @@ test("各主题切换保留日期双卡、搜索、最近图标与动态日期�
   const render = ctx.$gwx(file), clone = vm.runInContext("JSON.parse", ctx);
   const flat = n => n?.tag ? [n, ...(n.children || []).flatMap(flat)] : [];
   const base = {
-    activeCategory: "all", entryState: "ready", featureEntries: { holidays: "visible", daysLeft: "visible" },
+    activeCategory: "life", entryState: "ready", featureEntries: { holidays: "visible", daysLeft: "visible" },
     toolGroups: { life: { items: [{ id: "holidays" }, { id: "daysLeft" }] } },
     recentTools: [{ id: "daysLeft", shortLabel: "还有几天" }], pairedDates: true,
     daysCard: { title: "妈妈生日", day: "08", month: 3, tail: "明天" },

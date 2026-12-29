@@ -24,10 +24,10 @@
 
 <template name="plan-actions">
   <button class="copy-plan {{done ? 'done' : ''}}" hover-class="fb-tap-btn" data-area="{{area}}" data-key="{{item.key}}" bindtap="copyPlan">
-    <view class="ico {{done ? 'ico-check' : 'ico-copy'}}" aria-hidden="true"></view>{{done ? '已复制' : '复制安排'}}
+    <view wx:if="{{done}}" class="ico ico-check" aria-hidden="true"></view><fb-icon wx:else name="copy" size="33rpx" />{{done ? '已复制' : '复制安排'}}
   </button>
   <button class="primary" hover-class="fb-tap-btn" data-key="{{item.key}}" bindtap="previewShare">
-    <view class="ico ico-share" aria-hidden="true"></view>转发给好友
+    <fb-icon name="share-white" size="33rpx" />转发给好友
   </button>
 </template>
 
@@ -143,7 +143,7 @@
       {{year}} 年{{region.title === '全年放假安排' ? '放假安排' : region.title}}<view class="ico ico-down"></view>
     </button>
     <button class="bulletin" hover-class="fb-tap-btn" bindtap="openSource">
-      <view class="ico ico-doc"></view>{{sourceTitle}}
+      <fb-icon name="list" size="29rpx" />{{sourceTitle}}
     </button>
   </view>
 </template>
@@ -163,10 +163,10 @@
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <view wx:elif="{{region.type === 'adjustments'}}" class="date-strip{{region.skin}}">
-        <view class="day-label"><view class="ico ico-date"></view>{{todayLabel}}</view>
+        <view class="day-label"><fb-icon name="calendar" size="31rpx" />{{todayLabel}}</view>
         <button wx:if="{{notice.kind === 'work'}}" class="notice" aria-label="{{notice.text + (isMakeupDay ? '，' + region.title + '，' + region.hint : '')}}"
           data-key="{{notice.key}}" bindtap="openDetails" hover-class="fb-tap-btn">
-          <view class="ico ico-bell"></view>{{notice.text}}<view class="ico ico-right"></view>
+          <fb-icon name="bell" size="31rpx" />{{notice.text}}<view class="ico ico-right"></view>
         </button>
         <view wx:else class="sky-hint"><view class="ico ico-sun"></view>{{notice.text}}</view>
       </view>
@@ -248,7 +248,7 @@
             </view>
             <view class="dialog-actions">
               <button class="primary {{copied === 'source' ? 'done' : ''}}" bindtap="copySource" hover-class="fb-tap-btn">
-                <view class="ico {{copied === 'source' ? 'ico-check' : 'ico-copy'}}"></view>{{copied === 'source' ? '已复制' : '复制公告链接'}}
+                <view wx:if="{{copied === 'source'}}" class="ico ico-check" aria-hidden="true"></view><fb-icon wx:else name="copy-white" size="33rpx" />{{copied === 'source' ? '已复制' : '复制公告链接'}}
               </button>
             </view>
           </block>
@@ -262,11 +262,11 @@
                 <view class="paragraph">{{shareItem.fullSpan}}</view>
                 <view class="paragraph">{{shareItem.shareNote}}</view>
               </view>
-              <view class="share-bottom"><view class="ico ico-date"></view>节假日倒计时</view>
+              <view class="share-bottom"><fb-icon name="calendar" size="33rpx" />节假日倒计时</view>
             </view>
             <view class="dialog-actions">
               <button class="primary" open-type="share" data-key="{{shareItem.key}}" hover-class="fb-tap-btn">
-                <view class="ico ico-share"></view>转发给好友
+                <fb-icon name="share-white" size="33rpx" />转发给好友
               </button>
             </view>
           </block>

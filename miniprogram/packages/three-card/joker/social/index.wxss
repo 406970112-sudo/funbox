@@ -1,0 +1,26 @@
+/* 桌上入口和玩家头像同行，候场入口在底栏。面板、弹幕和语音沿用棋牌组件。 */
+.joker .jk-social .voice-key,.joker .jk-social .chat-quick-trigger,
+.joker .jk-chat-lobby .chat-danmaku {display:none}
+.joker .jk-opponents .jk-voice-btn {
+  position:relative;flex:none;width:56rpx;height:60rpx;overflow:visible;color:#2254ee
+}
+.joker .jk-voice-btn .voice-art,.joker .jk-voice-btn .voice-icon {
+  width:46rpx;height:46rpx;left:0;top:0;font-size:44rpx
+}
+.joker .jk-voice-btn .voice-mic-slash {left:17%;width:70%;top:46%}
+.joker .jk-voice-btn.voice-on {background:#d7fbf0;border-radius:50%}
+.joker .jk-voice-btn .voice-count {right:-3rpx;top:0}
+.joker .jk-chat-btn {position:relative;overflow:visible;padding:0 6rpx}
+.joker .jk-chat-btn .chat-badge {position:absolute;right:-7rpx;top:-5rpx}
+.joker .jk-social:not(.jk-chat-lobby) .chat-quick-dock {
+  position:fixed;top:174rpx;bottom:auto;right:18rpx;transform-origin:90% 0;
+  max-height:calc(100vh - 208rpx - env(safe-area-inset-bottom));overflow:auto
+}
+.joker .jk-social:not(.jk-chat-lobby) .chat-quick-dock::after {display:none}
+.joker .jk-social .chat-danmaku {
+  --beside:54vw;position:fixed;top:167rpx;left:24rpx;bottom:auto;width:var(--beside)
+}
+.joker .jk-social .chat-danmaku-item:not(:last-child) {display:none}
+@media (max-width:360px) {
+  .joker .jk-opponents .jk-chat-btn>text:not(.chat-badge) {display:none}
+}

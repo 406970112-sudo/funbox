@@ -1,6 +1,8 @@
 @import "/templates/sichuan-icon.wxss";
 @import "/templates/home-layout.wxss";
 @import "/templates/sangong-icon.wxss";
+@import "/templates/joker.wxss";
+@import "/templates/junqi-mark.wxss";
 @import "../shared.wxss";
 @import "../rewarded-ad.wxss";
 @import "/components/add-guide/placeholder.wxss";
@@ -45,26 +47,6 @@
 .entries .admin-search-box { gap: 10rpx; padding-right: 12rpx; }
 .entries .admin-search-input { width: 0; font-size: 27rpx; }
 .entries .admin-placeholder { font-size: 26rpx; }
-.search-mark {
-  position: relative;
-  flex-shrink: 0;
-  width: 22rpx;
-  height: 22rpx;
-  margin: 0 10rpx 5rpx 0;
-  border-radius: 50%;
-  border: 4rpx solid var(--fb-subtle);
-}
-.search-mark::after {
-  content: "";
-  position: absolute;
-  width: 14rpx;
-  height: 4rpx;
-  background: var(--fb-subtle);
-  right: -12rpx;
-  bottom: -6rpx;
-  border-radius: 8rpx;
-  transform: rotate(45deg);
-}
 .filter-trigger, .entry-tag, .admin-row-title, .pin-edit, .pin, .entry-status, .option, .sheet-close {
   display: flex;
   align-items: center;
@@ -78,20 +60,6 @@
   font-weight: 600;
 }
 .filter-trigger.selected { color: var(--fb-primary); box-shadow: inset 0 0 0 2rpx var(--fb-primary); }
-.filter-mark view { position: relative; width: 29rpx; height: 3rpx; border-radius: 3rpx; background: currentColor; }
-.filter-mark view + view { margin-top: 12rpx; }
-.filter-mark view::before {
-  content: "";
-  position: absolute;
-  left: 4rpx;
-  top: -5rpx;
-  width: 7rpx;
-  height: 7rpx;
-  border: 3rpx solid currentColor;
-  border-radius: 50%;
-  background: #fff;
-}
-.filter-mark view + view::before { left: 14rpx; }
 .entry-tags { display: flex; flex-wrap: wrap; gap: 10rpx; padding: 8rpx 0; }
 .entry-tag {
   color: var(--fb-primary);
@@ -120,20 +88,7 @@
 .entry-pins { padding: 10rpx 16rpx 24rpx; margin: 5rpx 0 12rpx; }
 .pin-head { padding: 0 12rpx; }
 .admin-row-title { gap: 16rpx; font-size: 29rpx; font-weight: 750; }
-.pin-mark {
-  position: relative;
-  width: 15rpx;
-  height: 13rpx;
-  background: var(--fb-primary);
-  border-top: 5rpx solid var(--fb-primary);
-  transform: translate(5rpx, -4rpx) rotate(38deg);
-}
-.pin-mark::before, .pin-mark::after { content: ""; position: absolute; background: inherit; border-radius: 4rpx; }
-.pin-mark::before { top: 10rpx; left: -5rpx; width: 25rpx; height: 5rpx; }
-.pin-mark::after { top: 13rpx; left: 6rpx; width: 3rpx; height: 11rpx; }
 .pin-edit { gap: 10rpx; height: 74rpx; padding-left: 16rpx; font-size: 24rpx; color: var(--fb-muted); }
-.edit-mark { width: 23rpx; height: 6rpx; transform: rotate(-45deg); background: currentColor; border-radius: 2rpx; }
-.edit-mark::before { content: ""; position: absolute; left: -6rpx; border: 3rpx solid transparent; border-right-color: currentColor; }
 .pin-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4rpx; align-items: start; }
 .pin {
   flex-direction: column;
@@ -154,12 +109,12 @@
   border-radius: 24rpx;
   border: 2rpx dashed #bdc8da;
 }
-.pin-add .cross { width: 32rpx; height: 32rpx; transform: none; }
 .entry-icon {
   position: relative;
   flex-shrink: 0;
   width: 80rpx;
   height: 80rpx;
+  font-size: 80rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,12 +128,9 @@
 .art-atlas .entry-initial { width: 33.333%; height: 50%; }
 .art-mahjong .entry-initial { margin-left: 33.333%; }
 .entry-icon--general .entry-picture { transform: scale(1.25); }
-.entry-icon--sangong, .entry-icon--sichuan { display: block; font-size: 80rpx; }
-.pin-art .entry-icon--sangong, .pin-art .entry-icon--sichuan { font-size: 88rpx; }
-.pin-option .entry-icon--sangong, .pin-option .entry-icon--sichuan { font-size: 54rpx; }
-.entries-batch .entry-row .entry-icon--sangong, .entries-batch .entry-row .entry-icon--sichuan { font-size: 66rpx; }
-.batch-line .entry-icon--sangong, .batch-line .entry-icon--sichuan { font-size: 58rpx; }
-.pin-art .entry-icon--share-rewards { display: flex; }
+.entry-icon--sangong, .entry-icon--sichuan, .entry-icon--joker, .entry-icon--junqi { display: block; }
+.pin-art .entry-icon { font-size: 88rpx; }
+.pin-art .entry-icon--share-rewards, .pin-art .entry-icon--days-left { display: flex; }
 .entry-icon--share-rewards .entry-picture { height: 80%; border-radius: 14rpx; }
 .entry-live {
   position: absolute;
@@ -339,7 +291,7 @@
   font-weight: 700;
 }
 .pin-option { min-height: 92rpx; padding: 10rpx 14rpx; text-align: left; overflow-wrap: anywhere; }
-.pin-option .entry-icon { width: 54rpx; height: 54rpx; }
+.pin-option .entry-icon { width: 54rpx; height: 54rpx; font-size: 54rpx; }
 .entry-icon--rewarded-ad .video-coin { font-size: 68rpx; margin:auto; }
 .pin-art .entry-icon--rewarded-ad { display: flex; }
 .pin-option .video-coin { font-size: 48rpx; }

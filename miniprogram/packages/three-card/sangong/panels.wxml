@@ -133,8 +133,8 @@
           </block>
           <block wx:elif="{{sheet==='config' || sheet==='setup'}}">
             <view wx:if="{{sheet==='setup'}}" class="sg-room-info">
-              <button class="pref-row" bindtap="beginInlineEdit" data-field="title">房间名称<view class="sg-read"><text>{{draft.title}}</text><view class="create-pen" aria-hidden="true"/></view></button>
-              <button class="pref-row" bindtap="beginInlineEdit" data-field="password">房间密码<view class="sg-read">{{draft.password}}<view class="create-pen" aria-hidden="true"/></view></button>
+              <button class="pref-row" bindtap="beginInlineEdit" data-field="title">房间名称<view class="sg-read"><text>{{draft.title}}</text><fb-icon name="edit" size="28rpx" aria-hidden="true" /></view></button>
+              <button class="pref-row" bindtap="beginInlineEdit" data-field="password">房间密码<view class="sg-read">{{draft.password}}<fb-icon name="edit" size="28rpx" aria-hidden="true" /></view></button>
             </view>
             <view class="config-field-name">坐庄方式</view>
             <view class="config-options sg-banks"><button wx:for="{{banks}}" wx:key="key" data-bank="{{item.key}}" bindtap="chooseBank" aria-pressed="{{draft.bank === item.key}}" class="config-option {{draft.bank===item.key?'sg-checked':''}}">{{item.name}}</button></view>
@@ -206,7 +206,7 @@
   </view>
   <view wx:if="{{exitPoll}}" class="rematch-mask" catchtap="noop" catchtouchmove="noop">
   <view class="rematch-dialog" aria-role="dialog" aria-label="确定不继续吗？">
-    <view class="exit-icon" aria-hidden="true"><view class="exit-arrow"/></view>
+    <view class="exit-icon" aria-hidden="true"><fb-icon name="leave" size="56px" /></view>
     <view class="exit-title">确定不继续吗？</view>
     <view wx:if="{{match}}" class="exit-note">将按已完成的牌局结算，退出后无法重新加入本场。</view>
     <view wx:else class="exit-note">你将<text>退出当前房间</text>，返回小程序首页。</view>

@@ -15,17 +15,21 @@ func testPropRequest(game, room, actor string) PropRequest {
 	return PropRequest{Game: game, Room: room, Actor: actor, After: &after, Price: &one, Request: "first", ID: "rose", Target: &one, Cooldown: 800, Burst: 3, Window: 5}
 }
 func TestBoardProps(t *testing.T) {
-	for _, game := range []string{"gomoku", "xiangqi"} {
+	for _, game := range []string{"gomoku", "xiangqi", "junqi"} {
 		t.Run(game, func(t *testing.T) {
 			s := newTestService(t)
 			now := time.Now()
 			s.now = func() time.Time { return now }
 			ctx := context.Background()
 			run := s.Gomoku
+			create := GomokuCommand{Action: "create", First: "host", Seconds: 30, Name: "北", Title: "棋局", Password: "123456", RequestID: "desk"}
 			if game == "xiangqi" {
 				run = s.Xiangqi
+			} else if game == "junqi" {
+				run = s.Junqi
+				create.Variant = "flip"
 			}
-			v, _, err := run(ctx, "u:A", GomokuCommand{Action: "create", First: "host", Seconds: 30, Name: "北", Title: "棋局", Password: "123456", RequestID: "desk"})
+			v, _, err := run(ctx, "u:A", create)
 			if err != nil {
 				t.Fatal(err)
 			}

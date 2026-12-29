@@ -1,0 +1,2 @@
+<image wx:if="{{path}}" class="picture {{ready ? '' : 'pending'}}" src="{{path}}" data-path="{{path}}" mode="{{mode}}" bindload="onLoad" binderror="onError" />
+<slot wx:if="{{!ready}}" />

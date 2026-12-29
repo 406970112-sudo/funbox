@@ -1,0 +1,25 @@
+<template name="jester">
+  <view class="jk-art jk-{{kind || 'drum'}}" aria-hidden="true">
+    <view class="jk-bow"><view class="jk-ribbon"/><view class="jk-ribbon"/><view class="jk-ribbon"/></view>
+    <view class="jk-lock jk-lock-a"/><view class="jk-lock jk-lock-b"/>
+    <view class="jk-face">
+      <view class="jk-eye jk-eye-l"/><view class="jk-eye jk-eye-r"/>
+      <view class="jk-cheek jk-left"/><view class="jk-cheek jk-right"/>
+      <view class="jk-smile"/><view class="jk-nose"/>
+    </view>
+    <view class="jk-cap">
+      <view class="jk-flap jk-flap-l"/><view class="jk-flap jk-flap-r"/>
+      <view class="jk-spire"/><view class="jk-brim"/>
+      <view class="jk-bell jk-bell-l"/><view class="jk-bell jk-bell-r"/><view class="jk-bell jk-bell-t"/>
+    </view>
+    <text wx:if="{{kind && kind !== 'drum'}}" class="jk-token">{{kind === 'echo' ? '♦' : kind === 'lantern' ? '✦' : kind === 'flower' ? '✿' : kind === 'magpie' ? '♠' : kind === 'moon' ? '☾' : kind === 'rocket' ? '▲' : '♛'}}</text>
+  </view>
+</template>
+<template name="joker-emblem">
+  <view class="jk-emblem {{size}}" aria-hidden="true">
+    <view class="jk-wing jk-wing-a">A<text class="jk-suit">♥</text></view>
+    <view class="jk-wing jk-wing-b">K<text class="jk-suit">♠</text></view>
+    <view class="jk-badge"><template is="jester" data="{{kind:'drum'}}"/></view>
+    <text class="jk-glint">✦</text><text class="jk-glint jk-glint-2">✦</text>
+  </view>
+</template>

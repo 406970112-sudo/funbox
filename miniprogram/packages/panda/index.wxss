@@ -14,15 +14,9 @@ page{overflow:hidden}
 .nav .round{width:44px;height:44px;border-radius:50%}
 .round::before{position:absolute;content:"";width:33px;height:33px;background:rgba(255,255,255,.73);border-radius:50%;box-shadow:inset 0 0 0 1px rgba(23,33,57,.09)}
 .back{width:10px;height:10px;border:solid #1b273b;border-width:0 0 2px 2px;transform:translateX(2px) rotate(45deg);border-radius:1px}
-.speaker{position:relative;width:18px;height:18px}
-.speaker-cone{position:absolute;left:1px;top:6px;background:#1e304b;width:5px;height:7px;border-radius:1.5px}
-.speaker-cone::before{content:"";position:absolute;top:-4px;left:-1px;border:solid transparent;border-width:7.5px 9px 7.5px 0;border-right-color:#1e304b;border-radius:3px}
-.waves,.waves::before{position:absolute;border:solid transparent;border-right-color:#1e304b;border-width:1.7px;border-radius:50%;width:9px;height:11px;right:4px;top:4px}
-.waves::before{content:"";right:-5px;top:-5px;width:14px;height:17px}
-.mute::after,.mute::before,.close::after,.close::before,.dive::after,.dive::before{position:absolute;content:"";transform:rotate(45deg)}
-.mute::before,.mute::after,.panda .close::before,.panda .close::after{height:2px;width:8px;background:currentColor;left:11px;top:9px;border-radius:2px}
-.panda .close::before,.panda .close::after{width:18px;left:13px;top:21px;right:auto;bottom:auto;transform-origin:center}
-.mute::after,.panda .close::after{transform:rotate(-45deg)}
+.close::after,.close::before,.dive::after,.dive::before{position:absolute;content:"";transform:rotate(45deg)}
+.panda .close::before,.panda .close::after{height:2px;width:18px;background:currentColor;left:13px;top:21px;border-radius:2px;transform-origin:center}
+.panda .close::after{transform:rotate(-45deg)}
 .dock{position:absolute;bottom:0;left:0;right:0;background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -7px 25px rgba(18,69,119,.08);padding:10px 5.15% 0}
 .sub,.record,.hud,.hud>view,.face,.combo,.result,.sheet-title,.setting,.actions{display:flex;align-items:center;justify-content:center}
 .sub,.sheet-title,.setting{justify-content:space-between}
@@ -31,7 +25,6 @@ page{overflow:hidden}
 .prize{width:26px;height:26px;flex:none}
 .best{font:700 18px "Avenir Next",sans-serif;color:#172139}
 .sub .help{color:#2d5bff;height:46px;max-width:47%}
-.question{width:16px;height:16px;border-radius:50%;border:1.7px solid currentColor;flex:none;text-align:center;font-size:12px;line-height:12px}
 .panda .primary{background:linear-gradient(145deg,#4282ff,#2d5bff 65%,#315ef8);color:white;box-shadow:inset 0 2px 1px #6b9bff,inset 0 -3px #2052df,0 6px 13px -3px rgba(45,91,255,.31)}
 .dock .start{height:56px;font-weight:700;font-size:18px;border-radius:15px;gap:9px;overflow:hidden;margin-top:4px}
 .triangle{border:solid transparent;border-width:9px 0 9px 15px;border-left-color:white;border-radius:4px}
@@ -49,19 +42,12 @@ page{overflow:hidden}
 .empty{filter:grayscale(1);opacity:.21}
 .lost{animation:loss .33s ease-out}
 .score{border:solid #e3ebf3;border-width:0 1px;height:22px}
-.star{font-size:25px;color:#ffc035;line-height:1;text-shadow:0 1px #f9941b}
+.star{display:flex;flex:none}
 .num{font:700 20px/1.1 'Avenir Next',sans-serif;color:#172139;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .score .num{color:#2d5bff}
 .num.small{font-size:17px}
 .urgent,.urgent .num{color:#c74d38}
-.watch{position:relative;width:19px;height:19px;border:2.5px solid #5286ff;border-bottom-color:#386bfc;border-radius:50%;margin-top:2px}
-.watch::before,.watch::after{position:absolute;content:"";width:6px;height:3px;background:#4876ed;left:4px;top:-5px;border-radius:2px}
-.watch::after{width:4px;top:-2px;left:12px;transform:rotate(-45deg)}
-.watch view{position:absolute;width:2px;height:6px;top:2px;left:6px;background:#386bfc;border-radius:2px}
-.watch view::after{position:absolute;content:"";height:2px;width:5px;background:#386bfc;top:5px;border-radius:2px;transform:rotate(30deg)}
 .hud .pause{height:46px;width:47px}
-.pause view{display:flex;justify-content:center;gap:3px;align-items:center;border-radius:50%;width:32px;height:32px;background:#e9f1ff}
-.pause view::before,.pause view::after{content:"";width:4px;height:13px;border-radius:2px;background:#405677}
 .combo{position:absolute;left:50%;max-width:50%;transform:translateX(-50%) rotate(-4deg);color:#9b400c;font-size:14px;font-weight:800;line-height:1.1;padding:4px 14px;gap:4px;border-radius:22px;background:linear-gradient(175deg,#fff7b3,#ffe05b 55%,#ffb532);border:2px solid white;box-shadow:0 4px 8px rgba(103,98,38,.21);animation:streak .38s ease-out;pointer-events:none}
 .combo.steady{animation:none;transform:translateX(-50%)}
 .streak{font:italic 900 22px/1 "Avenir Next",sans-serif}

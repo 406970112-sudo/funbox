@@ -22,6 +22,8 @@ import (
 )
 
 type BattleCommand struct {
+	JokerGame        bool          `json:"-"`
+	JokerMove        *JokerMove    `json:"jokerMove,omitempty"`
 	FinishOnly       bool          `json:"-"` // Server-side entry restriction, never supplied by a client.
 	Placement        string        `json:"-"`
 	GuestActor       string        `json:"-"` // Verified guest credential for a signed-in restore.
@@ -114,6 +116,7 @@ type BattleState struct {
 // are persisted together in a single versioned SQLite row.
 type battleRoom struct {
 	rematchOrigin
+	Joker   *jokerDeal   `json:",omitempty"`
 	Mahjong *sichuanDeal `json:",omitempty"`
 	BattleState
 	Exits    matchExits `json:",omitempty"`
@@ -142,12 +145,13 @@ type BattleRemoval struct {
 	Allowed bool `json:"allowed"`
 }
 type BattleView struct {
-	Table        any    `json:"table,omitempty"`
-	Auto         bool   `json:"auto,omitempty"`
-	TrusteeAt    int64  `json:"trusteeAt,omitempty"`
-	MatchID      int    `json:"matchId,omitempty"`
-	MatchPreview bool   `json:"matchPreview,omitempty"`
-	HostName     string `json:"hostName,omitempty"`
+	Joker        *JokerView `json:"joker,omitempty"`
+	Table        any        `json:"table,omitempty"`
+	Auto         bool       `json:"auto,omitempty"`
+	TrusteeAt    int64      `json:"trusteeAt,omitempty"`
+	MatchID      int        `json:"matchId,omitempty"`
+	MatchPreview bool       `json:"matchPreview,omitempty"`
+	HostName     string     `json:"hostName,omitempty"`
 	BattleState
 	ConfigNotice    *BattleConfigNotice `json:"configNotice,omitempty"`
 	WatchCount      int                 `json:"watchCount,omitempty"`
@@ -218,7 +222,7 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 	if (i < 0 && watcher < 0) || r.Closed || (watcher >= 0 && r.Final != nil) {
 		return BattleView{BattleState: BattleState{Code: r.Code, Version: r.Version}, Left: true, Now: now}
 	}
-	v := BattleView{BattleState: r.BattleState, Me: i, Now: now, WaitBase: r.WaitBase}
+	v := BattleView{BattleState: r.BattleState, Me: i, Now: now, WaitBase: r.WaitBase, Joker: r.jokerView(i)}
 	if r.Match != nil && i >= 0 {
 		v.MatchID = r.Members[i].ID
 		if r.Match.exited(v.MatchID) {
@@ -259,6 +263,17 @@ func (r *battleRoom) roomView(i, watcher int, now int64) BattleView {
 		v.ChatEnabled = true
 		v.ChatID = r.ChatID
 		v.VoiceEpoch = max(r.LobbyVersion, r.ChatVersion)
+	}
+	if r.Joker != nil {
+		if r.Hand != nil {
+			v.Invite = ""
+			if r.Joker.Players[i].Phase == "left" {
+				v.ChatEnabled = false
+				v.ChatID = ""
+				v.VoiceEpoch = 0
+			}
+		}
+		return v
 	}
 	if r.Rules != nil {
 		if r.Mahjong != nil && i >= 0 && i < 4 && r.Hand != nil {
@@ -693,6 +708,9 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 	if c.SangongGame {
 		r.Sangong = c.Sangong
 	}
+	if c.JokerGame {
+		r.Joker = &jokerDeal{}
+	}
 	if c.PointsMatch {
 		r.Match = newPointsMatch()
 	}
@@ -708,7 +726,20 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	if actor == "" || c.Action == "" || len(c.RequestID) > 96 || c.Action != "sync" && c.RequestID == "" {
 		return empty, nil, ErrInvalidInput
 	}
-	if c.SangongGame {
+	if c.JokerMove != nil && (!c.JokerGame || c.Action != "move") {
+		return empty, nil, ErrInvalidInput
+	}
+	if c.JokerGame {
+		if c.Sichuan || c.SangongGame || c.Sangong != nil || c.Rules != nil || c.Cents != 0 || c.Price != 0 || c.Wager != 0 || c.BetRule != "" || c.Cap != 0 {
+			return empty, nil, ErrInvalidInput
+		}
+		switch c.Action {
+		case "create", "join", "sync", "start", "ready", "move", "leave", "remove", "allowRejoin", "close", "rename":
+		default:
+			return empty, nil, ErrInvalidInput
+		}
+		c.Waitlist, c.AutoSeat = false, false
+	} else if c.SangongGame {
 		if c.Sichuan || c.Rules != nil || c.ActionID != 0 || len(c.Tiles) != 0 || c.BetRule != "" {
 			return empty, nil, ErrInvalidInput
 		}
@@ -825,7 +856,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		if err = json.Unmarshal(raw, &r); err != nil {
 			return empty, nil, err
 		}
-		if (r.Rules != nil) != c.Sichuan || (r.Sangong != nil) != c.SangongGame {
+		if (r.Rules != nil) != c.Sichuan || (r.Sangong != nil) != c.SangongGame || (r.Joker != nil) != c.JokerGame {
 			return empty, nil, ErrRoomNotFound
 		}
 		if r.BetRule == "" {
@@ -871,7 +902,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		// still release its players' points by leaving or closing. A private
 		// Sangong table without a timer can also close a stalled first hand.
 		canCloseHand := r.Sangong != nil && r.Match == nil
-		if i < 0 || (r.Hand == nil && len(r.Records) == 0 && c.Action != "leave" && c.Action != "close") ||
+		if i < 0 || (r.Hand == nil && len(r.Records) == 0 && !(r.Joker != nil && r.Final != nil) && c.Action != "leave" && c.Action != "close") ||
 			(c.Action == "close" && r.Hand != nil && !canCloseHand) {
 			return empty, nil, ErrForbidden
 		}
@@ -948,7 +979,7 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 					return empty, nil, ErrInvalidState
 				}
 				waitOnly = r.Hand != nil
-				if waitOnly && (c.Sichuan || c.SangongGame) {
+				if waitOnly && (c.Sichuan || c.SangongGame || c.JokerGame) {
 					return empty, nil, ErrRoomFull
 				}
 				if waitOnly {
@@ -974,6 +1005,8 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			} else if watcher >= 0 {
 				waitOnly = c.Action == "queue" || c.Action == "unqueue" || c.Action == "readyNext"
 				commandErr = r.watchCommand(watcher, c, now)
+			} else if !creating && c.JokerGame {
+				commandErr = r.applyJoker(i, c, now)
 			} else if !creating && c.SangongGame {
 				commandErr = r.applySangong(i, c, now)
 			} else if !creating && c.Sichuan {
@@ -1122,6 +1155,9 @@ func (r *battleRoom) persist(ctx context.Context, tx *sql.Tx, now int64) error {
 		}
 	}
 	if r.Final != nil {
+		if r.Joker != nil {
+			return r.saveJokerHistory(ctx, tx)
+		}
 		return r.saveHistory(ctx, tx)
 	}
 	return nil

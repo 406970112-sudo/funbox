@@ -25,7 +25,7 @@
         </view>
       </view>
       <view wx:if="{{region.type === 'records'}}" class="records{{region.skin}}">
-        <view class="flex section-title">{{region.title}}<button wx:if="{{!empty}}" class="filter flex {{filtered?'link':''}}" bindtap="filter"><view class="filter-icon"/>{{filtered?'已筛选':region.filter}}</button></view>
+        <view class="flex section-title">{{region.title}}<button wx:if="{{!empty}}" class="filter flex {{filtered?'link':''}}" bindtap="filter"><fb-icon name="filter" size="28rpx" />{{filtered?'已筛选':region.filter}}</button></view>
         <template wx:if="{{!filtered}}" is="appointments" data="{{appointments,meetingError}}"/>
         <view class="days-empty" wx:if="{{empty && !appointments.length && !meetingError}}">
           <view class="welcome"><template is="cake"/></view>

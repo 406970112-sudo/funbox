@@ -1,4 +1,5 @@
 <import src="/templates/board-avatar.wxml" />
+<import src="/templates/board-icon.wxml" />
 <import src="/templates/xiangqi-board.wxml" />
 <import src="/templates/template-state.wxml" />
 <import src="/templates/room-mode-tabs.wxml" />
@@ -116,8 +117,8 @@
         </view>
         <view wx:if="{{phase === 'playing' && !liveReview && !area.brief}}" class="row card move-info">
           <text>第 {{count + 1}} 手</text>
-          <view class="row"><view class="dial" aria-hidden="true"></view>{{duration}}</view>
-          <button bindtap="openLiveReview"><view class="log-icon" aria-hidden="true"></view>棋谱<view class="arrow" aria-hidden="true"></view></button>
+          <view class="row"><template is="board-icon" data="{{kind:'timer'}}" />{{duration}}</view>
+          <button bindtap="openLiveReview"><template is="board-icon" data="{{kind:'list'}}" />棋谱<view class="arrow" aria-hidden="true"></view></button>
         </view>
       </block>
       <block wx:elif="{{(region.type === 'controls' && phase === 'playing') || (region.type === 'result' && phase === 'result')}}">

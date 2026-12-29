@@ -1,0 +1,45 @@
+.theme-lulu-citrus {
+  --fb-canvas: #fff6e7; --fb-surface: #fffbf5; --fb-line: #f0dfca;
+  --fb-ink: #361e12; --fb-muted: #715449; --fb-primary: #b74603;
+  --fb-primary-soft: #ffe8cf; --ll-tint: #fff2d8; --ll-top: #ffe5bc;
+  --ll-hero: #edf6db; --ll-copy: #365638; --ll-hot: #ec650b;
+  --ll-shadow: #b9741d20; --ll-edge: #fff; --role-contrast: white;
+  --ll-off: grayscale(1) sepia(.35) brightness(.91);
+  --ll-on: brightness(0) saturate(100%) invert(43%) sepia(84%) saturate(3058%) hue-rotate(5deg) brightness(95%);
+}
+.theme-lulu-sakura {
+  --fb-canvas: #fff2f4; --fb-surface: #fffbfc; --fb-line: #f3dfe8;
+  --fb-ink: #472034; --fb-muted: #805667; --fb-primary: #b63761;
+  --fb-primary-soft: #ffdfeb; --ll-tint: #ffecdd; --ll-top: #ffdfeb;
+  --ll-hero: #ffeded; --ll-copy: #8f3756; --ll-hot: #e0517b;
+  --ll-shadow: #b45a771e; --ll-edge: #fff; --role-contrast: white;
+  --ll-off: grayscale(1) sepia(.4) hue-rotate(285deg) brightness(.92);
+  --ll-on: brightness(0) saturate(100%) invert(39%) sepia(75%) saturate(1716%) hue-rotate(305deg) brightness(88%);
+}
+.theme-lulu-dream {
+  --fb-canvas: #222940; --fb-surface: #303956; --fb-line: #ffffff21;
+  --fb-ink: #fff9ef; --fb-muted: #c7cde7; --fb-primary: #ffcf7c;
+  --fb-primary-soft: #41496c; --ll-tint: #374365; --ll-top: #252946;
+  --ll-hero: #383c71; --ll-copy: #f0ebff; --ll-hot: #ffcf74;
+  --ll-shadow: #05091c42; --ll-edge: #ffffff2b; --role-contrast: #38264f;
+  --ll-off: grayscale(1) brightness(1.12);
+  --ll-on: brightness(0) saturate(100%) invert(84%) sepia(30%) saturate(920%) hue-rotate(331deg) brightness(104%);
+}
+.theme-lulu-surf {
+  --fb-canvas: #eefafa; --fb-surface: #fbffff; --fb-line: #cee6e7;
+  --fb-ink: #103645; --fb-muted: #3d6370; --fb-primary: #007881;
+  --fb-primary-soft: #d2f3f6; --ll-tint: #e4f7e9; --ll-top: #c6f3f6;
+  --ll-hero: #d8f9f3; --ll-copy: #126165; --ll-hot: #00b5b2;
+  --ll-shadow: #1b78831c; --ll-edge: #fff; --role-contrast: white;
+  --ll-off: grayscale(1) sepia(.46) hue-rotate(136deg) brightness(.9);
+  --ll-on: brightness(0) saturate(100%) invert(30%) sepia(79%) saturate(1310%) hue-rotate(150deg) brightness(94%);
+}
+.theme-lulu-sweet {
+  --fb-canvas: #fff5ec; --fb-surface: #fffdf8; --fb-line: #f5dfcf;
+  --fb-ink: #54272c; --fb-muted: #85534a; --fb-primary: #c4344a;
+  --fb-primary-soft: #ffe0dd; --ll-tint: #ffeed5; --ll-top: #ffd8d2;
+  --ll-hero: #ffe9d9; --ll-copy: #953739; --ll-hot: #ff6956;
+  --ll-shadow: #ba564a21; --ll-edge: #fff; --role-contrast: white;
+  --ll-off: grayscale(1) sepia(.43) hue-rotate(318deg) brightness(.93);
+  --ll-on: brightness(0) saturate(100%) invert(32%) sepia(75%) saturate(2720%) hue-rotate(326deg) brightness(90%);
+}

@@ -35,38 +35,6 @@ button {
   gap: 12rpx
 }
 
-.search-icon {
-  position: relative;
-  width: 30rpx;
-  height: 30rpx;
-  flex-shrink: 0;
-  color: #8190a8
-}
-
-.search-icon::before {
-  content: "";
-  position: absolute;
-  top: 3rpx;
-  left: 3rpx;
-  width: 17rpx;
-  height: 17rpx;
-  box-sizing: border-box;
-  border: 3rpx solid currentColor;
-  border-radius: 50%
-}
-
-.search-icon::after {
-  content: "";
-  position: absolute;
-  top: 20rpx;
-  left: 15rpx;
-  width: 12rpx;
-  height: 3rpx;
-  background: currentColor;
-  border-radius: 2rpx;
-  transform: rotate(45deg)
-}
-
 .search-box input {
   flex: 1;
   min-width: 0;
@@ -99,36 +67,6 @@ button {
 
 .source-pressed {
   opacity: .65
-}
-
-.copy-icon {
-  position: relative;
-  width: 26rpx;
-  height: 26rpx;
-  flex-shrink: 0
-}
-
-.copy-icon::before,
-.copy-icon::after {
-  content: "";
-  position: absolute;
-  width: 16rpx;
-  height: 18rpx;
-  box-sizing: border-box;
-  border: 2rpx solid currentColor;
-  border-radius: 4rpx
-}
-
-.copy-icon::before {
-  left: 3rpx;
-  top: 2rpx;
-  opacity: .55
-}
-
-.copy-icon::after {
-  left: 9rpx;
-  top: 7rpx;
-  background: #f5f7fa
 }
 
 .tabs {
@@ -280,14 +218,10 @@ button {
   border-radius: 50%;
   background: rgba(255, 255, 255, .92);
   box-shadow: 0 4rpx 12rpx rgba(23, 33, 57, .12);
-  color: #7c8aa2;
-  font-size: 28rpx;
-  line-height: 1;
 }
 
 .tile-favorite-fab.is-favorite {
   background: #fff4df;
-  color: #e68a19;
 }
 
 .muted {
@@ -626,11 +560,6 @@ button {
   align-items: center;
   height: 100rpx;
   margin-bottom: 16rpx
-}
-
-.empty-icon .search-icon {
-  color: #afbdd5;
-  transform: scale(2)
 }
 
 .empty-state button,

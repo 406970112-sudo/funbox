@@ -1,0 +1,20 @@
+<view class="icon tone-{{name}}" style="font-size:{{size}}" aria-hidden="true">
+  <view wx:if="{{board[name]}}" class="board-icon-art board-icon-{{board[name]}}">
+    <view class="board-icon-base" />
+    <view class="board-icon-detail" />
+  </view>
+  <fb-asset wx:elif="{{name === 'keyboard'}}" class="asset" src="icons/keyboard-clay.png" mode="aspectFit" fallback="">
+    <view class="keypad" />
+  </fb-asset>
+  <fb-asset wx:elif="{{name === 'users'}}" class="asset" src="workbench/users.png" mode="aspectFit" fallback="">
+    <view class="people" />
+  </fb-asset>
+  <view wx:else class="canvas">
+    <view class="shape icon-{{variants[name] || name}}">
+      <view class="base" />
+      <view class="detail" />
+      <view class="accent" />
+      <view class="edge" />
+    </view>
+  </view>
+</view>

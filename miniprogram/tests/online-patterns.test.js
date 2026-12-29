@@ -10,7 +10,7 @@ const { assetUrl } = require("../utils/online-assets");
 const root = path.join(__dirname, "..");
 const read = name => fs.readFileSync(path.join(root, name), "utf8");
 
-test("WXSS artwork uses the first-launch URLs and every pattern has a consumer", () => {
+test("WXSS 图案匹配首启地址，保留旧版已发布图案且新页面不再引用旧线框图标", () => {
   const referenced = new Set();
   for (const file of fs.readdirSync(root, { recursive: true })) {
     if (file.endsWith(".wxss")) {
@@ -30,6 +30,20 @@ test("WXSS artwork uses the first-launch URLs and every pattern has a consumer",
     }
   }
   const published = fs.readdirSync(source("patterns")).filter(name => name.endsWith(".png"));
+  // 旧版小程序仍会按摘要请求这些文件。只允许已由 fb-icon 接手的图案不再有调用方。
+  const legacy = {
+    ledger: ["calendar", "export-new-year", "export", "eye", "filter", "hide", "history", "note", "people", "search", "user"],
+    lobby: ["bell", "cancel", "clock-muted", "copy-amber", "copy-blue", "copy-muted", "expand-amber",
+      "expand-blue", "home", "ledger", "lock", "play-gold", "play-white", "plus-amber", "plus-blue",
+      "send-amber", "send-blue", "send-gold", "send-white", "sliders", "swap", "users"],
+  };
+  for (const [group, names] of Object.entries(legacy)) {
+    for (const name of names) {
+      const key = "patterns/" + group + "-" + name + ".png";
+      assert.ok(!referenced.has(key), key);
+      referenced.add(key);
+    }
+  }
   assert.deepEqual(referenced, new Set(published.map(name => "patterns/" + name)));
 });
 
@@ -52,7 +66,12 @@ test("migrated patterns decode with both visible pixels and transparency", () =>
 
 test("gift ledger icon-only actions retain readable labels while offline", () => {
   const home = read("packages/gift-ledger/index.wxml");
-  assert.match(home, /bindtap="toggleHidden"[^>]*>\s*<fb-asset [^>]+>\{\{hidden \? '显示' : '隐藏'\}\}<\/fb-asset>/);
+  const toggle = home.match(/<button [^>]*bindtap="toggleHidden"[^>]*>[\s\S]*?<\/button>/)?.[0] || "";
+  assert.ok(toggle.includes('aria-label="{{hidden ? \'显示金额\' : \'隐藏金额\'}}"'));
+  assert.ok(toggle.includes('<fb-icon name="{{hidden ? \'hide\' : \'eye\'}}"'));
+  const symbols = read("components/fb-icon/symbols.wxss");
+  assert.match(symbols, /\.icon-eye::before/);
+  assert.match(symbols, /\.icon-hide::after/);
   for (const page of ["index", "editor", "shared"]) {
     const markup = read("packages/gift-ledger/" + page + ".wxml");
     const actions = [...markup.matchAll(/<button [^>]*bindtap="(?:closeSheet|resetSearch)"[^>]*>([\s\S]*?)<\/button>/g)];

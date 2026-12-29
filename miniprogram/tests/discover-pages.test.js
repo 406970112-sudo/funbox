@@ -176,6 +176,8 @@ for (const [id, method, route, icon, queries, group = "games"] of [
   ["paws", "openPaws", "/packages/paws/index", "paws/entry.png", ["喵喵下楼", "猫咪", "下100层", "下一百层", "装扮", "paws"], "tools"],
   ["panda", "openPanda", "/packages/panda/index", "panda/entry.png", ["熊猫咚咚", "竹子", "瓢虫", "虫子", "坐击", "小游戏", "Panda"], "tools"],
   ["zombie", "openZombie", "/packages/zombie/game/index", "zombie/entry.png", ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]],
+  ["junqi", "openJunqi", "/packages/junqi/table/index", "", ["军旗", "军棋对战", "陆战棋", "暗棋", "明棋", "翻棋", "junqi"]],
+  ["joker", "openJoker", "/packages/three-card/joker/index", "", ["小丑牌", "同牌挑战", "巡演", "构筑", "joker", "xcp"]],
   ["sangong", "openSangong", "/packages/three-card/sangong/index", "three-card/pot.png", ["比三公", "三公", "333", "九点坐庄", "sangong"]],
   ["sichuan", "openSichuan", "/packages/three-card/sichuan/index", "sichuan/entry.png", ["四川麻将", "川麻", "血战", "定缺", "sichuan"]],
 ]) test(id + " 按入口策略开放首页、发现、搜索和最近使用", t => {
@@ -230,48 +232,20 @@ for (const [id, method, route, icon, queries, group = "games"] of [
     placements: entry.positions, visiblePlacements: entry.positions });
   assert.equal(view.group, group);
   assert.equal(view.icon, icon);
-  assert.ok(require("../config/asset-seed")[view.icon]);
+  if (icon) assert.ok(require("../config/asset-seed")[view.icon]);
   assert.equal(view.visibleCount, 3);
 });
 
-test("发现权限撤回会同步移除搜索结果、搜索提示、最近使用，独立工具仍可进入", t => {
-  global.wx = { getStorageSync: () => ["notebook", "party"] };
-  t.after(() => { delete global.wx; });
+function mountDiscover(permissions) {
+  const tools = require("../utils/discover-entries");
+  const entries = permissions || Object.fromEntries(tools.TOOL_CATALOG.map(t => [t.id, "visible"]));
   const updates = {};
   const routes = [];
   const page = mount("pages/discover/panel", { navigateTo: ({ url }) => routes.push(url) }, {
+    "../../utils/auth": { getAccessToken: () => "" },
+    "../../utils/discover-entries": { ...tools, watchHolidayCard: () => () => {} },
     "../../utils/feature-entries": {
       ...require("../utils/feature-entries"),
-      watchFeatureEntries(placement, update) {
-        updates[placement] = update;
-        update({ notebook: "visible" }, "live", "ready");
-        return () => {};
-      },
-    },
-  });
-  page.onShow();
-  page.onSearchInput({ detail: { value: "清单" } });
-  assert.deepEqual(page.data.searchResults.map(tool => tool.id), ["notebook"]);
-  assert.ok(page.data.searchHints.includes("清单"));
-  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["notebook", "party"]);
-  updates.discover({ notebook: "hidden" }, "live", "ready");
-  updates.recent({ notebook: "hidden" }, "live", "ready");
-  assert.equal(page.data.searchResults.length, 0);
-  assert.ok(!page.data.searchHints.includes("清单"));
-  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["party"]);
-  page.openRecentTool({ currentTarget: { dataset: { id: "notebook" } } });
-  page.openNotebook();
-  page.openParty();
-  assert.deepEqual(routes, ["/packages/discover/party/index"]);
-});
-
-test("发现分组与筛选共用顺序，搜索建议按权限显示，取消与查看全部分别恢复分类和全部", () => {
-  const updates = {};
-  const entries = Object.fromEntries(require("../utils/discover-entries").TOOL_CATALOG.map(t => [t.id, "visible"]));
-  const page = mount("pages/discover/panel", {}, {
-    "../../utils/auth": { getAccessToken: () => "" },
-    "../../utils/discover-entries": { ...require("../utils/discover-entries"), watchHolidayCard: () => () => {} },
-    "../../utils/feature-entries": {
       watchFeatureEntries(placement, update) {
         updates[placement] = update;
         update(entries, "live", "ready");
@@ -280,18 +254,56 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
     },
   });
   page.onShow();
+  return { page, updates, routes };
+}
+
+test("发现入口维护或撤回时，概览、搜索与最近使用遵循各自权限，独立工具仍可进入", t => {
+  const toasts = [];
+  global.wx = { getStorageSync: () => ["notebook", "party"], showToast: ({ title }) => toasts.push(title) };
+  t.after(() => { delete global.wx; });
+  const { page, updates, routes } = mountDiscover({ notebook: "visible" });
+  page.onSearchInput({ detail: { value: "清单" } });
+  assert.deepEqual(page.data.searchResults.map(tool => tool.id), ["notebook"]);
+  assert.ok(page.data.searchHints.includes("清单"));
+  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["notebook", "party"]);
+  const notebook = { currentTarget: { dataset: { id: "notebook" } } };
+  updates.discover({ notebook: "maintenance" }, "live", "ready");
+  assert.equal(page.data.toolGroups.life.items[0].id, "notebook");
+  page.openMedia(notebook);
+  assert.equal(toasts.length, 1);
+  updates.discover({ notebook: "hidden" }, "live", "ready");
+  assert.equal(page.data.toolGroups.life, false);
+  assert.equal(page.data.searchResults.length, 0);
+  assert.ok(!page.data.searchHints.includes("清单"));
+  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["notebook", "party"]);
+  updates.recent({ notebook: "hidden" }, "live", "ready");
+  assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["party"]);
+  page.openRecentTool(notebook);
+  page.openMedia(notebook);
+  page.openMedia({ currentTarget: { dataset: { id: "party" } } });
+  assert.deepEqual(routes, ["/packages/discover/party/index"]);
+  page.onHide();
+});
+
+test("发现分组与筛选共用顺序，搜索建议按权限显示，取消与查看全部分别恢复分类和全部", () => {
+  const { page, updates } = mountDiscover();
   const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
-  assert.deepEqual(ids("life"), ["holidays", "daysLeft"]);
-  assert.deepEqual(ids("notes"), ["notebook", "giftLedger"]);
-  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "memes", "party", "meetups", "zombie", "gomoku", "xiangqi", "listening", "threeCard", "holdem", "sichuan", "sangong"]);
-  page.selectCategory({ currentTarget: { dataset: { category: "fun" } } });
+  assert.deepEqual(ids("life"), ["holidays", "daysLeft", "notebook", "giftLedger"]);
+  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "zombie", "memes", "listening", "party", "meetups"]);
+  assert.deepEqual(ids("board"), ["gomoku", "xiangqi", "junqi", "sichuan", "threeCard", "holdem", "sangong", "joker"]);
+  assert.deepEqual([page.data.overviewGroups, page.data.overviewRows], [3, 5]);
+  for (const [index, category] of ["all", "life", "fun", "board"].entries()) {
+    page.selectCategory({ currentTarget: { dataset: { category } } });
+    assert.equal(page.data.activeCategory, category);
+    assert.equal(page.data.activeCategoryIndex, index);
+  }
   page.onSearchFocus();
   assert.equal(page.data.searchFocused, true);
   page.applySearchHint({ currentTarget: { dataset: { hint: "随礼" } } });
   assert.equal(page.data.searchResults[0].id, "giftLedger");
   page.cancelSearch();
   assert.equal(page.data.searchFocused, false);
-  assert.equal(page.data.activeCategory, "fun");
+  assert.equal(page.data.activeCategory, "board");
   assert.equal(page.data.activeCategoryIndex, 3);
   page.onSearchInput({ detail: { value: "不存在的工具" } });
   assert.equal(page.data.searchResults.length, 0);
@@ -301,8 +313,71 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
   assert.equal(page.data.activeCategoryIndex, 0);
   updates.discover({ memes: "hidden", notebook: "maintenance", party: "hidden" });
   assert.equal(page.data.toolGroups.fun, false);
-  assert.deepEqual(ids("notes"), ["notebook"]);
+  assert.equal(page.data.toolGroups.board, false);
+  assert.deepEqual(ids("life"), ["notebook"]);
+  assert.deepEqual([page.data.overviewGroups, page.data.overviewRows], [1, 1]);
   assert.deepEqual(page.data.searchHints, ["清单"]);
+  page.onHide();
+});
+
+const wcc = path.join(process.env.WCC_DIR ||
+  "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
+  process.platform === "win32" ? "wcc.exe" : "wcc");
+
+test("发现概览在各主题下按分类展示图标和入口，点击后可从最近使用再次打开", {
+  skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
+}, t => {
+  const cwd = path.resolve(__dirname, "..");
+  const file = "./pages/discover/panel.wxml";
+  const templates = fs.readdirSync(path.join(cwd, "templates")).filter(f => f.endsWith(".wxml")).map(f => "./templates/" + f);
+  const ctx = { window: {}, console };
+  vm.runInNewContext(require("node:child_process").execFileSync(wcc, [file, ...templates], {
+    cwd, encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
+  }), ctx);
+  const render = ctx.$gwx(file);
+  const clone = vm.runInContext("JSON.parse", ctx);
+  const flat = n => n?.tag ? [n, ...n.children.flatMap(flat)] : [];
+  const { THEME_LABELS, getThemePreview } = require("../utils/theme");
+  const assetSeed = require("../config/asset-seed");
+  const storage = new Map();
+  global.wx = { getStorageSync: k => storage.get(k), setStorageSync: (k, v) => storage.set(k, v) };
+  t.after(() => { delete global.wx; });
+  const { page, routes, updates } = mountDiscover();
+  const draw = theme => flat(render(clone(JSON.stringify({ ...page.data, ...getThemePreview(theme) })), {}, {}));
+  const groups = ["life", "fun", "board"];
+  const expected = groups.flatMap(group => Array.from(page.data.toolGroups[group].items, item => item.id));
+  const native = { daysLeft: "days-art", joker: "jk-emblem", junqi: "jq-mark", sangong: "sg-mark" };
+  for (const theme of Object.keys(THEME_LABELS)) {
+    const nodes = draw(theme);
+    const tabs = nodes.filter(n => n.attr?.role === "tab");
+    assert.deepEqual(tabs.map(n => n.children[0]), ["全部工具", "生活记录", "休闲娱乐", "棋牌对战"], theme);
+    const heads = nodes.filter(n => n.attr?.bindtap === "selectCategory" && n.attr.role !== "tab");
+    assert.deepEqual(heads.map(n => n.attr["data-category"]), groups, theme);
+    const cells = nodes.filter(n => n.attr?.bindtap === "openMedia");
+    assert.deepEqual(cells.map(n => n.attr["data-id"]), expected, theme);
+    for (const cell of cells) {
+      const id = cell.attr["data-id"];
+      assert.ok(cell.attr.ariaLabel, id);
+      const icon = flat(cell).find(n => native[id] ? n.attr?.class?.split(" ").includes(native[id]) : n.tag === "wx-fb-asset");
+      assert.ok(icon, theme + " " + id);
+      if (!native[id]) {
+        assert.ok(assetSeed[icon.attr.src], id);
+        assert.equal(icon.attr.mode, "aspectFit", id);
+      }
+    }
+  }
+  page.setData({ holidayCard: { name: "元旦", state: "near", count: 3 } });
+  assert.ok(draw("default").some(n => n.children.includes("距元旦还有 3 天")));
+  updates.discover({ gomoku: "visible", party: "hidden" });
+  const filtered = draw("default");
+  assert.ok(!filtered.some(n => n.children.includes("距元旦还有 3 天")));
+  const cells = filtered.filter(n => n.attr?.bindtap === "openMedia");
+  assert.deepEqual(cells.map(n => n.attr["data-id"]), ["gomoku"]);
+  const tap = n => page[n.attr.bindtap]({ currentTarget: { dataset: { id: n.attr["data-id"] } } });
+  tap(cells[0]);
+  page.onShow();
+  tap(draw("winter").find(n => n.attr?.bindtap === "openRecentTool"));
+  assert.deepEqual(routes, ["/packages/gomoku/table/index", "/packages/gomoku/table/index?from=recent"]);
   page.onHide();
 });
 
@@ -364,7 +439,7 @@ test("发现分类吸顶只在越界时更新，换分类与查看全部可以�
     assert.equal(name, "discovertop");
     root.onDiscoverTop();
   };
-  page.selectCategory({ currentTarget: { dataset: { category: "notes" } } });
+  page.selectCategory({ currentTarget: { dataset: { category: "board" } } });
   page.showAllTools();
   assert.deepEqual(anchors, ["discover-panel", "", "discover-panel", ""]);
   page.lifetimes.detached.call(page);

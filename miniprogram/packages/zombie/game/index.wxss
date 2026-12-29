@@ -13,7 +13,7 @@ button:active { opacity:.85;transform:translateY(3rpx); }
 .sunset { height:70%;background:linear-gradient(#b2ebff,rgba(193,238,255,.27) 24%,rgba(99,176,230,.05) 64%,#24598dcc); }
 .topbar,.two,.seat-row,.switch,.district,.shortcuts,.actions,.seat,.feature,.issue { display:flex;align-items:center;justify-content:space-between; }
 .topbar { position:relative;z-index:1;padding:19rpx 28rpx 6rpx;gap:12rpx; }
-.chip { font-size:24rpx;height:60rpx;line-height:56rpx;border:3rpx solid #fff;background:#ffffffdc;color:#1559ad;border-radius:40rpx;padding:0 20rpx;font-weight:700;box-shadow:0 4rpx #378cd854; }
+.chip { display:flex;align-items:center;justify-content:center;gap:7rpx;font-size:24rpx;height:60rpx;line-height:56rpx;border:3rpx solid #fff;background:#ffffffdc;color:#1559ad;border-radius:40rpx;padding:0 20rpx;font-weight:700;box-shadow:0 4rpx #378cd854; }
 .chip:first-child { margin-right:auto; }
 .logo,.title { position:relative;width:85%;height:22%;display:block;margin:0 auto; }
 .title { color:#fff;font-size:58rpx;font-weight:900;text-shadow:2rpx 5rpx 0 #234673;display:flex;align-items:center;justify-content:center; }

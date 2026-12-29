@@ -1,3 +1,4 @@
+<import src="/templates/board-icon.wxml" />
 <template name="board-review">
   <view class="review card{{skin}}">
     <view class="review-head row">
@@ -11,9 +12,15 @@
       <text wx:elif="{{!chess && step === count}}" class="time">终局</text>
     </view>
     <view class="row transport">
-      <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift"><view class="arrow prev"></view></button>
-      <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay"><view class="play-circle"><view class="{{replaying ? 'pause' : 'play'}}"></view></view></button>
-      <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift"><view class="arrow"></view></button>
+      <button aria-label="上一步" disabled="{{!step}}" data-delta="-1" bindtap="shift">
+        <template is="board-icon" data="{{kind:'prev'}}" />
+      </button>
+      <button aria-label="{{replaying ? '暂停' : '回放'}}" disabled="{{!count}}" bindtap="toggleReplay">
+        <template is="board-icon" data="{{kind:replaying ? 'pause' : 'play'}}" />
+      </button>
+      <button aria-label="下一步" disabled="{{step >= count}}" data-delta="1" bindtap="shift">
+        <template is="board-icon" data="{{kind:'next'}}" />
+      </button>
       <slider min="0" max="{{count || 1}}" value="{{step}}" disabled="{{!count}}" bindchanging="previewStep" bindchange="seekStep" activeColor="{{roleTheme ? '#2d5bff' : accentColor}}" block-size="16" />
       <text>{{step}} / {{count}}</text>
     </view>

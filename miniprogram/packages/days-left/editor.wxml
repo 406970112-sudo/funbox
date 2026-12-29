@@ -14,7 +14,7 @@
         <button wx:for="{{strip}}" wx:key="*this" bindtap="category" data-type="{{item}}" class="{{item===f.type?'active':''}}">
           <template is="art" data="{{type:item}}"/><view>{{types[item]}}</view>
         </button>
-        <button bindtap="more"><view class="more">•••</view>更多</button>
+        <button bindtap="more"><view class="more"><fb-icon name="more" size="54rpx" /></view>更多</button>
       </view>
       <view wx:if="{{region.type === 'fields'}}" class="days-card{{region.skin}}">
         <label class="line">{{birth?'姓名':'名称'}}<input class="grow" maxlength="46" placeholder="{{birth?region.placeholder:placeholder}}" value="{{f.title}}" data-field="title" bindinput="input"/></label>

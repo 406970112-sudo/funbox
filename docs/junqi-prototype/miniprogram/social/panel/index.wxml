@@ -1,0 +1,127 @@
+<import src="./prop-icon.wxml"/>
+<junqi-chat id="chat" players="{{players}}" blocked="{{blocked || !!mode}}" left="{{left}}" step="{{step}}"
+  progress="{{progress}}" mine="{{mine}}" motion="{{motion}}" bind:speaking="relay"/>
+<template name="choice">
+  <view class="drawing">
+    <template is="prop-icon" data="{{p,small:compact}}"/>
+    <text wx:if="{{p.saved && !compact}}" class="favor">★</text>
+  </view>
+  <view class="tile-label">{{compact && p.name.length>4 ? p.brief : p.name}}</view>
+  <view class="tile-rate gratis">免费</view>
+</template>
+<template name="turn">
+  <view class="turn-notice {{left!==null && left<=5?'turn-urgent':''}}" catchtap="close">
+    <view class="turn-dial"/><text class="turn-label">轮到你了</text>
+    <block wx:if="{{left!==null}}">· 剩余 <text class="turn-number">{{left}}</text>秒</block>
+    <button class="btn turn-return">回棋盘<view class="turn-chevron"/></button>
+    <view wx:if="{{left!==null}}" class="turn-line"><view style="width:{{progress}}%"/></view>
+  </view>
+</template>
+<view wx:if="{{mode}}" class="compact-board">
+  <view class="veil {{mode==='quick'?'see-through':''}}" catchtap="close" catchtouchmove="noop"/>
+  <view wx:if="{{mode!=='edit'}}" class="picker {{mode==='quick'?'mini':'large'}} chess {{short?'compact':''}} {{tiny?'tiny':''}}"
+    style="{{sizes}}" catchtap="noop">
+    <template wx:if="{{mine}}" is="turn" data="{{left,progress}}"/>
+    <view class="grip" catchtap="shrink" bindtouchstart="dragGrip" bindtouchend="dropGrip"/>
+    <view class="topline">
+      <view class="peer">
+        <view class="face">{{players[1].name[0]}}<fb-asset class="photo" mode="aspectFill" src="{{players[1].presetKey}}" fallback="{{players[1].backupKey}}"/></view>
+        <view class="target-who">发给<text class="recipient-name cut">{{players[1].name}}</text></view>
+        <text class="unit">仅演示</text>
+      </view>
+      <button class="btn edit-key" catchtap="edit"><view class="glyph pen"><view class="barrel"/></view>编辑</button>
+      <button wx:if="{{mode==='quick'}}" class="btn more-key" catchtap="expand">
+        <view class="glyph squares"><view/><view class="gold"/><view/><view/></view>全部
+      </button>
+      <button wx:else class="btn icon-key" catchtap="shrink" aria-label="收起到常用"><view class="glyph down"/></button>
+      <button class="btn icon-key" catchtap="close" aria-label="关闭互动"><view class="glyph cross"/></button>
+    </view>
+    <view wx:if="{{mode==='quick'}}" class="shortcut" catchtouchmove="noop">
+      <view wx:for="{{quick}}" wx:key="id" class="tile" data-id="{{item.id}}" catchtap="choose" catchlongpress="edit" hover-class="active" aria-role="button">
+        <template is="choice" data="{{p:item,compact:true}}"/>
+      </view>
+    </view>
+    <block wx:else>
+      <view class="categories dense">
+        <view wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===item?'on':''}}" data-id="{{item}}" catchtap="category" aria-role="button">{{item}}</view>
+      </view>
+      <scroll-view scroll-y class="collection" bindscroll="scroll" scroll-top="{{scrollTop}}" scroll-into-view="{{anchor}}">
+        <view wx:if="{{tab==='组合技'}}" class="recipes">
+          <view class="mix-row" wx:for="{{pairs}}" wx:key="id">
+            <view class="recipe-hit" data-id="{{item.id}}" catchtap="previewPair">
+              <view class="ingred"><template is="prop-icon" data="{{p:item.first}}"/><template is="prop-icon" data="{{p:item.counter}}"/></view>
+              <view class="grow">
+                <view class="recipe-name">{{item.name}}<view class="glyph play"/></view>
+                <view class="recipe-detail cut">{{item.first.name}} → {{item.counter.name}}</view>
+              </view>
+            </view>
+            <button class="btn mix-practice" data-id="{{item.id}}" catchtap="rehearse">练回敬</button>
+            <button class="btn mix-launch" data-id="{{item.id}}" catchtap="sendPair">免费发起</button>
+          </view>
+        </view>
+        <view wx:else class="shelf">
+          <view wx:for="{{library}}" wx:key="id" id="prop-{{item.id}}" class="tile {{chosen.id===item.id?'picked':''}}" data-id="{{item.id}}"
+            catchtap="choose" catchlongpress="pin" hover-class="active" aria-role="button">
+            <template is="choice" data="{{p:item}}"/>
+          </view>
+        </view>
+      </scroll-view>
+      <view wx:if="{{rail}}" class="rail" style="height:{{rail.height}}px;transform:translateY({{railTop}}px)"/>
+      <view class="bottomline">
+        <button wx:if="{{counterPair}}" class="btn major" catchtap="counter">用{{counterPair.counter.name}}回敬 · {{counterPair.name}}</button>
+        <block wx:elif="{{reviewing}}">
+          <button class="btn minor" catchtap="prev" disabled="{{reviewIndex===0}}">上一个</button>
+          <button class="btn major" catchtap="stopPreview">停止 · {{reviewIndex+1}} / {{reviewTotal}}</button>
+          <button class="btn minor" catchtap="next" disabled="{{reviewIndex+1===reviewTotal}}">下一个</button>
+        </block>
+        <block wx:elif="{{chosen}}">
+          <button class="btn minor" catchtap="preview"><view class="glyph play"/>试看</button>
+          <button class="btn minor" catchtap="pin" disabled="{{chosen.saved}}">{{chosen.saved?'★ 已常用':'☆ 加常用'}}</button>
+          <button class="btn major" catchtap="send"><text class="cut">发给{{players[1].name}} · 免费</text></button>
+        </block>
+        <block wx:else>
+          <button class="btn show-all" catchtap="review"><view class="glyph play"/>连播 {{tab==='组合技'?pairs.length:library.length}} 个</button>
+          <label wx:if="{{tab!=='组合技'}}" class="speed">快捷发送<switch class="speed-toggle" color="#245ffe" checked="{{fast}}" bindchange="speed"/></label>
+          <view wx:else class="speed">点组合名称可试看</view>
+        </block>
+      </view>
+    </block>
+  </view>
+  <view wx:else class="shade {{mine?'shade-turn':''}}" catchtap="cancel" catchtouchmove="noop">
+    <template wx:if="{{mine}}" is="turn" data="{{left,progress}}"/>
+    <view class="sheet edit-sheet" catchtap="noop">
+      <view class="row heading">
+        <text class="heading-side" catchtap="cancel">取消</text>编辑常用互动<text class="heading-side" catchtap="save">保存</text>
+      </view>
+      <view class="row presets"><text wx:for="{{presets}}" wx:key="name" class="preset-option {{presetIndex===index?'preset-active':''}}" data-id="{{index}}" catchtap="preset">{{item.name}}</text></view>
+      <view class="row sub">我的常用 · {{slots.length}}/6
+        <view class="undo {{canUndo?'link':'dim'}}" catchtap="undo"><view class="undo-arrow"/>撤销</view>
+      </view>
+      <view class="slots">
+        <view wx:for="{{slots}}" wx:key="id" class="slot {{picked===index?'selected':''}}">
+          <view class="slot-body" data-id="{{index}}" catchtap="slot"><template is="prop-icon" data="{{p:item}}"/><view class="name">{{item.name}}</view></view>
+          <view wx:if="{{!pending}}" class="remove" data-id="{{index}}" catchtap="remove" aria-role="button" aria-label="移除{{item.name}}"/>
+          <text wx:else class="swap-mark">换</text>
+        </view>
+        <view wx:for="{{blanks}}" wx:key="*this" class="vacant" catchtap="clearSelection">＋ 添加</view>
+      </view>
+      <view class="row arrange">
+        <block wx:if="{{pending}}">点上方道具，换成「{{pending.name}}」<text class="link" catchtap="clearSelection">取消替换</text></block>
+        <block wx:elif="{{picked>=0}}">点下方替换<text class="link" data-id="-1" catchtap="move">← 前移</text><text class="link" data-id="1" catchtap="move">后移 →</text></block>
+        <block wx:else>点减号移除，点道具调整顺序</block>
+      </view>
+      <view class="categories dense"><view wx:for="{{editTabs}}" wx:key="*this" class="tab {{editTab===item?'on':''}}" data-id="{{item}}" catchtap="editCategory">{{item}}</view></view>
+      <scroll-view scroll-y class="edit-list">
+        <view class="grid">
+          <view wx:for="{{shelf}}" wx:key="id" class="cell {{pending.id===item.id?'selected':''}}" data-id="{{item.id}}" catchtap="add">
+            <template is="choice" data="{{p:item}}"/><text class="add-mark">{{pending.id===item.id?'✓':'＋'}}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>
+<fb-prop-film wx:if="{{effects.length}}" class="motion-layer" scenes="{{effects}}"/>
+<view wx:if="{{caption}}" class="motion-caption board-caption">{{caption}}</view>
+<fb-prop-film wx:if="{{previewFx}}" class="motion-layer trial" style="height:{{sampleHeight}}px" view-height="{{sampleHeight}}" preview="{{previewFx}}"/>
+<view wx:if="{{previewFx}}" class="trial-note" style="top:{{sampleHeight-32}}px" catchtap="stopPreview">仅自己可见 · 试看不扣积分<view class="glyph cross"/></view>

@@ -1,0 +1,45 @@
+<import src="/templates/joker.wxml"/>
+<view class="h-entry-links jk-links">
+  <button data-sheet="history" bindtap="open">我的对局 ›</button>
+  <button data-sheet="settings" bindtap="open">音画设置 ›</button>
+  <button bindtap="showRules">玩法规则 ›</button>
+</view>
+<view class="mode-tabs">
+  <view class="mode-tabs-thumb"/>
+  <view class="mode-tab active" aria-selected="true">{{region.solo}}</view>
+  <view class="mode-tab jk-friends" bindtap="friends" role="button" hover-class="fb-tap-btn">{{region.friends}}</view>
+</view>
+<button wx:if="{{saved}}" class="resume soft jk-resume" bindtap="resume">继续{{saved.mode}} · 第 {{saved.act}} 幕{{saved.market ? '商店' : ''}}　{{saved.total}} 分　›</button>
+<view class="room-create">
+  <view class="create-card create-options jk-setup{{region.skin}}">
+    <view class="row jk-deck-head">
+      <view class="create-heading">巡演牌组</view>
+      <button class="jk-inline" bindtap="open" data-sheet="album">小丑图鉴 ›</button>
+    </view>
+    <button class="jk-showcase" data-sheet="album" bindtap="open" hover-class="fb-tap-card" aria-label="查看小丑图鉴">
+      <view class="jk-pool"/>
+      <view class="jk-rays"/>
+      <view class="jk-poster-fan">
+        <view class="jk-print jk-print-a"><text>A</text><text>♠</text><text class="jk-pip">♠</text></view>
+        <view class="jk-print jk-print-b"><text>K</text><text>♥</text><text class="jk-pip">♥</text></view>
+        <view class="jk-print jk-print-d"><text>Q</text><text>♦</text><text class="jk-pip">♦</text></view>
+        <view class="jk-print jk-print-e"><text>J</text><text>♣</text><text class="jk-pip">♣</text></view>
+        <view class="jk-print jk-print-c"><text class="jk-print-star">✦</text><template is="jester" data="{{kind:'drum'}}"/><text class="jk-print-label">JOKER</text></view>
+      </view>
+      <text wx:for="{{dots}}" wx:key="*this" class="jk-spark spark-{{index}}">✦</text>
+    </button>
+    <view class="jk-route">
+      <block wx:for="{{acts}}" wx:key="*this">
+        <view wx:if="{{index}}" class="jk-route-dash"/>
+        <view><text>{{item}}</text><view>{{level.targets[index]}} 分</view></view>
+      </block>
+    </view>
+    <view class="create-heading">选择难度<text class="create-current">最高 {{best || 0}} 分</text></view>
+    <view class="create-choices">
+      <button wx:for="{{difficulties}}" wx:key="id" class="create-choice jk-level-{{item.id}} {{level.id === item.id ? 'create-selected' : ''}}" bindtap="chooseLevel" data-i="{{index}}" aria-pressed="{{level.id === item.id}}" hover-class="fb-tap-btn">{{item.label}}</button>
+    </view>
+    <view class="create-caption">每幕可出牌 {{level.plays}} 次、换牌 {{level.swaps}} 次，过关后可招募小丑</view>
+  </view>
+  <button class="primary-button create-submit jk-start fb-sheen" data-ft-type="entry" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" hover-class="fb-tap-btn">{{saved ? '新开一局' : region.start}}</button>
+  <view class="create-note"><view class="create-clock"/>约 3 分钟一局 · 进度自动保存在本机</view>
+</view>

@@ -43,7 +43,7 @@
       <block wx:elif="{{region.type === 'toolbar'}}">
         <view class="editor-topbar{{region.skin}}">
           <button class="book-pill" style="background: {{selectedBookFill}}; color: {{selectedBookInk}};" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" aria-label="选择笔记本">
-            <nb-icon name="book" tone="primary" size="{{28}}" />
+            <fb-icon name="book" size="28rpx" />
             <text>{{selectedBookName}}</text>
             <nb-icon name="chevron-down" tone="primary" size="{{24}}" />
           </button>
@@ -165,7 +165,7 @@
 
           <view class="privacy-row" hover-class="nb-tap-card" bindtap="toggleEncryption" role="button" aria-label="{{encrypted ? '取消这条笔记加密' : '加密这条笔记'}}">
             <view class="privacy-icon {{encrypted ? 'privacy-icon-on' : ''}}">
-              <nb-icon name="{{encrypted ? 'lock' : 'unlock'}}" tone="{{encrypted ? 'primary' : 'default'}}" size="{{34}}" />
+              <fb-icon name="{{encrypted ? 'lock' : 'unlock'}}" size="34rpx" />
             </view>
             <view class="privacy-copy">
               <text class="privacy-title">{{encrypted ? '已开启私密加密' : '加密这条笔记'}}</text>
@@ -180,15 +180,15 @@
         <view class="format-wrap {{keyboardHeight > 0 ? 'keyboard-open' : ''}}{{region.skin}}">
           <view class="format-bar">
             <button class="format-item" hover-class="nb-tap-btn" bindtap="addChecklistItem">
-              <nb-icon name="checklist" tone="primary" size="{{34}}" />
+              <fb-icon name="checklist" size="34rpx" />
               <text>{{region.checklist}}</text>
             </button>
             <button class="format-item" hover-class="nb-tap-btn" bindtap="openTagModal">
-              <nb-icon name="tag" tone="primary" size="{{34}}" />
+              <fb-icon name="tag" size="34rpx" />
               <text>标签{{tags.length ? ' ' + tags.length : ''}}</text>
             </button>
             <button class="format-item {{encrypted ? 'format-item-active' : ''}}" hover-class="nb-tap-btn" bindtap="toggleEncryption">
-              <nb-icon name="{{encrypted ? 'lock' : 'unlock'}}" tone="{{encrypted ? 'primary' : 'default'}}" size="{{34}}" />
+              <fb-icon name="{{encrypted ? 'lock' : 'unlock'}}" size="34rpx" />
               <text>{{encrypted ? '已加密' : '加密'}}</text>
             </button>
           </view>
@@ -213,7 +213,7 @@
           aria-label="{{item.name}}"
         >
           <view class="book-option-dot" style="background: {{item.fill}};">
-            <nb-icon name="book" tone="primary" size="{{34}}" />
+            <fb-icon name="book" size="34rpx" />
           </view>
           <text class="book-name">{{item.name}}</text>
           <text class="section-count">{{item.noteCount || 0}} 篇</text>

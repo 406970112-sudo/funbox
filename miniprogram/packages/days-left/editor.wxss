@@ -3,7 +3,7 @@
 .days .type-grid.all { grid-template-columns:repeat(4,1fr); gap:18rpx; padding:10rpx 34rpx 48rpx; }
 .days .type-grid button { font-size:23rpx; text-align:center; padding:6rpx 0 11rpx; border-radius:20rpx; line-height:1.45; }
 .days .type-grid button.active { background:#edf3ff; color:var(--blue); font-weight:600; box-shadow:inset 0 0 0 2rpx #96afff; }
-.more { font-size:32rpx; letter-spacing:4rpx; width:65rpx; height:65rpx; line-height:59rpx; padding-left:3rpx; text-align:center; margin:8rpx auto; border-radius:22rpx; color:var(--muted); background:#f0f4fa; }
+.more { display:flex; align-items:center; justify-content:center; width:65rpx; height:65rpx; margin:8rpx auto; border-radius:22rpx; background:#f0f4fa; }
 .segment { background:#edf1f8; border-radius:17rpx; padding:5rpx; }
 .segment button { font-size:26rpx; width:118rpx; line-height:51rpx; color:#5c708d; text-align:center; }
 .segment .active { color:var(--blue); background:white; font-weight:600; border-radius:14rpx; box-shadow:0 2rpx 8rpx #0e2a5412; }

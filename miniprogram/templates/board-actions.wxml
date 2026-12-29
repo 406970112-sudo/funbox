@@ -1,4 +1,5 @@
 <import src="/templates/board-review.wxml" />
+<import src="/templates/board-icon.wxml" />
 <view wx:if="{{online && talkEnabled && phase === 'playing' && !disconnected}}" class="board-talk">
   <room-talk id="roomTalk" bind:talkready="talkReady" blocked="{{!!sheet || propTray || !!offer && !offer.mine}}" left="{{limit ? remaining : null}}" progress="{{progress}}" />
 </view>
@@ -28,12 +29,26 @@
     <view class="time">继续走棋将结束本次申请</view>
   </view>
   <block wx:else>
-    <button disabled="{{!canUndo || busy}}" bindtap="undo"><view class="icon revert"></view>{{region.undo}}</button>
-    <button wx:if="{{online}}" disabled="{{busy}}" bindtap="draw"><view class="icon equal"></view>{{region.draw}}</button>
-    <button wx:else disabled="{{!canPlay || analyzing}}" bindtap="hint"><view class="icon bulb"></view>{{analyzing ? '分析中…' : region.hint}}</button>
+    <button disabled="{{!canUndo || busy}}" bindtap="undo">
+      <template is="board-icon" data="{{kind:'undo'}}" />{{region.undo}}
+    </button>
+    <button wx:if="{{online}}" disabled="{{busy}}" bindtap="draw">
+      <template is="board-icon" data="{{kind:'draw'}}" />{{region.draw}}
+    </button>
+    <button wx:else disabled="{{!canPlay || analyzing}}" bindtap="hint">
+      <template is="board-icon" data="{{kind:'bulb'}}" />{{analyzing ? '分析中…' : region.hint}}
+    </button>
   </block>
-  <button wx:if="{{chess && area.brief}}" bindtap="openLiveReview" disabled="{{busy || !!offer || pendingPoint >= 0}}"><view class="log-icon" aria-hidden="true"></view>棋谱</button>
-  <button wx:elif="{{chess}}" bindtap="toggleSound" aria-pressed="{{sound}}"><view class="speaker {{sound ? '' : 'mute'}}"></view>{{sound ? region.sound : region.mute}}</button>
-  <button wx:else class="{{zoom ? 'chosen' : ''}}" bindtap="zoomBoard"><view class="icon lens {{zoom ? 'fit' : ''}}"></view>{{zoom ? region.fit : region.zoom}}</button>
-  <button bindtap="openSheet" data-sheet="settings"><view class="dots"></view>{{region.more}}</button>
+  <button wx:if="{{chess && area.brief}}" bindtap="openLiveReview" disabled="{{busy || !!offer || pendingPoint >= 0}}">
+    <template is="board-icon" data="{{kind:'list'}}" />棋谱
+  </button>
+  <button wx:elif="{{chess}}" bindtap="toggleSound" aria-pressed="{{sound}}">
+    <template is="board-icon" data="{{kind:sound ? 'volume' : 'mute'}}" />{{sound ? region.sound : region.mute}}
+  </button>
+  <button wx:else class="{{zoom ? 'chosen' : ''}}" bindtap="zoomBoard">
+    <template is="board-icon" data="{{kind:zoom ? 'fit' : 'zoom'}}" />{{zoom ? region.fit : region.zoom}}
+  </button>
+  <button bindtap="openSheet" data-sheet="settings">
+    <template is="board-icon" data="{{kind:'more'}}" />{{region.more}}
+  </button>
 </view>

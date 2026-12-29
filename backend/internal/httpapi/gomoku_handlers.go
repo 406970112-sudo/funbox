@@ -16,6 +16,9 @@ func (s *Server) handleGomoku(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleXiangqi(w http.ResponseWriter, r *http.Request) {
 	s.handleBoardGame(w, r, "xiangqi", "xq", s.scoreService.Xiangqi)
 }
+func (s *Server) handleJunqi(w http.ResponseWriter, r *http.Request) {
+	s.handleBoardGame(w, r, "junqi", "jq", s.scoreService.Junqi)
+}
 
 type boardCommand func(context.Context, string, score.GomokuCommand) (score.GomokuView, []string, error)
 

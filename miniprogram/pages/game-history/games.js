@@ -1,6 +1,9 @@
 const { listGameHistory } = require("../../utils/score-api");
 const xiangqi = require("../../utils/xiangqi-board");
+const junqi = require("../../utils/junqi-board");
+const { playback, frame } = require("../../utils/junqi-replay");
 const { listPractice } = require("../../utils/gomoku-practice");
+const { soloHistory } = require("../../utils/joker-storage");
 const { formatHistoryTime, formatCNY } = require("../../utils/score-format");
 
 const labels = { win: "胜", loss: "负", draw: "和" };
@@ -56,6 +59,25 @@ function battleDetails(details, reason, gameType) {
 }
 
 function gameDetails({ gameType, outcome, reason, details }) {
+  if (gameType === "joker") {
+    if (details?.solo) return {
+      gameName: "小丑牌", moves: [], reason: details.total + " 分", hands: 1, ended: "单人巡演",
+      amountText: outcome === "win" ? "三幕通关" : "第 " + details.act + " 幕谢幕",
+      statement: { solo: true, best: details.best, team: details.team, act: details.act },
+    };
+    const pointsMatch = !!details?.pointsMatch;
+    const rows = (details?.rows || []).map(p => ({
+      ...p, mine: p.id === details.memberId, amountText: p.phase === "left" ? "已退赛" : "第 " + p.rank + " 名",
+      netText: (p.net > 0 ? "+" : "") + (p.net || 0),
+    }));
+    const me = rows.find(p => p.mine);
+    if (!me) return { gameName: "小丑牌", moves: [], reason: "" };
+    return {
+      gameName: "小丑牌", moves: [], reason: me.total + " 分", hands: 1, amountText: me.amountText,
+      ended: (pointsMatch ? "积分赛" : "同牌挑战") + (reason === "idle" ? " · 自动结算" : ""),
+      statement: { pointsMatch, completed: 1, rows, transfers: [] },
+    };
+  }
   if (["three-card", "sichuan", "sangong"].includes(gameType) && details?.rows?.some(p => p.id === details.memberId)) {
     return battleDetails(details, reason, gameType);
   }
@@ -67,14 +89,21 @@ function gameDetails({ gameType, outcome, reason, details }) {
       reason: (net > 0 ? "+" : "") + net + " 分", hands: details.count,
       ended: details.pointsMatch ? pointsStatus(details.exit, reason) : reason === "idle" ? "闲置结束" : "已结算" };
   }
-  const chess = gameType === "xiangqi";
+  const chess = gameType === "xiangqi" || gameType === "junqi";
   if (!chess && gameType !== "gomoku") return { gameName: gameType, reason, moves: [] };
   if (reason === "认输" || reason === "超时") reason = (outcome === "win" ? "对手" : "我方") + reason;
   else if (reason === "五连") reason = outcome === "win" ? "我方五连" : "对手五连";
   else if (reason === "和棋" && !chess) reason = "满盘和棋";
   if (chess) {
+    if (gameType === "junqi" && !details) return { gameName: "军棋", reason, moves: [] };
     const level = { easy: "轻松", medium: "进阶", hard: "高手" }[details.level];
     const mode = details.mode === "ai" ? "人机" + (level ? " · " + level : "") : details.mode === "local" ? "同屏" : "好友";
+    if (gameType === "junqi") {
+      const { variant, black, moves, junqi: view } = details;
+      const playable = Array.isArray(moves) && Array.isArray(view?.start) && view.start.length === 60;
+      return { gameName: "军棋", mode, reason, black, variant, variantLabel: junqi.variantName[variant] || "",
+        moves: playable ? moves : [], junqi: playable ? view : null };
+    }
     return { gameName: "中国象棋", mode, reason, black: details.black, moves: details.moves };
   }
   return { gameName: "五子棋", reason, black: details.black, moves: details.moves };
@@ -91,7 +120,7 @@ function formatMatch(m) {
 }
 
 async function loadGames(userId, { from, offset, limit }) {
-  const local = listPractice(userId, from);
+  const local = [...listPractice(userId, from), ...soloHistory(userId, from)];
   // At most local.length server results can be displaced before this page.
   // Fetch that overlap so interleaved results appear exactly once across pages.
   const overlap = Math.min(offset, local.length);
@@ -136,7 +165,24 @@ function winningPoints(moves) {
   return [];
 }
 
+function junqiArea() {
+  const info = wx.getWindowInfo?.() || { windowWidth: 375, windowHeight: 667 };
+  const replayWidth = Math.min(520, Math.floor(info.windowWidth * 630 / 750));
+  return junqi.layout(info, { replayWidth, showCoords: true });
+}
+
+// Keep the immutable frames in the logic layer. Only the selected move goes to WXML.
+const junqiGames = new WeakMap();
 function replayBoard(match, step = match.moves.length) {
+  if (match.gameType === "junqi") {
+    let game = junqiGames.get(match);
+    if (!game) {
+      game = { ...match, me: 0, black: match.black ? 0 : 1 };
+      game.frames = playback(game);
+      junqiGames.set(match, game);
+    }
+    return { id: match.id, ...frame(game, step) };
+  }
   if (match.gameType === "xiangqi") {
     const { cells, notation } = xiangqi.diagram({ me: 0, black: match.black ? 0 : 1, moves: match.moves }, step);
     return { id: match.id, cells, notation, step };
@@ -150,4 +196,4 @@ function replayBoard(match, step = match.moves.length) {
   return { id: match.id, axis, stars, stones, step };
 }
 
-module.exports = { loadGames, replayBoard };
+module.exports = { loadGames, replayBoard, junqiArea };

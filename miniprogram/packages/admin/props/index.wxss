@@ -18,19 +18,12 @@
 .search-line { gap:16rpx; }
 .search-box,.settings { height:80rpx; border-radius:24rpx; }
 .search-box { flex:1; min-width:0; padding-left:26rpx; }
-.search-box input { font-size:27rpx; height:72rpx; }
-.magnify { width:18rpx; height:18rpx; border:3rpx solid #8998b3; border-radius:50%; position:relative; margin:-5rpx 22rpx 0 0; }
-.magnify::after { content:""; position:absolute; height:3rpx; width:14rpx; background:#8998b3; bottom:-5rpx; right:-11rpx; transform:rotate(45deg); }
+.search-box input { margin-left:12rpx; font-size:27rpx; height:72rpx; }
 .clear,.close { width:62rpx; color:#7b8dab; font-size:38rpx; text-align:center; line-height:72rpx; }
-.filter { height:76rpx; padding-right:22rpx; font-size:24rpx; font-weight:600; }
+.filter { gap:8rpx; height:76rpx; padding-right:22rpx; font-size:24rpx; font-weight:600; }
 .filter:not(.blue) { color:var(--fb-ink-secondary); }
-.filter::before,.separated::before { content:""; width:1px; height:30rpx; background:#dbe3f0; margin-right:24rpx; }
-.funnel { width:26rpx; height:24rpx; margin-right:10rpx; background:currentColor; clip-path:polygon(0 0,100% 0,61% 51%,61% 85%,39% 100%,39% 51%,0 0,20% 9%,48% 46%,48% 82%,52% 79%,52% 46%,80% 9%,20% 9%); }
+.filter::before,.separated::before { content:""; width:1px; height:30rpx; background:#dbe3f0; margin-right:16rpx; }
 .settings { width:80rpx; justify-content:center; color:var(--fb-ink-secondary); }
-.gear { width:37rpx; height:37rpx; background:currentColor; position:relative; clip-path:polygon(39% 0,61% 0,67% 12%,77% 17%,91% 16%,100% 35%,91% 46%,91% 54%,100% 65%,91% 84%,77% 83%,67% 88%,61% 100%,39% 100%,33% 88%,23% 83%,9% 84%,0 65%,9% 54%,9% 46%,0 35%,9% 16%,23% 17%,33% 12%); }
-.gear::before,.gear::after { content:""; position:absolute; }
-.gear::before { inset:6rpx; background:white; border-radius:42%; transform:rotate(45deg); }
-.gear::after { inset:10rpx; border:3rpx solid currentColor; border-radius:50%; }
 .tabs,.toolbar { justify-content:space-between; height:86rpx; flex:none; }
 .tabs { margin-top:8rpx; border-bottom:1rpx solid #dce5f2; color:#55657f; }
 .tab { justify-content:center; position:relative; padding:0 10rpx; height:100%; font-size:27rpx; font-weight:550; }
@@ -43,14 +36,7 @@
 .chevron.right { transform:rotate(-45deg); margin-top:0; }
 .chevron.up { transform:rotate(225deg); margin-top:5rpx; }
 .commands { gap:25rpx; color:#435574; }
-.commands>view { height:80rpx; }
-.list-symbol,.grid-symbol,.pen { margin-right:10rpx; }
-.list-symbol { width:17rpx; height:3rpx; background:currentColor; border-radius:4rpx; box-shadow:0 8rpx,0 -8rpx; position:relative; margin-left:8rpx; }
-.list-symbol::before { content:""; position:absolute; left:-8rpx; width:4rpx; height:3rpx; border-radius:50%; background:currentColor; box-shadow:0 8rpx,0 -8rpx; }
-.grid-symbol { width:22rpx; height:22rpx; border:2rpx solid currentColor; border-radius:4rpx; background:linear-gradient(currentColor,currentColor) center/100% 2rpx no-repeat,linear-gradient(currentColor,currentColor) center/2rpx 100% no-repeat; }
-.sort-symbol { margin-right:6rpx; font-size:32rpx; }
-.pen { position:relative; width:18rpx; height:18rpx; border-radius:5rpx; border:3rpx solid currentColor; }
-.pen::after { content:""; position:absolute; width:21rpx; height:4rpx; top:2rpx; right:-8rpx; transform:rotate(-45deg); background:currentColor; box-shadow:0 0 0 3rpx #f5f7fa; }
+.commands>view { height:80rpx; gap:8rpx; }
 
 .directory { flex:1; height:0; min-height:0; width:100%; }
 .group-card { padding:0 14rpx 14rpx; margin-bottom:20rpx; }
@@ -156,7 +142,6 @@
 .combo-dialog .sheet-actions { padding:14rpx 0 0; }
 .group-symbol,.tick { display:flex; align-items:center; justify-content:center; }
 .group-symbol { width:64rpx; height:64rpx; border-radius:16rpx; background:var(--fb-primary-soft); color:var(--fb-primary); margin-right:12rpx; }
-.group-symbol .grid-symbol { margin:0; }
 .tick { width:44rpx; margin-left:16rpx; }
 .tick.yes::after { width:14rpx; height:26rpx; border-color:var(--fb-primary); margin-top:-4rpx; }
 .number-box { box-sizing:border-box; justify-content:space-between; width:292rpx; height:80rpx; background:#f5f7fc; border-radius:18rpx; border:1rpx solid #dfe8f7; margin:8rpx 0; padding:0 20rpx; }

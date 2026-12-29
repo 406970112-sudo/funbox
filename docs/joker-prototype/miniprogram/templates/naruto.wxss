@@ -1,0 +1,59 @@
+/* The ambient layer sits between the existing gradient and the native controls. */
+.ninja-skin, .ninja-skin .profile-content { position: relative; z-index: 0; }
+.ninja-air { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ninja-skin .role-preview .hero-art { background: #171524; }
+.ninja-skin .identity-card .avatar { box-sizing: border-box; }
+/* Measure only the ink column when masking the sparkles behind the copy. */
+.ninja-skin .mahjong-card .scene-title,
+.ninja-skin .mahjong-card .scene-desc { width: fit-content; max-width: 100%; }
+.ninja-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #171524;
+  --crop-width: 100.8%;
+  --crop-y: -50%;
+}
+/* Both sets of stills are 3:1. A percentage padding box keeps that ratio even
+ * inside a narrower device or a scaled-down read-only theme preview. */
+.ninja-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--crop-width);
+  height: 0;
+  padding-top: calc(var(--crop-width) / 3);
+  transform: translate(-50%, var(--crop-y));
+}
+.ninja-portrait { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ninja-naruto { --crop-y: -45%; }
+.ninja-kakashi { --crop-y: -44%; }
+.ninja-gaara { --crop-y: -43%; }
+.ninja-profile { --crop-width: 113%; --crop-y: -42%; }
+.ninja-profile .ninja-frame {
+  left: auto;
+  right: -.4%;
+  transform: translateY(var(--crop-y));
+}
+.ninja-profile.ninja-naruto { --crop-y: -38%; }
+.ninja-profile.ninja-gaara { --crop-width: 119%; --crop-y: -39%; }
+.ninja-profile.ninja-minato { --crop-width: 118%; --crop-y: -40%; }
+.ninja-profile.ninja-madara { --crop-width: 118%; --crop-y: -38%; }
+.ninja-profile.ninja-obito, .ninja-profile.ninja-pain { --crop-width: 131%; --crop-y: -44%; }
+.ninja-profile.ninja-hinata { --crop-width: 131%; --crop-y: -46%; }
+.ninja-home::after, .ninja-profile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8,7,23,.6), rgba(6,11,24,.4) 44%, transparent 60%);
+}
+.ninja-profile::after {
+  background: linear-gradient(90deg, rgba(8,9,20,.7), rgba(6,9,23,.53) 40%, transparent 58%);
+}
+.profile-page.ninja-skin .identity-name, .profile-page.ninja-skin .identity-meta {
+  text-shadow: 0 2rpx 6rpx #080715, 0 0 12rpx #070414;
+}
+.ninja-skin .search-focused { border-color: var(--role-accent); }
+.ninja-skin.theme-role-itachi .calendar-days,
+.ninja-skin.theme-role-itachi .mahjong-card .scene-tag { color: #ff8a82; }

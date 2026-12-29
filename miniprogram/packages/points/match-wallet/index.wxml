@@ -1,5 +1,6 @@
 <import src="/templates/sichuan-icon.wxml" />
 <import src="/templates/sangong-icon.wxml" />
+<import src="/templates/joker.wxml" />
 <view class="mask" catchtouchmove="keepTaskDialog" bindtap="close">
   <view class="panel tasks {{flight ? 'collecting' : ''}}" style="{{flight.style}}" catchtap="keepTaskDialog" role="dialog">
     <view class="row head">
@@ -10,9 +11,10 @@
       <view wx:if="{{!intent.wallet}}" class="row room {{panel === 'join' || panel === 'login' ? 'large' : ''}}">
         <view wx:if="{{sichuan}}" class="icon" aria-hidden="true"><template is="sichuan-icon" /></view>
         <view wx:elif="{{sangong}}" class="icon" aria-hidden="true"><template is="sangong-icon" /></view>
+        <view wx:elif="{{joker}}" class="icon" aria-hidden="true"><template is="joker-emblem" data="{{size:'wallet-joker'}}"/></view>
         <fb-asset wx:else class="icon" src="{{holdem ? 'points/holdem.png' : 'points/battle-cards.png'}}" fallback=""/>
         <view class="grow"><text class="room-title">{{intent.title}}</text>
-          <text>{{sangong ? '比三公' : sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{sichuan ? 4 : intent.limit}} 人局{{intent.hostName ? ' · 房主 ' + intent.hostName : ''}}</text>
+          <text>{{joker ? '小丑牌' : sangong ? '比三公' : sichuan ? '四川麻将' : holdem ? '德州扑克' : '炸金花'}} · {{sichuan ? 4 : intent.limit}} 人局{{intent.hostName ? ' · 房主 ' + intent.hostName : ''}}</text>
         </view>
       </view>
       <view wx:if="{{panel === 'loading' || panel === 'retry' || panel === 'held'}}" class="hint">
@@ -22,7 +24,8 @@
         <view class="row info"><text class="grow">入场条件</text>至少 10 积分</view>
         <view wx:if="{{panel === 'join'}}" class="row info"><text class="grow">账户余额</text>
           <fb-asset class="coin" src="points/coin.png" fallback=""/><text class="blue">{{wallet.balance}} 积分</text></view>
-        <view class="hint">{{panel === 'login' ? '登录后查看余额' : '最多 10 ' + (holdem ? '手' : '局')}}，按净输赢结算，输光后自动离场。</view>
+        <view wx:if="{{joker}}" class="hint">三幕同牌，按累计分排名。唯一第一名从其他每人处获得 10 积分，并列第一或无人完赛时积分不变。中途退赛按 0 分结算。</view>
+        <view wx:else class="hint">{{panel === 'login' ? '登录后查看余额' : '最多 10 ' + (holdem ? '手' : '局')}}，按净输赢结算，输光后自动离场。</view>
       </block>
       <block wx:else>
         <view class="summary {{signBalance >= 10 ? 'enough' : ''}}">

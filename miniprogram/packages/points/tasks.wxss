@@ -1,3 +1,4 @@
+@import "/templates/junqi-mark.wxss";
 @import "/templates/video-coin.wxss";
 .task-gift-box { position:relative;margin:24rpx auto 0;width:76rpx;height:58rpx;border-radius:6rpx;background:linear-gradient(90deg,#ff797e,#f23e65); }
 .task-gift-box::before { content:"";position:absolute;left:-5rpx;right:-5rpx;height:17rpx;background:#ff5365;border-radius:6rpx;box-shadow:0 4rpx 4rpx #b21e392b; }
@@ -61,3 +62,4 @@ button.cta.task-all { width:100%;padding:0; }
   .tasks .task-row { gap:12rpx; }
   .tasks .task-action { min-width:128rpx; }
 }
+.task-game-icon .jq-mark { font-size:80rpx; }

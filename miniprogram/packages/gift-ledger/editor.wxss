@@ -13,7 +13,6 @@
 .segment .active { color: #fff; background: var(--fb-primary); font-weight: 650; }
 .ledger-entry .card { padding: 0 30rpx; margin-bottom: 23rpx; }
 .ledger-entry .field { gap: 17rpx; font-size: 29rpx; }
-.ledger-entry .field .icon { width: 36rpx; height: 36rpx; }
 .ledger-entry picker .field { border-top: none; }
 .ledger-entry .muted { color: var(--fb-subtle); font-weight: 400; }
 .ledger-entry .relation { font-size: 25rpx; }

@@ -18,7 +18,7 @@
   </view>
   <button wx:if="{{sichuan}}" class="sc-music-entry {{settings.audioOn && settings.music && settings.musicVol > 0 ? 'sc-music-on' : ''}}"
     bindtap="open" data-sheet="settings" aria-label="调整背景音乐和牌桌声音" hover-class="fb-tap-btn">
-    <view class="sc-levels" aria-hidden="true"><view/><view/><view/></view>
+    <fb-icon name="{{settings.audioOn && settings.music && settings.musicVol > 0 ? 'note' : 'note-off'}}" size="30rpx" aria-hidden="true" />
     {{settings.audioOn && settings.music && settings.musicVol > 0 ? '音乐' : '音乐已关'}}
   </button>
   <view class="lobby-count-pill">
@@ -35,18 +35,18 @@
       <view class="lobby-code-block" hover-class="fb-tap-card" data-key="code" bindtap="copy" aria-role="button" aria-label="复制房间码">
         <view class="lobby-code-head">
           <text class="lobby-code-label">房间码</text>
-          <view class="lobby-copy-tag"><view class="lobby-icon lobby-icon-copy-blue" aria-hidden="true"/>复制</view>
+          <view class="lobby-copy-tag"><fb-icon name="copy" size="24rpx" aria-hidden="true" />复制</view>
         </view>
         <text class="lobby-code-value">{{formattedCode}}</text>
       </view>
       <view wx:if="{{password}}" class="lobby-pwd-bar" hover-class="fb-tap-card" data-key="password" bindtap="copy" aria-role="button" aria-label="复制房间密码">
         <view class="lobby-pwd-left">
-          <view class="lobby-icon lobby-icon-lock" aria-hidden="true"/>
+          <fb-icon name="lock" size="24rpx" aria-hidden="true" />
           <text class="lobby-pwd-label">房间密码</text>
         </view>
         <view class="lobby-pwd-right">
           <text class="lobby-pwd-value">{{password}}</text>
-          <view class="lobby-icon lobby-icon-copy-muted" aria-hidden="true"/>
+          <fb-icon name="copy" size="24rpx" aria-hidden="true" />
         </view>
       </view>
     </view>
@@ -60,7 +60,7 @@
           <text wx:else class="lobby-qr-placeholder">{{qrFailed ? '生成失败' : qrLocal ? '备用码' : '生成中…'}}</text>
         </view>
         <view class="lobby-qr-hint">
-          <view class="lobby-icon lobby-icon-expand-blue" aria-hidden="true"/>
+          <fb-icon name="expand" size="22rpx" aria-hidden="true" />
           <text>{{qrFailed ? '查看邀请' : '点击放大'}}</text>
         </view>
       </view>
@@ -71,7 +71,7 @@
   <view class="lobby-guest-ticket" data-key="code" bindtap="copy" aria-role="button" aria-label="复制房间码">
     <view class="lobby-guest-ticket-copy">
       <text class="lobby-code-label">{{!holdem && wait.viewer ? (wait.open ? '正在入座' : '旁观中') : '已加入房间'}} · 房间码</text>
-      <view class="lobby-guest-code"><text class="lobby-code-value">{{formattedCode}}</text><view class="lobby-icon lobby-icon-copy-blue"/></view>
+      <view class="lobby-guest-code"><text class="lobby-code-value">{{formattedCode}}</text><fb-icon name="copy" size="24rpx" aria-hidden="true" /></view>
     </view>
     <template wx:if="{{holdem}}" is="holdem-emblem" data="{{pot:art.pot, size:'h-lobby-emblem'}}"/>
     <view wx:elif="{{sichuan}}" class="config-art"><template is="sichuan-icon"/></view>
@@ -126,7 +126,7 @@
     <button wx:if="{{completed || rounds.length}}" class="lobby-tool-pill" data-sheet="scores" bindtap="open">总战绩 · {{holdem ? completed + ' 手' : rounds.length + ' 局'}}</button>
     <button wx:if="{{holdem ? !completed : canRename}}" class="lobby-tool-pill" bindtap="rename">修改昵称</button>
     <button wx:if="{{host && (!sichuan || !match)}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" bindtap="openMemberPanel">
-      <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
+      <fb-icon name="users" size="24rpx" aria-hidden="true" />成员管理
     </button>
   </view>
 </view>
@@ -158,14 +158,14 @@
   </view>
   <block wx:for="{{empty}}" wx:key="*this">
     <button wx:if="{{canInvite}}" class="lobby-vacant-card" open-type="share" hover-class="fb-tap-card">
-      <view class="empty-face"><view class="lobby-icon lobby-icon-plus-blue"/></view>
+      <view class="empty-face"><fb-icon name="plus" size="34rpx" aria-hidden="true" /></view>
       <view class="lobby-seat-copy">
         <text class="lobby-vacant-title">等牌友入座</text>
         <text class="lobby-vacant-cta">点此喊人</text>
       </view>
     </button>
     <view wx:else class="lobby-vacant-card">
-      <view class="empty-face"><view class="lobby-icon lobby-icon-users"/></view>
+      <view class="empty-face"><fb-icon name="users" size="34rpx" aria-hidden="true" /></view>
       <text class="lobby-vacant-title">等牌友入座</text>
     </view>
   </block>

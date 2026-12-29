@@ -107,7 +107,7 @@
 .cards .drawing{margin-bottom:1px}
 .prop-icon{filter:drop-shadow(0 2px 1.6px #20478223) drop-shadow(0 .6px .35px #274f8321)}
 .sealed .prop-icon{opacity:.78;filter:saturate(.84) drop-shadow(0 1px 1.6px #24467133)}
-.favor{position:absolute;top:0;right:-8px;color:#ee9c05;font-size:11px;filter:drop-shadow(0 1px .4px #9651093d)}
+.favor{position:absolute;top:0;right:-8px;display:flex}
 .tile-label{max-width:100%;font-size:var(--label,13.5px);line-height:1.38;font-weight:600}
 .compact.large .face{width:25px;height:25px;line-height:25px}
 .compact.large .icon-key{height:32px}
@@ -136,7 +136,6 @@
 .speed,.tip + .show-all{margin-left:auto}
 .speed{font-weight:550;height:100%;gap:9px}
 .speed-toggle{transform:scale(.78);transform-origin:right;margin-left:-10px}
-.saved{color:#ee9c05}
 .recipes{padding:0 2px}
 .mix-row{height:clamp(61px,calc(var(--cellH,86px) * .8),84px);border-bottom:1px solid var(--line);gap:6px}
 .mix-row:last-child{border-bottom:0}
@@ -302,11 +301,7 @@
 .lock{font-size:11px}
 .lock::before{width:6px;height:6px;top:0;border:1.3px solid currentColor;border-bottom:0;border-radius:6px 6px 0 0}
 .lock::after{width:9px;height:7px;bottom:0;border:1.3px solid currentColor;border-radius:2px;background:linear-gradient(currentColor,currentColor) center/1px 3px no-repeat}
-.play::before,.info{width:14px;height:14px;border-radius:50%;border:1.3px solid currentColor}
-.play::after{border:solid transparent;border-width:3px 0 3px 4px;border-left-color:currentColor;margin-left:1px}
-.info{font-size:11px;font-weight:650}
-.recipe-name .play{color:var(--blue)}
-.recipe-caption .play::before,.recipe-name .play::before{width:12px;height:12px}
+.info{width:14px;height:14px;border-radius:50%;border:1.3px solid currentColor;font-size:11px;font-weight:650}
 
 /* 三张牌桌的短底栏。手牌和看牌键保持原位，常用栏为名称和价格保留两行。 */
 .small-dock .mini{padding-bottom:calc(2px + var(--safe))}

@@ -81,7 +81,6 @@
   border-radius:22px;width:fit-content;min-width:166px;padding:0 17px;
 }
 .prop-detail .cta.trial[disabled] { background:#e0f6f0;color:#126050;opacity:1; }
-.prop-detail .play-mark { width:0;height:0;border:solid transparent;border-width:6.5px 0 6.5px 11px;border-left-color:currentColor; }
 .prop-detail .detail-prices { margin-top:12px;padding:7px 18px; }
 .prop-detail .price-line,.prop-detail .balance-line { display:flex;justify-content:space-between;align-items:center;gap:6px; }
 .prop-detail .price-line { line-height:38px;font-size:14px;color:#344968; }

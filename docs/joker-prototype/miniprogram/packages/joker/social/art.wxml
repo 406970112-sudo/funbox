@@ -1,0 +1,17 @@
+<!-- 棋牌共用图集的右下角是入口，第 9 号表情单独加载。 -->
+<template name="joker-chat-art">
+  <view class="js-sheet" aria-hidden="true">
+    <fb-asset wx:if="{{!n}}" class="js-atlas" src="three-card/chat.png" mode="scaleToFill"
+      style="width:300%;height:300%;left:-200%;top:-200%">
+      <view class="js-chat-slot"><view class="chat-symbol">•••</view></view>
+    </fb-asset>
+    <fb-asset wx:elif="{{n === 9}}" class="js-atlas" src="three-card/shocked-cat.png" mode="aspectFit"
+      style="width:100%;height:100%;left:0;top:0">
+      <view class="chat-fallback">😱</view>
+    </fb-asset>
+    <fb-asset wx:else class="js-atlas" mode="scaleToFill" src="{{n >= 10 ? 'three-card/chat-faces.png' : 'three-card/chat.png'}}"
+      style="width:{{n >= 10 ? 500 : 300}}%;height:300%;left:{{-100 * (n >= 10 ? (n - 10) % 5 : (n - 1) % 3)}}%;top:{{n >= 10 ? n > 19 ? -200 : n > 14 ? -100 : 0 : n > 6 ? -200 : n > 3 ? -100 : 0}}%">
+      <view class="chat-fallback js-art-fallback" style="left:{{n >= 10 ? 20 * ((n - 10) % 5) : 100 * ((n - 1) % 3) / 3}}%;top:{{(n >= 10 ? n > 19 ? 2 : n > 14 ? 1 : 0 : n > 6 ? 2 : n > 3 ? 1 : 0) * 100 / 3}}%">{{['😂','🥰','🫣','😎','🪙','👍','🍵','🤔','😱','😅','🤫','🧐','🏳️','😭','🔥','👑','😵','🙏','⏰','😤','🍿','✋','😜','😴'][n-1]}}</view>
+    </fb-asset>
+  </view>
+</template>

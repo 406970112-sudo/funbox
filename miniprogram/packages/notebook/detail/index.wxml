@@ -37,7 +37,7 @@
               </view>
             </view>
             <button class="more-circle-btn" hover-class="nb-tap-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" aria-label="更多操作">
-              <nb-icon name="more" size="{{38}}" />
+              <fb-icon name="more" size="38rpx" />
             </button>
           </view>
         </block>
@@ -124,7 +124,7 @@
                 disabled="{{favoriteBusy}}"
                 aria-label="{{favorite ? '取消收藏' : '收藏笔记'}}"
               >
-                <nb-icon name="star" tone="{{favorite ? 'primary' : 'default'}}" size="{{36}}" />
+                <fb-icon name="{{favorite ? 'star-gold' : 'star'}}" size="36rpx" />
                 <text>{{favorite ? '已收藏' : '收藏'}}</text>
               </button>
               <button
@@ -134,7 +134,7 @@
                 open-type="share"
                 aria-label="分享笔记"
               >
-                <nb-icon name="share" size="{{36}}" />
+                <fb-icon name="share" size="36rpx" />
                 <text>分享</text>
               </button>
               <button
@@ -142,7 +142,7 @@
                 hover-class="nb-tap-btn"
                 bindtap="editNote"
               >
-                <nb-icon name="edit" tone="white" size="{{36}}" />
+                <fb-icon name="edit-white" size="36rpx" />
                 <text>{{region.edit}}</text>
               </button>
             </view>
@@ -184,21 +184,21 @@
       <text class="more-title">更多操作</text>
       <view class="more-group">
         <button wx:if="{{!locked}}" class="menu-row" hover-class="nb-tap-row" bindtap="togglePinned">
-          <nb-icon name="pin" tone="{{pinned ? 'coral' : 'default'}}" size="{{38}}" />
+          <fb-icon name="pin" size="38rpx" />
           <text class="menu-label">{{pinned ? '取消置顶' : '置顶笔记'}}</text>
           <text wx:if="{{pinned}}" class="menu-status">已置顶</text>
         </button>
         <button wx:if="{{!locked}}" class="menu-row" hover-class="nb-tap-row" bindtap="copyNoteText">
-          <nb-icon name="document" size="{{38}}" />
+          <fb-icon name="copy" size="38rpx" />
           <text class="menu-label">复制文字内容</text>
         </button>
         <button wx:if="{{!locked}}" class="menu-row" hover-class="nb-tap-row" bindtap="editEncryption">
-          <nb-icon name="lock" tone="{{encrypted ? 'primary' : 'default'}}" size="{{38}}" />
+          <fb-icon name="lock" size="38rpx" />
           <text class="menu-label">{{encrypted ? '管理这条笔记的加密' : '加密这条笔记'}}</text>
           <nb-icon name="chevron" size="{{28}}" />
         </button>
         <button class="menu-row danger" hover-class="nb-tap-row" bindtap="deleteFromSheet">
-          <nb-icon name="trash" tone="coral" size="{{38}}" />
+          <fb-icon name="trash" size="38rpx" />
           <text class="menu-label">删除笔记</text>
         </button>
       </view>

@@ -1,0 +1,17 @@
+<template name="chat-art">
+  <view class="chat-art" aria-hidden="true">
+    <fb-asset wx:if="{{n === 9}}" class="chat-sheet" src="three-card/shocked-cat.png" mode="aspectFit">
+      <view class="chat-fallback">😱</view>
+    </fb-asset>
+    <fb-asset wx:elif="{{n >= 10}}" class="chat-sheet" src="three-card/chat-faces.png" mode="scaleToFill"
+      style="width:500%;height:300%;left:{{-100 * ((n - 10) % 5)}}%;top:{{n > 19 ? -200 : n > 14 ? -100 : 0}}%">
+      <view class="chat-fallback" style="position:absolute;left:{{20*((n-10)%5)}}%;top:{{n>19?66.67:n>14?33.33:0}}%">{{['😅','🤫','🧐','🏳️','😭','🔥','👑','😵','🙏','⏰','😤','🍿','✋','😜','😴'][n-10]}}</view>
+    </fb-asset>
+    <fb-asset wx:else class="chat-sheet" src="three-card/chat.png" mode="scaleToFill"
+      style="width:300%;height:300%;left:{{n ? -100 * ((n-1) % 3) : -200}}%;top:{{!n || n > 6 ? -200 : n > 3 ? -100 : 0}}%">
+      <view class="chat-fallback" style="position:absolute;left:{{n?33.333*((n-1)%3):66.666}}%;top:{{!n||n>6?66.666:n>3?33.333:0}}%">
+        <view wx:if="{{!n}}" class="chat-symbol">•••</view><block wx:else>{{['😂','🥰','🫣','😎','🪙','👍','🍵','🤔'][n-1]}}</block>
+      </view>
+    </fb-asset>
+  </view>
+</template>

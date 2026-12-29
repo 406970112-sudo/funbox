@@ -45,7 +45,7 @@ test("三页面保留原生业务入口，角色响应动效设置，隐藏和�
   const clone = vm.runInContext("JSON.parse", sandbox);
   const flatten = n => n?.tag ? [n, ...(n.children || []).flatMap(flatten)] : [];
   const model = {
-    entryState: "ready", activeCategory: "all", featureEntries: { mahjong: "visible", holidays: "visible" },
+    entryState: "ready", activeCategory: "life", featureEntries: { mahjong: "visible", holidays: "visible" },
     toolGroups: { life: { items: [{ id: "holidays" }] } },
   };
   for (const [tab, page] of pages.entries()) {

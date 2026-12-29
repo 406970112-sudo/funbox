@@ -21,7 +21,7 @@
       </view>
       <button class="small-play" data-id="{{item.id}}" data-episode="{{item.episodeId}}" data-play="{{true}}" bindtap="openBook"
         aria-label="{{(playing === item.id && (!item.episodeId || item.episodeId === episodeId) ? '暂停' : '播放') + item.title}}">
-        <view class="{{playing === item.id && (!item.episodeId || item.episodeId === episodeId) ? 'pause' : 'play'}}"></view>
+        <fb-icon name="{{playing === item.id && (!item.episodeId || item.episodeId === episodeId) ? 'pause-blue' : 'play-blue'}}" size="36rpx" />
       </button>
     </view>
   </view>
@@ -32,7 +32,10 @@
     <view class="chapter" wx:for="{{rows}}" wx:key="id">
       <view class="book-main {{current === item.id ? 'blue' : ''}}" role="button" hover-class="fb-tap-row"
         data-index="{{item.index}}" bindtap="chooseEpisode">
-        <view class="disc"><view class="{{current === item.id && playing ? 'sound' : 'play'}}"></view></view>
+        <view class="disc">
+          <view wx:if="{{current === item.id && playing}}" class="sound" />
+          <fb-icon wx:else name="{{current === item.id ? 'play-white' : 'play-blue'}}" size="30rpx" />
+        </view>
         <view class="copy">
           <view class="chapter-title">{{item.title}}</view>
           <view wx:if="{{item.length || current === item.id}}" class="hint">{{current === item.id ? '当前集  ' : ''}}{{item.length}}</view>
@@ -85,7 +88,7 @@
                   <view class="byline line">{{latest.label}}</view>
                   <view class="progress"><view style="width: {{latest.percent}}%"></view></view>
                   <view class="spread">
-                    <button class="primary" data-play="{{true}}" data-id="{{latest.id}}" bindtap="openBook"><view class="play"></view>继续听</button>
+                    <button class="primary" data-play="{{true}}" data-id="{{latest.id}}" bindtap="openBook"><fb-icon name="play-white" size="34rpx" />继续听</button>
                     <text class="hint">{{latest.remaining ? '剩余 ' + latest.remaining : '已听 ' + latest.elapsed}}</text>
                   </view>
                 </view>
@@ -150,7 +153,7 @@
                 </view>
               </view>
               <view class="album-actions">
-                <button class="primary" disabled="{{!album.count}}" bindtap="resume"><view class="play"></view>{{resumeText}}</button>
+                <button class="primary" disabled="{{!album.count}}" bindtap="resume"><fb-icon name="play-white" size="34rpx" />{{resumeText}}</button>
                 <button class="soft {{saved ? 'on-shelf' : ''}}" bindtap="toggleShelf">
                   <template is="shelf-icon"/>{{saved ? '已加入' : '加入书架'}}
                 </button>
@@ -199,13 +202,13 @@
               <text>{{remaining}}</text>
             </view>
             <view class="controls">
-              <button class="track" aria-label="上一集" data-step="-1" bindtap="adjacent"><view class="step prev"><view class="play"></view></view></button>
-              <button class="jump-time" aria-label="后退15秒" data-step="-15" bindtap="rewind"><view class="double prev"></view>15</button>
+              <button class="track" aria-label="上一集" data-step="-1" bindtap="adjacent"><fb-icon name="prev" size="60rpx" /></button>
+              <button class="jump-time" aria-label="后退15秒" data-step="-15" bindtap="rewind"><fb-icon name="backward" size="30rpx" />15</button>
               <button class="main-play" bindtap="togglePlay" disabled="{{state === 'loading'}}" aria-label="{{state === 'playing' || state === 'buffering' ? '暂停' : '播放'}}">
-                <view class="{{state === 'playing' || state === 'buffering' ? 'pause' : 'play'}}"></view>
+                <fb-icon name="{{state === 'playing' || state === 'buffering' ? 'pause-white' : 'play-white'}}" size="78rpx" />
               </button>
-              <button class="jump-time" aria-label="前进15秒" data-step="15" bindtap="rewind">15<view class="double"></view></button>
-              <button class="track" aria-label="下一集" data-step="1" bindtap="adjacent"><view class="step"><view class="play"></view></view></button>
+              <button class="jump-time" aria-label="前进15秒" data-step="15" bindtap="rewind">15<fb-icon name="forward" size="30rpx" /></button>
+              <button class="track" aria-label="下一集" data-step="1" bindtap="adjacent"><fb-icon name="next" size="60rpx" /></button>
             </view>
             <view class="options">
               <button bindtap="cycleMode">
@@ -218,7 +221,7 @@
                 {{timerLabel || '定时'}}
               </button>
               <button bindtap="openSheet" data-sheet="rate"><view class="rate">{{rate}}×</view>倍速</button>
-              <button bindtap="openSheet" data-sheet="skip"><view class="skip-icon"><view class="step"><view class="play"></view></view></view>跳过</button>
+              <button bindtap="openSheet" data-sheet="skip"><view class="skip-icon"><fb-icon name="next-white" size="38rpx" /></view>跳过</button>
               <button bindtap="openSheet" data-sheet="queue"><view class="media-list" aria-hidden="true"></view>选集</button>
             </view>
           </view>
@@ -235,7 +238,7 @@
         <view class="media-heart {{favorite ? 'is-liked' : ''}}" aria-hidden="true"></view>
       </button>
       <button class="mini-play" bindtap="togglePlay" disabled="{{state === 'loading'}}" aria-label="{{state === 'playing' || state === 'buffering' ? '暂停' : '播放'}}">
-        <view class="{{state === 'playing' || state === 'buffering' ? 'pause' : 'play'}}"></view>
+        <fb-icon name="{{state === 'playing' || state === 'buffering' ? 'pause-white' : 'play-white'}}" size="34rpx" />
       </button>
       <button aria-label="播放列表" data-sheet="queue" bindtap="openSheet"><view class="media-list" aria-hidden="true"></view></button>
       <button class="close" aria-label="关闭播放器" bindtap="stop"><view class="media-close" aria-hidden="true"></view></button>
@@ -247,7 +250,7 @@
       <view wx:if="{{sheet === 'range' || sheet === 'queue'}}" class="jump">
         <input type="number" maxlength="6" confirm-type="go" bindconfirm="jump" value="{{jump}}" bindinput="setJump"
           placeholder="输入集数，1–{{sheet === 'queue' ? now.count : album.count}}" aria-label="输入集数"/>
-        <button class="primary" bindtap="jump"><view class="play"></view>立即听</button>
+        <button class="primary" bindtap="jump"><fb-icon name="play-white" size="34rpx" />立即听</button>
       </view>
       <picker wx:if="{{sheet === 'queue'}}" mode="selector" range="{{queueGroups}}" value="{{queueGroup}}" bindchange="chooseQueue">
         <view class="queue-range">第 {{queueGroups[queueGroup]}} 集<view class="arrow down"></view></view>

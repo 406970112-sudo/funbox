@@ -24,15 +24,19 @@ const sceneDefaults = {
   threeCard: ["heart","hurry","slipper","tomato","rose","egg"],
   holdem: ["buoy","rod","director","shades","magnet","counter"],
   sangong: ["wash","magnet","shades","bricks","counter","bowl"],
+  joker: ["rose","cheers","tea","heart","cappuccino","tomato"],
   sichuan: ["clothes","wind","hotpot","pig","match","flower"],
   gomoku: ["salute","fan","seal","scroll"],
+  junqi: ["salute","guard","bomb","fan","seal","gongfu"],
   xiangqi: ["apprentice","guard","shoe","bulb","book","tap"],
 };
 function gameKey(page, board) {
   const route = page.route || "";
+  if (board && route.includes("/junqi/")) return "junqi";
   if (board) return route.includes("/xiangqi/") ? "xiangqi" : "gomoku";
   if (route.includes("/sichuan/")) return "sichuan";
   if (route.includes("/sangong/")) return "sangong";
+  if (route.includes("/joker/")) return "joker";
   return page.data.holdem || route.includes("/holdem/") ? "holdem" : "threeCard";
 }
 const sceneCategory = (game, board) => board ? "棋局" : game==="sichuan" ? "麻将" : "牌桌";
@@ -212,7 +216,8 @@ const mahjongTimeout = { discard:"出牌", exchange:"换牌", lack:"定缺", win
 function priority(g, board, mine, now, holdem = false) {
   const h = g?.hand;
   const blocked = board ? !g?.code || g.phase !== "playing" || !!g.offer :
-    !g || !!(g.viewer || g.final || g.match?.done || g.table?.done || g.rematch || h?.vote || h?.turn < 0 || g.me < 0);
+    !g || !!(g.viewer || g.final || g.match?.done || g.table?.done || g.rematch || h?.vote ||
+      (h?.turn < 0 && g.joker?.phase !== "playing") || g.me < 0);
   const seconds = board ? g?.seconds : holdem ? g?.rules?.turnSeconds ?? 30 : 30;
   const deadline = !seconds ? 0 : board ? g.startedAt + seconds * 1000 : g?.table?.deadline || h?.deadline;
   const urgent = !!(mine && deadline && deadline - now <= 5000);

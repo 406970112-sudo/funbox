@@ -12,6 +12,9 @@ type sichuanDeal struct {
 }
 
 func (r *battleRoom) gameKey() string {
+	if r.Joker != nil {
+		return "joker"
+	}
 	if r.Sangong != nil {
 		return "sangong"
 	}

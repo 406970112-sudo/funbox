@@ -1,0 +1,78 @@
+<import src="./social/art.wxml"/>
+<import src="/templates/joker.wxml"/>
+<import src="./fragments.wxml"/>
+<view class="table-bar{{region.skin}}">
+  <view class="bar-info"><view class="bar-values">
+    <view class="bar-rounds"><view class="bar-online"/><view>第 <text>{{s.act}}/3</text>幕</view></view>
+    <view class="bar-prices"><view>出牌<text>{{s.plays}}</text></view><view>换牌<text>{{s.swaps}}</text></view></view>
+  </view></view>
+  <button class="bar-scores" data-sheet="standings" bindtap="open"><view><view class="chart-mark"/><text>{{region.standings}}</text></view></button>
+  <button class="bar-more" data-sheet="more" bindtap="open">{{region.more}}<view class="bar-arrow {{sheet === 'more' ? 'expanded' : ''}}"/></button>
+  <block wx:if="{{sheet === 'more'}}">
+    <view class="bar-dismiss" catchtap="close"/>
+    <view class="bar-menu">
+      <button class="menu-link" data-sheet="log" bindtap="open" hover-class="fb-tap-row"><text>出牌记录</text><view class="info-chevron" aria-hidden="true"/></button>
+      <button class="menu-link" data-sheet="album" bindtap="open" hover-class="fb-tap-row"><text>小丑图鉴</text><view class="info-chevron" aria-hidden="true"/></button>
+      <button class="menu-link" data-sheet="rules" bindtap="open" hover-class="fb-tap-row"><text>玩法规则</text><view class="info-chevron" aria-hidden="true"/></button>
+      <button class="menu-link" data-sheet="settings" bindtap="open" hover-class="fb-tap-row"><text>音画设置</text><view class="info-chevron" aria-hidden="true"/></button>
+      <button class="menu-link jk-exit" data-sheet="quit" bindtap="open" hover-class="fb-tap-row"><text>离开牌桌</text><view class="info-chevron" aria-hidden="true"/></button>
+    </view>
+  </block>
+</view>
+<view wx:if="{{match}}" class="jk-opponents">
+  <button wx:for="{{standings}}" wx:key="seat" wx:if="{{!item.mine}}" bindtap="socialOpen" data-target="{{item.seat}}">
+    <fb-asset class="jk-peer" src="{{item.avatar}}" mode="aspectFill"><text>{{item.name[0]}}</text></fb-asset>
+    <text class="jk-clip">{{item.name}}</text><text>{{item.total}}分</text>
+  </button>
+  <button class="jk-chat-btn" bindtap="socialOpen" bindlongpress="socialQuick" hover-class="fb-tap-btn"
+    aria-label="牌桌聊天，{{social.unread}} 条未读{{social.ready ? '，有草稿' : ''}}，长按速发">
+    <template is="joker-chat-art"/><text>聊天</text>
+    <text wx:if="{{social.unread}}" class="chat-badge">{{social.unread > 99 ? '99+' : social.unread}}</text>
+    <text wx:elif="{{social.ready}}" class="chat-badge chat-saved">草稿</text>
+  </button>
+</view>
+<view class="jk-board-wrap">
+  <view class="jk-felt {{fx.id === 'lights' ? 'jk-full' : ''}}">
+    <view class="jk-spotlights"/><view wx:if="{{fx.collect}}" class="jk-collect"><text wx:for="{{dots}}" wx:key="*this" style="left:{{24 + index * 7}}%;--dx:{{26 - index * 7}}vw;animation-delay:{{index * 9}}ms">✦</text></view><view class="jk-rim"/>
+    <view class="jk-meter">
+      <view class="row jk-scenename"><text>{{actTitle}}</text><view class="jk-balance" aria-label="本局星币 {{s.coins}}"><template is="jk-star-coin"/>{{s.coins}}</view></view>
+      <view class="jk-score"><text class="jk-num">{{s.score}}</text><text> / {{s.target}}</text></view>
+      <view class="jk-track"><view class="jk-forecast" style="width:{{ghost}}%"/><view class="jk-progress" style="width:{{pct}}%"/></view>
+      <button class="jk-lamps" bindtap="showRules">
+        <view wx:for="{{lamps}}" wx:key="suit" class="jk-lamp {{item.red ? 'jk-red' : ''}} {{item.lit ? 'is-lit' : item.fresh ? 'is-fresh' : ''}}">{{item.suit}}</view>
+        <text>{{s.lit.length === 4 ? '四灯齐亮' : region.lamps}}</text><text class="jk-gold">+80</text>
+      </button>
+    </view>
+    <view class="jk-crew">
+      <view wx:for="{{team}}" wx:key="id" class="jk-member {{item.active ? 'jk-active' : ''}} {{fx.id === item.id ? 'jk-hit' : ''}}" aria-role="button" bindtap="inspect" data-i="{{index}}" hover-class="fb-tap-card">
+        <template is="partner-card" data="{{j:item}}"/>
+        <text class="jk-skill">{{item.tip}}</text>
+      </view>
+      <button wx:if="{{team.length !== 3}}" class="jk-member jk-vacant" bindtap="open" data-sheet="album">
+        <view class="jk-dash-card"><view class="jk-add-mark" aria-hidden="true"/><text>待招募</text></view><text class="jk-skill">幕间商店</text>
+      </button>
+    </view>
+    <view class="jk-preview">
+      <button wx:if="{{busy}}" class="jk-cue" bindtap="finishFx">
+        <text>{{fx.text}}</text><text wx:if="{{!fx.swap}}" class="jk-award">+{{fx.score}}</text>
+        <view wx:if="{{!fx.swap}}" class="jk-burst"><text wx:for="{{dots}}" wx:key="*this" style="transform:rotate({{index*45}}deg)">✦</text></view>
+      </button>
+      <button wx:elif="{{peek}}" class="jk-cue" data-sheet="detail" bindtap="open">
+        <text>{{peek.name}}</text><text class="jk-award">+{{peek.gain}}</text><text class="jk-light">明细 ›</text>
+      </button>
+      <button wx:elif="{{s.last}}" class="jk-prompt" data-sheet="log" bindtap="open">上手 {{s.last.name}} +{{s.last.gain}}　·　还差 {{s.target - s.score}} 分 ›</button>
+      <button wx:else class="jk-prompt" bindtap="hint">点选手牌，或试试「提示」 ›</button>
+    </view>
+  </view>
+  <view class="jk-hand {{busy ? (fx.swap ? 'jk-swapping' : 'jk-playing') : ''}}">
+    <view wx:for="{{cards}}" wx:key="id" class="jk-slot {{item.selected ? 'jk-up' : ''}}" style="--angle:{{item.angle}}deg;--dy:{{item.offset * 1.7}}rpx;--delay:{{index*32}}ms" data-id="{{item.id}}" data-i="{{index}}" bindtouchstart="beginDrag" catchtouchmove="dragCards" bindtouchend="endDrag" bindtouchcancel="cancelDrag" bindtap="tapCard" aria-role="button" aria-pressed="{{item.selected}}" aria-label="{{item.rank + item.suit}}">
+      <view class="jk-lift">
+        <view class="jk-paper {{item.red ? 'jk-red' : ''}} {{item.counted ? 'jk-counted' : ''}}">
+          <text class="jk-rank">{{item.rank}}</text><text class="jk-suit">{{item.suit}}</text>
+          <text class="jk-print-bottom">{{item.suit}}</text>
+          <view wx:if="{{item.selected}}" class="jk-tick" aria-hidden="true"><view class="chat-tick"/></view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

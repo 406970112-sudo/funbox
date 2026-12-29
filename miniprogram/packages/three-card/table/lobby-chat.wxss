@@ -20,7 +20,6 @@ button.lobby-chat-title {
 .lobby-chat-title .bar-arrow {margin-left:4rpx;color:#506485}
 button.lobby-chat-type {color:#46628b;font-size:25rpx;font-weight:650;padding:0 8rpx}
 .lobby-chat-speed .chat-quick-label {height:58rpx;width:120rpx;font-size:25rpx;gap:6rpx;box-shadow:0 3rpx 12rpx #235bde24}
-.lobby-chat-speed .chat-flash {width:22rpx;height:26rpx}
 .lobby-chat-ticker,.mode-lobby .lobby-chat-inline {height:78rpx;margin-top:2px}
 .lobby-chat-ticker {
   padding:0 12rpx 0 18rpx;gap:8rpx;border-radius:24rpx;

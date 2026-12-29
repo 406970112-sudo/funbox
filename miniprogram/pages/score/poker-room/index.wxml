@@ -12,7 +12,7 @@
 
   <view wx:elif="{{joinNeeded && previewRoom}}" class="join-preview">
     <view class="preview-welcome">
-      <view class="preview-invite-icon" aria-hidden="true"><view></view><view></view></view>
+      <view class="preview-invite-icon" aria-hidden="true"><fb-icon name="users" size="110rpx" /></view>
       <text class="preview-kicker">好友邀请你加入牌局</text>
       <text class="preview-headline">牌友都在，等你入座</text>
     </view>
@@ -141,7 +141,8 @@
                   <view class="lobby-code-head">
                     <text class="lobby-code-label">房间码</text>
                     <view class="lobby-copy-tag {{roomCodeCopied ? 'lobby-copy-tag-done' : ''}}">
-                      <view class="lobby-icon {{roomCodeCopied ? 'lobby-icon-check' : 'lobby-icon-copy-amber'}}" aria-hidden="true"></view>
+                      <view wx:if="{{roomCodeCopied}}" class="lobby-icon-check" aria-hidden="true" />
+                      <fb-icon wx:else name="copy-amber" size="24rpx" aria-hidden="true" />
                       <text>{{roomCodeCopied ? '已复制' : '复制'}}</text>
                     </view>
                   </view>
@@ -149,12 +150,13 @@
                 </view>
                 <view wx:if="{{hostRoomPassword}}" class="lobby-pwd-bar" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90" bindtap="copyRoomPassword" aria-role="button" aria-label="复制房间密码">
                   <view class="lobby-pwd-left">
-                    <view class="lobby-icon lobby-icon-lock" aria-hidden="true"></view>
+                    <fb-icon name="lock" size="24rpx" aria-hidden="true" />
                     <text class="lobby-pwd-label">房间密码</text>
                   </view>
                   <view class="lobby-pwd-right">
                     <text class="lobby-pwd-value">{{hostRoomPassword}}</text>
-                    <view class="lobby-icon {{roomPasswordCopied ? 'lobby-icon-check' : 'lobby-icon-copy-muted'}}" aria-hidden="true"></view>
+                    <view wx:if="{{roomPasswordCopied}}" class="lobby-icon-check" aria-hidden="true" />
+                    <fb-icon wx:else name="copy" size="24rpx" aria-hidden="true" />
                   </view>
                 </view>
               </view>
@@ -171,7 +173,7 @@
                   <text wx:else class="lobby-qr-placeholder">{{inviteToken || qrCodeLoading ? '生成中…' : '准备中…'}}</text>
                 </view>
                 <view class="lobby-qr-hint">
-                  <view class="lobby-icon lobby-icon-expand-amber" aria-hidden="true"></view>
+                  <fb-icon name="expand-amber" size="22rpx" aria-hidden="true" />
                   <text>点击放大</text>
                 </view>
               </view>
@@ -239,12 +241,12 @@
             </view>
             <view class="lobby-tool-pills">
               <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-sheet="members" bindtap="openSheet">
-                <view class="lobby-icon lobby-icon-users" aria-hidden="true"></view>
+                <fb-icon name="users" size="24rpx" aria-hidden="true" />
                 <text>{{isHost ? '成员管理' : '管理'}}</text>
                 <view wx:if="{{poker.showAdmissionNotice}}" class="lobby-tool-pill-dot" aria-hidden="true"></view>
               </button>
               <button class="lobby-tool-pill" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" data-sheet="feedback" bindtap="openSheet">
-                <view class="lobby-icon lobby-icon-bell" aria-hidden="true"></view>
+                <fb-icon name="bell" size="24rpx" aria-hidden="true" />
                 <text>提示</text>
               </button>
             </view>
@@ -265,7 +267,7 @@
               </view>
             </view>
             <button wx:if="{{isHost && inviteToken}}" class="lobby-invite-tile" open-type="share" hover-class="fb-tap-card" hover-start-time="0" hover-stay-time="90">
-              <view class="lobby-icon lobby-icon-plus-amber" aria-hidden="true"></view>
+              <fb-icon name="plus-amber" size="26rpx" aria-hidden="true" />
               <text>{{region.invite}}</text>
             </button>
           </view>
@@ -361,33 +363,33 @@
             <view class="lobby-hero-row">
               <button class="lobby-hero-btn {{poker.seats.length < 2 ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-share-ready'}}" open-type="share" disabled="{{!inviteToken}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90">
                 <view class="lobby-btn-badge {{poker.seats.length < 2 ? 'lobby-badge-on-hero' : 'lobby-badge-on-share'}}">
-                  <view class="lobby-icon {{poker.seats.length < 2 ? 'lobby-icon-send-gold' : 'lobby-icon-send-amber'}}" aria-hidden="true"></view>
+                  <fb-icon name="{{poker.seats.length < 2 ? 'send-gold' : 'send-amber'}}" size="28rpx" aria-hidden="true" />
                 </view>
                 <text class="lobby-btn-label">{{region.share}}</text>
               </button>
               <button class="lobby-hero-btn {{poker.seats.length >= 2 ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-waiting'}}" hover-class="fb-tap-btn" hover-start-time="0" hover-stay-time="90" disabled="{{!poker.canStart}}" loading="{{busy}}" bindtap="startHand">
                 <view wx:if="{{!busy}}" class="lobby-btn-badge {{poker.seats.length >= 2 ? 'lobby-badge-on-hero' : 'lobby-badge-on-wait'}}">
-                  <view class="lobby-icon {{poker.seats.length >= 2 ? 'lobby-icon-play-gold' : 'lobby-icon-clock-muted'}}" aria-hidden="true"></view>
+                  <fb-icon name="{{poker.seats.length >= 2 ? 'play-gold' : 'clock-muted'}}" size="28rpx" aria-hidden="true" />
                 </view>
                 <text class="lobby-btn-label">{{poker.seats.length >= 2 ? (poker.nextHandNumber > 1 ? '开始第 ' + poker.nextHandNumber + ' 场' : '开始第 1 场') : '差 ' + (2 - poker.seats.length) + ' 人可开始'}}</text>
               </button>
             </view>
             <view class="lobby-secondary-rail">
               <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
-                <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
+                <fb-icon name="home" size="28rpx" aria-hidden="true" />
                 <text>{{region.home}}</text>
               </button>
               <block wx:if="{{room.status === 'waiting' && canCancelRoom}}">
                 <view class="lobby-rail-sep" aria-hidden="true"></view>
                 <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" hover-start-time="0" hover-stay-time="90" disabled="{{busy || offline || networkSyncing}}" bindtap="cancelRoom">
-                  <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"></view>
+                  <fb-icon name="cancel" size="28rpx" aria-hidden="true" />
                   <text>取消房间</text>
                 </button>
               </block>
               <block wx:elif="{{room.status !== 'waiting'}}">
                 <view class="lobby-rail-sep" aria-hidden="true"></view>
                 <button class="lobby-rail-btn poker-rail-ledger" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" data-sheet="ledger" bindtap="openSheet" disabled="{{!poker.canManage}}">
-                  <view class="lobby-icon lobby-icon-ledger" aria-hidden="true"></view>
+                  <fb-icon name="book" size="28rpx" aria-hidden="true" />
                   <text>散场 · 整桌账本</text>
                 </button>
               </block>
@@ -400,13 +402,13 @@
             </view>
             <view class="lobby-secondary-rail">
               <button class="lobby-rail-btn" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" disabled="{{busy}}" bindtap="goHome">
-                <view class="lobby-icon lobby-icon-home" aria-hidden="true"></view>
+                <fb-icon name="home" size="28rpx" aria-hidden="true" />
                 <text>{{region.home}}</text>
               </button>
               <block wx:if="{{room.status !== 'waiting'}}">
                 <view class="lobby-rail-sep" aria-hidden="true"></view>
                 <button class="lobby-rail-btn poker-rail-ledger" hover-class="lobby-rail-tap" hover-start-time="0" hover-stay-time="90" data-sheet="ledger" bindtap="openSheet">
-                  <view class="lobby-icon lobby-icon-ledger" aria-hidden="true"></view>
+                  <fb-icon name="book" size="28rpx" aria-hidden="true" />
                   <text>整桌账本</text>
                 </button>
               </block>

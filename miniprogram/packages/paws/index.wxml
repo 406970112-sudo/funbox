@@ -50,7 +50,7 @@
           </view>
           <view class="level"><text>{{hud.level}}</text>{{region.floor}}</view>
           <view class="row funds"><fb-asset class="icon" src="{{icons.coin}}">币</fb-asset>{{hud.coins}}</view>
-          <button class="pause" bindtap="act" data-go="pause" aria-label="暂停"><view/><view/></button>
+          <button class="pause" bindtap="act" data-go="pause" aria-label="暂停"><fb-icon name="pause" size="2.2em" /></button>
         </view>
         <view class="touch" bindtouchstart="press" catchtouchmove="move" bindtouchend="release" bindtouchcancel="clearInput">
           <view class="buffs row">

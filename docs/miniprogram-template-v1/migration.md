@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-68 条路由中，首页、发现和我的三个底部导航页保持原生。其余 65 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+70 条路由中，首页、发现和我的三个底部导航页保持原生。其余 67 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -109,8 +109,10 @@
 | `packages/zombie/game/index` | [`game.zombie`](../../backend/internal/miniadmin/pilots/game.zombie.json) | 僵尸大作战。大厅、组队、出击和结算文案 | 角色配装、地图探索、战斗、好友邀请、双人同步和重连 |
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |
 | `packages/xiangqi/table/index` | [`game.xiangqi`](../../backend/internal/miniadmin/pilots/game.xiangqi.json) | 中国象棋。大厅、模式、开局、等待、对局提示、操作与结算文案 | 棋规、人机、房间同步、计时、分享、扫码、战绩与复盘 |
+| `packages/junqi/table/index` | [`game.junqi`](../../backend/internal/miniadmin/pilots/game.junqi.json) | 军棋对战。大厅、模式、开局、等待、对局提示、操作与结算文案 | 布阵、棋规、人机、联机同步、计时、分享、扫码、战绩与复盘 |
 | `packages/three-card/table/index` | [`game.threeCard`](../../backend/internal/miniadmin/pilots/game.threeCard.json) | 好友对战。建房、等待、牌桌、操作与结算文案 | 联机同步、座位权限、发牌、计时、表决、分享和战报 |
 | `pages/game-history/index` | [`score.history`](../../backend/internal/miniadmin/pilots/score.history.json) | 最近战绩。页面标题、牌局统计与记录文案、分页 | 分类与时间筛选、牌局图表与详情、游戏胜负统计、棋局复盘与德州总账 |
 | `packages/three-card/holdem/index` | [`game.holdem`](../../backend/internal/miniadmin/pilots/game.holdem.json) | 德州扑克。介绍、建房、等待室、牌桌、操作与结算文案 | 入口权限、联机、发牌、下注、语音、聊天、续局与逐手记分 |
 | `packages/three-card/sichuan/index` | [`game.sichuan`](../../backend/internal/miniadmin/pilots/game.sichuan.json) | 四川麻将。介绍、建房、等待室、余牌与记录、换三张、定缺、出牌、碰杠胡、结算与分享文案 | 入口权限、联机、发牌、行牌与计分规则、续局及积分赛 |
 | `packages/three-card/sangong/index` | [`game.sangong`](../../backend/internal/miniadmin/pilots/game.sangong.json) | 比三公。介绍、建房和加入、等待、牌桌、押注和亮牌、结算分享文案 | 入口权限、发牌、押注封顶、牌型大小、坐庄方式、互动与续局 |
+| `packages/three-card/joker/index` | [`game.joker`](../../backend/internal/miniadmin/pilots/game.joker.json) | 小丑牌。介绍、模式、候场、牌桌、出牌、幕间商店与结算文案 | 入口权限、牌型与点灯计分、伙伴招募、同牌挑战、手牌操作、存档与分享 |

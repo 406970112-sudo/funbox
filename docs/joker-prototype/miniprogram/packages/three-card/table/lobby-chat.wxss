@@ -1,0 +1,96 @@
+/* 速发贴着操作栏，完整聊天与牌桌共用贴底抽屉。 */
+.mode-lobby {
+  --lobby-actions:calc(228rpx + env(safe-area-inset-bottom));
+  --lobby-entry:180rpx;
+}
+.mode-lobby .lobby-dock {background:#fff}
+.lobby-chat-space {height:var(--lobby-entry)}
+.lobby-chat {display:flow-root;height:var(--lobby-entry);color:#17294b;box-sizing:border-box}
+.lobby-chat-head,.lobby-chat-head button,.lobby-chat-ticker,button.lobby-chat-preview,
+.lobby-chat-faces,.lobby-guest-code,button.lobby-guest-rules {
+  display:flex;align-items:center;white-space:nowrap
+}
+.lobby-chat-head {height:82rpx;gap:14rpx;margin-top:-6rpx}
+.lobby-chat-head button {height:100%;justify-content:center;gap:10rpx}
+button.lobby-chat-title {
+  --chat-icon:56rpx;flex:1;min-width:0;justify-content:flex-start;
+  font-weight:800;font-size:30rpx
+}
+.lobby-chat-title .chat-badge {position:static;font-size:21rpx}
+.lobby-chat-title .bar-arrow {margin-left:4rpx;color:#506485}
+button.lobby-chat-type {color:#46628b;font-size:25rpx;font-weight:650;padding:0 8rpx}
+.lobby-chat-speed .chat-quick-label {height:58rpx;width:120rpx;font-size:25rpx;gap:6rpx;box-shadow:0 3rpx 12rpx #235bde24}
+.lobby-chat-speed .chat-flash {width:22rpx;height:26rpx}
+.lobby-chat-ticker,.mode-lobby .lobby-chat-inline {height:78rpx;margin-top:2px}
+.lobby-chat-ticker {
+  padding:0 12rpx 0 18rpx;gap:8rpx;border-radius:24rpx;
+  background:linear-gradient(105deg,#edf4ff,#f2f7ff);border:1rpx solid #e2ebfc;box-sizing:border-box
+}
+button.lobby-chat-preview {
+  --chat-icon:48rpx;flex:1;min-width:0;gap:10rpx;height:100%;font-size:26rpx;text-align:left
+}
+.lobby-chat-face {
+  flex:none;width:48rpx;height:48rpx;border:3rpx solid white;
+  background:#dbe7ff;border-radius:50%;box-sizing:border-box;overflow:hidden
+}
+.lobby-chat-face + .lobby-chat-face {margin-left:-16rpx}
+.lobby-chat-names,.lobby-chat-body {overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lobby-chat-names {max-width:32%;color:#435e87;font-size:24rpx;font-weight:700;flex:none}
+.lobby-chat-body {font-weight:650}
+.lobby-chat-times {font-size:25rpx;color:#2152d9;font-weight:800}
+.lobby-chat-empty {color:#516b96;font-size:25rpx;margin-left:6rpx}
+button.lobby-chat-echo {
+  flex:none;width:76rpx;height:54rpx;line-height:54rpx;border-radius:19rpx;
+  color:#2456db;background:white;box-shadow:0 3rpx 10rpx #143c8f14;font-size:27rpx;font-weight:800
+}
+.mode-lobby .chat-quick-dock {
+  position:fixed;right:28rpx;bottom:calc(var(--lobby-actions) + var(--lobby-entry) + 4rpx)
+}
+.mode-lobby .chat-quick-dock::after {right:50rpx}
+.mode-lobby .mask.chat-mask {background:#10295516}
+.mode-lobby .mask.chat-mask-typing {background:#10295542}
+.mode-lobby .mask.chat-mask-glance {background:transparent}
+.mode-lobby .chat-pulse-dot {background:#269d72}
+.mode-lobby .chat-panel.chat-glance {opacity:0}
+.mode-lobby .chat-typing-context {background:#172e58;max-height:32vh;overflow:auto}
+.mode-lobby .chat-typing-context .chat-pulse-copy {flex:1}
+.mode-lobby .chat-typing-sender {max-width:32%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mode-lobby .chat-typing-body {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* 以固定操作栏的上沿为锚点。座位下方没有留白时，借用一行常驻预览。 */
+.mode-lobby .chat-danmaku {
+  --beside:min(66vw,252px);--line:30px;--step:35px;--lift:10px;
+  left:28rpx;bottom:calc(100% + var(--lift));width:var(--beside)
+}
+.mode-lobby .chat-danmaku-item {
+  --face-size:20px;--gap:5px;--shade:.83;font-size:12px;padding:0 6px 0 5px;
+  border-radius:16px;box-shadow:0 2px 7px #10264a17,inset 0 0 0 .5px #fff4
+}
+.mode-lobby .chat-danmaku-item:nth-last-child(2) {--shade:.73}
+.mode-lobby .chat-danmaku-item:nth-last-child(3) {--shade:.63}
+.mode-lobby .chat-danmaku-echo {height:20px;width:23px;font-size:10px}
+.mode-lobby .chat-danmaku-text.chat-short {white-space:nowrap;letter-spacing:0}
+.mode-lobby .chat-danmaku-ico {--chat-icon:19px}
+.mode-lobby .chat-danmaku-name {max-width:4em}
+.mode-lobby .chat-danmaku.lobby-chat-inline {position:relative;left:0;bottom:auto;--beside:84vw}
+.lobby-chat-inline .chat-danmaku-item {bottom:calc(50% - var(--line) / 2)}
+.lobby-chat-inline + .lobby-chat-ticker {display:none}
+.mode-lobby .lobby-seat-stamp {
+  --chat-icon:24px;position:relative;z-index:2;flex:none;margin-left:auto;pointer-events:none
+}
+.mode-lobby .lobby-guest-pass {padding:0 26rpx}
+.lobby-guest-pass .lobby-guest-ticket {padding:18rpx 6rpx 18rpx 0}
+.lobby-guest-code {gap:18rpx}
+.lobby-guest-code .lobby-code-value {margin-top:0}
+.lobby-guest-pass .config-art {width:122rpx;height:102rpx}
+.lobby-guest-pass .h-lobby-emblem {font-size:100rpx}
+button.lobby-guest-rules {
+  width:100%;justify-content:space-between;border-top:2rpx dashed #dbe5f5;
+  border-radius:0;height:76rpx;color:#4a5f82;font-size:23rpx;font-weight:650
+}
+.lobby-guest-rules view text {color:#2354dc}
+@media(max-height:640px) {
+  .mode-lobby .chat-quick-dock {max-height:calc(100vh - var(--lobby-actions) - var(--lobby-entry) - 26rpx);overflow:auto}
+}
+@media(max-height:610px) {
+  .mode-lobby .chat-danmaku {--line:27px;--step:31px;--lift:6px}
+}

@@ -1,0 +1,167 @@
+<import src="/templates/joker.wxml"/>
+<import src="../social/art.wxml"/>
+<view class="lobby-header">
+  <view class="lobby-header-main">
+    <view class="lobby-badge-row">
+      <text class="lobby-type-badge">小丑牌 · {{room.points ? '积分赛' : room.limit + '人局'}}</text>
+      <view class="lobby-sync-pill"><view class="lobby-sync-dot"/><text>模拟牌友</text></view>
+    </view>
+    <text class="lobby-room-title">{{room.title}}</text>
+    <view wx:if="{{room.points}}" class="mp-caption" bindtap="roomPanel" data-panel="match">模拟 10 积分 · 不扣账户积分 · 规则 ›</view>
+  </view>
+  <view class="lobby-count-pill">
+    <text class="lobby-count-num">{{room.members.length}}</text><text class="lobby-count-cap">/{{room.limit}}</text><text class="lobby-count-unit">人</text>
+  </view>
+</view>
+<view wx:if="{{room.host}}" class="lobby-ticket{{region.skin}}">
+  <view class="lobby-ticket-head">
+    <view class="lobby-ticket-status"><view class="lobby-ticket-dot"/>{{region.title}} · 房间凭证</view>
+    <text class="lobby-ticket-sub">在样稿内扫码体验</text>
+  </view>
+  <view class="lobby-ticket-body">
+    <view class="lobby-ticket-left">
+      <view class="lobby-code-block" hover-class="fb-tap-card" data-key="code" bindtap="roomCopy" aria-role="button" aria-label="复制房间码">
+        <view class="lobby-code-head">
+          <text class="lobby-code-label">房间码</text>
+          <view class="lobby-copy-tag"><view class="lobby-icon lobby-icon-copy-blue" aria-hidden="true"/>复制</view>
+        </view>
+        <text class="lobby-code-value">{{room.pretty}}</text>
+      </view>
+      <view class="lobby-pwd-bar" hover-class="fb-tap-card" data-key="password" bindtap="roomCopy" aria-role="button" aria-label="复制房间密码">
+        <view class="lobby-pwd-left"><view class="lobby-icon lobby-icon-lock" aria-hidden="true"/><text class="lobby-pwd-label">房间密码</text></view>
+        <view class="lobby-pwd-right"><text class="lobby-pwd-value">{{room.password}}</text><view class="lobby-icon lobby-icon-copy-muted" aria-hidden="true"/></view>
+      </view>
+    </view>
+    <view class="lobby-ticket-divider" aria-hidden="true"/>
+    <view class="lobby-qr-stub" hover-class="fb-tap-card" data-panel="qr" bindtap="roomPanel" aria-role="button" aria-label="放大房间邀请码">
+      <view class="lobby-qr-stage">
+        <view wx:for="{{['tl','tr','bl','br']}}" wx:key="*this" class="lobby-qr-corner lobby-qr-{{item}}" aria-hidden="true"/>
+        <canvas wx:if="{{!room.qrError}}" type="2d" id="jokerStub" class="jr-stub"/>
+        <text wx:else class="lobby-qr-placeholder">点击重试</text>
+      </view>
+      <view class="lobby-qr-hint"><view class="lobby-icon lobby-icon-expand-blue" aria-hidden="true"/><text>点击放大</text></view>
+    </view>
+  </view>
+</view>
+<view wx:else class="lobby-ticket lobby-guest-pass">
+  <view class="lobby-guest-ticket" data-key="code" bindtap="roomCopy" aria-role="button" aria-label="复制房间码">
+    <view class="lobby-guest-ticket-copy">
+      <text class="lobby-code-label">已加入房间 · 房间码</text>
+      <view class="lobby-guest-code"><text class="lobby-code-value">{{room.pretty}}</text><view class="lobby-icon lobby-icon-copy-blue"/></view>
+    </view>
+    <template is="joker-emblem" data="{{size:'h-lobby-emblem'}}"/>
+  </view>
+  <button class="lobby-guest-rules" bindtap="showRules" hover-class="fb-tap-row">
+    <text>同牌挑战</text><view>共 <text>3 幕</text></view><text>不限时</text><text class="config-more">规则 ›</text>
+  </button>
+</view>
+<view wx:if="{{room.host}}" class="room-config">
+  <button class="config-entry" bindtap="showRules" hover-class="fb-tap-btn">
+    <template is="joker-emblem" data="{{size:'h-lobby-emblem'}}"/>
+    <view class="config-summary">同牌挑战 · <text>3 幕</text><view>比总分 · 不限时</view></view>
+    <view class="config-more">玩法规则 ›</view>
+  </button>
+</view>
+<view class="lobby-section-head {{room.host ? 'lobby-member-head' : ''}}">
+  <view class="lobby-section-title-group">
+    <text class="lobby-section-title">围桌牌友</text>
+    <text class="lobby-section-count">{{room.ready}}/{{room.members.length}} 已准备</text>
+  </view>
+  <view class="lobby-tool-pills">
+    <button class="lobby-tool-pill" data-field="name" bindtap="roomEdit">修改昵称</button>
+    <button wx:if="{{room.host}}" class="lobby-tool-pill member-entry" hover-class="fb-tap-btn" data-panel="members" bindtap="roomPanel">
+      <view class="lobby-icon lobby-icon-users" aria-hidden="true"/>成员管理
+    </button>
+  </view>
+</view>
+<view class="lobby-seat-grid">
+  <view wx:for="{{room.members}}" wx:key="id" class="lobby-seat-card {{index === 0 ? 'lobby-seat-self' : ''}}"
+      aria-role="button" aria-label="{{item.name + (index ? '，点击互动' : '，修改昵称')}}" hover-class="fb-tap-card"
+      data-target="{{index}}" data-field="name" bindtap="roomSeat">
+    <fb-asset class="member-face jr-face" src="{{item.avatar}}" mode="aspectFill"><text>{{index === 0 ? '我' : '友'}}</text></fb-asset>
+    <view class="lobby-seat-copy">
+      <view class="lobby-seat-name-row">
+        <text class="lobby-seat-name">{{item.name}}</text>
+        <text wx:if="{{index === 0}}" class="lobby-self-tag">我</text>
+      </view>
+      <view class="lobby-seat-status">
+        <view class="lobby-seat-dot {{item.ready ? '' : 'unready'}}"/>
+        <text>{{item.host ? '房主 · 就位' : item.ready ? '已准备' : '未准备'}}</text>
+      </view>
+    </view>
+  </view>
+  <block wx:for="{{room.empty}}" wx:key="*this">
+    <button wx:if="{{room.host}}" class="lobby-vacant-card" bindtap="roomAdd" hover-class="fb-tap-card">
+      <view class="empty-face"><view class="lobby-icon lobby-icon-plus-blue"/></view>
+      <view class="lobby-seat-copy"><text class="lobby-vacant-title">等牌友入座</text><text class="lobby-vacant-cta">添加模拟牌友</text></view>
+    </button>
+    <view wx:else class="lobby-vacant-card">
+      <view class="empty-face"><view class="lobby-icon lobby-icon-users"/></view><text class="lobby-vacant-title">等牌友入座</text>
+    </view>
+  </block>
+</view>
+
+<view class="lobby-chat-space"/>
+<view class="lobby-dock-clearance"/>
+<view class="lobby-dock">
+  <view class="lobby-chat">
+    <view class="lobby-chat-head">
+      <button class="lobby-chat-title" bindtap="socialOpen" bindlongpress="socialQuick" hover-class="fb-tap-btn"
+        aria-label="房间聊天，{{social.unread}} 条未读{{social.ready ? '，有草稿' : ''}}，长按速发">
+        <template is="joker-chat-art"/>
+        <text>房间聊天</text>
+        <text wx:if="{{social.unread}}" class="chat-badge">{{social.unread}}</text>
+        <text wx:elif="{{social.ready}}" class="chat-badge chat-saved">草稿</text>
+        <view class="bar-arrow expanded" aria-hidden="true"/>
+      </button>
+      <button class="lobby-chat-type" bindtap="socialOpen" hover-class="fb-tap-btn">
+        <view class="chat-keyboard-icon" aria-hidden="true"/>{{social.draft ? '续写' : '聊两句'}}
+      </button>
+      <button class="lobby-chat-speed {{social.quick ? 'chat-raised' : ''}}" bindtap="socialQuick" hover-class="fb-tap-btn" aria-expanded="{{social.quick}}">
+        <view class="chat-quick-label">
+          <view wx:if="{{social.quick}}" class="bar-arrow" aria-hidden="true"/>
+          <view wx:else class="chat-flash" aria-hidden="true"/>
+          <text>{{social.quick ? '收起' : '速发'}}</text>
+        </view>
+      </button>
+    </view>
+    <view class="lobby-chat-ticker" aria-live="polite">
+      <button class="lobby-chat-preview" bindtap="socialOpen" hover-class="fb-tap-row">
+        <block wx:if="{{social.last}}">
+          <text class="lobby-chat-names">{{social.last.name}}</text>
+          <template wx:if="{{social.last.n}}" is="joker-chat-art" data="{{n:social.last.n}}"/>
+          <text class="lobby-chat-body">{{social.last.text}}</text>
+        </block>
+        <text wx:else class="lobby-chat-empty">和房间里的牌友打个招呼吧</text>
+      </button>
+    </view>
+  </view>
+  <view wx:if="{{room.host}}" class="lobby-hero-row">
+    <button class="lobby-hero-btn {{room.canStart ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" open-type="share" data-code="{{room.code}}" hover-class="fb-tap-btn">
+      <view class="lobby-btn-badge {{room.canStart ? 'lobby-badge-on-share' : 'lobby-badge-on-hero'}}">
+        <view class="lobby-icon {{room.canStart ? 'lobby-icon-send-blue' : 'lobby-icon-send-white'}}" aria-hidden="true"/>
+      </view>
+      <text class="lobby-btn-label">{{region.invite}}</text>
+    </button>
+    <button class="lobby-hero-btn {{room.canStart ? 'lobby-btn-hero fb-sheen' : 'lobby-btn-waiting'}}" hover-class="fb-tap-btn" disabled="{{!room.canStart}}" bindtap="roomStart">
+      <view class="lobby-btn-badge {{room.canStart ? 'lobby-badge-on-hero' : 'lobby-badge-on-wait'}}">
+        <view class="lobby-icon {{room.canStart ? 'lobby-icon-play-white' : 'lobby-icon-clock-muted'}}" aria-hidden="true"/>
+      </view>
+      <text class="lobby-btn-label">{{room.canStart ? region.start : '差 1 人可开始'}}</text>
+    </button>
+  </view>
+  <view wx:elif="{{room.canStart}}" class="lobby-hero-row">
+    <button class="lobby-hero-btn lobby-btn-share-ready" bindtap="roomReady">取消准备</button>
+    <button class="lobby-hero-btn lobby-btn-hero fb-sheen" bindtap="roomStart">模拟房主开局</button>
+  </view>
+  <button wx:else class="lobby-hero-btn lobby-btn-hero fb-sheen" bindtap="roomReady" hover-class="fb-tap-btn">准备</button>
+  <view class="lobby-secondary-rail lobby-rail-split">
+    <button class="lobby-rail-btn" hover-class="lobby-rail-tap" bindtap="roomBack">
+      <view class="lobby-icon lobby-icon-home" aria-hidden="true"/>返回小丑牌
+    </button>
+    <view class="lobby-rail-sep" aria-hidden="true"/>
+    <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" data-panel="cancel" bindtap="roomPanel">
+      <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"/>{{room.host ? '取消房间' : '离开房间'}}
+    </button>
+  </view>
+</view>

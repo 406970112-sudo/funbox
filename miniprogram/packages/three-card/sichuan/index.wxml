@@ -98,11 +98,11 @@
           <button class="lobby-hero-btn {{self.ready ? 'lobby-btn-share-ready' : 'lobby-btn-hero fb-sheen'}}" disabled="{{busy}}" data-action="ready" bindtap="action" hover-class="fb-tap-btn">{{self.ready ? '已准备 · 点击取消' : '准备好了'}}</button>
           <view class="lobby-secondary-rail lobby-rail-split">
             <button class="lobby-rail-btn" hover-class="lobby-rail-tap" disabled="{{busy}}" bindtap="goHome">
-              <view class="lobby-icon lobby-icon-home" aria-hidden="true"/>返回首页
+              <fb-icon name="home" size="28rpx" aria-hidden="true" />返回首页
             </button>
             <view class="lobby-rail-sep" aria-hidden="true"/>
             <button class="lobby-rail-btn lobby-rail-btn-danger" hover-class="lobby-rail-tap-danger" disabled="{{busy}}" data-action="leave" bindtap="danger">
-              <view class="lobby-icon lobby-icon-cancel" aria-hidden="true"/>离开房间
+              <fb-icon name="cancel" size="28rpx" aria-hidden="true" />离开房间
             </button>
           </view>
         </block>

@@ -120,6 +120,27 @@ for (const signed of [false, true]) {
   });
 }
 
+test("首页布阵中的军棋可回到原局，隐藏入口后禁止跳转，行棋时清除布阵标记", async t => {
+  storage.set(guestKey, "junqi-guest");
+  const page = form();
+  t.after(() => page.onHide());
+  const game = { code: battle.code, phase: "deploy", board: ["暗棋"] };
+  rooms.saveRecentBattleRoom(game, "junqi");
+  const recentRoom = rooms.getRecentScoreRoom();
+  assert.equal(recentRoom.status, "active");
+  assert.equal(recentRoom.deploying, true);
+  assert.equal(recentRoom.board, undefined);
+  page.setData({ recentRoom, featureEntries: { roomResume: "visible", junqi: "hidden" } });
+  await page.resumeRoom();
+  assert.deepEqual(routes, []);
+  page.data.featureEntries.junqi = "visible";
+  respond = ({ path }) => path === "/miniprogram/junqi?placement=home" ? { body: { ...game, phase: "playing" } } : missing;
+  await page.resumeRoom();
+  assert.deepEqual(routes, ["/packages/junqi/table/index?from=home&resume=123456"]);
+  assert.equal(page.data.recentRoom.status, "active");
+  assert.equal(page.data.recentRoom.deploying, undefined);
+});
+
 const sharedBattles = [["sichuan", "四川麻将"], ["sangong", "比三公"]];
 for (const [id, title] of sharedBattles) test(title + "输码入房和继续牌局仅使用开放的对战入口，积分赛预览不算入房", async t => {
   storage.set(guestKey, "mahjong-guest");

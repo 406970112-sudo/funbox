@@ -1,0 +1,502 @@
+.shape { filter:var(--shadow); }
+
+/* 空心和实心共用圆角星形轮廓。 */
+.icon-star, .icon-star-gold {
+  --outer:3.2em .2em,3.4em .25em,3.6em .4em,4.3em 1.8em,4.4em 1.9em,5.9em 2.15em,6.1em 2.3em,6.2em 2.5em,6.1em 2.8em,5em 3.9em,4.95em 4.1em,5.2em 5.5em,5.15em 5.8em,5em 5.9em,4.75em 5.95em,3.3em 5.2em,3.1em 5.2em,1.65em 5.95em,1.4em 5.9em,1.25em 5.8em,1.2em 5.5em,1.45em 4.1em,1.4em 3.9em,.3em 2.8em,.2em 2.5em,.3em 2.3em,.5em 2.15em,2em 1.9em,2.1em 1.8em,2.8em .4em,3em .25em,3.2em .2em;
+  --inner:3.2em 1.6em,2.7em 2.6em,1.5em 2.8em,2.35em 3.6em,2.15em 4.8em,3.2em 4.25em,4.25em 4.8em,4.05em 3.6em,4.9em 2.8em,3.7em 2.6em,3.2em 1.6em;
+}
+.icon-star { filter:drop-shadow(0 .2em .04em #4169ce) var(--shadow); }
+.icon-star-gold { filter:drop-shadow(0 .2em .05em #dd7f14) drop-shadow(0 .2em .2em #ae560a45); }
+.icon-star .base, .icon-star-gold .base { inset:0; transform:rotate(-6deg); }
+.icon-star .base {
+  clip-path:polygon(evenodd,var(--outer),var(--inner));
+  background:linear-gradient(147deg,#d5f2ff 8%,#89c7ff 30%,#5a99ff 56%,#72aeff 72%,#4370df);
+}
+.icon-star-gold .base {
+  clip-path:polygon(var(--outer));
+  background:radial-gradient(ellipse at 34% 17%,#fff49a 2%,#ffe356 26%,#ffba22 63%,#f17a0e);
+}
+.icon-star .base::before, .icon-star-gold .base::before {
+  top:.3em; left:2.5em; width:.4em; height:1.7em; transform:rotate(26deg); border-radius:50%;
+  background:linear-gradient(90deg,#ffffff28,#fffc,#fff2);
+}
+.icon-star .base::after, .icon-star-gold .base::after {
+  top:2.2em; left:.5em; width:1.7em; height:.3em; transform:rotate(-10deg); border-radius:50%;
+  background:linear-gradient(90deg,#fff8,#ffffff9e,#fff1);
+}
+.icon-star-gold .detail {
+  width:.5em; height:.5em; top:2.6em; left:2.5em; border-radius:50%; background:#fffac671;
+  box-shadow:0 0 .7em .5em #fff4974f;
+}
+
+/* 音乐开关 */
+.icon-note .base, .icon-note-off .base {
+  top:1em; left:1.8em; width:3.9em; height:1.2em; border-radius:.5em .5em .25em .25em;
+  transform:skewY(-12deg); z-index:1;
+  background:linear-gradient(132deg,#8fd3ff,#5d8cff 43%,#6656f5 87%);
+  box-shadow:inset .1em .2em .3em #daf5ff88,inset 0 -.2em .2em #2931a450;
+}
+.icon-note .detail, .icon-note .accent, .icon-note-off .detail, .icon-note-off .accent {
+  left:1.8em; top:1.9em; width:.8em; height:3.1em; border-radius:0 0 .4em .4em;
+  background:linear-gradient(90deg,#6d9cff,#4465f6 60%,#3849c5);
+}
+.icon-note .accent, .icon-note-off .accent {
+  left:4.9em; top:1.2em; background:linear-gradient(90deg,#9780ff,#7252fa 57%,#4732ba);
+}
+.icon-note .detail::after, .icon-note .accent::after, .icon-note-off .detail::after, .icon-note-off .accent::after {
+  width:2.3em; height:1.8em; right:0; bottom:-1em; transform:rotate(-20deg);
+  border-radius:55% 44% 52% 48%; background:var(--blue); box-shadow:var(--glow),0 .15em 0 #3048bd;
+}
+.icon-note .accent::after, .icon-note-off .accent::after {
+  background:radial-gradient(ellipse at 32% 21%,#c0aeff,#8969ff 35%,#643ff4 72%,#4533b2);
+}
+.icon-note-off .base, .icon-note-off .detail, .icon-note-off .accent { filter:saturate(.63); }
+.icon-note-off .edge {
+  z-index:2; left:-.1em; top:2.9em; width:6.6em; height:.8em; border-radius:.8em;
+  transform:rotate(45deg); background:linear-gradient(#ffb19a,#ff7459 30%,#ed462d 85%,#bb3524);
+  box-shadow:0 0 0 .2em white,0 .3em .3em #77322952;
+}
+
+/* 表情 */
+.icon-smile .base {
+  inset:.3em .3em .4em; border-radius:50%;
+  background:radial-gradient(ellipse at 32% 16%,#fff8b4,#ffe064 28%,#ffc431 62%,#ffa21a 86%,#ed7912);
+  box-shadow:inset .2em .3em .3em #fffcbe85,inset -.2em -.4em .4em #ec6d0459,0 .2em 0 #e18b1e;
+}
+.icon-smile .base::before {
+  top:.5em; left:.9em; width:1.7em; height:.7em; border-radius:50%; transform:rotate(-28deg);
+  background:linear-gradient(160deg,#fffc,#fff0);
+}
+.icon-smile .detail, .icon-smile .accent {
+  left:1.8em; top:2.1em; width:.7em; height:1em;
+  background:radial-gradient(circle at 32% 20%,#fff7d6 0 9%,#564057 17%,#301e33 70%);
+  border-radius:50%; box-shadow:0 .1em .1em #fff9;
+}
+.icon-smile .accent { left:3.9em; }
+.icon-smile .detail::after, .icon-smile .accent::after {
+  left:-.7em; top:1.2em; width:1em; height:.6em; border-radius:50%; background:#ff774c99;
+  filter:blur(.12em);
+}
+.icon-smile .accent::after { left:.4em; }
+.icon-smile .edge {
+  left:1.9em; top:3.1em; width:2.6em; height:1.6em; border:.45em solid #692f24; border-top:none;
+  border-radius:.4em .4em 1.5em 1.5em; box-shadow:0 .15em .1em #ffef865e; transform:scaleY(.87);
+}
+
+/* 战绩 */
+.icon-chart .base, .icon-chart .detail, .icon-chart .accent {
+  width:1.6em; bottom:.6em; left:.4em; height:2.9em; border-radius:.6em .6em .5em .5em;
+  background:linear-gradient(132deg,#b4e6ff,#66aaff 25%,#3979ff 62%,#3153d5);
+  box-shadow:var(--glow),0 .2em .05em #2847bc;
+}
+.icon-chart .detail {
+  left:2.4em; height:5.2em;
+  background:linear-gradient(120deg,#fff18a,#ffcf44 37%,#ffac1f 73%,#ed8015);
+  box-shadow:inset .2em .2em .3em #fffbb6ae,inset -.2em -.3em .4em #ed7b285f,0 .2em .05em #dc740b;
+}
+.icon-chart .accent { left:4.4em; height:3.9em; background:linear-gradient(136deg,#9dcaff,#657eff 30%,#4662f6 67%,#4546cb); }
+.icon-chart .base::before, .icon-chart .detail::before, .icon-chart .accent::before {
+  left:.3em; right:.4em; top:.2em; height:.4em; border-radius:50%;
+  background:linear-gradient(#ffffff96,#fff1);
+}
+
+/* 深蓝主按钮中的扫码框 */
+.icon-scan { filter:drop-shadow(0 .2em .05em #93c4ff) drop-shadow(0 .2em .2em #082cb25e); }
+.icon-scan .base, .icon-scan .detail, .icon-scan .accent, .icon-scan .edge {
+  width:2.1em; height:2.1em; left:.4em; top:.3em; border:.7em solid #fff; border-width:.7em 0 0 .7em;
+  border-radius:1.1em .3em 0 .3em;
+}
+.icon-scan .detail { left:auto; right:.4em; transform:rotate(90deg); }
+.icon-scan .accent { top:auto; bottom:.5em; transform:rotate(-90deg); }
+.icon-scan .edge { left:auto; right:.4em; top:auto; bottom:.5em; transform:rotate(180deg); }
+.icon-scan::after {
+  height:.7em; width:3.9em; background:linear-gradient(#fff,#f7fcff 55%,#d8ebff); border-radius:.5em;
+  left:1.25em; top:2.75em; box-shadow:0 0 .5em #ffffff68;
+}
+
+/* 复制 */
+.icon-copy .base, .icon-copy .detail {
+  width:4em; height:4.6em; border-radius:.9em; left:.6em; top:.4em; transform:rotate(-7deg);
+  background:var(--blue); box-shadow:var(--glow),0 .2em #264ace;
+}
+.icon-copy .detail {
+  left:1.8em; top:1.3em; transform:rotate(5deg); border:.3em solid #5e99ff;
+  background:linear-gradient(137deg,#fff 18%,#f0f7ff 56%,#c0d9ff);
+  box-shadow:inset .1em .1em .2em white,0 .2em #355dd5,-.2em .1em .5em #1c47ad3d;
+}
+.icon-copy .detail::before, .icon-copy .detail::after {
+  left:.6em; top:1.2em; width:2.2em; height:.5em; border-radius:.4em;
+  background:linear-gradient(#6cafff,#3765ed); box-shadow:0 .1em .1em white;
+}
+.icon-copy .detail::after { top:2.3em; width:1.6em; }
+
+/* 邀请和分享 */
+.icon-send { filter:drop-shadow(0 .2em .05em #234fc2) var(--shadow); }
+.icon-send .base {
+  inset:0;
+  clip-path:polygon(.3em 2.6em,.5em 2.4em,5.6em .4em,5.9em .4em,6.1em .6em,6.1em .9em,4.7em 5.7em,4.5em 5.9em,4.2em 5.9em,2.9em 4.8em,2.2em 5.4em,1.9em 5.4em,1.7em 3.6em,.4em 3.1em,.2em 2.9em);
+  background:linear-gradient(141deg,#c6ecff 16%,#72b5ff 33%,#4f8cff 53%,#385fed 82%);
+}
+.icon-send .base::before {
+  inset:0; background:linear-gradient(130deg,#356bed 43%,#2039b6);
+  clip-path:polygon(1.5em 3.5em,5.6em 1em,3em 4.9em,1.9em 5.6em);
+}
+.icon-send .base::after {
+  inset:0; background:linear-gradient(122deg,#ade9ff 19%,#66a7ff 51%,#3162fa 77%,#2551d0);
+  clip-path:polygon(2.3em 4.2em,5.6em 1em,6.5em .1em,5.1em 6.6em,4em 6em);
+}
+.icon-send .detail { inset:0; clip-path:polygon(2em 5.3em,2.2em 4.1em,5.5em 1.1em,2.4em 4.3em); background:#d0efff; }
+.icon-send .accent {
+  top:1.7em; left:.6em; width:3.9em; height:.2em; transform:rotate(-21deg); border-radius:50%;
+  background:#ffffff85;
+}
+
+/* 通知 */
+.icon-bell { transform:rotate(9deg); }
+.icon-bell .base {
+  top:.2em; left:2.6em; width:1.2em; height:1.5em; border-radius:.9em; background:var(--gold);
+  box-shadow:inset -.1em -.2em .2em #c878125d;
+}
+.icon-bell .detail {
+  left:2.4em; top:4.4em; width:1.6em; height:1.7em; border-radius:50%;
+  background:linear-gradient(#8f430f,#dd710a 54%,#ffa52a);
+  box-shadow:inset -.1em -.2em .2em #94420e59;
+}
+.icon-bell .accent {
+  left:1.1em; top:.8em; width:4.2em; height:3.9em; border-radius:2.2em 2.2em .4em .4em;
+  background:var(--gold); box-shadow:inset .2em .3em .4em #fff8b68f,inset -.2em -.1em .3em #f294226e;
+}
+.icon-bell .accent::before {
+  left:.7em; top:.5em; height:1.7em; width:.7em; border-radius:60%; transform:rotate(30deg);
+  background:linear-gradient(140deg,#fffeccf0,#fff8bf14);
+}
+.icon-bell .edge {
+  top:3.8em; left:.5em; width:5.4em; height:1.5em; border-radius:1.3em 1.3em .7em .7em;
+  background:linear-gradient(#ffce38,#ffc334 42%,#ffb325 70%,#e68412);
+  box-shadow:inset 0 -.3em .3em #e7791173,0 .15em .05em #c77611;
+}
+.icon-bell .edge::before {
+  left:.4em; right:.7em; bottom:.4em; height:.3em; border-radius:50%;
+  background:linear-gradient(90deg,#fff18e,#fff19d61,transparent);
+}
+
+/* 齿轮 */
+.icon-gear { filter:drop-shadow(0 .2em .04em #3942bf) var(--shadow); }
+.icon-gear .base {
+  inset:0; transform:rotate(9deg);
+  background:linear-gradient(138deg,#b6edff 6%,#6eafff 25%,#526afd 50%,#6653f1 78%,#472bae);
+  clip-path:polygon(2.8em .2em,3.6em .2em,3.8em .4em,3.9em .9em,4.3em 1.1em,4.8em .8em,5.1em .9em,5.6em 1.4em,5.6em 1.7em,5.3em 2.2em,5.5em 2.6em,6em 2.7em,6.2em 2.9em,6.2em 3.5em,6em 3.7em,5.5em 3.8em,5.3em 4.2em,5.6em 4.7em,5.6em 5em,5.1em 5.5em,4.8em 5.6em,4.3em 5.3em,3.9em 5.5em,3.8em 6em,3.6em 6.1em,2.8em 6.1em,2.6em 6em,2.5em 5.5em,2.1em 5.3em,1.6em 5.6em,1.3em 5.5em,.8em 5em,.8em 4.7em,1.1em 4.2em,.9em 3.8em,.4em 3.7em,.2em 3.5em,.2em 2.9em,.4em 2.7em,.9em 2.6em,1.1em 2.2em,.8em 1.7em,.8em 1.4em,1.3em .9em,1.6em .8em,2.1em 1.1em,2.5em .9em,2.6em .4em);
+}
+.icon-gear .base::after {
+  inset:.8em; border-radius:50%;
+  background:radial-gradient(ellipse at 35% 18%,#99bcff,#5375fd 44%,#5a49d8);
+  box-shadow:inset .1em .2em .2em #e2f3ff66;
+}
+.icon-gear .detail {
+  left:2em; top:2em; width:2.4em; height:2.4em; border:.2em solid #3a49c1;
+  border-bottom-color:#a2baff; border-radius:50%; background:linear-gradient(#d8ebff,#fff);
+  box-shadow:inset 0 .3em .4em #465fc887,0 .1em .1em #c4deff9c;
+}
+
+/* 切换 */
+.icon-swap { filter:drop-shadow(0 .2em .04em #2349bc) var(--shadow); }
+.icon-swap .base, .icon-swap .detail {
+  top:.3em; left:.4em; width:5.6em; height:2.8em;
+  background:linear-gradient(166deg,#b5e0ff 4%,#69adff 34%,#4185ff 53%,#3158e9 87%);
+  clip-path:polygon(.4em .9em,3.4em .9em,3.4em .3em,3.5em .1em,3.8em .1em,5.4em 1.1em,5.6em 1.4em,5.4em 1.7em,3.8em 2.7em,3.5em 2.7em,3.4em 2.5em,3.4em 1.9em,.4em 1.9em,.1em 1.7em,0 1.4em,.1em 1.1em);
+}
+.icon-swap .detail {
+  top:3.1em; transform:rotate(180deg);
+  background:linear-gradient(-15deg,#89beff 20%,#498aff 44%,#375ef2 65%,#343aca);
+}
+.icon-swap .base::after, .icon-swap .detail::after {
+  left:.3em; width:3em; height:.2em; top:1em; border-radius:50%;
+  background:linear-gradient(90deg,#fff9,transparent);
+}
+.icon-swap .detail::after { top:1.6em; }
+
+/* 挂锁 */
+.icon-lock .base, .icon-unlock .base {
+  left:1.5em; top:.3em; width:3.4em; height:3.2em; border:.8em solid #a4bbeb;
+  border-top-color:#c4d6ff; border-bottom:0; border-radius:2em 2em 0 0;
+  box-shadow:inset 0 .2em .2em #3860a588,0 -.1em .1em #4f73ab46;
+}
+.icon-unlock .base {
+  left:.8em; top:.1em; height:2.7em; transform:rotate(-20deg); border-left-color:#8ea2ca;
+  clip-path:polygon(0 0,100% 0,100% 79%,57% 79%,57% 100%,0 100%);
+}
+.icon-lock .detail, .icon-unlock .detail {
+  left:.8em; top:2.3em; width:4.8em; height:3.7em; border-radius:1.2em; background:var(--blue);
+  box-shadow:var(--shade);
+}
+.icon-lock .accent, .icon-unlock .accent {
+  left:2.5em; top:3em; width:1.4em; height:1.4em; border-radius:50%; background:var(--gold);
+  box-shadow:0 .2em .2em #17359777;
+}
+.icon-lock .accent::after, .icon-unlock .accent::after {
+  left:.3em; top:.9em; width:.8em; height:1.2em; border-radius:.4em;
+  background:linear-gradient(#ffca40,#ffc139,#ec8411); box-shadow:0 .2em .2em #17359777;
+}
+.icon-unlock .detail { left:1.2em; width:4.7em; }
+.icon-unlock .accent { left:2.8em; }
+
+/* 标签 */
+.icon-tag .base {
+  left:1.3em; top:.8em; width:3.8em; height:5.1em; border-radius:1em 1em .9em .9em;
+  background:var(--blue); box-shadow:var(--shade); transform:rotate(41deg);
+  clip-path:polygon(0 29%,28% 0,72% 0,100% 29%,100% 100%,0 100%);
+}
+.icon-tag .base::before {
+  left:1.3em; top:.6em; width:1.2em; height:1.2em; border:.3em solid #ffe281; border-radius:50%;
+  background:#273f9a; box-shadow:0 .2em .1em #2645ca;
+}
+.icon-tag .base::after {
+  inset:2.6em .8em auto; height:.5em; background:#fff; border-radius:.4em;
+  box-shadow:0 .9em 0 #d5e6ff;
+}
+
+/* 删除 */
+.icon-trash .base {
+  left:1.2em; top:1.7em; width:4em; height:4.3em; background:var(--red);
+  border-radius:.5em .5em 1.2em 1.2em; box-shadow:var(--puff);
+  transform:perspective(6em) rotateX(-8deg);
+}
+.icon-trash .base::after {
+  left:1.2em; top:1em; width:.5em; height:2.3em; border-radius:.5em; background:#ffeade;
+  box-shadow:1.1em 0 #ffeade;
+}
+.icon-trash .detail {
+  left:2.1em; top:.4em; width:2.2em; height:1.4em; border:.5em solid #ee5234; border-radius:.7em;
+  box-shadow:inset 0 .2em .2em #93231d44;
+}
+.icon-trash .accent {
+  left:.6em; top:1.1em; width:5.2em; height:1.1em; background:var(--red); border-radius:.8em;
+  box-shadow:var(--puff);
+}
+
+/* 图钉 */
+.icon-pin .base { inset:0; transform:rotate(37deg); }
+.icon-pin .base::before {
+  left:2.8em; top:3.4em; width:.8em; height:3em; clip-path:polygon(0 0,100% 0,52% 100%);
+  background:linear-gradient(90deg,#6483ba,#e9f6ff 34%,#5574b3 78%);
+}
+.icon-pin .base::after {
+  left:2em; top:1em; width:2.4em; height:2.4em;
+  background:linear-gradient(90deg,#ef4935,#ff9975 31%,#fd6141 62%,#bb2b18);
+}
+.icon-pin .detail { inset:0; transform:rotate(37deg); }
+.icon-pin .detail::before, .icon-pin .detail::after { background:var(--red); box-shadow:var(--puff); }
+.icon-pin .detail::before { left:1.3em; top:.2em; width:3.8em; height:1.4em; border-radius:1.2em; }
+.icon-pin .detail::after { left:.8em; top:2.6em; width:4.8em; height:1.6em; border-radius:2.4em 2.4em .8em .8em; }
+
+/* 双滑杆 */
+.icon-filter .base, .icon-filter .detail {
+  left:.4em; width:5.6em; height:1em; border-radius:.8em; background:var(--blue);
+  box-shadow:var(--shade);
+}
+.icon-filter .base { top:1.4em; }
+.icon-filter .detail { top:4em; }
+.icon-filter .base::after, .icon-filter .detail::after {
+  top:-.6em; width:2.2em; height:2.2em; border-radius:50%;
+  box-shadow:var(--shade),0 .2em .4em #0e308377;
+}
+.icon-filter .base::after { left:.8em; background:var(--gold); }
+.icon-filter .detail::after { right:.7em; background:var(--ice); }
+
+/* 日历 */
+.icon-calendar .base {
+  left:.5em; top:1.1em; width:5.4em; height:4.7em; border-radius:1.1em; background:var(--ice);
+  box-shadow:var(--shade);
+}
+.icon-calendar .detail {
+  left:.5em; top:.9em; width:5.4em; height:1.7em; border-radius:1em 1em .3em .3em;
+  background:var(--blue); box-shadow:var(--shade);
+}
+.icon-calendar .detail::before, .icon-calendar .detail::after {
+  width:.7em; height:1.5em; top:-.6em; border-radius:.6em; background:var(--gold);
+  box-shadow:var(--puff);
+}
+.icon-calendar .detail::before { left:1em; }
+.icon-calendar .detail::after { right:1em; }
+.icon-calendar .accent {
+  left:1.6em; top:3.1em; width:.8em; height:.8em; background:#547ffa; border-radius:.3em;
+  box-shadow:1.2em 0 #547ffa,2.4em 0 #ff734f,0 1.1em #547ffa,1.2em 1.1em #547ffa,2.4em 1.1em #547ffa;
+}
+
+/* 骰子 */
+.icon-dice .base {
+  left:.8em; top:.5em; width:4.8em; height:4.9em; border-radius:1.3em; background:var(--ice);
+  box-shadow:inset .2em .2em .4em #fff,inset -.2em -.3em .4em #7f90be40,0 .6em #93a9d3;
+  transform:rotate(14deg);
+}
+.icon-dice .base::before, .icon-dice .base::after {
+  width:1.1em; height:1.1em; background:var(--red); border-radius:50%;
+  box-shadow:inset 0 .1em .2em #8e1919,0 .1em .1em white,2em 0 #ed502e,0 2em #ed502e,2em 2em #ed502e;
+}
+.icon-dice .base::before { left:.8em; top:.8em; }
+.icon-dice .base::after { left:1.8em; top:1.8em; box-shadow:inset 0 .1em .2em #8e1919,0 .1em .1em white; }
+
+/* 转盘 */
+.icon-wheel .base {
+  left:.4em; top:.5em; width:5.6em; height:5.6em; border-radius:50%; background:var(--blue);
+  box-shadow:var(--shade);
+}
+.icon-wheel .base::before {
+  inset:.6em; border-radius:50%;
+  background:repeating-conic-gradient(from -22.5deg,#ff7653 0 45deg,#fff8ea 45deg 90deg,#5fc8ff 90deg 135deg,#ffd75a 135deg 180deg);
+  box-shadow:inset 0 .1em .4em #1930928f;
+}
+.icon-wheel .base::after { inset:2em; border-radius:50%; background:var(--gold); box-shadow:var(--puff); }
+.icon-wheel .detail {
+  left:2.4em; top:0; width:1.6em; height:2em; border-radius:60% 60% 50% 50%; background:var(--red);
+  box-shadow:var(--puff); clip-path:polygon(0 0,100% 0,100% 40%,50% 100%,0 40%);
+}
+
+.icon-cancel::before { inset:.3em; background:var(--red); border-radius:50%; box-shadow:var(--shade); }
+.icon-cancel .base, .icon-cancel .detail {
+  left:1.3em; top:2.8em; height:.8em; width:3.8em; background:var(--ice); border-radius:.5em;
+  transform:rotate(45deg); box-shadow:0 .1em .1em #8c2e23aa;
+}
+.icon-cancel .detail { transform:rotate(-45deg); }
+
+.icon-expand .base, .icon-expand .detail {
+  inset:.3em; background:var(--blue);
+  clip-path:polygon(15% 1%,90% 1%,99% 10%,99% 86%,88% 96%,76% 87%,76% 42%,19% 99%,2% 82%,60% 24%,18% 24%,8% 13%);
+  border-radius:.7em; width:2.9em; height:2.9em;
+}
+.icon-expand .base { left:3.2em; }
+.icon-expand .detail { top:3.2em; transform:rotate(180deg); }
+.icon-expand { filter:drop-shadow(0 .3em .1em #2239a9); }
+
+.icon-checklist::before, .icon-photo::before {
+  inset:.4em .9em .5em; background:var(--blue); border-radius:1em; box-shadow:var(--shade);
+}
+.icon-checklist::after { inset:1.1em 1.5em 1.2em; border-radius:.5em; background:var(--ice); }
+.icon-checklist .base {
+  z-index:2; inset:.2em 2.2em 5em; border-radius:.6em; background:var(--gold);
+  box-shadow:var(--shade);
+}
+.icon-checklist .detail {
+  z-index:2; width:2.5em; height:1.4em; border:solid #1cba98; border-width:0 0 .7em .7em;
+  transform:rotate(-45deg); left:2em; top:2.2em; border-radius:.2em;
+}
+
+.icon-photo::before { inset:.8em .6em .9em .3em; }
+.icon-photo .base {
+  left:.9em; top:2.1em; width:3.8em; height:2.5em; background:var(--ice);
+  clip-path:polygon(0 85%,27% 42%,45% 68%,73% 15%,100% 68%,100% 100%,0 100%);
+}
+.icon-photo .detail { width:1em; height:1em; border-radius:100%; background:var(--gold); top:1.6em; left:1.3em; }
+.icon-photo .accent { inset:3.4em 0 0 3.4em; border-radius:50%; box-shadow:var(--shade); background:var(--red); }
+.icon-photo .accent::before, .icon-photo .accent::after {
+  left:.6em; top:1.3em; width:1.8em; height:.4em; border-radius:.4em; background:white;
+}
+.icon-photo .accent::after { transform:rotate(90deg); }
+
+.icon-eye::before, .icon-hide::before {
+  inset:.7em; background:var(--blue); transform:rotate(45deg); border-radius:90% 14% 90% 14%;
+  box-shadow:var(--shade);
+}
+.icon-eye .base, .icon-hide .base { inset:1.5em; border-radius:50%; background:var(--ice); box-shadow:var(--shade); }
+.icon-eye .base::before, .icon-hide .base::before {
+  inset:.6em; border-radius:50%;
+  background:radial-gradient(circle at 33% 26%,#fff 10%,#5e9aff 18%,#152978 62%);
+}
+
+.icon-hide::after {
+  height:.9em; width:6.8em; left:-.2em; top:2.8em; transform:rotate(45deg); background:var(--red);
+  border:.1em solid #fff8; box-shadow:var(--shade); border-radius:1em;
+}
+
+.icon-export .base { inset:3.4em .3em .5em; border-radius:.8em; background:var(--blue); box-shadow:var(--shade); }
+.icon-export .base::before { inset:-.1em 1em 1em; background:#d5ebff; border-radius:0 0 .5em .5em; }
+.icon-export .detail {
+  inset:.3em 1.2em 2.1em; background:var(--green);
+  clip-path:polygon(50% 0,100% 46%,91% 56%,64% 56%,64% 100%,36% 100%,36% 56%,9% 56%,0 46%);
+}
+.icon-export { filter:drop-shadow(0 .3em .2em #18387644); }
+
+.icon-deck .base, .icon-deck .detail {
+  inset:.8em 1.7em .6em .6em; background:var(--red); border-radius:.8em; transform:rotate(-12deg);
+  box-shadow:var(--shade);
+}
+.icon-deck .detail { inset:.7em .8em .6em 1.6em; background:var(--ice); transform:rotate(12deg); }
+.icon-deck .detail::before { inset:1.6em 1.2em; background:var(--red); border-radius:.3em; transform:rotate(32deg); }
+
+.icon-cup::before {
+  inset:.3em .7em 1.1em; background:var(--blue); clip-path:polygon(18% 0,82% 0,99% 100%,1% 100%);
+  border-radius:1.9em 1.9em .2em .2em;
+}
+.icon-cup::after { inset:4.7em .3em .5em; background:var(--gold); border-radius:1em; box-shadow:var(--shade); }
+.icon-cup .base {
+  inset:1em 3.7em 2.2em 1.7em; border-radius:50%; background:linear-gradient(#ffffff88,#ffffff11);
+  transform:rotate(8deg);
+}
+
+.icon-tiles .base, .icon-tiles .detail, .icon-tiles .edge, .icon-tiles .accent {
+  width:2.5em; height:2.5em; border-radius:.8em; background:var(--blue); box-shadow:var(--shade);
+  left:.4em; top:.4em;
+}
+.icon-tiles .detail { left:3.5em; background:var(--gold); transform:rotate(12deg); }
+.icon-tiles .accent { top:3.5em; }
+.icon-tiles .edge { top:3.5em; left:3.5em; }
+
+.icon-plus::after { transform:rotate(90deg); }
+.icon-plus::before, .icon-plus::after { inset:2.4em .6em; border-radius:.8em; background:var(--blue); }
+.icon-plus { filter:drop-shadow(0 .3em .1em #2740ac); }
+
+.icon-play-white::before {
+  inset:.7em 1em .7em 1.4em; width:auto; height:auto;
+  clip-path:polygon(0 8%,3% 2%,11% 1%,95% 44%,99% 50%,96% 56%,12% 99%,3% 98%,0 92%);
+  background:var(--ice);
+}
+.icon-play-white { filter:drop-shadow(0 .4em .1em #1747bf); }
+
+/* 转发沿用播放器的弧形箭头。 */
+.icon-share { filter:drop-shadow(0 .35em .2em #138e8470); }
+.icon-share::before {
+  left:3%; top:30%; width:56%; height:32%; border-radius:100% 0 0 0;
+  border-top:2.18em solid #2ec9ad; box-shadow:inset 0 .35em #119e94;
+}
+.icon-share::after {
+  left:48%; top:5%; width:52%; height:83%;
+  background:linear-gradient(155deg,#89f1d1,#30ceb0 43%,#0c9e90 86%);
+  clip-path:polygon(0 6%,6% 1%,13% 1%,96% 44%,100% 50%,96% 56%,13% 99%,6% 99%,0 94%);
+}
+.tone-share-white .icon-share::before { border-top-color:#f8fcff; box-shadow:inset 0 .35em #afceff; }
+.tone-share-white .icon-share::after { background:linear-gradient(145deg,#fff 38%,#aacaff); }
+
+/* 人情簿单人联系人及退出提示。 */
+.icon-user .base {
+  left:.7em; top:3.3em; width:5em; height:2.5em; border-radius:3em 3em 1.3em 1.3em;
+  background:var(--blue); box-shadow:var(--shade);
+}
+.icon-user .detail {
+  left:1.7em; top:.3em; width:3em; height:3em; border-radius:50%; background:var(--blue); box-shadow:var(--shade);
+}
+.icon-leave { border-radius:50%; background:#fff0eb; filter:none; }
+.icon-leave::before {
+  inset:1.5em 3.1em 1.5em 1.4em; border-radius:.4em; background:var(--red);
+  box-shadow:var(--shade); transform:skewY(-9deg);
+}
+.icon-leave::after {
+  top:2.2em; left:3em; width:2.5em; height:2em; background:var(--red);
+  clip-path:polygon(0 32%,50% 32%,50% 0,62% 0,100% 50%,62% 100%,50% 100%,50% 68%,0 68%);
+}
+
+/* 媒体控制区已有渐变底座，仅替换中间的符号。 */
+.icon-pause-white::before,.icon-pause-white::after {
+  width:1.65em; height:5em; left:1em; top:.7em; border-radius:.65em; background:var(--ice);
+  box-shadow:var(--shade);
+}
+.icon-pause-white::after { left:3.75em; }
+.tone-play-blue .icon-play-white,.tone-pause-blue .icon-pause-white {
+  --ice:var(--blue); filter:drop-shadow(0 .22em .1em #2948be);
+}
+.icon-forward::before,.icon-forward::after {
+  top:1em; left:.25em; width:2.9em; height:4.4em; background:var(--blue);
+  clip-path:polygon(0 10%,4% 3%,12% 1%,22% 4%,96% 45%,99% 50%,96% 56%,22% 96%,12% 99%,4% 97%,0 90%);
+}
+.icon-forward::after { left:3.25em; }
+.icon-forward { filter:drop-shadow(0 .24em .1em #2847ba); }
+.tone-backward .icon-forward { transform:scaleX(-1); }

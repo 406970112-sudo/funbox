@@ -1,0 +1,9 @@
+<template name="junqi-art">
+  <view class="jq-art" aria-hidden="true">
+    <view class="jq-shadow" />
+    <view class="jq-tile jq-tile-blue"><view>司令</view></view>
+    <view class="jq-tile jq-tile-red"><view>军旗</view></view>
+    <view class="jq-star jq-star-top">★</view>
+    <view class="jq-star jq-star-low">✦</view>
+  </view>
+</template>

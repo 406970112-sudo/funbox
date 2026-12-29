@@ -36,12 +36,17 @@ async function download(url, type) {
 
 async function verifyMedia(group, base = ASSET_BASE_URL) {
   const keys = group === "listening" ? ["illustrations/listening-entry.png"]
+    : group === "junqi" ? [
+      "xiangqi/cup.png", "xiangqi/capture.mp3", "xiangqi/check.mp3", "share/share-tools.jpg",
+      "icons/scan-clay.png", "icons/keyboard-clay.png", "three-card/chat-pop.mp3",
+      ...Object.keys(seed).filter(key => key.startsWith("table-props/")),
+    ]
     : Object.keys(seed).filter(key => group === "all" || key.split("/")[0] === group);
   if (!keys.length) throw new Error("Unknown media group: " + group);
-  if (group === "gomoku" || group === "xiangqi") {
+  if (["gomoku", "xiangqi", "junqi"].includes(group)) {
     keys.push(...systemAvatarIds().map(id => "avatars/" + id + ".jpg"));
   }
-  if (group === "xiangqi") {
+  if (group === "xiangqi" || group === "junqi") {
     keys.push("gomoku/maple.jpg", ...Object.keys(seed).filter(key => /^gomoku\/.+\.mp3$/.test(key)));
   }
   if (group === "sichuan") {

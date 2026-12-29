@@ -4,7 +4,7 @@
       <text>房间名称</text>
       <view class="create-value">
         <text class="create-text {{name ? '' : 'create-placeholder'}}">{{name || placeholder || '输入房间名'}}</text>
-        <view class="create-pen" aria-hidden="true" />
+        <fb-icon name="edit" size="28rpx" aria-hidden="true" />
       </view>
     </button>
     <button class="create-row" disabled="{{disabled}}" data-field="{{battle ? 'name' : 'hostNickname'}}" bindtap="beginInlineEdit" hover-class="motion-pressed" aria-label="房主昵称，{{nickname || '点按填写'}}">
@@ -16,12 +16,12 @@
           <image wx:if="{{avatarUrl}}" class="create-face" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
         </view>
         <text class="create-text {{nickname ? '' : 'create-placeholder'}}">{{nickname || nameHint || '输入本局使用的昵称'}}</text>
-        <view class="create-pen" aria-hidden="true" />
+        <fb-icon name="edit" size="28rpx" aria-hidden="true" />
       </view>
     </button>
     <button class="create-row" disabled="{{disabled}}" data-field="{{battle ? 'password' : 'roomPassword'}}" bindtap="beginInlineEdit" hover-class="motion-pressed">
       <text>房间密码</text>
-      <view class="create-value"><text class="create-password">{{password}}</text><view class="create-pen" aria-hidden="true" /></view>
+      <view class="create-value"><text class="create-password">{{password}}</text><fb-icon name="edit" size="28rpx" aria-hidden="true" /></view>
     </button>
   </view>
 </template>
@@ -36,7 +36,7 @@
 <template name="room-rule-field">
   <button class="create-row create-rule" data-field="{{field}}" bindtap="beginInlineEdit" disabled="{{disabled}}" hover-class="motion-pressed">
     <text>{{label}}</text>
-    <view class="create-value"><text>{{prefix}}{{value}} {{unit}}</text><view class="create-pen" aria-hidden="true" /></view>
+    <view class="create-value"><text>{{prefix}}{{value}} {{unit}}</text><fb-icon name="edit" size="28rpx" aria-hidden="true" /></view>
   </button>
 </template>
 

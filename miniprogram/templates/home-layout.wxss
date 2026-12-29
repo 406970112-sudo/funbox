@@ -54,16 +54,16 @@
   color: #1844bc;
   text-shadow: 0 .036em #102c87, 0 .055em .054em rgba(71,50,22,.25);
 }
+/* 品牌图的圆角背景铺满原图，给图片和加载占位留相同的边距。 */
+.home-art--website { box-sizing: border-box; padding: .06em; }
 .home-art-mark, .home-box {
   position: relative;
-  width: 1em;
-  height: 1em;
+  width: 100%;
+  height: 100%;
   border-radius: 26%;
   background: linear-gradient(145deg,#467dff,#1b44c0);
 }
 .home-art-mark {
-  width: 100%;
-  height: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -106,7 +106,7 @@
 .layout-active .layout-meta, .layout-selected { color: #2450db; }
 .layout-tick { flex: none; position: relative; width: 32rpx; height: 32rpx; border-radius: 50%; background: #2d5bff; }
 .layout-tick::after { content: ""; position: absolute; left: 8rpx; top: 8rpx; width: 14rpx; height: 8rpx; border-left: 3rpx solid #fff; border-bottom: 3rpx solid #fff; transform: rotate(-45deg); }
-.layout-edit { width: 7rpx; height: 23rpx; transform: rotate(43deg); border-radius: 4rpx; margin: 6rpx 10rpx; background: #8b9ab1; }
+.layout-edit { display: flex; flex: none; }
 .layout-tab { padding-bottom: 10rpx; border-bottom: 5rpx solid transparent; color: #627087; }
 .layout-tab.layout-selected { border-color: #2d5bff; color: #2450db; }
 .layout-remove { color: #a1462e; font-size: 24rpx; font-weight: 600; padding-bottom: 10rpx; }

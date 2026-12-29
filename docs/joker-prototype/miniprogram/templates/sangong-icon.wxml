@@ -1,0 +1,8 @@
+<template name="sangong-icon">
+  <view class="sg-mark {{size || 'sg-square'}}" aria-hidden="true">
+    <view class="sg-paper sg-paper-l"><text class="sg-mark-rank">3</text><text class="sg-suit">♥</text></view>
+    <view class="sg-paper sg-paper-m"><text class="sg-mark-rank">3</text><text class="sg-suit">♠</text></view>
+    <view class="sg-paper sg-paper-r"><text class="sg-mark-rank">3</text><text class="sg-suit">♦</text></view>
+    <fb-asset class="sg-mark-pot" src="three-card/pot.png" mode="aspectFit" fallback="" />
+  </view>
+</template>

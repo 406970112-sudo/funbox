@@ -8,7 +8,7 @@
     <view class="admin-page-head">
       <text wx:if="{{tpl.sections.current.pageTitle !== '批量给分'}}" class="admin-heading">{{tpl.sections.current.pageTitle}}</text>
       <view class="admin-link history" role="button" hover-class="fb-tap-btn" bindtap="openRecords">
-        <view class="clock"></view>发放记录<view class="admin-chevron admin-chevron--primary"></view>
+        <fb-icon name="clock" size="32rpx" aria-hidden="true" />发放记录<view class="admin-chevron admin-chevron--primary"></view>
       </view>
     </view>
     <view class="admin-stack">

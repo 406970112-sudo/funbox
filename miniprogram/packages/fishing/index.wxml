@@ -86,7 +86,7 @@
             <view class="mix-head row">
               <view class="grow"><view class="title">{{song.title}}</view><view class="mini">{{song.instruments}} · {{song.ambient}}</view></view>
               <button class="power" data-go="power" bindtap="act" aria-label="{{playing?'静音':'播放音乐和环境声'}}">
-                <view class="{{playing?'pause-bars':'play-mark'}}" aria-hidden="true"/>
+                <fb-icon name="{{playing ? 'pause-white' : 'play-white'}}" size="44rpx" />
               </button>
             </view>
             <view class="grid three stations">

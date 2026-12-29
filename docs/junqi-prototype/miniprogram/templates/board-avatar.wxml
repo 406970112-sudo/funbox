@@ -1,0 +1,4 @@
+<template name="board-avatar">
+  <image wx:if="{{player.image}}" class="face" src="{{player.image}}" mode="aspectFill" data-index="{{i}}" binderror="avatarError" />
+  <fb-asset wx:else class="face" src="{{player.fallback}}" fallback="{{player.backupKey}}" mode="aspectFill"><view class="face-initial">{{player.initial || '友'}}</view></fb-asset>
+</template>

@@ -891,34 +891,10 @@
 .join-preview { padding: 28rpx 4rpx 0; }
 .preview-welcome { text-align: center; }
 .preview-invite-icon {
-  position: relative;
-  width: 110rpx;
-  height: 110rpx;
-  margin: 0 auto 22rpx;
-  border-radius: 50%;
-  background: #e8f0ff;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 22rpx;
 }
-.preview-invite-icon > view {
-  position: absolute;
-  top: 53rpx;
-  left: 26rpx;
-  width: 34rpx;
-  height: 25rpx;
-  border-radius: 16rpx 16rpx 8rpx 8rpx;
-  background: #2d5bff;
-}
-.preview-invite-icon > view::before {
-  content: "";
-  position: absolute;
-  top: -26rpx;
-  left: 6rpx;
-  width: 22rpx;
-  height: 22rpx;
-  border-radius: 50%;
-  background: inherit;
-}
-.preview-invite-icon > view:last-child { top: 56rpx; left: 61rpx; width: 25rpx; height: 22rpx; background: #7298ff; }
-.preview-invite-icon > view:last-child::before { top: -22rpx; left: 3rpx; width: 18rpx; height: 18rpx; }
 .preview-kicker { color: #7b879c; font-size: 25rpx; }
 .preview-headline { display: block; margin-top: 16rpx; font-size: 43rpx; font-weight: 800; letter-spacing: -1rpx; }
 .preview-room-card { margin-top: 38rpx; padding: 28rpx 24rpx 24rpx; border-radius: 30rpx; background: #fff; }
@@ -1574,7 +1550,8 @@
 }
 
 .handover-history-icon {
-  color: #2d5bff;
+  display: flex;
+  align-items: center;
 }
 
 .handover-status-card {

@@ -1,0 +1,32 @@
+/* 入口图标按容器的字号等比缩放，无需等待网络。 */
+.jq-mark { position: relative; width: 1em; height: 1em; pointer-events: none; }
+.jq-mark-tile {
+  position: absolute;
+  display: flex; align-items: center; justify-content: center;
+  width: .76em; height: .45em;
+  box-sizing: border-box; border: .018em solid #fff0c2; border-radius: .088em;
+  box-shadow: inset .018em .032em .018em rgba(255,255,255,.46),
+    inset -.018em -.03em .014em rgba(45,17,17,.19),
+    0 .049em 0 var(--jq-edge), 0 .07em 0 var(--jq-bevel),
+    .012em .09em .06em rgba(49,23,22,.26);
+}
+.jq-mark-tile::after {
+  content: ""; position: absolute; left: 5%; top: 10%; width: 90%; height: 80%;
+  border: .012em solid rgba(255,244,203,.6); box-sizing: border-box; border-radius: .045em;
+}
+.jq-mark-blue {
+  left: .065em; top: .085em; transform: rotate(-10deg);
+  --jq-edge: #2b598a; --jq-bevel: #173259;
+  background: linear-gradient(145deg, #74b7f6 2%, #327aca 44%, #1f4e9c 100%);
+}
+.jq-mark-red {
+  left: .165em; top: .395em; transform: rotate(9deg);
+  --jq-edge: #ce5d28; --jq-bevel: #8b2918;
+  background: linear-gradient(145deg, #ff8f62 2%, #eb4d39 40%, #bc241c 100%);
+}
+.jq-mark-print, .jq-mark-star {
+  display: block; line-height: 1; color: #fff3bc; font-size: .27em; font-weight: 900;
+  letter-spacing: .04em; text-shadow: 0 .055em .02em #791916;
+}
+.jq-mark-star { color: #ffe08c; font-size: .31em; text-shadow: 0 .055em .02em #14336d; }
+.recent-icon .jq-mark-print { font-size: .286em; }

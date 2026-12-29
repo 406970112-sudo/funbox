@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ func TestGomokuHTTPFeatureAndInvites(t *testing.T) {
 	for _, tc := range []struct {
 		game, scene string
 		black       float64
-	}{{"gomoku", "gmh_", 1}, {"xiangqi", "xqh_", 0}} {
+	}{{"gomoku", "gmh_", 1}, {"xiangqi", "xqh_", 0}, {"junqi", "jqh_", 0}} {
 		t.Run(tc.game, func(t *testing.T) {
 			server, auth := battleTestServer(t)
 			post := func(placement, key string, c score.GomokuCommand, status int) map[string]any {
@@ -38,17 +39,24 @@ func TestGomokuHTTPFeatureAndInvites(t *testing.T) {
 					t.Fatalf("%s %d want %d: %v", c.Action, res.StatusCode, status, v)
 				}
 				for k := range v {
-					if strings.EqualFold(k, "actors") || strings.EqualFold(k, "password") || strings.EqualFold(k, "hash") {
+					if strings.EqualFold(k, "actors") || strings.EqualFold(k, "password") || strings.EqualFold(k, "hash") || strings.EqualFold(k, "armies") {
 						t.Fatal(k)
 					}
 				}
 				return v
 			}
 			guest := score.GomokuCommand{Action: "guest"}
+			if tc.game == "junqi" {
+				post("home", "", guest, 403)
+				enableTestJunqi(t, auth.MiniAdmin())
+			}
 			post("profile", "", guest, 403)
 			a := post("home", "", guest, 200)["key"].(string)
 			b := post("recent", "", guest, 200)["key"].(string)
 			create := score.GomokuCommand{Action: "create", Title: "对弈", Password: "1234", Name: "棋手", RequestID: "create", First: "guest"}
+			if tc.game == "junqi" {
+				create.Variant = "dark"
+			}
 			post("home", "", create, 401)
 			host := post("home", a, create, 200)
 			code := host["code"].(string)
@@ -103,19 +111,41 @@ func TestGomokuHTTPFeatureAndInvites(t *testing.T) {
 			settings.Audience = "all"
 			set(settings)
 			post("discover", b, join, 403)
-			post("home", a, score.GomokuCommand{Action: "draw", Code: code, Version: 3}, 200)
-			result := post("discover", b, score.GomokuCommand{Action: "respond", Code: code, Yes: true, Version: 4}, 200)
+			version := sync.Version
+			if tc.game == "junqi" {
+				// Both seats can finish an existing deployment after entry closes.
+				// Guest plays red. Blue's 30 cells arrive rotated by 180 degrees.
+				for side, key := range []string{b, a} {
+					v := post("home", key, score.GomokuCommand{Action: "sync", Code: code}, 200)
+					start := v["junqi"].(map[string]any)["start"].([]any)
+					names := make([]string, 30)
+					for i := range names {
+						at := 30 + i
+						if side == 1 {
+							at = 59 - at
+						}
+						names[i] = strings.TrimPrefix(start[at].(string), []string{"r", "b"}[side])
+						if len(start[59-at].(string)) > 1 {
+							t.Fatal("opponent army exposed")
+						}
+					}
+					post("home", key, score.GomokuCommand{Action: "deploy", Code: code, Version: sync.Version, Formation: names}, 200)
+					version++
+				}
+			}
+			post("home", a, score.GomokuCommand{Action: "draw", Code: code, Version: version}, 200)
+			result := post("discover", b, score.GomokuCommand{Action: "respond", Code: code, Yes: true, Version: version + 1}, 200)
 			if result["phase"] != "result" || post("home", a, sync, 200)["phase"] != "result" {
 				t.Fatal("entry closure blocked a draw or the result")
 			}
-			again := score.GomokuCommand{Action: "rematch", Code: code, Version: 5}
+			again := score.GomokuCommand{Action: "rematch", Code: code, Version: version + 2}
 			post("home", a, again, 403)
 			settings.Enabled = true
 			set(settings)
 			post("discover", a, again, 200)
 			settings.Enabled = false
 			set(settings)
-			respond := score.GomokuCommand{Action: "respond", Code: code, Yes: true, Version: 6}
+			respond := score.GomokuCommand{Action: "respond", Code: code, Yes: true, Version: version + 3}
 			if got := post("discover", b, respond, 403); got["error"] != "mini_feature_restricted" {
 				t.Fatal("declined rematch reported a lost seat", got)
 			}
@@ -123,7 +153,7 @@ func TestGomokuHTTPFeatureAndInvites(t *testing.T) {
 			settings.VisiblePlacements = []string{"home"}
 			set(settings)
 			post("home", b, respond, 403)
-			post("discover", b, score.GomokuCommand{Action: "leave", Code: code, Version: 6}, 200)
+			post("discover", b, score.GomokuCommand{Action: "leave", Code: code, Version: version + 3}, 200)
 		})
 	}
 }
@@ -134,6 +164,20 @@ func TestGomokuAdminPublicationAndAccess(t *testing.T) {
 
 func TestXiangqiAdminPublicationAndAccess(t *testing.T) {
 	testBoardGameAdmin(t, "xiangqi", "中国象棋")
+}
+
+func enableTestJunqi(t *testing.T, admin *miniadmin.Store) {
+	t.Helper()
+	_, err := admin.UpdateFeature(context.Background(), "junqi", "owner", 0, miniadmin.FeatureSettings{
+		Enabled: true, Audience: "all", VisiblePlacements: []string{"home", "discover", "recent"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestJunqiAdminPublicationAndAccess(t *testing.T) {
+	testBoardGameAdmin(t, "junqi", "军棋对战")
 }
 
 func testBoardGameAdmin(t *testing.T, game, title string) {
@@ -160,6 +204,21 @@ func testBoardGameAdmin(t *testing.T, game, title string) {
 	if !found {
 		t.Fatal("missing managed entry", game)
 	}
+	rev := 0
+	if game == "junqi" {
+		page = "/miniprogram/page-entry/" + key + "?contract=3&placement="
+		for _, placement := range []string{"home", "discover", "recent"} {
+			if v := call("GET", page+placement, "", "", 403); v["spec"] != nil || v["error"] != "mini_feature_restricted" {
+				t.Fatal("disabled template exposed", v)
+			}
+		}
+		call("PUT", feature, `{"enabled":true,"maintenance":false,"audience":"all","visiblePlacements":["home","discover"],"revision":0}`, f.AdminToken, 200)
+		rev++
+		call("GET", page+"recent", "", "", 403)
+		if v := call("GET", page+"discover", "", "", 200); v["access"] != "visible" {
+			t.Fatal("enabled template missing", v)
+		}
+	}
 	h := requestJSON[miniadmin.TemplateHistory](t, client, "GET", root+"/mini-admin/templates/"+key+"/revisions", "", f.AdminToken, 200)
 	spec := h.Revisions[0].Spec
 	spec.Blocks[0]["title"] = "周末棋局"
@@ -173,15 +232,15 @@ func testBoardGameAdmin(t *testing.T, game, title string) {
 	if updated.Revision != 2 || updated.Spec.Blocks[0]["title"] != "周末棋局" {
 		t.Fatal("published text not returned")
 	}
-	limit := `{"enabled":true,"maintenance":false,"audience":"vip","visiblePlacements":["recent"],"revision":0}`
+	limit := fmt.Sprintf(`{"enabled":true,"maintenance":false,"audience":"vip","visiblePlacements":["recent"],"revision":%d}`, rev)
 	call("PUT", feature, limit, f.MemberToken, 403)
 	call("PUT", feature, limit, f.AdminToken, 200)
 	call("GET", page+"recent", "", "", 403)
 	call("GET", page+"discover", "", f.VIPToken, 403)
 	call("GET", page+"recent", "", f.VIPToken, 200)
-	call("PUT", feature, `{"enabled":true,"maintenance":true,"audience":"all","visiblePlacements":["home"],"revision":1}`, f.AdminToken, 200)
+	call("PUT", feature, fmt.Sprintf(`{"enabled":true,"maintenance":true,"audience":"all","visiblePlacements":["home"],"revision":%d}`, rev+1), f.AdminToken, 200)
 	call("GET", page+"home", "", "", 503)
-	call("PUT", feature, `{"enabled":false,"maintenance":false,"audience":"all","visiblePlacements":["home"],"revision":2}`, f.AdminToken, 200)
+	call("PUT", feature, fmt.Sprintf(`{"enabled":false,"maintenance":false,"audience":"all","visiblePlacements":["home"],"revision":%d}`, rev+2), f.AdminToken, 200)
 	call("GET", page+"home", "", f.VIPToken, 403)
 }
 
@@ -216,8 +275,8 @@ func TestGomokuHistoryHTTP(t *testing.T) {
 	const profile = "placement=profile"
 	get("", profile, 401)
 	get(a, "placement=home", 403)
-	get(b, profile+"&limit=205", 200)
-	get(b, profile+"&limit=206", 400)
+	get(b, profile+"&limit=320", 200)
+	get(b, profile+"&limit=321", 400)
 	get(b, profile+"&from=invalid", 400)
 	data := get(b, profile+"&limit=5&offset=0", 200)
 	match := data["matches"].([]any)[0].(map[string]any)

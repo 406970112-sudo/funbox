@@ -1,0 +1,195 @@
+/* The entry form, lobby, toolbar, chat, voice, avatar and sheets use the same
+   native styles as the three-card page. Only the table geometry is game specific. */
+@import "../table/index.wxss";
+.holdem {font-variant-numeric:tabular-nums}
+/* 大图直接绘制牌面，避免把主包的 90px 入口图放大。 */
+.h-emblem {flex:none;position:relative;width:1em;height:1em;line-height:1;pointer-events:none}
+.h-entry-emblem {font-size:166rpx;margin:0 10rpx}
+.h-lobby-emblem {font-size:84rpx}
+.h-final-emblem {font-size:198rpx;margin-right:18rpx}
+.h-emblem-card {
+  position:absolute;top:9%;width:49%;height:68%;border-radius:.084em;box-sizing:border-box;
+  color:#162448;background:linear-gradient(146deg,#fff 28%,#fff5ee 85%,#efe3dc);
+  box-shadow:inset 0 0 0 .012em #fff,0 .055em .09em #6b3a2c42,0 .008em .025em #1a26501a;
+  font-family:Arial,sans-serif;font-weight:900;
+}
+.h-emblem-card text {position:absolute;top:6%;left:10%;font-size:.24em}
+.h-emblem-card text+text {top:29%;left:0;width:100%;font-size:.4em;text-align:center}
+.h-emblem-card.h-ace {left:9%;transform:rotate(-16deg);color:#e7392e}
+.h-emblem-card.h-king {right:9%;transform:rotate(15deg)}
+.h-emblem .h-emblem-pot {position:absolute;width:61%;height:43%;top:54%;left:10%;transform:none;filter:drop-shadow(0 .03em .025em #532c3840)}
+.h-chip-stack view {
+  position:absolute;left:30%;top:3%;width:45%;height:45%;border-radius:50%;
+  background:radial-gradient(ellipse,#ff7d57 47%,transparent 50%),repeating-conic-gradient(#ee4932 0 32deg,#fff1dc 32deg 60deg);
+  box-shadow:0 .05em #b22b15,0 .09em #f66544,0 .14em #a5230f;
+}
+.h-chip-stack view:nth-child(2) {top:39%;left:2%;filter:hue-rotate(212deg)}
+.h-chip-stack view:last-child {top:42%;left:60%;transform:rotate(45deg);box-shadow:0 .05em #b22b15}
+.h-final-title .heading {font-size:40rpx;padding:0}
+.h-final-hero {padding:20rpx 18rpx 20rpx 38rpx;background:linear-gradient(115deg,#fff2dd,#ffdfbc 68%,#ffd09e)}
+.h-final-hero .h-player-name {font-size:29rpx;font-weight:650}
+.h-final-net {display:flex;align-items:baseline;gap:16rpx;margin:8rpx 0;font-size:34rpx;font-weight:760;line-height:1.18}
+.h-final-net text {font-size:62rpx;font-weight:850;overflow-wrap:anywhere;min-width:0}
+.h-personal {font-size:25rpx}
+.h-rankings>.row {margin-bottom:16rpx}
+.holdem.mode-final>.warning {margin:0}
+.h-entry-links {display:flex;justify-content:flex-end;gap:30rpx;align-items:center;margin:-8rpx 6rpx 14rpx}
+.h-entry-links button {color:#3858a4;font-size:25rpx;min-height:66rpx;font-weight:620}
+.holdem .create-choices {display:flex;gap:12rpx}
+.holdem .create-choice {flex:1;min-width:0}
+.holdem .table-bar {font-size:24rpx;padding-left:18rpx;margin:12rpx 16rpx 4rpx}
+.holdem .bar-scores>view {min-width:108rpx}
+.holdem .bar-prices {font-size:23rpx}
+.holdem .bar-prices text {font-size:25rpx}
+.holdem .bar-online.h-off {background:#e2a345;box-shadow:0 0 0 4rpx #fff2d9}
+.holdem .bar-prices .h-capped,.holdem .h-capped text {color:#b75a0b}
+/* 聊天和语音的全屏遮罩要覆盖同级的底部操作栏。 */
+.h-board {--public:min(14.8vw,7.7vh);--hero:min(11.8vw,6.7vh);--photo:min(13vw,7vh);--hole-width:min(20vw,11vh)}
+.h-board::before {content:"";position:absolute;inset:4% 3% 2%;border-radius:45vw;background:radial-gradient(ellipse at center,#4c97f9,#1e5ab8);border:14rpx solid #f7fbff;box-shadow:0 6px 12px #254a921d}
+.h-felt {position:absolute;width:98%;height:99%;left:1%;top:1%;filter:drop-shadow(0 12rpx 15rpx #15439d30)}
+.h-seat {position:absolute;transform:translateX(-50%);width:29%;text-align:center;display:flex;flex-direction:column;align-items:center;line-height:1.2;z-index:3;font-size:min(3.3vw,1.83vh);font-weight:650}
+.h-seat.h-folded {opacity:.63}
+.h-photo {position:relative;flex:none}
+.h-photo.prop-anchor.prop-focus::after {left:-5px;right:auto}
+.holdem .h-photo .avatar {width:var(--photo);height:var(--photo);border-radius:50%;border:4rpx solid white}
+.h-active .h-photo .avatar,.h-win .h-photo .avatar {box-shadow:0 0 0 5rpx #ffbf34,0 0 20rpx #ffcc55}
+.h-speaking::after {content:"";position:absolute;inset:-8rpx;border:5rpx solid #42e3c5;border-radius:50%}
+.h-name,.h-role,.h-state,.h-kind {background:#123475f5;color:white;border-radius:60rpx;padding:4rpx 11rpx;white-space:nowrap}
+.h-role {position:absolute;top:5%;left:79%;font-size:min(2.65vw,1.6vh);padding:3rpx 8rpx;color:#6c3d05;background:#ffe29e;z-index:1}
+.h-name {display:flex;align-items:center;max-width:98%;box-sizing:border-box;gap:5rpx;margin-top:-4rpx;position:relative;line-height:1.25}
+.h-name text,.h-player-name {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.h-name image,.h-flight image {width:1em;height:1em;flex:none}
+.h-holding {display:flex;align-items:center;margin-top:5rpx;gap:5rpx;min-height:3vh}
+.h-backs {display:flex;padding-left:5rpx}
+.h-backs view {width:min(3.7vw,2.15vh);height:min(5vw,2.9vh);border-radius:14%;overflow:hidden;transform:rotate(-10deg);background:#3058bd;border:2rpx solid white}
+.h-backs view+view {margin-left:-7rpx;transform:rotate(10deg)}
+.h-backs image {width:100%;height:100%;display:block}
+.h-state {font-size:min(2.85vw,1.58vh);padding:5rpx 8rpx}
+.h-active .h-state,.h-win .h-state {background:#ffde89;color:#713f00}
+.h-photo .chat-pop {z-index:12}
+.h-board.count-2 .chat-pop {max-width:34vw}
+.h-board.count-3 .pop-right {top:calc(100% + 10px)}
+/* 四人桌两侧头像靠近顶栏，限定上方高度，并给中间座位留出一列。 */
+.h-board.count-4 .pop-slot-1,.h-board.count-4 .pop-slot-3 {
+  bottom:calc(100% + .5vh);max-width:26vw;padding-top:.5vh;padding-bottom:.5vh;font-size:clamp(11px,2vh,14px);line-height:1.2
+}
+.h-board.count-4 .pop-slot-2 {
+  left:calc(100% + 1.5vw);max-width:13vw;flex-direction:column;padding:4px 1vw;font-size:clamp(11px,3vw,13px);line-height:1.2
+}
+.h-pot,.h-community,.h-action-tip,.h-mine {position:absolute;left:50%;transform:translate(-50%,-50%);z-index:2}
+.h-pot {top:32%;display:flex;align-items:center;gap:10rpx;border-radius:50rpx;color:white;background:#103982bb;min-height:6vh;padding:0 26rpx 0 18rpx;overflow:visible;font-size:min(5.4vw,3vh);font-weight:820}
+.h-pot text {color:#cbddff;font-size:.7em}
+.h-pot image {width:min(13vw,7vh);height:min(10vw,5.8vh);margin-left:-5vw}
+.h-community {top:46.5%}
+.h-action-tip {top:58.6%;font-size:min(3.4vw,1.9vh);font-weight:650;color:white;max-width:60vw;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #15479c;line-height:2.1;padding:0 10rpx}
+.h-action-tip text:not(:empty) {color:#ffe498;margin-right:10rpx}
+.h-faces {display:flex;justify-content:center;align-items:center;gap:calc(var(--face)*.105);flex:none}
+.h-card {display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(165deg,#fff,#fbfcff);box-sizing:border-box;width:var(--face);height:calc(var(--face)*1.39);font-family:Arial,sans-serif;font-weight:800;font-size:calc(var(--face)*.47);line-height:1.07;color:#172448;box-shadow:0 4rpx 7rpx #10295f40;border-radius:calc(var(--face)*.13)}
+.h-card text+text {font-size:1.12em;line-height:1.1}
+.h-red {color:#de4233}
+.h-card.h-best {box-shadow:0 0 0 4rpx #ffcf5a,0 5rpx 8rpx #703e1622}
+.h-empty {border:2rpx dashed #ffffff87;background:#164b9b42;box-shadow:inset 0 3rpx 8rpx #163b8e2a}
+.h-public {--face:var(--public)}
+.h-tiny {--face:min(5.6vw,3.1vh)}
+.h-medium {--face:min(13vw,7vh);margin:18rpx auto 6rpx}
+.h-mine {top:81%;overflow:visible;padding-bottom:14rpx}
+/* 保留两张底牌的旋转和居中，牌型标签也要在互动回合提醒上方。 */
+.h-board.prop-turn {--hole-width:min(20vw,11vh,max(38px,calc(20vh - 70px)))}
+.h-board.prop-turn .h-mine {top:min(81%,calc(100% - 72px - var(--hole-width) * .695))}
+@media(max-height:550px) {
+  .h-board.prop-turn .h-action-tip {visibility:hidden}
+}
+.h-own {--face:var(--hole-width);gap:0}
+.h-own .h-card:first-child {transform:rotate(-8deg);transform-origin:right bottom}
+.h-own .h-card+.h-card {transform:rotate(8deg);transform-origin:left bottom;margin-left:calc(var(--face)*-.09)}
+.h-mine.h-folded .h-faces {opacity:.67}
+.h-kind {position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:min(3.45vw,1.95vh);background:#113876;padding:5rpx 24rpx}
+.h-board .voice-guide {--guide-left:calc(4px - var(--voice-inset));width:70px;box-sizing:border-box;padding:5px 0;justify-content:center;font-size:13px;line-height:17px}
+.h-board .guide-gesture {display:none}
+.h-board .guide-target {display:block}
+.h-board .voice-guide.guide-compact {padding:2px 0;font-size:11px;line-height:14px}
+.h-board .chat-danmaku {--hand-left:calc(50vw - var(--hole-width) * 1.14)}
+.h-board .chat-quick-dock {
+  bottom:max(calc(19% + var(--hole-width) * .85 + 10px),calc(var(--chat-key-top) + 50px))
+}
+.holdem .dock {position:relative;flex:none;margin-top:10rpx}
+.h-self {display:flex;align-items:center;gap:16rpx;height:clamp(56px,8.9vh,82px);font-size:28rpx;font-weight:680}
+.h-self .mini {width:min(11vw,6vh);height:min(11vw,6vh)}
+.h-profile,.h-status,.h-metrics {flex:1;min-width:0}
+.h-profile {flex:1.35;display:flex;align-items:center;gap:12rpx}
+.h-profile .h-player-name {display:flex;align-items:baseline;gap:6rpx}
+.h-profile .h-nickname {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.h-profile .tiny {flex:none;white-space:nowrap}
+.is-my-turn .h-profile .mini {border-color:#ffe88f;box-shadow:0 0 0 4rpx #ffdb62,0 4rpx 12rpx #19366522}
+.h-grow {flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
+.h-status,.h-metrics {font-size:26rpx;line-height:1.4;white-space:nowrap;text-align:center}
+.h-metrics {flex:.9}
+.h-metrics view {font-size:22rpx;color:#52678a}
+.holdem .dock .actions {display:flex}
+.holdem .dock .actions button {flex:1.08;min-width:0;white-space:nowrap;padding:0 12rpx}
+.holdem .dock .actions .primary {flex:1.4}
+.h-summary {background:#edf4ff;color:#24416f;border-radius:26rpx;padding:24rpx;margin:12rpx auto 24rpx;font-size:28rpx;line-height:1.58}
+.h-summary .heading {padding-top:0}
+.h-hand-summary {text-align:center;overflow-wrap:anywhere;background:linear-gradient(120deg,#edf4ff,#e2eeff)}
+.h-hand-summary .row {font-size:25rpx;color:#425e89}
+.h-hand-summary .heading {color:#193d8c;padding:6rpx 0 2rpx}
+.h-sheet-tools button {flex:none;min-height:44px}
+.h-sheet-tools .link {font-size:27rpx}
+.holdem .tray {border-top:1rpx solid var(--line);padding-top:22rpx}
+.holdem .tray button {min-height:max(44px,90rpx)}
+.h-settle-note {font-size:25rpx;color:#8e4305;line-height:1.55;padding-bottom:20rpx;text-align:center}
+.h-line,.h-menu,.h-event-head {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:90rpx;line-height:1.45;gap:18rpx;text-align:left;border-bottom:1rpx solid var(--line);font-size:28rpx;box-sizing:border-box;padding:14rpx 0}
+.holdem .inside .h-menu {color:#213c68;font-weight:620}
+.h-menu::after {content:"›";color:#7890b2;position:static;font-size:40rpx;width:auto;height:auto;transform:none}
+.h-current {background:#f2f7ff}
+.holdem .h-line.h-standing {gap:14rpx;width:calc(100% + 24rpx);margin:0 -12rpx;padding:24rpx 18rpx;font-size:29rpx}
+.h-standing.h-current {border-radius:18rpx;border-bottom-color:transparent}
+.h-standing+.champion-row {margin-top:8rpx}
+.h-standing .h-rank {min-width:38rpx;color:#657797;font-size:25rpx}
+.champion-row .h-rank {color:#8a4407}
+.h-standing .mini {width:76rpx;height:76rpx}
+.h-standing .champion-frame {top:-19rpx;left:-13rpx;width:102rpx;height:102rpx}
+.h-standing .h-crown {position:absolute;width:44rpx;height:36rpx;top:-19rpx;left:-6rpx;transform:rotate(-22deg)}
+.h-standing.champion-row .mini {border-color:#f8bc38}
+.h-standing .h-grow {margin-left:8rpx}
+.h-standing-name {display:flex;align-items:center;gap:8rpx;white-space:nowrap;margin-bottom:4rpx}
+.h-me {font-size:21rpx;line-height:30rpx;color:#244fb7;background:#e3edff;border-radius:8rpx;padding:0 7rpx}
+.champion-row .h-me {background:#fff9e6;color:#8a4407}
+.h-standing .h-net {font-size:38rpx;min-width:80rpx}
+.h-event-head {background:#eef4ff;border-radius:14rpx;padding:6rpx 18rpx;min-height:62rpx;font-size:25rpx;margin-top:14rpx}
+.h-event-end {min-width:160rpx;text-align:right;color:#405f99}
+.h-line.tiny {font-size:23rpx;min-height:54rpx}
+.h-line:last-child,.h-result-row .h-line {border:none}
+.h-result-row {border-bottom:1rpx solid var(--line);padding-bottom:15rpx}
+.h-rank,.h-net {font-weight:800;min-width:46rpx;text-align:center}
+.h-net {min-width:102rpx;text-align:right}
+.h-chip,.h-shortcuts button {padding:12rpx 20rpx;border-radius:20rpx;background:#eef3fc;color:#446082;font-weight:660;font-size:28rpx}
+.holdem .h-selected {background:#2d5bff;color:white}
+.h-glance {display:flex;align-items:center;justify-content:space-between;gap:10rpx;margin-bottom:18rpx;color:var(--muted);font-size:25rpx}
+.h-glance .h-tiny {--face:min(7.75vw,4.4vh)}
+.h-vline {width:1px;height:48rpx;background:#d7e2f2}
+.h-step,.h-shortcuts {display:flex;align-items:center;justify-content:space-between;margin:24rpx auto;gap:12rpx}
+.h-step button {width:100rpx;min-height:94rpx;font-size:46rpx}
+.holdem .h-step input {text-align:center;height:100rpx;font-size:60rpx;font-weight:800}
+.h-shortcuts button {flex:1;padding:12rpx 2rpx;font-size:30rpx}
+.h-shortcuts view {font-size:23rpx}
+.h-rules {font-size:27rpx;color:var(--muted);line-height:1.7;padding-bottom:20rpx}
+.h-rules view {font-size:31rpx;color:var(--ink);font-weight:750;margin:28rpx 0 6rpx}
+.h-rules view:first-child {margin-top:0}
+.holdem .h-scroll {flex:1;min-height:0}
+.h-retry {position:fixed;top:6vh;left:50%;transform:translateX(-50%);z-index:150;background:#fff0d4;color:#883c0a;padding:16rpx 24rpx;border-radius:22rpx;white-space:nowrap;font-size:25rpx}
+.h-flight {position:absolute;z-index:5;left:46%;top:30%;display:flex;align-items:center;gap:6rpx;background:#fff5bb;color:#863f0a;padding:4rpx 12rpx;box-shadow:0 4rpx 11rpx #13234d40;border-radius:90rpx;font-size:25rpx;font-weight:800;animation:h-pot-in .57s ease-in both;pointer-events:none}
+.h-return {animation-direction:reverse}
+.h-deal {animation:h-deal .31s ease-out backwards}
+@keyframes h-deal {0% {opacity:0;transform:translateY(-38rpx) scaleX(.2)}}
+@keyframes h-pot-in {0% {opacity:0;transform:translate(var(--dx),var(--dy)) scale(.6)}25% {opacity:1}85% {opacity:1}100% {opacity:0;transform:translate(0,0)}}
+@media (max-height:600px) {
+  .holdem .table-bar {margin-top:6rpx;height:41px}
+  .holdem .dock .actions button {min-height:44px}
+  .h-self {height:50px}
+  .h-seat .h-holding {margin-top:2rpx}
+  .h-role,.h-state {font-size:18rpx}
+  .h-board {--photo:6.2vh}
+  .h-board {--public:6.9vh}
+  .h-name {font-size:20rpx}
+}

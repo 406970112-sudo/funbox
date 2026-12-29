@@ -61,6 +61,14 @@ func battleFunds(r *battleRoom, seat int) (*matchFunds, error) {
 		return nil, ErrForbidden
 	}
 	f := &matchFunds{player: p, key: r.ChatID, battle: r, seat: seat}
+	if r.Joker != nil {
+		// One fixed entry per seat, reserved from admission through settlement.
+		f.playing, f.paid, f.number = true, matchMinimum, 1
+		if p.Balance < matchMinimum {
+			return nil, ErrBalancesNotZero
+		}
+		return f, nil
+	}
 	if h := r.Hand; h != nil {
 		f.number = h.Number
 		if h.Turn >= 0 {

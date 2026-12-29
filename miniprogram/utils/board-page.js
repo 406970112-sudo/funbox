@@ -29,18 +29,23 @@ const baseEmpty = {
 function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [], cells = [], initial = {} }) {
   const empty = { ...baseEmpty, ...initial };
   const SETTINGS = "funbox." + gameId + ".settings.v1";
-  const chess = gameId === "xiangqi";
+  const junqi = gameId === "junqi";
+  const chess = gameId === "xiangqi" || junqi;
   return {
     ...roomCreateMethods,
     ...require("./table-props").methods,
     ...boardOnline(gameId, gameTitle, links),
     ...play,
     data: {
-      ...getInitialPageThemeData(), ...empty, axis, cells, chess, gameTitle, chapters,
-      pieces: gameId + "/pieces.png",
-      trophy: gameId + "/cup.png", confirm: true, showCoords: false, celebrateNonce: 0,
+      ...getInitialPageThemeData(), ...empty, axis, cells, chess, junqi, gameTitle, chapters,
+      pieces: junqi ? "" : gameId + "/pieces.png",
+      trophy: (junqi ? "xiangqi" : gameId) + "/cup.png", confirm: true, showCoords: false, celebrateNonce: 0,
       order: false, sound: true,
-      draft: { mode: "friend", title: chess ? "好友象棋局" : "好友棋局", name: "", password: "", first: chess ? "host" : "random", seconds: chess ? 30 : 0, level: "medium" },
+      draft: {
+        mode: junqi ? "ai" : "friend", ...(junqi ? { variant: "dark" } : {}),
+        title: junqi ? "好友军棋局" : chess ? "好友象棋局" : "好友棋局", name: "", password: "",
+        first: chess ? "host" : "random", seconds: chess && !junqi ? 30 : 0, level: "medium",
+      },
       limits: [30, 60, 0],
       levels: [{ id: "easy", label: "轻松" }, { id: "medium", label: "进阶" }, { id: "hard", label: "高手" }],
     },
@@ -54,7 +59,8 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       const prefs = wx.getStorageSync(SETTINGS);
       this.audio = createBoardAudio(gameId);
       this.setData({
-        order: prefs?.order === true, sound: prefs?.sound !== false, confirm: prefs?.confirm !== false,
+        order: prefs?.order === true, sound: prefs?.sound !== false, confirm: junqi ? prefs?.confirm === true : prefs?.confirm !== false,
+        ...(junqi ? { effects: prefs?.effects !== false, vibration: prefs?.vibration !== false } : {}),
         showCoords: prefs?.showCoords === true, draft: { ...this.data.draft, ...gameOptions(prefs) },
       });
     },
@@ -140,7 +146,9 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
     onUnload() { this.hideProps(); this.guardExit(null); this.audio?.destroy(); },
 
     guardExit(game) {
-      const message = game?.phase !== "playing" ? "" : !game.code ? "练习进行中，返回后可在大厅继续。"
+      const editing = game?.phase === "deploy" && !game.junqi?.ready[game.me === game.black ? 1 : 0];
+      const message = editing ? "尚未确认布阵，离开后未保存的调整将丢失。"
+        : game?.phase !== "playing" ? "" : !game.code ? "练习进行中，返回后可在大厅继续。"
         : game.seconds ? "离开后计时仍会继续，可在大厅回到棋局。" : "对局进行中，离开后可在大厅回到棋局。";
       if (this.exitMessage === message) return;
       this.exitMessage = message;
@@ -196,7 +204,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
     },
     choose(e) {
       const { field, value } = e.currentTarget.dataset;
-      if (this.data.busy || !["first", "seconds", "level"].includes(field)) return;
+      if (this.data.busy || (!["first", "seconds", "level"].includes(field) && !(junqi && field === "variant"))) return;
       const option = gameOptions({ [field]: field === "seconds" ? Number(value) : value });
       if (option[field] === undefined) return;
       this.setCreateField(field, option[field]);
@@ -224,15 +232,19 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
     noop() {},
     savePreferences() {
       const { order, sound, confirm, showCoords, draft } = this.data;
-      try { wx.setStorageSync(SETTINGS, { order, sound, confirm, showCoords, ...gameOptions(draft) }); }
+      try { wx.setStorageSync(SETTINGS, { order, sound, confirm, showCoords, ...gameOptions(draft),
+        ...(junqi ? { effects:this.data.effects, vibration:this.data.vibration } : {}) }); }
       catch { this.toast("偏好未保存，请检查本机存储空间"); }
     },
     setPreference(e) {
       const key = e.currentTarget.dataset.key;
-      if (!["order", "sound", "confirm", "showCoords"].includes(key)) return;
+      if (!["order", "sound", "confirm", "showCoords"].includes(key) && !(junqi && ["effects","vibration"].includes(key))) return;
       this.setData({ [key]: !!e.detail.value });
       if (!this.data.sound) this.audio?.stop();
-      if (key === "confirm") this.setData({ selected: -1 });
+      if (key === "confirm") {
+        this.setData({ selected: -1 });
+        this.resetSelection?.();
+      }
       if (key === "showCoords") this.layoutBoard(this.data.zoom);
       this.savePreferences();
     },
@@ -250,7 +262,10 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       if (!title.trim()) return this.setData({ error: "请填写房间名称" });
       if (!name.trim()) return this.setData({ error: "请填写我的昵称" });
       if (!/^\d{4,6}$/.test(password)) return this.setData({ error: "房间密码为 4～6 位数字" });
-      return this.command("create", { name: name.trim(), title: title.trim(), password, seconds, first });
+      return this.command("create", {
+        name: name.trim(), title: title.trim(), password, seconds, first,
+        ...(junqi ? { variant: this.data.draft.variant } : {}),
+      });
     },
     startLocal(previous) {
       if (!this.canStartGame()) return;
@@ -292,6 +307,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       const g = this.game;
       if ((!g && action !== "overwrite") || this.data.busy || this.data.closingSheet || this.data.disconnected) return;
       const messages = {
+        cancelSetup: ["放弃布阵？", g?.code ? "离开后本局结束，双方将返回大厅。" : "未保存的布阵调整将丢失。", "放弃布阵"],
         resign: ["确认认输？", "认输后，本局由对方获胜。", "确认认输"],
         overwrite: ["开始新练习？", "上次练习还没结束，开始新局会覆盖原进度。", "开始新练习"],
         restart: ["重新开局？", "将覆盖当前进度，保留先手和比分。", "重新开局"],
@@ -312,6 +328,7 @@ function boardPage({ gameId, gameTitle, links, rules, play, chapters, axis = [],
       const g = this.game;
       this.setData({ sheet: "", confirmation: null });
       if (!g && action === "overwrite") return this.startLocal();
+      if (action === "cancelSetup" && g?.phase === "deploy") return g.code ? this.command("leave") : this.toEntry();
       if (!g || (action !== "leave" && g.phase !== "playing")) return;
       if (action === "quit") return this.toEntry();
       if (g.code) return this.command(action);

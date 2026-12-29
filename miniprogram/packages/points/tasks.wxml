@@ -1,3 +1,4 @@
+<import src="/templates/junqi-mark.wxml" />
 <view wx:if="{{!tasks}}" class="empty" bindtap="reload">积分任务暂未开放，点此刷新</view>
 <view wx:else class="tasks {{flight ? 'collecting' : ''}}" style="{{flight.style}}">
   <view class="fb-card line wallet {{tasks.canClaimAll || (signGain && taskGainId !== 'ad') ? 'with-claim' : ''}}">
@@ -79,7 +80,8 @@
     <view class="muted task-caption">{{variety ? '选择今天没玩过的游戏，完成有效对战即可计入。' : '任选一款游戏，与登录好友对战满 60 秒并正常完赛。'}}</view>
     <view wx:if="{{!gameOptions.length}}" class="empty">{{gameMessage}}</view>
     <view wx:for="{{gameOptions}}" wx:key="id" class="line record task-game" data-id="{{item.id}}" bindtap="chooseTaskGame" role="radio" aria-checked="{{selected === item.id}}" hover-class="fb-tap-row">
-      <fb-asset class="task-game-icon" src="points/{{item.icon}}.png" fallback="" aria-hidden="true"><text>{{item.name}}</text></fb-asset>
+      <view wx:if="{{item.id === 'junqi'}}" class="task-game-icon" aria-hidden="true"><template is="junqi-mark" /></view>
+      <fb-asset wx:else class="task-game-icon" src="points/{{item.icon}}.png" fallback="" aria-hidden="true"><text>{{item.name}}</text></fb-asset>
       <view class="grow">{{item.name}}<view class="muted">{{item.played ? '今日已玩' : '今日未玩'}}</view></view>
       <view class="radio {{selected === item.id ? 'checked' : ''}}"></view>
     </view>

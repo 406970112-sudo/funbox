@@ -15,8 +15,10 @@ const battles = [
   card("holdem", "德州扑克", "points/holdem.png", "德", ["2～6 人", "好友联机"], "2～6 人联机 · 邀请微信好友", "开房", "德州扑克 · 好友对战"),
   card("sichuan", "四川麻将", "sichuan/entry.png", "麻", ["4 人联机", "血战到底"], "4 人联机 · 血战到底", "开房", "四川麻将 · 好友对战"),
   card("sangong", "比三公", "three-card/pot.png", "三", ["3～8 人", "333 最大"], "3～8 人联机 · 333 最大", "开房", "比三公 · 好友对战"),
+  card("joker", "小丑牌", "", "牌", ["单人闯关", "好友同牌"], "单人闯关 · 好友同牌挑战", "进入", "小丑牌 · 同牌挑战"),
   card("gomoku", "五子棋对战", "points/gomoku.png", "五", ["好友联机", "人机练习"], "好友联机 · 人机练习", "去对战"),
   card("xiangqi", "中国象棋", "points/xiangqi.png", "帅", ["好友联机", "人机练习"], "好友联机 · 人机练习", "去对战"),
+  card("junqi", "军棋对战", "", "军", ["好友联机", "人机练习"], "好友联机 · 人机练习", "去对战"),
   card("zombie", "僵尸大作战", "zombie/entry.png", "战", ["好友组队", "单人出击"], "单人出击 · 和好友组队打僵尸", "出击"),
 ].map(item => ({ ...item, battle: true }));
 const tools = [
@@ -30,7 +32,7 @@ const tools = [
   card("paws", "喵喵下楼", "paws/entry.png", "喵", ["十个场景", "挑战百层"], "陪小猫下楼 · 挑战第 100 层", "去挑战"),
   card("panda", "熊猫咚咚", "panda/entry.png", "熊", ["滑下竹子", "撞飞瓢虫"], "滑下竹子 · 撞飞瓢虫", "去挑战"),
   card("listening", "听书", "illustrations/listening-entry.png", "听", ["小说", "评书"], "小说与评书", "去听书"),
-  card("website", "更多功能", "", "盒", ["访问", "xwhub.cn"], "访问 xwhub.cn", "复制网址"),
+  card("website", "更多功能", "brand/funbox-logo.png", "盒", ["访问", "xwhub.cn"], "访问 xwhub.cn", "复制网址"),
 ];
 const CARDS = [...battles, ...tools];
 const HOME_PINNABLE_IDS = CARDS.map(item => item.id);

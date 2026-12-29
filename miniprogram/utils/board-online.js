@@ -296,7 +296,7 @@ function boardOnline(gameId, gameTitle, links) {
 
     onShareAppMessage() {
       const invite = canInvite(this.game) ? this.game.invite : "";
-      const cover = gameId + "/invite.jpg";
+      const cover = gameId === "junqi" ? "share/share-tools.jpg" : gameId + "/invite.jpg";
       return {
         imageUrl: cachedAsset(cover) || assetUrl(cover),
         title: "来【你的功能盒】下" + gameTitle + "，" + (invite ? "点击免密加入「" + this.game.title + "」" : "约好友对战，也能和小橘练一局"),

@@ -1,0 +1,364 @@
+/* 首页的回桌、发现更多与个人页的账号卡、服务列表。 */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.brand-tag {
+  padding: 5rpx 16rpx;
+  border: 1rpx solid rgba(255, 255, 255, .95);
+  border-radius: 99rpx;
+  background: rgba(255, 255, 255, .86);
+  color: var(--fb-muted);
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.account-pill {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+  max-width: 240rpx;
+  padding: 8rpx 16rpx 8rpx 8rpx;
+  border: 1rpx solid rgba(255, 255, 255, .95);
+  border-radius: 99rpx;
+  background: #fff;
+  box-shadow: 0 8rpx 22rpx rgba(45, 91, 255, .06);
+  transition: transform .12s ease-out, opacity .12s ease-out;
+}
+
+.account-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: var(--fb-primary);
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.account-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.account-arrow {
+  color: #8490a4;
+  font-size: 30rpx;
+  line-height: 1;
+}
+.resume-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 22rpx;
+  padding: 24rpx 26rpx;
+  border-radius: 30rpx;
+  background: linear-gradient(135deg, #2d5bff 0%, #4b76ff 100%);
+  box-shadow: 0 14rpx 32rpx rgba(45, 91, 255, .24);
+  color: #fff;
+  transition: transform .12s ease-out, opacity .12s ease-out;
+}
+
+.resume-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.resume-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.resume-live-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: #5ff2b8;
+}
+
+.resume-status-text {
+  color: rgba(255, 255, 255, .86);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.resume-title {
+  display: block;
+  margin-top: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 31rpx;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.resume-button {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 15rpx 24rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  color: var(--fb-primary);
+  font-size: 24rpx;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+/* Section Heading */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 30rpx 4rpx 16rpx;
+}
+
+.section-title {
+  color: var(--fb-ink);
+  font-size: 33rpx;
+  font-weight: 900;
+}
+
+.section-note {
+  color: var(--fb-muted);
+  font-size: 22rpx;
+}
+.discover-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.discover-custom-btn {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 8rpx 20rpx;
+  border-radius: 99rpx;
+  background: var(--fb-primary-soft);
+  color: var(--fb-primary);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.discover-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--fb-primary);
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+
+/* The same grid holds both full-width strips and the inseparable middle pair. */
+.home-layout {
+  --tile-paper: #fff;
+  --tile-battle: linear-gradient(125deg,#eef5ff,#d3e5ff);
+  --tile-holiday: linear-gradient(125deg,#e7f7f0,#f8fdfb);
+  --tile-ink: var(--fb-ink);
+  --tile-caption: #52617a;
+  --tile-link: #2048c4;
+  --tile-soft: #edf3ff;
+  --tile-edge: #fff;
+}
+.home-slot { position: relative; min-width: 0; }
+.home-tile {
+  display: flex;
+  gap: 18rpx;
+  align-items: center;
+  min-height: 120rpx;
+  padding: 14rpx 22rpx;
+  box-sizing: border-box;
+  height: 100%;
+  border-radius: 26rpx;
+  border: 2rpx solid var(--tile-edge);
+  color: var(--tile-ink);
+  background: var(--tile-paper);
+  box-shadow: 0 10rpx 26rpx rgba(38,76,133,.05);
+}
+.home-battle { background: var(--tile-battle); }
+.home-layout .holiday-banner { background: var(--tile-holiday); }
+.home-layout .holiday-banner-right { color: var(--tile-link); }
+.home-tile .home-art { font-size: 88rpx; }
+.home-tile .home-box { font-size: 76rpx; }
+.home-name, .home-caption { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.35; }
+.home-name { font-size: 30rpx; font-weight: 850; }
+.home-caption { color: var(--tile-caption); font-size: 22rpx; margin-top: 6rpx; }
+.home-lines { flex: 1; min-width: 0; }
+.home-action { flex: none; font-size: 24rpx; font-weight: 750; color: var(--tile-link); }
+.home-button { margin: 0; padding: 0 20rpx; line-height: 62rpx; border-radius: 36rpx; background: var(--tile-soft); }
+.home-half {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0 8rpx;
+  min-height: var(--entry-card-height);
+  padding: 16rpx 18rpx;
+}
+.home-half .home-name, .home-half .home-lines { grid-column: 1; }
+.home-half .home-art { grid-column: 2; grid-row: 1 / 3; }
+.home-half.home-gomoku .home-art, .home-half.home-xiangqi .home-art, .home-half.home-zombie .home-art,
+.home-half.home-fishing .home-art, .home-half.home-paws .home-art, .home-half.home-panda .home-art { font-size: 100rpx; }
+.home-half.home-holidays .home-art { font-size: 80rpx; }
+.home-half.home-threeCard .home-name, .home-half.home-holdem .home-name, .home-half.home-sichuan .home-name, .home-half.home-sangong .home-name { grid-column: 1 / -1; font-size: 28rpx; }
+.home-half.home-threeCard .home-art, .home-half.home-holdem .home-art, .home-half.home-sichuan .home-art, .home-half.home-sangong .home-art { grid-row: 2; font-size: 72rpx; }
+.home-tile .home-art--holidays, .home-tile .home-art--party { filter: drop-shadow(0 3rpx 3rpx rgba(26,45,79,.38)); }
+
+.theme-winter .home-layout {
+  --tile-paper: linear-gradient(125deg,#fdfefe,#f0f7ff);
+  --tile-battle: linear-gradient(125deg,#faffff,#c9e8ff);
+  --tile-holiday: linear-gradient(125deg,#def4f0,#ecf8ff);
+  --tile-caption: #465b76;
+}
+.theme-new-year .home-layout {
+  --tile-battle: linear-gradient(125deg,#fff6df,#ffd5b8);
+  --tile-holiday: linear-gradient(125deg,#fffdf3,#ffe8c4);
+  --tile-edge: #f5ddc5;
+  --tile-caption: #6f4a3d;
+  --tile-link: #a32017;
+  --tile-soft: #ffede2;
+}
+.festive .home-layout {
+  --tile-battle: linear-gradient(125deg,var(--fest-mist),var(--fest-rose));
+  --tile-holiday: linear-gradient(125deg,#fff,var(--fest-mist));
+  --tile-caption: var(--fest-muted);
+  --tile-link: var(--fest-primary);
+  --tile-edge: var(--fest-tint);
+  --tile-soft: var(--fest-mist);
+}
+.festive .home-battle .home-caption { color: var(--fest-ink); opacity: .85; }
+.role-skin .home-layout {
+  --tile-paper: linear-gradient(125deg,var(--role-card),var(--role-tint));
+  --tile-battle: var(--tile-paper);
+  --tile-holiday: var(--tile-paper);
+  --tile-ink: var(--role-ink);
+  --tile-caption: var(--role-muted);
+  --tile-link: var(--role-accent);
+  --tile-edge: var(--role-edge);
+  --tile-soft: var(--role-card);
+}
+.role-skin .home-tile { box-shadow: none; }
+.role-dark .home-tile .home-art { filter: drop-shadow(0 0 4rpx rgba(255,255,255,.68)); }
+.theme-role-sponge .home-battle { background: linear-gradient(105deg,#fffcf3,#fff4d0); }
+.theme-role-sponge .home-half { background: linear-gradient(125deg,#fff,#e8faff); }
+.home-art, .home-art.art {
+  flex: none;
+  display: block;
+  width: 1em;
+  height: 1em;
+  filter: drop-shadow(0 3rpx 3rpx rgba(40,60,100,.2));
+}
+.chevron {
+  flex-shrink: 0;
+  width: 11rpx;
+  height: 11rpx;
+  margin-right: 3rpx;
+  border: solid currentColor;
+  border-width: 3rpx 3rpx 0 0;
+  border-radius: 1rpx;
+  transform: rotate(45deg);
+}
+
+/* The account and points share a surface but keep separate tap targets. */
+.account-card {
+  overflow: hidden;
+  border: 2rpx solid #fff;
+  border-radius: 34rpx;
+  background: linear-gradient(146deg, #fff 2%, #f3f7ff 59%, #e9f1ff);
+  box-shadow: 0 14rpx 36rpx rgba(45,91,255,.065);
+}
+.identity-area { position: relative; overflow: hidden; }
+.identity-card, .guest-card, .guest-identity, .identity-edit-chip, .points-row, .points-go {
+  display: flex;
+  align-items: center;
+}
+.identity-card, .guest-card {
+  position: relative;
+  padding: 34.5rpx 31.5rpx;
+  gap: 25rpx;
+  transition: transform var(--fb-press), opacity var(--fb-press);
+}
+.avatar {
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 116rpx;
+  height: 116rpx;
+  border: 4rpx solid #fff;
+  border-radius: 30rpx;
+  background: var(--fb-primary-soft);
+  box-shadow: 0 8rpx 20rpx rgba(45,91,255,.14);
+}
+.avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #4f7bff, var(--fb-primary));
+  box-shadow: inset 0 -5rpx 0 rgba(20,58,204,.18), 0 8rpx 20rpx rgba(45,91,255,.2);
+  color: #fff;
+  font-size: 48rpx;
+  font-weight: 900;
+}
+.preset-initial { height: 100%; }
+.identity-copy, .guest-identity, .guest-copy, .record-copy { flex: 1; min-width: 0; }
+.identity-name, .identity-meta, .points-value, .record-desc, .service-value {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.identity-name { font-size: 38.5rpx; font-weight: 900; line-height: 1.3; }
+.identity-meta { margin-top: 9.5rpx; font-size: 25rpx; font-weight: 500; letter-spacing: .6rpx; color: var(--fb-muted); }
+.identity-edit-chip {
+  flex-shrink: 0;
+  padding: 12rpx 23rpx;
+  gap: 7rpx;
+  border-radius: 99rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 12rpx rgba(45,91,255,.08);
+  color: var(--fb-primary);
+  font-size: 24rpx;
+  font-weight: 650;
+}
+.identity-edit-chip .chevron { width: 9rpx; height: 9rpx; }
+.service-list { position: relative; padding: 0 32rpx; overflow: hidden; border-radius: 30rpx; }
+.service-row, .record-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 106rpx;
+  gap: 18rpx;
+  padding-right: 7rpx;
+}
+.service-row + .service-row, .record-row + .record-row { border-top: 1rpx solid var(--fb-line); }
+.service-row-title { color: var(--fb-ink); font-size: 28rpx; font-weight: 600; margin-right: auto; flex-shrink: 0; }
+.service-value { min-width: 0; font-size: 24.5rpx; color: var(--fb-muted); }
+.service-row .chevron, .record-row .chevron { color: var(--role-accent, #92a2ba); }

@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "你的功能盒",
+  "navigationBarBackgroundColor": "#f5f7fa",
+  "disableScroll": true,
+  "componentPlaceholder": { "room-talk": "view", "fb-prop-stage": "view" },
+  "usingComponents": { "room-talk": "/packages/three-card/room-talk/index", "fb-prop-stage": "/components/fb-prop-stage/index" }
+}

@@ -866,6 +866,15 @@
     "noCover": true
   },
   {
+    "key": "game.junqi",
+    "route": "packages/junqi/table/index",
+    "title": "军棋对战",
+    "group": "好友对战",
+    "feature": "junqi",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
     "key": "game.threeCard",
     "route": "packages/three-card/table/index",
     "title": "炸金花 · 好友对战",
@@ -906,6 +915,15 @@
     "title": "比三公 · 好友对战",
     "group": "好友对战",
     "feature": "sangong",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
+    "key": "game.joker",
+    "route": "packages/three-card/joker/index",
+    "title": "小丑牌",
+    "group": "好友对战",
+    "feature": "joker",
     "positions": ["discover", "home", "recent"],
     "noCover": true
   },

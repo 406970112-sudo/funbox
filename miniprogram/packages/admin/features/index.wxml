@@ -56,13 +56,13 @@
           </view>
           <view class="admin-search-row{{region.skin}}">
             <view class="admin-search-box">
-              <view class="search-mark" aria-hidden="true"></view>
+              <fb-icon name="search" size="34rpx" aria-hidden="true" />
               <input class="admin-search-input" placeholder-class="admin-placeholder" placeholder="{{region.placeholder === '搜索功能名称或标识' ? '搜索入口、页面名或 ID' : region.placeholder}}"
                 value="{{search}}" bindinput="editSearch" confirm-type="search" aria-label="搜索入口、页面名、拼音或功能标识" />
               <view wx:if="{{search}}" class="admin-search-clear" hover-class="fb-tap-btn" bindtap="clearSearch" role="button" aria-label="清空搜索"></view>
             </view>
             <view class="filter-trigger {{tags.length ? 'selected' : ''}}" hover-class="fb-tap-btn" bindtap="openFilters" role="button">
-              <view class="filter-mark" aria-hidden="true"><view></view><view></view></view>
+              <fb-icon name="filter" size="32rpx" aria-hidden="true" />
               <text>筛选{{tags.length ? ' ' + tags.length : ''}}</text>
             </view>
             <view class="batch-trigger {{batchMode ? 'batch-cancel' : ''}}" hover-class="fb-tap-btn" bindtap="toggleBatch"
@@ -93,9 +93,9 @@
         </view>
         <view wx:if="{{!batchMode && !searching && !tags.length}}" class="fb-card entry-pins">
           <view class="admin-split pin-head">
-            <view class="admin-row-title"><view class="pin-mark" aria-hidden="true"></view>常用入口</view>
+            <view class="admin-row-title"><fb-icon name="pin" size="32rpx" aria-hidden="true" />常用入口</view>
             <view class="pin-edit" hover-class="fb-tap-btn" bindtap="editPins" role="button" aria-label="编辑常用入口">
-              <view class="edit-mark" aria-hidden="true"></view>编辑
+              <fb-icon name="edit" size="28rpx" aria-hidden="true" />编辑
             </view>
           </view>
           <view class="pin-grid">
@@ -107,7 +107,7 @@
               <text>{{item.label}}</text>
             </view>
             <view wx:if="{{pins.length < 4}}" class="pin pin-add" hover-class="fb-tap-btn" bindtap="editPins" role="button">
-              <view class="pin-art"><view class="cross"></view></view>添加常用
+              <view class="pin-art"><fb-icon name="plus" size="46rpx" aria-hidden="true" /></view>添加常用
             </view>
           </view>
         </view>

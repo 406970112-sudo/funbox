@@ -71,7 +71,7 @@ test("theme previews use existing permissions and layouts without starting the t
   assert.equal(home.data.featureEntries.mahjong, "visible");
   assert.deepEqual(ids(home.data.homePinnedCards), ["meetups", "holidays"]);
   assert.deepEqual(ids(discover.data.recentTools), ["notebook"]);
-  assert.deepEqual(ids(discover.data.toolGroups.notes.items), ["notebook"]);
+  assert.deepEqual(ids(discover.data.toolGroups.life.items), ["holidays", "notebook"]);
   assert.deepEqual(ids(profile.data.quickRecords), ["notebook"]);
   assert.equal(profile.data.quickRecords[0].status, "maintenance");
   assert.equal(profile.data.showWorkbench, false);
