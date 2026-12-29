@@ -1,9 +1,10 @@
 const { dealDelay, chipLanding } = require("./effects");
 const { spokenActions } = require("./broadcast");
+const { quick } = require("./chat-choices");
 const { assetUrl, currentCachedAsset, loadAsset, subscribeAssets } = require("../../../utils/online-assets");
 
 const storageKey = "funbox.three-card.audio.v1";
-const chatLines = [22, 11, 9, 8, 10, 12, 19, 16, 1, 18];
+const chatLines = quick.filter(p => !p.game || p.game === "three").map(p => p.phraseId);
 const audioKey = name => (name.includes("/") ? name : "three-card/" + name) + ".mp3";
 const cues = {
   look: "look", fold: "fold", timeout: "fold",
@@ -36,6 +37,7 @@ class TableAudio {
   constructor(options = {}) {
     this.options = options;
     this.settings = preferences(options.storageKey || storageKey);
+    this.chatLines = options.chatLines || chatLines;
     this.musicTrack = options.musicTrack || "lucky-streak";
     this.musicVolume = volumes.music;
     this.cueGain = 1;
@@ -98,7 +100,7 @@ class TableAudio {
     }
     if (this.settings.effects) names.add("chat-pop");
     if (this.settings.speech) {
-      for (const id of chatLines) names.add(this.speechName("chat-" + id));
+      for (const id of this.chatLines) names.add(this.speechName("chat-" + id));
     }
     const queue = [...names];
     this.batch = queue;
@@ -260,7 +262,7 @@ class TableAudio {
       this.play("chatPop", "chat-pop");
     }
     // 不截断行动播报，也不让排队下载的配音在播报期间插入。
-    if (chatLines.includes(phraseId) && !this.pending.speech && this.channels.speech?.paused !== false) {
+    if (this.chatLines.includes(phraseId) && !this.pending.speech && this.channels.speech?.paused !== false) {
       this.play("chatWord", this.speechName("chat-" + phraseId));
     }
   }

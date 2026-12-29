@@ -7,6 +7,7 @@ const miniAssetSource = require("../../frontend/scripts/mini-asset-source.cjs");
 const { assetUrl, cachedAsset } = require("../utils/online-assets");
 const { TableAudio } = require("../packages/three-card/table/audio");
 const { HoldemAudio } = require("../packages/three-card/holdem/audio");
+const { quick, validPhrase } = require("../packages/three-card/table/chat-choices");
 const { BroadcastQueue, spokenActions } = require("../packages/three-card/table/broadcast");
 
 const tableTrack = "lucky-streak";
@@ -753,8 +754,12 @@ test("切换后只预取新音色的行动和聊天播报，之前请求的女�
     await flush();
   }
   assert.deepEqual(sounds, ["say-male-call"]);
-  assert.equal(requests.length, 21);
+  assert.equal(requests.length, 33);
   assert.ok(requests.slice(1).every(r => r.url.includes("/say-male-")));
+  const chats = requests.filter(r => r.url.includes("/say-male-chat-")).map(r => r.url);
+  const lobby = { data: { chatPulse: { lobby: true } } };
+  assert.deepEqual(chats.sort(), quick.filter(p => validPhrase(lobby, p))
+    .map(p => assetUrl("three-card/say-male-chat-" + p.phraseId + ".mp3")).sort());
 });
 
 test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒体文件", t => {
@@ -771,7 +776,9 @@ test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒
     audio.notice({ kind }, { winners: sounds.includes("pot") ? [0] : [], mine: { i: 0 } }, { kind: "" });
   }
   assert.equal(players.length, 5);
-  const { chatLines } = require("../packages/three-card/table/audio");
+  const lobby = { data: { chatPulse: { lobby: true } } };
+  const chatLines = quick.filter(p => validPhrase(lobby, p)).map(p => p.phraseId);
+  assert.equal(chatLines.length, 22);
   audio.clearActions();
   for (const id of chatLines) audio.chatMessage(id, true);
   audio.setOption("speaker", "male");
@@ -784,7 +791,7 @@ test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒
   holdem.startMusic("holdem:1");
   assert.equal(sounds.at(-1), "teahouse");
   holdem.stop();
-  assert.equal(files.length, 56);
+  assert.equal(files.length, 80);
   assert.deepEqual([...new Set(sounds)].map(name => name + ".mp3").sort(), files.sort());
   for (const file of files) {
     assert.match(assetUrl("three-card/" + file), /^https:\/\/xwhub\.cn\/miniprogram\/three-card\/.+\.[a-f0-9]{40}\.mp3$/);
@@ -797,6 +804,38 @@ test("两套播报、聊天和牌桌 MP3 已加入在线清单，分包不带媒
     .reduce((sum, stat) => sum + (stat.isFile() ? stat.size : 0), 0);
   assert.deepEqual(fs.readdirSync(sub, { recursive: true }).filter(file => /\.(png|jpe?g|webp|mp3)$/i.test(file)), []);
   assert.ok(bytes < 2 * 1024 * 1024, bytes);
+});
+
+test("炸金花全套快捷语可长按试听，德州扑克只播放原有的十句", t => {
+  const { page, sounds } = mount(t);
+  const holdem = new HoldemAudio();
+  const shared = [22, 11, 9, 8, 10, 12, 19, 16, 1, 18];
+  page.data.chatPulse = { lobby: true };
+  for (const [audio, isHoldem] of [[page.audio, false], [holdem, true]]) {
+    page.audio = audio;
+    page.data.holdem = isHoldem;
+    for (const speaker of ["female", "male"]) {
+      audio.setOption("speaker", speaker);
+      for (const [index, phrase] of quick.entries()) {
+        if (!validPhrase(page, phrase)) continue;
+        const { phraseId } = phrase;
+        const spoken = !isHoldem || shared.includes(phraseId);
+        page.peekChatItem({ currentTarget: { dataset: { type: "quick", index } } });
+        assert.equal(page.data.chatPeek.phraseId, phraseId);
+        assert.equal(page.data.chatPeek.spoken, spoken, phrase.text);
+        sounds.length = 0;
+        page.previewChatVoice();
+        const name = (speaker === "male" ? "say-male-chat-" : "say-chat-") + phraseId;
+        assert.deepEqual(sounds, spoken ? [name] : []);
+        if (spoken) {
+          const key = (isHoldem ? "holdem/" : "three-card/") + name + ".mp3";
+          assert.equal(audio.channels.chatWord.src, assetUrl(key));
+          assert.ok(fs.existsSync(miniAssetSource(key)));
+        }
+      }
+    }
+    audio.stop();
+  }
 });
 
 test("聊天气泡音间隔至少 1.5 秒，音效、配音、开麦和行动播报各自生效", t => {

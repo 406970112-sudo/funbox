@@ -1,6 +1,5 @@
 const Props = require("../../../utils/table-props");
 const { requestId, errorText } = require("./api");
-const { chatLines } = require("./audio");
 const haptics = require("../../../utils/haptics");
 const { isMyTurn } = require("../shared/turn-reminder");
 
@@ -669,7 +668,8 @@ const chatMethods = {
     haptics.tapLight();
     this.setData({ chatPeek: {
       key, sticker: id, text: item?.text || stickers[id - 1], detail: word ? "" : faceDetails[id - 1],
-      pinned: key === this.chatChoices?.pin?.key, phraseId: item?.phraseId || 0, spoken: (this.data.sichuan || this.data.sangong) ? !!item?.phraseId : chatLines.includes(item?.phraseId),
+      pinned: key === this.chatChoices?.pin?.key, phraseId: item?.phraseId || 0,
+      spoken: (this.data.sichuan || this.data.sangong) ? !!item?.phraseId : !!this.audio?.chatLines?.includes(item?.phraseId),
     } });
   },
   previewChatVoice() {

@@ -324,6 +324,7 @@
 ### 现有在线资源
 
 - 炸金花好友对战的牌桌、语音图集、邀请封面和 MP3 源文件放在小程序目录外的 [frontend/assets/three-card](../frontend/assets/three-card/)，随网站发布到 `/miniprogram/three-card/`。座位复用 `avatars/*.jpg`。进入对战页加载图片，入座后按声音开关预取配乐、音效和播报。炸金花开局后循环播放 42 秒的《好运连连》（`lucky-streak.mp3`），德州扑克沿用 `teahouse.mp3`。离桌停止播放并保留校验过的缓存。
+- 炸金花的 19 句牌桌快捷语和 3 句候场快捷语均有男女声，使用 `three-card/say-chat-<phraseId>.mp3` 和 `three-card/say-male-chat-<phraseId>.mp3`，只预取当前音色。德州扑克的 10 句原配音单独存放在 [frontend/assets/holdem](../frontend/assets/holdem/)。
 - 僵尸大作战的入口图、邀请封面、场景、角色图集、音乐和音效放在 [frontend/assets/zombie](../frontend/assets/zombie/)。网站构建生成 `https://xwhub.cn/miniprogram/zombie/` 下带摘要的文件。游戏分包只保存资源名称和图集坐标，微信端校验下载内容后写入本机缓存。音乐和音效默认关闭，开启后按需下载。
 - 通过清单加载的图片和音频可以同名替换。Web 构建生成包含内容摘要的文件名，先上传资源，再更新清单。旧版资源继续服务已安装的小程序。更新图集时应保留原有裁切布局。
 - 客户端启动和回到前台时检查清单，成功后十分钟内免重复检查，网络恢复时重新检查。页面优先显示缓存，校验新图后才替换。首页和工具分享封面预加载，其余在线图片按需下载。

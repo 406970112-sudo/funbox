@@ -12,10 +12,11 @@ class HoldemAudio extends TableAudio {
       musicTrack: "teahouse",
       effects: [...Object.values(cues), "pot", "holdem/reveal"],
       lines: [...lines, "call", "raise", "fold", "timeout"],
+      chatLines: [22, 11, 9, 8, 10, 12, 19, 16, 1, 18],
     });
   }
   speechName(name) {
-    return (lines.includes(name) ? "holdem/" : "") + super.speechName(name);
+    return (lines.includes(name) || name.startsWith("chat-") ? "holdem/" : "") + super.speechName(name);
   }
   endMusic() {
     clearTimeout(this.musicEnd);
