@@ -82,6 +82,7 @@ var featureCatalog = []struct {
 	{"memes", "表情包", []string{"home", "discover", "profile", "recent"}},
 	{"meetups", "好友组局", []string{"home", "discover", "recent"}},
 	{"holidays", "节假日倒计时", []string{"home", "discover", "recent"}},
+	{"party", "聚会决定器", []string{"home", "discover", "recent"}},
 	{"game-history", "最近战绩", []string{"profile"}},
 	{"feedback", "功能反馈", []string{"profile"}},
 	{"add-guide", "「我的小程序」添加引导", []string{"home", "points"}},

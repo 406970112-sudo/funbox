@@ -84,7 +84,7 @@ test("还有几天按发现和最近使用分别生效，不开放首页和我�
   assert.deepEqual(status(), [undefined, "hidden", "hidden", undefined]);
 });
 
-for (const id of ["fishing", "paws", "panda"]) test(id + " 按位置、开放对象和维护状态显示，缺少新策略时隐藏", t => {
+for (const id of ["fishing", "paws", "panda", "party"]) test(id + " 按位置、开放对象和维护状态显示，缺少新策略时隐藏", t => {
   const { acceptPageFeatures, getFeatureEntriesSnapshot } = setup(t);
   const snapshot = () => ["home", "discover", "recent"].map(p => getFeatureEntriesSnapshot(p).entries[id]);
   const publish = features => acceptPageFeatures("", { viewerRole: "", features });

@@ -199,6 +199,11 @@ func (s *Server) allowTemplate(w http.ResponseWriter, r *http.Request, page map[
 	if placement == "" {
 		placement = entry.Positions[0]
 	}
+	// Before entry management, the standalone party template always sent
+	// "direct". Apply the same discover gate as a shared link from that build.
+	if page == nil && entry.Key == "tools.party" && placement == "direct" {
+		placement = "discover"
+	}
 	// The same score room can be created, joined, resumed, or opened from
 	// history. Only the compiled catalog can supply feature and role gates.
 	if origin, ok := entry.Origins[placement]; ok {

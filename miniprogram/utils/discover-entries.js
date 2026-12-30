@@ -149,13 +149,15 @@ function discoverPath(entry, loggedIn = false, from = "") {
     : path;
 }
 
+function isToolListed(id, entries) {
+  return entries[id] === "visible" || entries[id] === "maintenance";
+}
+
 function searchTools(query, featureEntries = null) {
   const text = String(query || "").trim().toLowerCase();
   if (!text) return [];
   return TOOL_CATALOG.filter(item => {
-    if (featureEntries && featureEntries[item.id] === "hidden") return false;
-    if (featureEntries && item.id !== "party"
-      && !["visible", "maintenance"].includes(featureEntries[item.id])) return false;
+    if (featureEntries && !isToolListed(item.id, featureEntries)) return false;
     const fields = [item.title, item.shortLabel, item.desc, ...(item.keywords || [])];
     return fields.some(field => String(field || "").toLowerCase().includes(text));
   });
@@ -205,6 +207,7 @@ module.exports = {
   watchHolidayCard,
   recordRecentTool,
   getRecentTools,
+  isToolListed,
   searchTools,
   ...homeLayout,
   QUICK_SEARCH_HINTS,

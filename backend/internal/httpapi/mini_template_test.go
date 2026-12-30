@@ -143,8 +143,10 @@ func TestMiniPageEntry(t *testing.T) {
 	set("mahjong", 1, false, false, "home", "all")
 	get(cached, f.VIPToken, 403)
 	get("score.mahjong?contract=1&placement=home", "", 403)
-	for _, id := range []string{"fishing", "paws", "panda"} {
-		key := "game." + id
+	for _, tool := range []struct{ id, key string }{
+		{"fishing", "game.fishing"}, {"paws", "game.paws"}, {"panda", "game.panda"}, {"party", "tools.party"},
+	} {
+		id, key := tool.id, tool.key
 		url := key + "?contract=3&placement="
 		for _, position := range []string{"home", "discover", "recent"} {
 			entry := get(url+position, "", 200)
@@ -153,6 +155,7 @@ func TestMiniPageEntry(t *testing.T) {
 			}
 		}
 		get(url+"profile", "", 403)
+		get(url+"direct", "", 403)
 		set(id, 0, true, false, "recent", "vip")
 		get(url+"home", f.VIPToken, 403)
 		get(url+"discover", f.VIPToken, 403)
@@ -259,7 +262,12 @@ func TestTemplateSectionAccess(t *testing.T) {
 		return requestJSON[map[string]any](t, c, method, root+path, body, token, status)
 	}
 	get := func(path, token string, status int) map[string]any {
-		return call("GET", "/miniprogram/templates/"+path, "", token, status)
+		t.Helper()
+		response := call("GET", "/miniprogram/templates/"+path, "", token, status)
+		if status != 200 && (response["error"] == nil || len(response) != 1) {
+			t.Fatal("denial must not include template content", response)
+		}
+		return response
 	}
 	get("account.login?contract=3", "", 200)
 	get("account.legal?contract=2", "", 426)
@@ -276,6 +284,27 @@ func TestTemplateSectionAccess(t *testing.T) {
 	call("POST", "/mini-admin/template-releases", `{"pageKey":"admin.workbench","revision":1,"baseReleaseId":1}`, f.MemberToken, 403)
 	call("POST", "/mini-admin/template-assets/account.legal/versions", "{}", f.AdminToken, 400)
 	call("GET", "/mini-admin/templates/notes.home/revisions", "", f.MemberToken, 200)
+
+	// Older clients requested "direct". Both that and an omitted placement
+	// must follow the discover policy even when the revision is cached.
+	const party = "tools.party?contract=3&knownRevision=1"
+	const legacyParty = party + "&placement=direct"
+	get(party, "", 200)
+	get(legacyParty, "", 200)
+	call("PUT", "/mini-admin/features/party", `{"enabled":true,"visiblePlacements":["home"],"audience":"signed_in","maintenance":false,"revision":0}`, f.AdminToken, 200)
+	get(party, f.MemberToken, 403)
+	get(legacyParty, f.MemberToken, 403)
+	get(party+"&placement=home", "", 403)
+	get(party+"&placement=home", f.MemberToken, 200)
+	call("PUT", "/mini-admin/features/party", `{"enabled":true,"visiblePlacements":["discover"],"audience":"signed_in","maintenance":false,"revision":1}`, f.AdminToken, 200)
+	get(legacyParty, "", 403)
+	get(legacyParty, f.MemberToken, 200)
+	call("PUT", "/mini-admin/features/party", `{"enabled":true,"visiblePlacements":["discover"],"audience":"all","maintenance":true,"revision":2}`, f.AdminToken, 200)
+	get(party, "", 503)
+	get(legacyParty, "", 503)
+	call("PUT", "/mini-admin/features/party", `{"enabled":false,"visiblePlacements":["discover"],"audience":"all","maintenance":false,"revision":3}`, f.AdminToken, 200)
+	get(party, f.MemberToken, 403)
+	get(legacyParty, f.MemberToken, 403)
 
 	call("PUT", "/mini-admin/features/room-join", `{"enabled":false,"visiblePlacements":["home","score"],"audience":"all","maintenance":false,"revision":0}`, f.AdminToken, 200)
 	get("score.room?contract=3&placement=home&knownRevision=1", f.MemberToken, 403)

@@ -182,40 +182,25 @@ func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 	} {
 		response := requestJSON[struct{ Features []miniadmin.Feature }](t, fixture.Server.Client(), http.MethodGet,
 			fixture.Server.URL+endpoint.path, "", endpoint.token, http.StatusOK)
-		foundHolidays, foundMeetups, foundPanda := false, false, false
+		byID := make(map[string]miniadmin.Feature)
 		for _, feature := range response.Features {
-			switch feature.ID {
-			case "lottery":
+			if feature.ID == "lottery" {
 				t.Fatalf("retired lottery entry is still listed at %s", endpoint.path)
-			case "panda":
-				foundPanda = true
-				if feature.Name != "熊猫咚咚" || !feature.Enabled || feature.Maintenance || feature.Audience != "all" ||
-					!slices.Equal(feature.Placements, []string{"home", "discover", "recent"}) ||
-					!slices.Equal(feature.VisiblePlacements, feature.Placements) {
-					t.Fatalf("unexpected panda settings: %+v", feature)
-				}
-			case "meetups":
-				foundMeetups = true
-				if !feature.Enabled || feature.Maintenance || feature.Audience != "all" ||
-					!slices.Equal(feature.Placements, []string{"home", "discover", "recent"}) ||
-					!slices.Equal(feature.VisiblePlacements, feature.Placements) {
-					t.Fatalf("unexpected meetup settings: %+v", feature)
-				}
-			case "holidays":
-				foundHolidays = true
-				if !feature.Enabled || feature.Audience != "all" || len(feature.VisiblePlacements) != 3 {
-					t.Fatalf("unexpected holiday settings: %+v", feature)
-				}
 			}
+			byID[feature.ID] = feature
 		}
-		if !foundHolidays {
-			t.Fatalf("holidays not found at %s", endpoint.path)
-		}
-		if !foundMeetups {
-			t.Fatalf("meetups not found at %s", endpoint.path)
-		}
-		if !foundPanda {
-			t.Fatalf("panda not found at %s", endpoint.path)
+		for id, name := range map[string]string{
+			"panda": "熊猫咚咚", "meetups": "好友组局", "holidays": "节假日倒计时", "party": "聚会决定器",
+		} {
+			feature, found := byID[id]
+			if !found {
+				t.Fatalf("%s not found at %s", id, endpoint.path)
+			}
+			if feature.Name != name || !feature.Enabled || feature.Maintenance || feature.Audience != "all" ||
+				!slices.Equal(feature.Placements, []string{"home", "discover", "recent"}) ||
+				!slices.Equal(feature.VisiblePlacements, feature.Placements) {
+				t.Fatalf("unexpected %s settings: %+v", id, feature)
+			}
 		}
 	}
 }

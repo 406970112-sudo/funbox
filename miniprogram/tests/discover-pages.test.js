@@ -67,7 +67,7 @@ test("discover tab filters categories and routes to the remaining tools", () => 
   });
   page.selectCategory({ currentTarget: { dataset: { category: "life" } } });
   assert.equal(page.data.activeCategory, "life");
-  page.data.featureEntries = { holidays: "visible", daysLeft: "visible", notebook: "visible", memes: "visible" };
+  page.data.featureEntries = { holidays: "visible", daysLeft: "visible", notebook: "visible", memes: "visible", party: "visible" };
   page.openHolidays();
   page.openDaysLeft();
   page.openNotebook();
@@ -172,6 +172,7 @@ test("calendar starts on the upcoming year, lets guests browse history and copie
 });
 
 for (const [id, method, route, icon, queries, group = "games"] of [
+  ["party", "openParty", "/packages/discover/party/index", "illustrations/party-entry.png", ["聚会决定器", "摇骰", "大转盘", "抽签", "定庄"], "tools"],
   ["fishing", "openFishing", "/packages/fishing/index", "fishing/entry.png", ["悠闲钓鱼", "垂钓", "休闲游戏", "渔具", "图鉴", "fishing"], "tools"],
   ["paws", "openPaws", "/packages/paws/index", "paws/entry.png", ["喵喵下楼", "猫咪", "下100层", "下一百层", "装扮", "paws"], "tools"],
   ["panda", "openPanda", "/packages/panda/index", "panda/entry.png", ["熊猫咚咚", "竹子", "瓢虫", "虫子", "坐击", "小游戏", "Panda"], "tools"],
@@ -190,7 +191,7 @@ for (const [id, method, route, icon, queries, group = "games"] of [
   };
   t.after(() => { delete global.wx; });
   const { CARDS, getRecentTools, searchTools } = require("../utils/discover-entries");
-  const entry = require("../utils/template-catalog").find(p => p.key === "game." + id);
+  const entry = require("../utils/template-catalog").find(p => p.feature === id);
   assert.equal("/" + entry.route, route);
   assert.equal(entry.feature, id);
   assert.deepEqual(entry.positions, ["discover", "home", "recent"]);
@@ -224,6 +225,7 @@ for (const [id, method, route, icon, queries, group = "games"] of [
   discover.openRecentTool(recent);
   assert.deepEqual(routes, [route + "?from=home", route, route, route + "?from=recent"]);
   for (const query of queries) {
+    assert.deepEqual(searchTools(query, {}), []);
     assert.deepEqual(searchTools(query, { [id]: "hidden" }), []);
     assert.deepEqual(searchTools(query, { [id]: "visible" }).map(t => t.id), [id]);
   }
@@ -257,11 +259,11 @@ function mountDiscover(permissions) {
   return { page, updates, routes };
 }
 
-test("发现入口维护或撤回时，概览、搜索与最近使用遵循各自权限，独立工具仍可进入", t => {
+test("发现入口维护或撤回时，概览、搜索与最近使用遵循各自权限", t => {
   const toasts = [];
   global.wx = { getStorageSync: () => ["notebook", "party"], showToast: ({ title }) => toasts.push(title) };
   t.after(() => { delete global.wx; });
-  const { page, updates, routes } = mountDiscover({ notebook: "visible" });
+  const { page, updates, routes } = mountDiscover({ notebook: "visible", party: "visible" });
   page.onSearchInput({ detail: { value: "清单" } });
   assert.deepEqual(page.data.searchResults.map(tool => tool.id), ["notebook"]);
   assert.ok(page.data.searchHints.includes("清单"));
@@ -269,6 +271,8 @@ test("发现入口维护或撤回时，概览、搜索与最近使用遵循各�
   const notebook = { currentTarget: { dataset: { id: "notebook" } } };
   updates.discover({ notebook: "maintenance" }, "live", "ready");
   assert.equal(page.data.toolGroups.life.items[0].id, "notebook");
+  assert.equal(page.data.toolGroups.fun, false);
+  assert.ok(!page.data.searchHints.includes("骰子"));
   page.openMedia(notebook);
   assert.equal(toasts.length, 1);
   updates.discover({ notebook: "hidden" }, "live", "ready");
@@ -276,12 +280,21 @@ test("发现入口维护或撤回时，概览、搜索与最近使用遵循各�
   assert.equal(page.data.searchResults.length, 0);
   assert.ok(!page.data.searchHints.includes("清单"));
   assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["notebook", "party"]);
-  updates.recent({ notebook: "hidden" }, "live", "ready");
+  updates.recent({ notebook: "hidden", party: "maintenance" }, "live", "ready");
   assert.deepEqual(page.data.recentTools.map(tool => tool.id), ["party"]);
   page.openRecentTool(notebook);
   page.openMedia(notebook);
-  page.openMedia({ currentTarget: { dataset: { id: "party" } } });
-  assert.deepEqual(routes, ["/packages/discover/party/index"]);
+  const party = { currentTarget: { dataset: { id: "party" } } };
+  page.openMedia(party);
+  page.openRecentTool(party);
+  assert.equal(toasts.length, 2);
+  assert.deepEqual(routes, []);
+  updates.recent({ party: "visible" });
+  page.openRecentTool(party);
+  updates.recent({});
+  assert.deepEqual(page.data.recentTools, []);
+  page.openRecentTool(party);
+  assert.deepEqual(routes, ["/packages/discover/party/index?from=recent"]);
   page.onHide();
 });
 
@@ -324,11 +337,10 @@ const wcc = path.join(process.env.WCC_DIR ||
   "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
   process.platform === "win32" ? "wcc.exe" : "wcc");
 
-test("发现概览在各主题下按分类展示图标和入口，点击后可从最近使用再次打开", {
-  skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc",
-}, t => {
+const requiresWcc = { skip: !fs.existsSync(wcc) && "需要微信开发者工具的 wcc" };
+const flat = n => n?.tag ? [n, ...n.children.flatMap(flat)] : [];
+function compileDiscover(file) {
   const cwd = path.resolve(__dirname, "..");
-  const file = "./pages/discover/panel.wxml";
   const templates = fs.readdirSync(path.join(cwd, "templates")).filter(f => f.endsWith(".wxml")).map(f => "./templates/" + f);
   const ctx = { window: {}, console };
   vm.runInNewContext(require("node:child_process").execFileSync(wcc, [file, ...templates], {
@@ -336,14 +348,50 @@ test("发现概览在各主题下按分类展示图标和入口，点击后可�
   }), ctx);
   const render = ctx.$gwx(file);
   const clone = vm.runInContext("JSON.parse", ctx);
-  const flat = n => n?.tag ? [n, ...n.children.flatMap(flat)] : [];
+  return data => flat(render(clone(JSON.stringify(data)), {}, {}));
+}
+
+test("独立工具目录只在放行后显示聚会决定器，维护时保留说明和图片占位，撤回后显示空态", requiresWcc, () => {
+  const render = compileDiscover("./packages/discover/index/index.wxml");
+  let update;
+  const page = mount("packages/discover/index/index", {}, {
+    "../../../utils/feature-entries": {
+      watchFeatureEntries(placement, callback) {
+        assert.equal(placement, "discover");
+        update = callback;
+        return () => {};
+      },
+    },
+  });
+  page.retryEntries();
+  const draw = () => render({ ...page.data, tplReady: true, tpl: { layout: [{ type: "tools", emptyText: "暂无工具" }] } });
+  const partyCard = n => n.attr?.bindtap === "openParty";
+  assert.ok(!draw().some(partyCard));
+  for (const status of ["visible", "maintenance", "hidden"]) {
+    update({ party: status }, "live", "ready");
+    const nodes = draw();
+    assert.equal(nodes.some(n => n.children.includes("暂无工具")), status === "hidden");
+    const card = nodes.find(partyCard);
+    assert.equal(Boolean(card), status !== "hidden");
+    if (!card) continue;
+    assert.equal(card.attr.ariaLabel.includes("维护中"), status === "maintenance");
+    const icon = flat(card).find(n => n.tag === "wx-fb-asset");
+    assert.equal(icon.attr.src, "illustrations/party-entry.png");
+    assert.equal(icon.attr.mode, "aspectFit");
+    assert.equal(icon.attr.fallback, "");
+    assert.ok(flat(icon).some(n => n.children.includes("骰")));
+  }
+});
+
+test("发现概览在各主题下按分类展示图标和入口，点击后可从最近使用再次打开", requiresWcc, t => {
+  const render = compileDiscover("./pages/discover/panel.wxml");
   const { THEME_LABELS, getThemePreview } = require("../utils/theme");
   const assetSeed = require("../config/asset-seed");
   const storage = new Map();
   global.wx = { getStorageSync: k => storage.get(k), setStorageSync: (k, v) => storage.set(k, v) };
   t.after(() => { delete global.wx; });
   const { page, routes, updates } = mountDiscover();
-  const draw = theme => flat(render(clone(JSON.stringify({ ...page.data, ...getThemePreview(theme) })), {}, {}));
+  const draw = theme => render({ ...page.data, ...getThemePreview(theme) });
   const groups = ["life", "fun", "board"];
   const expected = groups.flatMap(group => Array.from(page.data.toolGroups[group].items, item => item.id));
   const native = { daysLeft: "days-art", joker: "jk-emblem", junqi: "jq-mark", sangong: "sg-mark" };
@@ -397,6 +445,7 @@ test("节假日卡片保留首页短日期，并为发现页提供完整跨月�
 
 test("搜索框先失焦也能点中建议，清空后能继续输入，切走收起建议", () => {
   const page = mount("pages/discover/panel", {});
+  page.data.featureEntries = { party: "visible" };
   page.data.searchHints = ["骰子"];
   page.onSearchFocus();
   page.onSearchBlur();

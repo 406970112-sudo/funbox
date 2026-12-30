@@ -538,11 +538,10 @@ Component({
     },
 
     openParty() {
-      const status = this.data.discoverEntries && this.data.discoverEntries.party;
-      if (status && !canOpenFeatureEntry(status)) return;
+      if (!this.canOpenFeature("party")) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       if (recordRecentTool) recordRecentTool("party");
-      navigateTo(wx, { url: discoverPath("party") });
+      navigateTo(wx, { url: discoverPath("party") + "?from=home" });
     },
 
     openCustomTools() {

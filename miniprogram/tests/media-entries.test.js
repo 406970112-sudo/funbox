@@ -7,12 +7,14 @@ const source = require("../../frontend/scripts/mini-asset-source.cjs");
 const seed = require("../config/asset-seed");
 const assets = require("../utils/online-assets");
 const theme = require("../utils/theme");
-const { ROLE_THEMES } = require("../utils/role-themes");
+const { getRoleTheme } = require("../utils/role-themes");
 const { FESTIVALS } = require("../utils/festivals");
 const { TOOL_CATALOG, DEFAULT_HOME_PINNED, CARDS, getHomePinnedTools, getRecentTools } = require("../utils/discover-entries");
 const features = require("../utils/feature-entries");
 
 const icon = "illustrations/listening-entry.png";
+const partyIcon = "illustrations/party-entry.png";
+const illustrations = [["听书", icon], ["聚会决定器", partyIcon]];
 const read = file => fs.readFileSync(require.resolve("../" + file), "utf8");
 const tap = dataset => ({ currentTarget: { dataset } });
 const ids = rows => rows.map(row => row.id);
@@ -122,7 +124,7 @@ test("听书入口在发现、搜索、最近使用和自定义首页共用同�
   discover.onHide();
 });
 
-test("冷启动使用网站原图摘要，断网仍有名称，重连后 fb-asset 恢复，离屏重挂能命中缓存", async t => {
+for (const [name, icon] of illustrations) test(name + "冷启动使用网站原图摘要，断网仍有名称，重连后 fb-asset 恢复，离屏重挂能命中缓存", async t => {
   let online = false;
   const urls = [], files = new Set();
   const fsMock = {
@@ -142,11 +144,21 @@ test("冷启动使用网站原图摘要，断网仍有名称，重连后 fb-asse
     },
   };
   t.after(() => { delete global.wx; });
-  const card = read("templates/discover-entry.wxml").split('name="discover-media"')[1].split("</template>")[0];
-  assert.match(card, /bindtap="openMedia"[\s\S]*discover-title">{{item.title}}<[\s\S]*src="{{item.icon}}" mode="aspectFit"/);
-  assert.match(read("pages/discover/panel.wxml"), /class="recent-icon" src="{{item.icon}}" mode="aspectFit"[\s\S]*{{item.shortLabel}}/);
+  const cards = read("templates/discover-entry.wxml");
+  const panel = read("pages/discover/panel.wxml");
+  const directory = read("packages/discover/index/index.wxml");
+  if (icon === partyIcon) {
+    const card = cards.split('name="discover-party"')[1].split("</template>")[0];
+    assert.match(card, /bindtap="openParty"[\s\S]*discover-title">聚会决定器<[\s\S]*class="party-mark">骰</);
+    assert.match(panel, /class="recent-icon" fallback="" src="illustrations\/party-entry.png" mode="aspectFit"[^>]*>\s*<view class="compact-mark">骰</);
+    assert.match(directory, /is="discover-party"[^>]*status: featureEntries.party/);
+  } else {
+    const card = cards.split('name="discover-media"')[1].split("</template>")[0];
+    assert.match(card, /bindtap="openMedia"[\s\S]*discover-title">{{item.title}}<[\s\S]*src="{{item.icon}}" mode="aspectFit"/);
+    assert.match(panel, /class="recent-icon" src="{{item.icon}}" mode="aspectFit"[\s\S]*{{item.shortLabel}}/);
+    assert.match(directory, /wx:for="{{mediaTools}}"[\s\S]*is="discover-media"/);
+  }
   assert.match(read("templates/home-layout.wxml"), /src="{{card.icon}}" mode="aspectFit"[\s\S]*home-art-mark">{{card.mark}}/);
-  assert.match(read("packages/discover/index/index.wxml"), /wx:for="{{mediaTools}}"[\s\S]*is="discover-media"/);
   const hash = createHash("sha1").update(fs.readFileSync(source(icon))).digest("hex");
   assert.equal(seed[icon], hash);
   const url = "https://xwhub.cn/miniprogram/" + icon.replace(".png", "." + hash + ".png");
@@ -215,17 +227,27 @@ function backgrounds() {
     }
   }
   include(card, ".listening-entry");
+  include(card, ".party-entry");
+  include(panel, ".theme-default .party-entry");
   include(panel, ".recent-section");
   include(panel, ".discover-page.theme-winter .discover-card");
   include(panel, ".theme-winter .recent-section");
   include(home, ".home-layout", "", "--tile-paper");
   include(home, ".theme-winter .home-layout", "", "--tile-paper");
   for (const selector of [".layout-slot", ".layout-option", ".layout-chosen"]) include(layout, selector);
-  for (const { style } of ROLE_THEMES) {
+  for (const { style } of Object.keys(theme.THEME_LABELS).map(getRoleTheme).filter(Boolean)) {
     include(home, ".role-skin .home-layout", style, "--tile-paper");
     include(roles, ".role-skin .discover-card", style);
     include(roles, ".role-skin .discover-grid-slot:nth-child(even) .discover-card:not(.holiday-entry)", style);
     include(roles, ".role-skin .recent-section", style);
+  }
+  const lulu = read("templates/lulu-themes.wxss");
+  for (const [, declarations] of read("templates/lulu-colors.wxss").matchAll(/\.theme-lulu-[\w-]+\s*\{([^}]+)\}/g)) {
+    const style = declarations.replace(/\s/g, "");
+    include(lulu, ".lulu-skin .home-tile", style);
+    for (const parity of ["odd", "even"]) {
+      include(lulu, `.discover-page.lulu-skin .discover-grid-slot:nth-child(${parity}) .discover-card`, style);
+    }
   }
   // New Year and the festival skins use the default media gradients and
   // white home paper. Also cover their tinted surfaces and future overrides.
@@ -237,7 +259,7 @@ function backgrounds() {
   return [...colors].map(rgb => rgb.split(",").map(Number));
 }
 
-test("入口图等比居中且有透明边距，首页、发现、搜索、最近和自定义候选底色不吞图", t => {
+for (const [name, icon] of illustrations) test(name + "入口图等比居中且有透明边距，首页、发现、搜索、最近和自定义候选底色不吞图", t => {
   const css = read("pages/discover/panel.wxss");
   assert.match(css, /\.recent-icon\s*\{[^}]*width:\s*56rpx;\s*height:\s*56rpx/);
   assert.match(css, /\.discover-page \.discover-entry-art\s*\{[^}]*width:\s*96rpx;\s*height:\s*96rpx/);
@@ -267,14 +289,14 @@ test("入口图等比居中且有透明边距，首页、发现、搜索、最�
       if (distance * data[i + 3] / 255 > 115) visible++;
     }
     min = Math.min(min, visible / (width * height));
-    assert.ok(visible > width * height * .15, "听书 on rgb(" + [r, g, b] + ")");
+    assert.ok(visible > width * height * .15, name + " on rgb(" + [r, g, b] + ")");
   }
-  t.diagnostic("听书 · " + samples.length + " 种底色采样 · 最低可辨像素占比 " + (min * 100).toFixed(1) + "%");
+  t.diagnostic(name + " · " + samples.length + " 种底色采样 · 最低可辨像素占比 " + (min * 100).toFixed(1) + "%");
 });
 
 test("跟随系统以及运行中逐项切换现有主题时，发现和首页保留同一图标与卡位", async t => {
   const storage = { accessToken: "theme-test" };
-  const choices = [...theme.THEMES, ...ROLE_THEMES.map(role => role.id)];
+  const choices = Object.keys(theme.THEME_LABELS);
   global.wx = {
     getStorageSync: key => storage[key],
     setStorageSync: (key, value) => { storage[key] = value; },
@@ -285,7 +307,7 @@ test("跟随系统以及运行中逐项切换现有主题时，发现和首页�
   };
   t.after(() => { theme.resetThemeMemoryForTest(); delete global.wx; });
   await theme.refreshServerTheme();
-  const entries = { listening: "visible" };
+  const entries = { listening: "visible", party: "visible" };
   t.mock.method(features, "getFeatureEntriesSnapshot", () => ({ entries, entryState: "ready" }));
   const home = component(t, "pages/index/panel");
   const discover = component(t, "pages/discover/panel");
@@ -296,8 +318,9 @@ test("跟随系统以及运行中逐项切换现有主题时，发现和首页�
   const check = id => {
     assert.equal(theme.getThemeState().effectiveTheme, id);
     for (const panel of [home, discover]) assert.equal(panel.data.themeClass, id === "default" ? "" : "theme-" + id);
-    assert.deepEqual(home.data.homePinnedCards.map(row => row.icon), [icon]);
-    assert.deepEqual(home.data.homePinnedCards.map(row => row.slot), [3]);
+    assert.deepEqual(home.data.homePinnedCards.map(row => row.icon), [icon, partyIcon]);
+    assert.deepEqual(home.data.homePinnedCards.map(row => row.slot), [1, 2]);
+    assert.deepEqual(ids(discover.data.toolGroups.fun.items), ["listening", "party"]);
     assert.deepEqual(discover.data.toolGroups.fun.items.filter(row => row.icon).map(row => row.icon), [icon]);
   };
   for (const id of choices) {

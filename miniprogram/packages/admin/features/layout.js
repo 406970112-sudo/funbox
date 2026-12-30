@@ -11,7 +11,6 @@ const layoutData = {
 function getLayoutWarnings(items, features) {
   const warnings = [];
   for (const item of items) {
-    if (item.id === "party") continue;
     const feature = features.find(f => f.id === item.featureId);
     const placement = item.id === "giftLedger" ? "discover" : "home";
     if (!feature) {

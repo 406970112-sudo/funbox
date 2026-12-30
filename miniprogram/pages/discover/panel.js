@@ -6,6 +6,7 @@ const {
   watchHolidayCard,
   recordRecentTool,
   getRecentTools,
+  isToolListed,
   searchTools,
   QUICK_SEARCH_HINTS,
   TOOL_CATALOG,
@@ -42,18 +43,13 @@ function patchData(page, next) {
   if (changed) page.setData(diff);
 }
 
-function listed(id, entries) {
-  // 聚会决定器是独立工具，不依赖服务端下发入口。
-  return id === "party" ? entries[id] !== "hidden" : ["visible", "maintenance"].includes(entries[id]);
-}
-
 // 概览和分类共用目录顺序。按实际可见入口计行，权限变化后不保留空位。
 function directoryData(entries) {
   const toolGroups = {};
   let overviewRows = 0;
   let overviewGroups = 0;
   for (const { id } of GROUPS) {
-    const items = TOOL_CATALOG.filter(tool => tool.category === id && listed(tool.id, entries))
+    const items = TOOL_CATALOG.filter(tool => tool.category === id && isToolListed(tool.id, entries))
       .map(({ id, shortLabel, title, icon, desc }) => ({
         id, shortLabel: OVERVIEW_LABELS[id] || shortLabel, ...(icon ? { icon, title, desc } : {}),
       }));
@@ -63,7 +59,7 @@ function directoryData(entries) {
       overviewRows += Math.ceil(items.length / 4);
     }
   }
-  return { toolGroups, overviewRows, overviewGroups, pairedDates: listed("daysLeft", entries) };
+  return { toolGroups, overviewRows, overviewGroups, pairedDates: isToolListed("daysLeft", entries) };
 }
 
 function buildInitialDiscoverData() {
@@ -135,7 +131,7 @@ Component({
 
     syncRecentTools(recentFeatureEntries) {
       const recentTools = getRecentTools()
-        .filter(tool => listed(tool.id, recentFeatureEntries))
+        .filter(tool => isToolListed(tool.id, recentFeatureEntries))
         .map(({ id, shortLabel, icon }) => ({ id, shortLabel: id === "threeCard" ? "炸金花" : shortLabel, ...(icon ? { icon } : {}) }));
       patchData(this, { recentFeatureEntries, recentTools });
     },
@@ -256,16 +252,15 @@ Component({
     },
 
     openRecentTool(event) {
-      this.openTool(event.currentTarget.dataset.id, this.data.recentFeatureEntries);
+      this.openTool(event.currentTarget.dataset.id, "recent");
     },
 
-    openTool(id, entries = this.data.featureEntries) {
-      if (!TOOL_CATALOG.some(tool => tool.id === id) || !listed(id, entries)) return;
-      if (entries[id] && !canOpenFeatureEntry(entries[id])) return;
+    openTool(id, from = "discover") {
+      const entries = from === "recent" ? this.data.recentFeatureEntries : this.data.featureEntries;
+      if (!TOOL_CATALOG.some(tool => tool.id === id) || !canOpenFeatureEntry(entries[id])) return;
       if (haptics && haptics.tapLight) haptics.tapLight();
       recordRecentTool(id);
-      const recent = entries === this.data.recentFeatureEntries && id !== "party";
-      navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken()), recent ? "recent" : "") });
+      navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken()), from) });
     },
 
     openMedia(event) { this.openTool(event.currentTarget.dataset.id); },

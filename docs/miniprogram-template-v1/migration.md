@@ -101,7 +101,7 @@
 | `packages/notebook/books/index` | [`notes.books`](../../backend/internal/miniadmin/pilots/notes.books.json) | 笔记本管理。列表和颜色选项区 | 键盘避让、创建、重命名与删除确认 |
 | `packages/discover/index/index` | [`tools.directory`](../../backend/internal/miniadmin/pilots/tools.directory.json) | 分包工具目录。标题、工具卡、分组和顺序 | 主题订阅、入口策略、节假日数据和登录路由。先核实实际入口流量 |
 | `packages/discover/holidays/index` | [`tools.holidays`](../../backend/internal/miniadmin/pilots/tools.holidays.json) | 节假日。年份摘要、假日卡、来源与说明 | 日历计算、调休筛选、跨日刷新、倒计时动效、复制与分享 |
-| `packages/discover/party/index` | [`tools.party`](../../backend/internal/miniadmin/pilots/tools.party.json) | 聚会决定器。模式和活动区块 | 加速度监听、转盘测量、随机结果、动画与资源释放 |
+| `packages/discover/party/index` | [`tools.party`](../../backend/internal/miniadmin/pilots/tools.party.json) | [聚会决定器](../../miniprogram/README.md#聚会决定器)。模式和活动区块 | `party` 入口和分享来源校验、加速度监听、转盘测量、随机结果、动画与资源释放 |
 | `packages/fishing/index` | [`game.fishing`](../../backend/internal/miniadmin/pilots/game.fishing.json) | 悠闲钓鱼。玩法提示、标签栏、抛竿和收线、音量与钓获文案 | 钓场和鱼种、渔具效果、手势判定、图鉴进度与声音播放 |
 | `packages/paws/index` | [`game.paws`](../../backend/internal/miniadmin/pilots/game.paws.json) | 喵喵下楼。开始页、标签栏、移动提示、声音与结算按钮 | 十个场景、百层挑战、道具与装扮、成绩记录、配乐与音效播放 |
 | `packages/panda/index` | [`game.panda`](../../backend/internal/miniadmin/pilots/game.panda.json) | 熊猫咚咚。开始页、坐击与连击提示、暂停、声音设置和结算按钮 | 连续攀爬、换竹与下滑、碰撞判定、计分、最高分保存与音频播放 |

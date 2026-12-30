@@ -81,7 +81,6 @@ function resetHomePinnedTools() {
 }
 
 function resolveHomeToolStatus(id, home = {}, discover = {}) {
-  if (id === "party") return discover.party === "hidden" ? "hidden" : "visible";
   const status = id === "giftLedger" ? discover.giftLedger : home[id];
   return status === "visible" || status === "maintenance" ? status : "hidden";
 }

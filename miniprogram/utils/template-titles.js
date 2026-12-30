@@ -47,6 +47,7 @@ module.exports = {
   "notes.search": "搜索笔记",
   "notes.books": "管理笔记本",
   "tools.holidays": "节假日倒计时",
+  "tools.party": "聚会决定器",
   "game.zombie": "僵尸大作战",
   "game.fishing": "悠闲钓鱼",
   "game.paws": "喵喵下楼",

@@ -16,8 +16,8 @@ type HomeLayout struct {
 	Revision int      `json:"revision"`
 }
 
-// Layout membership never grants feature access. Party is a direct tool and
-// the ledger inherits its discover policy, just like the existing local pins.
+// Layout membership never grants feature access. The ledger inherits its
+// discover policy, just like the existing local pins.
 func validHomeCard(id string) bool {
 	switch id {
 	case "three-card", "holdem", "sichuan", "sangong", "joker", "gomoku", "xiangqi", "junqi", "zombie", "fishing", "paws", "panda",

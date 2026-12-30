@@ -149,7 +149,7 @@
 .paws-entry .discover-desc { color: #86445f; }
 .panda-entry { background: linear-gradient(114deg,#eafbf4,#cdf2e6); }
 .panda-entry .discover-desc { color: #28635b; }
-.fishing-mark, .paws-mark, .panda-mark {
+.fishing-mark, .paws-mark, .panda-mark, .party-mark {
   display: flex;
   width: 100%;
   height: 100%;
@@ -163,6 +163,7 @@
 }
 .paws-mark { background: linear-gradient(145deg,#ae4675,#903660); }
 .panda-mark { background: linear-gradient(145deg,#167466,#155056); }
+.party-mark { background: linear-gradient(145deg,#ac5a19,#874116); }
 .recent-icon .fishing-mark, .recent-icon .paws-mark, .recent-icon .panda-mark { font-size: 28rpx; }
 .theme-winter .gomoku-entry {background:linear-gradient(130deg,#f5fbff,#d6eaff)}
 .theme-winter .gomoku-entry .discover-desc {color:var(--fb-muted)}

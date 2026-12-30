@@ -156,7 +156,7 @@ test("feature rows reuse seeded entry artwork on light card backgrounds", async 
       website: "funbox-logo" },
     "packages/gomoku/table/index": { "room-join": "scan-clay" },
     "templates/discover-entry": { gomoku: "gomoku", xiangqi: "xiangqi", "three-card": "battle-cards", holdem: "holdem",
-      "gift-ledger": "gift-ledger-entry", holidays: "holiday-entry", meetups: "meetup-entry", memes: "meme-entry" },
+      "gift-ledger": "gift-ledger-entry", holidays: "holiday-entry", party: "party-entry", meetups: "meetup-entry", memes: "meme-entry" },
     "templates/sichuan-icon": { sichuan: "entry" },
     "templates/sangong-icon": { sangong: "pot" },
     "templates/note-art": { notebook: "notebook-entry" },
@@ -217,6 +217,37 @@ test("还有几天支持单独关闭发现、保留最近使用和关闭整个�
   const closing = page.toggleFeature(event({ id: days.id }));
   env.confirm();
   await closing;
+  assert.equal(page.data.items[0].state, "closed");
+  assert.equal(page.data.features.find(item => item.id === "holidays").state, "shown");
+});
+
+test("聚会决定器可在实用工具中搜索并独立设置位置、开放对象、维护和总开关", async () => {
+  const party = entry("party", "聚会决定器");
+  const { page, env } = await featureList([party, entry("holidays", "节假日倒计时")], {
+    "PUT /mini-admin/features/party": ({ data }) => ({ feature: { ...party, ...data, revision: data.revision + 1 } }),
+  });
+  page.chooseGroup(event({ id: "tools" }));
+  assert.deepEqual(ids(page.data.items), ["holidays", "party"]);
+  for (const value of ["聚会决定器", "party", "jhjdq", "摇骰子", "大转盘", "抽签定庄"]) {
+    page.editSearch(event({}, { value }));
+    assert.deepEqual(ids(page.data.items), ["party"], value);
+  }
+  page.openSettings(event({ id: party.id }));
+  assert.equal(page.data.homePosition, "未放置");
+  assert.deepEqual(ids(page.data.placements), ["home", "discover", "recent"]);
+  page.togglePlacement(event({ id: "home" }));
+  page.changeRequireLogin(event({}, { value: true }));
+  page.changeMaintenance(event({}, { value: true }));
+  const publish = page.publish();
+  env.confirm();
+  await publish;
+  assert.deepEqual(env.requests.at(-1).data, {
+    enabled: true, visiblePlacements: ["discover", "recent"], audience: "signed_in", maintenance: true, revision: 3,
+  });
+  assert.equal(page.data.items[0].state, "maintenance");
+  const close = page.toggleFeature(event({ id: party.id }));
+  env.confirm();
+  await close;
   assert.equal(page.data.items[0].state, "closed");
   assert.equal(page.data.features.find(item => item.id === "holidays").state, "shown");
 });
@@ -1943,12 +1974,13 @@ test("德州扑克只开了发现和最近使用时提示补选首页，发布�
   assert.deepEqual(env.requests.at(-1).data, { ids: ["three-card", "gomoku", "holdem", "holidays"], revision: 4 });
 });
 
-test("布局提示和保存确认区分关闭、缺少发现位置和受限入口，聚会决定器无需开关", async () => {
+test("布局提示和保存确认区分关闭、缺少发现或首页位置和受限入口", async () => {
   const homeLayout = { ids: ["holdem", "gift-ledger", "gomoku", "party"], revision: 1 };
   const features = [
     entry("holdem", "德州扑克", { enabled: false }),
     entry("gift-ledger", "人情簿", { placements: ["discover", "recent"], visiblePlacements: ["recent"] }),
     entry("gomoku", "五子棋", { audience: "signed_in", maintenance: true }),
+    entry("party", "聚会决定器", { visiblePlacements: ["discover", "recent"] }),
   ];
   harness({
     "GET /mini-admin/session": { permissions: ["features.manage"] },
@@ -1963,7 +1995,8 @@ test("布局提示和保存确认区分关闭、缺少发现位置和受限入�
   assert.match(message, /德州扑克.*入口已关闭/);
   assert.match(message, /人情簿.*未勾选「发现」/);
   assert.match(message, /五子棋.*已登录.*维护/);
-  assert.deepEqual(ids(page.data.layoutWarnings), ["gift-ledger", "gomoku", "holdem"]);
+  assert.match(message, /聚会决定器.*未勾选「首页」/);
+  assert.deepEqual(ids(page.data.layoutWarnings), ["party", "gift-ledger", "gomoku", "holdem"]);
   page.changeLayout(event({ action: "pick", value: "sichuan" }));
   const missing = page.data.layoutWarnings.find(item => item.id === "sichuan");
   assert.doesNotMatch(missing.message, /入口已关闭/);

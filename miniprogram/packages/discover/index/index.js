@@ -3,7 +3,7 @@ const { withTemplate } = require("../../../utils/template-host");
 const { getInitialPageThemeData, bindPageTheme } = require("../../../utils/theme");
 const { syncDaysPreview } = require("../../../utils/days-left-preview");
 const { getAccessToken } = require("../../../utils/auth");
-const { discoverPath, recordRecentTool, watchHolidayCard, TOOL_CATALOG } = require("../../../utils/discover-entries");
+const { discoverPath, recordRecentTool, watchHolidayCard, isToolListed, TOOL_CATALOG } = require("../../../utils/discover-entries");
 const { getInteractionPreferences, motionClass } = require("../../../utils/ui-motion");
 const { watchFeatureEntries, canOpenFeatureEntry } = require("../../../utils/feature-entries");
 
@@ -31,7 +31,8 @@ Page(withTemplate("tools.directory", {
         this._stopHolidayCard();
         this._stopHolidayCard = null;
       }
-      this.setData({ featureEntries, entryState });
+      const toolsEmpty = !TOOL_CATALOG.some(tool => isToolListed(tool.id, featureEntries));
+      this.setData({ featureEntries, entryState, toolsEmpty });
     });
   },
 
@@ -54,7 +55,7 @@ Page(withTemplate("tools.directory", {
   openTool(id) {
     const status = this.data.featureEntries[id];
     if (!canOpenFeatureEntry(status)) return;
-    if (["daysLeft", "fishing", "paws", "panda", "zombie", "junqi", "sichuan", "sangong", "joker"].includes(id)) recordRecentTool(id);
+    if (["daysLeft", "party", "fishing", "paws", "panda", "zombie", "junqi", "sichuan", "sangong", "joker"].includes(id)) recordRecentTool(id);
     navigateTo(wx, { url: discoverPath(id, Boolean(getAccessToken())) });
   },
 
@@ -83,6 +84,7 @@ Page(withTemplate("tools.directory", {
   openSangong() { this.openTool("sangong"); },
   openJoker() { this.openTool("joker"); },
   openMeetups() { this.openTool("meetups"); },
+  openParty() { this.openTool("party"); },
 
   openHolidays() { this.openTool("holidays"); },
   openDaysLeft() { this.openTool("daysLeft"); },

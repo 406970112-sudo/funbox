@@ -190,9 +190,15 @@ test("前台定期复核无变更时不重绘，失败时所有面板收起，�
   assert.equal(a.panels[0].data.entryState, "ready");
   a.change("home-layout");
   assert.equal(a.panels[0].data.entryState, "ready");
-  await a.reply([notebook, mahjong], undefined, ["party"]);
+  const party = { ...notebook, id: "party", visiblePlacements: ["home"] };
+  await a.reply([notebook, mahjong, party], undefined, ["party"]);
   a.select(0);
   assert.equal(a.panels[0].data.homePinnedCards[0].id, "party");
+  assert.equal(a.panels[1].data.featureEntries.party, "hidden");
+  a.change("party");
+  assert.deepEqual(a.panels[0].data.homePinnedCards, []);
+  await a.reply([notebook, mahjong, { ...party, enabled: false }], undefined, ["party"]);
+  assert.deepEqual(a.panels[0].data.homePinnedCards, []);
 });
 
 test("推送连接中断时切换触发静默复查，重连后重新确认，离线新面板不读旧权限", async t => {

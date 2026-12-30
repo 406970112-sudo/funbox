@@ -55,7 +55,7 @@ module.exports = [
   {"key":"notes.books","route":"packages/notebook/books/index","title":"管理笔记本","group":"笔记本","feature":"notebook","positions":["discover","profile","home","recent"]},
   {"key":"tools.directory","route":"packages/discover/index/index","title":"发现更多（工具目录）","group":"实用工具","positions":["direct"]},
   {"key":"tools.holidays","route":"packages/discover/holidays/index","title":"节假日倒计时","group":"实用工具","feature":"holidays","positions":["discover","home","recent"],"movable":["summary","spotlight"]},
-  {"key":"tools.party","route":"packages/discover/party/index","title":"聚会决定器","group":"实用工具","positions":["direct"]},
+  {"key":"tools.party","route":"packages/discover/party/index","title":"聚会决定器","group":"实用工具","feature":"party","positions":["discover","home","recent"]},
   {"key":"game.zombie","route":"packages/zombie/game/index","title":"僵尸大作战","group":"好友对战","feature":"zombie","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.gomoku","route":"packages/gomoku/table/index","title":"五子棋对战","group":"好友对战","feature":"gomoku","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.xiangqi","route":"packages/xiangqi/table/index","title":"中国象棋","group":"好友对战","feature":"xiangqi","positions":["discover","home","recent"],"noCover":true},

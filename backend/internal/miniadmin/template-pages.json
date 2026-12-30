@@ -830,8 +830,11 @@
     "route": "packages/discover/party/index",
     "title": "聚会决定器",
     "group": "实用工具",
+    "feature": "party",
     "positions": [
-      "direct"
+      "discover",
+      "home",
+      "recent"
     ]
   },
   {

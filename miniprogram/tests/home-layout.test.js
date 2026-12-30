@@ -63,7 +63,8 @@ test("权限过滤保留有效位置，维护不放行，隐藏的功能不能�
   assert.deepEqual(ids(cards), ["threeCard", "xiangqi", "holidays"]);
   assert.deepEqual(cards.map(c => c.slot), [1, 2, 3]);
   assert.equal(cards[2].status, "maintenance");
-  assert.deepEqual(resolveHomePinnedCards(["gomoku", "holdem"], {}, visible), []);
+  assert.deepEqual(resolveHomePinnedCards(["gomoku", "holdem", "party"], {}, visible), []);
+  assert.equal(resolveHomePinnedCards(["party"], { party: "maintenance" }, visible)[0].status, "maintenance");
   assert.deepEqual(ids(resolveHomePinnedCards(["giftLedger", "website", "party"], visible, {})), ["party", "website"]);
 });
 

@@ -1,4 +1,5 @@
 const { withTemplate } = require("../../../utils/template-host");
+const { withPlacement } = require("../../../utils/template-share");
 const { shareCover } = require("../../../utils/online-assets");
 const { analyzeDiceRoll, rollDiceValues, attachDiceCoords } = require("../utils/party-logic");
 const { getInteractionPreferences, motionClass, shouldCelebrate } = require("../../../utils/ui-motion");
@@ -291,9 +292,10 @@ Page(withTemplate("tools.party", {
   stopScroll() {},
 
   onShareAppMessage() {
+    const { dice, wheel, draw } = this.data.tpl.sections.modes;
     return {
-      title: "聚会决定器 · 摇骰子、大转盘、抽签定庄",
-      path: "/packages/discover/party/index",
+      title: `聚会决定器 · ${dice}、${wheel}、${draw}`,
+      path: withPlacement("/packages/discover/party/index", this._tplPlacement),
       imageUrl: shareCover("tools"),
     };
   },

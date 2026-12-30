@@ -37,6 +37,7 @@ const entries = {
   "days-left": { group: "tools", icon: "", terms: "hyjt haiyoujitian 农历生日 纪念日 倒计时 到期提醒" },
   "gift-ledger": { group: "tools", icon: "illustrations/gift-ledger-entry.png", terms: "rqb renqingbu" },
   holidays: { group: "tools", icon: "illustrations/holiday-entry.png", terms: "jjrdjs jiejiaridaojishi" },
+  party: { group: "tools", icon: "illustrations/party-entry.png", terms: "摇骰子 抽签定庄 jhjdq juhuijuedingqi" },
   feedback: { group: "other", icon: "illustrations/feedback-entry.png", terms: "意见建议 客服 gnfk gongnengfankui" },
   "add-guide": { group: "other", icon: "add-guide/entry.png", terms: "收藏 添加 500积分 积分 tjxcx wdxcx tianjia wodexiaochengxu" },
   "share-rewards": { group: "other", icon: "share-rewards/cover.png", terms: "邀请好友 分享奖励 积分规则 2100 fxljf fenxianglingjifen" },

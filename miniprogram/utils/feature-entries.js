@@ -34,6 +34,7 @@ const PLACEMENTS = {
   notebook: PERSONAL_DISCOVER_PLACEMENTS,
   memes: PERSONAL_DISCOVER_PLACEMENTS,
   holidays: DISCOVER_PLACEMENTS,
+  party: DISCOVER_PLACEMENTS,
   meetups: DISCOVER_PLACEMENTS,
 };
 const AUDIENCES = ["all", "signed_in", "vip", "svip"];

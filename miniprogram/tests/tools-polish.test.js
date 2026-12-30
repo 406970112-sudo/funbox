@@ -150,8 +150,8 @@ test("home custom pinned tools persist cleanly, respect max-4 cap, and filter hi
 
   const resolved = discoverEntries.resolveHomePinnedCards(
     saved,
-    { notebook: "visible", memes: "hidden" },
-    { giftLedger: "visible", party: "visible" },
+    { notebook: "visible", memes: "hidden", party: "visible" },
+    { giftLedger: "visible", party: "hidden" },
   );
   assert.deepEqual(resolved.map(c => c.id), ["party", "notebook", "giftLedger"]);
 
