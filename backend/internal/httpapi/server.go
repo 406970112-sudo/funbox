@@ -940,6 +940,8 @@ func newServer(
 	mux.HandleFunc("GET /api/v1/realtime/ws", api.handleRealtime)
 	registerMomentsRoutes(mux, api)
 	registerScoreRoutes(mux, api)
+	street := newStreetHub()
+	mux.HandleFunc("GET /api/v1/miniprogram/hotstreet/ws", api.withRateLimitedAPIPipeline("hotstreet-ws", api.withOptionalAuth(api.streetSocket(street))))
 	zombieRooms := newZombieHub()
 	api.zombieRooms = zombieRooms
 	zombieRooms.voices = &api.battleVoice
@@ -966,6 +968,7 @@ func newServer(
 
 	monitorContext, monitorCancel := context.WithCancel(context.Background())
 	go api.monitorZombie(monitorContext, zombieRooms)
+	go api.monitorStreet(monitorContext, street)
 	if scoreService != nil {
 		go api.monitorHoldem(monitorContext)
 		go func() {

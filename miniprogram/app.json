@@ -76,6 +76,7 @@
     { "root": "packages/fishing", "pages": ["index"] },
     { "root": "packages/paws", "pages": ["index"] },
     { "root": "packages/panda", "pages": ["index"] },
+    { "root": "packages/hotstreet", "pages": ["index"] },
     { "root": "components/fb-prop-stage", "pages": [] },
     { "root": "packages/gomoku", "pages": ["table/index"] },
     { "root": "packages/xiangqi", "pages": ["table/index"] },

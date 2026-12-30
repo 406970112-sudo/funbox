@@ -481,6 +481,7 @@
 .theme-default .fishing-entry { background: linear-gradient(114deg,#e7f8ff,#cfeff5); }
 .theme-default .paws-entry { background: linear-gradient(114deg,#fff0f6,#ffe0ee); }
 .theme-default .panda-entry { background: linear-gradient(114deg,#eafbf4,#cdf2e6); }
+.theme-default .hotstreet-entry { background: linear-gradient(114deg,#fff6e7,#ffddc1); }
 .theme-default .battle-entry { background: linear-gradient(114deg,#ebf2ff,#dfebff); }
 .theme-default .holiday-entry { background: linear-gradient(110deg,#e6f8f2,#d5f4e9); }
 

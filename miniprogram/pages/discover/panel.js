@@ -277,6 +277,7 @@ Component({
     openFishing() { this.openTool("fishing"); },
     openPaws() { this.openTool("paws"); },
     openPanda() { this.openTool("panda"); },
+    openHotstreet() { this.openTool("hotstreet"); },
     openZombie() { this.openTool("zombie"); },
     openGomoku() { this.openTool("gomoku"); },
     openXiangqi() { this.openTool("xiangqi"); },

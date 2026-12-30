@@ -27,6 +27,7 @@
         <block wx:if="{{featureEntries.fishing && featureEntries.fishing !== 'hidden'}}"><template is="discover-fishing" data="{{status: featureEntries.fishing}}" /></block>
         <block wx:if="{{featureEntries.paws && featureEntries.paws !== 'hidden'}}"><template is="discover-paws" data="{{status: featureEntries.paws}}" /></block>
         <block wx:if="{{featureEntries.panda && featureEntries.panda !== 'hidden'}}"><template is="discover-panda" data="{{status: featureEntries.panda}}" /></block>
+        <block wx:if="{{featureEntries.hotstreet && featureEntries.hotstreet !== 'hidden'}}"><template is="discover-hotstreet" data="{{status: featureEntries.hotstreet}}" /></block>
         <block wx:if="{{featureEntries.zombie && featureEntries.zombie !== 'hidden'}}"><template is="discover-zombie" data="{{status: featureEntries.zombie}}" /></block>
         <block wx:if="{{featureEntries.gomoku && featureEntries.gomoku !== 'hidden'}}"><template is="discover-gomoku" data="{{status: featureEntries.gomoku}}" /></block>
         <block wx:if="{{featureEntries.xiangqi && featureEntries.xiangqi !== 'hidden'}}"><template is="discover-xiangqi" data="{{status: featureEntries.xiangqi}}" /></block>

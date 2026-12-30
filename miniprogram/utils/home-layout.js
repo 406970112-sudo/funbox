@@ -31,6 +31,7 @@ const tools = [
   card("fishing", "悠闲钓鱼", "fishing/entry.png", "钓", ["六个钓场", "收集图鉴"], "探索六个钓场 · 收集鱼类图鉴", "去钓鱼"),
   card("paws", "喵喵下楼", "paws/entry.png", "喵", ["十个场景", "挑战百层"], "陪小猫下楼 · 挑战第 100 层", "去挑战"),
   card("panda", "熊猫咚咚", "panda/entry.png", "熊", ["滑下竹子", "撞飞瓢虫"], "滑下竹子 · 撞飞瓢虫", "去挑战"),
+  card("hotstreet", "热斗街区", "hotstreet/entry.png", "斗", ["16 位选手", "横屏格斗"], "16 位选手 · 横屏格斗", "去对战"),
   card("listening", "听书", "illustrations/listening-entry.png", "听", ["小说", "评书"], "小说与评书", "去听书"),
   card("website", "更多功能", "brand/funbox-logo.png", "盒", ["访问", "xwhub.cn"], "访问 xwhub.cn", "复制网址"),
 ];

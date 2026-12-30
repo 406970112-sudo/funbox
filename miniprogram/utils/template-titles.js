@@ -51,6 +51,7 @@ module.exports = {
   "game.zombie": "僵尸大作战",
   "game.fishing": "悠闲钓鱼",
   "game.paws": "喵喵下楼",
+  "game.hotstreet": "热斗街区",
   "game.panda": "熊猫咚咚",
   "game.gomoku": "五子棋",
   "game.xiangqi": "中国象棋",

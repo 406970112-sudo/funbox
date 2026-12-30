@@ -176,6 +176,7 @@ for (const [id, method, route, icon, queries, group = "games"] of [
   ["fishing", "openFishing", "/packages/fishing/index", "fishing/entry.png", ["悠闲钓鱼", "垂钓", "休闲游戏", "渔具", "图鉴", "fishing"], "tools"],
   ["paws", "openPaws", "/packages/paws/index", "paws/entry.png", ["喵喵下楼", "猫咪", "下100层", "下一百层", "装扮", "paws"], "tools"],
   ["panda", "openPanda", "/packages/panda/index", "panda/entry.png", ["熊猫咚咚", "竹子", "瓢虫", "虫子", "坐击", "小游戏", "Panda"], "tools"],
+  ["hotstreet", "openHotstreet", "/packages/hotstreet/index", "hotstreet/entry.png", ["热斗街区", "街机", "格斗", "阿燃", "连招", "hotstreet"], "tools"],
   ["zombie", "openZombie", "/packages/zombie/game/index", "zombie/entry.png", ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]],
   ["junqi", "openJunqi", "/packages/junqi/table/index", "", ["军旗", "军棋对战", "陆战棋", "暗棋", "明棋", "翻棋", "junqi"]],
   ["joker", "openJoker", "/packages/three-card/joker/index", "", ["小丑牌", "同牌挑战", "巡演", "构筑", "joker", "xcp"]],
@@ -302,9 +303,9 @@ test("发现分组与筛选共用顺序，搜索建议按权限显示，取消�
   const { page, updates } = mountDiscover();
   const ids = group => Array.from(page.data.toolGroups[group].items, item => item.id);
   assert.deepEqual(ids("life"), ["holidays", "daysLeft", "notebook", "giftLedger"]);
-  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "zombie", "memes", "listening", "party", "meetups"]);
+  assert.deepEqual(ids("fun"), ["fishing", "paws", "panda", "hotstreet", "zombie", "memes", "listening", "party", "meetups"]);
   assert.deepEqual(ids("board"), ["gomoku", "xiangqi", "junqi", "sichuan", "threeCard", "holdem", "sangong", "joker"]);
-  assert.deepEqual([page.data.overviewGroups, page.data.overviewRows], [3, 5]);
+  assert.deepEqual([page.data.overviewGroups, page.data.overviewRows], [3, 6]);
   for (const [index, category] of ["all", "life", "fun", "board"].entries()) {
     page.selectCategory({ currentTarget: { dataset: { category } } });
     assert.equal(page.data.activeCategory, category);

@@ -493,6 +493,7 @@ test("管理后台的游戏结算与表情包生成结果使用各自的标题",
 for (const [id, fields] of [
   ["fishing", { play: { cast: "开始抛竿" }, sound: { ambient: "自然声" } }],
   ["paws", { play: { guide: "按住左右两侧控制小猫" }, sound: { ambient: "自然声" } }],
+  ["hotstreet", { roster: { title: "全员格斗", practice: "试招" }, play: { pause: "暂停中" }, result: { again: "再战" } }],
   ["panda", { intro: { start: "开始挑战" }, play: { hit: "下滑" }, sound: { effects: "动作音效" }, result: { again: "再玩一局" } }],
 ]) test(id + " 从最近使用打开，采用已发布的区块文案，收回入口后仅能完成本轮", async t => {
   const key = "game." + id;

@@ -27,6 +27,11 @@ function sessionState(page, key) {
   if (key === "game.fishing" && page.data.fishingActive === true) return "playing";
   if (key === "game.paws" && page.data.pawsActive === true) return "playing";
   if (key === "game.panda" && page.data.pandaActive === true) return "playing";
+  if (key === "game.hotstreet") {
+    if (page.data.hotstreetActive === true) return "playing";
+    if (page.room && page.data.friends) return "waiting";
+    return;
+  }
   if (key === "game.gomoku" || key === "game.xiangqi" || key === "game.junqi") {
     if (phase === "playing" || phase === "result" || (key === "game.junqi" && phase === "deploy")) return "playing";
     if (phase === "waiting" && page.game?.code) return "waiting";

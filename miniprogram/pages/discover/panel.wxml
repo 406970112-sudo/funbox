@@ -89,6 +89,9 @@
       <fb-asset wx:elif="{{item.id === 'panda'}}" class="recent-icon" src="panda/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
         <view class="panda-mark">熊</view>
       </fb-asset>
+      <fb-asset wx:elif="{{item.id === 'hotstreet'}}" class="recent-icon" src="hotstreet/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+        <view class="hotstreet-mark">斗</view>
+      </fb-asset>
       <fb-asset wx:elif="{{item.id === 'zombie'}}" class="recent-icon" src="zombie/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
         <view class="zombie-placeholder"></view>
       </fb-asset>
@@ -195,6 +198,7 @@
           <template wx:elif="{{item.id === 'fishing'}}" is="discover-fishing" data="{{compact: true, status: featureEntries.fishing}}" />
           <template wx:elif="{{item.id === 'paws'}}" is="discover-paws" data="{{compact: true, status: featureEntries.paws}}" />
           <template wx:elif="{{item.id === 'panda'}}" is="discover-panda" data="{{compact: true, status: featureEntries.panda}}" />
+          <template wx:elif="{{item.id === 'hotstreet'}}" is="discover-hotstreet" data="{{compact: true, status: featureEntries.hotstreet}}" />
           <template wx:elif="{{item.id === 'zombie'}}" is="discover-zombie" data="{{compact: true, status: featureEntries.zombie}}" />
           <template wx:elif="{{item.id === 'gomoku'}}" is="discover-gomoku" data="{{compact: true, status: featureEntries.gomoku}}" />
           <template wx:elif="{{item.id === 'xiangqi'}}" is="discover-xiangqi" data="{{compact: true, status: featureEntries.xiangqi}}" />

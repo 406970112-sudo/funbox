@@ -34,7 +34,7 @@ function makeUpgrade(t) {
 }
 
 function checkProxy(site) {
-  for (const route of ['/api/v1/realtime/ws', '/api/v1/miniprogram/zombie/ws', '/api/v1/miniprogram/feature-events']) {
+  for (const route of ['/api/v1/realtime/ws', '/api/v1/miniprogram/zombie/ws', '/api/v1/miniprogram/hotstreet/ws', '/api/v1/miniprogram/feature-events']) {
     const pieces = site.split('location = ' + route + ' {');
     assert.equal(pieces.length, 2, 'expected one WebSocket location for ' + route);
     const block = pieces[1].split('}')[0];
@@ -71,7 +71,7 @@ test('new and upgraded sites preserve WebSocket paths without duplicates', t => 
   const site = newSite();
   checkProxy(site);
   const upgrade = makeUpgrade(t);
-  const previous = site.replace(/location = \/api\/v1\/miniprogram\/feature-events \{[^}]+\}/, '');
+  const previous = site.replace(/location = \/api\/v1\/miniprogram\/hotstreet\/ws \{[^}]+\}/, '').replace(/location = \/api\/v1\/miniprogram\/feature-events \{[^}]+\}/, '');
   const legacy = previous.replace(/location = \/api\/v1\/miniprogram\/zombie\/ws \{[^}]+\}/, '');
   for (const input of [site, previous, legacy, read('templates/app.example.com.conf').replace('/var/www/__APP_NAME__/frontend', '/fixture')]) {
     const updated = upgrade(input);

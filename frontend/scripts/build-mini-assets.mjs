@@ -25,6 +25,7 @@ const publicAssets = {
   fishing: ['png', 'jpg', 'mp3'],
   paws: ['png', 'jpg', 'mp3'],
   panda: ['png', 'mp3'],
+  hotstreet: ['png', 'jpg'],
   holdem: ['png', 'mp3'], sichuan: ['png', 'mp3'], zombie: ['png', 'jpg', 'mp3'], 'add-guide': ['png'],
   gomoku: ['png', 'jpg', 'mp3'], xiangqi: ['png', 'jpg', 'mp3'],
 };

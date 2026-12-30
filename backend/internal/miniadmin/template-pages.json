@@ -958,6 +958,15 @@
     "noCover": true
   },
   {
+    "key": "game.hotstreet",
+    "route": "packages/hotstreet/index",
+    "title": "热斗街区",
+    "group": "趣味娱乐",
+    "feature": "hotstreet",
+    "positions": ["discover", "home", "recent"],
+    "noCover": true
+  },
+  {
     "key": "media.listening",
     "route": "packages/listening/index",
     "title": "听书",

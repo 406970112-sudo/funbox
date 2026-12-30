@@ -1,0 +1,225 @@
+<import src="/templates/template-state.wxml" />
+<view wx:if="{{!tplReady}}" class="pending">
+  <template is="template-state" data="{{message:tplMessage}}" />
+  <button class="exitPage" bindtap="exitPage" aria-label="返回">‹</button>
+</view>
+<view wx:if="{{tplReady && tpl}}" id="arena" class="arena" style="--left:{{left}}px;--right:{{right}}px;--bottom:{{bottom}}px;--cap:{{cap}}px" catchtouchmove="prevent">
+<canvas wx:if="{{phase!='lobby'}}" hidden="{{!!netWait||!!sheet||!!failure||(stageHidden&&phase=='load')}}" id="stage" style="opacity:{{phase=='load'?0:1}}" class="world" type="2d" disable-scroll="true" catchtouchstart="pad" catchtouchmove="pad" catchtouchend="pad" catchtouchcancel="pad"></canvas>
+<button wx:if="{{phase=='lobby'&&!sheet&&!failure}}" class="exitPage" bindtap="exitPage" aria-label="返回">‹</button>
+<scroll-view wx:if="{{phase=='lobby'&&!sheet&&!failure&&tpl.layout.length>3}}" class="bulletins" scroll-y>
+ <block wx:for="{{tpl.layout}}" wx:key="slot">
+   <view wx:if="{{item.type=='notice'}}" class="ft-notice">{{item.text}}</view>
+ </block>
+</scroll-view>
+<block wx:if="{{phase=='lobby'&&!story&&!failure}}" wx:for="{{tpl.layout}}" wx:key="slot" wx:for-item="region">
+<view wx:if="{{region.type === 'roster'}}" class="select {{region.skin}} {{team?'rosterTeam':''}}">
+ <view wx:for="{{pair}}" wx:key="id" class="hero h{{index}}">
+   <fb-asset class="ink keyArt" style="transform:scaleX({{item.id%2==index?1:-1}})" src="hotstreet/poster{{item.id}}.png" fallback="hotstreet/ink{{item.id}}.png" mode="aspectFill"/>
+   <view class="veil"></view>
+   <view class="bio">
+    <view class="job"><text class="rank">{{friends?(index==side?'我方':'好友'):(index?'CPU':'1P')}}</text>{{item.job}} · {{item.style}}</view>
+    <view class="nameRow">
+      <view class="title">{{item.name}}</view>
+      <button wx:if="{{!friends&&!team}}" class="audition" id="premiere{{index}}" data-side="{{index}}" bindtap="premiere" hover-class="touching"><view class="playMark"/>实战演示</button>
+    </view>
+    <view wx:if="{{team}}" class="squad">
+     <view class="seats">
+      <view wx:for="{{rows[index]}}" wx:key="id" wx:for-index="seat" wx:for-item="mate" bindtap="seat" data-side="{{index}}" data-seat="{{seat}}" id="seat{{index}}{{seat}}" class="seat {{slots[index]==seat&&side==index?'spot':''}}" hover-class="touching">
+       <view class="crop" style="transform:translateY(-{{mate.eye}}%)"><fb-asset class="portrait" src="hotstreet/roster.png" mode="scaleToFill" style="top:{{mate.t}}%;left:{{mate.l}}%"/></view>
+       <view class="seatName">{{mate.name}}</view><text class="slotNum">{{seat+1}}</text>
+      </view>
+     </view>
+    </view>
+    <view wx:else class="artnote">{{item.trait}}</view>
+    <view wx:if="{{friends}}" class="seatStatus {{net.ready[index]?'locked':''}}">{{netWait?'连接中':!net.online[index]?(seated?'暂时离线':'等待加入'):net.ready[index]?'已准备':index==side?'选择你的格斗家':'选人中'}}</view>
+    <view wx:else class="bioActions"><button wx:if="{{!team}}" class="book arcLink" id="story{{index}}" bindtap="openArc" data-side="{{index}}">列传</button><button class="book" id="book{{index}}" bindtap="moves" data-side="{{index}}">{{team?item.name+' · ':''}}招式录  〉</button></view>
+   </view>
+ </view>
+ <view class="lineup">
+  <view class="mast"><text class="seal">激斗</text><text class="brand">{{region.title}}</text><text wx:if="{{friends}}" class="versusLabel">好友对战</text><view wx:else class="ruleToggle" hover-class="touching" bindtap="toggleTeam" id="teamSwitch"><view id="solo" data-team="0" class="{{!team?'ruleOn':''}}">{{region.solo}}</view><view id="teams" data-team="1" class="{{team?'ruleOn':''}}">{{region.team}}</view></view></view>
+  <view wx:if="{{friends}}" class="matchStatus">
+    <text>{{side==0?'1P 房主':'2P 挑战者'}}</text>
+    <text>{{netWait?'连接中':!paired?(seated?'等待重连':'等待好友'):net.ready[side]?'等待对方准备':'两胜制 · 60 秒'}}</text>
+  </view>
+  <view wx:else class="options">
+    <button class="pick {{side==0?'pActive':''}}" id="side0" data-side="0" bindtap="side">1P 选手</button>
+    <button class="pick {{side==1?'cActive':''}}" id="side1" data-side="1" bindtap="side">CPU 对手</button>
+    <button class="pick level" id="level" bindtap="level">{{levelName}} <text>↻</text></button>
+    <button class="pick friendCTA" bindtap="createFriend" id="friend" hover-class="touching">好友对战</button>
+  </view>
+  <view class="grid">
+    <view hover-class="touching" wx:for="{{list}}" wx:key="id" id="pick{{index}}" class="role {{(team?owners[index]==0:pair[0].id==index)?'picked':''}} {{(team?owners[index]==1:pair[1].id==index)?'versus':''}}" data-i="{{index}}" bindtap="pick">
+      <view class="crop" style="transform:translateY(-{{item.eye}}%)"><fb-asset class="portrait" style="left:{{item.l}}%;top:{{item.t}}%" src="hotstreet/roster.png" mode="scaleToFill"/></view>
+      <view class="name">{{item.name}}</view>
+      <text wx:if="{{team&&marks[index]}}" class="marker badge">{{marks[index]}}</text>
+      <text wx:elif="{{!team&&(pair[0].id==index||pair[1].id==index)}}" class="marker">{{pair[0].id==index?'1P':friends?'2P':'CPU'}}</text>
+    </view>
+  </view>
+  <view class="location">
+    <fb-asset class="sceneArt" src="hotstreet/{{arena}}.jpg" mode="aspectFill"/>
+    <view wx:if="{{friends&&(side==1||net.ready[side])}}" class="scene lockedScene">{{stageName}} <text>{{side==1?'房主选场':'已锁定'}}</text></view>
+    <block wx:else>
+      <button id="backdropPrev" data-step="-1" bindtap="stage">‹</button><button class="scene" id="backdrop" data-step="1" bindtap="stage">{{stageName}} <text>0{{sky+1}} / 06</text></button><button id="backdropNext" data-step="1" bindtap="stage">›</button>
+    </block>
+  </view>
+  <view wx:if="{{friends}}" class="tools vsTools">
+    <button class="minor" bindtap="exitFriend">离房</button>
+    <button wx:if="{{!netWait&&!seated&&side===0}}" class="fight" open-type="share" id="inviteFriend">邀请好友</button>
+    <button wx:elif="{{paired}}" class="fight" id="readyFriend" bindtap="friendReady">{{net.ready[side]?'取消准备':'准 备'}}</button>
+    <button wx:else class="minor" disabled>等待连接</button>
+  </view>
+  <view wx:else class="tools"><button class="minor" id="practice" data-mode="practice" bindtap="fight">{{region.practice}}</button><button class="fight" id="fight" data-mode="cpu" bindtap="fight">{{team?region.relay:region.fight}}</button><button class="minor" id="demo" data-mode="demo" bindtap="fight">{{region.watch}}</button></view>
+ </view>
+</view>
+</block>
+<view class="cover {{tpl.sections.play.skin}}" wx:if="{{phase=='load'&&!failure}}">
+ <button class="exitPage" aria-label="取消加载，返回选人" bindtap="lobby">‹</button>
+ <fb-asset class="back" src="hotstreet/{{arena}}.jpg" mode="aspectFill"/>
+ <block wx:if="{{onTeam}}">
+    <view class="duo">
+      <view wx:for="{{pair}}" wx:key="id" class="enterArt enter{{index}}">
+        <fb-asset class="sceneArt" src="hotstreet/finale{{item.id}}.png" style="transform:skew(5deg) scaleX({{item.id%2==index?1:-1}})" mode="aspectFill"/>
+        <view class="enterLabel"><text>{{item.name}}</text><view class="life"><view style="width:{{health[index]}}%"></view></view></view>
+      </view>
+      <view class="bout"><text>第 {{round}} 战</text>VS</view>
+    </view>
+    <view class="carry">{{carry||'三人接战　·　胜者保留体力和战气'}}</view>
+ </block>
+ <view wx:else class="vs">{{pair[0].name}} <text>VS</text> {{pair[1].name}}</view>
+ <view class="thin"><view style="width:{{progress}}%"></view></view>
+ <view class="memo">{{stageName}}　·　{{netWait?netWait:friends&&!paired?'等待好友重连':friends&&stageHidden?'等待好友加载':tpl.sections.play.loading+' '+progress+'%'}}</view>
+</view>
+<view wx:if="{{friends&&netWait&&phase==='play'&&!sheet}}" class="dark">
+  <view class="dialog"><view class="label reconnect">{{netWait}}</view>
+   <view class="note">双方同步暂停，席位保留 60 秒</view>
+   <button bindtap="confirmFriendExit">退出房间</button>
+  </view>
+</view>
+<view wx:if="{{sheet=='novel'&&!failure}}" class="novel" style="--accent:{{tale.color}}">
+ <fb-asset class="scenery" src="hotstreet/{{arena}}.jpg" mode="aspectFill"/>
+ <view class="topInk"></view>
+ <block wx:if="{{screen=='cover'}}">
+  <view class="leaf"><fb-asset class="leafArt" src="hotstreet/ink{{tale.hero}}.png" mode="scaleToFill" style="transform:scaleX({{tale.hero%2?-1:1}});top:-{{list[tale.hero].eye*0.50}}%"/><view class="lowInk"></view></view>
+  <view class="spine"></view>
+  <view class="profile">
+    <view class="labelStrip"><text>{{tale.job}}</text> {{tale.style}}</view>
+    <view class="signature"><button id="prevArc" data-step="-1" bindtap="turnArc">‹</button>{{tale.who}}<button id="nextArc" data-step="1" bindtap="turnArc">›</button></view>
+    <view class="caption">{{tale.trait}}</view>
+  </view>
+  <view class="chapter">
+   <view class="imprint"><text class="redSeal">列传</text>第 {{tale.volume}} 卷 <text class="levelTag">{{tale.level}}</text></view>
+   <view class="arcTitle">{{tale.name}}</view>
+   <view class="arcText">{{tale.intro}}</view>
+   <view class="sceneRow">
+    <view wx:for="{{tale.rivals}}" wx:key="id" class="slice {{item.now?'lit':''}} {{item.won?'won':''}}" bindtap="selectChallenger" data-which="{{index}}">
+      <fb-asset class="sceneArt" mode="aspectFill" src="hotstreet/finale{{item.id}}.png" style="left:{{item.shift}}%"/>
+      <view class="mask"></view>
+      <text class="chapterN">0{{index+1}}</text>
+      <view wx:if="{{item.mark||item.won}}" class="stamp">{{item.mark?'印':'胜'}}</view>
+      <view class="chapterName">{{item.name}}</view>
+    </view>
+   </view>
+   <view class="footNote" wx:if="{{tale.notSaved}}">本机未能存档，本次进度暂存于内存</view>
+   <view class="footNote" wx:elif="{{tale.last}}">{{tale.last}}</view>
+   <view class="footNote" wx:else>通关 {{tale.total}} / 16 　·　 本卷招印 {{tale.badges}} / 3</view>
+   <view class="arcFoot">
+     <button class="arcSoft" wx:if="{{tale.cleared}}" bindtap="arcEnd" id="reviewEnd">回顾终章</button>
+     <view class="arcCount" wx:else>第 {{tale.step+1}} 战　<text>{{tale.place}}</text></view>
+     <button id="arcMeet" class="arcGo" bindtap="arcMeet">{{tale.loss?'再战':tale.step?'下一战':'启 程'}}　›</button>
+   </view>
+  </view>
+ </block>
+ <block wx:elif="{{screen=='meet'}}">
+   <view class="duelPane charLeft"><fb-asset class="sceneArt" mode="aspectFill" src="hotstreet/finale{{tale.hero}}.png" style="transform:skewX(8deg) scaleX({{tale.hero%2?-1:1}})"/><view class="fadeInk"></view></view>
+   <view class="duelPane charRight"><fb-asset class="sceneArt" mode="aspectFill" src="hotstreet/finale{{tale.target}}.png" style="transform:skewX(8deg) scaleX({{tale.target%2?1:-1}})"/><view class="fadeInk"></view></view>
+   <view class="namePlate first"><text>{{tale.who}}</text>{{tale.answer}}</view>
+   <view class="namePlate second"><text>{{tale.opponent}}</text>{{tale.speech}}</view>
+   <view class="duelMark">VS</view>
+   <view class="sceneHeading">{{tale.name}}　/　 第 {{tale.step+1}} 战　·　{{tale.place}}</view>
+   <view class="entryBar">
+    <view class="markHelp"><view><text class="redSeal">招印</text>{{tale.key}}　{{tale.targetMove}}</view><text>{{tale.loss?tale.last+'　·　重试保留进度':'命中这招并取胜可得印，取胜即可过关'}}</text></view>
+    <button class="arcGo" id="arcFight" data-mode="cpu" bindtap="fight">{{tale.loss?'再试一次':'开 战'}}　›</button>
+   </view>
+ </block>
+ <block wx:else>
+  <fb-asset class="lastArt" mode="aspectFill" src="hotstreet/finale{{tale.hero}}.png" style="transform:scaleX({{tale.flip}});width:{{tale.zoom}}%;height:{{tale.zoom}}%;top:{{(100-tale.zoom)*0.41}}%"/>
+  <view class="endVeil"></view>
+  <view class="ending">
+    <view class="imprint"><text class="redSeal">终章</text>{{tale.who}}　/　{{tale.level}}通关</view>
+    <view class="arcTitle">{{tale.name}}</view>
+    <view class="arcText">{{tale.end}}</view>
+    <view class="epilogue">本卷招印 {{tale.badges}} / 3　 ·　 最高 {{tale.streak}} 连击</view>
+    <view class="footNote" wx:if="{{tale.notSaved}}">本机未能存档，本次进度暂存于内存</view>
+    <view class="arcFoot"><button class="arcSoft" bindtap="endButton" id="arcReplay">{{tale.complete?'重读本卷':'本卷目录'}}</button><button id="another" class="arcGo" data-step="1" bindtap="turnArc">下一卷　›</button></view>
+  </view>
+ </block>
+ <button class="backInk" id="arcBack" bindtap="arcBack">‹　{{screen=='meet'?'本卷目录':'选人'}}</button>
+</view>
+<view class="dark" wx:elif="{{sheet||failure}}">
+  <fb-asset wx:if="{{!failure&&sheet!='moves'&&phase=='play'}}" src="hotstreet/{{arena}}.jpg" mode="aspectFill" class="shade"/>
+ <view class="dialog" wx:if="{{failure}}">
+   <view class="label">对战暂时无法开始</view>
+   <view class="note">{{failure}}</view>
+   <button class="hot" id="retry" bindtap="retry">重新载入</button>
+   <button bindtap="lobby">返回选人</button>
+ </view>
+ <view class="manual" wx:elif="{{sheet=='moves'}}">
+   <fb-asset src="hotstreet/poster{{profile.id}}.png" fallback="hotstreet/ink{{profile.id}}.png" mode="aspectFill" class="art"/>
+   <view class="page">
+    <view class="bookhead"><text>{{profile.name}} · {{profile.style}}</text><button bindtap="bookTab" id="toggleInfo">{{general?'专属招式':'通用操作'}}</button><button id="closeBook" class="x" bindtap="close">×</button></view>
+    <scroll-view scroll-y enhanced show-scrollbar class="commands" scroll-top="{{scroll}}">
+     <view wx:for="{{general?common:profile.table}}" class="row" bindtap="watch" data-preview="{{index}}">
+       <text>{{item[0]}}</text><text>{{item[1]}}</text><text class="descriptor">{{item[2]}}</text>
+       <view wx:if="{{phase=='lobby'&&!general&&(index==0||index==1||index==2||index==3||index==4||index==5)}}" data-preview="{{index}}" id="showMove{{index}}" catchtap="watch" class="rowPlay" hover-class="touching"><view class="triangle"></view>演示</view>
+       <view wx:elif="{{phase=='lobby'&&!general&&item[3]}}" data-preview="{{index}}" id="combo{{item[3]}}" catchtap="watch" class="rowPlay train" hover-class="touching">跟练</view>
+       <view wx:elif="{{phase=='lobby'&&!general&&item.length>4}}" data-preview="{{index}}" id="defend{{item[4]}}" catchtap="watch" class="rowPlay train" hover-class="touching">跟练</view>
+     </view>
+    </scroll-view>
+    <view class="foot">
+      <button class="hot" wx:if="{{!story}}" bindtap="fight" id="try" data-mode="practice">{{phase=='play'?'重练':'试招'}}</button>
+      <button wx:if="{{!story}}" bindtap="fight" id="roll" data-mode="practice" data-drill="yes">搓招</button>
+      <button wx:if="{{!story}}" bindtap="fight" id="defend" data-mode="practice" data-defense="start">防反</button>
+      <button wx:if="{{!story}}" bindtap="fight" id="leap" data-mode="jump">跳跃</button>
+      <button bindtap="moves" data-side="{{guideSide?0:1}}">看{{guideSide?'我方':'对手'}}</button>
+    </view>
+   </view>
+ </view>
+ <block wx:else>
+ <block wx:for="{{tpl.layout}}" wx:key="slot" wx:for-item="region">
+ <view class="verdict {{region.skin}}" wx:if="{{region.type === 'result' && sheet=='end'}}">
+  <view class="laurel">
+   <fb-asset class="sceneArt" src="hotstreet/ink{{champ.id}}.png" mode="aspectFill" style="transform:scaleX({{champ.id%2==0?1:-1}})"/>
+   <view class="award"><text>{{region.highlight}}</text><view>{{champ.name}}</view>
+    <view class="counts"><text>{{champ.record}} 胜</text><text>最高 {{champ.combo}} 连击</text><text>{{champ.total}} 伤害</text></view>
+   </view>
+  </view>
+  <view class="report">
+   <view class="reportHead"><text>{{outcome}}</text><text>{{score}}</text></view>
+   <view class="results">
+    <view wx:for="{{history}}" wx:key="round" class="roundRow">
+      <text class="roundNo">0{{item.round}}</text>
+      <text class="{{item.winner===0?'champL':''}}">{{item.left}}</text>
+      <text class="medal">{{item.winner===0?'胜':item.winner===-1?'平':''}}</text>
+      <text class="vsign">VS</text>
+      <text class="medal cyan">{{item.winner===1?'胜':item.winner===-1?'平':''}}</text>
+      <text class="{{item.winner===1?'champR':''}}">{{item.right}}</text>
+    </view>
+   </view>
+   <view wx:if="{{friends}}" class="foot">
+      <button bindtap="exitFriend">退出房间</button>
+      <button class="hot" bindtap="friendReady" disabled="{{!paired}}">{{!paired?'等待好友':net.ready[side]?'取消再战':region.again}}</button>
+    </view>
+    <view wx:else class="foot"><button id="lobby" bindtap="lobby">{{region.home}}</button><button class="hot" id="again" data-mode="{{mode}}" bindtap="fight">{{region.again}}</button></view>
+  </view>
+ </view>
+ <view class="dialog {{region.skin}}" wx:elif="{{region.type === 'play' && sheet!='end'}}">
+  <view class="label">{{sheet=='exit'?'退出本场对战？':region.pause}}</view>
+  <block wx:if="{{sheet!='exit'}}"><view class="foot"><button id="sound" bindtap="toggle" data-opt="sound">音效 {{sound?'开':'关'}}</button><button bindtap="toggle" id="shake" data-opt="shake">震动 {{shake?'开':'关'}}</button></view>
+  <button data-side="0" bindtap="moves" id="movePause">{{region.moves}}</button><button id="restart" data-mode="{{mode}}" bindtap="fight">{{region.restart}}</button></block>
+  <button class="hot" id="resume" bindtap="close">{{region.resume}}</button>
+  <button wx:if="{{story}}" id="returnArc" bindtap="arcExit">返回本卷</button><button wx:else id="lobby" bindtap="lobby">返回选人</button>
+ </view>
+ </block>
+ </block>
+</view>
+</view>

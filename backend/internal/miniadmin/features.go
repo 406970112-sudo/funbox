@@ -64,6 +64,7 @@ var featureCatalog = []struct {
 	{"fishing", "悠闲钓鱼", []string{"home", "discover", "recent"}},
 	{"paws", "喵喵下楼", []string{"home", "discover", "recent"}},
 	{"panda", "熊猫咚咚", []string{"home", "discover", "recent"}},
+	{"hotstreet", "热斗街区", []string{"home", "discover", "recent"}},
 	{"gomoku", "五子棋对战", []string{"home", "discover", "recent"}},
 	{"xiangqi", "中国象棋", []string{"home", "discover", "recent"}},
 	{"junqi", "军棋对战", []string{"home", "discover", "recent"}},
@@ -246,7 +247,7 @@ func defaultFeature(id string) (Feature, error) {
 			f := Feature{
 				ID: id, Name: definition.name, Placements: slices.Clone(definition.placements),
 				FeatureSettings: FeatureSettings{
-					Enabled:           id != "website" && id != "holdem" && id != "sichuan" && id != "sangong" && id != "junqi" && id != "joker" && id != "add-guide",
+					Enabled:           id != "website" && id != "holdem" && id != "sichuan" && id != "sangong" && id != "junqi" && id != "joker" && id != "add-guide" && id != "hotstreet",
 					Audience:          "all",
 					VisiblePlacements: slices.Clone(definition.placements),
 				},

@@ -68,5 +68,6 @@ module.exports = [
   {"key":"game.fishing","route":"packages/fishing/index","title":"悠闲钓鱼","group":"趣味娱乐","feature":"fishing","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.paws","route":"packages/paws/index","title":"喵喵下楼","group":"趣味娱乐","feature":"paws","positions":["discover","home","recent"],"noCover":true},
   {"key":"game.panda","route":"packages/panda/index","title":"熊猫咚咚","group":"趣味娱乐","feature":"panda","positions":["discover","home","recent"],"noCover":true},
+  {"key":"game.hotstreet","route":"packages/hotstreet/index","title":"热斗街区","group":"趣味娱乐","feature":"hotstreet","positions":["discover","home","recent"],"noCover":true},
   {"key":"media.listening","route":"packages/listening/index","title":"听书","group":"趣味娱乐","feature":"listening","positions":["discover","home","recent"],"noCover":true}
 ];

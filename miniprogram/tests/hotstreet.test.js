@@ -1,0 +1,314 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { createHash } = require("node:crypto");
+const { defaults, validate } = require("../utils/template-contract");
+const source = require("../../frontend/scripts/mini-asset-source.cjs");
+const seed = require("../config/asset-seed");
+const { assetUrl } = require("../utils/online-assets");
+const { assetKey } = require("../packages/hotstreet/core/media");
+const engine = require("../packages/hotstreet/core/combat");
+const story = require("../packages/hotstreet/core/chronicle");
+const { layout } = require("../packages/hotstreet/ui/pad");
+const sizes = require("../packages/hotstreet/core/cost");
+const game = "game.hotstreet";
+
+test("热斗街区仅打包代码，所有角色、招式和舞台可从首次启动清单解析", t => {
+  const root = __dirname + "/../packages/hotstreet";
+  let bytes = 0;
+  for (const file of fs.readdirSync(root, { recursive: true })) {
+    const stat = fs.statSync(root + "/" + file);
+    if (!stat.isFile()) continue;
+    assert.match(file, /\.(js|json|wxml|wxss)$/);
+    bytes += stat.size;
+  }
+  t.diagnostic("热斗街区分包源文件合计 " + (bytes / 1024).toFixed(1) + " KB");
+  assert.ok(bytes < 2048 * 1024);
+  assert.equal(require("../packages/hotstreet/index.json").pageOrientation, "landscape");
+  assert.equal(engine.people.length, 16);
+  assert.equal(engine.arenas.length, 6);
+  const keys = new Set(["entry", "roster", "flint", "glaze", "surgeIce", "surgeJet", "recover16"]);
+  engine.arenas.forEach((name, i) => { keys.add(name); keys.add("post" + i); });
+  engine.people.forEach((_, i) => {
+    for (const prefix of ["poster", "ink", "finale", "fitCel", "tailor", "vortex", "impactSpiral"]) keys.add(prefix + i);
+    keys.add("splice" + (i >> 1));
+  });
+  assert.deepEqual(new Set(Object.keys(seed).filter(k => k.startsWith("hotstreet/"))), new Set([...keys].map(assetKey)));
+  for (const id of keys) {
+    const key = assetKey(id);
+    const file = fs.readFileSync(source(key));
+    assert.equal(createHash("sha1").update(file).digest("hex"), seed[key], key);
+    assert.match(assetUrl(key), /^https:\/\/xwhub\.cn\/miniprogram\/hotstreet\/[a-z0-9-]+\.[a-f0-9]{40}\.(png|jpg)$/);
+    if (key.endsWith(".png")) {
+      assert.equal(file.toString("ascii", 1, 4), "PNG");
+      if (sizes[id]) assert.equal(sizes[id], file.readUInt32BE(16) * file.readUInt32BE(20) * 4, key);
+    } else assert.equal(file.readUInt16BE(), 0xffd8);
+  }
+});
+
+test("热斗街区列传按游客和账号分开，切号后不能覆盖另一人的记录", t => {
+  const storage = new Map();
+  global.wx = { getStorageSync: k => storage.get(k), setStorageSync: (k, v) => storage.set(k, v) };
+  t.after(() => { delete global.wx; });
+  const guest = story.shelfKey();
+  const first = story.fresh(0, 1, {});
+  const result = { winner: 0, card: { round: 1, line: [0, 7], hits: [4, 2], lost: [30, 100], mark: true } };
+  assert.ok(story.settle(first, result, {}, guest));
+  assert.equal(story.fresh(0, 1, story.load(guest)).next, 1);
+  storage.set("accessToken", "signed-in");
+  storage.set("funboxUser", { id: "one" });
+  const user = story.shelfKey();
+  assert.notEqual(user, guest);
+  assert.deepEqual(story.load(user), {});
+  storage.set("funboxUser", { id: "two" });
+  const late = story.fresh(0, 1, {});
+  story.settle(late, result, {}, user);
+  assert.equal(late.notSaved, true);
+  assert.deepEqual(story.load(story.shelfKey()), {});
+});
+
+function mount(t) {
+  const urls = [], redirects = [];
+  const images = new Map(Object.keys(sizes).map(k => [assetUrl(assetKey(k)), k]));
+  const frame = { width: 860, height: 400, left: 0, top: 0 };
+  const ctx = new Proxy({
+    globalAlpha: 1, measureText: () => ({ width: 20 }),
+    createLinearGradient: () => ctx, createRadialGradient: () => ctx,
+    drawImage(image, ...args) { assert.ok(image?.width); assert.ok(args.every(Number.isFinite)); },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const canvas = {
+    getContext: () => ctx,
+    createImage() {
+      return { set src(path) {
+        const id = images.get(path);
+        assert.ok(id, path);
+        this.width = 1024;
+        this.height = sizes[id] / (this.width * 4);
+        queueMicrotask(() => this.onload());
+      } };
+    },
+    requestAnimationFrame(run) { this.frame = run; return 1; },
+    cancelAnimationFrame() { this.frame = null; },
+  };
+  const state = { offline: false, denied: false, urls, redirects, canvas };
+  global.wx = {
+    env: { USER_DATA_PATH: "/test" },
+    getWindowInfo: () => ({ windowWidth: frame.width, windowHeight: frame.height, pixelRatio: 2 }),
+    getMenuButtonBoundingClientRect: () => ({ top: 5 }),
+    getStorageSync() {}, setStorageSync() {}, showToast() {},
+    switchTab({ url }) { redirects.push(url); },
+    request({ url, success }) {
+      if (url.endsWith("/miniprogram/features")) {
+        const entry = { id: "hotstreet", enabled: !state.denied, maintenance: false, audience: "all", visiblePlacements: ["recent"] };
+        return queueMicrotask(() => success({ statusCode: 200, data: { viewerRole: "", features: [entry] } }));
+      }
+      assert.match(url, /page-entry\/game\.hotstreet\?placement=recent&contract=3/);
+      const data = { viewerRole: "", access: "visible", pageKey: game, revision: 2, ...validate(game, defaults[game]),
+        features: [{ id: "hotstreet", enabled: true, maintenance: false, audience: "all", visiblePlacements: ["recent"] }] };
+      queueMicrotask(() => success(state.denied ? { statusCode: 403, data: { error: "mini_feature_restricted" } }
+        : { statusCode: 200, data }));
+    },
+    downloadFile({ url, success }) {
+      urls.push(url);
+      success({ statusCode: state.offline ? 503 : 200, tempFilePath: url });
+    },
+    getFileSystemManager: () => ({
+      getFileInfo: ({ filePath, success }) => success({ digest: seed[assetKey(images.get(filePath))] }),
+      copyFileSync() { throw Error("cache full"); },
+    }),
+  };
+  let page;
+  global.Page = def => { page = { ...def, data: structuredClone(def.data) }; };
+  global.getCurrentPages = () => [{}, page];
+  const file = require.resolve("../packages/hotstreet/index");
+  delete require.cache[file];
+  require(file);
+  page.setData = (patch, done) => { Object.assign(page.data, patch); done?.(); };
+  page.createSelectorQuery = () => ({
+    select() { return this; }, fields() { return this; },
+    boundingClientRect(callback) { callback(frame); return this; },
+    exec(callback) { if (callback) state.loading = callback([{ ...frame, node: canvas }]); },
+  });
+  page.onLoad({ from: "recent" });
+  t.after(() => {
+    page.onUnload();
+    delete global.Page; delete global.getCurrentPages; delete global.wx;
+    delete require.cache[file];
+  });
+  return { page, state };
+}
+
+const tap = dataset => ({ currentTarget: { dataset } });
+test("横屏实战首开失败后重试，暂停恢复和收回入口都保留本轮，退出释放画布", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  assert.equal(page.data.tplReady, true);
+  assert.equal(page.onShareAppMessage().path, "/packages/hotstreet/index?from=recent");
+  assert.equal(state.urls.length, 0);
+  page.pick(tap({ i: 12 }));
+  page.stage(tap({ step: 1 }));
+  state.offline = true;
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  assert.ok(page.data.failure);
+  assert.equal(page.data.hotstreetActive, false);
+  state.offline = false;
+  page.retry();
+  await state.loading;
+  assert.equal(page.data.failure, "");
+  assert.equal(page.data.phase, "play");
+  assert.equal(page.data.progress, 100);
+  assert.ok(state.urls.includes(assetUrl(assetKey("surgeJet"))));
+  assert.ok(!state.urls.includes(assetUrl(assetKey("tailor3"))));
+  const punch = layout(0).punch;
+  page.pad({ type: "touchstart", changedTouches: [{ identifier: 3, x: punch.x * 860 / 1280, y: punch.y * 400 / 600 }] });
+  for (let n = 1; n <= 30; n++) state.canvas.frame(n * 1000 / 60);
+  page.onHide();
+  assert.equal(page.data.sheet, "pause");
+  assert.equal(state.canvas.frame, null);
+  await page.onShow();
+  assert.equal(page.canStartGame(), true);
+  page.close();
+  assert.equal(typeof state.canvas.frame, "function");
+  state.denied = true;
+  await page._tplRuntime.refresh();
+  assert.equal(page.data.tplReady, true);
+  const before = state.urls.length;
+  page.fight(tap({ mode: "cpu" }));
+  assert.equal(state.urls.length, before);
+  assert.equal(page.data.mode, "practice");
+  page.lobby();
+  assert.equal(page.data.tplReady, false);
+  assert.equal(state.canvas.frame, null);
+  assert.equal(engine.current(), null);
+  assert.deepEqual(state.redirects, ["/pages/index/index"]);
+});
+
+test("取消载入后忽略迟到的帧表，重新进入可组队和查看列传", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  page.fight(tap({ mode: "cpu" }));
+  assert.equal(page.data.phase, "load");
+  page.lobby();
+  await state.loading;
+  assert.equal(page.data.phase, "lobby");
+  assert.equal(page.data.hotstreetActive, false);
+  assert.equal(state.canvas.frame, undefined);
+  assert.equal(engine.current(), null);
+  page.toggleTeam({});
+  page.seat(tap({ side: 0, seat: 1 }));
+  page.pick(tap({ i: page.data.teams[1][1] }));
+  assert.equal(new Set(page.data.teams.flat()).size, 6);
+  page.toggleTeam({});
+  page.openArc(tap({ side: 0 }));
+  assert.equal(page.data.sheet, "novel");
+  page.arcMeet();
+  page.fight(tap({ mode: "cpu" }));
+  await state.loading;
+  assert.equal(engine.current().fighters[1].id, page.data.tale.target);
+  page.arcExit();
+  assert.equal(page.data.screen, "cover");
+  assert.equal(engine.current(), null);
+});
+
+test("16 位选手的六组招式在战斗中逐帧取图，动作坐标有效且命中停顿不漂移", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  let frames = 0, stops = 0;
+  for (let i = 0; i < engine.people.length; i++) {
+    page.pick(tap({ i }));
+    page.moves(tap({ side: 0 }));
+    page.watch(tap({ preview: 0 }));
+    await state.loading;
+    assert.equal(page.data.failure, "", engine.people[i]);
+    assert.equal(engine.current().fighters[0].id, i);
+    for (let slot = 0; slot < 6; slot++) {
+      engine.action("show" + slot);
+      let prior;
+      for (let n = 0; n < 580 && !engine.showing().ended; n++) {
+        state.canvas.frame(++frames * 1000 / 60);
+        const sim = engine.current();
+        const poses = engine.forms().map(p => {
+          assert.ok([p.x, p.y, p.w, p.h].every(Number.isFinite));
+          assert.ok(sizes[p.key], p.key);
+          return [p.key, p.p, p.x, p.y, p.dir, p.act?.angle, p.act?.motion.hair, p.act?.motion.silk];
+        });
+        if (prior && sim.stop > 0 && prior.time === sim._elapsed && prior.t === sim.fighters[0].t) {
+          assert.deepEqual(poses, prior.poses, engine.people[i] + "/" + slot);
+          stops++;
+        }
+        prior = { time: sim._elapsed, t: sim.fighters[0].t, poses };
+      }
+      assert.ok(engine.showing().ended, engine.people[i] + "/" + slot);
+    }
+    page.lobby();
+  }
+  assert.ok(stops > 0);
+  t.diagnostic(frames + " 帧，含 " + stops + " 帧命中停顿");
+});
+
+test("好友对战的 16 位角色在不同渲染帧率、按键预测和断线补帧下保持同步", () => {
+  const netplay = require("../packages/hotstreet/core/netplay");
+  const { Duel } = engine;
+  const snapshot = duel => duel.fighters.map(f => [f.id, f.x, f.y, f.face, f.hp, f.power, f.state, f.move, f.combo]);
+  for (let hero = 0; hero < 16; hero++) {
+    const serial = hero + 1;
+    const views = [0, 1].map(() => new Duel({ mode: "local", hero, rival: (hero + 5) % 16 }));
+    let ops = [null, null];
+    const ack = [0, 0];
+    const peers = views.map((view, side) => netplay.create(Duel, view, {
+      side, serial, emit() {},
+      send(packet) {
+        assert.equal(packet.type, "input");
+        assert.ok(packet.seq > ack[side]);
+        ack[side] = packet.seq;
+        ops[side] = packet.ops;
+      },
+    }));
+    for (const p of peers) {
+      assert.equal(p.press("punch"), false);
+      p.tick({ serial, frame: 0 });
+    }
+    const missed = [];
+    for (let frame = 1; frame <= 100; frame++) {
+      if (frame === 46) {
+        for (const p of peers) p.pause();
+        for (const packet of missed) peers[1].tick(packet, true);
+        assert.deepEqual(snapshot(peers[1].confirmed), snapshot(peers[0].confirmed));
+        for (const p of peers) p.resume();
+      }
+      for (const p of peers) {
+        if (p.side === 1 && frame >= 40 && frame < 46) continue;
+        if (frame === 1) p.hold(p.side ? { left: true } : { right: true });
+        if (frame === 16) p.hold({});
+        if (frame === 17 + p.side * 2 || frame === 66) p.press("skill");
+        if (frame % 13 === p.side) p.press(frame % 2 ? "kick" : "punch");
+        for (let i = 0; i < (p.side ? 3 : 1); i++) p.advance(p.side ? 1 / 90 : 1 / 30);
+      }
+      if (frame === 46) ops = [[0], [0]];
+      const packet = { serial, frame, ack: ack.slice(), ops };
+      ops = [null, null];
+      peers[0].tick(packet);
+      if (frame >= 40 && frame < 46) missed.push(packet);
+      else {
+        peers[1].tick(packet);
+        peers[1].tick(packet);
+        assert.deepEqual(snapshot(peers[0].confirmed), snapshot(peers[1].confirmed), hero + "/" + frame);
+      }
+    }
+    assert.ok(peers[0].confirmed.fighters.some(f => f.hp < 100), "实际命中 " + hero);
+  }
+});
+
+test("重连可以跳过倒数，不能漏掉实战帧，未确认的画面最多预演十步", () => {
+  const netplay = require("../packages/hotstreet/core/netplay");
+  const view = new engine.Duel({ mode: "local" });
+  const p = netplay.create(engine.Duel, view, { side: 0, serial: 1, emit() {}, send() {} });
+  p.tick({ serial: 1, frame: -4 });
+  p.pause();
+  p.tick({ serial: 1, frame: 1, ops: [null, null], ack: [0, 0] }, true);
+  p.resume();
+  p.advance(2);
+  assert.ok(Math.abs(view._elapsed - p.confirmed._elapsed - 10 / 120) < 1e-8);
+  assert.throws(() => p.tick({ serial: 1, frame: 3 }), /对战帧中断/);
+});

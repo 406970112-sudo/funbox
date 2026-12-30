@@ -203,6 +203,19 @@
 - 「页面模板 → 趣味娱乐 → 熊猫咚咚」使用协议 3 的 [game.panda](../backend/internal/miniadmin/pilots/game.panda.json)，开场、对局、声音和结算文案可以独立调整。变更默认模板后运行 `node scripts/sync-mini-templates.cjs`。
 - [透明入口图、原创配乐和动作音效](../frontend/assets/panda/)随网站发布。更新素材后运行 `node scripts/sync-mini-assets.cjs`。发布网站资源和 Go 服务后，先用 `node scripts/verify-mini-media.cjs panda` 校验线上文件，再发布小程序。按 [iOS 清单](../docs/miniprogram-ios-images.md) 验证清缓存首开、入口主题切换、离线「熊」字占位、恢复联网、连续换竹和双指坐击。分别测试音乐与音效开关、下滑摩擦声、切后台暂停和退出停音。
 
+## 热斗街区
+
+- 横屏分包为 [packages/hotstreet/index](packages/hotstreet/index.js)。在「发现 → 趣味娱乐」或搜索「热斗街区」「格斗」进入。可选 16 位角色、6 个场景，进行人机单挑、3V3 接战、练习和观战。「招式录」提供逐击演示与连招跟练。列传进度按游客和登录账号分别保存在本机。
+- 在选人页点「好友对战 → 邀请好友」，通过微信分享房间。首位成功加入的人获得 2P 席位，双方各选一位角色，房主选场地。两人都准备并加载完成后同步倒数开战。好友模式为 1V1，每回合 60 秒，先赢两回合获胜。遇到平局最多打五回合，按胜场结算。双方点「再来一局」可留在房间重新选人。3V3 接战仍为单机模式。
+- [房间服务](../backend/internal/httpapi/hotstreet.go)按每秒 30 次分发双方操作，[客户端](packages/hotstreet/core/netplay.js)每次推进四步，玩家本地可提前预演动作。服务端核对双方提交的结束帧、剩余血量、最高连击和胜者，结果不一致时不计胜负。好友对战不涉及积分。
+- 分享卡只包含邀请凭证和入口来源。返回原页面可用原身份和私有席位凭证自动重连。检测到断线后暂停对战，保留席位 60 秒。主动退出、空闲超过 10 分钟、加载超过 90 秒或服务重启均会结束房间。小程序进程被关闭后需重新约战。
+- 「管理工作台 → 入口管理 → 实用工具 → 热斗街区」使用 `hotstreet`，初始关闭。选择目标版本后配置开放对象、维护状态和首页、发现、最近使用的位置。首页展示还需在「发现更多」布局中选择卡片。分享保留入口来源并重新验权。关闭入口后，同一账号可继续当前对战至结算，无法开新局。
+- 「页面模板 → 趣味娱乐 → 热斗街区」使用协议 3 的 [game.hotstreet](../backend/internal/miniadmin/pilots/game.hotstreet.json)。选人、对战、结算三个区块的文案和公告可编辑。动作判定、输入和画布绘制在本地执行。默认模板有改动时运行 `node scripts/sync-mini-templates.cjs`。
+- [入口、立绘、动作帧、招式特效和背景](../frontend/assets/hotstreet/)随网站发布。选人页请求头像表、两张立绘和当前场景，开战时按对阵双方加载战斗素材。音效由 Web Audio 在本机合成。素材更新后运行 `node scripts/sync-mini-assets.cjs`。部署网站资源和 Go 服务后，运行 `node scripts/verify-mini-media.cjs hotstreet` 校验线上清单与文件，再发布小程序。开发版可使用 `packages/hotstreet/index` 和参数 `from=discover` 复查。
+- 联机发布时确认微信的 socket 合法域名包含 `wss://www.xwhub.cn`，并更新 Nginx 的 `/api/v1/miniprogram/hotstreet/ws` 升级规则。房间保存在 Go 进程内，多实例部署时应将此路径的所有连接路由到同一实例。
+- 从项目根目录运行 `(cd backend && go test -tags hotstreet_e2e ./internal/httpapi -run '^TestHotstreetPeers$' -count=1)`。两个独立的 Node 客户端通过本地 WebSocket 服务实测分享入房、触控出招、重连、切后台、结算和再战。微信接口、媒体解码与画布由测试替身提供，仍需两台真机验证分享卡、弱网和画面。
+- 运行 `node --test miniprogram/tests/hotstreet.test.js` 检查资源、存档和对战生命周期。按 [iOS 清单](../docs/miniprogram-ios-images.md) 在清缓存后验证冷启动、横屏安全区、摇杆与按键多点触控、三人换场、切后台恢复和退回竖屏。
+
 ## 小丑牌入口
 
 - 开发者工具若停在欢迎页或显示其他工程，从「项目 → 打开最近项目」选择 `funbox-miniprogram`。首次导入选择包含 `project.config.json` 和 `app.json` 的 `miniprogram/` 目录。调试副本时同步完整工作树，包含新增的分包和组件。窗口没有加载模拟器时，可单独重开该工程，等待普通编译完成，确认页面路径为 `pages/index/index`。若编译器提示找不到文件，先按提示检查分包路径。

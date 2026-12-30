@@ -17,6 +17,7 @@ const paths = {
   fishing: "/packages/fishing/index",
   paws: "/packages/paws/index",
   panda: "/packages/panda/index",
+  hotstreet: "/packages/hotstreet/index",
   gomoku: "/packages/gomoku/table/index",
   xiangqi: "/packages/xiangqi/table/index",
   junqi: "/packages/junqi/table/index",
@@ -43,6 +44,11 @@ const TOOL_CATALOG = [
     id: "panda", title: "熊猫咚咚", category: "fun", shortLabel: "熊猫咚咚",
     desc: "带熊猫滑下竹子，撞飞瓢虫",
     keywords: ["大熊猫", "爬竹子", "滑竹子", "竹林", "换竹", "瓢虫", "撞飞虫子", "下滑", "坐击", "连击", "休闲游戏", "小游戏", "panda", "xiongmaodongdong", "xmdd"],
+  },
+  {
+    id: "hotstreet", title: "热斗街区", category: "fun", shortLabel: "热斗街区",
+    desc: "16 位选手，横屏街机格斗",
+    keywords: ["街机", "格斗", "横屏", "连招", "对战", "人机", "练习", "小游戏", "阿燃", "青岚", "3V3", "hotstreet", "rdjq", "redoujiequ"],
   },
   {
     id: "zombie", title: "僵尸大作战", category: "fun", shortLabel: "打僵尸",

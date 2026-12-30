@@ -32,6 +32,7 @@ const entries = {
   fishing: { group: "tools", icon: "fishing/entry.png", terms: "yxdy youxiandiaoyu diaoyu" },
   paws: { group: "tools", icon: "paws/entry.png", terms: "mmxl miaomiaoxialou xialou" },
   panda: { group: "tools", icon: "panda/entry.png", terms: "zhuzi piaochong" },
+  hotstreet: { group: "tools", icon: "hotstreet/entry.png", terms: "redoujiequ rdjq gedou hengping jieji 对战 街机 格斗" },
   listening: { group: "tools", icon: "illustrations/listening-entry.png", terms: "tingshu" },
   memes: { group: "tools", icon: "illustrations/meme-entry.png", terms: "bqb biaoqingbao" },
   "days-left": { group: "tools", icon: "", terms: "hyjt haiyoujitian 农历生日 纪念日 倒计时 到期提醒" },

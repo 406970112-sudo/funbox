@@ -1,0 +1,1704 @@
+page {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #160e15;
+  color: #ffe9bf;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+button::after {
+  border: 0;
+}
+button {
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  background: none;
+  color: inherit;
+}
+button.button-hover {
+  opacity: 0.74;
+  transform: scale(0.97);
+}
+.arena,
+.world,
+.select,
+.cover,
+.dark {
+  position: absolute;
+  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.world {
+  display: block;
+  background: #191117;
+}
+.arena {
+  font-size: 3.4vh;
+  line-height: 1.2;
+}
+.hero {
+  position: absolute;
+  width: 31.7%;
+  height: 100%;
+  top: 0;
+  overflow: hidden;
+  color: #ffeacf;
+}
+.h0 {
+  left: 0;
+  background: #8f301f;
+}
+.h1 {
+  right: 0;
+  background: #07616c;
+}
+.ink,
+.veil,
+.back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.veil {
+  background: linear-gradient(
+    0deg,
+    #100c15 0%,
+    rgba(23, 12, 16, 0.89) 22%,
+    rgba(25, 15, 19, 0.13) 50%,
+    transparent 65%
+  );
+}
+.bio {
+  position: absolute;
+  left: calc(var(--left) + 2.4vw);
+  bottom: calc(var(--bottom) + 3vh);
+  width: 88%;
+}
+.h1 .bio {
+  text-align: right;
+  left: auto;
+  right: calc(var(--right) + 2.4vw);
+}
+.job {
+  font-size: 3.05vh;
+  font-weight: 650;
+  white-space: nowrap;
+  text-shadow: 0 2px 3px #321715;
+}
+.rank,
+.marker,
+.seal {
+  background: #c12f17;
+  color: #fff3ca;
+  padding: 0.45vh 0.85vw;
+  font: 900 italic 3.4vh Arial;
+  margin-right: 0.65vw;
+}
+.h1 .rank,
+.versus .marker {
+  background: #01707e;
+}
+.title,
+.brand,
+.fight,
+.label,
+.bookhead,
+.vs {
+  font-family: "Xingkai SC", "Kaiti SC", STKaiti, KaiTi, serif;
+  font-weight: 900;
+}
+.title {
+  font-size: 10.3vh;
+  letter-spacing: 0.45vw;
+  line-height: 1.17;
+  transform: skew(-6deg);
+  margin: 1.2vh 0;
+  color: #ffedcd;
+  text-shadow: 0 0.6vh 0.5vh #331416;
+}
+.artnote {
+  color: #f3c798;
+  font-size: 3vh;
+  line-height: 1.32;
+  max-width: 23vw;
+  min-height: 5vh;
+}
+.h1 .artnote {
+  margin-left: auto;
+}
+.book,
+.minor,
+.foot button,
+.dialog button,
+.bookhead button {
+  border: 1px solid #735447;
+  background: #211a20;
+  color: #f9dcb0;
+  font-weight: 700;
+}
+.book {
+  padding: 0 1.1vw;
+  display: inline-block;
+  height: 8vh;
+  font-size: 3.55vh;
+  line-height: 7.1vh;
+  transform: skew(-5deg);
+  margin-top: 1.3vh;
+}
+.lineup {
+  position: absolute;
+  left: 30.2%;
+  width: 39.6%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 2.2vh 1.25vw calc(2.1vh + var(--bottom));
+  background: linear-gradient(145deg, #382424, #151116 40%, #21151a);
+  border-left: 0.25vw solid #c9975c;
+  border-right: 0.25vw solid #c9975c;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35vh;
+  box-shadow: 0 0 3vw #200c0c99;
+}
+.mast,
+.tools,
+.options,
+.location,
+.foot,
+.bookhead,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mast {
+  height: 9.3vh;
+  white-space: nowrap;
+}
+.brand {
+  font-size: 7.6vh;
+  transform: skew(-7deg);
+  letter-spacing: 0.25vw;
+  color: #ffe2ac;
+}
+.seal {
+  writing-mode: vertical-rl;
+  font-size: 2.8vh;
+  line-height: 1;
+  font-weight: bold;
+  font-style: normal;
+  padding: 0.6vh 0.22vw;
+  border: 1px solid #ffac69;
+  transform: rotate(-6deg);
+}
+.subtle {
+  font-size: 2.65vh;
+  letter-spacing: 0.15vw;
+  color: #d1a16c;
+  margin-left: 0.7vw;
+}
+.tools,
+.options,
+.location {
+  gap: 0.55vw;
+}
+.options {
+  height: 7.35vh;
+}
+.pick {
+  height: 100%;
+  font-size: 3.27vh;
+  font-weight: 700;
+  flex: 1;
+  background: #33282b;
+  color: #c8ae98;
+  transform: skew(-6deg);
+  line-height: 7.35vh;
+}
+.level {
+  flex: 0.92;
+  color: #ffdf9b;
+}
+.level text {
+  color: #e2a459;
+}
+.pActive,
+.cActive {
+  color: white;
+  background: #b6381c;
+  box-shadow: inset 0 -0.5vh #ffbd79;
+}
+.cActive {
+  background: #096171;
+  box-shadow: inset 0 -0.5vh #61eeed;
+}
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 0.72vh;
+}
+.role {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid #574242;
+  border-radius: 0.75vh;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  background: #6b4b39;
+}
+.crop {
+  position: absolute;
+  width: 100%;
+  height: 0;
+  padding-top: 150%;
+  top: 37%;
+  left: 0;
+}
+.portrait {
+  width: 400%;
+  height: 400%;
+  position: absolute;
+}
+.name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-size: 3vh;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.075vw;
+  background: linear-gradient(transparent, #190f13e8 69%);
+  color: #fff0d8;
+  line-height: 4.4vh;
+  text-shadow: 0 1px 2px #1a0b0b;
+  padding-top: 1vh;
+}
+.picked,
+.versus {
+  border: 0.53vh solid #ff672f;
+}
+.versus {
+  border-color: #4ff9ff;
+}
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 2.75vh;
+  line-height: 1.14;
+  padding: 0.25vh 0.32vw;
+  background: #e23b0e;
+}
+.location {
+  height: 8vh;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #956644;
+}
+.location .sceneArt {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0.49;
+}
+.location button {
+  font-size: 6.1vh;
+  position: relative;
+  width: 14%;
+  line-height: 7.8vh;
+  text-shadow: 1px 2px 4px #150f0c;
+}
+.location button.scene,
+.location .lockedScene {
+  position: relative;
+  text-align: center;
+  flex: 1;
+  font-size: 3.65vh;
+  font-weight: 800;
+}
+.scene text {
+  font-size: 2.6vh;
+  color: #ffc371;
+  margin-left: 0.7vw;
+}
+.tools {
+  height: 10vh;
+}
+.tools button,
+.foot button {
+  height: 100%;
+  flex: 1;
+  line-height: 9.4vh;
+  transform: skew(-6deg);
+  font-size: 3.65vh;
+}
+.tools .fight,
+.hot,
+.dialog .hot,
+.foot .hot {
+  background: linear-gradient(165deg, #ff672d, #b9230d 75%);
+  border: 1px solid #ff9e61;
+  color: #fff3d2;
+  text-shadow: 0 2px 2px #82200d;
+}
+.tools .fight {
+  font-size: 5.8vh;
+  flex: 1.48;
+}
+.cover,
+.dark {
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #160f17;
+}
+.cover {
+  flex-direction: column;
+}
+.cover .back {
+  opacity: 0.27;
+  z-index: -1;
+}
+.vs {
+  font-size: 11vh;
+}
+.vs text,
+.score {
+  color: #ff853b;
+  font: italic 900 11vh Arial;
+}
+.thin {
+  width: 40vw;
+  margin: 4vh 0 2vh;
+  height: 0.8vh;
+  background: #432521;
+}
+.thin view {
+  height: 100%;
+  background: #ffba61;
+}
+.memo {
+  color: #f4ce9f;
+  font-size: 3.4vh;
+}
+.dark {
+  background: #0d080cbb;
+}
+.dialog,
+.manual {
+  background: linear-gradient(160deg, #342026, #181319);
+  border: 1px solid #af784e;
+  padding: 4vh 2vw;
+  width: 42vw;
+  box-sizing: border-box;
+  box-shadow: 0 1.5vh 5vh #0b0509ba;
+}
+.dialog {
+  text-align: center;
+}
+.label {
+  font-size: 7.1vh;
+  line-height: 1.2;
+  margin-bottom: 3vh;
+}
+.dialog button,
+.foot button {
+  margin: 1.6vh 0 0;
+  width: 100%;
+  font-size: 4vh;
+  height: 10vh;
+  line-height: 9.8vh;
+}
+.foot {
+  gap: 0.8vw;
+}
+.note {
+  font-size: 3.3vh;
+  line-height: 1.45;
+  margin: 2vh 0;
+}
+.manual {
+  display: flex;
+  padding: 0;
+  width: 89vw;
+  height: 82vh;
+}
+.manual .art {
+  width: 29%;
+  height: 100%;
+}
+.page {
+  flex: 1;
+  min-width: 0;
+  padding: 2vh 2vw;
+}
+.bookhead {
+  height: 10vh;
+  justify-content: space-between;
+  font-size: 5vh;
+}
+.bookhead button {
+  font-size: 3.2vh;
+  padding: 2vh 0.8vw;
+}
+.bookhead .x {
+  font-size: 5vh;
+  background: none;
+  border: 0;
+  padding: 0 0.5vw;
+}
+.commands {
+  height: 53vh;
+  margin-top: 1vh;
+}
+.row {
+  font-size: 3.05vh;
+  line-height: 1.25;
+  padding: 2.3vh 0;
+  border-bottom: 1px solid #ffffff22;
+}
+.row text:first-child {
+  width: 23%;
+  color: #ffb663;
+}
+.row text:nth-child(2) {
+  width: 31%;
+  font-weight: 700;
+  color: #fff0d1;
+}
+.row text:last-child {
+  flex: 1;
+  color: #dcbfa7;
+}
+.arena button {
+  min-width: 0;
+  box-sizing: border-box;
+  width: auto;
+}
+.grid {
+  width: 100%;
+  overflow: hidden;
+}
+.grid .role {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.lineup .tools button,
+.lineup .options button,
+.dialog button,
+.page .foot button {
+  width: 100%;
+}
+.hero .book {
+  padding-left: 1.4vw;
+  padding-right: 0.8vw;
+}
+.bio {
+  box-sizing: border-box;
+  width: 75%;
+}
+.location button.scene {
+  width: auto;
+}
+.world {
+  z-index: 0;
+}
+.role.touching {
+  opacity: 0.6;
+}
+.bookhead #toggleInfo {
+  width: auto;
+  min-width: 15vw;
+  margin: 0 1vw 0 auto;
+}
+.bookhead .x {
+  width: 6vw;
+  height: 8vh;
+}
+.location button {
+  min-width: 12%;
+}
+.hero .book {
+  width: 17vw;
+}
+.shade {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+  opacity: 0.4;
+}
+.dialog {
+  position: relative;
+}
+.cover .back {
+  z-index: 0;
+}
+.cover .vs,
+.cover .memo,
+.cover .thin {
+  position: relative;
+}
+@keyframes paperIn {
+  from {
+    opacity: 0.68;
+    transform: translateY(1.8vh);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes inkIn {
+  from {
+    transform: scale(1.035);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.ink {
+  animation: inkIn 0.22s ease-out;
+}
+.bio,
+.dialog,
+.manual {
+  animation: paperIn 0.16s ease-out;
+}
+.bookhead > text {
+  white-space: nowrap;
+}
+.role {
+  background: #261a1c;
+}
+.cover .back {
+  opacity: 0.35;
+}
+.vs {
+  text-shadow: 0 1vh 2vh #100a0e;
+}
+.thin {
+  box-shadow: 0 0 1vh #100a0e;
+}
+.commands .row text:nth-child(2) {
+  width: 34%;
+  padding-right: 1vw;
+}
+.commands .row text:first-child {
+  width: 21%;
+}
+.page .row {
+  padding: 2vh 0;
+}
+.shade {
+  animation: inkIn 0.24s ease-out;
+}
+.mast {
+  justify-content: space-between;
+}
+.brand {
+  font-size: 6.7vh;
+  letter-spacing: 0.1vw;
+  margin-right: auto;
+}
+.seal {
+  margin-left: 0.5vw;
+}
+.ruleToggle {
+  display: flex;
+  align-items: center;
+  transform: skew(-6deg);
+  height: 7.25vh;
+  font-size: 3vh;
+  font-weight: 800;
+  color: #e5ceb3;
+  background: #2c242a;
+  border: 1px solid #9d7550;
+}
+.ruleToggle view {
+  min-width: 5.35vw;
+  text-align: center;
+  line-height: 7.25vh;
+}
+.ruleToggle .ruleOn {
+  background: #ffd38d;
+  color: #34180f;
+}
+.touching {
+  opacity: 0.73;
+}
+.rosterTeam .bio {
+  bottom: calc(var(--bottom) + 2.2vh);
+  width: 21vw;
+}
+.rosterTeam .veil {
+  background: linear-gradient(0deg, #100c15 0%, rgba(23, 12, 16, 0.9) 27%, rgba(25, 15, 19, 0.18) 59%, transparent 70%);
+}
+.rosterTeam .title {
+  font-size: 8.3vh;
+  margin: 1.2vh 0;
+}
+.rosterTeam .book {
+  width: 100%;
+  margin-top: 1.25vh;
+  font-size: 3vh;
+}
+.squad {
+  display: flex;
+  flex-direction: column;
+}
+.seats {
+  width: 100%;
+  display: flex;
+  gap: 0.43vw;
+}
+.seat {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  flex: 1;
+  height: 13.1vh;
+  border: 1px solid #b99260;
+  transform: skew(-3deg);
+  background: #352225;
+}
+.seatName {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  font-size: 2.65vh;
+  font-weight: 800;
+  line-height: 4.1vh;
+  text-align: center;
+  background: linear-gradient(0deg, #190e16 14%, #160e1788 73%, transparent);
+}
+.slotNum {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: italic 900 2.75vh Arial;
+  color: #fff1cd;
+  background: #b83815;
+  padding: 0 0.29vw;
+}
+.h1 .slotNum {
+  background: #007687;
+}
+.seat.spot {
+  border: 0.65vh solid #ff7833;
+}
+.h1 .seat.spot {
+  border-color: #63f4ff;
+}
+.rosterTeam .tools .fight {
+  font-size: 4.75vh;
+}
+.badge {
+  min-width: 1.2vw;
+  text-align: center;
+}
+.duo {
+  position: relative;
+  width: 84vw;
+  height: 46vh;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5vw;
+  transform: skew(-5deg);
+}
+.enterArt {
+  height: 100%;
+  width: 50%;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid #cca76e;
+  box-shadow: 0 2vh 2vh #110c15a1;
+}
+.enterArt .sceneArt {
+  width: 110%;
+  height: 108%;
+  position: absolute;
+  top: -4%;
+  left: -5%;
+  transform: skew(5deg);
+}
+.enterLabel {
+  position: absolute;
+  box-sizing: border-box;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: 3vh 1.4vw 2vh;
+  background: linear-gradient(transparent, #100915f5);
+  font:
+    900 7.2vh "Xingkai SC",
+    "Kaiti SC",
+    serif;
+  color: white;
+}
+.enter1 .enterLabel {
+  text-align: right;
+}
+.life {
+  width: 75%;
+  background: #55242b;
+  height: 1.25vh;
+  margin-top: 1vh;
+}
+.life view {
+  height: 100%;
+  background: #ffb448;
+}
+.enter1 .life,
+.enter1 .life view {
+  margin-left: auto;
+}
+.enter1 .life view {
+  background: #5febe9;
+}
+.bout {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font: italic 900 12vh Arial;
+  color: #ffda97;
+  text-shadow: 0 3px 4px #260f0f;
+  -webkit-text-stroke: 0.4vh #521c15;
+  text-align: center;
+}
+.bout text {
+  display: block;
+  font:
+    800 4.2vh "PingFang SC",
+    sans-serif;
+  background: #3a1815e0;
+  color: #fff0ce;
+  -webkit-text-stroke: 0;
+  padding: 0.5vh 1.1vw;
+  border: 1px solid #c3956a;
+  white-space: nowrap;
+}
+.carry {
+  position: relative;
+  margin-top: 5vh;
+  font-size: 4vh;
+  font-weight: 700;
+  text-shadow: 0 0.5vh 0.7vh #100a0f;
+}
+.ledger {
+  margin: 2vh 0;
+}
+.boutRow {
+  display: flex;
+  align-items: center;
+  font-size: 3.25vh;
+  line-height: 5.7vh;
+  border-bottom: 1px solid #ffd49638;
+  color: #c2a996;
+}
+.boutRow text {
+  flex: 1;
+}
+.boutRow text:nth-child(2) {
+  color: #ffb767;
+  font-weight: bold;
+}
+.boutRow .shine {
+  font-weight: 800;
+  color: #fff4df;
+}
+.verdict {
+  position: relative;
+  display: flex;
+  width: 81vw;
+  height: 78vh;
+  box-sizing: border-box;
+  background: linear-gradient(140deg, #442523, #19141b 65%);
+  border: 1px solid #bb8e5c;
+  box-shadow: 0 2vh 7vh #0a060a;
+  animation: paperIn 0.2s ease-out;
+}
+.laurel {
+  position: relative;
+  width: 42%;
+  height: 100%;
+  overflow: hidden;
+  border-right: 2px solid #c8844b;
+}
+.laurel .sceneArt {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.award {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  padding: 14vh 2vw 4vh;
+  background: linear-gradient(transparent, #120b13ee 59%, #140c15);
+}
+.award > text {
+  font-size: 3.2vh;
+  color: #ffca6d;
+  font-weight: bold;
+  letter-spacing: 0.25vw;
+}
+.award > view:first-of-type {
+  font:
+    900 9.5vh "Xingkai SC",
+    STKaiti,
+    serif;
+  line-height: 1.15;
+  margin: 1vh 0;
+}
+.counts {
+  font-size: 3.2vh;
+  display: flex;
+  gap: 1.4vw;
+  color: #fff0d8;
+}
+.report {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 3.8vh 2.4vw;
+}
+.reportHead,
+.roundRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reportHead {
+  font:
+    900 7vh "Xingkai SC",
+    STKaiti,
+    serif;
+  color: #ffe8c1;
+  padding-bottom: 1.5vh;
+  border-bottom: 1px solid #ca925f66;
+}
+.reportHead text:last-child {
+  font: italic 900 8vh Arial;
+  color: #ffab54;
+}
+.results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+.roundRow {
+  height: 8.2vh;
+  color: #ae9290;
+  font-size: 4vh;
+  font-weight: bold;
+}
+.roundRow text {
+  width: 24%;
+  text-align: center;
+}
+.roundRow .roundNo {
+  font: italic bold 3.3vh Arial;
+  width: 10%;
+  color: #ae836c;
+}
+.roundRow .medal {
+  font-size: 3.4vh;
+  color: #ff925a;
+  width: 11%;
+}
+.roundRow .cyan {
+  color: #6eddde;
+}
+.roundRow .vsign {
+  width: 11%;
+  color: #926a57;
+  font: italic 800 3.2vh Arial;
+}
+.roundRow .champL {
+  color: #ffccb3;
+}
+.roundRow .champR {
+  color: #b1fbf7;
+}
+.report .foot button {
+  margin: 0;
+}
+.row text.descriptor {
+  flex: 1;
+  color: #dcbfa7;
+}
+.commands .row {
+  position: relative;
+  min-height: 5.1vh;
+  padding: 1.82vh 0;
+}
+.rowPlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffd080;
+  gap: 0.5vw;
+  font-weight: 700;
+  background: #532718;
+  border: 1px solid #b67439;
+  padding: 0.84vh 1vw;
+  min-width: 5.8vw;
+  border-radius: 0.7vh;
+  margin: -0.8vh 0 -0.8vh 0.5vw;
+}
+.triangle {
+  width: 0;
+  height: 0;
+  border-left: 1.65vh solid #ffc76c;
+  border-top: 1.1vh solid transparent;
+  border-bottom: 1.1vh solid transparent;
+}
+.rowPlay.touching {
+  background: #a33917;
+  color: #fff4d7;
+}
+.rowPlay {
+  margin-right: 0.85vw;
+  background: #4e2518;
+}
+.commands .row:active {
+  background: #ffffff0a;
+}
+.bioActions {
+  display: flex;
+  gap: 0.7vw;
+}
+.h1 .bioActions {
+  justify-content: flex-end;
+}
+.hero .bioActions .book {
+  width: 10.6vw;
+  line-height: 7.1vh;
+  padding: 0;
+  font-size: 3.13vh;
+}
+.hero .bioActions .arcLink {
+  width: 8.3vw;
+  color: #5c2919;
+  background: #ffda99;
+  border-color: #fff2c8;
+}
+.rosterTeam .bioActions .book {
+  width: 100%;
+}
+.novel,
+.scenery,
+.topInk,
+.lastArt,
+.endVeil,
+.lowInk,
+.fadeInk,
+.mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.novel {
+  z-index: 6;
+  overflow: hidden;
+  background: #191419;
+  color: #ffebca;
+  animation: pressIn 0.19s ease-out;
+}
+@keyframes pressIn {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes liftTitle {
+  from {
+    opacity: 0.2;
+    transform: translateY(2vh);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.scenery {
+  opacity: 0.28;
+}
+.topInk {
+  background: linear-gradient(129deg, #15111999, #1e1018cf 56%, #16101a99);
+}
+.leaf {
+  position: absolute;
+  left: -10vw;
+  width: 55vw;
+  height: 100%;
+  overflow: hidden;
+  transform: skewX(-7deg);
+  background: #d7b98c;
+  border-right: 3px solid #1b1014;
+}
+.leafArt {
+  position: absolute;
+  height: 81vw;
+  left: 4vw;
+  width: 54vw;
+  transform-origin: center center;
+}
+.lowInk {
+  background: linear-gradient(0deg, #140d19 1%, #191119c9 16%, transparent 48%);
+}
+.spine {
+  position: absolute;
+  top: 0;
+  left: 45.6vw;
+  height: 100%;
+  width: 0.45vw;
+  transform: skewX(-7deg);
+  border-left: 1px solid #1b0c17;
+  border-right: 1px solid #ffc798aa;
+  background: linear-gradient(transparent 2%, var(--accent) 38%, transparent 95%);
+}
+.profile {
+  position: absolute;
+  bottom: calc(var(--bottom) + 3vh);
+  left: calc(var(--left) + 3vw);
+  text-shadow: 0 2px 2px #180a0d;
+  animation: liftTitle 0.23s ease-out;
+}
+.labelStrip {
+  font-weight: 700;
+  font-size: 3.5vh;
+  display: flex;
+  align-items: center;
+  gap: 1.1vw;
+}
+.labelStrip text {
+  color: #251218;
+  background: var(--accent);
+  padding: 0.55vh 1vw;
+  text-shadow: none;
+  transform: skew(-8deg);
+}
+.signature,
+.arcTitle,
+.arcGo,
+.chapterName,
+.namePlate text,
+.sceneHeading,
+.markHelp > view {
+  font-family: "Xingkai SC", "Kaiti SC", STKaiti, KaiTi, serif;
+  font-weight: 900;
+}
+.signature {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  font-size: 14vh;
+  line-height: 1.24;
+  transform: skew(-7deg);
+  text-shadow: 0 0.8vh #441824;
+  letter-spacing: 0.75vw;
+}
+.signature button {
+  color: #ffdfaf;
+  border: 1px solid #f2c392a8;
+  background: #0f0c15ba;
+  width: 4vw;
+  height: 9vh;
+  line-height: 7.4vh;
+  font: 500 6vh Arial;
+}
+.caption {
+  font-weight: 600;
+  color: #ffdfa8;
+  letter-spacing: 0.08vw;
+}
+.chapter {
+  position: absolute;
+  top: 6.1vh;
+  bottom: calc(var(--bottom) + 3.1vh);
+  left: 49.2%;
+  right: calc(var(--right) + 2.8vw);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  animation: liftTitle 0.24s ease-out;
+}
+.imprint {
+  font-size: 3.15vh;
+  letter-spacing: 0.18vw;
+  display: flex;
+  gap: 1vw;
+  align-items: center;
+  color: #ffdaa4;
+  font-weight: 700;
+}
+.redSeal {
+  font-size: 3.5vh;
+  padding: 0.45vh 0.68vw 0.58vh;
+  background: #b02d20;
+  border: 1px solid #ff8965;
+  color: #ffe3bb;
+  transform: rotate(-4deg);
+  letter-spacing: 0.13vw;
+  display: inline-block;
+  font-family: "Kaiti SC", STKaiti, KaiTi, serif;
+  font-weight: 800;
+}
+.levelTag {
+  line-height: 1.1;
+  padding-left: 1.15vw;
+  border-left: 1px solid #b0775c;
+}
+.arcTitle {
+  font-size: 10.4vh;
+  line-height: 1.08;
+  transform: skewX(-7deg);
+  letter-spacing: 0.42vw;
+  color: #ffe9c9;
+  text-shadow: 0 0.34vh #733128;
+}
+.arcText {
+  font-size: 3.48vh;
+  line-height: 1.57;
+  color: #ffe3c8;
+  letter-spacing: 0.04vw;
+  min-height: 10.9vh;
+}
+.sceneRow {
+  height: 29.4vh;
+  display: flex;
+  gap: 0.6vw;
+  padding: 0 0.65vw;
+}
+.slice {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  transform: skew(-6deg);
+  border: 1px solid #bc896b;
+  opacity: 0.8;
+  background: #100d1a;
+}
+.slice .sceneArt {
+  position: absolute;
+  height: 115%;
+  top: -4%;
+  width: 205%;
+  transform: skew(6deg);
+}
+.mask {
+  background: linear-gradient(0deg, #120b13 1%, #180a1655 35%, transparent 67%);
+}
+.slice.won {
+  opacity: 0.68;
+}
+.slice.lit {
+  opacity: 1;
+  border: 0.55vh solid var(--accent);
+  box-shadow: 0 0 2vh #06010899;
+}
+.chapterN {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #1b1017ea;
+  font: italic 900 3vh Arial;
+  color: #fbe5c4;
+  padding: 0.2vh 0.6vw 0.3vh;
+}
+.lit .chapterN {
+  background: var(--accent);
+  color: #181221;
+}
+.stamp {
+  position: absolute;
+  right: 6%;
+  top: 6%;
+  font-weight: 800;
+  border: 1px solid #fee2bd;
+  transform: rotate(12deg);
+  background: #ad2925;
+  color: #ffeaca;
+  padding: 0.3vh 0.3vw;
+}
+.chapterName {
+  position: absolute;
+  bottom: 1vh;
+  left: 1vw;
+  font-size: 5vh;
+  letter-spacing: 0.2vw;
+  text-shadow: 1px 1px #0b0910;
+}
+.footNote {
+  color: #ffcf9b;
+  font-size: 3.12vh;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.arcFoot,
+.entryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.arcCount {
+  font-size: 3.22vh;
+  color: #ffe0ad;
+  font-weight: 800;
+}
+.arcCount text {
+  font-weight: 500;
+}
+.arcGo,
+.arcSoft,
+.backInk {
+  color: #ffeac4;
+  transform: skewX(-6deg);
+  border: 1px solid #eeb27e;
+  background: #1d151cd9;
+  font-size: 3.52vh;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arcGo,
+.arcSoft {
+  width: 17.7vw;
+  height: 10.35vh;
+  line-height: 9.55vh;
+}
+.arcGo {
+  font-size: 5.15vh;
+  background: linear-gradient(165deg, #ff6a2c, #ad160c);
+  text-shadow: 0 0.4vh 0.35vh #761405;
+  color: #fff4d2;
+}
+.backInk {
+  position: absolute;
+  left: calc(var(--left) + 1.3vw);
+  top: var(--cap);
+  padding: 0 1.55vw;
+  height: 8.1vh;
+  line-height: 7.3vh;
+  border-radius: 5vh;
+  font-size: 3.1vh;
+  color: #fff1d1;
+}
+.duelPane {
+  position: absolute;
+  height: 69%;
+  width: 58%;
+  top: 11%;
+  transform: skewX(-8deg);
+  overflow: hidden;
+  border-top: 1px solid #eaa360;
+  border-bottom: 1px solid #c37b46;
+  background: #170e16;
+}
+.duelPane .sceneArt {
+  position: absolute;
+  width: 110%;
+  height: 100%;
+  left: -5%;
+}
+.charLeft {
+  right: 50.25%;
+  border-right: 2px solid #ffc474;
+}
+.charRight {
+  left: 50.25%;
+  border-left: 2px solid #ffdc9b;
+}
+.fadeInk {
+  background: linear-gradient(0deg, #0f0a15 1%, #150e19c2 17%, transparent 48%);
+}
+.namePlate {
+  position: absolute;
+  bottom: 23.7%;
+  width: 41vw;
+  font-size: 3.48vh;
+  line-height: 1.45;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #1d0c14;
+  white-space: nowrap;
+  animation: liftTitle 0.24s ease-out;
+}
+.namePlate text {
+  display: block;
+  font-size: 7vh;
+  transform: skewX(-8deg);
+  line-height: 1.28;
+  letter-spacing: 0.28vw;
+  color: var(--accent);
+}
+.namePlate.second text {
+  color: #ffe5b9;
+}
+.first {
+  left: calc(var(--left) + 2vw);
+}
+.second {
+  text-align: right;
+  right: calc(var(--right) + 2vw);
+}
+.duelMark {
+  position: absolute;
+  top: 32%;
+  width: 100%;
+  text-align: center;
+  transform: rotate(-9deg);
+  font: italic 1000 17vh Arial;
+  color: #fff0c6;
+  text-shadow:
+    -0.4vh 0.4vh #120a17,
+    0.7vh 0.7vh #620b14,
+    0 0 1.6vh #130914;
+  -webkit-text-stroke: 0.35vh #1d1017;
+}
+.sceneHeading {
+  position: absolute;
+  top: 1.9vh;
+  left: 25%;
+  width: 50%;
+  font-size: 4.55vh;
+  line-height: 1.4;
+  color: #ffdcaa;
+  text-align: center;
+}
+.entryBar {
+  position: absolute;
+  bottom: calc(var(--bottom) + 1.6vh);
+  left: calc(var(--left) + 3vw);
+  right: calc(var(--right) + 3vw);
+}
+.markHelp > view {
+  font-size: 4.5vh;
+  color: #ffe7c1;
+  line-height: 1.35;
+  display: flex;
+  gap: 1vw;
+  align-items: center;
+}
+.markHelp > text {
+  font-size: 3vh;
+  color: #efc39e;
+}
+.lastArt {
+  animation: pressIn 0.45s ease;
+}
+.endVeil {
+  background: linear-gradient(92deg, #140915 3%, #190e18eb 30%, #190e1840 61%, transparent);
+}
+.ending {
+  position: absolute;
+  left: calc(var(--left) + 4vw);
+  width: 40%;
+  bottom: calc(var(--bottom) + 6vh);
+  display: flex;
+  flex-direction: column;
+  gap: 4.5vh;
+  animation: liftTitle 0.3s ease-out;
+}
+.ending .arcText {
+  font-size: 3.62vh;
+  text-shadow: 0 1px 3px #160e1b;
+}
+.epilogue {
+  color: #ffd893;
+  font-weight: 700;
+}
+@media (max-aspect-ratio: 18/10) {
+  .arcText,
+  .namePlate {
+    font-size: 3vh;
+  }
+  .hero .bioActions .book {
+    font-size: 2.8vh;
+  }
+  .signature {
+    font-size: 12vh;
+  }
+  .arcTitle {
+    font-size: 9.3vh;
+  }
+  .entryBar .arcGo {
+    font-size: 4vh;
+  }
+}
+.arena .novel .arcGo,
+.arena .novel .arcSoft {
+  width: 17.7vw;
+  min-width: 17.7vw;
+}
+.arena .novel .arcGo {
+  font-size: 4.65vh;
+  line-height: 9.6vh;
+  letter-spacing: 0.12vw;
+}
+.arena .signature button {
+  width: 4.7vw;
+}
+.arena .novel .arcFoot .arcSoft {
+  width: 16vw;
+}
+.duelPane .sceneArt {
+  width: 108%;
+  left: -4%;
+}
+.arena .novel .entryBar {
+  bottom: calc(var(--bottom) + 1.85vh);
+}
+.arena .novel .arcFoot .arcCount {
+  font-size: 3.3vh;
+}
+@media (max-aspect-ratio: 18/10) {
+  .arena .novel .arcGo {
+    font-size: 4.1vh;
+  }
+  .arena .novel .arcFoot .arcCount {
+    font-size: 3vh;
+  }
+  .arena .novel .arcText {
+    font-size: 3.1vh;
+  }
+}
+.rowPlay.train {
+  background: #16403e;
+  color: #9ff6d8;
+  border-color: #498f7a;
+}
+.manual .foot button {
+  min-width: 0;
+  padding: 0 0.16vw;
+  font-size: min(1.92vw, 4.1vh);
+  white-space: nowrap;
+}
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 1.05vw;
+}
+.h1 .nameRow {
+  flex-direction: row-reverse;
+}
+.hero .audition {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.43vw;
+  transform: skewX(-7deg);
+  height: 6.7vh;
+  min-width: 9.45vw;
+  white-space: nowrap;
+  color: #fff0d8;
+  font-size: 2.84vh;
+  font-weight: 800;
+  border: 1px solid #ffb773;
+  background: linear-gradient(116deg, #ac2e12f2, #551411ed);
+  box-shadow: 0 0.55vh 1.1vh #170e1888;
+  padding: 0 0.63vw;
+}
+.h1 .audition {
+  background: linear-gradient(110deg, #144e5ded, #00727dee);
+  border-color: #74e9e7;
+  color: #edfffc;
+}
+.playMark {
+  width: 0;
+  height: 0;
+  border-top: 1vh solid transparent;
+  border-bottom: 1vh solid transparent;
+  border-left: 1.54vh solid currentColor;
+}
+.audition.touching {
+  opacity: 0.75;
+}
+.nameRow .title {
+  white-space: nowrap;
+  text-shadow: 0 2px 3px #100a0e;
+}
+.hero .keyArt {
+  height: 100%;
+  width: 100%;
+}
+.select:not(.rosterTeam) .veil {
+  background: linear-gradient(0deg, #110e18 0%, #150d18f5 14%, #170f1cbd 32%, #290f170e 57%, transparent);
+}
+@media (max-aspect-ratio: 19/10) {
+  .nameRow .title {
+    font-size: 8.1vh;
+  }
+  .nameRow {
+    gap: 0.7vw;
+  }
+  .hero .audition {
+    font-size: 2.66vh;
+    padding: 0 0.38vw;
+  }
+  .hero .bio {
+    width: 78%;
+  }
+}
+.dialog #cinema {
+  height: 8.35vh;
+  line-height: 8.05vh;
+}
+
+.pending {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #342523;
+}
+.pending .template-state {
+  max-width: 70vw;
+  padding: 6vh;
+  font-size: 16px;
+}
+.pending button {
+  font-size: 16px;
+  padding: 12px;
+}
+.pending .exitPage,
+.arena .exitPage {
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--left, env(safe-area-inset-left)) + 8px);
+  top: var(--cap, 8px);
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  border-radius: 20px;
+  border: 1px solid #ffe9bf80;
+  background: #160e15bb;
+  color: #ffe9bf;
+  font: 30px/29px Arial;
+}
+.bulletins {
+  position: absolute;
+  top: calc(var(--cap) + 40px);
+  left: calc(var(--left) + 8px);
+  width: 24vw;
+  max-height: 21vh;
+  z-index: 3;
+  border-radius: 8px;
+  background: #160e15dc;
+}
+.bulletins .ft-notice {
+  margin: 0;
+  padding: 6px 9px;
+  background: transparent;
+  color: #ffe9bf;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.arena .ft-compact {
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+.arena .dialog.ft-compact {
+  padding: 2vh 2vw !important;
+}
+.arena .ft-accent {
+  background-color: #23151c !important;
+  box-shadow: inset 4px 0 #ff9e61 !important;
+}
+.ft-compact .brand,
+.ft-compact .label,
+.ft-compact .reportHead {
+  font-size: 4.2vh;
+}
+.ft-accent .brand,
+.ft-accent .label,
+.ft-accent .reportHead,
+.ft-accent .memo {
+  color: #ffbb51;
+}
+.mast .brand,
+.tools button,
+.dialog button,
+.foot button,
+.ruleToggle view {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options .friendCTA {
+  flex: 1.24;
+  color: #fff1c9;
+  border: 1px solid #ffc379;
+  background: linear-gradient(145deg, #ce5122, #962719);
+  font-size: min(1.65vw,3.5vh);
+  white-space: nowrap;
+}
+.versusLabel {
+  color: #ffbc68;
+  font-weight: 800;
+  font-size: 3.5vh;
+}
+.matchStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 7.35vh;
+  font-size: 3.1vh;
+  color: #ffe2b9;
+  border-top: 1px solid #785242;
+}
+.matchStatus text:first-child {
+  color: #ffb96e;
+  font-weight: bold;
+}
+.vsTools .fight {
+  flex: 2;
+  font-size: 4.6vh;
+}
+.seatStatus {
+  display: inline-block;
+  margin-top: 2vh;
+  font-size: 3.6vh;
+  padding: 1.5vh 1.5vw;
+  font-weight: 700;
+  color: #ffdda4;
+  background: #221619dd;
+  border-left: 3px solid #e47542;
+  transform: skew(-5deg);
+}
+.seatStatus.locked {
+  color: #a0ffeb;
+  border-left-color: #53dfc0;
+}
+.reconnect { font-size: 4.9vh; }

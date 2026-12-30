@@ -2,13 +2,10 @@ package httpapi
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -72,16 +69,6 @@ type zombieMessage struct {
 	Data json.RawMessage `json:"data"`
 }
 
-func zombieSecret() (string, error) {
-	var key [24]byte
-	_, err := rand.Read(key[:])
-	return base64.RawURLEncoding.EncodeToString(key[:]), err
-}
-
-func zombieError(message string) any {
-	return map[string]string{"type": "error", "message": message}
-}
-
 func (r *zombieRoom) expired(now time.Time) bool {
 	for _, seat := range r.seats {
 		if seat != nil && seat.peer == nil && now.Sub(seat.offline) >= zombieGrace {
@@ -117,13 +104,13 @@ func (h *zombieHub) attach(ctx context.Context, p *zombiePeer, hello zombieHello
 		if seat.peer != nil {
 			// A reconnect may beat the old socket's disconnect notification.
 			h.revokeVoice(seat.room)
-			seat.peer.finish(zombieError("已在新连接中返回小队"))
+			seat.peer.finish(arcadeError("已在新连接中返回小队"))
 		}
 	case "create", "join":
 		if finishOnly {
 			return nil, "暂时无法从此入口组队"
 		}
-		token, err := zombieSecret()
+		token, err := arcadeSecret()
 		if err != nil {
 			return nil, "组队失败，请稍后重试"
 		}
@@ -132,12 +119,12 @@ func (h *zombieHub) attach(ctx context.Context, p *zombiePeer, hello zombieHello
 			if len(h.rooms) >= zombieRoomLimit {
 				return nil, "小队数量已达上限，请稍后重试"
 			}
-			invite, err := zombieSecret()
+			invite, err := arcadeSecret()
 			if err != nil {
 				return nil, "组队失败，请稍后重试"
 			}
 			// History and read markers must never contain an invitation or reconnect token.
-			talkID, err := zombieSecret()
+			talkID, err := arcadeSecret()
 			if err != nil {
 				return nil, "组队失败，请稍后重试"
 			}
@@ -198,22 +185,7 @@ func (h *zombieHub) end(room *zombieRoom) {
 	}
 }
 
-// Players may join the same room from different versions. Read all policies
-// outside the hub lock and use each seat's runtime, including while reconnecting.
-type zombiePolicies map[string]miniadmin.Feature
-
-func (s *Server) zombiePolicies(ctx context.Context) (zombiePolicies, error) {
-	versions := miniadmin.FeatureVersions()
-	policies := make(zombiePolicies, len(versions))
-	for _, v := range versions {
-		f, err := s.authService.MiniAdmin().GetFeature(miniadmin.WithFeatureVersion(ctx, v), "zombie")
-		if err != nil {
-			return nil, err
-		}
-		policies[v] = f
-	}
-	return policies, nil
-}
+type zombiePolicies = arcadePolicies
 
 func (r *zombieRoom) allowed(policies zombiePolicies, continuing bool) bool {
 	for _, seat := range r.seats {
@@ -246,9 +218,9 @@ func (s *Server) relayZombie(ctx context.Context, h *zombieHub, seat *zombieSeat
 			newRun := !seat.room.playing || seat.room.runID != *frame.ID
 			h.mu.Unlock()
 			if newRun {
-				policies, err := s.zombiePolicies(ctx)
+				policies, err := s.arcadePolicies(ctx, "zombie")
 				if err != nil {
-					p.finish(zombieError("暂时无法确认入口状态，请稍后重试"))
+					p.finish(arcadeError("暂时无法确认入口状态，请稍后重试"))
 					return false
 				}
 				start = policies
@@ -266,7 +238,7 @@ func (s *Server) relayZombie(ctx context.Context, h *zombieHub, seat *zombieSeat
 	}
 	if other := seat.partner(); other != nil {
 		if start != nil && !seat.room.allowed(start, false) {
-			p.finish(zombieError("暂时无法从此入口开始新对局"))
+			p.finish(arcadeError("暂时无法从此入口开始新对局"))
 			return false
 		}
 		if frame.ID != nil {
@@ -307,59 +279,14 @@ func (s *Server) monitorZombie(ctx context.Context, h *zombieHub) {
 			h.mu.Unlock()
 			if active {
 				// A failed lookup must not evict existing seats. Expiry still applies.
-				policies, _ := s.zombiePolicies(ctx)
+				policies, _ := s.arcadePolicies(ctx, "zombie")
 				h.sweep(now, policies)
 			}
 		}
 	}
 }
 
-// Each socket has a single writer. Slow consumers cannot block either the hub
-// or the other player, and reconnecting always gets a fresh queue.
-type zombiePeer struct {
-	out  chan any
-	stop chan any
-}
-
-func (p *zombiePeer) finish(last any) {
-	select {
-	case p.stop <- last:
-	default:
-	}
-}
-
-func (p *zombiePeer) send(msg any) {
-	select {
-	case p.out <- msg:
-	default:
-		p.finish(zombieError("网络拥堵，请重新连接"))
-	}
-}
-
-func (p *zombiePeer) write(conn *websocket.Conn) {
-	defer conn.Close()
-	tick := time.NewTicker(20 * time.Second)
-	defer tick.Stop()
-	for {
-		select {
-		case last := <-p.stop:
-			if last != nil {
-				conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-				_ = conn.WriteJSON(last)
-			}
-			return
-		case msg := <-p.out:
-			conn.SetWriteDeadline(time.Now().Add(4 * time.Second))
-			if conn.WriteJSON(msg) != nil {
-				return
-			}
-		case <-tick.C:
-			if conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(4*time.Second)) != nil {
-				return
-			}
-		}
-	}
-}
+type zombiePeer = arcadePeer
 
 type zombieRate struct {
 	window                       time.Time
@@ -394,14 +321,7 @@ func (rate *zombieRate) accept(msg zombieMessage, role int) bool {
 }
 
 func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
-	upgrader := websocket.Upgrader{HandshakeTimeout: 5 * time.Second, CheckOrigin: func(r *http.Request) bool {
-		origin := r.Header.Get("Origin")
-		if origin == "" || s.originAllowed(origin) {
-			return true
-		}
-		u, err := url.Parse(origin)
-		return err == nil && (u.Scheme == "https" || u.Scheme == "http") && strings.EqualFold(u.Host, r.Host)
-	}}
+	upgrader := s.arcadeUpgrader()
 	return func(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		from := q.Get("from")
@@ -438,7 +358,7 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 		var hello zombieHello
 		if err != nil || kind != websocket.TextMessage || !utf8.Valid(raw) || json.Unmarshal(raw, &hello) != nil {
 			conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-			_ = conn.WriteJSON(zombieError("无效的组队请求"))
+			_ = conn.WriteJSON(arcadeError("无效的组队请求"))
 			conn.Close()
 			return
 		}
@@ -447,7 +367,7 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 		seat, failure := h.attach(r.Context(), p, hello, from, account.ID, account.Role, finishOnly)
 		if failure != "" {
 			conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-			_ = conn.WriteJSON(zombieError(failure))
+			_ = conn.WriteJSON(arcadeError(failure))
 			conn.Close()
 			return
 		}
@@ -474,14 +394,14 @@ func (s *Server) zombieSocket(h *zombieHub) http.HandlerFunc {
 			}
 			var msg zombieMessage
 			if kind != websocket.TextMessage || !utf8.Valid(raw) || json.Unmarshal(raw, &msg) != nil || !rate.accept(msg, seat.role) {
-				p.finish(zombieError("消息无效或发送过于频繁"))
+				p.finish(arcadeError("消息无效或发送过于频繁"))
 				return
 			}
 			if msg.Type == "media" {
 				select {
 				case media <- msg.Data:
 				default:
-					p.finish(zombieError("发送过于频繁"))
+					p.finish(arcadeError("发送过于频繁"))
 					return
 				}
 				continue

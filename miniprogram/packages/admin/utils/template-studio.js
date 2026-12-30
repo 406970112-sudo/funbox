@@ -15,7 +15,7 @@ const labels = {
   matches: "牌局", paging: "分页", welcome: "欢迎语", signIn: "登录", guest: "访客", brand: "品牌",
   documentTitle: "标题", chapters: "协议正文", intro: "介绍", form: "表单", status: "状态", submission: "提交内容",
   reply: "回复", entry: "入口", roomInfo: "房间信息", network: "同步状态", table: "牌桌", invite: "邀请",
-  accept: "确认接手", round: "轮次", seats: "座位", play: "对局", controls: "操作", filter: "筛选",
+  accept: "确认接手", round: "轮次", seats: "座位", play: "对局", roster: "格斗家选人", controls: "操作", filter: "筛选",
   records: "明细", direction: "收送类型", amount: "金额", fields: "填写信息", tip: "提示", timeline: "时间线",
   contact: "联系人", reason: "事由", date: "日期", memo: "备注", search: "搜索", create: "新建", directory: "目录",
   reasons: "事由列表", organizer: "发起人", attendance: "报名", category: "分类", message: "留言", help: "说明",

@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-70 条路由中，首页、发现和我的三个底部导航页保持原生。其余 67 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+71 条路由中，首页、发现和我的三个底部导航页保持原生。其余 68 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -105,6 +105,7 @@
 | `packages/fishing/index` | [`game.fishing`](../../backend/internal/miniadmin/pilots/game.fishing.json) | 悠闲钓鱼。玩法提示、标签栏、抛竿和收线、音量与钓获文案 | 钓场和鱼种、渔具效果、手势判定、图鉴进度与声音播放 |
 | `packages/paws/index` | [`game.paws`](../../backend/internal/miniadmin/pilots/game.paws.json) | 喵喵下楼。开始页、标签栏、移动提示、声音与结算按钮 | 十个场景、百层挑战、道具与装扮、成绩记录、配乐与音效播放 |
 | `packages/panda/index` | [`game.panda`](../../backend/internal/miniadmin/pilots/game.panda.json) | 熊猫咚咚。开始页、坐击与连击提示、暂停、声音设置和结算按钮 | 连续攀爬、换竹与下滑、碰撞判定、计分、最高分保存与音频播放 |
+| `packages/hotstreet/index` | [`game.hotstreet`](../../backend/internal/miniadmin/pilots/game.hotstreet.json) | 热斗街区。选人、开战、暂停、结算与公告文案 | 横屏对战、好友 1V1 邀请与同步、断线重连、三人接战、训练与观战、列传存档、画布与触控 |
 | `packages/listening/index` | [`media.listening`](../../backend/internal/miniadmin/pilots/media.listening.json) | 听书。发现和目录标题 | 书架、播放与进度 |
 | `packages/zombie/game/index` | [`game.zombie`](../../backend/internal/miniadmin/pilots/game.zombie.json) | 僵尸大作战。大厅、组队、出击和结算文案 | 角色配装、地图探索、战斗、好友邀请、双人同步和重连 |
 | `packages/gomoku/table/index` | [`game.gomoku`](../../backend/internal/miniadmin/pilots/game.gomoku.json) | 五子棋。模式、开局、等待、对局操作和复盘文案 | 选位和落子、胜负、计时、人机、好友房同步和分享 |

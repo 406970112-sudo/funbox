@@ -101,7 +101,7 @@ func canFinishBattle(feature, action string) bool {
 	case "deploy":
 		return feature == "junqi"
 	case "resume":
-		return feature == "zombie"
+		return feature == "zombie" || feature == "hotstreet"
 	}
 	return false
 }

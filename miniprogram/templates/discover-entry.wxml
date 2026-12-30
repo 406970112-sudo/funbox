@@ -213,6 +213,16 @@
   </view>
 </template>
 
+<template name="discover-hotstreet">
+  <view class="discover-card gomoku-entry hotstreet-entry" bindtap="openHotstreet" hover-class="discover-card-pressed" role="button" aria-label="热斗街区，{{status === 'maintenance' ? '维护中' : '16 位选手，横屏格斗'}}">
+    <text class="discover-title">热斗街区</text>
+    <template is="discover-copy" data="{{compact, status, summary: '横屏格斗', first: '16 位选手', second: '横屏格斗'}}" />
+    <fb-asset class="discover-entry-art" src="hotstreet/entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+      <view class="hotstreet-mark">斗</view>
+    </fb-asset>
+  </view>
+</template>
+
 <template name="discover-fishing">
   <view class="discover-card gomoku-entry fishing-entry" bindtap="openFishing" hover-class="discover-card-pressed" role="button" aria-label="悠闲钓鱼，{{status === 'maintenance' ? '维护中' : '探索六个钓场，收集鱼类图鉴'}}">
     <text class="discover-title">悠闲钓鱼</text>

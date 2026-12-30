@@ -189,6 +189,10 @@ func TestMiniFeatureCatalogIsPublicAndUsesExistingDefaults(t *testing.T) {
 			}
 			byID[feature.ID] = feature
 		}
+		if game, ok := byID["hotstreet"]; !ok || game.Name != "热斗街区" || game.Enabled || game.Maintenance ||
+			!slices.Equal(game.Placements, []string{"home", "discover", "recent"}) {
+			t.Fatalf("unexpected hotstreet settings: %+v", game)
+		}
 		for id, name := range map[string]string{
 			"panda": "熊猫咚咚", "meetups": "好友组局", "holidays": "节假日倒计时", "party": "聚会决定器",
 		} {
@@ -401,7 +405,7 @@ func TestMiniHomeLayout(t *testing.T) {
 			}
 		}
 	}
-	for i, ids := range [][]string{{"xiangqi", "party", "gift-ledger"}, {"meetups", "notebook"}, {"memes"}, {"website", "holidays"}, {"fishing"}, {"paws"}, {"panda"}} {
+	for i, ids := range [][]string{{"xiangqi", "party", "gift-ledger"}, {"meetups", "notebook"}, {"memes"}, {"website", "holidays"}, {"fishing"}, {"paws"}, {"panda"}, {"hotstreet"}} {
 		input, _ := json.Marshal(miniadmin.HomeLayout{Revision: i + 1, IDs: ids})
 		if got := put(string(input), f.MemberToken, 200); got.Revision != i+2 || !slices.Equal(ids, got.IDs) {
 			t.Fatal(got)

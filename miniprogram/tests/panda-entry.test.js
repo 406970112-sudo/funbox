@@ -51,7 +51,8 @@ test("熊猫咚咚共用在线入口图，首页四个位置、搜索、最近�
   assert.match(read("pages/index/panel.wxss"), /\.home-half\.home-panda \.home-art[^{]*\{\s*font-size:\s*100rpx/);
 });
 
-test("熊猫咚咚在切换主题、跟随系统和重新显示时保持入口图居中且可辨", async t => {
+for (const [game, title] of [["panda", "熊猫咚咚"], ["hotstreet", "热斗街区"]]) test(title + "在切换主题、跟随系统和重新显示时保持入口图居中且可辨", async t => {
+  const entry = game + "/entry.png";
   const storage = new Map([[require("../config").ACCESS_TOKEN_STORAGE_KEY, "member"]]);
   global.wx = {
     getStorageSync: key => storage.get(key),
@@ -61,7 +62,7 @@ test("熊猫咚咚在切换主题、跟随系统和重新显示时保持入口�
   t.after(() => { theme.resetThemeMemoryForTest(); delete global.wx; });
   await theme.refreshServerTheme();
   const panel = {
-    data: { card: tools.resolveHomePinnedCards(["panda"], { panda: "visible" })[0] },
+    data: { card: tools.resolveHomePinnedCards([game], { [game]: "visible" })[0] },
     setData(patch) { Object.assign(this.data, patch); },
   };
   const binding = theme.bindPageTheme(panel, { persistent: true, refresh: false, syncNav: false });
@@ -69,7 +70,7 @@ test("熊猫咚咚在切换主题、跟随系统和重新显示时保持入口�
   const colors = new Set(["#ffffff", "#f4f6fa", "#f9fbfd", "#eff4ff", "#f3f6fb"]);
   for (const file of ["pages/index/panel", "pages/discover/panel", "templates/discover-entry"]) {
     const css = read(file + ".wxss");
-    for (const [, value] of css.matchAll(/(?:--tile-paper:|\.(?:panda-entry|gomoku-entry|theme-winter \.discover-card|theme-role-sponge \.home-half)\s*\{[^}]*?background:)([^;}]+)/g)) {
+    for (const [, value] of css.matchAll(/(?:--tile-paper:|\.(?:panda-entry|hotstreet-entry|gomoku-entry|theme-winter \.discover-card|theme-role-sponge \.home-half)\s*\{[^}]*?background:)([^;}]+)/g)) {
       for (const color of value.match(/#[a-f\d]{6}/gi) || []) colors.add(color);
     }
   }
@@ -122,5 +123,5 @@ test("熊猫咚咚在切换主题、跟随系统和重新显示时保持入口�
     minimum = Math.min(minimum, fraction);
     assert.ok(fraction > .2, color);
   }
-  t.diagnostic(`熊猫咚咚 · ${Object.keys(theme.THEME_LABELS).length} 个主题 · ${colors.size} 种底色采样 · 最低可辨像素占比 ${(minimum * 100).toFixed(1)}%`);
+  t.diagnostic(`${title} · ${Object.keys(theme.THEME_LABELS).length} 个主题 · ${colors.size} 种底色采样 · 最低可辨像素占比 ${(minimum * 100).toFixed(1)}%`);
 });
