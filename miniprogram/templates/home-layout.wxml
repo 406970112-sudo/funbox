@@ -21,6 +21,14 @@
   </fb-asset>
 </template>
 
+<template name="new-year-half-copy">
+  <view class="bento-top">
+    <text class="scene-title bento-title {{title.length > 6 ? 'ny-long-title' : ''}}">{{title}}</text>
+    <text class="scene-desc bento-desc {{line.length >= 9 ? 'ny-long-line' : ''}}">{{line}}</text>
+  </view>
+  <text class="scene-tag">{{tag}}</text>
+</template>
+
 <template name="layout-symbol">
   <view class="layout-symbol" aria-hidden="true">
     <view wx:for="{{shape}}" wx:key="*this" class="{{item === 0 || item === 3 ? 'layout-span' : ''}}"></view>

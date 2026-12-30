@@ -13,6 +13,7 @@ import (
 // Private per-seat decisions are stored in the same transaction as the room
 // receipt and wallet. A sync only exposes the requester's own replay.
 type jokerDeal struct {
+	Rules     int `json:",omitempty"`
 	Seed      int64
 	StartedAt int64
 	Players   []JokerPlayer
@@ -20,6 +21,7 @@ type jokerDeal struct {
 }
 
 type JokerView struct {
+	Rules   int           `json:"rules,omitempty"`
 	Phase   string        `json:"phase"`
 	Seed    int64         `json:"seed"`
 	Players []JokerPlayer `json:"players"`
@@ -31,7 +33,7 @@ func (r *battleRoom) jokerView(seat int) *JokerView {
 	if j == nil || seat < 0 {
 		return nil
 	}
-	v := &JokerView{Phase: "waiting", Moves: []JokerMove{}, Players: []JokerPlayer{}}
+	v := &JokerView{Rules: j.Rules, Phase: "waiting", Moves: []JokerMove{}, Players: []JokerPlayer{}}
 	if j.Seed == 0 {
 		return v
 	}
@@ -68,7 +70,11 @@ func (r *battleRoom) startJoker(now int64) error {
 	// The players advance independently, so no betting turn is ever scheduled.
 	r.Hand = &BattleHand{Number: 1, Turn: -1}
 	for _, seat := range r.Members {
-		j.Players = append(j.Players, JokerPlayer{ID: seat.ID, Act: 1, Phase: "play"})
+		p := JokerPlayer{ID: seat.ID, Act: 1, Phase: "play"}
+		if j.Rules == jokerTourRules {
+			p.Round = 1
+		}
+		j.Players = append(j.Players, p)
 		r.Hand.Players = append(r.Hand.Players, BattlePlayer{BattleSeat: seat})
 	}
 	return nil
@@ -123,8 +129,7 @@ func (r *battleRoom) applyJoker(i int, c BattleCommand, now int64) error {
 		if m.Kind == "move" && m.Seq > 96 {
 			return ErrInvalidState
 		}
-		s := jokerRun{seed: j.Seed, partners: slices.Clone(jokerPartners[:2]), JokerPlayer: JokerPlayer{ID: r.Members[i].ID}}
-		s.deal()
+		s := newJokerRun(j.Seed, j.Rules, r.Members[i].ID)
 		for _, previous := range j.Moves[i] {
 			if err := s.apply(previous); err != nil {
 				return err

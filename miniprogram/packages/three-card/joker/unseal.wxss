@@ -1,0 +1,69 @@
+.joker .pack-page {position:fixed;inset:0;z-index:155;overflow:hidden;min-height:0;height:100vh;gap:0;padding:0}
+.pack-body {display:flex;flex:1;min-height:0;flex-direction:column;box-sizing:border-box;padding:20rpx 24rpx;gap:19rpx;overflow:auto}
+.pack-top{margin:0 6rpx;font-size:27rpx;font-weight:700;line-height:40rpx;color:#19283c;text-shadow:0 1rpx white}
+.pack-page .pack-top .jk-balance{font-size:27rpx;line-height:40rpx;color:#19283c;gap:9rpx}
+.pack-top .jk-coin{width:39rpx;height:39rpx}
+.pack-page .pack-stage {flex:1;min-height:614rpx;display:flex;flex-direction:column;text-shadow:0 3rpx 6rpx #00348382}
+.pack-stage .tour-layer {display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:53rpx 0 38rpx;flex:1}
+.pack-heading {font-size:min(58rpx,4.1vh);font-weight:900;letter-spacing:3rpx;line-height:1.2;text-shadow:0 4rpx #1560c9,0 6rpx 11rpx #082978}
+.pack-rule{font-size:27rpx;margin-top:7rpx;color:#e9f6ff;font-weight:600}
+.pack-rule text{font-size:32rpx;color:#ffec82;font-weight:800}
+.pack-stage .pack-flash {position:absolute;left:3%;top:5%;width:94%;height:90%;opacity:.64;pointer-events:none;
+  background:repeating-conic-gradient(from -2deg at 50% 50%,#b5f6ff33 0 6deg,transparent 6deg 16deg),radial-gradient(ellipse,#ccffff 0%,#4cf 35%,#1a66ff44 67%,transparent 79%);
+  -webkit-mask-image:radial-gradient(ellipse closest-side,#000 24%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 24%,transparent 100%)}
+.pack-fan {display:flex;flex:1;align-items:center;justify-content:center;position:relative;width:100%;gap:17rpx;margin-top:18rpx}
+.pack-fan::before {content:"";position:absolute;top:50%;left:3%;width:94%;height:20%;border-radius:50%;background:#00388faa;filter:blur(14rpx);transform:translateY(125%)}
+.pack-fan .unseal-card {position:relative;font-size:min(192rpx,13.6vh);overflow:visible;line-height:1;flex:none;--rot:0deg}
+.pack-fan-2 .unseal-card {font-size:min(245rpx,16.5vh)}
+.pack-fan-4 {gap:11rpx}
+.pack-fan-4 .unseal-card {font-size:min(145rpx,11.5vh)}
+.pack-fan-3 .unseal-card:first-child,.pack-fan-2 .unseal-card:first-child,.pack-fan-4 .unseal-card:first-child {--rot:-6deg}
+.pack-fan-3 .unseal-card:last-child,.pack-fan-2 .unseal-card:last-child,.pack-fan-4 .unseal-card:last-child {--rot:6deg}
+.pack-fan-4 .unseal-card:nth-child(2){--rot:-2deg}
+.pack-fan-4 .unseal-card:nth-child(3){--rot:2deg}
+.unseal-lift {position:relative;transition:transform .22s ease;transform:rotate(var(--rot)) translateY(.065em)}
+.pack-stage .unseal-lift .jk-facecard{font-size:inherit;text-shadow:none;animation:none}
+.pack-highlight {z-index:2}
+.pack-highlight .unseal-lift {transform:translateY(-.122em) scale(1.055)}
+.pack-highlight .jk-facecard {box-shadow:0 0 0 .026em #ffffed,0 0 0 .056em #ffca28,0 0 .16em .059em #ffff9f96,0 .08em .16em #030f6299}
+.unseal-check {display:flex;align-items:center;justify-content:center;width:42rpx;height:42rpx;position:absolute;top:-18rpx;right:-14rpx;
+  background:#ffda4a;border:4rpx solid white;border-radius:50%;box-shadow:0 3rpx 9rpx #9e5b0377}
+.unseal-check view{width:20rpx;height:10rpx;border:solid #743f00;border-width:0 0 5rpx 5rpx;transform:translateY(-3rpx) rotate(-45deg)}
+.pack-skill {position:relative;height:146rpx;width:86%;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pack-name {font-size:46rpx;line-height:1.25;font-weight:850;color:#fff3a3;display:flex;align-items:center;gap:25rpx;justify-content:center}
+.pack-name view {width:88rpx;height:3rpx;background:linear-gradient(to left,#ffef9b,transparent)}
+.pack-name view:last-child{transform:rotate(180deg)}
+.pack-desc {margin-top:10rpx;font-size:28rpx;line-height:1.4;font-weight:620;text-wrap:balance}
+.pack-page .baz-team {padding:19rpx 27rpx 23rpx}
+.pack-page .baz-team .heading{font-size:31rpx;padding:0}
+.pack-page .jk-squad {padding:17rpx 0 0;justify-content:space-between}
+.pack-page .jk-squad .jk-facecard,.pack-page .jk-squad .jk-dash-card {font-size:95rpx;height:1.42em}
+.pack-page .jk-squad .jk-dash-card{width:1em;border:3rpx dashed #bbcee8;background:#f5f9ff;color:#abc2e2}
+.pack-page .jk-squad .next-space{border-color:#4774e7;background:#eaf1ff;color:#4774e7}
+.pack-page .bottom.pack-footer{position:relative;flex:none;border-radius:37rpx 37rpx 0 0;box-shadow:0 -5rpx 20rpx #16439b12;margin:0;background:white;padding:18rpx 24rpx calc(16rpx + env(safe-area-inset-bottom))}
+.pack-page .pack-footer button{min-height:max(44px,92rpx);font-size:31rpx}
+.pack-footer .hint{padding:0 0 14rpx;font-size:24rpx;color:#4c6281}
+.pack-footer .claim{flex:1.9}
+.tear-wrapper {position:absolute;z-index:4;top:47%;left:50%;font-size:min(270rpx,18vh);width:1em;height:1.32em;transform:translate(-50%,-50%) rotate(-7deg);filter:drop-shadow(0 .1em .1em #083480aa);pointer-events:none}
+.foil-flap,.foil-bag{position:absolute;inset:0}
+.foil-flap{clip-path:polygon(0 0,100% 0,100% 11%,60% 13%,54% 12%,0 14%);animation:openTop .72s both ease-in-out}
+.foil-bag{clip-path:polygon(0 13.9%,54% 11.9%,60% 12.9%,100% 10.9%,100% 100%,0 100%);animation:openBag .72s both ease-in-out}
+@keyframes openTop {0%{opacity:0;transform:scale(.85)}24%{opacity:1;transform:none}100%{transform:translate(.42em,-.42em) rotate(14deg);opacity:0}}
+@keyframes openBag {0%{opacity:0;transform:scale(.85)}24%,43%{opacity:1;transform:none}100%{transform:translateY(.75em) rotate(-6deg);opacity:0}}
+.joker:not(.motion-reduced) .pack-opening .unseal-card {animation:dealPack .42s ease-out .38s backwards}
+.joker:not(.motion-reduced) .pack-opening .unseal-card:nth-child(2){animation-delay:.49s}
+.joker:not(.motion-reduced) .pack-opening .unseal-card:nth-child(3){animation-delay:.6s}
+.joker:not(.motion-reduced) .pack-opening .unseal-card:nth-child(4){animation-delay:.71s}
+.joker:not(.motion-reduced) .pack-opening .pack-skill{animation:showSkill .26s ease-out .7s backwards}
+@keyframes dealPack {from{transform:perspective(500px) rotateY(88deg) translateY(.5em) scale(.6);opacity:0}}
+@keyframes showSkill {from{transform:translateY(24rpx);opacity:0}}
+@media(max-height:685px){
+ .pack-body{padding:12rpx 24rpx;gap:12rpx}
+ .pack-page .pack-stage{min-height:535rpx}
+ .pack-stage .tour-layer{padding:42rpx 0 33rpx}
+ .pack-skill{height:125rpx}.pack-name{font-size:38rpx}
+ .pack-page .jk-squad .jk-facecard,.pack-page .jk-squad .jk-dash-card{font-size:min(92rpx,6.7vh)}
+ .pack-page .baz-team{padding:15rpx 27rpx}.pack-page .jk-squad{padding-top:11rpx}
+}
+
+.pack-fan .unseal-card[disabled] {background:transparent}

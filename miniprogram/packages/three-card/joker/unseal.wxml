@@ -1,0 +1,50 @@
+<import src="./fragments.wxml"/>
+<import src="./scenery.wxml"/>
+<view class="pack-page {{packFresh?'pack-opening':''}}" role="dialog" aria-modal="true" aria-label="挑选小丑牌">
+  <view class="pack-body">
+    <view class="row pack-top">
+      <view class="row sea-status"><view class="bar-online"/>第 {{s.act}} 幕 · 第 {{s.round}} 轮</view>
+      <view class="jk-balance"><template is="jk-star-coin"/>{{s.coins}} 星币</view>
+    </view>
+    <view class="tour-stage pack-stage">
+      <template is="sea-stage" data="{{dots:dots}}"/>
+      <view class="pack-flash" aria-hidden="true"/>
+      <view class="tour-layer">
+        <view class="pack-heading">{{s.pack.name}}</view>
+        <view class="pack-rule">{{s.pack.cards.length}} 张小丑牌中可选 <text>{{s.pack.pick}}</text> 张</view>
+        <view class="pack-fan pack-fan-{{s.pack.cards.length}}">
+          <button wx:for="{{s.pack.cards}}" wx:key="id" data-i="{{index}}" bindtap="focusPack" disabled="{{busy || submitting}}"
+            class="unseal-card {{packIndex === index ? 'pack-highlight' : ''}}"
+            hover-class="fb-tap-card" aria-pressed="{{index === packIndex}}" aria-label="{{item.name}}，{{item.desc}}">
+            <view class="unseal-lift">
+              <template is="partner-card" data="{{j:item}}"/>
+              <view wx:if="{{packIndex === index}}" class="unseal-check"><view/></view>
+            </view>
+          </button>
+        </view>
+        <view class="pack-skill">
+          <view class="pack-name"><view/>{{packFocus.name}}<view/></view>
+          <view class="pack-desc">{{packFocus.desc}}</view>
+        </view>
+      </view>
+      <view wx:if="{{motion && packFresh}}" class="tear-wrapper" aria-hidden="true">
+        <view class="foil-flap"><template is="foil-pack" data="{{cover:roster[0]}}"/></view>
+        <view class="foil-bag"><template is="foil-pack" data="{{cover:roster[0]}}"/></view>
+      </view>
+    </view>
+    <view class="box baz-team">
+      <view class="row"><text class="heading">小丑牌 {{team.length}}/6</text><text class="tiny">{{team.length === 6 ? '回商店出售后可继续挑选' : '还可加入 ' + vacant.length + ' 张'}}</text></view>
+      <view class="jk-squad">
+        <view wx:for="{{team}}" wx:key="id" class="pack-owned"><template is="partner-card" data="{{j:item}}"/></view>
+        <view wx:for="{{vacant}}" wx:key="*this" class="jk-dash-card {{index === 0 ? 'next-space' : ''}}"><view class="jk-add-mark"/></view>
+      </view>
+    </view>
+  </view>
+  <view class="bottom pack-footer">
+    <view class="hint">点牌查看能力，回商店后可继续挑选</view>
+    <view class="actions">
+      <button class="soft" bindtap="close" hover-class="fb-tap-btn">回商店</button>
+      <button class="primary jk-buy claim" data-id="{{packFocus.id}}" bindtap="pickPack" hover-class="fb-tap-btn" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline) || !packFocus || team.length >= 6}}">{{team.length >= 6 ? '阵容已满' : '收下「' + packFocus.name + '」'}}</button>
+    </view>
+  </view>
+</view>

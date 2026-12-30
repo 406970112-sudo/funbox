@@ -124,7 +124,21 @@
   <view wx:if="{{homePinnedCards.length}}" class="home-layout discover-pair entry-fade {{roleTheme && !roleTheme.light ? 'role-dark' : ''}}">
     <view wx:for="{{homePinnedCards}}" wx:key="id" class="home-slot fb-snow-host {{item.wide ? 'layout-span' : ''}}">
       <view class="fb-snow-cap {{item.wide ? 'fb-snow-cap--wide-a' : item.slot === 1 ? 'fb-snow-cap--half-l' : 'fb-snow-cap--half-r'}}" aria-hidden="true"></view>
-      <view wx:if="{{!item.wide}}" class="home-tile home-half home-{{item.id}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
+      <view wx:if="{{!item.wide && themeClass === 'theme-new-year'}}" class="ny-half scene-card {{item.slot === 2 ? 'ny-half-right' : 'ny-half-left'}}"
+        bindtap="openHomeCard" data-id="{{item.id}}" hover-class="home-card-pressed" hover-start-time="0" hover-stay-time="120" role="button">
+        <template wx:if="{{item.status === 'visible' && item.id === 'holidays' && holidayCard}}" is="new-year-half-copy"
+          data="{{title: item.title,
+            line: holidayCard.count && holidayCard.state !== 'holiday' ? '距' + holidayCard.name + ' ' + holidayCard.count + ' 天' : holidayCard.label || item.lines[0],
+            tag: holidayCard.isMakeupDay ? '今天调休上班' : holidayCard.dateLabel || item.lines[1]}}" />
+        <template wx:elif="{{item.status === 'visible' && item.id === 'meetups' && nextMeetup}}" is="new-year-half-copy"
+          data="{{title: item.title, line: nextMeetup.title, tag: nextMeetup.week + ' ' + nextMeetup.time}}" />
+        <template wx:else is="new-year-half-copy"
+          data="{{title: item.newYear.title, line: item.newYear.line, tag: item.status === 'maintenance' ? '维护中' : item.newYear.tag}}" />
+        <view class="home-card-art ny-art">
+          <template is="home-art" data="{{card: item, holidayCard}}" />
+        </view>
+      </view>
+      <view wx:elif="{{!item.wide}}" class="home-tile home-half home-{{item.id}}" bindtap="openHomeCard" data-id="{{item.id}}" hover-class="fb-tap-card" role="button">
         <text class="home-name">{{item.id === 'holdem' || item.id === 'threeCard' || item.id === 'sichuan' || item.id === 'sangong' || item.id === 'joker' ? item.wideTitle : item.title}}</text>
         <view class="home-lines">
           <text wx:if="{{item.status === 'maintenance'}}" class="home-caption">维护中</text>

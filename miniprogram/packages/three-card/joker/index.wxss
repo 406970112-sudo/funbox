@@ -3,6 +3,14 @@
 @import "./room/index.wxss";
 @import "./social/index.wxss";
 @import "./stage.wxss";
+@import "./market.wxss";
+@import "./jewel.wxss";
+@import "./ocean.wxss";
+@import "./scenery.wxss";
+@import "./curtain.wxss";
+@import "./unseal.wxss";
+@import "./bazaar.wxss";
+@import "./finale.wxss";
 
 .joker {font-variant-numeric:tabular-nums}
 .jk-clip {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -13,36 +21,6 @@
 .jk-inline {display:flex;align-items:center;justify-content:center;min-height:68rpx;padding:0 4rpx;color:#315cda;font-size:26rpx;font-weight:620}
 .jk-inline[disabled] {background:none;color:#91a1ba}
 .jk-setup {padding-top:16rpx}
-.jk-showcase {position:relative;width:100%;height:clamp(200rpx,21vh,314rpx);overflow:visible;display:flex;align-items:center;justify-content:center}
-.jk-pool,.jk-rays {position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}
-.jk-pool {background:radial-gradient(ellipse closest-side at 50% 83%,#8eacff66,transparent 80%),radial-gradient(ellipse closest-side,#dfecff 40%,#f3f8ff 84%,transparent)}
-.jk-rays {background:repeating-conic-gradient(from -18deg at 50% 85%,#c7deff9e 0 8deg,transparent 9deg 19deg);mask-image:radial-gradient(ellipse closest-side,black 40%,transparent);-webkit-mask-image:radial-gradient(ellipse closest-side,black 40%,transparent);opacity:.65}
-.jk-poster-fan {position:relative;width:1em;height:1em;font-size:clamp(188rpx,18.4vh,273rpx);transform:translateY(-1%)}
-.jk-print {
-  position:absolute;bottom:7%;left:16%;width:68%;height:90%;box-sizing:border-box;transform-origin:50% 122%;
-  border-radius:.075em;background:linear-gradient(150deg,#fff 55%,#e3ecff);box-shadow:0 .035em .075em #17328132,inset 0 0 0 1px #d4e1ff;
-  display:flex;align-items:flex-start;flex-direction:column;color:#152958;font-weight:900;line-height:1;padding:7%;
-  transform:rotate(var(--turn));overflow:hidden;
-}
-.jk-print text {font-family:Arial,sans-serif;font-size:.17em;font-weight:900}
-.jk-print .jk-pip {position:absolute;top:31%;left:19%;font-size:.52em}
-.jk-print-a {--turn:-48deg}
-.jk-print-b {--turn:-24deg;color:#e64548;z-index:1}
-.jk-print-d {--turn:24deg;color:#e64548;z-index:1;align-items:flex-end}
-.jk-print-e {--turn:48deg;align-items:flex-end}
-.jk-print-c {--turn:0deg;z-index:2;align-items:center;justify-content:center;background:linear-gradient(145deg,#5a97ff,#2b56e6 55%,#182f9f);box-shadow:0 .04em .1em #062a8255,inset 0 0 0 .022em white,inset 0 0 0 .044em #2c5def,inset 0 0 0 .05em #a8ddff;overflow:visible}
-.jk-print-c .jk-art {font-size:.52em;transform:rotate(6deg);filter:drop-shadow(0 .03em .03em #09257e66)}
-.jk-print-c .jk-print-star {position:absolute;top:7%;left:10%;color:#fff4af;font-size:.12em}
-.jk-print-c .jk-print-label {color:#fff4c0;font-size:.092em;letter-spacing:.11em;margin-top:5%;font-weight:900}
-.jk-spark {position:absolute;color:#ffae26;line-height:1;font-size:32rpx}
-.spark-0 {left:10%;top:15%}
-.spark-1 {left:6%;top:74%;font-size:24rpx;color:#ff7c7b}
-.spark-2 {left:24%;top:3%;font-size:20rpx;color:#7198fa}
-.spark-3 {right:8%;top:23%;font-size:38rpx}
-.spark-4 {right:24%;top:4%;font-size:22rpx;color:#ff9083}
-.spark-5 {right:6%;top:70%;font-size:18rpx;color:#4979fb}
-.spark-6 {right:28%;bottom:2%;font-size:23rpx}
-.spark-7 {left:28%;bottom:3%;font-size:20rpx}
 .jk-route {display:flex;align-items:center;justify-content:space-between;gap:12rpx;margin:14rpx 0 24rpx;padding:0 8rpx 23rpx;text-align:center;border-bottom:2rpx solid var(--create-line);font-size:24rpx;font-weight:600;color:#4d6384}
 .jk-route>view>view {font-weight:750;color:#24416e;font-size:29rpx}
 .jk-route-dash {flex:1;border-top:3rpx dotted #a8c5ef}
@@ -50,11 +28,6 @@
 .jk-setup .create-choices {margin-top:16rpx}
 .joker .jk-start {margin-top:24rpx}
 .jk-start + .create-note {margin-top:22rpx}
-.joker:not(.motion-reduced) .jk-print {animation:jk-fan-out .58s cubic-bezier(.16,.84,.26,1.15) both}
-.joker:not(.motion-reduced) .jk-spark {animation:jk-twinkle 2.4s ease-in-out infinite alternate}
-.joker:not(.motion-reduced) .jk-spark:nth-child(even) {animation-delay:-1.4s}
-@keyframes jk-fan-out {from {opacity:0;transform:translateY(15%) scale(.8)}}
-@keyframes jk-twinkle {from {transform:scale(.62) rotate(-20deg);opacity:.44}to {transform:scale(1.1) rotate(14deg);opacity:1}}
 .jk-mask {z-index:156}
 .jk-scroll {box-sizing:border-box}
 .jk-sheetbody {padding:0 36rpx 30rpx;line-height:1.55}
@@ -107,8 +80,6 @@
   .joker .jk-links {margin-top:-18rpx}
   .joker .jk-route {padding-bottom:14rpx;margin:8rpx 0 16rpx}
   .jk-setup .create-caption {margin-top:14rpx}
-  .joker .jk-showcase {height:186rpx}
-  .joker .jk-poster-fan {font-size:168rpx}
 }
 .joker .jk-network {position:fixed;top:24rpx;left:24rpx;right:24rpx;display:flex;align-items:center;justify-content:center;gap:16rpx;z-index:600;padding:8rpx 14rpx;border-radius:24rpx;background:#fff4df;color:#864417;font-size:25rpx;box-shadow:0 6rpx 26rpx #20366128}
 .joker .jk-network button {color:#2455d9;font-size:25rpx;font-weight:650;padding:14rpx 6rpx}

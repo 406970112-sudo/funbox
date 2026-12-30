@@ -8,6 +8,9 @@ import (
 
 // The mini program and this service use the same ordered
 // deck, shuffle and integer scoring. The server accepts decisions, never scores.
+// Each jokerMove includes seed and a per-seat seq starting at 1. play/swap
+// take ids, move takes zero-based from/to, buy takes id (V1 may also replace).
+// V2 adds sell (from), openPack and pickPack (id). refresh/next take no payload.
 type JokerMove struct {
 	Seed    int64    `json:"seed"`
 	Seq     int      `json:"seq"`
@@ -24,6 +27,7 @@ type JokerPlayer struct {
 	Total int    `json:"total"`
 	Best  int    `json:"best"`
 	Act   int    `json:"act"`
+	Round int    `json:"round,omitempty"`
 	Phase string `json:"phase"`
 	Delta int    `json:"delta"`
 }
@@ -34,6 +38,21 @@ type jokerRun struct {
 	hand, deck                                 []int
 	partners, offers                           []string
 	score, plays, swaps, coins, lit, refreshes int
+	rules                                      int
+	used                                       []tourHand
+	pack                                       []string
+	packOpen                                   bool
+}
+
+func newJokerRun(seed int64, rules, playerID int) jokerRun {
+	s := jokerRun{seed: seed, rules: rules, partners: []string{"drum", "echo"}, JokerPlayer: JokerPlayer{ID: playerID}}
+	if rules == jokerTourRules {
+		s.coins = 4
+		s.dealTour()
+	} else {
+		s.deal()
+	}
+	return s
 }
 
 var jokerPartners = []string{"drum", "echo", "lantern", "magpie", "rocket", "flower", "moon", "crown"}
@@ -211,10 +230,16 @@ func (s *jokerRun) apply(m JokerMove) error {
 	if s.Phase != "shop" && s.Phase != "play" {
 		return ErrInvalidState
 	}
+	tour := s.rules == jokerTourRules
 	if (len(m.IDs) > 0 && m.Kind != "play" && m.Kind != "swap") ||
-		(m.Kind != "buy" && (m.ID != "" || m.Replace != nil)) ||
-		(m.Kind != "move" && (m.From != nil || m.To != nil)) {
+		(m.ID != "" && m.Kind != "buy" && m.Kind != "pickPack") ||
+		(m.Replace != nil && (tour || m.Kind != "buy")) ||
+		(m.From != nil && m.Kind != "move" && m.Kind != "sell") ||
+		(m.To != nil && m.Kind != "move") {
 		return ErrInvalidInput
+	}
+	if tour && m.Kind != "play" && m.Kind != "swap" && m.Kind != "move" {
+		return s.tourShop(m)
 	}
 	switch m.Kind {
 	case "play", "swap":
@@ -234,12 +259,15 @@ func (s *jokerRun) apply(m JokerMove) error {
 		if n != len(m.IDs) || n > len(s.deck) {
 			return ErrInvalidInput
 		}
-		s.hand, s.deck = append(remain, s.deck[:n]...), s.deck[n:]
 		if m.Kind == "swap" {
 			s.swaps--
+		} else if tour {
+			// 下潜 counts the deck before replacement cards are drawn.
+			s.playTour(chosen)
 		} else {
 			s.play(chosen)
 		}
+		s.hand, s.deck = append(remain, s.deck[:n]...), s.deck[n:]
 	case "move":
 		if !index(m.From) || !index(m.To) || *m.From == *m.To {
 			return ErrInvalidInput

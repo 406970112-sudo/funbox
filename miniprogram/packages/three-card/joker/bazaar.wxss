@@ -1,0 +1,125 @@
+/* 幕间商店与牌桌共享蓝色展台。 */
+.joker .bazaar {
+  display:flex;flex-direction:column;gap:18rpx;flex:1;min-width:0;
+  --baz-card:min(178rpx,12.15vh);
+  --baz-hand:95rpx;
+  --baz-inset:49rpx;
+}
+.bazaar .baz-status {
+  width:100%;padding:0 6rpx 1rpx;overflow:visible;position:relative;
+  font-size:27rpx;line-height:39rpx;color:#19283c;font-weight:700;letter-spacing:.4rpx;text-shadow:0 1rpx #fff;
+}
+.bazaar .baz-status::before {content:"";position:absolute;inset:-18rpx 0 -15rpx}
+.bazaar .baz-pass,.bazaar .baz-round {display:flex;align-items:center;gap:13rpx}
+.bazaar .baz-round {font-size:25rpx;font-weight:650;letter-spacing:0;color:#20467c}
+.bazaar .baz-round .info-chevron {border-color:currentColor;width:10rpx;height:10rpx;margin-right:5rpx}
+.bazaar .baz-stage {flex:none;text-shadow:0 2rpx 4rpx #052b8a75}
+.bazaar .tour-layer {padding:47rpx var(--baz-inset) 25rpx}
+.bazaar .jk-shop-title {padding:0 8rpx;font-size:42rpx;letter-spacing:1rpx;font-weight:800;line-height:1.15}
+.bazaar .baz-title {position:relative}
+.bazaar .baz-title .sea-wave {bottom:-9rpx}
+.bazaar .jk-shop-title .jk-balance {
+  flex:none;position:relative;padding:0 0 0 8rpx;height:50rpx;overflow:visible;text-shadow:inherit;
+  font-size:31rpx;letter-spacing:0;line-height:1.1;gap:12rpx;color:#fff1a4
+}
+.bazaar .jk-balance::before {content:"";position:absolute;inset:-14rpx -3rpx}
+.bazaar .jk-balance .jk-coin {width:49rpx;height:49rpx;filter:drop-shadow(0 2rpx 4rpx #042582aa) drop-shadow(0 0 7rpx #ffe7978c)}
+.bazaar .baz-earn {font-size:24rpx;margin:19rpx 8rpx 0;color:#e8f7ff;white-space:nowrap;line-height:1.5}
+.bazaar .baz-total {color:#ffec91;font-weight:700}
+.bazaar .baz-rack {display:flex;justify-content:center;align-items:stretch;gap:29rpx;margin-top:20rpx}
+.bazaar .baz-offer,.bazaar .baz-sold {
+  display:flex;flex-direction:column;align-items:center;width:47%;color:white;text-align:center;
+}
+.bazaar .baz-piece {font-size:var(--baz-card);position:relative}
+.bazaar .baz-piece::before {
+  content:"";position:absolute;left:-24%;right:-24%;top:-15%;bottom:-16%;pointer-events:none;
+  background:radial-gradient(ellipse,#d8f9ffe0,#4caaff63 41%,transparent 70%);
+}
+.bazaar .baz-piece .jk-facecard {font-size:inherit;text-shadow:none}
+.bazaar .baz-desc {
+  flex:1;display:flex;justify-content:center;align-items:center;margin:12rpx 0;
+  font-size:25rpx;line-height:1.35;min-height:2.7em;color:#fff;font-weight:590;text-wrap:balance
+}
+.bazaar .jk-buy.soft {
+  width:85%;font-weight:720;font-size:27rpx;gap:9rpx;min-height:max(42px,78rpx);white-space:nowrap;
+}
+.bazaar .baz-offer .jk-buy.soft {background:#f4f9ff;color:#214fcf;box-shadow:0 5rpx 9rpx #06257632}
+.bazaar .jk-buy.soft[disabled] {background:#dce6f6;color:#6f839f;box-shadow:none}
+.bazaar .jk-buy[disabled] .jk-coin {filter:grayscale(.7);opacity:.7}
+.bazaar .jk-buy .jk-coin {width:34rpx;height:34rpx}
+.bazaar .baz-refresh {
+  display:flex;align-items:center;justify-content:center;gap:11rpx;font-size:26rpx;
+  min-height:max(40px,73rpx);margin:5rpx auto 0;padding:0 28rpx;font-weight:650;color:#fff;text-shadow:inherit
+}
+.bazaar .baz-refresh[disabled] {background:none;color:#acc9fc}
+.bazaar .baz-loop {
+  position:relative;width:20rpx;height:20rpx;border:3rpx solid currentColor;
+  border-right-color:transparent;border-radius:50%;transform:rotate(-25deg)
+}
+.bazaar .baz-loop::after {
+  content:"";position:absolute;right:-3rpx;top:-1rpx;width:9rpx;height:9rpx;
+  border:solid currentColor;border-width:0 3rpx 3rpx 0;transform:rotate(16deg)
+}
+.bazaar .baz-sold {font-size:29rpx;font-weight:670;gap:28rpx;justify-content:center;width:100%;min-height:calc(var(--baz-card)*1.42 + 172rpx)}
+.bazaar .baz-clear {position:relative;width:.78em;height:1.09em;font-size:var(--baz-card)}
+.bazaar .baz-clear .jk-blue-back {
+  position:absolute;inset:0;box-sizing:border-box;transform:rotate(-12deg);
+  border-radius:.1em;border:.025em solid white;box-shadow:0 .05em .09em #052b8a80,inset 0 0 0 .036em #2856ca,inset 0 0 0 .052em #ade4ff
+}
+.bazaar .baz-clear .jk-blue-back:last-child {transform:rotate(9deg)}
+.bazaar .baz-clear .jk-blue-back:last-child::after {
+  content:"";position:absolute;left:29%;top:37%;width:36%;height:13%;transform:rotate(-52deg);
+  border:solid #fff;border-width:0 0 .05em .05em;border-radius:.03em
+}
+.bazaar .box {border-color:#e4efff;box-shadow:0 6rpx 17rpx #1c5fc315}
+.bazaar .box .heading {line-height:1.35;font-size:31rpx;font-weight:750;padding:0}
+.bazaar .box .tiny {font-size:24rpx}
+.bazaar .baz-pack {padding:16rpx 29rpx;gap:25rpx}
+.bazaar .baz-pack .heading {margin-bottom:6rpx}
+.bazaar .baz-pack .jk-buy.soft {width:auto;min-width:178rpx;flex:none}
+.bazaar .baz-foil {font-size:min(95rpx,6.2vh);width:1em;height:1.32em;flex:none;transform:rotate(-7deg)}
+.bazaar .baz-team {padding:17rpx 24rpx 21rpx}
+.bazaar .baz-team .row {padding:0 3rpx}
+.bazaar .jk-squad-scroll {white-space:normal}
+.bazaar .jk-squad {padding:13rpx 0 0;justify-content:space-between;gap:0}
+.bazaar .jk-squad button,.bazaar .jk-squad .jk-facecard {font-size:var(--baz-hand);overflow:visible;flex:none}
+.bazaar .jk-squad .jk-facecard {overflow:hidden;box-shadow:0 .04em .08em #07337c35}
+.bazaar .jk-squad .jk-dash-card {
+  width:1em;height:1.42em;border:3rpx dashed #bbcee8;background:#f5f9ff;color:#abc2e2;
+}
+.joker .bottom.baz-footer {
+  position:fixed;left:0;right:0;bottom:0;margin:0;box-sizing:border-box;
+  padding:19rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));background:#fff;
+  box-shadow:0 -5rpx 20rpx #16439b12;border-radius:37rpx 37rpx 0 0;
+}
+.joker .baz-footer .hint {padding:0 0 14rpx;line-height:1.35;font-size:24rpx;color:#375079}
+.joker .baz-footer .actions button {min-height:max(44px,92rpx);font-size:31rpx;white-space:nowrap}
+@media(max-height:690px){
+  .joker .bazaar {gap:12rpx;--baz-hand:min(94rpx,7.2vh);--baz-card:min(177rpx,11.7vh)}
+  .bazaar .tour-layer {padding-top:41rpx;padding-bottom:20rpx}
+  .bazaar .baz-rack {margin-top:12rpx}
+  .bazaar .baz-desc {margin:9rpx 0}
+  .bazaar .baz-team,.bazaar .baz-pack {padding-top:13rpx;padding-bottom:14rpx}
+  .bazaar .jk-squad {padding-top:9rpx}
+  .bazaar .baz-earn {margin-top:16rpx}
+}
+.baz-stage .tour-rim .b3 {left:90%;top:26%}
+.baz-stage .tour-rim .b4 {left:94%;top:39%}
+.baz-stage .tour-rim .star-a {left:18%;top:26%}
+.baz-stage .tour-rim .star-b {left:7%;top:45%}
+.baz-stage .tour-rim .star-d {left:81%;top:89%}
+.baz-stage .tour-shimmer {left:20%;top:89%}
+.baz-stage .tour-shimmer.tour-second {left:49%;top:36%}
+@media (max-height:645px){
+ .joker.tour-shop{padding-top:12rpx;padding-bottom:calc(174rpx + env(safe-area-inset-bottom))}
+ .joker .bazaar {gap:12rpx;--baz-card:min(168rpx,11.45vh)}
+ .bazaar .baz-desc {margin:7rpx 0;line-height:1.27;min-height:2.54em}
+ .bazaar .tour-layer {padding-top:36rpx;padding-bottom:18rpx}
+ .bazaar .baz-earn {margin-top:15rpx}
+ .bazaar .baz-refresh{min-height:37px;margin-top:0}
+}
+.bazaar .baz-desc {flex-direction:column;text-align:center}
+.bazaar .baz-offer .jk-buy.soft{text-shadow:none}
+.bazaar .baz-desc text:last-child{color:#fff3a5;font-weight:710}
+
+.bazaar .jk-squad button[disabled] {background:transparent}

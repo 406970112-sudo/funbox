@@ -105,10 +105,27 @@ function positioned(ids) {
   });
 }
 
+// 喜羊迎春的半宽卡将第二行说明改成标签。保留原字段，切换主题无需重新加载入口。
+function newYearHalfCopy({ id, title, lines, caption, action }) {
+  switch (id) {
+    case "threeCard": return { title: "炸金花", line: lines[0] + "联机", tag: "在线对战" };
+    case "holdem": return { title, line: lines[0] + "联机", tag: "好友对战" };
+    case "sichuan": return { title, line: caption, tag: "好友对战" };
+    case "sangong": return { title, line: lines.join(" · "), tag: "好友对战" };
+    case "joker": return { title, line: lines.join(" · "), tag: "同牌挑战" };
+    case "memes": return { title, line: "分类搜图", tag: lines[1] };
+    case "notebook": return { title, line: lines.join(""), tag: action };
+    default: return { title, line: lines[0], tag: lines[1] };
+  }
+}
+
 function resolveHomePinnedCards(ids, home, discover) {
   const status = id => resolveHomeToolStatus(id, home, discover);
   return positioned(reflow(normalizePinnedIds(ids), id => status(id) !== "hidden"))
-    .map(item => ({ ...item, status: status(item.id) }));
+    .map(item => ({
+      ...item, status: status(item.id),
+      ...(!item.wide && { newYear: newYearHalfCopy(item) }),
+    }));
 }
 
 function makeEditor(ids, allowed = HOME_PINNABLE_IDS) {

@@ -1,0 +1,135 @@
+/* All ornament sizes follow the card face. The entry emblem is independent. */
+.jk-facecard.jk-f-drum {--top:#ffae50;--base:#eb6724}
+.jk-facecard.jk-f-crown {--top:#ffcf3d;--base:#cc7d07}
+.jk-facecard.jk-f-echo {--top:#d187ff;--base:#832dea}
+.jk-facecard {
+  --jc-pearl:#fff3b6;--jc-thread:#ffc45a;--jc-ink:#2a1906;
+  --jc-shine:#fffac4;--jc-silk:#ffc213;--jc-shade:#ad4700;
+  width:1em;height:1.42em;flex:none;box-sizing:border-box;overflow:hidden;isolation:isolate;
+  border:.03em solid transparent;border-radius:.135em;
+  background:
+    repeating-linear-gradient(134deg,#ffffff12 0 .105em,transparent .108em .215em) padding-box,
+    linear-gradient(155deg,var(--top),var(--base) 84%) padding-box,
+    linear-gradient(172deg,#fff 8%,var(--jc-thread)) border-box;
+  box-shadow:inset 0 0 .065em #a02f1633,0 .035em .04em #0016394d,0 .09em .105em #0026734d;
+}
+.jk-facecard.jk-f-echo,.jk-facecard.jk-f-moon {--jc-pearl:#f2dfff;--jc-thread:#cc98fa;--jc-ink:#261749}
+.jk-facecard.jk-f-magpie,.jk-facecard.jk-f-rocket {--jc-pearl:#e0faff;--jc-thread:#88dafc;--jc-ink:#002557}
+.jk-facecard.jk-f-flower {--jc-pearl:#ffe3f4;--jc-thread:#ffb7dc;--jc-ink:#660f3b}
+.jk-facecard .jk-caption {
+  left:8%;width:84%;height:18.5%;bottom:3.5%;box-sizing:border-box;display:flex;
+  align-items:center;justify-content:center;font-size:.17em;font-weight:800;letter-spacing:.015em;line-height:1;
+  background:linear-gradient(114deg,#ffffff6e,transparent 82%),var(--jc-pearl);color:var(--jc-ink);
+  box-shadow:inset 0 .08em .08em #fff,0 .08em .13em #440c163d;border-radius:2em;
+}
+.jk-facecard .jc-portrait,.jk-facecard .jc-portrait view {position:absolute;box-sizing:border-box;pointer-events:none}
+.jk-facecard .jc-portrait {
+  top:10.3%;left:3%;width:94%;height:62%;transform:rotate(-6deg);
+  filter:drop-shadow(.002em .024em .017em #4010057a);
+}
+.jk-facecard .jc-hat {left:0;right:0;top:0;height:75%}
+.jk-facecard .jc-lobe {
+  top:4%;height:85%;width:57%;left:1%;
+  --jc-cap-hi:#ff9a81;--jc-cap-mid:#ff302b;--jc-cap-low:#b00a18;--jc-cap-rim:#71030c;--jc-cap-lining:#99141b;
+}
+.jk-facecard .jc-r {
+  left:42%;transform:scaleX(-1);top:2%;
+  --jc-cap-hi:#6bd6ff;--jc-cap-mid:#287afa;--jc-cap-low:#0c3caf;--jc-cap-rim:#052767;--jc-cap-lining:#0d2e96;
+}
+.jk-facecard .jc-dome {
+  inset:0;
+  background:
+    linear-gradient(131deg,transparent 15%,#ffffff24 27% 36%,transparent 47%),
+    radial-gradient(ellipse at 31% 68%,var(--jc-cap-lining) 0 27%,transparent 28%),
+    radial-gradient(ellipse at 58% 6%,var(--jc-cap-hi),var(--jc-cap-mid) 44%,var(--jc-cap-low) 71%,var(--jc-cap-rim) 83%);
+  border-radius:48% 56% 30% 25% / 53% 62% 20% 42%;
+  box-shadow:inset 0 .015em .005em #fff,inset 0 -.012em .015em var(--jc-cap-rim);
+  clip-path:polygon(0 0,100% 0,100% 100%,47% 100%,43% 68%,40% 56%,34% 48%,28% 46%,23% 48%,18% 56%,16% 68%,16% 86%,0 86%);
+}
+.jk-facecard .jc-dome::before {
+  content:"";position:absolute;width:50%;height:38%;border-radius:100% 0 0 0;left:8%;top:6%;
+  box-shadow:inset .008em .018em .017em #fff8;transform:rotate(5deg)
+}
+.jk-facecard .jc-bell,.jk-facecard .jc-dot {
+  height:25%;width:26%;border-radius:50%;top:68%;left:-5%;
+  background:radial-gradient(circle at 31% 21%,#fff 6%,#fff0af 15%,#ffc127 37%,#d47a04 62%,#ffcb36 68%,#9b4000 83%);
+  box-shadow:0 .008em .02em #521500a3,inset 0 .01em #fffbca;
+}
+.jk-facecard .jc-frill {
+  left:16%;width:68%;height:28%;top:63%;border-radius:50%;
+  background:radial-gradient(ellipse,#c16621 26%,var(--jc-shade) 44%,var(--jc-silk) 60%,var(--jc-shine));
+  box-shadow:0 .025em .025em #77240955;transform:rotate(2deg);
+}
+.jk-facecard .jc-fold {
+  width:20%;height:69%;left:40%;top:44%;transform-origin:50% 0;
+  background:linear-gradient(86deg,var(--jc-shade),var(--jc-silk) 19%,var(--jc-shine) 65%,var(--jc-silk) 77%,var(--jc-shade));
+  border-radius:40% 45% 41% 44% / 10% 10% 33% 31%;
+  box-shadow:0 .01em .008em #48170b55,inset 0 -.014em .009em var(--jc-shine);
+}
+.jk-facecard .jc-f1 {left:14%;top:31%;transform:rotate(121deg) scaleY(.67)}
+.jk-facecard .jc-f2 {left:16%;top:31%;transform:rotate(75deg) scaleY(.68)}
+.jk-facecard .jc-f3 {left:18%;transform:rotate(51deg) scaleY(.89)}
+.jk-facecard .jc-f4 {left:29%;transform:rotate(28deg) scaleY(.91)}
+.jk-facecard .jc-f5 {left:42%;transform:rotate(8deg) scaleY(1.02)}
+.jk-facecard .jc-f6 {left:52%;transform:rotate(-24deg) scaleY(.98)}
+.jk-facecard .jc-f7 {left:61%;transform:rotate(-44deg) scaleY(.93)}
+.jk-facecard .jc-f8 {left:66%;top:32%;transform:rotate(-72deg) scaleY(.68)}
+.jk-facecard .jc-f9 {left:67%;top:31%;transform:rotate(-118deg) scaleY(.68)}
+.jk-facecard .jc-mask {
+  top:35.5%;left:27%;width:47.5%;height:45.5%;border-radius:50% 49% 49% 51%;
+  background:radial-gradient(ellipse at 59% 34%,#fff 29%,#fff9f4 57%,#efdbd1 81%,#ceafa0);
+  box-shadow:0 .016em .044em #600b0096,inset 0 .012em .009em #fff;
+}
+.jk-facecard .jc-left {left:18%}
+.jk-facecard .jc-right {right:18%}
+.jk-facecard .jc-eye {width:21%;height:28%;top:31%;border-radius:50%;box-shadow:inset 0 .021em #351b22}
+.jk-facecard .jc-cheek {width:19%;height:20%;border-radius:50%;top:46%;background:radial-gradient(#ff897b,#ffbaaa 73%)}
+.jk-facecard .jc-cheek.jc-left {left:8%}
+.jk-facecard .jc-cheek.jc-right {right:8%}
+.jk-facecard .jc-nose {
+  width:19%;height:16%;left:41%;top:42%;border-radius:50%;
+  background:radial-gradient(ellipse at 33% 24%,#fff5e8 4%,#ff755a 27%,#f77d5f 52%,#db3639);
+}
+.jk-facecard .jc-mouth {
+  top:55%;left:30%;width:40%;height:30%;border-radius:18% 18% 55% 55% / 15% 15% 90% 90%;
+  background:radial-gradient(ellipse at 54% 104%,#ff6758 33%,transparent 37%),linear-gradient(#4e0510,#ac2c30);
+}
+.jk-facecard .jc-mouth::after {content:"";position:absolute;left:7%;top:-19%;width:86%;height:43%;border-radius:50%;background:white}
+.jk-facecard.jk-f-echo .jc-portrait {transform:rotate(7deg)}
+.jk-facecard.jk-f-echo .jc-l,.jk-facecard.jk-f-moon .jc-l {
+  --jc-cap-hi:#f291fe;--jc-cap-mid:#b927ef;--jc-cap-low:#6807bb;--jc-cap-rim:#3a0376;--jc-cap-lining:#6202a4;
+}
+.jk-facecard.jk-f-echo .jc-l {top:0}
+.jk-facecard.jk-f-echo .jc-eye {transform:rotate(13deg) scaleX(1.16);box-shadow:inset 0 .036em #391d28}
+.jk-facecard.jk-f-echo .jc-eye.jc-right {transform:rotate(-21deg) scaleX(1.16)}
+.jk-facecard.jk-f-echo .jc-mask {top:36%;left:26%}
+.jk-facecard.jk-f-echo .jc-mouth {height:32%;top:54%}
+.jk-facecard.jk-f-echo .jc-portrait,.jk-facecard.jk-f-moon .jc-portrait,.jk-facecard.jk-f-crown .jc-portrait {--jc-shine:#fff;--jc-silk:#f8ede5;--jc-shade:#897495}
+.jk-facecard.jk-f-crown .jc-portrait {transform:rotate(2deg) scale(.94);top:17%}
+.jk-facecard.jk-f-crown .jc-hat {top:3%}
+.jk-facecard.jk-f-crown .jc-mask {top:37%}
+.jk-facecard.jk-f-crown .jc-r {top:5%}
+.jk-facecard.jk-f-crown .jc-frill {top:60%;transform:scale(.96,.88)}
+.jk-facecard.jk-f-crown .jc-nose {background:#fe665d}
+.jk-facecard .jc-crown {width:47%;height:41%;top:-30%;left:25%;transform:rotate(4deg);filter:drop-shadow(0 .007em .008em #742202aa)}
+.jk-facecard .jc-gold {
+  inset:0;
+  background:linear-gradient(100deg,#924f00,#e78f0a 8%,#fff7af 32%,#ffb314 51%,#ffd549 65%,#ce6800 90%);
+  clip-path:polygon(0 23%,32% 56%,47% 0,53% 0,68% 56%,100% 21%,85% 100%,15% 100%);
+}
+.jk-facecard .jc-hem {height:21%;width:73%;bottom:-8%;left:14%;border-radius:50%;background:linear-gradient(#994301,#fff07a 47%,#f49e04 87%)}
+.jk-facecard .jc-dot {width:18%;height:31%;left:-5%;top:16%}
+.jk-facecard .jc-dot.jc-high {left:39%;top:-18%;width:23%;height:38%}
+.jk-facecard .jc-dot.jc-end {left:88%;top:13%}
+.jk-facecard.jk-f-flower .jc-l {--jc-cap-mid:#f92b91;--jc-cap-hi:#ffa1cc;--jc-cap-low:#b31957}
+.jk-facecard.jk-f-flower .jc-r,.jk-facecard.jk-f-rocket .jc-r {--jc-cap-mid:#08a889;--jc-cap-hi:#66f8d8;--jc-cap-low:#036751}
+.jk-facecard.jk-f-magpie .jc-l {--jc-cap-mid:#2244b1;--jc-cap-hi:#4e9fff;--jc-cap-low:#142656;--jc-cap-lining:#182959}
+.jk-facecard.jk-f-lantern .jc-r {--jc-cap-mid:#ffa511;--jc-cap-hi:#ffe770;--jc-cap-low:#a3370e;--jc-cap-lining:#a74401}
+.jk-facecard.jk-f-drum .jc-mask {left:30%;top:36%}
+.jk-facecard.jk-f-drum .jc-frill {left:18%}
+.jk-facecard.jk-f-drum .jc-hat {left:1%;right:2%}
+.jk-facecard.jk-f-crown .jc-hat {transform:scale(1.02,.91);top:5%}
+.jk-facecard.jk-f-crown .jc-mask {width:49%;height:44%;left:27%;top:39%}
+.jk-facecard.jk-f-crown .jc-frill {top:65%}
+.jk-facecard.jk-f-crown .jc-portrait {--jc-shade:#b76b11;--jc-shine:#fff;--jc-silk:#ffecbb}
+.jk-facecard .jc-mouth::after {height:37%}

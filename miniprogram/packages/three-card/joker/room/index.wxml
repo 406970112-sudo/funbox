@@ -13,7 +13,7 @@
       </button>
     </view>
     <view class="hero-content">
-      <view><text class="hero-title">同牌挑战</text><text class="hero-desc">相同的起手牌，三幕之后比总分</text></view>
+      <view><text class="hero-title">同牌挑战</text><text class="hero-desc">相同的起手牌，三轮之后比总分</text></view>
       <view class="mp-logo">
         <template is="joker-emblem" data="{{size:'h-entry-emblem'}}"/>
         <view wx:if="{{room.points && room.tab === 'create'}}" class="mp-badge">
@@ -87,7 +87,7 @@
       <view class="create-caption">满 2 人且全员准备后，房主可开始对局</view>
     </view>
     <view class="create-rules">
-      <view class="create-time"><view class="create-clock" aria-hidden="true"/>共三幕 · 同牌比总分</view>
+      <view class="create-time"><view class="create-clock" aria-hidden="true"/>共三轮 · 同牌比总分</view>
       <button class="create-details" bindtap="roomRules" hover-class="motion-pressed">玩法规则<view class="create-arrow" aria-hidden="true"/></button>
     </view>
     <button class="primary-button create-submit" hover-class="motion-pressed" bindtap="roomCreate" disabled="{{roomBusy}}" loading="{{roomBusy}}">创建房间</button>

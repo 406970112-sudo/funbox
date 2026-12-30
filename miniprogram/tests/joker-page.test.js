@@ -70,11 +70,12 @@ function share(page) {
   assert.equal(options.from,'discover');
   return options;
 }
-test('选牌、五张上限、排序、伙伴位置与预估分同步，换牌耗尽后无重复扣次', async t => {
-  const {open} = device(t), p = await open();
+test('旧分享仍支持七张手牌、五张上限、四灯和换牌次数限制', async t => {
+  const {open} = device(t), p = await open({from:'discover',seed:'12345',level:'standard'});
   toggle(p,'motion',false);
-  action(p,'entry');
+  p.acceptChallenge();
   const hand = p.data.cards;
+  assert.equal(hand.length,7);
   assert.equal(p.data.peek,null);
   action(p,'controls');
   assert.equal(p.data.log.length,0);
@@ -117,6 +118,82 @@ test('选牌、五张上限、排序、伙伴位置与预估分同步，换牌�
   assert.ok(p.data.log.every(row => row.name === '换牌' && row.gain === 0));
 });
 
+test('从大厅进入单幕，长按放大、弃牌、换序和次数耗尽保持选牌一致', async t => {
+  const {open,clock} = device(t), p = await open();
+  toggle(p,'motion',false);
+  action(p,'entry');
+  assert.equal(p.data.s.rules,2);
+  assert.equal(p.data.s.length,1);
+  assert.equal(p.data.s.deck.length,44);
+  const first = p.data.cards[0];
+  p.beginDrag({...event({i:0}),touches:[{clientX:15}]});
+  p.holdCard(event({i:0}));
+  assert.equal(p.data.heldCard.id,first.id);
+  p.endDrag();
+  card(p,first.id);
+  assert.equal(p.data.heldCard,null);
+  assert.deepEqual(p.data.ids,[]);
+  clock.tick(350);
+  p.hint();
+  assert.equal(p.data.peek.gain,64);
+  const pick = selected(p);
+  p.sortCards();
+  p.inspect(event({i:0}));
+  p.move(event({to:1}));
+  assert.deepEqual(selected(p),pick);
+  assert.equal(p.data.peek.gain,64);
+  p.swap();
+  assert.equal(p.data.s.deck.length,42);
+  assert.equal(p.data.s.swaps,3);
+  assert.ok(p.data.cards.every(c => !pick.includes(c.id)));
+  for (let i=0;i<4;i++) { p.hint(); p.swap(); }
+  assert.equal(p.data.s.swaps,0);
+  assert.equal(p.data.s.plays,4);
+  assert.equal(p.data.log.length,4);
+  assert.ok(p.data.log.every(row => row.name==='弃牌' && row.gain===0));
+});
+
+test('已付费的卡包可暂存续选，恢复后不会重复扣费或跳过未领的牌', async t => {
+  const {open} = device(t);
+  let p = await open({from:'discover',seed:'33',level:'practice',rules:'2'});
+  toggle(p,'motion',false);
+  p.acceptChallenge();
+  p.hint();
+  action(p,'controls');
+  assert.equal(p.data.s.coins,10);
+  p.openPack();
+  assert.equal(p.data.sheet,'pack');
+  assert.equal(p.data.s.coins,6);
+  p.close();
+  p.onUnload();
+  p = await open();
+  assert.equal(p.data.saved.round,1);
+  p.resume();
+  action(p,'market');
+  assert.equal(p.data.sheet,'pack');
+  assert.equal(p.data.s.coins,6);
+  p.focusPack(event({i:1}));
+  p.pickPack(event({id:'moon'}));
+  assert.equal(p.data.sheet,'pack');
+  assert.equal(p.data.team.length,2);
+  p.pickPack(event({id:'flower'}));
+  p.pickPack(event({id:'flower'}));
+  assert.deepEqual(ids(p.data.team),['drum','echo','flower']);
+  assert.equal(p.data.s.pack,null);
+  p.inspect(event({i:2}));
+  p.askSell();
+  p.sell();
+  p.sell();
+  assert.equal(p.data.s.coins,8);
+  assert.equal(p.data.team.length,2);
+  p.refreshShop();
+  assert.equal(p.data.s.fee,3);
+  assert.equal(p.data.s.coins,6);
+  action(p,'market');
+  assert.equal(p.data.s.round,2);
+  assert.equal(p.data.s.target,600);
+});
+
 test('计分过程防连点，跳过、切后台和重新开页后每手只结算一次', async t => {
   const {open,clock,screen} = device(t);
   const p = await open();
@@ -126,7 +203,7 @@ test('计分过程防连点，跳过、切后台和重新开页后每手只结�
   const preview = p.data.peek, selectedIds = selected(p);
   action(p,'controls');
   assert.equal(p.data.busy,true);
-  assert.equal(p.data.fx.score,preview.base + preview.pips);
+  assert.equal(p.data.fx.score,(preview.base + preview.pips) * preview.startMult);
   action(p,'controls');
   p.swap();
   p.cancelCards();
@@ -171,12 +248,11 @@ test('计分过程防连点，跳过、切后台和重新开页后每手只结�
   assert.equal((await open()).data.saved,null);
 });
 
-test('提示贯穿三幕，幕间刷新、招募、替换、续存，结算写入历史并可分享同牌挑战', async t => {
+test('旧局贯穿三幕，幕间刷新、招募、替换、续存，结算写入历史并可分享同牌挑战', async t => {
   const {open,clock} = device(t);
-  let p = await open();
+  let p = await open({from:'discover',seed:'12345',level:'practice'});
   toggle(p,'motion',false);
-  p.chooseLevel(event({i:0}));
-  action(p,'entry');
+  p.acceptChallenge();
   const initial = p.data.s;
   assert.equal(initial.difficulty,'practice');
   let total = 0, moves = 0;
@@ -228,6 +304,7 @@ test('提示贯穿三幕，幕间刷新、招募、替换、续存，结算写�
   const challenge = share(p);
   assert.equal(challenge.score,String(total));
   assert.equal(challenge.level,'practice');
+  assert.equal(challenge.rules,'1');
   const guest = await open(challenge);
   assert.equal(guest.data.sheet,'challenge');
   assert.equal(guest.data.challengeScore,total);
@@ -258,7 +335,7 @@ test('换牌与计分动效可自然结束，最后一次计分完成后仅进�
   clock.tick(500);
   assert.equal(p.data.busy,false);
   assert.equal(p.data.log.length,1);
-  assert.equal(p.data.s.swaps,1);
+  assert.equal(p.data.s.swaps,3);
   p.abandon();
   // This shared practice deal completes all four lamps and the first act in a single hand.
   const q = await open({from:'discover',seed:'42',level:'practice'});
@@ -454,7 +531,7 @@ test('微信原生 WXML 渲染模式切换、牌桌工具、计分和幕间商�
     }
     assert.deepEqual(warnings,[]);
   }
-  check({'jk-start':1, 'jk-emblem':1, 'jk-mask':1});
+  check({'jk-start':1,'banner-fan':1,'jk-facecard':3,'jk-mask':1});
   p.close();
   p.friends();
   check({'jk-start':0,'create-submit':1,'mp-tabs':1});
@@ -475,4 +552,32 @@ test('微信原生 WXML 渲染模式切换、牌桌工具、计分和幕间商�
   }
   check({'jk-again':1,'jk-poster':1,'jk-review':1});
   check({'jk-again':0,'jk-poster':0,'jk-standing':2},{match:{done:false},standings:players});
+  p.backEntry();
+  p.startOrConfirm(33,'practice');
+  p.hint();
+  check({'sea-frame':1,'jk-slot':8,'jk-member':6,'jk-award':1,'jk-stack':1,'jk-tick':4,'jk-center-pip':8});
+  action(p,'controls');
+  check({'baz-offer':2,'jk-buy':3,'jk-next':1,'baz-pack':1,'baz-vacant':4});
+  p.buy(event({id:'crown'}));
+  action(p,'market');
+  p.hint();
+  action(p,'controls');
+  p.openPack();
+  check({'pack-page':1,'unseal-card':3,'claim':1,'pack-owned':3});
+  p.pickPack(event({id:p.data.packFocus.id}));
+  check({'pack-page':0,'baz-pack':0,'baz-vacant':2});
+  action(p,'market');
+  for (let i=0; i<4 && p.data.mode==='table'; i++) {
+    p.hint();
+    action(p,'controls');
+  }
+  assert.equal(p.data.report.total,2340);
+  check({'jf-scene':1,'jf-cup':1,'jk-again':1,'jk-poster':1,'jk-review':1});
+  const link = share(p);
+  assert.equal(link.rules,'2');
+  const guest = await open(link);
+  guest.acceptChallenge();
+  guest.hint();
+  assert.equal(guest.data.peek.gain,306);
+  assert.equal(guest.data.cards.length,8);
 });

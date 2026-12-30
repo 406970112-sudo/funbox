@@ -34,13 +34,13 @@ function view(room, storage) {
   // 只用小丑牌的个人进度描述房间，通用 hand 在这里没有轮次含义。
   const mine = joker.players[me];
   room.pulse = {
-    lobby: waiting, unit: "幕", handNumber: mine?.act || 0,
+    lobby: waiting, unit: joker.rules === 2 ? "轮" : "幕", handNumber: mine?.round || mine?.act || 0,
     statusText: waiting ? ready + "/" + count + " 已准备 · " + status :
       mine?.phase === "play" ? "正在出牌" : mine?.phase === "shop" ? "招募伙伴" : "等待结算",
   };
   return {
     code, me, self, count, members, players: members, host, memberList, canInvite,
-    "room.waiting": waiting, "room.host": host, "room.name": self.name,
+    "room.rules": joker.rules || 1, "room.waiting": waiting, "room.host": host, "room.name": self.name,
     "room.title": title, "room.code": code, "room.pretty": code.slice(0, 3) + " " + code.slice(3),
     "room.password": host && waiting ? getHostRoomPassword(storage + "." + code, room.passwordVersion) : "",
     "room.points": !!room.match, "room.limit": limit, "room.ready": ready,
@@ -194,6 +194,7 @@ const methods = {
     if (needsOpenEntry(action, fields) && !this.canStartGame()) return false;
     const r = this.room, seq = this.seq;
     const cmd = { action, code: r?.code || "", version: r?.version || 0, chatAfter: this.data.chatLast, ...fields };
+    if (action === "create" || action === "join") cmd.jokerRules = 2;
     // 相同请求可安全重试，切换操作、对象、输入或房间版本都必须换新编号。
     const last = this.roomPending;
     const identical = last && Object.keys(cmd).every(k => last[k] === cmd[k]) &&

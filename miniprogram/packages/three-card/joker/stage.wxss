@@ -46,21 +46,15 @@
 .jk-crew {position:relative;display:flex;align-items:flex-start;justify-content:center;width:100%;gap:3.5vw}
 .jk-member {display:flex;align-items:center;flex-direction:column;overflow:visible;width:min(171rpx,13vh);font-size:min(144rpx,10.2vh);line-height:1;position:relative}
 .jk-facecard,.jk-dash-card {position:relative;display:flex;align-items:center;justify-content:center;border-radius:.12em;width:1em;height:1.34em;box-sizing:border-box}
-.jk-facecard {--top:#ffbd54;--base:#f85d4e;--ribbon:#be3b36;background:linear-gradient(155deg,var(--top),var(--base));box-shadow:0 .06em .085em #0f275948;overflow:hidden;border:.035em solid #fff8df}
-.jk-f-echo {--top:#c09bff;--base:#7450ec;--ribbon:#593bb4}
-.jk-f-flower {--top:#ffbcd8;--base:#f64c95;--ribbon:#b8327f}
-.jk-f-moon {--top:#797cff;--base:#2837a2;--ribbon:#242b74}
-.jk-f-lantern {--top:#ffda64;--base:#ff6b31;--ribbon:#ca4c21}
-.jk-f-magpie {--top:#84e0fa;--base:#2779e9;--ribbon:#2853bc}
-.jk-f-rocket {--top:#5bf2e2;--base:#1da4be;--ribbon:#027b9e}
-.jk-f-crown {--top:#fff19b;--base:#ee9e34;--ribbon:#a75a1d}
-.jk-print-frame {position:absolute;inset:4%;border-radius:.08em;border:1px solid #fff9}
-.jk-bokeh {position:absolute;inset:0;background:repeating-conic-gradient(from -10deg at 52% 42%,transparent 0 13deg,#fff2 13deg 24deg)}
-.jk-facecard .jk-art {font-size:.82em;transform:translateY(-13%) rotate(5deg);filter:drop-shadow(0 .03em .035em #57175255)}
-.jk-f-echo .jk-art {transform:translateY(-13%) rotate(-9deg)}
-.jk-caption {position:absolute;bottom:4%;background:var(--ribbon);width:92%;text-align:center;border-radius:1em;line-height:1.48;font-size:.183em;color:white;font-weight:740;letter-spacing:.09em}
-.jk-corner {position:absolute;left:6%;top:3%;font-size:.18em;color:#fffbd3;line-height:1}
-.jk-lower {left:auto;right:7%;top:55%;font-size:.115em}
+.jk-facecard {--top:#ffbd54;--base:#f85d4e}
+.jk-f-echo {--top:#c09bff;--base:#7450ec}
+.jk-f-flower {--top:#ffbcd8;--base:#f64c95}
+.jk-f-moon {--top:#797cff;--base:#2837a2}
+.jk-f-lantern {--top:#ffda64;--base:#ff6b31}
+.jk-f-magpie {--top:#84e0fa;--base:#2779e9}
+.jk-f-rocket {--top:#5bf2e2;--base:#1da4be}
+.jk-f-crown {--top:#fff19b;--base:#ee9e34}
+.jk-caption {position:absolute;text-align:center}
 .jk-dash-card {border:3rpx dashed #b2d5ff88;background:#14349640;flex-direction:column;gap:12rpx;color:#d4e7ff}
 .jk-dash-card text {font-size:.18em}
 .jk-add-mark {position:relative;width:.32em;height:.32em}
@@ -142,3 +136,16 @@
   100% {top:17%;opacity:0;transform:translateX(var(--dx)) scale(1.2) rotate(90deg)}
 }
 .joker.motion-reduced .jk-lift {transition:none}
+
+/* 八张手牌按牌角排开，长按时使用相同的牌面比例。 */
+.joker-v2 .jk-slot {width:var(--gap)}
+.joker-v2 .jk-slot:last-child {width:var(--paper)}
+.jk-pips {position:absolute;top:6%;left:3%;width:37%;display:flex;align-items:center;flex-direction:column}
+.jk-pips.jk-invert {top:auto;left:auto;bottom:6%;right:3%;transform:rotate(180deg)}
+.jk-pips .jk-rank,.jk-pips .jk-suit {transform:none;letter-spacing:-.035em;font-size:calc(var(--paper)*.316);line-height:1}
+.jk-pips .jk-suit {font-size:calc(var(--paper)*.35);line-height:.95}
+.jk-paper .jk-center-pip {font-size:calc(var(--paper)*.456);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.jk-paper .jk-invert .jk-suit,.jk-paper .jk-invert .jk-rank {font-size:calc(var(--paper)*.196)}
+.jk-large-card {z-index:15;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;--paper:min(338rpx,24vh);padding-bottom:19%}
+.jk-large-card .jk-paper {width:var(--paper);height:calc(var(--paper)*1.45);border-radius:calc(var(--paper)*.11);box-shadow:0 0 0 4rpx #fff,0 7rpx 45rpx #051a56a1}
+.joker .jk-hand.jk-playing,.joker .jk-hand.jk-playing .jk-paper,.joker .jk-hand.jk-swapping,.joker .jk-hand.jk-swapping .jk-paper {pointer-events:none}

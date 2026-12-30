@@ -1,0 +1,43 @@
+.joker {--tour-sky:linear-gradient(180deg,#dfedff 0,#dfedff 6rpx,#dfedffe6 35rpx,#dfedff77 119rpx,#dfedff00 256rpx)}
+.joker.tour-room.mode-entry,.joker.tour-room.mode-lobby {background:var(--tour-sky),linear-gradient(180deg,#edf5ff,#f5f7fa 365rpx)}
+.joker.mode-final.tour-shop,.joker.mode-final.tour-final,.joker.mode-entry.tour-entry,.joker .pack-page {
+  box-sizing:border-box;display:flex;flex-direction:column;gap:20rpx;
+  padding:20rpx 24rpx calc(178rpx + env(safe-area-inset-bottom));min-height:100vh;
+  background:var(--tour-sky),radial-gradient(ellipse 120% 50% at 64% 14%,#e1f4ff99,transparent 84%),linear-gradient(180deg,#b8dcff,#b5d9ff 29%,#e3efff 62%,#f5f7fa 96%);
+}
+.tour-stage {
+  position:relative;box-sizing:border-box;width:100%;color:#fff;border-radius:72rpx;--surface-radius:72rpx;flex:none
+}
+.tour-layer {position:relative;z-index:1}
+.tour-stage .tour-rim {box-shadow:0 9rpx 19rpx #175ab839,0 2rpx 6rpx #497cd142,inset 0 4rpx 3rpx white,inset 0 -3rpx 3rpx #9dbef2}
+.tour-rim .sea-pool{inset:8rpx;border-radius:64rpx}
+.tour-rim .sea-shafts{height:95%;width:116%;left:-8%}
+.tour-rim .star-a{left:19%;top:22%}.tour-rim .star-c{left:87%;top:33%}
+.tour-rim .star-b{left:8%;top:54%;font-size:20rpx}.tour-rim .star-d{left:83%;top:77%}
+.tour-rim .b1{top:33%;left:11%}.tour-rim .b2{top:25%;left:9%}.tour-rim .b3{top:18%;left:90%}.tour-rim .b4{top:65%;left:94%}
+.tour-shimmer{position:absolute;width:22rpx;height:22rpx;top:81%;left:14%;background:#daf6ff;clip-path:polygon(48% 0,61% 37%,100% 51%,62% 60%,50% 100%,39% 61%,0 50%,39% 40%)}
+.tour-shimmer.tour-second{top:41%;left:79%;height:12rpx;width:12rpx}
+.tour-row {position:absolute;--lamp:radial-gradient(circle closest-side,#fff 0% 15%,#f7fdff 18%,#e5faff99 26%,#a4ddff4a 49%,transparent 85%)}
+.tour-h {inset:1rpx 58rpx;background:var(--lamp) top/31rpx 34rpx round no-repeat,var(--lamp) bottom/31rpx 34rpx round no-repeat}
+.tour-v {inset:58rpx 1rpx;background:var(--lamp) left/34rpx 31rpx no-repeat round,var(--lamp) right/34rpx 31rpx no-repeat round}
+.tour-bend {position:absolute;left:0;top:0;width:72rpx;height:72rpx}
+.tour-bend::before,.tour-bend::after {content:"";width:6rpx;height:6rpx;border-radius:50%;position:absolute;background:white;box-shadow:0 0 5rpx 1rpx #edfdffff,0 0 13rpx 5rpx #bef4ff88}
+.tour-bend::before{top:22rpx;left:42rpx}.tour-bend::after{top:42rpx;left:22rpx}
+.tour-bend-r {left:auto;right:0;transform:scaleX(-1)}.tour-bend-b {top:auto;bottom:0;transform:scaleY(-1)}.tour-bend-br {inset:auto 0 0 auto;transform:rotate(180deg)}
+.foil-pack {position:relative;width:1em;height:1.32em;line-height:1;filter:drop-shadow(.026em .046em .035em #041f7455)}
+.foil-face {
+  position:absolute;inset:5% 2%;overflow:hidden;
+  background:linear-gradient(106deg,#3206a7,#6c3aff 10%,#cc9dff 15%,transparent 18% 75%,#d192ff9c 81%,#9761ff 88%,#4022b5),
+  repeating-conic-gradient(from -28deg,#fff2 0 9deg,transparent 10deg 24deg),radial-gradient(circle at 51% 40%,#49f9ff,#1e78f1 45%,#4322da 66%,#361477);
+  box-shadow:inset 0 0 0 .02em #eee2ff,inset .04em -.13em .04em #3205b8aa
+}
+.foil-face::after{content:"";position:absolute;inset:0;background:linear-gradient(121deg,transparent 22%,#fff5 23%,#fff1 38%,transparent 39% 68%,#fffc 83%,transparent 84%);opacity:.68}
+.foil-orbit {position:absolute;top:9%;left:9%;width:82%;height:66%;box-sizing:border-box;border:.03em solid #ffe75b;border-radius:50%;box-shadow:inset 0 .025em #fff8,0 .023em #cc5113}
+.foil-pack .foil-icon {position:absolute;left:13%;top:-2%;font-size:.72em;transform:rotate(7deg)}
+.foil-icon .jk-facecard {background:none;border:none;box-shadow:none;overflow:visible}
+.foil-icon .jk-caption{display:none}
+.foil-star {position:absolute;top:10%;left:11%;font-size:.17em;color:white;text-shadow:0 0 .13em #fff}.foil-right {top:55%;left:79%}
+.foil-mark {position:absolute;left:0;width:100%;bottom:10%;color:#fff69a;text-align:center;font-family:Georgia,serif;font-size:.18em;font-weight:950;letter-spacing:.02em;text-shadow:0 .09em #842a8d}
+.foil-seal {position:absolute;inset:0 0 auto;height:10%;border-radius:.016em;box-sizing:border-box;border-bottom:.018em solid #b06616;
+ background:repeating-linear-gradient(90deg,#fff3 0 .016em,#af4a042e .018em .034em),linear-gradient(#fee579,#fffadf 30%,#fed133 54%,#ffae23)}
+.foil-base {top:auto;bottom:0;transform:scaleY(-1)}

@@ -136,6 +136,8 @@ async function enter(host, friend) {
     assert.equal(p.data.room.canStart, true);
     assert.ok(await p.roomStart(), p.data.room.error);
     assert.equal(p.data.mode, "table", p.data.message);
+    assert.equal(p.data.s.rules, 2);
+    assert.equal(p.data.s.hand.length, 8);
     p.openChatQuickDock();
     await p.sendChatSticker(event({ sticker: 2, fromDock: true }));
     assert.equal(p.data.chatRows.at(-1)?.sticker, 2);
@@ -164,6 +166,7 @@ async function step(p, operation) {
   assert.equal(p.room.joker.moves.length, p.run.seq);
   const mine = p.room.joker.players[p.room.me];
   assert.equal(mine.total, p.data.s.total);
+  assert.equal(mine.round, p.data.s.round);
   assert.equal(mine.best, p.data.s.best);
   assert.equal(mine.phase, p.data.s.phase);
 }
@@ -194,18 +197,11 @@ async function play(host, friend) {
     p.inspect(event({ i: 0 }));
     await step(p, () => p.move(event({ to: 1 })));
   });
-  // A player using single cards in at most three suits always scores below
-  // the host's opening two-pair hint plus the other three standard plays.
+  // Use low singles for the second player's loss. Opening hands are shuffled.
   await friend.run(async (p) => {
-    const suits = [...new Set(p.data.cards.map((c) => c.suit))];
-    const pool = suits
-      .sort(
-        (a, b) =>
-          p.data.cards.filter((c) => c.suit === b).length - p.data.cards.filter((c) => c.suit === a).length,
-      )
-      .slice(0, 3);
     for (let i = 0; i < 4; i++) {
-      p.tapCard(event({ id: p.data.cards.find((c) => pool.includes(c.suit)).id }));
+      const lowest = p.data.cards.reduce((a, b) => a.pips < b.pips ? a : b);
+      p.tapCard(event({ id: lowest.id }));
       await step(p, () => p.play());
     }
     assert.equal(p.data.mode, "final");
@@ -216,7 +212,19 @@ async function play(host, friend) {
     while (p.data.mode !== "final") {
       assert.ok(p.run.seq < 24, "unexpected turn loop");
       if (p.data.mode === "shop") {
-        if (p.data.s.act === 1) {
+        if (p.data.s.round === 1) {
+          const coins = p.data.s.coins;
+          await step(p, () => p.openPack());
+          assert.equal(p.data.sheet, "pack");
+          assert.equal(p.data.s.coins, coins - p.data.s.pack.cost);
+          const id = p.data.packFocus.id;
+          await step(p, () => p.pickPack(event({ id })));
+          assert.equal(p.data.s.pack, null);
+          assert.equal(p.data.team[2].id, id);
+          p.inspect(event({ i: 2 }));
+          p.askSell();
+          await step(p, () => p.sell());
+          assert.equal(p.data.team.length, 2);
           await step(p, () => p.refreshShop());
           const offer = p.data.s.offers.find((o) => o.cost <= p.data.s.coins);
           if (offer) await step(p, () => p.buy(event({ id: offer.id })));
@@ -244,6 +252,7 @@ async function verify(device, seat) {
     assert.equal(p.data.history.length, 1);
     assert.equal(p.data.history[0].total, rows[seat].total);
     assert.ok(p.onShareAppMessage().path.includes("&seed=" + p.data.s.seed));
+    assert.ok(p.onShareAppMessage().path.includes("&rules=2"));
     p.poster();
     assert.equal(p.data.posterRows.length, 2);
     assert.equal(p.data.posterRoom.total, rows[seat].total);

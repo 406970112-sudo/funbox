@@ -1,0 +1,62 @@
+.joker.mode-entry.tour-entry {gap:0;padding-top:17rpx;padding-bottom:calc(18rpx + env(safe-area-inset-bottom))}
+.tour-entry .hero{padding:0;flex:1;display:flex;flex-direction:column;min-height:0}
+.tour-entry .hero-top{margin:0 5rpx 15rpx}
+.tour-entry .curtain {height:clamp(402rpx,35.2vh,574rpx);display:flex;flex:auto;align-items:stretch}
+.tour-entry .curtain-layer {width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:27rpx 10rpx 20rpx}
+.tour-wordmark {
+  display:flex;align-items:center;justify-content:center;gap:22rpx;
+  font-size:min(79rpx,5.4vh);font-weight:950;letter-spacing:6rpx;line-height:1.24;
+  color:white;-webkit-text-stroke:1.4rpx #fff;text-shadow:0 3rpx 0 #b7ddff,0 7rpx 0 #09418f,0 9rpx 13rpx #00207277;
+}
+.tour-wing {position:relative;width:85rpx;height:24rpx;background:linear-gradient(90deg,transparent,#ffe490 95%);clip-path:polygon(0 33%,65% 33%,69% 0,78% 33%,100% 50%,78% 65%,69% 100%,65% 65%,0 65%)}
+.tour-wing.right-wing{transform:scaleX(-1)}
+.tour-tagline {font-size:max(23rpx,min(27rpx,1.78vh));letter-spacing:1rpx;color:#ddecff;font-weight:600;text-shadow:0 2rpx 4rpx #00308d;margin:10rpx 0 0}
+.curtain .curtain-art {overflow:visible;position:relative;display:flex;width:100%;align-items:center;justify-content:center;height:59%;margin:10rpx 0 0}
+.curtain-glow {position:absolute;left:8%;bottom:-1%;width:84%;height:23%;border-radius:50%;
+ background:radial-gradient(ellipse,#2987ff 12%,#1d6cea 45%,#6cdeff 70%,#e6ffff);box-shadow:0 2rpx #a6deff,0 8rpx #185bc7,0 10rpx #3495e6,0 15rpx 16rpx #0326858a,0 0 35rpx 9rpx #36caff88}
+.curtain .banner-fan{font-size:min(178rpx,11.65vh);width:1em;height:1.42em;position:relative;transform:translateY(2%)}
+.banner-fan>view {position:absolute;bottom:0;width:1em;height:1.42em;left:0;transform-origin:50% 50%;transform:translate(var(--dx),var(--lift)) rotate(var(--turn)) scale(var(--sc));font-size:inherit}
+.banner-fan .stage-side {--sc:.88;--lift:.04em}
+.banner-fan .stage-left {--turn:-14deg;--dx:-.843em}
+.banner-fan .stage-right {--turn:14deg;--dx:.843em}
+.banner-fan .stage-center {--dx:0em;--sc:1;--turn:0deg;--lift:-.01em}
+.banner-fan .stage-side .jk-facecard {box-shadow:0 .08em .17em #02114e85}
+.banner-fan .stage-center .jk-facecard {box-shadow:0 -.013em .05em #fff1a3,0 .075em .13em #53350780}
+.banner-fan .stage-face{--turn:-29deg;--dx:-1.315em;--lift:.14em;--sc:.75;box-sizing:border-box;
+ background:linear-gradient(140deg,#fff 30%,#d0def9);padding:.08em;display:flex;flex-direction:column;
+ border:.023em solid white;border-radius:.124em;box-shadow:0 .04em .1em #071b625e;color:#162040}
+.stage-face text {line-height:.96;font-family:Georgia,serif;font-size:.31em;font-weight:900}
+.stage-face text+text{font-family:Arial,sans-serif}
+.banner-fan .stage-king{--turn:29deg;--dx:1.315em;color:#dd2434;align-items:flex-end}
+.joker:not(.motion-reduced) .banner-fan>view{animation:curtainIn .56s cubic-bezier(.24,.7,.35,1.2)}
+@keyframes curtainIn {from{transform:translateY(.1em) scale(.83) rotate(0)}}
+.joker.tour-entry .jk-links {margin:6rpx 5rpx 9rpx}
+.joker.tour-entry .jk-links button {display:flex;align-items:center;justify-content:center;min-height:max(44px,6.05vh);font-size:25rpx;color:#244778}
+.joker.tour-entry .mode-tabs{margin:0 0 20rpx;background:#f6faffc7;border:1rpx solid #fff}
+.joker.tour-entry .mode-tab:not(.active){color:#526688}
+.tour-entry .jk-setup.create-card {padding:25rpx 31rpx 24rpx}
+.tour-entry .jk-setup .create-heading{flex:1;min-width:0;width:auto}
+.tour-entry .jk-setup .create-read{font-size:25rpx;flex:none;white-space:nowrap}
+.tour-entry .jk-setup .jk-route {padding:0 11rpx;text-align:center;align-items:center;margin:28rpx 0 19rpx;border-bottom:0;line-height:1.5}
+.tour-entry .jk-route .jk-route-dash{flex:1;margin:0 10rpx;border-top:3rpx dotted #8fbcff}
+.tour-entry .jk-route>view>view{color:#1b325c;font-size:33rpx}
+.tour-entry .jk-setup .create-caption{padding-top:18rpx;border-top:1rpx solid var(--create-line);margin:0;color:#61738d;font-size:24rpx}
+.tour-entry .entry-tray{margin:23rpx 0 0}
+.tour-entry .entry-tray .actions button {margin:0;min-height:max(48px,99rpx);font-size:32rpx}
+.tour-entry .entry-tray .create-note{margin:14rpx 0 0}
+.resume-title{font-size:25rpx;font-weight:600;text-align:center;color:#475d7e;margin-bottom:13rpx}
+@media(max-height:685px){
+  .joker.mode-entry.tour-entry{padding-top:10rpx;padding-bottom:calc(9rpx + env(safe-area-inset-bottom))}
+  .tour-entry .hero-top{margin-bottom:8rpx}
+  .tour-entry .curtain{height:clamp(362rpx,32.9vh,480rpx)}
+  .joker.tour-entry .jk-links{margin:0 5rpx 2rpx}
+  .tour-entry .jk-setup.create-card{padding:20rpx 30rpx}
+  .tour-entry .jk-setup .jk-route{margin:16rpx 0 0}
+  .tour-entry .jk-setup .create-caption{display:none}
+  .joker.tour-entry .mode-tabs{margin-bottom:12rpx}
+  .tour-entry .entry-tray{margin-top:15rpx}
+  .tour-entry .entry-tray .create-note{margin-top:8rpx}
+}
+.joker.tour-entry .jk-links button:first-child{justify-content:flex-start}
+.joker.tour-entry .jk-links button:last-child{justify-content:flex-end}
+.joker.tour-entry .jk-links button,.joker.tour-entry .mode-tabs{flex-shrink:0}

@@ -1,44 +1,104 @@
-<import src="/templates/joker.wxml"/>
+<import src="./scenery.wxml"/>
 <import src="./fragments.wxml"/>
-<view class="room-hero h-final-hero{{region.skin}}">
-  <template is="joker-emblem" data="{{size:'h-final-emblem'}}"/>
-  <view class="h-grow">
-    <view class="h-personal">{{report.mode}} · {{region.title}}</view>
-    <view class="heading">{{report.left ? '已退赛' : report.won ? '三幕全通关！' : '第 ' + report.act + ' 幕谢幕'}}</view>
-    <view class="h-final-net"><text>{{report.total}}</text>分</view>
+<view class="tour-stage jf-scene {{report.versus ? 'jf-challenge' : ''}} {{report.won ? 'jf-win' : 'jf-loss'}}{{region.skin}}">
+  <template is="sea-stage" data="{{dots:dots}}"/>
+  <view class="tour-layer jf-celebration">
+    <view class="jf-sky" aria-hidden="true">
+      <view class="jf-halo"/>
+      <view class="jf-halo jf-beams"/>
+      <view wx:if="{{report.won}}" class="jf-fetti">
+        <view wx:for="{{dots}}" wx:key="*this" class="jf-bit jf-a{{index}}"/>
+        <view wx:for="{{dots}}" wx:key="*this" class="jf-bit jf-b{{index}}"/>
+      </view>
+      <view class="sea-glint jf-g1">✦</view><view class="sea-glint jf-g2">✦</view>
+      <view class="sea-glint jf-g3">✦</view><view class="sea-glint jf-g4">✦</view>
+      <view class="sea-bubble jf-bub1"/><view class="sea-bubble jf-bub2"/>
+      <view class="sea-bubble jf-bub3"/><view class="sea-bubble jf-bub4"/>
+      <view class="jf-prize">
+        <view class="jf-shadow"/>
+        <view class="jf-cup">
+          <view class="jf-handle jf-west"/><view class="jf-handle jf-east"/>
+          <view class="jf-base"/><view class="jf-nameplate"><view/><view/><view/></view>
+          <view class="jf-pedestal"/><view class="jf-stem"/><view class="jf-foot"/>
+          <view class="jf-collar"/><view class="jf-bowl"/>
+          <view class="jf-medallion"><view class="jf-star"/></view>
+          <view class="jf-mouth"/><view class="jf-flash">✦</view>
+        </view>
+      </view>
+    </view>
+    <view class="jf-title">
+      <view class="jf-ray"/>
+      <text wx:if="{{report.left}}">已退赛</text>
+      <text wx:elif="{{report.rules === 2}}">{{report.won ? '巡演通关！' : '第 ' + report.act + ' 幕第 ' + report.round + ' 轮谢幕'}}</text>
+      <text wx:else>{{report.won ? '三幕全通关！' : '第 ' + report.act + ' 幕谢幕'}}</text>
+      <view class="jf-ray jf-reverse"/>
+    </view>
+    <view class="jf-score {{report.total >= 1000000 ? 'jf-wide' : ''}}" aria-label="累计得分 {{report.total}} 分">
+      <text>{{report.total}}</text><text class="jf-unit">分</text>
+    </view>
+    <view wx:if="{{!report.left}}" class="jf-target">{{report.rules === 2 ? '本轮' : '本幕'}} {{s.score}} / {{s.target}} 分<text wx:if="{{!report.won}}"> · 还差 {{s.target - s.score}} 分</text></view>
   </view>
 </view>
+
 <view wx:if="{{chatReady || voiceAvailable}}" class="jk-opponents"><include src="./social/actions.wxml"/></view>
-<view wx:if="{{!report.left}}" class="box">
-  <template is="jk-metrics" data="{{record:report}}"/>
-  <view class="line row"><text>本幕得分</text><text>{{s.score}} / {{s.target}}</text></view>
-  <view class="line row"><text>{{report.won ? '本机最高' : '距离过关'}}</text><text>{{report.won ? best : s.target - s.score}} 分</text></view>
-  <button class="jk-inline jk-review" data-sheet="log" bindtap="open">查看每手出牌和得分 ›</button>
+<view wx:if="{{!report.left}}" class="box jf-card jf-summary">
+  <view class="row jf-head"><text class="heading">{{region.title}}</text><text class="tiny">{{report.mode}} · {{actTitle}}</text></view>
+  <view class="jf-stats">
+    <view wx:if="{{report.rules === 2}}"><text>巡演进度</text>{{(report.act - 1) * 3 + report.round}} / {{report.length * 3}} 轮</view>
+    <view wx:else><text>巡演进度</text>{{report.act}} / 3 幕</view>
+    <view><text>最高单手</text>{{report.best}}</view>
+    <view><text>本机最高</text>{{best}}</view>
+  </view>
+  <view wx:if="{{report.versus}}" class="row jf-versus">
+    <text>好友 {{report.versus}} 分</text>
+    <text class="jk-total">{{report.total === report.versus ? '打成平手' : report.total > report.versus ? '领先 ' + (report.total - report.versus) + ' 分' : '落后 ' + (report.versus - report.total) + ' 分'}}</text>
+  </view>
+  <button class="jk-review jf-recap" data-sheet="log" bindtap="open" hover-class="fb-tap-row" aria-label="查看每手出牌和得分">
+    <view wx:if="{{s.last}}" class="jf-hand">
+      <view class="jf-papers">
+        <view wx:for="{{s.last.cards}}" wx:key="id" class="jf-paper {{item.red ? 'jk-red' : ''}}">
+          <text>{{item.rank}}</text><text>{{item.suit}}</text>
+        </view>
+      </view>
+      <text class="jf-kind">{{s.last.name}}</text><text class="jf-gain">+{{s.last.gain}}</text>
+    </view>
+    <text wx:else>本局出牌</text>
+    <view class="jf-link">出牌回看<view class="jf-arrow"/></view>
+  </button>
 </view>
-<view wx:if="{{match}}" class="box">
-  <view class="row"><text class="heading">同牌排名</text><text class="tiny">{{match.done ? '已结算' : '等待其他玩家完赛'}}</text></view>
+
+<view wx:if="{{match}}" class="box jf-card jf-standings">
+  <view class="row jf-head"><text class="heading">同牌排名</text><text class="tiny">{{match.done ? '已结算' : '等待其他玩家完赛'}}</text></view>
   <template is="jk-ranks" data="{{list:standings,points:match.points && match.done}}"/>
   <view class="hint" wx:if="{{!match.done}}">可先返回大厅，房间连续 10 分钟无人操作后自动结算</view>
   <view class="hint" wx:if="{{match.points}}">独获第一可赢得其余每人 10 积分，首位并列不增减</view>
 </view>
-<view wx:else class="box">
-  <view class="heading">本局伙伴</view>
-  <view class="jk-squad"><view wx:for="{{team}}" wx:key="id"><template is="partner-card" data="{{j:item}}"/></view></view>
+<view wx:else class="box jf-card jf-team">
+  <view class="row jf-head">
+    <text class="heading">本局伙伴</text>
+    <button class="jf-link" bindtap="open" data-sheet="album" hover-class="fb-tap-btn">小丑图鉴<view class="jf-arrow"/></button>
+  </view>
+  <view wx:if="{{team.length}}" class="jf-lineup {{team.length === 6 ? 'jf-full' : ''}}">
+    <view wx:for="{{team}}" wx:key="id" aria-label="{{item.name}}，{{item.desc}}">
+      <template is="partner-card" data="{{j:item}}"/>
+    </view>
+  </view>
+  <view wx:else class="jk-empty">本局结束时未携带伙伴</view>
 </view>
-<view wx:if="{{match && !match.done}}" class="bottom">
+<view wx:if="{{match && !match.done}}" class="bottom jf-actions jf-wait">
   <view class="actions">
-    <button class="soft" bindtap="retrySync">刷新排名</button>
-    <button class="primary" bindtap="exitTable" disabled="{{roomBusy}}">返回大厅</button>
+    <button class="soft" bindtap="retrySync" disabled="{{roomBusy}}" hover-class="fb-tap-btn">刷新排名</button>
+    <button class="primary" bindtap="exitTable" disabled="{{roomBusy}}" hover-class="fb-tap-btn">返回大厅</button>
   </view>
 </view>
-<view wx:else class="bottom">
+<view wx:else class="bottom jf-actions">
   <view class="actions jk-replay">
-    <button class="link" bindtap="exitTable" disabled="{{roomBusy}}">返回大厅</button>
-    <button class="link" wx:if="{{!report.left}}" bindtap="sameDeal">{{match ? '单人重玩同一副牌' : '重玩同一副牌'}}</button>
-    <button class="link" wx:if="{{!report.left}}" open-type="share">邀请挑战</button>
+    <button class="link" bindtap="exitTable" disabled="{{roomBusy}}" hover-class="fb-tap-btn">返回大厅</button>
+    <button class="link" wx:if="{{!report.left}}" bindtap="sameDeal" disabled="{{roomBusy}}" hover-class="fb-tap-btn">{{match ? '单人重玩同一副牌' : '重玩同一副牌'}}</button>
+    <button class="link" wx:if="{{!report.left}}" open-type="share" hover-class="fb-tap-btn">邀请挑战</button>
   </view>
   <view class="actions">
-    <button wx:if="{{!report.left}}" class="soft jk-poster" bindtap="poster">{{region.poster}}</button>
+    <button wx:if="{{!report.left}}" class="soft jk-poster" bindtap="poster" hover-class="fb-tap-btn">{{region.poster}}</button>
     <button class="primary jk-again" disabled="{{roomBusy}}" bindtap="handleTemplateTap" data-ft-type="result" data-ft-action="{{region.onTap}}" hover-class="fb-tap-btn">{{match ? '再开一间' : region.again}}</button>
   </view>
 </view>

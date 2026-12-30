@@ -1,34 +1,101 @@
 <import src="./fragments.wxml"/>
-<view class="jk-shop-head{{region.skin}}">
-  <view class="row"><text class="jk-pass">✦　第 {{s.act}} 幕过关</text><text>{{s.score}} / {{s.target}} 分</text></view>
-  <view class="row jk-shop-title"><text>{{region.title}}</text><view class="jk-balance"><template is="jk-star-coin"/>{{s.coins}} 星币</view></view>
-  <view class="jk-light">过关 +4 星币 · 剩余 {{s.plays}} 次出牌 +{{s.plays}} 星币</view>
-</view>
-<view wx:if="{{chatReady || voiceAvailable}}" class="jk-opponents"><include src="./social/actions.wxml"/></view>
-<view class="box jk-shop">
-  <view class="row">
-    <text class="heading">招募伙伴</text>
-    <button class="jk-inline" disabled="{{submitting || syncError || !s.coins}}" bindtap="refreshShop">换一批 · 1 星币</button>
-  </view>
-  <view wx:for="{{s.offers}}" wx:key="id" class="row line jk-offer">
-    <template is="partner-card" data="{{j:item}}"/>
-    <view class="h-grow"><view>{{item.name}}</view><view class="tiny">{{item.desc}}</view></view>
-    <button class="soft jk-buy" data-id="{{item.id}}" bindtap="buy" disabled="{{submitting || syncError || s.coins < item.cost}}" hover-class="fb-tap-btn"
-      aria-label="花 {{item.cost}} 星币{{team.length === 3 ? '替换为' : '招募'}}{{item.name}}"><template is="jk-star-coin"/>{{item.cost}} {{team.length === 3 ? '替换' : '招募'}}</button>
-  </view>
-  <view wx:if="{{!s.offers.length}}" class="jk-empty">本批已招募完</view>
-</view>
-<view class="box">
-  <view class="row"><text class="heading">我的伙伴 · {{team.length}}/3</text><text class="tiny">点按调整顺序</text></view>
-  <view class="jk-squad">
-    <button wx:for="{{team}}" wx:key="id" bindtap="inspect" data-i="{{index}}" hover-class="fb-tap-card">
-      <template is="partner-card" data="{{j:item}}"/>
+<import src="./scenery.wxml"/>
+<block wx:if="{{s.rules === 2}}">
+  <view class="jk-shop bazaar">
+    <button class="row sea-status baz-status" data-sheet="log" bindtap="open" hover-class="fb-tap-btn" aria-label="本轮 {{s.score}} 分，查看出牌记录">
+      <view class="baz-pass"><view class="bar-online"/>第 {{s.act}} 幕 · 第 {{s.round}} 轮过关</view>
+      <view class="baz-round">{{s.score}} / {{s.target}} 分<view class="info-chevron" aria-hidden="true"/></view>
     </button>
-    <button wx:if="{{team.length < 3}}" class="jk-add" bindtap="open" data-sheet="album">小丑图鉴 ›</button>
+    <view wx:if="{{chatReady || voiceAvailable}}" class="jk-opponents"><include src="./social/actions.wxml"/></view>
+    <view class="tour-stage baz-stage{{region.skin}}">
+      <template is="sea-stage" data="{{dots:dots}}"/>
+      <view class="tour-layer">
+        <view class="row jk-shop-title">
+          <view class="baz-title">{{region.title}}<view class="sea-wave"/></view>
+          <button class="jk-balance" data-sheet="bank" bindtap="open" hover-class="fb-tap-btn" aria-label="本局星币 {{s.coins}}，查看星币规则"><template is="jk-star-coin"/>{{s.coins}} 星币</button>
+        </view>
+        <view class="row baz-earn"><text>过关 +{{s.bounty}} · 剩余出牌 +{{s.plays}} · 利息 +{{s.interest}}</text><text class="baz-total">共 +{{s.reward}} 星币</text></view>
+        <view class="baz-rack">
+          <view wx:for="{{s.offers}}" wx:key="id" class="baz-offer">
+            <view class="baz-piece"><template is="partner-card" data="{{j:item}}"/></view>
+            <view class="baz-desc"><text>{{effects[item.id][0]}}</text><text>{{effects[item.id][1]}}</text></view>
+            <button class="soft jk-buy" data-id="{{item.id}}" bindtap="buy" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline) || s.coins < item.cost || team.length >= 6}}" hover-class="fb-tap-btn"
+              aria-label="花 {{item.cost}} 星币招募{{item.name}}"><template is="jk-star-coin"/>{{item.cost}} 招募</button>
+          </view>
+          <view wx:if="{{!s.offers.length}}" class="baz-sold">
+            <view class="baz-clear" aria-hidden="true"><view class="jk-blue-back"/><view class="jk-blue-back"/></view>
+            <view>本批已招募完</view>
+          </view>
+        </view>
+        <button class="baz-refresh" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline) || s.coins < s.fee}}" bindtap="refreshShop" hover-class="fb-tap-btn" aria-label="花 {{s.fee}} 星币更换一批伙伴">
+          <view class="baz-loop" aria-hidden="true"/>换一批 · {{s.fee}} 星币
+        </button>
+      </view>
+    </view>
+    <view wx:if="{{s.pack}}" class="box row baz-pack">
+      <view class="baz-foil" aria-hidden="true"><template is="foil-pack" data="{{cover:roster[0]}}"/></view>
+      <view class="h-grow">
+        <view class="heading">{{s.pack.name}}</view>
+        <view class="tiny">{{s.pack.opened ? '还可挑选 ' + s.pack.pick + ' 张' : '随机 ' + s.pack.cards.length + ' 张，任选 ' + s.pack.pick + ' 张'}}</view>
+      </view>
+      <button wx:if="{{s.pack.opened}}" class="soft jk-buy" disabled="{{busy || submitting}}" bindtap="openPack" hover-class="fb-tap-btn">继续挑选</button>
+      <button wx:else class="soft jk-buy" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline) || s.coins < s.pack.cost || team.length >= 6}}" bindtap="openPack" hover-class="fb-tap-btn"
+        aria-label="花 {{s.pack.cost}} 星币打开{{s.pack.name}}"><template is="jk-star-coin"/>{{s.pack.cost}} 开包</button>
+    </view>
+    <view class="box baz-team">
+      <view class="row"><text class="heading">小丑牌 {{team.length}}/6</text><text class="tiny">{{team.length >= 6 ? '已满，出售后可招募' : team.length ? '点按调序或出售' : '点按空位查看图鉴'}}</text></view>
+      <view class="jk-squad-scroll">
+        <view class="jk-squad">
+          <button wx:for="{{team}}" wx:key="id" bindtap="inspect" disabled="{{busy || submitting}}" data-i="{{index}}" hover-class="fb-tap-card" aria-label="{{item.name}}，调整顺序或出售">
+            <template is="partner-card" data="{{j:item}}"/>
+          </button>
+          <button wx:for="{{vacant}}" wx:key="*this" class="baz-vacant" bindtap="open" data-sheet="album" aria-label="空位，查看小丑图鉴" hover-class="fb-tap-card">
+            <view class="jk-dash-card"><view class="jk-add-mark" aria-hidden="true"/></view>
+          </button>
+        </view>
+      </view>
+    </view>
   </view>
-</view>
-<view class="bottom">
-  <view class="actions"><button class="soft" data-sheet="quit" bindtap="open">暂离</button>
-    <button class="primary jk-next" bindtap="handleTemplateTap" disabled="{{submitting || syncError}}" data-ft-type="market" data-ft-action="{{region.onTap}}" hover-class="fb-tap-btn">{{region.next}} · 目标 {{nextTarget}} 分</button>
+  <view class="bottom jk-market-actions baz-footer">
+    <view class="hint" wx:if="{{nextBoss}}">守关轮 · {{nextBoss}}</view>
+    <view class="actions">
+      <button class="soft" data-sheet="quit" bindtap="open" hover-class="fb-tap-btn">暂离</button>
+      <button class="primary jk-next" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline)}}" bindtap="handleTemplateTap" data-ft-type="market" data-ft-action="{{region.onTap}}" hover-class="fb-tap-btn">{{region.next === '下一幕' ? '下一轮' : region.next}} · 目标 {{nextTarget}} 分</button>
+    </view>
   </view>
-</view>
+</block>
+<block wx:else>
+  <view class="jk-shop-head{{region.skin}}">
+    <view class="row"><text class="jk-pass">✦　第 {{s.act}} 幕过关</text><text>{{s.score}} / {{s.target}} 分</text></view>
+    <view class="row jk-shop-title"><text>{{region.title}}</text><view class="jk-balance"><template is="jk-star-coin"/>{{s.coins}} 星币</view></view>
+    <view class="jk-light">过关 +4 星币 · 剩余 {{s.plays}} 次出牌 +{{s.plays}} 星币</view>
+  </view>
+  <view wx:if="{{chatReady || voiceAvailable}}" class="jk-opponents"><include src="./social/actions.wxml"/></view>
+  <view class="box jk-shop">
+    <view class="row">
+      <text class="heading">招募伙伴</text>
+      <button class="jk-inline" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline) || !s.coins}}" bindtap="refreshShop">换一批 · 1 星币</button>
+    </view>
+    <view wx:for="{{s.offers}}" wx:key="id" class="row line jk-offer">
+      <template is="partner-card" data="{{j:item}}"/>
+      <view class="h-grow"><view>{{item.name}}</view><view class="tiny">{{item.desc}}</view></view>
+      <button class="soft jk-buy" data-id="{{item.id}}" bindtap="buy" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline) || s.coins < item.cost}}" hover-class="fb-tap-btn"
+        aria-label="花 {{item.cost}} 星币{{team.length === 3 ? '替换为' : '招募'}}{{item.name}}"><template is="jk-star-coin"/>{{item.cost}} {{team.length === 3 ? '替换' : '招募'}}</button>
+    </view>
+    <view wx:if="{{!s.offers.length}}" class="jk-empty">本批已招募完</view>
+  </view>
+  <view class="box">
+    <view class="row"><text class="heading">我的伙伴 · {{team.length}}/3</text><text class="tiny">点按调整顺序</text></view>
+    <view class="jk-squad">
+      <button wx:for="{{team}}" wx:key="id" bindtap="inspect" disabled="{{busy || submitting}}" data-i="{{index}}" hover-class="fb-tap-card">
+        <template is="partner-card" data="{{j:item}}"/>
+      </button>
+      <button wx:if="{{team.length < 3}}" class="jk-add" bindtap="open" data-sheet="album">小丑图鉴 ›</button>
+    </view>
+  </view>
+  <view class="bottom">
+    <view class="actions"><button class="soft" data-sheet="quit" bindtap="open">暂离</button>
+      <button class="primary jk-next" bindtap="handleTemplateTap" disabled="{{busy || submitting || syncError || roomBusy || (match && roomOffline)}}" data-ft-type="market" data-ft-action="{{region.onTap}}" hover-class="fb-tap-btn">{{region.next === '下一轮' ? '下一幕' : region.next}} · 目标 {{nextTarget}} 分</button>
+    </view>
+  </view>
+</block>

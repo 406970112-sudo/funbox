@@ -22,7 +22,10 @@ import (
 )
 
 type BattleCommand struct {
+	// JokerRules selects the rules on create. On join it advertises the newest supported
+	// version, without changing the room's rules. Omitted means legacy V1.
 	JokerGame        bool          `json:"-"`
+	JokerRules       int           `json:"jokerRules,omitempty"`
 	JokerMove        *JokerMove    `json:"jokerMove,omitempty"`
 	FinishOnly       bool          `json:"-"` // Server-side entry restriction, never supplied by a client.
 	Placement        string        `json:"-"`
@@ -709,7 +712,7 @@ func newBattle(c BattleCommand, actor string) (*battleRoom, error) {
 		r.Sangong = c.Sangong
 	}
 	if c.JokerGame {
-		r.Joker = &jokerDeal{}
+		r.Joker = &jokerDeal{Rules: c.JokerRules}
 	}
 	if c.PointsMatch {
 		r.Match = newPointsMatch()
@@ -727,6 +730,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 		return empty, nil, ErrInvalidInput
 	}
 	if c.JokerMove != nil && (!c.JokerGame || c.Action != "move") {
+		return empty, nil, ErrInvalidInput
+	}
+	if c.JokerRules != 0 && (!c.JokerGame || c.JokerRules != jokerTourRules || c.Action != "create" && c.Action != "join") {
 		return empty, nil, ErrInvalidInput
 	}
 	if c.JokerGame {
@@ -964,6 +970,11 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			if i < 0 && (watcher < 0 || r.Hand == nil) {
 				if c.Invite == "" && (!battlePassword.MatchString(c.Password) || bcrypt.CompareHashAndPassword(r.Hash, []byte(c.Password)) != nil) {
 					return empty, nil, ErrPasswordInvalid
+				}
+				// Reject an incompatible new seat before reserving any match points.
+				// Existing seats can still reconnect and retrieve their own replay.
+				if r.Joker != nil && r.Joker.Rules > c.JokerRules {
+					return empty, nil, ErrInvalidState
 				}
 				if r.Match != nil {
 					if r.Hand != nil {

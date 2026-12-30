@@ -1,0 +1,25 @@
+<import src="./fragments.wxml"/>
+<template name="sea-stage">
+  <view class="sea-frame tour-rim" aria-hidden="true">
+    <view class="sea-pool">
+      <view class="sea-shafts"><view wx:for="{{dots}}" wx:key="*this" class="sea-ray sea-ray-{{index}}"/></view>
+      <view class="sea-ripple"/>
+      <view class="sea-glint star-a">✦</view><view class="sea-glint star-b">✦</view>
+      <view class="sea-glint star-c">✦</view><view class="sea-glint star-d">✦</view>
+      <view class="sea-bubble b1"/><view class="sea-bubble b2"/><view class="sea-bubble b3"/><view class="sea-bubble b4"/>
+      <view class="tour-shimmer"/><view class="tour-shimmer tour-second"/>
+    </view>
+    <view class="tour-row tour-h"/><view class="tour-row tour-v"/>
+    <view class="tour-bend"/><view class="tour-bend tour-bend-r"/><view class="tour-bend tour-bend-b"/><view class="tour-bend tour-bend-br"/>
+  </view>
+</template>
+<template name="foil-pack">
+  <view class="foil-pack" aria-hidden="true">
+    <view class="foil-face"><view class="foil-orbit"/>
+      <view class="foil-icon"><template is="partner-card" data="{{j:cover}}"/></view>
+      <text class="foil-mark">JOKER</text>
+      <text class="foil-star">✦</text><text class="foil-star foil-right">✦</text>
+    </view>
+    <view class="foil-seal"/><view class="foil-seal foil-base"/>
+  </view>
+</template>

@@ -58,5 +58,5 @@ module.exports = {
   "game.holdem": "德州扑克 · 好友对战",
   "game.sichuan": "四川麻将 · 好友对战",
   "game.sangong": "比三公 · 好友对战",
-  "game.joker": "小丑牌",
+  "game.joker": "你的功能盒",
 };

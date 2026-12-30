@@ -228,8 +228,20 @@ test("winter and default page backgrounds seamlessly match navigation bar colors
     const pageJsonPath = path.join(root, `${route}.json`);
     if (fs.existsSync(pageJsonPath)) {
       const cfg = JSON.parse(fs.readFileSync(pageJsonPath, "utf8"));
-      if (cfg.navigationBarBackgroundColor) {
-        assert.equal(cfg.navigationBarBackgroundColor, "#f5f7fa", `${route}.json nav bar mismatch`);
+      if (route === "packages/three-card/joker/index") {
+        const dir = path.dirname(pageJsonPath);
+        const scenery = fs.readFileSync(path.join(dir, "scenery.wxss"), "utf8");
+        const table = fs.readFileSync(path.join(dir, "ocean.wxss"), "utf8");
+        assert.equal(cfg.navigationBarBackgroundColor, "#dfedff");
+        assert.equal(cfg.backgroundColorTop, cfg.navigationBarBackgroundColor);
+        assert.match(scenery, /--tour-sky:\s*linear-gradient\(180deg,\s*#dfedff 0,\s*#dfedff 6rpx/);
+        for (const selector of [".tour-entry", ".tour-shop", ".tour-final", ".pack-page"]) {
+          const rule = scenery.split("}").find(block => block.includes(selector));
+          assert.match(rule, /background:\s*var\(--tour-sky\)/, selector);
+        }
+        assert.match(table, /\.joker-v2\.mode-table\s*\{\s*background:\s*var\(--tour-sky\)/);
+      } else if (cfg.navigationBarBackgroundColor) {
+        assert.equal(cfg.navigationBarBackgroundColor, appNavBg, `${route}.json nav bar mismatch`);
       }
       if (cfg.backgroundColor) {
         assert.equal(cfg.backgroundColor, "#f5f7fa", `${route}.json backgroundColor mismatch`);

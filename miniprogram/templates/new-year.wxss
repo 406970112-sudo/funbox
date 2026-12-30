@@ -58,11 +58,13 @@
     linear-gradient(125deg, #ffedbd, #fff9e9);
 }
 .theme-new-year .holiday-entry { background-position: right top, right bottom, center; }
+.theme-new-year .ny-half-left,
 .theme-new-year .poker-card,
 .theme-new-year .meme-entry {
   background: var(--ny-waves) right bottom / 326rpx 100rpx no-repeat,
     linear-gradient(135deg, #ffdfd5, #fff1eb);
 }
+.theme-new-year .ny-half-right,
 .theme-new-year .general-card,
 .theme-new-year .notebook-entry,
 .theme-new-year .meetup-entry {

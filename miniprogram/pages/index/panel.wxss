@@ -322,9 +322,10 @@
   height: 198rpx;
 }
 
-/* 2-Column Compact Cards (Poker + General) */
+/* 记分工具和喜羊迎春的中间卡位共用同一套间距与按压反馈。 */
 .poker-card,
-.general-card {
+.general-card,
+.ny-half {
   flex-direction: column;
   justify-content: space-between;
   padding: 18rpx 20rpx;
@@ -803,6 +804,58 @@
   --tile-link: #a32017;
   --tile-soft: #ffede2;
 }
+
+/* 按实际卡位装饰，换位或调整展示数量时梅枝始终在左，灯笼始终在右。 */
+.ny-half {
+  --home-art-tilt: 7deg;
+  isolation: isolate;
+  align-items: flex-start;
+  box-shadow: 0 10rpx 26rpx rgba(204,76,52,.055);
+}
+.ny-half-right {
+  --home-art-tilt: -5deg;
+  box-shadow: 0 10rpx 26rpx rgba(170,86,23,.055);
+}
+.ny-half::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 87rpx;
+  height: 58rpx;
+  background: var(--ny-plum) right top / contain no-repeat;
+  pointer-events: none;
+}
+.ny-half-right::before {
+  top: -1rpx;
+  right: 7rpx;
+  width: 115rpx;
+  height: 104rpx;
+  background-image: var(--ny-lanterns);
+}
+.ny-half .bento-top { max-width: 100%; min-height: 76rpx; }
+.ny-half .bento-title { white-space: nowrap; }
+.ny-half .ny-long-title { font-size: 29rpx; }
+.ny-half .bento-desc,
+.ny-half .scene-tag {
+  box-sizing: border-box;
+  max-width: 198rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ny-half .bento-desc { color: #7d5145; }
+.ny-half-right .bento-desc { color: #865327; }
+/* 等比保留 21rpx 字号和 -0.25rpx 字距，避免小屏上负字距取整到 -1px。 */
+.ny-half .ny-long-line { font-size: 2.8vw; letter-spacing: -.012em; }
+.ny-half .scene-tag { z-index: 1; color: #c3432b; }
+.ny-half-right .scene-tag { color: #ad4a12; }
+.ny-art { position: absolute; right: 10rpx; bottom: 10rpx; pointer-events: none; }
+.ny-art .home-art { font-size: 104rpx; filter: drop-shadow(0 4rpx 4rpx rgba(135,58,16,.14)); }
+.ny-art .home-art--gomoku { font-size: 109rpx; }
+.ny-art .home-art--holidays { font-size: 100rpx; }
+.ny-art .home-art-mark { background: #a42b1c; color: #fff9eb; }
+
 .festive .home-layout {
   --tile-battle: linear-gradient(125deg,var(--fest-mist),var(--fest-rose));
   --tile-holiday: linear-gradient(125deg,#fff,var(--fest-mist));

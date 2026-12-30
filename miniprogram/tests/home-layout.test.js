@@ -196,6 +196,78 @@ function compileHome() {
   return runtime.$gwx(file);
 }
 
+const hasClass = (node, name) => node.attr?.class?.split(/\s+/).includes(name);
+function homeTiles(render, ids, data = {}, entries = visible) {
+  const homePinnedCards = resolveHomePinnedCards(ids, entries, visible);
+  const tree = render({ entryState: "ready", featureEntries: entries, homePinnedCards, themeClass: "theme-new-year", ...data });
+  return flatten(tree).filter(node => node.attr?.bindtap === "openHomeCard");
+}
+
+test("喜羊迎春按卡位装饰全部自定义入口，换位和切换主题后不影响横卡或其他主题", requiresWcc, () => {
+  const render = compileHome();
+  for (const count of [2, 3, 4]) {
+    const editor = updateEditor(makeEditor(DEFAULT_HOME_PINNED), "count", count);
+    for (const slot of [1, 2]) {
+      const selected = updateEditor(editor, "slot", slot);
+      for (const id of HOME_PINNABLE_IDS) {
+        const layout = updateEditor(selected, "pick", id);
+        const tiles = homeTiles(render, layout.ids);
+        const tile = tiles.find(node => node.attr["data-id"] === id);
+        assert.ok(tile && hasClass(tile, "ny-half"), id);
+        assert.equal(hasClass(tile, "ny-half-left"), slot === 1, id);
+        assert.equal(hasClass(tile, "ny-half-right"), slot === 2, id);
+        assert.equal(tile.attr.hoverClass, "home-card-pressed");
+        assert.equal(flatten(tile).filter(node => hasClass(node, "home-art")).length, 1, id);
+        assert.equal(flatten(tile).filter(node => hasClass(node, "home-card-art")).length, 1, id);
+      }
+    }
+  }
+  const ids = ["threeCard", "sichuan", "gomoku", "holidays"];
+  const { THEME_LABELS, getThemePreview } = require("../utils/theme");
+  for (const id of Object.keys(THEME_LABELS)) {
+    const tiles = homeTiles(render, ids, getThemePreview(id));
+    assert.deepEqual(tiles.map(node => node.attr["data-id"]), ids);
+    for (const [slot, tile] of tiles.entries()) {
+      const middle = slot === 1 || slot === 2;
+      const themed = middle && id === "new-year";
+      assert.equal(hasClass(tile, "ny-half"), themed, id);
+      assert.equal(hasClass(tile, "home-half"), middle && !themed, id);
+      assert.equal(tile.attr.hoverClass, themed ? "home-card-pressed" : "fb-tap-card", id);
+    }
+  }
+});
+
+test("喜羊迎春中间卡片分开显示标题、说明和标签，保留假期、组局和维护状态", requiresWcc, () => {
+  const render = compileHome();
+  const copy = tile => ["scene-title", "scene-desc", "scene-tag"].map(name =>
+    flatten(tile).find(node => hasClass(node, name))?.children.join(""));
+  const pair = (ids, data, entries) => homeTiles(render, ids, data, entries).map(copy);
+  assert.deepEqual(pair(["sichuan", "gomoku"]), [
+    ["四川麻将", "4 人联机 · 血战到底", "好友对战"], ["五子棋对战", "好友联机", "人机练习"],
+  ]);
+  assert.deepEqual(pair(["threeCard", "notebook"]), [
+    ["炸金花", "3～8 人联机", "在线对战"], ["笔记本", "想法、清单和灵感", "写笔记"],
+  ]);
+  assert.deepEqual(pair(["holdem", "sangong"]), [
+    ["德州扑克", "2～6 人联机", "好友对战"], ["比三公", "3～8 人 · 333 最大", "好友对战"],
+  ]);
+  assert.deepEqual(pair(["joker", "memes"]), [
+    ["小丑牌", "单人闯关 · 好友同牌", "同牌挑战"], ["表情包", "分类搜图", "热门排行"],
+  ]);
+  const ids = ["holidays", "meetups"];
+  const holidayCard = { name: "元旦", count: 2, state: "near", dateLabel: "1.1–1.3 · 3 天" };
+  const nextMeetup = { title: "周末聚餐", week: "周六", time: "18:30" };
+  assert.deepEqual(pair(ids, { holidayCard, nextMeetup }), [
+    ["节假日倒计时", "距元旦 2 天", "1.1–1.3 · 3 天"], ["好友组局", "周末聚餐", "周六 18:30"],
+  ]);
+  const during = { ...holidayCard, state: "holiday", label: "元旦假期" };
+  assert.equal(pair(ids, { holidayCard: during })[0][1], "元旦假期");
+  assert.equal(pair(ids, { holidayCard: { ...holidayCard, isMakeupDay: true } })[0][2], "今天调休上班");
+  assert.deepEqual(pair(ids, { holidayCard, nextMeetup }, { holidays: "maintenance", meetups: "maintenance" }), [
+    ["节假日倒计时", "放假安排", "维护中"], ["好友组局", "发起邀约", "维护中"],
+  ]);
+});
+
 test("更多功能在横卡和半宽卡都显示品牌图和盒子兜底，编辑铅笔只在未选卡位出现", requiresWcc, () => {
   const render = compileHome();
   for (const slot of slots[4]) {
@@ -339,6 +411,12 @@ test("所有主题下入口 PNG 在半宽和横卡实际渐变底色上可辨，
   const backgrounds = new Set();
   const recent = new Set(["#f4f7fc", "#ffede2", "#e8f1fd"]);
   const battle = new Set();
+  const newYear = read("templates/new-year.wxss");
+  for (const side of ["left", "right"]) {
+    const rule = newYear.match(new RegExp("\\.theme-new-year \\.ny-half-" + side + "[^{]*\\{([^}]+)\\}"))?.[1];
+    assert.ok(rule?.includes("var(--ny-waves)"), side);
+    for (const color of rule.match(/#[a-f\d]{6}/gi) || []) backgrounds.add(color);
+  }
   for (const file of ["../templates/discover-entry.wxss", "../pages/discover/panel.wxss"]) {
     const css = fs.readFileSync(require.resolve(file), "utf8");
     for (const [rule] of css.matchAll(/\.battle-entry\s*\{[^}]*linear-gradient[^}]*\}/g)) {

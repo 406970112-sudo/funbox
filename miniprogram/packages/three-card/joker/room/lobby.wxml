@@ -58,13 +58,13 @@
     <template is="joker-emblem" data="{{size:'h-lobby-emblem'}}"/>
   </view>
   <button class="lobby-guest-rules" bindtap="roomRules" hover-class="fb-tap-row">
-    <text>同牌挑战</text><view>共 <text>3 幕</text></view><text>比总分</text><text class="config-more">规则 ›</text>
+    <text>同牌挑战</text><view>共 <text>3 {{room.rules === 2 ? '轮' : '幕'}}</text></view><text>比总分</text><text class="config-more">规则 ›</text>
   </button>
 </view>
 <view wx:if="{{room.host}}" class="room-config">
   <button class="config-entry" bindtap="roomRules" hover-class="fb-tap-btn">
     <template is="joker-emblem" data="{{size:'h-lobby-emblem'}}"/>
-    <view class="config-summary">同牌挑战 · <text>3 幕</text><view>同牌序 · 比总分</view></view>
+    <view class="config-summary">同牌挑战 · <text>3 {{room.rules === 2 ? '轮' : '幕'}}</text><view>同牌序 · 比总分</view></view>
     <view class="config-more">玩法规则 ›</view>
   </button>
 </view>

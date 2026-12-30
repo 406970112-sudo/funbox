@@ -2,15 +2,22 @@
 <import src="/templates/joker.wxml"/>
 <import src="./fragments.wxml"/>
 <view class="table-bar{{region.skin}}">
-  <view class="bar-info"><view class="bar-values">
-    <view class="bar-rounds"><view class="bar-online"/><view>第 <text>{{s.act}}/3</text>幕</view></view>
-    <view class="bar-prices"><view>出牌<text>{{s.plays}}</text></view><view>换牌<text>{{s.swaps}}</text></view></view>
-  </view></view>
-  <button class="bar-scores" data-sheet="standings" bindtap="open"><view><view class="chart-mark" aria-hidden="true"><fb-icon name="chart" size="26rpx" /></view><text>{{region.standings}}</text></view></button>
+  <block wx:if="{{s.rules === 2}}">
+    <button class="bar-info sea-status" data-sheet="standings" bindtap="open"><view class="bar-online"/>第 {{s.act}} 幕 · 第 {{s.round}} 轮</button>
+    <button class="bar-scores" data-sheet="hands" bindtap="open"><view>牌型</view></button>
+  </block>
+  <block wx:else>
+    <view class="bar-info"><view class="bar-values">
+      <view class="bar-rounds"><view class="bar-online"/><view>第 <text>{{s.act}}/3</text>幕</view></view>
+      <view class="bar-prices"><view>出牌<text>{{s.plays}}</text></view><view>换牌<text>{{s.swaps}}</text></view></view>
+    </view></view>
+    <button class="bar-scores" data-sheet="standings" bindtap="open"><view><view class="chart-mark" aria-hidden="true"><fb-icon name="chart" size="26rpx" /></view><text>{{region.standings}}</text></view></button>
+  </block>
   <button class="bar-more" data-sheet="more" bindtap="open">{{region.more}}<view class="bar-arrow {{sheet === 'more' ? 'expanded' : ''}}"/></button>
   <block wx:if="{{sheet === 'more'}}">
     <view class="bar-dismiss" catchtap="close"/>
     <view class="bar-menu">
+      <button wx:if="{{s.rules === 2}}" class="menu-link" data-sheet="standings" bindtap="open" hover-class="fb-tap-row"><text>对局战绩</text><view class="info-chevron" aria-hidden="true"/></button>
       <button class="menu-link" data-sheet="log" bindtap="open" hover-class="fb-tap-row"><text>出牌记录</text><view class="info-chevron" aria-hidden="true"/></button>
       <button class="menu-link" data-sheet="album" bindtap="open" hover-class="fb-tap-row"><text>小丑图鉴</text><view class="info-chevron" aria-hidden="true"/></button>
       <button class="menu-link" data-sheet="rules" bindtap="open" hover-class="fb-tap-row"><text>玩法规则</text><view class="info-chevron" aria-hidden="true"/></button>
@@ -28,10 +35,27 @@
   </button>
   <include src="./social/actions.wxml"/>
 </view>
-<view class="jk-board-wrap">
+<view class="jk-board-wrap {{match ? 'jk-friendly' : ''}}">
+  <view wx:if="{{s.rules === 2}}" class="sea-frame">
+    <view class="sea-pool">
+      <view class="sea-shafts"><view wx:for="{{dots}}" wx:key="*this" class="sea-ray sea-ray-{{index}}"/></view>
+      <view class="sea-ripple"/><view class="sea-glint star-a">✦</view><view class="sea-glint star-b">✦</view><view class="sea-glint star-c">✦</view><view class="sea-glint star-d">✦</view>
+      <view class="sea-bubble b1"/><view class="sea-bubble b2"/><view class="sea-bubble b3"/><view class="sea-bubble b4"/>
+    </view>
+    <view class="sea-lights"><view wx:for="{{bulbs}}" wx:key="i" style="left:{{item.x}}%;top:{{item.y}}%"/></view>
+  </view>
   <view class="jk-felt {{fx.id === 'lights' ? 'jk-full' : ''}}">
-    <view class="jk-spotlights"/><view wx:if="{{fx.collect}}" class="jk-collect"><text wx:for="{{dots}}" wx:key="*this" style="left:{{24 + index * 7}}%;--dx:{{26 - index * 7}}vw;animation-delay:{{index * 9}}ms">✦</text></view><view class="jk-rim"/>
-    <view class="jk-meter">
+    <block wx:if="{{s.rules !== 2}}"><view class="jk-spotlights"/><view class="jk-rim"/></block>
+    <view wx:if="{{fx.collect}}" class="jk-collect"><text wx:for="{{dots}}" wx:key="*this" style="left:{{24 + index * 7}}%;--dx:{{26 - index * 7}}vw;animation-delay:{{index * 9}}ms">✦</text></view>
+    <view wx:if="{{s.rules === 2}}" class="jk-meter">
+      <view class="row jk-scenename">
+        <button class="sea-title" data-sheet="standings" bindtap="open">{{actTitle}}<view class="sea-wave"/></button>
+        <button class="jk-balance {{match ? 'prop-anchor' : ''}} hit-{{propHits[me]}}" data-prop-seat="{{me}}" bindtap="open" data-sheet="bank" aria-label="本局星币 {{s.coins}}"><template is="jk-star-coin"/>{{s.coins}}</button>
+      </view>
+      <button class="jk-score {{s.score >= 10000 ? 'sea-big' : ''}}" bindtap="open" data-sheet="standings"><text class="jk-num">{{s.score}}</text><text> / {{s.target}}</text></button>
+      <view class="jk-track"><view class="jk-forecast" style="width:{{ghost}}%"/><view class="jk-progress" style="width:{{pct}}%"/><text>{{percent}}%</text></view>
+    </view>
+    <view wx:else class="jk-meter">
       <view class="row jk-scenename"><text>{{actTitle}}</text><view class="jk-balance {{match ? 'prop-anchor' : ''}} hit-{{propHits[me]}}" data-prop-seat="{{me}}" aria-label="本局星币 {{s.coins}}"><template is="jk-star-coin"/>{{s.coins}}</view></view>
       <view class="jk-score"><text class="jk-num">{{s.score}}</text><text> / {{s.target}}</text></view>
       <view class="jk-track"><view class="jk-forecast" style="width:{{ghost}}%"/><view class="jk-progress" style="width:{{pct}}%"/></view>
@@ -40,16 +64,34 @@
         <text>{{s.lit.length === 4 ? '四灯齐亮' : region.lamps}}</text><text class="jk-gold">+80</text>
       </button>
     </view>
+    <view wx:if="{{s.rules === 2}}" class="sea-label"><button data-sheet="album" bindtap="open">小丑牌 <text>{{team.length}}/6</text></button><button class="sea-boss" wx:if="{{s.boss}}" bindtap="open" data-sheet="standings">{{s.boss}} ›</button></view>
     <view class="jk-crew">
-      <view wx:for="{{team}}" wx:key="id" class="jk-member {{item.active ? 'jk-active' : ''}} {{fx.id === item.id ? 'jk-hit' : ''}}" aria-role="button" bindtap="inspect" data-i="{{index}}" hover-class="fb-tap-card">
+      <view wx:for="{{team}}" id="partner-{{item.id}}" wx:key="id" class="jk-member {{item.active ? 'jk-active' : ''}} {{fx.id === item.id ? 'jk-hit' : ''}}" aria-role="button" aria-label="{{item.name}}，{{item.desc}}" bindtap="inspect" data-i="{{index}}" hover-class="fb-tap-card">
         <template is="partner-card" data="{{j:item}}"/>
-        <text class="jk-skill">{{item.tip}}</text>
+        <text wx:if="{{s.rules !== 2}}" class="jk-skill">{{item.tip}}</text>
       </view>
-      <button wx:if="{{team.length !== 3}}" class="jk-member jk-vacant" bindtap="open" data-sheet="album">
+      <block wx:if="{{s.rules === 2}}">
+        <button wx:for="{{vacant}}" wx:key="*this" class="jk-member jk-vacant" bindtap="open" data-sheet="album" aria-label="空位，查看小丑图鉴">
+          <view class="jk-dash-card"><view class="jk-add-mark" aria-hidden="true"/></view>
+        </button>
+      </block>
+      <button wx:elif="{{team.length !== 3}}" class="jk-member jk-vacant" bindtap="open" data-sheet="album">
         <view class="jk-dash-card"><view class="jk-add-mark" aria-hidden="true"/><text>待招募</text></view><text class="jk-skill">幕间商店</text>
       </button>
     </view>
-    <view class="jk-preview">
+    <view wx:if="{{s.rules === 2}}" class="jk-preview">
+      <button wx:if="{{busy}}" class="jk-cue" bindtap="finishFx">
+        <view class="sea-kind">{{fx.text}}</view><text wx:if="{{!fx.swap}}" class="jk-award">+{{fx.score}}</text>
+        <view wx:if="{{!fx.swap}}" class="jk-burst"><text wx:for="{{dots}}" wx:key="*this" style="transform:rotate({{index*45}}deg)">✦</text></view>
+      </button>
+      <button wx:elif="{{peek}}" class="jk-cue" data-sheet="detail" bindtap="open">
+        <view class="sea-kind"><view class="sea-line"/><text>{{peek.name}}</text><view class="sea-line last"/></view><text class="sea-detail">计分明细 ›</text>
+        <view class="sea-equation {{peek.gain >= 10000 || peek.mult >= 1000 ? 'sea-long' : ''}}"><text class="sea-chip">{{peek.chips}}</text><text>×</text><text class="sea-mult">{{peek.mult}}</text><text>=</text><text class="jk-award">{{peek.gain}}</text></view>
+      </button>
+      <button wx:elif="{{s.last}}" class="jk-prompt" data-sheet="log" bindtap="open"><view class="sea-kind">上手 · {{s.last.name}}</view><view class="sea-last"><text>+{{s.last.gain}}</text> 还差 {{s.target - s.score}} 分 ›</view></button>
+      <button wx:else class="jk-prompt" bindtap="hint"><view class="sea-kind">选择手牌</view><view class="sea-last">点选或滑选 1～5 张，长按看全牌</view></button>
+    </view>
+    <view wx:else class="jk-preview">
       <button wx:if="{{busy}}" class="jk-cue" bindtap="finishFx">
         <text>{{fx.text}}</text><text wx:if="{{!fx.swap}}" class="jk-award">+{{fx.score}}</text>
         <view wx:if="{{!fx.swap}}" class="jk-burst"><text wx:for="{{dots}}" wx:key="*this" style="transform:rotate({{index*45}}deg)">✦</text></view>
@@ -62,14 +104,28 @@
     </view>
   </view>
   <view class="jk-hand {{busy ? (fx.swap ? 'jk-swapping' : 'jk-playing') : ''}}">
-    <view wx:for="{{cards}}" wx:key="id" class="jk-slot {{item.selected ? 'jk-up' : ''}}" style="--angle:{{item.angle}}deg;--dy:{{item.offset * 1.7}}rpx;--delay:{{index*32}}ms" data-id="{{item.id}}" data-i="{{index}}" bindtouchstart="beginDrag" catchtouchmove="dragCards" bindtouchend="endDrag" bindtouchcancel="cancelDrag" bindtap="tapCard" aria-role="button" aria-pressed="{{item.selected}}" aria-label="{{item.rank + item.suit}}">
+    <view wx:for="{{cards}}" wx:key="id" class="jk-slot {{item.selected ? 'jk-up' : ''}}" style="--angle:{{item.angle}}deg;--dy:{{item.offset * 1.7}}rpx;--delay:{{index*32}}ms" data-id="{{item.id}}" data-i="{{index}}" bindlongpress="holdCard" bindtouchstart="beginDrag" catchtouchmove="dragCards" bindtouchend="endDrag" bindtouchcancel="cancelDrag" bindtap="tapCard" aria-role="button" aria-pressed="{{item.selected}}" aria-label="{{item.rank + item.suit}}">
       <view class="jk-lift">
         <view class="jk-paper {{item.red ? 'jk-red' : ''}} {{item.counted ? 'jk-counted' : ''}}">
-          <text class="jk-rank">{{item.rank}}</text><text class="jk-suit">{{item.suit}}</text>
-          <text class="jk-print-bottom">{{item.suit}}</text>
+          <block wx:if="{{s.rules === 2}}">
+            <view class="jk-pips"><text class="jk-rank">{{item.rank}}</text><text class="jk-suit">{{item.suit}}</text></view>
+            <text class="jk-center-pip">{{item.suit}}</text>
+            <view class="jk-pips jk-invert"><text class="jk-rank">{{item.rank}}</text><text class="jk-suit">{{item.suit}}</text></view>
+          </block>
+          <block wx:else>
+            <text class="jk-rank">{{item.rank}}</text><text class="jk-suit">{{item.suit}}</text>
+            <text class="jk-print-bottom">{{item.suit}}</text>
+          </block>
           <view wx:if="{{item.selected}}" class="jk-tick" aria-hidden="true"><view class="chat-tick"/></view>
         </view>
       </view>
+    </view>
+  </view>
+  <view wx:if="{{heldCard}}" class="jk-large-card">
+    <view class="jk-paper {{heldCard.red ? 'jk-red' : ''}}">
+      <view class="jk-pips"><text class="jk-rank">{{heldCard.rank}}</text><text class="jk-suit">{{heldCard.suit}}</text></view>
+      <text class="jk-center-pip">{{heldCard.suit}}</text>
+      <view class="jk-pips jk-invert"><text class="jk-rank">{{heldCard.rank}}</text><text class="jk-suit">{{heldCard.suit}}</text></view>
     </view>
   </view>
 </view>

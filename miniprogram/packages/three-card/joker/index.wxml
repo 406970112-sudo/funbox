@@ -1,21 +1,35 @@
 <import src="/templates/template-state.wxml"/>
 <import src="/templates/joker.wxml"/>
 <import src="./fragments.wxml"/>
+<import src="./scenery.wxml"/>
 <template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}"/>
-<view wx:if="{{tplReady}}" style="{{tplLinking ? 'display:none!important' : ''}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem joker {{motion ? '' : 'motion-reduced'}} {{mode === 'room' && room.waiting ? 'mode-lobby room-waiting-page lobby-theme-mahjong' : mode === 'room' || mode === 'entry' ? 'mode-entry mahjong-page entry-theme-general' : mode === 'table' ? 'mode-table' : 'mode-final'}}">
+<view wx:if="{{tplReady}}" style="{{tplLinking ? 'display:none!important' : ''}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem joker tour-{{mode === 'shop' && s.rules !== 2 ? 'legacy-shop' : mode}} {{s.rules === 2 ? 'joker-v2' : ''}} {{motion ? '' : 'motion-reduced'}} {{mode === 'room' && room.waiting ? 'mode-lobby room-waiting-page lobby-theme-mahjong' : mode === 'room' || mode === 'entry' ? 'mode-entry mahjong-page entry-theme-general' : mode === 'table' ? 'mode-table' : 'mode-final'}}">
   <fb-confetti wx:if="{{motion}}" gold="{{true}}" trigger="{{confetti}}"/>
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'notice' && mode === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
     <view wx:elif="{{region.type === 'intro' && mode === 'entry'}}" class="hero{{region.skin}}">
       <view class="hero-top">
         <text class="entry-brand">你的功能盒 / 趣味娱乐</text>
-        <button class="account-link" bindtap="openAuth" disabled="{{roomBusy}}" hover-class="fb-tap-btn">
-          <text class="account-mark">{{accountInitial}}</text><text>{{signedIn ? accountName : '登录'}}</text>
+        <button class="account-link" data-sheet="account" bindtap="open" disabled="{{roomBusy}}" hover-class="fb-tap-btn">
+          <text class="account-mark">{{accountInitial}}</text><text>{{nickname}}</text>
         </button>
       </view>
-      <view class="hero-content">
-        <view><text class="hero-title">{{region.title}}</text><text class="hero-desc">{{region.subtitle}}</text></view>
-        <template is="joker-emblem" data="{{size:'h-entry-emblem'}}"/>
+      <view class="tour-stage curtain">
+        <template is="sea-stage" data="{{dots:dots}}"/>
+        <view class="tour-layer curtain-layer">
+          <view class="tour-wordmark"><view class="tour-wing"/>{{region.title}}<view class="tour-wing right-wing"/></view>
+          <text class="tour-tagline">{{region.subtitle === '凑牌型，点亮花色，完成三幕巡演' ? '凑牌型，叠倍率，完成小丑巡演' : region.subtitle}}</text>
+          <button class="curtain-art" data-sheet="album" bindtap="open" hover-class="fb-tap-card" aria-label="查看小丑图鉴">
+            <view class="curtain-glow"/>
+            <view class="banner-fan">
+              <view class="stage-face stage-ace"><text>A</text><text>♠</text></view>
+              <view class="stage-face stage-king"><text>K</text><text>♥</text></view>
+              <view class="stage-side stage-left"><template is="partner-card" data="{{j:roster[0]}}"/></view>
+              <view class="stage-side stage-right"><template is="partner-card" data="{{j:roster[1]}}"/></view>
+              <view class="stage-center"><template is="partner-card" data="{{j:roster[2]}}"/></view>
+            </view>
+          </button>
+        </view>
       </view>
     </view>
     <block wx:elif="{{region.type === 'entry' && mode === 'entry'}}">
@@ -44,9 +58,9 @@
       </view>
       <view class="actions">
         <button class="soft jk-hint" disabled="{{busy || submitting || syncError}}" bindtap="hint" hover-class="fb-tap-btn">{{region.hint}}</button>
-        <button class="settle jk-swap" bindtap="swap" disabled="{{busy || submitting || syncError || !ids.length || !s.swaps}}" hover-class="fb-tap-btn">{{region.swap}}<text>×{{s.swaps}}</text></button>
+        <button class="settle jk-swap" bindtap="swap" disabled="{{busy || submitting || syncError || !ids.length || !s.swaps}}" hover-class="fb-tap-btn">{{s.rules === 2 && region.swap === '换牌' ? '弃牌' : s.rules !== 2 && region.swap === '弃牌' ? '换牌' : region.swap}}<text>×{{s.swaps}}</text></button>
         <button class="primary jk-play" data-ft-type="controls" data-ft-action="{{region.onTap}}" bindtap="handleTemplateTap" disabled="{{busy || submitting || syncError || !ids.length}}" hover-class="fb-tap-btn">
-          {{submitting ? '同步中…' : busy ? '请稍候' : region.play}}<text wx:if="{{peek && !busy && !submitting}}">+{{peek.gain}}</text>
+          {{submitting ? '同步中…' : busy ? '计分中' : region.play}}<text wx:if="{{!busy && !submitting}}">×{{s.plays}}</text>
         </button>
       </view>
     </view>

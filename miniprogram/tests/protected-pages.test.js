@@ -15,7 +15,9 @@ test("protected routes expose neither native titles nor page bodies during an un
     const file = path.join(__dirname, "..", route);
     const json = JSON.parse(fs.readFileSync(file + ".json", "utf8"));
     assert.equal(json.navigationBarTitleText, "你的功能盒", key);
-    assert.ok(titles[key] && titles[key] !== json.navigationBarTitleText, key);
+    // The joker stage carries its own heading and keeps the app name in the native bar.
+    if (key === "game.joker") assert.equal(titles[key], "你的功能盒");
+    else assert.ok(titles[key] && titles[key] !== json.navigationBarTitleText, key);
     const source = fs.readFileSync(file + ".wxml", "utf8");
     if (persistent.includes(key)) {
       assert.match(source, /wx:if="{{tpl}}" hidden="{{!tplReady}}" style="{{tplReady \? '' : 'display:none!important'}}"/, key);

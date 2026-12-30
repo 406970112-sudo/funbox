@@ -1,14 +1,5 @@
-// 巡演的全部局内状态均可直接存档。操作返回新状态，非法操作保持原对象。
-const SUITS = ["♠", "♥", "♣", "♦"];
-const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
-const DECK = [];
-SUITS.forEach((suit, i) => RANKS.forEach((rank, j) => {
-  const value = j + 2;
-  DECK.push({
-    id: "SHCD"[i] + rank, suit, rank, value, red: i === 1 || i === 3,
-    pips: value === 14 ? 11 : Math.min(value, 10),
-  });
-}));
+// 第一版花色灯规则。保留存档、已开房间和早期同牌链接的牌序及计分。
+const { SUITS, DECK, shuffled, selection, draw, move, validIndex } = require('./cards');
 
 const HANDS = [
   { name: "高牌", base: 6, desc: "只计点数最高的一张" },
@@ -31,19 +22,6 @@ const JOKERS = [
   { id: "moon", name: "月牙", desc: "出的牌全为黑色 ×2", cost: 4 },
   { id: "crown", name: "王冠", desc: "含 J、Q、K 或 A 时 +25 分", cost: 4 },
 ];
-
-// 分开洗牌与商店的种子。即使对手购买、刷新不同，下一幕仍从相同的牌组开场。
-function shuffled(list, key) {
-  let seed = 1;
-  for (let i = 0; i < key.length; i++) seed = (seed * 131 + key.charCodeAt(i)) % 2147483647;
-  const copy = list.slice();
-  for (let i = copy.length - 1; i > 0; i--) {
-    seed = ((seed || 1) * 48271) % 2147483647;
-    const j = Math.floor(seed / 2147483647 * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 function targets(difficulty) {
   return difficulty === "practice" ? [240, 330, 420] : [300, 420, 510];
@@ -98,12 +76,6 @@ function classify(cards) {
   return { name, base, counted: counted.map(c => c.id), pips: counted.reduce((n, c) => n + c.pips, 0) };
 }
 
-function selection(state, ids) {
-  if (state.phase !== "play" || !Array.isArray(ids) || !ids.length || ids.length > 5) return null;
-  const cards = state.hand.filter(c => ids.includes(c.id));
-  return cards.length === ids.length ? cards : null;
-}
-
 function scoreCards(state, cards) {
   const hand = classify(cards);
   const fresh = SUITS.filter(s => !state.lit.includes(s) && cards.some(c => c.suit === s));
@@ -149,13 +121,6 @@ function hint(state) {
   return best ? best.cards.map(c => c.id) : [];
 }
 
-function draw(state, ids) {
-  return {
-    hand: state.hand.filter(c => !ids.includes(c.id)).concat(state.deck.slice(0, ids.length)),
-    deck: state.deck.slice(ids.length),
-  };
-}
-
 function swap(state, ids) {
   if (!state.swaps || !selection(state, ids)) return state;
   return { ...state, ...draw(state, ids), swaps: state.swaps - 1, last: null };
@@ -191,18 +156,6 @@ function refresh(state) {
   if (state.phase !== "shop" || !state.coins) return state;
   const s = { ...state, coins: state.coins - 1, refreshes: state.refreshes + 1 };
   return { ...s, offers: offersFor(s) };
-}
-
-function validIndex(state, i) {
-  return Number.isInteger(i) && i >= 0 && i < state.jokers.length;
-}
-
-function move(state, from, to) {
-  if ((state.phase !== "play" && state.phase !== "shop") ||
-      !validIndex(state, from) || !validIndex(state, to) || from === to) return state;
-  const jokers = state.jokers.slice();
-  jokers.splice(to, 0, jokers.splice(from, 1)[0]);
-  return { ...state, jokers };
 }
 
 function buy(state, jokerId, replaceIndex) {
