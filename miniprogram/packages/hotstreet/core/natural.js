@@ -175,7 +175,7 @@ function paint(c,a,image){
 
        c.beginPath();c.rect(-360,-520,720,570);poly(p);c.clip('evenodd')
     }
-    image.boxes?c.drawImage(image.page,...image.boxes[a.p]):c.drawImage(image,...b)
+    c.drawImage(image,...b)
  }
  function place(t,x,y,ox,oy){
    c.save()
@@ -266,7 +266,7 @@ function paint(c,a,image){
     const theta=i===5||i===6||i===14?.048*(r.hair||0):i===1||i===9?.042*(r.ribbon||0):.026*r.motion
     const h=ay-cut,cs=cos(r.roll),sn=sin(r.roll)
     place(r.roll+theta,r.drive+ax*cs-h*sn,cut+r.dip+r.rest+ax*sn+h*cs,ax,ay)
-    c.beginPath();poly(p);c.clip();image.boxes?c.drawImage(image.page,...image.boxes[a.p]):c.drawImage(image,...b);c.restore()
+    c.beginPath();poly(p);c.clip();c.drawImage(image,...b);c.restore()
  }
 }
 // Only exchange the registered exposures. Branch moves, throws, and their

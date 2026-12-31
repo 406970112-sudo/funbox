@@ -74,7 +74,11 @@ function mount(t) {
   const ctx = new Proxy({
     globalAlpha: 1, measureText: () => ({ width: 20 }),
     createLinearGradient: () => ctx, createRadialGradient: () => ctx,
-    drawImage(image, ...args) { assert.ok(image?.width); assert.ok(args.every(Number.isFinite)); },
+    drawImage(image, ...args) {
+      assert.ok(image?.width);
+      assert.ok(args.every(Number.isFinite));
+      state.onDraw?.(image.asset, args);
+    },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   const canvas = {
     getContext: () => ctx,
@@ -82,6 +86,7 @@ function mount(t) {
       return { set src(path) {
         const id = images.get(path);
         assert.ok(id, path);
+        this.asset = id;
         this.width = 1024;
         this.height = sizes[id] / (this.width * 4);
         queueMicrotask(() => this.onload());
@@ -139,6 +144,201 @@ function mount(t) {
 }
 
 const tap = dataset => ({ currentTarget: { dataset } });
+test("离屏画布静默空白时，16 人待机、移动、防御、出招和收招都能画到主画布", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  // A successful offscreen drawImage call can still leave a transparent bitmap.
+  wx.createOffscreenCanvas = ({ width, height }) => ({ width, height, getContext: () => ({ drawImage() {} }) });
+  const drawn = new Set();
+  state.onDraw = (key, args) => {
+    if (key) drawn.add([key, ...args.slice(0, 4)].join());
+  };
+  function check() {
+    for (const pose of engine.forms()) {
+      assert.ok(drawn.has([pose.key, ...pose.r].join()), pose.key + "/" + pose.p);
+    }
+    assert.equal([...drawn].filter(key => key.startsWith("roster,")).length, 2);
+  }
+  function frames(n) {
+    for (let i = 0; i < n; i++) {
+      drawn.clear();
+      engine.render(1 / 60);
+      check();
+    }
+  }
+  const { stick, guard, skill } = layout(0);
+  for (let i = 0; i < 16; i++) {
+    page.pick(tap({ i }));
+    drawn.clear();
+    page.fight(tap({ mode: "practice" }));
+    await state.loading;
+    assert.equal(page.data.phase, "play");
+    check();
+    engine.touch("start", [{ id: 1, x: stick.x + 60, y: stick.y }]);
+    frames(6);
+    engine.touch("end", [{ id: 1 }]);
+    engine.touch("start", [{ id: 2, ...guard }]);
+    frames(15);
+    engine.touch("end", [{ id: 2 }]);
+    engine.touch("start", [{ id: 3, ...skill }]);
+    engine.touch("end", [{ id: 3 }]);
+    frames(130);
+    assert.equal(engine.current().fighters[0].state, "idle");
+    page.lobby();
+  }
+});
+
+test("系统取消没有触点列表时，同时松开摇杆与长按拳", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  const { stick, punch } = layout(0);
+  page.pad({ type: "touchstart", changedTouches: [punch, { x: stick.x + 65, y: stick.y }].map((p, identifier) =>
+    ({ identifier, x: p.x * 860 / 1280, y: p.y * 400 / 600 })) });
+  const held = engine.current().fighters[0].pad;
+  assert.ok(held.punch && held.right);
+  page.pad({ type: "touchcancel", changedTouches: [] });
+  assert.ok(!held.punch && !held.right);
+});
+
+test("偶发慢帧补足实战时间，长时间中断不会快进，移动时不重复绘制整套骨骼", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  const sim = engine.current(), start = sim._elapsed;
+  const { stick } = layout(0);
+  engine.touch("start", [{ id: 0, x: stick.x + 60, y: stick.y }]);
+  for (let n = 0; n < 4; n++) engine.render(1 / 60);
+  let poses = 0;
+  state.onDraw = key => { if (key?.startsWith("fitCel")) poses++; };
+  engine.render(1 / 60);
+  assert.ok(poses > 0 && poses <= 14, "移动帧人物贴图次数 " + poses);
+  engine.render(1 / 15);
+  assert.ok(Math.abs(sim._elapsed - start - .15) < 1e-6);
+  const prior = sim._elapsed;
+  engine.render(2);
+  assert.ok(sim._elapsed - prior <= .1);
+});
+
+test("持续慢帧才降低画布分辨率，按键仍按屏幕坐标命中", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  const canvas = state.canvas;
+  const original = canvas.width;
+  for (let i = 1; i <= 60; i++) canvas.frame(1000 * i / 60);
+  canvas.frame(1080);
+  assert.equal(canvas.width, original);
+  for (let i = 1; i <= 30; i++) canvas.frame(1080 + 1000 * i / 30);
+  assert.ok(canvas.width < original && canvas.width >= 1280);
+  assert.equal(canvas.width / canvas.height, 1280 / 600);
+  const { punch } = layout(0);
+  page.pad({ type: "touchstart", changedTouches: [
+    { identifier: 11, clientX: punch.x * 860 / 1280, clientY: punch.y * 400 / 600 },
+  ] });
+  canvas.frame(2113);
+  assert.equal(engine.current().fighters[0].attack.m.key, "punch");
+});
+
+test("内存告警释放额外特效后仍能移动和出招，不会在下一帧重新下载", async t => {
+  const { page, state } = mount(t);
+  let warn;
+  wx.onMemoryWarning = fn => { warn = fn; };
+  wx.offMemoryWarning = fn => { if (fn === warn) warn = null; };
+  await page.onShow();
+  page.pick(tap({ i: 4 }));
+  page.side(tap({ side: 1 }));
+  page.pick(tap({ i: 12 }));
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  const before = engine.stats().bytes, downloads = state.urls.length;
+  // The two character-specific surge effects take one additional atlas each.
+  assert.ok(engine.stats().peak < 122 * 1024 * 1024 + sizes.surgeIce + sizes.surgeJet);
+  for (const key of ["surgeIce", "surgeJet"]) assert.ok(state.urls.includes(assetUrl(assetKey(key))));
+  assert.equal(typeof warn, "function");
+  warn({ level: 10 });
+  const { stick, skill } = layout(0);
+  engine.touch("start", [{ id: 0, x: stick.x + 60, y: stick.y }]);
+  for (let i = 0; i < 7; i++) engine.render(1 / 60);
+  engine.touch("end", [{ id: 0 }]);
+  engine.touch("start", [{ id: 1, ...skill }]);
+  const seen = new Set();
+  state.onDraw = key => seen.add(key);
+  for (let i = 0; i < 85; i++) engine.render(1 / 60);
+  assert.ok(seen.has("fitCel1") && seen.has("fitCel3") && seen.has("tailor4"));
+  assert.ok(engine.current()._elapsed > .8);
+  assert.equal(state.urls.length, downloads);
+  assert.ok(engine.stats().bytes < before && engine.stats().bytes < 122 * 1024 * 1024);
+  page.lobby();
+  assert.equal(warn, null);
+});
+
+test("滑键确认在当前帧生效，无需再等下一帧", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  let time = 1000;
+  t.mock.method(Date, "now", () => time);
+  const { guard, skill } = layout(0);
+  engine.touch("start", [{ id: 1, ...guard }]);
+  engine.touch("move", [{ id: 1, ...skill }]);
+  time += 110;
+  engine.render(1 / 60);
+  assert.equal(engine.current().fighters[0].attack?.m.key, "skill");
+});
+
+test("实战在确认命中时才触发短震，连击节流，关闭震动或观看演示时不震", async t => {
+  const { page, state } = mount(t);
+  await page.onShow();
+  const pulses = [];
+  let time = 1500;
+  t.mock.method(Date, "now", () => time);
+  wx.vibrateShort = ({ type }) => pulses.push(type);
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  const { punch, super: finish } = layout(0);
+  const hit = (button, gap) => {
+    const [p, q] = engine.current().fighters;
+    p.x = 640 - gap / 2;
+    q.x = 640 + gap / 2;
+    engine.touch("start", [{ id: 0, ...button }]);
+    engine.touch("end", [{ id: 0 }]);
+    for (let n = 0; n < 90; n++) engine.render(1 / 60);
+  };
+  hit(punch, 700);
+  assert.deepEqual(pulses, []);
+  hit(punch, 150);
+  assert.deepEqual(pulses, ["light"]);
+  engine.action("refill");
+  hit(layout(0).skill, 160);
+  assert.ok(engine.current().fighters[0].damage > 12, "连续命中多段");
+  assert.deepEqual(pulses, ["light", "light"]);
+  time += 2000;
+  page.toggle(tap({ opt: "shake" }));
+  engine.action("refill");
+  hit(finish, 160);
+  assert.equal(pulses.length, 2);
+  page.toggle(tap({ opt: "shake" }));
+  page.lobby();
+  wx.getStorageSync = key => key === "funboxInteractionPreferencesV1" ? { haptics: false } : undefined;
+  page.fight(tap({ mode: "practice" }));
+  await state.loading;
+  hit(punch, 150);
+  assert.equal(pulses.length, 2, "尊重全局操作震动设置");
+  page.lobby();
+  wx.getStorageSync = () => undefined;
+  page.moves(tap({ side: 0 }));
+  page.watch(tap({ preview: 2 }));
+  await state.loading;
+  for (let n = 0; n < 180; n++) engine.render(1 / 60);
+  assert.ok(engine.showing().hits > 1);
+  assert.equal(pulses.length, 2);
+});
+
 test("横屏实战首开失败后重试，暂停恢复和收回入口都保留本轮，退出释放画布", async t => {
   const { page, state } = mount(t);
   await page.onShow();

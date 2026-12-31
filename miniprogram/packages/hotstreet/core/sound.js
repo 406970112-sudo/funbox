@@ -12,7 +12,9 @@ const sfx=(()=>{
         if(typeof wx==='undefined'||!wx.createWebAudioContext)return
         ac=wx.createWebAudioContext()
         primed=false
-        if(rate!==ac.sampleRate){rate=ac.sampleRate||44100;job++;target=[];bank.clear();if(worker){worker.terminate();worker=null}}
+        stopWarm()
+        rate=ac.sampleRate||44100
+        bank.clear()
         volume=ac.createGain()
         volume.gain.value=.77
         bus=ac.createGain();bus.gain.value=.83;bus.connect(volume);volume.connect(ac.destination)
@@ -29,6 +31,8 @@ const sfx=(()=>{
   }
   function enable(value){
     on=!!value
+    if(on)unlock()
+    else stopWarm()
     if(!ac||!volume||ac.state==='closed')return
     const now=ac.currentTime
     volume.gain.cancelScheduledValues(now)
@@ -520,7 +524,45 @@ const sfx=(()=>{
   // world coordinates, animation indices, damage and other non-audible metadata.
   const bank=new Map()
   const capacity=152,ready=new Set()
-  let target=[],worker=null,job=0,rate=0
+  let warmTimer=null,rate=0
+  function stopWarm(){
+    if(warmTimer!==null)clearTimeout(warmTimer)
+    warmTimer=null
+  }
+  // Run one synthesis per timer while the selected fighters' images load.
+  // Anything still missing at the start of play uses the normal cold path.
+  function prewarm(ids,Duel){
+    stopWarm()
+    ready.clear()
+    if(!on||!ac||!bus||ac.state==='closed')return
+    const queue=[]
+    function plan(id,e){
+      const v=describe(e,id)
+      if(!bank.has(v.key)&&!ready.has(v.key))queue.push(v)
+      ready.add(v.key)
+    }
+    for(const slot of ['inside',0,3,'skill',1,2,4])for(const id of ids){
+      const special=slot==='skill'
+      if(special&&!Duel.starterCodes)continue
+      const m=special?Duel.starters[id]:Duel.normals[id][slot]
+      const move=special?Duel.starterCodes[id]:m?m.code:'inside'+id
+      const strikes=m?m.strikes:[{}]
+      const action={move,stroke:m?.stroke,special}
+      plan(id,{...action,type:'whiff',heavy:special||strikes[0].heavy})
+      strikes.forEach(({heavy},i)=>plan(id,{...action,type:'hit',heavy,count:strikes.length,last:i===strikes.length-1}))
+      if(slot===0||slot===3)plan(id,{...action,type:'block',heavy:strikes[0].heavy})
+    }
+    function next(){
+      warmTimer=null
+      if(!on||!ac||ac.state==='closed')return
+      const v=queue.shift()
+      try{
+        if(!bank.has(v.key))remember(v.key,render(v,rate))
+      }catch{return}
+      if(queue.length)warmTimer=setTimeout(next,1)
+    }
+    if(queue.length)warmTimer=setTimeout(next,1)
+  }
   function remember(key,samples){
     if(bank.has(key))return bank.get(key)
     const buffer=ac.createBuffer(1,samples.length,rate)
@@ -575,6 +617,6 @@ const sfx=(()=>{
   }
 
   function play(e,id){try{event(e,id)}catch(_){}}
-  function close(){try{on=false;bank.clear();ready.clear();if(ac)ac.close()}catch(_){} ac=null;bus=null;volume=null;live.clear();on=true}
-  return {unlock,play,close,enable(v){on=v;try{enable(v)}catch(_){}}}
+  function close(){stopWarm();try{on=false;bank.clear();ready.clear();if(ac)ac.close()}catch(_){} ac=null;bus=null;volume=null;live.clear();on=true}
+  return {unlock,prewarm,stopWarm,play,close,enable(v){try{enable(v)}catch(_){}}}
 })();module.exports=sfx;

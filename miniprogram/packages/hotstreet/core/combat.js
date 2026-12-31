@@ -1,4 +1,5 @@
 const strandClock=require('./inertia')
+const { getInteractionPreferences } = require('../../../utils/ui-motion')
 const {
   sheets,
   moreFrames,
@@ -5182,6 +5183,7 @@ const Duel = (() => {
   Duel.apexReason = apexReason;
   Duel.canApex = (p, q) => !apexReason(p, q);
   Duel.starters = starters;
+  Duel.starterCodes = technique.map(t => t.skill);
   Duel.canLink = canLink;
   Duel.superPreview = superPreview;
   Duel.variants = variants.map(k => sheet[k]);
@@ -5709,6 +5711,8 @@ let winTime = 0;
 let anim = 0;
 let muted = false;
 let shakeOn = true;
+let hapticsOn = true;
+let nextPulse = 0;
 let intro = 0;
 function grad(c, x, y, x2, y2, ...colors) {
   let g = c.createLinearGradient(x, y, x2, y2);
@@ -5757,6 +5761,7 @@ const leaves = Array.from({
   ph: random() * TAU
 }));
 function resetFX() {
+  nextPulse = 0;
   rushRays = null;
   cracks = [];
   airPuffs = [false, false];
@@ -6019,12 +6024,6 @@ function shadow(c, a, f) {
   s.addColorStop(.67, '#180c1185');
   s.addColorStop(1, '#10070a00');
   oval(c, 0, 0, 174, 174, s);
-  c.restore();
-  c.save();
-  c.translate(0, ground + 4);
-  c.scale(1, -.54);
-  c.translate(0, -ground);
-  sprite(c, a, .14 * u);
   c.restore();
 }
 function scene(dt) {
@@ -6894,7 +6893,7 @@ function strikePrint(c, e, t) {
   const a = clamp(t),
     v = 1 - a,
     k = ease(a),
-    bloom = .69 + .47 * ease(a * 3.7);
+    bloom = .92 + .24 * ease(a * 3.7);
   const s = (e.minor ? 41 : grasp ? 35 : fin ? 116 : cap ? 88 : weight ? 76 : e.special ? 56 : e.stroke === 0 ? 44 : 51) * bloom;
   const cream = '#fffcdd',
     light = colors[5],
@@ -6909,7 +6908,7 @@ function strikePrint(c, e, t) {
     glow.addColorStop(.17, light + 'bc');
     glow.addColorStop(.54, mid + '47');
     glow.addColorStop(1, mid + '00');
-    c.globalAlpha = (weight ? .64 : .49) * v * v;
+    c.globalAlpha = (weight ? .74 : .62) * v * v;
     oval(c, 0, 0, s, s, glow);
   }
   c.globalAlpha = clamp(v * 1.27);
@@ -9894,7 +9893,7 @@ function event(e) {
       ttl: e.special && id >= 2 && e.last ? .36 : hard ? .275 : .18,
       r: strength * 150
     });
-    const recoil = e.super && e.last ? ([2,6,8,14].includes(id) ? 14 : 11) : hard ? 7 : e.super ? 3 : 1.6
+    const recoil = e.super && e.last ? ([2,6,8,14].includes(id) ? 14 : 11) : hard ? 8 : e.special ? 5 : 3.6
     shake = max(shake, e.perfect ? 4 : block ? 1 : recoil);
     burst = max(burst, e.perfect ? .17 : block ? .01 : e.last && e.super ? shakeOn ? (id<2?.106:.155) : .05 : hard ? .10 : .016);
     smash = max(smash, hard ? 1.25 : e.special ? .67 : .3);
@@ -11087,7 +11086,6 @@ const inked = require('./inks');
 function drawOperaCel(c, a, img) {
   if(a.rig && img)return natural.paint(c,a,img)
   if(a.act && img)return acting.paint(c,a,img)
-  if(img&&img.boxes&&img.boxes[a.p])return c.drawImage(img.page,...img.boxes[a.p])
   const layout = inked[a.key];
   const fence = layout && layout.clip && layout.clip[a.p];
   if (fence) {
@@ -11105,19 +11103,18 @@ function drawOperaCel(c, a, img) {
 }
 // A match always owns the primary and connecting poses of both players.
 function preload(ids, stage) {
-  const list=['roster',arenas[stage],'post'+stage,'flint','glaze']
+  const list=['roster',arenas[stage]]
   for(const id of ids){
     if(id===4)list.push('surgeIce')
     if(id===12)list.push('surgeJet')
     list.push('recover16','vortex'+id,'impactSpiral'+id,'tailor'+id,'splice'+(id>>1))
     for(let i=0;i<16;i+=4)list.push('fitCel'+(i+(id>>2)))
   }
-  book.select(ids)
-  fixed=Array.from(new Set(list))
+  fixed=book.select(list,['post'+stage,'glaze','flint'])
   return fixed
 }
 function readyToDraw(){
-  for(let key of fixed)if(!book.use(key)){book.cache(key);return false}
+  for(let key of fixed)if(!assets[key]&&!book.skip(key)){book.cache(key);return false}
   return true
 }
 function fresh(m) {
@@ -11152,7 +11149,27 @@ function fresh(m) {
     sim.dummy = 'idle';
   }
 }
+// Read device settings outside the hit frame to avoid synchronous storage I/O.
+function feedback(enabled) {
+  const prefs = getInteractionPreferences();
+  shakeOn = enabled && prefs.motion === 'full';
+  hapticsOn = enabled && prefs.haptics;
+}
+function impactPulse(e) {
+  if (!hapticsOn || mode === 'demo' || reel || lab?.auto || course?.auto || spiral?.auto || rescue?.auto) return;
+  const side = online ? online.side : 0;
+  const parry = e.type === 'block' && e.perfect && e.target === side;
+  if (!parry && !(e.type === 'hit' && e.i === side && e.damage > 0)) return;
+  const now = Date.now();
+  if (now < nextPulse || typeof wx === 'undefined' || !wx.vibrateShort) return;
+  nextPulse = now + 100;
+  const type = e.super && e.last ? 'heavy' : parry || e.heavy ? 'medium' : 'light';
+  try {
+    wx.vibrateShort({ type, fail() {} });
+  } catch (_) { /* Haptics are optional on older devices. */ }
+}
 function onDuel(e) {
+  if (e.type === 'hit' || e.type === 'block') impactPulse(e);
   if (spiral) rotations.notice(spiral, e);
   if (rescue) defense.notice(rescue, e);
   if (logFree && !rescue && !spiral && !lab && !course && !reel) practiceLog.record(logFree, sim, e, hand(hero), skillTag[hero]);
@@ -11190,7 +11207,7 @@ function setupCanvas(canvas, safe, callback) {
         error
       });
     }
-  }, inked);
+  });
   assets = book.assets;
 
   pad = createPad({
@@ -11221,13 +11238,16 @@ async function launch(o) {
   activeMode = o.mode;
   showcase = !!o.featured;
   muted = !o.sound;
-  shakeOn = o.shake;
+  feedback(o.shake);
   relay = o.relay || null;
   records = [];
   best = [0, 0];
   tally = [0, 0];
   count = relay ? relay.round : 1;
-  if (!muted) audio.unlock();
+  if (!muted) {
+    audio.unlock();
+    audio.prewarm([hero, rival], Duel);
+  }
   const keys = preload([hero, rival], sky, o.mode === 'jump');
   const b=book,split=100;
   const progress = n => {
@@ -11239,6 +11259,7 @@ async function launch(o) {
     if (!(n % 4) || n === keys.length) progress(split * n / keys.length);
   });
   if (b !== book) return;
+  audio.stopWarm();
 
   progress(100);
   if (b !== book) return;
@@ -11259,8 +11280,7 @@ async function launch(o) {
 }
 function options(o) {
   muted = !o.sound;
-  shakeOn = o.shake;
-  if (!muted) audio.unlock();
+  feedback(o.shake);
   audio.enable(!muted);
 }
 function action(key) {
@@ -11457,7 +11477,9 @@ function touch(type, contacts) {
 }
 function render(dt) {
   if (!ctx || !sim || locked || ending) return;
-  dt = clamp(dt, 0, .052);
+  // A slow display frame can cover up to ten 120 Hz steps. Keep the
+  // tighter cap for guided sequences and never replay a background gap.
+  dt = clamp(dt, 0, lab || rescue || spiral || course || reel ? .052 : 10 / 120);
   if (reel && reel.freeze) dt = 0;
   if (lab) dt *= vaultRate(lab);
   if (rescue && rescue.slow || spiral && spiral.slow || course && course.slow || reel && reel.slow) dt *= .53;
@@ -11470,6 +11492,7 @@ function render(dt) {
     if(clean)action('clean');
   }
   if (!blocked) {
+    if (!reel && mode !== 'demo' && !sim.over) pad.settle(sim.fighters[online ? online.side : 0]);
     updateFx(dt);
     clocked += dt;
     flashTime = max(0, flashTime - dt);

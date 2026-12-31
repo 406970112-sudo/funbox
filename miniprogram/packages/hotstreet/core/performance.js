@@ -449,9 +449,9 @@ function sample(f,registered,sim,ground,Duel){
  return out
 }
 function paint(c,a,im){
- const act=a.act,layer=ink[a.key],b=layer.box[a.p],r=im.boxes?im.boxes[a.p]:b,source=im.page||im
+ const act=a.act,layer=ink[a.key],b=layer.box[a.p]
  const fence=layer.clip?.[a.p],stepX=b[6]/b[2],stepY=b[7]/b[3]
- function draw(){c.drawImage(source,...r)}
+ function draw(){c.drawImage(im,...b)}
  if(act.angle){
    const px=act.fall?0:(inkFeet[a.id]?.[a.p]?.[1]||0),py=act.fall?-b[7]*.48:0
    c.translate(px,py);c.rotate(act.angle);c.translate(-px,-py)

@@ -97,6 +97,14 @@ function geometry() {
     cap: Math.max(3, cap.top || 4),
   }
 }
+function sizeStage(canvas, ctx, scale) {
+  canvas.width = 1280 * scale
+  canvas.height = 600 * scale
+  if (ctx.setTransform) ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  else ctx.scale(scale, scale)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = scale > 1 ? 'high' : 'medium'
+}
 Page(
   withTemplate('game.hotstreet', {
     ...friendControls(engine, list, laurels),
@@ -649,11 +657,7 @@ Page(
                 // Size the raster to physical pixels while retaining 1280 x 600 input units.
                 const native = wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 2
                 const scale = Math.min(1.5, Math.max(1, Math.ceil((data.width * (native || 2)) / 320) / 4))
-                canvas.width = 1280 * scale
-                canvas.height = 600 * scale
-                this.ctx.scale(scale, scale)
-                this.ctx.imageSmoothingEnabled = true
-                this.ctx.imageSmoothingQuality = 'high'
+                sizeStage(canvas, this.ctx, scale)
                 const safe = (Math.max(this.data.left, this.data.right) / Math.max(1, data.width)) * 1280
                 engine.setupCanvas(canvas, safe, (msg) => {
                   if (token !== this.token) return
@@ -798,6 +802,7 @@ Page(
       this.stop()
       const canvas = this.canvas
       if (!canvas || this.away || this.data.sheet || this.data.netWait) return
+      let slowFrames = 0
       const frame = (time) => {
         this.raf = null
         if (canvas !== this.canvas || this.data.sheet || this.away || this.data.failure) return
@@ -805,6 +810,12 @@ Page(
           dt = this.last ? Math.max(0, (t - this.last) / 1000) : 1 / 60
         this.last = t
         try {
+          // Shed fill cost once per fight on sustained drops below 40 FPS.
+          // Input and simulation always use 1280 x 600 stage coordinates.
+          if (canvas.width > 1280) {
+            slowFrames = dt > .025 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+            if (slowFrames >= 12) sizeStage(canvas, this.ctx, 1)
+          }
           engine.render(dt)
           if (canvas !== this.canvas || !this.rect) return
           const { width, height } = this.rect
@@ -836,6 +847,11 @@ Page(
         y: 600 * ((t.clientY != null ? t.clientY - (r.top || 0) : t.y) / r.height),
       }))
       const type = e.type.replace('touch', '')
+      if (type === 'cancel' && !input.length) {
+        this.mask.clear()
+        engine.touch(type, [])
+        return
+      }
       const rest = []
       for (const point of input) {
         if (type === 'start') {

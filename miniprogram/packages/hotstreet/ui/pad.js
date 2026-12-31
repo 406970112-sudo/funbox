@@ -29,6 +29,8 @@ function createPad(options) {
     if(moving) press('stickCancel')
   }
   function button(x,y,extend) {
+    // The enlarged evade target overlaps the visible right rim of the stick.
+    if(extend&&dist(pos.stick,x,y)<=pos.stick.r)return ''
     let pick='', d=Infinity
     for(const k of KEYS){
       const p=pos[k], h=dist(p,x,y)-p.r
@@ -38,7 +40,7 @@ function createPad(options) {
   }
   function sync() {
     const next=Object.assign({},stick), t=now()
-    for(const touch of contacts.values()) if(touch.key) next[touch.key]=true
+    contacts.forEach(touch=>{if(touch.key)next[touch.key]=true})
     hold(next)
     if(next.up||next.down||KEYS.some(k=>next[k])) lastTap=null
     else {
@@ -60,7 +62,10 @@ function createPad(options) {
     function sample(dx,dy) {
       const lift=!stick.left&&!stick.right&&!stick.down&&Math.abs(dx)*2<-dy
       const upGate=lift?(stick.up?12:18):(stick.up?17:26)
-      const next={left:dx<-(stick.left?10:17),right:dx>(stick.right?10:17),
+      // Respond to shorter horizontal taps without widening the diagonal
+      // sector when the player aims straight up or down.
+      const sideGate=Math.abs(dy)<=10?13:17
+      const next={left:dx<-(stick.left?10:sideGate),right:dx>(stick.right?10:sideGate),
         up:dy<-upGate,down:dy>(stick.down?15:23)}
       if(!DIR.some(k=>!!stick[k]!==next[k]))return
       const home=(stick.left||stick.right)&&!next.left&&!next.right&&!next.up&&!next.down
@@ -70,7 +75,9 @@ function createPad(options) {
     // A fast quarter circle sometimes skips its diagonal in the touch stream.
     if(stick.down&&!stick.left&&!stick.right&&Math.abs(x)>17&&Math.abs(y)<=15){
       const mx=(tip.x+x)/2,my=(tip.y+y)/2
-      if(Math.abs(mx)>17&&my>15)sample(mx,my)
+      // A tight arc can stay inside the normal tilt thresholds at its
+      // midpoint. Only bridge a corner if it clears the centre dead zone.
+      if(Math.abs(mx)>=13&&my>=13)sample(x,tip.y)
     }
     sample(x,y);tip={x,y}
     const a=lastTap, t=now()
@@ -114,7 +121,9 @@ function createPad(options) {
     }
     if(!k||k===old||k==='burst'||k==='evade'){a.pending=null;return}
     const r=pos[k].r, d=dist(pos[k],x,y)/r
-    if(d>(k==='guard'?1:.8)){a.pending=null;return}
+    // Crossing a button needs a deeper slide than releasing on its face.
+    // Keep the stricter threshold on super to protect the full meter.
+    if(d>.8&&k!=='guard'&&(!end||k==='super')){a.pending=null;return}
     // A deliberate diagonal into the skill centre has a different bearing
     // from a horizontal swipe through the button on the way to guard.
     const aimed=old==='kick'&&k==='skill'&&d<=.28&&(!w||x<=pos.skill.x+r*.075)&&
@@ -130,8 +139,9 @@ function createPad(options) {
     change(a,k,f)
   }
   function settle(f) {
+    if(!contacts.size)return
     const t=now()
-    for(const a of contacts.values())if(a.pending&&t>=a.pending.at)change(a,a.pending.key,f)
+    contacts.forEach(a=>{if(a.pending&&t>=a.pending.at)change(a,a.pending.key,f)})
   }
   function start(p,f) {
     if(contacts.has(p.id))return
@@ -148,7 +158,7 @@ function createPad(options) {
   function finish(a,f,cancel) {
     if(owner===a.id){
       let previous=null
-      for(const b of contacts.values())if(b!==a&&b.serial)previous=b
+      contacts.forEach(b=>{if(b!==a&&b.serial)previous=b})
       if(!cancel&&!previous&&!down.evade&&f&&f.canEvade&&!f.canBreak&&!f.y&&!stick.up&&!stick.down&&
           dist(pos.evade,a.x,a.y)<pos.evade.r*.44){
         lastTap=null;fire('evade',f,false)
@@ -158,7 +168,7 @@ function createPad(options) {
         owner=previous.id;lastTap=null;stickMove(previous,previous.x,previous.y);return
       }
       if(cancel){
-        for(const b of contacts.values())if(b.serial)contacts.delete(b.id)
+        contacts.forEach(b=>{if(b.serial)contacts.delete(b.id)})
         lastTap=null
       }
       stick={};sync()
@@ -177,13 +187,20 @@ function createPad(options) {
       changes.slice().sort((a,b)=>order(a)-order(b)).forEach(p=>start(p,f))
       return
     }
+    // A simultaneous turn can cancel a newly queued slide if the button
+    // arrives first. Resolve the direction before the action on both peers.
+    if(type==='move'&&owner!==null&&changes.length>1&&changes[0].id!==owner)
+      changes=changes.slice().sort((a,b)=>Number(b.id===owner)-Number(a.id===owner))
     for(const p of changes){
       const a=contacts.get(p.id)
       if(!a)continue
-      if(type!=='cancel'&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
-        a.x=p.x;a.y=p.y
-        if(owner===a.id)stickMove(a,p.x,p.y)
-        else if(a.key)slide(a,p.x,p.y,f,type==='end')
+      if(type!=='cancel'){
+        if(Number.isFinite(p.x)&&Number.isFinite(p.y)){
+          a.x=p.x;a.y=p.y
+          if(owner===a.id)stickMove(a,p.x,p.y)
+        }
+        // A touchend with only an identifier still has a last known position.
+        if(a.key)slide(a,a.x,a.y,f,type==='end')
       }
       if(type==='end'||type==='cancel')finish(a,f,type==='cancel')
     }
@@ -193,12 +210,11 @@ function createPad(options) {
     const margin=clamp(Number(info.safe)||0,0,82)
     if(margin!==safe){safe=margin;pos=layout(safe)}
     D=info.Duel||D
-    settle(f)
     for(const k of KEYS)waitFor[k]=false
-    for(const a of contacts.values())if(a.pending)waitFor[a.pending.key]=true
+    contacts.forEach(a=>{if(a.pending)waitFor[a.pending.key]=true})
     paint(ctx,pos,tip,down,flashes,waitFor,now(),f,q,info,D)
   }
-  return {touch,draw,clear}
+  return {touch,settle,draw,clear}
 }
 
 function paint(c,pos,tip,down,flashes,wait,t,f,q,info,D) {
