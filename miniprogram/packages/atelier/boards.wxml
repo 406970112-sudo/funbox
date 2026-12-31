@@ -1,0 +1,33 @@
+<import src="/templates/xiangqi-board.wxml" />
+<import src="/templates/junqi-board.wxml" />
+<view class="sample {{motion?'':'motion-reduced'}} {{focus.id}} {{flip?'moved':''}}" catchtap="sampleSurface">
+  <block wx:if="{{focus.key==='sichuan'}}">
+    <atelier-art data-step="{{step}}" bind:error="previewFailed" class="land-cover" kind="game" code="{{focus.id}}" mode="live" step="{{step}}" motion="{{motion}}" />
+    <view class="rack">
+      <view wx:for="{{board.tiles}}" wx:key="index" class="rack-tile">
+        <fb-asset class="land-cover" src="{{focus.id==='skin-sichuan-ice'?'sichuan/rack1.png':'sichuan/rack0.png'}}" mode="scaleToFill" />
+        <fb-asset class="rack-face" src="sichuan/rack-ink.png" mode="scaleToFill" style="left:-{{item.x*100}}%;top:-{{item.y*100}}%" />
+      </view>
+    </view>
+    <view class="sample-mark" wx:if="{{flip}}">{{focus.id==='skin-sichuan-ice'?'七对 · 胡':'胡'}}</view>
+  </block>
+  <block wx:elif="{{focus.key==='junqi'}}">
+    <template is="junqi-board" data="{{area:board.area,cells:board.cells,phase:'playing',variant:focus.id==='skin-junqi-scan'?'flip':'open',skin:focus.id,lastTo:board.last,animTo:board.last,effect:board.effect,slideStyle:board.slide}}" />
+    <view wx:if="{{focus.id==='skin-junqi-scan'}}" class="radar"></view>
+  </block>
+  <view wx:elif="{{focus.key==='xiangqi'}}" class="chess-frame xq-art {{focus.id}}">
+    <template is="xiangqi-board" data="{{cells:board.cells,selected:-1,inlaid:true,landing:motion,slideTo:board.last,flash:flip?'将军':''}}" />
+  </view>
+  <view wx:else class="gomoku-board">
+    <fb-asset class="board-surface" src="atelier/playroom-surfaces.png" mode="scaleToFill" />
+    <block wx:for="{{board.axis}}" wx:key="*this">
+      <view class="rank" style="top:{{item}}%"></view>
+      <view class="file" style="left:{{item}}%"></view>
+    </block>
+    <view wx:for="{{board.stones}}" wx:key="id" class="stone {{item.side}}" style="left:{{item.x}}%;top:{{item.y}}%"></view>
+    <view wx:if="{{flip}}" class="strike"></view>
+    <block wx:if="{{flip&&motion&&focus.id==='skin-gomoku-bloom'}}">
+      <view wx:for="{{[11,29,35,46,59,68,72,83,87]}}" wx:key="*this" class="petal" style="left:{{item}}%;animation-delay:{{item%7*69}}ms;animation-duration:{{1170+item%4*190}}ms"></view>
+    </block>
+  </view>
+</view>

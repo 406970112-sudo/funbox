@@ -101,9 +101,10 @@
           <view wx:if="{{step}}">上手 {{step % 2 ? '黑棋' : '白棋'}} {{cells[last].label}}</view>
           <view wx:else>黑棋先行</view>
         </view>
-        <movable-area class="viewport {{zoom ? panEdges : ''}}" style="width:{{area.width}}px;height:{{area.height}}px;">
+        <movable-area class="viewport {{zoom ? panEdges : ''}} {{atelierSkin === 'skin-gomoku' || atelierSkin === 'skin-gomoku-bloom' ? 'gm-art ' + atelierSkin : ''}}" style="width:{{area.width}}px;height:{{area.height}}px;">
           <movable-view class="board" style="width:{{area.board}}px;height:{{area.board}}px;" direction="{{zoom ? 'all' : 'none'}}" x="{{x}}" y="{{y}}" animation="{{false}}" inertia="{{zoom}}" out-of-bounds="{{false}}" bindchange="onPan" bindtouchstart="touchStart" bindtouchmove="touchMove" bindtouchcancel="cancelTouch">
-            <fb-asset class="maple" src="gomoku/maple.jpg" mode="aspectFill" fallback="" />
+            <fb-asset wx:if="{{atelierSkin === 'skin-gomoku' || atelierSkin === 'skin-gomoku-bloom'}}" class="gm-inlay" src="atelier/playroom-surfaces.png" mode="scaleToFill" fallback="" aria-hidden="true" />
+            <fb-asset wx:else class="maple" src="gomoku/maple.jpg" mode="aspectFill" fallback="" />
             <view class="board-grid" style="inset:{{area.inset}}px;">
               <block wx:if="{{showCoords}}">
                 <block wx:for="{{axis}}" wx:key="*this">
@@ -122,6 +123,9 @@
                   <view wx:if="{{stones[index]}}" class="stone {{stones[index].color}} {{last === index && phase === 'playing' ? 'last' : ''}}">
                     <text wx:if="{{order}}" style="font-size:{{area.board * 0.022}}px">{{stones[index].order}}</text>
                     <view wx:elif="{{last === index}}" class="red-dot"></view>
+                    <view wx:if="{{stones[index].winning && atelierSkin === 'skin-gomoku-bloom'}}" class="gm-blossom" style="animation-delay:{{stones[index].bloomDelay}}ms" aria-hidden="true">
+                      <view wx:for="{{[0,72,144,216,288]}}" wx:key="*this" class="gm-petal" style="transform:rotate({{item}}deg)"></view>
+                    </view>
                   </view>
                   <view wx:elif="{{index === pendingPoint}}" class="stone pending {{next}}"></view>
                   <view wx:elif="{{index === selected}}" class="pick"><view class="stone {{next}}"></view></view>

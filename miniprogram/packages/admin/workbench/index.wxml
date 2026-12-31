@@ -63,6 +63,7 @@
                 data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap"
                 aria-label="{{item.title}}{{item.id === 'features' ? '，' + versionLabel : ''}}{{region.showBadges && item.badge ? '，' + item.badge : ''}}{{region.showDescriptions ? '，' + item.description : ''}}">
                 <fb-asset wx:if="{{item.id === 'props'}}" class="workbench-icon workbench-props" src="table-props/admin-icon.png" mode="aspectFit">互</fb-asset>
+                <fb-asset wx:elif="{{item.id === 'atelier'}}" class="workbench-icon" src="points/coin.png" mode="aspectFit">积</fb-asset>
                 <fb-asset wx:elif="{{item.id === 'themes'}}" class="workbench-icon workbench-bags" src="points/bags.png" mode="aspectFit">主</fb-asset>
                 <fb-asset wx:elif="{{item.id === 'xpay'}}" class="workbench-icon workbench-wechat" src="icons/wechat.png" mode="aspectFit">微</fb-asset>
                 <fb-asset wx:else class="workbench-icon" src="workbench/{{item.id}}.png" mode="aspectFit">{{item.title[0]}}</fb-asset>

@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
+	"my-first-expo-app/backend/internal/atelier"
 	"my-first-expo-app/backend/internal/pointtasks"
 	"my-first-expo-app/backend/internal/roles"
 )
@@ -23,16 +25,17 @@ const pointsSchema = `
 CREATE TABLE IF NOT EXISTS mini_points (
  id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  day TEXT, theme TEXT, delta INTEGER NOT NULL, created INTEGER NOT NULL,
- match_id TEXT, game TEXT,
+ match_id TEXT, game TEXT, atelier_order INTEGER UNIQUE REFERENCES atelier_orders(seq),
  UNIQUE(user_id,day), UNIQUE(user_id,theme), UNIQUE(user_id,match_id),
- CHECK ((match_id IS NULL AND game IS NULL AND (
+ CHECK ((atelier_order IS NULL AND match_id IS NULL AND game IS NULL AND (
         (day IS NOT NULL AND theme IS NULL AND delta IN (10,20,30,60)) OR
         (day IS NULL AND theme IS NOT NULL AND typeof(delta)='integer' AND delta BETWEEN -100000 AND -1))) OR
-        (day IS NULL AND theme IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem','sichuan','sangong','joker')))
+        (day IS NULL AND theme IS NULL AND match_id IS NULL AND game IS NULL AND atelier_order IS NOT NULL AND typeof(delta)='integer' AND delta BETWEEN -100000 AND -1) OR
+        (day IS NULL AND theme IS NULL AND atelier_order IS NULL AND match_id IS NOT NULL AND game IS NOT NULL AND game IN ('three-card','holdem','sichuan','sangong','joker')))
 );
 CREATE INDEX IF NOT EXISTS mini_points_latest ON mini_points(user_id,id);
 `
-const rewardSchema = taskSchema + adSchema + shareSchema + pointsSchema + pointsBatchSchema + themeCatalogSchema + `
+const rewardSchema = atelier.Schema + taskSchema + adSchema + shareSchema + pointsSchema + pointsBatchSchema + themeCatalogSchema + `
 CREATE TABLE IF NOT EXISTS mini_match_holds (
  user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  match_id TEXT NOT NULL, member_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount>=10),
@@ -107,19 +110,28 @@ func migratePointsLedger(db *sql.DB) error {
 			return err
 		}
 	}
-	// Rebuild the CHECK once for new games and configurable theme prices.
+	// Preserve point IDs while extending the debit constraint to atelier orders.
 	var currentSchema bool
 	if err = tx.QueryRow(`SELECT instr(sql, 'sichuan')>0 AND instr(sql, 'sangong')>0 AND instr(sql, 'joker')>0
-        AND instr(sql, 'delta BETWEEN -100000 AND -1')>0
+        AND instr(sql, 'theme IS NOT NULL AND typeof(delta)=''integer'' AND delta BETWEEN -100000 AND -1')>0 AND instr(sql, 'atelier_order')>0
         FROM sqlite_master WHERE type='table' AND name='mini_points'`).Scan(&currentSchema); err != nil {
 		return err
 	}
 	if !currentSchema {
+		// Some databases have the new source already but older constraints.
+		var hasOrders bool
+		if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('mini_points') WHERE name='atelier_order')").Scan(&hasOrders); err != nil {
+			return err
+		}
+		oldOrder := "NULL"
+		if hasOrders {
+			oldOrder = "atelier_order"
+		}
 		if _, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
             ALTER TABLE mini_points RENAME TO mini_points_previous;
             DROP INDEX IF EXISTS mini_points_latest;` + pointsSchema + `
-            INSERT INTO mini_points(id,user_id,day,theme,delta,created,match_id,game)
-            SELECT id,user_id,day,theme,delta,created,match_id,game FROM mini_points_previous;
+            INSERT INTO mini_points(id,user_id,day,theme,delta,created,match_id,game,atelier_order)
+            SELECT id,user_id,day,theme,delta,created,match_id,game,` + oldOrder + ` FROM mini_points_previous;
             DROP TABLE mini_points_previous;`); err != nil {
 			return err
 		}
@@ -131,8 +143,10 @@ func migratePointsLedger(db *sql.DB) error {
 	// even when sign, redemption, adjustment and rewards share a timestamp.
 	_, err = tx.Exec(`DROP VIEW IF EXISTS mini_points_ledger;
 		CREATE VIEW mini_points_ledger AS
-		SELECT user_id, day, theme, delta, created, id AS point_id, 0 AS topup_id,
-			0 AS guide_order, 0 AS task_id, '' AS task, CASE WHEN match_id IS NOT NULL THEN 'match-'||game ELSE '' END AS source, '' AS prop_id, '' AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id, 0 AS share_tx_id FROM mini_points
+		SELECT p.user_id, p.day, p.theme, p.delta, p.created, p.id AS point_id, 0 AS topup_id,
+			0 AS guide_order, 0 AS task_id, '' AS task, CASE WHEN p.atelier_order IS NOT NULL THEN 'atelier' WHEN p.match_id IS NOT NULL THEN 'match-'||p.game ELSE '' END AS source,
+        COALESCE(o.item,'') AS prop_id, COALESCE(o.label,'') AS prop_kind, 0 AS prop_tx_id, 0 AS ad_tx_id, 0 AS share_tx_id
+        FROM mini_points p LEFT JOIN atelier_orders o ON o.seq=p.atelier_order
 		UNION ALL
 		SELECT user_id, NULL, NULL, direction*amount, created, after_point_id, id, 0, 0, '', 'admin','','',0,0,0 FROM mini_points_topups
 		UNION ALL
@@ -268,6 +282,9 @@ func (s *Store) WalletForRole(ctx context.Context, uid string, role roles.Role, 
 			return w, err
 		}
 		e.TaskLabel = taskLabel(task)
+		if e.Source == "atelier" {
+			e.TaskLabel = e.PropKind
+		}
 		e.Time = time.Unix(ts, 0).In(beijing).Format("2006-01-02 15:04")
 		w.History = append(w.History, e)
 	}
@@ -341,4 +358,59 @@ func (s *Store) RedeemTheme(ctx context.Context, uid, id string, expected *int, 
 		return err
 	}
 	return tx.Commit()
+}
+
+// Atelier shares this wallet connection. A purchase and its eligibility check
+// must use the same snapshot as the corresponding points debit.
+func (s *Store) Atelier() *atelier.Store { return atelier.New(s.db, checkAtelier) }
+
+func checkAtelier(ctx context.Context, tx *sql.Tx, uid, id, placement string) (string, error) {
+	if id == atelier.Stats {
+		if err := checkPointsOperator(ctx, tx, uid); err != nil {
+			return "", err
+		}
+	}
+	f, err := getFeature(ctx, tx, id)
+	if err != nil {
+		return "", err
+	}
+	if f.Maintenance {
+		return "", atelier.ErrMaintenance
+	}
+	if !f.Enabled || len(f.VisiblePlacements) == 0 {
+		return "", atelier.ErrRestricted
+	}
+	if placement == "" {
+		// Prefer the existing discovery routes. Fall back to another active
+		// link when an operator has disabled just one of the entry positions.
+		placement = f.VisiblePlacements[0]
+		for _, preferred := range []string{"discover", "home", "profile", "recent"} {
+			if slices.Contains(f.VisiblePlacements, preferred) {
+				placement = preferred
+				break
+			}
+		}
+	}
+	if !slices.Contains(f.Placements, placement) || !slices.Contains(f.VisiblePlacements, placement) {
+		return "", atelier.ErrRestricted
+	}
+	var role roles.Role
+	if err = tx.QueryRowContext(ctx, "SELECT role FROM users WHERE id=?", uid).Scan(&role); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", atelier.ErrRestricted
+		}
+		return "", err
+	}
+	if !f.Allows(role) {
+		return "", atelier.ErrRestricted
+	}
+	return placement, nil
+}
+
+func (s *Store) AtelierReport(ctx context.Context, uid string, days int, now time.Time) (atelier.Report, error) {
+	names := make(map[string]string, len(propSeeds))
+	for _, p := range propSeeds {
+		names[p.ID] = p.Name
+	}
+	return s.Atelier().Report(ctx, uid, days, names, now)
 }

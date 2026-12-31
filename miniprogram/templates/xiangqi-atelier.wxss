@@ -1,0 +1,80 @@
+/* Keep interactive marks above the patina. The same trace geometry is used
+   for a flipped view, a replay, and a board with coordinates enabled. */
+.skin-xiangqi {
+  --xq-lines:#416451; --xq-band:#a9986a; --xq-letter:#254939;
+  --xq-travel:#a0551f; --xq-glint:#c87928;
+}
+.skin-xiangqi-seal {
+  --xq-lines:#c9975b; --xq-band:#eebb65; --xq-letter:#ffdb94;
+  --xq-travel:#ffe38d; --xq-glint:#ffb52f;
+}
+.xq-art .xq-board { background:linear-gradient(120deg,#c5d8bf,#e3efd8 50%,#bdd5ba); box-shadow:0 2px #8b704b,0 4px 9px #27332642; }
+.skin-xiangqi-seal .xq-board { --mark:#67d6ff; background:linear-gradient(120deg,#352420,#170e0b 64%,#301d17); box-shadow:0 2px #82532b,0 4px 9px #22120859; }
+.xq-art .xq-inlay { position:absolute; top:-100.5%; left:-.5%; width:201%; height:201%; pointer-events:none; }
+.skin-xiangqi-seal .xq-inlay { left:-100.5%; }
+.xq-art .xq-board::after { border-color:var(--xq-band); box-shadow:0 0 0 1px #ffffcc63,inset 0 0 .45em #8f68264d; }
+.skin-xiangqi-seal .xq-board::after { box-shadow:0 0 0 1px #8a5429,inset 0 0 .35em #c980283d; }
+.xiangqi .match .xq-art .xq-rank,.xiangqi .match .xq-art .xq-file,
+.xq-art .xq-grid,.xq-art .xq-post { color:var(--xq-lines); }
+.xiangqi .match .xq-art .xq-river,.xq-art .xq-label { color:var(--xq-letter); }
+.xq-art .xq-label { font-weight:700; }
+.xq-art .xq-river { text-shadow:0 1px #fff7d8; }
+.skin-xiangqi-seal .xq-river,.skin-xiangqi-seal .xq-label { text-shadow:0 1px 2px #150e08; }
+.xq-art .xq-river::before {
+  content:""; position:absolute; height:.36em; width:.36em; left:50%; top:50%;
+  transform:translate(-50%,-50%) rotate(45deg); border:1px solid var(--xq-band); box-shadow:inset 0 0 0 1px #f4e6ad77;
+}
+.xq-art .xq-disk {
+  color:#193830; background:radial-gradient(ellipse at 31% 13%,#fffff0 2%,transparent 50%),
+    radial-gradient(circle at 50% 47%,#fff6d8 41%,#ecd6a6 62%,#fff5c2 63%,#cb9e5c 67%,#76451e 72%);
+  box-shadow:0 1px #8c5734,0 2px 2px #23362477,inset 0 0 0 .8px #785532;
+}
+.xq-art .xq-red { color:#b32417; }
+.xq-art .xq-disk::before { border-color:currentColor; box-shadow:inset 0 1px 1px #80613587,0 1px #fff0bd; }
+.xq-art .xq-disk text { text-shadow:0 1px #ffffd5,0 -1px #703d143a; }
+.skin-xiangqi-seal .xq-disk {
+  color:#ffe19b;
+  background:radial-gradient(circle at 46% 30%,#493b38,#241b1c 50%,#100b0a 64%,#f0be67 66%,#805327 72%);
+  box-shadow:0 1.5px #865427,0 2px 3px #120603ce,inset 0 0 0 1px #edc879;
+}
+.skin-xiangqi-seal .xq-red {
+  color:#fff0bb;
+  background:radial-gradient(circle at 40% 24%,#da5736,#b52c1c 46%,#7c110b 63%,#ffd98c 66%,#805327 72%);
+}
+.skin-xiangqi-seal .xq-disk::before { border-color:#ffdd89c4; box-shadow:inset 0 1px 2px #3e120ecc,0 1px #ffbe5b85; }
+.skin-xiangqi-seal .xq-disk text { text-shadow:0 1px 1px #220b06,0 -1px #f5ba6c66; }
+.xq-art .xq-target .xq-disk,.xq-art .xq-hint .xq-disk { box-shadow:0 0 0 2px #e84024,0 0 0 3px #ffffffbc; }
+.xiangqi .match .skin-xiangqi-seal .xq-last .xq-corners { color:#7bdeff; filter:drop-shadow(0 0 1px #022132); }
+.xq-art .xq-trace:not(.xq-guide) { color:var(--xq-travel); filter:drop-shadow(0 0 1px #542e199c); }
+.skin-xiangqi-seal .xq-guide { color:#63d7ff; filter:drop-shadow(0 0 1px #062d51); }
+.xq-sweep {
+  position:absolute; top:-.075em; height:.15em; width:100%; pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--xq-glint) 65%,#fff6c8);
+  transform-origin:left center; box-shadow:0 0 .15em var(--xq-glint); animation:xq-glide-light .55s ease-out both;
+}
+.xq-ripple {
+  position:absolute; inset:4%; border-radius:50%; border:1px solid #fff7be;
+  box-shadow:0 0 .14em var(--xq-glint),inset 0 0 .08em var(--xq-glint); pointer-events:none;
+  animation:xq-afterlight .47s .15s ease-out both;
+}
+.skin-xiangqi-seal .xq-flash {
+  padding:0 8px; border-radius:5px; border:2px solid #98220e; color:#fff1cd;
+  background:linear-gradient(137deg,#ce4227,#941b0b); font-family:STKaiti,KaiTi,serif;
+  box-shadow:inset 0 0 0 1px #ffdda1,0 2px 4px #250a0557; letter-spacing:.16em;
+}
+.skin-xiangqi-seal .xq-badge { display:none; }
+.skin-xiangqi .xq-badge { background:#305545; }
+@keyframes xq-glide-light {
+  from { transform:scaleX(0); opacity:.75; }
+  34% { transform:scaleX(1); opacity:1; }
+  to { opacity:0; }
+}
+@keyframes xq-afterlight {
+  from { transform:scale(.94); opacity:0; }
+  26% { opacity:1; }
+  to { transform:scale(1.45); opacity:0; }
+}
+.motion-reduced .xq-sweep,.motion-reduced .xq-ripple { display:none; }
+@media (prefers-reduced-motion:reduce) {
+  .xq-sweep,.xq-ripple { display:none; }
+}

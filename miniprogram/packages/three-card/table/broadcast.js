@@ -37,6 +37,16 @@ const actions = {
   pot: ["赢得底池", 1870],
 };
 
+function potPayouts(hand) {
+  return hand.winners.map(seat => {
+    // 按实际分池份额扣除个人投入，喜钱由后续事件单独播报。
+    const { name, share, paid } = hand.players[seat];
+    const gain = share - paid;
+    const text = gain === 0 ? "持平" : (gain > 0 ? "净赢 " : "净输 ") + Math.abs(gain) + " 分";
+    return { seat, name, text };
+  });
+}
+
 function announcements(hand, events, start, celebrate = true) {
   const list = [];
   for (let index = start; index < events.length; index++) {
@@ -85,6 +95,7 @@ function announcements(hand, events, start, celebrate = true) {
       duel,
       animated: !!flare || paid || duel || foldSeat >= 0 || ["deal", "pot"].includes(kind),
       name: kind === "pot" ? hand.result.winner : player.name,
+      ...(kind === "pot" ? { payouts: potPayouts(hand) } : {}),
       targetName: opponent ? opponent.name : "",
       value: amount ? (kind === "bonus" ? "+" : "") + amount + " 分" : "",
       bonus: event.bonus || "",

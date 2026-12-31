@@ -7,6 +7,7 @@
       <view class="sea-glint star-a">✦</view><view class="sea-glint star-b">✦</view>
       <view class="sea-glint star-c">✦</view><view class="sea-glint star-d">✦</view>
       <view class="sea-bubble b1"/><view class="sea-bubble b2"/><view class="sea-bubble b3"/><view class="sea-bubble b4"/>
+      <template wx:if="{{skin === 'skin-joker' || skin === 'skin-joker-ace'}}" is="jk-theatre" data="{{skin}}"/>
       <view class="tour-shimmer"/><view class="tour-shimmer tour-second"/>
     </view>
     <view class="tour-row tour-h"/><view class="tour-row tour-v"/>
@@ -22,4 +23,16 @@
     </view>
     <view class="foil-seal"/><view class="foil-seal foil-base"/>
   </view>
+</template>
+<!-- The lower two quadrants contain only the stage. Keep all score labels and controls native. -->
+<template name="jk-theatre">
+  <view class="jk-atmosphere" aria-hidden="true">
+    <fb-asset src="atelier/playroom-velocity.png" class="jk-scene-print" mode="scaleToFill" fallback=""/>
+    <view class="jk-beam"/><view class="jk-beam jk-west"/>
+    <view class="jk-glimmer" wx:for="{{[9,13,17,83,88,91]}}" wx:key="*this"
+      style="left:{{item}}%;top:{{55+index%3*5}}%;animation-delay:{{-index*.47}}s"/>
+  </view>
+</template>
+<template name="jk-engraving">
+  <fb-asset class="jk-tarot" src="atelier/playroom-wizard.png" mode="scaleToFill" fallback=""/>
 </template>

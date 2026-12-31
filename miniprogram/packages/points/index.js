@@ -86,6 +86,13 @@ Page(withTemplate("account.points", {
   },
   onShow() {
     this.visit = {};
+    this.stopAtelier?.();
+    if (!this.data.themePreview && getAccessToken() && ["center", "store", "owned"].includes(this.data.view)) {
+      const { watchFeatureEntries } = require("../../utils/feature-entries");
+      this.stopAtelier = watchFeatureEntries("points", entries => {
+        this.setData({ atelierEntry: entries.pointsAtelier, extrasEntry: entries.pointsExtras });
+      }, { useConfirmed: true });
+    }
     wx.setNavigationBarTitle({ title: names[this.data.view] });
     const token = getAccessToken();
     if (this.data.themePreview && (!token || token !== this.draft?.token)) return this.expirePreview();
@@ -107,6 +114,8 @@ Page(withTemplate("account.points", {
     if (!this.data.busy) return this.reload();
   },
   onHide() {
+    this.stopAtelier?.();
+    this.stopAtelier = null;
     clearTimeout(this.adTimer);
     clearTimeout(this.previewTimer);
     if (this.data.previewSeconds) this.preview();
@@ -287,6 +296,13 @@ Page(withTemplate("account.points", {
         }
       }
     });
+  },
+  openAtelier({ currentTarget: { dataset: { view } } }) {
+    const { canOpenFeatureEntry } = require("../../utils/feature-entries");
+    if (!canOpenFeatureEntry(this.data.atelierEntry) || this.data.themePreview) return;
+    if (!["mall", "tools", "closet", "games"].includes(view)) return;
+    if (["games", "tools"].includes(view) && !canOpenFeatureEntry(this.data.extrasEntry)) return;
+    navigateTo(wx, { url: "/packages/atelier/index?from=points&view=" + view });
   },
   openStore() { if (!this.data.themePreview) open("store"); },
   openPropStore() {

@@ -21,6 +21,7 @@ const {
   linear,
   clayPainter,
 } = require('./paint-tools')
+const { skin, scene: sceneArt } = require('../../utils/atelier-skins')
 const { drawBug, drawClock, plush, drawPanda } = require('./paint-actors')
 const { drawPrize, drawWordmark } = require('./paint-title')
 const { blade, branch, stalk, vista, edge, playfield, lobbyStalk, flight } = require('./paint-forest')
@@ -108,10 +109,12 @@ function createLayers(canvas, c, native, unitY) {
   return { draw, release }
 }
 
-function navigation(c, layers, intro, unitY, title) {
+function navigation(c, layers, intro, unitY, title, scenic) {
   const inGame = intro > 0
   const h = inGame ? 142.74 : 120.9
-  const stops = inGame
+  const stops = scenic
+    ? [[0, '#e1f6ff'], [.32, 'rgba(225,246,255,.76)'], [1, 'rgba(225,246,255,0)']]
+    : inGame
     ? [
         [0, '#e1f6ff'],
         [0.52, '#daefff'],
@@ -222,7 +225,15 @@ function createPainter(canvas, engine, options = {}) {
       c.fillStyle = '#c5eeff'
       c.fillRect(0, 0, width, stageHeight)
     }
-    draw(vista, 0, 0, width, stageHeight, 0, 0, width, mix(680, stageHeight, k))
+    const coat = skin(canvas)
+    if (!sceneArt(c,coat,0,0,width,stageHeight,unitY)) draw(vista, 0, 0, width, stageHeight, 0, 0, width, mix(680, stageHeight, k))
+    if (coat?.index===3 && lively && landed) {
+      const u=elapsed/.33
+      for(let i=0;i<18;i++) {
+        const a=i*Math.PI/9, r=(28+24*(i%2))*Math.sqrt(u)
+        twinkle(c,center.x+r*Math.cos(a),center.y+r*Math.sin(a),4*(1-u),['#ffe994','#ff9069','#ffb7dc'][i%3])
+      }
+    }
     for (let i = 0; i < 13; i++) {
       const x = 23 + ((68.8 * i) % 370) + 5 * Math.sin(t * 1.6 + i),
         y = ((i * 131 + t * 9) % mix(427, 530, k)) + 115
@@ -275,7 +286,7 @@ function createPainter(canvas, engine, options = {}) {
       c.restore()
     }
     draw(edge, 0, 0, width, 290, 0, 16 * k)
-    draw(edge, 0, 290, width, 500, 0, 290 - 79 * (1 - k))
+    draw(edge, 0, 290, width, 500, 0, 290 - (coat?.img ? 0 : 79 * (1 - k)))
     if (k > 0.34) {
       c.save()
       logicSpace(c)
@@ -521,10 +532,23 @@ function createPainter(canvas, engine, options = {}) {
       ;[rig.handX, rig.handY] = latch(true)
       ;[rig.footX, rig.footY] = latch(false)
     }
-    plush(c, t, pose, 1 - k, extra, heading * power, air, rig)
+    if (coat?.actor && k<.06) coat.actor(c,0,8,310,t,heading<0,extra)
+    else {
+      // The original contact rig owns the hand and foot positions on the poles.
+      if (coat?.index===2) {
+        const wind=12*Math.sin(t*5)+34*air
+        c.save();c.scale(heading,1)
+        const cloth=c.createLinearGradient(0,0,-195,120)
+        cloth.addColorStop(0,'#ff7031');cloth.addColorStop(.57,'#b81713');cloth.addColorStop(1,'#fc4922')
+        c.beginPath();c.moveTo(23,12);c.quadraticCurveTo(-82,25,-189,74-wind)
+        c.quadraticCurveTo(-135,87-wind,-175,135-wind);c.bezierCurveTo(-98,105,-81,155,-20,86)
+        c.closePath();c.fillStyle=cloth;c.fill();c.strokeStyle='#ffbd49';c.lineWidth=5;c.stroke();c.restore()
+      }
+      plush(c, t, pose, 1 - k, extra, heading * power, air, rig)
+    }
     c.restore()
     c.restore()
-    navigation(c, layers, intro, unitY, options.title)
+    navigation(c, layers, intro, unitY, options.title, coat?.img)
     c.restore()
   }
   return { paint, destroy }

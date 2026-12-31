@@ -72,6 +72,19 @@ test("六格默认四款按次付费与两款免费，移除下架项并分开�
   assert.equal(page.data.propDot,null);
 });
 
+test("全部道具编辑保存后，在常用栏再次编辑并取消不会选回旧道具", async t=>{
+  const {c,calls}=mount(t,true);await c.refresh();expanded(c);
+  c.open(1);c.all();c.choose(event("seal"));
+  assert.equal(c.data.chosen.id,"seal");
+  c.edit();c.remove(event(0));c.finish(event("save"));
+  assert.equal(c.data.mode,"quick");
+  const saved=c.data.quick.map(p=>p.id);
+  c.edit();c.remove(event(0));c.finish(event());
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.chosen,null);
+  assert.deepEqual(c.data.quick.map(p=>p.id),saved);
+  assert.ok(!calls.some(o=>o.data?.action==="prop"));
+});
+
 test("常用格和减号不拦截触摸开始，点减号后可从空位添加并保存", async t=>{
   const {c,calls}=mount(t);
   await c.refresh();
@@ -370,6 +383,33 @@ test("回敬跨到本人的回合按原时限恢复常用栏，回牌桌后迟�
   assert.equal(c.data.mode,"");assert.equal(page.data.propTurn,false);
 });
 
+test("回棋盘立即取消拦截中的命中和声音，保留本人操作时暂缓的其他互动",async t=>{
+  const {c,g,page}=mount(t,true);await c.refresh();expanded(c);
+  const sounds=[];c.audio.play=id=>sounds.push(id);
+  page.updateProps(g,true,true);
+  c.events([{id:1,seat:1,target:0,propId:"rose",at:Date.now()}],Date.now());
+  c.open(1);
+  c.events([{id:2,seat:1,target:0,propId:"egg",at:Date.now()}],Date.now());
+  assert.ok(c.data.effects[0].hold);assert.equal(c.data.reply.id,"egg");
+  c.returnTable();
+  assert.equal(c.data.mode,"");assert.equal(page.data.propTurn,false);
+  assert.equal(c.data.effects.length,0);
+  t.mock.timers.tick(5000);t.mock.timers.tick(120);
+  assert.ok(!page.data["propHits.0"]);assert.deepEqual(sounds,[]);
+  page.updateProps(g,false,true);
+  assert.equal(c.data.reply.id,"rose");
+});
+
+test("回牌桌后立即再开常用栏，之前发起的座位测量不再启动旧动画",async t=>{
+  const {c,page,g}=mount(t);await c.refresh();
+  const measure=c.measure.bind(c);
+  let complete;c.measure=cb=>{complete=()=>measure(cb);};
+  c.events([incomingProp(1)],Date.now());
+  g.hand.turn=0;page.updateProps();
+  c.returnTable();c.open(1);complete();
+  assert.equal(c.data.mode,"quick");assert.equal(c.data.effects.length,0);
+});
+
 test("游客登录保持原座位，重新点击才消费，普通对局命令仍用原凭证",async t=>{
   const {c,page,calls}=mount(t);
   await c.refresh();c.open(1);
@@ -552,6 +592,48 @@ test("炸金花只有本人操作提醒显示时才抬高手牌，普通开合�
   assert.match(css,/\.prop-turn \.my-hand/);
   assert.doesNotMatch(css,/\.prop-(?:open|dense)\s+\.(my-hand|look)\b/);
   assert.match(css,/\.dock\.prop-open[^{]*\{visibility:hidden;pointer-events:none/);
+});
+
+test("番茄飞行中轮到本人，按 390×753 实测回敬栏和提醒顶边更新画布边界，不重启动画",async t=>{
+  const {c,g,page}=mount(t);
+  await c.refresh();
+  wx.getWindowInfo=()=>({windowWidth:390,windowHeight:753,screenHeight:844,safeArea:{bottom:810}});
+  page.createSelectorQuery=()=>({
+    selectAll(){return this;},select(key){this.key=key;return this;},boundingClientRect(){return this;},
+    exec(cb){
+      if(this.key===".dock")return cb([{height:184,bottom:753},[{bottom:410}]]);
+      cb([[{dataset:{propSeat:1},left:25,top:332,width:59,height:59}],{left:100,top:461,width:190,height:96}]);
+    }
+  });
+  c.events([incomingProp(1,"tomato")],Date.now());
+  const fx=c.data.effects[0];
+  assert.equal(fx.to.y,509);
+  assert.equal(fx.to.hand,true);
+  t.mock.timers.tick(1443);
+  g.hand.turn=0;page.updateProps();
+  assert.equal(c.data.turnTop,753-176-56);
+  assert.equal(c.data.effects[0].started,fx.started);
+  assert.equal(c.data.effects[0].key,fx.key);
+  g.hand.turn=1;page.updateProps();
+  assert.equal(c.data.turnTop,0);
+  const wxml=fs.readFileSync(path.join(__dirname,"../components/fb-prop-stage/index.wxml"),"utf8");
+  assert.match(wxml,/<fb-prop-film [^>]*turn-top="[^"]*turnTop[^"]*"[^>]*scenes=/);
+});
+
+test("棋局等待回敬及展开全部时，按面板实际高度和安全区给回棋盘提醒让位",async t=>{
+  const {c,g,page}=mount(t,true);
+  await c.refresh();expanded(c);
+  wx.getWindowInfo=()=>({windowWidth:390,windowHeight:753,screenHeight:844,safeArea:{bottom:810}});
+  page.updateProps(g,true,true);
+  c.open(1);assert.equal(c.data.turnTop,517);
+  c.events([{id:1,seat:1,target:0,propId:"egg",at:Date.now()}],Date.now());
+  assert.ok(c.data.effects[0].hold);
+  assert.equal(c.data.turnTop,521);
+  t.mock.timers.tick(5000);
+  assert.equal(c.data.effects[0].hold,false);
+  assert.equal(c.data.turnTop,521);
+  c.reply(event("quick"));assert.equal(c.data.mode,"all");
+  assert.equal(c.data.turnTop,163);
 });
 
 for (const [id,count,h,safe,dock,edge] of [
@@ -1245,6 +1327,164 @@ test("棋盘自己的回合优先，落子后可以比心回敬玫瑰，不误�
   assert.ok(!c.data.list.find(p=>p.id==="heart"));
 });
 const incomingProp = (id, propId="egg") => ({id,seat:1,chatTarget:0,propId,at:Date.now()});
+
+test("同房再开时旧轮询不弹回敬，重拉推进旧游标且保留断线期间新局的互动", async t=>{
+  const {c,g,page}=mount(t,true);
+  await c.refresh();
+  const now=900000; // 服务端与本机时钟不同
+  const requests=[];
+  page.api.send=req=>new Promise(resolve=>requests.push({req,resolve}));
+  const sync=patch=>page.updateProps({...g,...patch},false,true);
+  sync({round:1,now:now-2000});
+  assert.equal(requests.length,1);
+  sync({round:1,phase:"result",now:now-1700});
+  // 第二局已走两手，真正开局时间是 now-1200，不能按本手或重连时间过滤。
+  sync({round:2,now,startedAt:now-200,elapsed:[600,400]});
+  assert.equal(requests.length,2);
+  const old={id:1,seat:1,target:0,at:now-1800,propId:"tomato"};
+  const fresh={...old,id:2,at:now-900,propId:"egg"};
+  requests[0].resolve({props:[old],now});
+  await Promise.resolve();
+  assert.equal(c.data.mode,"");
+  assert.equal(c.data.effects.length,0);
+  await c.pull(3);
+  assert.equal(requests.length,2); // 旧 finally 不会清空第二局的在途请求
+  requests[1].resolve({props:[old,fresh],now});
+  await Promise.resolve();
+  assert.equal(c.data.mode,"reply");
+  assert.equal(c.data.reply.id,"egg");
+  assert.deepEqual(c.data.effects.map(f=>f.id),[2]);
+  assert.equal(page.data.propHistory.length,1);
+  assert.equal(requests[2].req.propAfter,2);
+  requests[2].resolve({props:[fresh],now});
+  await Promise.resolve();
+  assert.equal(page.data.propHistory.length,1);
+});
+
+test("跨局迟到的发送回执不覆盖新余额、不重播、也不提前解锁第二笔发送", async t=>{
+  const {c,g,page,storage}=mount(t);
+  await c.refresh();signedIn(c,storage);
+  const pending=[],observed=[];
+  page.api.send=req=>new Promise(resolve=>pending.push({req,resolve}));
+  page.observeTableChat=(_,messages)=>observed.push(...messages);
+  c.open(1);
+  const old=c.choose(event("tomato"));
+  g.hand.number=2;
+  page.updateProps();
+  assert.equal(c.data.mode,"");
+  c.open(1);
+  const fresh=c.choose(event("tomato"));
+  assert.notEqual(pending[0].req.requestId,pending[1].req.requestId);
+  pending[0].resolve({balance:21,messages:[incomingProp(1)]});
+  await old;
+  assert.equal(c.data.busy,true);
+  assert.equal(c.data.balance,22);
+  assert.equal(c.data.receipt,null);
+  await c.choose(event("tomato"));
+  assert.equal(pending.length,2);
+  pending[1].resolve({balance:20,messages:[incomingProp(2)]});
+  await fresh;
+  assert.deepEqual(observed.map(m=>m.id),[2]);
+  assert.equal(c.data.busy,false);
+  assert.equal(c.data.balance,20);
+  assert.equal(c.data.receipt.combo,1);
+});
+
+test("同局超时仍用原订单重试，下一局明确重发相同道具使用新订单", async t=>{
+  const {c,g,page,storage}=mount(t);
+  await c.refresh();signedIn(c,storage);
+  const ids=[];
+  page.api.send=async req=>{
+    ids.push(req.requestId);
+    if(ids.length<3)throw Error("timeout");
+    return {balance:21,messages:[]};
+  };
+  c.open(1);
+  await c.choose(event("tomato"));
+  g.hand.turn=0;
+  page.updateProps();
+  await c.choose(event("tomato"));
+  assert.equal(ids[0],ids[1]);
+  g.hand.number=2;
+  page.updateProps();
+  c.open(1);
+  await c.choose(event("tomato"));
+  assert.equal(ids.length,3);
+  assert.notEqual(ids[2],ids[1]);
+  assert.equal(c.data.receipt.price,1);
+});
+
+test("短暂切后台不会重复扣费，永久解锁超时换局后仍复用原订单且不代发", async t=>{
+  const {c,g,page,storage,calls}=mount(t);
+  await c.refresh();signedIn(c,storage);
+  const request=wx.request, ids=[];
+  wx.request=options=>{
+    if (options.url.endsWith("/props/unlock")) {
+      ids.push(options.data.requestId);
+      if (ids.length===1) return options.fail({errMsg:"timeout"});
+    }
+    request(options);
+  };
+  const unlock=async()=>{
+    c.open(1);
+    c.all();
+    c.choose(event("cappuccino"));
+    assert.equal(c.data.mode,"unlock");
+    await c.confirm();
+  };
+  await unlock();
+  page.hideProps();
+  g.hand.number=2;
+  page.updateProps();
+  await c.refresh();
+  await unlock();
+  assert.equal(ids.length,2);
+  assert.equal(ids[0],ids[1]);
+  assert.equal(c.data.chosen.locked,false);
+  assert.ok(!calls.some(r=>r.data?.action==="prop"));
+});
+
+test("同一房间换座，迟到的失败回执不会拿旧目录覆盖新席位状态",async t=>{
+  const {c,g,page,storage}=mount(t);
+  await c.refresh();signedIn(c,storage);
+  let reject;
+  page.api.send=()=>new Promise((_,fail)=>{reject=fail;});
+  c.open(1);
+  const stale=c.choose(event("tomato"));
+  g.voiceEpoch++;
+  g.members[1]={id:3,name:"新玩家"};
+  page.updateProps();
+  await c.refresh();
+  c.close();
+  c.open(1);
+  reject({statusCode:409,code:"prop_price_changed",response:{data:{catalog:{...catalog,balance:0}}}});
+  await stale;
+  assert.equal(c.data.name,"新玩家");
+  assert.equal(c.data.balance,22);
+  assert.equal(c.data.chosen,null);
+});
+
+test("新牌局按首个事件划界，缺少起手时间按服务端快照划界，同局刷新不移动边界",async t=>{
+  const {c,g,page}=mount(t);
+  await c.refresh();
+  const now=510000;
+  g.now=now;
+  g.hand.number=2;
+  g.hand.events=[{kind:"deal",at:now-1600}];
+  page.updateProps();
+  c.events([{...incomingProp(1),at:now-1700},{...incomingProp(2),at:now-1000}],now);
+  assert.deepEqual(c.data.effects.map(f=>f.id),[2]);
+  assert.equal(c.data.reply.reference,2);
+  g.hand.number=3;
+  delete g.hand.events;
+  page.updateProps();
+  g.now=now+600;
+  page.updateProps();
+  c.events([{...incomingProp(3),at:now-1}],g.now);
+  assert.equal(c.data.mode,"");
+  c.events([{...incomingProp(4),at:now}],g.now);
+  assert.equal(c.data.reply.reference,4);
+});
 
 test("搓牌期间暂缓道具、声音和回敬，自己行动后顺序补播，连发合并且不重复消费", async t=>{
   const {c,page,g,calls}=mount(t);

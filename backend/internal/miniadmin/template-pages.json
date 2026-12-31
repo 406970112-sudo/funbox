@@ -74,6 +74,17 @@
     "noCover": true
   },
   {
+    "key": "points-atelier",
+    "route": "packages/atelier/index",
+    "title": "积分权益馆",
+    "group": "账号与设置",
+    "feature": "points-atelier",
+    "positions": ["points", "profile", "three-card", "workbench"],
+    "login": true,
+    "ownerOnly": true,
+    "noCover": true
+  },
+  {
     "key": "account.addGuide",
     "route": "components/add-guide/index",
     "title": "「我的小程序」添加引导",

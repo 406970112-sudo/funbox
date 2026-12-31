@@ -1,0 +1,102 @@
+/* A neutral reverse has one appearance for both armies. All camp and hit
+   markers stay in the existing board coordinate system. */
+.jq-board.skin-junqi {
+  --jq-rim:#e9b962; --jq-type:#ffdf96; --jq-dim:#b99766; --jq-dark:#08182c;
+  --jq-glass:#173956; --jq-metal:#90622e; --jq-glow:#ff9629;
+}
+.jq-board.skin-junqi-scan {
+  --jq-rim:#6fe6af; --jq-type:#b7ffe2; --jq-dim:#5ba78f; --jq-dark:#042322;
+  --jq-glass:#13413f; --jq-metal:#1c7263; --jq-glow:#1df2aa;
+}
+.jq-art .maple {
+  background:linear-gradient(155deg,var(--jq-glass),var(--jq-dark) 58%,var(--jq-glass));
+  box-shadow:0 2px var(--jq-metal),0 4px 9px #04202a4a;
+}
+.jq-art .jq-terrain { position:absolute; left:-.5%; top:-100.5%; width:201%; height:201%; opacity:.41; pointer-events:none; }
+.skin-junqi-scan .jq-terrain { left:-100.5%; opacity:.32; }
+.jq-art .inlay {
+  border-color:var(--jq-dim); box-shadow:0 0 0 1px #0006,inset 0 0 15px #01142377;
+  background:linear-gradient(90deg,#0002,transparent 20%,transparent 80%,#0002); pointer-events:none;
+}
+.jq-art .road { background:var(--jq-dim); }
+.jq-art .rail {
+  border-color:var(--jq-rim);
+  background:repeating-linear-gradient(90deg,var(--jq-dark) 0,var(--jq-dark) 3px,var(--jq-rim) 3px,var(--jq-rim) 6px);
+}
+.jq-art .coordinate { color:var(--jq-type); text-shadow:0 1px 1px #000; }
+.jq-art .cloud,.jq-art .cloud::before { background:var(--jq-dim); }
+.jq-art .ground { background:linear-gradient(90deg,transparent,var(--jq-rim),transparent); }
+.jq-art .peak { background:linear-gradient(106deg,var(--jq-rim) 47%,var(--jq-metal) 49%); }
+.jq-art .peak.near::before { background:#fff4ce; }
+.jq-art .station,.jq-art .camp-ring {
+  background:linear-gradient(130deg,var(--jq-glass),var(--jq-dark)); border-color:var(--jq-dim); color:var(--jq-type);
+}
+.jq-art .camp-ring { box-shadow:0 0 0 1px var(--jq-dark),inset 0 0 0 1.5px var(--jq-dark),inset 0 0 0 2.5px var(--jq-metal); }
+.jq-art .base .station,.jq-art .base .station::after { border-color:var(--jq-rim); }
+.jq-art .tile {
+  --depth:#14386b; --shade:#071937;
+  background:linear-gradient(164deg,#77abe5,#2c6db9 31%,#1f488d 80%,#3769ac);
+  box-shadow:0 2px var(--depth),0 3px 0 var(--shade),0 4px 4px #00122f88,inset 1px 1px 1px #fff8;
+}
+.jq-art .tile.red {
+  --depth:#801d1f; --shade:#4f0f17;
+  background:linear-gradient(166deg,#ff9471,#ce392b 37%,#9f211f 79%,#d75438);
+}
+.jq-art .tile.neutral {
+  --depth:#0a2931; --shade:#021a1b;
+  background:linear-gradient(151deg,#427070,#214956 32%,#102931 82%,#30515b);
+}
+.skin-junqi-scan .tile.neutral { background:linear-gradient(159deg,#396f63,#16493f 41%,#072d2a 84%,#205448); }
+.jq-art .reverse .bead { border-color:#ffffff54; }
+.jq-art .neutral .bead { border-color:var(--jq-dim); }
+.jq-art .neutral .insignia { color:var(--jq-type); }
+.jq-art .bead { border-color:#ffeab2aa; }
+.jq-art .tile.banner .bead { border-color:#ffdb79; box-shadow:0 0 0 1px #fff8bd8f,inset 0 0 .38em #ffb20066; }
+.jq-art .tile.banner .glyph { color:#ffeb89; text-shadow:0 1px 1px #351001; }
+.jq-art .departed .point { background:var(--jq-glass); border-color:var(--jq-type); }
+.jq-art .walk .point { background:#338eff; box-shadow:0 0 0 .2em #0738849e; }
+.jq-art .sight { border-color:#ffea84; box-shadow:0 0 0 1px #96571d; }
+.jq-art .wave { border-color:var(--jq-type); box-shadow:0 0 9px var(--jq-glow),inset 0 0 7px var(--jq-glow); }
+.jq-art .ember { background:var(--jq-type); box-shadow:0 0 4px var(--jq-glow); }
+.jq-art .impact::after {
+  content:""; position:absolute; top:-1px; left:-2.5em; width:5em; height:2px;
+  background:linear-gradient(90deg,transparent,var(--jq-rim),#fff,var(--jq-rim),transparent);
+  animation:jq-cross-light .46s ease-out both;
+}
+.jq-art .combat {
+  color:var(--jq-type); background:var(--jq-dark); border:1px solid var(--jq-rim);
+  box-shadow:0 3px 10px #020c2499,inset 0 0 0 2px var(--jq-dark);
+}
+.jq-art .medal { background:var(--jq-glass); color:var(--jq-rim); }
+/* The pulse is created only for a newly disclosed piece. No rank is inferred
+   from the animation, the turn, or the previous state of the cell. */
+.jq-signal {
+  position:absolute; width:80%; height:79%; border-radius:.25em; pointer-events:none;
+  overflow:hidden; animation:jq-signal .64s ease-out both;
+}
+.jq-signal::before {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent 18%,#67ffc55e 95%,#ebfffd);
+  box-shadow:1px 0 3px #7affdb; animation:jq-pass .5s ease-out both;
+}
+.skin-junqi-scan .uncover .glyph { animation:jq-disclose .43s ease-out both; }
+.skin-junqi-scan .uncover::after {
+  content:""; position:absolute; height:2.1em; width:2.1em; border:1px solid var(--jq-type); border-radius:50%;
+  box-shadow:0 0 5px #00ffb6; pointer-events:none; animation:jq-echo .53s .16s ease-out both;
+}
+@keyframes jq-cross-light {
+  from { transform:rotate(-34deg) scaleX(.1); opacity:0; }
+  40% { opacity:1; }
+  to { transform:rotate(-34deg) scaleX(1.25); opacity:0; }
+}
+@keyframes jq-signal { 0%,100% { opacity:0; } 25%,64% { opacity:1; } }
+@keyframes jq-pass { from { transform:translateX(-102%); } to { transform:translateX(102%); } }
+@keyframes jq-disclose { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0); } }
+@keyframes jq-echo { from { opacity:.88; transform:scale(.6); } to { opacity:0; transform:scale(1.68); } }
+.motion-reduced .jq-signal,.motion-reduced .skin-junqi-scan .uncover::after,
+.quiet-combat .jq-signal,.quiet-combat .skin-junqi-scan .uncover::after { display:none; }
+.motion-reduced .skin-junqi-scan .uncover .glyph,.quiet-combat .skin-junqi-scan .uncover .glyph { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  .jq-signal,.skin-junqi-scan .uncover::after { display:none; }
+  .skin-junqi-scan .uncover .glyph { animation:none; }
+}

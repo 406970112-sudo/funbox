@@ -1,6 +1,7 @@
 <template name="xiangqi-board">
   <view class="xq-board {{landing ? 'xq-live' : ''}} {{showCoords ? 'xq-has-coords' : ''}} {{flash && flashEdge ? 'xq-warning' : ''}}">
-    <fb-asset wx:if="{{wood}}" fallback="" class="xq-maple" src="{{wood}}" mode="aspectFill" aria-hidden="true" />
+    <fb-asset wx:if="{{inlaid}}" fallback="" class="xq-inlay" src="atelier/playroom-surfaces.png" mode="scaleToFill" aria-hidden="true" />
+    <fb-asset wx:elif="{{wood}}" fallback="" class="xq-maple" src="{{wood}}" mode="aspectFill" aria-hidden="true" />
     <view class="xq-surface {{showCoords ? 'xq-numbered' : ''}}">
       <block wx:if="{{showCoords}}">
         <block wx:for="{{['一','二','三','四','五','六','七','八','九']}}" wx:key="*this">
@@ -20,7 +21,9 @@
             <view wx:if="{{item % 9 !== 8}}" class="xq-post-right"></view>
           </view>
           <view wx:if="{{selected >= 0 && hintTrace}}" class="xq-trace xq-guide" style="{{hintTrace}}"></view>
-          <view wx:elif="{{selected < 0 && lastTrace}}" class="xq-trace" style="{{lastTrace}}"></view>
+          <view wx:elif="{{selected < 0 && lastTrace}}" class="xq-trace" style="{{lastTrace}}">
+            <view wx:if="{{inlaid && landing && slideTo >= 0}}" class="xq-sweep"></view>
+          </view>
         </block>
       </view>
       <view class="xq-cells">
@@ -30,9 +33,10 @@
           <view wx:if="{{item.mark === 'hint'}}" class="xq-tip" aria-hidden="true"></view>
           <view wx:if="{{item.id === pendingPoint}}" class="xq-disk xq-{{pendingSide}} pending"><text>{{pendingGlyph}}</text></view>
           <view wx:elif="{{item.glyph}}" class="xq-disk xq-{{item.side}}">
-            <fb-asset wx:if="{{disks}}" mode="scaleToFill" fallback="" class="xq-sprite" src="{{disks}}" aria-hidden="true" />
+            <fb-asset wx:if="{{disks && !inlaid}}" mode="scaleToFill" fallback="" class="xq-sprite" src="{{disks}}" aria-hidden="true" />
             <text>{{item.glyph}}</text>
           </view>
+          <view wx:if="{{inlaid && landing && item.id === slideTo}}" class="xq-ripple" aria-hidden="true"></view>
         </view>
       </view>
     </view>

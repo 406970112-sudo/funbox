@@ -101,7 +101,8 @@
   --time:calc(var(--flight) * var(--pace));--start:calc(var(--wait) * var(--pace) - var(--lag));
   animation:cross-board var(--time) ease-in-out var(--start) both;
 }
-.dealt image,.discard image {
+/* Only the outer card flies. Artwork inside the themed back must stay in its own bounds. */
+.dealt .flight-back,.discard .flight-back,.dealt .at-print,.discard .at-print {
   position:absolute;top:0;left:0;width:var(--end);height:calc(var(--end) * 1.36);border-radius:10%;
   animation:land-card var(--time) var(--start) ease-out both;
 }
@@ -133,7 +134,7 @@
   85% {visibility:visible;opacity:1;transform:scaleX(.08)}
   to {visibility:hidden;opacity:0;transform:scaleX(0)}
 }
-.discard image {animation-name:discard-back}
+.discard .flight-back,.discard .at-print {animation-name:discard-back}
 @keyframes discard-back {
   0% {opacity:0;transform:translate(-50%,-50%) rotate(var(--angle)) scaleX(.18)}
   19% {opacity:1;transform:translate(-50%,-60%) rotate(var(--angle))}
@@ -287,6 +288,13 @@
 .raise-icon view::after {transform:rotate(-45deg)}
 .fold-flag {background:linear-gradient(#f1f4ff,#ccd9e7);color:#30476a}
 .win-flag,.deal-flag {left:50%;top:var(--pool-y);max-width:46vw;animation-delay:calc(560ms * var(--pace) - var(--lag))}
+.pot-payouts {flex:auto;min-width:0;font-weight:800}
+.pot-payout {display:flex;align-items:center;justify-content:space-between;gap:.35em;white-space:nowrap}
+.payout-name {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.payout-score {flex:none}
+.broadcast.b-pot {width:54vw;font-size:min(3.75vw,2.2vh)}
+.broadcast.b-pot.above-sheet {top:1vh;transform:translateX(-50%)}
+.b-pot .payout-score {color:#ffdf69}
 .dealer,.deal-flag {color:#713909;background:linear-gradient(#fffef6,#ffe4a1)}
 .deal-flag {top:calc(var(--pool-y) + var(--u) * 25);animation-delay:var(--zero)}
 @keyframes flag-in {

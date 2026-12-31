@@ -1,0 +1,116 @@
+<template name="coin">
+  <fb-asset class="points-icon" src="points/coin.png" mode="aspectFit" aria-hidden="true">
+    <view class="coin-star">★</view>
+  </fb-asset>
+</template>
+<template name="gift-mark">
+  <fb-asset class="{{size}}" src="points/gift.png" mode="aspectFit" aria-hidden="true">
+    <view class="gift-fallback"><view></view></view>
+  </fb-asset>
+</template>
+<template name="swatch">
+  <view class="style-art picture-{{p.group}} picture-{{p.id}}">
+    <fb-asset lazy="{{true}}" class="swatch-img" mode="{{p.id==='skin-fishing-ocean'?'aspectFill':'aspectFit'}}" src="{{p.preview}}">
+      <view class="fallback-name">{{p.name}}</view>
+    </fb-asset>
+  </view>
+</template>
+<template name="price">
+  <view class="price {{p.active||p.pass?'blue':''}}" wx:if="{{p.status}}">{{p.status}}</view>
+  <view wx:else class="line price blue"><template is="coin" />{{p.price}} 积分{{p.unit?'/'+p.unit:p.terms.length>1?'起':''}}</view>
+</template>
+<template name="products">
+  <view class="grid">
+    <view wx:for="{{rows}}" wx:key="id" class="fb-card product look-item" data-view="detail" data-id="{{item.id}}" bindtap="nav" hover-class="fb-tap-card" role="button">
+      <template is="swatch" data="{{p:item}}" />
+      <view class="product-name">{{item.name}}</view>
+      <template is="price" data="{{p:item}}" />
+    </view>
+  </view>
+</template>
+<template name="portrait">
+  <view class="orb {{p?'framed':''}}">
+    <view class="orb-photo">
+      <text>{{user.initial}}</text>
+      <fb-asset wx:if="{{user.avatarPresetKey}}" src="{{user.avatarPresetKey}}" class="land-cover" mode="aspectFill" />
+      <image wx:if="{{user.avatarUrl}}" src="{{user.avatarUrl}}" data-src="{{user.avatarUrl}}" binderror="avatarError" class="land-cover" mode="aspectFill" />
+    </view>
+    <atelier-art wx:if="{{p}}" bind:ready="artLoaded" bind:error="artFailed" class="land-cover" kind="frame" code="{{p.id}}" mode="detail" motion="{{motion}}" step="{{step}}" />
+  </view>
+</template>
+<template name="message">
+  <view class="dialogue {{p?'decorated':''}} {{chat===2?'message-long':''}} dialogue-{{p.id}}" catchtap="nextChat">
+    <atelier-art wx:if="{{p}}" bind:ready="artLoaded" bind:error="artFailed" kind="bubble" code="{{p.id}}" class="land-cover" mode="live" motion="{{motion}}" step="{{step*3+chat}}" />
+    <text>{{chats[chat]}}</text>
+  </view>
+</template>
+<template name="signature">
+  <view class="signature {{p?'decorated':''}} signature-{{p.id}}">
+    <atelier-art wx:if="{{p}}" bind:ready="artLoaded" bind:error="artFailed" kind="nick" code="{{p.id}}" class="land-cover" mode="live" motion="{{motion}}" step="{{step}}" />
+    <text class="clip">{{user.name}}</text>
+  </view>
+</template>
+<template name="look">
+  <view class="look-stage look-{{p.slot}} {{scene?'on-table':''}}">
+    <atelier-art wx:if="{{scene}}" class="land-cover" kind="table" code="7" mode="detail" motion="{{motion}}" />
+    <atelier-art wx:elif="{{p.slot==='frame'||p.slot==='bubble'||p.slot==='nick'}}" class="land-cover" kind="setting" code="{{p.id}}" mode="detail" motion="{{motion}}" />
+    <block wx:if="{{p.slot==='entry'||p.slot==='win'||p.slot==='card'}}">
+      <atelier-art bind:ready="artLoaded" bind:error="artFailed" class="{{scene?'movie-inset':'land-cover'}}" kind="{{p.slot}}" code="{{p.id}}" mode="{{scene?'live':'detail'}}" motion="{{motion}}" step="{{step}}" />
+      <view class="movie-badge line">
+        <template is="portrait" data="{{p:slots.frame,user:me,motion}}" />
+        <text class="clip">{{me.name}}</text>{{p.slot==='entry'?'入场':p.slot==='win'?'获胜':''}}
+      </view>
+    </block>
+    <block wx:elif="{{scene}}">
+      <template is="message" data="{{p:p.slot==='bubble'?p:slots.bubble,chats,chat,motion,step}}" />
+      <template is="portrait" data="{{p:p.slot==='frame'?p:slots.frame,user:me,motion,step}}" />
+      <template is="signature" data="{{p:p.slot==='nick'?p:slots.nick,user:me,motion,step}}" />
+    </block>
+    <template wx:elif="{{p.slot==='frame'}}" is="portrait" data="{{p,user:me,motion,step}}" />
+    <template wx:elif="{{p.slot==='nick'}}" is="signature" data="{{p,user:me,motion,step}}" />
+    <block wx:elif="{{p.slot==='bubble'}}">
+      <template is="message" data="{{p,chats,chat,motion,step}}" />
+      <view wx:if="{{!gifting}}" class="expand" catchtap="nextChat">换一句</view>
+    </block>
+    <block wx:else>
+      <atelier-art bind:ready="artLoaded" bind:error="artFailed" kind="tool" code="set" mode="detail" class="land-cover" motion="{{motion}}" />
+      <view class="invite-title"><view class="clip">新春限定</view></view>
+    </block>
+  </view>
+</template>
+<template name="plans">
+  <view wx:if="{{p.terms.length>1}}" class="durations">
+    <view wx:for="{{p.terms}}" wx:key="label" class="plan {{period===index?'selected':''}}" data-field="period" data-value="{{index}}" bindtap="change">
+      <view>{{item.label}}</view><view class="line price" aria-label="{{item.price}} 积分"><template is="coin" />{{item.price}}</view>
+    </view>
+  </view>
+  <view wx:else class="line option"><template is="coin" /><view class="grow">{{p.id==='set'?'整套兑换':p.id==='gift-friend'?'赠送一次':p.term}}</view>{{p.price}} 积分</view>
+</template>
+<template name="table">
+  <atelier-art data-step="{{step}}" bind:error="previewFailed" kind="table" class="land-cover" code="{{p.code}}" mode="live" motion="{{motion}}" step="{{step}}" />
+  <view class="fan fan-{{step%2}}">
+    <atelier-art wx:for="{{[1,2,3]}}" wx:key="*this" class="back card-{{item}}" kind="back" code="{{p.code}}" mode="detail" motion="{{motion}}" step="{{step}}" />
+  </view>
+</template>
+<template name="invitation">
+  <view class="invite-art">
+    <atelier-art kind="tool" class="land-cover" code="{{p.id}}" mode="live" motion="{{motion}}" step="{{step}}" />
+    <view class="invite-title">
+      <view>好友邀请函</view><view class="clip">{{meetup.title||p.name}}</view>
+    </view>
+  </view>
+  <scroll-view class="invite-body" scroll-y enhanced>
+    <view class="invite-content">
+      <block wx:if="{{meetup}}">
+        <view class="line"><text class="section-title grow">{{meetup.title}}</text><text class="blue seats">{{meetup.members.length}} / {{meetup.capacity}} 人</text></view>
+        <view wx:if="{{flip}}" class="invite-note">已报名 · {{meetup.names}}</view>
+        <block wx:else>
+          <view>{{meetup.time}} · {{meetup.place}}</view>
+          <view class="invite-note">{{meetup.note || (p.id==='tool-meetup-picnic'?'草地相聚，记得带上野餐垫和好心情。':'雪落松间，给你留了一席。')}}</view>
+        </block>
+        <view class="line"><text class="grow">{{me.name}} 发起</text><text class="blue seats">{{flip?'返回邀请函':'查看报名'}} ›</text></view>
+      </block>
+      <view wx:else class="invite-note">选择自己发起的组局后，邀请函将显示约定时间、地点和报名情况。</view>
+    </view>
+  </scroll-view>
+</template>

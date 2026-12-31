@@ -1,0 +1,39 @@
+<scroll-view class="x-stage annual" scroll-y enhanced show-scrollbar="{{false}}">
+  <view class="invite-art">
+    <atelier-art class="land-cover" kind="tool" code="{{focus.id}}" mode="detail" motion="{{motion}}" />
+    <view class="invite-title"><view>{{year}} 年度报告</view><view class="clip">{{me.name}}</view></view>
+  </view>
+  <view wx:if="{{annualError}}" class="empty" bindtap="play">加载失败，点此重试</view>
+  <view wx:elif="{{!annual}}" class="empty">正在整理年度数据…</view>
+  <view wx:else class="annual-body">
+    <view class="line annual-numbers {{annual.wide?'wide-totals':''}}">
+      <view class="grow"><view>{{annual.matches}}</view>对战场次</view>
+      <view class="grow"><view>{{annual.days}}</view>对战天数</view>
+      <view class="grow"><view>{{annual.meetups}}</view>参加组局</view>
+    </view>
+    <view class="muted">累计 {{annual.duration}} · {{annual.wins}} 胜 {{annual.losses}} 负 {{annual.draws}} 平</view>
+    <block wx:if="{{focus.id==='tool-year-rank'}}">
+      <view class="section-title">常遇棋友</view>
+      <view class="muted">按棋类对局记录中的对手昵称统计</view>
+      <view wx:if="{{annual.opponents.length}}" class="podium">
+        <block wx:for="{{annual.opponents}}" wx:key="name">
+          <view wx:if="{{index<3}}" class="podium-rank podium-{{index+1}}">
+            <view class="clip">{{item.name}}</view>
+            <view class="podium-base"><view>第 {{index+1}} 名</view>{{item.matches}} 场</view>
+          </view>
+        </block>
+      </view>
+      <view wx:for="{{annual.opponents}}" wx:if="{{index>=3}}" wx:key="name" class="annual-row">
+        <view class="line"><text class="grow clip">{{index+1}}　{{item.name}}</text>{{item.matches}} 场</view>
+        <view class="scale"><view class="fill" style="width:{{item.width}}%"></view></view>
+      </view>
+      <view wx:if="{{!annual.opponents.length}}" class="muted">本年还没有棋类对手记录</view>
+    </block>
+    <view class="section-title">常玩游戏</view>
+    <view wx:for="{{annual.games}}" wx:key="gameType" class="annual-row">
+      <view class="line"><text class="grow">{{item.name}}</text>{{item.matches}} 场 · 胜率 {{item.rate}}%</view>
+      <view class="scale"><view class="fill" style="width:{{item.width}}%"></view></view>
+    </view>
+    <view wx:if="{{!annual.games.length}}" class="muted">本年还没有已结束的对局</view>
+  </view>
+</scroll-view>

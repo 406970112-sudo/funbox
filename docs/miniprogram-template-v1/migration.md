@@ -2,7 +2,7 @@
 
 [使用说明](pilot.md) · [技术方案](README.md) · [路由注册表](../../backend/internal/miniadmin/template-pages.json)
 
-71 条路由中，首页、发现和我的三个底部导航页保持原生。其余 68 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
+72 条路由中，首页、发现和我的三个底部导航页保持原生。其余 69 页已接入模板，包括分包中的「发现更多」。下表中的模板标识链接指向页面默认 JSON。实际可编辑字段以当前版本的标签源码为准，业务操作和鉴权由原生代码与服务端负责。检查脚本会核对每一行的路由和模板标识。
 
 首页与积分中心共用 [`account.addGuide`](../../backend/internal/miniadmin/pilots/account.addGuide.json) 内嵌模板。注册表以 `embedded: true` 标记组件路径 `components/add-guide/index`，不增加页面路由。运行时分别检查 `add-guide` 的 `home` 和 `points` 权限。未获准时只收起组件，保留宿主页面。登录、微信添加状态和发放规则见[积分说明](../../miniprogram/README.md#添加到我的小程序赠积分)。
 
@@ -19,6 +19,7 @@
 | `pages/interaction-settings/index` | [`account.preferences`](../../backend/internal/miniadmin/pilots/account.preferences.json) | 交互偏好。选项说明和分组 | 主题入口、动效预览、震动和本机偏好写入 |
 | `pages/theme-settings/index` | [`account.theme`](../../backend/internal/miniadmin/pilots/account.theme.json) | 外观主题。预览与选项说明 | 系列分组、权限、预览和本机应用 |
 | `packages/points/index` | [`account.points`](../../backend/internal/miniadmin/pilots/account.points.json) | 积分中心。签到、商城与最近明细 | 登录校验、积分流水、主题授权和虚拟支付 |
+| `packages/atelier/index` | [`points-atelier`](../../backend/internal/miniadmin/pilots/points-atelier.json) | 积分权益馆。装扮、游戏、工具、图鉴与好友礼物 | 试戴、兑换确认、时效、运营权限与积分账本 |
 | `pages/auth/index` | [`account.login`](../../backend/internal/miniadmin/pilots/account.login.json) | 登录注册。仅复用品牌区和说明 | 微信登录、密码、协议勾选、会话建立、返回目标校验 |
 | `pages/legal/index` | [`account.legal`](../../backend/internal/miniadmin/pilots/account.legal.json) | 协议和隐私。标题、章节、段落 | 按 type 选文档、版本留档、已确认内容及离线副本，单独审核文案 |
 | `pages/feedback/index` | [`feedback.create`](../../backend/internal/miniadmin/pilots/feedback.create.json) | 提交反馈。说明、表单布局、成功区 | 草稿恢复、截图权限与上传、提交校验、防重 |

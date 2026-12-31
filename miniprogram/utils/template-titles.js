@@ -1,5 +1,6 @@
 // Protected routes use the app title until the server allows this visit.
 module.exports = {
+  "points-atelier": "积分权益馆",
   "media.listening": "听书",
   "feedback.history": "我的反馈",
   "meetups.list": "好友组局",

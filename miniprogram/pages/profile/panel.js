@@ -194,11 +194,12 @@ Component({
     },
 
     onPageHidden() {
+      this.wearCheck = null;
       this._personalUntil = 0;
       this.loadGeneration = (this.loadGeneration || 0) + 1;
       this.stopFeatureEntries();
       patchRecords(this, {
-        featureEntries: {}, discoverEntries: {}, entryState: "loading",
+        featureEntries: {}, discoverEntries: {}, entryState: "loading", wear: {},
         profileSheet: "", draftIds: [],
       });
     },
@@ -216,6 +217,14 @@ Component({
             if (token && this._visible) this.retryLoad();
           }
           patchRecords(this, { featureEntries, entryState });
+          const check = this.wearCheck = {};
+          if (token && featureEntries.pointsAtelier === "visible") {
+            require("../../utils/atelier").state().then(({ equipped }) => {
+              if (this.wearCheck === check && getAccessToken() === token) patchData(this, { wear: equipped || {} });
+            }).catch(() => {
+              if (this.wearCheck === check) patchData(this, { wear: {} });
+            });
+          } else patchData(this, { wear: {} });
         }, { tab: true }),
         watchFeatureEntries("discover", discoverEntries => {
           patchRecords(this, { discoverEntries });
@@ -234,6 +243,8 @@ Component({
     },
 
     resetLoggedOut() {
+      this.wearCheck = null;
+      patchData(this, { wear: {} });
       this._personalUntil = 0;
       this._workbenchRead = null;
       this.pointsToken = "";
@@ -406,6 +417,11 @@ Component({
         return;
       }
       navigateTo(wx, { url: "/pages/game-history/index" });
+    },
+
+    openCloset() {
+      if (!getAccessToken() || !canOpenFeatureEntry(this.data.featureEntries.pointsAtelier)) return;
+      navigateTo(wx, { url: "/packages/atelier/index?from=profile&view=closet" });
     },
 
     openPoints() {

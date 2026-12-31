@@ -1,0 +1,104 @@
+<import src="./art.wxml" />
+<view wx:if="{{modal==='preview'||modal==='annual'||modal==='received'||modal==='sent'}}" class="x-mask" catchtouchmove="noop" bindtap="close">
+  <view class="x-preview {{modal==='annual'?'annual-panel':''}}" catchtap="noop" role="dialog" aria-modal="true">
+    <view class="line x-cap">
+      <view class="grow section-title clip">{{modal==='sent'?'已送出':modal==='received'?'收到的礼物':focus.name}}</view>
+      <button wx:if="{{focus.audio||focus.key==='sichuan'}}" class="quick" bindtap="voice">{{voicing?'停止试听':focus.audio?'试听配乐':'试听语音'}}</button>
+      <view class="x-close" catchtap="close" role="button" aria-label="关闭预览">×</view>
+    </view>
+    <block wx:if="{{modal==='annual'}}"><include src="./year.wxml" /></block>
+    <block wx:elif="{{modal==='received'||modal==='sent'||view==='social'}}">
+      <view class="x-stage parcel" data-step="{{step}}" bindtap="advance">
+        <view wx:if="{{previewError}}" class="art-state" data-step="{{step}}" catchtap="retryPreview">礼盒动画加载失败 · 点击重试</view>
+        <atelier-art wx:else data-step="{{step}}" bind:error="previewFailed" class="land-cover" kind="box" code="friend" mode="live" motion="{{motion}}" step="{{step}}" />
+        <view class="wish-card">{{received?received.wish||'一份心意':wish}}</view>
+      </view>
+      <view class="line parcel-tag">
+        <template wx:if="{{received?received.item.group==='look':focus.group==='look'}}" is="swatch" data="{{p:received?received.item:focus}}" />
+        <view class="grow clip">
+          <view class="clip">{{received?'来自 '+received.senderName:selected?'送给 '+selected.name:'好友赠礼'}}</view>
+          <view class="muted">{{received?received.item.name:focus.name}}{{received&&received.days?' · '+received.days+' 天':!received&&focus.group==='look'?' · '+term.label:''}}</view>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="x-stage stage-{{focus.group}} stage-{{focus.key}}" data-step="{{step}}" bindtap="advance">
+        <view wx:if="{{previewError}}" class="art-state" data-step="{{step}}" catchtap="retryPreview">预览加载失败 · 点击重试</view>
+        <block wx:elif="{{board}}"><include src="./boards.wxml" /></block>
+        <template wx:elif="{{focus.group==='themes'}}" is="table" data="{{p:focus,step,motion}}" />
+        <template wx:elif="{{focus.key==='meetup'}}" is="invitation" data="{{p:focus,meetup,me,step,motion,flip}}" />
+        <block wx:elif="{{focus.key==='poster'}}">
+          <atelier-art data-step="{{step}}" bind:error="previewFailed" class="land-cover" kind="tool" code="tool-poster-{{step%4}}" mode="live" motion="{{motion}}" step="{{step}}" />
+          <view class="invite-title"><view>{{editions[step%4]}} · 全桌纪念</view><view class="clip">本场战绩榜</view></view>
+        </block>
+        <block wx:elif="{{focus.group==='tools'}}">
+          <atelier-art data-step="{{step}}" bind:error="previewFailed" class="land-cover" kind="tool" code="{{focus.id}}" mode="live" motion="{{motion}}" step="{{step}}" />
+          <view class="folio-body">
+            <view class="folio-tag">{{focus.key==='year'?year+' 年度报告':focus.app}} · 效果预览</view>
+            <view class="folio-title">{{focus.name}}</view>
+            <block wx:if="{{focus.key==='year'}}">
+              <view class="folio-row" wx:if="{{focus.id==='tool-year-rank'}}">{{step%3===1?'五子棋':step%3===2?'中国象棋':'军棋'}} · 查看对局场次和胜率</view>
+              <view class="folio-row" wx:elif="{{!flip}}">组局次数 · 对战天数 · 总时长</view>
+              <view class="folio-row" wx:else>兑换后可随时查看这一年的真实记录</view>
+            </block>
+            <block wx:elif="{{focus.key==='notebook'}}">
+              <view wx:for="{{['确认出发时间','整理行李','带好相机']}}" wx:key="*this" class="folio-row line" data-index="{{index}}" catchtap="mark">
+                <text class="radio {{marks[index]?'checked':''}}"></text><text class="grow {{marks[index]?'done':''}}">{{item}}</text>
+                <text wx:if="{{marks[index]&&focus.id==='tool-notebook-trip'}}" class="stamp">已打卡</text>
+              </view>
+            </block>
+            <block wx:else>
+              <view class="folio-row line"><text class="grow">收到 · 送出</text><text>{{flip?'••••':'待记账'}}</text></view>
+              <view class="folio-row line"><text class="grow">亲友往来</text><text>{{flip?'••••':'查看明细 ›'}}</text></view>
+            </block>
+          </view>
+        </block>
+        <atelier-art wx:else data-step="{{step}}" bind:error="previewFailed" class="land-cover" kind="{{focus.art}}" code="{{focus.code}}" mode="live" motion="{{motion}}" step="{{step}}" />
+      </view>
+      <view class="trial-note">{{focus.group==='themes'?'轻点桌布，试看发牌':focus.key==='meetup'?(meetup?'轻点邀请函，查看报名名单':'选择场次后可查看报名名单'):focus.key==='notebook'?'轻点清单项，试试打勾':focus.key==='ledger'?'轻点切换隐私模式':focus.key==='poster'?'轻点切换 4 款样式 · 真实战报在总结算中生成':focus.group==='gifts'?'轻点重播，试看不会送出礼物':focus.hint||'免费预览，不扣积分'}}</view>
+    </block>
+    <view class="line actions">
+      <button wx:if="{{modal==='preview'&&focus.key==='meetup'&&focus.owned&&meetup.open}}" class="cta" open-type="share">分享邀请</button>
+      <button wx:if="{{modal==='received'&&received.item.group==='look'}}" class="cta" data-view="detail" data-id="{{received.item.id}}" bindtap="nav">查看装扮</button>
+      <button class="cta {{modal==='received'&&received.item.group==='look'?'secondary':''}}" bindtap="close" hover-class="fb-tap-btn">{{modal==='preview'&&!focus.owned?'结束预览':'完成'}}</button>
+    </view>
+  </view>
+</view>
+<view wx:else class="shade" catchtouchmove="noop" bindtap="close">
+  <view class="order" catchtap="noop" role="dialog" aria-modal="true">
+    <view class="grab"></view><view class="x" bindtap="close" role="button" aria-label="关闭">×</view>
+    <block wx:if="{{modal==='confirm'}}">
+      <view class="title">{{view==='social'?'确认赠送':'确认兑换'}}</view>
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="order-lines" scroll-into-view="{{uncertain?'uncertain-note':''}}">
+        <view wx:if="{{uncertain}}" id="uncertain-note" class="discount">暂未收到结果，可能已经扣分。可重试同一笔订单，或关闭后核对积分明细。</view>
+        <view class="line order-item">
+          <template is="swatch" data="{{p:focus}}" />
+          <view class="grow"><view class="section-title">{{focus.name}}</view><view class="muted">{{focus.kind}} · {{focus.id==='gift-friend'?'1 次':focus.unit?focus.term:term.label}}</view></view>
+          <view class="blue">{{price}} 积分</view>
+        </view>
+        <block wx:if="{{view==='social'}}">
+          <view class="line cost"><text class="muted">收礼好友</text><text class="grow align-end">{{selected.name}}</text></view>
+          <view class="line cost"><text class="muted grow">祝福语</text><text>{{wish}}</text></view>
+        </block>
+        <view wx:if="{{focus.key==='year'}}" class="line cost"><text class="muted grow">报告年度</text>{{year}} 年</view>
+        <view wx:elif="{{focus.key==='meetup'}}" class="line cost"><text class="muted">指定组局</text><text class="grow align-end">{{meetup.title}}</text></view>
+        <view wx:elif="{{view!=='social'}}" class="line cost"><text class="muted grow">使用期限</text>{{until}}</view>
+        <view wx:if="{{!uncertain}}" class="line cost"><text class="muted grow">兑换后余额</text><text>{{balance-price}} 积分</text></view>
+        <view wx:if="{{overlap}}" class="discount">{{overlap}}</view>
+      </scroll-view>
+      <button class="cta" bindtap="confirm" loading="{{busy}}" disabled="{{busy}}" hover-class="fb-tap-btn">{{busy?'正在处理':uncertain?'重试同一笔订单':(view==='social'?'确认赠送':'确认兑换')+' · '+price+' 积分'}}</button>
+    </block>
+    <block wx:else>
+      <view class="success">
+        <template is="swatch" data="{{p:focus}}" />
+        <view class="title">兑换成功</view>
+        <view class="muted">{{focus.name}}{{focus.group==='pass'?'已生效':focus.group==='look'?'已加入「我的装扮」':'已加入「我的权益」'}}</view>
+      </view>
+      <view class="line actions">
+        <button class="cta secondary" bindtap="close">稍后再说</button>
+        <button wx:if="{{focus.group==='pass'}}" class="cta" bindtap="nav" data-view="mall">去选装扮</button>
+        <button wx:elif="{{!focus.active}}" class="cta" bindtap="equip" disabled="{{busy}}">{{focus.id==='set'?'整套佩戴':'立即使用'}}</button>
+      </view>
+    </block>
+  </view>
+</view>

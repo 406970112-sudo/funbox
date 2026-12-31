@@ -81,6 +81,11 @@ adminPage({
   },
   async load({ api, active, session }) {
     const allowed = MODULES.filter(module => hasPermission(session, module.permission));
+    const { entries } = require("../../../utils/feature-entries").getFeatureEntriesSnapshot("workbench");
+    if (hasPermission(session, "users.points") && [entries.pointsStats, entries.pointsAtelier].every(value => ["visible", "maintenance"].includes(value))) {
+      allowed.push({ id: "atelier", group: OPERATIONS, title: "积分运营统计",
+        description: "查看积分发放、消耗和兑换排行", permission: "users.points" });
+    }
     const ids = new Set(allowed.map(module => module.id));
     const configVersion = ids.has("features") ? selectedVersion(session.userId) : "release";
     const { versionLabel } = versionFields(configVersion);
@@ -132,6 +137,14 @@ adminPage({
     if (!this.data.ready || !this.data.modules.some(item => item.id === id)) return;
     if (id === "feedback" && ["pending", "processing", "all"].includes(state)) {
       return openPage(id, { status: state });
+    }
+    if (id === "atelier") {
+      const { getFeatureEntriesSnapshot, canOpenFeatureEntry } = require("../../../utils/feature-entries");
+      const { entries } = getFeatureEntriesSnapshot("workbench");
+      if (canOpenFeatureEntry(entries.pointsStats) && canOpenFeatureEntry(entries.pointsAtelier)) {
+        navigateTo(wx, { url: "/packages/atelier/index?view=stats&from=workbench" });
+      }
+      return;
     }
     if (id === "features") {
       const params = ["maintenance", "closed"].includes(state) ? { state } : {};

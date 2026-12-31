@@ -2,8 +2,9 @@
   "navigationBarTitleText":"你的功能盒",
   "navigationBarBackgroundColor":"#dfedff",
   "backgroundColorTop":"#dfedff",
-  "componentPlaceholder": { "match-wallet": "view", "fb-prop-stage": "view" },
+  "componentPlaceholder": { "atelier-art": "view", "match-wallet": "view", "fb-prop-stage": "view" },
   "usingComponents": {
+    "atelier-art": "/components/atelier-art/index",
     "match-wallet":"/packages/points/match-wallet/index",
     "fb-prop-stage":"/components/fb-prop-stage/index",
     "score-poster-sheet":"./poster-sheet/index"

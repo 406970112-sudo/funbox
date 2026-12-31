@@ -1,7 +1,7 @@
 <import src="./scenery.wxml"/>
 <import src="./fragments.wxml"/>
 <view class="tour-stage jf-scene {{report.versus ? 'jf-challenge' : ''}} {{report.won ? 'jf-win' : 'jf-loss'}}{{region.skin}}">
-  <template is="sea-stage" data="{{dots:dots}}"/>
+  <template is="sea-stage" data="{{dots:dots,skin:atelierSkin}}"/>
   <view class="tour-layer jf-celebration">
     <view class="jf-sky" aria-hidden="true">
       <view class="jf-halo"/>

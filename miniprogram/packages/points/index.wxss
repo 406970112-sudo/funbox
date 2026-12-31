@@ -192,3 +192,6 @@ page {
 .trial-note { margin-top:20rpx;color:var(--fb-muted);font-size:24rpx;text-align:center; }
 .empty { padding:110rpx 20rpx;text-align:center; }
 .empty .points-icon { display:block;width:152rpx;height:152rpx;margin:0 auto 26rpx; }
+
+.atelier-links { display:flex; margin:16rpx 0 24rpx; padding:0; color:#315ad3; font-size:25rpx; }
+.atelier-links view { flex:1; text-align:center; padding:25rpx 0; font-weight:600; }

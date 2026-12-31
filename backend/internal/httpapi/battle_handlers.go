@@ -179,6 +179,13 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	account, _ := authenticatedUserFromContext(r.Context())
 	action := c.Action
+	if c.AtelierTheme != nil {
+		if game != "three-card" || action != "start" || account.ID == "" {
+			writeJSON(w, 403, map[string]string{"error": "atelier_forbidden"})
+			return
+		}
+		c.Atelier = s.authService.MiniAdmin().Atelier()
+	}
 	if action == "configure" && !s.allowRateLimitedRequest(w, r, "battle-configure:"+actor) {
 		return
 	}
@@ -227,6 +234,9 @@ func (s *Server) handleBattle(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, target := range targets {
 		s.realtimeHub.Publish("battle:"+target, realtime.Event{Type: "battle.updated", Data: map[string]any{"roomId": view.Code, "roomVersion": view.Version}})
+	}
+	if err != nil && c.AtelierTheme != nil && writeAtelierError(w, err) {
+		return
 	}
 	if errors.Is(err, score.ErrVersionConflict) {
 		writeJSON(w, 409, map[string]string{"error": "score_version_conflict"})

@@ -1,0 +1,7 @@
+:host { display:block; overflow:visible; pointer-events:none; }
+.art,.printed { position:relative; display:block; width:100%; height:100%; pointer-events:none; }
+.printed { overflow:hidden; border-radius:inherit; }
+.base-card { position:absolute; inset:0; width:100%; height:100%; }
+.sheet { display:block; position:absolute; }
+/* Transparent bleed keeps pendants intact without enlarging the seat or its hit area. */
+.art.inlay { width:120%; height:120%; top:-10%; left:-10%; }

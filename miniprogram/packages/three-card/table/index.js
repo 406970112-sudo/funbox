@@ -20,6 +20,7 @@ const { announcements, BroadcastQueue, lookFrame } = require("./broadcast");
 const { boardEffect } = require("./effects");
 const peekMethods = require("./peek");
 const { TableAudio } = require("./audio");
+const { atelierData, atelierMethods } = require("./atelier");
 const { watchTableArt } = require("./art");
 const posterMethods = require("../shared/battle-poster");
 const { assetUrl } = require("../../../utils/online-assets");
@@ -85,10 +86,12 @@ Page(
     ...inviteMethods(invitePath),
     ...configMethods,
     ...chatMethods,
+    ...atelierMethods,
     ...peekMethods,
     ...memberMethods, ...matchMethods,
     data: {
       ...chatData, ...matchData,
+      ...atelierData,
       ...emptyConfig,
       ...emptyWait,
       lookFlash: null,
@@ -221,6 +224,10 @@ Page(
       this.audio = new TableAudio();
       this.chat = new TableVoice(this);
       this.link = inviteOptions(options);
+      if (!this.link && !options.resume) {
+        if (options.themeId) this.selectAtelierTheme(options.themeId);
+        if (options.giftId) this.selectAtelierGift(options.giftId);
+      }
       this.homeResume = !this.link && /^\d{6}$/.test(options.resume) ? options.resume : "";
       if ((options.invite || options.scene) && !this.link) toast("邀请无效，请向房主重新获取");
       this.seq = 0;
@@ -248,6 +255,7 @@ Page(
         this.localPassword = "";
         this.setData({
           ...this.resetTableChat(),
+          ...this.resetAtelier(),
           ...emptyWait,
           ...emptyConfig, ...emptyMatch, matchBalance:null, matchHeld:0,
           lookFlash: null, lookChecking: false,
@@ -290,6 +298,7 @@ Page(
         "draft.name": this.data.draft.name || api.username,
       });
       this.clock = setInterval(() => this.tick(), 250);
+      this.startAtelier();
       if (this.data.matchMode && !this.room && !this.data.matchIntent) this.loadMatchBalance();
       // If the host ended the invitation while we were away, we still need lobby updates.
       if (this.pending?.action === "leave" || this.pending?.action === "configure") this.subscribe();
@@ -306,6 +315,7 @@ Page(
       }
     },
     onHide() {
+      this.stopAtelier();
       this.stopMatchGuide();
       this.revealMatch();
       cancelTurnReminder(this);
@@ -339,6 +349,7 @@ Page(
       });
     },
     onUnload() {
+      this.stopAtelier();
       this.stopMatchGuide();
       clearTimeout(this.matchTimer);
       cancelTurnReminder(this);
@@ -522,6 +533,7 @@ Page(
         return true;
       } catch (e) {
         if (!this.live(seq)) return;
+        if (this.themedRoomError(e, command)) return;
         if (gateError(e)) return this.retryTemplate(e);
         if (this.matchError(e,command)) return;
         if (rematchExit && e.code === "score_action_forbidden") return this.clearRoom(command.code, true);
@@ -597,6 +609,7 @@ Page(
       }
       if (unchanged) {
         const pulse = this.data.error ? { error: "" } : {};
+        if (resuming) this.readAtelier(true);
         this.observeTableChat(snapshot, room.messages, pulse, resuming);
         if (Object.keys(pulse).length) this.setData(pulse);
         this.tick(resuming);
@@ -796,6 +809,7 @@ Page(
         if (patch.hand.ended) this.audio?.endMusic();
       }
       syncWaitNotice(this, patch, old, resuming);
+      this.observeAtelier(room, old, command, patch, resuming);
       const restorePreview = this.data.qrLocal && this.data.sheet && !sheet && !inviteChanged;
       const layoutChanged = patch.mode !== this.data.mode || patch.count !== this.data.count || !!patch.duel !== !!this.data.duel;
       this.renderTable(patch, restorePreview);
@@ -866,6 +880,7 @@ Page(
       if (wx.getStorageSync(this.api.storage)?.code === code) wx.setStorageSync(this.api.storage, {});
       const reset = () => this.setData({
         ...emptyMatch, matchStanding:null, matchRules:false,
+        ...this.resetAtelier(),
         ...this.resetTableChat(),
         ...emptyWait,
         ...emptyConfig,
@@ -989,6 +1004,7 @@ Page(
       if (this.pending?.invite) return this.send(this.pending.action, this.pending);
     },
     create() {
+      if (this.data.atDraft?.id && this.data.atAccess === "visible" && !this.data.matchMode && !this.api.token) return this.openAuth();
       const { name, title, limit, betRule, cap, password } = this.data.draft;
       if (!title.trim() || ((!this.data.matchMode || this.api.token) && !validName(name))) return toast("请填写房间名和昵称");
       if (!/^\d{4,6}$/.test(password)) return toast("密码为 4～6 位数字");
@@ -1040,6 +1056,8 @@ Page(
       if (!this.data.busy) wx.reLaunch({ url: "/pages/index/index" });
     },
     startRoom() {
+      if (this.data.host && this.data.canStart && this.data.atAccess === "visible" && this.data.atDraft?.id &&
+          !this.data.match && !this.data.rounds.length) return this.beginThemedRoom();
       if (this.data.host && this.data.canStart) return this.send("start");
     },
     cancelRoom() {
@@ -1078,6 +1096,10 @@ Page(
       this.setData({ expandedRule: this.data.expandedRule === index ? -1 : index });
     },
     dismiss() {
+      if (this.data.sheet === "atelier") {
+        if (this.data.atPending && this.data.atTab === "confirm") return;
+        this.setData(this.clearAtelierPanel());
+      }
       const clearReview = this.data.previousHand?.interrupted ? emptyResult : {};
       this.setData({ ...clearReview, sheet: "" }, () => this.drawLocalCode());
     },
@@ -1212,7 +1234,7 @@ Page(
     },
     canFold() {
       const { hand, busy, left } = this.data;
-      return !busy && canBet(hand) && left > 0 && Date.now() + this.offset < this.room.hand.deadline;
+      return !busy && canBet(hand) && left > 0 && Date.now() + this.offset < (this.room?.hand?.deadline || 0);
     },
     confirmFold() {
       if (this.data.sheet !== "fold" || !this.canFold()) return;
@@ -1256,7 +1278,7 @@ Page(
     },
     canChooseOpponent() {
       const { hand, busy, left } = this.data;
-      return !busy && hand?.canCompare && left > 0 && Date.now() + this.offset < this.room.hand.deadline;
+      return !busy && hand?.canCompare && left > 0 && Date.now() + this.offset < (this.room?.hand?.deadline || 0);
     },
     selectOpponent(e) {
       if (this.propInterrupted) return;
@@ -1289,7 +1311,7 @@ Page(
       if (sheet !== (hand.rematch && !this.data.wait.viewer ? "result" : "poll")) return;
       const { poll, reply } = dataset(e);
       if (poll != null && Number(poll) !== hand.poll.id) return;
-      if (hand.vote && (!this.data.left || Date.now() + this.offset >= this.room.hand.deadline)) return;
+      if (hand.vote && (!this.data.left || !this.room?.hand || Date.now() + this.offset >= this.room.hand.deadline)) return;
       if (hand.rematch && this.rematchExpired()) return;
       const yes = reply === "yes";
       if (hand.rematch && this.data.wait?.viewer) {

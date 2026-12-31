@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "pageKey": "points-atelier",
+  "blocks": [
+    {"type":"heading","title":"积分权益馆"},
+    {"type":"body","title":"我的权益"}
+  ]
+}

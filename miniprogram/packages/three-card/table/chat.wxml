@@ -1,6 +1,7 @@
 <import src="/templates/battle-avatar.wxml" />
 <import src="./fragments.wxml" />
 <import src="./chat-art.wxml" />
+<import src="./atelier.wxml" />
 <block wx:if="{{mode !== 'lobby'}}">
   <button class="voice-key chat-entry {{chatQuickOpen ? 'chat-raised' : ''}}"
     bindtap="openTableChat" bindlongpress="openChatQuickDock" hover-class="fb-tap-btn"
@@ -143,6 +144,7 @@
                     <template is="chat-art" data="{{art,n:item.sticker}}"/>
                     <text>{{chatMeta[item.id].reaction || (chatDetail === item.id ? chatStickerDetails[item.sticker-1] : chatStickers[item.sticker-1])}}</text>
                   </view>
+                  <template wx:elif="{{atLooks[members[item.seat].id].bubble && item.text.length <= 6 && !item.quickSticker && index >= chatRows.length - 6}}" is="at-short-chat" data="{{message:item.text,look:atLooks[members[item.seat].id]}}"/>
                   <view wx:else class="chat-words {{item.quickSticker ? 'chat-phrase' : ''}}">
                     <template wx:if="{{item.quickSticker}}" is="chat-art" data="{{art,n:item.quickSticker}}"/>
                     <text>{{item.text}}</text>

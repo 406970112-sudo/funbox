@@ -29,10 +29,14 @@ function prepare(page, g) {
 }
 
 function area(g, data, notationOpen = false, liveReview = false) {
-  return layout(wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync(), {
+  const size = layout(wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync(), {
     phase: g.phase, online: !!g.code, talkEnabled: g.voiceEpoch != null, showCoords: data.showCoords,
     incoming: g.offer && g.offer.by !== g.me, notationOpen, liveReview,
   });
+  // The 2x2 terrain sheet is square. Cover the long edge even on a short
+  // phone in landscape without changing a single interactive coordinate.
+  size.style += "--terrain-edge:" + (Math.max(size.width, size.height) * 2.01).toFixed(2) + "px;";
+  return size;
 }
 
 // 翻棋尚未翻开的棋子没有阵营信息，按公开战果统计双方损失。

@@ -20,8 +20,11 @@
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'organizer'}}">
-        <view class="banner kind-{{m.kind}}{{region.skin}}">
-          <template wx:if="{{m.kind === 'mahjong'}}" is="meetup-scenery" data="{{isWinter}}" />
+        <view class="banner kind-{{m.kind}}{{region.skin}} {{atelierAvailable && m.isHost && (atelierSkin === 'tool-meetup' || atelierSkin === 'tool-meetup-picnic') ? 'edition-banner ' + atelierSkin : ''}}">
+          <view wx:if="{{atelierAvailable && m.isHost && (atelierSkin === 'tool-meetup' || atelierSkin === 'tool-meetup-picnic')}}" class="edition-plate" aria-hidden="true">
+            <fb-asset class="edition-sheet" src="atelier/folio-journeys.png" mode="scaleToFill" fallback="" />
+          </view>
+          <template wx:elif="{{m.kind === 'mahjong'}}" is="meetup-scenery" data="{{isWinter}}" />
           <view wx:else class="hero-art"><template is="kind" data="{{kind: m.kind}}" /></view>
           <view class="banner-copy">
             <view class="banner-title {{m.title.length > 10 ? 'long' : ''}}">{{m.title}}</view>
@@ -30,6 +33,13 @@
         </view>
       </block>
       <block wx:elif="{{region.type === 'attendance'}}">
+        <view class="pad invite-editions row" wx:if="{{atelierAvailable && m.isHost && (m.invitationOpen || atelierSkin)}}">
+          <text class="grow">本场邀请函</text>
+          <block wx:for="{{editions}}" wx:key="id">
+            <button wx:if="{{m.invitationOpen || atelierSkin === item.id || atelierInvitations[item.id]}}"
+              class="{{atelierSkin === item.id ? 'current-edition' : ''}}" bindtap="openInvitation" data-item="{{item.id}}">{{item.title}} ›</button>
+          </block>
+        </view>
         <view class="pad{{region.skin}}">
           <view class="fb-card tile info">
             <view class="row" role="button" aria-label="复制时间" data-field="time" bindtap="copy">

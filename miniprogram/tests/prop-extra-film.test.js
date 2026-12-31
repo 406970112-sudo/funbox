@@ -140,6 +140,80 @@ test("麻将横屏覆盖旋转后宽高，老图迟到不会覆盖新缓存，�
   assert.equal(c.images.size,0);
 });
 
+test("实际画布中番茄滴落和棋局鸡蛋飞溅不能覆盖 y=521 的回合提醒，撤下提醒恢复原落点", t=>{
+  const {c,g}=mount(t);
+  c.picture=image;c.width=390;c.height=753;
+  const points=[],clips=[];
+  let rect;
+  g.translate=(x,y)=>points.push([x,y]);
+  g.rect=(...values)=>{rect=values;};
+  g.clip=()=>{if(rect)clips.push(rect);rect=null;};
+  const draw=(id,y,top)=>{
+    points.length=clips.length=0;
+    c.data.turnTop=top;
+    const cards=id==="tomato",x=cards?195:49;
+    c.data.scenes=[{from:{x:55,y:cards?362:58},to:{x,y,w:cards?191:40},own:-1,full:true,
+      started:Date.now()-(cards?2680:1800),cards,...(cards?{flight:1000}:{offset:interceptTime}),p:P.item(id)}];
+    c.paint();g.check();
+    assert.ok(points.length>10,"命中动画应继续绘制");
+    const drops=points.filter(([px])=>px===x).map(([,py])=>py);
+    assert.ok(drops.length);
+    return Math.max(...drops);
+  };
+  assert.equal(draw("tomato",509,0),582);
+  assert.ok(draw("tomato",509,521)+6<521,"番茄最下方水滴含半径也应在横条以上");
+  assert.deepEqual(clips,[[0,0,390,521]]);
+  for(const y of [617,572])assert.ok(draw("egg",y,521)+20<521,"军棋和象棋释放后仍避开横条");
+  assert.equal(draw("egg",71,521),draw("egg",71,0),"五子棋头像在上方，无须移动命中位置");
+  assert.equal(draw("tomato",509,0),582);
+  assert.deepEqual(clips,[]);
+});
+
+test("八人桌左下角的道具和拖尾从桌内绕过行动提示", t=>{
+  const {c,g}=mount(t);
+  c.picture=image;c.width=390;c.height=753;
+  const tips=[],trail=[];
+  g.translate=(x,y)=>tips.push([x,y]);
+  g.lineTo=(x,y)=>trail.push([x,y]);
+  for(const id of ["tomato","egg"]){
+    tips.length=trail.length=0;
+    c.data.scenes=[{from:{x:55,y:362},to:{x:195,y:509,w:191,hand:true},own:-1,full:true,
+      started:Date.now()-700,cards:true,flight:1000,p:P.item(id)}];
+    c.paint();g.check();
+    const [x,y]=tips.at(-1);
+    assert.ok(x>120 && x<170 && y>422 && y<438,"飞行中不压住左下角提示");
+    assert.ok(trail.some(([a,b])=>Math.hypot(x-a,y-b)<.01),"拖尾须衔接道具");
+  }
+});
+
+test("番茄和鸡蛋在手牌侧边命中，回合切换时不跳到牌型、看牌键或倒计时上", t=>{
+  const {c,g}=mount(t);
+  c.picture=image;c.height=753;
+  const points=[];
+  g.translate=(x,y)=>points.push([x,y]);
+  g.rect=()=>{};
+  for(const [width,hand] of [[390,191],[320,174],[430,217]]){
+    c.width=width;
+    for(const id of ["egg","tomato"]){
+      let landing;
+      for(const top of [0,521]){
+        c.data.turnTop=top;
+        points.length=0;
+        c.data.scenes=[{from:{x:55,y:362},to:{x:width/2,y:509,w:hand,hand:true},own:-1,full:true,
+          started:Date.now()-2680,cards:true,flight:1000,p:P.item(id)}];
+        c.paint();g.check();
+        const drops=points.filter(([,y])=>y>=(top?466:534));
+        assert.ok(drops.length>5);
+        const x=drops.map(([x])=>x);
+        assert.ok(Math.max(...x)+12 < width/2-46,"留出中间的牌型和看牌按钮");
+        assert.ok(Math.min(...x)>34,"避开左侧语音键中心");
+        if(!top)landing=x;
+        else assert.deepEqual(x,landing);
+      }
+    }
+  }
+});
+
 test("棋局以功夫茶回礼，牌桌以贴纸回礼，等待回敬保留提示且不重复绘制面板台词", t=>{
   const {c,g}=mount(t);
   c.picture=image;

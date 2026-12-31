@@ -9,6 +9,7 @@ let bytes = 0;
 
 // Only these public media directories belong in the web release.
 const publicAssets = {
+  atelier: ['png', 'jpg'],
   lulu: ['png', 'jpg'],
   brand: ['png'], icons: ['png', 'jpg'], patterns: ['png'],
   festivals: ['png'], 'festival-badge': ['png'], 'festival-header': ['png'], 'festival-weather': ['png'],

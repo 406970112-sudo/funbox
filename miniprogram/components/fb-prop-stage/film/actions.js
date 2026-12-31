@@ -22,8 +22,8 @@ function solo(pen,id,a,b,view){
   const rise=(p,amount=49)=>shift(p,0,amount*(1-up))
   function fly(id,p=b,size=70,spin=0,lift=45){
     const u=incoming,h=Math.min(lift,Math.min(a.y,p.y)*.65)
-    streak(a,p,u,h,11)
-    sprite(id,arc(a,p,u,h),size*(.57+.43*u),spin*(u-1))
+    streak(a,p,u,h,11,undefined,view.bend)
+    sprite(id,arc(a,p,u,h,view.bend),size*(.57+.43*u),spin*(u-1))
   }
   function flyBug(p){
     group(p,.2*sin(t/50),()=>{

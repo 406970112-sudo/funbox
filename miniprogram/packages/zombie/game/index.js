@@ -114,6 +114,7 @@ Page(
                 this.releaseCanvas()
               }
               this.canvas = rect.node
+              require("../../../utils/atelier-skins").bindCanvas(this)
               this.retryMedia()
             } else if (this.room && this.suspended) {
               this.resumeRoom()

@@ -4,13 +4,24 @@ const { pt, clamp, brush } = require("./paint");
 const { drawScene, stills, pairStills, sceneTime } = require("./scene");
 const { interceptTime } = require("./combos");
 
-function layout(scene, width, height) {
+function layout(scene, width, height, turnTop) {
   const {trial, from, to, people, own} = scene;
   const scale = trial ? Math.min(height / 179, width / 343, 1.13) : 1;
   const w = width / scale, h = height / scale;
+  // 番茄从命中中心向下滴落最多 73px，加水滴半径 6px。鸡蛋也会向下滑落。
+  const dripping = scene.p.id==="tomato" || scene.p.id==="egg";
+  const space = turnTop && dripping ? 80 : 34;
   const point = (pos, n) => trial ? pt(w * (n ? .735 : .265), h * .55)
-    : pt(clamp(pos.x, 22, w-22), clamp(pos.y, 35, h-34));
-  return {trial, scale, w, h, people, own, src:0, dest:1, a:point(from,0), b:point(to,1),
+    : pt(clamp(pos.x, 22, w-22), clamp(pos.y, 35, h-space));
+  const b = point(to,1);
+  let bend = 0;
+  // 让流下的汁液落在手牌左边与语音键之间。提前确定横坐标，换回合时只随手牌上移。
+  if (!trial && dripping && to.hand && scene.pair == null) {
+    b.x = clamp(to.x - to.w/2 - 14, Math.min(78,w*.24), w*.25);
+    // 同在左侧时沿牌桌内侧抛出，避开头像下方的行动提示。
+    if (from.x < w*.3) bend = Math.min(68,w*.18);
+  }
+  return {trial, scale, w, h, people, own, src:0, dest:1, a:point(from,0), b, bend,
     radius:trial ? 30 : clamp(to.w / 2 || 29, 20, 34)};
 }
 
@@ -19,6 +30,7 @@ Component({
   properties: {
     scenes: {type:Array, value:[], observer:"redraw"},
     preview: {type:Object, value:null, observer:"redraw"},
+    turnTop: {type:Number, value:0, observer:"redraw"},
     viewWidth: {type:Number, value:0},
     viewHeight: {type:Number, value:0},
   },
@@ -124,9 +136,17 @@ Component({
         const limit = scene.hold ? interceptTime : pair ? 2670 : 2310;
         const still = pair ? pairStills[pair.id] : stills[scene.p.id] || 1270;
         const time = scene.full ? Math.min(elapsed,limit) : scene.hold ? interceptTime : still;
-        const view = layout(scene,this.width,Math.min(this.height,scene.height || this.height));
+        const turnTop = !scene.trial && this.data.turnTop;
+        const height = Math.min(this.height,scene.height || this.height,turnTop || this.height);
+        const view = layout(scene,this.width,height,turnTop);
         if (scene.full && elapsed < limit) running = true;
         g.save();
+        // 原生画布可能盖过 WXSS 层级，在逻辑坐标内裁掉越过提醒栏的飞溅。
+        if (turnTop) {
+          g.beginPath();
+          g.rect(0,0,this.width,turnTop);
+          g.clip();
+        }
         g.scale(view.scale,view.scale);
         if (!scene.trial && !scene.hold && scene.full) g.globalAlpha = clamp((limit-time)/220);
         drawScene(g,view,pair || scene.p.id,time,!scene.full,key=>this.picture(key));

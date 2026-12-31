@@ -97,3 +97,7 @@ button:active { opacity:.85;transform:translateY(3rpx); }
   .talk-party .splash { min-height:205px;height:39vh; }
   .talk-party .menu { padding-top:10px; }
 }
+
+.outfit-town { overflow:hidden; }
+.outfit-map { position:absolute; top:50%; left:-1%; width:202%; height:202vw; transform:translateY(-25%); }
+.outfit-map.skin-zombie-fire { left:-101%; }

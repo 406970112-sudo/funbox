@@ -21,10 +21,17 @@
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
     <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
     <block wx:elif="{{region.type === 'header' && region.showBlock}}">
-      <view class="nb-header{{region.skin}}">
-        <text class="nb-title crop">{{region.title === '笔记本' && isLoggedIn ? (activeBookId === 'all' ? '全部笔记' : activeBookName) : region.title}}</text>
+      <view class="nb-header {{atelierSkin === 'tool-notebook' || atelierSkin === 'tool-notebook-trip' ? 'has-binding' : ''}}{{region.skin}}">
+        <view wx:if="{{atelierSkin === 'tool-notebook' || atelierSkin === 'tool-notebook-trip'}}" class="book-binding {{atelierSkin}}" aria-hidden="true">
+          <view class="binding-plate">
+            <fb-asset class="binding-sheet" src="atelier/folio-letters.png" mode="scaleToFill" fallback=""/>
+          </view>
+        </view>
+        <view class="nb-heading">
+          <text class="nb-title crop">{{region.title === '笔记本' && isLoggedIn ? (activeBookId === 'all' ? '全部笔记' : activeBookName) : region.title}}</text>
+          <text wx:if="{{isLoggedIn}}" class="amount">{{!loading && !error ? noteCount + ' 篇' : ''}}</text>
+        </view>
         <block wx:if="{{isLoggedIn}}">
-          <text class="amount">{{!loading && !error ? noteCount + ' 篇' : ''}}</text>
           <template is="encryption-control" data="{{hasSecurityPassword, securityUnlocked}}" />
           <view class="nb-manage-btn" data-ft-action="{{region.onTap}}" data-ft-type="{{region.type}}" bindtap="handleTemplateTap" hover-class="nb-tap-btn" role="button" aria-label="{{region.manage}}">
             <view class="header-action">
@@ -115,11 +122,12 @@
                   data-id="{{item.id}}" bindtap="toggleCompleted" hover-class="nb-tap-row" role="button" aria-expanded="{{item.expanded}}">
                   <view class="fold-arrow"><nb-icon name="chevron-down" size="{{30}}" /></view>
                   <text>已完成 {{item.checklistDone}} 项</text>
+                  <text wx:if="{{atelierSkin === 'tool-notebook-trip'}}" class="travel-stamp">{{item.checklistDone === item.checklistCount ? '全程抵达' : '已打卡'}}</text>
                 </view>
                 <view wx:for="{{item.completed}}" wx:for-item="task" wx:key="id" class="quick-task done"
                   data-id="{{item.id}}" data-task-id="{{task.id}}"
                   bindtap="toggleQuickTask" hover-class="nb-tap-row" role="checkbox" aria-checked="true">
-                  <view class="tick"><nb-icon name="check" tone="white" size="{{26}}" /></view><text class="crop">{{task.text}}</text>
+                  <view class="tick {{atelierSkin === 'tool-notebook-trip' ? 'travel-mark' : ''}}"><nb-icon name="check" tone="white" size="{{26}}" /></view><text class="crop">{{task.text}}</text>
                 </view>
               </block>
               <view wx:else class="pin-excerpt" data-id="{{item.id}}" bindtap="openNote" hover-class="nb-tap-row" role="button">

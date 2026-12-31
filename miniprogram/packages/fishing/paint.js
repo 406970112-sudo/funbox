@@ -4,7 +4,7 @@ const { frameData } = require('./sprites')
 const tau = Math.PI * 2,
   ease = (x) => x * x * (3 - 2 * x)
 // All geometry (including touch hit tests) uses the same 390-unit square.
-function paint(ctx, s, images) {
+function paint(ctx, s, images, coat) {
   const {
     d,
     phase,
@@ -556,7 +556,7 @@ function paint(ctx, s, images) {
   function rod(tx, ty, curve) {
     const c = ctx,
       i = liveRod
-    const [edge, body, gleam, grip] = [
+    const [edge, body, gleam, grip] = (coat ? (coat.index===1 ? '124176 15b6b3 b8ffff 063461' : '804616 f3b332 fffac9 233662') : [
       '905225 efa333 fff1c5 346fe2',
       '075273 15baa8 baffed 11718d',
       '7e2026 f54524 ffd495 9f1927',
@@ -565,7 +565,7 @@ function paint(ctx, s, images) {
       '402470 9768e9 f4baff 503398',
       '5b2d1c b56432 ffd264 6e3529',
       '0a4c41 0c9963 b4ff9a 134738',
-    ][i]
+    ][i])
       .split(' ')
       .map((x) => '#' + x)
     const gold = ['#955123', '#ffc14a', '#fff5b7', '#ed9f28', '#9e5519']
@@ -762,6 +762,7 @@ function paint(ctx, s, images) {
   }
   function draw() {
     ctx.clearRect(0, 0, 390, 390)
+    if (coat?.img) require('../../utils/atelier-skins').scene(ctx,coat,0,0,390,390)
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     const sub = phase === 'reel' || phase === 'rush'

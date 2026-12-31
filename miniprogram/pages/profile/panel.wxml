@@ -40,11 +40,14 @@
               </block>
             </block>
             <view wx:if="{{isLoggedIn}}" class="identity-card" bindtap="openSettings" hover-class="{{roleTheme.sea || luluTheme ? 'none' : 'fb-tap-card'}}" hover-start-time="0" hover-stay-time="100" role="button" aria-label="账号设置">
+              <view class="profile-portrait {{wear.frame ? 'wearing' : ''}}">
               <image wx:if="{{avatarUrl}}" class="avatar" src="{{avatarUrl}}" data-src="{{avatarUrl}}" mode="aspectFill" binderror="handleAvatarError" />
               <fb-asset wx:elif="{{avatarPresetKey}}" class="avatar" src="{{avatarPresetKey}}" fallback="" mode="aspectFill">
                 <view class="avatar-fallback preset-initial">{{initial}}</view>
               </fb-asset>
               <view wx:else class="avatar avatar-fallback">{{initial}}</view>
+              <atelier-art wx:if="{{wear.frame && active}}" class="portrait-jewel" kind="frame" code="{{wear.frame}}" mode="live" motion="{{!reduceMotion && !profileSheet}}" />
+              </view>
               <view class="identity-copy">
                 <text class="identity-name">{{displayName}}</text>
                 <text wx:if="{{maskedUsername}}" class="identity-meta">{{maskedUsername}}</text>
@@ -61,6 +64,11 @@
               </view>
               <view class="guest-cta">去登录 ›</view>
             </view>
+          </view>
+          <view wx:if="{{isLoggedIn && (featureEntries.pointsAtelier === 'visible' || featureEntries.pointsAtelier === 'maintenance')}}" class="points-row atelier-profile" role="button" bindtap="openCloset" hover-class="fb-tap-row">
+            <fb-asset class="points-coin" src="three-card/dealer-crown.png" mode="aspectFit" aria-hidden="true">饰</fb-asset>
+            <text>我的装扮</text>
+            <view class="points-go">{{featureEntries.pointsAtelier === 'maintenance' ? '维护中' : '试戴与换装'}}<view class="chevron"></view></view>
           </view>
           <view class="points-row" role="button" bindtap="openPoints" hover-class="fb-tap-row">
             <fb-asset class="points-coin" src="points/coin.png" mode="aspectFit" fallback="" aria-hidden="true">

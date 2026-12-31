@@ -141,6 +141,7 @@ Page(
               canvas.width = Math.round(geo.width * geo.ratio)
               canvas.height = Math.round(geo.height * geo.ratio)
               this.canvas = canvas
+              require("../../utils/atelier-skins").bindCanvas(this)
               this.painter = createPainter(canvas, this.engine, {
                 native: wx,
                 title: this.data.tpl.sections.intro.title,

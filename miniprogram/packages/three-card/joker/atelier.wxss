@@ -1,0 +1,56 @@
+/* The illustrated proscenium sits beneath the original hand, preview and touch geometry. */
+.jk-soiree {
+  --jk-velvet:#081438; --jk-smoke:#0f1b4d88; --jk-foil:#e7bb76;
+  --jk-beam:#afd5ff4f; --jk-lamp:#baddff; --jk-pulp:#ecf2ff;
+}
+.jk-soiree.skin-joker-ace {
+  --jk-velvet:#380d19; --jk-smoke:#4c0e1b84; --jk-foil:#edb954;
+  --jk-beam:#ffbb5755; --jk-lamp:#ffda91; --jk-pulp:#fff1cf;
+}
+.jk-soiree .sea-frame {
+  background:linear-gradient(135deg,#fff7d0,var(--jk-foil) 17%,#ffebba 40%,#a15d2a 70%,#ffecad 95%);
+  box-shadow:inset 0 0 4rpx white,0 5rpx 14rpx #471c2944
+}
+.jk-soiree .sea-pool,.jk-soiree .jk-felt {background:var(--jk-velvet);border-color:#eacb87;text-shadow:0 2rpx 6rpx #060d22}
+.jk-soiree.joker-v2 .jk-felt {background:transparent}
+.jk-soiree .sea-pool .sea-bubble,.jk-soiree .sea-shafts,.jk-soiree .jf-sky .sea-bubble {display:none}
+.jk-atmosphere {position:absolute;inset:0;overflow:hidden;border-radius:inherit;background:var(--jk-velvet);pointer-events:none}
+.joker-v2 .jk-felt .jk-atmosphere {inset:10rpx;border-radius:calc(var(--surface-radius) - 10rpx)}
+.jk-scene-print {display:block;position:absolute;height:202%;width:202%;bottom:-.5%;left:-.5%}
+.skin-joker-ace .jk-scene-print {left:-101.5%}
+.jk-atmosphere::after {content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#05031266,transparent 27%,var(--jk-smoke) 55%,#06071c67 65%,transparent 93%);box-shadow:inset 0 0 28rpx #0b031596}
+.jk-beam {position:absolute;height:82%;width:49%;top:-5%;left:.5%;background:linear-gradient(var(--jk-beam),transparent);clip-path:polygon(48% 0,54% 0,100% 100%,0 100%);transform-origin:50% 0;transform:rotate(-14deg)}
+.jk-beam.jk-west {left:auto;right:.5%;transform:rotate(14deg)}
+.jk-glimmer {position:absolute;width:6rpx;height:6rpx;background:#fffdea;border-radius:50%;box-shadow:0 0 8rpx 3rpx var(--jk-lamp)}
+.jk-soiree .tour-tagline,.jk-soiree .sea-kind,.jk-soiree .jk-preview .sea-last,.jk-soiree .jk-score {color:#fff5df;text-shadow:0 2rpx 4rpx #140a26,0 0 15rpx #140a2699}
+.jk-soiree .tour-wordmark {text-shadow:0 3rpx 1rpx #f2daae,0 6rpx 2rpx #552f27,0 8rpx 13rpx #2811267a}
+.jk-soiree .jk-track {box-shadow:inset 0 1rpx 5rpx #050620;background:#110f2961}
+.jk-soiree .jk-progress {background:linear-gradient(90deg,var(--jk-foil),#fff0ab)}
+.jk-soiree .jk-preview .sea-kind,.jk-soiree .sea-title {text-shadow:0 2rpx 5rpx #0a081d}
+.jk-soiree .curtain-glow {display:none}
+.jk-guest-star {display:block;overflow:hidden;position:absolute;left:-1%;top:-4%;width:102%;height:115%;border-radius:0 0 58rpx 58rpx;pointer-events:none;-webkit-mask-image:linear-gradient(transparent,#000 18%)}
+.jk-engraved,.jk-stencil {display:block;overflow:hidden;background:var(--jk-velvet)}
+.jk-stencil {position:absolute;inset:.02em;border-radius:.09em;opacity:.48}
+.jk-tarot {display:block;position:absolute;height:100%;width:201%;top:0;left:0}
+.skin-joker-ace .jk-tarot {left:-101%}
+.jk-soiree .jk-crew .jk-dash-card {background:var(--jk-smoke);border-color:#f3dbadbb}
+.jk-soiree .jk-dash-card .jk-add-mark {z-index:1;filter:drop-shadow(0 1rpx 6rpx #20081e)}
+.jk-soiree.mode-table .jk-hand .jk-slot:not(.jk-up) .jk-paper,.jk-soiree .jk-large-card .jk-paper {
+  background:linear-gradient(123deg,#fffef8,#fffdf4 62%,var(--jk-pulp));border-color:#e8c380
+}
+.jk-gilded {position:absolute;inset:4.5% 5.5%;border:1rpx solid #b1843b55;border-radius:calc(var(--paper)*.083);pointer-events:none}
+.jk-gilded::before {content:"";position:absolute;left:8%;bottom:6%;width:26%;height:8%;border-left:1px solid var(--jk-foil);border-bottom:1px solid var(--jk-foil);border-radius:0 0 0 100%}
+.skin-joker-ace .jk-gilded::before {height:4%;border-left:0;border-top:1rpx solid var(--jk-foil);border-radius:0;transform:skewX(-32deg)}
+.jk-gilded-large::before {left:7%;bottom:8%;opacity:.65}
+.jk-gilded-large::after {content:"";position:absolute;inset:21% 15%;border-radius:50%;border:1px solid #b17b3588;box-shadow:0 0 0 5rpx #d1943521}
+.skin-joker-ace .jk-gilded-large::after {inset:32% 23%;transform:rotate(45deg);border-radius:5%}
+.jk-soiree:not(.motion-reduced) .jk-beam {animation:jk-scanning 5.2s ease-in-out infinite alternate}
+.jk-soiree:not(.motion-reduced) .jk-west {animation-delay:-3.2s}
+.jk-soiree:not(.motion-reduced) .jk-glimmer {animation:jk-stardust 4.4s ease-out infinite}
+.jk-soiree:not(.motion-reduced) .jk-calling .jk-atmosphere::after {animation:jk-call .64s ease-out}
+.jk-soiree:not(.motion-reduced) .jk-up .jk-gilded {overflow:hidden}
+.jk-soiree:not(.motion-reduced) .jk-up .jk-gilded::after {content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,#fff8c976 48%,transparent 70%);animation:jk-metal .4s ease-out both}
+@keyframes jk-scanning {to{transform:rotate(0deg)}}
+@keyframes jk-stardust {0%,100%{opacity:0}27%{opacity:1}100%{transform:translate(12rpx,-32vw)}}
+@keyframes jk-metal {from{transform:translateX(-105%)}to{transform:translateX(105%)}}
+@keyframes jk-call {35%{box-shadow:inset 0 0 100rpx var(--jk-lamp)}}

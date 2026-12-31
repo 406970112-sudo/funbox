@@ -19,9 +19,13 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
+
+	"my-first-expo-app/backend/internal/atelier"
 )
 
 type BattleCommand struct {
+	AtelierTheme *atelier.Theme `json:"atelierTheme,omitempty"`
+	Atelier      *atelier.Store `json:"-"`
 	// JokerRules selects the rules on create. On join it advertises the newest supported
 	// version, without changing the room's rules. Omitted means legacy V1.
 	JokerGame        bool          `json:"-"`
@@ -729,6 +733,9 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 	if actor == "" || c.Action == "" || len(c.RequestID) > 96 || c.Action != "sync" && c.RequestID == "" {
 		return empty, nil, ErrInvalidInput
 	}
+	if c.AtelierTheme != nil && (c.Action != "start" || c.Sichuan || c.JokerGame || c.SangongGame || c.Atelier == nil || !strings.HasPrefix(actor, "u:")) {
+		return empty, nil, atelier.ErrInvalid
+	}
 	if c.JokerMove != nil && (!c.JokerGame || c.Action != "move") {
 		return empty, nil, ErrInvalidInput
 	}
@@ -1037,6 +1044,14 @@ func (s *Service) Battle(ctx context.Context, actor string, c BattleCommand) (Ba
 			}
 		}
 		if commandErr == nil {
+			if c.AtelierTheme != nil {
+				if i != 0 || r.Match != nil || len(r.Records) != 0 || r.Hand == nil {
+					return empty, nil, atelier.ErrForbidden
+				}
+				if err = c.Atelier.StartTheme(ctx, tx, strings.TrimPrefix(actor, "u:"), r.ChatID, c.RequestID, *c.AtelierTheme, now); err != nil {
+					return empty, nil, err
+				}
+			}
 			if _, err = tx.ExecContext(ctx, "INSERT INTO battle_receipts(actor,request_id,action,code) VALUES(?,?,?,?)", actor, c.RequestID, c.Action, r.Code); err != nil {
 				return empty, nil, err
 			}

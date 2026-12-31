@@ -58,8 +58,10 @@
             <button class="action" data-go="target" data-id="{{visit.current.i}}" bindtap="act">去钓{{visit.current.name}}</button></view>
         </block>
         <view wx:elif="{{sheet === 'detail'}}" class="center">
-          <view class="pool" bindtouchstart="swipeStart" bindtouchend="swipeEnd">
+          <view class="pool {{atelierSkin}} {{motion && atelierSkin ? 'tank-active' : ''}}" bindtouchstart="swipeStart" bindtouchend="swipeEnd">
             <fb-asset src="fishing/clay5.jpg" class="backdrop sea-{{record.spot}}" mode="aspectFill"/>
+            <fb-asset wx:if="{{atelierSkin}}" class="tank-art" src="atelier/playroom-water.png" mode="scaleToFill"/>
+            <view wx:if="{{atelierSkin && motion}}" class="tank-air" aria-hidden="true"><view/><view/><view/></view>
             <view class="pill">No. {{record.no}}</view>
             <button class="arrow" data-go="flip" data-id="-1" bindtap="act" aria-label="上一种"><view class="chevron prev"/></button>
             <view class="specimen"><template is="sprite" data="{{art:record.art}}"/></view>

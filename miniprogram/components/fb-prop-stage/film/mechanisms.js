@@ -3,11 +3,11 @@ const {pt,shift,mix,middle,progress,ease,tau,sin,cos,arc,palette} = require('./p
 // 单发和组合共用同一套对象，分别控制飞行、接触与接触后的状态。
 function mechanisms(pen){
   const {g,t,group,fade,oval,rectAt,path,textAt,sprite,halo,star,shine,hearts,spray,vapor}=pen
-  function streak(a,b,u,height,r,color='#fff6bd'){
+  function streak(a,b,u,height,r,color='#fff6bd',bend=0){
     for(let i=1;i<=4;i++){
       const v=u-.04*i
       if(v<0)break
-      fade(.65-i*.12,()=>path([arc(a,b,v,height),arc(a,b,v+.04,height)],color,r*(5-i)/4))
+      fade(.65-i*.12,()=>path([arc(a,b,v,height,bend),arc(a,b,v+.04,height,bend)],color,r*(5-i)/4))
     }
   }
   function flash(p,dt,color){

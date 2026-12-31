@@ -33,6 +33,7 @@ const stage = {
           this.requests = {}
         }
         this.canvas = canvas
+        require("../../utils/atelier-skins").bindCanvas(this)
         const { pixelRatio } = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
         const side = Math.round(rect.width * Math.min(3, pixelRatio || 1))
         canvas.width = side
@@ -99,7 +100,7 @@ const stage = {
         this.game.tick(prior ? clamp(elapsed / 1000, 0, 0.06) : 0)
         prior = now
         if (!this.playingView()) return
-        paint(this.ctx, this.game.frame(), this.images)
+        paint(this.ctx, this.game.frame(), this.images, require('../../utils/atelier-skins').skin(canvas))
         if (!rest && (now - updated > 46 || this.game.audio().phase !== this.data.hud.phase)) {
           this.updateHud()
           updated = now

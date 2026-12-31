@@ -1,0 +1,22 @@
+<import src="./atelier.wxml"/>
+<view wx:if="{{atAccess !== 'hidden' && signedIn && !wait.viewer}}" class="box at-party">
+  <view class="row"><text class="heading">结算庆祝</text><button class="at-action" bindtap="openAtelierGifts">全桌礼物 ›</button></view>
+  <view class="at-party-list">
+    <button wx:for="{{[atGifts[1],atGifts[3]]}}" wx:key="showKey" bindtap="openAtelierGifts" data-id="{{'gift-'+item.showKey}}" hover-class="fb-tap-card">
+      <template is="at-thumbnail" data="{{p:item,size:'at-celebrate-art'}}"/>
+      <text>{{item.name}}</text><text class="at-muted">{{item.price}} 积分</text>
+    </button>
+    <button bindtap="openAtelierGifts" data-kind="friend" hover-class="fb-tap-card">
+      <fb-asset class="at-celebrate-art at-parcel" src="points/gift.png" mode="aspectFit" fallback=""/>
+      <text>送好友礼物</text><text class="at-muted">30 积分</text>
+    </button>
+  </view>
+  <view class="at-muted" wx:if="{{atHistory.length}}">{{atHistory[0].sender}} 送给{{atHistory[0].to}} · {{atHistory[0].name}}</view>
+  <button wx:if="{{atExtras && final.personal}}" class="at-report-entry" bindtap="openAtelierPoster" hover-class="fb-tap-row">
+    <view class="at-expand">
+      <view>专属战报</view>
+      <view class="at-muted">4 款纪念海报 · {{atPoster ? '本场已兑换' : '20 积分 / 场 · 预览免费'}}</view>
+    </view>
+    <text class="at-action">{{atPoster ? '去保存' : '看效果'}}</text><view class="info-chevron"/>
+  </button>
+</view>

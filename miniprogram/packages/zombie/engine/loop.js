@@ -538,6 +538,19 @@ module.exports = function installLoop(game) {
         game.carrierArt(e)
       }
     }
+    const coat = require('../../../utils/atelier-skins').skin(canvas)
+    if (coat && p.hp > 0) {
+      const fire=coat.index===1
+      c.save();c.translate(p.x,p.y+5);c.scale(1,.58)
+      c.lineWidth=1.5;c.lineCap='round'
+      for(let i=0;i<3;i++) {
+        const a=game.elapsed*1.9+i*2.094
+        c.beginPath();c.arc(0,0,23,a,a+1.39)
+        c.strokeStyle=fire?'#ff8a28':'#56eeff';c.stroke()
+        c.beginPath();c.arc(23*math.cos(a),23*math.sin(a),2,0,6.284);c.fillStyle='#fff7ca';c.fill()
+      }
+      c.restore()
+    }
     if (duo) game.draw(q)
     game.draw(p)
     if (mods.drone && p.hp) game.sprite(11, game.drone.x, game.drone.y, 32)

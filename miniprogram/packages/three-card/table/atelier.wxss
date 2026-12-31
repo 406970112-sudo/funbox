@@ -1,0 +1,148 @@
+/* The table's established seats, timer and hit areas stay where they are.
+   Art is a non-interactive layer, including while its package loads. */
+.at-fill,.at-frame {display:block;position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.at-frame {width:117%;height:117%;left:-8.5%;top:-8.5%;z-index:1}
+.dock .at-frame,.member-face .at-frame {width:115%;height:115%;left:-7.5%;top:-7.5%}
+.seat.out .at-frame {opacity:.6}
+.at-table {position:absolute;inset:0 0 -12rpx;overflow:hidden;pointer-events:none;border-radius:18rpx 18rpx 0 0}
+.at-table::after {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#00122b3d,#0e24470a 60%,#04132e18)}
+.at-table ~ .pot .pot-line {padding:4rpx 17rpx;background:#051c2ba1;border:1rpx solid #fff3;border-radius:70rpx;color:#ffefc7;text-shadow:0 2rpx 6rpx #041222}
+.at-table ~ .seat .nameplate {background:#071a2ecf}
+.at-table ~ .seat .nameplate.prop-name-focus {background:#eaf4ff}
+.card.at-back {position:relative;overflow:hidden;border:none}
+.at-print {display:block;pointer-events:none;overflow:hidden;border:none}
+.dock .at-wait-name {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at-nick,.at-message {position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;max-width:100%;min-width:0;white-space:nowrap;line-height:1.23;font-weight:700}
+.at-nick::before,.at-message::before {content:"";position:absolute;inset:12% 7% 14%;background:#f0f5ff;border-radius:20rpx;pointer-events:none}
+.at-letter-prism::before,.at-letter-crown::before {background:#27243b}
+.at-nick {padding:.26em 1.32em .29em;font-size:clamp(11px,3.14vw,14px);max-width:min(21vw,90px)}
+.at-nick text,.at-message text {position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.at-message {padding:.38em 1.64em .44em 1.32em;font-size:14px;text-shadow:0 .5px 1px #fffa}
+.at-self-title {min-width:0}
+.at-self-title .balance {white-space:nowrap;margin-top:1rpx;gap:3rpx;font-size:min(3.1vw,1.95vh)}
+.at-mine-state {font-weight:500;color:#53627c;font-size:min(2.8vw,11px)}
+.at-self-title .balance.at-large {font-size:min(2.83vw,1.9vh);gap:2rpx;letter-spacing:-.02em}
+.at-large .at-mine-state {font-size:.9em}
+.at-self-title .at-nick {font-size:clamp(10px,2.9vw,13px);max-width:100%;padding:.23em 1.2em .28em}
+.nameplate .at-nick {max-width:18vw;margin:-6rpx 0 -6rpx -12rpx}
+.count-7 .at-nick,.count-8 .at-nick {max-width:17.2vw;font-size:min(3vw,1.86vh)}
+/* 边座中心距屏边仅 14vw。保留完整分数，让昵称收缩。 */
+.at-room .seat .nameplate {box-sizing:border-box;max-width:28vw}
+.at-room.count-2 .seat .nameplate,.at-room.count-3 .seat .nameplate {max-width:38vw}
+.at-room.count-3 .nameplate .at-nick {max-width:21vw}
+.at-room.count-7 .nameplate,.at-room.count-8 .nameplate {max-width:27vw;padding-right:8rpx;gap:4rpx}
+.at-room .nameplate image {flex:none}
+.at-room .seat .nameplate text {min-width:0}
+.at-score {flex:none}
+.at-score-wide {font-size:.9em;letter-spacing:-.02em}
+@media(max-height:620px) {
+  .at-room.count-8:not(.prop-dense):not(.prop-turn),.at-room.count-7:not(.prop-dense):not(.prop-turn) {--voice-key:38px;--voice-bottom:5px}
+  .at-room.count-8:not(.prop-dense) .chat-quick-trigger,.at-room.count-7:not(.prop-dense) .chat-quick-trigger {height:31px}
+  .at-room.count-8:not(.prop-dense) .chat-quick-label,.at-room.count-7:not(.prop-dense) .chat-quick-label {height:23px}
+}
+.chat-bubble-row .at-message {font-size:clamp(12px,3.5vw,14px);padding:.33em 1.73em .41em 1.37em}
+.battle .chat-pop.at-pop {padding:0;box-shadow:none;background:none;min-height:0;border-radius:0}
+.chat-pop.at-pop::before {display:none}
+.at-pop .at-message {font-size:clamp(12px,3.5vw,14px)}
+.at-pop.pop-self {bottom:102%;max-width:30vw}
+.at-pop.pop-self .at-message {font-size:clamp(11px,3.15vw,13px)}
+.at-verdict {position:relative;min-height:clamp(92px,18vh,174px);background:#142849;border-radius:24rpx;overflow:hidden;margin-bottom:16rpx;color:white}
+.at-verdict-text {position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24rpx 28rpx;background:linear-gradient(0deg,#050d27df,transparent 82%);text-shadow:0 1px 4px #0c0717}
+.at-verdict-text text {font-size:23rpx;color:#ffdf9c}
+.at-verdict-text view {font-weight:750;font-size:36rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.at-theme-link,.at-panel-heading,.at-party-list,.at-person,.at-privacy,.at-editions,.at-order,.at-example,.at-report-entry,.at-alert {display:flex;align-items:center;gap:18rpx}
+.battle .at-theme-link {width:100%;font-size:28rpx;padding:22rpx 24rpx;color:#172139;text-align:left;background:white;border-radius:28rpx;box-shadow:0 5rpx 17rpx #25406709}
+.mode-lobby .at-theme-link {margin-top:16rpx;padding:13rpx 24rpx}
+.at-entry-art {display:block;flex:none;height:84rpx;width:104rpx;overflow:hidden;border-radius:17rpx;background:#ebf2ff}
+.at-expand {flex:1;min-width:0;text-align:left;line-height:1.5;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.at-expand view {overflow:hidden;text-overflow:ellipsis}
+.at-title,.at-subtitle {font-size:29rpx;font-weight:700}
+.at-muted {font-weight:480;color:#62718a;font-size:24rpx;line-height:1.5}
+.battle .at-action {color:#2456db;font-weight:650;font-size:25rpx;flex:none}
+.at-grip {height:8rpx;width:72rpx;background:#e4e8ef;border-radius:10rpx;margin:16rpx auto 6rpx}
+.at-panel {width:100%;max-height:94vh;overflow-y:auto;box-sizing:border-box;background:white;color:#16213d;line-height:1.45;padding:0 28rpx calc(25rpx + env(safe-area-inset-bottom));border-radius:38rpx 38rpx 0 0;font-size:26rpx;font-weight:560}
+.at-panel-heading {height:89rpx;flex:none;margin-bottom:12rpx}
+.at-panel-heading .heading {flex:1}
+.at-panel .at-close {display:flex;align-items:center;justify-content:center;font-size:39rpx;width:58rpx;height:58rpx;border-radius:50%;background:#f0f3f9;color:#465674}
+.at-scroll {width:100%;height:50vh;min-height:0;overflow:hidden}
+.at-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14rpx;padding:5rpx}
+.at-grid .at-option {display:flex;flex-direction:column;align-items:center;box-sizing:border-box;gap:3rpx;min-width:0;width:100%;overflow:hidden;padding:7rpx 7rpx 12rpx;background:#f5f7fb;border:3rpx solid transparent;border-radius:23rpx;color:#19284a;font-size:24rpx;font-weight:680}
+.at-thumb {display:block;width:100%;height:131rpx;overflow:hidden;flex:none;border-radius:14rpx;margin-bottom:5rpx;background:#e8efff}
+.at-symbol {display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:93rpx}
+.at-symbol > text {font-size:21rpx;line-height:1.2;color:#1c3859;text-align:center}
+.at-badge {display:block;width:1em;height:1em;overflow:hidden}
+.at-round {border-radius:50%}
+.at-small .at-symbol {font-size:53rpx}
+.at-entry-art .at-symbol {font-size:68rpx}
+.at-order-picture .at-symbol {font-size:80rpx}
+.at-grid .at-option .at-muted {font-size:23rpx}
+.at-panel .at-selected {background:#eff4ff;border-color:#3264f9;color:#1e47bf}
+.at-subtitle {margin:22rpx 2rpx 12rpx}
+.at-note {text-align:center;margin:18rpx auto 5rpx}
+.at-note+.at-note {margin-top:4rpx}
+.at-actions,.at-full {margin-top:20rpx}
+.at-actions button,.at-full {font-size:28rpx;min-height:82rpx}
+.at-full {width:100%}
+.at-person,.at-order {width:100%;padding:17rpx 12rpx;font-size:27rpx;color:#162445;border-bottom:1rpx solid #eef1f7}
+.at-small {display:block;flex:none;width:64rpx;height:64rpx;background:#e7efff;border-radius:50%;overflow:hidden}
+.at-person .at-small {width:73rpx;height:73rpx}
+.at-list {max-height:55vh}
+.at-profile {position:relative;height:291rpx;overflow:hidden;border-radius:25rpx;display:flex;align-items:center;padding:0 51rpx;gap:33rpx;background:linear-gradient(110deg,#102047,#345a8d);color:white}
+.at-portrait {position:relative;width:126rpx;height:126rpx;flex:none}
+.at-portrait-photo {display:block;width:100%;height:100%;overflow:hidden;border-radius:50%;background:#ebf1fb}
+.at-profile-name {position:relative;max-width:43%;font-weight:750;font-size:34rpx;text-shadow:0 2rpx 6rpx #071128}
+.at-profile-name .at-nick {font-size:28rpx;max-width:26vw;text-shadow:none}
+.at-profile-name>view {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.at-profile-name>text {display:block;font-size:24rpx;margin-top:10rpx;color:#f9f4dd;font-weight:540}
+.at-example {justify-content:center;margin-top:15rpx}
+.at-roster {white-space:nowrap}
+.at-choice {display:inline-flex;align-items:center;padding:8rpx;gap:9rpx;max-width:185rpx;border:3rpx solid transparent;border-radius:17rpx;margin-right:13rpx}
+.at-choice text {overflow:hidden;text-overflow:ellipsis}
+.at-order-picture {width:100rpx;height:100rpx;display:block;overflow:hidden;border-radius:12rpx;flex:none}
+.at-alert {justify-content:space-between;border-radius:17rpx;background:#fff2ee;color:#8d3018;font-size:25rpx;margin-bottom:15rpx;padding:12rpx 16rpx}
+.at-alert button {color:#be441a;font-weight:660}
+.at-preparing {position:fixed;z-index:24;pointer-events:none;top:45%;left:50%;transform:translateX(-50%);padding:20rpx 32rpx;background:#091c36df;border-radius:21rpx;color:white;font-size:27rpx;white-space:nowrap}
+.at-party-list {margin:17rpx 0 24rpx}
+.at-party-list button {flex:1;min-width:0;padding:0 0 12rpx;background:#f4f7fb;border-radius:18rpx;overflow:hidden}
+.at-party-list text {display:block;font-size:24rpx}
+.at-celebrate-art {display:block;width:100%;height:117rpx;margin-bottom:12rpx;background:#e8eefb}
+.at-parcel {background:linear-gradient(117deg,#ffe6cf,#fff9ea)}
+.at-report-entry {border-top:1rpx solid #ebeff5;padding:18rpx 0 4rpx;width:100%;font-weight:650;font-size:29rpx}
+.at-editions {gap:7rpx;margin-bottom:16rpx}
+.at-editions button {flex:1;font-size:24rpx;min-height:58rpx;background:#f2f5fc;border-radius:15rpx;color:#405679}
+.at-editions .at-active {background:#e1ecff;color:#244ed9;font-weight:700}
+.at-record {background:#f3f5f9;border-radius:21rpx;overflow:hidden;height:46vh}
+.at-poster {display:block;width:100%}
+.at-privacy {justify-content:space-between;gap:4rpx}
+.at-privacy label {font-size:23rpx;gap:0;min-height:66rpx;border:none}
+.at-privacy switch {margin:0 -12rpx;transform:scale(.63)}
+.at-retry {display:flex;align-items:center;justify-content:center;flex-direction:column;height:40vh;gap:20rpx}
+.at-offstage {width:375px;height:680px;position:fixed;left:-1200px;top:0;pointer-events:none}
+.at-film {position:fixed;z-index:24;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:center}
+.at-film.at-preview-film {pointer-events:auto;background:#04102275}
+.at-stage {position:relative;overflow:hidden;width:min(88vw,49vh);height:min(117vw,65vh);border-radius:40rpx;background:linear-gradient(150deg,#20344a,#142338);box-shadow:0 18rpx 54rpx #08102957}
+.at-credit {position:absolute;bottom:0;left:0;right:0;padding:90rpx 17rpx 40rpx;text-align:center;background:linear-gradient(0deg,#0a0b22db,transparent);color:#fff6d5;text-shadow:0 2rpx 8rpx #121123;font-size:26rpx;line-height:1.5}
+.at-credit view,.at-credit text {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.at-credit view {font-size:41rpx;font-weight:750}
+.at-stage .at-skip {pointer-events:auto;position:absolute;right:18rpx;top:20rpx;padding:11rpx 24rpx;background:#08112987;border:1rpx solid #fff9;color:white;font-size:24rpx;border-radius:50rpx}
+.at-film-small {z-index:1;align-items:flex-start;top:clamp(83px,18vh,170px)}
+.at-film-small .at-stage {width:min(32vw,17vh);height:min(40vw,21vh);border-radius:18rpx}
+.at-film-small .at-credit {font-size:19rpx;padding:45rpx 6rpx 8rpx}
+.at-film-small .at-credit view {font-size:23rpx}
+.at-film-small .at-skip {display:none}
+@media(max-height:600px) {
+  .at-scroll {height:43vh}
+  .at-editions button {min-height:52rpx}
+  .at-actions button,.at-full {min-height:73rpx}
+  .at-note {margin-top:12rpx}
+  .at-panel-heading {height:78rpx}
+}
+/* Keep the performance inside the board and below the original hand controls. */
+.at-live-film {background:#10213c}
+.at-toast {position:absolute;top:58.8%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5rpx;max-width:39vw;color:white;background:#07152fcf;padding:5rpx 14rpx;border-radius:24rpx;font-weight:570;font-size:clamp(10px,2.95vw,13px);white-space:nowrap}
+.at-toast text {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.at-verdict {height:clamp(102px,18vh,168px);min-height:0;background:linear-gradient(120deg,#152846,#203556)}
+.at-winner-art {position:absolute;left:0;top:0;display:block;width:clamp(76px,13.5vh,126px);height:100%;pointer-events:none}
+.at-verdict-text {left:clamp(76px,13.5vh,126px);background:none;gap:7rpx;justify-content:center}
+.at-verdict-text text:last-child {font-size:21rpx;color:#e3eeff}
+.at-list {max-height:44vh}

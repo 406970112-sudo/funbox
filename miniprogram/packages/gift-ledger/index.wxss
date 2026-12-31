@@ -234,3 +234,38 @@
   border-radius: 4rpx;
 }
 .plus-icon::after { transform: rotate(90deg); }
+
+.ledger-home .cover.has-binding { position:relative; overflow:hidden; background:#fff9ec; }
+.has-binding .book-binding { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+/* Align this 3:2 illustration to the top edge, including the bird. Extra
+   space for very large totals must not stretch it. */
+.book-binding .binding-plate {
+  position:absolute; top:0; width:100%; height:0; padding-top:66.66667%; box-sizing:content-box;
+}
+.book-binding .binding-sheet { display:block; position:absolute; width:202%; height:202%; left:-.5%; top:-.5%; }
+.book-binding::after { content:""; position:absolute; inset:0; background:linear-gradient(94deg,#fffcf9fc,#fffdf6df 38%,#fffdf6ad 58%,#fffefa00 82%); }
+.book-binding.tool-ledger-people::after { background:linear-gradient(94deg,#fffffcfa,#fffffbea 34%,#fffffbb3 52%,#ffffff00 73%); }
+.book-binding.tool-ledger .binding-sheet,.book-binding.tool-ledger-people .binding-sheet { top:-101.5%; }
+.book-binding.tool-ledger-people .binding-sheet { left:-101.5%; }
+.cover.has-binding .cover-main,.cover.has-binding .cover-foot { position:relative; }
+.cover.has-binding .cover-tools { flex-wrap:wrap; gap:4rpx 12rpx; }
+.cover.has-binding .icon-btn { min-height:74rpx; min-width:74rpx; }
+.cover.has-binding .cover-main .totals { width:74%; }
+.cover.has-binding .wide-sum .totals {
+  width:78%; box-sizing:border-box; background:linear-gradient(92deg,#fffef8f2,#fffef8e8 80%,#fffef8b8);
+  border-radius:17rpx; padding:12rpx 16rpx; margin:12rpx 0 6rpx;
+}
+.cover.has-binding .stack-sum .totals { width:84%; }
+.cover .stack-sum .totals { flex-direction:column; gap:8rpx; }
+.cover .stack-sum .total-column { display:flex; align-items:center; width:100%; }
+.cover .stack-sum .number { flex:1; min-width:0; margin:0 0 0 18rpx; }
+.cover .stack-net { flex-wrap:wrap; gap:0; padding-top:14rpx; }
+.cover .stack-net .cover-balance { flex:0 0 100%; }
+.cover .stack-net .cover-pending-link { min-height:68rpx; }
+.ledger .cover.has-binding .address-book {
+  display:flex;align-items:center;gap:10rpx;min-height:72rpx;
+  color:#17594f;padding:0 14rpx;font-size:25rpx;font-weight:600;
+  background:#ffffffe5; border-radius:20rpx;
+}
+.address-book .arrow { border-color:currentColor; }
+.cover.has-binding .cover-foot { margin:0 -30rpx;padding-left:30rpx;padding-right:30rpx;background:#ffffffeb; }

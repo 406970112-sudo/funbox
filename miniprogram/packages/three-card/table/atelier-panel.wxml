@@ -1,0 +1,152 @@
+<import src="/templates/battle-avatar.wxml"/>
+<import src="./atelier.wxml"/>
+<view wx:if="{{sheet === 'atelier'}}" class="mask at-mask" catchtap="dismiss" catchtouchmove="noop">
+  <view class="at-panel" catchtap="noop" aria-role="dialog" aria-label="{{atTabs[atTab]}}">
+    <view class="at-grip"/>
+    <view class="at-panel-heading">
+      <view class="heading">{{atTab === 'confirm' && atOrder.showKey ? '确认送出' : atTabs[atTab]}}</view>
+      <text wx:if="{{atTab === 'gifts' || atTab === 'confirm' || atTab === 'friend' || atTab === 'report'}}" class="at-muted">{{atBalance != null ? '可用 '+atBalance+' 积分' : atLoading ? '同步中' : ''}}</text>
+      <button disabled="{{atPending && atTab === 'confirm'}}" bindtap="dismiss" class="at-close" aria-label="关闭">×</button>
+    </view>
+    <view wx:if="{{atIssue}}" class="at-alert"><text>{{atIssue}}</text><button wx:if="{{atTab !== 'confirm'}}" bindtap="retryAtelierRead">刷新</button></view>
+    <block wx:if="{{atTab === 'themes'}}">
+      <scroll-view scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" class="at-scroll">
+        <view class="at-grid">
+          <button wx:for="{{atThemes}}" wx:key="id" class="at-option {{atChoice.id === item.id ? 'at-selected' : ''}}"
+            aria-pressed="{{atChoice.id === item.id}}" bindtap="chooseAtelierTheme" data-id="{{item.id}}" hover-class="fb-tap-card">
+            <template is="at-thumbnail" data="{{p:item,size:'at-thumb',fit:!item.id}}"/>
+            <text>{{item.name}}</text>
+            <text class="at-muted">{{item.id ? item.price+' 积分' : '免费'}}</text>
+          </button>
+        </view>
+      </scroll-view>
+      <view class="at-note">{{atChoice.id ? atChoice.deck+'牌背 · '+atChoice.effect+' · '+atChoice.track : '沿用默认桌布和牌背'}}</view>
+      <view class="at-note at-muted">选择不扣分，房主确认开局时结算，续局不再扣分。</view>
+      <view class="actions at-actions">
+        <button class="soft" data-view="themes" bindtap="browseAtelier">试坐预览</button>
+        <button class="primary" bindtap="applyAtelierTheme">选择{{atChoice.name}}</button>
+      </view>
+    </block>
+    <block wx:elif="{{atTab === 'gifts'}}">
+      <scroll-view scroll-y enhanced="{{true}}" show-scrollbar="{{false}}" class="at-scroll">
+        <view class="at-grid">
+          <button wx:for="{{atGifts}}" wx:key="showKey" class="at-option {{atGift.showKey === item.showKey ? 'at-selected' : ''}}"
+            aria-pressed="{{atGift.showKey === item.showKey}}" bindtap="chooseAtelierGift" data-id="{{'gift-'+item.showKey}}" hover-class="fb-tap-card">
+            <template is="at-thumbnail" data="{{p:item,size:'at-thumb'}}"/>
+            <text>{{item.name}}</text>
+            <text class="at-muted">{{item.price}} 积分</text>
+          </button>
+        </view>
+        <block wx:if="{{atHistory.length}}">
+          <view class="at-subtitle">本场礼物 · 最近 {{atHistory.length}} 份</view>
+          <button class="at-person" wx:for="{{atHistory}}" wx:key="seq" data-seq="{{item.seq}}" bindtap="replayAtelier">
+            <template is="at-thumbnail" data="{{p:item,size:'at-small'}}"/>
+            <view class="at-expand"><view>{{item.name}}</view><view class="at-muted">{{item.sender}} 送给{{item.to}}</view></view>
+            <text class="at-action">回看</text>
+          </button>
+        </block>
+      </scroll-view>
+      <view class="at-note">{{atGift.line}}</view>
+      <view class="actions at-actions">
+        <button class="soft" bindtap="previewAtelierGift">免费预览</button>
+        <button class="primary" bindtap="prepareAtelier" disabled="{{atPending || atLoading || !!atIssue}}">送全桌 · {{atGift.price}} 积分</button>
+      </view>
+    </block>
+    <block wx:elif="{{atTab === 'friend'}}">
+      <view class="at-subtitle row">送一句祝福<button class="at-action" bindtap="previewAtelierBox">看拆礼盒动画 ›</button></view>
+      <view class="at-editions">
+        <button wx:for="{{atWishes}}" wx:key="*this" class="{{item === atWish ? 'at-active' : ''}}" data-wish="{{item}}" bindtap="chooseAtelierWish">{{item}}</button>
+      </view>
+      <scroll-view scroll-y class="at-list" enhanced="{{true}}">
+        <button wx:for="{{atRecipients}}" wx:key="id" class="at-person" disabled="{{atPending || atLoading || !!atIssue}}" bindtap="prepareAtelier" data-id="{{item.id}}">
+          <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'at-small'}}"/>
+          <view class="at-expand">{{item.name}}</view><text class="at-action">送给 TA</text>
+        </button>
+        <view wx:if="{{!atRecipients.length}}" class="at-note">{{atLoading ? '正在确认同桌好友…' : '暂无可收礼的同桌登录好友'}}</view>
+      </scroll-view>
+      <view class="at-note at-muted">每次 30 积分 · 仅展示祝福，不转移积分。</view>
+    </block>
+    <block wx:elif="{{atTab === 'profile'}}">
+      <view class="at-profile">
+        <atelier-art wx:if="{{atLooks[atPerson.id].card}}" kind="card" class="at-fill" mode="live" code="{{atLooks[atPerson.id].card}}" motion="{{!motionClass}}"/>
+        <view class="at-portrait">
+          <template is="battle-avatar" data="{{p:atPerson,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'at-portrait-photo'}}"/>
+          <template wx:if="{{atLooks[atPerson.id].frame}}" is="at-frame" data="{{id:atLooks[atPerson.id].frame, motion:!motionClass}}"/>
+        </view>
+        <view class="at-profile-name">
+          <template wx:if="{{atLooks[atPerson.id].nick}}" is="at-nick" data="{{name:atPerson.name,look:atLooks[atPerson.id],motion:!motionClass}}"/>
+          <view wx:else>{{atPerson.name}}</view>
+          <text>{{atPerson.id === self.id ? '我的名片' : atPerson.i === 0 ? '房主' : '同桌牌友'}}</text>
+        </view>
+      </view>
+      <view wx:if="{{atLooks[atPerson.id].bubble}}" class="at-example">
+        <template is="at-short-chat" data="{{message:'好牌！',look:atLooks[atPerson.id],motion:!motionClass}}"/>
+        <text class="at-muted">气泡示例</text>
+      </view>
+      <view class="at-actions actions" wx:if="{{atLooks[atPerson.id].entry || atLooks[atPerson.id].win}}">
+        <button wx:if="{{atLooks[atPerson.id].entry}}" class="soft" data-kind="entry" bindtap="previewAtelierLook">看入场动画</button>
+        <button wx:if="{{atLooks[atPerson.id].win}}" class="soft" data-kind="win" bindtap="previewAtelierLook">看获胜特效</button>
+      </view>
+      <view class="at-subtitle">切换牌友</view>
+      <scroll-view class="at-roster" scroll-x enhanced="{{true}}" show-scrollbar="{{false}}">
+        <button wx:for="{{members}}" wx:key="id" data-id="{{item.id}}" class="at-choice {{atPerson.id === item.id ? 'at-selected' : ''}}" bindtap="openAtelierProfile">
+          <template is="battle-avatar" data="{{p:item,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'at-small'}}"/>
+          <text>{{item.id === self.id ? '我' : item.name}}</text>
+        </button>
+      </scroll-view>
+      <button class="primary at-full" bindtap="browseAtelier">我的装扮</button>
+    </block>
+    <block wx:elif="{{atTab === 'report'}}">
+      <view class="at-editions">
+        <button wx:for="{{atEditions}}" wx:key="*this" data-edition="{{index}}" aria-pressed="{{atEdition === index}}"
+          class="{{atEdition === index ? 'at-active' : ''}}" bindtap="changeAtelierPoster">{{item}}</button>
+      </view>
+      <scroll-view scroll-y class="at-scroll at-record">
+        <image wx:if="{{atPreview}}" mode="widthFix" class="at-poster" src="{{atPreview}}" show-menu-by-longpress="{{false}}"/>
+        <view wx:elif="{{atReportError}}" class="at-retry">
+          <view>海报暂未生成，未使用的版式可稍后重试</view>
+          <button class="soft" bindtap="renderAtelierPoster">重新生成</button>
+        </view>
+        <view wx:else class="at-retry">正在排版本场战绩…</view>
+      </scroll-view>
+      <view class="at-privacy">
+        <label>显示金币<switch color="#2d5bff" checked="{{atMoney}}" data-field="money" bindchange="changeAtelierPoster"/></label>
+        <label wx:if="{{atMoney}}">显示积分流向<switch color="#2d5bff" checked="{{atFlow}}" data-field="flow" bindchange="changeAtelierPoster"/></label>
+        <button class="at-action" bindtap="openClassicPoster">免费版 ›</button>
+      </view>
+      <view class="at-actions actions" wx:if="{{atPoster}}">
+        <button class="soft" bindtap="deliverAtelierPoster" data-action="save" disabled="{{!atPreview}}">保存高清图</button>
+        <button class="primary" bindtap="deliverAtelierPoster" data-action="share" disabled="{{!atPreview}}">转发给朋友</button>
+      </view>
+      <button wx:else class="primary at-full" disabled="{{!atPreview || atLoading || !!atIssue}}" bindtap="prepareAtelier">兑换本场全部 4 款 · 20 积分</button>
+      <canvas id="atelierReport" type="2d" class="at-offstage"/>
+    </block>
+    <block wx:elif="{{atTab === 'confirm' && atOrder}}">
+      <view class="at-order">
+        <template is="at-thumbnail" data="{{p:atOrder,size:'at-order-picture',fit:true}}"/>
+        <view class="at-expand"><view class="at-title">{{atOrder.wish || atOrder.name}}</view>
+          <view class="at-muted">{{atOrder.showKey ? '送给' + atOrder.recipient : '本场全部 4 款，可重复保存'}}</view>
+        </view>
+        <text>{{atOrder.price}} 积分</text>
+      </view>
+      <view class="at-note">{{atOrder.showKey ? '送出后仅展示特效，不转移积分。' : '同一场次重复使用不再扣分。'}}</view>
+      <view wx:if="{{atBalance != null}}" class="at-note at-muted">
+        {{atBalance >= atOrder.price ? '确认后剩余 '+(atBalance-atOrder.price)+' 积分' : '还差 '+(atOrder.price-atBalance)+' 积分'}}
+      </view>
+      <view class="actions at-actions">
+        <button class="soft" disabled="{{atPending}}" bindtap="cancelAtelierOrder">返回</button>
+        <button wx:if="{{atBalance != null && atBalance < atOrder.price && (!atIssue || atIssue === '可用积分不足')}}" class="primary" bindtap="openMatchCenter">去赚积分</button>
+        <button wx:else class="primary" loading="{{atPending || !!atPreparing}}" disabled="{{atPending || !!atPreparing}}" bindtap="placeAtelierOrder">{{atPreparing || (atOrder.showKey ? '确认送出' : '确认兑换')}}</button>
+      </view>
+    </block>
+  </view>
+</view>
+<view wx:if="{{atPreparing && mode === 'lobby'}}" class="at-preparing" aria-live="polite">{{atPreparing}}</view>
+<view wx:if="{{atFilm && ((!sheet && (mode !== 'table' || hand.ended)) || sheet === 'atelier' || sheet === 'result') && !posterOpen && !chatOpen && !moreOpen && !hand.vote && !hand.rematch && !duel && !peek && !banners[0].flare}}"
+  class="at-film {{mode === 'lobby' && !sheet ? 'at-film-small' : ''}} {{sheet ? 'at-preview-film' : ''}}" catchtap="closeAtelierFilm" data-n="{{atFrame}}" aria-live="polite">
+  <view class="at-stage">
+    <atelier-art class="at-fill" mode="live" kind="{{atFilm.kind}}" code="{{atFilm.code}}" step="{{atFrame}}" phase="win" members="{{atFilm.members}}" motion="{{!motionClass}}" bind:ready="atelierFilmReady" bind:error="atelierFilmError" data-n="{{atFrame}}"/>
+    <view class="at-credit"><view>{{atFilm.name}}</view><text>{{atFilm.caption}}</text></view>
+    <button class="at-skip" catchtap="closeAtelierFilm" data-n="{{atFrame}}">跳过</button>
+  </view>
+</view>

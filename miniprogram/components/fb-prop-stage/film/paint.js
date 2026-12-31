@@ -10,7 +10,7 @@ const ease=u=>1-(1-u)**3
 const smooth=u=>u*u*(3-2*u)
 const tau=2*Math.PI
 const {sin,cos}=Math
-const arc=(a,b,u,h)=>shift(middle(a,b,u),0,-4*h*u*(1-u))
+const arc=(a,b,u,h,bend=0)=>shift(middle(a,b,u),4*bend*u*(1-u),-4*h*u*(1-u))
 const palette={spark:['#fffdd5','#ffbc24','#ff7334'],party:['#ff6688','#ffcf3e','#52def5','#d49bff','#fff'],water:['#dafaff','#59cbff','#38a9ff'],red:['#fc4420','#e9201c','#fe7547']}
 
 const { ids, item, atlas } = require("../../../utils/table-props");

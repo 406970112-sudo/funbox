@@ -11,6 +11,7 @@
 @import "./unseal.wxss";
 @import "./bazaar.wxss";
 @import "./finale.wxss";
+@import "./atelier.wxss";
 
 .joker {font-variant-numeric:tabular-nums}
 .jk-clip {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

@@ -302,6 +302,7 @@ const methods = {
   hideProps() { this.pendingProps = null; stage(this)?.pause(); },
 };
 function ledger(e) {
+  if (e.source === "atelier") return e.propKind || e.taskLabel || "积分权益";
   const text = { unlock:"解锁道具", use:"互动道具", refund:"道具积分退回" };
   return (text[e.propKind] || "道具") + " · " + (names[ids.indexOf(e.propId)] || e.propId);
 }

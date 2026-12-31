@@ -2,6 +2,7 @@
 @import "../table/index.wxss";
 @import "./tiles.wxss";
 @import "./details.wxss";
+@import "./atelier.wxss";
 
 /* Entry and waiting room */
 .sc-page .mp-logo { font-size:162rpx; }

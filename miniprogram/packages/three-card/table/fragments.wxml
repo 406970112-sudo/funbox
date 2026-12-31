@@ -51,7 +51,8 @@
   <view class="fan" aria-hidden="{{!!peeking}}">
     <block wx:for="{{cards}}" wx:key="i" wx:for-item="card">
       <view wx:if="{{card.face && !conceal}}" class="card face {{card.red ? 'red' : ''}} {{flip ? 'hero-card' : ''}}">
-        <image wx:if="{{flip && art.card}}" class="card-back-ghost" mode="scaleToFill" src="{{art.card}}" aria-hidden="true"/>
+        <atelier-art wx:if="{{flip && deck}}" class="card-back-ghost at-print card-fallback" kind="back" base-card="{{art.card}}" code="{{deck}}" mode="thumb" motion="{{false}}" aria-hidden="true"/>
+        <image wx:elif="{{flip && art.card}}" class="card-back-ghost" mode="scaleToFill" src="{{art.card}}" aria-hidden="true"/>
         <view wx:elif="{{peeking}}" class="card-back-ghost card-fallback"/>
         <view class="rank">{{card.rank}}<view>{{card.suit}}</view></view><text class="suit">{{card.suit}}</text>
         <view wx:if="{{flip}}" class="card-sheen" aria-hidden="true"/>
@@ -65,11 +66,22 @@
   <image wx:if="{{art.chips && chip.face}}" class="chip-face" style="{{chip.face}}" src="{{art.chips}}" mode="scaleToFill" aria-hidden="true"/>
   <view wx:else class="chip-fallback value-{{chip.value === 0.5 ? 'half' : chip.value}}">{{chip.value}}</view>
 </template>
+<template name="pot-payouts">
+  <view class="pot-payouts">
+    <view wx:for="{{payouts}}" wx:key="seat" class="pot-payout">
+      <text class="payout-name">{{item.name}}</text><text class="payout-score">{{item.text}}</text>
+    </view>
+  </view>
+</template>
 <template name="tableEffects">
   <view class="table-fx" aria-live="polite">
-    <image wx:if="{{fx.deck && art.card}}" class="dealer-pack" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))" src="{{art.card}}" mode="scaleToFill"/>
+    <atelier-art wx:if="{{fx.deck && deck}}" class="dealer-pack at-print card-fallback" kind="back" base-card="{{art.card}}" code="{{deck}}" mode="thumb" motion="{{false}}" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))"/>
+    <image wx:elif="{{fx.deck && art.card}}" class="dealer-pack" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))" src="{{art.card}}" mode="scaleToFill"/>
+    <view wx:elif="{{fx.deck}}" class="dealer-pack card-fallback" style="{{fx.deck}}animation-duration:calc({{notice.duration}}ms * var(--pace))"/>
     <view wx:for="{{fx.cards}}" wx:key="index" class="flight {{fx.deck ? 'dealt' : 'discard'}}" style="{{item.style}}">
-      <image wx:if="{{art.card}}" src="{{art.card}}" mode="scaleToFill"/>
+      <atelier-art wx:if="{{deck}}" class="at-print card-fallback" kind="back" base-card="{{art.card}}" code="{{deck}}" mode="thumb" motion="{{false}}"/>
+      <image wx:elif="{{art.card}}" class="flight-back" src="{{art.card}}" mode="scaleToFill"/>
+      <view wx:else class="flight-back card-fallback"/>
     </view>
     <view wx:for="{{fx.flights}}" wx:key="index" class="flight flying-chip {{fx.kind === 'pot' ? 'payout' : ''}}" style="{{item.style}}">
       <view class="air-token" aria-hidden="true">
@@ -98,7 +110,10 @@
         </view>
       </view>
       <view wx:elif="{{fx.deck}}" class="action-flag deal-flag"><template is="dealer-crown" data="{{art:art}}"/><text>{{fx.dealerName}}</text>发牌</view>
-      <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag"><template is="dealer-crown" data="{{art:art}}"/><text>{{fx.winner}}</text>赢得 {{fx.total}} 分</view>
+      <view wx:elif="{{notice.kind === 'pot'}}" class="action-flag gold-flag win-flag">
+        <template is="dealer-crown" data="{{art:art}}"/>
+        <template is="pot-payouts" data="{{payouts:notice.payouts}}"/>
+      </view>
       <view wx:elif="{{notice.kind === 'raise'}}" class="action-flag gold-flag raise-flag {{notice.value.length > 5 ? 'long-price' : ''}}" style="{{fx.label}}">
         <view class="raise-icon" aria-hidden="true"><view/></view>
         <text>加注 {{notice.amount}}</text>

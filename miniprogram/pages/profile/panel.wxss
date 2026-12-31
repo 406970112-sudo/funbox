@@ -391,3 +391,8 @@
   .avatar { width: 102rpx; height: 102rpx; }
   .identity-name, .guest-title { font-size: 31rpx; }
 }
+
+.profile-portrait { flex: none; position:relative; display:flex; }
+.profile-portrait.wearing .avatar { border-radius:50%; border-color:transparent; box-shadow:none; }
+.profile-portrait .portrait-jewel { position:absolute; width:125.8%; height:125.8%; left:-12.9%; top:-12.9%; pointer-events:none; }
+.profile-page .atelier-profile .points-coin { box-sizing:border-box; background:#fff; border-radius:50%; padding:2rpx; }

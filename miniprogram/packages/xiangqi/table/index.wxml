@@ -97,10 +97,11 @@
         </view>
         <block wx:else><include src="/templates/board-summary.wxml" /></block>
 
-        <view class="viewport {{liveReview ? 'reading' : retrace ? 'retrace' : ''}}" mark:review="{{liveReview}}" style="width:{{area.width}}px;height:{{area.height}}px;font-size:{{area.width * 0.064}}px;">
+        <view class="viewport {{liveReview ? 'reading' : retrace ? 'retrace' : ''}} {{atelierSkin === 'skin-xiangqi' || atelierSkin === 'skin-xiangqi-seal' ? 'xq-art ' + atelierSkin : ''}}" mark:review="{{liveReview}}" style="width:{{area.width}}px;height:{{area.height}}px;font-size:{{area.width * 0.064}}px;--inlay-edge:{{area.height * 2.01}}px;">
           <template is="xiangqi-board" data="{{
             cells:liveReview ? reviewFrame.cells : cells, flash, flashEdge, landing:phase === 'playing' && !liveReview,
             wood:'gomoku/maple.jpg', disks:'xiangqi/disks.png', showCoords, flipped:players[0].color === 'black',
+            inlaid:atelierSkin === 'skin-xiangqi' || atelierSkin === 'skin-xiangqi-seal',
             pendingPoint, pendingFrom, pendingGlyph, pendingSide, slideTo, slideStyle, captured,
             lastTrace:liveReview ? reviewFrame.lastTrace : lastTrace, hintTrace, selected:liveReview || retrace ? -1 : selected,
             rescuePoints:liveReview ? null : rescuePoints, invalidPoint

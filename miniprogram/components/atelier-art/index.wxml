@@ -1,0 +1,5 @@
+<view wx:if="{{kind === 'back'}}" class="printed">
+  <image wx:if="{{baseCard}}" class="base-card" src="{{baseCard}}" mode="scaleToFill" aria-hidden="true"/>
+  <fb-asset wx:if="{{card}}" class="sheet" src="{{card.src}}" mode="scaleToFill" style="{{card.style}}" />
+</view>
+<canvas wx:else type="2d" id="scene" class="art {{kind === 'frame' && mode !== 'detail' ? 'inlay' : ''}}" aria-hidden="true" />

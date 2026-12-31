@@ -6,6 +6,7 @@ module.exports = [
   {"key":"account.preferences","route":"pages/interaction-settings/index","title":"交互偏好","group":"账号与设置","positions":["direct"],"ownerOnly":true,"movable":["appearance","motion","options"]},
   {"key":"account.theme","route":"pages/theme-settings/index","title":"外观主题","group":"账号与设置","positions":["direct"],"ownerOnly":true,"noCover":true},
   {"key":"account.points","route":"packages/points/index","title":"积分中心","group":"账号与设置","positions":["direct"],"login":true,"ownerOnly":true,"noCover":true},
+  {"key":"points-atelier","route":"packages/atelier/index","title":"积分权益馆","group":"账号与设置","feature":"points-atelier","positions":["points","profile","three-card","workbench"],"login":true,"ownerOnly":true,"noCover":true},
   {"key":"account.addGuide","route":"components/add-guide/index","title":"「我的小程序」添加引导","group":"账号与设置","feature":"add-guide","positions":["home","points"],"origins":{"points":{"feature":"add-guide","position":"points","login":true}},"embedded":true,"ownerOnly":true,"noCover":true},
   {"key":"account.shareRewards","route":"components/share-rewards/index","title":"分享领积分 · 首页卡片与规则弹窗","group":"账号与设置","feature":"share-rewards","positions":["home"],"embedded":true,"ownerOnly":true,"noCover":true,"movable":["inviteSuccess","rewardRates"]},
   {"key":"score.history","route":"pages/game-history/index","title":"最近战绩","group":"记分","feature":"game-history","positions":["profile"],"login":true},

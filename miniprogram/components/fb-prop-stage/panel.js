@@ -62,8 +62,11 @@ function panelSize({board, xiangqi, mode, reply, tab, quick, desk, library, pair
       rail = { height, travel, ratio:travel/(content-viewport) };
     }
   }
-  const tray = compact ? mini : replying ? Math.min(mini,142) : demoHeight;
-  return {sizes,short,tiny,smallDock,rail,railTop:rail ? railOffset(rail,scrollTop || 0) : 0,boardDock:board ? tray+safe : 0};
+  const tray = compact ? mini : replying ? Math.min(mini,142) : smallDock ? mini : demoHeight;
+  // 提醒可能在道具飞行中途出现，画布要随当前面板变化，不能沿用起飞时的手牌落点。
+  const panel = mode==="all" ? total : tray+safe;
+  const turnTop = turn ? Math.max(1,h-panel-noticeInset({turn})) : 0;
+  return {sizes,short,tiny,smallDock,rail,railTop:rail ? railOffset(rail,scrollTop || 0) : 0,boardDock:board ? tray+safe : 0,turnTop};
 }
 
 function actionText(d,p,reply) {

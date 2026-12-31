@@ -7,11 +7,37 @@ const { shareCover } = require("../../../utils/online-assets");
 const { ROOT, themedPage, display, api, errorText, toast } = require("../shared");
 const { getAccessToken } = require("../../../utils/auth");
 
+const editions = [
+  { id: "tool-meetup", title: "雪日牌约" },
+  { id: "tool-meetup-picnic", title: "草地野餐会" },
+];
+
+function canOrder(m) {
+  return m.isHost && m.open && Date.parse(m.startsAt) > Date.now() - 86400000;
+}
+
+function detail(result) {
+  const m = display(result);
+  return { ...m, invitationOpen: canOrder(m) };
+}
+
 Page(withTemplate("meetups.detail", themedPage({
-  data: { appointment: null, m: null, busy: false, error: "", panel: "", selected: [], count: 0 },
+  data: { appointment: null, m: null, busy: false, error: "", panel: "", selected: [], count: 0, editions },
   onLoad(options) {
     this.id = /^[a-f\d-]{36}$/i.test(options.id || "") ? options.id : "";
     this.created = options.created === "1";
+  },
+  openInvitation({ currentTarget: { dataset } }) {
+    const { atelierAvailable, atelierSkin, atelierInvitations, m } = this.data;
+    const id = dataset.item;
+    if (!atelierAvailable || !this.id || !m?.isHost || m.id !== this.id || !editions.some(e => e.id === id)) return;
+    if (!this.owner || this.owner !== getAccessToken()) return;
+    const owned = atelierSkin === id || atelierInvitations?.[id];
+    if (!owned && !canOrder(m)) return;
+    if (owned && atelierSkin !== id) this.setData({ atelierSkin: id });
+    navigateTo(wx, {
+      url: "/packages/atelier/index?from=points&view=detail&id=" + id + "&meetupId=" + encodeURIComponent(this.id),
+    });
   },
   onShow() {
     if (this.owner !== getAccessToken()) {
@@ -69,7 +95,7 @@ Page(withTemplate("meetups.detail", themedPage({
       const result = await api("/" + this.id);
       if (this.sequence !== sequence) return;
       const old = this.data.m;
-      const m = display(result);
+      const m = detail(result);
       const patch = { m, error: "" };
       if (this.created && m.isHost && m.open) patch.panel = "share";
       this.created = false;
@@ -177,7 +203,7 @@ Page(withTemplate("meetups.detail", themedPage({
     const current = () => this.visible && this.sequence === sequence;
     this.setData({ busy: true, error: "" });
     try {
-      const m = display(await api("/" + this.id, body));
+      const m = detail(await api("/" + this.id, body));
       if (!current() || token !== getAccessToken()) return;
       this.setData({ m, panel: "" });
       this.refreshSchedule();

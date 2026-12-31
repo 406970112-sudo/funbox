@@ -299,7 +299,7 @@
   </view>
 </view>
 
-<fb-prop-film wx:if="{{effects.length}}" class="motion-layer" view-width="{{desk.width || 0}}" view-height="{{desk.height || 0}}" scenes="{{effects}}"/>
+<fb-prop-film wx:if="{{effects.length}}" class="motion-layer" view-width="{{desk.width || 0}}" view-height="{{desk.height || 0}}" turn-top="{{turn && turnTop || 0}}" scenes="{{effects}}"/>
 <view wx:if="{{caption && !previewFx}}" class="motion-caption {{board?'board-caption':holdem?'holdem-caption':''}} {{mode?'above-tray':''}}" style="{{trayStyle}}">{{caption.text}}</view>
 <fb-prop-film wx:if="{{previewFx}}" class="motion-layer trial" style="height:{{sampleHeight}}px" view-width="{{desk.width || 0}}" view-height="{{sampleHeight}}" preview="{{previewFx}}"/>
 <view wx:if="{{previewFx && mode!=='result' && !reply.trial}}" class="trial-note" style="top:{{sampleHeight-32}}px" catchtap="stopReview">仅自己可见 · 试看不扣积分<view class="glyph cross"/></view>

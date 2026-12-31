@@ -267,10 +267,11 @@ module.exports = function installProjectiles(game) {
     c.save()
     c.lineCap = c.lineJoin = 'round'
     for (const o of casings) paintShell(o)
+    const coat = require('../../../utils/atelier-skins').skin(game.canvas)
     for (const f of flying) {
       if (f.t < 0 || f.hidden || f.id === 7) continue
       const g = f.id,
-        col = f.ally ? '#61f9fe' : weapons[g][6],
+        col = f.ally ? '#61f9fe' : coat ? (coat.index===1?'#ff9931':'#8bfbff') : weapons[g][6],
         rim = f.ally ? '#247599' : contours[g],
         t = f.life ? Math.min(f.t / f.life, 1) : 1,
         u = clamp((f.t - f.life) / f.after, 0, 1),
@@ -282,6 +283,18 @@ module.exports = function installProjectiles(game) {
       c.save()
       c.globalAlpha = (1 - u) * (f.ally ? 0.8 : 1)
       c.translate(f.x, f.y)
+      if (coat && !f.ally && !f.asc && g!==5) {
+        c.save(); c.rotate(angle); c.translate(r*t,0)
+        const colors=coat.index===1?['#ff733b','#ffdd62']:['#427dff','#b0feff']
+        for(let j=0;j<2;j++){
+          c.strokeStyle=colors[j]; c.lineWidth=j?1.25:3
+          c.beginPath(); c.moveTo(0,0); c.lineTo(-Math.min(r*t,26-j*6),0); c.stroke()
+        }
+        if (u>0) for(let i=0;i<6;i++){
+          c.rotate(1.047);c.fillStyle=colors[i%2];c.fillRect(3+u*12,0,5*(1-u),1.6)
+        }
+        c.restore()
+      }
       if (f.asc) {
         game.ascTrail(f, x, y, r, angle, t, u)
         c.restore()

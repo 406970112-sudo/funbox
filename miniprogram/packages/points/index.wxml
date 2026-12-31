@@ -118,6 +118,13 @@
         </view>
         <view class="side-link" catchtap="openOwned" role="button" hover-class="fb-tap-btn">我的权益</view>
       </view>
+      <view wx:if="{{atelierEntry === 'visible' || atelierEntry === 'maintenance'}}" class="line row-entry" bindtap="openAtelier" data-view="mall" role="button">
+        <fb-asset class="entry-image" src="three-card/dealer-crown.png" mode="aspectFit" aria-hidden="true">饰</fb-asset>
+        <view class="grow"><view class="title">个性装扮<view class="arr"></view></view>
+          <view class="muted">{{atelierEntry === 'maintenance' ? '维护中' : '头像框、聊天气泡和入场动画'}}</view>
+        </view>
+        <view class="side-link" catchtap="openAtelier" data-view="closet" role="button">我的装扮</view>
+      </view>
     </view>
     <view wx:elif="{{region.type === 'recent'}}" class="paper recents{{region.skin}}" bindtap="openHistory" role="button">
       <view class="line"><view class="title grow">{{region.title}}</view><view class="link">查看全部<view class="arr"></view></view></view>
@@ -263,6 +270,13 @@
     </view>
   </view>
   <view wx:elif="{{list.length}}" class="owned-heading section-title">已解锁主题 <text class="muted">{{list.length}} 款</text></view>
+  <view class="atelier-links fb-card" wx:if="{{!themePreview && (atelierEntry === 'visible' || atelierEntry === 'maintenance')}}">
+    <view role="button" bindtap="openAtelier" data-view="{{view === 'owned' ? 'closet' : 'mall'}}">{{view === 'owned' ? '我的装扮' : '个性装扮'}} ›</view>
+    <block wx:if="{{extrasEntry === 'visible'}}">
+      <view role="button" bindtap="openAtelier" data-view="games">游戏装扮 ›</view>
+      <view role="button" bindtap="openAtelier" data-view="tools">工具权益 ›</view>
+    </block>
+  </view>
   <view wx:if="{{!list.length && view === 'store' && category !== 'props'}}" class="empty">暂时没有上架的主题</view>
   <view wx:elif="{{themePreview && view === 'owned' && !list.length}}" class="empty">还没有解锁主题</view>
   <view class="grid">

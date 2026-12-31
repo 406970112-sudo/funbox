@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "你的功能盒",
+  "enablePullDownRefresh": true,
+  "usingComponents": { "atelier-art": "/components/atelier-art/index" },
+  "componentPlaceholder": { "atelier-art": "view" }
+}

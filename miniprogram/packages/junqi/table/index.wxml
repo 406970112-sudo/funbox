@@ -105,6 +105,7 @@
         </block>
         <template is="junqi-board" data="{{
           area, variant, phase, liveReview, cells:liveReview ? reviewFrame.cells : cells,
+          skin:atelierSkin === 'skin-junqi' || atelierSkin === 'skin-junqi-scan' ? atelierSkin : '',
           lastTo:liveReview ? reviewFrame.lastTo : lastTo, lastFrom:liveReview ? reviewFrame.lastFrom : lastFrom,
           marks:liveReview ? emptyMarks : marks, selected:liveReview ? -1 : selected, hintTo:liveReview ? -1 : hintTo, showCoords,
           animTo, impact, flash, sparks, invalidPoint, effect, slideStyle

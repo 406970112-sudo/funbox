@@ -1,0 +1,44 @@
+@import "/templates/xiangqi-board.wxss";
+@import "/templates/junqi-board.wxss";
+@import "/templates/xiangqi-atelier.wxss";
+@import "/templates/junqi-atelier.wxss";
+.sample .xq-flash{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;font-weight:700;color:#ffedbd;background:#4b2422e8;padding:4rpx 16rpx;border-radius:10rpx;pointer-events:none}
+.sample{position:relative;height:100%;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at center,#516674,#132b3a)}
+.radar{position:absolute;width:min(46vh,520rpx);height:min(46vh,520rpx);pointer-events:none;border-radius:50%;background:conic-gradient(transparent 65%,#8ffec448);animation:scan-arm 3s linear infinite}
+@keyframes scan-arm{to{transform:rotate(360deg)}}
+/* Both axes use one reference length. A width cap alone would flatten the cells. */
+.chess-frame{position:relative;--board-height:min(702rpx,45.5vh);width:calc(var(--board-height) * .89);height:var(--board-height);font-size:calc(var(--board-height) * .063)}
+.sample .xq-last .xq-disk{box-shadow:0 0 16rpx 5rpx #ffa532}
+.sample.moved .xq-last .xq-disk{animation:sample-slide .34s ease-out}
+.sample.moved.skin-xiangqi-seal .xq-last .xq-disk{animation-name:seal-slide}
+@keyframes sample-slide{from{transform:translateX(-218%)}}
+@keyframes seal-slide{from{transform:translateX(218%)}}
+.gomoku-board{position:relative;overflow:hidden;border-radius:16rpx;width:min(618rpx,46vh);height:min(618rpx,46vh);background:#f4bd84}
+.board-surface{position:absolute;left:-.5%;top:-.5%;height:201%;width:201%}
+.skin-gomoku-bloom .board-surface{left:-100.5%}
+.skin-gomoku-bloom{background:linear-gradient(#623844,#ce9c89)}
+.gomoku-board .rank,.gomoku-board .file{position:absolute;background:#7e4521aa}
+.gomoku-board .rank{height:1px;left:3.333%;width:93.333%}
+.gomoku-board .file{width:1px;top:3.333%;height:93.333%}
+.gomoku-board .stone{position:absolute;width:6%;height:6%;margin:-3% 0 0 -3%;border-radius:50%;box-shadow:inset 0 0 0 .7px #32130054,inset 0 1px 1px #ffffffa3,0 1.6px 1.8px #4b200f77}
+.gomoku-board .white{background:radial-gradient(circle at 35% 29%,#fffff4,#f0f8e9 54%,#b9d1c9 79%,#fffbe2)}
+.gomoku-board .black{background:radial-gradient(circle at 41% 33%,#324551,#081921 66%,#293d46 85%)}
+.skin-gomoku-bloom .stone::before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse 14% 19% at 50% 21%,#e0659799 80%,transparent),radial-gradient(ellipse 19% 14% at 77% 41%,#e0659799 80%,transparent),radial-gradient(ellipse 15% 17% at 67% 73%,#e0659799 80%,transparent),radial-gradient(ellipse 15% 17% at 33% 73%,#e0659799 80%,transparent),radial-gradient(ellipse 19% 14% at 23% 41%,#e0659799 80%,transparent)}
+.strike{position:absolute;left:36.66%;top:36.66%;height:4rpx;width:37.71%;background:#ffe394;box-shadow:0 0 8rpx 2rpx #f68c40;transform:rotate(45deg);transform-origin:left;animation:sample-strike .48s ease-out}
+@keyframes sample-strike{from{width:0}}
+.rack{position:absolute;bottom:8%;left:2%;right:2%;display:flex}
+/* Each rack cell is a 180 by 280 sprite. Percent padding follows the rack width. */
+.rack-tile{position:relative;overflow:hidden;width:7.142857%;height:0;padding-top:11.11111%}
+.rack-face{position:absolute;width:900%;height:300%}
+.moved .rack-tile:last-child{animation:sample-draw .48s ease-out}
+@keyframes sample-draw{from{opacity:0;transform:translate(60%,-78%) rotate(10deg)}}
+.sample-mark{position:absolute;top:10%;font-family:serif;color:#ffedbe;font-size:60rpx;font-weight:800;text-shadow:0 2rpx 6rpx #746123}
+
+.motion-reduced .strike,.motion-reduced .radar,.motion-reduced .rack-tile:last-child,.motion-reduced .xq-last .xq-disk{animation:none !important}
+.petal{position:absolute;top:-5%;width:16rpx;height:22rpx;border-radius:90% 20% 90% 32%;background:linear-gradient(42deg,#f580a7,#fff6f8);box-shadow:0 2rpx 3rpx #e966845e;animation-name:sample-petal;animation-timing-function:ease-in;animation-fill-mode:both;pointer-events:none}
+@keyframes sample-petal{
+  0%{transform:translate(0,0) rotate(30deg)}
+  33%{transform:translate(-23rpx,104rpx) rotate(118deg) scaleX(.33)}
+  69%{opacity:1;transform:translate(33rpx,250rpx) rotate(199deg)}
+  100%{opacity:0;transform:translate(-7rpx,430rpx) rotate(301deg) scaleX(.4)}
+}

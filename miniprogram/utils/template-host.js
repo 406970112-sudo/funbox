@@ -2,6 +2,7 @@ const { getAccessToken, clearSession } = require("./auth");
 const { createRuntime } = require("./template-runtime");
 const { catalog, defaults } = require("./template-contract");
 const { withPlacement } = require("./template-share");
+const outfits = require("./atelier-skins");
 const { placementFor } = require("./page-entry");
 
 // A waiting room can stay mounted during a check. Only an ongoing game
@@ -78,6 +79,7 @@ function withTemplate(key, controller) {
   function pause(page) {
     if (!page._tplRunning) return;
     setRunning(page, false);
+    outfits.hide(page);
     if (controller.onHide) controller.onHide.call(page);
   }
   function ready(page) {
@@ -102,6 +104,7 @@ function withTemplate(key, controller) {
       resume() {
         setRunning(page, true);
         controller.onShow?.call(page);
+        outfits.show(page, key);
         ready(page);
       },
       onClear(status, tplMessage) {
@@ -132,6 +135,7 @@ function withTemplate(key, controller) {
           if (controller.onLoad) controller.onLoad.call(page, page._tplOptions);
         }
         if (controller.onShow) controller.onShow.call(page);
+        outfits.show(page, key);
         ready(page);
       },
     });

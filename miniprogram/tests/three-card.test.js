@@ -234,6 +234,14 @@ test("3～8 人每个视角都只有一个行动标记，倒计时按截止时�
   assert.equal(countdown(30000, 29000).progress, 0);
 });
 
+test("发完牌再显示手牌上方的行动提示，发牌途中保留底部倒计时", () => {
+  const markup = read(table + "index.wxml");
+  const arrival = markup.match(/wx:if="{{([^"]+)}}" class="turn-arrival"/)[1];
+  assert.match(arrival, /fx\.kind !== 'deal'/);
+  assert.match(arrival, /hand\.mine\.acting && !propTurn && !motionClass && left > 10/);
+  assert.match(markup, /wx:if="{{hand\.mine\.acting}}" class="clock-pill"/);
+});
+
 test("闹钟只在本人行动时挂载，数字独立于钟身，旁观仅在行动者手牌上显示秒数", () => {
   const markup = read(table + "index.wxml");
   const fragments = read(table + "fragments.wxml");
@@ -940,6 +948,32 @@ test("跟注或加注立即换人，比牌选人不扣分，连续确认只发�
   );
   assert.equal(sent.at(-1).target, 2);
   assert.equal(sent.at(-1).price, undefined);
+});
+
+test("送礼确认中不能关闭原单，换手后不锁住重新打开的名片和关闭按钮", t => {
+  const page=mountBattle(t);
+  page.setData({sheet:"atelier",atTab:"confirm",atOrder:{itemId:"gift-boba"},atPending:true});
+  page.dismiss();
+  assert.equal(page.data.sheet,"atelier");
+  page.setData({...page.clearAtelierPanel(),sheet:"atelier",atTab:"profile"});
+  page.dismiss();
+  assert.equal(page.data.sheet,"");
+  assert.equal(page.data.atPending,true);
+});
+
+test("旧按钮的点击晚于房间或牌局清理时，弃牌和比牌不再触发", t => {
+  const page = mountBattle(t);
+  const room = game(5, 2);
+  Object.assign(room.hand, { round:2, turn:2 });
+  page.receive({ ...room, version:1, now:1000 });
+  assert.ok(page.canChooseOpponent());
+  assert.ok(page.canFold());
+  for (const missing of [{...room, hand:null}, undefined]) {
+    page.room = missing;
+    page.selectOpponent({currentTarget:{dataset:{n:1}}});
+    assert.ok(!page.data.duel);
+    assert.ok(!page.canFold());
+  }
 });
 
 test("比牌选人保留全部原座位，只有在局对手高亮，勾选跟随选择并在取消后消失", t => {
@@ -2911,6 +2945,37 @@ test("三到八人从每个座位都看到从上局第一位赢家的下家开�
   }
 });
 
+test("分池播报扣除赢家投入，喜钱另播，结算净分仍含喜钱", () => {
+  const room = game(3);
+  const events = [{ kind: "pot", pot: 120 }, { kind: "bonus", seat: 1, bonus: "豹子", amount: 20 }];
+  Object.assign(room.hand, { turn: -1, winners: [1], pot: 120, events });
+  for (const p of room.hand.players) Object.assign(p, { paid: 40, bonus: -10, net: -50 });
+  Object.assign(room.hand.players[1], { won: true, share: 120, bonus: 20, net: 100 });
+  room.records = [room.hand];
+  const { hand } = project(room);
+  const [pot, bonus] = announcements(hand, events, 0);
+  assert.deepEqual(pot.payouts, [{ seat: 1, name: "牌友1", text: "净赢 80 分" }]);
+  assert.equal(boardEffect(hand, events, pot).total, 120);
+  assert.equal(bonus.value, "+20 分");
+  assert.equal(hand.players[1].netText, "+100");
+});
+
+test("旁观分池时按各赢家实际投入播报，持平和净输不报成净赢", () => {
+  const room = game(4);
+  const events = [{ kind: "pot", pot: 15 }];
+  Object.assign(room.hand, { turn: -1, winners: [0, 2, 3], pot: 15, events });
+  Object.assign(room.hand.players[0], { won: true, paid: 3, share: 5, net: 2 });
+  Object.assign(room.hand.players[2], { won: true, paid: 5, share: 5, net: 0 });
+  Object.assign(room.hand.players[3], { won: true, paid: 6, share: 5, net: -1 });
+  const { hand } = project({ ...room, me: -1, viewer: { id: 42, name: "候补" } });
+  const [pot] = announcements(hand, events, 0, false);
+  assert.deepEqual(pot.payouts, [
+    { seat: 0, name: "牌友0", text: "净赢 2 分" },
+    { seat: 2, name: "牌友2", text: "持平" },
+    { seat: 3, name: "牌友3", text: "净输 1 分" },
+  ]);
+});
+
 test("多笔投入按各自底池落筹，半分、比牌扣分、并列分池和减少动效保持一致", () => {
   const room = game(4, 3);
   const events = [
@@ -2953,6 +3018,10 @@ test("多笔投入按各自底池落筹，半分、比牌扣分、并列分池�
   assert.deepEqual(frames[5].seats.map(p => p.balance), [-4.5, -4.5, -4.5, -1]);
   assert.deepEqual([...new Set(frames[6].flights.map(c => c.seat))], [0, 1]);
   assert.equal(list[6].seat, 0);
+  assert.deepEqual(list[6].payouts, [
+    { seat: 0, name: "牌友0", text: "净赢 3 分" },
+    { seat: 1, name: "牌友1", text: "净赢 2.5 分" },
+  ]);
   const done = boardEffect(hand, events);
   assert.deepEqual(done.seats.map(p => p.balance), [3, 2.5, -4.5, -1]);
   assert.equal(done.finished, true);

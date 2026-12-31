@@ -8,6 +8,7 @@
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <view wx:elif="{{region.type === 'intro'}}" class="splash {{region.skin}}">
         <image wx:if="{{image.map}}" src="{{image.map}}" class="town" mode="aspectFill"/>
+        <view wx:if="{{atelierSkin}}" class="town outfit-town"><fb-asset class="outfit-map {{atelierSkin}}" src="atelier/playroom-velocity.png" mode="scaleToFill"/></view>
         <view class="sunset"></view>
         <view class="topbar">
           <button class="chip" bindtap="guide" data-tab="0">生存手册</button>

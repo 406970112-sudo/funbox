@@ -1,0 +1,82 @@
+/* Art hosts own the box. Keep the live label and the account photo independent of image decoding. */
+.land-cover{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+.show-art,.parcel,.social-look,.look-stage{position:relative;height:406rpx;overflow:hidden;border-radius:24rpx;background:#e8f0fc}
+.show-art>.style-art,.look-stage>.style-art{width:100%;height:100%}
+.show-art.pass-art{height:350rpx}
+.look-stage{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8rpx}
+.orb{position:relative;flex-shrink:0;width:1em;height:1em;font-size:330rpx}
+.orb-photo{position:absolute;top:6%;left:6%;width:88%;height:88%;background:#eaf2ff;color:#305892;display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden}
+.orb-photo text{font-size:.4em;font-weight:700}
+.orb.framed .orb-photo{top:10.25%;left:10.25%;height:79.5%;width:79.5%}
+.on-table .orb{font-size:158rpx}
+.dialogue,.signature{position:relative;display:flex;justify-content:center;align-items:center;box-sizing:border-box;background:#fff;color:#23324c;font-weight:650;text-align:center;line-height:1.3;padding:12rpx 24rpx;border-radius:40rpx;font-size:34rpx;max-width:92%}
+.dialogue text,.signature text{position:relative}
+.dialogue.decorated,.signature.decorated{background:transparent}
+.dialogue.decorated{padding:29rpx 140rpx 29rpx 121rpx;min-width:387rpx;max-width:96%;color:#175385}
+.dialogue.message-long{font-size:32rpx}
+.dialogue-sweet.decorated{color:#932246}
+.dialogue-jelly.decorated{color:#04547b}
+.dialogue-soda.decorated{color:#883015}
+.dialogue-cocoa.decorated{color:#713910}
+.dialogue-clover.decorated{color:#135938}
+.dialogue-lucky.decorated{color:#aa2820}
+.signature{max-width:94%;background:#122235bb;color:#fff;font-size:43rpx;letter-spacing:1rpx}
+.signature.decorated{min-width:345rpx;padding:36rpx 125rpx;color:#0b4c89}
+.signature-leaf.decorated{color:#075b40}
+.signature-prism.decorated{color:#f3edff;text-shadow:0 2rpx 6rpx #240734}
+.signature-crown.decorated{color:#ffe299;text-shadow:0 2rpx 6rpx #301308}
+.signature-stamp.decorated{color:#a62421}
+.on-table .signature{font-size:27rpx;padding:8rpx 20rpx}
+.on-table .signature.decorated{min-width:156rpx;padding:14rpx 57rpx;max-width:305rpx}
+.on-table .dialogue{font-size:28rpx;padding:10rpx 18rpx}
+.on-table .dialogue.decorated{padding:19rpx 98rpx 19rpx 82rpx;min-width:264rpx;max-width:466rpx}
+.movie-inset{position:absolute;left:8%;top:7%;width:84%;height:85%;border-radius:24rpx;overflow:hidden}
+.movie-badge{position:absolute;bottom:7%;left:50%;max-width:70%;transform:translateX(-50%);background:#171432d9;color:#ffeec8;border:2rpx solid #ffde9b;padding:6rpx 30rpx 6rpx 8rpx;border-radius:52rpx;white-space:nowrap;font-size:27rpx;font-weight:650}
+.movie-badge .orb{font-size:56rpx}
+.parcel{background:linear-gradient(145deg,#edf2fd,#ffe6eb)}
+.wish-card{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);padding:10rpx 36rpx;border-radius:24rpx;color:#7d3426;background:#fff7e5eb;border:2rpx solid #ffebcb;box-shadow:0 8rpx 24rpx #88401f26;font-weight:700}
+.fan{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.back{position:absolute;width:182rpx;height:260rpx;box-shadow:0 9rpx 26rpx #0f1c3250;border-radius:14rpx;transform-origin:center bottom;transition:transform 450ms cubic-bezier(.22,.8,.27,1.05)}
+.fan-0 .card-1{transform:translate(-58%,-3%) rotate(-18deg)}
+.fan-0 .card-2{transform:translateY(-10%)}
+.fan-0 .card-3{transform:translate(58%,-3%) rotate(18deg)}
+.fan-1 .card-1{transform:translate(-80%,34%) rotate(-8deg)}
+.fan-1 .card-2{transform:translateY(30%)}
+.fan-1 .card-3{transform:translate(80%,34%) rotate(8deg)}
+.invite-art{position:relative;height:44%;background:#253b55}
+.invite-title{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(90deg,#122443a6,transparent);color:#fff8e7;text-shadow:0 2rpx 10rpx #111c2e;display:flex;flex-direction:column;justify-content:center;padding:0 7%;font-size:26rpx;letter-spacing:3rpx}
+.invite-title .clip{font-size:42rpx;font-family:serif;font-weight:700;letter-spacing:1rpx;margin-top:12rpx}
+.invite-body{height:56%;font-size:26rpx;background:linear-gradient(145deg,#faffff,#eef4ff)}
+.invite-content{min-height:100%;box-sizing:border-box;padding:26rpx 36rpx;display:flex;flex-direction:column;justify-content:space-around;gap:8rpx;overflow-wrap:anywhere}
+.invite-content .seats{flex:none}
+.invite-note{padding:18rpx 8rpx;text-align:center;border-block:2rpx dashed #d7e0ef;color:#425374}
+.folio-body{position:absolute;left:6%;bottom:5%;width:88%;box-sizing:border-box;padding:26rpx 34rpx;background:#fffef6ef;border-radius:23rpx;color:#342618;box-shadow:0 6rpx 24rpx #13254320}
+.folio-row{margin-top:15rpx;border-top:1rpx solid #d5c9ac;padding-top:15rpx;font-size:27rpx}
+.done{text-decoration:line-through;color:#8d8774}
+.folio-title{font-family:serif;font-size:42rpx;font-weight:700}
+.folio-tag{color:#745b31;font-size:23rpx}
+.annual .invite-art{height:265rpx}
+.annual-body{padding:25rpx;background:linear-gradient(165deg,#fffbf3,#fffbfb);color:#59442a}
+.annual-body .section-title{margin-top:34rpx}
+.annual-body .muted{font-size:24rpx;line-height:1.7;color:#72614c}
+.annual-numbers{font-size:24rpx;text-align:center;margin:0 0 22rpx}
+.annual-numbers .grow view{font-size:44rpx;font-weight:750;color:#af6624}
+.annual-row{font-size:27rpx;margin:20rpx auto}
+.annual-row .scale{margin-top:10rpx;background:#f0e7d3}
+.annual-row .fill{background:linear-gradient(90deg,#c28343,#edba69)}
+@media (max-height:560px){
+  .folio-body{padding:15rpx 24rpx}
+  .folio-row{margin-top:8rpx;padding-top:8rpx}
+  .invite-body{font-size:24rpx}
+  .invite-content{padding:16rpx 22rpx}
+  .invite-note{padding:9rpx 0}
+  .back{height:min(191rpx,23vh);width:min(133.7rpx,16.1vh)}
+}
+.stamp{border:2rpx solid #be4735;color:#be4735;border-radius:6rpx;transform:rotate(-8deg);padding:1rpx 10rpx;font-size:22rpx}
+.podium{display:flex;justify-content:center;align-items:flex-end;margin:24rpx auto;gap:8rpx;text-align:center}
+.podium-rank{width:32%;font-size:24rpx}
+.podium-base{margin-top:8rpx;background:linear-gradient(#ffe7a9,#f6c478);border-radius:16rpx 16rpx 4rpx 4rpx;padding-top:12rpx;min-height:129rpx;overflow-wrap:anywhere}
+.podium-base view{font-size:27rpx;font-weight:700;margin-bottom:8rpx}
+.podium-2{order:-1}
+.podium-2 .podium-base{min-height:106rpx;background:linear-gradient(#e7ecf2,#c1d4ea)}
+.podium-3 .podium-base{min-height:85rpx;background:linear-gradient(#ffd8b4,#e3ab84)}

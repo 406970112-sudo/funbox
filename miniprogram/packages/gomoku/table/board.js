@@ -15,7 +15,11 @@ function diagram(game, step) {
   const line = step === game.moves.length && game.reason === "五连" ? winningLine(game) : [];
   let stroke = "";
   if (line.length) {
-    for (const point of line) stones[point].winning = true;
+    // Follow the actual stroke, including a long run completed in the middle.
+    line.forEach((point, i) => {
+      stones[point].winning = true;
+      stones[point].bloomDelay = Math.round(460 * i / (line.length - 1));
+    });
     const start = line[0], end = line[line.length - 1];
     const x = start % size, y = Math.floor(start / size);
     const dx = end % size - x, dy = Math.floor(end / size) - y;

@@ -48,7 +48,7 @@ function totals(list, hidden) {
     : netFen > 0 ? "+¥" + money(netFen)
     : netFen < 0 ? "−¥" + money(-netFen)
     : "¥0";
-  const netClass = netFen > 0 ? "income" : netFen < 0 ? "outgoing" : "";
+  const netClass = hidden ? "" : netFen > 0 ? "income" : netFen < 0 ? "outgoing" : "";
   return { count: list.length, income: money(income, hidden), outgoing: money(outgoing, hidden),
     ...(hidden ? {} : { incomeFen: income, outgoingFen: outgoing, netFen }), netText, netClass,
     hasIncome: income > 0, hasOutgoing: outgoing > 0 };

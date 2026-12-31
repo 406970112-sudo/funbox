@@ -879,3 +879,32 @@
   font-weight: 600;
   line-height: 76rpx;
 }
+
+.nb-heading { display:flex; align-items:center; flex:1; min-width:0; gap:14rpx; }
+.nb-header.has-binding {
+  position:relative; overflow:hidden; box-sizing:border-box; flex-wrap:wrap;
+  padding:28rpx; gap:20rpx 14rpx; border-radius:28rpx; background:#fff8f5;
+  box-shadow:0 6rpx 16rpx #3059860c;
+}
+.has-binding .book-binding { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+/* Each quadrant is 768 × 512. Size it from the width, never from the
+   height of the title or action rows. */
+.book-binding .binding-plate {
+  position:absolute; top:50%; width:100%; height:0; padding-top:66.66667%;
+  box-sizing:content-box; transform:translateY(-49%);
+}
+.book-binding .binding-sheet { display:block; position:absolute; width:202%; height:202%; left:-.5%; top:-.5%; }
+.book-binding.tool-notebook-trip .binding-sheet { left:-101.5%; }
+.book-binding::after { content:""; position:absolute; inset:0; background:linear-gradient(95deg,#fffffff5,#ffffffe3 34%,#ffffffb0 54%,#ffffff00 78%); }
+.has-binding .nb-heading { position:relative; flex:0 0 100%; box-sizing:border-box; padding-right:20%; }
+.has-binding .amount { color:#414c61; background:#ffffffe6; border-radius:18rpx; padding:2rpx 10rpx; }
+.has-binding .nb-title { font-size:42rpx; line-height:1.25; text-shadow:0 1px 3px #fff; }
+.has-binding .nb-manage-btn,.has-binding .encryption-management { position:relative; max-width:40%; }
+.nb-header.has-binding .header-action { height:auto; min-height:max(74rpx,32px); border-radius:20rpx; }
+.nb-header.has-binding .header-action:not(.unlocked) { background:#fffffff0; }
+.travel-stamp {
+  margin-left:auto; flex:none; transform:rotate(-6deg); padding:3rpx 14rpx; line-height:1.2;
+  background:#fff8ef; color:#aa4522; font-size:22rpx; font-weight:650; letter-spacing:2rpx;
+  border:2rpx solid #c2613e; border-radius:9rpx; box-shadow:inset 0 0 0 3rpx #fff8ef,inset 0 0 0 4rpx #dd9877;
+}
+.quick-task.done .travel-mark { background:#b95030; border-color:#b95030; border-radius:50%; }

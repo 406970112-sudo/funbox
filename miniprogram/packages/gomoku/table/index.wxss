@@ -2,6 +2,7 @@
 @import "../../../templates/board-corners.wxss";
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/board-ui.wxss";
+@import "./atelier.wxss";
 
 .viewport { flex:none; display:block; border-radius:20rpx; overflow:hidden; box-shadow:0 2px 0 #e89c3c,0 6px 10px rgba(112,66,23,.14); background:#ffdb98; }
 .board-grid { position:absolute; }

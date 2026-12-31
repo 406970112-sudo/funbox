@@ -647,12 +647,12 @@ label + label {border-top:1rpx solid var(--line)}
 .b-verb.long-price,.b-startDuel .b-verb,.b-timeout .b-verb,.b-bonus .b-verb {font-size:.88em}
 .b-bonus .long-price {font-size:.78em}
 .b-chips,.b-cards {position:relative;flex:none;width:1.95em;height:1.9em}
-.b-chips image,.b-cards image {position:absolute;width:1.38em;height:1.38em;right:0;top:.12em}
+.b-chips image,.b-cards .at-mini-back {position:absolute;width:1.38em;height:1.38em;right:0;top:.12em}
 .b-chips image:nth-child(2) {top:.58em;left:0}
 .b-chips text {position:absolute;top:-.7em;right:0;font-size:1.24em;color:#ffe068;font-weight:900}
 .b-raise .b-chips image {filter:hue-rotate(143deg) saturate(1.7)}
-.b-cards image {width:1.14em;height:1.58em;transform:rotate(14deg);border-radius:13%;border:1px solid white}
-.b-cards image:first-child {left:0;top:.04em;transform:rotate(-18deg)}
+.b-cards .at-mini-back {width:1.14em;height:1.58em;transform:rotate(14deg);border-radius:13%;border:1px solid white;overflow:hidden}
+.b-cards .at-mini-back:first-child {left:0;top:.04em;transform:rotate(-18deg)}
 .b-fold .b-cards,.b-timeout .b-cards {filter:grayscale(.8)}
 .versus .broadcast-card {gap:.26em;padding:.32em .42em}
 .versus .b-face {width:2.08em;height:2.08em}
@@ -733,3 +733,5 @@ label + label {border-top:1rpx solid var(--line)}
  .vote-sheet .caption {min-height:40px}
 }
 @media(max-width:345px) {.vote-sheet .caption{gap:4px}.vote-sheet .rematch-title{gap:6px}.vote-sheet .rematch-count{padding:2px 7px}}
+
+@import "./atelier.wxss";

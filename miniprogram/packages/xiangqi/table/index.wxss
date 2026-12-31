@@ -3,7 +3,14 @@
 @import "../../../templates/score-entry.wxss";
 @import "../../../templates/board-ui.wxss";
 @import "./match.wxss";
+@import "/templates/xiangqi-atelier.wxss";
 
+/* Match the 1:1 scene to the board's longer edge, leaving the grid intact. */
+.xiangqi .xq-art .xq-inlay {
+  left:50%; top:50%; width:var(--inlay-edge); height:var(--inlay-edge);
+  transform:translate(-25%,-75%);
+}
+.xiangqi .skin-xiangqi-seal .xq-inlay { transform:translate(-75%,-75%); }
 .viewport { position:relative; }
 .xq-flash {
   position:absolute; z-index:3; top:50%; left:50%; transform:translate(-50%,-50%);

@@ -1,0 +1,65 @@
+/* Keep the native glyphs as well as the player's selected tile material.
+   Only cover the opponent's concealed caps. Never replace a revealed face. */
+.sc-ivory {
+  --sc-night:#07362f;--sc-mist:#0a453c77;--sc-fade:#063831aa;
+  --sc-metal:#ffda8d;--sc-jewel:#166454;--sc-light:#55ffcc;
+}
+.sc-ivory.skin-sichuan-ice {
+  --sc-night:#0d2d57;--sc-mist:#13457c77;--sc-fade:#0e3668a6;
+  --sc-metal:#b1f5ff;--sc-jewel:#386baf;--sc-light:#5bdfff;
+}
+.sc-ivory .mp-logo {position:relative}
+.sc-ivory-seal {display:block;overflow:hidden;position:absolute;left:0;top:0;width:1em;height:1em;border-radius:25%;pointer-events:none}
+.battle.sc-page.mode-table.sc-ivory {background:var(--sc-night)!important}
+.sc-pavilion {position:absolute;inset:0 0 8.6em;overflow:hidden;background:linear-gradient(to bottom,var(--sc-night),var(--sc-jewel));pointer-events:none}
+.sc-landscape {display:block;position:absolute;top:-6em;left:-.5em;width:202em;height:139em}
+.skin-sichuan-ice .sc-landscape {left:-101.5em;top:-13em}
+.sc-pavilion::after,.sc-haze {content:"";position:absolute;inset:0}
+.sc-pavilion::after {
+  background:linear-gradient(to bottom,#051227bc,#05193020 22%,#00182505 60%,#0017346b),
+    radial-gradient(ellipse 48% 72% at center,var(--sc-fade),var(--sc-mist));
+  box-shadow:inset 0 0 3em var(--sc-night),inset 0 0 0 .12em var(--sc-metal)
+}
+.sc-haze {
+  background:radial-gradient(ellipse 14% 24% at 6% 15%,#ffd895a6,transparent),
+    radial-gradient(ellipse 14% 24% at 94% 15%,#ffcb7ec7,transparent);
+}
+.skin-sichuan-ice .sc-haze {
+  background:linear-gradient(108deg,transparent 32%,#c2f5ff72,transparent 42%,#c9f6ff48 45%,transparent 57%);
+}
+.sc-weather .sc-haze {animation:sc-burning 4.27s ease-in-out infinite alternate}
+.skin-sichuan-ice .sc-weather .sc-haze {animation:sc-frost 8s ease-in-out infinite alternate}
+.sc-motes {position:absolute;inset:0;z-index:1}
+.sc-motes view {position:absolute;top:95%;border-radius:50%;width:.18em;height:.18em;opacity:0;background:var(--sc-metal);
+  box-shadow:0 0 .6em .24em #ffcc6559;animation:sc-fireflies 8s ease-in-out infinite}
+.skin-sichuan-ice .sc-motes view {top:-2%;width:.25em;height:.25em;box-shadow:0 0 .3em .1em #effcff66;background:white;animation:sc-powder 10s linear infinite}
+.sc-motes view:nth-child(3n) {filter:blur(.065em)}
+.sc-ivory .sc-opp2 .sc-other-tile {position:relative}
+.sc-cap-seal {position:absolute;left:4%;top:21%;width:92%;height:75%;border-radius:.12em;overflow:hidden;pointer-events:none}
+.sc-enamel {display:block;position:absolute;left:-54%;top:-18%;width:376%;height:278%}
+.skin-sichuan-ice .sc-enamel {left:-222%}
+/* Refract only the green rim under the glacier light. The ink is a separate
+   native layer, and neither fresh-draw gold nor alternate backs are tinted. */
+.skin-sichuan-ice .sc-tint-0 .sc-body {filter:hue-rotate(51deg) saturate(.83)}
+.sc-ivory .sc-dial:not(.sc-urgent) {
+  background:radial-gradient(ellipse at top,var(--sc-jewel),var(--sc-night));
+  border-color:var(--sc-metal);box-shadow:inset 0 0 0 .22em var(--sc-night),inset 0 .12em .88em var(--sc-light),0 .23em .63em #071a3e88
+}
+.sc-ivory .sc-dial:not(.sc-urgent) .sc-phase {color:var(--sc-metal)}
+.sc-ivory .sc-left,.sc-ivory .sc-remaining {text-shadow:0 .085em .16em #091729}
+.sc-ivory .sc-selected .sc-tile {filter:drop-shadow(0 0 .036em #fff) drop-shadow(0 0 .113em var(--sc-light))}
+.sc-ivory .sc-card.sc-selected::before {background:#f2fff7;box-shadow:0 0 .08em .037em var(--sc-light)}
+.sc-ivory .sc-report {border-top:.2em solid var(--sc-metal)}
+.sc-triumph {position:absolute;left:5%;top:-.18em;width:90%;height:.22em;border-radius:.11em;overflow:hidden;background:linear-gradient(90deg,transparent,var(--sc-light) 50%,transparent);pointer-events:none}
+.sc-triumph.sc-victory::before {content:"";position:absolute;inset:0;background:linear-gradient(to right,transparent 10%,white,transparent 90%);animation:sc-ivory-shine 1.4s ease-out both}
+@keyframes sc-burning {from{opacity:.48}to{opacity:1}}
+@keyframes sc-frost {from{transform:translateX(-32%)}to{transform:translateX(29%)}}
+@keyframes sc-fireflies {
+  0%,100%{opacity:0}20%{opacity:.89;transform:translate(-.84em,-6.6em)}42%{opacity:.28}
+  62%{opacity:.8;transform:translate(1.76em,-19.5em)}100%{transform:translate(-.46em,-34em)}
+}
+@keyframes sc-powder {
+  0%{opacity:0}12%,65%{opacity:.7}40%{transform:translate(1.1em,18em)}85%{opacity:.2}
+  100%{opacity:0;transform:translate(-3.1em,45em)}
+}
+@keyframes sc-ivory-shine {from{transform:translateX(-100%)}to{transform:translateX(100%)}}

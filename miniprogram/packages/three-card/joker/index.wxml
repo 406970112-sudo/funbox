@@ -3,7 +3,7 @@
 <import src="./fragments.wxml"/>
 <import src="./scenery.wxml"/>
 <template wx:if="{{!tplReady || tplLinking}}" is="template-state" data="{{message:tplLinking ? '正在确认入口…' : tplMessage}}"/>
-<view wx:if="{{tplReady}}" style="{{tplLinking ? 'display:none!important' : ''}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem joker tour-{{mode === 'shop' && s.rules !== 2 ? 'legacy-shop' : mode}} {{s.rules === 2 ? 'joker-v2' : ''}} {{motion ? '' : 'motion-reduced'}} {{mode === 'room' && room.waiting ? 'mode-lobby room-waiting-page lobby-theme-mahjong' : mode === 'room' || mode === 'entry' ? 'mode-entry mahjong-page entry-theme-general' : mode === 'table' ? 'mode-table' : 'mode-final'}}">
+<view wx:if="{{tplReady}}" style="{{tplLinking ? 'display:none!important' : ''}}" capture-bind:touchstart="tapOutsideProps" class="battle holdem joker {{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace' ? 'jk-soiree ' + atelierSkin : ''}} tour-{{mode === 'shop' && s.rules !== 2 ? 'legacy-shop' : mode}} {{s.rules === 2 ? 'joker-v2' : ''}} {{motion ? '' : 'motion-reduced'}} {{mode === 'room' && room.waiting ? 'mode-lobby room-waiting-page lobby-theme-mahjong' : mode === 'room' || mode === 'entry' ? 'mode-entry mahjong-page entry-theme-general' : mode === 'table' ? 'mode-table' : 'mode-final'}}">
   <fb-confetti wx:if="{{motion}}" gold="{{true}}" trigger="{{confetti}}"/>
   <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:key="slot">
     <view wx:if="{{region.type === 'notice' && mode === 'entry'}}" class="ft-notice fb-card">{{region.text}}</view>
@@ -15,7 +15,7 @@
         </button>
       </view>
       <view class="tour-stage curtain">
-        <template is="sea-stage" data="{{dots:dots}}"/>
+        <template is="sea-stage" data="{{dots:dots,skin:atelierSkin}}"/>
         <view class="tour-layer curtain-layer">
           <view class="tour-wordmark"><view class="tour-wing"/>{{region.title}}<view class="tour-wing right-wing"/></view>
           <text class="tour-tagline">{{region.subtitle === '凑牌型，点亮花色，完成三幕巡演' ? '凑牌型，叠倍率，完成小丑巡演' : region.subtitle}}</text>
@@ -28,6 +28,8 @@
               <view class="stage-side stage-right"><template is="partner-card" data="{{j:roster[1]}}"/></view>
               <view class="stage-center"><template is="partner-card" data="{{j:roster[2]}}"/></view>
             </view>
+            <atelier-art wx:if="{{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace'}}" class="jk-guest-star" kind="game"
+              code="{{atelierSkin}}" mode="live" motion="{{motion}}" step="{{1}}" aria-hidden="true"/>
           </button>
         </view>
       </view>
@@ -51,7 +53,8 @@
         <text wx:else class="tiny">点选或滑选 1～5 张</text>
         <button class="jk-deck" data-sheet="deck" bindtap="open" hover-class="fb-tap-btn" aria-label="查看牌堆，剩余 {{s.deck.length}} 张">
           <view class="jk-stack" aria-hidden="true">
-            <fb-asset class="jk-card-back" src="three-card/card.png" mode="aspectFit"><view class="jk-blue-back"/></fb-asset>
+            <view wx:if="{{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace'}}" class="jk-card-back jk-engraved"><template is="jk-engraving" data="{{skin:atelierSkin}}"/></view>
+            <fb-asset wx:else class="jk-card-back" src="three-card/card.png" mode="aspectFit"><view class="jk-blue-back"/></fb-asset>
           </view>
           牌堆 {{s.deck.length}}
         </button>

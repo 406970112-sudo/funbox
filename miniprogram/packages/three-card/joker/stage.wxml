@@ -1,6 +1,7 @@
 <import src="/templates/battle-avatar.wxml"/>
 <import src="/templates/joker.wxml"/>
 <import src="./fragments.wxml"/>
+<import src="./scenery.wxml"/>
 <view class="table-bar{{region.skin}}">
   <block wx:if="{{s.rules === 2}}">
     <button class="bar-info sea-status" data-sheet="standings" bindtap="open"><view class="bar-online"/>第 {{s.act}} 幕 · 第 {{s.round}} 轮</button>
@@ -35,7 +36,7 @@
   </button>
   <include src="./social/actions.wxml"/>
 </view>
-<view class="jk-board-wrap {{match ? 'jk-friendly' : ''}}">
+<view class="jk-board-wrap {{busy && !fx.swap ? 'jk-calling' : ''}} {{match ? 'jk-friendly' : ''}}">
   <view wx:if="{{s.rules === 2}}" class="sea-frame">
     <view class="sea-pool">
       <view class="sea-shafts"><view wx:for="{{dots}}" wx:key="*this" class="sea-ray sea-ray-{{index}}"/></view>
@@ -45,6 +46,7 @@
     <view class="sea-lights"><view wx:for="{{bulbs}}" wx:key="i" style="left:{{item.x}}%;top:{{item.y}}%"/></view>
   </view>
   <view class="jk-felt {{fx.id === 'lights' ? 'jk-full' : ''}}">
+    <template wx:if="{{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace'}}" is="jk-theatre" data="{{skin:atelierSkin}}"/>
     <block wx:if="{{s.rules !== 2}}"><view class="jk-spotlights"/><view class="jk-rim"/></block>
     <view wx:if="{{fx.collect}}" class="jk-collect"><text wx:for="{{dots}}" wx:key="*this" style="left:{{24 + index * 7}}%;--dx:{{26 - index * 7}}vw;animation-delay:{{index * 9}}ms">✦</text></view>
     <view wx:if="{{s.rules === 2}}" class="jk-meter">
@@ -72,7 +74,12 @@
       </view>
       <block wx:if="{{s.rules === 2}}">
         <button wx:for="{{vacant}}" wx:key="*this" class="jk-member jk-vacant" bindtap="open" data-sheet="album" aria-label="空位，查看小丑图鉴">
-          <view class="jk-dash-card"><view class="jk-add-mark" aria-hidden="true"/></view>
+          <view class="jk-dash-card">
+            <view wx:if="{{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace'}}" class="jk-stencil">
+              <template is="jk-engraving" data="{{skin:atelierSkin}}"/>
+            </view>
+            <view class="jk-add-mark" aria-hidden="true"/>
+          </view>
         </button>
       </block>
       <button wx:elif="{{team.length !== 3}}" class="jk-member jk-vacant" bindtap="open" data-sheet="album">
@@ -116,6 +123,7 @@
             <text class="jk-rank">{{item.rank}}</text><text class="jk-suit">{{item.suit}}</text>
             <text class="jk-print-bottom">{{item.suit}}</text>
           </block>
+          <view wx:if="{{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace'}}" class="jk-gilded" aria-hidden="true"/>
           <view wx:if="{{item.selected}}" class="jk-tick" aria-hidden="true"><view class="chat-tick"/></view>
         </view>
       </view>
@@ -123,6 +131,7 @@
   </view>
   <view wx:if="{{heldCard}}" class="jk-large-card">
     <view class="jk-paper {{heldCard.red ? 'jk-red' : ''}}">
+      <view wx:if="{{atelierSkin === 'skin-joker' || atelierSkin === 'skin-joker-ace'}}" class="jk-gilded jk-gilded-large" aria-hidden="true"/>
       <view class="jk-pips"><text class="jk-rank">{{heldCard.rank}}</text><text class="jk-suit">{{heldCard.suit}}</text></view>
       <text class="jk-center-pip">{{heldCard.suit}}</text>
       <view class="jk-pips jk-invert"><text class="jk-rank">{{heldCard.rank}}</text><text class="jk-suit">{{heldCard.suit}}</text></view>

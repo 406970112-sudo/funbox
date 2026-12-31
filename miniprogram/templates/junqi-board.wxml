@@ -1,7 +1,8 @@
 <template name="junqi-board">
-<view class="viewport jq-board {{liveReview || phase === 'result' ? 'reading' : ''}}" style="{{area.style}}">
+<view class="viewport jq-board {{liveReview || phase === 'result' ? 'reading' : ''}} {{skin ? 'jq-art ' + skin : ''}}" style="{{area.style}}">
   <view class="maple">
-    <fb-asset class="wood" src="gomoku/maple.jpg" mode="aspectFill" fallback="" aria-hidden="true" />
+    <fb-asset wx:if="{{skin}}" class="jq-terrain" src="atelier/playroom-strategic.png" mode="scaleToFill" fallback="" aria-hidden="true" />
+    <fb-asset wx:else class="wood" src="gomoku/maple.jpg" mode="aspectFill" fallback="" aria-hidden="true" />
     <view class="inlay"></view>
     <view class="land">
       <view wx:for="{{area.paths}}" wx:key="index" class="road {{item.rail ? 'rail' : ''}}" style="{{item.style}}"></view>
@@ -26,6 +27,7 @@
         </view>
         <view wx:if="{{lastTo === spot.i || marks[spot.i] === 'attack' || hintTo === spot.i}}" class="sight"></view>
         <view wx:if="{{marks[spot.i] === 'walk' || lastFrom === spot.i}}" class="point"></view>
+        <view wx:if="{{skin === 'skin-junqi-scan' && !liveReview && animTo === spot.i && effect === 'uncover' && cells[spot.i] && !cells[spot.i].hidden}}" class="jq-signal" aria-hidden="true"></view>
         <view wx:if="{{impact === spot.i}}" class="impact">
           <view class="wave"></view>
           <view wx:for="{{sparks}}" wx:key="*this" class="ember" style="{{item}}"></view>

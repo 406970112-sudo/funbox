@@ -1,0 +1,102 @@
+<import src="./art.wxml" />
+<view class="fb-card preview">
+  <view bindtap="play" class="show-art {{focus.group}}-art">
+    <template wx:if="{{focus.group==='look'}}" is="look" data="{{p:focus,me,slots,step,scene,motion,chats,chat}}" />
+    <block wx:elif="{{focus.group==='games'||focus.group==='gifts'||focus.group==='themes'}}">
+      <atelier-art bind:ready="artLoaded" bind:error="artFailed" class="land-cover" kind="{{focus.art}}" code="{{focus.code}}" mode="detail" motion="{{motion}}" step="{{step}}" />
+      <view class="expand">免费试看</view>
+    </block>
+    <block wx:elif="{{focus.group==='tools'||focus.group==='pass'}}">
+      <atelier-art bind:ready="artLoaded" bind:error="artFailed" class="land-cover" kind="tool" code="{{focus.code}}" mode="detail" motion="{{motion}}" step="{{step}}" />
+      <view class="invite-title">
+        <view>{{focus.key==='meetup'?'好友邀请函':focus.key==='year'?year+' 年度报告':focus.app}}</view>
+        <view class="clip">{{focus.key==='meetup'&&meetup?meetup.title:focus.name}}</view>
+      </view>
+    </block>
+    <view wx:if="{{!artReady}}" class="art-state" catchtap="reload">{{artError?'预览加载失败 · 点击重试':'预览加载中 · 点击重试'}}</view>
+  </view>
+  <view class="line caption-row"><view class="grow theme-title">{{focus.name}}</view><view class="duration">{{focus.kind}}</view></view>
+  <view class="muted copy">{{focus.desc}}</view>
+  <view wx:if="{{focus.group==='look'&&focus.id!=='set'}}" class="preview-tools">
+    <view class="preview-tabs">
+      <view class="{{!scene?'tab-on':''}}" data-scene="0" bindtap="changeScene">单品</view>
+      <view class="{{scene?'tab-on':''}}" data-scene="1" bindtap="changeScene">牌桌</view>
+    </view>
+    <button class="preview-action" hover-class="fb-tap-btn" bindtap="play"><fb-icon name="play" size="1em"/>{{step?'重播':'试看效果'}}</button>
+    <button class="save-piece {{focus.saved?'is-saved':''}}" bindtap="save" disabled="{{busy}}"><fb-asset class="star-asset" src="lulu/icon-dream.png" mode="aspectFit"/>{{focus.saved?'已收藏':'收藏'}}</button>
+  </view>
+</view>
+
+<view wx:if="{{siblings.length>1}}" class="v-switch">
+  <view wx:for="{{siblings}}" wx:key="id" class="v-sibling line {{item.id===focus.id?'active':''}}" role="button" bindtap="change" data-field="id" data-value="{{item.id}}">
+    <template is="swatch" data="{{p:item}}" /><text>{{item.name}}</text>
+  </view>
+</view>
+<block wx:if="{{focus.id==='set'}}">
+  <view class="line group-head"><view class="section-title grow">套装内容</view><view class="muted">已拥有的单件将自动抵扣</view></view>
+  <view class="exhibits">
+    <view wx:for="{{members}}" wx:key="id" class="exhibit" data-id="{{item.id}}" data-view="detail" bindtap="nav">
+      <template is="swatch" data="{{p:item}}" /><view class="caption">{{item.name}}</view>
+      <view class="piece-price">{{item.owned?'已拥有':item.price+' 分'}}</view>
+    </view>
+  </view>
+</block>
+<view wx:if="{{focus.key==='meetup'&&!focus.unavailable}}" class="fb-card unlock">
+  <view class="line"><view class="section-title grow">选择组局</view><view class="link" bindtap="createMeetup">发起组局 ›</view></view>
+  <scroll-view wx:if="{{rooms.length}}" scroll-y class="choices">
+    <view wx:for="{{rooms}}" wx:key="id" class="choice line {{item.id===meetupId?'selected':''}}" data-field="meetupId" data-value="{{item.id}}" bindtap="change">
+      <view class="grow"><view class="clip">{{item.title}}</view><text class="muted">{{item.time}}</text></view>
+      <text>{{item.open?'报名中':'已截止'}}</text>
+    </view>
+  </scroll-view>
+  <view wx:else class="x-copy">还没有发起过组局，发起后即可定制邀请函。</view>
+</view>
+<view wx:if="{{focus.key==='year'}}" class="fb-card unlock">
+  <view class="section-title">选择年度</view>
+  <view class="v-switch">
+    <view wx:for="{{years}}" wx:key="*this" class="v-sibling line {{item===year?'active':''}}" data-field="year" data-value="{{item}}" bindtap="change">{{item}} 年</view>
+  </view>
+  <view class="trial-note">按年兑换，仅统计本账号已记录的数据</view>
+</view>
+<view wx:if="{{focus.unavailable}}" class="fb-card unlock">
+  <view class="line"><text class="grow section-title">对应功能暂未开放</text><text class="muted">{{focus.status || focus.price+' 积分'}}</text></view>
+  <view class="x-copy">可以免费预览，{{focus.app||'好友对战'}}开放后即可{{focus.owned?'使用':'兑换'}}。</view>
+</view>
+<view class="fb-card unlock" wx:elif="{{focus.group==='themes'||focus.group==='gifts'||focus.key==='poster'}}">
+  <view class="line"><view class="section-title grow">{{focus.price}} 积分 / {{focus.group==='gifts'?'次':'场'}}</view><text class="muted">可用 {{balance}} 积分</text></view>
+  <view class="x-copy">{{focus.group==='themes'?'房主确认开局后扣分，全桌共享至总结算。默认经典牌桌免费。':focus.group==='gifts'?'在牌桌内确认送出时扣分，全桌可见，不转移积分。':'在炸金花总结算中打开分享战绩后选择专属战报。同一场只需兑换一次。'}}</view>
+</view>
+<view wx:elif="{{showOwned}}" class="fb-card unlock">
+  <view class="line"><view class="section-title grow">{{focus.pass?'体验卡可用':focus.unit?'已生成':focus.active?'正在使用':'已拥有'}}</view><text class="muted">{{focus.unit?'可重复查看':focus.duration}}</text></view>
+  <view class="x-copy">{{focus.group==='look'?(focus.slot==='frame'?'在个人资料、好友对战中展示':'在好友对战中展示'):focus.group==='pass'?'到期后不自动续费':focus.unit?'查看本次内容不再扣分':'装扮可随时更换或恢复默认'}}</view>
+  <view wx:if="{{focus.active&&(focus.group==='games'||focus.group==='tools')&&!focus.unit}}" class="link blue" bindtap="openUsage">打开{{focus.app}} ›</view>
+</view>
+<view wx:elif="{{focus.ended}}" class="fb-card unlock"><view class="section-title">本期兑换已结束</view><view class="x-copy">仍可免费预览已经收录的装扮。</view></view>
+<view wx:else class="fb-card unlock">
+  <view class="line"><view class="section-title grow">{{focus.terms.length>1?'选择时长':'兑换说明'}}</view><text class="muted">可用 {{balance}} 积分</text></view>
+  <template is="plans" data="{{p:focus,period}}" />
+  <view wx:if="{{focus.id==='set'}}" class="discount">整套立省 {{focus.savings}} 分{{focus.discount?' · 已拥有的单件抵扣 '+focus.discount+' 分':''}}</view>
+  <view class="hint">{{balance>=price?'兑换后剩余 '+(balance-price)+' 积分':'还差 '+(price-balance)+' 积分，去完成任务领取奖励'}}</view>
+</view>
+<view wx:if="{{canGive}}" class="fb-card line album-link" data-view="social" data-id="{{focus.id}}" bindtap="nav">
+  <template is="gift-mark" data="{{size:'album-gift'}}" /><text class="grow">赠送这款装扮给好友</text><view class="arrow"></view>
+</view>
+<view class="detail-footer">
+  <view class="line actions" wx:if="{{focus.unavailable}}">
+    <button class="cta secondary" bindtap="play">免费预览</button>
+    <button wx:if="{{focus.active&&!focus.unit}}" class="cta" bindtap="equip" disabled="{{busy}}">恢复默认</button>
+    <button wx:else class="cta" disabled>暂未开放</button>
+  </view>
+  <view class="line actions" wx:elif="{{focus.group==='themes'||focus.group==='gifts'||focus.key==='poster'}}">
+    <button class="cta secondary" bindtap="play">免费试看</button>
+    <button class="cta" bindtap="openTable">{{tableReturn?'返回牌桌':focus.group==='themes'?'用此主题建房':'去好友对战'}}</button>
+  </view>
+  <view class="line actions" wx:elif="{{!focus.ended||showOwned}}">
+    <button wx:if="{{showOwned&&focus.group==='look'&&roomOpen&&!tableUnavailable}}" class="cta secondary" bindtap="openTable">去牌桌看看</button>
+    <button wx:elif="{{focus.group!=='look'&&(!focus.unit||!showOwned)&&!(showOwned&&focus.group==='pass')}}" class="cta secondary" bindtap="play">{{focus.group==='pass'?'查看装扮':'免费预览'}}</button>
+    <button class="cta" bindtap="action" disabled="{{busy||(!showOwned&&!artReady&&balance>=price&&!(focus.key==='meetup'&&!meetup.open))}}" hover-class="fb-tap-btn">{{showOwned?(focus.group==='pass'?'去选装扮':focus.unit?'查看内容':focus.active?'恢复默认':focus.id==='set'?'整套佩戴':'立即使用'):focus.key==='meetup'&&!meetup.open?'发起新组局':balance<price?'去赚积分':'兑换 · '+price+' 积分'}}</button>
+  </view>
+  <button wx:else class="cta" data-view="mall" bindtap="nav">浏览常驻装扮</button>
+  <view wx:if="{{focus.until}}" class="footnote blue" data-field="renew" bindtap="change">{{renew?'返回已有权益':focus.pass?'单独兑换此款 ›':'续期或永久兑换 ›'}}</view>
+  <view wx:else class="footnote">{{showOwned?'可在我的权益中查看':focus.limited&&!focus.ended&&closing?closing+' 前可兑换，永久保留':term.days?until+' · 不自动续费':'预览不扣积分'}}</view>
+</view>

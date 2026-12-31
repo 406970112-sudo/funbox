@@ -1,0 +1,142 @@
+<import src="./art.wxml" />
+<view wx:if="{{view!=='album' && view!=='closet'}}" class="fb-card line wallet">
+  <template is="coin" />
+  <text class="balance">{{balance}}</text><text class="grow muted">可用积分</text>
+  <view wx:if="{{view==='games'||view==='tools'}}" class="line owned-link {{ownedOnly?'blue':''}}" data-field="ownedOnly" bindtap="change" hover-class="fb-tap-btn">
+    {{ownedOnly ? '全部商品' : '只看已拥有'}}<view class="arrow"></view>
+  </view>
+  <view wx:elif="{{(view==='themes'||view==='gifts')&&(!tableUnavailable||tableReturn)}}" class="line owned-link" bindtap="openTable" hover-class="fb-tap-btn">
+    {{tableReturn?'返回牌桌':'去好友对战'}}<view class="arrow"></view>
+  </view>
+  <view wx:elif="{{roomOpen}}" class="line owned-link" data-view="social" bindtap="nav" hover-class="fb-tap-btn"><template is="gift-mark" data="{{size:'gift-mark'}}" />好友赠礼<view class="arrow"></view></view>
+  <view wx:else class="line owned-link" data-view="album" bindtap="nav">收藏图鉴<view class="arrow"></view></view>
+</view>
+
+<view wx:if="{{view==='mall'&&(roomOpen||extrasOpen)}}" class="line shortcuts">
+  <block wx:if="{{extrasOpen}}">
+    <view data-view="games" bindtap="nav" hover-class="fb-tap-btn">游戏装扮</view>
+    <view data-view="tools" bindtap="nav" hover-class="fb-tap-btn">工具权益</view>
+  </block>
+  <block wx:if="{{roomOpen}}">
+    <view data-view="themes" bindtap="nav" hover-class="fb-tap-btn">房间主题</view>
+    <view data-view="gifts" bindtap="nav" hover-class="fb-tap-btn">全桌礼物</view>
+  </block>
+</view>
+<block wx:if="{{view==='mall'||view==='season'}}">
+  <view wx:if="{{set}}" class="festival-card" role="button" data-view="{{view==='season'?'detail':'season'}}" data-id="{{view==='season'?'set':''}}" bindtap="nav" hover-class="fb-tap-card">
+    <atelier-art class="land-cover" kind="tool" code="set" mode="detail" motion="{{motion}}" />
+    <view class="fest-text">
+      <view class="fest-title">新春限定</view>
+      <view class="fest-note">{{set.ended?'本期兑换已结束':set.owned?'已集齐 · 永久拥有':'限时兑换 · 永久拥有'}}</view>
+      <view class="fest-more">{{view==='season'&&!set.owned&&!set.ended?set.price+' 积分集齐':'查看套装'}}<view class="arr"></view></view>
+    </view>
+  </view>
+  <block wx:if="{{view==='season'&&set}}">
+    <view class="line group-head"><text class="title grow">新春限定</text><text class="muted">已收集 {{limitedCount}} / {{members.length}}</text></view>
+    <template is="products" data="{{rows:members}}" />
+    <view class="fb-card conditions">
+      <view class="section-title">兑换说明</view>
+      <view>本期兑换截至 {{closing}}，已兑换的装扮永久保留，可在收藏图鉴中查看。</view>
+      <view>单件合计 {{set.standalone}} 积分，整套 {{set.full}} 积分。已拥有的单件按原价抵扣，集齐后可一键佩戴。</view>
+    </view>
+  </block>
+</block>
+
+<block wx:if="{{view==='closet'}}">
+  <view class="closet-banner fb-card">
+    <atelier-art wx:if="{{slots.card}}" class="land-cover" kind="card" code="{{slots.card.id}}" mode="detail" motion="{{motion}}" />
+    <view class="closet-profile line">
+      <template is="portrait" data="{{p:slots.frame,user:me,motion}}" />
+      <view class="grow"><view class="title closet-name">{{me.name}}</view><view class="muted">已佩戴 {{wearingCount}} 件</view></view>
+      <button wx:if="{{wearingCount}}" class="clear" bindtap="clear" disabled="{{busy}}">全部卸下</button>
+    </view>
+    <view class="slots">
+      <view wx:for="{{groups}}" wx:key="id" wx:if="{{index>0}}" class="slot" data-view="{{slots[item.id]?'detail':'mall'}}" data-id="{{slots[item.id].id}}" data-group="{{item.id}}" bindtap="nav">
+        <view class="slot-art"><template wx:if="{{slots[item.id]}}" is="swatch" data="{{p:slots[item.id]}}" /><view wx:else class="plus-mark"></view></view>
+        <view>{{item.name}}</view>
+      </view>
+    </view>
+  </view>
+  <view class="fb-card line album-link" data-view="album" bindtap="nav" hover-class="fb-tap-card">
+    <fb-asset class="album-gift" src="points/box.png" mode="aspectFit" aria-hidden="true"><view class="gift-fallback album-fallback"><view></view></view></fb-asset><view class="section-title grow">收藏图鉴</view>
+    <text class="muted">{{total}} / {{seriesCount}}</text><view class="arrow"></view>
+  </view>
+</block>
+
+<block wx:if="{{view==='mall'||view==='closet'}}">
+  <view class="line group-head">
+    <text class="title grow">{{view==='mall'?'个性装扮':(pass?'可使用 · ':'已拥有 · ')+usableCount}}</text>
+    <view wx:if="{{view==='mall'}}" class="link" data-view="album" bindtap="nav">收藏图鉴<view class="arr"></view></view>
+    <view wx:else class="link" data-view="mall" bindtap="nav">去兑换<view class="arr"></view></view>
+  </view>
+  <view wx:if="{{extrasOpen && pass}}" class="pass-info" data-view="tools" data-category="pass" bindtap="nav">{{pass}}生效中 · 查看权益 ›</view>
+  <view wx:if="{{view==='mall'}}" class="browse-bar">
+    <view class="browse-option {{!savedOnly?'browse-current':''}}" data-field="savedOnly" data-value="0" bindtap="change">常驻 {{normalCount}}</view>
+    <view class="browse-option {{savedOnly?'browse-current':''}}" data-field="savedOnly" data-value="1" bindtap="change">我的收藏 {{saveCount}}</view>
+    <text class="grow"></text>
+    <view wx:if="{{extrasOpen}}" class="blue" data-view="tools" data-category="pass" bindtap="nav">装扮体验卡 ›</view>
+  </view>
+  <view class="kinds line">
+    <text wx:for="{{groups}}" wx:key="id" class="{{group===item.id?'chosen':''}}" data-field="group" data-value="{{item.id}}" bindtap="change">{{item.name}}</text>
+  </view>
+  <template is="products" data="{{rows:list}}" />
+  <view wx:if="{{!list.length&&savedOnly}}" class="no-items">在详情页点「收藏」，下次就能在这里找到<button class="quick" bindtap="change" data-field="savedOnly" data-value="0">浏览常驻装扮</button></view>
+  <view wx:elif="{{!list.length}}" class="no-items">暂时没有这类装扮<button class="quick" bindtap="nav" data-view="mall" data-group="{{group}}">去商城看看</button></view>
+</block>
+
+<block wx:elif="{{view==='album'}}">
+  <view class="fb-card album-banner">
+    <fb-asset class="album-box" src="points/box.png" mode="aspectFit"/>
+    <view class="muted">已收集装扮</view>
+    <view class="album-count">{{total}} <text>/ {{seriesCount}}</text></view>
+    <view class="meter"><view style="width:{{seriesCount?total*100/seriesCount:0}}%"></view></view>
+  </view>
+  <view class="line group-head"><view class="grow title">系列收藏</view><view class="link" data-field="collectedOnly" bindtap="change"><view class="radio {{collectedOnly?'checked':''}}"></view>只看已收集</view></view>
+  <view wx:for="{{album}}" wx:key="id" class="fb-card album-group">
+    <view class="line"><view class="section-title grow">{{item.title}}</view><text class="muted">{{item.count}} / {{item.total}}</text></view>
+    <view class="exhibits">
+      <view wx:for="{{item.list}}" wx:for-item="piece" wx:key="id" class="exhibit {{piece.owned?'':'missing'}}" data-id="{{piece.id}}" data-view="detail" bindtap="nav">
+        <template is="swatch" data="{{p:piece}}" /><view class="caption">{{piece.name}}</view>
+      </view>
+    </view>
+  </view>
+  <view class="footnote">{{album.length?'未点亮的装扮可以点开试戴 · 体验卡不计入收藏':'还没有收集装扮'}}</view>
+</block>
+
+<block wx:elif="{{view!=='season'}}">
+  <view class="fb-spring-seg filters" role="tablist">
+    <view class="fb-spring-thumb" style="transform:translateX({{view==='games'||view==='themes'?0:100}}%)"></view>
+    <block wx:if="{{view==='games'||view==='tools'}}">
+      <text class="{{view==='games'?'on':''}}" data-field="view" data-value="games" bindtap="change">游戏装扮</text>
+      <text class="{{view==='tools'?'on':''}}" data-field="view" data-value="tools" bindtap="change">工具权益</text>
+    </block>
+    <block wx:else>
+      <text class="{{view==='themes'?'on':''}}" data-field="view" data-value="themes" bindtap="change">房间主题</text>
+      <text class="{{view==='gifts'?'on':''}}" data-field="view" data-value="gifts" bindtap="change">全桌礼物</text>
+    </block>
+  </view>
+  <scroll-view wx:if="{{categories.length>1}}" scroll-x enhanced show-scrollbar="{{false}}" class="v-tabs">
+    <view class="v-tabrow">
+      <view wx:for="{{categories}}" wx:key="id" bindtap="change" role="tab" aria-selected="{{category===item.id}}" class="v-tab {{category===item.id?'chosen':''}}" data-field="category" data-value="{{item.id}}">{{item.label}}</view>
+    </view>
+  </scroll-view>
+  <view wx:if="{{view==='themes'||view==='gifts'}}" class="catalog-note">{{view==='themes'?'房主支付，全桌共享。未开局不扣分。':'可免费试看，在好友对战中送给全桌。'}}</view>
+  <view class="grid wide-grid">
+    <view wx:for="{{list}}" wx:key="id" class="fb-card product" data-view="detail" data-id="{{item.id}}" bindtap="nav" hover-class="fb-tap-card" role="button">
+      <template is="swatch" data="{{p:item}}" />
+      <view class="v-cardrow line"><view class="grow product-name">{{item.name}}</view><template is="price" data="{{p:item}}" /></view>
+      <view class="v-meta line"><text class="grow clip">{{item.unavailable?(item.app||'牌桌')+' · 暂未开放':item.app?item.app+' · '+(item.group==='games'?item.term:item.kind):item.deck||item.wish}}</text><view class="arrow"></view></view>
+    </view>
+  </view>
+  <block wx:if="{{view==='tools'&&passes.length}}">
+    <view class="x-label section-title">装扮体验卡</view>
+    <view class="grid wide-grid">
+      <view wx:for="{{passes}}" wx:key="id" class="fb-card product" data-view="detail" data-id="{{item.id}}" bindtap="nav" hover-class="fb-tap-card">
+        <template is="swatch" data="{{p:item}}" />
+        <view class="product-name">{{item.name}}</view><template is="price" data="{{p:item}}" />
+      </view>
+    </view>
+  </block>
+  <view wx:if="{{!list.length&&!passes.length}}" class="empty">暂时没有这类权益<button wx:if="{{ownedOnly}}" class="quick" data-field="ownedOnly" bindtap="change">查看全部商品</button></view>
+  <view wx:elif="{{view==='games'}}" class="trial-note">装扮仅改变外观和音效，不影响游戏数值</view>
+</block>

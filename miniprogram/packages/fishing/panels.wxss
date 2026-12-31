@@ -116,3 +116,23 @@
 .effect,.bonus { padding:6rpx 20rpx; color:#2a5eb8; font-size:24rpx; font-weight:600; }
 .bonus { color:#ae6411; }
 .center .browse { margin:10rpx auto 0; min-height:62rpx; }
+
+.pool .tank-art { position:absolute; left:-1%; top:50%; width:202%; height:1386rpx; transform:translateY(-23%); pointer-events:none; }
+.pool.skin-fishing-ocean .tank-art { left:-101%; transform:translateY(-29%); }
+.pool.tank-active .specimen { animation:tank-current 4.8s ease-in-out infinite alternate; }
+.tank-air { position:absolute; inset:0; pointer-events:none; }
+.tank-air view {
+  position:absolute; left:28%; bottom:-26rpx; width:15rpx; height:15rpx; border:2rpx solid #d4fbffb5;
+  border-radius:50%; box-shadow:inset 2rpx 2rpx 3rpx #ffffffb0; animation:tank-rise 3.7s linear infinite;
+}
+.tank-air view:nth-child(2) { left:70%; width:10rpx; height:10rpx; animation-delay:-2s; }
+.tank-air view:nth-child(3) { left:74%; width:19rpx; height:19rpx; animation-delay:-1.4s; }
+@keyframes tank-rise {
+  0% {transform:translate(0,0);opacity:0} 25% {transform:translate(8rpx,-85rpx);opacity:.85}
+  60% {transform:translate(-9rpx,-200rpx);opacity:.6} 100% {transform:translate(8rpx,-330rpx);opacity:0}
+}
+@keyframes tank-current {
+  0% {transform:translate(-12rpx,-6rpx) rotate(-2deg)}
+  54% {transform:translate(10rpx,8rpx) rotate(1deg)}
+  100% {transform:translate(18rpx,-3rpx) rotate(-1deg)}
+}

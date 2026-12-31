@@ -1,6 +1,7 @@
 const { hit, bullseye, sceneAt: worldAt } = require('./engine')
 const { frames } = require('./sprites')
 const { fallback } = require('./fallback')
+const { skin, scene: sceneArt } = require('../../utils/atelier-skins')
 const { createTextures } = require('./textures')
 
 const { abs, min, max, floor, round, sin, cos, PI } = Math
@@ -106,10 +107,15 @@ function createPainter(canvas, { invalidate = () => {}, onError = () => {} } = {
   function menuView(t, a) {
     c.save()
     c.scale(240 / 867, 458 / 1652)
+    const unitY = canvas.width * 1652 / (canvas.height * 867)
 
     const joy = a < 1.04,
       hop = joy ? max(0, sin((a * PI) / 0.84)) : 0
-    if (homeLand !== 0) themedHome(homeLand, t)
+    const coat = skin(canvas)
+    if (coat?.img) {
+      sceneArt(c, coat, 0, 0, 867, 1152, unitY)
+      sprite(c, 'title', 32, 68, 785, 277)
+    } else if (homeLand !== 0) themedHome(homeLand, t)
     else {
       sprite(c, 'home', 0, 0, 867, 1152)
       sprite(c, 'trail', 0, 400, 867, 610)
@@ -164,7 +170,12 @@ function createPainter(canvas, { invalidate = () => {}, onError = () => {} } = {
     const air = kitten(pose, idx)
     c.save()
     spot(c, 386 + sin(t) * 4, y, 310, 'rgba(255,234,180,0.576)')
-    object(
+    if (coat?.actor) {
+      c.translate(386 + sin(t)*4,y)
+      c.scale(1,unitY)
+      coat.actor(c,0,0,560,t,false,hop)
+    }
+    else object(
       c,
       air,
       386 + sin(t) * 4,
@@ -505,7 +516,12 @@ function createPainter(canvas, { invalidate = () => {}, onError = () => {} } = {
     g.save()
     g.translate(x - 3.6 * dir, y + 1.3)
     g.scale(dir, 1)
-    sprite(g, img, -w * 0.5, -w * 0.94, w, w * 0.94)
+    const coat = skin(canvas)
+    if (coat?.actor) {
+      g.scale(1, canvas.width * 458 / (canvas.height * 240))
+      coat.actor(g,0,-w*.48,w*1.08,t,false,pose==='fly'?1:0)
+    }
+    else sprite(g, img, -w * 0.5, -w * 0.94, w, w * 0.94)
     g.restore()
   }
   function shine(g, x, y, s) {
@@ -786,7 +802,21 @@ function createPainter(canvas, { invalidate = () => {}, onError = () => {} } = {
     }
   }
   function gameView(s, t, dir) {
-    journeyBackground(s, t)
+    const coat = skin(canvas)
+    if (!sceneArt(c,coat,0,39,240,358,canvas.width * 458 / (canvas.height * 240))) journeyBackground(s, t)
+    if (coat) {
+      const spring=coat.index===1
+      for(let i=0;i<7;i++){
+        const u=(i+1)/8
+        const x=s.x-s.dir*u*35+4*cos(i*1.3+t*4), y=s.y-s.cam-19+u*16+sin(t*5+i)*3
+        if(!spring)shine(c,x,y,.45*(1-u)+.1)
+        else {
+          c.save();c.translate(x,y);c.rotate(i+t*3);c.globalAlpha=1-u
+          c.beginPath();oval(c,0,0,1.55,3.2,0);c.fillStyle='#ffb2d2';c.fill()
+          c.restore()
+        }
+      }
+    }
 
     for (let i = s.slot; i < s.boards.length; i++) {
       const p = s.boards[i],
@@ -794,6 +824,15 @@ function createPainter(canvas, { invalidate = () => {}, onError = () => {} } = {
       if (y > 424) break
       if (p.gone) continue
       slab(c, p, y, s.t, worldAt(s, p.f))
+      if (coat?.index===1 && (p.kind==='grass'||p.kind==='goal')) {
+        c.save();c.translate(p.x,y)
+        for(let j=0;j<5;j++){
+          c.rotate(PI*2/5);c.beginPath();oval(c,0,-2.65,1.8,2.7,0)
+          c.fillStyle=j%2?'#ffafd3':'#fff3f6';c.fill()
+        }
+        c.beginPath();c.arc(0,0,1.4,0,PI*2);c.fillStyle='#ffe072';c.fill()
+        c.restore()
+      }
       showTreasure(p, s, y, t)
       for (const a of p.coins)
         if (!a.used)

@@ -3,6 +3,7 @@
 <import src="./fragments.wxml" />
 <import src="/templates/sangong-icon.wxml" />
 <import src="./chat-art.wxml" />
+<import src="./atelier.wxml" />
 <import src="../holdem/cards.wxml" />
 <view class="lobby-header">
   <view class="lobby-header-main">
@@ -116,6 +117,7 @@
   </button>
 </view>
 <view wx:if="{{sangong && matchShortfall}}" class="sg-bet-error">{{matchShortfall}}</view>
+<template wx:if="{{host && !match && !rounds.length && (atAccess === 'visible' || atAccess === 'maintenance')}}" is="at-theme-link" data="{{choice:atDraft,atAccess,busy}}"/>
 <view class="lobby-section-head {{host ? 'lobby-member-head' : ''}}">
   <view class="lobby-section-title-group">
     <text class="lobby-section-title">围桌牌友</text>
@@ -135,6 +137,7 @@
     aria-label="{{item.name}}{{chatReady && item.i !== me ? '，点击互动' : ''}}">
     <view mark:prop="1" data-i="{{item.i}}" catchtap="openChatReactions" catchlongpress="openChatReactions" data-prop-seat="{{item.i}}" class="member-face prop-anchor {{propTarget === item.i ? 'prop-focus' : ''}} hit-{{propHits[item.i]}}">
       <template is="battle-avatar" data="{{p:item, self, avatarUrl, avatarFallbackUrl, failedAvatars, size:'avatar'}}"/>
+      <template wx:if="{{atLooks[item.id].frame}}" is="at-frame" data="{{id:atLooks[item.id].frame, motion:!motionClass && !sheet && !chatOpen && (me === item.i || count < 5)}}"/>
     </view>
     <view class="lobby-seat-copy">
       <view class="lobby-seat-name-row">

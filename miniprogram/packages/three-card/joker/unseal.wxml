@@ -7,7 +7,7 @@
       <view class="jk-balance"><template is="jk-star-coin"/>{{s.coins}} 星币</view>
     </view>
     <view class="tour-stage pack-stage">
-      <template is="sea-stage" data="{{dots:dots}}"/>
+      <template is="sea-stage" data="{{dots:dots,skin:atelierSkin}}"/>
       <view class="pack-flash" aria-hidden="true"/>
       <view class="tour-layer">
         <view class="pack-heading">{{s.pack.name}}</view>

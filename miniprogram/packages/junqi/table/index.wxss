@@ -5,7 +5,13 @@
 @import "./lobby.wxss";
 @import "/templates/prop-cue.wxss";
 @import "/templates/junqi-board.wxss";
+@import "/templates/junqi-atelier.wxss";
 
+.junqi .jq-art .jq-terrain {
+  left:50%; top:50%; width:var(--terrain-edge); height:var(--terrain-edge);
+  transform:translate(-25%,-75%);
+}
+.junqi .skin-junqi-scan .jq-terrain { transform:translate(-75%,-75%); }
 .junqi .match .camp.blue::before { background:#3065c2; }
 .junqi .match .last-move { max-width:53%; }
 .last-move .ellipsis { max-width:100%; }

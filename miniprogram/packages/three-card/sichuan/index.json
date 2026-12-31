@@ -3,10 +3,12 @@
   "navigationBarBackgroundColor": "#f5f7fa",
   "pageOrientation": "auto",
   "componentPlaceholder": {
+    "atelier-art": "view",
     "match-wallet": "view",
     "fb-prop-stage": "view"
   },
   "usingComponents": {
+    "atelier-art": "/components/atelier-art/index",
     "match-wallet": "/packages/points/match-wallet/index",
     "fb-prop-stage": "/components/fb-prop-stage/index",
     "score-poster-sheet": "/components/score-poster-sheet/index",

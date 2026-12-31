@@ -8,7 +8,7 @@
     </button>
     <view wx:if="{{chatReady || voiceAvailable}}" class="jk-opponents"><include src="./social/actions.wxml"/></view>
     <view class="tour-stage baz-stage{{region.skin}}">
-      <template is="sea-stage" data="{{dots:dots}}"/>
+      <template is="sea-stage" data="{{dots:dots,skin:atelierSkin}}"/>
       <view class="tour-layer">
         <view class="row jk-shop-title">
           <view class="baz-title">{{region.title}}<view class="sea-wave"/></view>

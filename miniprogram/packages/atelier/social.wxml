@@ -1,0 +1,70 @@
+<import src="./art.wxml" />
+<view class="fb-spring-seg filters">
+  <view class="fb-spring-thumb" style="transform:translateX({{inboxOnly?100:0}}%)"></view>
+  <text class="{{!inboxOnly?'on':''}}" data-field="inboxOnly" data-value="0" bindtap="change">送给好友</text>
+  <text class="{{inboxOnly?'on':''}}" data-field="inboxOnly" data-value="1" bindtap="change">收到的礼物 {{inbox.length}}</text>
+</view>
+<block wx:if="{{inboxOnly}}">
+  <view wx:for="{{inbox}}" wx:key="seq" class="fb-card mail-row line" data-index="{{index}}" bindtap="viewReceived">
+    <template is="swatch" data="{{p:item.item}}" />
+    <view class="grow">
+      <view class="clip">{{item.senderName}} 送来{{item.item.name}}</view>
+      <view class="muted">{{item.wish || '送你一份心意'}} · {{item.date}}</view>
+    </view>
+    <view class="arrow"></view>
+  </view>
+  <view wx:if="{{!inbox.length}}" class="empty">
+    <template is="gift-mark" data="{{size:'points-icon'}}" />
+    <view>还没有收到礼物</view>
+  </view>
+</block>
+<block wx:else>
+  <view class="fb-card preview">
+    <view wx:if="{{focus.group==='social'}}" class="parcel" bindtap="play">
+      <atelier-art bind:ready="artLoaded" bind:error="artFailed" class="land-cover" kind="box" code="friend" mode="detail" motion="{{motion}}" step="{{step}}" />
+      <view class="wish-card">{{wish}}</view><view class="expand">免费试看</view>
+    </view>
+    <view wx:else class="social-look" bindtap="play">
+      <template is="look" data="{{p:focus,me:selected||me,slots,step,motion,chats,chat,gifting:true}}" />
+      <view class="expand">免费试看</view>
+    </view>
+    <view wx:if="{{!artReady}}" class="art-state" catchtap="reload">{{artError?'预览加载失败 · 点击重试':'预览加载中 · 点击重试'}}</view>
+    <view class="line caption-row">
+      <text class="theme-title grow">{{focus.name}}</text>
+      <text class="link blue" bindtap="nav" data-view="mall">挑选装扮 ›</text>
+    </view>
+    <view class="muted copy">{{focus.group==='social'?'赠送礼盒特效，不转移积分。':'送出后装扮直接加入好友的衣橱，不影响你的装扮。'}}</view>
+    <view wx:if="{{focus.terms.length>1}}" class="social-plans">
+      <template is="plans" data="{{p:focus,period}}" />
+    </view>
+  </view>
+  <view class="fb-card unlock">
+    <view class="line"><view class="section-title grow">选择收礼好友</view><text class="muted clip">{{selected.name||'限 1 人'}}</text></view>
+    <input wx:if="{{people.length>5}}" class="person-search" placeholder="搜索好友昵称" value="{{search}}" bindinput="search" />
+    <scroll-view wx:if="{{choices.length}}" scroll-y class="choices">
+      <view wx:for="{{choices}}" wx:key="id" class="choice line {{recipient===item.id?'selected':''}}" data-id="{{item.id}}" bindtap="select" role="radio" aria-checked="{{recipient===item.id}}">
+        <view class="face-mini">
+          {{item.initial}}
+          <fb-asset wx:if="{{item.avatarPresetKey}}" src="{{item.avatarPresetKey}}" class="land-cover" mode="aspectFill" />
+          <image wx:if="{{item.avatarUrl}}" mode="aspectFill" class="land-cover" src="{{item.avatarUrl}}" data-src="{{item.avatarUrl}}" binderror="avatarError" />
+        </view>
+        <text class="grow clip">{{item.name}}</text><view class="radio {{recipient===item.id?'checked':''}}"></view>
+      </view>
+    </scroll-view>
+    <view wx:elif="{{peopleError}}" class="x-copy" bindtap="reload">好友列表加载失败，点此重试</view>
+    <view wx:else class="x-copy">{{people.length?'未找到匹配的好友':'暂无可赠送的好友，仍可免费试看。'}}</view>
+  </view>
+  <view class="fb-card unlock">
+    <view class="section-title">附上一句祝福</view>
+    <view class="wish-grid">
+      <view wx:for="{{wishes}}" wx:key="*this" class="choice {{item===wish?'selected':''}}" data-wish="{{item}}" bindtap="select" role="radio" aria-checked="{{item===wish}}">{{item}}</view>
+    </view>
+  </view>
+  <view class="detail-footer">
+    <view class="line actions">
+      <button class="cta secondary" bindtap="play">免费试看</button>
+      <button class="cta" bindtap="action" disabled="{{busy||!recipient||focus.ended||(!artReady&&balance>=price)}}">{{focus.ended?'已结束':balance<price?'去赚积分':'赠送 · '+price+' 积分'}}</button>
+    </view>
+    <view class="footnote">可用 {{balance}} 积分 · {{selected?'确认后才会送出':'请先选择一位好友'}}</view>
+  </view>
+</block>

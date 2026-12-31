@@ -1,5 +1,5 @@
 /* The two enamel pieces are drawn entirely in WXSS and scale with the square art slot. */
-.jq-art { position:relative; width:100%; height:100%; font-size:inherit; pointer-events:none; }
+.entry-art .jq-art { position:relative; width:100%; height:100%; pointer-events:none; }
 .jq-shadow {
   position:absolute; bottom:0; left:2%; width:89%; height:24%;
   background:radial-gradient(ellipse closest-side,rgba(50,78,152,.27),transparent); transform:rotate(-7deg);
@@ -38,7 +38,7 @@
 .entry-art .jq-star-low { animation-delay:.35s; }
 @keyframes jq-deal { from { transform:translateY(10%) scale(.85); opacity:0; } to { transform:none; opacity:1; } }
 @keyframes jq-gleam { 0% { opacity:0; } 60% { transform:scale(1.22); opacity:1; } }
-.motion-reduced .jq-art,.motion-reduced .jq-star { animation:none; }
+.motion-reduced .entry-art .jq-art,.motion-reduced .entry-art .jq-star { animation:none; }
 @media (prefers-reduced-motion:reduce) { .entry-art .jq-art,.entry-art .jq-star { animation:none; } }
 
 .room-create .first-dot { background:#bc3929; }

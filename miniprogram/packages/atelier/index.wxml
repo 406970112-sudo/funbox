@@ -1,0 +1,29 @@
+<import src="/templates/template-state.wxml" />
+<template wx:if="{{!tplReady}}" is="template-state" data="{{message:tplMessage}}" />
+<block wx:if="{{tplReady}}">
+  <block wx:for="{{tpl.layout}}" wx:key="slot" wx:for-item="region">
+    <block wx:if="{{region.type === 'heading'}}">
+      <view wx:if="{{ready && view==='mall'}}" class="line store-heading{{region.skin}}">
+        <text class="grow title">{{region.title}}</text>
+        <view class="link" bindtap="nav" data-view="closet" hover-class="fb-tap-btn">{{tpl.sections.body.title}}<view class="arr"></view></view>
+      </view>
+    </block>
+    <view wx:elif="{{region.type === 'notice'}}" class="ft-notice">{{region.text}}</view>
+    <view wx:elif="{{region.type === 'body'}}" class="atelier{{region.skin}} {{motion ? '' : 'motion-off'}}">
+      <view wx:if="{{!ready}}" class="empty">
+        <view class="section-title">{{region.title}}</view>
+        <view>{{error || '正在加载…'}}</view>
+        <button wx:if="{{error}}" class="quick" bindtap="reload">重新加载</button>
+      </view>
+      <block wx:elif="{{view === 'stats'}}"><include src="./stats.wxml" /></block>
+      <block wx:else>
+        <view class="style-home {{view}} {{view==='social'&&!inboxOnly?'giving':''}}">
+          <block wx:if="{{view==='social'}}"><include src="./social.wxml" /></block>
+          <block wx:elif="{{view==='detail'}}"><include src="./detail.wxml" /></block>
+          <block wx:else><include src="./store.wxml" /></block>
+        </view>
+        <block wx:if="{{modal}}"><include src="./sheets.wxml" /></block>
+      </block>
+    </view>
+  </block>
+</block>

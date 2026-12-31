@@ -185,6 +185,19 @@ class TableAudio {
     }
   }
 
+  // Only a verified theme may replace the existing project track. Retain the
+  // same channel, opt-outs and microphone interruptions across hand updates.
+  useTableTrack(key) {
+    const next = key ? key.replace(/\.mp3$/, "") : this.options.musicTrack || "lucky-streak";
+    if (next === this.musicTrack) return;
+    this.release("music");
+    this.position = 0;
+    this.savedHand = "";
+    this.musicTrack = next;
+    this.musicFailed = false;
+    this.keepMusicPlaying();
+  }
+
   startMusic(hand) {
     if (this.hand && this.hand !== hand) this.endMusic();
     if (!this.hand) {

@@ -8,8 +8,13 @@
     <block wx:for="{{tpl.layout}}" wx:for-item="region" wx:for-index="regionIndex" wx:key="slot">
       <view wx:if="{{region.type === 'notice'}}" class="ft-notice fb-card">{{region.text}}</view>
       <block wx:elif="{{region.type === 'summary'}}">
-        <view class="fb-card cover{{region.skin}}">
-          <view class="flex cover-main">
+        <view class="fb-card cover {{atelierSkin === 'tool-ledger' || atelierSkin === 'tool-ledger-people' ? 'has-binding' : ''}}{{region.skin}}">
+          <view wx:if="{{atelierSkin === 'tool-ledger' || atelierSkin === 'tool-ledger-people'}}" class="book-binding {{atelierSkin}}" aria-hidden="true">
+            <view class="binding-plate">
+              <fb-asset class="binding-sheet" src="atelier/folio-letters.png" mode="scaleToFill" fallback=""/>
+            </view>
+          </view>
+          <view class="flex cover-main {{totals.income.length > 7 || totals.outgoing.length > 7 ? 'wide-sum' : ''}} {{totals.income.length > 14 || totals.outgoing.length > 14 ? 'stack-sum' : ''}}">
             <view class="grow">
               <view class="flex cover-tools">
                 <button wx:if="{{tab==='records'}}" class="flex year-select" bindtap="showYears">{{year ? year + '年' : '全部年份'}}<view class="down"></view></button>
@@ -17,12 +22,13 @@
                 <button class="icon-btn" aria-label="{{hidden ? '显示金额' : '隐藏金额'}}" bindtap="toggleHidden" hover-class="fb-tap-btn">
                   <fb-icon name="{{hidden ? 'hide' : 'eye'}}" size="40rpx" />
                 </button>
+                <button wx:if="{{atelierSkin === 'tool-ledger-people' && tab === 'records' && tpl.sections.filter.showBlock !== false}}" class="address-book" data-tab="contacts" bindtap="switchTab" hover-class="fb-tap-btn">亲友往来<view class="arrow"></view></button>
               </view>
               <template is="totals" data="{{sum:totals,cover:true}}"/>
             </view>
-            <fb-asset wx:if="{{totals.income.length <= 7 && totals.outgoing.length <= 7}}" class="cover-art" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true"/>
+            <fb-asset wx:if="{{!atelierSkin && totals.income.length <= 7 && totals.outgoing.length <= 7}}" class="cover-art" src="illustrations/gift-ledger-entry.png" mode="aspectFit" aria-hidden="true"/>
           </view>
-          <view class="flex between cover-foot">
+          <view class="flex between cover-foot {{totals.netText.length > 14 || pendingCount > 999 ? 'stack-net' : ''}}">
             <view class="flex grow cover-balance">
               <text>{{region.net}}</text>
               <text class="cover-net {{totals.netClass}} {{totals.netText.length > 11 ? 'compact' : ''}}">{{totals.netText}}</text>

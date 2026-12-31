@@ -580,7 +580,7 @@ test("a confirmed sign sends coins from today's tile to the balance and counts j
   assert.equal(page.data.flight, null);
   await Promise.all([request, page.sign()]);
   const { flight } = page.data;
-  assert.deepEqual(calls, ["points", "points/sign"]);
+  assert.deepEqual(calls, ["features", "points", "points/sign"]);
   assert.deepEqual(messages, []);
   assert.equal(page.data.wallet.balance, 80);
   assert.equal(page.data.signGain, 10);
@@ -598,7 +598,7 @@ test("a confirmed sign sends coins from today's tile to the balance and counts j
   t.mock.timers.tick(400);
   assert.equal(page.data.signBalance, 80);
   await page.sign();
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   t.mock.timers.tick(700);
   assert.equal(page.data.flight, null);
   assert.equal(page.data.signGain, 0);
@@ -722,7 +722,7 @@ test("签到飞币完成后才可展开本轮进度，展开收起不会重复�
   await page.quickClaim();
   assert.equal(page.data.expanded, false);
   assert.equal(page.data.flight.coins.length, 5);
-  assert.deepEqual(calls, ["points", "points/sign"]);
+  assert.deepEqual(calls, ["features", "points", "points/sign"]);
   t.mock.timers.tick(2500);
   assert.equal(page.data.signGain, 0);
   assert.equal(page.data.expanded, false);
@@ -735,7 +735,7 @@ test("签到飞币完成后才可展开本轮进度，展开收起不会重复�
   await page.reload();
   assert.equal(page.data.expanded, false);
   assert.equal(page.data.days[6].today, true);
-  assert.deepEqual(calls, ["points", "points/sign", "points"]);
+  assert.deepEqual(calls, ["features", "points", "points/sign", "points"]);
 });
 
 test("中心快领按服务端批次拆分每日和每周，三项达标只计两项，不会盖章或重复领取", async t => {

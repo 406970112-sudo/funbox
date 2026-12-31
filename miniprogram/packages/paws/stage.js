@@ -77,6 +77,7 @@ const stage = {
         if (this.canvas !== canvas) {
           this.painter?.destroy()
           this.canvas = canvas
+          require("../../utils/atelier-skins").bindCanvas(this)
           this.painter = createPainter(canvas, {
             invalidate: () => {
               if (this.visible && this.data.tplReady && this.data.sheet && canvas === this.canvas)

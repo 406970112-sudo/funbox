@@ -1,0 +1,66 @@
+<import src="./chat-art.wxml"/>
+<import src="/templates/prop-icon.wxml"/>
+<template name="at-thumbnail">
+  <fb-asset class="{{size}}" src="{{p.preview || p.src}}" mode="{{fit ? 'aspectFit' : 'aspectFill'}}" fallback="{{!p.symbol && !p.badge && p.cover || ''}}">
+    <view class="at-symbol" style="background:linear-gradient(160deg,#fff,{{p.light || '#e8efff'}})">
+      <template wx:if="{{p.symbol}}" is="prop-icon" data="{{p:p.symbol,small:true}}"/>
+      <fb-asset wx:elif="{{p.badge}}" class="at-badge {{p.showKey === 'cat' || p.id === 'gift-cat' ? 'at-round' : ''}}" mode="aspectFit" src="{{p.badge}}"/>
+      <text wx:else>{{p.deck || p.name}}</text>
+    </view>
+  </fb-asset>
+</template>
+<template name="at-theme-link">
+  <button class="at-theme-link" bindtap="openAtelierThemes" disabled="{{busy}}" hover-class="fb-tap-row">
+    <template is="at-thumbnail" data="{{p:choice,size:'at-entry-art',fit:!choice.id}}"/>
+    <view class="at-expand">
+      <view class="at-title">房间主题 · {{choice.name}}</view>
+      <view class="at-muted">{{atAccess === 'maintenance' ? '维护中' : choice.id ? '开局扣 '+choice.price+' 积分 · 散房前全桌共享' : '经典免费 · 可选 12 款主题'}}</view>
+    </view>
+    <view class="at-action">选主题</view><view class="info-chevron"/>
+  </button>
+</template>
+
+<template name="at-frame">
+  <atelier-art class="at-frame" kind="frame" code="{{id}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
+</template>
+<template name="at-nick">
+  <view class="at-nick at-letter-{{look.nick}}" style="color:{{look.ink}}" aria-label="{{name}}">
+    <atelier-art class="at-fill" kind="nick" code="{{look.nick}}" step="{{name.length * 100 + (scoreText ? scoreText.length * 2 : 0) + (hasChip ? 1 : 0)}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
+    <text>{{name}}</text>
+  </view>
+</template>
+<template name="at-seat-label">
+  <!-- 同座位复用标签时，分数位数和筹码图标也会改变昵称可用宽度。 -->
+  <template wx:if="{{look.nick}}" is="at-nick" data="{{look,name,scoreText:'' + amount,hasChip:chip && amount > -100 && amount < 100 && amount % 1 === 0}}"/>
+  <text wx:else>{{name}}</text>
+  <image wx:if="{{chip && amount > -100 && amount < 100 && amount % 1 === 0}}" src="{{chip}}" mode="aspectFit"/>
+  <view class="at-score {{amount <= -100 || amount >= 100 || amount % 1 ? 'at-score-wide' : ''}}">{{amount}}</view>
+</template>
+<template name="at-balance">
+  <view class="balance {{amount <= -1000 || amount >= 1000 ? 'at-large' : ''}}">
+    <text wx:if="{{look.nick}}" class="at-mine-state">{{seen ? '已看' : '闷牌'}}</text><image wx:elif="{{chip}}" src="{{chip}}" mode="aspectFit"/>{{amount}}
+  </view>
+</template>
+<template name="at-short-chat">
+  <view class="at-message" style="color:{{look.text}}">
+    <atelier-art class="at-fill" kind="bubble" code="{{look.bubble}}" step="{{message.length}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
+    <text>{{message}}</text>
+  </view>
+</template>
+<template name="at-seat-message">
+  <!-- 不覆盖点对点表情和密集桌的紧凑徽章。完整的长句保留原来的换行和回复入口。 -->
+  <view wx:if="{{look.bubble && message.text && !message.sticker && !message.quickSticker && !message.compact && message.text.length <= 4}}"
+    class="chat-pop at-pop pop-{{message.side}} pop-slot-{{message.slot}} {{dealer ? 'pop-dealer' : ''}}" catchtap="openTableChat" data-id="{{message.id}}"
+    aria-role="button" aria-label="{{message.text}}，打开牌桌聊天">
+    <template is="at-short-chat" data="{{look,message:message.text,motion}}"/>
+  </view>
+  <template wx:else is="seat-message" data="{{art, message, labels, dealer}}"/>
+</template>
+<template name="at-backs">
+  <view class="fan" aria-hidden="true">
+    <view wx:for="{{[0,1,2]}}" wx:key="*this" class="card at-back card-fallback">
+      <image wx:if="{{art.card}}" class="at-fill" src="{{art.card}}" mode="scaleToFill"/>
+      <atelier-art class="at-fill" kind="back" code="{{deck}}" mode="thumb" motion="{{false}}"/>
+    </view>
+  </view>
+</template>
