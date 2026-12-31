@@ -13,7 +13,7 @@ const wcc = path.join(process.env.WCC_DIR ||
   "/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec",
   process.platform === "win32" ? "wcc.exe" : "wcc");
 
-test("小丑牌首次打开不依赖图片，牌面倾斜后仍在正方形图标内左右对称", () => {
+test("小丑牌的离线占位不依赖图片，牌面倾斜后仍在正方形图标内左右对称", () => {
   assert.doesNotMatch(read("templates/joker.wxml") + style, /<image|<fb-asset|url\(|data:image/);
   // 首页、发现均为自定义组件，不能用 view、text 等标签选择器定位图标部件。
   assert.doesNotMatch(style, /\.jk-[\w-]+\s+(?:view|text)\b/);
@@ -41,7 +41,7 @@ function luminance(color) {
     sum + [.2126, .7152, .0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), 0);
 }
 
-test("小丑牌在各主题的首页、发现奇偶卡位和最近使用的底色上保留可辨的帽子或牌面", t => {
+test("小丑牌离线占位在各主题的首页、发现奇偶卡位和最近使用的底色上保留可辨的帽子或牌面", t => {
   const colors = new Set(["#ffffff"]);
   const cards = read("templates/discover-entry.wxss") + read("pages/discover/panel.wxss") + read("pages/index/panel.wxss");
   for (const [rule] of cards.matchAll(/(?:\.battle-entry\s*\{|--tile-battle:|\.theme-winter \.discover-card\s*\{)[^}]*?linear-gradient[^;}]+/g)) {
@@ -94,7 +94,11 @@ test("切换全部主题后首页四个卡位、发现、搜索、最近使用�
     const button = flatten(tree).find(n => n.attr?.bindtap === action &&
       (action === "openJoker" || n.attr["data-id"] === "joker"));
     assert.ok(button, action);
-    const nodes = flatten(button);
+    const images = flatten(button).filter(n => n.tag === "wx-fb-asset" && n.attr.src === "three-card/joker-entry.png");
+    assert.equal(images.length, 1, action);
+    assert.equal(images[0].attr.mode, "aspectFit");
+    assert.equal(images[0].attr.fallback, "");
+    const nodes = flatten(images[0]);
     for (const part of ["jk-emblem", "jk-face", "jk-wing-a", "jk-wing-b"]) {
       assert.equal(nodes.filter(n => n.attr?.class?.includes(part)).length, 1, action + " " + part);
     }
@@ -120,5 +124,8 @@ test("切换全部主题后首页四个卡位、发现、搜索、最近使用�
     check(discover({ ...data, searchQuery: "小丑牌", searchResults: items }), "openJoker");
   }
   check(directory({ entryState: "ready", featureEntries, tplReady: true, tpl: { layout: [{ type: "tools" }] } }), "openJoker");
-  check(admin({ tplReady: true, ready: true, tpl: { layout: [{ type: "results" }] }, items }), "openSettings");
+  const entry = require("../packages/admin/features/catalog").entryView({
+    id: "joker", name: "小丑牌", enabled: true, placements: ["discover"], visiblePlacements: ["discover"],
+  });
+  check(admin({ tplReady: true, ready: true, tpl: { layout: [{ type: "results" }] }, items: [entry] }), "openSettings");
 });

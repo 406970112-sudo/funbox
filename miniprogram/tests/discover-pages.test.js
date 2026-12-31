@@ -179,7 +179,7 @@ for (const [id, method, route, icon, queries, group = "games"] of [
   ["hotstreet", "openHotstreet", "/packages/hotstreet/index", "hotstreet/entry.png", ["热斗街区", "街机", "格斗", "阿燃", "连招", "hotstreet"], "tools"],
   ["zombie", "openZombie", "/packages/zombie/game/index", "zombie/entry.png", ["丧尸", "肉鸽", "僵尸大作战", "单人出击", "AI 陪练"]],
   ["junqi", "openJunqi", "/packages/junqi/table/index", "", ["军旗", "军棋对战", "陆战棋", "暗棋", "明棋", "翻棋", "junqi"]],
-  ["joker", "openJoker", "/packages/three-card/joker/index", "", ["小丑牌", "同牌挑战", "巡演", "构筑", "joker", "xcp"]],
+  ["joker", "openJoker", "/packages/three-card/joker/index", "three-card/joker-entry.png", ["小丑牌", "同牌挑战", "巡演", "构筑", "joker", "xcp"]],
   ["sangong", "openSangong", "/packages/three-card/sangong/index", "three-card/pot.png", ["比三公", "三公", "333", "九点坐庄", "sangong"]],
   ["sichuan", "openSichuan", "/packages/three-card/sichuan/index", "sichuan/entry.png", ["四川麻将", "川麻", "血战", "定缺", "sichuan"]],
 ]) test(id + " 按入口策略开放首页、发现、搜索和最近使用", t => {
@@ -395,7 +395,7 @@ test("发现概览在各主题下按分类展示图标和入口，点击后可�
   const draw = theme => render({ ...page.data, ...getThemePreview(theme) });
   const groups = ["life", "fun", "board"];
   const expected = groups.flatMap(group => Array.from(page.data.toolGroups[group].items, item => item.id));
-  const native = { daysLeft: "days-art", joker: "jk-emblem", junqi: "jq-mark", sangong: "sg-mark" };
+  const native = { daysLeft: "days-art", junqi: "jq-mark", sangong: "sg-mark" };
   for (const theme of Object.keys(THEME_LABELS)) {
     const nodes = draw(theme);
     const tabs = nodes.filter(n => n.attr?.role === "tab");

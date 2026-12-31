@@ -248,11 +248,10 @@ test("发现更多的台历和游戏图标可离线冷启占位，联网后加�
     item.id === "holidays" || pages.some(p => p.key.startsWith("game.") && p.feature === item.featureId));
   // 纯 WXML/WXSS 图标冷启动时直接渲染，不进入 fb-asset 下载与换位缓存流程。
   const markup = fs.readFileSync(require.resolve("../templates/home-layout.wxml"), "utf8");
-  for (const [id, template] of [["junqi", "junqi-mark"], ["joker", "joker-emblem"]]) {
-    assert.equal(all.find(item => item.id === id).icon, "");
-    assert.match(markup, new RegExp("card.id === '" + id + "'.*is=\"" + template + "\""));
-  }
-  const entries = all.filter(item => item.id !== "junqi" && item.id !== "joker");
+  assert.equal(all.find(item => item.id === "junqi").icon, "");
+  assert.match(markup, /card.id === 'junqi'.*is="junqi-mark"/);
+  const entries = all.filter(item => item.id !== "junqi");
+  assert.equal(entries.find(item => item.id === "joker").icon, "three-card/joker-entry.png");
   assert.ok(entries.some(item => item.id === "panda"));
   assert.equal(entries.find(item => item.id === "holidays").icon, "illustrations/holiday-calendar.png");
   const settle = () => new Promise(resolve => setImmediate(resolve));

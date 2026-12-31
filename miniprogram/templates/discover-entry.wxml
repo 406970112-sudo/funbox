@@ -181,7 +181,9 @@
   <view class="discover-card battle-entry" bindtap="openJoker" hover-class="discover-card-pressed" role="button" aria-label="小丑牌，{{status === 'maintenance' ? '维护中' : '单人闯关与好友同牌挑战'}}">
     <text class="discover-title">小丑牌</text>
     <template is="discover-copy" data="{{compact, status, summary: '单人或同牌赛', first: '单人闯关', second: '好友同牌'}}" />
-    <view class="discover-entry-art" aria-hidden="true"><template is="joker-emblem" /></view>
+    <fb-asset class="discover-entry-art" src="three-card/joker-entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+      <template is="joker-emblem" />
+    </fb-asset>
   </view>
 </template>
 

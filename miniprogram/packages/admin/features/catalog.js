@@ -20,7 +20,7 @@ const entries = {
   holdem: { group: "games", label: "德州扑克对战", icon: "points/holdem.png", terms: "德扑 dp dzpkdz dezhoupukeduizhan" },
   sichuan: { group: "games", label: "四川麻将对战", icon: "sichuan/entry.png", terms: "scmj sichuanmajiangduizhan" },
   sangong: { group: "games", label: "比三公对战", icon: "three-card/pot.png", terms: "三公 333 bsg sangong bisangongduizhan" },
-  joker: { group: "games", icon: "", terms: "小丑牌 同牌挑战 三幕巡演 xcp joker xiaochoupai" },
+  joker: { group: "games", icon: "three-card/joker-entry.png", terms: "小丑牌 同牌挑战 三幕巡演 xcp joker xiaochoupai" },
   mahjong: { group: "score", label: "麻将记分", icon: "illustrations/tabletop-atlas.png", terms: "mjjf majiangjifen" },
   poker: { group: "score", label: "炸金花记分", icon: "icons/poker-score.png", terms: "炸金花计分 zjhjf zhajinhuajifen" },
   general: { group: "score", label: "通用记分", icon: "illustrations/general-score.png", terms: "tyjf tongyongjifen" },

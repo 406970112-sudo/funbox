@@ -11,13 +11,13 @@
     </view>
     <template wx:elif="{{item.id === 'sichuan'}}" is="sichuan-icon" />
     <template wx:elif="{{item.id === 'sangong'}}" is="sangong-icon" />
-    <template wx:elif="{{item.id === 'joker'}}" is="joker-emblem" />
     <template wx:elif="{{item.id === 'junqi'}}" is="junqi-mark" />
     <fb-icon wx:elif="{{item.id === 'days-left'}}" name="calendar" size="1em" />
     <view wx:elif="{{item.id === 'rewarded-ad'}}" class="video-coin"></view>
     <fb-asset wx:else class="entry-picture" src="{{item.icon}}" mode="aspectFit" fallback="">
       <view wx:if="{{item.id === 'add-guide'}}" class="guide-placeholder">+</view>
       <view wx:elif="{{item.id === 'zombie'}}" class="zombie-placeholder"></view>
+      <template wx:elif="{{item.id === 'joker'}}" is="joker-emblem" />
       <view wx:else class="entry-initial">{{item.id === 'fishing' ? '钓' : item.label[0]}}</view>
     </fb-asset>
     <view wx:if="{{item.id === 'room-resume'}}" class="entry-live"></view>

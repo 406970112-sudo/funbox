@@ -112,7 +112,9 @@
         <view class="compact-mark">德</view>
       </fb-asset>
       <view wx:elif="{{item.id === 'sangong'}}" class="recent-icon" aria-hidden="true"><template is="sangong-icon" /></view>
-      <view wx:elif="{{item.id === 'joker'}}" class="recent-icon" aria-hidden="true"><template is="joker-emblem" /></view>
+      <fb-asset wx:elif="{{item.id === 'joker'}}" class="recent-icon" src="three-card/joker-entry.png" fallback="" mode="aspectFit" aria-hidden="true">
+        <template is="joker-emblem" />
+      </fb-asset>
       <view wx:elif="{{item.id === 'sichuan'}}" class="recent-icon" aria-hidden="true"><template is="sichuan-icon" /></view>
       <view wx:elif="{{item.id === 'daysLeft'}}" class="recent-icon recent-days"><template is="days-calendar-art" data="{{card: daysCard}}" /></view>
       <fb-asset wx:elif="{{item.id === 'holidays'}}" class="recent-icon" fallback="" src="illustrations/holiday-entry.png" mode="aspectFit" aria-hidden="true">

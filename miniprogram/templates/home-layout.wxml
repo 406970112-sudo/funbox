@@ -4,7 +4,6 @@
 <import src="/templates/junqi-mark.wxml" />
 <template name="home-art">
   <view wx:if="{{card.id === 'sangong'}}" class="home-art" aria-hidden="true"><template is="sangong-icon" /></view>
-  <view wx:elif="{{card.id === 'joker'}}" class="home-art" aria-hidden="true"><template is="joker-emblem" /></view>
   <view wx:elif="{{card.id === 'junqi'}}" class="home-art" aria-hidden="true"><template is="junqi-mark" /></view>
   <view wx:elif="{{card.id === 'sichuan'}}" class="home-art" aria-hidden="true"><template is="sichuan-icon" /></view>
   <view wx:elif="{{card.id === 'holidays'}}" class="home-art home-art--holidays" aria-hidden="true">
@@ -16,6 +15,7 @@
   </view>
   <fb-asset wx:else class="home-art home-art--{{card.id}}" src="{{card.icon}}" mode="aspectFit" fallback="" aria-hidden="true">
     <view wx:if="{{card.id === 'zombie'}}" class="zombie-placeholder"></view>
+    <template wx:elif="{{card.id === 'joker'}}" is="joker-emblem" />
     <view wx:elif="{{card.id === 'website'}}" class="home-box"><view class="home-box-base"></view><view class="home-box-lid"></view></view>
     <view wx:else class="home-art-mark">{{card.mark}}</view>
   </fb-asset>

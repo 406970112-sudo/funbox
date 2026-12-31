@@ -51,8 +51,9 @@ test("熊猫咚咚共用在线入口图，首页四个位置、搜索、最近�
   assert.match(read("pages/index/panel.wxss"), /\.home-half\.home-panda \.home-art[^{]*\{\s*font-size:\s*100rpx/);
 });
 
-for (const [game, title] of [["panda", "熊猫咚咚"], ["hotstreet", "热斗街区"]]) test(title + "在切换主题、跟随系统和重新显示时保持入口图居中且可辨", async t => {
-  const entry = game + "/entry.png";
+for (const [game, title, entry = game + "/entry.png"] of [
+  ["panda", "熊猫咚咚"], ["hotstreet", "热斗街区"], ["zombie", "僵尸大作战"], ["joker", "小丑牌", "three-card/joker-entry.png"],
+]) test(title + "在切换主题、跟随系统和重新显示时保持入口图居中且可辨", async t => {
   const storage = new Map([[require("../config").ACCESS_TOKEN_STORAGE_KEY, "member"]]);
   global.wx = {
     getStorageSync: key => storage.get(key),
@@ -70,7 +71,7 @@ for (const [game, title] of [["panda", "熊猫咚咚"], ["hotstreet", "热斗街
   const colors = new Set(["#ffffff", "#f4f6fa", "#f9fbfd", "#eff4ff", "#f3f6fb"]);
   for (const file of ["pages/index/panel", "pages/discover/panel", "templates/discover-entry"]) {
     const css = read(file + ".wxss");
-    for (const [, value] of css.matchAll(/(?:--tile-paper:|\.(?:panda-entry|hotstreet-entry|gomoku-entry|theme-winter \.discover-card|theme-role-sponge \.home-half)\s*\{[^}]*?background:)([^;}]+)/g)) {
+    for (const [, value] of css.matchAll(/(?:--tile-(?:paper|battle):|\.(?:panda-entry|hotstreet-entry|zombie-entry|battle-entry|gomoku-entry|theme-winter \.discover-card|theme-role-sponge \.home-half)\s*\{[^}]*?background:)([^;}]+)/g)) {
       for (const color of value.match(/#[a-f\d]{6}/gi) || []) colors.add(color);
     }
   }
@@ -81,7 +82,7 @@ for (const [game, title] of [["panda", "熊猫咚咚"], ["hotstreet", "热斗街
     assert.equal(panel.data.card.icon, entry);
     const { roleTheme, festivalStyle, luluTheme } = panel.data;
     const style = luluTheme ? lulu.split(".theme-" + id + " {")[1].split("}")[0] : roleTheme?.style || festivalStyle;
-    for (const [, value] of style.matchAll(/--(?:role-card|role-tint|fest-mist|fest-tint|fb-surface|ll-tint|fb-primary-soft):\s*([^;]+)/g)) colors.add(value);
+    for (const [, value] of style.matchAll(/--(?:role-card|role-tint|role-shade|fest-mist|fest-tint|fest-rose|fb-surface|ll-tint|fb-primary-soft):\s*([^;]+)/g)) colors.add(value);
   }
   theme.setUserThemeChoice("auto");
   for (const defaultTheme of theme.THEMES) {
