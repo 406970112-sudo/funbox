@@ -197,7 +197,7 @@
           <text>{{m.label}}</text>
         </view>
         <button wx:for="{{rack}}" wx:key="i" class="sc-card {{item.held?'sc-selected':''}} {{item.drawn?'sc-new':''}} {{item.unavailable?'sc-disabled':''}}"
-          data-index="{{index}}" bindtap="tapTile" bindtouchstart="touchTile" bindtouchend="releaseTile"
+          data-index="{{index}}" bindtap="tapTile" bindtouchstart="touchTile" bindtouchend="releaseTile" bindtouchcancel="cancelTile"
           aria-label="{{item.label}}{{item.held?' 已选':item.unavailable?' 不可选':''}}" aria-pressed="{{item.held}}" hover-class="none">
           <template is="sc-tile" data="{{n:item.n,pose:item.held?'lift':'rack',back:settings.back,marked:item.drawn||item.gained}}"/>
         </button>

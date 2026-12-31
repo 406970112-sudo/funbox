@@ -152,6 +152,7 @@ const connection = {
   },
   onHide() {
     if (!this.active) return;
+    if (this.gesture) this.cancelTile();
     this.active = false;
     this.music.stop(true);
     this.lobbySound.stop();

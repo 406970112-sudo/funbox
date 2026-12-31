@@ -68,6 +68,106 @@ function deal() {
   };
 }
 const evt = (data) => ({ currentTarget: { dataset: data } });
+
+function gestureTable() {
+  const p = page(), r = (p.room = deal()), sent = [];
+  r.table.hand = [1, 2, 3, 4];
+  r.table.drawn = 4;
+  p.choose([]);
+  p.send = (...args) => sent.push(args);
+  return { p, sent };
+}
+const first = { identifier: 8, clientX: 94, clientY: 298 };
+const second = { identifier: 9, clientX: 139, clientY: 400 };
+const touch = (index, touches, ...changedTouches) => ({ ...evt({ index }), touches, changedTouches });
+
+test("双指按住不同手牌，第一指上滑不得打出另一张或触发松手点按", () => {
+  const { p, sent } = gestureTable();
+  p.touchTile(touch(0, [first], first));
+  p.touchTile(touch(2, [first, second], second));
+  p.releaseTile(touch(0, [second], { ...first, clientX: 145 }));
+  p.releaseTile(touch(2, [], second));
+  p.tapTile(evt({ index: 2 }));
+  assert.deepEqual(sent, []);
+  assert.deepEqual(p.pick, []);
+});
+
+test("双指静止按住手牌后松开第二指不算上滑，紧接着的单指点按可正常选牌和出牌", () => {
+  const { p, sent } = gestureTable();
+  p.touchTile(touch(0, [first], first));
+  p.touchTile(touch(2, [first, second], second));
+  p.releaseTile(touch(2, [first], second));
+  p.releaseTile(touch(0, [], first));
+  assert.deepEqual(sent, []);
+  const tap = () => {
+    p.touchTile(touch(0, [first], first));
+    p.releaseTile(touch(0, [], first));
+    p.tapTile(evt({ index: 0 }));
+  };
+  tap();
+  assert.deepEqual(p.pick, [0]);
+  tap();
+  assert.deepEqual(sent, [["discard", { actionId: 1010, tiles: [1] }]]);
+});
+
+test("单指滑动时混入其他触点的结束事件，不得将不同手指的坐标拼成出牌动作", () => {
+  for (const end of [touch(0, [], second), touch(0, [], second, first), touch(0, [second], { ...first, clientX: 145 })]) {
+    const { p, sent } = gestureTable();
+    p.touchTile(touch(0, [first], first));
+    p.releaseTile(end);
+    p.tapTile(evt({ index: 0 }));
+    assert.deepEqual(sent, []);
+    assert.deepEqual(p.pick, []);
+  }
+});
+
+test("手牌按下后另一个手指轻触牌桌空白处，也应中止原手势", () => {
+  const { p, sent } = gestureTable();
+  p.touchTile(touch(0, [first], first));
+  p.tapOutsideProps({ touches: [first, second], changedTouches: [second] });
+  p.releaseTile(touch(0, [], { ...first, clientX: 145 }));
+  assert.deepEqual(sent, []);
+});
+
+test("切入后台中断手势，不得在松手时补出牌", () => {
+  const { p, sent } = gestureTable();
+  p.touchTile(touch(0, [first], first));
+  p.onHide();
+  p.releaseTile(touch(0, [], { ...first, clientX: 145 }));
+  assert.deepEqual(sent, []);
+});
+
+test("系统取消已选牌上的触摸后，迟到的点按不能在下一次按牌时出牌", () => {
+  const { p, sent } = gestureTable();
+  p.choose([0]);
+  p.touchTile(touch(0, [first], first));
+  p.cancelTile();
+  p.touchTile(touch(2, [second], second));
+  p.tapTile(evt({ index: 0 }));
+  p.releaseTile(touch(2, [], second));
+  p.tapTile(evt({ index: 2 }));
+  assert.deepEqual(sent, []);
+  assert.deepEqual(p.pick, [2]);
+});
+
+test("横竖屏切换过程中松手不出牌，旋转前后单指朝桌面上滑各只出一张", () => {
+  const { p, sent } = gestureTable();
+  const swipe = (point) => {
+    p.touchTile(touch(0, [first], first));
+    p.releaseTile(touch(0, [], { ...first, ...point }));
+    p.tapTile(evt({ index: 0 }));
+  };
+  swipe({ clientX: 145 });
+  assert.deepEqual(sent.splice(0), [["discard", { actionId: 1010, tiles: [1] }]]);
+  p.touchTile(touch(0, [first], first));
+  p.onResize({ size: { windowWidth: 760, windowHeight: 390 } });
+  p.releaseTile(touch(0, [], { ...first, clientY: 247 }));
+  assert.deepEqual(sent, []);
+  swipe({ clientY: 247 });
+  assert.deepEqual(sent, [["discard", { actionId: 1010, tiles: [1] }]]);
+  assert.deepEqual(p.pick, []);
+});
+
 test("选中的麻将牌上首次点按或滑动只收起互动栏，下一次点击才出牌", () => {
   const p = page(), r = (p.room = deal());
   p.pick = [0];

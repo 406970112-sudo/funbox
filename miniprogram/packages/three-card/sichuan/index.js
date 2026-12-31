@@ -90,6 +90,7 @@ Page(
     },
     noop() {},
     onResize(e) {
+      if (this.gesture) this.cancelTile();
       this.resizeDesk(e.size);
     },
     resizeDesk(size) {
@@ -431,14 +432,26 @@ Page(
       this.suggest();
       toast(this.pick?.length ? "已选推荐牌，再点一次确认打出" : "请先选牌");
     },
+    tapOutsideProps(e) {
+      // 页面捕获阶段也能看到落在手牌之外的第二指。
+      if (this.gesture && e?.touches?.length > 1) this.cancelTile();
+      chatMethods.tapOutsideProps.call(this, e);
+    },
+    cancelTile() {
+      this.gesture = null;
+      this.skipTileTap = true;
+    },
     touchTile(e) {
-      if (this.propInterrupted) {
+      if (e.touches?.length !== 1) return this.cancelTile();
+      if (this.propInterrupted || !this.room?.table) {
         this.gesture = null;
         return;
       }
-      if (!this.room?.table) return;
       const touch = e.touches[0];
+      // 只拦截被取消或已上滑的这一次手势，不吞掉下一次单指点按。
+      this.skipTileTap = false;
       this.gesture = {
+        identifier: touch.identifier,
         x: touch.clientX,
         y: touch.clientY,
         index: Number(dataset(e).index),
@@ -446,22 +459,21 @@ Page(
       };
     },
     releaseTile(e) {
-      const g = this.gesture,
-        p = e.changedTouches[0];
-      this.gesture = null;
-      if (!g || !p) return;
-      if (g.id !== this.room?.table?.actionId) {
-        this.swiped = Date.now();
-        return;
-      }
+      const g = this.gesture;
+      if (!g) return;
+      if (e.touches?.length || e.changedTouches?.length !== 1 ||
+          e.changedTouches[0].identifier !== g.identifier || g.id !== this.room?.table?.actionId)
+        return this.cancelTile();
+      const p = e.changedTouches[0];
       const up = this.data.rotated ? p.clientX - g.x : g.y - p.clientY;
+      this.gesture = null;
       if (up > 28 && this.data.canPlay) {
-        this.swiped = Date.now();
+        this.skipTileTap = true;
         this.selectTile(g.index, true);
       }
     },
     tapTile(e) {
-      if (this.propInterrupted || Date.now() - (this.swiped || 0) < 300) return;
+      if (this.propInterrupted || this.gesture || this.skipTileTap) return;
       this.selectTile(Number(dataset(e).index), false);
     },
     selectTile(i, swipe) {

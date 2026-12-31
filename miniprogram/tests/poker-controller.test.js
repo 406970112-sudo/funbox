@@ -24,7 +24,135 @@ test('poker confirmations block repeated dialogs and network loss before confirm
 
 test('original invite restores matching left guest identity instead of joining again',async()=>{savedSession={roomId:'r',guestToken:'saved-guest',participantId:'a'};const p=page();let loaded=0;p.loadRoom=async()=>{loaded++;};await p.prepareInvitePreview(async()=>({room:{id:'r',gameType:'zhajinhua'}}));assert.equal(loaded,1);assert.equal(p.credential.token,'saved-guest');assert.equal(p.data.roomId,'r');assert.notEqual(p.data.joinNeeded,true);});
 test('confirmation opened on one hand cannot mutate a newer unseen hand',async()=>{const p=page();let answer;const original=wx.showModal;wx.showModal=o=>answer=o.success;const pending=p.fold();const newer=room();newer.version=5;newer.currentZhaJinHuaHand.id='h2';p.data.room=newer;p.updatePoker();answer({confirm:true});await pending;wx.showModal=original;assert.equal(calls.length,0);assert.match(p.data.errorMessage,/变化/);});
-test('raise preview uses only the new base and seen multiplier',()=>{const p=page();p.data.room.currentZhaJinHuaHand.players[0].seen=true;p.updatePoker();p.field({currentTarget:{dataset:{field:'raiseBase'}},detail:{value:'7'}});assert.equal(p.data.raiseCostPoints,14);assert.equal(p.data.raiseCostMoney,undefined);});
+function raiseInput(value, turn) {
+ return {currentTarget:{dataset:{field:'raiseBase',turn}},detail:{value}};
+}
+
+test('raise preview uses only the new base and seen multiplier',()=>{
+ const p=page();
+ p.data.room.currentZhaJinHuaHand.players[0].seen=true;
+ p.updatePoker();
+ p.openRaise();
+ p.field(raiseInput('7'));
+ assert.equal(p.data.raiseCostPoints,14);
+ assert.equal(p.data.raiseCostMoney,undefined);
+});
+
+test('房主撤销本场后关闭加注并丢弃迟到的键盘输入',async t=>{
+ const p=page();
+ t.after(()=>p.onHide());
+ const r=room();
+ r.selfParticipantId=r.currentZhaJinHuaHand.currentTurnParticipantId='b';
+ await p.applyRoom(r);
+ p.openRaise();
+ p.field(raiseInput('7'));
+ assert.equal(p.data.raiseCostPoints,7);
+ await p.applyRoom({...r,version:3,currentZhaJinHuaHand:null});
+ p.field(raiseInput('8'));
+ assert.equal(p.data.sheet,'');
+ assert.equal(p.data.raiseBase,'');
+ assert.equal(p.data.raiseCostPoints,0);
+ assert.equal(calls.length,0);
+});
+
+test('撤销本场后房主还在刷新邀请码时，迟到的加注点击不能重开弹窗',async t=>{
+ const p=page();
+ t.after(()=>p.onHide());
+ let ready;
+ p.ensureInviteToken=()=>new Promise(resolve=>{ready=resolve;});
+ const applying=p.applyRoom({...room(),version:3,currentZhaJinHuaHand:null});
+ p.openRaise();
+ ready();
+ await applying;
+ assert.equal(p.data.sheet,'');
+ assert.equal(p.data.raiseBase,'');
+});
+
+test('加注弹窗退出动画期间不能确认，下一场打开不受旧动画影响',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const p=page();
+ t.after(()=>p.onHide());
+ p.openRaise();
+ p.field(raiseInput('7'));
+ p.closeSheet({type:'tap'});
+ p.confirmRaise();
+ assert.equal(calls.length,0);
+ const next=room();
+ next.version=3;
+ next.currentZhaJinHuaHand.id='h2';
+ await p.applyRoom(next);
+ p.openRaise();
+ t.mock.timers.tick(300);
+ assert.equal(p.data.sheet,'raise');
+ assert.equal(p.data.raiseBase,'3');
+});
+
+for (const skipCancel of [false,true]) {
+ test('新场即使仍轮到本人也不能提交旧加注，'+(skipCancel?'跳过撤销快照':'收到撤销快照'),async t=>{
+  const p=page();
+  t.after(()=>p.onHide());
+  p.openRaise();
+  const turn=p.data.raiseTurn;
+  p.field(raiseInput('7',turn));
+  if(!skipCancel)await p.applyRoom({...room(),version:3,currentZhaJinHuaHand:null});
+  const next=room();
+  next.version=4;
+  next.currentZhaJinHuaHand.id='h2';
+  next.currentZhaJinHuaHand.number=2;
+  await p.applyRoom(next);
+  assert.equal(p.data.poker.canRaise,true);
+  p.confirmRaise();
+  assert.equal(calls.length,0);
+  assert.equal(p.data.sheet,'');
+  p.openRaise();
+  p.field(raiseInput('9',turn));
+  p.confirmRaise({currentTarget:{dataset:{turn}}});
+  assert.equal(calls.length,0);
+  assert.equal(p.data.raiseBase,'3');
+  assert.equal(p.data.sheet,'raise');
+ });
+}
+
+test('同一场漏掉中间的行动，重新轮到自己时旧加注已过期',async t=>{
+ const p=page();
+ t.after(()=>p.onHide());
+ p.openRaise();
+ p.field(raiseInput('7'));
+ const next=room();
+ next.version=4;
+ next.currentZhaJinHuaHand.actions=[
+  {sequence:1,actionType:'follow',actorParticipantId:'a',points:2},
+  {sequence:2,actionType:'follow',actorParticipantId:'b',points:2},
+ ];
+ await p.applyRoom(next);
+ assert.equal(p.data.sheet,'');
+ p.confirmRaise();
+ assert.equal(calls.length,0);
+});
+
+test('同一轮的轮询和重连保留草稿，恢复同步后只提交一次加注',async t=>{
+ const p=page();
+ t.after(()=>p.onHide());
+ p.openRaise();
+ p.field(raiseInput('7'));
+ await p.handleNetwork({isConnected:false});
+ const current={...room(),version:3};
+ await p.applyRoom(current);
+ p.confirmRaise();
+ assert.equal(calls.length,0);
+ assert.equal(p.data.sheet,'raise');
+ assert.equal(p.data.raiseBase,'7');
+ p.data.roomId='r';
+ readRoom=async()=>current;
+ await p.handleNetwork({isConnected:true});
+ const pending=p.confirmRaise();
+ p.confirmRaise();
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].h,'h');
+ assert.deepEqual(calls[0].input,{actionType:'raise',points:7});
+ finishAction(current);
+ await pending;
+});
 test('background polling preserves unsubmitted comparison payment and paid-result drafts',async()=>{const p=page();p.openCompare();assert.equal(p.data.sheet,'comparePay');await p.applyRoom(room());assert.equal(p.data.sheet,'comparePay');p.data.offline=true;await p.applyRoom(room());assert.equal(p.data.sheet,'comparePay');const paid=room();paid.currentZhaJinHuaHand.phase='comparing';paid.currentZhaJinHuaHand.pendingComparison={actorParticipantId:'a',points:2};p.data.offline=false;await p.applyRoom(paid);p.data.targetId='b';p.data.outcome='tie';await p.applyRoom(paid);assert.equal(p.data.sheet,'compare');assert.equal(p.data.targetId,'b');assert.equal(p.data.outcome,'tie');const next=room();next.version=3;next.currentZhaJinHuaHand.currentTurnParticipantId='b';await p.applyRoom(next);assert.equal(p.data.sheet,'');assert.equal(p.data.targetId,'');});
 test('active between-hand poker keeps expanded QR across polls and requests native code',async()=>{const r=room();r.currentZhaJinHuaHand=null;r.zhaJinHuaSettings.rulesVersion=2;const p=page(r);p.data.qrExpanded=true;p.data.inviteToken='invite';p.data.isHost=true;p.ensureInviteCode=pokerDefinition.ensureInviteCode;await p.ensureInviteCode();assert.match(p.data.qrImageSrc,/score-invite-r/);assert.equal(calls.filter(c=>c.nativeInvite).length,1);await p.applyRoom(r);assert.equal(p.data.qrExpanded,true);assert.match(p.data.qrImageSrc,/score-invite-r/);assert.equal(calls.filter(c=>c.nativeInvite).length,1);});
 

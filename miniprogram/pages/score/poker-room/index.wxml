@@ -460,7 +460,12 @@
     <view wx:if="{{errorMessage}}" class="error-banner">{{errorMessage}}</view>
     <block wx:if="{{sheet === 'comparePay'}}"><text class="sheet-info">本次先跟注 {{poker.followPoints}} 分，计入公共积分池，不另收比牌费。</text><button class="primary-button" bindtap="payCompare" disabled="{{!poker.canCompare}}">跟注 {{poker.followPoints}} 分，选择对手</button><button class="secondary-button" bindtap="closeSheet">暂不比牌</button></block>
     <block wx:elif="{{sheet === 'compare'}}"><text class="sheet-info">✓ 已跟注 {{poker.hand.pendingComparison.points}} 分，已计入池。不再收费。</text><view class="choices"><button wx:for="{{poker.compareTargets}}" wx:key="id" class="choice {{targetId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectTarget" disabled="{{!poker.comparePending}}">{{item.name}}</button></view><text class="card-title">现场比牌结果（以本人为准）</text><view class="choices"><button class="choice {{outcome === 'win' ? 'selected' : ''}}" data-value="win" bindtap="selectOutcome">我大</button><button class="choice {{outcome === 'lose' ? 'selected' : ''}}" data-value="lose" bindtap="selectOutcome">对方大</button><button class="choice {{outcome === 'tie' ? 'selected' : ''}}" data-value="tie" bindtap="selectOutcome">同大小</button></view><text wx:if="{{outcome === 'tie'}}" class="warning">同大小，主动比牌者输，本人出局。</text><button class="primary-button" disabled="{{!targetId || !outcome || !poker.comparePending}}" bindtap="confirmCompare">确认结果，轮到下一位</button></block>
-    <block wx:elif="{{sheet === 'raise'}}"><text class="sheet-info">输入新的基准 {{poker.hand.currentBetPoints + 1}}～{{poker.settings.maxBetPoints}} 分；闷牌付 1 倍，看牌付 2 倍。</text><input type="number" class="field-input" data-field="raiseBase" value="{{raiseBase}}" bindinput="field"/><text class="sheet-info">本次实际投入 {{raiseCostPoints}} 分</text><button class="primary-button" bindtap="confirmRaise" disabled="{{!poker.canRaise}}">确认加注</button></block>
+    <block wx:elif="{{sheet === 'raise' && poker.hand}}">
+      <text class="sheet-info">输入新的基准 {{poker.hand.currentBetPoints + 1}}～{{poker.settings.maxBetPoints}} 分；闷牌付 1 倍，看牌付 2 倍。</text>
+      <input type="number" class="field-input" data-field="raiseBase" data-turn="{{raiseTurn}}" value="{{raiseBase}}" bindinput="field"/>
+      <text class="sheet-info">本次实际投入 {{raiseCostPoints}} 分</text>
+      <button class="primary-button" bindtap="confirmRaise" data-turn="{{raiseTurn}}" disabled="{{!poker.canRaise}}">确认加注</button>
+    </block>
     <block wx:elif="{{sheet === 'members'}}">
       <text class="sheet-info">仅在场间调整座位，历史、身份与累计分数始终保留。</text>
       <view wx:for="{{poker.members}}" wx:key="id" class="member-row">
