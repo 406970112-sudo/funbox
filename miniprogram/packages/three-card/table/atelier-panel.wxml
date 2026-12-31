@@ -68,7 +68,7 @@
     </block>
     <block wx:elif="{{atTab === 'profile'}}">
       <view class="at-profile">
-        <atelier-art wx:if="{{atLooks[atPerson.id].card}}" kind="card" class="at-fill" mode="live" code="{{atLooks[atPerson.id].card}}" motion="{{!motionClass}}"/>
+        <atelier-art wx:if="{{atLooks[atPerson.id].card}}" kind="card" backdrop="{{true}}" class="at-fill" mode="live" code="{{atLooks[atPerson.id].card}}" motion="{{!motionClass}}"/>
         <view class="at-portrait">
           <template is="battle-avatar" data="{{p:atPerson,self,avatarUrl,avatarFallbackUrl,failedAvatars,size:'at-portrait-photo'}}"/>
           <template wx:if="{{atLooks[atPerson.id].frame}}" is="at-frame" data="{{id:atLooks[atPerson.id].frame, motion:!motionClass}}"/>
@@ -144,9 +144,13 @@
 <view wx:if="{{atPreparing && mode === 'lobby'}}" class="at-preparing" aria-live="polite">{{atPreparing}}</view>
 <view wx:if="{{atFilm && ((!sheet && (mode !== 'table' || hand.ended)) || sheet === 'atelier' || sheet === 'result') && !posterOpen && !chatOpen && !moreOpen && !hand.vote && !hand.rematch && !duel && !peek && !banners[0].flare}}"
   class="at-film {{mode === 'lobby' && !sheet ? 'at-film-small' : ''}} {{sheet ? 'at-preview-film' : ''}}" catchtap="closeAtelierFilm" data-n="{{atFrame}}" aria-live="polite">
-  <view class="at-stage">
+  <view class="at-stage {{atSplit ? 'at-split' : ''}}">
     <atelier-art class="at-fill" mode="live" kind="{{atFilm.kind}}" code="{{atFilm.code}}" step="{{atFrame}}" phase="win" members="{{atFilm.members}}" motion="{{!motionClass}}" bind:ready="atelierFilmReady" bind:error="atelierFilmError" data-n="{{atFrame}}"/>
+    <view wx:if="{{atFilmWaiting}}" class="at-film-loading" aria-live="polite">
+      <fb-asset wx:if="{{atFilm.cover}}" class="at-film-cover" src="{{atFilm.cover}}" mode="aspectFill"/>
+      <text>正在加载高清特效…</text>
+    </view>
     <view class="at-credit"><view>{{atFilm.name}}</view><text>{{atFilm.caption}}</text></view>
-    <button class="at-skip" catchtap="closeAtelierFilm" data-n="{{atFrame}}">跳过</button>
+    <button class="at-skip" catchtap="closeAtelierFilm" data-n="{{atFrame}}">{{atFilmWaiting ? '关闭' : '跳过'}}</button>
   </view>
 </view>

@@ -136,6 +136,61 @@ test("gift decode failure, cancel while loading and a subsequent retry never dou
   assert.equal(buy.mock.callCount(),1);
 });
 
+test("原生画布的层级只在背景和插画自身生效，不能越过座位、牌面和跳过按钮",()=>{
+  const css=readFileSync(join(__dirname,"../packages/three-card/table/atelier.wxss"),"utf8");
+  for (const selector of [".at-table",".at-fill"]) {
+    const rule=css.split("}").find(r=>r.split("{")[0].split(",").some(s=>s.trim().endsWith(selector)));
+    assert.match(rule,/z-index:0\b/);
+    assert.match(rule,/pointer-events:none/);
+  }
+});
+
+test("慢网礼物预览显示封面，首帧后才开始计时，取消后迟到的回调不能影响下一次预览",t=>{
+  const p=mount(t);
+  t.mock.timers.enable({apis:["setTimeout"]});
+  p.setData({sheet:"atelier",atTab:"gifts",atGift:p.data.atGifts[2]});
+  p.previewAtelierGift();
+  const first=event({n:p.data.atFrame});
+  t.mock.timers.tick(32000);
+  assert.equal(p.data.atFilm?.code,"pot");
+  assert.equal(p.data.atFilm?.cover,"atelier/preview-gift-pot.jpg");
+  assert.equal(p.data.atFilmWaiting,true);
+  p.closeAtelierFilm(first);
+  p.previewAtelierGift();
+  p.atelierFilmReady(first);
+  assert.equal(p.data.atFilmWaiting,true);
+  p.atelierFilmReady(event({n:p.data.atFrame}));
+  assert.equal(p.data.atFilmWaiting,false);
+  t.mock.timers.tick(4600);
+  assert.equal(p.data.atFilm.code,"pot");
+  t.mock.timers.tick(100);
+  assert.equal(p.data.atFilm,null);
+  p.setData({sheet:""});
+  p.showAtelierFilm({kind:"gift",code:"pot"});
+  assert.equal(p.data.atFilmWaiting,false);
+  t.mock.timers.tick(9000);
+  assert.equal(p.data.atFilm,null);
+});
+
+test("主题确认等待超时只继续缓存，不能在素材下载完成后自动开局扣分",async t=>{
+  const p=mount(t);
+  t.mock.timers.enable({apis:["setTimeout"]});
+  p.room.hand=null;
+  p.setData({mode:"lobby",canStart:true});
+  p.selectAtelierTheme("room-7");
+  const ready=Promise.withResolvers();
+  p.assets.mock.mockImplementation(()=>ready.promise);
+  p.beginThemedRoom();
+  const loading=p.modals[0].success({confirm:true});
+  t.mock.timers.tick(12000);
+  await loading;
+  assert.match(p.messages[0],/加载中.*未扣分/);
+  ready.resolve("complete.png");
+  await flush();
+  assert.equal(p.sent.length,0);
+  assert.equal(p.data.atPreparing,"");
+});
+
 test("late taps cannot replace a preview or change a gift behind confirmation", async t => {
   const p=mount(t);
   t.mock.method(api,"room",async()=>roomView);

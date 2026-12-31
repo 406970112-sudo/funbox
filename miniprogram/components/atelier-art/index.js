@@ -1,5 +1,6 @@
 const { loadAsset, subscribeAssets, assetUrl } = require("../../utils/online-assets");
 const { getInteractionPreferences } = require("../../utils/ui-motion");
+const { separateCanvas } = require("../../utils/canvas-layer");
 const { painter, back } = require("./render");
 
 // Share verified downloads across instances, but decode on their own canvas.
@@ -16,14 +17,19 @@ async function decode(cv, name) {
   });
 }
 
+// 仅模拟器的独立画布需要导出背景，真机直接同层绘制。
+function releaseStill(filePath) {
+  if (filePath) wx.getFileSystemManager().unlink({filePath,fail(){}});
+}
+
 Component({
   properties: {
     kind: String, code: { type: null }, mode: { type: String, value: "live" }, baseCard: String,
-    motion: { type: Boolean, value: true }, phase: String, step: Number, members: Array,
+    motion: { type: Boolean, value: true }, phase: String, step: Number, members: Array, backdrop: Boolean,
   },
-  data: { card: null },
+  data: { card: null, split: typeof wx !== "undefined" && separateCanvas(wx), still: "" },
   observers: {
-    "kind,code,mode,motion,phase,step,members"() {
+    "kind,code,mode,motion,phase,step,members,backdrop"() {
       if (this.mounted) this.schedule();
     },
   },
@@ -48,6 +54,7 @@ Component({
     },
     detached() {
       this.mounted = false;
+      releaseStill(this.data.still);
       this.visibility?.disconnect();
       this.unsubscribe?.();
       this.cancel();
@@ -112,7 +119,8 @@ Component({
       const { kind, mode, phase, step, members } = this.data;
       const id=String(this.data.code);
       const prefs=getInteractionPreferences();
-      const motion=this.data.motion && mode !== "thumb" && prefs.motion === "full";
+      const snapshot=this.data.split && this.data.backdrop;
+      const motion=!snapshot && this.data.motion && mode !== "thumb" && prefs.motion === "full";
       const ratio=Math.min(width<180?3:2,wx.getWindowInfo?.().pixelRatio || 2,1440/height);
       const render=painter(kind,id);
       const files=render.files(kind,id,motion);
@@ -138,9 +146,22 @@ Component({
       if (cv.height!==h) cv.height=h;
       const c=cv.getContext("2d");
       const film=render.create({ cv,c,id,kind,mode,images,motion,phase,step:step||0,members:members||[] });
-      this.job={cv,c,film,urls,kind,id,interval:width<150?64:39,raf:null};
+      this.job={cv,c,film,urls,kind,id,snapshot,interval:width<150?64:39,raf:null};
       this.pending=null;
       this.run();
+    },
+    exportBackdrop(job) {
+      const {cv,id}=job;
+      wx.canvasToTempFilePath({
+        canvas:cv, fileType:"png", destWidth:cv.width, destHeight:cv.height,
+        success:({tempFilePath})=>{
+          if (this.job!==job) return releaseStill(tempFilePath);
+          const previous=this.data.still;
+          this.setData({still:tempFilePath},()=>releaseStill(previous));
+          this.triggerEvent("ready",{code:id});
+        },
+        fail:()=>{if (this.job===job) this.triggerEvent("error",{code:id});},
+      },this);
     },
     run() {
       const job=this.job;
@@ -170,6 +191,12 @@ Component({
             this.triggerEvent("error",{code:id});
             return;
           } finally { c.restore(); }
+          if (job.snapshot) {
+            job.ended=true;
+            job.last=now;
+            this.exportBackdrop(job);
+            return;
+          }
           if (job.last==null) this.triggerEvent("ready",{code:id});
           job.last=now;
         }

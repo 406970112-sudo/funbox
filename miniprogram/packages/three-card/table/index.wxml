@@ -214,10 +214,10 @@
         <image wx:if="{{art.felt}}" class="felt" mode="aspectFit" src="{{art.felt}}"/>
         <view wx:else class="felt felt-fallback"/>
         <view wx:if="{{atTheme.id}}" class="at-table" aria-hidden="true">
-          <atelier-art class="at-fill" kind="table" mode="live" code="{{atTheme.id}}" motion="{{!motionClass}}" phase="{{fx.kind === 'deal' ? 'deal' : 'idle'}}" step="{{hand.number}}"/>
+          <atelier-art backdrop="{{true}}" class="at-fill" kind="table" mode="live" code="{{atTheme.id}}" motion="{{!motionClass}}" phase="{{fx.kind === 'deal' ? 'deal' : 'idle'}}" step="{{hand.number}}"/>
         </view>
         <view wx:if="{{atFilm && !sheet && !hand.ended && !hand.vote && !hand.rematch && !duel && !peek && !chatOpen && !moreOpen && !banners[0].flare}}" class="at-table at-live-film">
-          <atelier-art class="at-fill" mode="live" kind="{{atFilm.kind}}" code="{{atFilm.code}}" step="{{atFrame}}" members="{{atFilm.members}}" motion="{{!motionClass}}" bind:ready="atelierFilmReady" bind:error="atelierFilmError" data-n="{{atFrame}}"/>
+          <atelier-art backdrop="{{true}}" class="at-fill" mode="live" kind="{{atFilm.kind}}" code="{{atFilm.code}}" step="{{atFrame}}" members="{{atFilm.members}}" motion="{{!motionClass}}" bind:ready="atelierFilmReady" bind:error="atelierFilmError" data-n="{{atFrame}}"/>
           <view wx:if="{{!banners[0] && !hand.capRound && !hand.capped && !lookFlash && !propTurn && (!hand.mine.acting || left > 10)}}" class="at-toast" aria-label="{{atFilm.name}} · {{atFilm.caption}}">
             <text>{{atFilm.sender || atFilm.name}}</text> · {{atFilm.sender ? atFilm.name : atFilm.caption}}
           </view>

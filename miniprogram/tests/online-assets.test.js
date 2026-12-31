@@ -77,6 +77,46 @@ test("identical requests share one download and persisted files work after resta
   assert.equal(downloads.length, 2);
 });
 
+test("权益高清 PNG 可下载 100 秒，预览 JPG 和普通 PNG 仍为 10 秒", async t => {
+  const { assets } = setup(t);
+  const seen = [];
+  const download = wx.downloadFile;
+  wx.downloadFile = options => { seen.push(options.timeout); download(options); };
+  for (const name of ["atelier/decks-midnight.png", "atelier/preview-aqua.jpg", key]) {
+    assert.ok(await assets.loadAsset(name));
+  }
+  assert.deepEqual(seen, [100000, 10000, 10000]);
+});
+
+test("权益高清图排队时仍给普通素材留一个槽位，总并发不超过四个", async t => {
+  const { assets } = setup(t);
+  const pending = [];
+  const download = wx.downloadFile;
+  wx.downloadFile = options => pending.push(options);
+  const large = Object.keys(seed).filter(name => /^atelier\/.+\.png$/.test(name)).slice(0, 5);
+  const tasks = large.map(assets.loadAsset);
+  assert.equal(assets.loadAsset(large[3]), tasks[3]);
+  assert.equal(pending.length, 3);
+  const preview = "atelier/preview-aqua.jpg";
+  tasks.push(assets.loadAsset(key), assets.loadAsset(preview));
+  assert.equal(pending.length, 4);
+  assert.equal(pending[3].url, assets.assetUrl(key));
+  download(pending.pop());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.length, 4);
+  assert.equal(pending[3].url, assets.assetUrl(preview));
+  pending.shift().fail({ errMsg: "timeout" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.length, 4);
+  assert.equal(pending[3].url, assets.assetUrl(large[3]));
+  wx.downloadFile = download;
+  pending.forEach(download);
+  const results = await Promise.all(tasks);
+  assert.equal(results[0], "");
+  assert.ok(results.slice(1).every(Boolean));
+  assert.ok(await assets.loadAsset(large[0]));
+});
+
 test("刷新清单时预加载首页和工具封面，跳过旧版记分封面", async t => {
   const { assets, downloads } = setup(t);
   await assets.refreshAssets();

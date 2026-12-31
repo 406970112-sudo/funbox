@@ -8,6 +8,7 @@ const inflight = new Map();
 const listeners = new Set();
 const waiting = [];
 let active = 0;
+let activeLarge = 0;
 let refreshTask;
 let retryPending = false;
 let lastRefresh = 0;
@@ -84,8 +85,8 @@ function fetchAsset(method, url, timeout) {
 }
 
 // Keep the last verified copy until its replacement has been completely written.
-async function download(key, digest, url) {
-  const { statusCode, tempFilePath } = await fetchAsset("downloadFile", url, 10000);
+async function download(key, digest, url, timeout) {
+  const { statusCode, tempFilePath } = await fetchAsset("downloadFile", url, timeout);
   if (statusCode !== 200 || !tempFilePath) throw new Error("资源下载失败");
   const fs = wx.getFileSystemManager();
   const info = await new Promise((resolve, reject) => {
@@ -107,19 +108,31 @@ async function download(key, digest, url) {
   return path;
 }
 
-// Limit concurrent downloads to leave slots for business requests.
+// Keep one of the four slots available to ordinary images during large atlas downloads.
 async function runDownload(key, digest, url) {
-  if (active >= 4) await new Promise(resolve => waiting.push(resolve));
-  else active++;
+  const large = /^atelier\/[^/]+\.png$/.test(key);
+  if (active >= 4 || (large && activeLarge >= 3)) {
+    await new Promise(resolve => waiting.push({ large, resolve }));
+  } else {
+    active++;
+    if (large) activeLarge++;
+  }
   try {
     if (versions[key] !== digest) return "";
-    return await download(key, digest, url);
+    return await download(key, digest, url, large ? 100000 : 10000);
   } catch {
     return cachedAsset(key);
   } finally {
     inflight.delete(url);
-    if (waiting.length) waiting.shift()();
-    else active--;
+    if (large) activeLarge--;
+    const index = waiting.findIndex(item => !item.large || activeLarge < 3);
+    if (index < 0) active--;
+    else {
+      // Transfer the slot before waking the waiter so new requests cannot take it.
+      const [next] = waiting.splice(index, 1);
+      if (next.large) activeLarge++;
+      next.resolve();
+    }
   }
 }
 

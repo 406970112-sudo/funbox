@@ -37,10 +37,12 @@ const appearance = ["frame", "nick", "bubble", "card", "entry", "win"];
 const nickInk = { prism: "#ffffff", crown: "#ffe6a0", sky: "#174d80", leaf: "#226148", stamp: "#862419" };
 const bubbleInk = { jelly: "#124b6b", lucky: "#892d1b", cloud: "#254e7a", sweet: "#812345", soda: "#672e15", cocoa: "#5d361d", clover: "#165d3f" };
 const tabs = { themes: "房间主题", gifts: "全桌礼物", profile: "牌友装扮", friend: "选择收礼好友", report: "专属战报", confirm: "确认兑换" };
+const { separateCanvas } = require("../../../utils/canvas-layer");
 const blank = {
+  atSplit: typeof wx !== "undefined" && separateCanvas(wx),
   atTheme: null, atChoice: themesForPicker[0], atDraft: themesForPicker[0],
   atLooks: {}, atBalance: null, atHistory: [], atPoster: false, atPending: false, atPreparing: "", atFilm: null,
-  atWish:"谢谢陪伴", atCelebrate:false, atExtras:false, atWardrobe:false,
+  atWish:"谢谢陪伴", atCelebrate:false, atExtras:false, atWardrobe:false, atFilmWaiting:false,
   atTab: "", atPerson: null, atOrder: null, atIssue: "", atLoading: false, atRecipients: [],
   atGift: gifts[0], atFrame: 0, ...posterData,
 };
@@ -137,10 +139,10 @@ async function prepareArt(page,id) {
       const info = await new Promise((success, fail) => wx.getImageInfo({src, success, fail}));
       if (!(info.width > 0 && info.height > 0)) throw Error("invalid image");
     });
-    await Promise.race([Promise.all(files), new Promise((_,reject) => {
-      timer = setTimeout(() => reject(Error("artwork timeout")), 12000);
+    // 慢网下继续缓存，但不延长用户确认的有效期，避免迟到的下载触发扣分。
+    return await Promise.race([Promise.all(files).then(() => true), new Promise(resolve => {
+      timer = setTimeout(() => resolve(null), 12000);
     })]);
-    return true;
   } catch {
     return false;
   } finally {
@@ -292,6 +294,7 @@ const atelierMethods = {
         if (this._atStart?.key !== key) {
           const ready = await prepareArt(this,"room-" + t.id);
           if (!current()) return;
+          if (ready === null) return toast("主题加载中，未扣分，请稍后重新开局");
           if (!ready) return toast("主题加载失败，未扣分，请重新开局");
           this._atStart = { key, id:atelier.requestId() };
         }
@@ -448,15 +451,17 @@ const atelierMethods = {
     this._atPainted = false;
     const n = (this.data.atFrame || 0) + 1;
     const members = film.code === "wishes" ? this.data.members.map(m => ({name:m.name})) : [];
-    this.setData({ atFilm:{ ...film,members }, atFrame:n });
-    // Start the actual play time on first paint. Interrupted loads must not
-    // leave an empty, undismissable layer over the page.
-    this._atEnd = setTimeout(() => this.closeAtelierFilm(), 9000);
+    // 仅主动预览允许等待高清图。对局中的自动播报仍按原时限退出。
+    const preview = this.data.sheet === "atelier" || this.data.sheet === "result";
+    const cover = preview && film.kind === "gift" ? gifts.find(g=>g.showKey===film.code)?.src : "";
+    this.setData({ atFilm:{ ...film,members,cover:cover || "" }, atFrame:n, atFilmWaiting:preview });
+    this._atEnd = setTimeout(() => this.closeAtelierFilm(), preview ? 115000 : 9000);
     this._atEnd.unref?.();
   },
   atelierFilmReady(e) {
     if (this._atPainted || Number(eventData(e).n) !== this.data.atFrame || !this.data.atFilm) return;
     this._atPainted = true;
+    if (this.data.atFilmWaiting) this.setData({ atFilmWaiting:false });
     clearTimeout(this._atEnd);
     this._atEnd = setTimeout(() => this.closeAtelierFilm(), ["gift","box"].includes(this.data.atFilm.kind) ? 4700 : 3850);
     this._atEnd.unref?.();
@@ -469,7 +474,7 @@ const atelierMethods = {
   closeAtelierFilm(e) {
     if (!this.data.atFilm || (e && Number(eventData(e).n) !== this.data.atFrame)) return;
     clearTimeout(this._atEnd);
-    this.setData({ atFilm:null });
+    this.setData({ atFilm:null, atFilmWaiting:false });
     this.playNextAtelier();
   },
   replayAtelier(e) {
@@ -568,6 +573,7 @@ const atelierMethods = {
         const ready = await prepareArt(this, order.itemId);
         if (!valid(this, order.roomId, epoch) || !canSpend(this) || this.data.sheet !== "atelier" ||
           this.data.atTab !== "confirm" || this.data.atOrder !== order) return;
+        if (ready === null) return this.setData({atIssue:"礼物加载中，未扣分。请稍后重新确认送出。"});
         if (!ready) return this.setData({atIssue:"礼物加载失败，未扣分。请再次确认送出以重试。"});
         if (order.recipientId && !playerById(this.data, order.recipientId))
           return this.setData({atIssue:"好友已离桌，请重新选择"});

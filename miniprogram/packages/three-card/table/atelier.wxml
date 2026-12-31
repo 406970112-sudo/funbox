@@ -25,7 +25,7 @@
 </template>
 <template name="at-nick">
   <view class="at-nick at-letter-{{look.nick}}" style="color:{{look.ink}}" aria-label="{{name}}">
-    <atelier-art class="at-fill" kind="nick" code="{{look.nick}}" step="{{name.length * 100 + (scoreText ? scoreText.length * 2 : 0) + (hasChip ? 1 : 0)}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
+    <atelier-art backdrop="{{true}}" class="at-fill" kind="nick" code="{{look.nick}}" step="{{name.length * 100 + (scoreText ? scoreText.length * 2 : 0) + (hasChip ? 1 : 0)}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
     <text>{{name}}</text>
   </view>
 </template>
@@ -43,7 +43,7 @@
 </template>
 <template name="at-short-chat">
   <view class="at-message" style="color:{{look.text}}">
-    <atelier-art class="at-fill" kind="bubble" code="{{look.bubble}}" step="{{message.length}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
+    <atelier-art backdrop="{{true}}" class="at-fill" kind="bubble" code="{{look.bubble}}" step="{{message.length}}" mode="{{motion ? 'live' : 'thumb'}}" motion="{{!!motion}}" aria-hidden="true"/>
     <text>{{message}}</text>
   </view>
 </template>

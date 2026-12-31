@@ -1,10 +1,11 @@
 /* The table's established seats, timer and hit areas stay where they are.
    Art is a non-interactive layer, including while its package loads. */
-.at-fill,.at-frame {display:block;position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+/* 同层渲染时将插画限制在背景层。 */
+.at-fill,.at-frame {display:block;position:absolute;z-index:0;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .at-frame {width:117%;height:117%;left:-8.5%;top:-8.5%;z-index:1}
 .dock .at-frame,.member-face .at-frame {width:115%;height:115%;left:-7.5%;top:-7.5%}
 .seat.out .at-frame {opacity:.6}
-.at-table {position:absolute;inset:0 0 -12rpx;overflow:hidden;pointer-events:none;border-radius:18rpx 18rpx 0 0}
+.at-table {position:absolute;z-index:0;inset:0 0 -12rpx;overflow:hidden;pointer-events:none;border-radius:18rpx 18rpx 0 0}
 .at-table::after {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#00122b3d,#0e24470a 60%,#04132e18)}
 .at-table ~ .pot .pot-line {padding:4rpx 17rpx;background:#051c2ba1;border:1rpx solid #fff3;border-radius:70rpx;color:#ffefc7;text-shadow:0 2rpx 6rpx #041222}
 .at-table ~ .seat .nameplate {background:#071a2ecf}
@@ -121,6 +122,8 @@
 .at-film {position:fixed;z-index:24;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:center}
 .at-film.at-preview-film {pointer-events:auto;background:#04102275}
 .at-stage {position:relative;overflow:hidden;width:min(88vw,49vh);height:min(117vw,65vh);border-radius:40rpx;background:linear-gradient(150deg,#20344a,#142338);box-shadow:0 18rpx 54rpx #08102957}
+.at-film-loading {position:absolute;inset:0 0 14%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:25rpx;color:#f6f9ff;font-size:26rpx;pointer-events:none}
+.at-film-cover {display:block;width:52%;height:46%;border-radius:28rpx;overflow:hidden;box-shadow:0 12rpx 36rpx #020e2070}
 .at-credit {position:absolute;bottom:0;left:0;right:0;padding:90rpx 17rpx 40rpx;text-align:center;background:linear-gradient(0deg,#0a0b22db,transparent);color:#fff6d5;text-shadow:0 2rpx 8rpx #121123;font-size:26rpx;line-height:1.5}
 .at-credit view,.at-credit text {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .at-credit view {font-size:41rpx;font-weight:750}
@@ -139,6 +142,9 @@
 }
 /* Keep the performance inside the board and below the original hand controls. */
 .at-live-film {background:#10213c}
+/* 模拟器的独立画布不参与层叠，留出跳过按钮和说明的位置。 */
+.at-stage.at-split .at-fill {top:87rpx;height:calc(100% - 243rpx)}
+.at-film-small .at-stage.at-split .at-fill {top:0;height:calc(100% - 67rpx)}
 .at-toast {position:absolute;top:58.8%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5rpx;max-width:39vw;color:white;background:#07152fcf;padding:5rpx 14rpx;border-radius:24rpx;font-weight:570;font-size:clamp(10px,2.95vw,13px);white-space:nowrap}
 .at-toast text {min-width:0;overflow:hidden;text-overflow:ellipsis}
 .at-verdict {height:clamp(102px,18vh,168px);min-height:0;background:linear-gradient(120deg,#152846,#203556)}

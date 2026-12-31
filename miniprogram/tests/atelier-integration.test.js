@@ -280,3 +280,31 @@ test("两款僵尸装扮的玩家光圈随时间移动，战斗绘制保持画�
     engine.stop();
   }
 });
+
+test("开发者工具独立画布只给背景生成一张图，迟到的导出不能盖掉当前场景", t => {
+  let component;
+  const writes=[], removed=[], events=[];
+  global.Component = spec => { component=spec; };
+  global.wx = {
+    getDeviceInfo:()=>({platform:"devtools"}),
+    canvasToTempFilePath:opts=>writes.push(opts),
+    getFileSystemManager:()=>({unlink:({filePath})=>removed.push(filePath)}),
+  };
+  t.after(()=>{delete global.Component; delete global.wx;});
+  delete require.cache[require.resolve("../components/atelier-art/index")];
+  require("../components/atelier-art/index");
+  const inst={...component.methods,data:{...component.data,kind:"table",code:7},
+    triggerEvent:name=>events.push(name),setData(d,cb){Object.assign(this.data,d);cb?.();}};
+  assert.equal(inst.data.split,true);
+  const job=()=>({id:"7",cv:{width:660,height:900},c:{save(){},restore(){},setTransform(){},clearRect(){}},
+    film:{draw(){},moving:false},snapshot:true});
+  inst.visible=true;
+  inst.job=job(); inst.run();
+  inst.job=job(); inst.run();
+  writes[1].success({tempFilePath:"new"});
+  writes[0].success({tempFilePath:"old"});
+  assert.equal(inst.data.still,"new");
+  assert.deepEqual(events,["ready"]);
+  component.lifetimes.detached.call(inst);
+  assert.deepEqual(removed,["old","new"]);
+});
